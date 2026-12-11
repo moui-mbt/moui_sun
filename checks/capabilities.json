@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "provider": "sun-raster",
+  "backend": "SunRasterNative",
+  "description": "Sun CPU raster capability catalog owned by the external lab. The MoonBit capability validator checks these statuses against sun_feature_capabilities().",
+  "features": [
+    { "feature": "Rect", "status": "supported" },
+    { "feature": "RoundedRect", "status": "supported" },
+    { "feature": "Gradient", "status": "supported" },
+    { "feature": "Shadow", "status": "supported" },
+    { "feature": "Text", "status": "supported" },
+    { "feature": "Image", "status": "supported" },
+    { "feature": "Clip", "status": "supported" },
+    { "feature": "Transform", "status": "supported" },
+    { "feature": "Opacity", "status": "supported" },
+    { "feature": "LayerCompositing", "status": "supported" },
+    { "feature": "BlendMode", "status": "supported" },
+    { "feature": "FilterEffect", "status": "supported" },
+    { "feature": "PathVector", "status": "supported" },
+    { "feature": "ShaderEffect", "status": "supported" },
+    { "feature": "TextShaping", "status": "partial" },
+    { "feature": "EmojiText", "status": "partial" },
+    { "feature": "AsyncImage", "status": "supported" }
+  ]
+}

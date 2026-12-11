@@ -1,0 +1,6 @@
+import {
+  "wzzc-dev/moui/render",
+  "wzzc-dev/moui_sun_renderer" @sun,
+}
+
+supported_targets = "+native"

@@ -1,0 +1,97 @@
+name: MoUI main drift
+
+on:
+  schedule:
+    - cron: "17 4 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: moui-sun-main-drift
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+# This job reports against MoUI main without advancing the pinned Stage 2 base.
+# A red drift result is informational and is not a required pull-request check.
+jobs:
+  drift:
+    name: MoUI@main drift report
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    defaults:
+      run:
+        working-directory: MoUI-Sun
+    env:
+      MOUI_PDFIUM_DISABLE_PREBUILD_PDFIUM: "1"
+      MOUI_SKIA_DISABLE_PREBUILD_SKIA: "1"
+    steps:
+      - name: Checkout MoUI-Sun
+        uses: actions/checkout@v5
+        with:
+          path: MoUI-Sun
+
+      - name: Checkout MoUI main
+        uses: actions/checkout@v5
+        with:
+          repository: wzzc-dev/MoUI
+          ref: main
+          path: MoUI
+
+      - name: Set up MoonBit
+        shell: bash
+        run: bash scripts/install-moonbit.sh
+
+      - name: Install Linux dependencies
+        shell: bash
+        run: bash ../MoUI/scripts/set_linux_deps.sh
+
+      - name: Update MoonBit registry
+        shell: bash
+        continue-on-error: true
+        run: sh ../MoUI/scripts/ci-moon-update.sh
+
+      - name: Run report-only drift checks
+        shell: bash
+        run: |
+          set +e
+          mkdir -p artifacts/moui-main-drift
+          summary=artifacts/moui-main-drift/summary.txt
+          : > "$summary"
+          node scripts/check-sibling-mo-ui.mjs > artifacts/moui-main-drift/sibling.log 2>&1
+          echo "sibling_check=$?" | tee -a "$summary"
+          commands=(
+            "moon fmt --check"
+            "moon test moui_sun/graphics moui_sun/text moui_sun/renderer moui_sun/softbuffer --target native"
+            "moon test moui_sun_renderer --target native"
+            "moon test tests/golden --target native"
+            "moon test tools/capabilities --target native"
+          )
+          for index in "${!commands[@]}"; do
+            command="${commands[$index]}"
+            log="artifacts/moui-main-drift/check-$((index + 1)).log"
+            printf '=== %s ===\n' "$command" | tee -a "$summary"
+            sh -c "$command" >"$log" 2>&1
+            status=$?
+            echo "exit_status=$status log=$log" | tee -a "$summary"
+          done
+          if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+            {
+              echo "## MoUI@main drift report"
+              echo ""
+              echo "The pinned Stage 2 base remains 47f71a7416b986ee7f5413a82f92ee6c88c28a1b."
+              echo ""
+              echo '```text'
+              cat "$summary"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit 0
+
+      - name: Upload drift report
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: moui-sun-moui-main-drift
+          path: MoUI-Sun/artifacts/moui-main-drift/
+          if-no-files-found: warn

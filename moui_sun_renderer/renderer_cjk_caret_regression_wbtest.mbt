@@ -3,6 +3,7 @@
 /// the lazy CJK face registers in the measure path, so the commit frame's
 /// caret lands after the committed text instead of at the placeholder
 /// estimate (9.6 pt/char) while the draw path already renders full glyphs.
+#skip("requires the macOS system CJK fallback font stack")
 test "measure registers the CJK face before computing carets" {
   let target = SunPresentTarget::new(description="cjk-caret", present=_ => true)
   let renderer = create_with_present_target(

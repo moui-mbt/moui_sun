@@ -5,6 +5,7 @@
 /// placeholder boxes and Chinese input looked unsupported on the Sun route.
 /// The fallback face registers lazily on the first uncovered run, so the test
 /// drives a real `DrawText` before asserting coverage.
+#skip("requires the macOS system CJK fallback font stack")
 test "sun default fonts cover CJK codepoints after the first CJK draw" {
   let presented = Ref(None)
   let target = SunPresentTarget::new(description="cjk-fallback", present=frame => {

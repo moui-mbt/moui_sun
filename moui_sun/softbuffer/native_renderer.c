@@ -17,6 +17,15 @@
 // client pixels when DPI or the window size makes the two differ, so the rest
 // of the window keeps the frame it already shows.
 // ============================================================================
+#pragma comment(lib, "user32.lib")
+#pragma comment(lib, "gdi32.lib")
+#pragma comment(lib, "kernel32.lib")
+#pragma comment(lib, "ole32.lib")
+#pragma comment(lib, "oleaut32.lib")
+#pragma comment(lib, "shell32.lib")
+#pragma comment(lib, "dwmapi.lib")
+#pragma comment(lib, "imm32.lib")
+#pragma comment(lib, "advapi32.lib")
 #include <windows.h>
 
 // Swap one tightly packed RGBA rectangle into a BGRA buffer.

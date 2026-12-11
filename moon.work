@@ -1,0 +1,15 @@
+members = [
+  "./moui_sun",
+  "./moui_sun_renderer",
+  "./examples/showcase",
+  "./examples/chrome_demo",
+  "./benchmarks/performance_budget",
+  "./tests",
+  "./tools",
+  "../MoUI/moui",
+  "../MoUI/moui_skia",
+  "../MoUI/moui_skia_renderer",
+  "../MoUI/examples/showcase",
+  "../MoUI/examples/chrome_demo",
+  "../MoUI/examples/excel",
+]

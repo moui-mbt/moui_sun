@@ -256,7 +256,7 @@ test "TextSystem rejects empty font data without mutating registry" {
 ///|
 test "TextSystem registers checked font files" {
   let system = @text.TextSystem::new()
-  let path = "/private/tmp/sun-text-system-register-font-file.ttf"
+  let path = "/tmp/sun-text-system-register-font-file.ttf"
   let font_bytes = make_text_system_wide_font()
   write_text_system_font_fixture(path, font_bytes)
 
@@ -292,7 +292,7 @@ test "TextSystem registers checked font files" {
 ///|
 test "TextSystem register_font_file returns checked face" {
   let system = @text.TextSystem::new()
-  let path = "/private/tmp/sun-text-system-register-font-file-face.ttf"
+  let path = "/tmp/sun-text-system-register-font-file-face.ttf"
   write_text_system_font_fixture(path, make_text_system_ab_font())
 
   match system.register_font_file("ui", path) {
@@ -317,7 +317,7 @@ test "TextSystem register_font_file errors preserve registry" {
   assert_eq(system.font_count(), 1)
   assert_true(system.contains_cached_font_face("ui"))
 
-  let missing_path = "/private/tmp/sun-text-system-register-font-file-missing/nope.ttf"
+  let missing_path = "/tmp/sun-text-system-register-font-file-missing/nope.ttf"
   match system.register_font_file_result("ui", missing_path) {
     Err(FontFileReadFailed("ui", path)) => assert_eq(path, missing_path)
     _ => abort("expected missing file to be rejected")
@@ -326,7 +326,7 @@ test "TextSystem register_font_file errors preserve registry" {
   assert_true(system.contains_font("ui"))
   assert_true(system.contains_cached_font_face("ui"))
 
-  let invalid_path = "/private/tmp/sun-text-system-register-font-file-invalid.ttf"
+  let invalid_path = "/tmp/sun-text-system-register-font-file-invalid.ttf"
   write_text_system_font_fixture(invalid_path, b"not-font")
   match system.register_font_file_result("bad", invalid_path) {
     Err(FontParseFailed("bad", UnexpectedEndOfData(0, 12, 8))) => ()
@@ -336,7 +336,7 @@ test "TextSystem register_font_file errors preserve registry" {
   assert_true(!system.contains_font("bad"))
   assert_true(!system.contains_cached_font_face("bad"))
 
-  let indexed_path = "/private/tmp/sun-text-system-register-font-file-indexed.ttf"
+  let indexed_path = "/tmp/sun-text-system-register-font-file-indexed.ttf"
   write_text_system_font_fixture(indexed_path, make_text_system_wide_font())
   match system.register_font_file_result("ui", indexed_path, font_index=1) {
     Err(FontParseFailed("ui", UnsupportedFontIndex(1))) => ()
@@ -366,7 +366,7 @@ test "TextSystem register_font_file replaces font data and cached face" {
   }
   assert_true(system.contains_cached_font_face("ui"))
 
-  let replacement_path = "/private/tmp/sun-text-system-register-font-file-replace.ttf"
+  let replacement_path = "/tmp/sun-text-system-register-font-file-replace.ttf"
   let replacement_font = make_text_system_wide_font()
   write_text_system_font_fixture(replacement_path, replacement_font)
   match system.register_font_file_result("ui", replacement_path) {
@@ -2866,7 +2866,7 @@ test "TextSystem prepared layout snapshot survives register_font_file replacemen
   assert_eq(prepared_hit.get_index(), 2)
   assert_eq(prepared_hit.get_x(), 12.0)
 
-  let replacement_path = "/private/tmp/sun-text-system-prepared-file-replace.ttf"
+  let replacement_path = "/tmp/sun-text-system-prepared-file-replace.ttf"
   let replacement_font = make_text_system_wide_font()
   write_text_system_font_fixture(replacement_path, replacement_font)
   match system.register_font_file_result("ui", replacement_path) {
@@ -2969,7 +2969,7 @@ test "TextSystem invalid font-file result replacement preserves prepared layout 
   assert_eq(prepared.caret_for_index(2).get_x(), 12.0)
   assert_true(system.contains_cached_font_face("ui"))
 
-  let invalid_path = "/private/tmp/sun-text-system-prepared-file-invalid.ttf"
+  let invalid_path = "/tmp/sun-text-system-prepared-file-invalid.ttf"
   write_text_system_font_fixture(invalid_path, b"not-font")
   match system.register_font_file_result("ui", invalid_path) {
     Err(FontParseFailed("ui", UnexpectedEndOfData(0, 12, 8))) => ()

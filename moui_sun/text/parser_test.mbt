@@ -327,17 +327,16 @@ test "FileFontLoader reports missing and unreadable font sources" {
   }
 
   let source = @text.FontFileSource::new(
-    "/private/tmp/sun-font-loader-missing.ttf",
+    "/tmp/sun-font-loader-missing.ttf",
     font_index=3,
   )
-  assert_eq(source.get_path(), "/private/tmp/sun-font-loader-missing.ttf")
+  assert_eq(source.get_path(), "/tmp/sun-font-loader-missing.ttf")
   assert_eq(source.get_font_index(), 3)
   ignore(loader.insert("ui", source))
   assert_eq(loader.len(), 1)
   assert_true(loader.contains("ui"))
   match @text.load_font_data(loader, "ui") {
-    Err(FontFileReadFailed("ui", "/private/tmp/sun-font-loader-missing.ttf")) =>
-      ()
+    Err(FontFileReadFailed("ui", "/tmp/sun-font-loader-missing.ttf")) => ()
     _ => abort("expected unreadable file font source")
   }
 }

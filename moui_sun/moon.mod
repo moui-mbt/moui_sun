@@ -8,7 +8,7 @@ import {
 
 readme = "README.mbt.md"
 
-repository = "https://github.com/wzzc-dev/MoUI.git"
+repository = "https://github.com/wzzc-dev/MoUI-Sun.git"
 
 license = "Apache-2.0"
 
