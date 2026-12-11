@@ -1,0 +1,305 @@
+name: MoUI-Sun CI
+
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+    branches: [main, dev]
+  workflow_dispatch:
+
+concurrency:
+  group: moui-sun-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+# Hosted runners provide behavior evidence only. Physical-desktop L3 evidence
+# requires a matching desktop session and an observed presentation route.
+jobs:
+  linux:
+    name: Linux Sun lab
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: MoUI-Sun
+    steps:
+      - name: Checkout MoUI-Sun
+        uses: actions/checkout@v5
+        with:
+          path: MoUI-Sun
+
+      - name: Checkout pinned MoUI sibling
+        uses: actions/checkout@v5
+        with:
+          repository: wzzc-dev/MoUI
+          ref: 47f71a7416b986ee7f5413a82f92ee6c88c28a1b
+          path: MoUI
+
+      - name: Set up MoonBit
+        shell: bash
+        run: bash scripts/install-moonbit.sh
+
+      - name: Install Linux dependencies
+        shell: bash
+        run: bash ../MoUI/scripts/set_linux_deps.sh
+
+      - name: Install screenshot tooling
+        shell: bash
+        run: sudo apt-get install -y scrot ffmpeg xauth
+
+      - name: Update MoonBit registry
+        shell: bash
+        run: sh ../MoUI/scripts/ci-moon-update.sh
+
+      - name: Cache MoonBit and dependencies
+        uses: actions/cache@v5
+        with:
+          path: |
+            ~/.moon
+            MoUI-Sun/.mooncakes
+          key: ${{ runner.os }}-moui-sun-moon-${{ hashFiles('MoUI-Sun/.moonbit-toolchain', 'MoUI-Sun/moon.work', 'MoUI-Sun/**/moon.mod', 'MoUI/moui/moon.mod', 'MoUI/moui_skia/moon.mod') }}
+          restore-keys: |
+            ${{ runner.os }}-moui-sun-moon-
+
+      - name: Cache release Skia
+        uses: actions/cache@v5
+        with:
+          path: MoUI/moui_skia/.skia-cache
+          key: ${{ runner.os }}-moui-sun-skia-${{ hashFiles('MoUI/moui_skia/skia-provider-lock.json', 'MoUI/moui_skia/build.mbtx', 'MoUI/moui_skia/native/*.cpp', 'MoUI/moui_skia/native/*.h') }}
+          restore-keys: |
+            ${{ runner.os }}-moui-sun-skia-
+
+      - name: Check sibling checkout
+        shell: bash
+        run: node scripts/check-sibling-mo-ui.mjs --require-pinned
+
+      - name: Check metadata and release closure
+        shell: bash
+        run: |
+          node --test tools/validate-release-closure.test.mjs
+          node tools/validate-release-closure.mjs
+
+      - name: Check formatting
+        shell: bash
+        run: moon fmt --check
+
+      - name: Check the lab workspace
+        shell: bash
+        run: moon check --target native
+
+      - name: Test Sun core packages
+        shell: bash
+        run: moon test moui_sun/graphics moui_sun/text moui_sun/renderer moui_sun/softbuffer --target native
+
+      - name: Test Sun renderer provider
+        shell: bash
+        run: moon test moui_sun_renderer --target native
+
+      - name: Test Sun golden scenes
+        shell: bash
+        run: moon test tests/golden --target native
+
+      - name: Check Sun capability catalog
+        shell: bash
+        run: moon test tools/capabilities --target native
+
+      - name: Check the visual parity gate itself
+        shell: bash
+        run: node scripts/visual-parity-gate.mjs --self-test
+
+      - name: Capture a real Xvfb Showcase frame
+        shell: bash
+        run: bash scripts/capture-showcase-sun.sh --out artifacts/showcase-sun.png --section 0
+
+      - name: Run Sun control matrix
+        shell: bash
+        run: node scripts/visual-control-matrix.mjs --renderer sun --out artifacts/vm-sun --keep-rgba
+
+      - name: Run Skia control matrix
+        shell: bash
+        run: node scripts/visual-control-matrix.mjs --renderer skia --out artifacts/vm-skia --keep-rgba
+
+      - name: Enforce Sun/Skia visual parity
+        shell: bash
+        run: node scripts/visual-parity-gate.mjs --sun artifacts/vm-sun --skia artifacts/vm-skia --max-avg 3 --max-worst 10 --report artifacts/visual-parity.json
+
+      - name: Upload Linux behavior evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: moui-sun-linux-behavior-evidence
+          path: |
+            MoUI-Sun/artifacts/showcase-sun.png
+            MoUI-Sun/artifacts/vm-sun/report.json
+            MoUI-Sun/artifacts/vm-skia/report.json
+            MoUI-Sun/artifacts/visual-parity.json
+          if-no-files-found: warn
+
+  macos:
+    name: macOS Sun lab
+    runs-on: macos-latest
+    timeout-minutes: 50
+    defaults:
+      run:
+        working-directory: MoUI-Sun
+    env:
+      MOUI_PDFIUM_DISABLE_PREBUILD_PDFIUM: "1"
+      MOUI_SKIA_DISABLE_PREBUILD_SKIA: "1"
+    steps:
+      - name: Checkout MoUI-Sun
+        uses: actions/checkout@v5
+        with:
+          path: MoUI-Sun
+
+      - name: Checkout pinned MoUI sibling
+        uses: actions/checkout@v5
+        with:
+          repository: wzzc-dev/MoUI
+          ref: 47f71a7416b986ee7f5413a82f92ee6c88c28a1b
+          path: MoUI
+
+      - name: Set up MoonBit
+        shell: bash
+        run: bash scripts/install-moonbit.sh
+
+      - name: Update MoonBit registry
+        shell: bash
+        run: sh ../MoUI/scripts/ci-moon-update.sh
+
+      - name: Cache MoonBit and dependencies
+        uses: actions/cache@v5
+        with:
+          path: |
+            ~/.moon
+            MoUI-Sun/.mooncakes
+          key: ${{ runner.os }}-moui-sun-moon-${{ hashFiles('MoUI-Sun/.moonbit-toolchain', 'MoUI-Sun/moon.work', 'MoUI-Sun/**/moon.mod', 'MoUI/moui/moon.mod') }}
+          restore-keys: |
+            ${{ runner.os }}-moui-sun-moon-
+
+      - name: Check sibling checkout
+        shell: bash
+        run: node scripts/check-sibling-mo-ui.mjs --require-pinned
+
+      - name: Check formatting
+        shell: bash
+        run: moon fmt --check
+
+      - name: Test Sun core packages
+        shell: bash
+        run: moon test moui_sun/graphics moui_sun/text moui_sun/renderer moui_sun/softbuffer --target native
+
+      - name: Test Sun renderer provider
+        shell: bash
+        run: moon test moui_sun_renderer --target native
+
+      - name: Run macOS Sun host smokes
+        shell: bash
+        run: node scripts/run-macos-smokes.mjs
+
+      - name: Upload macOS smoke evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: moui-sun-macos-behavior-evidence
+          path: MoUI-Sun/artifacts/macos-smokes/
+          if-no-files-found: warn
+
+  windows:
+    name: Windows Sun lab
+    runs-on: windows-2022
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: MoUI-Sun
+    env:
+      MOUI_PDFIUM_DISABLE_PREBUILD_PDFIUM: "1"
+      MOUI_SKIA_DISABLE_PREBUILD_SKIA: "1"
+    steps:
+      - name: Checkout MoUI-Sun
+        uses: actions/checkout@v5
+        with:
+          path: MoUI-Sun
+
+      - name: Checkout pinned MoUI sibling
+        uses: actions/checkout@v5
+        with:
+          repository: wzzc-dev/MoUI
+          ref: 47f71a7416b986ee7f5413a82f92ee6c88c28a1b
+          path: MoUI
+
+      - name: Set up MoonBit
+        shell: pwsh
+        run: powershell -ExecutionPolicy Bypass -File scripts/install-moonbit.ps1
+
+      - name: Update MoonBit registry
+        shell: bash
+        run: sh ../MoUI/scripts/ci-moon-update.sh
+
+      - name: Cache MoonBit and dependencies
+        uses: actions/cache@v5
+        with:
+          path: |
+            ~/.moon
+            MoUI-Sun\.mooncakes
+          key: ${{ runner.os }}-moui-sun-moon-${{ hashFiles('MoUI-Sun/.moonbit-toolchain', 'MoUI-Sun/moon.work', 'MoUI-Sun/**/moon.mod', 'MoUI/moui/moon.mod') }}
+          restore-keys: |
+            ${{ runner.os }}-moui-sun-moon-
+
+      - name: Check sibling checkout
+        shell: pwsh
+        run: node scripts/check-sibling-mo-ui.mjs --require-pinned
+
+      - name: Set up vcpkg zlib
+        shell: pwsh
+        run: powershell -ExecutionPolicy Bypass -File ..\MoUI\scripts\windows\setup_msvc_deps.ps1 -InstallZlib
+
+      - name: Test Sun modules and link the Windows showcase
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          . ..\MoUI\scripts\windows\msvc_env.ps1 -VcpkgRoot ..\MoUI\.tools\vcpkg-msvc
+          Enable-MsvcC11Atomics
+          New-Item -ItemType Directory -Path artifacts\windows-smoke -Force | Out-Null
+          $checks = @(
+            @{ Name = "sun-core"; Args = @("test", "moui_sun/graphics", "moui_sun/text", "moui_sun/renderer", "moui_sun/softbuffer", "--target", "native") },
+            @{ Name = "sun-provider"; Args = @("test", "moui_sun_renderer", "--target", "native") },
+            @{ Name = "windows-showcase-link"; Args = @("build", "examples/showcase/windows_sun", "--target", "native") }
+          )
+          $results = @()
+          $allPassed = $true
+          foreach ($check in $checks) {
+            $log = "artifacts\windows-smoke\$($check.Name).log"
+            & moon @($check.Args) 2>&1 | Tee-Object -FilePath $log
+            $exitCode = $LASTEXITCODE
+            if ($exitCode -ne 0) {
+              $allPassed = $false
+            }
+            $results += @{
+              name = $check.Name
+              command = "moon $($check.Args -join ' ')"
+              exitCode = $exitCode
+              status = if ($exitCode -eq 0) { "passed" } else { "failed" }
+              log = $log
+            }
+          }
+          $report = @{
+            schemaVersion = 1
+            kind = "moui-sun-windows-smoke"
+            evidenceBoundary = "behavior-evidence-not-physical-desktop-L3"
+            status = if ($allPassed) { "passed" } else { "failed" }
+            checks = $results
+          }
+          $report | ConvertTo-Json -Depth 5 | Set-Content -Encoding UTF8 artifacts\windows-smoke\report.json
+          if (-not $allPassed) {
+            exit 1
+          }
+
+      - name: Upload Windows behavior evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: moui-sun-windows-behavior-evidence
+          path: MoUI-Sun/artifacts/windows-smoke/
+          if-no-files-found: warn

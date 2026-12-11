@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "description": "MoUI-Sun release ownership catalog. The external lab owns the Sun renderer implementation and its lab packages; MoUI main no longer owns their release closure.",
+  "releaseStages": [
+    "core-modules",
+    "lab-entrypoints",
+    "lab-validation"
+  ],
+  "baseDependency": {
+    "name": "wzzc-dev/moui",
+    "version": "0.10.7",
+    "pinnedCommit": "47f71a7416b986ee7f5413a82f92ee6c88c28a1b"
+  },
+  "modules": [
+    {
+      "name": "wzzc-dev/moui_sun",
+      "directory": "moui_sun",
+      "publication": "public",
+      "role": "renderer-core",
+      "releaseStage": "core-modules"
+    },
+    {
+      "name": "wzzc-dev/moui_sun_renderer",
+      "directory": "moui_sun_renderer",
+      "publication": "public",
+      "role": "renderer-provider",
+      "releaseStage": "core-modules"
+    },
+    {
+      "name": "wzzc-dev/moui_sun_showcase",
+      "directory": "examples/showcase",
+      "publication": "internal",
+      "role": "example",
+      "releaseStage": "lab-entrypoints"
+    },
+    {
+      "name": "wzzc-dev/moui_sun_chrome_demo",
+      "directory": "examples/chrome_demo",
+      "publication": "internal",
+      "role": "example",
+      "releaseStage": "lab-entrypoints"
+    },
+    {
+      "name": "benchmarks/performance_budget",
+      "directory": "benchmarks/performance_budget",
+      "publication": "internal",
+      "role": "benchmark",
+      "releaseStage": "lab-validation"
+    },
+    {
+      "name": "wzzc-dev/moui_sun_tests",
+      "directory": "tests",
+      "publication": "internal",
+      "role": "test",
+      "releaseStage": "lab-validation"
+    },
+    {
+      "name": "wzzc-dev/moui_sun_tools",
+      "directory": "tools",
+      "publication": "internal",
+      "role": "tooling",
+      "releaseStage": "lab-validation"
+    }
+  ]
+}

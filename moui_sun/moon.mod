@@ -1,0 +1,17 @@
+name = "wzzc-dev/moui_sun"
+
+version = "0.10.7"
+
+import {
+  "moonbitlang/x@0.5.6",
+}
+
+readme = "README.mbt.md"
+
+repository = "https://github.com/wzzc-dev/MoUI-Sun.git"
+
+license = "Apache-2.0"
+
+keywords = [ "graphics", "text", "renderer", "cpu-raster", "moui" ]
+
+description = "Experimental MoonBit-native CPU raster stack for MoUI"
