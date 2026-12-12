@@ -175,6 +175,36 @@ pub fn TextSystem::register_font_data_result(
 }
 
 ///|
+/// Register already-parsed checked font data under a caller-provided key.
+///
+/// Platform font registration resolves the same file under several family and
+/// weight aliases. Parsing the bytes again for every alias duplicates the
+/// face's cmap, metrics and glyph memo; this entry point lets a caller share
+/// one parsed `FontFace` across all of those keys while preserving the normal
+/// loader and face-cache insertion order.
+pub fn TextSystem::register_parsed_font_data_result(
+  self : TextSystem,
+  key : String,
+  font_data : FontData,
+  face : FontFace,
+) -> TextSystemFontRegistration {
+  let did_replace = self.loader.contains(key)
+  let did_replace_cached_face = self.face_cache.contains(key)
+  ignore(self.loader.insert(key, font_data))
+  if !did_replace {
+    self.font_keys.push(key)
+  }
+  {
+    key,
+    face: self.face_cache.insert(key, face),
+    font_data,
+    did_replace,
+    did_replace_cached_face,
+    font_count: self.font_count(),
+  }
+}
+
+///|
 /// Read checked font bytes from a file and register them under a
 /// caller-provided key, caching the loaded data in this TextSystem.
 pub fn TextSystem::register_font_file(

@@ -10,6 +10,7 @@ fn SunRasterRenderer::register_font_family_data(
   data : Bytes,
   weight~ : Int32 = 400,
 ) -> Unit {
+  self.ensure_default_platform_fonts()
   for key in sun_font_family_registration_keys(family, weight) {
     ignore(self.text_system.register_font_bytes(key, data))
   }
@@ -36,20 +37,107 @@ priv struct SunBundledFontSource {
 }
 
 ///|
-fn SunRasterRenderer::register_default_platform_fonts(
+/// Register the platform font stack on first use.
+///
+/// A renderer without text must not parse every system face during
+/// construction. Registration still happens before any text lookup or custom
+/// font registration, so the family and fallback order is unchanged.
+fn SunRasterRenderer::ensure_default_platform_fonts(
   self : SunRasterRenderer,
 ) -> Unit {
+  if self.platform_fonts_registered {
+    return
+  }
+  self.platform_fonts_registered = true
+  let parsed_faces : Map[String, (@sun_text.FontData, @sun_text.FontFace)] = Map([],
+  )
+  let failed_paths : Map[String, Unit] = Map([])
   for face in sun_default_platform_font_faces() {
-    match sun_platform_font_file_data(face.path) {
-      Some(data) =>
-        for family in face.families {
-          for key in sun_font_family_registration_keys(family, face.weight) {
-            ignore(self.text_system.register_font_bytes(key, data))
+    if failed_paths.contains(face.path) {
+      continue
+    }
+    let parsed = match parsed_faces.get(face.path) {
+      Some(parsed) => Some(parsed)
+      None => {
+        let font_data = match sun_platform_font_file_data(face.path) {
+          Some(data) => Some(@sun_text.FontData::new(data))
+          None => None
+        }
+        match font_data {
+          Some(font_data) =>
+            match font_data.parse() {
+              Ok(parsed_face) => {
+                self.platform_font_parse_count = self.platform_font_parse_count +
+                  1
+                self.platform_font_unique_file_count = self.platform_font_unique_file_count +
+                  1
+                let parsed = (font_data, parsed_face)
+                parsed_faces.set(face.path, parsed)
+                Some(parsed)
+              }
+              Err(_) => {
+                failed_paths.set(face.path, ())
+                None
+              }
+            }
+          None => {
+            failed_paths.set(face.path, ())
+            None
           }
         }
+      }
+    }
+    match parsed {
+      Some(parsed) => {
+        let (font_data, parsed_face) = parsed
+        for family in face.families {
+          for key in sun_font_family_registration_keys(family, face.weight) {
+            ignore(
+              self.text_system.register_parsed_font_data_result(
+                key, font_data, parsed_face,
+              ),
+            )
+            self.platform_font_registration_count = self.platform_font_registration_count +
+              1
+          }
+        }
+      }
       None => ()
     }
   }
+}
+
+///|
+/// Return whether the default platform font stack has been registered.
+pub fn SunRasterRenderer::platform_fonts_registered(
+  self : SunRasterRenderer,
+) -> Bool {
+  self.platform_fonts_registered
+}
+
+///|
+/// Return the number of unique font files parsed during lazy platform
+/// registration. Aliased family/weight keys share these parsed faces.
+pub fn SunRasterRenderer::platform_font_parse_count(
+  self : SunRasterRenderer,
+) -> Int32 {
+  self.platform_font_parse_count
+}
+
+///|
+/// Return the number of unique readable platform font files.
+pub fn SunRasterRenderer::platform_font_unique_file_count(
+  self : SunRasterRenderer,
+) -> Int32 {
+  self.platform_font_unique_file_count
+}
+
+///|
+/// Return the number of family/weight keys registered for platform faces.
+pub fn SunRasterRenderer::platform_font_registration_count(
+  self : SunRasterRenderer,
+) -> Int32 {
+  self.platform_font_registration_count
 }
 
 ///|
@@ -357,6 +445,7 @@ fn SunRasterRenderer::resolved_faces(
   self : SunRasterRenderer,
   font : @core.FontSpec,
 ) -> Array[@sun_text.FontFace] {
+  self.ensure_default_platform_fonts()
   let faces : Array[@sun_text.FontFace] = []
   let seen : Map[String, Unit] = Map([])
   for key in sun_font_spec_candidate_keys(font) {

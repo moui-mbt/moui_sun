@@ -179,7 +179,7 @@ pub fn golden_render_frames(
       ),
     ),
     @moui_sun_renderer.SunPresentTarget::new(description="moui-golden", present=frame => {
-      frames.push(frame)
+      frames.push(frame.snapshot())
       true
     }),
   )

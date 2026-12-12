@@ -283,7 +283,7 @@ fn matrix_render_sun(
       scale_factor=2.0,
     ),
     @moui_sun_renderer.SunPresentTarget::new(description="moui-visual-matrix", present=frame => {
-      frames.push(frame)
+      frames.push(frame.snapshot())
       true
     }),
   )

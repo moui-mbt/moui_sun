@@ -29,6 +29,17 @@ priv struct SunShadowMaskEntry {
 let sun_shadow_cache_capacity : Int32 = 8
 
 ///|
+/// Shadow masks and their blur output are layer-sized RGBA pixmaps. Cap their
+/// retained bytes as well as their entry count so a few large popups cannot
+/// pin dozens of megabytes after they close.
+let sun_shadow_cache_byte_budget_default : Int64 = 16L * 1024L * 1024L
+
+///|
+fn sun_shadow_cache_byte_budget() -> Int64 {
+  sun_shadow_cache_byte_budget_default
+}
+
+///|
 fn sun_shadow_mask_key_eq(a : SunShadowMaskKey, b : SunShadowMaskKey) -> Bool {
   a.width == b.width &&
   a.height == b.height &&
@@ -108,21 +119,73 @@ fn SunRasterRenderer::rasterize_shadow_mask(
     }
   }
   let masked = if key.blur > 0 {
-    sun_box_blur_pixmap(shadow_pixmap, key.blur.to_double())
+    self.sun_box_blur_pixmap(shadow_pixmap, key.blur.to_double())
   } else {
     shadow_pixmap
   }
-  let cache = self.shadow_cache
-  if cache.length() < sun_shadow_cache_capacity {
-    cache.push({ key, pixmap: masked, })
-  } else {
-    // Round-robin eviction: a UI keeps only a handful of shadow styles alive,
-    // and an evicted entry costs one mask raster plus three blur passes.
-    cache[self.shadow_cache_next] = { key, pixmap: masked, }
-    self.shadow_cache_next = (self.shadow_cache_next + 1) %
-      sun_shadow_cache_capacity
-  }
+  self.store_shadow_mask(key, masked)
   masked
+}
+
+///|
+fn SunRasterRenderer::store_shadow_mask(
+  self : SunRasterRenderer,
+  key : SunShadowMaskKey,
+  pixmap : @sun_graphics.Pixmap,
+) -> Unit {
+  let incoming_bytes = sun_pixmap_estimated_bytes(pixmap)
+  // A mask larger than the whole budget would evict everything and still
+  // remain over budget. Render it without retaining it.
+  if incoming_bytes > self.shadow_cache_byte_budget {
+    return
+  }
+  let cache = self.shadow_cache
+  let mut index = self.shadow_cache_next
+  while !cache.is_empty() &&
+        (
+          cache.length() >= sun_shadow_cache_capacity ||
+          self.shadow_cache_byte_size + incoming_bytes >
+          self.shadow_cache_byte_budget
+        ) {
+    if index >= cache.length() {
+      index = 0
+    }
+    let evicted = cache[index]
+    self.shadow_cache_byte_size = self.shadow_cache_byte_size -
+      sun_pixmap_estimated_bytes(evicted.pixmap)
+    ignore(cache.remove(index))
+  }
+  cache.push({ key, pixmap, })
+  self.shadow_cache_byte_size = self.shadow_cache_byte_size + incoming_bytes
+  self.shadow_cache_next = if cache.is_empty() {
+    0
+  } else {
+    index % cache.length()
+  }
+}
+
+///|
+/// Return the number of retained shadow masks.
+pub fn SunRasterRenderer::shadow_cache_entry_count(
+  self : SunRasterRenderer,
+) -> Int32 {
+  self.shadow_cache.length()
+}
+
+///|
+/// Return the retained shadow-mask bytes.
+pub fn SunRasterRenderer::shadow_cache_byte_size(
+  self : SunRasterRenderer,
+) -> Int64 {
+  self.shadow_cache_byte_size
+}
+
+///|
+/// Return the retained shadow-mask byte budget.
+pub fn SunRasterRenderer::shadow_cache_byte_budget(
+  self : SunRasterRenderer,
+) -> Int64 {
+  self.shadow_cache_byte_budget
 }
 
 ///|

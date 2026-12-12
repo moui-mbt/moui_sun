@@ -207,7 +207,7 @@ fn SunRasterRenderer::render_command(
           // Blur radii are logical; the layer pixmap is device-resolution, so
           // scale the kernel by DPR to keep the perceived softness.
           let effective_pixmap = if blur_radius > 0.0 {
-            sun_box_blur_pixmap(
+            self.sun_box_blur_pixmap(
               layer_pixmap,
               blur_radius * self.metrics.scale_factor,
             )
@@ -672,7 +672,11 @@ fn sun_filter_effect(effect : @core.FilterEffect) -> @sun_graphics.PaintFilter {
 }
 
 ///|
-fn sun_box_blur_pixmap(
+let sun_blur_scratch_byte_cap : Int64 = 4L * 1024L * 1024L
+
+///|
+fn SunRasterRenderer::sun_box_blur_pixmap(
+  self : SunRasterRenderer,
   src : @sun_graphics.Pixmap,
   radius : Double,
 ) -> @sun_graphics.Pixmap {
@@ -684,24 +688,54 @@ fn sun_box_blur_pixmap(
   // Three-pass box blur approximates a Gaussian kernel, producing much smoother
   // falloff than a single pass while keeping the same effective blur spread.
   // All six directional passes run over the raw interleaved byte buffer with
-  // integer sliding windows and a sum → channel lookup table, and the two
-  // scratch pixmaps are allocated once for the whole chain. The earlier form
-  // allocated two pixmaps per pass and moved every pixel through `Color`
-  // get/set with double sums, which made a single popup shadow cost ~200 ms
-  // in a debug build.
+  // integer sliding windows and a sum → channel lookup table. The fresh output
+  // is owned by the caller (and can be retained in a shadow cache); the
+  // intermediate scratch is reused across calls when its device size matches
+  // and stays under a small byte cap. Large full-window scratches are
+  // allocated for that call only instead of pinning tens of megabytes.
   let k = 2 * r + 1
   let lut = sun_blur_lut(k, r)
-  let scratch_a = @sun_graphics.Pixmap::new(w, h)
-  let scratch_b = @sun_graphics.Pixmap::new(w, h)
-  let a = scratch_a.get_pixels()
-  let b = scratch_b.get_pixels()
+  let scratch = if w.to_int64() * h.to_int64() * 4L <= sun_blur_scratch_byte_cap {
+    match self.blur_scratch {
+      Some(cached) =>
+        if cached.get_width() == w && cached.get_height() == h {
+          cached
+        } else {
+          let created = @sun_graphics.Pixmap::new(w, h)
+          self.blur_scratch = Some(created)
+          self.blur_scratch_allocation_count = self.blur_scratch_allocation_count +
+            1
+          created
+        }
+      None => {
+        let created = @sun_graphics.Pixmap::new(w, h)
+        self.blur_scratch = Some(created)
+        self.blur_scratch_allocation_count = self.blur_scratch_allocation_count +
+          1
+        created
+      }
+    }
+  } else {
+    @sun_graphics.Pixmap::new(w, h)
+  }
+  let output = @sun_graphics.Pixmap::new(w, h)
+  let a = scratch.get_pixels()
+  let b = output.get_pixels()
   let mut source = src.get_pixels()
   for _pass in 0..<3 {
     sun_box_blur_horizontal(source, a, w, h, r, lut)
     sun_box_blur_vertical(a, b, w, h, r, lut)
     source = b
   }
-  scratch_b
+  output
+}
+
+///|
+/// Return how many reusable blur scratch pixmaps this renderer allocated.
+pub fn SunRasterRenderer::blur_scratch_allocation_count(
+  self : SunRasterRenderer,
+) -> Int32 {
+  self.blur_scratch_allocation_count
 }
 
 ///|
