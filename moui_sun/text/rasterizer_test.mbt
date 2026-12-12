@@ -476,3 +476,49 @@ test "Rasterizer::to_mask snapshots grayscale pixels" {
   rasterizer.clear()
   assert_eq(mask.get_pixels()[1 * 4 + 1], 255)
 }
+
+///|
+test "TextMaskCache::with_limits evicts oldest masks over the byte budget" {
+  let cache = @text.TextMaskCache::with_limits(8, 8)
+  assert_true(cache.is_byte_bounded())
+  assert_eq(cache.byte_budget(), 8)
+  let first = @text.CoverageMask::new(2, 2, FixedArray::make(4, 10))
+  let second = @text.CoverageMask::new(2, 2, FixedArray::make(4, 20))
+  let third = @text.CoverageMask::new(2, 2, FixedArray::make(4, 30))
+  ignore(cache.insert("first", first))
+  ignore(cache.insert("second", second))
+  assert_eq(cache.byte_size(), 8)
+  ignore(cache.insert("third", third))
+  assert_eq(cache.len(), 2)
+  assert_eq(cache.byte_size(), 8)
+  assert_true(cache.get("first") is None)
+  assert_true(cache.get("second") is Some(_))
+  assert_true(cache.get("third") is Some(_))
+  cache.remove("third")
+  assert_eq(cache.byte_size(), 4)
+  cache.clear()
+  assert_eq(cache.byte_size(), 0)
+}
+
+///|
+test "GlyphMaskCache::with_limits evicts oldest masks over the byte budget" {
+  let cache = @text.GlyphMaskCache::with_limits(8, 8)
+  assert_true(cache.is_byte_bounded())
+  assert_eq(cache.byte_budget(), 8)
+  let first = @text.CoverageMask::new(2, 2, FixedArray::make(4, 40))
+  let second = @text.CoverageMask::new(2, 2, FixedArray::make(4, 50))
+  let third = @text.CoverageMask::new(2, 2, FixedArray::make(4, 60))
+  ignore(cache.insert("first", first))
+  ignore(cache.insert("second", second))
+  assert_eq(cache.byte_size(), 8)
+  ignore(cache.insert("third", third))
+  assert_eq(cache.len(), 2)
+  assert_eq(cache.byte_size(), 8)
+  assert_true(cache.get("first") is None)
+  assert_true(cache.get("second") is Some(_))
+  assert_true(cache.get("third") is Some(_))
+  cache.remove("third")
+  assert_eq(cache.byte_size(), 4)
+  cache.clear()
+  assert_eq(cache.byte_size(), 0)
+}

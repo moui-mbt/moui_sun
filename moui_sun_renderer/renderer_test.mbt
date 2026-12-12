@@ -1709,3 +1709,129 @@ test "sun renderer gradient stroke on path" {
     None => fail("expected Sun frame")
   }
 }
+
+///|
+/// Present targets can consume the frame synchronously without a full-surface
+/// copy. A caller that stores the frame across renders must snapshot it; this
+/// also pins top-down RGBA row order and zero-copy `bytes()` aliasing.
+test "sun presented frame borrows canvas pixels and snapshot preserves rows" {
+  let presented : Ref[@moui_sun_renderer.SunPixelFrame?] = Ref(None)
+  let captured : Ref[@moui_sun_renderer.SunPixelFrame?] = Ref(None)
+  let target = @moui_sun_renderer.SunPresentTarget::new(
+    description="frame-lifetime",
+    present=frame => {
+      presented.val = Some(frame)
+      captured.val = Some(frame.snapshot())
+      true
+    },
+  )
+  let renderer = @moui_sun_renderer.create_with_present_target(
+    @core.SurfaceMetrics::from_logical(
+      size=@core.Size::new(width=4.0, height=2.0),
+    ),
+    target,
+  )
+  renderer.render([
+    Clear(@core.Color::white()),
+    FillRect(
+      @core.Rect::new(x=0.0, y=0.0, width=4.0, height=1.0),
+      @core.Color::rgba(r=1.0, g=0.0, b=0.0, a=1.0),
+    ),
+    FillRect(
+      @core.Rect::new(x=0.0, y=1.0, width=4.0, height=1.0),
+      @core.Color::rgba(r=0.0, g=0.0, b=1.0, a=1.0),
+    ),
+  ])
+  guard presented.val is Some(frame) else {
+    fail("expected borrowed Sun frame")
+  }
+  guard captured.val is Some(snapshot) else {
+    fail("expected captured Sun frame snapshot")
+  }
+  inspect(frame.width(), content="4")
+  inspect(frame.height(), content="2")
+  inspect(frame.row_bytes(), content="16")
+  inspect(frame.bytes().length(), content="32")
+  // Top-left is red, bottom-left is blue: proving RGBA order and top-down rows.
+  assert_true(frame.pixels()[0].to_int() > 200)
+  assert_true(frame.pixels()[1].to_int() < 60)
+  assert_true(frame.pixels()[2].to_int() < 60)
+  assert_true(frame.pixels()[3].to_int() == 255)
+  let bottom = 4 * 4
+  assert_true(frame.pixels()[bottom].to_int() < 60)
+  assert_true(frame.pixels()[bottom + 1].to_int() < 60)
+  assert_true(frame.pixels()[bottom + 2].to_int() > 200)
+  for index in 0..<frame.bytes().length() {
+    if frame.bytes()[index] != snapshot.bytes()[index] {
+      fail("snapshot must match the presented bytes")
+    }
+  }
+  // `bytes()` is a zero-copy view of the same pixel storage.
+  snapshot.pixels()[2] = 1
+  assert_true(frame.pixels()[0].to_int() > 200)
+  assert_true(frame.pixels()[2].to_int() < 60)
+  renderer.render([Clear(@core.Color::rgba(r=0.0, g=1.0, b=0.0, a=1.0))])
+  // The borrowed frame follows the reusable canvas; the snapshot stays intact.
+  assert_true(frame.pixels()[0].to_int() < 60)
+  assert_true(frame.pixels()[1].to_int() > 200)
+  assert_true(frame.pixels()[2].to_int() < 60)
+  assert_true(snapshot.pixels()[0].to_int() > 200)
+  assert_true(snapshot.pixels()[1].to_int() < 60)
+  assert_eq(snapshot.pixels()[2].to_int(), 1)
+  assert_eq(snapshot.bytes()[2].to_int(), 1)
+  assert_true(snapshot.pixels()[bottom + 2].to_int() > 200)
+}
+
+///|
+/// Shadow masks are retained by bytes as well as count. Six large masks exceed
+/// the 16 MiB budget while still under the eight-entry cap, so at least one
+/// must be dropped. Re-drawing the surviving key stays a cache hit.
+test "sun shadow cache stays within its byte budget" {
+  let target = @moui_sun_renderer.SunPresentTarget::new(
+    description="shadow-budget",
+    present=_ => true,
+  )
+  let renderer = @moui_sun_renderer.create_with_present_target(
+    @core.SurfaceMetrics::from_logical(
+      size=@core.Size::new(width=8.0, height=8.0),
+    ),
+    target,
+  )
+  let shadows : Array[@core.ShadowSpec] = []
+  for index in 0..<6 {
+    shadows.push(
+      @core.ShadowSpec::new(
+        rect=@core.RoundedRect::new(
+          rect=@core.Rect::new(
+            x=0.0,
+            y=0.0,
+            width=900.0 + index.to_double(),
+            height=900.0 + index.to_double(),
+          ),
+          radius=4.0,
+        ),
+        color=@core.Color::rgba(r=0.0, g=0.0, b=0.0, a=0.5),
+        offset=@core.Point::new(x=0.0, y=0.0),
+        blur_radius=0.0,
+        spread=0.0,
+      ),
+    )
+  }
+  let commands : Array[@core.DrawCommand] = [Clear(@core.Color::white())]
+  for shadow in shadows {
+    commands.push(DrawShadow(shadow))
+  }
+  renderer.render(commands)
+  let entries = renderer.shadow_cache_entry_count()
+  let bytes = renderer.shadow_cache_byte_size()
+  assert_true(entries > 0)
+  assert_true(entries < shadows.length())
+  assert_true(bytes > 0)
+  assert_true(bytes <= renderer.shadow_cache_byte_budget())
+  renderer.render([
+    Clear(@core.Color::white()),
+    DrawShadow(shadows[shadows.length() - 1]),
+  ])
+  assert_eq(renderer.shadow_cache_entry_count(), entries)
+  assert_eq(renderer.shadow_cache_byte_size(), bytes)
+}

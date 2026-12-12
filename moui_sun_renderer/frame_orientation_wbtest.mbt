@@ -22,6 +22,7 @@ test "sun pixel frame rows are top-down" {
   let green = frame.pixels()[1].to_int()
   let blue = frame.pixels()[2].to_int()
   assert_true(first > 200 && green < 60 && blue < 60)
+  assert_eq(frame.bytes(), renderer.canvas.get_pixmap().to_rgba_bytes())
 }
 
 ///|
