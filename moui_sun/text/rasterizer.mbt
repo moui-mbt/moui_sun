@@ -501,6 +501,9 @@ struct GlyphMaskCache {
   mut access_order : Array[String]
   capacity : Int32
   is_bounded : Bool
+  mut byte_size : Int64
+  byte_budget : Int64
+  is_byte_bounded : Bool
 }
 
 ///|
@@ -547,17 +550,37 @@ pub extend FaceGlyphMaskCacheResult with Debug::{to_repr}
 ///|
 /// Create an empty glyph mask cache.
 pub fn GlyphMaskCache::new() -> GlyphMaskCache {
-  { masks: Map([]), access_order: [], capacity: 0, is_bounded: false, }
+  {
+    masks: Map([]),
+    access_order: [],
+    capacity: 0,
+    is_bounded: false,
+    byte_size: 0L,
+    byte_budget: 0L,
+    is_byte_bounded: false,
+  }
 }
 
 ///|
 /// Create an empty glyph mask cache with least-recently-used eviction.
 pub fn GlyphMaskCache::with_capacity(capacity : Int32) -> GlyphMaskCache {
+  GlyphMaskCache::with_limits(capacity, 16L * 1024L * 1024L)
+}
+
+///|
+/// Create an empty glyph mask cache with entry and byte limits.
+pub fn GlyphMaskCache::with_limits(
+  capacity : Int32,
+  byte_budget : Int64,
+) -> GlyphMaskCache {
   {
     masks: Map([]),
     access_order: [],
     capacity: capacity.max(1),
     is_bounded: true,
+    byte_size: 0L,
+    byte_budget: byte_budget.max(1L),
+    is_byte_bounded: true,
   }
 }
 
@@ -674,6 +697,24 @@ pub fn GlyphMaskCache::is_capacity_bounded(self : GlyphMaskCache) -> Bool {
 }
 
 ///|
+/// Return the retained glyph-mask coverage bytes.
+pub fn GlyphMaskCache::byte_size(self : GlyphMaskCache) -> Int64 {
+  self.byte_size
+}
+
+///|
+/// Return the glyph-mask byte budget, or 0 for an unbounded cache.
+pub fn GlyphMaskCache::byte_budget(self : GlyphMaskCache) -> Int64 {
+  self.byte_budget
+}
+
+///|
+/// Return whether the cache has a configured byte limit.
+pub fn GlyphMaskCache::is_byte_bounded(self : GlyphMaskCache) -> Bool {
+  self.is_byte_bounded
+}
+
+///|
 /// Return whether the cache has a glyph mask for this key without refreshing LRU.
 pub fn GlyphMaskCache::contains(self : GlyphMaskCache, key : String) -> Bool {
   self.masks.contains(key)
@@ -702,7 +743,14 @@ pub fn GlyphMaskCache::insert(
   mask : CoverageMask,
 ) -> CoverageMask {
   let stored = mask.copy()
+  match self.masks.get(key) {
+    Some(previous) =>
+      self.byte_size = self.byte_size -
+        previous.get_pixels().length().to_int64()
+    None => ()
+  }
   self.masks[key] = stored
+  self.byte_size = self.byte_size + stored.get_pixels().length().to_int64()
   self.touch_key(key)
   self.evict_over_capacity()
   stored.copy()
@@ -790,6 +838,11 @@ fn make_face_glyph_mask_placement(
 ///|
 /// Remove a cached glyph mask by key.
 pub fn GlyphMaskCache::remove(self : GlyphMaskCache, key : String) -> Unit {
+  match self.masks.get(key) {
+    Some(mask) =>
+      self.byte_size = self.byte_size - mask.get_pixels().length().to_int64()
+    None => ()
+  }
   self.masks.remove(key)
   self.remove_access_key(key)
 }
@@ -799,6 +852,7 @@ pub fn GlyphMaskCache::remove(self : GlyphMaskCache, key : String) -> Unit {
 pub fn GlyphMaskCache::clear(self : GlyphMaskCache) -> Unit {
   self.masks = Map([])
   self.access_order = []
+  self.byte_size = 0L
 }
 
 ///|
@@ -824,9 +878,18 @@ fn GlyphMaskCache::remove_access_key(
 
 ///|
 fn GlyphMaskCache::evict_over_capacity(self : GlyphMaskCache) -> Unit {
-  guard self.is_bounded && self.capacity > 0 else { return }
-  while self.masks.length() > self.capacity && self.access_order.length() > 0 {
+  guard self.is_bounded || self.is_byte_bounded else { return }
+  while (
+          (self.is_bounded && self.masks.length() > self.capacity) ||
+          (self.is_byte_bounded && self.byte_size > self.byte_budget)
+        ) &&
+        self.access_order.length() > 0 {
     let key = self.access_order.remove(0)
+    match self.masks.get(key) {
+      Some(mask) =>
+        self.byte_size = self.byte_size - mask.get_pixels().length().to_int64()
+      None => ()
+    }
     self.masks.remove(key)
   }
 }
@@ -844,6 +907,9 @@ struct TextMaskCache {
   mut advances : Map[String, Double]
   capacity : Int32
   is_bounded : Bool
+  mut byte_size : Int64
+  byte_budget : Int64
+  is_byte_bounded : Bool
 }
 
 ///|
@@ -869,18 +935,33 @@ pub fn TextMaskCache::new() -> TextMaskCache {
     advances: Map([]),
     capacity: 0,
     is_bounded: false,
+    byte_size: 0L,
+    byte_budget: 0L,
+    is_byte_bounded: false,
   }
 }
 
 ///|
 /// Create an empty text mask cache with least-recently-used eviction.
 pub fn TextMaskCache::with_capacity(capacity : Int32) -> TextMaskCache {
+  TextMaskCache::with_limits(capacity, 16L * 1024L * 1024L)
+}
+
+///|
+/// Create an empty text mask cache with entry and byte limits.
+pub fn TextMaskCache::with_limits(
+  capacity : Int32,
+  byte_budget : Int64,
+) -> TextMaskCache {
   {
     masks: Map([]),
     access_order: [],
     advances: Map([]),
     capacity: capacity.max(1),
     is_bounded: true,
+    byte_size: 0L,
+    byte_budget: byte_budget.max(1L),
+    is_byte_bounded: true,
   }
 }
 
@@ -922,6 +1003,24 @@ pub fn TextMaskCache::capacity(self : TextMaskCache) -> Int32 {
 /// Return whether the cache has a configured entry limit.
 pub fn TextMaskCache::is_capacity_bounded(self : TextMaskCache) -> Bool {
   self.is_bounded
+}
+
+///|
+/// Return the retained text-mask coverage bytes.
+pub fn TextMaskCache::byte_size(self : TextMaskCache) -> Int64 {
+  self.byte_size
+}
+
+///|
+/// Return the text-mask byte budget, or 0 for an unbounded cache.
+pub fn TextMaskCache::byte_budget(self : TextMaskCache) -> Int64 {
+  self.byte_budget
+}
+
+///|
+/// Return whether the cache has a configured byte limit.
+pub fn TextMaskCache::is_byte_bounded(self : TextMaskCache) -> Bool {
+  self.is_byte_bounded
 }
 
 ///|
@@ -975,7 +1074,15 @@ pub fn TextMaskCache::insert(
   key : String,
   mask : CoverageMask,
 ) -> CoverageMask {
-  self.masks[key] = mask.copy()
+  let stored = mask.copy()
+  match self.masks.get(key) {
+    Some(previous) =>
+      self.byte_size = self.byte_size -
+        previous.get_pixels().length().to_int64()
+    None => ()
+  }
+  self.masks[key] = stored
+  self.byte_size = self.byte_size + stored.get_pixels().length().to_int64()
   self.touch_key(key)
   self.evict_over_capacity()
   mask
@@ -1073,6 +1180,11 @@ pub fn TextMaskCache::get_or_render_face_tight_result(
 ///|
 /// Remove a cached mask by key.
 pub fn TextMaskCache::remove(self : TextMaskCache, key : String) -> Unit {
+  match self.masks.get(key) {
+    Some(mask) =>
+      self.byte_size = self.byte_size - mask.get_pixels().length().to_int64()
+    None => ()
+  }
   self.masks.remove(key)
   self.advances.remove(key)
   self.remove_access_key(key)
@@ -1084,6 +1196,7 @@ pub fn TextMaskCache::clear(self : TextMaskCache) -> Unit {
   self.masks = Map([])
   self.advances = Map([])
   self.access_order = []
+  self.byte_size = 0L
 }
 
 ///|
@@ -1106,9 +1219,18 @@ fn TextMaskCache::remove_access_key(self : TextMaskCache, key : String) -> Unit 
 
 ///|
 fn TextMaskCache::evict_over_capacity(self : TextMaskCache) -> Unit {
-  guard self.is_bounded && self.capacity > 0 else { return }
-  while self.masks.length() > self.capacity && self.access_order.length() > 0 {
+  guard self.is_bounded || self.is_byte_bounded else { return }
+  while (
+          (self.is_bounded && self.masks.length() > self.capacity) ||
+          (self.is_byte_bounded && self.byte_size > self.byte_budget)
+        ) &&
+        self.access_order.length() > 0 {
     let key = self.access_order.remove(0)
+    match self.masks.get(key) {
+      Some(mask) =>
+        self.byte_size = self.byte_size - mask.get_pixels().length().to_int64()
+      None => ()
+    }
     self.masks.remove(key)
     self.advances.remove(key)
   }

@@ -36,6 +36,14 @@ pub struct SunRasterRenderer {
   text_paragraph_cache : @render_common.TextParagraphCache
   priv text_run_cache : Map[String, SunTextRunEntry]
   priv mut text_run_cache_order : Array[String]
+  /// Default platform fonts are registered on the first text lookup instead of
+  /// renderer construction. A CPU surface with no text should not pay for
+  /// parsing every system face, and the first frame that does draw text pays
+  /// once rather than once per family/weight alias.
+  priv mut platform_fonts_registered : Bool
+  priv mut platform_font_parse_count : Int32
+  priv mut platform_font_registration_count : Int32
+  priv mut platform_font_unique_file_count : Int32
   /// One-shot CJK fallback registration: macOS ships no CJK face in the
   /// default Sun font stack, so the first run with uncovered codepoints reads
   /// a system CJK collection once. Parsing stays off the startup path.
@@ -53,11 +61,17 @@ pub struct SunRasterRenderer {
   mut cached_layer_miss_count : Int32
   mut cached_layer_update_count : Int32
   mut cached_layer_evict_count : Int32
+  priv mut cached_layer_byte_size : Int64
+  priv cached_layer_byte_budget : Int64
   cached_layer_admissions : Array[SunCachedLayerAdmissionRecord]
   mut blur_radius_stack : Array[Double]
   mut rounded_clip_stack : Array[@core.RoundedRect]
   priv shadow_cache : Array[SunShadowMaskEntry]
   priv mut shadow_cache_next : Int32
+  priv mut shadow_cache_byte_size : Int64
+  priv shadow_cache_byte_budget : Int64
+  priv mut blur_scratch : @sun_graphics.Pixmap?
+  priv mut blur_scratch_allocation_count : Int32
   mut platform_view_draw_fn : (() -> Unit)?
 }
 
@@ -91,7 +105,7 @@ pub fn sun_raster_native_descriptor() -> @render.RendererDescriptor {
     presentation=CpuPixelFrame,
     supported_targets=[Native],
     capabilities=sun_feature_capabilities(),
-    description="Native Sun CPU raster renderer that presents copied RGBA pixel frames to host providers.",
+    description="Native Sun CPU raster renderer that presents zero-copy RGBA pixel frames to host providers.",
   )
 }
 
@@ -112,15 +126,22 @@ pub fn create_with_present_target(
     unsupported_command_count: 0,
     unsupported_command_diagnostics: [],
     last_frame: None,
-    text_system: @sun_text.TextSystem::with_font_cache_capacity(64),
+    // Enough slots for every platform family/weight alias so deduplicated
+    // faces are not evicted and re-parsed behind the renderer's back.
+    text_system: @sun_text.TextSystem::with_font_cache_capacity(256),
     text_paragraph_cache: @render_common.TextParagraphCache::new(),
     text_run_cache: Map([]),
     text_run_cache_order: [],
+    platform_fonts_registered: false,
+    platform_font_parse_count: 0,
+    platform_font_registration_count: 0,
+    platform_font_unique_file_count: 0,
     cjk_fallback_attempted: false,
     // Text/glyph mask caches sized above the Showcase line count: a cache
     // smaller than the page's distinct lines thrashes, re-rasterising every
     // line every frame (measured 500 ms/frame at 360 lines with 256 slots).
-    // Line masks are tight boxes, so 2048 entries stay in the low tens of MB.
+    // Line masks are tight boxes, and each mask cache now also enforces a
+    // 16 MiB byte budget, so the entry cap cannot pin a large text page.
     resources: @sun_renderer.RendererResources::with_font_capacity(
       1024, 1024, 64, 2048, 2048, 128,
     ),
@@ -136,14 +157,19 @@ pub fn create_with_present_target(
     cached_layer_miss_count: 0,
     cached_layer_update_count: 0,
     cached_layer_evict_count: 0,
+    cached_layer_byte_size: 0L,
+    cached_layer_byte_budget: sun_cached_layer_byte_budget(),
     cached_layer_admissions: [],
     blur_radius_stack: [],
     rounded_clip_stack: [],
     shadow_cache: [],
     shadow_cache_next: 0,
+    shadow_cache_byte_size: 0L,
+    shadow_cache_byte_budget: sun_shadow_cache_byte_budget(),
+    blur_scratch: None,
+    blur_scratch_allocation_count: 0,
     platform_view_draw_fn: None,
   }
-  renderer.register_default_platform_fonts()
   renderer
 }
 
@@ -159,6 +185,8 @@ pub fn SunRasterRenderer::resize(
   // scale-factor or size change makes every entry stale.
   self.shadow_cache.clear()
   self.shadow_cache_next = 0
+  self.shadow_cache_byte_size = 0L
+  self.blur_scratch = None
 }
 
 ///|
@@ -265,6 +293,9 @@ pub fn SunRasterRenderer::unsupported_command_diagnostics(
 }
 
 ///|
+/// Return the most recently presented frame. Its pixels borrow the renderer's
+/// reusable canvas, so the next render mutates them; call `snapshot()` on the
+/// frame if it must outlive that render.
 pub fn SunRasterRenderer::last_frame(
   self : SunRasterRenderer,
 ) -> SunPixelFrame? {
@@ -389,15 +420,14 @@ fn SunRasterRenderer::read_frame(self : SunRasterRenderer) -> SunPixelFrame {
   let pixmap = self.canvas.get_pixmap()
   let width = pixmap.get_width()
   let height = pixmap.get_height()
-  // One snapshot per frame: the hosted present path reads `bytes`, and the
-  // `pixels()` accessor derives its view on demand, so the frame no longer
-  // carries a second full-surface copy.
+  // Borrow the canvas pixels for the duration of the present callback. The
+  // host copies the bytes synchronously into its window; callers that need a
+  // frame to outlive the next render use `snapshot()`.
   {
     width,
     height,
     row_bytes: width * 4,
     scale_factor: self.metrics.scale_factor,
-    pixels_cache: None,
-    bytes: pixmap.to_rgba_bytes(),
+    pixels: pixmap.get_pixels(),
   }
 }

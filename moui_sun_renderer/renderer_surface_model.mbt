@@ -5,16 +5,19 @@ pub struct SunPixelFrame {
   priv height : Int32
   priv row_bytes : Int32
   priv scale_factor : Double
-  // The snapshot is stored once, as `bytes`; `pixels()` materialises a fixed
-  // array view on demand for tests and golden comparisons.
-  priv mut pixels_cache : FixedArray[Byte]?
-  priv bytes : Bytes
+  /// Borrowed canvas pixels, in top-down RGBA row order. A frame handed to the
+  /// present callback is valid until the next render mutates the canvas; use
+  /// `snapshot()` when the frame must outlive that callback.
+  priv pixels : FixedArray[Byte]
 }
 
 ///|
 pub extend SunPixelFrame with Debug::{to_repr}
 
 ///|
+/// CPU present target. The callback must consume `frame` synchronously; the
+/// pixels are a borrowed view of the renderer canvas and are invalidated by the
+/// next render. Use `SunPixelFrame::snapshot()` to retain a frame.
 pub struct SunPresentTarget {
   description : String
   present : (SunPixelFrame) -> Bool
@@ -80,21 +83,29 @@ pub fn SunPixelFrame::scale_factor(self : SunPixelFrame) -> Double {
 
 ///|
 pub fn SunPixelFrame::pixels(self : SunPixelFrame) -> FixedArray[Byte] {
-  match self.pixels_cache {
-    Some(cached) => cached
-    None => {
-      let bytes = self.bytes
-      let out : FixedArray[Byte] = FixedArray::make(bytes.length(), 0)
-      // `blit_from_bytes` is the `%fixedarray.copy` intrinsic, so deriving the
-      // view is one bulk copy instead of a per-byte loop.
-      out.blit_from_bytes(0, bytes, 0, bytes.length())
-      self.pixels_cache = Some(out)
-      out
-    }
-  }
+  self.pixels
 }
 
 ///|
 pub fn SunPixelFrame::bytes(self : SunPixelFrame) -> Bytes {
-  self.bytes
+  self.pixels.unsafe_reinterpret_as_bytes()
+}
+
+///|
+/// Copy the borrowed frame into independent pixel storage.
+///
+/// Present targets receive a zero-copy view of the renderer canvas. Code that
+/// stores frames across renders (golden collection, screenshots, recording)
+/// must call this once per captured frame.
+pub fn SunPixelFrame::snapshot(self : SunPixelFrame) -> SunPixelFrame {
+  let source = self.pixels
+  let copied : FixedArray[Byte] = FixedArray::make(source.length(), 0)
+  FixedArray::unsafe_blit(copied, 0, source, 0, source.length())
+  {
+    width: self.width,
+    height: self.height,
+    row_bytes: self.row_bytes,
+    scale_factor: self.scale_factor,
+    pixels: copied,
+  }
 }

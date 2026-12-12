@@ -77,10 +77,12 @@ pub struct SunCachedLayerDiagnostic {
 pub fn SunCachedLayerDiagnostic::admission_record_count(Self) -> Int32
 pub fn SunCachedLayerDiagnostic::admission_records(Self) -> Array[SunCachedLayerAdmissionDiagnostic]
 pub fn SunCachedLayerDiagnostic::cache_ready(Self) -> Bool
+pub fn SunCachedLayerDiagnostic::cached_layer_byte_size(Self) -> Int64
 pub fn SunCachedLayerDiagnostic::cached_layer_count(Self) -> Int32
 pub fn SunCachedLayerDiagnostic::cached_layer_keys(Self) -> Array[String]
 pub fn SunCachedLayerDiagnostic::churn_without_hit_count(Self) -> Int32
 pub fn SunCachedLayerDiagnostic::equal(Self, Self) -> Bool
+pub fn SunCachedLayerDiagnostic::max_cached_layer_byte_size(Self) -> Int64
 pub fn SunCachedLayerDiagnostic::max_cached_layer_count(Self) -> Int32
 pub fn SunCachedLayerDiagnostic::not_equal(Self, Self) -> Bool
 pub fn SunCachedLayerDiagnostic::summary(Self) -> String
@@ -141,6 +143,7 @@ pub fn SunPixelFrame::height(Self) -> Int32
 pub fn SunPixelFrame::pixels(Self) -> FixedArray[Byte]
 pub fn SunPixelFrame::row_bytes(Self) -> Int32
 pub fn SunPixelFrame::scale_factor(Self) -> Double
+pub fn SunPixelFrame::snapshot(Self) -> Self
 pub fn SunPixelFrame::to_repr(Self) -> @debug.Repr
 pub fn SunPixelFrame::width(Self) -> Int32
 
@@ -180,6 +183,7 @@ pub struct SunRasterRenderer {
   // private fields
 }
 pub fn SunRasterRenderer::apply_image_resource_load_completion(Self, @render.ImageResourceLoadCompletion) -> Bool
+pub fn SunRasterRenderer::blur_scratch_allocation_count(Self) -> Int32
 pub fn SunRasterRenderer::cached_layer_diagnostic(Self) -> SunCachedLayerDiagnostic
 pub fn SunRasterRenderer::cached_layer_hit_count(Self) -> Int32
 pub fn SunRasterRenderer::cached_layer_miss_count(Self) -> Int32
@@ -188,6 +192,10 @@ pub fn SunRasterRenderer::draw_platform_view_pixels(Self, Bytes, Int32, Int32, I
 pub fn SunRasterRenderer::emoji_font_fallback_diagnostic(Self, text? : String, font? : @core.FontSpec) -> SunEmojiFontFallbackDiagnostic
 pub fn SunRasterRenderer::image_resources(Self) -> Array[@render.ImageResourceRecord]
 pub fn SunRasterRenderer::last_frame(Self) -> SunPixelFrame?
+pub fn SunRasterRenderer::platform_font_parse_count(Self) -> Int32
+pub fn SunRasterRenderer::platform_font_registration_count(Self) -> Int32
+pub fn SunRasterRenderer::platform_font_unique_file_count(Self) -> Int32
+pub fn SunRasterRenderer::platform_fonts_registered(Self) -> Bool
 pub fn SunRasterRenderer::present_count(Self) -> Int32
 pub fn SunRasterRenderer::register_font_bytes(Self, String, Bytes) -> Unit
 pub fn SunRasterRenderer::register_font_file(Self, String, String, font_index? : Int32) -> Unit
@@ -195,6 +203,9 @@ pub fn SunRasterRenderer::render(Self, Array[@core.DrawCommand]) -> Unit raise S
 pub fn SunRasterRenderer::render_frame(Self, @core.DrawFrame) -> @render.RenderFrameResult
 pub fn SunRasterRenderer::resize(Self, @core.SurfaceMetrics) -> Unit raise SunRendererError
 pub fn SunRasterRenderer::set_platform_view_draw_fn(Self, (() -> Unit)?) -> Unit
+pub fn SunRasterRenderer::shadow_cache_byte_budget(Self) -> Int64
+pub fn SunRasterRenderer::shadow_cache_byte_size(Self) -> Int64
+pub fn SunRasterRenderer::shadow_cache_entry_count(Self) -> Int32
 pub fn SunRasterRenderer::surface_diagnostic_summary(Self) -> String
 pub fn SunRasterRenderer::text_maturity_diagnostic(Self, text? : String, font? : @core.FontSpec, max_width? : Double) -> SunTextMaturityDiagnostic
 pub fn SunRasterRenderer::text_selection_geometry_diagnostic(Self, text? : String, selection? : @core.TextRange?, font? : @core.FontSpec, max_width? : Double) -> SunTextSelectionGeometryDiagnostic

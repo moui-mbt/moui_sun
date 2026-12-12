@@ -711,3 +711,48 @@ test "sun renderer render_frame treats empty retained layer as no-op" {
   inspect(renderer.present_count(), content="1")
   inspect(renderer.unsupported_command_count(), content="0")
 }
+
+///|
+/// Retained layers are already allocated at their own device size instead of
+/// the full window. The cache must additionally cap retained bytes: seven
+/// 1024x1024 RGBA layers exceed the 24 MiB budget even though the count cap is
+/// still far away.
+test "sun retained layer cache evicts by byte budget" {
+  let target = @moui_sun_renderer.SunPresentTarget::new(description="test", present=_ => {
+    true
+  })
+  let renderer = @moui_sun_renderer.create_with_present_target(
+    @core.SurfaceMetrics::from_logical(
+      size=@core.Size::new(width=1024.0, height=1024.0),
+    ),
+    target,
+  )
+  let commands : Array[@core.DrawCommand] = [Clear(@core.Color::white())]
+  for index in 0..<7 {
+    let spec = @core.RetainedLayerSpec::new(
+      key="byte-layer-\{index}",
+      frame=@core.Rect::new(x=0.0, y=0.0, width=1024.0, height=1024.0),
+      content_revision=1,
+    )
+    commands.push(BeginRetainedLayer(spec))
+    commands.push(
+      FillRect(
+        @core.Rect::new(x=0.0, y=0.0, width=1.0, height=1.0),
+        @core.Color::blue(),
+      ),
+    )
+    commands.push(EndRetainedLayer(spec.key))
+  }
+  renderer.render(commands)
+  inspect(renderer.cached_layer_miss_count(), content="7")
+  let diagnostic = renderer.cached_layer_diagnostic()
+  assert_true(diagnostic.cached_layer_count() > 0)
+  assert_true(diagnostic.cached_layer_count() < 7)
+  assert_true(diagnostic.cached_layer_byte_size() > 0)
+  assert_true(
+    diagnostic.cached_layer_byte_size() <=
+    diagnostic.max_cached_layer_byte_size(),
+  )
+  assert_true(diagnostic.total_evict_count() > 0)
+  assert_true(diagnostic.cache_ready())
+}

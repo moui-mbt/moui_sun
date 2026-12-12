@@ -507,4 +507,7 @@ fn SunRasterRenderer::sun_text_run_entry(
 }
 
 ///|
-let sun_text_run_cache_capacity : Int32 = 2048
+/// A text-run entry owns the resolved face stack and wrapped line plan but no
+/// pixel buffers. 512 entries retain static UI text while bounding the
+/// unbounded-growth path; an eviction only costs a re-layout, never quality.
+let sun_text_run_cache_capacity : Int32 = 512

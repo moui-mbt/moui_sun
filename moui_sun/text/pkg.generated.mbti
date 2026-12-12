@@ -278,12 +278,15 @@ pub fn GlyphMaskAtlasInsertResult::to_repr(Self) -> @debug.Repr
 
 #derive(@debug.Debug)
 type GlyphMaskCache
+pub fn GlyphMaskCache::byte_budget(Self) -> Int64
+pub fn GlyphMaskCache::byte_size(Self) -> Int64
 pub fn GlyphMaskCache::capacity(Self) -> Int32
 pub fn GlyphMaskCache::clear(Self) -> Unit
 pub fn GlyphMaskCache::contains(Self, String) -> Bool
 pub fn GlyphMaskCache::get(Self, String) -> CoverageMask?
 pub fn GlyphMaskCache::get_or_rasterize_face_glyph_result(Self, String, FontFace, Int32, Double) -> FaceGlyphMaskCacheResult?
 pub fn GlyphMaskCache::insert(Self, String, CoverageMask) -> CoverageMask
+pub fn GlyphMaskCache::is_byte_bounded(Self) -> Bool
 pub fn GlyphMaskCache::is_capacity_bounded(Self) -> Bool
 pub fn GlyphMaskCache::is_empty(Self) -> Bool
 pub fn GlyphMaskCache::len(Self) -> Int32
@@ -291,6 +294,7 @@ pub fn GlyphMaskCache::new() -> Self
 pub fn GlyphMaskCache::remove(Self, String) -> Unit
 pub fn GlyphMaskCache::to_repr(Self) -> @debug.Repr
 pub fn GlyphMaskCache::with_capacity(Int32) -> Self
+pub fn GlyphMaskCache::with_limits(Int32, Int64) -> Self
 
 #derive(@debug.Debug)
 type GlyphMaskCacheRasterizeResult
@@ -532,6 +536,8 @@ pub fn TextLayout::to_repr(Self) -> @debug.Repr
 
 #derive(@debug.Debug)
 type TextMaskCache
+pub fn TextMaskCache::byte_budget(Self) -> Int64
+pub fn TextMaskCache::byte_size(Self) -> Int64
 pub fn TextMaskCache::capacity(Self) -> Int32
 pub fn TextMaskCache::clear(Self) -> Unit
 pub fn TextMaskCache::contains(Self, String) -> Bool
@@ -543,6 +549,7 @@ pub fn TextMaskCache::get_or_render_face_tight(Self, String, FontFace, String, D
 pub fn TextMaskCache::get_or_render_face_tight_result(Self, String, FontFace, String, Double, Double, LayoutConfig) -> TextMaskCacheRenderResult
 pub fn TextMaskCache::insert(Self, String, CoverageMask) -> CoverageMask
 pub fn TextMaskCache::insert_advance(Self, String, Double) -> Unit
+pub fn TextMaskCache::is_byte_bounded(Self) -> Bool
 pub fn TextMaskCache::is_capacity_bounded(Self) -> Bool
 pub fn TextMaskCache::is_empty(Self) -> Bool
 pub fn TextMaskCache::len(Self) -> Int32
@@ -550,6 +557,7 @@ pub fn TextMaskCache::new() -> Self
 pub fn TextMaskCache::remove(Self, String) -> Unit
 pub fn TextMaskCache::to_repr(Self) -> @debug.Repr
 pub fn TextMaskCache::with_capacity(Int32) -> Self
+pub fn TextMaskCache::with_limits(Int32, Int64) -> Self
 
 #derive(@debug.Debug)
 type TextMaskCacheRenderResult
@@ -605,6 +613,7 @@ pub fn TextSystem::register_font_data(Self, String, FontData) -> Result[FontFace
 pub fn TextSystem::register_font_data_result(Self, String, FontData) -> Result[TextSystemFontRegistration, FontParseError]
 pub fn TextSystem::register_font_file(Self, String, String, font_index? : Int32) -> Result[FontFace, FontLoadError]
 pub fn TextSystem::register_font_file_result(Self, String, String, font_index? : Int32) -> Result[TextSystemFontRegistration, FontLoadError]
+pub fn TextSystem::register_parsed_font_data_result(Self, String, FontData, FontFace) -> TextSystemFontRegistration
 pub fn TextSystem::remove_font(Self, String) -> Bool
 pub fn TextSystem::selection_rects_for_text(Self, String, String, Int32, Int32, LayoutConfig) -> Result[Array[TextSelectionRect], FontLoadError]
 pub fn TextSystem::to_repr(Self) -> @debug.Repr

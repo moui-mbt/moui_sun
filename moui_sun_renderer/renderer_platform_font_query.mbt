@@ -12,8 +12,8 @@
 /// plus Segoe UI Symbol so a glyph the text families do not cover draws its
 /// outline instead of the .notdef box. Discovery happens in the native stub
 /// (`renderer_platform_font_query.c`) and arrives here as one versioned payload;
-/// this file only decodes it and keeps the file-byte cache that avoids
-/// re-reading the same face for every renderer.
+/// this file only decodes it and remembers unreadable paths so a missing
+/// bundled macOS face is not probed on every lookup.
 ///
 /// Payload layout (little-endian i32 lengths):
 ///   i32 version (3)
@@ -60,43 +60,38 @@ priv struct SunPlatformFontDiscovery {
 extern "C" fn sun_platform_font_payload() -> Bytes = "moui_sun_platform_font_payload"
 
 ///|
-/// Decoded font files keyed by path. Renderer construction must stay cheap:
-/// without the cache every renderer would re-read and re-parse the same
-/// several-hundred-KB faces once per family key.
+/// Paths already known to be unreadable. Raw font bytes are deliberately not
+/// retained here: the parsed face keeps the file bytes it needs for lazy glyph
+/// decoding, and a process-global byte cache would keep a second copy alive for
+/// every face for the lifetime of the process.
 priv struct SunPlatformFontFileCache {
-  files : Map[String, Bytes]
-  /// Paths already known to be unreadable, so a missing file is not retried.
   missing : Map[String, Unit]
 }
 
 ///|
 let sun_platform_font_file_cache : Ref[SunPlatformFontFileCache] = Ref({
-  files: Map([]),
   missing: Map([]),
 })
 
 ///|
-/// Read a discovered font file once per process. Unreadable paths are
-/// remembered as missing and yield `None`; they never raise.
+/// Read a discovered font file. Unreadable paths are remembered as missing and
+/// yield `None`; they never raise. Callers that register multiple aliases of
+/// the same path read it once and pass the parsed face to every alias.
 fn sun_platform_font_file_data(path : String) -> Bytes? {
   let cache = sun_platform_font_file_cache.val
   if cache.missing.contains(path) {
     return None
   }
-  match cache.files.get(path) {
+  if !@fs.path_exists(path) {
+    cache.missing.set(path, ())
+    return None
+  }
+  let data : Bytes? = Some(@fs.read_file_to_bytes(path)) catch { _ => None }
+  match data {
     Some(data) => Some(data)
     None => {
-      let data : Bytes? = Some(@fs.read_file_to_bytes(path)) catch { _ => None }
-      match data {
-        Some(data) => {
-          cache.files.set(path, data)
-          Some(data)
-        }
-        None => {
-          cache.missing.set(path, ())
-          None
-        }
-      }
+      cache.missing.set(path, ())
+      None
     }
   }
 }

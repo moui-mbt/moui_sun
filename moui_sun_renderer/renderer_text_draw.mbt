@@ -203,6 +203,7 @@ fn SunRasterRenderer::draw_text(
   guard run.frame.size.width > 0.0 && run.frame.size.height > 0.0 else {
     return
   }
+  self.ensure_default_platform_fonts()
   // No registered face: the placeholder draws in the run's coordinate space
   // and the canvas transform applies once. Transforming the run first would
   // scale it a second time and push the glyphs off the frame.
