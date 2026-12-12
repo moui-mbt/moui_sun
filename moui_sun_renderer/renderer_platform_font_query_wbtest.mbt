@@ -507,3 +507,61 @@ test "sun symbol role registers no generic text family" {
     _ => fail("symbol role must keep only its own family name")
   }
 }
+
+///|
+/// Renderer construction must not parse the platform font stack. The first
+/// text lookup registers it once; every family/weight alias of the same real
+/// path shares one parsed face instead of re-reading and re-parsing the file.
+test "sun registers platform fonts lazily and deduplicates by real path" {
+  let target = SunPresentTarget::new(description="lazy-fonts", present=_ => true)
+  let renderer = create_with_present_target(
+    @core.SurfaceMetrics::from_logical(
+      size=@core.Size::new(width=64.0, height=32.0),
+    ),
+    target,
+  )
+  assert_false(renderer.platform_fonts_registered())
+  inspect(renderer.platform_font_parse_count(), content="0")
+  inspect(renderer.platform_font_registration_count(), content="0")
+
+  let faces = renderer.resolved_faces(
+    @core.FontSpec::new(size=18.0, weight=700),
+  )
+  assert_true(renderer.platform_fonts_registered())
+  let expected_paths : Map[String, Unit] = Map([])
+  let mut expected_registrations = 0
+  for face in sun_default_platform_font_faces() {
+    if @fs.path_exists(face.path) {
+      expected_paths.set(face.path, ())
+      for family in face.families {
+        expected_registrations = expected_registrations +
+          sun_font_family_registration_keys(family, face.weight).length()
+      }
+    }
+  }
+  // The parse telemetry counts unique files, not alias registrations.
+  inspect(
+    renderer.platform_font_parse_count(),
+    content="\{expected_paths.length()}",
+  )
+  inspect(
+    renderer.platform_font_unique_file_count(),
+    content="\{expected_paths.length()}",
+  )
+  inspect(
+    renderer.platform_font_registration_count(),
+    content="\{expected_registrations}",
+  )
+  assert_true(
+    renderer.platform_font_registration_count() >=
+    renderer.platform_font_parse_count(),
+  )
+  if renderer.platform_font_parse_count() > 0 {
+    assert_true(!faces.is_empty())
+  }
+  ignore(renderer.resolved_faces(@core.FontSpec::new(size=18.0, weight=400)))
+  inspect(
+    renderer.platform_font_parse_count(),
+    content="\{expected_paths.length()}",
+  )
+}

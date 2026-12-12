@@ -2,6 +2,22 @@
 let sun_cached_layer_max_entries : Int32 = 32
 
 ///|
+/// Retained-layer pixmaps are full layer-sized RGBA surfaces, so a count cap
+/// alone lets 32 large layers pin tens of megabytes. Keep a second, byte-based
+/// ceiling like the Skia picture cache.
+let sun_cached_layer_byte_budget_default : Int64 = 24L * 1024L * 1024L
+
+///|
+fn sun_cached_layer_byte_budget() -> Int64 {
+  sun_cached_layer_byte_budget_default
+}
+
+///|
+fn sun_pixmap_estimated_bytes(pixmap : @sun_graphics.Pixmap) -> Int64 {
+  pixmap.get_width().to_int64() * pixmap.get_height().to_int64() * 4L
+}
+
+///|
 let sun_cached_layer_admission_max_records : Int32 = 512
 
 ///|
@@ -28,6 +44,8 @@ pub extend SunCachedLayerAdmissionDiagnostic with ToJson::{to_json}
 pub struct SunCachedLayerDiagnostic {
   priv cached_layer_count : Int32
   priv max_cached_layer_count : Int32
+  priv cached_layer_byte_size : Int64
+  priv max_cached_layer_byte_size : Int64
   priv total_hit_count : Int32
   priv total_miss_count : Int32
   priv total_update_count : Int32
@@ -95,6 +113,20 @@ pub fn SunCachedLayerDiagnostic::max_cached_layer_count(
   self : SunCachedLayerDiagnostic,
 ) -> Int32 {
   self.max_cached_layer_count
+}
+
+///|
+pub fn SunCachedLayerDiagnostic::cached_layer_byte_size(
+  self : SunCachedLayerDiagnostic,
+) -> Int64 {
+  self.cached_layer_byte_size
+}
+
+///|
+pub fn SunCachedLayerDiagnostic::max_cached_layer_byte_size(
+  self : SunCachedLayerDiagnostic,
+) -> Int64 {
+  self.max_cached_layer_byte_size
 }
 
 ///|
@@ -263,7 +295,7 @@ pub fn SunCachedLayerDiagnostic::summary(
   } else {
     "Sun cached-layer audit pending"
   }
-  let base = "\{label}: entries=\{self.cached_layer_count}/\{self.max_cached_layer_count} hits=\{self.total_hit_count} misses=\{self.total_miss_count}"
+  let base = "\{label}: entries=\{self.cached_layer_count}/\{self.max_cached_layer_count} bytes=\{self.cached_layer_byte_size}/\{self.max_cached_layer_byte_size} hits=\{self.total_hit_count} misses=\{self.total_miss_count}"
   base +
   " updates=\{self.total_update_count} evicts=\{self.total_evict_count} churn_without_hit=\{self.churn_without_hit_count}"
 }
@@ -284,6 +316,8 @@ pub fn SunRasterRenderer::cached_layer_diagnostic(
   {
     cached_layer_count: self.cached_layer_order.length(),
     max_cached_layer_count: sun_cached_layer_max_entries,
+    cached_layer_byte_size: self.cached_layer_byte_size,
+    max_cached_layer_byte_size: self.cached_layer_byte_budget,
     total_hit_count: self.cached_layer_hit_count,
     total_miss_count: self.cached_layer_miss_count,
     total_update_count: self.cached_layer_update_count,
@@ -293,7 +327,8 @@ pub fn SunRasterRenderer::cached_layer_diagnostic(
     cached_layer_keys: copy_sun_cached_layer_keys(self.cached_layer_order),
     admission_records,
     cache_ready: self.cached_layer_order.length() <=
-    sun_cached_layer_max_entries,
+    sun_cached_layer_max_entries &&
+    self.cached_layer_byte_size <= self.cached_layer_byte_budget,
   }
 }
 
@@ -460,6 +495,7 @@ fn SunRasterRenderer::render_or_draw_cached_layer(
       cached_scale is Some(scale) &&
       scale == self.metrics.scale_factor {
       let pixmap = self.cached_layer_pixmaps[cache_key]
+      self.touch_cached_layer_order(cache_key)
       let composite_start = @bench.monotonic_clock_start()
       self.draw_cached_layer_pixmap(pixmap, spec.frame, opacity)
       sun_profile_add(28, @bench.monotonic_clock_end(composite_start))
@@ -574,9 +610,17 @@ fn SunRasterRenderer::update_cached_layer(
     }
     None => admission.skip_reason = ""
   }
+  match self.cached_layer_pixmaps.get(key) {
+    Some(old_pixmap) =>
+      self.cached_layer_byte_size = self.cached_layer_byte_size -
+        sun_pixmap_estimated_bytes(old_pixmap)
+    None => ()
+  }
   self.cached_layer_pixmaps[key] = pixmap
   self.cached_layer_revisions[key] = spec.content_revision
   self.cached_layer_scales[key] = self.metrics.scale_factor
+  self.cached_layer_byte_size = self.cached_layer_byte_size +
+    sun_pixmap_estimated_bytes(pixmap)
   self.remove_cached_layer_order_entries(key)
   self.cached_layer_order.push(key)
   let evicted = self.evict_cached_layers_if_needed()
@@ -624,10 +668,17 @@ fn SunRasterRenderer::evict_cached_layers_if_needed(
   self : SunRasterRenderer,
 ) -> Int32 {
   let mut evicted = 0
-  while self.cached_layer_order.length() > sun_cached_layer_max_entries {
+  while self.cached_layer_order.length() > sun_cached_layer_max_entries ||
+        self.cached_layer_byte_size > self.cached_layer_byte_budget {
     if self.cached_layer_order.length() > 0 {
       let old_key = self.cached_layer_order[0]
       ignore(self.cached_layer_order.remove(0))
+      match self.cached_layer_pixmaps.get(old_key) {
+        Some(old_pixmap) =>
+          self.cached_layer_byte_size = self.cached_layer_byte_size -
+            sun_pixmap_estimated_bytes(old_pixmap)
+        None => ()
+      }
       ignore(self.cached_layer_pixmaps.remove(old_key))
       ignore(self.cached_layer_revisions.remove(old_key))
       ignore(self.cached_layer_scales.remove(old_key))
@@ -645,6 +696,12 @@ fn SunRasterRenderer::remove_cached_layer_entry(
   key : String,
 ) -> Unit {
   self.remove_cached_layer_order_entries(key)
+  match self.cached_layer_pixmaps.get(key) {
+    Some(pixmap) =>
+      self.cached_layer_byte_size = self.cached_layer_byte_size -
+        sun_pixmap_estimated_bytes(pixmap)
+    None => ()
+  }
   ignore(self.cached_layer_pixmaps.remove(key))
   ignore(self.cached_layer_revisions.remove(key))
   ignore(self.cached_layer_scales.remove(key))
@@ -666,6 +723,15 @@ fn SunRasterRenderer::remove_cached_layer_order_entries(
 }
 
 ///|
+fn SunRasterRenderer::touch_cached_layer_order(
+  self : SunRasterRenderer,
+  key : String,
+) -> Unit {
+  self.remove_cached_layer_order_entries(key)
+  self.cached_layer_order.push(key)
+}
+
+///|
 fn SunRasterRenderer::clear_cached_layers(self : SunRasterRenderer) -> Unit {
   self.cached_layer_pixmaps = Map([])
   self.cached_layer_revisions = Map([])
@@ -675,6 +741,7 @@ fn SunRasterRenderer::clear_cached_layers(self : SunRasterRenderer) -> Unit {
   self.cached_layer_miss_count = 0
   self.cached_layer_update_count = 0
   self.cached_layer_evict_count = 0
+  self.cached_layer_byte_size = 0L
   self.cached_layer_admissions.clear()
 }
 
