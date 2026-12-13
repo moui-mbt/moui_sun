@@ -22,7 +22,7 @@ From `MoUI-Sun`'s parent directory:
 ```sh
 git clone https://github.com/wzzc-dev/MoUI.git MoUI
 git -C MoUI checkout 47f71a7416b986ee7f5413a82f92ee6c88c28a1b
-git clone https://github.com/wzzc-dev/MoUI-Sun.git MoUI-Sun
+git clone https://github.com/moui-mbt/moui_sun.git MoUI-Sun
 ```
 
 `moon.work` uses `../MoUI/moui`, `../MoUI/moui_skia`,

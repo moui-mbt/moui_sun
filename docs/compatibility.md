@@ -30,7 +30,7 @@ pinned base.
 
 `checks/release-modules.json` is the release ownership catalog for this lab.
 Stage 2 has no `moon publish`, release tags, or release automation. Publishing
-or creating `wzzc-dev/MoUI-Sun` releases is a later owner decision.
+or creating `moui-mbt/moui_sun` releases is a later owner decision.
 
 ## Evidence boundary
 
