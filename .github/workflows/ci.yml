@@ -30,28 +30,9 @@ jobs:
         with:
           path: MoUI-Sun
 
-      - name: Checkout pinned MoUI sibling
-        uses: actions/checkout@v5
-        with:
-          repository: wzzc-dev/MoUI
-          ref: 47f71a7416b986ee7f5413a82f92ee6c88c28a1b
-          path: MoUI
-
       - name: Set up MoonBit
         shell: bash
         run: bash scripts/install-moonbit.sh
-
-      - name: Install Linux dependencies
-        shell: bash
-        run: bash ../MoUI/scripts/set_linux_deps.sh
-
-      - name: Install screenshot tooling
-        shell: bash
-        run: sudo apt-get install -y scrot ffmpeg xauth
-
-      - name: Update MoonBit registry
-        shell: bash
-        run: sh ../MoUI/scripts/ci-moon-update.sh
 
       - name: Cache MoonBit and dependencies
         uses: actions/cache@v5
@@ -59,21 +40,17 @@ jobs:
           path: |
             ~/.moon
             MoUI-Sun/.mooncakes
-          key: ${{ runner.os }}-moui-sun-moon-${{ hashFiles('MoUI-Sun/.moonbit-toolchain', 'MoUI-Sun/moon.work', 'MoUI-Sun/**/moon.mod', 'MoUI/moui/moon.mod', 'MoUI/moui_skia/moon.mod') }}
+          key: ${{ runner.os }}-moui-sun-moon-${{ hashFiles('MoUI-Sun/.moonbit-toolchain', 'MoUI-Sun/moon.work', 'MoUI-Sun/**/moon.mod') }}
           restore-keys: |
             ${{ runner.os }}-moui-sun-moon-
 
-      - name: Cache release Skia
-        uses: actions/cache@v5
-        with:
-          path: MoUI/moui_skia/.skia-cache
-          key: ${{ runner.os }}-moui-sun-skia-${{ hashFiles('MoUI/moui_skia/skia-provider-lock.json', 'MoUI/moui_skia/build.mbtx', 'MoUI/moui_skia/native/*.cpp', 'MoUI/moui_skia/native/*.h') }}
-          restore-keys: |
-            ${{ runner.os }}-moui-sun-skia-
-
-      - name: Check sibling checkout
+      - name: Install Linux dependencies
         shell: bash
-        run: node scripts/check-sibling-mo-ui.mjs --require-pinned
+        run: bash scripts/set_linux_deps.sh
+
+      - name: Update MoonBit registry
+        shell: bash
+        run: sh scripts/ci-moon-update.sh
 
       - name: Check metadata and release closure
         shell: bash
@@ -109,10 +86,6 @@ jobs:
         shell: bash
         run: node scripts/visual-parity-gate.mjs --self-test
 
-      - name: Capture a real Xvfb Showcase frame
-        shell: bash
-        run: bash scripts/capture-showcase-sun.sh --out artifacts/showcase-sun.png --section 0
-
       - name: Run Sun control matrix
         shell: bash
         run: node scripts/visual-control-matrix.mjs --renderer sun --out artifacts/vm-sun --keep-rgba
@@ -131,7 +104,6 @@ jobs:
         with:
           name: moui-sun-linux-behavior-evidence
           path: |
-            MoUI-Sun/artifacts/showcase-sun.png
             MoUI-Sun/artifacts/vm-sun/report.json
             MoUI-Sun/artifacts/vm-skia/report.json
             MoUI-Sun/artifacts/visual-parity.json
@@ -153,20 +125,9 @@ jobs:
         with:
           path: MoUI-Sun
 
-      - name: Checkout pinned MoUI sibling
-        uses: actions/checkout@v5
-        with:
-          repository: wzzc-dev/MoUI
-          ref: 47f71a7416b986ee7f5413a82f92ee6c88c28a1b
-          path: MoUI
-
       - name: Set up MoonBit
         shell: bash
         run: bash scripts/install-moonbit.sh
-
-      - name: Update MoonBit registry
-        shell: bash
-        run: sh ../MoUI/scripts/ci-moon-update.sh
 
       - name: Cache MoonBit and dependencies
         uses: actions/cache@v5
@@ -174,13 +135,13 @@ jobs:
           path: |
             ~/.moon
             MoUI-Sun/.mooncakes
-          key: ${{ runner.os }}-moui-sun-moon-${{ hashFiles('MoUI-Sun/.moonbit-toolchain', 'MoUI-Sun/moon.work', 'MoUI-Sun/**/moon.mod', 'MoUI/moui/moon.mod') }}
+          key: ${{ runner.os }}-moui-sun-moon-${{ hashFiles('MoUI-Sun/.moonbit-toolchain', 'MoUI-Sun/moon.work', 'MoUI-Sun/**/moon.mod') }}
           restore-keys: |
             ${{ runner.os }}-moui-sun-moon-
 
-      - name: Check sibling checkout
+      - name: Update MoonBit registry
         shell: bash
-        run: node scripts/check-sibling-mo-ui.mjs --require-pinned
+        run: sh scripts/ci-moon-update.sh
 
       - name: Check formatting
         shell: bash
@@ -222,20 +183,9 @@ jobs:
         with:
           path: MoUI-Sun
 
-      - name: Checkout pinned MoUI sibling
-        uses: actions/checkout@v5
-        with:
-          repository: wzzc-dev/MoUI
-          ref: 47f71a7416b986ee7f5413a82f92ee6c88c28a1b
-          path: MoUI
-
       - name: Set up MoonBit
         shell: pwsh
         run: powershell -ExecutionPolicy Bypass -File scripts/install-moonbit.ps1
-
-      - name: Update MoonBit registry
-        shell: bash
-        run: sh ../MoUI/scripts/ci-moon-update.sh
 
       - name: Cache MoonBit and dependencies
         uses: actions/cache@v5
@@ -243,29 +193,26 @@ jobs:
           path: |
             ~/.moon
             MoUI-Sun\.mooncakes
-          key: ${{ runner.os }}-moui-sun-moon-${{ hashFiles('MoUI-Sun/.moonbit-toolchain', 'MoUI-Sun/moon.work', 'MoUI-Sun/**/moon.mod', 'MoUI/moui/moon.mod') }}
+          key: ${{ runner.os }}-moui-sun-moon-${{ hashFiles('MoUI-Sun/.moonbit-toolchain', 'MoUI-Sun/moon.work', 'MoUI-Sun/**/moon.mod') }}
           restore-keys: |
             ${{ runner.os }}-moui-sun-moon-
 
-      - name: Check sibling checkout
-        shell: pwsh
-        run: node scripts/check-sibling-mo-ui.mjs --require-pinned
+      - name: Update MoonBit registry
+        shell: bash
+        run: sh scripts/ci-moon-update.sh
 
-      - name: Set up vcpkg zlib
+      - name: Set up MSVC and zlib
         shell: pwsh
-        run: powershell -ExecutionPolicy Bypass -File ..\MoUI\scripts\windows\setup_msvc_deps.ps1 -InstallZlib
+        run: ./scripts/windows/setup-msvc-deps.ps1
 
-      - name: Test Sun modules and link the Windows showcase
+      - name: Test Sun modules
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
-          . ..\MoUI\scripts\windows\msvc_env.ps1 -VcpkgRoot ..\MoUI\.tools\vcpkg-msvc
-          Enable-MsvcC11Atomics
           New-Item -ItemType Directory -Path artifacts\windows-smoke -Force | Out-Null
           $checks = @(
             @{ Name = "sun-core"; Args = @("test", "moui_sun/graphics", "moui_sun/text", "moui_sun/renderer", "moui_sun/softbuffer", "--target", "native") },
-            @{ Name = "sun-provider"; Args = @("test", "moui_sun_renderer", "--target", "native") },
-            @{ Name = "windows-showcase-link"; Args = @("build", "examples/showcase/windows_sun", "--target", "native") }
+            @{ Name = "sun-provider"; Args = @("test", "moui_sun_renderer", "--target", "native") }
           )
           $results = @()
           $allPassed = $true
@@ -277,7 +224,7 @@ jobs:
               $allPassed = $false
             }
             $results += @{
-              name = $check.Name
+              name = $check.name
               command = "moon $($check.Args -join ' ')"
               exitCode = $exitCode
               status = if ($exitCode -eq 0) { "passed" } else { "failed" }

@@ -8,8 +8,7 @@
   ],
   "baseDependency": {
     "name": "wzzc-dev/moui",
-    "version": "0.10.7",
-    "pinnedCommit": "47f71a7416b986ee7f5413a82f92ee6c88c28a1b"
+    "version": "0.11.0"
   },
   "modules": [
     {
