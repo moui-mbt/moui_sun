@@ -12,20 +12,16 @@ export const CORE_MODULES = [
   ["wzzc-dev/moui_sun_renderer", "0.10.7"],
 ];
 
+export const MOUI_REGISTRY_VERSION = "0.11.0";
+
+const MOUI_DEPENDENCY_PATTERN =
+  /"(wzzc-dev\/(?:moui_skia_renderer|moui_skia|moui))@([^"]+)"/g;
+
 export const REQUIRED_WORK_MEMBERS = [
   "./moui_sun",
   "./moui_sun_renderer",
-  "./examples/showcase",
-  "./examples/chrome_demo",
-  "./benchmarks/performance_budget",
   "./tests",
   "./tools",
-  "../MoUI/moui",
-  "../MoUI/moui_skia",
-  "../MoUI/moui_skia_renderer",
-  "../MoUI/examples/showcase",
-  "../MoUI/examples/chrome_demo",
-  "../MoUI/examples/excel",
 ];
 
 const EXPECTED_CAPABILITIES = [
@@ -69,6 +65,13 @@ export function moduleManifest(root, directory) {
   return { path, text, name, version };
 }
 
+export function findMouiRegistryPins(text) {
+  return [...text.matchAll(MOUI_DEPENDENCY_PATTERN)].map(match => [
+    match[1],
+    match[2],
+  ]);
+}
+
 export function validateRepo(root = repoRoot) {
   const errors = [];
   const warnings = [];
@@ -86,6 +89,9 @@ export function validateRepo(root = repoRoot) {
       for (const member of parsed.members) {
         if (isAbsolute(member) || /^[A-Za-z]:[\\/]/.test(member)) {
           fail(`moon.work contains an absolute member: ${member}`);
+        }
+        if (member.split(/[\\/]/).includes("..")) {
+          fail(`moon.work must not contain a sibling member: ${member}`);
         }
         if (!existsSync(resolve(root, member))) {
           fail(`moon.work member does not exist: ${member}`);
@@ -146,14 +152,28 @@ export function validateRepo(root = repoRoot) {
       if (release.baseDependency.name !== "wzzc-dev/moui") {
         fail("baseDependency must be wzzc-dev/moui");
       }
-      if (release.baseDependency.version !== "0.10.7") {
-        fail("baseDependency version must stay at 0.10.7");
+      if (release.baseDependency.version !== MOUI_REGISTRY_VERSION) {
+        fail(
+          `baseDependency version must be ${MOUI_REGISTRY_VERSION}`,
+        );
       }
-      if (
-        release.baseDependency.pinnedCommit !==
-        "47f71a7416b986ee7f5413a82f92ee6c88c28a1b"
-      ) {
-        fail("baseDependency pinnedCommit must be 47f71a741");
+      if ("pinnedCommit" in release.baseDependency) {
+        fail("baseDependency must not pin a sibling checkout commit");
+      }
+    }
+  }
+
+  if (Array.isArray(release?.modules)) {
+    for (const entry of release.modules) {
+      if (!entry.directory) continue;
+      const manifest = moduleManifest(root, entry.directory);
+      if (manifest.error) continue;
+      for (const [name, version] of findMouiRegistryPins(manifest.text)) {
+        if (version !== MOUI_REGISTRY_VERSION) {
+          fail(
+            `${entry.directory}/moon.mod pins ${name}@${version}, expected ${name}@${MOUI_REGISTRY_VERSION}`,
+          );
+        }
       }
     }
   }
@@ -175,12 +195,20 @@ export function validateRepo(root = repoRoot) {
     if (manifest.version !== expectedVersion) {
       fail(`${expectedName} version is ${manifest.version}, expected ${expectedVersion}`);
     }
-    const baseImport = `"wzzc-dev/moui@${expectedVersion}"`;
-    if (
-      expectedName === "wzzc-dev/moui_sun_renderer" &&
-      !manifest.text.includes(baseImport)
-    ) {
-      fail(`moui_sun_renderer must keep ${baseImport}`);
+    const baseImport = `"wzzc-dev/moui@${MOUI_REGISTRY_VERSION}"`;
+    if (expectedName === "wzzc-dev/moui_sun_renderer") {
+      if (!manifest.text.includes(baseImport)) {
+        fail(`moui_sun_renderer must keep ${baseImport}`);
+      }
+      for (const stale of [
+        `"wzzc-dev/moui@0.10.7"`,
+        `"wzzc-dev/moui_skia@0.10.7"`,
+        `"wzzc-dev/moui_skia_renderer@0.10.7"`,
+      ]) {
+        if (manifest.text.includes(stale)) {
+          fail(`moui_sun_renderer must not keep ${stale}`);
+        }
+      }
     }
   }
 

@@ -21,10 +21,16 @@ The core module names and versions stay fixed:
 | `wzzc-dev/moui_sun` | `0.10.7` | CPU raster stack |
 | `wzzc-dev/moui_sun_renderer` | `0.10.7` | MoUI renderer provider |
 
-The base dependency stays `wzzc-dev/moui@0.10.7`. CI pins MoUI at
-`47f71a7416b986ee7f5413a82f92ee6c88c28a1b` for blocking jobs. The nightly
-drift job may inspect MoUI `main`, but it reports only and does not advance the
-pinned base.
+The base dependency is the exact published registry release
+`wzzc-dev/moui@0.11.0`. Sun tests that exercise the reference path pin
+`wzzc-dev/moui_skia_renderer@0.11.0`, and the benchmark source pins
+`wzzc-dev/moui_skia@0.11.0`. There is no sibling checkout, local path override,
+or MoUI commit pin in blocking CI.
+
+The example and benchmark directories are outside the default workspace because
+the MoUI example modules they import are not published to Mooncakes. Their
+direct MoUI dependencies are still pinned to `0.11.0` for when those modules
+become available.
 
 ## Release boundary
 
