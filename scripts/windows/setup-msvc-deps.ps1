@@ -5,6 +5,9 @@ param(
 
 $ErrorActionPreference = "Stop"
 
+$ZlibManifestBaseline = "177e8175121536d414f405ed8b3099b325a42638"
+$repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
+
 function Find-VcVarsAll {
     $vswhere = Join-Path ${env:ProgramFiles(x86)} "Microsoft Visual Studio\Installer\vswhere.exe"
     if (-not (Test-Path -LiteralPath $vswhere)) {
@@ -90,12 +93,34 @@ function Set-ProcessAndCiEnvironment {
 Import-VcVarsEnvironment (Find-VcVarsAll)
 $vcpkgRoot = Find-Vcpkg $VcpkgRoot
 $vcpkg = Join-Path $vcpkgRoot "vcpkg.exe"
-& $vcpkg install zlib:x64-windows
-if ($LASTEXITCODE -ne 0) {
-    throw "vcpkg install zlib:x64-windows failed."
+
+$manifestRoot = Join-Path $repoRoot ".tools\vcpkg-msvc"
+New-Item -ItemType Directory -Path $manifestRoot -Force | Out-Null
+$manifest = [ordered]@{
+    name = "moui-sun-msvc-native-deps"
+    "version-string" = "0.1.0"
+    "builtin-baseline" = $ZlibManifestBaseline
+    dependencies = @("zlib")
+} | ConvertTo-Json -Depth 4
+Set-Content -LiteralPath (Join-Path $manifestRoot "vcpkg.json") -Value $manifest -Encoding ASCII
+
+Push-Location $manifestRoot
+try {
+    & $vcpkg install `
+        --triplet x64-windows `
+        "--x-install-root=$(Join-Path $manifestRoot 'installed')" `
+        "--x-buildtrees-root=$(Join-Path $manifestRoot 'buildtrees')" `
+        "--x-packages-root=$(Join-Path $manifestRoot 'packages')" `
+        "--downloads-root=$(Join-Path $manifestRoot 'downloads')"
+    if ($LASTEXITCODE -ne 0) {
+        throw "vcpkg manifest install of zlib:x64-windows failed."
+    }
+}
+finally {
+    Pop-Location
 }
 
-$tripletRoot = Join-Path $vcpkgRoot "installed\x64-windows"
+$tripletRoot = Join-Path $manifestRoot "installed\x64-windows"
 $zlibHeader = Join-Path $tripletRoot "include\zlib.h"
 $zlibLib = @(
     (Join-Path $tripletRoot "lib\z.lib"),
@@ -112,5 +137,8 @@ Set-ProcessAndCiEnvironment "CC" "cl.exe"
 Set-ProcessAndCiEnvironment "CXX" "cl.exe"
 Set-ProcessAndCiEnvironment "CL" "/DNOMINMAX /experimental:c11atomics /utf-8 /wd4005 /DMOONBIT_FFI_EXPORT= $env:CL"
 Set-ProcessAndCiEnvironment "LINK" "comdlg32.lib shell32.lib advapi32.lib ole32.lib user32.lib gdi32.lib dwrite.lib d2d1.lib $zlibLib /SUBSYSTEM:WINDOWS /ENTRY:mainCRTStartup"
+Set-ProcessAndCiEnvironment "MOUI_MSVC_VCPKG_ROOT" $manifestRoot
+Set-ProcessAndCiEnvironment "MOUI_MSVC_ZLIB_TRIPLET_ROOT" $tripletRoot
+Set-ProcessAndCiEnvironment "MOUI_MSVC_ZLIB_IMPORT_LIB" (Split-Path -Leaf $zlibLib)
 
 Write-Host "MSVC and zlib are ready under $tripletRoot."

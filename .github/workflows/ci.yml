@@ -34,14 +34,6 @@ jobs:
         shell: bash
         run: bash scripts/install-moonbit.sh
 
-      - name: Install Linux dependencies
-        shell: bash
-        run: bash scripts/set_linux_deps.sh
-
-      - name: Update MoonBit registry
-        shell: bash
-        run: sh scripts/ci-moon-update.sh
-
       - name: Cache MoonBit and dependencies
         uses: actions/cache@v5
         with:
@@ -51,6 +43,14 @@ jobs:
           key: ${{ runner.os }}-moui-sun-moon-${{ hashFiles('MoUI-Sun/.moonbit-toolchain', 'MoUI-Sun/moon.work', 'MoUI-Sun/**/moon.mod') }}
           restore-keys: |
             ${{ runner.os }}-moui-sun-moon-
+
+      - name: Install Linux dependencies
+        shell: bash
+        run: bash scripts/set_linux_deps.sh
+
+      - name: Update MoonBit registry
+        shell: bash
+        run: sh scripts/ci-moon-update.sh
 
       - name: Check metadata and release closure
         shell: bash
@@ -129,10 +129,6 @@ jobs:
         shell: bash
         run: bash scripts/install-moonbit.sh
 
-      - name: Update MoonBit registry
-        shell: bash
-        run: sh scripts/ci-moon-update.sh
-
       - name: Cache MoonBit and dependencies
         uses: actions/cache@v5
         with:
@@ -142,6 +138,10 @@ jobs:
           key: ${{ runner.os }}-moui-sun-moon-${{ hashFiles('MoUI-Sun/.moonbit-toolchain', 'MoUI-Sun/moon.work', 'MoUI-Sun/**/moon.mod') }}
           restore-keys: |
             ${{ runner.os }}-moui-sun-moon-
+
+      - name: Update MoonBit registry
+        shell: bash
+        run: sh scripts/ci-moon-update.sh
 
       - name: Check formatting
         shell: bash
@@ -187,10 +187,6 @@ jobs:
         shell: pwsh
         run: powershell -ExecutionPolicy Bypass -File scripts/install-moonbit.ps1
 
-      - name: Update MoonBit registry
-        shell: bash
-        run: sh scripts/ci-moon-update.sh
-
       - name: Cache MoonBit and dependencies
         uses: actions/cache@v5
         with:
@@ -200,6 +196,10 @@ jobs:
           key: ${{ runner.os }}-moui-sun-moon-${{ hashFiles('MoUI-Sun/.moonbit-toolchain', 'MoUI-Sun/moon.work', 'MoUI-Sun/**/moon.mod') }}
           restore-keys: |
             ${{ runner.os }}-moui-sun-moon-
+
+      - name: Update MoonBit registry
+        shell: bash
+        run: sh scripts/ci-moon-update.sh
 
       - name: Set up MSVC and zlib
         shell: pwsh
