@@ -5,7 +5,6 @@ import {
   "wzzc-dev/moui/core",
   "wzzc-dev/moui/views",
   "wzzc-dev/moui/views/common",
-  "wzzc-dev/moui_skia_renderer",
   "wzzc-dev/moui_sun_renderer",
 }
 

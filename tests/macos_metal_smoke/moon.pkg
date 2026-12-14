@@ -1,0 +1,11 @@
+import {
+  "wzzc-dev/moui_sun_renderer/metal",
+}
+
+supported_targets = "native"
+
+pkgtype(kind: "executable")
+
+options(
+  targets: { "main.mbt": [ "native" ] },
+)

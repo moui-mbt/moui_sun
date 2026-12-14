@@ -200,12 +200,10 @@ fn matrix_paint_context(
 }
 
 ///|
-/// Which rasterizer produced the artifacts. The gate never depends on pixels,
-/// but the doc previews must be reproducible across hosts, so the preview
-/// generator forces one mode instead of taking whatever the host has.
+/// Which rasterizer produced the artifacts. `Auto` and `Sun` both resolve to the
+/// Sun CPU raster path: Skia is not part of the default test closure.
 enum MatrixRenderer {
   Auto
-  Skia
   Sun
 }
 
@@ -215,59 +213,6 @@ struct MatrixFrame {
   height : Int32
   row_bytes : Int32
   pixels : Bytes
-}
-
-///|
-fn matrix_render_skia(
-  commands : Array[@core.DrawCommand],
-  width : Double,
-  height : Double,
-) -> MatrixFrame? {
-  let captured : Ref[@moui_skia_renderer.SkiaPixelFrame?] = Ref(None)
-  let target = @moui_skia_renderer.SkiaPresentTarget::new(
-    description="moui-visual-matrix-preview",
-    present=frame => {
-      captured.val = Some(frame)
-      true
-    },
-  )
-  let created : Result[@moui_skia_renderer.SkiaRasterRenderer, Unit] = try
-    @moui_skia_renderer.create_with_present_target(
-      @core.SurfaceMetrics::from_logical(
-        size=@core.Size::new(width~, height~),
-        scale_factor=2.0,
-      ),
-      target,
-    )
-  catch {
-    _ => Err(())
-  } noraise {
-    renderer => Ok(renderer)
-  }
-  match created {
-    Ok(renderer) => {
-      let rendered : Result[Unit, Unit] = try renderer.render(commands) catch {
-        _ => Err(())
-      } noraise {
-        _ => Ok(())
-      }
-      match rendered {
-        Ok(_) =>
-          match captured.val {
-            Some(frame) =>
-              Some({
-                width: frame.width(),
-                height: frame.height(),
-                row_bytes: frame.row_bytes(),
-                pixels: frame.pixels(),
-              })
-            None => None
-          }
-        Err(_) => None
-      }
-    }
-    Err(_) => None
-  }
 }
 
 ///|
@@ -301,9 +246,9 @@ fn matrix_render_sun(
 }
 
 ///|
-/// Render with Skia when the host has it (real glyphs for the doc previews),
-/// and fall back to the Sun CPU raster when it does not. State detection never
-/// depends on pixels, so the renderer choice only changes artifact quality.
+/// Render the control matrix through the Sun CPU raster path. State detection
+/// never depends on pixels, so the renderer is the only artifact producer the
+/// default test closure needs.
 fn matrix_render(
   commands : Array[@core.DrawCommand],
   width : Double,
@@ -321,19 +266,7 @@ fn matrix_render(
   }
   match renderer {
     Sun => matrix_render_sun(render_commands, width, height)
-    Skia =>
-      match matrix_render_skia(render_commands, width, height) {
-        Some(frame) => frame
-        None =>
-          abort(
-            "skia renderer unavailable: the doc previews need a Skia-capable host",
-          )
-      }
-    Auto =>
-      match matrix_render_skia(render_commands, width, height) {
-        Some(frame) => frame
-        None => matrix_render_sun(render_commands, width, height)
-      }
+    Auto => matrix_render_sun(render_commands, width, height)
   }
 }
 
@@ -599,7 +532,6 @@ fn matrix_run(out_dir : String, renderer~ : MatrixRenderer) -> Int32 raise {
     .join(",")
   let renderer_label = match renderer {
     Sun => "sun"
-    Skia => "skia"
     Auto => "auto"
   }
   let report = "{" +
@@ -675,7 +607,6 @@ fn matrix_renderer(args : Array[String]) -> MatrixRenderer {
     if args[index] == "--renderer" && index + 1 < args.length() {
       renderer = match args[index + 1] {
         "sun" => Sun
-        "skia" => Skia
         _ => Auto
       }
       index = index + 2

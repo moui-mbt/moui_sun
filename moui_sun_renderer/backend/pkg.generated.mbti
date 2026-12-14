@@ -1,0 +1,54 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "wzzc-dev/moui_sun_renderer/backend"
+
+import {
+  "moonbitlang/core/debug",
+  "wzzc-dev/moui/core",
+  "wzzc-dev/moui/render",
+}
+
+// Values
+pub fn select_sun_backend(SunBackendFacts) -> SunBackendSelection
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) struct SunBackendFacts {
+  host_is_macos : Bool
+  has_native_surface : Bool
+  metal_probe_ok : Bool
+}
+pub fn SunBackendFacts::new(host_is_macos~ : Bool, has_native_surface~ : Bool, metal_probe_ok~ : Bool) -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) enum SunBackendKind {
+  SunCpuBackend
+  SunMetalBackend
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum SunBackendSelection {
+  SunUseMetal
+  SunUseCpu(SunCpuReason)
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum SunCpuReason {
+  SunCpuNotMacos
+  SunCpuNoNativeSurface
+  SunCpuMetalProbeFailed
+}
+pub fn SunCpuReason::label(Self) -> String
+
+// Type aliases
+
+// Traits
+pub(open) trait SunBackend {
+  fn sun_backend_kind(Self) -> SunBackendKind
+  fn sun_backend_capabilities(Self) -> Array[@render.RendererBackendFeatureCapability]
+  fn sun_backend_resize(Self, @core.SurfaceMetrics) -> Unit
+  fn sun_backend_submit(Self, @core.DrawFrame) -> @render.RenderFrameResult
+  fn sun_backend_recover(Self) -> @render.RecoveryResult
+  fn sun_backend_dispose(Self) -> Unit
+}

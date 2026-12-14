@@ -13,11 +13,16 @@ import {
   "wzzc-dev/moui_sun/graphics" @sun_graphics,
   "wzzc-dev/moui_sun/renderer" @sun_renderer,
   "wzzc-dev/moui_sun/text" @sun_text,
+  "wzzc-dev/moui_sun_renderer/backend",
+  "wzzc-dev/moui_sun_renderer/metal",
 }
 
 supported_targets = "native"
 
 options(
   targets: { },
-  "native-stub": [ "renderer_platform_font_query.c" ],
+  "native-stub": [
+    "renderer_platform_font_query.c",
+    "native/sun_host_platform.c",
+  ],
 )

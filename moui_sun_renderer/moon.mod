@@ -13,6 +13,10 @@ import {
   "moonbitlang/x@0.5.6",
 }
 
+options(
+  "--moonbit-unstable-prebuild": "build.mbtx",
+)
+
 readme = "README.mbt.md"
 
 repository = "https://github.com/moui-mbt/moui_sun.git"
