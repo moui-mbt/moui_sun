@@ -5,6 +5,13 @@
 > `moui_tests/...` references below are historical evidence from the MoUI
 > `sun/` workspace and map to `tests/...` here. Main-repository evidence
 > scripts named below are not part of this lab.
+>
+> Dependency-boundary update (2026-12-14): Skia is no longer in Sun's runtime
+> closure or default CI. The Sun-only control matrix and gate self-test run in
+> CI; the Skia reference matrix and Sun-vs-Skia comparison remain opt-in,
+> owner-managed parity tooling for a host with an explicitly built Skia
+> provider. Historical measurements below still describe how the baseline was
+> established.
 
 - **Status**: active
 - **Last reviewed**: 2026-12-10

@@ -10,5 +10,6 @@ _build/
 __pycache__/
 *.pyc
 artifacts/
+.sun-metal-cache/
 .tools/
 dist/

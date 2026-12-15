@@ -1,0 +1,25 @@
+import {
+  "wzzc-dev/moui/core",
+  "wzzc-dev/moui/render",
+  "wzzc-dev/moui/render/common" @render_common,
+  "wzzc-dev/moui/render/native_text",
+  "moonbitlang/core/encoding/utf8",
+  "wzzc-dev/moui_sun_renderer/backend",
+}
+
+import {
+  "moonbitlang/core/encoding/base64",
+} for "wbtest"
+
+supported_targets = "native"
+
+// `native/sun_metal_unavailable.c` is a portable, Metal-free shim. It compiles
+// to an empty translation unit on Apple and defines the fallback symbols only
+// on Linux/Windows, so those hosts never compile or link an Objective-C++ or
+// Metal stub. The macOS implementation is prebuilt into an archive by
+// `moui_sun_renderer/build.mbtx` and reaches the link through `link_configs`.
+
+options(
+  "native-stub": [ "native/sun_metal_unavailable.c" ],
+  targets: { },
+)

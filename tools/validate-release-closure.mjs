@@ -24,6 +24,27 @@ export const REQUIRED_WORK_MEMBERS = [
   "./tools",
 ];
 
+export const OPTIONAL_SKIA_DIRECTORIES = [
+  "benchmarks/performance_budget",
+  "tests/parity/skia_matrix",
+];
+
+const SKIA_MANIFEST_IMPORT_PATTERN =
+  /"(wzzc-dev\/moui_skia(?:_renderer)?(?:\/[^"]*)?)(?:@[^"]*)?"/g;
+
+const UNSCANNED_DIRECTORIES = new Set([
+  ".git",
+  ".moon",
+  ".mooncakes",
+  ".repos",
+  ".sun-metal-cache",
+  ".tools",
+  "_build",
+  "artifacts",
+  "node_modules",
+  "target",
+]);
+
 const EXPECTED_CAPABILITIES = [
   ["Rect", "supported"],
   ["RoundedRect", "supported"],
@@ -70,6 +91,39 @@ export function findMouiRegistryPins(text) {
     match[1],
     match[2],
   ]);
+}
+
+function isOptionalSkiaDirectory(directory) {
+  return OPTIONAL_SKIA_DIRECTORIES.some(
+    allowed => directory === allowed || directory.startsWith(`${allowed}/`),
+  );
+}
+
+export function findForbiddenProductionDependencies(root = repoRoot) {
+  const violations = [];
+  const visit = directory => {
+    const absolute = directory ? join(root, directory) : root;
+    if (!existsSync(absolute)) return;
+    for (const entry of readdirSync(absolute, { withFileTypes: true })) {
+      const relative = directory ? `${directory}/${entry.name}` : entry.name;
+      if (entry.isDirectory()) {
+        if (UNSCANNED_DIRECTORIES.has(entry.name) || isOptionalSkiaDirectory(relative)) {
+          continue;
+        }
+        visit(relative);
+        continue;
+      }
+      if (!entry.isFile() || (entry.name !== "moon.mod" && entry.name !== "moon.pkg")) {
+        continue;
+      }
+      const text = readFileSync(join(root, relative), "utf8");
+      for (const match of text.matchAll(SKIA_MANIFEST_IMPORT_PATTERN)) {
+        violations.push(`${relative}: ${match[1]}`);
+      }
+    }
+  };
+  visit("");
+  return violations;
 }
 
 export function validateRepo(root = repoRoot) {
@@ -161,6 +215,28 @@ export function validateRepo(root = repoRoot) {
         fail("baseDependency must not pin a sibling checkout commit");
       }
     }
+    const boundary = release.dependencyBoundary;
+    if (!boundary) {
+      fail("release catalog is missing dependencyBoundary");
+    } else {
+      for (const moduleName of CORE_MODULES.map(([name]) => name)) {
+        if (!boundary.runtimeClosure?.includes(moduleName)) {
+          fail(`dependencyBoundary.runtimeClosure is missing ${moduleName}`);
+        }
+      }
+      for (const forbidden of ["wzzc-dev/moui_skia", "wzzc-dev/moui_skia_renderer"]) {
+        if (!boundary.forbiddenRuntimeDependencies?.includes(forbidden)) {
+          fail(
+            `dependencyBoundary.forbiddenRuntimeDependencies is missing ${forbidden}`,
+          );
+        }
+      }
+      for (const optional of OPTIONAL_SKIA_DIRECTORIES) {
+        if (!boundary.optionalSkiaDirectories?.includes(optional)) {
+          fail(`dependencyBoundary.optionalSkiaDirectories is missing ${optional}`);
+        }
+      }
+    }
   }
 
   if (Array.isArray(release?.modules)) {
@@ -210,6 +286,12 @@ export function validateRepo(root = repoRoot) {
         }
       }
     }
+  }
+
+  for (const violation of findForbiddenProductionDependencies(root)) {
+    fail(
+      `Skia is a runtime/default dependency outside the optional benchmark or parity package: ${violation}`,
+    );
   }
 
   const capabilitiesPath = join(root, "checks/capabilities.json");

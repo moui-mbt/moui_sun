@@ -10,6 +10,21 @@
     "name": "wzzc-dev/moui",
     "version": "0.11.0"
   },
+  "dependencyBoundary": {
+    "runtimeClosure": [
+      "wzzc-dev/moui_sun",
+      "wzzc-dev/moui_sun_renderer"
+    ],
+    "forbiddenRuntimeDependencies": [
+      "wzzc-dev/moui_skia",
+      "wzzc-dev/moui_skia_renderer"
+    ],
+    "optionalSkiaDirectories": [
+      "benchmarks/performance_budget",
+      "tests/parity/skia_matrix"
+    ],
+    "note": "Sun production modules and the internal sun_cpu/sun_metal backends never import or link Skia. Skia may appear only in the optional, non-default performance benchmark or a future parity/reference package, never in runtime closure or default CI."
+  },
   "modules": [
     {
       "name": "wzzc-dev/moui_sun",

@@ -1,10 +1,38 @@
 # MoUI-Sun
 
-External lab for the experimental Sun CPU raster renderer. The renderer,
+External lab for the experimental Sun renderer implementation. The renderer,
 examples, tests, benchmarks, parity tooling, and release catalog are developed
 here. The main [MoUI](https://github.com/wzzc-dev/MoUI) repository keeps only
 the public `RendererFamily::Sun` / `RendererBackendKind::SunRasterNative`
 compatibility surface plus the CLI module mapping.
+
+## Public surface and internal backends
+
+`wzzc-dev/moui_sun_renderer` exposes one MoUI renderer provider:
+`raster()`, with the stable provider id `sun-raster`. There is no second
+`metal()` provider and no separate public `moui_metal_renderer` module.
+
+The provider owns backend negotiation behind `sun-raster`:
+
+- `sun_cpu` wraps the existing `moui_sun` CPU raster implementation and is the
+  all-platform fallback.
+- `sun_metal` is the internal direct-Metal backend imported from MoUI's former
+  `moui_metal_renderer/` package. It is never published as a MoUI provider.
+
+Selection happens once at bind time. On macOS, Sun prefers Metal when the host
+surface has a compatible native surface and the Metal device probe succeeds.
+If Metal initialization fails, Sun binds CPU once and returns that CPU session;
+presentation failures surface through session recovery as `FallbackToCpu`.
+There is no per-frame backend switch and no repeated per-frame retry. On Linux
+and Windows, Sun binds CPU.
+
+Linux and Windows presentation is supplied by the host through
+`HostSurface.cpu_present` / `PresentTarget`; the regression test builds that
+host-style surface and asserts a complete frame is presented. Sun's own
+`moui_sun/softbuffer/native_renderer.c` Win32 and macOS presenters are only for
+standalone Sun host smokes. The Linux branch of that standalone presenter is a
+no-op; production Linux presentation goes through the MoUI host CPU present
+target.
 
 ## Registry dependencies
 
@@ -12,8 +40,14 @@ MoUI is consumed only from Mooncakes. The workspace pins the published release
 exactly; there is no sibling checkout, local path override, or commit pin.
 
 - `wzzc-dev/moui@0.11.0`
-- `wzzc-dev/moui_skia@0.11.0`
-- `wzzc-dev/moui_skia_renderer@0.11.0`
+- `wzzc-dev/moui_sun@0.10.7` (workspace module)
+- `wzzc-dev/moui_sun_renderer@0.10.7` (workspace module)
+
+The optional, non-default performance benchmark source pins
+`wzzc-dev/moui_skia@0.11.0` and `wzzc-dev/moui_skia_renderer@0.11.0`. That
+benchmark is not a workspace member, is not part of Sun's runtime dependency
+closure, and is not run by default CI. Sun production modules must not import
+or link Skia; `tools/validate-release-closure.mjs` enforces that boundary.
 
 `moon.work` contains only the Sun core, provider, tests, and tooling. A clean
 clone of this repository needs no other checkout:
@@ -48,19 +82,40 @@ moon test moui_sun/text --target native
 moon test moui_sun/renderer --target native
 moon test moui_sun/softbuffer --target native
 moon test moui_sun_renderer --target native
+moon test moui_sun_renderer/metal --target native
 moon test tests/golden --target native
 moon test tools/capabilities --target native
 ```
 
+Metal tests that need a device compile on every host through the portable C
+stub and skip at runtime when `MTLCreateSystemDefaultDevice` finds no device.
+The macOS smoke is executable evidence for a real device:
+
+```sh
+moon run tests/macos_metal_smoke --target native
+```
+
 The explicit package list avoids walking desktop backend packages that only
 compile on their matching host. CI covers Linux, macOS, and Windows: Linux runs
-metadata, formatting, native checks, Sun tests, and visual parity; macOS runs
-the Sun tests plus host smokes; Windows runs the Sun core and provider tests.
+metadata, formatting, native checks, Sun tests, golden scenes, and the Sun
+control matrix; macOS runs Sun tests, golden scenes, the Metal smoke, and the
+host smokes; Windows runs Sun core, provider, and golden tests, including the
+cross-platform CPU-present regression.
 
 ## Visual evidence
 
+The default visual evidence is Sun-only:
+
 ```sh
 node scripts/visual-control-matrix.mjs --renderer sun --out artifacts/vm-sun --keep-rgba
+node scripts/visual-parity-gate.mjs --self-test
+```
+
+The Skia control matrix and Sun-vs-Skia gate remain opt-in reference tooling
+for an owner-managed parity environment. They require an explicitly built Skia
+provider and are not default CI requirements:
+
+```sh
 node scripts/visual-control-matrix.mjs --renderer skia --out artifacts/vm-skia --keep-rgba
 node scripts/visual-parity-gate.mjs --sun artifacts/vm-sun --skia artifacts/vm-skia \
   --max-avg 3 --max-worst 10 --report artifacts/visual-parity.json
@@ -78,7 +133,7 @@ physical-desktop L3 evidence and must not be labeled as L3. Matching
 desktop/device evidence, with the presentation route actually observed, is the
 only route to an L3 claim.
 
-## Stage 2 gates
+## Release gates
 
 This repository owns the Sun release catalog. Stage 2 does not publish
 modules, create release tags, or add release automation. The migration PR stays

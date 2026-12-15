@@ -74,6 +74,10 @@ jobs:
         shell: bash
         run: moon test moui_sun_renderer --target native
 
+      - name: Test internal Metal backend through the portable stub
+        shell: bash
+        run: moon test moui_sun_renderer/metal --target native
+
       - name: Test Sun golden scenes
         shell: bash
         run: moon test tests/golden --target native
@@ -90,14 +94,6 @@ jobs:
         shell: bash
         run: node scripts/visual-control-matrix.mjs --renderer sun --out artifacts/vm-sun --keep-rgba
 
-      - name: Run Skia control matrix
-        shell: bash
-        run: node scripts/visual-control-matrix.mjs --renderer skia --out artifacts/vm-skia --keep-rgba
-
-      - name: Enforce Sun/Skia visual parity
-        shell: bash
-        run: node scripts/visual-parity-gate.mjs --sun artifacts/vm-sun --skia artifacts/vm-skia --max-avg 3 --max-worst 10 --report artifacts/visual-parity.json
-
       - name: Upload Linux behavior evidence
         if: ${{ always() }}
         uses: actions/upload-artifact@v6
@@ -105,8 +101,6 @@ jobs:
           name: moui-sun-linux-behavior-evidence
           path: |
             MoUI-Sun/artifacts/vm-sun/report.json
-            MoUI-Sun/artifacts/vm-skia/report.json
-            MoUI-Sun/artifacts/visual-parity.json
           if-no-files-found: warn
 
   macos:
@@ -118,7 +112,6 @@ jobs:
         working-directory: MoUI-Sun
     env:
       MOUI_PDFIUM_DISABLE_PREBUILD_PDFIUM: "1"
-      MOUI_SKIA_DISABLE_PREBUILD_SKIA: "1"
     steps:
       - name: Checkout MoUI-Sun
         uses: actions/checkout@v5
@@ -155,6 +148,14 @@ jobs:
         shell: bash
         run: moon test moui_sun_renderer --target native
 
+      - name: Test internal Metal backend
+        shell: bash
+        run: moon test moui_sun_renderer/metal --target native
+
+      - name: Test Sun golden scenes
+        shell: bash
+        run: moon test tests/golden --target native
+
       - name: Run macOS Sun host smokes
         shell: bash
         run: node scripts/run-macos-smokes.mjs
@@ -176,7 +177,6 @@ jobs:
         working-directory: MoUI-Sun
     env:
       MOUI_PDFIUM_DISABLE_PREBUILD_PDFIUM: "1"
-      MOUI_SKIA_DISABLE_PREBUILD_SKIA: "1"
     steps:
       - name: Checkout MoUI-Sun
         uses: actions/checkout@v5
@@ -212,7 +212,9 @@ jobs:
           New-Item -ItemType Directory -Path artifacts\windows-smoke -Force | Out-Null
           $checks = @(
             @{ Name = "sun-core"; Args = @("test", "moui_sun/graphics", "moui_sun/text", "moui_sun/renderer", "moui_sun/softbuffer", "--target", "native") },
-            @{ Name = "sun-provider"; Args = @("test", "moui_sun_renderer", "--target", "native") }
+            @{ Name = "sun-provider"; Args = @("test", "moui_sun_renderer", "--target", "native") },
+            @{ Name = "sun-metal-stub"; Args = @("test", "moui_sun_renderer/metal", "--target", "native") },
+            @{ Name = "sun-golden"; Args = @("test", "tests/golden", "--target", "native") }
           )
           $results = @()
           $allPassed = $true

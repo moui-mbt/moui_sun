@@ -1,0 +1,269 @@
+---
+import {
+  "moonbitlang/core/async",
+  "moonbitlang/core/async/process",
+  "moonbitlang/core/env",
+  "moonbitlang/core/json",
+  "moonbitlang/x/fs",
+}
+---
+
+///|
+/// Sun module prebuild hook (`--moonbit-unstable-prebuild`).
+///
+/// The internal Metal backend keeps Objective-C++ sources under
+/// `metal/native/` and compiles them only on macOS into
+/// `.sun-metal-cache/libsun_metal.a`. Linux and Windows compile exactly one
+/// portable C fallback (`metal/native/sun_metal_unavailable.c`) through
+/// `native-stub`; this hook emits no link configuration there, so no Metal,
+/// QuartzCore, ImageIO, Objective-C++ or CoreText stub is ever compiled or
+/// linked. Apple framework and archive flags travel through `link_configs`
+/// because a package's own `cc-link-flags` do not reach an is-main link.
+
+let sun_metal_link_flags : String = "-framework Metal -framework QuartzCore -framework CoreGraphics -framework ImageIO -framework Foundation -framework CoreFoundation -framework CoreText -framework AppKit -lobjc -lz"
+
+///|
+fn lower_trim(value : String) -> String {
+  value.trim().to_owned().to_lower()
+}
+
+///|
+fn path_join(left : String, right : String) -> String {
+  if left == "" {
+    return right
+  }
+  if right == "" {
+    return left
+  }
+  if left.has_suffix("/") || left.has_suffix("\\") {
+    left + right
+  } else {
+    left + "/" + right
+  }
+}
+
+///|
+fn path_exists(path : String) -> Bool {
+  @fs.path_exists(path)
+}
+
+///|
+fn mkdir_ignore(path : String) -> Unit {
+  @fs.create_dir(path) catch {
+    _ => ()
+  }
+}
+
+///|
+fn append_path_part(prefix : String, part : String) -> String {
+  if prefix == "" {
+    return part
+  }
+  if prefix == "/" {
+    return "/" + part
+  }
+  prefix + "/" + part
+}
+
+///|
+fn ensure_dir(path : String) -> Unit {
+  if path == "" || path_exists(path) {
+    return
+  }
+  let mut prefix = ""
+  if path.has_prefix("/") {
+    prefix = "/"
+  }
+  for part in path.split("/") {
+    let segment = part.to_owned()
+    if segment != "" {
+      prefix = append_path_part(prefix, segment)
+      if !path_exists(prefix) {
+        mkdir_ignore(prefix)
+      }
+    }
+  }
+}
+
+///|
+async fn capture(
+  program : String,
+  args : Array[String],
+  cwd : String,
+) -> (Int32, String, String) {
+  let result = @process.run(
+    program,
+    args,
+    stdout=@process.Collect,
+    stderr=@process.Collect,
+    cwd=cwd,
+  )
+  let out = result.stdout_text() catch {
+    _ => ""
+  }
+  let err = result.stderr_text() catch {
+    _ => ""
+  }
+  (result.exit_code, out, err)
+}
+
+///|
+async fn unix_host_platform() -> String {
+  let (code, out, _) = capture("uname", ["-s"], ".")
+  if code == 0 && out.find("Darwin") is Some(_) {
+    return "macos"
+  }
+  "linux"
+}
+
+///|
+async fn host_platform() -> String {
+  match @env.get_env_var("OS") {
+    Some(value) =>
+      if lower_trim(value) == "windows_nt" {
+        "windows"
+      } else {
+        unix_host_platform()
+      }
+    None => unix_host_platform()
+  }
+}
+
+///|
+fn env_or(key : String, fallback : String) -> String {
+  match @env.get_env_var(key) {
+    Some(value) => value
+    None => fallback
+  }
+}
+
+///|
+fn moon_include_dir() -> String {
+  let home = env_or("MOON_HOME", env_or("HOME", env_or("USERPROFILE", "")))
+  if home == "" {
+    ""
+  } else {
+    path_join(home, ".moon/include")
+  }
+}
+
+///|
+fn source_stamp(paths : Array[String]) -> String {
+  let mut total : UInt64 = 0
+  for path in paths {
+    let bytes = @fs.read_file_to_bytes(path) catch {
+      _ => b""
+    }
+    total = total + bytes.length().to_uint64()
+  }
+  "\{total}"
+}
+
+///|
+fn emit(
+  vars : Array[(String, String)],
+  link_configs : Array[(String, String)],
+) -> Unit {
+  let var_fields : Map[String, @json.Json] = Map([])
+  for pair in vars {
+    var_fields.set(pair.0, @json.Json::string(pair.1))
+  }
+  let entries : Array[@json.Json] = []
+  for pair in link_configs {
+    if pair.0 != "" && pair.1 != "" {
+      let fields : Map[String, @json.Json] = Map([])
+      fields.set("package", @json.Json::string(pair.0))
+      fields.set("link_flags", @json.Json::string(pair.1))
+      entries.push(@json.Json::object(fields))
+    }
+  }
+  let payload : Map[String, @json.Json] = Map([])
+  payload.set("vars", @json.Json::object(var_fields))
+  payload.set("link_configs", @json.Json::array(entries))
+  println(@json.Json::object(payload).stringify())
+}
+
+///|
+async fn compile_metal_archive(module_root : String) -> String {
+  let native_dir = path_join(module_root, "metal/native")
+  let sources : Array[String] = [
+    path_join(native_dir, "metal_renderer.mm"),
+    path_join(native_dir, "metal_present_smoke.mm"),
+    path_join(native_dir, "macos_coretext_text.m"),
+  ]
+  let include = moon_include_dir()
+  let stamp = source_stamp(sources)
+  let cache_dir = path_join(
+    module_root,
+    ".sun-metal-cache/sun-metal-\{stamp}",
+  )
+  let archive = path_join(cache_dir, "libsun_metal.a")
+  if path_exists(archive) {
+    return archive
+  }
+  ensure_dir(cache_dir)
+  let objects : Array[String] = []
+  let mut index = 0
+  for source in sources {
+    let object = path_join(cache_dir, "sun-metal-\{index}.o")
+    let compiler = if source.has_suffix(".mm") {
+      "clang++"
+    } else {
+      "clang"
+    }
+    let language = if source.has_suffix(".mm") {
+      "objective-c++"
+    } else {
+      "objective-c"
+    }
+    let args : Array[String] = [
+      "-x",
+      language,
+      "-O2",
+      "-fno-objc-arc",
+      "-I" + native_dir,
+      "-I" + include,
+      "-c",
+      source,
+      "-o",
+      object,
+    ]
+    let (code, _, err) = capture(compiler, args, module_root)
+    if code != 0 {
+      abort(
+        "failed to compile Sun Metal source \{source} (\{compiler} exited with \{code}): \{err}",
+      )
+    }
+    objects.push(object)
+    index = index + 1
+  }
+  let archive_args : Array[String] = ["rcs", archive]
+  for object in objects {
+    archive_args.push(object)
+  }
+  let (code, _, err) = capture("ar", archive_args, module_root)
+  if code != 0 {
+    abort("failed to archive Sun Metal backend (ar exited with \{code}): \{err}")
+  }
+  archive
+}
+
+///|
+async fn main {
+  let platform = host_platform()
+  if platform != "macos" {
+    emit([], [])
+    return
+  }
+  let module_root = match @env.current_dir() {
+    Some(dir) => dir
+    None => "."
+  }
+  let archive = compile_metal_archive(module_root)
+  emit(
+    [],
+    [
+      ("wzzc-dev/moui_sun_renderer/metal", archive + " " + sun_metal_link_flags),
+    ],
+  )
+}

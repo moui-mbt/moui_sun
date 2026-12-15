@@ -14,6 +14,18 @@ const evidenceBoundary = "behavior-evidence-not-physical-desktop-L3";
 
 const checks = [
   {
+    name: "macos_metal_smoke",
+    packagePath: "tests/macos_metal_smoke",
+    marker: "Metal text smoke passed",
+    required: [
+      {
+        label: "real Metal glyph coverage",
+        pattern: /MoUI metal text smoke passed glyph-coverage-shape zero-ink-control/,
+      },
+    ],
+    forbidden: ["MoUI metal text smoke skipped"],
+  },
+  {
     name: "macos_sun_drag_smoke",
     packagePath: "tests/macos_sun_drag_smoke",
     marker: "drag frames",
@@ -55,7 +67,6 @@ for (const check of checks) {
     env: {
       ...process.env,
       MOUI_PDFIUM_DISABLE_PREBUILD_PDFIUM: "1",
-      MOUI_SKIA_DISABLE_PREBUILD_SKIA: "1",
     },
   });
 
