@@ -423,6 +423,7 @@ fn SunRasterRenderer::render_cached_command_range(
   layer_spec_stack : Array[SunLayerScope],
   rounded_clip_transform_stack : Array[@sun_graphics.Transform],
   stats : SunCachedLayerFrameStats,
+  clear_with_clip~ : Bool = false,
 ) -> Bool {
   let mut index = start
   while index < end {
@@ -438,6 +439,7 @@ fn SunRasterRenderer::render_cached_command_range(
                 layer_end,
                 sun_current_opacity(opacity_stack),
                 stats,
+                clear_with_clip~,
               ) {
               return false
             }
@@ -459,8 +461,13 @@ fn SunRasterRenderer::render_cached_command_range(
       }
       command => {
         self.render_command(
-          command, canvas_scopes, opacity_stack, blend_mode_stack, layer_spec_stack,
+          command,
+          canvas_scopes,
+          opacity_stack,
+          blend_mode_stack,
+          layer_spec_stack,
           rounded_clip_transform_stack,
+          clear_with_clip~,
         )
         sun_profile_add(
           sun_profile_tag(command),
@@ -482,6 +489,7 @@ fn SunRasterRenderer::render_or_draw_cached_layer(
   child_end : Int32,
   opacity : Double,
   stats : SunCachedLayerFrameStats,
+  clear_with_clip~ : Bool,
 ) -> Bool {
   if sun_cached_layer_is_empty(spec) {
     return true
@@ -508,7 +516,13 @@ fn SunRasterRenderer::render_or_draw_cached_layer(
   stats.cache_miss_count = stats.cache_miss_count + 1
   let miss_start = @bench.monotonic_clock_start()
   let result = self.update_cached_layer(
-    spec, commands, child_start, child_end, opacity, stats,
+    spec,
+    commands,
+    child_start,
+    child_end,
+    opacity,
+    stats,
+    clear_with_clip~,
   )
   sun_profile_add(29, @bench.monotonic_clock_end(miss_start))
   result
@@ -523,6 +537,7 @@ fn SunRasterRenderer::update_cached_layer(
   child_end : Int32,
   opacity : Double,
   stats : SunCachedLayerFrameStats,
+  clear_with_clip~ : Bool,
 ) -> Bool {
   guard !sun_cached_layer_is_empty(spec) else { return true }
   let physical_w = sun_cached_layer_dim(
@@ -557,8 +572,16 @@ fn SunRasterRenderer::update_cached_layer(
   let child_layer_specs : Array[SunLayerScope] = []
   let child_rounded_clip_transforms : Array[@sun_graphics.Transform] = []
   let complete = self.render_cached_command_range(
-    commands, child_start, child_end, child_scopes, child_opacity, child_blend, child_layer_specs,
-    child_rounded_clip_transforms, stats,
+    commands,
+    child_start,
+    child_end,
+    child_scopes,
+    child_opacity,
+    child_blend,
+    child_layer_specs,
+    child_rounded_clip_transforms,
+    stats,
+    clear_with_clip~,
   )
   if !child_scopes.is_empty() {
     for scope in child_scopes {

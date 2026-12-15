@@ -5,6 +5,11 @@ pub struct Canvas {
   pixmap : Pixmap
   mut transform : Transform
   mut clip_rect : Rect?
+  /// Frame-level damage clip in device pixels. Unlike `clip_rect`, this is not
+  /// saved or restored with drawing scopes and is never copied into offscreen
+  /// layer canvases: filters and blurs must still see content outside the
+  /// damage region, only their final composite is clipped back to it.
+  mut damage_clip : Rect?
   state_stack : Array[CanvasState]
   dirty_region : DirtyRegion
   /// Reused shape-fill scratch: an idle frame issues dozens of rounded fills
@@ -48,6 +53,7 @@ pub fn Canvas::new(width : Int32, height : Int32) -> Canvas {
     pixmap: Pixmap::new(width, height),
     transform: Transform::identity(),
     clip_rect: None,
+    damage_clip: None,
     state_stack: [],
     dirty_region: DirtyRegion::new(),
     cover_scratch: [],
@@ -77,6 +83,32 @@ pub fn Canvas::clear(self : Canvas, color : Color) -> Unit {
 }
 
 ///|
+/// Clear only the current clip and frame-damage intersection.
+///
+/// `clear` intentionally initializes the whole surface and ignores clipping.
+/// Damaged-frame clears need the opposite behavior: overwrite exactly the
+/// pixels that will be redrawn and leave retained pixels outside damage
+/// untouched. When neither clip is active this is a full clear.
+pub fn Canvas::clear_clipped(self : Canvas, color : Color) -> Unit {
+  let (x_start, y_start, x_end, y_end) = clipped_int_bounds(
+    self,
+    0,
+    0,
+    self.pixmap.get_width(),
+    self.pixmap.get_height(),
+  )
+  guard x_start < x_end && y_start < y_end else { return }
+  self.pixmap.fill_rect(
+    x_start,
+    y_start,
+    x_end - x_start,
+    y_end - y_start,
+    color,
+  )
+  self.mark_dirty_bounds(x_start, y_start, x_end, y_end)
+}
+
+///|
 /// Reset the canvas for a new frame while keeping its pixel buffer.
 ///
 /// A hosted surface keeps its physical size across most frames, and allocating
@@ -87,6 +119,7 @@ pub fn Canvas::clear(self : Canvas, color : Color) -> Unit {
 pub fn Canvas::reset_for_frame(self : Canvas) -> Unit {
   self.transform = Transform::identity()
   self.clip_rect = None
+  self.damage_clip = None
   self.state_stack.clear()
   self.dirty_region.clear()
 }
@@ -208,6 +241,33 @@ pub fn Canvas::clear_clip(self : Canvas) -> Unit {
 /// Get the current clip rectangle, if any.
 pub fn Canvas::get_clip_rect(self : Canvas) -> Rect? {
   self.clip_rect
+}
+
+///|
+/// Restrict subsequent raster writes to a device-space damage rectangle.
+///
+/// This clip is independent of the normal canvas clip stack so offscreen
+/// layers can render complete content for filters, shadows and rounded masks.
+/// The composite back to the surface intersects the damage clip at raster
+/// time. Call `clear_damage_clip` before rendering a full-surface frame.
+pub fn Canvas::set_damage_clip(self : Canvas, rect : Rect) -> Unit {
+  if !rect.is_empty() {
+    self.damage_clip = Some(rect)
+  } else {
+    self.damage_clip = Some(Rect::new(x=0.0, y=0.0, width=0.0, height=0.0))
+  }
+}
+
+///|
+/// Remove the frame-level damage clip.
+pub fn Canvas::clear_damage_clip(self : Canvas) -> Unit {
+  self.damage_clip = None
+}
+
+///|
+/// Return the frame-level damage clip, if any.
+pub fn Canvas::get_damage_clip(self : Canvas) -> Rect? {
+  self.damage_clip
 }
 
 ///|

@@ -1,0 +1,13 @@
+import {
+  "moonbitlang/core/bench",
+  "wzzc-dev/moui/core",
+  "wzzc-dev/moui_sun_renderer",
+}
+
+supported_targets = "+native"
+
+pkgtype(kind: "executable")
+
+options(
+  targets: { "main.mbt": [ "native" ] },
+)

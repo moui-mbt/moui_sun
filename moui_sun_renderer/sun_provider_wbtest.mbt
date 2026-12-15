@@ -177,7 +177,7 @@ test "the Sun provider presents a full frame through the host CPU target" {
         @core.Color::rgba(r=1.0, g=0.0, b=0.0),
       ),
     ],
-    damage=@core.DamageRegion::empty(),
+    damage=@core.DamageRegion::full("sun provider cpu present"),
     clear_color=@core.Color::black(),
   )
   let result = session.render_frame(
@@ -241,7 +241,7 @@ test "Metal and CPU agree on an integer-aligned flat scene" {
   let cpu_result = cpu.render_frame(
     @core.DrawFrame::new(
       commands~,
-      damage=@core.DamageRegion::empty(),
+      damage=@core.DamageRegion::full("metal cpu parity"),
       clear_color=@core.Color::black(),
     ),
   )

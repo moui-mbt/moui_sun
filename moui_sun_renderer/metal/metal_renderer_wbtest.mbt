@@ -95,7 +95,7 @@ test "frame accounting reports a failed present without a device" {
   )
   let frame = @core.DrawFrame::new(
     commands=[],
-    damage=@core.DamageRegion::empty(),
+    damage=@core.DamageRegion::full("metal failed present"),
     clear_color=@core.Color::white(),
   )
   let result = renderer.render_frame(frame)

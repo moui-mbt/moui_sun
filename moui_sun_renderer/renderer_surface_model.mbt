@@ -21,6 +21,11 @@ pub extend SunPixelFrame with Debug::{to_repr}
 pub struct SunPresentTarget {
   description : String
   present : (SunPixelFrame) -> Bool
+  /// Optional damaged-rect submission. Presenters that retain their previous
+  /// frame can consume only the supplied device-space rectangles; the frame
+  /// still exposes the full canvas for context. When absent, damaged frames
+  /// fall back to the full-frame `present` callback.
+  present_rects : ((SunPixelFrame, Array[@sun_graphics.PixelRect]) -> Bool)?
 }
 
 ///|
@@ -57,8 +62,9 @@ pub extend SunUnsupportedCommandDiagnostic with ToJson::{to_json}
 pub fn SunPresentTarget::new(
   description~ : String,
   present~ : (SunPixelFrame) -> Bool,
+  present_rects~ : ((SunPixelFrame, Array[@sun_graphics.PixelRect]) -> Bool)? = None,
 ) -> SunPresentTarget {
-  { description, present, }
+  { description, present, present_rects, }
 }
 
 ///|
