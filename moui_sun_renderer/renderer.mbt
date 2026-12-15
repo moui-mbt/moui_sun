@@ -32,6 +32,10 @@ pub struct SunRasterRenderer {
   mut unsupported_command_count : Int32
   unsupported_command_diagnostics : Array[SunUnsupportedCommandDiagnostic]
   mut last_frame : SunPixelFrame?
+  /// False until a complete frame has been presented at the current surface
+  /// size. Sub-rect damage cannot preserve unknown pixels, so the first frame
+  /// and every post-resize frame still redraw and present the full surface.
+  mut surface_initialized : Bool
   text_system : @sun_text.TextSystem
   text_paragraph_cache : @render_common.TextParagraphCache
   priv text_run_cache : Map[String, SunTextRunEntry]
@@ -126,6 +130,7 @@ pub fn create_with_present_target(
     unsupported_command_count: 0,
     unsupported_command_diagnostics: [],
     last_frame: None,
+    surface_initialized: false,
     // Enough slots for every platform family/weight alias so deduplicated
     // faces are not evicted and re-parsed behind the renderer's back.
     text_system: @sun_text.TextSystem::with_font_cache_capacity(256),
@@ -180,6 +185,7 @@ pub fn SunRasterRenderer::resize(
 ) -> Unit raise SunRendererError {
   self.metrics = metrics
   self.canvas = new_canvas_for_metrics(metrics)
+  self.surface_initialized = false
   self.clear_cached_layers()
   // Shadow masks are position-independent but sized in device pixels, so a
   // scale-factor or size change makes every entry stale.
@@ -412,6 +418,7 @@ fn SunRasterRenderer::prepare_canvas_for_frame(
     self.canvas.reset_for_frame()
   } else {
     self.canvas = @sun_graphics.Canvas::new(width, height)
+    self.surface_initialized = false
   }
 }
 

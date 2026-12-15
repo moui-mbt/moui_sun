@@ -422,6 +422,15 @@ fn clipped_int_bounds(
     }
     None => ()
   }
+  match canvas.damage_clip {
+    Some(rect) => {
+      left = left.max(rect.x.to_int())
+      top = top.max(rect.y.to_int())
+      right = right.min(rect.right().to_int())
+      bottom = bottom.min(rect.bottom().to_int())
+    }
+    None => ()
+  }
   (left, top, right, bottom)
 }
 
@@ -433,10 +442,14 @@ fn is_pixel_in_clip(canvas : Canvas, x : Int32, y : Int32) -> Bool {
     y < canvas.pixmap.get_height() else {
     return false
   }
-  match canvas.clip_rect {
+  (match canvas.clip_rect {
     Some(rect) => rect.contains(x.to_double() + 0.5, y.to_double() + 0.5)
     None => true
-  }
+  }) &&
+  (match canvas.damage_clip {
+    Some(rect) => rect.contains(x.to_double() + 0.5, y.to_double() + 0.5)
+    None => true
+  })
 }
 
 ///|

@@ -345,7 +345,7 @@ test "sun renderer keeps hot cached layer admitted across revisions" {
         FillRect(first.frame, @core.Color::black()),
         EndRetainedLayer(first.key),
       ],
-      damage=@core.DamageRegion::empty(),
+      damage=@core.DamageRegion::full("sun hot admission hit"),
     ),
   )
   inspect(hit.cache_hit_count, content="1")
@@ -455,7 +455,7 @@ test "sun renderer render_frame reports cached layer update and hit" {
         FillRect(spec.frame, @core.Color::blue()),
         EndRetainedLayer(spec.key),
       ],
-      damage=@core.DamageRegion::empty(),
+      damage=@core.DamageRegion::full("sun render frame hit"),
     ),
   )
   inspect(hit.presented, content="true")
@@ -506,7 +506,7 @@ test "sun renderer cached layer diagnostic summary reports live entries and coun
           FillRect(spec.frame, @core.Color::blue()),
           EndRetainedLayer(spec.key),
         ],
-        damage=@core.DamageRegion::empty(),
+        damage=@core.DamageRegion::full("sun cache diagnostic hit"),
       ),
     ),
   )
@@ -662,7 +662,7 @@ test "sun renderer render_frame rebuilds a cache miss from current payload" {
         FillRect(missing.frame, @core.Color::blue()),
         EndRetainedLayer(missing.key),
       ],
-      damage=@core.DamageRegion::empty(),
+      damage=@core.DamageRegion::full("sun render frame missing layer"),
     ),
   )
   inspect(miss.presented, content="true")
@@ -702,7 +702,7 @@ test "sun renderer render_frame treats empty retained layer as no-op" {
         BeginRetainedLayer(spec),
         EndRetainedLayer(spec.key),
       ],
-      damage=@core.DamageRegion::empty(),
+      damage=@core.DamageRegion::full("sun empty retained layer"),
     ),
   )
   inspect(result.presented, content="true")

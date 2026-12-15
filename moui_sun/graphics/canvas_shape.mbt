@@ -64,22 +64,94 @@ pub fn Canvas::fill_rect(
   guard paint.style is Fill else { return }
   guard w > 0.0 && h > 0.0 else { return }
 
-  if self.transform != Transform::identity() ||
-    !is_pixel_aligned_rect(x, y, w, h) {
-    self.fill_path(Path::new().add_rect(x, y, w, h), paint)
+  if self.transform == Transform::identity() {
+    if !is_pixel_aligned_rect(x, y, w, h) {
+      self.fill_path(Path::new().add_rect(x, y, w, h), paint)
+      return
+    }
+    let ix = x.to_int()
+    let iy = y.to_int()
+    let iw = w.to_int()
+    let ih = h.to_int()
+    self.fill_device_rect(ix, iy, ix + iw, iy + ih, paint)
     return
   }
 
-  let ix = x.to_int()
-  let iy = y.to_int()
-  let iw = w.to_int()
-  let ih = h.to_int()
+  // A rect stays axis aligned after scale+translate, including fractional
+  // translations. Rasterise it directly in device space when every mapped
+  // edge is an integer (within a sub-pixel epsilon). Otherwise keep the
+  // supersampled path so fractional edges keep their anti-aliasing. Rotation
+  // and shear leave b/c non-zero and always stay on fill_path.
+  match axis_aligned_device_rect(self.transform, x, y, w, h) {
+    Some(bounds) =>
+      self.fill_device_rect(bounds.0, bounds.1, bounds.2, bounds.3, paint)
+    None => self.fill_path(Path::new().add_rect(x, y, w, h), paint)
+  }
+}
+
+///|
+/// Map a user-space rectangle through an axis-aligned transform.
+///
+/// Returns clamped-free device bounds as `(left, top, right, bottom)` when the
+/// transform is scale+translate and all four mapped edges land on integer
+/// device pixels. The epsilon only absorbs floating-point noise (~1e-6 px);
+/// a genuinely fractional edge is left to `fill_path` so AA is unchanged.
+fn axis_aligned_device_rect(
+  transform : Transform,
+  x : Double,
+  y : Double,
+  w : Double,
+  h : Double,
+) -> (Int32, Int32, Int32, Int32)? {
+  guard transform.b == 0.0 && transform.c == 0.0 else { return None }
+  guard transform.a != 0.0 && transform.d != 0.0 else { return None }
+  let x0 = transform.a * x + transform.tx
+  let x1 = transform.a * (x + w) + transform.tx
+  let y0 = transform.d * y + transform.ty
+  let y1 = transform.d * (y + h) + transform.ty
+  let left = x0.min(x1)
+  let right = x0.max(x1)
+  let top = y0.min(y1)
+  let bottom = y0.max(y1)
+  guard is_device_pixel_edge(left) &&
+    is_device_pixel_edge(right) &&
+    is_device_pixel_edge(top) &&
+    is_device_pixel_edge(bottom) else {
+    return None
+  }
+  let left_int = snap_device_pixel(left)
+  let right_int = snap_device_pixel(right)
+  let top_int = snap_device_pixel(top)
+  let bottom_int = snap_device_pixel(bottom)
+  guard left_int < right_int && top_int < bottom_int else { return None }
+  Some((left_int, top_int, right_int, bottom_int))
+}
+
+///|
+fn is_device_pixel_edge(value : Double) -> Bool {
+  value == value && (value - (value + 0.5).floor()).abs() <= 0.000001
+}
+
+///|
+fn snap_device_pixel(value : Double) -> Int32 {
+  (value + 0.5).floor().to_int()
+}
+
+///|
+/// Fill a clipped device-space rectangle with a solid or shader paint.
+///
+/// Full-coverage pixel centres are sampled exactly like `fill_path` at 16/16
+/// coverage, so the fast path is pixel-identical for pixel-aligned rects.
+fn Canvas::fill_device_rect(
+  self : Canvas,
+  x_start : Int32,
+  y_start : Int32,
+  x_end : Int32,
+  y_end : Int32,
+  paint : Paint,
+) -> Unit {
   let (x_start, y_start, x_end, y_end) = clipped_int_bounds(
-    self,
-    ix,
-    iy,
-    ix + iw,
-    iy + ih,
+    self, x_start, y_start, x_end, y_end,
   )
   guard x_start < x_end && y_start < y_end else { return }
 

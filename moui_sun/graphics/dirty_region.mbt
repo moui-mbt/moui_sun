@@ -363,6 +363,26 @@ pub fn PixelRect::new(
 }
 
 ///|
+pub fn PixelRect::x(self : PixelRect) -> Int32 {
+  self.x
+}
+
+///|
+pub fn PixelRect::y(self : PixelRect) -> Int32 {
+  self.y
+}
+
+///|
+pub fn PixelRect::width(self : PixelRect) -> Int32 {
+  self.width
+}
+
+///|
+pub fn PixelRect::height(self : PixelRect) -> Int32 {
+  self.height
+}
+
+///|
 pub fn PixelRect::right(self : PixelRect) -> Int32 {
   self.x + self.width
 }

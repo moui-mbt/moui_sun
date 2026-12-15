@@ -7,10 +7,16 @@ fn SunRasterRenderer::render_command(
   blend_mode_stack : Array[@sun_graphics.BlendMode],
   layer_spec_stack : Array[SunLayerScope],
   rounded_clip_transform_stack : Array[@sun_graphics.Transform],
+  clear_with_clip~ : Bool,
 ) -> Unit {
   let opacity = sun_current_opacity(opacity_stack)
   match command {
-    Clear(color) => self.canvas.clear(sun_color(color))
+    Clear(color) =>
+      if clear_with_clip {
+        self.canvas.clear_clipped(sun_color(color))
+      } else {
+        self.canvas.clear(sun_color(color))
+      }
     FillRect(rect, color) =>
       self.canvas.fill_rect(
         rect.origin.x,

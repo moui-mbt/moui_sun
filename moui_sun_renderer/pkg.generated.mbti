@@ -150,8 +150,9 @@ pub fn SunPixelFrame::width(Self) -> Int32
 pub struct SunPresentTarget {
   description : String
   present : (SunPixelFrame) -> Bool
+  present_rects : ((SunPixelFrame, Array[@graphics.PixelRect]) -> Bool)?
 }
-pub fn SunPresentTarget::new(description~ : String, present~ : (SunPixelFrame) -> Bool) -> Self
+pub fn SunPresentTarget::new(description~ : String, present~ : (SunPixelFrame) -> Bool, present_rects? : ((SunPixelFrame, Array[@graphics.PixelRect]) -> Bool)?) -> Self
 
 pub struct SunRasterRenderer {
   mut metrics : @core.SurfaceMetrics
@@ -161,6 +162,7 @@ pub struct SunRasterRenderer {
   mut unsupported_command_count : Int32
   unsupported_command_diagnostics : Array[SunUnsupportedCommandDiagnostic]
   mut last_frame : SunPixelFrame?
+  mut surface_initialized : Bool
   text_system : @text.TextSystem
   text_paragraph_cache : @common.TextParagraphCache
   resources : @renderer.RendererResources

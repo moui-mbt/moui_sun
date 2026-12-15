@@ -41,7 +41,7 @@ test "sun cpu backend satisfies the internal backend contract" {
         @core.Color::rgba(r=1.0, g=0.0, b=0.0),
       ),
     ],
-    damage=@core.DamageRegion::empty(),
+    damage=@core.DamageRegion::full("sun cpu backend contract"),
     clear_color=@core.Color::black(),
   )
   let result = @backend.SunBackend::sun_backend_submit(backend, frame)
@@ -75,7 +75,7 @@ test "sun cpu backend satisfies the internal backend contract" {
     backend,
     @core.DrawFrame::new(
       commands=[Clear(@core.Color::black())],
-      damage=@core.DamageRegion::empty(),
+      damage=@core.DamageRegion::full("sun cpu backend resize"),
       clear_color=@core.Color::black(),
     ),
   )
