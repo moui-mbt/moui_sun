@@ -14,12 +14,12 @@ public API. `checks/api-freeze.json` in MoUI is intentionally untouched.
 
 ## Module boundary
 
-The public module names and versions stay fixed:
+The public module names and release versions are pinned:
 
 | Module | Version | Role |
 |---|---|---|
-| `wzzc-dev/moui_sun` | `0.10.7` | CPU raster stack |
-| `wzzc-dev/moui_sun_renderer` | `0.10.7` | MoUI renderer provider |
+| `wzzc-dev/moui_sun` | `0.11.0` | CPU raster stack |
+| `wzzc-dev/moui_sun_renderer` | `0.11.0` | MoUI renderer provider |
 | `wzzc-dev/moui_sun_renderer/backend` | internal subpackage | `SunBackend` contract and selection |
 | `wzzc-dev/moui_sun_renderer/metal` | internal subpackage | macOS `sun_metal` backend |
 
