@@ -40,8 +40,8 @@ MoUI is consumed only from Mooncakes. The workspace pins the published release
 exactly; there is no sibling checkout, local path override, or commit pin.
 
 - `wzzc-dev/moui@0.11.0`
-- `wzzc-dev/moui_sun@0.10.7` (workspace module)
-- `wzzc-dev/moui_sun_renderer@0.10.7` (workspace module)
+- `wzzc-dev/moui_sun@0.11.0` (workspace module)
+- `wzzc-dev/moui_sun_renderer@0.11.0` (workspace module)
 
 The optional, non-default performance benchmark source pins
 `wzzc-dev/moui_skia@0.11.0` and `wzzc-dev/moui_skia_renderer@0.11.0`. That

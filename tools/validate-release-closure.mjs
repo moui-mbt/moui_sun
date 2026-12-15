@@ -8,8 +8,8 @@ import { dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const CORE_MODULES = [
-  ["wzzc-dev/moui_sun", "0.10.7"],
-  ["wzzc-dev/moui_sun_renderer", "0.10.7"],
+  ["wzzc-dev/moui_sun", "0.11.0"],
+  ["wzzc-dev/moui_sun_renderer", "0.11.0"],
 ];
 
 export const MOUI_REGISTRY_VERSION = "0.11.0";
