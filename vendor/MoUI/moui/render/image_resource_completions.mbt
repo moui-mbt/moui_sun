@@ -1,0 +1,72 @@
+///|
+pub fn ImageResourceLoadCompletion::ready(
+  source : String,
+  width~ : Int32,
+  height~ : Int32,
+  background_io~ : Bool = false,
+) -> ImageResourceLoadCompletion {
+  {
+    source,
+    status: ImageLoadReady,
+    width,
+    height,
+    diagnostic: "",
+    background_io,
+    decoded_pixels: Bytes::make(0, 0),
+    decoded_row_bytes: 0,
+    background_decode: false,
+  }
+}
+
+///|
+pub fn ImageResourceLoadCompletion::ready_decoded_rgba(
+  source : String,
+  width~ : Int32,
+  height~ : Int32,
+  row_bytes~ : Int32,
+  pixels : Bytes,
+  background_io~ : Bool = false,
+  background_decode~ : Bool = false,
+) -> ImageResourceLoadCompletion {
+  {
+    source,
+    status: ImageLoadReady,
+    width,
+    height,
+    diagnostic: "",
+    background_io,
+    decoded_pixels: pixels,
+    decoded_row_bytes: row_bytes,
+    background_decode,
+  }
+}
+
+///|
+pub fn ImageResourceLoadCompletion::failed(
+  source : String,
+  diagnostic~ : String,
+  background_io~ : Bool = false,
+) -> ImageResourceLoadCompletion {
+  {
+    source,
+    status: ImageLoadFailed,
+    width: 0,
+    height: 0,
+    diagnostic,
+    background_io,
+    decoded_pixels: Bytes::make(0, 0),
+    decoded_row_bytes: 0,
+    background_decode: false,
+  }
+}
+
+///|
+pub fn ImageResourceLoadCompletion::has_decoded_rgba_payload(
+  self : ImageResourceLoadCompletion,
+) -> Bool {
+  self.status == ImageLoadReady &&
+  self.width > 0 &&
+  self.height > 0 &&
+  self.decoded_row_bytes >= self.width * 4 &&
+  self.decoded_pixels.length() >= self.decoded_row_bytes * self.height
+}

@@ -55,22 +55,31 @@ host CPU present target.
 
 ## Dependency boundary
 
-The base dependency is the exact published registry release
-`wzzc-dev/moui@0.11.0`. There is no sibling checkout, local path override, or
-MoUI commit pin in blocking CI.
+The base dependency is the exact published `wzzc-dev/moui@0.11.0` release,
+vendored as a complete source snapshot at `vendor/MoUI` and selected by the
+root `moon.work` as `./vendor/MoUI/moui`. `vendor/MoUI/VENDOR.md` records the
+tag, commit SHA, and snapshot date. There is no live external sibling checkout,
+local path override, or MoUI commit pin in blocking CI.
 
 `moui_sun` and `moui_sun_renderer` never import or link `moui_skia` or
 `moui_skia_renderer`. Skia is allowed only in the optional, non-default
 performance benchmark source (or a future owner-managed parity/reference
 package); it is not in runtime closure and not a default CI requirement.
-`tools/validate-release-closure.mjs` scans every checked-in `moon.mod` and
-`moon.pkg` outside the optional allowlist and fails on a production Skia
-dependency.
+`tools/validate-release-closure.mjs` scans the production workspace manifests,
+skips non-workspace modules inside the vendor tree, and fails on a production
+Skia dependency. It also rejects a Skia module named directly in the root
+`moon.work` and resolves the production runtime closure to confirm it never
+reaches a Skia module.
+
+The complete vendor snapshot includes `vendor/MoUI/moui_skia`,
+`vendor/MoUI/moui_skia_renderer`, and upstream's workspace file. These are
+source references only: `vendor/MoUI/moon.work` is parked as
+`vendor/MoUI/moon.work.upstream`, and the root `moon.work` remains the sole
+workspace authority.
 
 The example and benchmark directories are outside the default workspace because
-the MoUI example modules they import are not published to Mooncakes. Their
-direct MoUI dependencies are still pinned to `0.11.0` for when those modules
-become available.
+the MoUI example modules they import are not selected by the default workspace.
+Their direct MoUI dependencies are still pinned to `0.11.0`.
 
 ## Release boundary
 

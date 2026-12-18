@@ -1,0 +1,186 @@
+{
+  "schemaVersion": 1,
+  "description": "Canonical Accessibility Probe contract shared by semantics tests, native clients, screen-reader smokes, and Agent evidence.",
+  "route": "showcase/accessibility-probe",
+  "controls": [
+    {"id": "a11y.button", "role": "button", "requiredFields": ["label", "actions"], "actions": ["activate"]},
+    {"id": "a11y.checkbox", "role": "checkbox", "requiredFields": ["label", "checked", "actions"], "actions": ["activate"]},
+    {"id": "a11y.slider", "role": "slider", "requiredFields": ["label", "numeric", "actions"], "actions": ["increment", "decrement", "set_numeric_value"]},
+    {"id": "a11y.textfield", "role": "text_field", "requiredFields": ["label", "text", "actions"], "actions": ["focus", "set_text", "set_selection", "submit"]},
+    {"id": "a11y.dialog", "role": "dialog", "requiredFields": ["label", "modal", "actions"], "actions": ["dismiss"]},
+    {"id": "a11y.tree", "role": "tree", "requiredFields": ["label", "collection", "actions"], "actions": ["expand", "collapse", "select"]},
+    {"id": "a11y.grid", "role": "grid", "requiredFields": ["label", "collection"]},
+    {"id": "a11y.scroll", "role": "scroll_view", "requiredFields": ["label", "actions"], "actions": ["scroll"]},
+    {"id": "a11y.status", "role": "status", "requiredFields": ["label", "live"]},
+    {"id": "a11y.alert", "role": "alert", "requiredFields": ["label", "live"]},
+    {"id": "a11y.image", "role": "image", "requiredFields": ["label"]},
+    {"id": "a11y.separator", "role": "separator", "requiredFields": []}
+  ],
+  "platformQueries": {
+    "web": "chrome-accessibility-tree",
+    "macos": "ax-api",
+    "windows": "uia-client",
+    "linux": "at-spi-client"
+  },
+  "screenReaderCoverage": {
+    "navigable": [
+      "a11y.button",
+      "a11y.checkbox",
+      "a11y.slider",
+      "a11y.textfield",
+      "a11y.dialog",
+      "a11y.tree",
+      "a11y.grid",
+      "a11y.scroll",
+      "a11y.status",
+      "a11y.alert",
+      "a11y.image"
+    ],
+    "structural": ["a11y.separator"],
+    "structuralPolicy": {
+      "a11y.separator": "Decorative separator. It must be present in the native accessibility tree with the canonical semantic id and a native role, and must be explicitly excluded from linear screen-reader navigation. It must not be fabricated as a spoken navigation event."
+    }
+  },
+  "webAccessibilityTree": {
+    "route": "showcase/accessibility-probe",
+    "dialogActivation": {
+      "target": "a11y.button",
+      "targetCanonicalRole": "button",
+      "targetName": "Open probe dialog",
+      "dialog": "a11y.dialog",
+      "dialogCanonicalRole": "dialog",
+      "dialogNamePrefix": "Probe dialog"
+    },
+    "captureMethods": {
+      "chrome": {
+        "method": "chromium-cdp-accessibility-tree",
+        "platformQuery": "chrome-accessibility-tree",
+        "activationKind": "cdp-keyboard-enter",
+        "nativeRoles": {
+          "a11y.button": ["button", ""],
+          "a11y.checkbox": ["checkbox", ""],
+          "a11y.slider": ["slider", ""],
+          "a11y.textfield": ["textbox", ""],
+          "a11y.tree": ["tree", ""],
+          "a11y.grid": ["grid", ""],
+          "a11y.scroll": ["region", ""],
+          "a11y.status": ["status", ""],
+          "a11y.alert": ["alert", ""],
+          "a11y.image": ["image", ""],
+          "a11y.separator": ["separator", ""],
+          "a11y.dialog": ["dialog", ""]
+        }
+      },
+      "edge": {
+        "method": "edge-cdp-accessibility-tree",
+        "platformQuery": "edge-accessibility-tree",
+        "activationKind": "cdp-keyboard-enter",
+        "nativeRoles": {
+          "a11y.button": ["button", ""],
+          "a11y.checkbox": ["checkbox", ""],
+          "a11y.slider": ["slider", ""],
+          "a11y.textfield": ["textbox", ""],
+          "a11y.tree": ["tree", ""],
+          "a11y.grid": ["grid", ""],
+          "a11y.scroll": ["region", ""],
+          "a11y.status": ["status", ""],
+          "a11y.alert": ["alert", ""],
+          "a11y.image": ["image", ""],
+          "a11y.separator": ["separator", ""],
+          "a11y.dialog": ["dialog", ""]
+        }
+      },
+      "safari": {
+        "method": "macos-axuiElement-webarea",
+        "platformQuery": "macos-ax-api",
+        "activationKind": "macos-axuiElement-perform-action",
+        "nativeRoles": {
+          "a11y.button": ["AXButton", ""],
+          "a11y.checkbox": ["AXCheckBox", ""],
+          "a11y.slider": ["AXSlider", ""],
+          "a11y.textfield": ["AXTextField", ""],
+          "a11y.tree": ["AXOutline", ""],
+          "a11y.grid": ["AXTable", ""],
+          "a11y.scroll": ["AXGroup", "AXLandmarkRegion"],
+          "a11y.status": ["AXGroup", "AXApplicationStatus"],
+          "a11y.alert": ["AXGroup", "AXApplicationAlert"],
+          "a11y.image": ["AXImage", ""],
+          "a11y.separator": ["AXSplitter", ""],
+          "a11y.dialog": ["AXGroup", "AXApplicationDialog"]
+        },
+        "nativeActionRequirements": {
+          "a11y.button": ["AXPress"],
+          "a11y.checkbox": ["AXPress"],
+          "a11y.slider": ["AXIncrement", "AXDecrement"]
+        }
+      }
+    },
+    "expected": {
+      "a11y.button": {"canonicalRole": "button", "name": "Open probe dialog"},
+      "a11y.checkbox": {"canonicalRole": "checkbox", "name": "Enable feature", "state": {"checked": true}},
+      "a11y.slider": {"canonicalRole": "slider", "name": "Coverage", "numericRange": {"min": 0, "max": 1}},
+      "a11y.textfield": {"canonicalRole": "text_field", "name": "Probe text", "value": "mobile-service-probe", "state": {"editable": true}},
+      "a11y.tree": {"canonicalRole": "tree", "name": "Project tree"},
+      "a11y.grid": {"canonicalRole": "grid", "name": "Responsive grid"},
+      "a11y.scroll": {"canonicalRole": "scroll_view", "name": "Probe scroll area"},
+      "a11y.status": {"canonicalRole": "status", "namePrefix": "Actions: ", "state": {"live": "polite"}},
+      "a11y.alert": {"canonicalRole": "alert", "name": "Probe alert", "state": {"live": "assertive"}},
+      "a11y.image": {"canonicalRole": "image", "name": "MoonBit logo"},
+      "a11y.separator": {"canonicalRole": "separator", "name": "Probe separator"},
+      "a11y.dialog": {"canonicalRole": "dialog", "namePrefix": "Probe dialog", "state": {"modal": true}}
+    }
+  },
+  "evidence": {
+    "artifactRoot": "artifacts/accessibility",
+    "manifestSchema": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "level", "commit", "host", "os", "architecture", "window", "backend",
+        "generations", "semanticsCommits", "nativeTree", "actions", "keyboardFocus",
+        "accessibilityFocus", "announcements", "environment", "result",
+        "failures", "unverifiedCapabilities"
+      ],
+      "properties": {
+        "level": {"type": "string", "enum": ["L1", "L2", "L3"]},
+        "commit": {"type": "string"},
+        "host": {"type": "string"},
+        "os": {"type": "string"},
+        "architecture": {"type": "string"},
+        "window": {"type": "string"},
+        "backend": {"type": "string"},
+        "generations": {"type": "array", "items": {"type": "string"}},
+        "semanticsCommits": {"type": "array", "items": {"type": "object"}},
+        "nativeTree": {"type": "object"},
+        "actions": {"type": "array", "items": {"type": "object"}},
+        "keyboardFocus": {"type": "array", "items": {"type": "object"}},
+        "accessibilityFocus": {"type": "array", "items": {"type": "object"}},
+        "announcements": {"type": "array", "items": {"type": "object"}},
+        "environment": {"type": "object"},
+        "result": {"type": "string"},
+        "failures": {"type": "array", "items": {"type": "string"}},
+        "unverifiedCapabilities": {"type": "array", "items": {"type": "string"}},
+        "screenReader": {"type": "string"},
+        "screenReaderActive": {"type": "boolean"},
+        "navigation": {"type": "array", "items": {"type": "object"}},
+        "spokenOutput": {"type": "array", "items": {"type": "string"}},
+        "spokenOutputObservations": {"type": "array", "items": {"type": "object"}},
+        "structuralEvidence": {"type": "array", "items": {"type": "object"}},
+        "permissions": {"type": "object"},
+        "screenReaderSession": {"type": "object"},
+        "provenance": {"type": "object"},
+        "timestamp": {"type": "string"},
+        "command": {"type": "string"},
+        "artifactPath": {"type": "string"},
+        "artifacts": {"type": "array", "items": {"type": "object"}},
+        "blocked": {"type": "object"}
+      }
+    },
+    "screenReaderRequired": [
+      "screenReader", "screenReaderActive", "navigation", "spokenOutput",
+      "spokenOutputObservations", "structuralEvidence", "permissions",
+      "screenReaderSession",
+      "provenance", "timestamp", "command", "artifactPath", "artifacts"
+    ]
+  }
+}

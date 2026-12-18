@@ -1,0 +1,101 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "wzzc-dev/moui/views/layout"
+
+import {
+  "wzzc-dev/moui/core",
+  "wzzc-dev/moui/views/style",
+}
+
+// Values
+pub fn available_width(Double, @core.Constraints) -> Double
+
+pub fn[Msg] column(Array[@core.View[Msg]], spacing? : Double, justify? : @style.MainAlign, align? : @style.CrossAlign) -> @core.View[Msg]
+
+pub fn[Msg] container_box(child? : @core.View[Msg]?, size? : @core.Size?, background? : @core.Brush?, border? : @core.BorderStyle?, corner_radius? : Double, shadow? : @core.ShadowStyle?, ambient? : @style.ContainerVariant?, fill? : Bool, kind? : String, key? : String?) -> @core.View[Msg]
+
+pub fn[Msg] flow(Array[@core.View[Msg]], width? : Double, spacing? : Double, row_spacing? : Double) -> @core.View[Msg]
+
+pub fn[Msg] frame(@core.View[Msg], width? : Double, height? : Double, min_width? : Double, min_height? : Double, max_width? : Double, max_height? : Double) -> @core.View[Msg]
+
+pub fn[Msg] frame_layout(child~ : @core.View[Msg], width~ : Double?, height~ : Double?, min_width~ : Double?, min_height~ : Double?, max_width~ : Double?, max_height~ : Double?, kind? : String, key? : String?) -> @core.View[Msg]
+
+pub fn[Msg] grid(Array[@core.View[Msg]], columns? : Int32, row_spacing? : Double, column_spacing? : Double) -> @core.View[Msg]
+
+pub fn[Msg] grid_layout(children~ : Array[@core.View[Msg]], columns? : Int32, row_spacing? : Double, column_spacing? : Double, kind? : String, key? : String?) -> @core.View[Msg]
+
+pub fn[Msg] grid_template(children~ : Array[@core.View[Msg]], template~ : GridTemplate, items? : Array[GridItem], kind? : String, key? : String?) -> @core.View[Msg]
+
+pub fn layout_ceil_div(Int32, Int32) -> Int32
+
+pub fn[Msg] list(Array[@core.View[Msg]], spacing? : Double) -> @core.View[Msg]
+
+pub fn[Msg] list_layout(children~ : Array[@core.View[Msg]], spacing? : Double, kind? : String, key? : String?) -> @core.View[Msg]
+
+pub fn max_double(Double, Double) -> Double
+
+pub fn max_int(Int32, Int32) -> Int32
+
+pub fn min_double(Double, Double) -> Double
+
+pub fn min_int(Int32, Int32) -> Int32
+
+pub fn[Msg] padding(@core.View[Msg], Double) -> @core.View[Msg]
+
+pub fn[Msg] padding_edges(@core.View[Msg], top? : Double, right? : Double, bottom? : Double, left? : Double) -> @core.View[Msg]
+
+pub fn[Msg] padding_insets(@core.View[Msg], @core.Insets) -> @core.View[Msg]
+
+pub fn[Msg] padding_layout(child~ : @core.View[Msg], insets~ : @core.Insets, kind? : String, key? : String?) -> @core.View[Msg]
+
+pub fn[Msg] padding_xy(@core.View[Msg], horizontal? : Double, vertical? : Double) -> @core.View[Msg]
+
+pub fn placement_width(Double, @core.Rect) -> Double
+
+pub fn[Msg] row(Array[@core.View[Msg]], spacing? : Double, justify? : @style.MainAlign, align? : @style.CrossAlign) -> @core.View[Msg]
+
+pub fn[Msg] stack(Array[@core.View[Msg]]) -> @core.View[Msg]
+
+pub fn[Msg] wrap(Array[@core.View[Msg]], width? : Double, spacing? : Double, row_spacing? : Double) -> @core.View[Msg]
+
+// Errors
+
+// Types and methods
+pub struct GridItem {
+  column_span : Int32
+  row_span : Int32
+  min_width : Double?
+  max_width : Double?
+  min_height : Double?
+  max_height : Double?
+}
+pub fn GridItem::new(column_span? : Int32, row_span? : Int32, min_width? : Double?, max_width? : Double?, min_height? : Double?, max_height? : Double?) -> Self
+
+pub struct GridTemplate {
+  columns : Array[GridTrack]
+  column_gap : Double
+  row_gap : Double
+}
+pub fn GridTemplate::new(columns~ : Array[GridTrack], column_gap? : Double, row_gap? : Double) -> Self
+
+pub enum GridTrack {
+  Fixed(Double)
+  Fr(Double)
+}
+pub fn GridTrack::fixed(Double) -> Self
+pub fn GridTrack::fr(Double) -> Self
+
+pub(all) struct ScrollToIndexIntent {
+  index : Int32
+  offset : @core.Point
+}
+
+pub(all) struct SectionListSection[T] {
+  id : String
+  title : String
+  items : Array[T]
+}
+pub fn[T] SectionListSection::new(id~ : String, title~ : String, items~ : Array[T]) -> Self[T]
+
+// Type aliases
+
+// Traits

@@ -1,0 +1,336 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "wzzc-dev/moui/backend/common/embedded"
+
+import {
+  "moonbitlang/core/debug",
+  "moonbitlang/core/json",
+  "wzzc-dev/moui/apphost",
+  "wzzc-dev/moui/backend",
+  "wzzc-dev/moui/backend/common/lifecycle",
+  "wzzc-dev/moui/render",
+  "wzzc-dev/moui/runtime",
+  "wzzc-dev/window/dpi",
+}
+
+// Values
+pub fn embedded_accessibility_response(@wzzc-dev/moui/core.SemanticsNodeId, @wzzc-dev/moui/core.SemanticsGeneration, @wzzc-dev/moui/core.SemanticsAction) -> EmbeddedHostResponse
+
+pub fn embedded_command_response(Int32) -> EmbeddedHostResponse?
+
+pub fn embedded_host_response_request_id(EmbeddedHostResponse) -> Int32?
+
+pub fn embedded_text_input_response(Int32, String, Int32, Int32) -> EmbeddedHostResponse?
+
+pub fn mobile_embedded_capabilities() -> MobileEmbeddedCapabilities
+
+pub fn mobile_host_surface_binding(Array[@render.RendererProvider], presenter_description~ : String, cpu_present~ : (UInt64, @render.PixelFrame) -> Bool, native_surface~ : (UInt64) -> @render.NativeSurface?, sync? : (UInt64, @wzzc-dev/moui/core.SurfaceMetrics) -> Unit) -> HostSurfaceBinding
+
+pub fn mobile_input_capabilities() -> @backend.HostInputCapabilities
+
+pub fn mobile_service_capabilities() -> @backend.HostServiceCapabilities
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum EmbeddedHostResponse {
+  TextInput(@wzzc-dev/moui/core.TextInputEvent)
+  Command(@wzzc-dev/moui/core.CommandIntent)
+  Clipboard(@backend.HostServiceRequestId, @backend.HostServiceResponse)
+  Accessibility(@runtime.PerformSemanticsActionRequest)
+  PlatformView(Int32, String, String, @wzzc-dev/moui/core.PlatformViewEvent)
+  PlatformChannel(@backend.HostServiceRequestId, @backend.PlatformChannelResponse)
+}
+pub fn EmbeddedHostResponse::equal(Self, Self) -> Bool
+pub fn EmbeddedHostResponse::not_equal(Self, Self) -> Bool
+pub fn EmbeddedHostResponse::to_json(Self) -> @json.Json
+pub fn EmbeddedHostResponse::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct EmbeddedHostResponseEnvelope {
+  schema_version : Int32
+  session_generation : Int32
+  response : EmbeddedHostResponse
+}
+pub fn EmbeddedHostResponseEnvelope::equal(Self, Self) -> Bool
+pub fn EmbeddedHostResponseEnvelope::new(session_generation~ : Int32, response~ : EmbeddedHostResponse) -> Self
+pub fn EmbeddedHostResponseEnvelope::not_equal(Self, Self) -> Bool
+pub fn EmbeddedHostResponseEnvelope::to_json(Self) -> @json.Json
+pub fn EmbeddedHostResponseEnvelope::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum EmbeddedHostUpdate {
+  Ime(EmbeddedImeRequest)
+  Clipboard(@backend.HostPendingServiceRequest)
+  Semantics(EmbeddedSemanticsUpdate)
+  Diagnostic(String)
+  PlatformViews(EmbeddedPlatformViewSnapshot)
+  PlatformChannel(@backend.HostPendingServiceRequest)
+}
+pub fn EmbeddedHostUpdate::equal(Self, Self) -> Bool
+pub fn EmbeddedHostUpdate::not_equal(Self, Self) -> Bool
+pub fn EmbeddedHostUpdate::to_json(Self) -> @json.Json
+pub fn EmbeddedHostUpdate::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct EmbeddedHostUpdateEnvelope {
+  schema_version : Int32
+  session_generation : Int32
+  updates : Array[EmbeddedHostUpdate]
+}
+pub fn EmbeddedHostUpdateEnvelope::equal(Self, Self) -> Bool
+pub fn EmbeddedHostUpdateEnvelope::not_equal(Self, Self) -> Bool
+pub fn EmbeddedHostUpdateEnvelope::to_json(Self) -> @json.Json
+pub fn EmbeddedHostUpdateEnvelope::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct EmbeddedImeRequest {
+  revision : Int32
+  enabled : Bool
+  text : String
+  caret : Int32
+  selection : @wzzc-dev/moui/core.TextRange?
+  composition : String?
+  composition_cursor : @wzzc-dev/moui/core.TextRange?
+  frame : @wzzc-dev/moui/core.Rect
+  candidate_anchor : @wzzc-dev/moui/core.Rect
+}
+pub fn EmbeddedImeRequest::equal(Self, Self) -> Bool
+pub fn EmbeddedImeRequest::from_state(revision~ : Int32, @wzzc-dev/moui/core.TextInputState) -> Self
+pub fn EmbeddedImeRequest::not_equal(Self, Self) -> Bool
+pub fn EmbeddedImeRequest::to_json(Self) -> @json.Json
+pub fn EmbeddedImeRequest::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct EmbeddedPlatformViewSnapshot {
+  revision : Int32
+  placements : Array[@wzzc-dev/moui/core.PlatformViewPlacement]
+}
+pub fn EmbeddedPlatformViewSnapshot::equal(Self, Self) -> Bool
+pub fn EmbeddedPlatformViewSnapshot::not_equal(Self, Self) -> Bool
+pub fn EmbeddedPlatformViewSnapshot::to_json(Self) -> @json.Json
+pub fn EmbeddedPlatformViewSnapshot::to_repr(Self) -> @debug.Repr
+
+pub struct EmbeddedRuntimeBackendCore {
+  // private fields
+}
+pub fn EmbeddedRuntimeBackendCore::advance_time(Self, Double) -> Unit
+pub fn EmbeddedRuntimeBackendCore::attach_surface(Self, renderer~ : @render.RendererSession, metrics~ : @wzzc-dev/moui/core.SurfaceMetrics, surface_generation~ : Int32) -> Bool
+pub fn EmbeddedRuntimeBackendCore::complete_service_request(Self, @backend.HostServiceRequestId, @backend.HostServiceResponse) -> Bool
+pub fn EmbeddedRuntimeBackendCore::detach_surface(Self) -> Bool
+pub fn EmbeddedRuntimeBackendCore::dispatch(Self, @backend.Event) -> @backend.EventResult
+pub fn EmbeddedRuntimeBackendCore::dispatch_host_response(Self, EmbeddedHostResponse) -> Bool
+pub fn EmbeddedRuntimeBackendCore::dispatch_host_response_envelope(Self, EmbeddedHostResponseEnvelope) -> Bool
+pub fn EmbeddedRuntimeBackendCore::dispatch_host_response_envelope_json(Self, String) -> Bool
+pub fn EmbeddedRuntimeBackendCore::dispose(Self) -> Unit
+pub fn EmbeddedRuntimeBackendCore::disposed(Self) -> Bool
+pub fn EmbeddedRuntimeBackendCore::drain_host_update_envelope_json(Self) -> String
+pub fn EmbeddedRuntimeBackendCore::drain_host_updates(Self) -> Array[EmbeddedHostUpdate]
+pub fn EmbeddedRuntimeBackendCore::drain_host_updates_json(Self) -> String
+pub fn EmbeddedRuntimeBackendCore::drain_pending_service_requests(Self) -> Array[@backend.HostPendingServiceRequest]
+pub fn EmbeddedRuntimeBackendCore::host_service_bridge(Self) -> @backend.HostServiceBridge
+pub fn EmbeddedRuntimeBackendCore::image_resource_records(Self) -> Array[@render.ImageResourceRecord]
+pub fn EmbeddedRuntimeBackendCore::keyboard_command_intent(Self, @wzzc-dev/moui/core.KeyboardEvent) -> @wzzc-dev/moui/core.CommandIntent?
+pub fn EmbeddedRuntimeBackendCore::metrics(Self) -> @wzzc-dev/moui/core.SurfaceMetrics
+pub fn EmbeddedRuntimeBackendCore::new(runtime~ : @runtime.AppRuntime, renderer~ : @render.RendererSession, metrics~ : @wzzc-dev/moui/core.SurfaceMetrics, surface_generation~ : Int32, service_handler? : (@backend.HostServiceRequest) -> @backend.HostServiceResponse?, frame_clock? : () -> Double) -> Self
+pub fn EmbeddedRuntimeBackendCore::present_breakdown(Self) -> String
+pub fn EmbeddedRuntimeBackendCore::present_count(Self) -> Int32
+pub fn EmbeddedRuntimeBackendCore::redraw_requested(Self) -> Bool
+pub fn EmbeddedRuntimeBackendCore::render_frame(Self) -> @render.RenderFrameResult
+pub fn EmbeddedRuntimeBackendCore::resize(Self, @wzzc-dev/moui/core.SurfaceMetrics) -> @backend.EventResult
+pub fn EmbeddedRuntimeBackendCore::runtime(Self) -> @runtime.AppRuntime
+pub fn EmbeddedRuntimeBackendCore::session_generation(Self) -> Int32
+pub fn EmbeddedRuntimeBackendCore::surface_attached(Self) -> Bool
+pub fn EmbeddedRuntimeBackendCore::surface_epoch(Self) -> Int32
+pub fn EmbeddedRuntimeBackendCore::take_redraw_requested(Self) -> Bool
+
+pub struct EmbeddedRuntimeHostBridge {
+  service_handler : (@backend.HostServiceRequest) -> @backend.HostServiceResponse?
+  services : @wzzc-dev/moui/backend/common/services/embedded.EmbeddedHostServices
+  session_generation : Int32
+  mut updates : Array[EmbeddedHostUpdate]
+  mut ime_revision : Int32
+  mut last_text_input : @wzzc-dev/moui/core.TextInputState?
+  mut semantics_cursor : @wzzc-dev/moui/core.SemanticsGeneration?
+  mut platform_view_revision : Int32
+  mut last_platform_views : Array[@wzzc-dev/moui/core.PlatformViewPlacement]
+  mut disposed : Bool
+}
+pub fn EmbeddedRuntimeHostBridge::dispatch_response(Self, EmbeddedHostResponse, @apphost.HostRuntimeDriver) -> Bool
+pub fn EmbeddedRuntimeHostBridge::dispatch_response_envelope(Self, EmbeddedHostResponseEnvelope, @apphost.HostRuntimeDriver) -> Bool
+pub fn EmbeddedRuntimeHostBridge::dispose(Self, driver? : @apphost.HostRuntimeDriver, reason? : String) -> Unit
+pub fn EmbeddedRuntimeHostBridge::disposed(Self) -> Bool
+pub fn EmbeddedRuntimeHostBridge::drain_update_envelope(Self) -> EmbeddedHostUpdateEnvelope
+pub fn EmbeddedRuntimeHostBridge::drain_update_envelope_json(Self) -> String
+pub fn EmbeddedRuntimeHostBridge::drain_updates(Self) -> Array[EmbeddedHostUpdate]
+pub fn EmbeddedRuntimeHostBridge::drain_updates_json(Self) -> String
+pub fn EmbeddedRuntimeHostBridge::flush_updates_to_shell(Self, @wzzc-dev/moui/backend/common/services/embedded.HostSessionTransport) -> Int32
+pub fn EmbeddedRuntimeHostBridge::new(session_generation? : Int32, service_handler? : (@backend.HostServiceRequest) -> @backend.HostServiceResponse?) -> Self
+pub fn EmbeddedRuntimeHostBridge::push_diagnostic(Self, String) -> Bool
+pub fn EmbeddedRuntimeHostBridge::service_bridge(Self) -> @backend.HostServiceBridge
+pub fn EmbeddedRuntimeHostBridge::services(Self) -> @wzzc-dev/moui/backend/common/services/embedded.EmbeddedHostServices
+pub fn EmbeddedRuntimeHostBridge::session_generation(Self) -> Int32
+pub fn EmbeddedRuntimeHostBridge::sync(Self, @runtime.AppRuntime) -> Int32
+pub fn EmbeddedRuntimeHostBridge::sync_platform_views(Self, Array[@wzzc-dev/moui/core.PlatformViewPlacement]) -> Bool
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct EmbeddedSemanticsNode {
+  node_id : @wzzc-dev/moui/core.SemanticsNodeId
+  semantic_id : @wzzc-dev/moui/core.SemanticId?
+  role : @wzzc-dev/moui/core.SemanticsRole
+  level : Int32?
+  url : String
+  label : String
+  value : String
+  description : String
+  state : @wzzc-dev/moui/core.SemanticsState
+  numeric : @wzzc-dev/moui/core.SemanticsNumericValue?
+  text : @wzzc-dev/moui/core.SemanticsTextValue?
+  collection : @wzzc-dev/moui/core.SemanticsCollectionInfo?
+  relations : @wzzc-dev/moui/core.SemanticsRelations
+  live : @wzzc-dev/moui/core.SemanticsLive
+  live_atomic : Bool
+  actions : Array[@wzzc-dev/moui/core.SemanticsActionKind]
+  focus_order : Int32?
+  frame : @wzzc-dev/moui/core.Rect
+  children : Array[@wzzc-dev/moui/core.SemanticsNodeId]
+}
+pub fn EmbeddedSemanticsNode::equal(Self, Self) -> Bool
+pub fn EmbeddedSemanticsNode::not_equal(Self, Self) -> Bool
+pub fn EmbeddedSemanticsNode::to_json(Self) -> @json.Json
+pub fn EmbeddedSemanticsNode::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct EmbeddedSemanticsUpdate {
+  kind : String
+  generation : @wzzc-dev/moui/core.SemanticsGeneration
+  root : @wzzc-dev/moui/core.SemanticsNodeId?
+  focused : @wzzc-dev/moui/core.SemanticsNodeId?
+  semantic_focused : @wzzc-dev/moui/core.SemanticsNodeId?
+  nodes : Array[EmbeddedSemanticsNode]
+  removed : Array[@wzzc-dev/moui/core.SemanticsNodeId]
+  issues : Array[@runtime.SemanticsIssue]
+  announcements : Array[@runtime.AccessibilityAnnouncement]
+}
+pub fn EmbeddedSemanticsUpdate::equal(Self, Self) -> Bool
+pub fn EmbeddedSemanticsUpdate::not_equal(Self, Self) -> Bool
+pub fn EmbeddedSemanticsUpdate::to_json(Self) -> @json.Json
+pub fn EmbeddedSemanticsUpdate::to_repr(Self) -> @debug.Repr
+
+pub struct HostSurfaceBinding {
+  create_renderer : (UInt64, @wzzc-dev/moui/core.SurfaceMetrics) -> @render.RendererSession?
+  sync : (UInt64, @wzzc-dev/moui/core.SurfaceMetrics) -> Unit
+}
+pub fn HostSurfaceBinding::new(create_renderer~ : (UInt64, @wzzc-dev/moui/core.SurfaceMetrics) -> @render.RendererSession?, sync~ : (UInt64, @wzzc-dev/moui/core.SurfaceMetrics) -> Unit) -> Self
+
+pub struct HostedRuntimeSession {
+  mut raw_handle : UInt64
+  core : EmbeddedRuntimeBackendCore
+}
+pub fn HostedRuntimeSession::advance_time(Self, Double) -> Unit
+pub fn HostedRuntimeSession::attach(Self, raw_handle~ : UInt64, metrics~ : @wzzc-dev/moui/core.SurfaceMetrics, binding~ : HostSurfaceBinding, surface_generation~ : Int32) -> Bool
+pub fn HostedRuntimeSession::complete_service_request(Self, @backend.HostServiceRequestId, @backend.HostServiceResponse) -> Bool
+pub fn HostedRuntimeSession::create(runtime~ : @runtime.AppRuntime, raw_handle~ : UInt64, metrics~ : @wzzc-dev/moui/core.SurfaceMetrics, binding~ : HostSurfaceBinding, surface_generation~ : Int32, service_handler? : (@backend.HostServiceRequest) -> @backend.HostServiceResponse?, frame_clock? : () -> Double) -> Self?
+pub fn HostedRuntimeSession::detach(Self) -> Bool
+pub fn HostedRuntimeSession::dispatch(Self, @backend.Event) -> @backend.EventResult
+pub fn HostedRuntimeSession::dispatch_host_response(Self, EmbeddedHostResponse) -> Bool
+pub fn HostedRuntimeSession::dispatch_host_response_envelope(Self, EmbeddedHostResponseEnvelope) -> Bool
+pub fn HostedRuntimeSession::dispatch_host_response_envelope_json(Self, String) -> Bool
+pub fn HostedRuntimeSession::dispose(Self) -> Unit
+pub fn HostedRuntimeSession::disposed(Self) -> Bool
+pub fn HostedRuntimeSession::drain_host_update_envelope_json(Self) -> String
+pub fn HostedRuntimeSession::drain_host_updates(Self) -> Array[EmbeddedHostUpdate]
+pub fn HostedRuntimeSession::drain_host_updates_json(Self) -> String
+pub fn HostedRuntimeSession::drain_pending_service_requests(Self) -> Array[@backend.HostPendingServiceRequest]
+pub fn HostedRuntimeSession::host_service_bridge(Self) -> @backend.HostServiceBridge
+pub fn HostedRuntimeSession::image_resource_records(Self) -> Array[@render.ImageResourceRecord]
+pub fn HostedRuntimeSession::keyboard_command_intent(Self, @wzzc-dev/moui/core.KeyboardEvent) -> @wzzc-dev/moui/core.CommandIntent?
+pub fn HostedRuntimeSession::metrics(Self) -> @wzzc-dev/moui/core.SurfaceMetrics
+pub fn HostedRuntimeSession::present_breakdown(Self) -> String
+pub fn HostedRuntimeSession::present_count(Self) -> Int32
+pub fn HostedRuntimeSession::raw_handle(Self) -> UInt64
+pub fn HostedRuntimeSession::redraw_requested(Self) -> Bool
+pub fn HostedRuntimeSession::render_frame(Self) -> @render.RenderFrameResult
+pub fn HostedRuntimeSession::resize(Self, @wzzc-dev/moui/core.SurfaceMetrics) -> @backend.EventResult
+pub fn HostedRuntimeSession::runtime(Self) -> @runtime.AppRuntime
+pub fn HostedRuntimeSession::session_generation(Self) -> Int32
+pub fn HostedRuntimeSession::surface_attached(Self) -> Bool
+pub fn HostedRuntimeSession::surface_epoch(Self) -> Int32
+pub fn HostedRuntimeSession::take_redraw_requested(Self) -> Bool
+
+pub struct HostedWindow {
+  scale_factor : () -> Double
+  inner_size : () -> @dpi.PhysicalSize
+  request_redraw : () -> Unit
+  drop : () -> Unit
+}
+pub fn HostedWindow::new(scale_factor~ : () -> Double, inner_size~ : () -> @dpi.PhysicalSize, request_redraw~ : () -> Unit, drop~ : () -> Unit) -> Self
+
+pub struct HostedWindowBackend {
+  title : String
+  runtime_factory : (@wzzc-dev/moui/core.SurfaceMetrics) -> @runtime.AppRuntime
+  surface_binding_factory : () -> HostSurfaceBinding
+  ime_sync : ((@runtime.AppRuntime?) -> Unit)?
+  service_handler : (@backend.HostServiceRequest) -> @backend.HostServiceResponse?
+  clock_ms : () -> Double
+  mut window : HostedWindow?
+  mut runtime : @runtime.AppRuntime?
+  mut session : HostedRuntimeSession?
+  lifecycle : @lifecycle.EmbeddedLifecycle
+  mut last_pointer : @wzzc-dev/moui/core.Point
+  mut modifiers : @wzzc-dev/moui/core.KeyModifiers
+  mut frames_presented : Int32
+  auto_exit_after_frames : Int32?
+}
+pub fn HostedWindowBackend::about_to_wait(Self) -> Unit
+pub fn HostedWindowBackend::attach_session(Self, HostedWindow, raw_handle~ : UInt64) -> Bool
+pub fn HostedWindowBackend::complete_service_request(Self, @backend.HostServiceRequestId, @backend.HostServiceResponse) -> Bool
+pub fn HostedWindowBackend::destroy_surfaces(Self) -> Unit
+pub fn HostedWindowBackend::detach_session(Self) -> Unit
+pub fn HostedWindowBackend::dispatch_host_event(Self, @backend.Event) -> Unit
+pub fn HostedWindowBackend::dispatch_wheel(Self, @wzzc-dev/moui/core.Point, @wzzc-dev/window/core.MouseScrollDelta) -> Unit
+pub fn HostedWindowBackend::dispatch_window_event(Self, @wzzc-dev/window/core.WindowEvent) -> Unit
+pub fn HostedWindowBackend::drain_pending_service_requests(Self) -> Array[@backend.HostPendingServiceRequest]
+pub fn HostedWindowBackend::ensure_surface(Self, create~ : () -> (HostedWindow, UInt64)?) -> Bool
+pub fn HostedWindowBackend::force_redraw(Self) -> Unit
+pub fn HostedWindowBackend::frames_presented(Self) -> Int32
+pub fn HostedWindowBackend::handle_window_event(Self, @wzzc-dev/window/core.WindowEvent, exit~ : () -> Unit) -> Unit
+pub fn HostedWindowBackend::handle_window_event_at(Self, @wzzc-dev/window/core.WindowEvent, @wzzc-dev/moui/core.Point, exit~ : () -> Unit) -> Unit
+pub fn HostedWindowBackend::has_focused_text_input(Self) -> Bool
+pub fn HostedWindowBackend::has_session(Self) -> Bool
+pub fn HostedWindowBackend::has_window(Self) -> Bool
+pub fn HostedWindowBackend::image_resource_records(Self) -> Array[@render.ImageResourceRecord]
+pub fn HostedWindowBackend::keyboard_command_intent_event(Self, @wzzc-dev/window/core.KeyEvent) -> @wzzc-dev/moui/core.CommandIntent?
+pub fn HostedWindowBackend::last_frame_timing_summary(Self) -> String
+pub fn HostedWindowBackend::modifiers(Self) -> @wzzc-dev/moui/core.KeyModifiers
+pub fn HostedWindowBackend::needs_redraw(Self) -> Bool
+pub fn HostedWindowBackend::new(title? : String, runtime_factory~ : (@wzzc-dev/moui/core.SurfaceMetrics) -> @runtime.AppRuntime, surface_binding_factory~ : () -> HostSurfaceBinding, ime_sync? : ((@runtime.AppRuntime?) -> Unit)?, service_handler? : (@backend.HostServiceRequest) -> @backend.HostServiceResponse?, clock_ms? : () -> Double, auto_exit_after_frames? : Int32?) -> Self
+pub fn HostedWindowBackend::perform_semantics_action(Self, @runtime.PerformSemanticsActionRequest) -> Bool
+pub fn HostedWindowBackend::present_breakdown(Self) -> String
+pub fn HostedWindowBackend::read_semantics(Self, since? : @wzzc-dev/moui/core.SemanticsGeneration?) -> @runtime.SemanticsRead?
+pub fn HostedWindowBackend::resumed(Self) -> Unit
+pub fn HostedWindowBackend::scale_factor(Self) -> Double
+pub fn HostedWindowBackend::session_attached(Self) -> Bool
+pub fn HostedWindowBackend::surface_generation(Self) -> Int32
+pub fn HostedWindowBackend::suspended(Self) -> Unit
+pub fn HostedWindowBackend::title(Self) -> String
+pub fn[T] HostedWindowBackend::with_session(Self, (HostedRuntimeSession) -> T, default~ : T) -> T
+
+pub struct MobileEmbeddedCapabilities {
+  embedded_view : Bool
+  external_event_loop : Bool
+  surface_binding : Bool
+  pointer : Bool
+  scroll : Bool
+  keyboard : Bool
+  text_input : Bool
+  ime : Bool
+  clipboard : Bool
+  system_theme : Bool
+  accessibility : Bool
+  async_image : Bool
+}
+
+// Type aliases
+
+// Traits

@@ -1,0 +1,11 @@
+import {
+  "moonbitlang/mbtexcel",
+  "moonbitlang/mbtexcel/xlsx" @mbtexcel_xlsx,
+  "examples/excel/sheet",
+}
+
+supported_targets = "native"
+
+options(
+  targets: { },
+)

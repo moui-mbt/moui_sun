@@ -1,0 +1,57 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "wzzc-dev/moui/core/unicode"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn next_grapheme_caret_boundary(String, Int32) -> Int32
+
+pub fn previous_grapheme_caret_boundary(String, Int32) -> Int32
+
+pub fn stabilize_grapheme_cluster_carets(String, Array[Double]) -> Array[Double]
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) struct GraphemeRange {
+  start : Int32
+  end : Int32
+}
+pub fn GraphemeRange::collapsed(Int32) -> Self
+pub fn GraphemeRange::equal(Self, Self) -> Bool
+pub fn GraphemeRange::is_collapsed(Self) -> Bool
+pub fn GraphemeRange::new(start~ : Int32, end~ : Int32) -> Self
+pub fn GraphemeRange::normalized(Self) -> Self
+pub fn GraphemeRange::not_equal(Self, Self) -> Bool
+pub fn GraphemeRange::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub struct TextGraphemeBoundaries {
+  // private fields
+}
+pub fn TextGraphemeBoundaries::boundaries(Self) -> Array[Int32]
+pub fn TextGraphemeBoundaries::ceil_boundary(Self, Int32) -> Int32
+pub fn TextGraphemeBoundaries::clamp_index(Self, Int32) -> Int32
+pub fn TextGraphemeBoundaries::cluster_count(Self) -> Int32
+pub fn TextGraphemeBoundaries::delete_range(Self, Int32, Int32, Int32) -> GraphemeRange
+pub fn TextGraphemeBoundaries::equal(Self, Self) -> Bool
+pub fn TextGraphemeBoundaries::floor_boundary(Self, Int32) -> Int32
+pub fn TextGraphemeBoundaries::is_boundary(Self, Int32) -> Bool
+pub fn TextGraphemeBoundaries::length(Self) -> Int32
+pub fn TextGraphemeBoundaries::nearest_boundary(Self, Int32) -> Int32
+pub fn TextGraphemeBoundaries::nearest_boundary_utf8_offset(Self, Int32) -> Int32
+pub fn TextGraphemeBoundaries::new(text~ : String) -> Self
+pub fn TextGraphemeBoundaries::next_boundary(Self, Int32) -> Int32
+pub fn TextGraphemeBoundaries::normalize_range(Self, GraphemeRange) -> GraphemeRange
+pub fn TextGraphemeBoundaries::not_equal(Self, Self) -> Bool
+pub fn TextGraphemeBoundaries::previous_boundary(Self, Int32) -> Int32
+pub fn TextGraphemeBoundaries::text(Self) -> String
+pub fn TextGraphemeBoundaries::to_repr(Self) -> @debug.Repr
+pub fn TextGraphemeBoundaries::utf8_offset(Self, Int32) -> Int32
+
+// Type aliases
+
+// Traits

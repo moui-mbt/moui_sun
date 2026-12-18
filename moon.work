@@ -3,4 +3,5 @@ members = [
   "./moui_sun_renderer",
   "./tests",
   "./tools",
+  "./vendor/MoUI/moui",
 ]

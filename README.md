@@ -34,12 +34,17 @@ standalone Sun host smokes. The Linux branch of that standalone presenter is a
 no-op; production Linux presentation goes through the MoUI host CPU present
 target.
 
-## Registry dependencies
+## Vendored MoUI and registry dependencies
 
-MoUI is consumed only from Mooncakes. The workspace pins the published release
-exactly; there is no sibling checkout, local path override, or commit pin.
+MoUI's base module is vendored from the published `0.11.0` release as a
+complete source snapshot under `vendor/MoUI`. The exact tag, commit SHA,
+snapshot date, and upgrade steps are recorded in
+[`vendor/MoUI/VENDOR.md`](vendor/MoUI/VENDOR.md). The root workspace selects
+`./vendor/MoUI/moui`, so workspace resolution uses the committed release
+snapshot rather than a live external checkout or a commit pin. Third-party
+transitive dependencies still resolve from Mooncakes.
 
-- `wzzc-dev/moui@0.11.0`
+- `wzzc-dev/moui@0.11.0` (vendored source snapshot, workspace module)
 - `wzzc-dev/moui_sun@0.11.0` (workspace module)
 - `wzzc-dev/moui_sun_renderer@0.11.0` (workspace module)
 
@@ -49,8 +54,14 @@ benchmark is not a workspace member, is not part of Sun's runtime dependency
 closure, and is not run by default CI. Sun production modules must not import
 or link Skia; `tools/validate-release-closure.mjs` enforces that boundary.
 
-`moon.work` contains only the Sun core, provider, tests, and tooling. A clean
-clone of this repository needs no other checkout:
+The vendor tree also contains MoUI's Skia source directories as part of the
+complete snapshot. They are not workspace members, are skipped by the
+production closure scan, and cannot enter a Sun build. Upstream's nested
+workspace file is preserved as `vendor/MoUI/moon.work.upstream`; only the root
+`moon.work` defines what Sun builds.
+
+`moon.work` contains the Sun core, provider, tests, tooling, and the vendored
+MoUI base. A clean clone of this repository needs no other checkout:
 
 ```sh
 git clone https://github.com/moui-mbt/moui_sun.git
@@ -59,13 +70,24 @@ moon update
 moon check --target native
 ```
 
+To upgrade the vendored release, publish MoUI first, export that exact tag's
+complete snapshot into `vendor/MoUI`, and update `VENDOR.md`. Keep only
+`./vendor/MoUI/moui` in the root workspace unless `moon check` proves
+`./vendor/MoUI/moui_text_providers` is required, then run:
+
+```sh
+node --test tools/validate-release-closure.test.mjs
+node tools/validate-release-closure.mjs
+moon update
+moon check --target native
+```
+
 The source directories `examples/showcase`, `examples/chrome_demo`, and
 `benchmarks/performance_budget` remain in the lab, but are not workspace
 members. They import the MoUI example modules `examples/showcase`,
-`examples/chrome_demo`, and `examples/excel`, which are not published to
-Mooncakes. Those entrypoints cannot be built in a registry-only workspace until
-the example modules are published; their direct MoUI dependencies are already
-pinned to `0.11.0`. The default workspace and CI do not run them.
+`examples/chrome_demo`, and `examples/excel`, which are not selected by the
+default workspace. Their direct MoUI dependencies remain pinned to `0.11.0`.
+The default workspace and CI do not run them.
 
 ## Local commands
 
@@ -121,8 +143,8 @@ node scripts/visual-parity-gate.mjs --sun artifacts/vm-sun --skia artifacts/vm-s
   --max-avg 3 --max-worst 10 --report artifacts/visual-parity.json
 ```
 
-Showcase screenshots are not part of the registry-only checks because the
-Showcase module that Sun's example entrypoints import is not in the registry.
+Showcase screenshots are not part of the default checks because the Showcase
+module that Sun's example entrypoints import is not a workspace member.
 
 `artifacts/` is gitignored and is never part of a commit.
 

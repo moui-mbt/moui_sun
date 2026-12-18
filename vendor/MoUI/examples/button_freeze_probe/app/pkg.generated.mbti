@@ -1,0 +1,48 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "examples/button_freeze_probe/app"
+
+import {
+  "moonbitlang/core/debug",
+  "moonbitlang/core/json",
+  "wzzc-dev/moui/core",
+}
+
+// Values
+pub fn program() -> @core.Program[Model, Msg]
+
+pub fn update(Model, Msg) -> Model
+
+pub fn view(Model) -> @core.View[Msg]
+
+// Errors
+
+// Types and methods
+pub struct Model {
+  query : String
+  active : Bool
+  review : Bool
+  blocked : Bool
+  clicks : Int32
+  last_action : String
+  previous_action : String
+}
+pub fn Model::new() -> Self
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum Msg {
+  QueryChanged(String)
+  ToggleActive
+  ToggleReview
+  ToggleBlocked
+  ClearFilters
+  PrimaryPulse
+  TonalPulse
+}
+pub fn Msg::equal(Self, Self) -> Bool
+pub fn Msg::not_equal(Self, Self) -> Bool
+pub fn Msg::to_json(Self) -> @json.Json
+pub fn Msg::to_repr(Self) -> @debug.Repr
+
+// Type aliases
+
+// Traits

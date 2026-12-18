@@ -1,0 +1,837 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "wzzc-dev/moui/runtime"
+
+import {
+  "moonbitlang/core/debug",
+  "moonbitlang/core/json",
+  "wzzc-dev/moui/core",
+  "wzzc-dev/moui/core/diagnostics",
+}
+
+// Values
+pub fn[Msg] effect_plan_summary(@core.Effect[Msg]) -> EffectPlanSummary
+
+pub fn[Model, Msg] new_program(program~ : @core.Program[Model, Msg], size~ : @core.Size, environment? : @core.Environment, state_transport? : @core.ProgramStateTransport?, transient_transport? : @core.ProgramStateTransport?) -> AppRuntime
+
+pub fn[Model, Msg] new_program_with_dimensions(program~ : @core.Program[Model, Msg], width~ : Double, height~ : Double, environment? : @core.Environment, state_transport? : @core.ProgramStateTransport?, transient_transport? : @core.ProgramStateTransport?) -> AppRuntime
+
+pub fn[Msg] new_view(root~ : @core.View[Msg], size~ : @core.Size, environment? : @core.Environment, on_message? : ((Msg) -> Unit)?) -> AppRuntime
+
+pub fn[Msg] subscription_plan_summary(@core.Subscription[Msg]) -> SubscriptionPlanSummary
+
+// Errors
+pub(all) suberror RuntimeRenderError {
+  RuntimeLayoutNotStable(RuntimeRenderFailure)
+}
+pub fn RuntimeRenderError::diagnostic(Self) -> @diagnostics.DiagnosticEvent
+pub fn RuntimeRenderError::message(Self) -> String
+pub fn RuntimeRenderError::recoverable(Self) -> Bool
+pub fn RuntimeRenderError::stage(Self) -> String
+
+// Types and methods
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct AccessibilityAnnouncement {
+  node_id : @core.SemanticsNodeId
+  generation : @core.SemanticsGeneration
+  live : @core.SemanticsLive
+  is_atomic : Bool
+  text : String
+}
+pub fn AccessibilityAnnouncement::equal(Self, Self) -> Bool
+pub fn AccessibilityAnnouncement::not_equal(Self, Self) -> Bool
+pub fn AccessibilityAnnouncement::to_json(Self) -> @json.Json
+pub fn AccessibilityAnnouncement::to_repr(Self) -> @debug.Repr
+
+pub struct AnchorFrameRegistry {
+  entries : Array[(String, @core.Rect)]
+}
+pub fn AnchorFrameRegistry::clear(Self) -> Unit
+pub fn AnchorFrameRegistry::frame(Self, String) -> @core.Rect?
+pub fn AnchorFrameRegistry::keys(Self) -> Array[String]
+pub fn AnchorFrameRegistry::new() -> Self
+pub fn AnchorFrameRegistry::register(Self, key~ : String, frame~ : @core.Rect) -> Unit
+pub fn AnchorFrameRegistry::snapshot(Self) -> Array[(String, @core.Rect)]
+
+pub struct AppRuntime {
+  // private fields
+}
+pub fn AppRuntime::action_commands(Self) -> Array[@core.ActionCommand]
+pub fn AppRuntime::advance_time(Self, Double) -> Unit
+pub fn AppRuntime::anchor_frame(Self, String) -> @core.Rect?
+pub fn AppRuntime::anchor_keys(Self) -> Array[String]
+pub fn AppRuntime::capture_dev_transient(Self) -> String
+pub fn AppRuntime::clear_timeline_driver(Self) -> Unit
+pub fn AppRuntime::destroy(Self) -> Unit
+pub fn AppRuntime::diagnostics_sink(Self) -> @diagnostics.DiagnosticSink
+pub fn AppRuntime::dirty_count(Self) -> Int32
+pub fn AppRuntime::dirty_element_ids(Self) -> Array[Int32]
+pub fn AppRuntime::dispatch_action_command(Self, @core.ActionCommand) -> Bool
+pub fn AppRuntime::dispatch_command(Self, @core.CommandIntent) -> Bool
+pub fn AppRuntime::dispatch_event(Self, @core.AppEvent) -> Unit
+pub fn AppRuntime::dispatch_focused_text_command(Self, @core.CommandIntent, paste_text? : String?) -> @core.TextCommandResult
+pub fn AppRuntime::dispatch_pointer_input(Self, @core.PointerEvent) -> InputDispatchResult
+pub fn AppRuntime::dispatch_presentation_back(Self) -> Bool
+pub fn AppRuntime::dispatch_presentation_escape(Self) -> Bool
+pub fn AppRuntime::dispatch_presentation_host_close(Self) -> Bool
+pub fn AppRuntime::drain_diagnostics(Self) -> Array[@diagnostics.DiagnosticEvent]
+pub fn AppRuntime::draw_commands(Self) -> Array[@core.DrawCommand]
+pub fn AppRuntime::draw_frame(Self) -> @core.DrawFrame
+pub fn AppRuntime::draw_frame_checked(Self) -> @core.DrawFrame raise RuntimeRenderError
+pub fn AppRuntime::environment(Self) -> @core.Environment
+pub fn AppRuntime::focus_key(Self, String) -> Bool
+pub fn AppRuntime::focus_next(Self) -> Bool
+pub fn AppRuntime::focus_previous(Self) -> Bool
+pub fn AppRuntime::focused_text_input(Self) -> @core.TextInputState
+pub fn AppRuntime::inspector_snapshot(Self) -> InspectorSnapshot
+pub fn AppRuntime::layout(Self) -> @core.LayoutResult
+pub fn AppRuntime::needs_layout(Self) -> Bool
+pub fn AppRuntime::needs_paint(Self) -> Bool
+pub fn AppRuntime::needs_presentation(Self) -> Bool
+pub fn AppRuntime::needs_rebuild(Self) -> Bool
+pub fn AppRuntime::needs_redraw(Self) -> Bool
+pub fn[Model, Msg] AppRuntime::new_program(program~ : @core.Program[Model, Msg], size~ : @core.Size, environment? : @core.Environment, state_transport? : @core.ProgramStateTransport?, transient_transport? : @core.ProgramStateTransport?) -> Self
+pub fn[Msg] AppRuntime::new_view(root~ : @core.View[Msg], size~ : @core.Size, environment? : @core.Environment, on_message? : ((Msg) -> Unit)?) -> Self
+pub fn AppRuntime::perform_semantics_action(Self, PerformSemanticsActionRequest) -> Result[SemanticsActionReceipt, SemanticsActionDispatchError]
+pub fn AppRuntime::place_focused_text_caret(Self, Int32) -> Bool
+pub fn AppRuntime::pointer_cursor(Self) -> @core.CursorStyle
+pub fn AppRuntime::pointer_position(Self) -> @core.Point?
+pub fn AppRuntime::profile_draw_frame(Self, () -> Double) -> ProfiledDrawFrame
+pub fn AppRuntime::program_runtime_snapshot(Self) -> ProgramRuntimeSnapshot
+pub fn AppRuntime::push_diagnostics(Self, Array[@diagnostics.DiagnosticEvent]) -> Unit
+pub fn AppRuntime::read_semantics(Self, since? : @core.SemanticsGeneration) -> Result[SemanticsRead, SemanticsReadError]
+pub fn AppRuntime::register_font_data(Self, @core.FontFamily, Bytes) -> Unit
+pub fn AppRuntime::restore_dev_transient(Self, String) -> Unit
+pub fn AppRuntime::scroll_to_key(Self, String, alignment? : @core.ScrollAlignment) -> Bool
+pub fn AppRuntime::select_focused_text_all(Self) -> Bool
+pub fn AppRuntime::set_devtools_sample_observer(Self, (() -> Unit)?) -> Unit
+pub fn AppRuntime::set_environment(Self, @core.Environment) -> Unit
+pub fn AppRuntime::set_event_observer(Self, (@core.AppEvent) -> Unit) -> Unit
+pub fn AppRuntime::set_focused_text_selection(Self, Int32, Int32) -> Bool
+pub fn AppRuntime::set_host_overlay(Self, HostOverlay?) -> Unit
+pub fn AppRuntime::set_redraw_callback(Self, () -> Unit) -> Unit
+pub fn AppRuntime::set_semantic_focus(Self, @core.SemanticsNodeId?) -> Bool
+pub fn AppRuntime::set_semantics_frames_enabled(Self, Bool) -> Unit
+pub fn AppRuntime::set_text_system(Self, @core.TextSystem) -> Unit
+pub fn AppRuntime::set_timeline_driver(Self, (@core.Frame) -> TimelineTick) -> Unit
+pub fn AppRuntime::size(Self) -> @core.Size
+pub fn AppRuntime::text_system(Self) -> @core.TextSystem
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum EffectPlanKind {
+  EffectPlanNone
+  EffectPlanBatch
+  EffectPlanSend
+  EffectPlanDispatch
+  EffectPlanRun
+  EffectPlanTask
+}
+pub fn EffectPlanKind::equal(Self, Self) -> Bool
+pub fn EffectPlanKind::not_equal(Self, Self) -> Bool
+pub fn EffectPlanKind::to_json(Self) -> @json.Json
+pub fn EffectPlanKind::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub struct EffectPlanSummary {
+  // private fields
+}
+pub fn EffectPlanSummary::batch_count(Self) -> Int32
+pub fn EffectPlanSummary::descriptors(Self) -> Array[@core.EffectDescriptor]
+pub fn EffectPlanSummary::dispatch_count(Self) -> Int32
+pub fn EffectPlanSummary::duplicate_descriptor_key_count(Self) -> Int32
+pub fn EffectPlanSummary::duplicate_descriptor_keys(Self) -> Array[String]
+pub fn EffectPlanSummary::empty() -> Self
+pub fn EffectPlanSummary::equal(Self, Self) -> Bool
+pub fn EffectPlanSummary::max_depth(Self) -> Int32
+pub fn EffectPlanSummary::none_count(Self) -> Int32
+pub fn EffectPlanSummary::not_equal(Self, Self) -> Bool
+pub fn EffectPlanSummary::root_kind(Self) -> EffectPlanKind
+pub fn EffectPlanSummary::run_count(Self) -> Int32
+pub fn EffectPlanSummary::scheduled_count(Self) -> Int32
+pub fn EffectPlanSummary::send_count(Self) -> Int32
+pub fn EffectPlanSummary::task_count(Self) -> Int32
+pub fn EffectPlanSummary::to_json(Self) -> @json.Json
+pub fn EffectPlanSummary::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum EffectTaskCancelReason {
+  EffectTaskKeyChanged
+  EffectTaskKindChanged
+  EffectTaskRuntimeDestroyed
+}
+pub fn EffectTaskCancelReason::equal(Self, Self) -> Bool
+pub fn EffectTaskCancelReason::not_equal(Self, Self) -> Bool
+pub fn EffectTaskCancelReason::to_json(Self) -> @json.Json
+pub fn EffectTaskCancelReason::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub struct EffectTaskLifecycleSnapshot {
+  // private fields
+}
+pub fn EffectTaskLifecycleSnapshot::cancel_reason(Self) -> EffectTaskCancelReason?
+pub fn EffectTaskLifecycleSnapshot::equal(Self, Self) -> Bool
+pub fn EffectTaskLifecycleSnapshot::key(Self) -> String
+pub fn EffectTaskLifecycleSnapshot::kind(Self) -> String
+pub fn EffectTaskLifecycleSnapshot::label(Self) -> String
+pub fn EffectTaskLifecycleSnapshot::not_equal(Self, Self) -> Bool
+pub fn EffectTaskLifecycleSnapshot::status(Self) -> EffectTaskLifecycleStatus
+pub fn EffectTaskLifecycleSnapshot::to_json(Self) -> @json.Json
+pub fn EffectTaskLifecycleSnapshot::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum EffectTaskLifecycleStatus {
+  EffectTaskActive
+  EffectTaskCompleted
+  EffectTaskCancelled
+}
+pub fn EffectTaskLifecycleStatus::equal(Self, Self) -> Bool
+pub fn EffectTaskLifecycleStatus::not_equal(Self, Self) -> Bool
+pub fn EffectTaskLifecycleStatus::to_json(Self) -> @json.Json
+pub fn EffectTaskLifecycleStatus::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ElementId {
+  value : Int32
+}
+pub fn ElementId::equal(Self, Self) -> Bool
+pub fn ElementId::not_equal(Self, Self) -> Bool
+pub fn ElementId::to_repr(Self) -> @debug.Repr
+
+pub struct HostOverlay {
+  // private fields
+}
+pub fn[Msg] HostOverlay::from_view(@core.View[Msg], emit~ : (Msg) -> Unit, keeps_focus? : Bool) -> Self
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct HostWallClock {
+  year : Int32
+  month : Int32
+  day : Int32
+  weekday : Int32
+  hour : Int32
+  minute : Int32
+  second : Int32
+}
+pub fn HostWallClock::equal(Self, Self) -> Bool
+pub fn HostWallClock::new(Int32, Int32, Int32, Int32, Int32, Int32, second? : Int32) -> Self
+pub fn HostWallClock::not_equal(Self, Self) -> Bool
+pub fn HostWallClock::to_json(Self) -> @json.Json
+pub fn HostWallClock::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub struct InputDispatchResult {
+  handled : Bool
+  capture_pointer : Bool
+  release_pointer : Bool
+}
+pub fn InputDispatchResult::equal(Self, Self) -> Bool
+pub fn InputDispatchResult::host_flags(Self) -> Int32
+pub fn InputDispatchResult::not_equal(Self, Self) -> Bool
+pub fn InputDispatchResult::to_json(Self) -> @json.Json
+pub fn InputDispatchResult::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub struct InspectorSnapshot {
+  // private fields
+}
+pub fn InspectorSnapshot::equal(Self, Self) -> Bool
+pub fn InspectorSnapshot::layout(Self) -> LayoutInspectorSnapshot
+pub fn InspectorSnapshot::not_equal(Self, Self) -> Bool
+pub fn InspectorSnapshot::render(Self) -> RenderInspectorSnapshot
+pub fn InspectorSnapshot::runtime(Self) -> RuntimeInspectorSnapshot
+pub fn InspectorSnapshot::semantics(Self) -> SemanticsInspectorSnapshot
+pub fn InspectorSnapshot::to_json(Self) -> @json.Json
+pub fn InspectorSnapshot::to_repr(Self) -> @debug.Repr
+pub fn InspectorSnapshot::view_tree(Self) -> ViewTreeInspectorSnapshot
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub struct LayoutBoundsInspectorEntry {
+  // private fields
+}
+pub fn LayoutBoundsInspectorEntry::child_count(Self) -> Int32
+pub fn LayoutBoundsInspectorEntry::constraints(Self) -> @core.Constraints
+pub fn LayoutBoundsInspectorEntry::depth(Self) -> Int32
+pub fn LayoutBoundsInspectorEntry::element_id(Self) -> Int32
+pub fn LayoutBoundsInspectorEntry::equal(Self, Self) -> Bool
+pub fn LayoutBoundsInspectorEntry::frame(Self) -> @core.Rect
+pub fn LayoutBoundsInspectorEntry::not_equal(Self, Self) -> Bool
+pub fn LayoutBoundsInspectorEntry::to_json(Self) -> @json.Json
+pub fn LayoutBoundsInspectorEntry::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub struct LayoutInspectorSnapshot {
+  // private fields
+}
+pub fn LayoutInspectorSnapshot::bounds(Self) -> Array[LayoutBoundsInspectorEntry]
+pub fn LayoutInspectorSnapshot::equal(Self, Self) -> Bool
+pub fn LayoutInspectorSnapshot::leaf_count(Self) -> Int32
+pub fn LayoutInspectorSnapshot::max_depth(Self) -> Int32
+pub fn LayoutInspectorSnapshot::node_count(Self) -> Int32
+pub fn LayoutInspectorSnapshot::not_equal(Self, Self) -> Bool
+pub fn LayoutInspectorSnapshot::root_frame(Self) -> @core.Rect
+pub fn LayoutInspectorSnapshot::to_json(Self) -> @json.Json
+pub fn LayoutInspectorSnapshot::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct PerformSemanticsActionRequest {
+  target : @core.SemanticsTarget
+  action : @core.SemanticsAction
+  precondition : SemanticsGenerationPrecondition
+}
+pub fn PerformSemanticsActionRequest::equal(Self, Self) -> Bool
+pub fn PerformSemanticsActionRequest::not_equal(Self, Self) -> Bool
+pub fn PerformSemanticsActionRequest::to_json(Self) -> @json.Json
+pub fn PerformSemanticsActionRequest::to_repr(Self) -> @debug.Repr
+
+pub struct ProfiledDrawFrame {
+  // private fields
+}
+pub fn ProfiledDrawFrame::frame(Self) -> @core.DrawFrame
+pub fn ProfiledDrawFrame::timing(Self) -> RuntimeFrameTiming
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub struct ProgramRuntimeSnapshot {
+  // private fields
+}
+pub fn ProgramRuntimeSnapshot::active_effect_task_count(Self) -> Int32
+pub fn ProgramRuntimeSnapshot::active_effect_tasks(Self) -> Array[@core.EffectDescriptor]
+pub fn ProgramRuntimeSnapshot::active_subscription_count(Self) -> Int32
+pub fn ProgramRuntimeSnapshot::active_subscription_kind_counts(Self) -> Array[SubscriptionKindCount]
+pub fn ProgramRuntimeSnapshot::active_subscriptions(Self) -> Array[@core.SubscriptionDescriptor]
+pub fn ProgramRuntimeSnapshot::cancelled_effect_task_count(Self) -> Int32
+pub fn ProgramRuntimeSnapshot::cancelled_subscription_count(Self) -> Int32
+pub fn ProgramRuntimeSnapshot::completed_effect_task_count(Self) -> Int32
+pub fn ProgramRuntimeSnapshot::dispatched_count(Self) -> Int32
+pub fn ProgramRuntimeSnapshot::duplicate_effect_descriptor_key_count(Self) -> Int32
+pub fn ProgramRuntimeSnapshot::duplicate_effect_descriptor_keys(Self) -> Array[String]
+pub fn ProgramRuntimeSnapshot::duplicate_subscription_key_count(Self) -> Int32
+pub fn ProgramRuntimeSnapshot::duplicate_subscription_keys(Self) -> Array[String]
+pub fn ProgramRuntimeSnapshot::effect_batch_count(Self) -> Int32
+pub fn ProgramRuntimeSnapshot::effect_count(Self) -> Int32
+pub fn ProgramRuntimeSnapshot::effect_dispatch_count(Self) -> Int32
+pub fn ProgramRuntimeSnapshot::effect_none_count(Self) -> Int32
+pub fn ProgramRuntimeSnapshot::effect_plan_count(Self) -> Int32
+pub fn ProgramRuntimeSnapshot::effect_run_count(Self) -> Int32
+pub fn ProgramRuntimeSnapshot::effect_send_count(Self) -> Int32
+pub fn ProgramRuntimeSnapshot::effect_task_count(Self) -> Int32
+pub fn ProgramRuntimeSnapshot::effect_task_lifecycle(Self) -> Array[EffectTaskLifecycleSnapshot]
+pub fn ProgramRuntimeSnapshot::equal(Self, Self) -> Bool
+pub fn ProgramRuntimeSnapshot::ignored_effect_task_dispatch_count(Self) -> Int32
+pub fn ProgramRuntimeSnapshot::ignored_program_dispatch_count(Self) -> Int32
+pub fn ProgramRuntimeSnapshot::ignored_subscription_dispatch_count(Self) -> Int32
+pub fn ProgramRuntimeSnapshot::last_effect_summary(Self) -> EffectPlanSummary
+pub fn ProgramRuntimeSnapshot::last_scheduled_effect_summary(Self) -> EffectPlanSummary
+pub fn ProgramRuntimeSnapshot::last_subscription_plan_summary(Self) -> SubscriptionPlanSummary
+pub fn ProgramRuntimeSnapshot::max_pending_message_count(Self) -> Int32
+pub fn ProgramRuntimeSnapshot::message_drain_count(Self) -> Int32
+pub fn ProgramRuntimeSnapshot::message_enqueue_count(Self) -> Int32
+pub fn ProgramRuntimeSnapshot::not_equal(Self, Self) -> Bool
+pub fn ProgramRuntimeSnapshot::pending_message_count(Self) -> Int32
+pub fn ProgramRuntimeSnapshot::reused_subscription_count(Self) -> Int32
+pub fn ProgramRuntimeSnapshot::started_effect_task_count(Self) -> Int32
+pub fn ProgramRuntimeSnapshot::started_subscription_count(Self) -> Int32
+pub fn ProgramRuntimeSnapshot::subscription_lifecycle(Self) -> Array[SubscriptionLifecycleSnapshot]
+pub fn ProgramRuntimeSnapshot::subscription_plan_count(Self) -> Int32
+pub fn ProgramRuntimeSnapshot::superseded_effect_task_key_count(Self) -> Int32
+pub fn ProgramRuntimeSnapshot::superseded_effect_task_keys(Self) -> Array[String]
+pub fn ProgramRuntimeSnapshot::to_json(Self) -> @json.Json
+pub fn ProgramRuntimeSnapshot::to_repr(Self) -> @debug.Repr
+pub fn ProgramRuntimeSnapshot::update_count(Self) -> Int32
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub struct RenderInspectorEntry {
+  // private fields
+}
+pub fn RenderInspectorEntry::cache_key(Self) -> String
+pub fn RenderInspectorEntry::child_count(Self) -> Int32
+pub fn RenderInspectorEntry::command_count(Self) -> Int32
+pub fn RenderInspectorEntry::depth(Self) -> Int32
+pub fn RenderInspectorEntry::element_id(Self) -> Int32
+pub fn RenderInspectorEntry::equal(Self, Self) -> Bool
+pub fn RenderInspectorEntry::frame(Self) -> @core.Rect
+pub fn RenderInspectorEntry::not_equal(Self, Self) -> Bool
+pub fn RenderInspectorEntry::overlay_command_count(Self) -> Int32
+pub fn RenderInspectorEntry::paint_bounds(Self) -> @core.Rect
+pub fn RenderInspectorEntry::repaint_boundary(Self) -> Bool
+pub fn RenderInspectorEntry::to_json(Self) -> @json.Json
+pub fn RenderInspectorEntry::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub struct RenderInspectorSnapshot {
+  // private fields
+}
+pub fn RenderInspectorSnapshot::clip_depth(Self) -> Int32
+pub fn RenderInspectorSnapshot::command_count(Self) -> Int32
+pub fn RenderInspectorSnapshot::equal(Self, Self) -> Bool
+pub fn RenderInspectorSnapshot::filter_depth(Self) -> Int32
+pub fn RenderInspectorSnapshot::from_commands(Array[@core.DrawCommand]) -> Self
+pub fn RenderInspectorSnapshot::image_count(Self) -> Int32
+pub fn RenderInspectorSnapshot::layer_depth(Self) -> Int32
+pub fn RenderInspectorSnapshot::nodes(Self) -> Array[RenderInspectorEntry]
+pub fn RenderInspectorSnapshot::not_equal(Self, Self) -> Bool
+pub fn RenderInspectorSnapshot::open_clip_depth(Self) -> Int32
+pub fn RenderInspectorSnapshot::open_filter_depth(Self) -> Int32
+pub fn RenderInspectorSnapshot::open_layer_depth(Self) -> Int32
+pub fn RenderInspectorSnapshot::path_count(Self) -> Int32
+pub fn RenderInspectorSnapshot::shader_count(Self) -> Int32
+pub fn RenderInspectorSnapshot::text_count(Self) -> Int32
+pub fn RenderInspectorSnapshot::to_json(Self) -> @json.Json
+pub fn RenderInspectorSnapshot::to_repr(Self) -> @debug.Repr
+pub fn RenderInspectorSnapshot::unbalanced_pop_count(Self) -> Int32
+
+pub struct RendererRecovery {
+  mut state : RendererRecoveryState
+  mut loss_count : Int32
+  mut last_loss_reason : String
+  mut last_loss_time_ms : Double
+  mut consecutive_failures : Int32
+  mut recovery_started_for_loss : Bool
+  budget : RendererRecoveryBudget
+}
+pub fn RendererRecovery::acknowledge_recovered(Self) -> Unit
+pub fn RendererRecovery::consecutive_failures(Self) -> Int32
+pub fn RendererRecovery::last_loss_reason(Self) -> String
+pub fn RendererRecovery::loss_count(Self) -> Int32
+pub fn RendererRecovery::new(budget? : RendererRecoveryBudget) -> Self
+pub fn RendererRecovery::recovery_deadline_expired(Self, now_ms~ : Double) -> Bool
+pub fn RendererRecovery::report_context_loss(Self, String, now_ms~ : Double) -> Unit
+pub fn RendererRecovery::report_recovery_failed(Self, String, now_ms~ : Double) -> Unit
+pub fn RendererRecovery::report_recovery_started(Self) -> Unit
+pub fn RendererRecovery::report_recovery_succeeded(Self) -> Unit
+pub fn RendererRecovery::should_fallback_to_raster(Self) -> Bool
+pub fn RendererRecovery::should_recover(Self, now_ms~ : Double) -> Bool
+pub fn RendererRecovery::snapshot(Self) -> RendererRecoverySnapshot
+pub fn RendererRecovery::state(Self) -> RendererRecoveryState
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct RendererRecoveryBudget {
+  vsync_ms : Double
+  recovery_vsync_budget : Int32
+  max_consecutive_recovery_failures : Int32
+}
+pub fn RendererRecoveryBudget::default() -> Self
+pub fn RendererRecoveryBudget::equal(Self, Self) -> Bool
+pub fn RendererRecoveryBudget::new(vsync_ms~ : Double, recovery_vsync_budget~ : Int32, max_consecutive_recovery_failures~ : Int32) -> Self
+pub fn RendererRecoveryBudget::not_equal(Self, Self) -> Bool
+pub fn RendererRecoveryBudget::recovery_deadline_ms(Self, Double) -> Double
+pub fn RendererRecoveryBudget::to_json(Self) -> @json.Json
+pub fn RendererRecoveryBudget::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct RendererRecoverySnapshot {
+  state : String
+  loss_count : Int32
+  last_loss_reason : String
+  last_loss_time_ms : Double
+  recovery_deadline_ms : Double
+  consecutive_failures : Int32
+  fallback_reason : String
+}
+pub fn RendererRecoverySnapshot::equal(Self, Self) -> Bool
+pub fn RendererRecoverySnapshot::not_equal(Self, Self) -> Bool
+pub fn RendererRecoverySnapshot::to_json(Self) -> @json.Json
+pub fn RendererRecoverySnapshot::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum RendererRecoveryState {
+  Idle
+  Lost(String, Double)
+  Recovering
+  Recovered
+  FallbackToRaster(String)
+}
+pub fn RendererRecoveryState::equal(Self, Self) -> Bool
+pub fn RendererRecoveryState::not_equal(Self, Self) -> Bool
+pub fn RendererRecoveryState::to_json(Self) -> @json.Json
+pub fn RendererRecoveryState::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub struct RuntimeDirtyStateSummary {
+  // private fields
+}
+pub fn RuntimeDirtyStateSummary::damage_full_reason(Self) -> String
+pub fn RuntimeDirtyStateSummary::damage_kind(Self) -> String
+pub fn RuntimeDirtyStateSummary::damage_rect_count(Self) -> Int32
+pub fn RuntimeDirtyStateSummary::dirty_build_count(Self) -> Int32
+pub fn RuntimeDirtyStateSummary::dirty_build_element_ids(Self) -> Array[Int32]
+pub fn RuntimeDirtyStateSummary::dirty_count(Self) -> Int32
+pub fn RuntimeDirtyStateSummary::dirty_element_ids(Self) -> Array[Int32]
+pub fn RuntimeDirtyStateSummary::dirty_layout_count(Self) -> Int32
+pub fn RuntimeDirtyStateSummary::dirty_layout_element_ids(Self) -> Array[Int32]
+pub fn RuntimeDirtyStateSummary::dirty_paint_count(Self) -> Int32
+pub fn RuntimeDirtyStateSummary::dirty_paint_element_ids(Self) -> Array[Int32]
+pub fn RuntimeDirtyStateSummary::equal(Self, Self) -> Bool
+pub fn RuntimeDirtyStateSummary::has_pending_work(Self) -> Bool
+pub fn RuntimeDirtyStateSummary::needs_layout(Self) -> Bool
+pub fn RuntimeDirtyStateSummary::needs_paint(Self) -> Bool
+pub fn RuntimeDirtyStateSummary::needs_rebuild(Self) -> Bool
+pub fn RuntimeDirtyStateSummary::needs_redraw(Self) -> Bool
+pub fn RuntimeDirtyStateSummary::not_equal(Self, Self) -> Bool
+pub fn RuntimeDirtyStateSummary::reason(Self) -> String
+pub fn RuntimeDirtyStateSummary::reasons(Self) -> Array[String]
+pub fn RuntimeDirtyStateSummary::to_json(Self) -> @json.Json
+pub fn RuntimeDirtyStateSummary::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub struct RuntimeFrameTiming {
+  // private fields
+}
+pub fn RuntimeFrameTiming::build_ms(Self) -> Double
+pub fn RuntimeFrameTiming::draw_ms(Self) -> Double
+pub fn RuntimeFrameTiming::equal(Self, Self) -> Bool
+pub fn RuntimeFrameTiming::layout_ms(Self) -> Double
+pub fn RuntimeFrameTiming::not_equal(Self, Self) -> Bool
+pub fn RuntimeFrameTiming::paint_ms(Self) -> Double
+pub fn RuntimeFrameTiming::to_json(Self) -> @json.Json
+pub fn RuntimeFrameTiming::to_repr(Self) -> @debug.Repr
+pub fn RuntimeFrameTiming::total_ms(Self) -> Double
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub struct RuntimeInspectorSnapshot {
+  // private fields
+}
+pub fn RuntimeInspectorSnapshot::active_effect_task_count(Self) -> Int32
+pub fn RuntimeInspectorSnapshot::active_effect_tasks(Self) -> Array[@core.EffectDescriptor]
+pub fn RuntimeInspectorSnapshot::active_subscription_count(Self) -> Int32
+pub fn RuntimeInspectorSnapshot::active_subscription_kind_counts(Self) -> Array[SubscriptionKindCount]
+pub fn RuntimeInspectorSnapshot::active_subscriptions(Self) -> Array[@core.SubscriptionDescriptor]
+pub fn RuntimeInspectorSnapshot::cancelled_effect_task_count(Self) -> Int32
+pub fn RuntimeInspectorSnapshot::cancelled_subscription_count(Self) -> Int32
+pub fn RuntimeInspectorSnapshot::completed_effect_task_count(Self) -> Int32
+pub fn RuntimeInspectorSnapshot::dirty_build_count(Self) -> Int32
+pub fn RuntimeInspectorSnapshot::dirty_build_element_ids(Self) -> Array[Int32]
+pub fn RuntimeInspectorSnapshot::dirty_count(Self) -> Int32
+pub fn RuntimeInspectorSnapshot::dirty_element_ids(Self) -> Array[Int32]
+pub fn RuntimeInspectorSnapshot::dirty_layout_count(Self) -> Int32
+pub fn RuntimeInspectorSnapshot::dirty_layout_element_ids(Self) -> Array[Int32]
+pub fn RuntimeInspectorSnapshot::dirty_paint_count(Self) -> Int32
+pub fn RuntimeInspectorSnapshot::dirty_paint_element_ids(Self) -> Array[Int32]
+pub fn RuntimeInspectorSnapshot::dirty_reasons(Self) -> Array[String]
+pub fn RuntimeInspectorSnapshot::dirty_state(Self) -> RuntimeDirtyStateSummary
+pub fn RuntimeInspectorSnapshot::draw_command_build_count(Self) -> Int32
+pub fn RuntimeInspectorSnapshot::draw_command_count(Self) -> Int32
+pub fn RuntimeInspectorSnapshot::duplicate_effect_descriptor_key_count(Self) -> Int32
+pub fn RuntimeInspectorSnapshot::duplicate_effect_descriptor_keys(Self) -> Array[String]
+pub fn RuntimeInspectorSnapshot::duplicate_subscription_key_count(Self) -> Int32
+pub fn RuntimeInspectorSnapshot::duplicate_subscription_keys(Self) -> Array[String]
+pub fn RuntimeInspectorSnapshot::effect_task_lifecycle(Self) -> Array[EffectTaskLifecycleSnapshot]
+pub fn RuntimeInspectorSnapshot::equal(Self, Self) -> Bool
+pub fn RuntimeInspectorSnapshot::ignored_effect_task_dispatch_count(Self) -> Int32
+pub fn RuntimeInspectorSnapshot::ignored_program_dispatch_count(Self) -> Int32
+pub fn RuntimeInspectorSnapshot::ignored_subscription_dispatch_count(Self) -> Int32
+pub fn RuntimeInspectorSnapshot::last_effect_summary(Self) -> EffectPlanSummary
+pub fn RuntimeInspectorSnapshot::last_event_hit_path(Self) -> Array[Int32]
+pub fn RuntimeInspectorSnapshot::last_frame_timing(Self) -> RuntimeFrameTiming
+pub fn RuntimeInspectorSnapshot::last_scheduled_effect_summary(Self) -> EffectPlanSummary
+pub fn RuntimeInspectorSnapshot::last_subscription_plan_summary(Self) -> SubscriptionPlanSummary
+pub fn RuntimeInspectorSnapshot::layout_cache_hit_count(Self) -> Int32
+pub fn RuntimeInspectorSnapshot::layout_cache_miss_count(Self) -> Int32
+pub fn RuntimeInspectorSnapshot::layout_pass_count(Self) -> Int32
+pub fn RuntimeInspectorSnapshot::needs_layout(Self) -> Bool
+pub fn RuntimeInspectorSnapshot::needs_paint(Self) -> Bool
+pub fn RuntimeInspectorSnapshot::needs_rebuild(Self) -> Bool
+pub fn RuntimeInspectorSnapshot::needs_redraw(Self) -> Bool
+pub fn RuntimeInspectorSnapshot::not_equal(Self, Self) -> Bool
+pub fn RuntimeInspectorSnapshot::paint_pass_count(Self) -> Int32
+pub fn RuntimeInspectorSnapshot::program_dispatched_count(Self) -> Int32
+pub fn RuntimeInspectorSnapshot::program_effect_batch_count(Self) -> Int32
+pub fn RuntimeInspectorSnapshot::program_effect_count(Self) -> Int32
+pub fn RuntimeInspectorSnapshot::program_effect_dispatch_count(Self) -> Int32
+pub fn RuntimeInspectorSnapshot::program_effect_none_count(Self) -> Int32
+pub fn RuntimeInspectorSnapshot::program_effect_plan_count(Self) -> Int32
+pub fn RuntimeInspectorSnapshot::program_effect_run_count(Self) -> Int32
+pub fn RuntimeInspectorSnapshot::program_effect_send_count(Self) -> Int32
+pub fn RuntimeInspectorSnapshot::program_effect_task_count(Self) -> Int32
+pub fn RuntimeInspectorSnapshot::program_max_pending_message_count(Self) -> Int32
+pub fn RuntimeInspectorSnapshot::program_message_drain_count(Self) -> Int32
+pub fn RuntimeInspectorSnapshot::program_message_enqueue_count(Self) -> Int32
+pub fn RuntimeInspectorSnapshot::program_pending_message_count(Self) -> Int32
+pub fn RuntimeInspectorSnapshot::program_subscription_plan_count(Self) -> Int32
+pub fn RuntimeInspectorSnapshot::program_update_count(Self) -> Int32
+pub fn RuntimeInspectorSnapshot::rebuild_pass_count(Self) -> Int32
+pub fn RuntimeInspectorSnapshot::rebuild_reason(Self) -> String
+pub fn RuntimeInspectorSnapshot::render_cache_hit_count(Self) -> Int32
+pub fn RuntimeInspectorSnapshot::render_cache_miss_count(Self) -> Int32
+pub fn RuntimeInspectorSnapshot::reused_subscription_count(Self) -> Int32
+pub fn RuntimeInspectorSnapshot::size(Self) -> @core.Size
+pub fn RuntimeInspectorSnapshot::started_effect_task_count(Self) -> Int32
+pub fn RuntimeInspectorSnapshot::started_subscription_count(Self) -> Int32
+pub fn RuntimeInspectorSnapshot::subscription_lifecycle(Self) -> Array[SubscriptionLifecycleSnapshot]
+pub fn RuntimeInspectorSnapshot::superseded_effect_task_key_count(Self) -> Int32
+pub fn RuntimeInspectorSnapshot::superseded_effect_task_keys(Self) -> Array[String]
+pub fn RuntimeInspectorSnapshot::to_json(Self) -> @json.Json
+pub fn RuntimeInspectorSnapshot::to_repr(Self) -> @debug.Repr
+
+pub(all) struct RuntimeRenderFailure {
+  stage : String
+  message : String
+  recoverable : Bool
+}
+pub fn RuntimeRenderFailure::new(stage~ : String, message~ : String, recoverable~ : Bool) -> Self
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum SemanticsActionDispatchError {
+  RuntimeClosed
+  StaleGeneration(@core.SemanticsGeneration, @core.SemanticsGeneration)
+  TargetNotFound(@core.SemanticsTarget)
+  TargetAmbiguous(@core.SemanticId)
+  TargetDisabled(@core.SemanticsTarget)
+  ActionUnavailable(@core.SemanticsTarget, @core.SemanticsActionKind)
+  HandlerRejected(@core.SemanticsTarget, @core.SemanticsActionKind)
+  ReentrantDispatch
+}
+pub fn SemanticsActionDispatchError::equal(Self, Self) -> Bool
+pub fn SemanticsActionDispatchError::not_equal(Self, Self) -> Bool
+pub fn SemanticsActionDispatchError::to_json(Self) -> @json.Json
+pub fn SemanticsActionDispatchError::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct SemanticsActionReceipt {
+  before : @core.SemanticsGeneration
+  after : @core.SemanticsGeneration
+  pending_work : Bool
+}
+pub fn SemanticsActionReceipt::equal(Self, Self) -> Bool
+pub fn SemanticsActionReceipt::not_equal(Self, Self) -> Bool
+pub fn SemanticsActionReceipt::to_json(Self) -> @json.Json
+pub fn SemanticsActionReceipt::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub struct SemanticsDelta {
+  // private fields
+}
+pub fn SemanticsDelta::announcements(Self) -> Array[AccessibilityAnnouncement]
+pub fn SemanticsDelta::equal(Self, Self) -> Bool
+pub fn SemanticsDelta::focused(Self) -> @core.SemanticsNodeId?
+pub fn SemanticsDelta::from(Self) -> @core.SemanticsGeneration
+pub fn SemanticsDelta::issues(Self) -> Array[SemanticsIssue]
+pub fn SemanticsDelta::not_equal(Self, Self) -> Bool
+pub fn SemanticsDelta::removed(Self) -> Array[@core.SemanticsNodeId]
+pub fn SemanticsDelta::root(Self) -> @core.SemanticsNodeId?
+pub fn SemanticsDelta::semantic_focused(Self) -> @core.SemanticsNodeId?
+pub fn SemanticsDelta::to(Self) -> @core.SemanticsGeneration
+pub fn SemanticsDelta::to_repr(Self) -> @debug.Repr
+pub fn SemanticsDelta::upserted(Self) -> Array[@core.SemanticsNode]
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum SemanticsGenerationPrecondition {
+  Exact(@core.SemanticsGeneration)
+  Latest
+}
+pub fn SemanticsGenerationPrecondition::equal(Self, Self) -> Bool
+pub fn SemanticsGenerationPrecondition::not_equal(Self, Self) -> Bool
+pub fn SemanticsGenerationPrecondition::to_json(Self) -> @json.Json
+pub fn SemanticsGenerationPrecondition::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub struct SemanticsInspectorEntry {
+  // private fields
+}
+pub fn SemanticsInspectorEntry::action_count(Self) -> Int32
+pub fn SemanticsInspectorEntry::checked(Self) -> Bool
+pub fn SemanticsInspectorEntry::child_count(Self) -> Int32
+pub fn SemanticsInspectorEntry::depth(Self) -> Int32
+pub fn SemanticsInspectorEntry::description(Self) -> String
+pub fn SemanticsInspectorEntry::disabled(Self) -> Bool
+pub fn SemanticsInspectorEntry::equal(Self, Self) -> Bool
+pub fn SemanticsInspectorEntry::expanded(Self) -> Bool
+pub fn SemanticsInspectorEntry::focusable(Self) -> Bool
+pub fn SemanticsInspectorEntry::frame(Self) -> @core.Rect
+pub fn SemanticsInspectorEntry::label(Self) -> String
+pub fn SemanticsInspectorEntry::node_id(Self) -> String
+pub fn SemanticsInspectorEntry::not_equal(Self, Self) -> Bool
+pub fn SemanticsInspectorEntry::role(Self) -> @core.SemanticsRole
+pub fn SemanticsInspectorEntry::selected(Self) -> Bool
+pub fn SemanticsInspectorEntry::semantic_id(Self) -> String?
+pub fn SemanticsInspectorEntry::to_json(Self) -> @json.Json
+pub fn SemanticsInspectorEntry::to_repr(Self) -> @debug.Repr
+pub fn SemanticsInspectorEntry::value(Self) -> String
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub struct SemanticsInspectorSnapshot {
+  // private fields
+}
+pub fn SemanticsInspectorSnapshot::action_count(Self) -> Int32
+pub fn SemanticsInspectorSnapshot::checked_count(Self) -> Int32
+pub fn SemanticsInspectorSnapshot::described_count(Self) -> Int32
+pub fn SemanticsInspectorSnapshot::equal(Self, Self) -> Bool
+pub fn SemanticsInspectorSnapshot::expanded_count(Self) -> Int32
+pub fn SemanticsInspectorSnapshot::focusable_count(Self) -> Int32
+pub fn SemanticsInspectorSnapshot::invalid_count(Self) -> Int32
+pub fn SemanticsInspectorSnapshot::max_depth(Self) -> Int32
+pub fn SemanticsInspectorSnapshot::node_count(Self) -> Int32
+pub fn SemanticsInspectorSnapshot::nodes(Self) -> Array[SemanticsInspectorEntry]
+pub fn SemanticsInspectorSnapshot::not_equal(Self, Self) -> Bool
+pub fn SemanticsInspectorSnapshot::required_count(Self) -> Int32
+pub fn SemanticsInspectorSnapshot::root_role(Self) -> @core.SemanticsRole
+pub fn SemanticsInspectorSnapshot::selected_count(Self) -> Int32
+pub fn SemanticsInspectorSnapshot::to_json(Self) -> @json.Json
+pub fn SemanticsInspectorSnapshot::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum SemanticsIssue {
+  DuplicateSemanticId(@core.SemanticId, Array[@core.SemanticsNodeId])
+  MissingRelationTarget(@core.SemanticsNodeId, @core.SemanticsRelationKind, @core.SemanticId)
+  AmbiguousRelationTarget(@core.SemanticsNodeId, @core.SemanticsRelationKind, @core.SemanticId, Array[@core.SemanticsNodeId])
+}
+pub fn SemanticsIssue::equal(Self, Self) -> Bool
+pub fn SemanticsIssue::not_equal(Self, Self) -> Bool
+pub fn SemanticsIssue::to_json(Self) -> @json.Json
+pub fn SemanticsIssue::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub(all) enum SemanticsRead {
+  Full(SemanticsSnapshot)
+  Delta(SemanticsDelta)
+  Unchanged(@core.SemanticsGeneration)
+}
+pub fn SemanticsRead::equal(Self, Self) -> Bool
+pub fn SemanticsRead::not_equal(Self, Self) -> Bool
+pub fn SemanticsRead::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum SemanticsReadError {
+  RuntimeClosed
+}
+pub fn SemanticsReadError::equal(Self, Self) -> Bool
+pub fn SemanticsReadError::not_equal(Self, Self) -> Bool
+pub fn SemanticsReadError::to_json(Self) -> @json.Json
+pub fn SemanticsReadError::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub struct SemanticsSnapshot {
+  // private fields
+}
+pub fn SemanticsSnapshot::equal(Self, Self) -> Bool
+pub fn SemanticsSnapshot::focused(Self) -> @core.SemanticsNodeId?
+pub fn SemanticsSnapshot::from_frame_payload(@core.SemanticsFramePayload) -> Self
+pub fn SemanticsSnapshot::generation(Self) -> @core.SemanticsGeneration
+pub fn SemanticsSnapshot::issues(Self) -> Array[SemanticsIssue]
+pub fn SemanticsSnapshot::nodes(Self) -> Array[@core.SemanticsNode]
+pub fn SemanticsSnapshot::not_equal(Self, Self) -> Bool
+pub fn SemanticsSnapshot::root(Self) -> @core.SemanticsNodeId?
+pub fn SemanticsSnapshot::semantic_focused(Self) -> @core.SemanticsNodeId?
+pub fn SemanticsSnapshot::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum SubscriptionCancelReason {
+  SubscriptionKeyChanged
+  SubscriptionKindChanged
+  SubscriptionRuntimeDestroyed
+}
+pub fn SubscriptionCancelReason::equal(Self, Self) -> Bool
+pub fn SubscriptionCancelReason::not_equal(Self, Self) -> Bool
+pub fn SubscriptionCancelReason::to_json(Self) -> @json.Json
+pub fn SubscriptionCancelReason::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub struct SubscriptionKindCount {
+  // private fields
+}
+pub fn SubscriptionKindCount::count(Self) -> Int32
+pub fn SubscriptionKindCount::equal(Self, Self) -> Bool
+pub fn SubscriptionKindCount::kind(Self) -> String
+pub fn SubscriptionKindCount::not_equal(Self, Self) -> Bool
+pub fn SubscriptionKindCount::to_json(Self) -> @json.Json
+pub fn SubscriptionKindCount::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub struct SubscriptionLifecycleSnapshot {
+  // private fields
+}
+pub fn SubscriptionLifecycleSnapshot::cancel_reason(Self) -> SubscriptionCancelReason?
+pub fn SubscriptionLifecycleSnapshot::equal(Self, Self) -> Bool
+pub fn SubscriptionLifecycleSnapshot::key(Self) -> String
+pub fn SubscriptionLifecycleSnapshot::kind(Self) -> String
+pub fn SubscriptionLifecycleSnapshot::label(Self) -> String
+pub fn SubscriptionLifecycleSnapshot::not_equal(Self, Self) -> Bool
+pub fn SubscriptionLifecycleSnapshot::status(Self) -> SubscriptionLifecycleStatus
+pub fn SubscriptionLifecycleSnapshot::to_json(Self) -> @json.Json
+pub fn SubscriptionLifecycleSnapshot::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum SubscriptionLifecycleStatus {
+  SubscriptionActive
+  SubscriptionCancelled
+}
+pub fn SubscriptionLifecycleStatus::equal(Self, Self) -> Bool
+pub fn SubscriptionLifecycleStatus::not_equal(Self, Self) -> Bool
+pub fn SubscriptionLifecycleStatus::to_json(Self) -> @json.Json
+pub fn SubscriptionLifecycleStatus::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum SubscriptionPlanKind {
+  SubscriptionPlanNone
+  SubscriptionPlanBatch
+  SubscriptionPlanSource
+}
+pub fn SubscriptionPlanKind::equal(Self, Self) -> Bool
+pub fn SubscriptionPlanKind::not_equal(Self, Self) -> Bool
+pub fn SubscriptionPlanKind::to_json(Self) -> @json.Json
+pub fn SubscriptionPlanKind::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub struct SubscriptionPlanSummary {
+  // private fields
+}
+pub fn SubscriptionPlanSummary::batch_count(Self) -> Int32
+pub fn SubscriptionPlanSummary::descriptors(Self) -> Array[@core.SubscriptionDescriptor]
+pub fn SubscriptionPlanSummary::duplicate_key_count(Self) -> Int32
+pub fn SubscriptionPlanSummary::duplicate_keys(Self) -> Array[String]
+pub fn SubscriptionPlanSummary::empty() -> Self
+pub fn SubscriptionPlanSummary::equal(Self, Self) -> Bool
+pub fn SubscriptionPlanSummary::max_depth(Self) -> Int32
+pub fn SubscriptionPlanSummary::none_count(Self) -> Int32
+pub fn SubscriptionPlanSummary::not_equal(Self, Self) -> Bool
+pub fn SubscriptionPlanSummary::root_kind(Self) -> SubscriptionPlanKind
+pub fn SubscriptionPlanSummary::source_count(Self) -> Int32
+pub fn SubscriptionPlanSummary::to_json(Self) -> @json.Json
+pub fn SubscriptionPlanSummary::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum TimelineTick {
+  Idle
+  Active
+  Completed
+}
+pub fn TimelineTick::equal(Self, Self) -> Bool
+pub fn TimelineTick::not_equal(Self, Self) -> Bool
+pub fn TimelineTick::to_json(Self) -> @json.Json
+pub fn TimelineTick::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub struct ViewInspectorSummary {
+  // private fields
+}
+pub fn ViewInspectorSummary::child_count(Self) -> Int32
+pub fn ViewInspectorSummary::depth(Self) -> Int32
+pub fn ViewInspectorSummary::element_id(Self) -> Int32
+pub fn ViewInspectorSummary::equal(Self, Self) -> Bool
+pub fn ViewInspectorSummary::key(Self) -> String
+pub fn ViewInspectorSummary::kind(Self) -> String
+pub fn ViewInspectorSummary::needs_build(Self) -> Bool
+pub fn ViewInspectorSummary::needs_layout(Self) -> Bool
+pub fn ViewInspectorSummary::needs_paint(Self) -> Bool
+pub fn ViewInspectorSummary::not_equal(Self, Self) -> Bool
+pub fn ViewInspectorSummary::to_json(Self) -> @json.Json
+pub fn ViewInspectorSummary::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub struct ViewTreeInspectorSnapshot {
+  // private fields
+}
+pub fn ViewTreeInspectorSnapshot::control_count(Self) -> Int32
+pub fn ViewTreeInspectorSnapshot::dirty_build_count(Self) -> Int32
+pub fn ViewTreeInspectorSnapshot::dirty_layout_count(Self) -> Int32
+pub fn ViewTreeInspectorSnapshot::dirty_paint_count(Self) -> Int32
+pub fn ViewTreeInspectorSnapshot::equal(Self, Self) -> Bool
+pub fn ViewTreeInspectorSnapshot::modified_count(Self) -> Int32
+pub fn ViewTreeInspectorSnapshot::node_count(Self) -> Int32
+pub fn ViewTreeInspectorSnapshot::nodes(Self) -> Array[ViewInspectorSummary]
+pub fn ViewTreeInspectorSnapshot::not_equal(Self, Self) -> Bool
+pub fn ViewTreeInspectorSnapshot::root_kind(Self) -> String
+pub fn ViewTreeInspectorSnapshot::to_json(Self) -> @json.Json
+pub fn ViewTreeInspectorSnapshot::to_repr(Self) -> @debug.Repr
+
+// Type aliases
+
+// Traits

@@ -1,0 +1,459 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "examples/mo_desktop/app"
+
+import {
+  "moonbitlang/core/debug",
+  "moonbitlang/core/json",
+  "wzzc-dev/moui/core",
+  "wzzc-dev/moui/services",
+  "wzzc-dev/moui/views/style",
+}
+
+// Values
+pub const SETTINGS_STORAGE_KEY : String = "mo_desktop:desktop"
+
+pub const SNAPSHOT_SCHEMA_VERSION : Int32 = 4
+
+pub fn app_registry() -> Array[AppDescriptor]
+
+pub fn decode_desktop_snapshot(String) -> DesktopSnapshot?
+
+pub fn encode_desktop_snapshot(DesktopSnapshot) -> String
+
+pub fn program(wallpaper_source? : String, environment? : @services.AppEnvironment, wall_clock? : () -> DesktopClock) -> @core.Program[DesktopModel, Msg]
+
+pub fn update(DesktopModel, Msg) -> DesktopModel
+
+pub fn view(DesktopModel, @core.ViewEnvironment) -> @core.View[Msg]
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) struct AppDescriptor {
+  id : AppKind
+  label : String
+  detail : String
+  icon : @style.IconName
+  color : @core.Color
+  default_width : Double
+  default_height : Double
+  dock_priority : Int32
+}
+pub fn AppDescriptor::equal(Self, Self) -> Bool
+pub fn AppDescriptor::not_equal(Self, Self) -> Bool
+pub fn AppDescriptor::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
+pub(all) enum AppKind {
+  FinderApp
+  SafariApp
+  NotesApp
+  TerminalApp
+}
+pub fn AppKind::descriptor(Self) -> AppDescriptor
+pub fn AppKind::equal(Self, Self) -> Bool
+pub fn AppKind::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
+pub fn AppKind::label(Self) -> String
+pub fn AppKind::not_equal(Self, Self) -> Bool
+pub fn AppKind::to_json(Self) -> @json.Json
+pub fn AppKind::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub(all) enum AppLanguage {
+  EnglishLanguage
+  ChineseLanguage
+}
+pub fn AppLanguage::equal(Self, Self) -> Bool
+pub fn AppLanguage::not_equal(Self, Self) -> Bool
+pub fn AppLanguage::text(Self, String) -> String
+pub fn AppLanguage::to_repr(Self) -> @debug.Repr
+pub fn AppLanguage::translate(Self, String, values? : ArrayView[(String, String)]) -> String
+
+#derive(Eq, @debug.Debug)
+pub(all) enum AppearanceMode {
+  SystemAppearance
+  LightAppearance
+  DarkAppearance
+}
+pub fn AppearanceMode::equal(Self, Self) -> Bool
+pub fn AppearanceMode::not_equal(Self, Self) -> Bool
+pub fn AppearanceMode::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub(all) enum BrowserPage {
+  StartPage
+  SearchResults(String)
+}
+pub fn BrowserPage::equal(Self, Self) -> Bool
+pub fn BrowserPage::not_equal(Self, Self) -> Bool
+pub fn BrowserPage::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub(all) struct DesktopClock {
+  year : Int32
+  month : Int32
+  day : Int32
+  weekday : Int32
+  hour : Int32
+  minute : Int32
+  second : Int32
+}
+pub fn DesktopClock::equal(Self, Self) -> Bool
+pub fn DesktopClock::new(Int32, Int32, Int32, Int32, Int32, Int32, second? : Int32) -> Self
+pub fn DesktopClock::not_equal(Self, Self) -> Bool
+pub fn DesktopClock::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
+pub(all) struct DesktopIconPlacement {
+  name : String
+  offset_x : Double
+  offset_y : Double
+}
+pub fn DesktopIconPlacement::equal(Self, Self) -> Bool
+pub fn DesktopIconPlacement::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
+pub fn DesktopIconPlacement::not_equal(Self, Self) -> Bool
+pub fn DesktopIconPlacement::to_json(Self) -> @json.Json
+pub fn DesktopIconPlacement::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub(all) enum DesktopMenu {
+  SystemMenu
+  AppMenu
+  FileMenu
+  EditMenu
+  ViewMenu
+  GoMenu
+  WindowMenu
+  HelpMenu
+}
+pub fn DesktopMenu::equal(Self, Self) -> Bool
+pub fn DesktopMenu::not_equal(Self, Self) -> Bool
+pub fn DesktopMenu::to_repr(Self) -> @debug.Repr
+
+pub(all) struct DesktopModel {
+  wallpaper_source : String
+  phase : SessionPhase
+  windows : Array[WindowRecord]
+  next_window_serial : Int32
+  next_z_order : Int32
+  overlay : DesktopOverlay
+  appearance : AppearanceMode
+  dark_mode : Bool
+  clock : DesktopClock
+  finder_location : FinderLocation
+  finder_history : Array[FinderLocation]
+  finder_history_index : Int32
+  finder_view_mode : FinderViewMode
+  finder_query : String
+  selected_file : String
+  launcher_query : String
+  launcher_tab : LauncherTab
+  spotlight_query : String
+  browser_query : String
+  browser_page : BrowserPage
+  browser_tab_titles : Array[String]
+  browser_active_tab : Int32
+  wifi_enabled : Bool
+  bluetooth_enabled : Bool
+  low_power_mode : Bool
+  brightness : Double
+  volume : Double
+  notifications_read : Bool
+  first_task_done : Bool
+  second_task_done : Bool
+  third_task_done : Bool
+  imported_files : Array[String]
+  icon_placements : Array[DesktopIconPlacement]
+  notes : Array[String]
+  active_note : Int32
+  terminal_lines : Array[String]
+  terminal_input : String
+  boot_ticks : Int32
+  login_password : String
+  language : AppLanguage
+  pending_service : DesktopService?
+  last_diagnostic : String
+  settings_loaded : Bool
+}
+pub fn DesktopModel::active_app_label(Self) -> String
+pub fn DesktopModel::active_note_body(Self) -> String
+pub fn DesktopModel::close_window(Self, WindowId) -> Self
+pub fn DesktopModel::focused_id(Self) -> WindowId?
+pub fn DesktopModel::focused_window(Self) -> WindowRecord?
+pub fn DesktopModel::has_visible_window(Self, AppKind) -> Bool
+pub fn DesktopModel::minimize_window(Self, WindowId) -> Self
+pub fn DesktopModel::move_icon_by(Self, String, Double, Double) -> Self
+pub fn DesktopModel::new(wallpaper_source? : String, clock? : DesktopClock) -> Self
+pub fn DesktopModel::note_title(Self, Int32) -> String
+pub fn DesktopModel::open_or_focus(Self, AppKind) -> Self
+pub fn DesktopModel::persisted_snapshot(Self) -> DesktopSnapshot
+pub fn DesktopModel::remaining_tasks(Self) -> Int32
+pub fn DesktopModel::resize_window(Self, WindowId, Double, Double) -> Self
+pub fn DesktopModel::restore_snapshot(Self, DesktopSnapshot) -> Self
+pub fn DesktopModel::task_done(Self, DesktopTask) -> Bool
+pub fn DesktopModel::toggle_zoom_window(Self, WindowId) -> Self
+pub fn DesktopModel::update(Self, Msg) -> Self
+pub fn DesktopModel::visible_windows(Self) -> Array[WindowRecord]
+pub fn DesktopModel::window_with_id(Self, WindowId) -> WindowRecord?
+
+#derive(Eq, @debug.Debug)
+pub(all) enum DesktopOverlay {
+  OverlayNone
+  MenuBarMenu(DesktopMenu)
+  Launcher
+  Spotlight
+  ControlCenter
+  NotificationCenter
+  AboutThisMac
+  SystemSettings
+  AppStore
+}
+pub fn DesktopOverlay::equal(Self, Self) -> Bool
+pub fn DesktopOverlay::not_equal(Self, Self) -> Bool
+pub fn DesktopOverlay::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub(all) enum DesktopService {
+  SystemAppearanceService
+  FileImportService
+  UrlOpenService
+}
+pub fn DesktopService::equal(Self, Self) -> Bool
+pub fn DesktopService::not_equal(Self, Self) -> Bool
+pub fn DesktopService::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
+pub(all) struct DesktopSnapshot {
+  schema_version : Int32
+  dark_mode : Bool
+  wallpaper_source : String
+  volume : Double
+  brightness : Double
+  wifi_enabled : Bool
+  bluetooth_enabled : Bool
+  low_power_mode : Bool
+  windows : Array[WindowRecord]
+  recent_files : Array[String]
+  notes : Array[String]
+  language : String
+  icon_placements : Array[DesktopIconPlacement]
+}
+pub fn DesktopSnapshot::equal(Self, Self) -> Bool
+pub fn DesktopSnapshot::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
+pub fn DesktopSnapshot::not_equal(Self, Self) -> Bool
+pub fn DesktopSnapshot::to_json(Self) -> @json.Json
+pub fn DesktopSnapshot::to_repr(Self) -> @debug.Repr
+
+#derive(@json.FromJson)
+type DesktopSnapshotV1
+pub fn DesktopSnapshotV1::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
+
+#derive(@json.FromJson)
+type DesktopSnapshotV2
+pub fn DesktopSnapshotV2::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
+
+#derive(@json.FromJson)
+type DesktopSnapshotV3
+pub fn DesktopSnapshotV3::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
+
+#derive(Eq, @debug.Debug)
+pub(all) enum DesktopTask {
+  ReviewDesktop
+  ReplyToMaya
+  PlanTahoePhotos
+}
+pub fn DesktopTask::equal(Self, Self) -> Bool
+pub fn DesktopTask::not_equal(Self, Self) -> Bool
+pub fn DesktopTask::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub(all) enum FinderLocation {
+  Documents
+  Applications
+  Downloads
+}
+pub fn FinderLocation::equal(Self, Self) -> Bool
+pub fn FinderLocation::not_equal(Self, Self) -> Bool
+pub fn FinderLocation::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub(all) enum FinderViewMode {
+  IconView
+  ListView
+}
+pub fn FinderViewMode::equal(Self, Self) -> Bool
+pub fn FinderViewMode::not_equal(Self, Self) -> Bool
+pub fn FinderViewMode::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub(all) enum LauncherTab {
+  Apps
+  Actions
+}
+pub fn LauncherTab::equal(Self, Self) -> Bool
+pub fn LauncherTab::not_equal(Self, Self) -> Bool
+pub fn LauncherTab::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub(all) enum MenuCommand {
+  ToggleAppearance
+  ShowAboutThisMac
+  ShowSystemSettings
+  ShowAppStore
+  LockSession
+  OpenFinderWindow
+  OpenSafariWindow
+  BringFinderForward
+  BringSafariForward
+  OpenDocuments
+  OpenDownloads
+  OpenLauncher
+  OpenNotificationCenter
+  ShowFinderIconView
+  ShowFinderListView
+  CloseFocusedWindow
+  MinimizeFocusedWindow
+  ZoomFocusedWindow
+  ResetDesktopSettingsCommand
+  LogOutSession
+  ToggleLanguageCommand
+}
+pub fn MenuCommand::equal(Self, Self) -> Bool
+pub fn MenuCommand::not_equal(Self, Self) -> Bool
+pub fn MenuCommand::to_repr(Self) -> @debug.Repr
+
+pub(all) enum Msg {
+  AdvanceBoot
+  ShowLogin
+  SubmitLogin(String)
+  LoginPasswordChanged(String)
+  SetLanguage(AppLanguage)
+  LockDesktop
+  OpenFinder
+  OpenSafari
+  CloseWindow
+  MinimizeWindow
+  ToggleMaximize
+  MoveWindowBy(Double, Double)
+  FocusWindow(WindowId)
+  CloseWindowAt(WindowId)
+  MinimizeWindowAt(WindowId)
+  ToggleZoomAt(WindowId)
+  ResizeWindowBy(WindowId, Double, Double)
+  MoveDesktopIcon(String, Double, Double)
+  LoadDesktopSettings
+  DesktopSettingsLoaded(@services.ServiceTaskResult[String?])
+  DesktopSettingsSaved(@services.ServiceTaskResult[Unit])
+  ResetDesktopSettings
+  DesktopSettingsResetCompleted(@services.ServiceTaskResult[Unit])
+  LaunchApp(AppKind)
+  AddNote
+  SelectNote(Int32)
+  DeleteNote(Int32)
+  NoteBodyChanged(String)
+  TerminalInputChanged(String)
+  RunTerminalCommand
+  ClearTerminal
+  ToggleMenu(DesktopMenu)
+  RunMenuCommand(MenuCommand)
+  ToggleLauncher
+  ToggleControlCenter
+  ToggleNotificationCenter
+  DismissOverlay
+  SelectFinderLocation(FinderLocation)
+  GoFinderBack
+  GoFinderForward
+  SelectFinderView(FinderViewMode)
+  FinderQueryChanged(String)
+  SelectFinderItem(String)
+  LauncherQueryChanged(String)
+  LauncherTabSelected(LauncherTab)
+  SpotlightQueryChanged(String)
+  ToggleSpotlight
+  BrowserQueryChanged(String)
+  SubmitBrowserQuery
+  ShowBrowserStartPage
+  NewBrowserTab
+  SelectBrowserTab(Int32)
+  CloseBrowserTab(Int32)
+  OpenFavorite(String)
+  ToggleDarkMode
+  UseSystemAppearance
+  RequestFileImport
+  SystemAppearanceCompleted(@services.ServiceTaskResult[@core.ColorScheme])
+  FileImportCompleted(@services.ServiceTaskResult[Array[String]])
+  UrlOpenCompleted(@services.ServiceTaskResult[Unit])
+  ClockUpdated(DesktopClock)
+  WifiChanged(Bool)
+  BluetoothChanged(Bool)
+  LowPowerModeChanged(Bool)
+  BrightnessChanged(Double)
+  VolumeChanged(Double)
+  MarkNotificationsRead
+  CompleteTask(DesktopTask)
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum SessionPhase {
+  Boot
+  Locked
+  Login
+  Unlocked
+}
+pub fn SessionPhase::equal(Self, Self) -> Bool
+pub fn SessionPhase::not_equal(Self, Self) -> Bool
+pub fn SessionPhase::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
+pub(all) struct WindowBounds {
+  offset_x : Double
+  offset_y : Double
+  width : Double
+  height : Double
+}
+pub fn WindowBounds::equal(Self, Self) -> Bool
+pub fn WindowBounds::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
+pub fn WindowBounds::not_equal(Self, Self) -> Bool
+pub fn WindowBounds::to_json(Self) -> @json.Json
+pub fn WindowBounds::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
+pub(all) struct WindowId {
+  app : AppKind
+  serial : Int32
+}
+pub fn WindowId::equal(Self, Self) -> Bool
+pub fn WindowId::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
+pub fn WindowId::not_equal(Self, Self) -> Bool
+pub fn WindowId::to_json(Self) -> @json.Json
+pub fn WindowId::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
+pub(all) struct WindowRecord {
+  id : WindowId
+  state : WindowState
+  bounds : WindowBounds
+  z_order : Int32
+}
+pub fn WindowRecord::equal(Self, Self) -> Bool
+pub fn WindowRecord::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
+pub fn WindowRecord::not_equal(Self, Self) -> Bool
+pub fn WindowRecord::to_json(Self) -> @json.Json
+pub fn WindowRecord::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.FromJson, @json.ToJson)
+pub(all) enum WindowState {
+  NormalWindow
+  MinimizedWindow
+  MaximizedWindow
+}
+pub fn WindowState::equal(Self, Self) -> Bool
+pub fn WindowState::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
+pub fn WindowState::not_equal(Self, Self) -> Bool
+pub fn WindowState::to_json(Self) -> @json.Json
+pub fn WindowState::to_repr(Self) -> @debug.Repr
+
+// Type aliases
+
+// Traits

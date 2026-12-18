@@ -1,0 +1,5 @@
+{
+  "schemaVersion": 1,
+  "description": "Dead-UI gate catalog: TEA Msg enums whose variants must each have a construction site outside the declaration file. Waivers carry a reason and ratchet down. See tools/moui/validate_dead_messages.",
+  "enums": []
+}

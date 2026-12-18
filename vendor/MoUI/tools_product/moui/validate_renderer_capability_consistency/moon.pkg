@@ -1,0 +1,13 @@
+import {
+  "moonbitlang/core/env",
+  "moonbitlang/x/sys",
+  "wzzc-dev/moui_tools" @tools,
+  "wzzc-dev/moui/render",
+  "wzzc-dev/moui_skia_renderer" @render_skia,
+  "wzzc-dev/moui_metal_renderer" @render_metal,
+  "wzzc-dev/moui_wgpu_renderer" @render_wgpu,
+}
+
+supported_targets = "+native"
+
+pkgtype(kind: "executable")

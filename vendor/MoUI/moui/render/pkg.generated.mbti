@@ -1,0 +1,679 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "wzzc-dev/moui/render"
+
+import {
+  "moonbitlang/core/debug",
+  "moonbitlang/core/json",
+  "wzzc-dev/moui/core",
+  "wzzc-dev/moui/core/diagnostics",
+}
+
+// Values
+pub fn collect_rect_batches(Array[@core.DrawCommand]) -> Array[RectBatch]
+
+pub fn first_clear_color(Array[@core.DrawCommand]) -> @core.Color
+
+pub fn grow_capacity(UInt64) -> UInt64
+
+pub fn rect_batches_to_vertices(Array[RectBatch], @core.Size) -> Array[RectVertex]
+
+pub fn rect_vertices_to_bytes(Array[RectVertex]) -> Bytes
+
+pub fn render_present_completion_is_presented(RenderPresentCompletion) -> Bool
+
+pub fn render_present_completions_have_presented(Array[RenderPresentCompletion]) -> Bool
+
+pub fn render_present_completions_have_terminal(Array[RenderPresentCompletion]) -> Bool
+
+pub fn size_dim_to_uint(Double) -> UInt32
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub struct FrameToken {
+  // private fields
+}
+pub fn FrameToken::equal(Self, Self) -> Bool
+pub fn FrameToken::new(surface_generation~ : Int32, sequence~ : Int32) -> Self
+pub fn FrameToken::not_equal(Self, Self) -> Bool
+pub fn FrameToken::sequence(Self) -> Int32
+pub fn FrameToken::surface_generation(Self) -> Int32
+pub fn FrameToken::to_json(Self) -> @json.Json
+pub fn FrameToken::to_repr(Self) -> @debug.Repr
+
+pub struct HostImageSource {
+  read_fn : (String) -> Bytes?
+}
+pub fn HostImageSource::new(read~ : (String) -> Bytes?) -> Self
+pub fn HostImageSource::read(Self, String) -> Bytes?
+pub fn HostImageSource::unavailable() -> Self
+
+pub struct HostSurface {
+  capability : &HostSurfaceCapability
+}
+pub fn HostSurface::cpu_present(Self) -> PresentTarget?
+pub fn HostSurface::from_capability(&HostSurfaceCapability) -> Self
+pub fn HostSurface::image_source(Self) -> HostImageSource?
+pub fn HostSurface::metrics(Self) -> @core.SurfaceMetrics
+pub fn HostSurface::native_surface(Self) -> NativeSurface?
+pub fn HostSurface::new(surface_id? : String, metrics~ : @core.SurfaceMetrics, cpu_present? : PresentTarget?, native_surface? : NativeSurface?, image_source? : HostImageSource?) -> Self
+pub fn HostSurface::surface_id(Self) -> String
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct ImageResourceLoadCompletion {
+  source : String
+  status : ImageResourceLoadCompletionStatus
+  width : Int32
+  height : Int32
+  diagnostic : String
+  background_io : Bool
+  decoded_pixels : Bytes
+  decoded_row_bytes : Int32
+  background_decode : Bool
+}
+pub fn ImageResourceLoadCompletion::equal(Self, Self) -> Bool
+pub fn ImageResourceLoadCompletion::failed(String, diagnostic~ : String, background_io? : Bool) -> Self
+pub fn ImageResourceLoadCompletion::has_decoded_rgba_payload(Self) -> Bool
+pub fn ImageResourceLoadCompletion::not_equal(Self, Self) -> Bool
+pub fn ImageResourceLoadCompletion::ready(String, width~ : Int32, height~ : Int32, background_io? : Bool) -> Self
+pub fn ImageResourceLoadCompletion::ready_decoded_rgba(String, width~ : Int32, height~ : Int32, row_bytes~ : Int32, Bytes, background_io? : Bool, background_decode? : Bool) -> Self
+pub fn ImageResourceLoadCompletion::to_json(Self) -> @json.Json
+pub fn ImageResourceLoadCompletion::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum ImageResourceLoadCompletionStatus {
+  ImageLoadReady
+  ImageLoadFailed
+}
+pub fn ImageResourceLoadCompletionStatus::equal(Self, Self) -> Bool
+pub fn ImageResourceLoadCompletionStatus::not_equal(Self, Self) -> Bool
+pub fn ImageResourceLoadCompletionStatus::to_json(Self) -> @json.Json
+pub fn ImageResourceLoadCompletionStatus::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct ImageResourceRecord {
+  source : String
+  status : ImageResourceStatus
+  width : Int32
+  height : Int32
+  diagnostic : String
+}
+pub fn ImageResourceRecord::disposed(String) -> Self
+pub fn ImageResourceRecord::equal(Self, Self) -> Bool
+pub fn ImageResourceRecord::failed(String, diagnostic~ : String) -> Self
+pub fn ImageResourceRecord::loading(String) -> Self
+pub fn ImageResourceRecord::not_equal(Self, Self) -> Bool
+pub fn ImageResourceRecord::ready(String, width~ : Int32, height~ : Int32) -> Self
+pub fn ImageResourceRecord::to_json(Self) -> @json.Json
+pub fn ImageResourceRecord::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum ImageResourceStatus {
+  ImageLoading
+  ImageReady
+  ImageFailed
+  ImageDisposed
+}
+pub fn ImageResourceStatus::equal(Self, Self) -> Bool
+pub fn ImageResourceStatus::not_equal(Self, Self) -> Bool
+pub fn ImageResourceStatus::to_json(Self) -> @json.Json
+pub fn ImageResourceStatus::to_repr(Self) -> @debug.Repr
+
+pub struct NativeSurface {
+  capability : &NativeSurfaceCapability
+}
+pub fn NativeSurface::acquire(Self, @core.SurfaceMetrics) -> UInt64?
+pub fn NativeSurface::display_handle(Self) -> UInt64?
+pub fn NativeSurface::dispose(Self) -> Unit
+pub fn NativeSurface::new(surface_handle~ : UInt64, display_handle? : UInt64?, acquire? : (@core.SurfaceMetrics) -> UInt64?, present? : (UInt64) -> Bool, resize? : (@core.SurfaceMetrics) -> Unit, dispose? : () -> Unit) -> Self?
+pub fn NativeSurface::present(Self, UInt64) -> Bool
+pub fn NativeSurface::resize(Self, @core.SurfaceMetrics) -> Unit
+pub fn NativeSurface::surface_handle(Self) -> UInt64
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum PartialPresentCapability {
+  Unsupported(String)
+  DamagedRects
+}
+pub fn PartialPresentCapability::equal(Self, Self) -> Bool
+pub fn PartialPresentCapability::not_equal(Self, Self) -> Bool
+pub fn PartialPresentCapability::resolve_frame(Self, @core.DamageRegion, initialized~ : Bool, size_changed~ : Bool, scope_fallback? : String?, retained_pixels~ : Bool) -> PartialPresentFrameDecision
+pub fn PartialPresentCapability::to_json(Self) -> @json.Json
+pub fn PartialPresentCapability::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum PartialPresentFrameDecision {
+  PresentDamagedRects
+  PresentFull(String)
+}
+pub fn PartialPresentFrameDecision::equal(Self, Self) -> Bool
+pub fn PartialPresentFrameDecision::not_equal(Self, Self) -> Bool
+pub fn PartialPresentFrameDecision::to_json(Self) -> @json.Json
+pub fn PartialPresentFrameDecision::to_repr(Self) -> @debug.Repr
+
+pub(all) struct PixelFrame {
+  width : Int32
+  height : Int32
+  row_bytes : Int32
+  scale_factor : Double
+  pixels : Bytes
+}
+pub fn PixelFrame::height(Self) -> Int32
+pub fn PixelFrame::new(width~ : Int32, height~ : Int32, row_bytes~ : Int32, scale_factor~ : Double, pixels~ : Bytes) -> Self
+pub fn PixelFrame::pixels(Self) -> Bytes
+pub fn PixelFrame::row_bytes(Self) -> Int32
+pub fn PixelFrame::scale_factor(Self) -> Double
+pub fn PixelFrame::width(Self) -> Int32
+
+pub struct PresentTarget {
+  description : String
+  present_fn : (PixelFrame) -> Bool
+}
+pub fn PresentTarget::description(Self) -> String
+pub fn PresentTarget::new(description~ : String, present~ : (PixelFrame) -> Bool) -> Self
+pub fn PresentTarget::present(Self, PixelFrame) -> Bool
+
+pub(all) enum RecoveryResult {
+  RecoverySucceeded
+  RecoveryFailed(String)
+  FallbackToCpu
+}
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub struct RectBatch {
+  // private fields
+}
+pub fn RectBatch::color(Self) -> @core.Color
+pub fn RectBatch::equal(Self, Self) -> Bool
+pub fn RectBatch::new(rect~ : @core.Rect, color~ : @core.Color) -> Self
+pub fn RectBatch::not_equal(Self, Self) -> Bool
+pub fn RectBatch::rect(Self) -> @core.Rect
+pub fn RectBatch::to_json(Self) -> @json.Json
+pub fn RectBatch::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub struct RectVertex {
+  // private fields
+}
+pub fn RectVertex::a(Self) -> Double
+pub fn RectVertex::b(Self) -> Double
+pub fn RectVertex::equal(Self, Self) -> Bool
+pub fn RectVertex::g(Self) -> Double
+pub fn RectVertex::not_equal(Self, Self) -> Bool
+pub fn RectVertex::r(Self) -> Double
+pub fn RectVertex::to_json(Self) -> @json.Json
+pub fn RectVertex::to_repr(Self) -> @debug.Repr
+pub fn RectVertex::x(Self) -> Double
+pub fn RectVertex::y(Self) -> Double
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct RenderFrameInput {
+  metrics : @core.SurfaceMetrics
+  commands : Array[@core.DrawCommand]
+  damage : @core.DamageRegion
+  clear_color : @core.Color?
+}
+pub fn RenderFrameInput::equal(Self, Self) -> Bool
+pub fn RenderFrameInput::new(metrics~ : @core.SurfaceMetrics, commands~ : Array[@core.DrawCommand], damage? : @core.DamageRegion, clear_color? : @core.Color?) -> Self
+pub fn RenderFrameInput::not_equal(Self, Self) -> Bool
+pub fn RenderFrameInput::to_json(Self) -> @json.Json
+pub fn RenderFrameInput::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct RenderFrameResult {
+  presented : Bool
+  queued : Bool
+  cache_hit_count : Int32
+  cache_miss_count : Int32
+  cache_update_count : Int32
+  cache_evict_count : Int32
+  diagnostics : Array[@diagnostics.DiagnosticEvent]
+}
+pub fn RenderFrameResult::equal(Self, Self) -> Bool
+pub fn RenderFrameResult::new(presented? : Bool, queued? : Bool, cache_hit_count? : Int32, cache_miss_count? : Int32, cache_update_count? : Int32, cache_evict_count? : Int32, diagnostics? : Array[@diagnostics.DiagnosticEvent]) -> Self
+pub fn RenderFrameResult::not_equal(Self, Self) -> Bool
+pub fn RenderFrameResult::to_json(Self) -> @json.Json
+pub fn RenderFrameResult::to_repr(Self) -> @debug.Repr
+
+pub struct RenderFrameSubmission {
+  // private fields
+}
+pub fn RenderFrameSubmission::frame(Self) -> @core.DrawFrame
+pub fn RenderFrameSubmission::new(token~ : FrameToken, frame~ : @core.DrawFrame) -> Self
+pub fn RenderFrameSubmission::token(Self) -> FrameToken
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct RenderPresentCompletion {
+  token : FrameToken
+  submitted_at_ms : Double
+  completed_at_ms : Double
+  presented_at_ms : Double
+  status : RenderPresentStatus
+  gpu_context_generation : Int32
+}
+pub fn RenderPresentCompletion::completed_at_ms(Self) -> Double
+pub fn RenderPresentCompletion::equal(Self, Self) -> Bool
+pub fn RenderPresentCompletion::gpu_context_generation(Self) -> Int32
+pub fn RenderPresentCompletion::new(token~ : FrameToken, submitted_at_ms~ : Double, completed_at_ms~ : Double, presented_at_ms~ : Double, status~ : RenderPresentStatus, gpu_context_generation~ : Int32) -> Self
+pub fn RenderPresentCompletion::not_equal(Self, Self) -> Bool
+pub fn RenderPresentCompletion::presented_at_ms(Self) -> Double
+pub fn RenderPresentCompletion::status(Self) -> RenderPresentStatus
+pub fn RenderPresentCompletion::submitted_at_ms(Self) -> Double
+pub fn RenderPresentCompletion::to_json(Self) -> @json.Json
+pub fn RenderPresentCompletion::to_repr(Self) -> @debug.Repr
+pub fn RenderPresentCompletion::token(Self) -> FrameToken
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum RenderPresentStatus {
+  Recorded
+  Presented
+  Dropped
+  FallbackToRaster
+}
+pub fn RenderPresentStatus::equal(Self, Self) -> Bool
+pub fn RenderPresentStatus::not_equal(Self, Self) -> Bool
+pub fn RenderPresentStatus::to_json(Self) -> @json.Json
+pub fn RenderPresentStatus::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct RenderWindowId {
+  value : Int32
+}
+pub fn RenderWindowId::equal(Self, Self) -> Bool
+pub fn RenderWindowId::new(Int32) -> Self
+pub fn RenderWindowId::not_equal(Self, Self) -> Bool
+pub fn RenderWindowId::to_json(Self) -> @json.Json
+pub fn RenderWindowId::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct RendererBackendFeatureCapability {
+  provider_id : String
+  feature : RendererFeature
+  backend : RendererBackendKind
+  status : RendererFeatureStatus
+  note : String
+}
+pub fn RendererBackendFeatureCapability::equal(Self, Self) -> Bool
+pub fn RendererBackendFeatureCapability::new(provider_id~ : String, feature~ : RendererFeature, backend~ : RendererBackendKind, status~ : RendererFeatureStatus, note? : String) -> Self
+pub fn RendererBackendFeatureCapability::not_equal(Self, Self) -> Bool
+pub fn RendererBackendFeatureCapability::to_json(Self) -> @json.Json
+pub fn RendererBackendFeatureCapability::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct RendererBackendInfo {
+  backend : RendererBackendKind
+  status : RendererCapabilityStatus
+  can_render : Bool
+  can_resize : Bool
+  owns_surface : Bool
+  description : String
+}
+pub fn RendererBackendInfo::equal(Self, Self) -> Bool
+pub fn RendererBackendInfo::new(backend~ : RendererBackendKind, status~ : RendererCapabilityStatus, can_render~ : Bool, can_resize~ : Bool, owns_surface~ : Bool, description? : String) -> Self
+pub fn RendererBackendInfo::not_equal(Self, Self) -> Bool
+pub fn RendererBackendInfo::to_json(Self) -> @json.Json
+pub fn RendererBackendInfo::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum RendererBackendKind {
+  NativeWgpu
+  WebGpuWasm
+  SkiaRasterNative
+  SkiaGpuNative
+  SunRasterNative
+  Canvas2DWasm
+  TerminalAnsiNative
+  NativeDirectGpu
+}
+pub fn RendererBackendKind::equal(Self, Self) -> Bool
+pub fn RendererBackendKind::family(Self) -> RendererFamily
+pub fn RendererBackendKind::label(Self) -> String
+pub fn RendererBackendKind::not_equal(Self, Self) -> Bool
+pub fn RendererBackendKind::short_label(Self) -> String
+pub fn RendererBackendKind::to_json(Self) -> @json.Json
+pub fn RendererBackendKind::to_repr(Self) -> @debug.Repr
+
+pub(all) enum RendererBindResult {
+  Bound(RendererSession)
+  Rejected(String)
+}
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum RendererCapabilityStatus {
+  Supported
+  Unavailable
+}
+pub fn RendererCapabilityStatus::equal(Self, Self) -> Bool
+pub fn RendererCapabilityStatus::not_equal(Self, Self) -> Bool
+pub fn RendererCapabilityStatus::to_json(Self) -> @json.Json
+pub fn RendererCapabilityStatus::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub struct RendererCommandFallback {
+  // private fields
+}
+pub fn RendererCommandFallback::command(Self) -> String
+pub fn RendererCommandFallback::equal(Self, Self) -> Bool
+pub fn RendererCommandFallback::feature(Self) -> RendererFeature
+pub fn RendererCommandFallback::index(Self) -> Int32
+pub fn RendererCommandFallback::kind(Self) -> RendererCommandFallbackKind
+pub fn RendererCommandFallback::new(index~ : Int32, feature~ : RendererFeature, command~ : String, kind? : RendererCommandFallbackKind, reason~ : String) -> Self
+pub fn RendererCommandFallback::not_equal(Self, Self) -> Bool
+pub fn RendererCommandFallback::reason(Self) -> String
+pub fn RendererCommandFallback::to_json(Self) -> @json.Json
+pub fn RendererCommandFallback::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum RendererCommandFallbackKind {
+  PlannedFallback
+  UnbalancedPop
+  UnclosedScope
+}
+pub fn RendererCommandFallbackKind::equal(Self, Self) -> Bool
+pub fn RendererCommandFallbackKind::not_equal(Self, Self) -> Bool
+pub fn RendererCommandFallbackKind::to_json(Self) -> @json.Json
+pub fn RendererCommandFallbackKind::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub struct RendererCommandPlan {
+  // private fields
+}
+pub fn RendererCommandPlan::equal(Self, Self) -> Bool
+pub fn RendererCommandPlan::fallback_count(Self) -> Int32
+pub fn RendererCommandPlan::fallbacks(Self) -> Array[RendererCommandFallback]
+pub fn RendererCommandPlan::final_filter_depth(Self) -> Int32
+pub fn RendererCommandPlan::final_layer_depth(Self) -> Int32
+pub fn RendererCommandPlan::new(total_commands~ : Int32, fallback_count~ : Int32, final_layer_depth~ : Int32, final_filter_depth~ : Int32, fallbacks~ : Array[RendererCommandFallback]) -> Self
+pub fn RendererCommandPlan::not_equal(Self, Self) -> Bool
+pub fn RendererCommandPlan::to_json(Self) -> @json.Json
+pub fn RendererCommandPlan::to_repr(Self) -> @debug.Repr
+pub fn RendererCommandPlan::total_commands(Self) -> Int32
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum RendererControlMessage {
+  Resize(@core.Size)
+  Detach
+  ContextLoss(String)
+  Shutdown
+}
+pub fn RendererControlMessage::equal(Self, Self) -> Bool
+pub fn RendererControlMessage::not_equal(Self, Self) -> Bool
+pub fn RendererControlMessage::to_json(Self) -> @json.Json
+pub fn RendererControlMessage::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct RendererDescriptor {
+  backend : RendererBackendKind
+  family : RendererFamily
+  presentation : RendererPresentationModel
+  supported_targets : Array[RendererTarget]
+  capabilities : Array[RendererBackendFeatureCapability]
+  description : String
+}
+pub fn RendererDescriptor::equal(Self, Self) -> Bool
+pub fn RendererDescriptor::new(backend~ : RendererBackendKind, family~ : RendererFamily, presentation~ : RendererPresentationModel, supported_targets~ : Array[RendererTarget], capabilities~ : Array[RendererBackendFeatureCapability], description? : String) -> Self
+pub fn RendererDescriptor::not_equal(Self, Self) -> Bool
+pub fn RendererDescriptor::to_json(Self) -> @json.Json
+pub fn RendererDescriptor::to_repr(Self) -> @debug.Repr
+
+pub(all) enum RendererEvent {
+  PresentCompleted(RenderPresentCompletion)
+  ImageLoadRequested(RendererImageLoadRequest)
+}
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum RendererFamily {
+  Wgpu
+  WebGpu
+  Skia
+  Sun
+  Canvas2D
+  Terminal
+  DirectGpu
+}
+pub fn RendererFamily::equal(Self, Self) -> Bool
+pub fn RendererFamily::label(Self) -> String
+pub fn RendererFamily::not_equal(Self, Self) -> Bool
+pub fn RendererFamily::to_json(Self) -> @json.Json
+pub fn RendererFamily::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum RendererFeature {
+  Rect
+  RoundedRect
+  Gradient
+  Shadow
+  Text
+  Image
+  Clip
+  Transform
+  Opacity
+  LayerCompositing
+  BlendMode
+  FilterEffect
+  PathVector
+  ShaderEffect
+  TextShaping
+  EmojiText
+  AsyncImage
+}
+pub fn RendererFeature::equal(Self, Self) -> Bool
+pub fn RendererFeature::label(Self) -> String
+pub fn RendererFeature::not_equal(Self, Self) -> Bool
+pub fn RendererFeature::to_json(Self) -> @json.Json
+pub fn RendererFeature::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct RendererFeatureCapability {
+  feature : RendererFeature
+  providers : Array[RendererBackendFeatureCapability]
+}
+pub fn RendererFeatureCapability::equal(Self, Self) -> Bool
+pub fn RendererFeatureCapability::needs_follow_up(Self) -> Bool
+pub fn RendererFeatureCapability::new(feature~ : RendererFeature, providers~ : Array[RendererBackendFeatureCapability]) -> Self
+pub fn RendererFeatureCapability::not_equal(Self, Self) -> Bool
+pub fn RendererFeatureCapability::note_for_provider(Self, String) -> String
+pub fn RendererFeatureCapability::provider_capability(Self, String) -> RendererBackendFeatureCapability?
+pub fn RendererFeatureCapability::status_for_provider(Self, String) -> RendererFeatureStatus
+pub fn RendererFeatureCapability::to_json(Self) -> @json.Json
+pub fn RendererFeatureCapability::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum RendererFeatureStatus {
+  Supported
+  Partial
+  Gap
+  HostForwarded
+  Unavailable
+}
+pub fn RendererFeatureStatus::equal(Self, Self) -> Bool
+pub fn RendererFeatureStatus::label(Self) -> String
+pub fn RendererFeatureStatus::needs_follow_up(Self) -> Bool
+pub fn RendererFeatureStatus::not_equal(Self, Self) -> Bool
+pub fn RendererFeatureStatus::to_json(Self) -> @json.Json
+pub fn RendererFeatureStatus::to_repr(Self) -> @debug.Repr
+
+pub struct RendererGpuRecoveryCapability {
+  // private fields
+}
+pub fn RendererGpuRecoveryCapability::new(inject_context_loss? : () -> Unit, gpu_recovery_count? : () -> Int32, gpu_fallback_active? : () -> Bool) -> Self
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum RendererImageCompletionResult {
+  Applied(Bool)
+  Stale
+  Disposed
+}
+pub fn RendererImageCompletionResult::equal(Self, Self) -> Bool
+pub fn RendererImageCompletionResult::not_equal(Self, Self) -> Bool
+pub fn RendererImageCompletionResult::to_json(Self) -> @json.Json
+pub fn RendererImageCompletionResult::to_repr(Self) -> @debug.Repr
+
+pub struct RendererImageDecoder {
+  decode_fn : (String, Bytes?) -> ImageResourceLoadCompletion
+}
+pub fn RendererImageDecoder::decode(Self, String, Bytes?) -> ImageResourceLoadCompletion
+pub fn RendererImageDecoder::new(decode~ : (String, Bytes?) -> ImageResourceLoadCompletion) -> Self
+
+pub struct RendererImageDiagnostics {
+  // private fields
+}
+pub fn RendererImageDiagnostics::pending_request_count(Self) -> Int32
+pub fn RendererImageDiagnostics::records(Self) -> Array[ImageResourceRecord]
+
+pub struct RendererImageLoadCompletion {
+  // private fields
+}
+pub fn RendererImageLoadCompletion::new(token~ : RendererImageLoadToken, result~ : ImageResourceLoadCompletion) -> Self
+pub fn RendererImageLoadCompletion::result(Self) -> ImageResourceLoadCompletion
+pub fn RendererImageLoadCompletion::token(Self) -> RendererImageLoadToken
+
+pub struct RendererImageLoadRequest {
+  // private fields
+}
+pub fn RendererImageLoadRequest::load(Self) -> RendererImageLoadCompletion
+pub fn RendererImageLoadRequest::load_bytes(Self, Bytes) -> RendererImageLoadCompletion
+pub fn RendererImageLoadRequest::source(Self) -> String
+pub fn RendererImageLoadRequest::token(Self) -> RendererImageLoadToken
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub struct RendererImageLoadToken {
+  // private fields
+}
+pub fn RendererImageLoadToken::equal(Self, Self) -> Bool
+pub fn RendererImageLoadToken::not_equal(Self, Self) -> Bool
+pub fn RendererImageLoadToken::to_json(Self) -> @json.Json
+pub fn RendererImageLoadToken::to_repr(Self) -> @debug.Repr
+
+pub struct RendererPlatformViewCapability {
+  // private fields
+}
+pub fn RendererPlatformViewCapability::new(draw_platform_view_pixels? : (Bytes, Int32, Int32, Int32, Double, Double, Double, Double) -> Unit, set_platform_view_draw_fn? : ((() -> Unit)?) -> Unit) -> Self
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum RendererPresentationModel {
+  HostGpuSurface
+  WebCanvas
+  CpuPixelFrame
+  ExternalSurface
+}
+pub fn RendererPresentationModel::equal(Self, Self) -> Bool
+pub fn RendererPresentationModel::label(Self) -> String
+pub fn RendererPresentationModel::not_equal(Self, Self) -> Bool
+pub fn RendererPresentationModel::to_json(Self) -> @json.Json
+pub fn RendererPresentationModel::to_repr(Self) -> @debug.Repr
+
+pub(all) struct RendererProvider {
+  id : String
+  descriptor : RendererDescriptor
+  capabilities : () -> Array[RendererBackendFeatureCapability]
+  bind : (HostSurface) -> RendererBindResult
+}
+pub fn RendererProvider::bind_surface(Self, HostSurface) -> RendererBindResult
+pub fn RendererProvider::capability_report(Self) -> Array[RendererBackendFeatureCapability]
+pub fn RendererProvider::descriptor(Self) -> RendererDescriptor
+pub fn RendererProvider::id(Self) -> String
+pub fn RendererProvider::new(id~ : String, descriptor~ : RendererDescriptor, capabilities~ : () -> Array[RendererBackendFeatureCapability], bind~ : (HostSurface) -> RendererBindResult) -> Self
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum RendererSelection {
+  Default
+  Backend(RendererBackendKind)
+  Family(RendererFamily)
+}
+pub fn RendererSelection::equal(Self, Self) -> Bool
+pub fn RendererSelection::matches_backend(Self, RendererBackendKind) -> Bool
+pub fn RendererSelection::native_default() -> Self
+pub fn RendererSelection::not_equal(Self, Self) -> Bool
+pub fn RendererSelection::to_json(Self) -> @json.Json
+pub fn RendererSelection::to_repr(Self) -> @debug.Repr
+pub fn RendererSelection::web_default() -> Self
+
+pub struct RendererSession {
+  // private fields
+}
+pub fn RendererSession::apply_image_load_completion(Self, RendererImageLoadCompletion) -> RendererImageCompletionResult
+pub fn RendererSession::dispose(Self) -> Unit
+pub fn RendererSession::drain_events(Self) -> Array[RendererEvent]
+pub fn RendererSession::draw_platform_view_pixels(Self, Bytes, Int32, Int32, Int32, Double, Double, Double, Double) -> Unit
+pub fn RendererSession::gpu_fallback_active(Self) -> Bool
+pub fn RendererSession::gpu_recovery_count(Self) -> Int32
+pub fn RendererSession::image_diagnostics(Self) -> RendererImageDiagnostics
+pub fn RendererSession::inject_context_loss(Self) -> Unit
+pub fn RendererSession::new(resize~ : (@core.SurfaceMetrics) -> Unit, render_frame~ : (RenderFrameSubmission) -> RenderFrameResult, drain_events? : (() -> Array[RendererEvent])?, text_system~ : () -> @core.TextSystem, present_count? : () -> Int32, reset_caches? : (() -> Unit)?, recover? : (String) -> RecoveryResult, dispose? : () -> Unit, image_records? : () -> Array[ImageResourceRecord], image_records_generation? : (() -> Int64)?, apply_image_load_completion? : (ImageResourceLoadCompletion) -> Bool, image_source? : HostImageSource, image_decoder? : RendererImageDecoder?, native_surface? : NativeSurface?, platform_view? : RendererPlatformViewCapability, gpu_recovery? : RendererGpuRecoveryCapability, surface_damage? : SurfaceDamageCapability, partial_present? : PartialPresentCapability) -> Self
+pub fn RendererSession::partial_present_capability(Self) -> PartialPresentCapability
+pub fn RendererSession::present_count(Self) -> Int32
+pub fn RendererSession::recover(Self, String) -> RecoveryResult
+pub fn RendererSession::render_frame(Self, RenderFrameSubmission) -> RenderFrameResult
+pub fn RendererSession::reset_caches(Self) -> Bool
+pub fn RendererSession::resize(Self, @core.SurfaceMetrics) -> Unit
+pub fn RendererSession::set_platform_view_draw_fn(Self, (() -> Unit)?) -> Unit
+pub fn RendererSession::supports_partial_present(Self) -> Bool
+pub fn RendererSession::surface_damage_capability(Self) -> SurfaceDamageCapability
+pub fn RendererSession::text_system(Self) -> @core.TextSystem
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum RendererTarget {
+  Native
+  WasmGc
+  Web
+}
+pub fn RendererTarget::equal(Self, Self) -> Bool
+pub fn RendererTarget::not_equal(Self, Self) -> Bool
+pub fn RendererTarget::to_json(Self) -> @json.Json
+pub fn RendererTarget::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum SurfaceDamageCapability {
+  FullSurfaceOnly
+  SubRect
+}
+pub fn SurfaceDamageCapability::equal(Self, Self) -> Bool
+pub fn SurfaceDamageCapability::label(Self) -> String
+pub fn SurfaceDamageCapability::not_equal(Self, Self) -> Bool
+pub fn SurfaceDamageCapability::to_json(Self) -> @json.Json
+pub fn SurfaceDamageCapability::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct WgpuSurfaceContract {
+  source : WgpuSurfaceSourceKind
+  backend : RendererBackendKind
+  ready : Bool
+  description : String
+}
+pub fn WgpuSurfaceContract::equal(Self, Self) -> Bool
+pub fn WgpuSurfaceContract::new(source~ : WgpuSurfaceSourceKind, backend~ : RendererBackendKind, ready~ : Bool, description? : String) -> Self
+pub fn WgpuSurfaceContract::not_equal(Self, Self) -> Bool
+pub fn WgpuSurfaceContract::to_json(Self) -> @json.Json
+pub fn WgpuSurfaceContract::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum WgpuSurfaceSourceKind {
+  NativeHostSurface
+  WebCanvasSurface
+}
+pub fn WgpuSurfaceSourceKind::equal(Self, Self) -> Bool
+pub fn WgpuSurfaceSourceKind::not_equal(Self, Self) -> Bool
+pub fn WgpuSurfaceSourceKind::to_json(Self) -> @json.Json
+pub fn WgpuSurfaceSourceKind::to_repr(Self) -> @debug.Repr
+
+// Type aliases
+
+// Traits
+pub(open) trait HostSurfaceCapability {
+  fn surface_id(Self) -> String
+  fn metrics(Self) -> @core.SurfaceMetrics
+  fn cpu_present(Self) -> PresentTarget?
+  fn native_surface(Self) -> NativeSurface?
+  fn image_source(Self) -> HostImageSource?
+}
+
+pub(open) trait NativeSurfaceCapability {
+  fn surface_handle(Self) -> UInt64
+  fn display_handle(Self) -> UInt64?
+  fn acquire(Self, @core.SurfaceMetrics) -> UInt64?
+  fn present(Self, UInt64) -> Bool
+  fn resize(Self, @core.SurfaceMetrics) -> Unit
+  fn dispose(Self) -> Unit
+}

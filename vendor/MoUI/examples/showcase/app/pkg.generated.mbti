@@ -1,0 +1,163 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "examples/showcase/app"
+
+import {
+  "examples/showcase/app/components",
+  "examples/showcase/app/diagnostics",
+  "examples/showcase/app/patterns",
+  "examples/showcase/app/platform",
+  "moonbitlang/core/debug",
+  "moonbitlang/core/json",
+  "wzzc-dev/moui/core",
+  "wzzc-dev/moui/services",
+  "wzzc-dev/moui/views/navigation",
+  "wzzc-dev/moui/views/style",
+}
+
+// Values
+pub fn accessibility_probe_action_command() -> @core.ActionCommand
+
+pub fn accessibility_probe_menu() -> @services.ApplicationMenu
+
+pub fn accessibility_probe_menus() -> Array[@services.ApplicationMenu]
+
+pub fn global_catalog_groups() -> Array[CatalogGroup]
+
+pub fn global_catalog_items() -> Array[CatalogItem]
+
+pub fn program() -> @core.Program[ShowcaseModel, ShowcaseMsg]
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) struct CatalogGroup {
+  id : String
+  title : String
+}
+pub fn CatalogGroup::equal(Self, Self) -> Bool
+pub fn CatalogGroup::new(id~ : String, title~ : String) -> Self
+pub fn CatalogGroup::not_equal(Self, Self) -> Bool
+pub fn CatalogGroup::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub(all) struct CatalogItem {
+  workspace : String
+  id : String
+  group_id : String
+  title : String
+  summary : String
+  badge : String
+  tone : @style.BadgeTone
+}
+pub fn CatalogItem::equal(Self, Self) -> Bool
+pub fn CatalogItem::new(workspace~ : String, id~ : String, group_id~ : String, title~ : String, summary~ : String, badge? : String, tone? : @style.BadgeTone) -> Self
+pub fn CatalogItem::not_equal(Self, Self) -> Bool
+pub fn CatalogItem::route(Self) -> String
+pub fn CatalogItem::to_repr(Self) -> @debug.Repr
+
+pub struct ShowcaseApp {
+  unit : Unit
+}
+pub fn ShowcaseApp::new() -> Self
+pub fn ShowcaseApp::program(Self) -> @core.Program[ShowcaseModel, ShowcaseMsg]
+pub fn ShowcaseApp::program_with_environment(Self, diagnostics_input? : @diagnostics.ShowcaseDiagnosticsInput, environment? : @services.AppEnvironment, route? : String) -> @core.Program[ShowcaseModel, ShowcaseMsg]
+pub fn ShowcaseApp::program_with_initial_route(Self, String) -> @core.Program[ShowcaseModel, ShowcaseMsg]
+
+pub(all) struct ShowcaseModel {
+  workspace : Workspace
+  route_id : String
+  route_history : @navigation.RouteHistoryState
+  nav_query : String
+  mobile_showing_detail : Bool
+  detail_scroll_request : @core.ScrollRequest?
+  diagnostics_input : @diagnostics.ShowcaseDiagnosticsInput
+  components : @components.ComponentGalleryModel
+  patterns : @patterns.Model
+  platform : @platform.Model
+  diagnostics : @diagnostics.ShowcaseModel
+}
+pub fn ShowcaseModel::catalog_groups(Self) -> Array[CatalogGroup]
+pub fn ShowcaseModel::catalog_items(Self) -> Array[CatalogItem]
+pub fn ShowcaseModel::current_catalog_item(Self) -> CatalogItem?
+pub fn ShowcaseModel::current_route(Self) -> ShowcaseRoute
+pub fn ShowcaseModel::current_route_string(Self) -> String
+pub fn ShowcaseModel::filtered_catalog_items(Self) -> Array[CatalogItem]
+pub fn ShowcaseModel::new(diagnostics_input? : @diagnostics.ShowcaseDiagnosticsInput, route? : String) -> Self
+pub fn ShowcaseModel::program(Self) -> @core.Program[Self, ShowcaseMsg]
+pub fn ShowcaseModel::program_with_environment(Self, @services.AppEnvironment) -> @core.Program[Self, ShowcaseMsg]
+pub fn ShowcaseModel::program_with_route_host(Self, ShowcaseRouteHost, environment? : @services.AppEnvironment) -> @core.Program[Self, ShowcaseMsg]
+pub fn ShowcaseModel::subscriptions(Self, route_host? : ShowcaseRouteHost?, timer_source? : @services.TimerSource?) -> @core.Subscription[ShowcaseMsg]
+pub fn ShowcaseModel::update(Self, ShowcaseMsg) -> Self
+pub fn ShowcaseModel::update_with_effect(Self, ShowcaseMsg, route_host? : ShowcaseRouteHost?) -> (Self, @core.Effect[ShowcaseMsg])
+pub fn ShowcaseModel::view(Self, @core.ViewEnvironment) -> @core.View[ShowcaseMsg]
+pub fn ShowcaseModel::with_diagnostics_input(Self, @diagnostics.ShowcaseDiagnosticsInput) -> Self
+
+pub(all) enum ShowcaseMsg {
+  Navigate(String)
+  RouteBack
+  RouteForward
+  OpenRouteLink(String)
+  HostRouteChanged(@services.RouteEvent)
+  SelectWorkspace(Workspace)
+  NavQueryChanged(String)
+  ShowMobileCatalog
+  ComponentsMsg(@components.ComponentGalleryMsg)
+  PatternsMsg(@patterns.Msg)
+  PlatformMsg(@platform.Msg)
+  DiagnosticsMsg(@diagnostics.ShowcaseMsg)
+}
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct ShowcaseRoute {
+  workspace : Workspace
+  id : String
+}
+pub fn ShowcaseRoute::default() -> Self
+pub fn ShowcaseRoute::equal(Self, Self) -> Bool
+pub fn ShowcaseRoute::format(Self) -> String
+pub fn ShowcaseRoute::mobile_default() -> Self
+pub fn ShowcaseRoute::new(workspace~ : Workspace, id~ : String) -> Self
+pub fn ShowcaseRoute::not_equal(Self, Self) -> Bool
+pub fn ShowcaseRoute::parse(String) -> Self
+pub fn ShowcaseRoute::title(Self) -> String
+pub fn ShowcaseRoute::to_json(Self) -> @json.Json
+pub fn ShowcaseRoute::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum ShowcaseRouteHistoryCommand {
+  PushRoute(String)
+  ReplaceRoute(String)
+  BackRoute
+  ForwardRoute
+}
+pub fn ShowcaseRouteHistoryCommand::equal(Self, Self) -> Bool
+pub fn ShowcaseRouteHistoryCommand::not_equal(Self, Self) -> Bool
+pub fn ShowcaseRouteHistoryCommand::to_json(Self) -> @json.Json
+pub fn ShowcaseRouteHistoryCommand::to_repr(Self) -> @debug.Repr
+
+pub struct ShowcaseRouteHost {
+  route_source : @services.RouteSource
+  dispatch_command : (ShowcaseRouteHistoryCommand) -> Unit
+}
+pub fn ShowcaseRouteHost::new(route_source~ : @services.RouteSource, dispatch_command~ : (ShowcaseRouteHistoryCommand) -> Unit) -> Self
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum Workspace {
+  Components
+  Patterns
+  Platform
+  Diagnostics
+}
+pub fn Workspace::default_id(Self) -> String
+pub fn Workspace::equal(Self, Self) -> Bool
+pub fn Workspace::from_slug(String) -> Self?
+pub fn Workspace::not_equal(Self, Self) -> Bool
+pub fn Workspace::slug(Self) -> String
+pub fn Workspace::title(Self) -> String
+pub fn Workspace::to_json(Self) -> @json.Json
+pub fn Workspace::to_repr(Self) -> @debug.Repr
+
+// Type aliases
+
+// Traits

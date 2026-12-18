@@ -1,0 +1,54 @@
+import {
+  "moonbitlang/async",
+  "moonbitlang/core/encoding/utf8",
+  "moonbitlang/core/env",
+  "moonbitlang/core/json",
+  "moonbitlang/core/string",
+  "wzzc-dev/moui/core",
+  "wzzc-dev/moui/apphost",
+  "wzzc-dev/moui/render",
+  "wzzc-dev/moui/services",
+  "wzzc-dev/moui/backend" @host,
+  "wzzc-dev/moui/backend/accesskit" @accesskit_bridge,
+  "wzzc-dev/moui/backend/common" @window_host,
+  "wzzc-dev/moui/backend/common/lifecycle" @window_lifecycle,
+  "wzzc-dev/moui/backend/common/input" @window_input,
+  "wzzc-dev/moui/backend/common/services" @window_services,
+  "wzzc-dev/moui/backend/common/image/native" @host_image_native,
+  "wzzc-dev/moui/backend/common/services/native" @host_services_native,
+  "wzzc-dev/moui/backend/common/services/desktop" @host_services_desktop,
+  "wzzc-dev/window/core" @window_core,
+  "wzzc-dev/window/windows" @win,
+}
+
+import {
+  "wzzc-dev/moui/views",
+} for "test"
+
+import {
+  "wzzc-dev/moui/views",
+  "wzzc-dev/window/dpi",
+} for "wbtest"
+
+supported_targets = "native"
+
+options(
+  "native-stub": [
+    "win32_service_host.c",
+    "win32_timer_host.c",
+    "windows_present.cpp",
+    "windows_accessibility_host.cpp",
+    "windows_notifications.cpp",
+    "windows_tray.cpp",
+    "windows_global_shortcuts.cpp",
+    "windows_autostart.cpp",
+    "windows_associations.cpp",
+    "windows_share.cpp",
+    "windows_print.cpp",
+    "windows_single_instance.cpp",
+    "windows_system_volume.cpp",
+    "windows_display_info.cpp",
+    "windows_power_management.cpp",
+  ],
+  targets: { },
+)

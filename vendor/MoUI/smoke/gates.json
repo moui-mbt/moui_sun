@@ -1,0 +1,963 @@
+{
+  "schemaVersion": 1,
+  "description": "Checked-in MoUI smoke gate catalog. This is source metadata, not generated smoke evidence.",
+  "tiers": [
+    "daily",
+    "nightly",
+    "release"
+  ],
+  "suites": [
+    {
+      "id": "daily.check",
+      "tier": "daily",
+      "kind": "package-baseline",
+      "host": "any",
+      "purpose": "Keep the default development gate bounded to package checks, static guards, and Web wasm-gc builds.",
+      "defaultDevCheck": true,
+      "commands": [
+        {
+          "argv": [
+            "sh",
+            "scripts/check.sh",
+            "--profile",
+            "daily"
+          ],
+          "mode": "run"
+        }
+      ],
+      "result": {
+        "type": "exit-code"
+      },
+      "ci": {
+        "workflow": ".github/workflows/ci.yml",
+        "gate": "pull_request"
+      },
+      "docs": [
+        "docs/testing.md",
+        "docs/release-readiness.md"
+      ],
+      "artifacts": []
+    },
+    {
+      "id": "agent.mcp-counter-protocol",
+      "tier": "daily",
+      "kind": "agent-protocol-smoke",
+      "host": "any",
+      "purpose": "Drive the headless agent_counter MCP server over stdio and prove a typed semantic action changes committed semantics, so MCP tool-name and wire drift fails loudly instead of writing empty frames.",
+      "defaultDevCheck": false,
+      "commands": [
+        {
+          "argv": [
+            "python3",
+            "scripts/render-agent-counter-frames.py"
+          ],
+          "mode": "run"
+        }
+      ],
+      "result": {
+        "type": "exit-code"
+      },
+      "ci": {
+        "workflow": ".github/workflows/ci.yml",
+        "gate": "pull_request"
+      },
+      "docs": [
+        "docs/testing.md",
+        "docs/agent-semantics.md"
+      ],
+      "artifacts": [
+        "artifacts/smoke/agent-mcp-counter-protocol/agent_counter_before.png",
+        "artifacts/smoke/agent-mcp-counter-protocol/agent_counter_after.png"
+      ]
+    },
+    {
+      "id": "web.runtime-presentation",
+      "tier": "nightly",
+      "kind": "browser-runtime-smoke",
+      "host": "ubuntu-24.04",
+      "purpose": "Record and validate a real browser WebGPU/wasm/canvas/input/pixel presentation session.",
+      "defaultDevCheck": false,
+      "commands": [
+        {
+          "argv": [
+            "sh",
+            "scripts/ci-web-runtime-presentation.sh"
+          ],
+          "mode": "run"
+        }
+      ],
+      "result": {
+        "type": "manifest",
+        "path": "artifacts/smoke/web-runtime-presentation/presentation-smoke.json",
+        "validator": [
+          "node",
+          "scripts/validate-web-runtime-presentation-manifest.mjs",
+          "artifacts/smoke/web-runtime-presentation/presentation-smoke.json",
+          "--require-passed"
+        ]
+      },
+      "ci": {
+        "workflow": ".github/workflows/moui-runtime-gates.yml",
+        "gate": "nightly"
+      },
+      "docs": [
+        "docs/testing.md",
+        "docs/release-readiness.md"
+      ],
+      "artifacts": [
+        "artifacts/smoke/web-runtime-presentation/presentation-smoke.json",
+        "artifacts/smoke/web-runtime-presentation/http-server.log",
+        "artifacts/smoke/web-runtime-presentation/chrome.log"
+      ]
+    },
+    {
+      "id": "macos.skia-real-showcase",
+      "tier": "release",
+      "kind": "native-real-renderer-smoke",
+      "host": "macos-latest",
+      "purpose": "Prove real Skia renderer pixels plus tester-owned Showcase first-frame presentation on the matching host.",
+      "defaultDevCheck": false,
+      "commands": [
+        {
+          "argv": [
+            "sh",
+            "scripts/macos-skia-renderer-smoke.sh",
+            "--run-showcase-smoke",
+            "--smoke-log",
+            "artifacts/platform-observation/macos/skia-renderer-smoke.log",
+            "--showcase-log",
+            "artifacts/platform-observation/macos/showcase-macos-skia-first-frame.log"
+          ],
+          "mode": "run"
+        }
+      ],
+      "result": {
+        "type": "log-marker",
+        "markers": [
+          "MoUI Skia renderer smoke passed",
+          "MoUI Skia async image second-frame smoke passed",
+          "MoUI macOS Skia renderer smoke passed."
+        ]
+      },
+      "ci": {
+        "workflow": ".github/workflows/moui-runtime-gates.yml",
+        "gate": "release-manual"
+      },
+      "docs": [
+        "docs/testing.md",
+        "docs/release-readiness.md"
+      ],
+      "artifacts": [
+        "artifacts/platform-observation/macos/skia-renderer-smoke.log",
+        "artifacts/platform-observation/macos/showcase-macos-skia-first-frame.log"
+      ]
+    },
+    {
+      "id": "window-package.matching-host",
+      "tier": "release",
+      "kind": "dependency-matching-host-smoke",
+      "host": "matching-host",
+      "purpose": "Run the resolved window package MoUI helper on the host being claimed without reintroducing an editable window checkout.",
+      "defaultDevCheck": false,
+      "commands": [
+        {
+          "argv": [
+            "scripts/run-window-package-smoke.sh",
+            "<macos|web|windows|linux>",
+            "--run"
+          ],
+          "mode": "manual"
+        }
+      ],
+      "result": {
+        "type": "exit-code"
+      },
+      "ci": {
+        "workflow": ".github/workflows/moui-runtime-gates.yml",
+        "gate": "release-manual"
+      },
+      "docs": [
+        "docs/testing.md",
+        "docs/release-readiness.md"
+      ],
+      "artifacts": [
+        "artifacts/window-package-smoke/<platform>.log"
+      ]
+    },
+    {
+      "id": "accessibility.screen-reader-evidence",
+      "tier": "release",
+      "kind": "screen-reader-evidence-validation",
+      "host": "matching-host",
+      "purpose": "Validate an existing matching-host accessibility manifest, including real screen-reader navigation and spoken-output observations, without producing evidence or promoting readiness.",
+      "defaultDevCheck": false,
+      "commands": [
+        {
+          "argv": [
+            "node",
+            "scripts/validate-accessibility-foundation.mjs",
+            "--evidence",
+            "artifacts/accessibility/<platform>/manifest.json",
+            "--require-screen-reader"
+          ],
+          "mode": "manual"
+        }
+      ],
+      "result": {
+        "type": "exit-code"
+      },
+      "ci": {
+        "workflow": ".github/workflows/moui-runtime-gates.yml",
+        "gate": "release-manual"
+      },
+      "docs": [
+        "docs/plans/active/native-accessibility.md",
+        "docs/testing.md"
+      ],
+      "artifacts": [
+        "artifacts/accessibility/<platform>/manifest.json"
+      ]
+    },
+    {
+      "id": "accessibility.linux-orca-l3",
+      "tier": "release",
+      "kind": "screen-reader-evidence-validation",
+      "host": "matching-host",
+      "purpose": "Validate a matching-host Linux GNOME Orca L3 transcript with real navigation and spoken output; blocked or L2-only evidence fails closed and never promotes L2.",
+      "defaultDevCheck": false,
+      "commands": [
+        {
+          "argv": [
+            "node",
+            "scripts/validate-linux-orca-evidence.mjs",
+            "--manifest",
+            "artifacts/accessibility/linux/orca-full/manifest.json",
+            "--require-passed"
+          ],
+          "mode": "manual"
+        }
+      ],
+      "result": {
+        "type": "exit-code"
+      },
+      "ci": {
+        "workflow": ".github/workflows/moui-runtime-gates.yml",
+        "gate": "release-manual"
+      },
+      "docs": [
+        "scripts/linux-orca-evidence.md",
+        "docs/plans/active/native-accessibility.md",
+        "docs/testing.md",
+        "docs/platform-notes-linux.md",
+        "docs/platform-readiness-declaration.md"
+      ],
+      "artifacts": [
+        "artifacts/accessibility/linux/orca-full/manifest.json",
+        "artifacts/accessibility/linux/orca-full/session.json",
+        "artifacts/accessibility/linux/orca-full/status-start.json",
+        "artifacts/accessibility/linux/orca-full/status-end.json"
+      ]
+    },
+    {
+      "id": "accessibility.mobile-screen-reader-evidence",
+      "tier": "release",
+      "kind": "screen-reader-evidence-validation",
+      "host": "matching-device",
+      "purpose": "Require a passed physical TalkBack, iOS VoiceOver, or HarmonyOS screen-reader session for every committed mobile route; emulator/simulator semantics and accessibility-node trees never satisfy the gate.",
+      "defaultDevCheck": false,
+      "commands": [
+        {
+          "argv": [
+            "node",
+            "scripts/validate-mobile-screen-reader-evidence.mjs",
+            "--require-passed"
+          ],
+          "mode": "manual"
+        }
+      ],
+      "result": {
+        "type": "exit-code"
+      },
+      "ci": {
+        "workflow": ".github/workflows/moui-runtime-gates.yml",
+        "gate": "release-manual"
+      },
+      "docs": [
+        "docs/mobile-device-evidence.md",
+        "docs/plans/active/native-accessibility.md",
+        "docs/testing.md"
+      ],
+      "artifacts": [
+        "artifacts/accessibility/mobile/<platform>/"
+      ]
+    },
+    {
+      "id": "accessibility.macos-ax-probe",
+      "tier": "nightly",
+      "kind": "native-accessibility-client-evidence",
+      "host": "matching-host",
+      "purpose": "Run the Showcase Accessibility Probe through the real macOS AX API, record generation-checked action receipts and live announcements, and validate the resulting L2 manifest.",
+      "defaultDevCheck": false,
+      "commands": [
+        {
+          "argv": [
+            "scripts/macos-accessibility-probe.sh",
+            "--manifest",
+            "artifacts/accessibility/macos/manifest.json",
+            "--require-passed"
+          ],
+          "mode": "manual"
+        }
+      ],
+      "result": {
+        "type": "exit-code"
+      },
+      "ci": {
+        "workflow": ".github/workflows/moui-runtime-gates.yml",
+        "gate": "nightly-macos"
+      },
+      "docs": [
+        "docs/plans/active/native-accessibility.md",
+        "docs/testing.md"
+      ],
+      "artifacts": [
+        "artifacts/accessibility/macos/manifest.json",
+        "artifacts/accessibility/macos/showcase.log",
+        "artifacts/accessibility/macos/ax-probe.log"
+      ]
+    },
+    {
+      "id": "accessibility.macos-voiceover-l3",
+      "tier": "release",
+      "kind": "screen-reader-evidence-validation",
+      "host": "matching-host",
+      "purpose": "Validate an owner-authorized matching-host macOS VoiceOver transcript as L3 evidence; blocked or L2-only manifests fail closed and never promote capability.",
+      "defaultDevCheck": false,
+      "commands": [
+        {
+          "argv": [
+            "node",
+            "scripts/validate-accessibility-foundation.mjs",
+            "--evidence",
+            "artifacts/accessibility/macos/voiceover-full/manifest.json",
+            "--require-screen-reader"
+          ],
+          "mode": "manual"
+        }
+      ],
+      "result": {
+        "type": "exit-code"
+      },
+      "ci": {
+        "workflow": ".github/workflows/moui-runtime-gates.yml",
+        "gate": "release-manual"
+      },
+      "docs": [
+        "scripts/macos-voiceover-evidence.md",
+        "docs/plans/active/native-accessibility.md",
+        "docs/testing.md"
+      ],
+      "artifacts": [
+        "artifacts/accessibility/macos/voiceover-full/manifest.json",
+        "artifacts/accessibility/macos/voiceover-full/session.json",
+        "artifacts/accessibility/macos/voiceover-full/status-start.json",
+        "artifacts/accessibility/macos/voiceover-full/status-end.json"
+      ]
+    },
+    {
+      "id": "accessibility.windows-screenreader-l3",
+      "tier": "release",
+      "kind": "screen-reader-evidence-validation",
+      "host": "matching-host",
+      "purpose": "Validate a real matching-host NVDA spoken-output transcript for the canonical Windows Probe; blocked, failed, L2, SAPI, UIA-dump, and synthetic manifests fail closed.",
+      "defaultDevCheck": false,
+      "commands": [
+        {
+          "argv": [
+            "node",
+            "scripts/validate-windows-screenreader-evidence.mjs",
+            "--manifest",
+            "artifacts/accessibility/windows/screenreader/manifest.json",
+            "--require-passed",
+            "--check-artifacts"
+          ],
+          "mode": "manual"
+        }
+      ],
+      "result": {
+        "type": "exit-code"
+      },
+      "ci": {
+        "workflow": ".github/workflows/moui-runtime-gates.yml",
+        "gate": "release-manual"
+      },
+      "docs": [
+        "scripts/windows-screenreader-evidence.md",
+        "docs/platform-notes-windows.md",
+        "docs/testing.md"
+      ],
+      "artifacts": [
+        "artifacts/accessibility/windows/screenreader/manifest.json",
+        "artifacts/accessibility/windows/screenreader/runs/",
+        "artifacts/accessibility/windows/manifest.json"
+      ]
+    },
+    {
+      "id": "accessibility.windows-narrator-l3",
+      "tier": "release",
+      "kind": "screen-reader-evidence-validation",
+      "host": "matching-host",
+      "purpose": "Validate a real matching-host Narrator spoken-output transcript for the canonical Windows Probe; a partial record with at most one per-identifier blocked control is allowed, while globally blocked, failed, L2, SAPI, UIA-dump, NVDA-substitute, and synthetic manifests fail closed.",
+      "defaultDevCheck": false,
+      "commands": [
+        {
+          "argv": [
+            "node",
+            "scripts/validate-windows-narrator-evidence.mjs",
+            "--manifest",
+            "artifacts/accessibility/windows/narrator/manifest.json",
+            "--require-observed",
+            "--check-artifacts"
+          ],
+          "mode": "manual"
+        }
+      ],
+      "result": {
+        "type": "exit-code"
+      },
+      "ci": {
+        "workflow": ".github/workflows/moui-runtime-gates.yml",
+        "gate": "release-manual"
+      },
+      "docs": [
+        "scripts/windows-narrator-evidence.md",
+        "docs/platform-notes-windows.md",
+        "docs/testing.md"
+      ],
+      "artifacts": [
+        "artifacts/accessibility/windows/narrator/manifest.json",
+        "artifacts/accessibility/windows/narrator/runs/",
+        "artifacts/accessibility/windows/manifest.json"
+      ]
+    },
+    {
+      "id": "accessibility.macos-scenario-ax",
+      "tier": "nightly",
+      "kind": "native-accessibility-client-evidence",
+      "host": "matching-host",
+      "purpose": "Validate matching-host macOS AX L2 evidence for native menu, modal dialog, text/IME, dynamic live-region, and multi-window scenarios at the recorded commit.",
+      "defaultDevCheck": false,
+      "commands": [
+        {
+          "argv": [
+            "node",
+            "scripts/validate-macos-accessibility-scenarios.mjs",
+            "--manifest",
+            "artifacts/accessibility/macos/scenarios/manifest.json",
+            "--require-passed",
+            "--require-head"
+          ],
+          "mode": "manual"
+        }
+      ],
+      "result": {
+        "type": "exit-code"
+      },
+      "ci": {
+        "workflow": ".github/workflows/moui-runtime-gates.yml",
+        "gate": "nightly-macos"
+      },
+      "docs": [
+        "docs/plans/active/native-accessibility.md",
+        "docs/testing.md"
+      ],
+      "artifacts": [
+        "artifacts/accessibility/macos/scenarios/manifest.json",
+        "artifacts/accessibility/macos/scenarios/showcase.log",
+        "artifacts/accessibility/macos/scenarios/multi-window.log",
+        "artifacts/accessibility/macos/scenarios/ime.log"
+      ]
+    },
+    {
+      "id": "accessibility.macos-scenario-voiceover",
+      "tier": "release",
+      "kind": "screen-reader-evidence-validation",
+      "host": "matching-host",
+      "purpose": "Validate the owner-authorized VoiceOver L3 captions for the same five macOS scenarios, tied to the passed AX L2 manifest and current commit.",
+      "defaultDevCheck": false,
+      "commands": [
+        {
+          "argv": [
+            "node",
+            "scripts/validate-macos-accessibility-scenarios.mjs",
+            "--manifest",
+            "artifacts/accessibility/macos/scenarios/manifest.json",
+            "--voiceover-manifest",
+            "artifacts/accessibility/macos/scenarios/voiceover/manifest.json",
+            "--require-passed",
+            "--require-head",
+            "--require-voiceover"
+          ],
+          "mode": "manual"
+        }
+      ],
+      "result": {
+        "type": "exit-code"
+      },
+      "ci": {
+        "workflow": ".github/workflows/moui-runtime-gates.yml",
+        "gate": "release-manual"
+      },
+      "docs": [
+        "docs/plans/active/native-accessibility.md",
+        "docs/testing.md"
+      ],
+      "artifacts": [
+        "artifacts/accessibility/macos/scenarios/manifest.json",
+        "artifacts/accessibility/macos/scenarios/voiceover/manifest.json"
+      ]
+    },
+    {
+      "id": "accessibility.web-chrome-ax-probe",
+      "tier": "nightly",
+      "kind": "native-accessibility-client-evidence",
+      "host": "matching-host",
+      "purpose": "Run the Showcase Accessibility Probe through Chrome's real Accessibility Tree, execute DOM/keyboard actions, and record exact-generation runtime receipts.",
+      "defaultDevCheck": false,
+      "commands": [
+        {
+          "argv": [
+            "scripts/web-accessibility-probe.sh"
+          ],
+          "mode": "manual"
+        }
+      ],
+      "result": {
+        "type": "exit-code"
+      },
+      "ci": {
+        "workflow": ".github/workflows/moui-runtime-gates.yml",
+        "gate": "nightly-web"
+      },
+      "docs": [
+        "docs/plans/active/native-accessibility.md",
+        "docs/testing.md"
+      ],
+      "artifacts": [
+        "artifacts/accessibility/web/manifest.json",
+        "artifacts/accessibility/web/chrome-ax.json",
+        "artifacts/accessibility/web/http-server.log",
+        "artifacts/accessibility/web/chrome.log"
+      ]
+    },
+    {
+      "id": "accessibility.web-safari-ax-probe",
+      "tier": "nightly",
+      "kind": "native-accessibility-client-evidence",
+      "host": "matching-host",
+      "purpose": "Run the Showcase Accessibility Probe through Safari's real macOS AXWebArea, activate the canonical dialog button through AXPress, and record exact-generation runtime receipts.",
+      "defaultDevCheck": false,
+      "commands": [
+        {
+          "argv": [
+            "scripts/web-safari-accessibility-probe.sh"
+          ],
+          "mode": "manual"
+        }
+      ],
+      "result": {
+        "type": "exit-code"
+      },
+      "ci": {
+        "workflow": ".github/workflows/moui-runtime-gates.yml",
+        "gate": "nightly-web"
+      },
+      "docs": [
+        "docs/plans/active/native-accessibility.md",
+        "docs/testing.md"
+      ],
+      "artifacts": [
+        "artifacts/accessibility/web/safari-manifest.json",
+        "artifacts/accessibility/web/safari-ax.json",
+        "artifacts/accessibility/web/safari-driver.log",
+        "artifacts/accessibility/web/safari-http-server.log"
+      ]
+    },
+    {
+      "id": "accessibility.web-edge-ax-probe",
+      "tier": "nightly",
+      "kind": "native-accessibility-client-evidence",
+      "host": "matching-host",
+      "purpose": "Run the Showcase Accessibility Probe through a real Microsoft Edge CDP accessibility tree, activate the canonical dialog button with a real keyboard event, and record an Edge-specific artifact.",
+      "defaultDevCheck": false,
+      "commands": [
+        {
+          "argv": [
+            "scripts/web-edge-accessibility-probe.sh"
+          ],
+          "mode": "manual"
+        }
+      ],
+      "result": {
+        "type": "exit-code"
+      },
+      "ci": {
+        "workflow": ".github/workflows/moui-runtime-gates.yml",
+        "gate": "nightly-web"
+      },
+      "docs": [
+        "docs/plans/active/native-accessibility.md",
+        "docs/testing.md"
+      ],
+      "artifacts": [
+        "artifacts/accessibility/web/edge-manifest.json",
+        "artifacts/accessibility/web/edge-ax.json",
+        "artifacts/accessibility/web/edge.log",
+        "artifacts/accessibility/web/edge-http-server.log"
+      ]
+    },
+    {
+      "id": "accessibility.web-voiceover-l3",
+      "tier": "release",
+      "kind": "screen-reader-evidence-validation",
+      "host": "matching-host",
+      "purpose": "Validate an owner-authorized Chrome VoiceOver L3 transcript with OCR-decoded captions, chooser navigation, dialog activation receipts, and hash-checked provenance; L2 AX trees and typed labels fail closed.",
+      "defaultDevCheck": false,
+      "commands": [
+        {
+          "argv": [
+            "node",
+            "scripts/validate-web-screen-reader-l3.mjs",
+            "--require-passed",
+            "--require-artifacts",
+            "--verify-captions",
+            "--family",
+            "chrome"
+          ],
+          "mode": "manual"
+        }
+      ],
+      "result": {
+        "type": "exit-code"
+      },
+      "ci": {
+        "workflow": ".github/workflows/moui-runtime-gates.yml",
+        "gate": "release-manual"
+      },
+      "docs": [
+        "docs/plans/active/native-accessibility.md",
+        "docs/testing.md"
+      ],
+      "artifacts": [
+        "artifacts/accessibility/web/voiceover/manifest.json",
+        "artifacts/accessibility/web/voiceover/session.json",
+        "artifacts/accessibility/web/voiceover/status-start.json",
+        "artifacts/accessibility/web/voiceover/status-end.json"
+      ]
+    },
+    {
+      "id": "mobile.window-hosted-hostsim",
+      "tier": "nightly",
+      "kind": "window-hosted-hostsim",
+      "host": "macos-latest",
+      "purpose": "Validate the Android, iOS, and HarmonyOS HostCmd/EventLoop adapters without requiring an emulator. The embedded native stubs need a macOS C++/ObjC++ toolchain.",
+      "defaultDevCheck": false,
+      "commands": [
+        {
+          "argv": [
+            "sh",
+            "scripts/window-hosted-hostsim-smoke.sh"
+          ],
+          "mode": "run"
+        }
+      ],
+      "result": {
+        "type": "exit-code"
+      },
+      "ci": {
+        "workflow": ".github/workflows/moui-runtime-gates.yml",
+        "gate": "nightly"
+      },
+      "docs": [
+        "docs/window-hosted-moui.md",
+        "docs/testing.md",
+        "docs/release-readiness.md"
+      ],
+      "artifacts": []
+    },
+    {
+      "id": "mobile.window-hosted-vm",
+      "tier": "release",
+      "kind": "window-hosted-vm-smoke",
+      "host": "matching-mobile-host",
+      "purpose": "Run host-sim and one explicitly enabled Android, iOS, or HarmonyOS VM/device leg for the window-hosted route.",
+      "defaultDevCheck": false,
+      "commands": [
+        {
+          "argv": [
+            "sh",
+            "scripts/window-hosted-vm-smoke.sh"
+          ],
+          "mode": "manual"
+        }
+      ],
+      "result": {
+        "type": "exit-code"
+      },
+      "ci": {
+        "workflow": ".github/workflows/moui-runtime-gates.yml",
+        "gate": "release-manual"
+      },
+      "docs": [
+        "docs/window-hosted-moui.md",
+        "docs/testing.md",
+        "docs/release-readiness.md"
+      ],
+      "artifacts": []
+    },
+    {
+      "id": "macos.host-modal",
+      "tier": "release",
+      "kind": "matching-host-smoke",
+      "host": "matching-host",
+      "purpose": "Evidence the macOS NSWindow-level modal presenter driving HostModalSession end-to-end (native sheet ordering, surface attach, close) on the host being claimed.",
+      "defaultDevCheck": false,
+      "commands": [
+        {
+          "argv": [
+            "scripts/macos-modal-sheet-smoke.sh",
+            "--run"
+          ],
+          "mode": "manual"
+        }
+      ],
+      "result": {
+        "type": "exit-code"
+      },
+      "ci": {
+        "workflow": ".github/workflows/moui-runtime-gates.yml",
+        "gate": "release-manual"
+      },
+      "docs": [
+        "docs/testing.md",
+        "docs/plans/active/architecture-review-followups.md"
+      ],
+      "artifacts": [
+        "artifacts/macos-modal-smoke/modal.log",
+        "artifacts/macos-modal-smoke/modal-stdout.log",
+        "artifacts/macos-modal-smoke/manifest.json",
+        "artifacts/macos-modal-smoke/modal-sheet.png"
+      ]
+    },
+    {
+      "id": "windows.gpu-resize",
+      "tier": "release",
+      "kind": "matching-host-gpu-resize-smoke",
+      "host": "matching-host",
+      "purpose": "Drive an interactive bottom-right border drag on the GPU-presented Windows Showcase and assert the window width changes without falling back to the CPU presenter or hitting DXGI_ERROR_INVALID_CALL. Hosted windows-2022 is Session 0; run this on an interactive matching host.",
+      "defaultDevCheck": false,
+      "commands": [
+        {
+          "argv": [
+            "powershell",
+            "-NoProfile",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-File",
+            "scripts/windows-gpu-resize-smoke.ps1",
+            "-Run"
+          ],
+          "mode": "manual"
+        }
+      ],
+      "result": {
+        "type": "exit-code"
+      },
+      "ci": {
+        "workflow": ".github/workflows/moui-windows-platform-evidence.yml",
+        "gate": "matching-host-manual"
+      },
+      "docs": [
+        "docs/testing.md",
+        "docs/plans/active/runtime-gates-recovery.md",
+        "docs/plans/active/window-cross-platform-parity.md"
+      ],
+      "artifacts": [
+        "artifacts/platform-evidence/windows/gpu-resize-status.log",
+        "artifacts/platform-evidence/windows/gpu-resize-showcase.log"
+      ]
+    },
+    {
+      "id": "linux.native-hot-reload",
+      "tier": "nightly",
+      "kind": "native-hot-reload-smoke",
+      "host": "matching-host",
+      "purpose": "Drive the Linux bridge host and rich probe plugin under Xvfb: assert the image/divider/shadow/clip/text frame vocabulary paints with unsupported=0 and timer ticks advance, inject a click so opt-in Count: 1 state must survive an app edit and a shared-widget-package edit as generations 2 and 3 in the same host pid, force a compile error and assert generation 3 stays live, then fix it and assert generation 4 recovers with state intact and the Linux dlclose image-unmap marker. Path-triggered manual evidence; not part of the default daily check.",
+      "defaultDevCheck": false,
+      "commands": [
+        {
+          "argv": [
+            "scripts/linux-hot-reload-smoke.sh",
+            "--run"
+          ],
+          "mode": "manual"
+        }
+      ],
+      "result": {
+        "type": "exit-code"
+      },
+      "ci": {
+        "workflow": ".github/workflows/moui-linux-platform-evidence.yml",
+        "gate": "release-manual"
+      },
+      "docs": [
+        "docs/testing.md",
+        "docs/development.md",
+        "docs/decisions/0073-linux-native-dev-hot-reload.md"
+      ],
+      "artifacts": [
+        "artifacts/linux-hot-reload/smoke.log"
+      ]
+    },
+    {
+      "id": "macos.native-hot-reload",
+      "tier": "nightly",
+      "kind": "native-hot-reload-smoke",
+      "host": "matching-host",
+      "purpose": "Drive the macOS bridge host and rich probe plugin: assert the image/divider/shadow/clip/text frame vocabulary paints with unsupported=0 and timer ticks advance, inject a click so opt-in Count: 1 state must survive an app edit and a shared-widget-package edit as generations 2 and 3 in the same host pid, force a compile error and assert generation 3 stays live, then fix it and assert generation 4 recovers with state intact. Four swaps stay inside the 32-swap macOS re-exec budget. Path-triggered manual evidence; not part of the default daily check.",
+      "defaultDevCheck": false,
+      "commands": [
+        {
+          "argv": [
+            "scripts/macos-hot-reload-smoke.sh",
+            "--run"
+          ],
+          "mode": "manual"
+        }
+      ],
+      "result": {
+        "type": "exit-code"
+      },
+      "ci": {
+        "workflow": ".github/workflows/moui-macos-platform-evidence.yml",
+        "gate": "release-manual"
+      },
+      "docs": [
+        "docs/testing.md",
+        "docs/development.md",
+        "docs/decisions/0074-native-dev-hot-reload-phase2a.md"
+      ],
+      "artifacts": [
+        "artifacts/macos-hot-reload/smoke.log"
+      ]
+    },
+    {
+      "id": "web.hot-reload",
+      "tier": "nightly",
+      "kind": "web-hot-reload-smoke",
+      "host": "any",
+      "purpose": "Start `moui dev --web --hot` and drive headless Chromium over CDP: edit the app source and assert the refreshed page keeps the committed model plus the flushed focus/scroll transient snapshot, check snapshot stability across two refreshes, and report p50/p95 edit-to-paint over N runs. Path-triggered manual evidence; not part of the default daily check.",
+      "defaultDevCheck": false,
+      "commands": [
+        {
+          "argv": [
+            "scripts/web-hot-reload-smoke.sh",
+            "--run"
+          ],
+          "mode": "manual"
+        }
+      ],
+      "result": {
+        "type": "exit-code"
+      },
+      "ci": {
+        "workflow": ".github/workflows/moui-runtime-gates.yml",
+        "gate": "release-manual"
+      },
+      "docs": [
+        "docs/testing.md",
+        "docs/development.md",
+        "docs/decisions/0078-web-dev-state-preserving-hot-reload.md"
+      ],
+      "artifacts": [
+        "artifacts/web-hot-reload/report.json",
+        "artifacts/web-hot-reload/smoke.log"
+      ]
+    },
+    {
+      "id": "windows.native-hot-reload",
+      "tier": "nightly",
+      "kind": "native-hot-reload-smoke",
+      "host": "matching-host",
+      "purpose": "Drive the Windows bridge host and counter plugin from a Developer Command Prompt: edit the app and assert a new generation swaps into the same host pid, force a compile error and assert the previous generation stays live, then fix it and assert recovery, including the Windows FreeLibrary image-unmap marker. Manual matching-host evidence; not part of the default daily check and not wired into the Windows platform-evidence workflow yet.",
+      "defaultDevCheck": false,
+      "commands": [
+        {
+          "argv": [
+            "powershell",
+            "-NoProfile",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-File",
+            "scripts/windows-hot-reload-smoke.ps1",
+            "-Run"
+          ],
+          "mode": "manual"
+        }
+      ],
+      "result": {
+        "type": "exit-code"
+      },
+      "ci": {
+        "workflow": ".github/workflows/moui-windows-platform-evidence.yml",
+        "gate": "release-manual"
+      },
+      "docs": [
+        "docs/testing.md",
+        "docs/development.md",
+        "docs/decisions/0075-dev-hot-reload-windows.md"
+      ],
+      "artifacts": [
+        "artifacts/windows-hot-reload/smoke.log"
+      ]
+    },
+    {
+      "id": "windows.native-hot-reload-offscreen",
+      "tier": "nightly",
+      "kind": "native-hot-reload-smoke",
+      "host": "windows-latest",
+      "purpose": "Drive the Windows dev host through the dev-only CPU offscreen entry on a hosted runner: assert generation 1 paints the probe's image/divider/shadow/clip/text vocabulary with unsupported=0 and advancing timer ticks, inject a click through MOUI_HOT_INJECT_FILE on the offscreen loop so Count: 1 survives an app edit and a shared-widget-package edit as generations 2 and 3 in the same host pid, force a compile error and assert generation 3 stays live, then fix it and assert generation 4 recovers with state intact. Hosted offscreen evidence; the windowed matching-host smoke remains windows.native-hot-reload.",
+      "defaultDevCheck": false,
+      "commands": [
+        {
+          "argv": [
+            "powershell",
+            "-NoProfile",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-File",
+            "scripts/windows-hot-reload-smoke.ps1",
+            "-Run",
+            "-Offscreen"
+          ],
+          "mode": "run"
+        }
+      ],
+      "result": {
+        "type": "exit-code"
+      },
+      "ci": {
+        "workflow": ".github/workflows/ci.yml",
+        "gate": "pull_request"
+      },
+      "docs": [
+        "docs/testing.md",
+        "docs/development.md",
+        "docs/decisions/0075-dev-hot-reload-windows.md"
+      ],
+      "artifacts": [
+        "artifacts/windows-hot-reload/smoke.log"
+      ]
+    }
+  ]
+}

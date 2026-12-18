@@ -1,0 +1,1559 @@
+{
+  "schemaVersion": 1,
+  "description": "MoUI repository check profiles. This catalog is source metadata for scripts/check.mjs, not generated evidence.",
+  "profiles": {
+    "pr": {
+      "description": "Fast pull-request gate: the pr-static and pr-native halves in order. Locally one command; CI splits the halves across ubuntu-24.04 and macOS so a PR pays for one compile graph instead of three.",
+      "includes": [
+        "pr-static",
+        "pr-native"
+      ],
+      "steps": []
+    },
+    "pr-static": {
+      "description": "Static pull-request guards: script lint, policy validators, and MoonBit tool tests from tools/moui. Linux-host only, so CI runs this half on ubuntu-24.04 with scripts/set_linux_deps.sh --wayland for the window prebuild; steps needing ObjC++ or a real Skia link live in pr-native.",
+      "steps": [
+        {
+          "name": "script lint (pr)",
+          "argv": [
+            "node",
+            "scripts/lint-scripts.mjs",
+            "--profile",
+            "pr"
+          ]
+        },
+        {
+          "name": "workflow YAML validity",
+          "argv": [
+            "node",
+            "scripts/validate-workflow-yaml.mjs"
+          ]
+        },
+        {
+          "name": "skia mirror fallback test",
+          "argv": [
+            "bash",
+            "moui_skia/scripts/tests/fetch-release-skia-mirror.sh"
+          ]
+        },
+        {
+          "name": "skia zip extraction regression",
+          "argv": [
+            "bash",
+            "moui_skia/scripts/tests/fetch-release-skia-extract.sh"
+          ]
+        },
+        {
+          "name": "skia stub fingerprint test",
+          "argv": [
+            "bash",
+            "moui_skia/scripts/tests/publish-stub-library-check.sh"
+          ]
+        },
+        {
+          "name": "check profile catalog",
+          "argv": [
+            "node",
+            "scripts/validate-check-profiles.mjs"
+          ]
+        },
+        {
+          "name": "dev hot artifact diagnosis tests",
+          "argv": [
+            "node",
+            "--test",
+            "scripts/moui-dev-hot-artifacts.test.mjs"
+          ]
+        },
+        {
+          "name": "Web host import contracts",
+          "argv": [
+            "node",
+            "scripts/test-web-host-imports.mjs"
+          ]
+        },
+        {
+          "name": "Web image cache policy tests",
+          "argv": [
+            "node",
+            "scripts/test-web-image-cache-budget.mjs"
+          ]
+        },
+        {
+          "name": "performance budget catalog",
+          "argv": [
+            "node",
+            "scripts/validate-performance-budgets.mjs"
+          ]
+        },
+        {
+          "name": "accessibility foundation",
+          "argv": [
+            "node",
+            "scripts/validate-accessibility-foundation.mjs"
+          ]
+        },
+        {
+          "name": "macOS VoiceOver accessibility evidence tests",
+          "argv": [
+            "node",
+            "scripts/test-macos-voiceover-accessibility.mjs"
+          ]
+        },
+        {
+          "name": "macOS accessibility scenario matrix tests",
+          "argv": [
+            "node",
+            "--test",
+            "scripts/test-macos-accessibility-scenarios.mjs"
+          ]
+        },
+        {
+          "name": "Windows UIA accessibility evidence tests",
+          "argv": [
+            "node",
+            "scripts/test-windows-uia-accessibility-evidence.mjs"
+          ]
+        },
+        {
+          "name": "Windows screen-reader L3 evidence tests",
+          "argv": [
+            "node",
+            "scripts/test-windows-screenreader-evidence.mjs"
+          ]
+        },
+        {
+          "name": "Windows Narrator L3 evidence tests",
+          "argv": [
+            "node",
+            "scripts/test-windows-narrator-evidence.mjs"
+          ]
+        },
+        {
+          "name": "Linux AT-SPI evidence validator tests",
+          "argv": [
+            "node",
+            "scripts/test-linux-accessibility-evidence.mjs"
+          ]
+        },
+        {
+          "name": "Linux Orca L3 evidence validator tests",
+          "argv": [
+            "node",
+            "scripts/test-linux-orca-evidence.mjs"
+          ]
+        },
+        {
+          "name": "mobile screen-reader evidence",
+          "argv": [
+            "node",
+            "scripts/validate-mobile-screen-reader-evidence.mjs"
+          ]
+        },
+        {
+          "name": "platform matrix",
+          "argv": [
+            "node",
+            "scripts/validate-platform-matrix.mjs"
+          ]
+        },
+        {
+          "name": "desktop capability matrix",
+          "argv": [
+            "node",
+            "scripts/desktop-capabilities-check.mjs"
+          ]
+        },
+        {
+          "name": "portfolio governance",
+          "argv": [
+            "node",
+            "scripts/validate-portfolio-governance.mjs"
+          ]
+        },
+        {
+          "name": "platform evidence provenance",
+          "argv": [
+            "node",
+            "scripts/validate-platform-provenance.mjs"
+          ]
+        },
+        {
+          "name": "platform evidence provenance tests",
+          "argv": [
+            "node",
+            "--test",
+            "scripts/test-platform-provenance.mjs"
+          ]
+        },
+        {
+          "name": "Web browser support matrix",
+          "argv": [
+            "node",
+            "scripts/validate-web-browser-support-matrix.mjs"
+          ]
+        },
+        {
+          "name": "Web browser support matrix tests",
+          "argv": [
+            "node",
+            "--test",
+            "scripts/test-web-browser-support-matrix.mjs"
+          ]
+        },
+        {
+          "name": "Web screen-reader L3 validator tests",
+          "argv": [
+            "node",
+            "--test",
+            "scripts/test-web-screen-reader-l3.mjs"
+          ]
+        },
+        {
+          "name": "platform claims",
+          "argv": [
+            "node",
+            "scripts/validate-platform-claims.mjs"
+          ]
+        },
+        {
+          "name": "platform claims tests",
+          "argv": [
+            "node",
+            "--test",
+            "scripts/test-platform-claims.mjs"
+          ]
+        },
+        {
+          "name": "macOS IME marker verifier tests",
+          "argv": [
+            "node",
+            "--test",
+            "scripts/test-macos-ime-markers.mjs"
+          ]
+        },
+        {
+          "name": "macOS route marker verifier tests",
+          "argv": [
+            "node",
+            "--test",
+            "scripts/test-macos-route-markers.mjs"
+          ]
+        },
+        {
+          "name": "Windows route marker verifier tests",
+          "argv": [
+            "node",
+            "--test",
+            "scripts/test-windows-route-markers.mjs"
+          ]
+        },
+        {
+          "name": "Linux GPU host prerequisite tests",
+          "argv": [
+            "node",
+            "--test",
+            "scripts/test-linux-host-prerequisites.mjs"
+          ]
+        },
+        {
+          "name": "Linux route marker verifier tests",
+          "argv": [
+            "node",
+            "--test",
+            "scripts/test-linux-route-markers.mjs"
+          ]
+        },
+        {
+          "name": "active plan bookkeeping",
+          "argv": [
+            "node",
+            "scripts/validate-active-plan-bookkeeping.mjs"
+          ]
+        },
+        {
+          "name": "ecosystem metadata",
+          "argv": [
+            "node",
+            "scripts/validate-ecosystem-metadata.mjs"
+          ]
+        },
+        {
+          "name": "guidance consistency",
+          "argv": [
+            "node",
+            "scripts/validate-guidance-consistency.mjs"
+          ]
+        },
+        {
+          "name": "visual token ratchet",
+          "argv": [
+            "node",
+            "scripts/validate-visual-tokens.mjs"
+          ]
+        },
+        {
+          "name": "doc references",
+          "argv": [
+            "node",
+            "scripts/validate-doc-references.mjs"
+          ]
+        },
+        {
+          "name": "public API surface",
+          "argv": [
+            "node",
+            "scripts/validate-api-surface.mjs"
+          ]
+        },
+        {
+          "name": "public API freeze",
+          "argv": [
+            "node",
+            "scripts/validate-api-freeze.mjs"
+          ]
+        },
+        {
+          "name": "view declarations generation",
+          "argv": [
+            "node",
+            "scripts/generate-view-declarations.mjs",
+            "--check"
+          ]
+        },
+        {
+          "name": "core derives generation",
+          "argv": [
+            "node",
+            "scripts/generate-core-derives.mjs",
+            "--check"
+          ]
+        },
+        {
+          "name": "ViewNode declaration coverage",
+          "argv": [
+            "node",
+            "scripts/validate-viewnode-declaration-coverage.mjs"
+          ]
+        },
+        {
+          "name": "dead message gate",
+          "argv": [
+            "node",
+            "scripts/validate-dead-messages.mjs"
+          ]
+        },
+        {
+          "name": "root facade dependency boundary",
+          "argv": [
+            "node",
+            "scripts/validate-root-facade-deps.mjs"
+          ]
+        },
+        {
+          "name": "Sun isolation dependency guard",
+          "argv": [
+            "node",
+            "scripts/validate-sun-isolation.mjs"
+          ]
+        },
+        {
+          "name": "Sun isolation guard tests",
+          "argv": [
+            "node",
+            "--test",
+            "scripts/validate-sun-isolation.test.mjs"
+          ]
+        },
+        {
+          "name": "TUI output-stack isolation guard",
+          "argv": [
+            "node",
+            "scripts/validate-tui-isolation.mjs"
+          ]
+        },
+        {
+          "name": "TUI output-stack isolation guard tests",
+          "argv": [
+            "node",
+            "--test",
+            "scripts/validate-tui-isolation.test.mjs"
+          ]
+        },
+        {
+          "name": "release module dependency closures",
+          "argv": [
+            "node",
+            "scripts/validate-release-module-closures.mjs"
+          ]
+        },
+        {
+          "name": "scaffold version pins",
+          "argv": [
+            "node",
+            "scripts/validate-scaffold-version-pins.mjs"
+          ]
+        },
+        {
+          "name": "generated repository facts",
+          "argv": [
+            "node",
+            "scripts/generate-repo-docs.mjs",
+            "--check"
+          ]
+        },
+        {
+          "name": "window dependency",
+          "argv": [
+            "node",
+            "scripts/validate-window-dependency.mjs"
+          ]
+        },
+        {
+          "name": "harness batch1 invariants",
+          "argv": [
+            "node",
+            "scripts/validate-harness-invariants.mjs"
+          ]
+        },
+        {
+          "name": "maintenance baseline",
+          "argv": [
+            "node",
+            "scripts/validate-maintenance-baseline.mjs"
+          ]
+        },
+        {
+          "name": "doc budget",
+          "argv": [
+            "node",
+            "scripts/validate-doc-budget.mjs"
+          ]
+        },
+        {
+          "name": "tool test coverage",
+          "argv": [
+            "node",
+            "scripts/validate-tool-test-coverage.mjs"
+          ]
+        },
+        {
+          "name": "MoonBit tool tests",
+          "argv": [
+            "moon",
+            "-C",
+            "tools",
+            "test",
+            "--target",
+            "native"
+          ]
+        },
+        {
+          "name": "backend renderer boundary",
+          "argv": [
+            "node",
+            "scripts/validate-backend-renderer-boundary.mjs"
+          ]
+        },
+        {
+          "name": "backend common boundary",
+          "argv": [
+            "node",
+            "scripts/validate-backend-common-boundary.mjs"
+          ]
+        },
+        {
+          "name": "runtime state/render ownership",
+          "argv": [
+            "node",
+            "scripts/validate-runtime-state-render-ownership.mjs"
+          ]
+        },
+        {
+          "name": "core theme no control surface",
+          "argv": [
+            "node",
+            "scripts/validate-core-theme-no-control-surface.mjs"
+          ]
+        },
+        {
+          "name": "host import baseline",
+          "argv": [
+            "node",
+            "scripts/validate-host-import-baseline.mjs"
+          ]
+        },
+        {
+          "name": "window host boundary",
+          "argv": [
+            "node",
+            "scripts/validate-window-lifecycle-boundary.mjs"
+          ]
+        },
+        {
+          "name": "source file policy",
+          "argv": [
+            "moon",
+            "-C",
+            "tools",
+            "run",
+            "moui/validate_source_file_policy",
+            "--target",
+            "native",
+            "--",
+            "--repo-root",
+            ".."
+          ]
+        },
+        {
+          "name": "website docs catalog",
+          "argv": [
+            "node",
+            "scripts/check-website-docs.mjs"
+          ]
+        },
+        {
+          "name": "renderer provider manifests",
+          "argv": [
+            "node",
+            "scripts/validate-renderer-provider-manifests.mjs"
+          ]
+        },
+        {
+          "name": "renderer provider open extension",
+          "argv": [
+            "node",
+            "scripts/validate-renderer-provider-open-extension.mjs"
+          ]
+        },
+        {
+          "name": "options field drift",
+          "argv": [
+            "node",
+            "scripts/validate-options-field-drift.mjs"
+          ]
+        },
+        {
+          "name": "Skia entrypoints",
+          "argv": [
+            "node",
+            "scripts/validate-skia-entrypoints.mjs"
+          ]
+        },
+        {
+          "name": "GPU promotion manifest example",
+          "argv": [
+            "node",
+            "scripts/validate-gpu-promotion-manifest.mjs",
+            "docs/gpu-promotion-manifest.example.json"
+          ]
+        },
+        {
+          "name": "GPU worker no-readback guard",
+          "argv": [
+            "node",
+            "scripts/validate-gpu-worker-no-readback.mjs"
+          ]
+        },
+        {
+          "name": "smoke catalog",
+          "argv": [
+            "node",
+            "scripts/smoke-check.mjs",
+            "--check"
+          ]
+        },
+        {
+          "name": "MoonBit format",
+          "argv": [
+            "moon",
+            "fmt",
+            "--check"
+          ]
+        }
+      ]
+    },
+    "pr-native": {
+      "description": "Native pull-request gate: format check, workspace check, generated-interface drift, and the package test/build matrix. CI runs this half on macOS, where the mainline Skia bindings resolve.",
+      "steps": [
+        {
+          "name": "MoonBit workspace check",
+          "argv": [
+            "moon",
+            "check"
+          ]
+        },
+        {
+          "name": "generated interface drift",
+          "argv": [
+            "node",
+            "scripts/check-generated-interfaces.mjs"
+          ]
+        },
+        {
+          "name": "core tests",
+          "argv": [
+            "moon",
+            "test",
+            "moui/core",
+            "--target",
+            "native"
+          ]
+        },
+        {
+          "name": "views tests",
+          "argv": [
+            "moon",
+            "test",
+            "moui/views",
+            "--target",
+            "native"
+          ]
+        },
+        {
+          "name": "runtime tests",
+          "argv": [
+            "moon",
+            "test",
+            "moui/runtime",
+            "--target",
+            "native"
+          ]
+        },
+        {
+          "name": "rich text tests",
+          "argv": [
+            "moon",
+            "test",
+            "moui_richtext",
+            "--target",
+            "native"
+          ]
+        },
+        {
+          "name": "markdown addon tests",
+          "argv": [
+            "moon",
+            "test",
+            "moui_markdown",
+            "--target",
+            "native"
+          ]
+        },
+        {
+          "name": "WebView addon tests",
+          "argv": [
+            "moon",
+            "test",
+            "moui_webview",
+            "--target",
+            "native"
+          ]
+        },
+        {
+          "name": "Agent host tests",
+          "argv": [
+            "moon",
+            "test",
+            "moui_agent",
+            "--target",
+            "native"
+          ]
+        },
+        {
+          "name": "Agent MCP router tests",
+          "argv": [
+            "moon",
+            "test",
+            "moui_agent/mcp",
+            "--target",
+            "native"
+          ]
+        },
+        {
+          "name": "Agent stdio transport tests",
+          "argv": [
+            "moon",
+            "test",
+            "moui_agent/stdio",
+            "--target",
+            "native"
+          ]
+        },
+        {
+          "name": "Agent Counter tests",
+          "argv": [
+            "moon",
+            "test",
+            "examples/agent_counter",
+            "--target",
+            "native"
+          ]
+        },
+        {
+          "name": "custom control widget tests",
+          "argv": [
+            "moon",
+            "test",
+            "examples/custom_control/widgets",
+            "--target",
+            "native"
+          ]
+        },
+        {
+          "name": "custom control app tests",
+          "argv": [
+            "moon",
+            "test",
+            "examples/custom_control/app",
+            "--target",
+            "native"
+          ]
+        },
+        {
+          "name": "render facade tests",
+          "argv": [
+            "moon",
+            "test",
+            "moui/render",
+            "--target",
+            "native"
+          ]
+        },
+        {
+          "name": "golden image regression",
+          "host": "darwin",
+          "argv": [
+            "node",
+            "scripts/run-golden-skia.mjs"
+          ]
+        },
+        {
+          "name": "native text model tests",
+          "argv": [
+            "moon",
+            "test",
+            "moui/render/native_text",
+            "--target",
+            "native"
+          ]
+        },
+        {
+          "name": "host backend tests",
+          "argv": [
+            "moon",
+            "test",
+            "moui/backend",
+            "--target",
+            "native"
+          ]
+        },
+        {
+          "name": "macOS desktop capability parity",
+          "host": "darwin",
+          "argv": [
+            "moon",
+            "test",
+            "moui/backend/macos",
+            "--target",
+            "native"
+          ]
+        },
+        {
+          "name": "desktop host services tests",
+          "argv": [
+            "moon",
+            "test",
+            "moui/backend/common/services/desktop",
+            "--target",
+            "native"
+          ]
+        },
+        {
+          "name": "embedded host services tests",
+          "argv": [
+            "moon",
+            "test",
+            "moui/backend/common/services/embedded",
+            "--target",
+            "native"
+          ]
+        },
+        {
+          "name": "native host services tests",
+          "argv": [
+            "moon",
+            "test",
+            "moui/backend/common/services/native",
+            "--target",
+            "native"
+          ]
+        },
+        {
+          "name": "backend lifecycle owner tests",
+          "argv": [
+            "moon",
+            "test",
+            "moui/backend/common/lifecycle",
+            "--target",
+            "native"
+          ]
+        },
+        {
+          "name": "backend frame owner tests",
+          "argv": [
+            "moon",
+            "test",
+            "moui/backend/common/frame",
+            "--target",
+            "native"
+          ]
+        },
+        {
+          "name": "backend image owner tests",
+          "argv": [
+            "moon",
+            "test",
+            "moui/backend/common/image",
+            "--target",
+            "native"
+          ]
+        },
+        {
+          "name": "backend input owner tests",
+          "argv": [
+            "moon",
+            "test",
+            "moui/backend/common/input",
+            "--target",
+            "native"
+          ]
+        },
+        {
+          "name": "backend services owner tests",
+          "argv": [
+            "moon",
+            "test",
+            "moui/backend/common/services",
+            "--target",
+            "native"
+          ]
+        },
+        {
+          "name": "renderer contract tests",
+          "argv": [
+            "moon",
+            "test",
+            "moui_tests/renderer_contract",
+            "--target",
+            "native"
+          ]
+        },
+        {
+          "name": "renderer capability consistency",
+          "host": "darwin",
+          "argv": [
+            "node",
+            "scripts/validate-renderer-capability-consistency.mjs"
+          ]
+        },
+        {
+          "name": "throwaway renderer extension test",
+          "argv": [
+            "moon",
+            "test",
+            "moui_tests/throwaway_renderer",
+            "--target",
+            "native"
+          ]
+        },
+        {
+          "name": "embedded runtime tests",
+          "argv": [
+            "moon",
+            "test",
+            "moui/backend/common/embedded",
+            "--target",
+            "native"
+          ]
+        },
+        {
+          "name": "webgpu adapter tests",
+          "argv": [
+            "moon",
+            "test",
+            "moui_web_renderer",
+            "--target",
+            "wasm-gc"
+          ]
+        },
+        {
+          "name": "web backend tests",
+          "argv": [
+            "moon",
+            "test",
+            "moui/backend/web",
+            "--target",
+            "wasm-gc"
+          ]
+        },
+        {
+          "name": "Showcase app tests",
+          "argv": [
+            "moon",
+            "test",
+            "examples/showcase/app",
+            "--target",
+            "native"
+          ]
+        },
+        {
+          "name": "Showcase Web build",
+          "argv": [
+            "moon",
+            "build",
+            "examples/showcase/web_wasm",
+            "--target",
+            "wasm-gc"
+          ]
+        },
+        {
+          "name": "cli package tests",
+          "argv": [
+            "moon",
+            "test",
+            "moui_cli",
+            "moui_cli/project",
+            "moui_cli/build",
+            "moui_cli/run",
+            "moui_cli/capture",
+            "moui_cli/agent",
+            "moui_cli/cli",
+            "moui_cli/design",
+            "--target",
+            "native"
+          ]
+        },
+        {
+          "name": "cli scaffold generator purity",
+          "argv": [
+            "moon",
+            "test",
+            "moui_cli/scaffold_plan",
+            "--target",
+            "wasm-gc"
+          ]
+        },
+        {
+          "name": "cli design purity",
+          "argv": [
+            "moon",
+            "test",
+            "moui_cli/design",
+            "--target",
+            "wasm-gc"
+          ]
+        }
+      ]
+    },
+    "daily": {
+      "description": "Default maintainer gate: PR checks plus broader package and product-behavior coverage.",
+      "includes": [
+        "pr"
+      ],
+      "steps": [
+        {
+          "name": "prebuild validator syntax",
+          "argv": [
+            "node",
+            "--check",
+            "scripts/test-moui-prebuild.mjs"
+          ]
+        },
+        {
+          "name": "prebuild validator tests",
+          "argv": [
+            "node",
+            "scripts/test-moui-prebuild.mjs"
+          ]
+        },
+        {
+          "name": "accessibility foundation validator tests",
+          "argv": [
+            "node",
+            "scripts/test-accessibility-foundation.mjs"
+          ]
+        },
+        {
+          "name": "mobile screen-reader evidence validator tests",
+          "argv": [
+            "node",
+            "--test",
+            "scripts/test-mobile-screen-reader-evidence.mjs"
+          ]
+        },
+        {
+          "name": "options field drift validator tests",
+          "argv": [
+            "node",
+            "scripts/test-options-field-drift.mjs"
+          ]
+        },
+        {
+          "name": "grapheme fixture syntax",
+          "argv": [
+            "node",
+            "--check",
+            "scripts/generate-grapheme-break-fixtures.mjs"
+          ]
+        },
+        {
+          "name": "grapheme fixture check",
+          "argv": [
+            "node",
+            "scripts/generate-grapheme-break-fixtures.mjs",
+            "--check"
+          ]
+        },
+        {
+          "name": "Web Canvas2D lazy fallback tests",
+          "argv": [
+            "node",
+            "scripts/test-web-canvas2d-lazy-fallback.mjs"
+          ]
+        },
+        {
+          "name": "Web bundle tool tests",
+          "argv": [
+            "node",
+            "scripts/test-web-bundle-tools.mjs"
+          ]
+        },
+        {
+          "name": "i18n addon native tests",
+          "argv": [
+            "moon",
+            "test",
+            "moui_i18n",
+            "--target",
+            "native"
+          ]
+        },
+        {
+          "name": "i18n addon wasm-gc tests",
+          "argv": [
+            "moon",
+            "test",
+            "moui_i18n",
+            "--target",
+            "wasm-gc"
+          ]
+        },
+        {
+          "name": "i18n catalog generation check",
+          "argv": [
+            "node",
+            "scripts/generate-i18n-catalogs.mjs",
+            "--input",
+            "website/app/i18n/catalogs.json",
+            "--out",
+            "website/app/i18n_catalog_generated.mbt",
+            "--check"
+          ]
+        },
+        {
+          "name": "website showcase asset generation check",
+          "argv": [
+            "node",
+            "scripts/gen-website-showcase-assets.mjs",
+            "--check"
+          ]
+        },
+        {
+          "name": "Web semantics DOM tests",
+          "argv": [
+            "node",
+            "scripts/test-web-semantics-dom.mjs"
+          ]
+        },
+        {
+          "name": "WebGPU runtime shader and text-selection tests",
+          "argv": [
+            "node",
+            "scripts/test-webgpu-runtime-radial.mjs"
+          ]
+        },
+        {
+          "name": "Web runtime path-mesh bridge tests",
+          "argv": [
+            "node",
+            "scripts/test-webgpu-runtime-path-mesh.mjs"
+          ]
+        },
+        {
+          "name": "Web browser route history tests",
+          "argv": [
+            "node",
+            "scripts/test-browser-route-history.mjs"
+          ]
+        },
+        {
+          "name": "Skia renderer tests",
+          "argv": [
+            "moon",
+            "test",
+            "moui_skia_renderer",
+            "--target",
+            "native"
+          ]
+        },
+        {
+          "name": "internal tester harness tests",
+          "argv": [
+            "moon",
+            "test",
+            "moui_tests/tester",
+            "--target",
+            "native"
+          ]
+        },
+        {
+          "name": "moui_devtools tests",
+          "argv": [
+            "moon",
+            "test",
+            "moui_devtools",
+            "--target",
+            "native"
+          ]
+        },
+        {
+          "name": "moui_skia tests",
+          "argv": [
+            "moon",
+            "test",
+            "moui_skia",
+            "--target",
+            "native"
+          ]
+        },
+        {
+          "name": "Web runtime handoff validation",
+          "argv": [
+            "node",
+            "scripts/validate-web-runtime-handoff.mjs"
+          ]
+        },
+        {
+          "name": "capability consistency validator tests",
+          "argv": [
+            "moon",
+            "test",
+            "tools_product/moui/validate_renderer_capability_consistency",
+            "--target",
+            "native"
+          ]
+        }
+      ]
+    },
+    "platform": {
+      "description": "Current-host platform contracts and platform-service checks.",
+      "steps": [
+        {
+          "name": "platform matrix",
+          "argv": [
+            "node",
+            "scripts/validate-platform-matrix.mjs"
+          ]
+        },
+        {
+          "name": "Linux RISC-V64 helper self-test",
+          "host": "linux",
+          "argv": [
+            "bash",
+            "scripts/test-linux-riscv64-cross-build.sh"
+          ]
+        },
+        {
+          "name": "shared platform service checks",
+          "argv": [
+            "node",
+            "scripts/platform-services-check.mjs"
+          ]
+        },
+        {
+          "name": "macOS backend tests",
+          "host": "darwin",
+          "argv": [
+            "moon",
+            "test",
+            "moui/backend/macos",
+            "--target",
+            "native"
+          ]
+        },
+        {
+          "name": "macOS Skia composition check",
+          "host": "darwin",
+          "argv": [
+            "moon",
+            "check",
+            "examples/showcase/macos_skia",
+            "--target",
+            "native"
+          ]
+        },
+        {
+          "name": "Metal renderer tests",
+          "host": "darwin",
+          "argv": [
+            "moon",
+            "test",
+            "moui_metal_renderer",
+            "--target",
+            "native"
+          ]
+        },
+        {
+          "name": "Metal text smoke",
+          "host": "darwin",
+          "argv": [
+            "moon",
+            "run",
+            "moui_tests/metal_renderer_smoke/macos",
+            "--target",
+            "native"
+          ]
+        },
+        {
+          "name": "Metal first-frame presentation",
+          "host": "darwin",
+          "argv": [
+            "sh",
+            "scripts/macos-metal-presentation-smoke.sh"
+          ]
+        },
+        {
+          "name": "CoreText provider tests",
+          "host": "darwin",
+          "argv": [
+            "moon",
+            "test",
+            "moui_text_providers/coretext",
+            "--target",
+            "native"
+          ]
+        },
+        {
+          "name": "Linux backend tests",
+          "host": "linux",
+          "argv": [
+            "moon",
+            "test",
+            "moui/backend/linux",
+            "--target",
+            "native"
+          ]
+        },
+        {
+          "name": "Linux Skia composition check",
+          "host": "linux",
+          "argv": [
+            "moon",
+            "check",
+            "examples/showcase/linux_skia",
+            "--target",
+            "native"
+          ]
+        },
+        {
+          "name": "Windows backend tests",
+          "host": "windows",
+          "argv": [
+            "moon",
+            "test",
+            "moui/backend/windows",
+            "--target",
+            "native"
+          ]
+        },
+        {
+          "name": "Windows Skia composition check",
+          "host": "windows",
+          "argv": [
+            "moon",
+            "check",
+            "examples/showcase/windows_skia",
+            "--target",
+            "native"
+          ]
+        }
+      ]
+    },
+    "theme": {
+      "description": "Design Systems and Modern theme addon diagnostics.",
+      "steps": [
+        {
+          "name": "moui_theme common native",
+          "argv": [
+            "moon",
+            "test",
+            "moui_theme/common",
+            "--target",
+            "native"
+          ]
+        },
+        {
+          "name": "moui_theme common wasm-gc",
+          "argv": [
+            "moon",
+            "test",
+            "moui_theme/common",
+            "--target",
+            "wasm-gc"
+          ]
+        },
+        {
+          "name": "Modern theme native",
+          "argv": [
+            "moon",
+            "test",
+            "moui_theme/modern",
+            "--target",
+            "native"
+          ]
+        },
+        {
+          "name": "Modern theme wasm-gc",
+          "argv": [
+            "moon",
+            "test",
+            "moui_theme/modern",
+            "--target",
+            "wasm-gc"
+          ]
+        },
+        {
+          "name": "moui_theme material",
+          "argv": [
+            "moon",
+            "test",
+            "moui_theme/material",
+            "--target",
+            "native"
+          ]
+        },
+        {
+          "name": "moui_theme fluent",
+          "argv": [
+            "moon",
+            "test",
+            "moui_theme/fluent",
+            "--target",
+            "native"
+          ]
+        },
+        {
+          "name": "Design Systems app tests",
+          "argv": [
+            "moon",
+            "test",
+            "examples/design_systems/app",
+            "--target",
+            "native"
+          ]
+        },
+        {
+          "name": "Gallery Modern preview tests",
+          "argv": [
+            "moon",
+            "test",
+            "examples/gallery/app",
+            "--target",
+            "native"
+          ]
+        },
+        {
+          "name": "Design Systems Web build",
+          "argv": [
+            "moon",
+            "build",
+            "examples/design_systems/web_wasm",
+            "--target",
+            "wasm-gc"
+          ]
+        }
+      ]
+    },
+    "full": {
+      "description": "Full local validation excluding real renderer/browser smoke: daily, platform, theme, text diagnostics, capture scaffolds, and current-host native example builds.",
+      "includes": [
+        "daily",
+        "platform",
+        "theme"
+      ],
+      "steps": [
+        {
+          "name": "script lint (full)",
+          "argv": [
+            "node",
+            "scripts/lint-scripts.mjs",
+            "--profile",
+            "full"
+          ]
+        },
+        {
+          "name": "maintenance baseline full workspace hotspots",
+          "argv": [
+            "moon",
+            "run",
+            "tools/moui/validate_maintenance_baseline",
+            "--target",
+            "native",
+            "--",
+            "--scope",
+            "full"
+          ]
+        },
+        {
+          "name": "stable text conformance",
+          "argv": [
+            "moon",
+            "test",
+            "moui_tests/text_conformance/native",
+            "--target",
+            "native"
+          ]
+        },
+        {
+          "name": "Web text conformance",
+          "argv": [
+            "moon",
+            "test",
+            "moui_tests/text_conformance/web",
+            "--target",
+            "wasm-gc"
+          ]
+        },
+        {
+          "name": "golden capture scaffold",
+          "argv": [
+            "node",
+            "scripts/conformance-capture-scaffold.mjs",
+            "--mode",
+            "golden"
+          ]
+        },
+        {
+          "name": "benchmark capture scaffold",
+          "argv": [
+            "node",
+            "scripts/conformance-capture-scaffold.mjs",
+            "--mode",
+            "benchmark"
+          ]
+        },
+        {
+          "name": "macOS Showcase native build",
+          "host": "darwin",
+          "argv": [
+            "moon",
+            "build",
+            "examples/showcase/macos_skia",
+            "--target",
+            "native"
+          ]
+        },
+        {
+          "name": "Linux Showcase native build",
+          "host": "linux",
+          "argv": [
+            "moon",
+            "build",
+            "examples/showcase/linux_skia",
+            "--target",
+            "native"
+          ]
+        },
+        {
+          "name": "Windows Showcase native build",
+          "host": "windows",
+          "argv": [
+            "moon",
+            "build",
+            "examples/showcase/windows_skia",
+            "--target",
+            "native"
+          ]
+        }
+      ]
+    },
+    "matrix": {
+      "description": "Explicit declared-vs-executed test matrix for native Skia and Web wasm-gc. It names every views/backend subpackage instead of relying on a module root, forces MOUI_SKIA_STUB_MODE=build for prebuilt-stub reproducibility, and requires libvulkan-dev on Linux.",
+      "steps": [
+        {
+          "name": "Skia/Web test matrix",
+          "argv": [
+            "node",
+            "scripts/run-skia-test-matrix.mjs"
+          ]
+        }
+      ]
+    },
+    "visual": {
+      "description": "Default-look gate: token discipline, deterministic golden scenes, and the gallery app's Desktop preset smoke.",
+      "steps": [
+        {
+          "name": "icon set freshness",
+          "argv": [
+            "node",
+            "scripts/generate-icon-set.mjs",
+            "--check"
+          ]
+        },
+        {
+          "name": "visual token ratchet",
+          "argv": [
+            "node",
+            "scripts/validate-visual-tokens.mjs"
+          ]
+        },
+        {
+          "name": "control state matrix",
+          "argv": [
+            "node",
+            "scripts/visual-control-matrix.mjs",
+            "--renderer",
+            "skia"
+          ]
+        },
+        {
+          "name": "control preview freshness",
+          "argv": [
+            "node",
+            "scripts/generate-control-previews.mjs",
+            "--check"
+          ]
+        },
+        {
+          "name": "gallery screenshot freshness",
+          "argv": [
+            "node",
+            "scripts/generate-gallery-screenshots.mjs",
+            "--check"
+          ]
+        },
+        {
+          "name": "gallery app tests",
+          "argv": [
+            "moon",
+            "test",
+            "examples/gallery/app",
+            "--target",
+            "native"
+          ]
+        }
+      ]
+    }
+  }
+}

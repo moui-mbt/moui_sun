@@ -1,0 +1,76 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "wzzc-dev/moui/backend/common/host_modal"
+
+import {
+  "moonbitlang/core/debug",
+  "moonbitlang/core/json",
+  "wzzc-dev/moui/backend",
+  "wzzc-dev/moui/core",
+}
+
+// Values
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct HostModalInputTransform {
+  offset : @core.Point
+  scale : @core.Point
+}
+pub fn HostModalInputTransform::equal(Self, Self) -> Bool
+pub fn HostModalInputTransform::not_equal(Self, Self) -> Bool
+pub fn HostModalInputTransform::to_json(Self) -> @json.Json
+pub fn HostModalInputTransform::to_repr(Self) -> @debug.Repr
+
+pub struct HostModalSession {
+  request : @backend.HostModalRequest
+  mut state : HostModalSessionState
+  mut surface : HostModalSurface?
+  mut close_emitted : Bool
+  mut transform : HostModalInputTransform
+}
+pub fn HostModalSession::accept(Self, Int32, Int32) -> @backend.HostModalEvent?
+pub fn HostModalSession::apply_result(Self, Int32, Int32, @backend.HostModalResult) -> @backend.HostModalEvent?
+pub fn HostModalSession::attach_surface(Self, String, Int32) -> Bool
+pub fn HostModalSession::attach_surface_event(Self, String, Int32) -> @backend.HostModalEvent?
+pub fn HostModalSession::begin(Self) -> @backend.HostModalEvent
+pub fn HostModalSession::close(Self, Int32, Int32) -> @backend.HostModalEvent?
+pub fn HostModalSession::detach_surface(Self, String, Int32) -> Bool
+pub fn HostModalSession::detach_surface_event(Self, String, Int32) -> @backend.HostModalEvent?
+pub fn HostModalSession::is_current(Self, Int32, Int32) -> Bool
+pub fn HostModalSession::is_native_only(Self) -> Bool
+pub fn HostModalSession::new(@backend.HostModalRequest) -> Self
+pub fn HostModalSession::reject(Self, Int32, Int32, String) -> @backend.HostModalEvent?
+pub fn HostModalSession::request(Self) -> @backend.HostModalRequest
+pub fn HostModalSession::route_input(Self, Int32, Int32, @core.PointerEvent) -> @backend.HostModalEvent?
+pub fn HostModalSession::set_input_transform(Self, offset~ : @core.Point, scale~ : @core.Point) -> Unit
+pub fn HostModalSession::state(Self) -> HostModalSessionState
+pub fn HostModalSession::surface(Self) -> HostModalSurface?
+pub fn HostModalSession::transform_input(Self, @core.Point) -> @core.Point
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum HostModalSessionState {
+  Pending
+  Accepted
+  Rejected
+  Closed
+}
+pub fn HostModalSessionState::equal(Self, Self) -> Bool
+pub fn HostModalSessionState::not_equal(Self, Self) -> Bool
+pub fn HostModalSessionState::to_json(Self) -> @json.Json
+pub fn HostModalSessionState::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct HostModalSurface {
+  token : String
+  generation : Int32
+}
+pub fn HostModalSurface::equal(Self, Self) -> Bool
+pub fn HostModalSurface::not_equal(Self, Self) -> Bool
+pub fn HostModalSurface::to_json(Self) -> @json.Json
+pub fn HostModalSurface::to_repr(Self) -> @debug.Repr
+
+// Type aliases
+
+// Traits

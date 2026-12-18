@@ -1,0 +1,68 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "examples/design_systems/app"
+
+import {
+  "moonbitlang/core/debug",
+  "moonbitlang/core/json",
+  "wzzc-dev/moui/core",
+  "wzzc-dev/moui_theme/common",
+}
+
+// Values
+pub fn program() -> @core.Program[DesignSystemsModel, DesignSystemsMsg]
+
+pub fn update(DesignSystemsModel, DesignSystemsMsg) -> DesignSystemsModel
+
+pub fn view(DesignSystemsModel) -> @core.View[DesignSystemsMsg]
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum DesignSystemChoice {
+  Material
+  Fluent
+  Sickle
+}
+pub fn DesignSystemChoice::equal(Self, Self) -> Bool
+pub fn DesignSystemChoice::not_equal(Self, Self) -> Bool
+pub fn DesignSystemChoice::to_json(Self) -> @json.Json
+pub fn DesignSystemChoice::to_repr(Self) -> @debug.Repr
+
+pub struct DesignSystemsApp {
+  unit : Unit
+}
+pub fn DesignSystemsApp::new() -> Self
+pub fn DesignSystemsApp::program(Self) -> @core.Program[DesignSystemsModel, DesignSystemsMsg]
+
+pub(all) struct DesignSystemsModel {
+  preset : DesignSystemChoice
+  scheme : @core.ColorScheme
+  variant : @common.DesignSchemeVariant
+  density : @common.DesignDensity
+  custom_enabled : Bool
+  selected_component : String
+  component_picker_expanded : Bool
+  draft : String
+}
+pub fn DesignSystemsModel::new() -> Self
+pub fn DesignSystemsModel::program(Self) -> @core.Program[Self, DesignSystemsMsg]
+pub fn DesignSystemsModel::theme(Self) -> @core.Theme
+pub fn DesignSystemsModel::tokens(Self) -> @common.DesignSystemTokens
+pub fn DesignSystemsModel::update(Self, DesignSystemsMsg) -> Self
+pub fn DesignSystemsModel::view(Self) -> @core.View[DesignSystemsMsg]
+
+pub(all) enum DesignSystemsMsg {
+  SelectPreset(String)
+  SelectScheme(String)
+  SelectVariant(String)
+  SelectDensity(String)
+  SelectComponent(String)
+  SetComponentPickerExpanded(Bool)
+  ToggleCustom
+  DraftChanged(String)
+}
+
+// Type aliases
+
+// Traits

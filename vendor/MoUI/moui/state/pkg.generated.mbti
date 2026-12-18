@@ -1,0 +1,23 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "wzzc-dev/moui/state"
+
+import {
+  "wzzc-dev/moui/core",
+}
+
+// Values
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+pub using @core {type ColorScheme}
+
+pub using @core {type FocusScope}
+
+pub using @core {type FocusScopeItem}
+
+pub using @core {type LayoutDirection}
+
+// Traits

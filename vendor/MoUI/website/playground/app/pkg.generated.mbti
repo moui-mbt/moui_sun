@@ -1,0 +1,132 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "website/playground/app"
+
+import {
+  "moonbitlang/core/json",
+  "wzzc-dev/moui/core",
+  "wzzc-dev/moui_richtext/code_editor",
+}
+
+// Values
+pub fn current_source(Model) -> String
+
+pub fn program() -> @core.Program[Model, Msg]
+
+pub fn update(Model, Msg) -> Model
+
+pub fn view(Model, @core.ViewEnvironment) -> @core.View[Msg]
+
+// Errors
+
+// Types and methods
+#derive(@json.FromJson, @json.ToJson)
+pub(all) struct CompileDiagnostic {
+  severity : String
+  message : String
+  file : String
+  line : Int32
+  column : Int32
+  end_line : Int32
+  end_column : Int32
+}
+pub fn CompileDiagnostic::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
+pub fn CompileDiagnostic::to_json(Self) -> @json.Json
+
+#derive(@json.FromJson, @json.ToJson)
+pub(all) struct CompileFile {
+  path : String
+  source : String
+}
+pub fn CompileFile::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
+pub fn CompileFile::to_json(Self) -> @json.Json
+
+#derive(@json.FromJson, @json.ToJson)
+pub(all) struct CompileRequest {
+  revision : Int32
+  files : Array[CompileFile]
+  lesson_id : String
+}
+pub fn CompileRequest::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
+pub fn CompileRequest::new(Model) -> Self
+pub fn CompileRequest::to_json(Self) -> @json.Json
+pub fn CompileRequest::to_json_line(Self) -> String
+
+#derive(@json.FromJson, @json.ToJson)
+pub(all) struct CompileResult {
+  revision : Int32
+  status : CompileStatus
+  diagnostics : Array[CompileDiagnostic]
+}
+pub fn CompileResult::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
+pub fn CompileResult::to_json(Self) -> @json.Json
+
+#derive(Eq, @json.FromJson, @json.ToJson)
+pub(all) enum CompileStatus {
+  Success
+  Failed
+  Unavailable
+}
+pub fn CompileStatus::equal(Self, Self) -> Bool
+pub fn CompileStatus::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
+pub fn CompileStatus::not_equal(Self, Self) -> Bool
+pub fn CompileStatus::to_json(Self) -> @json.Json
+
+pub(all) struct Model {
+  editor : @code_editor.EditorState
+  editor_scroll : @core.Point
+  moon_pkg : String
+  active_file : PlaygroundFile
+  find_query : String
+  replace_text : String
+  show_find : Bool
+  status : String
+  preview_status : String
+  lesson_id : String
+  lesson_picker_expanded : Bool
+  revision : Int32
+}
+pub fn Model::new() -> Self
+
+pub(all) enum Msg {
+  SourceChanged(String)
+  PackageChanged(String)
+  SelectFile(PlaygroundFile)
+  SelectExample(String)
+  SetLessonPickerExpanded(Bool)
+  SetFindQuery(String)
+  SetReplaceText(String)
+  EditorSelectionChanged(Int32, @core.TextRange?)
+  EditorScrollChanged(@core.Point)
+  ReplaceAll
+  FindNext
+  Run
+  Share
+  Stop
+  Reset
+  LoadProject(String)
+  CompilerStatus(String)
+  CompileFinished(CompileResult)
+}
+
+#derive(Eq)
+pub(all) enum PlaygroundFile {
+  Main
+  Package
+}
+pub fn PlaygroundFile::equal(Self, Self) -> Bool
+pub fn PlaygroundFile::not_equal(Self, Self) -> Bool
+
+#derive(@json.FromJson, @json.ToJson)
+pub(all) struct PlaygroundProject {
+  schema_version : Int32
+  files : Array[CompileFile]
+  lesson_id : String
+}
+pub fn PlaygroundProject::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
+pub fn PlaygroundProject::new(Model) -> Self
+pub fn PlaygroundProject::to_json(Self) -> @json.Json
+pub fn PlaygroundProject::to_json_line(Self) -> String
+
+// Type aliases
+
+// Traits
