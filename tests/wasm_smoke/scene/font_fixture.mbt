@@ -53,7 +53,7 @@ fn smoke_font_glyph(
 ///|
 fn smoke_font_with_glyphs(glyphs : Array[SmokeFontGlyph]) -> Bytes {
   let tags : Array[Bytes] = [
-    b"cmap", b"glyf", b"head", b"hhea", b"hmtx", b"loca", b"maxp",
+    b"cmap", b"glyf", b"head", b"hhea", b"hmtx", b"loca", b"maxp", b"name", b"post",
   ]
   let tables = [
     smoke_font_cmap_table(glyphs),
@@ -63,6 +63,8 @@ fn smoke_font_with_glyphs(glyphs : Array[SmokeFontGlyph]) -> Bytes {
     smoke_font_hmtx_table(glyphs),
     smoke_font_loca_table(glyphs),
     smoke_font_maxp_table(glyphs),
+    smoke_font_name_table(),
+    smoke_font_post_table(),
   ]
   let offsets = []
   let mut current = 12 + tags.length() * 16
@@ -152,6 +154,55 @@ fn smoke_font_maxp_table(glyphs : Array[SmokeFontGlyph]) -> Array[Byte] {
   let out : Array[Byte] = []
   smoke_font_append_u32(out, 0x00010000)
   smoke_font_append_u16(out, glyphs.length() + 1)
+  out
+}
+
+///|
+/// A minimal Windows-platform `name` table. CoreText requires a PostScript
+/// name (name ID 6) before it can register the fixture as a platform font.
+fn smoke_font_name_table() -> Array[Byte] {
+  let out : Array[Byte] = []
+  let name_ids : Array[Int32] = [1, 2, 4, 6]
+  let names : Array[String] = [
+    "SunSmoke", "Regular", "SunSmoke Regular", "SunSmoke",
+  ]
+  smoke_font_append_u16(out, 0)
+  smoke_font_append_u16(out, name_ids.length())
+  smoke_font_append_u16(out, 6 + name_ids.length() * 12)
+  let mut string_offset = 0
+  for index in 0..<name_ids.length() {
+    let name = names[index]
+    smoke_font_append_u16(out, 3)
+    smoke_font_append_u16(out, 1)
+    smoke_font_append_u16(out, 0x0409)
+    smoke_font_append_u16(out, name_ids[index])
+    smoke_font_append_u16(out, name.length() * 2)
+    smoke_font_append_u16(out, string_offset)
+    string_offset = string_offset + name.length() * 2
+  }
+  for name in names {
+    for ch in name {
+      smoke_font_append_byte(out, 0)
+      smoke_font_append_byte(out, ch.to_int())
+    }
+  }
+  out
+}
+
+///|
+/// Version 3 `post` table (no glyph names). The fixture's glyph identities
+/// live in `cmap` and `glyf`; this table keeps the sfnt valid for CoreText.
+fn smoke_font_post_table() -> Array[Byte] {
+  let out : Array[Byte] = []
+  smoke_font_append_u32(out, 0x00030000)
+  smoke_font_append_u32(out, 0)
+  smoke_font_append_i16(out, 0)
+  smoke_font_append_i16(out, 0)
+  smoke_font_append_u32(out, 0)
+  smoke_font_append_u32(out, 0)
+  smoke_font_append_u32(out, 0)
+  smoke_font_append_u32(out, 0)
+  smoke_font_append_u32(out, 0)
   out
 }
 

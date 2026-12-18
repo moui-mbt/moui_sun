@@ -1220,23 +1220,6 @@ moonbit_bytes_t moui_ios_coretext_face_metrics(
   if (font == NULL && family_bytes[0] != '.') {
     font = moui_create_named_font_from_bytes(family_bytes, family_len, size);
   }
-  if (font == NULL && family_bytes[0] == '.') {
-    CFStringRef hidden_name = CFStringCreateWithBytes(
-        NULL,
-        family_bytes,
-        (CFIndex)family_len,
-        kCFStringEncodingUTF8,
-        false
-    );
-    if (hidden_name != NULL) {
-      font = CTFontCreateWithName(
-          hidden_name,
-          size > 0.0 ? (CGFloat)size : 16.0,
-          NULL
-      );
-      CFRelease(hidden_name);
-    }
-  }
   if (font == NULL && moui_coretext_is_generic_family_name(family_bytes, family_len)) {
     font = moui_create_system_font(size, weight, style);
   }
