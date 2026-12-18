@@ -1,0 +1,356 @@
+# Sun Competitive Evidence Matrix
+
+Observed **2026-12-19** in Asia/Shanghai. This document records what can be
+proved from official repositories, pinned documentation, release metadata, and
+checked-in local commands. It is not a leaderboard, and a matrix cell is not a
+claim that one framework is better than another.
+
+The machine-readable source of truth is
+[`competitive-matrix.json`](competitive-matrix.json). The Markdown and JSON must
+describe the same five frameworks and fifty cells. Blog posts, screenshots, and
+third-party summaries were not used to establish any `verified` or `partial`
+cell.
+
+## How To Read This
+
+| Status | Meaning in this matrix |
+| --- | --- |
+| `verified` | A current first-party repository source, official documentation, release page, or reproducible local test establishes the claim at the scope named in the cell. |
+| `partial` | A source establishes only a scoped subset, an experimental path, or an explicit limitation. The full capability is not claimed. |
+| `unknown` | No sufficient source or reproducible local command was found. This does not prove the capability is absent. |
+| `not-applicable` | A first-party target contract explicitly excludes the capability from scope. |
+
+Pinned repository documents are used instead of mutable project websites where
+the exact release tag or commit matters. `sourceKind` records the kind of source
+used, not a trust score. `verified` means verified at the **cell's stated
+scope**; it does not mean independently certified, production-grade, or
+superior.
+
+No performance number appears in the capability cells. Competitor performance
+remains `unknown` unless the same fixed scene is run locally on comparable
+hardware with the protocol in
+[What Would Prove Superiority](#what-would-prove-superiority).
+
+## Exact Identities
+
+Ambiguous names were resolved to these exact projects:
+
+- **MyGo** is [`egoist/mygo`](https://github.com/egoist/mygo), the Go native UI
+  framework documented at <https://mygo.run/>. It is not another project merely
+  named MyGo.
+- **NSGo** is [`nsgo-dev/nsgo`](https://github.com/nsgo-dev/nsgo), documented at
+  <https://nsgo.dev/>.
+- **CPUI** is [`DEEIX-AI/cpui`](https://github.com/DEEIX-AI/cpui), documented at
+  <https://cpui.io/>.
+- **GPUI** is [`zed-industries/gpui`](https://github.com/zed-industries/gpui),
+  documented at <https://gpui.rs/>.
+- **MoUI/Sun** is this repository,
+  [`moui-mbt/moui_sun`](https://github.com/moui-mbt/moui_sun), used only as the
+  current baseline.
+
+| Framework | Repository / site | Language | License | Latest observed release or commit | Observed |
+| --- | --- | --- | --- | --- | --- |
+| MyGo | [egoist/mygo](https://github.com/egoist/mygo) / [mygo.run](https://mygo.run/) | Go | [MIT](https://github.com/egoist/mygo/blob/de401c21db371f73ddabc8e84c596c78105f31ac/LICENSE) | Release [`v1.0.0-beta.14`](https://github.com/egoist/mygo/releases/tag/v1.0.0-beta.14), published `2026-12-17T19:24:32Z`; tag commit [`de401c2`](https://github.com/egoist/mygo/commit/de401c21db371f73ddabc8e84c596c78105f31ac); main HEAD [`803ebee`](https://github.com/egoist/mygo/commit/803ebeeab94e8a0a4ded12d805ee9d74a377f69b) | 2026-12-19 |
+| NSGo | [nsgo-dev/nsgo](https://github.com/nsgo-dev/nsgo) / [nsgo.dev](https://nsgo.dev/) | Go | [Apache-2.0](https://github.com/nsgo-dev/nsgo/blob/a00386746194bf6720082379faadab2b2d822a0e/LICENSE) (LICENSE/NOTICE; GitHub detector says `NOASSERTION`) | Release [`v0.7.0`](https://github.com/nsgo-dev/nsgo/releases/tag/v0.7.0), published `2026-12-17T19:46:05Z`; tag object `be764fa`; tag commit [`79fd848`](https://github.com/nsgo-dev/nsgo/commit/79fd848b9186e02fed5d485c0dfa1da4a83e7ee4); main HEAD [`a003867`](https://github.com/nsgo-dev/nsgo/commit/a00386746194bf6720082379faadab2b2d822a0e) | 2026-12-19 |
+| CPUI | [DEEIX-AI/cpui](https://github.com/DEEIX-AI/cpui) / [cpui.io](https://cpui.io/) | Rust | [Apache-2.0](https://github.com/DEEIX-AI/cpui/blob/94b8bceba0b63baa50e8d17d9b64105c73dea143/LICENSE) | Release [`v0.4.0`](https://github.com/DEEIX-AI/cpui/releases/tag/v0.4.0), published `2026-12-17T15:38:09Z`; tag object `2408bff`; tag commit [`e8edd7a`](https://github.com/DEEIX-AI/cpui/commit/e8edd7a956eecd9c3a9337678973c05d7eb5bd41); main HEAD [`94b8bce`](https://github.com/DEEIX-AI/cpui/commit/94b8bceba0b63baa50e8d17d9b64105c73dea143) | 2026-12-19 |
+| GPUI | [zed-industries/gpui](https://github.com/zed-industries/gpui) / [gpui.rs](https://gpui.rs/) | Rust | [Apache-2.0](https://github.com/zed-industries/gpui/blob/531fd5df2f7fb9c6f8406f885c5254dfa5755ba9/LICENSE-APACHE) | [`crates.io 0.3.0`](https://crates.io/crates/gpui/0.3.0) created `2026-12-09T17:39:16Z`; semver tag commit [`531fd5d`](https://github.com/zed-industries/gpui/commit/531fd5df2f7fb9c6f8406f885c5254dfa5755ba9); main HEAD [`edf25d5`](https://github.com/zed-industries/gpui/commit/edf25d5cdbacf1faa3eaf9cd4923fc40fde7d798); GitHub also shows non-semver release tag [`shaders-metal-d745e2f8fb7d`](https://github.com/zed-industries/gpui/releases/tag/shaders-metal-d745e2f8fb7d), published `2026-12-18T16:41:17Z`, recorded separately from the crate release | 2026-12-19 |
+| MoUI/Sun | [moui-mbt/moui_sun](https://github.com/moui-mbt/moui_sun) | MoonBit | [Apache-2.0](https://github.com/moui-mbt/moui_sun/blob/de576fea2a3b72768518304b4477e79d8ef21ea6/LICENSE) | HEAD [`de576fe`](https://github.com/moui-mbt/moui_sun/commit/de576fea2a3b72768518304b4477e79d8ef21ea6); `wzzc-dev/moui_sun` and `wzzc-dev/moui_sun_renderer` at `0.11.0`; base dependency `wzzc-dev/moui@0.11.2`; no Stage 2 publish or release tag | 2026-12-19 |
+
+Release timestamps above are the exact UTC values returned by the official
+repository APIs on the observation date. The observation date itself is the ISO
+date in Asia/Shanghai.
+
+## Capability Matrix
+
+The matrix has **5 frameworks x 10 capabilities = 50 cells**. Every
+`verified` or `partial` cell cites at least one source below. Unknown cells
+state the missing evidence rather than borrowing another platform's proof.
+
+| Capability | MyGo | NSGo | CPUI | GPUI | MoUI/Sun |
+| --- | --- | --- | --- | --- | --- |
+| Desktop targets | **verified** [mygo-desktop] | **verified** [nsgo-platforms] | **verified** [cpui-platforms] | **verified** [gpui-platforms] | **verified** [sun-desktop-route] |
+| Mobile targets | **verified** [mygo-mobile] | **verified** [nsgo-platforms] | **partial** [cpui-platforms] | **partial** [gpui-platforms] | **unknown** [sun-mobile-gap] |
+| Web/WASM | **verified** [mygo-web] | **verified** [nsgo-platforms] | **partial** [cpui-browser] | **verified** [gpui-platforms] | **not-applicable** [sun-web-scope] |
+| Custom renderer/GPU backend policy | **verified** [mygo-renderer] | **partial** [nsgo-gpu], [nsgo-native-layers] | **verified** [cpui-renderer], [cpui-design] | **verified** [gpui-platforms] | **verified** [sun-backend] |
+| Text shaping | **verified** [mygo-text] | **verified** [nsgo-text] | **verified** [cpui-text] | **verified** [gpui-text] | **partial** [sun-text-catalog], [sun-text-conformance] |
+| Accessibility | **verified** [mygo-a11y] | **partial** [nsgo-a11y], [nsgo-a11y-yaml] | **verified** [cpui-a11y], [cpui-design] | **verified** [gpui-a11y], [gpui-a11y-example] | **unknown** (no accessibility source found) |
+| Input/IME | **verified** [mygo-ime] | **verified** [nsgo-ime] | **verified** [cpui-ime] | **verified** [gpui-input] | **partial** [sun-ime-smoke] |
+| Image loading | **verified** [mygo-images] | **verified** [nsgo-images] | **verified** [cpui-images] | **verified** [gpui-images], [gpui-image-example] | **verified** [sun-images] |
+| Layer/compositing | **verified** [mygo-layers] | **partial** [nsgo-native-layers] | **partial** [cpui-offscreen], [cpui-layer-source] | **verified** [gpui-scene] | **verified** [sun-layers], [sun-golden] |
+| API stability/release status | **partial** [mygo-release] | **partial** [nsgo-api], [nsgo-release] | **partial** [cpui-api], [cpui-release] | **partial** [gpui-api], [gpui-crate-release] | **partial** [sun-release] |
+
+### Cell Boundaries
+
+- **MyGo API status is partial:** the observed release is
+  `v1.0.0-beta.14`, so no stable 1.0 API is claimed.
+- **NSGo renderer policy is partial:** the platform-native renderer and
+  fragment shader path exist, while the general GPU-view API is explicitly
+  described as design, not implemented.
+- **NSGo accessibility is partial:** the machine-checked matrix includes
+  partial Windows canvas actions and Linux support, and real screen-reader
+  verification remains pending.
+- **NSGo layer/compositing is partial:** layer-backed native views and retained
+  native trees are documented, but no portable public layer-stack compositor
+  was found in the pinned sources.
+- **CPUI mobile is partial:** iOS and Android are experimental and verified only
+  in simulator or emulator. **CPUI Web/WASM is partial:** examples compile to
+  WebAssembly, but the browser is explicitly not a supported target.
+- **CPUI layer/compositing is partial:** public offscreen targets and internal
+  scaled-layer blending exist, but the pinned sources do not document a public
+  retained layer-stack API.
+- **GPUI mobile is partial:** iOS is experimental in the official README;
+  Android is not listed in the observed identity.
+- **Sun mobile is unknown:** the parity matrix marks iOS, Android, and HarmonyOS
+  routes missing. **Sun Web/WASM is not-applicable:** the provider declares
+  `supported_targets = "native"` and the parity contract excludes Web/WASM.
+- **Sun accessibility is unknown:** the repository snapshot contains no
+  accessibility API, bridge, runnable suite, or committed screen-reader result.
+- **Sun IME is partial:** only a checked-in macOS native-IME smoke is present.
+- **Sun text shaping is partial:** the provider catalog marks `TextShaping`
+  partial even though the repository has a deterministic conformance suite.
+- **Accessibility `verified` scope:** where used, it means first-party
+  documentation or source establishes an accessibility integration. It is not a
+  blanket claim of independent screen-reader certification. MyGo's official
+  guide names platform screen readers; NSGo's guide explicitly marks manual
+  verification pending.
+
+## MoUI/Sun Baseline
+
+This section is deliberately separate from the competitor rows. It records only
+what this repository can prove about its own renderer, tests, platform routes,
+and release boundary.
+
+| Baseline capability | Evidence in this repository | Status |
+| --- | --- | --- |
+| Desktop routes | `tests/parity/matrix.json` marks macOS, Windows, and Linux supported; checked-in CI covers native lab jobs | `verified` for route evidence |
+| Mobile routes | `tests/parity/matrix.json` marks iOS, Android, and HarmonyOS missing | `unknown` |
+| Web/WASM | `moui_sun_renderer/moon.pkg` declares `supported_targets = "native"`; `docs/parity.md` excludes Web/WASM from the six targets | `not-applicable` |
+| Renderer/backend policy | `moui_sun_renderer/backend/selector.mbt` and `selector_test.mbt`; `docs/compatibility.md` | `verified` |
+| Text shaping | `checks/capabilities.json` marks `TextShaping` partial; `tests/text_conformance` covers CJK, bidi, emoji clusters, combining marks, line breaks, and fallback | `partial` |
+| Accessibility | No accessible API, bridge, test, or manual screen-reader artifact found | `unknown` |
+| Input/IME | `tests/macos_sun_ime_smoke/main.mbt` uses `native_ime_runtime_smoke=true`; macOS-only | `partial` |
+| Image loading | `moui_sun_renderer/renderer_image_codec_test.mbt` and `renderer_image_retry_test.mbt` | `verified` |
+| Layer/compositing | `checks/capabilities.json` marks `LayerCompositing` supported; renderer tests and `tests/golden` cover layers, masks, blends, filters, caching, and deterministic pixels | `verified` |
+| API/release status | Modules at `0.11.0`; `checks/release-modules.json` and `docs/compatibility.md` record an experimental external lab with no Stage 2 publish | `partial` |
+
+The local baseline commands are:
+
+```sh
+moon test tools/capabilities --target native
+moon test moui_sun_renderer --target native
+moon test tests/golden --target native
+moon run tests/text_conformance --target native -- --out artifacts/text-conformance
+node --test tests/parity/matrix.test.mjs
+node --test tools/validate-release-closure.test.mjs
+```
+
+The canonical CPU baseline measurement is:
+
+```sh
+moon run tests/cpu_bench --target native -- \
+  --json-out artifacts/cpu-bench/report.json \
+  --md-out artifacts/cpu-bench/report.md \
+  --compare-baseline tests/cpu_bench/baseline.json
+```
+
+The macOS-only IME smoke is:
+
+```sh
+moon run tests/macos_sun_ime_smoke --target native
+```
+
+The CPU benchmark fixes all scenes at 512x512 physical pixels and scale factor
+1.0. It reports a checksum, unsupported-command count, raw samples, median,
+p95, minimum, maximum, mean, and iterations per second. The checked-in baseline
+was recorded with two warmups and 21 samples. The benchmark is CPU raster
+evidence; it does not claim GPU, presentation-latency, or physical-desktop
+performance. CI, Xvfb, and headless runs are behavior evidence, not L3
+physical-desktop evidence.
+
+The reproducible local comparison wrapper is:
+
+```sh
+node tools/competitive-bench/run.mjs \
+  --out artifacts/competitive-bench/report.json
+```
+
+With no `--competitor-report`, it emits `unknown` for the competitor side and
+never installs, downloads, or executes a competitor binary. See
+[`tools/competitive-bench/README.md`](../tools/competitive-bench/README.md) for
+the adapter contract and fixed-scene procedure.
+
+Validate this matrix and the unchanged release closure with:
+
+```sh
+node tools/validate-competitive-matrix.mjs
+node --test tools/validate-competitive-matrix.test.mjs
+node tools/validate-release-closure.mjs
+node --test tools/validate-release-closure.test.mjs
+```
+
+## What Would Prove Superiority
+
+No framework wins a capability row from documentation alone. A superiority
+claim needs a paired, reproducible comparison that passes correctness gates
+first.
+
+### Concrete Scenarios
+
+1. **Fixed CPU raster scenes.** Run all nine scenes in
+   `tests/cpu_bench/scenes.mbt` on both sides: `rect`, `rounded`, `gradient`,
+   `shadow`, `text`, `image`, `clip`, `transform`, and `layer`. Use the same
+   draw commands, colors, fonts, images, 512x512 physical surface, scale factor
+   1.0, warmup count, sample count, and iterations per sample.
+2. **Text correctness.** Use the case families in
+   `tests/text_conformance/cases.mbt`: CJK clusters and fallback, combining
+   marks, emoji ZWJ sequences, bidi visual order, line breaking, and font
+   fallback. Compare cluster boundaries, caret positions, selection ranges,
+   glyph runs, and rendered output.
+3. **Input and IME.** Run the same text field, multiline field, and custom
+   canvas editor through platform input methods on macOS, Windows, and Linux.
+   Check preedit ranges, composition underlines, candidate placement, commit,
+   cancel, blur, and caret movement.
+4. **Accessibility.** Build the same semantic tree with buttons, checkboxes,
+   text fields, sliders, lists, dialogs, and live regions. Verify roles, names,
+   values, states, focus traversal, actions, and announcements in the target
+   platform's accessibility inspector and with a real screen reader.
+5. **Resource lifecycle.** Repeat image load/retry/dispose, retained-layer
+   hit/miss/resize/dispose, shadow-cache budget, and repeated frame rendering.
+   Record peak resident memory, allocations, cache hit rates, and stale-resource
+   diagnostics.
+6. **Platform route proof.** Run the same app on a physical macOS, Windows, and
+   Linux desktop with the presentation route observed. A headless test does not
+   establish a physical-desktop route.
+
+### Correctness Gates
+
+A performance comparison is invalid unless both sides pass these gates:
+
+- **Geometry gate:** expected pixels or an agreed reference diff for every
+  fixed scene, with anti-aliasing tolerance predeclared.
+- **Determinism gate:** repeated fresh instances produce identical output; a
+  second render through the same instance remains pixel-stable.
+- **Command gate:** unsupported commands are zero; omitted or substituted
+  effects fail the comparison rather than being treated as a fast path.
+- **Text gate:** every conformance case passes on both sides using the same
+  fonts and locale inputs.
+- **Input/IME gate:** composition and commit traces match the required behavior.
+- **Accessibility gate:** semantic-tree inspection and real screen-reader runs
+  pass; an API wrapper alone is insufficient.
+- **Resource gate:** no leaked layers, images, textures, or stale completion
+  callbacks after repeated cycles.
+
+### Performance Methodology
+
+- Use the same machine, CPU model, GPU model when applicable, operating system
+  build, architecture, power mode, and background-load conditions. Different
+  hardware is not a paired comparison.
+- Build both sides in release mode with the same optimization intent. Record the
+  exact compiler, framework commit/tag, build flags, and dependency versions.
+- Use the same fixed scenes, input data, fonts, image assets, resolution, scale
+  factor, warmup, sample count, and iterations per sample.
+- Alternate or randomize the run order between the two frameworks to reduce
+  thermal and ordering bias. Preserve raw samples; report median, p95, and
+  dispersion, not one best run.
+- Compare per-scene paired ratios only after correctness passes. Report the
+  protocol, raw data, and any excluded run; never convert a single unpaired
+  measurement into an absolute claim.
+- Predeclare the practical-significance threshold before measuring. A result
+  that does not clear both the correctness gate and the repeatable paired
+  threshold remains `unknown`, not a win.
+- Treat startup, steady-state frame time, text shaping, image decode,
+  compositing, memory, and input latency as separate scenarios. A win in one
+  scenario does not imply a win in another.
+
+## Evidence Key
+
+These IDs are the same IDs used by `competitive-matrix.json`. URLs marked
+`repository` or `release` are first-party sources pinned to the observed tag or
+commit where possible. Local entries include a repository-relative path, a
+command, and a test or case name.
+
+### MyGo
+
+- `mygo-desktop` — `repository` — <https://github.com/egoist/mygo/blob/de401c21db371f73ddabc8e84c596c78105f31ac/docs/getting-started.md>
+- `mygo-mobile` — `repository` — <https://github.com/egoist/mygo/blob/de401c21db371f73ddabc8e84c596c78105f31ac/docs/mobile/README.md>
+- `mygo-web` — `repository` — <https://github.com/egoist/mygo/blob/de401c21db371f73ddabc8e84c596c78105f31ac/docs/ui/browsers.md>
+- `mygo-renderer` — `repository` — <https://github.com/egoist/mygo/blob/de401c21db371f73ddabc8e84c596c78105f31ac/docs/ui/rendering.md>
+- `mygo-text` — `repository` — <https://github.com/egoist/mygo/blob/de401c21db371f73ddabc8e84c596c78105f31ac/docs/ui/text.md>
+- `mygo-a11y` — `repository` — <https://github.com/egoist/mygo/blob/de401c21db371f73ddabc8e84c596c78105f31ac/docs/ui/accessibility.md>
+- `mygo-ime` — `repository` — <https://github.com/egoist/mygo/blob/de401c21db371f73ddabc8e84c596c78105f31ac/docs/ui/text-input.md>
+- `mygo-images` — `repository` — <https://github.com/egoist/mygo/blob/de401c21db371f73ddabc8e84c596c78105f31ac/docs/ui/image.md>
+- `mygo-layers` — `repository` — <https://github.com/egoist/mygo/blob/de401c21db371f73ddabc8e84c596c78105f31ac/docs/ui/shaders.md>
+- `mygo-release` — `release` — <https://github.com/egoist/mygo/releases/tag/v1.0.0-beta.14>
+
+### NSGo
+
+- `nsgo-platforms` — `repository` — <https://github.com/nsgo-dev/nsgo/blob/a00386746194bf6720082379faadab2b2d822a0e/README.md>
+- `nsgo-gpu` — `repository` — <https://github.com/nsgo-dev/nsgo/blob/a00386746194bf6720082379faadab2b2d822a0e/docs/architecture/gpu.md>
+- `nsgo-native-layers` — `repository` — <https://github.com/nsgo-dev/nsgo/blob/a00386746194bf6720082379faadab2b2d822a0e/docs/architecture/layers.md>
+- `nsgo-text` — `repository` — <https://github.com/nsgo-dev/nsgo/blob/a00386746194bf6720082379faadab2b2d822a0e/docs/architecture/text.md>
+- `nsgo-a11y` — `repository` — <https://github.com/nsgo-dev/nsgo/blob/a00386746194bf6720082379faadab2b2d822a0e/docs/architecture/accessibility.md>
+- `nsgo-a11y-yaml` — `repository` — <https://github.com/nsgo-dev/nsgo/blob/a00386746194bf6720082379faadab2b2d822a0e/accessibility-capabilities.yaml>
+- `nsgo-ime` — `repository` — <https://github.com/nsgo-dev/nsgo/blob/a00386746194bf6720082379faadab2b2d822a0e/docs/architecture/text.md>
+- `nsgo-images` — `repository` — <https://github.com/nsgo-dev/nsgo/blob/a00386746194bf6720082379faadab2b2d822a0e/docs/architecture/images.md>
+- `nsgo-api` — `repository` — <https://github.com/nsgo-dev/nsgo/blob/a00386746194bf6720082379faadab2b2d822a0e/docs/architecture/api-stability.md>
+- `nsgo-release` — `release` — <https://github.com/nsgo-dev/nsgo/releases/tag/v0.7.0>
+
+### CPUI
+
+- `cpui-platforms` — `repository` — <https://github.com/DEEIX-AI/cpui/blob/94b8bceba0b63baa50e8d17d9b64105c73dea143/README.md>
+- `cpui-browser` — `repository` — <https://github.com/DEEIX-AI/cpui/blob/94b8bceba0b63baa50e8d17d9b64105c73dea143/docs/design.md>
+- `cpui-renderer` — `repository` — <https://github.com/DEEIX-AI/cpui/blob/94b8bceba0b63baa50e8d17d9b64105c73dea143/crates/cpui-render/README.md>
+- `cpui-design` — `repository` — <https://github.com/DEEIX-AI/cpui/blob/94b8bceba0b63baa50e8d17d9b64105c73dea143/docs/design.md>
+- `cpui-text` — `repository` — <https://github.com/DEEIX-AI/cpui/blob/94b8bceba0b63baa50e8d17d9b64105c73dea143/CHANGELOG.md>
+- `cpui-a11y` — `repository` — <https://github.com/DEEIX-AI/cpui/blob/94b8bceba0b63baa50e8d17d9b64105c73dea143/CHANGELOG.md>
+- `cpui-ime` — `repository` — <https://github.com/DEEIX-AI/cpui/blob/94b8bceba0b63baa50e8d17d9b64105c73dea143/CHANGELOG.md>
+- `cpui-images` — `repository` — <https://github.com/DEEIX-AI/cpui/blob/94b8bceba0b63baa50e8d17d9b64105c73dea143/docs/guide.md>
+- `cpui-offscreen` — `repository` — <https://github.com/DEEIX-AI/cpui/blob/94b8bceba0b63baa50e8d17d9b64105c73dea143/docs/guide.md>
+- `cpui-layer-source` — `repository` — <https://github.com/DEEIX-AI/cpui/blob/94b8bceba0b63baa50e8d17d9b64105c73dea143/crates/cpui-render/src/draw/canvas/layer.rs>
+- `cpui-api` — `repository` — <https://github.com/DEEIX-AI/cpui/blob/94b8bceba0b63baa50e8d17d9b64105c73dea143/docs/versioning.md>
+- `cpui-release` — `release` — <https://github.com/DEEIX-AI/cpui/releases/tag/v0.4.0>
+
+### GPUI
+
+- `gpui-platforms` — `repository` — <https://github.com/zed-industries/gpui/blob/531fd5df2f7fb9c6f8406f885c5254dfa5755ba9/README.md>
+- `gpui-text` — `repository` — <https://github.com/zed-industries/gpui/blob/531fd5df2f7fb9c6f8406f885c5254dfa5755ba9/crates/gpui/src/text_system.rs>
+- `gpui-a11y` — `repository` — <https://github.com/zed-industries/gpui/blob/531fd5df2f7fb9c6f8406f885c5254dfa5755ba9/docs/src/app/accessibility.md>
+- `gpui-a11y-example` — `repository` — <https://github.com/zed-industries/gpui/blob/531fd5df2f7fb9c6f8406f885c5254dfa5755ba9/crates/gpui/examples/a11y.rs>
+- `gpui-input` — `repository` — <https://github.com/zed-industries/gpui/blob/531fd5df2f7fb9c6f8406f885c5254dfa5755ba9/crates/gpui/src/input.rs>
+- `gpui-images` — `repository` — <https://github.com/zed-industries/gpui/blob/531fd5df2f7fb9c6f8406f885c5254dfa5755ba9/crates/gpui/src/elements/image_cache.rs>
+- `gpui-image-example` — `repository` — <https://github.com/zed-industries/gpui/blob/531fd5df2f7fb9c6f8406f885c5254dfa5755ba9/crates/gpui/examples/image_loading.rs>
+- `gpui-scene` — `repository` — <https://github.com/zed-industries/gpui/blob/531fd5df2f7fb9c6f8406f885c5254dfa5755ba9/crates/gpui/src/scene.rs>; source tests `layers_are_drawn_in_paint_order` and `nested_layers_are_drawn_above_their_parents`
+- `gpui-api` — `repository` — <https://github.com/zed-industries/gpui/blob/531fd5df2f7fb9c6f8406f885c5254dfa5755ba9/docs/src/reference/versioning.md>
+- `gpui-crate-release` — `release` — <https://crates.io/crates/gpui/0.3.0>
+
+### MoUI/Sun
+
+- `sun-desktop-route` — `local` — `tests/parity/matrix.json`; `node --test tests/parity/matrix.test.mjs`; test `the checked-in matrix is valid and covers the catalog exactly`
+- `sun-mobile-gap` — `local` — `tests/parity/matrix.json`; `node --test tests/parity/matrix.test.mjs`; test `the six target platforms exclude WASM/web and mobile routes stay unknown`
+- `sun-web-scope` — `local` — `tests/parity/matrix.json`; `node --test tests/parity/matrix.test.mjs`; test `the six target platforms exclude WASM/web and mobile routes stay unknown`
+- `sun-backend` — `local` — `moui_sun_renderer/backend/selector_test.mbt`; `moon test moui_sun_renderer/backend --target native`; test `macOS with a compatible native surface selects Metal`
+- `sun-text-catalog` — `local` — `tools/capabilities/capabilities_test.mbt`; `moon test tools/capabilities --target native`; test `sun capability catalog is complete and uses the owned labels`
+- `sun-text-conformance` — `local` — `tests/text_conformance/cases.mbt`; `moon run tests/text_conformance --target native -- --out artifacts/text-conformance`; cases `cjk.clusters.mixed_scripts`, `bidi.visual.latin_hebrew`, `emoji.zwj.cluster`
+- `sun-ime-smoke` — `local` — `tests/macos_sun_ime_smoke/main.mbt`; `moon run tests/macos_sun_ime_smoke --target native`; smoke `native_ime_runtime_smoke=true`
+- `sun-images` — `local` — `moui_sun_renderer/renderer_image_codec_test.mbt`; `moon test moui_sun_renderer --target native`; test `sun renderer decodes jpeg data uri and local files`
+- `sun-layers` — `local` — `moui_sun_renderer/renderer_test.mbt`; `moon test moui_sun_renderer --target native`; test `sun renderer nested layers with opacity compositing`
+- `sun-golden` — `local` — `tests/golden/golden_test.mbt`; `moon test tests/golden --target native`; test `golden scenes match the checked-in pixel baselines`
+- `sun-release` — `local` — `checks/release-modules.json`; `node --test tools/validate-release-closure.test.mjs`; test `the checked-in lab satisfies the release closure`
+
+## Remaining Unknowns
+
+- No competitor was installed or executed for this observation. All competitor
+  performance results are therefore `unknown`; this document contains no
+  competitor timing numbers.
+- MyGo, NSGo, CPUI, and GPUI capability cells are source-verified, not locally
+  built or run on this Linux worker. Their source claims should be re-run on the
+  named platform before making a platform-quality claim.
+- MoUI/Sun accessibility is `unknown`. No source was found to support a
+  verified or partial accessibility cell.
+- GPUI has both a semver crate release (`0.3.0`) and a later non-semver GitHub
+  release tag; they are recorded separately and not merged into one release
+  claim.
+- NSGo's LICENSE and NOTICE state Apache-2.0, while GitHub's license detector
+  reports `NOASSERTION`. The primary repository texts were used.
+- CPUI compiles WebAssembly examples but explicitly does not support the
+  browser as a target, so Web/WASM is `partial`, not `verified`.
