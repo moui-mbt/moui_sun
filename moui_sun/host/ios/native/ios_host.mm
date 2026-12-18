@@ -60,7 +60,7 @@ static int32_t moui_ios_apply_layer_metrics(
   return 0;
 }
 
-MOONBIT_FFI_EXPORT
+extern "C" MOONBIT_FFI_EXPORT
 int32_t moui_ios_surface_prepare(
     uint64_t view_handle,
     uint64_t layer_handle,
@@ -91,7 +91,7 @@ int32_t moui_ios_surface_prepare(
   return 0;
 }
 
-MOONBIT_FFI_EXPORT
+extern "C" MOONBIT_FFI_EXPORT
 int32_t moui_ios_surface_resize(
     uint64_t view_handle,
     uint64_t layer_handle,
@@ -127,7 +127,7 @@ int32_t moui_ios_surface_resize(
   return 0;
 }
 
-MOONBIT_FFI_EXPORT
+extern "C" MOONBIT_FFI_EXPORT
 int32_t moui_ios_surface_present_rgba(
     uint64_t layer_handle,
     int32_t width,
