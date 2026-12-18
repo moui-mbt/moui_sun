@@ -9,9 +9,9 @@
 /// placeholder glyphs.
 
 ///|
-fn sun_test_is_sans_role(role : SunPlatformFontRole) -> Bool {
+fn sun_test_is_sans_role(role : @font_query.SunPlatformFontRole) -> Bool {
   match role {
-    Sans => true
+    @font_query.Sans => true
     _ => false
   }
 }
@@ -31,7 +31,7 @@ fn sun_test_payload_bytes(values : Array[Int32]) -> Bytes {
 
 ///|
 test "sun platform font payload decodes to a well-formed discovery" {
-  match sun_platform_font_discovery() {
+  match @font_query.sun_platform_font_discovery() {
     None => fail("native platform font payload did not decode")
     Some(discovery) => {
       for match_entry in discovery.matches {
@@ -47,10 +47,10 @@ test "sun platform font payload decodes to a well-formed discovery" {
 ///|
 test "sun platform font payload rejects a short or mistyped header" {
   let no_payload : Bytes = Bytes::from_array([])
-  assert_true(sun_decode_platform_font_payload(no_payload) is None)
+  assert_true(@font_query.sun_decode_platform_font_payload(no_payload) is None)
   // version 3, no matches, no list entries: the empty discovery.
   let empty = sun_test_payload_bytes([3, 0, 0])
-  match sun_decode_platform_font_payload(empty) {
+  match @font_query.sun_decode_platform_font_payload(empty) {
     Some(discovery) => {
       assert_true(discovery.matches.is_empty())
       assert_true(discovery.entries.is_empty())
@@ -59,22 +59,31 @@ test "sun platform font payload rejects a short or mistyped header" {
   }
   // Unknown version.
   assert_true(
-    sun_decode_platform_font_payload(sun_test_payload_bytes([1, 0, 0])) is None,
+    @font_query.sun_decode_platform_font_payload(
+      sun_test_payload_bytes([1, 0, 0]),
+    )
+    is None,
   )
   // Version 2 is the pre-symbol layout; the decoder must not accept a payload
   // whose role codes it would misread.
   assert_true(
-    sun_decode_platform_font_payload(sun_test_payload_bytes([2, 0, 0])) is None,
+    @font_query.sun_decode_platform_font_payload(
+      sun_test_payload_bytes([2, 0, 0]),
+    )
+    is None,
   )
   // A list count with a truncated path length prefix.
   assert_true(
-    sun_decode_platform_font_payload(sun_test_payload_bytes([3, 0, 1])) is None,
+    @font_query.sun_decode_platform_font_payload(
+      sun_test_payload_bytes([3, 0, 1]),
+    )
+    is None,
   )
 }
 
 ///|
 test "sun platform font payload accepts the discovered system sans face" {
-  match sun_platform_font_discovery() {
+  match @font_query.sun_platform_font_discovery() {
     None => fail("native platform font payload did not decode")
     Some(discovery) => {
       let mut sans_path = ""
@@ -86,7 +95,7 @@ test "sun platform font payload accepts the discovered system sans face" {
         }
       }
       if has_sans {
-        match sun_platform_font_file_data(sans_path) {
+        match @font_query.sun_platform_font_file_data(sans_path) {
           None => fail("discovered sans face is unreadable: \{sans_path}")
           Some(data) => assert_true(data.length() > 1024)
         }
@@ -113,7 +122,7 @@ test "sun draws system sans text from a discovered outline face" {
     ),
     target,
   )
-  let has_system_sans = match sun_platform_font_discovery() {
+  let has_system_sans = match @font_query.sun_platform_font_discovery() {
     Some(discovery) =>
       discovery.matches.any(match_entry => {
         sun_test_is_sans_role(match_entry.role)
@@ -172,7 +181,7 @@ test "sun registers a parsed outline face and draws with grayscale coverage" {
     ),
     target,
   )
-  let has_system_sans = match sun_platform_font_discovery() {
+  let has_system_sans = match @font_query.sun_platform_font_discovery() {
     Some(discovery) =>
       discovery.matches.any(match_entry => {
         sun_test_is_sans_role(match_entry.role)
@@ -258,7 +267,7 @@ test "sun text with an unknown family falls back without raising" {
 /// through the same fontconfig quantisation, so Sun has to land on the same
 /// file to draw bold text with the same advance widths.
 test "sun platform font payload reports a bold sans face" {
-  match sun_platform_font_discovery() {
+  match @font_query.sun_platform_font_discovery() {
     None => fail("native platform font payload did not decode")
     Some(discovery) => {
       let mut regular_path = ""
@@ -274,7 +283,7 @@ test "sun platform font payload reports a bold sans face" {
         }
       }
       if !bold_path.is_empty() {
-        match sun_platform_font_file_data(bold_path) {
+        match @font_query.sun_platform_font_file_data(bold_path) {
           None => fail("discovered bold sans face is unreadable: \{bold_path}")
           Some(data) => assert_true(data.length() > 1024)
         }
@@ -288,7 +297,7 @@ test "sun platform font payload reports a bold sans face" {
 
 ///|
 fn sun_test_has_distinct_bold_sans() -> Bool {
-  match sun_platform_font_discovery() {
+  match @font_query.sun_platform_font_discovery() {
     None => false
     Some(discovery) => {
       let mut regular_path = ""
@@ -403,7 +412,7 @@ test "sun measured label re-lays without wrapping at its own width" {
     target,
   )
   let text_system = renderer.text_system()
-  let has_system_sans = match sun_platform_font_discovery() {
+  let has_system_sans = match @font_query.sun_platform_font_discovery() {
     Some(discovery) =>
       discovery.matches.any(match_entry => {
         sun_test_is_sans_role(match_entry.role)
@@ -458,13 +467,13 @@ test "weight buckets quantise on the fontconfig scale Skia matches on" {
 /// a text glyph (`DrawText("?")` in the checkbox view) and U+2713 is not in the
 /// text families, so without a symbol face it painted the .notdef box.
 test "sun fallback stack covers the check mark when a symbol face exists" {
-  let discovery = match sun_platform_font_discovery() {
+  let discovery = match @font_query.sun_platform_font_discovery() {
     None => return
     Some(discovery) => discovery
   }
   let has_symbol = discovery.matches.any(match_entry => {
     match match_entry.role {
-      Symbol => true
+      @font_query.Symbol => true
       _ => false
     }
   })
@@ -500,7 +509,10 @@ test "sun fallback stack covers the check mark when a symbol face exists" {
 /// through its own name only, so registering it cannot change how body text
 /// resolves on a host that has one.
 test "sun symbol role registers no generic text family" {
-  let families = sun_platform_role_families(Symbol, "Segoe UI Symbol")
+  let families = sun_platform_role_families(
+    @font_query.Symbol,
+    "Segoe UI Symbol",
+  )
   assert_eq(families.length(), 1)
   match families[0] {
     Name(name) => assert_eq(name, "Segoe UI Symbol")

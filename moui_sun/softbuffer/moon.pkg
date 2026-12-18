@@ -1,5 +1,6 @@
 import {
   "wzzc-dev/moui_sun/graphics",
+  "wzzc-dev/moui_sun/host",
 }
 
 supported_targets = "native"

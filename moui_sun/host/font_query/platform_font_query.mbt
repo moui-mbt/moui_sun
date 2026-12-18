@@ -28,7 +28,7 @@
 /// the same quantisation the Skia fontconfig provider applies, so both
 /// renderers pick a bold face at the same weight. Version 3 added the symbol
 /// role; a host that resolves no symbol face simply omits it.
-priv enum SunPlatformFontRole {
+pub(all) enum SunPlatformFontRole {
   Sans
   Monospace
   Serif
@@ -36,7 +36,7 @@ priv enum SunPlatformFontRole {
 }
 
 ///|
-priv struct SunPlatformFontMatch {
+pub(all) struct SunPlatformFontMatch {
   role : SunPlatformFontRole
   /// CSS weight bucket this face was matched for; 400 is the regular bucket.
   weight : Int32
@@ -45,13 +45,13 @@ priv struct SunPlatformFontMatch {
 }
 
 ///|
-priv struct SunPlatformFontListEntry {
+pub(all) struct SunPlatformFontListEntry {
   path : String
   family : String
 }
 
 ///|
-priv struct SunPlatformFontDiscovery {
+pub(all) struct SunPlatformFontDiscovery {
   matches : Array[SunPlatformFontMatch]
   entries : Array[SunPlatformFontListEntry]
 }
@@ -77,7 +77,7 @@ let sun_platform_font_file_cache : Ref[SunPlatformFontFileCache] = Ref({
 /// Read a discovered font file. Unreadable paths are remembered as missing and
 /// yield `None`; they never raise. Callers that register multiple aliases of
 /// the same path read it once and pass the parsed face to every alias.
-fn sun_platform_font_file_data(path : String) -> Bytes? {
+pub fn sun_platform_font_file_data(path : String) -> Bytes? {
   let cache = sun_platform_font_file_cache.val
   if cache.missing.contains(path) {
     return None
@@ -97,14 +97,14 @@ fn sun_platform_font_file_data(path : String) -> Bytes? {
 }
 
 ///|
-fn sun_platform_font_read_string(
+pub fn sun_platform_font_read_string(
   payload : Bytes,
   offset : Int32,
 ) -> (String, Int32)? {
   if offset < 0 || offset + 4 > payload.length() {
     return None
   }
-  let length = @render_common.async_image_read_i32_le(payload, offset)
+  let length = sun_platform_font_read_i32_le(payload, offset)
   if length < 0 || length > payload.length() - offset - 4 {
     return None
   }
@@ -114,7 +114,16 @@ fn sun_platform_font_read_string(
 }
 
 ///|
-fn sun_platform_font_role(code : Int32) -> SunPlatformFontRole? {
+fn sun_platform_font_read_i32_le(payload : Bytes, offset : Int32) -> Int32 {
+  let b0 = payload[offset].to_uint()
+  let b1 = payload[offset + 1].to_uint()
+  let b2 = payload[offset + 2].to_uint()
+  let b3 = payload[offset + 3].to_uint()
+  (b0 | (b1 << 8) | (b2 << 16) | (b3 << 24)).reinterpret_as_int()
+}
+
+///|
+pub fn sun_platform_font_role(code : Int32) -> SunPlatformFontRole? {
   match code {
     0 => Some(Sans)
     1 => Some(Monospace)
@@ -128,17 +137,17 @@ fn sun_platform_font_role(code : Int32) -> SunPlatformFontRole? {
 /// Decode the native discovery payload. `None` means the payload itself is
 /// malformed (wrong version, truncated lengths); a well-formed payload with no
 /// matches decodes to empty arrays, which is the "no fontconfig" case.
-fn sun_decode_platform_font_payload(
+pub fn sun_decode_platform_font_payload(
   payload : Bytes,
 ) -> SunPlatformFontDiscovery? {
   if payload.length() < 8 {
     return None
   }
-  let version = @render_common.async_image_read_i32_le(payload, 0)
+  let version = sun_platform_font_read_i32_le(payload, 0)
   if version != 3 {
     return None
   }
-  let match_count = @render_common.async_image_read_i32_le(payload, 4)
+  let match_count = sun_platform_font_read_i32_le(payload, 4)
   // One role × weight slot per discovery; 4 roles × 6 weights caps a payload
   // that claims more matches than the layout can hold.
   if match_count < 0 || match_count > 24 {
@@ -150,7 +159,7 @@ fn sun_decode_platform_font_payload(
     if offset + 4 > payload.length() {
       return None
     }
-    let role_code = @render_common.async_image_read_i32_le(payload, offset)
+    let role_code = sun_platform_font_read_i32_le(payload, offset)
     offset += 4
     match sun_platform_font_role(role_code) {
       None => return None
@@ -158,7 +167,7 @@ fn sun_decode_platform_font_payload(
         if offset + 4 > payload.length() {
           return None
         }
-        let weight = @render_common.async_image_read_i32_le(payload, offset)
+        let weight = sun_platform_font_read_i32_le(payload, offset)
         offset += 4
         if !sun_platform_font_weight_is_known(weight) {
           return None
@@ -178,7 +187,7 @@ fn sun_decode_platform_font_payload(
   if offset + 4 > payload.length() {
     return None
   }
-  let list_count = @render_common.async_image_read_i32_le(payload, offset)
+  let list_count = sun_platform_font_read_i32_le(payload, offset)
   offset += 4
   if list_count < 0 {
     return None
@@ -205,7 +214,7 @@ fn sun_decode_platform_font_payload(
 /// CSS weight buckets the native stub queries, in ascending order. Keeping the
 /// list here (not just in the stub) lets the decoder reject a payload from a
 /// stub that drifted, instead of silently mis-registering faces.
-fn sun_platform_font_weight_is_known(weight : Int32) -> Bool {
+pub fn sun_platform_font_weight_is_known(weight : Int32) -> Bool {
   weight == 100 ||
   weight == 300 ||
   weight == 400 ||
@@ -215,6 +224,6 @@ fn sun_platform_font_weight_is_known(weight : Int32) -> Bool {
 }
 
 ///|
-fn sun_platform_font_discovery() -> SunPlatformFontDiscovery? {
+pub fn sun_platform_font_discovery() -> SunPlatformFontDiscovery? {
   sun_decode_platform_font_payload(sun_platform_font_payload())
 }

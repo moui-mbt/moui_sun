@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "description": "Machine-readable MoUI-Sun host adapter support matrix. A supported target must name a checked-in build or present route; mobile targets stay stub or planned until such a route exists.",
+  "targets": [
+    {
+      "id": "macos",
+      "kind": "desktop",
+      "status": "supported",
+      "routeArtifact": "moui_sun/softbuffer/native_renderer.c"
+    },
+    {
+      "id": "ios",
+      "kind": "mobile",
+      "status": "stub",
+      "routeArtifact": null
+    },
+    {
+      "id": "android",
+      "kind": "mobile",
+      "status": "stub",
+      "routeArtifact": null
+    },
+    {
+      "id": "harmonyos",
+      "kind": "mobile",
+      "status": "stub",
+      "routeArtifact": null
+    },
+    {
+      "id": "windows",
+      "kind": "desktop",
+      "status": "supported",
+      "routeArtifact": "moui_sun/softbuffer/native_renderer.c"
+    },
+    {
+      "id": "linux",
+      "kind": "desktop",
+      "status": "supported",
+      "routeArtifact": "moui_sun_renderer/binding_factory.mbt"
+    }
+  ]
+}

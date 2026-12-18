@@ -149,6 +149,25 @@ pub fn NativeSurface::present_bytes(
 }
 
 ///|
+/// Present one host RGBA frame through the adapter contract. The raw present
+/// methods remain available for callers that own pixel dimensions directly.
+pub fn NativeSurface::present_host_frame(
+  self : NativeSurface,
+  frame : @host.RgbaFrame,
+) -> Result[Unit, @host.HostError] {
+  match
+    self.present_bytes(
+      frame.get_width(),
+      frame.get_height(),
+      frame.get_row_bytes(),
+      frame.get_pixels(),
+    ) {
+    Ok(_) => Ok(())
+    Err(error) => Err(@host.PresentFailed(error))
+  }
+}
+
+///|
 pub fn NativeSurface::present_pixels(
   self : NativeSurface,
   width : Int32,

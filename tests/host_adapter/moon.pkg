@@ -1,0 +1,11 @@
+supported_targets = "+native"
+
+import {
+  "moonbitlang/core/env",
+  "moonbitlang/x/fs",
+  "wzzc-dev/moui_sun/graphics",
+  "wzzc-dev/moui_sun/host",
+  "wzzc-dev/moui_sun/host/native" @host_native,
+  "wzzc-dev/moui_sun/softbuffer",
+  "wzzc-dev/moui_sun/text",
+}

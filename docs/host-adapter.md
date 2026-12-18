@@ -1,0 +1,55 @@
+# Host adapter boundary
+
+`moui_sun/host` is the portable seam between the Sun CPU renderer and a
+desktop, mobile, embedded, or test host. It contains contracts and deterministic
+in-memory implementations only; it does not import a native windowing or
+third-party graphics library.
+
+## Contracts
+
+- `HostSurface` owns logical metrics, pixel-size conversion, resize, and RGBA
+  present. `HostSurfaceMetrics` keeps logical size and scale together, and
+  `RgbaFrame` carries the row stride explicitly.
+- `AssetSource` reads keyed bytes and returns `MissingAsset` or
+  `UnreadableAsset` instead of raising through the renderer.
+- `HostFontSource` resolves font bytes and platform font discovery. Missing or
+  unreadable files use `AssetError`; a failed platform query uses
+  `PlatformFontQueryFailed`.
+- Present failures keep the existing typed `PresentError` inside
+  `HostError::PresentFailed`; adapters do not flatten it to a string.
+
+`MemorySurface`, `MemoryAssetSource`, and `MemoryFontSource` provide
+deterministic success and failure paths for tests and embedded hosts.
+
+## Native adapters
+
+`moui_sun/host/native` is the desktop implementation:
+
+- `NativeHostSurface` converts logical metrics to pixels and delegates present
+  validation and upload to `moui_sun/softbuffer`'s `NativeSurface`.
+- `NativeFontSource` delegates to the checked-in
+  `moui_sun/host/font_query` platform bridge and returns typed asset errors for
+  missing or unreadable font files.
+- `host_is_macos()` delegates to the existing runtime macOS probe.
+
+The native package is the only host package that imports `softbuffer`. The
+portable `moui_sun/host` package remains usable by tests and future non-native
+hosts without that dependency.
+
+## Consumers
+
+- `NativeSurface::present_host_frame` accepts a `RgbaFrame` and returns
+  `Result[Unit, HostError]`; `NativeHostSurface` uses that path.
+- `moui_sun/text` exposes `read_file_result(path)` through `AssetSource` while
+  keeping the historical raising `read_file` as a thin wrapper.
+- The renderer provider and text resolver consume the moved public platform
+  font-query bridge instead of owning their own native stub.
+
+Mobile constructors (`ios_host_surface`, `android_host_surface`, and
+`harmonyos_host_surface`) compile on the portable package and return
+`UnsupportedHost` until a real build and present route exists. They are not
+wired into `moui_sun_renderer::raster()` or treated as shipping providers.
+
+The checked-in support matrix is
+[`checks/host-targets.json`](../checks/host-targets.json), described in
+[host-targets.md](host-targets.md).

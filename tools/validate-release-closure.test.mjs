@@ -1,23 +1,105 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdtempSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 import {
   findForbiddenRuntimeClosure,
   findForbiddenProductionDependencies,
   findMouiRegistryPins,
   findSkiaWorkspaceMembers,
+  HOST_TARGET_IDS,
   MOUI_REGISTRY_VERSION,
   parseMoonWorkMembers,
+  validateHostTargets,
   validateRepo,
 } from "./validate-release-closure.mjs";
+
+const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
 test("the checked-in lab satisfies the release closure", () => {
   const result = validateRepo();
   assert.deepEqual(result.errors, []);
   assert.equal(result.release.baseDependency.version, MOUI_REGISTRY_VERSION);
   assert.equal(result.release.baseDependency.pinnedCommit, undefined);
+});
+
+test("the checked-in host target matrix is honest and route-backed", () => {
+  const result = validateHostTargets();
+  assert.deepEqual(result.errors, []);
+  assert.deepEqual(
+    result.targets.map(target => target.id).sort(),
+    [...HOST_TARGET_IDS].sort(),
+  );
+  for (const target of result.targets) {
+    if (target.kind === "mobile") {
+      assert.notEqual(target.status, "supported");
+      assert.equal(target.routeArtifact, null);
+    } else {
+      assert.equal(target.status, "supported");
+      assert.equal(typeof target.routeArtifact, "string");
+    }
+  }
+});
+
+test("the host target matrix rejects a false mobile supported claim", () => {
+  const root = mkdtempSync(join(tmpdir(), "moui-sun-host-targets-"));
+  try {
+    mkdirSync(join(root, "checks"), { recursive: true });
+    const catalog = JSON.parse(
+      readFileSync(join(repoRoot, "checks/host-targets.json"), "utf8"),
+    );
+    const ios = catalog.targets.find(target => target.id === "ios");
+    ios.status = "supported";
+    ios.routeArtifact = null;
+    writeFileSync(
+      join(root, "checks/host-targets.json"),
+      JSON.stringify(catalog, null, 2),
+    );
+
+    const result = validateHostTargets(root);
+    assert.match(
+      result.errors.join("\n"),
+      /mobile host target ios must not claim supported/,
+    );
+    assert.match(
+      result.errors.join("\n"),
+      /supported host target ios has no route artifact/,
+    );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("the host target matrix rejects a supported target with a missing route", () => {
+  const root = mkdtempSync(join(tmpdir(), "moui-sun-host-route-"));
+  try {
+    mkdirSync(join(root, "checks"), { recursive: true });
+    const catalog = JSON.parse(
+      readFileSync(join(repoRoot, "checks/host-targets.json"), "utf8"),
+    );
+    const linux = catalog.targets.find(target => target.id === "linux");
+    linux.routeArtifact = "moui_sun_renderer/does-not-exist.mbt";
+    writeFileSync(
+      join(root, "checks/host-targets.json"),
+      JSON.stringify(catalog, null, 2),
+    );
+
+    const result = validateHostTargets(root);
+    assert.match(
+      result.errors.join("\n"),
+      /supported host target linux route artifact does not exist/,
+    );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 test("the checked-in lab has no Skia dependency outside the optional package", () => {

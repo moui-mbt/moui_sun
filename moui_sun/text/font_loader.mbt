@@ -188,13 +188,11 @@ pub fn FileFontLoader::clear(self : FileFontLoader) -> Unit {
 ///|
 pub impl FontLoader for FileFontLoader with fn load_font_data(self, key) {
   match self.sources.get(key) {
-    Some(source) => {
-      let loaded : Bytes? = Some(read_file(source.path)) catch { _ => None }
-      match loaded {
-        Some(data) => Ok(FontData::new(data, font_index=source.font_index))
-        None => Err(FontFileReadFailed(key, source.path))
+    Some(source) =>
+      match read_file_result(source.path) {
+        Ok(data) => Ok(FontData::new(data, font_index=source.font_index))
+        Err(_) => Err(FontFileReadFailed(key, source.path))
       }
-    }
     None => Err(MissingFontData(key))
   }
 }
