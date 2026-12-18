@@ -201,7 +201,7 @@ int32_t moui_ios_surface_present_rgba(
       provider,
       NULL,
       false,
-      kCGRenderIntentDefault
+      kCGRenderingIntentDefault
   );
   CGColorSpaceRelease(color_space);
   CGDataProviderRelease(provider);
