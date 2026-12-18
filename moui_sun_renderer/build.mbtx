@@ -48,6 +48,13 @@ fn path_exists(path : String) -> Bool {
 }
 
 ///|
+/// Link configuration is parsed as an escaped string, so Windows separators
+/// must be emitted as forward slashes or the archive path is corrupted.
+fn link_path(path : String) -> String {
+  path.replace_all(old="\\", new="/")
+}
+
+///|
 fn mkdir_ignore(path : String) -> Unit {
   @fs.create_dir(path) catch {
     _ => ()
@@ -355,15 +362,16 @@ async fn main {
     let archive = compile_metal_archive(module_root)
     link_configs.push((
       "wzzc-dev/moui_sun_renderer/metal",
-      archive + " " + sun_metal_link_flags,
+      link_path(archive) + " " + sun_metal_link_flags,
     ))
   }
   if platform == "linux" || platform == "windows" {
     let archive = compile_vulkan_archive(module_root, platform)
+    let archive_link = link_path(archive)
     let flags = if platform == "windows" {
-      archive
+      archive_link
     } else {
-      archive + " -ldl"
+      archive_link + " -ldl"
     }
     link_configs.push(("wzzc-dev/moui_sun_renderer/vulkan", flags))
   }
