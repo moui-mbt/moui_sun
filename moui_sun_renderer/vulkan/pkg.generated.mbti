@@ -1,0 +1,75 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "wzzc-dev/moui_sun_renderer/vulkan"
+
+import {
+  "moonbitlang/core/debug",
+  "wzzc-dev/moui/core",
+  "wzzc-dev/moui/render",
+  "wzzc-dev/moui_sun_renderer/backend",
+}
+
+// Values
+pub fn sun_vulkan_feature_capabilities() -> Array[@render.RendererBackendFeatureCapability]
+
+pub fn vulkan_commands_supported(Array[@core.DrawCommand]) -> Bool
+
+pub fn vulkan_context_info(UInt64) -> String
+
+pub fn vulkan_fnv1a64(Bytes) -> UInt64
+
+pub fn vulkan_frame_supported(@core.DrawFrame) -> Bool
+
+pub fn vulkan_probe() -> SunVulkanProbe
+
+pub fn vulkan_probe_ok() -> Bool
+
+pub fn vulkan_proof_pixels(width~ : Int32, height~ : Int32, commands~ : Array[@core.DrawCommand], clear~ : @core.Color, scale_factor? : Double) -> Result[Bytes, SunVulkanProofError]
+
+// Errors
+
+// Types and methods
+pub struct SunVulkanBackend {
+  // private fields
+}
+pub fn SunVulkanBackend::bind(@render.HostSurface) -> Result[Self, String]
+pub fn SunVulkanBackend::bind_with_probe(@render.HostSurface, probe~ : SunVulkanProbe) -> Result[Self, String]
+pub fn SunVulkanBackend::to_renderer_session(Self) -> @render.RendererSession
+pub impl @backend.SunBackend for SunVulkanBackend
+
+#derive(Eq, @debug.Debug)
+pub(all) struct SunVulkanDeviceReport {
+  device_name : String
+  driver_version : String
+  api_version : String
+  device_type : String
+}
+pub fn SunVulkanDeviceReport::parse(String) -> Self?
+
+#derive(Eq, @debug.Debug)
+pub(all) struct SunVulkanProbe {
+  status : SunVulkanStatus
+  info : String
+}
+pub fn SunVulkanProbe::ready(Self) -> Bool
+
+#derive(Eq, @debug.Debug)
+pub(all) enum SunVulkanProofError {
+  SunVulkanProofNotReady(SunVulkanStatus)
+  SunVulkanProofUnsupportedCommands
+  SunVulkanProofInvalidSize
+  SunVulkanProofDrawFailed
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum SunVulkanStatus {
+  SunVulkanReady
+  SunVulkanLoaderMissing
+  SunVulkanNoPhysicalDevice
+  SunVulkanUnsupported
+  SunVulkanInitFailed
+}
+pub fn SunVulkanStatus::label(Self) -> String
+
+// Type aliases
+
+// Traits

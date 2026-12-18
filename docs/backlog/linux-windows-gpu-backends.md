@@ -1,6 +1,8 @@
 # Backlog: Linux and Windows GPU backends
 
-Status: deferred; not implemented in the Sun multi-backend migration.
+Status: partially implemented. The backend-selection axis and a first
+Linux/Windows offscreen Vulkan visual proof are checked in. D3D12, GLES, native
+swapchain presentation, and the Vulkan texture/composite passes remain.
 
 Sun keeps the existing CPU/softbuffer path on Linux and Windows. Production
 presentation comes from the MoUI host's `HostSurface.cpu_present` /
@@ -19,6 +21,29 @@ standalone Linux helper is a no-op.
 
 The choice is provisional until an owner validates it against the available CI
 hardware and the existing MoUI native-surface capability.
+
+## Current implementation
+
+- `SunBackendFacts` now carries `host_os`, native-surface presence, Metal and
+  Vulkan probes, a missing-loader marker, and reserved D3D12/GLES probe facts.
+- Selection order is Metal (macOS, native surface, successful probe), Vulkan
+  (Linux/Windows, successful probe), then CPU with a typed fallback reason.
+- `moui_sun_renderer/vulkan` loads the system Vulkan loader dynamically, creates
+  an instance/device/queue, renders the shared visual wire geometry into an
+  offscreen RGBA8 target, and copies pixels back through a host-visible buffer.
+- A probe failure maps to CPU. A successful Vulkan bind pairs the internal GPU
+  backend with the pre-bound CPU backend; unsupported commands or a failed
+  present activate that CPU fallback once and never retry Vulkan per frame.
+- Linux CI runs the Vulkan package and `scripts/run-vulkan-smoke.mjs`. Missing
+  drivers are an explicit `SKIP`; the smoke does not fabricate a pass.
+- The Vulkan command gate accepts clear, rect/stroke, rounded rect/stroke, and
+  two-stop linear/radial brush commands. The deterministic proof verifies
+  clear, rect, rounded rect, and gradient pixels; strokes, clip, transform, and
+  opacity still need dedicated pixel evidence. Text, images, paths, shadows,
+  layers, filters, shader effects, rounded/path clips, platform-view pixels,
+  and overlays remain CPU-only.
+- Windows CI compiles and tests the native Vulkan package through the same
+  loader path, but no Windows physical-device proof has been recorded yet.
 
 ## Acceptance criteria
 
@@ -39,8 +64,18 @@ hardware and the existing MoUI native-surface capability.
 - Keep GPU jobs opt-in; they must not become default CI without owner-provided
   hardware.
 
+The implementation, selection, fallback, provider-boundary, and Linux smoke
+criteria are represented by the checked-in tests. Golden/parity comparison,
+performance parity, a physical GPU budget, and Windows device evidence are
+still open.
+
 ## Explicit non-goals
 
-- No Vulkan or D3D12 implementation in this task.
+- No D3D12 implementation in this item; Windows keeps the Vulkan candidate and
+  will put D3D12 ahead of it in the follow-up.
+- No Vulkan swapchain, native-window presentation, texture atlas, image decoder,
+  or text atlas pass in this item. Those commands route to CPU once.
+- No GLES implementation yet; its probe fact is reserved for the
+  Linux/Android follow-up.
 - No new public MoUI provider.
 - No removal or regression of the CPU fallback.

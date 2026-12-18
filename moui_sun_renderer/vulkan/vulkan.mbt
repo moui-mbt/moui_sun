@@ -1,0 +1,299 @@
+///|
+/// Typed result of the loader/device/format probe. `SunVulkanUnsupported`
+/// means a loader and a physical device exist but none offers the RGBA8
+/// offscreen feature set this backend needs.
+#derive(Eq, Debug)
+pub(all) enum SunVulkanStatus {
+  SunVulkanReady
+  SunVulkanLoaderMissing
+  SunVulkanNoPhysicalDevice
+  SunVulkanUnsupported
+  SunVulkanInitFailed
+}
+
+///|
+pub fn SunVulkanStatus::label(self : SunVulkanStatus) -> String {
+  match self {
+    SunVulkanReady => "Vulkan is ready"
+    SunVulkanLoaderMissing => "Vulkan loader not found"
+    SunVulkanNoPhysicalDevice => "no Vulkan physical device"
+    SunVulkanUnsupported =>
+      "no Vulkan device supports the RGBA8 offscreen feature set"
+    SunVulkanInitFailed => "Vulkan initialization failed"
+  }
+}
+
+///|
+#derive(Eq, Debug)
+pub(all) struct SunVulkanProbe {
+  status : SunVulkanStatus
+  /// The native backend's `deviceName\ndriverVersion\napiVersion\ndeviceType`
+  /// report, or an empty string when initialization failed before enumerating
+  /// a device.
+  info : String
+}
+
+///|
+pub fn SunVulkanProbe::ready(self : SunVulkanProbe) -> Bool {
+  self.status == SunVulkanReady
+}
+
+///|
+#derive(Eq, Debug)
+pub(all) struct SunVulkanDeviceReport {
+  device_name : String
+  driver_version : String
+  api_version : String
+  device_type : String
+}
+
+///|
+pub fn SunVulkanDeviceReport::parse(info : String) -> SunVulkanDeviceReport? {
+  let fields = info.split("\n").to_array()
+  guard fields.length() >= 4 else { return None }
+  Some({
+    device_name: fields[0].to_owned(),
+    driver_version: fields[1].to_owned(),
+    api_version: fields[2].to_owned(),
+    device_type: fields[3].to_owned(),
+  })
+}
+
+///|
+#derive(Eq, Debug)
+pub(all) enum SunVulkanProofError {
+  SunVulkanProofNotReady(SunVulkanStatus)
+  SunVulkanProofUnsupportedCommands
+  SunVulkanProofInvalidSize
+  SunVulkanProofDrawFailed
+}
+
+///|
+#borrow(out)
+extern "C" fn vulkan_probe_raw(out : Bytes, out_bytes : Int32) -> Int32 = "moui_vulkan_probe"
+
+///|
+extern "C" fn vulkan_context_create_raw() -> UInt64 = "moui_vulkan_context_create"
+
+///|
+#borrow(out)
+extern "C" fn vulkan_context_info_raw(
+  context : UInt64,
+  out : Bytes,
+  out_bytes : Int32,
+) -> Int32 = "moui_vulkan_context_info"
+
+///|
+#borrow(vertices, items, shapes, layers, output)
+extern "C" fn vulkan_draw_proof_raw(
+  context : UInt64,
+  width : Int32,
+  height : Int32,
+  red : Double,
+  green : Double,
+  blue : Double,
+  alpha : Double,
+  vertices : Bytes,
+  vertex_bytes : Int32,
+  items : Bytes,
+  item_bytes : Int32,
+  shapes : Bytes,
+  shape_bytes : Int32,
+  layers : Bytes,
+  layer_bytes : Int32,
+  output : Bytes,
+  output_bytes : Int32,
+) -> Int32 = "moui_vulkan_draw_proof"
+
+///|
+extern "C" fn vulkan_context_release_raw(context : UInt64) -> Unit = "moui_vulkan_context_release"
+
+///|
+fn sun_vulkan_status(code : Int32) -> SunVulkanStatus {
+  match code {
+    1 => SunVulkanReady
+    2 => SunVulkanLoaderMissing
+    3 => SunVulkanNoPhysicalDevice
+    4 => SunVulkanUnsupported
+    _ => SunVulkanInitFailed
+  }
+}
+
+///|
+fn nul_terminated_utf8(bytes : Bytes) -> String {
+  let mut length = 0
+  while length < bytes.length() && bytes[length] != 0 {
+    length = length + 1
+  }
+  @utf8.decode_lossy(bytes[:length], ignore_bom=false)
+}
+
+///|
+pub fn vulkan_probe() -> SunVulkanProbe {
+  let info = Bytes::make(768, 0)
+  let code = vulkan_probe_raw(info, info.length())
+  { status: sun_vulkan_status(code), info: nul_terminated_utf8(info), }
+}
+
+///|
+pub fn vulkan_probe_ok() -> Bool {
+  vulkan_probe().status == SunVulkanReady
+}
+
+///|
+pub fn vulkan_context_info(context : UInt64) -> String {
+  if context == 0UL {
+    return ""
+  }
+  let info = Bytes::make(768, 0)
+  let length = vulkan_context_info_raw(context, info, info.length())
+  if length <= 0 {
+    ""
+  } else {
+    @utf8.decode_lossy(info[:length], ignore_bom=false)
+  }
+}
+
+///|
+/// The currently proven Vulkan command subset. Text, images, paths, shadows,
+/// layers, filters, shader effects and rounded/path clips are deliberately not
+/// included: the backend has no texture/atlas/composite pass for them yet, so
+/// the session must fall back to CPU once instead of dropping those operations.
+pub fn vulkan_commands_supported(commands : Array[@core.DrawCommand]) -> Bool {
+  for command in commands {
+    match command {
+      Clear(_)
+      | FillRect(_, _)
+      | StrokeRect(_, _, _)
+      | FillRoundedRect(_, _)
+      | StrokeRoundedRect(_, _, _)
+      | FillRoundedRectBrush(_, _)
+      | StrokeRoundedRectBrush(_, _, _)
+      | PushClip(_)
+      | PopClip
+      | PushTransform(_)
+      | PopTransform
+      | PushOpacity(_)
+      | PopOpacity => ()
+      DrawShadow(_)
+      | DrawText(_)
+      | DrawImage(_)
+      | PushRoundedClip(_)
+      | PopRoundedClip
+      | PushPathClip(_)
+      | PopPathClip
+      | PushLayer(_)
+      | PopLayer
+      | BeginRetainedLayer(_)
+      | EndRetainedLayer(_)
+      | PushFilter(_)
+      | PopFilter
+      | DrawPath(_)
+      | DrawShaderEffect(_) => return false
+    }
+  }
+  true
+}
+
+///|
+/// The Vulkan proof pass handles only the visual command stream. Platform-view
+/// placements and the runtime overlay are host-owned pixels, so a frame that
+/// carries either must take the one-shot CPU route rather than silently
+/// dropping them.
+pub fn vulkan_frame_supported(frame : @core.DrawFrame) -> Bool {
+  frame.platform_views.is_empty() &&
+  frame.overlay_bounds is None &&
+  vulkan_commands_supported(frame.commands)
+}
+
+///|
+fn vulkan_draw_with_context(
+  context : UInt64,
+  width : Int32,
+  height : Int32,
+  commands : Array[@core.DrawCommand],
+  clear : @core.Color,
+  scale_factor : Double,
+) -> Result[Bytes, SunVulkanProofError] {
+  guard width > 0 && height > 0 && scale_factor > 0.0 else {
+    return Err(SunVulkanProofInvalidSize)
+  }
+  guard vulkan_commands_supported(commands) else {
+    return Err(SunVulkanProofUnsupportedCommands)
+  }
+  let device_width = (width.to_double() * scale_factor).to_int()
+  let device_height = (height.to_double() * scale_factor).to_int()
+  guard device_width > 0 && device_height > 0 else {
+    return Err(SunVulkanProofInvalidSize)
+  }
+  let geometry = @metal.sun_visual_wire_geometry(
+    commands~,
+    width=width.to_double(),
+    height=height.to_double(),
+    scale_factor~,
+  )
+  let vertices = geometry.vertices()
+  let items = geometry.items()
+  let shapes = geometry.shapes()
+  let layers = geometry.layers()
+  let output = Bytes::make(device_width * device_height * 4, 0)
+  let drawn = vulkan_draw_proof_raw(
+    context,
+    device_width,
+    device_height,
+    clear.r,
+    clear.g,
+    clear.b,
+    clear.a,
+    vertices,
+    vertices.length(),
+    items,
+    items.length(),
+    shapes,
+    shapes.length(),
+    layers,
+    layers.length(),
+    output,
+    output.length(),
+  )
+  if drawn == 1 {
+    Ok(output)
+  } else {
+    Err(SunVulkanProofDrawFailed)
+  }
+}
+
+///|
+/// Render a deterministic visual frame offscreen and return tightly packed
+/// RGBA8 pixels. This is the evidence entry point: it creates its own context,
+/// performs the proof, and releases the context before returning.
+pub fn vulkan_proof_pixels(
+  width~ : Int32,
+  height~ : Int32,
+  commands~ : Array[@core.DrawCommand],
+  clear~ : @core.Color,
+  scale_factor~ : Double = 1.0,
+) -> Result[Bytes, SunVulkanProofError] {
+  let probe = vulkan_probe()
+  if probe.status != SunVulkanReady {
+    return Err(SunVulkanProofNotReady(probe.status))
+  }
+  let context = vulkan_context_create_raw()
+  if context == 0UL {
+    return Err(SunVulkanProofNotReady(SunVulkanInitFailed))
+  }
+  let result = vulkan_draw_with_context(
+    context, width, height, commands, clear, scale_factor,
+  )
+  vulkan_context_release_raw(context)
+  result
+}
+
+///|
+pub fn vulkan_fnv1a64(pixels : Bytes) -> UInt64 {
+  let mut hash : UInt64 = 14695981039346656037UL
+  for index in 0..<pixels.length() {
+    hash = (hash ^ pixels[index].to_uint64()) * 1099511628211UL
+  }
+  hash
+}

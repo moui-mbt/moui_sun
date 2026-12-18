@@ -57,6 +57,8 @@ pub let native_run_layout_protocol_version : Int32
 
 pub fn native_utf32_bytes(String) -> Bytes
 
+pub fn sun_visual_wire_geometry(commands~ : Array[@core.DrawCommand], width~ : Double, height~ : Double, scale_factor? : Double) -> SunVisualWireGeometry
+
 // Errors
 
 // Types and methods
@@ -104,6 +106,17 @@ pub fn SunMetalBackend::bind(@render.HostSurface) -> Result[Self, String]
 pub fn SunMetalBackend::bind_with_text_engine(@render.HostSurface, text_engine~ : @native_text.NativeTextEngine) -> Result[Self, String]
 pub fn SunMetalBackend::to_renderer_session(Self) -> @render.RendererSession
 pub impl @backend.SunBackend for SunMetalBackend
+
+pub struct SunVisualWireGeometry {
+  vertices : Bytes
+  items : Bytes
+  shapes : Bytes
+  layers : Bytes
+}
+pub fn SunVisualWireGeometry::items(Self) -> Bytes
+pub fn SunVisualWireGeometry::layers(Self) -> Bytes
+pub fn SunVisualWireGeometry::shapes(Self) -> Bytes
+pub fn SunVisualWireGeometry::vertices(Self) -> Bytes
 
 // Type aliases
 pub using @native_text {type NativeTextEngine}

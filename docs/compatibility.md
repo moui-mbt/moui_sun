@@ -23,6 +23,7 @@ The public module names and release versions are pinned:
 | `wzzc-dev/moui_sun_renderer` | `0.11.0` | MoUI renderer provider |
 | `wzzc-dev/moui_sun_renderer/backend` | internal subpackage | `SunBackend` contract and selection |
 | `wzzc-dev/moui_sun_renderer/metal` | internal subpackage | macOS `sun_metal` backend |
+| `wzzc-dev/moui_sun_renderer/vulkan` | internal subpackage | Linux/Windows offscreen Vulkan visual backend |
 
 The only MoUI provider is `sun-raster` from `moui_sun_renderer::raster()`.
 `sun_cpu` is the existing `moui_sun` raster renderer behind the internal
@@ -34,20 +35,55 @@ MoUI's former `wzzc-dev/moui_metal_renderer` package at
 Backend selection is bind-time policy:
 
 - macOS + compatible native surface + successful Metal probe: `sun_metal`
-- any Metal bind failure: bind `sun_cpu` once, no per-frame retry
-- Linux and Windows: `sun_cpu`
+- Linux or Windows + successful Vulkan probe: internal `sun_vulkan`, paired with
+  the pre-bound CPU backend for text/image resources and one-shot recovery
+- otherwise: `sun_cpu`, with a typed reason for a missing surface, failed Metal
+  probe, missing Vulkan loader, or failed Vulkan probe
+- any Metal or Vulkan bind failure: bind `sun_cpu` once, no per-frame retry
 
-Recovery from a Metal presentation failure is reported as `FallbackToCpu` so
-the provider can bind CPU for the next session. Backends never swap inside a
-frame.
+D3D12 and GLES probe facts are reserved but do not participate in selection
+yet. D3D12 will outrank Vulkan on Windows in the follow-up item; GLES is
+reserved for the Linux/Android follow-up.
+
+Recovery from a Metal or Vulkan presentation failure is reported as
+`FallbackToCpu`. A Vulkan session activates its pre-bound CPU companion once
+for an unsupported command or failed present, then stays on CPU. Backends never
+swap per frame.
+
+### Vulkan visual subset
+
+The internal Vulkan backend is an offscreen visual accelerator, not a second
+provider and not yet a replacement for the CPU renderer. Its command gate
+accepts `Clear`, `FillRect`, `StrokeRect`, `FillRoundedRect`,
+`StrokeRoundedRect`, `FillRoundedRectBrush`, `StrokeRoundedRectBrush`, and the
+rectangular clip/transform/opacity scope stack. The deterministic proof
+actually verifies clear, rect, rounded rect, and gradient pixels; clip,
+transform, and opacity remain partial without dedicated end-to-end pixel
+evidence. Geometry comes from the same visual wire format as the Metal backend.
+
+Text, images, paths, shadows, layers, filters, shader effects, rounded/path
+clips, platform-view pixels, and runtime overlays are not implemented in the
+Vulkan pass. A frame containing any of them takes the one-shot CPU fallback.
+The capability catalog reports only rect, rounded rect, and gradient as
+supported for Vulkan; clip/transform/opacity are partial and the remainder are
+explicit gaps.
+
+The Linux proof creates a real Vulkan device, renders a deterministic 32x32
+rect + rounded-rect + gradient scene, and copies RGBA8 pixels back through a
+host-visible buffer. The probe is honest: a missing loader, no physical device,
+no RGBA8 offscreen-capable device, or initialization failure returns a typed
+status and selects CPU. Linux/Windows CI runs the proof; a host without a
+loader or device reports an explicit `SKIP` and never a fabricated pass.
 
 ## Presentation boundary
 
-On Linux and Windows, frames reach the MoUI host through
-`HostSurface.cpu_present` and `PresentTarget`. The cross-platform regression in
-`moui_sun_renderer/sun_provider_wbtest.mbt` constructs that host-style CPU
-present target and asserts a complete frame is presented on Linux, macOS, and
-Windows CI.
+On Linux and Windows, CPU frames reach the MoUI host through
+`HostSurface.cpu_present` and `PresentTarget`. Vulkan frames also finish through
+that host-owned CPU presenter after an explicit GPU readback; there is no
+swapchain or native-window presentation claim yet. The cross-platform
+regression in `moui_sun_renderer/sun_provider_wbtest.mbt` constructs that
+host-style CPU present target and asserts a complete frame is presented on
+Linux, macOS, and Windows CI.
 
 Sun's `moui_sun/softbuffer/native_renderer.c` Win32 and macOS presenters are
 standalone Sun host-smoke helpers, not the production MoUI route. The Linux
