@@ -53,9 +53,11 @@ fn smoke_font_glyph(
 ///|
 fn smoke_font_with_glyphs(glyphs : Array[SmokeFontGlyph]) -> Bytes {
   let tags : Array[Bytes] = [
-    b"cmap", b"glyf", b"head", b"hhea", b"hmtx", b"loca", b"maxp", b"name", b"post",
+    b"OS/2", b"cmap", b"glyf", b"head", b"hhea", b"hmtx", b"loca", b"maxp", b"name",
+    b"post",
   ]
   let tables = [
+    smoke_font_os2_table(),
     smoke_font_cmap_table(glyphs),
     smoke_font_glyf_table(glyphs),
     smoke_font_head_table(),
@@ -329,6 +331,52 @@ fn smoke_font_encode_y_delta(delta : Int32, out : Array[Byte]) -> Int32 {
     smoke_font_append_i16(out, delta)
     0
   }
+}
+
+///|
+/// Version 4 `OS/2` table with Windows metrics for a minimal regular face.
+/// CoreText expects these metrics when the sfnt is registered as a platform
+/// font.
+fn smoke_font_os2_table() -> Array[Byte] {
+  let out : Array[Byte] = []
+  smoke_font_append_u16(out, 4)
+  smoke_font_append_i16(out, 5)
+  smoke_font_append_u16(out, 400)
+  smoke_font_append_u16(out, 5)
+  smoke_font_append_u16(out, 0)
+  smoke_font_append_i16(out, 10)
+  smoke_font_append_i16(out, 10)
+  smoke_font_append_i16(out, 0)
+  smoke_font_append_i16(out, 0)
+  smoke_font_append_i16(out, 10)
+  smoke_font_append_i16(out, 10)
+  smoke_font_append_i16(out, 0)
+  smoke_font_append_i16(out, 0)
+  smoke_font_append_i16(out, 10)
+  smoke_font_append_i16(out, 5)
+  smoke_font_append_i16(out, 0)
+  smoke_font_append_zeroes(out, 10)
+  smoke_font_append_u32(out, 0)
+  smoke_font_append_u32(out, 0)
+  smoke_font_append_u32(out, 0)
+  smoke_font_append_u32(out, 0)
+  smoke_font_append_bytes(out, b"MOUI")
+  smoke_font_append_u16(out, 0x40)
+  smoke_font_append_u16(out, 0x20)
+  smoke_font_append_u16(out, 0x42)
+  smoke_font_append_i16(out, 10)
+  smoke_font_append_i16(out, 0)
+  smoke_font_append_i16(out, 0)
+  smoke_font_append_u16(out, 10)
+  smoke_font_append_u16(out, 10)
+  smoke_font_append_u32(out, 1)
+  smoke_font_append_u32(out, 0)
+  smoke_font_append_i16(out, 10)
+  smoke_font_append_i16(out, 10)
+  smoke_font_append_u16(out, 0)
+  smoke_font_append_u16(out, 0x20)
+  smoke_font_append_u16(out, 1)
+  out
 }
 
 ///|
