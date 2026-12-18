@@ -762,6 +762,10 @@ fn sun_blur_lut(k : Int32, half : Int32) -> FixedArray[Byte] {
 
 ///|
 /// Horizontal box-blur pass: per row, a sliding window over raw RGBA bytes.
+///
+/// Every index is inside `src`, `dst`, or `lut` by construction (the window
+/// endpoints are clamped to the row), so the byte accesses use the unchecked
+/// intrinsic: the sampled bounds checks dominated the pass otherwise.
 fn sun_box_blur_horizontal(
   src : FixedArray[Byte],
   dst : FixedArray[Byte],
@@ -779,34 +783,48 @@ fn sun_box_blur_horizontal(
     let mut sum_a = 0
     for dx in (0 - r)..<(r + 1) {
       let offset = row + dx.max(0).min(last_x) * 4
-      sum_r = sum_r + src[offset].to_int()
-      sum_g = sum_g + src[offset + 1].to_int()
-      sum_b = sum_b + src[offset + 2].to_int()
-      sum_a = sum_a + src[offset + 3].to_int()
+      sum_r = sum_r + src.unsafe_get(offset).to_int()
+      sum_g = sum_g + src.unsafe_get(offset + 1).to_int()
+      sum_b = sum_b + src.unsafe_get(offset + 2).to_int()
+      sum_a = sum_a + src.unsafe_get(offset + 3).to_int()
     }
     let mut out = row
-    dst[out] = lut[sum_r]
-    dst[out + 1] = lut[sum_g]
-    dst[out + 2] = lut[sum_b]
-    dst[out + 3] = lut[sum_a]
+    dst.unsafe_set(out, lut.unsafe_get(sum_r))
+    dst.unsafe_set(out + 1, lut.unsafe_get(sum_g))
+    dst.unsafe_set(out + 2, lut.unsafe_get(sum_b))
+    dst.unsafe_set(out + 3, lut.unsafe_get(sum_a))
     for x in 1..<w {
       let leave = row + (x - 1 - r).max(0) * 4
       let enter = row + (x + r).min(last_x) * 4
-      sum_r = sum_r + src[enter].to_int() - src[leave].to_int()
-      sum_g = sum_g + src[enter + 1].to_int() - src[leave + 1].to_int()
-      sum_b = sum_b + src[enter + 2].to_int() - src[leave + 2].to_int()
-      sum_a = sum_a + src[enter + 3].to_int() - src[leave + 3].to_int()
+      sum_r = sum_r +
+        src.unsafe_get(enter).to_int() -
+        src.unsafe_get(leave).to_int()
+      sum_g = sum_g +
+        src.unsafe_get(enter + 1).to_int() -
+        src.unsafe_get(leave + 1).to_int()
+      sum_b = sum_b +
+        src.unsafe_get(enter + 2).to_int() -
+        src.unsafe_get(leave + 2).to_int()
+      sum_a = sum_a +
+        src.unsafe_get(enter + 3).to_int() -
+        src.unsafe_get(leave + 3).to_int()
       out = row + x * 4
-      dst[out] = lut[sum_r]
-      dst[out + 1] = lut[sum_g]
-      dst[out + 2] = lut[sum_b]
-      dst[out + 3] = lut[sum_a]
+      dst.unsafe_set(out, lut.unsafe_get(sum_r))
+      dst.unsafe_set(out + 1, lut.unsafe_get(sum_g))
+      dst.unsafe_set(out + 2, lut.unsafe_get(sum_b))
+      dst.unsafe_set(out + 3, lut.unsafe_get(sum_a))
     }
   }
 }
 
 ///|
-/// Vertical box-blur pass: per column, a sliding window over raw RGBA bytes.
+/// Vertical box-blur pass: a rolling window per column, walked row by row.
+///
+/// The arithmetic is the same clamped sliding window as the former
+/// column-major pass, so every output byte is identical. Visiting one output
+/// row at a time keeps source rows and the four per-column sums contiguous in
+/// cache instead of touching one column down a 2048-byte stride per iteration:
+/// a full-surface blur used to run six column-major passes over the frame.
 fn sun_box_blur_vertical(
   src : FixedArray[Byte],
   dst : FixedArray[Byte],
@@ -817,36 +835,73 @@ fn sun_box_blur_vertical(
 ) -> Unit {
   let last_y = h - 1
   let stride = w * 4
-  for x in 0..<w {
-    let column = x * 4
-    let mut sum_r = 0
-    let mut sum_g = 0
-    let mut sum_b = 0
-    let mut sum_a = 0
-    for dy in (0 - r)..<(r + 1) {
-      let offset = dy.max(0).min(last_y) * stride + column
-      sum_r = sum_r + src[offset].to_int()
-      sum_g = sum_g + src[offset + 1].to_int()
-      sum_b = sum_b + src[offset + 2].to_int()
-      sum_a = sum_a + src[offset + 3].to_int()
+  let sums_r : FixedArray[Int32] = FixedArray::make(w, 0)
+  let sums_g : FixedArray[Int32] = FixedArray::make(w, 0)
+  let sums_b : FixedArray[Int32] = FixedArray::make(w, 0)
+  let sums_a : FixedArray[Int32] = FixedArray::make(w, 0)
+  // Seed y = 0 with the clamped top edge repeated for negative dy.
+  for dy in (0 - r)..<(r + 1) {
+    let row = dy.max(0).min(last_y) * stride
+    for x in 0..<w {
+      let offset = row + x * 4
+      sums_r.unsafe_set(
+        x,
+        sums_r.unsafe_get(x) + src.unsafe_get(offset).to_int(),
+      )
+      sums_g.unsafe_set(
+        x,
+        sums_g.unsafe_get(x) + src.unsafe_get(offset + 1).to_int(),
+      )
+      sums_b.unsafe_set(
+        x,
+        sums_b.unsafe_get(x) + src.unsafe_get(offset + 2).to_int(),
+      )
+      sums_a.unsafe_set(
+        x,
+        sums_a.unsafe_get(x) + src.unsafe_get(offset + 3).to_int(),
+      )
     }
-    let mut out = column
-    dst[out] = lut[sum_r]
-    dst[out + 1] = lut[sum_g]
-    dst[out + 2] = lut[sum_b]
-    dst[out + 3] = lut[sum_a]
-    for y in 1..<h {
-      let leave = (y - 1 - r).max(0) * stride + column
-      let enter = (y + r).min(last_y) * stride + column
-      sum_r = sum_r + src[enter].to_int() - src[leave].to_int()
-      sum_g = sum_g + src[enter + 1].to_int() - src[leave + 1].to_int()
-      sum_b = sum_b + src[enter + 2].to_int() - src[leave + 2].to_int()
-      sum_a = sum_a + src[enter + 3].to_int() - src[leave + 3].to_int()
-      out = y * stride + column
-      dst[out] = lut[sum_r]
-      dst[out + 1] = lut[sum_g]
-      dst[out + 2] = lut[sum_b]
-      dst[out + 3] = lut[sum_a]
+  }
+  for y in 0..<h {
+    let out_row = y * stride
+    for x in 0..<w {
+      let out = out_row + x * 4
+      dst.unsafe_set(out, lut.unsafe_get(sums_r.unsafe_get(x)))
+      dst.unsafe_set(out + 1, lut.unsafe_get(sums_g.unsafe_get(x)))
+      dst.unsafe_set(out + 2, lut.unsafe_get(sums_b.unsafe_get(x)))
+      dst.unsafe_set(out + 3, lut.unsafe_get(sums_a.unsafe_get(x)))
+    }
+    if y + 1 < h {
+      let leave_row = (y - r).max(0).min(last_y) * stride
+      let enter_row = (y + r + 1).max(0).min(last_y) * stride
+      for x in 0..<w {
+        let leave = leave_row + x * 4
+        let enter = enter_row + x * 4
+        sums_r.unsafe_set(
+          x,
+          sums_r.unsafe_get(x) +
+          src.unsafe_get(enter).to_int() -
+          src.unsafe_get(leave).to_int(),
+        )
+        sums_g.unsafe_set(
+          x,
+          sums_g.unsafe_get(x) +
+          src.unsafe_get(enter + 1).to_int() -
+          src.unsafe_get(leave + 1).to_int(),
+        )
+        sums_b.unsafe_set(
+          x,
+          sums_b.unsafe_get(x) +
+          src.unsafe_get(enter + 2).to_int() -
+          src.unsafe_get(leave + 2).to_int(),
+        )
+        sums_a.unsafe_set(
+          x,
+          sums_a.unsafe_get(x) +
+          src.unsafe_get(enter + 3).to_int() -
+          src.unsafe_get(leave + 3).to_int(),
+        )
+      }
     }
   }
 }

@@ -74,6 +74,8 @@ pub struct SunRasterRenderer {
   priv mut shadow_cache_next : Int32
   priv mut shadow_cache_byte_size : Int64
   priv shadow_cache_byte_budget : Int64
+  priv mut shadow_cache_hit_count : Int32
+  priv mut shadow_cache_miss_count : Int32
   priv mut blur_scratch : @sun_graphics.Pixmap?
   priv mut blur_scratch_allocation_count : Int32
   mut platform_view_draw_fn : (() -> Unit)?
@@ -171,6 +173,8 @@ pub fn create_with_present_target(
     shadow_cache_next: 0,
     shadow_cache_byte_size: 0L,
     shadow_cache_byte_budget: sun_shadow_cache_byte_budget(),
+    shadow_cache_hit_count: 0,
+    shadow_cache_miss_count: 0,
     blur_scratch: None,
     blur_scratch_allocation_count: 0,
     platform_view_draw_fn: None,

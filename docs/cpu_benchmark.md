@@ -92,13 +92,14 @@ iteration count, or contents to make a noisy result look better.
 - Every result includes the scene id, description, fixed size, sample count,
   unsupported-command count, and an FNV-1a checksum of the presented RGBA frame.
 - The committed baseline at `tests/cpu_bench/baseline.json` was recorded with
-  two warmups and 21 samples on Linux x86_64. Its `history` object records the
-  pre- and post-optimization medians from three independent 7-sample runs.
+  two warmups and 21 samples on Linux x86_64. Its `history` object keeps every
+  optimization round: round 1 records three independent 7-sample runs, and
+  round 2 records six pre-change and three post-change 21-sample runs.
 
 The benchmark is intentionally a CPU raster benchmark. It does not claim GPU,
 presentation-latency, or physical-desktop performance.
 
-## Recorded baseline
+## Round 1: gradient and transform
 
 Medians below are the median of three independent 7-sample runs on the Linux
 x86_64 development host. Ratios are `after / before`; speedups are
@@ -128,6 +129,75 @@ The two recorded optimizations are:
   instead of recomputing them for every pixel sample.
 
 Both changes keep the rendered frame checksums identical for all nine scenes.
+
+## Round 2: layer compositing and shadow blur
+
+Medians below are the median of six independent pre-change 21-sample runs
+(three from the task worktree before editing and three from a clean worktree at
+`de576fe`) and three independent post-change 21-sample runs on the same Linux
+x86_64 host. Every run used two warmups, 21 samples, and one iteration per
+sample. Ratios are `after / before`; speedups are `before / after`.
+
+| scene | before ms | after ms | ratio | speedup |
+| --- | ---: | ---: | ---: | ---: |
+| `rect` | 5.436620 | 5.356801 | 0.9853 | 1.01x |
+| `rounded` | 27.734528 | 28.765060 | 1.0372 | 0.96x |
+| `gradient` | 74.415333 | 75.037513 | 1.0084 | 0.99x |
+| `shadow` | 92.139972 | 56.693136 | 0.6153 | 1.63x |
+| `text` | 8.240096 | 7.836733 | 0.9510 | 1.05x |
+| `image` | 107.187734 | 106.442846 | 0.9931 | 1.01x |
+| `clip` | 32.896150 | 34.508645 | 1.0490 | 0.95x |
+| `transform` | 35.706822 | 37.379266 | 1.0468 | 0.96x |
+| `layer` | 194.360002 | 103.752791 | 0.5338 | 1.87x |
+
+The two optimized scenes clear the round-2 targets: `layer` is 1.87x faster
+and `shadow` is 1.63x faster. Every other scene stays within 5% of its
+pre-change median; the two closest non-target scenes are `clip` at +4.90% and
+`transform` at +4.68%.
+
+The round-2 changes are:
+
+- `layer`: `Canvas::draw_pixmap` and `Canvas::draw_pixmap_rect` now dispatch
+  no-filter, no-mask Multiply and Screen composites to a row-wise pixel-buffer
+  loop instead of the per-pixel guarded blend path. The new
+  `Pixmap::blend_pixmap_multiply_screen` hoists the opacity LUT, source and
+  destination row offsets, and dirty-rectangle tracking out of the pixel loop,
+  and uses a 256x256 rounded byte-product table for both blend modes. The exact
+  alpha compositing arithmetic and rounding are unchanged; SourceOver and
+  masked composites still use the general path.
+- `shadow`: the vertical separable box-blur pass walks output rows with one
+  rolling window sum per column instead of walking columns down a 2048-byte
+  stride. Both horizontal and vertical passes use unchecked in-bounds byte
+  accesses. The three-pass Gaussian approximation, kernel LUT, and byte
+  rounding are unchanged. The shadow mask cache was confirmed to hit for the
+  four equal-footprint shadows: the benchmark records one miss and three hits
+  per frame.
+
+The rendered frame checksums are identical to round 1 for all nine scenes:
+
+| scene | checksum |
+| --- | --- |
+| `rect` | `fnv1a32:1441775045` |
+| `rounded` | `fnv1a32:4159197229` |
+| `gradient` | `fnv1a32:1248592228` |
+| `shadow` | `fnv1a32:1010380470` |
+| `text` | `fnv1a32:3370805912` |
+| `image` | `fnv1a32:2153114261` |
+| `clip` | `fnv1a32:753448133` |
+| `transform` | `fnv1a32:1044765007` |
+| `layer` | `fnv1a32:1582491690` |
+
+White-box coverage for round 2:
+
+- `moui_sun/graphics/canvas_layer_blend_wbtest.mbt` compares the optimized
+  Multiply and Screen rect composites against a per-pixel reference across
+  opacity values, offsets, and dirty rectangles.
+- `moui_sun_renderer/renderer_blur_wbtest.mbt` compares the optimized
+  three-pass blur against a reference implementation over multiple sizes and
+  radii.
+- `moui_sun_renderer/renderer_shadow_cache_wbtest.mbt` checks that four
+  equal-footprint shadows produce one cache entry with one miss and three hits,
+  and that the counters remain correct on a second frame.
 
 ## Correctness checks
 

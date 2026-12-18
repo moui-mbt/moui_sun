@@ -173,6 +173,31 @@ pub fn Canvas::draw_pixmap(
     }
     return
   }
+  if (paint.blend_mode is Multiply || paint.blend_mode is Screen) &&
+    paint_filter_option_is_none_or_identity(paint.get_filter()) {
+    match
+      self.pixmap.blend_pixmap_multiply_screen(
+        src,
+        x,
+        y,
+        x_start,
+        y_start,
+        x_end,
+        y_end,
+        paint.opacity,
+        paint.blend_mode,
+      ) {
+      Some(rect) =>
+        self.mark_dirty_bounds(
+          rect.x,
+          rect.y,
+          rect.x + rect.width,
+          rect.y + rect.height,
+        )
+      None => ()
+    }
+    return
+  }
   for py in y_start..<y_end {
     for px in x_start..<x_end {
       let color = paint.sample_source_color(src.get_pixel(px - x, py - y))
@@ -226,6 +251,31 @@ pub fn Canvas::draw_pixmap_rect(
             x_end,
             y_end,
             paint.opacity,
+          ) {
+          Some(rect) =>
+            self.mark_dirty_bounds(
+              rect.x,
+              rect.y,
+              rect.x + rect.width,
+              rect.y + rect.height,
+            )
+          None => ()
+        }
+        return
+      }
+      if (paint.blend_mode is Multiply || paint.blend_mode is Screen) &&
+        paint_filter_option_is_none_or_identity(paint.get_filter()) {
+        match
+          self.pixmap.blend_pixmap_multiply_screen(
+            src,
+            dst_x - clipped_src.x,
+            dst_y - clipped_src.y,
+            x_start,
+            y_start,
+            x_end,
+            y_end,
+            paint.opacity,
+            paint.blend_mode,
           ) {
           Some(rect) =>
             self.mark_dirty_bounds(
