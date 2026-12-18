@@ -191,7 +191,7 @@ async fn compile_metal_archive(module_root : String) -> String {
     path_join(native_dir, "metal_present_smoke.mm"),
     path_join(native_dir, "macos_coretext_text.m"),
   ]
-  let include = moon_include_dir()
+  let include_dir = moon_include_dir()
   let stamp = source_stamp(sources)
   let cache_dir = path_join(
     module_root,
@@ -222,7 +222,7 @@ async fn compile_metal_archive(module_root : String) -> String {
       "-O2",
       "-fno-objc-arc",
       "-I" + native_dir,
-      "-I" + include,
+      "-I" + include_dir,
       "-c",
       source,
       "-o",
@@ -249,21 +249,123 @@ async fn compile_metal_archive(module_root : String) -> String {
 }
 
 ///|
+/// Compile the dependency-free Vulkan translation unit into a static archive.
+/// The system loader is resolved with `dlopen`/`LoadLibrary`, so no Vulkan SDK,
+/// import library, or third-party wrapper is needed. The archive is linked only
+/// into the internal Vulkan package through `link_configs`.
+async fn compile_vulkan_archive(
+  module_root : String,
+  platform : String,
+) -> String {
+  let native_dir = path_join(module_root, "vulkan/native")
+  let sources : Array[String] = [
+    path_join(native_dir, "sun_vulkan.c"),
+    path_join(native_dir, "sun_spirv.h"),
+    path_join(native_dir, "vulkan_abi.h"),
+  ]
+  let include_dir = moon_include_dir()
+  let stamp = source_stamp(sources)
+  let cache_dir = path_join(
+    module_root,
+    ".sun-vulkan-cache/sun-vulkan-\{platform}-\{stamp}",
+  )
+  let archive = if platform == "windows" {
+    path_join(cache_dir, "sun_vulkan.lib")
+  } else {
+    path_join(cache_dir, "libsun_vulkan.a")
+  }
+  if path_exists(archive) {
+    return archive
+  }
+  ensure_dir(cache_dir)
+  let source = path_join(native_dir, "sun_vulkan.c")
+  let object = if platform == "windows" {
+    path_join(cache_dir, "sun_vulkan.obj")
+  } else {
+    path_join(cache_dir, "sun_vulkan.o")
+  }
+  if platform == "windows" {
+    let args : Array[String] = [
+      "/nologo",
+      "/O2",
+      "/c",
+      "/D_CRT_SECURE_NO_WARNINGS",
+      "/I" + native_dir,
+      "/I" + include_dir,
+      source,
+      "/Fo" + object,
+    ]
+    let (code, _, err) = capture("cl.exe", args, module_root)
+    if code != 0 {
+      abort(
+        "failed to compile Sun Vulkan source with cl.exe (exit \{code}): \{err}",
+      )
+    }
+    let (lib_code, _, lib_err) = capture(
+      "lib.exe",
+      ["/nologo", "/OUT:" + archive, object],
+      module_root,
+    )
+    if lib_code != 0 {
+      abort(
+        "failed to archive Sun Vulkan backend with lib.exe (exit \{lib_code}): \{lib_err}",
+      )
+    }
+  } else {
+    let args : Array[String] = [
+      "-std=c11",
+      "-O2",
+      "-fPIC",
+      "-I" + native_dir,
+      "-I" + include_dir,
+      "-c",
+      source,
+      "-o",
+      object,
+    ]
+    let (code, _, err) = capture("cc", args, module_root)
+    if code != 0 {
+      abort(
+        "failed to compile Sun Vulkan source (cc exited with \{code}): \{err}",
+      )
+    }
+    let (ar_code, _, ar_err) = capture(
+      "ar",
+      ["rcs", archive, object],
+      module_root,
+    )
+    if ar_code != 0 {
+      abort(
+        "failed to archive Sun Vulkan backend (ar exited with \{ar_code}): \{ar_err}",
+      )
+    }
+  }
+  archive
+}
+
+///|
 async fn main {
   let platform = host_platform()
-  if platform != "macos" {
-    emit([], [])
-    return
-  }
   let module_root = match @env.current_dir() {
     Some(dir) => dir
     None => "."
   }
-  let archive = compile_metal_archive(module_root)
-  emit(
-    [],
-    [
-      ("wzzc-dev/moui_sun_renderer/metal", archive + " " + sun_metal_link_flags),
-    ],
-  )
+  let link_configs : Array[(String, String)] = []
+  if platform == "macos" {
+    let archive = compile_metal_archive(module_root)
+    link_configs.push((
+      "wzzc-dev/moui_sun_renderer/metal",
+      archive + " " + sun_metal_link_flags,
+    ))
+  }
+  if platform == "linux" || platform == "windows" {
+    let archive = compile_vulkan_archive(module_root, platform)
+    let flags = if platform == "windows" {
+      archive
+    } else {
+      archive + " -ldl"
+    }
+    link_configs.push(("wzzc-dev/moui_sun_renderer/vulkan", flags))
+  }
+  emit([], link_configs)
 }
