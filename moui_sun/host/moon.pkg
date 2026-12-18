@@ -1,4 +1,3 @@
 import {
   "wzzc-dev/moui_sun/graphics",
-  "moonbitlang/x/fs",
 }

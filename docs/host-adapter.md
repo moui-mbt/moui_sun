@@ -25,6 +25,8 @@ deterministic success and failure paths for tests and embedded hosts.
 
 `moui_sun/host/native` is the desktop implementation:
 
+- `FileAssetSource` lives in `moui_sun/host/native`; the portable host package
+  no longer imports `moonbitlang/x/fs`.
 - `NativeHostSurface` converts logical metrics to pixels and delegates present
   validation and upload to `moui_sun/softbuffer`'s `NativeSurface`.
 - `NativeFontSource` delegates to the checked-in
@@ -40,8 +42,12 @@ hosts without that dependency.
 
 - `NativeSurface::present_host_frame` accepts a `RgbaFrame` and returns
   `Result[Unit, HostError]`; `NativeHostSurface` uses that path.
-- `moui_sun/text` exposes `read_file_result(path)` through `AssetSource` while
-  keeping the historical raising `read_file` as a thin wrapper.
+- `moui_sun/text` exposes the portable `TextSystem::register_font_asset` entry
+  point over any `AssetSource`; `moui_sun/text/native` keeps the native
+  `read_file_result`, file loader, and `register_font_file` helpers.
+- `moui_sun/host/web` provides `BrowserAssetSource` over the `sun_web` asset
+  bridge with `MemoryAssetSource` fallback. `moui_sun_renderer/web` provides
+  the canvas2d `HostSurface` and CPU provider.
 - The renderer provider and text resolver consume the moved public platform
   font-query bridge instead of owning their own native stub.
 

@@ -18,6 +18,20 @@ that merely compiles.
 `routeArtifact` is required for a supported target and must be absent for a
 stub or planned target.
 
+## Wasm web route
+
+Wasm/web is not a seventh P0 target cell in this desktop/mobile matrix; the
+matrix validator intentionally keeps the six native targets above. The
+separate wasm-gc CPU route is recorded under `wasmWeb` in
+[`checks/host-targets.json`](../checks/host-targets.json) and documented in
+[wasm-route.md](wasm-route.md).
+
+Its current status is `partial`: the shared core, browser asset adapter, and
+canvas2d `HostSurface` compile and pass the Node smoke, and the smoke output is
+pixel-identical to the native reference. Real browser DOM presentation and
+WebGPU are not verified. This is not a mobile route; iOS, Android, and
+HarmonyOS cells stay `unknown`.
+
 The iOS, Android, and HarmonyOS entries are compile-time adapter stubs. Their
 constructors return `UnsupportedHost`, and they are not wired into the renderer
 provider. A mobile entry may become `supported` only together with a real

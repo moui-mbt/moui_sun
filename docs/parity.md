@@ -41,11 +41,13 @@ The six P0 target platforms are exactly:
 5. HarmonyOS
 6. Linux
 
-WASM/web is not a seventh target in this skeleton. The Sun provider declares
-`supported_targets = "native"` in `moui_sun_renderer/moon.pkg`; the only
-`wasm-gc` declarations in this repository are the MoUI app fixtures under
-`tests/fixtures`, not Sun renderer routes. Add a web target only if the
-provider actually grows a web target and a real host route.
+WASM/web is not a seventh platform column in this six-platform skeleton. A
+separate wasm-gc CPU route now exists (see [wasm-route.md](wasm-route.md));
+`tests/wasm_smoke/run.mjs` builds it, presents a real scene through the
+canvas2d host surface, and checks the output against the native reference
+checksum. Its evidence is recorded under `matrix.json` `wasmWebEvidence`, not
+as an extra platform or as a mobile cell. Do not promote mobile cells from this
+route.
 
 The current executable evidence routes are:
 
@@ -57,6 +59,10 @@ The current executable evidence routes are:
 | iOS | none in this repository | `unknown`; no simulator or device evidence |
 | Android | none in this repository | `unknown`; no emulator or device evidence |
 | HarmonyOS | none in this repository | `unknown`; no device evidence |
+
+The wasm-gc route is behavior evidence for the browser bridge in Node, not
+physical-browser or mobile L3 evidence. The six native platform cells above
+remain the only parity cells.
 
 CI and headless Xvfb results are behavior evidence, not physical-desktop L3
 evidence. Do not label a matrix row L3 without a matching desktop or device run

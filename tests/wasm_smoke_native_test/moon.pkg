@@ -1,0 +1,8 @@
+import {
+  "wzzc-dev/moui_sun/graphics",
+  "wzzc-dev/moui_sun/renderer",
+  "wzzc-dev/moui_sun/text",
+  "wzzc-dev/moui_sun_tests/wasm_smoke/scene",
+}
+
+supported_targets = "+native"

@@ -152,52 +152,6 @@ fn register_text_system_ab_font(system : @text.TextSystem) -> Unit {
 }
 
 ///|
-fn write_text_system_font_fixture(path : String, data : Bytes) -> Unit {
-  @text.write_file(path, data) catch {
-    _ => abort("expected writable text-system font fixture")
-  }
-}
-
-///|
-fn text_system_test_temp_env(name : String) -> String? {
-  match @env.get_env_var(name) {
-    Some(value) => {
-      let clean = value.trim().to_owned()
-      if clean == "" {
-        None
-      } else {
-        Some(clean)
-      }
-    }
-    None => None
-  }
-}
-
-///|
-fn text_system_test_temp_path(filename : String) -> String {
-  let names = ["MOUI_TEST_TMPDIR", "TMPDIR", "TEMP", "TMP"]
-  let mut dir = "/tmp"
-  for name in names {
-    match text_system_test_temp_env(name) {
-      Some(value) => {
-        dir = value
-        break
-      }
-      None => ()
-    }
-  }
-  let chars = dir.to_array()
-  if chars.length() == 0 {
-    filename
-  } else if chars[chars.length() - 1] == '/' ||
-    chars[chars.length() - 1] == '\\' {
-    dir + filename
-  } else {
-    dir + "/" + filename
-  }
-}
-
-///|
 test "TextSystem registers checked font data" {
   let system = @text.TextSystem::new()
   assert_eq(system.font_count(), 0)
@@ -293,15 +247,13 @@ test "TextSystem rejects empty font data without mutating registry" {
 }
 
 ///|
-test "TextSystem registers checked font files" {
+test "TextSystem registers checked font assets" {
   let system = @text.TextSystem::new()
-  let path = text_system_test_temp_path(
-    "sun-text-system-register-font-file.ttf",
-  )
+  let source = @host.MemoryAssetSource::new()
   let font_bytes = make_text_system_wide_font()
-  write_text_system_font_fixture(path, font_bytes)
+  source.insert("font.ttf", font_bytes)
 
-  match system.register_font_file_result("ui", path) {
+  match system.register_font_asset_result("ui", source, "font.ttf") {
     Ok(result) => {
       assert_eq(result.get_key(), "ui")
       assert_true(!result.did_replace())
@@ -331,14 +283,12 @@ test "TextSystem registers checked font files" {
 }
 
 ///|
-test "TextSystem register_font_file returns checked face" {
+test "TextSystem register_font_asset returns checked face" {
   let system = @text.TextSystem::new()
-  let path = text_system_test_temp_path(
-    "sun-text-system-register-font-file-face.ttf",
-  )
-  write_text_system_font_fixture(path, make_text_system_ab_font())
+  let source = @host.MemoryAssetSource::new()
+  source.insert("font.ttf", make_text_system_ab_font())
 
-  match system.register_font_file("ui", path) {
+  match system.register_font_asset("ui", source, "font.ttf") {
     Ok(face) => {
       assert_eq(face.get_units_per_em(), 10)
       assert_eq(system.font_count(), 1)
@@ -350,7 +300,7 @@ test "TextSystem register_font_file returns checked face" {
 }
 
 ///|
-test "TextSystem register_font_file errors preserve registry" {
+test "TextSystem register_font_asset errors preserve registry" {
   let system = @text.TextSystem::new()
   let original_font = make_text_system_ab_font()
   match system.register_font_bytes_result("ui", original_font) {
@@ -360,10 +310,9 @@ test "TextSystem register_font_file errors preserve registry" {
   assert_eq(system.font_count(), 1)
   assert_true(system.contains_cached_font_face("ui"))
 
-  let missing_path = text_system_test_temp_path(
-    "sun-text-system-register-font-file-missing/nope.ttf",
-  )
-  match system.register_font_file_result("ui", missing_path) {
+  let source = @host.MemoryAssetSource::new()
+  let missing_path = "missing/nope.ttf"
+  match system.register_font_asset_result("ui", source, missing_path) {
     Err(FontFileReadFailed("ui", path)) => assert_eq(path, missing_path)
     _ => abort("expected missing file to be rejected")
   }
@@ -371,11 +320,9 @@ test "TextSystem register_font_file errors preserve registry" {
   assert_true(system.contains_font("ui"))
   assert_true(system.contains_cached_font_face("ui"))
 
-  let invalid_path = text_system_test_temp_path(
-    "sun-text-system-register-font-file-invalid.ttf",
-  )
-  write_text_system_font_fixture(invalid_path, b"not-font")
-  match system.register_font_file_result("bad", invalid_path) {
+  let invalid_path = "invalid.ttf"
+  source.insert(invalid_path, b"not-font")
+  match system.register_font_asset_result("bad", source, invalid_path) {
     Err(FontParseFailed("bad", UnexpectedEndOfData(0, 12, 8))) => ()
     _ => abort("expected invalid file font to be rejected")
   }
@@ -383,11 +330,10 @@ test "TextSystem register_font_file errors preserve registry" {
   assert_true(!system.contains_font("bad"))
   assert_true(!system.contains_cached_font_face("bad"))
 
-  let indexed_path = text_system_test_temp_path(
-    "sun-text-system-register-font-file-indexed.ttf",
-  )
-  write_text_system_font_fixture(indexed_path, make_text_system_wide_font())
-  match system.register_font_file_result("ui", indexed_path, font_index=1) {
+  let indexed_path = "indexed.ttf"
+  source.insert(indexed_path, make_text_system_wide_font())
+  match
+    system.register_font_asset_result("ui", source, indexed_path, font_index=1) {
     Err(FontParseFailed("ui", UnsupportedFontIndex(1))) => ()
     _ => abort("expected indexed file font replacement to be rejected")
   }
@@ -407,7 +353,7 @@ test "TextSystem register_font_file errors preserve registry" {
 }
 
 ///|
-test "TextSystem register_font_file replaces font data and cached face" {
+test "TextSystem register_font_asset replaces font data and cached face" {
   let system = @text.TextSystem::new()
   match system.register_font_bytes_result("ui", make_text_system_ab_font()) {
     Ok(_) => ()
@@ -415,12 +361,11 @@ test "TextSystem register_font_file replaces font data and cached face" {
   }
   assert_true(system.contains_cached_font_face("ui"))
 
-  let replacement_path = text_system_test_temp_path(
-    "sun-text-system-register-font-file-replace.ttf",
-  )
+  let source = @host.MemoryAssetSource::new()
+  let replacement_path = "replacement.ttf"
   let replacement_font = make_text_system_wide_font()
-  write_text_system_font_fixture(replacement_path, replacement_font)
-  match system.register_font_file_result("ui", replacement_path) {
+  source.insert(replacement_path, replacement_font)
+  match system.register_font_asset_result("ui", source, replacement_path) {
     Ok(result) => {
       assert_eq(result.get_key(), "ui")
       assert_true(result.did_replace())
@@ -2888,7 +2833,7 @@ test "TextSystem prepared layout snapshot survives font-data result replacement"
 }
 
 ///|
-test "TextSystem prepared layout snapshot survives register_font_file replacement" {
+test "TextSystem prepared layout snapshot survives register_font_asset replacement" {
   let system = @text.TextSystem::new()
   let first_font = make_text_system_ab_font()
   match system.register_font_bytes_result("ui", first_font) {
@@ -2917,12 +2862,11 @@ test "TextSystem prepared layout snapshot survives register_font_file replacemen
   assert_eq(prepared_hit.get_index(), 2)
   assert_eq(prepared_hit.get_x(), 12.0)
 
-  let replacement_path = text_system_test_temp_path(
-    "sun-text-system-prepared-file-replace.ttf",
-  )
+  let source = @host.MemoryAssetSource::new()
+  let replacement_path = "replacement.ttf"
   let replacement_font = make_text_system_wide_font()
-  write_text_system_font_fixture(replacement_path, replacement_font)
-  match system.register_font_file_result("ui", replacement_path) {
+  source.insert(replacement_path, replacement_font)
+  match system.register_font_asset_result("ui", source, replacement_path) {
     Ok(result) => {
       assert_eq(result.get_key(), "ui")
       assert_true(result.did_replace())
@@ -2993,7 +2937,7 @@ test "TextSystem prepared layout snapshot survives register_font_file replacemen
 }
 
 ///|
-test "TextSystem invalid font-file result replacement preserves prepared layout and cache" {
+test "TextSystem invalid font-asset result replacement preserves prepared layout and cache" {
   let system = @text.TextSystem::new()
   let original_font = make_text_system_ab_font()
   match system.register_font_bytes_result("ui", original_font) {
@@ -3022,11 +2966,10 @@ test "TextSystem invalid font-file result replacement preserves prepared layout 
   assert_eq(prepared.caret_for_index(2).get_x(), 12.0)
   assert_true(system.contains_cached_font_face("ui"))
 
-  let invalid_path = text_system_test_temp_path(
-    "sun-text-system-prepared-file-invalid.ttf",
-  )
-  write_text_system_font_fixture(invalid_path, b"not-font")
-  match system.register_font_file_result("ui", invalid_path) {
+  let source = @host.MemoryAssetSource::new()
+  let invalid_path = "invalid.ttf"
+  source.insert(invalid_path, b"not-font")
+  match system.register_font_asset_result("ui", source, invalid_path) {
     Err(FontParseFailed("ui", UnexpectedEndOfData(0, 12, 8))) => ()
     _ => abort("expected invalid file-backed replacement to be rejected")
   }

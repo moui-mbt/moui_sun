@@ -1,0 +1,12 @@
+import {
+  "moonbitlang/x/fs",
+  "wzzc-dev/moui_sun/host",
+  "wzzc-dev/moui_sun/host/native" @host_native,
+  "wzzc-dev/moui_sun/text",
+}
+
+import {
+  "moonbitlang/core/env",
+} for "test"
+
+supported_targets = "native"

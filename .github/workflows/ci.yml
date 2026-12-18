@@ -48,6 +48,11 @@ jobs:
         shell: bash
         run: bash scripts/set_linux_deps.sh
 
+      - name: Set up Node for wasm-gc evidence
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
       - name: Update MoonBit registry
         shell: bash
         run: sh scripts/ci-moon-update.sh
@@ -72,6 +77,22 @@ jobs:
       - name: Check the lab workspace
         shell: bash
         run: moon check --target native
+
+      - name: Check the wasm-gc route
+        shell: bash
+        run: |
+          moon check --target wasm-gc
+          moon check moui_sun_renderer/web --target wasm-gc
+
+      - name: Test Sun wasm-gc core packages
+        shell: bash
+        run: |
+          moon test moui_sun/graphics moui_sun/text moui_sun/host --target wasm-gc
+          moon test tests/wasm_smoke/scene --target wasm-gc
+
+      - name: Run wasm-gc canvas smoke
+        shell: bash
+        run: node tests/wasm_smoke/run.mjs
 
       - name: Test Sun core packages
         shell: bash
@@ -137,6 +158,7 @@ jobs:
             MoUI-Sun/artifacts/parity-matrix/
             MoUI-Sun/artifacts/text-conformance/
             MoUI-Sun/artifacts/cpu-bench/
+            MoUI-Sun/artifacts/wasm-smoke/
           if-no-files-found: warn
 
   macos:

@@ -71,7 +71,7 @@
   ],
   "platformScope": {
     "sixTargets": ["macos", "ios", "windows", "android", "harmonyos", "linux"],
-    "wasmWebExcluded": "The Sun renderer provider declares supported_targets = \"native\" in moui_sun_renderer/moon.pkg. The only wasm-gc declarations in this repository are MoUI app fixtures under tests/fixtures and are not Sun renderer routes.",
+    "wasmWebExcluded": "Wasm/web is not a seventh parity platform column. A separate wasm-gc CPU route exists under moui_sun_renderer/web and is exercised by tests/wasm_smoke/run.mjs; its partial evidence is recorded in wasmWebEvidence. The six native platform cells and all mobile unknown cells are unchanged.",
     "statusMeaning": {
       "supported": "A passing automated test or a checked behavioral artifact covers the capability on that platform route.",
       "partial": "The capability is implemented and tested only for part of its contract, matching the provider catalog status.",
@@ -344,7 +344,40 @@
       "kind": "gap-audit",
       "ref": "docs/parity.md#platform-scope",
       "name": "No HarmonyOS route in this repository"
+    },
+    "wasm-core-tests": {
+      "kind": "test",
+      "ref": "tests/wasm_smoke/scene/scene_checks.mbt",
+      "name": "shared smoke scene matches the native checksum on wasm-gc"
+    },
+    "wasm-canvas-smoke": {
+      "kind": "test",
+      "ref": "tests/wasm_smoke/run.mjs",
+      "name": "wasm-gc canvas2d smoke presents a deterministic frame and matches the native checksum"
+    },
+    "wasm-route-doc": {
+      "kind": "doc",
+      "ref": "docs/wasm-route.md",
+      "name": "Wasm-gc target split, sun_web import contract, and honest status"
     }
+  },
+  "wasmWebEvidence": {
+    "status": "partial",
+    "target": "wasm-gc",
+    "verified": [
+      "wasm-core-tests",
+      "wasm-canvas-smoke"
+    ],
+    "documentation": "wasm-route-doc",
+    "checksum": "2412021406753178770",
+    "artifact": "artifacts/wasm-smoke/checksum.json",
+    "image": "artifacts/wasm-smoke/frame.png",
+    "unknown": [
+      "real browser DOM putImageData",
+      "WebGPU GPUQueue.writeBuffer",
+      "mobile wasm hosts"
+    ],
+    "boundary": "The smoke uses a Node fake canvas and a synchronous preloaded asset table; it is not physical-browser L3 and does not promote mobile cells."
   },
   "capabilities": [
     {

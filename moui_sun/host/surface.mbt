@@ -85,49 +85,66 @@ pub impl HostSurface for MemorySurface with fn host_present_rgba(self, frame) {
       Err(error)
     }
     None => {
-      let pixels = self.metrics.pixel_size()
-      if frame.width <= 0 || frame.height <= 0 {
-        return Err(
-          PresentFailed(
-            @graphics.PresentError::InvalidDimensions(frame.width, frame.height),
-          ),
-        )
-      }
-      if frame.width != pixels.width || frame.height != pixels.height {
-        return Err(
-          PresentFailed(
-            @graphics.PresentError::SizeMismatch(
-              pixels.width,
-              pixels.height,
-              frame.width,
-              frame.height,
-            ),
-          ),
-        )
-      }
-      if frame.row_bytes < frame.width * 4 {
-        return Err(
-          PresentFailed(
-            @graphics.PresentError::InvalidRowBytes(
-              frame.row_bytes,
-              frame.width * 4,
-            ),
-          ),
-        )
-      }
-      let required = frame.row_bytes * frame.height
-      if frame.pixels.length() < required {
-        return Err(
-          PresentFailed(
-            @graphics.PresentError::PixelBufferTooSmall(
-              frame.pixels.length(),
-              required,
-            ),
-          ),
-        )
+      match validate_rgba_frame(self.metrics, frame) {
+        Ok(_) => ()
+        Err(error) => return Err(error)
       }
       self.present_count = self.present_count + 1
       Ok(())
     }
   }
+}
+
+///|
+/// Validate an RGBA frame against the pixel size promised by a host surface.
+///
+/// Native and browser presenters share this check so a size, stride, or
+/// buffer-shortage failure is reported as the same typed `HostError` on every
+/// route.
+pub fn validate_rgba_frame(
+  metrics : HostSurfaceMetrics,
+  frame : RgbaFrame,
+) -> Result[Unit, HostError] {
+  let pixels = metrics.pixel_size()
+  if frame.width <= 0 || frame.height <= 0 {
+    return Err(
+      PresentFailed(
+        @graphics.PresentError::InvalidDimensions(frame.width, frame.height),
+      ),
+    )
+  }
+  if frame.width != pixels.width || frame.height != pixels.height {
+    return Err(
+      PresentFailed(
+        @graphics.PresentError::SizeMismatch(
+          pixels.width,
+          pixels.height,
+          frame.width,
+          frame.height,
+        ),
+      ),
+    )
+  }
+  if frame.row_bytes < frame.width * 4 {
+    return Err(
+      PresentFailed(
+        @graphics.PresentError::InvalidRowBytes(
+          frame.row_bytes,
+          frame.width * 4,
+        ),
+      ),
+    )
+  }
+  let required = frame.row_bytes * frame.height
+  if frame.pixels.length() < required {
+    return Err(
+      PresentFailed(
+        @graphics.PresentError::PixelBufferTooSmall(
+          frame.pixels.length(),
+          required,
+        ),
+      ),
+    )
+  }
+  Ok(())
 }

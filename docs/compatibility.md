@@ -62,6 +62,22 @@ stay typed instead of raising through the renderer. The boundary is described
 in [host-adapter.md](host-adapter.md), and the honest desktop/mobile matrix is
 [host-targets.md](host-targets.md).
 
+### Wasm-gc presentation boundary
+
+`moui_sun_renderer/moon.mod` includes `wasm-gc` while the native provider
+package keeps `preferred_target = "native"`. The wasm-only
+`moui_sun_renderer/web` package owns a `HostSurface` implementation over a
+`sun_web` canvas2d bridge (`putImageData`) and a browser `AssetSource` over
+preloaded assets with `MemoryAssetSource` fallback. It does not import
+`softbuffer`, native softbuffer stubs, Metal, or `moonbitlang/x/fs`.
+
+File-backed APIs now live in native-only subpackages
+(`@host_native.FileAssetSource`, `@text_native.FileFontLoader`, and the
+`@text_native` font-file helpers). Portable text code registers fonts through
+`TextSystem::register_font_asset` and any `AssetSource`; the browser adapter and
+embedded memory fonts therefore avoid `@fs` entirely. The route and its
+verified/partial/unknown cells are documented in [wasm-route.md](wasm-route.md).
+
 ## Dependency boundary
 
 The base dependency is the exact published `wzzc-dev/moui@0.11.2` Mooncakes

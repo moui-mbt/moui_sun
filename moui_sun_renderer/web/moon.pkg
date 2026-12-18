@@ -1,0 +1,9 @@
+import {
+  "wzzc-dev/moui_sun/graphics",
+  "wzzc-dev/moui_sun/host",
+  "wzzc-dev/moui_sun/host/web" @host_web,
+  "wzzc-dev/moui_sun/renderer" @sun_renderer,
+  "wzzc-dev/moui_sun/text" @sun_text,
+}
+
+supported_targets = "wasm-gc"

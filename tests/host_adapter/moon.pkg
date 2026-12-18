@@ -7,5 +7,5 @@ import {
   "wzzc-dev/moui_sun/host",
   "wzzc-dev/moui_sun/host/native" @host_native,
   "wzzc-dev/moui_sun/softbuffer",
-  "wzzc-dev/moui_sun/text",
+  "wzzc-dev/moui_sun/text/native" @text_native,
 }

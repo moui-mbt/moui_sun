@@ -1,11 +1,12 @@
 ///|
-/// File I/O utilities for reading font files
-/// Reads go through the host asset boundary; writes stay host-owned.
+/// Native file I/O utilities for reading font files. Reads and writes stay in
+/// the host-owned native package; the wasm-compiled text core never touches
+/// `moonbitlang/x/fs`.
 
 ///|
-/// Read a file through the host asset contract without raising.
+/// Read a file through the native asset contract without raising.
 pub fn read_file_result(path : String) -> Result[Bytes, @host.AssetError] {
-  @host.FileAssetSource::new().read_bytes(path)
+  @host_native.FileAssetSource::new().read_bytes(path)
 }
 
 ///|
@@ -24,7 +25,7 @@ pub fn read_file(path : String) -> Bytes raise @fs.IOError {
 ///|
 /// Check if a file exists
 pub fn file_exists(path : String) -> Bool {
-  @host.FileAssetSource::new().contains(path)
+  @host_native.FileAssetSource::new().contains(path)
 }
 
 ///|
