@@ -1,8 +1,6 @@
 import {
   "moonbitlang/core/bench",
-  "moonbitlang/x/fs",
   "moonbitlang/core/encoding/base64",
-  "moonbitlang/core/encoding/utf8",
   "moonbitlang/core/env",
   "mizchi/image",
   "moonbitlang/core/math",
@@ -15,8 +13,17 @@ import {
   "wzzc-dev/moui_sun/host/native" @host_native,
   "wzzc-dev/moui_sun/renderer" @sun_renderer,
   "wzzc-dev/moui_sun/text" @sun_text,
+  "wzzc-dev/moui_sun/text/native" @sun_text_native,
   "wzzc-dev/moui_sun_renderer/backend",
   "wzzc-dev/moui_sun_renderer/metal",
 }
+
+import {
+  "moonbitlang/x/fs",
+} for "test"
+
+import {
+  "moonbitlang/x/fs",
+} for "wbtest"
 
 supported_targets = "native"

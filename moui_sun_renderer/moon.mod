@@ -4,7 +4,7 @@ version = "0.11.0"
 
 preferred_target = "native"
 
-supported_targets = "native"
+supported_targets = "+native+wasm-gc"
 
 import {
   "wzzc-dev/moui@0.11.2",

@@ -10,6 +10,6 @@ pub fn host_is_macos() -> Bool {
 
 ///|
 /// Native asset source convenience entry point.
-pub fn native_asset_source() -> @host.FileAssetSource {
-  @host.FileAssetSource::new()
+pub fn native_asset_source() -> FileAssetSource {
+  FileAssetSource::new()
 }

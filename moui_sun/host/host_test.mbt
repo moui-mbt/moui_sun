@@ -70,6 +70,44 @@ test "memory surface validates dimensions and row bytes" {
 }
 
 ///|
+test "validate_rgba_frame is shared by native and browser surfaces" {
+  let metrics = @host.HostSurfaceMetrics::new(
+    logical_width=2,
+    logical_height=2,
+    scale=1.5,
+  )
+  let valid = @host.RgbaFrame::new(
+    width=3,
+    height=3,
+    row_bytes=12,
+    pixels=Bytes::from_array(Array::make(36, 0)),
+  )
+  assert_true(@host.validate_rgba_frame(metrics, valid) == Ok(()))
+  let short = @host.RgbaFrame::new(
+    width=3,
+    height=3,
+    row_bytes=12,
+    pixels=Bytes::from_array(Array::make(35, 0)),
+  )
+  assert_true(
+    @host.validate_rgba_frame(metrics, short) ==
+    Err(
+      @host.PresentFailed(@graphics.PresentError::PixelBufferTooSmall(35, 36)),
+    ),
+  )
+  let empty = @host.RgbaFrame::new(
+    width=0,
+    height=0,
+    row_bytes=0,
+    pixels=Bytes::from_array([]),
+  )
+  assert_true(
+    @host.validate_rgba_frame(metrics, empty) ==
+    Err(@host.PresentFailed(@graphics.PresentError::InvalidDimensions(0, 0))),
+  )
+}
+
+///|
 test "memory asset source reports success, missing, and read failures" {
   let source = @host.MemoryAssetSource::new()
   source.insert("font.ttf", Bytes::from_array([1, 2, 3]))

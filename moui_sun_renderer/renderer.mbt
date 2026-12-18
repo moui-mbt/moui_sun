@@ -354,7 +354,14 @@ pub fn SunRasterRenderer::register_font_file(
   path : String,
   font_index~ : Int32 = 0,
 ) -> Unit {
-  ignore(self.text_system.register_font_file(key, path, font_index~))
+  ignore(
+    @sun_text_native.register_font_file(
+      self.text_system,
+      key,
+      path,
+      font_index~,
+    ),
+  )
 }
 
 ///|

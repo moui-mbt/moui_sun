@@ -1,0 +1,14 @@
+import {
+  "wzzc-dev/moui_sun/host",
+  "wzzc-dev/moui_sun/host/web" @host_web,
+  "wzzc-dev/moui_sun_renderer/web" @sun_web,
+  "wzzc-dev/moui_sun_tests/wasm_smoke/scene",
+}
+
+supported_targets = "wasm-gc"
+
+pkgtype(kind: "executable")
+
+options(
+  targets: { "main.mbt": [ "wasm-gc" ] },
+)

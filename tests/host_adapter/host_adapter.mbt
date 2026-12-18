@@ -70,7 +70,7 @@ test "fake adapters support success and typed failure paths" {
 
 ///|
 test "file asset source propagates missing and read errors" {
-  let source = @host.FileAssetSource::new()
+  let source = @host_native.FileAssetSource::new()
   let missing = host_adapter_test_temp_path(
     "moui-sun-host-adapter-missing-9a7d4c.rgba",
   )
@@ -79,7 +79,7 @@ test "file asset source propagates missing and read errors" {
   }
   assert_true(source.read_bytes(missing) == Err(@host.MissingAsset(missing)))
   assert_true(
-    @text.read_file_result(missing) == Err(@host.MissingAsset(missing)),
+    @text_native.read_file_result(missing) == Err(@host.MissingAsset(missing)),
   )
 
   let unreadable = host_adapter_test_temp_path(

@@ -1,0 +1,37 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "wzzc-dev/moui_sun_tests/wasm_smoke/scene"
+
+import {
+  "wzzc-dev/moui_sun/graphics",
+  "wzzc-dev/moui_sun/renderer",
+  "wzzc-dev/moui_sun/text",
+}
+
+// Values
+pub fn draw_smoke_scene(@renderer.Renderer, @text.FontFace, Bytes) -> Result[Unit, @graphics.PixmapDecodeError]
+
+pub fn smoke_asset_hash(Bytes) -> UInt64
+
+pub fn smoke_canvas_checksum(@graphics.Canvas) -> UInt64
+
+pub fn smoke_font_bytes() -> Bytes
+
+pub fn smoke_frame_hash(width~ : Int32, height~ : Int32, row_bytes~ : Int32, pixels~ : Bytes) -> UInt64
+
+pub fn smoke_image_bytes() -> Bytes
+
+pub fn smoke_layout_config() -> @text.LayoutConfig
+
+pub let smoke_native_baseline : UInt64
+
+pub let smoke_scene_height : Int32
+
+pub let smoke_scene_width : Int32
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits

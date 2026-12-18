@@ -205,37 +205,39 @@ pub fn TextSystem::register_parsed_font_data_result(
 }
 
 ///|
-/// Read checked font bytes from a file and register them under a
-/// caller-provided key, caching the loaded data in this TextSystem.
-pub fn TextSystem::register_font_file(
+/// Read checked font bytes through a host asset source and register them under
+/// a caller-provided key, caching the loaded data in this TextSystem.
+pub fn[S : @host.AssetSource] TextSystem::register_font_asset(
   self : TextSystem,
   key : String,
-  path : String,
+  source : S,
+  asset_key : String,
   font_index~ : Int32 = 0,
 ) -> Result[FontFace, FontLoadError] {
-  match self.register_font_file_result(key, path, font_index~) {
+  match self.register_font_asset_result(key, source, asset_key, font_index~) {
     Ok(result) => Ok(result.get_face())
     Err(error) => Err(error)
   }
 }
 
 ///|
-/// Read checked font bytes from a file, register them as in-memory font data,
-/// and return registration telemetry.
-pub fn TextSystem::register_font_file_result(
+/// Read checked font bytes through a host asset source, register them as
+/// in-memory font data, and return registration telemetry.
+pub fn[S : @host.AssetSource] TextSystem::register_font_asset_result(
   self : TextSystem,
   key : String,
-  path : String,
+  source : S,
+  asset_key : String,
   font_index~ : Int32 = 0,
 ) -> Result[TextSystemFontRegistration, FontLoadError] {
-  match read_file_result(path) {
+  match @host.AssetSource::read_asset_bytes(source, asset_key) {
     Ok(data) =>
       match
         self.register_font_data_result(key, FontData::new(data, font_index~)) {
         Ok(result) => Ok(result)
         Err(error) => Err(FontParseFailed(key, error))
       }
-    Err(_) => Err(FontFileReadFailed(key, path))
+    Err(_) => Err(FontFileReadFailed(key, asset_key))
   }
 }
 

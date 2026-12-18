@@ -1,0 +1,7 @@
+import {
+  "wzzc-dev/moui_sun/graphics",
+  "wzzc-dev/moui_sun/renderer",
+  "wzzc-dev/moui_sun/text",
+}
+
+supported_targets = "+native+wasm-gc"

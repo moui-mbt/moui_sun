@@ -38,5 +38,26 @@
       "status": "supported",
       "routeArtifact": "moui_sun_renderer/binding_factory.mbt"
     }
-  ]
+  ],
+  "wasmWeb": {
+    "status": "partial",
+    "target": "wasm-gc",
+    "presentRoute": "moui_sun_renderer/web/surface.mbt",
+    "assetAdapter": "moui_sun/host/web/asset.mbt",
+    "runtime": "moui_sun_renderer/web/runtime.js",
+    "smoke": "tests/wasm_smoke/run.mjs",
+    "verified": [
+      "moon check --target wasm-gc",
+      "moon test moui_sun/graphics moui_sun/text moui_sun/host --target wasm-gc",
+      "moon check moui_sun_renderer/web --target wasm-gc",
+      "moon test tests/wasm_smoke/scene --target wasm-gc",
+      "node tests/wasm_smoke/run.mjs"
+    ],
+    "unknown": [
+      "real browser DOM CanvasRenderingContext2D.putImageData",
+      "WebGPU GPUQueue.writeBuffer",
+      "mobile wasm hosts"
+    ],
+    "evidenceBoundary": "Node fake-canvas smoke with an identical native checksum; not physical-browser L3 and not a mobile route."
+  }
 }
