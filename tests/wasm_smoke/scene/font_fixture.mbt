@@ -5,9 +5,9 @@
 /// asset bridge.
 pub fn smoke_font_bytes() -> Bytes {
   let glyphs = [
-    smoke_font_glyph(65, 10, true),
-    smoke_font_glyph(66, 10, true),
-    smoke_font_glyph(32, 5, false),
+    smoke_font_glyph(65, 16, true),
+    smoke_font_glyph(66, 16, true),
+    smoke_font_glyph(32, 8, false),
   ]
   smoke_font_with_glyphs(glyphs)
 }
@@ -121,12 +121,12 @@ fn smoke_font_head_table() -> Array[Byte] {
   smoke_font_append_u32(out, 0)
   smoke_font_append_u32(out, 0x5F0F3CF5)
   smoke_font_append_u16(out, 0)
-  smoke_font_append_u16(out, 10)
+  smoke_font_append_u16(out, 16)
   smoke_font_append_zeroes(out, 16)
   smoke_font_append_i16(out, 0)
   smoke_font_append_i16(out, 0)
-  smoke_font_append_i16(out, 10)
-  smoke_font_append_i16(out, 10)
+  smoke_font_append_i16(out, 16)
+  smoke_font_append_i16(out, 16)
   smoke_font_append_u16(out, 0)
   smoke_font_append_u16(out, 0)
   smoke_font_append_i16(out, 2)
@@ -139,13 +139,13 @@ fn smoke_font_head_table() -> Array[Byte] {
 fn smoke_font_hhea_table(glyphs : Array[SmokeFontGlyph]) -> Array[Byte] {
   let out : Array[Byte] = []
   smoke_font_append_u32(out, 0x00010000)
-  smoke_font_append_i16(out, 10)
+  smoke_font_append_i16(out, 16)
   smoke_font_append_i16(out, 0)
   smoke_font_append_i16(out, 0)
-  smoke_font_append_u16(out, 10)
+  smoke_font_append_u16(out, 16)
   smoke_font_append_i16(out, 0)
   smoke_font_append_i16(out, 0)
-  smoke_font_append_i16(out, 10)
+  smoke_font_append_i16(out, 16)
   smoke_font_append_i16(out, 1)
   smoke_font_append_i16(out, 0)
   smoke_font_append_i16(out, 0)
@@ -268,17 +268,17 @@ fn smoke_font_box_glyph() -> Array[Byte] {
     contours: [
       {
         points: [
-          { x: 0, y: 10, on_curve: true, },
-          { x: 10, y: 10, on_curve: true, },
-          { x: 10, y: 0, on_curve: true, },
+          { x: 0, y: 16, on_curve: true, },
+          { x: 16, y: 16, on_curve: true, },
+          { x: 16, y: 0, on_curve: true, },
           { x: 0, y: 0, on_curve: true, },
         ],
       },
     ],
     xmin: 0,
     ymin: 0,
-    xmax: 10,
-    ymax: 10,
+    xmax: 16,
+    ymax: 16,
   })
 }
 
@@ -369,20 +369,20 @@ fn smoke_font_encode_y_delta(delta : Int32, out : Array[Byte]) -> Int32 {
 fn smoke_font_os2_table() -> Array[Byte] {
   let out : Array[Byte] = []
   smoke_font_append_u16(out, 4)
-  smoke_font_append_i16(out, 5)
+  smoke_font_append_i16(out, 8)
   smoke_font_append_u16(out, 400)
   smoke_font_append_u16(out, 5)
   smoke_font_append_u16(out, 0)
-  smoke_font_append_i16(out, 10)
-  smoke_font_append_i16(out, 10)
+  smoke_font_append_i16(out, 16)
+  smoke_font_append_i16(out, 16)
   smoke_font_append_i16(out, 0)
   smoke_font_append_i16(out, 0)
-  smoke_font_append_i16(out, 10)
-  smoke_font_append_i16(out, 10)
+  smoke_font_append_i16(out, 16)
+  smoke_font_append_i16(out, 16)
   smoke_font_append_i16(out, 0)
   smoke_font_append_i16(out, 0)
-  smoke_font_append_i16(out, 10)
-  smoke_font_append_i16(out, 5)
+  smoke_font_append_i16(out, 16)
+  smoke_font_append_i16(out, 8)
   smoke_font_append_i16(out, 0)
   smoke_font_append_zeroes(out, 10)
   smoke_font_append_u32(out, 0)
@@ -393,15 +393,15 @@ fn smoke_font_os2_table() -> Array[Byte] {
   smoke_font_append_u16(out, 0x40)
   smoke_font_append_u16(out, 0x20)
   smoke_font_append_u16(out, 0x42)
-  smoke_font_append_i16(out, 10)
+  smoke_font_append_i16(out, 16)
   smoke_font_append_i16(out, 0)
   smoke_font_append_i16(out, 0)
-  smoke_font_append_u16(out, 10)
-  smoke_font_append_u16(out, 10)
+  smoke_font_append_u16(out, 16)
+  smoke_font_append_u16(out, 16)
   smoke_font_append_u32(out, 1)
   smoke_font_append_u32(out, 0)
-  smoke_font_append_i16(out, 10)
-  smoke_font_append_i16(out, 10)
+  smoke_font_append_i16(out, 16)
+  smoke_font_append_i16(out, 16)
   smoke_font_append_u16(out, 0)
   smoke_font_append_u16(out, 0x20)
   smoke_font_append_u16(out, 1)

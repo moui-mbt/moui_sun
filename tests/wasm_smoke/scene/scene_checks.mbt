@@ -20,6 +20,6 @@ test "smoke font and image fixtures stay deterministic" {
   let image = smoke_image_bytes()
   assert_eq(font.length(), 692)
   assert_eq(image.length(), 144)
-  assert_eq(smoke_asset_hash(font), 3610790459886720694UL)
+  assert_eq(smoke_asset_hash(font), 11354955149119404786UL)
   assert_eq(smoke_asset_hash(image), 5414543918483125521UL)
 }
