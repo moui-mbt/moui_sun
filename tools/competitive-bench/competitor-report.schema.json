@@ -1,0 +1,254 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/moui-mbt/moui_sun/tools/competitive-bench/competitor-report.schema.json",
+  "title": "MoUI/Sun competitive benchmark competitor adapter report",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "kind",
+    "observedAt",
+    "timezone",
+    "framework",
+    "hardware",
+    "methodology",
+    "scenes"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "kind": {
+      "const": "moui-sun-competitive-bench-report"
+    },
+    "observedAt": {
+      "type": "string",
+      "format": "date"
+    },
+    "timezone": {
+      "type": "string",
+      "minLength": 1
+    },
+    "framework": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name", "version", "commit"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9._-]*$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "commit": {
+          "type": "string",
+          "minLength": 1
+        },
+        "repository": {
+          "type": "string",
+          "minLength": 1
+        },
+        "binarySha256": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "hardware": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["os", "arch", "cpu", "gpu", "powerMode"],
+      "properties": {
+        "os": {
+          "type": "string",
+          "minLength": 1
+        },
+        "arch": {
+          "type": "string",
+          "minLength": 1
+        },
+        "cpu": {
+          "type": "string",
+          "minLength": 1
+        },
+        "gpu": {
+          "type": "string",
+          "minLength": 1
+        },
+        "powerMode": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "methodology": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sceneWidth",
+        "sceneHeight",
+        "scaleFactor",
+        "warmup",
+        "samples",
+        "iterations",
+        "buildMode"
+      ],
+      "properties": {
+        "sceneWidth": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "sceneHeight": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "scaleFactor": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "warmup": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "samples": {
+          "type": "integer",
+          "minimum": 5
+        },
+        "iterations": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "buildMode": {
+          "type": "string",
+          "enum": ["release", "debug"]
+        },
+        "clock": {
+          "type": "string",
+          "minLength": 1
+        },
+        "statistic": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "scenes": {
+      "type": "array",
+      "minItems": 9,
+      "maxItems": 9,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "size",
+          "iterations",
+          "sampleCount",
+          "checksum",
+          "unsupportedCommands",
+          "correctness",
+          "statistics"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "enum": [
+              "rect",
+              "rounded",
+              "gradient",
+              "shadow",
+              "text",
+              "image",
+              "clip",
+              "transform",
+              "layer"
+            ]
+          },
+          "size": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["width", "height"],
+            "properties": {
+              "width": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "height": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          },
+          "iterations": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "sampleCount": {
+            "type": "integer",
+            "minimum": 5
+          },
+          "checksum": {
+            "type": "string",
+            "minLength": 1
+          },
+          "unsupportedCommands": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "correctness": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["gate", "reference"],
+            "properties": {
+              "gate": {
+                "type": "string",
+                "enum": ["passed", "failed"]
+              },
+              "reference": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          },
+          "statistics": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["medianMs", "p95Ms", "samplesMs"],
+            "properties": {
+              "medianMs": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "p95Ms": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "minMs": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "maxMs": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "samplesMs": {
+                "type": "array",
+                "minItems": 5,
+                "items": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
