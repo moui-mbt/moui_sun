@@ -77,6 +77,15 @@ jobs:
         shell: bash
         run: moon test moui_sun/graphics moui_sun/text moui_sun/renderer moui_sun/softbuffer --target native
 
+      - name: Run text conformance twice and require a byte-identical report
+        shell: bash
+        timeout-minutes: 5
+        run: |
+          moon run tests/text_conformance --target native -- --out artifacts/text-conformance
+          moon run tests/text_conformance --target native -- --out artifacts/text-conformance-repeat
+          cmp artifacts/text-conformance/report.json artifacts/text-conformance-repeat/report.json
+          cmp artifacts/text-conformance/summary.md artifacts/text-conformance-repeat/summary.md
+
       - name: Test Sun renderer provider
         shell: bash
         run: moon test moui_sun_renderer --target native
@@ -109,6 +118,7 @@ jobs:
           path: |
             MoUI-Sun/artifacts/vm-sun/report.json
             MoUI-Sun/artifacts/parity-matrix/
+            MoUI-Sun/artifacts/text-conformance/
           if-no-files-found: warn
 
   macos:
