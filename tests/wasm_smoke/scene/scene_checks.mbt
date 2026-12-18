@@ -18,8 +18,8 @@ test "smoke scene matches the native reference checksum on every CPU target" {
 test "smoke font and image fixtures stay deterministic" {
   let font = smoke_font_bytes()
   let image = smoke_image_bytes()
-  assert_eq(font.length(), 668)
+  assert_eq(font.length(), 692)
   assert_eq(image.length(), 144)
-  assert_eq(smoke_asset_hash(font), 6141861428404725358UL)
+  assert_eq(smoke_asset_hash(font), 3610790459886720694UL)
   assert_eq(smoke_asset_hash(image), 5414543918483125521UL)
 }

@@ -78,15 +78,30 @@ fn smoke_font_with_glyphs(glyphs : Array[SmokeFontGlyph]) -> Bytes {
   let out : Array[Byte] = []
   smoke_font_append_u32(out, 0x00010000)
   smoke_font_append_u16(out, tags.length())
-  smoke_font_append_u16(out, 0)
-  smoke_font_append_u16(out, 0)
-  smoke_font_append_u16(out, 0)
+  let mut search_power = 1
+  let mut entry_selector = 0
+  while search_power * 2 <= tags.length() {
+    search_power = search_power * 2
+    entry_selector = entry_selector + 1
+  }
+  smoke_font_append_u16(out, search_power * 16)
+  smoke_font_append_u16(out, entry_selector)
+  smoke_font_append_u16(out, tags.length() * 16 - search_power * 16)
+  let checksums : Array[UInt32] = []
+  for table in tables {
+    checksums.push(smoke_font_checksum(table))
+  }
   for i in 0..<tags.length() {
     smoke_font_append_bytes(out, tags[i])
-    smoke_font_append_u32(out, 0)
+    smoke_font_append_u32_uint(out, checksums[i])
     smoke_font_append_u32(out, offsets[i])
     smoke_font_append_u32(out, tables[i].length())
   }
+  let mut directory_checksum = smoke_font_checksum(out)
+  for checksum in checksums {
+    directory_checksum = directory_checksum + checksum
+  }
+  let check_sum_adjustment = 0xB1B0AFBAU - directory_checksum
   for i in 0..<tables.length() {
     while out.length() < offsets[i] {
       smoke_font_append_byte(out, 0)
@@ -94,6 +109,7 @@ fn smoke_font_with_glyphs(glyphs : Array[SmokeFontGlyph]) -> Bytes {
     smoke_font_append_array(out, tables[i])
     smoke_font_pad4(out)
   }
+  smoke_font_write_u32(out, offsets[3] + 8, check_sum_adjustment)
   Bytes::from_array(out)
 }
 
@@ -156,6 +172,19 @@ fn smoke_font_maxp_table(glyphs : Array[SmokeFontGlyph]) -> Array[Byte] {
   let out : Array[Byte] = []
   smoke_font_append_u32(out, 0x00010000)
   smoke_font_append_u16(out, glyphs.length() + 1)
+  smoke_font_append_u16(out, 4)
+  smoke_font_append_u16(out, 1)
+  smoke_font_append_u16(out, 0)
+  smoke_font_append_u16(out, 0)
+  smoke_font_append_u16(out, 1)
+  smoke_font_append_u16(out, 0)
+  smoke_font_append_u16(out, 0)
+  smoke_font_append_u16(out, 0)
+  smoke_font_append_u16(out, 0)
+  smoke_font_append_u16(out, 0)
+  smoke_font_append_u16(out, 0)
+  smoke_font_append_u16(out, 0)
+  smoke_font_append_u16(out, 0)
   out
 }
 
@@ -382,6 +411,11 @@ fn smoke_font_os2_table() -> Array[Byte] {
 ///|
 fn smoke_font_cmap_table(glyphs : Array[SmokeFontGlyph]) -> Array[Byte] {
   let out : Array[Byte] = []
+  let groups : Array[(Int32, Int32)] = []
+  for i in 0..<glyphs.length() {
+    groups.push((glyphs[i].codepoint, i + 1))
+  }
+  groups.sort_by((left, right) => left.0.compare(right.0))
   smoke_font_append_u16(out, 0)
   smoke_font_append_u16(out, 1)
   smoke_font_append_u16(out, 3)
@@ -392,10 +426,10 @@ fn smoke_font_cmap_table(glyphs : Array[SmokeFontGlyph]) -> Array[Byte] {
   smoke_font_append_u32(out, 16 + glyphs.length() * 12)
   smoke_font_append_u32(out, 0)
   smoke_font_append_u32(out, glyphs.length())
-  for i in 0..<glyphs.length() {
-    smoke_font_append_u32(out, glyphs[i].codepoint)
-    smoke_font_append_u32(out, glyphs[i].codepoint)
-    smoke_font_append_u32(out, i + 1)
+  for group in groups {
+    smoke_font_append_u32(out, group.0)
+    smoke_font_append_u32(out, group.0)
+    smoke_font_append_u32(out, group.1)
   }
   out
 }
@@ -418,6 +452,45 @@ fn smoke_font_append_u32(out : Array[Byte], value : Int32) -> Unit {
   smoke_font_append_byte(out, value >> 16)
   smoke_font_append_byte(out, value >> 8)
   smoke_font_append_byte(out, value)
+}
+
+///|
+fn smoke_font_append_u32_uint(out : Array[Byte], value : UInt32) -> Unit {
+  out.push((value >> 24).to_byte())
+  out.push((value >> 16).to_byte())
+  out.push((value >> 8).to_byte())
+  out.push(value.to_byte())
+}
+
+///|
+fn smoke_font_write_u32(
+  out : Array[Byte],
+  offset : Int32,
+  value : UInt32,
+) -> Unit {
+  out[offset] = (value >> 24).to_byte()
+  out[offset + 1] = (value >> 16).to_byte()
+  out[offset + 2] = (value >> 8).to_byte()
+  out[offset + 3] = value.to_byte()
+}
+
+///|
+fn smoke_font_checksum(data : Array[Byte]) -> UInt32 {
+  let mut checksum : UInt32 = 0
+  let mut index = 0
+  while index < data.length() {
+    let mut word : UInt32 = 0
+    for offset in 0..<4 {
+      word = word << 8
+      let byte_index = index + offset
+      if byte_index < data.length() {
+        word = word | data[byte_index].to_uint()
+      }
+    }
+    checksum = checksum + word
+    index = index + 4
+  }
+  checksum
 }
 
 ///|
