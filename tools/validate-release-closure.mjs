@@ -12,7 +12,7 @@ export const CORE_MODULES = [
   ["wzzc-dev/moui_sun_renderer", "0.11.0"],
 ];
 
-export const MOUI_REGISTRY_VERSION = "0.11.0";
+export const MOUI_REGISTRY_VERSION = "0.11.2";
 
 const MOUI_DEPENDENCY_PATTERN =
   /"(wzzc-dev\/(?:moui_skia_renderer|moui_skia|moui))@([^"]+)"/g;
@@ -22,7 +22,6 @@ export const REQUIRED_WORK_MEMBERS = [
   "./moui_sun_renderer",
   "./tests",
   "./tools",
-  "./vendor/MoUI/moui",
 ];
 
 export const FORBIDDEN_SKIA_MODULES = [
@@ -119,19 +118,6 @@ function workspaceMemberPaths(root) {
   return parsed.members.map(normalizeRelativePath);
 }
 
-function isVendorDirectory(directory) {
-  return directory === "vendor" || directory.startsWith("vendor/");
-}
-
-function isWithinWorkspaceMember(directory, members) {
-  return members.some(
-    member =>
-      directory === member ||
-      directory.startsWith(`${member}/`) ||
-      member.startsWith(`${directory}/`),
-  );
-}
-
 function manifestImportSpecs(text) {
   const specs = [];
   for (const block of text.matchAll(/(?:^|[\r\n])[ \t]*import\s*\{([\s\S]*?)\}/g)) {
@@ -150,7 +136,6 @@ function isOptionalSkiaDirectory(directory) {
 
 export function findForbiddenProductionDependencies(root = repoRoot) {
   const violations = [];
-  const workspaceMembers = workspaceMemberPaths(root);
   const visit = directory => {
     const absolute = directory ? join(root, directory) : root;
     if (!existsSync(absolute)) return;
@@ -158,12 +143,6 @@ export function findForbiddenProductionDependencies(root = repoRoot) {
       const relative = directory ? `${directory}/${entry.name}` : entry.name;
       if (entry.isDirectory()) {
         if (UNSCANNED_DIRECTORIES.has(entry.name) || isOptionalSkiaDirectory(relative)) {
-          continue;
-        }
-        if (
-          isVendorDirectory(relative) &&
-          !isWithinWorkspaceMember(relative, workspaceMembers)
-        ) {
           continue;
         }
         visit(relative);

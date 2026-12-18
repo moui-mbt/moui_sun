@@ -8,7 +8,7 @@
   ],
   "baseDependency": {
     "name": "wzzc-dev/moui",
-    "version": "0.11.0"
+    "version": "0.11.2"
   },
   "dependencyBoundary": {
     "runtimeClosure": [

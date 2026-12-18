@@ -1,5 +1,0 @@
-// import {
-//   "wzzc-dev/moui_skia" @lib,
-// }
-
-pkgtype(kind: "executable")

@@ -1,8 +1,0 @@
-supported_targets = "+native"
-
-import {
-  "moonbitlang/core/env",
-  "wzzc-dev/moui/core",
-  "wzzc-dev/moui_skia_renderer",
-  "mizchi/pixelmatch",
-}
