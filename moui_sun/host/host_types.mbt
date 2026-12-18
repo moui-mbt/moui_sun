@@ -131,7 +131,9 @@ pub fn RgbaFrame::get_pixels(self : RgbaFrame) -> Bytes {
 pub(all) enum HostError {
   UnsupportedHost(String)
   PresentFailed(@graphics.PresentError)
+  PresentBackendFailed(String)
   PlatformFontQueryFailed(String)
+  PlatformFontRegisterFailed(String)
 }
 
 ///|

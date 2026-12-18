@@ -41,9 +41,14 @@ test("the matrix is 17 capabilities across the six target platforms", () => {
   );
 });
 
-test("the six target platforms exclude WASM/web and mobile routes stay unknown", () => {
+test("the six target platforms exclude WASM/web and mobile capability cells stay unknown", () => {
   assert.deepEqual(PLATFORM_IDS, ["macos", "ios", "windows", "android", "harmonyos", "linux"]);
-  for (const id of ["ios", "android", "harmonyos"]) {
+  const ios = matrix.platforms.find(entry => entry.id === "ios");
+  assert.equal(ios.routeStatus, "partial");
+  for (const capability of matrix.capabilities) {
+    assert.equal(capability.cells.ios.status, "unknown");
+  }
+  for (const id of ["android", "harmonyos"]) {
     const platform = matrix.platforms.find(entry => entry.id === id);
     assert.equal(platform.routeStatus, "missing");
     for (const capability of matrix.capabilities) {

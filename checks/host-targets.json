@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "description": "Machine-readable MoUI-Sun host adapter support matrix. A supported target must name a checked-in build or present route; mobile targets stay stub or planned until such a route exists.",
+  "description": "Machine-readable MoUI-Sun host adapter support matrix. A supported target must name a checked-in build or present route and observed evidence; partial targets name a checked-in route whose evidence is incomplete; stubs and planned targets must not name a route artifact.",
   "targets": [
     {
       "id": "macos",
@@ -11,8 +11,16 @@
     {
       "id": "ios",
       "kind": "mobile",
-      "status": "stub",
-      "routeArtifact": null
+      "status": "partial",
+      "routeArtifact": "scripts/ios/build.sh",
+      "presentRoute": "moui_sun/host/ios/native/ios_host.mm",
+      "fontRoute": "moui_sun_renderer/metal/native/macos_coretext_text.m",
+      "ci": ".github/workflows/ci.yml#ios",
+      "evidenceBoundary": "The UIKit/CALayer adapter and CoreText bridge are source-complete and have a checked-in simulator build/proof route. This Linux host cannot compile or run them; iOS stays partial until the macOS CI job observes a passing build and simulator proof. It is not physical-device L3.",
+      "remaining": [
+        "Observe a passing ios CI build and simulator proof on GitHub's macOS runner.",
+        "Map per-capability parity evidence instead of inferring it from the shared smoke scene."
+      ]
     },
     {
       "id": "android",

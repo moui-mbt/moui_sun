@@ -507,9 +507,9 @@
           ]
         },
         "mobileTargets": {
-          "status": "unknown",
+          "status": "partial",
           "observedAt": "2026-12-19",
-          "note": "The checked-in parity matrix marks iOS, Android, and HarmonyOS routes missing; no mobile host, CI job, or device artifact was found.",
+          "note": "The checked-in parity matrix marks the iOS route partial with a CPU/CALayer adapter and CoreText bridge plus a checked-in simulator build/proof route; per-capability iOS cells remain unknown. Android and HarmonyOS routes remain missing.",
           "evidence": [
             "sun-mobile-gap"
           ]
@@ -913,15 +913,15 @@
       "sourceKind": "local",
       "path": "tests/parity/matrix.json",
       "command": "node --test tests/parity/matrix.test.mjs",
-      "test": "the six target platforms exclude WASM/web and mobile routes stay unknown",
+      "test": "the six target platforms exclude WASM/web and mobile capability cells stay unknown",
       "observedAt": "2026-12-19",
-      "supports": "iOS, Android, and HarmonyOS parity routes are missing and their cells are unknown."
+      "supports": "The iOS route is partial with a CPU/CALayer adapter and simulator proof route; Android and HarmonyOS routes are missing, and every mobile capability cell is unknown."
     },
     "sun-web-scope": {
       "sourceKind": "local",
       "path": "tests/parity/matrix.json",
       "command": "node --test tests/parity/matrix.test.mjs",
-      "test": "the six target platforms exclude WASM/web and mobile routes stay unknown",
+      "test": "the six target platforms exclude WASM/web and mobile capability cells stay unknown",
       "observedAt": "2026-12-19",
       "supports": "WASM/web is excluded from the Sun parity target contract; the provider declares native support only."
     },

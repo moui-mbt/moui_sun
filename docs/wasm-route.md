@@ -155,8 +155,9 @@ moon test tests/wasm_smoke_native_test --target native
 | native-to-wasm pixel parity for the smoke scene | verified | checksums are identical: `2412021406753178770` |
 | real browser DOM `putImageData` | unknown | the same runtime code is present, but this lab has no browser DOM run in CI |
 | WebGPU `GPUQueue.writeBuffer` | not implemented | no provider or evidence |
-| iOS / Android / HarmonyOS | unknown | mobile cells remain `unknown`; no device/simulator route |
+| iOS / Android / HarmonyOS | unknown | mobile capability cells remain `unknown`; iOS has a separate partial CPU/CALayer route, but no mobile wasm host; Android/HarmonyOS have no route |
 
 The Node smoke verifies the import contract, asset transfer, frame transfer,
-checksum, and PNG encoding. It does not claim a physical-browser L3 result or a
-mobile route.
+checksum, and PNG encoding. It does not claim a physical-browser L3 result or
+promote any mobile capability cell from the shared wasm smoke; iOS route
+evidence is separate.

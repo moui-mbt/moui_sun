@@ -1,7 +1,9 @@
 #import <moonbit.h>
 #import <limits.h>
+#import <math.h>
 #import <stdint.h>
 #import <stdbool.h>
+#import <stdio.h>
 #import <stdlib.h>
 #import <string.h>
 
@@ -10,7 +12,12 @@
 
 #if defined(__APPLE__)
 
+#include <TargetConditionals.h>
+#if TARGET_OS_IPHONE
+#import <UIKit/UIKit.h>
+#else
 #import <AppKit/AppKit.h>
+#endif
 #import <CoreText/CoreText.h>
 #import <CoreGraphics/CoreGraphics.h>
 
@@ -959,6 +966,325 @@ moonbit_bytes_t moui_macos_coretext_raster_glyph(uint32_t glyph_id, uint32_t cod
   CFRelease(font);
   return out;
 }
+
+#if TARGET_OS_IPHONE
+
+static char *moui_ios_cfstring_cstring(CFStringRef string) {
+  if (string == NULL) {
+    return NULL;
+  }
+  CFIndex max_len =
+      CFStringGetMaximumSizeForEncoding(CFStringGetLength(string), kCFStringEncodingUTF8) + 1;
+  char *buffer = (char *)malloc((size_t)max_len);
+  if (buffer == NULL) {
+    return NULL;
+  }
+  if (!CFStringGetCString(string, buffer, max_len, kCFStringEncodingUTF8)) {
+    free(buffer);
+    return NULL;
+  }
+  return buffer;
+}
+
+static char *moui_ios_font_path_cstring(CTFontRef font, const char *postscript_name) {
+  CTFontDescriptorRef descriptor = CTFontCopyFontDescriptor(font);
+  CFURLRef url = descriptor != NULL
+      ? (CFURLRef)CTFontDescriptorCopyAttribute(descriptor, kCTFontURLAttribute)
+      : NULL;
+  if (descriptor != NULL) {
+    CFRelease(descriptor);
+  }
+  char *path = NULL;
+  if (url != NULL) {
+    CFStringRef path_string = CFURLCopyFileSystemPath(url, kCFURLPOSIXPathStyle);
+    path = moui_ios_cfstring_cstring(path_string);
+    if (path_string != NULL) {
+      CFRelease(path_string);
+    }
+    CFRelease(url);
+  }
+  if (path != NULL && path[0] != '\0') {
+    return path;
+  }
+  free(path);
+  if (postscript_name == NULL || postscript_name[0] == '\0') {
+    return NULL;
+  }
+  size_t length = strlen(postscript_name) + 10u;
+  path = (char *)malloc(length);
+  if (path != NULL) {
+    snprintf(path, length, "coretext:%s", postscript_name);
+  }
+  return path;
+}
+
+static void moui_ios_append_i32(NSMutableData *data, int32_t value) {
+  uint8_t bytes[4];
+  moui_write_i32_le(bytes, value);
+  [data appendBytes:bytes length:sizeof(bytes)];
+}
+
+static void moui_ios_append_string(NSMutableData *data, const char *value) {
+  int32_t length = value != NULL ? (int32_t)strlen(value) : 0;
+  moui_ios_append_i32(data, length);
+  if (length > 0) {
+    [data appendBytes:value length:(NSUInteger)length];
+  }
+}
+
+static int32_t moui_ios_append_font_match(
+    NSMutableData *matches,
+    int32_t role,
+    int32_t weight,
+    CTFontRef font
+) {
+  if (font == NULL) {
+    return 0;
+  }
+  CFStringRef postscript = CTFontCopyPostScriptName(font);
+  CFStringRef family = CTFontCopyFamilyName(font);
+  char *postscript_name = moui_ios_cfstring_cstring(postscript);
+  char *family_name = moui_ios_cfstring_cstring(family);
+  if (postscript != NULL) {
+    CFRelease(postscript);
+  }
+  if (family != NULL) {
+    CFRelease(family);
+  }
+  char *path = moui_ios_font_path_cstring(font, postscript_name);
+  if (path == NULL || family_name == NULL) {
+    free(postscript_name);
+    free(family_name);
+    free(path);
+    return 0;
+  }
+  moui_ios_append_i32(matches, role);
+  moui_ios_append_i32(matches, weight);
+  moui_ios_append_string(matches, path);
+  moui_ios_append_string(matches, family_name);
+  free(postscript_name);
+  free(family_name);
+  free(path);
+  return 1;
+}
+
+static int32_t moui_ios_append_font_entry(NSMutableData *entries, CTFontRef font) {
+  if (font == NULL) {
+    return 0;
+  }
+  CFStringRef postscript = CTFontCopyPostScriptName(font);
+  CFStringRef family = CTFontCopyFamilyName(font);
+  char *postscript_name = moui_ios_cfstring_cstring(postscript);
+  char *family_name = moui_ios_cfstring_cstring(family);
+  if (postscript != NULL) {
+    CFRelease(postscript);
+  }
+  if (family != NULL) {
+    CFRelease(family);
+  }
+  char *path = moui_ios_font_path_cstring(font, postscript_name);
+  if (path == NULL || family_name == NULL) {
+    free(postscript_name);
+    free(family_name);
+    free(path);
+    return 0;
+  }
+  moui_ios_append_string(entries, path);
+  moui_ios_append_string(entries, family_name);
+  free(postscript_name);
+  free(family_name);
+  free(path);
+  return 1;
+}
+
+static moonbit_bytes_t moui_ios_data_to_bytes(NSMutableData *data) {
+  if (data == nil) {
+    return moonbit_make_bytes(0, 0);
+  }
+  NSUInteger length = [data length];
+  if (length > (NSUInteger)INT32_MAX) {
+    return moonbit_make_bytes(0, 0);
+  }
+  moonbit_bytes_t out = moonbit_make_bytes((int32_t)length, 0);
+  if (length > 0 && out != NULL) {
+    memcpy((uint8_t *)out, [data bytes], length);
+  }
+  return out;
+}
+
+MOONBIT_FFI_EXPORT
+moonbit_bytes_t moui_ios_platform_font_payload(void) {
+  @autoreleasepool {
+    NSMutableData *matches = [NSMutableData dataWithCapacity:1024];
+    int32_t match_count = 0;
+    const int32_t sans_weights[] = {400, 600, 700, 800};
+    for (int index = 0; index < 4; index++) {
+      CTFontRef font = moui_create_system_font(16.0, sans_weights[index], 0);
+      match_count += moui_ios_append_font_match(
+          matches,
+          0,
+          sans_weights[index],
+          font
+      );
+      if (font != NULL) {
+        CFRelease(font);
+      }
+    }
+    const int32_t face_weights[] = {400, 700};
+    const char *face_families[] = {"ui-monospace", "ui-serif", "emoji"};
+    const int32_t roles[] = {1, 2, 3};
+    for (int family_index = 0; family_index < 3; family_index++) {
+      for (int weight_index = 0; weight_index < 2; weight_index++) {
+        CTFontRef font = moui_create_generic_font(
+            (const uint8_t *)face_families[family_index],
+            (int32_t)strlen(face_families[family_index]),
+            16.0
+        );
+        if (font != NULL) {
+          font = moui_apply_font_traits(
+              font,
+              16.0,
+              face_weights[weight_index],
+              0
+          );
+          match_count += moui_ios_append_font_match(
+              matches,
+              roles[family_index],
+              face_weights[weight_index],
+              font
+          );
+          CFRelease(font);
+        }
+      }
+    }
+
+    NSMutableData *entries = [NSMutableData dataWithCapacity:8192];
+    int32_t entry_count = 0;
+    CFArrayRef available = CTFontManagerCopyAvailablePostScriptNames();
+    if (available != NULL) {
+      CFIndex count = CFArrayGetCount(available);
+      if (count > 128) {
+        count = 128;
+      }
+      for (CFIndex index = 0; index < count; index++) {
+        CFStringRef name =
+            (CFStringRef)CFArrayGetValueAtIndex(available, index);
+        if (name == NULL) {
+          continue;
+        }
+        CTFontRef font = CTFontCreateWithName(name, 12.0, NULL);
+        entry_count += moui_ios_append_font_entry(entries, font);
+        if (font != NULL) {
+          CFRelease(font);
+        }
+      }
+      CFRelease(available);
+    }
+
+    NSMutableData *payload = [NSMutableData dataWithCapacity:9216];
+    moui_ios_append_i32(payload, 3);
+    moui_ios_append_i32(payload, match_count);
+    [payload appendData:matches];
+    moui_ios_append_i32(payload, entry_count);
+    [payload appendData:entries];
+    return moui_ios_data_to_bytes(payload);
+  }
+}
+
+MOONBIT_FFI_EXPORT
+moonbit_bytes_t moui_ios_coretext_face_metrics(
+    moonbit_bytes_t family_name,
+    double size,
+    int32_t weight,
+    int32_t style
+) {
+  int32_t family_len = (int32_t)Moonbit_array_length(family_name);
+  if (family_name == NULL || family_len <= 0 || size <= 0.0 ||
+      (style != 0 && style != 1)) {
+    return moonbit_make_bytes(0, 0);
+  }
+  const uint8_t *family_bytes = (const uint8_t *)family_name;
+  CTFontRef font = NULL;
+  const char *registered_name =
+      moui_coretext_registered_postscript_name(family_bytes, family_len);
+  if (registered_name != NULL) {
+    font = moui_create_named_font_from_bytes(
+        (const uint8_t *)registered_name,
+        (int32_t)strlen(registered_name),
+        size
+    );
+  }
+  if (font == NULL && moui_coretext_is_generic_family_name(family_bytes, family_len)) {
+    font = moui_create_generic_font(family_bytes, family_len, size);
+  }
+  if (font == NULL && family_bytes[0] != '.') {
+    font = moui_create_named_font_from_bytes(family_bytes, family_len, size);
+  }
+  if (font == NULL && moui_coretext_is_generic_family_name(family_bytes, family_len)) {
+    font = moui_create_system_font(size, weight, style);
+  }
+  if (font == NULL) {
+    return moonbit_make_bytes(0, 0);
+  }
+  font = moui_apply_font_traits(font, size, weight, style);
+  CGFloat ascent = CTFontGetAscent(font);
+  CGFloat descent = CTFontGetDescent(font);
+  CGFloat leading = CTFontGetLeading(font);
+  CGFloat cap_height = CTFontGetCapHeight(font);
+  CGFloat x_height = CTFontGetXHeight(font);
+  double line_height = (double)ascent + (double)descent + (double)leading;
+  if (!isfinite(line_height) || line_height <= 0.0) {
+    CFRelease(font);
+    return moonbit_make_bytes(0, 0);
+  }
+  moonbit_bytes_t out = moonbit_make_bytes(56, 0);
+  uint8_t *dst = (uint8_t *)out;
+  moui_write_i32_le(dst, 1);
+  moui_write_double_le(dst + 8, (double)ascent);
+  moui_write_double_le(dst + 16, (double)descent);
+  moui_write_double_le(dst + 24, (double)leading);
+  moui_write_double_le(dst + 32, (double)cap_height);
+  moui_write_double_le(dst + 40, (double)x_height);
+  moui_write_double_le(dst + 48, line_height);
+  CFRelease(font);
+  return out;
+}
+
+MOONBIT_FFI_EXPORT
+moonbit_bytes_t moui_ios_coretext_measure_utf32(
+    moonbit_bytes_t utf32,
+    moonbit_bytes_t font_spec
+) {
+  return moui_macos_coretext_measure_utf32(utf32, font_spec);
+}
+
+MOONBIT_FFI_EXPORT
+moonbit_bytes_t moui_ios_coretext_system_font_name(
+    double size,
+    int32_t weight,
+    int32_t style
+) {
+  return moui_macos_coretext_system_font_name(size, weight, style);
+}
+
+MOONBIT_FFI_EXPORT
+int32_t moui_ios_coretext_register_font_data(moonbit_bytes_t payload) {
+  int32_t registered = moui_macos_coretext_register_font_data(payload);
+  if (registered == 0) {
+    return 1;
+  }
+  MouiCoreTextFontRegistration registration = {0};
+  if (!moui_coretext_parse_font_registration(payload, &registration)) {
+    return 1;
+  }
+  const char *postscript_name = moui_coretext_registered_postscript_name(
+      registration.family_name,
+      registration.family_name_len
+  );
+  return postscript_name != NULL ? 0 : 1;
+}
+
+#endif
 
 #else
 

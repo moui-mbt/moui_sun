@@ -1,0 +1,27 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "wzzc-dev/moui_sun_tests/ios_proof"
+
+// Values
+pub fn ios_proof_baseline() -> UInt64
+
+pub fn ios_proof_checksum() -> UInt64
+
+pub fn ios_proof_coretext_check() -> Int32
+
+pub fn ios_proof_logical_height_export() -> Int32
+
+pub fn ios_proof_logical_width_export() -> Int32
+
+pub fn ios_proof_run(UInt64, UInt64, Double) -> Int32
+
+pub fn ios_proof_scale_export() -> Double
+
+pub fn ios_proof_scene_checksum() -> UInt64
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits
