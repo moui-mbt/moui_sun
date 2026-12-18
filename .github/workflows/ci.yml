@@ -98,6 +98,19 @@ jobs:
         shell: bash
         run: moon test tests/golden --target native
 
+      - name: Run bounded Sun CPU benchmark smoke
+        shell: bash
+        run: |
+          mkdir -p artifacts/cpu-bench
+          moon run tests/cpu_bench --target native -- \
+            --smoke \
+            --json-out artifacts/cpu-bench/smoke.json \
+            --md-out artifacts/cpu-bench/smoke.md
+          node tests/cpu_bench/validate_report.mjs \
+            artifacts/cpu-bench/smoke.json \
+            artifacts/cpu-bench/smoke.md \
+            --smoke
+
       - name: Check Sun capability catalog
         shell: bash
         run: moon test tools/capabilities --target native
@@ -119,6 +132,7 @@ jobs:
             MoUI-Sun/artifacts/vm-sun/report.json
             MoUI-Sun/artifacts/parity-matrix/
             MoUI-Sun/artifacts/text-conformance/
+            MoUI-Sun/artifacts/cpu-bench/
           if-no-files-found: warn
 
   macos:

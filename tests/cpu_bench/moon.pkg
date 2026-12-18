@@ -1,0 +1,21 @@
+import {
+  "moonbitlang/core/bench",
+  "moonbitlang/core/encoding/base64",
+  "moonbitlang/core/encoding/utf8",
+  "moonbitlang/core/env",
+  "moonbitlang/core/json",
+  "moonbitlang/core/string",
+  "moonbitlang/x/fs",
+  "wzzc-dev/moui/core",
+  "wzzc-dev/moui_sun/graphics" @sun_graphics,
+  "wzzc-dev/moui_sun_renderer",
+}
+
+supported_targets = "+native"
+
+pkgtype(kind: "executable")
+
+options(
+  "native-stub": [ "cpu_bench_host.c" ],
+  targets: { "main.mbt": [ "native" ] },
+)

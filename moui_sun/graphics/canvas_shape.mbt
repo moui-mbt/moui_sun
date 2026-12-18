@@ -12,6 +12,23 @@ priv struct PaintSampler {
   inverse : Transform?
   is_solid : Bool
   constant : Color
+  linear : SunLinearGradientSampler?
+}
+
+///|
+/// Precomputed geometry for a plain linear gradient with no local shader
+/// transform, filter, or opacity. These are the dominant control-surface
+/// shaders, and their sample is a handful of arithmetic operations once the
+/// vector constants are hoisted out of the pixel loop.
+priv struct SunLinearGradientSampler {
+  x0 : Double
+  y0 : Double
+  dx : Double
+  dy : Double
+  length_sq : Double
+  start_color : Color
+  end_color : Color
+  spread : PaintShaderSpread
 }
 
 ///|
@@ -25,15 +42,61 @@ fn Canvas::paint_sampler(self : Canvas, paint : Paint) -> PaintSampler {
     } else {
       self.transform.inverse()
     }
-    { paint, inverse, is_solid: false, constant: Color::transparent(), }
+    let linear = match paint.shader {
+      Some(shader) =>
+        if paint.filter is None &&
+          paint.opacity == 1.0 &&
+          shader.transform_valid &&
+          shader.local_from_device is None {
+          match shader.kind {
+            LinearGradient(gradient) => {
+              let dx = gradient.x1 - gradient.x0
+              let dy = gradient.y1 - gradient.y0
+              Some({
+                x0: gradient.x0,
+                y0: gradient.y0,
+                dx,
+                dy,
+                length_sq: dx * dx + dy * dy,
+                start_color: gradient.start_color,
+                end_color: gradient.end_color,
+                spread: gradient.spread,
+              })
+            }
+            _ => None
+          }
+        } else {
+          None
+        }
+      None => None
+    }
+    { paint, inverse, is_solid: false, constant: Color::transparent(), linear, }
   } else {
     {
       paint,
       inverse: None,
       is_solid: true,
       constant: paint.sample_color(0.0, 0.0),
+      linear: None,
     }
   }
+}
+
+///|
+fn SunLinearGradientSampler::sample(
+  self : SunLinearGradientSampler,
+  x : Double,
+  y : Double,
+) -> Color {
+  let t = if self.length_sq > 0.000000001 {
+    apply_shader_spread(
+      ((x - self.x0) * self.dx + (y - self.y0) * self.dy) / self.length_sq,
+      self.spread,
+    )
+  } else {
+    0.0
+  }
+  lerp_gradient_color(self.start_color, self.end_color, t)
 }
 
 ///|
@@ -41,6 +104,16 @@ fn Canvas::paint_sampler(self : Canvas, paint : Paint) -> PaintSampler {
 fn PaintSampler::sample(self : PaintSampler, x : Double, y : Double) -> Color {
   if self.is_solid {
     return self.constant
+  }
+  match self.linear {
+    Some(linear) => {
+      let (sample_x, sample_y) = match self.inverse {
+        Some(inverse) => inverse.apply(x, y)
+        None => (x, y)
+      }
+      return linear.sample(sample_x, sample_y)
+    }
+    None => ()
   }
   match self.inverse {
     Some(inverse) => {
@@ -404,6 +477,57 @@ pub fn Canvas::stroke_ellipse(
 }
 
 ///|
+/// Count how many of the 4x4 samples inside one pixel are covered by the
+/// current scanline's precomputed edge intersections.
+///
+/// `is_point_in_edges` answers the same question per sample by walking every
+/// edge and recomputing its ray intersection for each pixel. The crossing
+/// edges and their intersections depend only on `sample_y`, so fill_path
+/// hoists that work to one pass per sample row. The sample and edge order stay
+/// unchanged, and non-crossing edges cannot affect winding.
+fn sun_coverage_rows_contain(
+  x : Double,
+  sample_count : Int32,
+  row_x : Array[FixedArray[Double]],
+  row_winding : Array[FixedArray[Int32]],
+  row_count : FixedArray[Int32],
+  even_odd : Bool,
+) -> Int32 {
+  let sample_count_double = sample_count.to_double()
+  let mut covered = 0
+  for sy in 0..<sample_count {
+    let crossings_x = row_x[sy]
+    let crossings_winding = row_winding[sy]
+    let count = row_count[sy]
+    for sx in 0..<sample_count {
+      let sample_x = x + (sx.to_double() + 0.5) / sample_count_double
+      if even_odd {
+        let mut inside = false
+        for index in 0..<count {
+          if crossings_x[index] > sample_x {
+            inside = !inside
+          }
+        }
+        if inside {
+          covered = covered + 1
+        }
+      } else {
+        let mut winding = 0
+        for index in 0..<count {
+          if crossings_x[index] > sample_x {
+            winding = winding + crossings_winding[index]
+          }
+        }
+        if winding != 0 {
+          covered = covered + 1
+        }
+      }
+    }
+  }
+  covered
+}
+
+///|
 /// Fill a path with the given paint
 pub fn Canvas::fill_path(self : Canvas, path : Path, paint : Paint) -> Unit {
   guard paint.style is Fill && !path.is_empty() else { return }
@@ -423,33 +547,64 @@ pub fn Canvas::fill_path(self : Canvas, path : Path, paint : Paint) -> Unit {
   let sample_count_sq = sample_count * sample_count
   let sample_count_double = sample_count.to_double()
   let sampler = self.paint_sampler(paint)
+  let row_x : Array[FixedArray[Double]] = []
+  let row_winding : Array[FixedArray[Int32]] = []
+  for _ in 0..<sample_count {
+    row_x.push(FixedArray::make(edges.length(), 0.0))
+    row_winding.push(FixedArray::make(edges.length(), 0))
+  }
+  let row_count = FixedArray::make(sample_count, 0)
+  let even_odd = paint.fill_rule is EvenOdd
 
   for y in y_start..<y_end {
+    for sy in 0..<sample_count {
+      let sample_y = y.to_double() +
+        (sy.to_double() + 0.5) / sample_count_double
+      let crossings_x = row_x[sy]
+      let crossings_winding = row_winding[sy]
+      let mut count = 0
+      for edge in edges {
+        if edge_crosses_ray(edge, sample_y) {
+          crossings_x[count] = edge_intersection_x(edge, sample_y)
+          crossings_winding[count] = if edge.y1 > edge.y0 { 1 } else { -1 }
+          count = count + 1
+        }
+      }
+      row_count[sy] = count
+    }
     let mut row_dirty_start = x_end
     let mut row_dirty_end = x_start
     for x in x_start..<x_end {
-      let mut covered = 0
-      for sy in 0..<sample_count {
-        for sx in 0..<sample_count {
-          let sample_x = x.to_double() +
-            (sx.to_double() + 0.5) / sample_count_double
-          let sample_y = y.to_double() +
-            (sy.to_double() + 0.5) / sample_count_double
-          if is_point_in_edges(sample_x, sample_y, edges, paint.fill_rule) {
-            covered = covered + 1
-          }
-        }
-      }
+      let covered = sun_coverage_rows_contain(
+        x.to_double(),
+        sample_count,
+        row_x,
+        row_winding,
+        row_count,
+        even_odd,
+      )
       if covered > 0 {
-        let did_blend = blend_coverage_pixel(
-          self.pixmap,
-          x,
-          y,
-          sampler.sample(x.to_double() + 0.5, y.to_double() + 0.5),
-          covered,
-          sample_count_sq,
-          paint.blend_mode,
-        )
+        let color = sampler.sample(x.to_double() + 0.5, y.to_double() + 0.5)
+        let did_blend = if paint.blend_mode is SourceOver {
+          blend_coverage_source_over_pixel(
+            self.pixmap,
+            x,
+            y,
+            color,
+            covered,
+            sample_count_sq,
+          )
+        } else {
+          blend_coverage_pixel(
+            self.pixmap,
+            x,
+            y,
+            color,
+            covered,
+            sample_count_sq,
+            paint.blend_mode,
+          )
+        }
         if did_blend {
           row_dirty_start = row_dirty_start.min(x)
           row_dirty_end = row_dirty_end.max(x + 1)
@@ -583,15 +738,27 @@ fn Canvas::stroke_path_with_local_metrics(
         }
       }
       if covered > 0 {
-        let did_blend = blend_coverage_pixel(
-          self.pixmap,
-          x,
-          y,
-          sampler.sample(x.to_double() + 0.5, y.to_double() + 0.5),
-          covered,
-          sample_count_sq,
-          paint.blend_mode,
-        )
+        let color = sampler.sample(x.to_double() + 0.5, y.to_double() + 0.5)
+        let did_blend = if paint.blend_mode is SourceOver {
+          blend_coverage_source_over_pixel(
+            self.pixmap,
+            x,
+            y,
+            color,
+            covered,
+            sample_count_sq,
+          )
+        } else {
+          blend_coverage_pixel(
+            self.pixmap,
+            x,
+            y,
+            color,
+            covered,
+            sample_count_sq,
+            paint.blend_mode,
+          )
+        }
         if did_blend {
           row_dirty_start = row_dirty_start.min(x)
           row_dirty_end = row_dirty_end.max(x + 1)
@@ -668,15 +835,27 @@ fn Canvas::stroke_path_with_device_metrics(
         }
       }
       if covered > 0 {
-        let did_blend = blend_coverage_pixel(
-          self.pixmap,
-          x,
-          y,
-          sampler.sample(x.to_double() + 0.5, y.to_double() + 0.5),
-          covered,
-          sample_count_sq,
-          paint.blend_mode,
-        )
+        let color = sampler.sample(x.to_double() + 0.5, y.to_double() + 0.5)
+        let did_blend = if paint.blend_mode is SourceOver {
+          blend_coverage_source_over_pixel(
+            self.pixmap,
+            x,
+            y,
+            color,
+            covered,
+            sample_count_sq,
+          )
+        } else {
+          blend_coverage_pixel(
+            self.pixmap,
+            x,
+            y,
+            color,
+            covered,
+            sample_count_sq,
+            paint.blend_mode,
+          )
+        }
         if did_blend {
           row_dirty_start = row_dirty_start.min(x)
           row_dirty_end = row_dirty_end.max(x + 1)

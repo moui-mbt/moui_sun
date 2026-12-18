@@ -1,0 +1,473 @@
+{
+  "schema_version": 1,
+  "kind": "moui-sun-cpu-bench",
+  "git_sha": "c2c087d78decb084ade95c34cbf442e010629c7c",
+  "host_os": "linux",
+  "host_arch": "x86_64",
+  "methodology": {
+    "scene_width": 512,
+    "scene_height": 512,
+    "scale_factor": 1,
+    "warmup_iterations": 2,
+    "measured_samples": 21,
+    "iterations_per_sample": 1,
+    "clock": "moonbitlang/core/bench monotonic clock",
+    "statistic": "per-iteration median of measured samples"
+  },
+  "history": {
+    "pre_optimization": {
+      "commit": "ff7b658608765e4fe9948a634913c06fbbfe9c56",
+      "method": "median of three independent 7-sample runs",
+      "scenes": {
+        "rect": 5.4669,
+        "rounded": 28.300609,
+        "gradient": 151.564995,
+        "shadow": 95.202002,
+        "text": 7.802087,
+        "image": 108.63803,
+        "clip": 34.188378,
+        "transform": 482.859039,
+        "layer": 202.412272
+      }
+    },
+    "post_optimization": {
+      "method": "median of three independent 7-sample runs",
+      "scenes": {
+        "rect": 5.512434,
+        "rounded": 28.262126,
+        "gradient": 73.123682,
+        "shadow": 91.0551,
+        "text": 7.720104,
+        "image": 105.961875,
+        "clip": 33.20151,
+        "transform": 36.464936,
+        "layer": 195.67666
+      }
+    },
+    "optimizations": [
+      {
+        "scene": "gradient",
+        "change": "hoist linear-gradient sampler geometry and add the exact opaque-destination SourceOver coverage blend",
+        "before_median_ms": 151.564995,
+        "after_median_ms": 73.123682,
+        "speedup": 2.072721050890189
+      },
+      {
+        "scene": "transform",
+        "change": "precompute path edge intersections once per scanline instead of once per 4x4 sample",
+        "before_median_ms": 482.859039,
+        "after_median_ms": 36.464936,
+        "speedup": 13.24173554013642
+      }
+    ],
+    "after_over_before": {
+      "rect": 1.0083290347363223,
+      "rounded": 0.9986402059404444,
+      "gradient": 0.4824575885744594,
+      "shadow": 0.956441021061721,
+      "text": 0.9894921704923311,
+      "image": 0.9753663150924221,
+      "clip": 0.9711344012868934,
+      "transform": 0.07551880166832706,
+      "layer": 0.9667233022313982
+    }
+  },
+  "scenes": [
+    {
+      "id": "rect",
+      "description": "clear plus a 64-cell opaque/translucent FillRect grid",
+      "size": {
+        "width": 512,
+        "height": 512
+      },
+      "iterations": 1,
+      "sample_count": 21,
+      "frame_checksum": "fnv1a32:1441775045",
+      "unsupported_commands": 0,
+      "statistics": {
+        "median_ms": 5.891761000000001,
+        "p95_ms": 6.514628000000026,
+        "min_ms": 5.376261,
+        "max_ms": 6.839359,
+        "mean_ms": 5.929914857142858,
+        "elapsed_ms": 124.52821200000002,
+        "iterations_per_second": 169.72854126296025,
+        "samples_ms": [
+          6.514628000000026,
+          5.468316,
+          6.463872,
+          5.724529,
+          5.376261,
+          5.803993999999999,
+          5.818808,
+          5.441993,
+          5.557411,
+          5.414961,
+          6.839359,
+          5.891761000000001,
+          5.422686,
+          5.787604,
+          5.944017,
+          6.158556000000001,
+          6.152737,
+          6.266515,
+          6.236693,
+          6.251044,
+          5.992467
+        ]
+      }
+    },
+    {
+      "id": "rounded",
+      "description": "36 rounded fills with mixed fills and one stroked ring",
+      "size": {
+        "width": 512,
+        "height": 512
+      },
+      "iterations": 1,
+      "sample_count": 21,
+      "frame_checksum": "fnv1a32:4159197229",
+      "unsupported_commands": 0,
+      "statistics": {
+        "median_ms": 28.967995,
+        "p95_ms": 30.293849,
+        "min_ms": 28.057929,
+        "max_ms": 32.015692,
+        "mean_ms": 29.196717000000003,
+        "elapsed_ms": 613.131057,
+        "iterations_per_second": 34.52085655220529,
+        "samples_ms": [
+          32.015692,
+          28.852466,
+          30.092995,
+          29.635209,
+          30.163894,
+          29.439222,
+          29.533815,
+          29.51918,
+          29.368871,
+          30.293849,
+          29.149571,
+          28.057929,
+          28.363675999999998,
+          28.547116000000003,
+          28.496247,
+          28.499826000000002,
+          28.545224,
+          28.967995,
+          28.298077000000003,
+          28.934247,
+          28.355956000000003
+        ]
+      }
+    },
+    {
+      "id": "gradient",
+      "description": "four large diagonal rounded gradients plus eight gradient bars",
+      "size": {
+        "width": 512,
+        "height": 512
+      },
+      "iterations": 1,
+      "sample_count": 21,
+      "frame_checksum": "fnv1a32:1248592228",
+      "unsupported_commands": 0,
+      "statistics": {
+        "median_ms": 74.35371999999997,
+        "p95_ms": 79.55374499999999,
+        "min_ms": 71.44766500000001,
+        "max_ms": 99.637637,
+        "mean_ms": 75.29262876190475,
+        "elapsed_ms": 1581.145204,
+        "iterations_per_second": 13.449226212219113,
+        "samples_ms": [
+          79.55374499999999,
+          72.890246,
+          73.35821,
+          73.268529,
+          74.92928900000001,
+          75.42096099999999,
+          75.589871,
+          75.938974,
+          75.36545100000001,
+          75.622091,
+          99.637637,
+          74.48861500000001,
+          74.02571400000001,
+          74.35371999999997,
+          72.16405800000001,
+          71.61976,
+          71.486445,
+          71.44766500000001,
+          71.656257,
+          73.55105900000001,
+          74.77690700000001
+        ]
+      }
+    },
+    {
+      "id": "shadow",
+      "description": "four cached rounded shadows plus one live full-surface blur filter",
+      "size": {
+        "width": 512,
+        "height": 512
+      },
+      "iterations": 1,
+      "sample_count": 21,
+      "frame_checksum": "fnv1a32:1010380470",
+      "unsupported_commands": 0,
+      "statistics": {
+        "median_ms": 94.115425,
+        "p95_ms": 113.172171,
+        "min_ms": 89.51637,
+        "max_ms": 113.485829,
+        "mean_ms": 96.3569062857143,
+        "elapsed_ms": 2023.4950320000003,
+        "iterations_per_second": 10.625250855531917,
+        "samples_ms": [
+          113.485829,
+          96.522694,
+          95.11068299999997,
+          93.732141,
+          92.725844,
+          108.986943,
+          113.172171,
+          100.21685599999999,
+          98.024503,
+          95.47359300000001,
+          92.483167,
+          90.737584,
+          89.51637,
+          90.345049,
+          89.795584,
+          95.553425,
+          93.79431100000001,
+          94.892894,
+          92.90044400000001,
+          94.115425,
+          91.909522
+        ]
+      }
+    },
+    {
+      "id": "text",
+      "description": "eight 32 px text runs, mask cache warm after warmup",
+      "size": {
+        "width": 512,
+        "height": 512
+      },
+      "iterations": 1,
+      "sample_count": 21,
+      "frame_checksum": "fnv1a32:3370805912",
+      "unsupported_commands": 0,
+      "statistics": {
+        "median_ms": 8.378847,
+        "p95_ms": 11.149479999999999,
+        "min_ms": 7.440028,
+        "max_ms": 11.154549000000001,
+        "mean_ms": 9.319099904761904,
+        "elapsed_ms": 195.701098,
+        "iterations_per_second": 119.34816329740833,
+        "samples_ms": [
+          11.154549000000001,
+          11.136374,
+          11.149479999999999,
+          11.11034,
+          11.111782000000002,
+          11.123462,
+          11.095344,
+          11.13623,
+          9.968567,
+          7.440028,
+          8.085991,
+          8.167255,
+          7.722394,
+          8.055418000000001,
+          8.007506000000001,
+          8.217179,
+          8.321033,
+          8.378847,
+          8.523698,
+          8.096742,
+          7.698879
+        ]
+      }
+    },
+    {
+      "id": "image",
+      "description": "eight bilinear-scaled 64x64 PNG draws covering a 120x180 frame",
+      "size": {
+        "width": 512,
+        "height": 512
+      },
+      "iterations": 1,
+      "sample_count": 21,
+      "frame_checksum": "fnv1a32:2153114261",
+      "unsupported_commands": 0,
+      "statistics": {
+        "median_ms": 108.609376,
+        "p95_ms": 120.719856,
+        "min_ms": 102.628516,
+        "max_ms": 122.783758,
+        "mean_ms": 108.89906104761906,
+        "elapsed_ms": 2286.880282,
+        "iterations_per_second": 9.207308216189364,
+        "samples_ms": [
+          110.03893800000002,
+          108.484129,
+          109.44866700000001,
+          110.78625,
+          110.790302,
+          108.609376,
+          108.883672,
+          106.469902,
+          106.08297900000001,
+          102.628516,
+          103.050915,
+          104.38667099999998,
+          105.985777,
+          120.719856,
+          122.783758,
+          103.445104,
+          104.17319,
+          112.835688,
+          111.91026000000001,
+          103.459918,
+          111.90641399999998
+        ]
+      }
+    },
+    {
+      "id": "clip",
+      "description": "four narrow clip bands over 72 oversized rounded rows",
+      "size": {
+        "width": 512,
+        "height": 512
+      },
+      "iterations": 1,
+      "sample_count": 21,
+      "frame_checksum": "fnv1a32:753448133",
+      "unsupported_commands": 0,
+      "statistics": {
+        "median_ms": 33.758224,
+        "p95_ms": 36.340287000000004,
+        "min_ms": 31.792032,
+        "max_ms": 46.81124,
+        "mean_ms": 34.69306504761905,
+        "elapsed_ms": 728.5543660000001,
+        "iterations_per_second": 29.622411415956005,
+        "samples_ms": [
+          36.340287000000004,
+          46.81124,
+          36.261661,
+          35.675392,
+          35.362965,
+          36.28796500000001,
+          33.726225,
+          33.658671999999996,
+          34.130783,
+          33.199419999999996,
+          33.481282,
+          32.936972999999995,
+          33.165468000000004,
+          33.889461000000004,
+          33.758224,
+          32.635897,
+          35.243756999999995,
+          34.26162,
+          33.51282,
+          31.792032,
+          32.422222000000005
+        ]
+      }
+    },
+    {
+      "id": "transform",
+      "description": "axis-aligned scaled rounded grid plus two rotated gradient cards",
+      "size": {
+        "width": 512,
+        "height": 512
+      },
+      "iterations": 1,
+      "sample_count": 21,
+      "frame_checksum": "fnv1a32:1044765007",
+      "unsupported_commands": 0,
+      "statistics": {
+        "median_ms": 37.018302000000006,
+        "p95_ms": 39.895741,
+        "min_ms": 35.054840000000006,
+        "max_ms": 40.907675000000005,
+        "mean_ms": 37.367387333333326,
+        "elapsed_ms": 784.7151339999999,
+        "iterations_per_second": 27.01366475426128,
+        "samples_ms": [
+          35.054840000000006,
+          35.750271,
+          36.522616,
+          37.51523800000001,
+          36.296934,
+          36.927178,
+          38.588477,
+          37.649761,
+          36.341336000000005,
+          36.727396999999996,
+          35.722294000000005,
+          40.907675000000005,
+          38.99519600000001,
+          39.174776,
+          37.779312,
+          35.440759,
+          37.995828,
+          37.018302000000006,
+          39.895741,
+          37.671887999999996,
+          36.739315000000005
+        ]
+      }
+    },
+    {
+      "id": "layer",
+      "description": "three full-surface layers with opacity, blends, gradient and rounded content",
+      "size": {
+        "width": 512,
+        "height": 512
+      },
+      "iterations": 1,
+      "sample_count": 21,
+      "frame_checksum": "fnv1a32:1582491690",
+      "unsupported_commands": 0,
+      "statistics": {
+        "median_ms": 198.58431200000004,
+        "p95_ms": 208.515885,
+        "min_ms": 193.155677,
+        "max_ms": 217.358327,
+        "mean_ms": 199.5873757142857,
+        "elapsed_ms": 4191.33489,
+        "iterations_per_second": 5.035644507507722,
+        "samples_ms": [
+          197.49098200000003,
+          198.353767,
+          203.56170300000002,
+          200.55711300000002,
+          203.836838,
+          195.075759,
+          217.358327,
+          202.420783,
+          208.515885,
+          198.58431200000004,
+          198.827082,
+          198.17954600000002,
+          201.438259,
+          193.718812,
+          197.81957799999998,
+          199.22311499999998,
+          193.993298,
+          196.123016,
+          193.155677,
+          199.59658400000004,
+          193.504454
+        ]
+      }
+    }
+  ]
+}

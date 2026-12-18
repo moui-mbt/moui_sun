@@ -1,0 +1,22 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "wzzc-dev/moui_sun_tests/cpu_bench"
+
+// Values
+
+// Errors
+type CpuBenchError
+
+// Types and methods
+type CpuBenchBaselineScene
+
+type CpuBenchOptions
+
+type CpuBenchScene
+
+type CpuBenchSceneResult
+
+type CpuBenchStatistics
+
+// Type aliases
+
+// Traits
