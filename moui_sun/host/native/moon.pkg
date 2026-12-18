@@ -1,0 +1,12 @@
+import {
+  "wzzc-dev/moui_sun/host",
+  "wzzc-dev/moui_sun/host/font_query",
+  "wzzc-dev/moui_sun/softbuffer",
+  "moonbitlang/x/fs",
+}
+
+supported_targets = "native"
+
+options(
+  "native-stub": [ "sun_host_platform.c" ],
+)

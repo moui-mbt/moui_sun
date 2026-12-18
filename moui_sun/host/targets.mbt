@@ -1,0 +1,131 @@
+///|
+#derive(Eq, Debug)
+pub(all) enum HostTargetKind {
+  Desktop
+  Mobile
+}
+
+///|
+pub fn HostTargetKind::label(self : HostTargetKind) -> String {
+  match self {
+    Desktop => "desktop"
+    Mobile => "mobile"
+  }
+}
+
+///|
+#derive(Eq, Debug)
+pub(all) enum HostTargetStatus {
+  Supported
+  Stub
+  Planned
+}
+
+///|
+pub fn HostTargetStatus::label(self : HostTargetStatus) -> String {
+  match self {
+    Supported => "supported"
+    Stub => "stub"
+    Planned => "planned"
+  }
+}
+
+///|
+/// Explicit platform claim. `route_artifact` names the checked-in build or
+/// present route that backs a `supported` status; a mobile target without one
+/// must stay `stub` or `planned`.
+#derive(Eq, Debug)
+pub(all) struct HostTargetDescriptor {
+  id : String
+  kind : HostTargetKind
+  status : HostTargetStatus
+  route_artifact : String?
+}
+
+///|
+pub fn host_target_descriptors() -> Array[HostTargetDescriptor] {
+  [
+    {
+      id: "macos",
+      kind: Desktop,
+      status: Supported,
+      route_artifact: Some("moui_sun/softbuffer/native_renderer.c"),
+    },
+    { id: "ios", kind: Mobile, status: Stub, route_artifact: None, },
+    { id: "android", kind: Mobile, status: Stub, route_artifact: None, },
+    { id: "harmonyos", kind: Mobile, status: Stub, route_artifact: None, },
+    {
+      id: "windows",
+      kind: Desktop,
+      status: Supported,
+      route_artifact: Some("moui_sun/softbuffer/native_renderer.c"),
+    },
+    {
+      id: "linux",
+      kind: Desktop,
+      status: Supported,
+      route_artifact: Some("moui_sun_renderer/binding_factory.mbt"),
+    },
+  ]
+}
+
+///|
+pub fn host_target_descriptor(id : String) -> HostTargetDescriptor? {
+  for descriptor in host_target_descriptors() {
+    if descriptor.id == id {
+      return Some(descriptor)
+    }
+  }
+  None
+}
+
+///|
+/// Validate descriptor invariants that do not require filesystem access.
+pub fn validate_host_target_descriptors(
+  descriptors : Array[HostTargetDescriptor],
+) -> Array[String] {
+  let errors : Array[String] = []
+  let expected : Array[String] = [
+    "macos", "ios", "android", "harmonyos", "windows", "linux",
+  ]
+  let seen : Map[String, Unit] = Map([])
+  for descriptor in descriptors {
+    if seen.contains(descriptor.id) {
+      errors.push("duplicate host target: " + descriptor.id)
+    }
+    seen.set(descriptor.id, ())
+    match descriptor.status {
+      Supported =>
+        match descriptor.route_artifact {
+          Some(path) =>
+            if path.is_empty() {
+              errors.push(
+                "supported host target " +
+                descriptor.id +
+                " has an empty route artifact",
+              )
+            }
+          None =>
+            errors.push(
+              "supported host target " +
+              descriptor.id +
+              " has no route artifact",
+            )
+        }
+      Stub | Planned =>
+        if descriptor.kind == Desktop {
+          errors.push(
+            "desktop host target " +
+            descriptor.id +
+            " should be supported or explicitly blocked",
+          )
+        }
+    }
+  }
+  for id in expected {
+    if !seen.contains(id) {
+      errors.push("missing host target: " + id)
+    }
+  }
+  errors
+}

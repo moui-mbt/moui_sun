@@ -54,6 +54,14 @@ standalone Sun host-smoke helpers, not the production MoUI route. The Linux
 branch of that helper is a no-op; production Linux presentation remains the
 host CPU present target.
 
+The CPU renderer's host seam is `moui_sun/host`: a surface/presenter contract,
+a keyed asset source, and a font source with deterministic in-memory
+implementations. `moui_sun/host/native` delegates to `NativeSurface`, the
+macOS probe, and the platform font-query bridge. Present and asset failures
+stay typed instead of raising through the renderer. The boundary is described
+in [host-adapter.md](host-adapter.md), and the honest desktop/mobile matrix is
+[host-targets.md](host-targets.md).
+
 ## Dependency boundary
 
 The base dependency is the exact published `wzzc-dev/moui@0.11.2` Mooncakes

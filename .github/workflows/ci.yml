@@ -86,6 +86,10 @@ jobs:
           cmp artifacts/text-conformance/report.json artifacts/text-conformance-repeat/report.json
           cmp artifacts/text-conformance/summary.md artifacts/text-conformance-repeat/summary.md
 
+      - name: Test Sun host adapters
+        shell: bash
+        run: moon test moui_sun/host tests/host_adapter --target native
+
       - name: Test Sun renderer provider
         shell: bash
         run: moon test moui_sun_renderer --target native
@@ -176,6 +180,10 @@ jobs:
         shell: bash
         run: moon test moui_sun/graphics moui_sun/text moui_sun/renderer moui_sun/softbuffer --target native
 
+      - name: Test Sun host adapters
+        shell: bash
+        run: moon test moui_sun/host tests/host_adapter --target native
+
       - name: Test Sun renderer provider
         shell: bash
         run: moon test moui_sun_renderer --target native
@@ -244,6 +252,7 @@ jobs:
           New-Item -ItemType Directory -Path artifacts\windows-smoke -Force | Out-Null
           $checks = @(
             @{ Name = "sun-core"; Args = @("test", "moui_sun/graphics", "moui_sun/text", "moui_sun/renderer", "moui_sun/softbuffer", "--target", "native") },
+            @{ Name = "sun-host-adapter"; Args = @("test", "moui_sun/host", "tests/host_adapter", "--target", "native") },
             @{ Name = "sun-provider"; Args = @("test", "moui_sun_renderer", "--target", "native") },
             @{ Name = "sun-metal-stub"; Args = @("test", "moui_sun_renderer/metal", "--target", "native") },
             @{ Name = "sun-golden"; Args = @("test", "tests/golden", "--target", "native") }

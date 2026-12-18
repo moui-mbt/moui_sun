@@ -29,6 +29,26 @@ export const FORBIDDEN_SKIA_MODULES = [
   "wzzc-dev/moui_skia_renderer",
 ];
 
+export const HOST_TARGET_IDS = [
+  "macos",
+  "ios",
+  "android",
+  "harmonyos",
+  "windows",
+  "linux",
+];
+
+const HOST_TARGET_KINDS = new Map([
+  ["macos", "desktop"],
+  ["ios", "mobile"],
+  ["android", "mobile"],
+  ["harmonyos", "mobile"],
+  ["windows", "desktop"],
+  ["linux", "desktop"],
+]);
+
+const HOST_TARGET_STATUSES = new Set(["supported", "stub", "planned"]);
+
 const FORBIDDEN_SKIA_DIRECTORIES = new Set([
   "moui_skia",
   "moui_skia_renderer",
@@ -82,6 +102,101 @@ export function parseMoonWorkMembers(text) {
   if (!match) return { error: "moon.work does not define a members array" };
   const members = [...match[1].matchAll(/"([^"]+)"/g)].map(entry => entry[1]);
   return { members };
+}
+
+export function validateHostTargets(root = repoRoot) {
+  const errors = [];
+  const path = join(root, "checks/host-targets.json");
+  if (!existsSync(path)) {
+    return { errors: ["checks/host-targets.json is missing"], targets: null };
+  }
+
+  let catalog = null;
+  try {
+    catalog = JSON.parse(readFileSync(path, "utf8"));
+  } catch (error) {
+    return {
+      errors: [`checks/host-targets.json is not valid JSON: ${error.message}`],
+      targets: null,
+    };
+  }
+
+  if (catalog.schemaVersion !== 1) {
+    errors.push(
+      `host target catalog schemaVersion is ${catalog.schemaVersion}, expected 1`,
+    );
+  }
+  if (!Array.isArray(catalog.targets)) {
+    errors.push("host target catalog has no targets array");
+    return { errors, targets: null };
+  }
+
+  const seen = new Set();
+  for (const entry of catalog.targets) {
+    if (typeof entry.id !== "string" || entry.id.length === 0) {
+      errors.push("host target entry is missing an id");
+      continue;
+    }
+    if (!HOST_TARGET_IDS.includes(entry.id)) {
+      errors.push(`host target catalog has unknown target: ${entry.id}`);
+      continue;
+    }
+    if (seen.has(entry.id)) {
+      errors.push(`host target catalog has duplicate target: ${entry.id}`);
+      continue;
+    }
+    seen.add(entry.id);
+
+    const expectedKind = HOST_TARGET_KINDS.get(entry.id);
+    if (entry.kind !== expectedKind) {
+      errors.push(
+        `host target ${entry.id} kind is ${entry.kind}, expected ${expectedKind}`,
+      );
+    }
+    if (!HOST_TARGET_STATUSES.has(entry.status)) {
+      errors.push(
+        `host target ${entry.id} has invalid status: ${entry.status}`,
+      );
+      continue;
+    }
+    if (entry.kind === "mobile" && entry.status === "supported") {
+      errors.push(
+        `mobile host target ${entry.id} must not claim supported without a route artifact`,
+      );
+    }
+    if (entry.kind === "desktop" && entry.status !== "supported") {
+      errors.push(
+        `desktop host target ${entry.id} must be supported or explicitly blocked`,
+      );
+    }
+
+    if (entry.status === "supported") {
+      if (
+        typeof entry.routeArtifact !== "string" ||
+        entry.routeArtifact.length === 0
+      ) {
+        errors.push(
+          `supported host target ${entry.id} has no route artifact`,
+        );
+      } else if (!existsSync(join(root, entry.routeArtifact))) {
+        errors.push(
+          `supported host target ${entry.id} route artifact does not exist: ${entry.routeArtifact}`,
+        );
+      }
+    } else if (entry.routeArtifact !== null && entry.routeArtifact !== undefined) {
+      errors.push(
+        `host target ${entry.id} is ${entry.status} but names a route artifact`,
+      );
+    }
+  }
+
+  for (const id of HOST_TARGET_IDS) {
+    if (!seen.has(id)) {
+      errors.push(`host target catalog is missing target: ${id}`);
+    }
+  }
+
+  return { errors, targets: catalog.targets };
 }
 
 export function moduleManifest(root, directory) {
@@ -447,6 +562,9 @@ export function validateRepo(root = repoRoot) {
     fail(
       `Skia is a runtime/default dependency outside the optional benchmark or parity package: ${violation}`,
     );
+  }
+  for (const error of validateHostTargets(root).errors) {
+    fail(error);
   }
   const runtimeRoots = Array.isArray(release?.dependencyBoundary?.runtimeClosure)
     ? release.dependencyBoundary.runtimeClosure

@@ -228,15 +228,14 @@ pub fn TextSystem::register_font_file_result(
   path : String,
   font_index~ : Int32 = 0,
 ) -> Result[TextSystemFontRegistration, FontLoadError] {
-  let loaded : Bytes? = Some(read_file(path)) catch { _ => None }
-  match loaded {
-    Some(data) =>
+  match read_file_result(path) {
+    Ok(data) =>
       match
         self.register_font_data_result(key, FontData::new(data, font_index~)) {
         Ok(result) => Ok(result)
         Err(error) => Err(FontParseFailed(key, error))
       }
-    None => Err(FontFileReadFailed(key, path))
+    Err(_) => Err(FontFileReadFailed(key, path))
   }
 }
 

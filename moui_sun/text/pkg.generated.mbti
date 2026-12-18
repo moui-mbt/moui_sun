@@ -4,6 +4,7 @@ package "wzzc-dev/moui_sun/text"
 import {
   "moonbitlang/core/debug",
   "moonbitlang/x/fs",
+  "wzzc-dev/moui_sun/host",
 }
 
 // Values
@@ -40,6 +41,8 @@ pub fn plan_font_fallback(Array[FontFace], String) -> FontFallbackPlan
 pub fn previous_grapheme_boundary(String, Int32) -> Int32
 
 pub fn read_file(String) -> Bytes raise @fs.IOError
+
+pub fn read_file_result(String) -> Result[Bytes, @host.AssetError]
 
 pub fn render_text_mask_face(FontFace, String, Int32, Int32, Double, Double, LayoutConfig) -> CoverageMask
 

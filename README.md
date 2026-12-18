@@ -34,6 +34,13 @@ standalone Sun host smokes. The Linux branch of that standalone presenter is a
 no-op; production Linux presentation goes through the MoUI host CPU present
 target.
 
+The reusable host seam is `moui_sun/host`: surface/present, asset, and font
+contracts with deterministic in-memory adapters, plus a native implementation
+that delegates to `NativeSurface` and the existing platform probes. See
+[docs/host-adapter.md](docs/host-adapter.md) and the
+[host target matrix](docs/host-targets.md) before claiming support for a new
+desktop or mobile host.
+
 ## Registry dependencies
 
 MoUI is consumed from Mooncakes as the exact published
@@ -100,6 +107,8 @@ moon test moui_sun/graphics --target native
 moon test moui_sun/text --target native
 moon test moui_sun/renderer --target native
 moon test moui_sun/softbuffer --target native
+moon test moui_sun/host --target native
+moon test tests/host_adapter --target native
 moon test moui_sun_renderer --target native
 moon test moui_sun_renderer/metal --target native
 moon test tests/golden --target native

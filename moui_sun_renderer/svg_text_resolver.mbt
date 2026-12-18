@@ -23,7 +23,7 @@ fn sun_svg_default_face() -> @sun_text.FontFace? {
     Some(face) => Some(face)
     None => {
       for source in sun_default_platform_font_faces() {
-        match sun_platform_font_file_data(source.path) {
+        match @font_query.sun_platform_font_file_data(source.path) {
           Some(data) =>
             match @sun_text.FontFace::from_bytes(data) {
               Ok(face) => {

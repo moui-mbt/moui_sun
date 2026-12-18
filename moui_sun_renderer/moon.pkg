@@ -11,6 +11,8 @@ import {
   "wzzc-dev/moui/render",
   "wzzc-dev/moui/render/common" @render_common,
   "wzzc-dev/moui_sun/graphics" @sun_graphics,
+  "wzzc-dev/moui_sun/host/font_query",
+  "wzzc-dev/moui_sun/host/native" @host_native,
   "wzzc-dev/moui_sun/renderer" @sun_renderer,
   "wzzc-dev/moui_sun/text" @sun_text,
   "wzzc-dev/moui_sun_renderer/backend",
@@ -18,11 +20,3 @@ import {
 }
 
 supported_targets = "native"
-
-options(
-  targets: { },
-  "native-stub": [
-    "renderer_platform_font_query.c",
-    "native/sun_host_platform.c",
-  ],
-)

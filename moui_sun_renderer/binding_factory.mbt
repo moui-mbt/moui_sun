@@ -1,12 +1,4 @@
 ///|
-extern "C" fn sun_host_is_macos_raw() -> Int32 = "moui_sun_host_is_macos"
-
-///|
-fn sun_host_is_macos() -> Bool {
-  sun_host_is_macos_raw() == 1
-}
-
-///|
 /// Build the one public Sun provider. `SunRendererProvider` owns backend
 /// negotiation: Metal on macOS with a compatible native surface, CPU
 /// everywhere else and as the one-shot fallback when Metal bind fails.
@@ -22,7 +14,7 @@ pub fn raster() -> @render.RendererProvider {
         Some(message) => return Rejected(message)
         None => ()
       }
-      let host_is_macos = sun_host_is_macos()
+      let host_is_macos = @host_native.host_is_macos()
       let facts = @backend.SunBackendFacts::new(
         host_is_macos~,
         has_native_surface=surface.native_surface() is Some(_),

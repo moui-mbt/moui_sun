@@ -59,7 +59,8 @@ fn SunRasterRenderer::ensure_default_platform_fonts(
     let parsed = match parsed_faces.get(face.path) {
       Some(parsed) => Some(parsed)
       None => {
-        let font_data = match sun_platform_font_file_data(face.path) {
+        let font_data = match
+          @font_query.sun_platform_font_file_data(face.path) {
           Some(data) => Some(@sun_text.FontData::new(data))
           None => None
         }
@@ -145,7 +146,8 @@ pub fn SunRasterRenderer::platform_font_registration_count(
 ///
 /// Linux discovers the explicit candidate families Skia's fontconfig provider
 /// resolves, so both renderers draw the same system families at the same weight
-/// (see `renderer_platform_font_query.mbt`). Windows adds a symbol role (Segoe UI
+/// (see `moui_sun/host/font_query/platform_font_query.mbt`). Windows adds a
+/// symbol role (Segoe UI
 /// Symbol) that joins the fallback stack under its own family only, so a check
 /// mark or arrow the text families do not cover draws an outline instead of the
 /// .notdef box. Bundled macOS paths stay for the macOS route; on Linux they
@@ -161,7 +163,7 @@ fn sun_default_platform_font_faces() -> Array[SunPlatformFontFace] {
   let grouped : Map[String, Int32] = Map([])
   let regular_roles : Map[Int32, Unit] = Map([])
   let regular_paths : Map[Int32, String] = Map([])
-  match sun_platform_font_discovery() {
+  match @font_query.sun_platform_font_discovery() {
     Some(discovery) => {
       // The regular bucket owns the plain keys every other bucket falls back
       // to, so collect it first and use it to drop non-distinct weight faces.
@@ -189,7 +191,7 @@ fn sun_default_platform_font_faces() -> Array[SunPlatformFontFace] {
       }
       // fc-list 兜底: a role fontconfig could not match directly still gets a
       // same-class face rather than the placeholder path.
-      for role in [Sans, Monospace, Serif] {
+      for role in [@font_query.Sans, @font_query.Monospace, @font_query.Serif] {
         if regular_roles.contains(sun_platform_font_role_code(role)) {
           continue
         }
@@ -264,12 +266,12 @@ fn sun_push_platform_font_face(
 }
 
 ///|
-fn sun_platform_font_role_code(role : SunPlatformFontRole) -> Int32 {
+fn sun_platform_font_role_code(role : @font_query.SunPlatformFontRole) -> Int32 {
   match role {
-    Sans => 0
-    Monospace => 1
-    Serif => 2
-    Symbol => 3
+    @font_query.Sans => 0
+    @font_query.Monospace => 1
+    @font_query.Serif => 2
+    @font_query.Symbol => 3
   }
 }
 
@@ -281,14 +283,14 @@ fn sun_platform_font_role_code(role : SunPlatformFontRole) -> Int32 {
 /// joins the fallback stack through its own family only, so a symbol font can
 /// never take over ordinary text.
 fn sun_platform_role_families(
-  role : SunPlatformFontRole,
+  role : @font_query.SunPlatformFontRole,
   family : String,
 ) -> Array[@core.FontFamily] {
   let families : Array[@core.FontFamily] = match role {
-    Sans => [SystemUi, UiSansSerif, SansSerif]
-    Monospace => [UiMonospace, Monospace]
-    Serif => [UiSerif, Serif]
-    Symbol => []
+    @font_query.Sans => [SystemUi, UiSansSerif, SansSerif]
+    @font_query.Monospace => [UiMonospace, Monospace]
+    @font_query.Serif => [UiSerif, Serif]
+    @font_query.Symbol => []
   }
   if !family.is_empty() {
     families.push(Name(family))
@@ -298,17 +300,17 @@ fn sun_platform_role_families(
 
 ///|
 fn sun_platform_font_list_fallback(
-  discovery : SunPlatformFontDiscovery,
-  role : SunPlatformFontRole,
+  discovery : @font_query.SunPlatformFontDiscovery,
+  role : @font_query.SunPlatformFontRole,
   grouped : Map[String, Int32],
-) -> SunPlatformFontListEntry? {
+) -> @font_query.SunPlatformFontListEntry? {
   let keyword = match role {
-    Sans => "sans"
-    Monospace => "mono"
-    Serif => "serif"
+    @font_query.Sans => "sans"
+    @font_query.Monospace => "mono"
+    @font_query.Serif => "serif"
     // Symbol faces are resolved through the candidate table, never through the
     // role fallback list, so no family keyword can match here.
-    Symbol => "symbol"
+    @font_query.Symbol => "symbol"
   }
   for entry in discovery.entries {
     if grouped.contains(entry.path + "#400") {
@@ -550,7 +552,7 @@ fn SunRasterRenderer::register_platform_cjk_fallback(
   ]
   for candidate in candidates {
     let (path, family) = candidate
-    match sun_platform_font_file_data(path) {
+    match @font_query.sun_platform_font_file_data(path) {
       Some(data) => {
         self.register_font_family_data(
           @core.FontFamily::Name(family),
