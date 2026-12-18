@@ -10,7 +10,6 @@ import {
   findSkiaWorkspaceMembers,
   MOUI_REGISTRY_VERSION,
   parseMoonWorkMembers,
-  REQUIRED_WORK_MEMBERS,
   validateRepo,
 } from "./validate-release-closure.mjs";
 
@@ -32,7 +31,7 @@ test("the closure scan rejects a production Skia import and allows the benchmark
     mkdirSync(join(root, "moui_sun_renderer"), { recursive: true });
     writeFileSync(
       join(root, "moui_sun_renderer/moon.mod"),
-      'name = "wzzc-dev/moui_sun_renderer"\nimport {\n  "wzzc-dev/moui_skia@0.11.0",\n}\n',
+      'name = "wzzc-dev/moui_sun_renderer"\nimport {\n  "wzzc-dev/moui_skia@0.11.2",\n}\n',
     );
     assert.deepEqual(findForbiddenProductionDependencies(root), [
       "moui_sun_renderer/moon.mod: wzzc-dev/moui_skia",
@@ -51,53 +50,23 @@ test("the closure scan rejects a production Skia import and allows the benchmark
   }
 });
 
-test("the vendored MoUI base is a required workspace member", () => {
-  assert.ok(REQUIRED_WORK_MEMBERS.includes("./vendor/MoUI/moui"));
-
-  const root = mkdtempSync(join(tmpdir(), "moui-sun-vendor-required-"));
-  try {
-    for (const directory of ["moui_sun", "moui_sun_renderer", "tests", "tools"]) {
-      mkdirSync(join(root, directory), { recursive: true });
-    }
-    writeFileSync(
-      join(root, "moon.work"),
-      [
-        "members = [",
-        '  "./moui_sun",',
-        '  "./moui_sun_renderer",',
-        '  "./tests",',
-        '  "./tools",',
-        "]",
-      ].join("\n"),
-    );
-    const { errors } = validateRepo(root);
-    assert.ok(
-      errors.includes(
-        "moon.work is missing required member: ./vendor/MoUI/moui",
-      ),
-    );
-  } finally {
-    rmSync(root, { recursive: true, force: true });
-  }
-});
-
 test("the workspace rejects Skia members by path or module name", () => {
   const root = mkdtempSync(join(tmpdir(), "moui-sun-skia-member-"));
   try {
-    mkdirSync(join(root, "vendor/MoUI/moui_skia"), { recursive: true });
-    mkdirSync(join(root, "vendor/MoUI/renamed_skia"), { recursive: true });
+    mkdirSync(join(root, "moui_skia"), { recursive: true });
+    mkdirSync(join(root, "renamed_skia"), { recursive: true });
     writeFileSync(
       join(root, "moon.work"),
       [
         "members = [",
-        '  "./vendor/MoUI/moui_skia",',
-        '  "./vendor/MoUI/renamed_skia",',
+        '  "./moui_skia",',
+        '  "./renamed_skia",',
         "]",
       ].join("\n"),
     );
     writeFileSync(
-      join(root, "vendor/MoUI/renamed_skia/moon.mod"),
-      'name = "wzzc-dev/moui_skia_renderer"\nversion = "0.11.0"\n',
+      join(root, "renamed_skia/moon.mod"),
+      'name = "wzzc-dev/moui_skia_renderer"\nversion = "0.11.2"\n',
     );
 
     const violations = findSkiaWorkspaceMembers(root);
@@ -112,64 +81,25 @@ test("the workspace rejects Skia members by path or module name", () => {
   }
 });
 
-test("the runtime closure rejects Skia reached from the vendored base", () => {
+test("the runtime closure rejects Skia reached from the MoUI base", () => {
   const root = mkdtempSync(join(tmpdir(), "moui-sun-runtime-closure-"));
   try {
-    mkdirSync(join(root, "vendor/MoUI/moui"), { recursive: true });
+    mkdirSync(join(root, "moui"), { recursive: true });
     writeFileSync(
       join(root, "moon.work"),
-      'members = [\n  "./vendor/MoUI/moui",\n]\n',
+      'members = [\n  "./moui",\n]\n',
     );
     writeFileSync(
-      join(root, "vendor/MoUI/moui/moon.mod"),
-      'name = "wzzc-dev/moui"\nversion = "0.11.0"\n',
+      join(root, "moui/moon.mod"),
+      'name = "wzzc-dev/moui"\nversion = "0.11.2"\n',
     );
     writeFileSync(
-      join(root, "vendor/MoUI/moui/moon.pkg"),
+      join(root, "moui/moon.pkg"),
       'import {\n  "wzzc-dev/moui_skia/native" @skia_native,\n}\n',
     );
 
     assert.deepEqual(findForbiddenRuntimeClosure(root), [
-      "vendor/MoUI/moui/moon.pkg: wzzc-dev/moui_skia",
-    ]);
-  } finally {
-    rmSync(root, { recursive: true, force: true });
-  }
-});
-
-test("non-workspace vendor modules are not production-scanned", () => {
-  const root = mkdtempSync(join(tmpdir(), "moui-sun-vendor-scan-"));
-  try {
-    mkdirSync(join(root, "vendor/MoUI/moui"), { recursive: true });
-    mkdirSync(join(root, "vendor/MoUI/moui_skia"), { recursive: true });
-    mkdirSync(join(root, "vendor/MoUI/moui_text_providers"), {
-      recursive: true,
-    });
-    writeFileSync(
-      join(root, "moon.work"),
-      'members = [\n  "./vendor/MoUI/moui",\n]\n',
-    );
-    writeFileSync(
-      join(root, "vendor/MoUI/moui/moon.mod"),
-      'name = "wzzc-dev/moui"\nversion = "0.11.0"\n',
-    );
-    writeFileSync(
-      join(root, "vendor/MoUI/moui_skia/moon.mod"),
-      'name = "wzzc-dev/moui_skia"\nversion = "0.11.0"\nimport {\n  "wzzc-dev/moui_skia/native",\n}\n',
-    );
-    writeFileSync(
-      join(root, "vendor/MoUI/moui_text_providers/moon.pkg"),
-      'import {\n  "wzzc-dev/moui_skia_renderer",\n}\n',
-    );
-
-    assert.deepEqual(findForbiddenProductionDependencies(root), []);
-
-    writeFileSync(
-      join(root, "vendor/MoUI/moui/moon.pkg"),
-      'import {\n  "wzzc-dev/moui_skia/native",\n}\n',
-    );
-    assert.deepEqual(findForbiddenProductionDependencies(root), [
-      "vendor/MoUI/moui/moon.pkg: wzzc-dev/moui_skia/native",
+      "moui/moon.pkg: wzzc-dev/moui_skia",
     ]);
   } finally {
     rmSync(root, { recursive: true, force: true });
@@ -183,9 +113,9 @@ test("moon.work parsing rejects a missing members array", () => {
 
 test("MoUI dependency pins are exact and exclude Sun modules", () => {
   const text = [
-    '"wzzc-dev/moui@0.11.0"',
-    '"wzzc-dev/moui_skia@0.11.0"',
-    '"wzzc-dev/moui_skia_renderer@0.11.0"',
+    '"wzzc-dev/moui@0.11.2"',
+    '"wzzc-dev/moui_skia@0.11.2"',
+    '"wzzc-dev/moui_skia_renderer@0.11.2"',
     '"wzzc-dev/moui_sun@0.11.0"',
   ].join("\n");
   assert.deepEqual(findMouiRegistryPins(text), [

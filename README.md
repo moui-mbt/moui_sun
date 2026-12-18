@@ -34,34 +34,33 @@ standalone Sun host smokes. The Linux branch of that standalone presenter is a
 no-op; production Linux presentation goes through the MoUI host CPU present
 target.
 
-## Vendored MoUI and registry dependencies
+## Registry dependencies
 
-MoUI's base module is vendored from the published `0.11.0` release as a
-complete source snapshot under `vendor/MoUI`. The exact tag, commit SHA,
-snapshot date, and upgrade steps are recorded in
-[`vendor/MoUI/VENDOR.md`](vendor/MoUI/VENDOR.md). The root workspace selects
-`./vendor/MoUI/moui`, so workspace resolution uses the committed release
-snapshot rather than a live external checkout or a commit pin. Third-party
-transitive dependencies still resolve from Mooncakes.
+MoUI is consumed from Mooncakes as the exact published
+`wzzc-dev/moui@0.11.2` release. The root workspace does not list any MoUI
+module; `moon.work` contains only the Sun core, provider, tests, and tooling,
+so module resolution uses the published registry release rather than a
+sibling checkout, local path override, or commit pin.
 
-- `wzzc-dev/moui@0.11.0` (vendored source snapshot, workspace module)
-- `wzzc-dev/moui_sun@0.11.0` (workspace module)
-- `wzzc-dev/moui_sun_renderer@0.11.0` (workspace module)
+- `wzzc-dev/moui@0.11.2` (Mooncakes dependency)
+- `wzzc-dev/moui_sun@0.11.0` (workspace module; Sun release version)
+- `wzzc-dev/moui_sun_renderer@0.11.0` (workspace module; Sun release version)
+
+The Sun modules remain at `0.11.0`; their version bump belongs to a separate
+Sun release rather than this MoUI dependency update.
 
 The optional, non-default performance benchmark source pins
-`wzzc-dev/moui_skia@0.11.0` and `wzzc-dev/moui_skia_renderer@0.11.0`. That
+`wzzc-dev/moui_skia@0.11.2` and `wzzc-dev/moui_skia_renderer@0.11.2`. That
 benchmark is not a workspace member, is not part of Sun's runtime dependency
 closure, and is not run by default CI. Sun production modules must not import
 or link Skia; `tools/validate-release-closure.mjs` enforces that boundary.
 
-The vendor tree also contains MoUI's Skia source directories as part of the
-complete snapshot. They are not workspace members, are skipped by the
-production closure scan, and cannot enter a Sun build. Upstream's nested
-workspace file is preserved as `vendor/MoUI/moon.work.upstream`; only the root
-`moon.work` defines what Sun builds.
+Never copy MoUI source into this repository. If a source pin ever becomes
+unavoidable, use a Git submodule, never committed code. There is no submodule
+today; the registry pin is sufficient.
 
-`moon.work` contains the Sun core, provider, tests, tooling, and the vendored
-MoUI base. A clean clone of this repository needs no other checkout:
+`moon.work` contains only the Sun core, provider, tests, and tooling. A clean
+clone of this repository needs no other checkout:
 
 ```sh
 git clone https://github.com/moui-mbt/moui_sun.git
@@ -70,10 +69,8 @@ moon update
 moon check --target native
 ```
 
-To upgrade the vendored release, publish MoUI first, export that exact tag's
-complete snapshot into `vendor/MoUI`, and update `VENDOR.md`. Keep only
-`./vendor/MoUI/moui` in the root workspace unless `moon check` proves
-`./vendor/MoUI/moui_text_providers` is required, then run:
+To update the MoUI dependency, publish MoUI first, bump the exact
+`wzzc-dev/moui` pin in the Sun manifests, and run:
 
 ```sh
 node --test tools/validate-release-closure.test.mjs
@@ -86,7 +83,7 @@ The source directories `examples/showcase`, `examples/chrome_demo`, and
 `benchmarks/performance_budget` remain in the lab, but are not workspace
 members. They import the MoUI example modules `examples/showcase`,
 `examples/chrome_demo`, and `examples/excel`, which are not selected by the
-default workspace. Their direct MoUI dependencies remain pinned to `0.11.0`.
+default workspace. Their direct MoUI dependencies are pinned to `0.11.2`.
 The default workspace and CI do not run them.
 
 ## Local commands
