@@ -104,8 +104,6 @@ static uint64_t hash_cgimage(CGImageRef image,
     free(pixels);
     return 0;
   }
-  CGContextTranslateCTM(context, 0.0, (CGFloat)height);
-  CGContextScaleCTM(context, 1.0, -1.0);
   CGContextDrawImage(
       context,
       CGRectMake(0.0, 0.0, (CGFloat)width, (CGFloat)height),
