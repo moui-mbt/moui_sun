@@ -1,0 +1,277 @@
+# Sun parity evidence matrix
+
+This document describes the P0 parity evidence skeleton under `tests/parity`.
+It is intentionally a skeleton: it records what this repository can prove
+today, reports visual numbers only when paired pixel artifacts exist, and does
+not change the existing release or visual gate.
+
+## What is in the skeleton
+
+- `tests/parity/matrix.json` is the machine-readable evidence matrix. It has
+  one row for each of the 17 capabilities in `checks/capabilities.json` and one
+  cell for each of the six target platforms.
+- `tests/parity/run.mjs` reads the matrix, validates it, runs the available
+  MoonBit suites for the current host, and writes a JSON report plus a Markdown
+  summary.
+- `tests/parity/baseline.mjs` recomputes avg/worst from paired Sun/reference
+  pixel artifacts. If those artifacts do not exist it reports `skipped` and
+  explains how to produce them. It never turns a checked-in hash baseline into
+  an invented percentage.
+- The `tests/parity/lib/` modules contain the matrix parser, report aggregator,
+  runner, and baseline helpers exercised by the Node unit tests.
+
+The checked-in capability list is the provider catalog at
+`checks/capabilities.json`, which is itself checked against
+`sun_feature_capabilities()` by `tools/capabilities`. If the provider adds or
+removes a capability, both the catalog and this matrix must change together.
+
+## Platform scope
+
+The six P0 target platforms are exactly:
+
+1. macOS
+2. iOS
+3. Windows
+4. Android
+5. HarmonyOS
+6. Linux
+
+WASM/web is not a seventh target in this skeleton. The Sun provider declares
+`supported_targets = "native"` in `moui_sun_renderer/moon.pkg`; the only
+`wasm-gc` declarations in this repository are the MoUI app fixtures under
+`tests/fixtures`, not Sun renderer routes. Add a web target only if the
+provider actually grows a web target and a real host route.
+
+The current executable evidence routes are:
+
+| Platform | Route today | Evidence boundary |
+|---|---|---|
+| macOS | `sun_cpu` fallback plus internal `sun_metal` when Metal probes successfully | Native CI and macOS host-smoke behavior evidence |
+| Windows | `sun_cpu` through the MoUI host CPU-present target | Native CI behavior evidence |
+| Linux | `sun_cpu` through the MoUI host CPU-present target | Native CI behavior evidence |
+| iOS | none in this repository | `unknown`; no simulator or device evidence |
+| Android | none in this repository | `unknown`; no emulator or device evidence |
+| HarmonyOS | none in this repository | `unknown`; no device evidence |
+
+CI and headless Xvfb results are behavior evidence, not physical-desktop L3
+evidence. Do not label a matrix row L3 without a matching desktop or device run
+and an observed presentation route.
+
+## Status vocabulary
+
+Every cell must have one of these statuses:
+
+- `supported`: a passing automated test or checked behavioral artifact covers
+  the capability on that platform route.
+- `partial`: the capability is implemented and tested only for part of its
+  contract, matching the provider catalog status. `TextShaping` and `EmojiText`
+  are deliberately partial.
+- `missing`: the capability is not implemented on that platform route.
+- `not-applicable`: the capability does not apply to that platform route.
+- `unknown`: there is no platform-specific evidence either way. This is never
+  silently promoted to `supported`.
+
+The desktop cells are `supported` or `partial` because the native CI jobs run
+the renderer tests, golden scenes, provider tests, and host presentation
+regressions. The mobile cells are `unknown` because this repository has no
+mobile route, CI job, font-query branch, or parity artifact for them. The
+matrix's mobile rows cite a `gap-audit` evidence entry; they do not borrow a
+Linux test as mobile proof.
+
+## Evidence model
+
+`matrix.json` has a shared `evidenceCatalog`. A cell stores only evidence ids,
+so a test name is written once and reused by every platform where that test is
+relevant:
+
+```json
+"Rect": {
+  "cells": {
+    "linux": {
+      "status": "supported",
+      "evidence": ["rect-pixels", "rect-golden"]
+    }
+  }
+}
+```
+
+Supported and partial cells must cite at least one non-`gap-audit` source.
+Unknown cells must cite an explicit gap audit. The unit tests enforce both
+rules, reject a matrix that claims `supported` for a partial catalog row, and
+require exactly 17 capabilities and the six platform ids.
+
+Evidence kinds are `test`, `ci`, `doc`, `artifact`, and `gap-audit`. When
+adding evidence, prefer a test file and test name over a prose claim. Use an
+`artifact` only for a path that a reader can actually reproduce; do not point
+at an `artifacts/` path as if it were committed.
+
+## Running the harness
+
+From the repository root:
+
+```sh
+node tests/parity/run.mjs
+```
+
+The default run:
+
+1. validates the matrix against `checks/capabilities.json`;
+2. runs the selected MoonBit suites for the current host;
+3. checks for paired visual artifacts at `artifacts/vm-sun` and
+   `artifacts/vm-skia`;
+4. writes `artifacts/parity/report.json`, `artifacts/parity/summary.md`, and
+   per-suite logs under `artifacts/parity/logs/`.
+
+Useful options:
+
+```sh
+# Format-only smoke: validate and report without running MoonBit.
+node tests/parity/run.mjs --skip-suites
+
+# Run the extended package suites as well as the default capability/golden pair.
+node tests/parity/run.mjs --all-suites
+
+# Override the artifact directory or the simulated host platform.
+node tests/parity/run.mjs --out artifacts/parity-check --platform windows
+
+# Fail unless the run is complete (tests passed and a visual measurement exists).
+node tests/parity/run.mjs --require-complete
+```
+
+The default command exits `0` for a format-complete skeleton even when the
+report is `incomplete`, because the visual reference and mobile evidence are
+expected to be absent in this P0 step. It exits `1` for a validation error or a
+failed suite. `--require-complete` makes `incomplete` a failure. Skipped suites
+and skipped visual checks are never counted as passed.
+
+### Reading the report
+
+The JSON report has:
+
+- `status`: `pass`, `fail`, or `incomplete`;
+- `matrix.summary`: per-status and per-platform counts for all 102 cells;
+- `suites`: one entry per declared suite with `passed`, `failed`, or `skipped`,
+  exit code, test counts when MoonBit printed them, selected flag, reason, and
+  log path;
+- `suiteSummary`: aggregate test totals;
+- `visual`: `pass`, `fail`, `skipped`, or `invalid`, with avg/worst metrics and
+  target gaps only when a valid measurement exists;
+- `failures`: validation, suite, or threshold failures.
+
+`incomplete` is the correct status for a run with passing matrix validation,
+passing suites, and no visual reference. It means "the skeleton worked and the
+claim is not yet proven", not "parity passed".
+
+## Baseline recomputation
+
+```sh
+node tests/parity/baseline.mjs
+```
+
+The script expects paired pixel reports:
+
+```text
+artifacts/vm-sun/report.json
+artifacts/vm-skia/report.json
+```
+
+The paired directories are the same artifacts used by the existing
+`scripts/visual-parity-gate.mjs`. The gate computes the perceptual metric: for
+each pixel, take the maximum absolute difference over R/G/B, average it over
+the cell, and normalize by 255 into a percentage. The baseline script reports
+the aggregate avg, the worst cell, the gap to the 3% / 10% targets, and the
+change from the recorded 7.93% / 19.72% baseline.
+
+Generate the Sun side in this repository:
+
+```sh
+node scripts/visual-control-matrix.mjs --renderer sun --out artifacts/vm-sun --keep-rgba
+```
+
+Generate the optional Skia reference only on a Skia-capable, owner-managed
+host:
+
+```sh
+node scripts/visual-control-matrix.mjs --renderer skia --out artifacts/vm-skia --keep-rgba
+```
+
+Skia remains outside the workspace and outside the default runtime closure. It
+is allowed only in the optional benchmark or a future optional parity/reference
+package such as `tests/parity/skia_matrix`; `tools/validate-release-closure.mjs`
+enforces that boundary.
+
+### Why there is no number when artifacts are absent
+
+`tests/golden/baselines.mbt` contains four FNV-1a RGBA hashes. A hash proves
+that the same scene bytes were produced; it cannot be converted into an
+average or worst per-pixel difference. The baseline script therefore prints an
+explicit `SKIPPED (not verified)` report, lists the missing report paths, and
+keeps `metrics` and `targetGaps` as `null`. It never uses zero, the recorded
+baseline, or a placeholder as a recomputed result.
+
+Use `--enforce` to exit non-zero when a real measurement misses 3% / 10%, and
+`--require-goldens` to make missing pixel artifacts an error. The default
+measurement mode is non-blocking because the Skia reference is optional.
+
+## Updating goldens
+
+### Digest goldens
+
+The scene hashes live in `tests/golden/baselines.mbt`. When an intentional
+renderer change moves a scene hash:
+
+1. Run `moon test tests/golden --target native`; the failing test prints the
+   actual hash.
+2. Render or inspect the scene before trusting the new pixels. A hash move must
+   be a deliberate visual change, not a renderer regression.
+3. Paste the new hash into `baselines.mbt`, rerun the suite, and record the
+   reason in the commit message.
+
+Pending hashes (`0UL`) are reported as `PENDING-BASELINES` and must not be left
+in a merged branch.
+
+### Pixel reference artifacts
+
+- Keep `artifacts/` out of commits (it is already gitignored).
+- Regenerate Sun and the optional Skia reference from the same fixtures and
+  host, then run `node scripts/visual-parity-gate.mjs --sun ... --skia ...`
+  before recording a new baseline.
+- If a threshold or baseline changes intentionally, update the values in
+  `matrix.json` (`baseline`, `targets`, and `automation.visual`) and explain why
+  in the PR. Do not lower a threshold silently.
+- A cell can move from `unknown` to `supported` only when a test or artifact is
+  added for that platform. Do not infer mobile support from the shared desktop
+  suite.
+
+## Adding a platform
+
+1. Add a platform entry to `matrix.json` with `id`, `label`, `target`,
+   `routeStatus`, `route`, and evidence ids. If there is no route yet, use
+   `routeStatus: "missing"` and a `gap` field.
+2. Add a cell for every capability under that platform id. Start with
+   `unknown` plus a `gap-audit` evidence entry; do not copy desktop
+   `supported` cells.
+3. Add a platform-specific test, CI job, or reproducible artifact. Add a
+   named evidence entry and cite it only for the cells it actually covers.
+4. Add an automation suite if the platform has a runnable host command.
+5. The validator currently pins the P0 set to six ids in
+   `tests/parity/lib/matrix.mjs` (`PLATFORM_IDS`). If a seventh target becomes
+   real, update that list, the `sixTargets` scope text, and the matrix tests in
+   the same change. Do not add a platform only in prose.
+
+## Adding or changing a capability
+
+Capabilities are owned by `checks/capabilities.json` and the provider's
+`sun_feature_capabilities()`. Add the catalog entry and implementation first,
+then add the matching matrix row. The validator rejects a matrix that is
+missing a catalog feature, has an extra feature, duplicates a row, or claims a
+stronger status than the catalog on any platform.
+
+## CI behavior
+
+The Linux CI job runs the parity unit tests and generates a format-only
+skeleton report with `--skip-suites`. It does not run the Skia visual gate and
+does not change the existing release or visual gate. The report is uploaded
+with the Linux behavior evidence so reviewers can see the matrix coverage and
+the explicit gaps. The macOS and Windows jobs keep their existing Sun test and
+golden coverage.
