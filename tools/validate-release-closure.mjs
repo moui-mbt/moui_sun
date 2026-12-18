@@ -22,7 +22,18 @@ export const REQUIRED_WORK_MEMBERS = [
   "./moui_sun_renderer",
   "./tests",
   "./tools",
+  "./vendor/MoUI/moui",
 ];
+
+export const FORBIDDEN_SKIA_MODULES = [
+  "wzzc-dev/moui_skia",
+  "wzzc-dev/moui_skia_renderer",
+];
+
+const FORBIDDEN_SKIA_DIRECTORIES = new Set([
+  "moui_skia",
+  "moui_skia_renderer",
+]);
 
 export const OPTIONAL_SKIA_DIRECTORIES = [
   "benchmarks/performance_budget",
@@ -93,6 +104,44 @@ export function findMouiRegistryPins(text) {
   ]);
 }
 
+function normalizeRelativePath(path) {
+  return path
+    .replaceAll("\\", "/")
+    .replace(/^\.\//, "")
+    .replace(/\/+$/, "");
+}
+
+function workspaceMemberPaths(root) {
+  const workPath = join(root, "moon.work");
+  if (!existsSync(workPath)) return [];
+  const parsed = parseMoonWorkMembers(readFileSync(workPath, "utf8"));
+  if (parsed.error) return [];
+  return parsed.members.map(normalizeRelativePath);
+}
+
+function isVendorDirectory(directory) {
+  return directory === "vendor" || directory.startsWith("vendor/");
+}
+
+function isWithinWorkspaceMember(directory, members) {
+  return members.some(
+    member =>
+      directory === member ||
+      directory.startsWith(`${member}/`) ||
+      member.startsWith(`${directory}/`),
+  );
+}
+
+function manifestImportSpecs(text) {
+  const specs = [];
+  for (const block of text.matchAll(/(?:^|[\r\n])[ \t]*import\s*\{([\s\S]*?)\}/g)) {
+    for (const match of block[1].matchAll(/"([^"]+)"/g)) {
+      specs.push(match[1]);
+    }
+  }
+  return specs;
+}
+
 function isOptionalSkiaDirectory(directory) {
   return OPTIONAL_SKIA_DIRECTORIES.some(
     allowed => directory === allowed || directory.startsWith(`${allowed}/`),
@@ -101,6 +150,7 @@ function isOptionalSkiaDirectory(directory) {
 
 export function findForbiddenProductionDependencies(root = repoRoot) {
   const violations = [];
+  const workspaceMembers = workspaceMemberPaths(root);
   const visit = directory => {
     const absolute = directory ? join(root, directory) : root;
     if (!existsSync(absolute)) return;
@@ -108,6 +158,12 @@ export function findForbiddenProductionDependencies(root = repoRoot) {
       const relative = directory ? `${directory}/${entry.name}` : entry.name;
       if (entry.isDirectory()) {
         if (UNSCANNED_DIRECTORIES.has(entry.name) || isOptionalSkiaDirectory(relative)) {
+          continue;
+        }
+        if (
+          isVendorDirectory(relative) &&
+          !isWithinWorkspaceMember(relative, workspaceMembers)
+        ) {
           continue;
         }
         visit(relative);
@@ -124,6 +180,118 @@ export function findForbiddenProductionDependencies(root = repoRoot) {
   };
   visit("");
   return violations;
+}
+
+export function findSkiaWorkspaceMembers(root = repoRoot) {
+  const workPath = join(root, "moon.work");
+  if (!existsSync(workPath)) return [];
+  const parsed = parseMoonWorkMembers(readFileSync(workPath, "utf8"));
+  if (parsed.error) return [];
+
+  const violations = [];
+  for (const member of parsed.members) {
+    const normalized = normalizeRelativePath(member);
+    const pathNamesSkia = normalized
+      .split("/")
+      .some(segment => FORBIDDEN_SKIA_DIRECTORIES.has(segment));
+    if (pathNamesSkia) {
+      violations.push(
+        `${member}: workspace path contains a forbidden Skia module directory`,
+      );
+      continue;
+    }
+    const manifest = moduleManifest(root, normalized);
+    if (!manifest.error && FORBIDDEN_SKIA_MODULES.includes(manifest.name)) {
+      violations.push(
+        `${manifest.path}: workspace module name ${manifest.name} is forbidden`,
+      );
+    }
+  }
+  return violations;
+}
+
+export function findForbiddenRuntimeClosure(root = repoRoot, runtimeRoots = []) {
+  const workspaceMembers = new Map();
+  for (const directory of workspaceMemberPaths(root)) {
+    const manifest = moduleManifest(root, directory);
+    if (!manifest.error) workspaceMembers.set(manifest.name, directory);
+  }
+
+  const candidates = [
+    ...workspaceMembers.keys(),
+    ...FORBIDDEN_SKIA_MODULES,
+  ].sort((left, right) => right.length - left.length);
+
+  const resolveModule = importSpec => {
+    const dependency = importSpec.split("@")[0];
+    return candidates.find(
+      name => dependency === name || dependency.startsWith(`${name}/`),
+    );
+  };
+
+  const roots = [
+    "wzzc-dev/moui",
+    ...CORE_MODULES.map(([name]) => name),
+    ...runtimeRoots,
+  ];
+  const queue = roots.map(name => ({
+    name,
+    via: runtimeRoots.includes(name) ? "release runtimeClosure" : "runtime root",
+  }));
+  const visited = new Set();
+  const violations = [];
+  const violationKeys = new Set();
+
+  while (queue.length > 0) {
+    const current = queue.shift();
+    if (visited.has(current.name)) continue;
+    visited.add(current.name);
+    if (FORBIDDEN_SKIA_MODULES.includes(current.name)) {
+      const violation = `${current.via}: ${current.name}`;
+      if (!violationKeys.has(violation)) {
+        violationKeys.add(violation);
+        violations.push(violation);
+      }
+      continue;
+    }
+
+    const directory = workspaceMembers.get(current.name);
+    if (!directory) continue;
+    for (const relative of manifestFiles(root, directory)) {
+      const text = readFileSync(join(root, relative), "utf8");
+      for (const importSpec of manifestImportSpecs(text)) {
+        const target = resolveModule(importSpec);
+        if (target && !visited.has(target)) {
+          queue.push({ name: target, via: relative });
+        }
+      }
+    }
+  }
+  return violations;
+}
+
+function manifestFiles(root, directory) {
+  const files = [];
+  const visit = current => {
+    const absolute = join(root, current);
+    if (!existsSync(absolute)) return;
+    for (const entry of readdirSync(absolute, { withFileTypes: true })) {
+      const relative = `${current}/${entry.name}`;
+      if (entry.isDirectory()) {
+        if (UNSCANNED_DIRECTORIES.has(entry.name) || isOptionalSkiaDirectory(relative)) {
+          continue;
+        }
+        visit(relative);
+      } else if (
+        entry.isFile() &&
+        (entry.name === "moon.mod" || entry.name === "moon.pkg")
+      ) {
+        files.push(relative);
+      }
+    }
+  };
+  visit(directory);
+  return files;
 }
 
 export function validateRepo(root = repoRoot) {
@@ -160,6 +328,9 @@ export function validateRepo(root = repoRoot) {
         fail("moon.work contains duplicate members");
       }
     }
+  }
+  for (const violation of findSkiaWorkspaceMembers(root)) {
+    fail(`root moon.work must not contain a Skia module: ${violation}`);
   }
 
   const releasePath = join(root, "checks/release-modules.json");
@@ -224,10 +395,15 @@ export function validateRepo(root = repoRoot) {
           fail(`dependencyBoundary.runtimeClosure is missing ${moduleName}`);
         }
       }
-      for (const forbidden of ["wzzc-dev/moui_skia", "wzzc-dev/moui_skia_renderer"]) {
+      for (const forbidden of FORBIDDEN_SKIA_MODULES) {
         if (!boundary.forbiddenRuntimeDependencies?.includes(forbidden)) {
           fail(
             `dependencyBoundary.forbiddenRuntimeDependencies is missing ${forbidden}`,
+          );
+        }
+        if (boundary.runtimeClosure?.includes(forbidden)) {
+          fail(
+            `dependencyBoundary.runtimeClosure must not include ${forbidden}`,
           );
         }
       }
@@ -292,6 +468,12 @@ export function validateRepo(root = repoRoot) {
     fail(
       `Skia is a runtime/default dependency outside the optional benchmark or parity package: ${violation}`,
     );
+  }
+  const runtimeRoots = Array.isArray(release?.dependencyBoundary?.runtimeClosure)
+    ? release.dependencyBoundary.runtimeClosure
+    : [];
+  for (const violation of findForbiddenRuntimeClosure(root, runtimeRoots)) {
+    fail(`production runtime closure resolves to Skia: ${violation}`);
   }
 
   const capabilitiesPath = join(root, "checks/capabilities.json");

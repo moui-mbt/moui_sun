@@ -1,0 +1,13 @@
+import {
+  "moonbitlang/async/stdio",
+  "examples/pdf_workbench/pdflite_adapter",
+  "examples/pdf_workbench/pdflite_service_protocol" @protocol,
+}
+
+supported_targets = "native"
+
+pkgtype(kind: "executable")
+
+options(
+  targets: { "main.mbt": [ "native" ] },
+)

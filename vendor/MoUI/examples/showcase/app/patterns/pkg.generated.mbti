@@ -1,0 +1,95 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "examples/showcase/app/patterns"
+
+import {
+  "moonbitlang/core/debug",
+  "wzzc-dev/moui/core",
+}
+
+// Values
+pub fn catalog_groups() -> Array[CatalogGroup]
+
+pub fn catalog_items() -> Array[CatalogItem]
+
+pub fn pattern_routes() -> Array[String]
+
+pub fn program(route? : String) -> @core.Program[Model, Msg]
+
+pub fn subscriptions(Model) -> @core.Subscription[Msg]
+
+pub fn update(Model, Msg) -> Model
+
+pub fn view(Model, @core.ViewEnvironment) -> @core.View[Msg]
+
+pub fn view_body(Model, @core.ViewEnvironment, width? : Double) -> @core.View[Msg]
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) struct CatalogGroup {
+  id : String
+  title : String
+}
+pub fn CatalogGroup::equal(Self, Self) -> Bool
+pub fn CatalogGroup::not_equal(Self, Self) -> Bool
+pub fn CatalogGroup::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub(all) struct CatalogItem {
+  id : String
+  group_id : String
+  title : String
+  summary : String
+  badge : String
+}
+pub fn CatalogItem::equal(Self, Self) -> Bool
+pub fn CatalogItem::not_equal(Self, Self) -> Bool
+pub fn CatalogItem::to_repr(Self) -> @debug.Repr
+
+pub struct Model {
+  route : String
+  counter : Int32
+  todo_items : Array[TodoItem]
+  todo_draft : String
+  next_todo_id : Int32
+  profile_name : String
+  data_filter : String
+  workflow_step : Int32
+  notice : String
+  scroll : @core.Point
+}
+pub fn Model::new(route? : String) -> Self
+pub fn Model::open(Self, String) -> Self
+pub fn Model::route(Self) -> String
+
+pub(all) enum Msg {
+  Navigate(String)
+  Increment
+  Decrement
+  TodoDraftChanged(String)
+  TodoSubmit
+  TodoToggled(Int32, Bool)
+  TodoRemoved(Int32)
+  ProfileNameChanged(String)
+  SaveProfile
+  DataFilterChanged(String)
+  WorkflowBack
+  WorkflowNext
+  DismissNotice
+  Scrolled(@core.Point)
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct TodoItem {
+  id : Int32
+  label : String
+  completed : Bool
+}
+pub fn TodoItem::equal(Self, Self) -> Bool
+pub fn TodoItem::not_equal(Self, Self) -> Bool
+pub fn TodoItem::to_repr(Self) -> @debug.Repr
+
+// Type aliases
+
+// Traits

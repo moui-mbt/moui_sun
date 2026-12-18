@@ -1,0 +1,20 @@
+import {
+  "moonbitlang/core/encoding/utf8",
+  "moonbitlang/core/env",
+  "moonbitlang/x/fs",
+  "wzzc-dev/moui_cli/scaffold_plan" @plan,
+}
+
+supported_targets = "+native"
+
+options(
+  "allow-experimental-packages": true,
+  "native-stub": [ "native_fs.c", "native_process.c" ],
+  "pre-build": [
+    {
+      "input": "moon.mod",
+      "output": "version_manifest.mbt",
+      "command": ":embed -i $input -o $output --name embedded_module_manifest --text",
+    },
+  ],
+)

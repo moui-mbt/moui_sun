@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "platform": "wechat",
+  "owner": "platform/wechat",
+  "sourceBuild": {
+    "status": "partial",
+    "evidence": "wasm-gc entrypoint and Mini Program staging template compile; Developer Tools verification is pending"
+  },
+  "rendererL2": {
+    "status": "partial",
+    "presenterRoute": "canvas2d-wasm"
+  },
+  "runtimeL3": {
+    "status": "partial",
+    "evidence": "real Mini Program pixel, touch, and wx service evidence is pending"
+  },
+  "hostKind": "wechat-mini-program",
+  "deploymentFloor": "WeChat Mini Program Skyline Canvas 2D",
+  "toolchainFloor": "MoonBit wasm-gc / WeChat Developer Tools",
+  "actualPresenterRoute": "unverified"
+}

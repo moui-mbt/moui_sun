@@ -1,0 +1,10 @@
+import {
+  "wzzc-dev/moui_skia" @skia,
+  "wzzc-dev/moui_skia/native",
+}
+
+pkgtype(kind: "executable")
+
+options(
+  "native-stub": [ "smoke_debug.c" ],
+)

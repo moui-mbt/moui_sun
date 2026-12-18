@@ -1,0 +1,178 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "wzzc-dev/moui/views/common"
+
+import {
+  "moonbitlang/core/debug",
+  "wzzc-dev/moui/core",
+}
+
+// Values
+pub fn clamp_view_double(Double, Double, Double) -> Double
+
+pub fn clear(PaintContext, @core.Color) -> Unit
+
+pub fn draw_image(PaintContext, @core.ImageRun) -> Unit
+
+pub fn draw_path(PaintContext, @core.PathSpec) -> Unit
+
+pub fn draw_shader_effect(PaintContext, @core.ShaderEffectSpec) -> Unit
+
+pub fn draw_shadow(PaintContext, @core.ShadowSpec) -> Unit
+
+pub fn draw_text(PaintContext, @core.TextRun) -> Unit
+
+pub fn emit_elevation_shadow(Array[@core.DrawCommand], @core.RoundedRect, @core.ShadowStyle?, @core.ColorScheme) -> Unit
+
+pub fn exact_channel(@core.DeclarationKey) -> @core.DeclarationChannel
+
+pub fn fill_rect(PaintContext, @core.Rect, @core.Color) -> Unit
+
+pub fn fill_rounded_rect(PaintContext, @core.RoundedRect, @core.Brush) -> Unit
+
+pub fn first_child_size(Array[@core.Size]) -> @core.Size
+
+pub fn[Msg] flex_layout(children~ : Array[@core.View[Msg]], axis~ : @core.Axis, spacing? : Double, main_axis_alignment? : @core.MainAxisAlignment, cross_axis_alignment? : @core.CrossAxisAlignment, kind? : String, key? : String?) -> @core.View[Msg]
+
+pub fn pop_clip(PaintContext) -> Unit
+
+pub fn pop_filter(PaintContext) -> Unit
+
+pub fn pop_layer(PaintContext) -> Unit
+
+pub fn pop_opacity(PaintContext) -> Unit
+
+pub fn pop_rounded_clip(PaintContext) -> Unit
+
+pub fn pop_transform(PaintContext) -> Unit
+
+pub fn pressable_next_state(@core.PressableState, Bool, @core.PointerPhase) -> @core.PressableState
+
+pub fn pressable_state_brush(@core.PressableState, @core.Brush, @core.Brush, @core.Brush) -> @core.Brush
+
+pub fn pressable_state_color(@core.Brush) -> @core.Color
+
+pub fn pressable_state_with_transition(@core.ViewStateContext, @core.PressableState, @core.PressableState, Double, control~ : String) -> @core.ViewStateContext
+
+pub fn pressable_transition(@core.ViewStateContext, control~ : String) -> (@core.PressableState, Double)?
+
+pub fn pressable_transition_color(@core.ViewPaintContext, control~ : String, normal~ : @core.Color, hovered~ : @core.Color, pressed~ : @core.Color) -> (@core.Color, Bool)
+
+pub fn pressable_transition_slot(String) -> @core.ViewStateSlot[PressableTransition]
+
+pub fn push_clip(PaintContext, @core.Rect) -> Unit
+
+pub fn push_filter(PaintContext, @core.FilterEffect) -> Unit
+
+pub fn push_layer(PaintContext, @core.LayerSpec) -> Unit
+
+pub fn push_opacity(PaintContext, Double) -> Unit
+
+pub fn push_rounded_clip(PaintContext, @core.RoundedRect) -> Unit
+
+pub fn push_transform(PaintContext, @core.Transform2D) -> Unit
+
+pub fn[Msg] stack_layout(children~ : Array[@core.View[Msg]], kind? : String, key? : String?) -> @core.View[Msg]
+
+pub fn stroke_rect(PaintContext, @core.Rect, @core.Color, Double) -> Unit
+
+pub fn stroke_rounded_rect(PaintContext, @core.RoundedRect, @core.Brush, Double) -> Unit
+
+pub fn view_border_key(@core.BorderStyle) -> @core.DeclarationKey
+
+pub fn view_border_option_key(@core.BorderStyle?) -> @core.DeclarationKey
+
+pub fn view_brush_key(@core.Brush) -> @core.DeclarationKey
+
+pub fn view_brush_option_key(@core.Brush?) -> @core.DeclarationKey
+
+pub fn view_color_key(@core.Color) -> @core.DeclarationKey
+
+pub fn view_constant_declaration() -> @core.ViewDeclaration
+
+pub fn view_declaration(layout? : @core.DeclarationChannel, paint? : @core.DeclarationChannel, semantics? : @core.DeclarationChannel, platform? : @core.DeclarationChannel) -> @core.ViewDeclaration
+
+pub fn view_declaration_auto(String, @core.Theme?, Array[(String, @core.DeclarationKey)], Array[(String, @core.DeclarationKey)], Array[(String, @core.DeclarationKey)], layout_theme_dependent? : Bool, paint_theme_dependent? : Bool) -> @core.ViewDeclaration
+
+pub fn view_decode_doubles(Bytes, from~ : Int32, count~ : Int32) -> Array[Double]?
+
+pub fn view_double_option_key(Double?) -> @core.DeclarationKey
+
+pub fn[Msg] view_event_result(changed? : Bool, activated? : Bool, focused? : Bool, captured? : Bool, handled? : Bool, stop_propagation? : Bool, prevent_default? : Bool, state? : @core.ViewStateContext?, text_control? : @core.TextControlStateContext?, dirty? : @core.ViewDirtyHint, messages? : Array[Msg]) -> @core.ViewEventResult[Msg]
+
+pub fn view_exact_channel(@core.DeclarationKey) -> @core.DeclarationChannel
+
+pub fn view_font_family_key(@core.FontFamily) -> @core.DeclarationKey
+
+pub fn view_font_feature_key(@core.FontFeature) -> @core.DeclarationKey
+
+pub fn view_font_key(@core.FontSpec) -> @core.DeclarationKey
+
+pub fn view_font_option_key(@core.FontSpec?) -> @core.DeclarationKey
+
+pub fn view_insets_key(@core.Insets) -> @core.DeclarationKey
+
+pub fn view_layout_declaration(@core.DeclarationKey) -> @core.ViewDeclaration
+
+pub fn view_max_double(Double, Double) -> Double
+
+pub fn view_max_int(Int32, Int32) -> Int32
+
+pub fn view_min_double(Double, Double) -> Double
+
+pub fn view_paint_declaration(@core.DeclarationKey) -> @core.ViewDeclaration
+
+pub fn view_point_key(@core.Point) -> @core.DeclarationKey
+
+pub fn view_record_key(String, Array[(String, @core.DeclarationKey)]) -> @core.DeclarationKey
+
+pub fn view_semantics_declaration(@core.DeclarationKey) -> @core.ViewDeclaration
+
+pub fn view_semantics_role_key(@core.SemanticsRole) -> @core.DeclarationKey
+
+pub fn view_shadow_key(@core.ShadowStyle) -> @core.DeclarationKey
+
+pub fn view_shadow_option_key(@core.ShadowStyle?) -> @core.DeclarationKey
+
+pub fn view_size_key(@core.Size) -> @core.DeclarationKey
+
+pub fn view_size_option_key(@core.Size?) -> @core.DeclarationKey
+
+pub fn view_uncacheable_declaration() -> @core.ViewDeclaration
+
+pub fn views_ambient_theme(@core.Theme?) -> @core.Theme
+
+pub fn views_pinned_theme_key(@core.Theme) -> @core.DeclarationKey
+
+pub fn views_theme_channel(@core.DeclarationKey, @core.Theme?) -> @core.DeclarationChannel
+
+pub fn visible_row_window(row_count~ : Int32, scroll_y~ : Double, viewport_extent~ : Double, row_extent~ : Double, row_spacing~ : Double, overscan~ : Int32) -> WindowedRowRange?
+
+pub fn windowed_row_count(item_count~ : Int32, columns~ : Int32) -> Int32
+
+// Errors
+
+// Types and methods
+pub(all) struct PaintContext {
+  commands : Array[@core.DrawCommand]
+}
+pub fn PaintContext::finish(Self) -> Array[@core.DrawCommand]
+pub fn PaintContext::new() -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) enum PressableTransition {
+  Idle
+  Active(@core.PressableState, Double)
+}
+pub fn PressableTransition::equal(Self, Self) -> Bool
+pub fn PressableTransition::not_equal(Self, Self) -> Bool
+pub fn PressableTransition::to_repr(Self) -> @debug.Repr
+
+pub struct WindowedRowRange {
+  first_row : Int32
+  last_row : Int32
+}
+
+// Type aliases
+pub using @core {type DateValue}
+
+// Traits

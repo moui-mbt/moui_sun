@@ -1,0 +1,50 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "wzzc-dev/moui/backend/common/services/native"
+
+import {
+  "wzzc-dev/moui/backend",
+  "wzzc-dev/moui/backend/common/image",
+  "wzzc-dev/moui/core",
+  "wzzc-dev/moui/services",
+}
+
+// Values
+pub fn dev_state_transport(String) -> @core.ProgramStateTransport
+
+pub fn dev_state_transport_path() -> String?
+
+pub fn dev_transient_transport(String) -> @core.ProgramStateTransport
+
+pub fn dev_transient_transport_path() -> String?
+
+pub fn dispatch_binary_file(@backend.HostBinaryFileRequest) -> @backend.HostServiceResponse
+
+pub fn dispatch_delete_file(String) -> @backend.HostServiceResponse
+
+pub fn dispatch_list_directory(String) -> @backend.HostServiceResponse
+
+pub fn dispatch_text_file(@backend.HostTextFileRequest) -> @backend.HostServiceResponse
+
+pub fn remote_image_service() -> @services.RemoteImageService
+
+pub fn remote_image_service_with_owner(RemoteImageOwner) -> @services.RemoteImageService
+
+pub fn remote_image_starter(RemoteImageOwner) -> @image.WindowImageTaskStarter
+
+pub async fn remote_image_worker_loop(RemoteImageOwner) -> Unit
+
+pub fn set_remote_image_completed_listener((String, Bytes) -> Unit) -> Unit
+
+pub async fn with_remote_images(RemoteImageOwner, window~ : async () -> Unit) -> Unit
+
+// Errors
+
+// Types and methods
+pub struct RemoteImageOwner {
+  // private fields
+}
+pub fn RemoteImageOwner::new() -> Self
+
+// Type aliases
+
+// Traits

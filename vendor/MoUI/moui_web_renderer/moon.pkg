@@ -1,0 +1,13 @@
+import {
+  "wzzc-dev/moui/core",
+  "wzzc-dev/moui/core/diagnostics",
+  "wzzc-dev/moui/render",
+  "wzzc-dev/moui/render/common" @render_common,
+  "moonbitlang/core/encoding/base64",
+}
+
+supported_targets = "wasm-gc"
+
+options(
+  targets: { },
+)

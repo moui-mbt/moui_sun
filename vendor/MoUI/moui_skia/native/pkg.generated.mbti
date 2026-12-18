@@ -1,0 +1,735 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "wzzc-dev/moui_skia/native"
+
+import {
+  "moonbitlang/core/debug",
+  "wzzc-dev/moui_skia",
+}
+
+// Values
+pub fn skia_available() -> Bool
+
+pub fn skia_paragraph_available() -> Bool
+
+pub fn skia_shaper_available() -> Bool
+
+// Errors
+
+// Types and methods
+pub(all) struct Bitmap {
+  // private fields
+}
+pub fn Bitmap::alloc_n32_premul(@moui_skia.ISize) -> Self?
+pub fn Bitmap::byte_size(Self) -> Int32
+pub fn Bitmap::dimensions(Self) -> @moui_skia.ISize
+pub fn Bitmap::erase_color(Self, @moui_skia.Color) -> Unit
+pub fn Bitmap::from_pixels(Bytes, Int32, Int32, Int32) -> Self?
+pub fn Bitmap::height(Self) -> Int32
+pub fn Bitmap::image_info(Self) -> @moui_skia.ImageInfo
+pub fn Bitmap::is_available(Self) -> Bool
+pub fn Bitmap::row_bytes(Self) -> Int32
+pub fn Bitmap::to_bytes(Self) -> Bytes
+pub fn Bitmap::to_pixmap(Self) -> @moui_skia.Pixmap?
+pub fn Bitmap::width(Self) -> Int32
+
+pub(all) struct Canvas {
+  // private fields
+}
+pub fn Canvas::clear(Self, @moui_skia.Color) -> Unit
+pub fn Canvas::clip_path(Self, Path, op? : @moui_skia.ClipOp, anti_alias? : Bool) -> Unit
+pub fn Canvas::clip_rect(Self, @moui_skia.Rect, op? : @moui_skia.ClipOp, anti_alias? : Bool) -> Unit
+pub fn Canvas::clip_rrect(Self, @moui_skia.RRect, op? : @moui_skia.ClipOp, anti_alias? : Bool) -> Unit
+pub fn Canvas::concat(Self, @moui_skia.Matrix) -> Unit
+pub fn Canvas::device_clip_bounds(Self) -> @moui_skia.IRect?
+pub fn Canvas::discard(Self) -> Unit
+pub fn Canvas::draw_arc(Self, @moui_skia.Rect, Float, Float, Bool, @moui_skia.Paint) -> Unit
+pub fn Canvas::draw_backdrop_blur(Self, Float, Float, Float, Float, radius? : Float, blur? : Float, tint~ : @moui_skia.Color) -> Bool
+pub fn Canvas::draw_circle(Self, @moui_skia.Point, Float, @moui_skia.Paint) -> Unit
+pub fn Canvas::draw_color(Self, @moui_skia.Color, blend_mode? : @moui_skia.BlendMode) -> Unit
+pub fn Canvas::draw_drrect(Self, @moui_skia.RRect, @moui_skia.RRect, @moui_skia.Paint) -> Unit
+pub fn Canvas::draw_glyphs(Self, Array[GlyphId], Array[@moui_skia.Point], Font, @moui_skia.Paint, origin? : @moui_skia.Point) -> Unit
+pub fn Canvas::draw_glyphs_checked(Self, Array[GlyphId], Array[@moui_skia.Point], Font, @moui_skia.Paint, origin? : @moui_skia.Point) -> Bool
+pub fn Canvas::draw_image(Self, Image, @moui_skia.Point) -> Unit
+pub fn Canvas::draw_image_rect(Self, Image, @moui_skia.Rect, @moui_skia.Rect, @moui_skia.Paint, sampling? : @moui_skia.SamplingOptions) -> Unit
+pub fn Canvas::draw_line(Self, @moui_skia.Point, @moui_skia.Point, @moui_skia.Paint) -> Unit
+pub fn Canvas::draw_oval(Self, @moui_skia.Rect, @moui_skia.Paint) -> Unit
+pub fn Canvas::draw_paint(Self, @moui_skia.Paint) -> Unit
+pub fn Canvas::draw_paint_shader(Self, Shader, @moui_skia.Paint) -> Unit
+pub fn Canvas::draw_paragraph(Self, Paragraph, origin? : @moui_skia.Point) -> Bool
+pub fn Canvas::draw_path(Self, Path, @moui_skia.Paint) -> Unit
+pub fn Canvas::draw_path_shader(Self, Path, Shader, @moui_skia.Paint) -> Unit
+pub fn Canvas::draw_path_value(Self, @moui_skia.Path, @moui_skia.Paint) -> Unit
+pub fn Canvas::draw_picture(Self, Picture) -> Unit
+pub fn Canvas::draw_point(Self, @moui_skia.Point, @moui_skia.Paint) -> Unit
+pub fn Canvas::draw_points(Self, Array[@moui_skia.Point], @moui_skia.Paint, mode? : @moui_skia.PointMode) -> Unit
+pub fn Canvas::draw_rect(Self, @moui_skia.Rect, @moui_skia.Paint) -> Unit
+pub fn Canvas::draw_rect_shader(Self, @moui_skia.Rect, Shader, @moui_skia.Paint) -> Unit
+pub fn Canvas::draw_round_rect(Self, @moui_skia.Rect, Float, Float, @moui_skia.Paint) -> Unit
+pub fn Canvas::draw_round_rect_shader(Self, @moui_skia.Rect, Float, Float, Shader, @moui_skia.Paint) -> Unit
+pub fn Canvas::draw_rrect(Self, @moui_skia.RRect, @moui_skia.Paint) -> Unit
+pub fn Canvas::draw_text_utf8(Self, Bytes, @moui_skia.Point, Font, @moui_skia.Paint) -> Unit
+pub fn Canvas::is_available(Self) -> Bool
+pub fn Canvas::local_clip_bounds(Self) -> @moui_skia.Rect?
+pub fn Canvas::quick_reject_path(Self, Path) -> Bool
+pub fn Canvas::quick_reject_rect(Self, @moui_skia.Rect) -> Bool
+pub fn Canvas::replay(Self, @moui_skia.RenderCommandList, font? : Font?) -> CanvasReplayStats
+pub fn Canvas::replay_frame(Self, @moui_skia.RenderFrameDescriptor, font? : Font?) -> CanvasReplayStats
+pub fn Canvas::replay_frame_with_resources(Self, @moui_skia.RenderFrameDescriptor, NativeReplayResources, font? : Font?) -> CanvasReplayStats
+pub fn Canvas::replay_with_image_cache(Self, @moui_skia.RenderCommandList, @moui_skia.ResourceCache[@moui_skia.RendererResourceKey, Image], font? : Font?) -> CanvasReplayStats
+pub fn Canvas::replay_with_resources(Self, @moui_skia.RenderCommandList, NativeReplayResources, font? : Font?) -> CanvasReplayStats
+pub fn Canvas::reset_matrix(Self) -> Unit
+pub fn Canvas::restore(Self) -> Unit
+pub fn Canvas::restore_to_count(Self, Int32) -> Unit
+pub fn Canvas::rotate(Self, Float) -> Unit
+pub fn Canvas::save(Self) -> Int32
+pub fn Canvas::save_count(Self) -> Int32
+pub fn Canvas::save_layer(Self, bounds? : @moui_skia.Rect?, paint? : @moui_skia.Paint, color_filter? : ColorFilter?, image_filter? : ImageFilter?, mask_filter? : MaskFilter?) -> Int32
+pub fn Canvas::scale(Self, @moui_skia.Size) -> Unit
+pub fn Canvas::skew(Self, @moui_skia.Point) -> Unit
+pub fn Canvas::translate(Self, @moui_skia.Point) -> Unit
+
+#derive(Eq, @debug.Debug)
+pub(all) struct CanvasReplayStats {
+  command_count : Int32
+  replayed_count : Int32
+  skipped_count : Int32
+  draw_count : Int32
+  state_count : Int32
+  transform_count : Int32
+  clip_count : Int32
+  clear_count : Int32
+  text_count : Int32
+  present_count : Int32
+  resource_declaration_count : Int32
+  image_resource_count : Int32
+  shader_resource_count : Int32
+  filter_resource_count : Int32
+  path_resource_count : Int32
+  text_resource_count : Int32
+}
+pub fn CanvasReplayStats::empty() -> Self
+pub fn CanvasReplayStats::equal(Self, Self) -> Bool
+pub fn CanvasReplayStats::is_complete(Self) -> Bool
+pub fn CanvasReplayStats::not_equal(Self, Self) -> Bool
+pub fn CanvasReplayStats::status(Self) -> CanvasReplayStatus
+pub fn CanvasReplayStats::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub(all) enum CanvasReplayStatus {
+  CanvasReplayComplete
+  CanvasReplayDeferredPresent
+  CanvasReplaySkippedCommands
+}
+pub fn CanvasReplayStatus::equal(Self, Self) -> Bool
+pub fn CanvasReplayStatus::is_complete(Self) -> Bool
+pub fn CanvasReplayStatus::not_equal(Self, Self) -> Bool
+pub fn CanvasReplayStatus::to_repr(Self) -> @debug.Repr
+
+pub(all) struct Codec {
+  // private fields
+}
+pub fn Codec::decode_n32_premul(Self) -> Bitmap?
+pub fn Codec::dimensions(Self) -> @moui_skia.ISize
+pub fn Codec::encoded_format(Self) -> @moui_skia.EncodedImageFormat?
+pub fn Codec::from_bytes(Bytes) -> Self?
+pub fn Codec::from_data(Data) -> Self?
+pub fn Codec::height(Self) -> Int32
+pub fn Codec::image_info(Self) -> @moui_skia.ImageInfo
+pub fn Codec::is_available(Self) -> Bool
+pub fn Codec::width(Self) -> Int32
+
+pub(all) struct ColorFilter {
+  // private fields
+}
+pub fn ColorFilter::brightness(Float) -> Self?
+pub fn ColorFilter::contrast(Float) -> Self?
+pub fn ColorFilter::is_available(Self) -> Bool
+pub fn ColorFilter::matrix(Array[Float]) -> Self?
+pub fn ColorFilter::saturation(Float) -> Self?
+
+pub(all) struct Data {
+  // private fields
+}
+pub fn Data::from_bytes(Bytes) -> Self?
+pub fn Data::is_available(Self) -> Bool
+pub fn Data::is_empty(Self) -> Bool
+pub fn Data::size(Self) -> Int32
+pub fn Data::to_bytes(Self) -> Bytes
+
+pub(all) struct Font {
+  // private fields
+}
+pub fn Font::count_text_utf8(Self, Bytes) -> Int32
+pub fn Font::default(size? : Float) -> Self?
+pub fn Font::empty(size? : Float) -> Self?
+pub fn Font::from_typeface(Typeface, size? : Float) -> Self?
+pub fn Font::glyph_bounds(Self, GlyphId) -> @moui_skia.Rect
+pub fn Font::glyph_bounds_many(Self, Array[GlyphId]) -> Array[@moui_skia.Rect]
+pub fn Font::glyph_positions(Self, Array[GlyphId], origin? : @moui_skia.Point) -> Array[@moui_skia.Point]
+pub fn Font::glyph_width(Self, GlyphId) -> Float
+pub fn Font::glyph_widths(Self, Array[GlyphId]) -> Array[Float]
+pub fn Font::glyph_x_positions(Self, Array[GlyphId], origin? : Float) -> Array[Float]
+pub fn Font::is_available(Self) -> Bool
+pub fn Font::measure_text_bounds_utf8(Self, Bytes) -> @moui_skia.Rect?
+pub fn Font::measure_text_utf8(Self, Bytes) -> Float
+pub fn Font::metrics(Self) -> FontMetrics
+pub fn Font::set_size(Self, Float) -> Unit
+pub fn Font::shape_text_run_utf8(Self, Bytes, @moui_skia.TextShapingDescriptor) -> @moui_skia.ShapedGlyphRunDescriptor?
+pub fn Font::shape_text_utf8(Self, Bytes, width? : Float, left_to_right? : Bool, features? : Bytes) -> ShapedTextRun?
+pub fn Font::shaper_features_supported(Self) -> Bool
+pub fn Font::size(Self) -> Float
+pub fn Font::spacing(Self) -> Float
+pub fn Font::text_glyph_positions_utf8(Self, Bytes, origin? : @moui_skia.Point) -> Array[@moui_skia.Point]
+pub fn Font::text_glyph_x_positions_utf8(Self, Bytes, origin? : Float) -> Array[Float]
+pub fn Font::text_to_glyphs_utf8(Self, Bytes) -> Array[GlyphId]
+
+#derive(Eq, @debug.Debug)
+pub(all) struct FontMetrics {
+  top : Float
+  ascent : Float
+  descent : Float
+  bottom : Float
+  leading : Float
+  average_char_width : Float
+  max_char_width : Float
+  x_min : Float
+  x_max : Float
+  x_height : Float
+  cap_height : Float
+  underline_thickness : Float?
+  underline_position : Float?
+  strikeout_thickness : Float?
+  strikeout_position : Float?
+  has_bounds : Bool
+}
+pub fn FontMetrics::equal(Self, Self) -> Bool
+pub fn FontMetrics::not_equal(Self, Self) -> Bool
+pub fn FontMetrics::to_repr(Self) -> @debug.Repr
+
+pub(all) struct FontMgr {
+  // private fields
+}
+pub fn FontMgr::count_families(Self) -> Int32
+pub fn FontMgr::default() -> Self?
+pub fn FontMgr::family_name(Self, Int32) -> Bytes?
+pub fn FontMgr::is_available(Self) -> Bool
+pub fn FontMgr::match_fallback_request(Self, @moui_skia.FontFallbackRequest) -> Typeface?
+pub fn FontMgr::match_family_style(Self, Bytes, weight? : Int32, width? : Int32, slant? : Int32) -> Typeface?
+pub fn FontMgr::match_family_style_character(Self, Bytes, Array[Bytes], Int32, style? : @moui_skia.FontStyleRequest) -> Typeface?
+pub fn FontMgr::match_family_style_request(Self, Bytes, @moui_skia.FontStyleRequest) -> Typeface?
+pub fn FontMgr::resolve_fallback_request(Self, @moui_skia.FontFallbackRequest) -> ResolvedTypeface?
+
+#derive(Eq, @debug.Debug)
+pub(all) struct GlyphId(UInt16)
+pub fn GlyphId::equal(Self, Self) -> Bool
+pub fn GlyphId::new(UInt16) -> Self
+pub fn GlyphId::not_equal(Self, Self) -> Bool
+pub fn GlyphId::to_int(Self) -> Int32
+pub fn GlyphId::to_repr(Self) -> @debug.Repr
+pub fn GlyphId::to_uint16(Self) -> UInt16
+
+pub(all) struct GpuContext {
+  descriptor : @moui_skia.GpuContextDescriptor
+  // private fields
+}
+pub fn GpuContext::direct3d12(@moui_skia.GpuContextDescriptor) -> Self?
+pub fn GpuContext::egl(@moui_skia.GpuContextDescriptor) -> Self?
+pub fn GpuContext::is_available(Self) -> Bool
+pub fn GpuContext::metal(@moui_skia.GpuContextDescriptor) -> Self?
+pub fn GpuContext::resource_key(Self) -> @moui_skia.RendererResourceKey
+pub fn GpuContext::support_status(Self) -> SkiaGpuContextSupportStatus
+pub fn GpuContext::vulkan(@moui_skia.GpuContextDescriptor) -> Self?
+
+#derive(Eq, @debug.Debug)
+pub(all) struct GpuRenderCompletion {
+  sequence : Int32
+  surface_generation : Int32
+  image_resource_revision : Int64
+  submitted_at_ms : Double
+  gpu_completed_at_ms : Double
+  presented_at_ms : Double
+  status : GpuRenderCompletionStatus
+  context_generation : Int32
+}
+pub fn GpuRenderCompletion::equal(Self, Self) -> Bool
+pub fn GpuRenderCompletion::not_equal(Self, Self) -> Bool
+pub fn GpuRenderCompletion::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub(all) enum GpuRenderCompletionStatus {
+  PictureRecorded
+  Presented
+  Dropped
+  FallbackToRaster
+}
+pub fn GpuRenderCompletionStatus::equal(Self, Self) -> Bool
+pub fn GpuRenderCompletionStatus::not_equal(Self, Self) -> Bool
+pub fn GpuRenderCompletionStatus::to_repr(Self) -> @debug.Repr
+
+type GpuRenderPictureFrame
+
+pub struct GpuRenderWorker {
+  mut state : GpuRenderWorkerState
+  mut next_sequence : Int32
+  mut surface_generation : Int32
+  mut context_generation : Int32
+  mut in_flight : GpuRenderPictureFrame?
+  mut pending : GpuRenderPictureFrame?
+  controls : Array[GpuRenderWorkerControl]
+  completions : Array[GpuRenderCompletion]
+  mut submitted : Int32
+  mut started : Int32
+  mut completed : Int32
+  mut dropped : Int32
+  mut replaced_pending : Int32
+  mut rejected_generation : Int32
+  mut recovery_count : Int32
+  mut recovery_failures : Int32
+  mut fail_next_recovery : Bool
+  resource_cache_bytes : Int64
+  worker_thread_id : Int64
+}
+pub fn GpuRenderWorker::diagnostics(Self) -> GpuRenderWorkerDiagnostics
+pub fn GpuRenderWorker::drain_completions(Self) -> Array[GpuRenderCompletion]
+pub fn GpuRenderWorker::fail_next_context_recovery(Self) -> Unit
+pub fn GpuRenderWorker::new(surface_generation? : Int32, worker_thread_id? : Int64) -> Self
+pub fn GpuRenderWorker::poll(Self, gpu_completed_at_ms? : Double, presented_at_ms? : Double) -> Unit
+pub fn GpuRenderWorker::submit(Self, Picture?, image_resource_revision? : Int64, submitted_at_ms? : Double) -> Int32
+pub fn GpuRenderWorker::submit_control(Self, GpuRenderWorkerControl) -> Int32
+
+#derive(Eq, @debug.Debug)
+pub(all) enum GpuRenderWorkerControl {
+  Attach(UInt64)
+  AttachSurface(UInt64, UInt64)
+  Resize(Int32, Int32)
+  Detach
+  ContextLoss(String)
+  Shutdown
+}
+pub fn GpuRenderWorkerControl::equal(Self, Self) -> Bool
+pub fn GpuRenderWorkerControl::not_equal(Self, Self) -> Bool
+pub fn GpuRenderWorkerControl::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub(all) struct GpuRenderWorkerDiagnostics {
+  state : GpuRenderWorkerState
+  submitted : Int32
+  started : Int32
+  completed : Int32
+  dropped : Int32
+  replaced_pending : Int32
+  rejected_generation : Int32
+  surface_generation : Int32
+  context_generation : Int32
+  recovery_count : Int32
+  recovery_failures : Int32
+  readback_count : Int32
+  resource_cache_bytes : Int64
+  control_pending : Int32
+  in_flight : Bool
+  pending : Bool
+  worker_thread_id : Int64
+}
+pub fn GpuRenderWorkerDiagnostics::equal(Self, Self) -> Bool
+pub fn GpuRenderWorkerDiagnostics::not_equal(Self, Self) -> Bool
+pub fn GpuRenderWorkerDiagnostics::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub(all) enum GpuRenderWorkerState {
+  Idle
+  Lost
+  Recovering
+  Recovered
+  FallbackToRaster
+  Shutdown
+}
+pub fn GpuRenderWorkerState::equal(Self, Self) -> Bool
+pub fn GpuRenderWorkerState::not_equal(Self, Self) -> Bool
+pub fn GpuRenderWorkerState::to_repr(Self) -> @debug.Repr
+
+pub(all) struct Image {
+  // private fields
+}
+pub fn Image::dimensions(Self) -> @moui_skia.ISize
+pub fn Image::encode_to_data(Self, format? : @moui_skia.EncodedImageFormat, quality? : Int32) -> Data?
+pub fn Image::from_bitmap(Bitmap) -> Self?
+pub fn Image::from_encoded_bytes(Bytes) -> Self?
+pub fn Image::from_encoded_data(Data) -> Self?
+pub fn Image::height(Self) -> Int32
+pub fn Image::image_info(Self) -> @moui_skia.ImageInfo
+pub fn Image::is_available(Self) -> Bool
+pub fn Image::width(Self) -> Int32
+
+pub(all) struct ImageFilter {
+  // private fields
+}
+pub fn ImageFilter::blur(Float, Float) -> Self?
+pub fn ImageFilter::is_available(Self) -> Bool
+
+pub(all) struct MaskFilter {
+  // private fields
+}
+pub fn MaskFilter::blur(Float) -> Self?
+pub fn MaskFilter::is_available(Self) -> Bool
+
+pub struct NativeGpuRenderWorker {
+}
+pub fn NativeGpuRenderWorker::diagnostics(Self) -> NativeGpuWorkerDiagnostics
+pub fn NativeGpuRenderWorker::drain_completions(Self) -> Array[NativeGpuWorkerCompletion]
+pub fn NativeGpuRenderWorker::new() -> Self?
+pub fn NativeGpuRenderWorker::shutdown(Self) -> Unit
+pub fn NativeGpuRenderWorker::submit_control(Self, GpuRenderWorkerControl) -> Int64
+pub fn NativeGpuRenderWorker::submit_empty_picture(Self, image_resource_revision? : Int64, submitted_at_ms? : Double) -> Int64
+pub fn NativeGpuRenderWorker::submit_picture(Self, Picture, image_resource_revision? : Int64, submitted_at_ms? : Double) -> Int64
+pub fn NativeGpuRenderWorker::wait_completion(Self, timeout_ms? : Int32) -> Bool
+
+#derive(Eq, @debug.Debug)
+pub(all) struct NativeGpuWorkerCompletion {
+  sequence : Int64
+  control_token : Int64
+  surface_generation : Int32
+  context_generation : Int32
+  image_resource_revision : Int64
+  submitted_at_ms : Double
+  processed_at_ms : Double
+  presented_at_ms : Double
+  status : NativeGpuWorkerCompletionStatus
+}
+pub fn NativeGpuWorkerCompletion::equal(Self, Self) -> Bool
+pub fn NativeGpuWorkerCompletion::not_equal(Self, Self) -> Bool
+pub fn NativeGpuWorkerCompletion::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub(all) enum NativeGpuWorkerCompletionStatus {
+  PictureRecorded
+  Dropped
+  ControlAcknowledged
+  FallbackToRaster
+  Presented
+  Unknown(Int32)
+}
+pub fn NativeGpuWorkerCompletionStatus::equal(Self, Self) -> Bool
+pub fn NativeGpuWorkerCompletionStatus::not_equal(Self, Self) -> Bool
+pub fn NativeGpuWorkerCompletionStatus::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub(all) struct NativeGpuWorkerDiagnostics {
+  worker_thread_id : Int64
+  submitted : Int64
+  completed : Int64
+  dropped : Int64
+  replaced_pending : Int64
+  readback_count : Int64
+  surface_generation : Int32
+  context_generation : Int32
+  recovery_count : Int64
+  resource_cache_bytes : Int64
+  control_pending : Int32
+  completion_pending : Int32
+}
+pub fn NativeGpuWorkerDiagnostics::equal(Self, Self) -> Bool
+pub fn NativeGpuWorkerDiagnostics::not_equal(Self, Self) -> Bool
+pub fn NativeGpuWorkerDiagnostics::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub(all) struct NativeReplayResourceStats {
+  cache_count : Int32
+  resource_count : Int32
+  byte_size : Int64
+  max_bytes : Int64
+  hits : Int32
+  misses : Int32
+  evictions : Int32
+}
+pub fn NativeReplayResourceStats::equal(Self, Self) -> Bool
+pub fn NativeReplayResourceStats::not_equal(Self, Self) -> Bool
+pub fn NativeReplayResourceStats::to_repr(Self) -> @debug.Repr
+
+pub(all) struct NativeReplayResources {
+  image_cache : @moui_skia.ResourceCache[@moui_skia.RendererResourceKey, Image]
+  shader_cache : @moui_skia.ResourceCache[@moui_skia.RendererResourceKey, Shader]
+  path_cache : @moui_skia.ResourceCache[@moui_skia.RendererResourceKey, Path]
+  text_run_cache : @moui_skia.ResourceCache[@moui_skia.RendererResourceKey, NativeReplayTextRun]
+  font_cache : @moui_skia.ResourceCache[@moui_skia.RendererResourceKey, Font]
+  typeface_cache : @moui_skia.ResourceCache[@moui_skia.RendererResourceKey, Typeface]
+  color_filter_cache : @moui_skia.ResourceCache[@moui_skia.RendererResourceKey, ColorFilter]
+  image_filter_cache : @moui_skia.ResourceCache[@moui_skia.RendererResourceKey, ImageFilter]
+  mask_filter_cache : @moui_skia.ResourceCache[@moui_skia.RendererResourceKey, MaskFilter]
+}
+pub fn NativeReplayResources::new(image_max_bytes? : Int64, shader_max_bytes? : Int64, path_max_bytes? : Int64, text_run_max_bytes? : Int64, font_max_bytes? : Int64, typeface_max_bytes? : Int64, color_filter_max_bytes? : Int64, image_filter_max_bytes? : Int64, mask_filter_max_bytes? : Int64) -> Self
+pub fn NativeReplayResources::stats(Self) -> NativeReplayResourceStats
+
+pub(all) enum NativeReplayTextRun {
+  DirectTextRun(@moui_skia.TextRunDescriptor)
+  ShapedTextRun(@moui_skia.ShapedGlyphRunDescriptor)
+}
+
+pub(all) struct Paragraph {
+  // private fields
+}
+pub fn Paragraph::height(Self) -> Float
+pub fn Paragraph::hit_test_utf8(Self, Float, Float) -> ParagraphHitTestResult
+pub fn Paragraph::is_available(Self) -> Bool
+pub fn Paragraph::layout_utf8(Bytes, family_name? : Bytes, size? : Float, weight? : Int32, width? : Int32, slant? : Int32, max_width? : Float, left_to_right? : Bool, letter_spacing? : Float) -> Self?
+pub fn Paragraph::line_count(Self) -> Int32
+pub fn Paragraph::line_metrics(Self) -> Array[ParagraphLineMetric]
+pub fn Paragraph::text_box_directions_utf8(Self, Int32, Int32) -> Array[Int32]
+pub fn Paragraph::text_boxes_utf8(Self, Int32, Int32) -> Array[@moui_skia.Rect]
+pub fn Paragraph::width(Self) -> Float
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ParagraphHitTestResult {
+  offset : Int32
+  downstream : Bool
+}
+pub fn ParagraphHitTestResult::equal(Self, Self) -> Bool
+pub fn ParagraphHitTestResult::not_equal(Self, Self) -> Bool
+pub fn ParagraphHitTestResult::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ParagraphLineMetric {
+  start : Int32
+  end : Int32
+  end_excluding_whitespace : Int32
+  end_including_newline : Int32
+  line_number : Int32
+  hard_break : Bool
+  left : Float
+  width : Float
+  baseline : Float
+  ascent : Float
+  descent : Float
+  height : Float
+}
+pub fn ParagraphLineMetric::equal(Self, Self) -> Bool
+pub fn ParagraphLineMetric::is_valid(Self) -> Bool
+pub fn ParagraphLineMetric::not_equal(Self, Self) -> Bool
+pub fn ParagraphLineMetric::right(Self) -> Float
+pub fn ParagraphLineMetric::to_repr(Self) -> @debug.Repr
+
+pub(all) struct Path {
+  // private fields
+}
+pub fn Path::add_circle(Self, @moui_skia.Point, Float, direction? : @moui_skia.PathDirection) -> Unit
+pub fn Path::add_oval(Self, @moui_skia.Rect, direction? : @moui_skia.PathDirection) -> Unit
+pub fn Path::add_path_value(Self, @moui_skia.Path, matrix? : @moui_skia.Matrix, mode? : @moui_skia.AddPathMode) -> Unit
+pub fn Path::add_path_value_matrix(Self, @moui_skia.Path, @moui_skia.Matrix, mode? : @moui_skia.AddPathMode) -> Unit
+pub fn Path::add_path_value_offset(Self, @moui_skia.Path, @moui_skia.Point, mode? : @moui_skia.AddPathMode) -> Unit
+pub fn Path::add_poly(Self, Array[@moui_skia.Point], close? : Bool) -> Unit
+pub fn Path::add_rect(Self, @moui_skia.Rect, direction? : @moui_skia.PathDirection) -> Unit
+pub fn Path::add_round_rect(Self, @moui_skia.Rect, Float, Float, direction? : @moui_skia.PathDirection) -> Unit
+pub fn Path::add_rrect(Self, @moui_skia.RRect, direction? : @moui_skia.PathDirection) -> Unit
+pub fn Path::bounds(Self) -> @moui_skia.Rect?
+pub fn Path::close(Self) -> Unit
+pub fn Path::compute_tight_bounds(Self) -> @moui_skia.Rect?
+pub fn Path::conic_to(Self, @moui_skia.Point, @moui_skia.Point, Float) -> Unit
+pub fn Path::contains(Self, @moui_skia.Point) -> Bool
+pub fn Path::count_points(Self) -> Int32
+pub fn Path::count_verbs(Self) -> Int32
+pub fn Path::cubic_to(Self, @moui_skia.Point, @moui_skia.Point, @moui_skia.Point) -> Unit
+pub fn Path::fill_type(Self) -> @moui_skia.PathFillType
+pub fn Path::from_value(@moui_skia.Path) -> Self?
+pub fn Path::is_available(Self) -> Bool
+pub fn Path::is_empty(Self) -> Bool
+pub fn Path::is_finite(Self) -> Bool
+pub fn Path::is_inverse_fill_type(Self) -> Bool
+pub fn Path::is_last_contour_closed(Self) -> Bool
+pub fn Path::is_line(Self) -> @moui_skia.PathLine?
+pub fn Path::is_oval(Self) -> @moui_skia.Rect?
+pub fn Path::is_rect(Self) -> @moui_skia.PathRect?
+pub fn Path::last_point(Self) -> @moui_skia.Point?
+pub fn Path::line_to(Self, @moui_skia.Point) -> Unit
+pub fn Path::move_to(Self, @moui_skia.Point) -> Unit
+pub fn Path::new() -> Self?
+pub fn Path::offset(Self, Float, Float) -> Unit
+pub fn Path::quad_to(Self, @moui_skia.Point, @moui_skia.Point) -> Unit
+pub fn Path::reset(Self) -> Unit
+pub fn Path::rewind(Self) -> Unit
+pub fn Path::segment_masks(Self) -> @moui_skia.PathSegmentMask
+pub fn Path::set_fill_type(Self, @moui_skia.PathFillType) -> Unit
+pub fn Path::transform(Self, @moui_skia.Matrix) -> Unit
+
+pub(all) struct Picture {
+  // private fields
+}
+pub fn Picture::approximate_bytes_used(Self) -> Int64
+pub fn Picture::is_available(Self) -> Bool
+pub fn Picture::unique_id(Self) -> Int32
+
+pub(all) struct PictureRecorder {
+  // private fields
+}
+pub fn PictureRecorder::begin(Self, Int32, Int32) -> Canvas?
+pub fn PictureRecorder::finish(Self) -> Picture?
+pub fn PictureRecorder::new() -> Self?
+pub fn PictureRecorder::record_empty(Self, Int32, Int32) -> Unit
+
+pub(all) struct ResolvedTypeface {
+  typeface : Typeface
+  resolution : @moui_skia.FontFallbackResolutionDescriptor
+}
+pub fn ResolvedTypeface::font_descriptor(Self, size? : Float, scale_x? : Float, skew_x? : Float) -> @moui_skia.FontDescriptor
+pub fn ResolvedTypeface::is_available(Self) -> Bool
+pub fn ResolvedTypeface::resource_plan(Self, size? : Float, scale_x? : Float, skew_x? : Float, request_byte_size? : Int64, resolution_byte_size? : Int64, match_byte_size? : Int64, font_byte_size? : Int64) -> @moui_skia.RendererResourcePlan
+
+pub(all) struct Shader {
+  // private fields
+}
+pub fn Shader::color(@moui_skia.Color) -> Self?
+pub fn Shader::is_available(Self) -> Bool
+pub fn Shader::linear_gradient(@moui_skia.Point, @moui_skia.Point, @moui_skia.Color, @moui_skia.Color, tile_mode? : @moui_skia.TileMode) -> Self?
+pub fn Shader::linear_gradient_stops(@moui_skia.Point, @moui_skia.Point, Bytes, Bytes, Int32, tile_mode? : @moui_skia.TileMode, oklab? : Bool) -> Self?
+pub fn Shader::radial_gradient(@moui_skia.Point, Float, @moui_skia.Color, @moui_skia.Color, tile_mode? : @moui_skia.TileMode) -> Self?
+pub fn Shader::radial_gradient_stops(@moui_skia.Point, Float, Bytes, Bytes, Int32, tile_mode? : @moui_skia.TileMode, oklab? : Bool) -> Self?
+pub fn Shader::sweep_gradient_stops(@moui_skia.Point, Float, Float, Bytes, Bytes, Int32, tile_mode? : @moui_skia.TileMode, oklab? : Bool) -> Self?
+
+pub(all) struct ShapedTextRun {
+  // private fields
+}
+pub fn ShapedTextRun::advance(Self) -> @moui_skia.Point
+pub fn ShapedTextRun::clusters(Self) -> Array[Int32]
+pub fn ShapedTextRun::glyph_count(Self) -> Int32
+pub fn ShapedTextRun::glyphs(Self) -> Array[GlyphId]
+pub fn ShapedTextRun::is_available(Self) -> Bool
+pub fn ShapedTextRun::positions(Self) -> Array[@moui_skia.Point]
+
+#derive(Eq, @debug.Debug)
+pub(all) enum SkiaGpuContextSupportStatus {
+  SkiaGpuContextAvailable
+  SkiaGpuContextSkiaUnavailable
+  SkiaGpuContextAnonymous
+  SkiaGpuContextMockUnsupported
+  SkiaGpuContextBackendUnsupported
+  SkiaGpuContextMetalOptInDisabled
+  SkiaGpuContextMetalHeadersUnavailable
+  SkiaGpuContextMetalRuntimeUnavailable
+  SkiaGpuContextDirect3DOptInDisabled
+  SkiaGpuContextDirect3DHeadersUnavailable
+  SkiaGpuContextDirect3DRuntimeUnavailable
+  SkiaGpuContextVulkanOptInDisabled
+  SkiaGpuContextVulkanHeadersUnavailable
+  SkiaGpuContextVulkanRuntimeUnavailable
+  SkiaGpuContextEglOptInDisabled
+  SkiaGpuContextEglHeadersUnavailable
+  SkiaGpuContextEglRuntimeUnavailable
+}
+pub fn SkiaGpuContextSupportStatus::equal(Self, Self) -> Bool
+pub fn SkiaGpuContextSupportStatus::is_available(Self) -> Bool
+pub fn SkiaGpuContextSupportStatus::not_equal(Self, Self) -> Bool
+pub fn SkiaGpuContextSupportStatus::to_repr(Self) -> @debug.Repr
+
+pub(all) struct Surface {
+  descriptor : @moui_skia.SurfaceDescriptor
+  // private fields
+}
+pub fn Surface::canvas(Self) -> Canvas?
+pub fn Surface::copy_from(Self, Self) -> Bool
+pub fn Surface::descriptor(Self) -> @moui_skia.SurfaceDescriptor
+pub fn Surface::dimensions(Self) -> @moui_skia.ISize
+pub fn Surface::direct3d_gpu_context_headers_available() -> Bool
+pub fn Surface::direct3d_gpu_context_opt_in_enabled() -> Bool
+pub fn Surface::direct3d_gpu_context_runtime_available() -> Bool
+pub fn Surface::direct3d_present_and_acquire_next(Self, GpuContext, UInt64) -> Self?
+pub fn Surface::direct3d_resize_window(Self, GpuContext, UInt64, @moui_skia.SurfaceDescriptor) -> Self?
+pub fn Surface::direct3d_window_surface(GpuContext, UInt64, @moui_skia.SurfaceDescriptor) -> Self?
+pub fn Surface::egl_gpu_context_headers_available() -> Bool
+pub fn Surface::egl_gpu_context_opt_in_enabled() -> Bool
+pub fn Surface::egl_gpu_context_runtime_available() -> Bool
+pub fn Surface::egl_present_and_acquire_next(Self, GpuContext, UInt64) -> Self?
+pub fn Surface::egl_resize_window(Self, GpuContext, UInt64, width~ : Int32, height~ : Int32) -> Self?
+pub fn Surface::egl_window_surface(GpuContext, UInt64, @moui_skia.SurfaceDescriptor) -> Self?
+pub fn Surface::flush_and_submit(Self) -> Bool
+pub fn Surface::for_target(@moui_skia.SurfaceTargetDescriptor) -> Self?
+pub fn Surface::for_target_with_gpu_context(@moui_skia.SurfaceTargetDescriptor, GpuContext) -> Self?
+pub fn Surface::gpu_context_support_status(@moui_skia.GpuContextDescriptor) -> SkiaGpuContextSupportStatus
+pub fn Surface::gpu_n32_premul(GpuContext, @moui_skia.SurfaceDescriptor) -> Self?
+pub fn Surface::height(Self) -> Int32
+pub fn Surface::image_info(Self) -> @moui_skia.ImageInfo
+pub fn Surface::image_snapshot(Self) -> Image?
+pub fn Surface::image_snapshot_with_bounds(Self, @moui_skia.IRect) -> Image?
+pub fn Surface::metal_gpu_context_headers_available() -> Bool
+pub fn Surface::metal_gpu_context_opt_in_enabled() -> Bool
+pub fn Surface::metal_gpu_context_runtime_available() -> Bool
+pub fn Surface::metal_present_and_acquire_next(Self, GpuContext, UInt64) -> Self?
+pub fn Surface::metal_window_surface(GpuContext, UInt64, @moui_skia.SurfaceDescriptor) -> Self?
+pub fn Surface::raster_n32_premul(@moui_skia.ISize) -> Self?
+pub fn Surface::read_pixels(Self, bounds? : @moui_skia.IRect) -> @moui_skia.Pixmap?
+pub fn Surface::render_frame(Self, @moui_skia.RenderFrameDescriptor, font? : Font?, frame_index? : Int32) -> SurfaceFrameReplayStats
+pub fn Surface::render_frame_with_resources(Self, @moui_skia.RenderFrameDescriptor, NativeReplayResources, font? : Font?, frame_index? : Int32) -> SurfaceFrameReplayStats
+pub fn Surface::target_support_status(@moui_skia.SurfaceTargetDescriptor) -> SurfaceTargetSupportStatus
+pub fn Surface::target_support_status_with_gpu_context(@moui_skia.SurfaceTargetDescriptor, GpuContext) -> SurfaceTargetSupportStatus
+pub fn Surface::vulkan_gpu_context_headers_available() -> Bool
+pub fn Surface::vulkan_gpu_context_opt_in_enabled() -> Bool
+pub fn Surface::vulkan_gpu_context_runtime_available() -> Bool
+pub fn Surface::vulkan_present_and_acquire_next(Self, GpuContext, UInt64) -> Self?
+pub fn Surface::vulkan_wayland_surface(GpuContext, UInt64, UInt64, @moui_skia.SurfaceDescriptor) -> Self?
+pub fn Surface::vulkan_window_surface(GpuContext, UInt64, @moui_skia.SurfaceDescriptor) -> Self?
+pub fn Surface::width(Self) -> Int32
+
+#derive(Eq, @debug.Debug)
+pub(all) struct SurfaceFrameReplayStats {
+  replay : CanvasReplayStats
+  validation_status : @moui_skia.RenderFrameValidationStatus
+  surface_matches : Bool
+  finalization : @moui_skia.RenderFrameFinalizationDescriptor
+  finalized : Bool
+}
+pub fn SurfaceFrameReplayStats::equal(Self, Self) -> Bool
+pub fn SurfaceFrameReplayStats::finalization_is_ready(Self) -> Bool
+pub fn SurfaceFrameReplayStats::finalization_resource_plan(Self) -> @moui_skia.RendererResourcePlan
+pub fn SurfaceFrameReplayStats::is_complete(Self) -> Bool
+pub fn SurfaceFrameReplayStats::not_equal(Self, Self) -> Bool
+pub fn SurfaceFrameReplayStats::status(Self) -> SurfaceFrameReplayStatus
+pub fn SurfaceFrameReplayStats::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub(all) enum SurfaceFrameReplayStatus {
+  SurfaceFrameReplayComplete
+  SurfaceFrameReplayValidationFailed(@moui_skia.RenderFrameValidationStatus)
+  SurfaceFrameReplaySurfaceMismatch
+  SurfaceFrameReplaySkippedCommands
+  SurfaceFrameReplayFinalizationFailed
+}
+pub fn SurfaceFrameReplayStatus::equal(Self, Self) -> Bool
+pub fn SurfaceFrameReplayStatus::is_complete(Self) -> Bool
+pub fn SurfaceFrameReplayStatus::not_equal(Self, Self) -> Bool
+pub fn SurfaceFrameReplayStatus::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub(all) enum SurfaceTargetSupportStatus {
+  SurfaceTargetSupported
+  SurfaceTargetEmpty
+  SurfaceTargetSkiaUnavailable
+  SurfaceTargetWindowUnsupported
+  SurfaceTargetGpuUnsupported
+  SurfaceTargetMissingGpuContext
+  SurfaceTargetGpuContextMismatch
+  SurfaceTargetGpuContextUnsupported
+}
+pub fn SurfaceTargetSupportStatus::equal(Self, Self) -> Bool
+pub fn SurfaceTargetSupportStatus::is_supported(Self) -> Bool
+pub fn SurfaceTargetSupportStatus::not_equal(Self, Self) -> Bool
+pub fn SurfaceTargetSupportStatus::to_repr(Self) -> @debug.Repr
+
+pub(all) struct Typeface {
+  // private fields
+}
+pub fn Typeface::default() -> Self?
+pub fn Typeface::family_name(Self) -> Bytes?
+pub fn Typeface::from_data(Bytes, index? : Int32) -> Self?
+pub fn Typeface::from_file(Bytes, index? : Int32) -> Self?
+pub fn Typeface::from_font_mgr_family(FontMgr, Bytes, weight? : Int32, width? : Int32, slant? : Int32) -> Self?
+pub fn Typeface::from_font_mgr_request(FontMgr, @moui_skia.FontFallbackRequest) -> Self?
+pub fn Typeface::from_name(Bytes, weight? : Int32, width? : Int32, slant? : Int32) -> Self?
+pub fn Typeface::from_name_style(Bytes, @moui_skia.FontStyleRequest) -> Self?
+pub fn Typeface::has_color_glyphs(Self) -> Bool
+pub fn Typeface::is_available(Self) -> Bool
+pub fn Typeface::is_bold(Self) -> Bool
+pub fn Typeface::is_fixed_pitch(Self) -> Bool
+pub fn Typeface::is_italic(Self) -> Bool
+pub fn Typeface::register_data(Bytes, Bytes, index? : Int32) -> Self?
+pub fn Typeface::with_variations(Self, Array[(Bytes, Float)]) -> Self?
+
+// Type aliases
+
+// Traits

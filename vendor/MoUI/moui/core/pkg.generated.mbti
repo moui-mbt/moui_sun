@@ -1,0 +1,3297 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "wzzc-dev/moui/core"
+
+import {
+  "moonbitlang/core/debug",
+  "moonbitlang/core/json",
+  "wzzc-dev/moui/core/unicode",
+}
+
+// Values
+pub fn active_text_selection(TextRange?) -> TextRange?
+
+pub fn animated_color(from~ : Color, to~ : Color, progress~ : Double, easing? : Easing, reduced_motion? : Bool) -> Color
+
+pub fn animated_point(from~ : Point, to~ : Point, progress~ : Double, easing? : Easing, reduced_motion? : Bool) -> Point
+
+pub fn animated_value(from~ : Double, to~ : Double, progress~ : Double, easing? : Easing, reduced_motion? : Bool) -> Double
+
+pub fn clamp_int(Int32, Int32, Int32) -> Int32
+
+pub fn composition_cursor_offset(TextControlStateContext, String) -> Int32
+
+pub fn composition_start_index(String, Int32, TextRange?) -> Int32
+
+pub fn default_text_commands() -> Array[ActionCommand]
+
+pub fn delete_grapheme_range(@unicode.TextGraphemeBoundaries, Int32, Int32, Int32) -> TextRange
+
+pub fn fallback_stabilize_grapheme_cluster_carets(String, Array[Double]) -> Array[Double]
+
+pub fn focus_scope_command_intent(KeyboardEvent) -> CommandIntent?
+
+pub fn hit_test(LayoutResult, Point) -> Bool
+
+pub fn is_copy_shortcut(KeyboardEvent) -> Bool
+
+pub fn is_cut_shortcut(KeyboardEvent) -> Bool
+
+pub fn is_paste_shortcut(KeyboardEvent) -> Bool
+
+pub fn is_redo_shortcut(KeyboardEvent) -> Bool
+
+pub fn is_select_all_shortcut(KeyboardEvent) -> Bool
+
+pub fn is_undo_shortcut(KeyboardEvent) -> Bool
+
+pub fn max_int(Int32, Int32) -> Int32
+
+pub fn min_int(Int32, Int32) -> Int32
+
+pub fn move_text_caret(String, Int32, TextRange?, TextCaretDirection, extend_selection~ : Bool) -> TextCaretMoveResult
+
+pub fn[Msg] noop_modifier() -> AnyModifier[Msg]
+
+pub fn normalize_grapheme_range(@unicode.TextGraphemeBoundaries, TextRange) -> TextRange
+
+pub fn optional_rect_union(Rect?, Rect?) -> Rect?
+
+pub fn replace_text_range(String, TextRange, String) -> String
+
+pub fn replace_text_range_edit(text~ : String, TextRange, String) -> (String, String, Int32)
+
+pub fn resolve_desktop_theme(ThemeSpec, ColorScheme, system_accent? : Color) -> Theme
+
+pub fn resolve_minimal_theme(ThemeSpec, ColorScheme) -> Theme
+
+pub fn resolve_theme(ThemeSpec, ColorScheme) -> Theme
+
+pub fn resolve_theme_with_accent(ThemeSpec, ColorScheme, Color?) -> Theme
+
+pub fn selected_text(String, TextRange?) -> String
+
+pub fn spring_progress(SpringSpec, Double) -> Double
+
+pub fn surrounding_delete_range(String, Int32, Int32, Int32) -> TextRange
+
+pub fn text_history_delta(String, String) -> (Int32, String, String)
+
+pub fn text_input_grapheme_selection(@unicode.TextGraphemeBoundaries, TextRange?) -> TextRange?
+
+pub fn text_next_grapheme_caret_boundary(String, Int32) -> Int32
+
+pub fn text_previous_grapheme_caret_boundary(String, Int32) -> Int32
+
+pub fn text_word_range_at(String, Int32) -> TextRange
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum AccessibilityContrast {
+  Standard
+  High
+}
+pub fn AccessibilityContrast::equal(Self, Self) -> Bool
+pub fn AccessibilityContrast::not_equal(Self, Self) -> Bool
+pub fn AccessibilityContrast::to_json(Self) -> @json.Json
+pub fn AccessibilityContrast::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct ActionCommand {
+  intent : CommandIntent
+  shortcut : KeyboardShortcut?
+  label : String
+  enabled : Bool
+  group : String
+  description : String
+  context_menu : Bool
+}
+pub fn ActionCommand::display_label(Self) -> String
+pub fn ActionCommand::equal(Self, Self) -> Bool
+pub fn ActionCommand::matches(Self, KeyboardEvent) -> Bool
+pub fn ActionCommand::new(intent~ : CommandIntent, label? : String, shortcut? : KeyboardShortcut?, enabled? : Bool, group? : String, description? : String, context_menu? : Bool) -> Self
+pub fn ActionCommand::not_equal(Self, Self) -> Bool
+pub fn ActionCommand::shortcut_label(Self) -> String
+pub fn ActionCommand::to_json(Self) -> @json.Json
+pub fn ActionCommand::to_repr(Self) -> @debug.Repr
+
+type ActionCommandMap
+pub fn ActionCommandMap::commands(Self) -> Array[ActionCommand]
+pub fn ActionCommandMap::dispatch_command(Self, ActionCommand) -> Bool
+pub fn ActionCommandMap::dispatch_intent(Self, CommandIntent) -> Bool
+pub fn ActionCommandMap::dispatch_shortcut(Self, KeyboardEvent) -> CommandIntent?
+pub fn ActionCommandMap::find_shortcut(Self, KeyboardEvent) -> ActionCommand?
+pub fn ActionCommandMap::new(bindings? : Array[CommandBinding]) -> Self
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct Alignment {
+  x : Double
+  y : Double
+}
+pub fn Alignment::bottom_leading() -> Self
+pub fn Alignment::bottom_trailing() -> Self
+pub fn Alignment::center() -> Self
+pub fn Alignment::equal(Self, Self) -> Bool
+pub fn Alignment::new(x~ : Double, y~ : Double) -> Self
+pub fn Alignment::not_equal(Self, Self) -> Bool
+pub fn Alignment::to_json(Self) -> @json.Json
+pub fn Alignment::to_repr(Self) -> @debug.Repr
+pub fn Alignment::top_leading() -> Self
+pub fn Alignment::top_trailing() -> Self
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct AlignmentGuideSet {
+  leading : Double
+  center : Double
+  trailing : Double
+  first_baseline : Double?
+}
+pub fn AlignmentGuideSet::equal(Self, Self) -> Bool
+pub fn AlignmentGuideSet::from_size(Size, first_baseline? : Double?, direction? : LayoutDirection) -> Self
+pub fn AlignmentGuideSet::not_equal(Self, Self) -> Bool
+pub fn AlignmentGuideSet::to_json(Self) -> @json.Json
+pub fn AlignmentGuideSet::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum AnimationStatus {
+  Idle
+  Running
+  Completed
+}
+pub fn AnimationStatus::equal(Self, Self) -> Bool
+pub fn AnimationStatus::not_equal(Self, Self) -> Bool
+pub fn AnimationStatus::to_json(Self) -> @json.Json
+pub fn AnimationStatus::to_repr(Self) -> @debug.Repr
+
+pub(all) struct AnyModifier[Msg] {
+  identity_kind : String
+  identity_key : Key?
+  declaration : ViewDeclaration
+  child_constraints : (Constraints) -> Constraints
+  child_environment : (Environment) -> Environment
+  child_style : (ViewStyle) -> ViewStyle
+  layout : (ViewLayoutContext) -> ViewLayoutResult
+  paint : (ViewPaintContext) -> ViewPaintPlan
+  event : (ViewEventContext) -> ViewEventResult[Msg]
+  capture_event : (ViewEventContext) -> ViewEventResult[Msg]
+  drag_declaration : DragDeclaration
+  drag : (ViewDragContext) -> ViewDragResult[Msg]
+  semantics : ViewSemanticsInfo
+  semantics_actions : Array[ViewSemanticsActionHandler[Msg]]
+  focusable : Bool
+  focus_trap : Bool
+  flex_weight : Double
+  pointer_cursor : CursorStyle
+}
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum AppEvent {
+  FrameTick(Frame)
+  Pointer(PointerEvent)
+  Keyboard(KeyboardEvent)
+  TextInput(TextInputEvent)
+  DragDrop(DragDropEvent)
+  PlatformView(String, PlatformViewEvent)
+  Resize(Size)
+  Redraw(RedrawReason)
+  Gesture(GestureEvent)
+  CloseRequested
+}
+pub fn AppEvent::equal(Self, Self) -> Bool
+pub fn AppEvent::not_equal(Self, Self) -> Bool
+pub fn AppEvent::to_json(Self) -> @json.Json
+pub fn AppEvent::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum Axis {
+  Horizontal
+  Vertical
+}
+pub fn Axis::equal(Self, Self) -> Bool
+pub fn Axis::not_equal(Self, Self) -> Bool
+pub fn Axis::to_json(Self) -> @json.Json
+pub fn Axis::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum BlendMode {
+  SourceOver
+  Multiply
+  Screen
+  Overlay
+  Darken
+  Lighten
+  Add
+  Difference
+  Exclusion
+  HardLight
+  SoftLight
+  ColorDodge
+  ColorBurn
+  Source
+}
+pub fn BlendMode::equal(Self, Self) -> Bool
+pub fn BlendMode::not_equal(Self, Self) -> Bool
+pub fn BlendMode::to_json(Self) -> @json.Json
+pub fn BlendMode::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct BorderStyle {
+  brush : Brush
+  width : Double
+}
+pub fn BorderStyle::equal(Self, Self) -> Bool
+pub fn BorderStyle::new(brush~ : Brush, width? : Double) -> Self
+pub fn BorderStyle::not_equal(Self, Self) -> Bool
+pub fn BorderStyle::to_json(Self) -> @json.Json
+pub fn BorderStyle::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum Brush {
+  Solid(Color)
+  LinearGradient(LinearGradientSpec)
+  RadialGradient(RadialGradientSpec)
+  StopsGradient(StopsGradientSpec)
+}
+pub fn Brush::conic(center~ : Point, stops~ : Array[GradientStop], angle_degrees? : Double, oklab? : Bool) -> Self
+pub fn Brush::equal(Self, Self) -> Bool
+pub fn Brush::fallback_color(Self) -> Color
+pub fn Brush::linear_gradient(start~ : Point, end~ : Point, start_color~ : Color, end_color~ : Color) -> Self
+pub fn Brush::linear_stops(start~ : Point, end~ : Point, stops~ : Array[GradientStop], oklab? : Bool) -> Self
+pub fn Brush::multiply_alpha(Self, Double) -> Self
+pub fn Brush::not_equal(Self, Self) -> Bool
+pub fn Brush::radial_gradient(center~ : Point, radius~ : Double, center_color~ : Color, edge_color~ : Color) -> Self
+pub fn Brush::radial_stops(center~ : Point, radius~ : Double, stops~ : Array[GradientStop], oklab? : Bool) -> Self
+pub fn Brush::solid(Color) -> Self
+pub fn Brush::to_json(Self) -> @json.Json
+pub fn Brush::to_repr(Self) -> @debug.Repr
+
+pub struct CancelToken {
+  // private fields
+}
+pub fn CancelToken::is_current(Self, TaskScope) -> Bool
+pub fn CancelToken::scope_generation(Self) -> UInt64
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ChildLayoutInfo {
+  size : Size
+  first_baseline : Double?
+  alignment_guides : AlignmentGuideSet
+  flex_weight : Double
+}
+pub fn ChildLayoutInfo::baseline_or_estimate(Self) -> Double
+pub fn ChildLayoutInfo::equal(Self, Self) -> Bool
+pub fn ChildLayoutInfo::new(size~ : Size, first_baseline? : Double?, flex_weight? : Double, direction? : LayoutDirection) -> Self
+pub fn ChildLayoutInfo::not_equal(Self, Self) -> Bool
+pub fn ChildLayoutInfo::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct Color {
+  r : Double
+  g : Double
+  b : Double
+  a : Double
+}
+pub fn Color::black() -> Self
+pub fn Color::blue() -> Self
+pub fn Color::darken(Self, Double) -> Self
+pub fn Color::equal(Self, Self) -> Bool
+pub fn Color::from_argb(UInt32) -> Self
+pub fn Color::gray() -> Self
+pub fn Color::lerp(Self, Self, Double) -> Self
+pub fn Color::lerp_oklab(Self, Self, Double) -> Self
+pub fn Color::lighten(Self, Double) -> Self
+pub fn Color::mix(Self, Self, Double) -> Self
+pub fn Color::multiply_alpha(Self, Double) -> Self
+pub fn Color::not_equal(Self, Self) -> Bool
+pub fn Color::rgba(r~ : Double, g~ : Double, b~ : Double, a? : Double) -> Self
+pub fn Color::to_json(Self) -> @json.Json
+pub fn Color::to_repr(Self) -> @debug.Repr
+pub fn Color::transparent() -> Self
+pub fn Color::white() -> Self
+pub fn Color::with_alpha(Self, Double) -> Self
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum ColorMode {
+  Light
+  Dark
+  System
+}
+pub fn ColorMode::equal(Self, Self) -> Bool
+pub fn ColorMode::not_equal(Self, Self) -> Bool
+pub fn ColorMode::to_json(Self) -> @json.Json
+pub fn ColorMode::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct ColorPalette {
+  foreground : Color
+  background : Color
+  surface : Color
+  surface_variant : Color
+  primary : Color
+  on_primary : Color
+  primary_container : Color
+  on_primary_container : Color
+  secondary : Color
+  on_secondary : Color
+  secondary_container : Color
+  on_secondary_container : Color
+  tertiary : Color
+  on_tertiary : Color
+  tertiary_container : Color
+  on_tertiary_container : Color
+  error : Color
+  on_error : Color
+  error_container : Color
+  on_error_container : Color
+  on_foreground : Color
+  on_surface : Color
+  on_surface_variant : Color
+  outline : Color
+  outline_variant : Color
+  muted : Color
+  success : Color
+  on_success : Color
+  warning : Color
+  on_warning : Color
+  info : Color
+  on_info : Color
+  danger : Color
+  on_danger : Color
+  focus : Color
+  scrim : Color
+}
+pub fn ColorPalette::dark() -> Self
+pub fn ColorPalette::desktop(ColorScheme) -> Self
+pub fn ColorPalette::equal(Self, Self) -> Bool
+pub fn ColorPalette::from_seed(primary~ : Color, ColorScheme, foreground? : Color, background? : Color, surface? : Color, surface_variant? : Color, outline? : Color, muted? : Color) -> Self
+pub fn ColorPalette::light() -> Self
+pub fn ColorPalette::not_equal(Self, Self) -> Bool
+pub fn ColorPalette::to_json(Self) -> @json.Json
+pub fn ColorPalette::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum ColorScheme {
+  Light
+  Dark
+}
+pub fn ColorScheme::equal(Self, Self) -> Bool
+pub fn ColorScheme::not_equal(Self, Self) -> Bool
+pub fn ColorScheme::to_json(Self) -> @json.Json
+pub fn ColorScheme::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct ColorTrack {
+  key : String
+  keyframes : Array[Keyframe[Color]]
+}
+pub fn ColorTrack::new(key~ : String, keyframes~ : Array[Keyframe[Color]]) -> Self
+pub fn ColorTrack::sample(Self, Double, reduced_motion? : Bool) -> Color?
+
+type CommandBinding
+pub fn CommandBinding::new(command~ : ActionCommand, handle~ : () -> Unit) -> Self
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum CommandIntent {
+  Activate
+  Submit
+  Cancel
+  Interrupt
+  Copy
+  Cut
+  Paste
+  Undo
+  Redo
+  SelectAll
+  OpenContextMenu
+}
+pub fn CommandIntent::display_label(Self) -> String
+pub fn CommandIntent::equal(Self, Self) -> Bool
+pub fn CommandIntent::not_equal(Self, Self) -> Bool
+pub fn CommandIntent::to_json(Self) -> @json.Json
+pub fn CommandIntent::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+type CompositionUpdate
+pub fn CompositionUpdate::cursor(Self) -> TextRange?
+pub fn CompositionUpdate::equal(Self, Self) -> Bool
+pub fn CompositionUpdate::new(text~ : String, cursor? : TextRange?) -> Self
+pub fn CompositionUpdate::not_equal(Self, Self) -> Bool
+pub fn CompositionUpdate::text(Self) -> String
+pub fn CompositionUpdate::to_json(Self) -> @json.Json
+pub fn CompositionUpdate::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct Constraints {
+  min : Size
+  max : Size
+}
+pub fn Constraints::constrain(Self, Size) -> Size
+pub fn Constraints::deflate(Self, Insets) -> Self
+pub fn Constraints::equal(Self, Self) -> Bool
+pub fn Constraints::is_tight(Self) -> Bool
+pub fn Constraints::loose(Size) -> Self
+pub fn Constraints::loosen(Self) -> Self
+pub fn Constraints::not_equal(Self, Self) -> Bool
+pub fn Constraints::tight(Size) -> Self
+pub fn Constraints::tighten(Self, width? : Double, height? : Double) -> Self
+pub fn Constraints::to_json(Self) -> @json.Json
+pub fn Constraints::to_repr(Self) -> @debug.Repr
+pub fn Constraints::unbounded() -> Self
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum ContentSizeCategory {
+  Small
+  Medium
+  Large
+  ExtraLarge
+  Accessibility
+}
+pub fn ContentSizeCategory::equal(Self, Self) -> Bool
+pub fn ContentSizeCategory::not_equal(Self, Self) -> Bool
+pub fn ContentSizeCategory::text_scale(Self) -> Double
+pub fn ContentSizeCategory::to_json(Self) -> @json.Json
+pub fn ContentSizeCategory::to_repr(Self) -> @debug.Repr
+
+pub struct ControlledValue[T, Msg] {
+  // private fields
+}
+pub fn[T, Msg] ControlledValue::changed(Self[T, Msg], T) -> Msg
+pub fn[T, Msg] ControlledValue::new(value~ : T, changed~ : (T) -> Msg) -> Self[T, Msg]
+pub fn[T, Msg] ControlledValue::value(Self[T, Msg]) -> T
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum CrossAxisAlignment {
+  CrossStart
+  CrossCenter
+  CrossEnd
+  CrossStretch
+}
+pub fn CrossAxisAlignment::equal(Self, Self) -> Bool
+pub fn CrossAxisAlignment::not_equal(Self, Self) -> Bool
+pub fn CrossAxisAlignment::to_json(Self) -> @json.Json
+pub fn CrossAxisAlignment::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub(all) enum CursorIcon {
+  CursorDefault
+  CursorContextMenu
+  CursorHelp
+  CursorProgress
+  CursorWait
+  CursorCell
+  CursorVerticalText
+  CursorAlias
+  CursorCopy
+  CursorNoDrop
+  CursorGrab
+  CursorGrabbing
+  CursorEResize
+  CursorNResize
+  CursorNeResize
+  CursorNwResize
+  CursorSResize
+  CursorSeResize
+  CursorSwResize
+  CursorWResize
+  CursorEwResize
+  CursorNsResize
+  CursorNeswResize
+  CursorNwseResize
+  CursorColResize
+  CursorRowResize
+  CursorAllScroll
+  CursorZoomIn
+  CursorZoomOut
+  CursorPointer
+  CursorText
+  CursorCrosshair
+  CursorMove
+  CursorNotAllowed
+}
+pub fn CursorIcon::equal(Self, Self) -> Bool
+pub fn CursorIcon::not_equal(Self, Self) -> Bool
+pub fn CursorIcon::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub(all) enum CursorStyle {
+  Inherit
+  Default
+  Icon(CursorIcon)
+}
+pub fn CursorStyle::equal(Self, Self) -> Bool
+pub fn CursorStyle::icon(Self) -> CursorIcon
+pub fn CursorStyle::is_inherit(Self) -> Bool
+pub fn CursorStyle::not_equal(Self, Self) -> Bool
+pub fn CursorStyle::to_repr(Self) -> @debug.Repr
+
+pub(all) struct CustomLayoutContext {
+  constraints : Constraints
+  children : Array[ChildLayoutInfo]
+  layout_direction : LayoutDirection
+  safe_area : Insets
+  viewport : Size?
+}
+
+pub(all) struct CustomPlacementContext {
+  frame : Rect
+  measured_size : Size
+  children : Array[ChildLayoutInfo]
+  layout_direction : LayoutDirection
+  safe_area : Insets
+  viewport : Size?
+}
+pub fn CustomPlacementContext::mirror_x(Self, x~ : Double, width~ : Double) -> Double
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum DamageRegion {
+  Empty
+  FullSurface(String)
+  Rects(Array[Rect])
+}
+pub fn DamageRegion::empty() -> Self
+pub fn DamageRegion::equal(Self, Self) -> Bool
+pub fn DamageRegion::from_rects(Array[Rect], Rect) -> Self
+pub fn DamageRegion::full(String) -> Self
+pub fn DamageRegion::full_reason(Self) -> String
+pub fn DamageRegion::kind(Self) -> String
+pub fn DamageRegion::not_equal(Self, Self) -> Bool
+pub fn DamageRegion::rect_count(Self) -> Int32
+pub fn DamageRegion::to_json(Self) -> @json.Json
+pub fn DamageRegion::to_repr(Self) -> @debug.Repr
+pub fn DamageRegion::union_with(Self, Self, surface~ : Rect) -> Self
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct DateValue {
+  year : Int32
+  month : Int32
+  day : Int32
+  hour : Int32
+  minute : Int32
+  second : Int32
+}
+pub fn DateValue::equal(Self, Self) -> Bool
+pub fn DateValue::format_date(Self) -> String
+pub fn DateValue::format_date_time(Self) -> String
+pub fn DateValue::format_time(Self) -> String
+pub fn DateValue::new(year~ : Int32, month~ : Int32, day~ : Int32, hour? : Int32, minute? : Int32, second? : Int32) -> Self
+pub fn DateValue::not_equal(Self, Self) -> Bool
+pub fn DateValue::to_json(Self) -> @json.Json
+pub fn DateValue::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub struct DeclarationChanges {
+  layout : Bool
+  paint : Bool
+  semantics : Bool
+  platform : Bool
+}
+pub fn DeclarationChanges::equal(Self, Self) -> Bool
+pub fn DeclarationChanges::is_clean(Self) -> Bool
+pub fn DeclarationChanges::layout(Self) -> Bool
+pub fn DeclarationChanges::not_equal(Self, Self) -> Bool
+pub fn DeclarationChanges::paint(Self) -> Bool
+pub fn DeclarationChanges::platform(Self) -> Bool
+pub fn DeclarationChanges::semantics(Self) -> Bool
+pub fn DeclarationChanges::to_repr(Self) -> @debug.Repr
+
+#derive(Eq)
+pub(all) enum DeclarationChannel {
+  Constant
+  Exact(DeclarationKey)
+  Uncacheable
+}
+pub fn DeclarationChannel::equal(Self, Self) -> Bool
+pub fn DeclarationChannel::not_equal(Self, Self) -> Bool
+
+#derive(Eq, Hash, @debug.Debug)
+pub struct DeclarationKey {
+  // private fields
+}
+pub fn DeclarationKey::array(Array[Self]) -> Self
+pub fn DeclarationKey::bool(Bool) -> Self
+pub fn DeclarationKey::bytes(Bytes) -> Self
+pub fn DeclarationKey::double(Double) -> Self
+pub fn DeclarationKey::equal(Self, Self) -> Bool
+pub fn DeclarationKey::hash(Self) -> Int32
+pub fn DeclarationKey::hash_combine(Self, Hasher) -> Unit
+pub fn DeclarationKey::int(Int32) -> Self
+pub fn DeclarationKey::int64(Int64) -> Self
+pub fn DeclarationKey::not_equal(Self, Self) -> Bool
+pub fn DeclarationKey::option(Self?) -> Self
+pub fn DeclarationKey::record(type_tag~ : String, fields~ : Array[(String, Self)]) -> Self
+pub fn DeclarationKey::string(String) -> Self
+pub fn DeclarationKey::to_repr(Self) -> @debug.Repr
+pub fn DeclarationKey::uint(UInt32) -> Self
+pub fn DeclarationKey::uint64(UInt64) -> Self
+
+pub(all) struct DragDeclaration {
+  source : DragSource?
+  target : DropTarget?
+}
+pub fn DragDeclaration::is_empty(Self) -> Bool
+pub fn DragDeclaration::new(source? : DragSource?, target? : DropTarget?) -> Self
+pub fn DragDeclaration::none() -> Self
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct DragDropEvent {
+  phase : DragDropPhase
+  paths : Array[String]
+  position : Point?
+}
+pub fn DragDropEvent::equal(Self, Self) -> Bool
+pub fn DragDropEvent::new(phase~ : DragDropPhase, paths? : Array[String], position? : Point?) -> Self
+pub fn DragDropEvent::not_equal(Self, Self) -> Bool
+pub fn DragDropEvent::to_json(Self) -> @json.Json
+pub fn DragDropEvent::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum DragDropPhase {
+  Entered
+  Moved
+  Dropped
+  Left
+}
+pub fn DragDropPhase::equal(Self, Self) -> Bool
+pub fn DragDropPhase::not_equal(Self, Self) -> Bool
+pub fn DragDropPhase::to_json(Self) -> @json.Json
+pub fn DragDropPhase::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub(all) struct DragEnd {
+  payload : DragPayload
+  position : Point
+  target_key : String?
+}
+pub fn DragEnd::new(payload~ : DragPayload, position~ : Point, target_key? : String?) -> Self
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct DragGestureEvent {
+  phase : DragGesturePhase
+  start : Point
+  position : Point
+  delta : Point
+  translation : Point
+}
+pub fn DragGestureEvent::equal(Self, Self) -> Bool
+pub fn DragGestureEvent::new(phase~ : DragGesturePhase, start~ : Point, position~ : Point, delta~ : Point, translation~ : Point) -> Self
+pub fn DragGestureEvent::not_equal(Self, Self) -> Bool
+pub fn DragGestureEvent::to_json(Self) -> @json.Json
+pub fn DragGestureEvent::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum DragGesturePhase {
+  Idle
+  Pending
+  Started
+  Changed
+  Ended
+  Cancelled
+}
+pub fn DragGesturePhase::equal(Self, Self) -> Bool
+pub fn DragGesturePhase::label(Self) -> String
+pub fn DragGesturePhase::not_equal(Self, Self) -> Bool
+pub fn DragGesturePhase::to_json(Self) -> @json.Json
+pub fn DragGesturePhase::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub(all) struct DragPayload {
+  key : String
+  text : String
+}
+pub fn DragPayload::new(key~ : String, text? : String) -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) enum DragPhase {
+  Started
+  Moved
+  Entered
+  Left
+  Dropped
+  Ended
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct DragSource {
+  payload : DragPayload
+  min_distance : Double
+}
+pub fn DragSource::new(payload~ : DragPayload, min_distance? : Double) -> Self
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum DrawCommand {
+  Clear(Color)
+  FillRect(Rect, Color)
+  StrokeRect(Rect, Color, Double)
+  FillRoundedRect(RoundedRect, Color)
+  StrokeRoundedRect(RoundedRect, Color, Double)
+  FillRoundedRectBrush(RoundedRect, Brush)
+  StrokeRoundedRectBrush(RoundedRect, Brush, Double)
+  DrawShadow(ShadowSpec)
+  DrawText(TextRun)
+  DrawImage(ImageRun)
+  PushClip(Rect)
+  PopClip
+  PushRoundedClip(RoundedRect)
+  PopRoundedClip
+  PushPathClip(PathSpec)
+  PopPathClip
+  PushTransform(Transform2D)
+  PopTransform
+  PushOpacity(Double)
+  PopOpacity
+  PushLayer(LayerSpec)
+  PopLayer
+  BeginRetainedLayer(RetainedLayerSpec)
+  EndRetainedLayer(String)
+  PushFilter(FilterEffect)
+  PopFilter
+  DrawPath(PathSpec)
+  DrawShaderEffect(ShaderEffectSpec)
+}
+pub fn DrawCommand::bounds(Self) -> Rect?
+pub fn DrawCommand::equal(Self, Self) -> Bool
+pub fn DrawCommand::not_equal(Self, Self) -> Bool
+pub fn DrawCommand::to_json(Self) -> @json.Json
+pub fn DrawCommand::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct DrawFrame {
+  commands : Array[DrawCommand]
+  platform_views : Array[PlatformViewPlacement]
+  overlay_bounds : Rect?
+  damage : DamageRegion
+  clear_color : Color
+  semantics : SemanticsFramePayload?
+}
+pub fn DrawFrame::equal(Self, Self) -> Bool
+pub fn DrawFrame::new(commands~ : Array[DrawCommand], platform_views? : Array[PlatformViewPlacement], overlay_bounds? : Rect?, damage~ : DamageRegion, clear_color? : Color, semantics? : SemanticsFramePayload?) -> Self
+pub fn DrawFrame::not_equal(Self, Self) -> Bool
+pub fn DrawFrame::to_json(Self) -> @json.Json
+pub fn DrawFrame::to_repr(Self) -> @debug.Repr
+
+pub(all) struct DropTarget {
+  key : String
+  accepts : (DragPayload) -> Bool
+}
+pub fn DropTarget::accepts(Self, DragPayload) -> Bool
+pub fn DropTarget::new(key~ : String, accepts? : (DragPayload) -> Bool) -> Self
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum Easing {
+  Linear
+  EaseIn
+  EaseOut
+  EaseInOut
+}
+pub fn Easing::equal(Self, Self) -> Bool
+pub fn Easing::not_equal(Self, Self) -> Bool
+pub fn Easing::sample(Self, Double) -> Double
+pub fn Easing::to_curve(Self) -> EasingCurve
+pub fn Easing::to_json(Self) -> @json.Json
+pub fn Easing::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum EasingCurve {
+  Linear
+  EaseIn
+  EaseOut
+  EaseInOut
+  CubicBezier(Point, Point)
+  Back(Double)
+}
+pub fn EasingCurve::back(overshoot? : Double) -> Self
+pub fn EasingCurve::cubic_bezier(x1? : Double, y1? : Double, x2? : Double, y2? : Double) -> Self
+pub fn EasingCurve::equal(Self, Self) -> Bool
+pub fn EasingCurve::from_easing(Easing) -> Self
+pub fn EasingCurve::not_equal(Self, Self) -> Bool
+pub fn EasingCurve::sample(Self, Double) -> Double
+pub fn EasingCurve::to_json(Self) -> @json.Json
+pub fn EasingCurve::to_repr(Self) -> @debug.Repr
+
+pub(all) enum Effect[Msg] {
+  NoEffect
+  Batch(Array[Effect[Msg]])
+  Send(Msg)
+  Dispatch(((Msg) -> Unit) -> Unit)
+  Run(EffectDescriptor, ((Msg) -> Unit) -> Unit)
+  Task(EffectDescriptor, ((Msg) -> Unit) -> (() -> Unit)?)
+}
+pub fn[Msg] Effect::batch(Array[Self[Msg]]) -> Self[Msg]
+pub fn[Msg] Effect::dispatch(((Msg) -> Unit) -> Unit) -> Self[Msg]
+pub fn[Msg, NextMsg] Effect::map(Self[Msg], (Msg) -> NextMsg) -> Self[NextMsg]
+pub fn[Msg] Effect::none() -> Self[Msg]
+pub fn[Msg] Effect::run(key~ : String, run~ : ((Msg) -> Unit) -> Unit, kind? : String, label? : String) -> Self[Msg]
+pub fn[Msg] Effect::runtime_visit(Self[Msg], (Msg) -> Unit, (((Msg) -> Unit) -> Unit) -> Unit, (EffectDescriptor, ((Msg) -> Unit) -> Unit) -> Unit, (EffectDescriptor, ((Msg) -> Unit) -> (() -> Unit)?) -> Unit) -> Unit
+pub fn[Msg] Effect::send(Msg) -> Self[Msg]
+pub fn[Msg] Effect::service_task(key~ : String, start~ : ((Msg) -> Unit) -> (() -> Unit)?, label? : String) -> Self[Msg]
+pub fn[Msg] Effect::task(key~ : String, start~ : ((Msg) -> Unit) -> (() -> Unit)?, kind? : String, label? : String) -> Self[Msg]
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+type EffectDescriptor
+pub fn EffectDescriptor::equal(Self, Self) -> Bool
+pub fn EffectDescriptor::key(Self) -> String
+pub fn EffectDescriptor::kind(Self) -> String
+pub fn EffectDescriptor::label(Self) -> String
+pub fn EffectDescriptor::not_equal(Self, Self) -> Bool
+pub fn EffectDescriptor::to_json(Self) -> @json.Json
+pub fn EffectDescriptor::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct Environment {
+  theme_spec : ThemeSpec
+  system_scheme : ColorScheme
+  system_accent : Color?
+  theme : Theme
+  scale_factor : Double
+  text_scale : Double
+  locale : String
+  layout_direction : LayoutDirection
+  accessibility_contrast : AccessibilityContrast
+  reduced_motion : Bool
+  content_size_category : ContentSizeCategory
+  enabled : Bool
+}
+pub fn Environment::color_scheme(Self) -> ColorScheme
+pub fn Environment::equal(Self, Self) -> Bool
+pub fn Environment::neutral() -> Self
+pub fn Environment::not_equal(Self, Self) -> Bool
+pub fn Environment::to_json(Self) -> @json.Json
+pub fn Environment::to_repr(Self) -> @debug.Repr
+pub fn Environment::with_accessibility_contrast(Self, AccessibilityContrast) -> Self
+pub fn Environment::with_content_size_category(Self, ContentSizeCategory) -> Self
+pub fn Environment::with_enabled(Self, Bool) -> Self
+pub fn Environment::with_layout_direction(Self, LayoutDirection) -> Self
+pub fn Environment::with_locale(Self, String) -> Self
+pub fn Environment::with_reduced_motion(Self, Bool) -> Self
+pub fn Environment::with_scale_factor(Self, Double) -> Self
+pub fn Environment::with_system_accent(Self, Color?) -> Self
+pub fn Environment::with_system_scheme(Self, ColorScheme) -> Self
+pub fn Environment::with_text_scale(Self, Double) -> Self
+pub fn Environment::with_theme(Self, Theme) -> Self
+pub fn Environment::with_theme_spec(Self, ThemeSpec) -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) enum EventPhase {
+  Capture
+  Target
+  Bubble
+}
+pub fn EventPhase::equal(Self, Self) -> Bool
+pub fn EventPhase::not_equal(Self, Self) -> Bool
+pub fn EventPhase::to_repr(Self) -> @debug.Repr
+
+type Feature[Model, Msg]
+pub fn[Model, Msg] Feature::new(init~ : () -> (Model, Effect[Msg]), update~ : (Model, Msg) -> (Model, Effect[Msg]), view~ : (Model) -> View[Msg], subscriptions? : (Model) -> Subscription[Msg]) -> Self[Model, Msg]
+pub fn[Model, Msg] Feature::new_with_environment(init~ : () -> (Model, Effect[Msg]), update~ : (Model, Msg) -> (Model, Effect[Msg]), view~ : (Model, ViewEnvironment) -> View[Msg], subscriptions? : (Model) -> Subscription[Msg]) -> Self[Model, Msg]
+pub fn[Model, Msg] Feature::runtime_commands(Self[Model, Msg], Model) -> Array[ProgramCommand[Msg]]
+pub fn[Model, Msg] Feature::runtime_init(Self[Model, Msg]) -> (Model, Effect[Msg])
+pub fn[Model, Msg] Feature::runtime_subscriptions(Self[Model, Msg], Model) -> Subscription[Msg]
+pub fn[Model, Msg] Feature::runtime_update(Self[Model, Msg], Model, Msg) -> (Model, Effect[Msg])
+pub fn[Model, Msg] Feature::runtime_view(Self[Model, Msg], Model, ViewEnvironment) -> View[Msg]
+pub fn[Model, Msg] Feature::runtime_view_cached(Self[Model, Msg], Model, ViewEnvironment, cache~ : ViewBuilderCache[Msg], builder_key~ : DeclarationKey) -> View[Msg]
+pub fn[Child, ChildMsg, Parent, ParentMsg] Feature::scope(Self[Child, ChildMsg], scope_id? : String, read~ : (Parent) -> Child, write~ : (Child, Parent) -> Parent, wrap~ : (ChildMsg) -> ParentMsg) -> ScopedFeature[Parent, Child, ChildMsg, ParentMsg]
+pub fn[Model, Msg] Feature::with_commands(Self[Model, Msg], commands~ : (Model) -> Array[ProgramCommand[Msg]]) -> Self[Model, Msg]
+pub fn[Model, Msg] Feature::with_view_key(Self[Model, Msg], view_key~ : (Model, ViewEnvironment) -> DeclarationKey) -> Self[Model, Msg]
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum FilterEffect {
+  Blur(Double)
+  Saturate(Double)
+  Brightness(Double)
+  Contrast(Double)
+  ColorMatrix(Array[Double])
+}
+pub fn FilterEffect::blur(Double) -> Self
+pub fn FilterEffect::equal(Self, Self) -> Bool
+pub fn FilterEffect::not_equal(Self, Self) -> Bool
+pub fn FilterEffect::to_json(Self) -> @json.Json
+pub fn FilterEffect::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct FocusRequest {
+  id : Int32
+  key : String
+}
+pub fn FocusRequest::equal(Self, Self) -> Bool
+pub fn FocusRequest::new(id~ : Int32, key~ : String) -> Self
+pub fn FocusRequest::not_equal(Self, Self) -> Bool
+pub fn FocusRequest::to_json(Self) -> @json.Json
+pub fn FocusRequest::to_repr(Self) -> @debug.Repr
+
+#derive(Eq)
+type FocusScope
+pub fn FocusScope::command_target(Self, CommandIntent) -> String?
+pub fn FocusScope::equal(Self, Self) -> Bool
+pub fn FocusScope::first_focusable(Self) -> String?
+pub fn FocusScope::focus_target_or_first(Self, String?) -> String?
+pub fn FocusScope::last_focusable(Self) -> String?
+pub fn FocusScope::new(items~ : Array[FocusScopeItem], current? : String?, wrap? : Bool, default_action? : String, dismiss_action? : String) -> Self
+pub fn FocusScope::next(Self) -> String?
+pub fn FocusScope::not_equal(Self, Self) -> Bool
+pub fn FocusScope::previous(Self) -> String?
+pub fn FocusScope::traverse(Self, FocusTraversalDirection) -> String?
+
+#derive(Eq)
+type FocusScopeItem
+pub fn FocusScopeItem::equal(Self, Self) -> Bool
+pub fn FocusScopeItem::new(id~ : String, enabled? : Bool, focusable? : Bool) -> Self
+pub fn FocusScopeItem::not_equal(Self, Self) -> Bool
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum FocusTraversalDirection {
+  Next
+  Previous
+}
+pub fn FocusTraversalDirection::equal(Self, Self) -> Bool
+pub fn FocusTraversalDirection::not_equal(Self, Self) -> Bool
+pub fn FocusTraversalDirection::to_json(Self) -> @json.Json
+pub fn FocusTraversalDirection::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum FontFamily {
+  Name(String)
+  SystemUi
+  UiSansSerif
+  UiSerif
+  UiMonospace
+  SansSerif
+  Serif
+  Monospace
+  Emoji
+  Math
+  FangSong
+}
+pub fn FontFamily::css_name(Self) -> String
+pub fn FontFamily::css_token(Self) -> String
+pub fn FontFamily::equal(Self, Self) -> Bool
+pub fn FontFamily::not_equal(Self, Self) -> Bool
+pub fn FontFamily::to_json(Self) -> @json.Json
+pub fn FontFamily::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct FontFamilyStack {
+  families : Array[FontFamily]
+}
+pub fn FontFamilyStack::css(Self) -> String
+pub fn FontFamilyStack::equal(Self, Self) -> Bool
+pub fn FontFamilyStack::monospace() -> Self
+pub fn FontFamilyStack::named(String) -> Self
+pub fn FontFamilyStack::new(Array[FontFamily]) -> Self
+pub fn FontFamilyStack::not_equal(Self, Self) -> Bool
+pub fn FontFamilyStack::sans_serif() -> Self
+pub fn FontFamilyStack::serif() -> Self
+pub fn FontFamilyStack::system_ui() -> Self
+pub fn FontFamilyStack::to_json(Self) -> @json.Json
+pub fn FontFamilyStack::to_repr(Self) -> @debug.Repr
+pub fn FontFamilyStack::with_fallback(Self, FontFamily) -> Self
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct FontFeature {
+  tag : String
+  value : Int32
+}
+pub fn FontFeature::equal(Self, Self) -> Bool
+pub fn FontFeature::new(tag~ : String, value? : Int32) -> Self
+pub fn FontFeature::not_equal(Self, Self) -> Bool
+pub fn FontFeature::to_json(Self) -> @json.Json
+pub fn FontFeature::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct FontSpec {
+  families : FontFamilyStack
+  size : Double
+  weight : Int32
+  style : FontStyle
+  variations : Array[FontVariation]
+  line_height : Double?
+  letter_spacing : Double?
+  features : Array[FontFeature]
+}
+pub fn FontSpec::css_family(Self) -> String
+pub fn FontSpec::css_style(Self) -> String
+pub fn FontSpec::equal(Self, Self) -> Bool
+pub fn FontSpec::new(families? : FontFamilyStack, size? : Double, weight? : Int32, style? : FontStyle, variations? : Array[FontVariation], line_height? : Double, letter_spacing? : Double, features? : Array[FontFeature]) -> Self
+pub fn FontSpec::not_equal(Self, Self) -> Bool
+pub fn FontSpec::to_json(Self) -> @json.Json
+pub fn FontSpec::to_repr(Self) -> @debug.Repr
+pub fn FontSpec::variation_value(Self, String) -> Double?
+pub fn FontSpec::with_feature(Self, tag~ : String, value? : Int32) -> Self
+pub fn FontSpec::with_letter_spacing(Self, Double?) -> Self
+pub fn FontSpec::with_line_height(Self, Double?) -> Self
+pub fn FontSpec::with_variation(Self, axis~ : String, value~ : Double) -> Self
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum FontStyle {
+  Normal
+  Italic
+}
+pub fn FontStyle::equal(Self, Self) -> Bool
+pub fn FontStyle::not_equal(Self, Self) -> Bool
+pub fn FontStyle::to_json(Self) -> @json.Json
+pub fn FontStyle::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub struct FontVariation {
+  axis : String
+  value : Double
+}
+pub fn FontVariation::axis(Self) -> String
+pub fn FontVariation::equal(Self, Self) -> Bool
+pub fn FontVariation::new(axis~ : String, value~ : Double) -> Self
+pub fn FontVariation::not_equal(Self, Self) -> Bool
+pub fn FontVariation::to_json(Self) -> @json.Json
+pub fn FontVariation::to_repr(Self) -> @debug.Repr
+pub fn FontVariation::value(Self) -> Double
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct Frame {
+  time_ms : Double
+  delta_ms : Double
+}
+pub fn Frame::equal(Self, Self) -> Bool
+pub fn Frame::new(time_ms~ : Double, delta_ms~ : Double) -> Self
+pub fn Frame::not_equal(Self, Self) -> Bool
+pub fn Frame::to_json(Self) -> @json.Json
+pub fn Frame::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct GestureEvent {
+  kind : GestureKind
+  phase : GesturePhase
+  scale_delta : Double
+  rotation_delta : Double
+  pan_delta : Point
+  pressure : Double
+  pressure_stage : Int32
+}
+pub fn GestureEvent::equal(Self, Self) -> Bool
+pub fn GestureEvent::new(kind~ : GestureKind, phase~ : GesturePhase, scale_delta? : Double, rotation_delta? : Double, pan_delta? : Point, pressure? : Double, pressure_stage? : Int32) -> Self
+pub fn GestureEvent::not_equal(Self, Self) -> Bool
+pub fn GestureEvent::to_json(Self) -> @json.Json
+pub fn GestureEvent::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum GestureKind {
+  Pinch
+  Rotate
+  Pan
+  DoubleTap
+  Pressure
+}
+pub fn GestureKind::equal(Self, Self) -> Bool
+pub fn GestureKind::not_equal(Self, Self) -> Bool
+pub fn GestureKind::to_json(Self) -> @json.Json
+pub fn GestureKind::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum GesturePhase {
+  Started
+  Moved
+  Ended
+}
+pub fn GesturePhase::equal(Self, Self) -> Bool
+pub fn GesturePhase::not_equal(Self, Self) -> Bool
+pub fn GesturePhase::to_json(Self) -> @json.Json
+pub fn GesturePhase::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum GradientAxis {
+  LinearAxis(Point, Point)
+  RadialAxis(Point, Double)
+  ConicAxis(Point, Double)
+}
+pub fn GradientAxis::equal(Self, Self) -> Bool
+pub fn GradientAxis::not_equal(Self, Self) -> Bool
+pub fn GradientAxis::to_json(Self) -> @json.Json
+pub fn GradientAxis::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct GradientStop {
+  color : Color
+  at : Double
+}
+pub fn GradientStop::equal(Self, Self) -> Bool
+pub fn GradientStop::new(color~ : Color, at~ : Double) -> Self
+pub fn GradientStop::not_equal(Self, Self) -> Bool
+pub fn GradientStop::to_json(Self) -> @json.Json
+pub fn GradientStop::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum ImageFit {
+  Contain
+  Cover
+  Stretch
+  ScaleDown
+  FitWidth
+  FitHeight
+}
+pub fn ImageFit::equal(Self, Self) -> Bool
+pub fn ImageFit::not_equal(Self, Self) -> Bool
+pub fn ImageFit::to_json(Self) -> @json.Json
+pub fn ImageFit::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct ImageRun {
+  source : String
+  frame : Rect
+  opacity : Double
+  fit : ImageFit
+  src_rect : Rect?
+}
+pub fn ImageRun::equal(Self, Self) -> Bool
+pub fn ImageRun::new(String, Rect, src_rect? : Rect?, opacity? : Double, fit? : ImageFit) -> Self
+pub fn ImageRun::not_equal(Self, Self) -> Bool
+pub fn ImageRun::to_json(Self) -> @json.Json
+pub fn ImageRun::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct Insets {
+  top : Double
+  right : Double
+  bottom : Double
+  left : Double
+}
+pub fn Insets::all(Double) -> Self
+pub fn Insets::equal(Self, Self) -> Bool
+pub fn Insets::mirrored(Self, LayoutDirection) -> Self
+pub fn Insets::not_equal(Self, Self) -> Bool
+pub fn Insets::symmetric(horizontal? : Double, vertical? : Double) -> Self
+pub fn Insets::to_json(Self) -> @json.Json
+pub fn Insets::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum InteractionState {
+  Normal
+  Hovered
+  Pressed
+  Focused
+  Disabled
+  Selected
+  Invalid
+}
+pub fn InteractionState::equal(Self, Self) -> Bool
+pub fn InteractionState::not_equal(Self, Self) -> Bool
+pub fn InteractionState::to_json(Self) -> @json.Json
+pub fn InteractionState::to_repr(Self) -> @debug.Repr
+
+#derive(Eq)
+type Key
+pub fn Key::equal(Self, Self) -> Bool
+pub fn Key::new(String) -> Self
+pub fn Key::not_equal(Self, Self) -> Bool
+pub fn Key::value(Self) -> String
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct KeyModifiers {
+  shift : Bool
+  control : Bool
+  alt : Bool
+  meta : Bool
+}
+pub fn KeyModifiers::equal(Self, Self) -> Bool
+pub fn KeyModifiers::new(shift? : Bool, control? : Bool, alt? : Bool, meta? : Bool) -> Self
+pub fn KeyModifiers::none() -> Self
+pub fn KeyModifiers::not_equal(Self, Self) -> Bool
+pub fn KeyModifiers::to_json(Self) -> @json.Json
+pub fn KeyModifiers::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct KeyboardEvent {
+  key : String
+  code : String
+  text : String?
+  pressed : Bool
+  repeat : Bool
+  modifiers : KeyModifiers
+}
+pub fn KeyboardEvent::equal(Self, Self) -> Bool
+pub fn KeyboardEvent::new(key~ : String, pressed? : Bool, text? : String?, repeat? : Bool, modifiers? : KeyModifiers, code? : String) -> Self
+pub fn KeyboardEvent::not_equal(Self, Self) -> Bool
+pub fn KeyboardEvent::to_json(Self) -> @json.Json
+pub fn KeyboardEvent::to_repr(Self) -> @debug.Repr
+
+pub(all) enum KeyboardPolicy {
+  Passthrough
+  TopMostDismissal
+  ShortcutScope
+}
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct KeyboardShortcut {
+  key : String
+  modifiers : KeyModifiers
+}
+pub fn KeyboardShortcut::display_label(Self) -> String
+pub fn KeyboardShortcut::equal(Self, Self) -> Bool
+pub fn KeyboardShortcut::matches(Self, KeyboardEvent) -> Bool
+pub fn KeyboardShortcut::new(key~ : String, modifiers? : KeyModifiers) -> Self
+pub fn KeyboardShortcut::not_equal(Self, Self) -> Bool
+pub fn KeyboardShortcut::to_json(Self) -> @json.Json
+pub fn KeyboardShortcut::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct Keyframe[T] {
+  offset : Double
+  value : T
+  easing : EasingCurve
+}
+pub fn[T] Keyframe::new(offset~ : Double, value~ : T, easing? : EasingCurve) -> Self[T]
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum LayerMask {
+  NoMask
+  RectMask(Rect)
+  RoundedMask(RoundedRect)
+}
+pub fn LayerMask::equal(Self, Self) -> Bool
+pub fn LayerMask::not_equal(Self, Self) -> Bool
+pub fn LayerMask::to_json(Self) -> @json.Json
+pub fn LayerMask::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct LayerSpec {
+  opacity : Double
+  blend_mode : BlendMode
+  mask : LayerMask
+  offscreen : Bool
+}
+pub fn LayerSpec::equal(Self, Self) -> Bool
+pub fn LayerSpec::new(opacity? : Double, blend_mode? : BlendMode, mask? : LayerMask, offscreen? : Bool) -> Self
+pub fn LayerSpec::not_equal(Self, Self) -> Bool
+pub fn LayerSpec::to_json(Self) -> @json.Json
+pub fn LayerSpec::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum LayoutDirection {
+  LeftToRight
+  RightToLeft
+}
+pub fn LayoutDirection::equal(Self, Self) -> Bool
+pub fn LayoutDirection::not_equal(Self, Self) -> Bool
+pub fn LayoutDirection::to_json(Self) -> @json.Json
+pub fn LayoutDirection::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct LayoutResult {
+  frame : Rect
+  children : Array[LayoutResult]
+}
+pub fn LayoutResult::equal(Self, Self) -> Bool
+pub fn LayoutResult::not_equal(Self, Self) -> Bool
+pub fn LayoutResult::to_json(Self) -> @json.Json
+pub fn LayoutResult::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct LayoutScale {
+  control_height : Double
+  control_padding_x : Double
+  row_height : Double
+  card_padding : Double
+  overlay_padding : Double
+  dialog_padding : Double
+}
+pub fn LayoutScale::default() -> Self
+pub fn LayoutScale::desktop() -> Self
+pub fn LayoutScale::equal(Self, Self) -> Bool
+pub fn LayoutScale::not_equal(Self, Self) -> Bool
+pub fn LayoutScale::to_json(Self) -> @json.Json
+pub fn LayoutScale::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct LinearGradientSpec {
+  start : Point
+  end : Point
+  start_color : Color
+  end_color : Color
+}
+pub fn LinearGradientSpec::equal(Self, Self) -> Bool
+pub fn LinearGradientSpec::new(start~ : Point, end~ : Point, start_color~ : Color, end_color~ : Color) -> Self
+pub fn LinearGradientSpec::not_equal(Self, Self) -> Bool
+pub fn LinearGradientSpec::to_json(Self) -> @json.Json
+pub fn LinearGradientSpec::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum MainAxisAlignment {
+  MainStart
+  MainCenter
+  MainEnd
+  SpaceBetween
+  SpaceAround
+  SpaceEvenly
+}
+pub fn MainAxisAlignment::equal(Self, Self) -> Bool
+pub fn MainAxisAlignment::not_equal(Self, Self) -> Bool
+pub fn MainAxisAlignment::to_json(Self) -> @json.Json
+pub fn MainAxisAlignment::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct MotionScale {
+  fast_ms : Double
+  normal_ms : Double
+  slow_ms : Double
+  easing : Easing
+}
+pub fn MotionScale::default() -> Self
+pub fn MotionScale::equal(Self, Self) -> Bool
+pub fn MotionScale::not_equal(Self, Self) -> Bool
+pub fn MotionScale::to_json(Self) -> @json.Json
+pub fn MotionScale::to_repr(Self) -> @debug.Repr
+
+pub(all) struct OverlayPlacementContext {
+  viewport : Rect
+  host_frame : Rect
+  child_sizes : Array[Size]
+  anchor_frames : Array[(String, Rect)]
+  state : ViewStateContext
+  layout_direction : LayoutDirection
+}
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct PathSpec {
+  verbs : Array[PathVerb]
+  fill : Brush?
+  stroke : Brush?
+  stroke_width : Double
+  stroke_cap : StrokeCap?
+  stroke_join : StrokeJoin?
+}
+pub fn PathSpec::bounds(Self) -> Rect?
+pub fn PathSpec::equal(Self, Self) -> Bool
+pub fn PathSpec::new(verbs~ : Array[PathVerb], fill? : Brush?, stroke? : Brush?, stroke_width? : Double, stroke_cap? : StrokeCap?, stroke_join? : StrokeJoin?) -> Self
+pub fn PathSpec::not_equal(Self, Self) -> Bool
+pub fn PathSpec::shape_bounds(Self) -> Rect?
+pub fn PathSpec::to_json(Self) -> @json.Json
+pub fn PathSpec::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum PathVerb {
+  MoveTo(Point)
+  LineTo(Point)
+  QuadTo(Point, Point)
+  CubicTo(Point, Point, Point)
+  Close
+}
+pub fn PathVerb::equal(Self, Self) -> Bool
+pub fn PathVerb::not_equal(Self, Self) -> Bool
+pub fn PathVerb::to_json(Self) -> @json.Json
+pub fn PathVerb::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct PinchGestureEvent {
+  phase : GesturePhase
+  scale_delta : Double
+  rotation_delta : Double
+  focus : Point
+}
+pub fn PinchGestureEvent::equal(Self, Self) -> Bool
+pub fn PinchGestureEvent::not_equal(Self, Self) -> Bool
+pub fn PinchGestureEvent::to_json(Self) -> @json.Json
+pub fn PinchGestureEvent::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum PlatformViewEvent {
+  Named(name~ : String, value~ : String, detail~ : String, flag~ : Bool)
+}
+pub fn PlatformViewEvent::equal(Self, Self) -> Bool
+pub fn PlatformViewEvent::not_equal(Self, Self) -> Bool
+pub fn PlatformViewEvent::to_json(Self) -> @json.Json
+pub fn PlatformViewEvent::to_repr(Self) -> @debug.Repr
+
+pub struct PlatformViewPixelSink {
+  // private fields
+}
+pub fn PlatformViewPixelSink::draw(Self, Bytes, Int32, Int32, Int32, Double, Double, Double, Double) -> Unit
+pub fn PlatformViewPixelSink::new(draw~ : (Bytes, Int32, Int32, Int32, Double, Double, Double, Double) -> Unit) -> Self
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct PlatformViewPlacement {
+  id : String
+  kind : String
+  frame : Rect
+  clip : Rect?
+  properties : Array[PlatformViewProperty]
+}
+pub fn PlatformViewPlacement::equal(Self, Self) -> Bool
+pub fn PlatformViewPlacement::new(id~ : String, kind~ : String, frame~ : Rect, clip? : Rect?, properties? : Array[PlatformViewProperty]) -> Self
+pub fn PlatformViewPlacement::not_equal(Self, Self) -> Bool
+pub fn PlatformViewPlacement::property(Self, String) -> String?
+pub fn PlatformViewPlacement::property_or(Self, String, String) -> String
+pub fn PlatformViewPlacement::to_json(Self) -> @json.Json
+pub fn PlatformViewPlacement::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct PlatformViewProperty {
+  key : String
+  value : String
+}
+pub fn PlatformViewProperty::equal(Self, Self) -> Bool
+pub fn PlatformViewProperty::new(key~ : String, value~ : String) -> Self
+pub fn PlatformViewProperty::not_equal(Self, Self) -> Bool
+pub fn PlatformViewProperty::to_json(Self) -> @json.Json
+pub fn PlatformViewProperty::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct Point {
+  x : Double
+  y : Double
+}
+pub fn Point::equal(Self, Self) -> Bool
+pub fn Point::new(x~ : Double, y~ : Double) -> Self
+pub fn Point::not_equal(Self, Self) -> Bool
+pub fn Point::to_json(Self) -> @json.Json
+pub fn Point::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct PointTrack {
+  key : String
+  keyframes : Array[Keyframe[Point]]
+}
+pub fn PointTrack::new(key~ : String, keyframes~ : Array[Keyframe[Point]]) -> Self
+pub fn PointTrack::sample(Self, Double, reduced_motion? : Bool) -> Point?
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct PointerEvent {
+  position : Point
+  phase : PointerPhase
+  button : Int32
+  wheel_delta : Point
+  modifiers : KeyModifiers
+  id : Int32
+  pressure : Double
+}
+pub fn PointerEvent::equal(Self, Self) -> Bool
+pub fn PointerEvent::new(position~ : Point, phase~ : PointerPhase, button? : Int32, wheel_delta? : Point, modifiers? : KeyModifiers, id? : Int32, pressure? : Double) -> Self
+pub fn PointerEvent::not_equal(Self, Self) -> Bool
+pub fn PointerEvent::to_json(Self) -> @json.Json
+pub fn PointerEvent::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum PointerPhase {
+  Move
+  Down
+  Up
+  Cancel
+  Exit
+}
+pub fn PointerPhase::equal(Self, Self) -> Bool
+pub fn PointerPhase::not_equal(Self, Self) -> Bool
+pub fn PointerPhase::to_json(Self) -> @json.Json
+pub fn PointerPhase::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum PressableState {
+  Normal
+  Hovered
+  Pressed
+}
+pub fn PressableState::equal(Self, Self) -> Bool
+pub fn PressableState::not_equal(Self, Self) -> Bool
+pub fn PressableState::to_interaction(Self) -> InteractionState
+pub fn PressableState::to_json(Self) -> @json.Json
+pub fn PressableState::to_repr(Self) -> @debug.Repr
+
+type Program[Model, Msg]
+pub fn[Model, Msg] Program::from_feature(feature~ : Feature[Model, Msg]) -> Self[Model, Msg]
+pub fn[Model, Msg] Program::new(init~ : () -> (Model, Effect[Msg]), update~ : (Model, Msg) -> (Model, Effect[Msg]), view~ : (Model) -> View[Msg], subscriptions? : (Model) -> Subscription[Msg]) -> Self[Model, Msg]
+pub fn[Model, Msg] Program::new_with_environment(init~ : () -> (Model, Effect[Msg]), update~ : (Model, Msg) -> (Model, Effect[Msg]), view~ : (Model, ViewEnvironment) -> View[Msg], subscriptions? : (Model) -> Subscription[Msg]) -> Self[Model, Msg]
+pub fn[Model, Msg] Program::runtime_commands(Self[Model, Msg], Model) -> Array[ProgramCommand[Msg]]
+pub fn[Model, Msg] Program::runtime_init(Self[Model, Msg]) -> (Model, Effect[Msg])
+pub fn[Model, Msg] Program::runtime_state_persistence(Self[Model, Msg]) -> ProgramStatePersistence[Model]?
+pub fn[Model, Msg] Program::runtime_subscriptions(Self[Model, Msg], Model) -> Subscription[Msg]
+pub fn[Model, Msg] Program::runtime_update(Self[Model, Msg], Model, Msg) -> (Model, Effect[Msg])
+pub fn[Model, Msg] Program::runtime_view(Self[Model, Msg], Model, ViewEnvironment) -> View[Msg]
+pub fn[Model, Msg] Program::simple(init~ : Model, update~ : (Model, Msg) -> Model, view~ : (Model) -> View[Msg], subscriptions? : (Model) -> Subscription[Msg]) -> Self[Model, Msg]
+pub fn[Model, Msg] Program::simple_with_environment(init~ : Model, update~ : (Model, Msg) -> Model, view~ : (Model, ViewEnvironment) -> View[Msg], subscriptions? : (Model) -> Subscription[Msg]) -> Self[Model, Msg]
+pub fn[Model, Msg] Program::with_commands(Self[Model, Msg], commands~ : (Model) -> Array[ProgramCommand[Msg]]) -> Self[Model, Msg]
+pub fn[Model, Msg] Program::with_state_persistence(Self[Model, Msg], save~ : (Model) -> String, load~ : (String) -> Model?) -> Self[Model, Msg]
+
+pub struct ProgramCommand[Msg] {
+  command : ActionCommand
+  message : Msg
+}
+pub fn[Msg] ProgramCommand::command(Self[Msg]) -> ActionCommand
+pub fn[Msg, NextMsg] ProgramCommand::map(Self[Msg], (Msg) -> NextMsg) -> Self[NextMsg]
+pub fn[Msg] ProgramCommand::message(Self[Msg]) -> Msg
+pub fn[Msg] ProgramCommand::new(command~ : ActionCommand, message~ : Msg) -> Self[Msg]
+
+pub struct ProgramStatePersistence[Model] {
+  // private fields
+}
+pub fn[Model] ProgramStatePersistence::load(Self[Model], String) -> Model?
+pub fn[Model] ProgramStatePersistence::new(save~ : (Model) -> String, load~ : (String) -> Model?) -> Self[Model]
+pub fn[Model] ProgramStatePersistence::save(Self[Model], Model) -> String
+
+pub struct ProgramStateTransport {
+  // private fields
+}
+pub fn ProgramStateTransport::new(read~ : () -> String?, write~ : (String) -> Unit) -> Self
+pub fn ProgramStateTransport::read(Self) -> String?
+pub fn ProgramStateTransport::write(Self, String) -> Unit
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct RadialGradientSpec {
+  center : Point
+  radius : Double
+  center_color : Color
+  edge_color : Color
+}
+pub fn RadialGradientSpec::equal(Self, Self) -> Bool
+pub fn RadialGradientSpec::new(center~ : Point, radius~ : Double, center_color~ : Color, edge_color~ : Color) -> Self
+pub fn RadialGradientSpec::not_equal(Self, Self) -> Bool
+pub fn RadialGradientSpec::to_json(Self) -> @json.Json
+pub fn RadialGradientSpec::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct RadiusScale {
+  sm : Double
+  md : Double
+  lg : Double
+  pill : Double
+}
+pub fn RadiusScale::default() -> Self
+pub fn RadiusScale::desktop() -> Self
+pub fn RadiusScale::equal(Self, Self) -> Bool
+pub fn RadiusScale::not_equal(Self, Self) -> Bool
+pub fn RadiusScale::to_json(Self) -> @json.Json
+pub fn RadiusScale::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct Rect {
+  origin : Point
+  size : Size
+}
+pub fn Rect::area(Self) -> Double
+pub fn Rect::clamp_to(Self, Self) -> Self?
+pub fn Rect::contains(Self, Point) -> Bool
+pub fn Rect::equal(Self, Self) -> Bool
+pub fn Rect::inflate(Self, Double) -> Self
+pub fn Rect::inset(Self, Insets) -> Self
+pub fn Rect::intersection(Self, Self) -> Self?
+pub fn Rect::is_empty(Self) -> Bool
+pub fn Rect::max_x(Self) -> Double
+pub fn Rect::max_y(Self) -> Double
+pub fn Rect::mirrored_x(Self, x~ : Double, width~ : Double, direction~ : LayoutDirection) -> Double
+pub fn Rect::new(x~ : Double, y~ : Double, width~ : Double, height~ : Double) -> Self
+pub fn Rect::not_equal(Self, Self) -> Bool
+pub fn Rect::offset(Self, dx? : Double, dy? : Double) -> Self
+pub fn Rect::to_json(Self) -> @json.Json
+pub fn Rect::to_repr(Self) -> @debug.Repr
+pub fn Rect::union(Self, Self) -> Self
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum RedrawReason {
+  Initial
+  Input
+  Resize
+  Explicit
+}
+pub fn RedrawReason::equal(Self, Self) -> Bool
+pub fn RedrawReason::not_equal(Self, Self) -> Bool
+pub fn RedrawReason::to_json(Self) -> @json.Json
+pub fn RedrawReason::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct RetainedLayerSpec {
+  key : String
+  frame : Rect
+  content_revision : Int32
+  scale_factor : Double
+}
+pub fn RetainedLayerSpec::equal(Self, Self) -> Bool
+pub fn RetainedLayerSpec::new(key~ : String, frame~ : Rect, content_revision~ : Int32, scale_factor? : Double) -> Self
+pub fn RetainedLayerSpec::not_equal(Self, Self) -> Bool
+pub fn RetainedLayerSpec::to_json(Self) -> @json.Json
+pub fn RetainedLayerSpec::to_repr(Self) -> @debug.Repr
+
+pub(all) struct RgbaBuffer {
+  width : Int32
+  height : Int32
+  pixels : FixedArray[Byte]
+}
+pub fn RgbaBuffer::copy(Self) -> Self
+pub fn RgbaBuffer::fill(Self, Color) -> Unit
+pub fn RgbaBuffer::from_rgba(width~ : Int32, height~ : Int32, pixels~ : FixedArray[Byte]) -> Self?
+pub fn RgbaBuffer::get(Self, Int32, Int32) -> Color
+pub fn RgbaBuffer::is_empty(Self) -> Bool
+pub fn RgbaBuffer::new(width~ : Int32, height~ : Int32, fill? : Color) -> Self
+pub fn RgbaBuffer::row_bytes(Self) -> Int32
+pub fn RgbaBuffer::set(Self, Int32, Int32, Color) -> Unit
+pub fn RgbaBuffer::to_png_bytes(Self) -> Bytes
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct RoundedRect {
+  rect : Rect
+  radius : Double
+}
+pub fn RoundedRect::equal(Self, Self) -> Bool
+pub fn RoundedRect::new(rect~ : Rect, radius? : Double) -> Self
+pub fn RoundedRect::not_equal(Self, Self) -> Bool
+pub fn RoundedRect::to_json(Self) -> @json.Json
+pub fn RoundedRect::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct ScalarTrack {
+  key : String
+  keyframes : Array[Keyframe[Double]]
+}
+pub fn ScalarTrack::new(key~ : String, keyframes~ : Array[Keyframe[Double]]) -> Self
+pub fn ScalarTrack::sample(Self, Double, reduced_motion? : Bool) -> Double?
+
+pub struct ScopedFeature[Parent, Child, ChildMsg, ParentMsg] {
+  // private fields
+}
+pub fn[Parent, Child, ChildMsg, ParentMsg] ScopedFeature::commands(Self[Parent, Child, ChildMsg, ParentMsg], Parent) -> Array[ProgramCommand[ParentMsg]]
+pub fn[Parent, Child, ChildMsg, ParentMsg] ScopedFeature::init(Self[Parent, Child, ChildMsg, ParentMsg]) -> (Child, Effect[ParentMsg])
+pub fn[Parent, Child, ChildMsg, ParentMsg] ScopedFeature::subscriptions(Self[Parent, Child, ChildMsg, ParentMsg], Parent) -> Subscription[ParentMsg]
+pub fn[Parent, Child, ChildMsg, ParentMsg] ScopedFeature::update(Self[Parent, Child, ChildMsg, ParentMsg], Parent, ChildMsg) -> (Parent, Effect[ParentMsg])
+pub fn[Parent, Child, ChildMsg, ParentMsg] ScopedFeature::view(Self[Parent, Child, ChildMsg, ParentMsg], Parent, ViewEnvironment) -> View[ParentMsg]
+pub fn[Parent, Child, ChildMsg, ParentMsg] ScopedFeature::view_cached(Self[Parent, Child, ChildMsg, ParentMsg], Parent, ViewEnvironment, cache~ : ViewBuilderCache[ParentMsg], builder_key~ : DeclarationKey) -> View[ParentMsg]
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum ScrollAlignment {
+  Start
+  Center
+  End
+  Nearest
+}
+pub fn ScrollAlignment::equal(Self, Self) -> Bool
+pub fn ScrollAlignment::not_equal(Self, Self) -> Bool
+pub fn ScrollAlignment::to_json(Self) -> @json.Json
+pub fn ScrollAlignment::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct ScrollRequest {
+  id : Int32
+  offset : Point
+}
+pub fn ScrollRequest::equal(Self, Self) -> Bool
+pub fn ScrollRequest::new(id~ : Int32, offset~ : Point) -> Self
+pub fn ScrollRequest::not_equal(Self, Self) -> Bool
+pub fn ScrollRequest::to_json(Self) -> @json.Json
+pub fn ScrollRequest::to_repr(Self) -> @debug.Repr
+
+#derive(Compare, Eq, Hash, @debug.Debug)
+pub struct SemanticId {
+  // private fields
+}
+pub fn SemanticId::compare(Self, Self) -> Int32
+pub fn SemanticId::equal(Self, Self) -> Bool
+pub fn SemanticId::hash(Self) -> Int32
+pub fn SemanticId::hash_combine(Self, Hasher) -> Unit
+pub fn SemanticId::new(String) -> Self
+pub fn SemanticId::not_equal(Self, Self) -> Bool
+pub fn SemanticId::op_ge(Self, Self) -> Bool
+pub fn SemanticId::op_gt(Self, Self) -> Bool
+pub fn SemanticId::op_le(Self, Self) -> Bool
+pub fn SemanticId::op_lt(Self, Self) -> Bool
+pub fn SemanticId::parse(String) -> Self?
+pub fn SemanticId::to_json(Self) -> @json.Json
+pub fn SemanticId::to_repr(Self) -> @debug.Repr
+pub fn SemanticId::value(Self) -> String
+pub impl @json.ToJson for SemanticId
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum SemanticsAction {
+  Activate
+  Focus
+  SetText(String)
+  Submit
+  Scroll(SemanticsScrollDirection)
+  Select
+  Expand
+  Collapse
+  Dismiss
+  Increment
+  Decrement
+  SetNumericValue(Double)
+  SetSelection(TextRange)
+  ShowMenu
+}
+pub fn SemanticsAction::equal(Self, Self) -> Bool
+pub fn SemanticsAction::kind(Self) -> SemanticsActionKind
+pub fn SemanticsAction::not_equal(Self, Self) -> Bool
+pub fn SemanticsAction::to_json(Self) -> @json.Json
+pub fn SemanticsAction::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum SemanticsActionKind {
+  Activate
+  Focus
+  SetText
+  Submit
+  Scroll
+  Select
+  Expand
+  Collapse
+  Dismiss
+  Increment
+  Decrement
+  SetNumericValue
+  SetSelection
+  ShowMenu
+}
+pub fn SemanticsActionKind::equal(Self, Self) -> Bool
+pub fn SemanticsActionKind::not_equal(Self, Self) -> Bool
+pub fn SemanticsActionKind::to_json(Self) -> @json.Json
+pub fn SemanticsActionKind::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum SemanticsCheckedState {
+  Unchecked
+  Checked
+  Mixed
+}
+pub fn SemanticsCheckedState::equal(Self, Self) -> Bool
+pub fn SemanticsCheckedState::not_equal(Self, Self) -> Bool
+pub fn SemanticsCheckedState::to_json(Self) -> @json.Json
+pub fn SemanticsCheckedState::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct SemanticsCollectionInfo {
+  row_index : Int32?
+  row_count : Int32?
+  row_span : Int32?
+  column_index : Int32?
+  column_count : Int32?
+  column_span : Int32?
+  set_size : Int32?
+  set_position : Int32?
+}
+pub fn SemanticsCollectionInfo::equal(Self, Self) -> Bool
+pub fn SemanticsCollectionInfo::new(row_index? : Int32, row_count? : Int32, row_span? : Int32, column_index? : Int32, column_count? : Int32, column_span? : Int32, set_size? : Int32, set_position? : Int32) -> Self
+pub fn SemanticsCollectionInfo::not_equal(Self, Self) -> Bool
+pub fn SemanticsCollectionInfo::to_json(Self) -> @json.Json
+pub fn SemanticsCollectionInfo::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum SemanticsComposition {
+  Transparent
+  Boundary
+  MergeDescendants
+  Hidden
+}
+pub fn SemanticsComposition::equal(Self, Self) -> Bool
+pub fn SemanticsComposition::not_equal(Self, Self) -> Bool
+pub fn SemanticsComposition::to_json(Self) -> @json.Json
+pub fn SemanticsComposition::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub struct SemanticsFramePayload {
+  // private fields
+}
+pub fn SemanticsFramePayload::equal(Self, Self) -> Bool
+pub fn SemanticsFramePayload::focused(Self) -> SemanticsNodeId?
+pub fn SemanticsFramePayload::generation(Self) -> SemanticsGeneration
+pub fn SemanticsFramePayload::new(generation~ : SemanticsGeneration, nodes~ : Array[SemanticsNode], root? : SemanticsNodeId?, focused? : SemanticsNodeId?) -> Self
+pub fn SemanticsFramePayload::node_count(Self) -> Int32
+pub fn SemanticsFramePayload::nodes(Self) -> Array[SemanticsNode]
+pub fn SemanticsFramePayload::not_equal(Self, Self) -> Bool
+pub fn SemanticsFramePayload::root(Self) -> SemanticsNodeId?
+pub fn SemanticsFramePayload::to_json(Self) -> @json.Json
+pub fn SemanticsFramePayload::to_repr(Self) -> @debug.Repr
+
+#derive(Compare, Eq, Hash, @debug.Debug)
+pub struct SemanticsGeneration {
+  // private fields
+}
+pub fn SemanticsGeneration::compare(Self, Self) -> Int32
+pub fn SemanticsGeneration::equal(Self, Self) -> Bool
+pub fn SemanticsGeneration::hash(Self) -> Int32
+pub fn SemanticsGeneration::hash_combine(Self, Hasher) -> Unit
+pub fn SemanticsGeneration::new(UInt64) -> Self
+pub fn SemanticsGeneration::not_equal(Self, Self) -> Bool
+pub fn SemanticsGeneration::op_ge(Self, Self) -> Bool
+pub fn SemanticsGeneration::op_gt(Self, Self) -> Bool
+pub fn SemanticsGeneration::op_le(Self, Self) -> Bool
+pub fn SemanticsGeneration::op_lt(Self, Self) -> Bool
+pub fn SemanticsGeneration::to_json(Self) -> @json.Json
+pub fn SemanticsGeneration::to_repr(Self) -> @debug.Repr
+pub fn SemanticsGeneration::to_wire(Self) -> String
+pub fn SemanticsGeneration::value(Self) -> UInt64
+pub impl @json.ToJson for SemanticsGeneration
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum SemanticsLive {
+  Off
+  Polite
+  Assertive
+}
+pub fn SemanticsLive::equal(Self, Self) -> Bool
+pub fn SemanticsLive::not_equal(Self, Self) -> Bool
+pub fn SemanticsLive::to_json(Self) -> @json.Json
+pub fn SemanticsLive::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct SemanticsNode {
+  node_id : SemanticsNodeId
+  semantic_id : SemanticId?
+  role : SemanticsRole
+  level : Int32?
+  url : String
+  label : String
+  value : String
+  description : String
+  state : SemanticsState
+  numeric : SemanticsNumericValue?
+  text : SemanticsTextValue?
+  collection : SemanticsCollectionInfo?
+  relations : SemanticsRelations
+  live : SemanticsLive
+  live_atomic : Bool
+  actions : Array[SemanticsActionKind]
+  focus_order : Int32?
+  frame : Rect
+  children : Array[SemanticsNodeId]
+}
+pub fn SemanticsNode::equal(Self, Self) -> Bool
+pub fn SemanticsNode::not_equal(Self, Self) -> Bool
+pub fn SemanticsNode::to_json(Self) -> @json.Json
+pub fn SemanticsNode::to_repr(Self) -> @debug.Repr
+
+#derive(Compare, Eq, Hash, @debug.Debug)
+pub struct SemanticsNodeId {
+  // private fields
+}
+pub fn SemanticsNodeId::compare(Self, Self) -> Int32
+pub fn SemanticsNodeId::equal(Self, Self) -> Bool
+pub fn SemanticsNodeId::hash(Self) -> Int32
+pub fn SemanticsNodeId::hash_combine(Self, Hasher) -> Unit
+pub fn SemanticsNodeId::new(UInt64) -> Self
+pub fn SemanticsNodeId::not_equal(Self, Self) -> Bool
+pub fn SemanticsNodeId::op_ge(Self, Self) -> Bool
+pub fn SemanticsNodeId::op_gt(Self, Self) -> Bool
+pub fn SemanticsNodeId::op_le(Self, Self) -> Bool
+pub fn SemanticsNodeId::op_lt(Self, Self) -> Bool
+pub fn SemanticsNodeId::to_json(Self) -> @json.Json
+pub fn SemanticsNodeId::to_repr(Self) -> @debug.Repr
+pub fn SemanticsNodeId::to_wire(Self) -> String
+pub fn SemanticsNodeId::value(Self) -> UInt64
+pub impl @json.ToJson for SemanticsNodeId
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct SemanticsNumericValue {
+  current : Double?
+  min : Double?
+  max : Double?
+  step : Double?
+  value_text : String?
+}
+pub fn SemanticsNumericValue::equal(Self, Self) -> Bool
+pub fn SemanticsNumericValue::new(current? : Double, min? : Double, max? : Double, step? : Double, value_text? : String) -> Self
+pub fn SemanticsNumericValue::not_equal(Self, Self) -> Bool
+pub fn SemanticsNumericValue::to_json(Self) -> @json.Json
+pub fn SemanticsNumericValue::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct SemanticsPathSegment {
+  index : Int32
+  role : SemanticsRole?
+  label : String?
+  value : String?
+  semantic_id : SemanticId?
+}
+pub fn SemanticsPathSegment::equal(Self, Self) -> Bool
+pub fn SemanticsPathSegment::not_equal(Self, Self) -> Bool
+pub fn SemanticsPathSegment::to_json(Self) -> @json.Json
+pub fn SemanticsPathSegment::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum SemanticsRelationKind {
+  LabelledBy
+  DescribedBy
+  Controls
+  ErrorMessage
+  ActiveDescendant
+}
+pub fn SemanticsRelationKind::equal(Self, Self) -> Bool
+pub fn SemanticsRelationKind::not_equal(Self, Self) -> Bool
+pub fn SemanticsRelationKind::to_json(Self) -> @json.Json
+pub fn SemanticsRelationKind::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct SemanticsRelations {
+  labelled_by : Array[SemanticsNodeId]
+  described_by : Array[SemanticsNodeId]
+  controls : Array[SemanticsNodeId]
+  error_message : Array[SemanticsNodeId]
+  active_descendant : Array[SemanticsNodeId]
+}
+pub fn SemanticsRelations::empty() -> Self
+pub fn SemanticsRelations::equal(Self, Self) -> Bool
+pub fn SemanticsRelations::not_equal(Self, Self) -> Bool
+pub fn SemanticsRelations::to_json(Self) -> @json.Json
+pub fn SemanticsRelations::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct SemanticsRelationsDeclaration {
+  labelled_by : Array[SemanticId]
+  described_by : Array[SemanticId]
+  controls : Array[SemanticId]
+  error_message : Array[SemanticId]
+  active_descendant : Array[SemanticId]
+}
+pub fn SemanticsRelationsDeclaration::equal(Self, Self) -> Bool
+pub fn SemanticsRelationsDeclaration::new(labelled_by? : Array[SemanticId], described_by? : Array[SemanticId], controls? : Array[SemanticId], error_message? : Array[SemanticId], active_descendant? : Array[SemanticId]) -> Self
+pub fn SemanticsRelationsDeclaration::not_equal(Self, Self) -> Bool
+pub fn SemanticsRelationsDeclaration::to_json(Self) -> @json.Json
+pub fn SemanticsRelationsDeclaration::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum SemanticsRole {
+  None
+  Text
+  Link
+  Heading
+  Navigation
+  Main
+  Button
+  Checkbox
+  TextField
+  List
+  ListItem
+  Grid
+  ScrollView
+  Switch
+  Radio
+  Slider
+  Progress
+  Tab
+  Dialog
+  Tooltip
+  Menu
+  ButtonGroup
+  Form
+  FormField
+  Tree
+  TreeItem
+  Group
+  WebView
+  Image
+  Alert
+  Status
+  ComboBox
+  Option
+  Table
+  Row
+  Cell
+  Separator
+  TabList
+  Toolbar
+  MenuItem
+}
+pub fn SemanticsRole::equal(Self, Self) -> Bool
+pub fn SemanticsRole::not_equal(Self, Self) -> Bool
+pub fn SemanticsRole::to_json(Self) -> @json.Json
+pub fn SemanticsRole::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum SemanticsScrollDirection {
+  Forward
+  Backward
+  Up
+  Down
+  Left
+  Right
+}
+pub fn SemanticsScrollDirection::equal(Self, Self) -> Bool
+pub fn SemanticsScrollDirection::not_equal(Self, Self) -> Bool
+pub fn SemanticsScrollDirection::to_json(Self) -> @json.Json
+pub fn SemanticsScrollDirection::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct SemanticsState {
+  focused : Bool
+  disabled : Bool
+  selected : Bool
+  pressed : Bool
+  checked : SemanticsCheckedState?
+  expanded : Bool
+  invalid : Bool
+  required : Bool
+  read_only : Bool
+  busy : Bool
+  multiline : Bool
+  password : Bool
+  modal : Bool
+}
+pub fn SemanticsState::default() -> Self
+pub fn SemanticsState::equal(Self, Self) -> Bool
+pub fn SemanticsState::not_equal(Self, Self) -> Bool
+pub fn SemanticsState::to_json(Self) -> @json.Json
+pub fn SemanticsState::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum SemanticsTarget {
+  BySemanticId(SemanticId)
+  ByNodeId(SemanticsNodeId)
+  ByPath(Array[SemanticsPathSegment])
+}
+pub fn SemanticsTarget::equal(Self, Self) -> Bool
+pub fn SemanticsTarget::not_equal(Self, Self) -> Bool
+pub fn SemanticsTarget::to_json(Self) -> @json.Json
+pub fn SemanticsTarget::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct SemanticsTextValue {
+  selection : TextRange?
+  caret : Int32?
+  editable : Bool
+}
+pub fn SemanticsTextValue::equal(Self, Self) -> Bool
+pub fn SemanticsTextValue::new(selection? : TextRange, caret? : Int32, editable? : Bool) -> Self
+pub fn SemanticsTextValue::not_equal(Self, Self) -> Bool
+pub fn SemanticsTextValue::to_json(Self) -> @json.Json
+pub fn SemanticsTextValue::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct ShaderEffectSpec {
+  name : String
+  frame : Rect
+  uniforms : Array[Double]
+  fallback : Brush
+}
+pub fn ShaderEffectSpec::equal(Self, Self) -> Bool
+pub fn ShaderEffectSpec::new(name~ : String, frame~ : Rect, uniforms? : Array[Double], fallback? : Brush) -> Self
+pub fn ShaderEffectSpec::not_equal(Self, Self) -> Bool
+pub fn ShaderEffectSpec::to_json(Self) -> @json.Json
+pub fn ShaderEffectSpec::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct ShadowScale {
+  sm : ShadowStyle
+  md : ShadowStyle
+  lg : ShadowStyle
+}
+pub fn ShadowScale::default(scheme? : ColorScheme) -> Self
+pub fn ShadowScale::desktop(scheme? : ColorScheme) -> Self
+pub fn ShadowScale::equal(Self, Self) -> Bool
+pub fn ShadowScale::not_equal(Self, Self) -> Bool
+pub fn ShadowScale::to_json(Self) -> @json.Json
+pub fn ShadowScale::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct ShadowSpec {
+  rect : RoundedRect
+  color : Color
+  offset : Point
+  blur_radius : Double
+  spread : Double
+}
+pub fn ShadowSpec::equal(Self, Self) -> Bool
+pub fn ShadowSpec::new(rect~ : RoundedRect, color~ : Color, offset? : Point, blur_radius? : Double, spread? : Double) -> Self
+pub fn ShadowSpec::not_equal(Self, Self) -> Bool
+pub fn ShadowSpec::to_json(Self) -> @json.Json
+pub fn ShadowSpec::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct ShadowStyle {
+  color : Color
+  offset : Point
+  blur_radius : Double
+  spread : Double
+}
+pub fn ShadowStyle::equal(Self, Self) -> Bool
+pub fn ShadowStyle::new(color~ : Color, offset? : Point, blur_radius? : Double, spread? : Double) -> Self
+pub fn ShadowStyle::not_equal(Self, Self) -> Bool
+pub fn ShadowStyle::to_json(Self) -> @json.Json
+pub fn ShadowStyle::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct Size {
+  width : Double
+  height : Double
+}
+pub fn Size::clamp(Self, Constraints) -> Self
+pub fn Size::equal(Self, Self) -> Bool
+pub fn Size::inflate(Self, Insets) -> Self
+pub fn Size::new(width~ : Double, height~ : Double) -> Self
+pub fn Size::not_equal(Self, Self) -> Bool
+pub fn Size::to_json(Self) -> @json.Json
+pub fn Size::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct SpacingScale {
+  xs : Double
+  sm : Double
+  md : Double
+  lg : Double
+  xl : Double
+}
+pub fn SpacingScale::default() -> Self
+pub fn SpacingScale::equal(Self, Self) -> Bool
+pub fn SpacingScale::not_equal(Self, Self) -> Bool
+pub fn SpacingScale::to_json(Self) -> @json.Json
+pub fn SpacingScale::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct SpringSpec {
+  damping_ratio : Double
+  duration_ms : Double
+}
+pub fn SpringSpec::bouncy() -> Self
+pub fn SpringSpec::equal(Self, Self) -> Bool
+pub fn SpringSpec::gentle() -> Self
+pub fn SpringSpec::new(damping_ratio? : Double, duration_ms? : Double) -> Self
+pub fn SpringSpec::not_equal(Self, Self) -> Bool
+pub fn SpringSpec::snappy() -> Self
+pub fn SpringSpec::to_json(Self) -> @json.Json
+pub fn SpringSpec::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct SpringState {
+  // private fields
+}
+pub fn SpringState::advance(Self, target~ : Double, frame~ : Frame, spec~ : SpringSpec) -> Self
+pub fn SpringState::equal(Self, Self) -> Bool
+pub fn SpringState::new(value? : Double) -> Self
+pub fn SpringState::not_equal(Self, Self) -> Bool
+pub fn SpringState::settled(Self, target~ : Double) -> Bool
+pub fn SpringState::to_json(Self) -> @json.Json
+pub fn SpringState::to_repr(Self) -> @debug.Repr
+pub fn SpringState::value(Self) -> Double
+pub fn SpringState::velocity(Self) -> Double
+pub fn SpringState::with_velocity(value~ : Double, velocity~ : Double) -> Self
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct StopsGradientSpec {
+  axis : GradientAxis
+  stops : Array[GradientStop]
+  oklab : Bool
+}
+pub fn StopsGradientSpec::color_at(Self, Double) -> Color
+pub fn StopsGradientSpec::edge_colors(Self) -> (Color, Color)
+pub fn StopsGradientSpec::equal(Self, Self) -> Bool
+pub fn StopsGradientSpec::new(axis~ : GradientAxis, stops~ : Array[GradientStop], oklab? : Bool) -> Self
+pub fn StopsGradientSpec::not_equal(Self, Self) -> Bool
+pub fn StopsGradientSpec::srgb_stops(Self, resolution? : Int32) -> Array[GradientStop]
+pub fn StopsGradientSpec::to_json(Self) -> @json.Json
+pub fn StopsGradientSpec::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum StrokeCap {
+  Butt
+  Round
+  Square
+}
+pub fn StrokeCap::equal(Self, Self) -> Bool
+pub fn StrokeCap::not_equal(Self, Self) -> Bool
+pub fn StrokeCap::to_json(Self) -> @json.Json
+pub fn StrokeCap::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum StrokeJoin {
+  Miter
+  Round
+  Bevel
+}
+pub fn StrokeJoin::equal(Self, Self) -> Bool
+pub fn StrokeJoin::not_equal(Self, Self) -> Bool
+pub fn StrokeJoin::to_json(Self) -> @json.Json
+pub fn StrokeJoin::to_repr(Self) -> @debug.Repr
+
+pub struct Subscription[Msg] {
+  // private fields
+}
+pub fn[Msg] Subscription::animation_tick(key~ : String, start~ : ((Msg) -> Unit) -> (() -> Unit)?, label? : String) -> Self[Msg]
+pub fn[Msg] Subscription::batch(Array[Self[Msg]]) -> Self[Msg]
+pub fn[Msg] Subscription::descriptors(Self[Msg]) -> Array[SubscriptionDescriptor]
+pub fn[Msg] Subscription::host_event(key~ : String, start~ : ((Msg) -> Unit) -> (() -> Unit)?, label? : String) -> Self[Msg]
+pub fn[Msg] Subscription::listen(key~ : String, start~ : ((Msg) -> Unit) -> (() -> Unit)?, kind? : String, label? : String) -> Self[Msg]
+pub fn[Msg, NextMsg] Subscription::map(Self[Msg], (Msg) -> NextMsg) -> Self[NextMsg]
+pub fn[Msg] Subscription::none() -> Self[Msg]
+pub fn[Msg] Subscription::route_event(key~ : String, start~ : ((Msg) -> Unit) -> (() -> Unit)?, label? : String) -> Self[Msg]
+pub fn[Msg] Subscription::run(key~ : String, start~ : ((Msg) -> Unit) -> (() -> Unit)?, kind? : String, label? : String) -> Self[Msg]
+pub fn[Msg] Subscription::runtime_sources(Self[Msg]) -> Array[SubscriptionRuntimeSource[Msg]]
+pub fn[Msg] Subscription::runtime_visit(Self[Msg], (Int32) -> Unit, (Int32, Int32) -> Unit, (Int32, SubscriptionDescriptor) -> Unit) -> Unit
+pub fn[Msg] Subscription::timer(key~ : String, start~ : ((Msg) -> Unit) -> (() -> Unit)?, label? : String) -> Self[Msg]
+pub fn[Msg] Subscription::window_event(key~ : String, start~ : ((Msg) -> Unit) -> (() -> Unit)?, label? : String) -> Self[Msg]
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+type SubscriptionDescriptor
+pub fn SubscriptionDescriptor::equal(Self, Self) -> Bool
+pub fn SubscriptionDescriptor::key(Self) -> String
+pub fn SubscriptionDescriptor::kind(Self) -> String
+pub fn SubscriptionDescriptor::label(Self) -> String
+pub fn SubscriptionDescriptor::not_equal(Self, Self) -> Bool
+pub fn SubscriptionDescriptor::to_json(Self) -> @json.Json
+pub fn SubscriptionDescriptor::to_repr(Self) -> @debug.Repr
+
+pub struct SubscriptionRuntimeSource[Msg] {
+  // private fields
+}
+pub fn[Msg] SubscriptionRuntimeSource::descriptor(Self[Msg]) -> SubscriptionDescriptor
+pub fn[Msg] SubscriptionRuntimeSource::key(Self[Msg]) -> String
+pub fn[Msg] SubscriptionRuntimeSource::kind(Self[Msg]) -> String
+pub fn[Msg] SubscriptionRuntimeSource::label(Self[Msg]) -> String
+pub fn[Msg] SubscriptionRuntimeSource::start(Self[Msg], (Msg) -> Unit) -> (() -> Unit)?
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum SurfaceLevel {
+  Base
+  Raised
+  Overlay
+}
+pub fn SurfaceLevel::equal(Self, Self) -> Bool
+pub fn SurfaceLevel::not_equal(Self, Self) -> Bool
+pub fn SurfaceLevel::to_json(Self) -> @json.Json
+pub fn SurfaceLevel::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct SurfaceMetrics {
+  logical_size : Size
+  physical_size : Size
+  scale_factor : Double
+}
+pub fn SurfaceMetrics::equal(Self, Self) -> Bool
+pub fn SurfaceMetrics::from_logical(size~ : Size, scale_factor? : Double) -> Self
+pub fn SurfaceMetrics::logical_size(Self) -> Size
+pub fn SurfaceMetrics::new(logical_size~ : Size, physical_size~ : Size, scale_factor? : Double) -> Self
+pub fn SurfaceMetrics::not_equal(Self, Self) -> Bool
+pub fn SurfaceMetrics::physical_size(Self) -> Size
+pub fn SurfaceMetrics::scale_factor(Self) -> Double
+pub fn SurfaceMetrics::to_json(Self) -> @json.Json
+pub fn SurfaceMetrics::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct SurfaceScale {
+  base : Brush
+  raised : Brush
+  overlay : Brush
+}
+pub fn SurfaceScale::default(ColorPalette, ColorScheme) -> Self
+pub fn SurfaceScale::equal(Self, Self) -> Bool
+pub fn SurfaceScale::not_equal(Self, Self) -> Bool
+pub fn SurfaceScale::to_json(Self) -> @json.Json
+pub fn SurfaceScale::to_repr(Self) -> @debug.Repr
+
+pub struct TaskScope {
+  // private fields
+}
+pub fn TaskScope::cancel(Self) -> Unit
+pub fn TaskScope::generation(Self) -> UInt64
+pub fn TaskScope::is_cancelled(Self) -> Bool
+pub fn TaskScope::new() -> Self
+pub fn TaskScope::token(Self) -> CancelToken
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum TextAlign {
+  TextStart
+  TextCenter
+  TextEnd
+}
+pub fn TextAlign::equal(Self, Self) -> Bool
+pub fn TextAlign::not_equal(Self, Self) -> Bool
+pub fn TextAlign::to_json(Self) -> @json.Json
+pub fn TextAlign::to_repr(Self) -> @debug.Repr
+
+pub(all) enum TextCaretDirection {
+  MoveLeft
+  MoveRight
+  MoveStart
+  MoveEnd
+}
+
+pub(all) struct TextCaretMoveResult {
+  caret : Int32
+  selection : TextRange?
+}
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct TextCommandResult {
+  handled : Bool
+  changed : Bool
+  clipboard_text : String?
+}
+pub fn TextCommandResult::equal(Self, Self) -> Bool
+pub fn TextCommandResult::handled(changed? : Bool, clipboard_text? : String?) -> Self
+pub fn TextCommandResult::ignored() -> Self
+pub fn TextCommandResult::not_equal(Self, Self) -> Bool
+pub fn TextCommandResult::to_json(Self) -> @json.Json
+pub fn TextCommandResult::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct TextControlStateContext {
+  caret : Int32
+  selection : TextRange?
+  text_selection_anchor : Int32?
+  text_selection_origin : Point?
+  composition : String?
+  composition_cursor : TextRange?
+  undo_stack : Array[TextHistoryEntryContext]
+  redo_stack : Array[TextHistoryEntryContext]
+  goal_column : Double?
+  reveal : Rect?
+}
+pub fn TextControlStateContext::equal(Self, Self) -> Bool
+pub fn TextControlStateContext::not_equal(Self, Self) -> Bool
+pub fn TextControlStateContext::to_json(Self) -> @json.Json
+pub fn TextControlStateContext::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct TextHistoryEntryContext {
+  start : Int32
+  before : String
+  after : String
+  caret : Int32
+  selection : TextRange?
+}
+pub fn TextHistoryEntryContext::equal(Self, Self) -> Bool
+pub fn TextHistoryEntryContext::not_equal(Self, Self) -> Bool
+pub fn TextHistoryEntryContext::redo_text(Self, String) -> String
+pub fn TextHistoryEntryContext::to_json(Self) -> @json.Json
+pub fn TextHistoryEntryContext::to_repr(Self) -> @debug.Repr
+pub fn TextHistoryEntryContext::undo_text(Self, String) -> String
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum TextInputEvent {
+  InsertText(String)
+  ReplaceText(TextRange, String)
+  SetSelection(TextRange)
+  CompositionStart
+  CompositionUpdate(CompositionUpdate)
+  CompositionEnd(String)
+  DeleteRange(TextRange)
+  DeleteSurrounding(Int32, Int32)
+}
+pub fn TextInputEvent::equal(Self, Self) -> Bool
+pub fn TextInputEvent::not_equal(Self, Self) -> Bool
+pub fn TextInputEvent::to_json(Self) -> @json.Json
+pub fn TextInputEvent::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct TextInputState {
+  focused : Bool
+  text : String
+  caret : Int32
+  selection : TextRange?
+  composition : String?
+  composition_cursor : TextRange?
+  frame : Rect
+  caret_rect : Rect
+}
+pub fn TextInputState::equal(Self, Self) -> Bool
+pub fn TextInputState::none() -> Self
+pub fn TextInputState::not_equal(Self, Self) -> Bool
+pub fn TextInputState::to_json(Self) -> @json.Json
+pub fn TextInputState::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct TextLayoutInput {
+  text : String
+  font : FontSpec
+  max_width : Double?
+  direction : LayoutDirection
+}
+pub fn TextLayoutInput::equal(Self, Self) -> Bool
+pub fn TextLayoutInput::new(text~ : String, font~ : FontSpec, max_width? : Double, direction? : LayoutDirection) -> Self
+pub fn TextLayoutInput::not_equal(Self, Self) -> Bool
+pub fn TextLayoutInput::to_json(Self) -> @json.Json
+pub fn TextLayoutInput::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct TextLayoutResult {
+  size : Size
+  baseline : Double
+  caret_positions : Array[Double]
+}
+pub fn TextLayoutResult::equal(Self, Self) -> Bool
+pub fn TextLayoutResult::not_equal(Self, Self) -> Bool
+pub fn TextLayoutResult::to_json(Self) -> @json.Json
+pub fn TextLayoutResult::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct TextParagraphHitTestResult {
+  offset : Int32
+  line_index : Int32
+  caret_rect : Rect
+  is_inside : Bool
+}
+pub fn TextParagraphHitTestResult::equal(Self, Self) -> Bool
+pub fn TextParagraphHitTestResult::not_equal(Self, Self) -> Bool
+pub fn TextParagraphHitTestResult::to_json(Self) -> @json.Json
+pub fn TextParagraphHitTestResult::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct TextParagraphLayoutMetadata {
+  text_system_id : String
+  paragraph_layout_available : Bool
+  line_metrics_available : Bool
+  selection_rects_available : Bool
+  hit_test_available : Bool
+  native_paragraph_ready : Bool
+  bidi_visual_order_ready : Bool
+}
+pub fn TextParagraphLayoutMetadata::equal(Self, Self) -> Bool
+pub fn TextParagraphLayoutMetadata::not_equal(Self, Self) -> Bool
+pub fn TextParagraphLayoutMetadata::to_json(Self) -> @json.Json
+pub fn TextParagraphLayoutMetadata::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct TextParagraphLayoutResult {
+  text : String
+  size : Size
+  baseline : Double
+  lines : Array[TextParagraphLineMetrics]
+  caret_rects : Array[Rect]
+  visual_order : TextParagraphVisualOrderMetadata
+  metadata : TextParagraphLayoutMetadata
+}
+pub fn TextParagraphLayoutResult::caret_rect_at(Self, Int32) -> Rect
+pub fn TextParagraphLayoutResult::equal(Self, Self) -> Bool
+pub fn TextParagraphLayoutResult::hit_test(Self, Point) -> TextParagraphHitTestResult
+pub fn TextParagraphLayoutResult::line_count(Self) -> Int32
+pub fn TextParagraphLayoutResult::not_equal(Self, Self) -> Bool
+pub fn TextParagraphLayoutResult::selection_rects(Self, TextRange) -> Array[Rect]
+pub fn TextParagraphLayoutResult::to_json(Self) -> @json.Json
+pub fn TextParagraphLayoutResult::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct TextParagraphLineMetrics {
+  line_index : Int32
+  text_range : TextRange
+  origin : Point
+  size : Size
+  baseline : Double
+}
+pub fn TextParagraphLineMetrics::equal(Self, Self) -> Bool
+pub fn TextParagraphLineMetrics::not_equal(Self, Self) -> Bool
+pub fn TextParagraphLineMetrics::to_json(Self) -> @json.Json
+pub fn TextParagraphLineMetrics::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct TextParagraphVisualOrderMetadata {
+  logical_text : String
+  visual_text : String
+  logical_cluster_count : Int32
+  visual_cluster_count : Int32
+  segment_count : Int32
+  glyph_count : Int32
+  visual_order_differs : Bool
+  bidi_visual_order_ready : Bool
+}
+pub fn TextParagraphVisualOrderMetadata::equal(Self, Self) -> Bool
+pub fn TextParagraphVisualOrderMetadata::not_equal(Self, Self) -> Bool
+pub fn TextParagraphVisualOrderMetadata::to_json(Self) -> @json.Json
+pub fn TextParagraphVisualOrderMetadata::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct TextRange {
+  start : Int32
+  end : Int32
+}
+pub fn TextRange::collapsed(Int32) -> Self
+pub fn TextRange::equal(Self, Self) -> Bool
+pub fn TextRange::is_collapsed(Self) -> Bool
+pub fn TextRange::new(start~ : Int32, end~ : Int32) -> Self
+pub fn TextRange::normalized(Self) -> Self
+pub fn TextRange::not_equal(Self, Self) -> Bool
+pub fn TextRange::to_json(Self) -> @json.Json
+pub fn TextRange::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct TextRun {
+  text : String
+  frame : Rect
+  font : FontSpec
+  color : Color
+  align : TextAlign
+  stroke_color : Color?
+  stroke_width : Double
+}
+pub fn TextRun::equal(Self, Self) -> Bool
+pub fn TextRun::new(text~ : String, frame~ : Rect, font~ : FontSpec, color~ : Color, align? : TextAlign, stroke_color? : Color?, stroke_width? : Double) -> Self
+pub fn TextRun::not_equal(Self, Self) -> Bool
+pub fn TextRun::to_json(Self) -> @json.Json
+pub fn TextRun::to_repr(Self) -> @debug.Repr
+
+pub struct TextSystem {
+  id : String
+  measure : (TextLayoutInput) -> TextLayoutResult
+  paragraph_layout : (TextLayoutInput) -> TextParagraphLayoutResult
+  register_font_data : (FontFamily, Bytes) -> Unit
+}
+pub fn TextSystem::fallback() -> Self
+pub fn TextSystem::id(Self) -> String
+pub fn TextSystem::layout_paragraph(Self, TextLayoutInput) -> TextParagraphLayoutResult
+pub fn TextSystem::measure_text(Self, TextLayoutInput) -> TextLayoutResult
+pub fn TextSystem::new(id~ : String, measure~ : (TextLayoutInput) -> TextLayoutResult, paragraph_layout? : ((TextLayoutInput) -> TextParagraphLayoutResult)?, register_font_data? : (FontFamily, Bytes) -> Unit) -> Self
+pub fn TextSystem::register_font_data(Self, FontFamily, Bytes) -> Unit
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct Theme {
+  scheme : ColorScheme
+  palette : ColorPalette
+  spacing_scale : SpacingScale
+  radius_scale : RadiusScale
+  layout_scale : LayoutScale
+  typography : TypographyScale
+  shadow_scale : ShadowScale
+  motion : MotionScale
+  surfaces : SurfaceScale
+}
+pub fn Theme::equal(Self, Self) -> Bool
+pub fn Theme::neutral() -> Self
+pub fn Theme::not_equal(Self, Self) -> Bool
+pub fn Theme::surface_brush(Self, SurfaceLevel) -> Brush
+pub fn Theme::to_json(Self) -> @json.Json
+pub fn Theme::to_repr(Self) -> @debug.Repr
+pub fn Theme::with_layout_scale(Self, LayoutScale) -> Self
+pub fn Theme::with_motion(Self, MotionScale) -> Self
+pub fn Theme::with_palette(Self, ColorPalette) -> Self
+pub fn Theme::with_radius_scale(Self, RadiusScale) -> Self
+pub fn Theme::with_shadow_scale(Self, ShadowScale) -> Self
+pub fn Theme::with_spacing_scale(Self, SpacingScale) -> Self
+pub fn Theme::with_surfaces(Self, SurfaceScale) -> Self
+pub fn Theme::with_typography(Self, TypographyScale) -> Self
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum ThemeDensity {
+  Compact
+  Standard
+  Comfortable
+}
+pub fn ThemeDensity::equal(Self, Self) -> Bool
+pub fn ThemeDensity::label(Self) -> String
+pub fn ThemeDensity::multiplier(Self) -> Double
+pub fn ThemeDensity::not_equal(Self, Self) -> Bool
+pub fn ThemeDensity::to_json(Self) -> @json.Json
+pub fn ThemeDensity::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum ThemePreset {
+  Minimal
+  Desktop
+  Material
+  Fluent
+}
+pub fn ThemePreset::equal(Self, Self) -> Bool
+pub fn ThemePreset::not_equal(Self, Self) -> Bool
+pub fn ThemePreset::to_json(Self) -> @json.Json
+pub fn ThemePreset::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct ThemeSpec {
+  preset : ThemePreset
+  color_mode : ColorMode
+  density : ThemeDensity
+  contrast : AccessibilityContrast
+  seed : Color?
+  reduced_motion : Bool
+}
+pub fn ThemeSpec::default() -> Self
+pub fn ThemeSpec::desktop_dark() -> Self
+pub fn ThemeSpec::desktop_light() -> Self
+pub fn ThemeSpec::equal(Self, Self) -> Bool
+pub fn ThemeSpec::minimal_dark() -> Self
+pub fn ThemeSpec::minimal_light() -> Self
+pub fn ThemeSpec::not_equal(Self, Self) -> Bool
+pub fn ThemeSpec::resolve_scheme(Self, ColorScheme) -> ColorScheme
+pub fn ThemeSpec::to_json(Self) -> @json.Json
+pub fn ThemeSpec::to_repr(Self) -> @debug.Repr
+pub fn ThemeSpec::with_color_mode(Self, ColorMode) -> Self
+pub fn ThemeSpec::with_contrast(Self, AccessibilityContrast) -> Self
+pub fn ThemeSpec::with_density(Self, ThemeDensity) -> Self
+pub fn ThemeSpec::with_preset(Self, ThemePreset) -> Self
+pub fn ThemeSpec::with_reduced_motion(Self, Bool) -> Self
+pub fn ThemeSpec::with_seed(Self, Color?) -> Self
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum Timeline {
+  Clip(TimelineClip)
+  Sequence(Array[Timeline])
+  Parallel(Array[Timeline])
+  Stagger(Array[Timeline], Double)
+}
+pub fn Timeline::clip(duration_ms~ : Double, tracks~ : Array[Track]) -> Self
+pub fn Timeline::duration_ms(Self) -> Double
+pub fn Timeline::parallel(timelines~ : Array[Self]) -> Self
+pub fn Timeline::progress_at(Self, Double) -> Double
+pub fn Timeline::sample(Self, Double, reduced_motion? : Bool) -> TimelineSample
+pub fn Timeline::sample_elapsed(Self, Double, reduced_motion? : Bool) -> TimelineSample
+pub fn Timeline::sequence(timelines~ : Array[Self]) -> Self
+pub fn Timeline::stagger(timelines~ : Array[Self], stagger_ms? : Double) -> Self
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct TimelineClip {
+  duration_ms : Double
+  tracks : Array[Track]
+}
+pub fn TimelineClip::new(duration_ms~ : Double, tracks~ : Array[Track]) -> Self
+pub fn TimelineClip::sample(Self, Double, reduced_motion? : Bool) -> TimelineSample
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct TimelinePlayer {
+  // private fields
+}
+pub fn TimelinePlayer::advance(Self, frame~ : Frame) -> Unit
+pub fn TimelinePlayer::cancel(Self) -> Unit
+pub fn TimelinePlayer::elapsed_ms(Self) -> Double
+pub fn TimelinePlayer::is_active(Self) -> Bool
+pub fn TimelinePlayer::new(timeline~ : Timeline) -> Self
+pub fn TimelinePlayer::pause(Self) -> Unit
+pub fn TimelinePlayer::play(Self) -> Unit
+pub fn TimelinePlayer::progress(Self) -> Double
+pub fn TimelinePlayer::resume(Self) -> Unit
+pub fn TimelinePlayer::sample(Self, reduced_motion? : Bool) -> TimelineSample
+pub fn TimelinePlayer::seek(Self, progress~ : Double) -> Unit
+pub fn TimelinePlayer::status(Self) -> TimelineStatus
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct TimelineSample {
+  progress : Double
+  tracks : Array[TrackSample]
+}
+pub fn TimelineSample::color(Self, String) -> Color?
+pub fn TimelineSample::point(Self, String) -> Point?
+pub fn TimelineSample::scalar(Self, String) -> Double?
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum TimelineStatus {
+  Idle
+  Playing
+  Paused
+  Completed
+  Cancelled
+}
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum Track {
+  Scalar(ScalarTrack)
+  Point(PointTrack)
+  Color(ColorTrack)
+}
+pub fn Track::color(track~ : ColorTrack) -> Self
+pub fn Track::key(Self) -> String
+pub fn Track::point(track~ : PointTrack) -> Self
+pub fn Track::sample(Self, Double, reduced_motion? : Bool) -> TrackSample?
+pub fn Track::scalar(track~ : ScalarTrack) -> Self
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct TrackSample {
+  key : String
+  value : TrackValue
+}
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum TrackValue {
+  Scalar(Double)
+  Point(Point)
+  Color(Color)
+}
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct Transform2D {
+  a : Double
+  b : Double
+  c : Double
+  d : Double
+  tx : Double
+  ty : Double
+}
+pub fn Transform2D::equal(Self, Self) -> Bool
+pub fn Transform2D::identity() -> Self
+pub fn Transform2D::not_equal(Self, Self) -> Bool
+pub fn Transform2D::scale(sx~ : Double, sy~ : Double) -> Self
+pub fn Transform2D::to_json(Self) -> @json.Json
+pub fn Transform2D::to_repr(Self) -> @debug.Repr
+pub fn Transform2D::translation(dx~ : Double, dy~ : Double) -> Self
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub struct TransitionSample {
+  progress : Double
+  style : TransitionStyle
+  present : Bool
+}
+pub fn TransitionSample::equal(Self, Self) -> Bool
+pub fn TransitionSample::not_equal(Self, Self) -> Bool
+pub fn TransitionSample::to_json(Self) -> @json.Json
+pub fn TransitionSample::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub struct TransitionSpec {
+  from : TransitionStyle
+  to : TransitionStyle
+  duration_ms : Double
+  easing : Easing
+  spring : SpringSpec?
+}
+pub fn TransitionSpec::equal(Self, Self) -> Bool
+pub fn TransitionSpec::fade(from_opacity? : Double, to_opacity? : Double, duration_ms? : Double, easing? : Easing) -> Self
+pub fn TransitionSpec::new(from? : TransitionStyle, to? : TransitionStyle, duration_ms? : Double, easing? : Easing) -> Self
+pub fn TransitionSpec::not_equal(Self, Self) -> Bool
+pub fn TransitionSpec::presence(Self, present~ : Bool, progress~ : Double, reduced_motion? : Bool) -> TransitionSample
+pub fn TransitionSpec::presence_elapsed(Self, present~ : Bool, Double, reduced_motion? : Bool) -> TransitionSample
+pub fn TransitionSpec::sample(Self, Double, reduced_motion? : Bool) -> TransitionSample
+pub fn TransitionSpec::sample_elapsed(Self, Double, reduced_motion? : Bool) -> TransitionSample
+pub fn TransitionSpec::scale(from_scale? : Double, to_scale? : Double, duration_ms? : Double, easing? : Easing) -> Self
+pub fn TransitionSpec::slide(from_offset~ : Point, to_offset? : Point, duration_ms? : Double, easing? : Easing) -> Self
+pub fn TransitionSpec::to_json(Self) -> @json.Json
+pub fn TransitionSpec::to_repr(Self) -> @debug.Repr
+pub fn TransitionSpec::with_spring(Self, spring~ : SpringSpec) -> Self
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub struct TransitionStyle {
+  opacity : Double
+  offset : Point
+  scale : Point
+  foreground : Color?
+}
+pub fn TransitionStyle::equal(Self, Self) -> Bool
+pub fn TransitionStyle::identity() -> Self
+pub fn TransitionStyle::interpolate(Self, Self, progress~ : Double, easing? : Easing, reduced_motion? : Bool) -> Self
+pub fn TransitionStyle::new(opacity? : Double, offset? : Point, scale? : Point, foreground? : Color?) -> Self
+pub fn TransitionStyle::not_equal(Self, Self) -> Bool
+pub fn TransitionStyle::to_json(Self) -> @json.Json
+pub fn TransitionStyle::to_repr(Self) -> @debug.Repr
+pub fn TransitionStyle::with_foreground(Self, Color) -> Self
+pub fn TransitionStyle::with_offset(Self, dx? : Double, dy? : Double) -> Self
+pub fn TransitionStyle::with_opacity(Self, Double) -> Self
+pub fn TransitionStyle::with_scale(Self, sx? : Double, sy? : Double) -> Self
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct TypographyScale {
+  display : FontSpec
+  headline : FontSpec
+  title : FontSpec
+  subtitle : FontSpec
+  body : FontSpec
+  label : FontSpec
+  caption : FontSpec
+  overline : FontSpec
+  control : FontSpec
+}
+pub fn TypographyScale::default() -> Self
+pub fn TypographyScale::desktop() -> Self
+pub fn TypographyScale::equal(Self, Self) -> Bool
+pub fn TypographyScale::not_equal(Self, Self) -> Bool
+pub fn TypographyScale::to_json(Self) -> @json.Json
+pub fn TypographyScale::to_repr(Self) -> @debug.Repr
+
+pub struct View[Msg] {
+  // private fields
+}
+pub fn[Msg] View::accepts_focus(Self[Msg]) -> Bool
+pub fn[Msg] View::accessibility_label(Self[Msg], String) -> Self[Msg]
+pub fn[Msg] View::align(Self[Msg], alignment? : Alignment) -> Self[Msg]
+pub fn[Msg] View::aspect_ratio(Self[Msg], Double) -> Self[Msg]
+pub fn[Msg] View::background(Self[Msg], Color) -> Self[Msg]
+pub fn[Msg] View::background_brush(Self[Msg], Brush) -> Self[Msg]
+pub fn[Msg] View::border(Self[Msg], BorderStyle, radius? : Double) -> Self[Msg]
+pub fn[Msg] View::caption(Self[Msg]) -> Self[Msg]
+pub fn[Msg] View::capture_event(Self[Msg], ViewEventContext) -> ViewEventResult[Msg]
+pub fn[Msg] View::child_constraints(Self[Msg], Constraints) -> Constraints
+pub fn[Msg] View::child_environment(Self[Msg], Environment) -> Environment
+pub fn[Msg] View::child_style(Self[Msg], ViewStyle) -> ViewStyle
+pub fn[Msg] View::children(Self[Msg]) -> Array[Self[Msg]]
+pub fn[Msg] View::clip(Self[Msg]) -> Self[Msg]
+pub fn[Msg] View::corner_radius(Self[Msg], Double) -> Self[Msg]
+pub fn[Msg] View::cursor(Self[Msg], CursorStyle) -> Self[Msg]
+pub fn[Msg] View::declaration(Self[Msg]) -> ViewDeclaration
+pub fn[Msg] View::disabled(Self[Msg], disabled? : Bool) -> Self[Msg]
+pub fn[Msg] View::dispatch_drag(Self[Msg], ViewDragContext) -> ViewDragResult[Msg]
+pub fn[Msg] View::dispatch_semantics_action(Self[Msg], ViewSemanticsActionContext, SemanticsAction) -> ViewSemanticsActionResult[Msg]
+pub fn[Msg] View::drag_declaration(Self[Msg]) -> DragDeclaration
+pub fn[Msg] View::draggable(Self[Msg], payload~ : DragPayload, on_start? : ((DragPayload, Point) -> Msg)?, on_move? : ((DragPayload, Point) -> Msg)?, on_end? : ((DragEnd) -> Msg)?, min_distance? : Double) -> Self[Msg]
+pub fn[Msg] View::drop_target(Self[Msg], key~ : String, on_drop? : ((DragPayload, Point) -> Msg)?, on_enter? : ((DragPayload, Point) -> Msg)?, on_leave? : (() -> Msg)?, on_move? : ((DragPayload, Point) -> Msg)?, accepts? : ((DragPayload) -> Bool)?) -> Self[Msg]
+pub fn[Msg] View::environment(Self[Msg], Environment) -> Self[Msg]
+pub fn[Msg] View::event(Self[Msg], ViewEventContext) -> ViewEventResult[Msg]
+pub fn[Msg] View::expanded(Self[Msg], weight? : Double) -> Self[Msg]
+pub fn[Msg] View::flex_weight(Self[Msg]) -> Double
+pub fn[Msg] View::flexible(Self[Msg], weight? : Double) -> Self[Msg]
+pub fn[Msg] View::focus_trap(Self[Msg], enabled? : Bool) -> Self[Msg]
+pub fn[Msg] View::focusable(Self[Msg], focusable? : Bool) -> Self[Msg]
+pub fn[Msg] View::font(Self[Msg], FontSpec) -> Self[Msg]
+pub fn[Msg] View::foreground(Self[Msg], Color) -> Self[Msg]
+pub fn[Msg] View::frame(Self[Msg], width? : Double, height? : Double, min_width? : Double, min_height? : Double, max_width? : Double, max_height? : Double) -> Self[Msg]
+pub fn[Node : ViewNode, Msg] View::from_node(Node, children? : (Node) -> Array[Self[Msg]], event? : (Node, ViewEventContext) -> ViewEventResult[Msg], capture_event? : (Node, ViewEventContext) -> ViewEventResult[Msg], text_command? : (Node, ViewEventContext, CommandIntent, String?) -> ViewTextCommandResult[Msg], semantics_actions? : (Node) -> Array[ViewSemanticsActionHandler[Msg]], drag? : (Node, ViewDragContext) -> ViewDragResult[Msg]) -> Self[Msg]
+pub fn[Msg] View::hide_semantics(Self[Msg]) -> Self[Msg]
+pub fn[Msg] View::identity(Self[Msg]) -> ViewIdentity
+pub fn[Msg] View::key(Self[Msg], String) -> Self[Msg]
+pub fn[Msg] View::keyboard_policy(Self[Msg]) -> KeyboardPolicy
+pub fn[Msg] View::keyboard_shortcut(Self[Msg], KeyboardShortcut, stop_propagation? : Bool) -> Self[Msg]
+pub fn[Msg] View::layout(Self[Msg], ViewLayoutContext) -> ViewLayoutResult
+pub fn[Msg, NextMsg] View::map(Self[Msg], (Msg) -> NextMsg) -> Self[NextMsg]
+pub fn[Msg] View::merge_descendant_semantics(Self[Msg]) -> Self[Msg]
+pub fn[Msg] View::mono(Self[Msg]) -> Self[Msg]
+pub fn[Msg] View::offset(Self[Msg], dx? : Double, dy? : Double) -> Self[Msg]
+pub fn[Msg] View::on_capture(Self[Msg], (ViewEventContext) -> ViewEventResult[Msg]) -> Self[Msg]
+pub fn[Msg] View::on_context_menu_key(Self[Msg], (Point, Rect) -> Msg) -> Self[Msg]
+pub fn[Msg] View::on_double_tap(Self[Msg], Msg) -> Self[Msg]
+pub fn[Msg] View::on_drag(Self[Msg], (DragGestureEvent) -> Msg) -> Self[Msg]
+pub fn[Msg] View::on_drag_with_frame(Self[Msg], (DragGestureEvent, Rect) -> Msg) -> Self[Msg]
+pub fn[Msg] View::on_event(Self[Msg], (ViewEventContext) -> ViewEventResult[Msg]) -> Self[Msg]
+pub fn[Msg] View::on_file_drop(Self[Msg], (Array[String], Point) -> Msg) -> Self[Msg]
+pub fn[Msg] View::on_gesture(Self[Msg], (GestureEvent) -> Msg) -> Self[Msg]
+pub fn[Msg] View::on_hover(Self[Msg], (Bool) -> Msg) -> Self[Msg]
+pub fn[Msg] View::on_key(Self[Msg], (KeyboardEvent) -> Msg) -> Self[Msg]
+pub fn[Msg] View::on_keyboard_input(Self[Msg], key_handler~ : (KeyboardEvent) -> Msg, text_input_handler~ : (TextInputEvent) -> Msg) -> Self[Msg]
+pub fn[Msg] View::on_long_press(Self[Msg], Msg) -> Self[Msg]
+pub fn[Msg] View::on_pinch(Self[Msg], (PinchGestureEvent) -> Msg) -> Self[Msg]
+pub fn[Msg] View::on_pointer(Self[Msg], (PointerEvent, Rect) -> Msg) -> Self[Msg]
+pub fn[Msg] View::on_secondary_tap(Self[Msg], Msg) -> Self[Msg]
+pub fn[Msg] View::on_secondary_tap_with_frame(Self[Msg], (Point, Rect) -> Msg) -> Self[Msg]
+pub fn[Msg] View::on_tap(Self[Msg], Msg) -> Self[Msg]
+pub fn[Msg] View::on_tap_with_frame(Self[Msg], (Point, Rect) -> Msg) -> Self[Msg]
+pub fn[Msg] View::opacity(Self[Msg], Double) -> Self[Msg]
+pub fn[Msg] View::padding(Self[Msg], Double) -> Self[Msg]
+pub fn[Msg] View::paint(Self[Msg], ViewPaintContext) -> ViewPaintPlan
+pub fn[Msg] View::place_overlays(Self[Msg], OverlayPlacementContext) -> Array[(Int32, Rect)]?
+pub fn[Msg] View::platform_views(Self[Msg], ViewPlatformContext) -> Array[PlatformViewPlacement]
+pub fn[Msg] View::pointer_cursor(Self[Msg]) -> CursorStyle
+pub fn[Msg] View::presence(Self[Msg], present~ : Bool, spec? : TransitionSpec, progress? : Double, elapsed_ms? : Double, reduced_motion? : Bool) -> Self[Msg]
+pub fn[Msg] View::repaint_boundary(Self[Msg]) -> Self[Msg]
+pub fn[Msg] View::scale(Self[Msg], sx? : Double, sy? : Double) -> Self[Msg]
+pub fn[Msg] View::semantic_id(Self[Msg], String) -> Self[Msg]
+pub fn[Msg] View::semantics(Self[Msg]) -> ViewSemanticsInfo
+pub fn[Msg] View::semantics_action_kinds(Self[Msg]) -> Array[SemanticsActionKind]
+pub fn[Msg] View::semantics_boundary(Self[Msg]) -> Self[Msg]
+pub fn[Msg] View::semantics_checked(Self[Msg], checked? : SemanticsCheckedState) -> Self[Msg]
+pub fn[Msg] View::semantics_collection(Self[Msg], SemanticsCollectionInfo) -> Self[Msg]
+pub fn[Msg] View::semantics_composition(Self[Msg], SemanticsComposition) -> Self[Msg]
+pub fn[Msg] View::semantics_description(Self[Msg], String) -> Self[Msg]
+pub fn[Msg] View::semantics_expanded(Self[Msg], expanded? : Bool) -> Self[Msg]
+pub fn[Msg] View::semantics_invalid(Self[Msg], invalid? : Bool) -> Self[Msg]
+pub fn[Msg] View::semantics_level(Self[Msg], Int32) -> Self[Msg]
+pub fn[Msg] View::semantics_live(Self[Msg], SemanticsLive, live_atomic? : Bool) -> Self[Msg]
+pub fn[Msg] View::semantics_numeric(Self[Msg], SemanticsNumericValue) -> Self[Msg]
+pub fn[Msg] View::semantics_pressed(Self[Msg], pressed? : Bool) -> Self[Msg]
+pub fn[Msg] View::semantics_relations(Self[Msg], SemanticsRelationsDeclaration) -> Self[Msg]
+pub fn[Msg] View::semantics_required(Self[Msg], required? : Bool) -> Self[Msg]
+pub fn[Msg] View::semantics_role(Self[Msg], SemanticsRole) -> Self[Msg]
+pub fn[Msg] View::semantics_selected(Self[Msg], selected? : Bool) -> Self[Msg]
+pub fn[Msg] View::semantics_state(Self[Msg], read_only? : Bool, busy? : Bool, multiline? : Bool, password? : Bool, modal? : Bool) -> Self[Msg]
+pub fn[Msg] View::semantics_text_metadata(Self[Msg], SemanticsTextValue) -> Self[Msg]
+pub fn[Msg] View::semantics_url(Self[Msg], String) -> Self[Msg]
+pub fn[Msg] View::shadow(Self[Msg], ShadowStyle, radius? : Double) -> Self[Msg]
+pub fn[Msg] View::spring_offset(Self[Msg], dx? : Double, dy? : Double, spec? : SpringSpec, key? : String, reduced_motion? : Bool) -> Self[Msg]
+pub fn[Msg] View::spring_opacity(Self[Msg], target~ : Double, spec? : SpringSpec, key? : String, reduced_motion? : Bool) -> Self[Msg]
+pub fn[Msg] View::spring_scale(Self[Msg], sx? : Double, sy? : Double, spec? : SpringSpec, key? : String, reduced_motion? : Bool) -> Self[Msg]
+pub fn[Msg] View::text_command(Self[Msg], ViewEventContext, CommandIntent, paste_text? : String?) -> TextCommandResult
+pub fn[Msg] View::text_command_result(Self[Msg], ViewEventContext, CommandIntent, paste_text? : String?) -> ViewTextCommandResult[Msg]
+pub fn[Msg] View::text_input_state(Self[Msg], ViewPaintContext) -> TextInputState?
+pub fn[Msg] View::theme(Self[Msg], Theme) -> Self[Msg]
+pub fn[Msg] View::title(Self[Msg]) -> Self[Msg]
+pub fn[Msg] View::transition(Self[Msg], spec? : TransitionSpec, progress? : Double, elapsed_ms? : Double, reduced_motion? : Bool) -> Self[Msg]
+pub fn[Msg] View::traps_focus(Self[Msg]) -> Bool
+
+pub struct ViewBuilderCache[Msg] {
+  // private fields
+}
+pub fn[Msg] ViewBuilderCache::clear(Self[Msg]) -> Unit
+pub fn[Msg] ViewBuilderCache::new() -> Self[Msg]
+pub fn[Msg] ViewBuilderCache::remove(Self[Msg], DeclarationKey) -> Unit
+pub fn[Msg] ViewBuilderCache::stats(Self[Msg]) -> ViewBuilderCacheStats
+pub fn[Msg] ViewBuilderCache::view(Self[Msg], builder_key~ : DeclarationKey, content_key~ : DeclarationKey, build~ : () -> View[Msg]) -> View[Msg]
+
+#derive(Eq, @debug.Debug)
+pub struct ViewBuilderCacheStats {
+  // private fields
+}
+pub fn ViewBuilderCacheStats::build_count(Self) -> Int32
+pub fn ViewBuilderCacheStats::entry_count(Self) -> Int32
+pub fn ViewBuilderCacheStats::equal(Self, Self) -> Bool
+pub fn ViewBuilderCacheStats::hit_count(Self) -> Int32
+pub fn ViewBuilderCacheStats::miss_count(Self) -> Int32
+pub fn ViewBuilderCacheStats::not_equal(Self, Self) -> Bool
+pub fn ViewBuilderCacheStats::to_repr(Self) -> @debug.Repr
+
+#derive(Eq)
+pub struct ViewDeclaration {
+  layout : DeclarationChannel
+  paint : DeclarationChannel
+  semantics : DeclarationChannel
+  platform : DeclarationChannel
+}
+pub fn ViewDeclaration::changes_from(Self, Self) -> DeclarationChanges
+pub fn ViewDeclaration::channels(layout~ : DeclarationChannel, paint~ : DeclarationChannel, semantics~ : DeclarationChannel, platform~ : DeclarationChannel) -> Self
+pub fn ViewDeclaration::constant() -> Self
+pub fn ViewDeclaration::equal(Self, Self) -> Bool
+pub fn ViewDeclaration::layout(Self) -> DeclarationChannel
+pub fn ViewDeclaration::not_equal(Self, Self) -> Bool
+pub fn ViewDeclaration::paint(Self) -> DeclarationChannel
+pub fn ViewDeclaration::platform(Self) -> DeclarationChannel
+pub fn ViewDeclaration::semantics(Self) -> DeclarationChannel
+pub fn ViewDeclaration::uncacheable() -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) enum ViewDirtyHint {
+  ViewClean
+  ViewPaintDirty
+  ViewLayoutDirty
+  ViewBuildDirty
+}
+pub fn ViewDirtyHint::equal(Self, Self) -> Bool
+pub fn ViewDirtyHint::not_equal(Self, Self) -> Bool
+pub fn ViewDirtyHint::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ViewDragContext {
+  phase : DragPhase
+  payload : DragPayload
+  position : Point
+  frame : Rect
+  target_key : String?
+}
+pub fn ViewDragContext::new(phase~ : DragPhase, payload~ : DragPayload, position~ : Point, frame~ : Rect, target_key? : String?) -> Self
+
+pub(all) struct ViewDragResult[Msg] {
+  changed : Bool
+  messages : Array[Msg]
+}
+pub fn[Msg] ViewDragResult::message(Msg) -> Self[Msg]
+pub fn[Msg] ViewDragResult::none() -> Self[Msg]
+
+pub struct ViewEnvironment {
+  viewport_size : Size
+  environment : Environment
+}
+pub fn ViewEnvironment::environment(Self) -> Environment
+pub fn ViewEnvironment::new(viewport_size~ : Size, environment~ : Environment) -> Self
+pub fn ViewEnvironment::viewport_size(Self) -> Size
+
+pub(all) struct ViewEventContext {
+  frame : Rect
+  child_frames : Array[Rect]
+  event : AppEvent
+  phase : EventPhase
+  focused : Bool
+  state : ViewStateContext
+  text_control : TextControlStateContext
+  text_system : TextSystem
+  environment : Environment
+  style : ViewStyle
+  now_ms : Double
+}
+pub fn ViewEventContext::effective_theme(Self, pinned? : Theme?) -> Theme
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ViewEventResult[Msg] {
+  changed : Bool
+  activated : Bool
+  focused : Bool
+  captured : Bool
+  handled : Bool
+  stop_propagation : Bool
+  prevent_default : Bool
+  state : ViewStateContext?
+  text_control : TextControlStateContext?
+  dirty : ViewDirtyHint
+  messages : Array[Msg]
+}
+pub fn[Msg] ViewEventResult::consumed() -> Self[Msg]
+pub fn[Msg : Eq] ViewEventResult::equal(Self[Msg], Self[Msg]) -> Bool
+pub fn[Msg] ViewEventResult::ignored() -> Self[Msg]
+pub fn[Msg] ViewEventResult::message(Msg) -> Self[Msg]
+pub fn[Msg : Eq] ViewEventResult::not_equal(Self[Msg], Self[Msg]) -> Bool
+pub fn[Msg] ViewEventResult::observed(Msg) -> Self[Msg]
+pub fn[Msg] ViewEventResult::preventing_default() -> Self[Msg]
+pub fn[Msg] ViewEventResult::stopped() -> Self[Msg]
+pub fn[Msg : @debug.Debug] ViewEventResult::to_repr(Self[Msg]) -> @debug.Repr
+pub fn[Msg] ViewEventResult::with_handled(Self[Msg]) -> Self[Msg]
+pub fn[Msg] ViewEventResult::with_prevent_default(Self[Msg]) -> Self[Msg]
+pub fn[Msg] ViewEventResult::with_stop_propagation(Self[Msg]) -> Self[Msg]
+
+#derive(Eq)
+pub(all) struct ViewIdentity {
+  kind : String
+  key : Key?
+}
+pub fn ViewIdentity::equal(Self, Self) -> Bool
+pub fn ViewIdentity::new(kind~ : String, key? : String?) -> Self
+pub fn ViewIdentity::not_equal(Self, Self) -> Bool
+
+pub(all) struct ViewLayoutContext {
+  constraints : Constraints
+  child_sizes : Array[Size]
+  child_flex_weights : Array[Double]
+  state : ViewStateContext
+  text_system : TextSystem
+  environment : Environment
+  style : ViewStyle
+}
+pub fn ViewLayoutContext::effective_theme(Self, pinned? : Theme?) -> Theme
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct ViewLayoutResult {
+  size : Size
+  child_frames : Array[Rect]
+  child_transform : Transform2D
+  clips_children : Bool
+  child_frames_tight : Bool
+}
+pub fn ViewLayoutResult::equal(Self, Self) -> Bool
+pub fn ViewLayoutResult::new(size~ : Size, child_frames? : Array[Rect], child_transform? : Transform2D, clips_children? : Bool, child_frames_tight? : Bool) -> Self
+pub fn ViewLayoutResult::not_equal(Self, Self) -> Bool
+pub fn ViewLayoutResult::to_json(Self) -> @json.Json
+pub fn ViewLayoutResult::to_repr(Self) -> @debug.Repr
+
+pub struct ViewMemo[Msg] {
+  // private fields
+}
+pub fn[Msg] ViewMemo::new() -> Self[Msg]
+pub fn[Msg] ViewMemo::stats(Self[Msg]) -> ViewMemoStats
+pub fn[Msg] ViewMemo::view(Self[Msg], key~ : DeclarationKey, build~ : () -> View[Msg]) -> View[Msg]
+
+#derive(Eq, @debug.Debug)
+pub struct ViewMemoStats {
+  // private fields
+}
+pub fn ViewMemoStats::build_count(Self) -> Int32
+pub fn ViewMemoStats::equal(Self, Self) -> Bool
+pub fn ViewMemoStats::hit_count(Self) -> Int32
+pub fn ViewMemoStats::miss_count(Self) -> Int32
+pub fn ViewMemoStats::not_equal(Self, Self) -> Bool
+pub fn ViewMemoStats::to_repr(Self) -> @debug.Repr
+
+pub(all) struct ViewPaintContext {
+  frame : Rect
+  child_frames : Array[Rect]
+  focused : Bool
+  state : ViewStateContext
+  text_control : TextControlStateContext
+  environment : Environment
+  style : ViewStyle
+  text_system : TextSystem
+  now_ms : Double
+}
+pub fn ViewPaintContext::effective_theme(Self, pinned? : Theme?) -> Theme
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ViewPaintLayer {
+  frame : Rect
+  cache_key : String
+  content_revision : Int32
+  commands : Array[DrawCommand]
+  overlay_commands : Array[DrawCommand]
+}
+pub fn ViewPaintLayer::equal(Self, Self) -> Bool
+pub fn ViewPaintLayer::new(frame~ : Rect, cache_key~ : String, content_revision~ : Int32, commands? : Array[DrawCommand], overlay_commands? : Array[DrawCommand]) -> Self
+pub fn ViewPaintLayer::not_equal(Self, Self) -> Bool
+pub fn ViewPaintLayer::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ViewPaintPlan {
+  commands : Array[DrawCommand]
+  child_layers : Array[ViewPaintLayer]
+  post_commands : Array[DrawCommand]
+  overlay_commands : Array[DrawCommand]
+  repaint_boundary : Bool
+  animating : Bool
+}
+pub fn ViewPaintPlan::animating_commands(Array[DrawCommand]) -> Self
+pub fn ViewPaintPlan::commands(Array[DrawCommand]) -> Self
+pub fn ViewPaintPlan::empty() -> Self
+pub fn ViewPaintPlan::equal(Self, Self) -> Bool
+pub fn ViewPaintPlan::not_equal(Self, Self) -> Bool
+pub fn ViewPaintPlan::to_repr(Self) -> @debug.Repr
+
+pub(all) struct ViewPlatformContext {
+  frame : Rect
+  child_frames : Array[Rect]
+  environment : Environment
+  style : ViewStyle
+}
+
+pub(all) struct ViewSemanticsActionContext {
+  frame : Rect
+  child_frames : Array[Rect]
+  focused : Bool
+  state : ViewStateContext
+  text_control : TextControlStateContext
+  text_system : TextSystem
+  environment : Environment
+  style : ViewStyle
+}
+
+pub struct ViewSemanticsActionHandler[Msg] {
+  kind : SemanticsActionKind
+  handle : (ViewSemanticsActionContext, SemanticsAction) -> ViewSemanticsActionResult[Msg]
+}
+pub fn[Msg] ViewSemanticsActionHandler::activate((ViewSemanticsActionContext) -> ViewSemanticsActionResult[Msg]) -> Self[Msg]
+pub fn[Msg] ViewSemanticsActionHandler::collapse((ViewSemanticsActionContext) -> ViewSemanticsActionResult[Msg]) -> Self[Msg]
+pub fn[Msg] ViewSemanticsActionHandler::decrement((ViewSemanticsActionContext) -> ViewSemanticsActionResult[Msg]) -> Self[Msg]
+pub fn[Msg] ViewSemanticsActionHandler::dismiss((ViewSemanticsActionContext) -> ViewSemanticsActionResult[Msg]) -> Self[Msg]
+pub fn[Msg] ViewSemanticsActionHandler::expand((ViewSemanticsActionContext) -> ViewSemanticsActionResult[Msg]) -> Self[Msg]
+pub fn[Msg] ViewSemanticsActionHandler::increment((ViewSemanticsActionContext) -> ViewSemanticsActionResult[Msg]) -> Self[Msg]
+pub fn[Msg] ViewSemanticsActionHandler::kind(Self[Msg]) -> SemanticsActionKind
+pub fn[Msg] ViewSemanticsActionHandler::scroll((ViewSemanticsActionContext, SemanticsScrollDirection) -> ViewSemanticsActionResult[Msg]) -> Self[Msg]
+pub fn[Msg] ViewSemanticsActionHandler::select((ViewSemanticsActionContext) -> ViewSemanticsActionResult[Msg]) -> Self[Msg]
+pub fn[Msg] ViewSemanticsActionHandler::set_numeric_value((ViewSemanticsActionContext, Double) -> ViewSemanticsActionResult[Msg]) -> Self[Msg]
+pub fn[Msg] ViewSemanticsActionHandler::set_selection((ViewSemanticsActionContext, TextRange) -> ViewSemanticsActionResult[Msg]) -> Self[Msg]
+pub fn[Msg] ViewSemanticsActionHandler::set_text((ViewSemanticsActionContext, String) -> ViewSemanticsActionResult[Msg]) -> Self[Msg]
+pub fn[Msg] ViewSemanticsActionHandler::show_menu((ViewSemanticsActionContext) -> ViewSemanticsActionResult[Msg]) -> Self[Msg]
+pub fn[Msg] ViewSemanticsActionHandler::submit((ViewSemanticsActionContext) -> ViewSemanticsActionResult[Msg]) -> Self[Msg]
+
+pub(all) struct ViewSemanticsActionResult[Msg] {
+  accepted : Bool
+  state : ViewStateContext?
+  text_control : TextControlStateContext?
+  dirty : ViewDirtyHint
+  messages : Array[Msg]
+  deferred_commits : Array[() -> Unit]
+}
+pub fn[Msg] ViewSemanticsActionResult::accepted(state? : ViewStateContext?, text_control? : TextControlStateContext?, dirty? : ViewDirtyHint, messages? : Array[Msg], commit? : (() -> Unit)?) -> Self[Msg]
+pub fn[Msg] ViewSemanticsActionResult::message(Msg) -> Self[Msg]
+pub fn[Msg] ViewSemanticsActionResult::rejected() -> Self[Msg]
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct ViewSemanticsInfo {
+  composition : SemanticsComposition
+  semantic_id : SemanticId?
+  role : SemanticsRole?
+  level : Int32?
+  url : String?
+  label : String?
+  value : String?
+  description : String?
+  disabled : Bool?
+  selected : Bool?
+  pressed : Bool?
+  checked : SemanticsCheckedState?
+  expanded : Bool?
+  invalid : Bool?
+  required : Bool?
+  read_only : Bool?
+  busy : Bool?
+  multiline : Bool?
+  password : Bool?
+  modal : Bool?
+  numeric : SemanticsNumericValue?
+  text : SemanticsTextValue?
+  collection : SemanticsCollectionInfo?
+  relations : SemanticsRelationsDeclaration?
+  live : SemanticsLive?
+  live_atomic : Bool?
+}
+pub fn ViewSemanticsInfo::container(composition~ : SemanticsComposition, role? : SemanticsRole, label? : String, value? : String) -> Self
+pub fn ViewSemanticsInfo::equal(Self, Self) -> Bool
+pub fn ViewSemanticsInfo::hidden() -> Self
+pub fn ViewSemanticsInfo::leaf(role~ : SemanticsRole, label? : String, value? : String, selected? : Bool, checked? : SemanticsCheckedState, numeric? : SemanticsNumericValue) -> Self
+pub fn ViewSemanticsInfo::new(composition? : SemanticsComposition, semantic_id? : SemanticId, role? : SemanticsRole, level? : Int32, url? : String, label? : String, value? : String, description? : String, disabled? : Bool, selected? : Bool, pressed? : Bool, checked? : SemanticsCheckedState, expanded? : Bool, invalid? : Bool, required? : Bool, read_only? : Bool, busy? : Bool, multiline? : Bool, password? : Bool, modal? : Bool, numeric? : SemanticsNumericValue, text? : SemanticsTextValue, collection? : SemanticsCollectionInfo, relations? : SemanticsRelationsDeclaration, live? : SemanticsLive, live_atomic? : Bool) -> Self
+pub fn ViewSemanticsInfo::not_equal(Self, Self) -> Bool
+pub fn ViewSemanticsInfo::overlaying(Self, Self) -> Self
+pub fn ViewSemanticsInfo::text_field(label? : String, value? : String, multiline? : Bool, editable? : Bool) -> Self
+pub fn ViewSemanticsInfo::to_json(Self) -> @json.Json
+pub fn ViewSemanticsInfo::to_repr(Self) -> @debug.Repr
+pub fn ViewSemanticsInfo::transparent() -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ViewStateContext {
+  focused : Bool
+  hovered : Bool
+  pressed : Bool
+  selected : Bool
+  checked : Bool
+  expanded : Bool
+  disabled : Bool
+  slots : ViewStateSlots
+}
+pub fn ViewStateContext::equal(Self, Self) -> Bool
+pub fn ViewStateContext::not_equal(Self, Self) -> Bool
+pub fn[T : ViewStateValue] ViewStateContext::read_slot(Self, ViewStateSlot[T]) -> T
+pub fn ViewStateContext::to_repr(Self) -> @debug.Repr
+pub fn[T : ViewStateValue] ViewStateContext::with_slot(Self, ViewStateSlot[T], T) -> Self
+pub fn[T] ViewStateContext::without_slot(Self, ViewStateSlot[T]) -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ViewStateEntry {
+  key : Bytes
+  value : Bytes
+}
+pub fn ViewStateEntry::equal(Self, Self) -> Bool
+pub fn ViewStateEntry::not_equal(Self, Self) -> Bool
+pub fn ViewStateEntry::to_repr(Self) -> @debug.Repr
+
+pub struct ViewStateSlot[T] {
+  // private fields
+}
+pub fn[T : ViewStateValue] ViewStateSlot::new(key~ : DeclarationKey, initial~ : T) -> Self[T]
+
+#derive(Eq, @debug.Debug)
+pub struct ViewStateSlots {
+  // private fields
+}
+pub fn ViewStateSlots::empty() -> Self
+pub fn ViewStateSlots::entries(Self) -> Array[ViewStateEntry]
+pub fn ViewStateSlots::equal(Self, Self) -> Bool
+pub fn ViewStateSlots::from_entries(Array[ViewStateEntry]) -> Self
+pub fn ViewStateSlots::not_equal(Self, Self) -> Bool
+pub fn ViewStateSlots::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct ViewStyle {
+  font : FontSpec?
+  foreground : Color?
+  background : Brush?
+  corner_radius : Double?
+}
+pub fn ViewStyle::empty() -> Self
+pub fn ViewStyle::equal(Self, Self) -> Bool
+pub fn ViewStyle::from_theme(Theme) -> Self
+pub fn ViewStyle::merge(Self, Self) -> Self
+pub fn ViewStyle::not_equal(Self, Self) -> Bool
+pub fn ViewStyle::to_json(Self) -> @json.Json
+pub fn ViewStyle::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ViewTextCommandResult[Msg] {
+  result : TextCommandResult
+  text_control : TextControlStateContext?
+  messages : Array[Msg]
+}
+pub fn[Msg : Eq] ViewTextCommandResult::equal(Self[Msg], Self[Msg]) -> Bool
+pub fn[Msg] ViewTextCommandResult::ignored() -> Self[Msg]
+pub fn[Msg] ViewTextCommandResult::new(result~ : TextCommandResult, text_control? : TextControlStateContext?, messages? : Array[Msg]) -> Self[Msg]
+pub fn[Msg : Eq] ViewTextCommandResult::not_equal(Self[Msg], Self[Msg]) -> Bool
+pub fn[Msg : @debug.Debug] ViewTextCommandResult::to_repr(Self[Msg]) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct VisualStyle {
+  background : Brush?
+  foreground : Color?
+  border : BorderStyle?
+  shadow : ShadowStyle?
+  radius : Double?
+  opacity : Double?
+}
+pub fn VisualStyle::empty() -> Self
+pub fn VisualStyle::equal(Self, Self) -> Bool
+pub fn VisualStyle::not_equal(Self, Self) -> Bool
+pub fn VisualStyle::to_json(Self) -> @json.Json
+pub fn VisualStyle::to_repr(Self) -> @debug.Repr
+
+// Type aliases
+pub using @unicode {type TextGraphemeBoundaries}
+
+// Traits
+pub(open) trait ViewNode {
+  fn identity(Self) -> ViewIdentity
+  fn declaration(Self) -> ViewDeclaration = _
+  fn child_constraints(Self, Constraints) -> Constraints = _
+  fn child_environment(Self, Environment) -> Environment = _
+  fn child_style(Self, ViewStyle) -> ViewStyle = _
+  fn layout(Self, ViewLayoutContext) -> ViewLayoutResult
+  fn place_overlays(Self, OverlayPlacementContext) -> Array[(Int32, Rect)]? = _
+  fn paint(Self, ViewPaintContext) -> ViewPaintPlan = _
+  fn platform_views(Self, ViewPlatformContext) -> Array[PlatformViewPlacement] = _
+  fn text_input_state(Self, ViewPaintContext) -> TextInputState? = _
+  fn semantics(Self) -> ViewSemanticsInfo = _
+  fn drag_declaration(Self) -> DragDeclaration = _
+  fn focusable(Self) -> Bool = _
+  fn focus_trap(Self) -> Bool = _
+  fn keyboard_policy(Self) -> KeyboardPolicy = _
+  fn flex_weight(Self) -> Double = _
+  fn pointer_cursor(Self) -> CursorStyle = _
+}
+
+pub(open) trait ViewStateValue {
+  fn view_state_type_key() -> DeclarationKey
+  fn encode_view_state(Self) -> Bytes
+  fn decode_view_state(Self, Bytes) -> Self?
+}
+pub impl ViewStateValue for Bool
+pub impl ViewStateValue for Int32
+pub impl ViewStateValue for Double
+pub impl ViewStateValue for String
+pub impl ViewStateValue for Bytes

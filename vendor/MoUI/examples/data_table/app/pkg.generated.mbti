@@ -1,0 +1,113 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "examples/data_table/app"
+
+import {
+  "moonbitlang/core/debug",
+  "moonbitlang/core/json",
+  "wzzc-dev/moui/core",
+  "wzzc-dev/moui/views/data",
+}
+
+// Values
+pub fn program() -> @core.Program[DataTableModel, DataTableMsg]
+
+pub fn update(DataTableModel, DataTableMsg) -> DataTableModel
+
+pub fn view(DataTableModel) -> @core.View[DataTableMsg]
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct DataRecord {
+  id : Int32
+  project : String
+  status : String
+  owner : String
+  team : String
+  priority : String
+}
+pub fn DataRecord::equal(Self, Self) -> Bool
+pub fn DataRecord::new(id~ : Int32, project~ : String, status~ : String, owner~ : String, team~ : String, priority~ : String) -> Self
+pub fn DataRecord::not_equal(Self, Self) -> Bool
+pub fn DataRecord::to_json(Self) -> @json.Json
+pub fn DataRecord::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum DataSortKey {
+  Project
+  Owner
+  Status
+}
+pub fn DataSortKey::equal(Self, Self) -> Bool
+pub fn DataSortKey::not_equal(Self, Self) -> Bool
+pub fn DataSortKey::to_json(Self) -> @json.Json
+pub fn DataSortKey::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) enum DataStatus {
+  Ready
+  Loading
+  Failed(String)
+}
+pub fn DataStatus::equal(Self, Self) -> Bool
+pub fn DataStatus::not_equal(Self, Self) -> Bool
+pub fn DataStatus::to_json(Self) -> @json.Json
+pub fn DataStatus::to_repr(Self) -> @debug.Repr
+
+pub struct DataTableApp {
+  unit : Unit
+}
+pub fn DataTableApp::new() -> Self
+pub fn DataTableApp::program(Self) -> @core.Program[DataTableModel, DataTableMsg]
+
+pub(all) struct DataTableModel {
+  records : Array[DataRecord]
+  query : String
+  selected_team : String
+  selected_statuses : Array[String]
+  selected_row : Int32
+  selected_rows : @data.SelectionState
+  visible_columns : @data.ColumnVisibilityState
+  column_widths : @data.ColumnWidthState
+  column_order : @data.ColumnOrderState
+  expanded : Array[String]
+  pagination : @data.PaginationState
+  sort : @data.DataSortState
+  status : DataStatus
+  last_action : String
+}
+pub fn DataTableModel::filtered_records(Self) -> Array[DataRecord]
+pub fn DataTableModel::new() -> Self
+pub fn DataTableModel::page_count(Self) -> Int32
+pub fn DataTableModel::program(Self) -> @core.Program[Self, DataTableMsg]
+pub fn DataTableModel::selected_record(Self) -> DataRecord?
+pub fn DataTableModel::sorted_records(Self) -> Array[DataRecord]
+pub fn DataTableModel::update(Self, DataTableMsg) -> Self
+pub fn DataTableModel::view(Self) -> @core.View[DataTableMsg]
+pub fn DataTableModel::visible_records(Self) -> Array[DataRecord]
+
+pub(all) enum DataTableMsg {
+  QueryChanged(String)
+  TeamSelected(String)
+  ToggleStatusFilter(String)
+  ClearFilters
+  RowSelected(Int32)
+  ClearSelection
+  ArchiveSelection
+  ExportSelection
+  ToggleColumnVisibility(String, Bool)
+  ResizeColumn(String, Double)
+  MoveColumnBefore(String, String)
+  ToggleTree(String)
+  SortBy(DataSortKey)
+  NextPage
+  PreviousPage
+  SetLoading
+  SetFailed(String)
+  SetReady
+}
+
+// Type aliases
+
+// Traits

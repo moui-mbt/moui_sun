@@ -1,0 +1,8 @@
+import {
+  "wzzc-dev/moui",
+  "wzzc-dev/moui/geometry",
+  "wzzc-dev/moui/graphics",
+  "wzzc-dev/moui/views",
+}
+
+supported_targets = "wasm-gc"

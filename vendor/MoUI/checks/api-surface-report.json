@@ -1,0 +1,187 @@
+{
+  "schemaVersion": 1,
+  "packages": [
+    {
+      "label": "root facade (app-loop sugar)",
+      "path": "moui/pkg.generated.mbti",
+      "lines": 43,
+      "public_declarations": 14,
+      "pub_all_declarations": 0
+    },
+    {
+      "label": "geometry sugar",
+      "path": "moui/geometry/pkg.generated.mbti",
+      "lines": 33,
+      "public_declarations": 9,
+      "pub_all_declarations": 0
+    },
+    {
+      "label": "graphics sugar",
+      "path": "moui/graphics/pkg.generated.mbti",
+      "lines": 53,
+      "public_declarations": 19,
+      "pub_all_declarations": 0
+    },
+    {
+      "label": "animation sugar",
+      "path": "moui/animation/pkg.generated.mbti",
+      "lines": 25,
+      "public_declarations": 5,
+      "pub_all_declarations": 0
+    },
+    {
+      "label": "text sugar",
+      "path": "moui/text/pkg.generated.mbti",
+      "lines": 27,
+      "public_declarations": 6,
+      "pub_all_declarations": 0
+    },
+    {
+      "label": "state sugar",
+      "path": "moui/state/pkg.generated.mbti",
+      "lines": 23,
+      "public_declarations": 4,
+      "pub_all_declarations": 0
+    },
+    {
+      "label": "runtime facade",
+      "path": "moui/runtime/pkg.generated.mbti",
+      "lines": 837,
+      "public_declarations": 545,
+      "pub_all_declarations": 22
+    },
+    {
+      "label": "apphost facade",
+      "path": "moui/apphost/pkg.generated.mbti",
+      "lines": 229,
+      "public_declarations": 111,
+      "pub_all_declarations": 8
+    },
+    {
+      "label": "core",
+      "path": "moui/core/pkg.generated.mbti",
+      "lines": 3297,
+      "public_declarations": 1373,
+      "pub_all_declarations": 180
+    },
+    {
+      "label": "views facade",
+      "path": "moui/views/pkg.generated.mbti",
+      "lines": 775,
+      "public_declarations": 371,
+      "pub_all_declarations": 1
+    },
+    {
+      "label": "backend protocols",
+      "path": "moui/backend/pkg.generated.mbti",
+      "lines": 713,
+      "public_declarations": 269,
+      "pub_all_declarations": 44
+    },
+    {
+      "label": "render protocols",
+      "path": "moui/render/pkg.generated.mbti",
+      "lines": 679,
+      "public_declarations": 297,
+      "pub_all_declarations": 34
+    },
+    {
+      "label": "core diagnostics",
+      "path": "moui/core/diagnostics/pkg.generated.mbti",
+      "lines": 69,
+      "public_declarations": 21,
+      "pub_all_declarations": 3
+    },
+    {
+      "label": "render common",
+      "path": "moui/render/common/pkg.generated.mbti",
+      "lines": 388,
+      "public_declarations": 153,
+      "pub_all_declarations": 12
+    },
+    {
+      "label": "native text model",
+      "path": "moui/render/native_text/pkg.generated.mbti",
+      "lines": 96,
+      "public_declarations": 46,
+      "pub_all_declarations": 1
+    },
+    {
+      "label": "skia renderer",
+      "path": "moui_skia_renderer/pkg.generated.mbti",
+      "lines": 331,
+      "public_declarations": 190,
+      "pub_all_declarations": 8
+    },
+    {
+      "label": "webgpu adapter",
+      "path": "moui_web_renderer/pkg.generated.mbti",
+      "lines": 190,
+      "public_declarations": 92,
+      "pub_all_declarations": 2
+    },
+    {
+      "label": "native wgpu renderer",
+      "path": "moui_wgpu_renderer/pkg.generated.mbti",
+      "lines": 119,
+      "public_declarations": 55,
+      "pub_all_declarations": 2
+    },
+    {
+      "label": "native metal renderer",
+      "path": "moui_metal_renderer/pkg.generated.mbti",
+      "lines": 57,
+      "public_declarations": 13,
+      "pub_all_declarations": 0
+    },
+    {
+      "label": "native text protocol",
+      "path": "moui_text_providers/text_protocol/pkg.generated.mbti",
+      "lines": 58,
+      "public_declarations": 23,
+      "pub_all_declarations": 0
+    },
+    {
+      "label": "backend common",
+      "path": "moui/backend/common/pkg.generated.mbti",
+      "lines": 87,
+      "public_declarations": 23,
+      "pub_all_declarations": 2
+    },
+    {
+      "label": "backend common lifecycle owner",
+      "path": "moui/backend/common/lifecycle/pkg.generated.mbti",
+      "lines": 320,
+      "public_declarations": 183,
+      "pub_all_declarations": 7
+    },
+    {
+      "label": "backend common frame owner",
+      "path": "moui/backend/common/frame/pkg.generated.mbti",
+      "lines": 59,
+      "public_declarations": 22,
+      "pub_all_declarations": 0
+    },
+    {
+      "label": "backend common image owner",
+      "path": "moui/backend/common/image/pkg.generated.mbti",
+      "lines": 50,
+      "public_declarations": 22,
+      "pub_all_declarations": 0
+    },
+    {
+      "label": "backend common input owner",
+      "path": "moui/backend/common/input/pkg.generated.mbti",
+      "lines": 186,
+      "public_declarations": 69,
+      "pub_all_declarations": 7
+    },
+    {
+      "label": "backend common services owner",
+      "path": "moui/backend/common/services/pkg.generated.mbti",
+      "lines": 161,
+      "public_declarations": 82,
+      "pub_all_declarations": 0
+    }
+  ]
+}

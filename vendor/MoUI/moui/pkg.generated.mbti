@@ -1,0 +1,43 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "wzzc-dev/moui"
+
+import {
+  "wzzc-dev/moui/core",
+}
+
+// Values
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+pub using @core {type ControlledValue}
+
+pub using @core {type Effect}
+
+pub using @core {type Environment}
+
+pub using @core {type Feature}
+
+pub using @core {type FocusRequest}
+
+pub using @core {type Program}
+
+pub using @core {type ProgramCommand}
+
+pub using @core {type ScopedFeature}
+
+pub using @core {type ScrollRequest}
+
+pub using @core {type SemanticId}
+
+pub using @core {type Subscription}
+
+pub using @core {type Theme}
+
+pub using @core {type View}
+
+pub using @core {type ViewEnvironment}
+
+// Traits

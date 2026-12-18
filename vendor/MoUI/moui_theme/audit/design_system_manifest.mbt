@@ -1,0 +1,796 @@
+///|
+#derive(Eq, Debug, ToJson)
+pub(all) enum DesignTokenCategory {
+  Color
+  Typography
+  Spacing
+  Density
+  Shape
+  Elevation
+  Motion
+  Surface
+  StateLayer
+  SchemeVariant
+  ComponentStyle
+  Customization
+}
+
+///|
+pub extend DesignTokenCategory with Debug::{to_repr}
+
+///|
+pub extend DesignTokenCategory with Eq::{not_equal, equal}
+
+///|
+pub extend DesignTokenCategory with ToJson::{to_json}
+
+///|
+#derive(Eq, Debug, ToJson)
+pub(all) enum DesignTokenLayer {
+  ReferenceToken
+  SystemToken
+  AliasToken
+  ComponentToken
+  MoUIAdapter
+}
+
+///|
+pub extend DesignTokenLayer with Debug::{to_repr}
+
+///|
+pub extend DesignTokenLayer with Eq::{not_equal, equal}
+
+///|
+pub extend DesignTokenLayer with ToJson::{to_json}
+
+///|
+#derive(Eq, Debug, ToJson)
+pub(all) enum DesignTokenStatus {
+  NotMapped
+  SourceMapped
+  PreviewMapped
+  ThemeMapped
+  ComponentMapped
+  OfficialComplete
+}
+
+///|
+pub extend DesignTokenStatus with Debug::{to_repr}
+
+///|
+pub extend DesignTokenStatus with Eq::{not_equal, equal}
+
+///|
+pub extend DesignTokenStatus with ToJson::{to_json}
+
+///|
+#derive(Eq, Debug, ToJson)
+pub(all) struct DesignSystemSource {
+  label : String
+  url : String
+  source_kind : String
+  source_ref : String
+  token_path : String
+  status : DesignTokenStatus
+  note : String
+}
+
+///|
+pub extend DesignSystemSource with Debug::{to_repr}
+
+///|
+pub extend DesignSystemSource with Eq::{not_equal, equal}
+
+///|
+pub extend DesignSystemSource with ToJson::{to_json}
+
+///|
+#derive(Eq, Debug, ToJson)
+pub(all) struct DesignTokenCoverage {
+  category : DesignTokenCategory
+  layer : DesignTokenLayer
+  source_family : String
+  moui_surface : String
+  status : DesignTokenStatus
+  note : String
+}
+
+///|
+pub extend DesignTokenCoverage with Debug::{to_repr}
+
+///|
+pub extend DesignTokenCoverage with Eq::{not_equal, equal}
+
+///|
+pub extend DesignTokenCoverage with ToJson::{to_json}
+
+///|
+#derive(Eq, Debug, ToJson)
+pub(all) struct DesignVariantCoverage {
+  variant : @common.DesignSchemeVariant
+  source_family : String
+  status : DesignTokenStatus
+  note : String
+}
+
+///|
+pub extend DesignVariantCoverage with Debug::{to_repr}
+
+///|
+pub extend DesignVariantCoverage with Eq::{not_equal, equal}
+
+///|
+pub extend DesignVariantCoverage with ToJson::{to_json}
+
+///|
+#derive(Eq, Debug, ToJson)
+pub(all) struct DesignComponentCoverage {
+  component : String
+  source_family : String
+  moui_surface : String
+  status : DesignTokenStatus
+  note : String
+}
+
+///|
+pub extend DesignComponentCoverage with Debug::{to_repr}
+
+///|
+pub extend DesignComponentCoverage with Eq::{not_equal, equal}
+
+///|
+pub extend DesignComponentCoverage with ToJson::{to_json}
+
+///|
+#derive(Eq, Debug, ToJson)
+pub(all) struct DesignCustomizationCoverage {
+  capability : String
+  api_surface : String
+  status : DesignTokenStatus
+  note : String
+}
+
+///|
+pub extend DesignCustomizationCoverage with Debug::{to_repr}
+
+///|
+pub extend DesignCustomizationCoverage with Eq::{not_equal, equal}
+
+///|
+pub extend DesignCustomizationCoverage with ToJson::{to_json}
+
+///|
+#derive(Eq, Debug, ToJson)
+pub(all) struct DesignSystemManifest {
+  preset : @common.DesignPreset
+  official_name : String
+  stage : DesignTokenStatus
+  sources : Array[DesignSystemSource]
+  token_coverage : Array[DesignTokenCoverage]
+  variant_coverage : Array[DesignVariantCoverage]
+  component_coverage : Array[DesignComponentCoverage]
+  customization_coverage : Array[DesignCustomizationCoverage]
+  note : String
+}
+
+///|
+pub extend DesignSystemManifest with Debug::{to_repr}
+
+///|
+pub extend DesignSystemManifest with Eq::{not_equal, equal}
+
+///|
+pub extend DesignSystemManifest with ToJson::{to_json}
+
+///|
+pub fn manifest(preset : @common.DesignPreset) -> DesignSystemManifest {
+  match preset {
+    Material => material_manifest()
+    Fluent => fluent_manifest()
+  }
+}
+
+///|
+pub fn sources(preset : @common.DesignPreset) -> Array[DesignSystemSource] {
+  manifest(preset).sources
+}
+
+///|
+pub fn token_coverage(
+  preset : @common.DesignPreset,
+) -> Array[DesignTokenCoverage] {
+  manifest(preset).token_coverage
+}
+
+///|
+pub fn variant_coverage(
+  preset : @common.DesignPreset,
+) -> Array[DesignVariantCoverage] {
+  manifest(preset).variant_coverage
+}
+
+///|
+pub fn component_coverage(
+  preset : @common.DesignPreset,
+) -> Array[DesignComponentCoverage] {
+  manifest(preset).component_coverage
+}
+
+///|
+pub fn customization_coverage(
+  preset : @common.DesignPreset,
+) -> Array[DesignCustomizationCoverage] {
+  manifest(preset).customization_coverage
+}
+
+///|
+pub fn DesignSystemManifest::is_official_complete(
+  preset : DesignSystemManifest,
+) -> Bool {
+  let mut complete = preset.stage == OfficialComplete
+  for item in preset.sources {
+    if item.status != OfficialComplete {
+      complete = false
+    }
+  }
+  for item in preset.token_coverage {
+    if item.status != OfficialComplete {
+      complete = false
+    }
+  }
+  for item in preset.variant_coverage {
+    if item.status != OfficialComplete {
+      complete = false
+    }
+  }
+  for item in preset.component_coverage {
+    if item.status != OfficialComplete {
+      complete = false
+    }
+  }
+  for item in preset.customization_coverage {
+    if item.status != OfficialComplete {
+      complete = false
+    }
+  }
+  complete
+}
+
+///|
+pub fn DesignSystemManifest::has_token_category(
+  preset : DesignSystemManifest,
+  category : DesignTokenCategory,
+) -> Bool {
+  preset.token_coverage.any(item => item.category == category)
+}
+
+///|
+pub fn DesignSystemManifest::has_variant(
+  preset : DesignSystemManifest,
+  variant : @common.DesignSchemeVariant,
+) -> Bool {
+  preset.variant_coverage.any(item => item.variant == variant)
+}
+
+///|
+pub fn DesignSystemManifest::has_component(
+  preset : DesignSystemManifest,
+  component : String,
+) -> Bool {
+  preset.component_coverage.any(item => item.component == component)
+}
+
+///|
+pub fn DesignSystemManifest::official_source_count(
+  preset : DesignSystemManifest,
+) -> Int32 {
+  let mut count = 0
+  for source in preset.sources {
+    if source.source_kind == "official-source" {
+      count = count + 1
+    }
+  }
+  count
+}
+
+///|
+pub fn DesignSystemManifest::source_lock_count(
+  preset : DesignSystemManifest,
+) -> Int32 {
+  let mut count = 0
+  for source in preset.sources {
+    if source.source_kind == "official-source" &&
+      source.source_ref != "" &&
+      source.token_path != "" &&
+      source.status != NotMapped {
+      count = count + 1
+    }
+  }
+  count
+}
+
+///|
+pub fn DesignSystemManifest::has_official_source_locks(
+  preset : DesignSystemManifest,
+) -> Bool {
+  let official_sources = preset.official_source_count()
+  official_sources > 0 && preset.source_lock_count() == official_sources
+}
+
+///|
+fn material_manifest() -> DesignSystemManifest {
+  {
+    preset: Material,
+    official_name: "Material Design 3",
+    stage: PreviewMapped,
+    sources: [
+      source(
+        "Material Web tokens", "https://material-web.dev/theming/material-theming/",
+        "official-docs", "Documents reference, system, and component token layers for Material Web.",
+      ),
+      source(
+        "Material Web color theming", "https://material-web.dev/theming/color/",
+        "official-docs", "Documents Material color roles and generated theme colors.",
+      ),
+      source(
+        "Material Web token source",
+        "https://github.com/material-components/material-web/tree/main/tokens",
+        "official-source",
+        "Token source used as the canonical implementation target for MoUI mapping.",
+        source_ref="a3379a361431fc63f69ec0eaa66ac23b663bff85",
+        token_path="tokens",
+      ),
+    ],
+    token_coverage: material_token_coverage(),
+    variant_coverage: material_variant_coverage(),
+    component_coverage: material_component_coverage(),
+    customization_coverage: build_customization_coverage(ThemeMapped),
+    note: "Current MoUI tokens are source-mapped previews, not full Material compliance.",
+  }
+}
+
+///|
+fn fluent_manifest() -> DesignSystemManifest {
+  {
+    preset: Fluent,
+    official_name: "Microsoft Fluent 2",
+    stage: PreviewMapped,
+    sources: [
+      source(
+        "Fluent 2 design tokens", "https://fluent2.microsoft.design/design-tokens",
+        "official-docs", "Documents Fluent global and alias tokens used for theming.",
+      ),
+      source(
+        "Fluent UI tokens source",
+        "https://github.com/microsoft/fluentui/tree/master/packages/tokens",
+        "official-source",
+        "Canonical Fluent UI token package for theme implementation.",
+        source_ref="80a7fb1847f8123de709fb604d20b194e4fc1379",
+        token_path="packages/tokens",
+      ),
+      source(
+        "Fluent Web Components source",
+        "https://github.com/microsoft/fluentui/tree/master/packages/web-components",
+        "official-source",
+        "Fluent component source used for source-mapped component style rules.",
+        source_ref="80a7fb1847f8123de709fb604d20b194e4fc1379",
+        token_path="packages/web-components",
+      ),
+      source(
+        "Fluent theming", "https://fluent2.microsoft.design/theming", "official-docs",
+        "Documents Fluent light, dark, high-contrast, and brand theming behavior.",
+      ),
+    ],
+    token_coverage: fluent_token_coverage(),
+    variant_coverage: fluent_variant_coverage(),
+    component_coverage: fluent_component_coverage(),
+    customization_coverage: build_customization_coverage(ThemeMapped),
+    note: "Current MoUI tokens are source-mapped previews, not full Fluent compliance.",
+  }
+}
+
+///|
+fn material_token_coverage() -> Array[DesignTokenCoverage] {
+  [
+    coverage(
+      Color,
+      SystemToken,
+      "md.sys.color roles",
+      "@core.ColorPalette + @core.SemanticColorScale",
+      PreviewMapped,
+      "Mapped into MoUI palette slots; full role matrix is pending.",
+    ),
+    coverage(
+      Typography,
+      SystemToken,
+      "md.sys.typescale",
+      "@core.TypographyScale",
+      PreviewMapped,
+      "Mapped to body/title/caption/control; full type scale is pending.",
+    ),
+    coverage(
+      Spacing,
+      SystemToken,
+      "Material layout spacing",
+      "@core.SpacingScale",
+      PreviewMapped,
+      "Five-point MoUI scale stands in for the broader Material spacing system.",
+    ),
+    coverage(
+      Density,
+      SystemToken,
+      "Material density",
+      "DesignDensity -> @core.SpacingScale",
+      ThemeMapped,
+      "Density-aware spacing resolver is exposed by @common.DesignPreset::tokens.",
+    ),
+    coverage(
+      Shape,
+      SystemToken,
+      "md.sys.shape.corner",
+      "@core.RadiusScale",
+      PreviewMapped,
+      "Mapped to small/medium/large/pill radius slots.",
+    ),
+    coverage(
+      Elevation,
+      SystemToken,
+      "md.sys.elevation",
+      "@core.ShadowScale",
+      PreviewMapped,
+      "Approximated through shadows; tonal elevation overlay is pending.",
+    ),
+    coverage(
+      Motion,
+      SystemToken,
+      "md.sys.motion",
+      "@core.MotionScale",
+      PreviewMapped,
+      "Duration/easing mapped; component motion specs are pending.",
+    ),
+    coverage(
+      Surface,
+      SystemToken,
+      "md.sys.color surface roles",
+      "@core.SurfaceScale",
+      PreviewMapped,
+      "Surface colors are generated from palette roles.",
+    ),
+    coverage(
+      StateLayer,
+      ComponentToken,
+      "md.comp.* state-layer tokens",
+      "DesignStateLayerTokens",
+      ComponentMapped,
+      "State-layer opacity tokens are represented; full component-specific matrix is pending.",
+    ),
+    coverage(
+      ComponentStyle,
+      ComponentToken,
+      "md.comp.* tokens",
+      "DesignComponentTokens",
+      ComponentMapped,
+      "Button, text-field, surface, choice-control, progress, slider, picker, date-picker, feedback, badge, and form-validation token sets exist; full Material component matrix is pending.",
+    ),
+  ]
+}
+
+///|
+fn fluent_token_coverage() -> Array[DesignTokenCoverage] {
+  common_official_token_coverage(
+    color_family="Fluent alias color tokens",
+    typography_family="Fluent type ramp tokens",
+    spacing_family="Fluent spacing tokens",
+    density_family="Fluent density tokens",
+    shape_family="Fluent border radius tokens",
+    elevation_family="Fluent shadow tokens",
+    motion_family="Fluent duration and curve tokens",
+    surface_family="Fluent neutral background tokens",
+    state_family="Fluent state and stroke tokens",
+    component_family="Fluent component tokens",
+  )
+}
+
+///|
+fn common_official_token_coverage(
+  color_family~ : String,
+  typography_family~ : String,
+  spacing_family~ : String,
+  density_family~ : String,
+  shape_family~ : String,
+  elevation_family~ : String,
+  motion_family~ : String,
+  surface_family~ : String,
+  state_family~ : String,
+  component_family~ : String,
+) -> Array[DesignTokenCoverage] {
+  [
+    coverage(
+      Color,
+      AliasToken,
+      color_family,
+      "@core.ColorPalette + @core.SemanticColorScale",
+      PreviewMapped,
+      "Mapped into MoUI palette slots; complete semantic role matrix is pending.",
+    ),
+    coverage(
+      Typography,
+      AliasToken,
+      typography_family,
+      "@core.TypographyScale",
+      PreviewMapped,
+      "Mapped to body/title/caption/control; complete type ramp is pending.",
+    ),
+    coverage(
+      Spacing,
+      AliasToken,
+      spacing_family,
+      "@core.SpacingScale",
+      PreviewMapped,
+      "Mapped into five MoUI spacing slots.",
+    ),
+    coverage(
+      Density,
+      AliasToken,
+      density_family,
+      "DesignDensity -> @core.SpacingScale",
+      ThemeMapped,
+      "Density variants resolve through @common.DesignPreset::tokens.",
+    ),
+    coverage(
+      Shape,
+      AliasToken,
+      shape_family,
+      "@core.RadiusScale",
+      PreviewMapped,
+      "Mapped to small/medium/large/pill radius slots.",
+    ),
+    coverage(
+      Elevation,
+      AliasToken,
+      elevation_family,
+      "@core.ShadowScale",
+      PreviewMapped,
+      "Mapped to small/medium/large shadow slots.",
+    ),
+    coverage(
+      Motion,
+      AliasToken,
+      motion_family,
+      "@core.MotionScale",
+      PreviewMapped,
+      "Duration/easing mapped; component motion specs are pending.",
+    ),
+    coverage(
+      Surface,
+      AliasToken,
+      surface_family,
+      "@core.SurfaceScale",
+      PreviewMapped,
+      "Surface roles are adapted into base/raised/overlay.",
+    ),
+    coverage(
+      StateLayer,
+      ComponentToken,
+      state_family,
+      "DesignStateLayerTokens",
+      ComponentMapped,
+      "Interaction-state tokens are represented; full component-specific matrix is pending.",
+    ),
+    coverage(
+      ComponentStyle,
+      ComponentToken,
+      component_family,
+      "DesignComponentTokens",
+      ComponentMapped,
+      "Button, text-field, surface, choice-control, progress, slider, picker, date-picker, feedback, badge, and form-validation token sets exist; complete official component matrix is pending.",
+    ),
+  ]
+}
+
+///|
+fn material_variant_coverage() -> Array[DesignVariantCoverage] {
+  official_variant_coverage("Material light/dark color schemes")
+}
+
+///|
+fn fluent_variant_coverage() -> Array[DesignVariantCoverage] {
+  [
+    variant(
+      SchemeLight,
+      "Fluent light theme",
+      PreviewMapped,
+      "Mapped to the MoUI light preset.",
+    ),
+    variant(
+      SchemeDark,
+      "Fluent dark theme",
+      PreviewMapped,
+      "Mapped to the MoUI dark preset.",
+    ),
+    variant(
+      SchemeHighContrast,
+      "Fluent high contrast theme",
+      ThemeMapped,
+      "Dedicated high-contrast token adapter exists in moui_theme/common.",
+    ),
+    variant(
+      SchemeSystem,
+      "Fluent system-aware theme selection",
+      ThemeMapped,
+      "Preset-preserving system-scheme token resolver exists in moui_theme/common.",
+    ),
+  ]
+}
+
+///|
+fn official_variant_coverage(
+  source_family : String,
+) -> Array[DesignVariantCoverage] {
+  [
+    variant(
+      SchemeLight,
+      source_family,
+      PreviewMapped,
+      "Mapped to the MoUI light preset.",
+    ),
+    variant(
+      SchemeDark,
+      source_family,
+      PreviewMapped,
+      "Mapped to the MoUI dark preset.",
+    ),
+    variant(
+      SchemeHighContrast,
+      source_family,
+      ThemeMapped,
+      "Dedicated high-contrast token adapter exists in moui_theme/common.",
+    ),
+    variant(
+      SchemeSystem,
+      source_family,
+      ThemeMapped,
+      "Preset-preserving system-scheme token resolver exists in moui_theme/common.",
+    ),
+  ]
+}
+
+///|
+fn material_component_coverage() -> Array[DesignComponentCoverage] {
+  neutral_component_coverage("Material component tokens", ComponentMapped)
+}
+
+///|
+fn fluent_component_coverage() -> Array[DesignComponentCoverage] {
+  neutral_component_coverage("Fluent component tokens", ComponentMapped)
+}
+
+///|
+fn neutral_component_coverage(
+  source_family : String,
+  status : DesignTokenStatus,
+) -> Array[DesignComponentCoverage] {
+  [
+    component(
+      "Button", source_family, "@views.ButtonStyle", status, "MoUI has neutral filled/tonal/outline/ghost styles.",
+    ),
+    component(
+      "TextField", source_family, "@views.TextFieldStyle", status, "MoUI has neutral filled/outline/plain style mapping.",
+    ),
+    component(
+      "Surface", source_family, "@views.SurfaceStyle", status, "MoUI has neutral base/raised/overlay surface mapping.",
+    ),
+    component(
+      "ChoiceControl", source_family, "@views.ChoiceControlStyle", status, "MoUI has a neutral choice-control style contract.",
+    ),
+    component(
+      "Progress", source_family, "@views.ProgressStyle", status, "MoUI has a neutral progress style contract.",
+    ),
+    component(
+      "Slider", source_family, "@views.SliderStyle", status, "MoUI has a neutral slider style contract.",
+    ),
+    component(
+      "Picker", source_family, "@views.PickerStyle", status, "MoUI has a neutral picker style contract.",
+    ),
+    component(
+      "DatePicker", source_family, "@views.PickerStyle", status, "MoUI reuses the neutral picker style contract for date pickers.",
+    ),
+    component(
+      "Feedback", source_family, "@views.FeedbackStyle", status, "MoUI has neutral status-surface tokens for toast, snackbar, banner, callout, and state panels.",
+    ),
+    component(
+      "Badge", source_family, "@views.BadgeStyle", status, "MoUI has neutral badge tone tokens for status labels.",
+    ),
+    component(
+      "FormValidation", source_family, "@views.FormValidationStyle", status, "MoUI has neutral form-validation status tokens.",
+    ),
+  ]
+}
+
+///|
+fn build_customization_coverage(
+  status : DesignTokenStatus,
+) -> Array[DesignCustomizationCoverage] {
+  [
+    customization(
+      "Theme base inheritance", "@common.custom(base=...)", status, "Custom themes can inherit from any preset-generated @core.Theme.",
+    ),
+    customization(
+      "Theme token group override", "@common.custom(palette/semantic_colors/spacing_scale/radius_scale/typography/shadow_scale/motion/surfaces)",
+      status, "Custom themes can replace complete @core.Theme token groups.",
+    ),
+    customization(
+      "Design token base inheritance", "@common.custom_tokens(base=...)", status,
+      "Custom design-system tokens can inherit from preset token bundles.",
+    ),
+    customization(
+      "Design token group override", "@common.custom_tokens(palette/typography/spacing/radius/elevation/motion/surfaces/state_layer)",
+      status, "Custom design-system tokens can override token groups and recompute dependent surfaces/components.",
+    ),
+    customization(
+      "Component token override",
+      "@common.custom_tokens(components=...)",
+      ComponentMapped,
+      "Custom design-system tokens can replace component token bundles explicitly.",
+    ),
+    customization(
+      "Variant Theme resolver", "DesignPreset::theme_for_variant(...)", status, "Preset variants can resolve directly to neutral @core.Theme values.",
+    ),
+  ]
+}
+
+///|
+fn source(
+  label : String,
+  url : String,
+  source_kind : String,
+  note : String,
+  source_ref~ : String = "live",
+  token_path~ : String = "",
+  status~ : DesignTokenStatus = SourceMapped,
+) -> DesignSystemSource {
+  { label, url, source_kind, source_ref, token_path, status, note, }
+}
+
+///|
+fn coverage(
+  category : DesignTokenCategory,
+  layer : DesignTokenLayer,
+  source_family : String,
+  moui_surface : String,
+  status : DesignTokenStatus,
+  note : String,
+) -> DesignTokenCoverage {
+  { category, layer, source_family, moui_surface, status, note, }
+}
+
+///|
+fn variant(
+  variant : @common.DesignSchemeVariant,
+  source_family : String,
+  status : DesignTokenStatus,
+  note : String,
+) -> DesignVariantCoverage {
+  { variant, source_family, status, note, }
+}
+
+///|
+fn component(
+  component : String,
+  source_family : String,
+  moui_surface : String,
+  status : DesignTokenStatus,
+  note : String,
+) -> DesignComponentCoverage {
+  { component, source_family, moui_surface, status, note, }
+}
+
+///|
+fn customization(
+  capability : String,
+  api_surface : String,
+  status : DesignTokenStatus,
+  note : String,
+) -> DesignCustomizationCoverage {
+  { capability, api_surface, status, note, }
+}

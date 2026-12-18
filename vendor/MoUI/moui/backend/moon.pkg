@@ -1,0 +1,22 @@
+import {
+  "wzzc-dev/moui/core",
+}
+
+import {
+  "wzzc-dev/moui/views",
+  "wzzc-dev/moui/runtime",
+  "wzzc-dev/moui/apphost",
+  "wzzc-dev/moui/services",
+  "wzzc-dev/moui/render",
+} for "test"
+
+import {
+  "wzzc-dev/moui/render",
+  "moonbitlang/core/encoding/utf8",
+} for "wbtest"
+
+supported_targets = "+native+wasm-gc+wasm"
+
+options(
+  targets: { },
+)

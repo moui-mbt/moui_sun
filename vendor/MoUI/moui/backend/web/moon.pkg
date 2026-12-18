@@ -1,0 +1,33 @@
+import {
+  "wzzc-dev/moui/core",
+  "wzzc-dev/moui/apphost",
+  "wzzc-dev/moui/runtime",
+  "wzzc-dev/moui/services",
+  "wzzc-dev/moui/backend" @host,
+  "wzzc-dev/moui/backend/common" @window_host,
+  "wzzc-dev/moui/backend/common/lifecycle" @window_lifecycle,
+  "wzzc-dev/moui/backend/common/frame" @window_frame,
+  "wzzc-dev/moui/backend/common/image" @window_image,
+  "wzzc-dev/moui/backend/common/input" @window_input,
+  "wzzc-dev/moui/backend/common/services" @window_services,
+  "wzzc-dev/moui/render",
+  "wzzc-dev/window/core" @window_core,
+  "wzzc-dev/window/dpi",
+  "wzzc-dev/window/web" @window_web,
+  "moonbitlang/core/encoding/base64",
+  "moonbitlang/core/string",
+}
+
+import {
+  "wzzc-dev/moui/views",
+} for "test"
+
+import {
+  "wzzc-dev/moui/views",
+} for "wbtest"
+
+supported_targets = "wasm-gc"
+
+options(
+  targets: { },
+)

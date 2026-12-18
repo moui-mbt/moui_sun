@@ -1,0 +1,87 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "wzzc-dev/moui/backend/windows"
+
+import {
+  "moonbitlang/core/debug",
+  "moonbitlang/core/json",
+  "wzzc-dev/moui/apphost",
+  "wzzc-dev/moui/backend",
+  "wzzc-dev/moui/backend/accesskit",
+  "wzzc-dev/moui/backend/common/lifecycle",
+  "wzzc-dev/moui/services",
+}
+
+// Values
+pub fn app_environment(routes? : @services.RouteSource?, notification_events? : @services.NotificationEventSource?, tray_events? : @services.TrayEventSource?, global_shortcut_events? : @services.GlobalShortcutEventSource?, autostart? : @services.AutostartServices?, desktop_capabilities? : @services.DesktopCapabilityMatrix, identity? : @services.AppIdentity?) -> @services.AppEnvironment
+
+pub fn dispatch_windows_platform_channel(@backend.PlatformChannelRequest, identity? : @services.AppIdentity?) -> @backend.PlatformChannelResponse
+
+pub fn entry(options? : WindowsHostAppOptions, smoke_options? : WindowsHostSmokeOptions) -> @apphost.PlatformEntry
+
+pub fn install_windows_global_shortcut_events(@services.GlobalShortcutEventSource) -> Bool
+
+pub fn install_windows_tray_events(@services.TrayEventSource) -> Bool
+
+pub fn windows_accessibility_bridge(@apphost.HostRuntimeDriver) -> @accesskit.AccessKitBridge
+
+pub fn windows_accessibility_bridge_info() -> WindowsAccessibilityBridgeInfo
+
+pub fn windows_capability_summary(services? : @backend.HostServiceCapabilities) -> @backend.HostCapabilitySummary
+
+pub fn windows_desktop_capability_matrix(identity? : @services.AppIdentity?) -> @services.DesktopCapabilityMatrix
+
+pub fn windows_host_info() -> @backend.HostAppInfo
+
+pub fn windows_input_capabilities() -> @backend.HostInputCapabilities
+
+pub fn windows_service_bridge(system_theme? : @wzzc-dev/moui/core.ColorScheme, clipboard? : (@backend.HostClipboardRequest) -> @backend.HostServiceResponse, open_url? : (String) -> Bool, file_dialog? : (@backend.HostFileDialogOptions) -> Array[String], text_file? : (@backend.HostTextFileRequest) -> @backend.HostServiceResponse, binary_file? : (@backend.HostBinaryFileRequest) -> @backend.HostServiceResponse, settings? : (@backend.HostSettingsRequest) -> @backend.HostServiceResponse, menu? : (Array[@wzzc-dev/moui/core.ActionCommand]) -> Int32, list_directory? : (String) -> @backend.HostServiceResponse, identity? : @services.AppIdentity?, platform_channel? : ((@backend.PlatformChannelRequest) -> @backend.PlatformChannelResponse)?) -> @backend.HostServiceBridge
+
+pub fn windows_system_theme() -> @wzzc-dev/moui/core.ColorScheme
+
+pub fn windows_timer_source() -> @services.TimerSource
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct WindowsAccessibilityBridgeInfo {
+  kind : String
+  semantics_bridge_available : Bool
+  native_accessibility_bridge_available : Bool
+  action_dispatch_available : Bool
+  description : String
+}
+pub fn WindowsAccessibilityBridgeInfo::equal(Self, Self) -> Bool
+pub fn WindowsAccessibilityBridgeInfo::not_equal(Self, Self) -> Bool
+pub fn WindowsAccessibilityBridgeInfo::to_json(Self) -> @json.Json
+pub fn WindowsAccessibilityBridgeInfo::to_repr(Self) -> @debug.Repr
+
+pub struct WindowsHostAppOptions {
+  // private fields
+}
+pub fn WindowsHostAppOptions::new(scene_resolver? : @lifecycle.WindowSceneResolver, event_sources? : @apphost.HostPlatformEventSources?, platform_view_plugins? : Array[@backend.PlatformViewPlugin], frame_clock? : (() -> Double)?, on_frame_presented? : (() -> Unit)?, pump_tick? : (async () -> Bool)?, window_controls? : @services.WindowControlSource?, routes? : @services.RouteSource?, single_instance? : @services.SingleInstanceOptions) -> Self
+pub fn WindowsHostAppOptions::routes(Self) -> @services.RouteSource?
+pub fn WindowsHostAppOptions::single_instance(Self) -> @services.SingleInstanceOptions
+
+pub struct WindowsHostSmokeOptions {
+  // private fields
+}
+pub fn WindowsHostSmokeOptions::new(first_frame_smoke_auto_exit? : Bool) -> Self
+
+type WindowsNativeHostBackend
+pub fn WindowsNativeHostBackend::about_to_wait(Self, @wzzc-dev/window/windows.ActiveEventLoop) -> Unit
+pub fn WindowsNativeHostBackend::can_create_surfaces(Self, @wzzc-dev/window/windows.ActiveEventLoop) -> Unit
+pub fn WindowsNativeHostBackend::destroy_surfaces(Self, @wzzc-dev/window/windows.ActiveEventLoop) -> Unit
+pub fn WindowsNativeHostBackend::device_event(Self, @wzzc-dev/window/windows.ActiveEventLoop, @wzzc-dev/window/core.DeviceId?, @wzzc-dev/window/core.DeviceEvent) -> Unit
+pub fn WindowsNativeHostBackend::memory_warning(Self, @wzzc-dev/window/windows.ActiveEventLoop) -> Unit
+pub fn WindowsNativeHostBackend::new_events(Self, @wzzc-dev/window/windows.ActiveEventLoop, @wzzc-dev/window/core.StartCause) -> Unit
+pub fn WindowsNativeHostBackend::proxy_wake_up(Self, @wzzc-dev/window/windows.ActiveEventLoop) -> Unit
+pub fn WindowsNativeHostBackend::resumed(Self, @wzzc-dev/window/windows.ActiveEventLoop) -> Unit
+pub fn WindowsNativeHostBackend::standard_key_binding(Self, @wzzc-dev/window/windows.ActiveEventLoop, @wzzc-dev/window/core.WindowId, String) -> Unit
+pub fn WindowsNativeHostBackend::suspended(Self, @wzzc-dev/window/windows.ActiveEventLoop) -> Unit
+pub fn WindowsNativeHostBackend::window_event(Self, @wzzc-dev/window/windows.ActiveEventLoop, @wzzc-dev/window/core.WindowId, @wzzc-dev/window/core.WindowEvent) -> Unit
+pub impl @wzzc-dev/window/windows.ApplicationHandler for WindowsNativeHostBackend
+
+// Type aliases
+
+// Traits

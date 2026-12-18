@@ -1,0 +1,14 @@
+import {
+  "Milky2018/moon_zeno" @zeno,
+  "Milky2018/svg",
+  "moonbitlang/core/encoding/utf8",
+  "moonbitlang/core/env",
+  "wzzc-dev/moui/core",
+  "wzzc-dev/moui/render",
+}
+
+supported_targets = "+native+wasm-gc+wasm"
+
+options(
+  targets: { },
+)
