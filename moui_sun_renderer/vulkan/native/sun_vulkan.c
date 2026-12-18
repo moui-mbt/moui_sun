@@ -879,7 +879,7 @@ static int sun_vk_create_context(SunVkContext **out, int *status) {
   if (context->library == NULL) {
     sun_vk_copy_info(context, "Vulkan loader not found");
     *status = SUN_VK_LOADER_MISSING;
-    free(context);
+    *out = context;
     return 0;
   }
 #if defined(_WIN32)
@@ -893,12 +893,7 @@ static int sun_vk_create_context(SunVkContext **out, int *status) {
   if (context->api.get_instance_proc == NULL) {
     sun_vk_copy_info(context, "Vulkan loader has no vkGetInstanceProcAddr");
     *status = SUN_VK_INIT_FAILED;
-#if defined(_WIN32)
-    FreeLibrary(context->library);
-#else
-    dlclose(context->library);
-#endif
-    free(context);
+    *out = context;
     return 0;
   }
   context->api.create_instance =
@@ -907,12 +902,7 @@ static int sun_vk_create_context(SunVkContext **out, int *status) {
   if (context->api.create_instance == NULL) {
     sun_vk_copy_info(context, "Vulkan loader has no vkCreateInstance");
     *status = SUN_VK_INIT_FAILED;
-#if defined(_WIN32)
-    FreeLibrary(context->library);
-#else
-    dlclose(context->library);
-#endif
-    free(context);
+    *out = context;
     return 0;
   }
   VkApplicationInfo app;
@@ -927,22 +917,23 @@ static int sun_vk_create_context(SunVkContext **out, int *status) {
   memset(&instance_info, 0, sizeof(instance_info));
   instance_info.sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO;
   instance_info.pApplicationInfo = &app;
-  if (context->api.create_instance(&instance_info, NULL, &context->instance) !=
-      VK_SUCCESS) {
-    sun_vk_copy_info(context, "Vulkan instance creation failed");
-    *status = SUN_VK_INIT_FAILED;
-#if defined(_WIN32)
-    FreeLibrary(context->library);
-#else
-    dlclose(context->library);
-#endif
-    free(context);
+  VkResult instance_result =
+    context->api.create_instance(&instance_info, NULL, &context->instance);
+  if (instance_result != VK_SUCCESS) {
+    char message[128];
+    snprintf(message, sizeof(message),
+             "Vulkan instance creation failed (VkResult %d); no usable "
+             "physical device",
+             (int) instance_result);
+    sun_vk_copy_info(context, message);
+    *status = SUN_VK_NO_PHYSICAL_DEVICE;
+    *out = context;
     return 0;
   }
   if (!sun_vk_load_instance_procs(context)) {
     sun_vk_copy_info(context, "Vulkan instance entry points unavailable");
     *status = SUN_VK_INIT_FAILED;
-    sun_vk_destroy_context(context);
+    *out = context;
     return 0;
   }
   uint32_t device_count = 0;
@@ -950,13 +941,13 @@ static int sun_vk_create_context(SunVkContext **out, int *status) {
                                                NULL) != VK_SUCCESS) {
     sun_vk_copy_info(context, "Vulkan physical-device enumeration failed");
     *status = SUN_VK_NO_PHYSICAL_DEVICE;
-    sun_vk_destroy_context(context);
+    *out = context;
     return 0;
   }
   if (device_count == 0) {
     sun_vk_copy_info(context, "No Vulkan physical device");
     *status = SUN_VK_NO_PHYSICAL_DEVICE;
-    sun_vk_destroy_context(context);
+    *out = context;
     return 0;
   }
   if (device_count > SUN_VK_MAX_DEVICES) {
@@ -967,7 +958,7 @@ static int sun_vk_create_context(SunVkContext **out, int *status) {
                                                devices) != VK_SUCCESS) {
     sun_vk_copy_info(context, "Vulkan physical-device enumeration failed");
     *status = SUN_VK_NO_PHYSICAL_DEVICE;
-    sun_vk_destroy_context(context);
+    *out = context;
     return 0;
   }
   VkPhysicalDevice selected = 0;
@@ -1036,7 +1027,7 @@ static int sun_vk_create_context(SunVkContext **out, int *status) {
   if (selected == 0) {
     sun_vk_copy_info(context, "No Vulkan device with an RGBA8 offscreen target");
     *status = SUN_VK_UNSUPPORTED;
-    sun_vk_destroy_context(context);
+    *out = context;
     return 0;
   }
   context->physical_device = selected;
@@ -1057,13 +1048,13 @@ static int sun_vk_create_context(SunVkContext **out, int *status) {
                                  &context->device) != VK_SUCCESS) {
     sun_vk_copy_info(context, "Vulkan device creation failed");
     *status = SUN_VK_INIT_FAILED;
-    sun_vk_destroy_context(context);
+    *out = context;
     return 0;
   }
   if (!sun_vk_load_device_procs(context)) {
     sun_vk_copy_info(context, "Vulkan device entry points unavailable");
     *status = SUN_VK_INIT_FAILED;
-    sun_vk_destroy_context(context);
+    *out = context;
     return 0;
   }
   context->api.get_device_queue(context->device, selected_family, 0,
@@ -1079,7 +1070,7 @@ static int sun_vk_create_context(SunVkContext **out, int *status) {
                                        &context->command_pool) != VK_SUCCESS) {
     sun_vk_copy_info(context, "Vulkan command-pool creation failed");
     *status = SUN_VK_INIT_FAILED;
-    sun_vk_destroy_context(context);
+    *out = context;
     return 0;
   }
   VkFenceCreateInfo fence_info;
@@ -1089,7 +1080,7 @@ static int sun_vk_create_context(SunVkContext **out, int *status) {
                                 &context->fence) != VK_SUCCESS) {
     sun_vk_copy_info(context, "Vulkan fence creation failed");
     *status = SUN_VK_INIT_FAILED;
-    sun_vk_destroy_context(context);
+    *out = context;
     return 0;
   }
   VkPushConstantRange push_range;
@@ -1107,7 +1098,7 @@ static int sun_vk_create_context(SunVkContext **out, int *status) {
       VK_SUCCESS) {
     sun_vk_copy_info(context, "Vulkan pipeline-layout creation failed");
     *status = SUN_VK_INIT_FAILED;
-    sun_vk_destroy_context(context);
+    *out = context;
     return 0;
   }
   if (!sun_vk_create_shader(context, kSun_sun_spirv,
@@ -1118,7 +1109,7 @@ static int sun_vk_create_context(SunVkContext **out, int *status) {
                             &context->visual_shader)) {
     sun_vk_copy_info(context, "Vulkan SPIR-V shader-module creation failed");
     *status = SUN_VK_INIT_FAILED;
-    sun_vk_destroy_context(context);
+    *out = context;
     return 0;
   }
   char api_text[32];
@@ -1492,6 +1483,7 @@ uint64_t moui_vulkan_context_create(void) {
   SunVkContext *context = NULL;
   int status = SUN_VK_INIT_FAILED;
   if (!sun_vk_create_context(&context, &status)) {
+    sun_vk_destroy_context(context);
     return 0;
   }
   return (uint64_t) (uintptr_t) context;

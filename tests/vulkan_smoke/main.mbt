@@ -139,7 +139,13 @@ fn main {
       return
     }
     @vulkan.SunVulkanNoPhysicalDevice => {
-      smoke_skip("no Vulkan physical device")
+      smoke_skip(
+        if probe.info == "" {
+          "no Vulkan physical device"
+        } else {
+          "no Vulkan physical device: " + probe.info
+        },
+      )
       return
     }
     @vulkan.SunVulkanUnsupported => {
