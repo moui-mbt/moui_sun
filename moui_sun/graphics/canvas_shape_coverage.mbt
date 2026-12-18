@@ -469,6 +469,62 @@ fn Canvas::fill_solid_span_row(
 }
 
 ///|
+/// Coverage-blend one SourceOver pixel when the destination is opaque.
+///
+/// With `dst.a == 255`, Porter-Duff SourceOver keeps the output alpha at 255
+/// and each channel reduces to the same single-rounding lerp as
+/// `sun_lerp_channel`. Non-opaque destinations fall back to the general path;
+/// their coverage-scaled color cannot be reduced without changing the result.
+fn blend_coverage_source_over_pixel(
+  pixmap : Pixmap,
+  x : Int32,
+  y : Int32,
+  color : Color,
+  covered : Int32,
+  sample_count : Int32,
+) -> Bool {
+  let coverage = coverage_to_byte(covered, sample_count).to_int()
+  let pixels = pixmap.pixels
+  let offset = (y * pixmap.width + x) * 4
+  if pixels[offset + 3] != clamp_byte(255) {
+    return blend_coverage_pixel(
+      pixmap,
+      x,
+      y,
+      color,
+      covered,
+      sample_count,
+      SourceOver,
+    )
+  }
+  let alpha = (color.a.to_int() * coverage + 127) / 255
+  if alpha <= 0 {
+    return false
+  }
+  if alpha == 255 {
+    pixels[offset] = color.r
+    pixels[offset + 1] = color.g
+    pixels[offset + 2] = color.b
+    return true
+  }
+  let inverse = 255 - alpha
+  pixels[offset] = sun_lerp_channel(color.r, pixels[offset], alpha, inverse)
+  pixels[offset + 1] = sun_lerp_channel(
+    color.g,
+    pixels[offset + 1],
+    alpha,
+    inverse,
+  )
+  pixels[offset + 2] = sun_lerp_channel(
+    color.b,
+    pixels[offset + 2],
+    alpha,
+    inverse,
+  )
+  true
+}
+
+///|
 /// Blend one accumulated coverage row into the pixmap.
 ///
 /// The paint sampler is built once per shape and reused for every pixel, so a
@@ -508,15 +564,26 @@ fn Canvas::blend_coverage_row(
       let covered = (coverage * 255.0 + 0.5).to_int()
       if covered > 0 {
         let color = sampler.sample(px.to_double() + 0.5, y.to_double() + 0.5)
-        let did_blend = blend_coverage_pixel(
-          self.pixmap,
-          px,
-          y,
-          color,
-          covered,
-          255,
-          paint.blend_mode,
-        )
+        let did_blend = if paint.blend_mode is SourceOver {
+          blend_coverage_source_over_pixel(
+            self.pixmap,
+            px,
+            y,
+            color,
+            covered,
+            255,
+          )
+        } else {
+          blend_coverage_pixel(
+            self.pixmap,
+            px,
+            y,
+            color,
+            covered,
+            255,
+            paint.blend_mode,
+          )
+        }
         if did_blend {
           dirty_start = dirty_start.min(px)
           dirty_end = dirty_end.max(px + 1)
