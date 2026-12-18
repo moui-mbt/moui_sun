@@ -1,0 +1,140 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+  PLATFORM_IDS,
+  matrixMarkdown,
+  readCapabilityCatalog,
+  readMatrix,
+  summarizeMatrix,
+  validateMatrix,
+} from "./lib/matrix.mjs";
+
+const matrix = readMatrix();
+const catalog = readCapabilityCatalog();
+
+const clone = () => structuredClone(matrix);
+const errorsFor = candidate => validateMatrix(candidate, catalog).errors;
+
+test("the checked-in matrix is valid and covers the catalog exactly", () => {
+  const result = validateMatrix(matrix, catalog);
+  assert.deepEqual(result.errors, []);
+  assert.equal(matrix.capabilities.length, catalog.features.length);
+  assert.deepEqual(
+    matrix.capabilities.map(capability => capability.id),
+    catalog.features.map(feature => feature.feature),
+  );
+});
+
+test("the matrix is 17 capabilities across the six target platforms", () => {
+  assert.equal(matrix.capabilities.length, 17);
+  assert.deepEqual(matrix.platforms.map(platform => platform.id), PLATFORM_IDS);
+  const summary = summarizeMatrix(matrix);
+  assert.equal(summary.capabilities, 17);
+  assert.equal(summary.platforms, 6);
+  assert.equal(summary.cells, 102);
+  assert.equal(
+    PLATFORM_IDS.reduce(
+      (total, id) => total + Object.values(summary.byPlatform[id]).reduce((a, b) => a + b, 0),
+      0,
+    ),
+    102,
+  );
+});
+
+test("the six target platforms exclude WASM/web and mobile routes stay unknown", () => {
+  assert.deepEqual(PLATFORM_IDS, ["macos", "ios", "windows", "android", "harmonyos", "linux"]);
+  for (const id of ["ios", "android", "harmonyos"]) {
+    const platform = matrix.platforms.find(entry => entry.id === id);
+    assert.equal(platform.routeStatus, "missing");
+    for (const capability of matrix.capabilities) {
+      assert.equal(capability.cells[id].status, "unknown");
+    }
+  }
+});
+
+test("supported cells cite executable evidence and unknown cells cite a gap audit", () => {
+  for (const capability of matrix.capabilities) {
+    for (const platform of matrix.platforms) {
+      const cell = capability.cells[platform.id];
+      assert.ok(cell.evidence.length > 0);
+      const evidence = cell.evidence.map(id => matrix.evidenceCatalog[id]);
+      assert.ok(evidence.every(Boolean));
+      if (cell.status === "supported" || cell.status === "partial") {
+        assert.ok(
+          evidence.some(entry => entry.kind !== "gap-audit"),
+          `${capability.id}/${platform.id} must not claim ${cell.status} from a gap audit`,
+        );
+      }
+      if (cell.status === "unknown") {
+        assert.ok(
+          evidence.some(entry => entry.kind === "gap-audit"),
+          `${capability.id}/${platform.id} must identify the evidence gap`,
+        );
+      }
+    }
+  }
+});
+
+test("a supported or partial claim cannot exceed the provider catalog", () => {
+  const candidate = clone();
+  const shaping = candidate.capabilities.find(capability => capability.id === "TextShaping");
+  shaping.cells.macos.status = "supported";
+  assert.ok(
+    errorsFor(candidate).some(error =>
+      error.includes("TextShaping/macos cannot be supported while the catalog is partial"),
+    ),
+  );
+});
+
+test("an unknown cell cannot cite a passing test without a platform route", () => {
+  const candidate = clone();
+  const rect = candidate.capabilities.find(capability => capability.id === "Rect");
+  rect.cells.ios.evidence = ["rect-pixels"];
+  assert.ok(
+    errorsFor(candidate).some(error => error.includes("Rect/ios is unknown without a gap-audit")),
+  );
+});
+
+test("a supported cell cannot cite only a gap audit", () => {
+  const candidate = clone();
+  const rect = candidate.capabilities.find(capability => capability.id === "Rect");
+  rect.cells.macos.evidence = ["gap-ios"];
+  assert.ok(
+    errorsFor(candidate).some(error =>
+      error.includes("Rect/macos is supported but cites only a gap audit"),
+    ),
+  );
+});
+
+test("the validator rejects an invalid status", () => {
+  const candidate = clone();
+  const rect = candidate.capabilities.find(capability => capability.id === "Rect");
+  rect.cells.linux.status = "optimistic";
+  assert.ok(errorsFor(candidate).some(error => error.includes("has invalid status optimistic")));
+});
+
+test("the validator rejects a missing platform cell", () => {
+  const candidate = clone();
+  const rect = candidate.capabilities.find(capability => capability.id === "Rect");
+  delete rect.cells.windows;
+  assert.ok(errorsFor(candidate).some(error => error.includes("Rect is missing platform cell windows")));
+});
+
+test("the validator rejects duplicate capability rows and unknown evidence refs", () => {
+  const duplicate = clone();
+  duplicate.capabilities.push(structuredClone(duplicate.capabilities[0]));
+  assert.ok(errorsFor(duplicate).some(error => error.includes("duplicate ids")));
+
+  const badEvidence = clone();
+  badEvidence.capabilities[0].cells.linux.evidence = ["does-not-exist"];
+  assert.ok(errorsFor(badEvidence).some(error => error.includes("cites unknown evidence does-not-exist")));
+});
+
+test("the generated markdown table has one row per capability and one column per platform", () => {
+  const markdown = matrixMarkdown(matrix);
+  const rows = markdown.split("\n");
+  assert.equal(rows.length, matrix.capabilities.length + 2);
+  for (const platform of matrix.platforms) {
+    assert.ok(rows[0].includes(platform.label));
+  }
+});

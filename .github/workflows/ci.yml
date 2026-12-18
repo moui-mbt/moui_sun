@@ -58,6 +58,13 @@ jobs:
           node --test tools/validate-release-closure.test.mjs
           node tools/validate-release-closure.mjs
 
+      - name: Check parity evidence skeleton
+        shell: bash
+        run: |
+          node --test tests/parity/matrix.test.mjs tests/parity/report.test.mjs tests/parity/baseline.test.mjs
+          node tests/parity/run.mjs --skip-suites --out artifacts/parity-matrix
+          node tests/parity/baseline.mjs --out artifacts/parity-matrix/baseline.json
+
       - name: Check formatting
         shell: bash
         run: moon fmt --check
@@ -101,6 +108,7 @@ jobs:
           name: moui-sun-linux-behavior-evidence
           path: |
             MoUI-Sun/artifacts/vm-sun/report.json
+            MoUI-Sun/artifacts/parity-matrix/
           if-no-files-found: warn
 
   macos:

@@ -1,0 +1,581 @@
+{
+  "schemaVersion": 1,
+  "kind": "moui-sun-parity-matrix",
+  "description": "Evidence matrix for the 17 Sun renderer capabilities across the six MoUI parity target platforms. A cell is a claim about evidence in this repository, not about a platform that has no route here.",
+  "capabilityCatalog": "checks/capabilities.json",
+  "baseline": {
+    "measuredAt": "2026-11-19",
+    "platform": "linux",
+    "cells": 60,
+    "avgPct": 7.93,
+    "worstPct": 19.72,
+    "worstCell": "checkbox/dark/focused",
+    "source": "docs/plans/active/sun-visual-parity.md"
+  },
+  "targets": {
+    "maxAvgPct": 3,
+    "maxWorstPct": 10
+  },
+  "platforms": [
+    {
+      "id": "macos",
+      "label": "macOS",
+      "target": "native",
+      "routeStatus": "supported",
+      "route": "sun_cpu is the all-platform fallback; internal sun_metal is preferred when a compatible native surface and Metal probe succeed",
+      "evidence": ["ci-macos", "backend-boundary"]
+    },
+    {
+      "id": "ios",
+      "label": "iOS",
+      "target": "native",
+      "routeStatus": "missing",
+      "route": "none in this repository",
+      "gap": "No iOS host or presentation route, CI job, platform-font branch, or simulator parity artifact exists in MoUI-Sun. The shared native renderer is not iOS evidence.",
+      "evidence": ["gap-ios"]
+    },
+    {
+      "id": "windows",
+      "label": "Windows",
+      "target": "native",
+      "routeStatus": "supported",
+      "route": "sun_cpu through the MoUI host CPU-present target",
+      "evidence": ["ci-windows", "backend-boundary"]
+    },
+    {
+      "id": "android",
+      "label": "Android",
+      "target": "native",
+      "routeStatus": "missing",
+      "route": "none in this repository",
+      "gap": "No Android host or presentation route, Gradle/NDK bridge, CI job, or emulator parity artifact exists in MoUI-Sun. The shared native renderer is not Android evidence.",
+      "evidence": ["gap-android"]
+    },
+    {
+      "id": "harmonyos",
+      "label": "HarmonyOS",
+      "target": "native",
+      "routeStatus": "missing",
+      "route": "none in this repository",
+      "gap": "No HarmonyOS host or presentation route, DevEco/OHOS bridge, CI job, or device/emulator parity artifact exists in MoUI-Sun. The shared native renderer is not HarmonyOS evidence.",
+      "evidence": ["gap-harmonyos"]
+    },
+    {
+      "id": "linux",
+      "label": "Linux",
+      "target": "native",
+      "routeStatus": "supported",
+      "route": "sun_cpu through the MoUI host CPU-present target",
+      "evidence": ["ci-linux", "backend-boundary"]
+    }
+  ],
+  "platformScope": {
+    "sixTargets": ["macos", "ios", "windows", "android", "harmonyos", "linux"],
+    "wasmWebExcluded": "The Sun renderer provider declares supported_targets = \"native\" in moui_sun_renderer/moon.pkg. The only wasm-gc declarations in this repository are MoUI app fixtures under tests/fixtures and are not Sun renderer routes.",
+    "statusMeaning": {
+      "supported": "A passing automated test or a checked behavioral artifact covers the capability on that platform route.",
+      "partial": "The capability is implemented and tested only for part of its contract, matching the provider catalog status.",
+      "missing": "The capability is not implemented for that platform route.",
+      "not-applicable": "The capability does not apply to that platform route.",
+      "unknown": "No platform-specific evidence exists either way. This is intentionally not promoted to supported."
+    }
+  },
+  "evidenceCatalog": {
+    "rect-pixels": {
+      "kind": "test",
+      "ref": "moui_sun_renderer/renderer_test.mbt",
+      "name": "sun renderer presents rect pixels"
+    },
+    "rect-golden": {
+      "kind": "test",
+      "ref": "tests/golden/golden_test.mbt",
+      "name": "golden scenes match the checked-in pixel baselines",
+      "note": "solid_and_rounded_rects scene"
+    },
+    "rounded-path": {
+      "kind": "test",
+      "ref": "moui_sun/graphics/path_test.mbt",
+      "name": "Path::add_rounded_rect creates cubic corner path"
+    },
+    "gradient-multistop": {
+      "kind": "test",
+      "ref": "moui_sun_renderer/renderer_gradient_test.mbt",
+      "name": "sun renderer renders multi-stop gradient pixels"
+    },
+    "gradient-golden": {
+      "kind": "test",
+      "ref": "tests/golden/golden_test.mbt",
+      "name": "golden scenes match the checked-in pixel baselines",
+      "note": "linear_gradient scene"
+    },
+    "shadow-pixels": {
+      "kind": "test",
+      "ref": "moui_sun_renderer/renderer_test.mbt",
+      "name": "sun renderer DrawShadow renders shadow behind rect"
+    },
+    "shadow-falloff": {
+      "kind": "test",
+      "ref": "moui_sun_renderer/renderer_test.mbt",
+      "name": "sun renderer triple-pass blur produces smooth falloff"
+    },
+    "text-draw": {
+      "kind": "test",
+      "ref": "moui_sun_renderer/renderer_test.mbt",
+      "name": "sun renderer draws text without unsupported diagnostic"
+    },
+    "text-clip": {
+      "kind": "test",
+      "ref": "moui_sun_renderer/renderer_text_fallback_test.mbt",
+      "name": "sun renderer text drawing clips glyphs to the TextRun frame"
+    },
+    "image-codec": {
+      "kind": "test",
+      "ref": "moui_sun_renderer/renderer_image_codec_test.mbt",
+      "name": "sun renderer decodes jpeg data uri and local files"
+    },
+    "image-lifecycle": {
+      "kind": "test",
+      "ref": "moui_sun_renderer/renderer_test.mbt",
+      "name": "sun renderer records ready image lifecycle once for cached image draws"
+    },
+    "clip-rect": {
+      "kind": "test",
+      "ref": "moui_sun_renderer/renderer_scope_test.mbt",
+      "name": "sun renderer rectangular clip inherits 2x scale factor"
+    },
+    "clip-rounded": {
+      "kind": "test",
+      "ref": "moui_sun_renderer/renderer_test.mbt",
+      "name": "sun renderer rounded clip masks corner pixel"
+    },
+    "transform-scope": {
+      "kind": "test",
+      "ref": "moui_sun_renderer/renderer_scope_test.mbt",
+      "name": "sun renderer transform scope translates drawing"
+    },
+    "transform-golden": {
+      "kind": "test",
+      "ref": "tests/golden/golden_test.mbt",
+      "name": "golden scenes match the checked-in pixel baselines",
+      "note": "clip_transform_opacity scene"
+    },
+    "opacity-nested": {
+      "kind": "test",
+      "ref": "moui_sun_renderer/renderer_test.mbt",
+      "name": "sun renderer nested layers with opacity compositing"
+    },
+    "opacity-layer": {
+      "kind": "test",
+      "ref": "moui_sun_renderer/renderer_test.mbt",
+      "name": "sun renderer applies layer spec opacity at compositing"
+    },
+    "layer-cache": {
+      "kind": "test",
+      "ref": "moui_sun_renderer/renderer_test.mbt",
+      "name": "sun renderer cached layer renders and caches on first draw"
+    },
+    "layer-nested": {
+      "kind": "test",
+      "ref": "moui_sun_renderer/renderer_test.mbt",
+      "name": "sun renderer nested layers with opacity compositing"
+    },
+    "blend-advanced": {
+      "kind": "test",
+      "ref": "moui_sun_renderer/renderer_blend_wbtest.mbt",
+      "name": "sun blend mapping covers the advanced modes"
+    },
+    "blend-multiply": {
+      "kind": "test",
+      "ref": "moui_sun_renderer/renderer_test.mbt",
+      "name": "sun renderer applies multiply blend mode in layer compositing"
+    },
+    "filter-blur": {
+      "kind": "test",
+      "ref": "moui_sun_renderer/renderer_test.mbt",
+      "name": "sun renderer blur filter softens edge"
+    },
+    "filter-brightness": {
+      "kind": "test",
+      "ref": "moui_sun_renderer/renderer_test.mbt",
+      "name": "sun renderer brightness filter applies via pixmap compositing"
+    },
+    "filter-transform": {
+      "kind": "test",
+      "ref": "moui_sun_renderer/renderer_scope_test.mbt",
+      "name": "sun renderer nested filter inside transform scope"
+    },
+    "path-fill": {
+      "kind": "test",
+      "ref": "moui_sun_renderer/renderer_test.mbt",
+      "name": "sun renderer DrawPath fills a rect path"
+    },
+    "path-stroke": {
+      "kind": "test",
+      "ref": "moui_sun_renderer/renderer_test.mbt",
+      "name": "sun renderer DrawPath strokes a rect path"
+    },
+    "path-golden": {
+      "kind": "test",
+      "ref": "tests/golden/golden_test.mbt",
+      "name": "golden scenes match the checked-in pixel baselines",
+      "note": "path_fill scene"
+    },
+    "shader-checker": {
+      "kind": "test",
+      "ref": "moui_sun_renderer/renderer_test.mbt",
+      "name": "sun renderer checker shader alternates tiles"
+    },
+    "shader-vignette": {
+      "kind": "test",
+      "ref": "moui_sun_renderer/renderer_test.mbt",
+      "name": "sun renderer vignette shader paints radial fallback"
+    },
+    "shaping-paragraph": {
+      "kind": "test",
+      "ref": "moui_sun_renderer/renderer_text_fallback_test.mbt",
+      "name": "sun renderer text system reports renderer paragraph metadata"
+    },
+    "shaping-rtl": {
+      "kind": "test",
+      "ref": "moui_sun_renderer/renderer_text_fallback_test.mbt",
+      "name": "sun renderer text selection diagnostic observes rtl visual order"
+    },
+    "shaping-wrap": {
+      "kind": "test",
+      "ref": "moui_sun_renderer/renderer_text_fallback_test.mbt",
+      "name": "sun renderer text system wraps measured text to max width"
+    },
+    "emoji-measure": {
+      "kind": "test",
+      "ref": "moui_sun_renderer/renderer_text_fallback_test.mbt",
+      "name": "sun renderer text system measures mixed emoji through registered fallback faces"
+    },
+    "emoji-diagnostic": {
+      "kind": "test",
+      "ref": "moui_sun_renderer/renderer_text_fallback_test.mbt",
+      "name": "sun renderer emoji fallback diagnostic reports registered font fallback without color proof"
+    },
+    "async-wait": {
+      "kind": "test",
+      "ref": "moui_sun_renderer/renderer_test.mbt",
+      "name": "sun renderer async image loading waits for explicit completion"
+    },
+    "async-retry": {
+      "kind": "test",
+      "ref": "moui_sun_renderer/renderer_image_retry_test.mbt",
+      "name": "sun renderer accepts host bytes after an earlier source read failure"
+    },
+    "ci-macos": {
+      "kind": "ci",
+      "ref": ".github/workflows/ci.yml",
+      "name": "macOS Sun lab"
+    },
+    "ci-windows": {
+      "kind": "ci",
+      "ref": ".github/workflows/ci.yml",
+      "name": "Windows Sun lab"
+    },
+    "ci-linux": {
+      "kind": "ci",
+      "ref": ".github/workflows/ci.yml",
+      "name": "Linux Sun lab"
+    },
+    "backend-boundary": {
+      "kind": "doc",
+      "ref": "docs/compatibility.md",
+      "name": "Backend selection and presentation boundary"
+    },
+    "gap-ios": {
+      "kind": "gap-audit",
+      "ref": "docs/parity.md#platform-scope",
+      "name": "No iOS route in this repository"
+    },
+    "gap-android": {
+      "kind": "gap-audit",
+      "ref": "docs/parity.md#platform-scope",
+      "name": "No Android route in this repository"
+    },
+    "gap-harmonyos": {
+      "kind": "gap-audit",
+      "ref": "docs/parity.md#platform-scope",
+      "name": "No HarmonyOS route in this repository"
+    }
+  },
+  "capabilities": [
+    {
+      "id": "Rect",
+      "cells": {
+        "macos": {"status": "supported", "evidence": ["rect-pixels", "rect-golden"]},
+        "ios": {"status": "unknown", "evidence": ["gap-ios"]},
+        "windows": {"status": "supported", "evidence": ["rect-pixels", "rect-golden"]},
+        "android": {"status": "unknown", "evidence": ["gap-android"]},
+        "harmonyos": {"status": "unknown", "evidence": ["gap-harmonyos"]},
+        "linux": {"status": "supported", "evidence": ["rect-pixels", "rect-golden"]}
+      }
+    },
+    {
+      "id": "RoundedRect",
+      "cells": {
+        "macos": {"status": "supported", "evidence": ["rounded-path", "rect-golden"]},
+        "ios": {"status": "unknown", "evidence": ["gap-ios"]},
+        "windows": {"status": "supported", "evidence": ["rounded-path", "rect-golden"]},
+        "android": {"status": "unknown", "evidence": ["gap-android"]},
+        "harmonyos": {"status": "unknown", "evidence": ["gap-harmonyos"]},
+        "linux": {"status": "supported", "evidence": ["rounded-path", "rect-golden"]}
+      }
+    },
+    {
+      "id": "Gradient",
+      "cells": {
+        "macos": {"status": "supported", "evidence": ["gradient-multistop", "gradient-golden"]},
+        "ios": {"status": "unknown", "evidence": ["gap-ios"]},
+        "windows": {"status": "supported", "evidence": ["gradient-multistop", "gradient-golden"]},
+        "android": {"status": "unknown", "evidence": ["gap-android"]},
+        "harmonyos": {"status": "unknown", "evidence": ["gap-harmonyos"]},
+        "linux": {"status": "supported", "evidence": ["gradient-multistop", "gradient-golden"]}
+      }
+    },
+    {
+      "id": "Shadow",
+      "cells": {
+        "macos": {"status": "supported", "evidence": ["shadow-pixels", "shadow-falloff"]},
+        "ios": {"status": "unknown", "evidence": ["gap-ios"]},
+        "windows": {"status": "supported", "evidence": ["shadow-pixels", "shadow-falloff"]},
+        "android": {"status": "unknown", "evidence": ["gap-android"]},
+        "harmonyos": {"status": "unknown", "evidence": ["gap-harmonyos"]},
+        "linux": {"status": "supported", "evidence": ["shadow-pixels", "shadow-falloff"]}
+      }
+    },
+    {
+      "id": "Text",
+      "cells": {
+        "macos": {"status": "supported", "evidence": ["text-draw", "text-clip"]},
+        "ios": {"status": "unknown", "evidence": ["gap-ios"]},
+        "windows": {"status": "supported", "evidence": ["text-draw", "text-clip"]},
+        "android": {"status": "unknown", "evidence": ["gap-android"]},
+        "harmonyos": {"status": "unknown", "evidence": ["gap-harmonyos"]},
+        "linux": {"status": "supported", "evidence": ["text-draw", "text-clip"]}
+      }
+    },
+    {
+      "id": "Image",
+      "cells": {
+        "macos": {"status": "supported", "evidence": ["image-codec", "image-lifecycle"]},
+        "ios": {"status": "unknown", "evidence": ["gap-ios"]},
+        "windows": {"status": "supported", "evidence": ["image-codec", "image-lifecycle"]},
+        "android": {"status": "unknown", "evidence": ["gap-android"]},
+        "harmonyos": {"status": "unknown", "evidence": ["gap-harmonyos"]},
+        "linux": {"status": "supported", "evidence": ["image-codec", "image-lifecycle"]}
+      }
+    },
+    {
+      "id": "Clip",
+      "cells": {
+        "macos": {"status": "supported", "evidence": ["clip-rect", "clip-rounded"]},
+        "ios": {"status": "unknown", "evidence": ["gap-ios"]},
+        "windows": {"status": "supported", "evidence": ["clip-rect", "clip-rounded"]},
+        "android": {"status": "unknown", "evidence": ["gap-android"]},
+        "harmonyos": {"status": "unknown", "evidence": ["gap-harmonyos"]},
+        "linux": {"status": "supported", "evidence": ["clip-rect", "clip-rounded"]}
+      }
+    },
+    {
+      "id": "Transform",
+      "cells": {
+        "macos": {"status": "supported", "evidence": ["transform-scope", "transform-golden"]},
+        "ios": {"status": "unknown", "evidence": ["gap-ios"]},
+        "windows": {"status": "supported", "evidence": ["transform-scope", "transform-golden"]},
+        "android": {"status": "unknown", "evidence": ["gap-android"]},
+        "harmonyos": {"status": "unknown", "evidence": ["gap-harmonyos"]},
+        "linux": {"status": "supported", "evidence": ["transform-scope", "transform-golden"]}
+      }
+    },
+    {
+      "id": "Opacity",
+      "cells": {
+        "macos": {"status": "supported", "evidence": ["opacity-nested", "opacity-layer"]},
+        "ios": {"status": "unknown", "evidence": ["gap-ios"]},
+        "windows": {"status": "supported", "evidence": ["opacity-nested", "opacity-layer"]},
+        "android": {"status": "unknown", "evidence": ["gap-android"]},
+        "harmonyos": {"status": "unknown", "evidence": ["gap-harmonyos"]},
+        "linux": {"status": "supported", "evidence": ["opacity-nested", "opacity-layer"]}
+      }
+    },
+    {
+      "id": "LayerCompositing",
+      "cells": {
+        "macos": {"status": "supported", "evidence": ["layer-cache", "layer-nested"]},
+        "ios": {"status": "unknown", "evidence": ["gap-ios"]},
+        "windows": {"status": "supported", "evidence": ["layer-cache", "layer-nested"]},
+        "android": {"status": "unknown", "evidence": ["gap-android"]},
+        "harmonyos": {"status": "unknown", "evidence": ["gap-harmonyos"]},
+        "linux": {"status": "supported", "evidence": ["layer-cache", "layer-nested"]}
+      }
+    },
+    {
+      "id": "BlendMode",
+      "cells": {
+        "macos": {"status": "supported", "evidence": ["blend-advanced", "blend-multiply"]},
+        "ios": {"status": "unknown", "evidence": ["gap-ios"]},
+        "windows": {"status": "supported", "evidence": ["blend-advanced", "blend-multiply"]},
+        "android": {"status": "unknown", "evidence": ["gap-android"]},
+        "harmonyos": {"status": "unknown", "evidence": ["gap-harmonyos"]},
+        "linux": {"status": "supported", "evidence": ["blend-advanced", "blend-multiply"]}
+      }
+    },
+    {
+      "id": "FilterEffect",
+      "cells": {
+        "macos": {"status": "supported", "evidence": ["filter-blur", "filter-brightness", "filter-transform"]},
+        "ios": {"status": "unknown", "evidence": ["gap-ios"]},
+        "windows": {"status": "supported", "evidence": ["filter-blur", "filter-brightness", "filter-transform"]},
+        "android": {"status": "unknown", "evidence": ["gap-android"]},
+        "harmonyos": {"status": "unknown", "evidence": ["gap-harmonyos"]},
+        "linux": {"status": "supported", "evidence": ["filter-blur", "filter-brightness", "filter-transform"]}
+      }
+    },
+    {
+      "id": "PathVector",
+      "cells": {
+        "macos": {"status": "supported", "evidence": ["path-fill", "path-stroke", "path-golden"]},
+        "ios": {"status": "unknown", "evidence": ["gap-ios"]},
+        "windows": {"status": "supported", "evidence": ["path-fill", "path-stroke", "path-golden"]},
+        "android": {"status": "unknown", "evidence": ["gap-android"]},
+        "harmonyos": {"status": "unknown", "evidence": ["gap-harmonyos"]},
+        "linux": {"status": "supported", "evidence": ["path-fill", "path-stroke", "path-golden"]}
+      }
+    },
+    {
+      "id": "ShaderEffect",
+      "cells": {
+        "macos": {"status": "supported", "evidence": ["shader-checker", "shader-vignette"]},
+        "ios": {"status": "unknown", "evidence": ["gap-ios"]},
+        "windows": {"status": "supported", "evidence": ["shader-checker", "shader-vignette"]},
+        "android": {"status": "unknown", "evidence": ["gap-android"]},
+        "harmonyos": {"status": "unknown", "evidence": ["gap-harmonyos"]},
+        "linux": {"status": "supported", "evidence": ["shader-checker", "shader-vignette"]}
+      }
+    },
+    {
+      "id": "TextShaping",
+      "cells": {
+        "macos": {"status": "partial", "evidence": ["shaping-paragraph", "shaping-rtl", "shaping-wrap"]},
+        "ios": {"status": "unknown", "evidence": ["gap-ios"]},
+        "windows": {"status": "partial", "evidence": ["shaping-paragraph", "shaping-rtl", "shaping-wrap"]},
+        "android": {"status": "unknown", "evidence": ["gap-android"]},
+        "harmonyos": {"status": "unknown", "evidence": ["gap-harmonyos"]},
+        "linux": {"status": "partial", "evidence": ["shaping-paragraph", "shaping-rtl", "shaping-wrap"]}
+      }
+    },
+    {
+      "id": "EmojiText",
+      "cells": {
+        "macos": {"status": "partial", "evidence": ["emoji-measure", "emoji-diagnostic"]},
+        "ios": {"status": "unknown", "evidence": ["gap-ios"]},
+        "windows": {"status": "partial", "evidence": ["emoji-measure", "emoji-diagnostic"]},
+        "android": {"status": "unknown", "evidence": ["gap-android"]},
+        "harmonyos": {"status": "unknown", "evidence": ["gap-harmonyos"]},
+        "linux": {"status": "partial", "evidence": ["emoji-measure", "emoji-diagnostic"]}
+      }
+    },
+    {
+      "id": "AsyncImage",
+      "cells": {
+        "macos": {"status": "supported", "evidence": ["async-wait", "async-retry"]},
+        "ios": {"status": "unknown", "evidence": ["gap-ios"]},
+        "windows": {"status": "supported", "evidence": ["async-wait", "async-retry"]},
+        "android": {"status": "unknown", "evidence": ["gap-android"]},
+        "harmonyos": {"status": "unknown", "evidence": ["gap-harmonyos"]},
+        "linux": {"status": "supported", "evidence": ["async-wait", "async-retry"]}
+      }
+    }
+  ],
+  "automation": {
+    "suites": [
+      {
+        "id": "sun-capabilities",
+        "purpose": "Check that the provider catalog still declares all 17 capabilities",
+        "platforms": ["linux", "macos", "windows"],
+        "command": ["moon", "test", "tools/capabilities", "--target", "native"],
+        "default": true,
+        "timeoutMs": 300000,
+        "covers": ["Rect", "RoundedRect", "Gradient", "Shadow", "Text", "Image", "Clip", "Transform", "Opacity", "LayerCompositing", "BlendMode", "FilterEffect", "PathVector", "ShaderEffect", "TextShaping", "EmojiText", "AsyncImage"]
+      },
+      {
+        "id": "sun-golden",
+        "purpose": "Recompute the checked-in golden hashes and prove deterministic geometry output",
+        "platforms": ["linux", "macos", "windows"],
+        "command": ["moon", "test", "tests/golden", "--target", "native"],
+        "default": true,
+        "timeoutMs": 300000,
+        "covers": ["Rect", "RoundedRect", "Gradient", "Clip", "Transform", "Opacity", "PathVector"]
+      },
+      {
+        "id": "sun-core-graphics",
+        "purpose": "Run the CPU raster graphics package",
+        "platforms": ["linux", "macos", "windows"],
+        "command": ["moon", "test", "moui_sun/graphics", "--target", "native"],
+        "default": false,
+        "timeoutMs": 600000,
+        "covers": ["Rect", "RoundedRect", "Gradient", "Clip", "Transform", "Opacity", "LayerCompositing", "BlendMode", "FilterEffect", "PathVector", "ShaderEffect"]
+      },
+      {
+        "id": "sun-core-text",
+        "purpose": "Run the CPU text and shaping package",
+        "platforms": ["linux", "macos", "windows"],
+        "command": ["moon", "test", "moui_sun/text", "--target", "native"],
+        "default": false,
+        "timeoutMs": 600000,
+        "covers": ["Text", "TextShaping", "EmojiText"]
+      },
+      {
+        "id": "sun-core-renderer",
+        "purpose": "Run the CPU renderer package",
+        "platforms": ["linux", "macos", "windows"],
+        "command": ["moon", "test", "moui_sun/renderer", "--target", "native"],
+        "default": false,
+        "timeoutMs": 600000,
+        "covers": ["Rect", "RoundedRect", "LayerCompositing", "Clip"]
+      },
+      {
+        "id": "sun-core-softbuffer",
+        "purpose": "Run the softbuffer and present scheduling package",
+        "platforms": ["linux", "macos", "windows"],
+        "command": ["moon", "test", "moui_sun/softbuffer", "--target", "native"],
+        "default": false,
+        "timeoutMs": 600000,
+        "covers": ["LayerCompositing", "FilterEffect", "BlendMode", "ShaderEffect"]
+      },
+      {
+        "id": "sun-provider",
+        "purpose": "Run the renderer provider, including the host CPU-present regression",
+        "platforms": ["linux", "macos", "windows"],
+        "command": ["moon", "test", "moui_sun_renderer", "--target", "native"],
+        "default": false,
+        "timeoutMs": 600000,
+        "covers": ["Rect", "RoundedRect", "Gradient", "Shadow", "Text", "Image", "Clip", "Transform", "Opacity", "LayerCompositing", "BlendMode", "FilterEffect", "PathVector", "ShaderEffect", "TextShaping", "EmojiText", "AsyncImage"]
+      },
+      {
+        "id": "sun-metal-stub",
+        "purpose": "Run the internal Metal package through its portable stub",
+        "platforms": ["linux", "macos", "windows"],
+        "command": ["moon", "test", "moui_sun_renderer/metal", "--target", "native"],
+        "default": false,
+        "timeoutMs": 600000,
+        "covers": ["Rect", "RoundedRect", "Gradient", "Shadow", "Text", "Image", "Clip", "Transform", "Opacity", "LayerCompositing", "BlendMode", "FilterEffect", "PathVector", "ShaderEffect", "TextShaping", "EmojiText", "AsyncImage"]
+      }
+    ],
+    "visual": {
+      "sunDir": "artifacts/vm-sun",
+      "referenceDir": "artifacts/vm-skia",
+      "maxAvgPct": 3,
+      "maxWorstPct": 10,
+      "command": "node scripts/visual-parity-gate.mjs --sun artifacts/vm-sun --skia artifacts/vm-skia --report-only"
+    }
+  },
+  "goldens": {
+    "kind": "digest-only",
+    "path": "tests/golden/baselines.mbt",
+    "note": "The checked-in goldens are FNV-1a RGBA hashes. They prove deterministic scene output but cannot produce avg/worst visual percentages; paired pixel artifacts are required for that."
+  }
+}
