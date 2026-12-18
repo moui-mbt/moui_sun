@@ -245,6 +245,51 @@
       "ref": "moui_sun_renderer/renderer_text_fallback_test.mbt",
       "name": "sun renderer text system wraps measured text to max width"
     },
+    "text-conformance-cjk": {
+      "kind": "test",
+      "ref": "tests/text_conformance/cases.mbt",
+      "name": "cjk.clusters.mixed_scripts, cjk.fallback.spans, cjk.caret.indices"
+    },
+    "text-conformance-linebreak": {
+      "kind": "test",
+      "ref": "tests/text_conformance/cases.mbt",
+      "name": "linebreak.classes, linebreak.latin.hyphen, linebreak.latin.word, linebreak.cjk.no_spaces"
+    },
+    "text-conformance-combining": {
+      "kind": "test",
+      "ref": "tests/text_conformance/cases.mbt",
+      "name": "combining.clusters.count, combining.caret.boundaries, combining.selection"
+    },
+    "text-conformance-emoji": {
+      "kind": "test",
+      "ref": "tests/text_conformance/cases.mbt",
+      "name": "emoji.zwj.cluster, emoji.zwj.caret, emoji.modifier_flag_variation.clusters, emoji.modifier_flag.caret, emoji.layout.spaces"
+    },
+    "text-conformance-bidi": {
+      "kind": "test",
+      "ref": "tests/text_conformance/cases.mbt",
+      "name": "bidi.visual.latin_hebrew, bidi.visual.rtl_base, bidi.visual.arabic, bidi.caret.run_boundaries"
+    },
+    "text-conformance-fallback": {
+      "kind": "test",
+      "ref": "tests/text_conformance/cases.mbt",
+      "name": "fallback.spans.order, fallback.missing.count, fallback.first_face_preferred"
+    },
+    "text-conformance-report": {
+      "kind": "test",
+      "ref": "tests/text_conformance/main.mbt",
+      "name": "byte-identical JSON report with schemaVersion, totals, and per-case status"
+    },
+    "text-grapheme-unit": {
+      "kind": "test",
+      "ref": "moui_sun/text/grapheme_test.mbt",
+      "name": "deterministic UAX #29 grapheme segmentation subset"
+    },
+    "text-bidi-unit": {
+      "kind": "test",
+      "ref": "moui_sun/text/bidi_test.mbt",
+      "name": "bidi base direction, run reversal, and neutral resolution"
+    },
     "emoji-measure": {
       "kind": "test",
       "ref": "moui_sun_renderer/renderer_text_fallback_test.mbt",
@@ -349,12 +394,12 @@
     {
       "id": "Text",
       "cells": {
-        "macos": {"status": "supported", "evidence": ["text-draw", "text-clip"]},
+        "macos": {"status": "supported", "evidence": ["text-draw", "text-clip", "text-conformance-cjk", "text-conformance-linebreak", "text-conformance-report"]},
         "ios": {"status": "unknown", "evidence": ["gap-ios"]},
-        "windows": {"status": "supported", "evidence": ["text-draw", "text-clip"]},
+        "windows": {"status": "supported", "evidence": ["text-draw", "text-clip", "text-conformance-cjk", "text-conformance-linebreak", "text-conformance-report"]},
         "android": {"status": "unknown", "evidence": ["gap-android"]},
         "harmonyos": {"status": "unknown", "evidence": ["gap-harmonyos"]},
-        "linux": {"status": "supported", "evidence": ["text-draw", "text-clip"]}
+        "linux": {"status": "supported", "evidence": ["text-draw", "text-clip", "text-conformance-cjk", "text-conformance-linebreak", "text-conformance-report"]}
       }
     },
     {
@@ -459,23 +504,23 @@
     {
       "id": "TextShaping",
       "cells": {
-        "macos": {"status": "partial", "evidence": ["shaping-paragraph", "shaping-rtl", "shaping-wrap"]},
+        "macos": {"status": "partial", "evidence": ["shaping-paragraph", "shaping-rtl", "shaping-wrap", "text-conformance-bidi", "text-conformance-combining", "text-conformance-linebreak", "text-conformance-fallback", "text-grapheme-unit", "text-bidi-unit"]},
         "ios": {"status": "unknown", "evidence": ["gap-ios"]},
-        "windows": {"status": "partial", "evidence": ["shaping-paragraph", "shaping-rtl", "shaping-wrap"]},
+        "windows": {"status": "partial", "evidence": ["shaping-paragraph", "shaping-rtl", "shaping-wrap", "text-conformance-bidi", "text-conformance-combining", "text-conformance-linebreak", "text-conformance-fallback", "text-grapheme-unit", "text-bidi-unit"]},
         "android": {"status": "unknown", "evidence": ["gap-android"]},
         "harmonyos": {"status": "unknown", "evidence": ["gap-harmonyos"]},
-        "linux": {"status": "partial", "evidence": ["shaping-paragraph", "shaping-rtl", "shaping-wrap"]}
+        "linux": {"status": "partial", "evidence": ["shaping-paragraph", "shaping-rtl", "shaping-wrap", "text-conformance-bidi", "text-conformance-combining", "text-conformance-linebreak", "text-conformance-fallback", "text-grapheme-unit", "text-bidi-unit"]}
       }
     },
     {
       "id": "EmojiText",
       "cells": {
-        "macos": {"status": "partial", "evidence": ["emoji-measure", "emoji-diagnostic"]},
+        "macos": {"status": "partial", "evidence": ["emoji-measure", "emoji-diagnostic", "text-conformance-emoji"]},
         "ios": {"status": "unknown", "evidence": ["gap-ios"]},
-        "windows": {"status": "partial", "evidence": ["emoji-measure", "emoji-diagnostic"]},
+        "windows": {"status": "partial", "evidence": ["emoji-measure", "emoji-diagnostic", "text-conformance-emoji"]},
         "android": {"status": "unknown", "evidence": ["gap-android"]},
         "harmonyos": {"status": "unknown", "evidence": ["gap-harmonyos"]},
-        "linux": {"status": "partial", "evidence": ["emoji-measure", "emoji-diagnostic"]}
+        "linux": {"status": "partial", "evidence": ["emoji-measure", "emoji-diagnostic", "text-conformance-emoji"]}
       }
     },
     {
@@ -526,6 +571,15 @@
         "command": ["moon", "test", "moui_sun/text", "--target", "native"],
         "default": false,
         "timeoutMs": 600000,
+        "covers": ["Text", "TextShaping", "EmojiText"]
+      },
+      {
+        "id": "sun-text-conformance",
+        "purpose": "Run deterministic CJK, emoji, bidi, combining-mark, line-break, and fallback conformance cases and emit a byte-stable JSON report",
+        "platforms": ["linux", "macos", "windows"],
+        "command": ["moon", "run", "tests/text_conformance", "--target", "native", "--", "--out", "artifacts/text-conformance"],
+        "default": true,
+        "timeoutMs": 300000,
         "covers": ["Text", "TextShaping", "EmojiText"]
       },
       {

@@ -733,17 +733,23 @@ fn text_caret_at_position_from_layout(
   let spans = text_line_source_spans(text, runs)
   let span = spans[line]
   let visible_before = text_caret_visible_count_for_x(run, hit_x)
-  let index = text_index_after_visible_count(
+  let hit_index = text_index_after_visible_count(
     text,
     span.start_index,
     span.end_index,
     visible_before,
   )
+  let index = normalize_text_caret_index(text, hit_index)
+  let normalized_visible_before = visible_text_count_before(
+    text,
+    span.start_index,
+    index.min(span.end_index),
+  )
   let baseline_y = run.get_baseline_y()
   {
     index,
     line,
-    x: text_caret_x_for_run(run, visible_before),
+    x: text_caret_x_for_run(run, normalized_visible_before),
     y: baseline_y - layout.get_baseline(),
     height: config.line_height,
     baseline_y,
@@ -783,15 +789,17 @@ fn clamp_text_caret_index(text : String, index : Int32) -> Int32 {
 
 ///|
 fn normalize_text_caret_index(text : String, index : Int32) -> Int32 {
-  guard index > 0 && index < text.length() else { return index }
-  match text.get_char(index) {
-    None => next_text_char_index(text, index)
+  let clamped = index.max(0).min(text.length())
+  guard clamped > 0 && clamped < text.length() else { return clamped }
+  let char_index = match text.get_char(clamped) {
+    None => next_text_char_index(text, clamped)
     Some(_) =>
-      match (text.get_char(index - 1), text.get_char(index)) {
-        (Some('\r'), Some('\n')) => next_text_char_index(text, index)
-        _ => index
+      match (text.get_char(clamped - 1), text.get_char(clamped)) {
+        (Some('\r'), Some('\n')) => next_text_char_index(text, clamped)
+        _ => clamped
       }
   }
+  nearest_grapheme_index(text, char_index)
 }
 
 ///|
@@ -874,7 +882,7 @@ fn text_line_source_spans(
   text : String,
   runs : Array[GlyphRun],
 ) -> Array[TextLineSourceSpan] {
-  let spans = []
+  let spans : Array[TextLineSourceSpan] = []
   let mut cursor = 0
   for run in runs {
     let start_index = cursor

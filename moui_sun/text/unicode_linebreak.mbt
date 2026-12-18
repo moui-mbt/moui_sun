@@ -126,6 +126,23 @@ pub fn get_line_break_class(ch : Int32) -> LineBreakClass {
     0x200A => BA // Hair Space
     0x200B => ZW // Zero Width Space
     0x0300..<=0x036F => CM // Combining Diacritical Marks
+    0x0483..<=0x0489 => CM // Cyrillic combining marks
+    0x0591..<=0x05BD => CM // Hebrew marks
+    0x0610..<=0x061A => CM // Arabic marks
+    0x064B..<=0x065F => CM // Arabic marks
+    0x06D6..<=0x06EF => CM // Arabic marks
+    0x0900..<=0x0903 => CM // Indic spacing marks
+    0x093A..<=0x094F => CM // Devanagari marks
+    0x0E31..<=0x0E31 => CM // Thai marks
+    0x0E34..<=0x0E3A => CM // Thai marks
+    0x0E47..<=0x0E4E => CM // Thai marks
+    0x0F18..<=0x0F39 => CM // Tibetan marks
+    0x1AB0..<=0x1AFF => CM // Combining Diacritical Marks Extended
+    0x1DC0..<=0x1DFF => CM // Combining Diacritical Marks Supplement
+    0x20D0..<=0x20FF => CM // Combining Diacritical Marks for Symbols
+    0xFE00..<=0xFE0F => CM // Variation Selectors
+    0xFE20..<=0xFE2F => CM // Combining Half Marks
+    0xE0100..<=0xE01EF => CM // Variation Selectors Supplement
     0x1F1E6..<=0x1F1FF => RI // Regional Indicator Symbols
     0x1F3FB..<=0x1F3FF => EModifier // Emoji modifiers
     0x2060 => WJ // Word Joiner
@@ -282,6 +299,10 @@ pub fn is_line_break_allowed(
     (_, CM) => false
     (_, ZWJ) => false
     (ZWJ, _) => false
+    (_, EModifier) => false
+
+    // Keep regional-indicator flag pairs together.
+    (RI, RI) => false
 
     // Break after spaces
     (SP, _) => true

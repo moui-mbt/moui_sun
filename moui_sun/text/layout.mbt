@@ -469,7 +469,8 @@ fn split_layout_tokens(text : String) -> Array[LayoutToken] {
           let curr_class = get_line_break_class(c.to_int())
           match current_word_class {
             Some(prev_class) =>
-              if should_split_unspaced_layout_token(prev_class, curr_class) {
+              if should_split_unspaced_layout_token(prev_class, curr_class) &&
+                is_grapheme_boundary(text, i) {
                 tokens.push(Text(current_word))
                 current_word = ""
                 current_word_class = None
@@ -500,6 +501,7 @@ fn should_split_unspaced_layout_token(
   is_line_break_allowed(prev_class, curr_class) &&
   can_start_unspaced_layout_token(curr_class) &&
   (
+    prev_class is HY ||
     is_unspaced_layout_break_class(prev_class) ||
     is_unspaced_layout_break_class(curr_class)
   )

@@ -7,11 +7,19 @@ import {
 }
 
 // Values
+pub fn bidi_visual_text(String, BidiPlan) -> String
+
+pub fn ceil_grapheme_index(String, Int32) -> Int32
+
 pub fn file_exists(String) -> Bool
 
 pub fn get_line_break_class(Int32) -> LineBreakClass
 
+pub fn grapheme_cluster_count(String) -> Int32
+
 pub fn grayscale_to_rgba(FixedArray[Byte], Int32, Int32) -> FixedArray[Byte]
+
+pub fn is_grapheme_boundary(String, Int32) -> Bool
 
 pub fn is_line_break_allowed(LineBreakClass, LineBreakClass) -> Bool
 
@@ -21,7 +29,15 @@ pub fn[L : FontLoader] load_font_data(L, String) -> Result[FontData, FontLoadErr
 
 pub fn[L : FontLoader] load_font_face(L, String) -> Result[FontFace, FontLoadError]
 
+pub fn nearest_grapheme_index(String, Int32) -> Int32
+
+pub fn next_grapheme_boundary(String, Int32) -> Int32
+
+pub fn plan_bidi_runs(String) -> BidiPlan
+
 pub fn plan_font_fallback(Array[FontFace], String) -> FontFallbackPlan
+
+pub fn previous_grapheme_boundary(String, Int32) -> Int32
 
 pub fn read_file(String) -> Bytes raise @fs.IOError
 
@@ -29,13 +45,47 @@ pub fn render_text_mask_face(FontFace, String, Int32, Int32, Double, Double, Lay
 
 pub fn render_text_mask_face_tight(FontFace, String, Double, Double, LayoutConfig) -> CoverageMask
 
+pub fn segment_graphemes(String) -> Array[GraphemeCluster]
+
 pub fn select_font_face_index_for_char(Array[FontFace], Int32) -> Int32
+
+pub fn snap_grapheme_index(String, Int32) -> Int32
 
 pub fn write_file(String, Bytes) -> Unit raise @fs.IOError
 
 // Errors
 
 // Types and methods
+#derive(Eq, @debug.Debug)
+pub struct BidiPlan {
+  base_direction : TextDirection
+  runs : Array[BidiRun]
+  visual_runs : Array[BidiRun]
+}
+pub fn BidiPlan::equal(Self, Self) -> Bool
+pub fn BidiPlan::get_base_direction(Self) -> TextDirection
+pub fn BidiPlan::get_runs(Self) -> Array[BidiRun]
+pub fn BidiPlan::get_visual_runs(Self) -> Array[BidiRun]
+pub fn BidiPlan::not_equal(Self, Self) -> Bool
+pub fn BidiPlan::run_count(Self) -> Int32
+pub fn BidiPlan::to_repr(Self) -> @debug.Repr
+pub fn BidiPlan::visual_order_differs(Self) -> Bool
+
+#derive(Eq, @debug.Debug)
+pub struct BidiRun {
+  start_index : Int32
+  end_index : Int32
+  direction : TextDirection
+  visual_index : Int32
+}
+pub fn BidiRun::equal(Self, Self) -> Bool
+pub fn BidiRun::get_direction(Self) -> TextDirection
+pub fn BidiRun::get_end_index(Self) -> Int32
+pub fn BidiRun::get_start_index(Self) -> Int32
+pub fn BidiRun::get_visual_index(Self) -> Int32
+pub fn BidiRun::not_equal(Self, Self) -> Bool
+pub fn BidiRun::to_repr(Self) -> @debug.Repr
+
 #derive(@debug.Debug)
 type CoverageMask
 pub fn CoverageMask::copy(Self) -> Self
@@ -325,6 +375,19 @@ pub fn GlyphRun::get_glyphs(Self) -> Array[PositionedGlyph]
 pub fn GlyphRun::get_width(Self) -> Double
 pub fn GlyphRun::glyph_count(Self) -> Int32
 pub fn GlyphRun::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub struct GraphemeCluster {
+  start_index : Int32
+  end_index : Int32
+}
+pub fn GraphemeCluster::equal(Self, Self) -> Bool
+pub fn GraphemeCluster::get_end_index(Self) -> Int32
+pub fn GraphemeCluster::get_length(Self) -> Int32
+pub fn GraphemeCluster::get_start_index(Self) -> Int32
+pub fn GraphemeCluster::get_text(Self, String) -> String
+pub fn GraphemeCluster::not_equal(Self, Self) -> Bool
+pub fn GraphemeCluster::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, @debug.Debug)
 type KernPair

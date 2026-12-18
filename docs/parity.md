@@ -19,6 +19,11 @@ not change the existing release or visual gate.
   an invented percentage.
 - The `tests/parity/lib/` modules contain the matrix parser, report aggregator,
   runner, and baseline helpers exercised by the Node unit tests.
+- `tests/text_conformance` is the executable text evidence suite. It covers
+  CJK, emoji clusters, bidi runs, combining marks, line breaking, and font
+  fallback with generated in-memory faces, and writes a byte-stable JSON report.
+  See `docs/text-conformance.md` for the command, schema, fixture policy, and
+  remaining gaps.
 
 The checked-in capability list is the provider catalog at
 `checks/capabilities.json`, which is itself checked against
