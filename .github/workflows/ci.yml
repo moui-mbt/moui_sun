@@ -119,6 +119,14 @@ jobs:
         shell: bash
         run: moon test moui_sun_renderer/metal --target native
 
+      - name: Test internal Vulkan backend
+        shell: bash
+        run: moon test moui_sun_renderer/vulkan --target native
+
+      - name: Run Vulkan proof smoke
+        shell: bash
+        run: node scripts/run-vulkan-smoke.mjs
+
       - name: Test Sun golden scenes
         shell: bash
         run: moon test tests/golden --target native
@@ -159,6 +167,7 @@ jobs:
             MoUI-Sun/artifacts/text-conformance/
             MoUI-Sun/artifacts/cpu-bench/
             MoUI-Sun/artifacts/wasm-smoke/
+            MoUI-Sun/artifacts/vulkan-smoke/
           if-no-files-found: warn
 
   macos:
@@ -361,6 +370,7 @@ jobs:
             @{ Name = "sun-host-adapter"; Args = @("test", "moui_sun/host", "tests/host_adapter", "--target", "native") },
             @{ Name = "sun-provider"; Args = @("test", "moui_sun_renderer", "--target", "native") },
             @{ Name = "sun-metal-stub"; Args = @("test", "moui_sun_renderer/metal", "--target", "native") },
+            @{ Name = "sun-vulkan-stub"; Args = @("test", "moui_sun_renderer/vulkan", "--target", "native") },
             @{ Name = "sun-golden"; Args = @("test", "tests/golden", "--target", "native") }
           )
           $results = @()

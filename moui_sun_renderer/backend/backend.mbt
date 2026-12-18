@@ -9,6 +9,7 @@
 pub(all) enum SunBackendKind {
   SunCpuBackend
   SunMetalBackend
+  SunVulkanBackend
 }
 
 ///|

@@ -1,7 +1,7 @@
 ///|
 /// Build the one public Sun provider. `SunRendererProvider` owns backend
-/// negotiation: Metal on macOS with a compatible native surface, CPU
-/// everywhere else and as the one-shot fallback when Metal bind fails.
+/// negotiation: Metal on macOS with a compatible native surface, Vulkan on
+/// Linux/Windows when its probe succeeds, then CPU as the guaranteed fallback.
 pub fn raster() -> @render.RendererProvider {
   let image_decoder = sun_image_decoder()
   let caps = sun_feature_capabilities()
@@ -14,11 +14,26 @@ pub fn raster() -> @render.RendererProvider {
         Some(message) => return Rejected(message)
         None => ()
       }
-      let host_is_macos = @host_native.host_is_macos()
+      let host_os = sun_host_os()
+      let vulkan_probe = if host_os == @backend.SunHostLinux ||
+        host_os == @backend.SunHostWindows {
+        Some(@vulkan.vulkan_probe())
+      } else {
+        None
+      }
       let facts = @backend.SunBackendFacts::new(
-        host_is_macos~,
+        host_os~,
         has_native_surface=surface.native_surface() is Some(_),
-        metal_probe_ok=host_is_macos && @metal.metal_device_available(),
+        metal_probe_ok=host_os == @backend.SunHostMacos &&
+          @metal.metal_device_available(),
+        vulkan_probe_ok=match vulkan_probe {
+          Some(probe) => probe.status == @vulkan.SunVulkanReady
+          None => false
+        },
+        vulkan_loader_available=match vulkan_probe {
+          Some(probe) => probe.status != @vulkan.SunVulkanLoaderMissing
+          None => true
+        },
       )
       bind_sun_with(
         facts,
@@ -28,10 +43,43 @@ pub fn raster() -> @render.RendererProvider {
             Err(message) => Err(message)
           }
         },
+        vulkan_bind=() => {
+          let probe = match vulkan_probe {
+            Some(probe) => probe
+            None => return Err("Vulkan probe was not attempted on this host")
+          }
+          match @vulkan.SunVulkanBackend::bind_with_probe(surface, probe~) {
+            Err(message) => Err(message)
+            Ok(vulkan) =>
+              match bind_sun_cpu_backend(surface, image_decoder) {
+                Err(cpu_error) => {
+                  @backend.SunBackend::sun_backend_dispose(vulkan)
+                  Err(
+                    "Vulkan bound but its CPU text/fallback companion failed: " +
+                    cpu_error,
+                  )
+                }
+                Ok(cpu) =>
+                  Ok(
+                    SunVulkanHybridBackend::new(vulkan, cpu).to_renderer_session(),
+                  )
+              }
+          }
+        },
         cpu_bind=() => bind_sun_cpu(surface, image_decoder),
       )
     },
   )
+}
+
+///|
+fn sun_host_os() -> @backend.SunHostOs {
+  match @host_native.host_os_code() {
+    1 => @backend.SunHostMacos
+    2 => @backend.SunHostLinux
+    3 => @backend.SunHostWindows
+    _ => @backend.SunHostOther
+  }
 }
 
 ///|
@@ -40,6 +88,7 @@ pub fn raster() -> @render.RendererProvider {
 fn bind_sun_with(
   facts : @backend.SunBackendFacts,
   metal_bind~ : () -> Result[@render.RendererSession, String],
+  vulkan_bind~ : () -> Result[@render.RendererSession, String],
   cpu_bind~ : () -> @render.RendererBindResult,
 ) -> @render.RendererBindResult {
   match @backend.select_sun_backend(facts) {
@@ -55,17 +104,29 @@ fn bind_sun_with(
               )
           }
       }
+    @backend.SunUseVulkan =>
+      match vulkan_bind() {
+        Ok(session) => Bound(session)
+        Err(vulkan_error) =>
+          match cpu_bind() {
+            Bound(session) => Bound(session)
+            Rejected(cpu_error) =>
+              Rejected(
+                "sun-raster Vulkan bind failed: \{vulkan_error}; CPU fallback rejected: \{cpu_error}",
+              )
+          }
+      }
     @backend.SunUseCpu(_reason) => cpu_bind()
   }
 }
 
 ///|
-fn bind_sun_cpu(
+fn bind_sun_cpu_backend(
   surface : @render.HostSurface,
   image_decoder : @render.RendererImageDecoder,
-) -> @render.RendererBindResult {
+) -> Result[SunCpuBackend, String] {
   guard surface.cpu_present() is Some(host) else {
-    return Rejected("sun-raster requires a CPU presenter")
+    return Err("sun-raster requires a CPU presenter")
   }
   let target = SunPresentTarget::new(description=host.description(), present=frame => {
     host.present(
@@ -87,9 +148,20 @@ fn bind_sun_cpu(
     image_decoder=Some(image_decoder),
     async_image_loading=true,
   ) catch {
-    err => return Rejected("sun-raster unavailable: " + err.message())
+    err => return Err("sun-raster unavailable: " + err.message())
   }
-  Bound(backend.to_renderer_session())
+  Ok(backend)
+}
+
+///|
+fn bind_sun_cpu(
+  surface : @render.HostSurface,
+  image_decoder : @render.RendererImageDecoder,
+) -> @render.RendererBindResult {
+  match bind_sun_cpu_backend(surface, image_decoder) {
+    Ok(backend) => Bound(backend.to_renderer_session())
+    Err(message) => Rejected(message)
+  }
 }
 
 ///|

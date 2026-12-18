@@ -18,17 +18,26 @@ The provider owns backend negotiation behind `sun-raster`:
   all-platform fallback.
 - `sun_metal` is the internal direct-Metal backend imported from MoUI's former
   `moui_metal_renderer/` package. It is never published as a MoUI provider.
+- `sun_vulkan` is the internal Linux/Windows offscreen visual backend. It
+  renders the evidenced rect/rounded/gradient subset, reads RGBA8 back through
+  a host-visible buffer, and uses a pre-bound CPU companion for text, images,
+  unsupported commands, and one-shot recovery.
 
 Selection happens once at bind time. On macOS, Sun prefers Metal when the host
 surface has a compatible native surface and the Metal device probe succeeds.
 If Metal initialization fails, Sun binds CPU once and returns that CPU session;
 presentation failures surface through session recovery as `FallbackToCpu`.
-There is no per-frame backend switch and no repeated per-frame retry. On Linux
-and Windows, Sun binds CPU.
+On Linux and Windows, Sun prefers Vulkan when the bind-time probe finds a
+Vulkan loader and a compatible device. A missing loader/device selects CPU
+directly; a Vulkan bind, unsupported-command, or present failure activates the
+pre-bound CPU fallback once. There is no per-frame backend switch and no
+repeated per-frame retry.
 
 Linux and Windows presentation is supplied by the host through
-`HostSurface.cpu_present` / `PresentTarget`; the regression test builds that
-host-style surface and asserts a complete frame is presented. Sun's own
+`HostSurface.cpu_present` / `PresentTarget`; Vulkan frames also finish through
+that host-owned route after readback, so this is not a swapchain or
+native-window presentation claim. The regression test builds that host-style
+surface and asserts a complete frame is presented. Sun's own
 `moui_sun/softbuffer/native_renderer.c` Win32 and macOS presenters are only for
 standalone Sun host smokes. The Linux branch of that standalone presenter is a
 no-op; production Linux presentation goes through the MoUI host CPU present
@@ -111,8 +120,11 @@ moon test moui_sun/host --target native
 moon test tests/host_adapter --target native
 moon test moui_sun_renderer --target native
 moon test moui_sun_renderer/metal --target native
+moon test moui_sun_renderer/vulkan --target native
 moon test tests/golden --target native
 moon test tools/capabilities --target native
+moon run tests/vulkan_smoke --target native
+node scripts/run-vulkan-smoke.mjs
 ```
 
 Metal tests that need a device compile on every host through the portable C
@@ -126,9 +138,11 @@ moon run tests/macos_metal_smoke --target native
 The explicit package list avoids walking desktop backend packages that only
 compile on their matching host. CI covers Linux, macOS, and Windows: Linux runs
 metadata, formatting, native checks, Sun tests, golden scenes, and the Sun
-control matrix; macOS runs Sun tests, golden scenes, the Metal smoke, and the
-host smokes; Windows runs Sun core, provider, and golden tests, including the
-cross-platform CPU-present regression.
+control matrix plus the Vulkan package/proof; macOS runs Sun tests, golden
+scenes, the Metal smoke, and the host smokes; Windows runs Sun core, provider,
+Vulkan package, and golden tests, including the cross-platform CPU-present
+regression. A host without a Vulkan loader or device reports an explicit
+`SKIP`; it is never recorded as a pass.
 
 ## Visual evidence
 

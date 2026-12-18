@@ -1,0 +1,97 @@
+///|
+fn vulkan_test_surface(presented : Ref[Bool]) -> @render.HostSurface {
+  @render.HostSurface::new(
+    surface_id="vulkan-hybrid-test",
+    metrics=@core.SurfaceMetrics::from_logical(
+      size=@core.Size::new(width=32.0, height=32.0),
+    ),
+    cpu_present=Some(
+      @render.PresentTarget::new(description="vulkan hybrid test presenter", present=frame => {
+        if frame.width() != 32 || frame.height() != 32 {
+          return false
+        }
+        presented.val = true
+        true
+      }),
+    ),
+  )
+}
+
+///|
+test "Vulkan hybrid falls back to its pre-bound CPU session once on unsupported commands" {
+  let probe = @vulkan.vulkan_probe()
+  if probe.status != @vulkan.SunVulkanReady {
+    println("MoUI Vulkan hybrid test skipped: " + probe.status.label())
+    return
+  }
+  let presented = Ref(false)
+  let surface = vulkan_test_surface(presented)
+  let vulkan = match
+    @vulkan.SunVulkanBackend::bind_with_probe(surface, probe~) {
+    Ok(vulkan) => vulkan
+    Err(message) => fail("Vulkan test bind failed: " + message)
+  }
+  let cpu = SunCpuBackend::new(
+    surface.metrics(),
+    SunPresentTarget::new(description="vulkan hybrid CPU fallback", present=_frame => {
+      presented.val = true
+      true
+    }),
+    async_image_loading=false,
+  ) catch {
+    err => fail("CPU fallback bind failed: " + err.message())
+  }
+  let session = SunVulkanHybridBackend::new(vulkan, cpu).to_renderer_session()
+  let supported = @core.DrawFrame::new(
+    commands=[
+      Clear(@core.Color::white()),
+      FillRect(
+        @core.Rect::new(x=2.0, y=2.0, width=8.0, height=8.0),
+        @core.Color::rgba(r=1.0, g=0.0, b=0.0),
+      ),
+    ],
+    damage=@core.DamageRegion::full("vulkan hybrid supported"),
+    clear_color=@core.Color::white(),
+  )
+  let first = session.render_frame(
+    @render.RenderFrameSubmission::new(
+      token=@render.FrameToken::new(surface_generation=0, sequence=0),
+      frame=supported,
+    ),
+  )
+  assert_true(first.presented)
+  assert_true(!session.gpu_fallback_active())
+  assert_eq(session.gpu_recovery_count(), 0)
+  let unsupported = @core.DrawFrame::new(
+    commands=[
+      DrawShadow(
+        @core.ShadowSpec::new(
+          rect=@core.RoundedRect::new(
+            rect=@core.Rect::new(x=2.0, y=2.0, width=8.0, height=8.0),
+          ),
+          color=@core.Color::black(),
+        ),
+      ),
+    ],
+    damage=@core.DamageRegion::full("vulkan hybrid fallback"),
+    clear_color=@core.Color::white(),
+  )
+  let second = session.render_frame(
+    @render.RenderFrameSubmission::new(
+      token=@render.FrameToken::new(surface_generation=0, sequence=1),
+      frame=unsupported,
+    ),
+  )
+  assert_true(second.presented)
+  assert_true(session.gpu_fallback_active())
+  assert_eq(session.gpu_recovery_count(), 1)
+  let third = session.render_frame(
+    @render.RenderFrameSubmission::new(
+      token=@render.FrameToken::new(surface_generation=0, sequence=2),
+      frame=supported,
+    ),
+  )
+  assert_true(third.presented)
+  assert_eq(session.gpu_recovery_count(), 1)
+  session.dispose()
+}

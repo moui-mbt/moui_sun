@@ -19,6 +19,38 @@ been observed. `partial` means a route is checked in but evidence is still
 incomplete. `routeArtifact` is required for a supported or partial target and
 must be absent for a stub or planned target.
 
+## GPU accelerator status
+
+The six host cells above remain `supported` because the CPU route is present
+and is the guaranteed fallback. GPU support is recorded separately so a
+compile-only or probe-only path never promotes a host cell:
+
+| Host | Internal accelerator | Current status | Evidence |
+|---|---|---|---|
+| macOS | Metal | partial | Metal package tests, direct-GPU command lowering, and the macOS smoke lane |
+| Linux | Vulkan | partial | Offscreen rect + rounded rect + gradient proof with RGBA8 readback on a real Vulkan device; text/images/paths/shadows/layers/filters still fall back to CPU |
+| Windows | Vulkan | partial | Portable stub and native CI compile/probe coverage; no Windows Vulkan device proof yet |
+
+Linux and Windows select Vulkan only when the bind-time probe reports a
+compatible physical device. The probe enumerates devices, requires RGBA8
+color-attachment/transfer/sample support, prefers a discrete or integrated GPU,
+and accepts a CPU Vulkan device such as Mesa lavapipe as CI evidence. A missing
+loader, no physical device, unsupported format, or initialization failure is a
+typed probe result and selects CPU.
+
+Run the Linux proof directly:
+
+```sh
+moon run tests/vulkan_smoke --target native
+node scripts/run-vulkan-smoke.mjs
+```
+
+The second command writes `artifacts/vulkan-smoke/report.json`. A host without
+a Vulkan loader or physical device reports `SKIP:` and a report status of
+`skipped`; it does not report a pass. The proof is offscreen behavior evidence,
+not physical-desktop L3 evidence, and it does not claim a swapchain or native
+window presentation route.
+
 ## Wasm web route
 
 Wasm/web is not a seventh P0 target cell in this desktop/mobile matrix; the

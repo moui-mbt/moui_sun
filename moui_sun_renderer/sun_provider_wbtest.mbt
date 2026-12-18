@@ -12,11 +12,17 @@ fn sun_test_facts(
   host_is_macos~ : Bool,
   has_native_surface~ : Bool,
   metal_probe_ok~ : Bool,
+  vulkan_probe_ok~ : Bool = false,
 ) -> @backend.SunBackendFacts {
   @backend.SunBackendFacts::new(
-    host_is_macos~,
+    host_os=if host_is_macos {
+      @backend.SunHostMacos
+    } else {
+      @backend.SunHostLinux
+    },
     has_native_surface~,
     metal_probe_ok~,
+    vulkan_probe_ok~,
   )
 }
 
@@ -43,6 +49,7 @@ test "backend negotiation does not touch Metal off macOS" {
       metal_calls.val = metal_calls.val + 1
       Err("Metal must not be attempted")
     },
+    vulkan_bind=() => Err("Vulkan not selected"),
     cpu_bind=() => {
       cpu_calls.val = cpu_calls.val + 1
       Bound(sun_test_session())
@@ -70,6 +77,7 @@ test "Metal bind failure falls back to CPU exactly once" {
       metal_calls.val = metal_calls.val + 1
       Err("pipeline preparation failed")
     },
+    vulkan_bind=() => Err("Vulkan not selected"),
     cpu_bind=() => {
       cpu_calls.val = cpu_calls.val + 1
       Bound(sun_test_session())
@@ -97,6 +105,7 @@ test "a bound Metal backend does not bind CPU" {
       metal_calls.val = metal_calls.val + 1
       Ok(sun_test_session())
     },
+    vulkan_bind=() => Err("Vulkan not selected"),
     cpu_bind=() => {
       cpu_calls.val = cpu_calls.val + 1
       Bound(sun_test_session())
@@ -108,6 +117,64 @@ test "a bound Metal backend does not bind CPU" {
   }
   assert_eq(metal_calls.val, 1)
   assert_eq(cpu_calls.val, 0)
+}
+
+///|
+test "a bound Vulkan backend does not bind CPU" {
+  let vulkan_calls = Ref(0)
+  let cpu_calls = Ref(0)
+  let result = bind_sun_with(
+    sun_test_facts(
+      host_is_macos=false,
+      has_native_surface=true,
+      metal_probe_ok=false,
+      vulkan_probe_ok=true,
+    ),
+    metal_bind=() => Err("Metal must not be attempted"),
+    vulkan_bind=() => {
+      vulkan_calls.val = vulkan_calls.val + 1
+      Ok(sun_test_session())
+    },
+    cpu_bind=() => {
+      cpu_calls.val = cpu_calls.val + 1
+      Bound(sun_test_session())
+    },
+  )
+  match result {
+    Bound(_) => ()
+    Rejected(message) => fail("expected Vulkan binding, rejected: " + message)
+  }
+  assert_eq(vulkan_calls.val, 1)
+  assert_eq(cpu_calls.val, 0)
+}
+
+///|
+test "Vulkan bind failure falls back to CPU exactly once" {
+  let vulkan_calls = Ref(0)
+  let cpu_calls = Ref(0)
+  let result = bind_sun_with(
+    sun_test_facts(
+      host_is_macos=false,
+      has_native_surface=false,
+      metal_probe_ok=false,
+      vulkan_probe_ok=true,
+    ),
+    metal_bind=() => Err("Metal must not be attempted"),
+    vulkan_bind=() => {
+      vulkan_calls.val = vulkan_calls.val + 1
+      Err("Vulkan device creation failed")
+    },
+    cpu_bind=() => {
+      cpu_calls.val = cpu_calls.val + 1
+      Bound(sun_test_session())
+    },
+  )
+  match result {
+    Bound(_) => ()
+    Rejected(message) => fail("expected CPU fallback, rejected: " + message)
+  }
+  assert_eq(vulkan_calls.val, 1)
+  assert_eq(cpu_calls.val, 1)
 }
 
 ///|
@@ -124,6 +191,7 @@ test "a rejected CPU fallback reports both failures without a retry" {
       metal_calls.val = metal_calls.val + 1
       Err("Metal initialization failed")
     },
+    vulkan_bind=() => Err("Vulkan not selected"),
     cpu_bind=() => {
       cpu_calls.val = cpu_calls.val + 1
       Rejected("CPU presenter unavailable")

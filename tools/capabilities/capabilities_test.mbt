@@ -74,3 +74,56 @@ test "sun capability catalog is complete and uses the owned labels" {
     assert_true(found)
   }
 }
+
+///|
+fn expected_vulkan_capabilities() -> Array[
+  (@render.RendererFeature, @render.RendererFeatureStatus),
+] {
+  [
+    (@render.RendererFeature::Rect, @render.RendererFeatureStatus::Supported),
+    (
+      @render.RendererFeature::RoundedRect,
+      @render.RendererFeatureStatus::Supported,
+    ),
+    (
+      @render.RendererFeature::Gradient,
+      @render.RendererFeatureStatus::Supported,
+    ),
+    (@render.RendererFeature::Shadow, @render.RendererFeatureStatus::Gap),
+    (@render.RendererFeature::Text, @render.RendererFeatureStatus::Gap),
+    (@render.RendererFeature::Image, @render.RendererFeatureStatus::Gap),
+    (@render.RendererFeature::Clip, @render.RendererFeatureStatus::Partial),
+    (@render.RendererFeature::Transform, @render.RendererFeatureStatus::Partial),
+    (@render.RendererFeature::Opacity, @render.RendererFeatureStatus::Partial),
+    (
+      @render.RendererFeature::LayerCompositing,
+      @render.RendererFeatureStatus::Gap,
+    ),
+    (@render.RendererFeature::BlendMode, @render.RendererFeatureStatus::Gap),
+    (@render.RendererFeature::FilterEffect, @render.RendererFeatureStatus::Gap),
+    (@render.RendererFeature::PathVector, @render.RendererFeatureStatus::Gap),
+    (@render.RendererFeature::ShaderEffect, @render.RendererFeatureStatus::Gap),
+    (@render.RendererFeature::TextShaping, @render.RendererFeatureStatus::Gap),
+    (@render.RendererFeature::EmojiText, @render.RendererFeatureStatus::Gap),
+    (@render.RendererFeature::AsyncImage, @render.RendererFeatureStatus::Gap),
+  ]
+}
+
+///|
+test "vulkan proof capabilities stay separate and honestly partial" {
+  let capabilities = @vulkan.sun_vulkan_feature_capabilities()
+  assert_eq(capabilities.length(), 17)
+  for capability in capabilities {
+    assert_eq(capability.provider_id, "sun-raster")
+    assert_eq(capability.backend, @render.NativeDirectGpu)
+  }
+  for expected in expected_vulkan_capabilities() {
+    let mut found = false
+    for capability in capabilities {
+      if capability.feature == expected.0 && capability.status == expected.1 {
+        found = true
+      }
+    }
+    assert_true(found)
+  }
+}

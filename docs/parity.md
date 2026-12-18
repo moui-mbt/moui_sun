@@ -54,11 +54,19 @@ The current executable evidence routes are:
 | Platform | Route today | Evidence boundary |
 |---|---|---|
 | macOS | `sun_cpu` fallback plus internal `sun_metal` when Metal probes successfully | Native CI and macOS host-smoke behavior evidence |
-| Windows | `sun_cpu` through the MoUI host CPU-present target | Native CI behavior evidence |
-| Linux | `sun_cpu` through the MoUI host CPU-present target | Native CI behavior evidence |
+| Windows | `sun_cpu` through the MoUI host CPU-present target; internal Vulkan compiles/probes but has no physical-device proof yet | Native CI behavior evidence |
+| Linux | `sun_cpu` through the MoUI host CPU-present target; internal Vulkan renders the supported visual subset offscreen when the probe succeeds, with one-shot CPU fallback | Native CI plus the checked local lavapipe proof behavior evidence |
 | iOS | `IosHostSurface` CPU present route plus the shared CoreText bridge | `partial`; simulator build/proof route is checked in, but per-capability cells stay `unknown` until observed evidence is mapped |
 | Android | none in this repository | `unknown`; no emulator or device evidence |
 | HarmonyOS | none in this repository | `unknown`; no device evidence |
+
+Vulkan cannot promote a platform cell beyond the CPU route's evidence. The
+matrix records it separately under `vulkanEvidence` and cites the `vulkan-proof`
+test only on Linux cells for rect, rounded rect, and gradient. Windows has the
+implementation and CI compile/probe path, but no physical-device proof, so its
+cells do not cite the Linux result. Text, images, paths, shadows, layers,
+filters, shader effects, rounded/path clips, overlays, and native swapchain
+presentation remain explicit Vulkan gaps.
 
 The wasm-gc route is behavior evidence for the browser bridge in Node, not
 physical-browser or mobile L3 evidence. The six native platform cells above
@@ -73,6 +81,28 @@ per-capability evidence exists. Android and HarmonyOS still have no route.
 CI and headless Xvfb results are behavior evidence, not physical-desktop L3
 evidence. Do not label a matrix row L3 without a matching desktop or device run
 and an observed presentation route.
+
+## Vulkan proof
+
+Run the proof from the repository root:
+
+```sh
+moon test moui_sun_renderer/vulkan --target native
+moon run tests/vulkan_smoke --target native
+node scripts/run-vulkan-smoke.mjs
+```
+
+`tests/vulkan_smoke` probes the system Vulkan loader, creates a real offscreen
+context, paints a deterministic 32x32 scene with a clear, red rect, blue rounded
+rect, and red-to-blue gradient, then checks representative pixels. It renders
+twice and requires byte-identical output and FNV-1a64 checksums. The Node
+wrapper writes `artifacts/vulkan-smoke/report.json` and prints a GitHub warning
+marker when no loader or compatible device exists.
+
+`SKIP:` is a first-class result, not a pass. A missing loader, no physical
+device, or no RGBA8 offscreen-capable device remains a typed CPU fallback. The
+proof uses the system loader (`libvulkan.so.1` / `vulkan-1.dll`) with no
+third-party wrapper and accepts lavapipe as CI evidence.
 
 ## Status vocabulary
 
@@ -294,4 +324,7 @@ skeleton report with `--skip-suites`. It does not run the Skia visual gate and
 does not change the existing release or visual gate. The report is uploaded
 with the Linux behavior evidence so reviewers can see the matrix coverage and
 the explicit gaps. The macOS and Windows jobs keep their existing Sun test and
-golden coverage.
+golden coverage. The Linux job also runs the internal Vulkan package and
+`scripts/run-vulkan-smoke.mjs`; the Windows job runs the Vulkan package through
+the portable loader path. Missing Vulkan drivers report `SKIP` and do not turn
+into a passing proof claim.

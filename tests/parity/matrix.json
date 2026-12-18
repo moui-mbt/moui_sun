@@ -39,7 +39,7 @@
       "label": "Windows",
       "target": "native",
       "routeStatus": "supported",
-      "route": "sun_cpu through the MoUI host CPU-present target",
+      "route": "sun_cpu through the MoUI host CPU-present target; internal sun_vulkan compiles and probes through the same loader path, with no Windows physical-device proof yet",
       "evidence": ["ci-windows", "backend-boundary"]
     },
     {
@@ -65,8 +65,8 @@
       "label": "Linux",
       "target": "native",
       "routeStatus": "supported",
-      "route": "sun_cpu through the MoUI host CPU-present target",
-      "evidence": ["ci-linux", "backend-boundary"]
+      "route": "sun_cpu through the MoUI host CPU-present target; internal sun_vulkan offscreen visual proof when the bind-time Vulkan probe succeeds, with one-shot CPU fallback for the rest",
+      "evidence": ["ci-linux", "backend-boundary", "vulkan-proof"]
     }
   ],
   "platformScope": {
@@ -340,6 +340,12 @@
       "ref": "docs/ios-route.md",
       "name": "iOS host adapter, CoreText bridge, and simulator proof boundary"
     },
+    "vulkan-proof": {
+      "kind": "test",
+      "ref": "tests/vulkan_smoke/main.mbt",
+      "name": "deterministic Vulkan rect, rounded-rect, and gradient proof with repeat pixel/checksum equality",
+      "note": "Runs only when a Vulkan loader and compatible device exist; otherwise the entry prints an explicit SKIP. It is not full CPU parity evidence."
+    },
     "gap-ios": {
       "kind": "gap-audit",
       "ref": "docs/ios-route.md#evidence-boundary-and-remaining-work",
@@ -389,6 +395,36 @@
     ],
     "boundary": "The smoke uses a Node fake canvas and a synchronous preloaded asset table; it is not physical-browser L3 and does not promote mobile cells."
   },
+  "vulkanEvidence": {
+    "status": "partial",
+    "platforms": ["linux"],
+    "implementedPlatforms": ["windows", "linux"],
+    "verified": ["vulkan-proof"],
+    "documentation": "backend-boundary",
+    "proofScene": "32x32 RGBA8 clear + red rect + blue rounded rect + red-to-blue rounded-rect gradient",
+    "provenCommands": [
+      "Clear",
+      "FillRect",
+      "FillRoundedRect",
+      "FillRoundedRectBrush"
+    ],
+    "gatedCommandsAwaitingPixelEvidence": [
+      "StrokeRect",
+      "StrokeRoundedRect",
+      "StrokeRoundedRectBrush",
+      "PushClip/PopClip",
+      "PushTransform/PopTransform",
+      "PushOpacity/PopOpacity"
+    ],
+    "checksumPolicy": "The smoke asserts two renders are pixel-identical and reports their FNV-1a64 checksum; no device-specific checksum is treated as a cross-driver golden.",
+    "fallback": "A missing loader/device probes to CPU. A bound Vulkan session uses its pre-bound CPU companion once for unsupported commands or a failed present, then stays on CPU.",
+    "unknown": [
+      "Windows physical Vulkan device proof",
+      "Vulkan text, image, path, shadow, layer, filter, shader-effect, rounded-clip, and overlay passes",
+      "Vulkan swapchain or native-window presentation",
+      "cross-driver pixel parity against the CPU renderer"
+    ]
+  },
   "capabilities": [
     {
       "id": "Rect",
@@ -398,7 +434,7 @@
         "windows": {"status": "supported", "evidence": ["rect-pixels", "rect-golden"]},
         "android": {"status": "unknown", "evidence": ["gap-android"]},
         "harmonyos": {"status": "unknown", "evidence": ["gap-harmonyos"]},
-        "linux": {"status": "supported", "evidence": ["rect-pixels", "rect-golden"]}
+        "linux": {"status": "supported", "evidence": ["rect-pixels", "rect-golden", "vulkan-proof"]}
       }
     },
     {
@@ -409,7 +445,7 @@
         "windows": {"status": "supported", "evidence": ["rounded-path", "rect-golden"]},
         "android": {"status": "unknown", "evidence": ["gap-android"]},
         "harmonyos": {"status": "unknown", "evidence": ["gap-harmonyos"]},
-        "linux": {"status": "supported", "evidence": ["rounded-path", "rect-golden"]}
+        "linux": {"status": "supported", "evidence": ["rounded-path", "rect-golden", "vulkan-proof"]}
       }
     },
     {
@@ -420,7 +456,7 @@
         "windows": {"status": "supported", "evidence": ["gradient-multistop", "gradient-golden"]},
         "android": {"status": "unknown", "evidence": ["gap-android"]},
         "harmonyos": {"status": "unknown", "evidence": ["gap-harmonyos"]},
-        "linux": {"status": "supported", "evidence": ["gradient-multistop", "gradient-golden"]}
+        "linux": {"status": "supported", "evidence": ["gradient-multistop", "gradient-golden", "vulkan-proof"]}
       }
     },
     {
@@ -660,6 +696,15 @@
         "default": false,
         "timeoutMs": 600000,
         "covers": ["Rect", "RoundedRect", "Gradient", "Shadow", "Text", "Image", "Clip", "Transform", "Opacity", "LayerCompositing", "BlendMode", "FilterEffect", "PathVector", "ShaderEffect", "TextShaping", "EmojiText", "AsyncImage"]
+      },
+      {
+        "id": "sun-vulkan-proof",
+        "purpose": "Run the offscreen Vulkan proof; a host without a loader or device reports an explicit SKIP",
+        "platforms": ["linux"],
+        "command": ["node", "scripts/run-vulkan-smoke.mjs"],
+        "default": false,
+        "timeoutMs": 300000,
+        "covers": ["Rect", "RoundedRect", "Gradient"]
       }
     ],
     "visual": {

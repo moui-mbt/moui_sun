@@ -36,6 +36,9 @@ deterministic success and failure paths for tests and embedded hosts.
   `moui_sun/host/font_query` platform bridge and returns typed asset errors for
   missing or unreadable font files.
 - `host_is_macos()` delegates to the existing runtime macOS probe.
+- `host_os_code()` delegates to the same dependency-free C shim and returns
+  `1` macOS, `2` Linux, `3` Windows, or `0` other for bind-time backend
+  negotiation.
 
 The native package is the only host package that imports `softbuffer`. The
 portable `moui_sun/host` package remains usable by tests and future non-native
