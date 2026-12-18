@@ -61,9 +61,11 @@ fn SunRasterRenderer::shadow_mask(
 ) -> @sun_graphics.Pixmap {
   for entry in self.shadow_cache {
     if sun_shadow_mask_key_eq(entry.key, key) {
+      self.shadow_cache_hit_count = self.shadow_cache_hit_count + 1
       return entry.pixmap
     }
   }
+  self.shadow_cache_miss_count = self.shadow_cache_miss_count + 1
   self.rasterize_shadow_mask(key)
 }
 
