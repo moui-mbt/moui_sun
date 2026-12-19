@@ -86,8 +86,13 @@ typedef void(SUN_D3D12_STDCALL *SunPfnSleep)(SunD3D12Dword);
 #define SUN_D3D12_COLOR_WRITE_ENABLE_ALL 0xfu
 
 #define SUN_D3D12_DEPTH_WRITE_MASK_ZERO 0u
+#define SUN_D3D12_COMPARISON_FUNC_NEVER 1u
 #define SUN_D3D12_COMPARISON_FUNC_ALWAYS 8u
 #define SUN_D3D12_STENCIL_OP_KEEP 1u
+
+#define SUN_D3D12_FILTER_MIN_MAG_MIP_POINT 0u
+#define SUN_D3D12_TEXTURE_ADDRESS_MODE_CLAMP 3u
+#define SUN_D3D12_STATIC_BORDER_COLOR_TRANSPARENT_BLACK 0u
 
 #define SUN_D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE 3u
 #define SUN_D3D12_PRIMITIVE_TOPOLOGY_TRIANGLELIST 4u
@@ -97,7 +102,9 @@ typedef void(SUN_D3D12_STDCALL *SunPfnSleep)(SunD3D12Dword);
 #define SUN_D3D12_DESCRIPTOR_HEAP_TYPE_RTV 2u
 
 #define SUN_D3D12_ROOT_PARAMETER_TYPE_32BIT_CONSTANTS 1u
+#define SUN_D3D12_ROOT_PARAMETER_TYPE_SRV 3u
 #define SUN_D3D12_SHADER_VISIBILITY_ALL 0u
+#define SUN_D3D12_SHADER_VISIBILITY_PIXEL 5u
 #define SUN_D3D12_ROOT_SIGNATURE_FLAG_ALLOW_INPUT_ASSEMBLER_INPUT_LAYOUT 0x1u
 #define SUN_D3D12_ROOT_SIGNATURE_VERSION_1 1u
 
@@ -339,11 +346,27 @@ typedef struct SunD3D12RootParameter {
   SunD3D12Uint shader_visibility;
 } SunD3D12RootParameter;
 
+typedef struct SunD3D12StaticSamplerDesc {
+  SunD3D12Uint filter;
+  SunD3D12Uint address_u;
+  SunD3D12Uint address_v;
+  SunD3D12Uint address_w;
+  float mip_lod_bias;
+  SunD3D12Uint max_anisotropy;
+  SunD3D12Uint comparison_func;
+  SunD3D12Uint border_color;
+  float min_lod;
+  float max_lod;
+  SunD3D12Uint shader_register;
+  SunD3D12Uint register_space;
+  SunD3D12Uint shader_visibility;
+} SunD3D12StaticSamplerDesc;
+
 typedef struct SunD3D12RootSignatureDesc {
   SunD3D12Uint num_parameters;
   const SunD3D12RootParameter *parameters;
   SunD3D12Uint num_static_samplers;
-  const void *static_samplers;
+  const SunD3D12StaticSamplerDesc *static_samplers;
   SunD3D12Uint flags;
 } SunD3D12RootSignatureDesc;
 
@@ -548,6 +571,10 @@ typedef void(SUN_D3D12_STDCALL *SunPfnD3D12SetGraphicsRoot32BitConstants)(
   SunD3D12Uint num_values,
   const void *src,
   SunD3D12Uint dest_offset);
+typedef void(SUN_D3D12_STDCALL *SunPfnD3D12SetGraphicsRootShaderResourceView)(
+  void *command_list,
+  SunD3D12Uint root_parameter_index,
+  SunD3D12Uint64 buffer_location);
 typedef void(SUN_D3D12_STDCALL *SunPfnD3D12IASetVertexBuffers)(
   void *command_list,
   SunD3D12Uint start_slot,
