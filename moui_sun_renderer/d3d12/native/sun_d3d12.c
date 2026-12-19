@@ -662,7 +662,7 @@ static int sun_d3d12_select_device(SunD3D12Context *context) {
 
 static const char *const SUN_D3D12_HLSL_SOURCE =
   "cbuffer SunParams : register(b0) {\n"
-  "  float4 pass;\n"
+  "  float4 viewport;\n"
   "  float4 box;\n"
   "  float4 edge;\n"
   "  float4 layer0;\n"
@@ -690,8 +690,8 @@ static const char *const SUN_D3D12_HLSL_SOURCE =
   "};\n"
   "VSOut VSMain(VSIn input) {\n"
   "  VSOut output;\n"
-  "  output.position = float4(input.position.x * pass.x + pass.z,\n"
-  "                           input.position.y * pass.y + pass.w,\n"
+  "  output.position = float4(input.position.x * viewport.x + viewport.z,\n"
+  "                           input.position.y * viewport.y + viewport.w,\n"
   "                           0.0, 1.0);\n"
   "  output.local = input.local;\n"
   "  output.uv = input.uv;\n"
