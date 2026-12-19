@@ -412,6 +412,45 @@ test "GLES gate audit accepts every shared proof fixture command family" {
     ),
   ]
   assert_true(!gles_commands_supported(image))
+  let rounded = @core.RoundedRect::new(
+    rect=@core.Rect::new(x=0.0, y=0.0, width=16.0, height=16.0),
+    radius=4.0,
+  )
+  let stops = [
+    @core.GradientStop::new(
+      color=@core.Color::rgba(r=1.0, g=0.0, b=0.0),
+      at=0.0,
+    ),
+    @core.GradientStop::new(
+      color=@core.Color::rgba(r=0.0, g=0.0, b=1.0),
+      at=0.5,
+    ),
+    @core.GradientStop::new(
+      color=@core.Color::rgba(r=0.0, g=1.0, b=0.0),
+      at=1.0,
+    ),
+  ]
+  let stop_brushes = [
+    @core.Brush::linear_stops(
+      start=@core.Point::new(x=0.0, y=0.0),
+      end=@core.Point::new(x=16.0, y=0.0),
+      stops~,
+    ),
+    @core.Brush::radial_stops(
+      center=@core.Point::new(x=8.0, y=8.0),
+      radius=8.0,
+      stops~,
+    ),
+    @core.Brush::conic(center=@core.Point::new(x=8.0, y=8.0), stops~),
+  ]
+  for brush in stop_brushes {
+    assert_true(
+      !gles_commands_supported([FillRoundedRectBrush(rounded, brush)]),
+    )
+    assert_true(
+      !gles_commands_supported([StrokeRoundedRectBrush(rounded, brush, 2.0)]),
+    )
+  }
 }
 
 ///|

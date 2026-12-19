@@ -104,6 +104,105 @@ pub fn sun_gpu_proof_features() -> Array[SunGpuProofFeature] {
   let green = @core.Color::rgba(r=0.0, g=1.0, b=0.0, a=1.0)
   let blue = @core.Color::rgba(r=0.0, g=0.0, b=1.0, a=1.0)
   let black = @core.Color::black()
+  let fill_rect = sun_gpu_feature(
+    "fill_rect",
+    [
+      Clear(@core.Color::white()),
+      FillRect(@core.Rect::new(x=8.0, y=8.0, width=32.0, height=24.0), red),
+    ],
+    [
+      sun_gpu_probe("rect centre", 24, 20, 255, 0, 0, tolerance=8),
+      sun_gpu_probe("rect right edge", 38, 20, 255, 0, 0, tolerance=8),
+      sun_gpu_probe("rect outside clear", 48, 48, 255, 255, 255, tolerance=8),
+      sun_gpu_probe("surface origin clear", 3, 3, 255, 255, 255, tolerance=8),
+    ],
+  )
+  let fill_rounded = sun_gpu_feature(
+    "fill_rounded_rect",
+    [
+      Clear(@core.Color::white()),
+      FillRoundedRect(
+        @core.RoundedRect::new(
+          rect=@core.Rect::new(x=8.0, y=8.0, width=40.0, height=40.0),
+          radius=12.0,
+        ),
+        blue,
+      ),
+    ],
+    [
+      sun_gpu_probe("rounded centre", 28, 28, 0, 0, 255, tolerance=8),
+      sun_gpu_probe("rounded top interior", 28, 12, 0, 0, 255, tolerance=12),
+      sun_gpu_probe("rounded corner clear", 9, 9, 255, 255, 255, tolerance=8),
+      sun_gpu_probe("surface origin clear", 3, 3, 255, 255, 255, tolerance=8),
+    ],
+  )
+  let fill_brush_solid = sun_gpu_feature(
+    "fill_rounded_rect_brush_solid",
+    [
+      Clear(@core.Color::white()),
+      FillRoundedRectBrush(
+        @core.RoundedRect::new(
+          rect=@core.Rect::new(x=8.0, y=8.0, width=40.0, height=40.0),
+          radius=10.0,
+        ),
+        @core.Brush::solid(green),
+      ),
+    ],
+    [
+      sun_gpu_probe("solid brush centre", 28, 28, 0, 255, 0, tolerance=8),
+      sun_gpu_probe("rounded corner clear", 9, 9, 255, 255, 255, tolerance=8),
+      sun_gpu_probe("surface origin clear", 3, 3, 255, 255, 255, tolerance=8),
+    ],
+  )
+  let fill_brush_linear = sun_gpu_feature(
+    "fill_rounded_rect_brush_linear",
+    [
+      Clear(@core.Color::white()),
+      FillRoundedRectBrush(
+        @core.RoundedRect::new(
+          rect=@core.Rect::new(x=8.0, y=8.0, width=40.0, height=40.0),
+          radius=10.0,
+        ),
+        @core.Brush::linear_gradient(
+          start=@core.Point::new(x=8.0, y=20.0),
+          end=@core.Point::new(x=48.0, y=20.0),
+          start_color=red,
+          end_color=blue,
+        ),
+      ),
+    ],
+    [
+      sun_gpu_probe("linear red end", 12, 20, 230, 0, 25, tolerance=35),
+      sun_gpu_probe("linear midpoint", 28, 20, 128, 0, 128, tolerance=30),
+      sun_gpu_probe("linear blue end", 44, 20, 25, 0, 230, tolerance=35),
+      sun_gpu_probe("rounded corner clear", 9, 9, 255, 255, 255, tolerance=8),
+    ],
+  )
+  let fill_brush_radial = sun_gpu_feature(
+    "fill_rounded_rect_brush_radial",
+    [
+      Clear(@core.Color::white()),
+      FillRoundedRectBrush(
+        @core.RoundedRect::new(
+          rect=@core.Rect::new(x=8.0, y=8.0, width=48.0, height=48.0),
+          radius=12.0,
+        ),
+        @core.Brush::radial_gradient(
+          center=@core.Point::new(x=32.0, y=32.0),
+          radius=20.0,
+          center_color=green,
+          edge_color=blue,
+        ),
+      ),
+    ],
+    [
+      sun_gpu_probe("radial centre green", 32, 32, 0, 255, 0, tolerance=24),
+      sun_gpu_probe("radial mid green-blue", 40, 32, 0, 147, 108, tolerance=32),
+      sun_gpu_probe("radial outer blue", 46, 32, 0, 70, 185, tolerance=32),
+      sun_gpu_probe("rounded corner clear", 9, 9, 255, 255, 255, tolerance=8),
+      sun_gpu_probe("surface origin clear", 3, 3, 255, 255, 255, tolerance=8),
+    ],
+  )
   let stroke_rect = sun_gpu_feature(
     "stroke_rect",
     [
@@ -141,8 +240,28 @@ pub fn sun_gpu_proof_features() -> Array[SunGpuProofFeature] {
       sun_gpu_probe("rounded corner clear", 9, 9, 255, 255, 255, tolerance=8),
     ],
   )
+  let stroke_brush_solid = sun_gpu_feature(
+    "stroke_rounded_rect_brush_solid",
+    [
+      Clear(@core.Color::white()),
+      StrokeRoundedRectBrush(
+        @core.RoundedRect::new(
+          rect=@core.Rect::new(x=8.0, y=8.0, width=48.0, height=48.0),
+          radius=10.0,
+        ),
+        @core.Brush::solid(green),
+        5.0,
+      ),
+    ],
+    [
+      sun_gpu_probe("solid brush top band", 28, 10, 0, 255, 0, tolerance=12),
+      sun_gpu_probe("solid brush left band", 10, 28, 0, 255, 0, tolerance=12),
+      sun_gpu_probe("interior clear", 32, 32, 255, 255, 255, tolerance=8),
+      sun_gpu_probe("rounded corner clear", 9, 9, 255, 255, 255, tolerance=8),
+    ],
+  )
   let stroke_brush = sun_gpu_feature(
-    "stroke_rounded_rect_brush",
+    "stroke_rounded_rect_brush_linear",
     [
       Clear(@core.Color::white()),
       StrokeRoundedRectBrush(
@@ -163,6 +282,31 @@ pub fn sun_gpu_proof_features() -> Array[SunGpuProofFeature] {
       sun_gpu_probe("red brush end", 24, 10, 191, 0, 64, tolerance=32),
       sun_gpu_probe("blue brush end", 40, 10, 82, 0, 173, tolerance=32),
       sun_gpu_probe("interior clear", 32, 32, 255, 255, 255, tolerance=8),
+      sun_gpu_probe("rounded corner clear", 9, 9, 255, 255, 255, tolerance=8),
+    ],
+  )
+  let stroke_brush_radial = sun_gpu_feature(
+    "stroke_rounded_rect_brush_radial",
+    [
+      Clear(@core.Color::white()),
+      StrokeRoundedRectBrush(
+        @core.RoundedRect::new(
+          rect=@core.Rect::new(x=8.0, y=8.0, width=32.0, height=32.0),
+          radius=8.0,
+        ),
+        @core.Brush::radial_gradient(
+          center=@core.Point::new(x=24.0, y=24.0),
+          radius=28.0,
+          center_color=green,
+          edge_color=black,
+        ),
+        5.0,
+      ),
+    ],
+    [
+      sun_gpu_probe("radial brush top band", 24, 10, 0, 128, 0, tolerance=32),
+      sun_gpu_probe("radial brush left band", 10, 24, 0, 128, 0, tolerance=32),
+      sun_gpu_probe("interior clear", 24, 24, 255, 255, 255, tolerance=8),
       sun_gpu_probe("rounded corner clear", 9, 9, 255, 255, 255, tolerance=8),
     ],
   )
@@ -320,8 +464,9 @@ pub fn sun_gpu_proof_features() -> Array[SunGpuProofFeature] {
     ],
   )
   [
-    stroke_rect, stroke_rounded, stroke_brush, rect_clip, clip_under_transform, affine_transform,
-    opacity, nested_opacity_transform,
+    fill_rect, fill_rounded, fill_brush_solid, fill_brush_linear, fill_brush_radial,
+    stroke_rect, stroke_rounded, stroke_brush_solid, stroke_brush, stroke_brush_radial,
+    rect_clip, clip_under_transform, affine_transform, opacity, nested_opacity_transform,
   ]
 }
 

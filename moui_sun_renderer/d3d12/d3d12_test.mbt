@@ -254,9 +254,10 @@ fn d3d12_wb_texture_proof(
 }
 
 ///|
-test "D3D12 gate audit accepts shared clip, transform, opacity, and texture fixtures while rejecting strokes" {
+test "D3D12 gate audit accepts shared fills, clip, transform, opacity, and texture fixtures while rejecting strokes" {
   let stroke_ids = [
-    "stroke_rect", "stroke_rounded_rect", "stroke_rounded_rect_brush",
+    "stroke_rect", "stroke_rounded_rect", "stroke_rounded_rect_brush_solid", "stroke_rounded_rect_brush_linear",
+    "stroke_rounded_rect_brush_radial",
   ]
   for feature in @proof.sun_gpu_proof_features() {
     let rejected = stroke_ids.contains(feature.id)
@@ -274,6 +275,42 @@ test "D3D12 gate audit accepts shared clip, transform, opacity, and texture fixt
     ),
   ]
   assert_true(!@d3d12.d3d12_commands_supported(image))
+  let rounded = @core.RoundedRect::new(
+    rect=@core.Rect::new(x=0.0, y=0.0, width=16.0, height=16.0),
+    radius=4.0,
+  )
+  let stops = [
+    @core.GradientStop::new(
+      color=@core.Color::rgba(r=1.0, g=0.0, b=0.0),
+      at=0.0,
+    ),
+    @core.GradientStop::new(
+      color=@core.Color::rgba(r=0.0, g=0.0, b=1.0),
+      at=0.5,
+    ),
+    @core.GradientStop::new(
+      color=@core.Color::rgba(r=0.0, g=1.0, b=0.0),
+      at=1.0,
+    ),
+  ]
+  let stop_brushes = [
+    @core.Brush::linear_stops(
+      start=@core.Point::new(x=0.0, y=0.0),
+      end=@core.Point::new(x=16.0, y=0.0),
+      stops~,
+    ),
+    @core.Brush::radial_stops(
+      center=@core.Point::new(x=8.0, y=8.0),
+      radius=8.0,
+      stops~,
+    ),
+    @core.Brush::conic(center=@core.Point::new(x=8.0, y=8.0), stops~),
+  ]
+  for brush in stop_brushes {
+    assert_true(
+      !@d3d12.d3d12_commands_supported([FillRoundedRectBrush(rounded, brush)]),
+    )
+  }
 }
 
 ///|

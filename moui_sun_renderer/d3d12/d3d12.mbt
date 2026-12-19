@@ -165,23 +165,40 @@ pub fn d3d12_context_info(context : UInt64) -> String {
 }
 
 ///|
-/// The currently proven D3D12 command subset. Every other command is routed to
-/// the CPU companion once instead of being silently dropped. Strokes, text,
-/// images, paths, shadows, layers, filters, shader effects, and rounded/path
-/// clips are not part of the first offscreen visual pass.
+/// Solid and two-stop linear/radial brushes are the only brush payloads the
+/// shared wire lowering carries. Multi-stop and conic gradients need a stop
+/// table the offscreen shader does not have, so they must take the CPU path.
+fn d3d12_brush_supported(brush : @core.Brush) -> Bool {
+  match brush {
+    @core.Solid(_) | @core.LinearGradient(_) | @core.RadialGradient(_) => true
+    @core.StopsGradient(_) => false
+  }
+}
+
+///|
+/// The D3D12 command gate accepts exactly the offscreen-proven fills plus the
+/// rectangular clip/transform/opacity scope stack, including only solid and
+/// two-stop linear/radial fill brushes. Strokes, public images, text, paths,
+/// shadows, layers, filters, shader effects, stop/conic gradients, and
+/// rounded/path clips are rejected and routed to the CPU companion once instead
+/// of being silently dropped. RGBA8 texture upload/composite exists only as an
+/// internal proof path, not as support for public `DrawImage`.
 pub fn d3d12_commands_supported(commands : Array[@core.DrawCommand]) -> Bool {
   for command in commands {
     match command {
       Clear(_)
       | FillRect(_, _)
       | FillRoundedRect(_, _)
-      | FillRoundedRectBrush(_, _)
       | PushClip(_)
       | PopClip
       | PushTransform(_)
       | PopTransform
       | PushOpacity(_)
       | PopOpacity => ()
+      FillRoundedRectBrush(_, brush) =>
+        if !d3d12_brush_supported(brush) {
+          return false
+        }
       DrawShadow(_)
       | StrokeRect(_, _, _)
       | StrokeRoundedRect(_, _, _)

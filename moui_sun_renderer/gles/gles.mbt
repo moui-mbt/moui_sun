@@ -160,10 +160,25 @@ pub fn gles_context_info(context : UInt64) -> String {
 }
 
 ///|
-/// The currently proven GLES command subset. Text, images, paths, shadows,
-/// layers, filters, shader effects and rounded/path clips are deliberately not
-/// included: the backend has no texture/atlas/composite pass for them yet, so
-/// the session must fall back to CPU once instead of dropping those operations.
+/// Solid and two-stop linear/radial brushes are the only brush payloads the
+/// shared wire lowering carries. Multi-stop and conic gradients need a stop
+/// table the offscreen shader does not have, so they must take the CPU path.
+fn gles_brush_supported(brush : @core.Brush) -> Bool {
+  match brush {
+    @core.Solid(_) | @core.LinearGradient(_) | @core.RadialGradient(_) => true
+    @core.StopsGradient(_) => false
+  }
+}
+
+///|
+/// The GLES command gate accepts exactly the command families with
+/// deterministic offscreen pixel proof, including only solid and two-stop
+/// linear/radial brushes. Strokes, rectangular clip, affine transform, and
+/// vertex opacity are proved by the shared fixtures. Public images, text,
+/// paths, shadows, layers, filters, shader effects, stop/conic gradients and
+/// rounded/path clips stay rejected so the session takes the one-shot CPU
+/// fallback; RGBA8 texture upload/composite exists only as an internal proof
+/// path, not as support for public `DrawImage`.
 pub fn gles_commands_supported(commands : Array[@core.DrawCommand]) -> Bool {
   for command in commands {
     match command {
@@ -172,14 +187,20 @@ pub fn gles_commands_supported(commands : Array[@core.DrawCommand]) -> Bool {
       | StrokeRect(_, _, _)
       | FillRoundedRect(_, _)
       | StrokeRoundedRect(_, _, _)
-      | FillRoundedRectBrush(_, _)
-      | StrokeRoundedRectBrush(_, _, _)
       | PushClip(_)
       | PopClip
       | PushTransform(_)
       | PopTransform
       | PushOpacity(_)
       | PopOpacity => ()
+      FillRoundedRectBrush(_, brush) =>
+        if !gles_brush_supported(brush) {
+          return false
+        }
+      StrokeRoundedRectBrush(_, brush, _) =>
+        if !gles_brush_supported(brush) {
+          return false
+        }
       DrawShadow(_)
       | DrawText(_)
       | DrawImage(_)

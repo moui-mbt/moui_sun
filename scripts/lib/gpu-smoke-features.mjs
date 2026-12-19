@@ -3,9 +3,16 @@
 const u64Max = (1n << 64n) - 1n;
 
 export const sharedGpuProofFeatureIds = Object.freeze([
+  "fill_rect",
+  "fill_rounded_rect",
+  "fill_rounded_rect_brush_solid",
+  "fill_rounded_rect_brush_linear",
+  "fill_rounded_rect_brush_radial",
   "stroke_rect",
   "stroke_rounded_rect",
-  "stroke_rounded_rect_brush",
+  "stroke_rounded_rect_brush_solid",
+  "stroke_rounded_rect_brush_linear",
+  "stroke_rounded_rect_brush_radial",
   "rect_clip",
   "clip_under_transform",
   "affine_transform",
@@ -20,7 +27,9 @@ const gateRejectedFeatures = Object.freeze({
   D3D12: new Set([
     "stroke_rect",
     "stroke_rounded_rect",
-    "stroke_rounded_rect_brush",
+    "stroke_rounded_rect_brush_solid",
+    "stroke_rounded_rect_brush_linear",
+    "stroke_rounded_rect_brush_radial",
   ]),
 });
 
