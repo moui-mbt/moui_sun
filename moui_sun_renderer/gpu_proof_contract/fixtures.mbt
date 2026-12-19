@@ -1,5 +1,5 @@
 ///|
-/// Backend-neutral pixel probe for the shared GPU proof scenes.
+/// Backend-neutral pixel probe shared by the internal GPU proof fixtures.
 pub struct SunGpuProofPixelProbe {
   label : String
   x : Int32

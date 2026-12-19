@@ -1,5 +1,5 @@
 // Generated using `moon info`, DON'T EDIT IT
-package "wzzc-dev/moui_sun_tests/gpu_proof_contract"
+package "wzzc-dev/moui_sun_renderer/gpu_proof_contract"
 
 import {
   "wzzc-dev/moui/core",

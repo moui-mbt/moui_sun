@@ -1,6 +1,6 @@
 ///|
-test "shared proof contract covers every supported visual command family" {
-  let features = @gpu_proof_contract.sun_gpu_proof_features()
+test "shared GPU proof contract covers every supported visual command family" {
+  let features = sun_gpu_proof_features()
   assert_eq(features.length(), 8)
   let ids = features.map(feature => feature.id)
   assert_true(ids.contains("stroke_rect"))
@@ -21,7 +21,7 @@ test "shared proof contract covers every supported visual command family" {
 
 ///|
 test "shared texture pattern is a deterministic 4x4 RGBA8 quadrant map" {
-  let fixture = @gpu_proof_contract.sun_gpu_texture_proof_fixture()
+  let fixture = sun_gpu_texture_proof_fixture()
   assert_eq(fixture.texture_width, 4)
   assert_eq(fixture.texture_height, 4)
   assert_eq(fixture.texture.length(), 64)
@@ -64,36 +64,24 @@ test "shared texture pattern is a deterministic 4x4 RGBA8 quadrant map" {
 test "shared probe checker reports representative pixels and size mismatches" {
   let white = Bytes::from_array(Array::make(4 * 4 * 4, 255))
   assert_eq(
-    @gpu_proof_contract.sun_gpu_proof_pixel_mismatches(white, 4, 4, [
-      @gpu_proof_contract.sun_gpu_probe("white", 1, 1, 255, 255, 255),
+    sun_gpu_proof_pixel_mismatches(white, 4, 4, [
+      sun_gpu_probe("white", 1, 1, 255, 255, 255),
     ]).length(),
     0,
   )
-  let mismatches = @gpu_proof_contract.sun_gpu_proof_pixel_mismatches(
-    white,
-    4,
-    4,
-    [@gpu_proof_contract.sun_gpu_probe("red", 1, 1, 255, 0, 0)],
-  )
+  let mismatches = sun_gpu_proof_pixel_mismatches(white, 4, 4, [
+    sun_gpu_probe("red", 1, 1, 255, 0, 0),
+  ])
   assert_eq(mismatches.length(), 1)
   assert_true(mismatches[0].contains("expected rgba(255, 0, 0, 255)"))
-  assert_eq(
-    @gpu_proof_contract.sun_gpu_proof_pixel_mismatches(white, 8, 8, []).length(),
-    1,
-  )
+  assert_eq(sun_gpu_proof_pixel_mismatches(white, 8, 8, []).length(), 1)
 }
 
 ///|
 test "shared non-clear counter matches the clear color exactly" {
   let white = @core.Color::white()
   let blank = Bytes::from_array(Array::make(64, 255))
-  assert_eq(
-    @gpu_proof_contract.sun_gpu_proof_non_clear_pixel_count(blank, white),
-    0,
-  )
+  assert_eq(sun_gpu_proof_non_clear_pixel_count(blank, white), 0)
   let mixed = Bytes::from_array([255, 255, 255, 255, 255, 0, 0, 255])
-  assert_eq(
-    @gpu_proof_contract.sun_gpu_proof_non_clear_pixel_count(mixed, white),
-    1,
-  )
+  assert_eq(sun_gpu_proof_non_clear_pixel_count(mixed, white), 1)
 }
