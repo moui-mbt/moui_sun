@@ -66,7 +66,7 @@ The current executable evidence routes are:
 | Platform | Route today | Evidence boundary |
 |---|---|---|
 | macOS | `sun_cpu` fallback; internal `sun_metal` when a compatible native surface and Metal probe succeed, else internal Vulkan when its probe succeeds | Native CI and macOS host-smoke behavior evidence |
-| Windows | `sun_cpu` through the MoUI host CPU-present target; internal D3D12 first when its probe succeeds, then internal Vulkan and GLES through portable paths. D3D12 has legacy offscreen proof plus shared gate/proof tests with explicit SKIP and stage diagnostics when unavailable; Vulkan, GLES, and shared D3D12 feature/texture runtime evidence are not observed on Windows yet | Native CI plus D3D12 offscreen WARP/hardware or explicit SKIP behavior evidence; not physical-desktop L3 |
+| Windows | `sun_cpu` through the MoUI host CPU-present target; internal D3D12 first when its probe succeeds, then internal Vulkan and GLES through portable paths. D3D12 has legacy offscreen proof and Windows CI run `50530984081` observed repeat-identical checksums for the 11 accepted shared fill/clip/transform/opacity/proof-only texture scenes, while five stroke fixtures gate-reject to CPU and unavailable hosts report explicit SKIP with stage diagnostics; Windows Vulkan and GLES runtime evidence remain unobserved | Native CI plus D3D12 offscreen WARP/hardware or explicit SKIP behavior evidence; not physical-desktop L3 |
 | Linux | `sun_cpu` through the MoUI host CPU-present target; internal Vulkan then GLES render their supported visual subsets offscreen when probes succeed, with one-shot CPU fallback. Both share the backend-neutral feature/texture proof contract and record llvmpipe repeat-identical checksums | Native CI plus lavapipe/llvmpipe offscreen proof behavior evidence; not physical-desktop L3 |
 | iOS | `IosHostSurface` CPU present route plus the shared CoreText bridge | `supported` at route level after the CI-observed simulator proof; per-capability cells stay `unknown` until mapped |
 | Android | `AndroidHostSurface` CPU present route plus the JNI `android.text` bridge and managed-emulator Activity/JNI harness; `scripts/android/build.sh` builds both ABIs and compiles/links the internal GLES native object against system EGL/GLESv2; `scripts/android/build-proof-apk.sh` builds and verifies the x86_64 proof APK; GLES host-simulated smoke is labeled `offscreen-gles-android-host-sim` | `partial`; CI run 50505320853 observed both NDK ABI compiles, the host JVM/JNI checksum proof, and APK build, but the managed-emulator run emitted a `/dev/kvm` permission `SKIP` before boot, so runtime presentation/text and per-capability cells remain unobserved/`unknown` |
@@ -101,8 +101,8 @@ Gradient cells, where it supplements the CPU route evidence without claiming
 the remaining capabilities. The shared fixtures are gate-audited before device
 work: the five fills, rectangular clip/transform/opacity, and the proof-only
 texture path are accepted, while the five strokes report CPU fallback. Windows
-runtime checksums for all 11 accepted shared feature/texture scenes remain
-pending. D3D12 does not promote any
+CI run `50530984081` observed repeat-identical checksums for all 11 accepted
+shared feature/texture scenes, matching local Vulkan/GLES values. D3D12 does not promote any
 Windows Vulkan or GLES cell, any Linux/macOS cell, or any mobile cell. Linux and
 macOS compile only the portable loader-missing shim, so D3D12 evidence is
 Windows-only and offscreen.
@@ -277,10 +277,9 @@ two rectangular-clip fixtures, affine transform, two nested-opacity fixtures,
 and `texture_composite`. The gate rejects the five stroke fixtures and reports
 `gate-rejected-cpu-fallback` instead of a pixel pass, while the five fills,
 rectangular clip, affine transform, nested opacity, and internal proof-only
-RGBA8 texture/composite path are gate-accepted and run when the Windows runtime
-device is ready. Observed Windows runtime pixel checksums for all 11 accepted
-shared feature/texture scenes remain pending; pre-device tests validate the
-gate and invalid-size rejection.
+RGBA8 texture/composite path are gate-accepted and ran on Windows CI run
+`50530984081` with repeat-identical checksums matching local Vulkan/GLES.
+Pre-device tests validate the gate and invalid-size rejection.
 
 `scripts/run-d3d12-smoke.mjs` writes `artifacts/d3d12-smoke/report.json` and
 requires an observed WARP boundary
@@ -295,25 +294,25 @@ is legitimate runtime evidence for the proven pixel subset and is labeled as
 such, never physical-desktop L3 or native-window presentation.
 
 Observed Windows CI evidence is recorded in `matrix.json`
-`d3d12Evidence.observedWindowsRun`: MoUI-Sun CI run `50485046515` (Windows job
-`155775242152`, commit `3e308bf`) passed with `adapter: "warp"`, device
+`d3d12Evidence.observedWindowsRun`: MoUI-Sun CI run `50530984081` (Windows job
+`155917213311`, commit `f56aac6`) passed with `adapter: "warp"`, device
 `Microsoft Basic Render Driver` (vendor `0x1414`, device `0x008c`), feature
-level `11.0`, 436 non-clear pixels, and both repeat renders at FNV-1a64
-checksum `17774717492367158877`, under boundary
-`offscreen-warp-not-physical-desktop-L3`. This proves only the offscreen pixel
-subset above (the legacy clear/rect/rounded/two-stop-gradient scene); observed
-Windows runtime evidence for all accepted shared D3D12 feature/texture fixtures
-(five fills, rectangular clip, affine transform, nested opacity/transform, and
-proof-only texture/composite) remains pending. It does not promote Windows
-Vulkan or GLES cells, physical desktop L3, swapchain/native-window
-presentation, or unsupported commands.
+level `11.0`. The legacy proof had 436 non-clear pixels at FNV-1a64 checksum
+`17774717492367158877`, and all 11 accepted shared fill/clip/transform/opacity/
+proof-only texture scenes were repeat-identical and matched local Vulkan/GLES
+checksums; the five stroke fixtures reported `gate-rejected-cpu-fallback`.
+An earlier run `50485046515` observed the legacy proof only. This is offscreen
+WARP runtime evidence under boundary `offscreen-warp-not-physical-desktop-L3`;
+hardware-adapter D3D12 runtime evidence remains unobserved, and it does not
+promote Windows Vulkan or GLES cells, physical desktop L3, swapchain/native-
+window presentation, or unsupported commands.
 
 The D3D12 command gate accepts `Clear`, `FillRect`, `FillRoundedRect`,
 `FillRoundedRectBrush` with solid or two-stop linear/radial payloads, and the
 rectangular clip/transform/opacity scope stack; it rejects strokes,
 `StopsGradient` multi-stop/conic brushes, and other unsupported commands, and
 rejects frames carrying platform views or overlays. The gate-audited fill/clip/
-transform/opacity and proof-only texture commands await observed Windows
+transform/opacity and proof-only texture commands now have observed Windows
 runtime checksums. Public
 `DrawImage`, text, paths, shadows, layers, retained layers, filters, shader
 effects, rounded/path clips, and unsupported commands take the one-shot CPU

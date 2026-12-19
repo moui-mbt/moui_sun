@@ -187,10 +187,11 @@ labels the default adapter as WARP. Linux and macOS compile
 `sun_d3d12_unavailable.c`, which returns `LoaderMissing` and selects CPU.
 
 A ready context owns a device, command queue, allocator, command list, root
-signature, graphics pipeline, RTV descriptor heap, fence, and an offscreen
-R8G8B8A8 target. The proof copies rendered pixels through a GPU readback buffer
-and presents them through the host CPU presenter after readback; there is no
-D3D12 swapchain or native-window presentation claim yet.
+signature, graphics pipeline, RTV descriptor heap, a shader-visible
+CBV/SRV/UAV descriptor heap for the sampled RGBA8 texture, fence, and an
+offscreen R8G8B8A8 target. The proof copies rendered pixels through a GPU
+readback buffer and presents them through the host CPU presenter after
+readback; there is no D3D12 swapchain or native-window presentation claim yet.
 
 The command gate accepts `Clear`, `FillRect`, `FillRoundedRect`,
 `FillRoundedRectBrush` with solid or two-stop linear/radial payloads, and the
@@ -209,13 +210,12 @@ The deterministic proof reuses the shared 76-byte visual wire geometry and
 verifies clear, axis-aligned rect, rounded rect, two-stop linear gradient, and
 two-stop radial gradient pixels on a 32x32 scene. It also consumes the shared
 backend-neutral feature/texture fixtures: the five fills, rectangular clip/
-transform/opacity, and proof-only texture scenes run when the Windows runtime
-device is ready, while the five strokes report `gate-rejected-cpu-fallback`.
-Pre-device tests prove the gate and invalid-size rejection, but observed
-Windows runtime checksums for all 11 accepted shared feature/texture scenes
-remain pending. The Windows smoke renders
-twice and requires byte-identical pixels and equal FNV-1a64 checksums when
-D3D12 is available. `scripts/run-d3d12-smoke.mjs` writes
+transform/opacity, and proof-only texture scenes passed on Windows CI run
+`50530984081` with repeat-identical checksums matching local Vulkan/GLES, while
+the five strokes report `gate-rejected-cpu-fallback`. Pre-device tests prove
+the gate and invalid-size rejection. The Windows smoke renders twice and
+requires byte-identical pixels and equal FNV-1a64 checksums when D3D12 is
+available. `scripts/run-d3d12-smoke.mjs` writes
 `artifacts/d3d12-smoke/report.json`; an observed WARP run uses boundary
 `offscreen-warp-not-physical-desktop-L3`, a hardware-adapter run uses
 `offscreen-d3d12-proof-not-physical-desktop-L3`, and a skipped run uses
@@ -227,17 +227,19 @@ reports a pass; malformed output or a checksum mismatch fails. On this Linux
 host the portable shim reports
 `SKIP: D3D12 loader or shader compiler missing: D3D12 loader missing (portable shim)`.
 
-Observed Windows CI evidence: MoUI-Sun CI run `50485046515` (Windows job
-`155775242152`, commit `3e308bf`) passed the D3D12 proof with
+Observed Windows CI evidence: MoUI-Sun CI run `50530984081` (Windows job
+`155917213311`, commit `f56aac6`) passed the D3D12 proof with
 `adapter: "warp"`, device `Microsoft Basic Render Driver` (vendor `0x1414`,
-device `0x008c`), feature level `11.0`, 436 non-clear pixels, and both repeat
-renders at FNV-1a64 checksum `17774717492367158877`, under boundary
-`offscreen-warp-not-physical-desktop-L3`. This is legitimate offscreen WARP
-runtime evidence for the proven clear/rect/rounded-rect/two-stop-gradient
-legacy subset, not for the 11 accepted shared feature/texture scenes,
-physical-desktop L3, or native-window presentation; hosts without a
-loader/compiler/adapter remain explicit `SKIP` with stage diagnostics rather
-than passing evidence.
+device `0x008c`), feature level `11.0`. The legacy proof had 436 non-clear
+pixels and repeat renders at FNV-1a64 checksum `17774717492367158877`; all 11
+accepted shared fill/clip/transform/opacity/proof-only texture scenes were
+repeat-identical and matched local Vulkan/GLES checksums, while five stroke
+fixtures reported `gate-rejected-cpu-fallback`. An earlier run `50485046515`
+observed the legacy proof only. All results use boundary
+`offscreen-warp-not-physical-desktop-L3`: this is legitimate offscreen WARP
+runtime evidence, not physical-desktop L3, hardware-adapter runtime evidence,
+or native-window presentation; hosts without a loader/compiler/adapter remain
+explicit `SKIP` with stage diagnostics rather than passing evidence.
 
 A bound D3D12 session pairs a pre-bound CPU companion. Unsupported commands,
 failed submission, or injected context loss activate CPU once with a full

@@ -4,8 +4,10 @@ Status: partially implemented. The backend-selection axis, the internal D3D12
 and GLES backends, offscreen visual proofs for Vulkan, GLES, and D3D12, and a
 shared backend-neutral proof contract covering strokes, rectangular clip,
 affine transform, nested opacity, and proof-only RGBA8 texture upload/composite
-are checked in. Native swapchain presentation, public image/atlas paths,
-rounded/path clips, and the remaining GPU command families remain open.
+are checked in; Windows CI run `50530984081` observed repeat-identical
+checksums for the 11 accepted shared D3D12 scenes. Native swapchain
+presentation, public image/atlas paths, rounded/path clips, D3D12 strokes and
+the remaining GPU command families remain open.
 
 Sun keeps the existing CPU/softbuffer path on Linux and Windows. Production
 presentation comes from the MoUI host's `HostSurface.cpu_present` /
@@ -54,7 +56,9 @@ hardware and the existing MoUI native-surface capability.
   `dxgi.dll`, and `d3dcompiler_47.dll`, compiles HLSL through the system
   `D3DCompile`, and obtains WARP explicitly through
   `IDXGIFactory4::EnumWarpAdapter` instead of mislabeling a default adapter.
-  Linux and macOS link `sun_d3d12_unavailable.c`, a typed loader-missing shim.
+  Its internal RGBA8 texture path binds the sampled texture through a
+  shader-visible CBV/SRV/UAV descriptor heap and SRV descriptor table. Linux
+  and macOS link `sun_d3d12_unavailable.c`, a typed loader-missing shim.
 - `moui_sun_renderer/gles` is a native-only internal package with typed probe
   status (`Ready`, `LoaderMissing`, `NoDisplay`, `NoDevice`, `Unsupported`,
   `InitFailed`), EGL display/config/context lifecycle, and a GLES2/GLES3
@@ -83,10 +87,10 @@ hardware and the existing MoUI native-surface capability.
   backend-neutral fixtures: the five stroke fixtures report
   `gate-rejected-cpu-fallback`, while the five fill fixtures, rectangular
   clip/transform/opacity fixtures, and proof-only texture path render and
-  repeat-check when the Windows runtime device is ready. Observed Windows
-  runtime checksums for those 11 accepted shared feature/texture scenes remain
-  pending; local Linux runs compile the portable shim and report an explicit
-  loader-missing `SKIP:`.
+  repeat-check when the Windows runtime device is ready. Windows CI run
+  `50530984081` observed repeat-identical checksums for all 11 accepted shared
+  scenes, matching local Vulkan/GLES; local Linux runs compile the portable
+  shim and report an explicit loader-missing `SKIP:`.
 - D3D12 gates frames carrying platform views or overlays and rejects
   unsupported commands. The accepted subset is clear, axis-aligned rect,
   rounded rect, two-stop gradient brush fills, and the rectangular
@@ -150,16 +154,19 @@ hardware and the existing MoUI native-surface capability.
   no system loader/compiler/adapter exists. Linux compiles the same package and
   smoke through the portable shim and reports a loader-missing `SKIP:` with its
   observed stage diagnostic.
-- Windows CI run `50485046515` (job `155775242152` at commit `3e308bf`)
-  observed a passing D3D12 WARP proof on `Microsoft Basic Render Driver`
-  (vendor `0x1414`, device `0x008c`), feature level `11.0`, for the 32x32
-  clear/rect/rounded-rect/two-stop-gradient scene: 436 non-clear pixels and
-  repeat renders byte-identical at FNV-1a64 checksum `17774717492367158877`.
-  This is offscreen runtime evidence under boundary
-  `offscreen-warp-not-physical-desktop-L3`, not physical-desktop L3 or
-  native-window presentation, and does not cover the 11 accepted shared
-  feature/texture scenes; unavailable hosts remain explicit
-  `SKIP` with observed stage diagnostics.
+- Windows CI run `50530984081` (job `155917213311` at commit `f56aac6`)
+  observed a passing D3D12 WARP run on `Microsoft Basic Render Driver`
+  (vendor `0x1414`, device `0x008c`), feature level `11.0`. The legacy
+  32x32 clear/rect/rounded-rect/two-stop-gradient proof had 436 non-clear
+  pixels and repeat renders byte-identical at FNV-1a64 checksum
+  `17774717492367158877`; all 11 accepted shared fill/clip/transform/opacity/
+  proof-only texture scenes were repeat-identical and matched local Vulkan/GLES
+  checksums, while the five stroke fixtures reported
+  `gate-rejected-cpu-fallback`. An earlier run `50485046515` observed the
+  legacy proof only. This is offscreen runtime evidence under boundary
+  `offscreen-warp-not-physical-desktop-L3`, not physical-desktop L3,
+  hardware-adapter runtime evidence, or native-window presentation;
+  unavailable hosts remain explicit `SKIP` with observed stage diagnostics.
 - Android CI compiles and links `sun_gles.c` with NDK clang for `arm64-v8a` and
   `x86_64` against system `libEGL`/`libGLESv2`, records per-ABI compile/link
   evidence in `artifacts/android/build.json`, and runs the GLES host-simulated
@@ -188,12 +195,11 @@ hardware and the existing MoUI native-surface capability.
 
 The implementation, selection, fallback, provider-boundary, and offscreen smoke
 criteria, including shared backend-neutral fixture/texture proof, GLES/Android
-compile/link evidence, and legacy D3D12 Windows evidence, are represented by
-the checked-in tests. Observed Windows runtime checksums for all 11 accepted
-shared D3D12 feature/texture scenes, golden/parity comparison against
-CPU, performance parity, a physical GPU budget, physical Windows GPU evidence
-beyond an offscreen WARP/CI run, Android runtime evidence, and
-swapchain/native-window presentation are still open.
+compile/link evidence, and D3D12 Windows WARP evidence for the legacy proof
+plus the 11 accepted shared scenes, are represented by the checked-in tests.
+Golden/parity comparison against CPU, performance parity, a physical GPU
+budget, hardware-adapter D3D12 evidence beyond WARP, Android runtime evidence,
+and swapchain/native-window presentation are still open.
 
 ## Explicit non-goals
 

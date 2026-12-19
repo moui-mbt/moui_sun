@@ -114,6 +114,10 @@ released.
   silently fall back to placeholder glyphs.
 - Image decoding, retry, async lifecycle, and cached-layer behavior gained
   executable regression coverage.
+- D3D12 texture sampling now binds its RGBA8 image through a shader-visible
+  CBV/SRV/UAV descriptor heap and SRV descriptor table instead of an invalid
+  root SRV descriptor, fixing Windows graphics-pipeline creation for the
+  proof-only texture path.
 - Previously gate-accepted stroke, clip, transform, and opacity commands now
   have shared pixel evidence on Vulkan and GLES, while D3D12 strokes and public
   GPU `DrawImage` frames fall back to CPU once instead of being silently
@@ -151,14 +155,16 @@ released.
   repeat-identical across both backends and are recorded under
   `offscreen-vulkan-proof-not-physical-desktop-L3` and
   `offscreen-gles-not-physical-desktop-L3`.
-- D3D12 shared fill/clip/transform/opacity and texture proofs have pre-device gate
-  tests and local Linux host runs report
+- Windows CI run `50530984081` observed the D3D12 WARP proof with the legacy
+  checksum `17774717492367158877` and repeat-identical checksums for all 11
+  accepted shared fill/clip/transform/opacity/proof-only texture scenes, matching
+  local Vulkan/GLES; the five stroke fixtures reported
+  `gate-rejected-cpu-fallback`. An earlier run `50485046515` observed the legacy
+  proof only. Local Linux host runs still report
   `SKIP: D3D12 loader or shader compiler missing: D3D12 loader missing (portable shim)`
-  with boundary `offscreen-d3d12-not-run-on-host`; observed Windows CI WARP
-  evidence remains the legacy run `50485046515` (checksum
-  `17774717492367158877`, boundary `offscreen-warp-not-physical-desktop-L3`),
-  and Windows runtime checksums for all 11 accepted shared D3D12 feature/texture
-  scenes remain pending.
+  with boundary `offscreen-d3d12-not-run-on-host`, and both WARP runs use
+  boundary `offscreen-warp-not-physical-desktop-L3` rather than claiming
+  physical-desktop L3 or hardware-adapter runtime evidence.
 - Linux CI runs the GLES package/smoke-source tests and exactly one
   `scripts/run-gles-smoke.mjs` proof step, uploading
   `artifacts/gles-smoke/`; missing EGL displays report explicit `SKIP:` and the

@@ -17,7 +17,9 @@ target with GPU readback. HLSL is compiled through system `D3DCompile`.
 Adapter selection enumerates DXGI adapters and prefers hardware; WARP is
 recorded only when an explicit `IDXGIFactory4::EnumWarpAdapter` or
 software-flagged adapter is observed, never by relabeling a default adapter.
-Linux and macOS compile a portable loader-missing shim.
+The proof-only texture path samples its RGBA8 image through a shader-visible
+CBV/SRV/UAV descriptor heap and SRV descriptor table. Linux and macOS compile
+a portable loader-missing shim.
 
 The D3D12 proof reuses the shared 76-byte visual wire geometry and evidences
 clear, rect, rounded rect, and two-stop linear/radial gradients on a 32x32
@@ -27,12 +29,13 @@ solid or two-stop linear/radial payloads. Its shared proof pass consumes 15
 visual command fixtures plus the internal proof-only RGBA8 texture/composite
 case: the five stroke fixtures report CPU fallback, while the five fills,
 rectangular clip/transform/opacity, and texture fixtures are gate-accepted
-pending observed Windows runtime checksums. Strokes, StopsGradient multi-stop/
-conic brushes, text, public images, paths, shadows, layers, retained layers,
-filters, shader effects, rounded/path clips, platform views, overlays, and
-unsupported commands route to the CPU companion once. The capability catalog
-marks only Rect, RoundedRect, and Gradient supported; Clip, Transform, and
-Opacity partial; Image and the remainder gap.
+and Windows CI run `50530984081` observed their repeat-identical checksums,
+matching local Vulkan/GLES. Strokes, StopsGradient multi-stop/conic brushes,
+text, public images, paths, shadows, layers, retained layers, filters, shader
+effects, rounded/path clips, platform views, overlays, and unsupported
+commands route to the CPU companion once. The capability catalog marks only
+Rect, RoundedRect, and Gradient supported; Clip, Transform, and Opacity
+partial; Image and the remainder gap.
 
 GLES uses only system EGL/GLES APIs, renders an offscreen RGBA8 PBuffer target
 from the shared 76-byte visual wire geometry, and reads back with
@@ -71,14 +74,17 @@ loader/compiler/adapter exists. WARP offscreen proof is legitimate runtime
 evidence but is not physical-desktop L3 or swapchain/native-window
 presentation; malformed output or checksum mismatch fails.
 
-Observed Windows CI evidence: MoUI-Sun CI run `50485046515` (job
-`155775242152` at commit `3e308bf`) passed with `adapter: "warp"`, device
+Observed Windows CI evidence: MoUI-Sun CI run `50530984081` (job
+`155917213311` at commit `f56aac6`) passed with `adapter: "warp"`, device
 `Microsoft Basic Render Driver` (vendor `0x1414`, device `0x008c`), feature
-level `11.0`, 436 non-clear pixels, and both repeat renders at FNV-1a64
-checksum `17774717492367158877`, under boundary
-`offscreen-warp-not-physical-desktop-L3`. This is offscreen runtime evidence
-for the proven legacy clear/rect/rounded-rect/two-stop-gradient subset only,
-not the 11 accepted shared feature/texture scenes or physical-desktop L3 or
+level `11.0`. The legacy proof had 436 non-clear pixels and repeat renders at
+FNV-1a64 checksum `17774717492367158877`; all 11 accepted shared fill/clip/
+transform/opacity/proof-only texture scenes were repeat-identical and matched
+local Vulkan/GLES checksums, while five stroke fixtures reported
+`gate-rejected-cpu-fallback`. An earlier run `50485046515` observed the legacy
+proof only. The evidence boundary is
+`offscreen-warp-not-physical-desktop-L3`: this is offscreen WARP runtime
+evidence, not physical-desktop L3, hardware-adapter runtime evidence, or
 native-window presentation.
 
 The provider and its release catalog live in the external

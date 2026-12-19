@@ -29,14 +29,17 @@ The provider owns backend negotiation behind `sun-raster`:
   only system `d3d12.dll`, `dxgi.dll`, and `d3dcompiler_47.dll` APIs, owns a
   device/queue/context lifecycle, renders clear, rect, rounded rect, and
   two-stop linear/radial gradients through the shared 76-byte visual wire
-  geometry, and reads R8G8B8A8 pixels back through a GPU buffer. Its pre-device
+  geometry, and reads R8G8B8A8 pixels back through a GPU buffer. Its
   gate-audited shared fixtures accept five fills, rectangular clip/transform/
-  opacity, and the internal proof-only texture/composite path pending observed
-  Windows runtime checksums; strokes, `StopsGradient` multi-stop/conic brushes,
-  public `DrawImage`, text, paths, shadows, layers, filters, shader effects,
-  rounded/path clips, platform views, overlays, and unsupported commands take
-  the one-shot CPU companion. WARP evidence is recorded only when WARP is
-  explicitly observed; Linux and macOS link a portable typed-failure shim.
+  opacity, and the internal proof-only texture/composite path, and Windows CI
+  run `50530984081` observed repeat-identical checksums for all 11 accepted
+  scenes matching Vulkan/GLES; five stroke fixtures report
+  `gate-rejected-cpu-fallback`. Strokes, `StopsGradient` multi-stop/conic
+  brushes, public `DrawImage`, text, paths, shadows, layers, filters, shader
+  effects, rounded/path clips, platform views, overlays, and unsupported
+  commands take the one-shot CPU companion. WARP evidence is recorded only when
+  WARP is explicitly observed; Linux and macOS link a portable typed-failure
+  shim.
 - `sun_gles` is the internal Linux/Android offscreen visual backend. It uses
   only system EGL/GLES APIs (`libEGL`, `libGLESv2`/`libGLESv3`), creates an
   offscreen RGBA8 PBuffer target, reads pixels back with `glReadPixels`, and
@@ -234,9 +237,9 @@ The D3D12 wrapper writes `artifacts/d3d12-smoke/report.json` and
 with equal FNV-1a64 checksums plus per-feature statuses when D3D12 is
 available; the five stroke fixtures must report
 `gate-rejected-cpu-fallback`, not a fabricated pixel pass, while the five fills,
-rectangular clip/transform/opacity, and proof-only texture fixtures are
-gate-accepted pending observed Windows runtime checksums. An observed WARP run
-records `adapter: "warp"` and uses boundary
+rectangular clip/transform/opacity, and proof-only texture fixtures must report
+repeat-identical pixel passes when the Windows runtime device is ready. An observed
+WARP run records `adapter: "warp"` and uses boundary
 `offscreen-warp-not-physical-desktop-L3`; an observed hardware adapter uses
 `offscreen-d3d12-proof-not-physical-desktop-L3`; an unavailable loader,
 compiler, or adapter prints `SKIP:` with its observed stage diagnostic and
@@ -262,17 +265,17 @@ headless Google Chrome `158.0.8127.88` pass with all checksums at
 `2412021406753178770`; its boundary is
 `real-browser-canvas2d-dom-not-webgpu`.
 
-Windows CI run `50485046515` (job `155775242152` at commit `3e308bf`)
-observed a passing offscreen D3D12 WARP proof on `Microsoft Basic Render
-Driver` (vendor `0x1414`, device `0x008c`), feature level `11.0`, with 436
-non-clear pixels and both repeat renders at FNV-1a64 checksum
-`17774717492367158877`; its boundary is
-`offscreen-warp-not-physical-desktop-L3`. This is runtime evidence for the
-proven clear/rect/rounded-rect/two-stop-gradient subset, not physical-desktop
-L3 or native-window presentation, and unavailable hosts remain explicit
-`SKIP`. Observed Windows runtime checksums for all 11 accepted shared D3D12
-feature/texture scenes remain pending; pre-device tests validate the gate and
-invalid-size rejection.
+Windows CI run `50530984081` (job `155917213311` at commit `f56aac6`)
+observed a passing offscreen D3D12 WARP run on `Microsoft Basic Render
+Driver` (vendor `0x1414`, device `0x008c`), feature level `11.0`. The legacy
+proof had 436 non-clear pixels and repeat renders at FNV-1a64 checksum
+`17774717492367158877`; all 11 accepted shared fill/clip/transform/opacity/
+proof-only texture scenes were repeat-identical and matched local Vulkan/GLES
+checksums, while five stroke fixtures reported `gate-rejected-cpu-fallback`.
+An earlier run `50485046515` observed the legacy proof only. Its boundary is
+`offscreen-warp-not-physical-desktop-L3`: this is runtime evidence, not
+physical-desktop L3, hardware-adapter runtime evidence, or native-window
+presentation; unavailable hosts remain explicit `SKIP`.
 
 Metal tests that need a device compile on every host through the portable C
 stub and skip at runtime when `MTLCreateSystemDefaultDevice` finds no device.
