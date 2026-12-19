@@ -350,6 +350,7 @@ pub fn gles_texture_proof_pixels(
   composite_width~ : Double = 8.0,
   composite_height~ : Double = 8.0,
   composite_opacity~ : Double = 0.5,
+  proof_clip~ : Bool = false,
 ) -> Result[Bytes, SunGlesProofError] {
   guard gles_commands_supported(commands) else {
     return Err(SunGlesProofUnsupportedCommands)
@@ -381,6 +382,7 @@ pub fn gles_texture_proof_pixels(
     composite_width~,
     composite_height~,
     composite_opacity~,
+    proof_clip~,
   )
   let result = gles_draw_geometry_with_context(
     context, width, height, geometry, clear, scale_factor, texture, texture_width,

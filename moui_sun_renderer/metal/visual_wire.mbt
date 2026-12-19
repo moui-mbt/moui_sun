@@ -108,6 +108,7 @@ pub fn sun_proof_wire_geometry(
   composite_width~ : Double = 8.0,
   composite_height~ : Double = 8.0,
   composite_opacity~ : Double = 0.5,
+  proof_clip~ : Bool = false,
 ) -> SunVisualWireGeometry {
   let geometry = sun_wire_frame_geometry(
     commands~,
@@ -238,6 +239,59 @@ pub fn sun_proof_wire_geometry(
     composite_shape,
     texture_key=1,
   )
+  if proof_clip {
+    let clip_x = composite_x
+    let clip_y = composite_y + composite_height + 16.0
+    let clip_start = geometry.vertex_count
+    let clip_corners = [
+      (clip_x, clip_y, 0.0, 0.0, 0.0, 0.0),
+      (clip_x + image_width, clip_y, image_width, 0.0, 1.0, 0.0),
+      (
+        clip_x + image_width,
+        clip_y + image_height,
+        image_width,
+        image_height,
+        1.0,
+        1.0,
+      ),
+      (clip_x, clip_y, 0.0, 0.0, 0.0, 0.0),
+      (
+        clip_x + image_width,
+        clip_y + image_height,
+        image_width,
+        image_height,
+        1.0,
+        1.0,
+      ),
+      (clip_x, clip_y + image_height, 0.0, image_height, 0.0, 1.0),
+    ]
+    for corner in clip_corners {
+      let (corner_x, corner_y, local_x, local_y, u, v) = corner
+      push_metal_uv_vertex(
+        geometry,
+        corner_x,
+        corner_y,
+        local_x,
+        local_y,
+        u,
+        v,
+        @core.Color::rgba(r=1.0, g=1.0, b=1.0, a=1.0),
+      )
+    }
+    push_metal_draw(
+      geometry,
+      clip_start,
+      @core.Rect::new(
+        x=clip_x + image_width * 0.5,
+        y=clip_y + image_height * 0.5,
+        width=image_width * 0.5,
+        height=image_height * 0.5,
+      ),
+      metal_pipeline_image,
+      metal_box_shape(image_width, image_height, 0.0, 0.0),
+      texture_key=1,
+    )
+  }
   SunVisualWireGeometry::{
     vertices: geometry.vertex_bytes(),
     items: geometry.item_bytes(),

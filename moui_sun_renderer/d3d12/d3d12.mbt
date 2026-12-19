@@ -363,6 +363,7 @@ pub fn d3d12_texture_proof_pixels(
   composite_width~ : Double = 8.0,
   composite_height~ : Double = 8.0,
   composite_opacity~ : Double = 0.5,
+  proof_clip~ : Bool = false,
 ) -> Result[Bytes, SunD3D12ProofError] {
   guard d3d12_commands_supported(commands) else {
     return Err(SunD3D12ProofUnsupportedCommands)
@@ -394,6 +395,7 @@ pub fn d3d12_texture_proof_pixels(
     composite_width~,
     composite_height~,
     composite_opacity~,
+    proof_clip~,
   )
   let result = d3d12_draw_geometry_with_context(
     context, width, height, geometry, clear, scale_factor, texture, texture_width,
