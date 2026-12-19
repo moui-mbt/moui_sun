@@ -60,7 +60,7 @@ The current executable evidence routes are:
 | Platform | Route today | Evidence boundary |
 |---|---|---|
 | macOS | `sun_cpu` fallback; internal `sun_metal` when a compatible native surface and Metal probe succeed, else internal Vulkan when its probe succeeds | Native CI and macOS host-smoke behavior evidence |
-| Windows | `sun_cpu` through the MoUI host CPU-present target; internal Vulkan then GLES compile/probe through portable paths, but neither has Windows runtime proof yet; D3D12 remains reserved | Native CI behavior evidence |
+| Windows | `sun_cpu` through the MoUI host CPU-present target; internal D3D12 first when its probe succeeds, then internal Vulkan and GLES through portable paths. D3D12 has an offscreen proof with explicit SKIP when unavailable; Vulkan and GLES have no Windows runtime proof yet | Native CI plus D3D12 offscreen WARP/hardware or explicit SKIP behavior evidence; not physical-desktop L3 |
 | Linux | `sun_cpu` through the MoUI host CPU-present target; internal Vulkan then GLES render their supported visual subsets offscreen when probes succeed, with one-shot CPU fallback | Native CI plus lavapipe/llvmpipe offscreen proof behavior evidence; not physical-desktop L3 |
 | iOS | `IosHostSurface` CPU present route plus the shared CoreText bridge | `supported` at route level after the CI-observed simulator proof; per-capability cells stay `unknown` until mapped |
 | Android | `AndroidHostSurface` CPU present route plus the JNI `android.text` bridge; `scripts/android/build.sh` builds both ABIs and compiles/links the internal GLES native object against system EGL/GLESv2; GLES host-simulated smoke is labeled `offscreen-gles-android-host-sim` | `partial`; the Android CI job observed both NDK ABI compiles and the host JVM/JNI checksum proof, but per-capability cells stay `unknown` until an Android runtime proof is observed |
@@ -80,6 +80,13 @@ promote Windows Vulkan/D3D12 cells, Windows GLES rows, or any Android or mobile
 capability cell. Android NDK compile/link is recorded as route evidence, not as
 an Android runtime capability result, and GLES evidence does not promote
 Vulkan/D3D12 cells.
+
+D3D12 is recorded separately under `d3d12Evidence`. It cites `d3d12-proof` only
+on Windows Rect, RoundedRect, and Gradient cells, where it supplements the CPU
+route evidence without claiming the remaining capabilities. It does not promote
+any Windows Vulkan or GLES cell, any Linux/macOS cell, or any mobile cell.
+Linux and macOS compile only the portable loader-missing shim, so D3D12 evidence
+is Windows-only and offscreen.
 
 The wasm-gc route is behavior evidence for the browser bridge in Node, not
 physical-browser or mobile L3 evidence. The six native platform cells above
@@ -160,6 +167,60 @@ marker when no loader or compatible device exists.
 device, or no RGBA8 offscreen-capable device remains a typed CPU fallback. The
 proof uses the system loader (`libvulkan.so.1` / `vulkan-1.dll`) with no
 third-party wrapper and accepts lavapipe as CI evidence.
+
+## D3D12 proof
+
+Run the proof from the repository root:
+
+```sh
+moon test moui_sun_renderer/d3d12 --target native
+moon test tests/d3d12_smoke --target native
+moon run tests/d3d12_smoke --target native
+node scripts/run-d3d12-smoke.mjs
+```
+
+The internal `moui_sun_renderer/d3d12` package owns a Windows-only backend with
+typed probe status (`Ready`, `LoaderMissing`, `NoAdapter`, `Unsupported`,
+`InitFailed`), a device/queue/context lifecycle, an offscreen R8G8B8A8 target,
+GPU readback, and a graphics pipeline whose HLSL is compiled through the
+system `D3DCompile`. It resolves only `d3d12.dll`, `dxgi.dll`, and
+`d3dcompiler_47.dll` at runtime; no DirectX SDK import library, DirectXMath,
+DX12 helper/wrapper, Vulkan SDK, Skia, or third-party
+graphics/windowing/shader-compiler library is linked. Linux and macOS compile
+`sun_d3d12_unavailable.c`, which returns typed loader-missing status and
+selects CPU.
+
+Adapter selection enumerates DXGI adapters and prefers hardware. It reports
+`adapter: "warp"` only after an explicit `IDXGIFactory4::EnumWarpAdapter` or a
+software-flagged Basic Render Driver is observed; a null default adapter is
+never relabeled as WARP. The deterministic proof reuses the shared 76-byte
+visual wire geometry and paints a 32x32 scene containing a white clear, red
+axis-aligned rect, blue rounded rect, red-to-blue two-stop linear gradient, and
+green-to-black two-stop radial gradient. It checks representative pixels,
+renders twice, and requires byte-identical pixels and equal FNV-1a64 checksums
+when D3D12 is available.
+
+`scripts/run-d3d12-smoke.mjs` writes `artifacts/d3d12-smoke/report.json` and
+requires an observed WARP boundary
+`offscreen-warp-not-physical-desktop-L3`, a hardware-adapter offscreen boundary
+`offscreen-d3d12-proof-not-physical-desktop-L3`, or the skipped boundary
+`offscreen-d3d12-not-run-on-host`. A host without a system loader/compiler/
+adapter prints an explicit `SKIP:` and records no adapter or proof fields;
+malformed report output or a checksum mismatch fails. WARP offscreen rendering
+is legitimate runtime evidence for the proven pixel subset and is labeled as
+such, never physical-desktop L3 or native-window presentation.
+
+The D3D12 command gate accepts `Clear`, `FillRect`, `FillRoundedRect`,
+`FillRoundedRectBrush`, and the rectangular clip/transform/opacity scope stack,
+rejects strokes and other unsupported commands, and rejects frames carrying
+platform views or overlays. Text, images, paths, shadows, layers, retained
+layers, filters, shader effects, rounded/path clips, and unsupported commands
+take the one-shot CPU fallback. Capability rows report Rect, RoundedRect, and
+Gradient supported; Clip, Transform, and Opacity partial; and the remainder
+gap. A bound D3D12 session pairs a pre-bound CPU companion: unsupported
+commands, failed submission, or injected context loss activate CPU once with a
+full repaint, expose the recovery count, dispose idempotently, and never retry
+D3D12 on later frames.
 
 ## GLES proof
 
@@ -460,12 +521,16 @@ into a passing proof claim. The Linux job also runs `moui_sun_renderer/gles`,
 `tests/gles_smoke`, and exactly one `scripts/run-gles-smoke.mjs` proof step,
 uploading `artifacts/gles-smoke/`; a missing EGL display is an explicit `SKIP`,
 and a malformed report or checksum mismatch fails. The Windows job compiles and
-tests the GLES portable shim (`sun-gles-stub`). The Android job runs the GLES
-package host tests, compiles/links `sun_gles.c` for both ABIs against system
+tests the GLES portable shim (`sun-gles-stub`). The Windows job also runs
+`moui_sun_renderer/d3d12` and `tests/d3d12_smoke`, executes exactly one
+`scripts/run-d3d12-smoke.mjs` proof step, and uploads `artifacts/d3d12-smoke/`;
+an unavailable loader/compiler/adapter is an explicit `SKIP`, while a malformed
+report or checksum mismatch fails. The Android job runs the GLES package host
+tests, compiles/links `sun_gles.c` for both ABIs against system
 `libEGL`/`libGLESv2`, validates the per-ABI `build.json` fields, and runs the
 host-simulated GLES smoke with `offscreen-gles-android-host-sim`. The iOS, macOS,
 and HarmonyOS jobs keep their existing routes and are not changed by the GLES
-backend.
+or D3D12 backends.
 The Linux job runs both `tests/text_conformance` and `tests/text_v2` twice and
 requires each suite's `report.json` and `summary.md` to be byte-identical across
 the two runs; both artifact directories are uploaded with the Linux behavior

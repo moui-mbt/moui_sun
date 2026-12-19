@@ -164,9 +164,9 @@ fn sun_host_os() -> @backend.SunHostOs {
 fn bind_sun_with(
   facts : @backend.SunBackendFacts,
   metal_bind~ : () -> Result[@render.RendererSession, String],
-  d3d12_bind~ : () -> Result[@render.RendererSession, String] = () => Err(
-    "D3D12 not selected",
-  ),
+  d3d12_bind~ : () -> Result[@render.RendererSession, String] = () => {
+    Err("D3D12 not selected")
+  },
   vulkan_bind~ : () -> Result[@render.RendererSession, String],
   gles_bind~ : () -> Result[@render.RendererSession, String] = () => {
     Err("GLES bind was not attempted")

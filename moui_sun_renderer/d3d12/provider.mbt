@@ -34,9 +34,7 @@ pub fn SunD3D12Backend::bind_with_probe(
     return Err("Sun D3D12 unavailable: " + probe.status.label())
   }
   let context = d3d12_context_create_raw()
-  guard context != 0UL else {
-    return Err("Sun D3D12 context creation failed")
-  }
+  guard context != 0UL else { return Err("Sun D3D12 context creation failed") }
   Ok({
     metrics: surface.metrics(),
     context,
@@ -47,9 +45,7 @@ pub fn SunD3D12Backend::bind_with_probe(
 }
 
 ///|
-pub impl @backend.SunBackend for SunD3D12Backend with fn sun_backend_kind(
-  _self,
-) {
+pub impl @backend.SunBackend for SunD3D12Backend with fn sun_backend_kind(_self) {
   @backend.SunBackendKind::SunD3D12Backend
 }
 
@@ -74,6 +70,10 @@ pub impl @backend.SunBackend for SunD3D12Backend with fn sun_backend_submit(
   frame,
 ) {
   if self.failed || self.context == 0UL {
+    return @render.RenderFrameResult::new(presented=false)
+  }
+  if !d3d12_frame_supported(frame) {
+    self.failed = true
     return @render.RenderFrameResult::new(presented=false)
   }
   let logical_width = self.metrics.logical_size.width.to_int()

@@ -39,8 +39,8 @@
       "label": "Windows",
       "target": "native",
       "routeStatus": "supported",
-      "route": "sun_cpu through the MoUI host CPU-present target; internal sun_vulkan and sun_gles compile/probe through portable paths in order Vulkan > GLES > CPU, with no Windows runtime GPU proof; D3D12 remains reserved and will sit ahead of Vulkan after the parallel branch lands",
-      "evidence": ["ci-windows", "backend-boundary"]
+      "route": "sun_cpu through the MoUI host CPU-present target; internal sun_d3d12 is selected first when its bind-time probe succeeds, then sun_vulkan, then sun_gles, in order D3D12 > Vulkan > GLES > CPU. The D3D12 offscreen proof records adapter \"warp\" with boundary offscreen-warp-not-physical-desktop-L3 or a hardware adapter with offscreen-d3d12-proof-not-physical-desktop-L3, and an explicit SKIP when unavailable; Windows Vulkan and GLES still have no runtime proof",
+      "evidence": ["ci-windows", "backend-boundary", "d3d12-proof"]
     },
     {
       "id": "android",
@@ -403,6 +403,12 @@
       "name": "deterministic offscreen GLES clear, rect, rounded-rect, linear/radial gradient proof with repeat pixel/checksum equality",
       "note": "Runs only when a system EGL loader/display/context exists; otherwise it prints an explicit SKIP. Linux llvmpipe/offscreen evidence uses boundary offscreen-gles-not-physical-desktop-L3; Android host simulation uses offscreen-gles-android-host-sim. It is not physical-desktop L3, physical Android, swapchain, or per-capability parity evidence."
     },
+    "d3d12-proof": {
+      "kind": "test",
+      "ref": "tests/d3d12_smoke/main.mbt",
+      "name": "deterministic offscreen D3D12 clear, rect, rounded-rect, linear/radial gradient proof with repeat pixel/checksum equality",
+      "note": "Runs on Windows when the system d3d12/dxgi/d3dcompiler loader and adapter exist; otherwise prints an explicit SKIP. Observed WARP evidence records adapter \"warp\" and boundary offscreen-warp-not-physical-desktop-L3; observed hardware-adapter evidence uses offscreen-d3d12-proof-not-physical-desktop-L3; skipped runs use offscreen-d3d12-not-run-on-host. It is not physical-desktop L3, swapchain/native-window presentation, or per-capability parity evidence."
+    },
     "gles-ndk-compile": {
       "kind": "ci",
       "ref": "scripts/android/build.sh",
@@ -525,13 +531,48 @@
       "cross-driver pixel parity against the CPU renderer"
     ]
   },
+  "d3d12Evidence": {
+    "status": "partial",
+    "platforms": ["windows"],
+    "implementedPlatforms": ["windows"],
+    "shimPlatforms": ["linux", "macos"],
+    "verified": ["d3d12-proof"],
+    "documentation": "backend-boundary",
+    "proofScene": "32x32 RGBA8 clear + red rect + blue rounded rect + red-to-blue linear gradient + green-to-black radial gradient",
+    "provenCommands": [
+      "Clear",
+      "FillRect",
+      "FillRoundedRect",
+      "FillRoundedRectBrush"
+    ],
+    "gatedCommandsAwaitingPixelEvidence": [
+      "PushClip/PopClip",
+      "PushTransform/PopTransform",
+      "PushOpacity/PopOpacity"
+    ],
+    "evidenceBoundaries": [
+      "offscreen-warp-not-physical-desktop-L3",
+      "offscreen-d3d12-proof-not-physical-desktop-L3",
+      "offscreen-d3d12-not-run-on-host"
+    ],
+    "boundary": "Observed WARP offscreen rendering is legitimate runtime evidence labeled offscreen-warp-not-physical-desktop-L3; hardware-adapter offscreen evidence uses offscreen-d3d12-proof-not-physical-desktop-L3; neither is physical-desktop L3 or native-window presentation. A host without a system loader/compiler/adapter is an explicit SKIP labeled offscreen-d3d12-not-run-on-host.",
+    "checksumPolicy": "The wrapper requires two byte-identical renders and equal FNV-1a64 checksums when D3D12 is available; no adapter-specific checksum is treated as a cross-driver golden, malformed output fails, and an unavailable loader/compiler/adapter is an explicit SKIP.",
+    "fallback": "A missing loader/compiler/adapter probes to CPU with a distinct D3D12 loader-missing or probe-failed reason. A bound D3D12 session pairs a pre-bound CPU companion; unsupported commands, failed submission, or injected context loss activate CPU once with a full repaint and never retry D3D12 per frame.",
+    "unknown": [
+      "Windows Vulkan runtime proof",
+      "Windows GLES runtime proof",
+      "Windows D3D12 physical-desktop L3 or swapchain/native-window presentation",
+      "D3D12 strokes, text, image, path, shadow, layer, filter, shader-effect, rounded/path-clip, platform-view, and overlay passes",
+      "cross-driver pixel parity against the CPU renderer"
+    ]
+  },
   "capabilities": [
     {
       "id": "Rect",
       "cells": {
         "macos": {"status": "supported", "evidence": ["rect-pixels", "rect-golden"]},
         "ios": {"status": "unknown", "evidence": ["gap-ios"]},
-        "windows": {"status": "supported", "evidence": ["rect-pixels", "rect-golden"]},
+        "windows": {"status": "supported", "evidence": ["rect-pixels", "rect-golden", "d3d12-proof"]},
         "android": {"status": "unknown", "evidence": ["gap-android"]},
         "harmonyos": {"status": "unknown", "evidence": ["gap-harmonyos"]},
         "linux": {"status": "supported", "evidence": ["rect-pixels", "rect-golden", "vulkan-proof", "gles-proof"]}
@@ -542,7 +583,7 @@
       "cells": {
         "macos": {"status": "supported", "evidence": ["rounded-path", "rect-golden"]},
         "ios": {"status": "unknown", "evidence": ["gap-ios"]},
-        "windows": {"status": "supported", "evidence": ["rounded-path", "rect-golden"]},
+        "windows": {"status": "supported", "evidence": ["rounded-path", "rect-golden", "d3d12-proof"]},
         "android": {"status": "unknown", "evidence": ["gap-android"]},
         "harmonyos": {"status": "unknown", "evidence": ["gap-harmonyos"]},
         "linux": {"status": "supported", "evidence": ["rounded-path", "rect-golden", "vulkan-proof", "gles-proof"]}
@@ -553,7 +594,7 @@
       "cells": {
         "macos": {"status": "supported", "evidence": ["gradient-multistop", "gradient-golden"]},
         "ios": {"status": "unknown", "evidence": ["gap-ios"]},
-        "windows": {"status": "supported", "evidence": ["gradient-multistop", "gradient-golden"]},
+        "windows": {"status": "supported", "evidence": ["gradient-multistop", "gradient-golden", "d3d12-proof"]},
         "android": {"status": "unknown", "evidence": ["gap-android"]},
         "harmonyos": {"status": "unknown", "evidence": ["gap-harmonyos"]},
         "linux": {"status": "supported", "evidence": ["gradient-multistop", "gradient-golden", "vulkan-proof", "gles-proof"]}
@@ -820,6 +861,15 @@
         "purpose": "Run the offscreen GLES proof; a host without an EGL loader/display reports an explicit SKIP",
         "platforms": ["linux"],
         "command": ["node", "scripts/run-gles-smoke.mjs"],
+        "default": false,
+        "timeoutMs": 300000,
+        "covers": ["Rect", "RoundedRect", "Gradient"]
+      },
+      {
+        "id": "sun-d3d12-proof",
+        "purpose": "Run the offscreen D3D12 proof; a host without a Windows loader/compiler/adapter reports an explicit SKIP",
+        "platforms": ["windows"],
+        "command": ["node", "scripts/run-d3d12-smoke.mjs"],
         "default": false,
         "timeoutMs": 300000,
         "covers": ["Rect", "RoundedRect", "Gradient"]

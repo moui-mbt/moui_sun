@@ -52,22 +52,27 @@
     },
     "gpu": {
       "status": "partial",
-      "scope": "Metal, Vulkan, and GLES are internal accelerator paths behind sun-raster; Vulkan and GLES prove only offscreen visual subsets, and GLES additionally has an Android NDK compile/link route",
+      "scope": "Metal, Vulkan, GLES, and D3D12 are internal accelerator paths behind sun-raster; Vulkan, GLES, and D3D12 prove only offscreen visual subsets, GLES additionally has an Android NDK compile/link route, and D3D12 observes Windows offscreen WARP/hardware evidence or an explicit SKIP",
       "evidence": [
         "docs/host-targets.md",
         "docs/parity.md",
         "moui_sun_renderer/vulkan/capabilities.mbt",
         "moui_sun_renderer/gles/capabilities.mbt",
+        "moui_sun_renderer/d3d12/capabilities.mbt",
         "moui_sun_renderer/sun_backend_gles.mbt",
+        "moui_sun_renderer/sun_backend_d3d12.mbt",
         "tests/gles_smoke/main.mbt",
+        "tests/d3d12_smoke/main.mbt",
+        "scripts/run-d3d12-smoke.mjs",
         "scripts/android/build.sh",
         ".github/workflows/ci.yml"
       ],
       "remaining": [
-        "Vulkan and GLES do not implement text, images, paths, shadows, layers, filters, shader effects, rounded/path clips, platform-view pixels, or native-window presentation.",
+        "Vulkan, GLES, and D3D12 do not implement text, images, paths, shadows, layers, filters, shader effects, rounded/path clips, platform-view pixels, or native-window presentation; D3D12 also gates strokes.",
         "Android GLES evidence is NDK compile/link and host-simulated only; no Android runtime, emulator, or physical-device proof is claimed.",
-        "Windows GLES is portable shim compile/test only; Windows D3D12 remains reserved and will sit ahead of Vulkan after the parallel branch lands.",
-        "Physical-desktop GPU presentation L3 is not claimed; Mesa llvmpipe offscreen proof is labeled offscreen-gles-not-physical-desktop-L3."
+        "Windows Vulkan has no runtime device proof, and Windows GLES is portable shim compile/test only.",
+        "D3D12 evidence is offscreen only and explicitly SKIPs when no loader/compiler/adapter exists; observation of WARP does not prove a physical desktop or swapchain presentation and uses boundary offscreen-warp-not-physical-desktop-L3.",
+        "Physical-desktop GPU presentation L3 is not claimed; Mesa llvmpipe offscreen proof is labeled offscreen-gles-not-physical-desktop-L3, and hardware-adapter D3D12 offscreen proof uses offscreen-d3d12-proof-not-physical-desktop-L3."
       ]
     },
     "text": {

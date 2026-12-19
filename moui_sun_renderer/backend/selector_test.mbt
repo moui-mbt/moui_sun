@@ -338,10 +338,7 @@ test "D3D12 missing loader/compiler and failed probe report distinct CPU reasons
       gles_probe_ok=false,
     ),
   )
-  assert_eq(
-    failed_probe,
-    @backend.SunUseCpu(@backend.SunCpuD3D12ProbeFailed),
-  )
+  assert_eq(failed_probe, @backend.SunUseCpu(@backend.SunCpuD3D12ProbeFailed))
   assert_eq(
     @backend.SunCpuReason::label(@backend.SunCpuD3D12ProbeFailed),
     "D3D12 adapter, device, feature-level, or pipeline probe failed",

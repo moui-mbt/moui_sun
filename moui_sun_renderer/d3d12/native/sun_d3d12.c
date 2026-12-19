@@ -166,8 +166,12 @@ typedef SunD3D12Result(SUN_D3D12_STDCALL *SunD3D12SignalFn)(void *,
                                                             void *,
                                                             SunD3D12Uint64);
 typedef SunD3D12Uint64(SUN_D3D12_STDCALL *SunD3D12FenceValueFn)(void *);
-typedef SunD3D12CpuDescriptorHandle(
-  SUN_D3D12_STDCALL *SunD3D12HeapCpuHandleFn)(void *);
+// MSVC C++ class methods returning aggregates always use a hidden return
+// pointer on x64. A C consumer therefore passes the destination handle as the
+// second argument rather than reading a struct back in RAX.
+typedef void(SUN_D3D12_STDCALL *SunD3D12HeapCpuHandleFn)(
+  void *,
+  SunD3D12CpuDescriptorHandle *);
 typedef SunD3D12Result(SUN_D3D12_STDCALL *SunD3D12MapFn)(
   void *, SunD3D12Uint, const SunD3D12Range *, void **);
 typedef void(SUN_D3D12_STDCALL *SunD3D12UnmapFn)(
@@ -926,7 +930,8 @@ static int sun_d3d12_create_context_objects(SunD3D12Context *context) {
     SUN_D3D12_METHOD(context->rtv_heap,
                      SUN_D3D12_INDEX_HEAP_GET_CPU_HANDLE,
                      SunD3D12HeapCpuHandleFn);
-  context->rtv = heap_handle(context->rtv_heap);
+  memset(&context->rtv, 0, sizeof(context->rtv));
+  heap_handle(context->rtv_heap, &context->rtv);
 
   SunD3D12CreateFenceFn create_fence =
     SUN_D3D12_METHOD(context->device,

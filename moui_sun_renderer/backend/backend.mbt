@@ -47,7 +47,7 @@ pub struct SunGpuFallback {
 
 ///|
 pub fn SunGpuFallback::new() -> SunGpuFallback {
-  { active: false, recovery_count: 0, disposed: false }
+  { active: false, recovery_count: 0, disposed: false, }
 }
 
 ///|

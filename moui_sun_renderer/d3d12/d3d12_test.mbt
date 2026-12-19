@@ -40,16 +40,22 @@ test "D3D12 device report parses WARP and physical adapter identities" {
 ///|
 test "D3D12 status labels stay distinct" {
   assert_true(
-    @d3d12.SunD3D12Status::label(@d3d12.SunD3D12LoaderMissing).contains("loader"),
+    @d3d12.SunD3D12Status::label(@d3d12.SunD3D12LoaderMissing).contains(
+      "loader",
+    ),
   )
   assert_true(
     @d3d12.SunD3D12Status::label(@d3d12.SunD3D12NoAdapter).contains("adapter"),
   )
   assert_true(
-    @d3d12.SunD3D12Status::label(@d3d12.SunD3D12Unsupported).contains("feature level"),
+    @d3d12.SunD3D12Status::label(@d3d12.SunD3D12Unsupported).contains(
+      "feature level",
+    ),
   )
   assert_true(
-    @d3d12.SunD3D12Status::label(@d3d12.SunD3D12InitFailed).contains("initialization"),
+    @d3d12.SunD3D12Status::label(@d3d12.SunD3D12InitFailed).contains(
+      "initialization",
+    ),
   )
 }
 
@@ -110,12 +116,65 @@ test "D3D12 rejects texture, path, layer, filter, and platform overlays" {
 }
 
 ///|
+test "D3D12 rejects strokes because only the fills are in the proven subset" {
+  let rect = @core.Rect::new(x=0.0, y=0.0, width=8.0, height=8.0)
+  let rounded = @core.RoundedRect::new(rect~, radius=2.0)
+  let brush = @core.Brush::linear_gradient(
+    start=@core.Point::new(x=0.0, y=0.0),
+    end=@core.Point::new(x=8.0, y=0.0),
+    start_color=@core.Color::rgba(r=1.0, g=0.0, b=0.0, a=1.0),
+    end_color=@core.Color::rgba(r=0.0, g=0.0, b=1.0, a=1.0),
+  )
+  assert_true(
+    !@d3d12.d3d12_commands_supported([
+      StrokeRect(rect, @core.Color::rgba(r=1.0, g=0.0, b=0.0), 2.0),
+    ]),
+  )
+  assert_true(
+    !@d3d12.d3d12_commands_supported([
+      StrokeRoundedRect(rounded, @core.Color::rgba(r=1.0, g=0.0, b=0.0), 2.0),
+    ]),
+  )
+  assert_true(
+    !@d3d12.d3d12_commands_supported([
+      StrokeRoundedRectBrush(rounded, brush, 2.0),
+    ]),
+  )
+}
+
+///|
 test "D3D12 capability rows keep the public sun-raster identity" {
   let capabilities = @d3d12.sun_d3d12_feature_capabilities()
   assert_true(capabilities.length() > 0)
   for capability in capabilities {
     assert_eq(capability.provider_id, "sun-raster")
     assert_eq(capability.backend, @render.NativeDirectGpu)
+  }
+}
+
+///|
+test "D3D12 capability rows claim only the proven visual subset" {
+  let capabilities = @d3d12.sun_d3d12_feature_capabilities()
+  assert_eq(capabilities.length(), 17)
+  for capability in capabilities {
+    match capability.feature {
+      @render.RendererFeature::Rect | RoundedRect | Gradient =>
+        assert_eq(capability.status, @render.RendererFeatureStatus::Supported)
+      Clip | Transform | Opacity =>
+        assert_eq(capability.status, @render.RendererFeatureStatus::Partial)
+      Shadow
+      | Text
+      | Image
+      | LayerCompositing
+      | BlendMode
+      | FilterEffect
+      | PathVector
+      | ShaderEffect
+      | TextShaping
+      | EmojiText
+      | AsyncImage =>
+        assert_eq(capability.status, @render.RendererFeatureStatus::Gap)
+    }
   }
 }
 
@@ -130,13 +189,10 @@ test "a non-ready D3D12 bind never creates a native context" {
       @render.PresentTarget::new(description="test", present=_frame => true),
     ),
   )
-  let result = @d3d12.SunD3D12Backend::bind_with_probe(
-    surface,
-    probe={
-      status: @d3d12.SunD3D12LoaderMissing,
-      info: "portable shim",
-    },
-  )
+  let result = @d3d12.SunD3D12Backend::bind_with_probe(surface, probe={
+    status: @d3d12.SunD3D12LoaderMissing,
+    info: "portable shim",
+  })
   match result {
     Ok(_) => fail("a loader-missing probe must not bind D3D12")
     Err(message) => assert_true(message.contains("D3D12 unavailable"))

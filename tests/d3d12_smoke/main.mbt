@@ -141,8 +141,7 @@ fn check_proof_scene(pixels : Bytes, width : Int32, height : Int32) -> Unit {
       "radial gradient center was (\{center_r}, \{center_g}, \{center_b}); expected green-dominant",
     )
   }
-  if edge_r > 40 || edge_b > 40 || edge_g > 60 ||
-    center_g - edge_g < 100 {
+  if edge_r > 40 || edge_b > 40 || edge_g > 60 || center_g - edge_g < 100 {
     smoke_fail(
       "radial gradient edge was (\{edge_r}, \{edge_g}, \{edge_b}); expected a dark center-to-edge falloff",
     )

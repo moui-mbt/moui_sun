@@ -15,6 +15,7 @@ fn sun_test_facts(
   host_is_windows~ : Bool = false,
   vulkan_probe_ok~ : Bool = false,
   d3d12_probe_ok~ : Bool = false,
+  gles_probe_ok~ : Bool = false,
 ) -> @backend.SunBackendFacts {
   @backend.SunBackendFacts::new(
     host_os=if host_is_macos {
@@ -28,6 +29,7 @@ fn sun_test_facts(
     metal_probe_ok~,
     vulkan_probe_ok~,
     d3d12_probe_ok~,
+    gles_probe_ok~,
   )
 }
 
@@ -431,7 +433,9 @@ test "D3D12 bind failure falls back to CPU exactly once" {
       d3d12_calls.val = d3d12_calls.val + 1
       Err("D3D12 context creation failed")
     },
-    vulkan_bind=() => Err("Vulkan must not be attempted after D3D12 was selected"),
+    vulkan_bind=() => {
+      Err("Vulkan must not be attempted after D3D12 was selected")
+    },
     cpu_bind=() => {
       cpu_calls.val = cpu_calls.val + 1
       Bound(sun_test_session())
@@ -443,6 +447,51 @@ test "D3D12 bind failure falls back to CPU exactly once" {
   }
   assert_eq(d3d12_calls.val, 1)
   assert_eq(cpu_calls.val, 1)
+}
+
+///|
+test "Windows falls through D3D12 to Vulkan and then GLES before CPU" {
+  let d3d12_calls = Ref(0)
+  let vulkan_calls = Ref(0)
+  let gles_calls = Ref(0)
+  let cpu_calls = Ref(0)
+  let result = bind_sun_with(
+    sun_test_facts(
+      host_is_macos=false,
+      host_is_windows=true,
+      has_native_surface=true,
+      metal_probe_ok=false,
+      vulkan_probe_ok=false,
+      d3d12_probe_ok=false,
+      gles_probe_ok=true,
+    ),
+    metal_bind=() => Err("Metal must not be attempted"),
+    d3d12_bind=() => {
+      d3d12_calls.val = d3d12_calls.val + 1
+      Err("D3D12 must not be attempted when its probe failed")
+    },
+    vulkan_bind=() => {
+      vulkan_calls.val = vulkan_calls.val + 1
+      Err("Vulkan must not be attempted when its probe failed")
+    },
+    gles_bind=() => {
+      gles_calls.val = gles_calls.val + 1
+      Ok(sun_test_session())
+    },
+    cpu_bind=() => {
+      cpu_calls.val = cpu_calls.val + 1
+      Bound(sun_test_session())
+    },
+  )
+  match result {
+    Bound(_) => ()
+    Rejected(message) =>
+      fail("expected GLES fallback binding, rejected: " + message)
+  }
+  assert_eq(d3d12_calls.val, 0)
+  assert_eq(vulkan_calls.val, 0)
+  assert_eq(gles_calls.val, 1)
+  assert_eq(cpu_calls.val, 0)
 }
 
 ///|

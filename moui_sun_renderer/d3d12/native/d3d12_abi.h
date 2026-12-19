@@ -455,8 +455,9 @@ typedef SunD3D12Result(SUN_D3D12_STDCALL *SunPfnD3D12CreateDescriptorHeap)(
   const SunD3D12DescriptorHeapDesc *desc,
   const SunD3D12Guid *riid,
   void **heap);
-typedef SunD3D12CpuDescriptorHandle(
-  SUN_D3D12_STDCALL *SunPfnD3D12GetCpuDescriptorHandle)(void *heap);
+typedef void(SUN_D3D12_STDCALL *SunPfnD3D12GetCpuDescriptorHandle)(
+  void *heap,
+  SunD3D12CpuDescriptorHandle *handle);
 typedef SunD3D12Result(SUN_D3D12_STDCALL *SunPfnD3D12CreateRootSignature)(
   void *device,
   SunD3D12Uint node_mask,
