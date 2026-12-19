@@ -179,11 +179,17 @@ fn main {
       return
     }
     @d3d12.SunD3D12NoAdapter => {
-      smoke_skip(probe.status.label())
+      smoke_skip(
+        probe.status.label() +
+        (if probe.info == "" { "" } else { ": " + probe.info }),
+      )
       return
     }
     @d3d12.SunD3D12Unsupported => {
-      smoke_skip(probe.status.label())
+      smoke_skip(
+        probe.status.label() +
+        (if probe.info == "" { "" } else { ": " + probe.info }),
+      )
       return
     }
     @d3d12.SunD3D12InitFailed => {

@@ -28,8 +28,9 @@ pub fn SunD3D12Status::label(self : SunD3D12Status) -> String {
 pub(all) struct SunD3D12Probe {
   status : SunD3D12Status
   /// Native report lines: `adapter_kind`, `device_name`, `vendor_device`,
-  /// `feature_level`. Empty when initialization failed before an adapter was
-  /// described.
+  /// `feature_level`. On failure, bounded stage diagnostics such as loader
+  /// export, adapter/device HRESULTs, HLSL compiler output, root-signature
+  /// serialization, or pipeline-creation failures.
   info : String
 }
 

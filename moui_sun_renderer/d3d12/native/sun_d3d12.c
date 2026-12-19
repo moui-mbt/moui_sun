@@ -18,6 +18,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <stdio.h>
+#include <stdarg.h>
 
 #include "d3d12_abi.h"
 
@@ -261,6 +262,7 @@ typedef struct {
   int adapter_is_warp;
   char info[SUN_D3D12_INFO_BYTES];
   int32_t info_length;
+  char failure[SUN_D3D12_INFO_BYTES];
 } SunD3D12Context;
 
 #define SUN_D3D12_VTABLE(object) (*(void ***) (object))
@@ -307,6 +309,77 @@ static void sun_d3d12_copy_info(SunD3D12Context *context,
   }
   context->info[written] = '\0';
   context->info_length = written;
+}
+
+static void sun_d3d12_set_failure(SunD3D12Context *context,
+                                  const char *fmt,
+                                  ...) {
+  if (context == NULL || context->failure[0] != '\0') {
+    return;
+  }
+  va_list args;
+  va_start(args, fmt);
+  int written = vsnprintf(context->failure, sizeof(context->failure), fmt, args);
+  va_end(args);
+  if (written < 0) {
+    context->failure[0] = '\0';
+  }
+}
+
+static void sun_d3d12_append_failure(SunD3D12Context *context,
+                                     const char *fmt,
+                                     ...) {
+  if (context == NULL) {
+    return;
+  }
+  size_t offset = strlen(context->failure);
+  if (offset + 1u >= sizeof(context->failure)) {
+    return;
+  }
+  va_list args;
+  va_start(args, fmt);
+  (void) vsnprintf(context->failure + offset, sizeof(context->failure) - offset,
+                   fmt, args);
+  va_end(args);
+}
+
+static void sun_d3d12_copy_error_blob(SunD3D12Context *context,
+                                      void *error_blob,
+                                      size_t limit) {
+  if (context == NULL || error_blob == NULL || limit == 0) {
+    return;
+  }
+  SunD3D12BlobGetBufferPointer get_pointer =
+    SUN_D3D12_METHOD(error_blob, SUN_D3D12_INDEX_BLOB_GET_BUFFER_POINTER,
+                     SunD3D12BlobGetBufferPointer);
+  SunD3D12BlobGetBufferSize get_size =
+    SUN_D3D12_METHOD(error_blob, SUN_D3D12_INDEX_BLOB_GET_BUFFER_SIZE,
+                     SunD3D12BlobGetBufferSize);
+  const char *message = (const char *) get_pointer(error_blob);
+  SunD3D12Size message_length = get_size(error_blob);
+  if (message == NULL || message_length == 0) {
+    return;
+  }
+  size_t offset = strlen(context->failure);
+  if (offset + 1u >= sizeof(context->failure)) {
+    return;
+  }
+  size_t capacity = sizeof(context->failure) - offset - 1u;
+  if (limit < capacity) {
+    capacity = limit;
+  }
+  size_t copied = 0;
+  while (copied < message_length && copied < capacity) {
+    char value = message[copied];
+    if (value == '\r' || value == '\n') {
+      value = ' ';
+    } else if (value < 0x20) {
+      value = ' ';
+    }
+    context->failure[offset + copied] = value;
+    copied++;
+  }
+  context->failure[offset + copied] = '\0';
 }
 
 static void sun_d3d12_wide_name(const uint16_t *wide,
@@ -356,14 +429,17 @@ static void sun_d3d12_destroy_context(SunD3D12Context *context) {
 static int sun_d3d12_load_libraries(SunD3D12Context *context) {
   context->d3d12_library = sun_d3d12_load("d3d12.dll");
   if (context->d3d12_library == NULL) {
+    sun_d3d12_set_failure(context, "d3d12.dll could not be loaded");
     return SUN_D3D12_LOADER_MISSING;
   }
   context->dxgi_library = sun_d3d12_load("dxgi.dll");
   if (context->dxgi_library == NULL) {
+    sun_d3d12_set_failure(context, "dxgi.dll could not be loaded");
     return SUN_D3D12_LOADER_MISSING;
   }
   context->compiler_library = sun_d3d12_load("d3dcompiler_47.dll");
   if (context->compiler_library == NULL) {
+    sun_d3d12_set_failure(context, "d3dcompiler_47.dll could not be loaded");
     return SUN_D3D12_LOADER_MISSING;
   }
   context->create_device =
@@ -382,6 +458,14 @@ static int sun_d3d12_load_libraries(SunD3D12Context *context) {
       context->serialize_root_signature == NULL ||
       context->create_dxgi_factory == NULL ||
       context->compile == NULL) {
+    sun_d3d12_set_failure(
+      context,
+      "required DLL export missing: D3D12CreateDevice=%d "
+      "D3D12SerializeRootSignature=%d CreateDXGIFactory1=%d D3DCompile=%d",
+      context->create_device != NULL,
+      context->serialize_root_signature != NULL,
+      context->create_dxgi_factory != NULL,
+      context->compile != NULL);
     return SUN_D3D12_LOADER_MISSING;
   }
   return SUN_D3D12_OK;
@@ -391,7 +475,8 @@ static int sun_d3d12_try_adapter(SunD3D12Context *context,
                                  void *adapter,
                                  SunDxgiAdapterDesc1 *desc,
                                  int *is_warp,
-                                 void **out_device) {
+                                 void **out_device,
+                                 SunD3D12Result *out_create_result) {
   if (adapter != NULL && desc != NULL) {
     SunD3D12AdapterDescFn get_desc =
       SUN_D3D12_METHOD(adapter, SUN_D3D12_INDEX_ADAPTER_GET_DESC1,
@@ -410,6 +495,9 @@ static int sun_d3d12_try_adapter(SunD3D12Context *context,
   void *device = NULL;
   SunD3D12Result result = context->create_device(
     adapter, SUN_D3D12_FEATURE_LEVEL_11_0, &SUN_D3D12_IID_DEVICE, &device);
+  if (out_create_result != NULL) {
+    *out_create_result = result;
+  }
   if (result != SUN_D3D12_S_OK || device == NULL) {
     sun_d3d12_release(device);
     return 0;
@@ -423,6 +511,9 @@ static int sun_d3d12_select_device(SunD3D12Context *context) {
   SunD3D12Result factory_result = context->create_dxgi_factory(
     &SUN_D3D12_IID_FACTORY1, &factory);
   if (factory_result != SUN_D3D12_S_OK || factory == NULL) {
+    sun_d3d12_set_failure(context,
+                          "CreateDXGIFactory1(IDXGIFactory1) hr=0x%08x",
+                          (unsigned) factory_result);
     sun_d3d12_release(factory);
     return SUN_D3D12_INIT_FAILED;
   }
@@ -434,19 +525,26 @@ static int sun_d3d12_select_device(SunD3D12Context *context) {
   memset(&chosen_desc, 0, sizeof(chosen_desc));
   int chosen_warp = 0;
   void *chosen_device = NULL;
-  int saw_adapter = 0;
+  SunD3D12Uint enum_count = 0;
+  SunD3D12Result enum_stop_hr = SUN_D3D12_S_OK;
+  char adapter_failures[320];
+  adapter_failures[0] = '\0';
+  size_t adapter_failures_length = 0;
   for (SunD3D12Uint index = 0; index < 64; index++) {
     void *adapter = NULL;
     SunD3D12Result enum_result = enum_adapters(factory, index, &adapter);
     if (enum_result != SUN_D3D12_S_OK || adapter == NULL) {
+      enum_stop_hr = enum_result;
       sun_d3d12_release(adapter);
       break;
     }
-    saw_adapter = 1;
+    enum_count++;
     SunDxgiAdapterDesc1 desc;
     int is_warp = 0;
     void *device = NULL;
-    if (sun_d3d12_try_adapter(context, adapter, &desc, &is_warp, &device)) {
+    SunD3D12Result create_result = SUN_D3D12_S_OK;
+    if (sun_d3d12_try_adapter(context, adapter, &desc, &is_warp, &device,
+                              &create_result)) {
       int prefer_this = chosen_device == NULL ||
         (chosen_warp && !is_warp);
       if (prefer_this) {
@@ -457,12 +555,29 @@ static int sun_d3d12_select_device(SunD3D12Context *context) {
       } else {
         sun_d3d12_release(device);
       }
+    } else if (adapter_failures_length < sizeof(adapter_failures) - 1u) {
+      int written = snprintf(
+        adapter_failures + adapter_failures_length,
+        sizeof(adapter_failures) - adapter_failures_length,
+        "; adapter[%u] D3D12CreateDevice(11.0) hr=0x%08x",
+        (unsigned) index,
+        (unsigned) create_result);
+      if (written > 0) {
+        size_t remaining =
+          sizeof(adapter_failures) - 1u - adapter_failures_length;
+        adapter_failures_length += (size_t) written < remaining
+          ? (size_t) written
+          : remaining;
+      }
     }
     sun_d3d12_release(adapter);
     if (chosen_device != NULL && !chosen_warp) {
       break;
     }
   }
+  int warp_adapter_found = 0;
+  char warp_diagnostic[192];
+  warp_diagnostic[0] = '\0';
   if (chosen_device == NULL || chosen_warp) {
     SunD3D12QueryInterfaceFn query_factory =
       SUN_D3D12_METHOD(factory, SUN_D3D12_INDEX_QUERY_INTERFACE,
@@ -478,30 +593,57 @@ static int sun_d3d12_select_device(SunD3D12Context *context) {
       SunD3D12Result warp_result =
         enum_warp(factory4, &SUN_D3D12_IID_ADAPTER1, &warp_adapter);
       if (warp_result == SUN_D3D12_S_OK && warp_adapter != NULL) {
-        saw_adapter = 1;
+        warp_adapter_found = 1;
         SunDxgiAdapterDesc1 warp_desc;
         int warp_flag = 0;
         void *warp_device = NULL;
+        SunD3D12Result warp_create_result = SUN_D3D12_S_OK;
         if (sun_d3d12_try_adapter(context, warp_adapter, &warp_desc,
-                                  &warp_flag, &warp_device)) {
+                                  &warp_flag, &warp_device,
+                                  &warp_create_result)) {
           sun_d3d12_release(chosen_device);
           chosen_device = warp_device;
           chosen_desc = warp_desc;
           chosen_warp = 1;
+        } else {
+          (void) snprintf(
+            warp_diagnostic, sizeof(warp_diagnostic),
+            "EnumWarpAdapter ok; WARP D3D12CreateDevice(11.0) hr=0x%08x",
+            (unsigned) warp_create_result);
         }
+      } else {
+        (void) snprintf(warp_diagnostic, sizeof(warp_diagnostic),
+                        "EnumWarpAdapter hr=0x%08x returned adapter=%d",
+                        (unsigned) warp_result, warp_adapter != NULL);
       }
       sun_d3d12_release(warp_adapter);
+    } else {
+      (void) snprintf(warp_diagnostic, sizeof(warp_diagnostic),
+                      "QueryInterface(IDXGIFactory4) hr=0x%08x factory4=%d",
+                      (unsigned) factory4_result, factory4 != NULL);
     }
     sun_d3d12_release(factory4);
   }
   sun_d3d12_release(factory);
 
   if (chosen_device == NULL) {
-    return saw_adapter ? SUN_D3D12_UNSUPPORTED : SUN_D3D12_NO_ADAPTER;
+    if (enum_count == 0 && !warp_adapter_found) {
+      sun_d3d12_set_failure(
+        context,
+        "EnumAdapters1 listed 0 adapters (next hr=0x%08x); WARP: %s",
+        (unsigned) enum_stop_hr, warp_diagnostic);
+      return SUN_D3D12_NO_ADAPTER;
+    }
+    sun_d3d12_set_failure(
+      context,
+      "EnumAdapters1 listed %u adapter(s)%s; WARP: %s",
+      (unsigned) enum_count, adapter_failures, warp_diagnostic);
+    return SUN_D3D12_UNSUPPORTED;
   }
 
   context->device = chosen_device;
   context->adapter_is_warp = chosen_warp;
+  context->failure[0] = '\0';
   char device_name[160];
   sun_d3d12_wide_name(chosen_desc.description, 128, device_name,
                       sizeof(device_name));
@@ -656,12 +798,18 @@ static int sun_d3d12_compile_shader(SunD3D12Context *context,
     SUN_D3D12_DCOMPILE_STRICTNESS |
       SUN_D3D12_DCOMPILE_OPTIMIZATION_LEVEL3,
     0, blob, &error_blob);
-  sun_d3d12_release(error_blob);
   if (result != SUN_D3D12_S_OK || *blob == NULL) {
+    sun_d3d12_set_failure(context,
+                          "D3DCompile %s (%s) hr=0x%08x blob=%d",
+                          entry, target, (unsigned) result, *blob != NULL);
+    sun_d3d12_append_failure(context, " error=");
+    sun_d3d12_copy_error_blob(context, error_blob, 240);
+    sun_d3d12_release(error_blob);
     sun_d3d12_release(*blob);
     *blob = NULL;
     return 0;
   }
+  sun_d3d12_release(error_blob);
   return 1;
 }
 
@@ -688,6 +836,11 @@ static int sun_d3d12_create_root_signature(SunD3D12Context *context) {
   SunD3D12Result serialize_result = context->serialize_root_signature(
     &desc, SUN_D3D12_ROOT_SIGNATURE_VERSION_1, &blob, &error_blob);
   if (serialize_result != SUN_D3D12_S_OK || blob == NULL) {
+    sun_d3d12_set_failure(
+      context, "D3D12SerializeRootSignature hr=0x%08x blob=%d",
+      (unsigned) serialize_result, blob != NULL);
+    sun_d3d12_append_failure(context, " error=");
+    sun_d3d12_copy_error_blob(context, error_blob, 240);
     sun_d3d12_release(error_blob);
     sun_d3d12_release(blob);
     return 0;
@@ -707,6 +860,11 @@ static int sun_d3d12_create_root_signature(SunD3D12Context *context) {
   SunD3D12Result create_result = create_root_signature(
     context->device, 0, bytecode, bytecode_length,
     &SUN_D3D12_IID_ROOT_SIGNATURE, &context->root_signature);
+  if (create_result != SUN_D3D12_S_OK || context->root_signature == NULL) {
+    sun_d3d12_set_failure(
+      context, "ID3D12Device::CreateRootSignature hr=0x%08x signature=%d",
+      (unsigned) create_result, context->root_signature != NULL);
+  }
   sun_d3d12_release(error_blob);
   sun_d3d12_release(blob);
   return create_result == SUN_D3D12_S_OK &&
@@ -851,6 +1009,11 @@ static int sun_d3d12_create_pipeline(SunD3D12Context *context) {
                      SunD3D12CreatePipelineFn);
   SunD3D12Result result = create_pipeline(
     context->device, &desc, &SUN_D3D12_IID_PIPELINE, &context->pipeline);
+  if (result != SUN_D3D12_S_OK || context->pipeline == NULL) {
+    sun_d3d12_set_failure(
+      context, "CreateGraphicsPipelineState hr=0x%08x pipeline=%d",
+      (unsigned) result, context->pipeline != NULL);
+  }
   sun_d3d12_release(vertex_blob);
   sun_d3d12_release(pixel_blob);
   return result == SUN_D3D12_S_OK && context->pipeline != NULL;
@@ -864,9 +1027,11 @@ static int sun_d3d12_create_context_objects(SunD3D12Context *context) {
     SUN_D3D12_METHOD(context->device,
                      SUN_D3D12_INDEX_DEVICE_CREATE_QUEUE,
                      SunD3D12CreateQueueFn);
-  if (create_queue(context->device, &queue_desc, &SUN_D3D12_IID_QUEUE,
-                   &context->queue) != SUN_D3D12_S_OK ||
-      context->queue == NULL) {
+  SunD3D12Result result = create_queue(
+    context->device, &queue_desc, &SUN_D3D12_IID_QUEUE, &context->queue);
+  if (result != SUN_D3D12_S_OK || context->queue == NULL) {
+    sun_d3d12_set_failure(context, "CreateCommandQueue hr=0x%08x",
+                          (unsigned) result);
     return SUN_D3D12_INIT_FAILED;
   }
 
@@ -874,10 +1039,12 @@ static int sun_d3d12_create_context_objects(SunD3D12Context *context) {
     SUN_D3D12_METHOD(context->device,
                      SUN_D3D12_INDEX_DEVICE_CREATE_ALLOCATOR,
                      SunD3D12CreateAllocatorFn);
-  if (create_allocator(context->device, SUN_D3D12_COMMAND_LIST_TYPE_DIRECT,
-                       &SUN_D3D12_IID_ALLOCATOR,
-                       &context->allocator) != SUN_D3D12_S_OK ||
-      context->allocator == NULL) {
+  result = create_allocator(context->device,
+                            SUN_D3D12_COMMAND_LIST_TYPE_DIRECT,
+                            &SUN_D3D12_IID_ALLOCATOR, &context->allocator);
+  if (result != SUN_D3D12_S_OK || context->allocator == NULL) {
+    sun_d3d12_set_failure(context, "CreateCommandAllocator hr=0x%08x",
+                          (unsigned) result);
     return SUN_D3D12_INIT_FAILED;
   }
 
@@ -885,12 +1052,14 @@ static int sun_d3d12_create_context_objects(SunD3D12Context *context) {
     SUN_D3D12_METHOD(context->device,
                      SUN_D3D12_INDEX_DEVICE_CREATE_COMMAND_LIST,
                      SunD3D12CreateCommandListFn);
-  if (create_command_list(context->device, 0,
-                          SUN_D3D12_COMMAND_LIST_TYPE_DIRECT,
-                          context->allocator, NULL,
-                          &SUN_D3D12_IID_COMMAND_LIST,
-                          &context->command_list) != SUN_D3D12_S_OK ||
-      context->command_list == NULL) {
+  result = create_command_list(context->device, 0,
+                               SUN_D3D12_COMMAND_LIST_TYPE_DIRECT,
+                               context->allocator, NULL,
+                               &SUN_D3D12_IID_COMMAND_LIST,
+                               &context->command_list);
+  if (result != SUN_D3D12_S_OK || context->command_list == NULL) {
+    sun_d3d12_set_failure(context, "CreateCommandList hr=0x%08x",
+                          (unsigned) result);
     return SUN_D3D12_INIT_FAILED;
   }
   // Command lists are created in the recording state even when no initial
@@ -900,7 +1069,10 @@ static int sun_d3d12_create_context_objects(SunD3D12Context *context) {
     SUN_D3D12_METHOD(context->command_list,
                      SUN_D3D12_INDEX_COMMAND_LIST_CLOSE,
                      SunD3D12CommandListCloseFn);
-  if (close_empty(context->command_list) != SUN_D3D12_S_OK) {
+  result = close_empty(context->command_list);
+  if (result != SUN_D3D12_S_OK) {
+    sun_d3d12_set_failure(context, "Close initial command list hr=0x%08x",
+                          (unsigned) result);
     return SUN_D3D12_INIT_FAILED;
   }
 
@@ -921,9 +1093,11 @@ static int sun_d3d12_create_context_objects(SunD3D12Context *context) {
     SUN_D3D12_METHOD(context->device,
                      SUN_D3D12_INDEX_DEVICE_CREATE_DESCRIPTOR_HEAP,
                      SunD3D12CreateHeapFn);
-  if (create_heap(context->device, &heap_desc, &SUN_D3D12_IID_DESCRIPTOR_HEAP,
-                  &context->rtv_heap) != SUN_D3D12_S_OK ||
-      context->rtv_heap == NULL) {
+  result = create_heap(context->device, &heap_desc,
+                       &SUN_D3D12_IID_DESCRIPTOR_HEAP, &context->rtv_heap);
+  if (result != SUN_D3D12_S_OK || context->rtv_heap == NULL) {
+    sun_d3d12_set_failure(context, "CreateDescriptorHeap hr=0x%08x",
+                          (unsigned) result);
     return SUN_D3D12_INIT_FAILED;
   }
   SunD3D12HeapCpuHandleFn heap_handle =
@@ -937,9 +1111,11 @@ static int sun_d3d12_create_context_objects(SunD3D12Context *context) {
     SUN_D3D12_METHOD(context->device,
                      SUN_D3D12_INDEX_DEVICE_CREATE_FENCE,
                      SunD3D12CreateFenceFn);
-  if (create_fence(context->device, 0, 0, &SUN_D3D12_IID_FENCE,
-                   &context->fence) != SUN_D3D12_S_OK ||
-      context->fence == NULL) {
+  result = create_fence(context->device, 0, 0, &SUN_D3D12_IID_FENCE,
+                        &context->fence);
+  if (result != SUN_D3D12_S_OK || context->fence == NULL) {
+    sun_d3d12_set_failure(context, "CreateFence hr=0x%08x",
+                          (unsigned) result);
     return SUN_D3D12_INIT_FAILED;
   }
   context->fence_value = 0;
@@ -960,24 +1136,21 @@ static SunD3D12Context *sun_d3d12_create_context(int *status) {
     if (status != NULL) {
       *status = load_status;
     }
-    sun_d3d12_destroy_context(context);
-    return NULL;
+    return context;
   }
   int adapter_status = sun_d3d12_select_device(context);
   if (adapter_status != SUN_D3D12_OK) {
     if (status != NULL) {
       *status = adapter_status;
     }
-    sun_d3d12_destroy_context(context);
-    return NULL;
+    return context;
   }
   int objects_status = sun_d3d12_create_context_objects(context);
   if (objects_status != SUN_D3D12_OK) {
     if (status != NULL) {
       *status = objects_status;
     }
-    sun_d3d12_destroy_context(context);
-    return NULL;
+    return context;
   }
   if (status != NULL) {
     *status = SUN_D3D12_OK;
@@ -1431,9 +1604,12 @@ int32_t moui_d3d12_probe(moonbit_bytes_t out, int32_t out_bytes) {
   SunD3D12Context *context = sun_d3d12_create_context(&status);
   const char *text = "";
   int32_t length = 0;
-  if (context != NULL) {
+  if (context != NULL && status == SUN_D3D12_OK) {
     text = context->info;
     length = context->info_length;
+  } else if (context != NULL && context->failure[0] != '\0') {
+    text = context->failure;
+    length = (int32_t) strlen(context->failure);
   } else if (status == SUN_D3D12_LOADER_MISSING) {
     text = "D3D12 or d3dcompiler_47.dll could not be loaded";
     length = (int32_t) strlen(text);
@@ -1443,6 +1619,9 @@ int32_t moui_d3d12_probe(moonbit_bytes_t out, int32_t out_bytes) {
   } else if (status == SUN_D3D12_UNSUPPORTED) {
     text =
       "no D3D12 device supports feature level 11.0 or the offscreen visual pipeline";
+    length = (int32_t) strlen(text);
+  } else {
+    text = "D3D12 initialization failed";
     length = (int32_t) strlen(text);
   }
   if (out != NULL && out_bytes > 0) {
@@ -1465,7 +1644,8 @@ SUN_D3D12_EXPORT
 uint64_t moui_d3d12_context_create(void) {
   int status = SUN_D3D12_INIT_FAILED;
   SunD3D12Context *context = sun_d3d12_create_context(&status);
-  if (context == NULL) {
+  if (context == NULL || status != SUN_D3D12_OK) {
+    sun_d3d12_destroy_context(context);
     return 0;
   }
   return (uint64_t) (uintptr_t) context;
