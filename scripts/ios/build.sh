@@ -161,7 +161,8 @@ echo "Archiving the static library"
 xcrun libtool -static -o "$ARTIFACT_DIR/libmoui_sun_ios.a" \
   $(find "$OBJECT_DIR" -name '*.o' -print)
 
-XCODE_VERSION="$(xcodebuild -version | head -n 1)"
+XCODE_VERSION_OUTPUT="$(xcodebuild -version)"
+XCODE_VERSION="${XCODE_VERSION_OUTPUT%%$'\n'*}"
 cat >"$ARTIFACT_DIR/build.json" <<JSON
 {
   "schemaVersion": 1,
