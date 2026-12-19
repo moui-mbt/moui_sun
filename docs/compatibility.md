@@ -198,6 +198,15 @@ the optional Skia benchmark directory. Stage 2 has no `moon publish`, release
 tags, or release automation. Publishing or creating `moui-mbt/moui_sun`
 releases is a later owner decision.
 
+The owner path is documented in [`CHANGELOG.md`](../CHANGELOG.md),
+[`docs/releases/README.md`](releases/README.md),
+[`docs/releases/0.12.0-checklist.md`](releases/0.12.0-checklist.md), and
+[`docs/api-stability.md`](api-stability.md). Both modules remain at `0.11.0`;
+`0.12.0` is a recommendation and has not been released, tagged, or published.
+The exact version, dependency, root workspace, and maturity claims are checked
+by [`tools/validate-release-readiness.mjs`](../tools/validate-release-readiness.mjs)
+and the local gate [`scripts/check-release.sh`](../scripts/check-release.sh).
+
 ## Evidence boundary
 
 Headless Xvfb, CI, and parity results are behavior evidence. They are not

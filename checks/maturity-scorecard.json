@@ -1,0 +1,93 @@
+{
+  "schemaVersion": 1,
+  "kind": "moui-sun-maturity-scorecard",
+  "assessedAt": "2026-12-19",
+  "description": "Honest capability and release maturity for the external Sun lab. Partial or unknown evidence is never promoted to supported.",
+  "release": {
+    "status": "unreleased",
+    "currentVersion": "0.11.0",
+    "nextRecommendation": "0.12.0",
+    "publicationClaimed": false,
+    "reason": "The modules remain at 0.11.0; 0.12.0 is a recommended owner-approved minor and has not been released, tagged, or published."
+  },
+  "dimensions": {
+    "desktop": {
+      "status": "supported",
+      "scope": "CPU host routes on macOS, Windows, and Linux; CI behavior evidence is not physical-desktop L3",
+      "evidence": [
+        "checks/host-targets.json",
+        "docs/host-targets.md",
+        ".github/workflows/ci.yml"
+      ],
+      "remaining": [
+        "Physical-desktop L3 presentation evidence is not claimed."
+      ]
+    },
+    "mobile": {
+      "status": "partial",
+      "scope": "iOS has a route-level simulator proof; Android and HarmonyOS retain partial route evidence",
+      "evidence": [
+        "checks/host-targets.json",
+        "docs/ios-route.md",
+        "docs/android-route.md",
+        "docs/harmonyos-route.md"
+      ],
+      "remaining": [
+        "Android and HarmonyOS device or emulator presentation evidence is not observed.",
+        "Per-capability mobile parity cells remain unknown."
+      ]
+    },
+    "web": {
+      "status": "partial",
+      "scope": "wasm-gc core and canvas2d bridge pass the Node fake-canvas smoke with a native-checksum match",
+      "evidence": [
+        "checks/host-targets.json",
+        "docs/wasm-route.md",
+        "tests/wasm_smoke/run.mjs"
+      ],
+      "remaining": [
+        "Real browser DOM canvas presentation and WebGPU are not verified.",
+        "Mobile wasm hosts are not verified."
+      ]
+    },
+    "gpu": {
+      "status": "partial",
+      "scope": "Metal and Vulkan are internal accelerator paths behind sun-raster; Vulkan proves only an offscreen visual subset",
+      "evidence": [
+        "docs/host-targets.md",
+        "docs/parity.md",
+        "moui_sun_renderer/vulkan/capabilities.mbt",
+        ".github/workflows/ci.yml"
+      ],
+      "remaining": [
+        "Vulkan does not implement text, images, paths, shadows, layers, filters, or native-window presentation.",
+        "Physical-device GPU presentation L3 is not claimed."
+      ]
+    },
+    "text": {
+      "status": "partial",
+      "scope": "Cluster, caret, bidi, fallback, and wrapping checks are executable; full shaping and color-emoji contracts are not proved",
+      "evidence": [
+        "checks/capabilities.json",
+        "docs/text-conformance.md",
+        "tests/text_conformance/cases.mbt"
+      ],
+      "remaining": [
+        "TextShaping and EmojiText are partial in the provider catalog.",
+        "No full ICU/HarfBuzz-grade shaping or color-glyph ink proof is claimed."
+      ]
+    },
+    "accessibility": {
+      "status": "unknown",
+      "scope": "No accessibility API, platform bridge, executable suite, or screen-reader artifact is present",
+      "evidence": [
+        "docs/competitive-matrix.json",
+        "docs/competitive-matrix.md"
+      ],
+      "remaining": [
+        "Build a semantic tree and platform accessibility bridge.",
+        "Observe a real screen reader and attach the evidence."
+      ]
+    }
+  }
+}

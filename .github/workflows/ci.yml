@@ -70,6 +70,12 @@ jobs:
           node tests/parity/run.mjs --skip-suites --out artifacts/parity-matrix
           node tests/parity/baseline.mjs --out artifacts/parity-matrix/baseline.json
 
+      - name: Check release readiness
+        shell: bash
+        run: |
+          node --test tools/validate-release-readiness.test.mjs
+          node tools/validate-release-readiness.mjs
+
       - name: Check formatting
         shell: bash
         run: moon fmt --check

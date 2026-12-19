@@ -1,0 +1,62 @@
+# API stability policy
+
+MoUI-Sun is experimental pre-1.0 lab software. There is no stable-API promise
+yet, and the absence of a version bump or publication means the current tree is
+not a release.
+
+## Public API
+
+The stability commitment covers the public provider entry points:
+
+- `moui_sun_renderer::raster()` and its provider id `sun-raster`.
+- The renderer descriptor and capability inspection functions used to
+  negotiate the Sun backend.
+- The documented `moui_sun` raster/text surfaces listed in the module READMEs.
+
+Internal subpackages such as `backend`, `metal`, `vulkan`, and host-native
+bindings are implementation surfaces. They may change without a deprecation
+period. Provider internals are not a second public API.
+
+## Deprecation
+
+Deprecate a public name before removal when the change is not urgent. The
+deprecation names the replacement, the first version in which it applies, and
+the removal version. Keep the old entry point for at least one published minor
+line when security and correctness allow it. An emergency removal may be
+faster, but must be documented as a breaking change with its security reason.
+
+## Breaking changes
+
+Before 1.0, a minor release may contain a breaking API or capability change.
+Patch releases must not deliberately break source compatibility. A breaking
+change requires:
+
+- a `Breaking` entry in the changelog;
+- a migration note with before/after usage;
+- updated capability or host evidence;
+- a release-line decision that does not silently mix incompatible modules.
+
+## Migration
+
+Migration notes state the old and new dependency pins, the affected provider or
+capability names, the code change, and the command that proves the migration.
+Dependency migration follows the MoUI-first order: publish
+`wzzc-dev/moui` before pinning it, then move Sun core and renderer together.
+Consumers should pin exact versions and re-run the release closure and
+readiness validators after a migration.
+
+## Two-release-line compatibility
+
+At most two adjacent Sun release lines are intended to coexist during a
+migration window. They are separate release lines, not one shared API:
+
+- `moui_sun` and `moui_sun_renderer` must always come from the same line.
+- Mixing core and renderer modules across two lines is unsupported, even if
+  both versions resolve.
+- The older line is kept only for fixes approved by the owner; new features
+  target the newer line.
+- Source compatibility across the two lines is not implied before 1.0. Any
+  cross-line-compatible surface must be documented in the newer line's
+  migration note; otherwise consumers must migrate as a pair.
+- Each line pins one exact, published MoUI base. Compatibility with a different
+  MoUI line requires an explicit migration and evidence.
