@@ -1252,7 +1252,7 @@ static int sun_d3d12_create_texture_target(SunD3D12Context *context,
   desc.format = SUN_DXGI_FORMAT_R8G8B8A8_UNORM;
   desc.sample_desc.count = 1;
   desc.sample_desc.quality = 0;
-  desc.layout = 0;
+  desc.layout = SUN_D3D12_TEXTURE_LAYOUT_UNKNOWN;
   desc.flags = SUN_D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET;
   SunD3D12CreateResourceFn create_resource =
     SUN_D3D12_METHOD(context->device,
@@ -1305,7 +1305,7 @@ static int sun_d3d12_create_upload_buffer(SunD3D12Context *context,
   desc.format = SUN_DXGI_FORMAT_UNKNOWN;
   desc.sample_desc.count = 1;
   desc.sample_desc.quality = 0;
-  desc.layout = 0;
+  desc.layout = SUN_D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
   desc.flags = SUN_D3D12_RESOURCE_FLAG_NONE;
   SunD3D12CreateResourceFn create_resource =
     SUN_D3D12_METHOD(context->device,
@@ -1364,7 +1364,7 @@ static int sun_d3d12_create_readback_buffer(SunD3D12Context *context,
   desc.format = SUN_DXGI_FORMAT_UNKNOWN;
   desc.sample_desc.count = 1;
   desc.sample_desc.quality = 0;
-  desc.layout = 0;
+  desc.layout = SUN_D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
   desc.flags = SUN_D3D12_RESOURCE_FLAG_NONE;
   SunD3D12CreateResourceFn create_resource =
     SUN_D3D12_METHOD(context->device,
