@@ -1,0 +1,411 @@
+package com.moui.sun.proof;
+
+import android.app.Activity;
+import android.graphics.Bitmap;
+import android.graphics.Color;
+import android.graphics.PixelFormat;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.util.Log;
+import android.view.Gravity;
+import android.view.PixelCopy;
+import android.view.Surface;
+import android.view.SurfaceHolder;
+import android.view.SurfaceView;
+import android.view.WindowManager;
+import android.widget.FrameLayout;
+import java.util.Locale;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+/**
+ * Managed-emulator proof for the Android CPU host route.
+ *
+ * <p>The Activity creates a fixed 96x64 programmatic SurfaceView, waits for
+ * surface creation and sizing, runs the shared Sun proof through the real
+ * Surface jobject on a background thread, and reads the presented frame back
+ * with PixelCopy. It also asks the existing android.text bridge for concrete
+ * face metrics and a UTF-32 measurement. The result is emitted as one
+ * deterministic MOUI_ANDROID_PROOF logcat line.</p>
+ */
+public final class DeviceProofActivity extends Activity
+    implements SurfaceHolder.Callback {
+  private static final String TAG = "MOUI_ANDROID_PROOF";
+  private static final String EXPECTED = "2412021406753178770";
+  private static final long EXPECTED_CHECKSUM = 2412021406753178770L;
+  private static final int PIXEL_WIDTH = 96;
+  private static final int PIXEL_HEIGHT = 64;
+  private static final int READBACK_ATTEMPTS = 3;
+  private static final long READBACK_TIMEOUT_MS = 15000L;
+
+  static {
+    System.loadLibrary("moui_sun_device_proof");
+  }
+
+  private static native int runSurface(Surface surface);
+  private static native long checksum();
+  private static native long baseline();
+  private static native int textCheck();
+  private static native double[] textMetrics();
+
+  private SurfaceView surfaceView;
+  private Handler mainHandler;
+  private boolean surfaceCreated;
+  private final AtomicBoolean proofStarted = new AtomicBoolean(false);
+  private final AtomicBoolean reportEmitted = new AtomicBoolean(false);
+
+  @Override
+  protected void onCreate(Bundle savedInstanceState) {
+    super.onCreate(savedInstanceState);
+    mainHandler = new Handler(Looper.getMainLooper());
+    getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+
+    FrameLayout root = new FrameLayout(this);
+    root.setBackgroundColor(Color.BLACK);
+    surfaceView = new SurfaceView(this);
+    SurfaceHolder holder = surfaceView.getHolder();
+    holder.setFormat(PixelFormat.RGBA_8888);
+    holder.setFixedSize(PIXEL_WIDTH, PIXEL_HEIGHT);
+    holder.addCallback(this);
+    FrameLayout.LayoutParams layout = new FrameLayout.LayoutParams(
+        PIXEL_WIDTH, PIXEL_HEIGHT, Gravity.CENTER);
+    root.addView(surfaceView, layout);
+    setContentView(root);
+  }
+
+  @Override
+  public void surfaceCreated(SurfaceHolder holder) {
+    surfaceCreated = true;
+  }
+
+  @Override
+  public void surfaceChanged(SurfaceHolder holder, int format, int width,
+      int height) {
+    if (!surfaceCreated || !proofStarted.compareAndSet(false, true)) {
+      return;
+    }
+    Surface surface = holder == null ? null : holder.getSurface();
+    if (surface == null || !surface.isValid()) {
+      emitReport("SurfaceHolder.surfaceChanged supplied an invalid Surface",
+          -1, 0L, 0L, 0L, 0, 0, -1, null);
+      finish();
+      return;
+    }
+    Thread worker = new Thread(() -> runProof(surface), "moui-android-proof");
+    worker.setDaemon(true);
+    worker.start();
+  }
+
+  @Override
+  public void surfaceDestroyed(SurfaceHolder holder) {
+    // The worker owns the proof result; a destroyed surface makes PixelCopy fail
+    // and produces an explicit failed report instead of a false pass.
+  }
+
+  private void runProof(Surface surface) {
+    String failure = null;
+    int surfacePresentationStatus = -1;
+    int textStatus = -1;
+    long baselineChecksum = 0L;
+    long presentedChecksum = 0L;
+    long readbackChecksum = 0L;
+    int readbackWidth = 0;
+    int readbackHeight = 0;
+    double[] metrics = null;
+
+    try {
+      surfacePresentationStatus = runSurface(surface);
+      baselineChecksum = baseline();
+      presentedChecksum = checksum();
+      textStatus = textCheck();
+      metrics = textMetrics();
+
+      if (surfacePresentationStatus != 0) {
+        failure = "native ANativeWindow presentation returned status "
+            + surfacePresentationStatus;
+      } else if (baselineChecksum != EXPECTED_CHECKSUM) {
+        failure = "native baseline checksum "
+            + Long.toUnsignedString(baselineChecksum)
+            + " differs from expected " + EXPECTED;
+      } else if (presentedChecksum != EXPECTED_CHECKSUM) {
+        failure = "presented checksum "
+            + Long.toUnsignedString(presentedChecksum)
+            + " differs from expected " + EXPECTED;
+      } else if (textStatus != 0) {
+        failure = "android.text bridge check returned status " + textStatus;
+      } else if (!validMetrics(metrics)) {
+        failure = "android.text bridge returned empty or non-finite metrics";
+      }
+
+      if (failure == null) {
+        ReadbackOutcome readback = pixelCopyReadback();
+        if (readback.error != null) {
+          failure = readback.error;
+        } else if (readback.status != PixelCopy.SUCCESS) {
+          failure = "PixelCopy readback returned "
+              + pixelCopyStatusName(readback.status);
+        } else {
+          Bitmap bitmap = readback.bitmap;
+          readbackWidth = bitmap.getWidth();
+          readbackHeight = bitmap.getHeight();
+          if (readbackWidth != PIXEL_WIDTH
+              || readbackHeight != PIXEL_HEIGHT) {
+            failure = "PixelCopy readback dimensions " + readbackWidth + "x"
+                + readbackHeight + " differ from " + PIXEL_WIDTH + "x"
+                + PIXEL_HEIGHT;
+          } else {
+            readbackChecksum = checksumFromBitmap(bitmap);
+            if (readbackChecksum != EXPECTED_CHECKSUM) {
+              failure = "PixelCopy readback checksum "
+                  + Long.toUnsignedString(readbackChecksum)
+                  + " differs from native Sun baseline " + EXPECTED;
+            }
+          }
+        }
+      }
+    } catch (Throwable error) {
+      failure = describeThrowable(error);
+    }
+
+    emitReport(failure, surfacePresentationStatus, baselineChecksum,
+        presentedChecksum, readbackChecksum, readbackWidth, readbackHeight,
+        textStatus, metrics);
+    mainHandler.post(this::finish);
+  }
+
+  private ReadbackOutcome pixelCopyReadback() throws InterruptedException {
+    Bitmap bitmap =
+        Bitmap.createBitmap(PIXEL_WIDTH, PIXEL_HEIGHT, Bitmap.Config.ARGB_8888);
+    int lastStatus = PixelCopy.ERROR_UNKNOWN;
+    String lastError = null;
+    for (int attempt = 1; attempt <= READBACK_ATTEMPTS; attempt++) {
+      CountDownLatch latch = new CountDownLatch(1);
+      int[] resultStatus = { PixelCopy.ERROR_UNKNOWN };
+      String[] resultError = { null };
+      boolean posted = mainHandler.post(() -> {
+        try {
+          PixelCopy.request(surfaceView, bitmap, status -> {
+            resultStatus[0] = status;
+            latch.countDown();
+          }, mainHandler);
+        } catch (Throwable error) {
+          resultError[0] = describeThrowable(error);
+          latch.countDown();
+        }
+      });
+      if (!posted) {
+        return new ReadbackOutcome(bitmap, PixelCopy.ERROR_UNKNOWN,
+            "could not post PixelCopy.request to the main looper");
+      }
+      if (!latch.await(READBACK_TIMEOUT_MS, TimeUnit.MILLISECONDS)) {
+        return new ReadbackOutcome(bitmap, -1,
+            "PixelCopy.request timed out after " + READBACK_TIMEOUT_MS + " ms");
+      }
+      lastStatus = resultStatus[0];
+      lastError = resultError[0];
+      if (lastError == null && lastStatus == PixelCopy.SUCCESS) {
+        return new ReadbackOutcome(bitmap, PixelCopy.SUCCESS, null);
+      }
+      if (lastError != null
+          || (lastStatus != PixelCopy.ERROR_SOURCE_NO_DATA
+              && lastStatus != PixelCopy.ERROR_TIMEOUT
+              && lastStatus != PixelCopy.ERROR_UNKNOWN)) {
+        break;
+      }
+      Thread.sleep(250L);
+    }
+    if (lastError != null) {
+      return new ReadbackOutcome(bitmap, lastStatus, lastError);
+    }
+    return new ReadbackOutcome(bitmap, lastStatus,
+        "PixelCopy readback failed with " + pixelCopyStatusName(lastStatus));
+  }
+
+  private static long checksumFromBitmap(Bitmap bitmap) {
+    int width = bitmap.getWidth();
+    int height = bitmap.getHeight();
+    int[] colors = new int[width * height];
+    bitmap.getPixels(colors, 0, width, 0, 0, width, height);
+    long hash = 0xcbf29ce484222325L;
+    for (int color : colors) {
+      hash = fnv1aStep(hash, (color >>> 16) & 0xff);
+      hash = fnv1aStep(hash, (color >>> 8) & 0xff);
+      hash = fnv1aStep(hash, color & 0xff);
+      hash = fnv1aStep(hash, (color >>> 24) & 0xff);
+    }
+    return hash;
+  }
+
+  private static long fnv1aStep(long hash, int value) {
+    return (hash ^ (value & 0xffL)) * 0x00000100000001B3L;
+  }
+
+  private static boolean validMetrics(double[] metrics) {
+    if (metrics == null || metrics.length < 8) {
+      return false;
+    }
+    for (double value : metrics) {
+      if (Double.isNaN(value) || Double.isInfinite(value)) {
+        return false;
+      }
+    }
+    return metrics[0] > 0.0
+        && metrics[1] > 0.0
+        && metrics[2] > 0.0
+        && metrics[3] > 0.0
+        && metrics[4] >= 0.0
+        && metrics[5] >= 0.0
+        && metrics[6] >= 0.0
+        && metrics[7] >= 0.0;
+  }
+
+  private void emitReport(String failure, int surfacePresentationStatus,
+      long baselineChecksum, long presentedChecksum, long readbackChecksum,
+      int readbackWidth, int readbackHeight, int textStatus,
+      double[] metrics) {
+    if (!reportEmitted.compareAndSet(false, true)) {
+      return;
+    }
+    String reason = failure == null ? null : normalizeReason(failure);
+    String status = reason == null ? "passed" : "failed";
+    String metricsJson = metricsJson(validMetrics(metrics) ? metrics : null);
+    StringBuilder json = new StringBuilder(640);
+    json.append('{');
+    json.append("\"schemaVersion\":1,");
+    json.append("\"kind\":\"moui-sun-android-device-proof\",");
+    json.append("\"status\":");
+    json.append(escapeJson(status));
+    json.append(',');
+    json.append("\"pixelWidth\":").append(PIXEL_WIDTH).append(',');
+    json.append("\"pixelHeight\":").append(PIXEL_HEIGHT).append(',');
+    json.append("\"expectedChecksum\":").append(escapeJson(EXPECTED)).append(',');
+    json.append("\"baselineChecksum\":")
+        .append(escapeJson(Long.toUnsignedString(baselineChecksum))).append(',');
+    json.append("\"presentedChecksum\":")
+        .append(escapeJson(Long.toUnsignedString(presentedChecksum))).append(',');
+    json.append("\"pixelCopyReadbackChecksum\":")
+        .append(escapeJson(Long.toUnsignedString(readbackChecksum))).append(',');
+    json.append("\"readbackWidth\":").append(readbackWidth).append(',');
+    json.append("\"readbackHeight\":").append(readbackHeight).append(',');
+    json.append("\"surfacePresentationStatus\":")
+        .append(surfacePresentationStatus).append(',');
+    json.append("\"textStatus\":").append(textStatus).append(',');
+    json.append("\"textStatusMeaning\":").append(escapeJson(
+        textStatus == 0
+            ? "android.text bridge resolved metrics and measured text on Android runtime"
+            : "android.text bridge check did not pass")).append(',');
+    json.append("\"textMetrics\":").append(metricsJson).append(',');
+    json.append("\"evidenceBoundary\":")
+        .append(escapeJson("emulator-route-level-not-physical-device-L3"))
+        .append(',');
+    json.append("\"reason\":").append(escapeJson(reason));
+    json.append('}');
+    Log.i(TAG, json.toString());
+  }
+
+  private static String metricsJson(double[] metrics) {
+    if (metrics == null) {
+      return "null";
+    }
+    StringBuilder json = new StringBuilder(200);
+    json.append('{');
+    json.append("\"text\":\"AB\",");
+    json.append("\"family\":\"sans-serif\",");
+    json.append("\"size\":14.0,");
+    json.append("\"width\":").append(formatMetric(metrics[0])).append(',');
+    json.append("\"ascent\":").append(formatMetric(metrics[1])).append(',');
+    json.append("\"descent\":").append(formatMetric(metrics[2])).append(',');
+    json.append("\"height\":").append(formatMetric(metrics[3])).append(',');
+    json.append("\"leading\":").append(formatMetric(metrics[4])).append(',');
+    json.append("\"capHeight\":").append(formatMetric(metrics[5])).append(',');
+    json.append("\"xHeight\":").append(formatMetric(metrics[6])).append(',');
+    json.append("\"baseline\":").append(formatMetric(metrics[7]));
+    json.append('}');
+    return json.toString();
+  }
+
+  private static String formatMetric(double value) {
+    return String.format(Locale.US, "%.4f", value);
+  }
+
+  private static String normalizeReason(String reason) {
+    String singleLine = reason.replace('\n', ' ').replace('\r', ' ');
+    return singleLine.trim();
+  }
+
+  private static String describeThrowable(Throwable error) {
+    String message = error.getMessage();
+    if (message == null || message.isEmpty()) {
+      return error.getClass().getSimpleName();
+    }
+    return error.getClass().getSimpleName() + ": " + message;
+  }
+
+  private static String pixelCopyStatusName(int status) {
+    switch (status) {
+      case PixelCopy.SUCCESS:
+        return "SUCCESS";
+      case PixelCopy.ERROR_UNKNOWN:
+        return "ERROR_UNKNOWN";
+      case PixelCopy.ERROR_TIMEOUT:
+        return "ERROR_TIMEOUT";
+      case PixelCopy.ERROR_SOURCE_NO_DATA:
+        return "ERROR_SOURCE_NO_DATA";
+      case PixelCopy.ERROR_SOURCE_INVALID:
+        return "ERROR_SOURCE_INVALID";
+      case PixelCopy.ERROR_DESTINATION_INVALID:
+        return "ERROR_DESTINATION_INVALID";
+      default:
+        return "status " + status;
+    }
+  }
+
+  private static String escapeJson(String value) {
+    if (value == null) {
+      return "null";
+    }
+    StringBuilder out = new StringBuilder("\"");
+    for (int index = 0; index < value.length(); index++) {
+      char c = value.charAt(index);
+      switch (c) {
+        case '"':
+          out.append("\\\"");
+          break;
+        case '\\':
+          out.append("\\\\");
+          break;
+        case '\b':
+          out.append("\\b");
+          break;
+        case '\f':
+          out.append("\\f");
+          break;
+        case '\t':
+          out.append("\\t");
+          break;
+        default:
+          if (c < 0x20) {
+            out.append(String.format(Locale.US, "\\u%04x", (int)c));
+          } else {
+            out.append(c);
+          }
+      }
+    }
+    out.append('"');
+    return out.toString();
+  }
+
+  private static final class ReadbackOutcome {
+    final Bitmap bitmap;
+    final int status;
+    final String error;
+
+    ReadbackOutcome(Bitmap bitmap, int status, String error) {
+      this.bitmap = bitmap;
+      this.status = status;
+      this.error = error;
+    }
+  }
+}
