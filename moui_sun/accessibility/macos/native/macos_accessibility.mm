@@ -484,7 +484,7 @@ static void moui_mac_write_cstr(uint8_t *out, int32_t out_bytes,
     text = [(NSNumber *)value stringValue];
   }
   if (text == nil) {
-    bridge.lastReason = @"SetValue attribute value is not text";
+    bridge->lastReason = @"SetValue attribute value is not text";
     return;
   }
   [bridge performActionCode:MOUI_A11Y_ACTION_SET_VALUE
