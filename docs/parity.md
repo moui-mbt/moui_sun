@@ -72,6 +72,35 @@ The wasm-gc route is behavior evidence for the browser bridge in Node, not
 physical-browser or mobile L3 evidence. The six native platform cells above
 remain the only parity cells.
 
+## Accessibility core evidence
+
+`moui_sun/accessibility` adds a portable accessibility core: bounded roles and
+tree limits, stable node ids and parent/child structure, deterministic
+pre-order and focus traversal, deepest hit-testing, typed action dispatch,
+live-region announcements, an immutable structural diff, and a revisioned mock
+host bridge. `tests/accessibility` contains the focused unit suite, and
+`tests/accessibility_proof` writes a byte-stable JSON report that exercises
+traversal, focus order and wrap, hit-testing, `Press`, `SetValue`, a polite
+announcement, and all five diff kinds.
+
+This evidence is core-only and does not promote any parity platform cell. It
+does not include a macOS NSAccessibility, Windows UIA, Linux AT-SPI, iOS UIKit,
+Android accessibility, or HarmonyOS ArkUI adapter, and no accessibility
+inspector or screen-reader result has been observed. The matrix keeps
+accessibility `partial` at the local-core boundary; the platform capability
+cells remain unchanged.
+
+```sh
+moon test moui_sun/accessibility --target native
+moon test tests/accessibility --target native
+moon run tests/accessibility_proof --target native -- --out artifacts/accessibility
+moon run tests/accessibility_proof --target native -- --out artifacts/accessibility-repeat
+cmp artifacts/accessibility/report.json artifacts/accessibility-repeat/report.json
+```
+
+See [accessibility.md](accessibility.md) for the model, limits, host contract,
+evidence boundary, and the remaining platform routes.
+
 The iOS route is a CPU/CALayer adapter, not a Metal route. Its shared smoke
 scene checksum and `CALayer.contents` readback are route evidence for the
 presentation boundary; CI observed that route pass on 2026-12-19. The shared
@@ -337,8 +366,11 @@ The Linux CI job runs the parity unit tests and generates a format-only
 skeleton report with `--skip-suites`. It does not run the Skia visual gate and
 does not change the existing release or visual gate. The report is uploaded
 with the Linux behavior evidence so reviewers can see the matrix coverage and
-the explicit gaps. The macOS and Windows jobs keep their existing Sun test and
-golden coverage. The Linux job also runs the internal Vulkan package and
+the explicit gaps. The Linux job also runs the accessibility package tests and
+requires two accessibility proof reports to be byte-identical; the Windows and
+macOS jobs include the portable accessibility package in their core test list.
+The macOS and Windows jobs keep their existing Sun test and golden coverage.
+The Linux job also runs the internal Vulkan package and
 `scripts/run-vulkan-smoke.mjs`; the Windows job runs the Vulkan package through
 the portable loader path. Missing Vulkan drivers report `SKIP` and do not turn
 into a passing proof claim.

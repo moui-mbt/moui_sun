@@ -73,7 +73,7 @@ state the missing evidence rather than borrowing another platform's proof.
 | Web/WASM | **verified** [mygo-web] | **verified** [nsgo-platforms] | **partial** [cpui-browser] | **verified** [gpui-platforms] | **not-applicable** [sun-web-scope] |
 | Custom renderer/GPU backend policy | **verified** [mygo-renderer] | **partial** [nsgo-gpu], [nsgo-native-layers] | **verified** [cpui-renderer], [cpui-design] | **verified** [gpui-platforms] | **verified** [sun-backend] |
 | Text shaping | **verified** [mygo-text] | **verified** [nsgo-text] | **verified** [cpui-text] | **verified** [gpui-text] | **partial** [sun-text-catalog], [sun-text-conformance] |
-| Accessibility | **verified** [mygo-a11y] | **partial** [nsgo-a11y], [nsgo-a11y-yaml] | **verified** [cpui-a11y], [cpui-design] | **verified** [gpui-a11y], [gpui-a11y-example] | **unknown** (no accessibility source found) |
+| Accessibility | **verified** [mygo-a11y] | **partial** [nsgo-a11y], [nsgo-a11y-yaml] | **verified** [cpui-a11y], [cpui-design] | **verified** [gpui-a11y], [gpui-a11y-example] | **partial** [sun-a11y-core], [sun-a11y-proof] |
 | Input/IME | **verified** [mygo-ime] | **verified** [nsgo-ime] | **verified** [cpui-ime] | **verified** [gpui-input] | **partial** [sun-ime-smoke] |
 | Image loading | **verified** [mygo-images] | **verified** [nsgo-images] | **verified** [cpui-images] | **verified** [gpui-images], [gpui-image-example] | **verified** [sun-images] |
 | Layer/compositing | **verified** [mygo-layers] | **partial** [nsgo-native-layers] | **partial** [cpui-offscreen], [cpui-layer-source] | **verified** [gpui-scene] | **verified** [sun-layers], [sun-golden] |
@@ -107,8 +107,13 @@ state the missing evidence rather than borrowing another platform's proof.
   mobile per-capability cells remain unknown.
   **Sun Web/WASM is not-applicable:** the provider declares
   `supported_targets = "native"` and the parity contract excludes Web/WASM.
-- **Sun accessibility is unknown:** the repository snapshot contains no
-  accessibility API, bridge, runnable suite, or committed screen-reader result.
+- **Sun accessibility is partial:** the repository has a portable semantic
+  tree, bounded builder, deterministic traversal and hit-testing, typed action
+  dispatch, live-region announcements, an immutable structural diff, and a
+  revisioned mock host contract. It does not have a native platform
+  accessibility bridge or an observed accessibility-inspector or screen-reader
+  result; macOS NSAccessibility, Windows UIA, Linux AT-SPI, iOS UIKit,
+  Android accessibility, and HarmonyOS ArkUI remain future routes.
 - **Sun IME is partial:** only a checked-in macOS native-IME smoke is present.
 - **Sun text shaping is partial:** the provider catalog marks `TextShaping`
   partial even though the repository has a deterministic conformance suite.
@@ -131,7 +136,7 @@ and release boundary.
 | Web/WASM | `moui_sun_renderer/moon.pkg` declares `supported_targets = "native"`; `docs/parity.md` excludes Web/WASM from the six targets | `not-applicable` |
 | Renderer/backend policy | `moui_sun_renderer/backend/selector.mbt` and `selector_test.mbt`; `docs/compatibility.md` | `verified` |
 | Text shaping | `checks/capabilities.json` marks `TextShaping` partial; `tests/text_conformance` covers CJK, bidi, emoji clusters, combining marks, line breaks, and fallback | `partial` |
-| Accessibility | No accessible API, bridge, test, or manual screen-reader artifact found | `unknown` |
+| Accessibility | `moui_sun/accessibility` provides the portable role/tree/action/announcement/diff core and mock host bridge; `tests/accessibility` and `tests/accessibility_proof` exercise it deterministically. No native bridge or screen-reader observation exists. | `partial` |
 | Input/IME | `tests/macos_sun_ime_smoke/main.mbt` uses `native_ime_runtime_smoke=true`; macOS-only | `partial` |
 | Image loading | `moui_sun_renderer/renderer_image_codec_test.mbt` and `renderer_image_retry_test.mbt` | `verified` |
 | Layer/compositing | `checks/capabilities.json` marks `LayerCompositing` supported; renderer tests and `tests/golden` cover layers, masks, blends, filters, caching, and deterministic pixels | `verified` |
@@ -144,6 +149,9 @@ moon test tools/capabilities --target native
 moon test moui_sun_renderer --target native
 moon test tests/golden --target native
 moon run tests/text_conformance --target native -- --out artifacts/text-conformance
+moon test moui_sun/accessibility --target native
+moon test tests/accessibility --target native
+moon run tests/accessibility_proof --target native -- --out artifacts/accessibility
 node --test tests/parity/matrix.test.mjs
 node --test tools/validate-release-closure.test.mjs
 ```
@@ -339,6 +347,8 @@ command, and a test or case name.
 - `sun-images` — `local` — `moui_sun_renderer/renderer_image_codec_test.mbt`; `moon test moui_sun_renderer --target native`; test `sun renderer decodes jpeg data uri and local files`
 - `sun-layers` — `local` — `moui_sun_renderer/renderer_test.mbt`; `moon test moui_sun_renderer --target native`; test `sun renderer nested layers with opacity compositing`
 - `sun-golden` — `local` — `tests/golden/golden_test.mbt`; `moon test tests/golden --target native`; test `golden scenes match the checked-in pixel baselines`
+- `sun-a11y-core` — `local` — `tests/accessibility/accessibility_test.mbt`; `moon test tests/accessibility --target native`; tests `role catalog labels every bounded role and exposes default actions`, `builder enforces depth, children, text, bounds, and focus limits`, `all semantic actions dispatch and every action has a stable label`, `structural diff reports added, updated, removed, reordered, and focus changes`
+- `sun-a11y-proof` — `local` — `tests/accessibility_proof/main.mbt`; `moon run tests/accessibility_proof --target native -- --out artifacts/accessibility`; checks `tree-preorder`, `focus-order`, `focus-next-wrap`, `focus-previous-wrap`, `hit-test-deepest`, `press-action`, `set-value-action`, `live-region-announcement`, `diff-kinds`
 - `sun-release` — `local` — `checks/release-modules.json`; `node --test tools/validate-release-closure.test.mjs`; test `the checked-in lab satisfies the release closure`
 
 ## Remaining Unknowns
@@ -349,8 +359,10 @@ command, and a test or case name.
 - MyGo, NSGo, CPUI, and GPUI capability cells are source-verified, not locally
   built or run on this Linux worker. Their source claims should be re-run on the
   named platform before making a platform-quality claim.
-- MoUI/Sun accessibility is `unknown`. No source was found to support a
-  verified or partial accessibility cell.
+- MoUI/Sun accessibility is `partial` only at the portable-core and mock-host
+  boundary. macOS NSAccessibility, Windows UIA, Linux AT-SPI, iOS UIKit,
+  Android accessibility, and HarmonyOS ArkUI bridges are not implemented or
+  observed, and no screen-reader result exists.
 - GPUI has both a semver crate release (`0.3.0`) and a later non-semver GitHub
   release tag; they are recorded separately and not merged into one release
   claim.

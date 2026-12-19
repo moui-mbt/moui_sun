@@ -540,10 +540,13 @@
           ]
         },
         "accessibility": {
-          "status": "unknown",
+          "status": "partial",
           "observedAt": "2026-12-19",
-          "note": "No accessibility API, platform bridge, manual screen-reader run, or executable accessibility suite was found in the pinned repository snapshot.",
-          "evidence": []
+          "note": "A portable accessibility core now provides bounded roles, tree limits, deterministic traversal and hit-testing, typed action dispatch, live-region announcements, immutable diffs, and a revisioned mock host bridge. This is core-only evidence: no macOS NSAccessibility, Windows UIA, Linux AT-SPI, iOS UIKit, Android accessibility, or HarmonyOS ArkUI bridge exists yet, and no platform screen-reader observation has been made.",
+          "evidence": [
+            "sun-a11y-core",
+            "sun-a11y-proof"
+          ]
         },
         "inputIme": {
           "status": "partial",
@@ -988,6 +991,22 @@
       "test": "the checked-in lab satisfies the release closure",
       "observedAt": "2026-12-19",
       "supports": "Sun modules at 0.11.0 depend on wzzc-dev/moui@0.11.2; no Stage 2 publish or release tag."
+    },
+    "sun-a11y-core": {
+      "sourceKind": "local",
+      "path": "tests/accessibility/accessibility_test.mbt",
+      "command": "moon test tests/accessibility --target native",
+      "test": "role catalog labels every bounded role and exposes default actions; builder enforces depth, children, text, bounds, and focus limits; all semantic actions dispatch and every action has a stable label; structural diff reports added, updated, removed, reordered, and focus changes",
+      "observedAt": "2026-12-19",
+      "supports": "Executable coverage for the portable role set, builder limits, traversal, action rejection, announcements, immutable diff, and mock host contract."
+    },
+    "sun-a11y-proof": {
+      "sourceKind": "local",
+      "path": "tests/accessibility_proof/main.mbt",
+      "command": "moon run tests/accessibility_proof --target native -- --out artifacts/accessibility",
+      "test": "tree-preorder, focus-order, focus-next-wrap, focus-previous-wrap, hit-test-deepest, press-action, set-value-action, live-region-announcement, diff-kinds",
+      "observedAt": "2026-12-19",
+      "supports": "A byte-stable JSON proof of a realistic semantic tree, focus order, deepest hit test, Press and SetValue actions, a polite live-region announcement, and an Added/Updated/Removed/Reordered/FocusChanged diff."
     }
   }
 }

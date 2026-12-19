@@ -102,7 +102,15 @@ jobs:
 
       - name: Test Sun core packages
         shell: bash
-        run: moon test moui_sun/graphics moui_sun/text moui_sun/renderer moui_sun/softbuffer --target native
+        run: moon test moui_sun/graphics moui_sun/text moui_sun/renderer moui_sun/softbuffer moui_sun/accessibility tests/accessibility --target native
+
+      - name: Run accessibility proof twice and require a byte-identical report
+        shell: bash
+        timeout-minutes: 5
+        run: |
+          moon run tests/accessibility_proof --target native -- --out artifacts/accessibility
+          moon run tests/accessibility_proof --target native -- --out artifacts/accessibility-repeat
+          cmp artifacts/accessibility/report.json artifacts/accessibility-repeat/report.json
 
       - name: Run text conformance twice and require a byte-identical report
         shell: bash
@@ -171,6 +179,7 @@ jobs:
             MoUI-Sun/artifacts/vm-sun/report.json
             MoUI-Sun/artifacts/parity-matrix/
             MoUI-Sun/artifacts/text-conformance/
+            MoUI-Sun/artifacts/accessibility/
             MoUI-Sun/artifacts/cpu-bench/
             MoUI-Sun/artifacts/wasm-smoke/
             MoUI-Sun/artifacts/vulkan-smoke/
@@ -301,7 +310,7 @@ jobs:
 
       - name: Test Sun core packages
         shell: bash
-        run: moon test moui_sun/graphics moui_sun/text moui_sun/renderer moui_sun/softbuffer --target native
+        run: moon test moui_sun/graphics moui_sun/text moui_sun/renderer moui_sun/softbuffer moui_sun/accessibility --target native
 
       - name: Test Sun host adapters
         shell: bash
@@ -622,7 +631,7 @@ jobs:
           $ErrorActionPreference = "Stop"
           New-Item -ItemType Directory -Path artifacts\windows-smoke -Force | Out-Null
           $checks = @(
-            @{ Name = "sun-core"; Args = @("test", "moui_sun/graphics", "moui_sun/text", "moui_sun/renderer", "moui_sun/softbuffer", "--target", "native") },
+            @{ Name = "sun-core"; Args = @("test", "moui_sun/graphics", "moui_sun/text", "moui_sun/renderer", "moui_sun/softbuffer", "moui_sun/accessibility", "--target", "native") },
             @{ Name = "sun-host-adapter"; Args = @("test", "moui_sun/host", "tests/host_adapter", "--target", "native") },
             @{ Name = "sun-provider"; Args = @("test", "moui_sun_renderer", "--target", "native") },
             @{ Name = "sun-metal-stub"; Args = @("test", "moui_sun_renderer/metal", "--target", "native") },

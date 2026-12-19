@@ -65,6 +65,25 @@ pixel-identical to the native reference. Real browser DOM presentation and
 WebGPU are not verified. This is not a mobile route; iOS, Android, and
 HarmonyOS cells stay `unknown`.
 
+## Accessibility route
+
+Accessibility is a portable core route, not a seventh host-target cell and not
+a claim that a platform accessibility API is wired. `moui_sun/accessibility`
+provides the bounded semantic tree, traversal, actions, announcements,
+structural diff, and revisioned mock host contract; the route is documented in
+[accessibility.md](accessibility.md). Its status is `partial`.
+
+There is no macOS NSAccessibility, Windows UIA, Linux AT-SPI, iOS UIKit,
+Android accessibility, or HarmonyOS ArkUI adapter yet, and no accessibility
+inspector or screen-reader result has been observed. Do not use the portable
+core proof to promote any host-target or parity platform cell.
+
+```sh
+moon test moui_sun/accessibility --target native
+moon test tests/accessibility --target native
+moon run tests/accessibility_proof --target native -- --out artifacts/accessibility
+```
+
 Android now has a checked-in `AndroidHostSurface`/`AndroidFontSource`, a JNI
 `ANativeWindow` and `android.text` bridge, an NDK build route, and a host
 JVM/JNI offscreen proof. On 2026-12-19 the Android CI job in
