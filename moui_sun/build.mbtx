@@ -18,7 +18,8 @@ import {
 /// AT-SPI shims are compiled and linked by their checked-in desktop build
 /// scripts, and the shared pure-C host engine remains the deterministic seam.
 
-let macos_accessibility_link_flags : String = "-framework AppKit -framework Foundation -lobjc"
+let macos_accessibility_link_flags : String =
+  "-framework AppKit -framework Foundation -lobjc -lc++ -lc++abi"
 
 ///|
 fn lower_trim(value : String) -> String {

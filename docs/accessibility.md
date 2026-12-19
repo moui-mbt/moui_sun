@@ -282,7 +282,8 @@ node scripts/accessibility-desktop/validate-report.mjs \
 `scripts/accessibility-desktop/build.sh` dispatches by host. The Linux script
 compiles and links the AT-SPI2 shim against system `atspi-2`, `glib-2.0`, and
 `dbus-1` libraries, the macOS script compiles the Objective-C++ shim with
-`-framework AppKit -framework Foundation -lobjc`, and the Windows script
+`-framework AppKit -framework Foundation -lobjc` plus the system `libc++`/
+`libc++abi` runtime, and the Windows script
 compiles the C++ UIA COM shim against the Windows SDK and links
 `UIAutomationCore.lib` plus `OleAut32.lib`/`User32.lib`. Each script also
 compiles and runs `scripts/accessibility-desktop/host_engine_test.c` (183
