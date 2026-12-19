@@ -1,0 +1,366 @@
+///|
+fn gradient_destination_fixture(
+  width : Int32,
+  height : Int32,
+  salt : Int32,
+  opaque_destination : Bool,
+) -> Pixmap {
+  let pixmap = Pixmap::new(width, height)
+  for y in 0..<height {
+    for x in 0..<width {
+      let index = (x * 11 + y * 17 + salt) % 103
+      let alpha = if opaque_destination {
+        255
+      } else {
+        match index % 7 {
+          0 => 0
+          1 => 1
+          2 => 37
+          3 => 128
+          4 => 254
+          5 => 255
+          _ => (index * 19 + salt) % 256
+        }
+      }
+      pixmap.set_pixel(
+        x,
+        y,
+        Color::new(
+          r=((index * 23 + salt * 3) % 256).to_byte(),
+          g=((index * 29 + salt * 5) % 256).to_byte(),
+          b=((index * 41 + salt * 7) % 256).to_byte(),
+          a=alpha.to_byte(),
+        ),
+      )
+    }
+  }
+  pixmap
+}
+
+///|
+fn canvas_with_gradient_destination(destination : Pixmap) -> Canvas {
+  let canvas = Canvas::new(destination.get_width(), destination.get_height())
+  let pixmap = canvas.get_pixmap()
+  for y in 0..<destination.get_height() {
+    for x in 0..<destination.get_width() {
+      pixmap.set_pixel(x, y, destination.get_pixel(x, y))
+    }
+  }
+  canvas
+}
+
+///|
+/// Literal pre-fast-path coverage row: per-pixel sampler, exact coverage byte
+/// rounding, and the generic SourceOver or blend-mode pixel helper.
+fn linear_gradient_coverage_row_reference(
+  canvas : Canvas,
+  paint : Paint,
+  sampler : PaintSampler,
+  y : Int32,
+  left : Int32,
+  cover : Array[Double],
+  first : Int32,
+  end : Int32,
+) -> Unit {
+  let pixmap = canvas.get_pixmap()
+  let mut dirty_start = end
+  let mut dirty_end = first
+  let start = first.max(left)
+  let stop = end.min(left + cover.length())
+  for px in start..<stop {
+    let index = px - left
+    let coverage = cover[index].min(1.0)
+    if coverage > 0.0 {
+      let covered = (coverage * 255.0 + 0.5).to_int()
+      if covered > 0 {
+        let color = sampler.sample(px.to_double() + 0.5, y.to_double() + 0.5)
+        let did_blend = if paint.blend_mode is SourceOver {
+          blend_coverage_source_over_pixel(pixmap, px, y, color, covered, 255)
+        } else {
+          blend_coverage_pixel(
+            pixmap,
+            px,
+            y,
+            color,
+            covered,
+            255,
+            paint.blend_mode,
+          )
+        }
+        if did_blend {
+          dirty_start = dirty_start.min(px)
+          dirty_end = dirty_end.max(px + 1)
+        }
+      }
+    }
+  }
+  if dirty_start < dirty_end {
+    canvas.mark_dirty_bounds(dirty_start, y, dirty_end, y + 1)
+  }
+}
+
+///|
+fn assert_gradient_coverage_row_matches_reference(
+  paint : Paint,
+  destination : Pixmap,
+  transform : Transform,
+  y : Int32,
+  left : Int32,
+  cover : Array[Double],
+  first : Int32,
+  end : Int32,
+) -> Unit raise {
+  let fast = canvas_with_gradient_destination(destination)
+  fast.set_transform(transform)
+  fast.clear_dirty_region()
+  let sampler = fast.paint_sampler(paint)
+  fast.blend_coverage_row(paint, sampler, y, left, cover, first, end)
+
+  let reference = canvas_with_gradient_destination(destination)
+  reference.set_transform(transform)
+  reference.clear_dirty_region()
+  linear_gradient_coverage_row_reference(
+    reference, paint, sampler, y, left, cover, first, end,
+  )
+
+  let actual_pixmap = fast.get_pixmap()
+  let expected_pixmap = reference.get_pixmap()
+  for py in 0..<actual_pixmap.get_height() {
+    for px in 0..<actual_pixmap.get_width() {
+      let actual = actual_pixmap.get_pixel(px, py)
+      let expected = expected_pixmap.get_pixel(px, py)
+      if actual != expected {
+        fail(
+          "pixel (\{px}, \{py}) differs: \{actual.to_repr()} != \{expected.to_repr()}",
+        )
+      }
+    }
+  }
+  assert_eq(
+    fast.get_dirty_region().bounds(),
+    reference.get_dirty_region().bounds(),
+  )
+}
+
+///|
+test "linear-gradient coverage fast path matches per-pixel reference" {
+  let nan = 0.0 / 0.0
+  let infinity = 1.0 / 0.0
+  let geometries : Array[(Double, Double, Double, Double)] = [
+    (0.0, 0.0, 16.0, 0.0),
+    (0.0, 0.0, 0.0, 8.0),
+    (1.25, 1.5, 14.75, 6.25),
+    (14.75, 6.25, 1.25, 1.5),
+    (4.0, 4.0, 4.0, 4.0),
+    (2.0, 3.0, 2.00001, 3.0),
+    (-5.5, -2.25, 19.5, 15.75),
+    (nan, 0.0, 4.0, 4.0),
+    (0.0, 0.0, infinity, 0.0),
+  ]
+  let color_pairs : Array[(Color, Color)] = [
+    (Color::new(r=255, g=0, b=0, a=255), Color::new(r=0, g=255, b=0, a=255)),
+    (
+      Color::new(r=248, g=64, b=17, a=255),
+      Color::new(r=17, g=203, b=129, a=255),
+    ),
+    (Color::new(r=240, g=11, b=77, a=37), Color::new(r=18, g=205, b=129, a=173)),
+    (Color::new(r=200, g=30, b=40, a=255), Color::new(r=10, g=220, b=250, a=0)),
+    (Color::new(r=10, g=220, b=250, a=0), Color::new(r=200, g=30, b=40, a=255)),
+    (Color::new(r=190, g=77, b=11, a=1), Color::new(r=23, g=149, b=231, a=254)),
+    (Color::new(r=190, g=77, b=11, a=0), Color::new(r=23, g=149, b=231, a=0)),
+  ]
+  let profile_a : Array[Double] = [
+    -0.25, 0.0, 0.001, 0.05, 0.25, 0.5, 0.999, 1.0, 1.25, 0.5019607843137255, 0.75,
+    0.33,
+  ]
+  let profile_b : Array[Double] = [
+    0.0, 0.0005, 0.0004, 0.0, 0.0001, 0.0, 0.0, 0.0, 0.0, 0.0, 0.001, 0.0,
+  ]
+  let profile_c : Array[Double] = [
+    0.02, 0.18, 0.34, 0.5, 0.66, 0.82, 0.98, 1.0, 1.0, 0.64, 0.41, 0.09,
+  ]
+  let profile_d : Array[Double] = [
+    -1.0, 0.0, 0.9999, 0.13, 0.47, 0.62, 1.0, 1.4, 0.5001, 0.0, 0.28, 0.93,
+  ]
+  let row_cases : Array[(Int32, Int32, Int32, Int32, Array[Double])] = [
+    (0, 2, 0, 18, profile_a),
+    (3, 4, 1, 10, profile_b),
+    (5, 0, 0, 16, profile_c),
+    (7, 4, 3, 18, profile_d),
+  ]
+  let destinations : Array[Pixmap] = [
+    gradient_destination_fixture(16, 8, 41, true),
+    gradient_destination_fixture(16, 8, 29, false),
+  ]
+  let spreads : Array[PaintShaderSpread] = [Clamp, Repeat, Mirror, Decal]
+  for geometry in geometries {
+    let (x0, y0, x1, y1) = geometry
+    for spread in spreads {
+      for color_pair in color_pairs {
+        let (start_color, end_color) = color_pair
+        let paint = Paint::new().set_shader(
+          PaintShader::linear_gradient(
+            x0~,
+            y0~,
+            x1~,
+            y1~,
+            start_color~,
+            end_color~,
+            spread~,
+          ),
+        )
+        for destination in destinations {
+          for row_case in row_cases {
+            let (y, left, first, end, cover) = row_case
+            assert_gradient_coverage_row_matches_reference(
+              paint,
+              destination,
+              Transform::identity(),
+              y,
+              left,
+              cover,
+              first,
+              end,
+            )
+          }
+        }
+      }
+    }
+  }
+}
+
+///|
+test "linear-gradient sampler eligibility limits the fast dispatch" {
+  let linear_shader = PaintShader::linear_gradient(
+    x0=0.0,
+    y0=0.0,
+    x1=12.0,
+    y1=6.0,
+    start_color=Color::red(),
+    end_color=Color::blue(),
+  )
+  let linear = Paint::new().set_shader(linear_shader)
+  let identity = Canvas::new(16, 8)
+  let plain_sampler = identity.paint_sampler(linear)
+  assert_true(plain_sampler.inverse is None)
+  assert_true(plain_sampler.linear is Some(_))
+  assert_true(plain_sampler.paint.get_blend_mode() is SourceOver)
+
+  let transformed_canvas = Canvas::new(16, 8)
+  transformed_canvas.set_transform(Transform::translate(tx=0.25, ty=-0.5))
+  let transformed_sampler = transformed_canvas.paint_sampler(linear)
+  assert_true(transformed_sampler.inverse is Some(_))
+  assert_true(transformed_sampler.linear is Some(_))
+
+  let filtered = Paint::new()
+    .set_filter(PaintFilter::modulate(Color::new(r=128, g=255, b=255, a=255)))
+    .set_shader(linear_shader)
+  assert_true(identity.paint_sampler(filtered).linear is None)
+
+  let opacity = Paint::new().set_opacity(0.63).set_shader(linear_shader)
+  assert_true(identity.paint_sampler(opacity).linear is None)
+
+  let radial = Paint::new().set_shader(
+    PaintShader::radial_gradient(
+      cx=8.0,
+      cy=4.0,
+      radius=6.0,
+      start_color=Color::red(),
+      end_color=Color::blue(),
+    ),
+  )
+  assert_true(identity.paint_sampler(radial).linear is None)
+
+  let stops = Paint::new().set_shader(
+    PaintShader::linear_gradient_stops(x0=0.0, y0=0.0, x1=12.0, y1=6.0, stops=[
+      PaintGradientStop::new(offset=0.0, color=Color::red()),
+      PaintGradientStop::new(offset=0.5, color=Color::green()),
+      PaintGradientStop::new(offset=1.0, color=Color::blue()),
+    ]),
+  )
+  assert_true(identity.paint_sampler(stops).linear is None)
+
+  let local_transformed = Paint::new().set_shader(
+    linear_shader.transformed(Transform::scale(sx=2.0, sy=2.0)),
+  )
+  assert_true(identity.paint_sampler(local_transformed).linear is None)
+}
+
+///|
+test "linear-gradient fallback paths stay bit-exact" {
+  let destination = gradient_destination_fixture(16, 8, 53, false)
+  let cover : Array[Double] = [
+    0.0, 0.07, 0.26, 0.5, 0.74, 0.93, 1.0, 1.2, 0.41, 0.63, 0.12, 0.88,
+  ]
+  let linear_shader = PaintShader::linear_gradient(
+    x0=1.5,
+    y0=0.75,
+    x1=13.25,
+    y1=6.5,
+    start_color=Color::new(r=230, g=41, b=17, a=73),
+    end_color=Color::new(r=29, g=199, b=241, a=211),
+  )
+  let fallback_paints : Array[Paint] = [
+    Paint::new()
+    .set_filter(PaintFilter::modulate(Color::new(r=200, g=255, b=180, a=255)))
+    .set_shader(linear_shader),
+    Paint::new().set_opacity(0.37).set_shader(linear_shader),
+    Paint::new().set_shader(
+      PaintShader::radial_gradient(
+        cx=7.0,
+        cy=3.5,
+        radius=6.25,
+        start_color=Color::new(r=230, g=41, b=17, a=73),
+        end_color=Color::new(r=29, g=199, b=241, a=211),
+      ),
+    ),
+    Paint::new().set_shader(
+      PaintShader::linear_gradient_stops(x0=1.5, y0=0.75, x1=13.25, y1=6.5, stops=[
+        PaintGradientStop::new(
+          offset=0.0,
+          color=Color::new(r=230, g=41, b=17, a=73),
+        ),
+        PaintGradientStop::new(
+          offset=0.5,
+          color=Color::new(r=91, g=13, b=37, a=255),
+        ),
+        PaintGradientStop::new(
+          offset=1.0,
+          color=Color::new(r=29, g=199, b=241, a=211),
+        ),
+      ]),
+    ),
+    Paint::new().set_shader(
+      linear_shader.transformed(Transform::scale(sx=2.0, sy=3.0)),
+    ),
+  ]
+  for paint in fallback_paints {
+    for
+      transform in [
+        Transform::identity(),
+        Transform::translate(tx=1.5, ty=-0.75),
+      ] {
+      for row_case in [(1, 2, 0, 14, cover), (5, 4, 2, 12, cover)] {
+        let (y, left, first, end, row_cover) = row_case
+        assert_gradient_coverage_row_matches_reference(
+          paint, destination, transform, y, left, row_cover, first, end,
+        )
+      }
+    }
+  }
+
+  let modes : Array[BlendMode] = [Source, Multiply, Clear, Xor, Add]
+  for mode in modes {
+    let paint = Paint::new().set_shader(linear_shader).set_blend_mode(mode)
+    assert_gradient_coverage_row_matches_reference(
+      paint,
+      destination,
+      Transform::identity(),
+      2,
+      3,
+      cover,
+      1,
+      14,
+    )
+  }
+}

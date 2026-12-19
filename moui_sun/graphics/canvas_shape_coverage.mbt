@@ -553,6 +553,17 @@ fn Canvas::blend_coverage_row(
     self.copy_solid_coverage_row(sampler.constant, y, left, cover, first, end)
     return
   }
+  if paint.blend_mode is SourceOver && sampler.inverse is None {
+    match sampler.linear {
+      Some(linear) => {
+        self.blend_linear_gradient_coverage_row(
+          linear, y, left, cover, first, end,
+        )
+        return
+      }
+      None => ()
+    }
+  }
   let mut dirty_start = end
   let mut dirty_end = first
   let start = first.max(left)
@@ -585,6 +596,137 @@ fn Canvas::blend_coverage_row(
           )
         }
         if did_blend {
+          dirty_start = dirty_start.min(px)
+          dirty_end = dirty_end.max(px + 1)
+        }
+      }
+    }
+  }
+  if dirty_start < dirty_end {
+    self.mark_dirty_bounds(dirty_start, y, dirty_end, y + 1)
+  }
+}
+
+///|
+/// Coverage-blend one row of a plain linear gradient under SourceOver.
+///
+/// This keeps the exact `SunLinearGradientSampler::sample` and
+/// `lerp_gradient_color` double expressions, but hoists the vector constants
+/// and channel deltas out of the column loop and writes straight into the
+/// destination pixels. Opaque destinations collapse to the same single-rounding
+/// lerp as `blend_coverage_source_over_pixel`; non-opaque destinations retain
+/// the general Porter-Duff path.
+fn Canvas::blend_linear_gradient_coverage_row(
+  self : Canvas,
+  linear : SunLinearGradientSampler,
+  y : Int32,
+  left : Int32,
+  cover : Array[Double],
+  first : Int32,
+  end : Int32,
+) -> Unit {
+  let pixmap = self.pixmap
+  let pixels = pixmap.pixels
+  let width = pixmap.width
+  let start = first.max(left)
+  let stop = end.min(left + cover.length())
+  let x0 = linear.x0
+  let y0 = linear.y0
+  let dx = linear.dx
+  let dy = linear.dy
+  let length_sq = linear.length_sq
+  let use_length = length_sq > 0.000000001
+  let spread = linear.spread
+  let red_start = linear.start_color.r.to_int().to_double()
+  let red_delta = linear.end_color.r.to_int().to_double() - red_start
+  let green_start = linear.start_color.g.to_int().to_double()
+  let green_delta = linear.end_color.g.to_int().to_double() - green_start
+  let blue_start = linear.start_color.b.to_int().to_double()
+  let blue_delta = linear.end_color.b.to_int().to_double() - blue_start
+  let alpha_start = linear.start_color.a.to_int().to_double()
+  let alpha_delta = linear.end_color.a.to_int().to_double() - alpha_start
+  let fully_opaque = linear.start_color.a.to_int() == 255 &&
+    linear.end_color.a.to_int() == 255
+  let y_term = (y.to_double() + 0.5 - y0) * dy
+  let mut dirty_start = end
+  let mut dirty_end = first
+  for px in start..<stop {
+    let coverage = cover[px - left].min(1.0)
+    if coverage > 0.0 {
+      let covered = if coverage >= 1.0 {
+        255
+      } else {
+        (coverage * 255.0 + 0.5).to_int()
+      }
+      if covered > 0 {
+        let offset = (y * width + px) * 4
+        let mut wrote = false
+        if pixels[offset + 3].to_int() == 255 {
+          let x = px.to_double() + 0.5
+          let t = if use_length {
+            apply_shader_spread(((x - x0) * dx + y_term) / length_sq, spread)
+          } else {
+            0.0
+          }
+          if t >= 0.0 {
+            let red = clamp_byte((red_start + red_delta * t + 0.5).to_int())
+            let green = clamp_byte(
+              (green_start + green_delta * t + 0.5).to_int(),
+            )
+            let blue = clamp_byte((blue_start + blue_delta * t + 0.5).to_int())
+            let alpha_byte = if fully_opaque {
+              clamp_byte(255)
+            } else {
+              clamp_byte((alpha_start + alpha_delta * t + 0.5).to_int())
+            }
+            if fully_opaque || alpha_byte.to_int() > 0 {
+              let weight = if fully_opaque {
+                covered
+              } else {
+                (alpha_byte.to_int() * covered + 127) / 255
+              }
+              if weight == 255 {
+                pixels[offset] = red
+                pixels[offset + 1] = green
+                pixels[offset + 2] = blue
+                wrote = true
+              } else if weight > 0 {
+                let inverse = 255 - weight
+                pixels[offset] = clamp_byte(
+                  (
+                    red.to_int() * weight +
+                    pixels[offset].to_int() * inverse +
+                    127
+                  ) /
+                  255,
+                )
+                pixels[offset + 1] = clamp_byte(
+                  (
+                    green.to_int() * weight +
+                    pixels[offset + 1].to_int() * inverse +
+                    127
+                  ) /
+                  255,
+                )
+                pixels[offset + 2] = clamp_byte(
+                  (
+                    blue.to_int() * weight +
+                    pixels[offset + 2].to_int() * inverse +
+                    127
+                  ) /
+                  255,
+                )
+                wrote = true
+              }
+            }
+          }
+        } else {
+          let color = linear.sample(px.to_double() + 0.5, y.to_double() + 0.5)
+          wrote = blend_coverage_source_over_pixel(
+            pixmap, px, y, color, covered, 255,
+          )
+        }
+        if wrote {
           dirty_start = dirty_start.min(px)
           dirty_end = dirty_end.max(px + 1)
         }
