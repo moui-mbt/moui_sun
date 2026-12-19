@@ -361,6 +361,7 @@ static void moui_mac_write_cstr(uint8_t *out, int32_t out_bytes,
 - (NSArray<NSString *> *)accessibilityAttributeNames {
   return @[
     @"AXRole", @"AXSubrole", @"AXRoleDescription", @"AXTitle",
+    @"AXLabel",
     @"AXDescription", @"AXHelp", @"AXValue", @"AXFrame", @"AXParent",
     @"AXChildren", @"AXEnabled", @"AXFocused", @"AXSelected", @"AXExpanded",
     @"AXBusy", @"AXActions"

@@ -703,12 +703,23 @@ int32_t moui_linux_a11y_native_publish(uint64_t handle) {
     MouiLinuxNode *descriptor =
         moui_linux_descriptor_for_id(bridge, view->id, view->id_len);
     if (descriptor == NULL) {
-      if (bridge->node_count >= MOUI_A11Y_MAX_NODES) {
+      MouiLinuxNode *reusable = NULL;
+      for (int32_t slot = 0; slot < bridge->node_count; slot++) {
+        if (bridge->nodes[slot].id_len == 0) {
+          reusable = &bridge->nodes[slot];
+          break;
+        }
+      }
+      if (reusable != NULL) {
+        descriptor = reusable;
+      } else if (bridge->node_count < MOUI_A11Y_MAX_NODES) {
+        descriptor = &bridge->nodes[bridge->node_count];
+        bridge->node_count += 1;
+      } else {
         moui_linux_record(bridge, MOUI_A11Y_HOST_REJECTED,
                           "AT-SPI bounded native node registry is full");
         return MOUI_A11Y_HOST_REJECTED;
       }
-      descriptor = &bridge->nodes[bridge->node_count];
       descriptor->id_len = view->id_len;
       memcpy(descriptor->id, view->id, (size_t)view->id_len);
       descriptor->id[view->id_len] = 0;
@@ -716,7 +727,6 @@ int32_t moui_linux_a11y_native_publish(uint64_t handle) {
                            view->id, view->id_len);
       descriptor->owner = bridge;
       descriptor->registered = 0;
-      bridge->node_count += 1;
     } else {
       descriptor->owner = bridge;
     }
@@ -747,6 +757,8 @@ int32_t moui_linux_a11y_native_publish(uint64_t handle) {
         dbus_connection_unregister_object_path(bridge->bus, descriptor->path);
         descriptor->registered = 0;
       }
+      descriptor->id_len = 0;
+      descriptor->id[0] = 0;
       pruned += 1;
     }
   }

@@ -11,7 +11,7 @@ import {
 supported_targets = "native"
 
 // The Linux AT-SPI2 shim is compiled and linked against system libatspi/dbus
-// by `scripts/accessibility-desktop/build.sh`. This portable fallback keeps
+// by `scripts/accessibility-desktop/build-linux.sh`. This portable fallback keeps
 // the MoonBit adapter package linkable on every host and reports a typed
 // fallback probe without pretending a D-Bus accessibility bus exists.
 

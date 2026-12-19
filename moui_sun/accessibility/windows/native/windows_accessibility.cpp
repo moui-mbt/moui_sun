@@ -372,7 +372,13 @@ class MouiPatternBundle : public IInvokeProvider,
       return E_FAIL;
     }
     wchar_t buffer[64];
-    swprintf_s(buffer, sizeof(buffer), L"%.6g", val);
+    int written = swprintf_s(buffer, 64, L"%.6g", val);
+    if (written < 0 || static_cast<size_t>(written) >= 64) {
+      if (bridge != NULL) {
+        bridge->recordReason("UIA RangeValue.SetValue could not format its value");
+      }
+      return E_FAIL;
+    }
     std::string value = moui_uia_wide_to_utf8(buffer);
     return enqueueNodeAction(MOUI_A11Y_ACTION_SET_VALUE, &value);
   }
@@ -743,10 +749,10 @@ class MouiUiaProvider : public IRawElementProviderFragmentRoot,
       case kMouiUiaHasKeyboardFocusPropertyId:
         pRetVal->vt = VT_BOOL;
         pRetVal->boolVal =
-            (view->id_len == bridge->focusedNodeIdLen &&
-             (bridge->focusedNodeIdLen == 0 ||
-              memcmp(view->id, bridge->focusedNodeId,
-                     static_cast<size_t>(view->id_len)) == 0) ||
+            (bridge->focusedNodeIdLen > 0 &&
+             view->id_len == bridge->focusedNodeIdLen &&
+             memcmp(view->id, bridge->focusedNodeId,
+                    static_cast<size_t>(view->id_len)) == 0 ||
              (view->state_flags & MOUI_A11Y_STATE_FOCUSED) != 0)
                 ? VARIANT_TRUE
                 : VARIANT_FALSE;

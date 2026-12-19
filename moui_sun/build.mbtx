@@ -1,0 +1,264 @@
+---
+import {
+  "moonbitlang/core/async/process",
+  "moonbitlang/core/env",
+  "moonbitlang/core/json",
+  "moonbitlang/x/fs",
+}
+---
+
+///|
+/// Sun module prebuild hook (`--moonbit-unstable-prebuild`).
+///
+/// The macOS NSAccessibility shim is compiled into a static archive only on
+/// macOS and linked into `moui_sun/accessibility/macos` through `link_configs`.
+/// Linux and Windows compile the portable fallback from `native-stub` and this
+/// hook emits no link configuration there, so AppKit, Foundation or Objective-C
+/// shims are never compiled or linked on those hosts. Windows UIA and Linux
+/// AT-SPI shims are compiled and linked by their checked-in desktop build
+/// scripts, and the shared pure-C host engine remains the deterministic seam.
+
+let macos_accessibility_link_flags : String = "-framework AppKit -framework Foundation -lobjc"
+
+///|
+fn lower_trim(value : String) -> String {
+  value.trim().to_owned().to_lower()
+}
+
+///|
+fn path_join(left : String, right : String) -> String {
+  if left == "" {
+    return right
+  }
+  if right == "" {
+    return left
+  }
+  if left.has_suffix("/") || left.has_suffix("\\") {
+    left + right
+  } else {
+    left + "/" + right
+  }
+}
+
+///|
+fn path_exists(path : String) -> Bool {
+  @fs.path_exists(path)
+}
+
+///|
+/// Link configuration is parsed as an escaped string, so Windows separators
+/// must be emitted as forward slashes or the archive path is corrupted.
+fn link_path(path : String) -> String {
+  path.replace_all(old="\\", new="/")
+}
+
+///|
+fn mkdir_ignore(path : String) -> Unit {
+  @fs.create_dir(path) catch {
+    _ => ()
+  }
+}
+
+///|
+fn append_path_part(prefix : String, part : String) -> String {
+  if prefix == "" {
+    return part
+  }
+  if prefix == "/" {
+    return "/" + part
+  }
+  prefix + "/" + part
+}
+
+///|
+fn ensure_dir(path : String) -> Unit {
+  if path == "" || path_exists(path) {
+    return
+  }
+  let mut prefix = ""
+  if path.has_prefix("/") {
+    prefix = "/"
+  }
+  for part in path.split("/") {
+    let segment = part.to_owned()
+    if segment != "" {
+      prefix = append_path_part(prefix, segment)
+      if !path_exists(prefix) {
+        mkdir_ignore(prefix)
+      }
+    }
+  }
+}
+
+///|
+async fn capture(
+  program : String,
+  args : Array[String],
+  cwd : String,
+) -> (Int32, String, String) {
+  let result = @process.run(
+    program,
+    args,
+    stdout=@process.Collect,
+    stderr=@process.Collect,
+    cwd=cwd,
+  )
+  let out = result.stdout_text() catch {
+    _ => ""
+  }
+  let err = result.stderr_text() catch {
+    _ => ""
+  }
+  (result.exit_code, out, err)
+}
+
+///|
+async fn unix_host_platform() -> String {
+  let (code, out, _) = capture("uname", ["-s"], ".")
+  if code == 0 && out.find("Darwin") is Some(_) {
+    return "macos"
+  }
+  "linux"
+}
+
+///|
+async fn host_platform() -> String {
+  match @env.get_env_var("OS") {
+    Some(value) =>
+      if lower_trim(value) == "windows_nt" {
+        "windows"
+      } else {
+        unix_host_platform()
+      }
+    None => unix_host_platform()
+  }
+}
+
+///|
+fn env_or(key : String, fallback : String) -> String {
+  match @env.get_env_var(key) {
+    Some(value) => value
+    None => fallback
+  }
+}
+
+///|
+fn moon_include_dir() -> String {
+  let home = env_or("MOON_HOME", env_or("HOME", env_or("USERPROFILE", "")))
+  if home == "" {
+    ""
+  } else {
+    path_join(home, ".moon/include")
+  }
+}
+
+///|
+fn source_stamp(paths : Array[String]) -> String {
+  let mut total : UInt64 = 0
+  for path in paths {
+    let bytes = @fs.read_file_to_bytes(path) catch {
+      _ => b""
+    }
+    total = total + bytes.length().to_uint64()
+  }
+  "\{total}"
+}
+
+///|
+fn emit(
+  vars : Array[(String, String)],
+  link_configs : Array[(String, String)],
+) -> Unit {
+  let var_fields : Map[String, @json.Json] = Map([])
+  for pair in vars {
+    var_fields.set(pair.0, @json.Json::string(pair.1))
+  }
+  let entries : Array[@json.Json] = []
+  for pair in link_configs {
+    if pair.0 != "" && pair.1 != "" {
+      let fields : Map[String, @json.Json] = Map([])
+      fields.set("package", @json.Json::string(pair.0))
+      fields.set("link_flags", @json.Json::string(pair.1))
+      entries.push(@json.Json::object(fields))
+    }
+  }
+  let payload : Map[String, @json.Json] = Map([])
+  payload.set("vars", @json.Json::object(var_fields))
+  payload.set("link_configs", @json.Json::array(entries))
+  println(@json.Json::object(payload).stringify())
+}
+
+///|
+async fn compile_macos_accessibility_archive(module_root : String) -> String {
+  let native_dir = path_join(module_root, "accessibility/macos/native")
+  let engine_header = path_join(
+    module_root,
+    "accessibility/host_engine/native/accessibility_engine.h",
+  )
+  let source = path_join(native_dir, "macos_accessibility.mm")
+  let include_dir = moon_include_dir()
+  let stamp = source_stamp([source, engine_header])
+  let cache_dir = path_join(
+    module_root,
+    ".sun-accessibility-macos-cache/macos-\{stamp}",
+  )
+  let archive = path_join(
+    cache_dir,
+    "libmoui_sun_macos_accessibility.a",
+  )
+  if path_exists(archive) {
+    return archive
+  }
+  ensure_dir(cache_dir)
+  let object = path_join(cache_dir, "macos_accessibility.o")
+  let args : Array[String] = [
+    "-x",
+    "objective-c++",
+    "-std=c++17",
+    "-O2",
+    "-fobjc-arc",
+    "-I" + native_dir,
+  ]
+  if include_dir != "" {
+    args.push("-I" + include_dir)
+  }
+  args.push("-c")
+  args.push(source)
+  args.push("-o")
+  args.push(object)
+  let (code, _, err) = capture("clang++", args, module_root)
+  if code != 0 {
+    abort(
+      "failed to compile macOS NSAccessibility source (\{err}) clang++ exited with \{code}",
+    )
+  }
+  let (archive_code, _, archive_err) = capture(
+    "ar",
+    ["rcs", archive, object],
+    module_root,
+  )
+  if archive_code != 0 {
+    abort(
+      "failed to archive macOS NSAccessibility shim (ar exited with \{archive_code}): \{archive_err}",
+    )
+  }
+  archive
+}
+
+///|
+async fn main {
+  let platform = host_platform()
+  let module_root = match @env.current_dir() {
+    Some(dir) => dir
+    None => "."
+  }
+  let link_configs : Array[(String, String)] = []
+  if platform == "macos" {
+    let archive = compile_macos_accessibility_archive(module_root)
+    link_configs.push((
+      "wzzc-dev/moui_sun/accessibility/macos",
+      link_path(archive) + " " + macos_accessibility_link_flags,
+    ))
+  }
+  emit([], link_configs)
+}

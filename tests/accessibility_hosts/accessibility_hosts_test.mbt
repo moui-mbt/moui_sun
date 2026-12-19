@@ -322,13 +322,6 @@ test "macOS, Windows, and Linux deterministic seams share the bridge contract" {
 }
 
 ///|
-fn[H : @a11y.AccessibilityHost] accessibility_hosts_test_dispose_bridge(
-  host : H,
-) -> Unit raise {
-  accessibility_hosts_test_bridge_contract(host)
-}
-
-///|
 test "macOS deterministic seam disposes idempotently and rejects later bridge calls" {
   let host = @macos.MacAccessibilityHost::deterministic()
   let bridge = @a11y.AccessibilityBridge::new(host)
