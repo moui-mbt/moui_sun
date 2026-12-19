@@ -16,6 +16,7 @@ import {
   "wzzc-dev/moui_sun/text/native" @sun_text_native,
   "wzzc-dev/moui_sun_renderer/backend",
   "wzzc-dev/moui_sun_renderer/gles",
+  "wzzc-dev/moui_sun_renderer/d3d12",
   "wzzc-dev/moui_sun_renderer/metal",
   "wzzc-dev/moui_sun_renderer/vulkan",
 }

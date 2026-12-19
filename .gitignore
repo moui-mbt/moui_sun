@@ -13,5 +13,6 @@ artifacts/
 .sun-metal-cache/
 .sun-vulkan-cache/
 .sun-gles-cache/
+.sun-d3d12-cache/
 .tools/
 dist/

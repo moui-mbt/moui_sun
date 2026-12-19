@@ -25,6 +25,7 @@ The public module names and release versions are pinned:
 | `wzzc-dev/moui_sun_renderer/metal` | internal subpackage | macOS `sun_metal` backend |
 | `wzzc-dev/moui_sun_renderer/vulkan` | internal subpackage | Linux/Windows offscreen Vulkan visual backend |
 | `wzzc-dev/moui_sun_renderer/gles` | internal subpackage | Linux/Android internal GLES backend with portable unavailable shim on macOS/Windows |
+| `wzzc-dev/moui_sun_renderer/d3d12` | internal subpackage | Windows internal D3D12 offscreen visual backend with portable unavailable shim on Linux/macOS |
 
 The only MoUI provider is `sun-raster` from `moui_sun_renderer::raster()`.
 `sun_cpu` is the existing `moui_sun` raster renderer behind the internal
@@ -32,31 +33,34 @@ backend contract. `sun_metal` is the direct-Metal implementation imported from
 MoUI's former `wzzc-dev/moui_metal_renderer` package at
 `40333db40c4e94ee57227625e1e526f3fe4b4efb`; its source remains under the
 `wzzc-dev` namespace but is no longer a separately published provider.
-`sun_vulkan` and `sun_gles` are internal offscreen visual backends behind the
-same provider identity; neither is a second public provider.
+`sun_vulkan`, `sun_gles`, and `sun_d3d12` are internal offscreen visual
+backends behind the same provider identity; none is a second public provider.
 
 Backend selection is bind-time policy:
 
 - macOS + compatible native surface + successful Metal probe: `sun_metal`;
   otherwise a successful Vulkan probe selects `sun_vulkan`; otherwise
   `sun_cpu`.
-- Linux or Windows + successful Vulkan probe: internal `sun_vulkan`; otherwise
-  a successful GLES probe selects internal `sun_gles`; otherwise `sun_cpu`.
-  Windows keeps `d3d12_probe_ok` reserved and will insert D3D12 ahead of Vulkan
-  as `D3D12 > Vulkan > GLES > CPU` after the parallel branch lands.
+- Windows + successful D3D12 probe: internal `sun_d3d12`; otherwise a
+  successful Vulkan probe selects `sun_vulkan`; otherwise a successful GLES
+  probe selects `sun_gles`; otherwise `sun_cpu`. The Windows order is
+  `D3D12 > Vulkan > GLES > CPU`.
+- Linux + successful Vulkan probe: internal `sun_vulkan`; otherwise a
+  successful GLES probe selects `sun_gles`; otherwise `sun_cpu`.
 - Android + successful GLES probe: internal `sun_gles`; otherwise `sun_cpu`.
 - CPU fallback carries a typed reason for an unsupported host, missing native
   surface, failed Metal probe, missing Vulkan loader, failed Vulkan probe,
-  missing GLES loader, or failed GLES probe.
-- any Metal, Vulkan, or GLES bind failure: bind `sun_cpu` once, no per-frame
-  retry.
+  missing GLES loader, failed GLES probe, missing D3D12 loader/shader compiler,
+  or failed D3D12 adapter/device/pipeline probe.
+- any Metal, Vulkan, GLES, or D3D12 bind failure: bind `sun_cpu` once, no
+  per-frame retry.
 
-Recovery from a Metal, Vulkan, or GLES presentation failure is reported as
-`FallbackToCpu`. A Vulkan or GLES session activates its pre-bound CPU companion
-once for an unsupported command, failed submission, or injected context loss;
-GLES forces a full-surface repaint on that fallback and then stays on CPU.
-Recovery count is observable, GLES disposal is idempotent, and backends never
-swap or retry per frame.
+Recovery from a Metal, Vulkan, GLES, or D3D12 presentation failure is reported
+as `FallbackToCpu`. A Vulkan, GLES, or D3D12 session activates its pre-bound CPU
+companion once for an unsupported command, failed submission, or injected
+context loss; the fallback forces a full-surface repaint and then stays on CPU.
+Recovery count is observable, disposal is idempotent, and backends never swap
+or retry per frame.
 
 ### Vulkan visual subset
 
@@ -128,13 +132,80 @@ GLES frames finish through the host CPU presenter after `glReadPixels`
 readback. There is no GLES swapchain, native-window presentation, or Android
 runtime proof in this step.
 
+### D3D12 visual subset
+
+The internal D3D12 backend is a Windows-only offscreen visual accelerator, not
+a second provider and not yet a replacement for the CPU renderer. It resolves
+only Windows system APIs at runtime: `d3d12.dll`, `dxgi.dll`, and
+`d3dcompiler_47.dll`. HLSL is compiled through the system `D3DCompile` symbol,
+so a missing DLL or symbol is a typed `LoaderMissing` probe result rather than
+a link error. No DirectX SDK import library, DirectXMath, DX12 helper/wrapper
+library, or third-party graphics/windowing/shader compiler is linked.
+
+The probe status is typed as `Ready`, `LoaderMissing`, `NoAdapter`,
+`Unsupported`, or `InitFailed`. `LoaderMissing` covers the D3D12/DXGI loader,
+shader compiler, and required resolved symbols. `NoAdapter` means DXGI exposed
+no usable adapter; `Unsupported` covers a rejected feature level or pipeline
+creation, and `InitFailed` covers device/resource creation failure. Adapter
+selection enumerates DXGI adapters and prefers hardware; it reports
+`adapter: "warp"` and the WARP boundary only when an explicit
+`IDXGIFactory4::EnumWarpAdapter` WARP adapter or a software-flagged Basic
+Render Driver is observed. It never calls `D3D12CreateDevice(NULL)` and then
+labels the default adapter as WARP. Linux and macOS compile
+`sun_d3d12_unavailable.c`, which returns `LoaderMissing` and selects CPU.
+
+A ready context owns a device, command queue, allocator, command list, root
+signature, graphics pipeline, RTV descriptor heap, fence, and an offscreen
+R8G8B8A8 target. The proof copies rendered pixels through a GPU readback buffer
+and presents them through the host CPU presenter after readback; there is no
+D3D12 swapchain or native-window presentation claim yet.
+
+The command gate accepts `Clear`, `FillRect`, `FillRoundedRect`,
+`FillRoundedRectBrush`, and the rectangular clip/transform/opacity scope stack,
+rejects strokes, and routes text, images, paths, shadows, layers, retained
+layers, filters, shader effects, rounded/path clips, and other unsupported
+commands to the one-shot CPU companion. A frame carrying platform views or
+runtime overlay bounds is rejected by the frame gate. The capability catalog
+reports Rect, RoundedRect, and Gradient as supported for D3D12; Clip,
+Transform, and Opacity are partial, and the remainder are explicit gaps.
+
+The deterministic proof reuses the shared 76-byte visual wire geometry and
+verifies clear, axis-aligned rect, rounded rect, two-stop linear gradient, and
+two-stop radial gradient pixels on a 32x32 scene. The Windows smoke renders
+twice and requires byte-identical pixels and equal FNV-1a64 checksums when
+D3D12 is available. `scripts/run-d3d12-smoke.mjs` writes
+`artifacts/d3d12-smoke/report.json`; an observed WARP run uses boundary
+`offscreen-warp-not-physical-desktop-L3`, a hardware-adapter run uses
+`offscreen-d3d12-proof-not-physical-desktop-L3`, and a skipped run uses
+`offscreen-d3d12-not-run-on-host`. WARP offscreen rendering is legitimate
+runtime evidence for this subset and must say so, but it is not
+physical-desktop L3 evidence or proof of native-window presentation. A host
+without a system loader/compiler/adapter prints an explicit `SKIP:` and never
+reports a pass; malformed output or a checksum mismatch fails.
+
+Observed Windows CI evidence: MoUI-Sun CI run `50485046515` (Windows job
+`155775242152`, commit `3e308bf`) passed the D3D12 proof with
+`adapter: "warp"`, device `Microsoft Basic Render Driver` (vendor `0x1414`,
+device `0x008c`), feature level `11.0`, 436 non-clear pixels, and both repeat
+renders at FNV-1a64 checksum `17774717492367158877`, under boundary
+`offscreen-warp-not-physical-desktop-L3`. This is legitimate offscreen WARP
+runtime evidence for the proven clear/rect/rounded-rect/two-stop-gradient
+subset, not physical-desktop L3 or native-window presentation; hosts without a
+loader/compiler/adapter remain explicit `SKIP` rather than passing evidence.
+
+A bound D3D12 session pairs a pre-bound CPU companion. Unsupported commands,
+failed submission, or injected context loss activate CPU once with a full
+repaint; recovery count is observable, disposal is idempotent, and later frames
+never retry D3D12.
+
 ## Presentation boundary
 
 On Linux and Windows, CPU frames reach the MoUI host through
 `HostSurface.cpu_present` and `PresentTarget`. Vulkan frames also finish through
 that host-owned CPU presenter after an explicit GPU readback; GLES frames
-finish the same way after `glReadPixels` readback. There is no swapchain or
-native-window presentation claim yet. The cross-platform
+finish the same way after `glReadPixels` readback; D3D12 frames finish the same
+way after GPU readback. There is no swapchain or native-window presentation
+claim yet. The cross-platform
 regression in `moui_sun_renderer/sun_provider_wbtest.mbt` constructs that
 host-style CPU present target and asserts a complete frame is presented on
 Linux, macOS, and Windows CI.
@@ -260,6 +331,13 @@ library is added. Linux resolves the system loader dynamically, Android links
 the NDK system libraries, and the macOS/Windows shim defines typed failure
 symbols only.
 
+The D3D12 backend uses only the Windows system DLLs `d3d12.dll`, `dxgi.dll`,
+and `d3dcompiler_47.dll`, resolved at runtime. Linux and macOS compile the
+portable `sun_d3d12_unavailable.c` shim, which defines typed loader-missing
+symbols only. No DirectX SDK import library, DirectXMath, DX12 helper library,
+vendored graphics package, Vulkan SDK, Skia, or third-party
+graphics/windowing/shader-compiler wrapper is added.
+
 ## Release boundary
 
 `checks/release-modules.json` is the release ownership catalog for this lab.
@@ -285,4 +363,9 @@ desktop/device run with the presentation route observed is still required for
 an L3 claim. Offscreen Mesa llvmpipe evidence is legitimate runtime evidence for
 the GLES subset and is labeled `offscreen-gles-not-physical-desktop-L3`;
 Android host simulation is labeled `offscreen-gles-android-host-sim`. Neither
-is a physical Android device proof.
+is a physical Android device proof. Observed D3D12 WARP evidence is labeled
+`offscreen-warp-not-physical-desktop-L3`; observed hardware-adapter offscreen
+evidence is labeled `offscreen-d3d12-proof-not-physical-desktop-L3`; and a
+runner without a loader/compiler/adapter reports
+`offscreen-d3d12-not-run-on-host` with an explicit `SKIP:`. None of these is
+physical-desktop L3 evidence or a swapchain/native-window presentation claim.

@@ -1,0 +1,76 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "wzzc-dev/moui_sun_renderer/d3d12"
+
+import {
+  "moonbitlang/core/debug",
+  "wzzc-dev/moui/core",
+  "wzzc-dev/moui/render",
+  "wzzc-dev/moui_sun_renderer/backend",
+}
+
+// Values
+pub fn d3d12_commands_supported(Array[@core.DrawCommand]) -> Bool
+
+pub fn d3d12_context_info(UInt64) -> String
+
+pub fn d3d12_fnv1a64(Bytes) -> UInt64
+
+pub fn d3d12_frame_supported(@core.DrawFrame) -> Bool
+
+pub fn d3d12_probe() -> SunD3D12Probe
+
+pub fn d3d12_probe_ok() -> Bool
+
+pub fn d3d12_proof_pixels(width~ : Int32, height~ : Int32, commands~ : Array[@core.DrawCommand], clear~ : @core.Color, scale_factor? : Double) -> Result[Bytes, SunD3D12ProofError]
+
+pub fn sun_d3d12_feature_capabilities() -> Array[@render.RendererBackendFeatureCapability]
+
+// Errors
+
+// Types and methods
+pub struct SunD3D12Backend {
+  // private fields
+}
+pub fn SunD3D12Backend::bind(@render.HostSurface) -> Result[Self, String]
+pub fn SunD3D12Backend::bind_with_probe(@render.HostSurface, probe~ : SunD3D12Probe) -> Result[Self, String]
+pub fn SunD3D12Backend::to_renderer_session(Self) -> @render.RendererSession
+pub impl @backend.SunBackend for SunD3D12Backend
+
+#derive(Eq, @debug.Debug)
+pub(all) struct SunD3D12DeviceReport {
+  adapter_kind : String
+  device_name : String
+  vendor_device : String
+  feature_level : String
+}
+pub fn SunD3D12DeviceReport::is_warp(Self) -> Bool
+pub fn SunD3D12DeviceReport::parse(String) -> Self?
+
+#derive(Eq, @debug.Debug)
+pub(all) struct SunD3D12Probe {
+  status : SunD3D12Status
+  info : String
+}
+pub fn SunD3D12Probe::ready(Self) -> Bool
+
+#derive(Eq, @debug.Debug)
+pub(all) enum SunD3D12ProofError {
+  SunD3D12ProofNotReady(SunD3D12Status)
+  SunD3D12ProofUnsupportedCommands
+  SunD3D12ProofInvalidSize
+  SunD3D12ProofDrawFailed(String)
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum SunD3D12Status {
+  SunD3D12Ready
+  SunD3D12LoaderMissing
+  SunD3D12NoAdapter
+  SunD3D12Unsupported
+  SunD3D12InitFailed
+}
+pub fn SunD3D12Status::label(Self) -> String
+
+// Type aliases
+
+// Traits

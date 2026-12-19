@@ -1,8 +1,8 @@
 ///|
 /// Build the one public Sun provider. `SunRendererProvider` owns backend
-/// negotiation: Metal on macOS with a compatible native surface, Vulkan next
-/// on macOS/Linux/Windows when its probe succeeds, GLES on Linux/Windows after
-/// Vulkan and ahead of CPU on Android, then CPU as the guaranteed fallback.
+/// negotiation: Metal on macOS with a compatible native surface, D3D12 then
+/// Vulkan then GLES on Windows when their probes succeed, Vulkan then GLES on
+/// Linux, GLES ahead of CPU on Android, and CPU as the guaranteed fallback.
 pub fn raster() -> @render.RendererProvider {
   let image_decoder = sun_image_decoder()
   let caps = sun_feature_capabilities()
@@ -30,6 +30,11 @@ pub fn raster() -> @render.RendererProvider {
       } else {
         None
       }
+      let d3d12_probe = if host_os == @backend.SunHostWindows {
+        Some(@d3d12.d3d12_probe())
+      } else {
+        None
+      }
       let facts = @backend.SunBackendFacts::new(
         host_os~,
         has_native_surface=surface.native_surface() is Some(_),
@@ -51,6 +56,14 @@ pub fn raster() -> @render.RendererProvider {
           Some(probe) => probe.status != @gles.SunGlesLoaderMissing
           None => true
         },
+        d3d12_probe_ok=match d3d12_probe {
+          Some(probe) => probe.status == @d3d12.SunD3D12Ready
+          None => false
+        },
+        d3d12_loader_available=match d3d12_probe {
+          Some(probe) => probe.status != @d3d12.SunD3D12LoaderMissing
+          None => true
+        },
       )
       bind_sun_with(
         facts,
@@ -58,6 +71,29 @@ pub fn raster() -> @render.RendererProvider {
           match @metal.SunMetalBackend::bind(surface) {
             Ok(backend) => Ok(backend.to_renderer_session())
             Err(message) => Err(message)
+          }
+        },
+        d3d12_bind=() => {
+          let probe = match d3d12_probe {
+            Some(probe) => probe
+            None => return Err("D3D12 probe was not attempted on this host")
+          }
+          match @d3d12.SunD3D12Backend::bind_with_probe(surface, probe~) {
+            Err(message) => Err(message)
+            Ok(d3d12) =>
+              match bind_sun_cpu_backend(surface, image_decoder) {
+                Err(cpu_error) => {
+                  @backend.SunBackend::sun_backend_dispose(d3d12)
+                  Err(
+                    "D3D12 bound but its CPU text/fallback companion failed: " +
+                    cpu_error,
+                  )
+                }
+                Ok(cpu) =>
+                  Ok(
+                    SunD3D12HybridBackend::new(d3d12, cpu).to_renderer_session(),
+                  )
+              }
           }
         },
         vulkan_bind=() => {
@@ -122,11 +158,15 @@ fn sun_host_os() -> @backend.SunHostOs {
 }
 
 ///|
-/// Pure negotiation seam: the Metal closure is attempted at most once, and a
-/// failed Metal bind binds CPU exactly once. No frame ever retries a backend.
+/// Pure negotiation seam: the selected GPU closure is attempted at most once,
+/// and a failed GPU bind binds CPU exactly once. No frame ever retries a
+/// backend.
 fn bind_sun_with(
   facts : @backend.SunBackendFacts,
   metal_bind~ : () -> Result[@render.RendererSession, String],
+  d3d12_bind~ : () -> Result[@render.RendererSession, String] = () => {
+    Err("D3D12 not selected")
+  },
   vulkan_bind~ : () -> Result[@render.RendererSession, String],
   gles_bind~ : () -> Result[@render.RendererSession, String] = () => {
     Err("GLES bind was not attempted")
@@ -143,6 +183,18 @@ fn bind_sun_with(
             Rejected(cpu_error) =>
               Rejected(
                 "sun-raster Metal bind failed: \{metal_error}; CPU fallback rejected: \{cpu_error}",
+              )
+          }
+      }
+    @backend.SunUseD3D12 =>
+      match d3d12_bind() {
+        Ok(session) => Bound(session)
+        Err(d3d12_error) =>
+          match cpu_bind() {
+            Bound(session) => Bound(session)
+            Rejected(cpu_error) =>
+              Rejected(
+                "sun-raster D3D12 bind failed: \{d3d12_error}; CPU fallback rejected: \{cpu_error}",
               )
           }
       }

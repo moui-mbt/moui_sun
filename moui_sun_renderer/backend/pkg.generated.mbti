@@ -21,10 +21,11 @@ pub(all) struct SunBackendFacts {
   vulkan_probe_ok : Bool
   vulkan_loader_available : Bool
   d3d12_probe_ok : Bool
+  d3d12_loader_available : Bool
   gles_probe_ok : Bool
   gles_loader_available : Bool
 }
-pub fn SunBackendFacts::new(host_os~ : SunHostOs, has_native_surface~ : Bool, metal_probe_ok~ : Bool, vulkan_probe_ok? : Bool, vulkan_loader_available? : Bool, d3d12_probe_ok? : Bool, gles_probe_ok? : Bool, gles_loader_available? : Bool) -> Self
+pub fn SunBackendFacts::new(host_os~ : SunHostOs, has_native_surface~ : Bool, metal_probe_ok~ : Bool, vulkan_probe_ok? : Bool, vulkan_loader_available? : Bool, d3d12_probe_ok? : Bool, d3d12_loader_available? : Bool, gles_probe_ok? : Bool, gles_loader_available? : Bool) -> Self
 
 #derive(Eq, @debug.Debug)
 pub(all) enum SunBackendKind {
@@ -32,6 +33,7 @@ pub(all) enum SunBackendKind {
   SunMetalBackend
   SunVulkanBackend
   SunGlesBackend
+  SunD3D12Backend
 }
 
 #derive(Eq, @debug.Debug)
@@ -39,6 +41,7 @@ pub(all) enum SunBackendSelection {
   SunUseMetal
   SunUseVulkan
   SunUseGles
+  SunUseD3D12
   SunUseCpu(SunCpuReason)
 }
 
@@ -51,8 +54,21 @@ pub(all) enum SunCpuReason {
   SunCpuVulkanProbeFailed
   SunCpuGlesLoaderMissing
   SunCpuGlesProbeFailed
+  SunCpuD3D12LoaderMissing
+  SunCpuD3D12ProbeFailed
 }
 pub fn SunCpuReason::label(Self) -> String
+
+pub struct SunGpuFallback {
+  // private fields
+}
+pub fn SunGpuFallback::activate(Self) -> Bool
+pub fn SunGpuFallback::active(Self) -> Bool
+pub fn SunGpuFallback::disposed(Self) -> Bool
+pub fn SunGpuFallback::mark_disposed(Self) -> Bool
+pub fn SunGpuFallback::new() -> Self
+pub fn SunGpuFallback::recovery_count(Self) -> Int32
+pub fn SunGpuFallback::should_submit_gpu(Self) -> Bool
 
 #derive(Eq, @debug.Debug)
 pub(all) enum SunHostOs {

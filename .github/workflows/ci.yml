@@ -719,6 +719,8 @@ jobs:
             @{ Name = "sun-metal-stub"; Args = @("test", "moui_sun_renderer/metal", "--target", "native") },
             @{ Name = "sun-vulkan-stub"; Args = @("test", "moui_sun_renderer/vulkan", "--target", "native") },
             @{ Name = "sun-gles-stub"; Args = @("test", "moui_sun_renderer/gles", "--target", "native") },
+            @{ Name = "sun-d3d12"; Args = @("test", "moui_sun_renderer/d3d12", "--target", "native") },
+            @{ Name = "sun-d3d12-smoke"; Args = @("test", "tests/d3d12_smoke", "--target", "native") },
             @{ Name = "sun-golden"; Args = @("test", "tests/golden", "--target", "native") }
           )
           $results = @()
@@ -750,10 +752,16 @@ jobs:
             exit 1
           }
 
+      - name: Run D3D12 proof smoke
+        shell: pwsh
+        run: node scripts/run-d3d12-smoke.mjs
+
       - name: Upload Windows behavior evidence
         if: ${{ always() }}
         uses: actions/upload-artifact@v6
         with:
           name: moui-sun-windows-behavior-evidence
-          path: MoUI-Sun/artifacts/windows-smoke/
+          path: |
+            MoUI-Sun/artifacts/windows-smoke/
+            MoUI-Sun/artifacts/d3d12-smoke/
           if-no-files-found: warn

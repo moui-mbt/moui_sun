@@ -22,6 +22,15 @@ The provider owns backend negotiation behind `sun-raster`:
   renders the evidenced rect/rounded/gradient subset, reads RGBA8 back through
   a host-visible buffer, and uses a pre-bound CPU companion for text, images,
   unsupported commands, and one-shot recovery.
+- `sun_d3d12` is the internal Windows-first offscreen visual backend. It uses
+  only system `d3d12.dll`, `dxgi.dll`, and `d3dcompiler_47.dll` APIs, owns a
+  device/queue/context lifecycle, renders clear, rect, rounded rect, and
+  two-stop linear/radial gradients through the shared 76-byte visual wire
+  geometry, and reads R8G8B8A8 pixels back through a GPU buffer. WARP evidence
+  is recorded only when WARP is explicitly observed; Linux and macOS link a
+  portable typed-failure shim. Text, images, paths, shadows, strokes, layers,
+  filters, shader effects, rounded/path clips, platform views, overlays, and
+  unsupported commands take the one-shot CPU companion.
 - `sun_gles` is the internal Linux/Android offscreen visual backend. It uses
   only system EGL/GLES APIs (`libEGL`, `libGLESv2`/`libGLESv3`), creates an
   offscreen RGBA8 PBuffer target, reads pixels back with `glReadPixels`, and
@@ -34,24 +43,25 @@ The provider owns backend negotiation behind `sun-raster`:
 
 Selection happens once at bind time. On macOS, Sun prefers Metal when the host
 surface has a compatible native surface and the Metal device probe succeeds;
-otherwise Vulkan when its probe succeeds; otherwise CPU. On Linux and Windows,
-Sun prefers Vulkan, then GLES, then CPU. Windows keeps `d3d12_probe_ok`
-reserved and is compatible with `D3D12 > Vulkan > GLES > CPU` after the parallel
-D3D12 branch lands. Android prefers GLES, then CPU. CPU fallback reasons
-distinguish a missing Vulkan/GLES loader from a failed probe.
+otherwise Vulkan when its probe succeeds; otherwise CPU. On Windows, Sun
+prefers D3D12, then Vulkan, then GLES, then CPU. On Linux, Sun prefers Vulkan,
+then GLES, then CPU. Android prefers GLES, then CPU. CPU fallback reasons
+distinguish a missing Vulkan/GLES/D3D12 loader or shader compiler from a failed
+probe.
 
-If a Metal, Vulkan, or GLES bind fails, Sun binds CPU once and returns that CPU
-session. A bound Vulkan or GLES session activates its pre-bound CPU companion
+If a Metal, Vulkan, GLES, or D3D12 bind fails, Sun binds CPU once and returns
+that CPU session. A bound Vulkan, GLES, or D3D12 session activates its pre-bound CPU companion
 once for an unsupported command, failed submission, or injected context loss;
-GLES requires a full repaint on fallback and exposes the recovery count. There
-is no per-frame backend switch and no repeated per-frame retry; disposal is
-idempotent.
+GLES and D3D12 require a full repaint on fallback and expose the recovery count.
+There is no per-frame backend switch and no repeated per-frame retry; disposal
+is idempotent.
 
 Linux and Windows presentation is supplied by the host through
 `HostSurface.cpu_present` / `PresentTarget`; Vulkan frames also finish through
-that host-owned route after readback, and GLES frames finish through it after
-`glReadPixels` readback. This is not a swapchain or native-window presentation
-claim and no physical Android device proof is claimed. The regression test
+that host-owned route after readback; GLES frames finish through it after
+`glReadPixels` readback; D3D12 frames finish through it after GPU readback. This
+is not a swapchain or native-window presentation claim and no physical Android
+device proof is claimed. The regression test
 builds that host-style surface and asserts a complete frame is presented. Sun's
 own `moui_sun/softbuffer/native_renderer.c` Win32 and macOS presenters are only
 for standalone Sun host smokes. The Linux branch of that standalone presenter
@@ -146,6 +156,7 @@ moon test moui_sun_renderer --target native
 moon test moui_sun_renderer/metal --target native
 moon test moui_sun_renderer/vulkan --target native
 moon test moui_sun_renderer/gles --target native
+moon test moui_sun_renderer/d3d12 --target native
 moon test tests/golden --target native
 moon test tools/capabilities --target native
 moon run tests/vulkan_smoke --target native
@@ -153,13 +164,17 @@ node scripts/run-vulkan-smoke.mjs
 moon test tests/gles_smoke --target native
 moon run tests/gles_smoke --target native
 node scripts/run-gles-smoke.mjs
+moon test tests/d3d12_smoke --target native
+moon run tests/d3d12_smoke --target native
+node scripts/run-d3d12-smoke.mjs
 moon run tests/accessibility_proof --target native -- --out artifacts/accessibility
 ```
 
 `scripts/check-release.sh --quick` is the bounded local pull-request gate.
 `--full` adds text conformance, wasm, CPU benchmark, parity/competitive, and
 optional Vulkan/GLES evidence. A host without a Vulkan or EGL loader/device/
-display prints an explicit `SKIP:` and never records a pass.
+display, or a Windows D3D12 loader/compiler/adapter, prints an explicit `SKIP:`
+and never records a pass.
 `--package-dry-run` prints a `SKIP:` with the toolchain limitation when
 `moon package --dry-run` is not implemented.
 
@@ -174,6 +189,29 @@ physical-desktop L3 or physical Android device proof. The Android NDK route
 compiles and links the GLES native object for `arm64-v8a` and `x86_64` against
 system `libEGL`/`libGLESv2`; that is compile/link evidence, not Android runtime
 or physical-device proof.
+
+The D3D12 wrapper writes `artifacts/d3d12-smoke/report.json` and
+`artifacts/d3d12-smoke/d3d12-smoke.log`, and requires two byte-identical renders
+with equal FNV-1a64 checksums when D3D12 is available. An observed WARP run
+records `adapter: "warp"` and uses boundary
+`offscreen-warp-not-physical-desktop-L3`; an observed hardware adapter uses
+`offscreen-d3d12-proof-not-physical-desktop-L3`; an unavailable loader,
+compiler, or adapter prints `SKIP:` and records
+`offscreen-d3d12-not-run-on-host`. WARP offscreen rendering is legitimate
+runtime evidence for the proven clear/rect/rounded/two-stop-gradient subset and
+must say so, but it is not physical-desktop L3 evidence or native-window
+presentation. Linux and macOS compile the portable loader-missing shim and
+report an explicit `SKIP:`; malformed reports or checksum mismatches fail.
+
+Windows CI run `50485046515` (job `155775242152` at commit `3e308bf`)
+observed a passing offscreen D3D12 WARP proof on `Microsoft Basic Render
+Driver` (vendor `0x1414`, device `0x008c`), feature level `11.0`, with 436
+non-clear pixels and both repeat renders at FNV-1a64 checksum
+`17774717492367158877`; its boundary is
+`offscreen-warp-not-physical-desktop-L3`. This is runtime evidence for the
+proven clear/rect/rounded-rect/two-stop-gradient subset, not physical-desktop
+L3 or native-window presentation, and unavailable hosts remain explicit
+`SKIP`.
 
 Metal tests that need a device compile on every host through the portable C
 stub and skip at runtime when `MTLCreateSystemDefaultDevice` finds no device.
@@ -190,12 +228,14 @@ control matrix plus the Vulkan package/proof, GLES package/smoke-source tests,
 and exactly one `scripts/run-gles-smoke.mjs` proof step whose report and log
 are uploaded; macOS runs Sun tests, golden scenes, the Metal smoke, and the
 host smokes; Windows runs Sun core, provider, Vulkan package, GLES portable
-shim, and golden tests, including the cross-platform CPU-present regression.
+shim, D3D12 package and smoke-source tests, and golden tests, including the
+cross-platform CPU-present regression, plus exactly one D3D12 proof step whose
+report and log are uploaded. Linux and macOS compile the D3D12 portable shim.
 The Android job runs host tests, compiles/links the GLES native object for both
 ABIs, validates the per-ABI GLES fields in `build.json`, and runs the
 host-simulated GLES smoke with the Android boundary. A host without a Vulkan
-loader/device or EGL display reports an explicit `SKIP`; it is never recorded as
-a pass.
+loader/device, EGL display, or D3D12 loader/compiler/adapter reports an explicit
+`SKIP`; it is never recorded as a pass.
 
 Accessibility remains `partial`: the portable core and deterministic proof are
 checked in, while native NSAccessibility, UIA, AT-SPI, UIKit, Android, and ArkUI
@@ -235,7 +275,11 @@ desktop/device evidence, with the presentation route actually observed, is the
 only route to an L3 claim. The GLES proof labels offscreen llvmpipe/CI evidence
 `offscreen-gles-not-physical-desktop-L3` or
 `offscreen-gles-android-host-sim`; neither label is an L3 or physical Android
-device claim.
+device claim. The D3D12 proof labels observed WARP offscreen evidence
+`offscreen-warp-not-physical-desktop-L3`, hardware offscreen evidence
+`offscreen-d3d12-proof-not-physical-desktop-L3`, and skipped runs
+`offscreen-d3d12-not-run-on-host`; none is physical-desktop L3 or swapchain/
+native-window presentation evidence.
 
 ## Release gates
 

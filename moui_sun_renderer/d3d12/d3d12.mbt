@@ -1,0 +1,313 @@
+///|
+/// Typed result of the Windows D3D12 loader/compiler/adapter/pipeline probe.
+/// `LoaderMissing` covers both the D3D12 loader and the system HLSL compiler:
+/// runtime shader compilation is part of initialization.
+#derive(Eq, Debug)
+pub(all) enum SunD3D12Status {
+  SunD3D12Ready
+  SunD3D12LoaderMissing
+  SunD3D12NoAdapter
+  SunD3D12Unsupported
+  SunD3D12InitFailed
+}
+
+///|
+pub fn SunD3D12Status::label(self : SunD3D12Status) -> String {
+  match self {
+    SunD3D12Ready => "D3D12 is ready"
+    SunD3D12LoaderMissing => "D3D12 loader or shader compiler not found"
+    SunD3D12NoAdapter => "no D3D12 hardware or WARP adapter is available"
+    SunD3D12Unsupported =>
+      "no D3D12 device supports feature level 11.0 or the offscreen visual pipeline"
+    SunD3D12InitFailed => "D3D12 initialization failed"
+  }
+}
+
+///|
+#derive(Eq, Debug)
+pub(all) struct SunD3D12Probe {
+  status : SunD3D12Status
+  /// Native report lines: `adapter_kind`, `device_name`, `vendor_device`,
+  /// `feature_level`. On failure, bounded stage diagnostics such as loader
+  /// export, adapter/device HRESULTs, HLSL compiler output, root-signature
+  /// serialization, or pipeline-creation failures.
+  info : String
+}
+
+///|
+pub fn SunD3D12Probe::ready(self : SunD3D12Probe) -> Bool {
+  self.status == SunD3D12Ready
+}
+
+///|
+#derive(Eq, Debug)
+pub(all) struct SunD3D12DeviceReport {
+  adapter_kind : String
+  device_name : String
+  vendor_device : String
+  feature_level : String
+}
+
+///|
+pub fn SunD3D12DeviceReport::parse(info : String) -> SunD3D12DeviceReport? {
+  let fields = info.split("\n").to_array()
+  guard fields.length() >= 4 else { return None }
+  Some({
+    adapter_kind: fields[0].to_owned(),
+    device_name: fields[1].to_owned(),
+    vendor_device: fields[2].to_owned(),
+    feature_level: fields[3].to_owned(),
+  })
+}
+
+///|
+pub fn SunD3D12DeviceReport::is_warp(self : SunD3D12DeviceReport) -> Bool {
+  self.adapter_kind == "warp"
+}
+
+///|
+#derive(Eq, Debug)
+pub(all) enum SunD3D12ProofError {
+  SunD3D12ProofNotReady(SunD3D12Status)
+  SunD3D12ProofUnsupportedCommands
+  SunD3D12ProofInvalidSize
+  SunD3D12ProofDrawFailed(String)
+}
+
+///|
+#borrow(out)
+extern "C" fn d3d12_probe_raw(out : Bytes, out_bytes : Int32) -> Int32 = "moui_d3d12_probe"
+
+///|
+extern "C" fn d3d12_context_create_raw() -> UInt64 = "moui_d3d12_context_create"
+
+///|
+#borrow(out)
+extern "C" fn d3d12_context_info_raw(
+  context : UInt64,
+  out : Bytes,
+  out_bytes : Int32,
+) -> Int32 = "moui_d3d12_context_info"
+
+///|
+#borrow(vertices, items, shapes, layers, output)
+extern "C" fn d3d12_draw_proof_raw(
+  context : UInt64,
+  width : Int32,
+  height : Int32,
+  red : Double,
+  green : Double,
+  blue : Double,
+  alpha : Double,
+  vertices : Bytes,
+  vertex_bytes : Int32,
+  items : Bytes,
+  item_bytes : Int32,
+  shapes : Bytes,
+  shape_bytes : Int32,
+  layers : Bytes,
+  layer_bytes : Int32,
+  output : Bytes,
+  output_bytes : Int32,
+) -> Int32 = "moui_d3d12_draw_proof"
+
+///|
+extern "C" fn d3d12_context_release_raw(context : UInt64) -> Unit = "moui_d3d12_context_release"
+
+///|
+fn sun_d3d12_status(code : Int32) -> SunD3D12Status {
+  match code {
+    1 => SunD3D12Ready
+    2 => SunD3D12LoaderMissing
+    3 => SunD3D12NoAdapter
+    4 => SunD3D12Unsupported
+    _ => SunD3D12InitFailed
+  }
+}
+
+///|
+fn nul_terminated_utf8(bytes : Bytes) -> String {
+  let mut length = 0
+  while length < bytes.length() && bytes[length] != 0 {
+    length = length + 1
+  }
+  @utf8.decode_lossy(bytes[:length], ignore_bom=false)
+}
+
+///|
+pub fn d3d12_probe() -> SunD3D12Probe {
+  let info = Bytes::make(768, 0)
+  let code = d3d12_probe_raw(info, info.length())
+  { status: sun_d3d12_status(code), info: nul_terminated_utf8(info), }
+}
+
+///|
+pub fn d3d12_probe_ok() -> Bool {
+  d3d12_probe().status == SunD3D12Ready
+}
+
+///|
+pub fn d3d12_context_info(context : UInt64) -> String {
+  if context == 0UL {
+    return ""
+  }
+  let info = Bytes::make(768, 0)
+  let length = d3d12_context_info_raw(context, info, info.length())
+  if length <= 0 {
+    ""
+  } else {
+    @utf8.decode_lossy(info[:length], ignore_bom=false)
+  }
+}
+
+///|
+/// The currently proven D3D12 command subset. Every other command is routed to
+/// the CPU companion once instead of being silently dropped. Strokes, text,
+/// images, paths, shadows, layers, filters, shader effects, and rounded/path
+/// clips are not part of the first offscreen visual pass.
+pub fn d3d12_commands_supported(commands : Array[@core.DrawCommand]) -> Bool {
+  for command in commands {
+    match command {
+      Clear(_)
+      | FillRect(_, _)
+      | FillRoundedRect(_, _)
+      | FillRoundedRectBrush(_, _)
+      | PushClip(_)
+      | PopClip
+      | PushTransform(_)
+      | PopTransform
+      | PushOpacity(_)
+      | PopOpacity => ()
+      DrawShadow(_)
+      | StrokeRect(_, _, _)
+      | StrokeRoundedRect(_, _, _)
+      | StrokeRoundedRectBrush(_, _, _)
+      | DrawText(_)
+      | DrawImage(_)
+      | PushRoundedClip(_)
+      | PopRoundedClip
+      | PushPathClip(_)
+      | PopPathClip
+      | PushLayer(_)
+      | PopLayer
+      | BeginRetainedLayer(_)
+      | EndRetainedLayer(_)
+      | PushFilter(_)
+      | PopFilter
+      | DrawPath(_)
+      | DrawShaderEffect(_) => return false
+    }
+  }
+  true
+}
+
+///|
+/// Platform-view placements and runtime overlays are host-owned pixels. A
+/// frame carrying either takes the one-shot CPU route rather than a partial
+/// D3D12 pass.
+pub fn d3d12_frame_supported(frame : @core.DrawFrame) -> Bool {
+  frame.platform_views.is_empty() &&
+  frame.overlay_bounds is None &&
+  d3d12_commands_supported(frame.commands)
+}
+
+///|
+fn d3d12_draw_with_context(
+  context : UInt64,
+  width : Int32,
+  height : Int32,
+  commands : Array[@core.DrawCommand],
+  clear : @core.Color,
+  scale_factor : Double,
+) -> Result[Bytes, SunD3D12ProofError] {
+  guard width > 0 && height > 0 && scale_factor > 0.0 else {
+    return Err(SunD3D12ProofInvalidSize)
+  }
+  guard d3d12_commands_supported(commands) else {
+    return Err(SunD3D12ProofUnsupportedCommands)
+  }
+  let device_width = (width.to_double() * scale_factor).to_int()
+  let device_height = (height.to_double() * scale_factor).to_int()
+  guard device_width > 0 && device_height > 0 else {
+    return Err(SunD3D12ProofInvalidSize)
+  }
+  let geometry = @metal.sun_visual_wire_geometry(
+    commands~,
+    width=width.to_double(),
+    height=height.to_double(),
+    scale_factor~,
+  )
+  let vertices = geometry.vertices()
+  let items = geometry.items()
+  let shapes = geometry.shapes()
+  let layers = geometry.layers()
+  let output = Bytes::make(device_width * device_height * 4, 0)
+  let drawn = d3d12_draw_proof_raw(
+    context,
+    device_width,
+    device_height,
+    clear.r,
+    clear.g,
+    clear.b,
+    clear.a,
+    vertices,
+    vertices.length(),
+    items,
+    items.length(),
+    shapes,
+    shapes.length(),
+    layers,
+    layers.length(),
+    output,
+    output.length(),
+  )
+  if drawn == 1 {
+    Ok(output)
+  } else {
+    let diagnostic = d3d12_context_info(context)
+    Err(
+      SunD3D12ProofDrawFailed(
+        if diagnostic.is_empty() {
+          "offscreen D3D12 draw failed"
+        } else {
+          diagnostic
+        },
+      ),
+    )
+  }
+}
+
+///|
+/// Render a deterministic visual frame offscreen and return tightly packed
+/// RGBA8 pixels. Creates and releases its own device. A non-ready probe is
+/// reported with its typed status and never fabricated as a pass.
+pub fn d3d12_proof_pixels(
+  width~ : Int32,
+  height~ : Int32,
+  commands~ : Array[@core.DrawCommand],
+  clear~ : @core.Color,
+  scale_factor~ : Double = 1.0,
+) -> Result[Bytes, SunD3D12ProofError] {
+  let probe = d3d12_probe()
+  if probe.status != SunD3D12Ready {
+    return Err(SunD3D12ProofNotReady(probe.status))
+  }
+  let context = d3d12_context_create_raw()
+  if context == 0UL {
+    return Err(SunD3D12ProofNotReady(SunD3D12InitFailed))
+  }
+  let result = d3d12_draw_with_context(
+    context, width, height, commands, clear, scale_factor,
+  )
+  d3d12_context_release_raw(context)
+  result
+}
+
+///|
+pub fn d3d12_fnv1a64(pixels : Bytes) -> UInt64 {
+  let mut hash : UInt64 = 14695981039346656037UL
+  for index in 0..<pixels.length() {
+    hash = (hash ^ pixels[index].to_uint64()) * 1099511628211UL
+  }
+  hash
+}

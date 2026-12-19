@@ -1,0 +1,21 @@
+import {
+  "moonbitlang/core/encoding/utf8",
+  "wzzc-dev/moui/core",
+  "wzzc-dev/moui/render",
+  "wzzc-dev/moui/render/common" @render_common,
+  "wzzc-dev/moui_sun_renderer/backend",
+  "wzzc-dev/moui_sun_renderer/metal",
+}
+
+supported_targets = "native"
+
+// `build.mbtx` compiles the Windows-only Direct3D 12 translation unit into
+// `.sun-d3d12-cache/sun_d3d12.lib` and links it only into this internal
+// package. Linux, macOS, and every other host compile this portable shim,
+// whose body is active only when `_WIN32` is not defined. No DirectX SDK
+// import library, helper library, or third-party wrapper is required.
+
+options(
+  "native-stub": [ "native/sun_d3d12_unavailable.c" ],
+  targets: { },
+)

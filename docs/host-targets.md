@@ -30,17 +30,17 @@ a compile-only or probe-only path never promotes a host cell:
 | macOS | Metal | partial | Metal package tests, direct-GPU command lowering, and the macOS smoke lane |
 | Linux | Vulkan | partial | Offscreen rect + rounded rect + gradient proof with RGBA8 readback on a real Vulkan device; text/images/paths/shadows/layers/filters still fall back to CPU |
 | Linux | GLES | partial | Offscreen clear/rect/rounded-rect/two-stop linear and radial gradient proof with RGBA8 `glReadPixels` readback and repeat byte-identical checksums when an EGL display/context exists; llvmpipe offscreen is legitimate runtime evidence; the rest falls back to CPU once |
+| Windows | D3D12 | partial | Offscreen clear/rect/rounded-rect/two-stop linear and radial gradient proof with R8G8B8A8 GPU readback and repeat checksums when a system loader/compiler/adapter exists; Windows CI run `50485046515` (job `155775242152`) observed a passing WARP proof on `Microsoft Basic Render Driver` with feature level `11.0` and FNV-1a64 checksum `17774717492367158877`; WARP evidence is labeled `offscreen-warp-not-physical-desktop-L3`, hardware evidence `offscreen-d3d12-proof-not-physical-desktop-L3`, and the rest falls back to CPU once |
 | Windows | Vulkan | partial | Portable stub and native CI compile/probe coverage; no Windows Vulkan device proof yet |
-| Windows | GLES | partial | Portable unavailable shim compiles and tests; Windows selection is Vulkan > GLES > CPU; no Windows runtime GLES proof yet |
+| Windows | GLES | partial | Portable unavailable shim compiles and tests; Windows selection is D3D12 > Vulkan > GLES > CPU; no Windows runtime GLES proof yet |
 | Android | GLES | partial | NDK route compiles/links `sun_gles.c` for `arm64-v8a` and `x86_64` against system `libEGL`/`libGLESv2`; host-simulated smoke is labeled `offscreen-gles-android-host-sim`; no Android runtime or physical-device proof |
 
 Selection order is bind-time policy: macOS selects Metal when a compatible
 native surface and Metal probe succeed, then Vulkan when its probe succeeds,
-then CPU. Linux and Windows select Vulkan, then GLES, then CPU. Windows already
-carries `d3d12_probe_ok` and stays compatible with
-`D3D12 > Vulkan > GLES > CPU` when the parallel D3D12 branch lands. Android
-selects GLES, then CPU. CPU fallback reasons distinguish a missing Vulkan/GLES
-loader from a failed probe.
+then CPU. Windows selects D3D12, then Vulkan, then GLES, then CPU. Linux selects
+Vulkan, then GLES, then CPU. Android selects GLES, then CPU. CPU fallback
+reasons distinguish missing Vulkan/GLES/D3D12 loaders or shader compiler from
+failed probes.
 
 Linux and Windows select Vulkan only when the bind-time probe reports a
 compatible physical device. The probe enumerates devices, requires RGBA8
@@ -58,6 +58,33 @@ failed submission, or injected context loss activate CPU once with a full
 repaint; recovery count is observable, disposal is idempotent, and later frames
 never retry GLES.
 
+D3D12 probes only the Windows system APIs (`d3d12.dll`, `dxgi.dll`, and
+`d3dcompiler_47.dll`) and reports `Ready`, `LoaderMissing`, `NoAdapter`,
+`Unsupported`, or `InitFailed`. HLSL is compiled by system `D3DCompile`;
+missing DLLs or symbols are typed loader failures. Adapter selection enumerates
+DXGI adapters, prefers hardware, and obtains WARP explicitly through
+`IDXGIFactory4::EnumWarpAdapter`; `adapter: "warp"` is recorded only when WARP
+or a software-flagged Basic Render Driver is actually observed. A ready
+context owns the device/queue/command-list/resource lifecycle and an offscreen
+R8G8B8A8 target. It reads pixels back through a GPU buffer and presents through
+the host CPU presenter. Unsupported commands, failed submission, or injected
+context loss activate the pre-bound CPU companion once with a full repaint;
+recovery count is observable, disposal is idempotent, and later frames never
+retry D3D12.
+
+Observed Windows CI evidence for D3D12 is recorded in
+[`tests/parity/matrix.json`](../tests/parity/matrix.json) under
+`d3d12Evidence.observedWindowsRun`: MoUI-Sun CI run `50485046515`
+([Windows job `155775242152`](https://github.com/moui-mbt/moui_sun/actions/runs/50485046515/job/155775242152),
+commit `3e308bf`) passed with `adapter: "warp"`, device
+`Microsoft Basic Render Driver` (vendor `0x1414`, device `0x008c`), feature
+level `11.0`, 436 non-clear pixels, and both repeat renders at FNV-1a64
+checksum `17774717492367158877`. Its evidence boundary is
+`offscreen-warp-not-physical-desktop-L3`: this is offscreen WARP runtime
+evidence for the proved subset, not physical-desktop L3 or native-window
+presentation, and hosts without a loader/compiler/adapter still record an
+explicit `SKIP`.
+
 Run the Linux proof directly:
 
 ```sh
@@ -70,6 +97,36 @@ a Vulkan loader or physical device reports `SKIP:` and a report status of
 `skipped`; it does not report a pass. The proof is offscreen behavior evidence,
 not physical-desktop L3 evidence, and it does not claim a swapchain or native
 window presentation route.
+
+## D3D12 proof
+
+Run the D3D12 proof directly:
+
+```sh
+moon test moui_sun_renderer/d3d12 --target native
+moon test tests/d3d12_smoke --target native
+moon run tests/d3d12_smoke --target native
+node scripts/run-d3d12-smoke.mjs
+```
+
+The wrapper writes `artifacts/d3d12-smoke/report.json` and
+`artifacts/d3d12-smoke/d3d12-smoke.log`, and requires two byte-identical renders
+with equal FNV-1a64 checksums when D3D12 is available. An observed WARP run
+records `adapter: "warp"` and boundary
+`offscreen-warp-not-physical-desktop-L3`; an observed hardware-adapter run uses
+`offscreen-d3d12-proof-not-physical-desktop-L3`; a host without a system
+loader/compiler/adapter prints `SKIP:` and records
+`offscreen-d3d12-not-run-on-host` with no adapter or proof fields. A malformed
+report or checksum mismatch fails.
+
+WARP offscreen rendering is legitimate runtime evidence for the proven
+clear/rect/rounded/two-stop-gradient pixels, and the report must say so. It is
+not physical-desktop L3 evidence and does not prove native-window presentation.
+Hardware-adapter offscreen output is likewise offscreen behavior evidence, not
+an L3 presentation claim. Linux and macOS compile the portable
+`sun_d3d12_unavailable.c` shim and return a loader-missing `SKIP:`; Windows CI
+runs the D3D12 package, exactly one D3D12 proof step, and uploads
+`artifacts/d3d12-smoke/`.
 
 ## GLES proof
 
