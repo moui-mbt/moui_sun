@@ -22,10 +22,10 @@ pub(all) struct SunBackendFacts {
   /// exists but cannot produce a compatible device. Selection still uses the
   /// probe result; this only sharpens the CPU fallback reason.
   vulkan_loader_available : Bool
-  // Reserved for the follow-up Windows D3D12 backend. It is not selected yet;
-  // keeping the fact explicit means adding it is a selection-order change,
-  // not a new negotiation shape. D3D12 will sit ahead of Vulkan.
   d3d12_probe_ok : Bool
+  /// Distinguishes a missing D3D12 loader or shader compiler from a loader
+  /// that exists but cannot produce a compatible adapter, device, or pipeline.
+  d3d12_loader_available : Bool
   gles_probe_ok : Bool
   /// Distinguishes a host with no GLES loader from a host whose loader exists
   /// but cannot produce an RGBA8 offscreen GLES2 context.
@@ -40,6 +40,7 @@ pub fn SunBackendFacts::new(
   vulkan_probe_ok~ : Bool = false,
   vulkan_loader_available~ : Bool = true,
   d3d12_probe_ok~ : Bool = false,
+  d3d12_loader_available~ : Bool = true,
   gles_probe_ok~ : Bool = false,
   gles_loader_available~ : Bool = true,
 ) -> SunBackendFacts {
@@ -50,6 +51,7 @@ pub fn SunBackendFacts::new(
     vulkan_probe_ok,
     vulkan_loader_available,
     d3d12_probe_ok,
+    d3d12_loader_available,
     gles_probe_ok,
     gles_loader_available,
   }
@@ -65,6 +67,8 @@ pub(all) enum SunCpuReason {
   SunCpuVulkanProbeFailed
   SunCpuGlesLoaderMissing
   SunCpuGlesProbeFailed
+  SunCpuD3D12LoaderMissing
+  SunCpuD3D12ProbeFailed
 }
 
 ///|
@@ -78,6 +82,9 @@ pub fn SunCpuReason::label(self : SunCpuReason) -> String {
     SunCpuGlesLoaderMissing => "GLES loader missing"
     SunCpuGlesProbeFailed =>
       "GLES loader, display, context, or RGBA8 probe failed"
+    SunCpuD3D12LoaderMissing => "D3D12 loader or shader compiler missing"
+    SunCpuD3D12ProbeFailed =>
+      "D3D12 adapter, device, feature-level, or pipeline probe failed"
   }
 }
 
@@ -87,6 +94,7 @@ pub(all) enum SunBackendSelection {
   SunUseMetal
   SunUseVulkan
   SunUseGles
+  SunUseD3D12
   SunUseCpu(SunCpuReason)
 }
 
@@ -94,16 +102,15 @@ pub(all) enum SunBackendSelection {
 /// Pure backend negotiation, in descending preference:
 ///
 /// 1. Metal on macOS with a compatible native surface and a working probe.
-/// 2. Vulkan on macOS, Linux, and Windows with a working probe. Vulkan renders
+/// 2. D3D12 on Windows with a working probe. D3D12 is the Windows-first
+///    internal backend and renders into an offscreen target, so it does not
+///    require a native surface.
+/// 3. Vulkan on macOS, Linux, and Windows with a working probe. Vulkan renders
 ///    into an offscreen target, so a native surface is not required for it;
 ///    the CPU presenter is the host-owned path on those platforms today.
-/// 3. GLES on Linux and Windows after Vulkan, and on Android ahead of CPU.
+/// 4. GLES on Linux and Windows after Vulkan, and on Android ahead of CPU.
 ///    A GLES bind failure falls back to CPU once.
-/// 4. CPU everywhere else, with the reason a GPU was not chosen.
-///
-/// Windows will put D3D12 ahead of Vulkan in the follow-up item; the facts
-/// already carry `d3d12_probe_ok`, and this branch is the place that order
-/// changes. macOS keeps no GLES route and never selects GLES.
+/// 5. CPU everywhere else, with the reason a GPU was not chosen.
 ///
 /// A bind failure is handled by the caller with one CPU bind, never a per-frame
 /// retry.
@@ -122,7 +129,25 @@ pub fn select_sun_backend(facts : SunBackendFacts) -> SunBackendSelection {
         SunUseCpu(SunCpuMetalProbeFailed)
       }
     }
-    SunHostLinux | SunHostWindows =>
+    SunHostWindows => {
+      if facts.d3d12_probe_ok {
+        return SunUseD3D12
+      }
+      if facts.vulkan_probe_ok {
+        return SunUseVulkan
+      }
+      if facts.gles_probe_ok {
+        return SunUseGles
+      }
+      // D3D12 is the preferred Windows route, so a CPU reason names its
+      // failure unless the loader/compiler was present and the probe ran.
+      if !facts.d3d12_loader_available {
+        SunUseCpu(SunCpuD3D12LoaderMissing)
+      } else {
+        SunUseCpu(SunCpuD3D12ProbeFailed)
+      }
+    }
+    SunHostLinux =>
       if facts.vulkan_probe_ok {
         SunUseVulkan
       } else if facts.gles_probe_ok {

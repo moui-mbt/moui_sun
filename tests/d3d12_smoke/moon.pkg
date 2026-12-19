@@ -1,0 +1,13 @@
+import {
+  "moonbitlang/core/env",
+  "wzzc-dev/moui/core",
+  "wzzc-dev/moui_sun_renderer/d3d12",
+}
+
+supported_targets = "native"
+
+pkgtype(kind: "executable")
+
+options(
+  targets: { "main.mbt": [ "native" ] },
+)

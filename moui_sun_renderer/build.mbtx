@@ -397,6 +397,60 @@ async fn compile_gles_archive(module_root : String) -> String {
 }
 
 ///|
+/// Compile the Windows-only D3D12 translation unit with the system MSVC
+/// compiler. The implementation resolves `d3d12.dll`, `dxgi.dll`, and
+/// `d3dcompiler_47.dll` at runtime, so the archive carries no DirectX import
+/// library or helper dependency. The portable shim remains the only native
+/// source on Linux and macOS.
+async fn compile_d3d12_archive(module_root : String) -> String {
+  let native_dir = path_join(module_root, "d3d12/native")
+  let sources : Array[String] = [
+    path_join(native_dir, "sun_d3d12.c"),
+    path_join(native_dir, "d3d12_abi.h"),
+  ]
+  let include_dir = moon_include_dir()
+  let stamp = source_stamp(sources)
+  let cache_dir = path_join(
+    module_root,
+    ".sun-d3d12-cache/sun-d3d12-windows-\{stamp}",
+  )
+  let archive = path_join(cache_dir, "sun_d3d12.lib")
+  if path_exists(archive) {
+    return archive
+  }
+  ensure_dir(cache_dir)
+  let source = path_join(native_dir, "sun_d3d12.c")
+  let object = path_join(cache_dir, "sun_d3d12.obj")
+  let args : Array[String] = [
+    "/nologo",
+    "/O2",
+    "/c",
+    "/D_CRT_SECURE_NO_WARNINGS",
+    "/I" + native_dir,
+    "/I" + include_dir,
+    source,
+    "/Fo" + object,
+  ]
+  let (code, _, err) = capture("cl.exe", args, module_root)
+  if code != 0 {
+    abort(
+      "failed to compile Sun D3D12 source with cl.exe (exit \{code}): \{err}",
+    )
+  }
+  let (lib_code, _, lib_err) = capture(
+    "lib.exe",
+    ["/nologo", "/OUT:" + archive, object],
+    module_root,
+  )
+  if lib_code != 0 {
+    abort(
+      "failed to archive Sun D3D12 backend with lib.exe (exit \{lib_code}): \{lib_err}",
+    )
+  }
+  archive
+}
+
+///|
 async fn main {
   let platform = host_platform()
   let module_root = match @env.current_dir() {
@@ -426,6 +480,13 @@ async fn main {
     link_configs.push((
       "wzzc-dev/moui_sun_renderer/gles",
       link_path(archive) + " -ldl",
+    ))
+  }
+  if platform == "windows" {
+    let archive = compile_d3d12_archive(module_root)
+    link_configs.push((
+      "wzzc-dev/moui_sun_renderer/d3d12",
+      link_path(archive),
     ))
   }
   emit([], link_configs)
