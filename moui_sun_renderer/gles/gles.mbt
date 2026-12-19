@@ -84,7 +84,7 @@ extern "C" fn gles_context_info_raw(
 ) -> Int32 = "moui_gles_context_info"
 
 ///|
-#borrow(vertices, items, shapes, layers, output)
+#borrow(vertices, items, shapes, layers, texture, output)
 extern "C" fn gles_draw_proof_raw(
   context : UInt64,
   width : Int32,
@@ -101,6 +101,10 @@ extern "C" fn gles_draw_proof_raw(
   shape_bytes : Int32,
   layers : Bytes,
   layer_bytes : Int32,
+  texture : Bytes,
+  texture_bytes : Int32,
+  texture_width : Int32,
+  texture_height : Int32,
   output : Bytes,
   output_bytes : Int32,
 ) -> Int32 = "moui_gles_draw_proof"
@@ -208,35 +212,34 @@ pub fn gles_frame_supported(frame : @core.DrawFrame) -> Bool {
 }
 
 ///|
-fn gles_draw_with_context(
+fn gles_draw_geometry_with_context(
   context : UInt64,
   width : Int32,
   height : Int32,
-  commands : Array[@core.DrawCommand],
+  geometry : @metal.SunVisualWireGeometry,
   clear : @core.Color,
   scale_factor : Double,
+  texture : Bytes,
+  texture_width : Int32,
+  texture_height : Int32,
 ) -> Result[Bytes, SunGlesProofError] {
   guard width > 0 && height > 0 && scale_factor > 0.0 else {
     return Err(SunGlesProofInvalidSize)
-  }
-  guard gles_commands_supported(commands) else {
-    return Err(SunGlesProofUnsupportedCommands)
   }
   let device_width = (width.to_double() * scale_factor).to_int()
   let device_height = (height.to_double() * scale_factor).to_int()
   guard device_width > 0 && device_height > 0 else {
     return Err(SunGlesProofInvalidSize)
   }
-  let geometry = @metal.sun_visual_wire_geometry(
-    commands~,
-    width=width.to_double(),
-    height=height.to_double(),
-    scale_factor~,
-  )
   let vertices = geometry.vertices()
   let items = geometry.items()
   let shapes = geometry.shapes()
   let layers = geometry.layers()
+  if texture_width > 0 &&
+    texture_height > 0 &&
+    texture.length() < texture_width * texture_height * 4 {
+    return Err(SunGlesProofInvalidSize)
+  }
   let output = Bytes::make(device_width * device_height * 4, 0)
   let drawn = gles_draw_proof_raw(
     context,
@@ -254,6 +257,10 @@ fn gles_draw_with_context(
     shapes.length(),
     layers,
     layers.length(),
+    texture,
+    texture.length(),
+    texture_width,
+    texture_height,
     output,
     output.length(),
   )
@@ -262,6 +269,37 @@ fn gles_draw_with_context(
   } else {
     Err(SunGlesProofDrawFailed)
   }
+}
+
+///|
+fn gles_draw_with_context(
+  context : UInt64,
+  width : Int32,
+  height : Int32,
+  commands : Array[@core.DrawCommand],
+  clear : @core.Color,
+  scale_factor : Double,
+) -> Result[Bytes, SunGlesProofError] {
+  guard gles_commands_supported(commands) else {
+    return Err(SunGlesProofUnsupportedCommands)
+  }
+  let geometry = @metal.sun_visual_wire_geometry(
+    commands~,
+    width=width.to_double(),
+    height=height.to_double(),
+    scale_factor~,
+  )
+  gles_draw_geometry_with_context(
+    context,
+    width,
+    height,
+    geometry,
+    clear,
+    scale_factor,
+    Bytes::make(0, 0),
+    0,
+    0,
+  )
 }
 
 ///|
@@ -285,6 +323,68 @@ pub fn gles_proof_pixels(
   }
   let result = gles_draw_with_context(
     context, width, height, commands, clear, scale_factor,
+  )
+  gles_context_release_raw(context)
+  result
+}
+
+///|
+/// Render the shared offscreen proof geometry with a backend-native RGBA8
+/// texture upload. The visual commands are gate-checked; the proof-only image
+/// and composite items use pipelines 2 and 3 over the same clear target.
+pub fn gles_texture_proof_pixels(
+  width~ : Int32,
+  height~ : Int32,
+  commands~ : Array[@core.DrawCommand],
+  clear~ : @core.Color,
+  texture~ : Bytes,
+  texture_width~ : Int32,
+  texture_height~ : Int32,
+  scale_factor~ : Double = 1.0,
+  image_x~ : Double = 8.0,
+  image_y~ : Double = 8.0,
+  image_width~ : Double = 8.0,
+  image_height~ : Double = 8.0,
+  composite_x~ : Double = 20.0,
+  composite_y~ : Double = 8.0,
+  composite_width~ : Double = 8.0,
+  composite_height~ : Double = 8.0,
+  composite_opacity~ : Double = 0.5,
+) -> Result[Bytes, SunGlesProofError] {
+  guard gles_commands_supported(commands) else {
+    return Err(SunGlesProofUnsupportedCommands)
+  }
+  guard texture_width > 0 &&
+    texture_height > 0 &&
+    texture.length() >= texture_width * texture_height * 4 else {
+    return Err(SunGlesProofInvalidSize)
+  }
+  let probe = gles_probe()
+  if probe.status != SunGlesReady {
+    return Err(SunGlesProofNotReady(probe.status))
+  }
+  let context = gles_context_create_raw()
+  if context == 0UL {
+    return Err(SunGlesProofNotReady(SunGlesInitFailed))
+  }
+  let geometry = @metal.sun_proof_wire_geometry(
+    commands~,
+    width=width.to_double(),
+    height=height.to_double(),
+    scale_factor~,
+    image_x~,
+    image_y~,
+    image_width~,
+    image_height~,
+    composite_x~,
+    composite_y~,
+    composite_width~,
+    composite_height~,
+    composite_opacity~,
+  )
+  let result = gles_draw_geometry_with_context(
+    context, width, height, geometry, clear, scale_factor, texture, texture_width,
+    texture_height,
   )
   gles_context_release_raw(context)
   result

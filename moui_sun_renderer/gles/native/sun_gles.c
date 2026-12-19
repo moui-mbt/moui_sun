@@ -73,6 +73,14 @@
 #define SUN_GL_VENDOR 0x1F00
 #define SUN_GL_RENDERER 0x1F01
 #define SUN_GL_VERSION 0x1F02
+#define SUN_GL_TEXTURE_2D 0x0DE1
+#define SUN_GL_TEXTURE0 0x84C0
+#define SUN_GL_TEXTURE_MAG_FILTER 0x2800
+#define SUN_GL_TEXTURE_MIN_FILTER 0x2801
+#define SUN_GL_TEXTURE_WRAP_S 0x2802
+#define SUN_GL_TEXTURE_WRAP_T 0x2803
+#define SUN_GL_NEAREST 0x2600
+#define SUN_GL_CLAMP_TO_EDGE 0x812F
 
 #if defined(__ANDROID__)
 typedef EGLDisplay SunEglDisplay;
@@ -175,6 +183,7 @@ typedef void (*SunPfnGlUseProgram)(SunGlUint);
 typedef SunGlInt (*SunPfnGlGetUniformLocation)(SunGlUint, const SunGlChar *);
 typedef void (*SunPfnGlUniform4f)(SunGlInt, SunGlFloat, SunGlFloat,
                                   SunGlFloat, SunGlFloat);
+typedef void (*SunPfnGlUniform1i)(SunGlInt, SunGlInt);
 typedef void (*SunPfnGlGenBuffers)(SunGlSizei, SunGlUint *);
 typedef void (*SunPfnGlBindBuffer)(SunGlEnum, SunGlUint);
 typedef void (*SunPfnGlBufferData)(SunGlEnum, SunGlSizeiptr, const void *,
@@ -191,6 +200,14 @@ typedef void (*SunPfnGlReadPixels)(SunGlInt, SunGlInt, SunGlSizei, SunGlSizei,
                                    SunGlEnum, SunGlEnum, void *);
 typedef SunGlEnum (*SunPfnGlGetError)(void);
 typedef const SunGlUByte *(*SunPfnGlGetString)(SunGlEnum);
+typedef void (*SunPfnGlGenTextures)(SunGlSizei, SunGlUint *);
+typedef void (*SunPfnGlBindTexture)(SunGlEnum, SunGlUint);
+typedef void (*SunPfnGlTexImage2D)(SunGlEnum, SunGlInt, SunGlInt, SunGlSizei,
+                                   SunGlSizei, SunGlInt, SunGlEnum, SunGlEnum,
+                                   const void *);
+typedef void (*SunPfnGlTexParameteri)(SunGlEnum, SunGlEnum, SunGlInt);
+typedef void (*SunPfnGlActiveTexture)(SunGlEnum);
+typedef void (*SunPfnGlDeleteTextures)(SunGlSizei, const SunGlUint *);
 
 typedef struct {
   SunPfnEglGetDisplay get_display;
@@ -232,6 +249,7 @@ typedef struct {
   SunPfnGlUseProgram use_program;
   SunPfnGlGetUniformLocation get_uniform_location;
   SunPfnGlUniform4f uniform4f;
+  SunPfnGlUniform1i uniform1i;
   SunPfnGlGenBuffers gen_buffers;
   SunPfnGlBindBuffer bind_buffer;
   SunPfnGlBufferData buffer_data;
@@ -244,6 +262,12 @@ typedef struct {
   SunPfnGlReadPixels read_pixels;
   SunPfnGlGetError get_gl_error;
   SunPfnGlGetString get_string;
+  SunPfnGlGenTextures gen_textures;
+  SunPfnGlBindTexture bind_texture;
+  SunPfnGlTexImage2D tex_image_2d;
+  SunPfnGlTexParameteri tex_parameter_i;
+  SunPfnGlActiveTexture active_texture;
+  SunPfnGlDeleteTextures delete_textures;
 } SunGlesApi;
 
 typedef struct {
@@ -258,6 +282,13 @@ typedef struct {
   SunGlInt uniform_pass;
   SunGlInt uniform_box;
   SunGlInt uniform_edge;
+  SunGlUint program_image;
+  SunGlInt image_uniform_pass;
+  SunGlInt image_uniform_sampler;
+  SunGlUint program_composite;
+  SunGlInt composite_uniform_pass;
+  SunGlInt composite_uniform_sampler;
+  SunGlInt composite_uniform_layer;
   char info[SUN_GLES_INFO_BYTES];
   uint32_t info_len;
 } SunGlesContext;
@@ -393,6 +424,36 @@ static const char *const sun_gles_fragment_source =
   "  gl_FragColor = vec4(color.rgb * a, a);\n"
   "}\n";
 
+static const char *const sun_gles_image_fragment_source =
+  "#ifdef GL_FRAGMENT_PRECISION_HIGH\n"
+  "precision highp float;\n"
+  "#else\n"
+  "precision mediump float;\n"
+  "#endif\n"
+  "uniform sampler2D u_image;\n"
+  "varying vec2 v_uv;\n"
+  "varying vec4 v_color0;\n"
+  "void main() {\n"
+  "  gl_FragColor = texture2D(u_image, v_uv) * v_color0.a;\n"
+  "}\n";
+
+static const char *const sun_gles_composite_fragment_source =
+  "#ifdef GL_FRAGMENT_PRECISION_HIGH\n"
+  "precision highp float;\n"
+  "#else\n"
+  "precision mediump float;\n"
+  "#endif\n"
+  "uniform sampler2D u_image;\n"
+  "uniform vec4 u_layer;\n"
+  "varying vec2 v_uv;\n"
+  "void main() {\n"
+  "  vec4 sample_color = texture2D(u_image, v_uv);\n"
+  "  float alpha = sample_color.a;\n"
+  "  vec3 straight = alpha > 0.0001 ? sample_color.rgb / alpha : vec3(0.0);\n"
+  "  float factor = clamp(u_layer.x, 0.0, 1.0);\n"
+  "  gl_FragColor = vec4(straight.rgb * alpha * factor, alpha * factor);\n"
+  "}\n";
+
 static void sun_gles_copy_info(SunGlesContext *context, const char *text) {
   if (context == NULL) {
     return;
@@ -465,6 +526,7 @@ static int sun_gles_load_api(SunGlesContext *context) {
   api->use_program = glUseProgram;
   api->get_uniform_location = glGetUniformLocation;
   api->uniform4f = glUniform4f;
+  api->uniform1i = glUniform1i;
   api->gen_buffers = glGenBuffers;
   api->bind_buffer = glBindBuffer;
   api->buffer_data = glBufferData;
@@ -477,6 +539,12 @@ static int sun_gles_load_api(SunGlesContext *context) {
   api->read_pixels = glReadPixels;
   api->get_gl_error = glGetError;
   api->get_string = glGetString;
+  api->gen_textures = glGenTextures;
+  api->bind_texture = glBindTexture;
+  api->tex_image_2d = glTexImage2D;
+  api->tex_parameter_i = glTexParameteri;
+  api->active_texture = glActiveTexture;
+  api->delete_textures = glDeleteTextures;
   return 1;
 }
 #else
@@ -560,6 +628,7 @@ static int sun_gles_load_api(SunGlesContext *context) {
   SUN_GLES_LOAD_GL(use_program, "glUseProgram");
   SUN_GLES_LOAD_GL(get_uniform_location, "glGetUniformLocation");
   SUN_GLES_LOAD_GL(uniform4f, "glUniform4f");
+  SUN_GLES_LOAD_GL(uniform1i, "glUniform1i");
   SUN_GLES_LOAD_GL(gen_buffers, "glGenBuffers");
   SUN_GLES_LOAD_GL(bind_buffer, "glBindBuffer");
   SUN_GLES_LOAD_GL(buffer_data, "glBufferData");
@@ -572,6 +641,12 @@ static int sun_gles_load_api(SunGlesContext *context) {
   SUN_GLES_LOAD_GL(read_pixels, "glReadPixels");
   SUN_GLES_LOAD_GL(get_gl_error, "glGetError");
   SUN_GLES_LOAD_GL(get_string, "glGetString");
+  SUN_GLES_LOAD_GL(gen_textures, "glGenTextures");
+  SUN_GLES_LOAD_GL(bind_texture, "glBindTexture");
+  SUN_GLES_LOAD_GL(tex_image_2d, "glTexImage2D");
+  SUN_GLES_LOAD_GL(tex_parameter_i, "glTexParameteri");
+  SUN_GLES_LOAD_GL(active_texture, "glActiveTexture");
+  SUN_GLES_LOAD_GL(delete_textures, "glDeleteTextures");
   // EGL 1.5 exposes eglGetPlatformDisplay directly; older loaders expose the
   // EXT entry point through eglGetProcAddress. Mesa's surfaceless platform is
   // reachable through either, and is what lets a headless Linux host use
@@ -705,19 +780,24 @@ static void sun_gles_shader_log(SunGlesContext *context, SunGlUint shader) {
                                              : log);
 }
 
-static int sun_gles_build_program(SunGlesContext *context) {
+static int sun_gles_link_program(
+  SunGlesContext *context,
+  const char *fragment_source,
+  SunGlUint *out_program,
+  const char *failure_label) {
+  *out_program = 0;
   SunGlUint vertex = context->api.create_shader(SUN_GL_VERTEX_SHADER);
   SunGlUint fragment = context->api.create_shader(SUN_GL_FRAGMENT_SHADER);
   if (vertex == 0 || fragment == 0) {
-    sun_gles_copy_info(context, "GLES shader creation failed");
+    sun_gles_copy_info(context, failure_label);
     if (vertex != 0) context->api.delete_shader(vertex);
     if (fragment != 0) context->api.delete_shader(fragment);
     return 0;
   }
   const SunGlChar *vertex_source = sun_gles_vertex_source;
-  const SunGlChar *fragment_source = sun_gles_fragment_source;
+  const SunGlChar *fragment_text = fragment_source;
   context->api.shader_source(vertex, 1, &vertex_source, NULL);
-  context->api.shader_source(fragment, 1, &fragment_source, NULL);
+  context->api.shader_source(fragment, 1, &fragment_text, NULL);
   context->api.compile_shader(vertex);
   context->api.compile_shader(fragment);
   SunGlInt compiled = 0;
@@ -738,7 +818,7 @@ static int sun_gles_build_program(SunGlesContext *context) {
   }
   SunGlUint program = context->api.create_program();
   if (program == 0) {
-    sun_gles_copy_info(context, "GLES program creation failed");
+    sun_gles_copy_info(context, failure_label);
     context->api.delete_shader(vertex);
     context->api.delete_shader(fragment);
     return 0;
@@ -763,7 +843,7 @@ static int sun_gles_build_program(SunGlesContext *context) {
     context->api.get_program_info_log(program,
                                       (SunGlSizei) (sizeof(log) - 1),
                                       &length, log);
-    sun_gles_copy_info(context, log[0] == '\0' ? "GLES program link failed"
+    sun_gles_copy_info(context, log[0] == '\0' ? failure_label
                                                : log);
     context->api.delete_program(program);
     context->api.delete_shader(vertex);
@@ -772,7 +852,16 @@ static int sun_gles_build_program(SunGlesContext *context) {
   }
   context->api.delete_shader(vertex);
   context->api.delete_shader(fragment);
-  context->program = program;
+  *out_program = program;
+  return 1;
+}
+
+static int sun_gles_build_program(SunGlesContext *context) {
+  SunGlUint program = 0;
+  if (!sun_gles_link_program(context, sun_gles_fragment_source, &program,
+                             "GLES visual program link failed")) {
+    return 0;
+  }
   context->uniform_pass =
     context->api.get_uniform_location(program, "u_pass");
   context->uniform_box = context->api.get_uniform_location(program, "u_box");
@@ -783,6 +872,56 @@ static int sun_gles_build_program(SunGlesContext *context) {
     sun_gles_copy_info(context, "GLES program is missing required visual uniforms");
     context->api.delete_program(program);
     context->program = 0;
+    return 0;
+  }
+  context->program = program;
+  return 1;
+}
+
+static int sun_gles_build_texture_programs(SunGlesContext *context) {
+  SunGlUint image_program = 0;
+  if (!sun_gles_link_program(context, sun_gles_image_fragment_source,
+                             &image_program,
+                             "GLES image program link failed")) {
+    return 0;
+  }
+  context->program_image = image_program;
+  context->image_uniform_pass =
+    context->api.get_uniform_location(image_program, "u_pass");
+  context->image_uniform_sampler =
+    context->api.get_uniform_location(image_program, "u_image");
+  if (context->image_uniform_pass < 0 ||
+      context->image_uniform_sampler < 0) {
+    sun_gles_copy_info(context,
+                       "GLES image program is missing required uniforms");
+    context->api.delete_program(image_program);
+    context->program_image = 0;
+    return 0;
+  }
+  SunGlUint composite_program = 0;
+  if (!sun_gles_link_program(context, sun_gles_composite_fragment_source,
+                             &composite_program,
+                             "GLES composite program link failed")) {
+    context->api.delete_program(image_program);
+    context->program_image = 0;
+    return 0;
+  }
+  context->program_composite = composite_program;
+  context->composite_uniform_pass =
+    context->api.get_uniform_location(composite_program, "u_pass");
+  context->composite_uniform_sampler =
+    context->api.get_uniform_location(composite_program, "u_image");
+  context->composite_uniform_layer =
+    context->api.get_uniform_location(composite_program, "u_layer");
+  if (context->composite_uniform_pass < 0 ||
+      context->composite_uniform_sampler < 0 ||
+      context->composite_uniform_layer < 0) {
+    sun_gles_copy_info(context,
+                       "GLES composite program is missing required uniforms");
+    context->api.delete_program(composite_program);
+    context->api.delete_program(image_program);
+    context->program_composite = 0;
+    context->program_image = 0;
     return 0;
   }
   return 1;
@@ -874,6 +1013,11 @@ static int sun_gles_create_context(SunGlesContext **out, int *status) {
     *out = context;
     return 0;
   }
+  if (!sun_gles_build_texture_programs(context)) {
+    *status = SUN_GLES_INIT_FAILED;
+    *out = context;
+    return 0;
+  }
   *status = SUN_GLES_OK;
   *out = context;
   return 1;
@@ -887,6 +1031,14 @@ static void sun_gles_destroy_context(SunGlesContext *context) {
     if (context->program != 0 && context->context != NULL &&
         context->api.delete_program != NULL) {
       context->api.delete_program(context->program);
+    }
+    if (context->program_image != 0 && context->context != NULL &&
+        context->api.delete_program != NULL) {
+      context->api.delete_program(context->program_image);
+    }
+    if (context->program_composite != 0 && context->context != NULL &&
+        context->api.delete_program != NULL) {
+      context->api.delete_program(context->program_composite);
     }
     if (context->context != NULL && context->api.make_current != NULL) {
       context->api.make_current(context->display, NULL, NULL, NULL);
@@ -966,7 +1118,8 @@ int32_t moui_gles_draw_proof(
   double blue, double alpha, moonbit_bytes_t vertices, int32_t vertex_bytes,
   moonbit_bytes_t items, int32_t item_bytes, moonbit_bytes_t shapes,
   int32_t shape_bytes, moonbit_bytes_t layers, int32_t layer_bytes,
-  moonbit_bytes_t output, int32_t output_bytes) {
+  moonbit_bytes_t texture, int32_t texture_bytes, int32_t texture_width,
+  int32_t texture_height, moonbit_bytes_t output, int32_t output_bytes) {
   (void) layers;
   (void) layer_bytes;
   SunGlesContext *context = (SunGlesContext *) (uintptr_t) handle;
@@ -983,7 +1136,8 @@ int32_t moui_gles_draw_proof(
       vertex_bytes % SUN_GLES_VERTEX_BYTES != 0 ||
       item_bytes % SUN_GLES_ITEM_BYTES != 0 ||
       (vertices == NULL && vertex_bytes != 0) ||
-      (items == NULL && item_bytes != 0) || shapes == NULL) {
+      (items == NULL && item_bytes != 0) || shapes == NULL ||
+      (texture == NULL && texture_bytes != 0)) {
     return 0;
   }
   int32_t vertex_count = vertex_bytes / SUN_GLES_VERTEX_BYTES;
@@ -992,16 +1146,32 @@ int32_t moui_gles_draw_proof(
       (uint64_t) item_count * (uint64_t) SUN_GLES_SHAPE_BYTES) {
     return 0;
   }
+  int needs_texture = 0;
   for (int32_t index = 0; index < item_count; index++) {
     const uint8_t *item = items + (size_t) index * SUN_GLES_ITEM_BYTES;
     int32_t pipeline = sun_gles_read_i32_signed(item, 24);
     int32_t owner = sun_gles_read_i32_signed(item, 32);
-    if (pipeline != 0 || (owner != -1 && owner != 0)) {
+    if ((pipeline != 0 && pipeline != 2 && pipeline != 3) ||
+        (owner != -1 && owner != 0)) {
       return 0;
+    }
+    if (pipeline != 0) {
+      needs_texture = 1;
     }
     int32_t first = sun_gles_read_i32_signed(item, 0);
     int32_t count = sun_gles_read_i32_signed(item, 4);
     if (first < 0 || count <= 0 || first + count > vertex_count) {
+      return 0;
+    }
+  }
+  if (needs_texture) {
+    if (texture_width <= 0 || texture_height <= 0 || texture_bytes < 0 ||
+        texture == NULL) {
+      return 0;
+    }
+    uint64_t required_texture =
+      (uint64_t) texture_width * (uint64_t) texture_height * 4u;
+    if (required_texture > (uint64_t) texture_bytes) {
       return 0;
     }
   }
@@ -1022,8 +1192,29 @@ int32_t moui_gles_draw_proof(
   context->api.clear_color((SunGlFloat) red, (SunGlFloat) green,
                            (SunGlFloat) blue, (SunGlFloat) alpha);
   context->api.clear(SUN_GL_COLOR_BUFFER_BIT);
+  SunGlUint texture_id = 0;
+  if (needs_texture) {
+    context->api.gen_textures(1, &texture_id);
+    if (texture_id == 0) {
+      context->api.make_current(context->display, NULL, NULL, NULL);
+      context->api.destroy_surface(context->display, surface);
+      return 0;
+    }
+    context->api.active_texture(SUN_GL_TEXTURE0);
+    context->api.bind_texture(SUN_GL_TEXTURE_2D, texture_id);
+    context->api.tex_image_2d(
+      SUN_GL_TEXTURE_2D, 0, SUN_GL_RGBA, texture_width, texture_height, 0,
+      SUN_GL_RGBA, SUN_GL_UNSIGNED_BYTE, (const void *) texture);
+    context->api.tex_parameter_i(SUN_GL_TEXTURE_2D,
+                                 SUN_GL_TEXTURE_MIN_FILTER, SUN_GL_NEAREST);
+    context->api.tex_parameter_i(SUN_GL_TEXTURE_2D,
+                                 SUN_GL_TEXTURE_MAG_FILTER, SUN_GL_NEAREST);
+    context->api.tex_parameter_i(SUN_GL_TEXTURE_2D,
+                                 SUN_GL_TEXTURE_WRAP_S, SUN_GL_CLAMP_TO_EDGE);
+    context->api.tex_parameter_i(SUN_GL_TEXTURE_2D,
+                                 SUN_GL_TEXTURE_WRAP_T, SUN_GL_CLAMP_TO_EDGE);
+  }
   if (item_count > 0 && vertex_bytes > 0) {
-    context->api.use_program(context->program);
     SunGlUint vertex_buffer = 0;
     context->api.gen_buffers(1, &vertex_buffer);
     context->api.bind_buffer(SUN_GL_ARRAY_BUFFER, vertex_buffer);
@@ -1055,8 +1246,10 @@ int32_t moui_gles_draw_proof(
     context->api.enable_vertex_attrib_array(7);
     context->api.vertex_attrib_pointer(7, 1, SUN_GL_FLOAT, 0, stride,
                                        (const void *) (uintptr_t) 72);
+    SunGlUint active_program = 0;
     for (int32_t index = 0; index < item_count; index++) {
       const uint8_t *item = items + (size_t) index * SUN_GLES_ITEM_BYTES;
+      int32_t pipeline = sun_gles_read_i32_signed(item, 24);
       int32_t x = sun_gles_read_i32_signed(item, 8);
       int32_t y = sun_gles_read_i32_signed(item, 12);
       int32_t item_width = sun_gles_read_i32_signed(item, 16);
@@ -1088,12 +1281,40 @@ int32_t moui_gles_draw_proof(
       float blur_radius = sun_gles_read_f32(shape, 20);
       float effect_kind = sun_gles_read_f32(shape, 24);
       float effect_amount = sun_gles_read_f32(shape, 28);
-      context->api.uniform4f(context->uniform_pass, 1.0f, -1.0f, 0.0f,
-                             0.0f);
-      context->api.uniform4f(context->uniform_box, box_width, box_height,
-                             box_radius, box_mode);
-      context->api.uniform4f(context->uniform_edge, stroke_width, blur_radius,
-                             effect_kind, effect_amount);
+      if (pipeline == 2) {
+        if (active_program != context->program_image) {
+          context->api.use_program(context->program_image);
+          active_program = context->program_image;
+        }
+        context->api.uniform4f(context->image_uniform_pass, 1.0f, -1.0f,
+                               0.0f, 0.0f);
+        context->api.uniform1i(context->image_uniform_sampler, 0);
+      } else if (pipeline == 3) {
+        if (active_program != context->program_composite) {
+          context->api.use_program(context->program_composite);
+          active_program = context->program_composite;
+        }
+        context->api.uniform4f(context->composite_uniform_pass, 1.0f, -1.0f,
+                               0.0f, 0.0f);
+        context->api.uniform1i(context->composite_uniform_sampler, 0);
+        context->api.uniform4f(
+          context->composite_uniform_layer,
+          sun_gles_read_f32(shape, 32),
+          sun_gles_read_f32(shape, 36),
+          sun_gles_read_f32(shape, 40),
+          sun_gles_read_f32(shape, 44));
+      } else {
+        if (active_program != context->program) {
+          context->api.use_program(context->program);
+          active_program = context->program;
+        }
+        context->api.uniform4f(context->uniform_pass, 1.0f, -1.0f, 0.0f,
+                               0.0f);
+        context->api.uniform4f(context->uniform_box, box_width, box_height,
+                               box_radius, box_mode);
+        context->api.uniform4f(context->uniform_edge, stroke_width,
+                               blur_radius, effect_kind, effect_amount);
+      }
       context->api.scissor(x, y, item_width, item_height);
       context->api.enable(SUN_GL_SCISSOR_TEST);
       int32_t first = sun_gles_read_i32_signed(item, 0);
@@ -1114,6 +1335,9 @@ int32_t moui_gles_draw_proof(
   context->api.finish();
   SunGlEnum gl_error = context->api.get_gl_error();
   if (gl_error != SUN_GL_NO_ERROR) {
+    if (texture_id != 0) {
+      context->api.delete_textures(1, &texture_id);
+    }
     context->api.make_current(context->display, NULL, NULL, NULL);
     context->api.destroy_surface(context->display, surface);
     return 0;
@@ -1121,6 +1345,9 @@ int32_t moui_gles_draw_proof(
   context->api.read_pixels(0, 0, width, height, SUN_GL_RGBA,
                            SUN_GL_UNSIGNED_BYTE, output);
   gl_error = context->api.get_gl_error();
+  if (texture_id != 0) {
+    context->api.delete_textures(1, &texture_id);
+  }
   context->api.make_current(context->display, NULL, NULL, NULL);
   context->api.destroy_surface(context->display, surface);
   if (gl_error != SUN_GL_NO_ERROR) {
