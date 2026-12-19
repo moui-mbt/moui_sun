@@ -1,9 +1,11 @@
 # Backlog: Linux and Windows GPU backends
 
 Status: partially implemented. The backend-selection axis, the internal D3D12
-and GLES backends, and offscreen visual proofs for Vulkan, GLES, and D3D12 are
-checked in. Native swapchain presentation and the Vulkan/GLES/D3D12
-texture/composite passes remain.
+and GLES backends, offscreen visual proofs for Vulkan, GLES, and D3D12, and a
+shared backend-neutral proof contract covering strokes, rectangular clip,
+affine transform, nested opacity, and proof-only RGBA8 texture upload/composite
+are checked in. Native swapchain presentation, public image/atlas paths,
+rounded/path clips, and the remaining GPU command families remain open.
 
 Sun keeps the existing CPU/softbuffer path on Linux and Windows. Production
 presentation comes from the MoUI host's `HostSurface.cpu_present` /
@@ -59,28 +61,50 @@ hardware and the existing MoUI native-surface capability.
   offscreen RGBA8 PBuffer framebuffer read back through `glReadPixels`. Linux
   resolves `libEGL` and `libGLESv2` with `dlopen`/`dlsym`; Android links the
   NDK system libraries; macOS and Windows link a portable typed-failure shim.
+- `moui_sun_renderer/gpu_proof_contract` is native-only and defines the shared
+  command fixtures and representative pixel probes consumed by Vulkan, GLES,
+  and D3D12 proof entry points. It defines 15 visual command fixtures
+  (`fill_rect`, `fill_rounded_rect`, solid/linear/radial rounded fill brushes,
+  `stroke_rect`, `stroke_rounded_rect`, solid/linear/radial rounded brush
+  strokes, `rect_clip`, `clip_under_transform`, `affine_transform`,
+  `opacity_nested`, and `nested_opacity_transform`) plus
+  `texture_composite`. The texture fixture uploads a deterministic 4x4 RGBA8
+  quadrant pattern, composites it at 0.5 opacity over the offscreen target, and
+  exercises a rectangular-clipped draw.
 - The GLES proof uses the shared 76-byte visual wire geometry and renders a
   deterministic 64x32 clear, rect, rounded rect, two-stop linear gradient, and
-  two-stop radial gradient scene. It checks representative pixels, renders
-  twice, and requires byte-identical pixels and FNV-1a64 checksums when GLES is
+  two-stop radial gradient scene, followed by the shared feature/texture
+  fixtures. It checks representative pixels, renders twice, and requires
+  byte-identical pixels and repeat-identical FNV-1a64 checksums when GLES is
   available.
 - The D3D12 proof uses the same shared 76-byte visual wire geometry and renders
   a deterministic 32x32 clear, rect, rounded rect, two-stop linear gradient,
-  and two-stop radial gradient scene. It checks representative pixels, renders
-  twice, and requires byte-identical pixels and FNV-1a64 checksums when D3D12
-  is available.
+  and two-stop radial gradient scene. Its shared feature pass gate-audits all 16
+  backend-neutral fixtures: the five stroke fixtures report
+  `gate-rejected-cpu-fallback`, while the five fill fixtures, rectangular
+  clip/transform/opacity fixtures, and proof-only texture path render and
+  repeat-check when the Windows runtime device is ready. Observed Windows
+  runtime checksums for those 11 accepted shared feature/texture scenes remain
+  pending; local Linux runs compile the portable shim and report an explicit
+  loader-missing `SKIP:`.
 - D3D12 gates frames carrying platform views or overlays and rejects
   unsupported commands. The accepted subset is clear, axis-aligned rect,
   rounded rect, two-stop gradient brush fills, and the rectangular
-  clip/transform/opacity scope stack; strokes and the remaining commands route
-  to the one-shot CPU companion. The capability catalog keeps only Rect,
-  RoundedRect, and Gradient supported, Clip/Transform/Opacity partial, and the
-  rest gap.
+  clip/transform/opacity scope stack; brush fills accept only solid or
+  two-stop linear/radial payloads, and strokes, `StopsGradient` multi-stop/conic
+  brushes, and the remaining commands route to the one-shot CPU companion.
+  Public `DrawImage` is rejected; RGBA8
+  upload/composite exists only in the internal proof path. The capability
+  catalog keeps only Rect, RoundedRect, and Gradient supported,
+  Clip/Transform/Opacity partial, Image and the rest gap.
 - GLES gates unsupported commands and frames carrying platform views or an
-  overlay. Text, images, paths, shadows, layers, filters, shader effects,
+  overlay. Public `DrawImage`, text, paths, shadows, layers, filters, shader effects,
   rounded/path clips, platform-view pixels, and overlays take the one-shot CPU
-  fallback. Strokes, rectangular clip/transform/opacity are accepted by the
-  gate but still lack dedicated GLES pixel evidence.
+  fallback. Solid and two-stop linear/radial brush payloads, strokes,
+  rectangular clip/transform/opacity are accepted only with their shared
+  offscreen pixel fixtures; `StopsGradient` multi-stop/conic brushes are
+  rejected by the gate. RGBA8 upload/composite remains proof-only and does not
+  implement public image decoding or an atlas/cache lifecycle.
 - A probe failure maps to CPU. A successful Vulkan bind pairs the internal GPU
   backend with the pre-bound CPU backend; unsupported commands or a failed
   present activate that CPU fallback once and never retry Vulkan per frame.
@@ -94,26 +118,38 @@ hardware and the existing MoUI native-surface capability.
 - Linux CI runs the GLES package, the smoke source, and exactly one proof step
   through `scripts/run-gles-smoke.mjs`. The wrapper writes
   `artifacts/gles-smoke/report.json`, requires repeat pixel/checksum equality
-  when GLES is available, records the driver/renderer string and
+  per legacy and shared feature when GLES is available, records the
+  driver/renderer string, per-feature status and checksums, and
   `offscreen-gles-not-physical-desktop-L3` boundary, and prints an explicit
   `SKIP:` when no EGL display/context exists. Mesa llvmpipe offscreen proof is
   legitimate runtime evidence but is not physical-desktop L3 evidence.
+- On this Linux host, local llvmpipe Vulkan and GLES runs observed
+  `llvmpipe (LLVM 20.1.2, 256 bits)` with legacy checksums
+  `6107042109939097997` (Vulkan, 460 non-clear pixels) and
+  `13094778244054615789` (GLES, 860 non-clear pixels). All 16 shared feature
+  checksums (15 visual command fixtures plus `texture_composite`) were
+  repeat-identical across both backends and are recorded in
+  `tests/parity/matrix.json`; neither boundary is physical-desktop L3.
 - The Vulkan command gate accepts clear, rect/stroke, rounded rect/stroke, and
-  two-stop linear/radial brush commands. The deterministic proof verifies
-  clear, rect, rounded rect, and gradient pixels; strokes, clip, transform, and
-  opacity still need dedicated pixel evidence. Text, images, paths, shadows,
-  layers, filters, shader effects, rounded/path clips, platform-view pixels,
-  and overlays remain CPU-only.
+  solid and two-stop linear/radial brush commands; `StopsGradient` multi-stop
+  and conic payloads are rejected to CPU once. The deterministic proof verifies
+  clear, rect, rounded rect, and linear-gradient pixels, while the shared
+  fixtures prove strokes, nested rectangular clips, clip under transform,
+  affine transform, nested opacity, nested opacity under transform, and the
+  proof-only RGBA8 texture/composite path. Public `DrawImage`, text, paths,
+  shadows, layers, filters, shader effects, rounded/path clips, platform-view
+  pixels, and overlays remain CPU-only.
 - Windows CI compiles and tests the native Vulkan package through the same
   loader path, but no Windows physical-device proof has been recorded yet.
 - Windows CI compiles and tests the native D3D12 package and runs exactly one
   D3D12 proof step through `scripts/run-d3d12-smoke.mjs`, uploading
   `artifacts/d3d12-smoke/`. The wrapper requires two byte-identical renders and
-  equal FNV-1a64 checksums when available, records `adapter: "warp"` only for
-  an observed WARP adapter with boundary
+  equal FNV-1a64 checksums plus per-feature statuses when available, records
+  `adapter: "warp"` only for an observed WARP adapter with boundary
   `offscreen-warp-not-physical-desktop-L3`, and prints an explicit `SKIP:` when
   no system loader/compiler/adapter exists. Linux compiles the same package and
-  smoke through the portable shim and reports a loader-missing `SKIP:`.
+  smoke through the portable shim and reports a loader-missing `SKIP:` with its
+  observed stage diagnostic.
 - Windows CI run `50485046515` (job `155775242152` at commit `3e308bf`)
   observed a passing D3D12 WARP proof on `Microsoft Basic Render Driver`
   (vendor `0x1414`, device `0x008c`), feature level `11.0`, for the 32x32
@@ -121,7 +157,9 @@ hardware and the existing MoUI native-surface capability.
   repeat renders byte-identical at FNV-1a64 checksum `17774717492367158877`.
   This is offscreen runtime evidence under boundary
   `offscreen-warp-not-physical-desktop-L3`, not physical-desktop L3 or
-  native-window presentation; unavailable hosts remain explicit `SKIP`.
+  native-window presentation, and does not cover the 11 accepted shared
+  feature/texture scenes; unavailable hosts remain explicit
+  `SKIP` with observed stage diagnostics.
 - Android CI compiles and links `sun_gles.c` with NDK clang for `arm64-v8a` and
   `x86_64` against system `libEGL`/`libGLESv2`, records per-ABI compile/link
   evidence in `artifacts/android/build.json`, and runs the GLES host-simulated
@@ -149,26 +187,34 @@ hardware and the existing MoUI native-surface capability.
   hardware.
 
 The implementation, selection, fallback, provider-boundary, and offscreen smoke
-criteria, including GLES/Android compile/link evidence and D3D12 Windows
-evidence, are represented by the checked-in tests. Golden/parity comparison
-against CPU, performance parity, a physical GPU budget, physical Windows GPU
-evidence beyond an offscreen WARP/CI run, Android runtime evidence, and
+criteria, including shared backend-neutral fixture/texture proof, GLES/Android
+compile/link evidence, and legacy D3D12 Windows evidence, are represented by
+the checked-in tests. Observed Windows runtime checksums for all 11 accepted
+shared D3D12 feature/texture scenes, golden/parity comparison against
+CPU, performance parity, a physical GPU budget, physical Windows GPU evidence
+beyond an offscreen WARP/CI run, Android runtime evidence, and
 swapchain/native-window presentation are still open.
 
 ## Explicit non-goals
 
-- No D3D12 swapchain, native-window presentation, texture/atlas, image decoder,
-  text atlas, path rasterizer, shadow blur, filter, layer compositor, or
-  platform-view/overlay pass in this item. Those commands route to CPU once;
-  the proven pixels are limited to the offscreen clear/rect/rounded/two-stop
-  gradient subset, and WARP offscreen rendering is not physical-desktop L3.
-- No Vulkan swapchain, native-window presentation, texture atlas, image decoder,
-  or text atlas pass in this item. Those commands route to CPU once.
-- No GLES swapchain/native-window presentation, texture/atlas pass, text atlas,
-  image decoder, path rasterizer, shadow blur, filter, layer compositor, or
-  platform-view/overlay pass in this item. Those commands route to CPU once; the
-  proven pixels are limited to the offscreen rect/rounded/two-stop-gradient
-  subset.
+- No D3D12 swapchain, native-window presentation, public image/atlas path, image
+  decoder, text atlas, path rasterizer, shadow blur, filter, layer compositor,
+  or platform-view/overlay pass in this item. The internal proof-only RGBA8
+  upload/composite path is not public image support or a transformed texture
+  contract. Public image and the remaining commands route to CPU once; the
+  proven pixels are limited to the offscreen legacy visual subset plus the
+  shared gate-audited fixtures, and WARP offscreen rendering is not
+  physical-desktop L3.
+- No Vulkan swapchain, native-window presentation, public image decoder or
+  atlas/cache lifecycle, rounded/path clips, or text atlas pass in this item.
+  The shared RGBA8 upload/composite proof is internal-only. Those public
+  commands route to CPU once.
+- No GLES swapchain/native-window presentation, public image decoder or
+  atlas/cache lifecycle, rounded/path clips, text atlas, path rasterizer,
+  shadow blur, filter, layer compositor, or platform-view/overlay pass in this
+  item. The proof-only RGBA8 upload/composite path is not public image support;
+  remaining public commands route to CPU once, and proven pixels are limited to
+  the offscreen legacy visual subset plus the shared fixtures.
 - No physical-desktop L3 proof from llvmpipe offscreen rendering and no physical
   Android device proof from NDK compile/link or host simulation.
 - No new public MoUI provider.

@@ -525,8 +525,8 @@
         },
         "rendererPolicy": {
           "status": "verified",
-          "observedAt": "2026-12-19",
-          "note": "The checked-in backend contract selects sun_metal only on macOS with a compatible surface and passing probe, otherwise sun_cpu; Linux and Windows use sun_cpu.",
+          "observedAt": "2026-12-20",
+          "note": "The checked-in backend contract keeps one sun-raster provider and selects compatible macOS Metal, internal Vulkan/GLES on Linux, internal D3D12 > Vulkan > GLES on Windows, and CPU fallback. Shared offscreen Vulkan/GLES/D3D12 proof fixtures now cover five fills, solid/two-stop brush payloads, strokes, rectangular clip, affine transform, nested opacity/transform, and a proof-only RGBA8 texture/composite path; StopsGradient multi-stop/conic brushes gate-reject to one-shot CPU fallback. Local llvmpipe checksums exist for Vulkan/GLES, while D3D12 accepted shared runtime checksums and full parity remain partial gaps, not physical-desktop L3.",
           "evidence": [
             "sun-backend"
           ]
@@ -947,8 +947,8 @@
       "path": "moui_sun_renderer/backend/selector_test.mbt",
       "command": "moon test moui_sun_renderer/backend --target native",
       "test": "macOS with a compatible native surface selects Metal",
-      "observedAt": "2026-12-19",
-      "supports": "Backend policy selects compatible macOS Metal, otherwise CPU; Linux and Windows remain CPU."
+      "observedAt": "2026-12-20",
+      "supports": "Backend policy selects compatible macOS Metal, internal Vulkan/GLES on Linux, D3D12 > Vulkan > GLES on Windows, and CPU fallback behind sun-raster; GPU coverage is partial offscreen evidence, not full parity or physical-desktop L3."
     },
     "sun-text-catalog": {
       "sourceKind": "local",

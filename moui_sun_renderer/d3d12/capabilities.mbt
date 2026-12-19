@@ -1,7 +1,7 @@
 ///|
 /// Capability status for the currently evidenced D3D12 subset. Rows outside
-/// the visual rect/rounded/gradient proof stay `Gap`; they are not inferred
-/// from CPU or Metal.
+/// the offscreen proof stay `Gap` or `Partial`; they are not inferred from CPU
+/// or Metal.
 fn sun_d3d12_feature_status(
   feature : @render.RendererFeature,
 ) -> @render.RendererFeatureStatus {
@@ -34,17 +34,24 @@ fn sun_d3d12_feature_note(feature : @render.RendererFeature) -> String {
     RoundedRect =>
       "The shared Metal wire geometry and HLSL visual shader draw a rounded rectangle; the Windows smoke asserts its centre and a clear corner."
     Gradient =>
-      "Linear and radial two-stop brushes use the same wire fields as Metal and Vulkan; the Windows smoke paints both and samples their endpoints."
+      "Two-stop linear/radial fill brushes use the shared wire fields; the legacy Windows smoke paints both and samples endpoints, and pre-device tests accept the shared `fill_rounded_rect_brush_solid`/`_linear`/`_radial` fixtures pending observed Windows runtime checksums. Multi-stop linear/radial and conic `StopsGradient` payloads are rejected by the gate and take the one-shot CPU fallback."
     Clip =>
-      "Rectangular clips are lowered into the shared per-item scissor path before D3D12 submission. This backend has no evidence yet for rounded or path clips, which trigger the one-shot CPU fallback."
+      "Rectangular clips are lowered into the shared per-item scissor path before D3D12 submission, and pre-device gate/proof tests accept the shared `rect_clip` and `clip_under_transform` fixtures. Windows runtime pixel evidence for those features and for rounded/path clips is still pending; rounded/path clips are rejected and take the one-shot CPU fallback."
     Transform =>
-      "The shared geometry walk evaluates affine transforms on the CPU before upload, so transformed visual vertices use the same path. Remaining: no end-to-end transformed D3D12 scene checksum yet."
+      "The shared geometry walk evaluates affine transforms before upload, and pre-device tests accept the shared `affine_transform` and `nested_opacity_transform` fixtures. Remaining: observed Windows runtime checksums, rotated/skewed/non-uniform-scale coverage, and CPU parity."
     Opacity =>
-      "Opacity multiplies into the shared premultiplied vertex colour. Remaining: no D3D12-specific nested-opacity pixel probe yet."
-    _ =>
-      "Not implemented in the first D3D12 proof: " +
+      "Opacity multiplies into the shared premultiplied vertex colour, and pre-device tests accept the shared `opacity_nested` and `nested_opacity_transform` fixtures. Remaining: observed Windows runtime checksums, layer/group opacity, overlapping self-draw blending, and CPU parity."
+    _ => {
+      let remaining = match feature {
+        Image =>
+          "Windows runtime evidence for the internal proof-only `texture_composite` RGBA8 upload/composite path, plus public image decoding, atlas/cache lifecycle, transformed texture draws, and platform evidence"
+        _ => "Windows runtime evidence and full CPU parity"
+      }
+      "Not implemented in the public D3D12 pass: " +
       feature.label() +
-      " is rejected by the backend and routed to CPU once. Remaining: a texture/atlas/composite pass and platform evidence."
+      " is rejected by the backend and routed to CPU once. Remaining: " +
+      remaining
+    }
   }
 }
 

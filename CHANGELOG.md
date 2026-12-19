@@ -47,6 +47,17 @@ released.
   `glReadPixels` readback, the shared visual wire geometry, deterministic
   clear/rect/rounded/two-stop-gradient proof, and one-shot CPU recovery with a
   full repaint. macOS and Windows link portable typed loader-missing shims.
+- A backend-neutral GPU proof contract consumed by Vulkan, GLES, and D3D12
+  entry points, with deterministic pixel probes and repeat-identical FNV-1a64
+  checksums for 15 visual command fixtures (rect/rounded fills, solid and
+  two-stop linear/radial brush fills, rect/rounded/brush strokes, nested
+  rectangular clips, clip under transform, affine transform, nested opacity,
+  and nested opacity under transform) plus a proof-only RGBA8 texture
+  upload/composite fixture with a clipped case.
+- Internal backend-native RGBA8 texture upload, sampling, alpha compositing,
+  and rectangular-clipped composite proof paths in Vulkan, GLES, and D3D12.
+  These are internal proof-only paths; public `DrawImage` remains gate-rejected
+  and takes the one-shot CPU fallback.
 - iOS CPU/CoreText, Android CPU/JNI, and source-only HarmonyOS host routes with
   checked-in proof or host-check routes and explicit evidence boundaries.
 - A managed Android emulator proof harness that reuses the portable CPU proof
@@ -71,12 +82,18 @@ released.
 - The single public provider remains `raster()` with provider id `sun-raster`;
   CPU, Metal, Vulkan, and GLES selection stays behind that single provider.
 - Bind-time selection is now Metal > Vulkan > CPU on macOS, Vulkan > GLES > CPU
-  on Linux and Windows, and GLES > CPU on Android. Windows keeps the reserved
-  `d3d12_probe_ok` contract compatible with `D3D12 > Vulkan > GLES > CPU`
-  after the parallel branch lands.
+  on Linux, D3D12 > Vulkan > GLES > CPU on Windows, and GLES > CPU on Android.
+  The public provider identity remains `sun-raster`.
 - CPU fallback reasons distinguish a missing Vulkan/GLES loader from a failed
   probe, and GLES hybrid recovery activates CPU once with a full repaint,
   observable recovery count, idempotent disposal, and no per-frame retry.
+- The Vulkan, GLES, and D3D12 command gates are audited fail-closed against the
+  shared proof fixtures: Vulkan and GLES accept only commands with dedicated
+  offscreen pixel evidence, D3D12 rejects strokes and routes them to CPU once,
+  multi-stop linear/radial and conic `StopsGradient` brushes are rejected by
+  all three gates to the one-shot CPU fallback, and smoke wrappers validate
+  per-feature status and checksums instead of treating an accepted command as a
+  pass.
 
 ### Fixed
 
@@ -97,6 +114,10 @@ released.
   silently fall back to placeholder glyphs.
 - Image decoding, retry, async lifecycle, and cached-layer behavior gained
   executable regression coverage.
+- Previously gate-accepted stroke, clip, transform, and opacity commands now
+  have shared pixel evidence on Vulkan and GLES, while D3D12 strokes and public
+  GPU `DrawImage` frames fall back to CPU once instead of being silently
+  accepted without proof.
 
 ### Evidence and Security
 
@@ -122,6 +143,22 @@ released.
   waits for the process tree and retries transient `ENOTEMPTY`/`EBUSY` profile
   cleanup races so the runner exits promptly instead of leaving a child or
   localhost server alive.
+- Local Linux llvmpipe Vulkan and GLES runs observed
+  `llvmpipe (LLVM 20.1.2, 256 bits)` with legacy checksums
+  `6107042109939097997` (Vulkan, 460 non-clear pixels) and
+  `13094778244054615789` (GLES, 860 non-clear pixels); all 16 shared feature
+  checksums (15 visual command fixtures plus `texture_composite`) were
+  repeat-identical across both backends and are recorded under
+  `offscreen-vulkan-proof-not-physical-desktop-L3` and
+  `offscreen-gles-not-physical-desktop-L3`.
+- D3D12 shared fill/clip/transform/opacity and texture proofs have pre-device gate
+  tests and local Linux host runs report
+  `SKIP: D3D12 loader or shader compiler missing: D3D12 loader missing (portable shim)`
+  with boundary `offscreen-d3d12-not-run-on-host`; observed Windows CI WARP
+  evidence remains the legacy run `50485046515` (checksum
+  `17774717492367158877`, boundary `offscreen-warp-not-physical-desktop-L3`),
+  and Windows runtime checksums for all 11 accepted shared D3D12 feature/texture
+  scenes remain pending.
 - Linux CI runs the GLES package/smoke-source tests and exactly one
   `scripts/run-gles-smoke.mjs` proof step, uploading
   `artifacts/gles-smoke/`; missing EGL displays report explicit `SKIP:` and the

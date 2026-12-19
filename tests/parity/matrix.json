@@ -39,8 +39,8 @@
       "label": "Windows",
       "target": "native",
       "routeStatus": "supported",
-      "route": "sun_cpu through the MoUI host CPU-present target; internal sun_d3d12 is selected first when its bind-time probe succeeds, then sun_vulkan, then sun_gles, in order D3D12 > Vulkan > GLES > CPU. The D3D12 offscreen proof records adapter \"warp\" with boundary offscreen-warp-not-physical-desktop-L3 or a hardware adapter with offscreen-d3d12-proof-not-physical-desktop-L3, and an explicit SKIP when unavailable. Windows CI run 50485046515 observed a passing WARP proof on Microsoft Basic Render Driver with FNV-1a64 checksum 17774717492367158877; Windows Vulkan and GLES still have no runtime proof",
-      "evidence": ["ci-windows", "backend-boundary", "d3d12-proof"]
+      "route": "sun_cpu through the MoUI host CPU-present target; internal sun_d3d12 is selected first when its bind-time probe succeeds, then sun_vulkan, then sun_gles, in order D3D12 > Vulkan > GLES > CPU. The D3D12 offscreen proof records adapter \"warp\" with boundary offscreen-warp-not-physical-desktop-L3 or a hardware adapter with offscreen-d3d12-proof-not-physical-desktop-L3, and an explicit SKIP with stage diagnostics when unavailable. The shared 16-feature proof contract gate-accepts the five fills, rectangular clip/transform/opacity, and proof-only texture/composite fixtures for runtime execution while rejecting the five strokes, multi-stop/conic StopsGradient brushes, and unsupported commands to CPU fallback. Windows CI run 50485046515 observed a passing legacy WARP proof on Microsoft Basic Render Driver with FNV-1a64 checksum 17774717492367158877; Windows Vulkan, GLES, and shared D3D12 runtime evidence for the 11 accepted fixtures remain pending",
+      "evidence": ["ci-windows", "backend-boundary", "gpu-proof-contract", "d3d12-proof"]
     },
     {
       "id": "android",
@@ -65,8 +65,8 @@
       "label": "Linux",
       "target": "native",
       "routeStatus": "supported",
-      "route": "sun_cpu through the MoUI host CPU-present target; internal sun_vulkan and sun_gles render offscreen visual subsets when their bind-time probes succeed, in order Vulkan > GLES > CPU, with one-shot CPU fallback for the rest. Linux GLES evidence is labeled offscreen-gles-not-physical-desktop-L3 and is not physical-desktop L3.",
-      "evidence": ["ci-linux", "backend-boundary", "vulkan-proof", "gles-proof"]
+      "route": "sun_cpu through the MoUI host CPU-present target; internal sun_vulkan and sun_gles render offscreen visual subsets when their bind-time probes succeed, in order Vulkan > GLES > CPU, with one-shot CPU fallback for the rest. The shared backend-neutral proof contract covers 15 visual command fixtures (fills, solid/two-stop brush payloads, strokes, rectangular clips, affine transforms, nested opacity/transform) plus a proof-only RGBA8 texture/composite path; multi-stop/conic StopsGradient brushes are gate-rejected. Linux llvmpipe records repeat-identical checksums for all 16 fixtures under offscreen-vulkan-proof-not-physical-desktop-L3 and offscreen-gles-not-physical-desktop-L3, neither physical-desktop L3.",
+      "evidence": ["ci-linux", "backend-boundary", "gpu-proof-contract", "vulkan-proof", "gles-proof"]
     }
   ],
   "platformScope": {
@@ -415,20 +415,26 @@
     "vulkan-proof": {
       "kind": "test",
       "ref": "tests/vulkan_smoke/main.mbt",
-      "name": "deterministic Vulkan rect, rounded-rect, and gradient proof with repeat pixel/checksum equality",
-      "note": "Runs only when a Vulkan loader and compatible device exist; otherwise the entry prints an explicit SKIP. It is not full CPU parity evidence."
+      "name": "deterministic offscreen Vulkan legacy visual proof plus 15 shared visual command fixtures (fills, solid/two-stop brushes, strokes, rectangular clip, affine transform, nested opacity/transform) and the RGBA8 texture/composite proof with repeat pixel/checksum equality",
+      "note": "Runs only when a Vulkan loader and compatible device exist; otherwise the entry prints an explicit SKIP. Linux llvmpipe checksums are recorded in vulkanEvidence. It is offscreen evidence only: not full CPU parity, public DrawImage support, swapchain presentation, or physical-desktop L3."
+    },
+    "gpu-proof-contract": {
+      "kind": "test",
+      "ref": "moui_sun_renderer/gpu_proof_contract/fixtures.mbt",
+      "name": "backend-neutral shared GPU proof fixtures and expected representative pixels for per-command gate auditing and RGBA8 texture/composite",
+      "note": "Consumed by Vulkan, GLES, and D3D12 proof tests and smoke entries. A command rejected by a backend gate reports gate-rejected-cpu-fallback instead of a fabricated pass."
     },
     "gles-proof": {
       "kind": "test",
       "ref": "tests/gles_smoke/main.mbt",
-      "name": "deterministic offscreen GLES clear, rect, rounded-rect, linear/radial gradient proof with repeat pixel/checksum equality",
-      "note": "Runs only when a system EGL loader/display/context exists; otherwise it prints an explicit SKIP. Linux llvmpipe/offscreen evidence uses boundary offscreen-gles-not-physical-desktop-L3; Android host simulation uses offscreen-gles-android-host-sim. It is not physical-desktop L3, physical Android, swapchain, or per-capability parity evidence."
+      "name": "deterministic offscreen GLES legacy clear/rect/rounded/gradient proof plus 15 shared visual command fixtures (fills, solid/two-stop brushes, strokes, rectangular clip, affine transform, nested opacity/transform) and the RGBA8 texture/composite proof with repeat pixel/checksum equality",
+      "note": "Runs only when a system EGL loader/display/context exists; otherwise it prints an explicit SKIP. Linux llvmpipe/offscreen evidence uses boundary offscreen-gles-not-physical-desktop-L3; Android host simulation uses offscreen-gles-android-host-sim. It is not physical-desktop L3, physical Android, public DrawImage support, swapchain, or per-capability parity evidence."
     },
     "d3d12-proof": {
       "kind": "test",
       "ref": "tests/d3d12_smoke/main.mbt",
-      "name": "deterministic offscreen D3D12 clear, rect, rounded-rect, linear/radial gradient proof with repeat pixel/checksum equality",
-      "note": "Runs on Windows when the system d3d12/dxgi/d3dcompiler loader and adapter exist; otherwise prints an explicit SKIP. Observed WARP evidence records adapter \"warp\" and boundary offscreen-warp-not-physical-desktop-L3; observed hardware-adapter evidence uses offscreen-d3d12-proof-not-physical-desktop-L3; skipped runs use offscreen-d3d12-not-run-on-host. It is not physical-desktop L3, swapchain/native-window presentation, or per-capability parity evidence."
+      "name": "deterministic offscreen D3D12 legacy visual proof; the shared 16-feature entry reports five gate-rejected stroke fixtures and gate-accepts 11 fill/clip/transform/opacity/texture fixtures awaiting observed Windows runtime checksums, with repeat pixel/checksum equality when the runtime device is ready",
+      "note": "Runs on Windows when the system d3d12/dxgi/d3dcompiler loader and adapter exist; otherwise prints an explicit SKIP plus its observed stage diagnostic. Observed WARP evidence records adapter \"warp\" and boundary offscreen-warp-not-physical-desktop-L3; observed hardware-adapter evidence uses offscreen-d3d12-proof-not-physical-desktop-L3; skipped runs use offscreen-d3d12-not-run-on-host. It is not physical-desktop L3, swapchain/native-window presentation, public DrawImage support, or per-capability parity evidence."
     },
     "gles-ndk-compile": {
       "kind": "ci",
@@ -579,28 +585,92 @@
     "status": "partial",
     "platforms": ["linux"],
     "implementedPlatforms": ["windows", "linux"],
-    "verified": ["vulkan-proof"],
+    "verified": ["gpu-proof-contract", "vulkan-proof"],
     "documentation": "backend-boundary",
-    "proofScene": "32x32 RGBA8 clear + red rect + blue rounded rect + red-to-blue rounded-rect gradient",
+    "proofContract": "moui_sun_renderer/gpu_proof_contract",
+    "proofScene": "legacy 32x32 RGBA8 clear + red rect + blue rounded rect + red-to-blue rounded-rect gradient, plus 15 shared 64x64 visual command fixtures (rect/rounded fills, solid/linear/radial brush fills, rect/rounded/brush strokes, nested rectangular clip, clip under transform, affine transform, nested opacity, nested opacity under transform) and the proof-only RGBA8 texture/composite fixture with a clipped case",
     "provenCommands": [
       "Clear",
       "FillRect",
-      "FillRoundedRect",
-      "FillRoundedRectBrush"
-    ],
-    "gatedCommandsAwaitingPixelEvidence": [
       "StrokeRect",
+      "FillRoundedRect",
       "StrokeRoundedRect",
+      "FillRoundedRectBrush",
       "StrokeRoundedRectBrush",
       "PushClip/PopClip",
       "PushTransform/PopTransform",
       "PushOpacity/PopOpacity"
     ],
+    "proofFeatures": [
+      "fill_rect",
+      "fill_rounded_rect",
+      "fill_rounded_rect_brush_solid",
+      "fill_rounded_rect_brush_linear",
+      "fill_rounded_rect_brush_radial",
+      "stroke_rect",
+      "stroke_rounded_rect",
+      "stroke_rounded_rect_brush_solid",
+      "stroke_rounded_rect_brush_linear",
+      "stroke_rounded_rect_brush_radial",
+      "rect_clip",
+      "clip_under_transform",
+      "affine_transform",
+      "opacity_nested",
+      "nested_opacity_transform",
+      "texture_composite"
+    ],
+    "textureComposite": "Proof-only internal RGBA8 texture upload sampled at a known 8,8 offset, alpha-composited at 0.5 at 32,8 over the clear target, and exercised through a rectangular-clipped draw; all pixels and checksums repeat identically. Public DrawImage is still gate-rejected and takes the one-shot CPU fallback; there is no image decoder, atlas/cache lifecycle, or transformed texture proof.",
+    "gateRejectedCommands": [
+      "StopsGradient multi-stop/conic brushes (FillRoundedRectBrush/StrokeRoundedRectBrush)",
+      "DrawImage",
+      "DrawText",
+      "DrawShadow",
+      "DrawPath",
+      "DrawShaderEffect",
+      "PushRoundedClip/PopRoundedClip",
+      "PushPathClip/PopPathClip",
+      "PushLayer/PopLayer",
+      "BeginRetainedLayer/EndRetainedLayer",
+      "PushFilter/PopFilter",
+      "platform views and overlays"
+    ],
+    "localLlvmPipeRun": {
+      "observedAt": "2026-12-20",
+      "device": "llvmpipe (LLVM 20.1.2, 256 bits)",
+      "driverVersion": "104865800",
+      "apiVersion": "1.4.318",
+      "deviceType": "cpu",
+      "evidenceBoundary": "offscreen-vulkan-proof-not-physical-desktop-L3",
+      "legacyProof": {
+        "nonClearPixelCount": 460,
+        "fnv1a64": "6107042109939097997",
+        "repeatIdentical": true
+      },
+      "sharedFeatureChecksums": {
+        "fill_rect": {"nonClearPixelCount": 768, "fnv1a64": "12978895037403401509", "repeatIdentical": true},
+        "fill_rounded_rect": {"nonClearPixelCount": 1508, "fnv1a64": "13652858489054673205", "repeatIdentical": true},
+        "fill_rounded_rect_brush_solid": {"nonClearPixelCount": 1532, "fnv1a64": "15691854328800413045", "repeatIdentical": true},
+        "fill_rounded_rect_brush_linear": {"nonClearPixelCount": 1532, "fnv1a64": "1682456214642459525", "repeatIdentical": true},
+        "fill_rounded_rect_brush_radial": {"nonClearPixelCount": 2212, "fnv1a64": "14464875307411799413", "repeatIdentical": true},
+        "stroke_rect": {"nonClearPixelCount": 816, "fnv1a64": "2479298538802297477", "repeatIdentical": true},
+        "stroke_rounded_rect": {"nonClearPixelCount": 664, "fnv1a64": "17467140342602808685", "repeatIdentical": true},
+        "stroke_rounded_rect_brush_solid": {"nonClearPixelCount": 832, "fnv1a64": "9000933066968507829", "repeatIdentical": true},
+        "stroke_rounded_rect_brush_linear": {"nonClearPixelCount": 832, "fnv1a64": "587507862511133733", "repeatIdentical": true},
+        "stroke_rounded_rect_brush_radial": {"nonClearPixelCount": 520, "fnv1a64": "60727741960030949", "repeatIdentical": true},
+        "rect_clip": {"nonClearPixelCount": 464, "fnv1a64": "8862070000121828677", "repeatIdentical": true},
+        "clip_under_transform": {"nonClearPixelCount": 256, "fnv1a64": "1585335430420306213", "repeatIdentical": true},
+        "affine_transform": {"nonClearPixelCount": 356, "fnv1a64": "5184763998884319957", "repeatIdentical": true},
+        "opacity_nested": {"nonClearPixelCount": 320, "fnv1a64": "2144255168924884389", "repeatIdentical": true},
+        "nested_opacity_transform": {"nonClearPixelCount": 384, "fnv1a64": "11231559444091368085", "repeatIdentical": true},
+        "texture_composite": {"nonClearPixelCount": 576, "fnv1a64": "3401767597111936805", "repeatIdentical": true}
+      }
+    },
     "checksumPolicy": "The smoke asserts two renders are pixel-identical and reports their FNV-1a64 checksum; no device-specific checksum is treated as a cross-driver golden.",
-    "fallback": "A missing loader/device probes to CPU. A bound Vulkan session uses its pre-bound CPU companion once for unsupported commands or a failed present, then stays on CPU.",
+    "fallback": "A missing loader/device probes to CPU. A bound Vulkan session uses its pre-bound CPU companion once for gate-rejected commands or a failed present, then stays on CPU.",
     "unknown": [
       "Windows physical Vulkan device proof",
-      "Vulkan text, image, path, shadow, layer, filter, shader-effect, rounded-clip, and overlay passes",
+      "Vulkan text, public image, path, shadow, layer, filter, shader-effect, rounded/path-clip, platform-view, and overlay passes",
+      "Vulkan rotated/skewed/non-uniform transforms, layer-group opacity, and self-overlap opacity",
       "Vulkan swapchain or native-window presentation",
       "cross-driver pixel parity against the CPU renderer"
     ]
@@ -610,24 +680,87 @@
     "platforms": ["linux", "android"],
     "implementedPlatforms": ["linux", "windows", "android"],
     "shimPlatforms": ["macos", "windows"],
-    "verified": ["gles-proof"],
+    "verified": ["gpu-proof-contract", "gles-proof"],
     "documentation": "backend-boundary",
     "androidCompileRoute": "gles-ndk-compile",
-    "proofScene": "64x32 RGBA8 clear + red rect + blue rounded rect + red-to-blue linear rounded-rect gradient + green-to-black radial rounded-rect gradient",
+    "proofContract": "moui_sun_renderer/gpu_proof_contract",
+    "proofScene": "legacy 64x32 RGBA8 clear + red rect + blue rounded rect + linear/radial rounded-rect gradients, plus 15 shared 64x64 visual command fixtures (rect/rounded fills, solid/linear/radial brush fills, rect/rounded/brush strokes, nested rectangular clip, clip under transform, affine transform, nested opacity, nested opacity under transform) and the proof-only RGBA8 texture/composite fixture with a clipped case",
     "provenCommands": [
       "Clear",
       "FillRect",
-      "FillRoundedRect",
-      "FillRoundedRectBrush"
-    ],
-    "gatedCommandsAwaitingPixelEvidence": [
       "StrokeRect",
+      "FillRoundedRect",
       "StrokeRoundedRect",
+      "FillRoundedRectBrush",
       "StrokeRoundedRectBrush",
       "PushClip/PopClip",
       "PushTransform/PopTransform",
       "PushOpacity/PopOpacity"
     ],
+    "proofFeatures": [
+      "fill_rect",
+      "fill_rounded_rect",
+      "fill_rounded_rect_brush_solid",
+      "fill_rounded_rect_brush_linear",
+      "fill_rounded_rect_brush_radial",
+      "stroke_rect",
+      "stroke_rounded_rect",
+      "stroke_rounded_rect_brush_solid",
+      "stroke_rounded_rect_brush_linear",
+      "stroke_rounded_rect_brush_radial",
+      "rect_clip",
+      "clip_under_transform",
+      "affine_transform",
+      "opacity_nested",
+      "nested_opacity_transform",
+      "texture_composite"
+    ],
+    "textureComposite": "Proof-only internal RGBA8 texture upload sampled at a known 8,8 offset, alpha-composited at 0.5 at 32,8 over the clear target, and exercised through a rectangular-clipped draw; all pixels and checksums repeat identically. Public DrawImage is still gate-rejected and takes the one-shot CPU fallback; there is no image decoder, atlas/cache lifecycle, or transformed texture proof.",
+    "gateRejectedCommands": [
+      "StopsGradient multi-stop/conic brushes (FillRoundedRectBrush/StrokeRoundedRectBrush)",
+      "DrawImage",
+      "DrawText",
+      "DrawShadow",
+      "DrawPath",
+      "DrawShaderEffect",
+      "PushRoundedClip/PopRoundedClip",
+      "PushPathClip/PopPathClip",
+      "PushLayer/PopLayer",
+      "BeginRetainedLayer/EndRetainedLayer",
+      "PushFilter/PopFilter",
+      "platform views and overlays"
+    ],
+    "localLlvmPipeRun": {
+      "observedAt": "2026-12-20",
+      "vendor": "Mesa",
+      "renderer": "llvmpipe (LLVM 20.1.2, 256 bits)",
+      "version": "OpenGL ES 3.2 Mesa 25.2.8-0ubuntu0.24.04.4",
+      "api": "GLES2",
+      "evidenceBoundary": "offscreen-gles-not-physical-desktop-L3",
+      "legacyProof": {
+        "nonClearPixelCount": 860,
+        "fnv1a64": "13094778244054615789",
+        "repeatIdentical": true
+      },
+      "sharedFeatureChecksums": {
+        "fill_rect": {"nonClearPixelCount": 768, "fnv1a64": "12978895037403401509", "repeatIdentical": true},
+        "fill_rounded_rect": {"nonClearPixelCount": 1508, "fnv1a64": "13652858489054673205", "repeatIdentical": true},
+        "fill_rounded_rect_brush_solid": {"nonClearPixelCount": 1532, "fnv1a64": "15691854328800413045", "repeatIdentical": true},
+        "fill_rounded_rect_brush_linear": {"nonClearPixelCount": 1532, "fnv1a64": "1682456214642459525", "repeatIdentical": true},
+        "fill_rounded_rect_brush_radial": {"nonClearPixelCount": 2212, "fnv1a64": "14464875307411799413", "repeatIdentical": true},
+        "stroke_rect": {"nonClearPixelCount": 816, "fnv1a64": "2479298538802297477", "repeatIdentical": true},
+        "stroke_rounded_rect": {"nonClearPixelCount": 664, "fnv1a64": "17467140342602808685", "repeatIdentical": true},
+        "stroke_rounded_rect_brush_solid": {"nonClearPixelCount": 832, "fnv1a64": "9000933066968507829", "repeatIdentical": true},
+        "stroke_rounded_rect_brush_linear": {"nonClearPixelCount": 832, "fnv1a64": "587507862511133733", "repeatIdentical": true},
+        "stroke_rounded_rect_brush_radial": {"nonClearPixelCount": 520, "fnv1a64": "60727741960030949", "repeatIdentical": true},
+        "rect_clip": {"nonClearPixelCount": 464, "fnv1a64": "8862070000121828677", "repeatIdentical": true},
+        "clip_under_transform": {"nonClearPixelCount": 256, "fnv1a64": "1585335430420306213", "repeatIdentical": true},
+        "affine_transform": {"nonClearPixelCount": 356, "fnv1a64": "5184763998884319957", "repeatIdentical": true},
+        "opacity_nested": {"nonClearPixelCount": 320, "fnv1a64": "2144255168924884389", "repeatIdentical": true},
+        "nested_opacity_transform": {"nonClearPixelCount": 384, "fnv1a64": "11231559444091368085", "repeatIdentical": true},
+        "texture_composite": {"nonClearPixelCount": 576, "fnv1a64": "3401767597111936805", "repeatIdentical": true}
+      }
+    },
     "evidenceBoundaries": [
       "offscreen-gles-not-physical-desktop-L3",
       "offscreen-gles-android-host-sim"
@@ -637,7 +770,8 @@
     "unknown": [
       "Windows runtime GLES proof",
       "Android runtime, emulator, or physical-device GLES proof",
-      "GLES text, image, path, shadow, layer, filter, shader-effect, rounded/path-clip, platform-view, and overlay passes",
+      "GLES text, public image, path, shadow, layer, filter, shader-effect, rounded/path-clip, platform-view, and overlay passes",
+      "GLES rotated/skewed/non-uniform transforms, layer-group opacity, and self-overlap opacity",
       "GLES swapchain or native-window presentation",
       "cross-driver pixel parity against the CPU renderer"
     ]
@@ -647,26 +781,84 @@
     "platforms": ["windows"],
     "implementedPlatforms": ["windows"],
     "shimPlatforms": ["linux", "macos"],
-    "verified": ["d3d12-proof"],
+    "verified": ["gpu-proof-contract", "d3d12-proof"],
     "documentation": "backend-boundary",
-    "proofScene": "32x32 RGBA8 clear + red rect + blue rounded rect + red-to-blue linear gradient + green-to-black radial gradient",
+    "proofContract": "moui_sun_renderer/gpu_proof_contract",
+    "proofScene": "legacy 32x32 RGBA8 clear + red rect + blue rounded rect + red-to-blue linear gradient + green-to-black radial gradient; the shared 16-feature pass gate-rejects the five stroke fixtures to CPU fallback and gate-accepts the five fill, two rectangular-clip, affine transform, two nested-opacity/transform, and proof-only texture/composite fixtures for Windows runtime execution",
     "provenCommands": [
       "Clear",
       "FillRect",
       "FillRoundedRect",
       "FillRoundedRectBrush"
     ],
-    "gatedCommandsAwaitingPixelEvidence": [
+    "proofFeatures": [
+      "fill_rect",
+      "fill_rounded_rect",
+      "fill_rounded_rect_brush_solid",
+      "fill_rounded_rect_brush_linear",
+      "fill_rounded_rect_brush_radial",
+      "stroke_rect",
+      "stroke_rounded_rect",
+      "stroke_rounded_rect_brush_solid",
+      "stroke_rounded_rect_brush_linear",
+      "stroke_rounded_rect_brush_radial",
+      "rect_clip",
+      "clip_under_transform",
+      "affine_transform",
+      "opacity_nested",
+      "nested_opacity_transform",
+      "texture_composite"
+    ],
+    "gateRejectedProofFeatures": [
+      "stroke_rect",
+      "stroke_rounded_rect",
+      "stroke_rounded_rect_brush_solid",
+      "stroke_rounded_rect_brush_linear",
+      "stroke_rounded_rect_brush_radial"
+    ],
+    "gateAcceptedProofFeaturesAwaitingWindowsRuntimeEvidence": [
+      "fill_rect",
+      "fill_rounded_rect",
+      "fill_rounded_rect_brush_solid",
+      "fill_rounded_rect_brush_linear",
+      "fill_rounded_rect_brush_radial",
+      "rect_clip",
+      "clip_under_transform",
+      "affine_transform",
+      "opacity_nested",
+      "nested_opacity_transform",
+      "texture_composite"
+    ],
+    "gateAuditedCommandsAwaitingWindowsRuntimeEvidence": [
       "PushClip/PopClip",
       "PushTransform/PopTransform",
       "PushOpacity/PopOpacity"
     ],
+    "gateRejectedCommands": [
+      "StopsGradient multi-stop/conic brushes (FillRoundedRectBrush/StrokeRoundedRectBrush)",
+      "StrokeRect",
+      "StrokeRoundedRect",
+      "StrokeRoundedRectBrush",
+      "DrawImage",
+      "DrawText",
+      "DrawShadow",
+      "DrawPath",
+      "DrawShaderEffect",
+      "PushRoundedClip/PopRoundedClip",
+      "PushPathClip/PopPathClip",
+      "PushLayer/PopLayer",
+      "BeginRetainedLayer/EndRetainedLayer",
+      "PushFilter/PopFilter",
+      "platform views and overlays"
+    ],
+    "textureComposite": "Backend-native RGBA8 upload and alpha composite plus a rectangular-clipped proof case are implemented behind the internal proof API and share the backend-neutral fixture. Pre-device tests validate the gate and invalid-size rejection; observed Windows runtime checksums for the accepted shared feature and texture scenes remain pending until CI reports them. Public DrawImage is still gate-rejected and takes the one-shot CPU fallback.",
+    "localHostStageDiagnostic": "On this Linux host D3D12 compiles the portable shim and reports SKIP: D3D12 loader or shader compiler missing: D3D12 loader missing (portable shim), with boundary offscreen-d3d12-not-run-on-host.",
     "evidenceBoundaries": [
       "offscreen-warp-not-physical-desktop-L3",
       "offscreen-d3d12-proof-not-physical-desktop-L3",
       "offscreen-d3d12-not-run-on-host"
     ],
-    "boundary": "Observed WARP offscreen rendering is legitimate runtime evidence labeled offscreen-warp-not-physical-desktop-L3; hardware-adapter offscreen evidence uses offscreen-d3d12-proof-not-physical-desktop-L3; neither is physical-desktop L3 or native-window presentation. A host without a system loader/compiler/adapter is an explicit SKIP labeled offscreen-d3d12-not-run-on-host.",
+    "boundary": "Observed WARP offscreen rendering is legitimate runtime evidence labeled offscreen-warp-not-physical-desktop-L3; hardware-adapter offscreen evidence uses offscreen-d3d12-proof-not-physical-desktop-L3; neither is physical-desktop L3 or native-window presentation. A host without a system loader/compiler/adapter is an explicit SKIP with observed stage diagnostics labeled offscreen-d3d12-not-run-on-host.",
     "checksumPolicy": "The wrapper requires two byte-identical renders and equal FNV-1a64 checksums when D3D12 is available; no adapter-specific checksum is treated as a cross-driver golden, malformed output fails, and an unavailable loader/compiler/adapter is an explicit SKIP.",
     "fallback": "A missing loader/compiler/adapter probes to CPU with a distinct D3D12 loader-missing or probe-failed reason. A bound D3D12 session pairs a pre-bound CPU companion; unsupported commands, failed submission, or injected context loss activate CPU once with a full repaint and never retry D3D12 per frame.",
     "observedWindowsRun": {
@@ -693,7 +885,9 @@
       "Windows Vulkan runtime proof",
       "Windows GLES runtime proof",
       "Windows D3D12 physical-desktop L3 or swapchain/native-window presentation",
-      "D3D12 strokes, text, image, path, shadow, layer, filter, shader-effect, rounded/path-clip, platform-view, and overlay passes",
+      "Windows runtime pixel checksums for all accepted shared D3D12 feature/texture fixtures (five fills, rectangular clip, affine transform, nested opacity/transform, and proof-only texture/composite)",
+      "D3D12 rotated/skewed/non-uniform transforms, layer-group opacity, self-overlap opacity, and transformed texture draws",
+      "D3D12 public image, text, path, shadow, layer, filter, shader-effect, rounded/path-clip, platform-view, and overlay passes; strokes and multi-stop/conic StopsGradient brushes are gate-rejected to CPU",
       "cross-driver pixel parity against the CPU renderer"
     ]
   },
@@ -989,30 +1183,30 @@
       },
       {
         "id": "sun-vulkan-proof",
-        "purpose": "Run the offscreen Vulkan proof; a host without a loader or device reports an explicit SKIP",
+        "purpose": "Run the offscreen Vulkan legacy visual and shared feature/texture proofs; a host without a loader or device reports an explicit SKIP",
         "platforms": ["linux"],
         "command": ["node", "scripts/run-vulkan-smoke.mjs"],
         "default": false,
         "timeoutMs": 300000,
-        "covers": ["Rect", "RoundedRect", "Gradient"]
+        "covers": ["Rect", "RoundedRect", "Gradient", "Clip", "Transform", "Opacity"]
       },
       {
         "id": "sun-gles-proof",
-        "purpose": "Run the offscreen GLES proof; a host without an EGL loader/display reports an explicit SKIP",
+        "purpose": "Run the offscreen GLES legacy visual and shared feature/texture proofs; a host without an EGL loader/display reports an explicit SKIP",
         "platforms": ["linux"],
         "command": ["node", "scripts/run-gles-smoke.mjs"],
         "default": false,
         "timeoutMs": 300000,
-        "covers": ["Rect", "RoundedRect", "Gradient"]
+        "covers": ["Rect", "RoundedRect", "Gradient", "Clip", "Transform", "Opacity"]
       },
       {
         "id": "sun-d3d12-proof",
-        "purpose": "Run the offscreen D3D12 proof; a host without a Windows loader/compiler/adapter reports an explicit SKIP",
+        "purpose": "Run the offscreen D3D12 legacy visual and shared feature/texture proofs; a host without a Windows loader/compiler/adapter reports an explicit SKIP with stage diagnostics",
         "platforms": ["windows"],
         "command": ["node", "scripts/run-d3d12-smoke.mjs"],
         "default": false,
         "timeoutMs": 300000,
-        "covers": ["Rect", "RoundedRect", "Gradient"]
+        "covers": ["Rect", "RoundedRect", "Gradient", "Clip", "Transform", "Opacity"]
       },
       {
         "id": "sun-accessibility-hosts",

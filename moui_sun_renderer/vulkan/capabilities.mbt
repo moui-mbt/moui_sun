@@ -1,6 +1,6 @@
 ///|
 /// Capability status for the currently evidenced Vulkan subset. Rows outside
-/// the visual rect/rounded/gradient proof stay `Gap`; they are not inferred
+/// the shared offscreen proof stay `Gap` or `Partial`; they are not inferred
 /// from the CPU or Metal implementations.
 fn sun_vulkan_feature_status(
   feature : @render.RendererFeature,
@@ -34,17 +34,24 @@ fn sun_vulkan_feature_note(feature : @render.RendererFeature) -> String {
     RoundedRect =>
       "The shared Metal wire geometry feeds the Vulkan visual shader; the deterministic Vulkan smoke asserts a rounded rect's centre and a clear corner."
     Gradient =>
-      "Linear/radial two-stop brushes use the same wire fields as Metal; the deterministic Vulkan smoke paints a rounded-rect linear gradient and samples its endpoints."
+      "Solid and two-stop linear/radial `FillRoundedRectBrush`/`StrokeRoundedRectBrush` payloads use the shared wire fields and are proved by the offscreen brush fixtures (`fill_rounded_rect_brush_solid`/`_linear`/`_radial`, `stroke_rounded_rect_brush_solid`/`_linear`/`_radial`); the legacy smoke also paints a rounded-rect linear gradient and samples its endpoints. Multi-stop linear/radial and conic `StopsGradient` payloads are rejected by the gate and take the one-shot CPU fallback. Remaining: CPU parity and broader gradient geometry."
     Clip =>
-      "Rectangular clips are lowered into the same per-item scissor path by the shared Metal geometry walk. This backend has no evidence yet for rounded or path clips, which trigger the one-shot CPU fallback. Remaining: rounded/path clip evidence and a parity image against CPU."
+      "Rectangular clips, including nested clips and a clip pushed under a transform, are lowered into the per-item scissor path and proved by the shared offscreen fixtures `rect_clip` and `clip_under_transform` with repeat-identical FNV-1a64 checksums. Rounded and path clips are rejected by the gate and take the one-shot CPU fallback. Remaining: rounded/path clip evidence and CPU parity."
     Transform =>
-      "The shared geometry walk evaluates affine transforms on the CPU before upload, so transformed visual vertices use the same path. Remaining: no end-to-end transformed Vulkan scene checksum yet."
+      "The shared geometry walk evaluates affine transforms before upload, and the offscreen fixtures `clip_under_transform`, `affine_transform`, and `nested_opacity_transform` prove transformed draws and popped restores with repeat-identical checksums. Remaining: rotated/skewed/non-uniform-scale cases and CPU parity."
     Opacity =>
-      "Opacity multiplies into the shared premultiplied vertex colour. Remaining: no Vulkan-specific nested-opacity pixel probe yet."
-    _ =>
-      "Not implemented in the first Vulkan proof: " +
+      "Opacity multiplies into the shared premultiplied vertex colour; the offscreen fixtures `opacity_nested` and `nested_opacity_transform` prove nested opacity and nested opacity under transform with repeat-identical checksums. Remaining: layer/group opacity, overlapping self-draw blending, and CPU parity."
+    _ => {
+      let remaining = match feature {
+        Image =>
+          "public image decoding, atlas/cache lifecycle, transformed texture draws, and platform evidence beyond the internal proof-only `texture_composite` RGBA8 upload/composite path"
+        _ => "platform evidence and full CPU parity"
+      }
+      "Not implemented in the public Vulkan pass: " +
       feature.label() +
-      " is rejected by the backend and routed to CPU once. Remaining: a texture/atlas/composite pass and platform evidence."
+      " is rejected by the backend and routed to CPU once. Remaining: " +
+      remaining
+    }
   }
 }
 

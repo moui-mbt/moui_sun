@@ -22,20 +22,29 @@ Linux and macOS compile a portable loader-missing shim.
 The D3D12 proof reuses the shared 76-byte visual wire geometry and evidences
 clear, rect, rounded rect, and two-stop linear/radial gradients on a 32x32
 scene. Its command gate accepts clear, rect, rounded-rect and brush fills plus
-the rectangular clip/transform/opacity scope stack; strokes, text, images,
-paths, shadows, layers, retained layers, filters, shader effects, rounded/path
-clips, platform views, overlays, and unsupported commands route to the CPU
-companion once. The capability catalog marks only Rect, RoundedRect, and
-Gradient supported; Clip, Transform, and Opacity partial; the remainder gap.
+the rectangular clip/transform/opacity scope stack, with brush fills limited to
+solid or two-stop linear/radial payloads. Its shared proof pass consumes 15
+visual command fixtures plus the internal proof-only RGBA8 texture/composite
+case: the five stroke fixtures report CPU fallback, while the five fills,
+rectangular clip/transform/opacity, and texture fixtures are gate-accepted
+pending observed Windows runtime checksums. Strokes, StopsGradient multi-stop/
+conic brushes, text, public images, paths, shadows, layers, retained layers,
+filters, shader effects, rounded/path clips, platform views, overlays, and
+unsupported commands route to the CPU companion once. The capability catalog
+marks only Rect, RoundedRect, and Gradient supported; Clip, Transform, and
+Opacity partial; Image and the remainder gap.
 
 GLES uses only system EGL/GLES APIs, renders an offscreen RGBA8 PBuffer target
 from the shared 76-byte visual wire geometry, and reads back with
 `glReadPixels`; Linux resolves the loader dynamically, Android links NDK system
 libraries, and macOS/Windows use a typed loader-missing shim. The evidenced
-pixels are limited to clear, rect, rounded rect, and two-stop linear/radial
-gradients on the deterministic 64x32 proof scene. Text, images, paths, shadows,
-layers, filters, shader effects, rounded/path clips, platform views, and
-overlays route to the CPU companion.
+pixels cover clear, rect, rounded rect, and two-stop linear/radial gradients on
+the deterministic 64x32 legacy proof scene plus 15 shared visual command
+fixtures (fills, solid/two-stop brush strokes and fills, strokes, rectangular
+clip/transform, nested opacity) and the proof-only RGBA8 texture/composite
+case. StopsGradient multi-stop/conic brushes, public images, text, paths,
+shadows, layers, filters, shader effects, rounded/path clips, platform views,
+and overlays route to the CPU companion.
 
 The GLES smoke is run with `moon test tests/gles_smoke --target native`,
 `EGL_PLATFORM=surfaceless LIBGL_ALWAYS_SOFTWARE=1 moon run tests/gles_smoke
@@ -52,7 +61,8 @@ The D3D12 smoke is run with `moon test tests/d3d12_smoke --target native`,
 `moon run tests/d3d12_smoke --target native`, and
 `node scripts/run-d3d12-smoke.mjs`. The wrapper writes
 `artifacts/d3d12-smoke/report.json`, requires byte-identical repeat pixels and
-equal FNV-1a64 checksums when available, records `adapter: "warp"` only for
+equal FNV-1a64 checksums plus per-feature statuses when available, records
+`adapter: "warp"` only for
 observed WARP evidence with boundary
 `offscreen-warp-not-physical-desktop-L3`, uses
 `offscreen-d3d12-proof-not-physical-desktop-L3` for observed hardware, and
@@ -67,8 +77,9 @@ Observed Windows CI evidence: MoUI-Sun CI run `50485046515` (job
 level `11.0`, 436 non-clear pixels, and both repeat renders at FNV-1a64
 checksum `17774717492367158877`, under boundary
 `offscreen-warp-not-physical-desktop-L3`. This is offscreen runtime evidence
-for the proven clear/rect/rounded-rect/two-stop-gradient subset only, not
-physical-desktop L3 or native-window presentation.
+for the proven legacy clear/rect/rounded-rect/two-stop-gradient subset only,
+not the 11 accepted shared feature/texture scenes or physical-desktop L3 or
+native-window presentation.
 
 The provider and its release catalog live in the external
 [MoUI-Sun lab](https://github.com/moui-mbt/moui_sun). The main MoUI repository

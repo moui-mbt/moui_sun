@@ -59,27 +59,36 @@
     },
     "gpu": {
       "status": "partial",
-      "scope": "Metal, Vulkan, GLES, and D3D12 are internal accelerator paths behind sun-raster; Vulkan, GLES, and D3D12 prove only offscreen visual subsets, GLES additionally has an Android NDK compile/link route, and Windows CI run 50485046515 observed a passing D3D12 WARP proof on Microsoft Basic Render Driver with FNV-1a64 checksum 17774717492367158877 while unavailable hosts remain explicit SKIP",
+      "scope": "Metal, Vulkan, GLES, and D3D12 are internal accelerator paths behind sun-raster; Vulkan and GLES locally prove legacy offscreen visuals plus all 16 shared backend-neutral fixtures (15 visual command fixtures covering fills, solid/two-stop brushes, strokes, rectangular clips, affine transforms, and nested opacity plus the proof-only RGBA8 texture/composite path) with repeat-identical llvmpipe checksums; D3D12 has legacy Windows WARP runtime evidence plus gate/proof tests and the proof-only texture path, while observed Windows runtime checksums for all 11 accepted shared D3D12 feature/texture scenes remain pending; multi-stop/conic StopsGradient brushes are gate-rejected to CPU once; GLES additionally has an Android NDK compile/link route, and unavailable hosts remain explicit SKIP with observed stage diagnostics",
       "evidence": [
         "docs/host-targets.md",
         "docs/parity.md",
+        "moui_sun_renderer/gpu_proof_contract/fixtures.mbt",
         "moui_sun_renderer/vulkan/capabilities.mbt",
+        "moui_sun_renderer/vulkan/vulkan_proof_wbtest.mbt",
         "moui_sun_renderer/gles/capabilities.mbt",
+        "moui_sun_renderer/gles/gles_proof_wbtest.mbt",
         "moui_sun_renderer/d3d12/capabilities.mbt",
+        "moui_sun_renderer/d3d12/d3d12_test.mbt",
         "moui_sun_renderer/sun_backend_gles.mbt",
         "moui_sun_renderer/sun_backend_d3d12.mbt",
+        "tests/vulkan_smoke/main.mbt",
         "tests/gles_smoke/main.mbt",
         "tests/d3d12_smoke/main.mbt",
+        "scripts/run-vulkan-smoke.mjs",
+        "scripts/run-gles-smoke.mjs",
         "scripts/run-d3d12-smoke.mjs",
+        "scripts/lib/gpu-smoke-features.mjs",
         "scripts/android/build.sh",
         ".github/workflows/ci.yml"
       ],
       "remaining": [
-        "Vulkan, GLES, and D3D12 do not implement text, images, paths, shadows, layers, filters, shader effects, rounded/path clips, platform-view pixels, or native-window presentation; D3D12 also gates strokes.",
+        "Vulkan and GLES prove the shared offscreen fill/brush/stroke/clip/transform/opacity and proof-only texture fixtures locally, while D3D12 accepts the five fills, clip/transform/opacity and the proof-only texture path in gate/proof tests but still lacks observed Windows runtime checksums for those 11 accepted shared scenes; D3D12 gates strokes and all three backends gate StopsGradient multi-stop/conic brushes to CPU once.",
+        "Vulkan, GLES, and D3D12 public passes do not implement text, public image decoding, atlas/cache lifecycle, transformed texture draws, paths, shadows, layers/filters, shader effects, rounded/path clips, platform-view pixels, overlays, or native-window presentation; rotated/skewed/non-uniform transforms, layer-group opacity, and CPU parity remain open.",
         "Android GLES evidence is NDK compile/link and host-simulated only; CI run 50505320853 skipped the managed emulator before boot because /dev/kvm was inaccessible, so no Android runtime, emulator, or physical-device GLES proof is claimed.",
         "Windows Vulkan has no runtime device proof, and Windows GLES is portable shim compile/test only.",
-        "D3D12 evidence is offscreen only: the observed Windows CI WARP run on Microsoft Basic Render Driver proves the deterministic clear/rect/rounded-rect/two-stop-gradient subset, and unavailable hosts remain explicit SKIP; WARP does not prove a physical desktop or swapchain presentation and uses boundary offscreen-warp-not-physical-desktop-L3.",
-        "Physical-desktop GPU presentation L3 is not claimed; Mesa llvmpipe offscreen proof is labeled offscreen-gles-not-physical-desktop-L3, and hardware-adapter D3D12 offscreen proof uses offscreen-d3d12-proof-not-physical-desktop-L3."
+        "D3D12 evidence is offscreen only: the observed Windows CI WARP run on Microsoft Basic Render Driver proves the legacy clear/rect/rounded-rect/two-stop-gradient subset at FNV-1a64 checksum 17774717492367158877, and unavailable hosts remain explicit SKIP with stage diagnostics; WARP does not prove a physical desktop or swapchain presentation and uses boundary offscreen-warp-not-physical-desktop-L3.",
+        "Physical-desktop GPU presentation L3 is not claimed; Mesa llvmpipe offscreen proof uses boundaries offscreen-vulkan-proof-not-physical-desktop-L3 and offscreen-gles-not-physical-desktop-L3, hardware-adapter D3D12 offscreen proof uses offscreen-d3d12-proof-not-physical-desktop-L3, and skipped hosts use offscreen-d3d12-not-run-on-host."
       ]
     },
     "text": {

@@ -92,6 +92,16 @@ state the missing evidence rather than borrowing another platform's proof.
 - **NSGo layer/compositing is partial:** layer-backed native views and retained
   native trees are documented, but no portable public layer-stack compositor
   was found in the pinned sources.
+- **Sun renderer policy is verified only at the backend-selection scope:** the
+  provider keeps one `sun-raster` identity and selects compatible macOS Metal,
+  internal Vulkan/GLES on Linux, internal D3D12 > Vulkan > GLES on Windows, and
+  CPU fallback. Shared offscreen Vulkan/GLES/D3D12 proof fixtures cover five
+  fills, solid/two-stop brush payloads, strokes, rectangular clip, affine
+  transform, nested opacity/transform, and a proof-only RGBA8 texture/composite
+  path; StopsGradient multi-stop/conic brushes gate-reject to one-shot CPU
+  fallback. Local llvmpipe checksums exist for Vulkan/GLES while D3D12 accepted
+  shared runtime checksums and full GPU parity remain partial gaps, not
+  physical-desktop L3.
 - **CPUI mobile is partial:** iOS and Android are experimental and verified only
   in simulator or emulator. **CPUI Web/WASM is partial:** examples compile to
   WebAssembly, but the browser is explicitly not a supported target.
@@ -157,7 +167,7 @@ and release boundary.
 | Desktop routes | `tests/parity/matrix.json` marks macOS, Windows, and Linux supported; checked-in CI covers native lab jobs | `verified` for route evidence |
 | Mobile routes | `tests/parity/matrix.json` marks the iOS CPU/CALayer route supported after the CI-observed simulator proof; HarmonyOS is a source-only partial CPU/ArkUI route; Android is a partial CPU/JNI route whose APK build was CI-observed but whose managed-emulator proof explicitly skipped before boot on KVM permissions; mobile capability cells remain unknown | `partial` |
 | Web/WASM | `tests/wasm_smoke/run.mjs` proves the Node fake-canvas path; `scripts/run-wasm-browser-smoke.mjs` and Linux CI run `50496837523` prove headless Google Chrome `158.0.8127.88` real DOM Canvas2D presentation/readback with checksum `2412021406753178770`; boundary `real-browser-canvas2d-dom-not-webgpu`; WebGPU/physical-browser/mobile hosts remain gaps and the six-target parity contract excludes Web/WASM | `partial` |
-| Renderer/backend policy | `moui_sun_renderer/backend/selector.mbt` and `selector_test.mbt`; `docs/compatibility.md` | `verified` |
+| Renderer/backend policy | `moui_sun_renderer/backend/selector.mbt` and `selector_test.mbt`; `docs/compatibility.md`; shared 16-fixture offscreen GPU proof contract and smoke checksums keep GPU status partial | `verified` |
 | Text shaping | `checks/capabilities.json` marks `TextShaping` partial; `tests/text_conformance` covers CJK, emoji clusters, combining marks, line breaks, and fallback, `tests/text_v2` covers shared bidi plans, bracket mirroring, caret mapping, COLR/CPAL masks, and malformed fallback, and `tests/text_v3` covers bounded UBA levels/isolates, level reordering, canonical mirroring, and bounded COLR v1 gradients/transforms/fallback | `partial` |
 | Accessibility | `moui_sun/accessibility` provides the portable core plus checked-in macOS NSAccessibility, Windows UIA, and Linux AT-SPI2 adapter packages over a shared deterministic host engine; build/link scripts, `tests/accessibility_hosts`, and `tests/accessibility_hosts_proof` exercise the routes and seams deterministically. Linux compile/link and 183/183 engine checks were observed locally; macOS/Windows compile/link steps use explicit SKIP when SDK/runtime is unavailable. No inspector or screen-reader observation, and mobile bridges remain future work. | `partial` |
 | Input/IME | `tests/macos_sun_ime_smoke/main.mbt` uses `native_ime_runtime_smoke=true`; macOS-only | `partial` |
@@ -376,7 +386,7 @@ command, and a test or case name.
 - `sun-mobile-gap` — `local` — `tests/parity/matrix.json`; `node --test tests/parity/matrix.test.mjs`; test `the six target platforms exclude WASM/web and keep mobile capability cells unknown`
 - `sun-web-scope` — `local` — `tests/parity/matrix.json`; `node --test tests/parity/matrix.test.mjs`; test `the six target platforms exclude WASM/web and keep mobile capability cells unknown`; records that separate wasm-gc partial evidence lives in `wasmWebEvidence` while mobile cells stay unknown
 - `sun-browser-smoke` — `local` — `scripts/run-wasm-browser-smoke.mjs`; `node scripts/run-wasm-browser-smoke.mjs`; CI step `Run wasm-gc real-browser Canvas2D smoke`; Linux CI run `50496837523` artifact `moui-sun-wasm-browser-evidence` observed headless Google Chrome `158.0.8127.88` pass with `putImageData`/`getImageData`, checksum `2412021406753178770`, and byte-identical repeats; boundary `real-browser-canvas2d-dom-not-webgpu`
-- `sun-backend` — `local` — `moui_sun_renderer/backend/selector_test.mbt`; `moon test moui_sun_renderer/backend --target native`; test `macOS with a compatible native surface selects Metal`
+- `sun-backend` — `local` — `moui_sun_renderer/backend/selector_test.mbt`; `moon test moui_sun_renderer/backend --target native`; test `macOS with a compatible native surface selects Metal`; supports backend policy behind `sun-raster` (macOS Metal; Linux Vulkan/GLES; Windows D3D12 > Vulkan > GLES; CPU fallback), with shared 16-fixture offscreen proofs keeping GPU coverage partial
 - `sun-text-catalog` — `local` — `tools/capabilities/capabilities_test.mbt`; `moon test tools/capabilities --target native`; test `sun capability catalog is complete and uses the owned labels`
 - `sun-text-conformance` — `local` — `tests/text_conformance/cases.mbt`; `moon run tests/text_conformance --target native -- --out artifacts/text-conformance`; cases `cjk.clusters.mixed_scripts`, `bidi.visual.latin_hebrew`, `emoji.zwj.cluster`
 - `sun-text-v2` — `local` — `tests/text_v2/cases.mbt`; `moon run tests/text_v2 --target native -- --out artifacts/text-v2`; cases `bidi.rtl_base.multiple_runs`, `bidi.brackets.display_mirroring`, `color.model.colr_v0_cpal_v1`, `renderer.color.pixels_alpha`, `renderer.pixels.byte_stable`

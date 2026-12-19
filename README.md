@@ -19,27 +19,35 @@ The provider owns backend negotiation behind `sun-raster`:
 - `sun_metal` is the internal direct-Metal backend imported from MoUI's former
   `moui_metal_renderer/` package. It is never published as a MoUI provider.
 - `sun_vulkan` is the internal Linux/Windows offscreen visual backend. It
-  renders the evidenced rect/rounded/gradient subset, reads RGBA8 back through
-  a host-visible buffer, and uses a pre-bound CPU companion for text, images,
-  unsupported commands, and one-shot recovery.
+  renders the evidenced rect/rounded/linear-gradient subset plus the shared
+  backend-neutral fixtures for solid/two-stop brushes, strokes, rectangular
+  clip, affine transform, nested opacity, and an internal proof-only RGBA8
+  texture/composite path; it reads RGBA8 back through a host-visible buffer and
+  uses a pre-bound CPU companion for public images, text, `StopsGradient`
+  multi-stop/conic brushes, unsupported commands, and one-shot recovery.
 - `sun_d3d12` is the internal Windows-first offscreen visual backend. It uses
   only system `d3d12.dll`, `dxgi.dll`, and `d3dcompiler_47.dll` APIs, owns a
   device/queue/context lifecycle, renders clear, rect, rounded rect, and
   two-stop linear/radial gradients through the shared 76-byte visual wire
-  geometry, and reads R8G8B8A8 pixels back through a GPU buffer. WARP evidence
-  is recorded only when WARP is explicitly observed; Linux and macOS link a
-  portable typed-failure shim. Text, images, paths, shadows, strokes, layers,
-  filters, shader effects, rounded/path clips, platform views, overlays, and
-  unsupported commands take the one-shot CPU companion.
+  geometry, and reads R8G8B8A8 pixels back through a GPU buffer. Its pre-device
+  gate-audited shared fixtures accept five fills, rectangular clip/transform/
+  opacity, and the internal proof-only texture/composite path pending observed
+  Windows runtime checksums; strokes, `StopsGradient` multi-stop/conic brushes,
+  public `DrawImage`, text, paths, shadows, layers, filters, shader effects,
+  rounded/path clips, platform views, overlays, and unsupported commands take
+  the one-shot CPU companion. WARP evidence is recorded only when WARP is
+  explicitly observed; Linux and macOS link a portable typed-failure shim.
 - `sun_gles` is the internal Linux/Android offscreen visual backend. It uses
   only system EGL/GLES APIs (`libEGL`, `libGLESv2`/`libGLESv3`), creates an
   offscreen RGBA8 PBuffer target, reads pixels back with `glReadPixels`, and
   presents through the host CPU route. It reuses the shared 76-byte visual wire
-  geometry and proves clear, rect, rounded rect, and two-stop linear/radial
-  gradients; macOS and Windows link a portable typed-failure shim and never
-  select it. Text, images, paths, shadows, layers, filters, shader effects,
-  rounded/path clips, platform views, and overlays take the one-shot CPU
-  companion.
+  geometry and proves clear, rect, rounded rect, solid/two-stop linear/radial
+  brush payloads, strokes, rectangular clip, affine transform, nested opacity,
+  and the proof-only RGBA8 texture/composite path; macOS and Windows link a
+  portable typed-failure shim and never select it. Public images, text,
+  `StopsGradient` multi-stop/conic brushes, paths, shadows, layers, filters,
+  shader effects, rounded/path clips, platform views, and overlays take the
+  one-shot CPU companion.
 
 Selection happens once at bind time. On macOS, Sun prefers Metal when the host
 surface has a compatible native surface and the Metal device probe succeeds;
@@ -51,7 +59,7 @@ probe.
 
 If a Metal, Vulkan, GLES, or D3D12 bind fails, Sun binds CPU once and returns
 that CPU session. A bound Vulkan, GLES, or D3D12 session activates its pre-bound CPU companion
-once for an unsupported command, failed submission, or injected context loss;
+once for a gate-rejected command, failed submission, or injected context loss;
 GLES and D3D12 require a full repaint on fallback and expose the recovery count.
 There is no per-frame backend switch and no repeated per-frame retry; disposal
 is idempotent.
@@ -160,8 +168,10 @@ moon test moui_sun_renderer/metal --target native
 moon test moui_sun_renderer/vulkan --target native
 moon test moui_sun_renderer/gles --target native
 moon test moui_sun_renderer/d3d12 --target native
+moon test moui_sun_renderer/gpu_proof_contract --target native
 moon test tests/golden --target native
 moon test tools/capabilities --target native
+moon test tests/vulkan_smoke --target native
 moon run tests/vulkan_smoke --target native
 node scripts/run-vulkan-smoke.mjs
 moon test tests/gles_smoke --target native
@@ -185,30 +195,58 @@ and never records a pass.
 `--package-dry-run` prints a `SKIP:` with the toolchain limitation when
 `moon package --dry-run` is not implemented.
 
+The Vulkan wrapper writes `artifacts/vulkan-smoke/report.json` and
+`artifacts/vulkan-smoke/vulkan-smoke.log`, records the device/driver/API strings,
+and requires two byte-identical renders with equal FNV-1a64 checksums for the
+legacy proof and every shared feature when Vulkan is available. Its boundary is
+`offscreen-vulkan-proof-not-physical-desktop-L3`; a host without a Vulkan loader
+or compatible RGBA8 offscreen device prints an explicit `SKIP:` and records no
+fabricated feature pass. The shared contract has 15 visual command fixtures
+(fills, solid/two-stop brush payloads, strokes, rectangular clip, affine
+transform, nested opacity/transform) plus `texture_composite`; all 16 are
+gate-accepted and repeat-checked on Vulkan and GLES, while multi-stop linear/
+radial and conic `StopsGradient` brush payloads are gate-rejected to CPU once.
+On this Linux host, llvmpipe (`LLVM 20.1.2, 256 bits`)
+with driver `104865800` and API `1.4.318` reported 460 non-clear legacy pixels
+at FNV-1a64 `6107042109939097997`; the repeat-identical shared feature
+checksums are recorded in `tests/parity/matrix.json`.
+
 The GLES wrapper writes `artifacts/gles-smoke/report.json`, defaults to
 `EGL_PLATFORM=surfaceless` and `LIBGL_ALWAYS_SOFTWARE=1`, records the observed
 driver/renderer strings, and requires two byte-identical renders with equal
-FNV-1a64 checksums when GLES is available. Its Linux boundary is
+FNV-1a64 checksums for the legacy proof and every shared feature when GLES is
+available. Its Linux boundary is
 `offscreen-gles-not-physical-desktop-L3`; the Android host-simulated run uses
 `offscreen-gles-android-host-sim`. Mesa llvmpipe offscreen rendering is
 legitimate runtime evidence and must be labeled as such, never as
 physical-desktop L3 or physical Android device proof. The Android NDK route
 compiles and links the GLES native object for `arm64-v8a` and `x86_64` against
 system `libEGL`/`libGLESv2`; that is compile/link evidence, not Android runtime
-or physical-device proof.
+or physical-device proof. On this Linux host, Mesa
+`llvmpipe (LLVM 20.1.2, 256 bits)` with version
+`OpenGL ES 3.2 Mesa 25.2.8-0ubuntu0.24.04.4` and API `GLES2` reported 860
+non-clear legacy pixels at FNV-1a64 `13094778244054615789`; the repeat-identical
+shared feature checksums match the local Vulkan values and are recorded in
+`tests/parity/matrix.json`.
 
 The D3D12 wrapper writes `artifacts/d3d12-smoke/report.json` and
 `artifacts/d3d12-smoke/d3d12-smoke.log`, and requires two byte-identical renders
-with equal FNV-1a64 checksums when D3D12 is available. An observed WARP run
+with equal FNV-1a64 checksums plus per-feature statuses when D3D12 is
+available; the five stroke fixtures must report
+`gate-rejected-cpu-fallback`, not a fabricated pixel pass, while the five fills,
+rectangular clip/transform/opacity, and proof-only texture fixtures are
+gate-accepted pending observed Windows runtime checksums. An observed WARP run
 records `adapter: "warp"` and uses boundary
 `offscreen-warp-not-physical-desktop-L3`; an observed hardware adapter uses
 `offscreen-d3d12-proof-not-physical-desktop-L3`; an unavailable loader,
-compiler, or adapter prints `SKIP:` and records
-`offscreen-d3d12-not-run-on-host`. WARP offscreen rendering is legitimate
+compiler, or adapter prints `SKIP:` with its observed stage diagnostic and
+records `offscreen-d3d12-not-run-on-host`. WARP offscreen rendering is legitimate
 runtime evidence for the proven clear/rect/rounded/two-stop-gradient subset and
 must say so, but it is not physical-desktop L3 evidence or native-window
-presentation. Linux and macOS compile the portable loader-missing shim and
-report an explicit `SKIP:`; malformed reports or checksum mismatches fail.
+presentation. On this Linux host the portable shim reports
+`SKIP: D3D12 loader or shader compiler missing: D3D12 loader missing (portable shim)`.
+Linux and macOS compile the portable loader-missing shim and report an explicit
+`SKIP:`; malformed reports or checksum mismatches fail.
 
 The wasm browser wrapper writes `artifacts/wasm-browser-smoke/report.json`,
 `summary.md`, and `browser-smoke.log`, locates only a system
@@ -232,7 +270,9 @@ non-clear pixels and both repeat renders at FNV-1a64 checksum
 `offscreen-warp-not-physical-desktop-L3`. This is runtime evidence for the
 proven clear/rect/rounded-rect/two-stop-gradient subset, not physical-desktop
 L3 or native-window presentation, and unavailable hosts remain explicit
-`SKIP`.
+`SKIP`. Observed Windows runtime checksums for all 11 accepted shared D3D12
+feature/texture scenes remain pending; pre-device tests validate the gate and
+invalid-size rejection.
 
 Metal tests that need a device compile on every host through the portable C
 stub and skip at runtime when `MTLCreateSystemDefaultDevice` finds no device.
@@ -245,15 +285,16 @@ moon run tests/macos_metal_smoke --target native
 The explicit package list avoids walking desktop backend packages that only
 compile on their matching host. CI covers Linux, macOS, and Windows: Linux runs
 metadata, formatting, native checks, Sun tests, golden scenes, and the Sun
-control matrix plus the Vulkan package/proof, GLES package/smoke-source tests,
-and exactly one `scripts/run-gles-smoke.mjs` proof step whose report and log
-are uploaded, plus the bounded wasm-gc real-browser Canvas2D step whose report,
-summary, and log are uploaded; macOS runs Sun tests, golden scenes, the Metal
+control matrix plus the Vulkan package/proof, shared GPU proof contract, Vulkan
+smoke-source tests, GLES package/smoke-source tests, and exactly one
+`scripts/run-gles-smoke.mjs` proof step whose report and log are uploaded, plus
+the bounded wasm-gc fake-canvas and real-browser Canvas2D steps whose reports,
+summaries, and logs are uploaded; macOS runs Sun tests, golden scenes, the Metal
 smoke, and the host smokes; Windows runs Sun core, provider, Vulkan package,
-GLES portable shim, D3D12 package and smoke-source tests, and golden tests,
-including the cross-platform CPU-present regression, plus exactly one D3D12
-proof step whose report and log are uploaded. Linux and macOS compile the
-D3D12 portable shim.
+shared GPU proof contract, Vulkan smoke-source, GLES portable shim, D3D12
+package and smoke-source tests, and golden tests, including the cross-platform
+CPU-present regression, plus exactly one D3D12 proof step whose report and log
+are uploaded. Linux and macOS compile the D3D12 portable shim.
 The Android job runs host tests, builds both CPU ABIs with NDK, validates the
 per-ABI GLES fields in `build.json`, runs the host-simulated GLES smoke with
 the Android boundary, builds/verifies the x86_64 proof APK, and runs the
@@ -304,7 +345,8 @@ module that Sun's example entrypoints import is not a workspace member.
 Headless Xvfb and CI runner results are behavior evidence. They are not
 physical-desktop L3 evidence and must not be labeled as L3. Matching
 desktop/device evidence, with the presentation route actually observed, is the
-only route to an L3 claim. The GLES proof labels offscreen llvmpipe/CI evidence
+only route to an L3 claim. The Vulkan proof labels offscreen llvmpipe/CI evidence
+`offscreen-vulkan-proof-not-physical-desktop-L3`; the GLES proof labels offscreen llvmpipe/CI evidence
 `offscreen-gles-not-physical-desktop-L3` or
 `offscreen-gles-android-host-sim`; neither label is an L3 or physical Android
 device claim. The D3D12 proof labels observed WARP offscreen evidence
