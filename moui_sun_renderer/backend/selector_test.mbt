@@ -7,6 +7,7 @@ fn selector_facts(
   vulkan_loader_available~ : Bool = true,
   d3d12_probe_ok~ : Bool = false,
   gles_probe_ok~ : Bool = false,
+  gles_loader_available~ : Bool = true,
 ) -> @backend.SunBackendFacts {
   @backend.SunBackendFacts::new(
     host_os~,
@@ -16,61 +17,92 @@ fn selector_facts(
     vulkan_loader_available~,
     d3d12_probe_ok~,
     gles_probe_ok~,
+    gles_loader_available~,
   )
 }
 
 ///|
-test "macOS selection matrix: Metal needs a native surface and a working probe" {
+test "macOS selection matrix: Metal, then Vulkan, then CPU" {
   for has_native_surface in [true, false] {
     for metal_probe_ok in [true, false] {
       for vulkan_probe_ok in [true, false] {
-        let selection = @backend.select_sun_backend(
-          selector_facts(
-            host_os=@backend.SunHostMacos,
-            has_native_surface~,
-            metal_probe_ok~,
-            vulkan_probe_ok~,
-          ),
-        )
-        let expected = if !has_native_surface {
-          @backend.SunUseCpu(@backend.SunCpuNoNativeSurface)
-        } else if !metal_probe_ok {
-          @backend.SunUseCpu(@backend.SunCpuMetalProbeFailed)
-        } else {
-          @backend.SunUseMetal
+        for vulkan_loader_available in [true, false] {
+          for gles_probe_ok in [true, false] {
+            for gles_loader_available in [true, false] {
+              let selection = @backend.select_sun_backend(
+                selector_facts(
+                  host_os=@backend.SunHostMacos,
+                  has_native_surface~,
+                  metal_probe_ok~,
+                  vulkan_probe_ok~,
+                  vulkan_loader_available~,
+                  d3d12_probe_ok=false,
+                  gles_probe_ok~,
+                  gles_loader_available~,
+                ),
+              )
+              let expected = if has_native_surface && metal_probe_ok {
+                @backend.SunUseMetal
+              } else if vulkan_probe_ok {
+                @backend.SunUseVulkan
+              } else if !has_native_surface {
+                @backend.SunUseCpu(@backend.SunCpuNoNativeSurface)
+              } else {
+                @backend.SunUseCpu(@backend.SunCpuMetalProbeFailed)
+              }
+              assert_eq(selection, expected)
+            }
+          }
         }
-        assert_eq(selection, expected)
       }
     }
   }
 }
 
 ///|
-test "Linux selection matrix: Vulkan wins on a working probe without a native surface" {
+test "Linux selection matrix: Vulkan, then GLES, then CPU" {
   for has_native_surface in [true, false] {
     for vulkan_probe_ok in [true, false] {
       for metal_probe_ok in [true, false] {
-        let selection = @backend.select_sun_backend(
-          selector_facts(
-            host_os=@backend.SunHostLinux,
-            has_native_surface~,
-            metal_probe_ok~,
-            vulkan_probe_ok~,
-          ),
-        )
-        let expected = if vulkan_probe_ok {
-          @backend.SunUseVulkan
-        } else {
-          @backend.SunUseCpu(@backend.SunCpuVulkanProbeFailed)
+        for vulkan_loader_available in [true, false] {
+          for gles_probe_ok in [true, false] {
+            for gles_loader_available in [true, false] {
+              for d3d12_probe_ok in [true, false] {
+                let selection = @backend.select_sun_backend(
+                  selector_facts(
+                    host_os=@backend.SunHostLinux,
+                    has_native_surface~,
+                    metal_probe_ok~,
+                    vulkan_probe_ok~,
+                    vulkan_loader_available~,
+                    d3d12_probe_ok~,
+                    gles_probe_ok~,
+                    gles_loader_available~,
+                  ),
+                )
+                let expected = if vulkan_probe_ok {
+                  @backend.SunUseVulkan
+                } else if gles_probe_ok {
+                  @backend.SunUseGles
+                } else if !vulkan_loader_available {
+                  @backend.SunUseCpu(@backend.SunCpuVulkanLoaderMissing)
+                } else if !gles_loader_available {
+                  @backend.SunUseCpu(@backend.SunCpuGlesLoaderMissing)
+                } else {
+                  @backend.SunUseCpu(@backend.SunCpuGlesProbeFailed)
+                }
+                assert_eq(selection, expected)
+              }
+            }
+          }
         }
-        assert_eq(selection, expected)
       }
     }
   }
 }
 
 ///|
-test "a missing Vulkan loader and a failed Vulkan probe report distinct CPU reasons" {
+test "Linux and Android report distinct missing GLES loader and failed GLES probe reasons" {
   let missing_loader = @backend.select_sun_backend(
     selector_facts(
       host_os=@backend.SunHostLinux,
@@ -78,6 +110,8 @@ test "a missing Vulkan loader and a failed Vulkan probe report distinct CPU reas
       metal_probe_ok=false,
       vulkan_probe_ok=false,
       vulkan_loader_available=false,
+      gles_probe_ok=false,
+      gles_loader_available=false,
     ),
   )
   assert_eq(
@@ -88,44 +122,128 @@ test "a missing Vulkan loader and a failed Vulkan probe report distinct CPU reas
     @backend.SunCpuReason::label(@backend.SunCpuVulkanLoaderMissing),
     "Vulkan loader missing",
   )
-  let failed_probe = @backend.select_sun_backend(
+  let gles_missing_loader = @backend.select_sun_backend(
     selector_facts(
-      host_os=@backend.SunHostWindows,
+      host_os=@backend.SunHostLinux,
       has_native_surface=true,
       metal_probe_ok=false,
       vulkan_probe_ok=false,
       vulkan_loader_available=true,
+      gles_probe_ok=false,
+      gles_loader_available=false,
     ),
   )
-  assert_eq(failed_probe, @backend.SunUseCpu(@backend.SunCpuVulkanProbeFailed))
+  assert_eq(
+    gles_missing_loader,
+    @backend.SunUseCpu(@backend.SunCpuGlesLoaderMissing),
+  )
+  assert_eq(
+    @backend.SunCpuReason::label(@backend.SunCpuGlesLoaderMissing),
+    "GLES loader missing",
+  )
+  let gles_failed_probe = @backend.select_sun_backend(
+    selector_facts(
+      host_os=@backend.SunHostAndroid,
+      has_native_surface=true,
+      metal_probe_ok=false,
+      vulkan_probe_ok=false,
+      vulkan_loader_available=true,
+      gles_probe_ok=false,
+      gles_loader_available=true,
+    ),
+  )
+  assert_eq(
+    gles_failed_probe,
+    @backend.SunUseCpu(@backend.SunCpuGlesProbeFailed),
+  )
+  assert_eq(
+    @backend.SunCpuReason::label(@backend.SunCpuGlesProbeFailed),
+    "GLES loader, display, context, or RGBA8 probe failed",
+  )
 }
 
 ///|
-test "Windows selection matrix: Vulkan wins on a working probe without a native surface" {
+test "Windows selection matrix: D3D12-compatible order is Vulkan, then GLES, then CPU" {
   for has_native_surface in [true, false] {
     for vulkan_probe_ok in [true, false] {
       for metal_probe_ok in [true, false] {
-        let selection = @backend.select_sun_backend(
-          selector_facts(
-            host_os=@backend.SunHostWindows,
-            has_native_surface~,
-            metal_probe_ok~,
-            vulkan_probe_ok~,
-          ),
-        )
-        let expected = if vulkan_probe_ok {
-          @backend.SunUseVulkan
-        } else {
-          @backend.SunUseCpu(@backend.SunCpuVulkanProbeFailed)
+        for vulkan_loader_available in [true, false] {
+          for gles_probe_ok in [true, false] {
+            for gles_loader_available in [true, false] {
+              for d3d12_probe_ok in [true, false] {
+                let selection = @backend.select_sun_backend(
+                  selector_facts(
+                    host_os=@backend.SunHostWindows,
+                    has_native_surface~,
+                    metal_probe_ok~,
+                    vulkan_probe_ok~,
+                    vulkan_loader_available~,
+                    d3d12_probe_ok~,
+                    gles_probe_ok~,
+                    gles_loader_available~,
+                  ),
+                )
+                let expected = if vulkan_probe_ok {
+                  @backend.SunUseVulkan
+                } else if gles_probe_ok {
+                  @backend.SunUseGles
+                } else if !vulkan_loader_available {
+                  @backend.SunUseCpu(@backend.SunCpuVulkanLoaderMissing)
+                } else if !gles_loader_available {
+                  @backend.SunUseCpu(@backend.SunCpuGlesLoaderMissing)
+                } else {
+                  @backend.SunUseCpu(@backend.SunCpuGlesProbeFailed)
+                }
+                assert_eq(selection, expected)
+              }
+            }
+          }
         }
-        assert_eq(selection, expected)
       }
     }
   }
 }
 
 ///|
-test "D3D12 and GLES facts are reserved and do not change today's order" {
+test "Android selection matrix: GLES, then CPU" {
+  for has_native_surface in [true, false] {
+    for metal_probe_ok in [true, false] {
+      for vulkan_probe_ok in [true, false] {
+        for vulkan_loader_available in [true, false] {
+          for d3d12_probe_ok in [true, false] {
+            for gles_probe_ok in [true, false] {
+              for gles_loader_available in [true, false] {
+                let selection = @backend.select_sun_backend(
+                  selector_facts(
+                    host_os=@backend.SunHostAndroid,
+                    has_native_surface~,
+                    metal_probe_ok~,
+                    vulkan_probe_ok~,
+                    vulkan_loader_available~,
+                    d3d12_probe_ok~,
+                    gles_probe_ok~,
+                    gles_loader_available~,
+                  ),
+                )
+                let expected = if gles_probe_ok {
+                  @backend.SunUseGles
+                } else if !gles_loader_available {
+                  @backend.SunUseCpu(@backend.SunCpuGlesLoaderMissing)
+                } else {
+                  @backend.SunUseCpu(@backend.SunCpuGlesProbeFailed)
+                }
+                assert_eq(selection, expected)
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+///|
+test "Windows keeps the D3D12 fact reserved while GLES follows Vulkan" {
   let windows = @backend.select_sun_backend(
     selector_facts(
       host_os=@backend.SunHostWindows,
@@ -136,6 +254,18 @@ test "D3D12 and GLES facts are reserved and do not change today's order" {
     ),
   )
   assert_eq(windows, @backend.SunUseVulkan)
+  let windows_gles = @backend.select_sun_backend(
+    selector_facts(
+      host_os=@backend.SunHostWindows,
+      has_native_surface=true,
+      metal_probe_ok=false,
+      vulkan_probe_ok=false,
+      vulkan_loader_available=true,
+      d3d12_probe_ok=false,
+      gles_probe_ok=true,
+    ),
+  )
+  assert_eq(windows_gles, @backend.SunUseGles)
   let linux = @backend.select_sun_backend(
     selector_facts(
       host_os=@backend.SunHostLinux,
@@ -145,7 +275,7 @@ test "D3D12 and GLES facts are reserved and do not change today's order" {
       gles_probe_ok=true,
     ),
   )
-  assert_eq(linux, @backend.SunUseCpu(@backend.SunCpuVulkanProbeFailed))
+  assert_eq(linux, @backend.SunUseGles)
 }
 
 ///|

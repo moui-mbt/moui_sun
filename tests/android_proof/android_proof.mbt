@@ -221,3 +221,300 @@ fn android_proof_text_smoke() -> Int32 {
 pub fn android_proof_text_check() -> Int32 {
   android_proof_text_smoke()
 }
+
+///|
+let android_gles_proof_checksum_value : Ref[UInt64] = Ref(0UL)
+
+///|
+let android_gles_proof_non_clear_value : Ref[Int32] = Ref(0)
+
+///|
+let android_gles_scene_width : Int32 = 64
+
+///|
+let android_gles_scene_height : Int32 = 32
+
+///|
+fn android_gles_status_code(status : @gles.SunGlesStatus) -> Int32 {
+  match status {
+    @gles.SunGlesReady => 1
+    @gles.SunGlesLoaderMissing => 2
+    @gles.SunGlesNoDisplay => 3
+    @gles.SunGlesNoDevice => 4
+    @gles.SunGlesUnsupported => 5
+    @gles.SunGlesInitFailed => 6
+  }
+}
+
+///|
+fn android_gles_scene() -> Array[@core.DrawCommand] {
+  [
+    Clear(@core.Color::white()),
+    FillRect(
+      @core.Rect::new(x=2.0, y=2.0, width=8.0, height=8.0),
+      @core.Color::rgba(r=1.0, g=0.0, b=0.0, a=1.0),
+    ),
+    FillRoundedRect(
+      @core.RoundedRect::new(
+        rect=@core.Rect::new(x=12.0, y=2.0, width=8.0, height=8.0),
+        radius=3.0,
+      ),
+      @core.Color::rgba(r=0.0, g=0.0, b=1.0, a=1.0),
+    ),
+    FillRoundedRectBrush(
+      @core.RoundedRect::new(
+        rect=@core.Rect::new(x=2.0, y=12.0, width=28.0, height=12.0),
+        radius=0.0,
+      ),
+      @core.Brush::linear_gradient(
+        start=@core.Point::new(x=2.0, y=12.0),
+        end=@core.Point::new(x=30.0, y=12.0),
+        start_color=@core.Color::rgba(r=1.0, g=0.0, b=0.0, a=1.0),
+        end_color=@core.Color::rgba(r=0.0, g=0.0, b=1.0, a=1.0),
+      ),
+    ),
+    FillRoundedRectBrush(
+      @core.RoundedRect::new(
+        rect=@core.Rect::new(x=40.0, y=12.0, width=20.0, height=20.0),
+        radius=0.0,
+      ),
+      @core.Brush::radial_gradient(
+        center=@core.Point::new(x=50.0, y=22.0),
+        radius=9.0,
+        center_color=@core.Color::rgba(r=0.0, g=1.0, b=0.0, a=1.0),
+        edge_color=@core.Color::rgba(r=0.0, g=0.0, b=0.0, a=1.0),
+      ),
+    ),
+  ]
+}
+
+///|
+fn android_gles_pixel_at(
+  pixels : Bytes,
+  width : Int32,
+  x : Int32,
+  y : Int32,
+) -> (Int32, Int32, Int32, Int32) {
+  let index = (y * width + x) * 4
+  (
+    pixels[index].to_int(),
+    pixels[index + 1].to_int(),
+    pixels[index + 2].to_int(),
+    pixels[index + 3].to_int(),
+  )
+}
+
+///|
+fn android_gles_rgb_near(
+  pixels : Bytes,
+  width : Int32,
+  x : Int32,
+  y : Int32,
+  red~ : Int32,
+  green~ : Int32,
+  blue~ : Int32,
+  tolerance~ : Int32,
+) -> Bool {
+  let (r, g, b, _a) = android_gles_pixel_at(pixels, width, x, y)
+  (r - red).abs() <= tolerance &&
+  (g - green).abs() <= tolerance &&
+  (b - blue).abs() <= tolerance
+}
+
+///|
+fn android_gles_check_scene(
+  pixels : Bytes,
+  width : Int32,
+  height : Int32,
+) -> Bool {
+  pixels.length() == width * height * 4 &&
+  android_gles_rgb_near(
+    pixels,
+    width,
+    0,
+    0,
+    red=255,
+    green=255,
+    blue=255,
+    tolerance=2,
+  ) &&
+  android_gles_rgb_near(
+    pixels,
+    width,
+    6,
+    6,
+    red=255,
+    green=0,
+    blue=0,
+    tolerance=8,
+  ) &&
+  android_gles_rgb_near(
+    pixels,
+    width,
+    12,
+    2,
+    red=255,
+    green=255,
+    blue=255,
+    tolerance=12,
+  ) &&
+  android_gles_rgb_near(
+    pixels,
+    width,
+    16,
+    6,
+    red=0,
+    green=0,
+    blue=255,
+    tolerance=8,
+  ) &&
+  android_gles_rgb_near(
+    pixels,
+    width,
+    3,
+    15,
+    red=255,
+    green=0,
+    blue=0,
+    tolerance=24,
+  ) &&
+  android_gles_rgb_near(
+    pixels,
+    width,
+    29,
+    15,
+    red=0,
+    green=0,
+    blue=255,
+    tolerance=24,
+  ) &&
+  android_gles_rgb_near(
+    pixels,
+    width,
+    50,
+    22,
+    red=0,
+    green=235,
+    blue=0,
+    tolerance=24,
+  ) &&
+  android_gles_rgb_near(
+    pixels,
+    width,
+    59,
+    22,
+    red=0,
+    green=0,
+    blue=0,
+    tolerance=8,
+  ) &&
+  android_gles_rgb_near(
+    pixels,
+    width,
+    62,
+    14,
+    red=255,
+    green=255,
+    blue=255,
+    tolerance=2,
+  )
+}
+
+///|
+fn android_gles_non_clear_count(pixels : Bytes) -> Int32 {
+  let mut count = 0
+  for index in 0..<(pixels.length() / 4) {
+    let offset = index * 4
+    if pixels[offset] != 255 ||
+      pixels[offset + 1] != 255 ||
+      pixels[offset + 2] != 255 ||
+      pixels[offset + 3] != 255 {
+      count = count + 1
+    }
+  }
+  count
+}
+
+///|
+/// Probe the system EGL/GLES stack and run the shared visual proof twice when
+/// a context exists. Return 0 for a passing offscreen proof; return the typed
+/// probe code (2..6) when no display/context is available, or 7..12 when a
+/// ready context failed a proof check (13 when no painted pixels were found).
+/// On an Android runtime this uses the NDK's
+/// system libEGL/libGLESv2; on a host it is host-simulated, never a physical
+/// Android device proof by itself.
+#export_name("moui_android_gles_run_proof")
+pub fn android_gles_run_proof() -> Int32 {
+  let probe = @gles.gles_probe()
+  let status_code = android_gles_status_code(probe.status)
+  if probe.status != @gles.SunGlesReady {
+    return status_code
+  }
+  let clear = @core.Color::white()
+  let commands = android_gles_scene()
+  let first = match
+    @gles.gles_proof_pixels(
+      width=android_gles_scene_width,
+      height=android_gles_scene_height,
+      commands~,
+      clear~,
+    ) {
+    Ok(pixels) => pixels
+    Err(_) => return 7
+  }
+  let second = match
+    @gles.gles_proof_pixels(
+      width=android_gles_scene_width,
+      height=android_gles_scene_height,
+      commands~,
+      clear~,
+    ) {
+    Ok(pixels) => pixels
+    Err(_) => return 8
+  }
+  if !android_gles_check_scene(
+      first, android_gles_scene_width, android_gles_scene_height,
+    ) {
+    return 9
+  }
+  let first_hash = @gles.gles_fnv1a64(first)
+  let second_hash = @gles.gles_fnv1a64(second)
+  if first_hash != second_hash {
+    return 10
+  }
+  if first.length() != second.length() {
+    return 11
+  }
+  for index in 0..<first.length() {
+    if first[index] != second[index] {
+      return 12
+    }
+  }
+  let painted = android_gles_non_clear_count(first)
+  if painted <= 0 {
+    return 13
+  }
+  android_gles_proof_checksum_value.val = first_hash
+  android_gles_proof_non_clear_value.val = painted
+  // 0 marks a passing proof; the probe status export remains the typed code
+  // (1 when the probe is ready).
+  0
+}
+
+///|
+#export_name("moui_android_gles_probe_status")
+pub fn android_gles_probe_status() -> Int32 {
+  android_gles_status_code(@gles.gles_probe().status)
+}
+
+///|
+#export_name("moui_android_gles_proof_checksum")
+pub fn android_gles_proof_checksum() -> UInt64 {
+  android_gles_proof_checksum_value.val
+}
+
+///|
+#export_name("moui_android_gles_proof_non_clear")
+pub fn android_gles_proof_non_clear() -> Int32 {
+  android_gles_proof_non_clear_value.val
+}

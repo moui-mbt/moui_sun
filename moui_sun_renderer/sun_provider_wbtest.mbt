@@ -149,6 +149,200 @@ test "a bound Vulkan backend does not bind CPU" {
 }
 
 ///|
+test "Linux prefers Vulkan ahead of GLES and does not bind CPU" {
+  let vulkan_calls = Ref(0)
+  let gles_calls = Ref(0)
+  let cpu_calls = Ref(0)
+  let result = bind_sun_with(
+    @backend.SunBackendFacts::new(
+      host_os=@backend.SunHostLinux,
+      has_native_surface=true,
+      metal_probe_ok=false,
+      vulkan_probe_ok=true,
+      gles_probe_ok=true,
+    ),
+    metal_bind=() => Err("Metal must not be attempted"),
+    vulkan_bind=() => {
+      vulkan_calls.val = vulkan_calls.val + 1
+      Ok(sun_test_session())
+    },
+    gles_bind=() => {
+      gles_calls.val = gles_calls.val + 1
+      Ok(sun_test_session())
+    },
+    cpu_bind=() => {
+      cpu_calls.val = cpu_calls.val + 1
+      Bound(sun_test_session())
+    },
+  )
+  match result {
+    Bound(_) => ()
+    Rejected(message) => fail("expected Vulkan binding, rejected: " + message)
+  }
+  assert_eq(vulkan_calls.val, 1)
+  assert_eq(gles_calls.val, 0)
+  assert_eq(cpu_calls.val, 0)
+}
+
+///|
+test "Linux selects GLES after a failed Vulkan probe and does not touch Metal or Vulkan" {
+  let metal_calls = Ref(0)
+  let vulkan_calls = Ref(0)
+  let gles_calls = Ref(0)
+  let cpu_calls = Ref(0)
+  let result = bind_sun_with(
+    @backend.SunBackendFacts::new(
+      host_os=@backend.SunHostLinux,
+      has_native_surface=false,
+      metal_probe_ok=false,
+      vulkan_probe_ok=false,
+      gles_probe_ok=true,
+    ),
+    metal_bind=() => {
+      metal_calls.val = metal_calls.val + 1
+      Err("Metal must not be attempted")
+    },
+    vulkan_bind=() => {
+      vulkan_calls.val = vulkan_calls.val + 1
+      Err("Vulkan must not be attempted when the probe failed")
+    },
+    gles_bind=() => {
+      gles_calls.val = gles_calls.val + 1
+      Ok(sun_test_session())
+    },
+    cpu_bind=() => {
+      cpu_calls.val = cpu_calls.val + 1
+      Bound(sun_test_session())
+    },
+  )
+  match result {
+    Bound(_) => ()
+    Rejected(message) => fail("expected GLES binding, rejected: " + message)
+  }
+  assert_eq(metal_calls.val, 0)
+  assert_eq(vulkan_calls.val, 0)
+  assert_eq(gles_calls.val, 1)
+  assert_eq(cpu_calls.val, 0)
+}
+
+///|
+test "Android selects GLES ahead of CPU without touching Metal or Vulkan" {
+  let metal_calls = Ref(0)
+  let vulkan_calls = Ref(0)
+  let gles_calls = Ref(0)
+  let cpu_calls = Ref(0)
+  let result = bind_sun_with(
+    @backend.SunBackendFacts::new(
+      host_os=@backend.SunHostAndroid,
+      has_native_surface=false,
+      metal_probe_ok=true,
+      vulkan_probe_ok=true,
+      gles_probe_ok=true,
+    ),
+    metal_bind=() => {
+      metal_calls.val = metal_calls.val + 1
+      Err("Metal must not be attempted on Android")
+    },
+    vulkan_bind=() => {
+      vulkan_calls.val = vulkan_calls.val + 1
+      Err("Vulkan must not be attempted on Android")
+    },
+    gles_bind=() => {
+      gles_calls.val = gles_calls.val + 1
+      Ok(sun_test_session())
+    },
+    cpu_bind=() => {
+      cpu_calls.val = cpu_calls.val + 1
+      Bound(sun_test_session())
+    },
+  )
+  match result {
+    Bound(_) => ()
+    Rejected(message) =>
+      fail("expected Android GLES binding, rejected: " + message)
+  }
+  assert_eq(metal_calls.val, 0)
+  assert_eq(vulkan_calls.val, 0)
+  assert_eq(gles_calls.val, 1)
+  assert_eq(cpu_calls.val, 0)
+}
+
+///|
+test "GLES bind failure falls back to CPU exactly once" {
+  let metal_calls = Ref(0)
+  let vulkan_calls = Ref(0)
+  let gles_calls = Ref(0)
+  let cpu_calls = Ref(0)
+  let result = bind_sun_with(
+    @backend.SunBackendFacts::new(
+      host_os=@backend.SunHostLinux,
+      has_native_surface=false,
+      metal_probe_ok=false,
+      vulkan_probe_ok=false,
+      gles_probe_ok=true,
+    ),
+    metal_bind=() => {
+      metal_calls.val = metal_calls.val + 1
+      Err("Metal must not be attempted")
+    },
+    vulkan_bind=() => {
+      vulkan_calls.val = vulkan_calls.val + 1
+      Err("Vulkan must not be attempted")
+    },
+    gles_bind=() => {
+      gles_calls.val = gles_calls.val + 1
+      Err("GLES context creation failed")
+    },
+    cpu_bind=() => {
+      cpu_calls.val = cpu_calls.val + 1
+      Bound(sun_test_session())
+    },
+  )
+  match result {
+    Bound(_) => ()
+    Rejected(message) => fail("expected CPU fallback, rejected: " + message)
+  }
+  assert_eq(metal_calls.val, 0)
+  assert_eq(vulkan_calls.val, 0)
+  assert_eq(gles_calls.val, 1)
+  assert_eq(cpu_calls.val, 1)
+}
+
+///|
+test "Android GLES bind failure falls back to CPU once with both errors when rejected" {
+  let gles_calls = Ref(0)
+  let cpu_calls = Ref(0)
+  let result = bind_sun_with(
+    @backend.SunBackendFacts::new(
+      host_os=@backend.SunHostAndroid,
+      has_native_surface=false,
+      metal_probe_ok=false,
+      vulkan_probe_ok=false,
+      gles_probe_ok=true,
+    ),
+    metal_bind=() => Err("Metal not selected"),
+    vulkan_bind=() => Err("Vulkan not selected"),
+    gles_bind=() => {
+      gles_calls.val = gles_calls.val + 1
+      Err("GLES initialization failed")
+    },
+    cpu_bind=() => {
+      cpu_calls.val = cpu_calls.val + 1
+      Rejected("CPU presenter unavailable")
+    },
+  )
+  match result {
+    Rejected(message) => {
+      assert_true(message.contains("GLES initialization failed"))
+      assert_true(message.contains("CPU presenter unavailable"))
+    }
+    Bound(_) => fail("neither backend should have bound")
+  }
+  assert_eq(gles_calls.val, 1)
+  assert_eq(cpu_calls.val, 1)
+}
+
+///|
 test "Vulkan bind failure falls back to CPU exactly once" {
   let vulkan_calls = Ref(0)
   let cpu_calls = Ref(0)

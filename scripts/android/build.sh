@@ -34,6 +34,12 @@ write_skip() {
   "kind": "moui-sun-android-build",
   "status": "skipped",
   "reason": "${reason//\"/\\\"}",
+  "gles": {
+    "status": "skipped",
+    "compiled": false,
+    "linked": false,
+    "reason": "Android NDK route skipped; per-ABI GLES compile/link was not attempted"
+  },
   "evidenceBoundary": "NDK-compile-route-only; not device runtime proof"
 }
 JSON
@@ -51,6 +57,12 @@ write_failed() {
   "status": "failed",
   "reason": "${reason//\"/\\\"}",
   "log": "artifacts/android/build.log",
+  "gles": {
+    "status": "failed",
+    "compiled": false,
+    "linked": false,
+    "reason": "Android NDK build failed before per-ABI GLES compile/link evidence completed"
+  },
   "evidenceBoundary": "NDK-compile-route-only; not device runtime proof"
 }
 JSON
@@ -150,6 +162,7 @@ if [[ ! -f "$PROOF_C" ]]; then
 fi
 
 artifact_entries=()
+built_abis=()
 for spec in "${abi_specs[@]}"; do
   IFS=: read -r abi clang_triple <<<"$spec"
   CC="$NDK_BIN/${clang_triple}-clang"
@@ -184,25 +197,50 @@ for spec in "${abi_specs[@]}"; do
   run "NDK compile Android host/JNI bridge for $abi" \
     "$CC" "${CFLAGS[@]}" -c "$ROOT/moui_sun/host/android/native/android_host.c" \
     -o "$object_dir/android_host.o"
+  echo "Compiling Sun GLES native backend for $abi against NDK system EGL/GLESv2"
+  run "NDK compile Sun GLES backend for $abi" \
+    "$CC" "${CFLAGS[@]}" -I"$ROOT/moui_sun_renderer/gles/native" \
+    -c "$ROOT/moui_sun_renderer/gles/native/sun_gles.c" \
+    -o "$object_dir/sun_gles.o"
+  echo "Compiling Sun Metal portable stub for $abi (no Metal API on Android)"
+  run "NDK compile Sun Metal portable stub for $abi" \
+    "$CC" "${CFLAGS[@]}" -I"$ROOT/moui_sun_renderer/metal/native" \
+    -c "$ROOT/moui_sun_renderer/metal/native/sun_metal_unavailable.c" \
+    -o "$object_dir/sun_metal_unavailable.o"
 
   shared_library="$ARTIFACT_DIR/libmoui_sun_android_proof-$abi.so"
-  run "NDK link Android proof library for $abi" \
+  run "NDK link Android proof+GLES library for $abi against system libEGL/libGLESv2" \
     "$CC" -shared -Wl,-soname,"libmoui_sun_android_proof-$abi.so" \
     -Wl,--no-undefined -Wl,-z,relro -Wl,-z,now \
     -o "$shared_library" \
-    "$object_dir"/*.o -llog -landroid -ljnigraphics -lm -ldl
+    "$object_dir"/*.o -llog -landroid -ljnigraphics -lEGL -lGLESv2 -lm -ldl
 
   symbols="$(nm -D --defined-only "$shared_library" 2>/dev/null || true)"
   for symbol in moui_android_proof_run_offscreen moui_android_proof_checksum \
-                moui_android_surface_attach moui_android_text_face_metrics; do
+                moui_android_surface_attach moui_android_text_face_metrics \
+                moui_gles_probe moui_gles_context_create \
+                moui_gles_context_info moui_gles_draw_proof \
+                moui_gles_context_release moui_android_gles_probe_status \
+                moui_android_gles_run_proof \
+                moui_android_gles_proof_checksum \
+                moui_android_gles_proof_non_clear; do
     if ! grep -q " $symbol$" <<<"$symbols"; then
       write_failed "linked $shared_library does not export $symbol"
     fi
   done
   checksum="$(sha256sum "$shared_library" | awk '{print $1}')"
+  built_abis+=("$abi")
   artifact_entries+=(
-    "{\"abi\":\"$abi\",\"clangTriple\":\"$clang_triple\",\"artifact\":\"artifacts/android/$(basename "$shared_library")\",\"sha256\":\"$checksum\"}"
+    "{\"abi\":\"$abi\",\"clangTriple\":\"$clang_triple\",\"artifact\":\"artifacts/android/$(basename "$shared_library")\",\"sha256\":\"$checksum\",\"gles\":{\"compiled\":true,\"linked\":true,\"libraries\":[\"libEGL\",\"libGLESv2\"],\"sunGlesObject\":\"artifacts/android/$abi/objects/sun_gles.o\",\"symbols\":[\"moui_gles_probe\",\"moui_gles_context_create\",\"moui_gles_context_info\",\"moui_gles_draw_proof\",\"moui_gles_context_release\",\"moui_android_gles_probe_status\",\"moui_android_gles_run_proof\",\"moui_android_gles_proof_checksum\",\"moui_android_gles_proof_non_clear\"]}}"
   )
+done
+
+gles_abi_list=""
+for abi in "${built_abis[@]}"; do
+  if [[ -n "$gles_abi_list" ]]; then
+    gles_abi_list+=", "
+  fi
+  gles_abi_list+="\"$abi\""
 done
 
 {
@@ -222,6 +260,14 @@ done
     printf '    %s\n' "${artifact_entries[$index]}"
   done
   printf '  ],\n'
+  printf '  "gles": {\n'
+  printf '    "status": "passed",\n'
+  printf '    "compiled": true,\n'
+  printf '    "linked": true,\n'
+  printf '    "libraries": ["libEGL", "libGLESv2"],\n'
+  printf '    "abis": [%s],\n' "$gles_abi_list"
+  printf '    "evidenceBoundary": "NDK cross-compile and link only; no Android runtime or device proof"\n'
+  printf '  },\n'
   printf '  "evidenceBoundary": "NDK cross-compile route; no emulator or device presentation proof on this host",\n'
   printf '  "checksumBaseline": "2412021406753178770"\n'
   printf '}\n'

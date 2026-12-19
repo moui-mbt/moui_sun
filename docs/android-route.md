@@ -16,6 +16,14 @@ until a managed emulator or physical-device presentation/text run is observed.
 The shared smoke scene is route evidence; it is not evidence for every parity
 capability.
 
+The NDK route now also compiles and links the internal GLES backend for
+`arm64-v8a` and `x86_64` against NDK system `libEGL`/`libGLESv2`, and the CI
+job runs the GLES proof as a host simulation labeled
+`offscreen-gles-android-host-sim`. GLES is an internal backend behind
+`sun-raster`, never a second provider. The compile/link and host-simulated pixels
+do not claim an Android runtime or physical-device proof, and the 17 parity
+capability cells remain unknown.
+
 HarmonyOS remains a separate source-only `partial` route with no observed OHOS
 presentation or ArkUI text runtime proof.
 
@@ -44,6 +52,12 @@ presentation or ArkUI text runtime proof.
 - `native/sun_android_unavailable.c` is the portable shim used by desktop,
   wasm, and ordinary native links. It defines typed failures only; the NDK
   link excludes it and links `android_host.c` instead.
+- `moui_sun_renderer/gles/native/sun_gles.c` is compiled directly by the NDK
+  route when `__ANDROID__` is defined. It uses the NDK system headers
+  `<EGL/egl.h>` and `<GLES2/gl2.h>`, creates an offscreen RGBA8 PBuffer target,
+  reads back with `glReadPixels`, and links against system `libEGL` and
+  `libGLESv2`. `moui_sun/host/native/sun_host_platform.c` reports host code `4`
+  for `__ANDROID__`, so bind-time selection chooses `GLES > CPU` on Android.
 
 The JNI bridge resolves `JNI_OnLoad`'s `JavaVM`, attaches a current thread when
 needed, and maps exceptions, missing classes, allocation failures, invalid
@@ -85,6 +99,16 @@ supports `ANDROID_API` and `ANDROID_ABIS` overrides. See
 [`scripts/android/README.md`](../scripts/android/README.md) for the full
 environment contract.
 
+In addition to the CPU proof JNI library, each ABI step compiles
+`moui_sun_renderer/gles/native/sun_gles.c` with NDK clang and links the shared
+library with `-lEGL -lGLESv2`. The build verifies that the library exports the
+`moui_gles_probe`, `moui_gles_context_create`, `moui_gles_context_info`,
+`moui_gles_draw_proof`, `moui_gles_context_release`, and
+`moui_android_gles_*` proof symbols. `build.json` records top-level `gles`
+status plus per-artifact `gles.compiled`, `gles.linked`, `gles.libraries`
+(`libEGL`, `libGLESv2`), `sunGlesObject`, and symbol names. This is NDK
+cross-compile/link evidence only, not an Android runtime proof.
+
 API 28 is the route minimum because the MoonBit native runtime calls
 `getentropy`, which exists from Android API 28; lower levels fail at compile
 time rather than silently disabling randomness.
@@ -106,7 +130,9 @@ artifacts/android/libmoui_sun_android_proof-x86_64.so
 `artifacts/android/build.json` records the NDK version, API, ABI triples,
 artifact hashes, and `passed`/`skipped`/`failed` status. The CI job requires
 `passed`; a missing NDK on a local host produces an explicit `SKIP` reason and
-never a fabricated pass.
+never a fabricated pass. The CI check also requires the GLES compile/link flag
+for both ABIs, the two system libraries, the produced `sun_gles.o` object, and
+the ABI list in the top-level `gles` report.
 
 Local verification on 2026-12-19 with NDK 26.3.11579264 (r26d), API 28, and
 MoonBit 0.1.20261126 produced both shared libraries with status `passed`; the
@@ -150,6 +176,29 @@ all `2412021406753178770`, `offscreenStatus` `0`, `surfaceShimStatus` `2`, and
 `textStatus` `2` (`skipped`). The same job wrote `device-proof.json` with
 status `skipped` because no managed emulator or physical device was available.
 
+## Host-simulated GLES proof
+
+The GLES proof is the same deterministic 64x32 scene used by
+`tests/gles_smoke`: clear, filled rect, rounded rect, two-stop linear gradient,
+and two-stop radial gradient, rendered twice through the system EGL/GLES route
+with byte-identical pixels and equal FNV-1a64 checksums when available.
+
+On the Android CI runner, the host-simulated run is:
+
+```sh
+EGL_PLATFORM=surfaceless LIBGL_ALWAYS_SOFTWARE=1 \
+  MOUI_GLES_EVIDENCE_BOUNDARY=offscreen-gles-android-host-sim \
+  node scripts/run-gles-smoke.mjs
+```
+
+It writes `artifacts/gles-smoke/report.json` and records the actual vendor,
+renderer, version, and API strings plus the checksum and non-clear pixel count.
+An absent EGL display/loader/context is an explicit `SKIP:`. Mesa llvmpipe
+offscreen output on the Linux runner is legitimate host-simulated runtime
+evidence, but it is not Android runtime, emulator, or physical-device proof and
+it does not promote Android capability cells. The NDK build validates the
+actual Android cross-compile/link route separately in `build.json`.
+
 ## Evidence boundary and remaining work
 
 The following cells remain intentionally open:
@@ -157,6 +206,12 @@ The following cells remain intentionally open:
 - CI observed the checked-in job pass on 2026-12-19: both ABI artifacts
   compiled and the host JVM/JNI proof matched the expected checksum. This is
   compile-plus-host-JVM evidence, not an Android runtime proof.
+- The NDK build compiles/links `sun_gles.c` for `arm64-v8a` and `x86_64`
+  against system `libEGL`/`libGLESv2`; this is compile/link evidence only.
+- The GLES smoke runs on the Linux Android runner as host simulation labeled
+  `offscreen-gles-android-host-sim`; Mesa llvmpipe/offscreen output is allowed
+  as host-simulated evidence but is not an Android runtime or physical-device
+  proof.
 - No managed emulator or physical-device proof is implied by the JVM proof.
   `ANativeWindow_lock`/`unlockAndPost`, Java `Surface` ownership, and
   `android.text` metrics/measurement still need a real Android runtime.
@@ -166,7 +221,9 @@ The following cells remain intentionally open:
 - HarmonyOS remains a source-only `partial` route; its OHOS presentation and
   ArkUI text behavior are still unobserved.
 
-CI installs the NDK and runs the Android host/proof tests, the NDK build, and
-the JVM proof. The observed run wrote an explicit device-proof `SKIP` report
-because no emulator or physical device was available. Android remains
-`partial`; that is the intended honest status for this Linux-hosted step.
+CI installs the NDK and runs the Android host/proof tests, the GLES package host
+tests, the NDK build, the host-simulated GLES smoke with boundary
+`offscreen-gles-android-host-sim`, and the JVM proof. The observed run wrote an
+explicit device-proof `SKIP` report because no emulator or physical device was
+available. Android remains `partial`; that is the intended honest status for
+this Linux-hosted step, and GPU maturity remains `partial`.

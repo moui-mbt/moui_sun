@@ -28,6 +28,16 @@ int32_t moui_sun_host_is_macos(void) {
   return 0;
 }
 
+#elif defined(__ANDROID__)
+
+int32_t moui_sun_host_os(void) {
+  return 4;
+}
+
+int32_t moui_sun_host_is_macos(void) {
+  return 0;
+}
+
 #elif defined(__linux__)
 
 int32_t moui_sun_host_os(void) {

@@ -13,8 +13,8 @@ pub fn host_is_macos() -> Bool {
 
 ///|
 /// Host OS class as the tiny C probe reports it: 1 macOS, 2 Linux, 3 Windows,
-/// 0 other. Backend negotiation maps this to its own enum so the CPU host
-/// package never depends on the renderer module.
+/// 4 Android, 0 other. Backend negotiation maps this to its own enum so the CPU
+/// host package never depends on the renderer module.
 pub fn host_os_code() -> Int32 {
   sun_host_os_raw()
 }

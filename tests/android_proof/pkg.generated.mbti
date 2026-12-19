@@ -2,6 +2,14 @@
 package "wzzc-dev/moui_sun_tests/android_proof"
 
 // Values
+pub fn android_gles_probe_status() -> Int32
+
+pub fn android_gles_proof_checksum() -> UInt64
+
+pub fn android_gles_proof_non_clear() -> Int32
+
+pub fn android_gles_run_proof() -> Int32
+
 pub fn android_proof_baseline() -> UInt64
 
 pub fn android_proof_checksum() -> UInt64

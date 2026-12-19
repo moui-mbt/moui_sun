@@ -12,5 +12,6 @@ __pycache__/
 artifacts/
 .sun-metal-cache/
 .sun-vulkan-cache/
+.sun-gles-cache/
 .tools/
 dist/
