@@ -4,6 +4,10 @@ import {
   "wzzc-dev/moui_sun/accessibility" @a11y,
 }
 
+import {
+  "wzzc-dev/moui/core",
+} for "test"
+
 supported_targets = "native"
 
 // The shared deterministic state/mapping engine is a pure C translation unit

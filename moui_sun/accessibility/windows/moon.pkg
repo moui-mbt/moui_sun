@@ -4,6 +4,10 @@ import {
   "wzzc-dev/moui_sun/accessibility/host_engine" @engine,
 }
 
+import {
+  "wzzc-dev/moui/core",
+} for "test"
+
 supported_targets = "native"
 
 // The Windows UIA COM shim is compiled with the Windows SDK by
