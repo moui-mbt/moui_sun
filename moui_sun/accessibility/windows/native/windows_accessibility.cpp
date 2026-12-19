@@ -950,28 +950,28 @@ class MouiUiaProvider : public IRawElementProviderFragmentRoot,
 
   HRESULT STDMETHODCALLTYPE
   ElementProviderFromPoint(double x, double y,
-                           IRawElementProviderFragment **pRetVal) override {
-    if (pRetVal == NULL) {
+                           REFIID riid, void **ppRetVal) override {
+    if (ppRetVal == NULL) {
       return E_POINTER;
     }
-    *pRetVal = NULL;
+    *ppRetVal = NULL;
     if (bridge == NULL || bridge->engine == NULL) {
       return E_FAIL;
     }
     int32_t hit = moui_a11y_core_hit_test(bridge->engine, x, y);
     MouiUiaProvider *provider = bridge->providerForIndex(hit, true);
-    if (provider != NULL) {
-      *pRetVal = static_cast<IRawElementProviderFragment *>(provider);
+    if (provider == NULL) {
+      return S_OK;
     }
-    return S_OK;
+    return provider->QueryInterface(riid, ppRetVal);
   }
 
   HRESULT STDMETHODCALLTYPE
-  GetFocus(IRawElementProviderFragment **pRetVal) override {
-    if (pRetVal == NULL) {
+  GetFocus(REFIID riid, void **ppRetVal) override {
+    if (ppRetVal == NULL) {
       return E_POINTER;
     }
-    *pRetVal = NULL;
+    *ppRetVal = NULL;
     if (bridge == NULL || bridge->engine == NULL) {
       return E_FAIL;
     }
@@ -984,10 +984,10 @@ class MouiUiaProvider : public IRawElementProviderFragmentRoot,
                           bridge->focusedNodeIdLen);
     }
     MouiUiaProvider *provider = bridge->providerForIndex(focused, true);
-    if (provider != NULL) {
-      *pRetVal = static_cast<IRawElementProviderFragment *>(provider);
+    if (provider == NULL) {
+      return S_OK;
     }
-    return S_OK;
+    return provider->QueryInterface(riid, ppRetVal);
   }
 
  private:
