@@ -59,7 +59,12 @@ pub fn host_target_descriptors() -> Array[HostTargetDescriptor] {
       status: Supported,
       route_artifact: Some("scripts/ios/build.sh"),
     },
-    { id: "android", kind: Mobile, status: Stub, route_artifact: None, },
+    {
+      id: "android",
+      kind: Mobile,
+      status: Partial,
+      route_artifact: Some("scripts/android/build.sh"),
+    },
     {
       id: "harmonyos",
       kind: Mobile,

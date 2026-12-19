@@ -63,10 +63,13 @@ CoreText bridge provide platform font discovery and measurement. Its portable
 fallback returns typed failures on non-iOS links. The route is compiled by
 `scripts/ios/build.sh`; see [ios-route.md](ios-route.md).
 
-The Android constructor (`android_host_surface`) still compiles on the
-portable package and returns `UnsupportedHost` until a real build and present
-route exists. `moui_sun/host/harmonyos` adds a source-only OHOS/ArkUI CPU
-adapter and typed ArkGraphics2D text bridge; see
+The portable `android_host_surface` constructor in `moui_sun/host` remains a
+typed `UnsupportedHost` fallback. The native Android route lives in
+`moui_sun/host/android`: `AndroidHostSurface` presents through a JNI
+`ANativeWindow` bridge and `AndroidFontSource` uses the `android.text` platform
+bridge. `scripts/android/build.sh` compiles both `arm64-v8a` and `x86_64`; see
+[android-route.md](android-route.md). `moui_sun/host/harmonyos` adds a
+source-only OHOS/ArkUI CPU adapter and typed ArkGraphics2D text bridge; see
 [harmonyos-route.md](harmonyos-route.md). It is not wired into
 `moui_sun_renderer::raster()` or treated as a shipping provider, and no OHOS
 build or runtime proof has been observed.

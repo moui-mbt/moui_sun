@@ -9,7 +9,7 @@ that merely compiles.
 |---|---|---|---|
 | macOS | desktop | supported | `moui_sun/softbuffer/native_renderer.c` |
 | iOS | mobile | supported | `scripts/ios/build.sh` |
-| Android | mobile | stub | none |
+| Android | mobile | partial | `scripts/android/build.sh` |
 | HarmonyOS | mobile | partial | `scripts/harmonyos/build.sh` |
 | Windows | desktop | supported | `moui_sun/softbuffer/native_renderer.c` |
 | Linux | desktop | supported | `moui_sun_renderer/binding_factory.mbt` |
@@ -65,11 +65,17 @@ pixel-identical to the native reference. Real browser DOM presentation and
 WebGPU are not verified. This is not a mobile route; iOS, Android, and
 HarmonyOS cells stay `unknown`.
 
-The Android entry is a compile-time adapter stub. Its constructor returns
-`UnsupportedHost`, and it is not wired into the renderer provider. A mobile
-entry may become `supported` only together with a real build, presentation
-route, route artifact, and observed evidence; compiling a stub is not evidence
-of a shipping mobile renderer.
+Android now has a checked-in `AndroidHostSurface`/`AndroidFontSource`, a JNI
+`ANativeWindow` and `android.text` bridge, an NDK build route, and a host
+JVM/JNI offscreen proof. On 2026-12-19 the Android CI job in
+`.github/workflows/ci.yml` observed the NDK build for both `arm64-v8a` and
+`x86_64` and the host JVM/JNI proof (NDK 26.3.11579264, API 28; baseline,
+presented, and readback checksums all `2412021406753178770`). The matrix keeps
+Android `partial` because the Linux host cannot run `ANativeWindow_lock`/
+`unlockAndPost` or Android text; the CI run wrote an explicit device-proof
+`SKIP`. The route does not claim a physical-device or emulator run, and the
+shared smoke scene is not per-capability Android evidence. See
+[android-route.md](android-route.md).
 
 iOS has a checked-in UIKit/CALayer CPU adapter, CoreText bridge, and
 `scripts/ios/build.sh` simulator route. On 2026-12-19, the macOS CI job in
@@ -104,8 +110,8 @@ moon test moui_sun/host --target native
 The Node validator rejects duplicate or missing targets, unsupported target
 ids, false `supported` or `partial` claims that lack a route artifact,
 route-backed claims whose artifact paths do not exist, and route artifacts
-attached to stubs or planned targets. Android remains a stub claim with no
-route artifact; HarmonyOS is a source-only `partial` route.
+attached to stubs or planned targets. Android is `partial` with a checked-in
+NDK route; HarmonyOS is a source-only `partial` route.
 
 Behavior evidence from CI is not a physical-device L3 claim. A mobile target
 still needs an observed build/present route before it can move beyond

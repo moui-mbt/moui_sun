@@ -132,6 +132,26 @@ compile/link, `OHNativeWindow` presentation, ArkUI text runtime behavior, and
 all 17 HarmonyOS capability cells remain unknown. HarmonyOS is not supported
 and does not claim an OHOS GPU backend.
 
+### Android presentation boundary
+
+`moui_sun/host/android` adds a CPU-only `HostSurface` over a Java `Surface` or
+native `ANativeWindow`. The JNI adapter acquires the window with
+`ANativeWindow_fromSurface` or an explicit acquire, configures
+`WINDOW_FORMAT_RGBA_8888`, and presents with
+`ANativeWindow_lock`/`ANativeWindow_unlockAndPost`; logical size and scale are
+applied when the buffers geometry is configured. The Android text bridge uses
+the platform `android.text.TextPaint`/`android.graphics.Paint` stack and does
+not introduce a second MoonBit text stack.
+
+`scripts/android/build.sh` and the Android CI job compile the adapter for
+`arm64-v8a` and `x86_64`; the CI job observed both artifacts and the host
+JVM/JNI checksum proof on 2026-12-19 (NDK 26.3.11579264, API 28). The route is
+still `partial`: the Linux host can run only the deterministic offscreen/JVM
+proof, not an Android `ANativeWindow` or `android.text` call. A managed emulator
+or physical-device proof is required before Android can become `supported`.
+HarmonyOS remains a separate source-only `partial` route. See
+[android-route.md](android-route.md).
+
 ### Wasm-gc presentation boundary
 
 `moui_sun_renderer/moon.mod` includes `wasm-gc` while the native provider

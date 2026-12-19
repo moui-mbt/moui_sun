@@ -49,7 +49,7 @@ test("the six target platforms exclude WASM/web and keep mobile capability cells
     assert.equal(capability.cells.ios.status, "unknown");
   }
   const android = matrix.platforms.find(entry => entry.id === "android");
-  assert.equal(android.routeStatus, "missing");
+  assert.equal(android.routeStatus, "partial");
   const harmonyos = matrix.platforms.find(entry => entry.id === "harmonyos");
   assert.equal(harmonyos.routeStatus, "partial");
   for (const id of ["android", "harmonyos"]) {

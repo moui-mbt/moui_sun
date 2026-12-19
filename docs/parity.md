@@ -57,7 +57,7 @@ The current executable evidence routes are:
 | Windows | `sun_cpu` through the MoUI host CPU-present target; internal Vulkan compiles/probes but has no physical-device proof yet | Native CI behavior evidence |
 | Linux | `sun_cpu` through the MoUI host CPU-present target; internal Vulkan renders the supported visual subset offscreen when the probe succeeds, with one-shot CPU fallback | Native CI plus the checked local lavapipe proof behavior evidence |
 | iOS | `IosHostSurface` CPU present route plus the shared CoreText bridge | `supported` at route level after the CI-observed simulator proof; per-capability cells stay `unknown` until mapped |
-| Android | none in this repository | `unknown`; no emulator or device evidence |
+| Android | `AndroidHostSurface` CPU present route plus the JNI `android.text` bridge; `scripts/android/build.sh` builds both ABIs | `partial`; the Android CI job observed both NDK ABI compiles and the host JVM/JNI checksum proof, but per-capability cells stay `unknown` until an Android runtime proof is observed |
 | HarmonyOS | `HarmonyOsHostSurface` source-only CPU/ArkUI route plus the typed ArkGraphics2D text bridge | `partial`; host-side checks pass, but no OHOS build/link or device/emulator runtime proof has been observed, so per-capability cells stay `unknown` |
 
 Vulkan cannot promote a platform cell beyond the CPU route's evidence. The
@@ -77,8 +77,18 @@ scene checksum and `CALayer.contents` readback are route evidence for the
 presentation boundary; CI observed that route pass on 2026-12-19. The shared
 scene does not map each of the 17 capabilities to an iOS cell, so the iOS
 capability cells keep citing the iOS gap audit until per-capability evidence
-exists. Android has no route; HarmonyOS has a source-only `partial` route, but
-its OHOS presentation and text behavior remain unobserved.
+exists.
+
+The Android route is a CPU host adapter, not an Android GPU route. Its NDK build
+compiles the JNI/ANativeWindow implementation, and the host JVM proof exercises
+the shared scene through the portable offscreen presenter. On 2026-12-19 the
+Android CI job observed both ABI artifacts and the JVM checksum proof pass
+(baseline, presented, and readback all `2412021406753178770`). The host JVM
+proof does not call `ANativeWindow_lock` or `android.text`, and no managed
+emulator or physical-device proof has been observed, so all Android capability
+cells remain `unknown` with `gap-android`, not `supported`. HarmonyOS has a
+source-only `partial` route, but its OHOS presentation and text behavior remain
+unobserved.
 
 CI and headless Xvfb results are behavior evidence, not physical-desktop L3
 evidence. Do not label a matrix row L3 without a matching desktop or device run
@@ -124,11 +134,12 @@ The desktop cells are `supported` or `partial` because the native CI jobs run
 the renderer tests, golden scenes, provider tests, and host presentation
 regressions. The iOS capability cells remain `unknown`: the route has a
 checked-in CPU/CALayer adapter and simulator proof, but no per-capability iOS
-test or artifact has been mapped yet. The Android cells are `unknown` because
-there is no route; the HarmonyOS cells are `unknown` because only host-side
-adapter evidence exists and no OHOS build/link or device/emulator proof has
-been observed. All mobile rows cite a `gap-audit` evidence entry; they do not
-borrow a Linux test or the shared smoke scene as capability proof.
+test or artifact has been mapped yet. The Android cells remain `unknown`
+because the CI-observed host proof is not an Android runtime capability test.
+The HarmonyOS cells are `unknown` because only host-side adapter evidence exists
+and no OHOS build/link or device/emulator proof has been observed. All mobile
+rows cite a `gap-audit` evidence entry; they do not borrow a Linux test or the
+shared smoke scene as capability proof.
 
 ## Evidence model
 

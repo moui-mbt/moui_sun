@@ -46,10 +46,10 @@
       "id": "android",
       "label": "Android",
       "target": "native",
-      "routeStatus": "missing",
-      "route": "none in this repository",
-      "gap": "No Android host or presentation route, Gradle/NDK bridge, CI job, or emulator parity artifact exists in MoUI-Sun. The shared native renderer is not Android evidence.",
-      "evidence": ["gap-android"]
+      "routeStatus": "partial",
+      "route": "AndroidHostSurface presents the shared CPU scene through a JNI ANativeWindow bridge; AndroidFontSource uses the android.text platform bridge. scripts/android/build.sh and the Android CI job compile arm64-v8a and x86_64, and the host JVM/JNI proof exercises the offscreen path. CI observed both ABI artifacts and the checksum proof on 2026-12-19.",
+      "gap": "The Android route is checked in, but no managed emulator or physical-device presentation/text proof has been observed and the 17 capability cells have not been mapped to Android-specific evidence. The shared smoke scene is route evidence, not a blanket capability claim.",
+      "evidence": ["ci-android", "android-route-doc", "android-jvm-proof"]
     },
     {
       "id": "harmonyos",
@@ -330,6 +330,11 @@
       "ref": ".github/workflows/ci.yml",
       "name": "iOS simulator Sun proof"
     },
+    "ci-android": {
+      "kind": "ci",
+      "ref": ".github/workflows/ci.yml",
+      "name": "Android NDK and JVM Sun proof"
+    },
     "backend-boundary": {
       "kind": "doc",
       "ref": "docs/compatibility.md",
@@ -345,6 +350,17 @@
       "ref": "docs/harmonyos-route.md",
       "name": "HarmonyOS host adapter, ArkUI text bridge, build route, and evidence boundary"
     },
+    "android-route-doc": {
+      "kind": "doc",
+      "ref": "docs/android-route.md",
+      "name": "Android host adapter, JNI/ANativeWindow bridge, NDK build, and proof boundary"
+    },
+    "android-jvm-proof": {
+      "kind": "test",
+      "ref": "scripts/android/run-jvm-proof.sh",
+      "name": "host JVM/JNI offscreen proof for the Android adapter entry points",
+      "note": "Runs on the CI JVM and checks the shared smoke checksum/readback. It is not ANativeWindow, android.text, emulator, device, or per-capability evidence."
+    },
     "vulkan-proof": {
       "kind": "test",
       "ref": "tests/vulkan_smoke/main.mbt",
@@ -358,8 +374,8 @@
     },
     "gap-android": {
       "kind": "gap-audit",
-      "ref": "docs/parity.md#platform-scope",
-      "name": "No Android route in this repository"
+      "ref": "docs/android-route.md#evidence-boundary-and-remaining-work",
+      "name": "Android route exists, but runtime and per-capability parity evidence are not mapped"
     },
     "gap-harmonyos": {
       "kind": "gap-audit",

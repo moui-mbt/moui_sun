@@ -1,0 +1,21 @@
+import {
+  "moonbitlang/core/encoding/utf8",
+  "moonbitlang/x/fs",
+  "wzzc-dev/moui_sun/host",
+  "wzzc-dev/moui_sun/host/font_query",
+}
+
+supported_targets = "native"
+
+// `native/android_offscreen.c` is a portable, Android-header-free presenter
+// used by the deterministic host proof. `native/sun_android_unavailable.c`
+// defines typed fallbacks for every JNI/ANativeWindow entry on non-Android
+// links. The Android build compiles `native/android_host.c` with the NDK and
+// deliberately excludes both stub objects from the shared library.
+
+options(
+  "native-stub": [
+    "native/android_offscreen.c",
+    "native/sun_android_unavailable.c",
+  ],
+)
