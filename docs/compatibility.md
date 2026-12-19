@@ -113,6 +113,25 @@ the build/present-route level. Individual renderer capabilities remain
 `unknown` on iOS, and the route does not claim an iOS Metal backend or
 physical-device L3.
 
+### HarmonyOS presentation boundary
+
+`moui_sun/host/harmonyos` adds a CPU-only `HostSurface` over an ArkUI
+`XComponent` surface id. The source-only OHOS adapter creates an
+`OHNativeWindow`, configures an RGBA_8888 CPU-write buffer through the
+`OH_NativeWindow`/`OH_NativeBuffer` path, copies the validated `RgbaFrame`
+rows, and flushes the buffer. Its typed ArkGraphics2D bridge discovers platform
+families, decodes face metrics and UTF-32 measurements, registers bundled font
+bytes, and resolves a system family name; HarmonyOS does not introduce a
+separate MoonBit text stack.
+
+The route is documented in [harmonyos-route.md](harmonyos-route.md). This Linux
+host has no HarmonyOS SDK, device, or emulator, so the host matrix records
+HarmonyOS as `partial`: only the portable shim, RGBA converter, payload
+decoders, host tests, and shared smoke-scene checksum are observed. The OHOS
+compile/link, `OHNativeWindow` presentation, ArkUI text runtime behavior, and
+all 17 HarmonyOS capability cells remain unknown. HarmonyOS is not supported
+and does not claim an OHOS GPU backend.
+
 ### Wasm-gc presentation boundary
 
 `moui_sun_renderer/moon.mod` includes `wasm-gc` while the native provider

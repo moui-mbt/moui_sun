@@ -55,10 +55,10 @@
       "id": "harmonyos",
       "label": "HarmonyOS",
       "target": "native",
-      "routeStatus": "missing",
-      "route": "none in this repository",
-      "gap": "No HarmonyOS host or presentation route, DevEco/OHOS bridge, CI job, or device/emulator parity artifact exists in MoUI-Sun. The shared native renderer is not HarmonyOS evidence.",
-      "evidence": ["gap-harmonyos"]
+      "routeStatus": "partial",
+      "route": "HarmonyOsHostSurface implements HostSurface over an ArkUI XComponent surface id; the source-only OHOS/NAPI adapter presents RGBA_8888 frames through OHNativeWindow/OH_NativeBuffer and ArkGraphics2D supplies the typed text bridge. scripts/harmonyos/build.sh compiles the adapter only when an OHOS NDK is supplied.",
+      "gap": "The HarmonyOS route is source-only: host tests verify the portable shim, RGBA conversion, payload decoding, and shared smoke-scene checksum, but no OHOS build/link or device/emulator proof has been observed. The shared scene does not map the 17 capabilities, so every HarmonyOS cell remains unknown.",
+      "evidence": ["harmonyos-route-doc"]
     },
     {
       "id": "linux",
@@ -340,6 +340,11 @@
       "ref": "docs/ios-route.md",
       "name": "iOS host adapter, CoreText bridge, and simulator proof boundary"
     },
+    "harmonyos-route-doc": {
+      "kind": "doc",
+      "ref": "docs/harmonyos-route.md",
+      "name": "HarmonyOS host adapter, ArkUI text bridge, build route, and evidence boundary"
+    },
     "vulkan-proof": {
       "kind": "test",
       "ref": "tests/vulkan_smoke/main.mbt",
@@ -358,8 +363,8 @@
     },
     "gap-harmonyos": {
       "kind": "gap-audit",
-      "ref": "docs/parity.md#platform-scope",
-      "name": "No HarmonyOS route in this repository"
+      "ref": "docs/harmonyos-route.md#evidence-boundary",
+      "name": "HarmonyOS route exists, but OHOS build and runtime parity evidence are not mapped"
     },
     "wasm-core-tests": {
       "kind": "test",

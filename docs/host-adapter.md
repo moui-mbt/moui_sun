@@ -63,11 +63,13 @@ CoreText bridge provide platform font discovery and measurement. Its portable
 fallback returns typed failures on non-iOS links. The route is compiled by
 `scripts/ios/build.sh`; see [ios-route.md](ios-route.md).
 
-The Android and HarmonyOS constructors (`android_host_surface` and
-`harmonyos_host_surface`) still compile on the portable package and return
-`UnsupportedHost` until a real build and present route exists. No mobile
-adapter is wired into `moui_sun_renderer::raster()` or treated as a shipping
-provider.
+The Android constructor (`android_host_surface`) still compiles on the
+portable package and returns `UnsupportedHost` until a real build and present
+route exists. `moui_sun/host/harmonyos` adds a source-only OHOS/ArkUI CPU
+adapter and typed ArkGraphics2D text bridge; see
+[harmonyos-route.md](harmonyos-route.md). It is not wired into
+`moui_sun_renderer::raster()` or treated as a shipping provider, and no OHOS
+build or runtime proof has been observed.
 
 The checked-in support matrix is
 [`checks/host-targets.json`](../checks/host-targets.json), described in

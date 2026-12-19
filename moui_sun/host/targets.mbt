@@ -17,6 +17,7 @@ pub fn HostTargetKind::label(self : HostTargetKind) -> String {
 #derive(Eq, Debug)
 pub(all) enum HostTargetStatus {
   Supported
+  Partial
   Stub
   Planned
 }
@@ -25,6 +26,7 @@ pub(all) enum HostTargetStatus {
 pub fn HostTargetStatus::label(self : HostTargetStatus) -> String {
   match self {
     Supported => "supported"
+    Partial => "partial"
     Stub => "stub"
     Planned => "planned"
   }
@@ -32,8 +34,8 @@ pub fn HostTargetStatus::label(self : HostTargetStatus) -> String {
 
 ///|
 /// Explicit platform claim. `route_artifact` names the checked-in build or
-/// present route that backs a `supported` status; a mobile target without one
-/// must stay `stub` or `planned`.
+/// present route that backs a `supported` or `partial` status; a mobile target
+/// without one must stay `stub` or `planned`.
 #derive(Eq, Debug)
 pub(all) struct HostTargetDescriptor {
   id : String
@@ -58,7 +60,12 @@ pub fn host_target_descriptors() -> Array[HostTargetDescriptor] {
       route_artifact: Some("scripts/ios/build.sh"),
     },
     { id: "android", kind: Mobile, status: Stub, route_artifact: None, },
-    { id: "harmonyos", kind: Mobile, status: Stub, route_artifact: None, },
+    {
+      id: "harmonyos",
+      kind: Mobile,
+      status: Partial,
+      route_artifact: Some("scripts/harmonyos/build.sh"),
+    },
     {
       id: "windows",
       kind: Desktop,
@@ -100,24 +107,36 @@ pub fn validate_host_target_descriptors(
     }
     seen.set(descriptor.id, ())
     match descriptor.status {
-      Supported =>
+      Supported | Partial =>
         match descriptor.route_artifact {
           Some(path) =>
             if path.is_empty() {
               errors.push(
-                "supported host target " +
+                descriptor.status.label() +
+                " host target " +
                 descriptor.id +
                 " has an empty route artifact",
               )
             }
           None =>
             errors.push(
-              "supported host target " +
+              descriptor.status.label() +
+              " host target " +
               descriptor.id +
               " has no route artifact",
             )
         }
-      Stub | Planned =>
+      Stub | Planned => {
+        match descriptor.route_artifact {
+          Some(_) =>
+            errors.push(
+              descriptor.status.label() +
+              " host target " +
+              descriptor.id +
+              " must not name a route artifact",
+            )
+          None => ()
+        }
         if descriptor.kind == Desktop {
           errors.push(
             "desktop host target " +
@@ -125,6 +144,7 @@ pub fn validate_host_target_descriptors(
             " should be supported or explicitly blocked",
           )
         }
+      }
     }
   }
   for id in expected {

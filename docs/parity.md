@@ -58,7 +58,7 @@ The current executable evidence routes are:
 | Linux | `sun_cpu` through the MoUI host CPU-present target; internal Vulkan renders the supported visual subset offscreen when the probe succeeds, with one-shot CPU fallback | Native CI plus the checked local lavapipe proof behavior evidence |
 | iOS | `IosHostSurface` CPU present route plus the shared CoreText bridge | `supported` at route level after the CI-observed simulator proof; per-capability cells stay `unknown` until mapped |
 | Android | none in this repository | `unknown`; no emulator or device evidence |
-| HarmonyOS | none in this repository | `unknown`; no device evidence |
+| HarmonyOS | `HarmonyOsHostSurface` source-only CPU/ArkUI route plus the typed ArkGraphics2D text bridge | `partial`; host-side checks pass, but no OHOS build/link or device/emulator runtime proof has been observed, so per-capability cells stay `unknown` |
 
 Vulkan cannot promote a platform cell beyond the CPU route's evidence. The
 matrix records it separately under `vulkanEvidence` and cites the `vulkan-proof`
@@ -77,7 +77,8 @@ scene checksum and `CALayer.contents` readback are route evidence for the
 presentation boundary; CI observed that route pass on 2026-12-19. The shared
 scene does not map each of the 17 capabilities to an iOS cell, so the iOS
 capability cells keep citing the iOS gap audit until per-capability evidence
-exists. Android and HarmonyOS still have no route.
+exists. Android has no route; HarmonyOS has a source-only `partial` route, but
+its OHOS presentation and text behavior remain unobserved.
 
 CI and headless Xvfb results are behavior evidence, not physical-desktop L3
 evidence. Do not label a matrix row L3 without a matching desktop or device run
@@ -123,10 +124,11 @@ The desktop cells are `supported` or `partial` because the native CI jobs run
 the renderer tests, golden scenes, provider tests, and host presentation
 regressions. The iOS capability cells remain `unknown`: the route has a
 checked-in CPU/CALayer adapter and simulator proof, but no per-capability iOS
-test or artifact has been mapped yet. The Android and HarmonyOS cells are
-`unknown` because they have no route. All mobile rows cite a `gap-audit`
-evidence entry; they do not borrow a Linux test or the shared smoke scene as
-capability proof.
+test or artifact has been mapped yet. The Android cells are `unknown` because
+there is no route; the HarmonyOS cells are `unknown` because only host-side
+adapter evidence exists and no OHOS build/link or device/emulator proof has
+been observed. All mobile rows cite a `gap-audit` evidence entry; they do not
+borrow a Linux test or the shared smoke scene as capability proof.
 
 ## Evidence model
 

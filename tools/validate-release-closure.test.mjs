@@ -123,6 +123,11 @@ test("a mobile partial claim must name an existing route artifact", () => {
 
     mkdirSync(join(root, "scripts/ios"), { recursive: true });
     writeFileSync(join(root, "scripts/ios/build.sh"), "#!/usr/bin/env bash\n");
+    mkdirSync(join(root, "scripts/harmonyos"), { recursive: true });
+    writeFileSync(
+      join(root, "scripts/harmonyos/build.sh"),
+      "#!/usr/bin/env bash\n",
+    );
     mkdirSync(join(root, "moui_sun/softbuffer"), { recursive: true });
     writeFileSync(join(root, "moui_sun/softbuffer/native_renderer.c"), "\n");
     mkdirSync(join(root, "moui_sun_renderer"), { recursive: true });
@@ -140,6 +145,11 @@ test("a route-backed mobile supported claim is accepted", () => {
     mkdirSync(join(root, "checks"), { recursive: true });
     mkdirSync(join(root, "scripts/ios"), { recursive: true });
     writeFileSync(join(root, "scripts/ios/build.sh"), "#!/usr/bin/env bash\n");
+    mkdirSync(join(root, "scripts/harmonyos"), { recursive: true });
+    writeFileSync(
+      join(root, "scripts/harmonyos/build.sh"),
+      "#!/usr/bin/env bash\n",
+    );
     mkdirSync(join(root, "moui_sun/softbuffer"), { recursive: true });
     writeFileSync(join(root, "moui_sun/softbuffer/native_renderer.c"), "\n");
     mkdirSync(join(root, "moui_sun_renderer"), { recursive: true });

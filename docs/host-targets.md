@@ -10,7 +10,7 @@ that merely compiles.
 | macOS | desktop | supported | `moui_sun/softbuffer/native_renderer.c` |
 | iOS | mobile | supported | `scripts/ios/build.sh` |
 | Android | mobile | stub | none |
-| HarmonyOS | mobile | stub | none |
+| HarmonyOS | mobile | partial | `scripts/harmonyos/build.sh` |
 | Windows | desktop | supported | `moui_sun/softbuffer/native_renderer.c` |
 | Linux | desktop | supported | `moui_sun_renderer/binding_factory.mbt` |
 
@@ -65,11 +65,11 @@ pixel-identical to the native reference. Real browser DOM presentation and
 WebGPU are not verified. This is not a mobile route; iOS, Android, and
 HarmonyOS cells stay `unknown`.
 
-The Android and HarmonyOS entries are compile-time adapter stubs. Their
-constructors return `UnsupportedHost`, and they are not wired into the renderer
-provider. A mobile entry may become `supported` only together with a real
-build, presentation route, route artifact, and observed evidence; compiling a
-stub is not evidence of a shipping mobile renderer.
+The Android entry is a compile-time adapter stub. Its constructor returns
+`UnsupportedHost`, and it is not wired into the renderer provider. A mobile
+entry may become `supported` only together with a real build, presentation
+route, route artifact, and observed evidence; compiling a stub is not evidence
+of a shipping mobile renderer.
 
 iOS has a checked-in UIKit/CALayer CPU adapter, CoreText bridge, and
 `scripts/ios/build.sh` simulator route. On 2026-12-19, the macOS CI job in
@@ -83,6 +83,15 @@ smoke scene is not evidence for each of the 17 renderer capabilities. See
 presentation only; it does not imply an iOS Metal backend or physical-device
 L3.
 
+HarmonyOS has a checked-in OHOS/ArkUI CPU adapter, typed ArkGraphics2D text
+bridge, portable shim, and `scripts/harmonyos/build.sh` route. Host-side tests
+verify the portable failure mapping, RGBA conversion, payload decoding, and the
+shared smoke-scene checksum. This Linux host has no HarmonyOS SDK, device, or
+emulator, so the matrix keeps HarmonyOS `partial`; the OHOS compile/link,
+`OHNativeWindow` presentation, ArkUI text behavior, and all 17 capability cells
+remain unobserved. See [harmonyos-route.md](harmonyos-route.md) for the exact
+environment variables, ABI/API choice, and evidence boundary.
+
 `checks/host-targets.json` is checked by both the MoonBit descriptor validation
 in `moui_sun/host` and the fail-closed Node validator:
 
@@ -93,10 +102,10 @@ moon test moui_sun/host --target native
 ```
 
 The Node validator rejects duplicate or missing targets, unsupported target
-ids, false `supported` claims that lack a route artifact, route-backed claims
-whose artifact paths do not exist, and route artifacts attached to stubs or
-planned targets. Android and HarmonyOS remain stub claims with no route
-artifact.
+ids, false `supported` or `partial` claims that lack a route artifact,
+route-backed claims whose artifact paths do not exist, and route artifacts
+attached to stubs or planned targets. Android remains a stub claim with no
+route artifact; HarmonyOS is a source-only `partial` route.
 
 Behavior evidence from CI is not a physical-device L3 claim. A mobile target
 still needs an observed build/present route before it can move beyond

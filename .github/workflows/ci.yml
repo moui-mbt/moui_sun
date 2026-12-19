@@ -170,6 +170,88 @@ jobs:
             MoUI-Sun/artifacts/vulkan-smoke/
           if-no-files-found: warn
 
+  harmonyos:
+    name: HarmonyOS source-only host checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: MoUI-Sun
+    steps:
+      - name: Checkout MoUI-Sun
+        uses: actions/checkout@v5
+        with:
+          path: MoUI-Sun
+
+      - name: Set up MoonBit
+        shell: bash
+        run: bash scripts/install-moonbit.sh
+
+      - name: Set up Node for HarmonyOS evidence
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Cache MoonBit and dependencies
+        uses: actions/cache@v5
+        with:
+          path: |
+            ~/.moon
+            MoUI-Sun/.mooncakes
+          key: ${{ runner.os }}-moui-sun-moon-${{ hashFiles('MoUI-Sun/.moonbit-toolchain', 'MoUI-Sun/moon.work', 'MoUI-Sun/**/moon.mod') }}
+          restore-keys: |
+            ${{ runner.os }}-moui-sun-moon-
+
+      - name: Update MoonBit registry
+        shell: bash
+        run: sh scripts/ci-moon-update.sh
+
+      - name: Check formatting and native compilation
+        shell: bash
+        run: |
+          moon fmt --check
+          moon check --target native
+
+      - name: Test the HarmonyOS adapter and proof package
+        shell: bash
+        run: moon test moui_sun/host/harmonyos tests/harmonyos_proof --target native
+
+      - name: Run host-side HarmonyOS evidence
+        shell: bash
+        run: |
+          unset OHOS_NDK_HOME
+          bash scripts/harmonyos/run-host-proof.sh
+
+      - name: Require an explicit OHOS skip
+        shell: bash
+        run: |
+          node -e '
+          const fs = require("node:fs");
+          const build = JSON.parse(fs.readFileSync("artifacts/harmonyos/build.json", "utf8"));
+          const report = JSON.parse(fs.readFileSync("artifacts/harmonyos/report.json", "utf8"));
+          console.log(JSON.stringify({ buildStatus: build.status, reportStatus: report.status }, null, 2));
+          if (build.status !== "skipped") {
+            console.error(`expected a skipped OHOS build on this runner, got ${build.status}`);
+            process.exit(1);
+          }
+          if (!String(build.reason ?? "").includes("SKIP:")) {
+            console.error("the skipped OHOS build has no explicit SKIP: reason");
+            process.exit(1);
+          }
+          if (build.runtimeObserved !== false || report.status !== "partial") {
+            console.error("the HarmonyOS report must stay partial with runtimeObserved=false");
+            process.exit(1);
+          }
+          '
+
+      - name: Upload HarmonyOS host evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: moui-sun-harmonyos-host-evidence
+          path: MoUI-Sun/artifacts/harmonyos/
+          if-no-files-found: warn
+
   macos:
     name: macOS Sun lab
     runs-on: macos-latest

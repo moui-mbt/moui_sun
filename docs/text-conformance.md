@@ -120,10 +120,11 @@ desktop `Text`, `TextShaping`, and `EmojiText` cells and as the
 `partial`: this suite proves cluster, caret, bidi-run, fallback, and wrapping
 behavior in the CPU text package, but not the full renderer shaping/color-emoji
 contract. The iOS route adds a CPU/CoreText host adapter and simulator proof,
-but this suite has not mapped those results to iOS capability cells; Android
-and HarmonyOS still have no route, so every mobile capability cell remains
-`unknown`. `checks/capabilities.json` is unchanged because there is no genuine
-provider status change.
+but this suite has not mapped those results to iOS capability cells. Android
+has no route, and HarmonyOS has only a source-only CPU/ArkUI route with no
+observed OHOS runtime, so every mobile capability cell remains `unknown`.
+`checks/capabilities.json` is unchanged because there is no genuine provider
+status change.
 
 ## Remaining known gaps
 

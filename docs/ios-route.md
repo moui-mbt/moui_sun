@@ -22,8 +22,10 @@ This evidence boundary is simulator route behavior, not physical-device L3. It
 does not promote the 17 per-capability parity cells; those remain `unknown`
 until each capability has a platform-specific test or artifact.
 
-Android and HarmonyOS remain separate mobile gaps. They are not covered by
-this route.
+Android and HarmonyOS remain separate mobile targets. They are not covered by
+this route. HarmonyOS has its own source-only CPU/ArkUI route documented in
+[harmonyos-route.md](harmonyos-route.md), but it is not iOS evidence and stays
+`partial` until an OHOS build and device/emulator proof are observed.
 
 ## What is implemented
 
@@ -143,7 +145,8 @@ CoreText bridge can discover and measure a system face. It does not prove:
 - every renderer capability individually on iOS;
 - an iOS Metal backend (the route is CPU/CALayer);
 - bundled-font directory discovery beyond the explicit bundle-root mapping;
-- Android or HarmonyOS presentation.
+- Android presentation;
+- HarmonyOS presentation, which has its own unobserved source-only route.
 
 The parity matrix keeps iOS capability cells `unknown` until per-capability
 evidence is mapped. A successful simulator proof is route evidence, not a
