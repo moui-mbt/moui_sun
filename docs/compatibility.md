@@ -98,6 +98,19 @@ stay typed instead of raising through the renderer. The boundary is described
 in [host-adapter.md](host-adapter.md), and the honest desktop/mobile matrix is
 [host-targets.md](host-targets.md).
 
+### iOS presentation boundary
+
+`moui_sun/host/ios` adds a CPU-only `HostSurface` for a `UIView` and
+`CALayer`. It presents an `RgbaFrame` through `CALayer.contents` as a
+premultiplied RGBA `CGImage`, with the logical size, scale factor, and
+top-down/bottom-up orientation handled explicitly. Its CoreText bridge reuses
+the accepted native CoreText implementation behind `TARGET_OS_IPHONE`
+conditionals; iOS does not introduce a separate MoonBit text stack. The route
+is compiled by `scripts/ios/build.sh` against the iPhone simulator SDK and is
+documented in [ios-route.md](ios-route.md). The host matrix keeps iOS `partial`
+until CI observes the simulator proof, and the route does not claim an iOS
+Metal backend.
+
 ### Wasm-gc presentation boundary
 
 `moui_sun_renderer/moon.mod` includes `wasm-gc` while the native provider

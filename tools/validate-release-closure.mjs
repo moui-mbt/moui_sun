@@ -47,7 +47,7 @@ const HOST_TARGET_KINDS = new Map([
   ["linux", "desktop"],
 ]);
 
-const HOST_TARGET_STATUSES = new Set(["supported", "stub", "planned"]);
+const HOST_TARGET_STATUSES = new Set(["supported", "partial", "stub", "planned"]);
 
 const FORBIDDEN_SKIA_DIRECTORIES = new Set([
   "moui_skia",
@@ -159,7 +159,11 @@ export function validateHostTargets(root = repoRoot) {
       );
       continue;
     }
-    if (entry.kind === "mobile" && entry.status === "supported") {
+    if (
+      entry.kind === "mobile" &&
+      entry.status === "supported" &&
+      (typeof entry.routeArtifact !== "string" || entry.routeArtifact.length === 0)
+    ) {
       errors.push(
         `mobile host target ${entry.id} must not claim supported without a route artifact`,
       );
@@ -170,17 +174,17 @@ export function validateHostTargets(root = repoRoot) {
       );
     }
 
-    if (entry.status === "supported") {
+    if (entry.status === "supported" || entry.status === "partial") {
       if (
         typeof entry.routeArtifact !== "string" ||
         entry.routeArtifact.length === 0
       ) {
         errors.push(
-          `supported host target ${entry.id} has no route artifact`,
+          `${entry.status} host target ${entry.id} has no route artifact`,
         );
       } else if (!existsSync(join(root, entry.routeArtifact))) {
         errors.push(
-          `supported host target ${entry.id} route artifact does not exist: ${entry.routeArtifact}`,
+          `${entry.status} host target ${entry.id} route artifact does not exist: ${entry.routeArtifact}`,
         );
       }
     } else if (entry.routeArtifact !== null && entry.routeArtifact !== undefined) {

@@ -41,7 +41,12 @@ test("the checked-in host target matrix is honest and route-backed", () => {
   for (const target of result.targets) {
     if (target.kind === "mobile") {
       assert.notEqual(target.status, "supported");
-      assert.equal(target.routeArtifact, null);
+      if (target.status === "partial") {
+        assert.equal(typeof target.routeArtifact, "string");
+        assert.ok(target.routeArtifact.length > 0);
+      } else {
+        assert.equal(target.routeArtifact, null);
+      }
     } else {
       assert.equal(target.status, "supported");
       assert.equal(typeof target.routeArtifact, "string");
@@ -73,6 +78,80 @@ test("the host target matrix rejects a false mobile supported claim", () => {
       result.errors.join("\n"),
       /supported host target ios has no route artifact/,
     );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("a mobile partial claim must name an existing route artifact", () => {
+  const root = mkdtempSync(join(tmpdir(), "moui-sun-host-partial-"));
+  try {
+    mkdirSync(join(root, "checks"), { recursive: true });
+    const catalog = JSON.parse(
+      readFileSync(join(repoRoot, "checks/host-targets.json"), "utf8"),
+    );
+    const ios = catalog.targets.find(target => target.id === "ios");
+    ios.status = "partial";
+    ios.routeArtifact = null;
+    writeFileSync(
+      join(root, "checks/host-targets.json"),
+      JSON.stringify(catalog, null, 2),
+    );
+
+    let result = validateHostTargets(root);
+    assert.match(
+      result.errors.join("\n"),
+      /partial host target ios has no route artifact/,
+    );
+
+    ios.routeArtifact = "scripts/ios/build.sh";
+    writeFileSync(
+      join(root, "checks/host-targets.json"),
+      JSON.stringify(catalog, null, 2),
+    );
+    result = validateHostTargets(root);
+    assert.match(
+      result.errors.join("\n"),
+      /partial host target ios route artifact does not exist/,
+    );
+
+    mkdirSync(join(root, "scripts/ios"), { recursive: true });
+    writeFileSync(join(root, "scripts/ios/build.sh"), "#!/usr/bin/env bash\n");
+    mkdirSync(join(root, "moui_sun/softbuffer"), { recursive: true });
+    writeFileSync(join(root, "moui_sun/softbuffer/native_renderer.c"), "\n");
+    mkdirSync(join(root, "moui_sun_renderer"), { recursive: true });
+    writeFileSync(join(root, "moui_sun_renderer/binding_factory.mbt"), "\n");
+    result = validateHostTargets(root);
+    assert.deepEqual(result.errors, []);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("a route-backed mobile supported claim is accepted", () => {
+  const root = mkdtempSync(join(tmpdir(), "moui-sun-host-supported-"));
+  try {
+    mkdirSync(join(root, "checks"), { recursive: true });
+    mkdirSync(join(root, "scripts/ios"), { recursive: true });
+    writeFileSync(join(root, "scripts/ios/build.sh"), "#!/usr/bin/env bash\n");
+    mkdirSync(join(root, "moui_sun/softbuffer"), { recursive: true });
+    writeFileSync(join(root, "moui_sun/softbuffer/native_renderer.c"), "\n");
+    mkdirSync(join(root, "moui_sun_renderer"), { recursive: true });
+    writeFileSync(join(root, "moui_sun_renderer/binding_factory.mbt"), "\n");
+    const catalog = JSON.parse(
+      readFileSync(join(repoRoot, "checks/host-targets.json"), "utf8"),
+    );
+    const ios = catalog.targets.find(target => target.id === "ios");
+    ios.status = "supported";
+    ios.routeArtifact = "scripts/ios/build.sh";
+    ios.presentRoute = "moui_sun/host/ios/native/ios_host.mm";
+    writeFileSync(
+      join(root, "checks/host-targets.json"),
+      JSON.stringify(catalog, null, 2),
+    );
+
+    const result = validateHostTargets(root);
+    assert.deepEqual(result.errors, []);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

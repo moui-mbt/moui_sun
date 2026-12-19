@@ -16,7 +16,10 @@ third-party graphics library.
   unreadable files use `AssetError`; a failed platform query uses
   `PlatformFontQueryFailed`.
 - Present failures keep the existing typed `PresentError` inside
-  `HostError::PresentFailed`; adapters do not flatten it to a string.
+  `HostError::PresentFailed`; backend-specific present failures use
+  `HostError::PresentBackendFailed`. Adapters do not flatten errors to an
+  untyped panic, and font registration failures use
+  `HostError::PlatformFontRegisterFailed`.
 
 `MemorySurface`, `MemoryAssetSource`, and `MemoryFontSource` provide
 deterministic success and failure paths for tests and embedded hosts.
@@ -54,10 +57,17 @@ hosts without that dependency.
 - The renderer provider and text resolver consume the moved public platform
   font-query bridge instead of owning their own native stub.
 
-Mobile constructors (`ios_host_surface`, `android_host_surface`, and
-`harmonyos_host_surface`) compile on the portable package and return
-`UnsupportedHost` until a real build and present route exists. They are not
-wired into `moui_sun_renderer::raster()` or treated as shipping providers.
+`moui_sun/host/ios` is a native-only iOS adapter. `IosHostSurface` presents
+Rgba frames through `CALayer.contents`, and `IosFontSource` plus the typed
+CoreText bridge provide platform font discovery and measurement. Its portable
+fallback returns typed failures on non-iOS links. The route is compiled by
+`scripts/ios/build.sh`; see [ios-route.md](ios-route.md).
+
+The Android and HarmonyOS constructors (`android_host_surface` and
+`harmonyos_host_surface`) still compile on the portable package and return
+`UnsupportedHost` until a real build and present route exists. No mobile
+adapter is wired into `moui_sun_renderer::raster()` or treated as a shipping
+provider.
 
 The checked-in support matrix is
 [`checks/host-targets.json`](../checks/host-targets.json), described in

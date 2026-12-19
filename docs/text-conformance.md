@@ -119,9 +119,11 @@ desktop `Text`, `TextShaping`, and `EmojiText` cells and as the
 `sun-text-conformance` automation suite. `TextShaping` and `EmojiText` remain
 `partial`: this suite proves cluster, caret, bidi-run, fallback, and wrapping
 behavior in the CPU text package, but not the full renderer shaping/color-emoji
-contract. Mobile platforms remain `unknown` because this repository still has
-no iOS, Android, or HarmonyOS route. `checks/capabilities.json` is unchanged
-because there is no genuine provider status change.
+contract. The iOS route adds a CPU/CoreText host adapter and simulator proof,
+but this suite has not mapped those results to iOS capability cells; Android
+and HarmonyOS still have no route, so every mobile capability cell remains
+`unknown`. `checks/capabilities.json` is unchanged because there is no genuine
+provider status change.
 
 ## Remaining known gaps
 

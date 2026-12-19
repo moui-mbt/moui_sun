@@ -29,10 +29,10 @@
       "id": "ios",
       "label": "iOS",
       "target": "native",
-      "routeStatus": "missing",
-      "route": "none in this repository",
-      "gap": "No iOS host or presentation route, CI job, platform-font branch, or simulator parity artifact exists in MoUI-Sun. The shared native renderer is not iOS evidence.",
-      "evidence": ["gap-ios"]
+      "routeStatus": "partial",
+      "route": "IosHostSurface presents the shared CPU scene through CALayer.contents; CoreText supplies the platform text bridge. scripts/ios/build.sh and the macOS CI job compile the adapter and run the simulator proof.",
+      "gap": "The iOS route is checked in, but this Linux host has not compiled or run it and the capability cells have not been mapped to per-capability iOS evidence. The shared smoke scene is route evidence, not a blanket capability claim.",
+      "evidence": ["ci-ios", "ios-route-doc"]
     },
     {
       "id": "windows",
@@ -325,10 +325,20 @@
       "ref": ".github/workflows/ci.yml",
       "name": "Linux Sun lab"
     },
+    "ci-ios": {
+      "kind": "ci",
+      "ref": ".github/workflows/ci.yml",
+      "name": "iOS simulator Sun proof"
+    },
     "backend-boundary": {
       "kind": "doc",
       "ref": "docs/compatibility.md",
       "name": "Backend selection and presentation boundary"
+    },
+    "ios-route-doc": {
+      "kind": "doc",
+      "ref": "docs/ios-route.md",
+      "name": "iOS host adapter, CoreText bridge, and simulator proof boundary"
     },
     "vulkan-proof": {
       "kind": "test",
@@ -338,8 +348,8 @@
     },
     "gap-ios": {
       "kind": "gap-audit",
-      "ref": "docs/parity.md#platform-scope",
-      "name": "No iOS route in this repository"
+      "ref": "docs/ios-route.md#evidence-boundary-and-remaining-work",
+      "name": "iOS route exists, but per-capability parity evidence is not mapped"
     },
     "gap-android": {
       "kind": "gap-audit",

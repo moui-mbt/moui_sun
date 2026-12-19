@@ -1,0 +1,17 @@
+import {
+  "moonbitlang/core/encoding/utf8",
+  "moonbitlang/x/fs",
+  "wzzc-dev/moui_sun/host",
+  "wzzc-dev/moui_sun/host/font_query",
+}
+
+supported_targets = "native"
+
+// `native/sun_ios_unavailable.c` is a portable, framework-free shim. It is an
+// empty translation unit under an iOS SDK and defines typed fallbacks only on
+// hosts without the iOS adapter. `native/ios_host.mm` is compiled by
+// `scripts/ios/build.sh` with the iOS SDK and linked into the iOS artifact.
+
+options(
+  "native-stub": [ "native/sun_ios_unavailable.c" ],
+)

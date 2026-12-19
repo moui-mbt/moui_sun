@@ -56,7 +56,7 @@ The current executable evidence routes are:
 | macOS | `sun_cpu` fallback plus internal `sun_metal` when Metal probes successfully | Native CI and macOS host-smoke behavior evidence |
 | Windows | `sun_cpu` through the MoUI host CPU-present target; internal Vulkan compiles/probes but has no physical-device proof yet | Native CI behavior evidence |
 | Linux | `sun_cpu` through the MoUI host CPU-present target; internal Vulkan renders the supported visual subset offscreen when the probe succeeds, with one-shot CPU fallback | Native CI plus the checked local lavapipe proof behavior evidence |
-| iOS | none in this repository | `unknown`; no simulator or device evidence |
+| iOS | `IosHostSurface` CPU present route plus the shared CoreText bridge | `partial`; simulator build/proof route is checked in, but per-capability cells stay `unknown` until observed evidence is mapped |
 | Android | none in this repository | `unknown`; no emulator or device evidence |
 | HarmonyOS | none in this repository | `unknown`; no device evidence |
 
@@ -71,6 +71,12 @@ presentation remain explicit Vulkan gaps.
 The wasm-gc route is behavior evidence for the browser bridge in Node, not
 physical-browser or mobile L3 evidence. The six native platform cells above
 remain the only parity cells.
+
+The iOS route is a CPU/CALayer adapter, not a Metal route. Its shared smoke
+scene checksum and `CALayer.contents` readback are route evidence for the
+presentation boundary; they do not map each of the 17 capabilities to an iOS
+cell. The iOS capability cells therefore keep citing the iOS gap audit until
+per-capability evidence exists. Android and HarmonyOS still have no route.
 
 CI and headless Xvfb results are behavior evidence, not physical-desktop L3
 evidence. Do not label a matrix row L3 without a matching desktop or device run
@@ -114,10 +120,12 @@ Every cell must have one of these statuses:
 
 The desktop cells are `supported` or `partial` because the native CI jobs run
 the renderer tests, golden scenes, provider tests, and host presentation
-regressions. The mobile cells are `unknown` because this repository has no
-mobile route, CI job, font-query branch, or parity artifact for them. The
-matrix's mobile rows cite a `gap-audit` evidence entry; they do not borrow a
-Linux test as mobile proof.
+regressions. The iOS capability cells remain `unknown`: the route has a
+checked-in CPU/CALayer adapter and simulator proof, but no per-capability iOS
+test or artifact has been mapped yet. The Android and HarmonyOS cells are
+`unknown` because they have no route. All mobile rows cite a `gap-audit`
+evidence entry; they do not borrow a Linux test or the shared smoke scene as
+capability proof.
 
 ## Evidence model
 
@@ -180,10 +188,11 @@ node tests/parity/run.mjs --require-complete
 ```
 
 The default command exits `0` for a format-complete skeleton even when the
-report is `incomplete`, because the visual reference and mobile evidence are
-expected to be absent in this P0 step. It exits `1` for a validation error or a
-failed suite. `--require-complete` makes `incomplete` a failure. Skipped suites
-and skipped visual checks are never counted as passed.
+report is `incomplete`, because the visual reference and per-capability mobile
+evidence are expected to be absent in this P0 step; the iOS route has only
+route-level evidence. It exits `1` for a validation error or a failed suite.
+`--require-complete` makes `incomplete` a failure. Skipped suites and skipped
+visual checks are never counted as passed.
 
 ### Reading the report
 

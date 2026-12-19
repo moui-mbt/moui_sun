@@ -69,7 +69,7 @@ state the missing evidence rather than borrowing another platform's proof.
 | Capability | MyGo | NSGo | CPUI | GPUI | MoUI/Sun |
 | --- | --- | --- | --- | --- | --- |
 | Desktop targets | **verified** [mygo-desktop] | **verified** [nsgo-platforms] | **verified** [cpui-platforms] | **verified** [gpui-platforms] | **verified** [sun-desktop-route] |
-| Mobile targets | **verified** [mygo-mobile] | **verified** [nsgo-platforms] | **partial** [cpui-platforms] | **partial** [gpui-platforms] | **unknown** [sun-mobile-gap] |
+| Mobile targets | **verified** [mygo-mobile] | **verified** [nsgo-platforms] | **partial** [cpui-platforms] | **partial** [gpui-platforms] | **partial** [sun-mobile-gap] |
 | Web/WASM | **verified** [mygo-web] | **verified** [nsgo-platforms] | **partial** [cpui-browser] | **verified** [gpui-platforms] | **not-applicable** [sun-web-scope] |
 | Custom renderer/GPU backend policy | **verified** [mygo-renderer] | **partial** [nsgo-gpu], [nsgo-native-layers] | **verified** [cpui-renderer], [cpui-design] | **verified** [gpui-platforms] | **verified** [sun-backend] |
 | Text shaping | **verified** [mygo-text] | **verified** [nsgo-text] | **verified** [cpui-text] | **verified** [gpui-text] | **partial** [sun-text-catalog], [sun-text-conformance] |
@@ -100,8 +100,10 @@ state the missing evidence rather than borrowing another platform's proof.
   retained layer-stack API.
 - **GPUI mobile is partial:** iOS is experimental in the official README;
   Android is not listed in the observed identity.
-- **Sun mobile is unknown:** the parity matrix marks iOS, Android, and HarmonyOS
-  routes missing. **Sun Web/WASM is not-applicable:** the provider declares
+- **Sun mobile is partial:** iOS has a checked-in CPU/CALayer host route and
+  CoreText bridge plus a simulator build/proof route, while Android and
+  HarmonyOS routes are missing; per-capability iOS cells remain unknown.
+  **Sun Web/WASM is not-applicable:** the provider declares
   `supported_targets = "native"` and the parity contract excludes Web/WASM.
 - **Sun accessibility is unknown:** the repository snapshot contains no
   accessibility API, bridge, runnable suite, or committed screen-reader result.
@@ -123,7 +125,7 @@ and release boundary.
 | Baseline capability | Evidence in this repository | Status |
 | --- | --- | --- |
 | Desktop routes | `tests/parity/matrix.json` marks macOS, Windows, and Linux supported; checked-in CI covers native lab jobs | `verified` for route evidence |
-| Mobile routes | `tests/parity/matrix.json` marks iOS, Android, and HarmonyOS missing | `unknown` |
+| Mobile routes | `tests/parity/matrix.json` marks iOS partial with a checked-in CPU/CALayer route and simulator proof; Android and HarmonyOS are missing; mobile capability cells remain unknown | `partial` |
 | Web/WASM | `moui_sun_renderer/moon.pkg` declares `supported_targets = "native"`; `docs/parity.md` excludes Web/WASM from the six targets | `not-applicable` |
 | Renderer/backend policy | `moui_sun_renderer/backend/selector.mbt` and `selector_test.mbt`; `docs/compatibility.md` | `verified` |
 | Text shaping | `checks/capabilities.json` marks `TextShaping` partial; `tests/text_conformance` covers CJK, bidi, emoji clusters, combining marks, line breaks, and fallback | `partial` |
@@ -326,8 +328,8 @@ command, and a test or case name.
 ### MoUI/Sun
 
 - `sun-desktop-route` — `local` — `tests/parity/matrix.json`; `node --test tests/parity/matrix.test.mjs`; test `the checked-in matrix is valid and covers the catalog exactly`
-- `sun-mobile-gap` — `local` — `tests/parity/matrix.json`; `node --test tests/parity/matrix.test.mjs`; test `the six target platforms exclude WASM/web and mobile routes stay unknown`
-- `sun-web-scope` — `local` — `tests/parity/matrix.json`; `node --test tests/parity/matrix.test.mjs`; test `the six target platforms exclude WASM/web and mobile routes stay unknown`
+- `sun-mobile-gap` — `local` — `tests/parity/matrix.json`; `node --test tests/parity/matrix.test.mjs`; test `the six target platforms exclude WASM/web and mobile capability cells stay unknown`
+- `sun-web-scope` — `local` — `tests/parity/matrix.json`; `node --test tests/parity/matrix.test.mjs`; test `the six target platforms exclude WASM/web and mobile capability cells stay unknown`
 - `sun-backend` — `local` — `moui_sun_renderer/backend/selector_test.mbt`; `moon test moui_sun_renderer/backend --target native`; test `macOS with a compatible native surface selects Metal`
 - `sun-text-catalog` — `local` — `tools/capabilities/capabilities_test.mbt`; `moon test tools/capabilities --target native`; test `sun capability catalog is complete and uses the owned labels`
 - `sun-text-conformance` — `local` — `tests/text_conformance/cases.mbt`; `moon run tests/text_conformance --target native -- --out artifacts/text-conformance`; cases `cjk.clusters.mixed_scripts`, `bidi.visual.latin_hebrew`, `emoji.zwj.cluster`
