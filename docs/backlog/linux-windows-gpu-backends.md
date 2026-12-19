@@ -114,6 +114,14 @@ hardware and the existing MoUI native-surface capability.
   `offscreen-warp-not-physical-desktop-L3`, and prints an explicit `SKIP:` when
   no system loader/compiler/adapter exists. Linux compiles the same package and
   smoke through the portable shim and reports a loader-missing `SKIP:`.
+- Windows CI run `50484099595` (job `155772289079` at commit `df19f9e`)
+  observed a passing D3D12 WARP proof on `Microsoft Basic Render Driver`
+  (vendor `0x1414`, device `0x008c`), feature level `11.0`, for the 32x32
+  clear/rect/rounded-rect/two-stop-gradient scene: 436 non-clear pixels and
+  repeat renders byte-identical at FNV-1a64 checksum `17774717492367158877`.
+  This is offscreen runtime evidence under boundary
+  `offscreen-warp-not-physical-desktop-L3`, not physical-desktop L3 or
+  native-window presentation; unavailable hosts remain explicit `SKIP`.
 - Android CI compiles and links `sun_gles.c` with NDK clang for `arm64-v8a` and
   `x86_64` against system `libEGL`/`libGLESv2`, records per-ABI compile/link
   evidence in `artifacts/android/build.json`, and runs the GLES host-simulated

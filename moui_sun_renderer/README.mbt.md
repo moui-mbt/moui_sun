@@ -61,6 +61,15 @@ loader/compiler/adapter exists. WARP offscreen proof is legitimate runtime
 evidence but is not physical-desktop L3 or swapchain/native-window
 presentation; malformed output or checksum mismatch fails.
 
+Observed Windows CI evidence: MoUI-Sun CI run `50484099595` (job
+`155772289079` at commit `df19f9e`) passed with `adapter: "warp"`, device
+`Microsoft Basic Render Driver` (vendor `0x1414`, device `0x008c`), feature
+level `11.0`, 436 non-clear pixels, and both repeat renders at FNV-1a64
+checksum `17774717492367158877`, under boundary
+`offscreen-warp-not-physical-desktop-L3`. This is offscreen runtime evidence
+for the proven clear/rect/rounded-rect/two-stop-gradient subset only, not
+physical-desktop L3 or native-window presentation.
+
 The provider and its release catalog live in the external
 [MoUI-Sun lab](https://github.com/moui-mbt/moui_sun). The main MoUI repository
 keeps `RendererFamily::Sun`, `RendererBackendKind::SunRasterNative`, the

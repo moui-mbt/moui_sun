@@ -52,7 +52,7 @@
     },
     "gpu": {
       "status": "partial",
-      "scope": "Metal, Vulkan, GLES, and D3D12 are internal accelerator paths behind sun-raster; Vulkan, GLES, and D3D12 prove only offscreen visual subsets, GLES additionally has an Android NDK compile/link route, and D3D12 observes Windows offscreen WARP/hardware evidence or an explicit SKIP",
+      "scope": "Metal, Vulkan, GLES, and D3D12 are internal accelerator paths behind sun-raster; Vulkan, GLES, and D3D12 prove only offscreen visual subsets, GLES additionally has an Android NDK compile/link route, and Windows CI run 50484099595 observed a passing D3D12 WARP proof on Microsoft Basic Render Driver with FNV-1a64 checksum 17774717492367158877 while unavailable hosts remain explicit SKIP",
       "evidence": [
         "docs/host-targets.md",
         "docs/parity.md",
@@ -71,7 +71,7 @@
         "Vulkan, GLES, and D3D12 do not implement text, images, paths, shadows, layers, filters, shader effects, rounded/path clips, platform-view pixels, or native-window presentation; D3D12 also gates strokes.",
         "Android GLES evidence is NDK compile/link and host-simulated only; no Android runtime, emulator, or physical-device proof is claimed.",
         "Windows Vulkan has no runtime device proof, and Windows GLES is portable shim compile/test only.",
-        "D3D12 evidence is offscreen only and explicitly SKIPs when no loader/compiler/adapter exists; observation of WARP does not prove a physical desktop or swapchain presentation and uses boundary offscreen-warp-not-physical-desktop-L3.",
+        "D3D12 evidence is offscreen only: the observed Windows CI WARP run on Microsoft Basic Render Driver proves the deterministic clear/rect/rounded-rect/two-stop-gradient subset, and unavailable hosts remain explicit SKIP; WARP does not prove a physical desktop or swapchain presentation and uses boundary offscreen-warp-not-physical-desktop-L3.",
         "Physical-desktop GPU presentation L3 is not claimed; Mesa llvmpipe offscreen proof is labeled offscreen-gles-not-physical-desktop-L3, and hardware-adapter D3D12 offscreen proof uses offscreen-d3d12-proof-not-physical-desktop-L3."
       ]
     },

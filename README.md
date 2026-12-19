@@ -203,6 +203,16 @@ must say so, but it is not physical-desktop L3 evidence or native-window
 presentation. Linux and macOS compile the portable loader-missing shim and
 report an explicit `SKIP:`; malformed reports or checksum mismatches fail.
 
+Windows CI run `50484099595` (job `155772289079` at commit `df19f9e`)
+observed a passing offscreen D3D12 WARP proof on `Microsoft Basic Render
+Driver` (vendor `0x1414`, device `0x008c`), feature level `11.0`, with 436
+non-clear pixels and both repeat renders at FNV-1a64 checksum
+`17774717492367158877`; its boundary is
+`offscreen-warp-not-physical-desktop-L3`. This is runtime evidence for the
+proven clear/rect/rounded-rect/two-stop-gradient subset, not physical-desktop
+L3 or native-window presentation, and unavailable hosts remain explicit
+`SKIP`.
+
 Metal tests that need a device compile on every host through the portable C
 stub and skip at runtime when `MTLCreateSystemDefaultDevice` finds no device.
 The macOS smoke is executable evidence for a real device:

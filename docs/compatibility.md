@@ -183,6 +183,16 @@ physical-desktop L3 evidence or proof of native-window presentation. A host
 without a system loader/compiler/adapter prints an explicit `SKIP:` and never
 reports a pass; malformed output or a checksum mismatch fails.
 
+Observed Windows CI evidence: MoUI-Sun CI run `50484099595` (Windows job
+`155772289079`, commit `df19f9e`) passed the D3D12 proof with
+`adapter: "warp"`, device `Microsoft Basic Render Driver` (vendor `0x1414`,
+device `0x008c`), feature level `11.0`, 436 non-clear pixels, and both repeat
+renders at FNV-1a64 checksum `17774717492367158877`, under boundary
+`offscreen-warp-not-physical-desktop-L3`. This is legitimate offscreen WARP
+runtime evidence for the proven clear/rect/rounded-rect/two-stop-gradient
+subset, not physical-desktop L3 or native-window presentation; hosts without a
+loader/compiler/adapter remain explicit `SKIP` rather than passing evidence.
+
 A bound D3D12 session pairs a pre-bound CPU companion. Unsupported commands,
 failed submission, or injected context loss activate CPU once with a full
 repaint; recovery count is observable, disposal is idempotent, and later frames

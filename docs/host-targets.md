@@ -30,7 +30,7 @@ a compile-only or probe-only path never promotes a host cell:
 | macOS | Metal | partial | Metal package tests, direct-GPU command lowering, and the macOS smoke lane |
 | Linux | Vulkan | partial | Offscreen rect + rounded rect + gradient proof with RGBA8 readback on a real Vulkan device; text/images/paths/shadows/layers/filters still fall back to CPU |
 | Linux | GLES | partial | Offscreen clear/rect/rounded-rect/two-stop linear and radial gradient proof with RGBA8 `glReadPixels` readback and repeat byte-identical checksums when an EGL display/context exists; llvmpipe offscreen is legitimate runtime evidence; the rest falls back to CPU once |
-| Windows | D3D12 | partial | Offscreen clear/rect/rounded-rect/two-stop linear and radial gradient proof with R8G8B8A8 GPU readback and repeat checksums when a system loader/compiler/adapter exists; WARP evidence is labeled `offscreen-warp-not-physical-desktop-L3`, hardware evidence `offscreen-d3d12-proof-not-physical-desktop-L3`, and the rest falls back to CPU once |
+| Windows | D3D12 | partial | Offscreen clear/rect/rounded-rect/two-stop linear and radial gradient proof with R8G8B8A8 GPU readback and repeat checksums when a system loader/compiler/adapter exists; Windows CI run `50484099595` (job `155772289079`) observed a passing WARP proof on `Microsoft Basic Render Driver` with feature level `11.0` and FNV-1a64 checksum `17774717492367158877`; WARP evidence is labeled `offscreen-warp-not-physical-desktop-L3`, hardware evidence `offscreen-d3d12-proof-not-physical-desktop-L3`, and the rest falls back to CPU once |
 | Windows | Vulkan | partial | Portable stub and native CI compile/probe coverage; no Windows Vulkan device proof yet |
 | Windows | GLES | partial | Portable unavailable shim compiles and tests; Windows selection is D3D12 > Vulkan > GLES > CPU; no Windows runtime GLES proof yet |
 | Android | GLES | partial | NDK route compiles/links `sun_gles.c` for `arm64-v8a` and `x86_64` against system `libEGL`/`libGLESv2`; host-simulated smoke is labeled `offscreen-gles-android-host-sim`; no Android runtime or physical-device proof |
@@ -71,6 +71,19 @@ the host CPU presenter. Unsupported commands, failed submission, or injected
 context loss activate the pre-bound CPU companion once with a full repaint;
 recovery count is observable, disposal is idempotent, and later frames never
 retry D3D12.
+
+Observed Windows CI evidence for D3D12 is recorded in
+[`tests/parity/matrix.json`](../tests/parity/matrix.json) under
+`d3d12Evidence.observedWindowsRun`: MoUI-Sun CI run `50484099595`
+([Windows job `155772289079`](https://github.com/moui-mbt/moui_sun/actions/runs/50484099595/job/155772289079),
+commit `df19f9e`) passed with `adapter: "warp"`, device
+`Microsoft Basic Render Driver` (vendor `0x1414`, device `0x008c`), feature
+level `11.0`, 436 non-clear pixels, and both repeat renders at FNV-1a64
+checksum `17774717492367158877`. Its evidence boundary is
+`offscreen-warp-not-physical-desktop-L3`: this is offscreen WARP runtime
+evidence for the proved subset, not physical-desktop L3 or native-window
+presentation, and hosts without a loader/compiler/adapter still record an
+explicit `SKIP`.
 
 Run the Linux proof directly:
 

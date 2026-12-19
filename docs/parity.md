@@ -210,6 +210,16 @@ malformed report output or a checksum mismatch fails. WARP offscreen rendering
 is legitimate runtime evidence for the proven pixel subset and is labeled as
 such, never physical-desktop L3 or native-window presentation.
 
+Observed Windows CI evidence is recorded in `matrix.json`
+`d3d12Evidence.observedWindowsRun`: MoUI-Sun CI run `50484099595` (Windows job
+`155772289079`, commit `df19f9e`) passed with `adapter: "warp"`, device
+`Microsoft Basic Render Driver` (vendor `0x1414`, device `0x008c`), feature
+level `11.0`, 436 non-clear pixels, and both repeat renders at FNV-1a64
+checksum `17774717492367158877`, under boundary
+`offscreen-warp-not-physical-desktop-L3`. This proves only the offscreen pixel
+subset above; it does not promote Windows Vulkan or GLES cells, physical
+desktop L3, swapchain/native-window presentation, or unsupported commands.
+
 The D3D12 command gate accepts `Clear`, `FillRect`, `FillRoundedRect`,
 `FillRoundedRectBrush`, and the rectangular clip/transform/opacity scope stack,
 rejects strokes and other unsupported commands, and rejects frames carrying
