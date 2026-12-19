@@ -64,6 +64,7 @@
 #define SUN_D3D12_INDEX_DEVICE_CREATE_COMMAND_LIST 12
 #define SUN_D3D12_INDEX_DEVICE_CREATE_DESCRIPTOR_HEAP 14
 #define SUN_D3D12_INDEX_DEVICE_CREATE_ROOT_SIGNATURE 16
+#define SUN_D3D12_INDEX_DEVICE_CREATE_SRV 18
 #define SUN_D3D12_INDEX_DEVICE_CREATE_RTV 20
 #define SUN_D3D12_INDEX_DEVICE_CREATE_RESOURCE 27
 #define SUN_D3D12_INDEX_DEVICE_CREATE_FENCE 36
@@ -76,9 +77,10 @@
 #define SUN_D3D12_INDEX_SET_SCISSORS 22
 #define SUN_D3D12_INDEX_SET_PIPELINE 25
 #define SUN_D3D12_INDEX_RESOURCE_BARRIER 26
+#define SUN_D3D12_INDEX_SET_DESCRIPTOR_HEAPS 28
 #define SUN_D3D12_INDEX_SET_ROOT_SIGNATURE 30
+#define SUN_D3D12_INDEX_SET_ROOT_TABLE 32
 #define SUN_D3D12_INDEX_SET_ROOT_CONSTANTS 36
-#define SUN_D3D12_INDEX_SET_ROOT_SHADER_RESOURCE 40
 #define SUN_D3D12_INDEX_SET_VERTEX_BUFFERS 44
 #define SUN_D3D12_INDEX_SET_RENDER_TARGETS 46
 #define SUN_D3D12_INDEX_CLEAR_RTV 48
@@ -86,6 +88,7 @@
 #define SUN_D3D12_INDEX_FACTORY_ENUM_ADAPTERS1 12
 #define SUN_D3D12_INDEX_FACTORY4_ENUM_WARP_ADAPTER 27
 #define SUN_D3D12_INDEX_ADAPTER_GET_DESC1 10
+#define SUN_D3D12_INDEX_HEAP_GET_GPU_HANDLE 10
 
 #define SUN_D3D12_DCOMPILE_STRICTNESS 0x00000800u
 #define SUN_D3D12_DCOMPILE_OPTIMIZATION_LEVEL3 0x00008000u
@@ -175,6 +178,9 @@ typedef SunD3D12Uint64(SUN_D3D12_STDCALL *SunD3D12FenceValueFn)(void *);
 typedef void(SUN_D3D12_STDCALL *SunD3D12HeapCpuHandleFn)(
   void *,
   SunD3D12CpuDescriptorHandle *);
+typedef void(SUN_D3D12_STDCALL *SunD3D12HeapGpuHandleFn)(
+  void *,
+  SunD3D12GpuDescriptorHandle *);
 typedef SunD3D12Result(SUN_D3D12_STDCALL *SunD3D12MapFn)(
   void *, SunD3D12Uint, const SunD3D12Range *, void **);
 typedef void(SUN_D3D12_STDCALL *SunD3D12UnmapFn)(
@@ -197,6 +203,9 @@ typedef SunD3D12Result(SUN_D3D12_STDCALL *SunD3D12CreateRootSigFn)(
   const SunD3D12Guid *, void **);
 typedef void(SUN_D3D12_STDCALL *SunD3D12CreateRtvFn)(
   void *, void *, const void *, SunD3D12CpuDescriptorHandle);
+typedef void(SUN_D3D12_STDCALL *SunD3D12CreateSrvFn)(
+  void *, void *, const SunD3D12ShaderResourceViewDesc *,
+  SunD3D12CpuDescriptorHandle);
 typedef SunD3D12Result(SUN_D3D12_STDCALL *SunD3D12CreateResourceFn)(
   void *, const SunD3D12HeapProperties *, SunD3D12Uint,
   const SunD3D12ResourceDesc *, SunD3D12Uint, const void *,
@@ -223,8 +232,10 @@ typedef void(SUN_D3D12_STDCALL *SunD3D12BarrierFn)(
 typedef void(SUN_D3D12_STDCALL *SunD3D12SetRootSigFn)(void *, void *);
 typedef void(SUN_D3D12_STDCALL *SunD3D12SetConstantsFn)(
   void *, SunD3D12Uint, SunD3D12Uint, const void *, SunD3D12Uint);
-typedef void(SUN_D3D12_STDCALL *SunD3D12SetShaderResourceFn)(
-  void *, SunD3D12Uint, SunD3D12Uint64);
+typedef void(SUN_D3D12_STDCALL *SunD3D12SetDescriptorHeapsFn)(
+  void *, SunD3D12Uint, void *const *);
+typedef void(SUN_D3D12_STDCALL *SunD3D12SetRootTableFn)(
+  void *, SunD3D12Uint, SunD3D12GpuDescriptorHandle);
 typedef void(SUN_D3D12_STDCALL *SunD3D12SetVertexBuffersFn)(
   void *, SunD3D12Uint, SunD3D12Uint,
   const SunD3D12VertexBufferView *);
@@ -265,6 +276,9 @@ typedef struct {
   void *composite_pipeline;
   void *rtv_heap;
   SunD3D12CpuDescriptorHandle rtv;
+  void *srv_heap;
+  SunD3D12CpuDescriptorHandle srv_cpu;
+  SunD3D12GpuDescriptorHandle srv_gpu;
 
   SunD3D12Uint64 fence_value;
   int adapter_is_warp;
@@ -441,6 +455,7 @@ static void sun_d3d12_destroy_context(SunD3D12Context *context) {
   sun_d3d12_release(context->composite_pipeline);
   sun_d3d12_release(context->root_signature);
   sun_d3d12_release(context->rtv_heap);
+  sun_d3d12_release(context->srv_heap);
   sun_d3d12_release(context->fence);
   sun_d3d12_release(context->command_list);
   sun_d3d12_release(context->allocator);
@@ -871,15 +886,23 @@ static int sun_d3d12_create_root_signature(SunD3D12Context *context) {
   constants.shader_register = 0;
   constants.register_space = 0;
   constants.num_32bit_values = SUN_D3D12_PUSH_FLOATS;
+  SunD3D12DescriptorRange range;
+  memset(&range, 0, sizeof(range));
+  range.range_type = SUN_D3D12_DESCRIPTOR_RANGE_TYPE_SRV;
+  range.num_descriptors = 1;
+  range.base_shader_register = 0;
+  range.register_space = 0;
+  range.offset_in_descriptors_from_table_start = 0;
   SunD3D12RootParameter parameters[2];
   memset(parameters, 0, sizeof(parameters));
   parameters[0].parameter_type =
     SUN_D3D12_ROOT_PARAMETER_TYPE_32BIT_CONSTANTS;
   parameters[0].u.constants = constants;
   parameters[0].shader_visibility = SUN_D3D12_SHADER_VISIBILITY_ALL;
-  parameters[1].parameter_type = SUN_D3D12_ROOT_PARAMETER_TYPE_SRV;
-  parameters[1].u.descriptor.shader_register = 0;
-  parameters[1].u.descriptor.register_space = 0;
+  parameters[1].parameter_type =
+    SUN_D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
+  parameters[1].u.descriptor_table.num_descriptor_ranges = 1;
+  parameters[1].u.descriptor_table.descriptor_ranges = &range;
   parameters[1].shader_visibility = SUN_D3D12_SHADER_VISIBILITY_PIXEL;
   SunD3D12StaticSamplerDesc sampler;
   memset(&sampler, 0, sizeof(sampler));
@@ -1199,6 +1222,44 @@ static int sun_d3d12_create_context_objects(SunD3D12Context *context) {
     return SUN_D3D12_INIT_FAILED;
   }
 
+  SunD3D12DescriptorHeapDesc srv_heap_desc;
+  memset(&srv_heap_desc, 0, sizeof(srv_heap_desc));
+  srv_heap_desc.type = SUN_D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV;
+  srv_heap_desc.num_descriptors = 1;
+  srv_heap_desc.flags = SUN_D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE;
+  srv_heap_desc.node_mask = 0;
+  result = create_heap(context->device, &srv_heap_desc,
+                       &SUN_D3D12_IID_DESCRIPTOR_HEAP, &context->srv_heap);
+  if (result != SUN_D3D12_S_OK || context->srv_heap == NULL) {
+    sun_d3d12_set_failure(
+      context,
+      "CreateDescriptorHeap srvs hr=0x%08x heap=%d "
+      "heap_type=CBV_SRV_UAV descriptors=1 flags=SHADER_VISIBLE",
+      (unsigned) result, context->srv_heap != NULL);
+    return SUN_D3D12_INIT_FAILED;
+  }
+  SunD3D12HeapCpuHandleFn srv_heap_cpu =
+    SUN_D3D12_METHOD(context->srv_heap,
+                     SUN_D3D12_INDEX_HEAP_GET_CPU_HANDLE,
+                     SunD3D12HeapCpuHandleFn);
+  SunD3D12HeapGpuHandleFn srv_heap_gpu =
+    SUN_D3D12_METHOD(context->srv_heap,
+                     SUN_D3D12_INDEX_HEAP_GET_GPU_HANDLE,
+                     SunD3D12HeapGpuHandleFn);
+  memset(&context->srv_cpu, 0, sizeof(context->srv_cpu));
+  memset(&context->srv_gpu, 0, sizeof(context->srv_gpu));
+  srv_heap_cpu(context->srv_heap, &context->srv_cpu);
+  srv_heap_gpu(context->srv_heap, &context->srv_gpu);
+  if (context->srv_cpu.ptr == 0 || context->srv_gpu.ptr == 0) {
+    sun_d3d12_set_failure(
+      context,
+      "DescriptorHeap SRV handles cpu=0x%llx gpu=0x%llx "
+      "heap_type=CBV_SRV_UAV descriptors=1 flags=SHADER_VISIBLE",
+      (unsigned long long) context->srv_cpu.ptr,
+      (unsigned long long) context->srv_gpu.ptr);
+    return SUN_D3D12_INIT_FAILED;
+  }
+
   SunD3D12CreateFenceFn create_fence =
     SUN_D3D12_METHOD(context->device,
                      SUN_D3D12_INDEX_DEVICE_CREATE_FENCE,
@@ -1450,6 +1511,36 @@ static int sun_d3d12_create_texture_resource(SunD3D12Context *context,
   return 1;
 }
 
+static int sun_d3d12_create_texture_srv(SunD3D12Context *context,
+                                        void *texture_resource) {
+  if (texture_resource == NULL || context->srv_heap == NULL ||
+      context->srv_cpu.ptr == 0 || context->srv_gpu.ptr == 0) {
+    sun_d3d12_set_failure(
+      context,
+      "SRV binding unavailable resource=%d heap=%d cpu=0x%llx gpu=0x%llx",
+      texture_resource != NULL, context->srv_heap != NULL,
+      (unsigned long long) context->srv_cpu.ptr,
+      (unsigned long long) context->srv_gpu.ptr);
+    return 0;
+  }
+  SunD3D12ShaderResourceViewDesc desc;
+  memset(&desc, 0, sizeof(desc));
+  desc.format = SUN_DXGI_FORMAT_R8G8B8A8_UNORM;
+  desc.view_dimension = SUN_D3D12_SRV_DIMENSION_TEXTURE2D;
+  desc.shader_4_component_mapping =
+    SUN_D3D12_SHADER_4_COMPONENT_MAPPING_DEFAULT;
+  desc.u.texture_2d.most_detailed_mip = 0;
+  desc.u.texture_2d.mip_levels = 1;
+  desc.u.texture_2d.plane_slice = 0;
+  desc.u.texture_2d.resource_min_lod_clamp = 0.0f;
+  SunD3D12CreateSrvFn create_srv =
+    SUN_D3D12_METHOD(context->device,
+                     SUN_D3D12_INDEX_DEVICE_CREATE_SRV,
+                     SunD3D12CreateSrvFn);
+  create_srv(context->device, texture_resource, &desc, context->srv_cpu);
+  return 1;
+}
+
 static int sun_d3d12_create_texture_upload_buffer(
   SunD3D12Context *context,
   SunD3D12Size size,
@@ -1680,6 +1771,11 @@ static int sun_d3d12_draw_proof(SunD3D12Context *context,
                                texture_resource, texture_upload);
       return 0;
     }
+    if (!sun_d3d12_create_texture_srv(context, texture_resource)) {
+      sun_d3d12_destroy_target(context, target, vertex_buffer, readback,
+                               texture_resource, texture_upload);
+      return 0;
+    }
   }
   SunD3D12AllocatorResetFn reset_allocator =
     SUN_D3D12_METHOD(context->allocator, SUN_D3D12_INDEX_ALLOCATOR_RESET,
@@ -1801,10 +1897,14 @@ static int sun_d3d12_draw_proof(SunD3D12Context *context,
       SUN_D3D12_METHOD(context->command_list,
                        SUN_D3D12_INDEX_SET_ROOT_CONSTANTS,
                        SunD3D12SetConstantsFn);
-    SunD3D12SetShaderResourceFn set_shader_resource_view =
+    SunD3D12SetDescriptorHeapsFn set_descriptor_heaps =
       SUN_D3D12_METHOD(context->command_list,
-                       SUN_D3D12_INDEX_SET_ROOT_SHADER_RESOURCE,
-                       SunD3D12SetShaderResourceFn);
+                       SUN_D3D12_INDEX_SET_DESCRIPTOR_HEAPS,
+                       SunD3D12SetDescriptorHeapsFn);
+    SunD3D12SetRootTableFn set_root_table =
+      SUN_D3D12_METHOD(context->command_list,
+                       SUN_D3D12_INDEX_SET_ROOT_TABLE,
+                       SunD3D12SetRootTableFn);
     SunD3D12DrawFn draw =
       SUN_D3D12_METHOD(context->command_list,
                        SUN_D3D12_INDEX_DRAW_INSTANCED,
@@ -1812,18 +1912,12 @@ static int sun_d3d12_draw_proof(SunD3D12Context *context,
     SunD3D12GpuVaFn get_gpu_va =
       SUN_D3D12_METHOD(vertex_buffer, SUN_D3D12_INDEX_RESOURCE_GET_GPU_VA,
                        SunD3D12GpuVaFn);
-    SunD3D12GpuVaFn get_texture_gpu_va = NULL;
-    if (texture_resource != NULL) {
-      get_texture_gpu_va =
-        SUN_D3D12_METHOD(texture_resource,
-                         SUN_D3D12_INDEX_RESOURCE_GET_GPU_VA,
-                         SunD3D12GpuVaFn);
-    }
 
     set_root_signature(context->command_list, context->root_signature);
     if (texture_resource != NULL) {
-      set_shader_resource_view(context->command_list, 1,
-                               get_texture_gpu_va(texture_resource));
+      void *descriptor_heaps[1] = { context->srv_heap };
+      set_descriptor_heaps(context->command_list, 1, descriptor_heaps);
+      set_root_table(context->command_list, 1, context->srv_gpu);
     }
     set_topology(context->command_list,
                  SUN_D3D12_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
