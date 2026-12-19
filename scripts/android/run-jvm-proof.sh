@@ -133,6 +133,10 @@ run "host JNI wrapper compile" \
 run "host JNI GLES backend compile" \
   "$CC" "${CFLAGS[@]}" -c "$ROOT/moui_sun_renderer/gles/native/sun_gles.c" \
   -o "$OBJECT_DIR/sun_gles.o"
+run "host JNI Metal portable stub compile" \
+  "$CC" "${CFLAGS[@]}" -c \
+  "$ROOT/moui_sun_renderer/metal/native/sun_metal_unavailable.c" \
+  -o "$OBJECT_DIR/sun_metal_unavailable.o"
 
 SHARED_LIBRARY="$LIB_DIR/libmoui_sun_android_hostproof.so"
 run "host JNI shared library link" \

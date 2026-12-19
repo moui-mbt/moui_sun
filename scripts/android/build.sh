@@ -202,6 +202,11 @@ for spec in "${abi_specs[@]}"; do
     "$CC" "${CFLAGS[@]}" -I"$ROOT/moui_sun_renderer/gles/native" \
     -c "$ROOT/moui_sun_renderer/gles/native/sun_gles.c" \
     -o "$object_dir/sun_gles.o"
+  echo "Compiling Sun Metal portable stub for $abi (no Metal API on Android)"
+  run "NDK compile Sun Metal portable stub for $abi" \
+    "$CC" "${CFLAGS[@]}" -I"$ROOT/moui_sun_renderer/metal/native" \
+    -c "$ROOT/moui_sun_renderer/metal/native/sun_metal_unavailable.c" \
+    -o "$object_dir/sun_metal_unavailable.o"
 
   shared_library="$ARTIFACT_DIR/libmoui_sun_android_proof-$abi.so"
   run "NDK link Android proof+GLES library for $abi against system libEGL/libGLESv2" \
