@@ -1,0 +1,22 @@
+import {
+  "moonbitlang/core/encoding/utf8",
+  "moonbitlang/core/json",
+  "wzzc-dev/moui_sun/accessibility" @a11y,
+}
+
+import {
+  "wzzc-dev/moui/core",
+} for "test"
+
+supported_targets = "native"
+
+// The shared deterministic state/mapping engine is a pure C translation unit
+// used by all three desktop shims and by MoonBit host tests without any UI
+// session. The FFI wrapper exports the same bounded engine to MoonBit.
+
+options(
+  "native-stub": [
+    "native/accessibility_engine.c",
+    "native/accessibility_engine_ffi.c",
+  ],
+)

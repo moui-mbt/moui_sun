@@ -11,6 +11,7 @@ __pycache__/
 *.pyc
 artifacts/
 .sun-metal-cache/
+.sun-accessibility-macos-cache/
 .sun-vulkan-cache/
 .sun-gles-cache/
 .sun-d3d12-cache/

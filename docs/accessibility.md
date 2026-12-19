@@ -2,10 +2,13 @@
 
 Sun accessibility is currently **partial**. The repository contains a portable
 semantic-tree core, action and announcement policy, an immutable structural
-diff, and a revisioned host-bridge contract with a deterministic mock. It does
-not contain a native platform accessibility adapter, and no platform
-accessibility inspector or screen reader has been observed. Those missing
-platform routes are listed at the end of this document.
+diff, and a revisioned host-bridge contract. On top of that core it now carries
+checked-in desktop adapters for macOS NSAccessibility, Windows UI Automation
+(UIA), and Linux AT-SPI2, backed by one shared pure-C host engine. Each adapter
+has a native shim, a portable unavailable fallback, typed availability probes,
+and deterministic host tests. No platform accessibility inspector or
+screen-reader interaction has been observed, and no mobile accessibility bridge
+exists yet; those gaps are listed at the end of this document.
 
 ## Core model
 
@@ -145,6 +148,55 @@ published revisions and trees, announcements, focus requests, and action
 requests. It is test and proof infrastructure only; it is not a platform
 accessibility API.
 
+## Desktop host adapters
+
+The desktop adapters live under `moui_sun/accessibility/<platform>` and
+implement `AccessibilityHost` on top of `AccessibilityBridge[H]`. They use only
+platform system APIs and SDK headers: AppKit/Foundation/Objective-C on macOS,
+the Windows SDK `UIAutomationCore.h`/`UIAutomationCore.dll` COM provider on
+Windows, and system AT-SPI2/GLib/D-Bus headers and libraries on Linux. No
+vendored SDK, downloaded binary, third-party UI or accessibility wrapper, or
+new root `moon.work` member is introduced.
+
+| Platform | Package | Native route | Portable fallback | Status |
+| --- | --- | --- | --- | --- |
+| macOS | `moui_sun/accessibility/macos` | Objective-C++ `NSAccessibilityElement`-style shim mapped to the bounded roles, states, bounds, labels/values, children, focus, and press-class actions | `native/sun_macos_accessibility_unavailable.c` reports typed `UnsupportedHost`/unavailable probes off macOS | Route checked in; compile/test CI step with explicit SKIP when SDK is absent; **partial** |
+| Windows | `moui_sun/accessibility/windows` | C++ COM `IRawElementProviderSimple`/`IRawElementProviderFragment`/`IRawElementProviderFragmentRoot` implementation with typed patterns and actions | `native/sun_windows_accessibility_unavailable.c` reports typed unavailable probes off Windows | Route checked in; compile/test CI step with explicit SKIP when SDK is absent; **partial** |
+| Linux | `moui_sun/accessibility/linux` | System AT-SPI2 D-Bus object adapter through `libatspi`/GLib/D-Bus mapping roles, states, extents, actions, text/value, announcements, and focus | `native/sun_linux_accessibility_unavailable.c` reports typed unavailable probes when the AT-SPI runtime is absent | Route checked in; compile/test CI step with explicit SKIP when headers/runtime are absent; **partial** |
+
+The shared deterministic engine is
+`moui_sun/accessibility/host_engine/native/accessibility_engine.c`. It owns
+bounded role/state/action mapping, publish/create/retain/prune snapshots,
+announcement priorities, focus requests, and platform-action queues without
+requiring a UI session. The MoonBit wrapper exposes the same state to all
+three adapter packages. The native shims call this engine for semantic state
+and mapping while their platform callbacks attempt the corresponding native
+route:
+
+- `publish(revision, tree)` validates through `AccessibilityBridge`, updates
+  the deterministic node registry, and lets the native shim create/retain
+  native nodes, apply role/label/value/bounds/state, and prune removed nodes.
+  The seam checks publish revisions, stale-revision rejection, live node
+  counts, created/retained/pruned counts, and pruning.
+- `announce(message, priority)` and live-region announcements call the native
+  route where available. macOS posts an NSAccessibility notification, Windows
+  uses the UIA notification event, and Linux emits AT-SPI object events; when
+  a native route cannot be used the adapter returns a typed `HostRejected` or
+  unavailable error rather than claiming success.
+- `focus(revision, node_id)` queues the validated request and attempts native
+  focus where the platform bridge is attached. macOS requires an application
+  and key window, Windows reports `HostRejected` when no host HWND is
+  attached, and Linux emits an AT-SPI state/focus event; none of these is a
+  fabricated OS-focus success claim.
+- `action(request)` validates the revisioned platform action through the
+  bridge and surfaces it into the application callback/queue without mutating
+  the portable tree.
+
+No adapter has a portable-fallback pass masquerading as native support. The
+fallbacks exist so all three packages compile and run deterministic seams on
+Linux, macOS, and Windows; the build scripts emit an explicit `SKIP:` JSON
+reason when the required SDK, headers, compiler, or runtime probe is absent.
+
 ## Executable evidence
 
 The focused unit suite is `tests/accessibility`:
@@ -189,34 +241,100 @@ GUI session, a host-installed screen reader, network access, or wall-clock
 timing. CI runs the same package tests and requires two proof runs to be
 byte-identical.
 
+The desktop host seams add a second deterministic proof:
+
+```sh
+moon test moui_sun/accessibility/host_engine \
+  moui_sun/accessibility/macos \
+  moui_sun/accessibility/windows \
+  moui_sun/accessibility/linux \
+  tests/accessibility_hosts --target native
+moon run tests/accessibility_hosts_proof --target native -- \
+  --out artifacts/accessibility-hosts
+moon run tests/accessibility_hosts_proof --target native -- \
+  --out artifacts/accessibility-hosts-repeat
+cmp artifacts/accessibility-hosts/report.json \
+  artifacts/accessibility-hosts-repeat/report.json
+node scripts/accessibility-desktop/validate-report.mjs \
+  artifacts/accessibility-hosts/report.json
+```
+
+That proof performs 20 checks per desktop platform (60 total) through
+`AccessibilityBridge`: publish revision increments, stale-revision rejection,
+create/retain/prune stats, polite/assertive/live-region announcements, enabled
+and disabled focus, press and SetValue action round trips with platform queues,
+stale action rejection, unsupported/disabled errors, and idempotent disposal.
+Its report is schema-versioned JSON with
+`evidenceBoundary: deterministic-host-engine-seam-not-native-runtime-inspector-or-screen-reader`.
+The focused MoonBit host suite covers the shared bridge contract and
+per-adapter dispose/idempotence paths.
+
+Desktop build routes are checked in as:
+
+```sh
+bash scripts/accessibility-desktop/build-linux.sh
+bash scripts/accessibility-desktop/build-macos.sh
+pwsh -File scripts/accessibility-desktop/build-windows.ps1
+node scripts/accessibility-desktop/validate-report.mjs \
+  artifacts/accessibility-hosts/<platform>-build.json --platform <platform>
+```
+
+`scripts/accessibility-desktop/build.sh` dispatches by host. The Linux script
+compiles and links the AT-SPI2 shim against system `atspi-2`, `glib-2.0`, and
+`dbus-1` libraries, the macOS script compiles the Objective-C++ shim with
+`-framework AppKit -framework Foundation -lobjc` plus the system `libc++`/
+`libc++abi` runtime, and the Windows script
+compiles the C++ UIA COM shim against the Windows SDK and links
+`UIAutomationCore.lib` plus `OleAut32.lib`/`User32.lib`. Each script also
+compiles and runs `scripts/accessibility-desktop/host_engine_test.c` (183
+deterministic checks) and writes build, host-engine, and native runtime-probe
+reports under `artifacts/accessibility-hosts/`.
+
+On this Linux worker the build route was observed compiling and linking the
+AT-SPI2 shim with GCC, `atspi-2` 2.52.0, `glib-2.0` 2.80.0, and `dbus-1`
+1.14.10; the pure-C host-engine test reported `183/183` checks, the proof
+reported `60/60` checks with two byte-identical runs, and the native runtime
+probe returned code `1` (AT-SPI accessibility bus reachable). macOS and Windows
+compile/link outcomes depend on their CI SDKs. Any missing SDK/header/runtime
+produces an explicit `SKIP:` reason and is accepted by the report validator,
+never a fabricated pass. A compile/link result or runtime probe availability is
+not inspector or screen-reader evidence.
+
 ## Evidence boundary
 
 The matrix and scorecard record **partial**, not supported. The local evidence
-covers the portable core, the mock host contract, and a reproducible proof. It
-does not cover:
+covers the portable core, the deterministic host-engine state/mapping engine,
+three checked-in desktop adapter packages and build routes, the mock host
+contract, and reproducible proof reports. It does not cover:
 
-- a platform accessibility adapter or native tree publication;
-- an accessibility-inspector observation on any platform;
-- a real screen-reader run, announcement, focus event, or action round trip;
-- platform-specific role/state mapping, event threading, or native node
-  lifetimes; or
+- an accessibility-inspector observation on any platform (no live tree was
+  inspected);
+- a real screen reader run, delivered announcement, OS focus event, or
+  screen-reader-initiated action round trip;
+- native runtime behavior beyond the bounded availability probe; or
 - screen-reader certification of any kind.
 
-Do not promote an accessibility parity platform cell from this evidence.
+Announcement and focus behavior is limited to what the desktop shims compiled
+and the deterministic engine seam tested. Do not promote an accessibility
+parity platform cell from this evidence.
 
 ## Remaining platform routes
 
-These bridges are future work and are not observed:
+The desktop adapter routes are checked in but remain partial; mobile bridges
+are future work:
 
 | Platform | Expected bridge | Current status |
 | --- | --- | --- |
-| macOS | NSAccessibility | Not implemented or observed |
-| Windows | UI Automation (UIA) | Not implemented or observed |
-| Linux | AT-SPI | Not implemented or observed |
+| macOS | NSAccessibility | Adapter and build route checked in; compile/test CI step with explicit SDK SKIP; no inspector/screen-reader observation |
+| Windows | UI Automation (UIA) | COM provider and build route checked in; compile/test CI step with explicit SDK SKIP; no inspector/screen-reader observation |
+| Linux | AT-SPI2 | D-Bus adapter and build route checked in; compile/test CI step with explicit headers/runtime SKIP; no inspector/screen-reader observation |
 | iOS | UIKit accessibility | Not implemented or observed |
 | Android | Android accessibility APIs | Not implemented or observed |
 | HarmonyOS | ArkUI accessibility | Not implemented or observed |
 
-Before claiming supported accessibility, a platform route needs a real adapter,
-an observed accessibility-tree inspection, and an observed screen-reader
-interaction that covers focus, actions, announcements, and state changes.
+Before claiming supported accessibility, a platform route needs its real
+adapter, a compiled/linked and runtime-observed route, an observed
+accessibility-tree inspection, and an observed screen-reader interaction that
+covers focus, actions, announcements, and state changes. Mobile bridges remain
+future work, and announcement/focus behavior remains limited to the compiled
+and deterministically tested desktop routes.

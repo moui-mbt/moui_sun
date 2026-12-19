@@ -1,0 +1,20 @@
+import {
+  "moonbitlang/core/encoding/utf8",
+  "wzzc-dev/moui_sun/accessibility" @a11y,
+  "wzzc-dev/moui_sun/accessibility/host_engine" @engine,
+}
+
+import {
+  "wzzc-dev/moui/core",
+} for "test"
+
+supported_targets = "native"
+
+// The Linux AT-SPI2 shim is compiled and linked against system libatspi/dbus
+// by `scripts/accessibility-desktop/build-linux.sh`. This portable fallback keeps
+// the MoonBit adapter package linkable on every host and reports a typed
+// fallback probe without pretending a D-Bus accessibility bus exists.
+
+options(
+  "native-stub": [ "native/sun_linux_accessibility_unavailable.c" ],
+)

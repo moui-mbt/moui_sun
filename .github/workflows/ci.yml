@@ -121,6 +121,25 @@ jobs:
         shell: bash
         run: moon test moui_sun/graphics moui_sun/text moui_sun/renderer moui_sun/softbuffer moui_sun/accessibility tests/accessibility --target native
 
+      - name: Build Linux AT-SPI bridge and run deterministic host-engine test
+        shell: bash
+        timeout-minutes: 5
+        run: bash scripts/accessibility-desktop/build-linux.sh
+
+      - name: Validate Linux accessibility build report
+        shell: bash
+        run: node scripts/accessibility-desktop/validate-report.mjs artifacts/accessibility-hosts/linux-build.json --platform linux
+
+      - name: Run desktop accessibility seam tests and proof twice
+        shell: bash
+        timeout-minutes: 5
+        run: |
+          moon test moui_sun/accessibility/host_engine moui_sun/accessibility/macos moui_sun/accessibility/windows moui_sun/accessibility/linux tests/accessibility_hosts --target native
+          moon run tests/accessibility_hosts_proof --target native -- --out artifacts/accessibility-hosts
+          moon run tests/accessibility_hosts_proof --target native -- --out artifacts/accessibility-hosts-repeat
+          cmp artifacts/accessibility-hosts/report.json artifacts/accessibility-hosts-repeat/report.json
+          node scripts/accessibility-desktop/validate-report.mjs artifacts/accessibility-hosts/report.json
+
       - name: Run accessibility proof twice and require a byte-identical report
         shell: bash
         timeout-minutes: 5
@@ -233,6 +252,14 @@ jobs:
             MoUI-Sun/artifacts/wasm-smoke/
             MoUI-Sun/artifacts/vulkan-smoke/
             MoUI-Sun/artifacts/gles-smoke/
+          if-no-files-found: warn
+
+      - name: Upload Linux accessibility host evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: moui-sun-linux-accessibility-evidence
+          path: MoUI-Sun/artifacts/accessibility-hosts/
           if-no-files-found: warn
 
   harmonyos:
@@ -362,6 +389,25 @@ jobs:
         shell: bash
         run: moon test moui_sun/graphics moui_sun/text moui_sun/renderer moui_sun/softbuffer moui_sun/accessibility --target native
 
+      - name: Build macOS NSAccessibility bridge and run deterministic host-engine test
+        shell: bash
+        timeout-minutes: 5
+        run: bash scripts/accessibility-desktop/build-macos.sh
+
+      - name: Validate macOS accessibility build report
+        shell: bash
+        run: node scripts/accessibility-desktop/validate-report.mjs artifacts/accessibility-hosts/macos-build.json --platform macos
+
+      - name: Run desktop accessibility seam tests and proof twice
+        shell: bash
+        timeout-minutes: 5
+        run: |
+          moon test moui_sun/accessibility/host_engine moui_sun/accessibility/macos moui_sun/accessibility/windows moui_sun/accessibility/linux tests/accessibility_hosts --target native
+          moon run tests/accessibility_hosts_proof --target native -- --out artifacts/accessibility-hosts
+          moon run tests/accessibility_hosts_proof --target native -- --out artifacts/accessibility-hosts-repeat
+          cmp artifacts/accessibility-hosts/report.json artifacts/accessibility-hosts-repeat/report.json
+          node scripts/accessibility-desktop/validate-report.mjs artifacts/accessibility-hosts/report.json
+
       - name: Test Sun host adapters
         shell: bash
         run: moon test moui_sun/host tests/host_adapter --target native
@@ -388,6 +434,14 @@ jobs:
         with:
           name: moui-sun-macos-behavior-evidence
           path: MoUI-Sun/artifacts/macos-smokes/
+          if-no-files-found: warn
+
+      - name: Upload macOS accessibility host evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: moui-sun-macos-accessibility-evidence
+          path: MoUI-Sun/artifacts/accessibility-hosts/
           if-no-files-found: warn
 
   ios:
@@ -794,6 +848,33 @@ jobs:
       - name: Set up MSVC and zlib
         shell: pwsh
         run: ./scripts/windows/setup-msvc-deps.ps1
+
+      - name: Build Windows UIA bridge and run deterministic host-engine test
+        shell: pwsh
+        timeout-minutes: 5
+        run: pwsh -File scripts/accessibility-desktop/build-windows.ps1
+
+      - name: Validate Windows accessibility build report
+        shell: bash
+        run: node scripts/accessibility-desktop/validate-report.mjs artifacts/accessibility-hosts/windows-build.json --platform windows
+
+      - name: Run desktop accessibility seam tests and proof twice
+        shell: bash
+        timeout-minutes: 5
+        run: |
+          moon test moui_sun/accessibility/host_engine moui_sun/accessibility/macos moui_sun/accessibility/windows moui_sun/accessibility/linux tests/accessibility_hosts --target native
+          moon run tests/accessibility_hosts_proof --target native -- --out artifacts/accessibility-hosts
+          moon run tests/accessibility_hosts_proof --target native -- --out artifacts/accessibility-hosts-repeat
+          cmp artifacts/accessibility-hosts/report.json artifacts/accessibility-hosts-repeat/report.json
+          node scripts/accessibility-desktop/validate-report.mjs artifacts/accessibility-hosts/report.json
+
+      - name: Upload Windows accessibility host evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: moui-sun-windows-accessibility-evidence
+          path: MoUI-Sun/artifacts/accessibility-hosts/
+          if-no-files-found: warn
 
       - name: Test Sun modules
         shell: pwsh

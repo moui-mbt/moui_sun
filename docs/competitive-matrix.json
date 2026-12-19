@@ -543,11 +543,14 @@
         },
         "accessibility": {
           "status": "partial",
-          "observedAt": "2026-12-19",
-          "note": "A portable accessibility core now provides bounded roles, tree limits, deterministic traversal and hit-testing, typed action dispatch, live-region announcements, immutable diffs, and a revisioned mock host bridge. This is core-only evidence: no macOS NSAccessibility, Windows UIA, Linux AT-SPI, iOS UIKit, Android accessibility, or HarmonyOS ArkUI bridge exists yet, and no platform screen-reader observation has been made.",
+          "observedAt": "2026-12-20",
+          "note": "The portable accessibility core now sits beneath checked-in macOS NSAccessibility, Windows UIA COM, and Linux AT-SPI2 D-Bus adapter packages over a shared deterministic pure-C host engine. Desktop build/link scripts, adapter/seam tests, and a byte-stable 60-check host-engine proof are checked in; Linux compile/link was observed locally with 183/183 engine checks, while macOS/Windows compile/link routes depend on CI SDKs and emit explicit SKIP: reasons when unavailable. Evidence remains partial: no accessibility inspector or screen-reader interaction has been observed, announcement/focus behavior is limited to compiled/tested routes, and iOS UIKit, Android accessibility, and HarmonyOS ArkUI bridges remain future work.",
           "evidence": [
             "sun-a11y-core",
-            "sun-a11y-proof"
+            "sun-a11y-proof",
+            "sun-a11y-hosts",
+            "sun-a11y-host-proof",
+            "sun-a11y-linux-route"
           ]
         },
         "inputIme": {
@@ -1025,6 +1028,30 @@
       "test": "tree-preorder, focus-order, focus-next-wrap, focus-previous-wrap, hit-test-deepest, press-action, set-value-action, live-region-announcement, diff-kinds",
       "observedAt": "2026-12-19",
       "supports": "A byte-stable JSON proof of a realistic semantic tree, focus order, deepest hit test, Press and SetValue actions, a polite live-region announcement, and an Added/Updated/Removed/Reordered/FocusChanged diff."
+    },
+    "sun-a11y-hosts": {
+      "sourceKind": "local",
+      "path": "tests/accessibility_hosts/accessibility_hosts_test.mbt",
+      "command": "moon test moui_sun/accessibility/host_engine moui_sun/accessibility/macos moui_sun/accessibility/windows moui_sun/accessibility/linux tests/accessibility_hosts --target native",
+      "test": "macOS, Windows, and Linux deterministic seams share the bridge contract; macOS deterministic seam disposes idempotently and rejects later bridge calls; Windows deterministic seam disposes idempotently and rejects later bridge calls; Linux deterministic seam disposes idempotently and rejects later bridge calls",
+      "observedAt": "2026-12-20",
+      "supports": "Deterministic publish/prune, stale-revision rejection, announcement priorities, focus/action round trips, disabled/unsupported errors, and dispose/idempotence through AccessibilityBridge for all three desktop seams; it is not native runtime, inspector, or screen-reader evidence."
+    },
+    "sun-a11y-host-proof": {
+      "sourceKind": "local",
+      "path": "tests/accessibility_hosts_proof/main.mbt",
+      "command": "moon run tests/accessibility_hosts_proof --target native -- --out artifacts/accessibility-hosts",
+      "test": "macos, windows, and linux 20-check host-engine seams: publish revisions, stale revision, publish/prune stats, announcement priorities, enabled/disabled focus, action press/set-value/stale/queue, dispose idempotence",
+      "observedAt": "2026-12-20",
+      "supports": "60/60 checks pass across the three deterministic seams and two runs produce a byte-identical schema-versioned report under artifacts/accessibility-hosts/report.json; boundary deterministic-host-engine-seam-not-native-runtime-inspector-or-screen-reader."
+    },
+    "sun-a11y-linux-route": {
+      "sourceKind": "local",
+      "path": "scripts/accessibility-desktop/build-linux.sh",
+      "command": "bash scripts/accessibility-desktop/build-linux.sh",
+      "test": "Linux AT-SPI2 shim compiles and links against system atspi-2/glib-2.0/dbus-1; host_engine_test.c reports 183/183 checks; native runtime probe returns code 1 with AT-SPI bus reachable",
+      "observedAt": "2026-12-20",
+      "supports": "Local Linux compile/link and deterministic engine route evidence only; macOS NSAccessibility, Windows UIA, and Linux AT-SPI routes remain partial and no inspector, screen-reader, or mobile bridge has been observed."
     }
   }
 }

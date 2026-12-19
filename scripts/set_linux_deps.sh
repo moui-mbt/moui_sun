@@ -13,6 +13,8 @@ packages=(
   libwayland-bin
   wayland-protocols
   libglib2.0-dev
+  libatspi2.0-dev
+  libdbus-1-dev
   zlib1g-dev
   libx11-dev
   libxext-dev

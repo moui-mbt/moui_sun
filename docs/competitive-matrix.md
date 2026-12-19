@@ -117,12 +117,17 @@ state the missing evidence rather than borrowing another platform's proof.
   physical/real-device browser presentation is not observed, mobile wasm hosts
   remain unknown, and the six-target parity contract still excludes Web/WASM.
 - **Sun accessibility is partial:** the repository has a portable semantic
-  tree, bounded builder, deterministic traversal and hit-testing, typed action
+  tree, bounded builder, deterministic traversal/hit-testing, typed action
   dispatch, live-region announcements, an immutable structural diff, and a
-  revisioned mock host contract. It does not have a native platform
-  accessibility bridge or an observed accessibility-inspector or screen-reader
-  result; macOS NSAccessibility, Windows UIA, Linux AT-SPI, iOS UIKit,
-  Android accessibility, and HarmonyOS ArkUI remain future routes.
+  revisioned host bridge. Checked-in desktop adapter packages add macOS
+  NSAccessibility, Windows UIA COM, and Linux AT-SPI2 D-Bus shims over a shared
+  pure-C host engine, with build/link scripts, adapter/seam tests, and a
+  byte-stable 60-check proof. Linux compile/link and `183/183` engine checks
+  were observed locally; macOS/Windows build routes depend on CI SDKs and emit
+  explicit `SKIP:` reasons when unavailable. No accessibility-inspector or
+  screen-reader interaction has been observed, announcement/focus behavior is
+  limited to what compiled/tested, and iOS UIKit, Android accessibility, and
+  HarmonyOS ArkUI remain future routes.
 - **Sun IME is partial:** only a checked-in macOS native-IME smoke is present.
 - **Sun text shaping is partial:** the provider catalog marks `TextShaping`
   partial even though the repository has two deterministic text suites.
@@ -151,7 +156,7 @@ and release boundary.
 | Web/WASM | `tests/wasm_smoke/run.mjs` proves the Node fake-canvas path; `scripts/run-wasm-browser-smoke.mjs` and Linux CI run `50496837523` prove headless Google Chrome `158.0.8127.88` real DOM Canvas2D presentation/readback with checksum `2412021406753178770`; boundary `real-browser-canvas2d-dom-not-webgpu`; WebGPU/physical-browser/mobile hosts remain gaps and the six-target parity contract excludes Web/WASM | `partial` |
 | Renderer/backend policy | `moui_sun_renderer/backend/selector.mbt` and `selector_test.mbt`; `docs/compatibility.md` | `verified` |
 | Text shaping | `checks/capabilities.json` marks `TextShaping` partial; `tests/text_conformance` covers CJK, emoji clusters, combining marks, line breaks, and fallback, and `tests/text_v2` covers shared bidi plans, bracket mirroring, caret mapping, COLR/CPAL masks, and malformed fallback | `partial` |
-| Accessibility | `moui_sun/accessibility` provides the portable role/tree/action/announcement/diff core and mock host bridge; `tests/accessibility` and `tests/accessibility_proof` exercise it deterministically. No native bridge or screen-reader observation exists. | `partial` |
+| Accessibility | `moui_sun/accessibility` provides the portable core plus checked-in macOS NSAccessibility, Windows UIA, and Linux AT-SPI2 adapter packages over a shared deterministic host engine; build/link scripts, `tests/accessibility_hosts`, and `tests/accessibility_hosts_proof` exercise the routes and seams deterministically. Linux compile/link and 183/183 engine checks were observed locally; macOS/Windows compile/link steps use explicit SKIP when SDK/runtime is unavailable. No inspector or screen-reader observation, and mobile bridges remain future work. | `partial` |
 | Input/IME | `tests/macos_sun_ime_smoke/main.mbt` uses `native_ime_runtime_smoke=true`; macOS-only | `partial` |
 | Image loading | `moui_sun_renderer/renderer_image_codec_test.mbt` and `renderer_image_retry_test.mbt` | `verified` |
 | Layer/compositing | `checks/capabilities.json` marks `LayerCompositing` supported; renderer tests and `tests/golden` cover layers, masks, blends, filters, caching, and deterministic pixels | `verified` |
@@ -168,6 +173,9 @@ moon run tests/text_v2 --target native -- --out artifacts/text-v2
 moon test moui_sun/accessibility --target native
 moon test tests/accessibility --target native
 moon run tests/accessibility_proof --target native -- --out artifacts/accessibility
+moon test moui_sun/accessibility/host_engine moui_sun/accessibility/macos moui_sun/accessibility/windows moui_sun/accessibility/linux tests/accessibility_hosts --target native
+moon run tests/accessibility_hosts_proof --target native -- --out artifacts/accessibility-hosts
+bash scripts/accessibility-desktop/build-linux.sh
 node tests/wasm_smoke/run.mjs
 node scripts/run-wasm-browser-smoke.mjs
 node --test tools/validate-wasm-browser-report.test.mjs
@@ -372,6 +380,9 @@ command, and a test or case name.
 - `sun-golden` — `local` — `tests/golden/golden_test.mbt`; `moon test tests/golden --target native`; test `golden scenes match the checked-in pixel baselines`
 - `sun-a11y-core` — `local` — `tests/accessibility/accessibility_test.mbt`; `moon test tests/accessibility --target native`; tests `role catalog labels every bounded role and exposes default actions`, `builder enforces depth, children, text, bounds, and focus limits`, `all semantic actions dispatch and every action has a stable label`, `structural diff reports added, updated, removed, reordered, and focus changes`
 - `sun-a11y-proof` — `local` — `tests/accessibility_proof/main.mbt`; `moon run tests/accessibility_proof --target native -- --out artifacts/accessibility`; checks `tree-preorder`, `focus-order`, `focus-next-wrap`, `focus-previous-wrap`, `hit-test-deepest`, `press-action`, `set-value-action`, `live-region-announcement`, `diff-kinds`
+- `sun-a11y-hosts` — `local` — `tests/accessibility_hosts/accessibility_hosts_test.mbt`; `moon test moui_sun/accessibility/host_engine moui_sun/accessibility/macos moui_sun/accessibility/windows moui_sun/accessibility/linux tests/accessibility_hosts --target native`; tests `macOS, Windows, and Linux deterministic seams share the bridge contract` and per-adapter dispose/idempotence checks
+- `sun-a11y-host-proof` — `local` — `tests/accessibility_hosts_proof/main.mbt`; `moon run tests/accessibility_hosts_proof --target native -- --out artifacts/accessibility-hosts`; 60/60 checks across macOS, Windows, and Linux seams; boundary `deterministic-host-engine-seam-not-native-runtime-inspector-or-screen-reader`
+- `sun-a11y-linux-route` — `local` — `scripts/accessibility-desktop/build-linux.sh`; `bash scripts/accessibility-desktop/build-linux.sh`; Linux AT-SPI2/GLib/D-Bus shim compile/link, 183/183 host-engine checks, native runtime probe code `1` (bus reachable); compile/link route evidence only, not inspector or screen-reader proof
 - `sun-release` — `local` — `checks/release-modules.json`; `node --test tools/validate-release-closure.test.mjs`; test `the checked-in lab satisfies the release closure`
 
 ## Remaining Unknowns
@@ -382,10 +393,13 @@ command, and a test or case name.
 - MyGo, NSGo, CPUI, and GPUI capability cells are source-verified, not locally
   built or run on this Linux worker. Their source claims should be re-run on the
   named platform before making a platform-quality claim.
-- MoUI/Sun accessibility is `partial` only at the portable-core and mock-host
-  boundary. macOS NSAccessibility, Windows UIA, Linux AT-SPI, iOS UIKit,
-  Android accessibility, and HarmonyOS ArkUI bridges are not implemented or
-  observed, and no screen-reader result exists.
+- MoUI/Sun accessibility is `partial`: the portable core, deterministic host
+  engine, and checked-in macOS NSAccessibility, Windows UIA, and Linux AT-SPI2
+  desktop adapter routes compile/test where platform prerequisites exist, with
+  explicit SKIPs otherwise. No accessibility inspector or screen-reader
+  interaction has been observed, announcement/focus behavior is limited to
+  compiled/tested routes, and iOS UIKit, Android accessibility, and HarmonyOS
+  ArkUI bridges remain future work.
 - MoUI/Sun text shaping is `partial`: both text suites cover the exercised CPU
   cluster, caret, fallback, wrapping, bidi-plan, bracket-mirroring, and COLR
   v0/CPAL paths, but full UBA embedding levels, full Unicode mirroring tables,

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "kind": "moui-sun-maturity-scorecard",
-  "assessedAt": "2026-12-19",
+  "assessedAt": "2026-12-20",
   "description": "Honest capability and release maturity for the external Sun lab. Partial or unknown evidence is never promoted to supported.",
   "release": {
     "status": "unreleased",
@@ -100,18 +100,29 @@
     },
     "accessibility": {
       "status": "partial",
-      "scope": "Portable accessibility core and deterministic mock host bridge only; no platform bridge or screen-reader observation",
+      "scope": "Portable accessibility core plus checked-in macOS NSAccessibility, Windows UIA COM, and Linux AT-SPI2 desktop adapter packages over a shared deterministic pure-C host engine; compile/link routes and deterministic seams only, with no inspector or screen-reader observation",
       "evidence": [
         "docs/accessibility.md",
         "moui_sun/accessibility/tree.mbt",
         "tests/accessibility/accessibility_test.mbt",
         "tests/accessibility_proof/main.mbt",
+        "moui_sun/accessibility/host_engine/native/accessibility_engine.c",
+        "scripts/accessibility-desktop/host_engine_test.c",
+        "moui_sun/accessibility/macos/native/macos_accessibility.mm",
+        "moui_sun/accessibility/windows/native/windows_accessibility.cpp",
+        "moui_sun/accessibility/linux/native/linux_accessibility.c",
+        "tests/accessibility_hosts/accessibility_hosts_test.mbt",
+        "tests/accessibility_hosts_proof/main.mbt",
+        "scripts/accessibility-desktop/build.sh",
+        ".github/workflows/ci.yml",
         "docs/competitive-matrix.json",
         "docs/competitive-matrix.md"
       ],
       "remaining": [
-        "Implement and observe macOS NSAccessibility, Windows UIA, Linux AT-SPI, iOS UIKit accessibility, Android accessibility, and HarmonyOS ArkUI bridges.",
-        "Attach a real platform accessibility-inspector and screen-reader observation before claiming supported accessibility."
+        "No platform accessibility-inspector or screen-reader round trip has been observed; no screen-reader certification is claimed.",
+        "No mobile accessibility bridges are implemented yet (iOS UIKit, Android accessibility APIs, HarmonyOS ArkUI).",
+        "Announcement and focus behavior is limited to what the desktop shims compiled/tested; native runtime delivery, OS keyboard focus, and screen-reader interaction remain unverified.",
+        "macOS/Windows native compile/link outcomes depend on their CI SDKs and emit explicit SKIP: reasons when toolchain prerequisites are unavailable."
       ]
     }
   }

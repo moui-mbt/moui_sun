@@ -107,12 +107,25 @@ host bridge. `tests/accessibility` contains the focused unit suite, and
 traversal, focus order and wrap, hit-testing, `Press`, `SetValue`, a polite
 announcement, and all five diff kinds.
 
-This evidence is core-only and does not promote any parity platform cell. It
-does not include a macOS NSAccessibility, Windows UIA, Linux AT-SPI, iOS UIKit,
-Android accessibility, or HarmonyOS ArkUI adapter, and no accessibility
-inspector or screen-reader result has been observed. The matrix keeps
-accessibility `partial` at the local-core boundary; the platform capability
-cells remain unchanged.
+On top of that core, checked-in desktop adapter packages add macOS
+NSAccessibility, Windows UIA COM, and Linux AT-SPI2 D-Bus shims over a shared
+deterministic pure-C host engine. `moui_sun/accessibility/<platform>` packages
+implement `AccessibilityHost` with typed availability probes, portable
+unavailable fallbacks, publish/prune state, announcement priorities, focus
+requests, and platform-action queues; `tests/accessibility_hosts` exercises
+the bridge contract and dispose/idempotence, while
+`tests/accessibility_hosts_proof` writes a byte-stable 60-check report across
+the three deterministic seams.
+
+This evidence covers portable semantics, checked-in desktop adapter routes,
+deterministic host-engine seams, and reproducible build/link reports. It does
+not promote any parity platform cell. No accessibility inspector or
+screen-reader interaction has been observed; announcement and focus behavior
+remains limited to what the desktop shims compiled/tested; macOS/Windows
+compile/link results depend on their CI SDKs and emit explicit `SKIP:` reasons
+when unavailable; iOS UIKit, Android accessibility, and HarmonyOS ArkUI bridges
+remain future work. The matrix and scorecard keep accessibility `partial`;
+the platform capability cells remain unchanged.
 
 ```sh
 moon test moui_sun/accessibility --target native
@@ -120,10 +133,15 @@ moon test tests/accessibility --target native
 moon run tests/accessibility_proof --target native -- --out artifacts/accessibility
 moon run tests/accessibility_proof --target native -- --out artifacts/accessibility-repeat
 cmp artifacts/accessibility/report.json artifacts/accessibility-repeat/report.json
+moon test tests/accessibility_hosts --target native
+moon run tests/accessibility_hosts_proof --target native -- --out artifacts/accessibility-hosts
+moon run tests/accessibility_hosts_proof --target native -- --out artifacts/accessibility-hosts-repeat
+cmp artifacts/accessibility-hosts/report.json artifacts/accessibility-hosts-repeat/report.json
+node scripts/accessibility-desktop/validate-report.mjs artifacts/accessibility-hosts/report.json
 ```
 
 See [accessibility.md](accessibility.md) for the model, limits, host contract,
-evidence boundary, and the remaining platform routes.
+desktop adapter routes, evidence boundary, and the remaining platform routes.
 
 The iOS route is a CPU/CALayer adapter, not a Metal route. Its shared smoke
 scene checksum and `CALayer.contents` readback are route evidence for the
@@ -527,9 +545,16 @@ The Linux CI job runs the parity unit tests and generates a format-only
 skeleton report with `--skip-suites`. It does not run the Skia visual gate and
 does not change the existing release or visual gate. The report is uploaded
 with the Linux behavior evidence so reviewers can see the matrix coverage and
-the explicit gaps. The Linux job also runs the accessibility package tests and
-requires two accessibility proof reports to be byte-identical; the Windows and
-macOS jobs include the portable accessibility package in their core test list.
+the explicit gaps. The Linux job also installs system AT-SPI2/D-Bus headers,
+builds/links the Linux shim, runs the deterministic 183-check host-engine test
+and validates its report, runs the desktop seam tests, and requires two
+byte-identical 60-check host proofs; the macOS and Windows jobs compile/link
+their NSAccessibility/UIA shims where the SDK exists or emit explicit `SKIP:`
+reports, run their deterministic host-engine and seam tests, upload their
+reports, and include the portable accessibility package in their core test
+list. CI rejects malformed reports or claimed passes without evidence while
+accepting explicit SDK/runtime SKIPs. Compile/link and seam results are not
+inspector or screen-reader certification.
 The macOS and Windows jobs keep their existing Sun test and golden coverage.
 The Linux job also runs the internal Vulkan package and
 `scripts/run-vulkan-smoke.mjs`; the Windows job runs the Vulkan package through
