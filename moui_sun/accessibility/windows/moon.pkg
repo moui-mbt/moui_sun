@@ -1,0 +1,16 @@
+import {
+  "moonbitlang/core/encoding/utf8",
+  "wzzc-dev/moui_sun/accessibility" @a11y,
+  "wzzc-dev/moui_sun/accessibility/host_engine" @engine,
+}
+
+supported_targets = "native"
+
+// The Windows UIA COM shim is compiled with the Windows SDK by
+// `scripts/accessibility-desktop/build-windows.ps1` and linked into the native
+// smoke archive. This portable fallback keeps the MoonBit adapter package
+// linkable and reports a typed fallback/unavailable probe.
+
+options(
+  "native-stub": [ "native/sun_windows_accessibility_unavailable.c" ],
+)
