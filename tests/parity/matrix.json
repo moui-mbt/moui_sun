@@ -421,6 +421,30 @@
       "name": "Android NDK compiles and links sun_gles.c for arm64-v8a and x86_64 against system libEGL/libGLESv2",
       "note": "Compile/link route evidence only; it is not Android runtime, emulator, or physical-device proof and does not promote Android capability cells."
     },
+    "sun-a11y-host-engine": {
+      "kind": "test",
+      "ref": "scripts/accessibility-desktop/host_engine_test.c",
+      "name": "deterministic pure-C accessibility state, role/state/action mapping, publish/prune, announcement, focus, and action-queue checks",
+      "note": "Runs without UI sessions; compile/link route evidence does not claim native runtime, inspector, or screen-reader observation."
+    },
+    "sun-a11y-hosts": {
+      "kind": "test",
+      "ref": "tests/accessibility_hosts/accessibility_hosts_test.mbt",
+      "name": "macOS, Windows, and Linux deterministic host seams share the AccessibilityBridge contract and dispose idempotently",
+      "note": "Seam evidence through AccessibilityBridge only; no platform inspector or screen-reader interaction is observed."
+    },
+    "sun-a11y-host-proof": {
+      "kind": "test",
+      "ref": "tests/accessibility_hosts_proof/main.mbt",
+      "name": "byte-stable 60-check deterministic host-engine proof across macOS, Windows, and Linux seams",
+      "note": "Evidence boundary deterministic-host-engine-seam-not-native-runtime-inspector-or-screen-reader."
+    },
+    "sun-a11y-desktop-routes": {
+      "kind": "ci",
+      "ref": "scripts/accessibility-desktop/build.sh",
+      "name": "checked-in macOS NSAccessibility, Windows UIA, and Linux AT-SPI2 build/link scripts with explicit SKIP on unavailable SDK or runtime",
+      "note": "Compile/link and deterministic-engine route evidence only; native runtime probes, accessibility inspectors, and screen readers remain unobserved."
+    },
     "gap-ios": {
       "kind": "gap-audit",
       "ref": "docs/ios-route.md#evidence-boundary-and-remaining-work",
@@ -456,6 +480,28 @@
       "ref": "docs/wasm-route.md",
       "name": "Wasm-gc target split, sun_web import contract, and honest status"
     }
+  },
+  "accessibilityEvidence": {
+    "status": "partial",
+    "packages": [
+      "moui_sun/accessibility/host_engine",
+      "moui_sun/accessibility/macos",
+      "moui_sun/accessibility/windows",
+      "moui_sun/accessibility/linux"
+    ],
+    "verified": [
+      "sun-a11y-host-engine",
+      "sun-a11y-hosts",
+      "sun-a11y-host-proof",
+      "sun-a11y-desktop-routes"
+    ],
+    "documentation": "docs/accessibility.md",
+    "evidenceBoundary": "compile-link-and-deterministic-host-engine-not-native-runtime-inspector-or-screen-reader",
+    "gaps": [
+      "No platform accessibility-inspector or screen-reader interaction has been observed.",
+      "No mobile accessibility bridges exist yet (iOS UIKit, Android accessibility APIs, HarmonyOS ArkUI).",
+      "Announcement and focus behavior is limited to what the desktop shims compiled/tested."
+    ]
   },
   "wasmWebEvidence": {
     "status": "partial",
@@ -943,6 +989,22 @@
         "default": false,
         "timeoutMs": 300000,
         "covers": ["Rect", "RoundedRect", "Gradient"]
+      },
+      {
+        "id": "sun-accessibility-hosts",
+        "purpose": "Run deterministic macOS, Windows, and Linux desktop accessibility adapter seam tests through AccessibilityBridge",
+        "platforms": ["linux", "macos", "windows"],
+        "command": ["moon", "test", "moui_sun/accessibility/host_engine", "moui_sun/accessibility/macos", "moui_sun/accessibility/windows", "moui_sun/accessibility/linux", "tests/accessibility_hosts", "--target", "native"],
+        "default": false,
+        "timeoutMs": 600000
+      },
+      {
+        "id": "sun-accessibility-hosts-proof",
+        "purpose": "Run the deterministic host-engine proof and write a byte-identical report; not native runtime, inspector, or screen-reader evidence",
+        "platforms": ["linux", "macos", "windows"],
+        "command": ["moon", "run", "tests/accessibility_hosts_proof", "--target", "native", "--", "--out", "artifacts/accessibility-hosts"],
+        "default": false,
+        "timeoutMs": 300000
       }
     ],
     "visual": {

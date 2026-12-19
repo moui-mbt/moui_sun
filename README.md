@@ -153,6 +153,7 @@ moon test moui_sun/softbuffer --target native
 moon test moui_sun/host --target native
 moon test moui_sun/accessibility --target native
 moon test tests/accessibility --target native
+moon test tests/accessibility_hosts --target native
 moon test tests/host_adapter --target native
 moon test moui_sun_renderer --target native
 moon test moui_sun_renderer/metal --target native
@@ -173,6 +174,7 @@ node tests/wasm_smoke/run.mjs
 node scripts/run-wasm-browser-smoke.mjs
 node tools/validate-wasm-browser-report.mjs artifacts/wasm-browser-smoke/report.json
 moon run tests/accessibility_proof --target native -- --out artifacts/accessibility
+moon run tests/accessibility_hosts_proof --target native -- --out artifacts/accessibility-hosts
 ```
 
 `scripts/check-release.sh --quick` is the bounded local pull-request gate.
@@ -261,11 +263,17 @@ before boot because `/dev/kvm` was not readable/writable by the runner. A host
 without a Vulkan loader/device, EGL display, or D3D12 loader/compiler/adapter
 reports an explicit `SKIP`; it is never recorded as a pass.
 
-Accessibility remains `partial`: the portable core and deterministic proof are
-checked in, while native NSAccessibility, UIA, AT-SPI, UIKit, Android, and ArkUI
-bridges and real screen-reader observations are future work. See
-[docs/accessibility.md](docs/accessibility.md) for the model, host contract,
-proof report, and remaining platform routes.
+Accessibility remains `partial`: the portable core, deterministic host-engine
+state/mapping engine, and checked-in macOS NSAccessibility, Windows UIA, and
+Linux AT-SPI2 desktop adapter packages are present with compile/link scripts
+and deterministic seam proofs. No platform accessibility inspector or
+screen-reader interaction has been observed, announcement/focus behavior is
+limited to what the desktop routes compiled/tested, and iOS UIKit, Android
+accessibility, and HarmonyOS ArkUI bridges remain future work. Missing SDK or
+runtime prerequisites emit explicit `SKIP:` reports rather than fabricated
+passes. See [docs/accessibility.md](docs/accessibility.md) for the model, host
+contract, desktop routes, proof reports, evidence boundary, and remaining
+platform routes.
 
 ## Visual evidence
 

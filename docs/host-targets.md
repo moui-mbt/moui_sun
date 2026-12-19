@@ -182,21 +182,42 @@ not a mobile route, so iOS, Android, HarmonyOS, and all mobile wasm hosts stay
 
 ## Accessibility route
 
-Accessibility is a portable core route, not a seventh host-target cell and not
-a claim that a platform accessibility API is wired. `moui_sun/accessibility`
-provides the bounded semantic tree, traversal, actions, announcements,
-structural diff, and revisioned mock host contract; the route is documented in
-[accessibility.md](accessibility.md). Its status is `partial`.
+Accessibility is a partial route family, not a seventh host-target cell and
+not a claim that a live platform accessibility API has been certified.
+`moui_sun/accessibility` provides the bounded semantic tree, traversal,
+actions, announcements, structural diff, and revisioned `AccessibilityHost` /
+`AccessibilityBridge[H]` contract. On top of that core, checked-in desktop
+adapter packages add macOS NSAccessibility, Windows UIA COM, and Linux AT-SPI2
+D-Bus shims over a shared deterministic pure-C host engine, each with a
+portable unavailable fallback and typed probe. The route is documented in
+[accessibility.md](accessibility.md) and remains `partial`.
 
-There is no macOS NSAccessibility, Windows UIA, Linux AT-SPI, iOS UIKit,
-Android accessibility, or HarmonyOS ArkUI adapter yet, and no accessibility
-inspector or screen-reader result has been observed. Do not use the portable
-core proof to promote any host-target or parity platform cell.
+Linux CI installs system AT-SPI2/GLib/D-Bus headers and compiles/links the Linux
+shim; the macOS and Windows jobs compile/link their native shims where the SDK
+exists or emit an explicit `SKIP:` JSON reason. All three jobs run the
+deterministic host-engine test, the `tests/accessibility_hosts` bridge seams,
+and two byte-identical `tests/accessibility_hosts_proof` runs. The local Linux
+observation recorded GCC compile/link, `183/183` pure-C engine checks, and
+`60/60` deterministic seam checks; it did not inspect a live tree or run a
+screen reader. No accessibility inspector or screen-reader result has been
+observed, announcement/focus behavior remains limited to the compiled/tested
+desktop routes, and iOS UIKit, Android accessibility, and HarmonyOS ArkUI
+bridges remain future work.
+
+Do not use the portable core proof or desktop compile/seam evidence to promote
+any host-target or parity platform cell; accessibility stays `partial`.
 
 ```sh
 moon test moui_sun/accessibility --target native
 moon test tests/accessibility --target native
 moon run tests/accessibility_proof --target native -- --out artifacts/accessibility
+moon test moui_sun/accessibility/host_engine \
+  moui_sun/accessibility/macos \
+  moui_sun/accessibility/windows \
+  moui_sun/accessibility/linux \
+  tests/accessibility_hosts --target native
+moon run tests/accessibility_hosts_proof --target native -- --out artifacts/accessibility-hosts
+bash scripts/accessibility-desktop/build-linux.sh
 ```
 
 Android now has a checked-in `AndroidHostSurface`/`AndroidFontSource`, a JNI
