@@ -1,0 +1,371 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "wzzc-dev/moui_sun/text/shaping"
+
+import {
+  "moonbitlang/core/debug",
+  "wzzc-dev/moui_sun/text",
+}
+
+// Values
+pub fn decode_shaping_probe(Bytes) -> Result[ShapingProbeInfo, ShapingError]
+
+pub fn decode_shaping_request(Bytes) -> Result[ShapingRequest, ShapingError]
+
+pub fn decode_shaping_response(Bytes) -> Result[ShapedRun, ShapingError]
+
+pub fn encode_shaping_request(ShapingRequest) -> Result[Bytes, ShapingError]
+
+pub let max_shaping_features : Int32
+
+pub let max_shaping_font_bytes : Int32
+
+pub let max_shaping_glyphs : Int32
+
+pub let max_shaping_point_size : Double
+
+pub let max_shaping_text_utf16 : Int32
+
+pub fn sha256_bytes(Bytes) -> String
+
+pub fn sha256_text(String) -> String
+
+pub fn shape_fallback(ShapingRequest, String) -> ShapingOutcome
+
+pub fn shape_simplified(ShapingRequest) -> Result[ShapedRun, ShapingError]
+
+pub fn shaped_run_json(ShapedRun) -> String
+
+pub fn shaped_run_state_summary(ShapedRun) -> String
+
+pub fn shaping_anchor_geometry(String, ShapedRun) -> ShapingAnchorGeometry
+
+pub fn shaping_anchor_geometry_for_request(ShapingRequest, ShapedRun) -> Result[ShapingAnchorGeometry, ShapingError]
+
+pub fn shaping_caret_at(String, ShapedRun, Int32) -> ShapingCaret
+
+pub fn shaping_carets(String, ShapedRun) -> Array[ShapingCaret]
+
+pub fn shaping_cluster_spans(String, ShapedRun) -> Array[ShapingClusterSpan]
+
+pub fn shaping_geometry_json(String, ShapedRun) -> String
+
+pub fn shaping_geometry_state_summary(String, ShapedRun) -> String
+
+pub fn shaping_glyph_placements(String, ShapedRun) -> Array[ShapingGlyphPlacement]
+
+pub fn shaping_next_cluster_boundary(String, ShapedRun, Int32) -> Int32
+
+pub fn shaping_outcome_json(ShapingRequest, ShapingOutcome) -> String
+
+pub fn shaping_previous_cluster_boundary(String, ShapedRun, Int32) -> Int32
+
+pub let shaping_probe_capacity : Int32
+
+pub let shaping_probe_header_bytes : Int32
+
+pub let shaping_protocol_version : Int32
+
+pub let shaping_response_capacity : Int32
+
+pub let shaping_response_header_bytes : Int32
+
+pub fn shaping_selection_geometry(String, ShapedRun, Int32, Int32) -> ShapingSelectionGeometry
+
+pub fn shaping_selection_json(String, ShapedRun, Int32, Int32) -> String
+
+pub fn shaping_snap_caret_offset(String, ShapedRun, Int32) -> Int32
+
+pub fn validate_shaped_run(ShapingRequest, ShapedRun) -> Result[Unit, ShapingError]
+
+pub fn validate_shaping_request(ShapingRequest) -> Result[Unit, ShapingError]
+
+pub fn validate_shaping_text(String) -> Result[Unit, ShapingError]
+
+pub fn verify_shaping_revision(ShapingRequest, ShapedRun) -> Result[Unit, ShapingError]
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) struct ShapedRun {
+  backend : ShapingBackend
+  glyphs : Array[ShapingGlyph]
+  total_advance : Double
+  metrics : ShapingMetrics
+  revision : Int32
+  deterministic : Bool
+  digest : String
+}
+pub fn ShapedRun::get_backend(Self) -> ShapingBackend
+pub fn ShapedRun::get_digest(Self) -> String
+pub fn ShapedRun::get_glyphs(Self) -> Array[ShapingGlyph]
+pub fn ShapedRun::get_metrics(Self) -> ShapingMetrics
+pub fn ShapedRun::get_revision(Self) -> Int32
+pub fn ShapedRun::get_total_advance(Self) -> Double
+pub fn ShapedRun::glyph_count(Self) -> Int32
+pub fn ShapedRun::is_deterministic(Self) -> Bool
+pub fn ShapedRun::new(backend~ : ShapingBackend, glyphs~ : Array[ShapingGlyph], total_advance~ : Double, metrics~ : ShapingMetrics, revision? : Int32, deterministic? : Bool) -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ShapingAnchorGeometry {
+  text : String
+  backend : ShapingBackend
+  total_advance : Double
+  metrics : ShapingMetrics
+  spans : Array[ShapingClusterSpan]
+  glyphs : Array[ShapingGlyphPlacement]
+  carets : Array[ShapingCaret]
+}
+pub fn ShapingAnchorGeometry::caret_count(Self) -> Int32
+pub fn ShapingAnchorGeometry::get_backend(Self) -> ShapingBackend
+pub fn ShapingAnchorGeometry::get_carets(Self) -> Array[ShapingCaret]
+pub fn ShapingAnchorGeometry::get_glyphs(Self) -> Array[ShapingGlyphPlacement]
+pub fn ShapingAnchorGeometry::get_metrics(Self) -> ShapingMetrics
+pub fn ShapingAnchorGeometry::get_spans(Self) -> Array[ShapingClusterSpan]
+pub fn ShapingAnchorGeometry::get_text(Self) -> String
+pub fn ShapingAnchorGeometry::get_total_advance(Self) -> Double
+pub fn ShapingAnchorGeometry::glyph_count(Self) -> Int32
+pub fn ShapingAnchorGeometry::span_count(Self) -> Int32
+
+#derive(Eq, @debug.Debug)
+pub(all) enum ShapingBackend {
+  Simplified
+  HarfBuzz
+  CoreText
+  DirectWrite
+}
+pub fn ShapingBackend::code(Self) -> Int32
+pub fn ShapingBackend::equal(Self, Self) -> Bool
+pub fn ShapingBackend::from_code(Int32) -> Self?
+pub fn ShapingBackend::label(Self) -> String
+pub fn ShapingBackend::not_equal(Self, Self) -> Bool
+pub fn ShapingBackend::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ShapingCaret {
+  source_offset : Int32
+  snapped_offset : Int32
+  x : Double
+  y : Double
+  visual_index : Int32
+}
+pub fn ShapingCaret::get_snapped_offset(Self) -> Int32
+pub fn ShapingCaret::get_source_offset(Self) -> Int32
+pub fn ShapingCaret::get_visual_index(Self) -> Int32
+pub fn ShapingCaret::get_x(Self) -> Double
+pub fn ShapingCaret::get_y(Self) -> Double
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ShapingClusterSpan {
+  source_start : Int32
+  source_end : Int32
+  visual_index : Int32
+  logical_index : Int32
+  direction : @text.TextDirection
+  level : Int32
+  removed : Bool
+  mirrored : Bool
+  x_start : Double
+  x_end : Double
+  advance : Double
+  glyph_indices : Array[Int32]
+  glyphs : Array[ShapingGlyphPlacement]
+}
+pub fn ShapingClusterSpan::get_advance(Self) -> Double
+pub fn ShapingClusterSpan::get_direction(Self) -> @text.TextDirection
+pub fn ShapingClusterSpan::get_glyph_indices(Self) -> Array[Int32]
+pub fn ShapingClusterSpan::get_glyphs(Self) -> Array[ShapingGlyphPlacement]
+pub fn ShapingClusterSpan::get_level(Self) -> Int32
+pub fn ShapingClusterSpan::get_logical_index(Self) -> Int32
+pub fn ShapingClusterSpan::get_source_end(Self) -> Int32
+pub fn ShapingClusterSpan::get_source_start(Self) -> Int32
+pub fn ShapingClusterSpan::get_visual_index(Self) -> Int32
+pub fn ShapingClusterSpan::get_x_end(Self) -> Double
+pub fn ShapingClusterSpan::get_x_start(Self) -> Double
+pub fn ShapingClusterSpan::glyph_count(Self) -> Int32
+pub fn ShapingClusterSpan::is_mirrored(Self) -> Bool
+pub fn ShapingClusterSpan::is_removed(Self) -> Bool
+
+#derive(Eq, @debug.Debug)
+pub(all) enum ShapingError {
+  Unavailable(String)
+  InvalidFont(String)
+  MalformedInput(String)
+  OversizedText(Int32, Int32)
+  OversizedGlyphs(Int32, Int32)
+  OversizedFeatures(Int32, Int32)
+  BackendRuntimeError(String)
+  StaleRevision(Int32, Int32)
+}
+pub fn ShapingError::equal(Self, Self) -> Bool
+pub fn ShapingError::kind(Self) -> String
+pub fn ShapingError::message(Self) -> String
+pub fn ShapingError::not_equal(Self, Self) -> Bool
+pub fn ShapingError::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ShapingFeature {
+  tag : String
+  value : Int32
+}
+pub fn ShapingFeature::get_tag(Self) -> String
+pub fn ShapingFeature::get_value(Self) -> Int32
+pub fn ShapingFeature::new(tag~ : String, value? : Int32) -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) enum ShapingFontSource {
+  FontBytes(Bytes, Int32)
+  FontFile(String, Int32)
+  LoadedFace(String, Int32, Int32, Int32, Int32)
+}
+pub fn ShapingFontSource::equal(Self, Self) -> Bool
+pub fn ShapingFontSource::font_index(Self) -> Int32
+pub fn ShapingFontSource::not_equal(Self, Self) -> Bool
+pub fn ShapingFontSource::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ShapingGlyph {
+  glyph_id : Int32
+  cluster_offset : Int32
+  x_advance : Double
+  y_advance : Double
+  x_offset : Double
+  y_offset : Double
+  flags : ShapingGlyphFlags
+}
+pub fn ShapingGlyph::get_cluster_offset(Self) -> Int32
+pub fn ShapingGlyph::get_flags(Self) -> ShapingGlyphFlags
+pub fn ShapingGlyph::get_glyph_id(Self) -> Int32
+pub fn ShapingGlyph::get_x_advance(Self) -> Double
+pub fn ShapingGlyph::get_x_offset(Self) -> Double
+pub fn ShapingGlyph::get_y_advance(Self) -> Double
+pub fn ShapingGlyph::get_y_offset(Self) -> Double
+pub fn ShapingGlyph::new(glyph_id~ : Int32, cluster_offset~ : Int32, x_advance? : Double, y_advance? : Double, x_offset? : Double, y_offset? : Double, flags? : ShapingGlyphFlags) -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ShapingGlyphFlags {
+  ligature : Bool
+  mark : Bool
+  contextual : Bool
+  substitute : Bool
+}
+pub fn ShapingGlyphFlags::bitmask(Self) -> Int32
+pub fn ShapingGlyphFlags::from_bitmask(Int32) -> Self
+pub fn ShapingGlyphFlags::none() -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ShapingGlyphPlacement {
+  glyph_index : Int32
+  glyph_id : Int32
+  cluster_source_start : Int32
+  cluster_source_end : Int32
+  pen_x : Double
+  pen_y : Double
+  x_advance : Double
+  y_advance : Double
+  x_offset : Double
+  y_offset : Double
+  x : Double
+  y : Double
+  flags : ShapingGlyphFlags
+}
+pub fn ShapingGlyphPlacement::get_cluster_source_end(Self) -> Int32
+pub fn ShapingGlyphPlacement::get_cluster_source_start(Self) -> Int32
+pub fn ShapingGlyphPlacement::get_flags(Self) -> ShapingGlyphFlags
+pub fn ShapingGlyphPlacement::get_glyph_id(Self) -> Int32
+pub fn ShapingGlyphPlacement::get_glyph_index(Self) -> Int32
+pub fn ShapingGlyphPlacement::get_pen_x(Self) -> Double
+pub fn ShapingGlyphPlacement::get_pen_y(Self) -> Double
+pub fn ShapingGlyphPlacement::get_x(Self) -> Double
+pub fn ShapingGlyphPlacement::get_x_advance(Self) -> Double
+pub fn ShapingGlyphPlacement::get_x_offset(Self) -> Double
+pub fn ShapingGlyphPlacement::get_y(Self) -> Double
+pub fn ShapingGlyphPlacement::get_y_advance(Self) -> Double
+pub fn ShapingGlyphPlacement::get_y_offset(Self) -> Double
+
+#derive(Eq, @debug.Debug)
+pub(all) enum ShapingMetrics {
+  Present(Double, Double)
+  Absent(String)
+}
+pub fn ShapingMetrics::ascent(Self) -> Double?
+pub fn ShapingMetrics::descent(Self) -> Double?
+pub fn ShapingMetrics::reason(Self) -> String
+
+#derive(Eq, @debug.Debug)
+pub(all) enum ShapingOutcome {
+  Native(ShapedRun)
+  Fallback(ShapedRun, String)
+  Failed(ShapingError)
+}
+pub fn ShapingOutcome::backend(Self) -> ShapingBackend?
+pub fn ShapingOutcome::fallback_reason(Self) -> String
+pub fn ShapingOutcome::run(Self) -> ShapedRun?
+pub fn ShapingOutcome::status(Self) -> String
+
+pub struct ShapingProbeInfo {
+  availability : Int32
+  backend : ShapingBackend
+  version : String
+  reason : String
+}
+pub fn ShapingProbeInfo::get_availability(Self) -> Int32
+pub fn ShapingProbeInfo::get_backend(Self) -> ShapingBackend
+pub fn ShapingProbeInfo::get_reason(Self) -> String
+pub fn ShapingProbeInfo::get_version(Self) -> String
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ShapingRequest {
+  text : String
+  script : String
+  language : String
+  direction : @text.TextDirection
+  font_source : ShapingFontSource
+  point_size : Double
+  features : Array[ShapingFeature]
+  revision : Int32
+}
+pub fn ShapingRequest::equal(Self, Self) -> Bool
+pub fn ShapingRequest::get_direction(Self) -> @text.TextDirection
+pub fn ShapingRequest::get_features(Self) -> Array[ShapingFeature]
+pub fn ShapingRequest::get_font_source(Self) -> ShapingFontSource
+pub fn ShapingRequest::get_language(Self) -> String
+pub fn ShapingRequest::get_point_size(Self) -> Double
+pub fn ShapingRequest::get_revision(Self) -> Int32
+pub fn ShapingRequest::get_script(Self) -> String
+pub fn ShapingRequest::get_text(Self) -> String
+pub fn ShapingRequest::new(text~ : String, font_source~ : ShapingFontSource, script? : String, language? : String, direction? : @text.TextDirection, point_size? : Double, features? : Array[ShapingFeature], revision? : Int32) -> Self
+pub fn ShapingRequest::not_equal(Self, Self) -> Bool
+pub fn ShapingRequest::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ShapingSelectionGeometry {
+  text_length : Int32
+  start_offset : Int32
+  end_offset : Int32
+  rects : Array[ShapingSelectionRect]
+}
+pub fn ShapingSelectionGeometry::get_end_offset(Self) -> Int32
+pub fn ShapingSelectionGeometry::get_rects(Self) -> Array[ShapingSelectionRect]
+pub fn ShapingSelectionGeometry::get_start_offset(Self) -> Int32
+pub fn ShapingSelectionGeometry::rect_count(Self) -> Int32
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ShapingSelectionRect {
+  source_start : Int32
+  source_end : Int32
+  x : Double
+  y : Double
+  width : Double
+  height : Double
+}
+pub fn ShapingSelectionRect::get_height(Self) -> Double
+pub fn ShapingSelectionRect::get_source_end(Self) -> Int32
+pub fn ShapingSelectionRect::get_source_start(Self) -> Int32
+pub fn ShapingSelectionRect::get_width(Self) -> Double
+pub fn ShapingSelectionRect::get_x(Self) -> Double
+pub fn ShapingSelectionRect::get_y(Self) -> Double
+
+// Type aliases
+
+// Traits
