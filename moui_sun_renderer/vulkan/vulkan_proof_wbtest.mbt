@@ -85,15 +85,17 @@ test "Vulkan probe reports a typed status and a parseable device record" {
       assert_true(report.device_type != "")
     }
     SunVulkanLoaderMissing =>
-      println("MoUI Vulkan whitebox skipped: Vulkan loader missing")
+      println("SKIP: MoUI Vulkan whitebox skipped: Vulkan loader missing")
     SunVulkanNoPhysicalDevice =>
-      println("MoUI Vulkan whitebox skipped: no Vulkan physical device")
+      println("SKIP: MoUI Vulkan whitebox skipped: no Vulkan physical device")
     SunVulkanUnsupported =>
       println(
-        "MoUI Vulkan whitebox skipped: no RGBA8 offscreen-capable Vulkan device",
+        "SKIP: MoUI Vulkan whitebox skipped: no RGBA8 offscreen-capable Vulkan device",
       )
     SunVulkanInitFailed =>
-      println("MoUI Vulkan whitebox skipped: Vulkan initialization failed")
+      println(
+        "SKIP: MoUI Vulkan whitebox skipped: Vulkan initialization failed",
+      )
   }
 }
 
@@ -127,7 +129,7 @@ test "Vulkan command gate accepts the visual subset and rejects host-only comman
 test "Vulkan offscreen proof paints rect, rounded rect, and gradient deterministically" {
   let probe = vulkan_probe()
   if probe.status != SunVulkanReady {
-    println("MoUI Vulkan proof skipped: " + probe.status.label())
+    println("SKIP: MoUI Vulkan proof skipped: " + probe.status.label())
     return
   }
   let width = 32
@@ -237,7 +239,7 @@ test "Vulkan shared fixtures paint strokes, rectangular clip, transform, opacity
   let probe = vulkan_probe()
   if probe.status != SunVulkanReady {
     println(
-      "MoUI Vulkan whitebox shared proof skipped: " + probe.status.label(),
+      "SKIP: MoUI Vulkan whitebox shared proof skipped: " + probe.status.label(),
     )
     return
   }

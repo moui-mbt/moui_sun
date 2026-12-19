@@ -265,6 +265,15 @@ test "D3D12 gate audit accepts shared clip, transform, opacity, and texture fixt
   }
   let texture = @proof.sun_gpu_texture_proof_fixture()
   assert_true(@d3d12.d3d12_commands_supported(texture.commands))
+  let image : Array[@core.DrawCommand] = [
+    DrawImage(
+      @core.ImageRun::new(
+        "missing.png",
+        @core.Rect::new(x=0.0, y=0.0, width=4.0, height=4.0),
+      ),
+    ),
+  ]
+  assert_true(!@d3d12.d3d12_commands_supported(image))
 }
 
 ///|

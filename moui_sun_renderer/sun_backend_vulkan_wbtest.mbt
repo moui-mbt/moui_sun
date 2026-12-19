@@ -18,10 +18,10 @@ fn vulkan_test_surface(presented : Ref[Bool]) -> @render.HostSurface {
 }
 
 ///|
-test "Vulkan hybrid falls back to its pre-bound CPU session once on unsupported commands" {
+test "Vulkan hybrid falls back to its pre-bound CPU session once on gate-rejected image commands" {
   let probe = @vulkan.vulkan_probe()
   if probe.status != @vulkan.SunVulkanReady {
-    println("MoUI Vulkan hybrid test skipped: " + probe.status.label())
+    println("SKIP: MoUI Vulkan hybrid test skipped: " + probe.status.label())
     return
   }
   let presented = Ref(false)
@@ -64,18 +64,18 @@ test "Vulkan hybrid falls back to its pre-bound CPU session once on unsupported 
   assert_eq(session.gpu_recovery_count(), 0)
   let unsupported = @core.DrawFrame::new(
     commands=[
-      DrawShadow(
-        @core.ShadowSpec::new(
-          rect=@core.RoundedRect::new(
-            rect=@core.Rect::new(x=2.0, y=2.0, width=8.0, height=8.0),
-          ),
-          color=@core.Color::black(),
+      Clear(@core.Color::white()),
+      DrawImage(
+        @core.ImageRun::new(
+          "missing.png",
+          @core.Rect::new(x=4.0, y=4.0, width=8.0, height=8.0),
         ),
       ),
     ],
-    damage=@core.DamageRegion::full("vulkan hybrid fallback"),
+    damage=@core.DamageRegion::full("vulkan hybrid gate-rejected image"),
     clear_color=@core.Color::white(),
   )
+  assert_true(!@vulkan.vulkan_frame_supported(unsupported))
   let second = session.render_frame(
     @render.RenderFrameSubmission::new(
       token=@render.FrameToken::new(surface_generation=0, sequence=1),
