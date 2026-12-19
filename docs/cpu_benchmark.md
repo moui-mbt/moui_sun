@@ -94,7 +94,9 @@ iteration count, or contents to make a noisy result look better.
 - The committed baseline at `tests/cpu_bench/baseline.json` was recorded with
   two warmups and 21 samples on Linux x86_64. Its `history` object keeps every
   optimization round: round 1 records three independent 7-sample runs, and
-  round 2 records six pre-change and three post-change 21-sample runs.
+  round 2 records six pre-change and three post-change 21-sample runs. Round 3
+  records six pre-change and six post-change default-profile runs plus a
+  supplemental release-profile comparison.
 
 The benchmark is intentionally a CPU raster benchmark. It does not claim GPU,
 presentation-latency, or physical-desktop performance.
@@ -198,6 +200,111 @@ White-box coverage for round 2:
 - `moui_sun_renderer/renderer_shadow_cache_wbtest.mbt` checks that four
   equal-footprint shadows produce one cache entry with one miss and three hits,
   and that the counters remain correct on a second frame.
+
+## Round 3: bilinear image scaling and gradient coverage
+
+Round 3 was measured on the same Linux x86_64 development host:
+Ubuntu 24.04.3 LTS (kernel `6.8.0-147-generic`), an Intel Xeon Gold 5218 at
+2.30 GHz with two sockets, 16 cores per socket, and 32 online vCPUs under KVM.
+The toolchain was MoonBit `0.1.20261126 (ccd306a 2026-11-26)` with Node
+`v26.13.0`. The host is shared and periodically noisy (load average around
+8-9 during the batches), so both sides were collected as six independent runs
+and compared symmetric medians.
+
+The checked-in baseline profile matches rounds 1 and 2: the default
+non-release native build (`moon run tests/cpu_bench --target native`). The six
+pre-change runs came from a clean worktree at `4f66153` and the six
+post-change runs came from `1e38d2c` on the same host. An earlier six-run
+pre-change batch in the task worktree was also recorded as a cross-check; its
+medians agreed within host noise, so the symmetric clean-worktree comparison
+below is reported. Because the round-3 task command specifies `--release`, a
+supplemental six-pre/six-post release comparison is recorded as well. Every
+run used `--warmup 2 --samples 21 --iterations 1`, kept the fixed scenes
+unchanged, passed `tests/cpu_bench/validate_report.mjs`, and produced the same
+frame checksums. Ratios are `after / before`; speedups are `before / after`.
+
+Default baseline-compatible profile:
+
+| scene | before ms | after ms | ratio | speedup |
+| --- | ---: | ---: | ---: | ---: |
+| `rect` | 5.381196 | 5.470923 | 1.0167 | 0.98x |
+| `rounded` | 28.348159 | 27.861461 | 0.9828 | 1.02x |
+| `gradient` | 74.281495 | 52.622558 | 0.7084 | 1.41x |
+| `shadow` | 55.923263 | 57.738245 | 1.0325 | 0.97x |
+| `text` | 7.991511 | 7.959577 | 0.9960 | 1.00x |
+| `image` | 106.769543 | 17.934732 | 0.1680 | 5.95x |
+| `clip` | 33.446188 | 34.021421 | 1.0172 | 0.98x |
+| `transform` | 36.450827 | 35.006447 | 0.9604 | 1.04x |
+| `layer` | 100.932332 | 99.806776 | 0.9888 | 1.01x |
+
+Supplemental `--release` profile:
+
+| scene | before ms | after ms | ratio | speedup |
+| --- | ---: | ---: | ---: | ---: |
+| `rect` | 1.984453 | 2.023880 | 1.0199 | 0.98x |
+| `rounded` | 6.865054 | 7.120650 | 1.0372 | 0.96x |
+| `gradient` | 24.052245 | 9.274557 | 0.3856 | 2.59x |
+| `shadow` | 22.720830 | 22.167399 | 0.9756 | 1.02x |
+| `text` | 3.623084 | 3.510702 | 0.9690 | 1.03x |
+| `image` | 42.234192 | 6.288486 | 0.1489 | 6.72x |
+| `clip` | 6.815836 | 7.143074 | 1.0480 | 0.95x |
+| `transform` | 7.766730 | 7.941602 | 1.0225 | 0.98x |
+| `layer` | 35.645544 | 33.189988 | 0.9311 | 1.07x |
+
+Both profiles clear the round-3 targets: `image` is 5.95x faster in the
+default profile and 6.72x faster with `--release`, while `gradient` is 1.41x
+faster and 2.59x faster respectively. Every other scene stays within 5% of
+its pre-change median; the largest non-target deltas are `shadow` at +3.25%
+in the default profile and `clip` at +4.80% in the release profile.
+
+The round-3 changes are:
+
+- `image`: `Pixmap::blend_scaled_pixmap_rect_bilinear_source_over_fast`
+  precomputes per-column source indices and interpolation fractions plus
+  per-row source offsets and fractions once per draw. It premultiplies the
+  sampled source region once, hoists the opacity LUT and destination-alpha
+  dispatch, and runs separate opaque-destination and translucent straight-alpha
+  SourceOver composite loops. Rect and full-bilinear draws dispatch to it when
+  the filter is none or identity and the blend mode is SourceOver; filters,
+  other blend modes, and degenerate inputs remain on the general path. The
+  original bilinear double expressions and `Color::blend_over` rounding are
+  unchanged.
+- `gradient`: `Canvas::blend_linear_gradient_coverage_row` handles SourceOver
+  coverage rows with no inverse transform and a plain linear sampler. It hoists
+  the linear geometry, channel deltas, coverage rounding, spread sampling, and
+  row term out of the column loop and writes directly into destination pixels.
+  Opaque destinations use the exact inline rounded lerp/copy path;
+  non-opaque destinations keep the general Porter-Duff helper. Radial
+  samplers, transformed/filtered painters, and non-SourceOver blend modes
+  retain the general fallback path.
+
+The rendered frame checksums are identical to round 2 for all nine scenes:
+
+| scene | checksum |
+| --- | --- |
+| `rect` | `fnv1a32:1441775045` |
+| `rounded` | `fnv1a32:4159197229` |
+| `gradient` | `fnv1a32:1248592228` |
+| `shadow` | `fnv1a32:1010380470` |
+| `text` | `fnv1a32:3370805912` |
+| `image` | `fnv1a32:2153114261` |
+| `clip` | `fnv1a32:753448133` |
+| `transform` | `fnv1a32:1044765007` |
+| `layer` | `fnv1a32:1582491690` |
+
+White-box coverage for round 3:
+
+- `moui_sun/graphics/canvas_image_bilinear_fast_path_wbtest.mbt` compares the
+  optimized rect and full-pixmap bilinear draws against a per-pixel reference
+  across scales, offsets, source rectangles, opaque and translucent source
+  fixtures, opaque and non-opaque destinations, and opacity values.
+- `moui_sun/graphics/canvas_shape_linear_gradient_wbtest.mbt` compares the
+  optimized linear-gradient coverage row against a per-pixel reference across
+  Clamp, Repeat, Mirror, and Decal spreads; opaque, translucent, and zero-alpha
+  color pairs; degenerate, negative, NaN, and infinite geometries; coverage
+  edge cases; clipping and dirty bounds; non-opaque destinations; eligibility
+  limits (filter, opacity, radial sampler, color stops, local transform); and
+  fallback paths including other blend modes.
 
 ## Correctness checks
 

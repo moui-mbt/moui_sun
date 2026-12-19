@@ -1656,6 +1656,12 @@ fn blend_scaled_pixmap_rect_bilinear_region(
 ) -> Bool {
   guard width > 0 && height > 0 else { return false }
   guard src_rect.width > 0 && src_rect.height > 0 else { return false }
+  if blend_mode is SourceOver && paint_filter_option_is_none_or_identity(filter) {
+    return blend_scaled_pixmap_rect_bilinear_source_over_fast(
+      dst, x, y, width, height, src, src_rect, opacity, x_start, y_start, x_end,
+      y_end,
+    )
+  }
   let mut did_blend = false
   for py in y_start..<y_end {
     let src_y = src_rect.y.to_double() +
@@ -1670,6 +1676,252 @@ fn blend_scaled_pixmap_rect_bilinear_region(
       )
       if blend_sampled_source_pixel(dst, px, py, src_color, blend_mode) {
         did_blend = true
+      }
+    }
+  }
+  did_blend
+}
+
+///|
+/// Bilinear SourceOver fast path for straight-alpha pixmaps.
+///
+/// The per-column source indices, interpolation fractions and complements are
+/// precomputed once per draw, and the per-row source offsets and fractions are
+/// precomputed once per draw as well. Every source pixel inside the sampled
+/// rectangle is premultiplied once so the destination pixel loop performs the
+/// same exact double expression as `sample_bilinear_rect` without repeating
+/// the per-corner alpha multiplications. Opaque and translucent scaled source
+/// alphas dispatch to separate composite branches that preserve the original
+/// `Color::blend_over` rounding, and non-opaque destinations keep the general
+/// Porter-Duff arithmetic inline. Filters, other blend modes and degenerate
+/// inputs stay on the existing general path.
+fn blend_scaled_pixmap_rect_bilinear_source_over_fast(
+  dst : Pixmap,
+  x : Int32,
+  y : Int32,
+  width : Int32,
+  height : Int32,
+  src : Pixmap,
+  src_rect : PixelRect,
+  opacity : Double,
+  x_start : Int32,
+  y_start : Int32,
+  x_end : Int32,
+  y_end : Int32,
+) -> Bool {
+  guard width > 0 && height > 0 else { return false }
+  guard src_rect.width > 0 && src_rect.height > 0 else { return false }
+  guard x_start < x_end && y_start < y_end else { return false }
+  guard src.get_width() > 0 && src.get_height() > 0 else { return false }
+  let src_width = src.get_width()
+  let src_height = src.get_height()
+  let left = src_rect.x.max(0).min(src_width - 1)
+  let top = src_rect.y.max(0).min(src_height - 1)
+  let right = src_rect.right().max(left + 1).min(src_width)
+  let bottom = src_rect.bottom().max(top + 1).min(src_height)
+  let table_width = right - left
+  let table_height = bottom - top
+  guard table_width > 0 && table_height > 0 else { return false }
+  let column_count = x_end - x_start
+  let row_count = y_end - y_start
+  let x0_columns : FixedArray[Int32] = FixedArray::make(column_count, 0)
+  let x1_columns : FixedArray[Int32] = FixedArray::make(column_count, 0)
+  let tx_columns : FixedArray[Double] = FixedArray::make(column_count, 0.0)
+  let inv_tx_columns : FixedArray[Double] = FixedArray::make(column_count, 0.0)
+  let tx_source_size = src_rect.width
+  let ty_source_size = src_rect.height
+  let src_left = src_rect.x.to_double()
+  let src_top = src_rect.y.to_double()
+  for column in 0..<column_count {
+    let px = x_start + column
+    let src_x = src_left + scaled_source_position(px - x, width, tx_source_size)
+    let x_floor = floor_to_int(src_x)
+    let x0 = x_floor.max(left).min(right - 1)
+    let x1 = (x_floor + 1).max(left).min(right - 1)
+    let tx = (src_x - x_floor.to_double()).max(0.0).min(1.0)
+    x0_columns.unsafe_set(column, x0 - left)
+    x1_columns.unsafe_set(column, x1 - left)
+    tx_columns.unsafe_set(column, tx)
+    inv_tx_columns.unsafe_set(column, 1.0 - tx)
+  }
+  let y0_rows : FixedArray[Int32] = FixedArray::make(row_count, 0)
+  let y1_rows : FixedArray[Int32] = FixedArray::make(row_count, 0)
+  let ty_rows : FixedArray[Double] = FixedArray::make(row_count, 0.0)
+  let inv_ty_rows : FixedArray[Double] = FixedArray::make(row_count, 0.0)
+  for row in 0..<row_count {
+    let py = y_start + row
+    let src_y = src_top + scaled_source_position(py - y, height, ty_source_size)
+    let y_floor = floor_to_int(src_y)
+    let y0 = y_floor.max(top).min(bottom - 1)
+    let y1 = (y_floor + 1).max(top).min(bottom - 1)
+    let ty = (src_y - y_floor.to_double()).max(0.0).min(1.0)
+    y0_rows.unsafe_set(row, (y0 - top) * table_width)
+    y1_rows.unsafe_set(row, (y1 - top) * table_width)
+    ty_rows.unsafe_set(row, ty)
+    inv_ty_rows.unsafe_set(row, 1.0 - ty)
+  }
+  let table_size = table_width * table_height
+  let premul_red : FixedArray[Double] = FixedArray::make(table_size, 0.0)
+  let premul_green : FixedArray[Double] = FixedArray::make(table_size, 0.0)
+  let premul_blue : FixedArray[Double] = FixedArray::make(table_size, 0.0)
+  let alpha_table : FixedArray[Double] = FixedArray::make(table_size, 0.0)
+  let src_pixels = src.pixels
+  let src_stride = src_width.to_int() * 4
+  for sy in 0..<table_height {
+    let source_row = (top + sy).to_int() * src_stride
+    let table_row = sy.to_int() * table_width.to_int()
+    for sx in 0..<table_width {
+      let source_offset = source_row + (left + sx).to_int() * 4
+      let table_offset = table_row + sx.to_int()
+      let alpha_value = src_pixels.unsafe_get(source_offset + 3).to_int()
+      let alpha_double = alpha_value.to_double()
+      alpha_table.unsafe_set(table_offset, alpha_double)
+      premul_red.unsafe_set(
+        table_offset,
+        src_pixels.unsafe_get(source_offset).to_int().to_double() *
+        alpha_double /
+        255.0,
+      )
+      premul_green.unsafe_set(
+        table_offset,
+        src_pixels.unsafe_get(source_offset + 1).to_int().to_double() *
+        alpha_double /
+        255.0,
+      )
+      premul_blue.unsafe_set(
+        table_offset,
+        src_pixels.unsafe_get(source_offset + 2).to_int().to_double() *
+        alpha_double /
+        255.0,
+      )
+    }
+  }
+  let alpha_lut = source_alpha_lut(opacity)
+  let dst_pixels = dst.pixels
+  let dst_stride = dst.width.to_int() * 4
+  let mut did_blend = false
+  for row in 0..<row_count {
+    let py = y_start + row
+    let row0 = y0_rows.unsafe_get(row)
+    let row1 = y1_rows.unsafe_get(row)
+    let ty = ty_rows.unsafe_get(row)
+    let inv_ty = inv_ty_rows.unsafe_get(row)
+    let dst_row = py.to_int() * dst_stride
+    for column in 0..<column_count {
+      let px = x_start + column
+      let tx = tx_columns.unsafe_get(column)
+      let inv_tx = inv_tx_columns.unsafe_get(column)
+      let x0 = x0_columns.unsafe_get(column)
+      let x1 = x1_columns.unsafe_get(column)
+      let p00 = row0 + x0
+      let p10 = row0 + x1
+      let p01 = row1 + x0
+      let p11 = row1 + x1
+      let a00 = alpha_table.unsafe_get(p00)
+      let a10 = alpha_table.unsafe_get(p10)
+      let a01 = alpha_table.unsafe_get(p01)
+      let a11 = alpha_table.unsafe_get(p11)
+      let top_a = a00 * inv_tx + a10 * tx
+      let bottom_a = a01 * inv_tx + a11 * tx
+      let alpha_value = top_a * inv_ty + bottom_a * ty
+      let alpha_byte = clamp_byte((alpha_value + 0.5).to_int())
+      let scaled_alpha = alpha_lut.unsafe_get(alpha_byte.to_int()).to_int()
+      if scaled_alpha <= 0 {
+        continue
+      }
+      did_blend = true
+      let top_r = premul_red.unsafe_get(p00) * inv_tx +
+        premul_red.unsafe_get(p10) * tx
+      let bottom_r = premul_red.unsafe_get(p01) * inv_tx +
+        premul_red.unsafe_get(p11) * tx
+      let premul_r = top_r * inv_ty + bottom_r * ty
+      let top_g = premul_green.unsafe_get(p00) * inv_tx +
+        premul_green.unsafe_get(p10) * tx
+      let bottom_g = premul_green.unsafe_get(p01) * inv_tx +
+        premul_green.unsafe_get(p11) * tx
+      let premul_g = top_g * inv_ty + bottom_g * ty
+      let top_b = premul_blue.unsafe_get(p00) * inv_tx +
+        premul_blue.unsafe_get(p10) * tx
+      let bottom_b = premul_blue.unsafe_get(p01) * inv_tx +
+        premul_blue.unsafe_get(p11) * tx
+      let premul_b = top_b * inv_ty + bottom_b * ty
+      let out_r = clamp_byte((premul_r * 255.0 / alpha_value + 0.5).to_int())
+      let out_g = clamp_byte((premul_g * 255.0 / alpha_value + 0.5).to_int())
+      let out_b = clamp_byte((premul_b * 255.0 / alpha_value + 0.5).to_int())
+      let dst_offset = dst_row + px.to_int() * 4
+      let dst_a = dst_pixels.unsafe_get(dst_offset + 3).to_int()
+      if scaled_alpha == 255 {
+        dst_pixels.unsafe_set(dst_offset, out_r)
+        dst_pixels.unsafe_set(dst_offset + 1, out_g)
+        dst_pixels.unsafe_set(dst_offset + 2, out_b)
+        dst_pixels.unsafe_set(dst_offset + 3, 255)
+      } else if dst_a == 255 {
+        let inverse = 255 - scaled_alpha
+        dst_pixels.unsafe_set(
+          dst_offset,
+          clamp_byte(
+            (
+              out_r.to_int() * scaled_alpha +
+              dst_pixels.unsafe_get(dst_offset).to_int() * inverse +
+              127
+            ) /
+            255,
+          ),
+        )
+        dst_pixels.unsafe_set(
+          dst_offset + 1,
+          clamp_byte(
+            (
+              out_g.to_int() * scaled_alpha +
+              dst_pixels.unsafe_get(dst_offset + 1).to_int() * inverse +
+              127
+            ) /
+            255,
+          ),
+        )
+        dst_pixels.unsafe_set(
+          dst_offset + 2,
+          clamp_byte(
+            (
+              out_b.to_int() * scaled_alpha +
+              dst_pixels.unsafe_get(dst_offset + 2).to_int() * inverse +
+              127
+            ) /
+            255,
+          ),
+        )
+      } else {
+        let inverse = 255 - scaled_alpha
+        let out_a = scaled_alpha + (dst_a * inverse + 127) / 255
+        let half_out_a = out_a / 2
+        let red_premul = out_r.to_int() * scaled_alpha +
+          (dst_pixels.unsafe_get(dst_offset).to_int() * dst_a * inverse + 127) /
+          255
+        let green_premul = out_g.to_int() * scaled_alpha +
+          (
+            dst_pixels.unsafe_get(dst_offset + 1).to_int() * dst_a * inverse +
+            127
+          ) /
+          255
+        let blue_premul = out_b.to_int() * scaled_alpha +
+          (
+            dst_pixels.unsafe_get(dst_offset + 2).to_int() * dst_a * inverse +
+            127
+          ) /
+          255
+        dst_pixels.unsafe_set(
+          dst_offset,
+          clamp_byte((red_premul + half_out_a) / out_a),
+        )
+        dst_pixels.unsafe_set(
+          dst_offset + 1,
+          clamp_byte((green_premul + half_out_a) / out_a),
+        )
+        dst_pixels.unsafe_set(
+          dst_offset + 2,
+          clamp_byte((blue_premul + half_out_a) / out_a),
+        )
+        dst_pixels.unsafe_set(dst_offset + 3, clamp_byte(out_a))
       }
     }
   }
@@ -1777,6 +2029,22 @@ fn blend_scaled_pixmap_bilinear_region(
   x_end : Int32,
   y_end : Int32,
 ) -> Bool {
+  if blend_mode is SourceOver && paint_filter_option_is_none_or_identity(filter) {
+    return blend_scaled_pixmap_rect_bilinear_source_over_fast(
+      dst,
+      x,
+      y,
+      width,
+      height,
+      src,
+      PixelRect::new(x=0, y=0, width=src.get_width(), height=src.get_height()),
+      opacity,
+      x_start,
+      y_start,
+      x_end,
+      y_end,
+    )
+  }
   let mut did_blend = false
   for py in y_start..<y_end {
     let src_y = scaled_source_position(py - y, height, src.get_height())
