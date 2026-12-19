@@ -879,44 +879,54 @@ fn draw_text_fallback_line_with_cache(
         line_config,
       )
       let mut span_width = -1.0
-      match text_cache {
-        Some(cache) => {
-          match cache.get_advance(advance_key) {
-            Some(width) => span_width = width
-            None => ()
+      let mut drew_color_glyphs = false
+      if face.has_color_glyphs() {
+        drew_color_glyphs = draw_text_face_color_glyphs(
+          canvas, face, span_text, cursor_x, span_y, line_config, paint,
+        )
+      }
+      if drew_color_glyphs {
+        rendered_mask_count += 1
+      } else {
+        match text_cache {
+          Some(cache) => {
+            match cache.get_advance(advance_key) {
+              Some(width) => span_width = width
+              None => ()
+            }
+            let (origin_x, phase_x) = text_mask_origin(cursor_x)
+            let (origin_y, phase_y) = text_mask_origin(span_y)
+            let key = fallback_text_cache_key(
+              text_key_prefix,
+              span_index,
+              span.get_face_index(),
+              span_text,
+              phase_x,
+              phase_y,
+              line_config,
+            )
+            let result = cache.get_or_render_face_tight_result(
+              key, face, span_text, phase_x, phase_y, line_config,
+            )
+            draw_coverage_mask_at(
+              canvas,
+              result.get_mask(),
+              origin_x,
+              origin_y,
+              paint,
+            )
+            if result.did_render() {
+              rendered_mask_count += 1
+            } else {
+              cache_hit_count += 1
+            }
           }
-          let (origin_x, phase_x) = text_mask_origin(cursor_x)
-          let (origin_y, phase_y) = text_mask_origin(span_y)
-          let key = fallback_text_cache_key(
-            text_key_prefix,
-            span_index,
-            span.get_face_index(),
-            span_text,
-            phase_x,
-            phase_y,
-            line_config,
-          )
-          let result = cache.get_or_render_face_tight_result(
-            key, face, span_text, phase_x, phase_y, line_config,
-          )
-          draw_coverage_mask_at(
-            canvas,
-            result.get_mask(),
-            origin_x,
-            origin_y,
-            paint,
-          )
-          if result.did_render() {
-            rendered_mask_count += 1
-          } else {
-            cache_hit_count += 1
-          }
+          None =>
+            draw_text_face(
+              canvas, face, span_text, cursor_x, span_y, width, height, line_config,
+              paint,
+            )
         }
-        None =>
-          draw_text_face(
-            canvas, face, span_text, cursor_x, span_y, width, height, line_config,
-            paint,
-          )
       }
       // The advance cannot change while the span identity does not, so once a
       // line has been laid out its width is reused; shaping on every frame only
@@ -974,6 +984,20 @@ fn draw_text_face_atlas(
     for glyph in run.get_glyphs() {
       glyph_count += 1
       let glyph_id = glyph.get_glyph_id()
+      if face.has_color_glyph(glyph_id) {
+        if draw_color_glyph_layers(
+            canvas,
+            face,
+            glyph_id,
+            x + glyph.get_origin_x(),
+            y + run.get_baseline_y(),
+            config,
+            paint,
+          ) {
+          drawn_glyph_count += 1
+          continue
+        }
+      }
       let key = glyph_atlas_cache_key(
         glyph_key_prefix,
         glyph_id,
@@ -1165,6 +1189,120 @@ fn draw_coverage_mask_at(
     mask.get_pixels(),
     paint,
   )
+}
+
+///|
+/// Build the solid paint for one COLR layer while preserving the run's
+/// blend/filter/opacity contract.
+fn color_glyph_layer_paint(
+  base : @graphics.Paint,
+  layer : @text.ColorGlyphLayer,
+) -> @graphics.Paint {
+  if layer.get_uses_foreground() {
+    base
+  } else {
+    let color = layer.get_color()
+    let paint = @graphics.Paint::new()
+      .set_color(
+        @graphics.Color::new(
+          r=color.get_red(),
+          g=color.get_green(),
+          b=color.get_blue(),
+          a=layer.get_alpha(),
+        ),
+      )
+      .set_opacity(base.get_opacity())
+      .set_blend_mode(base.get_blend_mode())
+      .set_style(base.get_style())
+    match base.get_filter() {
+      Some(filter) => ignore(paint.set_filter(filter))
+      None => ()
+    }
+    paint
+  }
+}
+
+///|
+/// Composite every COLR v0 layer of one glyph. Layers carry absolute device
+/// offsets, so the mask box is composited without an additional origin.
+/// Returns false when the glyph has no usable color path, letting the caller
+/// keep the ordinary monochrome coverage mask.
+fn draw_color_glyph_layers(
+  canvas : @graphics.Canvas,
+  face : @text.FontFace,
+  glyph_id : Int32,
+  origin_x : Double,
+  baseline_y : Double,
+  config : @text.LayoutConfig,
+  paint : @graphics.Paint,
+) -> Bool {
+  match
+    @text.render_color_glyph_layer_masks(
+      face, glyph_id, origin_x, baseline_y, config,
+    ) {
+    Ok(layer_masks) => {
+      for layer_mask in layer_masks {
+        draw_coverage_mask_at(
+          canvas,
+          layer_mask.get_mask(),
+          0,
+          0,
+          color_glyph_layer_paint(paint, layer_mask.get_layer()),
+        )
+      }
+      true
+    }
+    Err(_) => false
+  }
+}
+
+///|
+/// Draw a fallback span that mixes color and monochrome glyphs.
+///
+/// The span is laid out once to recover exact glyph ids and pen origins. Color
+/// glyphs composite their palette layers; every other glyph keeps a
+/// per-glyph monochrome coverage mask, so a malformed color table degrades to
+/// the normal mask path without aborting the run.
+fn draw_text_face_color_glyphs(
+  canvas : @graphics.Canvas,
+  face : @text.FontFace,
+  text : String,
+  x : Double,
+  y : Double,
+  config : @text.LayoutConfig,
+  paint : @graphics.Paint,
+) -> Bool {
+  let layout = @text.TextLayout::layout(face, text, config)
+  let mut has_color_glyph = false
+  for run in layout.get_runs() {
+    for glyph in run.get_glyphs() {
+      if face.has_color_glyph(glyph.get_glyph_id()) {
+        has_color_glyph = true
+      }
+    }
+  }
+  guard has_color_glyph else { return false }
+  for run in layout.get_runs() {
+    let baseline_y = y + run.get_baseline_y()
+    for glyph in run.get_glyphs() {
+      let glyph_id = glyph.get_glyph_id()
+      let glyph_x = x + glyph.get_origin_x()
+      if !draw_color_glyph_layers(
+          canvas, face, glyph_id, glyph_x, baseline_y, config, paint,
+        ) {
+        draw_coverage_mask_at(
+          canvas,
+          @text.render_glyph_mask_face_at(
+            face, glyph_id, glyph_x, baseline_y, config,
+          ),
+          0,
+          0,
+          paint,
+        )
+      }
+    }
+  }
+  true
 }
 
 ///|

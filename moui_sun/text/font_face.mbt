@@ -272,3 +272,52 @@ pub fn FontFace::has_glyph_for_char(self : FontFace, char_code : Int32) -> Bool 
 fn FontFace::get_glyph(self : FontFace, glyph_id : Int32) -> GlyphData {
   self.font.get_glyph(glyph_id)
 }
+
+///|
+/// Return whether this face has a valid COLR v0 record for a glyph.
+pub fn FontFace::has_color_glyph(self : FontFace, glyph_id : Int32) -> Bool {
+  self.font.has_color_glyph(glyph_id)
+}
+
+///|
+/// Return whether this face contains at least one valid COLR v0 base glyph.
+pub fn FontFace::has_color_glyphs(self : FontFace) -> Bool {
+  self.font.has_color_glyphs()
+}
+
+///|
+/// Return whether this face has at least one color glyph whose layers resolve.
+pub fn FontFace::has_valid_color_glyph(self : FontFace) -> Bool {
+  self.font.has_valid_color_glyph()
+}
+
+///|
+/// Return the number of COLR v0 base glyph records, or 0 when absent/malformed.
+pub fn FontFace::color_glyph_count(self : FontFace) -> Int32 {
+  self.font.color_glyph_count()
+}
+
+///|
+/// Return the number of CPAL palettes, or 0 when absent/malformed.
+pub fn FontFace::color_palette_count(self : FontFace) -> Int32 {
+  self.font.color_palette_count()
+}
+
+///|
+/// Read a checked COLR v0 color glyph. Malformed or absent color tables
+/// surface as typed errors so a renderer can preserve its monochrome fallback.
+pub fn FontFace::get_color_glyph(
+  self : FontFace,
+  glyph_id : Int32,
+) -> Result[ColorGlyph, ColorGlyphError] {
+  self.font.get_color_glyph_result(glyph_id)
+}
+
+///|
+/// Read one CPAL palette as RGBA colors.
+pub fn FontFace::get_color_palette(
+  self : FontFace,
+  palette_number : Int32,
+) -> Result[Array[FontPaletteColor], ColorGlyphError] {
+  self.font.get_color_palette_result(palette_number)
+}

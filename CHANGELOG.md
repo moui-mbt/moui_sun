@@ -21,6 +21,10 @@ released.
   harness that refuses to turn missing evidence into a pass.
 - A deterministic text-conformance suite covering CJK, emoji clusters, bidi,
   combining marks, line breaking, and fallback with generated faces.
+- A deterministic text-v2 suite covering shared bidi plans, grapheme-cluster
+  mapping, paired ASCII bracket mirroring, renderer visual order and caret
+  mapping, lazy COLR v0/CPAL v0-v1 layer masks, alpha compositing,
+  malformed/absent fallback, diagnostics, and byte-stable pixels.
 - A nine-scene CPU benchmark, bounded smoke report, and source-backed
   competitive evidence matrix.
 - A wasm-gc CPU/browser route with a canvas2d host surface and a native-checksum
@@ -61,6 +65,9 @@ released.
 
 - Caret, selection, line-breaking, and fallback handling now snap to grapheme
   clusters for the exercised combining, emoji, and CJK cases.
+- Text layout and drawing consume the shared `BidiPlan` for visual order and
+  caret mapping, and color glyphs composite COLR v0 layers with CPAL alpha
+  while malformed or absent tables fall back to the monochrome coverage mask.
 - CJK fallback and cache invariants were added so committed IME text does not
   silently fall back to placeholder glyphs.
 - Image decoding, retry, async lifecycle, and cached-layer behavior gained

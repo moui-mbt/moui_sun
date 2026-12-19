@@ -72,15 +72,18 @@
     },
     "text": {
       "status": "partial",
-      "scope": "Cluster, caret, bidi, fallback, and wrapping checks are executable; full shaping and color-emoji contracts are not proved",
+      "scope": "Cluster, caret, fallback, and wrapping conformance plus a shared bidi plan, grapheme-cluster mapping, paired ASCII bracket mirroring, renderer consumption, and lazy COLR v0/CPAL v0-v1 layer masks with alpha compositing and malformed fallback; full shaping, full UBA, COLR v1, and the full color-emoji contract are not proved",
       "evidence": [
         "checks/capabilities.json",
         "docs/text-conformance.md",
-        "tests/text_conformance/cases.mbt"
+        "tests/text_conformance/cases.mbt",
+        "tests/text_v2/cases.mbt",
+        "tests/text_v2/main.mbt"
       ],
       "remaining": [
         "TextShaping and EmojiText are partial in the provider catalog.",
-        "No full ICU/HarfBuzz-grade shaping or color-glyph ink proof is claimed."
+        "Full UBA embedding levels, full Unicode mirroring tables, COLR v1, and full shaping/color-emoji contracts remain unproved.",
+        "No full ICU/HarfBuzz-grade shaping or real-font color-glyph ink proof is claimed."
       ]
     },
     "accessibility": {

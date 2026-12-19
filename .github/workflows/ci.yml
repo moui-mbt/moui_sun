@@ -121,6 +121,15 @@ jobs:
           cmp artifacts/text-conformance/report.json artifacts/text-conformance-repeat/report.json
           cmp artifacts/text-conformance/summary.md artifacts/text-conformance-repeat/summary.md
 
+      - name: Run text v2 conformance twice and require byte-identical reports
+        shell: bash
+        timeout-minutes: 5
+        run: |
+          moon run tests/text_v2 --target native -- --out artifacts/text-v2
+          moon run tests/text_v2 --target native -- --out artifacts/text-v2-repeat
+          cmp artifacts/text-v2/report.json artifacts/text-v2-repeat/report.json
+          cmp artifacts/text-v2/summary.md artifacts/text-v2-repeat/summary.md
+
       - name: Test Sun host adapters
         shell: bash
         run: moon test moui_sun/host tests/host_adapter --target native
@@ -201,6 +210,7 @@ jobs:
             MoUI-Sun/artifacts/vm-sun/report.json
             MoUI-Sun/artifacts/parity-matrix/
             MoUI-Sun/artifacts/text-conformance/
+            MoUI-Sun/artifacts/text-v2/
             MoUI-Sun/artifacts/accessibility/
             MoUI-Sun/artifacts/cpu-bench/
             MoUI-Sun/artifacts/wasm-smoke/

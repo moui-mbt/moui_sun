@@ -533,10 +533,11 @@
         "textShaping": {
           "status": "partial",
           "observedAt": "2026-12-19",
-          "note": "The capability catalog deliberately marks TextShaping partial; the text conformance suite covers CJK, bidi, emoji clusters, combining marks, line breaks, and fallback, not a full shaping contract.",
+          "note": "The capability catalog deliberately marks TextShaping partial; tests/text_conformance covers CJK, emoji clusters, combining marks, line breaks, and fallback, while tests/text_v2 covers the shared bidi plan, grapheme-cluster mapping, paired ASCII bracket mirroring, caret mapping, renderer visual-order consumption, and COLR v0/CPAL color masks. Full UBA embedding levels, full mirroring tables, full shaping, and COLR v1 remain unproved.",
           "evidence": [
             "sun-text-catalog",
-            "sun-text-conformance"
+            "sun-text-conformance",
+            "sun-text-v2"
           ]
         },
         "accessibility": {
@@ -951,6 +952,14 @@
       "test": "cjk.clusters.mixed_scripts, bidi.visual.latin_hebrew, emoji.zwj.cluster",
       "observedAt": "2026-12-19",
       "supports": "Executable conformance coverage for CJK, bidi, emoji clusters, combining marks, line breaks, and fallback."
+    },
+    "sun-text-v2": {
+      "sourceKind": "local",
+      "path": "tests/text_v2/cases.mbt",
+      "command": "moon run tests/text_v2 --target native -- --out artifacts/text-v2",
+      "test": "bidi.rtl_base.multiple_runs, bidi.brackets.display_mirroring, color.model.colr_v0_cpal_v1, renderer.color.pixels_alpha, renderer.pixels.byte_stable",
+      "observedAt": "2026-12-19",
+      "supports": "Executable evidence for shared bidi plans, grapheme-cluster mapping, paired ASCII bracket mirroring, renderer visual order and caret mapping, COLR v0/CPAL masks and alpha compositing, malformed/absent fallback, diagnostics, and byte-stable pixels."
     },
     "sun-ime-smoke": {
       "sourceKind": "local",

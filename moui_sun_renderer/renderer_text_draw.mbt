@@ -309,10 +309,10 @@ fn SunRasterRenderer::draw_text_clipped(
       return
     }
     let x = sun_text_placeholder_start_x(run, line.width)
-    let key = sun_text_cache_key(run, line_index, line.text)
+    let key = sun_text_cache_key(run, line_index, line.visual_text)
     let result = renderer.draw_text_fallback_line_cached_with_renderer_resources(
       faces,
-      line.text,
+      line.visual_text,
       x,
       line_top_y,
       config,
@@ -327,7 +327,7 @@ fn SunRasterRenderer::draw_text_clipped(
       )
       self.draw_text_placeholder(
         @core.TextRun::new(
-          text=line.text,
+          text=line.visual_text,
           frame=@core.Rect::new(
             x~,
             y=origin_y + line_index.to_double() * line_height,
@@ -393,15 +393,26 @@ fn SunRasterRenderer::measure_text_layout(
   let mut baseline = 0.0
   for line_index in 0..<plan.lines.length() {
     let line = plan.lines[line_index]
-    let measured = self.measure_single_line_text(faces, line.text, config)
+    let measured = self.measure_single_line_text(
+      faces,
+      line.visual_text,
+      config,
+    )
     if line_index == 0 {
       baseline = measured.baseline
     }
     let line_carets = measured.caret_positions
     for line_offset in 0..<(line.scalar_count + 1) {
       let global = line.start_scalar + line_offset
-      if global < carets.length() && line_offset < line_carets.length() {
-        carets[global] = line_carets[line_offset]
+      let visual_offset = sun_text_visual_boundary_for_source(
+        line.bidi_plan,
+        line.text,
+        line_offset,
+      )
+      if global < carets.length() &&
+        visual_offset >= 0 &&
+        visual_offset < line_carets.length() {
+        carets[global] = line_carets[visual_offset]
       }
     }
     max_width = max_width.max(line.width.max(measured.size.width))

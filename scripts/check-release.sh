@@ -12,8 +12,9 @@ Usage: scripts/check-release.sh [--quick|--full|--package-dry-run]
 
   --quick            Formatting, native check, static validators, core/host/
                      renderer tests, golden, capabilities, and release closure.
-  --full             Quick plus text conformance, wasm smoke, CPU benchmark
-                     smoke, parity/competitive validators, and optional Vulkan.
+  --full             Quick plus text conformance suites, wasm smoke, CPU
+                     benchmark smoke, parity/competitive validators, and
+                     optional Vulkan.
   --package-dry-run  Side-effect-free packaging checks only when supported.
 
 Every unavailable optional check prints an explicit SKIP: and is not counted as
@@ -83,6 +84,8 @@ run_full() {
   run_quick
   run "$MOON_BIN" run tests/text_conformance --target native -- \
     --out artifacts/text-conformance
+  run "$MOON_BIN" run tests/text_v2 --target native -- \
+    --out artifacts/text-v2
   run node tests/wasm_smoke/run.mjs
   mkdir -p artifacts/cpu-bench
   run "$MOON_BIN" run tests/cpu_bench --target native -- \
