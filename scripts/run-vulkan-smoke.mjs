@@ -7,6 +7,10 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import {
+  parseGpuFeatureLines,
+  validateFeatureSet,
+} from "./lib/gpu-smoke-features.mjs";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const outDir = resolve(repoRoot, "artifacts/vulkan-smoke");
@@ -35,14 +39,34 @@ const failMatch = output.match(/^FAIL:\s*(.+)$/m);
 const passed = output.includes("MoUI Vulkan proof passed");
 const timedOut = run.error?.code === "ETIMEDOUT";
 const processFailed = Boolean(run.error) || run.status !== 0;
+const featureOutput = parseGpuFeatureLines(output, "Vulkan");
 
 let status = "passed";
+let failureReason = failMatch?.[1] ?? null;
 if (processFailed || failMatch) {
   status = "failed";
+  failureReason =
+    failureReason ?? run.error?.message ?? `Vulkan smoke exited with ${run.status}`;
 } else if (skipMatch) {
-  status = "skipped";
+  if (featureOutput.features.length > 0) {
+    status = "failed";
+    failureReason = "Vulkan smoke printed SKIP alongside per-feature proofs";
+  } else {
+    status = "skipped";
+  }
 } else if (!passed) {
   status = "failed";
+  failureReason = "Vulkan smoke produced neither a SKIP nor a passing proof";
+} else {
+  const reasons = [...featureOutput.errors];
+  const featureError = validateFeatureSet("Vulkan", featureOutput.features);
+  if (featureError) {
+    reasons.push(featureError);
+  }
+  if (reasons.length > 0) {
+    status = "failed";
+    failureReason = reasons.join("; ");
+  }
 }
 
 const probeMatch = output.match(
@@ -60,8 +84,8 @@ const report = {
   exitCode: run.status,
   signal: run.signal,
   timedOut,
-  skipReason: skipMatch?.[1] ?? null,
-  failureReason: failMatch?.[1] ?? null,
+  skipReason: status === "skipped" ? skipMatch?.[1] ?? null : null,
+  failureReason: status === "failed" ? failureReason : null,
   probe: probeMatch
     ? {
         deviceName: probeMatch[1],
@@ -79,6 +103,7 @@ const report = {
           repeatStable: hashMatches[0][1] === hashMatches[1][1],
         }
       : null,
+  features: status === "skipped" ? [] : featureOutput.features,
   logPath: join(outDir, "vulkan-smoke.log"),
 };
 
@@ -98,6 +123,6 @@ if (status === "skipped") {
   process.exit(1);
 } else {
   console.log(
-    `Vulkan smoke: passed device=${report.probe?.deviceName} fnv1a64=${report.proof?.fnv1a64}`,
+    `Vulkan smoke: passed device=${report.probe?.deviceName} fnv1a64=${report.proof?.fnv1a64} features=${report.features.length}`,
   );
 }
