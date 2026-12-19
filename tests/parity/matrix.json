@@ -310,6 +310,21 @@
       "ref": "tests/text_v2/main.mbt",
       "name": "byte-identical JSON and Markdown reports with schemaVersion, totals, and 19 pass cases"
     },
+    "text-v3-bidi": {
+      "kind": "test",
+      "ref": "tests/text_v3/cases.mbt",
+      "name": "uba.nested.embeddings, uba.isolate.nested, uba.reorder.level_sample, bidi.brackets.nested_canonical, bidi.brackets.isolate, bidi.mirror.fd3e_exception"
+    },
+    "text-v3-color": {
+      "kind": "test",
+      "ref": "tests/text_v3/color_cases.mbt",
+      "name": "color.v1.transform_solid, color.v1.linear_gradient, color.v1.radial_gradient, color.v1.sweep_gradient, color.v1.paint_colr_layers_alpha, color.v1.foreground_solid, color.v1.malformed_fallback"
+    },
+    "text-v3-report": {
+      "kind": "test",
+      "ref": "tests/text_v3/main.mbt",
+      "name": "byte-identical JSON and Markdown reports with schemaVersion, totals, and 23 pass cases"
+    },
     "text-grapheme-unit": {
       "kind": "test",
       "ref": "moui_sun/text/grapheme_test.mbt",
@@ -730,12 +745,12 @@
     {
       "id": "Text",
       "cells": {
-        "macos": {"status": "supported", "evidence": ["text-draw", "text-clip", "text-conformance-cjk", "text-conformance-linebreak", "text-conformance-report", "text-v2-bidi", "text-v2-bracket", "text-v2-caret", "text-v2-color-pixels", "text-v2-report"]},
+        "macos": {"status": "supported", "evidence": ["text-draw", "text-clip", "text-conformance-cjk", "text-conformance-linebreak", "text-conformance-report", "text-v2-bidi", "text-v2-bracket", "text-v2-caret", "text-v2-color-pixels", "text-v2-report", "text-v3-bidi", "text-v3-color", "text-v3-report"]},
         "ios": {"status": "unknown", "evidence": ["gap-ios"]},
-        "windows": {"status": "supported", "evidence": ["text-draw", "text-clip", "text-conformance-cjk", "text-conformance-linebreak", "text-conformance-report", "text-v2-bidi", "text-v2-bracket", "text-v2-caret", "text-v2-color-pixels", "text-v2-report"]},
+        "windows": {"status": "supported", "evidence": ["text-draw", "text-clip", "text-conformance-cjk", "text-conformance-linebreak", "text-conformance-report", "text-v2-bidi", "text-v2-bracket", "text-v2-caret", "text-v2-color-pixels", "text-v2-report", "text-v3-bidi", "text-v3-color", "text-v3-report"]},
         "android": {"status": "unknown", "evidence": ["gap-android"]},
         "harmonyos": {"status": "unknown", "evidence": ["gap-harmonyos"]},
-        "linux": {"status": "supported", "evidence": ["text-draw", "text-clip", "text-conformance-cjk", "text-conformance-linebreak", "text-conformance-report", "text-v2-bidi", "text-v2-bracket", "text-v2-caret", "text-v2-color-pixels", "text-v2-report"]}
+        "linux": {"status": "supported", "evidence": ["text-draw", "text-clip", "text-conformance-cjk", "text-conformance-linebreak", "text-conformance-report", "text-v2-bidi", "text-v2-bracket", "text-v2-caret", "text-v2-color-pixels", "text-v2-report", "text-v3-bidi", "text-v3-color", "text-v3-report"]}
       }
     },
     {
@@ -840,23 +855,23 @@
     {
       "id": "TextShaping",
       "cells": {
-        "macos": {"status": "partial", "evidence": ["shaping-paragraph", "shaping-rtl", "shaping-wrap", "text-conformance-bidi", "text-conformance-combining", "text-conformance-linebreak", "text-conformance-fallback", "text-grapheme-unit", "text-bidi-unit", "text-v2-bidi", "text-v2-bracket", "text-v2-caret", "text-v2-report"]},
+        "macos": {"status": "partial", "evidence": ["shaping-paragraph", "shaping-rtl", "shaping-wrap", "text-conformance-bidi", "text-conformance-combining", "text-conformance-linebreak", "text-conformance-fallback", "text-grapheme-unit", "text-bidi-unit", "text-v2-bidi", "text-v2-bracket", "text-v2-caret", "text-v2-report", "text-v3-bidi", "text-v3-report"]},
         "ios": {"status": "unknown", "evidence": ["gap-ios"]},
-        "windows": {"status": "partial", "evidence": ["shaping-paragraph", "shaping-rtl", "shaping-wrap", "text-conformance-bidi", "text-conformance-combining", "text-conformance-linebreak", "text-conformance-fallback", "text-grapheme-unit", "text-bidi-unit", "text-v2-bidi", "text-v2-bracket", "text-v2-caret", "text-v2-report"]},
+        "windows": {"status": "partial", "evidence": ["shaping-paragraph", "shaping-rtl", "shaping-wrap", "text-conformance-bidi", "text-conformance-combining", "text-conformance-linebreak", "text-conformance-fallback", "text-grapheme-unit", "text-bidi-unit", "text-v2-bidi", "text-v2-bracket", "text-v2-caret", "text-v2-report", "text-v3-bidi", "text-v3-report"]},
         "android": {"status": "unknown", "evidence": ["gap-android"]},
         "harmonyos": {"status": "unknown", "evidence": ["gap-harmonyos"]},
-        "linux": {"status": "partial", "evidence": ["shaping-paragraph", "shaping-rtl", "shaping-wrap", "text-conformance-bidi", "text-conformance-combining", "text-conformance-linebreak", "text-conformance-fallback", "text-grapheme-unit", "text-bidi-unit", "text-v2-bidi", "text-v2-bracket", "text-v2-caret", "text-v2-report"]}
+        "linux": {"status": "partial", "evidence": ["shaping-paragraph", "shaping-rtl", "shaping-wrap", "text-conformance-bidi", "text-conformance-combining", "text-conformance-linebreak", "text-conformance-fallback", "text-grapheme-unit", "text-bidi-unit", "text-v2-bidi", "text-v2-bracket", "text-v2-caret", "text-v2-report", "text-v3-bidi", "text-v3-report"]}
       }
     },
     {
       "id": "EmojiText",
       "cells": {
-        "macos": {"status": "partial", "evidence": ["emoji-measure", "emoji-diagnostic", "text-conformance-emoji", "text-v2-color-model", "text-v2-color-pixels", "text-v2-report"]},
+        "macos": {"status": "partial", "evidence": ["emoji-measure", "emoji-diagnostic", "text-conformance-emoji", "text-v2-color-model", "text-v2-color-pixels", "text-v2-report", "text-v3-color", "text-v3-report"]},
         "ios": {"status": "unknown", "evidence": ["gap-ios"]},
-        "windows": {"status": "partial", "evidence": ["emoji-measure", "emoji-diagnostic", "text-conformance-emoji", "text-v2-color-model", "text-v2-color-pixels", "text-v2-report"]},
+        "windows": {"status": "partial", "evidence": ["emoji-measure", "emoji-diagnostic", "text-conformance-emoji", "text-v2-color-model", "text-v2-color-pixels", "text-v2-report", "text-v3-color", "text-v3-report"]},
         "android": {"status": "unknown", "evidence": ["gap-android"]},
         "harmonyos": {"status": "unknown", "evidence": ["gap-harmonyos"]},
-        "linux": {"status": "partial", "evidence": ["emoji-measure", "emoji-diagnostic", "text-conformance-emoji", "text-v2-color-model", "text-v2-color-pixels", "text-v2-report"]}
+        "linux": {"status": "partial", "evidence": ["emoji-measure", "emoji-diagnostic", "text-conformance-emoji", "text-v2-color-model", "text-v2-color-pixels", "text-v2-report", "text-v3-color", "text-v3-report"]}
       }
     },
     {
@@ -923,6 +938,15 @@
         "purpose": "Run deterministic shared bidi-plan, grapheme-cluster mapping, ASCII bracket mirroring, caret mapping, COLR/CPAL layer-mask, fallback, diagnostic, and pixel-determinism cases and emit byte-stable JSON and Markdown reports",
         "platforms": ["linux", "macos", "windows"],
         "command": ["moon", "run", "tests/text_v2", "--target", "native", "--", "--out", "artifacts/text-v2"],
+        "default": true,
+        "timeoutMs": 300000,
+        "covers": ["Text", "TextShaping", "EmojiText"]
+      },
+      {
+        "id": "sun-text-v3",
+        "purpose": "Run deterministic bounded UBA level/isolate, level reorder, canonical bracket mirroring, and bounded COLR v1 gradient/transform/fallback cases and emit byte-stable JSON and Markdown reports",
+        "platforms": ["linux", "macos", "windows"],
+        "command": ["moon", "run", "tests/text_v3", "--target", "native", "--", "--out", "artifacts/text-v3"],
         "default": true,
         "timeoutMs": 300000,
         "covers": ["Text", "TextShaping", "EmojiText"]

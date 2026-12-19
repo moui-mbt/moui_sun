@@ -534,11 +534,12 @@
         "textShaping": {
           "status": "partial",
           "observedAt": "2026-12-19",
-          "note": "The capability catalog deliberately marks TextShaping partial; tests/text_conformance covers CJK, emoji clusters, combining marks, line breaks, and fallback, while tests/text_v2 covers the shared bidi plan, grapheme-cluster mapping, paired ASCII bracket mirroring, caret mapping, renderer visual-order consumption, and COLR v0/CPAL color masks. Full UBA embedding levels, full mirroring tables, full shaping, and COLR v1 remain unproved.",
+          "note": "The capability catalog deliberately marks TextShaping partial; tests/text_conformance covers CJK, emoji clusters, combining marks, line breaks, and fallback, tests/text_v2 covers the shared bidi plan, grapheme-cluster mapping, caret mapping, renderer visual-order consumption, and COLR v0/CPAL color masks, and tests/text_v3 covers a bounded UAX #9 embedding/override/isolate level subset with level-based reordering, canonical Unicode bracket/mirroring tables, and bounded COLR v1 gradients/transforms with malformed fallback. Full UBA property tables and BD16 canonical-equivalent resolution, full shaping, variation paints/compositing, and the full color-emoji contract remain unproved.",
           "evidence": [
             "sun-text-catalog",
             "sun-text-conformance",
-            "sun-text-v2"
+            "sun-text-v2",
+            "sun-text-v3"
           ]
         },
         "accessibility": {
@@ -972,6 +973,14 @@
       "test": "bidi.rtl_base.multiple_runs, bidi.brackets.display_mirroring, color.model.colr_v0_cpal_v1, renderer.color.pixels_alpha, renderer.pixels.byte_stable",
       "observedAt": "2026-12-19",
       "supports": "Executable evidence for shared bidi plans, grapheme-cluster mapping, paired ASCII bracket mirroring, renderer visual order and caret mapping, COLR v0/CPAL masks and alpha compositing, malformed/absent fallback, diagnostics, and byte-stable pixels."
+    },
+    "sun-text-v3": {
+      "sourceKind": "local",
+      "path": "tests/text_v3/cases.mbt",
+      "command": "moon run tests/text_v3 --target native -- --out artifacts/text-v3",
+      "test": "uba.isolate.nested, uba.reorder.level_sample, bidi.brackets.nested_canonical, color.v1.linear_gradient, color.v1.malformed_fallback",
+      "observedAt": "2026-12-19",
+      "supports": "Executable evidence for bounded UAX #9 embedding/override/isolate levels, level-based reordering, canonical Unicode paired-bracket and glyph mirroring, renderer caret consumption, and bounded COLR v1 PaintSolid/Linear/Radial/Sweep/Transform/layer/glyph paint consumption with malformed monochrome fallback."
     },
     "sun-ime-smoke": {
       "sourceKind": "local",

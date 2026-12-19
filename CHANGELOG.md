@@ -25,6 +25,11 @@ released.
   mapping, paired ASCII bracket mirroring, renderer visual order and caret
   mapping, lazy COLR v0/CPAL v0-v1 layer masks, alpha compositing,
   malformed/absent fallback, diagnostics, and byte-stable pixels.
+- A deterministic text-v3 suite covering bounded UAX #9 embedding, override,
+  and isolate levels, level-based reordering, canonical Unicode paired-bracket
+  and glyph mirroring, renderer caret consumption, and bounded COLR v1 solids,
+  gradients, layer lists, glyph clips, transforms, foreground paint, alpha,
+  malformed fallback, and byte-stable JSON/Markdown reports.
 - A nine-scene CPU benchmark, bounded smoke report, and source-backed
   competitive evidence matrix.
 - A wasm-gc CPU/browser route with a canvas2d host surface, a native-checksum
@@ -80,6 +85,14 @@ released.
 - Text layout and drawing consume the shared `BidiPlan` for visual order and
   caret mapping, and color glyphs composite COLR v0 layers with CPAL alpha
   while malformed or absent tables fall back to the monochrome coverage mask.
+- Text layout now computes bounded per-character embedding/override/isolate
+  levels and resolved directions, reorders by level, and applies canonical
+  Unicode paired-bracket and glyph mirroring; the renderer consumes the same
+  levels for visual order, drawing, and caret boundary mapping.
+- Color text consumes bounded COLR v1 PaintSolid, linear/radial/sweep gradient,
+  PaintColrLayers, PaintGlyph, and PaintTransform graphs with transforms,
+  clips, CPAL alpha, and foreground paint, falling back to monochrome when a
+  paint graph is malformed or unsupported.
 - CJK fallback and cache invariants were added so committed IME text does not
   silently fall back to placeholder glyphs.
 - Image decoding, retry, async lifecycle, and cached-layer behavior gained
@@ -90,6 +103,10 @@ released.
 - Production modules and their runtime closure remain Skia-free. Skia is
   confined to the optional, non-default performance benchmark and future
   owner-managed reference tooling.
+- `tests/text_v3` emits `artifacts/text-v3/report.json` and `summary.md` for 23
+  deterministic bidi and bounded COLR v1 cases; Linux CI runs it twice and
+  byte-compares both reports while preserving the existing text and golden
+  gates.
 - CI and local Vulkan output distinguish `SKIP:` from success; a missing
   loader or device never becomes a pass.
 - Linux CI run `50496837523` observed headless Google Chrome `158.0.8127.88`

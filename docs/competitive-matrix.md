@@ -72,7 +72,7 @@ state the missing evidence rather than borrowing another platform's proof.
 | Mobile targets | **verified** [mygo-mobile] | **verified** [nsgo-platforms] | **partial** [cpui-platforms] | **partial** [gpui-platforms] | **partial** [sun-mobile-gap] |
 | Web/WASM | **verified** [mygo-web] | **verified** [nsgo-platforms] | **partial** [cpui-browser] | **verified** [gpui-platforms] | **partial** [sun-browser-smoke], [sun-web-scope] |
 | Custom renderer/GPU backend policy | **verified** [mygo-renderer] | **partial** [nsgo-gpu], [nsgo-native-layers] | **verified** [cpui-renderer], [cpui-design] | **verified** [gpui-platforms] | **verified** [sun-backend] |
-| Text shaping | **verified** [mygo-text] | **verified** [nsgo-text] | **verified** [cpui-text] | **verified** [gpui-text] | **partial** [sun-text-catalog], [sun-text-conformance], [sun-text-v2] |
+| Text shaping | **verified** [mygo-text] | **verified** [nsgo-text] | **verified** [cpui-text] | **verified** [gpui-text] | **partial** [sun-text-catalog], [sun-text-conformance], [sun-text-v2], [sun-text-v3] |
 | Accessibility | **verified** [mygo-a11y] | **partial** [nsgo-a11y], [nsgo-a11y-yaml] | **verified** [cpui-a11y], [cpui-design] | **verified** [gpui-a11y], [gpui-a11y-example] | **partial** [sun-a11y-core], [sun-a11y-proof] |
 | Input/IME | **verified** [mygo-ime] | **verified** [nsgo-ime] | **verified** [cpui-ime] | **verified** [gpui-input] | **partial** [sun-ime-smoke] |
 | Image loading | **verified** [mygo-images] | **verified** [nsgo-images] | **verified** [cpui-images] | **verified** [gpui-images], [gpui-image-example] | **verified** [sun-images] |
@@ -130,13 +130,16 @@ state the missing evidence rather than borrowing another platform's proof.
   HarmonyOS ArkUI remain future routes.
 - **Sun IME is partial:** only a checked-in macOS native-IME smoke is present.
 - **Sun text shaping is partial:** the provider catalog marks `TextShaping`
-  partial even though the repository has two deterministic text suites.
+  partial even though the repository has three deterministic text suites.
   `tests/text_conformance` covers CJK, emoji clusters, combining marks, line
   breaks, and fallback; `tests/text_v2` covers the shared bidi plan,
-  grapheme-cluster mapping, paired ASCII bracket mirroring, caret mapping,
-  renderer visual-order consumption, and COLR v0/CPAL mask and alpha behavior.
-  Full UBA embedding levels, full Unicode mirroring tables, full shaping, and
-  COLR v1 remain unproved.
+  grapheme-cluster mapping, caret mapping, renderer visual-order consumption,
+  and COLR v0/CPAL mask and alpha behavior; `tests/text_v3` covers a bounded
+  UAX #9 embedding/override/isolate level subset, level-based reordering,
+  canonical Unicode paired-bracket and glyph mirroring, and bounded COLR v1
+  solids, gradients, layer lists, glyph clips, transforms, and malformed
+  fallback. Full UCD/BN/BD16 UBA resolution, full shaping, variation paints,
+  compositing/clip lists, and the full color-emoji contract remain unproved.
 - **Accessibility `verified` scope:** where used, it means first-party
   documentation or source establishes an accessibility integration. It is not a
   blanket claim of independent screen-reader certification. MyGo's official
@@ -155,7 +158,7 @@ and release boundary.
 | Mobile routes | `tests/parity/matrix.json` marks the iOS CPU/CALayer route supported after the CI-observed simulator proof; HarmonyOS is a source-only partial CPU/ArkUI route; Android is a partial CPU/JNI route whose APK build was CI-observed but whose managed-emulator proof explicitly skipped before boot on KVM permissions; mobile capability cells remain unknown | `partial` |
 | Web/WASM | `tests/wasm_smoke/run.mjs` proves the Node fake-canvas path; `scripts/run-wasm-browser-smoke.mjs` and Linux CI run `50496837523` prove headless Google Chrome `158.0.8127.88` real DOM Canvas2D presentation/readback with checksum `2412021406753178770`; boundary `real-browser-canvas2d-dom-not-webgpu`; WebGPU/physical-browser/mobile hosts remain gaps and the six-target parity contract excludes Web/WASM | `partial` |
 | Renderer/backend policy | `moui_sun_renderer/backend/selector.mbt` and `selector_test.mbt`; `docs/compatibility.md` | `verified` |
-| Text shaping | `checks/capabilities.json` marks `TextShaping` partial; `tests/text_conformance` covers CJK, emoji clusters, combining marks, line breaks, and fallback, and `tests/text_v2` covers shared bidi plans, bracket mirroring, caret mapping, COLR/CPAL masks, and malformed fallback | `partial` |
+| Text shaping | `checks/capabilities.json` marks `TextShaping` partial; `tests/text_conformance` covers CJK, emoji clusters, combining marks, line breaks, and fallback, `tests/text_v2` covers shared bidi plans, bracket mirroring, caret mapping, COLR/CPAL masks, and malformed fallback, and `tests/text_v3` covers bounded UBA levels/isolates, level reordering, canonical mirroring, and bounded COLR v1 gradients/transforms/fallback | `partial` |
 | Accessibility | `moui_sun/accessibility` provides the portable core plus checked-in macOS NSAccessibility, Windows UIA, and Linux AT-SPI2 adapter packages over a shared deterministic host engine; build/link scripts, `tests/accessibility_hosts`, and `tests/accessibility_hosts_proof` exercise the routes and seams deterministically. Linux compile/link and 183/183 engine checks were observed locally; macOS/Windows compile/link steps use explicit SKIP when SDK/runtime is unavailable. No inspector or screen-reader observation, and mobile bridges remain future work. | `partial` |
 | Input/IME | `tests/macos_sun_ime_smoke/main.mbt` uses `native_ime_runtime_smoke=true`; macOS-only | `partial` |
 | Image loading | `moui_sun_renderer/renderer_image_codec_test.mbt` and `renderer_image_retry_test.mbt` | `verified` |
@@ -170,6 +173,7 @@ moon test moui_sun_renderer --target native
 moon test tests/golden --target native
 moon run tests/text_conformance --target native -- --out artifacts/text-conformance
 moon run tests/text_v2 --target native -- --out artifacts/text-v2
+moon run tests/text_v3 --target native -- --out artifacts/text-v3
 moon test moui_sun/accessibility --target native
 moon test tests/accessibility --target native
 moon run tests/accessibility_proof --target native -- --out artifacts/accessibility
@@ -242,11 +246,13 @@ first.
    draw commands, colors, fonts, images, 512x512 physical surface, scale factor
    1.0, warmup count, sample count, and iterations per sample.
 2. **Text correctness.** Use the case families in
-   `tests/text_conformance/cases.mbt` and `tests/text_v2/cases.mbt`: CJK
-   clusters and fallback, combining marks, emoji ZWJ sequences, shared bidi
-   plans and bracket mirroring, line breaking, font fallback, and COLR/CPAL
-   layer masks. Compare cluster boundaries, caret positions, selection ranges,
-   glyph runs, and rendered output.
+   `tests/text_conformance/cases.mbt`, `tests/text_v2/cases.mbt`, and
+   `tests/text_v3/cases.mbt`: CJK clusters and fallback, combining marks, emoji
+   ZWJ sequences, shared bidi plans, bounded UBA embedding/override/isolate
+   levels, level-based reordering, canonical bracket mirroring, line breaking,
+   font fallback, COLR/CPAL layer masks, and bounded COLR v1 gradient/transform
+   paint. Compare cluster boundaries, caret positions, selection ranges, glyph
+   runs, and rendered output.
 3. **Input and IME.** Run the same text field, multiline field, and custom
    canvas editor through platform input methods on macOS, Windows, and Linux.
    Check preedit ranges, composition underlines, candidate placement, commit,
@@ -374,6 +380,7 @@ command, and a test or case name.
 - `sun-text-catalog` — `local` — `tools/capabilities/capabilities_test.mbt`; `moon test tools/capabilities --target native`; test `sun capability catalog is complete and uses the owned labels`
 - `sun-text-conformance` — `local` — `tests/text_conformance/cases.mbt`; `moon run tests/text_conformance --target native -- --out artifacts/text-conformance`; cases `cjk.clusters.mixed_scripts`, `bidi.visual.latin_hebrew`, `emoji.zwj.cluster`
 - `sun-text-v2` — `local` — `tests/text_v2/cases.mbt`; `moon run tests/text_v2 --target native -- --out artifacts/text-v2`; cases `bidi.rtl_base.multiple_runs`, `bidi.brackets.display_mirroring`, `color.model.colr_v0_cpal_v1`, `renderer.color.pixels_alpha`, `renderer.pixels.byte_stable`
+- `sun-text-v3` — `local` — `tests/text_v3/cases.mbt`; `moon run tests/text_v3 --target native -- --out artifacts/text-v3`; cases `uba.isolate.nested`, `uba.reorder.level_sample`, `bidi.brackets.nested_canonical`, `color.v1.linear_gradient`, `color.v1.malformed_fallback`
 - `sun-ime-smoke` — `local` — `tests/macos_sun_ime_smoke/main.mbt`; `moon run tests/macos_sun_ime_smoke --target native`; smoke `native_ime_runtime_smoke=true`
 - `sun-images` — `local` — `moui_sun_renderer/renderer_image_codec_test.mbt`; `moon test moui_sun_renderer --target native`; test `sun renderer decodes jpeg data uri and local files`
 - `sun-layers` — `local` — `moui_sun_renderer/renderer_test.mbt`; `moon test moui_sun_renderer --target native`; test `sun renderer nested layers with opacity compositing`
@@ -400,10 +407,11 @@ command, and a test or case name.
   interaction has been observed, announcement/focus behavior is limited to
   compiled/tested routes, and iOS UIKit, Android accessibility, and HarmonyOS
   ArkUI bridges remain future work.
-- MoUI/Sun text shaping is `partial`: both text suites cover the exercised CPU
-  cluster, caret, fallback, wrapping, bidi-plan, bracket-mirroring, and COLR
-  v0/CPAL paths, but full UBA embedding levels, full Unicode mirroring tables,
-  full shaping, and COLR v1 remain unproved.
+- MoUI/Sun text shaping is `partial`: all three text suites cover the exercised
+  CPU cluster, caret, fallback, wrapping, bounded UBA levels/mirroring, and COLR
+  v0/CPAL plus bounded COLR v1 paint paths. Full UCD/BN/BD16 UBA resolution,
+  full shaping, variable/composite/clip-list COLR paints, and the full
+  color-emoji contract remain unproved.
 - MoUI/Sun Web/WASM is `partial`: real-browser evidence covers only headless
   Linux Chrome DOM Canvas2D `putImageData`/`getImageData` for the shared 96x64
   smoke scene. WebGPU `GPUQueue.writeBuffer` is not implemented, physical/
