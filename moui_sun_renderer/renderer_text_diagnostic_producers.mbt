@@ -22,7 +22,13 @@ pub fn SunRasterRenderer::text_maturity_diagnostic(
   let selection_rects_ready = metadata.selection_rects_available &&
     selection_rects.length() > 0
   let hit_test_ready = metadata.hit_test_available && hit.is_inside
-  let color_emoji_ready = false
+  let mut color_emoji_ready = false
+  for key in self.text_system.get_font_keys() {
+    match self.text_system.get_font_face(key) {
+      Ok(face) => if face.has_valid_color_glyph() { color_emoji_ready = true }
+      Err(_) => ()
+    }
+  }
   let unicode_17_grapheme_boundary_ready = true
   let ready_count = sun_text_ready_count([
     registered_font_count > 0,
@@ -85,7 +91,6 @@ pub fn SunRasterRenderer::emoji_font_fallback_diagnostic(
   let missing_glyph_recovery_ready = emoji_hint &&
     registered_font_fallback_ready &&
     covered_char_count == plan.get_char_count()
-  let glyph_format = "coverage-mask"
   let font_source = "sun-registered-font-chain"
   let shaper = "font-fallback-plan"
   let fallback_character = @render_common.representative_fallback_codepoint(
@@ -96,6 +101,19 @@ pub fn SunRasterRenderer::emoji_font_fallback_diagnostic(
     faces, fallback_character,
   )
   let resolved_font_name = sun_resolved_face_label(resolved_fallback_face_index)
+  let resolved_face_has_color_glyph = resolved_fallback_face_index >= 0 &&
+    resolved_fallback_face_index < faces.length() &&
+    faces[resolved_fallback_face_index].has_glyph_for_char(fallback_character) &&
+    faces[resolved_fallback_face_index].has_color_glyph(
+      faces[resolved_fallback_face_index].char_to_glyph(fallback_character),
+    )
+  let deterministic_color_emoji_ready = missing_char_count == 0 &&
+    resolved_face_has_color_glyph
+  let glyph_format = if deterministic_color_emoji_ready {
+    "colr-cpal-color-mask"
+  } else {
+    "coverage-mask"
+  }
   let fallback_language_tags = sun_font_fallback_language_tags(text)
   let fallback_script_tag = sun_fallback_script_tag(fallback_language_tags)
   let fallback_request_language_count = fallback_language_tags.length()
@@ -128,7 +146,7 @@ pub fn SunRasterRenderer::emoji_font_fallback_diagnostic(
     emoji_hint,
     registered_font_fallback_ready,
     missing_glyph_recovery_ready,
-    deterministic_color_emoji_ready: false,
+    deterministic_color_emoji_ready,
     glyph_format,
     glyph_key: sun_emoji_glyph_key(
       font_source,

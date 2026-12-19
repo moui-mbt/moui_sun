@@ -1,6 +1,8 @@
 ///|
 priv struct SunTextLine {
   text : String
+  visual_text : String
+  bidi_plan : @sun_text.BidiPlan
   width : Double
   start_scalar : Int32
   scalar_count : Int32
@@ -91,8 +93,11 @@ fn sun_text_line_plan_push(
   start_scalar : Int32,
   scalar_count : Int32,
 ) -> Unit {
+  let bidi_plan = @sun_text.plan_bidi_runs(text)
   lines.push({
     text,
+    visual_text: @sun_text.bidi_visual_text(text, bidi_plan),
+    bidi_plan,
     width: sun_measure_fallback_line_width(faces, text, config),
     start_scalar,
     scalar_count,
@@ -226,7 +231,11 @@ fn SunRasterRenderer::paragraph_layout_result(
   let mut first_baseline = 0.0
   for line_index in 0..<plan.lines.length() {
     let line = plan.lines[line_index]
-    let measured = self.measure_single_line_text(faces, line.text, config)
+    let measured = self.measure_single_line_text(
+      faces,
+      line.visual_text,
+      config,
+    )
     let baseline = y + plan.baseline
     if line_index == 0 {
       first_baseline = baseline
@@ -245,9 +254,16 @@ fn SunRasterRenderer::paragraph_layout_result(
     let line_carets = measured.caret_positions
     for line_offset in 0..<(line.scalar_count + 1) {
       let global = line.start_scalar + line_offset
-      if global < caret_rects.length() && line_offset < line_carets.length() {
+      let visual_offset = sun_text_visual_boundary_for_source(
+        line.bidi_plan,
+        line.text,
+        line_offset,
+      )
+      if global < caret_rects.length() &&
+        visual_offset >= 0 &&
+        visual_offset < line_carets.length() {
         caret_rects[global] = @core.Rect::new(
-          x=line_carets[line_offset],
+          x=line_carets[visual_offset],
           y~,
           width=1.0,
           height=plan.line_height,
@@ -287,11 +303,14 @@ fn SunRasterRenderer::paragraph_layout_result(
 fn sun_text_visual_order_metadata(
   text : String,
 ) -> @core.TextParagraphVisualOrderMetadata {
-  let logical_clusters = sun_text_grapheme_clusters(text)
-  let visual_clusters = sun_text_bidi_visual_clusters(logical_clusters)
+  // The renderer consumes the same `BidiPlan` that text layout and draw use;
+  // there is no renderer-local direction classifier or visual-order helper.
+  let plan = @sun_text.plan_bidi_runs(text)
+  let logical_clusters = sun_text_plan_logical_cluster_text(text, plan)
+  let visual_clusters = sun_text_plan_visual_cluster_text(text, plan)
   {
     logical_text: sun_text_join_clusters(logical_clusters),
-    visual_text: sun_text_join_clusters(visual_clusters),
+    visual_text: @sun_text.bidi_visual_text(text, plan),
     logical_cluster_count: logical_clusters.length(),
     visual_cluster_count: visual_clusters.length(),
     segment_count: sun_text_segment_count(visual_clusters),
@@ -304,58 +323,195 @@ fn sun_text_visual_order_metadata(
 }
 
 ///|
-fn sun_text_grapheme_clusters(text : String) -> Array[String] {
-  let chars = text.to_array()
-  let boundaries = @core.TextGraphemeBoundaries::new(text~).boundaries()
+fn sun_text_plan_logical_cluster_text(
+  text : String,
+  plan : @sun_text.BidiPlan,
+) -> Array[String] {
   let clusters : Array[String] = []
-  if boundaries.length() < 2 {
-    return clusters
-  }
-  for boundary_index in 0..<(boundaries.length() - 1) {
-    let start = boundaries[boundary_index]
-    let end = boundaries[boundary_index + 1]
-    if end > start {
-      clusters.push(String::from_array(chars[start:end]))
-    }
+  for cluster in plan.get_logical_clusters() {
+    clusters.push(
+      sun_text_source_cluster_text(
+        text,
+        cluster.get_source_start(),
+        cluster.get_source_end(),
+      ),
+    )
   }
   clusters
 }
 
 ///|
-fn sun_text_bidi_visual_clusters(clusters : Array[String]) -> Array[String] {
+fn sun_text_plan_visual_cluster_text(
+  text : String,
+  plan : @sun_text.BidiPlan,
+) -> Array[String] {
   let visual : Array[String] = []
-  let mut index = 0
-  while index < clusters.length() {
-    let rtl = sun_text_cluster_is_rtl(clusters[index])
-    let start = index
-    index = index + 1
-    while index < clusters.length() &&
-          sun_text_cluster_is_rtl(clusters[index]) == rtl {
-      index = index + 1
-    }
-    if rtl {
-      let mut cursor = index
-      while cursor > start {
-        cursor = cursor - 1
-        visual.push(clusters[cursor])
-      }
-    } else {
-      for cursor in start..<index {
-        visual.push(clusters[cursor])
-      }
-    }
+  for cluster in plan.get_visual_clusters() {
+    visual.push(
+      sun_text_source_cluster_text(
+        text,
+        cluster.get_source_start(),
+        cluster.get_source_end(),
+      ),
+    )
   }
   visual
 }
 
 ///|
-fn sun_text_cluster_is_rtl(cluster : String) -> Bool {
-  let representative = @render_common.representative_fallback_codepoint(
-    cluster,
-    skip_joiners=true,
-  )
-  sun_codepoint_is_hebrew_script(representative) ||
-  sun_codepoint_is_arabic_script(representative)
+fn sun_text_source_cluster_text(
+  text : String,
+  start : Int32,
+  end : Int32,
+) -> String {
+  let length = text.length()
+  let safe_start = start.max(0).min(length)
+  let safe_end = end.max(safe_start).min(length)
+  let builder = StringBuilder(capacity=safe_end - safe_start)
+  let mut cursor = safe_start
+  while cursor < safe_end {
+    match text.get_char(cursor) {
+      Some(ch) => {
+        builder.write_char(ch)
+        cursor = sun_text_next_scalar_index(text, cursor)
+      }
+      None => cursor = cursor + 1
+    }
+  }
+  builder.to_string()
+}
+
+///|
+/// Map a logical source boundary to the corresponding boundary in visual text.
+///
+/// The target visual run is the run containing the logical character before
+/// the boundary, and every earlier visual run contributes its full scalar
+/// length. Inside that run, an LTR run contributes clusters whose source end
+/// is at or before the boundary, while an RTL run contributes clusters whose
+/// source start is at or after the boundary. This keeps embedded opposite-
+/// direction runs (Latin/digits inside RTL, RTL inside LTR) aligned with their
+/// own visual cluster direction and never splits a grapheme cluster.
+fn sun_text_visual_boundary_for_source(
+  plan : @sun_text.BidiPlan,
+  text : String,
+  source_boundary : Int32,
+) -> Int32 {
+  let code_unit_boundary = sun_text_scalar_to_code_unit(text, source_boundary)
+  let visual_clusters = plan.get_visual_clusters()
+  guard visual_clusters.length() > 0 else { return 0 }
+  let preceding = code_unit_boundary - 1
+  let mut target_cluster : @sun_text.BidiVisualCluster? = None
+  if preceding >= 0 {
+    for cluster in visual_clusters {
+      if preceding >= cluster.get_source_start() &&
+        preceding < cluster.get_source_end() {
+        target_cluster = Some(cluster)
+        break
+      }
+    }
+  } else {
+    for cluster in visual_clusters {
+      if cluster.get_source_start() == 0 {
+        target_cluster = Some(cluster)
+        break
+      }
+    }
+  }
+  let target = match target_cluster {
+    Some(cluster) => cluster
+    None => return 0
+  }
+  let target_source_run_index = target.get_run_index()
+  let visual_runs = plan.get_visual_runs()
+  let mut target_visual_index = -1
+  for visual_run in visual_runs {
+    if target.get_source_start() >= visual_run.get_start_index() &&
+      target.get_source_end() <= visual_run.get_end_index() {
+      target_visual_index = visual_run.get_visual_index()
+      break
+    }
+  }
+  guard target_visual_index >= 0 else { return 0 }
+  let mut offset = 0
+  for visual_run in visual_runs {
+    if visual_run.get_visual_index() < target_visual_index {
+      offset += sun_text_scalar_count_between(
+        text,
+        visual_run.get_start_index(),
+        visual_run.get_end_index(),
+      )
+    }
+  }
+  for cluster in visual_clusters {
+    if cluster.get_run_index() == target_source_run_index {
+      let length = sun_text_scalar_count_between(
+        text,
+        cluster.get_source_start(),
+        cluster.get_source_end(),
+      )
+      if cluster.get_direction() == @sun_text.TextDirection::left_to_right() {
+        if cluster.get_source_end() <= code_unit_boundary {
+          offset += length
+        }
+      } else if cluster.get_source_start() >= code_unit_boundary {
+        offset = offset + length
+      }
+    }
+  }
+  offset
+}
+
+///|
+fn sun_text_scalar_to_code_unit(text : String, scalar_index : Int32) -> Int32 {
+  let target = scalar_index.max(0)
+  let mut scalar = 0
+  let mut cursor = 0
+  while cursor < text.length() {
+    if scalar >= target {
+      return cursor
+    }
+    match text.get_char(cursor) {
+      Some(_) => {
+        cursor = sun_text_next_scalar_index(text, cursor)
+        scalar = scalar + 1
+      }
+      None => cursor = cursor + 1
+    }
+  }
+  text.length()
+}
+
+///|
+fn sun_text_scalar_count_between(
+  text : String,
+  start : Int32,
+  end : Int32,
+) -> Int32 {
+  let mut count = 0
+  let mut cursor = start.max(0)
+  let stop = end.min(text.length())
+  while cursor < stop {
+    match text.get_char(cursor) {
+      Some(_) => {
+        cursor = sun_text_next_scalar_index(text, cursor)
+        count = count + 1
+      }
+      None => cursor = cursor + 1
+    }
+  }
+  count
+}
+
+///|
+fn sun_text_next_scalar_index(text : String, index : Int32) -> Int32 {
+  let mut cursor = (index + 1).max(0)
+  while cursor < text.length() {
+    match text.get_char(cursor) {
+      Some(_) => return cursor
+      None => cursor = cursor + 1
+    }
+  }
+  text.length()
 }
 
 ///|

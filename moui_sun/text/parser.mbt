@@ -118,6 +118,14 @@ fn parse_font_checked(
     Err(error) => return Err(error)
     Ok(kern) => kern
   }
+  let colr = match tables.get("COLR") {
+    Some(table) => Some(table)
+    None => None
+  }
+  let cpal = match tables.get("CPAL") {
+    Some(table) => Some(table)
+    None => None
+  }
   Ok({
     head,
     hhea,
@@ -130,6 +138,9 @@ fn parse_font_checked(
     glyph_memo: FixedArray::make(glyph_count, None),
     glyph_count,
     kern,
+    colr,
+    cpal,
+    color_cache: FixedArray::make(1, ColorGlyphCache::new()),
   })
 }
 

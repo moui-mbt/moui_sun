@@ -84,6 +84,9 @@ fn Font::from_predecoded(
     glyph_memo: FixedArray::make(0, None),
     glyph_count,
     kern,
+    colr: None,
+    cpal: None,
+    color_cache: FixedArray::make(1, ColorGlyphCache::new()),
   }
 }
 

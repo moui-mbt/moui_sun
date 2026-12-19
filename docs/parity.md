@@ -19,10 +19,16 @@ not change the existing release or visual gate.
   an invented percentage.
 - The `tests/parity/lib/` modules contain the matrix parser, report aggregator,
   runner, and baseline helpers exercised by the Node unit tests.
-- `tests/text_conformance` is the executable text evidence suite. It covers
-  CJK, emoji clusters, bidi runs, combining marks, line breaking, and font
-  fallback with generated in-memory faces, and writes a byte-stable JSON report.
-  See `docs/text-conformance.md` for the command, schema, fixture policy, and
+- `tests/text_conformance` and `tests/text_v2` are the two executable text
+  evidence suites. `tests/text_conformance` covers CJK, emoji clusters, bidi
+  runs, combining marks, line breaking, and font fallback with generated
+  in-memory faces. `tests/text_v2` covers the shared bidi plan and
+  grapheme-cluster mapping, paired ASCII bracket mirroring, renderer visual
+  order and caret mapping, lazy COLR v0 + CPAL v0/v1 layer masks and alpha
+  compositing, malformed/absent monochrome fallback, color diagnostics, and
+  pixel determinism. Each suite writes byte-stable JSON and Markdown reports;
+  Linux CI runs both suites twice and byte-compares the reports. See
+  `docs/text-conformance.md` for the commands, schemas, fixture policy, and
   remaining gaps.
 
 The checked-in capability list is the provider catalog at
@@ -228,7 +234,9 @@ Every cell must have one of these statuses:
   the capability on that platform route.
 - `partial`: the capability is implemented and tested only for part of its
   contract, matching the provider catalog status. `TextShaping` and `EmojiText`
-  are deliberately partial.
+  are deliberately partial: the two text suites prove the exercised cluster,
+  caret, bidi, fallback, wrapping, bracket-mirroring, and COLR v0/CPAL paths,
+  not the full shaping or color-emoji contract.
 - `missing`: the capability is not implemented on that platform route.
 - `not-applicable`: the capability does not apply to that platform route.
 - `unknown`: there is no platform-specific evidence either way. This is never
@@ -458,3 +466,7 @@ package host tests, compiles/links `sun_gles.c` for both ABIs against system
 host-simulated GLES smoke with `offscreen-gles-android-host-sim`. The iOS, macOS,
 and HarmonyOS jobs keep their existing routes and are not changed by the GLES
 backend.
+The Linux job runs both `tests/text_conformance` and `tests/text_v2` twice and
+requires each suite's `report.json` and `summary.md` to be byte-identical across
+the two runs; both artifact directories are uploaded with the Linux behavior
+evidence.

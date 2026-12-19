@@ -163,6 +163,10 @@ struct Font {
   glyph_memo : FixedArray[GlyphData?]
   glyph_count : Int32
   kern : Array[KernPair] // kerning pairs
+  colr : TableRecord?
+  cpal : TableRecord?
+  /// Shared so face copies observe one lazy color-table parse.
+  color_cache : FixedArray[ColorGlyphCache]
 }
 
 ///|

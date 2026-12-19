@@ -1511,6 +1511,53 @@ pub fn render_text_mask_face_tight(
 }
 
 ///|
+/// Render one glyph into a tight coverage mask placed at absolute device
+/// coordinates.
+///
+/// Color-glyph painting needs to mix per-glyph masks with COLR layers, where
+/// each layer owns its own palette paint. This helper mirrors the box and
+/// rasterization math of `render_text_mask_face_tight` for a single glyph so a
+/// non-color glyph beside a color glyph keeps the ordinary monochrome path.
+pub fn render_glyph_mask_face_at(
+  face : FontFace,
+  glyph_id : Int32,
+  origin_x : Double,
+  baseline_y : Double,
+  config : LayoutConfig,
+) -> CoverageMask {
+  let empty = CoverageMask::new_at(0, 0, FixedArray::make(0, b"\x00"[0]), 0, 0)
+  let scale = config.font_size / face.get_units_per_em().to_double()
+  match face.get_font().get_glyph(glyph_id) {
+    Simple(simple_glyph) =>
+      if simple_glyph.contours.length() is 0 {
+        empty
+      } else {
+        let min_x = origin_x + simple_glyph.xmin.to_double() * scale
+        let max_x = origin_x + simple_glyph.xmax.to_double() * scale
+        let min_y = baseline_y - simple_glyph.ymax.to_double() * scale
+        let max_y = baseline_y - simple_glyph.ymin.to_double() * scale
+        let left = floor_to_int(min_x) - 1
+        let top = floor_to_int(min_y) - 1
+        let width = ceil_to_int(max_x) + 1 - left
+        let height = ceil_to_int(max_y) + 1 - top
+        if width <= 0 || height <= 0 || width > 16384 || height > 4096 {
+          empty
+        } else {
+          let rasterizer = Rasterizer::new(width, height)
+          rasterizer.rasterize_glyph(
+            simple_glyph,
+            origin_x - left.to_double(),
+            baseline_y - top.to_double(),
+            scale,
+          )
+          rasterizer.to_mask_at(left, top)
+        }
+      }
+    _ => empty
+  }
+}
+
+///|
 fn flatten_contour(
   contour : GlyphContour,
   x : Double,
