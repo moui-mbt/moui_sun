@@ -156,8 +156,10 @@ decodes and hashes the canonical RGBA bytes. The runner writes
 `artifacts/wasm-browser-smoke/report.json`, `summary.md`, and
 `browser-smoke.log`, validates the report with
 `tools/validate-wasm-browser-report.mjs`, and exits nonzero on mismatch or
-failure. Only when no system browser binary exists does it emit
-`status: "skipped"` with a concrete `skipReason` and exit 0.
+failure. Chrome shutdown terminates the process tree, and profile removal
+retries transient `ENOTEMPTY`/`EBUSY` races before exiting. Only when no
+system browser binary exists does it emit `status: "skipped"` with a concrete
+`skipReason` and exit 0.
 
 The Linux Sun lab job runs this as a bounded step and uploads
 `moui-sun-wasm-browser-evidence`. CI run `50496837523` (job `155811295223`)
@@ -177,6 +179,7 @@ moon test tests/wasm_smoke_native_test --target native
 node scripts/run-wasm-browser-smoke.mjs
 node tools/validate-wasm-browser-report.mjs artifacts/wasm-browser-smoke/report.json
 node --test tools/validate-wasm-browser-report.test.mjs
+node --test scripts/run-wasm-browser-smoke.test.mjs
 ```
 
 ## Honest status

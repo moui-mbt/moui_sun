@@ -62,6 +62,7 @@ jobs:
         run: |
           node --test tools/validate-release-closure.test.mjs
           node --test tools/validate-wasm-browser-report.test.mjs
+          node --test scripts/run-wasm-browser-smoke.test.mjs
           node tools/validate-release-closure.mjs
 
       - name: Check parity evidence skeleton

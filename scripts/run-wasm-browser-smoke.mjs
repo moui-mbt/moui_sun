@@ -331,10 +331,29 @@ const startSmokeServer = async fixtures => {
   return { server, port: address.port };
 };
 
-const stopServer = async server => {
+export const stopServer = async server => {
   if (!server) return;
-  server.closeAllConnections?.();
-  await new Promise(resolveClose => server.close(resolveClose));
+  try {
+    server.closeAllConnections?.();
+    server.closeIdleConnections?.();
+  } catch {
+    // Closing idle and active HTTP connections is best-effort.
+  }
+  await new Promise(resolveClose => {
+    let settled = false;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolveClose();
+    };
+    const timer = setTimeout(finish, 2000);
+    try {
+      server.close(() => finish());
+    } catch {
+      finish();
+    }
+  });
 };
 
 const waitForProcessExit = (child, timeoutMs) => {
@@ -350,20 +369,211 @@ const waitForProcessExit = (child, timeoutMs) => {
   });
 };
 
-const stopChrome = async chrome => {
-  if (!chrome) return;
-  const { child, userDataDir } = chrome;
-  if (child.exitCode === null && child.signalCode === null) {
-    child.kill("SIGTERM");
-    const exited = await waitForProcessExit(child, 2000);
-    if (!exited) {
-      child.kill("SIGKILL");
-      await waitForProcessExit(child, 1000);
+const TRANSIENT_REMOVE_CODES = new Set([
+  "EBUSY",
+  "ENOTEMPTY",
+  "EPERM",
+  "EACCES",
+]);
+const REMOVE_RETRY_DELAYS_MS = Object.freeze([50, 100, 200, 400, 800, 800]);
+
+export const removeUserDataDir = async (
+  userDataDir,
+  {
+    rmImpl = rmSync,
+    retryDelaysMs = REMOVE_RETRY_DELAYS_MS,
+    sleepImpl = delay,
+  } = {},
+) => {
+  if (!userDataDir) {
+    return { removed: true, attempts: 0, error: null };
+  }
+  let lastError = null;
+  let attempts = 0;
+  for (let attempt = 0; attempt <= retryDelaysMs.length; attempt += 1) {
+    attempts += 1;
+    try {
+      rmImpl(userDataDir, { recursive: true, force: true });
+      return { removed: true, attempts, error: null };
+    } catch (error) {
+      lastError = error;
+      if (error?.code === "ENOENT") {
+        return { removed: true, attempts, error: null };
+      }
+      if (!TRANSIENT_REMOVE_CODES.has(error?.code)) break;
+      const waitMs = retryDelaysMs[attempt];
+      if (waitMs !== undefined) await sleepImpl(waitMs);
     }
   }
-  if (userDataDir) {
-    rmSync(userDataDir, { recursive: true, force: true });
+  return { removed: false, attempts, error: lastError };
+};
+
+const processGroupAlive = pid => {
+  try {
+    process.kill(-pid, 0);
+    return true;
+  } catch (error) {
+    if (error.code === "ESRCH" || error.code === "ENOENT") return false;
+    return error.code === "EPERM";
   }
+};
+
+const waitForProcessTreeExit = async (pid, timeoutMs) => {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    if (!processGroupAlive(pid)) return true;
+    await delay(25);
+  }
+  return !processGroupAlive(pid);
+};
+
+const terminateChromeProcessTree = async child => {
+  const warnings = [];
+  const pid = child?.pid;
+  if (!Number.isInteger(pid) || pid <= 0) return warnings;
+
+  if (process.platform === "win32") {
+    if (child.exitCode !== null || child.signalCode !== null) return warnings;
+    const result = spawnSync(
+      "taskkill",
+      ["/PID", String(pid), "/T", "/F"],
+      { encoding: "utf8", timeout: 5000 },
+    );
+    if (result.error || result.status !== 0) {
+      try {
+        child.kill();
+      } catch (error) {
+        warnings.push(`Windows Chrome kill failed: ${error.message}`);
+      }
+    }
+    const exited = await waitForProcessExit(child, 3000);
+    if (!exited) warnings.push(`Chrome process ${pid} did not exit`);
+    return warnings;
+  }
+
+  const treeInitiallyAlive = processGroupAlive(pid);
+  if (
+    (child.exitCode !== null || child.signalCode !== null) &&
+    !treeInitiallyAlive
+  ) {
+    return warnings;
+  }
+
+  try {
+    process.kill(-pid, "SIGTERM");
+  } catch (error) {
+    if (error.code !== "ESRCH") {
+      try {
+        child.kill("SIGTERM");
+      } catch (childError) {
+        warnings.push(`Chrome SIGTERM failed: ${childError.message}`);
+      }
+    }
+  }
+
+  let exited = await waitForProcessTreeExit(pid, 2000);
+  if (!exited) {
+    try {
+      process.kill(-pid, "SIGKILL");
+    } catch (error) {
+      if (error.code !== "ESRCH") {
+        warnings.push(`Chrome process-group SIGKILL failed: ${error.message}`);
+      }
+    }
+    if (child.exitCode === null && child.signalCode === null) {
+      try {
+        child.kill("SIGKILL");
+      } catch (error) {
+        warnings.push(`Chrome launcher SIGKILL failed: ${error.message}`);
+      }
+    }
+    exited = await waitForProcessTreeExit(pid, 1000);
+  }
+  if (!exited) {
+    warnings.push(`Chrome process group ${pid} is still alive after SIGKILL`);
+  }
+  return warnings;
+};
+
+export const stopChrome = async chrome => {
+  if (!chrome) return { warnings: [] };
+  const warnings = [];
+  const { child, userDataDir } = chrome;
+
+  try {
+    warnings.push(...(await terminateChromeProcessTree(child)));
+  } catch (error) {
+    warnings.push(`Chrome process-tree cleanup failed: ${error.message}`);
+  }
+
+  if (child) {
+    if (child.exitCode === null && child.signalCode === null) {
+      try {
+        child.kill("SIGKILL");
+      } catch (error) {
+        warnings.push(`Chrome launcher SIGKILL failed: ${error.message}`);
+      }
+      await waitForProcessExit(child, 1000);
+    }
+    try {
+      child.stdout?.destroy();
+      child.stderr?.destroy();
+    } catch {
+      // Destroying inherited pipes is best-effort.
+    }
+  }
+
+  if (userDataDir) {
+    const removal = await removeUserDataDir(userDataDir);
+    if (!removal.removed) {
+      warnings.push(
+        `Chrome user-data directory cleanup failed after ${removal.attempts} attempts: ` +
+          `${removal.error?.message ?? removal.error}`,
+      );
+    }
+  }
+
+  return { warnings };
+};
+
+export const cleanupResources = async ({
+  cdp = null,
+  chrome = null,
+  server = null,
+  stopChromeImpl = stopChrome,
+  stopServerImpl = stopServer,
+  onWarning = null,
+} = {}) => {
+  const warnings = [];
+  const warn = message => {
+    warnings.push(message);
+    if (typeof onWarning === "function") onWarning(message);
+  };
+
+  if (cdp) {
+    try {
+      cdp.close();
+    } catch (error) {
+      warn(`CDP close failed: ${error.message}`);
+    }
+  }
+
+  try {
+    if (chrome) {
+      const result = await stopChromeImpl(chrome);
+      for (const message of result?.warnings ?? []) warn(message);
+    }
+  } catch (error) {
+    warn(`Chrome cleanup failed: ${error.message}`);
+  } finally {
+    try {
+      await stopServerImpl(server);
+    } catch (error) {
+      warn(`HTTP server cleanup failed: ${error.message}`);
+    }
+  }
+
+  return warnings;
 };
 
 const launchChrome = async browser => {
@@ -401,6 +611,7 @@ const launchChrome = async browser => {
   const child = spawn(browser.binaryPath, args, {
     cwd: root,
     stdio: ["ignore", "pipe", "pipe"],
+    detached: process.platform !== "win32",
   });
   let spawnError = null;
   let exitInfo = null;
@@ -436,7 +647,7 @@ const launchChrome = async browser => {
     }
     if (!ready || exitInfo !== null) {
       throw new Error(
-        `Chrome exited before DevTools became ready (${JSON.stringify(exitInfo)}); ${diagnostics()}`,
+        `Chrome exited before DevTools became ready (${JSON.stringify(exitInfo)})`,
       );
     }
     const portLines = readFileSync(portFile, "utf8")
@@ -485,8 +696,13 @@ const launchChrome = async browser => {
       stderr: () => stderr,
     };
   } catch (error) {
-    await stopChrome({ child, userDataDir });
-    throw new Error(`Chrome launch failed: ${error.message}\n${diagnostics()}`);
+    const cleanup = await stopChrome({ child, userDataDir });
+    const cleanupSummary = cleanup.warnings.length
+      ? `\ncleanup warnings: ${cleanup.warnings.join("; ")}`
+      : "";
+    throw new Error(
+      `Chrome launch failed: ${error.message}\n${diagnostics()}${cleanupSummary}`,
+    );
   }
 };
 
@@ -870,6 +1086,8 @@ const collectLiveEvidence = async browser => {
   const { server, port } = await startSmokeServer(fixtures);
   let chrome = null;
   let cdp = null;
+  let caughtError = null;
+  const cleanupWarnings = [];
   try {
     chrome = await launchChrome(browser);
     cdp = new CdpClient(chrome.target.webSocketDebuggerUrl);
@@ -888,6 +1106,11 @@ const collectLiveEvidence = async browser => {
       imageBytes,
     );
     const userAgent = verification.userAgent;
+    try {
+      await cdp.send("Browser.close", {}, 2000);
+    } catch {
+      // Chrome may close the WebSocket before replying to Browser.close.
+    }
     return {
       native,
       fontBytes,
@@ -902,17 +1125,26 @@ const collectLiveEvidence = async browser => {
         arguments: chrome.args,
         stdout: chrome.stdout(),
         stderr: chrome.stderr(),
+        cleanupWarnings,
       },
     };
   } catch (error) {
+    caughtError = error;
     if (chrome) {
       error.chromeDiagnostics = `${chrome.stdout().trim()}\n${chrome.stderr().trim()}`.trim();
     }
     throw error;
   } finally {
-    cdp?.close();
-    await stopChrome(chrome);
-    await stopServer(server);
+    const warnings = await cleanupResources({
+      cdp,
+      chrome,
+      server,
+      onWarning: message => {
+        cleanupWarnings.push(message);
+        process.stderr.write(`wasm-browser-smoke cleanup warning: ${message}\n`);
+      },
+    });
+    if (caughtError) caughtError.cleanupWarnings = warnings;
   }
 };
 
@@ -1184,6 +1416,7 @@ const main = async () => {
       ...evidence.chromeInfo.arguments.map(value => `  ${value}`),
       `Chrome stdout: ${evidence.chromeInfo.stdout.trim() || "<empty>"}`,
       `Chrome stderr: ${evidence.chromeInfo.stderr.trim() || "<empty>"}`,
+      `Cleanup warnings: ${evidence.chromeInfo.cleanupWarnings.length ? evidence.chromeInfo.cleanupWarnings.join("; ") : "<none>"}`,
     ]);
     console.log(
       `wasm-browser-smoke: passed, checksum=${EXPECTED_SCENE_CHECKSUM}, canvas=${EXPECTED_SCENE_WIDTH}x${EXPECTED_SCENE_HEIGHT}, pixels=${EXPECTED_PIXEL_COUNT}, repeats=2`,
@@ -1202,6 +1435,7 @@ const main = async () => {
       `Failure reason: ${report.failureReason}`,
       `Error stack: ${error.stack ?? "<none>"}`,
       `Chrome diagnostics: ${error.chromeDiagnostics ?? "<unavailable>"}`,
+      `Cleanup warnings: ${error.cleanupWarnings?.length ? error.cleanupWarnings.join("; ") : "<none>"}`,
     ]);
     console.error(`wasm-browser-smoke: FAILED: ${report.failureReason}`);
     console.error(`  evidence: ${toRepoPath(reportPath)}`);
@@ -1211,11 +1445,26 @@ const main = async () => {
   }
 };
 
-main()
-  .then(exitCode => {
-    process.exitCode = exitCode;
-  })
-  .catch(error => {
-    console.error(`wasm-browser-smoke: fatal setup error: ${error.stack ?? error}`);
-    process.exitCode = 1;
-  });
+const armExitWatchdog = exitCode => {
+  process.exitCode = exitCode;
+  const watchdog = setTimeout(() => {
+    process.exit(exitCode);
+  }, 1000);
+  watchdog.unref();
+};
+
+const invokedPath = process.argv[1] ? resolve(process.argv[1]) : undefined;
+const modulePath = fileURLToPath(import.meta.url);
+
+if (invokedPath === modulePath) {
+  main()
+    .then(exitCode => {
+      armExitWatchdog(exitCode);
+    })
+    .catch(error => {
+      console.error(
+        `wasm-browser-smoke: fatal setup error: ${error.stack ?? error}`,
+      );
+      armExitWatchdog(1);
+    });
+}

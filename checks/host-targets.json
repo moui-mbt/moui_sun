@@ -118,6 +118,7 @@
     "browserModule": "tests/wasm_smoke/browser.mjs",
     "browserValidator": "tools/validate-wasm-browser-report.mjs",
     "browserValidatorTests": "tools/validate-wasm-browser-report.test.mjs",
+    "browserRunnerTests": "scripts/run-wasm-browser-smoke.test.mjs",
     "ci": ".github/workflows/ci.yml#linux",
     "verified": [
       "moon check --target wasm-gc",
@@ -127,7 +128,8 @@
       "node tests/wasm_smoke/run.mjs",
       "node scripts/run-wasm-browser-smoke.mjs",
       "node tools/validate-wasm-browser-report.mjs artifacts/wasm-browser-smoke/report.json",
-      "node --test tools/validate-wasm-browser-report.test.mjs"
+      "node --test tools/validate-wasm-browser-report.test.mjs",
+      "node --test scripts/run-wasm-browser-smoke.test.mjs"
     ],
     "observedEvidence": {
       "run": "https://github.com/moui-mbt/moui_sun/actions/runs/50496837523",

@@ -95,7 +95,10 @@ released.
 - The wasm browser smoke uses a system/CI Chrome binary and Node built-ins only,
   writes `artifacts/wasm-browser-smoke/report.json` and `summary.md`, emits an
   explicit SKIP with a concrete reason when no browser binary exists, and is
-  validated and uploaded in the bounded Linux Sun lab CI step.
+  validated and uploaded in the bounded Linux Sun lab CI step. Chrome shutdown
+  waits for the process tree and retries transient `ENOTEMPTY`/`EBUSY` profile
+  cleanup races so the runner exits promptly instead of leaving a child or
+  localhost server alive.
 - Linux CI runs the GLES package/smoke-source tests and exactly one
   `scripts/run-gles-smoke.mjs` proof step, uploading
   `artifacts/gles-smoke/`; missing EGL displays report explicit `SKIP:` and the

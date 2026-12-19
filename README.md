@@ -143,6 +143,7 @@ node tools/validate-release-closure.mjs
 node --test tools/validate-release-readiness.test.mjs
 node tools/validate-release-readiness.mjs
 node --test tools/validate-wasm-browser-report.test.mjs
+node --test scripts/run-wasm-browser-smoke.test.mjs
 moon fmt --check
 moon check --target native
 moon test moui_sun/graphics --target native
@@ -214,7 +215,9 @@ Node's built-in HTTP/WebSocket. It executes the shared scene twice against a
 real DOM Canvas2D canvas with `putImageData` and `getImageData`, writes an
 explicit `SKIP` with a reason when no browser binary is available, fails on
 checksum or byte mismatches, and validates its report with
-`tools/validate-wasm-browser-report.mjs`. Linux CI run `50496837523` observed
+`tools/validate-wasm-browser-report.mjs`. Chrome shutdown waits for the
+process tree and retries transient profile-removal races so failures exit
+promptly. Linux CI run `50496837523` observed
 headless Google Chrome `158.0.8127.88` pass with all checksums at
 `2412021406753178770`; its boundary is
 `real-browser-canvas2d-dom-not-webgpu`.
