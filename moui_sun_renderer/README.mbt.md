@@ -61,8 +61,8 @@ loader/compiler/adapter exists. WARP offscreen proof is legitimate runtime
 evidence but is not physical-desktop L3 or swapchain/native-window
 presentation; malformed output or checksum mismatch fails.
 
-Observed Windows CI evidence: MoUI-Sun CI run `50484099595` (job
-`155772289079` at commit `df19f9e`) passed with `adapter: "warp"`, device
+Observed Windows CI evidence: MoUI-Sun CI run `50485046515` (job
+`155775242152` at commit `3e308bf`) passed with `adapter: "warp"`, device
 `Microsoft Basic Render Driver` (vendor `0x1414`, device `0x008c`), feature
 level `11.0`, 436 non-clear pixels, and both repeat renders at FNV-1a64
 checksum `17774717492367158877`, under boundary

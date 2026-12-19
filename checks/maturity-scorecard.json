@@ -52,7 +52,7 @@
     },
     "gpu": {
       "status": "partial",
-      "scope": "Metal, Vulkan, GLES, and D3D12 are internal accelerator paths behind sun-raster; Vulkan, GLES, and D3D12 prove only offscreen visual subsets, GLES additionally has an Android NDK compile/link route, and Windows CI run 50484099595 observed a passing D3D12 WARP proof on Microsoft Basic Render Driver with FNV-1a64 checksum 17774717492367158877 while unavailable hosts remain explicit SKIP",
+      "scope": "Metal, Vulkan, GLES, and D3D12 are internal accelerator paths behind sun-raster; Vulkan, GLES, and D3D12 prove only offscreen visual subsets, GLES additionally has an Android NDK compile/link route, and Windows CI run 50485046515 observed a passing D3D12 WARP proof on Microsoft Basic Render Driver with FNV-1a64 checksum 17774717492367158877 while unavailable hosts remain explicit SKIP",
       "evidence": [
         "docs/host-targets.md",
         "docs/parity.md",

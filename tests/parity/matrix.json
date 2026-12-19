@@ -39,7 +39,7 @@
       "label": "Windows",
       "target": "native",
       "routeStatus": "supported",
-      "route": "sun_cpu through the MoUI host CPU-present target; internal sun_d3d12 is selected first when its bind-time probe succeeds, then sun_vulkan, then sun_gles, in order D3D12 > Vulkan > GLES > CPU. The D3D12 offscreen proof records adapter \"warp\" with boundary offscreen-warp-not-physical-desktop-L3 or a hardware adapter with offscreen-d3d12-proof-not-physical-desktop-L3, and an explicit SKIP when unavailable. Windows CI run 50484099595 observed a passing WARP proof on Microsoft Basic Render Driver with FNV-1a64 checksum 17774717492367158877; Windows Vulkan and GLES still have no runtime proof",
+      "route": "sun_cpu through the MoUI host CPU-present target; internal sun_d3d12 is selected first when its bind-time probe succeeds, then sun_vulkan, then sun_gles, in order D3D12 > Vulkan > GLES > CPU. The D3D12 offscreen proof records adapter \"warp\" with boundary offscreen-warp-not-physical-desktop-L3 or a hardware adapter with offscreen-d3d12-proof-not-physical-desktop-L3, and an explicit SKIP when unavailable. Windows CI run 50485046515 observed a passing WARP proof on Microsoft Basic Render Driver with FNV-1a64 checksum 17774717492367158877; Windows Vulkan and GLES still have no runtime proof",
       "evidence": ["ci-windows", "backend-boundary", "d3d12-proof"]
     },
     {
@@ -560,13 +560,13 @@
     "fallback": "A missing loader/compiler/adapter probes to CPU with a distinct D3D12 loader-missing or probe-failed reason. A bound D3D12 session pairs a pre-bound CPU companion; unsupported commands, failed submission, or injected context loss activate CPU once with a full repaint and never retry D3D12 per frame.",
     "observedWindowsRun": {
       "status": "passed",
-      "observedAt": "2026-12-19T11:56:48Z",
-      "headSha": "df19f9e6bd6dfbdf3e229cddbbfa0bdc05319e0f",
+      "observedAt": "2026-12-19T12:06:35Z",
+      "headSha": "3e308bfe8d2ee72a6b361ca9c9c1296e44186644",
       "workflow": "MoUI-Sun CI",
-      "runId": 50484099595,
-      "jobId": 155772289079,
-      "runUrl": "https://github.com/moui-mbt/moui_sun/actions/runs/50484099595",
-      "jobUrl": "https://github.com/moui-mbt/moui_sun/actions/runs/50484099595/job/155772289079",
+      "runId": 50485046515,
+      "jobId": 155775242152,
+      "runUrl": "https://github.com/moui-mbt/moui_sun/actions/runs/50485046515",
+      "jobUrl": "https://github.com/moui-mbt/moui_sun/actions/runs/50485046515/job/155775242152",
       "adapter": "warp",
       "device": "Microsoft Basic Render Driver",
       "vendor": "0x1414",

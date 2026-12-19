@@ -114,7 +114,7 @@ hardware and the existing MoUI native-surface capability.
   `offscreen-warp-not-physical-desktop-L3`, and prints an explicit `SKIP:` when
   no system loader/compiler/adapter exists. Linux compiles the same package and
   smoke through the portable shim and reports a loader-missing `SKIP:`.
-- Windows CI run `50484099595` (job `155772289079` at commit `df19f9e`)
+- Windows CI run `50485046515` (job `155775242152` at commit `3e308bf`)
   observed a passing D3D12 WARP proof on `Microsoft Basic Render Driver`
   (vendor `0x1414`, device `0x008c`), feature level `11.0`, for the 32x32
   clear/rect/rounded-rect/two-stop-gradient scene: 436 non-clear pixels and

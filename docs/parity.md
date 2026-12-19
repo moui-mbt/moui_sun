@@ -211,8 +211,8 @@ is legitimate runtime evidence for the proven pixel subset and is labeled as
 such, never physical-desktop L3 or native-window presentation.
 
 Observed Windows CI evidence is recorded in `matrix.json`
-`d3d12Evidence.observedWindowsRun`: MoUI-Sun CI run `50484099595` (Windows job
-`155772289079`, commit `df19f9e`) passed with `adapter: "warp"`, device
+`d3d12Evidence.observedWindowsRun`: MoUI-Sun CI run `50485046515` (Windows job
+`155775242152`, commit `3e308bf`) passed with `adapter: "warp"`, device
 `Microsoft Basic Render Driver` (vendor `0x1414`, device `0x008c`), feature
 level `11.0`, 436 non-clear pixels, and both repeat renders at FNV-1a64
 checksum `17774717492367158877`, under boundary
