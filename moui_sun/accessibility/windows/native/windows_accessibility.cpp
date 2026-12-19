@@ -38,7 +38,7 @@ static const PROPERTYID kMouiUiaValueValuePropertyId = 30045;
 static const PROPERTYID kMouiUiaLiveSettingPropertyId = 30135;
 static const PROPERTYID kMouiUiaToggleToggleStatePropertyId = 30086;
 static const PROPERTYID kMouiUiaExpandCollapseStatePropertyId = 30070;
-static const PROPERTYID kMouiUiaSelectionItemIsSelectedPropertyId = 30081;
+static const PROPERTYID kMouiUiaSelectionItemIsSelectedPropertyId = 30079;
 
 static const PATTERNID kMouiInvokePatternId = 10000;
 static const PATTERNID kMouiValuePatternId = 10002;
@@ -132,7 +132,9 @@ struct MouiUiaBridge {
   MouiA11yEngine *engine;
   MouiUiaProvider *providers[MOUI_A11Y_MAX_NODES];
   MouiUiaProvider *root;
-  int32_t focusedNodeIndex;
+  uint8_t focusedNodeId[MOUI_A11Y_MAX_ID_BYTES + 1];
+  int32_t focusedNodeIdLen;
+  int32_t nextRuntimeId;
   int32_t providerCount;
   int32_t patternCount;
   bool disposing;
@@ -141,8 +143,10 @@ struct MouiUiaBridge {
 
   explicit MouiUiaBridge(MouiA11yEngine *engineHandle);
   void recordReason(const char *message);
-  MouiUiaProvider *ensureProvider(int32_t index);
+  MouiUiaProvider *ensureProvider(const uint8_t *nodeId, int32_t nodeIdLength);
   MouiUiaProvider *providerForIndex(int32_t index, bool addRef);
+  MouiUiaProvider *providerForId(const uint8_t *nodeId, int32_t nodeIdLength,
+                                  bool addRef);
   bool publishSnapshot();
   bool announceMessage(const uint8_t *message, int32_t messageLength,
                        int32_t priority);
@@ -169,18 +173,29 @@ class MouiPatternBundle : public IInvokeProvider,
                           public IScrollProvider,
                           public IExpandCollapseProvider {
  public:
-  MouiPatternBundle(MouiUiaBridge *bridgeHandle, int32_t nodeIndexHandle)
-      : refCount(1), bridge(bridgeHandle), nodeIndex(nodeIndexHandle) {
+  MouiPatternBundle(MouiUiaBridge *bridgeHandle, const uint8_t *nodeIdBytes,
+                    int32_t nodeIdLength)
+      : refCount(1), bridge(bridgeHandle), nodeIdLen(nodeIdLength) {
+    memset(nodeId, 0, sizeof(nodeId));
+    if (nodeIdBytes != NULL && nodeIdLength > 0 &&
+        nodeIdLength <= MOUI_A11Y_MAX_ID_BYTES) {
+      memcpy(nodeId, nodeIdBytes, static_cast<size_t>(nodeIdLength));
+      nodeId[nodeIdLength] = 0;
+    }
     if (bridge != NULL) {
       bridge->patternCount += 1;
     }
   }
 
+  virtual ~MouiPatternBundle() {}
+
   const MouiA11yNodeView *node() const {
-    if (bridge == NULL || bridge->engine == NULL) {
+    if (bridge == NULL || bridge->engine == NULL || nodeIdLen <= 0) {
       return NULL;
     }
-    return moui_a11y_core_live_node(bridge->engine, nodeIndex);
+    int32_t index = moui_a11y_core_lookup_node(bridge->engine, nodeId,
+                                               nodeIdLen);
+    return moui_a11y_core_live_node(bridge->engine, index);
   }
 
   bool supportsPatternId(PATTERNID patternId) const {
@@ -255,8 +270,9 @@ class MouiPatternBundle : public IInvokeProvider,
       return E_POINTER;
     }
     *ppv = NULL;
-    if (IsEqualIID(riid, IID_IUnknown) ||
-        IsEqualIID(riid, IID_IInvokeProvider)) {
+    if (IsEqualIID(riid, IID_IUnknown)) {
+      *ppv = static_cast<IUnknown *>(static_cast<IInvokeProvider *>(this));
+    } else if (IsEqualIID(riid, IID_IInvokeProvider)) {
       *ppv = static_cast<IInvokeProvider *>(this);
     } else if (IsEqualIID(riid, IID_IToggleProvider)) {
       *ppv = static_cast<IToggleProvider *>(this);
@@ -347,7 +363,7 @@ class MouiPatternBundle : public IInvokeProvider,
     return S_OK;
   }
 
-  HRESULT STDMETHODCALLTYPE RangeSetValue(double val) override {
+  HRESULT enqueueRangeValue(double val) {
     if (!supportsPatternId(kMouiValuePatternId)) {
       if (bridge != NULL) {
         bridge->recordReason(
@@ -362,11 +378,7 @@ class MouiPatternBundle : public IInvokeProvider,
   }
 
   HRESULT STDMETHODCALLTYPE SetValue(double val) override {
-    return RangeSetValue(val);
-  }
-
-  HRESULT STDMETHODCALLTYPE get_RangeIsReadOnly(BOOL *pRetVal) override {
-    return get_IsReadOnly(pRetVal);
+    return enqueueRangeValue(val);
   }
 
   HRESULT rangeValue(double *destination) const {
@@ -389,7 +401,7 @@ class MouiPatternBundle : public IInvokeProvider,
     return S_OK;
   }
 
-  HRESULT STDMETHODCALLTYPE get_RangeValue(double *pRetVal) override {
+  HRESULT STDMETHODCALLTYPE get_Value(double *pRetVal) override {
     return rangeValue(pRetVal);
   }
 
@@ -548,14 +560,25 @@ class MouiPatternBundle : public IInvokeProvider,
  private:
   LONG refCount;
   MouiUiaBridge *bridge;
-  int32_t nodeIndex;
+  uint8_t nodeId[MOUI_A11Y_MAX_ID_BYTES + 1];
+  int32_t nodeIdLen;
 };
 
-class MouiUiaProvider : public IRawElementProviderFragmentRoot {
+class MouiUiaProvider : public IRawElementProviderFragmentRoot,
+                        public IRawElementProviderFragment,
+                        public IRawElementProviderSimple {
  public:
-  MouiUiaProvider(MouiUiaBridge *bridgeHandle, int32_t nodeIndexHandle)
-      : refCount(1), bridge(bridgeHandle), nodeIndex(nodeIndexHandle) {
-    patterns = new MouiPatternBundle(bridge, nodeIndex);
+  MouiUiaProvider(MouiUiaBridge *bridgeHandle, const uint8_t *nodeIdBytes,
+                  int32_t nodeIdLength)
+      : refCount(1), bridge(bridgeHandle), nodeIdLen(nodeIdLength) {
+    memset(nodeId, 0, sizeof(nodeId));
+    if (nodeIdBytes != NULL && nodeIdLength > 0 &&
+        nodeIdLength <= MOUI_A11Y_MAX_ID_BYTES) {
+      memcpy(nodeId, nodeIdBytes, static_cast<size_t>(nodeIdLength));
+      nodeId[nodeIdLength] = 0;
+    }
+    runtimeId = bridge != NULL ? bridge->nextRuntimeId++ : 0;
+    patterns = new MouiPatternBundle(bridge, nodeId, nodeIdLen);
     if (bridge != NULL) {
       bridge->providerCount += 1;
     }
@@ -569,7 +592,19 @@ class MouiUiaProvider : public IRawElementProviderFragmentRoot {
   }
 
   const MouiA11yNodeView *node() const {
-    return moui_uia_node_at(bridge, nodeIndex);
+    if (bridge == NULL || bridge->engine == NULL || nodeIdLen <= 0) {
+      return NULL;
+    }
+    int32_t index = moui_a11y_core_lookup_node(bridge->engine, nodeId,
+                                               nodeIdLen);
+    return moui_uia_node_at(bridge, index);
+  }
+
+  int32_t currentIndex() const {
+    if (bridge == NULL || bridge->engine == NULL || nodeIdLen <= 0) {
+      return -1;
+    }
+    return moui_a11y_core_lookup_node(bridge->engine, nodeId, nodeIdLen);
   }
 
   ULONG STDMETHODCALLTYPE AddRef() override {
@@ -593,10 +628,23 @@ class MouiUiaProvider : public IRawElementProviderFragmentRoot {
       return E_POINTER;
     }
     *ppv = NULL;
-    if (IsEqualIID(riid, IID_IUnknown) ||
-        IsEqualIID(riid, IID_IRawElementProviderSimple) ||
-        IsEqualIID(riid, IID_IRawElementProviderFragment) ||
-        (nodeIndex == 0 &&
+    if (IsEqualIID(riid, IID_IUnknown)) {
+      *ppv = static_cast<IUnknown *>(
+          static_cast<IRawElementProviderFragmentRoot *>(this));
+      AddRef();
+      return S_OK;
+    }
+    if (IsEqualIID(riid, IID_IRawElementProviderSimple)) {
+      *ppv = static_cast<IRawElementProviderSimple *>(this);
+      AddRef();
+      return S_OK;
+    }
+    if (IsEqualIID(riid, IID_IRawElementProviderFragment)) {
+      *ppv = static_cast<IRawElementProviderFragment *>(this);
+      AddRef();
+      return S_OK;
+    }
+    if ((currentIndex() == 0 &&
          IsEqualIID(riid, IID_IRawElementProviderFragmentRoot))) {
       *ppv = static_cast<IRawElementProviderFragmentRoot *>(this);
       AddRef();
@@ -624,30 +672,28 @@ class MouiUiaProvider : public IRawElementProviderFragmentRoot {
     if (patterns == NULL || !patterns->supportsPatternId(patternId)) {
       return S_OK;
     }
-    REFIID patternIid;
     switch (patternId) {
       case kMouiInvokePatternId:
-        patternIid = IID_IInvokeProvider;
-        break;
+        return patterns->QueryInterface(IID_IInvokeProvider,
+                                        reinterpret_cast<void **>(pRetVal));
       case kMouiTogglePatternId:
-        patternIid = IID_IToggleProvider;
-        break;
+        return patterns->QueryInterface(IID_IToggleProvider,
+                                        reinterpret_cast<void **>(pRetVal));
       case kMouiValuePatternId:
-        patternIid = IID_IValueProvider;
-        break;
+        return patterns->QueryInterface(IID_IValueProvider,
+                                        reinterpret_cast<void **>(pRetVal));
       case kMouiRangeValuePatternId:
-        patternIid = IID_IRangeValueProvider;
-        break;
+        return patterns->QueryInterface(IID_IRangeValueProvider,
+                                        reinterpret_cast<void **>(pRetVal));
       case kMouiScrollPatternId:
-        patternIid = IID_IScrollProvider;
-        break;
+        return patterns->QueryInterface(IID_IScrollProvider,
+                                        reinterpret_cast<void **>(pRetVal));
       case kMouiExpandCollapsePatternId:
-        patternIid = IID_IExpandCollapseProvider;
-        break;
+        return patterns->QueryInterface(IID_IExpandCollapseProvider,
+                                        reinterpret_cast<void **>(pRetVal));
       default:
         return S_OK;
     }
-    return patterns->QueryInterface(patternIid, pRetVal);
   }
 
   HRESULT STDMETHODCALLTYPE GetPropertyValue(PROPERTYID propertyId,
@@ -697,7 +743,10 @@ class MouiUiaProvider : public IRawElementProviderFragmentRoot {
       case kMouiUiaHasKeyboardFocusPropertyId:
         pRetVal->vt = VT_BOOL;
         pRetVal->boolVal =
-            (bridge->focusedNodeIndex == nodeIndex ||
+            (view->id_len == bridge->focusedNodeIdLen &&
+             (bridge->focusedNodeIdLen == 0 ||
+              memcmp(view->id, bridge->focusedNodeId,
+                     static_cast<size_t>(view->id_len)) == 0) ||
              (view->state_flags & MOUI_A11Y_STATE_FOCUSED) != 0)
                 ? VARIANT_TRUE
                 : VARIANT_FALSE;
@@ -772,22 +821,26 @@ class MouiUiaProvider : public IRawElementProviderFragmentRoot {
     if (bridge == NULL || bridge->engine == NULL) {
       return E_FAIL;
     }
+    int32_t current = currentIndex();
+    if (current < 0) {
+      return E_FAIL;
+    }
     int32_t target = -1;
     switch (direction) {
       case NavigateDirection_Parent:
-        target = moui_a11y_core_parent_index(bridge->engine, nodeIndex);
+        target = moui_a11y_core_parent_index(bridge->engine, current);
         break;
       case NavigateDirection_FirstChild:
-        target = moui_a11y_core_find_first_child(bridge->engine, nodeIndex);
+        target = moui_a11y_core_find_first_child(bridge->engine, current);
         break;
       case NavigateDirection_LastChild:
-        target = moui_a11y_core_find_last_child(bridge->engine, nodeIndex);
+        target = moui_a11y_core_find_last_child(bridge->engine, current);
         break;
       case NavigateDirection_NextSibling:
-        target = moui_a11y_core_find_next_sibling(bridge->engine, nodeIndex);
+        target = moui_a11y_core_find_next_sibling(bridge->engine, current);
         break;
       case NavigateDirection_PreviousSibling:
-        target = moui_a11y_core_find_previous_sibling(bridge->engine, nodeIndex);
+        target = moui_a11y_core_find_previous_sibling(bridge->engine, current);
         break;
       default:
         return E_INVALIDARG;
@@ -810,7 +863,7 @@ class MouiUiaProvider : public IRawElementProviderFragmentRoot {
     }
     LONG slot = 0;
     LONG kind = UiaAppendRuntimeId;
-    LONG local = nodeIndex;
+    LONG local = runtimeId;
     if (FAILED(SafeArrayPutElement(ids, &slot, &kind))) {
       SafeArrayDestroy(ids);
       return E_FAIL;
@@ -880,7 +933,9 @@ class MouiUiaProvider : public IRawElementProviderFragmentRoot {
       bridge->recordReason(moui_a11y_core_reason(bridge->engine));
       return E_FAIL;
     }
-    bridge->focusedNodeIndex = nodeIndex;
+    bridge->focusedNodeIdLen = view->id_len;
+    memcpy(bridge->focusedNodeId, view->id, static_cast<size_t>(view->id_len));
+    bridge->focusedNodeId[view->id_len] = 0;
     bridge->recordReason(
         "UIA SetFocus queued a Focus action; no attached HWND means OS focus "
         "is not observed");
@@ -888,8 +943,8 @@ class MouiUiaProvider : public IRawElementProviderFragmentRoot {
   }
 
   HRESULT STDMETHODCALLTYPE
-  ElementFromPoint(double x, double y,
-                   IRawElementProviderFragment **pRetVal) override {
+  ElementProviderFromPoint(double x, double y,
+                           IRawElementProviderFragment **pRetVal) override {
     if (pRetVal == NULL) {
       return E_POINTER;
     }
@@ -906,7 +961,7 @@ class MouiUiaProvider : public IRawElementProviderFragmentRoot {
   }
 
   HRESULT STDMETHODCALLTYPE
-  get_Focus(IRawElementProviderFragment **pRetVal) override {
+  GetFocus(IRawElementProviderFragment **pRetVal) override {
     if (pRetVal == NULL) {
       return E_POINTER;
     }
@@ -916,7 +971,11 @@ class MouiUiaProvider : public IRawElementProviderFragmentRoot {
     }
     int32_t focused = moui_a11y_core_find_focused_node(bridge->engine);
     if (focused < 0) {
-      focused = bridge->focusedNodeIndex;
+      focused = bridge->focusedNodeIdLen == 0
+                    ? -1
+                    : moui_a11y_core_lookup_node(
+                          bridge->engine, bridge->focusedNodeId,
+                          bridge->focusedNodeIdLen);
     }
     MouiUiaProvider *provider = bridge->providerForIndex(focused, true);
     if (provider != NULL) {
@@ -928,19 +987,23 @@ class MouiUiaProvider : public IRawElementProviderFragmentRoot {
  private:
   LONG refCount;
   MouiUiaBridge *bridge;
-  int32_t nodeIndex;
+  uint8_t nodeId[MOUI_A11Y_MAX_ID_BYTES + 1];
+  int32_t nodeIdLen;
   MouiPatternBundle *patterns;
+  int32_t runtimeId;
 };
 
 MouiUiaBridge::MouiUiaBridge(MouiA11yEngine *engineHandle)
     : engine(engineHandle),
       root(NULL),
-      focusedNodeIndex(-1),
+      focusedNodeIdLen(0),
+      nextRuntimeId(1),
       providerCount(0),
       patternCount(0),
       disposing(false),
       inDispose(false) {
   memset(providers, 0, sizeof(providers));
+  memset(focusedNodeId, 0, sizeof(focusedNodeId));
   moui_uia_record_reason(
       lastReason, sizeof(lastReason),
       "Windows UIA provider bridge ready; no inspector or screen-reader "
@@ -951,21 +1014,69 @@ void MouiUiaBridge::recordReason(const char *message) {
   moui_uia_record_reason(lastReason, sizeof(lastReason), message);
 }
 
-MouiUiaProvider *MouiUiaBridge::ensureProvider(int32_t index) {
-  if (index < 0 || index >= MOUI_A11Y_MAX_NODES || engine == NULL) {
+MouiUiaProvider *MouiUiaBridge::ensureProvider(const uint8_t *nodeId,
+                                                int32_t nodeIdLength) {
+  if (nodeId == NULL || nodeIdLength <= 0 || engine == NULL) {
     return NULL;
   }
-  if (providers[index] == NULL) {
-    providers[index] = new MouiUiaProvider(this, index);
+  int32_t index = moui_a11y_core_lookup_node(engine, nodeId, nodeIdLength);
+  if (index < 0 || index >= MOUI_A11Y_MAX_NODES) {
+    return NULL;
   }
-  return providers[index];
+  MouiUiaProvider *existing = providerForId(nodeId, nodeIdLength, false);
+  if (existing != NULL) {
+    return existing;
+  }
+  for (int32_t slot = 0; slot < MOUI_A11Y_MAX_NODES; slot++) {
+    if (providers[slot] == NULL) {
+      providers[slot] =
+          new MouiUiaProvider(this, nodeId, nodeIdLength);
+      return providers[slot];
+    }
+  }
+  recordReason("UIA bounded native provider registry is full");
+  return NULL;
 }
 
 MouiUiaProvider *MouiUiaBridge::providerForIndex(int32_t index, bool addRef) {
   if (index < 0 || index >= MOUI_A11Y_MAX_NODES || engine == NULL) {
     return NULL;
   }
-  MouiUiaProvider *provider = providers[index];
+  const MouiA11yNodeView *view = moui_a11y_core_live_node(engine, index);
+  if (view == NULL) {
+    return NULL;
+  }
+  for (int32_t slot = 0; slot < MOUI_A11Y_MAX_NODES; slot++) {
+    MouiUiaProvider *provider = providers[slot];
+    if (provider == NULL) {
+      continue;
+    }
+    const MouiA11yNodeView *providerNode = provider->node();
+    if (providerNode == NULL || providerNode->id_len != view->id_len ||
+        (view->id_len > 0 &&
+         memcmp(providerNode->id, view->id,
+                static_cast<size_t>(view->id_len)) != 0)) {
+      continue;
+    }
+    if (addRef) {
+      provider->AddRef();
+    }
+    return provider;
+  }
+  return NULL;
+}
+
+MouiUiaProvider *MouiUiaBridge::providerForId(const uint8_t *nodeId,
+                                               int32_t nodeIdLength,
+                                               bool addRef) {
+  if (engine == NULL || nodeId == NULL || nodeIdLength <= 0) {
+    return NULL;
+  }
+  int32_t index = moui_a11y_core_lookup_node(engine, nodeId, nodeIdLength);
+  if (index < 0) {
+    return NULL;
+  }
+  MouiUiaProvider *provider = providerForIndex(index, false);
   if (provider != NULL && addRef) {
     provider->AddRef();
   }
@@ -983,16 +1094,26 @@ bool MouiUiaBridge::publishSnapshot() {
     return false;
   }
   for (int32_t index = 0; index < count; index++) {
-    ensureProvider(index);
-  }
-  for (int32_t index = count; index < MOUI_A11Y_MAX_NODES; index++) {
-    MouiUiaProvider *removed = providers[index];
-    if (removed != NULL) {
-      providers[index] = NULL;
-      removed->Release();
+    const MouiA11yNodeView *view = moui_a11y_core_live_node(engine, index);
+    if (view == NULL) {
+      recordReason("UIA publish lost a live engine node");
+      return false;
+    }
+    if (ensureProvider(view->id, view->id_len) == NULL) {
+      return false;
     }
   }
-  root = providers[0];
+  for (int32_t slot = 0; slot < MOUI_A11Y_MAX_NODES; slot++) {
+    MouiUiaProvider *provider = providers[slot];
+    if (provider == NULL) {
+      continue;
+    }
+    if (provider->currentIndex() < 0) {
+      providers[slot] = NULL;
+      provider->Release();
+    }
+  }
+  root = providerForIndex(0, false);
   recordReason(
       "UIA provider snapshot published: retained IRawElementProviderFragment "
       "objects mapped to live engine nodes; pruned provider objects released");
@@ -1063,17 +1184,18 @@ void MouiUiaBridge::dispose() {
   }
   engine = NULL;
   root = NULL;
+  focusedNodeIdLen = 0;
   disposing = true;
   inDispose = true;
   MouiUiaProvider *detached[MOUI_A11Y_MAX_NODES];
   memset(detached, 0, sizeof(detached));
-  for (int32_t index = 0; index < MOUI_A11Y_MAX_NODES; index++) {
-    detached[index] = providers[index];
-    providers[index] = NULL;
+  for (int32_t slot = 0; slot < MOUI_A11Y_MAX_NODES; slot++) {
+    detached[slot] = providers[slot];
+    providers[slot] = NULL;
   }
-  for (int32_t index = 0; index < MOUI_A11Y_MAX_NODES; index++) {
-    if (detached[index] != NULL) {
-      detached[index]->Release();
+  for (int32_t slot = 0; slot < MOUI_A11Y_MAX_NODES; slot++) {
+    if (detached[slot] != NULL) {
+      detached[slot]->Release();
     }
   }
   inDispose = false;
