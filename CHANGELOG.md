@@ -44,6 +44,12 @@ released.
   full repaint. macOS and Windows link portable typed loader-missing shims.
 - iOS CPU/CoreText, Android CPU/JNI, and source-only HarmonyOS host routes with
   checked-in proof or host-check routes and explicit evidence boundaries.
+- A managed Android emulator proof harness that reuses the portable CPU proof
+  and JNI bridge, passes the real Java `Surface` jobject into
+  `ANativeWindow_lock`/`unlockAndPost`, checks PixelCopy readback and
+  `android.text` metrics, and emits one deterministic report line; checked-in
+  SDK-only APK builder, headless emulator runner, fail-closed report gate, and
+  explicit KVM/install/boot `SKIP` handling.
 - Repeatable local release and capability validation through the release
   closure validator, the release-readiness validator, and
   `scripts/check-release.sh`.
@@ -109,6 +115,12 @@ released.
   per-ABI fields in `build.json`, and runs the host-simulated smoke labeled
   `offscreen-gles-android-host-sim`; no Android runtime or physical-device
   proof is claimed.
+- Android CI run 50505320853 compiled both CPU ABIs, observed the host JVM/JNI
+  checksum proof, and built/verified an x86_64 API-35 proof APK using SDK
+  build-tools 35.0.0. The managed-emulator runner then emitted an explicit
+  `SKIP` before boot because `/dev/kvm` exists but is not readable/writable by
+  the runner; no presentation, PixelCopy, `android.text`, or checksum proof was
+  observed, so Android remains `partial`.
 - This repository does not publish modules, create release tags, or add
   release automation. Publishing remains an owner decision.
 

@@ -252,11 +252,14 @@ GLES portable shim, D3D12 package and smoke-source tests, and golden tests,
 including the cross-platform CPU-present regression, plus exactly one D3D12
 proof step whose report and log are uploaded. Linux and macOS compile the
 D3D12 portable shim.
-The Android job runs host tests, compiles/links the GLES native object for both
-ABIs, validates the per-ABI GLES fields in `build.json`, and runs the
-host-simulated GLES smoke with the Android boundary. A host without a Vulkan
-loader/device, EGL display, or D3D12 loader/compiler/adapter reports an explicit
-`SKIP`; it is never recorded as a pass.
+The Android job runs host tests, builds both CPU ABIs with NDK, validates the
+per-ABI GLES fields in `build.json`, runs the host-simulated GLES smoke with
+the Android boundary, builds/verifies the x86_64 proof APK, and runs the
+managed-emulator proof with a bounded timeout. CI run 50505320853 observed the
+NDK and APK builds pass, but the emulator runner emitted an explicit `SKIP`
+before boot because `/dev/kvm` was not readable/writable by the runner. A host
+without a Vulkan loader/device, EGL display, or D3D12 loader/compiler/adapter
+reports an explicit `SKIP`; it is never recorded as a pass.
 
 Accessibility remains `partial`: the portable core and deterministic proof are
 checked in, while native NSAccessibility, UIA, AT-SPI, UIKit, Android, and ArkUI
@@ -304,6 +307,15 @@ native-window presentation evidence.
 The wasm browser proof labels its observed subset
 `real-browser-canvas2d-dom-not-webgpu`; headless Linux Chrome behavior is not
 physical/real-device browser L3, WebGPU, or mobile wasm evidence.
+
+The Android managed-emulator proof has boundary
+`emulator-route-level-not-physical-device-L3`, and would still be CPU-rendered
+route evidence rather than physical Android L3 or GPU behavior. CI run
+50505320853 built and verified the x86_64 proof APK, but skipped before
+emulator boot because `/dev/kvm` exists yet was not readable/writable by the
+runner. Therefore no `ANativeWindow_lock`/`unlockAndPost`, PixelCopy readback,
+`android.text`, or runtime checksum result has been observed, and Android
+remains `partial`.
 
 ## Release gates
 

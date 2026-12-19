@@ -157,24 +157,32 @@ or physical-desktop L3 proof and it does not promote Android capability cells.
 
 ## Observed CI evidence
 
-On 2026-12-19, the earlier `Android NDK and JVM Sun proof` job (run
-50427728550) in
+On 2026-12-19, the `Android NDK, JVM, and managed-emulator Sun proof` job (run
+50505320853) in
 [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) ran on ubuntu-24.04
 and observed NDK 26.3.11579264, API 28, both ABI artifacts, and the host
 JVM/JNI proof. The build reported SHA-256
-`c7df1f6acf6c4652778d3c14ca8ae32ec034964c3c157888954f54240378531e` for
+`13728b7ff9b343ed67426c51072f68ebdffd5c3708bc79531e16c7f00108f624` for
 `arm64-v8a` and
-`87aafc81b6cb8ab4f61198f60262aa908c1d9224bab6499cf31227e10996c4fe` for
+`16c27d20fb86d595d1082e26503f2c2c80f765713bc8456c1967b5499bee2c8e` for
 `x86_64`; baseline, presented, and read-back checksums were all
-`2412021406753178770`. `textStatus` was `2` (host shim skip), and the job wrote
-an explicit `device-proof.json` with status `skipped` because no managed
-emulator or physical device was configured. The route therefore remains
-`partial`, not `supported`.
+`2412021406753178770`. `textStatus` was `2` (host shim skip). The APK builder
+also passed with build-tools 35.0.0 (`aapt2` 2.19-11948202, `d8` 8.6.2-dev,
+`apksigner` 0.9, JDK 17.0.21.1) and produced a verified 229870-byte x86_64
+API-35 APK with SHA-256
+`899f1c55b77e4a216e161c251b788006655b1c78546399d4c187ec907b38cf99`.
+The managed-emulator runner wrote `device-proof.json` with status `skipped`,
+`bootStatus` `not-booted`, and the exact reason
+`SKIP: /dev/kvm exists but is not readable/writable by runner; KVM acceleration is unavailable to this host user`.
+The uploaded `moui-sun-android-device-proof` artifact contains both
+`proof-apk-build.json` and `device-proof.json`. No runtime presentation,
+PixelCopy readback, or `android.text` metrics result was observed.
 
-The checked-in managed-emulator lane now replaces that configured-device
-assumption with a real harness. Android stays `partial` until a CI run observes
-`device-proof.json` status `passed` with matching checksums, `textStatus` 0,
-and concrete `android.text` metrics; an explicit SKIP never promotes the route.
+Android therefore remains `partial`, not `supported`. The checked-in managed
+emulator harness and APK gate replace the old configured-device assumption, but
+the route stays `partial` until a CI run observes `device-proof.json` status
+`passed` with matching checksums, `textStatus` 0, and concrete `android.text`
+metrics; an explicit SKIP never promotes the route.
 
 The same CI job validates the NDK GLES compile/link report for both
 `arm64-v8a` and `x86_64`, requires the `libEGL`/`libGLESv2` system libraries,
@@ -188,10 +196,11 @@ physical-device proof is claimed.
 
 - `arm64-v8a` uses the `aarch64-linux-android<API>` NDK clang target.
 - `x86_64` uses the `x86_64-linux-android<API>` NDK clang target. This is the
-  usual emulator ABI on a Linux CI host.
+  usual emulator ABI on a Linux CI host. CI run 50505320853 built and verified
+  that proof APK, but the emulator never booted because KVM was inaccessible.
 
-Both ABI artifacts are now observed in CI and can be treated as compile
-evidence. Each ABI also compiles and links the GLES native object against system
-`libEGL`/`libGLESv2`; that is compile/link evidence only. A physical-device or
-managed-emulator run remains a separate proof and is not inferred from the
-compile result.
+Both ABI artifacts are observed in CI as compile evidence, and the x86_64 proof
+APK is observed as installable-artifact evidence. Each ABI also compiles and
+links the GLES native object against system `libEGL`/`libGLESv2`; that is
+compile/link evidence only. A physical-device or managed-emulator runtime proof
+remains separate and is not inferred from the compile or APK result.
