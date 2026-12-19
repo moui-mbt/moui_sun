@@ -8,13 +8,19 @@ scene is rendered by the existing CPU renderer, then handed to
 
 ## Current status
 
-The checked-in host matrix records iOS as `partial`, not `supported`. The
-adapter, CoreText bridge, build route, and simulator proof are checked in, but
-this Linux host cannot compile an iOS binary or run an iPhone simulator. iOS
-must not be promoted to `supported` until the macOS CI job in
-[`.github/workflows/ci.yml`](../.github/workflows/ci.yml) has observed a
-passing build and simulator proof. The evidence boundary is simulator
-behavior, not physical-device L3.
+The checked-in host matrix records iOS as `supported` at the host-route level.
+The adapter, CoreText bridge, build route, and simulator proof are checked in.
+On 2026-12-19, the macOS CI job in
+[`.github/workflows/ci.yml`](../.github/workflows/ci.yml) compiled the adapter
+for `arm64-apple-ios15.0-simulator` with Xcode 26.6 and the iPhoneSimulator
+26.5 SDK, then observed the simulator proof pass. The expected, presented, and
+`CALayer.contents` readback checksums were all `2412021406753178770`; the frame
+read back top-down at 96x64, and CoreText smoke status was `0`. See the
+[CI run](https://github.com/moui-mbt/moui_sun/actions/runs/50414116759).
+
+This evidence boundary is simulator route behavior, not physical-device L3. It
+does not promote the 17 per-capability parity cells; those remain `unknown`
+until each capability has a platform-specific test or artifact.
 
 Android and HarmonyOS remain separate mobile gaps. They are not covered by
 this route.

@@ -51,7 +51,12 @@ pub fn host_target_descriptors() -> Array[HostTargetDescriptor] {
       status: Supported,
       route_artifact: Some("moui_sun/softbuffer/native_renderer.c"),
     },
-    { id: "ios", kind: Mobile, status: Stub, route_artifact: None, },
+    {
+      id: "ios",
+      kind: Mobile,
+      status: Supported,
+      route_artifact: Some("scripts/ios/build.sh"),
+    },
     { id: "android", kind: Mobile, status: Stub, route_artifact: None, },
     { id: "harmonyos", kind: Mobile, status: Stub, route_artifact: None, },
     {
