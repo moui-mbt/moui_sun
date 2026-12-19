@@ -38,8 +38,45 @@
     {
       "id": "android",
       "kind": "mobile",
-      "status": "stub",
-      "routeArtifact": null
+      "status": "partial",
+      "routeArtifact": "scripts/android/build.sh",
+      "presentRoute": "moui_sun/host/android/native/android_host.c",
+      "fontRoute": "moui_sun/host/android/native/android_host.c",
+      "ci": ".github/workflows/ci.yml#android",
+      "observedEvidence": {
+        "run": "https://github.com/moui-mbt/moui_sun/actions/runs/50427728550",
+        "artifact": "moui-sun-android-proof",
+        "ndk": "26.3.11579264",
+        "api": 28,
+        "jvm": "Temurin 17.0.21",
+        "artifacts": [
+          {
+            "abi": "arm64-v8a",
+            "clangTriple": "aarch64-linux-android28",
+            "sha256": "c7df1f6acf6c4652778d3c14ca8ae32ec034964c3c157888954f54240378531e"
+          },
+          {
+            "abi": "x86_64",
+            "clangTriple": "x86_64-linux-android28",
+            "sha256": "87aafc81b6cb8ab4f61198f60262aa908c1d9224bab6499cf31227e10996c4fe"
+          }
+        ],
+        "expectedChecksum": "2412021406753178770",
+        "baselineChecksum": "2412021406753178770",
+        "presentedChecksum": "2412021406753178770",
+        "readbackChecksum": "2412021406753178770",
+        "offscreenStatus": 0,
+        "surfaceShimStatus": 2,
+        "textStatus": 2,
+        "textStatusMeaning": "skipped: host JVM uses the portable typed-failure shim; android.text requires an Android runtime",
+        "deviceProof": "skipped",
+        "deviceProofReason": "No managed Android emulator or physical device is configured on this runner; AVD hardware acceleration is not assumed."
+      },
+      "evidenceBoundary": "The Android CPU adapter, JNI/ANativeWindow bridge, android.text bridge, NDK build script, and host JVM/JNI offscreen proof are checked in. On 2026-12-19 the Android CI job in .github/workflows/ci.yml compiled arm64-v8a and x86_64 with NDK 26.3.11579264/API 28 and observed the host JVM/JNI proof pass; expected, presented, and readback checksums all equal 2412021406753178770, and the host text shim status is 2 (skipped). This is compile plus host-JVM route evidence only: no emulator, physical device, ANativeWindow, or android.text runtime proof was observed, and the 17 per-capability cells are not mapped. Android therefore remains partial.",
+      "remaining": [
+        "Run the proof on a managed emulator or physical Android device and verify ANativeWindow presentation plus android.text metrics/measurement.",
+        "Map per-capability parity evidence instead of inferring it from the shared smoke scene."
+      ]
     },
     {
       "id": "harmonyos",

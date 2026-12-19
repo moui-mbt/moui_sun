@@ -1,0 +1,31 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "wzzc-dev/moui_sun_tests/android_proof"
+
+// Values
+pub fn android_proof_baseline() -> UInt64
+
+pub fn android_proof_checksum() -> UInt64
+
+pub fn android_proof_logical_height_export() -> Int32
+
+pub fn android_proof_logical_width_export() -> Int32
+
+pub fn android_proof_readback_checksum() -> UInt64
+
+pub fn android_proof_run_offscreen() -> Int32
+
+pub fn android_proof_run_surface(UInt64) -> Int32
+
+pub fn android_proof_scale_export() -> Double
+
+pub fn android_proof_scene_checksum() -> UInt64
+
+pub fn android_proof_text_check() -> Int32
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits

@@ -409,6 +409,170 @@ jobs:
           path: MoUI-Sun/artifacts/ios/
           if-no-files-found: warn
 
+  android:
+    name: Android NDK and JVM Sun proof
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    defaults:
+      run:
+        working-directory: MoUI-Sun
+    env:
+      ANDROID_API: "28"
+      MOUI_PDFIUM_DISABLE_PREBUILD_PDFIUM: "1"
+    steps:
+      - name: Checkout MoUI-Sun
+        uses: actions/checkout@v5
+        with:
+          path: MoUI-Sun
+
+      - name: Set up MoonBit
+        shell: bash
+        run: bash scripts/install-moonbit.sh
+
+      - name: Set up Node for Android evidence
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Set up JDK for the host JNI proof
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Cache MoonBit and dependencies
+        uses: actions/cache@v5
+        with:
+          path: |
+            ~/.moon
+            MoUI-Sun/.mooncakes
+          key: ${{ runner.os }}-moui-sun-moon-${{ hashFiles('MoUI-Sun/.moonbit-toolchain', 'MoUI-Sun/moon.work', 'MoUI-Sun/**/moon.mod') }}
+          restore-keys: |
+            ${{ runner.os }}-moui-sun-moon-
+
+      - name: Update MoonBit registry
+        shell: bash
+        run: sh scripts/ci-moon-update.sh
+
+      - name: Install Linux dependencies
+        shell: bash
+        run: bash scripts/set_linux_deps.sh
+
+      - name: Install Android NDK and platform tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          if [[ ! -d "$SDK_ROOT" ]]; then
+            echo "Android SDK root was not found: $SDK_ROOT" >&2
+            exit 1
+          fi
+          SDKMANAGER="${ANDROID_SDKMANAGER:-$(command -v sdkmanager || true)}"
+          if [[ -z "$SDKMANAGER" ]]; then
+            SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -mindepth 3 -maxdepth 3 -type f -path '*/bin/sdkmanager' -print 2>/dev/null | sort -V | tail -1)"
+          fi
+          if [[ -z "$SDKMANAGER" || ! -x "$SDKMANAGER" ]]; then
+            echo "sdkmanager was not found under $SDK_ROOT/cmdline-tools" >&2
+            exit 1
+          fi
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          "$SDKMANAGER" --install "ndk;26.3.11579264" "platforms;android-35" "build-tools;35.0.0"
+          NDK_ROOT="$(find "$SDK_ROOT/ndk" -mindepth 1 -maxdepth 1 -type d -name '26.3.11579264' -print -quit)"
+          if [[ -z "$NDK_ROOT" ]]; then
+            echo "Android NDK 26.3.11579264 was not installed under $SDK_ROOT" >&2
+            exit 1
+          fi
+          echo "ANDROID_NDK_HOME=$NDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_ROOT=$NDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+
+      - name: Check formatting and Android host tests
+        shell: bash
+        run: |
+          moon fmt --check
+          moon check --target native
+          moon test moui_sun/graphics moui_sun/text moui_sun/renderer moui_sun/softbuffer moui_sun/host --target native
+          moon test moui_sun/host/android tests/android_proof --target native
+
+      - name: Build the Android NDK proof libraries
+        shell: bash
+        run: bash scripts/android/build.sh
+
+      - name: Require real Android NDK compile evidence
+        shell: bash
+        run: |
+          node -e '
+          const fs = require("node:fs");
+          const report = JSON.parse(fs.readFileSync("artifacts/android/build.json", "utf8"));
+          console.log(JSON.stringify(report, null, 2));
+          if (report.status !== "passed") {
+            console.error(`Android NDK build did not pass: ${report.status} ${report.reason ?? ""}`);
+            process.exit(1);
+          }
+          if (!Array.isArray(report.artifacts) || report.artifacts.length !== 2) {
+            console.error("Android NDK build did not produce both ABI artifacts");
+            process.exit(1);
+          }
+          '
+
+      - name: Run the host JVM/JNI proof
+        shell: bash
+        timeout-minutes: 10
+        run: bash scripts/android/run-jvm-proof.sh
+
+      - name: Require the JVM proof and record the device proof boundary
+        shell: bash
+        run: |
+          node -e '
+          const fs = require("node:fs");
+          const report = JSON.parse(fs.readFileSync("artifacts/android/jvm-proof.json", "utf8"));
+          console.log(JSON.stringify(report, null, 2));
+          if (report.status !== "passed") {
+            console.error(`Android JVM proof did not pass: ${report.status} ${report.reason ?? ""}`);
+            process.exit(1);
+          }
+          if (report.presentedChecksum !== "2412021406753178770" ||
+              report.readbackChecksum !== "2412021406753178770") {
+            console.error("Android JVM proof checksum mismatch");
+            process.exit(1);
+          }
+          if (report.textStatus === 0) {
+            console.error("Android JVM host proof unexpectedly reported Android text as passing");
+            process.exit(1);
+          }
+          '
+          cat > artifacts/android/device-proof.json <<'JSON'
+          {
+            "schemaVersion": 1,
+            "kind": "moui-sun-android-device-proof",
+            "status": "skipped",
+            "reason": "No managed Android emulator or physical device is configured on this runner; AVD hardware acceleration is not assumed. Compile and host JVM/JNI evidence are not a device proof.",
+            "evidenceBoundary": "device-proof-not-observed"
+          }
+          JSON
+          echo "::warning::Android device proof SKIP: no managed emulator or physical device is configured"
+
+      - name: Report Android proof status
+        if: ${{ always() }}
+        shell: bash
+        run: |
+          for report in artifacts/android/build.json artifacts/android/jvm-proof.json artifacts/android/device-proof.json; do
+            if [[ -f "$report" ]]; then
+              echo "--- $report"
+              cat "$report"
+            else
+              echo "::warning::$report was not written"
+            fi
+          done
+
+      - name: Upload Android build and proof evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: moui-sun-android-proof
+          path: MoUI-Sun/artifacts/android/
+          if-no-files-found: warn
+
   windows:
     name: Windows Sun lab
     runs-on: windows-2022
