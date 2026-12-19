@@ -1223,6 +1223,217 @@ fn color_glyph_layer_paint(
 }
 
 ///|
+fn graphics_color_glyph_stop_color(
+  base : @graphics.Paint,
+  stop : @text.ColorGlyphPaintStop,
+) -> @graphics.Color {
+  if stop.get_uses_foreground() {
+    let base_color = base.get_color()
+    let alpha = (base_color.a.to_int() * stop.get_alpha().to_int() + 127) / 255
+    base_color.with_alpha(alpha.to_int().max(0).min(255).to_byte())
+  } else {
+    let color = stop.get_color()
+    @graphics.Color::new(
+      r=color.get_red(),
+      g=color.get_green(),
+      b=color.get_blue(),
+      a=stop.get_alpha(),
+    )
+  }
+}
+
+///|
+fn graphics_color_glyph_stops(
+  base : @graphics.Paint,
+  paint : @text.ColorGlyphPaint,
+) -> Array[@graphics.PaintGradientStop] {
+  let stops = []
+  for stop in paint.get_stops() {
+    stops.push(
+      @graphics.PaintGradientStop::new(
+        offset=stop.get_offset(),
+        color=graphics_color_glyph_stop_color(base, stop),
+      ),
+    )
+  }
+  stops
+}
+
+///|
+fn graphics_color_glyph_spread(
+  paint_extend : @text.ColorGlyphPaintExtend,
+) -> @graphics.PaintShaderSpread {
+  match paint_extend {
+    Pad => @graphics.PaintShaderSpread::Clamp
+    Repeat => @graphics.PaintShaderSpread::Repeat
+    Reflect => @graphics.PaintShaderSpread::Mirror
+  }
+}
+
+///|
+fn graphics_color_glyph_affine(
+  affine : @text.ColorGlyphAffine,
+) -> @graphics.Transform {
+  @graphics.Transform::affine(
+    a=affine.get_xx(),
+    b=affine.get_xy(),
+    c=affine.get_yx(),
+    d=affine.get_yy(),
+    tx=affine.get_dx(),
+    ty=affine.get_dy(),
+  )
+}
+
+///|
+fn preserve_color_glyph_base_paint(
+  base : @graphics.Paint,
+  paint : @graphics.Paint,
+) -> @graphics.Paint {
+  let result = paint
+    .set_opacity(base.get_opacity())
+    .set_blend_mode(base.get_blend_mode())
+    .set_style(base.get_style())
+  match base.get_filter() {
+    Some(filter) => ignore(result.set_filter(filter))
+    None => ()
+  }
+  result
+}
+
+///|
+/// Convert one resolved COLR v1 paint leaf into a graphics paint in device
+/// space. Geometry is authored in font-design coordinates (y up), so the
+/// shader carries `root_to_device * paint_transform` as its local-to-device
+/// mapping.
+fn color_glyph_mask_paint(
+  base : @graphics.Paint,
+  paint : @text.ColorGlyphPaint,
+  face : @text.FontFace,
+  origin_x : Double,
+  baseline_y : Double,
+  config : @text.LayoutConfig,
+) -> @graphics.Paint {
+  let stops = paint.get_stops()
+  let geometry = paint.get_geometry()
+  match geometry {
+    Solid =>
+      if stops.length() > 0 {
+        let stop = stops[0]
+        if stop.get_uses_foreground() {
+          base
+        } else {
+          preserve_color_glyph_base_paint(
+            base,
+            @graphics.Paint::new().set_color(
+              graphics_color_glyph_stop_color(base, stop),
+            ),
+          )
+        }
+      } else {
+        preserve_color_glyph_base_paint(
+          base,
+          @graphics.Paint::new().set_color(@graphics.Color::transparent()),
+        )
+      }
+    LinearGradient(linear) => {
+      let scale = config.font_size / face.get_units_per_em().to_double()
+      let root_to_device = @graphics.Transform::affine(
+        a=scale,
+        b=0.0,
+        c=0.0,
+        d=-scale,
+        tx=origin_x,
+        ty=baseline_y,
+      )
+      let local_to_device = root_to_device.multiply(
+        graphics_color_glyph_affine(paint.get_transform()),
+      )
+      let shader = @graphics.PaintShader::linear_gradient_stops(
+        x0=linear.get_x0(),
+        y0=linear.get_y0(),
+        x1=linear.get_x1(),
+        y1=linear.get_y1(),
+        stops=graphics_color_glyph_stops(base, paint),
+        spread=graphics_color_glyph_spread(paint.get_extend()),
+      )
+      preserve_color_glyph_base_paint(
+        base,
+        @graphics.Paint::new()
+        .set_color(base.get_color())
+        .set_shader(shader.transformed(local_to_device)),
+      )
+    }
+    RadialGradient(radial) => {
+      let scale = config.font_size / face.get_units_per_em().to_double()
+      let root_to_device = @graphics.Transform::affine(
+        a=scale,
+        b=0.0,
+        c=0.0,
+        d=-scale,
+        tx=origin_x,
+        ty=baseline_y,
+      )
+      let local_to_device = root_to_device.multiply(
+        graphics_color_glyph_affine(paint.get_transform()),
+      )
+      let use_outer = radial.get_radius1() > 0.000000001
+      let cx = if use_outer { radial.get_x1() } else { radial.get_x0() }
+      let cy = if use_outer { radial.get_y1() } else { radial.get_y0() }
+      let radius = if use_outer {
+        radial.get_radius1()
+      } else {
+        radial.get_radius0()
+      }
+      let shader = @graphics.PaintShader::radial_gradient_stops(
+        cx~,
+        cy~,
+        radius~,
+        stops=graphics_color_glyph_stops(base, paint),
+        spread=graphics_color_glyph_spread(paint.get_extend()),
+      )
+      preserve_color_glyph_base_paint(
+        base,
+        @graphics.Paint::new()
+        .set_color(base.get_color())
+        .set_shader(shader.transformed(local_to_device)),
+      )
+    }
+    SweepGradient(sweep) => {
+      let scale = config.font_size / face.get_units_per_em().to_double()
+      let root_to_device = @graphics.Transform::affine(
+        a=scale,
+        b=0.0,
+        c=0.0,
+        d=-scale,
+        tx=origin_x,
+        ty=baseline_y,
+      )
+      let local_to_device = root_to_device.multiply(
+        graphics_color_glyph_affine(paint.get_transform()),
+      )
+      let start_angle = sweep.get_start_angle() * @math.PI / 180.0
+      let sweep_angle = (sweep.get_end_angle() - sweep.get_start_angle()) *
+        @math.PI /
+        180.0
+      let shader = @graphics.PaintShader::sweep_gradient_stops(
+        cx=sweep.get_center_x(),
+        cy=sweep.get_center_y(),
+        start_angle~,
+        sweep_angle~,
+        stops=graphics_color_glyph_stops(base, paint),
+        spread=graphics_color_glyph_spread(paint.get_extend()),
+      )
+      preserve_color_glyph_base_paint(
+        base,
+        @graphics.Paint::new()
+        .set_color(base.get_color())
+        .set_shader(shader.transformed(local_to_device)),
+      )
+    }
+  }
+}
+
+///|
 /// Composite every COLR v0 layer of one glyph. Layers carry absolute device
 /// offsets, so the mask box is composited without an additional origin.
 /// Returns false when the glyph has no usable color path, letting the caller
@@ -1242,13 +1453,14 @@ fn draw_color_glyph_layers(
     ) {
     Ok(layer_masks) => {
       for layer_mask in layer_masks {
-        draw_coverage_mask_at(
-          canvas,
-          layer_mask.get_mask(),
-          0,
-          0,
-          color_glyph_layer_paint(paint, layer_mask.get_layer()),
-        )
+        let mask_paint = match layer_mask.get_paint() {
+          Some(paint_desc) =>
+            color_glyph_mask_paint(
+              paint, paint_desc, face, origin_x, baseline_y, config,
+            )
+          None => color_glyph_layer_paint(paint, layer_mask.get_layer())
+        }
+        draw_coverage_mask_at(canvas, layer_mask.get_mask(), 0, 0, mask_paint)
       }
       true
     }

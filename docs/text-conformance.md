@@ -1,9 +1,9 @@
 # Sun text conformance
 
-`tests/text_conformance` and `tests/text_v2` are deterministic, native-only
-executable suites for the text contracts that the Sun CPU text stack exposes.
-They are executable evidence, not golden-image fixtures, and they never depend
-on fonts installed on the host.
+`tests/text_conformance`, `tests/text_v2`, and `tests/text_v3` are
+deterministic, native-only executable suites for the text contracts that the
+Sun CPU text stack exposes. They are executable evidence, not golden-image
+fixtures, and they never depend on fonts installed on the host.
 
 `tests/text_conformance` covers grapheme clusters, caret and selection
 geometry, font fallback spans, bidi run ordering, and line breaking.
@@ -14,6 +14,13 @@ COLR v0 + CPAL v0/v1 color-glyph masks, alpha compositing, frame clipping,
 malformed/absent monochrome fallback, color diagnostics, and pixel
 determinism.
 
+`tests/text_v3` covers a bounded UAX #9 embedding/override/isolate subset with
+per-character levels and resolved directions, level-aware visual reordering,
+canonical paired-bracket and glyph mirroring, renderer caret consumption of
+isolate levels, and bounded COLR v1 paint consumption for solids,
+linear/radial/sweep gradients, layer lists, glyph clips, transforms,
+foreground paint, alpha, and malformed fallback.
+
 ## Commands
 
 From the repository root:
@@ -21,6 +28,7 @@ From the repository root:
 ```sh
 moon run tests/text_conformance --target native -- --out artifacts/text-conformance
 moon run tests/text_v2 --target native -- --out artifacts/text-v2
+moon run tests/text_v3 --target native -- --out artifacts/text-v3
 ```
 
 Each runner writes two artifacts:
@@ -29,9 +37,12 @@ Each runner writes two artifacts:
 - `artifacts/text-conformance/summary.md` — the readable Markdown summary
 - `artifacts/text-v2/report.json` — the machine-readable report
 - `artifacts/text-v2/summary.md` — the readable Markdown summary
+- `artifacts/text-v3/report.json` — the machine-readable report
+- `artifacts/text-v3/summary.md` — the readable Markdown summary
 
 `artifacts/` is gitignored, matching the existing golden, visual-matrix, and
-parity pattern. CI uploads both report directories as behavior evidence;
+parity pattern. CI uploads all three text report directories as behavior
+evidence;
 generated reports are not checked in. Each runner exits with status 1 when any
 case fails, so a conformance regression fails CI rather than only changing a
 report value.
@@ -90,11 +101,34 @@ without host encoding differences.
 }
 ```
 
+`tests/text_v3` also emits the same per-case shape with its own identity:
+
+```json
+{
+  "schemaVersion": 1,
+  "kind": "moui-sun-text-v3",
+  "suite": "tests/text_v3",
+  "totals": { "cases": 23, "passed": 23, "failed": 0 },
+  "cases": [
+    {
+      "id": "uba.isolate.nested",
+      "category": "bidi",
+      "input": "A\u2067\u0627\u2066BC\u2069\u0645\u2069D",
+      "expectedInvariant": "nested RLI/LRI isolates compute levels 1 and 2 and reorder each isolating sequence",
+      "observed": "levels=[0,0,1,1,2,2,1,1,0,0] directions=[0,0,1,1,0,0,1,1,0,0] visual=A\u0645BC\u0627D",
+      "status": "pass"
+    }
+  ]
+}
+```
+
 ## Fixture policy
 
-Every pass/fail decision uses generated in-memory TrueType faces from
-`tests/text_conformance/fixtures.mbt` and `tests/text_v2/fixtures.mbt`. A
-fixture is built from an explicit code-point list plus fixed metrics:
+Every pass/fail decision that needs a font uses generated in-memory TrueType
+faces from `tests/text_conformance/fixtures.mbt`, `tests/text_v2/fixtures.mbt`,
+and `tests/text_v3/fixtures.mbt`. `tests/text_v3/cases.mbt` bidi probes call the
+shared `BidiPlan` directly; its color probes use generated fonts. A fixture is
+built from an explicit code-point list plus fixed metrics:
 
 - 10 units per em, ascent 10, and a 5-unit advance for every glyph
 - required `head`, `hhea`, `hmtx`, `maxp`, `loca`, empty `glyf`, and format 12
@@ -106,12 +140,16 @@ That is sufficient for segmentation, fallback selection, caret math, selection
 rectangles, and line wrapping. `tests/text_v2/fixtures.mbt` adds generated
 COLR v0 and CPAL v1 tables, a foreground layer (`palette_index = 0xFFFF`), a
 malformed COLR version 1 table, and two-layer fixtures whose coverage masks
-paint deterministic left/right regions. Those fixtures prove mask geometry,
-palette alpha blending, frame clipping, and fallback behavior without host
-fonts, but not real color-glyph ink. There are no checked-in binary font
-fixtures and no third-party shaping engine, ICU, HarfBuzz, Skia, or MoUI source
-snapshot in these suites. MoUI remains the registry dependency
-`wzzc-dev/moui@0.11.2`.
+paint deterministic left/right regions. `tests/text_v3/fixtures.mbt` adds
+10-unit rectangular glyph outlines plus generated COLR v1 BaseGlyphList,
+LayerList, ColorLine, PaintSolid, PaintLinearGradient, PaintRadialGradient,
+PaintSweepGradient, PaintColrLayers, PaintGlyph, PaintTransform, and malformed
+paint graphs, with CPAL v1 palettes. Those fixtures prove level/mirroring
+invariants, mask geometry, gradient probes, transform clipping, alpha blending,
+and fallback behavior without host fonts, but not real color-glyph ink or
+variation. There are no checked-in binary font fixtures and no third-party
+shaping engine, ICU, HarfBuzz, Skia, or MoUI source snapshot in these suites.
+MoUI remains the registry dependency `wzzc-dev/moui@0.11.2`.
 
 ## Coverage
 
@@ -156,6 +194,28 @@ The `tests/text_v2` suite runs 19 cases across three categories:
   `0xFFFF`; two layer masks sharing one offset box; typed errors
   `UnsupportedColorTableVersion(COLR,1)` and `ColorTableMissing(COLR)`.
 
+The `tests/text_v3` suite runs 23 cases across two categories:
+
+- `bidi` (16 cases): `uba.nested.embeddings`, `uba.override.lro`,
+  `uba.override.rlo`, `uba.isolate.rli`, `uba.isolate.nested`,
+  `uba.fsi.ltr`, `uba.fsi.rtl`, `uba.lri.rtl_content`,
+  `uba.reorder.level_sample`, `bidi.canonical.table`, `bidi.brackets.ornate`,
+  `bidi.brackets.nested_canonical`, `bidi.brackets.opposite_direction`,
+  `bidi.brackets.isolate`, `bidi.mirror.non_bracket_symbol`, and
+  `bidi.mirror.fd3e_exception`. The cases assert nested explicit levels,
+  overrides, isolate scanning, implicit I1 levels, level-based reordering,
+  the sorted 130-entry Unicode 16.0 BidiBrackets table mapped through the
+  sorted 438-entry BidiMirroring table, nested/opposite/isolate N0 pairs,
+  non-bracket mirroring (`U+2208` to `U+220B`), and the canonical exclusion of
+  `U+FD3E`/`U+FD3F` from bracket pairing.
+- `color` (7 cases): `color.v1.transform_solid`,
+  `color.v1.linear_gradient`, `color.v1.radial_gradient`,
+  `color.v1.sweep_gradient`, `color.v1.paint_colr_layers_alpha`,
+  `color.v1.foreground_solid`, and `color.v1.malformed_fallback`. The cases
+  assert PaintTransform clip movement, linear/radial/sweep pixel probes,
+  bottom-up PaintColrLayers alpha compositing, foreground PaintSolid, typed
+  unsupported/cycle diagnostics, and monochrome rendering fallback.
+
 ## Fixed gaps and evidence
 
 This change makes the following gaps executable and fixes them:
@@ -172,13 +232,21 @@ This change makes the following gaps executable and fixes them:
   at a grapheme boundary, and `unicode_linebreak.mbt` refuses breaks before
   combining marks, emoji modifiers, ZWJ, and flag pairs. Hyphenated Latin words
   split after the hyphen, not before it.
-- **Bidi ordering**: `moui_sun/text/bidi.mbt` exposes a shared deterministic
-  `BidiPlan` with first-strong base direction, neutral/digit resolution,
-  grapheme-cluster runs, logical and visual cluster mappings, and paired ASCII
-  bracket mirroring. `moui_sun_renderer/renderer_text_layout.mbt` and
-  `renderer_text_draw.mbt` consume the same plan for visual text and caret
-  boundary mapping. Focused tests are in `moui_sun/text/bidi_test.mbt`,
-  `moui_sun_renderer/renderer_text_fallback_test.mbt`, and `tests/text_v2`.
+- **Bidi levels and mirroring**: `moui_sun/text/bidi.mbt` exposes a shared
+  deterministic `BidiPlan` with a bounded UAX #9 subset covering explicit
+  embedding, override, and isolate levels (X1-X8), isolating run sequences
+  (BD13), weak/numeric rules W1-W7, bracket and neutral rules N0-N2, implicit
+  levels I1-I2, line resets L1, level reordering L2, and glyph mirroring L4.
+  `moui_sun/text/bidi_tables.mbt` carries the canonical Unicode 16.0
+  BidiBrackets table (130 entries) and BidiMirroring table (438 entries), while
+  the legacy ASCII bracket case in `tests/text_v2` remains passing.
+  `BidiPlan` exposes per-source level, resolved-direction, mirroring, and
+  logical/visual mapping queries, and `moui_sun_renderer/renderer_text_layout.mbt`
+  plus `renderer_text_draw.mbt` consume the plan for visual order, mirroring,
+  and level-aware caret boundary mapping. Focused tests are in
+  `moui_sun/text/bidi_test.mbt`,
+  `moui_sun_renderer/renderer_text_fallback_test.mbt`, `tests/text_v2`, and
+  `tests/text_v3/cases.mbt`.
 - **Color glyphs and fallback**: `moui_sun/text/color.mbt` lazily parses COLR
   v0 + CPAL v0/v1 into RGBA palette colors, layer ids, palette indices, alphas,
   the foreground index, coverage masks, and typed errors.
@@ -189,39 +257,60 @@ This change makes the following gaps executable and fixes them:
   `colr-cpal-color-mask` only when color readiness is true, and `coverage-mask`
   otherwise. Focused tests are in
   `moui_sun_renderer/renderer_text_fallback_test.mbt` and `tests/text_v2`.
+- **COLR v1 bounded paints**: `moui_sun/text/color.mbt` parses COLR v1
+  BaseGlyphList and LayerList records, PaintSolid, PaintLinearGradient,
+  PaintRadialGradient, PaintSweepGradient, PaintColrLayers, PaintGlyph, and
+  PaintTransform, with foreground palette index `0xFFFF`, CPAL alpha, extend
+  modes, accumulated transforms/clips, and typed invalid-offset, cycle, depth,
+  palette, glyph, and unsupported-format errors. `moui_sun/text/rasterizer.mbt`
+  rasterizes transformed simple-glyph clips, and `moui_sun/renderer/renderer_text.mbt`
+  consumes resolved paint leaves as solids or transformed graphics gradient
+  shaders with run opacity, blend, filter, frame clipping, and monochrome
+  fallback when parsing fails or traversal is unsupported. Focused cases are in
+  `tests/text_v3/color_cases.mbt`.
 
 The suite evidence is registered in `tests/parity/matrix.json` for the desktop
 `Text`, `TextShaping`, and `EmojiText` cells and as the
-`sun-text-conformance` and `sun-text-v2` automation suites, and in
-`docs/competitive-matrix.json` as `sun-text-conformance` and `sun-text-v2`.
-`TextShaping` and `EmojiText` remain `partial`: the suites prove cluster,
-caret, fallback, wrapping, shared bidi-plan, bracket-mirroring, and COLR
-v0/CPAL mask/compositing behavior in the CPU text stack, but not the full
-shaping or color-emoji contract. The iOS route adds a CPU/CoreText host adapter
-and simulator proof, but these suites have not mapped those results to iOS
-capability cells. Android has no route, and HarmonyOS has only a source-only
-CPU/ArkUI route with no observed OHOS runtime, so every mobile capability cell
-remains `unknown`. `checks/capabilities.json` is unchanged because there is no
-genuine provider status change.
+`sun-text-conformance`, `sun-text-v2`, and `sun-text-v3` automation suites, and
+in `docs/competitive-matrix.json` as `sun-text-conformance`, `sun-text-v2`,
+and `sun-text-v3`. `TextShaping` and `EmojiText` remain `partial`: the suites
+prove cluster, caret, fallback, wrapping, bounded UBA levels/mirroring, and
+COLR v0/CPAL plus bounded COLR v1 paint behavior in the CPU text stack, but
+not the full shaping or color-emoji contract. The iOS route adds a CPU/CoreText
+host adapter and simulator proof, but these suites have not mapped those
+results to iOS capability cells. Android has a partial CPU/JNI route, and
+HarmonyOS has only a source-only CPU/ArkUI route with no observed OHOS runtime,
+so every mobile capability cell remains `unknown`. `checks/capabilities.json`
+is unchanged because there is no genuine provider status change.
 
 ## Remaining known gaps
 
 - Grapheme segmentation is a documented UAX #29 subset, not a generated full
   property table. It covers the scripts exercised here and falls back to one
   cluster per scalar for unknown scripts.
-- Bidi is a simplified run planner, not the full Unicode bidi algorithm: no
-  embedding levels or full bracket-pair resolution are computed, and mirroring
-  is limited to paired ASCII brackets rather than the full Unicode mirroring
-  tables. The renderer now consumes `BidiPlan`, but full UBA resolution remains
-  a documented gap.
-- Color support is limited to COLR v0 + CPAL v0/v1. COLR v1 (gradients,
-  variation, and transforms), full color-emoji shaping/fallback, and real-font
-  color-glyph ink proof remain gaps; malformed or absent tables keep the
-  monochrome coverage fallback.
+- Bidi remains a bounded UAX #9 subset, not full UAX #9: class assignment uses
+  deterministic script ranges rather than the full UCD property tables, BN
+  handling is limited, base direction covers the first paragraph only, and
+  BD16 canonical-equivalent bracket resolution is not applied. The canonical
+  BidiBrackets/BidiMirroring tables and X1-X8/W1-W7/N0-N2/I1-I2/L1-L2/L4 subset
+  are tested, but full UBA resolution is not claimed.
+- COLR v1 support is bounded to static BaseGlyphList/LayerList paint graphs
+  with PaintSolid, PaintLinearGradient, PaintRadialGradient,
+  PaintSweepGradient, PaintColrLayers, PaintGlyph, and PaintTransform.
+  Variable paints/variation store, PaintComposite, PaintClipList,
+  PaintColrGlyph, composite-glyph clips, and full color-emoji shaping/fallback
+  remain gaps. Linear gradient `p2` is retained as metadata but ignored by
+  rendering; radial rendering chooses the outer circle when `radius1 > 0` and
+  the inner circle otherwise instead of interpolating two-circle geometry;
+  sweep/transformed gradient sampling follows the existing graphics shader
+  approximations; stop offsets are clamped/normalized, and unsupported or
+  malformed paints fall back to monochrome.
 - Shaping remains the deliberately simplified `ShapingBuffer::shape`; there is
   no HarfBuzz/ICU/native paragraph shaper and no color-emoji or glyph-ink proof.
-- Fixtures have empty outlines and geometric color masks, so they prove
-  metrics, clusters, fallback, line geometry, mask compositing, and clipping,
-  not rasterization quality or real font fallback on a host.
+- V2 fixtures have empty outlines and geometric color masks; v3 fixtures add
+  rectangular outlines and generated paint tables. Together they prove
+  metrics, clusters, fallback, line geometry, mask compositing, transform
+  clipping, gradient probes, and fallback behavior, not real-font shading
+  quality, variation, or host fallback.
 - macOS and Windows CI do not yet run these suites as mandatory steps; Linux CI
-  does, and both suites are native-only and host-font independent.
+  does, and all three suites are native-only and host-font independent.

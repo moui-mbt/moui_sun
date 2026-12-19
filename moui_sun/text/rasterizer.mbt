@@ -1343,6 +1343,29 @@ fn Rasterizer::rasterize_glyph(
 }
 
 ///|
+/// Rasterize a simple glyph under a COLR v1 affine transform. The transform
+/// is applied in font-design coordinates before the origin/scale mapping.
+fn Rasterizer::rasterize_glyph_transformed(
+  self : Rasterizer,
+  glyph : SimpleGlyph,
+  affine : ColorGlyphAffine,
+  x : Double,
+  y : Double,
+  scale : Double,
+) -> Unit {
+  let segments = []
+  for contour in glyph.contours {
+    let contour_segments = flatten_contour_transformed(
+      contour, x, y, scale, affine,
+    )
+    for segment in contour_segments {
+      segments.push(segment)
+    }
+  }
+  scanline_fill_with_aa(self, segments)
+}
+
+///|
 /// Rasterize laid-out text from a parsed font face into this rasterizer.
 pub fn Rasterizer::rasterize_text_face(
   self : Rasterizer,
@@ -1614,6 +1637,74 @@ fn flatten_contour(
 }
 
 ///|
+fn flatten_contour_transformed(
+  contour : GlyphContour,
+  x : Double,
+  y : Double,
+  scale : Double,
+  affine : ColorGlyphAffine,
+) -> Array[LineSegment] {
+  let points = contour.points
+  let segments = []
+  let len = points.length()
+  guard len >= 2 else { return segments }
+
+  let first = transform_point_transformed(points[0], x, y, scale, affine)
+  let last = transform_point_transformed(points[len - 1], x, y, scale, affine)
+  let mut current = if first.curve_on {
+    first
+  } else if last.curve_on {
+    last
+  } else {
+    midpoint(last, first)
+  }
+  let mut index = if first.curve_on { 1 } else { 0 }
+  let mut processed = 0
+
+  while processed < len {
+    let point = transform_point_transformed(
+      points[index % len],
+      x,
+      y,
+      scale,
+      affine,
+    )
+    if point.curve_on {
+      segments.push({
+        x0: current.cx,
+        y0: current.cy,
+        x1: point.cx,
+        y1: point.cy,
+      })
+      current = point
+      index = index + 1
+      processed = processed + 1
+    } else {
+      let next = transform_point_transformed(
+        points[(index + 1) % len],
+        x,
+        y,
+        scale,
+        affine,
+      )
+      if next.curve_on {
+        push_quadratic_segments(segments, current, point, next)
+        current = next
+        index = index + 2
+        processed = processed + 2
+      } else {
+        let implicit = midpoint(point, next)
+        push_quadratic_segments(segments, current, point, implicit)
+        current = implicit
+        index = index + 1
+        processed = processed + 1
+      }
+    }
+  }
+  segments
+}
+
+///|
 fn transform_point(
   point : GlyphPoint,
   x : Double,
@@ -1623,6 +1714,26 @@ fn transform_point(
   {
     cx: x + point.x.to_double() * scale,
     cy: y - point.y.to_double() * scale,
+    curve_on: point.on_curve,
+  }
+}
+
+///|
+fn transform_point_transformed(
+  point : GlyphPoint,
+  x : Double,
+  y : Double,
+  scale : Double,
+  affine : ColorGlyphAffine,
+) -> CurvePoint {
+  let (design_x, design_y) = color_affine_point(
+    affine,
+    point.x.to_double(),
+    point.y.to_double(),
+  )
+  {
+    cx: x + design_x * scale,
+    cy: y - design_y * scale,
     curve_on: point.on_curve,
   }
 }

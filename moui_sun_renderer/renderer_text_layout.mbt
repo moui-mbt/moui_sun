@@ -308,13 +308,14 @@ fn sun_text_visual_order_metadata(
   let plan = @sun_text.plan_bidi_runs(text)
   let logical_clusters = sun_text_plan_logical_cluster_text(text, plan)
   let visual_clusters = sun_text_plan_visual_cluster_text(text, plan)
+  let visual_text = @sun_text.bidi_visual_text(text, plan)
   {
     logical_text: sun_text_join_clusters(logical_clusters),
-    visual_text: @sun_text.bidi_visual_text(text, plan),
+    visual_text,
     logical_cluster_count: logical_clusters.length(),
     visual_cluster_count: visual_clusters.length(),
     segment_count: sun_text_segment_count(visual_clusters),
-    glyph_count: text.to_array().length(),
+    glyph_count: visual_text.to_array().length(),
     visual_order_differs: !sun_text_cluster_arrays_equal(
       logical_clusters, visual_clusters,
     ),
@@ -329,13 +330,15 @@ fn sun_text_plan_logical_cluster_text(
 ) -> Array[String] {
   let clusters : Array[String] = []
   for cluster in plan.get_logical_clusters() {
-    clusters.push(
-      sun_text_source_cluster_text(
-        text,
-        cluster.get_source_start(),
-        cluster.get_source_end(),
-      ),
-    )
+    if !cluster.get_removed() {
+      clusters.push(
+        sun_text_source_cluster_text(
+          text,
+          cluster.get_source_start(),
+          cluster.get_source_end(),
+        ),
+      )
+    }
   }
   clusters
 }
@@ -347,15 +350,31 @@ fn sun_text_plan_visual_cluster_text(
 ) -> Array[String] {
   let visual : Array[String] = []
   for cluster in plan.get_visual_clusters() {
-    visual.push(
-      sun_text_source_cluster_text(
+    if !cluster.get_removed() {
+      let cluster_text = sun_text_source_cluster_text(
         text,
         cluster.get_source_start(),
         cluster.get_source_end(),
-      ),
-    )
+      )
+      if cluster.get_level() % 2 == 1 && cluster.get_mirrored() {
+        visual.push(sun_text_mirror_text(cluster_text))
+      } else {
+        visual.push(cluster_text)
+      }
+    }
   }
   visual
+}
+
+///|
+fn sun_text_mirror_text(text : String) -> String {
+  let builder = StringBuilder(capacity=text.length())
+  for ch in text {
+    builder.write_char(
+      @sun_text.bidi_mirror_codepoint(ch.to_int()).unsafe_to_char(),
+    )
+  }
+  builder.to_string()
 }
 
 ///|
@@ -383,14 +402,13 @@ fn sun_text_source_cluster_text(
 
 ///|
 /// Map a logical source boundary to the corresponding boundary in visual text.
-///
-/// The target visual run is the run containing the logical character before
-/// the boundary, and every earlier visual run contributes its full scalar
-/// length. Inside that run, an LTR run contributes clusters whose source end
-/// is at or before the boundary, while an RTL run contributes clusters whose
-/// source start is at or after the boundary. This keeps embedded opposite-
-/// direction runs (Latin/digits inside RTL, RTL inside LTR) aligned with their
-/// own visual cluster direction and never splits a grapheme cluster.
+/// The target is found from the logical cluster containing the character
+/// before the boundary. Visible clusters are grouped into contiguous visual
+/// level blocks: every earlier block contributes its full scalar length, and
+/// inside the target block even-level clusters contribute through their source
+/// end while odd-level clusters contribute from their source start. Removed
+/// directional controls never render, so boundaries after them anchor at their
+/// visual position without adding display scalars.
 fn sun_text_visual_boundary_for_source(
   plan : @sun_text.BidiPlan,
   text : String,
@@ -400,62 +418,98 @@ fn sun_text_visual_boundary_for_source(
   let visual_clusters = plan.get_visual_clusters()
   guard visual_clusters.length() > 0 else { return 0 }
   let preceding = code_unit_boundary - 1
-  let mut target_cluster : @sun_text.BidiVisualCluster? = None
+  let logical_clusters = plan.get_logical_clusters()
+  let mut target_source_start = -1
+  let mut target_source_end = -1
+  let mut target_removed = false
   if preceding >= 0 {
-    for cluster in visual_clusters {
+    for cluster in logical_clusters {
       if preceding >= cluster.get_source_start() &&
         preceding < cluster.get_source_end() {
-        target_cluster = Some(cluster)
+        target_source_start = cluster.get_source_start()
+        target_source_end = cluster.get_source_end()
+        target_removed = cluster.get_removed()
         break
       }
     }
   } else {
-    for cluster in visual_clusters {
+    for cluster in logical_clusters {
       if cluster.get_source_start() == 0 {
-        target_cluster = Some(cluster)
+        target_source_start = cluster.get_source_start()
+        target_source_end = cluster.get_source_end()
+        target_removed = cluster.get_removed()
         break
       }
     }
   }
-  let target = match target_cluster {
-    Some(cluster) => cluster
-    None => return 0
-  }
-  let target_source_run_index = target.get_run_index()
-  let visual_runs = plan.get_visual_runs()
+  guard target_source_start >= 0 else { return 0 }
   let mut target_visual_index = -1
-  for visual_run in visual_runs {
-    if target.get_source_start() >= visual_run.get_start_index() &&
-      target.get_source_end() <= visual_run.get_end_index() {
-      target_visual_index = visual_run.get_visual_index()
+  for cluster in visual_clusters {
+    if cluster.get_source_start() == target_source_start &&
+      cluster.get_source_end() == target_source_end {
+      target_visual_index = cluster.get_visual_index()
       break
     }
   }
   guard target_visual_index >= 0 else { return 0 }
-  let mut offset = 0
-  for visual_run in visual_runs {
-    if visual_run.get_visual_index() < target_visual_index {
-      offset += sun_text_scalar_count_between(
-        text,
-        visual_run.get_start_index(),
-        visual_run.get_end_index(),
-      )
-    }
-  }
-  for cluster in visual_clusters {
-    if cluster.get_run_index() == target_source_run_index {
-      let length = sun_text_scalar_count_between(
-        text,
-        cluster.get_source_start(),
-        cluster.get_source_end(),
-      )
-      if cluster.get_direction() == @sun_text.TextDirection::left_to_right() {
-        if cluster.get_source_end() <= code_unit_boundary {
-          offset += length
-        }
-      } else if cluster.get_source_start() >= code_unit_boundary {
-        offset = offset + length
+  if target_removed {
+    let mut offset = 0
+    for cluster in visual_clusters {
+      if !cluster.get_removed() &&
+        cluster.get_visual_index() < target_visual_index {
+        offset += sun_text_scalar_count_between(
+          text,
+          cluster.get_source_start(),
+          cluster.get_source_end(),
+        )
       }
+    }
+    return offset
+  }
+  let visible : Array[@sun_text.BidiVisualCluster] = []
+  let mut target_visible_index = -1
+  for cluster in visual_clusters {
+    if cluster.get_removed() {
+      continue
+    }
+    if cluster.get_visual_index() == target_visual_index {
+      target_visible_index = visible.length()
+    }
+    visible.push(cluster)
+  }
+  guard target_visible_index >= 0 else { return 0 }
+  let target_level = visible[target_visible_index].get_level()
+  let mut block_start = target_visible_index
+  while block_start > 0 && visible[block_start - 1].get_level() == target_level {
+    block_start = block_start - 1
+  }
+  let mut block_end = target_visible_index + 1
+  while block_end < visible.length() &&
+        visible[block_end].get_level() == target_level {
+    block_end = block_end + 1
+  }
+  let mut offset = 0
+  for visible_index in 0..<block_start {
+    let cluster = visible[visible_index]
+    offset += sun_text_scalar_count_between(
+      text,
+      cluster.get_source_start(),
+      cluster.get_source_end(),
+    )
+  }
+  for visible_index in block_start..<block_end {
+    let cluster = visible[visible_index]
+    let length = sun_text_scalar_count_between(
+      text,
+      cluster.get_source_start(),
+      cluster.get_source_end(),
+    )
+    if cluster.get_direction() == @sun_text.TextDirection::left_to_right() {
+      if cluster.get_source_end() <= code_unit_boundary {
+        offset += length
+      }
+    } else if cluster.get_source_start() >= code_unit_boundary {
+      offset += length
     }
   }
   offset

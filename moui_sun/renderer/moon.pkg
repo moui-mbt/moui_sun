@@ -1,4 +1,5 @@
 import {
+  "moonbitlang/core/math",
   "wzzc-dev/moui_sun/graphics",
   "wzzc-dev/moui_sun/text",
 }

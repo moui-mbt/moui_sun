@@ -13,6 +13,11 @@ pub(all) enum ColorGlyphError {
   MissingColorPalette
   ColorGlyphMissing(Int32)
   InvalidColorGlyphId(Int32)
+  InvalidColorPaintOffset(Int32, Int32)
+  UnsupportedColorPaintFormat(Int32)
+  InvalidColorPaintGlyphId(Int32)
+  ColorPaintCycle(Int32)
+  ColorPaintDepthExceeded(Int32)
 }
 
 ///|
@@ -102,11 +107,415 @@ pub fn ColorGlyphLayer::get_uses_foreground(self : ColorGlyphLayer) -> Bool {
 }
 
 ///|
+/// COLR v1 Affine2x3 transform in font-unit design coordinates.
+///
+/// The matrix maps `x' = xx*x + xy*y + dx` and
+/// `y' = yx*x + yy*y + dy`.
+#derive(Eq, Debug)
+pub struct ColorGlyphAffine {
+  xx : Double
+  yx : Double
+  xy : Double
+  yy : Double
+  dx : Double
+  dy : Double
+}
+
+///|
+pub extend ColorGlyphAffine with Debug::{to_repr}
+
+///|
+pub extend ColorGlyphAffine with Eq::{not_equal, equal}
+
+///|
+pub fn ColorGlyphAffine::get_xx(self : ColorGlyphAffine) -> Double {
+  self.xx
+}
+
+///|
+pub fn ColorGlyphAffine::get_yx(self : ColorGlyphAffine) -> Double {
+  self.yx
+}
+
+///|
+pub fn ColorGlyphAffine::get_xy(self : ColorGlyphAffine) -> Double {
+  self.xy
+}
+
+///|
+pub fn ColorGlyphAffine::get_yy(self : ColorGlyphAffine) -> Double {
+  self.yy
+}
+
+///|
+pub fn ColorGlyphAffine::get_dx(self : ColorGlyphAffine) -> Double {
+  self.dx
+}
+
+///|
+pub fn ColorGlyphAffine::get_dy(self : ColorGlyphAffine) -> Double {
+  self.dy
+}
+
+///|
+fn color_affine_identity() -> ColorGlyphAffine {
+  { xx: 1.0, yx: 0.0, xy: 0.0, yy: 1.0, dx: 0.0, dy: 0.0, }
+}
+
+///|
+fn color_affine_multiply(
+  outer : ColorGlyphAffine,
+  inner : ColorGlyphAffine,
+) -> ColorGlyphAffine {
+  {
+    xx: outer.xx * inner.xx + outer.xy * inner.yx,
+    yx: outer.yx * inner.xx + outer.yy * inner.yx,
+    xy: outer.xx * inner.xy + outer.xy * inner.yy,
+    yy: outer.yx * inner.xy + outer.yy * inner.yy,
+    dx: outer.xx * inner.dx + outer.xy * inner.dy + outer.dx,
+    dy: outer.yx * inner.dx + outer.yy * inner.dy + outer.dy,
+  }
+}
+
+///|
+/// One COLR v1 PaintGlyph clip: a glyph outline sampled with the affine
+/// transform active at that PaintGlyph node.
+#derive(Eq, Debug)
+pub struct ColorGlyphClip {
+  glyph_id : Int32
+  transform : ColorGlyphAffine
+}
+
+///|
+pub extend ColorGlyphClip with Debug::{to_repr}
+
+///|
+pub extend ColorGlyphClip with Eq::{not_equal, equal}
+
+///|
+pub fn ColorGlyphClip::get_glyph_id(self : ColorGlyphClip) -> Int32 {
+  self.glyph_id
+}
+
+///|
+pub fn ColorGlyphClip::get_transform(self : ColorGlyphClip) -> ColorGlyphAffine {
+  self.transform
+}
+
+///|
+/// COLR v1 PaintLinearGradient geometry in font-unit design coordinates.
+#derive(Eq, Debug)
+pub struct ColorGlyphLinearGradient {
+  x0 : Double
+  y0 : Double
+  x1 : Double
+  y1 : Double
+  x2 : Double
+  y2 : Double
+}
+
+///|
+pub extend ColorGlyphLinearGradient with Debug::{to_repr}
+
+///|
+pub extend ColorGlyphLinearGradient with Eq::{not_equal, equal}
+
+///|
+pub fn ColorGlyphLinearGradient::get_x0(
+  self : ColorGlyphLinearGradient,
+) -> Double {
+  self.x0
+}
+
+///|
+pub fn ColorGlyphLinearGradient::get_y0(
+  self : ColorGlyphLinearGradient,
+) -> Double {
+  self.y0
+}
+
+///|
+pub fn ColorGlyphLinearGradient::get_x1(
+  self : ColorGlyphLinearGradient,
+) -> Double {
+  self.x1
+}
+
+///|
+pub fn ColorGlyphLinearGradient::get_y1(
+  self : ColorGlyphLinearGradient,
+) -> Double {
+  self.y1
+}
+
+///|
+pub fn ColorGlyphLinearGradient::get_x2(
+  self : ColorGlyphLinearGradient,
+) -> Double {
+  self.x2
+}
+
+///|
+pub fn ColorGlyphLinearGradient::get_y2(
+  self : ColorGlyphLinearGradient,
+) -> Double {
+  self.y2
+}
+
+///|
+/// COLR v1 PaintRadialGradient geometry in font-unit design coordinates.
+#derive(Eq, Debug)
+pub struct ColorGlyphRadialGradient {
+  x0 : Double
+  y0 : Double
+  radius0 : Double
+  x1 : Double
+  y1 : Double
+  radius1 : Double
+}
+
+///|
+pub extend ColorGlyphRadialGradient with Debug::{to_repr}
+
+///|
+pub extend ColorGlyphRadialGradient with Eq::{not_equal, equal}
+
+///|
+pub fn ColorGlyphRadialGradient::get_x0(
+  self : ColorGlyphRadialGradient,
+) -> Double {
+  self.x0
+}
+
+///|
+pub fn ColorGlyphRadialGradient::get_y0(
+  self : ColorGlyphRadialGradient,
+) -> Double {
+  self.y0
+}
+
+///|
+pub fn ColorGlyphRadialGradient::get_radius0(
+  self : ColorGlyphRadialGradient,
+) -> Double {
+  self.radius0
+}
+
+///|
+pub fn ColorGlyphRadialGradient::get_x1(
+  self : ColorGlyphRadialGradient,
+) -> Double {
+  self.x1
+}
+
+///|
+pub fn ColorGlyphRadialGradient::get_y1(
+  self : ColorGlyphRadialGradient,
+) -> Double {
+  self.y1
+}
+
+///|
+pub fn ColorGlyphRadialGradient::get_radius1(
+  self : ColorGlyphRadialGradient,
+) -> Double {
+  self.radius1
+}
+
+///|
+/// COLR v1 PaintSweepGradient geometry with biased F2DOT14 angles already
+/// converted to counter-clockwise degrees.
+#derive(Eq, Debug)
+pub struct ColorGlyphSweepGradient {
+  center_x : Double
+  center_y : Double
+  start_angle : Double
+  end_angle : Double
+}
+
+///|
+pub extend ColorGlyphSweepGradient with Debug::{to_repr}
+
+///|
+pub extend ColorGlyphSweepGradient with Eq::{not_equal, equal}
+
+///|
+pub fn ColorGlyphSweepGradient::get_center_x(
+  self : ColorGlyphSweepGradient,
+) -> Double {
+  self.center_x
+}
+
+///|
+pub fn ColorGlyphSweepGradient::get_center_y(
+  self : ColorGlyphSweepGradient,
+) -> Double {
+  self.center_y
+}
+
+///|
+pub fn ColorGlyphSweepGradient::get_start_angle(
+  self : ColorGlyphSweepGradient,
+) -> Double {
+  self.start_angle
+}
+
+///|
+pub fn ColorGlyphSweepGradient::get_end_angle(
+  self : ColorGlyphSweepGradient,
+) -> Double {
+  self.end_angle
+}
+
+///|
+/// Leaf paint geometry supported by the bounded COLR v1 consume path.
+#derive(Eq, Debug)
+pub(all) enum ColorGlyphPaintGeometry {
+  Solid
+  LinearGradient(ColorGlyphLinearGradient)
+  RadialGradient(ColorGlyphRadialGradient)
+  SweepGradient(ColorGlyphSweepGradient)
+}
+
+///|
+pub extend ColorGlyphPaintGeometry with Debug::{to_repr}
+
+///|
+pub extend ColorGlyphPaintGeometry with Eq::{not_equal, equal}
+
+///|
+/// ColorLine extend mode.
+#derive(Eq, Debug)
+pub(all) enum ColorGlyphPaintExtend {
+  Pad
+  Repeat
+  Reflect
+}
+
+///|
+pub extend ColorGlyphPaintExtend with Debug::{to_repr}
+
+///|
+pub extend ColorGlyphPaintExtend with Eq::{not_equal, equal}
+
+///|
+/// One resolved COLR v1 color stop. `alpha` is the effective alpha byte after
+/// multiplying the COLR F2DOT14 alpha by the CPAL alpha (or the foreground
+/// alpha for palette index 0xFFFF).
+#derive(Eq, Debug)
+pub struct ColorGlyphPaintStop {
+  offset : Double
+  palette_index : Int32
+  alpha : Byte
+  color : FontPaletteColor
+  uses_foreground : Bool
+}
+
+///|
+pub extend ColorGlyphPaintStop with Debug::{to_repr}
+
+///|
+pub extend ColorGlyphPaintStop with Eq::{not_equal, equal}
+
+///|
+pub fn ColorGlyphPaintStop::get_offset(self : ColorGlyphPaintStop) -> Double {
+  self.offset
+}
+
+///|
+pub fn ColorGlyphPaintStop::get_palette_index(
+  self : ColorGlyphPaintStop,
+) -> Int32 {
+  self.palette_index
+}
+
+///|
+pub fn ColorGlyphPaintStop::get_alpha(self : ColorGlyphPaintStop) -> Byte {
+  self.alpha
+}
+
+///|
+pub fn ColorGlyphPaintStop::get_color(
+  self : ColorGlyphPaintStop,
+) -> FontPaletteColor {
+  self.color
+}
+
+///|
+pub fn ColorGlyphPaintStop::get_uses_foreground(
+  self : ColorGlyphPaintStop,
+) -> Bool {
+  self.uses_foreground
+}
+
+///|
+/// One resolved COLR v1 paint leaf. `clips` are ordered from outermost to
+/// innermost PaintGlyph regions; `transform` is the accumulated leaf fill
+/// transform in font-unit design coordinates.
+#derive(Eq, Debug)
+pub struct ColorGlyphPaint {
+  geometry : ColorGlyphPaintGeometry
+  stops : Array[ColorGlyphPaintStop]
+  clips : Array[ColorGlyphClip]
+  transform : ColorGlyphAffine
+  paint_extend : ColorGlyphPaintExtend
+  paint_format : Int32
+}
+
+///|
+pub extend ColorGlyphPaint with Debug::{to_repr}
+
+///|
+pub extend ColorGlyphPaint with Eq::{not_equal, equal}
+
+///|
+pub fn ColorGlyphPaint::get_geometry(
+  self : ColorGlyphPaint,
+) -> ColorGlyphPaintGeometry {
+  self.geometry
+}
+
+///|
+pub fn ColorGlyphPaint::get_stops(
+  self : ColorGlyphPaint,
+) -> Array[ColorGlyphPaintStop] {
+  copy_color_paint_stops(self.stops)
+}
+
+///|
+pub fn ColorGlyphPaint::get_clips(
+  self : ColorGlyphPaint,
+) -> Array[ColorGlyphClip] {
+  copy_color_clips(self.clips)
+}
+
+///|
+pub fn ColorGlyphPaint::get_transform(
+  self : ColorGlyphPaint,
+) -> ColorGlyphAffine {
+  self.transform
+}
+
+///|
+pub fn ColorGlyphPaint::get_extend(
+  self : ColorGlyphPaint,
+) -> ColorGlyphPaintExtend {
+  self.paint_extend
+}
+
+///|
+pub fn ColorGlyphPaint::get_paint_format(self : ColorGlyphPaint) -> Int32 {
+  self.paint_format
+}
+
+///|
 /// Checked COLR v0 color glyph: a base glyph and its ordered layers.
 #derive(Eq, Debug)
 pub struct ColorGlyph {
   base_glyph_id : Int32
   layers : Array[ColorGlyphLayer]
+  paints : Array[ColorGlyphPaint]
+  is_v1 : Bool
 }
 
 ///|
@@ -126,11 +535,24 @@ pub fn ColorGlyph::get_layers(self : ColorGlyph) -> Array[ColorGlyphLayer] {
 }
 
 ///|
+/// Get the resolved COLR v1 paint leaves in z-order.
+pub fn ColorGlyph::get_paints(self : ColorGlyph) -> Array[ColorGlyphPaint] {
+  copy_color_paints(self.paints)
+}
+
+///|
+/// Return whether this glyph resolved from a COLR v1 BaseGlyphList record.
+pub fn ColorGlyph::is_paint_glyph(self : ColorGlyph) -> Bool {
+  self.is_v1
+}
+
+///|
 /// One rasterized COLR layer, carrying the coverage mask and the paint color
 /// the renderer must composite it with.
 #derive(Debug)
 pub struct ColorGlyphLayerMask {
   layer : ColorGlyphLayer
+  paint : ColorGlyphPaint?
   mask : CoverageMask
 }
 
@@ -152,6 +574,15 @@ pub fn ColorGlyphLayerMask::get_mask(
 }
 
 ///|
+/// Return the COLR v1 paint descriptor when this mask came from a paint
+/// graph, or None for a COLR v0 solid layer mask.
+pub fn ColorGlyphLayerMask::get_paint(
+  self : ColorGlyphLayerMask,
+) -> ColorGlyphPaint? {
+  self.paint
+}
+
+///|
 #derive(Debug)
 priv struct ColrBaseRecord {
   glyph_id : Int32
@@ -168,6 +599,13 @@ priv struct ColrLayerRecord {
 
 ///|
 #derive(Debug)
+priv struct ColrV1BaseGlyphRecord {
+  glyph_id : Int32
+  paint_offset : Int32
+}
+
+///|
+#derive(Debug)
 priv struct ColorPaletteTable {
   palette_entries : Int32
   palette_count : Int32
@@ -179,8 +617,13 @@ priv struct ColorPaletteTable {
 ///|
 #derive(Debug)
 priv struct ColorTable {
+  version : Int32
   base_records : Array[ColrBaseRecord]
   layer_records : Array[ColrLayerRecord]
+  v1_base_glyph_list_offset : Int32
+  v1_layer_list_offset : Int32
+  v1_base_records : Array[ColrV1BaseGlyphRecord]
+  v1_layer_paint_offsets : Array[Int32]
   cpal : ColorPaletteTable?
 }
 
@@ -245,16 +688,26 @@ fn parse_color_tables(font : Font) -> Result[ColorTable, ColorGlyphError] {
     None => None
   }
   Ok({
+    version: colr_table.version,
     base_records: colr_table.base_records,
     layer_records: colr_table.layer_records,
+    v1_base_glyph_list_offset: colr_table.v1_base_glyph_list_offset,
+    v1_layer_list_offset: colr_table.v1_layer_list_offset,
+    v1_base_records: colr_table.v1_base_records,
+    v1_layer_paint_offsets: colr_table.v1_layer_paint_offsets,
     cpal: cpal_table,
   })
 }
 
 ///|
 priv struct ParsedColr {
+  version : Int32
   base_records : Array[ColrBaseRecord]
   layer_records : Array[ColrLayerRecord]
+  v1_base_glyph_list_offset : Int32
+  v1_layer_list_offset : Int32
+  v1_base_records : Array[ColrV1BaseGlyphRecord]
+  v1_layer_paint_offsets : Array[Int32]
 }
 
 ///|
@@ -273,8 +726,16 @@ fn parse_colr(
   }
   let base_offset = table.offset.reinterpret_as_int()
   let version = read_u16_be_at(data, base_offset).to_int()
-  guard version is 0 else {
+  guard version is 0 || version is 1 else {
     return Err(UnsupportedColorTableVersion("COLR", version))
+  }
+  // A v1 header is 34 bytes. Keep the legacy text-v2 malformed fixture's
+  // typed diagnostic stable when a v0-sized table is relabeled as version 1.
+  if version is 1 {
+    match require_color_bytes(table_length, 0, 34, "COLR") {
+      Err(_) => return Err(UnsupportedColorTableVersion("COLR", version))
+      Ok(_) => ()
+    }
   }
   let num_base_records = read_u16_be_at(data, base_offset + 2).to_int()
   let offset_base_records = read_u32_be_at(data, base_offset + 4).reinterpret_as_int()
@@ -333,7 +794,122 @@ fn parse_colr(
       palette_index: read_u16_be_at(data, pos + 2).to_int(),
     })
   }
-  Ok({ base_records, layer_records, })
+
+  let v1_base_glyph_list_offset = if version is 1 {
+    read_u32_be_at(data, base_offset + 14).reinterpret_as_int()
+  } else {
+    0
+  }
+  let v1_layer_list_offset = if version is 1 {
+    read_u32_be_at(data, base_offset + 18).reinterpret_as_int()
+  } else {
+    0
+  }
+  let v1_base_records = if version is 1 {
+    match
+      parse_colr_v1_base_glyph_list(
+        data, base_offset, table_length, v1_base_glyph_list_offset,
+      ) {
+      Err(error) => return Err(error)
+      Ok(records) => records
+    }
+  } else {
+    []
+  }
+  let v1_layer_paint_offsets = if version is 1 {
+    match
+      parse_colr_v1_layer_list(
+        data, base_offset, table_length, v1_layer_list_offset,
+      ) {
+      Err(error) => return Err(error)
+      Ok(offsets) => offsets
+    }
+  } else {
+    []
+  }
+  Ok({
+    version,
+    base_records,
+    layer_records,
+    v1_base_glyph_list_offset,
+    v1_layer_list_offset,
+    v1_base_records,
+    v1_layer_paint_offsets,
+  })
+}
+
+///|
+fn parse_colr_v1_base_glyph_list(
+  data : Bytes,
+  colr_offset : Int32,
+  table_length : Int32,
+  list_offset : Int32,
+) -> Result[Array[ColrV1BaseGlyphRecord], ColorGlyphError] {
+  let records = []
+  if list_offset != 0 {
+    match require_color_bytes(table_length, list_offset, 4, "COLR") {
+      Err(error) => return Err(error)
+      Ok(_) => ()
+    }
+    let list_abs = colr_offset + list_offset
+    let count = read_u32_be_at(data, list_abs).reinterpret_as_int()
+    guard count >= 0 && count <= (table_length - list_offset - 4) / 6 else {
+      return Err(
+        ColorTableTooShort("COLR", table_length, list_offset + 4 + count * 6),
+      )
+    }
+    let mut previous_glyph = -1
+    for index in 0..<count {
+      let pos_rel = list_offset + 4 + index * 6
+      let pos = colr_offset + pos_rel
+      let glyph_id = read_u16_be_at(data, pos).to_int()
+      let paint_offset_rel = read_u32_be_at(data, pos + 2).reinterpret_as_int()
+      guard glyph_id > previous_glyph else {
+        return Err(UnsortedColorBaseGlyphRecords)
+      }
+      previous_glyph = glyph_id
+      guard paint_offset_rel > 0 &&
+        list_offset + paint_offset_rel < table_length else {
+        return Err(InvalidColorPaintOffset(paint_offset_rel, table_length))
+      }
+      let paint_offset = list_offset + paint_offset_rel
+      records.push({ glyph_id, paint_offset, })
+    }
+  }
+  Ok(records)
+}
+
+///|
+fn parse_colr_v1_layer_list(
+  data : Bytes,
+  colr_offset : Int32,
+  table_length : Int32,
+  list_offset : Int32,
+) -> Result[Array[Int32], ColorGlyphError] {
+  let offsets = []
+  if list_offset != 0 {
+    match require_color_bytes(table_length, list_offset, 4, "COLR") {
+      Err(error) => return Err(error)
+      Ok(_) => ()
+    }
+    let list_abs = colr_offset + list_offset
+    let count = read_u32_be_at(data, list_abs).reinterpret_as_int()
+    guard count >= 0 && count <= (table_length - list_offset - 4) / 4 else {
+      return Err(
+        ColorTableTooShort("COLR", table_length, list_offset + 4 + count * 4),
+      )
+    }
+    for index in 0..<count {
+      let pos = list_abs + 4 + index * 4
+      let paint_offset_rel = read_u32_be_at(data, pos).reinterpret_as_int()
+      guard paint_offset_rel > 0 &&
+        list_offset + paint_offset_rel < table_length else {
+        return Err(InvalidColorPaintOffset(paint_offset_rel, table_length))
+      }
+      offsets.push(list_offset + paint_offset_rel)
+    }
+  }
+  Ok(offsets)
 }
 
 ///|
@@ -409,6 +985,505 @@ fn parse_cpal(
 }
 
 ///|
+fn read_u24_be_at(data : Bytes, offset : Int32) -> Int32 {
+  (data[offset].to_int() << 16) |
+  (data[offset + 1].to_int() << 8) |
+  data[offset + 2].to_int()
+}
+
+///|
+fn read_i32_be_at(data : Bytes, offset : Int32) -> Int32 {
+  read_u32_be_at(data, offset).reinterpret_as_int()
+}
+
+///|
+fn color_alpha_unit(value : Double) -> Double {
+  guard value == value else { return 0.0 }
+  value.max(0.0).min(1.0)
+}
+
+///|
+fn resolved_color_alpha(base_alpha : Byte, unit : Double) -> Byte {
+  let alpha = color_alpha_unit(unit) * (base_alpha.to_int().to_double() / 255.0)
+  (alpha * 255.0).round().max(0.0).min(255.0).to_int().to_byte()
+}
+
+///|
+fn resolve_color_paint_stop(
+  table : ColorTable,
+  palette_index : Int32,
+  alpha_unit : Double,
+  offset : Double,
+) -> Result[ColorGlyphPaintStop, ColorGlyphError] {
+  if palette_index is 0xFFFF {
+    Ok({
+      offset,
+      palette_index,
+      alpha: resolved_color_alpha(b"\xff"[0], alpha_unit),
+      color: { red: 0, green: 0, blue: 0, alpha: 255, },
+      uses_foreground: true,
+    })
+  } else {
+    let cpal = match table.cpal {
+      Some(cpal) => cpal
+      None => return Err(MissingColorPalette)
+    }
+    guard palette_index >= 0 && palette_index < cpal.palette_entries else {
+      return Err(InvalidColorPaletteIndex(palette_index, cpal.palette_entries))
+    }
+    let color = cpal_color(cpal, 0, palette_index)
+    Ok({
+      offset,
+      palette_index,
+      alpha: resolved_color_alpha(color.alpha, alpha_unit),
+      color,
+      uses_foreground: false,
+    })
+  }
+}
+
+///|
+fn sort_color_paint_stops(stops : Array[ColorGlyphPaintStop]) -> Unit {
+  let mut index = 1
+  while index < stops.length() {
+    let value = stops[index]
+    let mut slot = index
+    while slot > 0 && stops[slot - 1].offset > value.offset {
+      stops[slot] = stops[slot - 1]
+      slot = slot - 1
+    }
+    stops[slot] = value
+    index = index + 1
+  }
+}
+
+///|
+fn parse_color_line(
+  data : Bytes,
+  table : ColorTable,
+  colr_offset : Int32,
+  table_length : Int32,
+  paint_offset : Int32,
+  color_line_rel : Int32,
+) -> Result[
+  (Array[ColorGlyphPaintStop], ColorGlyphPaintExtend),
+  ColorGlyphError,
+] {
+  guard color_line_rel > 0 && paint_offset + color_line_rel < table_length else {
+    return Err(InvalidColorPaintOffset(color_line_rel, table_length))
+  }
+  let line_abs = paint_offset + color_line_rel
+  match require_color_bytes(table_length, line_abs, 3, "COLR") {
+    Err(error) => return Err(error)
+    Ok(_) => ()
+  }
+  let line_pos = colr_offset + line_abs
+  let paint_extend = match data[line_pos].to_int() {
+    1 => Repeat
+    2 => Reflect
+    _ => Pad
+  }
+  let num_stops = read_u16_be_at(data, line_pos + 1).to_int()
+  match require_color_bytes(table_length, line_abs, 3 + num_stops * 6, "COLR") {
+    Err(error) => return Err(error)
+    Ok(_) => ()
+  }
+  let stops = []
+  for index in 0..<num_stops {
+    let pos = line_pos + 3 + index * 6
+    let raw_offset = read_i16_be_at(data, pos).to_double() / 16384.0
+    let offset = raw_offset.max(0.0).min(1.0)
+    let palette_index = read_u16_be_at(data, pos + 2).to_int()
+    let alpha_unit = read_i16_be_at(data, pos + 4).to_double() / 16384.0
+    match resolve_color_paint_stop(table, palette_index, alpha_unit, offset) {
+      Err(error) => return Err(error)
+      Ok(stop) => stops.push(stop)
+    }
+  }
+  sort_color_paint_stops(stops)
+  Ok((stops, paint_extend))
+}
+
+///|
+fn copy_color_clips(clips : Array[ColorGlyphClip]) -> Array[ColorGlyphClip] {
+  let copied = []
+  for clip in clips {
+    copied.push(clip)
+  }
+  copied
+}
+
+///|
+fn copy_color_paint_stops(
+  stops : Array[ColorGlyphPaintStop],
+) -> Array[ColorGlyphPaintStop] {
+  let copied = []
+  for stop in stops {
+    copied.push(stop)
+  }
+  copied
+}
+
+///|
+fn copy_color_paints(paints : Array[ColorGlyphPaint]) -> Array[ColorGlyphPaint] {
+  let copied = []
+  for paint in paints {
+    copied.push({
+      geometry: paint.geometry,
+      stops: copy_color_paint_stops(paint.stops),
+      clips: copy_color_clips(paint.clips),
+      transform: paint.transform,
+      paint_extend: paint.paint_extend,
+      paint_format: paint.paint_format,
+    })
+  }
+  copied
+}
+
+///|
+fn color_paint_path_with(
+  path : Array[Int32],
+  paint_offset : Int32,
+) -> Array[Int32] {
+  let next = []
+  for entry in path {
+    next.push(entry)
+  }
+  next.push(paint_offset)
+  next
+}
+
+///|
+priv struct ColrPaintContext {
+  data : Bytes
+  table : ColorTable
+  font : Font
+  colr_offset : Int32
+  table_length : Int32
+}
+
+///|
+fn traverse_colr_paint(
+  ctx : ColrPaintContext,
+  paint_offset : Int32,
+  transform : ColorGlyphAffine,
+  clips : Array[ColorGlyphClip],
+  depth : Int32,
+  path : Array[Int32],
+  out : Array[ColorGlyphPaint],
+) -> Result[Unit, ColorGlyphError] {
+  guard depth < 32 else { return Err(ColorPaintDepthExceeded(depth)) }
+  guard paint_offset > 0 && paint_offset < ctx.table_length else {
+    return Err(InvalidColorPaintOffset(paint_offset, ctx.table_length))
+  }
+  guard !path.contains(paint_offset) else {
+    return Err(ColorPaintCycle(paint_offset))
+  }
+  match require_color_bytes(ctx.table_length, paint_offset, 1, "COLR") {
+    Err(error) => return Err(error)
+    Ok(_) => ()
+  }
+  let pos = ctx.colr_offset + paint_offset
+  let format = ctx.data[pos].to_int()
+  let next_path = color_paint_path_with(path, paint_offset)
+
+  match format {
+    1 => {
+      // PaintColrLayers: layer indices select paint offsets from LayerList.
+      match require_color_bytes(ctx.table_length, paint_offset, 6, "COLR") {
+        Err(error) => return Err(error)
+        Ok(_) => ()
+      }
+      let num_layers = ctx.data[pos + 1].to_int()
+      let first_layer_index = read_u32_be_at(ctx.data, pos + 2).reinterpret_as_int()
+      guard first_layer_index >= 0 &&
+        num_layers >= 0 &&
+        first_layer_index + num_layers <=
+        ctx.table.v1_layer_paint_offsets.length() else {
+        return Err(
+          InvalidColorLayerRange(
+            first_layer_index,
+            num_layers,
+            ctx.table.v1_layer_paint_offsets.length(),
+          ),
+        )
+      }
+      for index in first_layer_index..<(first_layer_index + num_layers) {
+        let child_offset = ctx.table.v1_layer_paint_offsets[index]
+        match
+          traverse_colr_paint(
+            ctx,
+            child_offset,
+            transform,
+            copy_color_clips(clips),
+            depth + 1,
+            next_path,
+            out,
+          ) {
+          Err(error) => return Err(error)
+          Ok(_) => ()
+        }
+      }
+    }
+    2 => {
+      // PaintSolid: palette index plus F2DOT14 alpha.
+      match require_color_bytes(ctx.table_length, paint_offset, 5, "COLR") {
+        Err(error) => return Err(error)
+        Ok(_) => ()
+      }
+      let palette_index = read_u16_be_at(ctx.data, pos + 1).to_int()
+      let alpha_unit = read_i16_be_at(ctx.data, pos + 3).to_double() / 16384.0
+      let stop = match
+        resolve_color_paint_stop(ctx.table, palette_index, alpha_unit, 0.0) {
+        Err(error) => return Err(error)
+        Ok(stop) => stop
+      }
+      out.push({
+        geometry: Solid,
+        stops: [stop],
+        clips: copy_color_clips(clips),
+        transform,
+        paint_extend: Pad,
+        paint_format: format,
+      })
+    }
+    4 => {
+      // PaintLinearGradient: p0->p1 define the color line; p2 is retained as
+      // metadata but not consumed by the bounded renderer path.
+      match require_color_bytes(ctx.table_length, paint_offset, 16, "COLR") {
+        Err(error) => return Err(error)
+        Ok(_) => ()
+      }
+      let color_line_rel = read_u24_be_at(ctx.data, pos + 1)
+      let (stops, paint_extend) = match
+        parse_color_line(
+          ctx.data,
+          ctx.table,
+          ctx.colr_offset,
+          ctx.table_length,
+          paint_offset,
+          color_line_rel,
+        ) {
+        Err(error) => return Err(error)
+        Ok(result) => result
+      }
+      out.push({
+        geometry: LinearGradient({
+          x0: read_i16_be_at(ctx.data, pos + 4).to_double(),
+          y0: read_i16_be_at(ctx.data, pos + 6).to_double(),
+          x1: read_i16_be_at(ctx.data, pos + 8).to_double(),
+          y1: read_i16_be_at(ctx.data, pos + 10).to_double(),
+          x2: read_i16_be_at(ctx.data, pos + 12).to_double(),
+          y2: read_i16_be_at(ctx.data, pos + 14).to_double(),
+        }),
+        stops,
+        clips: copy_color_clips(clips),
+        transform,
+        paint_extend,
+        paint_format: format,
+      })
+    }
+    6 => {
+      // PaintRadialGradient records both circles. Rendering uses one circle in
+      // the bounded subset while retaining both circles in the model.
+      match require_color_bytes(ctx.table_length, paint_offset, 16, "COLR") {
+        Err(error) => return Err(error)
+        Ok(_) => ()
+      }
+      let color_line_rel = read_u24_be_at(ctx.data, pos + 1)
+      let (stops, paint_extend) = match
+        parse_color_line(
+          ctx.data,
+          ctx.table,
+          ctx.colr_offset,
+          ctx.table_length,
+          paint_offset,
+          color_line_rel,
+        ) {
+        Err(error) => return Err(error)
+        Ok(result) => result
+      }
+      out.push({
+        geometry: RadialGradient({
+          x0: read_i16_be_at(ctx.data, pos + 4).to_double(),
+          y0: read_i16_be_at(ctx.data, pos + 6).to_double(),
+          radius0: read_u16_be_at(ctx.data, pos + 8).to_double(),
+          x1: read_i16_be_at(ctx.data, pos + 10).to_double(),
+          y1: read_i16_be_at(ctx.data, pos + 12).to_double(),
+          radius1: read_u16_be_at(ctx.data, pos + 14).to_double(),
+        }),
+        stops,
+        clips: copy_color_clips(clips),
+        transform,
+        paint_extend,
+        paint_format: format,
+      })
+    }
+    8 => {
+      // PaintSweepGradient: biased F2DOT14 angles become CCW degrees.
+      match require_color_bytes(ctx.table_length, paint_offset, 12, "COLR") {
+        Err(error) => return Err(error)
+        Ok(_) => ()
+      }
+      let color_line_rel = read_u24_be_at(ctx.data, pos + 1)
+      let (stops, paint_extend) = match
+        parse_color_line(
+          ctx.data,
+          ctx.table,
+          ctx.colr_offset,
+          ctx.table_length,
+          paint_offset,
+          color_line_rel,
+        ) {
+        Err(error) => return Err(error)
+        Ok(result) => result
+      }
+      let start_angle = (
+          read_i16_be_at(ctx.data, pos + 8).to_double() / 16384.0 + 1.0
+        ) *
+        180.0
+      let end_angle = (
+          read_i16_be_at(ctx.data, pos + 10).to_double() / 16384.0 + 1.0
+        ) *
+        180.0
+      out.push({
+        geometry: SweepGradient({
+          center_x: read_i16_be_at(ctx.data, pos + 4).to_double(),
+          center_y: read_i16_be_at(ctx.data, pos + 6).to_double(),
+          start_angle,
+          end_angle,
+        }),
+        stops,
+        clips: copy_color_clips(clips),
+        transform,
+        paint_extend,
+        paint_format: format,
+      })
+    }
+    10 => {
+      // PaintGlyph: outline clip at the current transform, then descend.
+      match require_color_bytes(ctx.table_length, paint_offset, 6, "COLR") {
+        Err(error) => return Err(error)
+        Ok(_) => ()
+      }
+      let child_rel = read_u24_be_at(ctx.data, pos + 1)
+      let glyph_id = read_u16_be_at(ctx.data, pos + 4).to_int()
+      guard glyph_id >= 0 && glyph_id < ctx.font.glyph_count else {
+        return Err(InvalidColorPaintGlyphId(glyph_id))
+      }
+      let child_offset = paint_offset + child_rel
+      let next_clips = copy_color_clips(clips)
+      next_clips.push({ glyph_id, transform, })
+      match
+        traverse_colr_paint(
+          ctx,
+          child_offset,
+          transform,
+          next_clips,
+          depth + 1,
+          next_path,
+          out,
+        ) {
+        Err(error) => return Err(error)
+        Ok(_) => ()
+      }
+    }
+    12 => {
+      // PaintTransform: Affine2x3 is fixed 16.16 and composes with ancestors.
+      match require_color_bytes(ctx.table_length, paint_offset, 7, "COLR") {
+        Err(error) => return Err(error)
+        Ok(_) => ()
+      }
+      let child_rel = read_u24_be_at(ctx.data, pos + 1)
+      let transform_rel = read_u24_be_at(ctx.data, pos + 4)
+      guard child_rel > 0 &&
+        transform_rel > 0 &&
+        paint_offset + transform_rel < ctx.table_length else {
+        return Err(InvalidColorPaintOffset(transform_rel, ctx.table_length))
+      }
+      let transform_abs = paint_offset + transform_rel
+      match require_color_bytes(ctx.table_length, transform_abs, 24, "COLR") {
+        Err(error) => return Err(error)
+        Ok(_) => ()
+      }
+      let affine_pos = ctx.colr_offset + transform_abs
+      let child_affine : ColorGlyphAffine = {
+        xx: read_i32_be_at(ctx.data, affine_pos).to_double() / 65536.0,
+        yx: read_i32_be_at(ctx.data, affine_pos + 4).to_double() / 65536.0,
+        xy: read_i32_be_at(ctx.data, affine_pos + 8).to_double() / 65536.0,
+        yy: read_i32_be_at(ctx.data, affine_pos + 12).to_double() / 65536.0,
+        dx: read_i32_be_at(ctx.data, affine_pos + 16).to_double() / 65536.0,
+        dy: read_i32_be_at(ctx.data, affine_pos + 20).to_double() / 65536.0,
+      }
+      let composed = color_affine_multiply(transform, child_affine)
+      match
+        traverse_colr_paint(
+          ctx,
+          paint_offset + child_rel,
+          composed,
+          copy_color_clips(clips),
+          depth + 1,
+          next_path,
+          out,
+        ) {
+        Err(error) => return Err(error)
+        Ok(_) => ()
+      }
+    }
+    _ => return Err(UnsupportedColorPaintFormat(format))
+  }
+  Ok(())
+}
+
+///|
+fn Font::resolve_colr_v1_glyph_result(
+  self : Font,
+  glyph_id : Int32,
+  table : ColorTable,
+) -> Result[ColorGlyph, ColorGlyphError] {
+  let mut base_record : ColrV1BaseGlyphRecord? = None
+  for record in table.v1_base_records {
+    if record.glyph_id == glyph_id {
+      base_record = Some(record)
+      break
+    }
+  }
+  let base = match base_record {
+    Some(record) => record
+    None => return Err(ColorGlyphMissing(glyph_id))
+  }
+  guard base.glyph_id >= 0 && base.glyph_id < self.glyph_count else {
+    return Err(InvalidColorGlyphId(base.glyph_id))
+  }
+  let colr = match self.colr {
+    Some(table) => table
+    None => return Err(ColorTableMissing("COLR"))
+  }
+  let ctx : ColrPaintContext = {
+    data: self.data,
+    table,
+    font: self,
+    colr_offset: colr.offset.reinterpret_as_int(),
+    table_length: colr.length.reinterpret_as_int(),
+  }
+  let paints = []
+  match
+    traverse_colr_paint(
+      ctx,
+      base.paint_offset,
+      color_affine_identity(),
+      [],
+      0,
+      [],
+      paints,
+    ) {
+    Err(error) => return Err(error)
+    Ok(_) => ()
+  }
+  Ok({ base_glyph_id: glyph_id, layers: [], paints, is_v1: true, })
+}
+
+///|
 fn Font::get_color_glyph_result(
   self : Font,
   glyph_id : Int32,
@@ -416,6 +1491,21 @@ fn Font::get_color_glyph_result(
   let table = match self.get_color_table() {
     Ok(table) => table
     Err(error) => return Err(error)
+  }
+  if table.version is 1 {
+    let mut has_v1_record = false
+    for record in table.v1_base_records {
+      if record.glyph_id == glyph_id {
+        has_v1_record = true
+        break
+      }
+    }
+    if has_v1_record {
+      return match self.resolve_colr_v1_glyph_result(glyph_id, table) {
+        Err(error) => Err(error)
+        Ok(glyph) => Ok(glyph)
+      }
+    }
   }
   let mut base_record : ColrBaseRecord? = None
   for record in table.base_records {
@@ -459,7 +1549,7 @@ fn Font::get_color_glyph_result(
       uses_foreground,
     })
   }
-  Ok({ base_glyph_id: glyph_id, layers, })
+  Ok({ base_glyph_id: glyph_id, layers, paints: [], is_v1: false, })
 }
 
 ///|
@@ -513,7 +1603,8 @@ fn Font::has_color_glyph(self : Font, glyph_id : Int32) -> Bool {
 ///|
 fn Font::has_color_glyphs(self : Font) -> Bool {
   match self.get_color_table() {
-    Ok(table) => !table.base_records.is_empty()
+    Ok(table) =>
+      !table.base_records.is_empty() || !table.v1_base_records.is_empty()
     Err(_) => false
   }
 }
@@ -522,6 +1613,12 @@ fn Font::has_color_glyphs(self : Font) -> Bool {
 fn Font::has_valid_color_glyph(self : Font) -> Bool {
   match self.get_color_table() {
     Ok(table) => {
+      for record in table.v1_base_records {
+        match self.get_color_glyph_result(record.glyph_id) {
+          Ok(_) => return true
+          Err(_) => ()
+        }
+      }
       for record in table.base_records {
         match self.get_color_glyph_result(record.glyph_id) {
           Ok(_) => return true
@@ -537,7 +1634,22 @@ fn Font::has_valid_color_glyph(self : Font) -> Bool {
 ///|
 fn Font::color_glyph_count(self : Font) -> Int32 {
   match self.get_color_table() {
-    Ok(table) => table.base_records.length()
+    Ok(table) => {
+      let mut count = table.base_records.length()
+      for v1_record in table.v1_base_records {
+        let mut legacy_duplicate = false
+        for legacy_record in table.base_records {
+          if legacy_record.glyph_id == v1_record.glyph_id {
+            legacy_duplicate = true
+            break
+          }
+        }
+        if !legacy_duplicate {
+          count = count + 1
+        }
+      }
+      count
+    }
     Err(_) => 0
   }
 }
@@ -597,13 +1709,191 @@ fn copy_color_layers(layers : Array[ColorGlyphLayer]) -> Array[ColorGlyphLayer] 
 }
 
 ///|
+fn copy_mask_pixels(src : FixedArray[Byte]) -> FixedArray[Byte] {
+  let dst = FixedArray::make(src.length(), b"\x00"[0])
+  for index in 0..<src.length() {
+    dst[index] = src[index]
+  }
+  dst
+}
+
+///|
+fn color_affine_point(
+  affine : ColorGlyphAffine,
+  x : Double,
+  y : Double,
+) -> (Double, Double) {
+  (
+    affine.xx * x + affine.xy * y + affine.dx,
+    affine.yx * x + affine.yy * y + affine.dy,
+  )
+}
+
+///|
+fn glyph_transformed_device_bounds(
+  font : Font,
+  glyph_id : Int32,
+  affine : ColorGlyphAffine,
+  origin_x : Double,
+  baseline_y : Double,
+  scale : Double,
+) -> (Double, Double, Double, Double)? {
+  match font.get_glyph(glyph_id) {
+    Simple(simple) =>
+      if simple.contours.length() == 0 {
+        None
+      } else {
+        let mut min_x = 1.0e30
+        let mut min_y = 1.0e30
+        let mut max_x = -1.0e30
+        let mut max_y = -1.0e30
+        let mut has_point = false
+        for contour in simple.contours {
+          for point in contour.points {
+            let (design_x, design_y) = color_affine_point(
+              affine,
+              point.x.to_double(),
+              point.y.to_double(),
+            )
+            let device_x = origin_x + design_x * scale
+            let device_y = baseline_y - design_y * scale
+            min_x = min_x.min(device_x)
+            min_y = min_y.min(device_y)
+            max_x = max_x.max(device_x)
+            max_y = max_y.max(device_y)
+            has_point = true
+          }
+        }
+        if has_point {
+          Some((min_x, min_y, max_x, max_y))
+        } else {
+          None
+        }
+      }
+    _ => None
+  }
+}
+
+///|
+fn placeholder_color_layer(paint : ColorGlyphPaint) -> ColorGlyphLayer {
+  let mut glyph_id = 0
+  if paint.clips.length() > 0 {
+    glyph_id = paint.clips[0].glyph_id
+  }
+  let mut palette_index = 0
+  let mut alpha = b"\x00"[0]
+  let mut color : FontPaletteColor = { red: 0, green: 0, blue: 0, alpha: 0, }
+  let mut uses_foreground = false
+  if paint.stops.length() > 0 {
+    let stop = paint.stops[0]
+    palette_index = stop.palette_index
+    alpha = stop.alpha
+    color = stop.color
+    uses_foreground = stop.uses_foreground
+  }
+  { glyph_id, palette_index, alpha, color, uses_foreground, }
+}
+
+///|
+fn render_colr_v1_paint_masks(
+  font : Font,
+  glyph : ColorGlyph,
+  origin_x : Double,
+  baseline_y : Double,
+  scale : Double,
+) -> Array[ColorGlyphLayerMask] {
+  let masks = []
+  for paint in glyph.paints {
+    guard paint.clips.length() > 0 else { continue }
+    let mut min_x = 0.0
+    let mut min_y = 0.0
+    let mut max_x = 0.0
+    let mut max_y = 0.0
+    let mut has_bounds = false
+    for clip in paint.clips {
+      match
+        glyph_transformed_device_bounds(
+          font,
+          clip.glyph_id,
+          clip.transform,
+          origin_x,
+          baseline_y,
+          scale,
+        ) {
+        Some((x0, y0, x1, y1)) =>
+          if !has_bounds {
+            min_x = x0
+            max_x = x1
+            min_y = y0
+            max_y = y1
+            has_bounds = true
+          } else {
+            min_x = min_x.min(x0)
+            min_y = min_y.min(y0)
+            max_x = max_x.max(x1)
+            max_y = max_y.max(y1)
+          }
+        None => ()
+      }
+    }
+    guard has_bounds else { continue }
+    let left = floor_to_int(min_x) - 1
+    let top = floor_to_int(min_y) - 1
+    let width = ceil_to_int(max_x) + 1 - left
+    let height = ceil_to_int(max_y) + 1 - top
+    guard width > 0 && height > 0 && width <= 16384 && height <= 4096 else {
+      continue
+    }
+
+    let mut combined : FixedArray[Byte]? = None
+    for clip in paint.clips {
+      let rasterizer = Rasterizer::new(width, height)
+      match font.get_glyph(clip.glyph_id) {
+        Simple(simple) =>
+          if simple.contours.length() > 0 {
+            rasterizer.rasterize_glyph_transformed(
+              simple,
+              clip.transform,
+              origin_x - left.to_double(),
+              baseline_y - top.to_double(),
+              scale,
+            )
+          }
+        _ => ()
+      }
+      let part = rasterizer.get_pixels()
+      match combined {
+        None => combined = Some(copy_mask_pixels(part))
+        Some(current) =>
+          for index in 0..<current.length() {
+            if part[index].to_int() < current[index].to_int() {
+              current[index] = part[index]
+            }
+          }
+      }
+    }
+    let pixels = match combined {
+      Some(pixels) => pixels
+      None => FixedArray::make(width * height, b"\x00"[0])
+    }
+    masks.push({
+      layer: placeholder_color_layer(paint),
+      paint: Some(paint),
+      mask: CoverageMask::new_at(width, height, pixels, left, top),
+    })
+  }
+  masks
+}
+
+///|
 /// Rasterize all COLR layers of one glyph into a common tight pixel box.
 ///
 /// `origin_x` and `baseline_y` are device-space coordinates. Each returned
-/// mask carries the same device-space offset box and the layer's palette
-/// color, so the renderer can composite the layers with a solid paint while
-/// preserving CPAL alpha and clipping. A malformed color glyph returns a typed
-/// error; callers must keep the ordinary monochrome coverage path as fallback.
+/// mask carries a device-space offset box. COLR v0 masks carry a solid palette
+/// layer; COLR v1 masks carry a resolved paint leaf (solid or gradient,
+/// accumulated clips, transform, and extend mode). A malformed color glyph
+/// returns a typed error; callers must keep the ordinary monochrome coverage
+/// path as fallback.
 pub fn render_color_glyph_layer_masks(
   face : FontFace,
   glyph_id : Int32,
@@ -617,6 +1907,11 @@ pub fn render_color_glyph_layer_masks(
     Err(error) => return Err(error)
   }
   let scale = config.font_size / face.get_units_per_em().to_double()
+  if glyph.is_paint_glyph() {
+    return Ok(
+      render_colr_v1_paint_masks(font, glyph, origin_x, baseline_y, scale),
+    )
+  }
   let mut min_x = 0.0
   let mut min_y = 0.0
   let mut max_x = 0.0
@@ -672,7 +1967,7 @@ pub fn render_color_glyph_layer_masks(
         }
       _ => ()
     }
-    masks.push({ layer, mask: rasterizer.to_mask_at(left, top), })
+    masks.push({ layer, paint: None, mask: rasterizer.to_mask_at(left, top), })
   }
   Ok(masks)
 }

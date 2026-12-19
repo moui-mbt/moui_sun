@@ -19,17 +19,21 @@ not change the existing release or visual gate.
   an invented percentage.
 - The `tests/parity/lib/` modules contain the matrix parser, report aggregator,
   runner, and baseline helpers exercised by the Node unit tests.
-- `tests/text_conformance` and `tests/text_v2` are the two executable text
-  evidence suites. `tests/text_conformance` covers CJK, emoji clusters, bidi
-  runs, combining marks, line breaking, and font fallback with generated
-  in-memory faces. `tests/text_v2` covers the shared bidi plan and
+- `tests/text_conformance`, `tests/text_v2`, and `tests/text_v3` are the three
+  executable text evidence suites. `tests/text_conformance` covers CJK, emoji
+  clusters, bidi runs, combining marks, line breaking, and font fallback with
+  generated in-memory faces. `tests/text_v2` covers the shared bidi plan and
   grapheme-cluster mapping, paired ASCII bracket mirroring, renderer visual
   order and caret mapping, lazy COLR v0 + CPAL v0/v1 layer masks and alpha
   compositing, malformed/absent monochrome fallback, color diagnostics, and
-  pixel determinism. Each suite writes byte-stable JSON and Markdown reports;
-  Linux CI runs both suites twice and byte-compares the reports. See
-  `docs/text-conformance.md` for the commands, schemas, fixture policy, and
-  remaining gaps.
+  pixel determinism. `tests/text_v3` covers a bounded UAX #9 embedding,
+  override, and isolate level subset, level-aware reordering, canonical
+  paired-bracket and glyph mirroring, renderer caret consumption, and bounded
+  COLR v1 solids, gradients, layer lists, glyph clips, transforms, foreground
+  paint, alpha, and malformed fallback. Each suite writes byte-stable JSON and
+  Markdown reports; Linux CI runs all three suites twice and byte-compares the
+  reports. See `docs/text-conformance.md` for the commands, schemas, fixture
+  policy, and remaining gaps.
 
 The checked-in capability list is the provider catalog at
 `checks/capabilities.json`, which is itself checked against
@@ -330,9 +334,9 @@ Every cell must have one of these statuses:
   the capability on that platform route.
 - `partial`: the capability is implemented and tested only for part of its
   contract, matching the provider catalog status. `TextShaping` and `EmojiText`
-  are deliberately partial: the two text suites prove the exercised cluster,
-  caret, bidi, fallback, wrapping, bracket-mirroring, and COLR v0/CPAL paths,
-  not the full shaping or color-emoji contract.
+  are deliberately partial: the three text suites prove the exercised cluster,
+  caret, fallback, wrapping, bounded UBA levels/mirroring, and COLR v0/CPAL plus
+  bounded COLR v1 paint paths, not the full shaping or color-emoji contract.
 - `missing`: the capability is not implemented on that platform route.
 - `not-applicable`: the capability does not apply to that platform route.
 - `unknown`: there is no platform-specific evidence either way. This is never
@@ -573,10 +577,10 @@ tests, compiles/links `sun_gles.c` for both ABIs against system
 host-simulated GLES smoke with `offscreen-gles-android-host-sim`. The iOS, macOS,
 and HarmonyOS jobs keep their existing routes and are not changed by the GLES
 or D3D12 backends.
-The Linux job runs both `tests/text_conformance` and `tests/text_v2` twice and
-requires each suite's `report.json` and `summary.md` to be byte-identical across
-the two runs; both artifact directories are uploaded with the Linux behavior
-evidence.
+The Linux job runs `tests/text_conformance`, `tests/text_v2`, and
+`tests/text_v3` twice and requires each suite's `report.json` and `summary.md`
+to be byte-identical across the two runs; all three artifact directories are
+uploaded with the Linux behavior evidence.
 The Linux job also runs the bounded `scripts/run-wasm-browser-smoke.mjs` step,
 validates `artifacts/wasm-browser-smoke/report.json` with
 `tools/validate-wasm-browser-report.mjs`, and uploads
