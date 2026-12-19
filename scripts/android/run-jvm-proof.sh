@@ -99,6 +99,7 @@ CFLAGS=(
   -ffp-contract=off
   -DMOONBIT_ALLOCATOR=MOONBIT_ALLOCATOR_SYSTEM
   -I"$MOON_HOME/include"
+  -I"$ROOT/moui_sun_renderer/gles/native"
   -I"$JAVA_HOME/include"
   -I"$JAVA_PLATFORM_DIR"
 )
@@ -129,6 +130,9 @@ run "host JNI portable shim compile" \
 run "host JNI wrapper compile" \
   "$CC" "${CFLAGS[@]}" -c "$ROOT/scripts/android/native/jvm_proof_jni.c" \
   -o "$OBJECT_DIR/jvm_proof_jni.o"
+run "host JNI GLES backend compile" \
+  "$CC" "${CFLAGS[@]}" -c "$ROOT/moui_sun_renderer/gles/native/sun_gles.c" \
+  -o "$OBJECT_DIR/sun_gles.o"
 
 SHARED_LIBRARY="$LIB_DIR/libmoui_sun_android_hostproof.so"
 run "host JNI shared library link" \

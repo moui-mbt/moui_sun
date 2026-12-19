@@ -2,14 +2,15 @@
 /// Internal backend owned by the public Sun provider.
 ///
 /// `moui_sun_renderer` exposes exactly one MoUI provider (`raster()`); this
-/// trait is the seam behind it. CPU raster and the macOS Metal backend both
-/// implement the same lifecycle so backend negotiation happens once at bind
-/// time and never per frame.
+/// trait is the seam behind it. CPU raster and the internal Metal, Vulkan, and
+/// GLES backends implement the same lifecycle so backend negotiation happens
+/// once at bind time and never per frame.
 #derive(Eq, Debug)
 pub(all) enum SunBackendKind {
   SunCpuBackend
   SunMetalBackend
   SunVulkanBackend
+  SunGlesBackend
 }
 
 ///|

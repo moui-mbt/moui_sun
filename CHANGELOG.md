@@ -27,6 +27,11 @@ released.
   comparison smoke.
 - An internal Vulkan visual backend for the proved offscreen rect,
   rounded-rect, and gradient subset, with one-shot CPU fallback.
+- An internal GLES visual backend for Linux and Android using only system
+  EGL/GLES APIs: typed probe status, EGL offscreen RGBA8 PBuffer lifecycle,
+  `glReadPixels` readback, the shared visual wire geometry, deterministic
+  clear/rect/rounded/two-stop-gradient proof, and one-shot CPU recovery with a
+  full repaint. macOS and Windows link portable typed loader-missing shims.
 - iOS CPU/CoreText, Android CPU/JNI, and source-only HarmonyOS host routes with
   checked-in proof or host-check routes and explicit evidence boundaries.
 - Repeatable local release and capability validation through the release
@@ -43,7 +48,14 @@ released.
   compositing, shadow blur, and font startup work were optimized with
   checksum-preserving evidence.
 - The single public provider remains `raster()` with provider id `sun-raster`;
-  CPU, Metal, and Vulkan selection stays behind that boundary.
+  CPU, Metal, Vulkan, and GLES selection stays behind that single provider.
+- Bind-time selection is now Metal > Vulkan > CPU on macOS, Vulkan > GLES > CPU
+  on Linux and Windows, and GLES > CPU on Android. Windows keeps the reserved
+  `d3d12_probe_ok` contract compatible with `D3D12 > Vulkan > GLES > CPU`
+  after the parallel branch lands.
+- CPU fallback reasons distinguish a missing Vulkan/GLES loader from a failed
+  probe, and GLES hybrid recovery activates CPU once with a full repaint,
+  observable recovery count, idempotent disposal, and no per-frame retry.
 
 ### Fixed
 
@@ -61,6 +73,16 @@ released.
   owner-managed reference tooling.
 - CI and local Vulkan output distinguish `SKIP:` from success; a missing
   loader or device never becomes a pass.
+- Linux CI runs the GLES package/smoke-source tests and exactly one
+  `scripts/run-gles-smoke.mjs` proof step, uploading
+  `artifacts/gles-smoke/`; missing EGL displays report explicit `SKIP:` and the
+  report labels llvmpipe/offscreen evidence
+  `offscreen-gles-not-physical-desktop-L3`.
+- The Android NDK route compiles and links the GLES native object for
+  `arm64-v8a` and `x86_64` against system `libEGL`/`libGLESv2`, records
+  per-ABI fields in `build.json`, and runs the host-simulated smoke labeled
+  `offscreen-gles-android-host-sim`; no Android runtime or physical-device
+  proof is claimed.
 - This repository does not publish modules, create release tags, or add
   release automation. Publishing remains an owner decision.
 

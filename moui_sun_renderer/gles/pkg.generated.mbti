@@ -1,0 +1,76 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "wzzc-dev/moui_sun_renderer/gles"
+
+import {
+  "moonbitlang/core/debug",
+  "wzzc-dev/moui/core",
+  "wzzc-dev/moui/render",
+  "wzzc-dev/moui_sun_renderer/backend",
+}
+
+// Values
+pub fn gles_commands_supported(Array[@core.DrawCommand]) -> Bool
+
+pub fn gles_context_info(UInt64) -> String
+
+pub fn gles_fnv1a64(Bytes) -> UInt64
+
+pub fn gles_frame_supported(@core.DrawFrame) -> Bool
+
+pub fn gles_probe() -> SunGlesProbe
+
+pub fn gles_probe_ok() -> Bool
+
+pub fn gles_proof_pixels(width~ : Int32, height~ : Int32, commands~ : Array[@core.DrawCommand], clear~ : @core.Color, scale_factor? : Double) -> Result[Bytes, SunGlesProofError]
+
+pub fn sun_gles_feature_capabilities() -> Array[@render.RendererBackendFeatureCapability]
+
+// Errors
+
+// Types and methods
+pub struct SunGlesBackend {
+  // private fields
+}
+pub fn SunGlesBackend::bind(@render.HostSurface) -> Result[Self, String]
+pub fn SunGlesBackend::bind_with_probe(@render.HostSurface, probe~ : SunGlesProbe) -> Result[Self, String]
+pub fn SunGlesBackend::to_renderer_session(Self) -> @render.RendererSession
+pub impl @backend.SunBackend for SunGlesBackend
+
+#derive(Eq, @debug.Debug)
+pub(all) struct SunGlesDeviceReport {
+  vendor : String
+  renderer : String
+  version : String
+  api : String
+}
+pub fn SunGlesDeviceReport::parse(String) -> Self?
+
+#derive(Eq, @debug.Debug)
+pub(all) struct SunGlesProbe {
+  status : SunGlesStatus
+  info : String
+}
+pub fn SunGlesProbe::ready(Self) -> Bool
+
+#derive(Eq, @debug.Debug)
+pub(all) enum SunGlesProofError {
+  SunGlesProofNotReady(SunGlesStatus)
+  SunGlesProofUnsupportedCommands
+  SunGlesProofInvalidSize
+  SunGlesProofDrawFailed
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum SunGlesStatus {
+  SunGlesReady
+  SunGlesLoaderMissing
+  SunGlesNoDisplay
+  SunGlesNoDevice
+  SunGlesUnsupported
+  SunGlesInitFailed
+}
+pub fn SunGlesStatus::label(Self) -> String
+
+// Type aliases
+
+// Traits

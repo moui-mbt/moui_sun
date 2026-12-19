@@ -1,6 +1,7 @@
 import {
   "wzzc-dev/moui/render",
   "wzzc-dev/moui_sun_renderer" @sun,
+  "wzzc-dev/moui_sun_renderer/gles",
   "wzzc-dev/moui_sun_renderer/vulkan",
 } for "test"
 

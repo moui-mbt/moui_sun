@@ -1,7 +1,7 @@
 # Android host route
 
 This directory is the checked-in Android NDK route for the shared Sun CPU
-renderer and its proof entry points.
+renderer, its internal GLES compile/link path, and its proof entry points.
 
 ## Requirements
 
@@ -37,14 +37,19 @@ The script:
 3. compiles the MoonBit runtime and the Android adapter with the NDK clang
    driver;
 4. compiles `native/android_offscreen.c`, `native/android_host.c`, the
-   portable font-discovery helper, and `moonlang/x/fs`;
+   portable font-discovery helper, `moonlang/x/fs`, and
+   `moui_sun_renderer/gles/native/sun_gles.c`;
 5. links `libmoui_sun_android_proof-arm64-v8a.so` and
-   `libmoui_sun_android_proof-x86_64.so`.
+   `libmoui_sun_android_proof-x86_64.so` with NDK system `-lEGL -lGLESv2`, and
+   verifies the exported GLES symbols.
 
 Generated evidence is written under `artifacts/android/`:
 
 - `build.json` records `passed`, `skipped`, or `failed`, the NDK version, API,
-  ABIs, artifact paths, SHA-256 digests, and the evidence boundary;
+  ABIs, artifact paths, SHA-256 digests, the evidence boundary, and the GLES
+  compile/link route (`gles.status`, `gles.compiled`, `gles.linked`,
+  `gles.libraries`, `gles.abis`, and per-artifact `gles.sunGlesObject` and
+  `symbols`);
 - `build.log` records the exact toolchain commands and errors;
 
 If no NDK is installed, the script writes an explicit `skipped` report and
@@ -73,6 +78,30 @@ runtime evidence. The host shim cannot execute `android.text.TextPaint` or
 `skipped` and describes the boundary. On a host without a JDK the script writes
 an explicit `skipped` report.
 
+## GLES compile/link and host-simulated smoke
+
+Each ABI step compiles `moui_sun_renderer/gles/native/sun_gles.c` with NDK
+clang for `arm64-v8a` and `x86_64`, then links it against the NDK system
+`libEGL` and `libGLESv2`. This is compile/link route evidence only; it does not
+run on an Android device. The GLES backend remains internal behind
+`sun-raster`.
+
+The CI job also runs the deterministic GLES smoke on its Linux runner as a host
+simulation:
+
+```sh
+EGL_PLATFORM=surfaceless LIBGL_ALWAYS_SOFTWARE=1 \
+  MOUI_GLES_EVIDENCE_BOUNDARY=offscreen-gles-android-host-sim \
+  node scripts/run-gles-smoke.mjs
+```
+
+The wrapper writes `artifacts/gles-smoke/report.json`, requires repeat pixels
+and FNV-1a64 checksums to be identical when an EGL context exists, and records
+the actual driver/renderer/version/API strings. It prints an explicit `SKIP:`
+when no display or context exists. Mesa llvmpipe offscreen output is legitimate
+host-simulated evidence; it is not Android runtime, emulator, physical-device,
+or physical-desktop L3 proof and it does not promote Android capability cells.
+
 ## Observed CI evidence
 
 On 2026-12-19, the `Android NDK and JVM Sun proof` job in
@@ -88,6 +117,14 @@ an explicit `device-proof.json` with status `skipped` because no managed
 emulator or physical device was configured. The route therefore remains
 `partial`, not `supported`.
 
+The same CI job validates the NDK GLES compile/link report for both
+`arm64-v8a` and `x86_64`, requires the `libEGL`/`libGLESv2` system libraries,
+requires the produced `sun_gles.o` object and exported GLES symbols, and runs
+the host-simulated GLES smoke with boundary
+`offscreen-gles-android-host-sim`. These checks are NDK compile/link plus host
+simulation evidence; the route remains `partial`, and no Android runtime or
+physical-device proof is claimed.
+
 ## ABI choice
 
 - `arm64-v8a` uses the `aarch64-linux-android<API>` NDK clang target.
@@ -95,5 +132,7 @@ emulator or physical device was configured. The route therefore remains
   usual emulator ABI on a Linux CI host.
 
 Both ABI artifacts are now observed in CI and can be treated as compile
-evidence. A physical-device or managed-emulator run remains a separate proof
-and is not inferred from the compile result.
+evidence. Each ABI also compiles and links the GLES native object against system
+`libEGL`/`libGLESv2`; that is compile/link evidence only. A physical-device or
+managed-emulator run remains a separate proof and is not inferred from the
+compile result.

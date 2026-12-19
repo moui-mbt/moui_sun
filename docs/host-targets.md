@@ -29,7 +29,18 @@ a compile-only or probe-only path never promotes a host cell:
 |---|---|---|---|
 | macOS | Metal | partial | Metal package tests, direct-GPU command lowering, and the macOS smoke lane |
 | Linux | Vulkan | partial | Offscreen rect + rounded rect + gradient proof with RGBA8 readback on a real Vulkan device; text/images/paths/shadows/layers/filters still fall back to CPU |
+| Linux | GLES | partial | Offscreen clear/rect/rounded-rect/two-stop linear and radial gradient proof with RGBA8 `glReadPixels` readback and repeat byte-identical checksums when an EGL display/context exists; llvmpipe offscreen is legitimate runtime evidence; the rest falls back to CPU once |
 | Windows | Vulkan | partial | Portable stub and native CI compile/probe coverage; no Windows Vulkan device proof yet |
+| Windows | GLES | partial | Portable unavailable shim compiles and tests; Windows selection is Vulkan > GLES > CPU; no Windows runtime GLES proof yet |
+| Android | GLES | partial | NDK route compiles/links `sun_gles.c` for `arm64-v8a` and `x86_64` against system `libEGL`/`libGLESv2`; host-simulated smoke is labeled `offscreen-gles-android-host-sim`; no Android runtime or physical-device proof |
+
+Selection order is bind-time policy: macOS selects Metal when a compatible
+native surface and Metal probe succeed, then Vulkan when its probe succeeds,
+then CPU. Linux and Windows select Vulkan, then GLES, then CPU. Windows already
+carries `d3d12_probe_ok` and stays compatible with
+`D3D12 > Vulkan > GLES > CPU` when the parallel D3D12 branch lands. Android
+selects GLES, then CPU. CPU fallback reasons distinguish a missing Vulkan/GLES
+loader from a failed probe.
 
 Linux and Windows select Vulkan only when the bind-time probe reports a
 compatible physical device. The probe enumerates devices, requires RGBA8
@@ -37,6 +48,15 @@ color-attachment/transfer/sample support, prefers a discrete or integrated GPU,
 and accepts a CPU Vulkan device such as Mesa lavapipe as CI evidence. A missing
 loader, no physical device, unsupported format, or initialization failure is a
 typed probe result and selects CPU.
+
+GLES probes the system EGL/GLES loader and reports `Ready`, `LoaderMissing`,
+`NoDisplay`, `NoDevice`, `Unsupported`, or `InitFailed`. Linux resolves
+`libEGL`/`libGLESv2` at runtime; Android links the NDK system libraries; macOS
+and Windows return a typed missing-loader shim failure. A ready GLES bind pairs
+the internal backend with a pre-bound CPU companion. Unsupported commands,
+failed submission, or injected context loss activate CPU once with a full
+repaint; recovery count is observable, disposal is idempotent, and later frames
+never retry GLES.
 
 Run the Linux proof directly:
 
@@ -50,6 +70,33 @@ a Vulkan loader or physical device reports `SKIP:` and a report status of
 `skipped`; it does not report a pass. The proof is offscreen behavior evidence,
 not physical-desktop L3 evidence, and it does not claim a swapchain or native
 window presentation route.
+
+## GLES proof
+
+Run the GLES proof directly:
+
+```sh
+EGL_PLATFORM=surfaceless LIBGL_ALWAYS_SOFTWARE=1 moon run tests/gles_smoke --target native
+node scripts/run-gles-smoke.mjs
+```
+
+The wrapper defaults to Mesa's surfaceless EGL platform and llvmpipe software
+rendering, writes `artifacts/gles-smoke/report.json`, records the
+driver/renderer/version/API strings, and requires two byte-identical renders
+with equal FNV-1a64 checksums when GLES is available. The Linux boundary is
+`offscreen-gles-not-physical-desktop-L3`; an Android host-simulated run sets
+`MOUI_GLES_EVIDENCE_BOUNDARY=offscreen-gles-android-host-sim`. A malformed
+report or checksum mismatch fails. A host without an EGL display, loader, or
+RGBA8 PBuffer config prints `SKIP:` and never reports a pass.
+
+Mesa llvmpipe offscreen rendering is legitimate runtime evidence for the
+proven clear/rect/rounded/two-stop-gradient pixels, and the report must say so.
+It is not physical-desktop L3 evidence and is not physical Android device proof.
+GLES frames end through the host CPU presenter after `glReadPixels` readback;
+there is no GLES swapchain or native-window presentation claim. Linux CI runs
+exactly one GLES proof step and uploads `artifacts/gles-smoke/`; the Android CI
+job compiles/links the GLES native object for both ABIs and runs the
+host-simulated smoke separately.
 
 ## Wasm web route
 
@@ -95,6 +142,15 @@ Android `partial` because the Linux host cannot run `ANativeWindow_lock`/
 `SKIP`. The route does not claim a physical-device or emulator run, and the
 shared smoke scene is not per-capability Android evidence. See
 [android-route.md](android-route.md).
+
+The Android NDK route also compiles and links
+`moui_sun_renderer/gles/native/sun_gles.c` for `arm64-v8a` and `x86_64` against
+NDK system `libEGL` and
+`libGLESv2`, with per-ABI evidence in `artifacts/android/build.json`. The
+Android CI job runs the GLES smoke on the Linux runner with the
+`offscreen-gles-android-host-sim` boundary. Both are compile/link and host-sim
+route evidence only; they do not promote Android capability cells or claim an
+Android runtime, emulator, or physical-device proof.
 
 iOS has a checked-in UIKit/CALayer CPU adapter, CoreText bridge, and
 `scripts/ios/build.sh` simulator route. On 2026-12-19, the macOS CI job in

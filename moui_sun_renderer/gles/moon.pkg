@@ -1,0 +1,21 @@
+import {
+  "moonbitlang/core/encoding/utf8",
+  "wzzc-dev/moui/core",
+  "wzzc-dev/moui/render",
+  "wzzc-dev/moui/render/common" @render_common,
+  "wzzc-dev/moui/render/native_text",
+  "wzzc-dev/moui_sun_renderer/backend",
+  "wzzc-dev/moui_sun_renderer/metal",
+}
+
+supported_targets = "native"
+
+// The Linux implementation is compiled into an archive by `build.mbtx` when
+// the host has the system EGL/GLES loader. macOS and Windows link this portable
+// shim, which defines the same symbols and returns a typed loader-missing
+// failure. Android compiles the native source directly in the NDK route.
+
+options(
+  "native-stub": [ "native/sun_gles_unavailable.c" ],
+  targets: { },
+)

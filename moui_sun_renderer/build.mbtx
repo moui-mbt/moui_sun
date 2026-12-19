@@ -351,6 +351,52 @@ async fn compile_vulkan_archive(
 }
 
 ///|
+/// Compile the system-loader GLES translation unit into a static archive.
+/// Linux resolves libEGL/libGLESv2 through dlopen so a host without a driver
+/// gets a typed probe failure instead of a link error. macOS and Windows keep
+/// the portable loader-missing shim from `native-stub`.
+async fn compile_gles_archive(module_root : String) -> String {
+  let native_dir = path_join(module_root, "gles/native")
+  let source = path_join(native_dir, "sun_gles.c")
+  let include_dir = moon_include_dir()
+  let stamp = source_stamp([source])
+  let cache_dir = path_join(
+    module_root,
+    ".sun-gles-cache/sun-gles-linux-\{stamp}",
+  )
+  let archive = path_join(cache_dir, "libsun_gles.a")
+  if path_exists(archive) {
+    return archive
+  }
+  ensure_dir(cache_dir)
+  let object = path_join(cache_dir, "sun_gles.o")
+  let args : Array[String] = [
+    "-std=c11",
+    "-O2",
+    "-fPIC",
+    "-I" + native_dir,
+    "-I" + include_dir,
+    "-c",
+    source,
+    "-o",
+    object,
+  ]
+  let (code, _, err) = capture("cc", args, module_root)
+  if code != 0 {
+    abort("failed to compile Sun GLES source (cc exited with \{code}): \{err}")
+  }
+  let (ar_code, _, ar_err) = capture(
+    "ar",
+    ["rcs", archive, object],
+    module_root,
+  )
+  if ar_code != 0 {
+    abort("failed to archive Sun GLES backend (ar exited with \{ar_code}): \{ar_err}")
+  }
+  archive
+}
+
+///|
 async fn main {
   let platform = host_platform()
   let module_root = match @env.current_dir() {
@@ -374,6 +420,13 @@ async fn main {
       archive_link + " -ldl"
     }
     link_configs.push(("wzzc-dev/moui_sun_renderer/vulkan", flags))
+  }
+  if platform == "linux" {
+    let archive = compile_gles_archive(module_root)
+    link_configs.push((
+      "wzzc-dev/moui_sun_renderer/gles",
+      link_path(archive) + " -ldl",
+    ))
   }
   emit([], link_configs)
 }

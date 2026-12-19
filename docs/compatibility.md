@@ -24,6 +24,7 @@ The public module names and release versions are pinned:
 | `wzzc-dev/moui_sun_renderer/backend` | internal subpackage | `SunBackend` contract and selection |
 | `wzzc-dev/moui_sun_renderer/metal` | internal subpackage | macOS `sun_metal` backend |
 | `wzzc-dev/moui_sun_renderer/vulkan` | internal subpackage | Linux/Windows offscreen Vulkan visual backend |
+| `wzzc-dev/moui_sun_renderer/gles` | internal subpackage | Linux/Android internal GLES backend with portable unavailable shim on macOS/Windows |
 
 The only MoUI provider is `sun-raster` from `moui_sun_renderer::raster()`.
 `sun_cpu` is the existing `moui_sun` raster renderer behind the internal
@@ -31,24 +32,31 @@ backend contract. `sun_metal` is the direct-Metal implementation imported from
 MoUI's former `wzzc-dev/moui_metal_renderer` package at
 `40333db40c4e94ee57227625e1e526f3fe4b4efb`; its source remains under the
 `wzzc-dev` namespace but is no longer a separately published provider.
+`sun_vulkan` and `sun_gles` are internal offscreen visual backends behind the
+same provider identity; neither is a second public provider.
 
 Backend selection is bind-time policy:
 
-- macOS + compatible native surface + successful Metal probe: `sun_metal`
-- Linux or Windows + successful Vulkan probe: internal `sun_vulkan`, paired with
-  the pre-bound CPU backend for text/image resources and one-shot recovery
-- otherwise: `sun_cpu`, with a typed reason for a missing surface, failed Metal
-  probe, missing Vulkan loader, or failed Vulkan probe
-- any Metal or Vulkan bind failure: bind `sun_cpu` once, no per-frame retry
+- macOS + compatible native surface + successful Metal probe: `sun_metal`;
+  otherwise a successful Vulkan probe selects `sun_vulkan`; otherwise
+  `sun_cpu`.
+- Linux or Windows + successful Vulkan probe: internal `sun_vulkan`; otherwise
+  a successful GLES probe selects internal `sun_gles`; otherwise `sun_cpu`.
+  Windows keeps `d3d12_probe_ok` reserved and will insert D3D12 ahead of Vulkan
+  as `D3D12 > Vulkan > GLES > CPU` after the parallel branch lands.
+- Android + successful GLES probe: internal `sun_gles`; otherwise `sun_cpu`.
+- CPU fallback carries a typed reason for an unsupported host, missing native
+  surface, failed Metal probe, missing Vulkan loader, failed Vulkan probe,
+  missing GLES loader, or failed GLES probe.
+- any Metal, Vulkan, or GLES bind failure: bind `sun_cpu` once, no per-frame
+  retry.
 
-D3D12 and GLES probe facts are reserved but do not participate in selection
-yet. D3D12 will outrank Vulkan on Windows in the follow-up item; GLES is
-reserved for the Linux/Android follow-up.
-
-Recovery from a Metal or Vulkan presentation failure is reported as
-`FallbackToCpu`. A Vulkan session activates its pre-bound CPU companion once
-for an unsupported command or failed present, then stays on CPU. Backends never
-swap per frame.
+Recovery from a Metal, Vulkan, or GLES presentation failure is reported as
+`FallbackToCpu`. A Vulkan or GLES session activates its pre-bound CPU companion
+once for an unsupported command, failed submission, or injected context loss;
+GLES forces a full-surface repaint on that fallback and then stays on CPU.
+Recovery count is observable, GLES disposal is idempotent, and backends never
+swap or retry per frame.
 
 ### Vulkan visual subset
 
@@ -75,12 +83,58 @@ no RGBA8 offscreen-capable device, or initialization failure returns a typed
 status and selects CPU. Linux/Windows CI runs the proof; a host without a
 loader or device reports an explicit `SKIP` and never a fabricated pass.
 
+### GLES visual subset
+
+The internal GLES backend is an offscreen visual accelerator, not a second
+provider and not a replacement for the CPU renderer. It uses only system
+EGL/GLES APIs. Linux resolves `libEGL` and `libGLESv2` at runtime with
+`dlopen`/`dlsym` so a missing driver is a typed probe failure rather than a link
+error; Android links the NDK system libraries; macOS and Windows link a
+portable shim that returns `LoaderMissing` and selects CPU.
+
+The probe status is typed as `Ready`, `LoaderMissing`, `NoDisplay`, `NoDevice`,
+`Unsupported`, or `InitFailed`. A ready context owns an EGL display, RGBA8
+PBuffer config, GLES2/GLES3 context, offscreen framebuffer target, and
+`glReadPixels` readback. The command gate accepts `Clear`, `FillRect`,
+`StrokeRect`, `FillRoundedRect`, `StrokeRoundedRect`, `FillRoundedRectBrush`,
+`StrokeRoundedRectBrush`, and the rectangular clip/transform/opacity scope
+stack. A frame carrying platform views or runtime overlay bounds is rejected
+by the gate. Text, images, paths, shadows, layers, filters, shader effects,
+rounded/path clips, platform-view pixels, and overlays take the one-shot CPU
+fallback; the gate also rejects `PushLayer`/`PopLayer`,
+`BeginRetainedLayer`/`EndRetainedLayer`, and `PushFilter`/`PopFilter`.
+
+The deterministic proof reuses the shared 76-byte visual wire geometry and
+verifies clear, axis-aligned rect, rounded rect, two-stop linear gradient, and
+two-stop radial gradient pixels on a 64x32 scene. Strokes, rectangular clip,
+transform, and opacity are gated but not pixel-proven, so those rows remain
+partial. The capability catalog reports Rect, RoundedRect, and Gradient as
+supported for GLES, Clip/Transform/Opacity as partial, and the remainder as
+explicit gaps. It does not promote Vulkan, D3D12, Windows, Android, or mobile
+parity cells from GLES evidence.
+
+The Linux smoke renders twice, requires byte-identical pixels and equal
+FNV-1a64 checksums when GLES is available, and records the device driver,
+renderer, and version strings. `scripts/run-gles-smoke.mjs` writes
+`artifacts/gles-smoke/report.json` with evidence boundary
+`offscreen-gles-not-physical-desktop-L3`; the Android host-simulated run uses
+`offscreen-gles-android-host-sim`. Mesa llvmpipe offscreen rendering is
+legitimate runtime evidence for this subset and must be labeled as llvmpipe
+offscreen evidence, never as physical-desktop L3 or physical Android proof. A
+host without an EGL loader, display, or RGBA8 PBuffer config prints an explicit
+`SKIP:` and never reports a pass.
+
+GLES frames finish through the host CPU presenter after `glReadPixels`
+readback. There is no GLES swapchain, native-window presentation, or Android
+runtime proof in this step.
+
 ## Presentation boundary
 
 On Linux and Windows, CPU frames reach the MoUI host through
 `HostSurface.cpu_present` and `PresentTarget`. Vulkan frames also finish through
-that host-owned CPU presenter after an explicit GPU readback; there is no
-swapchain or native-window presentation claim yet. The cross-platform
+that host-owned CPU presenter after an explicit GPU readback; GLES frames
+finish the same way after `glReadPixels` readback. There is no swapchain or
+native-window presentation claim yet. The cross-platform
 regression in `moui_sun_renderer/sun_provider_wbtest.mbt` constructs that
 host-style CPU present target and asserts a complete frame is presented on
 Linux, macOS, and Windows CI.
@@ -152,6 +206,15 @@ or physical-device proof is required before Android can become `supported`.
 HarmonyOS remains a separate source-only `partial` route. See
 [android-route.md](android-route.md).
 
+The Android NDK route also compiles `moui_sun_renderer/gles/native/sun_gles.c`
+and links it for `arm64-v8a` and `x86_64` against NDK system `libEGL` and
+`libGLESv2`; `build.json` records per-ABI compile/link status. The Android CI
+job runs the GLES proof on the Linux runner as a host simulation labeled
+`offscreen-gles-android-host-sim`. That evidence proves the compile/link route
+and host-simulated offscreen pixels only; it is not an Android runtime,
+emulator, or physical-device proof, and Android capability cells remain
+unknown.
+
 ### Wasm-gc presentation boundary
 
 `moui_sun_renderer/moon.mod` includes `wasm-gc` while the native provider
@@ -190,6 +253,13 @@ The example and benchmark directories are outside the default workspace because
 the MoUI example modules they import are not selected by the default workspace.
 Their direct MoUI dependencies are pinned to `0.11.2`.
 
+The GLES backend uses only system EGL/GLES APIs (`libEGL`,
+`libGLESv2`/`libGLESv3` on Linux/Android). No ANGLE bundle, vendored EGL/GLES
+headers or libraries, Vulkan SDK, Skia, or third-party graphics/windowing
+library is added. Linux resolves the system loader dynamically, Android links
+the NDK system libraries, and the macOS/Windows shim defines typed failure
+symbols only.
+
 ## Release boundary
 
 `checks/release-modules.json` is the release ownership catalog for this lab.
@@ -212,4 +282,7 @@ and the local gate [`scripts/check-release.sh`](../scripts/check-release.sh).
 Headless Xvfb, CI, and parity results are behavior evidence. They are not
 physical-desktop L3 evidence and must not be labeled as L3. A matching
 desktop/device run with the presentation route observed is still required for
-an L3 claim.
+an L3 claim. Offscreen Mesa llvmpipe evidence is legitimate runtime evidence for
+the GLES subset and is labeled `offscreen-gles-not-physical-desktop-L3`;
+Android host simulation is labeled `offscreen-gles-android-host-sim`. Neither
+is a physical Android device proof.

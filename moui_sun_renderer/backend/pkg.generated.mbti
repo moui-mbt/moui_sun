@@ -22,20 +22,23 @@ pub(all) struct SunBackendFacts {
   vulkan_loader_available : Bool
   d3d12_probe_ok : Bool
   gles_probe_ok : Bool
+  gles_loader_available : Bool
 }
-pub fn SunBackendFacts::new(host_os~ : SunHostOs, has_native_surface~ : Bool, metal_probe_ok~ : Bool, vulkan_probe_ok? : Bool, vulkan_loader_available? : Bool, d3d12_probe_ok? : Bool, gles_probe_ok? : Bool) -> Self
+pub fn SunBackendFacts::new(host_os~ : SunHostOs, has_native_surface~ : Bool, metal_probe_ok~ : Bool, vulkan_probe_ok? : Bool, vulkan_loader_available? : Bool, d3d12_probe_ok? : Bool, gles_probe_ok? : Bool, gles_loader_available? : Bool) -> Self
 
 #derive(Eq, @debug.Debug)
 pub(all) enum SunBackendKind {
   SunCpuBackend
   SunMetalBackend
   SunVulkanBackend
+  SunGlesBackend
 }
 
 #derive(Eq, @debug.Debug)
 pub(all) enum SunBackendSelection {
   SunUseMetal
   SunUseVulkan
+  SunUseGles
   SunUseCpu(SunCpuReason)
 }
 
@@ -46,6 +49,8 @@ pub(all) enum SunCpuReason {
   SunCpuMetalProbeFailed
   SunCpuVulkanLoaderMissing
   SunCpuVulkanProbeFailed
+  SunCpuGlesLoaderMissing
+  SunCpuGlesProbeFailed
 }
 pub fn SunCpuReason::label(Self) -> String
 
@@ -54,6 +59,7 @@ pub(all) enum SunHostOs {
   SunHostMacos
   SunHostLinux
   SunHostWindows
+  SunHostAndroid
   SunHostOther
 }
 

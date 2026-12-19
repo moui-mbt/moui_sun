@@ -52,16 +52,22 @@
     },
     "gpu": {
       "status": "partial",
-      "scope": "Metal and Vulkan are internal accelerator paths behind sun-raster; Vulkan proves only an offscreen visual subset",
+      "scope": "Metal, Vulkan, and GLES are internal accelerator paths behind sun-raster; Vulkan and GLES prove only offscreen visual subsets, and GLES additionally has an Android NDK compile/link route",
       "evidence": [
         "docs/host-targets.md",
         "docs/parity.md",
         "moui_sun_renderer/vulkan/capabilities.mbt",
+        "moui_sun_renderer/gles/capabilities.mbt",
+        "moui_sun_renderer/sun_backend_gles.mbt",
+        "tests/gles_smoke/main.mbt",
+        "scripts/android/build.sh",
         ".github/workflows/ci.yml"
       ],
       "remaining": [
-        "Vulkan does not implement text, images, paths, shadows, layers, filters, or native-window presentation.",
-        "Physical-device GPU presentation L3 is not claimed."
+        "Vulkan and GLES do not implement text, images, paths, shadows, layers, filters, shader effects, rounded/path clips, platform-view pixels, or native-window presentation.",
+        "Android GLES evidence is NDK compile/link and host-simulated only; no Android runtime, emulator, or physical-device proof is claimed.",
+        "Windows GLES is portable shim compile/test only; Windows D3D12 remains reserved and will sit ahead of Vulkan after the parallel branch lands.",
+        "Physical-desktop GPU presentation L3 is not claimed; Mesa llvmpipe offscreen proof is labeled offscreen-gles-not-physical-desktop-L3."
       ]
     },
     "text": {

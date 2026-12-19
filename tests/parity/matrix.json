@@ -22,7 +22,7 @@
       "label": "macOS",
       "target": "native",
       "routeStatus": "supported",
-      "route": "sun_cpu is the all-platform fallback; internal sun_metal is preferred when a compatible native surface and Metal probe succeed",
+      "route": "sun_cpu is the all-platform fallback; internal sun_metal is preferred when a compatible native surface and Metal probe succeed, then internal sun_vulkan when its probe succeeds",
       "evidence": ["ci-macos", "backend-boundary"]
     },
     {
@@ -39,7 +39,7 @@
       "label": "Windows",
       "target": "native",
       "routeStatus": "supported",
-      "route": "sun_cpu through the MoUI host CPU-present target; internal sun_vulkan compiles and probes through the same loader path, with no Windows physical-device proof yet",
+      "route": "sun_cpu through the MoUI host CPU-present target; internal sun_vulkan and sun_gles compile/probe through portable paths in order Vulkan > GLES > CPU, with no Windows runtime GPU proof; D3D12 remains reserved and will sit ahead of Vulkan after the parallel branch lands",
       "evidence": ["ci-windows", "backend-boundary"]
     },
     {
@@ -47,9 +47,9 @@
       "label": "Android",
       "target": "native",
       "routeStatus": "partial",
-      "route": "AndroidHostSurface presents the shared CPU scene through a JNI ANativeWindow bridge; AndroidFontSource uses the android.text platform bridge. scripts/android/build.sh and the Android CI job compile arm64-v8a and x86_64, and the host JVM/JNI proof exercises the offscreen path. CI observed both ABI artifacts and the checksum proof on 2026-12-19.",
-      "gap": "The Android route is checked in, but no managed emulator or physical-device presentation/text proof has been observed and the 17 capability cells have not been mapped to Android-specific evidence. The shared smoke scene is route evidence, not a blanket capability claim.",
-      "evidence": ["ci-android", "android-route-doc", "android-jvm-proof"]
+      "route": "AndroidHostSurface presents the shared CPU scene through a JNI ANativeWindow bridge; AndroidFontSource uses the android.text platform bridge. scripts/android/build.sh and the Android CI job compile arm64-v8a and x86_64 CPU proof artifacts and compile/link the internal GLES native object against system libEGL/libGLESv2, and the host JVM/JNI proof exercises the offscreen path. The GLES smoke runs host-simulated with boundary offscreen-gles-android-host-sim. CI observed both CPU ABI artifacts and the checksum proof on 2026-12-19; no Android runtime GPU presentation or physical-device proof is claimed.",
+      "gap": "The Android route is checked in, but no managed emulator or physical-device presentation/text proof has been observed and the 17 capability cells have not been mapped to Android-specific evidence. NDK GLES compile/link and the host-simulated GLES smoke are route evidence only, not Android runtime capability evidence; the shared smoke scene is not a blanket capability claim.",
+      "evidence": ["ci-android", "android-route-doc", "android-jvm-proof", "gles-ndk-compile"]
     },
     {
       "id": "harmonyos",
@@ -65,8 +65,8 @@
       "label": "Linux",
       "target": "native",
       "routeStatus": "supported",
-      "route": "sun_cpu through the MoUI host CPU-present target; internal sun_vulkan offscreen visual proof when the bind-time Vulkan probe succeeds, with one-shot CPU fallback for the rest",
-      "evidence": ["ci-linux", "backend-boundary", "vulkan-proof"]
+      "route": "sun_cpu through the MoUI host CPU-present target; internal sun_vulkan and sun_gles render offscreen visual subsets when their bind-time probes succeed, in order Vulkan > GLES > CPU, with one-shot CPU fallback for the rest. Linux GLES evidence is labeled offscreen-gles-not-physical-desktop-L3 and is not physical-desktop L3.",
+      "evidence": ["ci-linux", "backend-boundary", "vulkan-proof", "gles-proof"]
     }
   ],
   "platformScope": {
@@ -367,6 +367,18 @@
       "name": "deterministic Vulkan rect, rounded-rect, and gradient proof with repeat pixel/checksum equality",
       "note": "Runs only when a Vulkan loader and compatible device exist; otherwise the entry prints an explicit SKIP. It is not full CPU parity evidence."
     },
+    "gles-proof": {
+      "kind": "test",
+      "ref": "tests/gles_smoke/main.mbt",
+      "name": "deterministic offscreen GLES clear, rect, rounded-rect, linear/radial gradient proof with repeat pixel/checksum equality",
+      "note": "Runs only when a system EGL loader/display/context exists; otherwise it prints an explicit SKIP. Linux llvmpipe/offscreen evidence uses boundary offscreen-gles-not-physical-desktop-L3; Android host simulation uses offscreen-gles-android-host-sim. It is not physical-desktop L3, physical Android, swapchain, or per-capability parity evidence."
+    },
+    "gles-ndk-compile": {
+      "kind": "ci",
+      "ref": "scripts/android/build.sh",
+      "name": "Android NDK compiles and links sun_gles.c for arm64-v8a and x86_64 against system libEGL/libGLESv2",
+      "note": "Compile/link route evidence only; it is not Android runtime, emulator, or physical-device proof and does not promote Android capability cells."
+    },
     "gap-ios": {
       "kind": "gap-audit",
       "ref": "docs/ios-route.md#evidence-boundary-and-remaining-work",
@@ -446,6 +458,43 @@
       "cross-driver pixel parity against the CPU renderer"
     ]
   },
+  "glesEvidence": {
+    "status": "partial",
+    "platforms": ["linux", "android"],
+    "implementedPlatforms": ["linux", "windows", "android"],
+    "shimPlatforms": ["macos", "windows"],
+    "verified": ["gles-proof"],
+    "documentation": "backend-boundary",
+    "androidCompileRoute": "gles-ndk-compile",
+    "proofScene": "64x32 RGBA8 clear + red rect + blue rounded rect + red-to-blue linear rounded-rect gradient + green-to-black radial rounded-rect gradient",
+    "provenCommands": [
+      "Clear",
+      "FillRect",
+      "FillRoundedRect",
+      "FillRoundedRectBrush"
+    ],
+    "gatedCommandsAwaitingPixelEvidence": [
+      "StrokeRect",
+      "StrokeRoundedRect",
+      "StrokeRoundedRectBrush",
+      "PushClip/PopClip",
+      "PushTransform/PopTransform",
+      "PushOpacity/PopOpacity"
+    ],
+    "evidenceBoundaries": [
+      "offscreen-gles-not-physical-desktop-L3",
+      "offscreen-gles-android-host-sim"
+    ],
+    "checksumPolicy": "The smoke asserts two renders are pixel-identical and reports equal FNV-1a64 checksums when GLES is available; no driver-specific checksum is treated as a cross-driver golden, and no display/context is an explicit SKIP.",
+    "fallback": "A missing loader/display/device probes to CPU with a distinct loader-missing or probe-failed reason. A bound GLES session pairs a pre-bound CPU companion; unsupported commands, failed submission, or injected context loss activate CPU once with a full repaint and never retry GLES per frame.",
+    "unknown": [
+      "Windows runtime GLES proof",
+      "Android runtime, emulator, or physical-device GLES proof",
+      "GLES text, image, path, shadow, layer, filter, shader-effect, rounded/path-clip, platform-view, and overlay passes",
+      "GLES swapchain or native-window presentation",
+      "cross-driver pixel parity against the CPU renderer"
+    ]
+  },
   "capabilities": [
     {
       "id": "Rect",
@@ -455,7 +504,7 @@
         "windows": {"status": "supported", "evidence": ["rect-pixels", "rect-golden"]},
         "android": {"status": "unknown", "evidence": ["gap-android"]},
         "harmonyos": {"status": "unknown", "evidence": ["gap-harmonyos"]},
-        "linux": {"status": "supported", "evidence": ["rect-pixels", "rect-golden", "vulkan-proof"]}
+        "linux": {"status": "supported", "evidence": ["rect-pixels", "rect-golden", "vulkan-proof", "gles-proof"]}
       }
     },
     {
@@ -466,7 +515,7 @@
         "windows": {"status": "supported", "evidence": ["rounded-path", "rect-golden"]},
         "android": {"status": "unknown", "evidence": ["gap-android"]},
         "harmonyos": {"status": "unknown", "evidence": ["gap-harmonyos"]},
-        "linux": {"status": "supported", "evidence": ["rounded-path", "rect-golden", "vulkan-proof"]}
+        "linux": {"status": "supported", "evidence": ["rounded-path", "rect-golden", "vulkan-proof", "gles-proof"]}
       }
     },
     {
@@ -477,7 +526,7 @@
         "windows": {"status": "supported", "evidence": ["gradient-multistop", "gradient-golden"]},
         "android": {"status": "unknown", "evidence": ["gap-android"]},
         "harmonyos": {"status": "unknown", "evidence": ["gap-harmonyos"]},
-        "linux": {"status": "supported", "evidence": ["gradient-multistop", "gradient-golden", "vulkan-proof"]}
+        "linux": {"status": "supported", "evidence": ["gradient-multistop", "gradient-golden", "vulkan-proof", "gles-proof"]}
       }
     },
     {
@@ -723,6 +772,15 @@
         "purpose": "Run the offscreen Vulkan proof; a host without a loader or device reports an explicit SKIP",
         "platforms": ["linux"],
         "command": ["node", "scripts/run-vulkan-smoke.mjs"],
+        "default": false,
+        "timeoutMs": 300000,
+        "covers": ["Rect", "RoundedRect", "Gradient"]
+      },
+      {
+        "id": "sun-gles-proof",
+        "purpose": "Run the offscreen GLES proof; a host without an EGL loader/display reports an explicit SKIP",
+        "platforms": ["linux"],
+        "command": ["node", "scripts/run-gles-smoke.mjs"],
         "default": false,
         "timeoutMs": 300000,
         "covers": ["Rect", "RoundedRect", "Gradient"]

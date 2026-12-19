@@ -1,7 +1,8 @@
 ///|
 /// Build the one public Sun provider. `SunRendererProvider` owns backend
-/// negotiation: Metal on macOS with a compatible native surface, Vulkan on
-/// Linux/Windows when its probe succeeds, then CPU as the guaranteed fallback.
+/// negotiation: Metal on macOS with a compatible native surface, Vulkan next
+/// on macOS/Linux/Windows when its probe succeeds, GLES on Linux/Windows after
+/// Vulkan and ahead of CPU on Android, then CPU as the guaranteed fallback.
 pub fn raster() -> @render.RendererProvider {
   let image_decoder = sun_image_decoder()
   let caps = sun_feature_capabilities()
@@ -15,9 +16,17 @@ pub fn raster() -> @render.RendererProvider {
         None => ()
       }
       let host_os = sun_host_os()
-      let vulkan_probe = if host_os == @backend.SunHostLinux ||
+      let vulkan_probe = if host_os == @backend.SunHostMacos ||
+        host_os == @backend.SunHostLinux ||
         host_os == @backend.SunHostWindows {
         Some(@vulkan.vulkan_probe())
+      } else {
+        None
+      }
+      let gles_probe = if host_os == @backend.SunHostLinux ||
+        host_os == @backend.SunHostWindows ||
+        host_os == @backend.SunHostAndroid {
+        Some(@gles.gles_probe())
       } else {
         None
       }
@@ -32,6 +41,14 @@ pub fn raster() -> @render.RendererProvider {
         },
         vulkan_loader_available=match vulkan_probe {
           Some(probe) => probe.status != @vulkan.SunVulkanLoaderMissing
+          None => true
+        },
+        gles_probe_ok=match gles_probe {
+          Some(probe) => probe.status == @gles.SunGlesReady
+          None => false
+        },
+        gles_loader_available=match gles_probe {
+          Some(probe) => probe.status != @gles.SunGlesLoaderMissing
           None => true
         },
       )
@@ -66,6 +83,27 @@ pub fn raster() -> @render.RendererProvider {
               }
           }
         },
+        gles_bind=() => {
+          let probe = match gles_probe {
+            Some(probe) => probe
+            None => return Err("GLES probe was not attempted on this host")
+          }
+          match @gles.SunGlesBackend::bind_with_probe(surface, probe~) {
+            Err(message) => Err(message)
+            Ok(gles) =>
+              match bind_sun_cpu_backend(surface, image_decoder) {
+                Err(cpu_error) => {
+                  @backend.SunBackend::sun_backend_dispose(gles)
+                  Err(
+                    "GLES bound but its CPU text/fallback companion failed: " +
+                    cpu_error,
+                  )
+                }
+                Ok(cpu) =>
+                  Ok(SunGlesHybridBackend::new(gles, cpu).to_renderer_session())
+              }
+          }
+        },
         cpu_bind=() => bind_sun_cpu(surface, image_decoder),
       )
     },
@@ -78,6 +116,7 @@ fn sun_host_os() -> @backend.SunHostOs {
     1 => @backend.SunHostMacos
     2 => @backend.SunHostLinux
     3 => @backend.SunHostWindows
+    4 => @backend.SunHostAndroid
     _ => @backend.SunHostOther
   }
 }
@@ -89,6 +128,9 @@ fn bind_sun_with(
   facts : @backend.SunBackendFacts,
   metal_bind~ : () -> Result[@render.RendererSession, String],
   vulkan_bind~ : () -> Result[@render.RendererSession, String],
+  gles_bind~ : () -> Result[@render.RendererSession, String] = () => {
+    Err("GLES bind was not attempted")
+  },
   cpu_bind~ : () -> @render.RendererBindResult,
 ) -> @render.RendererBindResult {
   match @backend.select_sun_backend(facts) {
@@ -113,6 +155,18 @@ fn bind_sun_with(
             Rejected(cpu_error) =>
               Rejected(
                 "sun-raster Vulkan bind failed: \{vulkan_error}; CPU fallback rejected: \{cpu_error}",
+              )
+          }
+      }
+    @backend.SunUseGles =>
+      match gles_bind() {
+        Ok(session) => Bound(session)
+        Err(gles_error) =>
+          match cpu_bind() {
+            Bound(session) => Bound(session)
+            Rejected(cpu_error) =>
+              Rejected(
+                "sun-raster GLES bind failed: \{gles_error}; CPU fallback rejected: \{cpu_error}",
               )
           }
       }

@@ -22,26 +22,41 @@ The provider owns backend negotiation behind `sun-raster`:
   renders the evidenced rect/rounded/gradient subset, reads RGBA8 back through
   a host-visible buffer, and uses a pre-bound CPU companion for text, images,
   unsupported commands, and one-shot recovery.
+- `sun_gles` is the internal Linux/Android offscreen visual backend. It uses
+  only system EGL/GLES APIs (`libEGL`, `libGLESv2`/`libGLESv3`), creates an
+  offscreen RGBA8 PBuffer target, reads pixels back with `glReadPixels`, and
+  presents through the host CPU route. It reuses the shared 76-byte visual wire
+  geometry and proves clear, rect, rounded rect, and two-stop linear/radial
+  gradients; macOS and Windows link a portable typed-failure shim and never
+  select it. Text, images, paths, shadows, layers, filters, shader effects,
+  rounded/path clips, platform views, and overlays take the one-shot CPU
+  companion.
 
 Selection happens once at bind time. On macOS, Sun prefers Metal when the host
-surface has a compatible native surface and the Metal device probe succeeds.
-If Metal initialization fails, Sun binds CPU once and returns that CPU session;
-presentation failures surface through session recovery as `FallbackToCpu`.
-On Linux and Windows, Sun prefers Vulkan when the bind-time probe finds a
-Vulkan loader and a compatible device. A missing loader/device selects CPU
-directly; a Vulkan bind, unsupported-command, or present failure activates the
-pre-bound CPU fallback once. There is no per-frame backend switch and no
-repeated per-frame retry.
+surface has a compatible native surface and the Metal device probe succeeds;
+otherwise Vulkan when its probe succeeds; otherwise CPU. On Linux and Windows,
+Sun prefers Vulkan, then GLES, then CPU. Windows keeps `d3d12_probe_ok`
+reserved and is compatible with `D3D12 > Vulkan > GLES > CPU` after the parallel
+D3D12 branch lands. Android prefers GLES, then CPU. CPU fallback reasons
+distinguish a missing Vulkan/GLES loader from a failed probe.
+
+If a Metal, Vulkan, or GLES bind fails, Sun binds CPU once and returns that CPU
+session. A bound Vulkan or GLES session activates its pre-bound CPU companion
+once for an unsupported command, failed submission, or injected context loss;
+GLES requires a full repaint on fallback and exposes the recovery count. There
+is no per-frame backend switch and no repeated per-frame retry; disposal is
+idempotent.
 
 Linux and Windows presentation is supplied by the host through
 `HostSurface.cpu_present` / `PresentTarget`; Vulkan frames also finish through
-that host-owned route after readback, so this is not a swapchain or
-native-window presentation claim. The regression test builds that host-style
-surface and asserts a complete frame is presented. Sun's own
-`moui_sun/softbuffer/native_renderer.c` Win32 and macOS presenters are only for
-standalone Sun host smokes. The Linux branch of that standalone presenter is a
-no-op; production Linux presentation goes through the MoUI host CPU present
-target.
+that host-owned route after readback, and GLES frames finish through it after
+`glReadPixels` readback. This is not a swapchain or native-window presentation
+claim and no physical Android device proof is claimed. The regression test
+builds that host-style surface and asserts a complete frame is presented. Sun's
+own `moui_sun/softbuffer/native_renderer.c` Win32 and macOS presenters are only
+for standalone Sun host smokes. The Linux branch of that standalone presenter
+is a no-op; production Linux presentation goes through the MoUI host CPU
+present target.
 
 The reusable host seam is `moui_sun/host`: surface/present, asset, and font
 contracts with deterministic in-memory adapters, plus a native implementation
@@ -130,19 +145,35 @@ moon test tests/host_adapter --target native
 moon test moui_sun_renderer --target native
 moon test moui_sun_renderer/metal --target native
 moon test moui_sun_renderer/vulkan --target native
+moon test moui_sun_renderer/gles --target native
 moon test tests/golden --target native
 moon test tools/capabilities --target native
 moon run tests/vulkan_smoke --target native
 node scripts/run-vulkan-smoke.mjs
+moon test tests/gles_smoke --target native
+moon run tests/gles_smoke --target native
+node scripts/run-gles-smoke.mjs
 moon run tests/accessibility_proof --target native -- --out artifacts/accessibility
 ```
 
 `scripts/check-release.sh --quick` is the bounded local pull-request gate.
 `--full` adds text conformance, wasm, CPU benchmark, parity/competitive, and
-optional Vulkan evidence. A host without a Vulkan loader or device prints an
-explicit `SKIP:` and never records a pass. `--package-dry-run` prints a
-`SKIP:` with the toolchain limitation when `moon package --dry-run` is not
-implemented.
+optional Vulkan/GLES evidence. A host without a Vulkan or EGL loader/device/
+display prints an explicit `SKIP:` and never records a pass.
+`--package-dry-run` prints a `SKIP:` with the toolchain limitation when
+`moon package --dry-run` is not implemented.
+
+The GLES wrapper writes `artifacts/gles-smoke/report.json`, defaults to
+`EGL_PLATFORM=surfaceless` and `LIBGL_ALWAYS_SOFTWARE=1`, records the observed
+driver/renderer strings, and requires two byte-identical renders with equal
+FNV-1a64 checksums when GLES is available. Its Linux boundary is
+`offscreen-gles-not-physical-desktop-L3`; the Android host-simulated run uses
+`offscreen-gles-android-host-sim`. Mesa llvmpipe offscreen rendering is
+legitimate runtime evidence and must be labeled as such, never as
+physical-desktop L3 or physical Android device proof. The Android NDK route
+compiles and links the GLES native object for `arm64-v8a` and `x86_64` against
+system `libEGL`/`libGLESv2`; that is compile/link evidence, not Android runtime
+or physical-device proof.
 
 Metal tests that need a device compile on every host through the portable C
 stub and skip at runtime when `MTLCreateSystemDefaultDevice` finds no device.
@@ -155,11 +186,16 @@ moon run tests/macos_metal_smoke --target native
 The explicit package list avoids walking desktop backend packages that only
 compile on their matching host. CI covers Linux, macOS, and Windows: Linux runs
 metadata, formatting, native checks, Sun tests, golden scenes, and the Sun
-control matrix plus the Vulkan package/proof; macOS runs Sun tests, golden
-scenes, the Metal smoke, and the host smokes; Windows runs Sun core, provider,
-Vulkan package, and golden tests, including the cross-platform CPU-present
-regression. A host without a Vulkan loader or device reports an explicit
-`SKIP`; it is never recorded as a pass.
+control matrix plus the Vulkan package/proof, GLES package/smoke-source tests,
+and exactly one `scripts/run-gles-smoke.mjs` proof step whose report and log
+are uploaded; macOS runs Sun tests, golden scenes, the Metal smoke, and the
+host smokes; Windows runs Sun core, provider, Vulkan package, GLES portable
+shim, and golden tests, including the cross-platform CPU-present regression.
+The Android job runs host tests, compiles/links the GLES native object for both
+ABIs, validates the per-ABI GLES fields in `build.json`, and runs the
+host-simulated GLES smoke with the Android boundary. A host without a Vulkan
+loader/device or EGL display reports an explicit `SKIP`; it is never recorded as
+a pass.
 
 Accessibility remains `partial`: the portable core and deterministic proof are
 checked in, while native NSAccessibility, UIA, AT-SPI, UIKit, Android, and ArkUI
@@ -196,7 +232,10 @@ module that Sun's example entrypoints import is not a workspace member.
 Headless Xvfb and CI runner results are behavior evidence. They are not
 physical-desktop L3 evidence and must not be labeled as L3. Matching
 desktop/device evidence, with the presentation route actually observed, is the
-only route to an L3 claim.
+only route to an L3 claim. The GLES proof labels offscreen llvmpipe/CI evidence
+`offscreen-gles-not-physical-desktop-L3` or
+`offscreen-gles-android-host-sim`; neither label is an L3 or physical Android
+device claim.
 
 ## Release gates
 

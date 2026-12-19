@@ -127,6 +127,9 @@ jobs:
 
       - name: Test Sun renderer provider
         shell: bash
+        env:
+          EGL_PLATFORM: surfaceless
+          LIBGL_ALWAYS_SOFTWARE: "1"
         run: moon test moui_sun_renderer --target native
 
       - name: Test internal Metal backend through the portable stub
@@ -136,6 +139,25 @@ jobs:
       - name: Test internal Vulkan backend
         shell: bash
         run: moon test moui_sun_renderer/vulkan --target native
+
+      - name: Test internal GLES backend
+        shell: bash
+        env:
+          EGL_PLATFORM: surfaceless
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        run: moon test moui_sun_renderer/gles --target native
+
+      - name: Test GLES smoke source
+        shell: bash
+        run: moon test tests/gles_smoke --target native
+
+      - name: Run GLES proof smoke
+        shell: bash
+        env:
+          EGL_PLATFORM: surfaceless
+          LIBGL_ALWAYS_SOFTWARE: "1"
+          MOUI_GLES_EVIDENCE_BOUNDARY: offscreen-gles-not-physical-desktop-L3
+        run: node scripts/run-gles-smoke.mjs
 
       - name: Run Vulkan proof smoke
         shell: bash
@@ -183,6 +205,7 @@ jobs:
             MoUI-Sun/artifacts/cpu-bench/
             MoUI-Sun/artifacts/wasm-smoke/
             MoUI-Sun/artifacts/vulkan-smoke/
+            MoUI-Sun/artifacts/gles-smoke/
           if-no-files-found: warn
 
   harmonyos:
@@ -503,11 +526,15 @@ jobs:
 
       - name: Check formatting and Android host tests
         shell: bash
+        env:
+          EGL_PLATFORM: surfaceless
+          LIBGL_ALWAYS_SOFTWARE: "1"
         run: |
           moon fmt --check
           moon check --target native
           moon test moui_sun/graphics moui_sun/text moui_sun/renderer moui_sun/softbuffer moui_sun/host --target native
           moon test moui_sun/host/android tests/android_proof --target native
+          moon test moui_sun_renderer/gles --target native
 
       - name: Build the Android NDK proof libraries
         shell: bash
@@ -528,7 +555,50 @@ jobs:
             console.error("Android NDK build did not produce both ABI artifacts");
             process.exit(1);
           }
+          const requiredAbis = new Set(["arm64-v8a", "x86_64"]);
+          const libraries = new Set(["libEGL", "libGLESv2"]);
+          if (!report.gles || report.gles.status !== "passed" ||
+              report.gles.compiled !== true || report.gles.linked !== true) {
+            console.error("Android NDK GLES route did not pass compile/link for the proof libraries");
+            process.exit(1);
+          }
+          for (const artifact of report.artifacts) {
+            if (!requiredAbis.has(artifact.abi)) {
+              console.error(`unexpected Android ABI artifact: ${artifact.abi}`);
+              process.exit(1);
+            }
+            const gles = artifact.gles;
+            if (!gles || gles.compiled !== true || gles.linked !== true) {
+              console.error(`Android GLES native object was not compiled and linked for ${artifact.abi}`);
+              process.exit(1);
+            }
+            if (!Array.isArray(gles.libraries) ||
+                !gles.libraries.every((library) => libraries.has(library)) ||
+                !gles.libraries.includes("libEGL") ||
+                !gles.libraries.includes("libGLESv2")) {
+              console.error(`Android GLES link lists unexpected system libraries for ${artifact.abi}: ${gles.libraries}`);
+              process.exit(1);
+            }
+            if (typeof gles.sunGlesObject !== "string" || !fs.existsSync(gles.sunGlesObject)) {
+              console.error(`Android GLES object was not produced for ${artifact.abi}: ${gles.sunGlesObject}`);
+              process.exit(1);
+            }
+          }
+          if (!Array.isArray(report.gles.abis) ||
+              !report.gles.abis.includes("arm64-v8a") ||
+              !report.gles.abis.includes("x86_64")) {
+            console.error("Android GLES compile/link report did not name both ABIs");
+            process.exit(1);
+          }
           '
+
+      - name: Run GLES host-simulated smoke on the Android runner
+        shell: bash
+        env:
+          EGL_PLATFORM: surfaceless
+          LIBGL_ALWAYS_SOFTWARE: "1"
+          MOUI_GLES_EVIDENCE_BOUNDARY: offscreen-gles-android-host-sim
+        run: node scripts/run-gles-smoke.mjs
 
       - name: Run the host JVM/JNI proof
         shell: bash
@@ -571,7 +641,7 @@ jobs:
         if: ${{ always() }}
         shell: bash
         run: |
-          for report in artifacts/android/build.json artifacts/android/jvm-proof.json artifacts/android/device-proof.json; do
+          for report in artifacts/android/build.json artifacts/android/jvm-proof.json artifacts/android/device-proof.json artifacts/gles-smoke/report.json; do
             if [[ -f "$report" ]]; then
               echo "--- $report"
               cat "$report"
@@ -585,7 +655,9 @@ jobs:
         uses: actions/upload-artifact@v6
         with:
           name: moui-sun-android-proof
-          path: MoUI-Sun/artifacts/android/
+          path: |
+            MoUI-Sun/artifacts/android/
+            MoUI-Sun/artifacts/gles-smoke/
           if-no-files-found: warn
 
   windows:
@@ -636,6 +708,7 @@ jobs:
             @{ Name = "sun-provider"; Args = @("test", "moui_sun_renderer", "--target", "native") },
             @{ Name = "sun-metal-stub"; Args = @("test", "moui_sun_renderer/metal", "--target", "native") },
             @{ Name = "sun-vulkan-stub"; Args = @("test", "moui_sun_renderer/vulkan", "--target", "native") },
+            @{ Name = "sun-gles-stub"; Args = @("test", "moui_sun_renderer/gles", "--target", "native") },
             @{ Name = "sun-golden"; Args = @("test", "tests/golden", "--target", "native") }
           )
           $results = @()

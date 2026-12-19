@@ -53,11 +53,11 @@ The current executable evidence routes are:
 
 | Platform | Route today | Evidence boundary |
 |---|---|---|
-| macOS | `sun_cpu` fallback plus internal `sun_metal` when Metal probes successfully | Native CI and macOS host-smoke behavior evidence |
-| Windows | `sun_cpu` through the MoUI host CPU-present target; internal Vulkan compiles/probes but has no physical-device proof yet | Native CI behavior evidence |
-| Linux | `sun_cpu` through the MoUI host CPU-present target; internal Vulkan renders the supported visual subset offscreen when the probe succeeds, with one-shot CPU fallback | Native CI plus the checked local lavapipe proof behavior evidence |
+| macOS | `sun_cpu` fallback; internal `sun_metal` when a compatible native surface and Metal probe succeed, else internal Vulkan when its probe succeeds | Native CI and macOS host-smoke behavior evidence |
+| Windows | `sun_cpu` through the MoUI host CPU-present target; internal Vulkan then GLES compile/probe through portable paths, but neither has Windows runtime proof yet; D3D12 remains reserved | Native CI behavior evidence |
+| Linux | `sun_cpu` through the MoUI host CPU-present target; internal Vulkan then GLES render their supported visual subsets offscreen when probes succeed, with one-shot CPU fallback | Native CI plus lavapipe/llvmpipe offscreen proof behavior evidence; not physical-desktop L3 |
 | iOS | `IosHostSurface` CPU present route plus the shared CoreText bridge | `supported` at route level after the CI-observed simulator proof; per-capability cells stay `unknown` until mapped |
-| Android | `AndroidHostSurface` CPU present route plus the JNI `android.text` bridge; `scripts/android/build.sh` builds both ABIs | `partial`; the Android CI job observed both NDK ABI compiles and the host JVM/JNI checksum proof, but per-capability cells stay `unknown` until an Android runtime proof is observed |
+| Android | `AndroidHostSurface` CPU present route plus the JNI `android.text` bridge; `scripts/android/build.sh` builds both ABIs and compiles/links the internal GLES native object against system EGL/GLESv2; GLES host-simulated smoke is labeled `offscreen-gles-android-host-sim` | `partial`; the Android CI job observed both NDK ABI compiles and the host JVM/JNI checksum proof, but per-capability cells stay `unknown` until an Android runtime proof is observed |
 | HarmonyOS | `HarmonyOsHostSurface` source-only CPU/ArkUI route plus the typed ArkGraphics2D text bridge | `partial`; host-side checks pass, but no OHOS build/link or device/emulator runtime proof has been observed, so per-capability cells stay `unknown` |
 
 Vulkan cannot promote a platform cell beyond the CPU route's evidence. The
@@ -67,6 +67,13 @@ implementation and CI compile/probe path, but no physical-device proof, so its
 cells do not cite the Linux result. Text, images, paths, shadows, layers,
 filters, shader effects, rounded/path clips, overlays, and native swapchain
 presentation remain explicit Vulkan gaps.
+
+GLES is likewise recorded separately under `glesEvidence`. It cites
+`gles-proof` only on Linux Rect, RoundedRect, and Gradient cells; it does not
+promote Windows Vulkan/D3D12 cells, Windows GLES rows, or any Android or mobile
+capability cell. Android NDK compile/link is recorded as route evidence, not as
+an Android runtime capability result, and GLES evidence does not promote
+Vulkan/D3D12 cells.
 
 The wasm-gc route is behavior evidence for the browser bridge in Node, not
 physical-browser or mobile L3 evidence. The six native platform cells above
@@ -108,11 +115,14 @@ scene does not map each of the 17 capabilities to an iOS cell, so the iOS
 capability cells keep citing the iOS gap audit until per-capability evidence
 exists.
 
-The Android route is a CPU host adapter, not an Android GPU route. Its NDK build
-compiles the JNI/ANativeWindow implementation, and the host JVM proof exercises
-the shared scene through the portable offscreen presenter. On 2026-12-19 the
-Android CI job observed both ABI artifacts and the JVM checksum proof pass
-(baseline, presented, and readback all `2412021406753178770`). The host JVM
+The Android route remains CPU presentation, not an Android runtime GPU
+presentation route. Its NDK build compiles the JNI/ANativeWindow implementation
+and the internal GLES native object for `arm64-v8a` and `x86_64`, and the host
+JVM proof exercises the shared scene through the portable offscreen presenter.
+On 2026-12-19 the Android CI job observed both ABI artifacts and the JVM
+checksum proof pass (baseline, presented, and readback all
+`2412021406753178770`). The GLES smoke runs on the Linux Android runner as a
+host simulation with boundary `offscreen-gles-android-host-sim`. The host JVM
 proof does not call `ANativeWindow_lock` or `android.text`, and no managed
 emulator or physical-device proof has been observed, so all Android capability
 cells remain `unknown` with `gap-android`, not `supported`. HarmonyOS has a
@@ -144,6 +154,71 @@ marker when no loader or compatible device exists.
 device, or no RGBA8 offscreen-capable device remains a typed CPU fallback. The
 proof uses the system loader (`libvulkan.so.1` / `vulkan-1.dll`) with no
 third-party wrapper and accepts lavapipe as CI evidence.
+
+## GLES proof
+
+Run the proof from the repository root:
+
+```sh
+moon test moui_sun_renderer/gles --target native
+moon test tests/gles_smoke --target native
+EGL_PLATFORM=surfaceless LIBGL_ALWAYS_SOFTWARE=1 moon run tests/gles_smoke --target native
+node scripts/run-gles-smoke.mjs
+```
+
+The internal `moui_sun_renderer/gles` package owns a typed probe (`Ready`,
+`LoaderMissing`, `NoDisplay`, `NoDevice`, `Unsupported`, `InitFailed`), an EGL
+display/configuration/context lifecycle, and a GLES2/GLES3 offscreen RGBA8
+PBuffer framebuffer target read back with `glReadPixels`. Linux resolves
+`libEGL` and `libGLESv2` at runtime with `dlopen`/`dlsym`; Android compiles
+against NDK `<EGL/egl.h>`/`<GLES2/gl2.h>` and links system `libEGL`/`libGLESv2`;
+macOS and Windows link `sun_gles_unavailable.c`, which returns typed
+loader-missing failures. No ANGLE bundle, vendored EGL/GLES headers or
+libraries, Vulkan SDK, Skia, wrapper, or third-party graphics/windowing library
+is used.
+
+The deterministic proof reuses the shared 76-byte visual wire geometry rather
+than adding a second renderer. `tests/gles_smoke` renders a 64x32 scene with a
+white clear, red axis-aligned rect, blue rounded rect, red-to-blue two-stop
+linear gradient rounded rect, and green-to-black two-stop radial gradient
+rounded rect. It checks representative pixels, renders twice, and requires
+byte-identical pixels and equal FNV-1a64 checksums when GLES is available.
+`scripts/run-gles-smoke.mjs` writes `artifacts/gles-smoke/report.json` with the
+driver/renderer/version/API strings, non-clear pixel count, checksum pair,
+repeat flags, and evidence boundary. The wrapper defaults to
+`EGL_PLATFORM=surfaceless` and `LIBGL_ALWAYS_SOFTWARE=1`, fails on a malformed
+report or checksum mismatch, and accepts only
+`offscreen-gles-not-physical-desktop-L3` or
+`offscreen-gles-android-host-sim` as boundaries.
+
+The GLES command gate accepts `Clear`, `FillRect`, `StrokeRect`,
+`FillRoundedRect`, `StrokeRoundedRect`, `FillRoundedRectBrush`,
+`StrokeRoundedRectBrush`, and the rectangular clip/transform/opacity scope
+stack. Frames carrying platform views or runtime overlays are rejected.
+`DrawShadow`, `DrawText`, `DrawImage`, `DrawPath`, `DrawShaderEffect`,
+`PushRoundedClip`/`PopRoundedClip`, `PushPathClip`/`PopPathClip`,
+`PushLayer`/`PopLayer`, `BeginRetainedLayer`/`EndRetainedLayer`, and
+`PushFilter`/`PopFilter` take the one-shot CPU fallback. Its capability catalog
+marks Rect, RoundedRect, and Gradient supported; Clip, Transform, and Opacity
+partial; and the remaining rows gap. Strokes and rectangular clip/transform/
+opacity are accepted by the gate but not yet pixel-proven.
+
+A bound GLES session pairs a pre-bound CPU companion. Unsupported commands,
+failed submission, or injected context loss activate CPU once with a full
+repaint, expose the recovery count, dispose GLES idempotently, and never retry
+GLES on later frames.
+
+`SKIP:` remains a first-class result. A host without an EGL loader, display, or
+RGBA8 PBuffer configuration selects CPU and reports an explicit skip, never a
+fabricated pass. Mesa llvmpipe offscreen output is legitimate runtime evidence
+and is labeled as such; it is not physical-desktop L3 evidence. The Linux job
+uses `offscreen-gles-not-physical-desktop-L3`; the Android job's host-simulated
+run uses `offscreen-gles-android-host-sim`. The Android NDK route compiles and
+links `sun_gles.c` for `arm64-v8a` and `x86_64` against system
+`libEGL`/`libGLESv2`, recording per-ABI status in `artifacts/android/build.json`.
+Neither route claims an Android runtime, emulator, or physical-device proof, and
+GLES frames still present through the host CPU route after readback rather than
+a GLES swapchain or native window.
 
 ## Status vocabulary
 
@@ -373,4 +448,13 @@ The macOS and Windows jobs keep their existing Sun test and golden coverage.
 The Linux job also runs the internal Vulkan package and
 `scripts/run-vulkan-smoke.mjs`; the Windows job runs the Vulkan package through
 the portable loader path. Missing Vulkan drivers report `SKIP` and do not turn
-into a passing proof claim.
+into a passing proof claim. The Linux job also runs `moui_sun_renderer/gles`,
+`tests/gles_smoke`, and exactly one `scripts/run-gles-smoke.mjs` proof step,
+uploading `artifacts/gles-smoke/`; a missing EGL display is an explicit `SKIP`,
+and a malformed report or checksum mismatch fails. The Windows job compiles and
+tests the GLES portable shim (`sun-gles-stub`). The Android job runs the GLES
+package host tests, compiles/links `sun_gles.c` for both ABIs against system
+`libEGL`/`libGLESv2`, validates the per-ABI `build.json` fields, and runs the
+host-simulated GLES smoke with `offscreen-gles-android-host-sim`. The iOS, macOS,
+and HarmonyOS jobs keep their existing routes and are not changed by the GLES
+backend.
