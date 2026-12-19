@@ -91,6 +91,8 @@ To update the MoUI dependency, publish MoUI first, bump the exact
 ```sh
 node --test tools/validate-release-closure.test.mjs
 node tools/validate-release-closure.mjs
+node --test tools/validate-release-readiness.test.mjs
+node tools/validate-release-readiness.mjs
 moon update
 moon check --target native
 ```
@@ -108,8 +110,13 @@ Run from this repository's root:
 
 ```sh
 moon update
+scripts/check-release.sh --quick
+scripts/check-release.sh --full
+scripts/check-release.sh --package-dry-run
 node --test tools/validate-release-closure.test.mjs
 node tools/validate-release-closure.mjs
+node --test tools/validate-release-readiness.test.mjs
+node tools/validate-release-readiness.mjs
 moon fmt --check
 moon check --target native
 moon test moui_sun/graphics --target native
@@ -126,6 +133,13 @@ moon test tools/capabilities --target native
 moon run tests/vulkan_smoke --target native
 node scripts/run-vulkan-smoke.mjs
 ```
+
+`scripts/check-release.sh --quick` is the bounded local pull-request gate.
+`--full` adds text conformance, wasm, CPU benchmark, parity/competitive, and
+optional Vulkan evidence. A host without a Vulkan loader or device prints an
+explicit `SKIP:` and never records a pass. `--package-dry-run` prints a
+`SKIP:` with the toolchain limitation when `moon package --dry-run` is not
+implemented.
 
 Metal tests that need a device compile on every host through the portable C
 stub and skip at runtime when `MTLCreateSystemDefaultDevice` finds no device.
@@ -180,3 +194,24 @@ only route to an L3 claim.
 This repository owns the Sun release catalog. Stage 2 does not publish
 modules, create release tags, or add release automation. The migration PR stays
 unmerged for the owner.
+
+The release-hardening layer is documented in
+[`CHANGELOG.md`](CHANGELOG.md), [`docs/releases/README.md`](docs/releases/README.md),
+[`docs/releases/0.12.0-checklist.md`](docs/releases/0.12.0-checklist.md), and
+[`docs/api-stability.md`](docs/api-stability.md). The machine-readable maturity
+status is [`checks/maturity-scorecard.json`](checks/maturity-scorecard.json).
+The modules remain at `0.11.0`; `0.12.0` is a recommended owner-approved
+minor and has not been released, tagged, or published.
+
+The single local gate is:
+
+```sh
+scripts/check-release.sh --quick
+scripts/check-release.sh --full
+scripts/check-release.sh --package-dry-run
+```
+
+`tools/validate-release-readiness.mjs` checks changelog/version consistency,
+the exact base dependency, root workspace membership, release documentation,
+the Skia-free runtime boundary, and the maturity scorecard. Publishing remains
+an owner decision.
