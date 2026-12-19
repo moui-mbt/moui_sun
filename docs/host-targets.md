@@ -200,16 +200,20 @@ moon run tests/accessibility_proof --target native -- --out artifacts/accessibil
 ```
 
 Android now has a checked-in `AndroidHostSurface`/`AndroidFontSource`, a JNI
-`ANativeWindow` and `android.text` bridge, an NDK build route, and a host
-JVM/JNI offscreen proof. On 2026-12-19 the Android CI job in
+`ANativeWindow` and `android.text` bridge, an NDK build route, a host JVM/JNI
+offscreen proof, and a managed-emulator Activity/JNI proof harness with APK
+builder and runner. On 2026-12-19 Android CI run 50505320853 in
 `.github/workflows/ci.yml` observed the NDK build for both `arm64-v8a` and
 `x86_64` and the host JVM/JNI proof (NDK 26.3.11579264, API 28; baseline,
-presented, and readback checksums all `2412021406753178770`). The matrix keeps
-Android `partial` because the Linux host cannot run `ANativeWindow_lock`/
-`unlockAndPost` or Android text; the CI run wrote an explicit device-proof
-`SKIP`. The route does not claim a physical-device or emulator run, and the
-shared smoke scene is not per-capability Android evidence. See
-[android-route.md](android-route.md).
+presented, and readback checksums all `2412021406753178770`) and built/verified
+the x86_64 API-35 proof APK (build-tools 35.0.0; SHA-256
+`899f1c55b77e4a216e161c251b788006655b1c78546399d4c187ec907b38cf99`). The
+managed-emulator proof then emitted an explicit `SKIP` because `/dev/kvm` exists
+but is not readable/writable by the runner; the AVD never booted. The matrix
+keeps Android `partial` because `ANativeWindow_lock`/`unlockAndPost`, PixelCopy
+readback, and Android text remain unobserved. The route claims neither a
+physical-device nor emulator runtime pass, and the shared smoke scene is not
+per-capability Android evidence. See [android-route.md](android-route.md).
 
 The Android NDK route also compiles and links
 `moui_sun_renderer/gles/native/sun_gles.c` for `arm64-v8a` and `x86_64` against

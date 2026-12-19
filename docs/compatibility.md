@@ -269,13 +269,16 @@ the platform `android.text.TextPaint`/`android.graphics.Paint` stack and does
 not introduce a second MoonBit text stack.
 
 `scripts/android/build.sh` and the Android CI job compile the adapter for
-`arm64-v8a` and `x86_64`; the CI job observed both artifacts and the host
-JVM/JNI checksum proof on 2026-12-19 (NDK 26.3.11579264, API 28). The route is
-still `partial`: the Linux host can run only the deterministic offscreen/JVM
-proof, not an Android `ANativeWindow` or `android.text` call. A managed emulator
-or physical-device proof is required before Android can become `supported`.
-HarmonyOS remains a separate source-only `partial` route. See
-[android-route.md](android-route.md).
+`arm64-v8a` and `x86_64`; CI run 50505320853 observed both artifacts and the
+host JVM/JNI checksum proof on 2026-12-19 (NDK 26.3.11579264, API 28). The same
+job built and verified an x86_64 API-35 proof APK with build-tools 35.0.0 and
+ran the checked-in managed-emulator proof. The proof emitted an explicit `SKIP`
+because `/dev/kvm` was not readable/writable by the runner, so no
+`ANativeWindow_lock`/`unlockAndPost`, PixelCopy readback, or `android.text`
+runtime result was observed. The route remains `partial`; a booted
+KVM-enabled managed emulator or physical-device pass is required before Android
+can become `supported`. HarmonyOS remains a separate source-only `partial`
+route. See [android-route.md](android-route.md).
 
 The Android NDK route also compiles `moui_sun_renderer/gles/native/sun_gles.c`
 and links it for `arm64-v8a` and `x86_64` against NDK system `libEGL` and

@@ -509,7 +509,7 @@
         "mobileTargets": {
           "status": "partial",
           "observedAt": "2026-12-19",
-          "note": "The checked-in parity matrix marks the iOS CPU/CALayer route supported after CI run 50414116759 observed the simulator build/proof pass; per-capability iOS cells remain unknown. Android remains a stub. HarmonyOS has a checked-in source-only CPU/ArkUI route and host tests, but no OHOS build/link or device/emulator runtime proof has been observed, so its route is partial and every capability cell remains unknown.",
+          "note": "The checked-in parity matrix marks the iOS CPU/CALayer route supported after CI run 50414116759 observed the simulator build/proof pass; per-capability iOS cells remain unknown. Android is partial: the CPU/JNI route, managed-emulator Activity/JNI harness, APK builder, and runner are checked in; CI run 50505320853 observed both NDK ABI builds, the host JVM/JNI checksum proof, and x86_64 API-35 APK build/verify, but emitted an explicit SKIP before emulator boot because /dev/kvm was not readable/writable by the runner, so all Android capability cells remain unknown. HarmonyOS has a checked-in source-only CPU/ArkUI route and host tests, but no OHOS build/link or device/emulator runtime proof has been observed, so its route is partial and every capability cell remains unknown.",
           "evidence": [
             "sun-mobile-gap"
           ]
@@ -920,7 +920,7 @@
       "command": "node --test tests/parity/matrix.test.mjs",
       "test": "the six target platforms exclude WASM/web and keep mobile capability cells unknown",
       "observedAt": "2026-12-19",
-      "supports": "The iOS route is supported at the build/present level after the CI-observed simulator proof; Android is a stub and HarmonyOS is a source-only partial route with no observed OHOS runtime. Every mobile capability cell remains unknown."
+      "supports": "The iOS route is supported at the build/present level after the CI-observed simulator proof; Android is a partial CPU/JNI route with an APK build observed but an explicit KVM-permission SKIP before managed-emulator boot, and HarmonyOS is a source-only partial route with no observed OHOS runtime. Every mobile capability cell remains unknown."
     },
     "sun-web-scope": {
       "sourceKind": "local",

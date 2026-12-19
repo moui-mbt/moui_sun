@@ -197,6 +197,10 @@ for spec in "${abi_specs[@]}"; do
   run "NDK compile Android host/JNI bridge for $abi" \
     "$CC" "${CFLAGS[@]}" -c "$ROOT/moui_sun/host/android/native/android_host.c" \
     -o "$object_dir/android_host.o"
+  run "NDK compile managed-emulator proof JNI wrapper for $abi" \
+    "$CC" "${CFLAGS[@]}" \
+    -c "$ROOT/scripts/android/native/device_proof_jni.c" \
+    -o "$object_dir/device_proof_jni.o"
   echo "Compiling Sun GLES native backend for $abi against NDK system EGL/GLESv2"
   run "NDK compile Sun GLES backend for $abi" \
     "$CC" "${CFLAGS[@]}" -I"$ROOT/moui_sun_renderer/gles/native" \
@@ -218,6 +222,8 @@ for spec in "${abi_specs[@]}"; do
   symbols="$(nm -D --defined-only "$shared_library" 2>/dev/null || true)"
   for symbol in moui_android_proof_run_offscreen moui_android_proof_checksum \
                 moui_android_surface_attach moui_android_text_face_metrics \
+                Java_com_moui_sun_proof_DeviceProofActivity_runSurface \
+                Java_com_moui_sun_proof_DeviceProofActivity_textMetrics \
                 moui_gles_probe moui_gles_context_create \
                 moui_gles_context_info moui_gles_draw_proof \
                 moui_gles_context_release moui_android_gles_probe_status \

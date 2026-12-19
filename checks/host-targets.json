@@ -44,21 +44,21 @@
       "fontRoute": "moui_sun/host/android/native/android_host.c",
       "ci": ".github/workflows/ci.yml#android",
       "observedEvidence": {
-        "run": "https://github.com/moui-mbt/moui_sun/actions/runs/50427728550",
+        "run": "https://github.com/moui-mbt/moui_sun/actions/runs/50505320853",
         "artifact": "moui-sun-android-proof",
         "ndk": "26.3.11579264",
         "api": 28,
-        "jvm": "Temurin 17.0.21",
+        "jvm": "Temurin 17.0.21.1",
         "artifacts": [
           {
             "abi": "arm64-v8a",
             "clangTriple": "aarch64-linux-android28",
-            "sha256": "c7df1f6acf6c4652778d3c14ca8ae32ec034964c3c157888954f54240378531e"
+            "sha256": "13728b7ff9b343ed67426c51072f68ebdffd5c3708bc79531e16c7f00108f624"
           },
           {
             "abi": "x86_64",
             "clangTriple": "x86_64-linux-android28",
-            "sha256": "87aafc81b6cb8ab4f61198f60262aa908c1d9224bab6499cf31227e10996c4fe"
+            "sha256": "16c27d20fb86d595d1082e26503f2c2c80f765713bc8456c1967b5499bee2c8e"
           }
         ],
         "expectedChecksum": "2412021406753178770",
@@ -69,12 +69,23 @@
         "surfaceShimStatus": 2,
         "textStatus": 2,
         "textStatusMeaning": "skipped: host JVM uses the portable typed-failure shim; android.text requires an Android runtime",
+        "apkArtifact": "moui-sun-android-device-proof",
+        "apkStatus": "passed",
+        "apkPlatform": "android-35",
+        "apkBuildTools": "35.0.0",
+        "apkSizeBytes": 229870,
+        "apkSha256": "899f1c55b77e4a216e161c251b788006655b1c78546399d4c187ec907b38cf99",
+        "emulatorApi": 35,
+        "emulatorImage": "system-images;android-35;google_apis;x86_64",
+        "emulatorAbi": "x86_64",
+        "avdName": "moui-sun-proof-api35",
+        "bootStatus": "not-booted",
         "deviceProof": "skipped",
-        "deviceProofReason": "No managed Android emulator or physical device is configured on this runner; AVD hardware acceleration is not assumed."
+        "deviceProofReason": "SKIP: /dev/kvm exists but is not readable/writable by runner; KVM acceleration is unavailable to this host user"
       },
-      "evidenceBoundary": "The Android CPU adapter, JNI/ANativeWindow bridge, android.text bridge, NDK build script, and host JVM/JNI offscreen proof are checked in. On 2026-12-19 the Android CI job in .github/workflows/ci.yml compiled arm64-v8a and x86_64 with NDK 26.3.11579264/API 28 and observed the host JVM/JNI proof pass; expected, presented, and readback checksums all equal 2412021406753178770, and the host text shim status is 2 (skipped). This is compile plus host-JVM route evidence only: no emulator, physical device, ANativeWindow, or android.text runtime proof was observed, and the 17 per-capability cells are not mapped. Android therefore remains partial.",
+      "evidenceBoundary": "The Android CPU adapter, JNI/ANativeWindow bridge, android.text bridge, NDK build script, managed-emulator harness/APK build and runner, and host JVM/JNI offscreen proof are checked in. On 2026-12-19 Android CI run 50505320853 compiled arm64-v8a and x86_64 with NDK 26.3.11579264/API 28, passed the host JVM/JNI proof (expected, presented, and readback checksums 2412021406753178770; host textStatus 2), and built/verified an x86_64 API-35 proof APK with build-tools 35.0.0. The managed emulator proof emitted an explicit SKIP because /dev/kvm exists but is not readable/writable by the runner, so the AVD never booted. No ANativeWindow_lock/unlockAndPost, PixelCopy readback, or android.text runtime result was observed, and the 17 per-capability cells remain unmapped. Android therefore remains partial; this is at most installable-APK plus host-JVM route evidence, not emulator or physical-device runtime proof.",
       "remaining": [
-        "Run the proof on a managed emulator or physical Android device and verify ANativeWindow presentation plus android.text metrics/measurement.",
+        "Run the checked-in proof on a KVM-enabled managed emulator or physical Android device and verify ANativeWindow presentation, PixelCopy readback, and android.text metrics/measurement.",
         "Map per-capability parity evidence instead of inferring it from the shared smoke scene."
       ]
     },

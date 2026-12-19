@@ -103,7 +103,10 @@ state the missing evidence rather than borrowing another platform's proof.
 - **Sun mobile is partial:** iOS has a CPU/CALayer host route and CoreText
   bridge whose simulator build/proof passed in CI, so that route is supported;
   HarmonyOS has a source-only CPU/ArkUI adapter and host checks but no observed
-  OHOS build or runtime proof, so it stays partial; Android is a stub, and all
+  OHOS build or runtime proof, so it stays partial; Android has a partial
+  CPU/JNI route plus a checked-in managed-emulator harness and APK builder, but
+  CI run 50505320853 built/verified the APK and then skipped before emulator
+  boot because `/dev/kvm` was not readable/writable by the runner, and all
   mobile per-capability cells remain unknown.
   **Sun Web/WASM is partial:** the wasm-gc CPU route passes the Node fake-canvas
   smoke and Linux CI headless Chrome real DOM Canvas2D smoke. Expected,
@@ -144,7 +147,7 @@ and release boundary.
 | Baseline capability | Evidence in this repository | Status |
 | --- | --- | --- |
 | Desktop routes | `tests/parity/matrix.json` marks macOS, Windows, and Linux supported; checked-in CI covers native lab jobs | `verified` for route evidence |
-| Mobile routes | `tests/parity/matrix.json` marks the iOS CPU/CALayer route supported after the CI-observed simulator proof; HarmonyOS is a source-only partial CPU/ArkUI route, Android is a stub, and mobile capability cells remain unknown | `partial` |
+| Mobile routes | `tests/parity/matrix.json` marks the iOS CPU/CALayer route supported after the CI-observed simulator proof; HarmonyOS is a source-only partial CPU/ArkUI route; Android is a partial CPU/JNI route whose APK build was CI-observed but whose managed-emulator proof explicitly skipped before boot on KVM permissions; mobile capability cells remain unknown | `partial` |
 | Web/WASM | `tests/wasm_smoke/run.mjs` proves the Node fake-canvas path; `scripts/run-wasm-browser-smoke.mjs` and Linux CI run `50496837523` prove headless Google Chrome `158.0.8127.88` real DOM Canvas2D presentation/readback with checksum `2412021406753178770`; boundary `real-browser-canvas2d-dom-not-webgpu`; WebGPU/physical-browser/mobile hosts remain gaps and the six-target parity contract excludes Web/WASM | `partial` |
 | Renderer/backend policy | `moui_sun_renderer/backend/selector.mbt` and `selector_test.mbt`; `docs/compatibility.md` | `verified` |
 | Text shaping | `checks/capabilities.json` marks `TextShaping` partial; `tests/text_conformance` covers CJK, emoji clusters, combining marks, line breaks, and fallback, and `tests/text_v2` covers shared bidi plans, bracket mirroring, caret mapping, COLR/CPAL masks, and malformed fallback | `partial` |

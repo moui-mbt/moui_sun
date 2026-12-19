@@ -47,9 +47,9 @@
       "label": "Android",
       "target": "native",
       "routeStatus": "partial",
-      "route": "AndroidHostSurface presents the shared CPU scene through a JNI ANativeWindow bridge; AndroidFontSource uses the android.text platform bridge. scripts/android/build.sh and the Android CI job compile arm64-v8a and x86_64 CPU proof artifacts and compile/link the internal GLES native object against system libEGL/libGLESv2, and the host JVM/JNI proof exercises the offscreen path. The GLES smoke runs host-simulated with boundary offscreen-gles-android-host-sim. CI observed both CPU ABI artifacts and the checksum proof on 2026-12-19; no Android runtime GPU presentation or physical-device proof is claimed.",
-      "gap": "The Android route is checked in, but no managed emulator or physical-device presentation/text proof has been observed and the 17 capability cells have not been mapped to Android-specific evidence. NDK GLES compile/link and the host-simulated GLES smoke are route evidence only, not Android runtime capability evidence; the shared smoke scene is not a blanket capability claim.",
-      "evidence": ["ci-android", "android-route-doc", "android-jvm-proof", "gles-ndk-compile"]
+      "route": "AndroidHostSurface presents the shared CPU scene through a JNI ANativeWindow bridge; AndroidFontSource uses the android.text platform bridge. scripts/android/build.sh and the Android CI job compile arm64-v8a and x86_64 CPU proof artifacts and compile/link the internal GLES native object against system libEGL/libGLESv2, and the host JVM/JNI proof exercises the offscreen path. scripts/android/build-proof-apk.sh builds an installable x86_64 proof APK, and scripts/android/run-emulator-proof.sh runs the checked-in SurfaceView/JNI harness and checks ANativeWindow presentation, PixelCopy readback, checksums, and android.text metrics when an emulator boots. The GLES smoke runs host-simulated with boundary offscreen-gles-android-host-sim. CI run 50505320853 observed both CPU ABI artifacts, the checksum proof, and APK build/verify on 2026-12-19, then emitted an explicit KVM-permission SKIP before emulator boot; no Android runtime GPU presentation or physical-device proof is claimed.",
+      "gap": "Android CI run 50505320853 built and verified the x86_64 API-35 proof APK, but the managed-emulator proof skipped before boot because /dev/kvm exists but is not readable/writable by the runner. No ANativeWindow_lock/unlockAndPost, PixelCopy readback, baseline/presented/readback checksum match, or android.text metrics have been observed, and the 17 capability cells have not been mapped to Android-specific evidence. NDK GLES compile/link, APK build, and host-simulated GLES smoke are route evidence only, not Android runtime capability evidence; the shared smoke scene is not a blanket capability claim.",
+      "evidence": ["ci-android", "android-route-doc", "android-jvm-proof", "android-device-harness", "gles-ndk-compile"]
     },
     {
       "id": "harmonyos",
@@ -363,7 +363,7 @@
     "ci-android": {
       "kind": "ci",
       "ref": ".github/workflows/ci.yml",
-      "name": "Android NDK and JVM Sun proof"
+      "name": "Android NDK, JVM, and managed-emulator Sun proof"
     },
     "backend-boundary": {
       "kind": "doc",
@@ -390,6 +390,12 @@
       "ref": "scripts/android/run-jvm-proof.sh",
       "name": "host JVM/JNI offscreen proof for the Android adapter entry points",
       "note": "Runs on the CI JVM and checks the shared smoke checksum/readback. It is not ANativeWindow, android.text, emulator, device, or per-capability evidence."
+    },
+    "android-device-harness": {
+      "kind": "test",
+      "ref": "scripts/android/run-emulator-proof.sh",
+      "name": "managed Android emulator proof harness, APK build, PixelCopy readback, and android.text metrics",
+      "note": "CI run 50505320853 built and verified the x86_64 API-35 proof APK, but skipped before emulator boot because /dev/kvm was not readable/writable by the runner. It is route-level preparation only until a booted run passes all checks; it never promotes capability cells or claims physical-device L3."
     },
     "vulkan-proof": {
       "kind": "test",
@@ -423,7 +429,7 @@
     "gap-android": {
       "kind": "gap-audit",
       "ref": "docs/android-route.md#evidence-boundary-and-remaining-work",
-      "name": "Android route exists, but runtime and per-capability parity evidence are not mapped"
+      "name": "Android APK build observed, but emulator boot was KVM-skipped and runtime/per-capability evidence remains unmapped"
     },
     "gap-harmonyos": {
       "kind": "gap-audit",

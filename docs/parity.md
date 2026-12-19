@@ -65,7 +65,7 @@ The current executable evidence routes are:
 | Windows | `sun_cpu` through the MoUI host CPU-present target; internal D3D12 first when its probe succeeds, then internal Vulkan and GLES through portable paths. D3D12 has an offscreen proof with explicit SKIP when unavailable; Vulkan and GLES have no Windows runtime proof yet | Native CI plus D3D12 offscreen WARP/hardware or explicit SKIP behavior evidence; not physical-desktop L3 |
 | Linux | `sun_cpu` through the MoUI host CPU-present target; internal Vulkan then GLES render their supported visual subsets offscreen when probes succeed, with one-shot CPU fallback | Native CI plus lavapipe/llvmpipe offscreen proof behavior evidence; not physical-desktop L3 |
 | iOS | `IosHostSurface` CPU present route plus the shared CoreText bridge | `supported` at route level after the CI-observed simulator proof; per-capability cells stay `unknown` until mapped |
-| Android | `AndroidHostSurface` CPU present route plus the JNI `android.text` bridge; `scripts/android/build.sh` builds both ABIs and compiles/links the internal GLES native object against system EGL/GLESv2; GLES host-simulated smoke is labeled `offscreen-gles-android-host-sim` | `partial`; the Android CI job observed both NDK ABI compiles and the host JVM/JNI checksum proof, but per-capability cells stay `unknown` until an Android runtime proof is observed |
+| Android | `AndroidHostSurface` CPU present route plus the JNI `android.text` bridge and managed-emulator Activity/JNI harness; `scripts/android/build.sh` builds both ABIs and compiles/links the internal GLES native object against system EGL/GLESv2; `scripts/android/build-proof-apk.sh` builds and verifies the x86_64 proof APK; GLES host-simulated smoke is labeled `offscreen-gles-android-host-sim` | `partial`; CI run 50505320853 observed both NDK ABI compiles, the host JVM/JNI checksum proof, and APK build, but the managed-emulator run emitted a `/dev/kvm` permission `SKIP` before boot, so runtime presentation/text and per-capability cells remain unobserved/`unknown` |
 | HarmonyOS | `HarmonyOsHostSurface` source-only CPU/ArkUI route plus the typed ArkGraphics2D text bridge | `partial`; host-side checks pass, but no OHOS build/link or device/emulator runtime proof has been observed, so per-capability cells stay `unknown` |
 
 Vulkan cannot promote a platform cell beyond the CPU route's evidence. The
@@ -136,12 +136,15 @@ The Android route remains CPU presentation, not an Android runtime GPU
 presentation route. Its NDK build compiles the JNI/ANativeWindow implementation
 and the internal GLES native object for `arm64-v8a` and `x86_64`, and the host
 JVM proof exercises the shared scene through the portable offscreen presenter.
-On 2026-12-19 the Android CI job observed both ABI artifacts and the JVM
+On 2026-12-19 Android CI run 50505320853 observed both ABI artifacts, the JVM
 checksum proof pass (baseline, presented, and readback all
-`2412021406753178770`). The GLES smoke runs on the Linux Android runner as a
-host simulation with boundary `offscreen-gles-android-host-sim`. The host JVM
-proof does not call `ANativeWindow_lock` or `android.text`, and no managed
-emulator or physical-device proof has been observed, so all Android capability
+`2412021406753178770`), and an APK build/verification pass for the x86_64
+managed-emulator harness. The GLES smoke runs on the Linux Android runner as a
+host simulation with boundary `offscreen-gles-android-host-sim`. The
+managed-emulator runner then emitted an explicit `SKIP` because `/dev/kvm` was
+not readable/writable by the runner, so the AVD never booted. The host JVM proof
+does not call `ANativeWindow_lock`, PixelCopy, or `android.text`, and no emulator
+or physical-device runtime proof has been observed, so all Android capability
 cells remain `unknown` with `gap-android`, not `supported`. HarmonyOS has a
 source-only `partial` route, but its OHOS presentation and text behavior remain
 unobserved.
