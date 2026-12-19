@@ -509,7 +509,7 @@
         "mobileTargets": {
           "status": "partial",
           "observedAt": "2026-12-19",
-          "note": "The checked-in parity matrix marks the iOS route partial with a CPU/CALayer adapter and CoreText bridge plus a checked-in simulator build/proof route; per-capability iOS cells remain unknown. Android and HarmonyOS routes remain missing.",
+          "note": "The checked-in parity matrix marks the iOS CPU/CALayer route supported after CI run 50414116759 observed the simulator build/proof pass; per-capability iOS cells remain unknown. Android and HarmonyOS routes remain missing.",
           "evidence": [
             "sun-mobile-gap"
           ]
@@ -915,7 +915,7 @@
       "command": "node --test tests/parity/matrix.test.mjs",
       "test": "the six target platforms exclude WASM/web and mobile capability cells stay unknown",
       "observedAt": "2026-12-19",
-      "supports": "The iOS route is partial with a CPU/CALayer adapter and simulator proof route; Android and HarmonyOS routes are missing, and every mobile capability cell is unknown."
+      "supports": "The iOS route is supported at the build/present level after the CI-observed simulator proof; Android and HarmonyOS routes are missing, and every mobile capability cell is unknown."
     },
     "sun-web-scope": {
       "sourceKind": "local",

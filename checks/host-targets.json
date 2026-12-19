@@ -11,15 +11,28 @@
     {
       "id": "ios",
       "kind": "mobile",
-      "status": "partial",
+      "status": "supported",
       "routeArtifact": "scripts/ios/build.sh",
       "presentRoute": "moui_sun/host/ios/native/ios_host.mm",
       "fontRoute": "moui_sun_renderer/metal/native/macos_coretext_text.m",
       "ci": ".github/workflows/ci.yml#ios",
-      "evidenceBoundary": "The UIKit/CALayer adapter and CoreText bridge are source-complete and have a checked-in simulator build/proof route. This Linux host cannot compile or run them; iOS stays partial until the macOS CI job observes a passing build and simulator proof. It is not physical-device L3.",
+      "observedEvidence": {
+        "run": "https://github.com/moui-mbt/moui_sun/actions/runs/50414116759",
+        "artifact": "moui-sun-ios-proof",
+        "xcode": "26.6",
+        "sdk": "iphonesimulator 26.5",
+        "triple": "arm64-apple-ios15.0-simulator",
+        "runtime": "iOS 26.4.1 (iPhone)",
+        "expectedChecksum": "2412021406753178770",
+        "presentedChecksum": "2412021406753178770",
+        "readbackChecksum": "2412021406753178770",
+        "coreTextStatus": 0,
+        "readback": "96x64 top-down"
+      },
+      "evidenceBoundary": "The macOS CI job compiled the UIKit/CALayer adapter and CoreText bridge for arm64-apple-ios15.0-simulator and observed the simulator proof pass on 2026-12-19. Expected, presented, and CALayer readback checksums all equal 2412021406753178770, and CoreText status is 0. This is route-level simulator evidence only: it is not physical-device L3 and does not map the 17 per-capability parity cells.",
       "remaining": [
-        "Observe a passing ios CI build and simulator proof on GitHub's macOS runner.",
-        "Map per-capability parity evidence instead of inferring it from the shared smoke scene."
+        "Map per-capability iOS parity evidence instead of inferring it from the shared smoke scene.",
+        "Observe physical-device L3 behavior; the current evidence is simulator-only."
       ]
     },
     {

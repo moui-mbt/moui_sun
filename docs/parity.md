@@ -56,7 +56,7 @@ The current executable evidence routes are:
 | macOS | `sun_cpu` fallback plus internal `sun_metal` when Metal probes successfully | Native CI and macOS host-smoke behavior evidence |
 | Windows | `sun_cpu` through the MoUI host CPU-present target; internal Vulkan compiles/probes but has no physical-device proof yet | Native CI behavior evidence |
 | Linux | `sun_cpu` through the MoUI host CPU-present target; internal Vulkan renders the supported visual subset offscreen when the probe succeeds, with one-shot CPU fallback | Native CI plus the checked local lavapipe proof behavior evidence |
-| iOS | `IosHostSurface` CPU present route plus the shared CoreText bridge | `partial`; simulator build/proof route is checked in, but per-capability cells stay `unknown` until observed evidence is mapped |
+| iOS | `IosHostSurface` CPU present route plus the shared CoreText bridge | `supported` at route level after the CI-observed simulator proof; per-capability cells stay `unknown` until mapped |
 | Android | none in this repository | `unknown`; no emulator or device evidence |
 | HarmonyOS | none in this repository | `unknown`; no device evidence |
 
@@ -74,9 +74,10 @@ remain the only parity cells.
 
 The iOS route is a CPU/CALayer adapter, not a Metal route. Its shared smoke
 scene checksum and `CALayer.contents` readback are route evidence for the
-presentation boundary; they do not map each of the 17 capabilities to an iOS
-cell. The iOS capability cells therefore keep citing the iOS gap audit until
-per-capability evidence exists. Android and HarmonyOS still have no route.
+presentation boundary; CI observed that route pass on 2026-12-19. The shared
+scene does not map each of the 17 capabilities to an iOS cell, so the iOS
+capability cells keep citing the iOS gap audit until per-capability evidence
+exists. Android and HarmonyOS still have no route.
 
 CI and headless Xvfb results are behavior evidence, not physical-desktop L3
 evidence. Do not label a matrix row L3 without a matching desktop or device run

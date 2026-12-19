@@ -100,9 +100,10 @@ state the missing evidence rather than borrowing another platform's proof.
   retained layer-stack API.
 - **GPUI mobile is partial:** iOS is experimental in the official README;
   Android is not listed in the observed identity.
-- **Sun mobile is partial:** iOS has a checked-in CPU/CALayer host route and
-  CoreText bridge plus a simulator build/proof route, while Android and
-  HarmonyOS routes are missing; per-capability iOS cells remain unknown.
+- **Sun mobile is partial:** iOS has a CPU/CALayer host route and CoreText
+  bridge whose simulator build/proof passed in CI, so that route is supported;
+  Android and HarmonyOS routes are missing, and per-capability iOS cells remain
+  unknown.
   **Sun Web/WASM is not-applicable:** the provider declares
   `supported_targets = "native"` and the parity contract excludes Web/WASM.
 - **Sun accessibility is unknown:** the repository snapshot contains no
@@ -125,7 +126,7 @@ and release boundary.
 | Baseline capability | Evidence in this repository | Status |
 | --- | --- | --- |
 | Desktop routes | `tests/parity/matrix.json` marks macOS, Windows, and Linux supported; checked-in CI covers native lab jobs | `verified` for route evidence |
-| Mobile routes | `tests/parity/matrix.json` marks iOS partial with a checked-in CPU/CALayer route and simulator proof; Android and HarmonyOS are missing; mobile capability cells remain unknown | `partial` |
+| Mobile routes | `tests/parity/matrix.json` marks the iOS CPU/CALayer route supported after the CI-observed simulator proof; Android and HarmonyOS are missing; mobile capability cells remain unknown | `partial` |
 | Web/WASM | `moui_sun_renderer/moon.pkg` declares `supported_targets = "native"`; `docs/parity.md` excludes Web/WASM from the six targets | `not-applicable` |
 | Renderer/backend policy | `moui_sun_renderer/backend/selector.mbt` and `selector_test.mbt`; `docs/compatibility.md` | `verified` |
 | Text shaping | `checks/capabilities.json` marks `TextShaping` partial; `tests/text_conformance` covers CJK, bidi, emoji clusters, combining marks, line breaks, and fallback | `partial` |

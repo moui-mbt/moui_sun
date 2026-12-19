@@ -164,11 +164,20 @@ test "mobile adapter constructors return unsupported host errors" {
 }
 
 ///|
-test "platform descriptors never claim a mobile shipping route" {
+test "platform descriptors support only the observed iOS mobile route" {
   let descriptors = @host.host_target_descriptors()
   assert_true(@host.validate_host_target_descriptors(descriptors).is_empty())
+  let ios = match @host.host_target_descriptor("ios") {
+    Some(descriptor) => descriptor
+    None => abort("missing iOS host target descriptor")
+  }
+  assert_true(ios.status == @host.Supported)
+  match ios.route_artifact {
+    Some(path) => assert_eq(path, "scripts/ios/build.sh")
+    None => abort("iOS host target descriptor has no route artifact")
+  }
   for descriptor in descriptors {
-    if descriptor.kind == @host.Mobile {
+    if descriptor.kind == @host.Mobile && descriptor.id != "ios" {
       assert_true(descriptor.status != @host.Supported)
       assert_true(descriptor.route_artifact is None)
     }
