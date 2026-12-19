@@ -39,7 +39,7 @@
       "label": "Windows",
       "target": "native",
       "routeStatus": "supported",
-      "route": "sun_cpu through the MoUI host CPU-present target; internal sun_d3d12 is selected first when its bind-time probe succeeds, then sun_vulkan, then sun_gles, in order D3D12 > Vulkan > GLES > CPU. The D3D12 offscreen proof records adapter \"warp\" with boundary offscreen-warp-not-physical-desktop-L3 or a hardware adapter with offscreen-d3d12-proof-not-physical-desktop-L3, and an explicit SKIP with stage diagnostics when unavailable. The shared 16-feature proof contract gate-accepts the five fills, rectangular clip/transform/opacity, and proof-only texture/composite fixtures for runtime execution while rejecting the five strokes, multi-stop/conic StopsGradient brushes, and unsupported commands to CPU fallback. Windows CI run 50485046515 observed a passing legacy WARP proof on Microsoft Basic Render Driver with FNV-1a64 checksum 17774717492367158877; Windows Vulkan, GLES, and shared D3D12 runtime evidence for the 11 accepted fixtures remain pending",
+      "route": "sun_cpu through the MoUI host CPU-present target; internal sun_d3d12 is selected first when its bind-time probe succeeds, then sun_vulkan, then sun_gles, in order D3D12 > Vulkan > GLES > CPU. The D3D12 offscreen proof records adapter \"warp\" with boundary offscreen-warp-not-physical-desktop-L3 or a hardware adapter with offscreen-d3d12-proof-not-physical-desktop-L3, and an explicit SKIP with stage diagnostics when unavailable. The shared 16-feature proof contract gate-accepts the five fills, rectangular clip/transform/opacity, and proof-only texture/composite fixtures while rejecting the five strokes, multi-stop/conic StopsGradient brushes, and unsupported commands to CPU fallback. Windows CI run 50530984081 observed the five fills, rectangular clip/transform/opacity, and proof-only texture/composite fixtures on Microsoft Basic Render Driver with repeat-identical checksums matching local Vulkan/GLES; five stroke fixtures reported gate-rejected-cpu-fallback. Windows CI run 50485046515 observed the legacy WARP proof at FNV-1a64 checksum 17774717492367158877. Windows Vulkan and GLES runtime evidence remains unobserved",
       "evidence": ["ci-windows", "backend-boundary", "gpu-proof-contract", "d3d12-proof"]
     },
     {
@@ -433,7 +433,7 @@
     "d3d12-proof": {
       "kind": "test",
       "ref": "tests/d3d12_smoke/main.mbt",
-      "name": "deterministic offscreen D3D12 legacy visual proof; the shared 16-feature entry reports five gate-rejected stroke fixtures and gate-accepts 11 fill/clip/transform/opacity/texture fixtures awaiting observed Windows runtime checksums, with repeat pixel/checksum equality when the runtime device is ready",
+      "name": "deterministic offscreen D3D12 legacy visual proof; the shared 16-feature entry reports five gate-rejected stroke fixtures and gate-accepts 11 fill/clip/transform/opacity/texture fixtures with repeat pixel/checksum equality, observed on Windows CI run 50530984081",
       "note": "Runs on Windows when the system d3d12/dxgi/d3dcompiler loader and adapter exist; otherwise prints an explicit SKIP plus its observed stage diagnostic. Observed WARP evidence records adapter \"warp\" and boundary offscreen-warp-not-physical-desktop-L3; observed hardware-adapter evidence uses offscreen-d3d12-proof-not-physical-desktop-L3; skipped runs use offscreen-d3d12-not-run-on-host. It is not physical-desktop L3, swapchain/native-window presentation, public DrawImage support, or per-capability parity evidence."
     },
     "gles-ndk-compile": {
@@ -784,12 +784,15 @@
     "verified": ["gpu-proof-contract", "d3d12-proof"],
     "documentation": "backend-boundary",
     "proofContract": "moui_sun_renderer/gpu_proof_contract",
-    "proofScene": "legacy 32x32 RGBA8 clear + red rect + blue rounded rect + red-to-blue linear gradient + green-to-black radial gradient; the shared 16-feature pass gate-rejects the five stroke fixtures to CPU fallback and gate-accepts the five fill, two rectangular-clip, affine transform, two nested-opacity/transform, and proof-only texture/composite fixtures for Windows runtime execution",
+    "proofScene": "legacy 32x32 RGBA8 clear + red rect + blue rounded rect + red-to-blue linear gradient + green-to-black radial gradient; the shared 16-feature pass gate-rejects the five stroke fixtures to CPU fallback and gate-accepts the five fill, two rectangular-clip, affine transform, two nested-opacity/transform, and proof-only texture/composite fixtures, all observed in Windows CI run 50530984081",
     "provenCommands": [
       "Clear",
       "FillRect",
       "FillRoundedRect",
-      "FillRoundedRectBrush"
+      "FillRoundedRectBrush",
+      "PushClip/PopClip",
+      "PushTransform/PopTransform",
+      "PushOpacity/PopOpacity"
     ],
     "proofFeatures": [
       "fill_rect",
@@ -816,7 +819,7 @@
       "stroke_rounded_rect_brush_linear",
       "stroke_rounded_rect_brush_radial"
     ],
-    "gateAcceptedProofFeaturesAwaitingWindowsRuntimeEvidence": [
+    "gateAcceptedProofFeatures": [
       "fill_rect",
       "fill_rounded_rect",
       "fill_rounded_rect_brush_solid",
@@ -829,7 +832,7 @@
       "nested_opacity_transform",
       "texture_composite"
     ],
-    "gateAuditedCommandsAwaitingWindowsRuntimeEvidence": [
+    "gateAuditedCommands": [
       "PushClip/PopClip",
       "PushTransform/PopTransform",
       "PushOpacity/PopOpacity"
@@ -851,7 +854,7 @@
       "PushFilter/PopFilter",
       "platform views and overlays"
     ],
-    "textureComposite": "Backend-native RGBA8 upload and alpha composite plus a rectangular-clipped proof case are implemented behind the internal proof API and share the backend-neutral fixture. Pre-device tests validate the gate and invalid-size rejection; observed Windows runtime checksums for the accepted shared feature and texture scenes remain pending until CI reports them. Public DrawImage is still gate-rejected and takes the one-shot CPU fallback.",
+    "textureComposite": "Backend-native RGBA8 upload and alpha composite plus a rectangular-clipped proof case are implemented behind the internal proof API and share the backend-neutral fixture. Windows CI run 50530984081 observed `texture_composite` at 576 non-clear pixels with repeat-identical FNV-1a64 checksum 3401767597111936805, matching local Vulkan/GLES. Public DrawImage is still gate-rejected and takes the one-shot CPU fallback.",
     "localHostStageDiagnostic": "On this Linux host D3D12 compiles the portable shim and reports SKIP: D3D12 loader or shader compiler missing: D3D12 loader missing (portable shim), with boundary offscreen-d3d12-not-run-on-host.",
     "evidenceBoundaries": [
       "offscreen-warp-not-physical-desktop-L3",
@@ -863,13 +866,13 @@
     "fallback": "A missing loader/compiler/adapter probes to CPU with a distinct D3D12 loader-missing or probe-failed reason. A bound D3D12 session pairs a pre-bound CPU companion; unsupported commands, failed submission, or injected context loss activate CPU once with a full repaint and never retry D3D12 per frame.",
     "observedWindowsRun": {
       "status": "passed",
-      "observedAt": "2026-12-19T12:06:35Z",
-      "headSha": "3e308bfe8d2ee72a6b361ca9c9c1296e44186644",
+      "observedAt": "2026-12-19T19:42:35Z",
+      "headSha": "f56aac6a4ab43d630281db90a7aa94b7d32c7f6e",
       "workflow": "MoUI-Sun CI",
-      "runId": 50485046515,
-      "jobId": 155775242152,
-      "runUrl": "https://github.com/moui-mbt/moui_sun/actions/runs/50485046515",
-      "jobUrl": "https://github.com/moui-mbt/moui_sun/actions/runs/50485046515/job/155775242152",
+      "runId": 50530984081,
+      "jobId": 155917213311,
+      "runUrl": "https://github.com/moui-mbt/moui_sun/actions/runs/50530984081",
+      "jobUrl": "https://github.com/moui-mbt/moui_sun/actions/runs/50530984081/job/155917213311",
       "adapter": "warp",
       "device": "Microsoft Basic Render Driver",
       "vendor": "0x1414",
@@ -879,13 +882,26 @@
       "nonClearPixelCount": 436,
       "fnv1a64": "17774717492367158877",
       "repeatFnv1a64": "17774717492367158877",
-      "repeatBytesIdentical": true
+      "repeatBytesIdentical": true,
+      "sharedFeatureChecksums": {
+        "fill_rect": {"nonClearPixelCount": 768, "fnv1a64": "12978895037403401509", "repeatIdentical": true},
+        "fill_rounded_rect": {"nonClearPixelCount": 1508, "fnv1a64": "13652858489054673205", "repeatIdentical": true},
+        "fill_rounded_rect_brush_solid": {"nonClearPixelCount": 1532, "fnv1a64": "15691854328800413045", "repeatIdentical": true},
+        "fill_rounded_rect_brush_linear": {"nonClearPixelCount": 1532, "fnv1a64": "1682456214642459525", "repeatIdentical": true},
+        "fill_rounded_rect_brush_radial": {"nonClearPixelCount": 2212, "fnv1a64": "14464875307411799413", "repeatIdentical": true},
+        "rect_clip": {"nonClearPixelCount": 464, "fnv1a64": "8862070000121828677", "repeatIdentical": true},
+        "clip_under_transform": {"nonClearPixelCount": 256, "fnv1a64": "1585335430420306213", "repeatIdentical": true},
+        "affine_transform": {"nonClearPixelCount": 356, "fnv1a64": "5184763998884319957", "repeatIdentical": true},
+        "opacity_nested": {"nonClearPixelCount": 320, "fnv1a64": "2144255168924884389", "repeatIdentical": true},
+        "nested_opacity_transform": {"nonClearPixelCount": 384, "fnv1a64": "11231559444091368085", "repeatIdentical": true},
+        "texture_composite": {"nonClearPixelCount": 576, "fnv1a64": "3401767597111936805", "repeatIdentical": true}
+      }
     },
     "unknown": [
       "Windows Vulkan runtime proof",
       "Windows GLES runtime proof",
       "Windows D3D12 physical-desktop L3 or swapchain/native-window presentation",
-      "Windows runtime pixel checksums for all accepted shared D3D12 feature/texture fixtures (five fills, rectangular clip, affine transform, nested opacity/transform, and proof-only texture/composite)",
+      "Windows D3D12 hardware-adapter runtime proof beyond WARP",
       "D3D12 rotated/skewed/non-uniform transforms, layer-group opacity, self-overlap opacity, and transformed texture draws",
       "D3D12 public image, text, path, shadow, layer, filter, shader-effect, rounded/path-clip, platform-view, and overlay passes; strokes and multi-stop/conic StopsGradient brushes are gate-rejected to CPU",
       "cross-driver pixel parity against the CPU renderer"

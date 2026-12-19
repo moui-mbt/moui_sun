@@ -99,9 +99,10 @@ state the missing evidence rather than borrowing another platform's proof.
   fills, solid/two-stop brush payloads, strokes, rectangular clip, affine
   transform, nested opacity/transform, and a proof-only RGBA8 texture/composite
   path; StopsGradient multi-stop/conic brushes gate-reject to one-shot CPU
-  fallback. Local llvmpipe checksums exist for Vulkan/GLES while D3D12 accepted
-  shared runtime checksums and full GPU parity remain partial gaps, not
-  physical-desktop L3.
+  fallback. Local llvmpipe checksums exist for Vulkan/GLES and match Windows CI
+  run 50530984081 checksums for the 11 accepted D3D12 scenes, while
+  hardware-adapter D3D12 proof, strokes on D3D12, and full public GPU parity
+  remain partial gaps, not physical-desktop L3.
 - **CPUI mobile is partial:** iOS and Android are experimental and verified only
   in simulator or emulator. **CPUI Web/WASM is partial:** examples compile to
   WebAssembly, but the browser is explicitly not a supported target.
