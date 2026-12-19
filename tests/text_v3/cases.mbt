@@ -559,5 +559,6 @@ pub fn run_text_v3_cases() -> Array[TextV3Case] raise {
   text_v3_add_isolate_cases(cases)
   text_v3_add_reorder_case(cases)
   text_v3_add_bracket_cases(cases)
+  text_v3_add_color_cases(cases)
   cases
 }

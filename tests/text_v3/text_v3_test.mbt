@@ -8,7 +8,7 @@ test "text v3 runner cases are deterministic and passing" {
       []
     }
   }
-  assert_eq(cases.length(), 16)
+  assert_eq(cases.length(), 23)
   for case in cases {
     assert_true(case.passed)
   }
