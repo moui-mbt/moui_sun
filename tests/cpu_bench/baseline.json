@@ -548,6 +548,138 @@
         "transform": "fnv1a32:1044765007",
         "layer": "fnv1a32:1582491690"
       }
+    },
+    "round3": {
+      "method": "pre-change median of six independent 21-sample runs from a clean worktree at 4f66153 (an earlier six-run pre-change batch was also recorded and agrees within host noise); post-change median of six independent 21-sample runs at 1e38d2c on the same Linux x86_64 host with two warmups; build profile is the baseline-compatible default (non-release); a supplemental release-profile comparison is recorded below",
+      "base_commit": "4f6615329c37005b63fa3408481661220e98d43c",
+      "post_code_commit": "1e38d2cd80a4a410136867ff550dbeec271287c0",
+      "build_profile": "default non-release (debug), matching rounds 1 and 2",
+      "before_sample_runs": 6,
+      "after_sample_runs": 6,
+      "additional_pre_change_runs": 6,
+      "scenes_before": {
+        "rect": 5.381196,
+        "rounded": 28.348159,
+        "gradient": 74.281495,
+        "shadow": 55.923263,
+        "text": 7.991511,
+        "image": 106.769543,
+        "clip": 33.446188,
+        "transform": 36.450827,
+        "layer": 100.932332
+      },
+      "scenes_after": {
+        "rect": 5.470923,
+        "rounded": 27.861461,
+        "gradient": 52.622558,
+        "shadow": 57.738245,
+        "text": 7.959577,
+        "image": 17.934732,
+        "clip": 34.021421,
+        "transform": 35.006447,
+        "layer": 99.806776
+      },
+      "after_over_before": {
+        "rect": 1.016674,
+        "rounded": 0.982831,
+        "gradient": 0.708421,
+        "shadow": 1.032455,
+        "text": 0.996004,
+        "image": 0.167976,
+        "clip": 1.017199,
+        "transform": 0.960375,
+        "layer": 0.988848
+      },
+      "speedups": {
+        "rect": 0.9836,
+        "rounded": 1.0175,
+        "gradient": 1.4116,
+        "shadow": 0.9686,
+        "text": 1.004,
+        "image": 5.9532,
+        "clip": 0.9831,
+        "transform": 1.0413,
+        "layer": 1.0113
+      },
+      "optimizations": [
+        {
+          "scene": "image",
+          "change": "precompute bilinear per-column sample indices and fractions plus per-row offsets and fractions, cache premultiplied source channel table, hoist opacity and destination-alpha dispatch, and run opaque/translucent straight-alpha SourceOver composite loops; rect and full-bilinear draws dispatch to the fast path while filters and other modes keep the general path",
+          "before_median_ms": 106.769543,
+          "after_median_ms": 17.934732,
+          "ratio": 0.167976,
+          "speedup": 5.95
+        },
+        {
+          "scene": "gradient",
+          "change": "hoist linear-gradient geometry, channel deltas, coverage rounding, and spread sampling out of the coverage column loop; dispatch opaque-destination SourceOver to an exact inline lerp/copy path while non-opaque destinations keep the general Porter-Duff helper and transformed, filtered, or non-SourceOver paints retain the fallback",
+          "before_median_ms": 74.281495,
+          "after_median_ms": 52.622558,
+          "ratio": 0.708421,
+          "speedup": 1.41
+        }
+      ],
+      "checksums_match_round_2": true,
+      "checksums": {
+        "rect": "fnv1a32:1441775045",
+        "rounded": "fnv1a32:4159197229",
+        "gradient": "fnv1a32:1248592228",
+        "shadow": "fnv1a32:1010380470",
+        "text": "fnv1a32:3370805912",
+        "image": "fnv1a32:2153114261",
+        "clip": "fnv1a32:753448133",
+        "transform": "fnv1a32:1044765007",
+        "layer": "fnv1a32:1582491690"
+      },
+      "release_profile": {
+        "build_profile": "--release",
+        "before_sample_runs": 6,
+        "after_sample_runs": 6,
+        "scenes_before": {
+          "rect": 1.984453,
+          "rounded": 6.865054,
+          "gradient": 24.052245,
+          "shadow": 22.72083,
+          "text": 3.623084,
+          "image": 42.234192,
+          "clip": 6.815836,
+          "transform": 7.76673,
+          "layer": 35.645544
+        },
+        "scenes_after": {
+          "rect": 2.02388,
+          "rounded": 7.12065,
+          "gradient": 9.274557,
+          "shadow": 22.167399,
+          "text": 3.510702,
+          "image": 6.288486,
+          "clip": 7.143074,
+          "transform": 7.941602,
+          "layer": 33.189988
+        },
+        "after_over_before": {
+          "rect": 1.019868,
+          "rounded": 1.037232,
+          "gradient": 0.3856,
+          "shadow": 0.975642,
+          "text": 0.968982,
+          "image": 0.148896,
+          "clip": 1.048012,
+          "transform": 1.022516,
+          "layer": 0.931112
+        },
+        "speedups": {
+          "rect": 0.9805,
+          "rounded": 0.9641,
+          "gradient": 2.5934,
+          "shadow": 1.025,
+          "text": 1.032,
+          "image": 6.7161,
+          "clip": 0.9542,
+          "transform": 0.978,
+          "layer": 1.074
+        }
+      }
     }
   }
 }
