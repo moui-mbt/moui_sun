@@ -61,7 +61,7 @@ write_failed() {
     "archive": "",
     "compiled": false,
     "linked": false,
-    "systemLibraries": ["AppKit", "Foundation", "objc"]
+    "systemLibraries": ["AppKit", "Foundation", "objc", "c++", "c++abi"]
   },
   "hostEngineTest": {
     "status": "failed",
@@ -108,6 +108,7 @@ probe_bin="$out/native-probe-macos"
 archive="$out/libmoui_sun_macos_accessibility_bridge.a"
 engine_report="$out/host-engine-macos.json"
 runtime_report="$out/native-runtime-macos.json"
+runtime_log="$out/native-runtime-macos.log"
 
 {
   echo "Compiling shared host engine"
@@ -125,7 +126,7 @@ runtime_report="$out/native-runtime-macos.json"
     -c scripts/accessibility-desktop/native_probe.c -o "$probe_obj"
   echo "Linking native runtime probe with AppKit, Foundation, and Objective-C runtime"
   xcrun clang++ -o "$probe_bin" "$engine_obj" "$shim_obj" "$probe_obj" \
-    -framework AppKit -framework Foundation -lobjc
+    -framework AppKit -framework Foundation -lobjc -lc++ -lc++abi
   echo "Compiling deterministic host-engine test"
   xcrun clang -std=c11 -O2 -Wall -Wextra -Werror -I"$engine_hdr_dir" \
     -c scripts/accessibility-desktop/host_engine_test.c -o "$engine_test_obj"
@@ -134,7 +135,7 @@ runtime_report="$out/native-runtime-macos.json"
 
 "$test_bin" macos "$engine_report" >"$engine_log" 2>&1 \
   || write_failed "deterministic macOS host-engine test failed; see artifacts/accessibility-hosts/macos-host-engine.log"
-"$probe_bin" >"$runtime_report" 2>&1 \
+"$probe_bin" >"$runtime_report" 2>"$runtime_log" \
   || write_failed "macOS native runtime probe failed to run; see artifacts/accessibility-hosts/native-runtime-macos.json"
 
 cat >"$report" <<JSON
@@ -151,8 +152,14 @@ cat >"$report" <<JSON
     "archive": "$archive",
     "compiled": true,
     "linked": true,
-    "linkFlags": ["-framework AppKit", "-framework Foundation", "-lobjc"],
-    "systemLibraries": ["AppKit", "Foundation", "objc"],
+    "linkFlags": [
+      "-framework AppKit",
+      "-framework Foundation",
+      "-lobjc",
+      "-lc++",
+      "-lc++abi"
+    ],
+    "systemLibraries": ["AppKit", "Foundation", "objc", "c++", "c++abi"],
     "log": "$build_log"
   },
   "hostEngineTest": {
@@ -162,7 +169,8 @@ cat >"$report" <<JSON
   },
   "runtimeProbe": {
     "status": "recorded",
-    "report": "$runtime_report"
+    "report": "$runtime_report",
+    "log": "$runtime_log"
   },
   "screenReaderObserved": false,
   "inspectorObserved": false,

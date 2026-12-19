@@ -116,6 +116,7 @@ archive="$out/libmoui_sun_linux_accessibility_bridge.a"
 shared="$out/libmoui_sun_linux_accessibility_bridge.so"
 engine_report="$out/host-engine-linux.json"
 runtime_report="$out/native-runtime-linux.json"
+runtime_log="$out/native-runtime-linux.log"
 
 {
   echo "Compiling shared host engine"
@@ -145,7 +146,7 @@ runtime_report="$out/native-runtime-linux.json"
 
 "$test_bin" linux "$engine_report" >"$engine_log" 2>&1 \
   || write_failed "deterministic Linux host-engine test failed; see artifacts/accessibility-hosts/linux-host-engine.log"
-"$probe_bin" >"$runtime_report" 2>&1 \
+"$probe_bin" >"$runtime_report" 2>"$runtime_log" \
   || write_failed "Linux native runtime probe failed to run; see artifacts/accessibility-hosts/native-runtime-linux.json"
 
 cat >"$report" <<JSON
@@ -173,7 +174,8 @@ cat >"$report" <<JSON
   },
   "runtimeProbe": {
     "status": "recorded",
-    "report": "$runtime_report"
+    "report": "$runtime_report",
+    "log": "$runtime_log"
   },
   "screenReaderObserved": false,
   "inspectorObserved": false,

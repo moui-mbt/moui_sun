@@ -11,6 +11,7 @@ $buildLog = Join-Path $out "windows-build.log"
 $engineLog = Join-Path $out "windows-host-engine.log"
 $engineReport = Join-Path $out "host-engine-windows.json"
 $runtimeReport = Join-Path $out "native-runtime-windows.json"
+$runtimeLog = Join-Path $out "native-runtime-windows.log"
 
 function Write-JsonFile {
     param([string]$Path, [object]$Value)
@@ -182,7 +183,7 @@ catch {
 if ($LASTEXITCODE -ne 0) {
     Write-FailedReport "deterministic Windows host-engine test failed; see artifacts/accessibility-hosts/windows-host-engine.log"
 }
-& $probeExe > $runtimeReport
+& $probeExe > $runtimeReport 2> $runtimeLog
 if ($LASTEXITCODE -ne 0) {
     Write-FailedReport "Windows native runtime probe failed to run; see artifacts/accessibility-hosts/native-runtime-windows.json"
 }
@@ -211,6 +212,7 @@ $payload = [ordered]@{
     runtimeProbe = [ordered]@{
         status = "recorded"
         report = "artifacts/accessibility-hosts/native-runtime-windows.json"
+        log = "artifacts/accessibility-hosts/native-runtime-windows.log"
     }
     screenReaderObserved = $false
     inspectorObserved = $false
