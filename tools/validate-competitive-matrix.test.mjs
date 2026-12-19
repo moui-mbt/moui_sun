@@ -30,8 +30,8 @@ test("the checked-in matrix validates and reports the expected shape", () => {
   assert.ok(result.summary.evidence > 0);
   assert.deepEqual(result.summary.statuses, {
     verified: 33,
-    partial: 15,
-    unknown: 1,
+    partial: 16,
+    unknown: 0,
     "not-applicable": 1,
   });
 });
@@ -103,10 +103,16 @@ test("the validator rejects non-unknown claims without evidence", () => {
 });
 
 test("an unknown cell may record no evidence", () => {
-  const sun = frameworkById(matrix, "moui-sun");
+  const candidate = clone();
+  const sun = frameworkById(candidate, "moui-sun");
+  sun.cells.accessibility.status = "unknown";
   assert.equal(sun.cells.accessibility.status, "unknown");
-  assert.deepEqual(sun.cells.accessibility.evidence, []);
-  assert.deepEqual(errorsFor(matrix), []);
+  sun.cells.accessibility.evidence = [];
+  assert.deepEqual(errorsFor(candidate), []);
+  assert.equal(
+    frameworkById(matrix, "moui-sun").cells.accessibility.status,
+    "partial",
+  );
 });
 
 test("the validator rejects missing cited evidence and invalid source kinds", () => {

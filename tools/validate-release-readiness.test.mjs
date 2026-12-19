@@ -96,7 +96,7 @@ test("the checked-in release readiness layer passes", () => {
       web: "partial",
       gpu: "partial",
       text: "partial",
-      accessibility: "unknown",
+      accessibility: "partial",
     },
   );
 });
@@ -153,7 +153,7 @@ test("readiness requires every release and API policy document", () =>
     assert.match(result.errors.join("\n"), /docs\/api-stability\.md is missing/);
   }));
 
-test("the scorecard cannot promote unknown accessibility to supported", () =>
+test("the scorecard cannot promote partial accessibility to supported", () =>
   withFixture(root => {
     const path = join(root, "checks/maturity-scorecard.json");
     const scorecard = JSON.parse(readFileSync(path, "utf8"));
@@ -162,7 +162,7 @@ test("the scorecard cannot promote unknown accessibility to supported", () =>
     const result = validateReadiness(root);
     assert.match(
       result.errors.join("\n"),
-      /scorecard accessibility must be unknown/,
+      /scorecard accessibility must be partial/,
     );
   }));
 

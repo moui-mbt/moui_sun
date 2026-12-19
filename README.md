@@ -124,6 +124,8 @@ moon test moui_sun/text --target native
 moon test moui_sun/renderer --target native
 moon test moui_sun/softbuffer --target native
 moon test moui_sun/host --target native
+moon test moui_sun/accessibility --target native
+moon test tests/accessibility --target native
 moon test tests/host_adapter --target native
 moon test moui_sun_renderer --target native
 moon test moui_sun_renderer/metal --target native
@@ -132,6 +134,7 @@ moon test tests/golden --target native
 moon test tools/capabilities --target native
 moon run tests/vulkan_smoke --target native
 node scripts/run-vulkan-smoke.mjs
+moon run tests/accessibility_proof --target native -- --out artifacts/accessibility
 ```
 
 `scripts/check-release.sh --quick` is the bounded local pull-request gate.
@@ -157,6 +160,12 @@ scenes, the Metal smoke, and the host smokes; Windows runs Sun core, provider,
 Vulkan package, and golden tests, including the cross-platform CPU-present
 regression. A host without a Vulkan loader or device reports an explicit
 `SKIP`; it is never recorded as a pass.
+
+Accessibility remains `partial`: the portable core and deterministic proof are
+checked in, while native NSAccessibility, UIA, AT-SPI, UIKit, Android, and ArkUI
+bridges and real screen-reader observations are future work. See
+[docs/accessibility.md](docs/accessibility.md) for the model, host contract,
+proof report, and remaining platform routes.
 
 ## Visual evidence
 

@@ -78,15 +78,19 @@
       ]
     },
     "accessibility": {
-      "status": "unknown",
-      "scope": "No accessibility API, platform bridge, executable suite, or screen-reader artifact is present",
+      "status": "partial",
+      "scope": "Portable accessibility core and deterministic mock host bridge only; no platform bridge or screen-reader observation",
       "evidence": [
+        "docs/accessibility.md",
+        "moui_sun/accessibility/tree.mbt",
+        "tests/accessibility/accessibility_test.mbt",
+        "tests/accessibility_proof/main.mbt",
         "docs/competitive-matrix.json",
         "docs/competitive-matrix.md"
       ],
       "remaining": [
-        "Build a semantic tree and platform accessibility bridge.",
-        "Observe a real screen reader and attach the evidence."
+        "Implement and observe macOS NSAccessibility, Windows UIA, Linux AT-SPI, iOS UIKit accessibility, Android accessibility, and HarmonyOS ArkUI bridges.",
+        "Attach a real platform accessibility-inspector and screen-reader observation before claiming supported accessibility."
       ]
     }
   }
