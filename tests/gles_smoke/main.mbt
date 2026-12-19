@@ -239,6 +239,162 @@ fn non_clear_pixel_count(pixels : Bytes, clear : @core.Color) -> Int32 {
 }
 
 ///|
+fn check_feature_pixels(
+  label : String,
+  pixels : Bytes,
+  width : Int32,
+  height : Int32,
+  probes : Array[@proof.SunGpuProofPixelProbe],
+) -> Unit {
+  let mismatches = @proof.sun_gpu_proof_pixel_mismatches(
+    pixels, width, height, probes,
+  )
+  if mismatches.length() > 0 {
+    smoke_fail(label + " pixel probe failed: " + mismatches[0])
+  }
+}
+
+///|
+fn check_repeat_pixels(
+  label : String,
+  first : Bytes,
+  second : Bytes,
+  first_hash : UInt64,
+  second_hash : UInt64,
+) -> Unit {
+  if first_hash != second_hash {
+    smoke_fail(label + " repeat proof checksum changed")
+  }
+  if first.length() != second.length() {
+    smoke_fail(label + " repeat proof buffer length changed")
+  }
+  for index in 0..<first.length() {
+    if first[index] != second[index] {
+      smoke_fail(label + " repeat proof pixels changed at byte \{index}")
+    }
+  }
+}
+
+///|
+fn run_visual_feature(feature : @proof.SunGpuProofFeature) -> Unit {
+  if !@gles.gles_commands_supported(feature.commands) {
+    println(
+      "MoUI GLES feature: id=\{feature.id} status=gate-rejected-cpu-fallback",
+    )
+    return
+  }
+  let first = match
+    @gles.gles_proof_pixels(
+      width=feature.width,
+      height=feature.height,
+      commands=feature.commands,
+      clear=feature.clear,
+    ) {
+    Ok(pixels) => pixels
+    Err(error) => {
+      smoke_fail(
+        feature.id + " proof render failed: " + proof_error_label(error),
+      )
+      Bytes::make(0, 0)
+    }
+  }
+  let second = match
+    @gles.gles_proof_pixels(
+      width=feature.width,
+      height=feature.height,
+      commands=feature.commands,
+      clear=feature.clear,
+    ) {
+    Ok(pixels) => pixels
+    Err(error) => {
+      smoke_fail(
+        feature.id + " repeat proof render failed: " + proof_error_label(error),
+      )
+      Bytes::make(0, 0)
+    }
+  }
+  check_feature_pixels(
+    feature.id,
+    first,
+    feature.width,
+    feature.height,
+    feature.probes,
+  )
+  let first_hash = @gles.gles_fnv1a64(first)
+  let second_hash = @gles.gles_fnv1a64(second)
+  check_repeat_pixels(feature.id, first, second, first_hash, second_hash)
+  let painted = @proof.sun_gpu_proof_non_clear_pixel_count(first, feature.clear)
+  if painted <= 0 {
+    smoke_fail(feature.id + " rendered no non-clear pixels")
+  }
+  println(
+    "MoUI GLES feature: id=\{feature.id} status=passed non_clear=\{painted} fnv1a64_a=\{first_hash} fnv1a64_b=\{second_hash} repeat_identical=true",
+  )
+}
+
+///|
+fn run_texture_feature() -> Unit {
+  let fixture = @proof.sun_gpu_texture_proof_fixture()
+  if !@gles.gles_commands_supported(fixture.commands) {
+    println(
+      "MoUI GLES feature: id=texture_composite status=gate-rejected-cpu-fallback",
+    )
+    return
+  }
+  let render = () => {
+    match
+      @gles.gles_texture_proof_pixels(
+        width=fixture.width,
+        height=fixture.height,
+        commands=fixture.commands,
+        clear=fixture.clear,
+        texture=fixture.texture,
+        texture_width=fixture.texture_width,
+        texture_height=fixture.texture_height,
+        image_x=fixture.image_x,
+        image_y=fixture.image_y,
+        image_width=fixture.image_width,
+        image_height=fixture.image_height,
+        composite_x=fixture.composite_x,
+        composite_y=fixture.composite_y,
+        composite_width=fixture.composite_width,
+        composite_height=fixture.composite_height,
+        composite_opacity=fixture.composite_opacity,
+        proof_clip=fixture.proof_clip,
+      ) {
+      Ok(pixels) => pixels
+      Err(error) => {
+        smoke_fail(
+          "texture_composite proof render failed: " + proof_error_label(error),
+        )
+        Bytes::make(0, 0)
+      }
+    }
+  }
+  let first = render()
+  let second = render()
+  check_feature_pixels(
+    "texture_composite",
+    first,
+    fixture.width,
+    fixture.height,
+    fixture.probes,
+  )
+  let first_hash = @gles.gles_fnv1a64(first)
+  let second_hash = @gles.gles_fnv1a64(second)
+  check_repeat_pixels(
+    "texture_composite", first, second, first_hash, second_hash,
+  )
+  let painted = @proof.sun_gpu_proof_non_clear_pixel_count(first, fixture.clear)
+  if painted <= 0 {
+    smoke_fail("texture_composite rendered no non-clear pixels")
+  }
+  println(
+    "MoUI GLES feature: id=texture_composite status=passed non_clear=\{painted} fnv1a64_a=\{first_hash} fnv1a64_b=\{second_hash} repeat_identical=true",
+  )
+}
+
+///|
 fn main {
   let probe = @gles.gles_probe()
   match probe.status {
@@ -320,5 +476,9 @@ fn main {
   println("MoUI GLES proof: fnv1a64_a=\{first_hash}")
   println("MoUI GLES proof: fnv1a64_b=\{second_hash}")
   println("MoUI GLES proof: pixels_identical=true")
+  for feature in @proof.sun_gpu_proof_features() {
+    run_visual_feature(feature)
+  }
+  run_texture_feature()
   println("MoUI GLES proof passed")
 }

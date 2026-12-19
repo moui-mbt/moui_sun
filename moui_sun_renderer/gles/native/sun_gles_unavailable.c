@@ -43,6 +43,8 @@ int32_t moui_gles_draw_proof(
   double blue, double alpha, moonbit_bytes_t vertices, int32_t vertex_bytes,
   moonbit_bytes_t items, int32_t item_bytes, moonbit_bytes_t shapes,
   int32_t shape_bytes, moonbit_bytes_t layers, int32_t layer_bytes,
+  moonbit_bytes_t texture, int32_t texture_bytes, int32_t texture_width,
+  int32_t texture_height,
   moonbit_bytes_t output, int32_t output_bytes) {
   (void) handle;
   (void) width;
@@ -59,6 +61,10 @@ int32_t moui_gles_draw_proof(
   (void) shape_bytes;
   (void) layers;
   (void) layer_bytes;
+  (void) texture;
+  (void) texture_bytes;
+  (void) texture_width;
+  (void) texture_height;
   (void) output;
   (void) output_bytes;
   return 0;

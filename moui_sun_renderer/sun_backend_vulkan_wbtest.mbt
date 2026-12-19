@@ -18,10 +18,10 @@ fn vulkan_test_surface(presented : Ref[Bool]) -> @render.HostSurface {
 }
 
 ///|
-test "Vulkan hybrid falls back to its pre-bound CPU session once on unsupported commands" {
+test "Vulkan hybrid falls back to its pre-bound CPU session once on gate-rejected image commands" {
   let probe = @vulkan.vulkan_probe()
   if probe.status != @vulkan.SunVulkanReady {
-    println("MoUI Vulkan hybrid test skipped: " + probe.status.label())
+    println("SKIP: MoUI Vulkan hybrid test skipped: " + probe.status.label())
     return
   }
   let presented = Ref(false)
@@ -64,18 +64,18 @@ test "Vulkan hybrid falls back to its pre-bound CPU session once on unsupported 
   assert_eq(session.gpu_recovery_count(), 0)
   let unsupported = @core.DrawFrame::new(
     commands=[
-      DrawShadow(
-        @core.ShadowSpec::new(
-          rect=@core.RoundedRect::new(
-            rect=@core.Rect::new(x=2.0, y=2.0, width=8.0, height=8.0),
-          ),
-          color=@core.Color::black(),
+      Clear(@core.Color::white()),
+      DrawImage(
+        @core.ImageRun::new(
+          "missing.png",
+          @core.Rect::new(x=4.0, y=4.0, width=8.0, height=8.0),
         ),
       ),
     ],
-    damage=@core.DamageRegion::full("vulkan hybrid fallback"),
+    damage=@core.DamageRegion::full("vulkan hybrid gate-rejected image"),
     clear_color=@core.Color::white(),
   )
+  assert_true(!@vulkan.vulkan_frame_supported(unsupported))
   let second = session.render_frame(
     @render.RenderFrameSubmission::new(
       token=@render.FrameToken::new(surface_generation=0, sequence=1),
@@ -92,6 +92,92 @@ test "Vulkan hybrid falls back to its pre-bound CPU session once on unsupported 
     ),
   )
   assert_true(third.presented)
+  assert_eq(session.gpu_recovery_count(), 1)
+  session.dispose()
+}
+
+///|
+test "Vulkan hybrid falls back to its pre-bound CPU session once on gate-rejected multi-stop conic brush" {
+  let probe = @vulkan.vulkan_probe()
+  if probe.status != @vulkan.SunVulkanReady {
+    println(
+      "SKIP: MoUI Vulkan hybrid conic test skipped: " + probe.status.label(),
+    )
+    return
+  }
+  let presented = Ref(false)
+  let surface = vulkan_test_surface(presented)
+  let vulkan = match
+    @vulkan.SunVulkanBackend::bind_with_probe(surface, probe~) {
+    Ok(vulkan) => vulkan
+    Err(message) => fail("Vulkan test bind failed: " + message)
+  }
+  let cpu = SunCpuBackend::new(
+    surface.metrics(),
+    SunPresentTarget::new(description="vulkan hybrid conic CPU fallback", present=_frame => {
+      presented.val = true
+      true
+    }),
+    async_image_loading=false,
+  ) catch {
+    err => fail("CPU fallback bind failed: " + err.message())
+  }
+  let session = SunVulkanHybridBackend::new(vulkan, cpu).to_renderer_session()
+  let supported = @core.DrawFrame::new(
+    commands=[
+      Clear(@core.Color::white()),
+      FillRect(
+        @core.Rect::new(x=2.0, y=2.0, width=8.0, height=8.0),
+        @core.Color::rgba(r=1.0, g=0.0, b=0.0),
+      ),
+    ],
+    damage=@core.DamageRegion::full("vulkan hybrid conic supported"),
+    clear_color=@core.Color::white(),
+  )
+  let conic = @core.DrawFrame::new(
+    commands=[
+      Clear(@core.Color::white()),
+      FillRoundedRectBrush(
+        @core.RoundedRect::new(
+          rect=@core.Rect::new(x=0.0, y=0.0, width=16.0, height=16.0),
+          radius=4.0,
+        ),
+        @core.Brush::conic(center=@core.Point::new(x=8.0, y=8.0), stops=[
+          @core.GradientStop::new(
+            color=@core.Color::rgba(r=1.0, g=0.0, b=0.0),
+            at=0.0,
+          ),
+          @core.GradientStop::new(
+            color=@core.Color::rgba(r=0.0, g=0.0, b=1.0),
+            at=0.5,
+          ),
+          @core.GradientStop::new(
+            color=@core.Color::rgba(r=0.0, g=1.0, b=0.0),
+            at=1.0,
+          ),
+        ]),
+      ),
+    ],
+    damage=@core.DamageRegion::full("vulkan hybrid gate-rejected conic brush"),
+    clear_color=@core.Color::white(),
+  )
+  assert_true(!@vulkan.vulkan_frame_supported(conic))
+  let first = session.render_frame(
+    @render.RenderFrameSubmission::new(
+      token=@render.FrameToken::new(surface_generation=0, sequence=0),
+      frame=conic,
+    ),
+  )
+  assert_true(first.presented)
+  assert_true(session.gpu_fallback_active())
+  assert_eq(session.gpu_recovery_count(), 1)
+  let second = session.render_frame(
+    @render.RenderFrameSubmission::new(
+      token=@render.FrameToken::new(surface_generation=0, sequence=1),
+      frame=supported,
+    ),
+  )
+  assert_true(second.presented)
   assert_eq(session.gpu_recovery_count(), 1)
   session.dispose()
 }

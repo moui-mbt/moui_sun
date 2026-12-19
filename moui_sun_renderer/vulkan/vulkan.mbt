@@ -84,7 +84,7 @@ extern "C" fn vulkan_context_info_raw(
 ) -> Int32 = "moui_vulkan_context_info"
 
 ///|
-#borrow(vertices, items, shapes, layers, output)
+#borrow(vertices, items, shapes, layers, texture, output)
 extern "C" fn vulkan_draw_proof_raw(
   context : UInt64,
   width : Int32,
@@ -101,6 +101,10 @@ extern "C" fn vulkan_draw_proof_raw(
   shape_bytes : Int32,
   layers : Bytes,
   layer_bytes : Int32,
+  texture : Bytes,
+  texture_bytes : Int32,
+  texture_width : Int32,
+  texture_height : Int32,
   output : Bytes,
   output_bytes : Int32,
 ) -> Int32 = "moui_vulkan_draw_proof"
@@ -155,10 +159,25 @@ pub fn vulkan_context_info(context : UInt64) -> String {
 }
 
 ///|
-/// The currently proven Vulkan command subset. Text, images, paths, shadows,
-/// layers, filters, shader effects and rounded/path clips are deliberately not
-/// included: the backend has no texture/atlas/composite pass for them yet, so
-/// the session must fall back to CPU once instead of dropping those operations.
+/// Solid and two-stop linear/radial brushes are the only brush payloads the
+/// shared wire lowering carries. Multi-stop and conic gradients need a stop
+/// table the offscreen shader does not have, so they must take the CPU path.
+fn vulkan_brush_supported(brush : @core.Brush) -> Bool {
+  match brush {
+    @core.Solid(_) | @core.LinearGradient(_) | @core.RadialGradient(_) => true
+    @core.StopsGradient(_) => false
+  }
+}
+
+///|
+/// The Vulkan command gate accepts exactly the command families with
+/// deterministic offscreen pixel proof, including only solid and two-stop
+/// linear/radial brushes. Strokes, rectangular clip, affine transform, and
+/// vertex opacity are proved by the shared fixtures. Public images, text,
+/// paths, shadows, layers, filters, shader effects, stop/conic gradients and
+/// rounded/path clips stay rejected so the session takes the one-shot CPU
+/// fallback; RGBA8 texture upload/composite exists only as an internal proof
+/// path, not as support for public `DrawImage`.
 pub fn vulkan_commands_supported(commands : Array[@core.DrawCommand]) -> Bool {
   for command in commands {
     match command {
@@ -167,14 +186,20 @@ pub fn vulkan_commands_supported(commands : Array[@core.DrawCommand]) -> Bool {
       | StrokeRect(_, _, _)
       | FillRoundedRect(_, _)
       | StrokeRoundedRect(_, _, _)
-      | FillRoundedRectBrush(_, _)
-      | StrokeRoundedRectBrush(_, _, _)
       | PushClip(_)
       | PopClip
       | PushTransform(_)
       | PopTransform
       | PushOpacity(_)
       | PopOpacity => ()
+      FillRoundedRectBrush(_, brush) =>
+        if !vulkan_brush_supported(brush) {
+          return false
+        }
+      StrokeRoundedRectBrush(_, brush, _) =>
+        if !vulkan_brush_supported(brush) {
+          return false
+        }
       DrawShadow(_)
       | DrawText(_)
       | DrawImage(_)
@@ -207,35 +232,34 @@ pub fn vulkan_frame_supported(frame : @core.DrawFrame) -> Bool {
 }
 
 ///|
-fn vulkan_draw_with_context(
+fn vulkan_draw_geometry_with_context(
   context : UInt64,
   width : Int32,
   height : Int32,
-  commands : Array[@core.DrawCommand],
+  geometry : @metal.SunVisualWireGeometry,
   clear : @core.Color,
   scale_factor : Double,
+  texture : Bytes,
+  texture_width : Int32,
+  texture_height : Int32,
 ) -> Result[Bytes, SunVulkanProofError] {
   guard width > 0 && height > 0 && scale_factor > 0.0 else {
     return Err(SunVulkanProofInvalidSize)
-  }
-  guard vulkan_commands_supported(commands) else {
-    return Err(SunVulkanProofUnsupportedCommands)
   }
   let device_width = (width.to_double() * scale_factor).to_int()
   let device_height = (height.to_double() * scale_factor).to_int()
   guard device_width > 0 && device_height > 0 else {
     return Err(SunVulkanProofInvalidSize)
   }
-  let geometry = @metal.sun_visual_wire_geometry(
-    commands~,
-    width=width.to_double(),
-    height=height.to_double(),
-    scale_factor~,
-  )
   let vertices = geometry.vertices()
   let items = geometry.items()
   let shapes = geometry.shapes()
   let layers = geometry.layers()
+  if texture_width > 0 &&
+    texture_height > 0 &&
+    texture.length() < texture_width * texture_height * 4 {
+    return Err(SunVulkanProofInvalidSize)
+  }
   let output = Bytes::make(device_width * device_height * 4, 0)
   let drawn = vulkan_draw_proof_raw(
     context,
@@ -253,6 +277,10 @@ fn vulkan_draw_with_context(
     shapes.length(),
     layers,
     layers.length(),
+    texture,
+    texture.length(),
+    texture_width,
+    texture_height,
     output,
     output.length(),
   )
@@ -261,6 +289,37 @@ fn vulkan_draw_with_context(
   } else {
     Err(SunVulkanProofDrawFailed)
   }
+}
+
+///|
+fn vulkan_draw_with_context(
+  context : UInt64,
+  width : Int32,
+  height : Int32,
+  commands : Array[@core.DrawCommand],
+  clear : @core.Color,
+  scale_factor : Double,
+) -> Result[Bytes, SunVulkanProofError] {
+  guard vulkan_commands_supported(commands) else {
+    return Err(SunVulkanProofUnsupportedCommands)
+  }
+  let geometry = @metal.sun_visual_wire_geometry(
+    commands~,
+    width=width.to_double(),
+    height=height.to_double(),
+    scale_factor~,
+  )
+  vulkan_draw_geometry_with_context(
+    context,
+    width,
+    height,
+    geometry,
+    clear,
+    scale_factor,
+    Bytes::make(0, 0),
+    0,
+    0,
+  )
 }
 
 ///|
@@ -284,6 +343,70 @@ pub fn vulkan_proof_pixels(
   }
   let result = vulkan_draw_with_context(
     context, width, height, commands, clear, scale_factor,
+  )
+  vulkan_context_release_raw(context)
+  result
+}
+
+///|
+/// Render the shared offscreen proof geometry with a backend-native RGBA8
+/// texture upload. The visual commands are gate-checked; the proof-only image
+/// and composite items use pipelines 2 and 3 over the same clear target.
+pub fn vulkan_texture_proof_pixels(
+  width~ : Int32,
+  height~ : Int32,
+  commands~ : Array[@core.DrawCommand],
+  clear~ : @core.Color,
+  texture~ : Bytes,
+  texture_width~ : Int32,
+  texture_height~ : Int32,
+  scale_factor~ : Double = 1.0,
+  image_x~ : Double = 8.0,
+  image_y~ : Double = 8.0,
+  image_width~ : Double = 8.0,
+  image_height~ : Double = 8.0,
+  composite_x~ : Double = 20.0,
+  composite_y~ : Double = 8.0,
+  composite_width~ : Double = 8.0,
+  composite_height~ : Double = 8.0,
+  composite_opacity~ : Double = 0.5,
+  proof_clip~ : Bool = false,
+) -> Result[Bytes, SunVulkanProofError] {
+  guard vulkan_commands_supported(commands) else {
+    return Err(SunVulkanProofUnsupportedCommands)
+  }
+  guard texture_width > 0 &&
+    texture_height > 0 &&
+    texture.length() >= texture_width * texture_height * 4 else {
+    return Err(SunVulkanProofInvalidSize)
+  }
+  let probe = vulkan_probe()
+  if probe.status != SunVulkanReady {
+    return Err(SunVulkanProofNotReady(probe.status))
+  }
+  let context = vulkan_context_create_raw()
+  if context == 0UL {
+    return Err(SunVulkanProofNotReady(SunVulkanInitFailed))
+  }
+  let geometry = @metal.sun_proof_wire_geometry(
+    commands~,
+    width=width.to_double(),
+    height=height.to_double(),
+    scale_factor~,
+    image_x~,
+    image_y~,
+    image_width~,
+    image_height~,
+    composite_x~,
+    composite_y~,
+    composite_width~,
+    composite_height~,
+    composite_opacity~,
+    proof_clip~,
+  )
+  let result = vulkan_draw_geometry_with_context(
+    context, width, height, geometry, clear, scale_factor, texture, texture_width,
+    texture_height,
   )
   vulkan_context_release_raw(context)
   result

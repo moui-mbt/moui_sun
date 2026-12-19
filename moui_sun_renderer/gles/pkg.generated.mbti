@@ -23,6 +23,8 @@ pub fn gles_probe_ok() -> Bool
 
 pub fn gles_proof_pixels(width~ : Int32, height~ : Int32, commands~ : Array[@core.DrawCommand], clear~ : @core.Color, scale_factor? : Double) -> Result[Bytes, SunGlesProofError]
 
+pub fn gles_texture_proof_pixels(width~ : Int32, height~ : Int32, commands~ : Array[@core.DrawCommand], clear~ : @core.Color, texture~ : Bytes, texture_width~ : Int32, texture_height~ : Int32, scale_factor? : Double, image_x? : Double, image_y? : Double, image_width? : Double, image_height? : Double, composite_x? : Double, composite_y? : Double, composite_width? : Double, composite_height? : Double, composite_opacity? : Double, proof_clip? : Bool) -> Result[Bytes, SunGlesProofError]
+
 pub fn sun_gles_feature_capabilities() -> Array[@render.RendererBackendFeatureCapability]
 
 // Errors

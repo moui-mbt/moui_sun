@@ -293,3 +293,219 @@ test "D3D12 hybrid disposal releases GPU and CPU once and is idempotent" {
   assert_eq(device.dispose_calls, 1)
   assert_true(hybrid.cpu_disposed)
 }
+
+///|
+priv struct D3d12GateHybridTestDevice {
+  mut submit_calls : Int32
+  mut dispose_calls : Int32
+}
+
+///|
+impl SunD3D12HybridDevice for D3d12GateHybridTestDevice with fn d3d12_frame_supported(
+  _self,
+  frame,
+) {
+  @d3d12.d3d12_frame_supported(frame)
+}
+
+///|
+impl SunD3D12HybridDevice for D3d12GateHybridTestDevice with fn d3d12_resize(
+  _self,
+  _metrics,
+) {
+  ()
+}
+
+///|
+impl SunD3D12HybridDevice for D3d12GateHybridTestDevice with fn d3d12_submit(
+  self,
+  _frame,
+) {
+  self.submit_calls = self.submit_calls + 1
+  @render.RenderFrameResult::new(presented=false)
+}
+
+///|
+impl SunD3D12HybridDevice for D3d12GateHybridTestDevice with fn d3d12_dispose(
+  self,
+) {
+  self.dispose_calls = self.dispose_calls + 1
+}
+
+///|
+test "D3D12 gate-rejected strokes take the CPU fallback once and never retry the GPU" {
+  let cpu_presented = Ref(0)
+  let device = D3d12GateHybridTestDevice::{ submit_calls: 0, dispose_calls: 0, }
+  let cpu = d3d12_hybrid_test_cpu(cpu_presented)
+  let hybrid = SunD3D12HybridBackend::new_with_device(
+    device as &SunD3D12HybridDevice,
+    cpu,
+  )
+  let session = hybrid.to_renderer_session()
+  let stroke_frame = @core.DrawFrame::new(
+    commands=[
+      Clear(@core.Color::white()),
+      StrokeRect(
+        @core.Rect::new(x=4.0, y=4.0, width=8.0, height=8.0),
+        @core.Color::rgba(r=1.0, g=0.0, b=0.0, a=1.0),
+        2.0,
+      ),
+    ],
+    damage=@core.DamageRegion::full("d3d12 gate-rejected stroke"),
+    clear_color=@core.Color::white(),
+  )
+  assert_true(!@d3d12.d3d12_frame_supported(stroke_frame))
+  let first = session.render_frame(
+    @render.RenderFrameSubmission::new(
+      token=@render.FrameToken::new(surface_generation=0, sequence=0),
+      frame=stroke_frame,
+    ),
+  )
+  assert_true(first.presented)
+  assert_eq(device.submit_calls, 0)
+  assert_eq(device.dispose_calls, 1)
+  assert_eq(cpu_presented.val, 1)
+  assert_true(session.gpu_fallback_active())
+  assert_eq(session.gpu_recovery_count(), 1)
+  assert_eq(session.present_count(), 1)
+  assert_true(!hybrid.fallback_pending_repaint)
+  let second = session.render_frame(
+    @render.RenderFrameSubmission::new(
+      token=@render.FrameToken::new(surface_generation=0, sequence=1),
+      frame=stroke_frame,
+    ),
+  )
+  assert_true(second.presented)
+  assert_eq(device.submit_calls, 0)
+  assert_eq(device.dispose_calls, 1)
+  assert_eq(cpu_presented.val, 2)
+  assert_eq(session.gpu_recovery_count(), 1)
+  assert_eq(session.present_count(), 2)
+  assert_true(!hybrid.fallback_pending_repaint)
+  session.dispose()
+  assert_eq(device.dispose_calls, 1)
+}
+
+///|
+test "D3D12 gate-rejected multi-stop conic brush takes the CPU fallback once and never retries" {
+  let cpu_presented = Ref(0)
+  let device = D3d12GateHybridTestDevice::{ submit_calls: 0, dispose_calls: 0, }
+  let cpu = d3d12_hybrid_test_cpu(cpu_presented)
+  let hybrid = SunD3D12HybridBackend::new_with_device(
+    device as &SunD3D12HybridDevice,
+    cpu,
+  )
+  let session = hybrid.to_renderer_session()
+  let conic_frame = @core.DrawFrame::new(
+    commands=[
+      Clear(@core.Color::white()),
+      FillRoundedRectBrush(
+        @core.RoundedRect::new(
+          rect=@core.Rect::new(x=0.0, y=0.0, width=16.0, height=16.0),
+          radius=4.0,
+        ),
+        @core.Brush::conic(center=@core.Point::new(x=8.0, y=8.0), stops=[
+          @core.GradientStop::new(
+            color=@core.Color::rgba(r=1.0, g=0.0, b=0.0),
+            at=0.0,
+          ),
+          @core.GradientStop::new(
+            color=@core.Color::rgba(r=0.0, g=0.0, b=1.0),
+            at=0.5,
+          ),
+          @core.GradientStop::new(
+            color=@core.Color::rgba(r=0.0, g=1.0, b=0.0),
+            at=1.0,
+          ),
+        ]),
+      ),
+    ],
+    damage=@core.DamageRegion::full("d3d12 gate-rejected conic brush"),
+    clear_color=@core.Color::white(),
+  )
+  assert_true(!@d3d12.d3d12_frame_supported(conic_frame))
+  let first = session.render_frame(
+    @render.RenderFrameSubmission::new(
+      token=@render.FrameToken::new(surface_generation=0, sequence=0),
+      frame=conic_frame,
+    ),
+  )
+  assert_true(first.presented)
+  assert_eq(device.submit_calls, 0)
+  assert_eq(device.dispose_calls, 1)
+  assert_eq(cpu_presented.val, 1)
+  assert_true(session.gpu_fallback_active())
+  assert_eq(session.gpu_recovery_count(), 1)
+  assert_eq(session.present_count(), 1)
+  assert_true(!hybrid.fallback_pending_repaint)
+  let second = session.render_frame(
+    @render.RenderFrameSubmission::new(
+      token=@render.FrameToken::new(surface_generation=0, sequence=1),
+      frame=d3d12_hybrid_supported_frame(),
+    ),
+  )
+  assert_true(second.presented)
+  assert_eq(device.submit_calls, 0)
+  assert_eq(device.dispose_calls, 1)
+  assert_eq(cpu_presented.val, 2)
+  assert_eq(session.gpu_recovery_count(), 1)
+  assert_eq(session.present_count(), 2)
+  assert_true(!hybrid.fallback_pending_repaint)
+  session.dispose()
+  assert_eq(device.dispose_calls, 1)
+}
+
+///|
+test "D3D12 gate-rejected public DrawImage takes the CPU fallback once and never retries" {
+  let cpu_presented = Ref(0)
+  let device = D3d12GateHybridTestDevice::{ submit_calls: 0, dispose_calls: 0, }
+  let cpu = d3d12_hybrid_test_cpu(cpu_presented)
+  let hybrid = SunD3D12HybridBackend::new_with_device(
+    device as &SunD3D12HybridDevice,
+    cpu,
+  )
+  let session = hybrid.to_renderer_session()
+  let image_frame = @core.DrawFrame::new(
+    commands=[
+      Clear(@core.Color::white()),
+      DrawImage(
+        @core.ImageRun::new(
+          "missing.png",
+          @core.Rect::new(x=4.0, y=4.0, width=8.0, height=8.0),
+        ),
+      ),
+    ],
+    damage=@core.DamageRegion::full("d3d12 gate-rejected image"),
+    clear_color=@core.Color::white(),
+  )
+  assert_true(!@d3d12.d3d12_frame_supported(image_frame))
+  let first = session.render_frame(
+    @render.RenderFrameSubmission::new(
+      token=@render.FrameToken::new(surface_generation=0, sequence=0),
+      frame=image_frame,
+    ),
+  )
+  assert_true(first.presented)
+  assert_eq(device.submit_calls, 0)
+  assert_eq(device.dispose_calls, 1)
+  assert_eq(cpu_presented.val, 1)
+  assert_true(session.gpu_fallback_active())
+  assert_eq(session.gpu_recovery_count(), 1)
+  assert_eq(session.present_count(), 1)
+  assert_true(!hybrid.fallback_pending_repaint)
+  let second = session.render_frame(
+    @render.RenderFrameSubmission::new(
+      token=@render.FrameToken::new(surface_generation=0, sequence=1),
+      frame=d3d12_hybrid_supported_frame(),
+    ),
+  )
+  assert_true(second.presented)
+  assert_eq(device.submit_calls, 0)
+  assert_eq(device.dispose_calls, 1)
+  assert_eq(cpu_presented.val, 2)
+  assert_eq(session.gpu_recovery_count(), 1)
+  assert_eq(session.present_count(), 2)
+  assert_true(!hybrid.fallback_pending_repaint)
+  session.dispose()
+  assert_eq(device.dispose_calls, 1)
+}

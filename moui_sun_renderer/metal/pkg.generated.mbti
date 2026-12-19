@@ -57,6 +57,8 @@ pub let native_run_layout_protocol_version : Int32
 
 pub fn native_utf32_bytes(String) -> Bytes
 
+pub fn sun_proof_wire_geometry(commands~ : Array[@core.DrawCommand], width~ : Double, height~ : Double, scale_factor? : Double, image_x? : Double, image_y? : Double, image_width? : Double, image_height? : Double, composite_x? : Double, composite_y? : Double, composite_width? : Double, composite_height? : Double, composite_opacity? : Double, proof_clip? : Bool) -> SunVisualWireGeometry
+
 pub fn sun_visual_wire_geometry(commands~ : Array[@core.DrawCommand], width~ : Double, height~ : Double, scale_factor? : Double) -> SunVisualWireGeometry
 
 // Errors

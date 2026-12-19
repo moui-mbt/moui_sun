@@ -7,6 +7,10 @@ import {
   "wzzc-dev/moui_sun_renderer/metal",
 }
 
+import {
+  "wzzc-dev/moui_sun_renderer/gpu_proof_contract" @proof,
+} for "test"
+
 supported_targets = "native"
 
 // `build.mbtx` compiles the Windows-only Direct3D 12 translation unit into

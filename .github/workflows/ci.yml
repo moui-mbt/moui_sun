@@ -194,6 +194,14 @@ jobs:
         shell: bash
         run: moon test moui_sun_renderer/vulkan --target native
 
+      - name: Test shared GPU proof contract
+        shell: bash
+        run: moon test moui_sun_renderer/gpu_proof_contract --target native
+
+      - name: Test internal D3D12 portable shim and smoke source
+        shell: bash
+        run: moon test moui_sun_renderer/d3d12 tests/d3d12_smoke --target native
+
       - name: Test internal GLES backend
         shell: bash
         env:
@@ -204,6 +212,10 @@ jobs:
       - name: Test GLES smoke source
         shell: bash
         run: moon test tests/gles_smoke --target native
+
+      - name: Test Vulkan smoke source
+        shell: bash
+        run: moon test tests/vulkan_smoke --target native
 
       - name: Run GLES proof smoke
         shell: bash
@@ -895,8 +907,10 @@ jobs:
             @{ Name = "sun-core"; Args = @("test", "moui_sun/graphics", "moui_sun/text", "moui_sun/renderer", "moui_sun/softbuffer", "moui_sun/accessibility", "--target", "native") },
             @{ Name = "sun-host-adapter"; Args = @("test", "moui_sun/host", "tests/host_adapter", "--target", "native") },
             @{ Name = "sun-provider"; Args = @("test", "moui_sun_renderer", "--target", "native") },
+            @{ Name = "sun-gpu-proof-contract"; Args = @("test", "moui_sun_renderer/gpu_proof_contract", "--target", "native") },
             @{ Name = "sun-metal-stub"; Args = @("test", "moui_sun_renderer/metal", "--target", "native") },
             @{ Name = "sun-vulkan-stub"; Args = @("test", "moui_sun_renderer/vulkan", "--target", "native") },
+            @{ Name = "sun-vulkan-smoke"; Args = @("test", "tests/vulkan_smoke", "--target", "native") },
             @{ Name = "sun-gles-stub"; Args = @("test", "moui_sun_renderer/gles", "--target", "native") },
             @{ Name = "sun-d3d12"; Args = @("test", "moui_sun_renderer/d3d12", "--target", "native") },
             @{ Name = "sun-d3d12-smoke"; Args = @("test", "tests/d3d12_smoke", "--target", "native") },

@@ -280,7 +280,7 @@ fn real_gles_hybrid_surface(presented : Ref[Int32]) -> @render.HostSurface {
 test "real GLES hybrid paints a supported frame, falls back once, and disposes idempotently" {
   let probe = @gles.gles_probe()
   if probe.status != @gles.SunGlesReady {
-    println("MoUI GLES hybrid test skipped: " + probe.status.label())
+    println("SKIP: MoUI GLES hybrid test skipped: " + probe.status.label())
     return
   }
   let presented = Ref(0)
@@ -335,4 +335,164 @@ test "real GLES hybrid paints a supported frame, falls back once, and disposes i
   assert_eq(session.gpu_recovery_count(), 1)
   session.dispose()
   session.dispose()
+}
+
+///|
+priv struct GlesGateHybridTestDevice {
+  mut submit_calls : Int32
+  mut dispose_calls : Int32
+}
+
+///|
+impl SunGlesHybridDevice for GlesGateHybridTestDevice with fn gles_frame_supported(
+  _self,
+  frame,
+) {
+  @gles.gles_frame_supported(frame)
+}
+
+///|
+impl SunGlesHybridDevice for GlesGateHybridTestDevice with fn gles_resize(
+  _self,
+  _metrics,
+) {
+  ()
+}
+
+///|
+impl SunGlesHybridDevice for GlesGateHybridTestDevice with fn gles_submit(
+  self,
+  _frame,
+) {
+  self.submit_calls = self.submit_calls + 1
+  @render.RenderFrameResult::new(presented=false)
+}
+
+///|
+impl SunGlesHybridDevice for GlesGateHybridTestDevice with fn gles_dispose(self) {
+  self.dispose_calls = self.dispose_calls + 1
+}
+
+///|
+test "GLES gate-rejected public DrawImage takes the CPU fallback once and never retries" {
+  let cpu_presented = Ref(0)
+  let device = GlesGateHybridTestDevice::{ submit_calls: 0, dispose_calls: 0, }
+  let cpu = gles_hybrid_test_cpu(cpu_presented)
+  let hybrid = SunGlesHybridBackend::new_with_device(
+    device as &SunGlesHybridDevice,
+    cpu,
+  )
+  let session = hybrid.to_renderer_session()
+  let image_frame = @core.DrawFrame::new(
+    commands=[
+      Clear(@core.Color::white()),
+      DrawImage(
+        @core.ImageRun::new(
+          "missing.png",
+          @core.Rect::new(x=4.0, y=4.0, width=8.0, height=8.0),
+        ),
+      ),
+    ],
+    damage=@core.DamageRegion::full("gles gate-rejected image"),
+    clear_color=@core.Color::white(),
+  )
+  assert_true(!@gles.gles_frame_supported(image_frame))
+  let first = session.render_frame(
+    @render.RenderFrameSubmission::new(
+      token=@render.FrameToken::new(surface_generation=0, sequence=0),
+      frame=image_frame,
+    ),
+  )
+  assert_true(first.presented)
+  assert_eq(device.submit_calls, 0)
+  assert_eq(device.dispose_calls, 1)
+  assert_eq(cpu_presented.val, 1)
+  assert_true(session.gpu_fallback_active())
+  assert_eq(session.gpu_recovery_count(), 1)
+  assert_eq(session.present_count(), 1)
+  assert_true(!hybrid.fallback_pending_repaint)
+  let second = session.render_frame(
+    @render.RenderFrameSubmission::new(
+      token=@render.FrameToken::new(surface_generation=0, sequence=1),
+      frame=gles_hybrid_supported_frame(),
+    ),
+  )
+  assert_true(second.presented)
+  assert_eq(device.submit_calls, 0)
+  assert_eq(device.dispose_calls, 1)
+  assert_eq(cpu_presented.val, 2)
+  assert_eq(session.gpu_recovery_count(), 1)
+  assert_eq(session.present_count(), 2)
+  assert_true(!hybrid.fallback_pending_repaint)
+  session.dispose()
+  assert_eq(device.dispose_calls, 1)
+}
+
+///|
+test "GLES gate-rejected multi-stop conic brush takes the CPU fallback once and never retries" {
+  let cpu_presented = Ref(0)
+  let device = GlesGateHybridTestDevice::{ submit_calls: 0, dispose_calls: 0, }
+  let cpu = gles_hybrid_test_cpu(cpu_presented)
+  let hybrid = SunGlesHybridBackend::new_with_device(
+    device as &SunGlesHybridDevice,
+    cpu,
+  )
+  let session = hybrid.to_renderer_session()
+  let conic_frame = @core.DrawFrame::new(
+    commands=[
+      Clear(@core.Color::white()),
+      FillRoundedRectBrush(
+        @core.RoundedRect::new(
+          rect=@core.Rect::new(x=0.0, y=0.0, width=16.0, height=16.0),
+          radius=4.0,
+        ),
+        @core.Brush::conic(center=@core.Point::new(x=8.0, y=8.0), stops=[
+          @core.GradientStop::new(
+            color=@core.Color::rgba(r=1.0, g=0.0, b=0.0),
+            at=0.0,
+          ),
+          @core.GradientStop::new(
+            color=@core.Color::rgba(r=0.0, g=0.0, b=1.0),
+            at=0.5,
+          ),
+          @core.GradientStop::new(
+            color=@core.Color::rgba(r=0.0, g=1.0, b=0.0),
+            at=1.0,
+          ),
+        ]),
+      ),
+    ],
+    damage=@core.DamageRegion::full("gles gate-rejected conic brush"),
+    clear_color=@core.Color::white(),
+  )
+  assert_true(!@gles.gles_frame_supported(conic_frame))
+  let first = session.render_frame(
+    @render.RenderFrameSubmission::new(
+      token=@render.FrameToken::new(surface_generation=0, sequence=0),
+      frame=conic_frame,
+    ),
+  )
+  assert_true(first.presented)
+  assert_eq(device.submit_calls, 0)
+  assert_eq(device.dispose_calls, 1)
+  assert_eq(cpu_presented.val, 1)
+  assert_true(session.gpu_fallback_active())
+  assert_eq(session.gpu_recovery_count(), 1)
+  assert_eq(session.present_count(), 1)
+  assert_true(!hybrid.fallback_pending_repaint)
+  let second = session.render_frame(
+    @render.RenderFrameSubmission::new(
+      token=@render.FrameToken::new(surface_generation=0, sequence=1),
+      frame=gles_hybrid_supported_frame(),
+    ),
+  )
+  assert_true(second.presented)
+  assert_eq(device.submit_calls, 0)
+  assert_eq(device.dispose_calls, 1)
+  assert_eq(cpu_presented.val, 2)
+  assert_eq(session.gpu_recovery_count(), 1)
+  assert_eq(session.present_count(), 2)
+  assert_true(!hybrid.fallback_pending_repaint)
+  session.dispose()
+  assert_eq(device.dispose_calls, 1)
 }

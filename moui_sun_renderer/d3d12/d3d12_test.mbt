@@ -212,3 +212,253 @@ test "D3D12 fallback activates once, never retries, and disposes once" {
   assert_true(!@backend.SunGpuFallback::mark_disposed(fallback))
   assert_true(@backend.SunGpuFallback::disposed(fallback))
 }
+
+///|
+fn d3d12_wb_proof_error_label(error : @d3d12.SunD3D12ProofError) -> String {
+  match error {
+    @d3d12.SunD3D12ProofNotReady(status) => status.label()
+    @d3d12.SunD3D12ProofUnsupportedCommands => "unsupported visual command"
+    @d3d12.SunD3D12ProofInvalidSize => "invalid proof size"
+    @d3d12.SunD3D12ProofDrawFailed(diagnostic) =>
+      if diagnostic.is_empty() {
+        "offscreen D3D12 draw failed"
+      } else {
+        "offscreen D3D12 draw failed: " + diagnostic
+      }
+  }
+}
+
+///|
+fn d3d12_wb_texture_proof(
+  fixture : @proof.SunGpuTextureProofFixture,
+) -> Result[Bytes, @d3d12.SunD3D12ProofError] {
+  @d3d12.d3d12_texture_proof_pixels(
+    width=fixture.width,
+    height=fixture.height,
+    commands=fixture.commands,
+    clear=fixture.clear,
+    texture=fixture.texture,
+    texture_width=fixture.texture_width,
+    texture_height=fixture.texture_height,
+    image_x=fixture.image_x,
+    image_y=fixture.image_y,
+    image_width=fixture.image_width,
+    image_height=fixture.image_height,
+    composite_x=fixture.composite_x,
+    composite_y=fixture.composite_y,
+    composite_width=fixture.composite_width,
+    composite_height=fixture.composite_height,
+    composite_opacity=fixture.composite_opacity,
+    proof_clip=fixture.proof_clip,
+  )
+}
+
+///|
+test "D3D12 gate audit accepts shared fills, clip, transform, opacity, and texture fixtures while rejecting strokes" {
+  let stroke_ids = [
+    "stroke_rect", "stroke_rounded_rect", "stroke_rounded_rect_brush_solid", "stroke_rounded_rect_brush_linear",
+    "stroke_rounded_rect_brush_radial",
+  ]
+  for feature in @proof.sun_gpu_proof_features() {
+    let rejected = stroke_ids.contains(feature.id)
+    let supported = @d3d12.d3d12_commands_supported(feature.commands)
+    assert_true(supported == !rejected, msg=feature.id)
+  }
+  let texture = @proof.sun_gpu_texture_proof_fixture()
+  assert_true(@d3d12.d3d12_commands_supported(texture.commands))
+  let image : Array[@core.DrawCommand] = [
+    DrawImage(
+      @core.ImageRun::new(
+        "missing.png",
+        @core.Rect::new(x=0.0, y=0.0, width=4.0, height=4.0),
+      ),
+    ),
+  ]
+  assert_true(!@d3d12.d3d12_commands_supported(image))
+  let rounded = @core.RoundedRect::new(
+    rect=@core.Rect::new(x=0.0, y=0.0, width=16.0, height=16.0),
+    radius=4.0,
+  )
+  let stops = [
+    @core.GradientStop::new(
+      color=@core.Color::rgba(r=1.0, g=0.0, b=0.0),
+      at=0.0,
+    ),
+    @core.GradientStop::new(
+      color=@core.Color::rgba(r=0.0, g=0.0, b=1.0),
+      at=0.5,
+    ),
+    @core.GradientStop::new(
+      color=@core.Color::rgba(r=0.0, g=1.0, b=0.0),
+      at=1.0,
+    ),
+  ]
+  let stop_brushes = [
+    @core.Brush::linear_stops(
+      start=@core.Point::new(x=0.0, y=0.0),
+      end=@core.Point::new(x=16.0, y=0.0),
+      stops~,
+    ),
+    @core.Brush::radial_stops(
+      center=@core.Point::new(x=8.0, y=8.0),
+      radius=8.0,
+      stops~,
+    ),
+    @core.Brush::conic(center=@core.Point::new(x=8.0, y=8.0), stops~),
+  ]
+  for brush in stop_brushes {
+    assert_true(
+      !@d3d12.d3d12_commands_supported([FillRoundedRectBrush(rounded, brush)]),
+    )
+  }
+}
+
+///|
+test "D3D12 shared fixtures render clip, transform, opacity, and texture deterministically when ready" {
+  let probe = @d3d12.d3d12_probe()
+  if probe.status != @d3d12.SunD3D12Ready {
+    println(
+      "SKIP: MoUI D3D12 whitebox shared proof skipped: " + probe.status.label(),
+    )
+    return
+  }
+  for feature in @proof.sun_gpu_proof_features() {
+    if !@d3d12.d3d12_commands_supported(feature.commands) {
+      println(
+        "MoUI D3D12 whitebox feature gate-rejected-cpu-fallback: id=" +
+        feature.id,
+      )
+      continue
+    }
+    let first = match
+      @d3d12.d3d12_proof_pixels(
+        width=feature.width,
+        height=feature.height,
+        commands=feature.commands,
+        clear=feature.clear,
+      ) {
+      Ok(pixels) => pixels
+      Err(error) =>
+        fail(feature.id + " proof failed: " + d3d12_wb_proof_error_label(error))
+    }
+    let second = match
+      @d3d12.d3d12_proof_pixels(
+        width=feature.width,
+        height=feature.height,
+        commands=feature.commands,
+        clear=feature.clear,
+      ) {
+      Ok(pixels) => pixels
+      Err(error) =>
+        fail(
+          feature.id +
+          " repeat proof failed: " +
+          d3d12_wb_proof_error_label(error),
+        )
+    }
+    let mismatches = @proof.sun_gpu_proof_pixel_mismatches(
+      first,
+      feature.width,
+      feature.height,
+      feature.probes,
+    )
+    if mismatches.length() > 0 {
+      fail(feature.id + " pixel probe failed: " + mismatches[0])
+    }
+    assert_eq(first.length(), feature.width * feature.height * 4)
+    assert_eq(first.length(), second.length())
+    for index in 0..<first.length() {
+      assert_eq(first[index], second[index])
+    }
+    let first_hash = @d3d12.d3d12_fnv1a64(first)
+    assert_eq(first_hash, @d3d12.d3d12_fnv1a64(second))
+    let painted = @proof.sun_gpu_proof_non_clear_pixel_count(
+      first,
+      feature.clear,
+    )
+    assert_true(painted > 0, msg=feature.id)
+    println(
+      "MoUI D3D12 whitebox feature passed: id=" +
+      feature.id +
+      " fnv1a64=" +
+      first_hash.to_string() +
+      " non_clear=" +
+      painted.to_string(),
+    )
+  }
+  let fixture = @proof.sun_gpu_texture_proof_fixture()
+  let first = match d3d12_wb_texture_proof(fixture) {
+    Ok(pixels) => pixels
+    Err(error) =>
+      fail("texture proof failed: " + d3d12_wb_proof_error_label(error))
+  }
+  let second = match d3d12_wb_texture_proof(fixture) {
+    Ok(pixels) => pixels
+    Err(error) =>
+      fail("texture repeat proof failed: " + d3d12_wb_proof_error_label(error))
+  }
+  let mismatches = @proof.sun_gpu_proof_pixel_mismatches(
+    first,
+    fixture.width,
+    fixture.height,
+    fixture.probes,
+  )
+  if mismatches.length() > 0 {
+    fail("texture pixel probe failed: " + mismatches[0])
+  }
+  assert_eq(first.length(), fixture.width * fixture.height * 4)
+  assert_eq(first.length(), second.length())
+  for index in 0..<first.length() {
+    assert_eq(first[index], second[index])
+  }
+  let first_hash = @d3d12.d3d12_fnv1a64(first)
+  assert_eq(first_hash, @d3d12.d3d12_fnv1a64(second))
+  let painted = @proof.sun_gpu_proof_non_clear_pixel_count(first, fixture.clear)
+  assert_true(painted > 0)
+  println(
+    "MoUI D3D12 whitebox texture proof passed: fnv1a64=" +
+    first_hash.to_string() +
+    " non_clear=" +
+    painted.to_string(),
+  )
+}
+
+///|
+test "D3D12 texture proof rejects unsupported commands and invalid texture sizes before device work" {
+  let fixture = @proof.sun_gpu_texture_proof_fixture()
+  let stroke : Array[@core.DrawCommand] = [
+    StrokeRect(
+      @core.Rect::new(x=0.0, y=0.0, width=4.0, height=4.0),
+      @core.Color::rgba(r=1.0, g=0.0, b=0.0, a=1.0),
+      2.0,
+    ),
+  ]
+  match
+    @d3d12.d3d12_texture_proof_pixels(
+      width=fixture.width,
+      height=fixture.height,
+      commands=stroke,
+      clear=fixture.clear,
+      texture=fixture.texture,
+      texture_width=fixture.texture_width,
+      texture_height=fixture.texture_height,
+    ) {
+    Err(@d3d12.SunD3D12ProofUnsupportedCommands) => ()
+    Err(_) => fail("stroke command must fail the D3D12 gate before draw")
+    Ok(_) => fail("stroke command must not be accepted by D3D12")
+  }
+  match
+    @d3d12.d3d12_texture_proof_pixels(
+      width=fixture.width,
+      height=fixture.height,
+      commands=fixture.commands,
+      clear=fixture.clear,
+      texture=fixture.texture,
+      texture_width=fixture.texture_width,
+      texture_height=0,
+    ) {
+    Err(@d3d12.SunD3D12ProofInvalidSize) => ()
+    Err(_) => fail("empty texture must return InvalidSize")
+    Ok(_) => fail("invalid texture size must not render")
+  }
+}

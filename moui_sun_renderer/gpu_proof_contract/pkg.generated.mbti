@@ -1,0 +1,67 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "wzzc-dev/moui_sun_renderer/gpu_proof_contract"
+
+import {
+  "wzzc-dev/moui/core",
+}
+
+// Values
+pub fn sun_gpu_probe(String, Int32, Int32, Int32, Int32, Int32, tolerance? : Int32) -> SunGpuProofPixelProbe
+
+pub fn sun_gpu_proof_features() -> Array[SunGpuProofFeature]
+
+pub fn sun_gpu_proof_non_clear_pixel_count(Bytes, @core.Color) -> Int32
+
+pub fn sun_gpu_proof_pixel_mismatches(Bytes, Int32, Int32, Array[SunGpuProofPixelProbe]) -> Array[String]
+
+pub fn sun_gpu_proof_texture_pattern() -> Bytes
+
+pub fn sun_gpu_texture_proof_fixture() -> SunGpuTextureProofFixture
+
+// Errors
+
+// Types and methods
+pub struct SunGpuProofFeature {
+  id : String
+  width : Int32
+  height : Int32
+  clear : @core.Color
+  commands : Array[@core.DrawCommand]
+  probes : Array[SunGpuProofPixelProbe]
+}
+
+pub struct SunGpuProofPixelProbe {
+  label : String
+  x : Int32
+  y : Int32
+  red : Int32
+  green : Int32
+  blue : Int32
+  alpha : Int32
+  tolerance : Int32
+}
+
+pub struct SunGpuTextureProofFixture {
+  width : Int32
+  height : Int32
+  clear : @core.Color
+  commands : Array[@core.DrawCommand]
+  texture : Bytes
+  texture_width : Int32
+  texture_height : Int32
+  image_x : Double
+  image_y : Double
+  image_width : Double
+  image_height : Double
+  composite_x : Double
+  composite_y : Double
+  composite_width : Double
+  composite_height : Double
+  composite_opacity : Double
+  proof_clip : Bool
+  probes : Array[SunGpuProofPixelProbe]
+}
+
+// Type aliases
+
+// Traits

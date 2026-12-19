@@ -231,10 +231,12 @@ per-capability parity.
 
 ## Host-simulated GLES proof
 
-The GLES proof is the same deterministic 64x32 scene used by
-`tests/gles_smoke`: clear, filled rect, rounded rect, two-stop linear gradient,
-and two-stop radial gradient, rendered twice through the system EGL/GLES route
-with byte-identical pixels and equal FNV-1a64 checksums when available.
+The GLES proof is the deterministic 64x32 scene used by `tests/gles_smoke`:
+clear, filled rect, rounded rect, two-stop linear gradient, and two-stop radial
+gradient, plus the shared 16-feature pass (15 visual command fixtures and the
+proof-only RGBA8 texture/composite path), rendered twice through the system
+EGL/GLES route with byte-identical pixels and equal FNV-1a64 checksums when
+available.
 
 On the Android CI runner, the host-simulated run is:
 

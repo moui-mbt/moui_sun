@@ -90,7 +90,7 @@ extern "C" fn d3d12_context_info_raw(
 ) -> Int32 = "moui_d3d12_context_info"
 
 ///|
-#borrow(vertices, items, shapes, layers, output)
+#borrow(vertices, items, shapes, layers, texture, output)
 extern "C" fn d3d12_draw_proof_raw(
   context : UInt64,
   width : Int32,
@@ -107,6 +107,10 @@ extern "C" fn d3d12_draw_proof_raw(
   shape_bytes : Int32,
   layers : Bytes,
   layer_bytes : Int32,
+  texture : Bytes,
+  texture_bytes : Int32,
+  texture_width : Int32,
+  texture_height : Int32,
   output : Bytes,
   output_bytes : Int32,
 ) -> Int32 = "moui_d3d12_draw_proof"
@@ -161,23 +165,40 @@ pub fn d3d12_context_info(context : UInt64) -> String {
 }
 
 ///|
-/// The currently proven D3D12 command subset. Every other command is routed to
-/// the CPU companion once instead of being silently dropped. Strokes, text,
-/// images, paths, shadows, layers, filters, shader effects, and rounded/path
-/// clips are not part of the first offscreen visual pass.
+/// Solid and two-stop linear/radial brushes are the only brush payloads the
+/// shared wire lowering carries. Multi-stop and conic gradients need a stop
+/// table the offscreen shader does not have, so they must take the CPU path.
+fn d3d12_brush_supported(brush : @core.Brush) -> Bool {
+  match brush {
+    @core.Solid(_) | @core.LinearGradient(_) | @core.RadialGradient(_) => true
+    @core.StopsGradient(_) => false
+  }
+}
+
+///|
+/// The D3D12 command gate accepts exactly the offscreen-proven fills plus the
+/// rectangular clip/transform/opacity scope stack, including only solid and
+/// two-stop linear/radial fill brushes. Strokes, public images, text, paths,
+/// shadows, layers, filters, shader effects, stop/conic gradients, and
+/// rounded/path clips are rejected and routed to the CPU companion once instead
+/// of being silently dropped. RGBA8 texture upload/composite exists only as an
+/// internal proof path, not as support for public `DrawImage`.
 pub fn d3d12_commands_supported(commands : Array[@core.DrawCommand]) -> Bool {
   for command in commands {
     match command {
       Clear(_)
       | FillRect(_, _)
       | FillRoundedRect(_, _)
-      | FillRoundedRectBrush(_, _)
       | PushClip(_)
       | PopClip
       | PushTransform(_)
       | PopTransform
       | PushOpacity(_)
       | PopOpacity => ()
+      FillRoundedRectBrush(_, brush) =>
+        if !d3d12_brush_supported(brush) {
+          return false
+        }
       DrawShadow(_)
       | StrokeRect(_, _, _)
       | StrokeRoundedRect(_, _, _)
@@ -212,35 +233,34 @@ pub fn d3d12_frame_supported(frame : @core.DrawFrame) -> Bool {
 }
 
 ///|
-fn d3d12_draw_with_context(
+fn d3d12_draw_geometry_with_context(
   context : UInt64,
   width : Int32,
   height : Int32,
-  commands : Array[@core.DrawCommand],
+  geometry : @metal.SunVisualWireGeometry,
   clear : @core.Color,
   scale_factor : Double,
+  texture : Bytes,
+  texture_width : Int32,
+  texture_height : Int32,
 ) -> Result[Bytes, SunD3D12ProofError] {
   guard width > 0 && height > 0 && scale_factor > 0.0 else {
     return Err(SunD3D12ProofInvalidSize)
-  }
-  guard d3d12_commands_supported(commands) else {
-    return Err(SunD3D12ProofUnsupportedCommands)
   }
   let device_width = (width.to_double() * scale_factor).to_int()
   let device_height = (height.to_double() * scale_factor).to_int()
   guard device_width > 0 && device_height > 0 else {
     return Err(SunD3D12ProofInvalidSize)
   }
-  let geometry = @metal.sun_visual_wire_geometry(
-    commands~,
-    width=width.to_double(),
-    height=height.to_double(),
-    scale_factor~,
-  )
   let vertices = geometry.vertices()
   let items = geometry.items()
   let shapes = geometry.shapes()
   let layers = geometry.layers()
+  if texture_width > 0 &&
+    texture_height > 0 &&
+    texture.length() < texture_width * texture_height * 4 {
+    return Err(SunD3D12ProofInvalidSize)
+  }
   let output = Bytes::make(device_width * device_height * 4, 0)
   let drawn = d3d12_draw_proof_raw(
     context,
@@ -258,6 +278,10 @@ fn d3d12_draw_with_context(
     shapes.length(),
     layers,
     layers.length(),
+    texture,
+    texture.length(),
+    texture_width,
+    texture_height,
     output,
     output.length(),
   )
@@ -275,6 +299,37 @@ fn d3d12_draw_with_context(
       ),
     )
   }
+}
+
+///|
+fn d3d12_draw_with_context(
+  context : UInt64,
+  width : Int32,
+  height : Int32,
+  commands : Array[@core.DrawCommand],
+  clear : @core.Color,
+  scale_factor : Double,
+) -> Result[Bytes, SunD3D12ProofError] {
+  guard d3d12_commands_supported(commands) else {
+    return Err(SunD3D12ProofUnsupportedCommands)
+  }
+  let geometry = @metal.sun_visual_wire_geometry(
+    commands~,
+    width=width.to_double(),
+    height=height.to_double(),
+    scale_factor~,
+  )
+  d3d12_draw_geometry_with_context(
+    context,
+    width,
+    height,
+    geometry,
+    clear,
+    scale_factor,
+    Bytes::make(0, 0),
+    0,
+    0,
+  )
 }
 
 ///|
@@ -298,6 +353,70 @@ pub fn d3d12_proof_pixels(
   }
   let result = d3d12_draw_with_context(
     context, width, height, commands, clear, scale_factor,
+  )
+  d3d12_context_release_raw(context)
+  result
+}
+
+///|
+/// Render the shared offscreen proof geometry with a backend-native RGBA8
+/// texture upload. The visual commands are gate-checked; the proof-only image
+/// and composite items use pipelines 2 and 3 over the same clear target.
+pub fn d3d12_texture_proof_pixels(
+  width~ : Int32,
+  height~ : Int32,
+  commands~ : Array[@core.DrawCommand],
+  clear~ : @core.Color,
+  texture~ : Bytes,
+  texture_width~ : Int32,
+  texture_height~ : Int32,
+  scale_factor~ : Double = 1.0,
+  image_x~ : Double = 8.0,
+  image_y~ : Double = 8.0,
+  image_width~ : Double = 8.0,
+  image_height~ : Double = 8.0,
+  composite_x~ : Double = 20.0,
+  composite_y~ : Double = 8.0,
+  composite_width~ : Double = 8.0,
+  composite_height~ : Double = 8.0,
+  composite_opacity~ : Double = 0.5,
+  proof_clip~ : Bool = false,
+) -> Result[Bytes, SunD3D12ProofError] {
+  guard d3d12_commands_supported(commands) else {
+    return Err(SunD3D12ProofUnsupportedCommands)
+  }
+  guard texture_width > 0 &&
+    texture_height > 0 &&
+    texture.length() >= texture_width * texture_height * 4 else {
+    return Err(SunD3D12ProofInvalidSize)
+  }
+  let probe = d3d12_probe()
+  if probe.status != SunD3D12Ready {
+    return Err(SunD3D12ProofNotReady(probe.status))
+  }
+  let context = d3d12_context_create_raw()
+  if context == 0UL {
+    return Err(SunD3D12ProofNotReady(SunD3D12InitFailed))
+  }
+  let geometry = @metal.sun_proof_wire_geometry(
+    commands~,
+    width=width.to_double(),
+    height=height.to_double(),
+    scale_factor~,
+    image_x~,
+    image_y~,
+    image_width~,
+    image_height~,
+    composite_x~,
+    composite_y~,
+    composite_width~,
+    composite_height~,
+    composite_opacity~,
+    proof_clip~,
+  )
+  let result = d3d12_draw_geometry_with_context(
+    context, width, height, geometry, clear, scale_factor, texture, texture_width,
+    texture_height,
   )
   d3d12_context_release_raw(context)
   result

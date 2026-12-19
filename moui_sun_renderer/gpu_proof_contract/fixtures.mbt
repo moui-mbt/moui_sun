@@ -1,0 +1,590 @@
+///|
+/// Backend-neutral pixel probe shared by the internal GPU proof fixtures.
+pub struct SunGpuProofPixelProbe {
+  label : String
+  x : Int32
+  y : Int32
+  red : Int32
+  green : Int32
+  blue : Int32
+  alpha : Int32
+  tolerance : Int32
+}
+
+///|
+/// A deterministic visual command fixture consumed by Vulkan, GLES, and D3D12.
+pub struct SunGpuProofFeature {
+  id : String
+  width : Int32
+  height : Int32
+  clear : @core.Color
+  commands : Array[@core.DrawCommand]
+  probes : Array[SunGpuProofPixelProbe]
+}
+
+///|
+/// The shared RGBA8 texture upload and composite fixture. The deterministic
+/// pattern is four opaque quadrants; the second draw composites it at half
+/// opacity over white, and the clip case keeps only the bottom-right quadrant.
+pub struct SunGpuTextureProofFixture {
+  width : Int32
+  height : Int32
+  clear : @core.Color
+  commands : Array[@core.DrawCommand]
+  texture : Bytes
+  texture_width : Int32
+  texture_height : Int32
+  image_x : Double
+  image_y : Double
+  image_width : Double
+  image_height : Double
+  composite_x : Double
+  composite_y : Double
+  composite_width : Double
+  composite_height : Double
+  composite_opacity : Double
+  proof_clip : Bool
+  probes : Array[SunGpuProofPixelProbe]
+}
+
+///|
+pub fn sun_gpu_probe(
+  label : String,
+  x : Int32,
+  y : Int32,
+  red : Int32,
+  green : Int32,
+  blue : Int32,
+  tolerance~ : Int32 = 10,
+) -> SunGpuProofPixelProbe {
+  SunGpuProofPixelProbe::{
+    label,
+    x,
+    y,
+    red,
+    green,
+    blue,
+    alpha: 255,
+    tolerance,
+  }
+}
+
+///|
+fn sun_gpu_feature(
+  id : String,
+  commands : Array[@core.DrawCommand],
+  probes : Array[SunGpuProofPixelProbe],
+) -> SunGpuProofFeature {
+  SunGpuProofFeature::{
+    id,
+    width: 64,
+    height: 64,
+    clear: @core.Color::white(),
+    commands,
+    probes,
+  }
+}
+
+///|
+pub fn sun_gpu_proof_texture_pattern() -> Bytes {
+  Bytes::from_array([
+    255, 0, 0, 255, 255, 0, 0, 255, 0, 255, 0, 255, 0, 255, 0, 255, 255, 0, 0, 255,
+    255, 0, 0, 255, 0, 255, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 0, 0, 255, 255,
+    255, 255, 0, 255, 255, 255, 0, 255, 0, 0, 255, 255, 0, 0, 255, 255, 255, 255,
+    0, 255, 255, 255, 0, 255,
+  ])
+}
+
+///|
+/// Every visual command accepted by a backend gate has a fixture here. A
+/// backend whose gate rejects a fixture reports CPU fallback instead of a
+/// fabricated pixel pass.
+pub fn sun_gpu_proof_features() -> Array[SunGpuProofFeature] {
+  let red = @core.Color::rgba(r=1.0, g=0.0, b=0.0, a=1.0)
+  let green = @core.Color::rgba(r=0.0, g=1.0, b=0.0, a=1.0)
+  let blue = @core.Color::rgba(r=0.0, g=0.0, b=1.0, a=1.0)
+  let black = @core.Color::black()
+  let fill_rect = sun_gpu_feature(
+    "fill_rect",
+    [
+      Clear(@core.Color::white()),
+      FillRect(@core.Rect::new(x=8.0, y=8.0, width=32.0, height=24.0), red),
+    ],
+    [
+      sun_gpu_probe("rect centre", 24, 20, 255, 0, 0, tolerance=8),
+      sun_gpu_probe("rect right edge", 38, 20, 255, 0, 0, tolerance=8),
+      sun_gpu_probe("rect outside clear", 48, 48, 255, 255, 255, tolerance=8),
+      sun_gpu_probe("surface origin clear", 3, 3, 255, 255, 255, tolerance=8),
+    ],
+  )
+  let fill_rounded = sun_gpu_feature(
+    "fill_rounded_rect",
+    [
+      Clear(@core.Color::white()),
+      FillRoundedRect(
+        @core.RoundedRect::new(
+          rect=@core.Rect::new(x=8.0, y=8.0, width=40.0, height=40.0),
+          radius=12.0,
+        ),
+        blue,
+      ),
+    ],
+    [
+      sun_gpu_probe("rounded centre", 28, 28, 0, 0, 255, tolerance=8),
+      sun_gpu_probe("rounded top interior", 28, 12, 0, 0, 255, tolerance=12),
+      sun_gpu_probe("rounded corner clear", 9, 9, 255, 255, 255, tolerance=8),
+      sun_gpu_probe("surface origin clear", 3, 3, 255, 255, 255, tolerance=8),
+    ],
+  )
+  let fill_brush_solid = sun_gpu_feature(
+    "fill_rounded_rect_brush_solid",
+    [
+      Clear(@core.Color::white()),
+      FillRoundedRectBrush(
+        @core.RoundedRect::new(
+          rect=@core.Rect::new(x=8.0, y=8.0, width=40.0, height=40.0),
+          radius=10.0,
+        ),
+        @core.Brush::solid(green),
+      ),
+    ],
+    [
+      sun_gpu_probe("solid brush centre", 28, 28, 0, 255, 0, tolerance=8),
+      sun_gpu_probe("rounded corner clear", 9, 9, 255, 255, 255, tolerance=8),
+      sun_gpu_probe("surface origin clear", 3, 3, 255, 255, 255, tolerance=8),
+    ],
+  )
+  let fill_brush_linear = sun_gpu_feature(
+    "fill_rounded_rect_brush_linear",
+    [
+      Clear(@core.Color::white()),
+      FillRoundedRectBrush(
+        @core.RoundedRect::new(
+          rect=@core.Rect::new(x=8.0, y=8.0, width=40.0, height=40.0),
+          radius=10.0,
+        ),
+        @core.Brush::linear_gradient(
+          start=@core.Point::new(x=8.0, y=20.0),
+          end=@core.Point::new(x=48.0, y=20.0),
+          start_color=red,
+          end_color=blue,
+        ),
+      ),
+    ],
+    [
+      sun_gpu_probe("linear red end", 12, 20, 230, 0, 25, tolerance=35),
+      sun_gpu_probe("linear midpoint", 28, 20, 128, 0, 128, tolerance=30),
+      sun_gpu_probe("linear blue end", 44, 20, 25, 0, 230, tolerance=35),
+      sun_gpu_probe("rounded corner clear", 9, 9, 255, 255, 255, tolerance=8),
+    ],
+  )
+  let fill_brush_radial = sun_gpu_feature(
+    "fill_rounded_rect_brush_radial",
+    [
+      Clear(@core.Color::white()),
+      FillRoundedRectBrush(
+        @core.RoundedRect::new(
+          rect=@core.Rect::new(x=8.0, y=8.0, width=48.0, height=48.0),
+          radius=12.0,
+        ),
+        @core.Brush::radial_gradient(
+          center=@core.Point::new(x=32.0, y=32.0),
+          radius=20.0,
+          center_color=green,
+          edge_color=blue,
+        ),
+      ),
+    ],
+    [
+      sun_gpu_probe("radial centre green", 32, 32, 0, 255, 0, tolerance=24),
+      sun_gpu_probe("radial mid green-blue", 40, 32, 0, 147, 108, tolerance=32),
+      sun_gpu_probe("radial outer blue", 46, 32, 0, 70, 185, tolerance=32),
+      sun_gpu_probe("rounded corner clear", 9, 9, 255, 255, 255, tolerance=8),
+      sun_gpu_probe("surface origin clear", 3, 3, 255, 255, 255, tolerance=8),
+    ],
+  )
+  let stroke_rect = sun_gpu_feature(
+    "stroke_rect",
+    [
+      Clear(@core.Color::white()),
+      StrokeRect(
+        @core.Rect::new(x=8.0, y=8.0, width=40.0, height=40.0),
+        red,
+        6.0,
+      ),
+    ],
+    [
+      sun_gpu_probe("top band", 28, 11, 255, 0, 0, tolerance=12),
+      sun_gpu_probe("left band", 11, 28, 255, 0, 0, tolerance=12),
+      sun_gpu_probe("interior clear", 28, 28, 255, 255, 255, tolerance=8),
+      sun_gpu_probe("outside clear", 3, 3, 255, 255, 255, tolerance=8),
+    ],
+  )
+  let stroke_rounded = sun_gpu_feature(
+    "stroke_rounded_rect",
+    [
+      Clear(@core.Color::white()),
+      StrokeRoundedRect(
+        @core.RoundedRect::new(
+          rect=@core.Rect::new(x=8.0, y=8.0, width=40.0, height=40.0),
+          radius=12.0,
+        ),
+        blue,
+        5.0,
+      ),
+    ],
+    [
+      sun_gpu_probe("top band", 28, 10, 0, 0, 255, tolerance=12),
+      sun_gpu_probe("left band", 10, 28, 0, 0, 255, tolerance=12),
+      sun_gpu_probe("interior clear", 28, 28, 255, 255, 255, tolerance=8),
+      sun_gpu_probe("rounded corner clear", 9, 9, 255, 255, 255, tolerance=8),
+    ],
+  )
+  let stroke_brush_solid = sun_gpu_feature(
+    "stroke_rounded_rect_brush_solid",
+    [
+      Clear(@core.Color::white()),
+      StrokeRoundedRectBrush(
+        @core.RoundedRect::new(
+          rect=@core.Rect::new(x=8.0, y=8.0, width=48.0, height=48.0),
+          radius=10.0,
+        ),
+        @core.Brush::solid(green),
+        5.0,
+      ),
+    ],
+    [
+      sun_gpu_probe("solid brush top band", 28, 10, 0, 255, 0, tolerance=12),
+      sun_gpu_probe("solid brush left band", 10, 28, 0, 255, 0, tolerance=12),
+      sun_gpu_probe("interior clear", 32, 32, 255, 255, 255, tolerance=8),
+      sun_gpu_probe("rounded corner clear", 9, 9, 255, 255, 255, tolerance=8),
+    ],
+  )
+  let stroke_brush = sun_gpu_feature(
+    "stroke_rounded_rect_brush_linear",
+    [
+      Clear(@core.Color::white()),
+      StrokeRoundedRectBrush(
+        @core.RoundedRect::new(
+          rect=@core.Rect::new(x=8.0, y=8.0, width=48.0, height=48.0),
+          radius=10.0,
+        ),
+        @core.Brush::linear_gradient(
+          start=@core.Point::new(x=8.0, y=28.0),
+          end=@core.Point::new(x=56.0, y=28.0),
+          start_color=red,
+          end_color=blue,
+        ),
+        5.0,
+      ),
+    ],
+    [
+      sun_gpu_probe("red brush end", 24, 10, 191, 0, 64, tolerance=32),
+      sun_gpu_probe("blue brush end", 40, 10, 82, 0, 173, tolerance=32),
+      sun_gpu_probe("interior clear", 32, 32, 255, 255, 255, tolerance=8),
+      sun_gpu_probe("rounded corner clear", 9, 9, 255, 255, 255, tolerance=8),
+    ],
+  )
+  let stroke_brush_radial = sun_gpu_feature(
+    "stroke_rounded_rect_brush_radial",
+    [
+      Clear(@core.Color::white()),
+      StrokeRoundedRectBrush(
+        @core.RoundedRect::new(
+          rect=@core.Rect::new(x=8.0, y=8.0, width=32.0, height=32.0),
+          radius=8.0,
+        ),
+        @core.Brush::radial_gradient(
+          center=@core.Point::new(x=24.0, y=24.0),
+          radius=28.0,
+          center_color=green,
+          edge_color=black,
+        ),
+        5.0,
+      ),
+    ],
+    [
+      sun_gpu_probe("radial brush top band", 24, 10, 0, 128, 0, tolerance=32),
+      sun_gpu_probe("radial brush left band", 10, 24, 0, 128, 0, tolerance=32),
+      sun_gpu_probe("interior clear", 24, 24, 255, 255, 255, tolerance=8),
+      sun_gpu_probe("rounded corner clear", 9, 9, 255, 255, 255, tolerance=8),
+    ],
+  )
+  let rect_clip = sun_gpu_feature(
+    "rect_clip",
+    [
+      Clear(@core.Color::white()),
+      PushClip(@core.Rect::new(x=8.0, y=8.0, width=40.0, height=40.0)),
+      PushClip(@core.Rect::new(x=14.0, y=14.0, width=20.0, height=20.0)),
+      FillRect(@core.Rect::new(x=4.0, y=4.0, width=48.0, height=48.0), blue),
+      PopClip,
+      PopClip,
+      FillRect(@core.Rect::new(x=50.0, y=50.0, width=8.0, height=8.0), red),
+    ],
+    [
+      sun_gpu_probe("nested clip inside", 20, 20, 0, 0, 255, tolerance=8),
+      sun_gpu_probe(
+        "outer clip outside inner",
+        10,
+        10,
+        255,
+        255,
+        255,
+        tolerance=8,
+      ),
+      sun_gpu_probe(
+        "outer clip right clear",
+        40,
+        20,
+        255,
+        255,
+        255,
+        tolerance=8,
+      ),
+      sun_gpu_probe("popped clip restored", 54, 54, 255, 0, 0, tolerance=8),
+    ],
+  )
+  let clip_under_transform = sun_gpu_feature(
+    "clip_under_transform",
+    [
+      Clear(@core.Color::white()),
+      PushTransform(@core.Transform2D::translation(dx=8.0, dy=8.0)),
+      PushClip(@core.Rect::new(x=0.0, y=0.0, width=16.0, height=16.0)),
+      FillRect(@core.Rect::new(x=0.0, y=0.0, width=48.0, height=48.0), blue),
+      PopClip,
+      PopTransform,
+    ],
+    [
+      sun_gpu_probe("transformed clip inside", 12, 12, 0, 0, 255, tolerance=8),
+      sun_gpu_probe(
+        "transformed clip outside",
+        30,
+        30,
+        255,
+        255,
+        255,
+        tolerance=8,
+      ),
+      sun_gpu_probe("surface origin clear", 4, 4, 255, 255, 255, tolerance=8),
+    ],
+  )
+  let affine_transform = sun_gpu_feature(
+    "affine_transform",
+    [
+      Clear(@core.Color::white()),
+      PushTransform(@core.Transform2D::translation(dx=10.0, dy=8.0)),
+      PushTransform(@core.Transform2D::scale(sx=2.0, sy=2.0)),
+      FillRect(@core.Rect::new(x=0.0, y=0.0, width=10.0, height=8.0), red),
+      PopTransform,
+      PopTransform,
+      FillRect(@core.Rect::new(x=50.0, y=50.0, width=6.0, height=6.0), green),
+    ],
+    [
+      sun_gpu_probe("translated scaled box", 12, 10, 255, 0, 0, tolerance=8),
+      sun_gpu_probe("translated scaled bottom", 14, 22, 255, 0, 0, tolerance=8),
+      sun_gpu_probe(
+        "wrong composition clear",
+        34,
+        20,
+        255,
+        255,
+        255,
+        tolerance=8,
+      ),
+      sun_gpu_probe("surface origin clear", 4, 4, 255, 255, 255, tolerance=8),
+      sun_gpu_probe("popped transform restored", 52, 52, 0, 255, 0, tolerance=8),
+    ],
+  )
+  let opacity = sun_gpu_feature(
+    "opacity_nested",
+    [
+      Clear(@core.Color::white()),
+      PushOpacity(0.5),
+      PushOpacity(0.5),
+      FillRect(@core.Rect::new(x=8.0, y=8.0, width=16.0, height=16.0), black),
+      PopOpacity,
+      PopOpacity,
+      FillRect(@core.Rect::new(x=40.0, y=40.0, width=8.0, height=8.0), red),
+    ],
+    [
+      sun_gpu_probe(
+        "quarter opacity over white",
+        16,
+        16,
+        191,
+        191,
+        191,
+        tolerance=8,
+      ),
+      sun_gpu_probe("popped opacity restored", 44, 44, 255, 0, 0, tolerance=8),
+    ],
+  )
+  let nested_opacity_transform = sun_gpu_feature(
+    "nested_opacity_transform",
+    [
+      Clear(@core.Color::white()),
+      PushTransform(@core.Transform2D::translation(dx=6.0, dy=2.0)),
+      PushOpacity(0.5),
+      PushTransform(@core.Transform2D::scale(sx=2.0, sy=2.0)),
+      PushOpacity(0.5),
+      FillRect(@core.Rect::new(x=0.0, y=0.0, width=12.0, height=8.0), blue),
+      PopOpacity,
+      PopTransform,
+      PopOpacity,
+      PopTransform,
+    ],
+    [
+      sun_gpu_probe(
+        "nested transform and opacity",
+        18,
+        10,
+        191,
+        191,
+        255,
+        tolerance=8,
+      ),
+      sun_gpu_probe(
+        "untransformed origin clear",
+        2,
+        2,
+        255,
+        255,
+        255,
+        tolerance=8,
+      ),
+      sun_gpu_probe(
+        "outside transformed box",
+        34,
+        12,
+        255,
+        255,
+        255,
+        tolerance=8,
+      ),
+    ],
+  )
+  [
+    fill_rect, fill_rounded, fill_brush_solid, fill_brush_linear, fill_brush_radial,
+    stroke_rect, stroke_rounded, stroke_brush_solid, stroke_brush, stroke_brush_radial,
+    rect_clip, clip_under_transform, affine_transform, opacity, nested_opacity_transform,
+  ]
+}
+
+///|
+pub fn sun_gpu_texture_proof_fixture() -> SunGpuTextureProofFixture {
+  let probes = [
+    sun_gpu_probe("image red", 9, 9, 255, 0, 0, tolerance=8),
+    sun_gpu_probe("image green", 23, 9, 0, 255, 0, tolerance=8),
+    sun_gpu_probe("image blue", 9, 23, 0, 0, 255, tolerance=8),
+    sun_gpu_probe("image yellow", 23, 23, 255, 255, 0, tolerance=8),
+    sun_gpu_probe("outside image clear", 4, 4, 255, 255, 255, tolerance=8),
+    sun_gpu_probe("composite red at half", 33, 9, 255, 128, 128, tolerance=10),
+    sun_gpu_probe("composite green at half", 43, 9, 128, 255, 128, tolerance=10),
+    sun_gpu_probe("composite blue at half", 33, 21, 128, 128, 255, tolerance=10),
+    sun_gpu_probe(
+      "composite yellow at half",
+      43,
+      21,
+      255,
+      255,
+      128,
+      tolerance=10,
+    ),
+    sun_gpu_probe("clipped texture yellow", 43, 51, 255, 255, 0, tolerance=8),
+    sun_gpu_probe(
+      "clipped texture left clear",
+      33,
+      51,
+      255,
+      255,
+      255,
+      tolerance=8,
+    ),
+    sun_gpu_probe(
+      "clipped texture top clear",
+      33,
+      41,
+      255,
+      255,
+      255,
+      tolerance=8,
+    ),
+  ]
+  SunGpuTextureProofFixture::{
+    width: 64,
+    height: 64,
+    clear: @core.Color::white(),
+    commands: [Clear(@core.Color::white())],
+    texture: sun_gpu_proof_texture_pattern(),
+    texture_width: 4,
+    texture_height: 4,
+    image_x: 8.0,
+    image_y: 8.0,
+    image_width: 16.0,
+    image_height: 16.0,
+    composite_x: 32.0,
+    composite_y: 8.0,
+    composite_width: 16.0,
+    composite_height: 16.0,
+    composite_opacity: 0.5,
+    proof_clip: true,
+    probes,
+  }
+}
+
+///|
+/// Return every representative-pixel mismatch, including a wrong buffer size.
+pub fn sun_gpu_proof_pixel_mismatches(
+  pixels : Bytes,
+  width : Int32,
+  height : Int32,
+  probes : Array[SunGpuProofPixelProbe],
+) -> Array[String] {
+  let mismatches : Array[String] = []
+  if pixels.length() != width * height * 4 {
+    mismatches.push(
+      "pixel buffer length \{pixels.length()} does not match \{width}x\{height} RGBA8",
+    )
+    return mismatches
+  }
+  for probe in probes {
+    let index = (probe.y * width + probe.x) * 4
+    let (r, g, b, a) = (
+      pixels[index].to_int(),
+      pixels[index + 1].to_int(),
+      pixels[index + 2].to_int(),
+      pixels[index + 3].to_int(),
+    )
+    if (r - probe.red).abs() > probe.tolerance ||
+      (g - probe.green).abs() > probe.tolerance ||
+      (b - probe.blue).abs() > probe.tolerance ||
+      (a - probe.alpha).abs() > probe.tolerance {
+      mismatches.push(
+        "\{probe.label} (\{probe.x}, \{probe.y}) was rgba(\{r}, \{g}, \{b}, \{a}); expected rgba(\{probe.red}, \{probe.green}, \{probe.blue}, \{probe.alpha}) within \{probe.tolerance}",
+      )
+    }
+  }
+  mismatches
+}
+
+///|
+pub fn sun_gpu_proof_non_clear_pixel_count(
+  pixels : Bytes,
+  clear : @core.Color,
+) -> Int32 {
+  let clear_red = (clear.r * 255.0).to_int()
+  let clear_green = (clear.g * 255.0).to_int()
+  let clear_blue = (clear.b * 255.0).to_int()
+  let clear_alpha = (clear.a * 255.0).to_int()
+  let mut count = 0
+  for index in 0..<(pixels.length() / 4) {
+    let offset = index * 4
+    if pixels[offset].to_int() != clear_red ||
+      pixels[offset + 1].to_int() != clear_green ||
+      pixels[offset + 2].to_int() != clear_blue ||
+      pixels[offset + 3].to_int() != clear_alpha {
+      count = count + 1
+    }
+  }
+  count
+}

@@ -23,6 +23,8 @@ pub fn d3d12_probe_ok() -> Bool
 
 pub fn d3d12_proof_pixels(width~ : Int32, height~ : Int32, commands~ : Array[@core.DrawCommand], clear~ : @core.Color, scale_factor? : Double) -> Result[Bytes, SunD3D12ProofError]
 
+pub fn d3d12_texture_proof_pixels(width~ : Int32, height~ : Int32, commands~ : Array[@core.DrawCommand], clear~ : @core.Color, texture~ : Bytes, texture_width~ : Int32, texture_height~ : Int32, scale_factor? : Double, image_x? : Double, image_y? : Double, image_width? : Double, image_height? : Double, composite_x? : Double, composite_y? : Double, composite_width? : Double, composite_height? : Double, composite_opacity? : Double, proof_clip? : Bool) -> Result[Bytes, SunD3D12ProofError]
+
 pub fn sun_d3d12_feature_capabilities() -> Array[@render.RendererBackendFeatureCapability]
 
 // Errors

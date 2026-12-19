@@ -8,6 +8,11 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import {
+  parseGpuFeatureLines,
+  validateFeatureEntries,
+  validateFeatureSet,
+} from "./lib/gpu-smoke-features.mjs";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const outDir = resolve(repoRoot, "artifacts/d3d12-smoke");
@@ -173,7 +178,7 @@ function validateReport(report) {
     if (report.evidenceBoundary !== expectedBoundary) {
       return `passed report with adapter ${report.adapter} must use evidenceBoundary ${expectedBoundary}`;
     }
-    return null;
+    return validateFeatureSet("D3D12", report.features);
   }
 
   if (report.status === "skipped") {
@@ -187,9 +192,11 @@ function validateReport(report) {
       report.failureReason !== null ||
       report.adapter !== null ||
       report.probe !== null ||
-      report.proof !== null
+      report.proof !== null ||
+      !Array.isArray(report.features) ||
+      report.features.length > 0
     ) {
-      return "skipped report must not carry failure, adapter, probe, or proof fields";
+      return "skipped report must not carry failure, adapter, probe, proof, or feature fields";
     }
     if (report.evidenceBoundary !== notRunBoundary) {
       return `skipped report must use evidenceBoundary ${notRunBoundary}`;
@@ -227,7 +234,7 @@ function validateReport(report) {
   ) {
     return `failed hardware report must use evidenceBoundary ${hardwareBoundary}`;
   }
-  return null;
+  return validateFeatureEntries("D3D12", report.features);
 }
 
 function singleMatch(output, pattern) {
@@ -292,6 +299,7 @@ function runSmoke(env = process.env) {
     output,
     /^MoUI D3D12 proof: repeat_bytes_identical=(true|false)$/gm,
   );
+  const featureOutput = parseGpuFeatureLines(output, "D3D12");
 
   const probeLineCounts = [
     adapterLine.count,
@@ -339,10 +347,17 @@ function runSmoke(env = process.env) {
     failureReason =
       failReason ?? detail(run.error) ?? `D3D12 smoke exited with ${run.status}`;
   } else if (skipMarker || passCount > 0) {
-    if (skipMarker && (passCount > 0 || anyProbeLines || anyProofLines)) {
+    if (
+      skipMarker &&
+      (passCount > 0 ||
+        anyProbeLines ||
+        anyProofLines ||
+        featureOutput.features.length > 0 ||
+        featureOutput.errors.length > 0)
+    ) {
       status = "failed";
       failureReason =
-        "D3D12 smoke printed SKIP alongside probe, proof, or pass markers";
+        "D3D12 smoke printed SKIP alongside probe, proof, feature, or pass markers";
     } else if (skipMarker) {
       if (!skipReason) {
         status = "failed";
@@ -395,6 +410,14 @@ function runSmoke(env = process.env) {
           malformedReasons.push(proofError);
         }
       }
+      malformedReasons.push(...featureOutput.errors);
+      const featureError = validateFeatureSet(
+        "D3D12",
+        featureOutput.features,
+      );
+      if (featureError) {
+        malformedReasons.push(featureError);
+      }
       if (malformedReasons.length > 0) {
         status = "failed";
         failureReason = malformedReasons.join("; ");
@@ -434,6 +457,7 @@ function runSmoke(env = process.env) {
     adapter: observedAdapter,
     probe: status === "skipped" ? null : probe,
     proof: status === "skipped" ? null : proof,
+    features: status === "skipped" ? [] : featureOutput.features,
     logPath,
   };
 
@@ -461,6 +485,7 @@ function runSmoke(env = process.env) {
       adapter: null,
       probe: null,
       proof: null,
+      features: [],
       logPath,
     };
     writeFileSync(reportPath, `${JSON.stringify(invalidReport, null, 2)}\n`);
@@ -479,7 +504,7 @@ function runSmoke(env = process.env) {
       console.error(`D3D12 smoke: failed (${serialized.failureReason})`);
     } else {
       console.log(
-        `D3D12 smoke: passed adapter=${serialized.adapter} device=${serialized.probe.deviceName} fnv1a64=${serialized.proof.fnv1a64} non_clear=${serialized.proof.nonClearPixelCount}`,
+        `D3D12 smoke: passed adapter=${serialized.adapter} device=${serialized.probe.deviceName} fnv1a64=${serialized.proof.fnv1a64} non_clear=${serialized.proof.nonClearPixelCount} features=${serialized.features.length}`,
       );
       console.log(
         `D3D12 smoke evidence boundary: ${serialized.evidenceBoundary}`,

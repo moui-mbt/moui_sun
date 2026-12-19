@@ -68,24 +68,41 @@ The internal Vulkan backend is an offscreen visual accelerator, not a second
 provider and not yet a replacement for the CPU renderer. Its command gate
 accepts `Clear`, `FillRect`, `StrokeRect`, `FillRoundedRect`,
 `StrokeRoundedRect`, `FillRoundedRectBrush`, `StrokeRoundedRectBrush`, and the
-rectangular clip/transform/opacity scope stack. The deterministic proof
-actually verifies clear, rect, rounded rect, and gradient pixels; clip,
-transform, and opacity remain partial without dedicated end-to-end pixel
-evidence. Geometry comes from the same visual wire format as the Metal backend.
+rectangular clip/transform/opacity scope stack, but only when brush payloads are
+solid or two-stop linear/radial. Multi-stop linear/radial and conic
+`StopsGradient` payloads are rejected by the gate. The deterministic proof
+verifies clear, rect, rounded rect, and gradient pixels, plus 15 shared
+backend-neutral visual fixtures (five fills, five strokes, nested rectangular
+clips, clip under transform, affine transform, nested opacity, and nested
+opacity under transform) and an internal proof-only RGBA8 texture
+upload/composite fixture with a clipped case.
+Every fixture checks representative pixels and repeats twice for byte-identical
+pixels and equal FNV-1a64 checksums. Clip, transform, and opacity stay partial
+because rounded/path clips and rotated/skewed/non-uniform transforms,
+layer-group opacity, and CPU parity remain gaps. Geometry comes from the same
+visual wire format as the Metal backend.
 
-Text, images, paths, shadows, layers, filters, shader effects, rounded/path
-clips, platform-view pixels, and runtime overlays are not implemented in the
-Vulkan pass. A frame containing any of them takes the one-shot CPU fallback.
-The capability catalog reports only rect, rounded rect, and gradient as
-supported for Vulkan; clip/transform/opacity are partial and the remainder are
-explicit gaps.
+Public `DrawImage`, text, `StopsGradient` multi-stop/conic brushes, paths,
+shadows, layers, filters, shader effects, rounded/path clips, platform-view
+pixels, and runtime overlays are not implemented in the Vulkan pass and take
+the one-shot CPU fallback. The RGBA8
+upload/composite path exists only behind the internal `texture_composite` proof
+API; it has no image decoder, atlas/cache lifecycle, or transformed texture
+draw. The capability catalog reports only rect, rounded rect, and gradient as
+supported for Vulkan; clip/transform/opacity are partial, Image is a gap, and
+the remainder are explicit gaps.
 
 The Linux proof creates a real Vulkan device, renders a deterministic 32x32
-rect + rounded-rect + gradient scene, and copies RGBA8 pixels back through a
-host-visible buffer. The probe is honest: a missing loader, no physical device,
-no RGBA8 offscreen-capable device, or initialization failure returns a typed
-status and selects CPU. Linux/Windows CI runs the proof; a host without a
-loader or device reports an explicit `SKIP` and never a fabricated pass.
+rect + rounded-rect + gradient scene plus the shared feature/texture scenes,
+and copies RGBA8 pixels back through a host-visible buffer. On this Linux host,
+llvmpipe (`LLVM 20.1.2, 256 bits`) with driver `104865800` and API `1.4.318`
+reported 460 non-clear legacy pixels at FNV-1a64 `6107042109939097997`; the
+repeat-identical shared checksums are recorded in `matrix.json`
+`vulkanEvidence.localLlvmPipeRun`. The probe is honest: a missing loader, no
+physical device, no RGBA8 offscreen-capable device, or initialization failure
+returns a typed status and selects CPU. Linux/Windows CI runs the proof; a host
+without a loader or device reports an explicit `SKIP` and never a fabricated
+pass.
 
 ### GLES visual subset
 
@@ -101,26 +118,41 @@ The probe status is typed as `Ready`, `LoaderMissing`, `NoDisplay`, `NoDevice`,
 PBuffer config, GLES2/GLES3 context, offscreen framebuffer target, and
 `glReadPixels` readback. The command gate accepts `Clear`, `FillRect`,
 `StrokeRect`, `FillRoundedRect`, `StrokeRoundedRect`, `FillRoundedRectBrush`,
-`StrokeRoundedRectBrush`, and the rectangular clip/transform/opacity scope
-stack. A frame carrying platform views or runtime overlay bounds is rejected
-by the gate. Text, images, paths, shadows, layers, filters, shader effects,
-rounded/path clips, platform-view pixels, and overlays take the one-shot CPU
-fallback; the gate also rejects `PushLayer`/`PopLayer`,
+`StrokeRoundedRectBrush` (solid or two-stop linear/radial brush payloads only),
+and the rectangular clip/transform/opacity scope stack; multi-stop
+linear/radial and conic `StopsGradient` payloads are rejected by the gate. A
+frame carrying platform views or runtime overlay bounds is rejected
+by the gate. Public `DrawImage`, text, paths, shadows, layers, filters, shader
+effects, rounded/path clips, platform-view pixels, and overlays take the
+one-shot CPU fallback; the gate also rejects `PushLayer`/`PopLayer`,
 `BeginRetainedLayer`/`EndRetainedLayer`, and `PushFilter`/`PopFilter`.
+RGBA8 texture upload/composite is implemented only as the internal
+`texture_composite` proof path, not as public image support.
 
 The deterministic proof reuses the shared 76-byte visual wire geometry and
 verifies clear, axis-aligned rect, rounded rect, two-stop linear gradient, and
-two-stop radial gradient pixels on a 64x32 scene. Strokes, rectangular clip,
-transform, and opacity are gated but not pixel-proven, so those rows remain
-partial. The capability catalog reports Rect, RoundedRect, and Gradient as
-supported for GLES, Clip/Transform/Opacity as partial, and the remainder as
-explicit gaps. It does not promote Vulkan, D3D12, Windows, Android, or mobile
-parity cells from GLES evidence.
+two-stop radial gradient pixels on a 64x32 scene, then consumes the shared
+backend-neutral 15 visual command fixtures (five fills, five strokes, nested
+rectangular clips, clip under transform, affine transform, nested opacity, and
+nested opacity under transform) plus the proof-only RGBA8 upload/composite with
+a clipped case. Every fixture
+checks representative pixels and repeats twice for byte-identical pixels and
+equal FNV-1a64 checksums. Clip/Transform/Opacity stay partial because
+rounded/path clips, rotated/skewed/non-uniform transforms, layer-group opacity,
+and CPU parity remain gaps. The capability catalog reports Rect, RoundedRect,
+and Gradient as supported for GLES, Clip/Transform/Opacity as partial, Image
+and the remainder as explicit gaps. It does not promote Vulkan, D3D12, Windows,
+Android, or mobile parity cells from GLES evidence.
 
 The Linux smoke renders twice, requires byte-identical pixels and equal
-FNV-1a64 checksums when GLES is available, and records the device driver,
-renderer, and version strings. `scripts/run-gles-smoke.mjs` writes
-`artifacts/gles-smoke/report.json` with evidence boundary
+FNV-1a64 checksums when GLES is available, records the device driver,
+renderer, and version strings, and reports per-feature status and checksums.
+On this Linux host, Mesa `llvmpipe (LLVM 20.1.2, 256 bits)` with version
+`OpenGL ES 3.2 Mesa 25.2.8-0ubuntu0.24.04.4` and API `GLES2` reported 860
+non-clear legacy pixels at FNV-1a64 `13094778244054615789`; the repeat-identical
+shared checksums match the local Vulkan values and are recorded in
+`matrix.json` `glesEvidence.localLlvmPipeRun`. `scripts/run-gles-smoke.mjs`
+writes `artifacts/gles-smoke/report.json` with evidence boundary
 `offscreen-gles-not-physical-desktop-L3`; the Android host-simulated run uses
 `offscreen-gles-android-host-sim`. Mesa llvmpipe offscreen rendering is
 legitimate runtime evidence for this subset and must be labeled as llvmpipe
@@ -155,25 +187,35 @@ labels the default adapter as WARP. Linux and macOS compile
 `sun_d3d12_unavailable.c`, which returns `LoaderMissing` and selects CPU.
 
 A ready context owns a device, command queue, allocator, command list, root
-signature, graphics pipeline, RTV descriptor heap, fence, and an offscreen
-R8G8B8A8 target. The proof copies rendered pixels through a GPU readback buffer
-and presents them through the host CPU presenter after readback; there is no
-D3D12 swapchain or native-window presentation claim yet.
+signature, graphics pipeline, RTV descriptor heap, a shader-visible
+CBV/SRV/UAV descriptor heap for the sampled RGBA8 texture, fence, and an
+offscreen R8G8B8A8 target. The proof copies rendered pixels through a GPU
+readback buffer and presents them through the host CPU presenter after
+readback; there is no D3D12 swapchain or native-window presentation claim yet.
 
 The command gate accepts `Clear`, `FillRect`, `FillRoundedRect`,
-`FillRoundedRectBrush`, and the rectangular clip/transform/opacity scope stack,
-rejects strokes, and routes text, images, paths, shadows, layers, retained
-layers, filters, shader effects, rounded/path clips, and other unsupported
-commands to the one-shot CPU companion. A frame carrying platform views or
-runtime overlay bounds is rejected by the frame gate. The capability catalog
-reports Rect, RoundedRect, and Gradient as supported for D3D12; Clip,
-Transform, and Opacity are partial, and the remainder are explicit gaps.
+`FillRoundedRectBrush` with solid or two-stop linear/radial payloads, and the
+rectangular clip/transform/opacity scope stack; it rejects strokes and
+`StopsGradient` multi-stop/conic brushes, and routes public `DrawImage`, text,
+paths, shadows, layers, retained layers, filters, shader effects, rounded/path
+clips, and other unsupported commands to the one-shot CPU companion. The gate audit accepts the
+five shared fill fixtures, rectangular clip/transform/opacity fixtures, and the
+internal proof-only RGBA8 texture/composite path, while reporting the five
+stroke fixtures as gate-rejected CPU fallback. A frame carrying platform views
+or runtime overlay bounds is rejected by the frame gate. The capability catalog reports Rect,
+RoundedRect, and Gradient as supported for D3D12; Clip, Transform, and Opacity
+are partial, Image and the remainder are explicit gaps.
 
 The deterministic proof reuses the shared 76-byte visual wire geometry and
 verifies clear, axis-aligned rect, rounded rect, two-stop linear gradient, and
-two-stop radial gradient pixels on a 32x32 scene. The Windows smoke renders
-twice and requires byte-identical pixels and equal FNV-1a64 checksums when
-D3D12 is available. `scripts/run-d3d12-smoke.mjs` writes
+two-stop radial gradient pixels on a 32x32 scene. It also consumes the shared
+backend-neutral feature/texture fixtures: the five fills, rectangular clip/
+transform/opacity, and proof-only texture scenes passed on Windows CI run
+`50530984081` with repeat-identical checksums matching local Vulkan/GLES, while
+the five strokes report `gate-rejected-cpu-fallback`. Pre-device tests prove
+the gate and invalid-size rejection. The Windows smoke renders twice and
+requires byte-identical pixels and equal FNV-1a64 checksums when D3D12 is
+available. `scripts/run-d3d12-smoke.mjs` writes
 `artifacts/d3d12-smoke/report.json`; an observed WARP run uses boundary
 `offscreen-warp-not-physical-desktop-L3`, a hardware-adapter run uses
 `offscreen-d3d12-proof-not-physical-desktop-L3`, and a skipped run uses
@@ -181,17 +223,23 @@ D3D12 is available. `scripts/run-d3d12-smoke.mjs` writes
 runtime evidence for this subset and must say so, but it is not
 physical-desktop L3 evidence or proof of native-window presentation. A host
 without a system loader/compiler/adapter prints an explicit `SKIP:` and never
-reports a pass; malformed output or a checksum mismatch fails.
+reports a pass; malformed output or a checksum mismatch fails. On this Linux
+host the portable shim reports
+`SKIP: D3D12 loader or shader compiler missing: D3D12 loader missing (portable shim)`.
 
-Observed Windows CI evidence: MoUI-Sun CI run `50485046515` (Windows job
-`155775242152`, commit `3e308bf`) passed the D3D12 proof with
+Observed Windows CI evidence: MoUI-Sun CI run `50530984081` (Windows job
+`155917213311`, commit `f56aac6`) passed the D3D12 proof with
 `adapter: "warp"`, device `Microsoft Basic Render Driver` (vendor `0x1414`,
-device `0x008c`), feature level `11.0`, 436 non-clear pixels, and both repeat
-renders at FNV-1a64 checksum `17774717492367158877`, under boundary
-`offscreen-warp-not-physical-desktop-L3`. This is legitimate offscreen WARP
-runtime evidence for the proven clear/rect/rounded-rect/two-stop-gradient
-subset, not physical-desktop L3 or native-window presentation; hosts without a
-loader/compiler/adapter remain explicit `SKIP` rather than passing evidence.
+device `0x008c`), feature level `11.0`. The legacy proof had 436 non-clear
+pixels and repeat renders at FNV-1a64 checksum `17774717492367158877`; all 11
+accepted shared fill/clip/transform/opacity/proof-only texture scenes were
+repeat-identical and matched local Vulkan/GLES checksums, while five stroke
+fixtures reported `gate-rejected-cpu-fallback`. An earlier run `50485046515`
+observed the legacy proof only. All results use boundary
+`offscreen-warp-not-physical-desktop-L3`: this is legitimate offscreen WARP
+runtime evidence, not physical-desktop L3, hardware-adapter runtime evidence,
+or native-window presentation; hosts without a loader/compiler/adapter remain
+explicit `SKIP` with stage diagnostics rather than passing evidence.
 
 A bound D3D12 session pairs a pre-bound CPU companion. Unsupported commands,
 failed submission, or injected context loss activate CPU once with a full
