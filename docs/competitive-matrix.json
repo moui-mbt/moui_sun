@@ -509,7 +509,7 @@
         "mobileTargets": {
           "status": "partial",
           "observedAt": "2026-12-19",
-          "note": "The checked-in parity matrix marks the iOS CPU/CALayer route supported after CI run 50414116759 observed the simulator build/proof pass; per-capability iOS cells remain unknown. Android and HarmonyOS routes remain missing.",
+          "note": "The checked-in parity matrix marks the iOS CPU/CALayer route supported after CI run 50414116759 observed the simulator build/proof pass; per-capability iOS cells remain unknown. Android remains a stub. HarmonyOS has a checked-in source-only CPU/ArkUI route and host tests, but no OHOS build/link or device/emulator runtime proof has been observed, so its route is partial and every capability cell remains unknown.",
           "evidence": [
             "sun-mobile-gap"
           ]
@@ -913,15 +913,15 @@
       "sourceKind": "local",
       "path": "tests/parity/matrix.json",
       "command": "node --test tests/parity/matrix.test.mjs",
-      "test": "the six target platforms exclude WASM/web and mobile capability cells stay unknown",
+      "test": "the six target platforms exclude WASM/web and keep mobile capability cells unknown",
       "observedAt": "2026-12-19",
-      "supports": "The iOS route is supported at the build/present level after the CI-observed simulator proof; Android and HarmonyOS routes are missing, and every mobile capability cell is unknown."
+      "supports": "The iOS route is supported at the build/present level after the CI-observed simulator proof; Android is a stub and HarmonyOS is a source-only partial route with no observed OHOS runtime. Every mobile capability cell remains unknown."
     },
     "sun-web-scope": {
       "sourceKind": "local",
       "path": "tests/parity/matrix.json",
       "command": "node --test tests/parity/matrix.test.mjs",
-      "test": "the six target platforms exclude WASM/web and mobile capability cells stay unknown",
+      "test": "the six target platforms exclude WASM/web and keep mobile capability cells unknown",
       "observedAt": "2026-12-19",
       "supports": "WASM/web is excluded from the Sun parity target contract; the provider declares native support only."
     },

@@ -164,7 +164,7 @@ test "mobile adapter constructors return unsupported host errors" {
 }
 
 ///|
-test "platform descriptors support only the observed iOS mobile route" {
+test "platform descriptors expose the iOS and HarmonyOS mobile routes honestly" {
   let descriptors = @host.host_target_descriptors()
   assert_true(@host.validate_host_target_descriptors(descriptors).is_empty())
   let ios = match @host.host_target_descriptor("ios") {
@@ -176,8 +176,19 @@ test "platform descriptors support only the observed iOS mobile route" {
     Some(path) => assert_eq(path, "scripts/ios/build.sh")
     None => abort("iOS host target descriptor has no route artifact")
   }
+  let harmonyos = match @host.host_target_descriptor("harmonyos") {
+    Some(descriptor) => descriptor
+    None => abort("missing HarmonyOS host target descriptor")
+  }
+  assert_true(harmonyos.status == @host.Partial)
+  match harmonyos.route_artifact {
+    Some(path) => assert_eq(path, "scripts/harmonyos/build.sh")
+    None => abort("HarmonyOS host target descriptor has no route artifact")
+  }
   for descriptor in descriptors {
-    if descriptor.kind == @host.Mobile && descriptor.id != "ios" {
+    if descriptor.kind == @host.Mobile &&
+      descriptor.id != "ios" &&
+      descriptor.id != "harmonyos" {
       assert_true(descriptor.status != @host.Supported)
       assert_true(descriptor.route_artifact is None)
     }
@@ -203,7 +214,7 @@ test "descriptor validation rejects a supported target without a route" {
     {
       id: "harmonyos",
       kind: @host.Mobile,
-      status: @host.Stub,
+      status: @host.Partial,
       route_artifact: None,
     },
     {

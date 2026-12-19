@@ -1,0 +1,27 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "wzzc-dev/moui_sun_tests/harmonyos_proof"
+
+// Values
+pub fn harmonyos_proof_baseline() -> UInt64
+
+pub fn harmonyos_proof_checksum() -> UInt64
+
+pub fn harmonyos_proof_logical_height_export() -> Int32
+
+pub fn harmonyos_proof_logical_width_export() -> Int32
+
+pub fn harmonyos_proof_run(UInt64, Double) -> Int32
+
+pub fn harmonyos_proof_scale_export() -> Double
+
+pub fn harmonyos_proof_scene_checksum() -> UInt64
+
+pub fn harmonyos_proof_text_check() -> Int32
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits

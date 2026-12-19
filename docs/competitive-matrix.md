@@ -102,8 +102,9 @@ state the missing evidence rather than borrowing another platform's proof.
   Android is not listed in the observed identity.
 - **Sun mobile is partial:** iOS has a CPU/CALayer host route and CoreText
   bridge whose simulator build/proof passed in CI, so that route is supported;
-  Android and HarmonyOS routes are missing, and per-capability iOS cells remain
-  unknown.
+  HarmonyOS has a source-only CPU/ArkUI adapter and host checks but no observed
+  OHOS build or runtime proof, so it stays partial; Android is a stub, and all
+  mobile per-capability cells remain unknown.
   **Sun Web/WASM is not-applicable:** the provider declares
   `supported_targets = "native"` and the parity contract excludes Web/WASM.
 - **Sun accessibility is unknown:** the repository snapshot contains no
@@ -126,7 +127,7 @@ and release boundary.
 | Baseline capability | Evidence in this repository | Status |
 | --- | --- | --- |
 | Desktop routes | `tests/parity/matrix.json` marks macOS, Windows, and Linux supported; checked-in CI covers native lab jobs | `verified` for route evidence |
-| Mobile routes | `tests/parity/matrix.json` marks the iOS CPU/CALayer route supported after the CI-observed simulator proof; Android and HarmonyOS are missing; mobile capability cells remain unknown | `partial` |
+| Mobile routes | `tests/parity/matrix.json` marks the iOS CPU/CALayer route supported after the CI-observed simulator proof; HarmonyOS is a source-only partial CPU/ArkUI route, Android is a stub, and mobile capability cells remain unknown | `partial` |
 | Web/WASM | `moui_sun_renderer/moon.pkg` declares `supported_targets = "native"`; `docs/parity.md` excludes Web/WASM from the six targets | `not-applicable` |
 | Renderer/backend policy | `moui_sun_renderer/backend/selector.mbt` and `selector_test.mbt`; `docs/compatibility.md` | `verified` |
 | Text shaping | `checks/capabilities.json` marks `TextShaping` partial; `tests/text_conformance` covers CJK, bidi, emoji clusters, combining marks, line breaks, and fallback | `partial` |
@@ -329,8 +330,8 @@ command, and a test or case name.
 ### MoUI/Sun
 
 - `sun-desktop-route` — `local` — `tests/parity/matrix.json`; `node --test tests/parity/matrix.test.mjs`; test `the checked-in matrix is valid and covers the catalog exactly`
-- `sun-mobile-gap` — `local` — `tests/parity/matrix.json`; `node --test tests/parity/matrix.test.mjs`; test `the six target platforms exclude WASM/web and mobile capability cells stay unknown`
-- `sun-web-scope` — `local` — `tests/parity/matrix.json`; `node --test tests/parity/matrix.test.mjs`; test `the six target platforms exclude WASM/web and mobile capability cells stay unknown`
+- `sun-mobile-gap` — `local` — `tests/parity/matrix.json`; `node --test tests/parity/matrix.test.mjs`; test `the six target platforms exclude WASM/web and keep mobile capability cells unknown`
+- `sun-web-scope` — `local` — `tests/parity/matrix.json`; `node --test tests/parity/matrix.test.mjs`; test `the six target platforms exclude WASM/web and keep mobile capability cells unknown`
 - `sun-backend` — `local` — `moui_sun_renderer/backend/selector_test.mbt`; `moon test moui_sun_renderer/backend --target native`; test `macOS with a compatible native surface selects Metal`
 - `sun-text-catalog` — `local` — `tools/capabilities/capabilities_test.mbt`; `moon test tools/capabilities --target native`; test `sun capability catalog is complete and uses the owned labels`
 - `sun-text-conformance` — `local` — `tests/text_conformance/cases.mbt`; `moon run tests/text_conformance --target native -- --out artifacts/text-conformance`; cases `cjk.clusters.mixed_scripts`, `bidi.visual.latin_hebrew`, `emoji.zwj.cluster`

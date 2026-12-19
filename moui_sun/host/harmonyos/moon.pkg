@@ -1,0 +1,21 @@
+import {
+  "moonbitlang/core/encoding/utf8",
+  "moonbitlang/x/fs",
+  "wzzc-dev/moui_sun/host",
+  "wzzc-dev/moui_sun/host/font_query",
+}
+
+supported_targets = "native"
+
+// `native/sun_harmonyos_unavailable.c` is the portable fallback linked by
+// desktop and cross-target checks. `native/sun_harmonyos_rgba.c` is the
+// framework-free RGBA row converter shared by the fallback and the OHOS
+// adapter. `native/harmonyos_host.cpp` is compiled only by
+// `scripts/harmonyos/build.sh` with the HarmonyOS NDK.
+
+options(
+  "native-stub": [
+    "native/sun_harmonyos_unavailable.c",
+    "native/sun_harmonyos_rgba.c",
+  ],
+)

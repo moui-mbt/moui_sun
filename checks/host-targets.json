@@ -44,8 +44,17 @@
     {
       "id": "harmonyos",
       "kind": "mobile",
-      "status": "stub",
-      "routeArtifact": null
+      "status": "partial",
+      "routeArtifact": "scripts/harmonyos/build.sh",
+      "presentRoute": "moui_sun/host/harmonyos/native/harmonyos_host.cpp",
+      "fontRoute": "moui_sun/host/harmonyos/arkui_text_bridge.mbt",
+      "ci": ".github/workflows/ci.yml#harmonyos",
+      "evidenceBoundary": "A source-only OHOS/ArkUI NAPI adapter, typed ArkUI text bridge, portable C shim, host tests, and a documented NDK build route are checked in. This Linux host has no HarmonyOS SDK, device, or emulator, so no OHOS compile/link or runtime proof has been observed. HarmonyOS stays partial and every parity capability cell stays unknown until an OHOS build and device/emulator proof are observed.",
+      "remaining": [
+        "Compile and link the adapter against a real HarmonyOS NDK and a MoonBit OHOS archive.",
+        "Run the NAPI proof on a device or emulator and record the presented checksum and ArkUI text status.",
+        "Map per-capability HarmonyOS parity evidence instead of inferring it from the shared smoke scene."
+      ]
     },
     {
       "id": "windows",
