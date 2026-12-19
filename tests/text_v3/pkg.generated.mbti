@@ -1,0 +1,33 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "wzzc-dev/moui_sun_tests/text_v3"
+
+// Values
+pub fn run_text_v3_cases() -> Array[TextV3Case] raise
+
+pub fn text_v3_case_status(TextV3Case) -> String
+
+pub fn text_v3_counts(Array[TextV3Case]) -> (Int32, Int32, Int32)
+
+pub fn text_v3_int_arrays_equal(Array[Int32], Array[Int32]) -> Bool
+
+pub fn text_v3_report_json(Array[TextV3Case]) -> String
+
+pub fn text_v3_report_markdown(Array[TextV3Case]) -> String
+
+pub fn text_v3_test_cases() -> Array[TextV3Case] raise
+
+// Errors
+
+// Types and methods
+pub struct TextV3Case {
+  id : String
+  category : String
+  input : String
+  expected_invariant : String
+  observed : String
+  passed : Bool
+}
+
+// Type aliases
+
+// Traits

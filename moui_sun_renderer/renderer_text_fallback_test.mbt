@@ -636,6 +636,57 @@ test "sun renderer bidi carets map mixed-direction boundaries to visual offsets"
 }
 
 ///|
+test "sun renderer consumes isolate levels and canonical bracket mirroring" {
+  let target = @moui_sun_renderer.SunPresentTarget::new(description="test", present=_ => {
+    true
+  })
+  let renderer = @moui_sun_renderer.create_with_present_target(
+    @core.SurfaceMetrics::from_logical(
+      size=@core.Size::new(width=160.0, height=24.0),
+    ),
+    target,
+  )
+  renderer.register_font_bytes("sun-bidi-v3", sun_renderer_bidi_fixture_bytes())
+  let text_system = renderer.text_system()
+  let font = sun_renderer_bidi_font_spec("sun-bidi-v3")
+  let isolate_text = "A\u{2067}\u{0627}\u{0645}\u{2069}B"
+  let paragraph = text_system.layout_paragraph(
+    @core.TextLayoutInput::new(text=isolate_text, font~, max_width=1000.0),
+  )
+  let xs = []
+  for rect in paragraph.caret_rects {
+    xs.push(rect.origin.x.to_int())
+  }
+  let expected_xs : Array[Int32] = [0, 10, 10, 20, 10, 30, 40]
+  assert_eq(xs.length(), expected_xs.length())
+  for index in 0..<expected_xs.length() {
+    assert_eq(xs[index], expected_xs[index])
+  }
+  guard renderer.text_visual_order_diagnostic(isolate_text, font~)
+    is Some(diagnostic) else {
+    fail("expected isolate visual order diagnostic")
+  }
+  assert_eq(diagnostic.logical_text(), "A\u{0627}\u{0645}B")
+  assert_eq(diagnostic.visual_text(), "A\u{0645}\u{0627}B")
+  assert_eq(diagnostic.logical_cluster_count(), 4)
+  assert_eq(diagnostic.visual_cluster_count(), 4)
+  assert_eq(diagnostic.glyph_count(), 4)
+  assert_true(diagnostic.bidi_visual_order_ready())
+  assert_true(diagnostic.visual_order_differs())
+
+  let ornate_text = "\u{05D0}\u{2045}\u{05D1}\u{2046}"
+  guard renderer.text_visual_order_diagnostic(ornate_text, font~)
+    is Some(ornate) else {
+    fail("expected ornate bracket visual order diagnostic")
+  }
+  assert_eq(ornate.logical_text(), "\u{05D0}\u{2045}\u{05D1}\u{2046}")
+  assert_eq(ornate.visual_text(), "\u{2045}\u{05D1}\u{2046}\u{05D0}")
+  assert_eq(ornate.logical_cluster_count(), 4)
+  assert_eq(ornate.visual_cluster_count(), 4)
+  assert_true(ornate.visual_order_differs())
+}
+
+///|
 test "sun renderer text selection diagnostic defaults to wrapped line range" {
   let target = @moui_sun_renderer.SunPresentTarget::new(description="test", present=_ => {
     true
