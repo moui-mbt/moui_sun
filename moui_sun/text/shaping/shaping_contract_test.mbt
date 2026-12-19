@@ -354,9 +354,8 @@ fn test_write_f64(out : Array[Byte], value : Double) -> Unit {
 }
 
 ///|
-fn test_write_string(out : Array[Byte], value : String) -> Unit {
+fn test_write_utf8_raw(out : Array[Byte], value : String) -> Unit {
   let encoded = @utf8.encode(value[:], bom=false)
-  test_write_i32(out, encoded.length())
   for byte in encoded {
     out.push(byte)
   }
@@ -392,8 +391,8 @@ fn test_response_packet(
   test_write_i32(out, @utf8.encode(metrics_reason[:], bom=false).length())
   test_write_f64(out, ascent)
   test_write_f64(out, descent)
-  test_write_string(out, reason)
-  test_write_string(out, metrics_reason)
+  test_write_utf8_raw(out, reason)
+  test_write_utf8_raw(out, metrics_reason)
   for glyph in glyphs {
     for byte in glyph {
       out.push(byte)
@@ -433,8 +432,8 @@ fn test_probe_packet(
   test_write_i32(out, backend_code)
   test_write_i32(out, @utf8.encode(version[:], bom=false).length())
   test_write_i32(out, @utf8.encode(reason[:], bom=false).length())
-  test_write_string(out, version)
-  test_write_string(out, reason)
+  test_write_utf8_raw(out, version)
+  test_write_utf8_raw(out, reason)
   Bytes::from_array(out)
 }
 

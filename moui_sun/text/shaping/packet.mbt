@@ -197,6 +197,17 @@ fn ShapingPacketReader::read_raw(
   guard !self.failed() else { return b"" }
   let length = self.read_i32()
   guard !self.failed() else { return b"" }
+  self.read_raw_with_length(length, max_bytes, label)
+}
+
+///|
+fn ShapingPacketReader::read_raw_with_length(
+  self : ShapingPacketReader,
+  length : Int32,
+  max_bytes : Int32,
+  label : String,
+) -> Bytes {
+  guard !self.failed() else { return b"" }
   if length < 0 || length > max_bytes {
     self.fail(
       "native shaping packet \{label} length is outside the bounded protocol limit",
@@ -219,6 +230,23 @@ fn ShapingPacketReader::read_string(
   label : String,
 ) -> String {
   let raw = self.read_raw(max_bytes, label)
+  guard !self.failed() else { return "" }
+  @utf8.decode(raw[:], ignore_bom=false) catch {
+    _ => {
+      self.fail("native shaping packet \{label} is not valid UTF-8")
+      ""
+    }
+  }
+}
+
+///|
+fn ShapingPacketReader::read_string_with_length(
+  self : ShapingPacketReader,
+  length : Int32,
+  max_bytes : Int32,
+  label : String,
+) -> String {
+  let raw = self.read_raw_with_length(length, max_bytes, label)
   guard !self.failed() else { return "" }
   @utf8.decode(raw[:], ignore_bom=false) catch {
     _ => {
@@ -363,12 +391,19 @@ pub fn decode_shaping_response(
   let glyph_count = reader.read_i32()
   let arg_a = reader.read_i32()
   let arg_b = reader.read_i32()
-  let _reason_len = reader.read_i32()
-  let _metrics_reason_len = reader.read_i32()
+  let reason_len = reader.read_i32()
+  let metrics_reason_len = reader.read_i32()
   let ascent = reader.read_f64()
   let descent = reader.read_f64()
-  let reason = reader.read_string(512, "failure reason")
-  let metrics_reason = reader.read_string(256, "metrics reason")
+  guard !reader.failed() else {
+    return Err(
+      reader.failure.unwrap_or(MalformedInput("malformed shaping response")),
+    )
+  }
+  let reason = reader.read_string_with_length(reason_len, 512, "failure reason")
+  let metrics_reason = reader.read_string_with_length(
+    metrics_reason_len, 256, "metrics reason",
+  )
   guard !reader.failed() else {
     return Err(
       reader.failure.unwrap_or(MalformedInput("malformed shaping response")),
@@ -509,10 +544,22 @@ pub fn decode_shaping_probe(
   let version = reader.read_i32()
   let availability = reader.read_i32()
   let backend_code = reader.read_i32()
-  let _version_len = reader.read_i32()
-  let _reason_len = reader.read_i32()
-  let version_text = reader.read_string(512, "backend version")
-  let reason = reader.read_string(512, "probe reason")
+  let version_len = reader.read_i32()
+  let reason_len = reader.read_i32()
+  guard !reader.failed() else {
+    return Err(
+      reader.failure.unwrap_or(MalformedInput("malformed shaping probe")),
+    )
+  }
+  let version_text = reader.read_string_with_length(
+    version_len, 512, "backend version",
+  )
+  let reason = reader.read_string_with_length(reason_len, 512, "probe reason")
+  guard !reader.failed() else {
+    return Err(
+      reader.failure.unwrap_or(MalformedInput("malformed shaping probe")),
+    )
+  }
   match reader.finish() {
     Err(error) => return Err(error)
     Ok(_) => ()
