@@ -61,7 +61,15 @@ test "D3D12 smoke pixel helpers count non-clear pixels and label typed errors" {
     "invalid proof size",
   )
   assert_eq(
-    proof_error_label(@d3d12.SunD3D12ProofDrawFailed),
+    proof_error_label(@d3d12.SunD3D12ProofDrawFailed("")),
     "offscreen D3D12 draw failed",
+  )
+  assert_eq(
+    proof_error_label(
+      @d3d12.SunD3D12ProofDrawFailed(
+        "ID3D12Resource::Map readback hr=0x00000000 mapped=0",
+      ),
+    ),
+    "offscreen D3D12 draw failed: ID3D12Resource::Map readback hr=0x00000000 mapped=0",
   )
 }

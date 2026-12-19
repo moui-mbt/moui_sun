@@ -58,7 +58,7 @@ pub(all) enum SunD3D12ProofError {
   SunD3D12ProofNotReady(SunD3D12Status)
   SunD3D12ProofUnsupportedCommands
   SunD3D12ProofInvalidSize
-  SunD3D12ProofDrawFailed
+  SunD3D12ProofDrawFailed(String)
 }
 
 #derive(Eq, @debug.Debug)

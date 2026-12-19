@@ -71,7 +71,7 @@ pub(all) enum SunD3D12ProofError {
   SunD3D12ProofNotReady(SunD3D12Status)
   SunD3D12ProofUnsupportedCommands
   SunD3D12ProofInvalidSize
-  SunD3D12ProofDrawFailed
+  SunD3D12ProofDrawFailed(String)
 }
 
 ///|
@@ -264,7 +264,16 @@ fn d3d12_draw_with_context(
   if drawn == 1 {
     Ok(output)
   } else {
-    Err(SunD3D12ProofDrawFailed)
+    let diagnostic = d3d12_context_info(context)
+    Err(
+      SunD3D12ProofDrawFailed(
+        if diagnostic.is_empty() {
+          "offscreen D3D12 draw failed"
+        } else {
+          diagnostic
+        },
+      ),
+    )
   }
 }
 

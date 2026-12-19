@@ -67,6 +67,7 @@
 #define SUN_D3D12_INDEX_DEVICE_CREATE_RTV 20
 #define SUN_D3D12_INDEX_DEVICE_CREATE_RESOURCE 27
 #define SUN_D3D12_INDEX_DEVICE_CREATE_FENCE 36
+#define SUN_D3D12_INDEX_DEVICE_GET_REMOVED_REASON 37
 
 #define SUN_D3D12_INDEX_DRAW_INSTANCED 12
 #define SUN_D3D12_INDEX_COPY_TEXTURE_REGION 16
@@ -201,6 +202,8 @@ typedef SunD3D12Result(SUN_D3D12_STDCALL *SunD3D12CreateResourceFn)(
   const SunD3D12Guid *, void **);
 typedef SunD3D12Result(SUN_D3D12_STDCALL *SunD3D12CreateFenceFn)(
   void *, SunD3D12Uint64, SunD3D12Uint, const SunD3D12Guid *, void **);
+typedef SunD3D12Result(SUN_D3D12_STDCALL *SunD3D12GetDeviceRemovedReasonFn)(
+  void *);
 
 typedef void(SUN_D3D12_STDCALL *SunD3D12DrawFn)(
   void *, SunD3D12Uint, SunD3D12Uint, SunD3D12Uint, SunD3D12Uint);
@@ -341,6 +344,28 @@ static void sun_d3d12_append_failure(SunD3D12Context *context,
   (void) vsnprintf(context->failure + offset, sizeof(context->failure) - offset,
                    fmt, args);
   va_end(args);
+}
+
+static SunD3D12Result sun_d3d12_device_removed_reason(
+  SunD3D12Context *context) {
+  if (context == NULL || context->device == NULL) {
+    return (SunD3D12Result) 0x8000ffffu;
+  }
+  SunD3D12GetDeviceRemovedReasonFn get_reason =
+    SUN_D3D12_METHOD(context->device,
+                     SUN_D3D12_INDEX_DEVICE_GET_REMOVED_REASON,
+                     SunD3D12GetDeviceRemovedReasonFn);
+  return get_reason(context->device);
+}
+
+static void sun_d3d12_append_device_removed_reason(
+  SunD3D12Context *context) {
+  if (context == NULL || context->failure[0] == '\0') {
+    return;
+  }
+  SunD3D12Result removed = sun_d3d12_device_removed_reason(context);
+  sun_d3d12_append_failure(context, " GetDeviceRemovedReason hr=0x%08x",
+                           (unsigned) removed);
 }
 
 static void sun_d3d12_copy_error_blob(SunD3D12Context *context,
@@ -793,7 +818,7 @@ static int sun_d3d12_compile_shader(SunD3D12Context *context,
                                     void **blob) {
   void *error_blob = NULL;
   SunD3D12Result result = context->compile(
-    SUN_D3D12_HLSL_SOURCE, strlen(SUN_D3D12_HLSL_SOURCE) + 1,
+    SUN_D3D12_HLSL_SOURCE, strlen(SUN_D3D12_HLSL_SOURCE),
     "sun_d3d12_visual.hlsl", NULL, NULL, entry, target,
     SUN_D3D12_DCOMPILE_STRICTNESS |
       SUN_D3D12_DCOMPILE_OPTIMIZATION_LEVEL3,
@@ -1106,6 +1131,13 @@ static int sun_d3d12_create_context_objects(SunD3D12Context *context) {
                      SunD3D12HeapCpuHandleFn);
   memset(&context->rtv, 0, sizeof(context->rtv));
   heap_handle(context->rtv_heap, &context->rtv);
+  if (context->rtv.ptr == 0) {
+    sun_d3d12_set_failure(
+      context,
+      "GetCPUDescriptorHandleForHeapStart returned rtv=0x0 "
+      "heap_type=RTV descriptors=1 stage=context-init");
+    return SUN_D3D12_INIT_FAILED;
+  }
 
   SunD3D12CreateFenceFn create_fence =
     SUN_D3D12_METHOD(context->device,
@@ -1171,13 +1203,21 @@ static float sun_d3d12_read_f32(const uint8_t *bytes, size_t offset) {
 }
 
 static int sun_d3d12_wait_for_fence(SunD3D12Context *context,
-                                    SunD3D12Uint64 target) {
+                                    SunD3D12Uint64 target,
+                                    SunD3D12Uint64 *out_completed) {
   SunD3D12FenceValueFn completed =
     SUN_D3D12_METHOD(context->fence,
                      SUN_D3D12_INDEX_FENCE_GET_COMPLETED,
                      SunD3D12FenceValueFn);
+  if (out_completed != NULL) {
+    *out_completed = 0;
+  }
   for (int poll = 0; poll < 60000; poll++) {
-    if (completed(context->fence) >= target) {
+    SunD3D12Uint64 value = completed(context->fence);
+    if (out_completed != NULL) {
+      *out_completed = value;
+    }
+    if (value >= target) {
       return 1;
     }
     sun_d3d12_sleep_millis(1);
@@ -1222,6 +1262,12 @@ static int sun_d3d12_create_texture_target(SunD3D12Context *context,
     context->device, &heap, 0, &desc, SUN_D3D12_RESOURCE_STATE_RENDER_TARGET,
     NULL, &SUN_D3D12_IID_RESOURCE, out_target);
   if (result != SUN_D3D12_S_OK || *out_target == NULL) {
+    sun_d3d12_set_failure(
+      context,
+      "CreateCommittedResource target hr=0x%08x resource=%d "
+      "width=%u height=%u format=R8G8B8A8_UNORM initial=RENDER_TARGET",
+      (unsigned) result, *out_target != NULL, (unsigned) width,
+      (unsigned) height);
     return 0;
   }
   SunD3D12CreateRtvFn create_rtv =
@@ -1229,6 +1275,16 @@ static int sun_d3d12_create_texture_target(SunD3D12Context *context,
                      SUN_D3D12_INDEX_DEVICE_CREATE_RTV,
                      SunD3D12CreateRtvFn);
   create_rtv(context->device, *out_target, NULL, context->rtv);
+  // CreateRenderTargetView returns void, so D3D12 exposes no HRESULT here.
+  // The CPU descriptor handle is the only observable failure edge.
+  if (context->rtv.ptr == 0) {
+    sun_d3d12_set_failure(
+      context,
+      "CreateRenderTargetView stage returned void (no HRESULT) rtv=0x0 "
+      "heap_cpu=0x0 resource=%d",
+      *out_target != NULL);
+    return 0;
+  }
   return 1;
 }
 
@@ -1260,6 +1316,12 @@ static int sun_d3d12_create_upload_buffer(SunD3D12Context *context,
     SUN_D3D12_RESOURCE_STATE_GENERIC_READ, NULL,
     &SUN_D3D12_IID_RESOURCE, out_resource);
   if (result != SUN_D3D12_S_OK || *out_resource == NULL) {
+    sun_d3d12_set_failure(
+      context,
+      "CreateCommittedResource upload hr=0x%08x resource=%d size=%llu "
+      "initial=GENERIC_READ",
+      (unsigned) result, *out_resource != NULL,
+      (unsigned long long) size);
     return 0;
   }
   SunD3D12MapFn map_fn =
@@ -1269,8 +1331,14 @@ static int sun_d3d12_create_upload_buffer(SunD3D12Context *context,
     SUN_D3D12_METHOD(*out_resource, SUN_D3D12_INDEX_RESOURCE_UNMAP,
                      SunD3D12UnmapFn);
   void *mapped = NULL;
-  if (map_fn(*out_resource, 0, NULL, &mapped) != SUN_D3D12_S_OK ||
-      mapped == NULL) {
+  SunD3D12Result map_result = map_fn(*out_resource, 0, NULL, &mapped);
+  if (map_result != SUN_D3D12_S_OK || mapped == NULL) {
+    sun_d3d12_set_failure(
+      context,
+      "ID3D12Resource::Map upload hr=0x%08x mapped=%d size=%llu "
+      "initial=GENERIC_READ",
+      (unsigned) map_result, mapped != NULL,
+      (unsigned long long) size);
     sun_d3d12_release(*out_resource);
     *out_resource = NULL;
     return 0;
@@ -1305,6 +1373,14 @@ static int sun_d3d12_create_readback_buffer(SunD3D12Context *context,
   SunD3D12Result result = create_resource(
     context->device, &heap, 0, &desc, SUN_D3D12_RESOURCE_STATE_COPY_DEST,
     NULL, &SUN_D3D12_IID_RESOURCE, out_resource);
+  if (result != SUN_D3D12_S_OK || *out_resource == NULL) {
+    sun_d3d12_set_failure(
+      context,
+      "CreateCommittedResource readback hr=0x%08x resource=%d size=%llu "
+      "initial=COPY_DEST",
+      (unsigned) result, *out_resource != NULL,
+      (unsigned long long) size);
+  }
   return result == SUN_D3D12_S_OK && *out_resource != NULL;
 }
 
@@ -1394,9 +1470,24 @@ static int sun_d3d12_draw_proof(SunD3D12Context *context,
     SUN_D3D12_METHOD(context->command_list,
                      SUN_D3D12_INDEX_COMMAND_LIST_RESET,
                      SunD3D12CommandListResetFn);
-  if (reset_allocator(context->allocator) != SUN_D3D12_S_OK ||
-      reset_list(context->command_list, context->allocator,
-                 context->pipeline) != SUN_D3D12_S_OK) {
+  SunD3D12Result allocator_result = reset_allocator(context->allocator);
+  if (allocator_result != SUN_D3D12_S_OK) {
+    sun_d3d12_set_failure(
+      context, "ID3D12CommandAllocator::Reset hr=0x%08x target=%ux%u",
+      (unsigned) allocator_result, (unsigned) target_width,
+      (unsigned) target_height);
+    sun_d3d12_destroy_target(context, target, vertex_buffer, readback);
+    return 0;
+  }
+  SunD3D12Result list_result =
+    reset_list(context->command_list, context->allocator, context->pipeline);
+  if (list_result != SUN_D3D12_S_OK) {
+    sun_d3d12_set_failure(
+      context,
+      "ID3D12GraphicsCommandList::Reset hr=0x%08x pipeline=%d "
+      "target=%ux%u",
+      (unsigned) list_result, context->pipeline != NULL,
+      (unsigned) target_width, (unsigned) target_height);
     sun_d3d12_destroy_target(context, target, vertex_buffer, readback);
     return 0;
   }
@@ -1412,6 +1503,10 @@ static int sun_d3d12_draw_proof(SunD3D12Context *context,
   const float clear_color[4] = { red, green, blue, alpha };
   clear_rtv(context->command_list, context->rtv, clear_color, 0, NULL);
 
+  int32_t last_scissor_left = 0;
+  int32_t last_scissor_top = 0;
+  int32_t last_scissor_right = width;
+  int32_t last_scissor_bottom = height;
   if (item_count > 0 && vertex_bytes > 0) {
     SunD3D12SetPipelineFn set_pipeline =
       SUN_D3D12_METHOD(context->command_list,
@@ -1495,6 +1590,10 @@ static int sun_d3d12_draw_proof(SunD3D12Context *context,
       scissor.top = y;
       scissor.right = x + item_width;
       scissor.bottom = y + item_height;
+      last_scissor_left = scissor.left;
+      last_scissor_top = scissor.top;
+      last_scissor_right = scissor.right;
+      last_scissor_bottom = scissor.bottom;
       set_scissor(context->command_list, 1, &scissor);
       float constants[SUN_D3D12_PUSH_FLOATS];
       memset(constants, 0, sizeof(constants));
@@ -1556,7 +1655,14 @@ static int sun_d3d12_draw_proof(SunD3D12Context *context,
     SUN_D3D12_METHOD(context->command_list,
                      SUN_D3D12_INDEX_COMMAND_LIST_CLOSE,
                      SunD3D12CommandListCloseFn);
-  if (close_list(context->command_list) != SUN_D3D12_S_OK) {
+  SunD3D12Result close_result = close_list(context->command_list);
+  if (close_result != SUN_D3D12_S_OK) {
+    sun_d3d12_set_failure(
+      context,
+      "ID3D12GraphicsCommandList::Close hr=0x%08x target_state="
+      "RENDER_TARGET->COPY_SOURCE rows=%ux%u",
+      (unsigned) close_result, (unsigned) target_width,
+      (unsigned) target_height);
     sun_d3d12_destroy_target(context, target, vertex_buffer, readback);
     return 0;
   }
@@ -1569,9 +1675,45 @@ static int sun_d3d12_draw_proof(SunD3D12Context *context,
   SunD3D12SignalFn signal =
     SUN_D3D12_METHOD(context->queue, SUN_D3D12_INDEX_QUEUE_SIGNAL,
                      SunD3D12SignalFn);
-  if (signal(context->queue, context->fence, context->fence_value) !=
-        SUN_D3D12_S_OK ||
-      !sun_d3d12_wait_for_fence(context, context->fence_value)) {
+  SunD3D12Result signal_result =
+    signal(context->queue, context->fence, context->fence_value);
+  if (signal_result != SUN_D3D12_S_OK) {
+    sun_d3d12_set_failure(
+      context,
+      "ID3D12CommandQueue::Signal hr=0x%08x fence_value=%llu",
+      (unsigned) signal_result,
+      (unsigned long long) context->fence_value);
+    sun_d3d12_append_device_removed_reason(context);
+    sun_d3d12_destroy_target(context, target, vertex_buffer, readback);
+    return 0;
+  }
+  SunD3D12Uint64 completed = 0;
+  if (!sun_d3d12_wait_for_fence(context, context->fence_value, &completed)) {
+    sun_d3d12_set_failure(
+      context,
+      "Fence wait timeout after 60000 polls target=%llu completed=%llu "
+      "row_pitch=%u output_row=%zu output_size=%u viewport=%ux%u "
+      "scissor=last(%d,%d,%d,%d) rtv=0x%llx",
+      (unsigned long long) context->fence_value,
+      (unsigned long long) completed, (unsigned) row_pitch,
+      (size_t) width * 4u, (unsigned) (target_width * target_height * 4u),
+      (unsigned) target_width, (unsigned) target_height,
+      last_scissor_left, last_scissor_top, last_scissor_right,
+      last_scissor_bottom,
+      (unsigned long long) context->rtv.ptr);
+    sun_d3d12_append_device_removed_reason(context);
+    sun_d3d12_destroy_target(context, target, vertex_buffer, readback);
+    return 0;
+  }
+  SunD3D12Result removed = sun_d3d12_device_removed_reason(context);
+  if (removed != SUN_D3D12_S_OK) {
+    sun_d3d12_set_failure(
+      context,
+      "GetDeviceRemovedReason after submission hr=0x%08x stage=fence-wait "
+      "target=%llu completed=%llu row_pitch=%u rtv=0x%llx",
+      (unsigned) removed, (unsigned long long) context->fence_value,
+      (unsigned long long) completed, (unsigned) row_pitch,
+      (unsigned long long) context->rtv.ptr);
     sun_d3d12_destroy_target(context, target, vertex_buffer, readback);
     return 0;
   }
@@ -1582,8 +1724,20 @@ static int sun_d3d12_draw_proof(SunD3D12Context *context,
     SUN_D3D12_METHOD(readback, SUN_D3D12_INDEX_RESOURCE_UNMAP,
                      SunD3D12UnmapFn);
   void *mapped = NULL;
-  if (map_fn(readback, 0, NULL, &mapped) != SUN_D3D12_S_OK ||
-      mapped == NULL) {
+  SunD3D12Result map_result = map_fn(readback, 0, NULL, &mapped);
+  if (map_result != SUN_D3D12_S_OK || mapped == NULL) {
+    sun_d3d12_set_failure(
+      context,
+      "ID3D12Resource::Map readback hr=0x%08x mapped=%d size=%llu "
+      "row_pitch=%u output_row=%zu viewport=%ux%u "
+      "scissor=last(%d,%d,%d,%d) rtv=0x%llx",
+      (unsigned) map_result, mapped != NULL,
+      (unsigned long long) readback_size, (unsigned) row_pitch,
+      (size_t) width * 4u, (unsigned) target_width,
+      (unsigned) target_height, last_scissor_left, last_scissor_top,
+      last_scissor_right, last_scissor_bottom,
+      (unsigned long long) context->rtv.ptr);
+    sun_d3d12_append_device_removed_reason(context);
     sun_d3d12_destroy_target(context, target, vertex_buffer, readback);
     return 0;
   }
@@ -1659,12 +1813,17 @@ int32_t moui_d3d12_context_info(uint64_t handle,
   if (context == NULL || out == NULL || out_bytes <= 0) {
     return 0;
   }
+  const char *text = context->info;
   int32_t length = context->info_length;
+  if (context->failure[0] != '\0') {
+    text = context->failure;
+    length = (int32_t) strlen(context->failure);
+  }
   if (length > out_bytes) {
     length = out_bytes;
   }
   if (length > 0) {
-    memcpy(out, context->info, (size_t) length);
+    memcpy(out, text, (size_t) length);
   }
   return length;
 }

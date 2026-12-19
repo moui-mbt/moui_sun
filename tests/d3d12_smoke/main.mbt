@@ -20,7 +20,12 @@ fn proof_error_label(error : @d3d12.SunD3D12ProofError) -> String {
     @d3d12.SunD3D12ProofNotReady(status) => status.label()
     @d3d12.SunD3D12ProofUnsupportedCommands => "unsupported visual command"
     @d3d12.SunD3D12ProofInvalidSize => "invalid proof size"
-    @d3d12.SunD3D12ProofDrawFailed => "offscreen D3D12 draw failed"
+    @d3d12.SunD3D12ProofDrawFailed(diagnostic) =>
+      if diagnostic.is_empty() {
+        "offscreen D3D12 draw failed"
+      } else {
+        "offscreen D3D12 draw failed: " + diagnostic
+      }
   }
 }
 
