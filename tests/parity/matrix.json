@@ -29,9 +29,9 @@
       "id": "ios",
       "label": "iOS",
       "target": "native",
-      "routeStatus": "partial",
+      "routeStatus": "supported",
       "route": "IosHostSurface presents the shared CPU scene through CALayer.contents; CoreText supplies the platform text bridge. scripts/ios/build.sh and the macOS CI job compile the adapter and run the simulator proof.",
-      "gap": "The iOS route is checked in, but this Linux host has not compiled or run it and the capability cells have not been mapped to per-capability iOS evidence. The shared smoke scene is route evidence, not a blanket capability claim.",
+      "gap": "CI run 50414116759 observed the iOS simulator build and proof pass, including matching 2412021406753178770 checksums and CoreText status 0. The route is therefore supported at the build/present level, but the shared smoke scene does not map the 17 capability cells, which remain unknown; physical-device L3 is not claimed.",
       "evidence": ["ci-ios", "ios-route-doc"]
     },
     {

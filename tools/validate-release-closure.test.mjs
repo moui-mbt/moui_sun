@@ -40,6 +40,12 @@ test("the checked-in host target matrix is honest and route-backed", () => {
   );
   for (const target of result.targets) {
     if (target.kind === "mobile") {
+      if (target.id === "ios") {
+        assert.equal(target.status, "supported");
+        assert.equal(typeof target.routeArtifact, "string");
+        assert.ok(target.routeArtifact.length > 0);
+        continue;
+      }
       assert.notEqual(target.status, "supported");
       if (target.status === "partial") {
         assert.equal(typeof target.routeArtifact, "string");

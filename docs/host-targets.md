@@ -8,7 +8,7 @@ that merely compiles.
 | Target | Kind | Status | Route artifact |
 |---|---|---|---|
 | macOS | desktop | supported | `moui_sun/softbuffer/native_renderer.c` |
-| iOS | mobile | partial | `scripts/ios/build.sh` |
+| iOS | mobile | supported | `scripts/ios/build.sh` |
 | Android | mobile | stub | none |
 | HarmonyOS | mobile | stub | none |
 | Windows | desktop | supported | `moui_sun/softbuffer/native_renderer.c` |
@@ -21,9 +21,9 @@ must be absent for a stub or planned target.
 
 ## GPU accelerator status
 
-The six host cells above remain `supported` because the CPU route is present
-and is the guaranteed fallback. GPU support is recorded separately so a
-compile-only or probe-only path never promotes a host cell:
+The supported host cells above remain `supported` because the CPU route is
+present and is the guaranteed fallback. GPU support is recorded separately so
+a compile-only or probe-only path never promotes a host cell:
 
 | Host | Internal accelerator | Current status | Evidence |
 |---|---|---|---|
@@ -71,10 +71,14 @@ provider. A mobile entry may become `supported` only together with a real
 build, presentation route, route artifact, and observed evidence; compiling a
 stub is not evidence of a shipping mobile renderer.
 
-iOS now has a checked-in UIKit/CALayer CPU adapter, CoreText bridge, and
-`scripts/ios/build.sh` simulator route. This host cannot compile or run it, so
-the matrix keeps iOS `partial` until the macOS CI job in
-`.github/workflows/ci.yml` observes a passing build and simulator proof. See
+iOS has a checked-in UIKit/CALayer CPU adapter, CoreText bridge, and
+`scripts/ios/build.sh` simulator route. On 2026-12-19, the macOS CI job in
+`.github/workflows/ci.yml` compiled it for
+`arm64-apple-ios15.0-simulator` with Xcode 26.6 and observed the simulator proof
+pass (`expected`, `presented`, and CALayer readback checksums all
+`2412021406753178770`; CoreText status `0`). The route-level target is therefore
+`supported`. This does not promote the per-capability parity cells: the shared
+smoke scene is not evidence for each of the 17 renderer capabilities. See
 [ios-route.md](ios-route.md) for the exact evidence boundary. The route is CPU
 presentation only; it does not imply an iOS Metal backend or physical-device
 L3.
