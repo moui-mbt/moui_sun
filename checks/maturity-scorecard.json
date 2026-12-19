@@ -39,15 +39,22 @@
     },
     "web": {
       "status": "partial",
-      "scope": "wasm-gc core and canvas2d bridge pass the Node fake-canvas smoke with a native-checksum match",
+      "scope": "wasm-gc core and Canvas2D bridge pass the Node fake-canvas smoke and Linux CI headless Chrome real DOM Canvas2D smoke with native-checksum match and byte-identical repeat runs",
       "evidence": [
         "checks/host-targets.json",
         "docs/wasm-route.md",
-        "tests/wasm_smoke/run.mjs"
+        "tests/wasm_smoke/run.mjs",
+        "tests/wasm_smoke/browser.html",
+        "tests/wasm_smoke/browser.mjs",
+        "scripts/run-wasm-browser-smoke.mjs",
+        "tools/validate-wasm-browser-report.mjs",
+        "tools/validate-wasm-browser-report.test.mjs",
+        ".github/workflows/ci.yml"
       ],
       "remaining": [
-        "Real browser DOM canvas presentation and WebGPU are not verified.",
-        "Mobile wasm hosts are not verified."
+        "WebGPU GPUQueue.writeBuffer is not implemented or observed.",
+        "Physical/real-device browser presentation (L3) is not observed; current evidence is headless Linux Chrome behavior only.",
+        "Mobile wasm hosts are not observed."
       ]
     },
     "gpu": {

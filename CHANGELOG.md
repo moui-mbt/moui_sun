@@ -27,8 +27,14 @@ released.
   malformed/absent fallback, diagnostics, and byte-stable pixels.
 - A nine-scene CPU benchmark, bounded smoke report, and source-backed
   competitive evidence matrix.
-- A wasm-gc CPU/browser route with a canvas2d host surface and a native-checksum
-  comparison smoke.
+- A wasm-gc CPU/browser route with a canvas2d host surface, a native-checksum
+  comparison Node smoke, and a checked-in real-browser DOM Canvas2D smoke
+  (`scripts/run-wasm-browser-smoke.mjs` plus `tests/wasm_smoke/browser.*`) driven
+  through system Chrome CDP using Node's built-in HTTP/WebSocket.
+- A strict `tools/validate-wasm-browser-report.mjs` validator and unit tests
+  that accept a complete passing report or explicit no-browser SKIP while
+  rejecting fabricated passes, mismatched checksums, missing fields, and WebGPU
+  or physical-device promotion.
 - An internal Vulkan visual backend for the proved offscreen rect,
   rounded-rect, and gradient subset, with one-shot CPU fallback.
 - An internal GLES visual backend for Linux and Android using only system
@@ -80,6 +86,19 @@ released.
   owner-managed reference tooling.
 - CI and local Vulkan output distinguish `SKIP:` from success; a missing
   loader or device never becomes a pass.
+- Linux CI run `50496837523` observed headless Google Chrome `158.0.8127.88`
+  pass the real DOM Canvas2D wasm smoke: expected, wasm-reported, presented,
+  and `getImageData` readback checksums all equal `2412021406753178770` over
+  96x64 pixels, with two byte-identical runs and 6144 pixels. The evidence
+  boundary is `real-browser-canvas2d-dom-not-webgpu`; WebGPU, physical/real-
+  device browsers, and mobile wasm hosts remain unobserved.
+- The wasm browser smoke uses a system/CI Chrome binary and Node built-ins only,
+  writes `artifacts/wasm-browser-smoke/report.json` and `summary.md`, emits an
+  explicit SKIP with a concrete reason when no browser binary exists, and is
+  validated and uploaded in the bounded Linux Sun lab CI step. Chrome shutdown
+  waits for the process tree and retries transient `ENOTEMPTY`/`EBUSY` profile
+  cleanup races so the runner exits promptly instead of leaving a child or
+  localhost server alive.
 - Linux CI runs the GLES package/smoke-source tests and exactly one
   `scripts/run-gles-smoke.mjs` proof step, uploading
   `artifacts/gles-smoke/`; missing EGL displays report explicit `SKIP:` and the

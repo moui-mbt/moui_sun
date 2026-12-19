@@ -113,18 +113,60 @@
     "assetAdapter": "moui_sun/host/web/asset.mbt",
     "runtime": "moui_sun_renderer/web/runtime.js",
     "smoke": "tests/wasm_smoke/run.mjs",
+    "browserSmoke": "scripts/run-wasm-browser-smoke.mjs",
+    "browserPage": "tests/wasm_smoke/browser.html",
+    "browserModule": "tests/wasm_smoke/browser.mjs",
+    "browserValidator": "tools/validate-wasm-browser-report.mjs",
+    "browserValidatorTests": "tools/validate-wasm-browser-report.test.mjs",
+    "browserRunnerTests": "scripts/run-wasm-browser-smoke.test.mjs",
+    "ci": ".github/workflows/ci.yml#linux",
     "verified": [
       "moon check --target wasm-gc",
       "moon test moui_sun/graphics moui_sun/text moui_sun/host --target wasm-gc",
       "moon check moui_sun_renderer/web --target wasm-gc",
       "moon test tests/wasm_smoke/scene --target wasm-gc",
-      "node tests/wasm_smoke/run.mjs"
+      "node tests/wasm_smoke/run.mjs",
+      "node scripts/run-wasm-browser-smoke.mjs",
+      "node tools/validate-wasm-browser-report.mjs artifacts/wasm-browser-smoke/report.json",
+      "node --test tools/validate-wasm-browser-report.test.mjs",
+      "node --test scripts/run-wasm-browser-smoke.test.mjs"
     ],
+    "observedEvidence": {
+      "run": "https://github.com/moui-mbt/moui_sun/actions/runs/50496837523",
+      "jobId": "155811295223",
+      "artifact": "moui-sun-wasm-browser-evidence",
+      "observedAt": "2026-12-19",
+      "browser": "google-chrome",
+      "browserPath": "/usr/bin/google-chrome",
+      "binaryVersion": "Google Chrome 158.0.8127.88",
+      "version": "Chrome/158.0.8127.88",
+      "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36",
+      "headlessFlag": "--headless=new",
+      "remoteDebugging": true,
+      "canvasRoute": "real DOM <canvas> CanvasRenderingContext2D putImageData -> getImageData",
+      "sceneSize": "96x64",
+      "pixelCount": 6144,
+      "rgbaByteCount": 24576,
+      "expectedChecksum": "2412021406753178770",
+      "wasmReportedChecksum": "2412021406753178770",
+      "presentedChecksum": "2412021406753178770",
+      "readbackChecksum": "2412021406753178770",
+      "repeatWasmReportedChecksum": "2412021406753178770",
+      "repeatPresentedChecksum": "2412021406753178770",
+      "repeatReadbackChecksum": "2412021406753178770",
+      "repeatRuns": 2,
+      "repeatStable": true,
+      "putImageDataCalls": 2,
+      "getImageDataCalls": 2,
+      "report": "artifacts/wasm-browser-smoke/report.json",
+      "summary": "artifacts/wasm-browser-smoke/summary.md",
+      "evidenceBoundary": "real-browser-canvas2d-dom-not-webgpu"
+    },
     "unknown": [
-      "real browser DOM CanvasRenderingContext2D.putImageData",
       "WebGPU GPUQueue.writeBuffer",
+      "real-device browser presentation (physical desktop/device L3)",
       "mobile wasm hosts"
     ],
-    "evidenceBoundary": "Node fake-canvas smoke with an identical native checksum; not physical-browser L3 and not a mobile route."
+    "evidenceBoundary": "Linux CI run 50496837523 observed headless Google Chrome 158.0.8127.88 presenting the shared wasm smoke through WebHostSurface -> WebCpuRenderer -> real DOM Canvas2D putImageData/getImageData. Expected, wasm-reported, presented, and DOM readback checksums all equal 2412021406753178770 over 96x64 (6144 pixels), with byte-identical two-run repeats. This proves only real-browser-canvas2d-dom-not-webgpu behavior evidence: WebGPU is not implemented, physical/real-device browser presentation is not observed, and mobile wasm hosts remain unknown."
   }
 }

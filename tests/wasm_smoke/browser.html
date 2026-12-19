@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>MoUI-Sun wasm-gc browser canvas smoke</title>
+    <style>
+      body {
+        color: #1f2937;
+        font-family: system-ui, sans-serif;
+        margin: 1.5rem;
+      }
+
+      #sun-wasm-smoke {
+        border: 1px solid #cbd5e1;
+        display: block;
+        width: 288px;
+        height: 192px;
+        image-rendering: pixelated;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>MoUI-Sun wasm-gc browser canvas smoke</h1>
+    <p>
+      Executes the shared Sun smoke scene twice through
+      <code>WebHostSurface</code> / <code>WebCpuRenderer</code> into a real DOM
+      Canvas2D surface, then reads the pixels back with <code>getImageData</code>.
+    </p>
+    <canvas id="sun-wasm-smoke" width="96" height="64"></canvas>
+    <p id="status" role="status">Running...</p>
+    <script type="module" src="./browser.mjs"></script>
+  </body>
+</html>

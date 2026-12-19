@@ -49,11 +49,13 @@ The six P0 target platforms are exactly:
 
 WASM/web is not a seventh platform column in this six-platform skeleton. A
 separate wasm-gc CPU route now exists (see [wasm-route.md](wasm-route.md));
-`tests/wasm_smoke/run.mjs` builds it, presents a real scene through the
-canvas2d host surface, and checks the output against the native reference
-checksum. Its evidence is recorded under `matrix.json` `wasmWebEvidence`, not
-as an extra platform or as a mobile cell. Do not promote mobile cells from this
-route.
+`tests/wasm_smoke/run.mjs` builds it and presents through the Node fake
+canvas2d host surface, while `scripts/run-wasm-browser-smoke.mjs` executes the
+same scene in headless Linux Chrome against a real DOM Canvas2D canvas with
+`putImageData` and `getImageData`. Both compare output against the native
+reference checksum. The evidence is recorded under `matrix.json`
+`wasmWebEvidence`, not as an extra platform or as a mobile cell. Do not promote
+mobile cells from this route.
 
 The current executable evidence routes are:
 
@@ -88,9 +90,11 @@ any Windows Vulkan or GLES cell, any Linux/macOS cell, or any mobile cell.
 Linux and macOS compile only the portable loader-missing shim, so D3D12 evidence
 is Windows-only and offscreen.
 
-The wasm-gc route is behavior evidence for the browser bridge in Node, not
-physical-browser or mobile L3 evidence. The six native platform cells above
-remain the only parity cells.
+The wasm-gc route is behavior evidence for the browser bridge in Node and
+headless Linux Chrome real DOM Canvas2D, with boundary
+`real-browser-canvas2d-dom-not-webgpu`; it is not physical-browser L3, WebGPU,
+or mobile evidence. The six native platform cells above remain the only parity
+cells.
 
 ## Accessibility core evidence
 
@@ -545,3 +549,10 @@ The Linux job runs both `tests/text_conformance` and `tests/text_v2` twice and
 requires each suite's `report.json` and `summary.md` to be byte-identical across
 the two runs; both artifact directories are uploaded with the Linux behavior
 evidence.
+The Linux job also runs the bounded `scripts/run-wasm-browser-smoke.mjs` step,
+validates `artifacts/wasm-browser-smoke/report.json` with
+`tools/validate-wasm-browser-report.mjs`, and uploads
+`moui-sun-wasm-browser-evidence`; a missing system Chrome/Chromium binary is an
+explicit SKIP, while a mismatch or fabricated/missing report field fails. CI
+run `50496837523` observed headless Google Chrome `158.0.8127.88` pass the real
+DOM Canvas2D route with checksum `2412021406753178770` and two stable runs.

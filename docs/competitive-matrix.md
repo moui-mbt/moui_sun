@@ -70,7 +70,7 @@ state the missing evidence rather than borrowing another platform's proof.
 | --- | --- | --- | --- | --- | --- |
 | Desktop targets | **verified** [mygo-desktop] | **verified** [nsgo-platforms] | **verified** [cpui-platforms] | **verified** [gpui-platforms] | **verified** [sun-desktop-route] |
 | Mobile targets | **verified** [mygo-mobile] | **verified** [nsgo-platforms] | **partial** [cpui-platforms] | **partial** [gpui-platforms] | **partial** [sun-mobile-gap] |
-| Web/WASM | **verified** [mygo-web] | **verified** [nsgo-platforms] | **partial** [cpui-browser] | **verified** [gpui-platforms] | **not-applicable** [sun-web-scope] |
+| Web/WASM | **verified** [mygo-web] | **verified** [nsgo-platforms] | **partial** [cpui-browser] | **verified** [gpui-platforms] | **partial** [sun-browser-smoke], [sun-web-scope] |
 | Custom renderer/GPU backend policy | **verified** [mygo-renderer] | **partial** [nsgo-gpu], [nsgo-native-layers] | **verified** [cpui-renderer], [cpui-design] | **verified** [gpui-platforms] | **verified** [sun-backend] |
 | Text shaping | **verified** [mygo-text] | **verified** [nsgo-text] | **verified** [cpui-text] | **verified** [gpui-text] | **partial** [sun-text-catalog], [sun-text-conformance], [sun-text-v2] |
 | Accessibility | **verified** [mygo-a11y] | **partial** [nsgo-a11y], [nsgo-a11y-yaml] | **verified** [cpui-a11y], [cpui-design] | **verified** [gpui-a11y], [gpui-a11y-example] | **partial** [sun-a11y-core], [sun-a11y-proof] |
@@ -105,8 +105,14 @@ state the missing evidence rather than borrowing another platform's proof.
   HarmonyOS has a source-only CPU/ArkUI adapter and host checks but no observed
   OHOS build or runtime proof, so it stays partial; Android is a stub, and all
   mobile per-capability cells remain unknown.
-  **Sun Web/WASM is not-applicable:** the provider declares
-  `supported_targets = "native"` and the parity contract excludes Web/WASM.
+  **Sun Web/WASM is partial:** the wasm-gc CPU route passes the Node fake-canvas
+  smoke and Linux CI headless Chrome real DOM Canvas2D smoke. Expected,
+  wasm-reported, presented, and DOM readback checksums all equal
+  `2412021406753178770` over 96x64 (6144 pixels), and two runs are
+  byte-identical. This proves only the
+  `real-browser-canvas2d-dom-not-webgpu` subset: WebGPU is not implemented,
+  physical/real-device browser presentation is not observed, mobile wasm hosts
+  remain unknown, and the six-target parity contract still excludes Web/WASM.
 - **Sun accessibility is partial:** the repository has a portable semantic
   tree, bounded builder, deterministic traversal and hit-testing, typed action
   dispatch, live-region announcements, an immutable structural diff, and a
@@ -139,7 +145,7 @@ and release boundary.
 | --- | --- | --- |
 | Desktop routes | `tests/parity/matrix.json` marks macOS, Windows, and Linux supported; checked-in CI covers native lab jobs | `verified` for route evidence |
 | Mobile routes | `tests/parity/matrix.json` marks the iOS CPU/CALayer route supported after the CI-observed simulator proof; HarmonyOS is a source-only partial CPU/ArkUI route, Android is a stub, and mobile capability cells remain unknown | `partial` |
-| Web/WASM | `moui_sun_renderer/moon.pkg` declares `supported_targets = "native"`; `docs/parity.md` excludes Web/WASM from the six targets | `not-applicable` |
+| Web/WASM | `tests/wasm_smoke/run.mjs` proves the Node fake-canvas path; `scripts/run-wasm-browser-smoke.mjs` and Linux CI run `50496837523` prove headless Google Chrome `158.0.8127.88` real DOM Canvas2D presentation/readback with checksum `2412021406753178770`; boundary `real-browser-canvas2d-dom-not-webgpu`; WebGPU/physical-browser/mobile hosts remain gaps and the six-target parity contract excludes Web/WASM | `partial` |
 | Renderer/backend policy | `moui_sun_renderer/backend/selector.mbt` and `selector_test.mbt`; `docs/compatibility.md` | `verified` |
 | Text shaping | `checks/capabilities.json` marks `TextShaping` partial; `tests/text_conformance` covers CJK, emoji clusters, combining marks, line breaks, and fallback, and `tests/text_v2` covers shared bidi plans, bracket mirroring, caret mapping, COLR/CPAL masks, and malformed fallback | `partial` |
 | Accessibility | `moui_sun/accessibility` provides the portable role/tree/action/announcement/diff core and mock host bridge; `tests/accessibility` and `tests/accessibility_proof` exercise it deterministically. No native bridge or screen-reader observation exists. | `partial` |
@@ -159,6 +165,10 @@ moon run tests/text_v2 --target native -- --out artifacts/text-v2
 moon test moui_sun/accessibility --target native
 moon test tests/accessibility --target native
 moon run tests/accessibility_proof --target native -- --out artifacts/accessibility
+node tests/wasm_smoke/run.mjs
+node scripts/run-wasm-browser-smoke.mjs
+node --test tools/validate-wasm-browser-report.test.mjs
+node tools/validate-wasm-browser-report.mjs artifacts/wasm-browser-smoke/report.json
 node --test tests/parity/matrix.test.mjs
 node --test tools/validate-release-closure.test.mjs
 ```
@@ -347,7 +357,8 @@ command, and a test or case name.
 
 - `sun-desktop-route` — `local` — `tests/parity/matrix.json`; `node --test tests/parity/matrix.test.mjs`; test `the checked-in matrix is valid and covers the catalog exactly`
 - `sun-mobile-gap` — `local` — `tests/parity/matrix.json`; `node --test tests/parity/matrix.test.mjs`; test `the six target platforms exclude WASM/web and keep mobile capability cells unknown`
-- `sun-web-scope` — `local` — `tests/parity/matrix.json`; `node --test tests/parity/matrix.test.mjs`; test `the six target platforms exclude WASM/web and keep mobile capability cells unknown`
+- `sun-web-scope` — `local` — `tests/parity/matrix.json`; `node --test tests/parity/matrix.test.mjs`; test `the six target platforms exclude WASM/web and keep mobile capability cells unknown`; records that separate wasm-gc partial evidence lives in `wasmWebEvidence` while mobile cells stay unknown
+- `sun-browser-smoke` — `local` — `scripts/run-wasm-browser-smoke.mjs`; `node scripts/run-wasm-browser-smoke.mjs`; CI step `Run wasm-gc real-browser Canvas2D smoke`; Linux CI run `50496837523` artifact `moui-sun-wasm-browser-evidence` observed headless Google Chrome `158.0.8127.88` pass with `putImageData`/`getImageData`, checksum `2412021406753178770`, and byte-identical repeats; boundary `real-browser-canvas2d-dom-not-webgpu`
 - `sun-backend` — `local` — `moui_sun_renderer/backend/selector_test.mbt`; `moon test moui_sun_renderer/backend --target native`; test `macOS with a compatible native surface selects Metal`
 - `sun-text-catalog` — `local` — `tools/capabilities/capabilities_test.mbt`; `moon test tools/capabilities --target native`; test `sun capability catalog is complete and uses the owned labels`
 - `sun-text-conformance` — `local` — `tests/text_conformance/cases.mbt`; `moon run tests/text_conformance --target native -- --out artifacts/text-conformance`; cases `cjk.clusters.mixed_scripts`, `bidi.visual.latin_hebrew`, `emoji.zwj.cluster`
@@ -376,6 +387,11 @@ command, and a test or case name.
   cluster, caret, fallback, wrapping, bidi-plan, bracket-mirroring, and COLR
   v0/CPAL paths, but full UBA embedding levels, full Unicode mirroring tables,
   full shaping, and COLR v1 remain unproved.
+- MoUI/Sun Web/WASM is `partial`: real-browser evidence covers only headless
+  Linux Chrome DOM Canvas2D `putImageData`/`getImageData` for the shared 96x64
+  smoke scene. WebGPU `GPUQueue.writeBuffer` is not implemented, physical/
+  real-device browser presentation is not observed, and mobile wasm hosts remain
+  unknown.
 - GPUI has both a semver crate release (`0.3.0`) and a later non-semver GitHub
   release tag; they are recorded separately and not merged into one release
   claim.

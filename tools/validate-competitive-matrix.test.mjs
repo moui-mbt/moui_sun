@@ -30,9 +30,9 @@ test("the checked-in matrix validates and reports the expected shape", () => {
   assert.ok(result.summary.evidence > 0);
   assert.deepEqual(result.summary.statuses, {
     verified: 33,
-    partial: 16,
+    partial: 17,
     unknown: 0,
-    "not-applicable": 1,
+    "not-applicable": 0,
   });
 });
 

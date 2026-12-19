@@ -515,10 +515,11 @@
           ]
         },
         "webWasm": {
-          "status": "not-applicable",
+          "status": "partial",
           "observedAt": "2026-12-19",
-          "note": "The Sun provider declares supported_targets = \"native\"; the checked-in parity matrix explicitly excludes WASM/web from its six targets.",
+          "note": "The wasm-gc CPU route passes the Node fake-canvas smoke and Linux CI headless Chrome real DOM Canvas2D smoke: expected, wasm-reported, presented, and DOM getImageData readback checksums all equal 2412021406753178770 over 96x64 (6144 pixels), with two byte-identical runs. Evidence is scoped to real-browser-canvas2d-dom-not-webgpu; WebGPU is not implemented, physical/real-device browser presentation is not observed, and mobile wasm hosts remain unknown.",
           "evidence": [
+            "sun-browser-smoke",
             "sun-web-scope"
           ]
         },
@@ -927,7 +928,15 @@
       "command": "node --test tests/parity/matrix.test.mjs",
       "test": "the six target platforms exclude WASM/web and keep mobile capability cells unknown",
       "observedAt": "2026-12-19",
-      "supports": "WASM/web is excluded from the Sun parity target contract; the provider declares native support only."
+      "supports": "WASM/web remains excluded from the six Sun parity target columns; separate wasm-gc partial evidence lives in wasmWebEvidence, the root provider remains native-only, and mobile capability cells remain unknown."
+    },
+    "sun-browser-smoke": {
+      "sourceKind": "local",
+      "path": "scripts/run-wasm-browser-smoke.mjs",
+      "command": "node scripts/run-wasm-browser-smoke.mjs",
+      "test": "Run wasm-gc real-browser Canvas2D smoke",
+      "observedAt": "2026-12-19",
+      "supports": "Linux CI run 50496837523 (job 155811295223) uploaded artifact moui-sun-wasm-browser-evidence with status passed: headless Google Chrome 158.0.8127.88 presented through a real DOM Canvas2D canvas using putImageData, read back with getImageData, matched native checksum 2412021406753178770, and produced byte-identical repeats. Evidence boundary is real-browser-canvas2d-dom-not-webgpu; WebGPU, physical/real-device browsers, and mobile wasm hosts remain unobserved."
     },
     "sun-backend": {
       "sourceKind": "local",

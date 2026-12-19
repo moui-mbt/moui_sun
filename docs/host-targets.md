@@ -164,10 +164,21 @@ separate wasm-gc CPU route is recorded under `wasmWeb` in
 [wasm-route.md](wasm-route.md).
 
 Its current status is `partial`: the shared core, browser asset adapter, and
-canvas2d `HostSurface` compile and pass the Node smoke, and the smoke output is
-pixel-identical to the native reference. Real browser DOM presentation and
-WebGPU are not verified. This is not a mobile route; iOS, Android, and
-HarmonyOS cells stay `unknown`.
+canvas2d `HostSurface` compile and pass the Node fake-canvas smoke, and Linux
+CI run `50496837523` observed headless Google Chrome `158.0.8127.88` present
+the same 96x64 scene through a real DOM `<canvas>` with `putImageData` and
+read it back with `getImageData`. Expected, wasm-reported, presented, and DOM
+readback checksums all equal `2412021406753178770`; two fresh runs produced
+byte-identical pixels. The browser runner writes
+`artifacts/wasm-browser-smoke/report.json` and `summary.md`, is validated by
+`tools/validate-wasm-browser-report.mjs`, and uploads
+`moui-sun-wasm-browser-evidence` with boundary
+`real-browser-canvas2d-dom-not-webgpu`.
+
+WebGPU is not implemented, and physical/real-device browser presentation is not
+observed; current browser evidence is headless Linux CI behavior only. This is
+not a mobile route, so iOS, Android, HarmonyOS, and all mobile wasm hosts stay
+`unknown`.
 
 ## Accessibility route
 

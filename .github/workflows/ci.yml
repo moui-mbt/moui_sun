@@ -61,6 +61,8 @@ jobs:
         shell: bash
         run: |
           node --test tools/validate-release-closure.test.mjs
+          node --test tools/validate-wasm-browser-report.test.mjs
+          node --test scripts/run-wasm-browser-smoke.test.mjs
           node tools/validate-release-closure.mjs
 
       - name: Check parity evidence skeleton
@@ -99,6 +101,21 @@ jobs:
       - name: Run wasm-gc canvas smoke
         shell: bash
         run: node tests/wasm_smoke/run.mjs
+
+      - name: Run wasm-gc real-browser Canvas2D smoke
+        shell: bash
+        timeout-minutes: 5
+        run: |
+          node scripts/run-wasm-browser-smoke.mjs
+          node tools/validate-wasm-browser-report.mjs artifacts/wasm-browser-smoke/report.json
+
+      - name: Upload wasm-gc real-browser evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: moui-sun-wasm-browser-evidence
+          path: MoUI-Sun/artifacts/wasm-browser-smoke/
+          if-no-files-found: warn
 
       - name: Test Sun core packages
         shell: bash

@@ -302,6 +302,16 @@ File-backed APIs now live in native-only subpackages
 embedded memory fonts therefore avoid `@fs` entirely. The route and its
 verified/partial/unknown cells are documented in [wasm-route.md](wasm-route.md).
 
+Linux CI run `50496837523` observed headless Google Chrome `158.0.8127.88`
+execute the shared wasm smoke through `WebHostSurface` / `WebCpuRenderer`,
+present into a real DOM Canvas2D surface with `putImageData`, and read back
+with `getImageData`. Expected, wasm-reported, presented, and DOM readback
+checksums all equal `2412021406753178770` over 96x64 pixels; two fresh runs are
+byte-identical. This proves only the
+`real-browser-canvas2d-dom-not-webgpu` behavior subset. WebGPU is not
+implemented, physical/real-device browser presentation is not observed, mobile
+wasm hosts remain unknown, and the web dimension stays `partial`.
+
 ## Dependency boundary
 
 The base dependency is the exact published `wzzc-dev/moui@0.11.2` Mooncakes
