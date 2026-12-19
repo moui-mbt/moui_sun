@@ -142,6 +142,7 @@ node --test tools/validate-release-closure.test.mjs
 node tools/validate-release-closure.mjs
 node --test tools/validate-release-readiness.test.mjs
 node tools/validate-release-readiness.mjs
+node --test tools/validate-wasm-browser-report.test.mjs
 moon fmt --check
 moon check --target native
 moon test moui_sun/graphics --target native
@@ -167,6 +168,9 @@ node scripts/run-gles-smoke.mjs
 moon test tests/d3d12_smoke --target native
 moon run tests/d3d12_smoke --target native
 node scripts/run-d3d12-smoke.mjs
+node tests/wasm_smoke/run.mjs
+node scripts/run-wasm-browser-smoke.mjs
+node tools/validate-wasm-browser-report.mjs artifacts/wasm-browser-smoke/report.json
 moon run tests/accessibility_proof --target native -- --out artifacts/accessibility
 ```
 
@@ -203,6 +207,18 @@ must say so, but it is not physical-desktop L3 evidence or native-window
 presentation. Linux and macOS compile the portable loader-missing shim and
 report an explicit `SKIP:`; malformed reports or checksum mismatches fail.
 
+The wasm browser wrapper writes `artifacts/wasm-browser-smoke/report.json`,
+`summary.md`, and `browser-smoke.log`, locates only a system
+Chrome/Chromium binary in `PATH`, and drives headless Chrome over CDP with
+Node's built-in HTTP/WebSocket. It executes the shared scene twice against a
+real DOM Canvas2D canvas with `putImageData` and `getImageData`, writes an
+explicit `SKIP` with a reason when no browser binary is available, fails on
+checksum or byte mismatches, and validates its report with
+`tools/validate-wasm-browser-report.mjs`. Linux CI run `50496837523` observed
+headless Google Chrome `158.0.8127.88` pass with all checksums at
+`2412021406753178770`; its boundary is
+`real-browser-canvas2d-dom-not-webgpu`.
+
 Windows CI run `50485046515` (job `155775242152` at commit `3e308bf`)
 observed a passing offscreen D3D12 WARP proof on `Microsoft Basic Render
 Driver` (vendor `0x1414`, device `0x008c`), feature level `11.0`, with 436
@@ -226,11 +242,13 @@ compile on their matching host. CI covers Linux, macOS, and Windows: Linux runs
 metadata, formatting, native checks, Sun tests, golden scenes, and the Sun
 control matrix plus the Vulkan package/proof, GLES package/smoke-source tests,
 and exactly one `scripts/run-gles-smoke.mjs` proof step whose report and log
-are uploaded; macOS runs Sun tests, golden scenes, the Metal smoke, and the
-host smokes; Windows runs Sun core, provider, Vulkan package, GLES portable
-shim, D3D12 package and smoke-source tests, and golden tests, including the
-cross-platform CPU-present regression, plus exactly one D3D12 proof step whose
-report and log are uploaded. Linux and macOS compile the D3D12 portable shim.
+are uploaded, plus the bounded wasm-gc real-browser Canvas2D step whose report,
+summary, and log are uploaded; macOS runs Sun tests, golden scenes, the Metal
+smoke, and the host smokes; Windows runs Sun core, provider, Vulkan package,
+GLES portable shim, D3D12 package and smoke-source tests, and golden tests,
+including the cross-platform CPU-present regression, plus exactly one D3D12
+proof step whose report and log are uploaded. Linux and macOS compile the
+D3D12 portable shim.
 The Android job runs host tests, compiles/links the GLES native object for both
 ABIs, validates the per-ABI GLES fields in `build.json`, and runs the
 host-simulated GLES smoke with the Android boundary. A host without a Vulkan
@@ -280,6 +298,9 @@ device claim. The D3D12 proof labels observed WARP offscreen evidence
 `offscreen-d3d12-proof-not-physical-desktop-L3`, and skipped runs
 `offscreen-d3d12-not-run-on-host`; none is physical-desktop L3 or swapchain/
 native-window presentation evidence.
+The wasm browser proof labels its observed subset
+`real-browser-canvas2d-dom-not-webgpu`; headless Linux Chrome behavior is not
+physical/real-device browser L3, WebGPU, or mobile wasm evidence.
 
 ## Release gates
 

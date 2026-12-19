@@ -95,10 +95,12 @@ frame_write_word(frame, byte_offset, word)
 present_frame(frame)
 ```
 
-`present_frame` uses `CanvasRenderingContext2D.putImageData` when a real
+`present_frame` uses a real DOM `CanvasRenderingContext2D.putImageData` when a
 document is available. In Node it records the frame on a deterministic fake
-canvas so the smoke can checksum and encode the pixels without a browser
-binary. Frame validation is shared across native and browser surfaces through
+canvas so `tests/wasm_smoke/run.mjs` can checksum and encode pixels without a
+browser binary. The real-browser harness additionally reads the DOM canvas
+back with `getImageData` and compares those bytes with the native reference.
+Frame validation is shared across native and browser surfaces through
 `@host.validate_rgba_frame`.
 
 WebGPU is not implemented. There is no `GPUQueue.writeBuffer` path, no
@@ -134,6 +136,36 @@ The checked-in native reference checksum is
 currently matches it exactly. `frame.png` is encoded with Node's `zlib`; it is
 generated evidence and is not committed.
 
+### Real-browser DOM Canvas2D harness
+
+`node scripts/run-wasm-browser-smoke.mjs` proves the same route in a real
+browser DOM canvas, not only the Node fake canvas. It builds the existing wasm
+smoke and native assets, serves the repository over localhost HTTP, locates a
+system Chrome/Chromium binary in `PATH` (`google-chrome`,
+`google-chrome-stable`, `chromium`, `chromium-browser`, or `chrome`), launches
+headless Chrome with remote debugging, and drives it over CDP with Node's
+built-in HTTP and WebSocket. No npm browser-automation package or production
+dependency is used.
+
+`tests/wasm_smoke/browser.html` and `browser.mjs` import the real
+`moui_sun_renderer/web/runtime.js`, register `smoke-font.ttf` and
+`smoke-image.rgba`, and execute the shared scene twice with fresh wasm
+instances. Each run presents through `putImageData` into the real DOM
+`<canvas>` and reads pixels back with `getImageData`; Node independently
+decodes and hashes the canonical RGBA bytes. The runner writes
+`artifacts/wasm-browser-smoke/report.json`, `summary.md`, and
+`browser-smoke.log`, validates the report with
+`tools/validate-wasm-browser-report.mjs`, and exits nonzero on mismatch or
+failure. Only when no system browser binary exists does it emit
+`status: "skipped"` with a concrete `skipReason` and exit 0.
+
+The Linux Sun lab job runs this as a bounded step and uploads
+`moui-sun-wasm-browser-evidence`. CI run `50496837523` (job `155811295223`)
+observed headless Google Chrome `158.0.8127.88` pass with expected,
+wasm-reported, presented, and DOM readback checksums all equal
+`2412021406753178770`, 6144 pixels, and byte-identical repeats. The observed
+evidence boundary is `real-browser-canvas2d-dom-not-webgpu`.
+
 Useful focused commands:
 
 ```sh
@@ -142,6 +174,9 @@ moon test moui_sun/graphics moui_sun/text moui_sun/host --target wasm-gc
 moon check moui_sun_renderer/web --target wasm-gc
 moon test tests/wasm_smoke/scene --target wasm-gc
 moon test tests/wasm_smoke_native_test --target native
+node scripts/run-wasm-browser-smoke.mjs
+node tools/validate-wasm-browser-report.mjs artifacts/wasm-browser-smoke/report.json
+node --test tools/validate-wasm-browser-report.test.mjs
 ```
 
 ## Honest status
@@ -149,15 +184,19 @@ moon test tests/wasm_smoke_native_test --target native
 | Cell | Status | Evidence / reason |
 |---|---|---|
 | wasm-gc core compile | verified | `moon check --target wasm-gc` passes |
-| graphics/text/host wasm-gc unit tests | verified | 802 tests pass on wasm-gc |
+| graphics/text/host wasm-gc unit tests | verified | 805 tests pass on wasm-gc |
 | shared scene/raster/font/image on wasm-gc | verified | `tests/wasm_smoke/scene` has 2 passing wasm-gc tests |
 | wasm `WebHostSurface` present path in Node fake canvas | verified | `node tests/wasm_smoke/run.mjs` passes with a presented 96x64 frame |
 | native-to-wasm pixel parity for the smoke scene | verified | checksums are identical: `2412021406753178770` |
-| real browser DOM `putImageData` | unknown | the same runtime code is present, but this lab has no browser DOM run in CI |
+| real browser DOM Canvas2D `putImageData` / `getImageData` (headless Linux Chrome) | verified for the shared smoke scene | Linux CI run `50496837523` observed Google Chrome `158.0.8127.88` present and read back 96x64 pixels with all checksums at `2412021406753178770` and byte-identical repeat runs |
 | WebGPU `GPUQueue.writeBuffer` | not implemented | no provider or evidence |
-| iOS / Android / HarmonyOS | unknown | mobile capability cells remain `unknown`; iOS has a separate CPU/CALayer route with observed simulator route evidence and HarmonyOS has a source-only CPU/ArkUI route, but there is no mobile wasm host; Android has no route |
+| real-device browser presentation | unknown | headless Linux CI Chrome is behavior evidence only; no physical-desktop/device browser L3 result is claimed |
+| iOS / Android / HarmonyOS mobile wasm hosts | unknown | mobile capability cells remain `unknown`; iOS has a separate CPU/CALayer route with observed simulator route evidence and HarmonyOS has a source-only CPU/ArkUI route, but there is no mobile wasm host; Android has no route |
 
 The Node smoke verifies the import contract, asset transfer, frame transfer,
-checksum, and PNG encoding. It does not claim a physical-browser L3 result or
-promote any mobile capability cell from the shared wasm smoke; iOS route
-evidence is separate.
+checksum, and PNG encoding. The browser smoke verifies the real DOM Canvas2D
+present/readback subset in headless Linux Chrome and uses the
+`real-browser-canvas2d-dom-not-webgpu` boundary. Neither route claims
+physical-browser L3, WebGPU, or mobile wasm hosts, and neither promotes any
+mobile capability cell from the shared wasm smoke; iOS route evidence is
+separate.

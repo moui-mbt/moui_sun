@@ -71,7 +71,7 @@
   ],
   "platformScope": {
     "sixTargets": ["macos", "ios", "windows", "android", "harmonyos", "linux"],
-    "wasmWebExcluded": "Wasm/web is not a seventh parity platform column. A separate wasm-gc CPU route exists under moui_sun_renderer/web and is exercised by tests/wasm_smoke/run.mjs; its partial evidence is recorded in wasmWebEvidence. The six native platform cells and all mobile unknown cells are unchanged.",
+    "wasmWebExcluded": "Wasm/web is not a seventh parity platform column. A separate wasm-gc CPU route exists under moui_sun_renderer/web and is exercised by tests/wasm_smoke/run.mjs (Node fake canvas) and scripts/run-wasm-browser-smoke.mjs (real DOM Canvas2D in headless Linux Chrome); its partial evidence is recorded in wasmWebEvidence. The six native platform cells and all mobile unknown cells are unchanged.",
     "statusMeaning": {
       "supported": "A passing automated test or a checked behavioral artifact covers the capability on that platform route.",
       "partial": "The capability is implemented and tested only for part of its contract, matching the provider catalog status.",
@@ -440,6 +440,11 @@
       "ref": "tests/wasm_smoke/run.mjs",
       "name": "wasm-gc canvas2d smoke presents a deterministic frame and matches the native checksum"
     },
+    "wasm-browser-smoke": {
+      "kind": "test",
+      "ref": "scripts/run-wasm-browser-smoke.mjs",
+      "name": "wasm-gc real-browser DOM Canvas2D smoke matches the native checksum with repeat stability"
+    },
     "wasm-route-doc": {
       "kind": "doc",
       "ref": "docs/wasm-route.md",
@@ -451,18 +456,57 @@
     "target": "wasm-gc",
     "verified": [
       "wasm-core-tests",
-      "wasm-canvas-smoke"
+      "wasm-canvas-smoke",
+      "wasm-browser-smoke"
     ],
     "documentation": "wasm-route-doc",
     "checksum": "2412021406753178770",
     "artifact": "artifacts/wasm-smoke/checksum.json",
     "image": "artifacts/wasm-smoke/frame.png",
+    "browserSmoke": {
+      "ci": {
+        "run": "https://github.com/moui-mbt/moui_sun/actions/runs/50496837523",
+        "jobId": "155811295223",
+        "artifact": "moui-sun-wasm-browser-evidence"
+      },
+      "report": "artifacts/wasm-browser-smoke/report.json",
+      "summary": "artifacts/wasm-browser-smoke/summary.md",
+      "observedAt": "2026-12-19",
+      "browser": "google-chrome",
+      "browserPath": "/usr/bin/google-chrome",
+      "binaryVersion": "Google Chrome 158.0.8127.88",
+      "version": "Chrome/158.0.8127.88",
+      "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36",
+      "headlessFlag": "--headless=new",
+      "remoteDebugging": true,
+      "canvasRoute": "real DOM <canvas> CanvasRenderingContext2D putImageData -> getImageData",
+      "sceneSize": {
+        "width": 96,
+        "height": 64
+      },
+      "pixelCount": 6144,
+      "rgbaByteCount": 24576,
+      "repeatRuns": 2,
+      "repeatStable": true,
+      "putImageDataCalls": 2,
+      "getImageDataCalls": 2,
+      "checksums": {
+        "expected": "2412021406753178770",
+        "wasmReported": "2412021406753178770",
+        "presented": "2412021406753178770",
+        "readback": "2412021406753178770",
+        "repeatWasmReported": "2412021406753178770",
+        "repeatPresented": "2412021406753178770",
+        "repeatReadback": "2412021406753178770"
+      },
+      "evidenceBoundary": "real-browser-canvas2d-dom-not-webgpu"
+    },
     "unknown": [
-      "real browser DOM putImageData",
       "WebGPU GPUQueue.writeBuffer",
+      "physical/real-device browser presentation",
       "mobile wasm hosts"
     ],
-    "boundary": "The smoke uses a Node fake canvas and a synchronous preloaded asset table; it is not physical-browser L3 and does not promote mobile cells."
+    "boundary": "The route remains partial and behavior-only. Node fake-canvas smoke plus Linux CI headless Chrome real DOM Canvas2D evidence proves only real-browser-canvas2d-dom-not-webgpu; WebGPU is not implemented, physical/real-device browser L3 is not observed, mobile wasm hosts remain unknown, and mobile capability cells are not promoted."
   },
   "vulkanEvidence": {
     "status": "partial",
