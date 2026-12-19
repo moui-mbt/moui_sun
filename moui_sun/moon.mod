@@ -4,6 +4,7 @@ version = "0.11.0"
 
 import {
   "moonbitlang/x@0.5.6",
+  "wzzc-dev/moui@0.11.2",
 }
 
 readme = "README.mbt.md"
