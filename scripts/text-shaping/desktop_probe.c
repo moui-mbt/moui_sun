@@ -28,10 +28,6 @@
 #define MOUI_SHAPING_BACKEND_CODE MOUI_SHAPING_BACKEND_HARFBUZZ
 #endif
 
-#ifndef MOUI_SHAPING_BACKEND_NAME
-#define MOUI_SHAPING_BACKEND_NAME "harfbuzz"
-#endif
-
 extern int32_t MOUI_SHAPING_PROBE_SYMBOL(uint8_t *out, int32_t out_bytes);
 extern int32_t MOUI_SHAPING_SHAPE_SYMBOL(const uint8_t *request_packet,
                                          int32_t request_len, uint8_t *out,
@@ -213,15 +209,28 @@ static ProbeObservation read_probe_observation(void) {
 
 static void write_probe_json(FILE *stream, const ProbeObservation *observation,
                              int32_t compact) {
+  const char *backend_name = "unknown";
+  if (observation->backend == MOUI_SHAPING_BACKEND_CODE) {
+    switch (observation->backend) {
+    case MOUI_SHAPING_BACKEND_HARFBUZZ:
+      backend_name = "harfbuzz";
+      break;
+    case MOUI_SHAPING_BACKEND_CORETEXT:
+      backend_name = "coretext";
+      break;
+    case MOUI_SHAPING_BACKEND_DIRECTWRITE:
+      backend_name = "directwrite";
+      break;
+    default:
+      break;
+    }
+  }
   fputs("{\"availability\":", stream);
   fprintf(stream, "%d", observation->availability);
   fputs(",\"backendCode\":", stream);
   fprintf(stream, "%d", observation->backend);
   fputs(",\"backend\":", stream);
-  fputs(observation->backend == MOUI_SHAPING_BACKEND_CODE
-            ? "\"" MOUI_SHAPING_BACKEND_NAME "\""
-            : "\"unknown\"",
-        stream);
+  json_escape(stream, backend_name, (int32_t)strlen(backend_name));
   fputs(",\"version\":", stream);
   json_escape(stream, observation->version,
               (int32_t)strlen(observation->version));
