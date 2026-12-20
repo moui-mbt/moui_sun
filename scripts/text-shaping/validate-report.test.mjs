@@ -11,9 +11,14 @@ import {
   EVIDENCE_BOUNDARY,
   REPORT_KIND,
   REPORT_SCHEMA_VERSION,
+  SCRIPTED_REPORT_KIND,
+  assertValidScriptedReport,
   assertValidReport,
   caseChecksum,
   reportChecksum,
+  scriptedCaseState,
+  scriptedReportState,
+  scriptedTotals,
 } from "./report_schema.mjs";
 
 function passedCase(id = "latin_ligature") {
@@ -129,6 +134,357 @@ test("accepts a passed report only with honest backend and font evidence", () =>
       expectedBackend: "harfbuzz",
     }),
   );
+});
+
+test("accepts CoreText and DirectWrite reports only with their system libraries", () => {
+  const coretext = makeReport({
+    platform: "macos",
+    backend: "coretext",
+    backendVersion: "CoreText macOS test",
+    platformVersion: "macOS 14 test",
+    toolchainVersion: "clang test",
+    compile: {
+      status: "passed",
+      compiled: true,
+      linked: true,
+      archive: "artifacts/libshaping.a",
+      systemLibraries: ["CoreText", "CoreFoundation", "AppKit"],
+      log: "artifacts/build.log",
+    },
+  });
+  assert.doesNotThrow(() =>
+    assertValidReport(coretext, {
+      verifyFiles: false,
+      expectedPlatform: "macos",
+      expectedBackend: "coretext",
+    }),
+  );
+  const directwrite = makeReport({
+    platform: "windows",
+    backend: "directwrite",
+    backendVersion: "DirectWrite 1.0 test",
+    platformVersion: "Windows 11 test",
+    toolchainVersion: "MSVC 19 test",
+    compile: {
+      status: "passed",
+      compiled: true,
+      linked: true,
+      archive: "artifacts/shaping.lib",
+      systemLibraries: ["DWrite", "OleAut32", "User32"],
+      log: "artifacts/build.log",
+    },
+  });
+  assert.doesNotThrow(() =>
+    assertValidReport(directwrite, {
+      verifyFiles: false,
+      expectedPlatform: "windows",
+      expectedBackend: "directwrite",
+    }),
+  );
+  const wrongLibs = makeReport({
+    platform: "macos",
+    backend: "coretext",
+    compile: {
+      status: "passed",
+      compiled: true,
+      linked: true,
+      archive: "artifacts/libshaping.a",
+      systemLibraries: ["CoreText"],
+      log: "",
+    },
+  });
+  expectInvalid(wrongLibs, /missing CoreFoundation/);
+  const wrongBackend = makeReport({
+    platform: "macos",
+    backend: "coretext",
+  });
+  expectInvalid(wrongBackend, /expected backend directwrite/, {
+    expectedBackend: "directwrite",
+  });
+});
+
+function scriptedCase(overrides = {}) {
+  const base = {
+    id: "latin_ligature",
+    category: "scripted-latin",
+    backend: "scripted-fixture",
+    direction: "ltr",
+    inputText: "fi",
+    expectedInvariant: "fi collapses into one cluster",
+    observed: "scripted fixture glyphs=1",
+    status: "pass",
+    errorKind: "",
+    fallbackReason: "",
+    glyphCount: 1,
+    advanceCount: 1,
+    totalAdvance: 12,
+    widthConsistent: true,
+    clusterMonotonic: true,
+    collapseObserved: true,
+    markOffsetObserved: false,
+    reorderObserved: false,
+    glyphs: [
+      {
+        glyphId: 5042,
+        clusterOffset: 0,
+        xAdvance: 12,
+        yAdvance: 0,
+        xOffset: 0,
+        yOffset: 0,
+        flags: ["ligature", "substitute"],
+      },
+    ],
+    checksum: "",
+  };
+  const record = { ...base, ...overrides };
+  record.checksum = crypto
+    .createHash("sha256")
+    .update(scriptedCaseState(record), "utf8")
+    .digest("hex");
+  return record;
+}
+
+function makeScriptedReport(overrides = {}) {
+  const report = {
+    schemaVersion: REPORT_SCHEMA_VERSION,
+    kind: SCRIPTED_REPORT_KIND,
+    suite: "tests/text_shaping",
+    mode: "scripted-contract-fixtures",
+    backend: "scripted-fixture",
+    deterministic: true,
+    runtimeObserved: false,
+    compileOnly: false,
+    evidenceBoundary:
+      "scripted-contract-fixtures; not platform runtime observation; glyph ids and metrics remain host-local; TextShaping and EmojiText remain partial",
+    capabilities: { TextShaping: "partial", EmojiText: "partial" },
+    promotions: [],
+    physicalDesktopL3: false,
+    crossPlatformGlyphIdentity: false,
+    colorEmojiObserved: false,
+    cases: [
+      scriptedCase(),
+      scriptedCase({
+        id: "arabic_mark",
+        category: "scripted-arabic",
+        direction: "rtl",
+        inputText: "سّ",
+        glyphCount: 2,
+        advanceCount: 1,
+        totalAdvance: 6,
+        collapseObserved: true,
+        markOffsetObserved: true,
+        glyphs: [
+          {
+            glyphId: 20,
+            clusterOffset: 0,
+            xAdvance: 6,
+            yAdvance: 0,
+            xOffset: 0,
+            yOffset: 0,
+            flags: [],
+          },
+          {
+            glyphId: 21,
+            clusterOffset: 0,
+            xAdvance: 0,
+            yAdvance: 0,
+            xOffset: -1,
+            yOffset: -4,
+            flags: ["mark"],
+          },
+        ],
+      }),
+      scriptedCase({
+        id: "mixed_ltr_rtl",
+        category: "scripted-bidi",
+        inputText: "ABאב",
+        glyphCount: 4,
+        advanceCount: 4,
+        totalAdvance: 24,
+        collapseObserved: false,
+        clusterMonotonic: false,
+        reorderObserved: true,
+        glyphs: [
+          {
+            glyphId: 100,
+            clusterOffset: 0,
+            xAdvance: 6,
+            yAdvance: 0,
+            xOffset: 0,
+            yOffset: 0,
+            flags: [],
+          },
+          {
+            glyphId: 101,
+            clusterOffset: 1,
+            xAdvance: 6,
+            yAdvance: 0,
+            xOffset: 0,
+            yOffset: 0,
+            flags: [],
+          },
+          {
+            glyphId: 103,
+            clusterOffset: 3,
+            xAdvance: 7,
+            yAdvance: 0,
+            xOffset: 0,
+            yOffset: 0,
+            flags: [],
+          },
+          {
+            glyphId: 102,
+            clusterOffset: 2,
+            xAdvance: 5,
+            yAdvance: 0,
+            xOffset: 0,
+            yOffset: 0,
+            flags: [],
+          },
+        ],
+      }),
+      scriptedCase({
+        id: "empty_text",
+        category: "contract-boundary",
+        backend: "simplified",
+        inputText: "",
+        glyphCount: 0,
+        advanceCount: 0,
+        totalAdvance: 0,
+        collapseObserved: false,
+        glyphs: [],
+      }),
+      scriptedCase({
+        id: "malformed_text",
+        category: "typed-error",
+        backend: "simplified",
+        inputText: "",
+        errorKind: "malformed-input",
+        glyphCount: 0,
+        advanceCount: 0,
+        totalAdvance: 0,
+        collapseObserved: false,
+        glyphs: [],
+      }),
+      scriptedCase({
+        id: "fallback_identity",
+        category: "fallback",
+        backend: "simplified",
+        inputText: "Hi",
+        fallbackReason: "SKIP: host shaping bridge unavailable",
+        glyphCount: 2,
+        advanceCount: 2,
+        totalAdvance: 12,
+        collapseObserved: false,
+        glyphs: [
+          {
+            glyphId: 0,
+            clusterOffset: 0,
+            xAdvance: 6,
+            yAdvance: 0,
+            xOffset: 0,
+            yOffset: 0,
+            flags: [],
+          },
+          {
+            glyphId: 1,
+            clusterOffset: 1,
+            xAdvance: 6,
+            yAdvance: 0,
+            xOffset: 0,
+            yOffset: 0,
+            flags: [],
+          },
+        ],
+      }),
+    ],
+    totals: {},
+    checksum: "",
+  };
+  for (const [key, value] of Object.entries(overrides)) {
+    report[key] = value;
+  }
+  report.totals = scriptedTotals(report);
+  report.checksum = crypto
+    .createHash("sha256")
+    .update(scriptedReportState(report), "utf8")
+    .digest("hex");
+  return report;
+}
+
+test("accepts an honest scripted report and rejects tampering or backend mislabeling", () => {
+  assert.doesNotThrow(() => assertValidScriptedReport(makeScriptedReport()));
+
+  const tamperedCase = makeScriptedReport();
+  tamperedCase.cases[0].glyphs[0].glyphId = 5043;
+  assert.throws(
+    () => assertValidScriptedReport(tamperedCase),
+    /scripted case checksum mismatch/,
+  );
+
+  const tamperedReport = makeScriptedReport();
+  tamperedReport.checksum = "0".repeat(64);
+  assert.throws(
+    () => assertValidScriptedReport(tamperedReport),
+    /scripted report checksum mismatch/,
+  );
+
+  const fabricatedRuntime = makeScriptedReport({ runtimeObserved: true });
+  assert.throws(
+    () => assertValidScriptedReport(fabricatedRuntime),
+    /must not claim runtime observation/,
+  );
+
+  const mislabeledCase = makeScriptedReport();
+  mislabeledCase.cases[2].backend = "harfbuzz";
+  mislabeledCase.cases[2].checksum = crypto
+    .createHash("sha256")
+    .update(scriptedCaseState(mislabeledCase.cases[2]), "utf8")
+    .digest("hex");
+  mislabeledCase.totals = scriptedTotals(mislabeledCase);
+  mislabeledCase.checksum = crypto
+    .createHash("sha256")
+    .update(scriptedReportState(mislabeledCase), "utf8")
+    .digest("hex");
+  assert.throws(
+    () => assertValidScriptedReport(mislabeledCase),
+    /scripted backend must be scripted-fixture or simplified/,
+  );
+
+  const promoted = makeScriptedReport({
+    capabilities: { TextShaping: "native", EmojiText: "partial" },
+  });
+  assert.throws(
+    () => assertValidScriptedReport(promoted),
+    /capabilities must remain TextShaping=partial/,
+  );
+});
+
+test("CLI verifier accepts and rejects a scripted report", () => {
+  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "moui-scripted-report-"));
+  const reportPath = path.join(tempDir, "report.json");
+  const report = makeScriptedReport();
+  fs.writeFileSync(reportPath, `${JSON.stringify(report)}\n`, "utf8");
+  const validator = path.resolve(
+    path.dirname(new URL(import.meta.url).pathname),
+    "validate-scripted-report.mjs",
+  );
+  const accepted = spawnSync(process.execPath, [validator, reportPath], {
+    encoding: "utf8",
+  });
+  assert.equal(accepted.status, 0, accepted.stderr);
+  assert.match(accepted.stdout, /valid scripted-contract report/);
+  assert.match(accepted.stdout, /runtimeObserved=false/);
+
+  const mutated = makeScriptedReport();
+  mutated.cases[3].totalAdvance = 1;
+  fs.writeFileSync(reportPath, `${JSON.stringify(mutated)}\n`, "utf8");
+  const rejected = spawnSync(process.execPath, [validator, reportPath], {
+    encoding: "utf8",
+  });
+  assert.equal(rejected.status, 1);
+  assert.match(rejected.stderr, /glyph advances do not sum to totalAdvance|scripted report checksum mismatch/);
+  fs.rmSync(tempDir, { recursive: true, force: true });
 });
 
 test("enforces backend and platform identity", () => {

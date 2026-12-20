@@ -4,9 +4,22 @@ import path from "node:path";
 
 export const REPORT_SCHEMA_VERSION = 1;
 export const REPORT_KIND = "moui-sun-text-shaping-proof";
+export const SCRIPTED_REPORT_KIND = "moui-sun-text-shaping-scripted";
 export const STATUSES = ["passed", "skipped", "compile-only", "incomplete"];
 export const PLATFORMS = ["linux", "macos", "windows"];
 export const BACKENDS = ["harfbuzz", "coretext", "directwrite"];
+export const SCRIPTED_BACKENDS = ["scripted-fixture", "simplified"];
+export const SCRIPTED_ERROR_KINDS = [
+  "unavailable-backend",
+  "invalid-font",
+  "missing-font",
+  "malformed-input",
+  "oversized-text",
+  "oversized-glyphs",
+  "oversized-features",
+  "backend-runtime",
+  "stale-revision",
+];
 export const EVIDENCE_BOUNDARY =
   "host-local-system-font-runtime-observation; not cross-platform identical glyph ids and not physical-desktop L3";
 
@@ -532,4 +545,358 @@ export function assertValidReport(report, options = {}) {
         `${label}: incomplete report needs an incomplete: reason`);
     }
   }
+}
+
+const FLAG_BITMASK = {
+  ligature: 1,
+  mark: 2,
+  contextual: 4,
+  substitute: 8,
+};
+
+function scriptedDoubleText(value) {
+  if (value === 0) {
+    return "0";
+  }
+  return String(value);
+}
+
+export function scriptedCaseState(caseRecord) {
+  let state = "";
+  state += `id=${caseRecord.id}`;
+  state += `;backend=${caseRecord.backend}`;
+  state += `;direction=${caseRecord.direction}`;
+  state += `;textLength=${caseRecord.inputText.length}`;
+  state += `;errorKind=${caseRecord.errorKind}`;
+  state += `;fallbackReason=${caseRecord.fallbackReason}`;
+  state += ";glyphs=[";
+  for (let index = 0; index < caseRecord.glyphs.length; index++) {
+    if (index > 0) {
+      state += ";";
+    }
+    const glyph = caseRecord.glyphs[index];
+    const mask = glyph.flags.reduce(
+      (value, flag) => value + (FLAG_BITMASK[flag] ?? 0),
+      0,
+    );
+    state += `${glyph.glyphId},${glyph.clusterOffset},`;
+    state += `${scriptedDoubleText(glyph.xAdvance)},`;
+    state += `${scriptedDoubleText(glyph.yAdvance)},`;
+    state += `${scriptedDoubleText(glyph.xOffset)},`;
+    state += `${scriptedDoubleText(glyph.yOffset)},${mask}`;
+  }
+  state += `];totalAdvance=${scriptedDoubleText(caseRecord.totalAdvance)}`;
+  return state;
+}
+
+export function scriptedReportState(report) {
+  return report.cases.map(scriptedCaseState).join("\n") + "\n";
+}
+
+export function scriptedTotals(report) {
+  let glyphs = 0;
+  let advances = 0;
+  let collapseCases = 0;
+  let markOffsetCases = 0;
+  let errorCases = 0;
+  let fallbackCases = 0;
+  let passed = 0;
+  let failed = 0;
+  for (const caseRecord of report.cases) {
+    if (caseRecord.status === "pass") {
+      passed += 1;
+    } else {
+      failed += 1;
+    }
+    glyphs += caseRecord.glyphCount;
+    advances += caseRecord.advanceCount;
+    if (caseRecord.collapseObserved) {
+      collapseCases += 1;
+    }
+    if (caseRecord.markOffsetObserved) {
+      markOffsetCases += 1;
+    }
+    if (caseRecord.errorKind !== "") {
+      errorCases += 1;
+    }
+    if (caseRecord.fallbackReason !== "") {
+      fallbackCases += 1;
+    }
+  }
+  return {
+    cases: report.cases.length,
+    passed,
+    failed,
+    glyphs,
+    advances,
+    collapseCases,
+    markOffsetCases,
+    errorCases,
+    fallbackCases,
+  };
+}
+
+function validateScriptedCase(caseRecord, label) {
+  require(caseRecord && typeof caseRecord === "object" && !Array.isArray(caseRecord),
+    `${label}: case must be an object`);
+  for (const key of [
+    "id",
+    "category",
+    "backend",
+    "direction",
+    "inputText",
+    "expectedInvariant",
+    "observed",
+    "status",
+    "errorKind",
+    "fallbackReason",
+  ]) {
+    require(typeof caseRecord[key] === "string", `${label}: ${key} must be a string`);
+  }
+  require(nonEmptyString(caseRecord.id), `${label}: case id is empty`);
+  require(nonEmptyString(caseRecord.category), `${label}: case category is empty`);
+  require(
+    SCRIPTED_BACKENDS.includes(caseRecord.backend),
+    `${label}: scripted backend must be scripted-fixture or simplified`,
+  );
+  require(
+    ["ltr", "rtl"].includes(caseRecord.direction),
+    `${label}: direction must be ltr or rtl`,
+  );
+  require(
+    ["pass", "fail"].includes(caseRecord.status),
+    `${label}: scripted status must be pass or fail`,
+  );
+  require(
+    caseRecord.errorKind === "" || SCRIPTED_ERROR_KINDS.includes(caseRecord.errorKind),
+    `${label}: unknown typed error kind ${caseRecord.errorKind}`,
+  );
+  require(
+    caseRecord.fallbackReason === "" || caseRecord.fallbackReason.startsWith("SKIP:"),
+    `${label}: fallbackReason must begin with SKIP:`,
+  );
+  for (const key of [
+    "glyphCount",
+    "advanceCount",
+    "totalAdvance",
+    "widthConsistent",
+    "clusterMonotonic",
+    "collapseObserved",
+    "markOffsetObserved",
+    "reorderObserved",
+  ]) {
+    require(key in caseRecord, `${label}: missing ${key}`);
+  }
+  require(
+    Array.isArray(caseRecord.glyphs) &&
+      caseRecord.glyphs.length === caseRecord.glyphCount,
+    `${label}: glyphCount must match glyphs.length`,
+  );
+  const uniqueClusters = new Set();
+  let computedAdvanceCount = 0;
+  let advanceSum = 0;
+  let computedMarkOffset = false;
+  let computedCollapse = false;
+  let computedMonotonic = true;
+  for (let index = 0; index < caseRecord.glyphs.length; index++) {
+    const glyph = caseRecord.glyphs[index];
+    const glyphLabel = `${label} glyph ${index}`;
+    require(glyph && typeof glyph === "object", `${glyphLabel}: missing`);
+    require(
+      Number.isInteger(glyph.glyphId) && glyph.glyphId >= 0,
+      `${glyphLabel}: glyphId invalid`,
+    );
+    require(
+      Number.isInteger(glyph.clusterOffset) &&
+        glyph.clusterOffset >= 0 &&
+        glyph.clusterOffset <= caseRecord.inputText.length,
+      `${glyphLabel}: clusterOffset outside source text`,
+    );
+    for (const key of ["xAdvance", "yAdvance", "xOffset", "yOffset"]) {
+      require(finiteNumber(glyph[key]), `${glyphLabel}: ${key} must be finite`);
+    }
+    require(
+      Array.isArray(glyph.flags) &&
+        new Set(glyph.flags).size === glyph.flags.length &&
+        glyph.flags.every(flag => ALLOWED_FLAGS.has(flag)),
+      `${glyphLabel}: flags invalid`,
+    );
+    uniqueClusters.add(glyph.clusterOffset);
+    if (glyph.xAdvance > 0) {
+      computedAdvanceCount += 1;
+    }
+    advanceSum += glyph.xAdvance;
+    if (
+      glyph.flags.includes("mark") &&
+      (glyph.xOffset !== 0 || glyph.yOffset !== 0)
+    ) {
+      computedMarkOffset = true;
+    }
+    if (index > 0) {
+      const previous = caseRecord.glyphs[index - 1].clusterOffset;
+      if (caseRecord.direction === "rtl") {
+        if (glyph.clusterOffset > previous) {
+          computedMonotonic = false;
+        }
+      } else if (glyph.clusterOffset < previous) {
+        computedMonotonic = false;
+      }
+    }
+  }
+  computedCollapse =
+    caseRecord.glyphCount > 0 &&
+    uniqueClusters.size < caseRecord.inputText.length;
+  const widthConsistent =
+    finiteNumber(caseRecord.totalAdvance) &&
+    caseRecord.totalAdvance >= 0 &&
+    Math.abs(caseRecord.totalAdvance - advanceSum) <= 0.01;
+  require(
+    computedAdvanceCount === caseRecord.advanceCount,
+    `${label}: advanceCount does not match positive glyph advances`,
+  );
+  require(
+    widthConsistent && caseRecord.widthConsistent === true,
+    `${label}: glyph advances do not sum to totalAdvance`,
+  );
+  require(
+    computedMonotonic === caseRecord.clusterMonotonic,
+    `${label}: clusterMonotonic does not match glyph cluster order`,
+  );
+  require(
+    computedCollapse === caseRecord.collapseObserved,
+    `${label}: collapseObserved does not match clusters`,
+  );
+  require(
+    computedMarkOffset === caseRecord.markOffsetObserved,
+    `${label}: markOffsetObserved does not match mark glyph offsets`,
+  );
+  require(
+    caseRecord.reorderObserved === !caseRecord.clusterMonotonic,
+    `${label}: reorderObserved must equal !clusterMonotonic`,
+  );
+  require(
+    /^[a-f0-9]{64}$/.test(caseRecord.checksum) &&
+      caseRecord.checksum === sha256(scriptedCaseState(caseRecord)),
+    `${label}: scripted case checksum mismatch`,
+  );
+  if (caseRecord.errorKind !== "") {
+    require(
+      caseRecord.glyphs.length === 0 && caseRecord.totalAdvance === 0,
+      `${label}: typed-error case must not fabricate glyphs or width`,
+    );
+  }
+  if (caseRecord.backend === "simplified" && caseRecord.fallbackReason !== "") {
+    require(
+      caseRecord.fallbackReason.startsWith("SKIP:"),
+      `${label}: fallback identity must carry explicit SKIP reason`,
+    );
+  }
+  if (
+    caseRecord.backend === "simplified" &&
+    caseRecord.category === "fallback"
+  ) {
+    require(
+      caseRecord.glyphCount > 0 && caseRecord.totalAdvance > 0,
+      `${label}: fallback simplified run must still produce glyphs and width`,
+    );
+    require(
+      caseRecord.status === "pass" && caseRecord.errorKind === "",
+      `${label}: fallback case must pass without error`,
+    );
+  }
+  for (const forbidden of BACKENDS) {
+    require(
+      caseRecord.backend !== forbidden,
+      `${label}: scripted case must not claim ${forbidden} runtime backend`,
+    );
+  }
+  if (caseRecord.id === "empty_text") {
+    require(
+      caseRecord.glyphCount === 0 && caseRecord.totalAdvance === 0,
+      `${label}: empty text must have zero glyphs and width`,
+    );
+  }
+  if (caseRecord.id === "latin_ligature") {
+    require(
+      caseRecord.collapseObserved === true,
+      `${label}: ligature case must observe cluster collapse`,
+    );
+  }
+  if (caseRecord.id === "arabic_mark" || caseRecord.id === "combining_marks") {
+    require(
+      caseRecord.markOffsetObserved === true,
+      `${label}: combining-mark case must observe nonzero mark offsets`,
+    );
+  }
+  if (caseRecord.id === "mixed_ltr_rtl") {
+    require(
+      caseRecord.clusterMonotonic === false && caseRecord.reorderObserved === true,
+      `${label}: mixed LTR/RTL must observe RTL cluster reorder`,
+    );
+  }
+}
+
+export function assertValidScriptedReport(report) {
+  const label = "scripted report";
+  require(
+    report && typeof report === "object" && !Array.isArray(report),
+    `${label}: must be a JSON object`,
+  );
+  require(report.schemaVersion === REPORT_SCHEMA_VERSION, `${label}: schemaVersion must be 1`);
+  require(report.kind === SCRIPTED_REPORT_KIND, `${label}: unexpected kind ${report.kind}`);
+  require(report.suite === "tests/text_shaping", `${label}: suite must be tests/text_shaping`);
+  require(
+    report.mode === "scripted-contract-fixtures",
+    `${label}: mode must be scripted-contract-fixtures`,
+  );
+  require(
+    report.backend === "scripted-fixture",
+    `${label}: report backend must be scripted-fixture`,
+  );
+  require(report.deterministic === true, `${label}: deterministic must be true`);
+  require(report.runtimeObserved === false, `${label}: scripted report must not claim runtime observation`);
+  require(report.compileOnly === false, `${label}: scripted report must not claim compile-only`);
+  require(
+    nonEmptyString(report.evidenceBoundary) &&
+      report.evidenceBoundary.includes("not platform runtime observation"),
+    `${label}: evidenceBoundary must state this is not platform runtime observation`,
+  );
+  require(
+    report.capabilities &&
+      report.capabilities.TextShaping === "partial" &&
+      report.capabilities.EmojiText === "partial",
+    `${label}: capabilities must remain TextShaping=partial and EmojiText=partial`,
+  );
+  require(
+    Array.isArray(report.promotions) && report.promotions.length === 0,
+    `${label}: promotions must be empty`,
+  );
+  require(report.physicalDesktopL3 === false, `${label}: must not claim physical-desktop L3`);
+  require(
+    report.crossPlatformGlyphIdentity === false,
+    `${label}: must not claim cross-platform glyph identity`,
+  );
+  require(report.colorEmojiObserved === false, `${label}: must not claim color-emoji observation`);
+  require(Array.isArray(report.cases), `${label}: cases must be an array`);
+  require(report.cases.length > 0, `${label}: cases must not be empty`);
+  const seenIds = new Set();
+  for (const caseRecord of report.cases) {
+    require(typeof caseRecord.id === "string", `${label}: case id must be a string`);
+    require(!seenIds.has(caseRecord.id), `${label}: duplicate case id ${caseRecord.id}`);
+    seenIds.add(caseRecord.id);
+    validateScriptedCase(caseRecord, `${label}.case ${caseRecord.id}`);
+  }
+  const totals = scriptedTotals(report);
+  require(report.totals && typeof report.totals === "object", `${label}: totals missing`);
+  for (const key of Object.keys(totals)) {
+    require(
+      report.totals[key] === totals[key],
+      `${label}: totals.${key} must equal ${totals[key]} (observed ${report.totals[key]})`,
+    );
+  }
+  require(
+    /^[a-f0-9]{64}$/.test(String(report.checksum)) &&
+      report.checksum === sha256(scriptedReportState(report)),
+    `${label}: scripted report checksum mismatch`,
+  );
 }
