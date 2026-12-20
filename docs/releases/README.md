@@ -4,10 +4,13 @@ This directory is the release index for the external MoUI-Sun lab. It defines
 the version policy and the owner-approved release path. It does not publish,
 tag, or create registry releases.
 
-**Current status:** `wzzc-dev/moui_sun` and
-`wzzc-dev/moui_sun_renderer` remain at `0.11.0`. The dependency is the exact
-Mooncakes release `wzzc-dev/moui@0.11.2`. `0.12.0` has not been released,
-tagged, or published.
+**Current status:** Owner approval for `0.12.0` was recorded on 2026-12-20.
+Both `wzzc-dev/moui_sun` and `wzzc-dev/moui_sun_renderer` now hold the
+unreleased `0.12.0` candidate, with the renderer pinning the exact core
+candidate `wzzc-dev/moui_sun@0.12.0`. The MoUI pin remains unchanged at the
+already-published registry release `wzzc-dev/moui@0.11.2`. The released baseline
+remains `0.11.0`; `0.12.0` remains unpublished, untagged, and not yet resolved
+from Mooncakes.
 
 ## Version policy
 
@@ -25,11 +28,12 @@ never publish different versions on the same line, and the renderer must pin
 the matching core line. Version bumps and publication are owner decisions; the
 repository alone does not authorize either.
 
-The next owner-approved minor is recommended as `0.12.0`. Since the `0.11.0`
-baseline, the lab merged new host routes, a new browser route, a new internal
-Vulkan backend, the exact `moui@0.11.2` dependency migration, and substantial
+The owner-approved minor is `0.12.0`, recorded on 2026-12-20, and the candidate
+version bump is applied to both public modules. Since the `0.11.0` baseline,
+the lab merged new host routes, a new browser route, a new internal Vulkan
+backend, the exact `moui@0.11.2` dependency migration, and substantial
 executable evidence. That is a feature/evidence boundary rather than a patch
-release. The recommendation is not a release claim.
+release. The candidate bump is not a release claim.
 
 ## MoUI-first dependency order
 
@@ -42,6 +46,11 @@ release. The recommendation is not a release claim.
 
 `wzzc-dev/moui` must be published before any Sun manifest pins it. Do not pin a
 private build, a sibling checkout, a commit, or an unpublished version.
+
+The owner-approved publication order remains `wzzc-dev/moui_sun` ->
+`wzzc-dev/moui_sun_renderer`. No new MoUI publication is needed before this
+Sun release because `wzzc-dev/moui@0.11.2` is already published and unchanged.
+Actual publication, tag, and release notes remain pending in that order.
 
 ## Release documents
 
@@ -74,4 +83,6 @@ A release candidate is not ready until the evidence in
 [0.12.0-checklist.md](0.12.0-checklist.md) is attached to the owner release
 record. A `SKIP:` is visible evidence of an unavailable check, never a pass.
 Missing or unsupported device evidence keeps the corresponding maturity status
-`partial` or `unknown`.
+`partial` or `unknown`. The `0.12.0` candidate remains unpublished, untagged,
+and not yet resolved from Mooncakes until the coordinator publishes and
+verifies registry resolution.

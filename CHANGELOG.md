@@ -7,11 +7,16 @@ release boundary are defined by `moui_sun/moon.mod`,
 
 ## Unreleased
 
-No Sun release, tag, or Mooncakes publication is made by this entry. The next
-owner-approved minor is recommended as `0.12.0`; see
+No Sun release, tag, or Mooncakes publication is made by this entry. Owner
+approval for the `0.12.0` candidate was recorded on 2026-12-20, and both
+`moui_sun` and `moui_sun_renderer` have moved to `0.12.0` from the released
+`0.11.0` baseline. The MoUI pin remains unchanged at the already-published
+registry release `wzzc-dev/moui@0.11.2`; `0.12.0` remains unpublished,
+untagged, and not yet resolved from Mooncakes. Actual publication, tag, and
+release notes remain pending in the owner-approved order
+`wzzc-dev/moui_sun` -> `wzzc-dev/moui_sun_renderer`. See
 [the release plan](docs/releases/README.md) and
-[the 0.12.0 checklist](docs/releases/0.12.0-checklist.md). `0.12.0` is not
-released.
+[the 0.12.0 checklist](docs/releases/0.12.0-checklist.md).
 
 ### Added
 
@@ -213,8 +218,9 @@ released.
   with unknown performance; summaries separate fact, unknown, and
   not-comparable results without superiority claims. The scorecard records
   desktop, mobile, web, GPU, text, accessibility, input/image, performance, and
-  release dimensions; release remains unreleased `0.11.0` with `0.12.0` as an
-  owner-approved recommendation only.
+  release dimensions; release remains unreleased with the `0.12.0` modules as
+  an unpublished candidate, the `0.11.0` released baseline retained, and
+  `publicationClaimed: false`.
 - This repository does not publish modules, create release tags, or add
   release automation. Publishing remains an owner decision.
 

@@ -1,6 +1,6 @@
 name = "wzzc-dev/moui_sun"
 
-version = "0.11.0"
+version = "0.12.0"
 
 import {
   "moonbitlang/x@0.5.6",

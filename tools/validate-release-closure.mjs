@@ -8,14 +8,19 @@ import { dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const CORE_MODULES = [
-  ["wzzc-dev/moui_sun", "0.11.0"],
-  ["wzzc-dev/moui_sun_renderer", "0.11.0"],
+  ["wzzc-dev/moui_sun", "0.12.0"],
+  ["wzzc-dev/moui_sun_renderer", "0.12.0"],
 ];
 
 export const MOUI_REGISTRY_VERSION = "0.11.2";
 
+export const FORBIDDEN_RELEASE_COMMAND_PATTERN =
+  /\b(?:moon\s+publish|mooncake|git\s+tag|gh\s+release)\b/;
+
 const MOUI_DEPENDENCY_PATTERN =
   /"(wzzc-dev\/(?:moui_skia_renderer|moui_skia|moui))@([^"]+)"/g;
+
+const SUN_CORE_IMPORT_PATTERN = /"(wzzc-dev\/moui_sun)(?:@([^"]+))?"/g;
 
 export const REQUIRED_WORK_MEMBERS = [
   "./moui_sun",
@@ -204,21 +209,34 @@ export function validateHostTargets(root = repoRoot) {
 }
 
 export function moduleManifest(root, directory) {
-  const path = join(root, directory, "moon.mod");
-  if (!existsSync(path)) return { error: `missing module manifest: ${path}` };
+  const normalizedDirectory = directory
+    .replace(/^\.\//, "")
+    .replace(/\/+$/, "");
+  const relativePath = `${normalizedDirectory}/moon.mod`;
+  const path = join(root, relativePath);
+  if (!existsSync(path)) {
+    return { error: `missing module manifest: ${relativePath}` };
+  }
   const text = readFileSync(path, "utf8");
   const name = text.match(/^name\s*=\s*"([^"]+)"/m)?.[1];
   const version = text.match(/^version\s*=\s*"([^"]+)"/m)?.[1];
   if (!name || !version) {
-    return { error: `${path} is missing a name or version` };
+    return { error: `${relativePath} is missing a name or version` };
   }
-  return { path, text, name, version };
+  return { path: relativePath, text, name, version };
 }
 
 export function findMouiRegistryPins(text) {
   return [...text.matchAll(MOUI_DEPENDENCY_PATTERN)].map(match => [
     match[1],
     match[2],
+  ]);
+}
+
+export function findSunCorePins(text) {
+  return [...text.matchAll(SUN_CORE_IMPORT_PATTERN)].map(match => [
+    match[1],
+    match[2] ?? null,
   ]);
 }
 
@@ -455,6 +473,10 @@ export function validateRepo(root = repoRoot) {
           fail("release catalog entry is missing a name or directory");
           continue;
         }
+        if (typeof entry.version !== "string" || entry.version.length === 0) {
+          fail(`release catalog entry ${entry.name} is missing a version`);
+          continue;
+        }
         if (names.has(entry.name)) {
           fail(`release catalog has duplicate module name: ${entry.name}`);
         }
@@ -465,6 +487,10 @@ export function validateRepo(root = repoRoot) {
         } else if (manifest.name !== entry.name) {
           fail(
             `release catalog name ${entry.name} does not match ${manifest.path} (${manifest.name})`,
+          );
+        } else if (manifest.version !== entry.version) {
+          fail(
+            `release catalog entry ${entry.name} version ${entry.version} does not match ${manifest.path} (${manifest.version})`,
           );
         }
       }
@@ -534,6 +560,11 @@ export function validateRepo(root = repoRoot) {
       fail(`release catalog is missing core module ${expectedName}`);
       continue;
     }
+    if (entry.version !== expectedVersion) {
+      fail(
+        `release catalog core module ${expectedName} version is ${entry.version}, expected ${expectedVersion}`,
+      );
+    }
     const manifest = moduleManifest(root, entry.directory);
     if (manifest.error) {
       fail(manifest.error);
@@ -549,6 +580,18 @@ export function validateRepo(root = repoRoot) {
     if (expectedName === "wzzc-dev/moui_sun_renderer") {
       if (!manifest.text.includes(baseImport)) {
         fail(`moui_sun_renderer must keep ${baseImport}`);
+      }
+      const expectedCoreVersion = CORE_MODULES.find(
+        ([name]) => name === "wzzc-dev/moui_sun",
+      )?.[1];
+      const corePins = findSunCorePins(manifest.text);
+      if (
+        corePins.length !== 1 ||
+        corePins[0][1] !== expectedCoreVersion
+      ) {
+        fail(
+          `moui_sun_renderer must pin exactly wzzc-dev/moui_sun@${expectedCoreVersion}`,
+        );
       }
       for (const stale of [
         `"wzzc-dev/moui@0.10.7"`,
@@ -627,11 +670,10 @@ export function validateRepo(root = repoRoot) {
   if (existsSync(workflows)) {
     for (const file of readdirSync(workflows).filter(name => name.endsWith(".yml") || name.endsWith(".yaml"))) {
       const text = readFileSync(join(workflows, file), "utf8");
-      if (/\bmoon\s+publish\b/.test(text)) {
-        fail(`${file} must not contain a moon publish step in Stage 2`);
-      }
-      if (/\bgit\s+tag\b/.test(text)) {
-        fail(`${file} must not create release tags in Stage 2`);
+      if (FORBIDDEN_RELEASE_COMMAND_PATTERN.test(text)) {
+        fail(
+          `${file} must not invoke moon publish, mooncake, git tag, or gh release in Stage 2`,
+        );
       }
     }
   }
