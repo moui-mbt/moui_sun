@@ -518,14 +518,31 @@ fn ios_capability_join_errors(errors : Array[String]) -> String {
 
 ///|
 fn ios_capability_coretext_fixture_verify() -> Int32 {
-  let fixture_family = "ios-capability-smoke"
+  let fixture_family = "SunSmoke"
+  let fixture_key = "SunSmoke"
   let bridge = @ios.IosCoreTextBridge::new()
   let source = @ios.IosFontSource::new()
-  source.insert_bundled(fixture_family, @scene.smoke_font_bytes())
+  source.insert_bundled(fixture_key, @scene.smoke_font_bytes())
   let mut status : Int32 = 0
-  match source.register_bundled_font(fixture_family, fixture_family) {
-    Ok(_) => ()
-    Err(_) => status = status | 1
+  let registered = match source.read_bytes(fixture_key) {
+    Ok(_) => true
+    Err(_) => false
+  }
+  if !registered {
+    status = status | 1
+  }
+  if status.land(1) == 0 {
+    let already_usable = match
+      bridge.font_face_metrics(fixture_family, 10.0, 400, @ios.Normal) {
+      Ok(metrics) => metrics.get_line_height() > 0.0
+      Err(_) => false
+    }
+    if !already_usable {
+      match source.register_bundled_font(fixture_family, fixture_key) {
+        Ok(_) => ()
+        Err(_) => status = status | 1
+      }
+    }
   }
   if status.land(1) == 0 {
     match bridge.font_face_metrics(fixture_family, 10.0, 400, @ios.Normal) {
