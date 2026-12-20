@@ -27,6 +27,7 @@ packages=(
   libegl1
   libegl-mesa0
   libgles2
+  mesa-vulkan-drivers
   zenity
   libfontconfig1-dev
   libfreetype-dev
@@ -38,6 +39,7 @@ packages=(
   fonts-dejavu-core
   fonts-noto-color-emoji
   libvulkan-dev
+  libxcb1-dev
   scrot
   ffmpeg
   xauth

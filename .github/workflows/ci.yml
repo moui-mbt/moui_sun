@@ -236,9 +236,17 @@ jobs:
         shell: bash
         run: moon test moui_sun_renderer/gpu_proof_contract --target native
 
+      - name: Test GPU native-window presentation contract
+        shell: bash
+        run: moon test moui_sun_renderer/gpu_presentation --target native
+
+      - name: Test GPU presentation report validator
+        shell: bash
+        run: node --test scripts/gpu-presentation-report.test.mjs
+
       - name: Test internal D3D12 portable shim and smoke source
         shell: bash
-        run: moon test moui_sun_renderer/d3d12 tests/d3d12_smoke --target native
+        run: moon test moui_sun_renderer/d3d12 tests/d3d12_smoke tests/d3d12_presentation --target native
 
       - name: Test internal GLES backend
         shell: bash
@@ -266,6 +274,16 @@ jobs:
       - name: Run Vulkan proof smoke
         shell: bash
         run: node scripts/run-vulkan-smoke.mjs
+
+      - name: Run Vulkan native-window presentation proof twice under Xvfb
+        shell: bash
+        timeout-minutes: 5
+        run: node scripts/run-gpu-presentation-linux.mjs --backend vulkan
+
+      - name: Run GLES native-window presentation proof twice under Xvfb
+        shell: bash
+        timeout-minutes: 5
+        run: node scripts/run-gpu-presentation-linux.mjs --backend gles
 
       - name: Test Sun golden scenes
         shell: bash
@@ -312,6 +330,7 @@ jobs:
             MoUI-Sun/artifacts/wasm-smoke/
             MoUI-Sun/artifacts/vulkan-smoke/
             MoUI-Sun/artifacts/gles-smoke/
+            MoUI-Sun/artifacts/gpu-presentation-linux/
           if-no-files-found: warn
 
       - name: Upload Linux accessibility host evidence
@@ -1093,12 +1112,14 @@ jobs:
             @{ Name = "sun-host-adapter"; Args = @("test", "moui_sun/host", "tests/host_adapter", "--target", "native") },
             @{ Name = "sun-provider"; Args = @("test", "moui_sun_renderer", "--target", "native") },
             @{ Name = "sun-gpu-proof-contract"; Args = @("test", "moui_sun_renderer/gpu_proof_contract", "--target", "native") },
+            @{ Name = "sun-gpu-presentation-contract"; Args = @("test", "moui_sun_renderer/gpu_presentation", "--target", "native") },
             @{ Name = "sun-metal-stub"; Args = @("test", "moui_sun_renderer/metal", "--target", "native") },
             @{ Name = "sun-vulkan-stub"; Args = @("test", "moui_sun_renderer/vulkan", "--target", "native") },
             @{ Name = "sun-vulkan-smoke"; Args = @("test", "tests/vulkan_smoke", "--target", "native") },
             @{ Name = "sun-gles-stub"; Args = @("test", "moui_sun_renderer/gles", "--target", "native") },
             @{ Name = "sun-d3d12"; Args = @("test", "moui_sun_renderer/d3d12", "--target", "native") },
             @{ Name = "sun-d3d12-smoke"; Args = @("test", "tests/d3d12_smoke", "--target", "native") },
+            @{ Name = "sun-d3d12-presentation"; Args = @("test", "tests/d3d12_presentation", "--target", "native") },
             @{ Name = "sun-golden"; Args = @("test", "tests/golden", "--target", "native") }
           )
           $results = @()
@@ -1134,6 +1155,11 @@ jobs:
         shell: pwsh
         run: node scripts/run-d3d12-smoke.mjs
 
+      - name: Run D3D12 hidden-HWND presentation proof twice
+        shell: bash
+        timeout-minutes: 5
+        run: node scripts/run-gpu-presentation-windows.mjs
+
       - name: Upload Windows behavior evidence
         if: ${{ always() }}
         uses: actions/upload-artifact@v6
@@ -1142,4 +1168,5 @@ jobs:
           path: |
             MoUI-Sun/artifacts/windows-smoke/
             MoUI-Sun/artifacts/d3d12-smoke/
+            MoUI-Sun/artifacts/gpu-presentation-windows/
           if-no-files-found: warn
