@@ -39,6 +39,8 @@ typedef uint64_t VkSemaphore;
 typedef uint64_t VkEvent;
 typedef uint64_t VkQueryPool;
 typedef uint64_t VkPipelineCache;
+typedef uint64_t VkSurfaceKHR;
+typedef uint64_t VkSwapchainKHR;
 
 typedef struct {
   uint32_t width;
@@ -55,6 +57,80 @@ typedef struct {
   uint32_t width;
   uint32_t height;
 } VkExtent2D;
+
+typedef struct {
+  uint32_t minImageCount;
+  uint32_t maxImageCount;
+  VkExtent2D currentExtent;
+  VkExtent2D minImageExtent;
+  VkExtent2D maxImageExtent;
+  uint32_t maxImageArrayLayers;
+  VkFlags supportedTransforms;
+  uint32_t currentTransform;
+  VkFlags supportedCompositeAlpha;
+  VkFlags supportedUsageFlags;
+} VkSurfaceCapabilitiesKHR;
+
+typedef struct {
+  uint32_t format;
+  uint32_t colorSpace;
+} VkSurfaceFormatKHR;
+
+typedef struct {
+  uint32_t sType;
+  const void *pNext;
+  VkFlags flags;
+  void *dpy;
+  uint64_t window;
+} VkXlibSurfaceCreateInfoKHR;
+
+typedef struct {
+  uint32_t sType;
+  const void *pNext;
+  VkFlags flags;
+  void *connection;
+  uint32_t window;
+} VkXcbSurfaceCreateInfoKHR;
+
+typedef struct {
+  uint32_t sType;
+  const void *pNext;
+  VkFlags flags;
+  uint64_t hinstance;
+  uint64_t hwnd;
+} VkWin32SurfaceCreateInfoKHR;
+
+typedef struct {
+  uint32_t sType;
+  const void *pNext;
+  VkFlags flags;
+  VkSurfaceKHR surface;
+  uint32_t minImageCount;
+  uint32_t imageFormat;
+  uint32_t imageColorSpace;
+  VkExtent2D imageExtent;
+  uint32_t imageArrayLayers;
+  uint32_t imageUsage;
+  uint32_t imageSharingMode;
+  uint32_t queueFamilyIndexCount;
+  const uint32_t *pQueueFamilyIndices;
+  uint32_t preTransform;
+  uint32_t compositeAlpha;
+  uint32_t presentMode;
+  VkBool32 clipped;
+  VkSwapchainKHR oldSwapchain;
+} VkSwapchainCreateInfoKHR;
+
+typedef struct {
+  uint32_t sType;
+  const void *pNext;
+  uint32_t waitSemaphoreCount;
+  const uint64_t *pWaitSemaphores;
+  uint32_t swapchainCount;
+  const uint64_t *pSwapchains;
+  const uint32_t *pImageIndices;
+  VkResult *pResults;
+} VkPresentInfoKHR;
 
 typedef struct {
   VkOffset2D offset;
@@ -612,8 +688,16 @@ typedef struct {
 #define VK_ERROR_DEVICE_LOST -4
 #define VK_ERROR_OUT_OF_HOST_MEMORY -1
 #define VK_ERROR_OUT_OF_DEVICE_MEMORY -2
+#define VK_ERROR_EXTENSION_NOT_PRESENT -7
 #define VK_ERROR_FEATURE_NOT_PRESENT -12
 #define VK_ERROR_UNKNOWN -13
+#define VK_ERROR_INCOMPATIBLE_DRIVER -9
+#define VK_NOT_READY 1
+#define VK_TIMEOUT 2
+#define VK_ERROR_SURFACE_LOST_KHR -1000000000
+#define VK_ERROR_NATIVE_WINDOW_IN_USE_KHR -1000000003
+#define VK_ERROR_OUT_OF_DATE_KHR -1000001004
+#define VK_SUBOPTIMAL_KHR 1000001003
 
 #define VK_STRUCTURE_TYPE_APPLICATION_INFO 0
 #define VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO 1
@@ -648,8 +732,17 @@ typedef struct {
 #define VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO 42
 #define VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO 43
 #define VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER 45
+#define VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR 1000001000
+#define VK_STRUCTURE_TYPE_PRESENT_INFO_KHR 1000001001
+#define VK_STRUCTURE_TYPE_XLIB_SURFACE_CREATE_INFO_KHR 1000004000
+#define VK_STRUCTURE_TYPE_XCB_SURFACE_CREATE_INFO_KHR 1000005000
+#define VK_STRUCTURE_TYPE_WIN32_SURFACE_CREATE_INFO_KHR 1000009000
 
+#define VK_FORMAT_UNDEFINED 0
 #define VK_FORMAT_R8G8B8A8_UNORM 37
+#define VK_FORMAT_R8G8B8A8_SRGB 43
+#define VK_FORMAT_B8G8R8A8_UNORM 44
+#define VK_FORMAT_B8G8R8A8_SRGB 50
 #define VK_FORMAT_R32_SFLOAT 100
 #define VK_FORMAT_R32G32_SFLOAT 103
 #define VK_FORMAT_R32G32B32A32_SFLOAT 109
@@ -665,9 +758,11 @@ typedef struct {
 #define VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL 7
 #define VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL 5
 #define VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL 6
+#define VK_IMAGE_LAYOUT_PRESENT_SRC_KHR 1000001002
 #define VK_IMAGE_ASPECT_COLOR_BIT 0x00000001u
 
 #define VK_ATTACHMENT_LOAD_OP_CLEAR 1
+#define VK_ATTACHMENT_LOAD_OP_DONT_CARE 2
 #define VK_ATTACHMENT_STORE_OP_STORE 0
 #define VK_ATTACHMENT_STORE_OP_DONT_CARE 1
 #define VK_IMAGE_VIEW_TYPE_2D 1
@@ -716,10 +811,30 @@ typedef struct {
 
 #define VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT 0x00000100u
 #define VK_ACCESS_SHADER_READ_BIT 0x00000020u
+#define VK_ACCESS_MEMORY_READ_BIT 0x00000080u
 #define VK_ACCESS_TRANSFER_READ_BIT 0x00000800u
 #define VK_ACCESS_TRANSFER_WRITE_BIT 0x00001000u
+#define VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT 0x00000001u
+#define VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT 0x00000002u
 #define VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT 0x00000400u
 #define VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT 0x00000080u
 #define VK_PIPELINE_STAGE_TRANSFER_BIT 0x00001000u
+
+#define VK_COLOR_SPACE_SRGB_NONLINEAR_KHR 0
+#define VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR 0x00000001u
+#define VK_COMPOSITE_ALPHA_PRE_MULTIPLIED_BIT_KHR 0x00000002u
+#define VK_COMPOSITE_ALPHA_POST_MULTIPLIED_BIT_KHR 0x00000004u
+#define VK_COMPOSITE_ALPHA_INHERIT_BIT_KHR 0x00000008u
+#define VK_PRESENT_MODE_IMMEDIATE_KHR 0
+#define VK_PRESENT_MODE_MAILBOX_KHR 1
+#define VK_PRESENT_MODE_FIFO_KHR 2
+#define VK_PRESENT_MODE_FIFO_RELAXED_KHR 3
+#define VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR 0x00000001u
+
+#define VK_KHR_SURFACE_EXTENSION_NAME "VK_KHR_surface"
+#define VK_KHR_XLIB_SURFACE_EXTENSION_NAME "VK_KHR_xlib_surface"
+#define VK_KHR_XCB_SURFACE_EXTENSION_NAME "VK_KHR_xcb_surface"
+#define VK_KHR_WIN32_SURFACE_EXTENSION_NAME "VK_KHR_win32_surface"
+#define VK_KHR_SWAPCHAIN_EXTENSION_NAME "VK_KHR_swapchain"
 
 #endif

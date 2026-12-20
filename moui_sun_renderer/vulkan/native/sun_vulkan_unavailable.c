@@ -7,6 +7,37 @@
 #include "moonbit.h"
 
 #include <stdint.h>
+#include <string.h>
+
+#define SUN_VK_PRES_LOADER_MISSING 10
+#define SUN_VK_PRES_SURFACE_UNAVAILABLE 12
+#define SUN_VK_PRES_INVALID_TARGET 19
+
+static void sun_vk_shim_write_status(moonbit_bytes_t out_status,
+                                     int32_t status) {
+  if (out_status == NULL) {
+    return;
+  }
+  int32_t value = status;
+  memcpy(out_status, &value, sizeof(value));
+}
+
+static void sun_vk_shim_write_result(moonbit_bytes_t out_status,
+                                     moonbit_bytes_t out_diag,
+                                     int32_t out_diag_bytes,
+                                     int32_t status,
+                                     const char *diag) {
+  sun_vk_shim_write_status(out_status, status);
+  if (out_diag == NULL || out_diag_bytes <= 0) {
+    return;
+  }
+  size_t length = strlen(diag);
+  if ((int32_t) length >= out_diag_bytes) {
+    length = (size_t) out_diag_bytes - 1;
+  }
+  memcpy(out_diag, diag, length);
+  out_diag[length] = '\0';
+}
 
 MOONBIT_FFI_EXPORT
 int32_t moui_vulkan_probe(moonbit_bytes_t out, int32_t out_bytes) {
@@ -76,5 +107,241 @@ int32_t moui_vulkan_draw_proof(uint64_t handle,
 
 MOONBIT_FFI_EXPORT
 void moui_vulkan_context_release(uint64_t handle) { (void) handle; }
+
+MOONBIT_FFI_EXPORT
+uint64_t moui_vulkan_x11_window_create(int32_t width,
+                                       int32_t height,
+                                       moonbit_bytes_t out_status,
+                                       moonbit_bytes_t out_diag,
+                                       int32_t out_diag_bytes) {
+  (void) width;
+  (void) height;
+  sun_vk_shim_write_result(out_status, out_diag, out_diag_bytes,
+                           SUN_VK_PRES_SURFACE_UNAVAILABLE,
+                           "Vulkan X11 native window is unavailable on this host");
+  return 0;
+}
+
+MOONBIT_FFI_EXPORT
+uint64_t moui_vulkan_x11_window_display(uint64_t handle) {
+  (void) handle;
+  return 0;
+}
+
+MOONBIT_FFI_EXPORT
+uint64_t moui_vulkan_x11_window_id(uint64_t handle) {
+  (void) handle;
+  return 0;
+}
+
+MOONBIT_FFI_EXPORT
+int32_t moui_vulkan_x11_window_resize(uint64_t handle,
+                                      int32_t width,
+                                      int32_t height,
+                                      moonbit_bytes_t out_status,
+                                      moonbit_bytes_t out_diag,
+                                      int32_t out_diag_bytes) {
+  (void) handle;
+  (void) width;
+  (void) height;
+  sun_vk_shim_write_result(out_status, out_diag, out_diag_bytes,
+                           SUN_VK_PRES_SURFACE_UNAVAILABLE,
+                           "Vulkan X11 native window is unavailable on this host");
+  return 0;
+}
+
+MOONBIT_FFI_EXPORT
+void moui_vulkan_x11_window_dispose(uint64_t handle) { (void) handle; }
+
+MOONBIT_FFI_EXPORT
+uint64_t moui_vulkan_xcb_window_create(int32_t width,
+                                       int32_t height,
+                                       moonbit_bytes_t out_status,
+                                       moonbit_bytes_t out_diag,
+                                       int32_t out_diag_bytes) {
+  (void) width;
+  (void) height;
+  sun_vk_shim_write_result(out_status, out_diag, out_diag_bytes,
+                           SUN_VK_PRES_SURFACE_UNAVAILABLE,
+                           "Vulkan XCB native window is unavailable on this host");
+  return 0;
+}
+
+MOONBIT_FFI_EXPORT
+uint64_t moui_vulkan_xcb_window_display(uint64_t handle) {
+  (void) handle;
+  return 0;
+}
+
+MOONBIT_FFI_EXPORT
+uint64_t moui_vulkan_xcb_window_id(uint64_t handle) {
+  (void) handle;
+  return 0;
+}
+
+MOONBIT_FFI_EXPORT
+int32_t moui_vulkan_xcb_window_resize(uint64_t handle,
+                                      int32_t width,
+                                      int32_t height,
+                                      moonbit_bytes_t out_status,
+                                      moonbit_bytes_t out_diag,
+                                      int32_t out_diag_bytes) {
+  (void) handle;
+  (void) width;
+  (void) height;
+  sun_vk_shim_write_result(out_status, out_diag, out_diag_bytes,
+                           SUN_VK_PRES_SURFACE_UNAVAILABLE,
+                           "Vulkan XCB native window is unavailable on this host");
+  return 0;
+}
+
+MOONBIT_FFI_EXPORT
+void moui_vulkan_xcb_window_dispose(uint64_t handle) { (void) handle; }
+
+MOONBIT_FFI_EXPORT
+uint64_t moui_vulkan_presentation_create(uint64_t display_handle,
+                                         uint64_t window_handle,
+                                         int32_t width,
+                                         int32_t height,
+                                         moonbit_bytes_t out_status,
+                                         moonbit_bytes_t out_diag,
+                                         int32_t out_diag_bytes) {
+  (void) display_handle;
+  (void) window_handle;
+  (void) width;
+  (void) height;
+  sun_vk_shim_write_result(out_status, out_diag, out_diag_bytes,
+                           SUN_VK_PRES_LOADER_MISSING,
+                           "Vulkan native-window presentation is unavailable on this host");
+  return 0;
+}
+
+MOONBIT_FFI_EXPORT
+uint64_t moui_vulkan_xcb_presentation_create(uint64_t connection_handle,
+                                             uint64_t window_handle,
+                                             int32_t width,
+                                             int32_t height,
+                                             moonbit_bytes_t out_status,
+                                             moonbit_bytes_t out_diag,
+                                             int32_t out_diag_bytes) {
+  (void) connection_handle;
+  (void) window_handle;
+  (void) width;
+  (void) height;
+  sun_vk_shim_write_result(out_status, out_diag, out_diag_bytes,
+                           SUN_VK_PRES_SURFACE_UNAVAILABLE,
+                           "Vulkan XCB native-window presentation is unavailable on this host");
+  return 0;
+}
+
+MOONBIT_FFI_EXPORT
+int32_t moui_vulkan_presentation_info(uint64_t handle,
+                                      moonbit_bytes_t out,
+                                      int32_t out_bytes) {
+  (void) handle;
+  (void) out;
+  (void) out_bytes;
+  return 0;
+}
+
+MOONBIT_FFI_EXPORT
+int32_t moui_vulkan_presentation_acquire(uint64_t handle,
+                                         moonbit_bytes_t out_status,
+                                         moonbit_bytes_t out_diag,
+                                         int32_t out_diag_bytes) {
+  (void) handle;
+  if (out_status != NULL) {
+    int32_t values[3] = {SUN_VK_PRES_INVALID_TARGET, 0, 0};
+    memcpy(out_status, values, sizeof(values));
+  }
+  sun_vk_shim_write_result(NULL, out_diag, out_diag_bytes, 0,
+                           "Vulkan native-window presentation is unavailable on this host");
+  return -1;
+}
+
+MOONBIT_FFI_EXPORT
+int32_t moui_vulkan_presentation_render(
+  uint64_t handle,
+  int32_t width,
+  int32_t height,
+  double red,
+  double green,
+  double blue,
+  double alpha,
+  moonbit_bytes_t vertices,
+  int32_t vertex_bytes,
+  moonbit_bytes_t items,
+  int32_t item_bytes,
+  moonbit_bytes_t shapes,
+  int32_t shape_bytes,
+  moonbit_bytes_t out_status,
+  moonbit_bytes_t out_diag,
+  int32_t out_diag_bytes) {
+  (void) handle;
+  (void) width;
+  (void) height;
+  (void) red;
+  (void) green;
+  (void) blue;
+  (void) alpha;
+  (void) vertices;
+  (void) vertex_bytes;
+  (void) items;
+  (void) item_bytes;
+  (void) shapes;
+  (void) shape_bytes;
+  sun_vk_shim_write_result(out_status, out_diag, out_diag_bytes,
+                           SUN_VK_PRES_INVALID_TARGET,
+                           "Vulkan native-window presentation is unavailable on this host");
+  return 0;
+}
+
+MOONBIT_FFI_EXPORT
+int32_t moui_vulkan_presentation_readback(
+  uint64_t handle,
+  moonbit_bytes_t output,
+  int32_t output_bytes,
+  moonbit_bytes_t out_status,
+  moonbit_bytes_t out_diag,
+  int32_t out_diag_bytes) {
+  (void) handle;
+  (void) output;
+  (void) output_bytes;
+  sun_vk_shim_write_result(out_status, out_diag, out_diag_bytes,
+                           SUN_VK_PRES_INVALID_TARGET,
+                           "Vulkan native-window presentation is unavailable on this host");
+  return -1;
+}
+
+MOONBIT_FFI_EXPORT
+int32_t moui_vulkan_presentation_present(uint64_t handle,
+                                         moonbit_bytes_t out_status,
+                                         moonbit_bytes_t out_diag,
+                                         int32_t out_diag_bytes) {
+  (void) handle;
+  sun_vk_shim_write_result(out_status, out_diag, out_diag_bytes,
+                           SUN_VK_PRES_INVALID_TARGET,
+                           "Vulkan native-window presentation is unavailable on this host");
+  return 0;
+}
+
+MOONBIT_FFI_EXPORT
+int32_t moui_vulkan_presentation_resize(uint64_t handle,
+                                        int32_t width,
+                                        int32_t height,
+                                        moonbit_bytes_t out_status,
+                                        moonbit_bytes_t out_diag,
+                                        int32_t out_diag_bytes) {
+  (void) handle;
+  (void) width;
+  (void) height;
+  sun_vk_shim_write_result(out_status, out_diag, out_diag_bytes,
+                           SUN_VK_PRES_INVALID_TARGET,
+                           "Vulkan native-window presentation is unavailable on this host");
+  return 0;
+}
+
+MOONBIT_FFI_EXPORT
+void moui_vulkan_presentation_dispose(uint64_t handle) { (void) handle; }
 
 #endif

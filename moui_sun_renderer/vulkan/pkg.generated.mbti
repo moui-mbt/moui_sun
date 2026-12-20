@@ -6,6 +6,7 @@ import {
   "wzzc-dev/moui/core",
   "wzzc-dev/moui/render",
   "wzzc-dev/moui_sun_renderer/backend",
+  "wzzc-dev/moui_sun_renderer/gpu_presentation",
 }
 
 // Values
@@ -18,6 +19,8 @@ pub fn vulkan_context_info(UInt64) -> String
 pub fn vulkan_fnv1a64(Bytes) -> UInt64
 
 pub fn vulkan_frame_supported(@core.DrawFrame) -> Bool
+
+pub fn vulkan_presentation_error(Int32, String) -> @gpu_presentation.GpuPresentationError
 
 pub fn vulkan_probe() -> SunVulkanProbe
 
@@ -48,6 +51,47 @@ pub(all) struct SunVulkanDeviceReport {
 pub fn SunVulkanDeviceReport::parse(String) -> Self?
 
 #derive(Eq, @debug.Debug)
+pub(all) struct SunVulkanPresentationMetadata {
+  adapter_name : String
+  adapter_kind : String
+  driver_name : String
+  driver_version : String
+  api_version : String
+  swapchain_format : String
+  window_backend : String
+  width : Int32
+  height : Int32
+  frames_presented : Int32
+  resize_count : Int32
+}
+pub fn SunVulkanPresentationMetadata::parse(String) -> Self?
+
+#derive(Eq, @debug.Debug)
+pub(all) enum SunVulkanPresentationStatus {
+  PresentationReady
+  PresentationLoaderMissing
+  PresentationIcdMissing
+  PresentationSurfaceUnavailable
+  PresentationSwapchainUnsupported
+  PresentationPresentFailed
+  PresentationAcquireTimeout
+  PresentationResizeNeeded
+  PresentationInitFailed
+  PresentationReadbackFailed
+  PresentationInvalidTarget
+}
+pub fn SunVulkanPresentationStatus::label(Self) -> String
+
+pub struct SunVulkanPresenter {
+  // private fields
+}
+pub fn SunVulkanPresenter::create_swapchain_xcb(Self, @gpu_presentation.GpuPresentationTarget) -> Result[Unit, @gpu_presentation.GpuPresentationError]
+pub fn SunVulkanPresenter::frames_presented(Self) -> Int32
+pub fn SunVulkanPresenter::new() -> Self
+pub fn SunVulkanPresenter::presentation_metadata(Self) -> SunVulkanPresentationMetadata?
+pub impl @gpu_presentation.GpuPresenter for SunVulkanPresenter
+
+#derive(Eq, @debug.Debug)
 pub(all) struct SunVulkanProbe {
   status : SunVulkanStatus
   info : String
@@ -71,6 +115,24 @@ pub(all) enum SunVulkanStatus {
   SunVulkanInitFailed
 }
 pub fn SunVulkanStatus::label(Self) -> String
+
+pub struct SunVulkanX11Window {
+  // private fields
+}
+pub fn SunVulkanX11Window::create(width~ : Int32, height~ : Int32) -> Result[Self, @gpu_presentation.GpuPresentationError]
+pub fn SunVulkanX11Window::display(Self) -> UInt64
+pub fn SunVulkanX11Window::dispose(Self) -> Unit
+pub fn SunVulkanX11Window::resize(Self, width~ : Int32, height~ : Int32) -> Result[Unit, @gpu_presentation.GpuPresentationError]
+pub fn SunVulkanX11Window::window_id(Self) -> UInt64
+
+pub struct SunVulkanXcbWindow {
+  // private fields
+}
+pub fn SunVulkanXcbWindow::connection(Self) -> UInt64
+pub fn SunVulkanXcbWindow::create(width~ : Int32, height~ : Int32) -> Result[Self, @gpu_presentation.GpuPresentationError]
+pub fn SunVulkanXcbWindow::dispose(Self) -> Unit
+pub fn SunVulkanXcbWindow::resize(Self, width~ : Int32, height~ : Int32) -> Result[Unit, @gpu_presentation.GpuPresentationError]
+pub fn SunVulkanXcbWindow::window_id(Self) -> UInt64
 
 // Type aliases
 
