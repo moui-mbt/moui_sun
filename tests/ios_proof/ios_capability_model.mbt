@@ -139,7 +139,7 @@ fn ios_capability_specs() -> Array[IosCapabilitySpec] {
     },
     {
       id: "Gradient",
-      commands: ["Clear", "FillRoundedRectBrush"],
+      commands: ["Clear", "FillRoundedRectBrush", "FillRoundedRectBrush"],
       features: ["linear-gradient-two-stop", "radial-gradient-two-stop"],
       expected_status: Observed,
       partial_reason: "",
@@ -202,18 +202,23 @@ fn ios_capability_specs() -> Array[IosCapabilitySpec] {
     {
       id: "LayerCompositing",
       commands: [
-        "Clear", "FillRect", "PushLayer", "FillRect", "PopLayer", "BeginRetainedLayer",
-        "FillRect", "EndRetainedLayer",
+        "Clear", "FillRect", "PushLayer", "FillRect", "PopLayer", "PushLayer", "FillRect",
+        "PopLayer", "BeginRetainedLayer", "FillRect", "EndRetainedLayer", "PushLayer",
+        "FillRect", "PopLayer",
       ],
       features: [
-        "layer-multiply", "layer-screen", "layer-retained-cache", "layer-nested-rounded-mask",
+        "layer-multiply", "layer-screen", "layer-retained-cache", "layer-rounded-mask",
       ],
       expected_status: Observed,
       partial_reason: "",
     },
     {
       id: "BlendMode",
-      commands: ["Clear", "FillRect", "PushLayer", "PopLayer"],
+      commands: [
+        "Clear", "FillRect", "PushLayer", "FillRect", "PopLayer", "PushLayer", "FillRect",
+        "PopLayer", "PushLayer", "FillRect", "PopLayer", "PushLayer", "FillRect",
+        "PopLayer",
+      ],
       features: [
         "blend-multiply", "blend-screen", "blend-overlay", "blend-darken",
       ],
@@ -222,7 +227,10 @@ fn ios_capability_specs() -> Array[IosCapabilitySpec] {
     },
     {
       id: "FilterEffect",
-      commands: ["Clear", "PushFilter", "FillRect", "PopFilter"],
+      commands: [
+        "Clear", "PushFilter", "FillRect", "PopFilter", "PushFilter", "FillRect",
+        "PopFilter",
+      ],
       features: ["filter-brightness-two", "filter-blur-two", "filter-scope"],
       expected_status: Observed,
       partial_reason: "",
@@ -239,7 +247,7 @@ fn ios_capability_specs() -> Array[IosCapabilitySpec] {
     },
     {
       id: "ShaderEffect",
-      commands: ["Clear", "DrawShaderEffect"],
+      commands: ["Clear", "DrawShaderEffect", "DrawShaderEffect"],
       features: [
         "shader-checker-builtin", "shader-vignette-builtin", "shader-fallback-brush",
       ],
@@ -602,6 +610,7 @@ fn ios_capability_all_scenes_repeat_equal(
 pub fn ios_capability_format_report(
   observations : Array[IosCapabilityObservation],
   runtime_executed : Bool,
+  core_text_status~ : Int32 = 0,
 ) -> String {
   let builder = StringBuilder(capacity=16384)
   let (observed, partial, unsupported, skipped) = ios_capability_summary_counts(
@@ -652,7 +661,9 @@ pub fn ios_capability_format_report(
   builder.write_string("\"xcode\":\"\",\"sdk\":\"\",\"iosRuntime\":\"\",")
   builder.write_string("\"device\":\"\",\"deviceModel\":\"\",")
   builder.write_string("\"simulatorUdid\":\"\",\"runtimeIdentifier\":\"\",")
-  builder.write_string("\"coreTextStatus\":0},")
+  builder.write_string("\"coreTextStatus\":")
+  builder.write_string(core_text_status.to_string())
+  builder.write_string("},")
   builder.write_string("\"repeat\":{")
   builder.write_string("\"sceneChecksumsEqualAcrossFreshRenderers\":")
   builder.write_string(if scene_repeat_equal { "true" } else { "false" })
@@ -730,6 +741,35 @@ pub fn ios_capability_expected_status_for_id(
   for spec in ios_capability_specs() {
     if spec.id == id {
       return Some(spec.expected_status)
+    }
+  }
+  None
+}
+
+///|
+pub fn ios_capability_ids() -> Array[String] {
+  let ids = []
+  for spec in ios_capability_specs() {
+    ids.push(spec.id)
+  }
+  ids
+}
+
+///|
+pub fn ios_capability_commands_for_id(id : String) -> Array[String]? {
+  for spec in ios_capability_specs() {
+    if spec.id == id {
+      return Some(spec.commands.copy())
+    }
+  }
+  None
+}
+
+///|
+pub fn ios_capability_features_for_id(id : String) -> Array[String]? {
+  for spec in ios_capability_specs() {
+    if spec.id == id {
+      return Some(spec.features.copy())
     }
   }
   None

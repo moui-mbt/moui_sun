@@ -8,15 +8,23 @@ import {
 // Values
 pub let ios_capability_boundary : String
 
+pub fn ios_capability_colr_cpal_font_bytes() -> Bytes
+
+pub fn ios_capability_commands_for_id(String) -> Array[String]?
+
 pub fn ios_capability_default_report_json() -> String
 
 pub fn ios_capability_expected_status_for_id(String) -> IosCapabilityStatus?
 
-pub fn ios_capability_format_report(Array[IosCapabilityObservation], Bool) -> String
+pub fn ios_capability_features_for_id(String) -> Array[String]?
+
+pub fn ios_capability_format_report(Array[IosCapabilityObservation], Bool, core_text_status? : Int32) -> String
 
 pub let ios_capability_frame_height : Int32
 
 pub let ios_capability_frame_width : Int32
+
+pub fn ios_capability_ids() -> Array[String]
 
 pub let ios_capability_logical_height : Int32
 
@@ -25,6 +33,12 @@ pub let ios_capability_logical_width : Int32
 pub fn ios_capability_partial_reason_for_id(String) -> String?
 
 pub fn ios_capability_probe_equal_arrays(Array[IosCapabilityProbe], Array[IosCapabilityProbe]) -> Bool
+
+pub fn ios_capability_report_bytes_export() -> Bytes
+
+pub fn ios_capability_report_length_export() -> Int32
+
+pub fn ios_capability_run(UInt64, UInt64, Double) -> Int32
 
 pub let ios_capability_scale : Double
 

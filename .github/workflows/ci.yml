@@ -532,14 +532,36 @@ jobs:
         timeout-minutes: 15
         run: bash scripts/ios/run-simulator-proof.sh
 
+      - name: Validate iOS capability evidence
+        shell: bash
+        timeout-minutes: 5
+        run: |
+          node --test tools/validate-ios-capability-report.test.mjs
+          node tools/validate-ios-capability-report.mjs artifacts/ios/capabilities.json
+
       - name: Report the iOS proof status
         if: ${{ always() }}
         shell: bash
+        timeout-minutes: 2
         run: |
           if [[ -f artifacts/ios/proof.json ]]; then
             cat artifacts/ios/proof.json
           else
             echo "::warning::artifacts/ios/proof.json was not written"
+          fi
+          if [[ -f artifacts/ios/capabilities.json ]]; then
+            node -e '
+            const fs = require("node:fs");
+            const report = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+            console.log(`iOS capability evidence: status=${report.status} observed=${report.summary?.observed} partial=${report.summary?.partial} unsupported=${report.summary?.unsupported} skipped=${report.summary?.skipped}`);
+            console.log(`  boundary=${report.evidenceBoundary} runtime=${report.runtime?.iosRuntime || report.runtime?.platform} device=${report.runtime?.device || "-"} xcode=${report.runtime?.xcode || "-"} sdk=${report.runtime?.sdk || "-"} coreText=${report.runtime?.coreTextStatus}`);
+            console.log(`  repeat scene=${report.repeat?.sceneChecksumsEqualAcrossFreshRenderers} runner=${report.repeat?.runnerTwoLaunchReportsEqual}`);
+            for (const entry of report.capabilities ?? []) {
+              console.log(`  ${entry.id}: ${entry.status} checksum=${entry.sceneChecksum} nonClear=${entry.nonClearPixels} probes=${entry.probes?.length} repeatEqual=${entry.repeatEqual}`);
+            }
+            ' artifacts/ios/capabilities.json
+          else
+            echo "::warning::artifacts/ios/capabilities.json was not written"
           fi
 
       - name: Upload iOS build and proof evidence

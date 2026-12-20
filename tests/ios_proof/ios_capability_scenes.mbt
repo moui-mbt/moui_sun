@@ -1,0 +1,1071 @@
+///|
+/// Deterministic CPU/CoreText capability scenes for the iOS simulator proof.
+///
+/// Every scene is rendered through the Sun CPU raster renderer at 48x32
+/// logical / scale 2 into a 96x64 physical top-down RGBA frame. Two fresh
+/// renderers execute each scene so the report can assert checksum, pixel
+/// probes, and repeated-render equality. These helpers only establish CPU
+/// scene observations; the iOS runtime export adds CoreText execution and
+/// the host-surface presentation metadata before formatting runtime evidence.
+
+///|
+priv struct IosCapabilitySceneDefinition {
+  commands : Array[@core.DrawCommand]
+  bg_red : Int32
+  bg_green : Int32
+  bg_blue : Int32
+  bg_alpha : Int32
+  probes : Array[(Int32, Int32)]
+  font_family : String?
+  font_bytes : Bytes?
+  async_image : Bool
+  passes : Int32
+  needs_text_layout : Bool
+  needs_emoji_diagnostic : Bool
+}
+
+///|
+priv struct IosCapabilitySceneRender {
+  frame : @moui_sun_renderer.SunPixelFrame
+  unsupported_count : Int32
+  cache_hit_count : Int32
+  async_initial_frame : @moui_sun_renderer.SunPixelFrame?
+  async_loading_observed : Bool
+  async_ready_observed : Bool
+  async_completion_observed : Bool
+  layout_observed : Bool
+  emoji_diagnostic_observed : Bool
+}
+
+///|
+priv struct IosCapabilitySceneExecution {
+  frame : @moui_sun_renderer.SunPixelFrame
+  async_initial_frame : @moui_sun_renderer.SunPixelFrame?
+  checksum : UInt64
+  non_clear_pixels : Int32
+  probes : Array[IosCapabilityProbe]
+  unsupported_count : Int32
+  cache_hit_count : Int32
+  repeat_equal : Bool
+  async_initial_repeat_equal : Bool
+  async_initial_non_clear_pixels : Int32
+  async_initial_center_probe : IosCapabilityProbe?
+  async_loading_observed : Bool
+  async_ready_observed : Bool
+  async_completion_observed : Bool
+  layout_observed : Bool
+  emoji_diagnostic_observed : Bool
+}
+
+///|
+fn ios_capability_scene_metrics() -> @core.SurfaceMetrics {
+  @core.SurfaceMetrics::from_logical(
+    size=@core.Size::new(
+      width=ios_capability_logical_width.to_double(),
+      height=ios_capability_logical_height.to_double(),
+    ),
+    scale_factor=ios_capability_scale,
+  )
+}
+
+///|
+fn ios_capability_scene_rect(
+  x : Double,
+  y : Double,
+  width : Double,
+  height : Double,
+) -> @core.Rect {
+  @core.Rect::new(x~, y~, width~, height~)
+}
+
+///|
+fn ios_capability_scene_rounded(
+  x : Double,
+  y : Double,
+  width : Double,
+  height : Double,
+  radius : Double,
+) -> @core.RoundedRect {
+  @core.RoundedRect::new(
+    rect=ios_capability_scene_rect(x, y, width, height),
+    radius~,
+  )
+}
+
+///|
+fn ios_capability_scene_font_spec(family : String) -> @core.FontSpec {
+  @core.FontSpec::new(
+    families=@core.FontFamilyStack::new([@core.FontFamily::Name(family)]),
+    size=10.0,
+  )
+}
+
+///|
+let ios_capability_scene_png_base64 : String = "iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAYAAACp8Z5+AAAAFElEQVR4nGP4z8DwH4Sh1H8G0gUALFAf4TOCTgoAAAAASUVORK5CYII="
+
+///|
+fn ios_capability_scene_png_source() -> String {
+  "data:image/png;base64," + ios_capability_scene_png_base64
+}
+
+///|
+fn ios_capability_scene_white() -> @core.Color {
+  @core.Color::white()
+}
+
+///|
+fn ios_capability_scene_text_font_family() -> String {
+  "ios-capability-smoke"
+}
+
+///|
+fn ios_capability_scene_emoji_font_family() -> String {
+  "ios-capability-colr"
+}
+
+///|
+fn ios_capability_scene_definition(
+  id : String,
+) -> IosCapabilitySceneDefinition? {
+  match id {
+    "Rect" =>
+      Some({
+        commands: [
+          @core.DrawCommand::Clear(ios_capability_scene_white()),
+          @core.DrawCommand::FillRect(
+            ios_capability_scene_rect(4.0, 4.0, 20.0, 24.0),
+            @core.Color::rgba(r=0.10, g=0.35, b=0.95, a=1.0),
+          ),
+          @core.DrawCommand::StrokeRect(
+            ios_capability_scene_rect(28.0, 4.0, 16.0, 24.0),
+            @core.Color::rgba(r=0.95, g=0.15, b=0.15, a=1.0),
+            2.0,
+          ),
+        ],
+        bg_red: 255,
+        bg_green: 255,
+        bg_blue: 255,
+        bg_alpha: 255,
+        probes: [(0, 0), (20, 32), (57, 24)],
+        font_family: None,
+        font_bytes: None,
+        async_image: false,
+        passes: 1,
+        needs_text_layout: false,
+        needs_emoji_diagnostic: false,
+      })
+    "RoundedRect" =>
+      Some({
+        commands: [
+          @core.DrawCommand::Clear(ios_capability_scene_white()),
+          @core.DrawCommand::FillRoundedRect(
+            ios_capability_scene_rounded(3.0, 4.0, 20.0, 22.0, 5.0),
+            @core.Color::rgba(r=0.15, g=0.75, b=0.30, a=1.0),
+          ),
+          @core.DrawCommand::StrokeRoundedRect(
+            ios_capability_scene_rounded(27.0, 5.0, 16.0, 20.0, 4.0),
+            @core.Color::rgba(r=0.90, g=0.25, b=0.15, a=1.0),
+            2.0,
+          ),
+        ],
+        bg_red: 255,
+        bg_green: 255,
+        bg_blue: 255,
+        bg_alpha: 255,
+        probes: [(0, 0), (26, 30), (70, 10), (6, 8)],
+        font_family: None,
+        font_bytes: None,
+        async_image: false,
+        passes: 1,
+        needs_text_layout: false,
+        needs_emoji_diagnostic: false,
+      })
+    "Gradient" =>
+      Some({
+        commands: [
+          @core.DrawCommand::Clear(ios_capability_scene_white()),
+          @core.DrawCommand::FillRoundedRectBrush(
+            ios_capability_scene_rounded(3.0, 3.0, 42.0, 12.0, 2.0),
+            @core.Brush::linear_gradient(
+              start=@core.Point::new(x=3.0, y=9.0),
+              end=@core.Point::new(x=45.0, y=9.0),
+              start_color=@core.Color::rgba(r=0.98, g=0.10, b=0.10, a=1.0),
+              end_color=@core.Color::rgba(r=0.05, g=0.15, b=0.98, a=1.0),
+            ),
+          ),
+          @core.DrawCommand::FillRoundedRectBrush(
+            ios_capability_scene_rounded(3.0, 19.0, 42.0, 10.0, 2.0),
+            @core.Brush::radial_gradient(
+              center=@core.Point::new(x=24.0, y=24.0),
+              radius=10.0,
+              center_color=@core.Color::rgba(r=0.95, g=0.95, b=0.95, a=1.0),
+              edge_color=@core.Color::rgba(r=0.0, g=0.0, b=0.0, a=1.0),
+            ),
+          ),
+        ],
+        bg_red: 255,
+        bg_green: 255,
+        bg_blue: 255,
+        bg_alpha: 255,
+        probes: [(10, 18), (86, 18), (48, 48), (16, 44)],
+        font_family: None,
+        font_bytes: None,
+        async_image: false,
+        passes: 1,
+        needs_text_layout: false,
+        needs_emoji_diagnostic: false,
+      })
+    "Shadow" =>
+      Some({
+        commands: [
+          @core.DrawCommand::Clear(ios_capability_scene_white()),
+          @core.DrawCommand::DrawShadow(
+            @core.ShadowSpec::new(
+              rect=ios_capability_scene_rounded(10.0, 5.0, 26.0, 16.0, 3.0),
+              color=@core.Color::rgba(r=0.0, g=0.0, b=0.0, a=0.5),
+              offset=@core.Point::new(x=0.0, y=4.0),
+              blur_radius=4.0,
+              spread=0.0,
+            ),
+          ),
+          @core.DrawCommand::FillRoundedRect(
+            ios_capability_scene_rounded(10.0, 5.0, 26.0, 16.0, 3.0),
+            @core.Color::rgba(r=0.15, g=0.45, b=0.90, a=1.0),
+          ),
+        ],
+        bg_red: 255,
+        bg_green: 255,
+        bg_blue: 255,
+        bg_alpha: 255,
+        probes: [(4, 4), (46, 26), (46, 48)],
+        font_family: None,
+        font_bytes: None,
+        async_image: false,
+        passes: 1,
+        needs_text_layout: false,
+        needs_emoji_diagnostic: false,
+      })
+    "Text" =>
+      Some({
+        commands: [
+          @core.DrawCommand::Clear(ios_capability_scene_white()),
+          @core.DrawCommand::DrawText(
+            @core.TextRun::new(
+              text="AB",
+              frame=ios_capability_scene_rect(2.0, 6.0, 40.0, 18.0),
+              font=ios_capability_scene_font_spec(
+                ios_capability_scene_text_font_family(),
+              ),
+              color=@core.Color::black(),
+              align=@core.TextAlign::TextStart,
+            ),
+          ),
+        ],
+        bg_red: 255,
+        bg_green: 255,
+        bg_blue: 255,
+        bg_alpha: 255,
+        probes: [(12, 24), (30, 24), (80, 10)],
+        font_family: Some(ios_capability_scene_text_font_family()),
+        font_bytes: Some(@scene.smoke_font_bytes()),
+        async_image: false,
+        passes: 1,
+        needs_text_layout: false,
+        needs_emoji_diagnostic: false,
+      })
+    "Image" =>
+      Some({
+        commands: [
+          @core.DrawCommand::Clear(ios_capability_scene_white()),
+          @core.DrawCommand::DrawImage(
+            @core.ImageRun::new(
+              ios_capability_scene_png_source(),
+              ios_capability_scene_rect(4.0, 4.0, 32.0, 20.0),
+              fit=@core.ImageFit::Contain,
+            ),
+          ),
+        ],
+        bg_red: 255,
+        bg_green: 255,
+        bg_blue: 255,
+        bg_alpha: 255,
+        probes: [(4, 4), (14, 14), (20, 14), (24, 14)],
+        font_family: None,
+        font_bytes: None,
+        async_image: false,
+        passes: 1,
+        needs_text_layout: false,
+        needs_emoji_diagnostic: false,
+      })
+    "Clip" =>
+      Some({
+        commands: [
+          @core.DrawCommand::Clear(ios_capability_scene_white()),
+          @core.DrawCommand::PushClip(
+            ios_capability_scene_rect(2.0, 3.0, 14.0, 10.0),
+          ),
+          @core.DrawCommand::FillRect(
+            ios_capability_scene_rect(0.0, 0.0, 48.0, 32.0),
+            @core.Color::rgba(r=0.10, g=0.35, b=0.95, a=1.0),
+          ),
+          @core.DrawCommand::PopClip,
+          @core.DrawCommand::PushRoundedClip(
+            ios_capability_scene_rounded(20.0, 3.0, 14.0, 12.0, 4.0),
+          ),
+          @core.DrawCommand::FillRect(
+            ios_capability_scene_rect(0.0, 0.0, 48.0, 32.0),
+            @core.Color::rgba(r=0.15, g=0.75, b=0.30, a=1.0),
+          ),
+          @core.DrawCommand::PopRoundedClip,
+          @core.DrawCommand::PushPathClip(
+            @core.PathSpec::new(verbs=[
+              @core.PathVerb::MoveTo(@core.Point::new(x=36.0, y=6.0)),
+              @core.PathVerb::LineTo(@core.Point::new(x=46.0, y=6.0)),
+              @core.PathVerb::QuadTo(
+                @core.Point::new(x=46.0, y=18.0),
+                @core.Point::new(x=46.0, y=26.0),
+              ),
+              @core.PathVerb::CubicTo(
+                @core.Point::new(x=40.0, y=26.0),
+                @core.Point::new(x=36.0, y=22.0),
+                @core.Point::new(x=36.0, y=6.0),
+              ),
+              @core.PathVerb::Close,
+            ]),
+          ),
+          @core.DrawCommand::FillRect(
+            ios_capability_scene_rect(0.0, 0.0, 48.0, 32.0),
+            @core.Color::rgba(r=0.95, g=0.20, b=0.15, a=1.0),
+          ),
+          @core.DrawCommand::PopPathClip,
+        ],
+        bg_red: 255,
+        bg_green: 255,
+        bg_blue: 255,
+        bg_alpha: 255,
+        probes: [(0, 0), (18, 16), (54, 18), (40, 6), (82, 32), (70, 32)],
+        font_family: None,
+        font_bytes: None,
+        async_image: false,
+        passes: 1,
+        needs_text_layout: false,
+        needs_emoji_diagnostic: false,
+      })
+    "Transform" =>
+      Some({
+        commands: [
+          @core.DrawCommand::Clear(ios_capability_scene_white()),
+          @core.DrawCommand::PushTransform({
+            a: 1.2,
+            b: 0.8,
+            c: -0.8,
+            d: 1.2,
+            tx: 12.0,
+            ty: 4.0,
+          }),
+          @core.DrawCommand::FillRect(
+            ios_capability_scene_rect(0.0, 0.0, 12.0, 12.0),
+            @core.Color::rgba(r=0.10, g=0.45, b=0.95, a=1.0),
+          ),
+          @core.DrawCommand::PopTransform,
+        ],
+        bg_red: 255,
+        bg_green: 255,
+        bg_blue: 255,
+        bg_alpha: 255,
+        probes: [(2, 2), (32, 16), (52, 12), (64, 24)],
+        font_family: None,
+        font_bytes: None,
+        async_image: false,
+        passes: 1,
+        needs_text_layout: false,
+        needs_emoji_diagnostic: false,
+      })
+    "Opacity" =>
+      Some({
+        commands: [
+          @core.DrawCommand::Clear(ios_capability_scene_white()),
+          @core.DrawCommand::PushOpacity(0.5),
+          @core.DrawCommand::FillRect(
+            ios_capability_scene_rect(2.0, 4.0, 18.0, 20.0),
+            @core.Color::rgba(r=1.0, g=0.0, b=0.0, a=1.0),
+          ),
+          @core.DrawCommand::PopOpacity,
+          @core.DrawCommand::PushLayer(@core.LayerSpec::new(opacity=0.5)),
+          @core.DrawCommand::FillRect(
+            ios_capability_scene_rect(28.0, 4.0, 18.0, 20.0),
+            @core.Color::rgba(r=0.0, g=0.2, b=1.0, a=1.0),
+          ),
+          @core.DrawCommand::PopLayer,
+        ],
+        bg_red: 255,
+        bg_green: 255,
+        bg_blue: 255,
+        bg_alpha: 255,
+        probes: [(2, 2), (20, 28), (72, 28)],
+        font_family: None,
+        font_bytes: None,
+        async_image: false,
+        passes: 1,
+        needs_text_layout: false,
+        needs_emoji_diagnostic: false,
+      })
+    "LayerCompositing" =>
+      Some({
+        commands: [
+          @core.DrawCommand::Clear(ios_capability_scene_white()),
+          @core.DrawCommand::FillRect(
+            ios_capability_scene_rect(0.0, 0.0, 48.0, 32.0),
+            @core.Color::rgba(r=0.784, g=0.784, b=0.784, a=1.0),
+          ),
+          @core.DrawCommand::PushLayer(
+            @core.LayerSpec::new(blend_mode=@core.BlendMode::Multiply),
+          ),
+          @core.DrawCommand::FillRect(
+            ios_capability_scene_rect(2.0, 4.0, 10.0, 10.0),
+            @core.Color::rgba(r=0.502, g=0.502, b=0.502, a=1.0),
+          ),
+          @core.DrawCommand::PopLayer,
+          @core.DrawCommand::PushLayer(
+            @core.LayerSpec::new(blend_mode=@core.BlendMode::Screen),
+          ),
+          @core.DrawCommand::FillRect(
+            ios_capability_scene_rect(14.0, 4.0, 10.0, 10.0),
+            @core.Color::rgba(r=0.502, g=0.502, b=0.502, a=1.0),
+          ),
+          @core.DrawCommand::PopLayer,
+          @core.DrawCommand::BeginRetainedLayer(
+            @core.RetainedLayerSpec::new(
+              key="ios-cap-retained",
+              frame=ios_capability_scene_rect(26.0, 4.0, 10.0, 10.0),
+              content_revision=1,
+              scale_factor=ios_capability_scale,
+            ),
+          ),
+          @core.DrawCommand::FillRect(
+            ios_capability_scene_rect(26.0, 4.0, 10.0, 10.0),
+            @core.Color::rgba(r=0.15, g=0.75, b=0.35, a=1.0),
+          ),
+          @core.DrawCommand::EndRetainedLayer("ios-cap-retained"),
+          @core.DrawCommand::PushLayer(
+            @core.LayerSpec::new(
+              mask=@core.LayerMask::RoundedMask(
+                ios_capability_scene_rounded(38.0, 4.0, 8.0, 10.0, 3.0),
+              ),
+            ),
+          ),
+          @core.DrawCommand::FillRect(
+            ios_capability_scene_rect(38.0, 4.0, 8.0, 10.0),
+            @core.Color::rgba(r=0.95, g=0.20, b=0.15, a=1.0),
+          ),
+          @core.DrawCommand::PopLayer,
+        ],
+        bg_red: 255,
+        bg_green: 255,
+        bg_blue: 255,
+        bg_alpha: 255,
+        probes: [(14, 18), (38, 18), (62, 18), (84, 18), (76, 8)],
+        font_family: None,
+        font_bytes: None,
+        async_image: false,
+        passes: 2,
+        needs_text_layout: false,
+        needs_emoji_diagnostic: false,
+      })
+    "BlendMode" =>
+      Some({
+        commands: [
+          @core.DrawCommand::Clear(ios_capability_scene_white()),
+          @core.DrawCommand::FillRect(
+            ios_capability_scene_rect(0.0, 0.0, 48.0, 32.0),
+            @core.Color::rgba(r=0.784, g=0.784, b=0.784, a=1.0),
+          ),
+          @core.DrawCommand::PushLayer(
+            @core.LayerSpec::new(blend_mode=@core.BlendMode::Multiply),
+          ),
+          @core.DrawCommand::FillRect(
+            ios_capability_scene_rect(2.0, 4.0, 10.0, 10.0),
+            @core.Color::rgba(r=0.502, g=0.502, b=0.502, a=1.0),
+          ),
+          @core.DrawCommand::PopLayer,
+          @core.DrawCommand::PushLayer(
+            @core.LayerSpec::new(blend_mode=@core.BlendMode::Screen),
+          ),
+          @core.DrawCommand::FillRect(
+            ios_capability_scene_rect(14.0, 4.0, 10.0, 10.0),
+            @core.Color::rgba(r=0.502, g=0.502, b=0.502, a=1.0),
+          ),
+          @core.DrawCommand::PopLayer,
+          @core.DrawCommand::PushLayer(
+            @core.LayerSpec::new(blend_mode=@core.BlendMode::Overlay),
+          ),
+          @core.DrawCommand::FillRect(
+            ios_capability_scene_rect(26.0, 4.0, 10.0, 10.0),
+            @core.Color::rgba(r=0.392, g=0.392, b=0.392, a=1.0),
+          ),
+          @core.DrawCommand::PopLayer,
+          @core.DrawCommand::PushLayer(
+            @core.LayerSpec::new(blend_mode=@core.BlendMode::Darken),
+          ),
+          @core.DrawCommand::FillRect(
+            ios_capability_scene_rect(38.0, 4.0, 10.0, 10.0),
+            @core.Color::rgba(r=0.392, g=0.392, b=0.392, a=1.0),
+          ),
+          @core.DrawCommand::PopLayer,
+        ],
+        bg_red: 255,
+        bg_green: 255,
+        bg_blue: 255,
+        bg_alpha: 255,
+        probes: [(14, 18), (38, 18), (62, 18), (86, 18)],
+        font_family: None,
+        font_bytes: None,
+        async_image: false,
+        passes: 1,
+        needs_text_layout: false,
+        needs_emoji_diagnostic: false,
+      })
+    "FilterEffect" =>
+      Some({
+        commands: [
+          @core.DrawCommand::Clear(@core.Color::black()),
+          @core.DrawCommand::PushFilter(@core.FilterEffect::Brightness(2.0)),
+          @core.DrawCommand::FillRect(
+            ios_capability_scene_rect(4.0, 4.0, 16.0, 24.0),
+            @core.Color::rgba(r=0.5, g=0.5, b=0.5, a=1.0),
+          ),
+          @core.DrawCommand::PopFilter,
+          @core.DrawCommand::PushFilter(@core.FilterEffect::Blur(2.0)),
+          @core.DrawCommand::FillRect(
+            ios_capability_scene_rect(33.0, 8.0, 11.0, 18.0),
+            @core.Color::rgba(r=1.0, g=0.0, b=0.0, a=1.0),
+          ),
+          @core.DrawCommand::PopFilter,
+        ],
+        bg_red: 0,
+        bg_green: 0,
+        bg_blue: 0,
+        bg_alpha: 255,
+        probes: [(24, 32), (72, 32), (64, 32), (50, 32)],
+        font_family: None,
+        font_bytes: None,
+        async_image: false,
+        passes: 1,
+        needs_text_layout: false,
+        needs_emoji_diagnostic: false,
+      })
+    "PathVector" =>
+      Some({
+        commands: [
+          @core.DrawCommand::Clear(ios_capability_scene_white()),
+          @core.DrawCommand::DrawPath(
+            @core.PathSpec::new(
+              verbs=[
+                @core.PathVerb::MoveTo(@core.Point::new(x=6.0, y=6.0)),
+                @core.PathVerb::LineTo(@core.Point::new(x=42.0, y=6.0)),
+                @core.PathVerb::QuadTo(
+                  @core.Point::new(x=44.0, y=18.0),
+                  @core.Point::new(x=42.0, y=26.0),
+                ),
+                @core.PathVerb::CubicTo(
+                  @core.Point::new(x=34.0, y=30.0),
+                  @core.Point::new(x=12.0, y=28.0),
+                  @core.Point::new(x=6.0, y=26.0),
+                ),
+                @core.PathVerb::Close,
+              ],
+              fill=Some(
+                @core.Brush::solid(
+                  @core.Color::rgba(r=0.45, g=0.12, b=0.60, a=1.0),
+                ),
+              ),
+              stroke=Some(
+                @core.Brush::solid(
+                  @core.Color::rgba(r=0.95, g=0.15, b=0.15, a=1.0),
+                ),
+              ),
+              stroke_width=1.0,
+            ),
+          ),
+        ],
+        bg_red: 255,
+        bg_green: 255,
+        bg_blue: 255,
+        bg_alpha: 255,
+        probes: [(4, 4), (48, 32), (48, 12)],
+        font_family: None,
+        font_bytes: None,
+        async_image: false,
+        passes: 1,
+        needs_text_layout: false,
+        needs_emoji_diagnostic: false,
+      })
+    "ShaderEffect" =>
+      Some({
+        commands: [
+          @core.DrawCommand::Clear(ios_capability_scene_white()),
+          @core.DrawCommand::DrawShaderEffect(
+            @core.ShaderEffectSpec::new(
+              name="checker",
+              frame=ios_capability_scene_rect(2.0, 2.0, 16.0, 16.0),
+              uniforms=[2.0],
+              fallback=@core.Brush::linear_gradient(
+                start=@core.Point::new(x=2.0, y=2.0),
+                end=@core.Point::new(x=18.0, y=2.0),
+                start_color=@core.Color::rgba(r=0.95, g=0.05, b=0.05, a=1.0),
+                end_color=@core.Color::rgba(r=0.05, g=0.10, b=0.95, a=1.0),
+              ),
+            ),
+          ),
+          @core.DrawCommand::DrawShaderEffect(
+            @core.ShaderEffectSpec::new(
+              name="vignette",
+              frame=ios_capability_scene_rect(24.0, 4.0, 20.0, 20.0),
+              uniforms=[1.0],
+              fallback=@core.Brush::solid(
+                @core.Color::rgba(r=0.05, g=0.85, b=0.20, a=1.0),
+              ),
+            ),
+          ),
+        ],
+        bg_red: 255,
+        bg_green: 255,
+        bg_blue: 255,
+        bg_alpha: 255,
+        probes: [(12, 12), (28, 12), (68, 28), (48, 8)],
+        font_family: None,
+        font_bytes: None,
+        async_image: false,
+        passes: 1,
+        needs_text_layout: false,
+        needs_emoji_diagnostic: false,
+      })
+    "TextShaping" =>
+      Some({
+        commands: [
+          @core.DrawCommand::Clear(ios_capability_scene_white()),
+          @core.DrawCommand::DrawText(
+            @core.TextRun::new(
+              text="AB",
+              frame=ios_capability_scene_rect(2.0, 6.0, 40.0, 18.0),
+              font=ios_capability_scene_font_spec(
+                ios_capability_scene_text_font_family(),
+              ),
+              color=@core.Color::black(),
+              align=@core.TextAlign::TextStart,
+            ),
+          ),
+        ],
+        bg_red: 255,
+        bg_green: 255,
+        bg_blue: 255,
+        bg_alpha: 255,
+        probes: [(12, 24), (80, 10)],
+        font_family: Some(ios_capability_scene_text_font_family()),
+        font_bytes: Some(@scene.smoke_font_bytes()),
+        async_image: false,
+        passes: 1,
+        needs_text_layout: true,
+        needs_emoji_diagnostic: false,
+      })
+    "EmojiText" =>
+      Some({
+        commands: [
+          @core.DrawCommand::Clear(ios_capability_scene_white()),
+          @core.DrawCommand::DrawText(
+            @core.TextRun::new(
+              text="A",
+              frame=ios_capability_scene_rect(0.0, 0.0, 24.0, 16.0),
+              font=ios_capability_scene_font_spec(
+                ios_capability_scene_emoji_font_family(),
+              ),
+              color=@core.Color::black(),
+              align=@core.TextAlign::TextStart,
+            ),
+          ),
+        ],
+        bg_red: 255,
+        bg_green: 255,
+        bg_blue: 255,
+        bg_alpha: 255,
+        probes: [(4, 14), (14, 14), (24, 14)],
+        font_family: Some(ios_capability_scene_emoji_font_family()),
+        font_bytes: Some(ios_capability_colr_cpal_font_bytes()),
+        async_image: false,
+        passes: 1,
+        needs_text_layout: false,
+        needs_emoji_diagnostic: true,
+      })
+    "AsyncImage" =>
+      Some({
+        commands: [
+          @core.DrawCommand::Clear(ios_capability_scene_white()),
+          @core.DrawCommand::DrawImage(
+            @core.ImageRun::new(
+              ios_capability_scene_png_source(),
+              ios_capability_scene_rect(4.0, 4.0, 32.0, 20.0),
+              fit=@core.ImageFit::Contain,
+            ),
+          ),
+        ],
+        bg_red: 255,
+        bg_green: 255,
+        bg_blue: 255,
+        bg_alpha: 255,
+        probes: [(4, 4), (14, 14), (20, 14), (24, 14)],
+        font_family: None,
+        font_bytes: None,
+        async_image: true,
+        passes: 1,
+        needs_text_layout: false,
+        needs_emoji_diagnostic: false,
+      })
+    _ => None
+  }
+}
+
+///|
+fn ios_capability_scene_frame_probe(
+  frame : @moui_sun_renderer.SunPixelFrame,
+  x : Int32,
+  y : Int32,
+) -> IosCapabilityProbe {
+  let offset = y * frame.row_bytes() + x * 4
+  IosCapabilityProbe::new(
+    x~,
+    y~,
+    red=frame.pixels()[offset].to_int(),
+    green=frame.pixels()[offset + 1].to_int(),
+    blue=frame.pixels()[offset + 2].to_int(),
+    alpha=frame.pixels()[offset + 3].to_int(),
+  )
+}
+
+///|
+fn ios_capability_scene_frame_checksum(
+  frame : @moui_sun_renderer.SunPixelFrame,
+) -> UInt64 {
+  @scene.smoke_frame_hash(
+    width=frame.width(),
+    height=frame.height(),
+    row_bytes=frame.row_bytes(),
+    pixels=frame.bytes(),
+  )
+}
+
+///|
+fn ios_capability_scene_non_clear_pixels(
+  frame : @moui_sun_renderer.SunPixelFrame,
+  bg_red : Int32,
+  bg_green : Int32,
+  bg_blue : Int32,
+  bg_alpha : Int32,
+) -> Int32 {
+  let mut count = 0
+  for row in 0..<frame.height() {
+    for column in 0..<frame.width() {
+      let offset = row * frame.row_bytes() + column * 4
+      let red = frame.pixels()[offset].to_int()
+      let green = frame.pixels()[offset + 1].to_int()
+      let blue = frame.pixels()[offset + 2].to_int()
+      let alpha = frame.pixels()[offset + 3].to_int()
+      if red != bg_red ||
+        green != bg_green ||
+        blue != bg_blue ||
+        alpha != bg_alpha {
+        count += 1
+      }
+    }
+  }
+  count
+}
+
+///|
+fn ios_capability_scene_probes(
+  frame : @moui_sun_renderer.SunPixelFrame,
+  coordinates : Array[(Int32, Int32)],
+) -> Array[IosCapabilityProbe] {
+  let probes = []
+  for coordinate in coordinates {
+    let (x, y) = coordinate
+    probes.push(ios_capability_scene_frame_probe(frame, x, y))
+  }
+  probes
+}
+
+///|
+fn ios_capability_scene_render_fresh(
+  definition : IosCapabilitySceneDefinition,
+) -> Result[IosCapabilitySceneRender, String] {
+  let frames : Array[@moui_sun_renderer.SunPixelFrame] = []
+  let target = @moui_sun_renderer.SunPresentTarget::new(
+    description="moui-sun-ios-capability-proof",
+    present=frame => {
+      frames.push(frame.snapshot())
+      true
+    },
+  )
+  let renderer = @moui_sun_renderer.create_with_present_target(
+    ios_capability_scene_metrics(),
+    target,
+    async_image_loading=definition.async_image,
+  ) catch {
+    err => return Err(err.message())
+  }
+  match (definition.font_family, definition.font_bytes) {
+    (Some(family), Some(bytes)) => renderer.register_font_bytes(family, bytes)
+    _ => ()
+  }
+  let mut async_initial_frame : @moui_sun_renderer.SunPixelFrame? = None
+  let mut async_loading_observed = false
+  let mut async_ready_observed = false
+  let mut async_completion_observed = false
+  if definition.async_image {
+    renderer.render(definition.commands) catch {
+      err => return Err(err.message())
+    }
+    async_loading_observed = match renderer.image_resources().last() {
+      Some(record) => record.status == ImageLoading
+      None => false
+    }
+    async_initial_frame = frames.last()
+    let decoded : Bytes? = Some(
+      @base64.decode(ios_capability_scene_png_base64, ignore_whitespace=true),
+    ) catch {
+      _ => None
+    }
+    let data = match decoded {
+      Some(value) => value
+      None => return Err("async image completion PNG fixture did not decode")
+    }
+    let completion = @moui_sun_renderer.sun_image_load_completion_from_bytes(
+      ios_capability_scene_png_source(),
+      data,
+      background_io=true,
+    )
+    async_completion_observed = completion.status == ImageLoadReady &&
+      completion.background_io &&
+      completion.width == 4 &&
+      completion.height == 4
+    let applied = renderer.apply_image_resource_load_completion(completion)
+    let ready_record = match renderer.image_resources().last() {
+      Some(record) =>
+        record.status == ImageReady && record.width == 4 && record.height == 4
+      None => false
+    }
+    async_ready_observed = applied && ready_record
+    renderer.render(definition.commands) catch {
+      err => return Err(err.message())
+    }
+  } else {
+    for _pass in 0..<definition.passes {
+      renderer.render(definition.commands) catch {
+        err => return Err(err.message())
+      }
+    }
+  }
+  let mut layout_observed = true
+  if definition.needs_text_layout {
+    let family = match definition.font_family {
+      Some(value) => value
+      None => return Err("text layout scene is missing its font family")
+    }
+    let font = ios_capability_scene_font_spec(family)
+    let paragraph = renderer
+      .text_system()
+      .layout_paragraph(
+        @core.TextLayoutInput::new(text="AB", font~, max_width=120.0),
+      )
+    let maturity = renderer.text_maturity_diagnostic(
+      text="AB",
+      font~,
+      max_width=120.0,
+    )
+    layout_observed = paragraph.line_count() >= 1 &&
+      paragraph.caret_rects.length() >= 2 &&
+      maturity.paragraph_layout_ready()
+  }
+  let mut emoji_diagnostic_observed = true
+  if definition.needs_emoji_diagnostic {
+    let family = match definition.font_family {
+      Some(value) => value
+      None => return Err("emoji scene is missing its font family")
+    }
+    let diagnostic = renderer.emoji_font_fallback_diagnostic(
+      text="A",
+      font=ios_capability_scene_font_spec(family),
+    )
+    emoji_diagnostic_observed = diagnostic.glyph_format() ==
+      "colr-cpal-color-mask" &&
+      diagnostic.deterministic_color_emoji_ready()
+  }
+  let frame = match frames.last() {
+    Some(value) => value
+    None => return Err("capability renderer did not present a frame")
+  }
+  Ok({
+    frame,
+    unsupported_count: renderer.unsupported_command_count(),
+    cache_hit_count: renderer.cached_layer_hit_count(),
+    async_initial_frame,
+    async_loading_observed,
+    async_ready_observed,
+    async_completion_observed,
+    layout_observed,
+    emoji_diagnostic_observed,
+  })
+}
+
+///|
+fn ios_capability_scene_execute(
+  id : String,
+) -> Result[IosCapabilitySceneExecution, String] {
+  let definition = match ios_capability_scene_definition(id) {
+    Some(value) => value
+    None => return Err("unknown capability id \{id}")
+  }
+  let first = match ios_capability_scene_render_fresh(definition) {
+    Ok(value) => value
+    Err(message) => return Err(message)
+  }
+  let second = match ios_capability_scene_render_fresh(definition) {
+    Ok(value) => value
+    Err(message) => return Err(message)
+  }
+  let checksum = ios_capability_scene_frame_checksum(first.frame)
+  let second_checksum = ios_capability_scene_frame_checksum(second.frame)
+  let probes = ios_capability_scene_probes(first.frame, definition.probes)
+  let second_probes = ios_capability_scene_probes(
+    second.frame,
+    definition.probes,
+  )
+  let async_initial_repeat_equal = match
+    (first.async_initial_frame, second.async_initial_frame) {
+    (Some(left), Some(right)) =>
+      ios_capability_scene_frame_checksum(left) ==
+      ios_capability_scene_frame_checksum(right) &&
+      left.width() == right.width() &&
+      left.height() == right.height() &&
+      left.row_bytes() == right.row_bytes() &&
+      ios_capability_probe_equal_arrays(
+        ios_capability_scene_probes(left, [
+          (ios_capability_frame_width / 2, ios_capability_frame_height / 2),
+        ]),
+        ios_capability_scene_probes(right, [
+          (ios_capability_frame_width / 2, ios_capability_frame_height / 2),
+        ]),
+      )
+    (None, None) => !definition.async_image
+    _ => false
+  }
+  let repeat_equal = checksum == second_checksum &&
+    ios_capability_probe_equal_arrays(probes, second_probes) &&
+    async_initial_repeat_equal
+  let async_initial_non_clear_pixels = match first.async_initial_frame {
+    Some(frame) =>
+      ios_capability_scene_non_clear_pixels(
+        frame,
+        definition.bg_red,
+        definition.bg_green,
+        definition.bg_blue,
+        definition.bg_alpha,
+      )
+    None => 0
+  }
+  let async_initial_center_probe = match first.async_initial_frame {
+    Some(frame) =>
+      Some(
+        ios_capability_scene_frame_probe(
+          frame,
+          ios_capability_frame_width / 2,
+          ios_capability_frame_height / 2,
+        ),
+      )
+    None => None
+  }
+  Ok({
+    frame: first.frame,
+    async_initial_frame: first.async_initial_frame,
+    checksum,
+    non_clear_pixels: ios_capability_scene_non_clear_pixels(
+      first.frame,
+      definition.bg_red,
+      definition.bg_green,
+      definition.bg_blue,
+      definition.bg_alpha,
+    ),
+    probes,
+    unsupported_count: first.unsupported_count,
+    cache_hit_count: first.cache_hit_count,
+    repeat_equal,
+    async_initial_repeat_equal,
+    async_initial_non_clear_pixels,
+    async_initial_center_probe,
+    async_loading_observed: first.async_loading_observed &&
+    second.async_loading_observed,
+    async_ready_observed: first.async_ready_observed &&
+    second.async_ready_observed,
+    async_completion_observed: first.async_completion_observed &&
+    second.async_completion_observed,
+    layout_observed: first.layout_observed && second.layout_observed,
+    emoji_diagnostic_observed: first.emoji_diagnostic_observed &&
+    second.emoji_diagnostic_observed,
+  })
+}
+
+///|
+fn ios_capability_scene_command_label(command : @core.DrawCommand) -> String {
+  match command {
+    Clear(_) => "Clear"
+    FillRect(_, _) => "FillRect"
+    StrokeRect(_, _, _) => "StrokeRect"
+    FillRoundedRect(_, _) => "FillRoundedRect"
+    StrokeRoundedRect(_, _, _) => "StrokeRoundedRect"
+    FillRoundedRectBrush(_, _) => "FillRoundedRectBrush"
+    StrokeRoundedRectBrush(_, _, _) => "StrokeRoundedRectBrush"
+    DrawShadow(_) => "DrawShadow"
+    DrawText(_) => "DrawText"
+    DrawImage(_) => "DrawImage"
+    PushClip(_) => "PushClip"
+    PopClip => "PopClip"
+    PushRoundedClip(_) => "PushRoundedClip"
+    PopRoundedClip => "PopRoundedClip"
+    PushPathClip(_) => "PushPathClip"
+    PopPathClip => "PopPathClip"
+    PushTransform(_) => "PushTransform"
+    PopTransform => "PopTransform"
+    PushOpacity(_) => "PushOpacity"
+    PopOpacity => "PopOpacity"
+    PushLayer(_) => "PushLayer"
+    PopLayer => "PopLayer"
+    BeginRetainedLayer(_) => "BeginRetainedLayer"
+    EndRetainedLayer(_) => "EndRetainedLayer"
+    PushFilter(_) => "PushFilter"
+    PopFilter => "PopFilter"
+    DrawPath(_) => "DrawPath"
+    DrawShaderEffect(_) => "DrawShaderEffect"
+  }
+}
+
+///|
+fn ios_capability_scene_commands_match_catalog(id : String) -> Bool {
+  let definition = match ios_capability_scene_definition(id) {
+    Some(value) => value
+    None => return false
+  }
+  let expected = match ios_capability_commands_for_id(id) {
+    Some(value) => value
+    None => return false
+  }
+  if definition.commands.length() != expected.length() {
+    return false
+  }
+  let mut matched = true
+  for index in 0..<expected.length() {
+    if ios_capability_scene_command_label(definition.commands[index]) !=
+      expected[index] {
+      matched = false
+    }
+  }
+  matched
+}

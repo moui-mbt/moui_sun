@@ -41,7 +41,7 @@ priv struct IosCapPaletteColor {
 }
 
 ///|
-fn ios_capability_colr_cpal_font_bytes() -> Bytes {
+pub fn ios_capability_colr_cpal_font_bytes() -> Bytes {
   let glyphs = [
     { codepoint: 65, advance: 10, bytes: [], },
     {
