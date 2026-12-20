@@ -516,9 +516,10 @@
           "status": "partial",
           "observedAt": "2026-12-20",
           "evidenceCheckedAt": "2026-12-20",
-          "note": "At merged main f3d0b7506622a66a8ea6f0bdf5d1a69954c45c7f, fresh main CI run 50534867927 observed iOS job 155929363469 pass the arm64-apple-ios15.0-simulator route proof (6/6 host tests, checksums 2412021406753178770, CoreText status 0), so the iOS route remains supported at build/simulator scope while every iOS capability cell remains unknown. Android job 155929363730 passed 1024/1024 host tests, 12/12 GLES package tests, 7/7 whitebox tests, both NDK ABI builds, host-simulated GLES, and the 233966-byte x86_64 API-35 APK with SHA-256 51d859d4675bcabb0ab3d5ee6d9a7fb2e7734bec957f4a0dcacb5c0c9c32ca5f, but skipped before emulator boot because /dev/kvm was not readable/writable by the runner. HarmonyOS job 155929363667 passed host tests 9/9 twice and portable smoke checks, but its OHOS build skipped because OHOS_NDK_HOME is not set. Android and HarmonyOS remain partial routes, and all mobile per-capability cells remain unknown.",
+          "note": "Open PR #34 head 04670be17987e01455f2096e612402967f05bcf1 fresh CI run 50600083489 iOS job 156132794316 observed Xcode 26.6/iphonesimulator 26.5 compiling arm64-apple-ios15.0-simulator, the route proof on iOS 26.2/iPhone 16e (UDID 9BCEBB3C-0C28-41F3-AB47-A863C2F4A483, logical 48x32 at scale 2, readback 96x64 top-down), checksums 2412021406753178770, CoreText status 0, combined native tests 16/16, and two byte-identical 17-capability report launches mapping 13 iOS parity cells supported and Clip, TextShaping, EmojiText, AsyncImage partial under boundary ios-simulator-cpu-coretext-not-physical-device-L3. This is simulator CPU/CoreText/CALayer behavior only, not physical-device L3, iOS Metal/physical GPU, or accessibility certification. At merged main f3d0b7506622a66a8ea6f0bdf5d1a69954c45c7f, fresh CI run 50534867927 Android job 155929363730 passed 1024/1024 host tests, 12/12 GLES package tests, 7/7 whitebox tests, both NDK ABI builds, host-simulated GLES, and the 233966-byte x86_64 API-35 APK with SHA-256 51d859d4675bcabb0ab3d5ee6d9a7fb2e7734bec957f4a0dcacb5c0c9c32ca5f, but skipped before emulator boot because /dev/kvm was not readable/writable by the runner; HarmonyOS job 155929363667 passed host tests 9/9 twice and portable smoke checks, but its OHOS build skipped because OHOS_NDK_HOME is not set. Android and HarmonyOS remain partial routes with all 17 capability cells unknown.",
           "evidence": [
-            "sun-mobile-gap"
+            "sun-mobile-gap",
+            "sun-ios-capabilities"
           ]
         },
         "webWasm": {
@@ -956,25 +957,39 @@
       "sourceKind": "local",
       "path": "tests/parity/matrix.json",
       "command": "node --test tests/parity/matrix.test.mjs",
-      "test": "the six target platforms exclude WASM/web and keep mobile capability cells unknown",
+      "test": "the six target platforms exclude WASM/web, map observed iOS cells, and keep Android/HarmonyOS capability cells unknown",
       "observedAt": "2026-12-20",
       "commit": "f3d0b7506622a66a8ea6f0bdf5d1a69954c45c7f",
       "ciRun": 50534867927,
       "ciJob": "iOS 155929363469; Android 155929363730; HarmonyOS 155929363667",
       "testCount": "iOS host 6/6; Android host 1024/1024; HarmonyOS host 9/9 twice",
-      "supports": "Fresh main CI run 50534867927 observed the iOS simulator route pass (checksum 2412021406753178770, CoreText status 0), Android host/NDK/APK route pass (APK SHA-256 51d859d4675bcabb0ab3d5ee6d9a7fb2e7734bec957f4a0dcacb5c0c9c32ca5f) with emulator SKIP before boot on inaccessible /dev/kvm, and HarmonyOS host checks 9/9 twice with OHOS build SKIP because OHOS_NDK_HOME is unset. Every mobile per-capability cell remains unknown."
+      "supports": "At merged main f3d0b7506622a66a8ea6f0bdf5d1a69954c45c7f, fresh CI run 50534867927 observed the iOS simulator route pass (checksum 2412021406753178770, CoreText status 0), Android host/NDK/APK route pass (APK SHA-256 51d859d4675bcabb0ab3d5ee6d9a7fb2e7734bec957f4a0dcacb5c0c9c32ca5f) with emulator SKIP before boot on inaccessible /dev/kvm, and HarmonyOS host checks 9/9 twice with OHOS build SKIP because OHOS_NDK_HOME is unset. Android and HarmonyOS capability cells remain unknown; the bounded iOS simulator capability mapping is recorded in sun-ios-capabilities."
+    },
+    "sun-ios-capabilities": {
+      "sourceKind": "local",
+      "path": "tests/parity/matrix.json",
+      "command": "node --test tests/parity/matrix.test.mjs",
+      "test": "the six target platforms exclude WASM/web, map observed iOS cells, and keep Android/HarmonyOS capability cells unknown",
+      "observedAt": "2026-12-20",
+      "commit": "04670be17987e01455f2096e612402967f05bcf1",
+      "ciRun": 50600083489,
+      "ciJob": "156132794316",
+      "checksum": "2412021406753178770",
+      "testCount": "iOS host 4/4; iOS proof 12/12; combined 16/16; capability report 13 observed / 4 partial / 0 unsupported / 0 skipped; two byte-identical launches",
+      "boundary": "ios-simulator-cpu-coretext-not-physical-device-L3",
+      "supports": "Open PR #34 head 04670be17987e01455f2096e612402967f05bcf1 fresh CI run 50600083489 iOS job 156132794316 observed Xcode 26.6/iphonesimulator 26.5 compiling arm64-apple-ios15.0-simulator, the route proof with checksum 2412021406753178770 and CoreText status 0, and a repeat-identical 17-capability report on iOS 26.2 with iPhone 16e, logical 48x32 at scale 2. The checked-in parity matrix maps 13 iOS cells supported and Clip, TextShaping, EmojiText, AsyncImage partial from that simulator artifact; Android/HarmonyOS capability cells remain unknown. This is CPU/CoreText/UIKit CALayer simulator behavior evidence only, not physical-device L3, an iOS Metal backend, or accessibility certification."
     },
     "sun-web-scope": {
       "sourceKind": "local",
       "path": "tests/parity/matrix.json",
       "command": "node --test tests/parity/matrix.test.mjs",
-      "test": "the six target platforms exclude WASM/web and keep mobile capability cells unknown",
+      "test": "the six target platforms exclude WASM/web, map observed iOS cells, and keep Android/HarmonyOS capability cells unknown",
       "observedAt": "2026-12-20",
       "commit": "f3d0b7506622a66a8ea6f0bdf5d1a69954c45c7f",
       "ciRun": 50534867927,
       "ciJob": 155929363786,
       "testCount": "wasm-gc core 813/813; scene 2/2",
-      "supports": "WASM/web remains excluded from the six Sun parity target columns; separate wasm-gc partial evidence lives in wasmWebEvidence, the root provider remains native-only, fresh main CI observed 813/813 core and 2/2 scene tests, and mobile capability cells remain unknown."
+      "supports": "WASM/web remains excluded from the six Sun parity target columns; separate wasm-gc partial evidence lives in wasmWebEvidence, the root provider remains native-only, fresh main CI observed 813/813 core and 2/2 scene tests, and mobile wasm hosts remain unknown. iOS capability cells are mapped only from the separate simulator capability report, while Android and HarmonyOS capability cells remain unknown."
     },
     "sun-browser-smoke": {
       "sourceKind": "local",

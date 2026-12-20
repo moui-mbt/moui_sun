@@ -68,7 +68,7 @@ The current executable evidence routes are:
 | macOS | `sun_cpu` fallback; internal `sun_metal` when a compatible native surface and Metal probe succeed, else internal Vulkan when its probe succeeds | Native CI and macOS host-smoke behavior evidence |
 | Windows | `sun_cpu` through the MoUI host CPU-present target; internal D3D12 first when its probe succeeds, then internal Vulkan and GLES through portable paths. D3D12 has legacy offscreen proof and fresh main CI run `50534867927` (job `155929363640`, commit `f3d0b75`) observed repeat-identical checksums for the 11 accepted shared fill/clip/transform/opacity/proof-only texture scenes matching GLES, while five stroke fixtures gate-reject to CPU, Windows Vulkan/GLES runtime probes skipped without loaders, and unavailable hosts report explicit SKIP with stage diagnostics; Windows Vulkan and GLES runtime device evidence remains unobserved | Native CI plus D3D12 offscreen WARP/hardware or explicit SKIP behavior evidence; not physical-desktop L3 |
 | Linux | `sun_cpu` through the MoUI host CPU-present target; internal Vulkan then GLES render their supported visual subsets offscreen when probes succeed, with one-shot CPU fallback. Both share the backend-neutral feature/texture proof contract and record llvmpipe repeat-identical checksums | Native CI plus lavapipe/llvmpipe offscreen proof behavior evidence; not physical-desktop L3 |
-| iOS | `IosHostSurface` CPU present route plus the shared CoreText bridge | `supported` at route level after the CI-observed simulator proof; per-capability cells stay `unknown` until mapped |
+| iOS | `IosHostSurface` CPU present route plus the shared CoreText bridge; `scripts/ios/run-simulator-proof.sh` runs the route proof and 17 deterministic CPU/CoreText capability scenes twice | `supported` at route level; open PR #34 head `04670be` fresh CI run `50600083489` (job `156132794316`) observed Xcode 26.6 / iPhoneSimulator 26.5 compiling `arm64-apple-ios15.0-simulator`, the route proof on `iOS 26.2` / `iPhone 16e` with checksum `2412021406753178770` and CoreText status `0`, and a repeat-identical capability report mapping 13 iOS cells `supported` and 4 bounded `partial` cells (`Clip`, `TextShaping`, `EmojiText`, `AsyncImage`) under boundary `ios-simulator-cpu-coretext-not-physical-device-L3`; not physical-device L3 or an iOS Metal backend |
 | Android | `AndroidHostSurface` CPU present route plus the JNI `android.text` bridge and managed-emulator Activity/JNI harness; `scripts/android/build.sh` builds both ABIs and compiles/links the internal GLES native object against system EGL/GLESv2; `scripts/android/build-proof-apk.sh` builds and verifies the x86_64 proof APK; GLES host-simulated smoke is labeled `offscreen-gles-android-host-sim` | `partial`; fresh CI run `50534867927` (job `155929363730`, commit `f3d0b75`) observed host tests `1024/1024`, GLES package `12/12` host-simulated, whitebox `7/7`, both NDK ABI compiles, the host JVM/JNI checksum proof, host-simulated GLES checksum `13094778244054615789`, and a verified `233966`-byte APK (SHA-256 `51d859d4675bcabb0ab3d5ee6d9a7fb2e7734bec957f4a0dcacb5c0c9c32ca5f`), but the managed-emulator run emitted a `/dev/kvm` permission `SKIP` before boot under `emulator-route-level-not-physical-device-L3`, so runtime presentation/text and per-capability cells remain unobserved/`unknown` |
 | HarmonyOS | `HarmonyOsHostSurface` source-only CPU/ArkUI route plus the typed ArkGraphics2D text bridge | `partial`; fresh CI run `50534867927` (job `155929363667`, commit `f3d0b75`) observed host tests `9/9` twice and portable shim/RGBA/text/shared smoke checks pass, but the OHOS build skipped because `OHOS_NDK_HOME` is not set and `runtimeObserved` remained false, so no OHOS build/link or device/emulator runtime proof has been observed and per-capability cells stay `unknown` |
 
@@ -168,12 +168,18 @@ See [accessibility.md](accessibility.md) for the model, limits, host contract,
 desktop adapter routes, evidence boundary, and the remaining platform routes.
 
 The iOS route is a CPU/CALayer adapter, not a Metal route. Its shared smoke
-scene checksum and `CALayer.contents` readback are route evidence for the
+scene checksum and `CALayer.contents` readback remain route evidence for the
 presentation boundary; fresh main CI run `50534867927` (job `155929363469`,
 commit `f3d0b75`) observed that route pass with `6/6` host tests, checksum
-`2412021406753178770`, and CoreText status `0`. The shared scene does not map
-each of the 17 capabilities to an iOS cell, so the iOS capability cells keep
-citing the iOS gap audit until per-capability evidence exists.
+`2412021406753178770`, and CoreText status `0` on `iOS 26.4.1 (iPhone)`. Open
+PR #34 head `04670be17987e01455f2096e612402967f05bcf1` fresh CI run
+`50600083489` (job `156132794316`) then observed the route proof plus two
+byte-identical 17-capability report launches on `iOS 26.2` with `iPhone 16e`,
+Xcode `26.6`, SDK `iphonesimulator 26.5`, logical `48x32`, and scale `2`.
+That artifact maps 13 iOS cells to `supported` and keeps `Clip`,
+`TextShaping`, `EmojiText`, and `AsyncImage` as bounded `partial` cells with
+`gap-ios`; it proves CPU/CoreText/CALayer simulator behavior only, not
+physical-device L3 or iOS Metal.
 
 The Android route remains CPU presentation, not an Android runtime GPU
 presentation route. Its NDK build compiles the JNI/ANativeWindow implementation
@@ -441,14 +447,15 @@ Every cell must have one of these statuses:
 
 The desktop cells are `supported` or `partial` because the native CI jobs run
 the renderer tests, golden scenes, provider tests, and host presentation
-regressions. The iOS capability cells remain `unknown`: the route has a
-checked-in CPU/CALayer adapter and simulator proof, but no per-capability iOS
-test or artifact has been mapped yet. The Android cells remain `unknown`
-because the CI-observed host proof is not an Android runtime capability test.
-The HarmonyOS cells are `unknown` because only host-side adapter evidence exists
-and no OHOS build/link or device/emulator proof has been observed. All mobile
-rows cite a `gap-audit` evidence entry; they do not borrow a Linux test or the
-shared smoke scene as capability proof.
+regressions. The iOS capability cells are mapped only from the bounded
+simulator capability report: 13 cells are `supported`, while `Clip`,
+`TextShaping`, `EmojiText`, and `AsyncImage` are `partial` and cite both their
+proof artifact and `gap-ios`. The Android cells remain `unknown` because the
+CI-observed host proof is not an Android runtime capability test. The
+HarmonyOS cells are `unknown` because only host-side adapter evidence exists
+and no OHOS build/link or device/emulator proof has been observed. Android and
+HarmonyOS rows cite a `gap-audit` evidence entry; no mobile cell borrows a
+desktop test or the shared route smoke as capability proof.
 
 ## Evidence model
 
@@ -512,8 +519,10 @@ node tests/parity/run.mjs --require-complete
 
 The default command exits `0` for a format-complete skeleton even when the
 report is `incomplete`, because the visual reference and per-capability mobile
-evidence are expected to be absent in this P0 step; the iOS route has only
-route-level evidence. It exits `1` for a validation error or a failed suite.
+runtime evidence are expected to be absent in this P0 step. A bounded iOS
+simulator capability report now maps the iOS cells, but Android/HarmonyOS
+capability evidence, physical-device runtime evidence, and the visual reference
+remain absent. It exits `1` for a validation error or a failed suite.
 `--require-complete` makes `incomplete` a failure. Skipped suites and skipped
 visual checks are never counted as passed.
 
@@ -671,9 +680,11 @@ an unavailable loader/compiler/adapter is an explicit `SKIP`, while a malformed
 report or checksum mismatch fails. The Android job runs the GLES package host
 tests, compiles/links `sun_gles.c` for both ABIs against system
 `libEGL`/`libGLESv2`, validates the per-ABI `build.json` fields, and runs the
-host-simulated GLES smoke with `offscreen-gles-android-host-sim`. The iOS, macOS,
-and HarmonyOS jobs keep their existing routes and are not changed by the GLES
-or D3D12 backends.
+host-simulated GLES smoke with `offscreen-gles-android-host-sim`. The iOS job
+adds only the bounded simulator capability proof, strict parity validation for
+an executed report, and an explicit `SKIP:` report when simulator
+prerequisites are unavailable; the macOS and HarmonyOS jobs keep their existing
+routes and none of those jobs is changed by the GLES or D3D12 backends.
 The Linux job runs `tests/text_conformance`, `tests/text_v2`, and
 `tests/text_v3` twice and requires each suite's `report.json` and `summary.md`
 to be byte-identical across the two runs; all three artifact directories are

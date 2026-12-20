@@ -286,14 +286,24 @@ premultiplied RGBA `CGImage`, with the logical size, scale factor, and
 top-down/bottom-up orientation handled explicitly. Its CoreText bridge reuses
 the accepted native CoreText implementation behind `TARGET_OS_IPHONE`
 conditionals; iOS does not introduce a separate MoonBit text stack. The route
-is compiled by `scripts/ios/build.sh` against the iPhone simulator SDK and is
-documented in [ios-route.md](ios-route.md). Fresh main CI run `50534867927` (iOS
-job `155929363469`, commit `f3d0b75`) observed `6/6` host tests and a passing
-simulator proof with Xcode `26.6`, SDK `iphonesimulator 26.5`, runtime
-`iOS 26.4.1 (iPhone)`, checksum `2412021406753178770`, and CoreText status `0`,
-so the host matrix records iOS as `supported` at the build/present-route level.
-Individual renderer capabilities remain `unknown` on iOS, and the route does
-not claim an iOS Metal backend or physical-device L3.
+is compiled by `scripts/ios/build.sh` against the iPhone simulator SDK, and
+`scripts/ios/run-simulator-proof.sh` runs the route proof plus 17 deterministic
+CPU/CoreText capability scenes twice; the route is documented in
+[ios-route.md](ios-route.md). Open PR #34 head
+`04670be17987e01455f2096e612402967f05bcf1` fresh CI run `50600083489` (iOS job
+`156132794316`) observed Xcode `26.6`, SDK `iphonesimulator 26.5`, compile for
+`arm64-apple-ios15.0-simulator`, runtime `iOS 26.2` on simulator `iPhone 16e`,
+logical `48x32` at scale `2`, `96x64` top-down readback, all route checksums at
+`2412021406753178770`, CoreText status `0`, and combined native tests `16/16`.
+The repeat-identical finalized `artifacts/ios/capabilities.json` report records
+`13` observed capabilities mapped to `supported` iOS parity cells and `4`
+bounded partials (`Clip`, `TextShaping`, `EmojiText`, `AsyncImage`) under
+boundary `ios-simulator-cpu-coretext-not-physical-device-L3`, so the host matrix
+records iOS as `supported` at the build/present-route level and the parity
+matrix maps iOS only from this simulator artifact. Android and HarmonyOS
+capability cells remain `unknown`; the route does not claim an iOS Metal
+backend, physical-device L3, a physical iPhone/iPad or App Store runtime, or
+screen-reader/accessibility certification.
 
 ### HarmonyOS presentation boundary
 

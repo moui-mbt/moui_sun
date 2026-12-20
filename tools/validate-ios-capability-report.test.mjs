@@ -173,11 +173,11 @@ function runtimeReport() {
     orientation: "top-down",
     xcode: "Xcode 26.6",
     sdk: "iphonesimulator 26.5",
-    iosRuntime: "iOS 26.4.1",
-    device: "iPhone 16 Pro",
+    iosRuntime: "iOS 26.2",
+    device: "iPhone 16e",
     deviceModel: "iPhone",
-    simulatorUdid: "11111111-2222-3333-4444-555555555555",
-    runtimeIdentifier: "com.apple.CoreSimulator.SimRuntime.iOS-26-4",
+    simulatorUdid: "9BCEBB3C-0C28-41F3-AB47-A863C2F4A483",
+    runtimeIdentifier: "com.apple.CoreSimulator.SimRuntime.iOS-26-2",
     coreTextStatus: 0,
   };
   report.repeat = {
@@ -254,11 +254,11 @@ function matrixWithRuntimeEvidence(report) {
         capability: entry.id,
         checksum: entry.sceneChecksum,
         boundary: IOS_CAPABILITY_BOUNDARY,
-        ciRun: "50534867927",
-        ciJob: "155929363469",
+        ciRun: "50600083489",
+        ciJob: "156132794316",
         ciArtifact: "moui-sun-ios-proof",
         pullRequest: "https://github.com/moui-mbt/moui_sun/pull/34",
-        headSha: "0123456789abcdef0123456789abcdef01234567",
+        headSha: "04670be17987e01455f2096e612402967f05bcf1",
       };
     }
   }
@@ -526,7 +526,14 @@ test("parity consistency accepts skipped cells unknown and runtime evidence matc
   const catalog = readCapabilityCatalog();
   const skipped = skippedCapabilityReport();
   assert.deepEqual(validateMatrix(matrix, catalog).errors, []);
-  assert.deepEqual(validateCapabilityMatrixConsistency(skipped, matrix).errors, []);
+  const unknownMatrix = structuredClone(matrix);
+  for (const row of unknownMatrix.capabilities) {
+    row.cells.ios = { status: "unknown", evidence: ["gap-ios"] };
+  }
+  assert.deepEqual(
+    validateCapabilityMatrixConsistency(skipped, unknownMatrix).errors,
+    [],
+  );
 
   const report = runtimeReport();
   const runtimeMatrix = matrixWithRuntimeEvidence(report);
@@ -633,8 +640,8 @@ test("CLI and skipped-report writer validate JSON files on disk", () => {
         "--matrix",
         "tests/parity/matrix.json",
       ]),
-      1,
-      "the checked-in matrix must not accept observed iOS cells before they are mapped",
+      0,
+      "the checked-in matrix must match the observed runtime capability fixture",
     );
 
     const malformedPath = join(directory, "malformed.json");

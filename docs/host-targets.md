@@ -183,8 +183,9 @@ byte-identical pixels. The browser runner writes
 
 WebGPU is not implemented, and physical/real-device browser presentation is not
 observed; current browser evidence is headless Linux CI behavior only. This is
-not a mobile route, so iOS, Android, HarmonyOS, and all mobile wasm hosts stay
-`unknown`.
+not a mobile route, so iOS, Android, and HarmonyOS mobile wasm hosts stay
+`unknown`; the separate iOS CPU/CoreText simulator capability report does not
+promote any mobile wasm host.
 
 ## Accessibility route
 
@@ -252,18 +253,28 @@ Android CI job runs the GLES smoke on the Linux runner with the
 route evidence only; they do not promote Android capability cells or claim an
 Android runtime, emulator, or physical-device proof.
 
-iOS has a checked-in UIKit/CALayer CPU adapter, CoreText bridge, and
-`scripts/ios/build.sh` simulator route. Fresh main CI run `50534867927` (iOS
-job `155929363469`, commit `f3d0b75`) passed `6/6` host tests and compiled the
-route for `arm64-apple-ios15.0-simulator` with Xcode 26.6 / SDK
-`iphonesimulator 26.5`, observing the simulator proof pass on runtime
-`iOS 26.4.1 (iPhone)` (`expected`, `presented`, and CALayer readback checksums
-all `2412021406753178770`; CoreText status `0`). The route-level target is
-therefore `supported`. This does not promote the per-capability parity cells:
-the shared smoke scene is not evidence for each of the 17 renderer capabilities.
-See [ios-route.md](ios-route.md) for the exact evidence boundary. The route is
-CPU presentation only; it does not imply an iOS Metal backend or
-physical-device L3.
+iOS has a checked-in UIKit/CALayer CPU adapter, CoreText bridge, `scripts/ios/build.sh`
+build route, and `scripts/ios/run-simulator-proof.sh` route/capability proof
+runner. Open PR #34 head `04670be17987e01455f2096e612402967f05bcf1` fresh CI
+run `50600083489` (iOS job `156132794316`) observed Xcode 26.6 / SDK
+`iphonesimulator 26.5` compiling `arm64-apple-ios15.0-simulator`, passing the
+simulator route proof and two byte-identical 17-capability report launches on
+runtime `iOS 26.2` with device `iPhone 16e` (UDID
+`9BCEBB3C-0C28-41F3-AB47-A863C2F4A483`), logical `48x32` at scale `2`, and
+`96x64` top-down readback. Expected, presented, and CALayer readback checksums
+all equal `2412021406753178770`, CoreText status is `0`, and combined native
+tests passed `16/16` (`moui_sun/host/ios` `4/4`, `tests/ios_proof` `12/12`).
+The finalized report records `13` observed capabilities mapped to `supported`
+iOS parity cells and `4` bounded partials (`Clip`, `TextShaping`, `EmojiText`,
+`AsyncImage`) under boundary `ios-simulator-cpu-coretext-not-physical-device-L3`;
+`0` capabilities are unsupported or skipped. The route-level target is
+therefore `supported`, and the 17 capability cells are mapped only from this
+simulator artifact. This is CPU/CoreText/UIKit `CALayer` behavior evidence only;
+it is not physical-device L3, not a physical iPhone/iPad or App Store runtime
+claim, not an iOS Metal/physical GPU backend, and not screen-reader or
+accessibility certification. Android and HarmonyOS capability cells remain
+unknown. See [ios-route.md](ios-route.md) for the exact per-capability scenes,
+partial reasons, and evidence boundary.
 
 HarmonyOS has a checked-in OHOS/ArkUI CPU adapter, typed ArkGraphics2D text
 bridge, portable shim, and `scripts/harmonyos/build.sh` route. Fresh main CI run

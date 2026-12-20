@@ -538,6 +538,17 @@ jobs:
         run: |
           node --test tools/validate-ios-capability-report.test.mjs
           node tools/validate-ios-capability-report.mjs artifacts/ios/capabilities.json
+          if node -e '
+          const fs = require("node:fs");
+          const report = JSON.parse(fs.readFileSync("artifacts/ios/capabilities.json", "utf8"));
+          const executed =
+            report.runtime?.platform === "ios-simulator-capability-run" &&
+            report.status !== "skipped";
+          process.exit(executed ? 0 : 1);
+          '; then
+            node tools/validate-ios-capability-report.mjs artifacts/ios/capabilities.json \
+              --matrix tests/parity/matrix.json
+          fi
 
       - name: Report the iOS proof status
         if: ${{ always() }}

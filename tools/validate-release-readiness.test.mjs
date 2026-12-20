@@ -47,7 +47,7 @@ const FIXTURE_FILES = [
 function copyFile(root, relativePath) {
   const target = join(root, relativePath);
   mkdirSync(dirname(target), { recursive: true });
-  cpSync(join(repoRoot, relativePath), target);
+  cpSync(join(repoRoot, relativePath), target, { recursive: true });
 }
 
 function createFixture() {

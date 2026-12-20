@@ -26,18 +26,21 @@
     },
     "mobile": {
       "status": "partial",
-      "scope": "Merged main f3d0b75 fresh CI run 50534867927: iOS job 155929363469 has route-level simulator proof (6/6 host tests, checksums 2412021406753178770, CoreText 0); Android job 155929363730 has partial CPU/JNI host proof 1024/1024, GLES package 12/12 host-simulated, NDK compile/link both ABIs, and verified 233966-byte API-35 APK, while managed-emulator proof skipped before boot on inaccessible /dev/kvm; HarmonyOS job 155929363667 passed host 9/9 twice but skipped OHOS build because OHOS_NDK_HOME is unset",
+      "scope": "Open PR #34 head 04670be17987e01455f2096e612402967f05bcf1 fresh CI run 50600083489 iOS job 156132794316 observed Xcode 26.6/iphonesimulator 26.5 compiling arm64-apple-ios15.0-simulator, route proof on iOS 26.2 with iPhone 16e (UDID 9BCEBB3C-0C28-41F3-AB47-A863C2F4A483), logical 48x32 at scale 2, route checksums 2412021406753178770, CoreText 0, combined native tests 16/16 (host ios 4/4, ios_proof 12/12), and two byte-identical 17-capability report launches: 13 observed capabilities mapped to supported iOS parity cells and 4 bounded partials (Clip, TextShaping, EmojiText, AsyncImage) under boundary ios-simulator-cpu-coretext-not-physical-device-L3. At merged main f3d0b75, fresh CI run 50534867927 Android job 155929363730 has partial CPU/JNI host proof 1024/1024, GLES package 12/12 host-simulated, NDK compile/link both ABIs, and verified 233966-byte API-35 APK, while managed-emulator proof skipped before boot on inaccessible /dev/kvm; HarmonyOS job 155929363667 passed host 9/9 twice but skipped OHOS build because OHOS_NDK_HOME is unset. Android/HarmonyOS capability cells remain unknown.",
       "evidence": [
         "checks/host-targets.json",
         "tests/parity/matrix.json",
         "docs/ios-route.md",
         "docs/android-route.md",
-        "docs/harmonyos-route.md"
+        "docs/harmonyos-route.md",
+        "tests/ios_proof",
+        "tools/validate-ios-capability-report.mjs"
       ],
       "remaining": [
         "Android managed-emulator presentation/PixelCopy/text proof remains unobserved because fresh CI run 50534867927 skipped before boot when /dev/kvm was not readable/writable by the runner; HarmonyOS OHOS build/link and device or emulator presentation evidence remain unobserved.",
-        "iOS physical-device evidence and simulator presentation beyond route/smoke scope remain unobserved.",
-        "Per-capability mobile parity cells remain unknown."
+        "iOS physical-device L3, physical iPhone/iPad/App Store runtime, iOS Metal/physical GPU, screen-reader/accessibility certification, and real host async I/O remain unobserved.",
+        "iOS Clip arbitrary path-mask clipping, full TextShaping/EmojiText shaping and glyph-ink proof, and real host AsyncImage scheduling/retry/cancellation/threaded delivery remain partial.",
+        "Android and HarmonyOS capability cells remain unknown; iOS simulator evidence does not promote them."
       ]
     },
     "web": {
@@ -110,6 +113,7 @@
       ],
       "remaining": [
         "TextShaping and EmojiText are partial in the provider catalog.",
+        "iOS TextShaping and EmojiText remain partial on the simulator: bounded Latin CoreText paragraph/caret behavior and bounded COLR v0/CPAL two-layer pixels are observed, not full shaping, color-emoji clusters, COLR v1 paints, or glyph-ink coverage.",
         "Full UBA property tables, BN handling, multi-paragraph base direction, and BD16 canonical-equivalent bracket resolution remain unproved.",
         "COLR v1 variation paints/store, PaintComposite, PaintClipList, PaintColrGlyph, composite-glyph clips, exact two-circle radial interpolation, linear p2 behavior, and full color-emoji shaping remain unproved.",
         "No full ICU/HarfBuzz-grade shaping or real-font color-glyph ink proof is claimed."
@@ -156,7 +160,7 @@
       "remaining": [
         "Cross-platform native IME proofs for Windows and Linux remain unobserved.",
         "GPU text/image parity remains unsupported outside the proof-only internal RGBA8 texture/composite path.",
-        "Mobile input and image parity evidence remains unknown."
+        "Mobile input parity and full mobile image/async-I/O parity remain unobserved; the iOS simulator report covers bounded Image rendering and AsyncImage in-memory state transitions only, and Android/HarmonyOS image/input cells remain unknown."
       ]
     },
     "performance": {

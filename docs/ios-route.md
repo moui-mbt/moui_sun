@@ -9,20 +9,38 @@ scene is rendered by the existing CPU renderer, then handed to
 ## Current status
 
 The checked-in host matrix records iOS as `supported` at the host-route level.
-The adapter, CoreText bridge, build route, and simulator proof are checked in.
-Fresh main CI run `50534867927` (iOS job `155929363469`, commit `f3d0b75`)
-observed `6/6` host tests and the macOS CI job compile the adapter for
+The adapter, CoreText bridge, build route, simulator proof, and the
+17-capability proof report are checked in. Open PR
+[#34](https://github.com/moui-mbt/moui_sun/pull/34) at head
+`04670be17987e01455f2096e612402967f05bcf1` ran fresh CI run
+`50600083489` ([iOS job
+`156132794316`](https://github.com/moui-mbt/moui_sun/actions/runs/50600083489/job/156132794316)).
+That job observed `moon fmt --check` and 16/16 combined native tests
+(`moui_sun/host/ios` 4/4 plus `tests/ios_proof` 12/12, including the six-test
+legacy route/proof subset), compiled the adapter for
 `arm64-apple-ios15.0-simulator` with Xcode 26.6 and the iPhoneSimulator 26.5
-SDK, then observed the simulator proof pass on runtime `iOS 26.4.1 (iPhone)`.
-The expected, presented, and `CALayer.contents` readback checksums were all
-`2412021406753178770`; the frame read back top-down at 96x64, and CoreText
-smoke status was `0`. See the
-[CI run](https://github.com/moui-mbt/moui_sun/actions/runs/50534867927) and
-[iOS job](https://github.com/moui-mbt/moui_sun/actions/runs/50534867927/job/155929363469).
+SDK, and passed the simulator route proof plus all 17 capability scenes on
+runtime `iOS 26.2` with simulator device `iPhone 16e`. Expected, presented, and
+`CALayer.contents` readback checksums were all `2412021406753178770`; the frame
+read back top-down at 96x64; CoreText status was `0`.
 
-This evidence boundary is simulator route behavior, not physical-device L3. It
-does not promote the 17 per-capability parity cells; those remain `unknown`
-until each capability has a platform-specific test or artifact.
+The two simulator launches produced byte-identical raw capability reports, and
+the finalized `artifacts/ios/capabilities.json` passed validation with
+`13` observed capabilities, `4` bounded partial capabilities, `0` unsupported,
+and `0` skipped. The scene checksums repeated identically across fresh CPU
+renderers and across the two runner launches. The earlier merged-main run
+`50534867927` (iOS job `155929363469`, commit `f3d0b75`) observed only the
+shared route smoke on runtime `iOS 26.4.1 (iPhone)`, with `6/6` legacy host
+tests; this document records the simulator runtime named by the current
+artifact rather than assuming a fixed runtime across runner images.
+
+This evidence boundary is simulator behavior only:
+`ios-simulator-cpu-coretext-not-physical-device-L3`. It is not physical-device
+L3, not a physical iPhone/iPad or App Store runtime claim, and not an iOS Metal
+backend, physical GPU, or screen-reader/accessibility certification. The 13
+observed cells cover bounded scenes on the CPU/CoreText/UIKit `CALayer` route;
+`Clip`, `TextShaping`, `EmojiText`, and `AsyncImage` stay `partial` for the
+reasons below, and Android/HarmonyOS capability cells remain `unknown`.
 
 Android and HarmonyOS remain separate mobile targets. They are not covered by
 this route. HarmonyOS has its own source-only CPU/ArkUI route documented in
@@ -91,15 +109,25 @@ Generated evidence is written under `artifacts/ios/`:
 
 - `build.json` records the Xcode version, SDK, deployment target, arch,
   triple, and build status.
-- `proof.json` records the simulator proof status, expected/presented/readback
-  checksums, dimensions, scale, and CoreText status.
-- `proof-console.log` records the `simctl` console output.
+- `proof.json`, `proof-run1.json`, and `proof-run2.json` record the simulator
+  route proof status, expected/presented/readback checksums, dimensions, scale,
+  and CoreText status for the two launches.
+- `capabilities.json` is the finalized 17-capability report;
+  `capabilities-run1.json` and `capabilities-run2.json` are the raw launches.
+- `simulator-device.json` records the selected UDID, runtime identifier,
+  device name/type, and selection rule.
+- `proof-console.log`, `proof-console-run1.log`, and
+  `proof-console-run2.log` record the `simctl` console output.
 - `MoUISunIosProof.app/` and `libmoui_sun_ios.a` are the compiled artifacts.
 
-On a non-macOS host the build writes `status: "skipped"` with an explicit
-reason and exits successfully. CI has a separate guard that rejects a skipped
-build on the macOS runner, so a missing Xcode toolchain cannot masquerade as
-compile evidence.
+On a non-macOS host `bash scripts/ios/build.sh` writes
+`status: "skipped"` with reason
+`iOS builds require macOS with Xcode and the iPhone simulator SDK; this host is not macOS`,
+prints `SKIP: iOS builds require macOS with Xcode; see artifacts/ios/build.json`,
+and exits `0`. A host without `xcrun` or `xcodebuild` likewise writes an
+explicit skipped reason. CI has a separate guard that rejects a skipped build
+on the macOS runner, so a missing Xcode toolchain cannot masquerade as compile
+evidence.
 
 ## Simulator proof
 
@@ -118,12 +146,128 @@ The proof app:
    vertical inversion, and records an FNV-1a checksum;
 5. runs a CoreText discovery, metrics, UTF-32 measurement, and registration
    smoke.
+6. runs `moui_ios_capabilities_run` at logical 48x32 and scale 2, attaches each
+   fresh CPU/CoreText scene to `IosHostSurface`, verifies the registered
+   bundled `SunSmoke` CoreText fixture metrics/carets, records probes, pixel
+   counts, commands, features, checksums, and boundary, and writes
+   `Documents/ios-capabilities.json`.
 
-`run-simulator-proof.sh` boots the first available iPhone simulator, installs
-the app, copies `Documents/ios-proof.json` into `artifacts/ios/proof.json`, and
-exits non-zero on a checksum, dimension, orientation, or CoreText failure. If
-CoreSimulator has no available runtime it writes an explicit `skipped` report.
-It never treats a skip as a pass.
+`run-simulator-proof.sh` applies bounded bootstatus (240s), install (60s),
+launch (120s), container-copy (30s), cleanup (30s), and finalizer (60s)
+timeouts. It boots the first available iPhone simulator, installs the app, and
+launches it twice. Each launch copies `Documents/ios-proof.json` and
+`Documents/ios-capabilities.json` into `proof-runN.json` and
+`capabilities-runN.json`. The runner requires canonical equality of the route
+proof reports, byte equality of the raw capability reports, and both launch
+statuses `0`; `scripts/ios/finalize-capability-report.mjs` then fills exact
+runtime/device/build/proof metadata into the finalized pretty JSON and runs
+`tools/validate-ios-capability-report.mjs`. Cleanup terminates and uninstalls
+the app. Any route proof, capability scene, finalization, metadata, or
+validation failure writes an explicit failed proof and a skipped capability
+report prefixed `SKIP: the iOS simulator proof failed before capability
+evidence was finalized:` and exits non-zero. A skip is never treated as a pass.
+
+On a non-macOS host, `bash scripts/ios/run-simulator-proof.sh` writes
+`proof.json` with `status: "skipped"`, prints and records
+`SKIP: iOS simulator proof requires macOS with Xcode and CoreSimulator`, writes
+`capabilities.json` with all 17 entries `skipped`, reason
+`SKIP: iOS simulator proof requires macOS with Xcode and CoreSimulator`, zero
+measurements, and `repeat: false` flags, then exits `0`. An unavailable
+`xcrun`, a skipped build, no available CoreSimulator device, or no available
+iPhone runtime each writes an explicit skip reason. The unexecuted report model
+defaults to `SKIP: iOS simulator capability scenes were not executed on this
+host; native logic checks and Linux builds are not iOS runtime evidence.`
+
+CI uploads `artifacts/ios/` as artifact `moui-sun-ios-proof`. The iOS validation
+step runs `node --test tools/validate-ios-capability-report.test.mjs` (13/13)
+and `node tools/validate-ios-capability-report.mjs
+artifacts/ios/capabilities.json`; when the report is runtime-executed
+(`observed` or `partial`) it also runs the strict parity check
+`node tools/validate-ios-capability-report.mjs
+artifacts/ios/capabilities.json --matrix tests/parity/matrix.json`. A skipped
+or unexecuted report must keep iOS matrix cells unknown and cite `gap-ios`;
+that strict check is therefore not applied to the Linux-host skipped report.
+
+## Observed simulator runtime and repeatability
+
+Observed on open PR #34 head `04670be17987e01455f2096e612402967f05bcf1`, CI run
+`50600083489`, iOS job `156132794316`, artifact `moui-sun-ios-proof`:
+
+| Field | Observed value |
+|---|---|
+| Build (`build.json`) | `status: passed`; Xcode `Xcode 26.6`, SDK `iphonesimulator 26.5`, triple `arm64-apple-ios15.0-simulator`, deployment target `15.0` |
+| Simulator runtime | `iOS 26.2` (`com.apple.CoreSimulator.SimRuntime.iOS-26-2`) |
+| Device | `iPhone 16e` (model `iPhone`, device type `com.apple.CoreSimulator.SimDeviceType.iPhone-16e`) |
+| UDID | `9BCEBB3C-0C28-41F3-AB47-A863C2F4A483` |
+| Selection | first-available iPhone simulator |
+| Frame | logical `48x32`, scale `2`, readback `96x64` top-down |
+| Presentation route | `IosHostSurface-CPU-CoreText` |
+| Route proof | expected, presented, and CALayer readback checksums all `2412021406753178770`; `presentStatus: 0`; `coreTextStatus: 0` |
+| Capability report | `schemaVersion: 1`, kind `moui-sun-ios-capability-report`, suite `tests/ios_proof`, status `partial`, algorithm `fnv1a64` |
+| Summary | total `17`, observed `13`, partial `4`, unsupported `0`, skipped `0` |
+| Repeat | `sceneChecksumsEqualAcrossFreshRenderers: true`; `runnerTwoLaunchReportsEqual: true`; both raw launches are 10585-byte byte-identical JSON files |
+| Boundary | `ios-simulator-cpu-coretext-not-physical-device-L3` |
+
+## Observed per-capability simulator results
+
+Every row carries boundary
+`ios-simulator-cpu-coretext-not-physical-device-L3`, `repeatEqual: true`,
+`fnv1a64 === sceneChecksum`, and the exact commands/features below. Partial rows
+use the exact `PARTIAL:` reasons in the next section.
+
+| Capability | Status | FNV-1a64 scene checksum | Non-clear pixels | Probes `(x,y)=[r,g,b,a]` | Commands | Features |
+|---|---|---:|---:|---|---|---|
+| Rect | observed | `12154383016083819045` | 2560 | `(0,0)=[255,255,255,255]`; `(20,32)=[26,89,242,255]`; `(57,24)=[242,38,38,255]` | `Clear, FillRect, StrokeRect` | `rect-fill, rect-stroke` |
+| RoundedRect | observed | `4628549493973496085` | 2280 | `(0,0)=[255,255,255,255]`; `(26,30)=[38,191,77,255]`; `(70,10)=[230,64,38,255]`; `(6,8)=[255,255,255,255]` | `Clear, FillRoundedRect, StrokeRoundedRect` | `rounded-rect-fill, rounded-rect-stroke, rounded-corner-radius` |
+| Gradient | observed | `3558750396220216797` | 3688 | `(10,18)=[237,27,38,255]`; `(86,18)=[23,38,241,255]`; `(48,48)=[233,233,233,255]`; `(16,44)=[0,0,0,255]` | `Clear, FillRoundedRectBrush, FillRoundedRectBrush` | `linear-gradient-two-stop, radial-gradient-two-stop` |
+| Shadow | observed | `13004414851892271447` | 3770 | `(4,4)=[255,255,255,255]`; `(46,26)=[38,115,230,255]`; `(46,48)=[175,175,175,255]` | `Clear, DrawShadow, FillRoundedRect` | `shadow-offset, shadow-blur-radius, shadow-alpha, shadow-behind-shape` |
+| Text | observed | `1774915586850465957` | 800 | `(12,24)=[0,0,0,255]`; `(30,24)=[0,0,0,255]`; `(80,10)=[255,255,255,255]` | `Clear, DrawText` | `latin-ab-fixture-render, fixture-font-registration, coretext-measure-ab, coretext-caret-boundaries` |
+| Image | observed | `3638273489132959429` | 400 | `(4,4)=[255,255,255,255]`; `(14,14)=[255,0,0,255]`; `(20,14)=[102,0,153,255]`; `(24,14)=[0,0,255,255]` | `Clear, DrawImage` | `rgba-png-data-uri-decode, image-bilinear-balanced-sampling, image-fit-contain` |
+| Clip | partial | `33442458261019285` | 2072 | `(0,0)=[255,255,255,255]`; `(18,16)=[26,89,242,255]`; `(54,18)=[38,191,77,255]`; `(40,6)=[255,255,255,255]`; `(82,32)=[242,51,38,255]`; `(70,32)=[255,255,255,255]` | `Clear, PushClip, FillRect, PopClip, PushRoundedClip, FillRect, PopRoundedClip, PushPathClip, FillRect, PopPathClip` | `clip-rect, clip-rounded, clip-path-shape-bounds` |
+| Transform | observed | `562367864633347541` | 1123 | `(2,2)=[255,255,255,255]`; `(32,16)=[26,115,242,255]`; `(52,12)=[26,115,242,255]`; `(64,24)=[255,255,255,255]` | `Clear, PushTransform, FillRect, PopTransform` | `transform-rotate, transform-scale, transform-translate` |
+| Opacity | observed | `2768446541682275237` | 2880 | `(2,2)=[255,255,255,255]`; `(20,28)=[255,127,127,255]`; `(72,28)=[127,153,255,255]` | `Clear, PushOpacity, FillRect, PopOpacity, PushLayer, FillRect, PopLayer` | `opacity-scope-half, layer-opacity-half` |
+| LayerCompositing | observed | `1797989322046442085` | 6144 | `(14,18)=[100,100,100,255]`; `(38,18)=[228,228,228,255]`; `(62,18)=[38,191,89,255]`; `(84,18)=[242,51,38,255]`; `(76,8)=[200,200,200,255]` | `Clear, FillRect, PushLayer, FillRect, PopLayer, PushLayer, FillRect, PopLayer, BeginRetainedLayer, FillRect, EndRetainedLayer, PushLayer, FillRect, PopLayer` | `layer-multiply, layer-screen, layer-retained-cache, layer-rounded-mask` |
+| BlendMode | observed | `3674668317476394533` | 6144 | `(14,18)=[100,100,100,255]`; `(38,18)=[228,228,228,255]`; `(62,18)=[188,188,188,255]`; `(86,18)=[100,100,100,255]` | `Clear, FillRect, PushLayer, FillRect, PopLayer, PushLayer, FillRect, PopLayer, PushLayer, FillRect, PopLayer, PushLayer, FillRect, PopLayer` | `blend-multiply, blend-screen, blend-overlay, blend-darken` |
+| FilterEffect | observed | `12500109422595472269` | 3292 | `(24,32)=[255,255,255,255]`; `(72,32)=[218,0,0,255]`; `(64,32)=[36,0,0,255]`; `(50,32)=[0,0,0,255]` | `Clear, PushFilter, FillRect, PopFilter, PushFilter, FillRect, PopFilter` | `filter-brightness-two, filter-blur-two, filter-scope` |
+| PathVector | observed | `18394003595939982318` | 3444 | `(4,4)=[255,255,255,255]`; `(48,32)=[115,31,153,255]`; `(48,12)=[242,38,38,255]` | `Clear, DrawPath` | `path-moveto, path-lineto, path-quadto, path-cubic, path-close, path-fill, path-stroke` |
+| ShaderEffect | observed | `4293300398703374581` | 2624 | `(12,12)=[242,13,13,255]`; `(28,12)=[13,26,242,255]`; `(68,28)=[13,209,49,255]`; `(48,8)=[0,0,0,255]` | `Clear, DrawShaderEffect, DrawShaderEffect` | `shader-checker-builtin, shader-vignette-builtin, shader-fallback-brush` |
+| TextShaping | partial | `1774915586850465957` | 800 | `(12,24)=[0,0,0,255]`; `(80,10)=[255,255,255,255]` | `Clear, DrawText` | `coretext-measure-latin-ab, cpu-paragraph-layout, caret-boundaries, renderer-text-maturity-diagnostic` |
+| EmojiText | partial | `14854132450383783221` | 400 | `(4,14)=[255,0,0,255]`; `(14,14)=[127,255,127,255]`; `(24,14)=[255,255,255,255]` | `Clear, DrawText` | `colr-v0-two-layer-glyph, cpal-palette-two-colors, color-glyph-raster, emoji-fallback-diagnostic` |
+| AsyncImage | partial | `3638273489132959429` | 400 | `(4,4)=[255,255,255,255]`; `(14,14)=[255,0,0,255]`; `(20,14)=[102,0,153,255]`; `(24,14)=[0,0,255,255]` | `Clear, DrawImage` | `async-loading-state, in-memory-png-completion-background-io, async-ready-rerender, async-placeholder-before-ready` |
+
+The `AsyncImage` probes are the final Ready-state pixels. Its Loading/Ready
+state transitions and placeholder-before-ready behavior are asserted in the
+scene logic and recorded through `async-loading-state`,
+`in-memory-png-completion-background-io`, `async-ready-rerender`, and
+`async-placeholder-before-ready`; the report does not add separate placeholder
+pixel fields. The partial boundary remains because no real host async I/O was
+observed.
+
+## Partial capability reasons
+
+- `Clip`: `PARTIAL: rect and rounded clips render through CPU masks; PushPathClip/PopPathClip degrades to the path shape bounds on the Sun CPU canvas, so arbitrary path-mask clipping is not observed.`
+- `TextShaping`: `PARTIAL: bounded Latin CoreText measurement and CPU paragraph/caret layout are observed; complex-script shaping, glyph-ink verification, and emoji shaping remain unobserved.`
+- `EmojiText`: `PARTIAL: bounded COLR v0/CPAL two-layer color-glyph pixels are observed; full color-emoji clusters, COLR v1 paints, and glyph-ink coverage remain unobserved.`
+- `AsyncImage`: `PARTIAL: in-memory async image Loading/Ready state transitions and completion through background_io=true are observed without network; real host async I/O scheduling, retry/cancellation, and threaded delivery remain unobserved.`
+
+## Validation commands
+
+```sh
+moon test moui_sun/host/ios tests/ios_proof --target native
+node --test tools/validate-ios-capability-report.test.mjs
+node tools/validate-ios-capability-report.mjs artifacts/ios/capabilities.json
+node tools/validate-ios-capability-report.mjs artifacts/ios/capabilities.json \
+  --matrix tests/parity/matrix.json
+node --test tests/parity/matrix.test.mjs
+```
+
+The Node validator rejects malformed or missing fields, boundary drift,
+command/feature drift, fabricated measurements, repeat mismatch, nonzero
+CoreText text promotion, skipped/unsupported entries carrying measurements,
+over-promoted partial capabilities, Android/HarmonyOS promotion, and parity
+matrix evidence refs/checksum drift. A skipped or unexecuted report cannot be
+validated against a matrix that maps observed iOS cells; that mismatch is
+rejected.
 
 ## Required environment
 
@@ -141,18 +285,32 @@ the build.
 
 ## Evidence boundary and remaining work
 
-The proof is one shared smoke scene at one scale. It proves the CPU adapter
-can render and present a deterministic frame on an iOS simulator, and that the
-CoreText bridge can discover and measure a system face. It does not prove:
+The simulator artifact maps all 17 cells, but only within the bounded scenes
+and boundary `ios-simulator-cpu-coretext-not-physical-device-L3`. It proves the
+CPU/CoreText adapter can render, present, and read back deterministic scenes
+on an iOS simulator, and it does not prove:
 
-- physical-device presentation or L3 behavior;
-- every renderer capability individually on iOS;
-- an iOS Metal backend (the route is CPU/CALayer);
+- physical-device presentation, physical iPhone/iPad claims, App Store runtime,
+  or physical-device L3 behavior;
+- an iOS Metal backend, physical GPU presentation, or iOS GPU parity (the
+  route remains CPU/CoreText/UIKit `CALayer`);
+- full shaping, complex scripts, glyph-ink verification, or emoji shaping
+  (`TextShaping` remains partial);
+- full color-emoji clusters, COLR v1 paints, or glyph-ink coverage
+  (`EmojiText` remains partial);
+- arbitrary path-mask clipping beyond path-shape bounds (`Clip` remains
+  partial);
+- real host async I/O scheduling, retry/cancellation, or threaded delivery
+  (`AsyncImage` remains partial);
 - bundled-font directory discovery beyond the explicit bundle-root mapping;
-- Android presentation;
-- HarmonyOS presentation, which has its own source-only route with host-side
-  checks observed but no OHOS build/device runtime proof.
+- iOS UIKit accessibility bridge behavior, accessibility inspectors, screen
+  readers, or accessibility certification;
+- Android or HarmonyOS presentation/capabilities; their 17 cells remain
+  unknown (`gap-android`, `gap-harmonyos`), and HarmonyOS remains a separate
+  source-only partial route with no OHOS build/device runtime proof.
 
-The parity matrix keeps iOS capability cells `unknown` until per-capability
-evidence is mapped. A successful simulator proof is route evidence, not a
-blanket claim that every parity cell is supported.
+`tests/parity/matrix.json` maps 13 iOS cells to `supported` from the observed
+report and keeps `Clip`, `TextShaping`, `EmojiText`, and `AsyncImage` as
+`partial` with both their proof evidence and `gap-ios`. Android and HarmonyOS
+stay `unknown` with their gap audits. No release approval, version bump, tag,
+or publish is claimed here.
