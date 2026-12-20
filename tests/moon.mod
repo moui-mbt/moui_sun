@@ -6,8 +6,8 @@ preferred_target = "native"
 
 import {
   "wzzc-dev/moui@0.11.2",
-  "wzzc-dev/moui_sun@0.11.0",
-  "wzzc-dev/moui_sun_renderer@0.11.0",
+  "wzzc-dev/moui_sun@0.12.0",
+  "wzzc-dev/moui_sun_renderer@0.12.0",
   "mizchi/pixelmatch@0.6.2",
   "moonbitlang/x@0.5.6",
 }

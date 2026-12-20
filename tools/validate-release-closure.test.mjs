@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import {
+  cpSync,
   mkdtempSync,
   mkdirSync,
   readFileSync,
@@ -11,9 +12,11 @@ import { dirname, join, resolve } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import {
+  CORE_MODULES,
   findForbiddenRuntimeClosure,
   findForbiddenProductionDependencies,
   findMouiRegistryPins,
+  findSunCorePins,
   findSkiaWorkspaceMembers,
   HOST_TARGET_IDS,
   MOUI_REGISTRY_VERSION,
@@ -24,11 +27,109 @@ import {
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
+function copyCheckedInRepo() {
+  const root = mkdtempSync(join(tmpdir(), "moui-sun-closure-repo-"));
+  const skippedDirectories = new Set([
+    ".git",
+    ".moon",
+    ".mooncakes",
+    "artifacts",
+    "node_modules",
+    "target",
+  ]);
+  cpSync(repoRoot, root, {
+    recursive: true,
+    filter: source => {
+      const relative = source.slice(repoRoot.length);
+      return !relative
+        .split("/")
+        .filter(Boolean)
+        .some(part => skippedDirectories.has(part));
+    },
+  });
+  return root;
+}
+
 test("the checked-in lab satisfies the release closure", () => {
   const result = validateRepo();
   assert.deepEqual(result.errors, []);
   assert.equal(result.release.baseDependency.version, MOUI_REGISTRY_VERSION);
   assert.equal(result.release.baseDependency.pinnedCommit, undefined);
+  assert.deepEqual(CORE_MODULES, [
+    ["wzzc-dev/moui_sun", "0.12.0"],
+    ["wzzc-dev/moui_sun_renderer", "0.12.0"],
+  ]);
+  const renderer = readFileSync(
+    join(repoRoot, "moui_sun_renderer/moon.mod"),
+    "utf8",
+  );
+  assert.deepEqual(findSunCorePins(renderer), [
+    ["wzzc-dev/moui_sun", "0.12.0"],
+  ]);
+  assert.deepEqual(
+    result.release.modules
+      .filter(module => module.publication === "public")
+      .map(module => [module.name, module.version]),
+    CORE_MODULES,
+  );
+});
+
+test("closure rejects stale core versions and a stale renderer core pin", () => {
+  const root = copyCheckedInRepo();
+  try {
+    for (const relativePath of [
+      "moui_sun/moon.mod",
+      "moui_sun_renderer/moon.mod",
+    ]) {
+      const path = join(root, relativePath);
+      writeFileSync(
+        path,
+        readFileSync(path, "utf8")
+          .replace('version = "0.12.0"', 'version = "0.11.0"')
+          .replace('"wzzc-dev/moui_sun@0.12.0"', '"wzzc-dev/moui_sun@0.11.0"'),
+      );
+    }
+    const result = validateRepo(root);
+    assert.match(
+      result.errors.join("\n"),
+      /wzzc-dev\/moui_sun version is 0\.11\.0, expected 0\.12\.0/,
+    );
+    assert.match(
+      result.errors.join("\n"),
+      /wzzc-dev\/moui_sun_renderer version is 0\.11\.0, expected 0\.12\.0/,
+    );
+    assert.match(
+      result.errors.join("\n"),
+      /moui_sun_renderer must pin exactly wzzc-dev\/moui_sun@0\.12\.0/,
+    );
+    assert.match(
+      result.errors.join("\n"),
+      /release catalog entry wzzc-dev\/moui_sun version 0\.12\.0 does not match moui_sun\/moon\.mod \(0\.11\.0\)/,
+    );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("closure rejects a renderer core import without an exact candidate pin", () => {
+  const root = copyCheckedInRepo();
+  try {
+    const path = join(root, "moui_sun_renderer/moon.mod");
+    writeFileSync(
+      path,
+      readFileSync(path, "utf8").replace(
+        '"wzzc-dev/moui_sun@0.12.0"',
+        '"wzzc-dev/moui_sun"',
+      ),
+    );
+    const result = validateRepo(root);
+    assert.match(
+      result.errors.join("\n"),
+      /moui_sun_renderer must pin exactly wzzc-dev\/moui_sun@0\.12\.0/,
+    );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 test("the checked-in host target matrix is honest and route-backed", () => {
@@ -297,12 +398,15 @@ test("MoUI dependency pins are exact and exclude Sun modules", () => {
     '"wzzc-dev/moui@0.11.2"',
     '"wzzc-dev/moui_skia@0.11.2"',
     '"wzzc-dev/moui_skia_renderer@0.11.2"',
-    '"wzzc-dev/moui_sun@0.11.0"',
+    '"wzzc-dev/moui_sun@0.12.0"',
   ].join("\n");
   assert.deepEqual(findMouiRegistryPins(text), [
     ["wzzc-dev/moui", MOUI_REGISTRY_VERSION],
     ["wzzc-dev/moui_skia", MOUI_REGISTRY_VERSION],
     ["wzzc-dev/moui_skia_renderer", MOUI_REGISTRY_VERSION],
+  ]);
+  assert.deepEqual(findSunCorePins(text), [
+    ["wzzc-dev/moui_sun", "0.12.0"],
   ]);
 });
 

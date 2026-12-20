@@ -5,10 +5,11 @@
   "description": "Honest capability and release maturity for the external Sun lab. Partial or unknown evidence is never promoted to supported.",
   "release": {
     "status": "unreleased",
-    "currentVersion": "0.11.0",
-    "nextRecommendation": "0.12.0",
+    "currentVersion": "0.12.0",
+    "candidateVersion": "0.12.0",
+    "releasedBaseline": "0.11.0",
     "publicationClaimed": false,
-    "reason": "The modules remain at 0.11.0; 0.12.0 is a recommended owner-approved minor and has not been released, tagged, or published."
+    "reason": "Owner approval was recorded 2026-12-20, and the modules now hold the unreleased 0.12.0 candidate with the exact registry dependency wzzc-dev/moui@0.11.2; the released baseline remains 0.11.0. 0.12.0 remains unpublished, untagged, and not yet resolved from Mooncakes."
   },
   "dimensions": {
     "desktop": {
@@ -183,7 +184,7 @@
     },
     "release": {
       "status": "unreleased",
-      "scope": "Modules remain at 0.11.0 with exact registry dependency wzzc-dev/moui@0.11.2; release closure and readiness keep 0.12.0 as an owner-approved recommendation only, with no bump, tag, publish, or merge",
+      "scope": "Owner approval was recorded 2026-12-20; modules moved to the unreleased 0.12.0 candidate with exact registry dependency wzzc-dev/moui@0.11.2 and renderer/core pin pair at 0.12.0 while the released baseline remains 0.11.0. Release closure and readiness keep status unreleased; 0.12.0 remains unpublished, untagged, and not yet resolved from Mooncakes.",
       "evidence": [
         "checks/release-modules.json",
         "CHANGELOG.md",
@@ -191,11 +192,14 @@
         "docs/releases/0.12.0-checklist.md",
         "docs/api-stability.md",
         "tools/validate-release-readiness.mjs",
-        "tools/validate-release-closure.mjs"
+        "tools/validate-release-readiness.test.mjs",
+        "tools/validate-release-closure.mjs",
+        "tools/validate-release-closure.test.mjs",
+        "scripts/check-release.sh"
       ],
       "remaining": [
-        "Owner approval for the 0.12.0 recommendation remains pending.",
-        "Version bump, release tag, and publish order remain separate post-approval steps; 0.12.0 has not been released, tagged, or published."
+        "Actual publication remains pending in the approved order wzzc-dev/moui_sun -> wzzc-dev/moui_sun_renderer; no new MoUI publication is needed because wzzc-dev/moui@0.11.2 is already published.",
+        "Registry resolution, tag creation, release notes, and post-publish evidence finalization remain pending; they must not be marked complete before the coordinator performs and verifies them."
       ]
     }
   }

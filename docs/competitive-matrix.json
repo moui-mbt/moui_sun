@@ -491,9 +491,9 @@
         "repository": "https://github.com/moui-mbt/moui_sun",
         "language": "MoonBit",
         "license": "Apache-2.0",
-        "latestObserved": "repository HEAD f3d0b7506622a66a8ea6f0bdf5d1a69954c45c7f (PR #32 merged); modules wzzc-dev/moui_sun and wzzc-dev/moui_sun_renderer at 0.11.0",
+        "latestObserved": "repository baseline HEAD f3d0b7506622a66a8ea6f0bdf5d1a69954c45c7f (PR #32 merged); current candidate branch modules wzzc-dev/moui_sun and wzzc-dev/moui_sun_renderer at 0.12.0 over released baseline 0.11.0",
         "baseDependency": "wzzc-dev/moui@0.11.2",
-        "releaseStatus": "experimental; no Stage 2 publish or release tag in this repository",
+        "releaseStatus": "experimental; owner-approved 0.12.0 pre-publish candidate at modules 0.12.0 over released baseline 0.11.0; no Stage 2 publish, tag, or GitHub release; actual publication/tag/release notes pending in owner-approved order wzzc-dev/moui_sun -> wzzc-dev/moui_sun_renderer",
         "observedHead": "f3d0b7506622a66a8ea6f0bdf5d1a69954c45c7f",
         "observedAt": "2026-12-20"
       },
@@ -598,7 +598,7 @@
           "status": "partial",
           "observedAt": "2026-12-20",
           "evidenceCheckedAt": "2026-12-20",
-          "note": "At merged main f3d0b7506622a66a8ea6f0bdf5d1a69954c45c7f, repository modules remain at 0.11.0 with the exact registry dependency wzzc-dev/moui@0.11.2. Release closure and readiness keep release status unreleased with no Stage 2 publish or release tag; 0.12.0 remains an owner-approved recommendation only.",
+          "note": "Current candidate state: owner approval for 0.12.0 was recorded on 2026-12-20, and both public modules plus the renderer/core pin pair hold the unreleased 0.12.0 candidate over the released baseline 0.11.0 with the exact registry dependency wzzc-dev/moui@0.11.2 unchanged. Release closure and readiness keep release status unreleased and publicationClaimed false; 0.12.0 remains unpublished, untagged, and not yet resolved from Mooncakes. Actual publication, tag, and release notes remain pending in the owner-approved order wzzc-dev/moui_sun -> wzzc-dev/moui_sun_renderer, and no Stage 2 publish, tag, GitHub release, or merge is performed by this candidate PR. Historical merged-main CI run 50534867927 at f3d0b7506622a66a8ea6f0bdf5d1a69954c45c7f validated the prior 0.11.0 tree.",
           "evidence": [
             "sun-release"
           ]
@@ -1125,9 +1125,9 @@
       "commit": "f3d0b7506622a66a8ea6f0bdf5d1a69954c45c7f",
       "ciRun": 50534867927,
       "ciJob": 155929363786,
-      "testCount": "release closure 13/13; release readiness 11/11",
+      "testCount": "historical merged-main 50534867927: release closure 13/13; release readiness 11/11",
       "boundary": "release-status-check-only-not-published",
-      "supports": "Sun modules at 0.11.0 depend on wzzc-dev/moui@0.11.2 with release status unreleased and no Stage 2 publish or release tag; fresh main CI run 50534867927 Linux job 155929363786 observed release closure tests 13/13 and release readiness tests 11/11 pass."
+      "supports": "Historical merged-main CI run 50534867927 Linux job 155929363786 observed release closure tests 13/13 and release readiness tests 11/11 on modules at 0.11.0. The current candidate moves wzzc-dev/moui_sun and wzzc-dev/moui_sun_renderer to 0.12.0, keeps released baseline 0.11.0, the renderer core pin wzzc-dev/moui_sun@0.12.0, and the exact published registry dependency wzzc-dev/moui@0.11.2; release status remains unreleased and publicationClaimed false, with 0.12.0 unpublished, untagged, and not yet resolved from Mooncakes and actual publication, tag, and release notes pending."
     },
     "sun-a11y-core": {
       "sourceKind": "local",

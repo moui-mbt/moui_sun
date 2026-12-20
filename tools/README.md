@@ -4,15 +4,17 @@
   `sun_feature_capabilities()` against the catalog owned by this repository.
 - `validate-release-closure.mjs` checks the release catalog, workspace
   members, module metadata, the exact registry MoUI base dependency, and the
-  no-publish boundary. It rejects sibling workspace members, commit pins,
-  Skia workspace members, and Skia resolution in the production runtime
-  closure.
+  no-publish boundary, including the `0.12.0` module versions and renderer core
+  pin pair. It rejects sibling workspace members, commit pins, Skia workspace
+  members, and Skia resolution in the production runtime closure.
 - `validate-release-closure.test.mjs` tests the validator and the checked-in
   release closure.
 - `validate-release-readiness.mjs` checks changelog/version consistency,
-  release documentation, the exact `wzzc-dev/moui@0.11.2` base dependency,
-  the exact root workspace, forbidden runtime dependencies, and the
-  machine-readable maturity scorecard.
+  explicit `0.11.0` released-baseline and `0.12.0` unreleased-candidate release
+  documentation, the exact `wzzc-dev/moui@0.11.2` base dependency, the exact
+  root workspace, forbidden runtime dependencies, the gate/CI no-publish
+  boundary, and the machine-readable unreleased maturity scorecard with
+  `publicationClaimed: false`.
 - `validate-release-readiness.test.mjs` tests the readiness checks and
   checked-in status values.
 

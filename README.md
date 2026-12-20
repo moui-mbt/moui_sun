@@ -96,11 +96,16 @@ so module resolution uses the published registry release rather than a
 sibling checkout, local path override, or commit pin.
 
 - `wzzc-dev/moui@0.11.2` (Mooncakes dependency)
-- `wzzc-dev/moui_sun@0.11.0` (workspace module; Sun release version)
-- `wzzc-dev/moui_sun_renderer@0.11.0` (workspace module; Sun release version)
+- `wzzc-dev/moui_sun@0.12.0` (workspace module; Sun 0.12.0 candidate)
+- `wzzc-dev/moui_sun_renderer@0.12.0` (workspace module; Sun 0.12.0 candidate)
 
-The Sun modules remain at `0.11.0`; their version bump belongs to a separate
-Sun release rather than this MoUI dependency update.
+Owner approval for the `0.12.0` candidate was recorded on 2026-12-20. Both Sun
+modules and the renderer/core pin pair now hold `0.12.0` over the released
+`0.11.0` baseline while the MoUI dependency remains unchanged at the published
+`wzzc-dev/moui@0.11.2` registry release. `0.12.0` remains unpublished, untagged,
+and not yet resolved from Mooncakes; actual publication, tag, and release notes
+remain pending in the owner-approved order `wzzc-dev/moui_sun` ->
+`wzzc-dev/moui_sun_renderer`.
 
 The optional, non-default performance benchmark source pins
 `wzzc-dev/moui_skia@0.11.2` and `wzzc-dev/moui_skia_renderer@0.11.2`. That
@@ -410,17 +415,24 @@ remains `partial`.
 
 ## Release gates
 
-This repository owns the Sun release catalog. Stage 2 does not publish
-modules, create release tags, or add release automation. The migration PR stays
-unmerged for the owner.
+This repository owns the Sun release catalog. The release gates and candidate
+PR do not publish modules, create release tags, add release automation, or
+merge. Actual publication, tag creation, and release notes remain separate
+owner-authorized actions in the recorded order.
 
 The release-hardening layer is documented in
 [`CHANGELOG.md`](CHANGELOG.md), [`docs/releases/README.md`](docs/releases/README.md),
 [`docs/releases/0.12.0-checklist.md`](docs/releases/0.12.0-checklist.md), and
 [`docs/api-stability.md`](docs/api-stability.md). The machine-readable maturity
 status is [`checks/maturity-scorecard.json`](checks/maturity-scorecard.json).
-The modules remain at `0.11.0`; `0.12.0` is a recommended owner-approved
-minor and has not been released, tagged, or published.
+Owner approval for `0.12.0` was recorded on 2026-12-20; both public modules and
+the renderer/core pin pair now hold the unreleased `0.12.0` candidate over the
+released `0.11.0` baseline. The MoUI pin remains unchanged at the
+already-published registry release `wzzc-dev/moui@0.11.2`, and `0.12.0` remains
+unpublished, untagged, and not yet resolved from Mooncakes. Actual publication,
+tag, and release notes remain pending in the owner-approved order
+`wzzc-dev/moui_sun` -> `wzzc-dev/moui_sun_renderer`; this candidate PR must not
+publish, tag, release, or merge.
 
 The single local gate is:
 
@@ -432,5 +444,6 @@ scripts/check-release.sh --package-dry-run
 
 `tools/validate-release-readiness.mjs` checks changelog/version consistency,
 the exact base dependency, root workspace membership, release documentation,
-the Skia-free runtime boundary, and the maturity scorecard. Publishing remains
-an owner decision.
+the Skia-free runtime boundary, forbidden release commands, and the maturity
+scorecard. Actual publication, tag creation, release notes, and merge remain
+outside this candidate PR.
