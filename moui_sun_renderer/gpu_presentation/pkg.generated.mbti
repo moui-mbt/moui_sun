@@ -1,0 +1,282 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "wzzc-dev/moui_sun_renderer/gpu_presentation"
+
+import {
+  "moonbitlang/core/debug",
+  "wzzc-dev/moui/render",
+}
+
+// Values
+pub fn gpu_presentation_fnv1a64(Bytes) -> UInt64
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) struct GpuAcquiredFrame {
+  acquired_serial : UInt64
+  width : Int32
+  height : Int32
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum GpuEvidenceBoundary {
+  XvfbLlvmpipeVirtualWindowNotPhysicalDesktopL3
+  HiddenHwndWarpNotPhysicalDesktopL3
+  CompileOnlyNoRuntimeEvidence
+  UnavailableNoRuntimeEvidence
+}
+pub fn GpuEvidenceBoundary::label(Self) -> String
+
+#derive(Eq, @debug.Debug)
+pub(all) struct GpuFrameReadback {
+  width : Int32
+  height : Int32
+  pixels : Bytes
+  checksum : UInt64
+  non_clear_pixels : Int32
+}
+pub fn GpuFrameReadback::new(width~ : Int32, height~ : Int32, pixels~ : Bytes, non_clear_pixels~ : Int32) -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) struct GpuHostSurfaceDescriptor {
+  surface_id : String
+  width : Int32
+  height : Int32
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct GpuNativeWindowHandle {
+  display_handle : UInt64
+  window_handle : UInt64
+  width : Int32
+  height : Int32
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum GpuPresentationBackend {
+  GpuVulkan
+  GpuGles
+  GpuD3d12
+}
+pub fn GpuPresentationBackend::label(Self) -> String
+
+#derive(Eq, @debug.Debug)
+pub(all) struct GpuPresentationColor {
+  red : Double
+  green : Double
+  blue : Double
+  alpha : Double
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum GpuPresentationCommand {
+  Clear(GpuPresentationColor)
+  FillRect(GpuPresentationRect, GpuPresentationColor)
+  FillRoundedRect(GpuPresentationRect, Double, GpuPresentationColor)
+  FillLinearGradient(GpuPresentationRect, Double, GpuPresentationColor, GpuPresentationColor)
+}
+
+pub struct GpuPresentationController {
+  // private fields
+}
+pub fn GpuPresentationController::cpu_dispose_count(Self) -> Int32
+pub fn GpuPresentationController::cpu_submit_count(Self) -> Int32
+pub fn GpuPresentationController::dispose(Self) -> Unit
+pub fn GpuPresentationController::fallback_active(Self) -> Bool
+pub fn GpuPresentationController::fallback_count(Self) -> Int32
+pub fn GpuPresentationController::gpu_active(Self) -> Bool
+pub fn GpuPresentationController::gpu_attempts(Self) -> Int32
+pub fn GpuPresentationController::initialize(Self) -> GpuPresentationInitOutcome
+pub fn GpuPresentationController::new(&GpuPresenter, &GpuCpuFallbackPresenter, GpuPresentationTarget) -> Self
+pub fn GpuPresentationController::present_frame(Self, Array[GpuPresentationCommand]) -> GpuPresentationFrameOutcome
+pub fn GpuPresentationController::presenter_disposed(Self) -> Bool
+pub fn GpuPresentationController::recover(Self) -> @render.RecoveryResult
+pub fn GpuPresentationController::recovery_count(Self) -> Int32
+pub fn GpuPresentationController::resize(Self, Int32, Int32, Double) -> GpuPresentationResizeOutcome
+pub fn GpuPresentationController::target(Self) -> GpuPresentationTarget
+
+#derive(Eq, @debug.Debug)
+pub(all) struct GpuPresentationDriverMetadata {
+  driver_name : String
+  driver_version : String
+  adapter_name : String
+  adapter_kind : String
+  api_version : String
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum GpuPresentationError {
+  LoaderMissing(String)
+  IcdMissing(String)
+  SurfaceUnavailable(String)
+  SwapchainUnsupported(String)
+  PresentFailed(String)
+  AcquireTimeout(String)
+  ResizeNeeded(String)
+  ReadbackFailed(String)
+  InitFailed(String)
+  InvalidTarget(String)
+}
+pub fn GpuPresentationError::diagnostic(Self) -> String
+pub fn GpuPresentationError::is_skip_error(Self) -> Bool
+pub fn GpuPresentationError::kind(Self) -> GpuPresentationErrorKind
+pub fn GpuPresentationError::label(Self) -> String
+
+#derive(Eq, @debug.Debug)
+pub(all) enum GpuPresentationErrorKind {
+  ErrorKindLoaderMissing
+  ErrorKindIcdMissing
+  ErrorKindSurfaceUnavailable
+  ErrorKindSwapchainUnsupported
+  ErrorKindPresentFailed
+  ErrorKindAcquireTimeout
+  ErrorKindResizeNeeded
+  ErrorKindReadbackFailed
+  ErrorKindInitFailed
+  ErrorKindInvalidTarget
+}
+pub fn GpuPresentationErrorKind::label(Self) -> String
+
+#derive(Eq, @debug.Debug)
+pub(all) struct GpuPresentationFallbackMetadata {
+  active : Bool
+  count : Int32
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct GpuPresentationFontMetadata {
+  exercised : Bool
+  mode : String
+}
+pub fn GpuPresentationFontMetadata::visual_subset_only() -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) enum GpuPresentationFrameOutcome {
+  GpuPresented(GpuFrameReadback)
+  FallbackToCpu(GpuPresentationError)
+  CpuFallbackPresented
+  CpuFallbackFailed(GpuPresentationError)
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum GpuPresentationInitOutcome {
+  GpuReady
+  FallbackToCpu(GpuPresentationError)
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct GpuPresentationMetadata {
+  driver_name : String
+  driver_version : String
+  adapter_name : String
+  api_version : String
+  swapchain_format : String
+  window_backend : String
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct GpuPresentationRect {
+  x : Double
+  y : Double
+  width : Double
+  height : Double
+}
+
+pub(all) struct GpuPresentationReport {
+  status : GpuPresentationStatus
+  backend : GpuPresentationBackend
+  evidence_boundary : GpuEvidenceBoundary
+  compile_route : Bool
+  driver : GpuPresentationDriverMetadata?
+  window : GpuPresentationWindowMetadata?
+  font : GpuPresentationFontMetadata?
+  frames_presented : Int32
+  readback_checksum : String?
+  repeat_checksum : String?
+  repeat_stable : Bool
+  pixels_identical : Bool
+  fallback : GpuPresentationFallbackMetadata?
+  skip_reason : String?
+  failure_reason : String?
+}
+pub fn GpuPresentationReport::compile_only(backend~ : GpuPresentationBackend, evidence_boundary~ : GpuEvidenceBoundary, reason~ : String) -> Self
+pub fn GpuPresentationReport::incomplete(backend~ : GpuPresentationBackend, evidence_boundary~ : GpuEvidenceBoundary, compile_route~ : Bool, reason~ : String) -> Self
+pub fn GpuPresentationReport::passed(backend~ : GpuPresentationBackend, evidence_boundary~ : GpuEvidenceBoundary, driver~ : GpuPresentationDriverMetadata, window~ : GpuPresentationWindowMetadata, font~ : GpuPresentationFontMetadata, frames_presented~ : Int32, readback_checksum~ : String, repeat_checksum~ : String, repeat_stable~ : Bool, pixels_identical~ : Bool, fallback~ : GpuPresentationFallbackMetadata) -> Self
+pub fn GpuPresentationReport::skipped(backend~ : GpuPresentationBackend, evidence_boundary~ : GpuEvidenceBoundary, compile_route~ : Bool, reason~ : String) -> Self
+pub fn GpuPresentationReport::to_json(Self) -> String
+
+#derive(Eq, @debug.Debug)
+pub(all) enum GpuPresentationResizeOutcome {
+  GpuResized
+  FallbackToCpu(GpuPresentationError)
+  CpuFallbackResized
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum GpuPresentationStatus {
+  Passed
+  Skipped
+  CompileOnly
+  Incomplete
+}
+pub fn GpuPresentationStatus::label(Self) -> String
+
+#derive(Eq, @debug.Debug)
+pub(all) struct GpuPresentationTarget {
+  backend : GpuPresentationBackend
+  window_kind : GpuPresentationWindowKind
+  window : GpuPresentationWindow
+  logical_width : Int32
+  logical_height : Int32
+  scale_factor : Double
+}
+pub fn GpuPresentationTarget::new(backend~ : GpuPresentationBackend, window_kind~ : GpuPresentationWindowKind, window~ : GpuPresentationWindow, logical_width~ : Int32, logical_height~ : Int32, scale_factor~ : Double) -> Self
+pub fn GpuPresentationTarget::physical_height(Self) -> Int32
+pub fn GpuPresentationTarget::physical_width(Self) -> Int32
+pub fn GpuPresentationTarget::valid(Self) -> Bool
+pub fn GpuPresentationTarget::with_logical_size(Self, Int32, Int32, Double) -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) enum GpuPresentationWindow {
+  NativeWindow(GpuNativeWindowHandle)
+  HostSurface(GpuHostSurfaceDescriptor)
+}
+pub fn GpuPresentationWindow::label(Self) -> String
+
+#derive(Eq, @debug.Debug)
+pub(all) enum GpuPresentationWindowKind {
+  X11Window
+  HiddenWin32Hwnd
+  HostSurfaceDescriptor
+}
+pub fn GpuPresentationWindowKind::label(Self) -> String
+
+#derive(Eq, @debug.Debug)
+pub(all) struct GpuPresentationWindowMetadata {
+  window_backend : String
+  logical_width : Int32
+  logical_height : Int32
+  scale_factor : Double
+  swapchain_format : String
+}
+
+// Type aliases
+
+// Traits
+pub(open) trait GpuCpuFallbackPresenter {
+  fn submit_cpu_frame(Self, Array[GpuPresentationCommand], Bool) -> Bool
+  fn resize_cpu(Self, Int32, Int32, Double) -> Unit
+  fn dispose_cpu(Self) -> Unit
+}
+
+pub(open) trait GpuPresenter {
+  fn create_swapchain(Self, GpuPresentationTarget) -> Result[Unit, GpuPresentationError]
+  fn acquire_frame(Self) -> Result[GpuAcquiredFrame, GpuPresentationError]
+  fn render_frame(Self, GpuAcquiredFrame, Array[GpuPresentationCommand]) -> Result[Unit, GpuPresentationError]
+  fn readback_frame(Self, GpuAcquiredFrame) -> Result[GpuFrameReadback, GpuPresentationError]
+  fn present_frame(Self, GpuAcquiredFrame) -> Result[Unit, GpuPresentationError]
+  fn resize(Self, Int32, Int32, Double) -> Result[Unit, GpuPresentationError]
+  fn metadata(Self) -> GpuPresentationMetadata
+  fn dispose(Self) -> Unit
+}
