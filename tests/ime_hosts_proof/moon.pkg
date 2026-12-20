@@ -1,0 +1,19 @@
+supported_targets = "+native"
+
+import {
+  "moonbitlang/core/env",
+  "moonbitlang/x/fs",
+  "moonbitlang/x/sys",
+  "wzzc-dev/moui/core",
+  "wzzc-dev/moui_sun/input/ime",
+  "wzzc-dev/moui_sun/input/ime/host_engine" @engine,
+  "wzzc-dev/moui_sun/input/ime/linux",
+  "wzzc-dev/moui_sun/input/ime/macos",
+  "wzzc-dev/moui_sun/input/ime/windows",
+}
+
+pkgtype(kind: "executable")
+
+options(
+  targets: { "main.mbt": [ "native" ] },
+)

@@ -1,0 +1,6 @@
+supported_targets = "+native"
+
+import {
+  "wzzc-dev/moui/core",
+  "wzzc-dev/moui_sun/input/ime",
+} for "test"

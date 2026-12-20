@@ -1,0 +1,9 @@
+import {
+  "wzzc-dev/moui/core",
+  "wzzc-dev/moui_sun/text",
+}
+
+supported_targets = "native"
+
+// Portable IME composition contract. This package has no platform
+// dependencies and reuses the existing text grapheme and bidi helpers.
