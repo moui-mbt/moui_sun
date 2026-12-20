@@ -222,7 +222,8 @@ release notes remain pending in the owner-approved order
   an unpublished candidate, the `0.11.0` released baseline retained, and
   `publicationClaimed: false`.
 - This repository does not publish modules, create release tags, or add
-  release automation. Publishing remains an owner decision.
+  release automation in the candidate PR. Actual publication, tag creation,
+  release notes, and merge remain pending in the owner-approved order.
 
 ## 0.11.0 baseline
 

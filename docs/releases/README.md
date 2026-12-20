@@ -25,8 +25,8 @@ conservative:
 
 Both public modules move together. `moui_sun` and `moui_sun_renderer` must
 never publish different versions on the same line, and the renderer must pin
-the matching core line. Version bumps and publication are owner decisions; the
-repository alone does not authorize either.
+the matching core line. Version bumps and publication require recorded owner
+authorization; the repository alone does not authorize them.
 
 The owner-approved minor is `0.12.0`, recorded on 2026-12-20, and the candidate
 version bump is applied to both public modules. Since the `0.11.0` baseline,
