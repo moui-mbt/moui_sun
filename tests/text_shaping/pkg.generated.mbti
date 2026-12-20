@@ -1,0 +1,44 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "wzzc-dev/moui_sun_tests/text_shaping"
+
+import {
+  "wzzc-dev/moui_sun/text/shaping",
+}
+
+// Values
+pub fn run_text_shaping_cases() -> Array[TextShapingCase]
+
+pub fn text_shaping_counts(Array[TextShapingCase]) -> (Int32, Int32, Int32)
+
+pub fn text_shaping_report_json(Array[TextShapingCase]) -> String
+
+pub fn text_shaping_report_markdown(Array[TextShapingCase]) -> String
+
+// Errors
+
+// Types and methods
+pub struct TextShapingCase {
+  id : String
+  category : String
+  backend : String
+  direction : String
+  input_text : String
+  expected_invariant : String
+  observed : String
+  passed : Bool
+  error_kind : String
+  fallback_reason : String
+  glyph_count : Int32
+  advance_count : Int32
+  total_advance : Double
+  width_consistent : Bool
+  cluster_monotonic : Bool
+  collapse_observed : Bool
+  mark_offset_observed : Bool
+  reorder_observed : Bool
+  glyphs : Array[@shaping.ShapingGlyph]
+}
+
+// Type aliases
+
+// Traits
