@@ -10,21 +10,26 @@ import {
 ///|
 /// Sun module prebuild hook (`--moonbit-unstable-prebuild`).
 ///
-/// The macOS NSAccessibility and NSTextInputClient shims are compiled into
-/// static archives only on macOS and linked into `moui_sun/accessibility/macos`
-/// and `moui_sun/input/ime/macos` through `link_configs`. Linux and Windows
-/// compile the portable fallbacks from `native-stub` and this hook emits no
-/// link configuration there, so AppKit, Foundation or Objective-C shims are
-/// never compiled or linked on those hosts. Windows UIA/IMM32 and Linux
-/// AT-SPI/GTK shims are compiled and linked by their checked-in desktop build
-/// scripts, and the shared pure-C host engine remains the deterministic seam.
-
-let macos_accessibility_link_flags : String =
-  "-framework AppKit -framework Foundation -lobjc -lc++ -lc++abi"
+/// The macOS NSAccessibility, NSTextInputClient, and CoreText shims are compiled
+/// into static archives only on macOS and linked into
+/// `moui_sun/accessibility/macos`, `moui_sun/input/ime/macos`, and
+/// `moui_sun/text/shaping/macos` through `link_configs`. On Linux the HarfBuzz
+/// shaping shim is compiled and linked when system `pkg-config harfbuzz` is
+/// available; otherwise a portable unavailable shim is archived. Windows
+/// shaping and the desktop accessibility bridges use their checked-in
+/// MSVC/build scripts. The shared pure-C host engines remain deterministic
+/// seams, and unavailable bridges always report an explicit typed reason
+/// instead of faking success.
+let macos_accessibility_link_flags : String = "-framework AppKit -framework Foundation -lobjc -lc++ -lc++abi"
 
 ///|
-let macos_ime_link_flags : String =
-  "-framework AppKit -framework Foundation -lobjc -lc++ -lc++abi"
+let macos_shaping_link_flags : String = "-framework CoreText -framework CoreFoundation -framework AppKit -lobjc -lc++ -lc++abi"
+
+///|
+let linux_shaping_link_flags : String = "-lharfbuzz -lm"
+
+///|
+let macos_ime_link_flags : String = "-framework AppKit -framework Foundation -lobjc -lc++ -lc++abi"
 
 ///|
 fn lower_trim(value : String) -> String {
@@ -107,14 +112,10 @@ async fn capture(
     args,
     stdout=@process.Collect,
     stderr=@process.Collect,
-    cwd=cwd,
+    cwd~,
   )
-  let out = result.stdout_text() catch {
-    _ => ""
-  }
-  let err = result.stderr_text() catch {
-    _ => ""
-  }
+  let out = result.stdout_text() catch { _ => "" }
+  let err = result.stderr_text() catch { _ => "" }
   (result.exit_code, out, err)
 }
 
@@ -162,12 +163,22 @@ fn moon_include_dir() -> String {
 fn source_stamp(paths : Array[String]) -> String {
   let mut total : UInt64 = 0
   for path in paths {
-    let bytes = @fs.read_file_to_bytes(path) catch {
-      _ => b""
-    }
+    let bytes = @fs.read_file_to_bytes(path) catch { _ => b"" }
     total = total + bytes.length().to_uint64()
   }
   "\{total}"
+}
+
+///|
+fn split_flag_tokens(value : String) -> Array[String] {
+  let tokens = []
+  for token in value.split(" ") {
+    let trimmed = token.trim().to_owned()
+    if trimmed != "" {
+      tokens.push(trimmed)
+    }
+  }
+  tokens
 }
 
 ///|
@@ -198,8 +209,7 @@ fn emit(
 async fn compile_macos_accessibility_archive(module_root : String) -> String {
   let native_dir = path_join(module_root, "accessibility/macos/native")
   let engine_header = path_join(
-    module_root,
-    "accessibility/host_engine/native/accessibility_engine.h",
+    module_root, "accessibility/host_engine/native/accessibility_engine.h",
   )
   let source = path_join(native_dir, "macos_accessibility.mm")
   let include_dir = moon_include_dir()
@@ -208,10 +218,7 @@ async fn compile_macos_accessibility_archive(module_root : String) -> String {
     module_root,
     ".sun-accessibility-macos-cache/macos-\{stamp}",
   )
-  let archive = path_join(
-    cache_dir,
-    "libmoui_sun_macos_accessibility.a",
-  )
+  let archive = path_join(cache_dir, "libmoui_sun_macos_accessibility.a")
   if path_exists(archive) {
     return archive
   }
@@ -255,20 +262,13 @@ async fn compile_macos_accessibility_archive(module_root : String) -> String {
 async fn compile_macos_ime_archive(module_root : String) -> String {
   let native_dir = path_join(module_root, "input/ime/macos/native")
   let engine_header = path_join(
-    module_root,
-    "input/ime/host_engine/native/ime_engine.h",
+    module_root, "input/ime/host_engine/native/ime_engine.h",
   )
   let source = path_join(native_dir, "macos_ime.mm")
   let include_dir = moon_include_dir()
   let stamp = source_stamp([source, engine_header])
-  let cache_dir = path_join(
-    module_root,
-    ".sun-ime-macos-cache/macos-\{stamp}",
-  )
-  let archive = path_join(
-    cache_dir,
-    "libmoui_sun_macos_ime.a",
-  )
+  let cache_dir = path_join(module_root, ".sun-ime-macos-cache/macos-\{stamp}")
+  let archive = path_join(cache_dir, "libmoui_sun_macos_ime.a")
   if path_exists(archive) {
     return archive
   }
@@ -309,6 +309,124 @@ async fn compile_macos_ime_archive(module_root : String) -> String {
 }
 
 ///|
+/// Check for system HarfBuzz development headers and library via pkg-config.
+async fn linux_harfbuzz_available(module_root : String) -> Bool {
+  let (code, _, _) = capture(
+    "pkg-config",
+    ["--exists", "harfbuzz"],
+    module_root,
+  )
+  code == 0
+}
+
+///|
+async fn compile_linux_harfbuzz_shaping_archive(module_root : String) -> String {
+  let native_dir = path_join(module_root, "text/shaping/linux/native")
+  let protocol_header = path_join(
+    module_root, "text/shaping/native/shaping_protocol.h",
+  )
+  let source = path_join(native_dir, "harfbuzz_shaping.c")
+  let stamp = source_stamp([source, protocol_header])
+  let cache_dir = path_join(
+    module_root,
+    ".sun-shaping-linux-cache/harfbuzz-\{stamp}",
+  )
+  let archive = path_join(cache_dir, "libmoui_sun_linux_shaping_harfbuzz.a")
+  if path_exists(archive) {
+    return archive
+  }
+  ensure_dir(cache_dir)
+  let object = path_join(cache_dir, "harfbuzz_shaping.o")
+  let (cflag_code, cflag_out, cflag_err) = capture(
+    "pkg-config",
+    ["--cflags", "harfbuzz"],
+    module_root,
+  )
+  if cflag_code != 0 {
+    abort(
+      "failed to query HarfBuzz compile flags (pkg-config exited with \{cflag_code}): \{cflag_err}",
+    )
+  }
+  let args : Array[String] = ["-std=c11", "-O2", "-fPIC", "-I" + native_dir]
+  for token in split_flag_tokens(cflag_out) {
+    args.push(token)
+  }
+  args.push("-c")
+  args.push(source)
+  args.push("-o")
+  args.push(object)
+  let (code, _, err) = capture("cc", args, module_root)
+  if code != 0 {
+    abort(
+      "failed to compile Linux HarfBuzz shaping shim (cc exited with \{code}): \{err}",
+    )
+  }
+  let (archive_code, _, archive_err) = capture(
+    "ar",
+    ["rcs", archive, object],
+    module_root,
+  )
+  if archive_code != 0 {
+    abort(
+      "failed to archive Linux HarfBuzz shaping shim (ar exited with \{archive_code}): \{archive_err}",
+    )
+  }
+  archive
+}
+
+///|
+async fn compile_linux_shaping_fallback_archive(module_root : String) -> String {
+  let native_dir = path_join(module_root, "text/shaping/linux/native")
+  let protocol_header = path_join(
+    module_root, "text/shaping/native/shaping_protocol.h",
+  )
+  let source = path_join(native_dir, "sun_linux_shaping_unavailable.c")
+  let include_dir = moon_include_dir()
+  let stamp = source_stamp([source, protocol_header])
+  let cache_dir = path_join(
+    module_root,
+    ".sun-shaping-linux-cache/fallback-\{stamp}",
+  )
+  let archive = path_join(cache_dir, "libmoui_sun_linux_shaping_fallback.a")
+  if path_exists(archive) {
+    return archive
+  }
+  ensure_dir(cache_dir)
+  let object = path_join(cache_dir, "sun_linux_shaping_unavailable.o")
+  let args : Array[String] = [
+    "-std=c11",
+    "-O2",
+    "-fPIC",
+    "-DMOUI_SUN_SHAPING_FORCE_FALLBACK",
+    "-I" + native_dir,
+  ]
+  if include_dir != "" {
+    args.push("-I" + include_dir)
+  }
+  args.push("-c")
+  args.push(source)
+  args.push("-o")
+  args.push(object)
+  let (code, _, err) = capture("cc", args, module_root)
+  if code != 0 {
+    abort(
+      "failed to compile Linux shaping fallback shim (cc exited with \{code}): \{err}",
+    )
+  }
+  let (archive_code, _, archive_err) = capture(
+    "ar",
+    ["rcs", archive, object],
+    module_root,
+  )
+  if archive_code != 0 {
+    abort(
+      "failed to archive Linux shaping fallback shim (ar exited with \{archive_code}): \{archive_err}",
+    )
+  }
+  archive
+}
+
+///|
 async fn main {
   let platform = host_platform()
   let module_root = match @env.current_dir() {
@@ -318,15 +436,35 @@ async fn main {
   let link_configs : Array[(String, String)] = []
   if platform == "macos" {
     let archive = compile_macos_accessibility_archive(module_root)
-    link_configs.push((
-      "wzzc-dev/moui_sun/accessibility/macos",
-      link_path(archive) + " " + macos_accessibility_link_flags,
-    ))
+    link_configs.push(
+      (
+        "wzzc-dev/moui_sun/accessibility/macos",
+        link_path(archive) + " " + macos_accessibility_link_flags,
+      ),
+    )
     let ime_archive = compile_macos_ime_archive(module_root)
-    link_configs.push((
-      "wzzc-dev/moui_sun/input/ime/macos",
-      link_path(ime_archive) + " " + macos_ime_link_flags,
-    ))
+    link_configs.push(
+      (
+        "wzzc-dev/moui_sun/input/ime/macos",
+        link_path(ime_archive) + " " + macos_ime_link_flags,
+      ),
+    )
+  }
+  if platform == "linux" {
+    if linux_harfbuzz_available(module_root) {
+      let archive = compile_linux_harfbuzz_shaping_archive(module_root)
+      link_configs.push(
+        (
+          "wzzc-dev/moui_sun/text/shaping/linux",
+          link_path(archive) + " " + linux_shaping_link_flags,
+        ),
+      )
+    } else {
+      let archive = compile_linux_shaping_fallback_archive(module_root)
+      link_configs.push(
+        ("wzzc-dev/moui_sun/text/shaping/linux", link_path(archive)),
+      )
+    }
   }
   emit([], link_configs)
 }

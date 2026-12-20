@@ -10,6 +10,7 @@
 
 #include <stdint.h>
 #include <string.h>
+#include <math.h>
 
 #define MOUI_SHAPING_PROTOCOL_VERSION 1
 #define MOUI_SHAPING_BACKEND_SIMPLIFIED 1
@@ -40,7 +41,8 @@
 #define MOUI_SHAPING_MAX_FEATURES 64
 #define MOUI_SHAPING_MAX_POINT_SIZE 1024.0
 #define MOUI_SHAPING_MAX_FONT_BYTES 8388608
-#define MOUI_SHAPING_MAX_FONT_PATH_BYTES 2048
+#define MOUI_SHAPING_MAX_FONT_PATH_BYTES 6144
+#define MOUI_SHAPING_MAX_FACE_NAME_BYTES 768
 #define MOUI_SHAPING_MAX_PROBE_VERSION_BYTES 512
 #define MOUI_SHAPING_MAX_REASON_BYTES 512
 #define MOUI_SHAPING_MAX_METRICS_REASON_BYTES 256
@@ -97,6 +99,46 @@ typedef struct {
   int32_t utf16_offset;
   int32_t utf16_width;
 } MouiShapingCodepoint;
+
+typedef struct {
+  char tag[4];
+  int32_t value;
+} MouiShapingFeatureSpec;
+
+typedef struct {
+  int32_t revision;
+  int32_t direction;
+  double point_size;
+  const uint8_t *text;
+  int32_t text_len;
+  int32_t text_utf16_len;
+  const uint8_t *script;
+  int32_t script_len;
+  const uint8_t *language;
+  int32_t language_len;
+  int32_t font_index;
+  int32_t font_kind;
+  const uint8_t *font_bytes;
+  int32_t font_bytes_len;
+  const uint8_t *font_path;
+  int32_t font_path_len;
+  const uint8_t *face_name;
+  int32_t face_name_len;
+  int32_t units_per_em;
+  int32_t ascent_design;
+  int32_t descent_design;
+  MouiShapingFeatureSpec features[MOUI_SHAPING_MAX_FEATURES];
+  int32_t feature_count;
+} MouiShapingRequest;
+
+typedef struct {
+  MouiShapingRequest request;
+  int32_t status;
+  int32_t arg_a;
+  int32_t arg_b;
+  const char *reason;
+  int32_t reason_len;
+} MouiShapingParsedRequest;
 
 static inline void moui_shaping_write_i32_le(uint8_t *out, int32_t value) {
   uint32_t bits = (uint32_t)value;
@@ -440,6 +482,381 @@ static inline int32_t moui_shaping_utf16_offset_for_utf8(
     return points[low - 1].utf16_offset;
   }
   return 0;
+}
+
+static inline int32_t moui_shaping_is_ascii_letter(uint8_t value) {
+  return (value >= 0x41u && value <= 0x5Au) ||
+         (value >= 0x61u && value <= 0x7Au);
+}
+
+static inline int32_t moui_shaping_is_ascii_digit(uint8_t value) {
+  return value >= 0x30u && value <= 0x39u;
+}
+
+static inline void moui_shaping_set_parse_error(
+    MouiShapingParsedRequest *parsed, int32_t status, int32_t arg_a,
+    int32_t arg_b, const char *reason) {
+  parsed->status = status;
+  parsed->arg_a = arg_a;
+  parsed->arg_b = arg_b;
+  parsed->reason = reason;
+  parsed->reason_len = reason == NULL ? 0 : (int32_t)strlen(reason);
+}
+
+static inline int32_t moui_shaping_validate_utf8_bounded(
+    const uint8_t *bytes, int32_t byte_len, int32_t max_utf16,
+    int32_t *out_utf16_len) {
+  MouiShapingCodepoint points[MOUI_SHAPING_MAX_TEXT_UTF16];
+  int32_t count = 0;
+  int32_t utf16_len = 0;
+  int32_t status = moui_shaping_decode_utf8_points(
+      bytes, byte_len, points, MOUI_SHAPING_MAX_TEXT_UTF16, &count,
+      &utf16_len);
+  if (out_utf16_len != NULL) {
+    *out_utf16_len = utf16_len;
+  }
+  if (status == -1) {
+    return -1;
+  }
+  if (status != 0 || utf16_len > max_utf16) {
+    return -2;
+  }
+  return 0;
+}
+
+static inline int32_t moui_shaping_decode_request(
+    const uint8_t *packet, int32_t packet_len,
+    MouiShapingParsedRequest *parsed) {
+  if (parsed == NULL) {
+    return MOUI_SHAPING_STATUS_MALFORMED_INPUT;
+  }
+  memset(parsed, 0, sizeof(*parsed));
+  parsed->request.font_kind = -1;
+  if (packet == NULL || packet_len <= 0) {
+    moui_shaping_set_parse_error(
+        parsed, MOUI_SHAPING_STATUS_MALFORMED_INPUT, 0, 0,
+        "shaping request packet is empty");
+    return parsed->status;
+  }
+  MouiShapingReader reader;
+  moui_shaping_reader_init(&reader, packet, packet_len);
+  int32_t version = moui_shaping_reader_read_i32(&reader);
+  int32_t revision = moui_shaping_reader_read_i32(&reader);
+  int32_t direction = moui_shaping_reader_read_i32(&reader);
+  double point_size = moui_shaping_reader_read_f64(&reader);
+  parsed->request.revision = revision;
+  if (reader.failed) {
+    moui_shaping_set_parse_error(
+        parsed, MOUI_SHAPING_STATUS_MALFORMED_INPUT, 0, 0,
+        "shaping request packet ended before its fixed fields");
+    return parsed->status;
+  }
+  if (version != MOUI_SHAPING_PROTOCOL_VERSION) {
+    moui_shaping_set_parse_error(
+        parsed, MOUI_SHAPING_STATUS_MALFORMED_INPUT, 0, 0,
+        "unsupported shaping request protocol version");
+    return parsed->status;
+  }
+  if (direction != 0 && direction != 1) {
+    moui_shaping_set_parse_error(
+        parsed, MOUI_SHAPING_STATUS_MALFORMED_INPUT, 0, 0,
+        "shaping request direction code is invalid");
+    return parsed->status;
+  }
+  if (!isfinite(point_size) || point_size <= 0.0 ||
+      point_size > MOUI_SHAPING_MAX_POINT_SIZE) {
+    moui_shaping_set_parse_error(
+        parsed, MOUI_SHAPING_STATUS_MALFORMED_INPUT, 0, 0,
+        "point size must be finite and within 0..1024");
+    return parsed->status;
+  }
+  parsed->request.direction = direction;
+  parsed->request.point_size = point_size;
+
+  const uint8_t *text = NULL;
+  int32_t text_len = 0;
+  if (!moui_shaping_reader_read_prefixed_bytes(
+          &reader, &text, &text_len, MOUI_SHAPING_MAX_TEXT_UTF16 * 4)) {
+    moui_shaping_set_parse_error(
+        parsed, MOUI_SHAPING_STATUS_MALFORMED_INPUT, 0, 0,
+        "shaping request text is missing or exceeds the byte bound");
+    return parsed->status;
+  }
+  MouiShapingCodepoint text_points[MOUI_SHAPING_MAX_TEXT_UTF16];
+  int32_t text_count = 0;
+  int32_t text_utf16_len = 0;
+  int32_t text_status = moui_shaping_decode_utf8_points(
+      text, text_len, text_points, MOUI_SHAPING_MAX_TEXT_UTF16, &text_count,
+      &text_utf16_len);
+  if (text_status == -1) {
+    moui_shaping_set_parse_error(
+        parsed, MOUI_SHAPING_STATUS_MALFORMED_INPUT, 0, 0,
+        "shaping request text is not valid UTF-8");
+    return parsed->status;
+  }
+  if (text_status != 0 ||
+      text_utf16_len > MOUI_SHAPING_MAX_TEXT_UTF16) {
+    moui_shaping_set_parse_error(
+        parsed, MOUI_SHAPING_STATUS_OVERSIZED_TEXT, text_utf16_len,
+        MOUI_SHAPING_MAX_TEXT_UTF16,
+        "shaping request text exceeds the UTF-16 unit limit");
+    return parsed->status;
+  }
+  parsed->request.text = text;
+  parsed->request.text_len = text_len;
+  parsed->request.text_utf16_len = text_utf16_len;
+
+  const uint8_t *script = NULL;
+  int32_t script_len = 0;
+  if (!moui_shaping_reader_read_prefixed_bytes(
+          &reader, &script, &script_len, 32)) {
+    moui_shaping_set_parse_error(
+        parsed, MOUI_SHAPING_STATUS_MALFORMED_INPUT, 0, 0,
+        "shaping request script tag is missing");
+    return parsed->status;
+  }
+  if (script_len != 4) {
+    moui_shaping_set_parse_error(
+        parsed, MOUI_SHAPING_STATUS_MALFORMED_INPUT, 0, 0,
+        "script tag must be four ISO 15924 ASCII letters");
+    return parsed->status;
+  }
+  for (int32_t index = 0; index < 4; index++) {
+    if (!moui_shaping_is_ascii_letter(script[index])) {
+      moui_shaping_set_parse_error(
+          parsed, MOUI_SHAPING_STATUS_MALFORMED_INPUT, 0, 0,
+          "script tag must contain only ASCII letters");
+      return parsed->status;
+    }
+  }
+  parsed->request.script = script;
+  parsed->request.script_len = script_len;
+
+  const uint8_t *language = NULL;
+  int32_t language_len = 0;
+  if (!moui_shaping_reader_read_prefixed_bytes(
+          &reader, &language, &language_len, 128)) {
+    moui_shaping_set_parse_error(
+        parsed, MOUI_SHAPING_STATUS_MALFORMED_INPUT, 0, 0,
+        "shaping request language tag is missing");
+    return parsed->status;
+  }
+  if (language_len > 64) {
+    moui_shaping_set_parse_error(
+        parsed, MOUI_SHAPING_STATUS_MALFORMED_INPUT, 0, 0,
+        "language tag exceeds 64 characters");
+    return parsed->status;
+  }
+  for (int32_t index = 0; index < language_len; index++) {
+    uint8_t value = language[index];
+    if (!(moui_shaping_is_ascii_letter(value) ||
+          moui_shaping_is_ascii_digit(value) || value == 0x2Du ||
+          value == 0x5Fu)) {
+      moui_shaping_set_parse_error(
+          parsed, MOUI_SHAPING_STATUS_MALFORMED_INPUT, 0, 0,
+          "language tag contains a non-BCP47 ASCII character");
+      return parsed->status;
+    }
+  }
+  parsed->request.language = language;
+  parsed->request.language_len = language_len;
+
+  int32_t font_index = moui_shaping_reader_read_i32(&reader);
+  int32_t font_kind = moui_shaping_reader_read_i32(&reader);
+  if (reader.failed) {
+    moui_shaping_set_parse_error(
+        parsed, MOUI_SHAPING_STATUS_MALFORMED_INPUT, 0, 0,
+        "shaping request font header is truncated");
+    return parsed->status;
+  }
+  if (font_index < 0 || font_index > 65535) {
+    moui_shaping_set_parse_error(
+        parsed, MOUI_SHAPING_STATUS_INVALID_FONT, 0, 0,
+        "font face index is outside 0..65535");
+    return parsed->status;
+  }
+  parsed->request.font_index = font_index;
+  parsed->request.font_kind = font_kind;
+  if (font_kind == 1) {
+    const uint8_t *font_bytes = NULL;
+    int32_t font_bytes_len = 0;
+    if (!moui_shaping_reader_read_prefixed_bytes(
+            &reader, &font_bytes, &font_bytes_len,
+            MOUI_SHAPING_MAX_FONT_BYTES)) {
+      moui_shaping_set_parse_error(
+          parsed, MOUI_SHAPING_STATUS_MALFORMED_INPUT, 0, 0,
+          "shaping request font bytes are truncated or oversized");
+      return parsed->status;
+    }
+    if (font_bytes_len <= 0) {
+      moui_shaping_set_parse_error(
+          parsed, MOUI_SHAPING_STATUS_INVALID_FONT, 0, 0,
+          "font bytes are empty");
+      return parsed->status;
+    }
+    parsed->request.font_bytes = font_bytes;
+    parsed->request.font_bytes_len = font_bytes_len;
+  } else if (font_kind == 2) {
+    const uint8_t *font_path = NULL;
+    int32_t font_path_len = 0;
+    int32_t path_utf16_len = 0;
+    if (!moui_shaping_reader_read_prefixed_bytes(
+            &reader, &font_path, &font_path_len,
+            MOUI_SHAPING_MAX_FONT_PATH_BYTES)) {
+      moui_shaping_set_parse_error(
+          parsed, MOUI_SHAPING_STATUS_MALFORMED_INPUT, 0, 0,
+          "shaping request font file path is truncated or oversized");
+      return parsed->status;
+    }
+    if (font_path_len <= 0) {
+      moui_shaping_set_parse_error(
+          parsed, MOUI_SHAPING_STATUS_INVALID_FONT, 0, 0,
+          "font file path is empty");
+      return parsed->status;
+    }
+    for (int32_t index = 0; index < font_path_len; index++) {
+      if (font_path[index] == 0) {
+        moui_shaping_set_parse_error(
+            parsed, MOUI_SHAPING_STATUS_MALFORMED_INPUT, 0, 0,
+            "font file path contains a NUL byte");
+        return parsed->status;
+      }
+    }
+    int32_t path_status = moui_shaping_validate_utf8_bounded(
+        font_path, font_path_len, 2048, &path_utf16_len);
+    if (path_status == -1) {
+      moui_shaping_set_parse_error(
+          parsed, MOUI_SHAPING_STATUS_MALFORMED_INPUT, 0, 0,
+          "font file path is not valid UTF-8");
+      return parsed->status;
+    }
+    if (path_status != 0) {
+      moui_shaping_set_parse_error(
+          parsed, MOUI_SHAPING_STATUS_INVALID_FONT, 0, 0,
+          "font file path exceeds 2048 UTF-16 units");
+      return parsed->status;
+    }
+    parsed->request.font_path = font_path;
+    parsed->request.font_path_len = font_path_len;
+  } else if (font_kind == 3) {
+    const uint8_t *face_name = NULL;
+    int32_t face_name_len = 0;
+    int32_t name_utf16_len = 0;
+    if (!moui_shaping_reader_read_prefixed_bytes(
+            &reader, &face_name, &face_name_len,
+            MOUI_SHAPING_MAX_FACE_NAME_BYTES)) {
+      moui_shaping_set_parse_error(
+          parsed, MOUI_SHAPING_STATUS_MALFORMED_INPUT, 0, 0,
+          "shaping request loaded face name is truncated or oversized");
+      return parsed->status;
+    }
+    int32_t name_status = moui_shaping_validate_utf8_bounded(
+        face_name, face_name_len, 256, &name_utf16_len);
+    if (name_status == -1) {
+      moui_shaping_set_parse_error(
+          parsed, MOUI_SHAPING_STATUS_MALFORMED_INPUT, 0, 0,
+          "loaded face name is not valid UTF-8");
+      return parsed->status;
+    }
+    if (name_status != 0 || name_utf16_len <= 0) {
+      moui_shaping_set_parse_error(
+          parsed, MOUI_SHAPING_STATUS_INVALID_FONT, 0, 0,
+          "loaded face reference is empty or exceeds 256 UTF-16 units");
+      return parsed->status;
+    }
+    int32_t units_per_em = moui_shaping_reader_read_i32(&reader);
+    int32_t ascent_design = moui_shaping_reader_read_i32(&reader);
+    int32_t descent_design = moui_shaping_reader_read_i32(&reader);
+    if (reader.failed) {
+      moui_shaping_set_parse_error(
+          parsed, MOUI_SHAPING_STATUS_MALFORMED_INPUT, 0, 0,
+          "loaded face metrics are truncated");
+      return parsed->status;
+    }
+    if (units_per_em <= 0 || units_per_em > 65536 ||
+        ascent_design < 0 || descent_design < 0) {
+      moui_shaping_set_parse_error(
+          parsed, MOUI_SHAPING_STATUS_INVALID_FONT, 0, 0,
+          "loaded face units_per_em or metrics are invalid");
+      return parsed->status;
+    }
+    parsed->request.face_name = face_name;
+    parsed->request.face_name_len = face_name_len;
+    parsed->request.units_per_em = units_per_em;
+    parsed->request.ascent_design = ascent_design;
+    parsed->request.descent_design = descent_design;
+  } else {
+    moui_shaping_set_parse_error(
+        parsed, MOUI_SHAPING_STATUS_MALFORMED_INPUT, 0, 0,
+        "shaping request has an unknown font source kind");
+    return parsed->status;
+  }
+
+  int32_t feature_count = moui_shaping_reader_read_i32(&reader);
+  if (reader.failed) {
+    moui_shaping_set_parse_error(
+        parsed, MOUI_SHAPING_STATUS_MALFORMED_INPUT, 0, 0,
+        "shaping request feature count is truncated");
+    return parsed->status;
+  }
+  if (feature_count < 0) {
+    moui_shaping_set_parse_error(
+        parsed, MOUI_SHAPING_STATUS_MALFORMED_INPUT, 0, 0,
+        "shaping request feature count is negative");
+    return parsed->status;
+  }
+  if (feature_count > MOUI_SHAPING_MAX_FEATURES) {
+    moui_shaping_set_parse_error(
+        parsed, MOUI_SHAPING_STATUS_OVERSIZED_FEATURES, feature_count,
+        MOUI_SHAPING_MAX_FEATURES,
+        "shaping request feature list exceeds the bounded limit");
+    return parsed->status;
+  }
+  for (int32_t index = 0; index < feature_count; index++) {
+    const uint8_t *tag = NULL;
+    int32_t tag_len = 0;
+    if (!moui_shaping_reader_read_prefixed_bytes(
+            &reader, &tag, &tag_len, 4)) {
+      moui_shaping_set_parse_error(
+          parsed, MOUI_SHAPING_STATUS_MALFORMED_INPUT, 0, 0,
+          "shaping request feature tag is missing or exceeds four bytes");
+      return parsed->status;
+    }
+    if (tag_len != 4) {
+      moui_shaping_set_parse_error(
+          parsed, MOUI_SHAPING_STATUS_MALFORMED_INPUT, 0, 0,
+          "OpenType feature tags must be exactly four ASCII characters");
+      return parsed->status;
+    }
+    for (int32_t offset = 0; offset < 4; offset++) {
+      if (tag[offset] < 0x20u || tag[offset] > 0x7Eu) {
+        moui_shaping_set_parse_error(
+            parsed, MOUI_SHAPING_STATUS_MALFORMED_INPUT, 0, 0,
+            "OpenType feature tag contains a non-printable ASCII character");
+        return parsed->status;
+      }
+      parsed->request.features[index].tag[offset] = (char)tag[offset];
+    }
+    int32_t value = moui_shaping_reader_read_i32(&reader);
+    if (reader.failed) {
+      moui_shaping_set_parse_error(
+          parsed, MOUI_SHAPING_STATUS_MALFORMED_INPUT, 0, 0,
+          "shaping request feature value is truncated");
+      return parsed->status;
+    }
+    parsed->request.features[index].value = value;
+  }
+  parsed->request.feature_count = feature_count;
+  if (reader.cursor != packet_len) {
+    moui_shaping_set_parse_error(
+        parsed, MOUI_SHAPING_STATUS_MALFORMED_INPUT, 0, 0,
+        "shaping request packet has trailing bytes");
+    return parsed->status;
+  }
+  parsed->status = MOUI_SHAPING_STATUS_OK;
+  parsed->reason = "";
+  parsed->reason_len = 0;
+  return parsed->status;
 }
 
 #endif

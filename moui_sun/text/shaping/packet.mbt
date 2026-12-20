@@ -292,9 +292,9 @@ pub fn decode_shaping_request(
         reader.read_raw(max_shaping_font_bytes, "font bytes"),
         font_index,
       )
-    2 => FontFile(reader.read_string(4096, "font path"), font_index)
+    2 => FontFile(reader.read_string(6144, "font path"), font_index)
     3 => {
-      let name = reader.read_string(512, "loaded face reference")
+      let name = reader.read_string(768, "loaded face reference")
       let units = reader.read_i32()
       let ascent = reader.read_i32()
       let descent = reader.read_i32()
