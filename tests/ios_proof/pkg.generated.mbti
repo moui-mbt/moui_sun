@@ -1,7 +1,39 @@
 // Generated using `moon info`, DON'T EDIT IT
 package "wzzc-dev/moui_sun_tests/ios_proof"
 
+import {
+  "moonbitlang/core/debug",
+}
+
 // Values
+pub let ios_capability_boundary : String
+
+pub fn ios_capability_default_report_json() -> String
+
+pub fn ios_capability_expected_status_for_id(String) -> IosCapabilityStatus?
+
+pub fn ios_capability_format_report(Array[IosCapabilityObservation], Bool) -> String
+
+pub let ios_capability_frame_height : Int32
+
+pub let ios_capability_frame_width : Int32
+
+pub let ios_capability_logical_height : Int32
+
+pub let ios_capability_logical_width : Int32
+
+pub fn ios_capability_partial_reason_for_id(String) -> String?
+
+pub fn ios_capability_probe_equal_arrays(Array[IosCapabilityProbe], Array[IosCapabilityProbe]) -> Bool
+
+pub let ios_capability_scale : Double
+
+pub let ios_capability_skip_unexecuted_reason : String
+
+pub fn ios_capability_skipped_observations(String) -> Array[IosCapabilityObservation]
+
+pub fn ios_capability_validate_observations(Array[IosCapabilityObservation], Bool) -> Array[String]
+
 pub fn ios_proof_baseline() -> UInt64
 
 pub fn ios_proof_checksum() -> UInt64
@@ -21,6 +53,38 @@ pub fn ios_proof_scene_checksum() -> UInt64
 // Errors
 
 // Types and methods
+pub(all) struct IosCapabilityObservation {
+  id : String
+  status : IosCapabilityStatus
+  checksum : UInt64
+  non_clear_pixels : Int32
+  probes : Array[IosCapabilityProbe]
+  commands : Array[String]
+  features : Array[String]
+  boundary : String
+  reason : String
+  repeat_equal : Bool
+}
+
+pub(all) struct IosCapabilityProbe {
+  x : Int32
+  y : Int32
+  red : Int32
+  green : Int32
+  blue : Int32
+  alpha : Int32
+}
+pub fn IosCapabilityProbe::equal(Self, Self) -> Bool
+pub fn IosCapabilityProbe::new(x~ : Int32, y~ : Int32, red~ : Int32, green~ : Int32, blue~ : Int32, alpha~ : Int32) -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) enum IosCapabilityStatus {
+  Observed
+  Partial
+  Unsupported
+  Skipped
+}
+pub fn IosCapabilityStatus::label(Self) -> String
 
 // Type aliases
 
