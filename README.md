@@ -319,6 +319,27 @@ not readable/writable by the runner. A host without a Vulkan loader/device,
 EGL display, or D3D12 loader/compiler/adapter reports an explicit `SKIP`; it is
 never recorded as a pass.
 
+The iOS job builds the UIKit/CALayer adapter and CoreText bridge for
+`arm64-apple-ios15.0-simulator`, runs the simulator route proof plus 17
+deterministic CPU/CoreText capability scenes twice, validates
+`artifacts/ios/capabilities.json`, and applies strict parity validation when
+the report was runtime-executed. Open PR #34 head
+`04670be17987e01455f2096e612402967f05bcf1` fresh CI run `50600083489` (iOS job
+`156132794316`) observed Xcode 26.6 / SDK `iphonesimulator 26.5`, runtime
+`iOS 26.2` with simulator `iPhone 16e`, logical `48x32` at scale `2`, route
+checksums `2412021406753178770`, CoreText status `0`, combined native tests
+`16/16`, and two byte-identical capability report launches. The finalized
+report records `13` observed capabilities mapped to `supported` iOS parity
+cells and `4` bounded partials (`Clip`, `TextShaping`, `EmojiText`,
+`AsyncImage`) under boundary
+`ios-simulator-cpu-coretext-not-physical-device-L3`; Android and HarmonyOS
+capability cells remain `unknown`. On a non-macOS host the build/proof scripts
+print and write explicit `SKIP:` reasons for missing Xcode/iPhone simulator
+SDK/CoreSimulator, and never fabricate iOS runtime evidence. This is simulator
+CPU/CoreText/UIKit `CALayer` behavior evidence only: it is not physical-device
+L3, a physical iPhone/iPad or App Store runtime claim, an iOS Metal/physical
+GPU backend, or screen-reader/accessibility certification.
+
 Accessibility remains `partial`: the portable core, deterministic host-engine
 state/mapping engine, and checked-in macOS NSAccessibility, Windows UIA, and
 Linux AT-SPI2 desktop adapter packages are present with compile/link scripts

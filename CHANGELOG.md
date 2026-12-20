@@ -60,6 +60,17 @@ released.
   and takes the one-shot CPU fallback.
 - iOS CPU/CoreText, Android CPU/JNI, and source-only HarmonyOS host routes with
   checked-in proof or host-check routes and explicit evidence boundaries.
+- A deterministic 17-capability iOS simulator proof/report suite on the CPU/
+  CoreText/UIKit `CALayer` route, with bounded per-capability scenes, FNV-1a64
+  checksums, probes, commands/features, explicit partial reasons, repeat
+  equality, a Node schema/parity validator, and explicit `SKIP:` reports when
+  simulator prerequisites are absent. Open PR #34 head `04670be` fresh CI run
+  `50600083489` observed 13 capabilities and 4 bounded partials (`Clip`,
+  `TextShaping`, `EmojiText`, `AsyncImage`) on `iOS 26.2` / `iPhone 16e` under
+  `ios-simulator-cpu-coretext-not-physical-device-L3`, mapping iOS parity cells
+  only from simulator evidence while Android/HarmonyOS cells remain unknown and
+  physical-device L3, iOS Metal, and accessibility certification remain
+  unobserved.
 - A managed Android emulator proof harness that reuses the portable CPU proof
   and JNI bridge, passes the real Java `Surface` jobject into
   `ANativeWindow_lock`/`unlockAndPost`, checks PixelCopy readback and

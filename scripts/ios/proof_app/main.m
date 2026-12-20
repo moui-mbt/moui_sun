@@ -7,6 +7,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include "moonbit.h"
 
 // The proof runs the shared Sun CPU scene through the iOS host adapter, then
 // reads the CALayer.contents image back and hashes it. It exits with a status
@@ -23,6 +24,11 @@ extern int32_t moui_ios_proof_coretext_check(void);
 extern int32_t moui_ios_proof_logical_width(void);
 extern int32_t moui_ios_proof_logical_height(void);
 extern double moui_ios_proof_scale(void);
+extern int32_t moui_ios_capabilities_run(uint64_t view_handle,
+                                         uint64_t layer_handle,
+                                         double layer_scale);
+extern moonbit_bytes_t moui_ios_capability_report(void);
+extern int32_t moui_ios_capability_report_length(void);
 
 static uint64_t fnv1a_rgba(const uint8_t *pixels, size_t length) {
   uint64_t hash = 14695981039346656037ULL;
@@ -144,6 +150,28 @@ static void write_report(NSDictionary *report) {
   }
 }
 
+static BOOL write_capability_report(void) {
+  NSString *directory = documents_directory();
+  NSString *path =
+      [directory stringByAppendingPathComponent:@"ios-capabilities.json"];
+  const moonbit_bytes_t bytes = moui_ios_capability_report();
+  const int32_t length = moui_ios_capability_report_length();
+  if (bytes == NULL || length <= 0) {
+    fprintf(stderr,
+            "MOUI_IOS_CAPABILITY report bytes are unavailable (length=%d)\n",
+            length);
+    return NO;
+  }
+  NSData *data = [NSData dataWithBytes:(const void *)bytes
+                                length:(NSUInteger)length];
+  if (data == nil || ![data writeToFile:path atomically:YES]) {
+    fprintf(stderr, "MOUI_IOS_CAPABILITY report write failed: %s\n",
+            path.UTF8String);
+    return NO;
+  }
+  return YES;
+}
+
 static int run_proof(void) {
   moonbit_init();
 
@@ -249,7 +277,25 @@ static int run_proof(void) {
       coretext_status,
       runtime.UTF8String);
   fflush(stdout);
-  return [status isEqualToString:@"passed"] ? 0 : 1;
+
+  // The route proof readback is complete. Run the 17 capability scenes now
+  // through the same CPU/CoreText host surface, then copy the raw report for
+  // the runner to finalize with the observed Xcode/runtime/device metadata.
+  const int32_t capability_status = moui_ios_capabilities_run(
+      (uint64_t)(__bridge void *)view,
+      (uint64_t)(__bridge void *)layer,
+      (double)scale);
+  const BOOL capability_report_written = write_capability_report();
+  printf(
+      "MOUI_IOS_CAPABILITY status=%d report=%s length=%d\n",
+      capability_status,
+      capability_report_written ? "written" : "missing",
+      moui_ios_capability_report_length());
+  fflush(stdout);
+  return [status isEqualToString:@"passed"] && capability_status == 0 &&
+                 capability_report_written
+             ? 0
+             : 1;
 }
 
 @interface MoUISunProofDelegate : UIResponder <UIApplicationDelegate>

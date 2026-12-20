@@ -280,11 +280,16 @@ and `sun-text-v3`. `TextShaping` and `EmojiText` remain `partial`: the suites
 prove cluster, caret, fallback, wrapping, bounded UBA levels/mirroring, and
 COLR v0/CPAL plus bounded COLR v1 paint behavior in the CPU text stack, but
 not the full shaping or color-emoji contract. The iOS route adds a CPU/CoreText
-host adapter and simulator proof, but these suites have not mapped those
-results to iOS capability cells. Android has a partial CPU/JNI host route with
-an installable proof APK and host-simulated GLES checks, but no Android runtime
-proof; HarmonyOS has host-side checks with its OHOS build and runtime
-unobserved. Every mobile capability cell remains `unknown`.
+host adapter and simulator capability report, and maps iOS `TextShaping` and
+`EmojiText` as bounded `partial` cells under boundary
+`ios-simulator-cpu-coretext-not-physical-device-L3`: the simulator observes
+bounded Latin CoreText measurement, CPU paragraph/caret layout, and bounded
+COLR v0/CPAL two-layer color-glyph pixels, but not complex-script shaping,
+full color-emoji clusters, COLR v1 paints, or glyph-ink coverage. Android has
+a partial CPU/JNI host route with an installable proof APK and host-simulated
+GLES checks, but no Android runtime proof; HarmonyOS has host-side checks with
+its OHOS build and runtime unobserved. Android and HarmonyOS capability cells
+remain `unknown`; desktop text suites are not borrowed as mobile proof.
 `checks/capabilities.json` is unchanged because there is no genuine provider
 status change.
 

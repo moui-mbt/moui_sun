@@ -11,6 +11,9 @@ let ios_proof_scale : Double = 2.0
 let ios_proof_checksum_value : Ref[UInt64] = Ref(0UL)
 
 ///|
+let ios_proof_coretext_smoke_font_registered : Ref[Bool] = Ref(false)
+
+///|
 fn ios_proof_render_scene() -> Result[@graphics.Canvas, String] {
   let renderer = @renderer.Renderer::new(
     @graphics.Canvas::new(@scene.smoke_scene_width, @scene.smoke_scene_height),
@@ -172,9 +175,11 @@ fn ios_proof_coretext_smoke() -> Int32 {
   if layout.get_width() <= 0.0 || layout.get_caret_positions().length() != 3 {
     status = status | 4
   }
-  match bridge.register_font_data("SunSmoke", @scene.smoke_font_bytes()) {
-    Ok(_) => ()
-    Err(_) => status = status | 8
+  if !ios_proof_coretext_smoke_font_registered.val {
+    match bridge.register_font_data("SunSmoke", @scene.smoke_font_bytes()) {
+      Ok(_) => ios_proof_coretext_smoke_font_registered.val = true
+      Err(_) => status = status | 8
+    }
   }
   if status.land(8) == 0 {
     match bridge.font_face_metrics("SunSmoke", 14.0, 400, @ios.Normal) {

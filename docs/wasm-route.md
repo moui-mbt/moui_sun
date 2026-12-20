@@ -196,12 +196,13 @@ node --test scripts/run-wasm-browser-smoke.test.mjs
 | real browser DOM Canvas2D `putImageData` / `getImageData` (headless Linux Chrome) | verified for the shared smoke scene | fresh CI run `50534867927` observed Google Chrome `158.0.8127.88` present and read back 96x64 pixels with all checksums at `2412021406753178770` over 6144 pixels / 24576 bytes and byte-identical repeat runs |
 | WebGPU `GPUQueue.writeBuffer` | not implemented | no provider or evidence |
 | real-device browser presentation | unknown | headless Linux CI Chrome is behavior evidence only; no physical-desktop/device browser L3 result is claimed |
-| iOS / Android / HarmonyOS mobile wasm hosts | unknown | mobile capability cells remain `unknown`; iOS has a separate CPU/CALayer simulator route, Android has a partial CPU/JNI host-proof and APK route with host-simulated GLES only, and HarmonyOS has host-side checks with OHOS build/runtime unobserved, but none has a mobile wasm host |
+| iOS / Android / HarmonyOS mobile wasm hosts | unknown | none has a mobile wasm host; iOS has a separate CPU/CoreText/UIKit `CALayer` simulator route whose bounded 17-capability report maps simulator-only iOS cells as 13 `supported` and 4 `partial` under boundary `ios-simulator-cpu-coretext-not-physical-device-L3`, Android has a partial CPU/JNI host-proof and APK route with host-simulated GLES only, and HarmonyOS has host-side checks with OHOS build/runtime unobserved; separate mobile routes do not promote a mobile wasm host |
 
 The Node smoke verifies the import contract, asset transfer, frame transfer,
 checksum, and PNG encoding. The browser smoke verifies the real DOM Canvas2D
 present/readback subset in headless Linux Chrome and uses the
 `real-browser-canvas2d-dom-not-webgpu` boundary. Neither route claims
 physical-browser L3, WebGPU, or mobile wasm hosts, and neither promotes any
-mobile capability cell from the shared wasm smoke; iOS route evidence is
-separate.
+mobile capability cell from the shared wasm smoke. The iOS parity cells are
+mapped only from the separate iOS CPU/CoreText simulator capability report;
+Android and HarmonyOS capability cells remain `unknown`.

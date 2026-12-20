@@ -71,7 +71,7 @@ state the missing evidence rather than borrowing another platform's proof.
 | Capability | MyGo | NSGo | CPUI | GPUI | MoUI/Sun |
 | --- | --- | --- | --- | --- | --- |
 | Desktop targets | **verified** [mygo-desktop] | **verified** [nsgo-platforms] | **verified** [cpui-platforms] | **verified** [gpui-platforms] | **verified** [sun-desktop-route] |
-| Mobile targets | **verified** [mygo-mobile] | **verified** [nsgo-platforms] | **partial** [cpui-platforms] | **partial** [gpui-platforms] | **partial** [sun-mobile-gap] |
+| Mobile targets | **verified** [mygo-mobile] | **verified** [nsgo-platforms] | **partial** [cpui-platforms] | **partial** [gpui-platforms] | **partial** [sun-mobile-gap], [sun-ios-capabilities] |
 | Web/WASM | **verified** [mygo-web] | **verified** [nsgo-platforms] | **partial** [cpui-browser] | **verified** [gpui-platforms] | **partial** [sun-browser-smoke], [sun-web-scope] |
 | Custom renderer/GPU backend policy | **verified** [mygo-renderer] | **partial** [nsgo-gpu], [nsgo-native-layers] | **verified** [cpui-renderer], [cpui-design] | **verified** [gpui-platforms] | **verified** [sun-backend] |
 | Text shaping | **verified** [mygo-text] | **verified** [nsgo-text] | **verified** [cpui-text] | **verified** [gpui-text] | **partial** [sun-text-catalog], [sun-text-conformance], [sun-text-v2], [sun-text-v3] |
@@ -123,18 +123,24 @@ state the missing evidence rather than borrowing another platform's proof.
   elsewhere. This is a policy claim, not a paired performance comparison.
 - **GPUI mobile is partial:** iOS is experimental in the official README;
   Android is not listed in the observed identity.
-- **Sun mobile is partial:** iOS has a CPU/CALayer host route and CoreText
-  bridge whose simulator build/proof passed in fresh CI run `50534867927`
-  (6/6 host tests, checksum `2412021406753178770`, CoreText status 0), so that
-  route is supported at simulator scope; HarmonyOS passed host tests 9/9 twice
-  and portable smoke checks but skipped OHOS build because `OHOS_NDK_HOME` is
-  unset, so it stays partial; Android passed host tests 1024/1024, GLES package
-  12/12 host-simulated, whitebox 7/7, NDK compile/link for both ABIs, and
-  built/verified the 233966-byte x86_64 API-35 APK with SHA-256
-  `51d859d4675bcabb0ab3d5ee6d9a7fb2e7734bec957f4a0dcacb5c0c9c32ca5f`, then
-  skipped before emulator boot because `/dev/kvm` was not readable/writable by
-  the runner. Android stays partial, and all mobile per-capability cells remain
-  unknown.
+- **Sun mobile is partial:** open PR #34 head
+  `04670be17987e01455f2096e612402967f05bcf1` fresh CI run `50600083489` iOS
+  job `156132794316` observed Xcode 26.6 / SDK `iphonesimulator 26.5` compiling
+  `arm64-apple-ios15.0-simulator`, the route proof on `iOS 26.2` with simulator
+  `iPhone 16e` (UDID `9BCEBB3C-0C28-41F3-AB47-A863C2F4A483`, logical `48x32` at
+  scale `2`, `96x64` readback), route checksum `2412021406753178770`, CoreText
+  status `0`, combined native tests `16/16`, and a repeat-identical 17-capability
+  report mapping 13 iOS parity cells `supported` and `Clip`, `TextShaping`,
+  `EmojiText`, and `AsyncImage` bounded `partial` under
+  `ios-simulator-cpu-coretext-not-physical-device-L3`. This is simulator
+  CPU/CoreText/CALayer behavior only, not physical-device L3, iOS Metal, or
+  accessibility certification. At merged main `f3d0b75`, fresh CI run
+  `50534867927` observed HarmonyOS host tests 9/9 twice with OHOS build skipped
+  (`OHOS_NDK_HOME` unset), and Android host 1024/1024, GLES package 12/12
+  host-simulated, whitebox 7/7, NDK compile/link, and verified 233966-byte APK
+  SHA-256 `51d859d4675bcabb0ab3d5ee6d9a7fb2e7734bec957f4a0dcacb5c0c9c32ca5f`
+  with emulator SKIP before boot on `/dev/kvm`. Android/HarmonyOS capability
+  cells remain `unknown`.
   **Sun Web/WASM is partial:** the wasm-gc CPU route passes the Node fake-canvas
   smoke and fresh Linux CI run `50534867927` headless Chrome real DOM Canvas2D
   smoke, with wasm-gc core `813/813` and scene `2/2` tests passing. Expected,
@@ -191,7 +197,7 @@ and release boundary.
 | Baseline capability | Evidence in this repository | Status |
 | --- | --- | --- |
 | Desktop routes | `tests/parity/matrix.json` marks macOS, Windows, and Linux supported; fresh main CI run `50534867927` at `f3d0b75` observed native core `1030/1030` Linux and `1018/1018` macOS/Windows plus route behavior; not physical-desktop L3 | `verified` for route evidence |
-| Mobile routes | Fresh CI run `50534867927` observed iOS simulator route proof 6/6 with checksum `2412021406753178770` and CoreText 0; HarmonyOS host 9/9 twice with OHOS build skipped (`OHOS_NDK_HOME` unset); Android host 1024/1024, GLES package 12/12 host-simulated, NDK compile/link, and verified 233966-byte APK SHA-256 `51d859d4675bcabb0ab3d5ee6d9a7fb2e7734bec957f4a0dcacb5c0c9c32ca5f`, with emulator SKIP before boot on `/dev/kvm`; mobile capability cells remain unknown | `partial` |
+| Mobile routes | Open PR #34 head `04670be` fresh CI run `50600083489` iOS job `156132794316` observed route proof and repeat-identical 17-capability report on `iOS 26.2` / `iPhone 16e` with checksum `2412021406753178770`, CoreText 0, combined native `16/16`, mapping 13 iOS cells `supported` and `Clip`, `TextShaping`, `EmojiText`, `AsyncImage` bounded `partial`; at merged main `f3d0b75`, HarmonyOS host 9/9 twice with OHOS build skipped (`OHOS_NDK_HOME` unset); Android host 1024/1024, GLES package 12/12 host-simulated, NDK compile/link, verified 233966-byte APK SHA-256 `51d859d4675bcabb0ab3d5ee6d9a7fb2e7734bec957f4a0dcacb5c0c9c32ca5f` with emulator SKIP before boot on `/dev/kvm`; Android/HarmonyOS capability cells remain unknown | `partial` |
 | Web/WASM | `tests/wasm_smoke/run.mjs` proves the Node fake-canvas path; fresh CI run `50534867927` observed wasm-gc core `813/813`, scene `2/2`, and `scripts/run-wasm-browser-smoke.mjs` headless Google Chrome `158.0.8127.88` real DOM Canvas2D presentation/readback with checksum `2412021406753178770`, 6144 pixels / 24576 bytes, and byte-identical repeats; boundary `real-browser-canvas2d-dom-not-webgpu`; WebGPU/physical-browser/mobile hosts remain gaps and the six-target parity contract excludes Web/WASM | `partial` |
 | Renderer/backend policy | `moui_sun_renderer/backend/selector.mbt` and `selector_test.mbt`; `docs/compatibility.md`; fresh CI run `50534867927` observed GPU proof contract `4/4`, Linux GLES package `7/7` and smoke pass, Windows D3D12 package `12/12` and WARP smoke pass with 11 accepted shared scenes repeat-identical matching GLES, while fresh Linux Vulkan smoke skipped (no usable physical device) and Windows Vulkan/GLES runtime probes skipped (loaders missing); GPU remains partial | `verified` |
 | Text shaping | `checks/capabilities.json` marks `TextShaping` partial; fresh CI run `50534867927` observed `tests/text_conformance` 30/30, `tests/text_v2` 19/19, and `tests/text_v3` 23/23 with byte-identical reports across two runs | `partial` |
@@ -411,8 +417,9 @@ command, and a test or case name.
 ### MoUI/Sun
 
 - `sun-desktop-route` — `local` — `tests/parity/matrix.json`; `node --test tests/parity/matrix.test.mjs`; test `the checked-in matrix is valid and covers the catalog exactly`; main CI run `50534867927` at commit `f3d0b75` observed native core `1030/1030` on Linux (job `155929363786`), `1018/1018` on macOS (job `155929363850`), and `1018/1018` on Windows (job `155929363640`); native CI route evidence only, not physical-desktop L3
-- `sun-mobile-gap` — `local` — `tests/parity/matrix.json`; `node --test tests/parity/matrix.test.mjs`; test `the six target platforms exclude WASM/web and keep mobile capability cells unknown`; main CI run `50534867927` observed iOS job `155929363469` pass simulator proof (`6/6` host tests, checksum `2412021406753178770`, CoreText status `0`), Android job `155929363730` pass host `1024/1024`, GLES package `12/12` host-simulated, whitebox `7/7`, NDK compile/link both ABIs, and a verified `233966`-byte API-35 APK (SHA-256 `51d859d4675bcabb0ab3d5ee6d9a7fb2e7734bec957f4a0dcacb5c0c9c32ca5f`) while skipping emulator boot on inaccessible `/dev/kvm`, and HarmonyOS job `155929363667` pass host `9/9` twice while skipping OHOS build because `OHOS_NDK_HOME` is unset; every mobile capability cell remains `unknown`
-- `sun-web-scope` — `local` — `tests/parity/matrix.json`; `node --test tests/parity/matrix.test.mjs`; test `the six target platforms exclude WASM/web and keep mobile capability cells unknown`; main CI run `50534867927` Linux job `155929363786` observed wasm-gc core `813/813` and scene `2/2` tests; records that separate wasm-gc partial evidence lives in `wasmWebEvidence` while mobile cells stay unknown
+- `sun-mobile-gap` — `local` — `tests/parity/matrix.json`; `node --test tests/parity/matrix.test.mjs`; test `the six target platforms exclude WASM/web, map observed iOS cells, and keep Android/HarmonyOS capability cells unknown`; at merged main `f3d0b75` CI run `50534867927` observed iOS job `155929363469` pass simulator proof (`6/6` host tests, checksum `2412021406753178770`, CoreText status `0`), Android job `155929363730` pass host `1024/1024`, GLES package `12/12` host-simulated, whitebox `7/7`, NDK compile/link both ABIs, and a verified `233966`-byte API-35 APK (SHA-256 `51d859d4675bcabb0ab3d5ee6d9a7fb2e7734bec957f4a0dcacb5c0c9c32ca5f`) while skipping emulator boot on inaccessible `/dev/kvm`, and HarmonyOS job `155929363667` pass host `9/9` twice while skipping OHOS build because `OHOS_NDK_HOME` is unset; Android/HarmonyOS capability cells remain `unknown`, and the bounded iOS simulator mapping is recorded in `sun-ios-capabilities`
+- `sun-ios-capabilities` — `local` — `tests/parity/matrix.json`; `node --test tests/parity/matrix.test.mjs`; test `the six target platforms exclude WASM/web, map observed iOS cells, and keep Android/HarmonyOS capability cells unknown`; open PR #34 head `04670be17987e01455f2096e612402967f05bcf1` CI run `50600083489` iOS job `156132794316` artifact `moui-sun-ios-proof` observed route proof checksum `2412021406753178770`, CoreText status `0`, combined native tests `16/16`, and two byte-identical 17-capability report launches on `iOS 26.2` / `iPhone 16e` at logical `48x32` / scale `2`, mapping 13 iOS cells `supported` and `Clip`, `TextShaping`, `EmojiText`, `AsyncImage` bounded `partial` under boundary `ios-simulator-cpu-coretext-not-physical-device-L3`; simulator CPU/CoreText/CALayer behavior only, with Android/HarmonyOS cells `unknown`, physical-device L3/Metal/accessibility unobserved
+- `sun-web-scope` — `local` — `tests/parity/matrix.json`; `node --test tests/parity/matrix.test.mjs`; test `the six target platforms exclude WASM/web, map observed iOS cells, and keep Android/HarmonyOS capability cells unknown`; main CI run `50534867927` Linux job `155929363786` observed wasm-gc core `813/813` and scene `2/2` tests; records that separate wasm-gc partial evidence lives in `wasmWebEvidence` while mobile wasm hosts stay unknown and Android/HarmonyOS capability cells stay `unknown`
 - `sun-browser-smoke` — `local` — `scripts/run-wasm-browser-smoke.mjs`; `node scripts/run-wasm-browser-smoke.mjs`; CI step `Run wasm-gc real-browser Canvas2D smoke`; main CI run `50534867927` Linux job `155929363786` artifact `moui-sun-wasm-browser-evidence` observed headless Google Chrome `158.0.8127.88` pass with `putImageData`/`getImageData`, checksum `2412021406753178770` over `6144` pixels / `24576` bytes, and byte-identical repeats; boundary `real-browser-canvas2d-dom-not-webgpu`
 - `sun-backend` — `local` — `moui_sun_renderer/backend/selector_test.mbt`; `moon test moui_sun_renderer/backend --target native`; test `macOS with a compatible native surface selects Metal`; supports backend policy behind `sun-raster` (macOS Metal; Linux Vulkan/GLES; Windows D3D12 > Vulkan > GLES; CPU fallback). Main CI run `50534867927` observed GPU proof contract `4/4`, Linux GLES package `7/7` and smoke pass on Mesa `25.2.8-0ubuntu0.24.04.5` with legacy checksum `13094778244054615789` and 16 repeat-identical features, Windows D3D12 package `12/12` and WARP smoke pass with legacy checksum `17774717492367158877` and 11 accepted shared scenes repeat-identical matching GLES; Linux Vulkan smoke skipped with no usable physical device and Windows Vulkan/GLES runtime probes skipped without loaders. GPU coverage remains partial offscreen evidence, not physical-desktop L3
 - `sun-text-catalog` — `local` — `tools/capabilities/capabilities_test.mbt`; `moon test tools/capabilities --target native`; test `sun capability catalog is complete and uses the owned labels`; main CI run `50534867927` Linux job `155929363786` observed it pass `3/3`

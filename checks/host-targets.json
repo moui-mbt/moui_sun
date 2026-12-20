@@ -17,25 +17,48 @@
       "fontRoute": "moui_sun_renderer/metal/native/macos_coretext_text.m",
       "ci": ".github/workflows/ci.yml#ios",
       "observedEvidence": {
-        "run": "https://github.com/moui-mbt/moui_sun/actions/runs/50534867927",
-        "jobId": "155929363469",
-        "commit": "f3d0b7506622a66a8ea6f0bdf5d1a69954c45c7f",
+        "run": "https://github.com/moui-mbt/moui_sun/actions/runs/50600083489",
+        "jobId": "156132794316",
+        "commit": "04670be17987e01455f2096e612402967f05bcf1",
+        "pullRequest": "https://github.com/moui-mbt/moui_sun/pull/34",
         "observedAt": "2026-12-20",
         "artifact": "moui-sun-ios-proof",
-        "xcode": "26.6",
+        "xcode": "Xcode 26.6",
         "sdk": "iphonesimulator 26.5",
         "triple": "arm64-apple-ios15.0-simulator",
-        "runtime": "iOS 26.4.1 (iPhone)",
+        "deploymentTarget": "15.0",
+        "runtime": "iOS 26.2 (iPhone 16e)",
+        "runtimeIdentifier": "com.apple.CoreSimulator.SimRuntime.iOS-26-2",
+        "device": "iPhone 16e",
+        "simulatorUdid": "9BCEBB3C-0C28-41F3-AB47-A863C2F4A483",
+        "logicalFrame": "48x32",
+        "scale": 2,
+        "readback": "96x64 top-down",
         "expectedChecksum": "2412021406753178770",
         "presentedChecksum": "2412021406753178770",
         "readbackChecksum": "2412021406753178770",
         "coreTextStatus": 0,
-        "readback": "96x64 top-down"
+        "hostTests": "4/4",
+        "iosProofTests": "12/12",
+        "capabilityReport": "artifacts/ios/capabilities.json",
+        "capabilityReportBoundary": "ios-simulator-cpu-coretext-not-physical-device-L3",
+        "capabilityReportSummary": {
+          "total": 17,
+          "observed": 13,
+          "partial": 4,
+          "unsupported": 0,
+          "skipped": 0
+        },
+        "capabilityReportRepeat": {
+          "sceneChecksumsEqualAcrossFreshRenderers": true,
+          "runnerTwoLaunchReportsEqual": true
+        }
       },
-      "evidenceBoundary": "Fresh main CI run 50534867927 iOS job 155929363469 at commit f3d0b7506622a66a8ea6f0bdf5d1a69954c45c7f observed the macOS CI job compile the UIKit/CALayer adapter and CoreText bridge for arm64-apple-ios15.0-simulator and pass the simulator proof (6/6 host tests). Expected, presented, and CALayer readback checksums all equal 2412021406753178770, and CoreText status is 0. This is route-level simulator evidence only: it is not physical-device L3 and does not map the 17 per-capability parity cells.",
+      "evidenceBoundary": "Open PR #34 head 04670be17987e01455f2096e612402967f05bcf1 fresh CI run 50600083489 iOS job 156132794316 observed Xcode 26.6 and iphonesimulator 26.5 compiling the UIKit/CALayer adapter and CoreText bridge for arm64-apple-ios15.0-simulator, then the simulator route proof and two byte-identical 17-capability reports on iOS 26.2 with iPhone 16e (UDID 9BCEBB3C-0C28-41F3-AB47-A863C2F4A483), logical 48x32 at scale 2, readback 96x64 top-down. Expected, presented, and CALayer readback checksums all equal 2412021406753178770, CoreText status is 0, and the report records 13 observed capabilities and 4 bounded partials (Clip, TextShaping, EmojiText, AsyncImage), 0 unsupported, 0 skipped under boundary ios-simulator-cpu-coretext-not-physical-device-L3. This is CPU/CoreText/UIKit CALayer simulator behavior evidence only: it is not physical-device L3, a physical iPhone/iPad or App Store runtime claim, an iOS Metal/physical GPU backend, or screen-reader/accessibility certification. Android and HarmonyOS capability cells remain unknown, and real host async I/O remains unobserved.",
       "remaining": [
-        "Map per-capability iOS parity evidence instead of inferring it from the shared smoke scene.",
-        "Observe physical-device L3 behavior; the current evidence is simulator-only."
+        "Observe physical-device L3 presentation, physical iPhone/iPad/App Store runtime, and an iOS Metal/physical GPU backend; current evidence is CPU/CoreText/UIKit CALayer simulator behavior only.",
+        "Complete arbitrary path-mask Clip behavior, full TextShaping/EmojiText shaping and glyph-ink proof, and real host AsyncImage async I/O scheduling, retry/cancellation, and threaded delivery.",
+        "Observe the iOS UIKit accessibility bridge, accessibility inspectors, screen readers, and accessibility certification; Android/HarmonyOS capability cells remain unknown."
       ]
     },
     {
