@@ -277,3 +277,41 @@ test("the Markdown capability table matches the JSON statuses", () => {
     }
   }
 });
+
+test("Sun cells require evidenceCheckedAt and validate structured evidence metadata", () => {
+  const missingCheckedDate = clone();
+  delete frameworkById(missingCheckedDate, "moui-sun").cells.desktopTargets.evidenceCheckedAt;
+  assert.ok(
+    errorsFor(missingCheckedDate).some(error =>
+      error.includes("missing or invalid evidenceCheckedAt"),
+    ),
+  );
+
+  const malformedMetadata = clone();
+  malformedMetadata.evidence["sun-repo"].commit = "not-a-sha";
+  malformedMetadata.evidence["sun-repo"].ciRun = "run-id";
+  malformedMetadata.evidence["sun-repo"].checksum = "not-decimal";
+  const metadataErrors = errorsFor(malformedMetadata);
+  assert.ok(metadataErrors.some(error => error.includes("full 40-character")));
+  assert.ok(metadataErrors.some(error => error.includes("positive integer run id")));
+  assert.ok(metadataErrors.some(error => error.includes("decimal checksum string")));
+});
+
+test("the validator rejects superiority and paired-performance language", () => {
+  const candidate = clone();
+  frameworkById(candidate, "mygo").cells.desktopTargets.note =
+    "MyGo beats Sun on desktop startup.";
+  assert.ok(
+    errorsFor(candidate).some(error =>
+      error.includes("superiority or paired-performance language is invalid"),
+    ),
+  );
+});
+
+test("the Markdown uses fact, unknown, and paired-comparison wording", () => {
+  const markdown = readFileSync(join(repoRoot, "docs/competitive-matrix.md"), "utf8");
+  assert.ok(markdown.includes("## Paired Comparison Protocol"));
+  assert.ok(markdown.includes("[Paired Comparison Protocol](#paired-comparison-protocol)"));
+  assert.match(markdown, /not-comparable/i);
+  assert.ok(!markdown.includes("What Would Prove Superiority"));
+});

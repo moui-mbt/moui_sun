@@ -50,6 +50,9 @@ report value.
 The JSON reports have no timestamp, absolute path, host name, or duration
 field. The Linux CI job runs each suite twice into its normal directory and a
 `-repeat` directory, and byte-compares both `report.json` and `summary.md`.
+Fresh main CI run `50534867927` (Linux job `155929363786`, commit `f3d0b75`)
+observed `30/30` conformance cases, `19/19` text-v2 cases, and `23/23`
+text-v3 cases, with repeat-identical report and summary pairs for all three.
 Wall-clock limits are enforced only as a CI step timeout; no case asserts on
 elapsed time.
 
@@ -278,10 +281,12 @@ prove cluster, caret, fallback, wrapping, bounded UBA levels/mirroring, and
 COLR v0/CPAL plus bounded COLR v1 paint behavior in the CPU text stack, but
 not the full shaping or color-emoji contract. The iOS route adds a CPU/CoreText
 host adapter and simulator proof, but these suites have not mapped those
-results to iOS capability cells. Android has a partial CPU/JNI route, and
-HarmonyOS has only a source-only CPU/ArkUI route with no observed OHOS runtime,
-so every mobile capability cell remains `unknown`. `checks/capabilities.json`
-is unchanged because there is no genuine provider status change.
+results to iOS capability cells. Android has a partial CPU/JNI host route with
+an installable proof APK and host-simulated GLES checks, but no Android runtime
+proof; HarmonyOS has host-side checks with its OHOS build and runtime
+unobserved. Every mobile capability cell remains `unknown`.
+`checks/capabilities.json` is unchanged because there is no genuine provider
+status change.
 
 ## Remaining known gaps
 

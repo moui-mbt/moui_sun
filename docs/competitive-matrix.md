@@ -1,9 +1,10 @@
 # Sun Competitive Evidence Matrix
 
-Observed **2026-12-19** in Asia/Shanghai. This document records what can be
+Observed **2026-12-20** in Asia/Shanghai. This document records what can be
 proved from official repositories, pinned documentation, release metadata, and
 checked-in local commands. It is not a leaderboard, and a matrix cell is not a
-claim that one framework is better than another.
+claim that one framework is better than another. It separates source-pinned
+facts from `unknown` performance and `not-comparable` measurements.
 
 The machine-readable source of truth is
 [`competitive-matrix.json`](competitive-matrix.json). The Markdown and JSON must
@@ -29,7 +30,8 @@ superior.
 No performance number appears in the capability cells. Competitor performance
 remains `unknown` unless the same fixed scene is run locally on comparable
 hardware with the protocol in
-[What Would Prove Superiority](#what-would-prove-superiority).
+[Paired Comparison Protocol](#paired-comparison-protocol). Source facts are
+`not-comparable` to runtime measurements without that paired evidence.
 
 ## Exact Identities
 
@@ -50,11 +52,11 @@ Ambiguous names were resolved to these exact projects:
 
 | Framework | Repository / site | Language | License | Latest observed release or commit | Observed |
 | --- | --- | --- | --- | --- | --- |
-| MyGo | [egoist/mygo](https://github.com/egoist/mygo) / [mygo.run](https://mygo.run/) | Go | [MIT](https://github.com/egoist/mygo/blob/de401c21db371f73ddabc8e84c596c78105f31ac/LICENSE) | Release [`v1.0.0-beta.14`](https://github.com/egoist/mygo/releases/tag/v1.0.0-beta.14), published `2026-12-17T19:24:32Z`; tag commit [`de401c2`](https://github.com/egoist/mygo/commit/de401c21db371f73ddabc8e84c596c78105f31ac); main HEAD [`803ebee`](https://github.com/egoist/mygo/commit/803ebeeab94e8a0a4ded12d805ee9d74a377f69b) | 2026-12-19 |
-| NSGo | [nsgo-dev/nsgo](https://github.com/nsgo-dev/nsgo) / [nsgo.dev](https://nsgo.dev/) | Go | [Apache-2.0](https://github.com/nsgo-dev/nsgo/blob/a00386746194bf6720082379faadab2b2d822a0e/LICENSE) (LICENSE/NOTICE; GitHub detector says `NOASSERTION`) | Release [`v0.7.0`](https://github.com/nsgo-dev/nsgo/releases/tag/v0.7.0), published `2026-12-17T19:46:05Z`; tag object `be764fa`; tag commit [`79fd848`](https://github.com/nsgo-dev/nsgo/commit/79fd848b9186e02fed5d485c0dfa1da4a83e7ee4); main HEAD [`a003867`](https://github.com/nsgo-dev/nsgo/commit/a00386746194bf6720082379faadab2b2d822a0e) | 2026-12-19 |
-| CPUI | [DEEIX-AI/cpui](https://github.com/DEEIX-AI/cpui) / [cpui.io](https://cpui.io/) | Rust | [Apache-2.0](https://github.com/DEEIX-AI/cpui/blob/94b8bceba0b63baa50e8d17d9b64105c73dea143/LICENSE) | Release [`v0.4.0`](https://github.com/DEEIX-AI/cpui/releases/tag/v0.4.0), published `2026-12-17T15:38:09Z`; tag object `2408bff`; tag commit [`e8edd7a`](https://github.com/DEEIX-AI/cpui/commit/e8edd7a956eecd9c3a9337678973c05d7eb5bd41); main HEAD [`94b8bce`](https://github.com/DEEIX-AI/cpui/commit/94b8bceba0b63baa50e8d17d9b64105c73dea143) | 2026-12-19 |
-| GPUI | [zed-industries/gpui](https://github.com/zed-industries/gpui) / [gpui.rs](https://gpui.rs/) | Rust | [Apache-2.0](https://github.com/zed-industries/gpui/blob/531fd5df2f7fb9c6f8406f885c5254dfa5755ba9/LICENSE-APACHE) | [`crates.io 0.3.0`](https://crates.io/crates/gpui/0.3.0) created `2026-12-09T17:39:16Z`; semver tag commit [`531fd5d`](https://github.com/zed-industries/gpui/commit/531fd5df2f7fb9c6f8406f885c5254dfa5755ba9); main HEAD [`edf25d5`](https://github.com/zed-industries/gpui/commit/edf25d5cdbacf1faa3eaf9cd4923fc40fde7d798); GitHub also shows non-semver release tag [`shaders-metal-d745e2f8fb7d`](https://github.com/zed-industries/gpui/releases/tag/shaders-metal-d745e2f8fb7d), published `2026-12-18T16:41:17Z`, recorded separately from the crate release | 2026-12-19 |
-| MoUI/Sun | [moui-mbt/moui_sun](https://github.com/moui-mbt/moui_sun) | MoonBit | [Apache-2.0](https://github.com/moui-mbt/moui_sun/blob/de576fea2a3b72768518304b4477e79d8ef21ea6/LICENSE) | HEAD [`de576fe`](https://github.com/moui-mbt/moui_sun/commit/de576fea2a3b72768518304b4477e79d8ef21ea6); `wzzc-dev/moui_sun` and `wzzc-dev/moui_sun_renderer` at `0.11.0`; base dependency `wzzc-dev/moui@0.11.2`; no Stage 2 publish or release tag | 2026-12-19 |
+| MyGo | [egoist/mygo](https://github.com/egoist/mygo) / [mygo.run](https://mygo.run/) | Go | [MIT](https://github.com/egoist/mygo/blob/de401c21db371f73ddabc8e84c596c78105f31ac/LICENSE) | Release [`v1.0.0-beta.14`](https://github.com/egoist/mygo/releases/tag/v1.0.0-beta.14), published `2026-12-17T19:24:32Z`; tag commit [`de401c2`](https://github.com/egoist/mygo/commit/de401c21db371f73ddabc8e84c596c78105f31ac); main HEAD [`cb201ae`](https://github.com/egoist/mygo/commit/cb201aeca857ae8b5294f90bbc22bb197c1f89eb) | 2026-12-20 |
+| NSGo | [nsgo-dev/nsgo](https://github.com/nsgo-dev/nsgo) / [nsgo.dev](https://nsgo.dev/) | Go | [Apache-2.0](https://github.com/nsgo-dev/nsgo/blob/3c429843d31a1581804cc215b47facd290056045/LICENSE) (LICENSE/NOTICE; GitHub detector says `NOASSERTION`) | Release [`v0.7.0`](https://github.com/nsgo-dev/nsgo/releases/tag/v0.7.0), published `2026-12-17T19:46:05Z`; tag object `be764fa`; tag commit [`79fd848`](https://github.com/nsgo-dev/nsgo/commit/79fd848b9186e02fed5d485c0dfa1da4a83e7ee4); main HEAD [`3c42984`](https://github.com/nsgo-dev/nsgo/commit/3c429843d31a1581804cc215b47facd290056045) | 2026-12-20 |
+| CPUI | [DEEIX-AI/cpui](https://github.com/DEEIX-AI/cpui) / [cpui.io](https://cpui.io/) | Rust | [Apache-2.0](https://github.com/DEEIX-AI/cpui/blob/a0cc06a4e639190a94c0143399f9997aa976541a/LICENSE) | Release [`v0.4.0`](https://github.com/DEEIX-AI/cpui/releases/tag/v0.4.0), published `2026-12-17T15:38:09Z`; tag object `2408bff`; tag commit [`e8edd7a`](https://github.com/DEEIX-AI/cpui/commit/e8edd7a956eecd9c3a9337678973c05d7eb5bd41); main HEAD [`e8edd7a`](https://github.com/DEEIX-AI/cpui/commit/e8edd7a956eecd9c3a9337678973c05d7eb5bd41); default branch `dev` HEAD [`a0cc06a`](https://github.com/DEEIX-AI/cpui/commit/a0cc06a4e639190a94c0143399f9997aa976541a) | 2026-12-20 |
+| GPUI | [zed-industries/gpui](https://github.com/zed-industries/gpui) / [gpui.rs](https://gpui.rs/) | Rust | [Apache-2.0](https://github.com/zed-industries/gpui/blob/531fd5df2f7fb9c6f8406f885c5254dfa5755ba9/LICENSE-APACHE) | [`crates.io 0.3.0`](https://crates.io/crates/gpui/0.3.0) created `2026-12-09T17:39:16Z`, SHA-256 `92c8921628e8982138048a3f759d156040a440ca299c99977a8472e4c311035c`; semver tag commit [`531fd5d`](https://github.com/zed-industries/gpui/commit/531fd5df2f7fb9c6f8406f885c5254dfa5755ba9); main HEAD [`b3503fc`](https://github.com/zed-industries/gpui/commit/b3503fcd910f715554969a4750b737d0d81e1654); GitHub also shows non-semver release tags such as [`shaders-metal-d745e2f8fb7d`](https://github.com/zed-industries/gpui/releases/tag/shaders-metal-d745e2f8fb7d), published `2026-12-18T16:41:17Z` at tag ref commit `e2f5d05`, recorded separately from the crate release | 2026-12-20 |
+| MoUI/Sun | [moui-mbt/moui_sun](https://github.com/moui-mbt/moui_sun) | MoonBit | [Apache-2.0](https://github.com/moui-mbt/moui_sun/blob/f3d0b7506622a66a8ea6f0bdf5d1a69954c45c7f/LICENSE) | HEAD [`f3d0b75`](https://github.com/moui-mbt/moui_sun/commit/f3d0b7506622a66a8ea6f0bdf5d1a69954c45c7f) (PR #32 merged); `wzzc-dev/moui_sun` and `wzzc-dev/moui_sun_renderer` at `0.11.0`; base dependency `wzzc-dev/moui@0.11.2`; release closure/readiness keep status `unreleased` and `0.12.0` as owner recommendation only, with no Stage 2 publish or release tag | 2026-12-20 |
 
 Release timestamps above are the exact UTC values returned by the official
 repository APIs on the observation date. The observation date itself is the ISO
@@ -73,7 +75,7 @@ state the missing evidence rather than borrowing another platform's proof.
 | Web/WASM | **verified** [mygo-web] | **verified** [nsgo-platforms] | **partial** [cpui-browser] | **verified** [gpui-platforms] | **partial** [sun-browser-smoke], [sun-web-scope] |
 | Custom renderer/GPU backend policy | **verified** [mygo-renderer] | **partial** [nsgo-gpu], [nsgo-native-layers] | **verified** [cpui-renderer], [cpui-design] | **verified** [gpui-platforms] | **verified** [sun-backend] |
 | Text shaping | **verified** [mygo-text] | **verified** [nsgo-text] | **verified** [cpui-text] | **verified** [gpui-text] | **partial** [sun-text-catalog], [sun-text-conformance], [sun-text-v2], [sun-text-v3] |
-| Accessibility | **verified** [mygo-a11y] | **partial** [nsgo-a11y], [nsgo-a11y-yaml] | **verified** [cpui-a11y], [cpui-design] | **verified** [gpui-a11y], [gpui-a11y-example] | **partial** [sun-a11y-core], [sun-a11y-proof] |
+| Accessibility | **verified** [mygo-a11y] | **partial** [nsgo-a11y], [nsgo-a11y-yaml] | **verified** [cpui-a11y], [cpui-design] | **verified** [gpui-a11y], [gpui-a11y-example] | **partial** [sun-a11y-core], [sun-a11y-proof], [sun-a11y-hosts], [sun-a11y-host-proof], [sun-a11y-linux-route] |
 | Input/IME | **verified** [mygo-ime] | **verified** [nsgo-ime] | **verified** [cpui-ime] | **verified** [gpui-input] | **partial** [sun-ime-smoke] |
 | Image loading | **verified** [mygo-images] | **verified** [nsgo-images] | **verified** [cpui-images] | **verified** [gpui-images], [gpui-image-example] | **verified** [sun-images] |
 | Layer/compositing | **verified** [mygo-layers] | **partial** [nsgo-native-layers] | **partial** [cpui-offscreen], [cpui-layer-source] | **verified** [gpui-scene] | **verified** [sun-layers], [sun-golden] |
@@ -99,28 +101,43 @@ state the missing evidence rather than borrowing another platform's proof.
   fills, solid/two-stop brush payloads, strokes, rectangular clip, affine
   transform, nested opacity/transform, and a proof-only RGBA8 texture/composite
   path; StopsGradient multi-stop/conic brushes gate-reject to one-shot CPU
-  fallback. Local llvmpipe checksums exist for Vulkan/GLES and match Windows CI
-  run 50530984081 checksums for the 11 accepted D3D12 scenes, while
-  hardware-adapter D3D12 proof, strokes on D3D12, and full public GPU parity
-  remain partial gaps, not physical-desktop L3.
+  fallback. At merged main `f3d0b75`, fresh CI run `50534867927` observed GPU
+  proof contract `4/4`, Linux GLES package `7/7` and smoke pass on Mesa
+  25.2.8-0ubuntu0.24.04.5 with legacy checksum `13094778244054615789` and all
+  16 features repeat-identical, and Windows D3D12 package `12/12` plus WARP
+  smoke pass with legacy checksum `17774717492367158877` and 11 accepted shared
+  scenes repeat-identical matching GLES; five strokes reported
+  `gate-rejected-cpu-fallback`. Fresh Linux Vulkan smoke skipped with no usable
+  physical device, and Windows Vulkan/GLES runtime probes skipped without
+  loaders. Hardware-adapter D3D12 proof, strokes on D3D12, and full public GPU
+  parity remain partial gaps, not physical-desktop L3.
 - **CPUI mobile is partial:** iOS and Android are experimental and verified only
   in simulator or emulator. **CPUI Web/WASM is partial:** examples compile to
   WebAssembly, but the browser is explicitly not a supported target.
 - **CPUI layer/compositing is partial:** public offscreen targets and internal
   scaled-layer blending exist, but the pinned sources do not document a public
   retained layer-stack API.
+- **CPUI renderer policy is verified at source scope:** `cpui-render` composes
+  on the CPU without creating a GPU context and presents through IOSurface,
+  ANativeWindow, a DXGI flip-model swap chain on Windows, or softbuffer
+  elsewhere. This is a policy claim, not a paired performance comparison.
 - **GPUI mobile is partial:** iOS is experimental in the official README;
   Android is not listed in the observed identity.
 - **Sun mobile is partial:** iOS has a CPU/CALayer host route and CoreText
-  bridge whose simulator build/proof passed in CI, so that route is supported;
-  HarmonyOS has a source-only CPU/ArkUI adapter and host checks but no observed
-  OHOS build or runtime proof, so it stays partial; Android has a partial
-  CPU/JNI route plus a checked-in managed-emulator harness and APK builder, but
-  CI run 50505320853 built/verified the APK and then skipped before emulator
-  boot because `/dev/kvm` was not readable/writable by the runner, and all
-  mobile per-capability cells remain unknown.
+  bridge whose simulator build/proof passed in fresh CI run `50534867927`
+  (6/6 host tests, checksum `2412021406753178770`, CoreText status 0), so that
+  route is supported at simulator scope; HarmonyOS passed host tests 9/9 twice
+  and portable smoke checks but skipped OHOS build because `OHOS_NDK_HOME` is
+  unset, so it stays partial; Android passed host tests 1024/1024, GLES package
+  12/12 host-simulated, whitebox 7/7, NDK compile/link for both ABIs, and
+  built/verified the 233966-byte x86_64 API-35 APK with SHA-256
+  `51d859d4675bcabb0ab3d5ee6d9a7fb2e7734bec957f4a0dcacb5c0c9c32ca5f`, then
+  skipped before emulator boot because `/dev/kvm` was not readable/writable by
+  the runner. Android stays partial, and all mobile per-capability cells remain
+  unknown.
   **Sun Web/WASM is partial:** the wasm-gc CPU route passes the Node fake-canvas
-  smoke and Linux CI headless Chrome real DOM Canvas2D smoke. Expected,
+  smoke and fresh Linux CI run `50534867927` headless Chrome real DOM Canvas2D
+  smoke, with wasm-gc core `813/813` and scene `2/2` tests passing. Expected,
   wasm-reported, presented, and DOM readback checksums all equal
   `2412021406753178770` over 96x64 (6144 pixels), and two runs are
   byte-identical. This proves only the
@@ -133,15 +150,23 @@ state the missing evidence rather than borrowing another platform's proof.
   revisioned host bridge. Checked-in desktop adapter packages add macOS
   NSAccessibility, Windows UIA COM, and Linux AT-SPI2 D-Bus shims over a shared
   pure-C host engine, with build/link scripts, adapter/seam tests, and a
-  byte-stable 60-check proof. Linux compile/link and `183/183` engine checks
-  were observed locally; macOS/Windows build routes depend on CI SDKs and emit
-  explicit `SKIP:` reasons when unavailable. No accessibility-inspector or
-  screen-reader interaction has been observed, announcement/focus behavior is
-  limited to what compiled/tested, and iOS UIKit, Android accessibility, and
-  HarmonyOS ArkUI remain future routes.
-- **Sun IME is partial:** only a checked-in macOS native-IME smoke is present.
+  byte-stable 60-check proof. Fresh CI run `50534867927` observed build/link
+  pass for all three desktop adapters, seams `14/14`, two byte-identical `60/60`
+  host-proof runs, and `183/183` engine checks. Fresh runtime probes report
+  macOS/Windows code `1` available without an inspector or screen reader, and
+  Linux code `2` unavailable because `atspi_init` returned 2. No
+  accessibility-inspector, screen-reader, or physical-desktop L3 observation
+  exists; announcement/focus behavior is limited to what compiled/tested, and
+  iOS UIKit, Android accessibility, and HarmonyOS ArkUI remain future routes.
+- **Sun IME is partial:** fresh CI run `50534867927` observed the checked-in
+  macOS native-IME smoke pass with `NSTextInputClient` markers and exit 0 under
+  `behavior-evidence-not-physical-desktop-L3`; no Windows or Linux native IME
+  evidence exists.
 - **Sun text shaping is partial:** the provider catalog marks `TextShaping`
-  partial even though the repository has three deterministic text suites.
+  partial even though fresh CI run `50534867927` observed all three
+  deterministic text suites pass with repeat-identical reports:
+  `tests/text_conformance` 30/30, `tests/text_v2` 19/19, and `tests/text_v3`
+  23/23.
   `tests/text_conformance` covers CJK, emoji clusters, combining marks, line
   breaks, and fallback; `tests/text_v2` covers the shared bidi plan,
   grapheme-cluster mapping, caret mapping, renderer visual-order consumption,
@@ -165,16 +190,16 @@ and release boundary.
 
 | Baseline capability | Evidence in this repository | Status |
 | --- | --- | --- |
-| Desktop routes | `tests/parity/matrix.json` marks macOS, Windows, and Linux supported; checked-in CI covers native lab jobs | `verified` for route evidence |
-| Mobile routes | `tests/parity/matrix.json` marks the iOS CPU/CALayer route supported after the CI-observed simulator proof; HarmonyOS is a source-only partial CPU/ArkUI route; Android is a partial CPU/JNI route whose APK build was CI-observed but whose managed-emulator proof explicitly skipped before boot on KVM permissions; mobile capability cells remain unknown | `partial` |
-| Web/WASM | `tests/wasm_smoke/run.mjs` proves the Node fake-canvas path; `scripts/run-wasm-browser-smoke.mjs` and Linux CI run `50496837523` prove headless Google Chrome `158.0.8127.88` real DOM Canvas2D presentation/readback with checksum `2412021406753178770`; boundary `real-browser-canvas2d-dom-not-webgpu`; WebGPU/physical-browser/mobile hosts remain gaps and the six-target parity contract excludes Web/WASM | `partial` |
-| Renderer/backend policy | `moui_sun_renderer/backend/selector.mbt` and `selector_test.mbt`; `docs/compatibility.md`; shared 16-fixture offscreen GPU proof contract and smoke checksums keep GPU status partial | `verified` |
-| Text shaping | `checks/capabilities.json` marks `TextShaping` partial; `tests/text_conformance` covers CJK, emoji clusters, combining marks, line breaks, and fallback, `tests/text_v2` covers shared bidi plans, bracket mirroring, caret mapping, COLR/CPAL masks, and malformed fallback, and `tests/text_v3` covers bounded UBA levels/isolates, level reordering, canonical mirroring, and bounded COLR v1 gradients/transforms/fallback | `partial` |
-| Accessibility | `moui_sun/accessibility` provides the portable core plus checked-in macOS NSAccessibility, Windows UIA, and Linux AT-SPI2 adapter packages over a shared deterministic host engine; build/link scripts, `tests/accessibility_hosts`, and `tests/accessibility_hosts_proof` exercise the routes and seams deterministically. Linux compile/link and 183/183 engine checks were observed locally; macOS/Windows compile/link steps use explicit SKIP when SDK/runtime is unavailable. No inspector or screen-reader observation, and mobile bridges remain future work. | `partial` |
-| Input/IME | `tests/macos_sun_ime_smoke/main.mbt` uses `native_ime_runtime_smoke=true`; macOS-only | `partial` |
-| Image loading | `moui_sun_renderer/renderer_image_codec_test.mbt` and `renderer_image_retry_test.mbt` | `verified` |
-| Layer/compositing | `checks/capabilities.json` marks `LayerCompositing` supported; renderer tests and `tests/golden` cover layers, masks, blends, filters, caching, and deterministic pixels | `verified` |
-| API/release status | Modules at `0.11.0`; `checks/release-modules.json` and `docs/compatibility.md` record an experimental external lab with no Stage 2 publish | `partial` |
+| Desktop routes | `tests/parity/matrix.json` marks macOS, Windows, and Linux supported; fresh main CI run `50534867927` at `f3d0b75` observed native core `1030/1030` Linux and `1018/1018` macOS/Windows plus route behavior; not physical-desktop L3 | `verified` for route evidence |
+| Mobile routes | Fresh CI run `50534867927` observed iOS simulator route proof 6/6 with checksum `2412021406753178770` and CoreText 0; HarmonyOS host 9/9 twice with OHOS build skipped (`OHOS_NDK_HOME` unset); Android host 1024/1024, GLES package 12/12 host-simulated, NDK compile/link, and verified 233966-byte APK SHA-256 `51d859d4675bcabb0ab3d5ee6d9a7fb2e7734bec957f4a0dcacb5c0c9c32ca5f`, with emulator SKIP before boot on `/dev/kvm`; mobile capability cells remain unknown | `partial` |
+| Web/WASM | `tests/wasm_smoke/run.mjs` proves the Node fake-canvas path; fresh CI run `50534867927` observed wasm-gc core `813/813`, scene `2/2`, and `scripts/run-wasm-browser-smoke.mjs` headless Google Chrome `158.0.8127.88` real DOM Canvas2D presentation/readback with checksum `2412021406753178770`, 6144 pixels / 24576 bytes, and byte-identical repeats; boundary `real-browser-canvas2d-dom-not-webgpu`; WebGPU/physical-browser/mobile hosts remain gaps and the six-target parity contract excludes Web/WASM | `partial` |
+| Renderer/backend policy | `moui_sun_renderer/backend/selector.mbt` and `selector_test.mbt`; `docs/compatibility.md`; fresh CI run `50534867927` observed GPU proof contract `4/4`, Linux GLES package `7/7` and smoke pass, Windows D3D12 package `12/12` and WARP smoke pass with 11 accepted shared scenes repeat-identical matching GLES, while fresh Linux Vulkan smoke skipped (no usable physical device) and Windows Vulkan/GLES runtime probes skipped (loaders missing); GPU remains partial | `verified` |
+| Text shaping | `checks/capabilities.json` marks `TextShaping` partial; fresh CI run `50534867927` observed `tests/text_conformance` 30/30, `tests/text_v2` 19/19, and `tests/text_v3` 23/23 with byte-identical reports across two runs | `partial` |
+| Accessibility | `moui_sun/accessibility` provides the portable core plus checked-in macOS NSAccessibility, Windows UIA, and Linux AT-SPI2 adapter packages over a shared deterministic host engine; fresh CI run `50534867927` observed build/link pass for all three, seams 14/14, two byte-identical 60/60 host-proof runs, and host engine 183/183. Fresh runtime probes are macOS/Windows code 1 available without inspector/screen reader, Linux code 2 unavailable (`atspi_init` returned 2). No inspector/screen-reader/physical-desktop L3 observation, and mobile bridges remain future work. | `partial` |
+| Input/IME | Fresh CI run `50534867927` macOS job observed `tests/macos_sun_ime_smoke/main.mbt` pass with `NSTextInputClient` markers under `behavior-evidence-not-physical-desktop-L3`; macOS-only, with no Windows/Linux native IME proof | `partial` |
+| Image loading | `moui_sun_renderer/renderer_image_codec_test.mbt` and `renderer_image_retry_test.mbt`; fresh CI provider tests 186/186 pass CPU codec/retry/lifecycle coverage | `verified` |
+| Layer/compositing | `checks/capabilities.json` marks `LayerCompositing` supported; renderer tests and `tests/golden` (fresh CI 4/4 on Linux, Windows, and macOS) cover layers, masks, blends, filters, caching, and deterministic pixels | `verified` |
+| API/release status | Modules at `0.11.0`, exact registry dependency `wzzc-dev/moui@0.11.2`; `checks/release-modules.json` and `docs/compatibility.md` record an unreleased external lab; `0.12.0` is an owner-approved recommendation only, with no version bump, tag, publish, or merge | `partial` |
 
 The local baseline commands are:
 
@@ -243,11 +268,11 @@ node tools/validate-release-closure.mjs
 node --test tools/validate-release-closure.test.mjs
 ```
 
-## What Would Prove Superiority
+## Paired Comparison Protocol
 
-No framework wins a capability row from documentation alone. A superiority
-claim needs a paired, reproducible comparison that passes correctness gates
-first.
+Documentation alone does not rank one framework over another. Reporting a
+paired runtime ratio requires a reproducible comparison that passes correctness
+gates first.
 
 ### Concrete Scenarios
 
@@ -282,7 +307,7 @@ first.
 
 ### Correctness Gates
 
-A performance comparison is invalid unless both sides pass these gates:
+A paired runtime comparison is invalid unless both sides pass these gates:
 
 - **Geometry gate:** expected pixels or an agreed reference diff for every
   fixed scene, with anti-aliasing tolerance predeclared.
@@ -315,10 +340,10 @@ A performance comparison is invalid unless both sides pass these gates:
   measurement into an absolute claim.
 - Predeclare the practical-significance threshold before measuring. A result
   that does not clear both the correctness gate and the repeatable paired
-  threshold remains `unknown`, not a win.
+  threshold remains `unknown`, not a ranked outcome.
 - Treat startup, steady-state frame time, text shaping, image decode,
-  compositing, memory, and input latency as separate scenarios. A win in one
-  scenario does not imply a win in another.
+  compositing, memory, and input latency as separate scenarios. A measured
+  result in one scenario does not generalize to another.
 
 ## Evidence Key
 
@@ -329,6 +354,7 @@ command, and a test or case name.
 
 ### MyGo
 
+- `mygo-main` — `repository` — <https://github.com/egoist/mygo/commit/cb201aeca857ae8b5294f90bbc22bb197c1f89eb>
 - `mygo-desktop` — `repository` — <https://github.com/egoist/mygo/blob/de401c21db371f73ddabc8e84c596c78105f31ac/docs/getting-started.md>
 - `mygo-mobile` — `repository` — <https://github.com/egoist/mygo/blob/de401c21db371f73ddabc8e84c596c78105f31ac/docs/mobile/README.md>
 - `mygo-web` — `repository` — <https://github.com/egoist/mygo/blob/de401c21db371f73ddabc8e84c596c78105f31ac/docs/ui/browsers.md>
@@ -342,34 +368,35 @@ command, and a test or case name.
 
 ### NSGo
 
-- `nsgo-platforms` — `repository` — <https://github.com/nsgo-dev/nsgo/blob/a00386746194bf6720082379faadab2b2d822a0e/README.md>
-- `nsgo-gpu` — `repository` — <https://github.com/nsgo-dev/nsgo/blob/a00386746194bf6720082379faadab2b2d822a0e/docs/architecture/gpu.md>
-- `nsgo-native-layers` — `repository` — <https://github.com/nsgo-dev/nsgo/blob/a00386746194bf6720082379faadab2b2d822a0e/docs/architecture/layers.md>
-- `nsgo-text` — `repository` — <https://github.com/nsgo-dev/nsgo/blob/a00386746194bf6720082379faadab2b2d822a0e/docs/architecture/text.md>
-- `nsgo-a11y` — `repository` — <https://github.com/nsgo-dev/nsgo/blob/a00386746194bf6720082379faadab2b2d822a0e/docs/architecture/accessibility.md>
-- `nsgo-a11y-yaml` — `repository` — <https://github.com/nsgo-dev/nsgo/blob/a00386746194bf6720082379faadab2b2d822a0e/accessibility-capabilities.yaml>
-- `nsgo-ime` — `repository` — <https://github.com/nsgo-dev/nsgo/blob/a00386746194bf6720082379faadab2b2d822a0e/docs/architecture/text.md>
-- `nsgo-images` — `repository` — <https://github.com/nsgo-dev/nsgo/blob/a00386746194bf6720082379faadab2b2d822a0e/docs/architecture/images.md>
-- `nsgo-api` — `repository` — <https://github.com/nsgo-dev/nsgo/blob/a00386746194bf6720082379faadab2b2d822a0e/docs/architecture/api-stability.md>
+- `nsgo-platforms` — `repository` — <https://github.com/nsgo-dev/nsgo/blob/3c429843d31a1581804cc215b47facd290056045/README.md>
+- `nsgo-gpu` — `repository` — <https://github.com/nsgo-dev/nsgo/blob/3c429843d31a1581804cc215b47facd290056045/docs/architecture/gpu.md>
+- `nsgo-native-layers` — `repository` — <https://github.com/nsgo-dev/nsgo/blob/3c429843d31a1581804cc215b47facd290056045/docs/architecture/layers.md>
+- `nsgo-text` — `repository` — <https://github.com/nsgo-dev/nsgo/blob/3c429843d31a1581804cc215b47facd290056045/docs/architecture/text.md>
+- `nsgo-a11y` — `repository` — <https://github.com/nsgo-dev/nsgo/blob/3c429843d31a1581804cc215b47facd290056045/docs/architecture/accessibility.md>
+- `nsgo-a11y-yaml` — `repository` — <https://github.com/nsgo-dev/nsgo/blob/3c429843d31a1581804cc215b47facd290056045/accessibility-capabilities.yaml>
+- `nsgo-ime` — `repository` — <https://github.com/nsgo-dev/nsgo/blob/3c429843d31a1581804cc215b47facd290056045/docs/architecture/text.md>
+- `nsgo-images` — `repository` — <https://github.com/nsgo-dev/nsgo/blob/3c429843d31a1581804cc215b47facd290056045/docs/architecture/images.md>
+- `nsgo-api` — `repository` — <https://github.com/nsgo-dev/nsgo/blob/3c429843d31a1581804cc215b47facd290056045/docs/architecture/api-stability.md>
 - `nsgo-release` — `release` — <https://github.com/nsgo-dev/nsgo/releases/tag/v0.7.0>
 
 ### CPUI
 
-- `cpui-platforms` — `repository` — <https://github.com/DEEIX-AI/cpui/blob/94b8bceba0b63baa50e8d17d9b64105c73dea143/README.md>
-- `cpui-browser` — `repository` — <https://github.com/DEEIX-AI/cpui/blob/94b8bceba0b63baa50e8d17d9b64105c73dea143/docs/design.md>
-- `cpui-renderer` — `repository` — <https://github.com/DEEIX-AI/cpui/blob/94b8bceba0b63baa50e8d17d9b64105c73dea143/crates/cpui-render/README.md>
-- `cpui-design` — `repository` — <https://github.com/DEEIX-AI/cpui/blob/94b8bceba0b63baa50e8d17d9b64105c73dea143/docs/design.md>
-- `cpui-text` — `repository` — <https://github.com/DEEIX-AI/cpui/blob/94b8bceba0b63baa50e8d17d9b64105c73dea143/CHANGELOG.md>
-- `cpui-a11y` — `repository` — <https://github.com/DEEIX-AI/cpui/blob/94b8bceba0b63baa50e8d17d9b64105c73dea143/CHANGELOG.md>
-- `cpui-ime` — `repository` — <https://github.com/DEEIX-AI/cpui/blob/94b8bceba0b63baa50e8d17d9b64105c73dea143/CHANGELOG.md>
-- `cpui-images` — `repository` — <https://github.com/DEEIX-AI/cpui/blob/94b8bceba0b63baa50e8d17d9b64105c73dea143/docs/guide.md>
-- `cpui-offscreen` — `repository` — <https://github.com/DEEIX-AI/cpui/blob/94b8bceba0b63baa50e8d17d9b64105c73dea143/docs/guide.md>
-- `cpui-layer-source` — `repository` — <https://github.com/DEEIX-AI/cpui/blob/94b8bceba0b63baa50e8d17d9b64105c73dea143/crates/cpui-render/src/draw/canvas/layer.rs>
-- `cpui-api` — `repository` — <https://github.com/DEEIX-AI/cpui/blob/94b8bceba0b63baa50e8d17d9b64105c73dea143/docs/versioning.md>
+- `cpui-platforms` — `repository` — <https://github.com/DEEIX-AI/cpui/blob/a0cc06a4e639190a94c0143399f9997aa976541a/README.md>
+- `cpui-browser` — `repository` — <https://github.com/DEEIX-AI/cpui/blob/a0cc06a4e639190a94c0143399f9997aa976541a/docs/design.md>
+- `cpui-renderer` — `repository` — <https://github.com/DEEIX-AI/cpui/blob/a0cc06a4e639190a94c0143399f9997aa976541a/crates/cpui-render/README.md>
+- `cpui-design` — `repository` — <https://github.com/DEEIX-AI/cpui/blob/a0cc06a4e639190a94c0143399f9997aa976541a/docs/design.md>
+- `cpui-text` — `repository` — <https://github.com/DEEIX-AI/cpui/blob/a0cc06a4e639190a94c0143399f9997aa976541a/CHANGELOG.md>
+- `cpui-a11y` — `repository` — <https://github.com/DEEIX-AI/cpui/blob/a0cc06a4e639190a94c0143399f9997aa976541a/CHANGELOG.md>
+- `cpui-ime` — `repository` — <https://github.com/DEEIX-AI/cpui/blob/a0cc06a4e639190a94c0143399f9997aa976541a/CHANGELOG.md>
+- `cpui-images` — `repository` — <https://github.com/DEEIX-AI/cpui/blob/a0cc06a4e639190a94c0143399f9997aa976541a/docs/guide.md>
+- `cpui-offscreen` — `repository` — <https://github.com/DEEIX-AI/cpui/blob/a0cc06a4e639190a94c0143399f9997aa976541a/docs/guide.md>
+- `cpui-layer-source` — `repository` — <https://github.com/DEEIX-AI/cpui/blob/a0cc06a4e639190a94c0143399f9997aa976541a/crates/cpui-render/src/draw/canvas/layer.rs>
+- `cpui-api` — `repository` — <https://github.com/DEEIX-AI/cpui/blob/a0cc06a4e639190a94c0143399f9997aa976541a/docs/versioning.md>
 - `cpui-release` — `release` — <https://github.com/DEEIX-AI/cpui/releases/tag/v0.4.0>
 
 ### GPUI
 
+- `gpui-main` — `repository` — <https://github.com/zed-industries/gpui/commit/b3503fcd910f715554969a4750b737d0d81e1654>
 - `gpui-platforms` — `repository` — <https://github.com/zed-industries/gpui/blob/531fd5df2f7fb9c6f8406f885c5254dfa5755ba9/README.md>
 - `gpui-text` — `repository` — <https://github.com/zed-industries/gpui/blob/531fd5df2f7fb9c6f8406f885c5254dfa5755ba9/crates/gpui/src/text_system.rs>
 - `gpui-a11y` — `repository` — <https://github.com/zed-industries/gpui/blob/531fd5df2f7fb9c6f8406f885c5254dfa5755ba9/docs/src/app/accessibility.md>
@@ -383,25 +410,25 @@ command, and a test or case name.
 
 ### MoUI/Sun
 
-- `sun-desktop-route` — `local` — `tests/parity/matrix.json`; `node --test tests/parity/matrix.test.mjs`; test `the checked-in matrix is valid and covers the catalog exactly`
-- `sun-mobile-gap` — `local` — `tests/parity/matrix.json`; `node --test tests/parity/matrix.test.mjs`; test `the six target platforms exclude WASM/web and keep mobile capability cells unknown`
-- `sun-web-scope` — `local` — `tests/parity/matrix.json`; `node --test tests/parity/matrix.test.mjs`; test `the six target platforms exclude WASM/web and keep mobile capability cells unknown`; records that separate wasm-gc partial evidence lives in `wasmWebEvidence` while mobile cells stay unknown
-- `sun-browser-smoke` — `local` — `scripts/run-wasm-browser-smoke.mjs`; `node scripts/run-wasm-browser-smoke.mjs`; CI step `Run wasm-gc real-browser Canvas2D smoke`; Linux CI run `50496837523` artifact `moui-sun-wasm-browser-evidence` observed headless Google Chrome `158.0.8127.88` pass with `putImageData`/`getImageData`, checksum `2412021406753178770`, and byte-identical repeats; boundary `real-browser-canvas2d-dom-not-webgpu`
-- `sun-backend` — `local` — `moui_sun_renderer/backend/selector_test.mbt`; `moon test moui_sun_renderer/backend --target native`; test `macOS with a compatible native surface selects Metal`; supports backend policy behind `sun-raster` (macOS Metal; Linux Vulkan/GLES; Windows D3D12 > Vulkan > GLES; CPU fallback), with shared 16-fixture offscreen proofs keeping GPU coverage partial
-- `sun-text-catalog` — `local` — `tools/capabilities/capabilities_test.mbt`; `moon test tools/capabilities --target native`; test `sun capability catalog is complete and uses the owned labels`
-- `sun-text-conformance` — `local` — `tests/text_conformance/cases.mbt`; `moon run tests/text_conformance --target native -- --out artifacts/text-conformance`; cases `cjk.clusters.mixed_scripts`, `bidi.visual.latin_hebrew`, `emoji.zwj.cluster`
-- `sun-text-v2` — `local` — `tests/text_v2/cases.mbt`; `moon run tests/text_v2 --target native -- --out artifacts/text-v2`; cases `bidi.rtl_base.multiple_runs`, `bidi.brackets.display_mirroring`, `color.model.colr_v0_cpal_v1`, `renderer.color.pixels_alpha`, `renderer.pixels.byte_stable`
-- `sun-text-v3` — `local` — `tests/text_v3/cases.mbt`; `moon run tests/text_v3 --target native -- --out artifacts/text-v3`; cases `uba.isolate.nested`, `uba.reorder.level_sample`, `bidi.brackets.nested_canonical`, `color.v1.linear_gradient`, `color.v1.malformed_fallback`
-- `sun-ime-smoke` — `local` — `tests/macos_sun_ime_smoke/main.mbt`; `moon run tests/macos_sun_ime_smoke --target native`; smoke `native_ime_runtime_smoke=true`
-- `sun-images` — `local` — `moui_sun_renderer/renderer_image_codec_test.mbt`; `moon test moui_sun_renderer --target native`; test `sun renderer decodes jpeg data uri and local files`
-- `sun-layers` — `local` — `moui_sun_renderer/renderer_test.mbt`; `moon test moui_sun_renderer --target native`; test `sun renderer nested layers with opacity compositing`
-- `sun-golden` — `local` — `tests/golden/golden_test.mbt`; `moon test tests/golden --target native`; test `golden scenes match the checked-in pixel baselines`
-- `sun-a11y-core` — `local` — `tests/accessibility/accessibility_test.mbt`; `moon test tests/accessibility --target native`; tests `role catalog labels every bounded role and exposes default actions`, `builder enforces depth, children, text, bounds, and focus limits`, `all semantic actions dispatch and every action has a stable label`, `structural diff reports added, updated, removed, reordered, and focus changes`
-- `sun-a11y-proof` — `local` — `tests/accessibility_proof/main.mbt`; `moon run tests/accessibility_proof --target native -- --out artifacts/accessibility`; checks `tree-preorder`, `focus-order`, `focus-next-wrap`, `focus-previous-wrap`, `hit-test-deepest`, `press-action`, `set-value-action`, `live-region-announcement`, `diff-kinds`
-- `sun-a11y-hosts` — `local` — `tests/accessibility_hosts/accessibility_hosts_test.mbt`; `moon test moui_sun/accessibility/host_engine moui_sun/accessibility/macos moui_sun/accessibility/windows moui_sun/accessibility/linux tests/accessibility_hosts --target native`; tests `macOS, Windows, and Linux deterministic seams share the bridge contract` and per-adapter dispose/idempotence checks
-- `sun-a11y-host-proof` — `local` — `tests/accessibility_hosts_proof/main.mbt`; `moon run tests/accessibility_hosts_proof --target native -- --out artifacts/accessibility-hosts`; 60/60 checks across macOS, Windows, and Linux seams; boundary `deterministic-host-engine-seam-not-native-runtime-inspector-or-screen-reader`
-- `sun-a11y-linux-route` — `local` — `scripts/accessibility-desktop/build-linux.sh`; `bash scripts/accessibility-desktop/build-linux.sh`; Linux AT-SPI2/GLib/D-Bus shim compile/link, 183/183 host-engine checks, native runtime probe code `1` (bus reachable); compile/link route evidence only, not inspector or screen-reader proof
-- `sun-release` — `local` — `checks/release-modules.json`; `node --test tools/validate-release-closure.test.mjs`; test `the checked-in lab satisfies the release closure`
+- `sun-desktop-route` — `local` — `tests/parity/matrix.json`; `node --test tests/parity/matrix.test.mjs`; test `the checked-in matrix is valid and covers the catalog exactly`; main CI run `50534867927` at commit `f3d0b75` observed native core `1030/1030` on Linux (job `155929363786`), `1018/1018` on macOS (job `155929363850`), and `1018/1018` on Windows (job `155929363640`); native CI route evidence only, not physical-desktop L3
+- `sun-mobile-gap` — `local` — `tests/parity/matrix.json`; `node --test tests/parity/matrix.test.mjs`; test `the six target platforms exclude WASM/web and keep mobile capability cells unknown`; main CI run `50534867927` observed iOS job `155929363469` pass simulator proof (`6/6` host tests, checksum `2412021406753178770`, CoreText status `0`), Android job `155929363730` pass host `1024/1024`, GLES package `12/12` host-simulated, whitebox `7/7`, NDK compile/link both ABIs, and a verified `233966`-byte API-35 APK (SHA-256 `51d859d4675bcabb0ab3d5ee6d9a7fb2e7734bec957f4a0dcacb5c0c9c32ca5f`) while skipping emulator boot on inaccessible `/dev/kvm`, and HarmonyOS job `155929363667` pass host `9/9` twice while skipping OHOS build because `OHOS_NDK_HOME` is unset; every mobile capability cell remains `unknown`
+- `sun-web-scope` — `local` — `tests/parity/matrix.json`; `node --test tests/parity/matrix.test.mjs`; test `the six target platforms exclude WASM/web and keep mobile capability cells unknown`; main CI run `50534867927` Linux job `155929363786` observed wasm-gc core `813/813` and scene `2/2` tests; records that separate wasm-gc partial evidence lives in `wasmWebEvidence` while mobile cells stay unknown
+- `sun-browser-smoke` — `local` — `scripts/run-wasm-browser-smoke.mjs`; `node scripts/run-wasm-browser-smoke.mjs`; CI step `Run wasm-gc real-browser Canvas2D smoke`; main CI run `50534867927` Linux job `155929363786` artifact `moui-sun-wasm-browser-evidence` observed headless Google Chrome `158.0.8127.88` pass with `putImageData`/`getImageData`, checksum `2412021406753178770` over `6144` pixels / `24576` bytes, and byte-identical repeats; boundary `real-browser-canvas2d-dom-not-webgpu`
+- `sun-backend` — `local` — `moui_sun_renderer/backend/selector_test.mbt`; `moon test moui_sun_renderer/backend --target native`; test `macOS with a compatible native surface selects Metal`; supports backend policy behind `sun-raster` (macOS Metal; Linux Vulkan/GLES; Windows D3D12 > Vulkan > GLES; CPU fallback). Main CI run `50534867927` observed GPU proof contract `4/4`, Linux GLES package `7/7` and smoke pass on Mesa `25.2.8-0ubuntu0.24.04.5` with legacy checksum `13094778244054615789` and 16 repeat-identical features, Windows D3D12 package `12/12` and WARP smoke pass with legacy checksum `17774717492367158877` and 11 accepted shared scenes repeat-identical matching GLES; Linux Vulkan smoke skipped with no usable physical device and Windows Vulkan/GLES runtime probes skipped without loaders. GPU coverage remains partial offscreen evidence, not physical-desktop L3
+- `sun-text-catalog` — `local` — `tools/capabilities/capabilities_test.mbt`; `moon test tools/capabilities --target native`; test `sun capability catalog is complete and uses the owned labels`; main CI run `50534867927` Linux job `155929363786` observed it pass `3/3`
+- `sun-text-conformance` — `local` — `tests/text_conformance/cases.mbt`; `moon run tests/text_conformance --target native -- --out artifacts/text-conformance`; cases `cjk.clusters.mixed_scripts`, `bidi.visual.latin_hebrew`, `emoji.zwj.cluster`; main CI run `50534867927` Linux job `155929363786` observed `30/30` with report and summary byte-identical across two runs
+- `sun-text-v2` — `local` — `tests/text_v2/cases.mbt`; `moon run tests/text_v2 --target native -- --out artifacts/text-v2`; cases `bidi.rtl_base.multiple_runs`, `bidi.brackets.display_mirroring`, `color.model.colr_v0_cpal_v1`, `renderer.color.pixels_alpha`, `renderer.pixels.byte_stable`; main CI run `50534867927` Linux job `155929363786` observed `19/19` with byte-identical reports across two runs
+- `sun-text-v3` — `local` — `tests/text_v3/cases.mbt`; `moon run tests/text_v3 --target native -- --out artifacts/text-v3`; cases `uba.isolate.nested`, `uba.reorder.level_sample`, `bidi.brackets.nested_canonical`, `color.v1.linear_gradient`, `color.v1.malformed_fallback`; main CI run `50534867927` Linux job `155929363786` observed `23/23` with byte-identical reports across two runs
+- `sun-ime-smoke` — `local` — `tests/macos_sun_ime_smoke/main.mbt`; `moon run tests/macos_sun_ime_smoke --target native`; smoke `native_ime_runtime_smoke=true`; main CI run `50534867927` macOS job `155929363850` observed it pass with exit 0 and `NSTextInputClient` markers under boundary `behavior-evidence-not-physical-desktop-L3`
+- `sun-images` — `local` — `moui_sun_renderer/renderer_image_codec_test.mbt`; `moon test moui_sun_renderer --target native`; test `sun renderer decodes jpeg data uri and local files`; main CI run `50534867927` Linux job `155929363786` observed provider `186/186` pass
+- `sun-layers` — `local` — `moui_sun_renderer/renderer_test.mbt`; `moon test moui_sun_renderer --target native`; test `sun renderer nested layers with opacity compositing`; main CI run `50534867927` observed native core pass across Linux (job `155929363786`), macOS (job `155929363850`), and Windows (job `155929363640`)
+- `sun-golden` — `local` — `tests/golden/golden_test.mbt`; `moon test tests/golden --target native`; test `golden scenes match the checked-in pixel baselines`; main CI run `50534867927` observed `4/4` on Linux, macOS, and Windows desktop jobs
+- `sun-a11y-core` — `local` — `tests/accessibility/accessibility_test.mbt`; `moon test tests/accessibility --target native`; tests `role catalog labels every bounded role and exposes default actions`, `builder enforces depth, children, text, bounds, and focus limits`, `all semantic actions dispatch and every action has a stable label`, `structural diff reports added, updated, removed, reordered, and focus changes`; local run observed `12/12` and main CI run `50534867927` Linux core package run observed `1030/1030` including the package
+- `sun-a11y-proof` — `local` — `tests/accessibility_proof/main.mbt`; `moon run tests/accessibility_proof --target native -- --out artifacts/accessibility`; checks `tree-preorder`, `focus-order`, `focus-next-wrap`, `focus-previous-wrap`, `hit-test-deepest`, `press-action`, `set-value-action`, `live-region-announcement`, `diff-kinds`; main CI run `50534867927` Linux job `155929363786` observed `9/9` checks twice with byte-identical reports
+- `sun-a11y-hosts` — `local` — `tests/accessibility_hosts/accessibility_hosts_test.mbt`; `moon test moui_sun/accessibility/host_engine moui_sun/accessibility/macos moui_sun/accessibility/windows moui_sun/accessibility/linux tests/accessibility_hosts --target native`; tests `macOS, Windows, and Linux deterministic seams share the bridge contract` and per-adapter dispose/idempotence checks; main CI run `50534867927` observed `14/14` across the Linux, macOS, and Windows jobs
+- `sun-a11y-host-proof` — `local` — `tests/accessibility_hosts_proof/main.mbt`; `moon run tests/accessibility_hosts_proof --target native -- --out artifacts/accessibility-hosts`; main CI run `50534867927` observed `60/60` checks twice across macOS, Windows, and Linux seams with byte-identical reports and `183/183` host-engine checks; boundary `deterministic-host-engine-seam-not-native-runtime-inspector-or-screen-reader`
+- `sun-a11y-linux-route` — `local` — `scripts/accessibility-desktop/build-linux.sh`; `bash scripts/accessibility-desktop/build-linux.sh`; main CI run `50534867927` observed build/link pass for all three desktop adapters, Linux AT-SPI2 shim compile/link, `183/183` host-engine checks, and fresh runtime probes: macOS/Windows code `1` available without inspector or screen reader, Linux code `2` unavailable because `atspi_init` returned 2; compile/link and deterministic-route evidence only, not inspector, screen-reader, or physical-desktop L3 proof
+- `sun-release` — `local` — `checks/release-modules.json`; `node --test tools/validate-release-closure.test.mjs`; test `the checked-in lab satisfies the release closure`; modules remain at `0.11.0`, dependency `wzzc-dev/moui@0.11.2`, release status `unreleased`, and `0.12.0` is an owner-approved recommendation only; main CI run `50534867927` Linux job `155929363786` observed release closure `13/13` and release readiness `11/11` pass
 
 ## Remaining Unknowns
 
@@ -413,8 +440,10 @@ command, and a test or case name.
   named platform before making a platform-quality claim.
 - MoUI/Sun accessibility is `partial`: the portable core, deterministic host
   engine, and checked-in macOS NSAccessibility, Windows UIA, and Linux AT-SPI2
-  desktop adapter routes compile/test where platform prerequisites exist, with
-  explicit SKIPs otherwise. No accessibility inspector or screen-reader
+  desktop adapter routes build and test in CI where platform prerequisites
+  exist, with explicit SKIPs otherwise. Fresh runtime probes report macOS and
+  Windows code `1` available without an inspector or screen reader, and Linux
+  code `2` unavailable because `atspi_init` returned 2. No accessibility inspector or screen-reader
   interaction has been observed, announcement/focus behavior is limited to
   compiled/tested routes, and iOS UIKit, Android accessibility, and HarmonyOS
   ArkUI bridges remain future work.

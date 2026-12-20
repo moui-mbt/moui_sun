@@ -10,13 +10,15 @@ scene is rendered by the existing CPU renderer, then handed to
 
 The checked-in host matrix records iOS as `supported` at the host-route level.
 The adapter, CoreText bridge, build route, and simulator proof are checked in.
-On 2026-12-19, the macOS CI job in
-[`.github/workflows/ci.yml`](../.github/workflows/ci.yml) compiled the adapter
-for `arm64-apple-ios15.0-simulator` with Xcode 26.6 and the iPhoneSimulator
-26.5 SDK, then observed the simulator proof pass. The expected, presented, and
-`CALayer.contents` readback checksums were all `2412021406753178770`; the frame
-read back top-down at 96x64, and CoreText smoke status was `0`. See the
-[CI run](https://github.com/moui-mbt/moui_sun/actions/runs/50414116759).
+Fresh main CI run `50534867927` (iOS job `155929363469`, commit `f3d0b75`)
+observed `6/6` host tests and the macOS CI job compile the adapter for
+`arm64-apple-ios15.0-simulator` with Xcode 26.6 and the iPhoneSimulator 26.5
+SDK, then observed the simulator proof pass on runtime `iOS 26.4.1 (iPhone)`.
+The expected, presented, and `CALayer.contents` readback checksums were all
+`2412021406753178770`; the frame read back top-down at 96x64, and CoreText
+smoke status was `0`. See the
+[CI run](https://github.com/moui-mbt/moui_sun/actions/runs/50534867927) and
+[iOS job](https://github.com/moui-mbt/moui_sun/actions/runs/50534867927/job/155929363469).
 
 This evidence boundary is simulator route behavior, not physical-device L3. It
 does not promote the 17 per-capability parity cells; those remain `unknown`
@@ -25,7 +27,9 @@ until each capability has a platform-specific test or artifact.
 Android and HarmonyOS remain separate mobile targets. They are not covered by
 this route. HarmonyOS has its own source-only CPU/ArkUI route documented in
 [harmonyos-route.md](harmonyos-route.md), but it is not iOS evidence and stays
-`partial` until an OHOS build and device/emulator proof are observed.
+`partial`: fresh main CI observed host tests `9/9` twice, while the OHOS build
+skipped because `OHOS_NDK_HOME` was unset and no device/emulator proof was
+observed.
 
 ## What is implemented
 
@@ -146,7 +150,8 @@ CoreText bridge can discover and measure a system face. It does not prove:
 - an iOS Metal backend (the route is CPU/CALayer);
 - bundled-font directory discovery beyond the explicit bundle-root mapping;
 - Android presentation;
-- HarmonyOS presentation, which has its own unobserved source-only route.
+- HarmonyOS presentation, which has its own source-only route with host-side
+  checks observed but no OHOS build/device runtime proof.
 
 The parity matrix keeps iOS capability cells `unknown` until per-capability
 evidence is mapped. A successful simulator proof is route evidence, not a

@@ -10,15 +10,18 @@ does not add a second renderer, a vendor font parser, or a MoonBit text stack.
 `checks/host-targets.json` records Android as **partial**, not supported. The
 adapter, JNI bridge, NDK build script, CI lane, and deterministic host proof are
 checked in, together with a managed-emulator Activity/JNI harness, APK builder,
-and report runner. On 2026-12-19 Android CI run 50505320853 compiled both ABI
-artifacts with NDK 26.3.11579264/API 28, passed the host JVM/JNI proof, and
-built and verified the x86_64 API-35 proof APK with build-tools 35.0.0. The
-managed-emulator proof emitted an explicit `SKIP` because `/dev/kvm` exists but
-is not readable/writable by the runner, so the AVD never booted. No Android
-runtime proof has been observed; the route must not move to `supported` until a
-KVM-enabled managed emulator or physical-device presentation/text run passes.
-The shared smoke scene is route evidence; it is not evidence for every parity
-capability.
+and report runner. Fresh main CI run `50534867927` (Android job `155929363730`,
+commit `f3d0b75`) observed `1024/1024` host tests, GLES package `12/12`
+host-simulated, GLES whitebox `7/7`, compiled both ABI artifacts with NDK
+26.3.11579264/API 28, passed the host JVM/JNI proof, and built and verified the
+233966-byte x86_64 API-35 proof APK with build-tools 35.0.0 (SHA-256
+`51d859d4675bcabb0ab3d5ee6d9a7fb2e7734bec957f4a0dcacb5c0c9c32ca5f`). The
+managed-emulator proof emitted an explicit `SKIP` before boot because `/dev/kvm`
+exists but is not readable/writable by the runner, so the AVD never booted. No
+Android runtime proof has been observed; the route must not move to `supported`
+until a KVM-enabled managed emulator or physical-device presentation/text run
+passes. The shared smoke scene is route evidence; it is not evidence for every
+parity capability.
 
 The NDK route now also compiles and links the internal GLES backend for
 `arm64-v8a` and `x86_64` against NDK system `libEGL`/`libGLESv2`, and the CI
@@ -28,8 +31,10 @@ job runs the GLES proof as a host simulation labeled
 do not claim an Android runtime or physical-device proof, and the 17 parity
 capability cells remain unknown.
 
-HarmonyOS remains a separate source-only `partial` route with no observed OHOS
-presentation or ArkUI text runtime proof.
+HarmonyOS remains a separate source-only `partial` route: fresh main CI run
+`50534867927` observed `9/9` host tests twice and portable shim checks pass,
+while the OHOS build skipped because `OHOS_NDK_HOME` is not set, and no OHOS
+presentation or ArkUI text runtime proof has been observed.
 
 ## Native adapter
 
@@ -143,13 +148,15 @@ MoonBit 0.1.20261126 produced both shared libraries with status `passed`; the
 ARM64 artifact is an AArch64 ELF and the x86_64 artifact is an x86-64 ELF. The
 exact hashes are recorded in the generated (gitignored) `build.json`.
 
-The Android CI job observed the same route on 2026-12-19 in
-[run 50505320853](https://github.com/moui-mbt/moui_sun/actions/runs/50505320853):
-NDK 26.3.11579264, API 28, status `passed`, both ABI artifacts present. The
-reported SHA-256 digests were
-`13728b7ff9b343ed67426c51072f68ebdffd5c3708bc79531e16c7f00108f624` for
+The Android CI job observed the same route in fresh main
+[run 50534867927](https://github.com/moui-mbt/moui_sun/actions/runs/50534867927)
+([job 155929363730](https://github.com/moui-mbt/moui_sun/actions/runs/50534867927/job/155929363730),
+commit `f3d0b75`): NDK 26.3.11579264, API 28, status `passed`, both ABI
+artifacts present, plus `1024/1024` host tests, GLES package `12/12`
+host-simulated, and GLES whitebox `7/7`. The reported SHA-256 digests were
+`d3761f31c22c85cbde05b282b9684f06accf0ed179671b3f988b3aa5d6b20c5a` for
 `arm64-v8a` and
-`16c27d20fb86d595d1082e26503f2c2c80f765713bc8456c1967b5499bee2c8e` for
+`3ec261219ec9179375e2382e8afd293ec23a093506440d701e75ef7e3cd08512` for
 `x86_64`.
 
 ## Deterministic host/JVM proof
@@ -175,12 +182,13 @@ the adapter entry points and offscreen presenter. It is not an `ANativeWindow`
 or Android text pass; `jvm-proof.json` labels the text status `skipped` for the
 host shim.
 
-The observed CI run passed with baseline, presented, and read-back checksums
-all `2412021406753178770`, `offscreenStatus` `0`, `surfaceShimStatus` `2`, and
-`textStatus` `2` (`skipped`). The same job wrote `device-proof.json` with
-status `skipped` because `/dev/kvm` exists but is not readable/writable by the
-runner; the AVD never booted, so `bootStatus` is `not-booted` and runtime
-checksums, `android.text` metrics, and PixelCopy evidence are `null`.
+Fresh main CI run `50534867927` passed with baseline, presented, and read-back
+checksums all `2412021406753178770`, `offscreenStatus` `0`,
+`surfaceShimStatus` `2`, and `textStatus` `2` (`skipped`). The same job wrote
+`device-proof.json` with status `skipped` because `/dev/kvm` exists but is not
+readable/writable by the runner; the AVD never booted, so `bootStatus` is
+`not-booted` and runtime checksums, `android.text` metrics, and PixelCopy
+evidence are `null`.
 
 ## Managed-emulator harness
 
@@ -205,12 +213,12 @@ The checked-in harness reuses the portable proof entry points and
   creates a headless AVD, waits for boot, installs/starts the Activity, and
   captures one `MOUI_ANDROID_PROOF` logcat line into `device-proof.json`.
 
-On CI run 50505320853 the APK builder passed with build-tools 35.0.0,
-`aapt2` 2.19-11948202, `d8` 8.6.2-dev, and `apksigner` 0.9; the signer verified
-the 229870-byte APK with SHA-256
-`899f1c55b77e4a216e161c251b788006655b1c78546399d4c187ec907b38cf99`. The
+On fresh main CI run `50534867927` the APK builder passed with build-tools
+35.0.0, `aapt2` 2.19-11948202, `d8` 8.6.2-dev, and `apksigner` 0.9; the signer
+verified the 233966-byte APK with SHA-256
+`51d859d4675bcabb0ab3d5ee6d9a7fb2e7734bec957f4a0dcacb5c0c9c32ca5f`. The
 x86_64 native library hash was
-`16c27d20fb86d595d1082e26503f2c2c80f765713bc8456c1967b5499bee2c8e`.
+`3ec261219ec9179375e2382e8afd293ec23a093506440d701e75ef7e3cd08512`.
 The emulator runner then skipped before boot because `/dev/kvm` was not
 readable/writable by the host user.
 The uploaded `moui-sun-android-device-proof` artifact records both
@@ -248,41 +256,48 @@ EGL_PLATFORM=surfaceless LIBGL_ALWAYS_SOFTWARE=1 \
 
 It writes `artifacts/gles-smoke/report.json` and records the actual vendor,
 renderer, version, and API strings plus the checksum and non-clear pixel count.
-An absent EGL display/loader/context is an explicit `SKIP:`. Mesa llvmpipe
-offscreen output on the Linux runner is legitimate host-simulated runtime
-evidence, but it is not Android runtime, emulator, or physical-device proof and
-it does not promote Android capability cells. The NDK build validates the
-actual Android cross-compile/link route separately in `build.json`.
+Fresh main CI run `50534867927` observed the GLES package `12/12`, whitebox
+`7/7`, legacy checksum `13094778244054615789` over 860 non-clear pixels, and
+all 16 features repeat-identical, under boundary
+`offscreen-gles-android-host-sim`. An absent EGL display/loader/context is an
+explicit `SKIP:`. Mesa llvmpipe offscreen output on the Linux runner is
+legitimate host-simulated runtime evidence, but it is not Android runtime,
+emulator, or physical-device proof and it does not promote Android capability
+cells. The NDK build validates the actual Android cross-compile/link route
+separately in `build.json`.
 
 ## Evidence boundary and remaining work
 
 The following cells remain intentionally open:
 
-- CI observed the checked-in job pass on 2026-12-19: both ABI artifacts
-  compiled, the host JVM/JNI proof matched the expected checksum, and the
-  x86_64 API-35 proof APK built and verified. This is compile/APK plus
-  host-JVM evidence, not an Android runtime proof.
+- Fresh main CI run `50534867927` observed the checked-in job pass: both ABI
+  artifacts compiled, `1024/1024` host tests passed, the host JVM/JNI proof
+  matched the expected checksum, and the 233966-byte x86_64 API-35 proof APK
+  built and verified. This is compile/APK plus host-JVM evidence, not an
+  Android runtime proof.
 - The NDK build compiles/links `sun_gles.c` for `arm64-v8a` and `x86_64`
   against system `libEGL`/`libGLESv2`; this is compile/link evidence only.
 - The GLES smoke runs on the Linux Android runner as host simulation labeled
   `offscreen-gles-android-host-sim`; Mesa llvmpipe/offscreen output is allowed
   as host-simulated evidence but is not an Android runtime or physical-device
   proof.
-- The managed-emulator harness and runner are checked in, but CI run 50505320853
-  emitted an explicit KVM-permission `SKIP` before boot. No
+- The managed-emulator harness and runner are checked in, but fresh CI run
+  `50534867927` emitted an explicit KVM-permission `SKIP` before boot. No
   `ANativeWindow_lock`/`unlockAndPost`, PixelCopy readback, Java `Surface`
   ownership, or `android.text` metrics/measurement result exists yet.
 - The 17 parity capability cells remain `unknown` with `gap-android`. The
   shared smoke scene is route evidence, not per-capability text, image,
   blending, filter, or native-swapchain evidence.
-- HarmonyOS remains a source-only `partial` route; its OHOS presentation and
-  ArkUI text behavior are still unobserved.
+- HarmonyOS remains a source-only `partial` route: fresh CI observed host checks
+  `9/9` twice, but the OHOS build skipped (`OHOS_NDK_HOME` unset); its OHOS
+  presentation and ArkUI text behavior are still unobserved.
 
 CI installs the NDK and runs the Android host/proof tests, the GLES package host
 tests, the NDK build, the host-simulated GLES smoke with boundary
 `offscreen-gles-android-host-sim`, and the JVM proof, then builds the proof APK
-and runs the managed-emulator proof with a bounded timeout. The observed run
-built/verified the APK and wrote an explicit device-proof `SKIP` report because
-`/dev/kvm` was inaccessible to the runner. Android remains `partial`; that is
-the intended honest status until a booted emulator passes presentation,
+and runs the managed-emulator proof with a bounded timeout. Fresh main CI run
+`50534867927` observed `1024/1024` host tests, GLES package `12/12`, whitebox
+`7/7`, built/verified the APK, and wrote an explicit device-proof `SKIP` report
+because `/dev/kvm` was inaccessible to the runner. Android remains `partial`;
+that is the intended honest status until a booted emulator passes presentation,
 readback, checksum, and text checks, and GPU maturity remains `partial`.

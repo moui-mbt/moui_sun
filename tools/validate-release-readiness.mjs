@@ -29,12 +29,16 @@ export const SCORECARD_DIMENSIONS = [
   "gpu",
   "text",
   "accessibility",
+  "inputImage",
+  "performance",
+  "release",
 ];
 export const MATURITY_STATUSES = [
   "supported",
   "partial",
   "unknown",
   "not-applicable",
+  "unreleased",
 ];
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -545,12 +549,14 @@ function validateScorecard(root, moduleVersions, nextVersion) {
     }
   }
 
+  let capabilityValue = null;
   const capabilityPath = join(root, "checks/capabilities.json");
   if (existsSync(capabilityPath)) {
     const capabilities = readJson(capabilityPath);
     if (capabilities.error) {
       errors.push(`checks/capabilities.json is not valid JSON: ${capabilities.error}`);
     } else {
+      capabilityValue = capabilities.value;
       const textFeatures = (capabilities.value.features ?? []).filter(feature =>
         ["Text", "TextShaping", "EmojiText"].includes(feature.feature),
       );
@@ -586,6 +592,31 @@ function validateScorecard(root, moduleVersions, nextVersion) {
           `scorecard accessibility must be ${expectedAccessibility}, matching docs/competitive-matrix.json`,
         );
       }
+
+      const imageFeatures = (capabilityValue?.features ?? []).filter(feature =>
+        ["Image", "AsyncImage"].includes(feature.feature),
+      );
+      const inputImageClaims = [
+        sun?.cells?.inputIme?.status,
+        sun?.cells?.imageLoading?.status,
+        ...imageFeatures.map(feature => feature.status),
+      ].filter(status => status !== undefined);
+      const normalizedInputImageClaims = inputImageClaims.map(status =>
+        status === "verified" ? "supported" : status,
+      );
+      const expectedInputImage = normalizedInputImageClaims.includes("partial")
+        ? "partial"
+        : normalizedInputImageClaims.includes("unknown") ||
+            normalizedInputImageClaims.length === 0
+          ? "unknown"
+          : normalizedInputImageClaims.every(status => status === "supported")
+            ? "supported"
+            : "partial";
+      if (dimensions.inputImage?.status !== expectedInputImage) {
+        errors.push(
+          `scorecard inputImage must be ${expectedInputImage}, matching input/image capability evidence`,
+        );
+      }
     }
   } else {
     errors.push("docs/competitive-matrix.json is missing");
@@ -595,6 +626,18 @@ function validateScorecard(root, moduleVersions, nextVersion) {
   if (dimensions.gpu?.status !== expectedGpu) {
     errors.push(
       `scorecard gpu must be ${expectedGpu}, matching the backend capability sources`,
+    );
+  }
+
+  if (!["partial", "unknown"].includes(dimensions.performance?.status)) {
+    errors.push(
+      "scorecard performance must remain partial or unknown without paired, reproduced competitor measurements",
+    );
+  }
+
+  if (dimensions.release?.status !== release?.status) {
+    errors.push(
+      `scorecard release dimension must match release.status ${release?.status ?? "missing"}`,
     );
   }
 

@@ -23,6 +23,9 @@ export const REQUIRED_CAPABILITY_IDS = [
 export const REQUIRED_FRAMEWORK_NAMES = ["MyGo", "NSGo", "CPUI", "GPUI", "MoUI/Sun"];
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const SUPERIORITY_PATTERNS = [
+  /\b(?:beats?|outperform(?:s|ed|ing)?|superior(?:ity)?|faster\s+than|better\s+than|wins?\s+over)\b/i,
+];
 const PERFORMANCE_PATTERNS = [
   /\b\d+(?:\.\d+)?\s*(?:ms|msec|milliseconds?|µs|microseconds?|ns|nanoseconds?|seconds?|secs?)\b/i,
   /\b\d+(?:\.\d+)?\s*(?:fps|hz|frames?\s*per\s*second)\b/i,
@@ -102,6 +105,10 @@ export function hasNumericPerformanceClaim(text) {
   return PERFORMANCE_PATTERNS.some(pattern => pattern.test(text));
 }
 
+export function hasSuperiorityClaim(text) {
+  return SUPERIORITY_PATTERNS.some(pattern => pattern.test(text));
+}
+
 function performanceEvidencePresent(evidenceEntries) {
   return evidenceEntries.some(
     entry => entry.sourceKind === "local" || evidenceHasUrl(entry),
@@ -167,6 +174,45 @@ function validateEvidenceEntry(errors, id, entry, root) {
       `${path}: evidence must include an https URL or path plus command and test`,
     );
   }
+  if (
+    entry.commit !== undefined &&
+    !(typeof entry.commit === "string" && /^[0-9a-f]{40}$/.test(entry.commit))
+  ) {
+    errors.push(`${path}: commit must be a full 40-character lowercase hex SHA`);
+  }
+  if (
+    entry.ciRun !== undefined &&
+    !(Number.isInteger(entry.ciRun) && entry.ciRun > 0)
+  ) {
+    errors.push(`${path}: ciRun must be a positive integer run id`);
+  }
+  if (
+    entry.ciJob !== undefined &&
+    !(
+      (Number.isInteger(entry.ciJob) && entry.ciJob > 0) ||
+      nonEmptyString(entry.ciJob)
+    )
+  ) {
+    errors.push(`${path}: ciJob must be a positive integer job id or non-empty label`);
+  }
+  if (
+    entry.checksum !== undefined &&
+    !(typeof entry.checksum === "string" && /^\d+$/.test(entry.checksum))
+  ) {
+    errors.push(`${path}: checksum must be a decimal checksum string`);
+  }
+  if (
+    entry.testCount !== undefined &&
+    !(
+      nonEmptyString(entry.testCount) ||
+      (Number.isInteger(entry.testCount) && entry.testCount >= 0)
+    )
+  ) {
+    errors.push(`${path}: testCount must be a non-empty summary string or non-negative integer`);
+  }
+  if (entry.boundary !== undefined && !nonEmptyString(entry.boundary)) {
+    errors.push(`${path}: boundary must be a non-empty string`);
+  }
 }
 
 function validateCell(errors, matrix, framework, capabilityId, cell) {
@@ -180,6 +226,14 @@ function validateCell(errors, matrix, framework, capabilityId, cell) {
   }
   if (!isIsoDate(cell.observedAt)) {
     errors.push(`${path}: missing or invalid observedAt`);
+  }
+  if (framework.name === "MoUI/Sun" && !isIsoDate(cell.evidenceCheckedAt)) {
+    errors.push(`${path}: missing or invalid evidenceCheckedAt`);
+  } else if (
+    cell.evidenceCheckedAt !== undefined &&
+    !isIsoDate(cell.evidenceCheckedAt)
+  ) {
+    errors.push(`${path}: invalid evidenceCheckedAt`);
   }
   if (!Array.isArray(cell.evidence)) {
     errors.push(`${path}: evidence must be an array`);
@@ -215,6 +269,11 @@ function validateCell(errors, matrix, framework, capabilityId, cell) {
         `${path}: numeric performance claim needs local evidence or an https source URL`,
       );
     }
+  }
+  if (hasSuperiorityClaim(performanceClaimText(cell))) {
+    errors.push(
+      `${path}: superiority or paired-performance language is invalid; record source facts and unknown or not-comparable performance only`,
+    );
   }
 }
 

@@ -97,6 +97,9 @@ test("the checked-in release readiness layer passes", () => {
       gpu: "partial",
       text: "partial",
       accessibility: "partial",
+      inputImage: "partial",
+      performance: "partial",
+      release: "unreleased",
     },
   );
 });
@@ -195,3 +198,42 @@ test("the next release recommendation is the next minor", () => {
   assert.equal(nextMinor("1.4.9"), "1.5.0");
   assert.equal(nextMinor("not-a-version"), null);
 });
+
+test("the scorecard cannot promote performance without paired competitor measurements", () =>
+  withFixture(root => {
+    const path = join(root, "checks/maturity-scorecard.json");
+    const scorecard = JSON.parse(readFileSync(path, "utf8"));
+    scorecard.dimensions.performance.status = "supported";
+    writeFileSync(path, `${JSON.stringify(scorecard, null, 2)}\n`);
+    const result = validateReadiness(root);
+    assert.match(
+      result.errors.join("\n"),
+      /scorecard performance must remain partial or unknown/,
+    );
+  }));
+
+test("the scorecard release dimension must remain unreleased", () =>
+  withFixture(root => {
+    const path = join(root, "checks/maturity-scorecard.json");
+    const scorecard = JSON.parse(readFileSync(path, "utf8"));
+    scorecard.dimensions.release.status = "supported";
+    writeFileSync(path, `${JSON.stringify(scorecard, null, 2)}\n`);
+    const result = validateReadiness(root);
+    assert.match(
+      result.errors.join("\n"),
+      /scorecard release dimension must match release\.status unreleased/,
+    );
+  }));
+
+test("the scorecard cannot promote partial inputImage to supported", () =>
+  withFixture(root => {
+    const path = join(root, "checks/maturity-scorecard.json");
+    const scorecard = JSON.parse(readFileSync(path, "utf8"));
+    scorecard.dimensions.inputImage.status = "supported";
+    writeFileSync(path, `${JSON.stringify(scorecard, null, 2)}\n`);
+    const result = validateReadiness(root);
+    assert.match(
+      result.errors.join("\n"),
+      /scorecard inputImage must be partial/,
+    );
+  }));

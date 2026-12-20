@@ -9,14 +9,18 @@ stack, Skia, or any third-party graphics library.
 
 The checked-in host matrix records HarmonyOS as `partial`. The adapter, typed
 text bridge, portable shim, host tests, deterministic checksum proof, and an
-OHOS/DevEco build route are checked in. This Linux evidence host has no
-HarmonyOS SDK, device, or emulator, so it has not compiled or linked the OHOS
-adapter and has not observed a HarmonyOS runtime proof.
+OHOS/DevEco build route are checked in. Fresh main CI run `50534867927`
+(HarmonyOS job `155929363667`, commit `f3d0b75`) observed host tests `9/9`
+twice and portable shim, RGBA, text, and shared smoke checks pass, but the OHOS
+build skipped because `OHOS_NDK_HOME` is not set and `runtimeObserved` remained
+`false`. No OHOS compile/link or HarmonyOS runtime proof has been observed.
 
 HarmonyOS must stay `partial` (or `stub`) until both a real OHOS build and a
 device/emulator proof exist. The 17 HarmonyOS parity capability cells remain
 `unknown`; the shared 96x64 smoke scene is route evidence, not a per-capability
-claim. Android remains a separate stub.
+claim. Android has a separate partial CPU/JNI route with host proof and an
+installable proof APK, but its managed-emulator run also skipped before boot;
+Android's per-capability cells remain `unknown`.
 
 ## What is implemented
 
@@ -142,9 +146,12 @@ bash scripts/harmonyos/check-shim.sh
 bash scripts/harmonyos/run-host-proof.sh
 ```
 
-`run-host-proof.sh` writes `artifacts/harmonyos/report.json` and `report.md`
-with status `partial`, the exact commands, and explicit unknown fields. The
-report is not committed; `artifacts/` is gitignored.
+Fresh main CI run `50534867927` observed these host-side checks pass: `9/9` host
+tests twice, plus portable shim, RGBA converter, text decoding, and shared
+smoke-scene checks. `run-host-proof.sh` writes
+`artifacts/harmonyos/report.json` and `report.md` with status `partial`, the
+exact commands, and explicit unknown fields. The report is not committed;
+`artifacts/` is gitignored.
 
 The host checks verify:
 
@@ -164,9 +171,9 @@ behavior in OHOS native buffers.
 
 | Area | Status |
 |---|---|
-| MoonBit HarmonyOS package and host tests | verified on this Linux host |
-| portable C shim and RGBA converter | verified with a host C compiler |
-| shared smoke-scene checksum | verified on the host |
+| MoonBit HarmonyOS package and host tests | verified by fresh CI run `50534867927`: `9/9` twice |
+| portable C shim and RGBA converter | verified by fresh CI host checks |
+| shared smoke-scene checksum | verified by fresh CI host checks |
 | `harmonyos_host.cpp` OHOS compile/link | source-only, not observed |
 | ArkTS/NAPI proof harness | source-only, not observed |
 | `OHNativeWindow` presentation | unknown |
@@ -176,5 +183,7 @@ behavior in OHOS native buffers.
 | 17 HarmonyOS parity capability cells | unknown |
 
 The route remains a CPU host adapter; it does not claim an OHOS GPU backend.
-CI may compile-check the portable shim and run the host unit tests. It must not
-pretend that an absent OHOS toolchain produced a HarmonyOS build.
+CI observed compile-checking the portable shim and running the host unit tests;
+the OHOS build stage emitted an explicit skip because `OHOS_NDK_HOME` was
+absent. It must not pretend that an absent OHOS toolchain produced a HarmonyOS
+build.

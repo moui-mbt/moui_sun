@@ -12,8 +12,8 @@ template, not a leaderboard.
   `unknown`. It does not invent timings.
 - The Sun side is the checked-in `tests/cpu_bench` program in this repository.
 - A single paired run produces raw timings and ratios only. It does not establish
-  superiority. See
-  [What Would Prove Superiority](../../docs/competitive-matrix.md#what-would-prove-superiority).
+  a ranking or superiority claim. See
+  [Paired Comparison Protocol](../../docs/competitive-matrix.md#paired-comparison-protocol).
 
 ## Run The Sun Side
 

@@ -31,9 +31,10 @@ The provider owns backend negotiation behind `sun-raster`:
   two-stop linear/radial gradients through the shared 76-byte visual wire
   geometry, and reads R8G8B8A8 pixels back through a GPU buffer. Its
   gate-audited shared fixtures accept five fills, rectangular clip/transform/
-  opacity, and the internal proof-only texture/composite path, and Windows CI
-  run `50530984081` observed repeat-identical checksums for all 11 accepted
-  scenes matching Vulkan/GLES; five stroke fixtures report
+  opacity, and the internal proof-only texture/composite path, and fresh main
+  CI run `50534867927` (Windows job `155929363640`, commit `f3d0b75`) observed
+  `12/12` D3D12 package tests and repeat-identical checksums for all 11
+  accepted scenes matching GLES; five stroke fixtures report
   `gate-rejected-cpu-fallback`. Strokes, `StopsGradient` multi-stop/conic
   brushes, public `DrawImage`, text, paths, shadows, layers, filters, shader
   effects, rounded/path clips, platform views, overlays, and unsupported
@@ -225,12 +226,17 @@ legitimate runtime evidence and must be labeled as such, never as
 physical-desktop L3 or physical Android device proof. The Android NDK route
 compiles and links the GLES native object for `arm64-v8a` and `x86_64` against
 system `libEGL`/`libGLESv2`; that is compile/link evidence, not Android runtime
-or physical-device proof. On this Linux host, Mesa
-`llvmpipe (LLVM 20.1.2, 256 bits)` with version
-`OpenGL ES 3.2 Mesa 25.2.8-0ubuntu0.24.04.4` and API `GLES2` reported 860
-non-clear legacy pixels at FNV-1a64 `13094778244054615789`; the repeat-identical
-shared feature checksums match the local Vulkan values and are recorded in
-`tests/parity/matrix.json`.
+or physical-device proof. Fresh main CI run `50534867927` (Linux job
+`155929363786`, commit `f3d0b75`) observed GLES package tests `7/7` and a smoke
+pass on Mesa `llvmpipe (LLVM 20.1.2, 256 bits)` with version
+`OpenGL ES 3.2 Mesa 25.2.8-0ubuntu0.24.04.5`, API `GLES2`, 860 non-clear
+legacy pixels at FNV-1a64 `13094778244054615789`, and all 16 features
+repeat-identical. A historical local run on Mesa `25.2.8-0ubuntu0.24.04.4`
+observed the same legacy checksum and shared checksums and is retained in
+`tests/parity/matrix.json` with boundary
+`historical-local-run-not-fresh-ci`; the fresh CI observation is
+`glesEvidence.ciObservation`. Windows Vulkan and Windows GLES runtime probes
+reported `SKIP` because loaders were missing.
 
 The D3D12 wrapper writes `artifacts/d3d12-smoke/report.json` and
 `artifacts/d3d12-smoke/d3d12-smoke.log`, and requires two byte-identical renders
@@ -260,19 +266,21 @@ explicit `SKIP` with a reason when no browser binary is available, fails on
 checksum or byte mismatches, and validates its report with
 `tools/validate-wasm-browser-report.mjs`. Chrome shutdown waits for the
 process tree and retries transient profile-removal races so failures exit
-promptly. Linux CI run `50496837523` observed
+promptly. Fresh main CI run `50534867927` (Linux job `155929363786`, commit
+`f3d0b75`) observed wasm-gc core tests `813/813`, scene tests `2/2`, and
 headless Google Chrome `158.0.8127.88` pass with all checksums at
-`2412021406753178770`; its boundary is
+`2412021406753178770` over 6144 pixels / 24576 bytes; its boundary is
 `real-browser-canvas2d-dom-not-webgpu`.
 
-Windows CI run `50530984081` (job `155917213311` at commit `f56aac6`)
-observed a passing offscreen D3D12 WARP run on `Microsoft Basic Render
-Driver` (vendor `0x1414`, device `0x008c`), feature level `11.0`. The legacy
-proof had 436 non-clear pixels and repeat renders at FNV-1a64 checksum
-`17774717492367158877`; all 11 accepted shared fill/clip/transform/opacity/
-proof-only texture scenes were repeat-identical and matched local Vulkan/GLES
-checksums, while five stroke fixtures reported `gate-rejected-cpu-fallback`.
-An earlier run `50485046515` observed the legacy proof only. Its boundary is
+Fresh main CI run `50534867927` (Windows job `155929363640` at commit
+`f3d0b75`) observed `12/12` D3D12 package tests and a passing offscreen D3D12
+WARP run on `Microsoft Basic Render Driver` (vendor `0x1414`, device
+`0x008c`), feature level `11.0`. The legacy proof had 436 non-clear pixels and
+repeat renders at FNV-1a64 checksum `17774717492367158877`; all 11 accepted
+shared fill/clip/transform/opacity/proof-only texture scenes were
+repeat-identical and matched GLES checksums, while five stroke fixtures
+reported `gate-rejected-cpu-fallback`. Windows Vulkan and Windows GLES runtime
+probes reported `SKIP` because loaders were missing. Its boundary is
 `offscreen-warp-not-physical-desktop-L3`: this is runtime evidence, not
 physical-desktop L3, hardware-adapter runtime evidence, or native-window
 presentation; unavailable hosts remain explicit `SKIP`.
@@ -301,23 +309,31 @@ are uploaded. Linux and macOS compile the D3D12 portable shim.
 The Android job runs host tests, builds both CPU ABIs with NDK, validates the
 per-ABI GLES fields in `build.json`, runs the host-simulated GLES smoke with
 the Android boundary, builds/verifies the x86_64 proof APK, and runs the
-managed-emulator proof with a bounded timeout. CI run 50505320853 observed the
-NDK and APK builds pass, but the emulator runner emitted an explicit `SKIP`
-before boot because `/dev/kvm` was not readable/writable by the runner. A host
-without a Vulkan loader/device, EGL display, or D3D12 loader/compiler/adapter
-reports an explicit `SKIP`; it is never recorded as a pass.
+managed-emulator proof with a bounded timeout. Fresh main CI run `50534867927`
+(Android job `155929363730`, commit `f3d0b75`) observed `1024/1024` host
+tests, GLES package `12/12` host-simulated, whitebox `7/7`, NDK and APK builds
+pass (233966-byte APK, SHA-256
+`51d859d4675bcabb0ab3d5ee6d9a7fb2e7734bec957f4a0dcacb5c0c9c32ca5f`), but the
+emulator runner emitted an explicit `SKIP` before boot because `/dev/kvm` was
+not readable/writable by the runner. A host without a Vulkan loader/device,
+EGL display, or D3D12 loader/compiler/adapter reports an explicit `SKIP`; it is
+never recorded as a pass.
 
 Accessibility remains `partial`: the portable core, deterministic host-engine
 state/mapping engine, and checked-in macOS NSAccessibility, Windows UIA, and
 Linux AT-SPI2 desktop adapter packages are present with compile/link scripts
-and deterministic seam proofs. No platform accessibility inspector or
-screen-reader interaction has been observed, announcement/focus behavior is
-limited to what the desktop routes compiled/tested, and iOS UIKit, Android
-accessibility, and HarmonyOS ArkUI bridges remain future work. Missing SDK or
-runtime prerequisites emit explicit `SKIP:` reports rather than fabricated
-passes. See [docs/accessibility.md](docs/accessibility.md) for the model, host
-contract, desktop routes, proof reports, evidence boundary, and remaining
-platform routes.
+and deterministic seam proofs. Fresh main CI run `50534867927` at commit
+`f3d0b75` observed host-engine checks `183/183`, bridge seams `14/14`, and two
+byte-identical host-proof runs at `60/60`; fresh runtime probes observed Linux
+unavailable (`code 2`, `atspi_init returned 2`) and macOS/Windows available
+(`code 1`). No platform accessibility inspector or screen-reader interaction
+has been observed, announcement/focus behavior is limited to what the desktop
+routes compiled/tested, and iOS UIKit, Android accessibility, and HarmonyOS
+ArkUI bridges remain future work. Missing SDK or runtime prerequisites emit
+explicit `SKIP:` reports rather than fabricated passes. See
+[docs/accessibility.md](docs/accessibility.md) for the model, host contract,
+desktop routes, proof reports, evidence boundary, and remaining platform
+routes.
 
 ## Visual evidence
 
@@ -363,11 +379,12 @@ physical/real-device browser L3, WebGPU, or mobile wasm evidence.
 
 The Android managed-emulator proof has boundary
 `emulator-route-level-not-physical-device-L3`, and would still be CPU-rendered
-route evidence rather than physical Android L3 or GPU behavior. CI run
-50505320853 built and verified the x86_64 proof APK, but skipped before
-emulator boot because `/dev/kvm` exists yet was not readable/writable by the
-runner. Therefore no `ANativeWindow_lock`/`unlockAndPost`, PixelCopy readback,
-`android.text`, or runtime checksum result has been observed, and Android
+route evidence rather than physical Android L3 or GPU behavior. Fresh main CI
+run `50534867927` built and verified the 233966-byte x86_64 proof APK, but
+skipped before emulator boot because `/dev/kvm` exists yet was not
+readable/writable by the runner. Therefore no
+`ANativeWindow_lock`/`unlockAndPost`, PixelCopy readback, `android.text`
+runtime result, or runtime checksum result has been observed, and Android
 remains `partial`.
 
 ## Release gates

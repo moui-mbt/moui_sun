@@ -13,10 +13,11 @@
   "dimensions": {
     "desktop": {
       "status": "supported",
-      "scope": "CPU host routes on macOS, Windows, and Linux; CI behavior evidence is not physical-desktop L3",
+      "scope": "CPU host routes on macOS, Windows, and Linux; merged main f3d0b75 fresh CI run 50534867927 observed native core tests 1030/1030 on Linux and 1018/1018 on macOS/Windows with route behavior evidence, but CI evidence is not physical-desktop L3",
       "evidence": [
         "checks/host-targets.json",
         "docs/host-targets.md",
+        "tests/parity/matrix.json",
         ".github/workflows/ci.yml"
       ],
       "remaining": [
@@ -25,21 +26,23 @@
     },
     "mobile": {
       "status": "partial",
-      "scope": "iOS has a route-level simulator proof; Android has partial CPU/JNI route evidence, a built/verified proof APK, and a checked-in managed-emulator harness whose CI proof skipped before boot on inaccessible /dev/kvm; HarmonyOS retains source-only partial route evidence",
+      "scope": "Merged main f3d0b75 fresh CI run 50534867927: iOS job 155929363469 has route-level simulator proof (6/6 host tests, checksums 2412021406753178770, CoreText 0); Android job 155929363730 has partial CPU/JNI host proof 1024/1024, GLES package 12/12 host-simulated, NDK compile/link both ABIs, and verified 233966-byte API-35 APK, while managed-emulator proof skipped before boot on inaccessible /dev/kvm; HarmonyOS job 155929363667 passed host 9/9 twice but skipped OHOS build because OHOS_NDK_HOME is unset",
       "evidence": [
         "checks/host-targets.json",
+        "tests/parity/matrix.json",
         "docs/ios-route.md",
         "docs/android-route.md",
         "docs/harmonyos-route.md"
       ],
       "remaining": [
-        "Android managed-emulator presentation/PixelCopy/text proof remains unobserved because CI run 50505320853 skipped before boot when /dev/kvm was not readable/writable by the runner; HarmonyOS device or emulator presentation evidence is also unobserved.",
+        "Android managed-emulator presentation/PixelCopy/text proof remains unobserved because fresh CI run 50534867927 skipped before boot when /dev/kvm was not readable/writable by the runner; HarmonyOS OHOS build/link and device or emulator presentation evidence remain unobserved.",
+        "iOS physical-device evidence and simulator presentation beyond route/smoke scope remain unobserved.",
         "Per-capability mobile parity cells remain unknown."
       ]
     },
     "web": {
       "status": "partial",
-      "scope": "wasm-gc core and Canvas2D bridge pass the Node fake-canvas smoke and Linux CI headless Chrome real DOM Canvas2D smoke with native-checksum match and byte-identical repeat runs",
+      "scope": "Merged main f3d0b75 fresh CI run 50534867927 observed wasm-gc core 813/813 and scene 2/2 pass; Node fake-canvas smoke passes, and Linux headless Chrome 158.0.8127.88 real DOM Canvas2D putImageData/getImageData passes with checksum 2412021406753178770 over 6144 pixels and two byte-identical runs",
       "evidence": [
         "checks/host-targets.json",
         "docs/wasm-route.md",
@@ -59,8 +62,9 @@
     },
     "gpu": {
       "status": "partial",
-      "scope": "Metal, Vulkan, GLES, and D3D12 are internal accelerator paths behind sun-raster; Vulkan and GLES locally prove legacy offscreen visuals plus all 16 shared backend-neutral fixtures (15 visual command fixtures covering fills, solid/two-stop brushes, strokes, rectangular clips, affine transforms, and nested opacity plus the proof-only RGBA8 texture/composite path) with repeat-identical llvmpipe checksums; D3D12 has legacy Windows WARP runtime evidence plus Windows CI run 50530984081 observed repeat-identical checksums for the 11 accepted shared fill/clip/transform/opacity/texture scenes that match Vulkan/GLES; five D3D12 stroke fixtures report gate-rejected-cpu-fallback; multi-stop/conic StopsGradient brushes are gate-rejected to CPU once; GLES additionally has an Android NDK compile/link route, and unavailable hosts remain explicit SKIP with observed stage diagnostics",
+      "scope": "Metal, Vulkan, GLES, and D3D12 are internal accelerator paths behind sun-raster. At merged main f3d0b75, fresh CI run 50534867927 observed GPU proof contract 4/4; Linux GLES package 7/7 and GLES smoke pass on Mesa llvmpipe OpenGL ES 3.2 Mesa 25.2.8-0ubuntu0.24.04.5 with legacy checksum 13094778244054615789 and 16 features repeat-identical; Windows D3D12 package 12/12 and WARP smoke pass on Microsoft Basic Render Driver with legacy checksum 17774717492367158877, 11 accepted shared fill/clip/transform/opacity/texture scenes repeat-identical matching GLES, and five strokes gate-rejected-cpu-fallback. Fresh Linux Vulkan smoke skipped with no usable physical device, and Windows Vulkan/GLES runtime probes skipped without loaders. Android GLES package 12/12 ran host-simulated and NDK compile/link passed for both ABIs. Unavailable hosts remain explicit SKIP with stage diagnostics.",
       "evidence": [
+        "tests/parity/matrix.json",
         "docs/host-targets.md",
         "docs/parity.md",
         "moui_sun_renderer/gpu_proof_contract/fixtures.mbt",
@@ -83,17 +87,17 @@
         ".github/workflows/ci.yml"
       ],
       "remaining": [
-        "Vulkan and GLES prove the shared offscreen fill/brush/stroke/clip/transform/opacity and proof-only texture fixtures locally, while D3D12 Windows CI run 50530984081 observed the five fills, rectangular clip/transform/opacity, and proof-only texture path with repeat-identical checksums matching Vulkan/GLES; D3D12 gates strokes and all three backends gate StopsGradient multi-stop/conic brushes to CPU once.",
+        "Linux GLES and Windows D3D12 prove scoped offscreen subsets in fresh CI run 50534867927, with D3D12 accepting 11 shared scenes and gate-rejecting strokes; Windows Vulkan and Windows GLES runtime proof remain unobserved, and fresh Linux Vulkan smoke skipped without a usable physical device.",
         "Vulkan, GLES, and D3D12 public passes do not implement text, public image decoding, atlas/cache lifecycle, transformed texture draws, paths, shadows, layers/filters, shader effects, rounded/path clips, platform-view pixels, overlays, or native-window presentation; rotated/skewed/non-uniform transforms, layer-group opacity, and CPU parity remain open.",
-        "Android GLES evidence is NDK compile/link and host-simulated only; CI run 50505320853 skipped the managed emulator before boot because /dev/kvm was inaccessible, so no Android runtime, emulator, or physical-device GLES proof is claimed.",
+        "Android GLES evidence is NDK compile/link and host-simulated only; fresh CI run 50534867927 skipped the managed emulator before boot because /dev/kvm was inaccessible, so no Android runtime, emulator, or physical-device GLES proof is claimed.",
         "Windows Vulkan has no runtime device proof, and Windows GLES is portable shim compile/test only.",
-        "D3D12 evidence is offscreen only: Windows CI run 50530984081 on Microsoft Basic Render Driver observed repeat-identical checksums for the legacy proof (17774717492367158877) plus the 11 accepted shared fill/clip/transform/opacity/texture scenes, matching local Vulkan/GLES values; hardware-adapter runtime evidence remains unobserved, unavailable hosts remain explicit SKIP with stage diagnostics, and WARP does not prove a physical desktop or swapchain presentation (boundary offscreen-warp-not-physical-desktop-L3).",
+        "D3D12 evidence is offscreen only: fresh CI run 50534867927 on Microsoft Basic Render Driver observed repeat-identical checksums for the legacy proof (17774717492367158877) plus the 11 accepted shared fill/clip/transform/opacity/texture scenes, matching GLES values; hardware-adapter runtime evidence remains unobserved, unavailable hosts remain explicit SKIP with stage diagnostics, and WARP does not prove a physical desktop or swapchain presentation (boundary offscreen-warp-not-physical-desktop-L3).",
         "Physical-desktop GPU presentation L3 is not claimed; Mesa llvmpipe offscreen proof uses boundaries offscreen-vulkan-proof-not-physical-desktop-L3 and offscreen-gles-not-physical-desktop-L3, hardware-adapter D3D12 offscreen proof uses offscreen-d3d12-proof-not-physical-desktop-L3, and skipped hosts use offscreen-d3d12-not-run-on-host."
       ]
     },
     "text": {
       "status": "partial",
-      "scope": "Cluster, caret, fallback, and wrapping conformance plus a shared bidi plan, grapheme-cluster mapping, bounded UAX #9 embedding/override/isolate levels, level-based reordering, canonical Unicode paired-bracket and glyph mirroring, renderer consumption, lazy COLR v0/CPAL v0-v1 masks, and bounded COLR v1 solids/gradients/layers/glyph clips/transforms with alpha and malformed fallback; full shaping, full UBA, complete COLR v1, and the full color-emoji contract are not proved",
+      "scope": "At merged main f3d0b75, fresh CI run 50534867927 observed text_conformance 30/30, text_v2 19/19, and text_v3 23/23 with byte-identical reports across two runs. Coverage includes cluster, caret, fallback, and wrapping conformance plus a shared bidi plan, grapheme-cluster mapping, bounded UAX #9 embedding/override/isolate levels, level-based reordering, canonical Unicode paired-bracket and glyph mirroring, renderer consumption, COLR v0/CPAL masks, and bounded COLR v1 solids/gradients/layers/glyph clips/transforms with alpha and malformed fallback; full shaping, full UBA, complete COLR v1, and the full color-emoji contract are not proved",
       "evidence": [
         "checks/capabilities.json",
         "docs/text-conformance.md",
@@ -113,7 +117,7 @@
     },
     "accessibility": {
       "status": "partial",
-      "scope": "Portable accessibility core plus checked-in macOS NSAccessibility, Windows UIA COM, and Linux AT-SPI2 desktop adapter packages over a shared deterministic pure-C host engine; compile/link routes and deterministic seams only, with no inspector or screen-reader observation",
+      "scope": "Portable accessibility core plus checked-in macOS NSAccessibility, Windows UIA COM, and Linux AT-SPI2 desktop adapter packages over a shared deterministic pure-C host engine. Fresh CI run 50534867927 observed build/link pass for all three desktop adapters, host-engine 183/183, seams 14/14, and two byte-identical 60/60 host-proof runs. Fresh runtime probes report macOS/Windows code 1 available with no inspector or screen reader, and Linux code 2 unavailable because atspi_init returned 2; no inspector, screen-reader, or physical-desktop L3 observation exists",
       "evidence": [
         "docs/accessibility.md",
         "moui_sun/accessibility/tree.mbt",
@@ -135,7 +139,59 @@
         "No platform accessibility-inspector or screen-reader round trip has been observed; no screen-reader certification is claimed.",
         "No mobile accessibility bridges are implemented yet (iOS UIKit, Android accessibility APIs, HarmonyOS ArkUI).",
         "Announcement and focus behavior is limited to what the desktop shims compiled/tested; native runtime delivery, OS keyboard focus, and screen-reader interaction remain unverified.",
-        "macOS/Windows native compile/link outcomes depend on their CI SDKs and emit explicit SKIP: reasons when toolchain prerequisites are unavailable."
+        "Linux native runtime probe returned code 2 unavailable (atspi_init returned 2); macOS/Windows compile/link pass but runtime probes code 1 have no inspector or screen reader, and prerequisites may emit explicit SKIP: reasons."
+      ]
+    },
+    "inputImage": {
+      "status": "partial",
+      "scope": "Fresh CI run 50534867927 observed the macOS native IME smoke pass with NSTextInputClient markers and exit 0 under behavior-evidence-not-physical-desktop-L3; provider tests 186/186 pass CPU image codec/retry/async lifecycle coverage. No Windows/Linux native IME proof or GPU text/image parity exists",
+      "evidence": [
+        "checks/host-targets.json",
+        "tests/parity/matrix.json",
+        "tests/macos_sun_ime_smoke/main.mbt",
+        "moui_sun_renderer/renderer_image_codec_test.mbt",
+        "moui_sun_renderer/renderer_image_retry_test.mbt",
+        ".github/workflows/ci.yml"
+      ],
+      "remaining": [
+        "Cross-platform native IME proofs for Windows and Linux remain unobserved.",
+        "GPU text/image parity remains unsupported outside the proof-only internal RGBA8 texture/composite path.",
+        "Mobile input and image parity evidence remains unknown."
+      ]
+    },
+    "performance": {
+      "status": "partial",
+      "scope": "CPU raster benchmark baseline covers nine fixed 512x512 scenes at scale factor 1.0; fresh CI run 50534867927 ran the SHA f3d0b75 CPU smoke with 5 samples, 1 warmup, and 1 iteration/sample. Competitive performance remains unknown because no competitor runtime was installed or executed; no paired ratio or superiority claim exists",
+      "evidence": [
+        "docs/cpu_benchmark.md",
+        "tests/cpu_bench/scenes.mbt",
+        "tests/cpu_bench/baseline.json",
+        "tools/competitive-bench/run.mjs",
+        "tools/competitive-bench/README.md",
+        "docs/competitive-matrix.md",
+        "docs/competitive-matrix.json"
+      ],
+      "remaining": [
+        "Paired, reproduced same-machine measurements against MyGo, NSGo, CPUI, or GPUI remain absent; competitor performance stays explicitly unknown.",
+        "GPU, presentation-latency, input-latency, text-shaping, image-decode, and memory comparisons remain unobserved.",
+        "No superiority or beats claim is permitted from source facts or single/unpaired runs."
+      ]
+    },
+    "release": {
+      "status": "unreleased",
+      "scope": "Modules remain at 0.11.0 with exact registry dependency wzzc-dev/moui@0.11.2; release closure and readiness keep 0.12.0 as an owner-approved recommendation only, with no bump, tag, publish, or merge",
+      "evidence": [
+        "checks/release-modules.json",
+        "CHANGELOG.md",
+        "docs/releases/README.md",
+        "docs/releases/0.12.0-checklist.md",
+        "docs/api-stability.md",
+        "tools/validate-release-readiness.mjs",
+        "tools/validate-release-closure.mjs"
+      ],
+      "remaining": [
+        "Owner approval for the 0.12.0 recommendation remains pending.",
+        "Version bump, release tag, and publish order remain separate post-approval steps; 0.12.0 has not been released, tagged, or published."
       ]
     }
   }
