@@ -120,32 +120,41 @@ probe_bin="$out/native-probe-linux"
 archive="$out/libmoui_sun_linux_ime_bridge.a"
 shared="$out/libmoui_sun_linux_ime_bridge.so"
 
-{
-  echo "Compiling shared IME host engine"
+run_step() {
+  local label="$1"
+  shift
+  printf '%s\n' "$label" >>"$build_log"
+  if ! "$@" >>"$build_log" 2>&1; then
+    write_failed "Linux GTK IM context shim compile/link failed at '$label'; see artifacts/ime-desktop/linux-build.log"
+  fi
+}
+
+: >"$build_log"
+run_step "Compiling shared IME host engine" \
   "$cc" -std=gnu11 -O2 -Wall -Wextra -Werror -fPIC -I"$engine_hdr_dir" \
-    -c "$engine_src" -o "$engine_obj"
-  echo "Compiling Linux GTK3 IM context shim"
+  -c "$engine_src" -o "$engine_obj"
+run_step "Compiling Linux GTK3 IM context shim" \
   "$cc" -std=gnu11 -O2 -Wall -Wextra -Werror -fPIC \
-    -I"$shim_hdr_dir" -I"$engine_hdr_dir" \
-    "${cflags[@]}" -c "$shim_src" -o "$shim_obj"
-  echo "Archiving Linux GTK3 IM context bridge"
+  -I"$shim_hdr_dir" -I"$engine_hdr_dir" \
+  "${cflags[@]}" -c "$shim_src" -o "$shim_obj"
+run_step "Archiving Linux GTK3 IM context bridge" \
   ar rcs "$archive" "$shim_obj"
-  echo "Linking Linux GTK3 IM context bridge against system GTK/GLib libraries"
+run_step "Linking Linux GTK3 IM context bridge against system GTK/GLib libraries" \
   "$cc" -shared -Wl,--no-undefined -o "$shared" "$engine_obj" "$shim_obj" \
-    "${libs[@]}" -lm -pthread
-  echo "Compiling native IME API runtime probe"
+  "${libs[@]}" -lm -pthread
+run_step "Compiling native IME API runtime probe" \
   "$cc" -std=c11 -O2 -Wall -Wextra -Werror \
-    -DMOUI_NATIVE_PROBE_PLATFORM='"linux"' \
-    -DMOUI_NATIVE_PROBE_SYMBOL=moui_linux_ime_native_probe \
-    -c scripts/ime-desktop/native_probe.c -o "$probe_obj"
-  echo "Linking native IME API runtime probe against system GTK/GLib libraries"
+  -DMOUI_NATIVE_PROBE_PLATFORM='"linux"' \
+  -DMOUI_NATIVE_PROBE_SYMBOL=moui_linux_ime_native_probe \
+  -c scripts/ime-desktop/native_probe.c -o "$probe_obj"
+run_step "Linking native IME API runtime probe against system GTK/GLib libraries" \
   "$cc" -o "$probe_bin" "$engine_obj" "$shim_obj" "$probe_obj" \
-    "${libs[@]}" -lm -pthread
-  echo "Compiling deterministic pure-C IME host-engine test"
+  "${libs[@]}" -lm -pthread
+run_step "Compiling deterministic pure-C IME host-engine test" \
   "$cc" -std=c11 -O2 -Wall -Wextra -Werror -I"$engine_hdr_dir" \
-    -c scripts/ime-desktop/host_engine_test.c -o "$engine_test_obj"
+  -c scripts/ime-desktop/host_engine_test.c -o "$engine_test_obj"
+run_step "Linking deterministic pure-C IME host-engine test" \
   "$cc" -o "$test_bin" "$engine_obj" "$engine_test_obj" -lm
-} >"$build_log" 2>&1 || write_failed "Linux GTK IM context shim compile/link failed; see artifacts/ime-desktop/linux-build.log"
 
 "$test_bin" linux "$engine_report" >"$engine_log" 2>&1 \
   || write_failed "deterministic Linux IME host-engine test failed; see artifacts/ime-desktop/linux-host-engine.log"

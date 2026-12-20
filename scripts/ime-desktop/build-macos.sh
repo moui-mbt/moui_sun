@@ -112,28 +112,37 @@ test_bin="$out/host-engine-test-macos"
 probe_bin="$out/native-probe-macos"
 archive="$out/libmoui_sun_macos_ime_bridge.a"
 
-{
-  echo "Compiling shared IME host engine"
+run_step() {
+  local label="$1"
+  shift
+  printf '%s\n' "$label" >>"$build_log"
+  if ! "$@" >>"$build_log" 2>&1; then
+    write_failed "macOS NSTextInputClient shim compile/link failed at '$label'; see artifacts/ime-desktop/macos-build.log"
+  fi
+}
+
+: >"$build_log"
+run_step "Compiling shared IME host engine" \
   xcrun clang -std=c11 -O2 -Wall -Wextra -Werror -I"$engine_hdr_dir" \
-    -c "$engine_src" -o "$engine_obj"
-  echo "Compiling macOS NSTextInputClient Objective-C++ shim"
+  -c "$engine_src" -o "$engine_obj"
+run_step "Compiling macOS NSTextInputClient Objective-C++ shim" \
   xcrun clang++ -x objective-c++ -std=c++17 -O2 -Wall -fobjc-arc \
-    -I"$shim_hdr_dir" -I"$engine_hdr_dir" -c "$shim_src" -o "$shim_obj"
-  echo "Archiving macOS NSTextInputClient shim"
+  -I"$shim_hdr_dir" -I"$engine_hdr_dir" -c "$shim_src" -o "$shim_obj"
+run_step "Archiving macOS NSTextInputClient shim" \
   ar rcs "$archive" "$shim_obj"
-  echo "Compiling native IME API runtime probe"
+run_step "Compiling native IME API runtime probe" \
   xcrun clang -std=c11 -O2 -Wall -Wextra -Werror \
-    -DMOUI_NATIVE_PROBE_PLATFORM='"macos"' \
-    -DMOUI_NATIVE_PROBE_SYMBOL=moui_macos_ime_native_probe \
-    -c scripts/ime-desktop/native_probe.c -o "$probe_obj"
-  echo "Linking native IME API runtime probe with AppKit, Foundation, and Objective-C runtime"
+  -DMOUI_NATIVE_PROBE_PLATFORM='"macos"' \
+  -DMOUI_NATIVE_PROBE_SYMBOL=moui_macos_ime_native_probe \
+  -c scripts/ime-desktop/native_probe.c -o "$probe_obj"
+run_step "Linking native IME API runtime probe with AppKit, Foundation, and Objective-C runtime" \
   xcrun clang++ -o "$probe_bin" "$engine_obj" "$shim_obj" "$probe_obj" \
-    -framework AppKit -framework Foundation -lobjc -lc++ -lc++abi
-  echo "Compiling deterministic pure-C IME host-engine test"
+  -framework AppKit -framework Foundation -lobjc -lc++ -lc++abi
+run_step "Compiling deterministic pure-C IME host-engine test" \
   xcrun clang -std=c11 -O2 -Wall -Wextra -Werror -I"$engine_hdr_dir" \
-    -c scripts/ime-desktop/host_engine_test.c -o "$engine_test_obj"
+  -c scripts/ime-desktop/host_engine_test.c -o "$engine_test_obj"
+run_step "Linking deterministic pure-C IME host-engine test" \
   xcrun clang -o "$test_bin" "$engine_obj" "$engine_test_obj" -lm
-} >"$build_log" 2>&1 || write_failed "macOS NSTextInputClient shim compile/link failed; see artifacts/ime-desktop/macos-build.log"
 
 "$test_bin" macos "$engine_report" >"$engine_log" 2>&1 \
   || write_failed "deterministic macOS IME host-engine test failed; see artifacts/ime-desktop/macos-host-engine.log"

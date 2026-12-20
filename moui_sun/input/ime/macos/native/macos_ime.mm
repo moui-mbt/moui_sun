@@ -246,8 +246,8 @@ static const char *moui_mac_ime_event_label(int32_t kind) {
   return nil;
 }
 
-- (NSRange)firstRectForCharacterRange:(NSRange)range
-                            actualRange:(NSRangePointer)actualRange {
+- (NSRect)firstRectForCharacterRange:(NSRange)range
+                           actualRange:(NSRangePointer)actualRange {
   [self acceptRawCode:MOUI_IME_MACOS_RAW_FIRST_RECT
                 flags:0
                   text:nil

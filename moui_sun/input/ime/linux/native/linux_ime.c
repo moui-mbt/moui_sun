@@ -21,7 +21,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-static const int32_t MOUI_LINUX_IME_MAX_HANDLES = 64;
+enum { MOUI_LINUX_IME_MAX_HANDLES = 64 };
 struct MouiLinuxImeBridge;
 static struct MouiLinuxImeBridge *moui_linux_ime_registry[
     MOUI_LINUX_IME_MAX_HANDLES] = {};
