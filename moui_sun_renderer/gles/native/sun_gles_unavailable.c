@@ -5,6 +5,7 @@
 #include "moonbit.h"
 
 #include <stdint.h>
+#include <string.h>
 
 #if !defined(__linux__) && !defined(__ANDROID__)
 
@@ -72,5 +73,174 @@ int32_t moui_gles_draw_proof(
 
 MOONBIT_FFI_EXPORT
 void moui_gles_context_release(uint64_t handle) { (void) handle; }
+
+static void sun_gles_unavailable_write(moonbit_bytes_t out_status,
+                                       moonbit_bytes_t out_diag,
+                                       int32_t out_diag_bytes, int32_t code,
+                                       const char *message) {
+  if (out_status != NULL) {
+    int32_t header[3] = { code, 0, 0 };
+    for (int32_t index = 0; index < 3; index++) {
+      int32_t value = header[index];
+      memcpy(out_status + index * 4, &value, sizeof(value));
+    }
+  }
+  if (out_diag != NULL && out_diag_bytes > 0) {
+    size_t length = strlen(message);
+    if (length >= (size_t) out_diag_bytes) {
+      length = (size_t) out_diag_bytes - 1;
+    }
+    memcpy(out_diag, message, length);
+    out_diag[length] = 0;
+  }
+}
+
+MOONBIT_FFI_EXPORT
+uint64_t moui_gles_x11_window_create(int32_t width, int32_t height,
+                                     moonbit_bytes_t out_status,
+                                     moonbit_bytes_t out_diag,
+                                     int32_t out_diag_bytes) {
+  (void) width;
+  (void) height;
+  sun_gles_unavailable_write(
+    out_status, out_diag, out_diag_bytes, 21,
+    "GLES X11 native window is unavailable on this host");
+  return 0;
+}
+
+MOONBIT_FFI_EXPORT
+uint64_t moui_gles_x11_window_display(uint64_t handle) {
+  (void) handle;
+  return 0;
+}
+
+MOONBIT_FFI_EXPORT
+uint64_t moui_gles_x11_window_id(uint64_t handle) {
+  (void) handle;
+  return 0;
+}
+
+MOONBIT_FFI_EXPORT
+int32_t moui_gles_x11_window_resize(uint64_t handle, int32_t width,
+                                    int32_t height,
+                                    moonbit_bytes_t out_status,
+                                    moonbit_bytes_t out_diag,
+                                    int32_t out_diag_bytes) {
+  (void) handle;
+  (void) width;
+  (void) height;
+  sun_gles_unavailable_write(
+    out_status, out_diag, out_diag_bytes, 21,
+    "GLES X11 native window is unavailable on this host");
+  return 0;
+}
+
+MOONBIT_FFI_EXPORT
+void moui_gles_x11_window_dispose(uint64_t handle) { (void) handle; }
+
+MOONBIT_FFI_EXPORT
+uint64_t moui_gles_presentation_create(uint64_t display_handle,
+                                       uint64_t window_handle, int32_t width,
+                                       int32_t height,
+                                       moonbit_bytes_t out_status,
+                                       moonbit_bytes_t out_diag,
+                                       int32_t out_diag_bytes) {
+  (void) display_handle;
+  (void) window_handle;
+  (void) width;
+  (void) height;
+  sun_gles_unavailable_write(
+    out_status, out_diag, out_diag_bytes, 20,
+    "GLES native-window presentation is unavailable on this host");
+  return 0;
+}
+
+MOONBIT_FFI_EXPORT
+int32_t moui_gles_presentation_info(uint64_t handle, moonbit_bytes_t out,
+                                    int32_t out_bytes) {
+  (void) handle;
+  (void) out;
+  (void) out_bytes;
+  return 0;
+}
+
+MOONBIT_FFI_EXPORT
+int32_t moui_gles_presentation_acquire(
+  uint64_t handle, moonbit_bytes_t out_status, moonbit_bytes_t out_diag,
+  int32_t out_diag_bytes) {
+  (void) handle;
+  sun_gles_unavailable_write(
+    out_status, out_diag, out_diag_bytes, 20,
+    "GLES native-window presentation is unavailable on this host");
+  return 0;
+}
+
+MOONBIT_FFI_EXPORT
+int32_t moui_gles_presentation_render(
+  uint64_t handle, int32_t width, int32_t height, double red, double green,
+  double blue, double alpha, moonbit_bytes_t vertices, int32_t vertex_bytes,
+  moonbit_bytes_t items, int32_t item_bytes, moonbit_bytes_t shapes,
+  int32_t shape_bytes, moonbit_bytes_t out_status, moonbit_bytes_t out_diag,
+  int32_t out_diag_bytes) {
+  (void) handle;
+  (void) width;
+  (void) height;
+  (void) red;
+  (void) green;
+  (void) blue;
+  (void) alpha;
+  (void) vertices;
+  (void) vertex_bytes;
+  (void) items;
+  (void) item_bytes;
+  (void) shapes;
+  (void) shape_bytes;
+  sun_gles_unavailable_write(
+    out_status, out_diag, out_diag_bytes, 20,
+    "GLES native-window presentation is unavailable on this host");
+  return 0;
+}
+
+MOONBIT_FFI_EXPORT
+int32_t moui_gles_presentation_readback(
+  uint64_t handle, moonbit_bytes_t output, int32_t output_bytes,
+  moonbit_bytes_t out_status, moonbit_bytes_t out_diag,
+  int32_t out_diag_bytes) {
+  (void) handle;
+  (void) output;
+  (void) output_bytes;
+  sun_gles_unavailable_write(
+    out_status, out_diag, out_diag_bytes, 20,
+    "GLES native-window presentation is unavailable on this host");
+  return 0;
+}
+
+MOONBIT_FFI_EXPORT
+int32_t moui_gles_presentation_present(
+  uint64_t handle, moonbit_bytes_t out_status, moonbit_bytes_t out_diag,
+  int32_t out_diag_bytes) {
+  (void) handle;
+  sun_gles_unavailable_write(
+    out_status, out_diag, out_diag_bytes, 20,
+    "GLES native-window presentation is unavailable on this host");
+  return 0;
+}
+
+MOONBIT_FFI_EXPORT
+int32_t moui_gles_presentation_resize(
+  uint64_t handle, int32_t width, int32_t height,
+  moonbit_bytes_t out_status, moonbit_bytes_t out_diag,
+  int32_t out_diag_bytes) {
+  (void) handle;
+  (void) width;
+  (void) height;
+  sun_gles_unavailable_write(
+    out_status, out_diag, out_diag_bytes, 20,
+    "GLES native-window presentation is unavailable on this host");
+  return 0;
+}
+
+MOONBIT_FFI_EXPORT
+void moui_gles_presentation_dispose(uint64_t handle) { (void) handle; }
 
 #endif

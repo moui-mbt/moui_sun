@@ -6,6 +6,7 @@ import {
   "wzzc-dev/moui/core",
   "wzzc-dev/moui/render",
   "wzzc-dev/moui_sun_renderer/backend",
+  "wzzc-dev/moui_sun_renderer/gpu_presentation",
 }
 
 // Values
@@ -16,6 +17,8 @@ pub fn gles_context_info(UInt64) -> String
 pub fn gles_fnv1a64(Bytes) -> UInt64
 
 pub fn gles_frame_supported(@core.DrawFrame) -> Bool
+
+pub fn gles_presentation_error(Int32, String) -> @gpu_presentation.GpuPresentationError
 
 pub fn gles_probe() -> SunGlesProbe
 
@@ -48,6 +51,45 @@ pub(all) struct SunGlesDeviceReport {
 pub fn SunGlesDeviceReport::parse(String) -> Self?
 
 #derive(Eq, @debug.Debug)
+pub(all) struct SunGlesPresentationMetadata {
+  adapter_name : String
+  adapter_kind : String
+  driver_name : String
+  driver_version : String
+  api_version : String
+  swapchain_format : String
+  window_backend : String
+  width : Int32
+  height : Int32
+  frames_presented : Int32
+  resize_count : Int32
+}
+pub fn SunGlesPresentationMetadata::parse(String) -> Self?
+
+#derive(Eq, @debug.Debug)
+pub(all) enum SunGlesPresentationStatus {
+  PresentationReady
+  PresentationLoaderMissing
+  PresentationSurfaceUnavailable
+  PresentationSwapchainUnsupported
+  PresentationPresentFailed
+  PresentationAcquireTimeout
+  PresentationResizeNeeded
+  PresentationInitFailed
+  PresentationReadbackFailed
+  PresentationInvalidTarget
+}
+pub fn SunGlesPresentationStatus::label(Self) -> String
+
+pub struct SunGlesPresenter {
+  // private fields
+}
+pub fn SunGlesPresenter::frames_presented(Self) -> Int32
+pub fn SunGlesPresenter::new() -> Self
+pub fn SunGlesPresenter::presentation_metadata(Self) -> SunGlesPresentationMetadata?
+pub impl @gpu_presentation.GpuPresenter for SunGlesPresenter
+
+#derive(Eq, @debug.Debug)
 pub(all) struct SunGlesProbe {
   status : SunGlesStatus
   info : String
@@ -72,6 +114,15 @@ pub(all) enum SunGlesStatus {
   SunGlesInitFailed
 }
 pub fn SunGlesStatus::label(Self) -> String
+
+pub struct SunGlesX11Window {
+  // private fields
+}
+pub fn SunGlesX11Window::create(width~ : Int32, height~ : Int32) -> Result[Self, @gpu_presentation.GpuPresentationError]
+pub fn SunGlesX11Window::display(Self) -> UInt64
+pub fn SunGlesX11Window::dispose(Self) -> Unit
+pub fn SunGlesX11Window::resize(Self, width~ : Int32, height~ : Int32) -> Result[Unit, @gpu_presentation.GpuPresentationError]
+pub fn SunGlesX11Window::window_id(Self) -> UInt64
 
 // Type aliases
 

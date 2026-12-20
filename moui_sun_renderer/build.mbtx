@@ -479,7 +479,7 @@ async fn main {
     let archive = compile_gles_archive(module_root)
     link_configs.push((
       "wzzc-dev/moui_sun_renderer/gles",
-      link_path(archive) + " -ldl",
+      link_path(archive) + " -ldl -lX11",
     ))
   }
   if platform == "windows" {
