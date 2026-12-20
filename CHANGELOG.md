@@ -82,6 +82,21 @@ release notes remain pending in the owner-approved order
   `android.text` metrics, and emits one deterministic report line; checked-in
   SDK-only APK builder, headless emulator runner, fail-closed report gate, and
   explicit KVM/install/boot `SKIP` handling.
+- A portable `moui_sun/input/ime` composition core with immutable session state,
+  typed start/update/commit/cancel/caret/selection/anchor commands,
+  grapheme-cluster and shared bidi visual snapping, bounded limits with typed
+  errors, deterministic JSON serialization, revisioned diffs, and typed anchor
+  absence/invalidity/presence without invented geometry.
+- Checked-in desktop IME adapter packages and build routes for macOS
+  Objective-C++ `NSTextInputClient`, Windows C++ IMM32/WndProc, and Linux C
+  GTK3 IM context over a shared deterministic pure-C host engine, each with a
+  portable unavailable shim, typed availability probe, explicit `SKIP:`
+  reporting, and deterministic seam tests using only system OS APIs, SDK
+  headers, and system libraries.
+- A byte-stable nine-check portable IME proof, a byte-stable 48-check
+  cross-platform host-seam proof, strict Node report/smoke validators and
+  runner tests, and bounded CI steps on Linux, macOS, and Windows without
+  claiming platform runtime composition or physical-desktop L3.
 - Repeatable local release and capability validation through the release
   closure validator, the release-readiness validator, and
   `scripts/check-release.sh`.
@@ -144,6 +159,25 @@ release notes remain pending in the owner-approved order
 - Production modules and their runtime closure remain Skia-free. Skia is
   confined to the optional, non-default performance benchmark and future
   owner-managed reference tooling.
+- Fresh CI run `50618941578` attempt 2 (code head
+  `3103bddf81aaa43a01165f49c6d053bf245d4fc3`, Linux job `156195088929`, macOS
+  job `156195088591`, Windows job `156195089218`) observed focused MoonBit IME
+  tests `20/20`, pure-C host-engine checks `127/127`, portable core proof `9/9`
+  twice with byte-identical reports (SHA-256
+  `324dc6ee6ab287d040f0cba69c0ed3a4b0644f84c6895cce3696d583de447d12`),
+  desktop seam proof `48/48` twice with byte-identical reports (SHA-256
+  `d78b611b18b5eff8e8a67e0321255a7f61de1525d8487bfe57825433d9b3d760`), Node
+  IME validator/runner tests `18/18`, and all three desktop bridge build/link
+  routes passing with only system AppKit/Foundation/objc/c++/c++abi,
+  GTK/GLib, or Win32 IMM32/User32/Kernel32 libraries. The macOS fixture smoke
+  observed required AppKit `NSTextInputClient` markers and the composition
+  visual marker under `behavior-evidence-not-physical-desktop-L3` with
+  candidate UI and physical-desktop L3 flags false; Linux GTK and Windows IMM32
+  runtime probes emitted explicit `SKIP:` reasons without an input-method,
+  display-server, or HWND session. Compile/link, mapping, probes, and
+  deterministic seams are not runtime IME composition observations; `inputIme`
+  remains partial, all 17 parity capability cells stay unchanged, and no mobile
+  IME bridge is claimed.
 - Fresh main CI run `50534867927` (Linux job `155929363786`, commit `f3d0b75`)
   observed text conformance `30/30`, text-v2 `19/19`, and text-v3 `23/23`,
   with two byte-identical report/summary runs for all three suites while

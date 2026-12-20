@@ -387,6 +387,64 @@ bytes; two fresh runs are byte-identical. This proves only the
 implemented, physical/real-device browser presentation is not observed, mobile
 wasm hosts remain unknown, and the web dimension stays `partial`.
 
+### IME composition boundary
+
+`moui_sun/input/ime` adds a portable composition contract with immutable
+`ImeSession` state, typed start/update/commit/cancel/caret/selection/anchor
+commands, grapheme-cluster snapping, shared bidi visual mapping, typed anchor
+absence/invalidity, bounded preedit/segment/buffer limits, typed errors,
+deterministic JSON, and revisioned diffs. On top of that core, checked-in
+desktop adapter packages add macOS Objective-C++ `NSTextInputClient`, Windows
+C++ IMM32/WndProc, and Linux C GTK3 IM context shims over a shared pure-C host
+engine; each adapter has a portable unavailable fallback, typed availability
+probe, build route, and deterministic seams using only system OS APIs and SDK
+headers. No vendored SDK, downloaded binary, or third-party IME/input wrapper
+is added, and `inputIme` remains `partial`.
+
+Fresh CI run
+[`50618941578`](https://github.com/moui-mbt/moui_sun/actions/runs/50618941578)
+(attempt 2, code head `3103bddf81aaa43a01165f49c6d053bf245d4fc3`, 2026-12-20)
+observed Linux job `156195088929`, macOS job `156195088591`, and Windows job
+`156195089218` pass focused MoonBit IME tests `20/20`, pure-C host-engine
+checks `127/127`, the core proof `9/9` twice with byte-identical reports
+(SHA-256 `324dc6ee6ab287d040f0cba69c0ed3a4b0644f84c6895cce3696d583de447d12`),
+the desktop seam proof `48/48` twice with byte-identical reports (SHA-256
+`d78b611b18b5eff8e8a67e0321255a7f61de1525d8487bfe57825433d9b3d760`), and
+Node IME validator/runner tests `18/18` in the Linux job. All three build/link
+routes passed: macOS linked system AppKit/Foundation/`objc`/`c++`/`c++abi`,
+Linux linked system `gtk+-3.0`/`glib-2.0`/`m`/`pthread`, and Windows linked
+system `Imm32.lib`/`User32.lib`/`Kernel32.lib`. The macOS smoke wrapper observed
+the existing fixture's required AppKit `NSTextInputClient` markers and its
+composition visual marker under `behavior-evidence-not-physical-desktop-L3`.
+These are compile/link, deterministic seam, and fixture-hosted behavior
+results, not external input-method session or candidate-window observations.
+The Linux GTK runtime probe explicitly skipped because GTK initialization failed
+without a display server or usable IM context, and the Windows IMM32 runtime
+probe explicitly skipped because its IMM32/User32 DLL probe was unavailable on
+the host under `native-api-probe-only-not-input-method-session-composition-or-candidate-ui-rendering-or-physical-desktop-L3`.
+
+No real Windows or Linux input-method composition session, TSF composition
+path, IBus/Gtk runtime session, external macOS input-method session,
+candidate-window UI rendering, physical-desktop L3, or mobile iOS/Android/
+HarmonyOS IME bridge is claimed, and no parity capability cell or `inputIme`
+status is promoted. The bounded macOS fixture smoke is behavior evidence only.
+See [ime.md](ime.md) for the model, deterministic rules, typed errors, host
+contract, adapter routes, and exact evidence boundaries.
+
+```sh
+moon test moui_sun/input/ime/host_engine \
+  moui_sun/input/ime/macos \
+  moui_sun/input/ime/windows \
+  moui_sun/input/ime/linux \
+  tests/ime_core tests/ime_hosts --target native
+moon run tests/ime_proof --target native -- --out artifacts/ime
+moon run tests/ime_hosts_proof --target native -- --out artifacts/ime-hosts
+bash scripts/ime-desktop/build.sh
+node scripts/ime-desktop/validate-report.mjs artifacts/ime/report.json
+node scripts/ime-desktop/validate-report.mjs artifacts/ime-hosts/report.json
+node --test scripts/ime-desktop/validate-report.test.mjs scripts/ime-desktop/run-macos-smoke.test.mjs
+```
+
 ## Dependency boundary
 
 The base dependency is the exact published `wzzc-dev/moui@0.11.2` Mooncakes

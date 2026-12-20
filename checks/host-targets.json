@@ -228,5 +228,142 @@
       "mobile wasm hosts"
     ],
     "evidenceBoundary": "Fresh main CI run 50534867927 Linux job 155929363786 at commit f3d0b7506622a66a8ea6f0bdf5d1a69954c45c7f observed wasm-gc core 813/813 and scene 2/2 tests pass, plus headless Google Chrome 158.0.8127.88 presenting the shared wasm smoke through WebHostSurface -> WebCpuRenderer -> real DOM Canvas2D putImageData/getImageData. Expected, wasm-reported, presented, and DOM readback checksums all equal 2412021406753178770 over 96x64 (6144 pixels / 24576 bytes), with byte-identical two-run repeats. This proves only real-browser-canvas2d-dom-not-webgpu behavior evidence: WebGPU is not implemented, physical/real-device browser presentation is not observed, and mobile wasm hosts remain unknown."
+  },
+  "imeRoutes": {
+    "status": "partial",
+    "description": "Portable IME composition contract plus checked-in desktop host adapters, build routes, deterministic seams, and explicit runtime-probe SKIPs. This is descriptive route evidence, not a seventh host-target cell, not platform runtime observation, and not a parity promotion.",
+    "documentation": "docs/ime.md",
+    "packages": [
+      "moui_sun/input/ime",
+      "moui_sun/input/ime/host_engine",
+      "moui_sun/input/ime/macos",
+      "moui_sun/input/ime/windows",
+      "moui_sun/input/ime/linux",
+      "tests/ime_core",
+      "tests/ime_hosts",
+      "tests/ime_proof",
+      "tests/ime_hosts_proof"
+    ],
+    "routes": {
+      "macos": {
+        "status": "partial",
+        "nativeShim": "moui_sun/input/ime/macos/native/macos_ime.mm",
+        "unavailableShim": "moui_sun/input/ime/macos/native/sun_macos_ime_unavailable.c",
+        "build": "scripts/ime-desktop/build-macos.sh",
+        "smokeRunner": "scripts/ime-desktop/run-macos-smoke.mjs",
+        "systemLibraries": ["AppKit", "Foundation", "objc", "c++", "c++abi"],
+        "observedBuildArtifact": "artifacts/ime-desktop/libmoui_sun_macos_ime_bridge.a",
+        "hostEngineReport": "artifacts/ime-desktop/host-engine-macos.json",
+        "runtimeProbe": {
+          "status": "skipped",
+          "probeCode": 1,
+          "apiStatus": "available",
+          "reason": "SKIP: native IME APIs are available, but no actual input-method session, composition, or candidate UI rendering was observed; probe reason: macOS AppKit NSTextInputContext and NSTextInputClient protocol available; bridge compiled and linked; no input-method session or composition observed",
+          "evidenceBoundary": "native-api-probe-only-not-input-method-session-composition-or-candidate-ui-rendering-or-physical-desktop-L3"
+        },
+        "fixtureSmoke": {
+          "status": "passed",
+          "exitCode": 0,
+          "command": "moon run tests/macos_sun_ime_smoke --target native",
+          "compositionVisualObserved": true,
+          "nativeImeSmokeObserved": true,
+          "imeCompositionObserved": true,
+          "candidateUiRenderingObserved": false,
+          "physicalDesktopL3Observed": false,
+          "evidenceBoundary": "behavior-evidence-not-physical-desktop-L3",
+          "note": "Existing MoUI fixture app behavior evidence over Sun CPU; it does not observe an external input-method session, candidate-window UI rendering, or physical-desktop L3."
+        }
+      },
+      "windows": {
+        "status": "partial",
+        "nativeShim": "moui_sun/input/ime/windows/native/windows_ime.cpp",
+        "unavailableShim": "moui_sun/input/ime/windows/native/sun_windows_ime_unavailable.c",
+        "build": "scripts/ime-desktop/build-windows.ps1",
+        "systemLibraries": ["Imm32.lib", "User32.lib", "Kernel32.lib"],
+        "observedBuildArtifact": "artifacts/ime-desktop/libmoui_sun_windows_ime_bridge.lib",
+        "hostEngineReport": "artifacts/ime-desktop/host-engine-windows.json",
+        "runtimeProbe": {
+          "status": "skipped",
+          "probeCode": 2,
+          "apiStatus": "unavailable",
+          "reason": "SKIP: native IME runtime API probe is unavailable; probe reason: Win32 IMM32 or User32 system DLL is unavailable on this host",
+          "evidenceBoundary": "native-api-probe-only-not-input-method-session-composition-or-candidate-ui-rendering-or-physical-desktop-L3"
+        },
+        "runtimeObservation": "No HWND, input-method session, composition sequence, TSF route, or candidate-window UI rendering has been observed."
+      },
+      "linux": {
+        "status": "partial",
+        "nativeShim": "moui_sun/input/ime/linux/native/linux_ime.c",
+        "unavailableShim": "moui_sun/input/ime/linux/native/sun_linux_ime_unavailable.c",
+        "build": "scripts/ime-desktop/build-linux.sh",
+        "systemLibraries": ["gtk+-3.0", "glib-2.0", "m", "pthread"],
+        "observedBuildArtifacts": [
+          "artifacts/ime-desktop/libmoui_sun_linux_ime_bridge.a",
+          "artifacts/ime-desktop/libmoui_sun_linux_ime_bridge.so"
+        ],
+        "hostEngineReport": "artifacts/ime-desktop/host-engine-linux.json",
+        "runtimeProbe": {
+          "status": "skipped",
+          "probeCode": 2,
+          "apiStatus": "unavailable",
+          "reason": "SKIP: native IME runtime API probe is unavailable; probe reason: Linux GTK initialization failed: no display server or usable GTK IM context runtime is available",
+          "evidenceBoundary": "native-api-probe-only-not-input-method-session-composition-or-candidate-ui-rendering-or-physical-desktop-L3"
+        },
+        "runtimeObservation": "No real GTK/IBus input-method session, composition sequence, or candidate-window UI rendering has been observed; the IBus D-Bus route is not implemented."
+      }
+    },
+    "mobile": {
+      "ios": "absent",
+      "android": "absent",
+      "harmonyos": "absent"
+    },
+    "ciObservation": {
+      "run": "https://github.com/moui-mbt/moui_sun/actions/runs/50618941578",
+      "attempt": 2,
+      "commit": "3103bddf81aaa43a01165f49c6d053bf245d4fc3",
+      "observedAt": "2026-12-20",
+      "jobs": {
+        "linux": 156195088929,
+        "macos": 156195088591,
+        "windows": 156195089218,
+        "ios": 156195087409,
+        "android": 156195089660,
+        "harmonyos": 156195125496
+      },
+      "focusedMoonBitTests": "20/20",
+      "pureCHostEngineChecks": "127/127",
+      "coreProof": {
+        "checks": 9,
+        "passed": 9,
+        "failed": 0,
+        "repeatRuns": 2,
+        "byteIdenticalReports": true,
+        "reportSha256": "324dc6ee6ab287d040f0cba69c0ed3a4b0644f84c6895cce3696d583de447d12",
+        "evidenceBoundary": "portable-ime-core-deterministic-not-platform-runtime-observation"
+      },
+      "hostEngineProof": {
+        "checks": 48,
+        "passed": 48,
+        "failed": 0,
+        "platforms": 3,
+        "repeatRuns": 2,
+        "byteIdenticalReports": true,
+        "reportSha256": "d78b611b18b5eff8e8a67e0321255a7f61de1525d8487bfe57825433d9b3d760",
+        "evidenceBoundary": "deterministic-host-engine-seam-not-native-ime-runtime-or-physical-desktop-L3"
+      },
+      "nodeValidatorAndRunnerTests": "18/18",
+      "buildRouteStatus": "passed for macos, windows, and linux",
+      "buildEvidenceBoundary": "compile-link-and-deterministic-host-engine-not-native-ime-session-composition-or-candidate-ui",
+      "runtimeProbeStatus": "explicit SKIP for macos, windows, and linux; no input-method session, composition, candidate UI rendering, or physical-desktop L3 observed",
+      "macosFixtureSmokeStatus": "passed with required AppKit NSTextInputClient markers and composition visual marker under behavior-evidence-not-physical-desktop-L3; candidate UI rendering and physical-desktop L3 false"
+    },
+    "evidenceBoundary": "Fresh CI run 50618941578 attempt 2 at code head 3103bddf81aaa43a01165f49c6d053bf245d4fc3 observed deterministic core/seam proofs, pure-C host-engine checks, desktop build/link routes, Node validator tests, and explicit runtime-probe SKIPs. The macOS fixture smoke recorded required AppKit NSTextInputClient behavior markers and the composition visual marker under behavior-evidence-not-physical-desktop-L3; it is fixture-hosted behavior evidence, not an external input-method session, candidate-window UI rendering, or physical-desktop L3. Linux/Windows runtime composition, TSF composition, GTK/IBus runtime, candidate-window UI rendering, physical-desktop L3, full cross-platform parity, and mobile IME bridges remain unobserved; inputIme stays partial and all 17 parity capability cells stay as recorded.",
+    "gaps": [
+      "No external macOS input-method session or candidate-window UI rendering has been observed.",
+      "No real Windows IMM32/TSF composition session or candidate-window UI rendering has been observed; the CI runtime probe explicitly skipped.",
+      "No real Linux GTK/IBus input-method session or candidate-window UI rendering has been observed; the CI runtime probe explicitly skipped and the IBus D-Bus route is not implemented.",
+      "Physical-desktop L3 presentation/composition evidence is not claimed.",
+      "iOS, Android, and HarmonyOS mobile IME bridges remain absent."
+    ]
   }
 }
