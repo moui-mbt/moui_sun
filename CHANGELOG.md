@@ -63,6 +63,44 @@ release notes remain pending in the owner-approved order
   and rectangular-clipped composite proof paths in Vulkan, GLES, and D3D12.
   These are internal proof-only paths; public `DrawImage` remains gate-rejected
   and takes the one-shot CPU fallback.
+- A backend-neutral internal GPU native-window presentation contract in
+  `moui_sun_renderer/gpu_presentation`: a typed `GpuPresentationTarget` and
+  `GpuPresenter` seam for native-window handles or host-surface descriptors,
+  logical size and scale, swapchain creation, acquire/render/readback/present,
+  resize/rebuild, dispose, driver/adapter/API metadata, typed loader/ICD/
+  surface/swapchain/present/timeout/resize/readback errors, deterministic
+  canonical JSON report serialization, and evidence boundary labels
+  `xvfb-llvmpipe-virtual-window-not-physical-desktop-L3` and
+  `hidden-hwnd-warp-not-physical-desktop-L3`. White-box mock-host tests verify
+  acquire/readback/present/resize/dispose ordering, typed error mapping, and
+  one-shot irreversible CPU fallback on swapchain-init or present failure with
+  no per-frame GPU retry.
+- Native-window presentation routes for the internal GPU backends while keeping
+  the offscreen paths and the single public `sun-raster` provider unchanged:
+  Vulkan system-loader `VkSurfaceKHR`/`VkSwapchainKHR` creation for X11 and
+  hidden Win32 windows with swapchain render/present/readback/resize; GLES EGL
+  display/config selection (`EGL_PLATFORM=x11` or default),
+  `eglCreateWindowSurface`, `eglMakeCurrent`, render, `eglSwapBuffers`,
+  readback, and resize; and D3D12 DXGI `CreateSwapChainForHwnd` on a hidden
+  HWND with a WARP device, descriptor heaps/root/simple PSO, fence-synced
+  Present, swapchain-buffer readback, and resize. The Windows D3D12 archive
+  links only system import libraries `d3d12.lib`, `dxgi.lib`, `user32.lib`,
+  and `kernel32.lib`; `d3d12.dll`, `dxgi.dll`, and `d3dcompiler_47.dll` are
+  resolved at runtime, and `d3dcompiler_47.lib` is not linked because the
+  Windows runner lacks it. Portable unavailable shims keep typed unavailable
+  errors.
+- Bounded Linux and Windows presentation proof runners:
+  `scripts/run-gpu-presentation-linux.mjs` starts or reuses Xvfb (`:99`, screen
+  `320x240x24` in CI), sets `DISPLAY`, `VK_DRIVER_FILES`/`VK_ICD_FILENAMES`,
+  `EGL_PLATFORM=x11`, and `LIBGL_ALWAYS_SOFTWARE=1` without a separate ICD
+  preflight, and runs the Vulkan and GLES X11 presentation proofs twice;
+  `scripts/run-gpu-presentation-windows.mjs` runs the hidden-HWND WARP D3D12
+  proof twice. Both emit deterministic JSON reports, enforce report-line,
+  checksum, metadata, and repeat parity, upload report/log artifacts, and emit
+  explicit `SKIP:` outcomes when loaders, ICDs, EGL, or surfaces are missing.
+  `scripts/gpu-presentation-report.test.mjs` validates schema, status,
+  boundary, driver/font/window metadata, repeat parity, and rejection of
+  fabricated physical-L3 claims.
 - iOS CPU/CoreText, Android CPU/JNI, and source-only HarmonyOS host routes with
   checked-in proof or host-check routes and explicit evidence boundaries.
 - A deterministic 17-capability iOS simulator proof/report suite on the CPU/
@@ -125,6 +163,11 @@ release notes remain pending in the owner-approved order
   all three gates to the one-shot CPU fallback, and smoke wrappers validate
   per-feature status and checksums instead of treating an accepted command as a
   pass.
+- GPU native-window presentation selection stays bind-time. A swapchain-init,
+  present, acquire-timeout, readback, or resize failure activates the pre-bound
+  CPU fallback once and leaves the session permanently on CPU, with no
+  per-frame GPU retry; existing offscreen GPU smokes and CPU golden/parity
+  regressions are unchanged.
 
 ### Fixed
 
@@ -154,7 +197,7 @@ release notes remain pending in the owner-approved order
   GPU `DrawImage` frames fall back to CPU once instead of being silently
   accepted without proof.
 
-### Evidence and Security
+### Evidence
 
 - Production modules and their runtime closure remain Skia-free. Skia is
   confined to the optional, non-default performance benchmark and future
@@ -255,6 +298,114 @@ release notes remain pending in the owner-approved order
   release dimensions; release remains unreleased with the `0.12.0` modules as
   an unpublished candidate, the `0.11.0` released baseline retained, and
   `publicationClaimed: false`.
+- Candidate CI run `50657952269` at code commit
+  `0c82cbd492edaf9e7bcb0fdbbcf0a4dbd75d01b3` (open PR #37 pre-rebase head,
+  based on then-`origin/main` `c576cfb9825f0cc7c89a1bb74370e77d465a2a3c`; that
+  run predates PR #36's merge and is not CI evidence for the combined rebased tree)
+  observed all six jobs pass: Linux job
+  `156314066959`, macOS job `156314066970`, Windows job `156314066876`, iOS job
+  `156314066661`, Android job `156314067014`, and HarmonyOS job
+  `156314066976`. Exact candidate counts included Linux Vulkan package `13/13`,
+  GLES package `11/11`, GPU presentation contract `11/11`, report validator
+  `8/8`, proof contract `4/4`, renderer `186/186`, core `1030/1030`, golden
+  `4/4`, parity `24/24`, closure `15/15`, readiness `29/29`, accessibility
+  seams `14/14`, host adapters `13/13`, D3D12
+  Linux portable/smoke/presentation `21/21`, Metal stub `90/90`, wasm core
+  `813/813`, scene `2/2`, browser validator `11/11`, and smoke runner `4/4`;
+  Windows core `1018/1018`, Vulkan package `13/13`, GLES shim package `11/11`,
+  D3D12 package `16/16`, D3D12 smoke `2/2`, D3D12 presentation `3/3`, GPU
+  presentation contract `11/11`, proof contract `4/4`, renderer `186/186`, and
+  golden `4/4`; macOS core `1018/1018`, renderer `186/186`, Metal `90/90`, and
+  golden `4/4`; iOS combined native `16/16` and capability validator `13/13`;
+  Android host `1024/1024`, GLES package `12/12`, presentation white-box
+  `11/11` host-simulated/compile-only, device-proof gate `9/9`, and verified
+  APK; and HarmonyOS host `9/9` twice.
+  The current PR #37 branch has since been rebased onto `origin/main`
+  `4fe0a15f074b7308f4b3d7ba056313dbadefbf6d` (PR #36 merged), preserving
+  PR #36 IME and PR #37 GPU presentation evidence; run `50657952269` remains
+  pre-rebase evidence and is not CI evidence for the combined tree.
+- Candidate Linux Xvfb `:99` (`320x240x24`) proofs passed twice byte-identically
+  under virtual boundary `xvfb-llvmpipe-virtual-window-not-physical-desktop-L3`,
+  not physical-desktop L3. Vulkan: driver `llvmpipe`, driver version `104865800`,
+  adapter `llvmpipe (LLVM 20.1.2, 256 bits)` with adapter kind
+  `cpu-software-rasterizer`, API `Vulkan 1.4.318`, window `x11-window`, logical
+  `32x32` at scale `1`, format `bgra8-unorm-swizzle-rgba8`, font not exercised
+  (`visual-subset-only-no-text-shaping`), 4 frames presented, readback checksum
+  `6107042109939097997`, resize `40x24` checksum `16119681303077079437`,
+  counters `frames_presented=4 resize_count=1 gpu_attempts=4 fallback_count=0`,
+  canonical report SHA-256
+  `10f8d99a6f8c1a36219f099ebac66a7fc6cd2f0e83a54fd29ed1b0b623106381` (791
+  bytes). GLES: driver version `OpenGL ES 3.2 Mesa 25.2.8-0ubuntu0.24.04.5`,
+  API `GLES 2.0 / EGL 1.5`, window `x11-egl-window`, format
+  `egl-window-rgba8`, same checksums and counters, report SHA-256
+  `b73a2fcbe2e7835340174f1d31582e895a94e7df2e9c0ec66ece9d8b521253e8` (821
+  bytes).
+- Candidate Windows hidden-HWND WARP proof passed twice byte-identically under
+  `hidden-hwnd-warp-not-physical-desktop-L3`, not physical-desktop L3 or
+  hardware-adapter evidence. Adapter `Microsoft Basic Render Driver` (WARP
+  vendor `0x1414`, device `0x008c`), API `Direct3D 12 feature level 11_0`,
+  window `hidden-win32-hwnd`, logical `32x32` at scale `1`, format
+  `dxgi-bgra8-unorm`, font not exercised, 4 frames presented, readback checksum
+  `6107042109939097997`, resize `40x24` checksum `16119681303077079437`,
+  counters `frames_presented=4 resize_count=1 gpu_attempts=4 fallback_count=0`,
+  and report SHA-256
+  `00c4dd84a4a322ed2790d530cb222bf1501bbcc7c95752f92c91d0eafde1bd7b` (817
+  bytes).
+- Candidate CI run `50657952269` re-observed the offscreen GPU smokes alongside
+  presentation: Linux job `156314066959` passed Vulkan offscreen smoke on
+  llvmpipe (driver `104865800`, API `Vulkan 1.4.318`, legacy checksum
+  `6107042109939097997`, all 16 features repeat-identical) and GLES offscreen
+  smoke (legacy checksum `13094778244054615789`, all 16 features
+  repeat-identical) under `offscreen-vulkan-proof-not-physical-desktop-L3` and
+  `offscreen-gles-not-physical-desktop-L3`; Windows job `156314066876` passed
+  D3D12 package `16/16`, D3D12 smoke `2/2`, and D3D12 presentation `3/3`, and
+  re-observed the offscreen WARP smoke legacy checksum
+  `17774717492367158877`, 11 accepted shared scenes repeat-identical matching
+  GLES, and five strokes `gate-rejected-cpu-fallback` under
+  `offscreen-warp-not-physical-desktop-L3`. Windows Vulkan and GLES portable
+  runtime probes emitted exact loader SKIPs:
+  `SKIP: MoUI Vulkan whitebox skipped: Vulkan loader missing`,
+  `SKIP: MoUI Vulkan proof skipped: Vulkan loader not found`,
+  `SKIP: MoUI Vulkan whitebox shared proof skipped: Vulkan loader not found`,
+  `SKIP: MoUI Vulkan hybrid test skipped: Vulkan loader not found`,
+  `SKIP: MoUI Vulkan hybrid conic test skipped: Vulkan loader not found`,
+  `SKIP: MoUI GLES whitebox skipped: GLES loader missing: system EGL/GLES backend is not compiled for this host`,
+  `SKIP: MoUI GLES proof skipped: GLES loader not found`,
+  `SKIP: MoUI GLES whitebox shared proof skipped: GLES loader not found`, and
+  `SKIP: MoUI GLES hybrid test skipped: GLES loader not found`. Historical main
+  CI run `50534867927`'s Linux Vulkan offscreen smoke SKIP (no usable physical
+  device) remains recorded separately.
+- Candidate mobile evidence preserved bounded behavior without promotion: iOS
+  combined native `16/16` and capability validator `13/13`, while the simulator
+  proof emitted explicit
+  `SKIP: CoreSimulator has no available devices; install an iOS simulator
+  runtime in Xcode` under
+  `ios-simulator-cpu-coretext-not-physical-device-L3`; Android host
+  `1024/1024`, GLES package `12/12`, presentation white-box `11/11`
+  host-simulated/compile-only, device-proof gate `9/9`, and verified API-35
+  proof APK (SHA-256
+  `51d859d4675bcabb0ab3d5ee6d9a7fb2e7734bec957f4a0dcacb5c0c9c32ca5f`), with
+  emulator `SKIP:` because `/dev/kvm` exists but is not readable/writable by
+  the runner; HarmonyOS host `9/9` twice and explicit
+  `SKIP: OHOS_NDK_HOME is not set; the HarmonyOS NDK/DevEco toolchain is
+  unavailable on this host (SKIP: no OHOS build observed)`. Historical PR #34
+  head `04670be` run `50600083489` simulator evidence remains recorded; no
+  physical-device claim is made.
+- Candidate Linux job `156314066959` also observed wasm-gc core `813/813`,
+  scene `2/2`, browser validator `11/11`, and smoke runner `4/4`; the headless
+  Google Chrome `158.0.8127.88` real DOM Canvas2D report remained passed with
+  checksum `2412021406753178770` and two byte-identical runs under
+  `real-browser-canvas2d-dom-not-webgpu`, not WebGPU or physical-browser
+  evidence.
+- Evidence boundary summary: Xvfb llvmpipe and hidden-HWND WARP prove only
+  virtual/headless native-window present/readback/resize behavior. No
+  physical-desktop L3, physical GPU hardware, real-display present/resize timing,
+  Windows Vulkan/GLES runtime, D3D12 hardware-adapter, macOS Metal swapchain
+  change, public image/atlas, rounded/path clips, text/path/shadows/filters/
+  layers, cross-driver CPU parity, or performance win is claimed. GPU remains
+  `partial`, capability cells are unchanged, and actual tag creation,
+  publication, release notes, and merge remain pending with no version bump,
+  tag, publish, or merge performed here.
 - This repository does not publish modules, create release tags, or add
   release automation in the candidate PR. Actual publication, tag creation,
   release notes, and merge remain pending in the owner-approved order.
