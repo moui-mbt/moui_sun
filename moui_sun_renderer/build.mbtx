@@ -399,9 +399,10 @@ async fn compile_gles_archive(module_root : String) -> String {
 ///|
 /// Compile the Windows-only D3D12 translation unit with the system MSVC
 /// compiler. The implementation resolves `d3d12.dll`, `dxgi.dll`, and
-/// `d3dcompiler_47.dll` at runtime, so the archive carries no DirectX import
-/// library or helper dependency. The portable shim remains the only native
-/// source on Linux and macOS.
+/// `d3dcompiler_47.dll` at runtime and links only the system import libraries
+/// (`d3d12.lib`, `dxgi.lib`, `d3dcompiler_47.lib`, `user32.lib`, `kernel32.lib`)
+/// without a DirectX SDK helper library. The portable shim remains the only
+/// native source on Linux and macOS.
 async fn compile_d3d12_archive(module_root : String) -> String {
   let native_dir = path_join(module_root, "d3d12/native")
   let sources : Array[String] = [
@@ -486,7 +487,8 @@ async fn main {
     let archive = compile_d3d12_archive(module_root)
     link_configs.push((
       "wzzc-dev/moui_sun_renderer/d3d12",
-      link_path(archive),
+      link_path(archive) +
+      " d3d12.lib dxgi.lib d3dcompiler_47.lib user32.lib kernel32.lib",
     ))
   }
   emit([], link_configs)

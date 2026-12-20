@@ -6,6 +6,7 @@ import {
   "wzzc-dev/moui/core",
   "wzzc-dev/moui/render",
   "wzzc-dev/moui_sun_renderer/backend",
+  "wzzc-dev/moui_sun_renderer/gpu_presentation",
 }
 
 // Values
@@ -16,6 +17,8 @@ pub fn d3d12_context_info(UInt64) -> String
 pub fn d3d12_fnv1a64(Bytes) -> UInt64
 
 pub fn d3d12_frame_supported(@core.DrawFrame) -> Bool
+
+pub fn d3d12_presentation_error(Int32, String) -> @gpu_presentation.GpuPresentationError
 
 pub fn d3d12_probe() -> SunD3D12Probe
 
@@ -47,6 +50,53 @@ pub(all) struct SunD3D12DeviceReport {
 }
 pub fn SunD3D12DeviceReport::is_warp(Self) -> Bool
 pub fn SunD3D12DeviceReport::parse(String) -> Self?
+
+pub struct SunD3D12HiddenWin32Hwnd {
+  // private fields
+}
+pub fn SunD3D12HiddenWin32Hwnd::create(width~ : Int32, height~ : Int32) -> Result[Self, @gpu_presentation.GpuPresentationError]
+pub fn SunD3D12HiddenWin32Hwnd::dispose(Self) -> Unit
+pub fn SunD3D12HiddenWin32Hwnd::hwnd(Self) -> UInt64
+pub fn SunD3D12HiddenWin32Hwnd::resize(Self, width~ : Int32, height~ : Int32) -> Result[Unit, @gpu_presentation.GpuPresentationError]
+
+#derive(Eq, @debug.Debug)
+pub(all) struct SunD3D12PresentationMetadata {
+  adapter_name : String
+  adapter_kind : String
+  driver_name : String
+  driver_version : String
+  api_version : String
+  swapchain_format : String
+  window_backend : String
+  width : Int32
+  height : Int32
+  frames_presented : Int32
+  resize_count : Int32
+}
+pub fn SunD3D12PresentationMetadata::parse(String) -> Self?
+
+#derive(Eq, @debug.Debug)
+pub(all) enum SunD3D12PresentationStatus {
+  PresentationReady
+  PresentationLoaderMissing
+  PresentationSurfaceUnavailable
+  PresentationSwapchainUnsupported
+  PresentationPresentFailed
+  PresentationAcquireTimeout
+  PresentationResizeNeeded
+  PresentationInitFailed
+  PresentationReadbackFailed
+  PresentationInvalidTarget
+}
+pub fn SunD3D12PresentationStatus::label(Self) -> String
+
+pub struct SunD3D12Presenter {
+  // private fields
+}
+pub fn SunD3D12Presenter::frames_presented(Self) -> Int32
+pub fn SunD3D12Presenter::new() -> Self
+pub fn SunD3D12Presenter::presentation_metadata(Self) -> SunD3D12PresentationMetadata?
+pub impl @gpu_presentation.GpuPresenter for SunD3D12Presenter
 
 #derive(Eq, @debug.Debug)
 pub(all) struct SunD3D12Probe {
