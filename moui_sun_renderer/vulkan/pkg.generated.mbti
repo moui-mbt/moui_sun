@@ -85,6 +85,7 @@ pub fn SunVulkanPresentationStatus::label(Self) -> String
 pub struct SunVulkanPresenter {
   // private fields
 }
+pub fn SunVulkanPresenter::create_swapchain_win32(Self, @gpu_presentation.GpuPresentationTarget) -> Result[Unit, @gpu_presentation.GpuPresentationError]
 pub fn SunVulkanPresenter::create_swapchain_xcb(Self, @gpu_presentation.GpuPresentationTarget) -> Result[Unit, @gpu_presentation.GpuPresentationError]
 pub fn SunVulkanPresenter::frames_presented(Self) -> Int32
 pub fn SunVulkanPresenter::new() -> Self
@@ -115,6 +116,14 @@ pub(all) enum SunVulkanStatus {
   SunVulkanInitFailed
 }
 pub fn SunVulkanStatus::label(Self) -> String
+
+pub struct SunVulkanWin32Window {
+  // private fields
+}
+pub fn SunVulkanWin32Window::create(width~ : Int32, height~ : Int32) -> Result[Self, @gpu_presentation.GpuPresentationError]
+pub fn SunVulkanWin32Window::dispose(Self) -> Unit
+pub fn SunVulkanWin32Window::hwnd(Self) -> UInt64
+pub fn SunVulkanWin32Window::resize(Self, width~ : Int32, height~ : Int32) -> Result[Unit, @gpu_presentation.GpuPresentationError]
 
 pub struct SunVulkanX11Window {
   // private fields

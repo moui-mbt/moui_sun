@@ -11,6 +11,7 @@ import {
 
 import {
   "wzzc-dev/moui_sun_renderer/gpu_proof_contract" @proof,
+  "moonbitlang/core/env",
 } for "wbtest"
 
 supported_targets = "native"

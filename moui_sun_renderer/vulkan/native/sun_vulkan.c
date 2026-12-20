@@ -2099,6 +2099,72 @@ typedef struct {
 } SunVkXcbWindow;
 #endif
 
+#if defined(SUN_VK_WIN32_WINDOW)
+typedef struct {
+  HWND hwnd;
+  int32_t width;
+  int32_t height;
+} SunVkWin32Window;
+
+static int sun_vk_win32_query_client_extent(HWND hwnd,
+                                            int32_t *out_width,
+                                            int32_t *out_height) {
+  if (out_width != NULL) {
+    *out_width = 0;
+  }
+  if (out_height != NULL) {
+    *out_height = 0;
+  }
+  if (hwnd == NULL) {
+    return 0;
+  }
+  RECT rect;
+  memset(&rect, 0, sizeof(rect));
+  if (!GetClientRect(hwnd, &rect)) {
+    return 0;
+  }
+  int32_t actual_width = rect.right - rect.left;
+  int32_t actual_height = rect.bottom - rect.top;
+  if (out_width != NULL) {
+    *out_width = actual_width;
+  }
+  if (out_height != NULL) {
+    *out_height = actual_height;
+  }
+  return actual_width > 0 && actual_height > 0;
+}
+
+static int sun_vk_win32_wait_client_extent(HWND hwnd,
+                                           int32_t width,
+                                           int32_t height,
+                                           int32_t *out_live_width,
+                                           int32_t *out_live_height) {
+  if (out_live_width != NULL) {
+    *out_live_width = 0;
+  }
+  if (out_live_height != NULL) {
+    *out_live_height = 0;
+  }
+  for (int attempt = 0; attempt < 100; attempt++) {
+    int32_t live_width = 0;
+    int32_t live_height = 0;
+    if (sun_vk_win32_query_client_extent(hwnd, &live_width, &live_height)) {
+      if (out_live_width != NULL) {
+        *out_live_width = live_width;
+      }
+      if (out_live_height != NULL) {
+        *out_live_height = live_height;
+      }
+      if (live_width == width && live_height == height) {
+        return 1;
+      }
+    }
+    Sleep(10);
+  }
+  return 0;
+}
+#endif
+
 typedef struct {
   SunVkContext *context;
   uint64_t display_handle;
@@ -3658,6 +3724,35 @@ static int sun_vk_pres_resize_session(SunVkPresentationSession *session,
     XSync(display, False);
   }
 #endif
+#if defined(SUN_VK_WIN32_WINDOW)
+  if (session->surface_kind == SUN_VK_SURFACE_WIN32 &&
+      session->window_handle != 0) {
+    HWND hwnd = (HWND) (uintptr_t) session->window_handle;
+    if (!SetWindowPos(
+          hwnd, NULL, 0, 0, width, height,
+          SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE)) {
+      char message[128];
+      snprintf(message, sizeof(message),
+               "SetWindowPos(Vulkan hidden HWND resize %dx%d) failed err=%u",
+               width, height, (unsigned) GetLastError());
+      sun_vk_pres_set_diag(out_status, diag, diag_size,
+                           SUN_VK_PRES_SURFACE_UNAVAILABLE, message, 0);
+      return 0;
+    }
+    int32_t live_width = 0;
+    int32_t live_height = 0;
+    if (!sun_vk_win32_wait_client_extent(hwnd, width, height, &live_width,
+                                         &live_height)) {
+      char message[128];
+      snprintf(message, sizeof(message),
+               "Vulkan hidden HWND did not adopt resize extent %dx%d live=%dx%d",
+               width, height, live_width, live_height);
+      sun_vk_pres_set_diag(out_status, diag, diag_size,
+                           SUN_VK_PRES_RESIZE_NEEDED, message, 0);
+      return 0;
+    }
+  }
+#endif
   sun_vk_pres_destroy_resources(session);
   int32_t resource_status = SUN_VK_PRES_INIT_FAILED;
   char resource_diag[256];
@@ -3676,6 +3771,185 @@ static int sun_vk_pres_resize_session(SunVkPresentationSession *session,
     diag[0] = '\0';
   }
   return 1;
+}
+
+SUN_VK_EXPORT
+uint64_t moui_vulkan_win32_window_create(int32_t width,
+                                         int32_t height,
+                                         moonbit_bytes_t out_status,
+                                         moonbit_bytes_t out_diag,
+                                         int32_t out_diag_bytes) {
+  if (width <= 0 || height <= 0) {
+    sun_vk_pres_write_result(out_status, out_diag, out_diag_bytes,
+                             SUN_VK_PRES_INVALID_TARGET,
+                             "Vulkan hidden Win32 HWND size must be positive");
+    return 0;
+  }
+#if defined(SUN_VK_WIN32_WINDOW)
+  HMODULE instance = GetModuleHandleW(NULL);
+  if (instance == NULL) {
+    char message[128];
+    snprintf(message, sizeof(message),
+             "GetModuleHandleW(NULL) failed err=%u",
+             (unsigned) GetLastError());
+    sun_vk_pres_write_result(out_status, out_diag, out_diag_bytes,
+                             SUN_VK_PRES_SURFACE_UNAVAILABLE, message);
+    return 0;
+  }
+  HWND hwnd = CreateWindowExW(
+    0u, L"STATIC", L"MoUI Sun Vulkan presentation", WS_POPUP, 0, 0, width,
+    height, NULL, NULL, instance, NULL);
+  if (hwnd == NULL) {
+    char message[160];
+    snprintf(message, sizeof(message),
+             "CreateWindowExW(STATIC hidden HWND %dx%d) failed err=%u",
+             width, height, (unsigned) GetLastError());
+    sun_vk_pres_write_result(out_status, out_diag, out_diag_bytes,
+                             SUN_VK_PRES_SURFACE_UNAVAILABLE, message);
+    return 0;
+  }
+  int32_t live_width = 0;
+  int32_t live_height = 0;
+  if (!sun_vk_win32_wait_client_extent(hwnd, width, height, &live_width,
+                                       &live_height)) {
+    if (!SetWindowPos(
+          hwnd, NULL, 0, 0, width, height,
+          SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE)) {
+      char message[160];
+      snprintf(message, sizeof(message),
+               "SetWindowPos(hidden HWND %dx%d) failed err=%u live=%dx%d",
+               width, height, (unsigned) GetLastError(), live_width,
+               live_height);
+      DestroyWindow(hwnd);
+      sun_vk_pres_write_result(out_status, out_diag, out_diag_bytes,
+                               SUN_VK_PRES_SURFACE_UNAVAILABLE, message);
+      return 0;
+    }
+    if (!sun_vk_win32_wait_client_extent(hwnd, width, height, &live_width,
+                                         &live_height)) {
+      char message[160];
+      snprintf(message, sizeof(message),
+               "hidden HWND client extent did not adopt %dx%d live=%dx%d",
+               width, height, live_width, live_height);
+      DestroyWindow(hwnd);
+      sun_vk_pres_write_result(out_status, out_diag, out_diag_bytes,
+                               SUN_VK_PRES_SURFACE_UNAVAILABLE, message);
+      return 0;
+    }
+  }
+  SunVkWin32Window *state =
+    (SunVkWin32Window *) calloc(1, sizeof(SunVkWin32Window));
+  if (state == NULL) {
+    DestroyWindow(hwnd);
+    sun_vk_pres_write_result(out_status, out_diag, out_diag_bytes,
+                             SUN_VK_PRES_INIT_FAILED,
+                             "Vulkan hidden HWND state allocation failed");
+    return 0;
+  }
+  state->hwnd = hwnd;
+  state->width = width;
+  state->height = height;
+  sun_vk_pres_write_result(out_status, out_diag, out_diag_bytes,
+                           SUN_VK_PRES_OK, "");
+  return (uint64_t) (uintptr_t) state;
+#else
+  (void) width;
+  (void) height;
+  sun_vk_pres_write_result(
+    out_status, out_diag, out_diag_bytes, SUN_VK_PRES_SURFACE_UNAVAILABLE,
+    "Vulkan hidden Win32 HWND is unavailable on this host");
+  return 0;
+#endif
+}
+
+SUN_VK_EXPORT
+uint64_t moui_vulkan_win32_window_hwnd(uint64_t handle) {
+#if defined(SUN_VK_WIN32_WINDOW)
+  SunVkWin32Window *state = (SunVkWin32Window *) (uintptr_t) handle;
+  if (state == NULL || state->hwnd == NULL) {
+    return 0;
+  }
+  return (uint64_t) (uintptr_t) state->hwnd;
+#else
+  (void) handle;
+  return 0;
+#endif
+}
+
+SUN_VK_EXPORT
+int32_t moui_vulkan_win32_window_resize(uint64_t handle,
+                                        int32_t width,
+                                        int32_t height,
+                                        moonbit_bytes_t out_status,
+                                        moonbit_bytes_t out_diag,
+                                        int32_t out_diag_bytes) {
+  if (width <= 0 || height <= 0) {
+    sun_vk_pres_write_result(out_status, out_diag, out_diag_bytes,
+                             SUN_VK_PRES_INVALID_TARGET,
+                             "Vulkan hidden HWND resize extent must be positive");
+    return 0;
+  }
+#if defined(SUN_VK_WIN32_WINDOW)
+  SunVkWin32Window *state = (SunVkWin32Window *) (uintptr_t) handle;
+  if (state == NULL || state->hwnd == NULL) {
+    sun_vk_pres_write_result(out_status, out_diag, out_diag_bytes,
+                             SUN_VK_PRES_SURFACE_UNAVAILABLE,
+                             "Vulkan hidden HWND handle is invalid");
+    return 0;
+  }
+  if (!SetWindowPos(
+        state->hwnd, NULL, 0, 0, width, height,
+        SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE)) {
+    char message[128];
+    snprintf(message, sizeof(message),
+             "SetWindowPos(Vulkan hidden HWND resize %dx%d) failed err=%u",
+             width, height, (unsigned) GetLastError());
+    sun_vk_pres_write_result(out_status, out_diag, out_diag_bytes,
+                             SUN_VK_PRES_SURFACE_UNAVAILABLE, message);
+    return 0;
+  }
+  int32_t live_width = 0;
+  int32_t live_height = 0;
+  if (!sun_vk_win32_wait_client_extent(state->hwnd, width, height, &live_width,
+                                       &live_height)) {
+    char message[128];
+    snprintf(message, sizeof(message),
+             "Vulkan hidden HWND did not adopt resize extent %dx%d live=%dx%d",
+             width, height, live_width, live_height);
+    sun_vk_pres_write_result(out_status, out_diag, out_diag_bytes,
+                             SUN_VK_PRES_RESIZE_NEEDED, message);
+    return 0;
+  }
+  state->width = width;
+  state->height = height;
+  sun_vk_pres_write_result(out_status, out_diag, out_diag_bytes,
+                           SUN_VK_PRES_OK, "");
+  return 1;
+#else
+  (void) handle;
+  (void) width;
+  (void) height;
+  sun_vk_pres_write_result(
+    out_status, out_diag, out_diag_bytes, SUN_VK_PRES_SURFACE_UNAVAILABLE,
+    "Vulkan hidden Win32 HWND is unavailable on this host");
+  return 0;
+#endif
+}
+
+SUN_VK_EXPORT
+void moui_vulkan_win32_window_dispose(uint64_t handle) {
+#if defined(SUN_VK_WIN32_WINDOW)
+  SunVkWin32Window *state = (SunVkWin32Window *) (uintptr_t) handle;
+  if (state == NULL) {
+    return;
+  }
+  if (state->hwnd != NULL) {
+    DestroyWindow(state->hwnd);
+  }
+  free(state);
+#else
+  (void) handle;
+#endif
 }
 
 SUN_VK_EXPORT
@@ -4036,6 +4310,54 @@ uint64_t moui_vulkan_xcb_presentation_create(uint64_t connection_handle,
   if (!sun_vk_pres_create_session(connection_handle, window_handle, width,
                                   height, SUN_VK_SURFACE_XCB, &session, &status,
                                   diag, sizeof(diag))) {
+    sun_vk_pres_write_result(out_status, out_diag, out_diag_bytes, status,
+                             diag);
+    return 0;
+  }
+  sun_vk_pres_write_result(out_status, out_diag, out_diag_bytes,
+                           SUN_VK_PRES_OK, "");
+  return (uint64_t) (uintptr_t) session;
+}
+
+SUN_VK_EXPORT
+uint64_t moui_vulkan_xlib_presentation_create(uint64_t display_handle,
+                                              uint64_t window_handle,
+                                              int32_t width,
+                                              int32_t height,
+                                              moonbit_bytes_t out_status,
+                                              moonbit_bytes_t out_diag,
+                                              int32_t out_diag_bytes) {
+  SunVkPresentationSession *session = NULL;
+  int32_t status = SUN_VK_PRES_INIT_FAILED;
+  char diag[256];
+  diag[0] = '\0';
+  if (!sun_vk_pres_create_session(display_handle, window_handle, width, height,
+                                  SUN_VK_SURFACE_XLIB, &session, &status, diag,
+                                  sizeof(diag))) {
+    sun_vk_pres_write_result(out_status, out_diag, out_diag_bytes, status,
+                             diag);
+    return 0;
+  }
+  sun_vk_pres_write_result(out_status, out_diag, out_diag_bytes,
+                           SUN_VK_PRES_OK, "");
+  return (uint64_t) (uintptr_t) session;
+}
+
+SUN_VK_EXPORT
+uint64_t moui_vulkan_win32_presentation_create(uint64_t display_handle,
+                                               uint64_t window_handle,
+                                               int32_t width,
+                                               int32_t height,
+                                               moonbit_bytes_t out_status,
+                                               moonbit_bytes_t out_diag,
+                                               int32_t out_diag_bytes) {
+  SunVkPresentationSession *session = NULL;
+  int32_t status = SUN_VK_PRES_INIT_FAILED;
+  char diag[256];
+  diag[0] = '\0';
+  if (!sun_vk_pres_create_session(display_handle, window_handle, width,
+                                  height, SUN_VK_SURFACE_WIN32, &session,
+                                  &status, diag, sizeof(diag))) {
     sun_vk_pres_write_result(out_status, out_diag, out_diag_bytes, status,
                              diag);
     return 0;

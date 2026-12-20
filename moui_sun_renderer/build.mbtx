@@ -258,8 +258,10 @@ async fn compile_metal_archive(module_root : String) -> String {
 ///|
 /// Compile the dependency-free Vulkan translation unit into a static archive.
 /// The system loader is resolved with `dlopen`/`LoadLibrary`, so no Vulkan SDK,
-/// import library, or third-party wrapper is needed. The archive is linked only
-/// into the internal Vulkan package through `link_configs`.
+/// import library, or third-party wrapper is needed. Windows links only the
+/// system user32/kernel32 import libraries for the hidden-HWND surface route.
+/// The archive is linked only into the internal Vulkan package through
+/// `link_configs`.
 async fn compile_vulkan_archive(
   module_root : String,
   platform : String,
@@ -470,7 +472,7 @@ async fn main {
     let archive = compile_vulkan_archive(module_root, platform)
     let archive_link = link_path(archive)
     let flags = if platform == "windows" {
-      archive_link
+      archive_link + " user32.lib kernel32.lib"
     } else {
       archive_link + " -ldl -lX11 -lxcb"
     }

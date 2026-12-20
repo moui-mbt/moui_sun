@@ -335,6 +335,104 @@ pub fn SunVulkanXcbWindow::dispose(self : SunVulkanXcbWindow) -> Unit {
 }
 
 ///|
+/// Hidden Win32 HWND wrapper for the Vulkan `VK_KHR_win32_surface` route.
+/// The native C ABI uses the system user32/kernel32 APIs only; hosts without
+/// Win32 return a typed surface-unavailable error.
+pub struct SunVulkanWin32Window {
+  priv handle : UInt64
+  priv mut disposed : Bool
+}
+
+///|
+pub fn SunVulkanWin32Window::create(
+  width~ : Int32,
+  height~ : Int32,
+) -> Result[Self, @gpu_presentation.GpuPresentationError] {
+  if width <= 0 || height <= 0 {
+    return Err(
+      @gpu_presentation.InvalidTarget(
+        "Vulkan hidden Win32 HWND size must be positive",
+      ),
+    )
+  }
+  let status = Bytes::make(12, 0)
+  let diag = Bytes::make(256, 0)
+  let handle = vulkan_win32_window_create_raw(
+    width,
+    height,
+    status,
+    diag,
+    diag.length(),
+  )
+  let code = sun_vulkan_read_i32_le(status, 0)
+  if handle == 0UL || code != 1 {
+    Err(vulkan_presentation_error(code, nul_terminated_utf8(diag)))
+  } else {
+    Ok({ handle, disposed: false, })
+  }
+}
+
+///|
+pub fn SunVulkanWin32Window::hwnd(self : SunVulkanWin32Window) -> UInt64 {
+  if self.disposed {
+    0UL
+  } else {
+    vulkan_win32_window_hwnd_raw(self.handle)
+  }
+}
+
+///|
+pub fn SunVulkanWin32Window::resize(
+  self : SunVulkanWin32Window,
+  width~ : Int32,
+  height~ : Int32,
+) -> Result[Unit, @gpu_presentation.GpuPresentationError] {
+  if self.disposed {
+    return Err(
+      @gpu_presentation.InvalidTarget("Vulkan hidden HWND is disposed"),
+    )
+  }
+  if width <= 0 || height <= 0 {
+    return Err(
+      @gpu_presentation.InvalidTarget(
+        "Vulkan hidden HWND resize extent must be positive",
+      ),
+    )
+  }
+  let status = Bytes::make(12, 0)
+  let diag = Bytes::make(256, 0)
+  let ok = vulkan_win32_window_resize_raw(
+    self.handle,
+    width,
+    height,
+    status,
+    diag,
+    diag.length(),
+  )
+  let code = sun_vulkan_read_i32_le(status, 0)
+  if ok != 1 || code != 1 {
+    Err(vulkan_presentation_error(code, nul_terminated_utf8(diag)))
+  } else {
+    Ok(())
+  }
+}
+
+///|
+pub fn SunVulkanWin32Window::dispose(self : SunVulkanWin32Window) -> Unit {
+  if !self.disposed {
+    self.disposed = true
+    vulkan_win32_window_dispose_raw(self.handle)
+  }
+}
+
+///|
+priv enum SunVulkanSurfaceRoute {
+  SurfaceXlib
+  SurfaceXcb
+  SurfaceWin32
+}
+
+///|
 pub struct SunVulkanPresenter {
   priv mut session : UInt64
   priv mut target : @gpu_presentation.GpuPresentationTarget?
@@ -366,7 +464,7 @@ pub fn SunVulkanPresenter::new() -> SunVulkanPresenter {
 fn SunVulkanPresenter::initialize_swapchain(
   self : SunVulkanPresenter,
   target : @gpu_presentation.GpuPresentationTarget,
-  use_xcb : Bool,
+  route : SunVulkanSurfaceRoute,
 ) -> Result[Unit, @gpu_presentation.GpuPresentationError] {
   if self.disposed {
     return Err(@gpu_presentation.InitFailed("Vulkan presenter is disposed"))
@@ -390,13 +488,34 @@ fn SunVulkanPresenter::initialize_swapchain(
       ),
     )
   }
-  if use_xcb &&
-    target.window_kind != @gpu_presentation.GpuPresentationWindowKind::X11Window {
-    return Err(
-      @gpu_presentation.InvalidTarget(
-        "Vulkan XCB presentation requires an X11 window target",
-      ),
-    )
+  match route {
+    SurfaceXcb =>
+      if target.window_kind !=
+        @gpu_presentation.GpuPresentationWindowKind::X11Window {
+        return Err(
+          @gpu_presentation.InvalidTarget(
+            "Vulkan XCB presentation requires an X11 window target",
+          ),
+        )
+      }
+    SurfaceXlib =>
+      if target.window_kind !=
+        @gpu_presentation.GpuPresentationWindowKind::X11Window {
+        return Err(
+          @gpu_presentation.InvalidTarget(
+            "Vulkan Xlib presentation requires an X11 window target",
+          ),
+        )
+      }
+    SurfaceWin32 =>
+      if target.window_kind !=
+        @gpu_presentation.GpuPresentationWindowKind::HiddenWin32Hwnd {
+        return Err(
+          @gpu_presentation.InvalidTarget(
+            "Vulkan Win32 presentation requires a hidden Win32 HWND target",
+          ),
+        )
+      }
   }
   let (window_error, display_handle, window_handle) = sun_vulkan_native_window_handles(
     target,
@@ -409,26 +528,37 @@ fn SunVulkanPresenter::initialize_swapchain(
   let physical_height = target.physical_height()
   let status = Bytes::make(12, 0)
   let diag = Bytes::make(256, 0)
-  let handle = if use_xcb {
-    vulkan_xcb_presentation_create_raw(
-      display_handle,
-      window_handle,
-      physical_width,
-      physical_height,
-      status,
-      diag,
-      diag.length(),
-    )
-  } else {
-    vulkan_presentation_create_raw(
-      display_handle,
-      window_handle,
-      physical_width,
-      physical_height,
-      status,
-      diag,
-      diag.length(),
-    )
+  let handle = match route {
+    SurfaceXcb =>
+      vulkan_xcb_presentation_create_raw(
+        display_handle,
+        window_handle,
+        physical_width,
+        physical_height,
+        status,
+        diag,
+        diag.length(),
+      )
+    SurfaceXlib =>
+      vulkan_xlib_presentation_create_raw(
+        display_handle,
+        window_handle,
+        physical_width,
+        physical_height,
+        status,
+        diag,
+        diag.length(),
+      )
+    SurfaceWin32 =>
+      vulkan_win32_presentation_create_raw(
+        display_handle,
+        window_handle,
+        physical_width,
+        physical_height,
+        status,
+        diag,
+        diag.length(),
+      )
   }
   let code = sun_vulkan_read_i32_le(status, 0)
   if handle == 0UL || code != 1 {
@@ -453,7 +583,17 @@ pub fn SunVulkanPresenter::create_swapchain_xcb(
   self : SunVulkanPresenter,
   target : @gpu_presentation.GpuPresentationTarget,
 ) -> Result[Unit, @gpu_presentation.GpuPresentationError] {
-  self.initialize_swapchain(target, true)
+  self.initialize_swapchain(target, SurfaceXcb)
+}
+
+///|
+/// Create a Win32-backed swapchain presentation session from a hidden HWND.
+/// Hosts without Win32 return a typed surface-unavailable error.
+pub fn SunVulkanPresenter::create_swapchain_win32(
+  self : SunVulkanPresenter,
+  target : @gpu_presentation.GpuPresentationTarget,
+) -> Result[Unit, @gpu_presentation.GpuPresentationError] {
+  self.initialize_swapchain(target, SurfaceWin32)
 }
 
 ///|
@@ -605,7 +745,18 @@ pub impl @gpu_presentation.GpuPresenter for SunVulkanPresenter with fn create_sw
   self,
   target,
 ) {
-  self.initialize_swapchain(target, false)
+  match target.window_kind {
+    @gpu_presentation.GpuPresentationWindowKind::X11Window =>
+      self.initialize_swapchain(target, SurfaceXlib)
+    @gpu_presentation.GpuPresentationWindowKind::HiddenWin32Hwnd =>
+      self.initialize_swapchain(target, SurfaceWin32)
+    @gpu_presentation.GpuPresentationWindowKind::HostSurfaceDescriptor =>
+      Err(
+        @gpu_presentation.InvalidTarget(
+          "Vulkan native-window presentation requires a native window handle",
+        ),
+      )
+  }
 }
 
 ///|
@@ -966,7 +1117,34 @@ extern "C" fn vulkan_xcb_window_dispose_raw(handle : UInt64) -> Unit = "moui_vul
 
 ///|
 #borrow(out_status, out_diag)
-extern "C" fn vulkan_presentation_create_raw(
+extern "C" fn vulkan_win32_window_create_raw(
+  width : Int32,
+  height : Int32,
+  out_status : Bytes,
+  out_diag : Bytes,
+  out_diag_bytes : Int32,
+) -> UInt64 = "moui_vulkan_win32_window_create"
+
+///|
+extern "C" fn vulkan_win32_window_hwnd_raw(handle : UInt64) -> UInt64 = "moui_vulkan_win32_window_hwnd"
+
+///|
+#borrow(out_status, out_diag)
+extern "C" fn vulkan_win32_window_resize_raw(
+  handle : UInt64,
+  width : Int32,
+  height : Int32,
+  out_status : Bytes,
+  out_diag : Bytes,
+  out_diag_bytes : Int32,
+) -> Int32 = "moui_vulkan_win32_window_resize"
+
+///|
+extern "C" fn vulkan_win32_window_dispose_raw(handle : UInt64) -> Unit = "moui_vulkan_win32_window_dispose"
+
+///|
+#borrow(out_status, out_diag)
+extern "C" fn vulkan_xlib_presentation_create_raw(
   display_handle : UInt64,
   window_handle : UInt64,
   width : Int32,
@@ -974,7 +1152,7 @@ extern "C" fn vulkan_presentation_create_raw(
   out_status : Bytes,
   out_diag : Bytes,
   out_diag_bytes : Int32,
-) -> UInt64 = "moui_vulkan_presentation_create"
+) -> UInt64 = "moui_vulkan_xlib_presentation_create"
 
 ///|
 #borrow(out_status, out_diag)
@@ -987,6 +1165,18 @@ extern "C" fn vulkan_xcb_presentation_create_raw(
   out_diag : Bytes,
   out_diag_bytes : Int32,
 ) -> UInt64 = "moui_vulkan_xcb_presentation_create"
+
+///|
+#borrow(out_status, out_diag)
+extern "C" fn vulkan_win32_presentation_create_raw(
+  display_handle : UInt64,
+  window_handle : UInt64,
+  width : Int32,
+  height : Int32,
+  out_status : Bytes,
+  out_diag : Bytes,
+  out_diag_bytes : Int32,
+) -> UInt64 = "moui_vulkan_win32_presentation_create"
 
 ///|
 #borrow(out)
