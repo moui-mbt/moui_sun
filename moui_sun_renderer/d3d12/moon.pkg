@@ -18,8 +18,9 @@ supported_targets = "native"
 // `.sun-d3d12-cache/sun_d3d12.lib` and links it only into this internal
 // package. Linux, macOS, and every other host compile this portable shim,
 // whose body is active only when `_WIN32` is not defined. The Windows route
-// links only system import libraries (d3d12, dxgi, d3dcompiler_47, user32,
-// kernel32); no DirectX SDK helper library or third-party wrapper is required.
+// links only system import libraries (d3d12, dxgi, user32, kernel32); the
+// compiler DLL is resolved at runtime, so no DirectX SDK helper library,
+// d3dcompiler_47 import library, or third-party wrapper is required.
 
 options(
   "native-stub": [ "native/sun_d3d12_unavailable.c" ],

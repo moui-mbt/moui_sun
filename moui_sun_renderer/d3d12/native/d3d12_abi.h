@@ -2,8 +2,9 @@
 // internal Sun backend.
 //
 // The real backend loads the system `d3d12.dll`, `dxgi.dll`, and
-// `d3dcompiler_47.dll` at runtime and links only system import libraries.
-// It does not require DirectXMath, DX12 helpers, or a third-party wrapper,
+// `d3dcompiler_47.dll` at runtime and links only system import libraries
+// (`d3d12.lib`, `dxgi.lib`, `user32.lib`, `kernel32.lib`). It does not require
+// DirectXMath, DX12 helpers, `d3dcompiler_47.lib`, or a third-party wrapper,
 // just as `vulkan_abi.h` mirrors the Khronos ABI for the Vulkan route. Every
 // Direct3D/DXGI entry point and COM method below is resolved dynamically;
 // native-window creation uses the system user32/kernel32 ABI. These
