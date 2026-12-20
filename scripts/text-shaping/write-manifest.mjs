@@ -91,7 +91,9 @@ for (let index = 0; index < args.length; index++) {
     index++;
     break;
   case "--system-lib":
-    opts.systemLibraries.push(value);
+    if (value !== "") {
+      opts.systemLibraries.push(value);
+    }
     index++;
     break;
   case "--fallback-probe":

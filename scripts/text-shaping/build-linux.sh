@@ -51,8 +51,6 @@ finish_non_runtime() {
     if [[ -f "$shared" ]]; then
       common+=(--shared-library "$shared")
     fi
-  else
-    common+=(--archive "" --system-lib "")
   fi
   node scripts/text-shaping/write-manifest.mjs "${common[@]}" --out "$manifest"
   emit_report "$manifest" "$report" "$summary"
@@ -99,7 +97,7 @@ compile_ok=1
   echo "Linking shared library against system libharfbuzz and libm"
   "$cc" -shared -Wl,--no-undefined -o "$shared" "$shim_obj" "${libs[@]}" -lm
   echo "Compiling runtime proof driver"
-  "$cc" -std=c11 -O2 -Wall -Wextra -Werror -c scripts/text-shaping/linux_probe.c \
+  "$cc" -std=c11 -O2 -Wall -Wextra -Werror -c scripts/text-shaping/desktop_probe.c \
     -o "$driver_obj"
   echo "Linking runtime proof driver against the compiled bridge"
   "$cc" -o "$driver_bin" "$driver_obj" "$shim_obj" "${libs[@]}" -lm
@@ -122,10 +120,12 @@ if [[ "$compile_ok" -ne 1 ]]; then
 fi
 
 probe_json="$out/probe.json"
-"$driver_bin" --probe-only --out "$probe_json" >/dev/null \
-  || finish_non_runtime incomplete \
-       "incomplete: linked HarfBuzz availability probe did not report ready" \
-       passed true true
+if ! "$driver_bin" --probe-only --out "$probe_json" >/dev/null; then
+  finish_non_runtime incomplete \
+    "incomplete: linked HarfBuzz availability probe did not report ready" \
+    passed true true
+  exit 1
+fi
 
 probe_version="$(node -e '
 const fs = require("node:fs");
@@ -135,7 +135,13 @@ if (p.availability !== 1 || p.backend !== "harfbuzz" || !p.version) {
   process.exit(1);
 }
 process.stdout.write(p.version);
-' "$probe_json")"
+' "$probe_json" || true)"
+if [[ -z "$probe_version" ]]; then
+  finish_non_runtime incomplete \
+    "incomplete: linked HarfBuzz probe did not report a ready HarfBuzz version" \
+    passed true true
+  exit 1
+fi
 
 fallback_probe=""
 if [[ -x "$fallback_bin" ]]; then
@@ -148,14 +154,22 @@ if [[ -x "$fallback_bin" ]]; then
     fallback_probe="$(node -e '
 const fs = require("node:fs");
 const p = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
-if (p.availability !== 0 || p.reason.length === 0) process.exit(1);
+if (
+  p.availability !== 0 ||
+  p.backend !== "harfbuzz" ||
+  p.backendCode !== 2 ||
+  p.reason.length === 0
+) process.exit(1);
 process.stdout.write(JSON.stringify({
   backend: p.backend,
   availability: p.availability,
   version: p.version,
   reason: p.reason
 }));
-' "$fallback_json")"
+' "$fallback_json" || true)"
+    if [[ -z "$fallback_probe" ]]; then
+      fallback_probe='{"status":"skipped","reason":"SKIP: forced fallback probe reported a mismatched backend identity or missing reason"}'
+    fi
   else
     fallback_probe='{"status":"skipped","reason":"SKIP: forced fallback probe did not report unavailable"}'
   fi
