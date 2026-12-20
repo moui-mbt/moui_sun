@@ -128,18 +128,22 @@ released.
 - Production modules and their runtime closure remain Skia-free. Skia is
   confined to the optional, non-default performance benchmark and future
   owner-managed reference tooling.
-- `tests/text_v3` emits `artifacts/text-v3/report.json` and `summary.md` for 23
-  deterministic bidi and bounded COLR v1 cases; Linux CI runs it twice and
-  byte-compares both reports while preserving the existing text and golden
-  gates.
+- Fresh main CI run `50534867927` (Linux job `155929363786`, commit `f3d0b75`)
+  observed text conformance `30/30`, text-v2 `19/19`, and text-v3 `23/23`,
+  with two byte-identical report/summary runs for all three suites while
+  preserving the existing golden gate. `tests/text_v3` emits
+  `artifacts/text-v3/report.json` and `summary.md` for 23 deterministic bidi
+  and bounded COLR v1 cases.
 - CI and local Vulkan output distinguish `SKIP:` from success; a missing
   loader or device never becomes a pass.
-- Linux CI run `50496837523` observed headless Google Chrome `158.0.8127.88`
-  pass the real DOM Canvas2D wasm smoke: expected, wasm-reported, presented,
-  and `getImageData` readback checksums all equal `2412021406753178770` over
-  96x64 pixels, with two byte-identical runs and 6144 pixels. The evidence
-  boundary is `real-browser-canvas2d-dom-not-webgpu`; WebGPU, physical/real-
-  device browsers, and mobile wasm hosts remain unobserved.
+- Fresh main CI run `50534867927` (Linux job `155929363786`, commit `f3d0b75`)
+  observed wasm-gc core `813/813` and scene `2/2` tests, and headless Google
+  Chrome `158.0.8127.88` pass the real DOM Canvas2D wasm smoke: expected,
+  wasm-reported, presented, and `getImageData` readback checksums all equal
+  `2412021406753178770` over 96x64 pixels (6144 pixels / 24576 bytes), with
+  two byte-identical runs. The evidence boundary is
+  `real-browser-canvas2d-dom-not-webgpu`; WebGPU, physical/real-device
+  browsers, and mobile wasm hosts remain unobserved.
 - The wasm browser smoke uses a system/CI Chrome binary and Node built-ins only,
   writes `artifacts/wasm-browser-smoke/report.json` and `summary.md`, emits an
   explicit SKIP with a concrete reason when no browser binary exists, and is
@@ -155,14 +159,15 @@ released.
   repeat-identical across both backends and are recorded under
   `offscreen-vulkan-proof-not-physical-desktop-L3` and
   `offscreen-gles-not-physical-desktop-L3`.
-- Windows CI run `50530984081` observed the D3D12 WARP proof with the legacy
-  checksum `17774717492367158877` and repeat-identical checksums for all 11
-  accepted shared fill/clip/transform/opacity/proof-only texture scenes, matching
-  local Vulkan/GLES; the five stroke fixtures reported
-  `gate-rejected-cpu-fallback`. An earlier run `50485046515` observed the legacy
-  proof only. Local Linux host runs still report
+- Fresh main CI run `50534867927` (Windows job `155929363640`, commit
+  `f3d0b75`) observed D3D12 package tests `12/12` and the WARP proof with the
+  legacy checksum `17774717492367158877` and repeat-identical checksums for all
+  11 accepted shared fill/clip/transform/opacity/proof-only texture scenes,
+  matching GLES; the five stroke fixtures reported
+  `gate-rejected-cpu-fallback`. Windows Vulkan and Windows GLES runtime probes
+  reported `SKIP` because loaders were missing. Local Linux host runs still report
   `SKIP: D3D12 loader or shader compiler missing: D3D12 loader missing (portable shim)`
-  with boundary `offscreen-d3d12-not-run-on-host`, and both WARP runs use
+  with boundary `offscreen-d3d12-not-run-on-host`, and observed WARP runs use
   boundary `offscreen-warp-not-physical-desktop-L3` rather than claiming
   physical-desktop L3 or hardware-adapter runtime evidence.
 - Linux CI runs the GLES package/smoke-source tests and exactly one
@@ -175,12 +180,30 @@ released.
   per-ABI fields in `build.json`, and runs the host-simulated smoke labeled
   `offscreen-gles-android-host-sim`; no Android runtime or physical-device
   proof is claimed.
-- Android CI run 50505320853 compiled both CPU ABIs, observed the host JVM/JNI
-  checksum proof, and built/verified an x86_64 API-35 proof APK using SDK
-  build-tools 35.0.0. The managed-emulator runner then emitted an explicit
-  `SKIP` before boot because `/dev/kvm` exists but is not readable/writable by
-  the runner; no presentation, PixelCopy, `android.text`, or checksum proof was
-  observed, so Android remains `partial`.
+- Fresh main CI run `50534867927` (Android job `155929363730`, commit
+  `f3d0b75`) observed `1024/1024` host tests, GLES package `12/12`
+  host-simulated, GLES whitebox `7/7`, compiled both CPU ABIs, observed the
+  host JVM/JNI checksum proof, and built/verified a 233966-byte x86_64 API-35
+  proof APK using SDK build-tools 35.0.0 (SHA-256
+  `51d859d4675bcabb0ab3d5ee6d9a7fb2e7734bec957f4a0dcacb5c0c9c32ca5f`). The
+  managed-emulator runner then emitted an explicit `SKIP` before boot because
+  `/dev/kvm` exists but is not readable/writable by the runner; no
+  presentation, PixelCopy, `android.text` runtime result, or runtime checksum
+  proof was observed, so Android remains `partial`.
+- Fresh main CI run `50534867927` at commit `f3d0b75` observed accessibility
+  host-engine checks `183/183`, bridge seams `14/14`, and two byte-identical
+  host-proof runs at `60/60`. Fresh runtime probes observed Linux unavailable
+  (`code 2`, `atspi_init returned 2`) and macOS/Windows available (`code 1`);
+  no inspector, screen reader, or physical-desktop L3 behavior is claimed, so
+  accessibility remains `partial`.
+- The competitive matrix and maturity scorecard were refreshed against merged
+  main `f3d0b75` and CI run `50534867927`: Sun cells carry merged evidence
+  metadata and `evidenceCheckedAt`; competitor cells stay source-pinned facts
+  with unknown performance; summaries separate fact, unknown, and
+  not-comparable results without superiority claims. The scorecard records
+  desktop, mobile, web, GPU, text, accessibility, input/image, performance, and
+  release dimensions; release remains unreleased `0.11.0` with `0.12.0` as an
+  owner-approved recommendation only.
 - This repository does not publish modules, create release tags, or add
   release automation. Publishing remains an owner decision.
 

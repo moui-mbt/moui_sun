@@ -17,7 +17,10 @@
       "fontRoute": "moui_sun_renderer/metal/native/macos_coretext_text.m",
       "ci": ".github/workflows/ci.yml#ios",
       "observedEvidence": {
-        "run": "https://github.com/moui-mbt/moui_sun/actions/runs/50414116759",
+        "run": "https://github.com/moui-mbt/moui_sun/actions/runs/50534867927",
+        "jobId": "155929363469",
+        "commit": "f3d0b7506622a66a8ea6f0bdf5d1a69954c45c7f",
+        "observedAt": "2026-12-20",
         "artifact": "moui-sun-ios-proof",
         "xcode": "26.6",
         "sdk": "iphonesimulator 26.5",
@@ -29,7 +32,7 @@
         "coreTextStatus": 0,
         "readback": "96x64 top-down"
       },
-      "evidenceBoundary": "The macOS CI job compiled the UIKit/CALayer adapter and CoreText bridge for arm64-apple-ios15.0-simulator and observed the simulator proof pass on 2026-12-19. Expected, presented, and CALayer readback checksums all equal 2412021406753178770, and CoreText status is 0. This is route-level simulator evidence only: it is not physical-device L3 and does not map the 17 per-capability parity cells.",
+      "evidenceBoundary": "Fresh main CI run 50534867927 iOS job 155929363469 at commit f3d0b7506622a66a8ea6f0bdf5d1a69954c45c7f observed the macOS CI job compile the UIKit/CALayer adapter and CoreText bridge for arm64-apple-ios15.0-simulator and pass the simulator proof (6/6 host tests). Expected, presented, and CALayer readback checksums all equal 2412021406753178770, and CoreText status is 0. This is route-level simulator evidence only: it is not physical-device L3 and does not map the 17 per-capability parity cells.",
       "remaining": [
         "Map per-capability iOS parity evidence instead of inferring it from the shared smoke scene.",
         "Observe physical-device L3 behavior; the current evidence is simulator-only."
@@ -44,21 +47,27 @@
       "fontRoute": "moui_sun/host/android/native/android_host.c",
       "ci": ".github/workflows/ci.yml#android",
       "observedEvidence": {
-        "run": "https://github.com/moui-mbt/moui_sun/actions/runs/50505320853",
+        "run": "https://github.com/moui-mbt/moui_sun/actions/runs/50534867927",
+        "jobId": "155929363730",
+        "commit": "f3d0b7506622a66a8ea6f0bdf5d1a69954c45c7f",
+        "observedAt": "2026-12-20",
         "artifact": "moui-sun-android-proof",
         "ndk": "26.3.11579264",
         "api": 28,
         "jvm": "Temurin 17.0.21.1",
+        "hostTestCount": "1024/1024",
+        "glesPackageTests": "12/12 host-simulated",
+        "glesWhiteboxTests": "7/7",
         "artifacts": [
           {
             "abi": "arm64-v8a",
             "clangTriple": "aarch64-linux-android28",
-            "sha256": "13728b7ff9b343ed67426c51072f68ebdffd5c3708bc79531e16c7f00108f624"
+            "sha256": "d3761f31c22c85cbde05b282b9684f06accf0ed179671b3f988b3aa5d6b20c5a"
           },
           {
             "abi": "x86_64",
             "clangTriple": "x86_64-linux-android28",
-            "sha256": "16c27d20fb86d595d1082e26503f2c2c80f765713bc8456c1967b5499bee2c8e"
+            "sha256": "3ec261219ec9179375e2382e8afd293ec23a093506440d701e75ef7e3cd08512"
           }
         ],
         "expectedChecksum": "2412021406753178770",
@@ -73,17 +82,18 @@
         "apkStatus": "passed",
         "apkPlatform": "android-35",
         "apkBuildTools": "35.0.0",
-        "apkSizeBytes": 229870,
-        "apkSha256": "899f1c55b77e4a216e161c251b788006655b1c78546399d4c187ec907b38cf99",
+        "apkSizeBytes": 233966,
+        "apkSha256": "51d859d4675bcabb0ab3d5ee6d9a7fb2e7734bec957f4a0dcacb5c0c9c32ca5f",
         "emulatorApi": 35,
         "emulatorImage": "system-images;android-35;google_apis;x86_64",
         "emulatorAbi": "x86_64",
         "avdName": "moui-sun-proof-api35",
         "bootStatus": "not-booted",
         "deviceProof": "skipped",
-        "deviceProofReason": "SKIP: /dev/kvm exists but is not readable/writable by runner; KVM acceleration is unavailable to this host user"
+        "deviceProofReason": "SKIP: /dev/kvm exists but is not readable/writable by runner; KVM acceleration is unavailable to this host user",
+        "deviceProofBoundary": "emulator-route-level-not-physical-device-L3"
       },
-      "evidenceBoundary": "The Android CPU adapter, JNI/ANativeWindow bridge, android.text bridge, NDK build script, managed-emulator harness/APK build and runner, and host JVM/JNI offscreen proof are checked in. On 2026-12-19 Android CI run 50505320853 compiled arm64-v8a and x86_64 with NDK 26.3.11579264/API 28, passed the host JVM/JNI proof (expected, presented, and readback checksums 2412021406753178770; host textStatus 2), and built/verified an x86_64 API-35 proof APK with build-tools 35.0.0. The managed emulator proof emitted an explicit SKIP because /dev/kvm exists but is not readable/writable by the runner, so the AVD never booted. No ANativeWindow_lock/unlockAndPost, PixelCopy readback, or android.text runtime result was observed, and the 17 per-capability cells remain unmapped. Android therefore remains partial; this is at most installable-APK plus host-JVM route evidence, not emulator or physical-device runtime proof.",
+      "evidenceBoundary": "The Android CPU adapter, JNI/ANativeWindow bridge, android.text bridge, NDK build script, managed-emulator harness/APK build and runner, and host JVM/JNI offscreen proof are checked in. Fresh main CI run 50534867927 Android job 155929363730 at commit f3d0b7506622a66a8ea6f0bdf5d1a69954c45c7f observed 1024/1024 host tests, GLES package 12/12 host-simulated, whitebox 7/7, both arm64-v8a and x86_64 NDK compile/link with NDK 26.3.11579264/API 28, host JVM/JNI checksums 2412021406753178770 (offscreenStatus 0, surfaceShimStatus 2, textStatus 2), host-simulated GLES legacy checksum 13094778244054615789 with 16 features, and a verified 233966-byte x86_64 API-35 APK built with build-tools 35.0.0 (SHA-256 51d859d4675bcabb0ab3d5ee6d9a7fb2e7734bec957f4a0dcacb5c0c9c32ca5f). The managed emulator proof emitted an explicit SKIP before boot because /dev/kvm exists but is not readable/writable by the runner, under boundary emulator-route-level-not-physical-device-L3. No ANativeWindow_lock/unlockAndPost, PixelCopy readback, or android.text runtime result was observed, and the 17 per-capability cells remain unmapped. Android therefore remains partial; this is at most installable-APK plus host-JVM/compile-link route evidence, not emulator or physical-device runtime proof.",
       "remaining": [
         "Run the checked-in proof on a KVM-enabled managed emulator or physical Android device and verify ANativeWindow presentation, PixelCopy readback, and android.text metrics/measurement.",
         "Map per-capability parity evidence instead of inferring it from the shared smoke scene."
@@ -97,7 +107,20 @@
       "presentRoute": "moui_sun/host/harmonyos/native/harmonyos_host.cpp",
       "fontRoute": "moui_sun/host/harmonyos/arkui_text_bridge.mbt",
       "ci": ".github/workflows/ci.yml#harmonyos",
-      "evidenceBoundary": "A source-only OHOS/ArkUI NAPI adapter, typed ArkUI text bridge, portable C shim, host tests, and a documented NDK build route are checked in. This Linux host has no HarmonyOS SDK, device, or emulator, so no OHOS compile/link or runtime proof has been observed. HarmonyOS stays partial and every parity capability cell stays unknown until an OHOS build and device/emulator proof are observed.",
+      "observedEvidence": {
+        "run": "https://github.com/moui-mbt/moui_sun/actions/runs/50534867927",
+        "jobId": "155929363667",
+        "commit": "f3d0b7506622a66a8ea6f0bdf5d1a69954c45c7f",
+        "observedAt": "2026-12-20",
+        "artifact": "moui-sun-harmonyos-host-evidence",
+        "hostTests": "9/9 twice",
+        "portableShimChecks": "passed",
+        "buildStatus": "skipped",
+        "buildSkipReason": "OHOS_NDK_HOME is not set",
+        "runtimeObserved": false,
+        "evidenceBoundary": "host-side-deterministic-checks-only-no-ohos-runtime-observed"
+      },
+      "evidenceBoundary": "A source-only OHOS/ArkUI NAPI adapter, typed ArkUI text bridge, portable C shim, host tests, and a documented NDK build route are checked in. Fresh main CI run 50534867927 HarmonyOS job 155929363667 observed host tests 9/9 twice and portable shim/RGBA/text/shared smoke checks pass, but the OHOS build skipped because OHOS_NDK_HOME is not set ('SKIP: no OHOS build observed') and runtimeObserved remained false. No HarmonyOS SDK, device, or emulator runtime proof has been observed. HarmonyOS stays partial and every parity capability cell stays unknown until an OHOS build and device/emulator proof are observed.",
       "remaining": [
         "Compile and link the adapter against a real HarmonyOS NDK and a MoonBit OHOS archive.",
         "Run the NAPI proof on a device or emulator and record the presented checksum and ArkUI text status.",
@@ -143,10 +166,13 @@
       "node --test scripts/run-wasm-browser-smoke.test.mjs"
     ],
     "observedEvidence": {
-      "run": "https://github.com/moui-mbt/moui_sun/actions/runs/50496837523",
-      "jobId": "155811295223",
+      "run": "https://github.com/moui-mbt/moui_sun/actions/runs/50534867927",
+      "jobId": "155929363786",
+      "commit": "f3d0b7506622a66a8ea6f0bdf5d1a69954c45c7f",
       "artifact": "moui-sun-wasm-browser-evidence",
-      "observedAt": "2026-12-19",
+      "observedAt": "2026-12-20",
+      "wasmCoreTests": "813/813",
+      "wasmSceneTests": "2/2",
       "browser": "google-chrome",
       "browserPath": "/usr/bin/google-chrome",
       "binaryVersion": "Google Chrome 158.0.8127.88",
@@ -178,6 +204,6 @@
       "real-device browser presentation (physical desktop/device L3)",
       "mobile wasm hosts"
     ],
-    "evidenceBoundary": "Linux CI run 50496837523 observed headless Google Chrome 158.0.8127.88 presenting the shared wasm smoke through WebHostSurface -> WebCpuRenderer -> real DOM Canvas2D putImageData/getImageData. Expected, wasm-reported, presented, and DOM readback checksums all equal 2412021406753178770 over 96x64 (6144 pixels), with byte-identical two-run repeats. This proves only real-browser-canvas2d-dom-not-webgpu behavior evidence: WebGPU is not implemented, physical/real-device browser presentation is not observed, and mobile wasm hosts remain unknown."
+    "evidenceBoundary": "Fresh main CI run 50534867927 Linux job 155929363786 at commit f3d0b7506622a66a8ea6f0bdf5d1a69954c45c7f observed wasm-gc core 813/813 and scene 2/2 tests pass, plus headless Google Chrome 158.0.8127.88 presenting the shared wasm smoke through WebHostSurface -> WebCpuRenderer -> real DOM Canvas2D putImageData/getImageData. Expected, wasm-reported, presented, and DOM readback checksums all equal 2412021406753178770 over 96x64 (6144 pixels / 24576 bytes), with byte-identical two-run repeats. This proves only real-browser-canvas2d-dom-not-webgpu behavior evidence: WebGPU is not implemented, physical/real-device browser presentation is not observed, and mobile wasm hosts remain unknown."
   }
 }

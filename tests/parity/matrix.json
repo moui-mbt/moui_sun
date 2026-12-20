@@ -31,7 +31,7 @@
       "target": "native",
       "routeStatus": "supported",
       "route": "IosHostSurface presents the shared CPU scene through CALayer.contents; CoreText supplies the platform text bridge. scripts/ios/build.sh and the macOS CI job compile the adapter and run the simulator proof.",
-      "gap": "CI run 50414116759 observed the iOS simulator build and proof pass, including matching 2412021406753178770 checksums and CoreText status 0. The route is therefore supported at the build/present level, but the shared smoke scene does not map the 17 capability cells, which remain unknown; physical-device L3 is not claimed.",
+      "gap": "Fresh main CI run 50534867927 job 155929363469 at commit f3d0b7506622a66a8ea6f0bdf5d1a69954c45c7f observed the iOS simulator build and proof pass (6/6 host tests), including matching 2412021406753178770 checksums and CoreText status 0. The route is therefore supported at the build/present level, but the shared smoke scene does not map the 17 capability cells, which remain unknown; physical-device L3 is not claimed.",
       "evidence": ["ci-ios", "ios-route-doc"]
     },
     {
@@ -39,7 +39,7 @@
       "label": "Windows",
       "target": "native",
       "routeStatus": "supported",
-      "route": "sun_cpu through the MoUI host CPU-present target; internal sun_d3d12 is selected first when its bind-time probe succeeds, then sun_vulkan, then sun_gles, in order D3D12 > Vulkan > GLES > CPU. The D3D12 offscreen proof records adapter \"warp\" with boundary offscreen-warp-not-physical-desktop-L3 or a hardware adapter with offscreen-d3d12-proof-not-physical-desktop-L3, and an explicit SKIP with stage diagnostics when unavailable. The shared 16-feature proof contract gate-accepts the five fills, rectangular clip/transform/opacity, and proof-only texture/composite fixtures while rejecting the five strokes, multi-stop/conic StopsGradient brushes, and unsupported commands to CPU fallback. Windows CI run 50530984081 observed the five fills, rectangular clip/transform/opacity, and proof-only texture/composite fixtures on Microsoft Basic Render Driver with repeat-identical checksums matching local Vulkan/GLES; five stroke fixtures reported gate-rejected-cpu-fallback. Windows CI run 50485046515 observed the legacy WARP proof at FNV-1a64 checksum 17774717492367158877. Windows Vulkan and GLES runtime evidence remains unobserved",
+      "route": "sun_cpu through the MoUI host CPU-present target; internal sun_d3d12 is selected first when its bind-time probe succeeds, then sun_vulkan, then sun_gles, in order D3D12 > Vulkan > GLES > CPU. The D3D12 offscreen proof records adapter \"warp\" with boundary offscreen-warp-not-physical-desktop-L3 or a hardware adapter with offscreen-d3d12-proof-not-physical-desktop-L3, and an explicit SKIP with stage diagnostics when unavailable. The shared 16-feature proof contract gate-accepts the five fills, rectangular clip/transform/opacity, and proof-only texture/composite fixtures while rejecting the five strokes, multi-stop/conic StopsGradient brushes, and unsupported commands to CPU fallback. Fresh main CI run 50534867927 Windows job 155929363640 at commit f3d0b7506622a66a8ea6f0bdf5d1a69954c45c7f observed D3D12 package 12/12 and the five fills, rectangular clip/transform/opacity, and proof-only texture/composite fixtures on Microsoft Basic Render Driver with repeat-identical checksums matching GLES; five stroke fixtures reported gate-rejected-cpu-fallback. Windows Vulkan package 6/6 and GLES package 7/7 compile/test passed, but their runtime smoke probes skipped because loaders are missing; Windows Vulkan and GLES runtime device evidence remains unobserved",
       "evidence": ["ci-windows", "backend-boundary", "gpu-proof-contract", "d3d12-proof"]
     },
     {
@@ -47,8 +47,8 @@
       "label": "Android",
       "target": "native",
       "routeStatus": "partial",
-      "route": "AndroidHostSurface presents the shared CPU scene through a JNI ANativeWindow bridge; AndroidFontSource uses the android.text platform bridge. scripts/android/build.sh and the Android CI job compile arm64-v8a and x86_64 CPU proof artifacts and compile/link the internal GLES native object against system libEGL/libGLESv2, and the host JVM/JNI proof exercises the offscreen path. scripts/android/build-proof-apk.sh builds an installable x86_64 proof APK, and scripts/android/run-emulator-proof.sh runs the checked-in SurfaceView/JNI harness and checks ANativeWindow presentation, PixelCopy readback, checksums, and android.text metrics when an emulator boots. The GLES smoke runs host-simulated with boundary offscreen-gles-android-host-sim. CI run 50505320853 observed both CPU ABI artifacts, the checksum proof, and APK build/verify on 2026-12-19, then emitted an explicit KVM-permission SKIP before emulator boot; no Android runtime GPU presentation or physical-device proof is claimed.",
-      "gap": "Android CI run 50505320853 built and verified the x86_64 API-35 proof APK, but the managed-emulator proof skipped before boot because /dev/kvm exists but is not readable/writable by the runner. No ANativeWindow_lock/unlockAndPost, PixelCopy readback, baseline/presented/readback checksum match, or android.text metrics have been observed, and the 17 capability cells have not been mapped to Android-specific evidence. NDK GLES compile/link, APK build, and host-simulated GLES smoke are route evidence only, not Android runtime capability evidence; the shared smoke scene is not a blanket capability claim.",
+      "route": "AndroidHostSurface presents the shared CPU scene through a JNI ANativeWindow bridge; AndroidFontSource uses the android.text platform bridge. scripts/android/build.sh and the Android CI job compile arm64-v8a and x86_64 CPU proof artifacts and compile/link the internal GLES native object against system libEGL/libGLESv2, and the host JVM/JNI proof exercises the offscreen path. scripts/android/build-proof-apk.sh builds an installable x86_64 proof APK, and scripts/android/run-emulator-proof.sh runs the checked-in SurfaceView/JNI harness and checks ANativeWindow presentation, PixelCopy readback, checksums, and android.text metrics when an emulator boots. The GLES smoke runs host-simulated with boundary offscreen-gles-android-host-sim. Fresh main CI run 50534867927 Android job 155929363730 at commit f3d0b7506622a66a8ea6f0bdf5d1a69954c45c7f observed 1024/1024 host tests, GLES package 12/12 host-simulated, whitebox 7/7, both CPU ABI artifacts, host JVM/JNI checksum 2412021406753178770, host-simulated GLES legacy checksum 13094778244054615789, and APK build/verify (233966 bytes, SHA-256 51d859d4675bcabb0ab3d5ee6d9a7fb2e7734bec957f4a0dcacb5c0c9c32ca5f), then emitted an explicit KVM-permission SKIP before emulator boot; no Android runtime GPU presentation or physical-device proof is claimed.",
+      "gap": "Fresh Android CI run 50534867927 job 155929363730 built and verified the 233966-byte x86_64 API-35 proof APK, but the managed-emulator proof skipped before boot because /dev/kvm exists but is not readable/writable by the runner, under boundary emulator-route-level-not-physical-device-L3. No ANativeWindow_lock/unlockAndPost, PixelCopy readback, baseline/presented/readback checksum match, or android.text metrics have been observed, and the 17 capability cells have not been mapped to Android-specific evidence. NDK GLES compile/link, APK build, and host-simulated GLES smoke are route evidence only, not Android runtime capability evidence; the shared smoke scene is not a blanket capability claim.",
       "evidence": ["ci-android", "android-route-doc", "android-jvm-proof", "android-device-harness", "gles-ndk-compile"]
     },
     {
@@ -57,7 +57,7 @@
       "target": "native",
       "routeStatus": "partial",
       "route": "HarmonyOsHostSurface implements HostSurface over an ArkUI XComponent surface id; the source-only OHOS/NAPI adapter presents RGBA_8888 frames through OHNativeWindow/OH_NativeBuffer and ArkGraphics2D supplies the typed text bridge. scripts/harmonyos/build.sh compiles the adapter only when an OHOS NDK is supplied.",
-      "gap": "The HarmonyOS route is source-only: host tests verify the portable shim, RGBA conversion, payload decoding, and shared smoke-scene checksum, but no OHOS build/link or device/emulator proof has been observed. The shared scene does not map the 17 capabilities, so every HarmonyOS cell remains unknown.",
+      "gap": "Fresh main CI run 50534867927 HarmonyOS job 155929363667 observed host tests 9/9 twice and portable shim/RGBA/text/shared smoke checks pass, but the OHOS build skipped because OHOS_NDK_HOME is not set and runtimeObserved remained false under host-side-deterministic-checks-only-no-ohos-runtime-observed. No OHOS build/link or device/emulator proof has been observed, the shared scene does not map the 17 capabilities, and every HarmonyOS cell remains unknown.",
       "evidence": ["harmonyos-route-doc"]
     },
     {
@@ -65,7 +65,7 @@
       "label": "Linux",
       "target": "native",
       "routeStatus": "supported",
-      "route": "sun_cpu through the MoUI host CPU-present target; internal sun_vulkan and sun_gles render offscreen visual subsets when their bind-time probes succeed, in order Vulkan > GLES > CPU, with one-shot CPU fallback for the rest. The shared backend-neutral proof contract covers 15 visual command fixtures (fills, solid/two-stop brush payloads, strokes, rectangular clips, affine transforms, nested opacity/transform) plus a proof-only RGBA8 texture/composite path; multi-stop/conic StopsGradient brushes are gate-rejected. Linux llvmpipe records repeat-identical checksums for all 16 fixtures under offscreen-vulkan-proof-not-physical-desktop-L3 and offscreen-gles-not-physical-desktop-L3, neither physical-desktop L3.",
+      "route": "sun_cpu through the MoUI host CPU-present target; internal sun_vulkan and sun_gles render offscreen visual subsets when their bind-time probes succeed, in order Vulkan > GLES > CPU, with one-shot CPU fallback for the rest. The shared backend-neutral proof contract covers 15 visual command fixtures (fills, solid/two-stop brush payloads, strokes, rectangular clips, affine transforms, nested opacity/transform) plus a proof-only RGBA8 texture/composite path; multi-stop/conic StopsGradient brushes are gate-rejected. Historical local Linux llvmpipe records repeat-identical checksums for all 16 fixtures under offscreen-vulkan-proof-not-physical-desktop-L3 and offscreen-gles-not-physical-desktop-L3, neither physical-desktop L3. Fresh main CI run 50534867927 Linux job 155929363786 at commit f3d0b7506622a66a8ea6f0bdf5d1a69954c45c7f observed the GLES smoke pass on Mesa 25.2.8-0ubuntu0.24.04.5 (legacy checksum 13094778244054615789, 16 features repeat-identical) while the Vulkan smoke skipped because no usable physical device was present.",
       "evidence": ["ci-linux", "backend-boundary", "gpu-proof-contract", "vulkan-proof", "gles-proof"]
     }
   ],
@@ -410,7 +410,7 @@
       "kind": "test",
       "ref": "scripts/android/run-emulator-proof.sh",
       "name": "managed Android emulator proof harness, APK build, PixelCopy readback, and android.text metrics",
-      "note": "CI run 50505320853 built and verified the x86_64 API-35 proof APK, but skipped before emulator boot because /dev/kvm was not readable/writable by the runner. It is route-level preparation only until a booted run passes all checks; it never promotes capability cells or claims physical-device L3."
+      "note": "Fresh CI run 50534867927 Android job 155929363730 built and verified the 233966-byte x86_64 API-35 proof APK (SHA-256 51d859d4675bcabb0ab3d5ee6d9a7fb2e7734bec957f4a0dcacb5c0c9c32ca5f), but skipped before emulator boot because /dev/kvm was not readable/writable by the runner under emulator-route-level-not-physical-device-L3. It is route-level preparation only until a booted run passes all checks; it never promotes capability cells or claims physical-device L3."
     },
     "vulkan-proof": {
       "kind": "test",
@@ -433,7 +433,7 @@
     "d3d12-proof": {
       "kind": "test",
       "ref": "tests/d3d12_smoke/main.mbt",
-      "name": "deterministic offscreen D3D12 legacy visual proof; the shared 16-feature entry reports five gate-rejected stroke fixtures and gate-accepts 11 fill/clip/transform/opacity/texture fixtures with repeat pixel/checksum equality, observed on Windows CI run 50530984081",
+      "name": "deterministic offscreen D3D12 legacy visual proof; the shared 16-feature entry reports five gate-rejected stroke fixtures and gate-accepts 11 fill/clip/transform/opacity/texture fixtures with repeat pixel/checksum equality, observed on Windows CI run 50534867927",
       "note": "Runs on Windows when the system d3d12/dxgi/d3dcompiler loader and adapter exist; otherwise prints an explicit SKIP plus its observed stage diagnostic. Observed WARP evidence records adapter \"warp\" and boundary offscreen-warp-not-physical-desktop-L3; observed hardware-adapter evidence uses offscreen-d3d12-proof-not-physical-desktop-L3; skipped runs use offscreen-d3d12-not-run-on-host. It is not physical-desktop L3, swapchain/native-window presentation, public DrawImage support, or per-capability parity evidence."
     },
     "gles-ndk-compile": {
@@ -536,15 +536,24 @@
     "checksum": "2412021406753178770",
     "artifact": "artifacts/wasm-smoke/checksum.json",
     "image": "artifacts/wasm-smoke/frame.png",
+    "ciObservation": {
+      "run": "https://github.com/moui-mbt/moui_sun/actions/runs/50534867927",
+      "jobId": 155929363786,
+      "headSha": "f3d0b7506622a66a8ea6f0bdf5d1a69954c45c7f",
+      "observedAt": "2026-12-19T20:22:49Z",
+      "wasmCoreTests": "813/813",
+      "wasmSceneTests": "2/2"
+    },
     "browserSmoke": {
       "ci": {
-        "run": "https://github.com/moui-mbt/moui_sun/actions/runs/50496837523",
-        "jobId": "155811295223",
+        "run": "https://github.com/moui-mbt/moui_sun/actions/runs/50534867927",
+        "jobId": "155929363786",
+        "headSha": "f3d0b7506622a66a8ea6f0bdf5d1a69954c45c7f",
         "artifact": "moui-sun-wasm-browser-evidence"
       },
       "report": "artifacts/wasm-browser-smoke/report.json",
       "summary": "artifacts/wasm-browser-smoke/summary.md",
-      "observedAt": "2026-12-19",
+      "observedAt": "2026-12-20",
       "browser": "google-chrome",
       "browserPath": "/usr/bin/google-chrome",
       "binaryVersion": "Google Chrome 158.0.8127.88",
@@ -579,7 +588,7 @@
       "physical/real-device browser presentation",
       "mobile wasm hosts"
     ],
-    "boundary": "The route remains partial and behavior-only. Node fake-canvas smoke plus Linux CI headless Chrome real DOM Canvas2D evidence proves only real-browser-canvas2d-dom-not-webgpu; WebGPU is not implemented, physical/real-device browser L3 is not observed, mobile wasm hosts remain unknown, and mobile capability cells are not promoted."
+    "boundary": "The route remains partial and behavior-only. Fresh Linux CI run 50534867927 observed wasm-gc core 813/813 and scene 2/2 tests, Node fake-canvas smoke, and headless Chrome real DOM Canvas2D evidence proving only real-browser-canvas2d-dom-not-webgpu; WebGPU is not implemented, physical/real-device browser L3 is not observed, mobile wasm hosts remain unknown, and mobile capability cells are not promoted."
   },
   "vulkanEvidence": {
     "status": "partial",
@@ -636,6 +645,7 @@
     ],
     "localLlvmPipeRun": {
       "observedAt": "2026-12-20",
+      "scope": "historical-local-run-not-fresh-ci",
       "device": "llvmpipe (LLVM 20.1.2, 256 bits)",
       "driverVersion": "104865800",
       "apiVersion": "1.4.318",
@@ -664,6 +674,15 @@
         "nested_opacity_transform": {"nonClearPixelCount": 384, "fnv1a64": "11231559444091368085", "repeatIdentical": true},
         "texture_composite": {"nonClearPixelCount": 576, "fnv1a64": "3401767597111936805", "repeatIdentical": true}
       }
+    },
+    "ciObservation": {
+      "run": "https://github.com/moui-mbt/moui_sun/actions/runs/50534867927",
+      "jobId": 155929363786,
+      "headSha": "f3d0b7506622a66a8ea6f0bdf5d1a69954c45c7f",
+      "observedAt": "2026-12-19T20:22:49Z",
+      "status": "skipped",
+      "reason": "no Vulkan physical device: Vulkan instance creation failed (VkResult -9); no usable physical device",
+      "evidenceBoundary": "offscreen-vulkan-proof-not-physical-desktop-L3"
     },
     "checksumPolicy": "The smoke asserts two renders are pixel-identical and reports their FNV-1a64 checksum; no device-specific checksum is treated as a cross-driver golden.",
     "fallback": "A missing loader/device probes to CPU. A bound Vulkan session uses its pre-bound CPU companion once for gate-rejected commands or a failed present, then stays on CPU.",
@@ -732,6 +751,7 @@
     ],
     "localLlvmPipeRun": {
       "observedAt": "2026-12-20",
+      "scope": "historical-local-run-not-fresh-ci",
       "vendor": "Mesa",
       "renderer": "llvmpipe (LLVM 20.1.2, 256 bits)",
       "version": "OpenGL ES 3.2 Mesa 25.2.8-0ubuntu0.24.04.4",
@@ -761,6 +781,25 @@
         "texture_composite": {"nonClearPixelCount": 576, "fnv1a64": "3401767597111936805", "repeatIdentical": true}
       }
     },
+    "ciObservation": {
+      "run": "https://github.com/moui-mbt/moui_sun/actions/runs/50534867927",
+      "jobId": 155929363786,
+      "headSha": "f3d0b7506622a66a8ea6f0bdf5d1a69954c45c7f",
+      "observedAt": "2026-12-19T20:22:49Z",
+      "status": "passed",
+      "vendor": "Mesa",
+      "renderer": "llvmpipe (LLVM 20.1.2, 256 bits)",
+      "version": "OpenGL ES 3.2 Mesa 25.2.8-0ubuntu0.24.04.5",
+      "api": "GLES2",
+      "legacyProof": {
+        "nonClearPixelCount": 860,
+        "fnv1a64": "13094778244054615789",
+        "repeatIdentical": true
+      },
+      "featureCount": 16,
+      "allFeaturesRepeatIdentical": true,
+      "evidenceBoundary": "offscreen-gles-not-physical-desktop-L3"
+    },
     "evidenceBoundaries": [
       "offscreen-gles-not-physical-desktop-L3",
       "offscreen-gles-android-host-sim"
@@ -784,7 +823,7 @@
     "verified": ["gpu-proof-contract", "d3d12-proof"],
     "documentation": "backend-boundary",
     "proofContract": "moui_sun_renderer/gpu_proof_contract",
-    "proofScene": "legacy 32x32 RGBA8 clear + red rect + blue rounded rect + red-to-blue linear gradient + green-to-black radial gradient; the shared 16-feature pass gate-rejects the five stroke fixtures to CPU fallback and gate-accepts the five fill, two rectangular-clip, affine transform, two nested-opacity/transform, and proof-only texture/composite fixtures, all observed in Windows CI run 50530984081",
+    "proofScene": "legacy 32x32 RGBA8 clear + red rect + blue rounded rect + red-to-blue linear gradient + green-to-black radial gradient; the shared 16-feature pass gate-rejects the five stroke fixtures to CPU fallback and gate-accepts the five fill, two rectangular-clip, affine transform, two nested-opacity/transform, and proof-only texture/composite fixtures, all observed in fresh Windows CI run 50534867927",
     "provenCommands": [
       "Clear",
       "FillRect",
@@ -854,7 +893,7 @@
       "PushFilter/PopFilter",
       "platform views and overlays"
     ],
-    "textureComposite": "Backend-native RGBA8 upload and alpha composite plus a rectangular-clipped proof case are implemented behind the internal proof API and share the backend-neutral fixture. Windows CI run 50530984081 observed `texture_composite` at 576 non-clear pixels with repeat-identical FNV-1a64 checksum 3401767597111936805, matching local Vulkan/GLES. Public DrawImage is still gate-rejected and takes the one-shot CPU fallback.",
+    "textureComposite": "Backend-native RGBA8 upload and alpha composite plus a rectangular-clipped proof case are implemented behind the internal proof API and share the backend-neutral fixture. Fresh Windows CI run 50534867927 observed `texture_composite` at 576 non-clear pixels with repeat-identical FNV-1a64 checksum 3401767597111936805, matching GLES. Public DrawImage is still gate-rejected and takes the one-shot CPU fallback.",
     "localHostStageDiagnostic": "On this Linux host D3D12 compiles the portable shim and reports SKIP: D3D12 loader or shader compiler missing: D3D12 loader missing (portable shim), with boundary offscreen-d3d12-not-run-on-host.",
     "evidenceBoundaries": [
       "offscreen-warp-not-physical-desktop-L3",
@@ -866,13 +905,13 @@
     "fallback": "A missing loader/compiler/adapter probes to CPU with a distinct D3D12 loader-missing or probe-failed reason. A bound D3D12 session pairs a pre-bound CPU companion; unsupported commands, failed submission, or injected context loss activate CPU once with a full repaint and never retry D3D12 per frame.",
     "observedWindowsRun": {
       "status": "passed",
-      "observedAt": "2026-12-19T19:42:35Z",
-      "headSha": "f56aac6a4ab43d630281db90a7aa94b7d32c7f6e",
+      "observedAt": "2026-12-19T20:22:49Z",
+      "headSha": "f3d0b7506622a66a8ea6f0bdf5d1a69954c45c7f",
       "workflow": "MoUI-Sun CI",
-      "runId": 50530984081,
-      "jobId": 155917213311,
-      "runUrl": "https://github.com/moui-mbt/moui_sun/actions/runs/50530984081",
-      "jobUrl": "https://github.com/moui-mbt/moui_sun/actions/runs/50530984081/job/155917213311",
+      "runId": 50534867927,
+      "jobId": 155929363640,
+      "runUrl": "https://github.com/moui-mbt/moui_sun/actions/runs/50534867927",
+      "jobUrl": "https://github.com/moui-mbt/moui_sun/actions/runs/50534867927/job/155929363640",
       "adapter": "warp",
       "device": "Microsoft Basic Render Driver",
       "vendor": "0x1414",

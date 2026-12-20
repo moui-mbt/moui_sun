@@ -29,8 +29,9 @@ solid or two-stop linear/radial payloads. Its shared proof pass consumes 15
 visual command fixtures plus the internal proof-only RGBA8 texture/composite
 case: the five stroke fixtures report CPU fallback, while the five fills,
 rectangular clip/transform/opacity, and texture fixtures are gate-accepted
-and Windows CI run `50530984081` observed their repeat-identical checksums,
-matching local Vulkan/GLES. Strokes, StopsGradient multi-stop/conic brushes,
+and fresh main CI run `50534867927` (Windows job `155929363640`, commit
+`f3d0b75`) observed `12/12` D3D12 package tests and their repeat-identical
+checksums, matching GLES. Strokes, StopsGradient multi-stop/conic brushes,
 text, public images, paths, shadows, layers, retained layers, filters, shader
 effects, rounded/path clips, platform views, overlays, and unsupported
 commands route to the CPU companion once. The capability catalog marks only
@@ -74,13 +75,14 @@ loader/compiler/adapter exists. WARP offscreen proof is legitimate runtime
 evidence but is not physical-desktop L3 or swapchain/native-window
 presentation; malformed output or checksum mismatch fails.
 
-Observed Windows CI evidence: MoUI-Sun CI run `50530984081` (job
-`155917213311` at commit `f56aac6`) passed with `adapter: "warp"`, device
+Observed Windows CI evidence: fresh main CI run `50534867927` (Windows job
+`155929363640` at commit `f3d0b75`) passed `12/12` D3D12 package tests and the
+WARP proof with `adapter: "warp"`, device
 `Microsoft Basic Render Driver` (vendor `0x1414`, device `0x008c`), feature
 level `11.0`. The legacy proof had 436 non-clear pixels and repeat renders at
 FNV-1a64 checksum `17774717492367158877`; all 11 accepted shared fill/clip/
 transform/opacity/proof-only texture scenes were repeat-identical and matched
-local Vulkan/GLES checksums, while five stroke fixtures reported
+GLES checksums, while five stroke fixtures reported
 `gate-rejected-cpu-fallback`. An earlier run `50485046515` observed the legacy
 proof only. The evidence boundary is
 `offscreen-warp-not-physical-desktop-L3`: this is offscreen WARP runtime

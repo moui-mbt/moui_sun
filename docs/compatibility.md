@@ -147,11 +147,15 @@ Android, or mobile parity cells from GLES evidence.
 The Linux smoke renders twice, requires byte-identical pixels and equal
 FNV-1a64 checksums when GLES is available, records the device driver,
 renderer, and version strings, and reports per-feature status and checksums.
-On this Linux host, Mesa `llvmpipe (LLVM 20.1.2, 256 bits)` with version
-`OpenGL ES 3.2 Mesa 25.2.8-0ubuntu0.24.04.4` and API `GLES2` reported 860
-non-clear legacy pixels at FNV-1a64 `13094778244054615789`; the repeat-identical
-shared checksums match the local Vulkan values and are recorded in
-`matrix.json` `glesEvidence.localLlvmPipeRun`. `scripts/run-gles-smoke.mjs`
+Fresh main CI run `50534867927` (Linux job `155929363786`, commit `f3d0b75`)
+observed GLES package tests `7/7` and a smoke pass on Mesa `llvmpipe (LLVM
+20.1.2, 256 bits)` with version `OpenGL ES 3.2 Mesa 25.2.8-0ubuntu0.24.04.5`,
+API `GLES2`, 860 non-clear legacy pixels at FNV-1a64
+`13094778244054615789`, and all 16 features repeat-identical. A historical local
+run on Mesa `25.2.8-0ubuntu0.24.04.4` observed the same legacy and shared
+checksums; it is recorded in `matrix.json` `glesEvidence.localLlvmPipeRun` with
+boundary `historical-local-run-not-fresh-ci`, while the fresh CI observation is
+`glesEvidence.ciObservation`. `scripts/run-gles-smoke.mjs`
 writes `artifacts/gles-smoke/report.json` with evidence boundary
 `offscreen-gles-not-physical-desktop-L3`; the Android host-simulated run uses
 `offscreen-gles-android-host-sim`. Mesa llvmpipe offscreen rendering is
@@ -210,9 +214,10 @@ The deterministic proof reuses the shared 76-byte visual wire geometry and
 verifies clear, axis-aligned rect, rounded rect, two-stop linear gradient, and
 two-stop radial gradient pixels on a 32x32 scene. It also consumes the shared
 backend-neutral feature/texture fixtures: the five fills, rectangular clip/
-transform/opacity, and proof-only texture scenes passed on Windows CI run
-`50530984081` with repeat-identical checksums matching local Vulkan/GLES, while
-the five strokes report `gate-rejected-cpu-fallback`. Pre-device tests prove
+transform/opacity, and proof-only texture scenes passed on fresh Windows CI run
+`50534867927` (job `155929363640`, commit `f3d0b75`) with repeat-identical
+checksums matching GLES, while the five strokes report
+`gate-rejected-cpu-fallback`. Pre-device tests prove
 the gate and invalid-size rejection. The Windows smoke renders twice and
 requires byte-identical pixels and equal FNV-1a64 checksums when D3D12 is
 available. `scripts/run-d3d12-smoke.mjs` writes
@@ -227,15 +232,17 @@ reports a pass; malformed output or a checksum mismatch fails. On this Linux
 host the portable shim reports
 `SKIP: D3D12 loader or shader compiler missing: D3D12 loader missing (portable shim)`.
 
-Observed Windows CI evidence: MoUI-Sun CI run `50530984081` (Windows job
-`155917213311`, commit `f56aac6`) passed the D3D12 proof with
+Observed Windows CI evidence: fresh main CI run `50534867927` (Windows job
+`155929363640`, commit `f3d0b75`) passed `12/12` D3D12 package tests and the
+D3D12 proof with
 `adapter: "warp"`, device `Microsoft Basic Render Driver` (vendor `0x1414`,
 device `0x008c`), feature level `11.0`. The legacy proof had 436 non-clear
 pixels and repeat renders at FNV-1a64 checksum `17774717492367158877`; all 11
 accepted shared fill/clip/transform/opacity/proof-only texture scenes were
-repeat-identical and matched local Vulkan/GLES checksums, while five stroke
+repeat-identical and matched GLES checksums, while five stroke
 fixtures reported `gate-rejected-cpu-fallback`. An earlier run `50485046515`
-observed the legacy proof only. All results use boundary
+observed the legacy proof only. Windows Vulkan and Windows GLES runtime probes
+reported `SKIP` because loaders were missing. All results use boundary
 `offscreen-warp-not-physical-desktop-L3`: this is legitimate offscreen WARP
 runtime evidence, not physical-desktop L3, hardware-adapter runtime evidence,
 or native-window presentation; hosts without a loader/compiler/adapter remain
@@ -280,11 +287,13 @@ top-down/bottom-up orientation handled explicitly. Its CoreText bridge reuses
 the accepted native CoreText implementation behind `TARGET_OS_IPHONE`
 conditionals; iOS does not introduce a separate MoonBit text stack. The route
 is compiled by `scripts/ios/build.sh` against the iPhone simulator SDK and is
-documented in [ios-route.md](ios-route.md). The macOS CI job observed a passing
-simulator proof on 2026-12-19, so the host matrix records iOS as `supported` at
-the build/present-route level. Individual renderer capabilities remain
-`unknown` on iOS, and the route does not claim an iOS Metal backend or
-physical-device L3.
+documented in [ios-route.md](ios-route.md). Fresh main CI run `50534867927` (iOS
+job `155929363469`, commit `f3d0b75`) observed `6/6` host tests and a passing
+simulator proof with Xcode `26.6`, SDK `iphonesimulator 26.5`, runtime
+`iOS 26.4.1 (iPhone)`, checksum `2412021406753178770`, and CoreText status `0`,
+so the host matrix records iOS as `supported` at the build/present-route level.
+Individual renderer capabilities remain `unknown` on iOS, and the route does
+not claim an iOS Metal backend or physical-device L3.
 
 ### HarmonyOS presentation boundary
 
@@ -297,13 +306,15 @@ families, decodes face metrics and UTF-32 measurements, registers bundled font
 bytes, and resolves a system family name; HarmonyOS does not introduce a
 separate MoonBit text stack.
 
-The route is documented in [harmonyos-route.md](harmonyos-route.md). This Linux
-host has no HarmonyOS SDK, device, or emulator, so the host matrix records
-HarmonyOS as `partial`: only the portable shim, RGBA converter, payload
-decoders, host tests, and shared smoke-scene checksum are observed. The OHOS
-compile/link, `OHNativeWindow` presentation, ArkUI text runtime behavior, and
-all 17 HarmonyOS capability cells remain unknown. HarmonyOS is not supported
-and does not claim an OHOS GPU backend.
+The route is documented in [harmonyos-route.md](harmonyos-route.md). Fresh main
+CI run `50534867927` (HarmonyOS job `155929363667`, commit `f3d0b75`) observed
+`9/9` host tests twice and portable shim, RGBA, text, and shared smoke checks
+pass, while the OHOS build skipped because `OHOS_NDK_HOME` was not set and
+`runtimeObserved` remained false. The host matrix records HarmonyOS as
+`partial`: only host-side deterministic checks are observed. OHOS compile/link,
+`OHNativeWindow` presentation, ArkUI text runtime behavior, physical-device
+L3, and all 17 HarmonyOS capability cells remain unknown. HarmonyOS is not
+supported and does not claim an OHOS GPU backend.
 
 ### Android presentation boundary
 
@@ -317,16 +328,18 @@ the platform `android.text.TextPaint`/`android.graphics.Paint` stack and does
 not introduce a second MoonBit text stack.
 
 `scripts/android/build.sh` and the Android CI job compile the adapter for
-`arm64-v8a` and `x86_64`; CI run 50505320853 observed both artifacts and the
-host JVM/JNI checksum proof on 2026-12-19 (NDK 26.3.11579264, API 28). The same
-job built and verified an x86_64 API-35 proof APK with build-tools 35.0.0 and
-ran the checked-in managed-emulator proof. The proof emitted an explicit `SKIP`
-because `/dev/kvm` was not readable/writable by the runner, so no
+`arm64-v8a` and `x86_64`; fresh main CI run `50534867927` (Android job
+`155929363730`, commit `f3d0b75`) observed `1024/1024` host tests, both
+artifacts, and the host JVM/JNI checksum proof (NDK 26.3.11579264, API 28).
+The same job built and verified a 233966-byte x86_64 API-35 proof APK
+(build-tools 35.0.0, SHA-256
+`51d859d4675bcabb0ab3d5ee6d9a7fb2e7734bec957f4a0dcacb5c0c9c32ca5f`) and ran
+the checked-in managed-emulator proof. The proof emitted an explicit `SKIP`
+before boot because `/dev/kvm` was not readable/writable by the runner, so no
 `ANativeWindow_lock`/`unlockAndPost`, PixelCopy readback, or `android.text`
 runtime result was observed. The route remains `partial`; a booted
 KVM-enabled managed emulator or physical-device pass is required before Android
-can become `supported`. HarmonyOS remains a separate source-only `partial`
-route. See [android-route.md](android-route.md).
+can become `supported`. See [android-route.md](android-route.md).
 
 The Android NDK route also compiles `moui_sun_renderer/gles/native/sun_gles.c`
 and links it for `arm64-v8a` and `x86_64` against NDK system `libEGL` and
@@ -353,12 +366,13 @@ File-backed APIs now live in native-only subpackages
 embedded memory fonts therefore avoid `@fs` entirely. The route and its
 verified/partial/unknown cells are documented in [wasm-route.md](wasm-route.md).
 
-Linux CI run `50496837523` observed headless Google Chrome `158.0.8127.88`
-execute the shared wasm smoke through `WebHostSurface` / `WebCpuRenderer`,
-present into a real DOM Canvas2D surface with `putImageData`, and read back
-with `getImageData`. Expected, wasm-reported, presented, and DOM readback
-checksums all equal `2412021406753178770` over 96x64 pixels; two fresh runs are
-byte-identical. This proves only the
+Fresh main CI run `50534867927` (Linux job `155929363786`, commit `f3d0b75`)
+observed wasm-gc core tests `813/813`, scene tests `2/2`, and headless Google
+Chrome `158.0.8127.88` execute the shared wasm smoke through `WebHostSurface` /
+`WebCpuRenderer`, present into a real DOM Canvas2D surface with `putImageData`,
+and read back with `getImageData`. Expected, wasm-reported, presented, and DOM
+readback checksums all equal `2412021406753178770` over 6144 pixels / 24576
+bytes; two fresh runs are byte-identical. This proves only the
 `real-browser-canvas2d-dom-not-webgpu` behavior subset. WebGPU is not
 implemented, physical/real-device browser presentation is not observed, mobile
 wasm hosts remain unknown, and the web dimension stays `partial`.

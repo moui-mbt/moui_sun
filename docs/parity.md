@@ -66,11 +66,11 @@ The current executable evidence routes are:
 | Platform | Route today | Evidence boundary |
 |---|---|---|
 | macOS | `sun_cpu` fallback; internal `sun_metal` when a compatible native surface and Metal probe succeed, else internal Vulkan when its probe succeeds | Native CI and macOS host-smoke behavior evidence |
-| Windows | `sun_cpu` through the MoUI host CPU-present target; internal D3D12 first when its probe succeeds, then internal Vulkan and GLES through portable paths. D3D12 has legacy offscreen proof and Windows CI run `50530984081` observed repeat-identical checksums for the 11 accepted shared fill/clip/transform/opacity/proof-only texture scenes, while five stroke fixtures gate-reject to CPU and unavailable hosts report explicit SKIP with stage diagnostics; Windows Vulkan and GLES runtime evidence remain unobserved | Native CI plus D3D12 offscreen WARP/hardware or explicit SKIP behavior evidence; not physical-desktop L3 |
+| Windows | `sun_cpu` through the MoUI host CPU-present target; internal D3D12 first when its probe succeeds, then internal Vulkan and GLES through portable paths. D3D12 has legacy offscreen proof and fresh main CI run `50534867927` (job `155929363640`, commit `f3d0b75`) observed repeat-identical checksums for the 11 accepted shared fill/clip/transform/opacity/proof-only texture scenes matching GLES, while five stroke fixtures gate-reject to CPU, Windows Vulkan/GLES runtime probes skipped without loaders, and unavailable hosts report explicit SKIP with stage diagnostics; Windows Vulkan and GLES runtime device evidence remains unobserved | Native CI plus D3D12 offscreen WARP/hardware or explicit SKIP behavior evidence; not physical-desktop L3 |
 | Linux | `sun_cpu` through the MoUI host CPU-present target; internal Vulkan then GLES render their supported visual subsets offscreen when probes succeed, with one-shot CPU fallback. Both share the backend-neutral feature/texture proof contract and record llvmpipe repeat-identical checksums | Native CI plus lavapipe/llvmpipe offscreen proof behavior evidence; not physical-desktop L3 |
 | iOS | `IosHostSurface` CPU present route plus the shared CoreText bridge | `supported` at route level after the CI-observed simulator proof; per-capability cells stay `unknown` until mapped |
-| Android | `AndroidHostSurface` CPU present route plus the JNI `android.text` bridge and managed-emulator Activity/JNI harness; `scripts/android/build.sh` builds both ABIs and compiles/links the internal GLES native object against system EGL/GLESv2; `scripts/android/build-proof-apk.sh` builds and verifies the x86_64 proof APK; GLES host-simulated smoke is labeled `offscreen-gles-android-host-sim` | `partial`; CI run 50505320853 observed both NDK ABI compiles, the host JVM/JNI checksum proof, and APK build, but the managed-emulator run emitted a `/dev/kvm` permission `SKIP` before boot, so runtime presentation/text and per-capability cells remain unobserved/`unknown` |
-| HarmonyOS | `HarmonyOsHostSurface` source-only CPU/ArkUI route plus the typed ArkGraphics2D text bridge | `partial`; host-side checks pass, but no OHOS build/link or device/emulator runtime proof has been observed, so per-capability cells stay `unknown` |
+| Android | `AndroidHostSurface` CPU present route plus the JNI `android.text` bridge and managed-emulator Activity/JNI harness; `scripts/android/build.sh` builds both ABIs and compiles/links the internal GLES native object against system EGL/GLESv2; `scripts/android/build-proof-apk.sh` builds and verifies the x86_64 proof APK; GLES host-simulated smoke is labeled `offscreen-gles-android-host-sim` | `partial`; fresh CI run `50534867927` (job `155929363730`, commit `f3d0b75`) observed host tests `1024/1024`, GLES package `12/12` host-simulated, whitebox `7/7`, both NDK ABI compiles, the host JVM/JNI checksum proof, host-simulated GLES checksum `13094778244054615789`, and a verified `233966`-byte APK (SHA-256 `51d859d4675bcabb0ab3d5ee6d9a7fb2e7734bec957f4a0dcacb5c0c9c32ca5f`), but the managed-emulator run emitted a `/dev/kvm` permission `SKIP` before boot under `emulator-route-level-not-physical-device-L3`, so runtime presentation/text and per-capability cells remain unobserved/`unknown` |
+| HarmonyOS | `HarmonyOsHostSurface` source-only CPU/ArkUI route plus the typed ArkGraphics2D text bridge | `partial`; fresh CI run `50534867927` (job `155929363667`, commit `f3d0b75`) observed host tests `9/9` twice and portable shim/RGBA/text/shared smoke checks pass, but the OHOS build skipped because `OHOS_NDK_HOME` is not set and `runtimeObserved` remained false, so no OHOS build/link or device/emulator runtime proof has been observed and per-capability cells stay `unknown` |
 
 Vulkan cannot promote a platform cell beyond the CPU route's evidence. The
 matrix records it separately under `vulkanEvidence` with the shared
@@ -81,10 +81,12 @@ clip-under-transform cases), affine transform, nested opacity, nested
 opacity-under-transform, and a proof-only RGBA8 texture/composite path with a
 clipped case. Windows has the implementation and CI compile/probe path, but no
 shared Windows feature/texture runtime proof, so its cells do not cite the Linux
-result. Text, public images, paths, shadows, layers, filters, shader effects,
-rounded/path clips, platform views, overlays, rotated/skewed/non-uniform
-transforms, layer-group opacity, and native swapchain presentation remain
-explicit Vulkan gaps.
+result. Windows D3D12 has a separate fresh WARP proof for 11 accepted shared
+scenes, but Windows Vulkan itself has no runtime device proof; its Vulkan
+cells do not cite the Linux result. Text, public images, paths, shadows,
+layers, filters, shader effects, rounded/path clips, platform views, overlays,
+rotated/skewed/non-uniform transforms, layer-group opacity, and native
+swapchain presentation remain explicit Vulkan gaps.
 
 GLES is likewise recorded separately under `glesEvidence` with the shared
 `gpu-proof-contract` and `gles-proof` evidence. It cites `gles-proof` only on
@@ -100,9 +102,9 @@ and `d3d12-proof`. It cites `d3d12-proof` only on Windows Rect, RoundedRect, and
 Gradient cells, where it supplements the CPU route evidence without claiming
 the remaining capabilities. The shared fixtures are gate-audited before device
 work: the five fills, rectangular clip/transform/opacity, and the proof-only
-texture path are accepted, while the five strokes report CPU fallback. Windows
-CI run `50530984081` observed repeat-identical checksums for all 11 accepted
-shared feature/texture scenes, matching local Vulkan/GLES values. D3D12 does not promote any
+texture path are accepted, while the five strokes report CPU fallback. Fresh
+Windows CI run `50534867927` observed repeat-identical checksums for all 11
+accepted shared feature/texture scenes, matching GLES values. D3D12 does not promote any
 Windows Vulkan or GLES cell, any Linux/macOS cell, or any mobile cell. Linux and
 macOS compile only the portable loader-missing shim, so D3D12 evidence is
 Windows-only and offscreen.
@@ -135,14 +137,19 @@ the bridge contract and dispose/idempotence, while
 the three deterministic seams.
 
 This evidence covers portable semantics, checked-in desktop adapter routes,
-deterministic host-engine seams, and reproducible build/link reports. It does
-not promote any parity platform cell. No accessibility inspector or
-screen-reader interaction has been observed; announcement and focus behavior
-remains limited to what the desktop shims compiled/tested; macOS/Windows
-compile/link results depend on their CI SDKs and emit explicit `SKIP:` reasons
-when unavailable; iOS UIKit, Android accessibility, and HarmonyOS ArkUI bridges
-remain future work. The matrix and scorecard keep accessibility `partial`;
-the platform capability cells remain unchanged.
+deterministic host-engine seams, and reproducible build/link reports. Fresh
+main CI run `50534867927` observed build/link pass for all three desktop
+adapters, host-engine `183/183`, seams `14/14`, and two byte-identical `60/60`
+host-proof runs. Fresh runtime probes report macOS/Windows code `1` available
+without an inspector or screen reader, and Linux code `2` unavailable because
+`atspi_init` returned 2. The evidence does not promote any parity platform
+cell. No accessibility inspector or screen-reader interaction has been
+observed; announcement and focus behavior remains limited to what the desktop
+shims compiled/tested; macOS/Windows compile/link results depend on their CI
+SDKs and emit explicit `SKIP:` reasons when unavailable; iOS UIKit, Android
+accessibility, and HarmonyOS ArkUI bridges remain future work. The matrix and
+scorecard keep accessibility `partial`; the platform capability cells remain
+unchanged.
 
 ```sh
 moon test moui_sun/accessibility --target native
@@ -162,26 +169,33 @@ desktop adapter routes, evidence boundary, and the remaining platform routes.
 
 The iOS route is a CPU/CALayer adapter, not a Metal route. Its shared smoke
 scene checksum and `CALayer.contents` readback are route evidence for the
-presentation boundary; CI observed that route pass on 2026-12-19. The shared
-scene does not map each of the 17 capabilities to an iOS cell, so the iOS
-capability cells keep citing the iOS gap audit until per-capability evidence
-exists.
+presentation boundary; fresh main CI run `50534867927` (job `155929363469`,
+commit `f3d0b75`) observed that route pass with `6/6` host tests, checksum
+`2412021406753178770`, and CoreText status `0`. The shared scene does not map
+each of the 17 capabilities to an iOS cell, so the iOS capability cells keep
+citing the iOS gap audit until per-capability evidence exists.
 
 The Android route remains CPU presentation, not an Android runtime GPU
 presentation route. Its NDK build compiles the JNI/ANativeWindow implementation
 and the internal GLES native object for `arm64-v8a` and `x86_64`, and the host
 JVM proof exercises the shared scene through the portable offscreen presenter.
-On 2026-12-19 Android CI run 50505320853 observed both ABI artifacts, the JVM
-checksum proof pass (baseline, presented, and readback all
-`2412021406753178770`), and an APK build/verification pass for the x86_64
-managed-emulator harness. The GLES smoke runs on the Linux Android runner as a
-host simulation with boundary `offscreen-gles-android-host-sim`. The
-managed-emulator runner then emitted an explicit `SKIP` because `/dev/kvm` was
-not readable/writable by the runner, so the AVD never booted. The host JVM proof
-does not call `ANativeWindow_lock`, PixelCopy, or `android.text`, and no emulator
-or physical-device runtime proof has been observed, so all Android capability
-cells remain `unknown` with `gap-android`, not `supported`. HarmonyOS has a
-source-only `partial` route, but its OHOS presentation and text behavior remain
+Fresh main CI run `50534867927` (job `155929363730`, commit `f3d0b75`) observed
+host tests `1024/1024`, GLES package `12/12` host-simulated, whitebox `7/7`,
+both ABI artifacts, the JVM checksum proof pass (baseline, presented, and
+readback all `2412021406753178770`), host-simulated GLES legacy checksum
+`13094778244054615789`, and an APK build/verification pass (`233966` bytes,
+SHA-256 `51d859d4675bcabb0ab3d5ee6d9a7fb2e7734bec957f4a0dcacb5c0c9c32ca5f`)
+for the x86_64 managed-emulator harness. The GLES smoke runs on the Linux
+Android runner as a host simulation with boundary
+`offscreen-gles-android-host-sim`. The managed-emulator runner then emitted an
+explicit `SKIP` because `/dev/kvm` was not readable/writable by the runner, so
+the AVD never booted under boundary `emulator-route-level-not-physical-device-L3`.
+The host JVM proof does not call `ANativeWindow_lock`, PixelCopy, or
+`android.text`, and no emulator or physical-device runtime proof has been
+observed, so all Android capability cells remain `unknown` with `gap-android`,
+not `supported`. HarmonyOS passed host tests `9/9` twice and portable smoke
+checks in job `155929363667`, but its OHOS build skipped because
+`OHOS_NDK_HOME` is unset, so its OHOS presentation and text behavior remain
 unobserved.
 
 CI and headless Xvfb results are behavior evidence, not physical-desktop L3
@@ -277,9 +291,9 @@ two rectangular-clip fixtures, affine transform, two nested-opacity fixtures,
 and `texture_composite`. The gate rejects the five stroke fixtures and reports
 `gate-rejected-cpu-fallback` instead of a pixel pass, while the five fills,
 rectangular clip, affine transform, nested opacity, and internal proof-only
-RGBA8 texture/composite path are gate-accepted and ran on Windows CI run
-`50530984081` with repeat-identical checksums matching local Vulkan/GLES.
-Pre-device tests validate the gate and invalid-size rejection.
+RGBA8 texture/composite path are gate-accepted and ran on fresh Windows CI run
+`50534867927` with repeat-identical checksums matching GLES. Pre-device tests
+validate the gate and invalid-size rejection.
 
 `scripts/run-d3d12-smoke.mjs` writes `artifacts/d3d12-smoke/report.json` and
 requires an observed WARP boundary
@@ -293,19 +307,19 @@ Malformed report output or a checksum mismatch fails. WARP offscreen rendering
 is legitimate runtime evidence for the proven pixel subset and is labeled as
 such, never physical-desktop L3 or native-window presentation.
 
-Observed Windows CI evidence is recorded in `matrix.json`
-`d3d12Evidence.observedWindowsRun`: MoUI-Sun CI run `50530984081` (Windows job
-`155917213311`, commit `f56aac6`) passed with `adapter: "warp"`, device
+Fresh Windows CI evidence is recorded in `matrix.json`
+`d3d12Evidence.observedWindowsRun`: MoUI-Sun CI run `50534867927` (Windows job
+`155929363640`, commit `f3d0b75`) passed with `adapter: "warp"`, device
 `Microsoft Basic Render Driver` (vendor `0x1414`, device `0x008c`), feature
-level `11.0`. The legacy proof had 436 non-clear pixels at FNV-1a64 checksum
-`17774717492367158877`, and all 11 accepted shared fill/clip/transform/opacity/
-proof-only texture scenes were repeat-identical and matched local Vulkan/GLES
-checksums; the five stroke fixtures reported `gate-rejected-cpu-fallback`.
-An earlier run `50485046515` observed the legacy proof only. This is offscreen
-WARP runtime evidence under boundary `offscreen-warp-not-physical-desktop-L3`;
-hardware-adapter D3D12 runtime evidence remains unobserved, and it does not
-promote Windows Vulkan or GLES cells, physical desktop L3, swapchain/native-
-window presentation, or unsupported commands.
+level `11.0`, package tests `12/12`. The legacy proof had 436 non-clear pixels
+at FNV-1a64 checksum `17774717492367158877`, and all 11 accepted shared
+fill/clip/transform/opacity/proof-only texture scenes were repeat-identical and
+matched GLES checksums; the five stroke fixtures reported
+`gate-rejected-cpu-fallback`. This is offscreen WARP runtime evidence under
+boundary `offscreen-warp-not-physical-desktop-L3`; hardware-adapter D3D12
+runtime evidence remains unobserved, and it does not promote Windows Vulkan or
+GLES cells, physical desktop L3, swapchain/native-window presentation, or
+unsupported commands.
 
 The D3D12 command gate accepts `Clear`, `FillRect`, `FillRoundedRect`,
 `FillRoundedRectBrush` with solid or two-stop linear/radial payloads, and the
@@ -363,17 +377,18 @@ report or checksum mismatch, and accepts only
 `offscreen-gles-not-physical-desktop-L3` or
 `offscreen-gles-android-host-sim` as boundaries.
 
-On this Linux host, the local llvmpipe GLES probe observed vendor `Mesa`,
-renderer `llvmpipe (LLVM 20.1.2, 256 bits)`, version
-`OpenGL ES 3.2 Mesa 25.2.8-0ubuntu0.24.04.4`, and API `GLES2` under boundary
-`offscreen-gles-not-physical-desktop-L3`. The legacy proof reported 860
-non-clear pixels at FNV-1a64 `13094778244054615789`; all 16 shared feature
-checksums (15 visual command fixtures plus `texture_composite`) were
-repeat-identical and matched the local Vulkan values recorded in
-`matrix.json` `vulkanEvidence.localLlvmPipeRun` and
-`glesEvidence.localLlvmPipeRun`. This is offscreen llvmpipe evidence, not
-physical-desktop L3, physical Android, CPU pixel parity, or swapchain
-presentation.
+Historical local Linux llvmpipe GLES evidence observed vendor `Mesa`, renderer
+`llvmpipe (LLVM 20.1.2, 256 bits)`, version
+`OpenGL ES 3.2 Mesa 25.2.8-0ubuntu0.24.04.4`, and API `GLES2`; the legacy proof
+reported 860 non-clear pixels at FNV-1a64 `13094778244054615789`, and all 16
+shared feature checksums were repeat-identical and matched the historical local
+Vulkan values recorded under `vulkanEvidence.localLlvmPipeRun` and
+`glesEvidence.localLlvmPipeRun`. Fresh main CI run `50534867927` Linux job
+`155929363786` observed GLES pass on Mesa `25.2.8-0ubuntu0.24.04.5` with the
+same legacy checksum and 16 repeat-identical features, while Vulkan smoke
+skipped because no usable physical device was present. Both Linux Vulkan and
+GLES evidence are offscreen scope, not physical-desktop L3, physical Android,
+CPU pixel parity, or swapchain presentation.
 
 The GLES command gate accepts `Clear`, `FillRect`, `StrokeRect`,
 `FillRoundedRect`, `StrokeRoundedRect`, `FillRoundedRectBrush`,
@@ -667,6 +682,8 @@ The Linux job also runs the bounded `scripts/run-wasm-browser-smoke.mjs` step,
 validates `artifacts/wasm-browser-smoke/report.json` with
 `tools/validate-wasm-browser-report.mjs`, and uploads
 `moui-sun-wasm-browser-evidence`; a missing system Chrome/Chromium binary is an
-explicit SKIP, while a mismatch or fabricated/missing report field fails. CI
-run `50496837523` observed headless Google Chrome `158.0.8127.88` pass the real
-DOM Canvas2D route with checksum `2412021406753178770` and two stable runs.
+explicit SKIP, while a mismatch or fabricated/missing report field fails. Fresh
+main CI run `50534867927` observed wasm-gc core `813/813` and scene `2/2`,
+headless Google Chrome `158.0.8127.88` pass the real DOM Canvas2D route with
+checksum `2412021406753178770`, `6144` pixels / `24576` bytes, and two stable
+runs.

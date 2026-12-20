@@ -59,6 +59,14 @@ node tests/cpu_bench/validate_report.mjs \
 scene set, finite statistics, sample counts, checksums, and Markdown rows. It
 does not compare absolute timings.
 
+Fresh main CI run `50534867927` (Linux job `155929363786`, commit `f3d0b75`)
+observed the bounded CPU smoke over all nine 512x512 scenes with one warmup,
+five samples, and one iteration per sample, with the report schema and frame
+checksums validated. This is bounded correctness/report evidence only: it is
+not a paired competitor measurement, GPU benchmark, or physical-desktop
+performance claim. The historical optimization rounds below remain tied to
+their recorded local hosts and commits, not to fresh CI timings.
+
 ## Scenes
 
 All scenes use a 512x512 physical surface at scale factor 1.0. Each scene starts

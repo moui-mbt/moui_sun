@@ -4,8 +4,8 @@ Status: partially implemented. The backend-selection axis, the internal D3D12
 and GLES backends, offscreen visual proofs for Vulkan, GLES, and D3D12, and a
 shared backend-neutral proof contract covering strokes, rectangular clip,
 affine transform, nested opacity, and proof-only RGBA8 texture upload/composite
-are checked in; Windows CI run `50530984081` observed repeat-identical
-checksums for the 11 accepted shared D3D12 scenes. Native swapchain
+are checked in; fresh main CI run `50534867927` observed repeat-identical
+checksums for the 11 accepted shared D3D12 scenes on Windows. Native swapchain
 presentation, public image/atlas paths, rounded/path clips, D3D12 strokes and
 the remaining GPU command families remain open.
 
@@ -87,10 +87,10 @@ hardware and the existing MoUI native-surface capability.
   backend-neutral fixtures: the five stroke fixtures report
   `gate-rejected-cpu-fallback`, while the five fill fixtures, rectangular
   clip/transform/opacity fixtures, and proof-only texture path render and
-  repeat-check when the Windows runtime device is ready. Windows CI run
-  `50530984081` observed repeat-identical checksums for all 11 accepted shared
-  scenes, matching local Vulkan/GLES; local Linux runs compile the portable
-  shim and report an explicit loader-missing `SKIP:`.
+  repeat-check when the Windows runtime device is ready. Fresh Windows CI run
+  `50534867927` observed `12/12` D3D12 package tests and repeat-identical
+  checksums for all 11 accepted shared scenes, matching GLES; local Linux runs
+  compile the portable shim and report an explicit loader-missing `SKIP:`.
 - D3D12 gates frames carrying platform views or overlays and rejects
   unsupported commands. The accepted subset is clear, axis-aligned rect,
   rounded rect, two-stop gradient brush fills, and the rectangular
@@ -127,13 +127,18 @@ hardware and the existing MoUI native-surface capability.
   `offscreen-gles-not-physical-desktop-L3` boundary, and prints an explicit
   `SKIP:` when no EGL display/context exists. Mesa llvmpipe offscreen proof is
   legitimate runtime evidence but is not physical-desktop L3 evidence.
-- On this Linux host, local llvmpipe Vulkan and GLES runs observed
+- Historical local Linux llvmpipe Vulkan and GLES runs observed
   `llvmpipe (LLVM 20.1.2, 256 bits)` with legacy checksums
   `6107042109939097997` (Vulkan, 460 non-clear pixels) and
   `13094778244054615789` (GLES, 860 non-clear pixels). All 16 shared feature
   checksums (15 visual command fixtures plus `texture_composite`) were
   repeat-identical across both backends and are recorded in
-  `tests/parity/matrix.json`; neither boundary is physical-desktop L3.
+  `tests/parity/matrix.json`; fresh main CI run `50534867927` (Linux job
+  `155929363786`, commit `f3d0b75`) observed GLES package `7/7`, a smoke pass
+  on Mesa `OpenGL ES 3.2 Mesa 25.2.8-0ubuntu0.24.04.5`, legacy checksum
+  `13094778244054615789`, and all 16 features repeat-identical. Linux Vulkan
+  package `6/6` passed but its smoke emitted `SKIP` because no usable physical
+  device was present (`VkResult -9`). Neither boundary is physical-desktop L3.
 - The Vulkan command gate accepts clear, rect/stroke, rounded rect/stroke, and
   solid and two-stop linear/radial brush commands; `StopsGradient` multi-stop
   and conic payloads are rejected to CPU once. The deterministic proof verifies
@@ -144,7 +149,8 @@ hardware and the existing MoUI native-surface capability.
   shadows, layers, filters, shader effects, rounded/path clips, platform-view
   pixels, and overlays remain CPU-only.
 - Windows CI compiles and tests the native Vulkan package through the same
-  loader path, but no Windows physical-device proof has been recorded yet.
+  loader path, but fresh main CI runtime probes skipped because Vulkan/GLES
+  loaders were missing and no Windows physical-device proof has been recorded.
 - Windows CI compiles and tests the native D3D12 package and runs exactly one
   D3D12 proof step through `scripts/run-d3d12-smoke.mjs`, uploading
   `artifacts/d3d12-smoke/`. The wrapper requires two byte-identical renders and
@@ -154,23 +160,25 @@ hardware and the existing MoUI native-surface capability.
   no system loader/compiler/adapter exists. Linux compiles the same package and
   smoke through the portable shim and reports a loader-missing `SKIP:` with its
   observed stage diagnostic.
-- Windows CI run `50530984081` (job `155917213311` at commit `f56aac6`)
-  observed a passing D3D12 WARP run on `Microsoft Basic Render Driver`
+- Fresh main CI run `50534867927` (Windows job `155929363640` at commit
+  `f3d0b75`) observed `12/12` D3D12 package tests and a passing D3D12 WARP run
+  on `Microsoft Basic Render Driver`
   (vendor `0x1414`, device `0x008c`), feature level `11.0`. The legacy
   32x32 clear/rect/rounded-rect/two-stop-gradient proof had 436 non-clear
   pixels and repeat renders byte-identical at FNV-1a64 checksum
   `17774717492367158877`; all 11 accepted shared fill/clip/transform/opacity/
-  proof-only texture scenes were repeat-identical and matched local Vulkan/GLES
-  checksums, while the five stroke fixtures reported
-  `gate-rejected-cpu-fallback`. An earlier run `50485046515` observed the
+  proof-only texture scenes were repeat-identical and matched GLES checksums,
+  while the five stroke fixtures reported `gate-rejected-cpu-fallback`. An
+  earlier run `50485046515` observed the
   legacy proof only. This is offscreen runtime evidence under boundary
   `offscreen-warp-not-physical-desktop-L3`, not physical-desktop L3,
   hardware-adapter runtime evidence, or native-window presentation;
   unavailable hosts remain explicit `SKIP` with observed stage diagnostics.
-- Android CI compiles and links `sun_gles.c` with NDK clang for `arm64-v8a` and
-  `x86_64` against system `libEGL`/`libGLESv2`, records per-ABI compile/link
-  evidence in `artifacts/android/build.json`, and runs the GLES host-simulated
-  smoke on the Linux runner with the `offscreen-gles-android-host-sim` boundary.
+- Fresh main CI run `50534867927` observed Android `1024/1024` host tests,
+  GLES package `12/12` host-simulated and whitebox `7/7`, NDK compile/link of
+  `sun_gles.c` for `arm64-v8a` and `x86_64` against system
+  `libEGL`/`libGLESv2`, per-ABI evidence in `artifacts/android/build.json`, and
+  the GLES host-simulated smoke under `offscreen-gles-android-host-sim`.
   This is NDK compile/link plus host simulation, not Android runtime or
   physical-device proof.
 

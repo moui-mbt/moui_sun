@@ -6,9 +6,11 @@ diff, and a revisioned host-bridge contract. On top of that core it now carries
 checked-in desktop adapters for macOS NSAccessibility, Windows UI Automation
 (UIA), and Linux AT-SPI2, backed by one shared pure-C host engine. Each adapter
 has a native shim, a portable unavailable fallback, typed availability probes,
-and deterministic host tests. No platform accessibility inspector or
+and deterministic host tests. Fresh main CI run `50534867927` at commit
+`f3d0b75` observed the host-engine checks, bridge seams, deterministic proofs,
+and bounded runtime availability probes; no platform accessibility inspector or
 screen-reader interaction has been observed, and no mobile accessibility bridge
-exists yet; those gaps are listed at the end of this document.
+exists yet. Those gaps are listed at the end of this document.
 
 ## Core model
 
@@ -160,9 +162,9 @@ new root `moon.work` member is introduced.
 
 | Platform | Package | Native route | Portable fallback | Status |
 | --- | --- | --- | --- | --- |
-| macOS | `moui_sun/accessibility/macos` | Objective-C++ `NSAccessibilityElement`-style shim mapped to the bounded roles, states, bounds, labels/values, children, focus, and press-class actions | `native/sun_macos_accessibility_unavailable.c` reports typed `UnsupportedHost`/unavailable probes off macOS | Route checked in; compile/test CI step with explicit SKIP when SDK is absent; **partial** |
-| Windows | `moui_sun/accessibility/windows` | C++ COM `IRawElementProviderSimple`/`IRawElementProviderFragment`/`IRawElementProviderFragmentRoot` implementation with typed patterns and actions | `native/sun_windows_accessibility_unavailable.c` reports typed unavailable probes off Windows | Route checked in; compile/test CI step with explicit SKIP when SDK is absent; **partial** |
-| Linux | `moui_sun/accessibility/linux` | System AT-SPI2 D-Bus object adapter through `libatspi`/GLib/D-Bus mapping roles, states, extents, actions, text/value, announcements, and focus | `native/sun_linux_accessibility_unavailable.c` reports typed unavailable probes when the AT-SPI runtime is absent | Route checked in; compile/test CI step with explicit SKIP when headers/runtime are absent; **partial** |
+| macOS | `moui_sun/accessibility/macos` | Objective-C++ `NSAccessibilityElement`-style shim mapped to the bounded roles, states, bounds, labels/values, children, focus, and press-class actions | `native/sun_macos_accessibility_unavailable.c` reports typed `UnsupportedHost`/unavailable probes off macOS | Fresh CI run `50534867927` observed compile/link and runtime probe available (`code 1`); no inspector/screen reader; **partial** |
+| Windows | `moui_sun/accessibility/windows` | C++ COM `IRawElementProviderSimple`/`IRawElementProviderFragment`/`IRawElementProviderFragmentRoot` implementation with typed patterns and actions | `native/sun_windows_accessibility_unavailable.c` reports typed unavailable probes off Windows | Fresh CI run `50534867927` observed compile/link and runtime probe available (`code 1`); no inspector/screen reader; **partial** |
+| Linux | `moui_sun/accessibility/linux` | System AT-SPI2 D-Bus object adapter through `libatspi`/GLib/D-Bus mapping roles, states, extents, actions, text/value, announcements, and focus | `native/sun_linux_accessibility_unavailable.c` reports typed unavailable probes when the AT-SPI runtime is absent | Fresh CI run `50534867927` observed compile/link and runtime probe unavailable (`code 2`, `atspi_init returned 2`); no inspector/screen reader; **partial** |
 
 The shared deterministic engine is
 `moui_sun/accessibility/host_engine/native/accessibility_engine.c`. It owns
@@ -290,22 +292,26 @@ compiles and runs `scripts/accessibility-desktop/host_engine_test.c` (183
 deterministic checks) and writes build, host-engine, and native runtime-probe
 reports under `artifacts/accessibility-hosts/`.
 
-On this Linux worker the build route was observed compiling and linking the
-AT-SPI2 shim with GCC, `atspi-2` 2.52.0, `glib-2.0` 2.80.0, and `dbus-1`
-1.14.10; the pure-C host-engine test reported `183/183` checks, the proof
-reported `60/60` checks with two byte-identical runs, and the native runtime
-probe returned code `1` (AT-SPI accessibility bus reachable). macOS and Windows
-compile/link outcomes depend on their CI SDKs. Any missing SDK/header/runtime
-produces an explicit `SKIP:` reason and is accepted by the report validator,
-never a fabricated pass. A compile/link result or runtime probe availability is
-not inspector or screen-reader evidence.
+Fresh main CI run `50534867927` at commit `f3d0b75` observed compile/link and
+runtime-probe reports for all three desktop routes: Linux unavailable (`code 2`,
+`atspi_init returned 2`), macOS available (`code 1`), and Windows available
+(`code 1`). The pure-C host-engine test reported `183/183` checks, the bridge
+seams reported `14/14`, and the deterministic host proof reported `60/60` checks
+on each of two byte-identical runs. An earlier local Linux worker observation
+recorded GCC compile/link and runtime probe code `1` (AT-SPI accessibility bus
+reachable) on that host; both results are availability-probe observations only.
+Any missing SDK/header/runtime produces an explicit `SKIP:` reason and is
+accepted by the report validator, never a fabricated pass. A compile/link
+result or runtime probe availability is not inspector or screen-reader
+evidence.
 
 ## Evidence boundary
 
-The matrix and scorecard record **partial**, not supported. The local evidence
+The matrix and scorecard record **partial**, not supported. Current evidence
 covers the portable core, the deterministic host-engine state/mapping engine,
 three checked-in desktop adapter packages and build routes, the mock host
-contract, and reproducible proof reports. It does not cover:
+contract, reproducible proof reports, and bounded runtime availability probes.
+It does not cover:
 
 - an accessibility-inspector observation on any platform (no live tree was
   inspected);
@@ -325,9 +331,9 @@ are future work:
 
 | Platform | Expected bridge | Current status |
 | --- | --- | --- |
-| macOS | NSAccessibility | Adapter and build route checked in; compile/test CI step with explicit SDK SKIP; no inspector/screen-reader observation |
-| Windows | UI Automation (UIA) | COM provider and build route checked in; compile/test CI step with explicit SDK SKIP; no inspector/screen-reader observation |
-| Linux | AT-SPI2 | D-Bus adapter and build route checked in; compile/test CI step with explicit headers/runtime SKIP; no inspector/screen-reader observation |
+| macOS | NSAccessibility | Adapter, compile/link, and availability probe observed in fresh CI (`code 1` available); no inspector/screen-reader observation |
+| Windows | UI Automation (UIA) | COM provider, compile/link, and availability probe observed in fresh CI (`code 1` available); no inspector/screen-reader observation |
+| Linux | AT-SPI2 | D-Bus adapter and compile/link observed in fresh CI; runtime probe unavailable (`code 2`, `atspi_init returned 2`); no inspector/screen-reader observation |
 | iOS | UIKit accessibility | Not implemented or observed |
 | Android | Android accessibility APIs | Not implemented or observed |
 | HarmonyOS | ArkUI accessibility | Not implemented or observed |
