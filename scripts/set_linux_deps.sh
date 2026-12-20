@@ -15,6 +15,7 @@ packages=(
   libglib2.0-dev
   libatspi2.0-dev
   libdbus-1-dev
+  libgtk-3-dev
   zlib1g-dev
   libx11-dev
   libxext-dev

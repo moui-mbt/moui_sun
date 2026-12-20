@@ -64,6 +64,8 @@ jobs:
           node --test tools/validate-wasm-browser-report.test.mjs
           node --test scripts/run-wasm-browser-smoke.test.mjs
           node tools/validate-release-closure.mjs
+          node --test tools/validate-competitive-matrix.test.mjs
+          node tools/validate-competitive-matrix.mjs
 
       - name: Check parity evidence skeleton
         shell: bash
@@ -77,6 +79,10 @@ jobs:
         run: |
           node --test tools/validate-release-readiness.test.mjs
           node tools/validate-release-readiness.mjs
+
+      - name: Run IME desktop report and smoke tooling tests
+        shell: bash
+        run: node --test scripts/ime-desktop/validate-report.test.mjs scripts/ime-desktop/run-macos-smoke.test.mjs
 
       - name: Check formatting
         shell: bash
@@ -147,6 +153,38 @@ jobs:
           moon run tests/accessibility_proof --target native -- --out artifacts/accessibility
           moon run tests/accessibility_proof --target native -- --out artifacts/accessibility-repeat
           cmp artifacts/accessibility/report.json artifacts/accessibility-repeat/report.json
+
+      - name: Test portable IME core and desktop seams
+        shell: bash
+        timeout-minutes: 5
+        run: moon test moui_sun/input/ime/host_engine moui_sun/input/ime/macos moui_sun/input/ime/windows moui_sun/input/ime/linux tests/ime_core tests/ime_hosts --target native
+
+      - name: Build Linux GTK IME bridge and run deterministic host-engine test
+        shell: bash
+        timeout-minutes: 5
+        run: bash scripts/ime-desktop/build-linux.sh
+
+      - name: Validate Linux IME desktop build report
+        shell: bash
+        run: node scripts/ime-desktop/validate-report.mjs artifacts/ime-desktop/linux-build.json --platform linux
+
+      - name: Run IME core proof twice and require byte-identical reports
+        shell: bash
+        timeout-minutes: 5
+        run: |
+          moon run tests/ime_proof --target native -- --out artifacts/ime
+          moon run tests/ime_proof --target native -- --out artifacts/ime-repeat
+          cmp artifacts/ime/report.json artifacts/ime-repeat/report.json
+          node scripts/ime-desktop/validate-report.mjs artifacts/ime/report.json
+
+      - name: Run IME desktop seam proof twice and require byte-identical reports
+        shell: bash
+        timeout-minutes: 5
+        run: |
+          moon run tests/ime_hosts_proof --target native -- --out artifacts/ime-hosts
+          moon run tests/ime_hosts_proof --target native -- --out artifacts/ime-hosts-repeat
+          cmp artifacts/ime-hosts/report.json artifacts/ime-hosts-repeat/report.json
+          node scripts/ime-desktop/validate-report.mjs artifacts/ime-hosts/report.json
 
       - name: Run text conformance twice and require a byte-identical report
         shell: bash
@@ -284,6 +322,17 @@ jobs:
           path: MoUI-Sun/artifacts/accessibility-hosts/
           if-no-files-found: warn
 
+      - name: Upload Linux IME evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: moui-sun-linux-ime-evidence
+          path: |
+            MoUI-Sun/artifacts/ime-desktop/
+            MoUI-Sun/artifacts/ime/
+            MoUI-Sun/artifacts/ime-hosts/
+          if-no-files-found: warn
+
   harmonyos:
     name: HarmonyOS source-only host checks
     runs-on: ubuntu-24.04
@@ -403,6 +452,11 @@ jobs:
         shell: bash
         run: sh scripts/ci-moon-update.sh
 
+      - name: Set up Node for IME evidence
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
       - name: Check formatting
         shell: bash
         run: moon fmt --check
@@ -429,6 +483,45 @@ jobs:
           moon run tests/accessibility_hosts_proof --target native -- --out artifacts/accessibility-hosts-repeat
           cmp artifacts/accessibility-hosts/report.json artifacts/accessibility-hosts-repeat/report.json
           node scripts/accessibility-desktop/validate-report.mjs artifacts/accessibility-hosts/report.json
+
+      - name: Test portable IME core and desktop seams
+        shell: bash
+        timeout-minutes: 5
+        run: moon test moui_sun/input/ime/host_engine moui_sun/input/ime/macos moui_sun/input/ime/windows moui_sun/input/ime/linux tests/ime_core tests/ime_hosts --target native
+
+      - name: Build macOS NSTextInputClient IME bridge and run deterministic host-engine test
+        shell: bash
+        timeout-minutes: 5
+        run: bash scripts/ime-desktop/build-macos.sh
+
+      - name: Validate macOS IME desktop build report
+        shell: bash
+        run: node scripts/ime-desktop/validate-report.mjs artifacts/ime-desktop/macos-build.json --platform macos
+
+      - name: Run IME core proof twice and require byte-identical reports
+        shell: bash
+        timeout-minutes: 5
+        run: |
+          moon run tests/ime_proof --target native -- --out artifacts/ime
+          moon run tests/ime_proof --target native -- --out artifacts/ime-repeat
+          cmp artifacts/ime/report.json artifacts/ime-repeat/report.json
+          node scripts/ime-desktop/validate-report.mjs artifacts/ime/report.json
+
+      - name: Run IME desktop seam proof twice and require byte-identical reports
+        shell: bash
+        timeout-minutes: 5
+        run: |
+          moon run tests/ime_hosts_proof --target native -- --out artifacts/ime-hosts
+          moon run tests/ime_hosts_proof --target native -- --out artifacts/ime-hosts-repeat
+          cmp artifacts/ime-hosts/report.json artifacts/ime-hosts-repeat/report.json
+          node scripts/ime-desktop/validate-report.mjs artifacts/ime-hosts/report.json
+
+      - name: Run macOS native IME smoke and record explicit pass or SKIP
+        shell: bash
+        timeout-minutes: 4
+        run: |
+          node scripts/ime-desktop/run-macos-smoke.mjs
+          node scripts/ime-desktop/validate-report.mjs artifacts/ime-desktop/macos-smoke.json --platform macos
 
       - name: Test Sun host adapters
         shell: bash
@@ -464,6 +557,17 @@ jobs:
         with:
           name: moui-sun-macos-accessibility-evidence
           path: MoUI-Sun/artifacts/accessibility-hosts/
+          if-no-files-found: warn
+
+      - name: Upload macOS IME evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: moui-sun-macos-ime-evidence
+          path: |
+            MoUI-Sun/artifacts/ime-desktop/
+            MoUI-Sun/artifacts/ime/
+            MoUI-Sun/artifacts/ime-hosts/
           if-no-files-found: warn
 
   ios:
@@ -900,6 +1004,11 @@ jobs:
         shell: bash
         run: sh scripts/ci-moon-update.sh
 
+      - name: Set up Node for IME evidence
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
       - name: Set up MSVC and zlib
         shell: pwsh
         run: ./scripts/windows/setup-msvc-deps.ps1
@@ -923,12 +1032,55 @@ jobs:
           cmp artifacts/accessibility-hosts/report.json artifacts/accessibility-hosts-repeat/report.json
           node scripts/accessibility-desktop/validate-report.mjs artifacts/accessibility-hosts/report.json
 
+      - name: Test portable IME core and desktop seams
+        shell: bash
+        timeout-minutes: 5
+        run: moon test moui_sun/input/ime/host_engine moui_sun/input/ime/macos moui_sun/input/ime/windows moui_sun/input/ime/linux tests/ime_core tests/ime_hosts --target native
+
+      - name: Build Windows IMM32 IME bridge and run deterministic host-engine test
+        shell: pwsh
+        timeout-minutes: 5
+        run: pwsh -File scripts/ime-desktop/build-windows.ps1
+
+      - name: Validate Windows IME desktop build report
+        shell: bash
+        run: node scripts/ime-desktop/validate-report.mjs artifacts/ime-desktop/windows-build.json --platform windows
+
+      - name: Run IME core proof twice and require byte-identical reports
+        shell: bash
+        timeout-minutes: 5
+        run: |
+          moon run tests/ime_proof --target native -- --out artifacts/ime
+          moon run tests/ime_proof --target native -- --out artifacts/ime-repeat
+          cmp artifacts/ime/report.json artifacts/ime-repeat/report.json
+          node scripts/ime-desktop/validate-report.mjs artifacts/ime/report.json
+
+      - name: Run IME desktop seam proof twice and require byte-identical reports
+        shell: bash
+        timeout-minutes: 5
+        run: |
+          moon run tests/ime_hosts_proof --target native -- --out artifacts/ime-hosts
+          moon run tests/ime_hosts_proof --target native -- --out artifacts/ime-hosts-repeat
+          cmp artifacts/ime-hosts/report.json artifacts/ime-hosts-repeat/report.json
+          node scripts/ime-desktop/validate-report.mjs artifacts/ime-hosts/report.json
+
       - name: Upload Windows accessibility host evidence
         if: ${{ always() }}
         uses: actions/upload-artifact@v6
         with:
           name: moui-sun-windows-accessibility-evidence
           path: MoUI-Sun/artifacts/accessibility-hosts/
+          if-no-files-found: warn
+
+      - name: Upload Windows IME evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: moui-sun-windows-ime-evidence
+          path: |
+            MoUI-Sun/artifacts/ime-desktop/
+            MoUI-Sun/artifacts/ime/
+            MoUI-Sun/artifacts/ime-hosts/
           if-no-files-found: warn
 
       - name: Test Sun modules
