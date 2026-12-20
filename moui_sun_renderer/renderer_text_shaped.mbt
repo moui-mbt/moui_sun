@@ -92,10 +92,12 @@ fn sun_shaped_layout_metrics(
   metrics : @shaping.ShapingMetrics,
 ) -> (Double, Double) {
   match metrics {
-    Present(ascent, descent) =>
-      (ascent, (ascent + descent).max(1.0))
+    Present(ascent, descent) => (ascent, (ascent + descent).max(1.0))
     Absent(_) =>
-      (sun_text_baseline_for_faces(faces, config), sun_text_metric_span(faces, config))
+      (
+        sun_text_baseline_for_faces(faces, config),
+        sun_text_metric_span(faces, config),
+      )
   }
 }
 
@@ -131,7 +133,9 @@ pub fn SunRasterRenderer::shaped_text_layout(
   let carets = anchor.get_carets()
   let total_advance = anchor.get_total_advance()
   let (baseline, box_height) = sun_shaped_layout_metrics(
-    faces, config, anchor.get_metrics(),
+    faces,
+    config,
+    anchor.get_metrics(),
   )
   let width = total_advance.min(input.max_width.unwrap_or(total_advance))
   let caret_positions : Array[Double] = []
@@ -243,11 +247,9 @@ pub fn SunRasterRenderer::shaped_text_system(
     id=cache_id,
     measure=input => self.shaped_text_layout(input, run).measure,
     paragraph_layout=Some(input => {
-      self.text_paragraph_cache.layout_paragraph(
-        cache_id,
-        input,
-        input => self.shaped_text_layout(input, run).paragraph,
-      )
+      self.text_paragraph_cache.layout_paragraph(cache_id, input, input => {
+        self.shaped_text_layout(input, run).paragraph
+      })
     }),
     register_font_data=(family, data) => {
       self.register_font_family_data(family, data)

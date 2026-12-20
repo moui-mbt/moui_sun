@@ -102,9 +102,7 @@ test "renderer consumes shaped advances for width and selection without changing
   }
 
   let shaped_system = renderer.shaped_text_system(run)
-  assert_true(
-    shaped_system.id().has_prefix("sun-raster-shaped-text-system:"),
-  )
+  assert_true(shaped_system.id().has_prefix("sun-raster-shaped-text-system:"))
   let shaped_measure = shaped_system.measure_text(input)
   assert_eq(shaped_measure.size.width, 27.0)
   let shaped_paragraph = shaped_system.layout_paragraph(input)
@@ -123,10 +121,7 @@ test "renderer consumes shaped advances for width and selection without changing
   assert_eq(fallback_after.baseline, fallback_before.baseline)
   assert_eq(fallback_after.caret_positions, fallback_before.caret_positions)
   assert_eq(fallback_selection_after.length(), 1)
-  assert_eq(
-    fallback_selection_after[0].size.width,
-    fallback_selection_width,
-  )
+  assert_eq(fallback_selection_after[0].size.width, fallback_selection_width)
 }
 
 ///|
@@ -161,8 +156,7 @@ test "renderer preserves simplified fallback identity and rejects mismatched sha
     point_size=10.0,
   )
   let outcome = @shaping.shape_fallback(
-    request,
-    "SKIP: host shaping bridge unavailable",
+    request, "SKIP: host shaping bridge unavailable",
   )
   assert_eq(outcome.status(), "fallback")
   assert_eq(outcome.backend(), Some(@shaping.ShapingBackend::Simplified))
@@ -178,19 +172,14 @@ test "renderer preserves simplified fallback identity and rejects mismatched sha
   assert_eq(fallback_snapshot.measure.baseline, 8.0)
   assert_eq(fallback_snapshot.measure.size.height, 10.0)
   match fallback_snapshot.anchor {
-    Some(anchor) =>
-      assert_eq(anchor.get_backend().label(), "simplified")
+    Some(anchor) => assert_eq(anchor.get_backend().label(), "simplified")
     None => fail("simplified fallback run must carry anchor geometry")
   }
 
   let invalid_run = @shaping.ShapedRun::new(
     backend=@shaping.ShapingBackend::Simplified,
     glyphs=[
-      @shaping.ShapingGlyph::new(
-        glyph_id=9,
-        cluster_offset=99,
-        x_advance=10.0,
-      ),
+      @shaping.ShapingGlyph::new(glyph_id=9, cluster_offset=99, x_advance=10.0),
     ],
     total_advance=10.0,
     metrics=@shaping.ShapingMetrics::Present(14.0, 4.0),
@@ -225,9 +214,7 @@ test "renderer preserves simplified fallback identity and rejects mismatched sha
   let narrow = renderer.shaped_text_layout(narrow_input, wide_run)
   assert_false(narrow.applied)
   assert_true(
-    narrow.fallback_reason.has_prefix(
-      "SKIP: shaped advance exceeds max width",
-    ),
+    narrow.fallback_reason.has_prefix("SKIP: shaped advance exceeds max width"),
   )
   assert_eq(narrow.measure.size.width, 20.0)
   assert_eq(narrow.measure.size.width, fallback_measured.size.width)
@@ -373,11 +360,7 @@ test "renderer shaped layout maps Arabic RTL clusters and mixed bidi caret level
         x_advance=7.0,
         flags=@shaping.ShapingGlyphFlags::from_bitmask(4),
       ),
-      @shaping.ShapingGlyph::new(
-        glyph_id=13,
-        cluster_offset=1,
-        x_advance=5.0,
-      ),
+      @shaping.ShapingGlyph::new(glyph_id=13, cluster_offset=1, x_advance=5.0),
       @shaping.ShapingGlyph::new(
         glyph_id=14,
         cluster_offset=0,
@@ -434,16 +417,8 @@ test "renderer shaped layout maps Arabic RTL clusters and mixed bidi caret level
     glyphs=[
       @shaping.ShapingGlyph::new(glyph_id=100, cluster_offset=0, x_advance=6.0),
       @shaping.ShapingGlyph::new(glyph_id=101, cluster_offset=1, x_advance=6.0),
-      @shaping.ShapingGlyph::new(
-        glyph_id=103,
-        cluster_offset=3,
-        x_advance=7.0,
-      ),
-      @shaping.ShapingGlyph::new(
-        glyph_id=102,
-        cluster_offset=2,
-        x_advance=5.0,
-      ),
+      @shaping.ShapingGlyph::new(glyph_id=103, cluster_offset=3, x_advance=7.0),
+      @shaping.ShapingGlyph::new(glyph_id=102, cluster_offset=2, x_advance=5.0),
     ],
     total_advance=24.0,
   )
