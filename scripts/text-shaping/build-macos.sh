@@ -572,7 +572,9 @@ for pass in pass1 pass2; do
   for suite in "${selected_suites[@]}"; do
     args+=(--run "$out/$pass/$suite.json")
   done
-  args+=("${skip_args_for_manifest[@]}")
+  if ((${#skip_args_for_manifest[@]} > 0)); then
+    args+=("${skip_args_for_manifest[@]}")
+  fi
   node scripts/text-shaping/write-manifest.mjs "${args[@]}" \
     --out "$out/$pass/manifest.json"
   emit_report "$out/$pass/manifest.json" "$out/$pass/report.json" \
