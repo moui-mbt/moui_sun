@@ -236,6 +236,47 @@ not a mobile route, so iOS, Android, and HarmonyOS mobile wasm hosts stay
 `unknown`; the separate iOS CPU/CoreText simulator capability report does not
 promote any mobile wasm host.
 
+## Desktop text shaping routes
+
+Text shaping is a partial route family recorded separately from the six
+host-target status cells above. Matching desktop hosts link only system text
+libraries; non-matching hosts and absent prerequisites use portable unavailable
+shims or explicit status reports:
+
+| Desktop host | System bridge | Build and proof route | Evidence boundary |
+|---|---|---|---|
+| macOS | CoreText (`CTFont`, `CTLine`, `CTRun`, string indices, advances/positions) | `moui_sun/text/shaping/macos/native/coretext_shaping.mm`, `scripts/text-shaping/build-macos.sh`, and `moui_sun/build.mbtx` prebuild hook; preserves the NSAccessibility archive/link route | `partial`; host-local system-font runtime observation only |
+| Windows | DirectWrite (`DWriteCreateFactory`, font loader/face, analyzer, glyph ids, placements) | `moui_sun/text/shaping/windows/native/dwrite_shaping.cpp`, `scripts/text-shaping/build-windows.ps1`, and `moui_sun/build.mbtx` prebuild hook; MSVC/Windows SDK and system `DWrite` link flags | `partial`; host-local system-font runtime observation only |
+| Linux | HarfBuzz (`hb_blob`, `hb_face`, `hb_font`, `hb_buffer`, `hb_shape`) | `moui_sun/text/shaping/linux/native/harfbuzz_shaping.c`, `scripts/text-shaping/build-linux.sh`, and `moui_sun/build.mbtx` prebuild hook; `pkg-config harfbuzz` plus `harfbuzz`/`m` | `partial`; host-local system-font runtime observation only |
+
+CI run `50768363811` on PR #38 head
+`706b1c8d03971a711bc0c6ec5921010fc9442170` observed all three native routes
+compile, link, probe, and run seven deterministic system-font cases twice with
+byte-identical reports under
+`host-local-system-font-runtime-observation; not cross-platform identical glyph
+ids and not physical-desktop L3`:
+
+- Linux job `156671902800`, artifact
+  `moui-sun-linux-text-shaping-evidence` (id `17422957915`): HarfBuzz `8.3.0`
+  on Linux `7.0.0-1020-azure`, 13 glyphs, 11 advances.
+- macOS job `156671848115`, artifact
+  `moui-sun-macos-text-shaping-evidence` (id `17422658824`): CoreText system
+  framework on macOS `26.7.3`, 13 glyphs, 12 advances.
+- Windows job `156671946802`, artifact
+  `moui-sun-windows-text-shaping-evidence` (id `17423484825`): DirectWrite DLL
+  `6.2.20348.6016` on Windows NT `10.0.20348.0`, 15 glyphs, 13 advances.
+
+Those desktop shaping artifacts are schema-validated, and each desktop job
+also runs the portable shaping contract/wrapper tests and the twice-run 16-case
+scripted proof (`runtimeObserved=false`, `backend=scripted-fixture`).
+Missing SDK, runtime, library, or font prerequisites must produce exact `SKIP:`
+or `compile-only:` status rather than a fabricated native pass; `incomplete`
+records failed assembly/probe/repeat work. The routes remain `partial`: they
+prove bounded host-local fixtures only, not full paragraph shaping,
+cross-platform glyph-id identity, physical-desktop L3, color-emoji parity, or
+glyph-ink quality. See [text-conformance.md](text-conformance.md) for report
+schemas, commands, and observed metadata.
+
 ## Accessibility route
 
 Accessibility is a partial route family, not a seventh host-target cell and

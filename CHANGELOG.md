@@ -35,6 +35,23 @@ release notes remain pending in the owner-approved order
   and glyph mirroring, renderer caret consumption, and bounded COLR v1 solids,
   gradients, layer lists, glyph clips, transforms, foreground paint, alpha,
   malformed fallback, and byte-stable JSON/Markdown reports.
+- A bounded portable shaping contract with typed errors, availability probes,
+  shaped-run advances/offsets/clusters/caret geometry, SHA-256 helpers, and a
+  simplified fallback explicitly tagged with its `SKIP:` reason; renderer text
+  drawing consumes shaped advances and cluster geometry.
+- Checked-in desktop shaping bridges over matching-host system libraries only:
+  HarfBuzz on Linux, CoreText (`CTFont`/`CTLine`/`CTRun`) on macOS through the
+  existing prebuild hook while preserving the NSAccessibility route, and
+  DirectWrite (`DWriteCreateFactory`, font loader/face, analyzer, glyph ids and
+  placements) on Windows through MSVC and system `DWrite` link flags.
+  Non-matching hosts use portable unavailable shims with typed reasons; no
+  MoUI source copy, Skia, or third-party graphics/window/input wrapper is added.
+- A deterministic 16-case scripted shaping proof, match-host proof drivers,
+  report assembler, schema validator, and explicit `passed`, `skipped`,
+  `compile-only`, and `incomplete` status handling. Backend, platform,
+  toolchain, library, font, SHA-256, and checksum metadata are recorded only
+  when observed; scripted reports keep `runtimeObserved=false` and
+  `backend=scripted-fixture`.
 - A nine-scene CPU benchmark, bounded smoke report, and source-backed
   competitive evidence matrix.
 - A wasm-gc CPU/browser route with a canvas2d host surface, a native-checksum
@@ -227,6 +244,21 @@ release notes remain pending in the owner-approved order
   preserving the existing golden gate. `tests/text_v3` emits
   `artifacts/text-v3/report.json` and `summary.md` for 23 deterministic bidi
   and bounded COLR v1 cases.
+- Open PR #38 head `706b1c8d03971a711bc0c6ec5921010fc9442170` CI run
+  `50768363811` observed all six jobs pass and the desktop shaping artifacts
+  upload. The portable shaping/wrapper tests passed, the twice-run scripted
+  proof produced byte-identical 16/16 reports and summaries with
+  `runtimeObserved=false` / `backend=scripted-fixture`, and native host-local
+  proofs passed with byte-identical repeats: Linux HarfBuzz `8.3.0` (7 cases,
+  13 glyphs, 11 advances), macOS CoreText (7 cases, 13 glyphs, 12 advances),
+  and Windows DirectWrite DLL `6.2.20348.6016` (7 cases, 15 glyphs, 13
+  advances). Observed font SHA-256, platform/toolchain, system-library, and
+  report checksum metadata is recorded in `docs/text-conformance.md` and the
+  evidence matrices. Missing CoreText/DirectWrite/HarfBuzz SDK, runtime, or
+  font prerequisites must emit an exact `SKIP:` or `compile-only:` status;
+  host-local fixtures do not prove cross-platform glyph-id identity,
+  physical-desktop L3, or full shaping/color-emoji parity, and `TextShaping`
+  and `EmojiText` remain `partial`.
 - CI and local Vulkan output distinguish `SKIP:` from success; a missing
   loader or device never becomes a pass.
 - Fresh main CI run `50534867927` (Linux job `155929363786`, commit `f3d0b75`)

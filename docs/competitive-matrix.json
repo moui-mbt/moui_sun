@@ -553,12 +553,17 @@
           "status": "partial",
           "observedAt": "2026-12-21",
           "evidenceCheckedAt": "2026-12-21",
-          "note": "At merged main f3d0b7506622a66a8ea6f0bdf5d1a69954c45c7f, the capability catalog deliberately marks TextShaping partial. Historical main CI run 50534867927 Linux job 155929363786 observed tests/text_conformance 30/30, tests/text_v2 19/19, and tests/text_v3 23/23, with each suite's report and summary byte-identical across two runs. Candidate CI run 50657952269 Linux job 156314066959 at code commit 0c82cbd492edaf9e7bcb0fdbbcf0a4dbd75d01b3 re-observed the same suites at 30/30, 19/19, and 23/23 with byte-identical reports and summaries across two runs. The suites cover CJK, emoji clusters, combining marks, line breaks, fallback, shared bidi plans, grapheme-cluster and caret mapping, renderer visual order, COLR v0/CPAL masks, bounded UAX #9 embedding/override/isolate levels and reordering, canonical Unicode bracket/glyph mirroring, and bounded COLR v1 gradients/transforms with malformed fallback. Full UBA property tables and BD16 canonical-equivalent resolution, full shaping, variation paints/compositing, and the full color-emoji contract remain unproved.",
+          "note": "At merged main f3d0b7506622a66a8ea6f0bdf5d1a69954c45c7f, the capability catalog deliberately marks TextShaping partial. Historical main CI run 50534867927 Linux job 155929363786 observed tests/text_conformance 30/30, tests/text_v2 19/19, and tests/text_v3 23/23, with each suite's report and summary byte-identical across two runs. Candidate CI run 50657952269 Linux job 156314066959 at code commit 0c82cbd492edaf9e7bcb0fdbbcf0a4dbd75d01b3 re-observed the same suites at 30/30, 19/19, and 23/23 with byte-identical reports and summaries across two runs. Historical PR #38 head 706b1c8d03971a711bc0c6ec5921010fc9442170 and CI run 50768363811 then observed the scripted shaping contract at 16/16 on all desktop jobs (runtimeObserved=false, backend=scripted-fixture) plus passing host-local system-font bridge reports: Linux HarfBuzz 8.3.0 (7 cases, 13 glyphs, 11 advances, checksum 1063fa411b757055439089104db0d6eb30db2e0046dc59df515df702f8a8802b), macOS CoreText (7 cases, 13 glyphs, 12 advances, checksum 7f184861903a016291028d22b1f0f33cc799de7c7d9d604dfdbd3dc04205f6f9), and Windows DirectWrite DLL 6.2.20348.6016 (7 cases, 15 glyphs, 13 advances, checksum 717556c58bb115422a893b9792a936d895d62c7990778b7eb6334a737a0fa1aa), each repeat byte-identical with observed host-local font SHA-256 metadata. The suites cover CJK, emoji clusters, combining marks, line breaks, fallback, shared bidi plans, grapheme-cluster and caret mapping, renderer visual order, COLR v0/CPAL masks, bounded UAX #9 embedding/override/isolate levels and reordering, canonical Unicode bracket/glyph mirroring, bounded COLR v1 gradients/transforms with malformed fallback, and host-local HarfBuzz/CoreText/DirectWrite fixture subsets. Missing SDKs/runtime/fonts emit explicit SKIP or compile-only status. Full UBA property tables and BD16 canonical-equivalent resolution, full paragraph shaping, cross-platform glyph-id identity, physical-desktop L3, variation paints/compositing, and the full color-emoji contract remain unproved.",
           "evidence": [
             "sun-text-catalog",
             "sun-text-conformance",
             "sun-text-v2",
-            "sun-text-v3"
+            "sun-text-v3",
+            "sun-text-shaping-contract",
+            "sun-text-shaping-scripted",
+            "sun-text-shaping-linux",
+            "sun-text-shaping-macos",
+            "sun-text-shaping-windows"
           ]
         },
         "accessibility": {
@@ -1139,6 +1144,71 @@
       "ciJob": 155929363786,
       "testCount": "23/23; report and summary byte-identical across two runs",
       "supports": "Executable evidence for bounded UAX #9 embedding/override/isolate levels, level-based reordering, canonical Unicode paired-bracket and glyph mirroring, renderer caret consumption, and bounded COLR v1 PaintSolid/Linear/Radial/Sweep/Transform/layer/glyph paint consumption with malformed monochrome fallback."
+    },
+    "sun-text-shaping-contract": {
+      "sourceKind": "local",
+      "path": "tests/text_shaping/text_shaping_test.mbt",
+      "command": "moon test moui_sun/text/shaping moui_sun/text/shaping/linux moui_sun/text/shaping/macos moui_sun/text/shaping/windows tests/text_shaping --target native",
+      "test": "text shaping runner yields deterministic passing scripted cases",
+      "observedAt": "2026-12-21",
+      "commit": "706b1c8d03971a711bc0c6ec5921010fc9442170",
+      "ciRun": 50768363811,
+      "ciJob": "Linux 156671902800; macOS 156671848115; Windows 156671946802",
+      "testCount": "shaping contract and desktop wrapper test step passed on all three desktop jobs; scripted runner 16/16 cases",
+      "boundary": "portable-contract-and-checked-in-wrapper-tests-not-native-runtime-proof",
+      "supports": "Open PR #38 head 706b1c8d03971a711bc0c6ec5921010fc9442170 CI run 50768363811 observed the portable shaping contract and checked-in desktop host-wrapper tests pass on Linux, macOS, and Windows jobs; the scripted runner produced 16/16 cases with runtimeObserved=false and backend=scripted-fixture. This is contract/scripted fixture evidence, not native runtime observation."
+    },
+    "sun-text-shaping-scripted": {
+      "sourceKind": "local",
+      "path": "tests/text_shaping/main.mbt",
+      "command": "moon run tests/text_shaping --target native -- --out artifacts/text-shaping-scripted",
+      "test": "text shaping report and summary are repeat-identical",
+      "observedAt": "2026-12-21",
+      "commit": "706b1c8d03971a711bc0c6ec5921010fc9442170",
+      "ciRun": 50768363811,
+      "ciJob": "Linux 156671902800; macOS 156671848115; Windows 156671946802",
+      "testCount": "16/16 cases; 21 glyphs; 18 advances; 5 collapse; 4 mark-offset; 6 typed-error; 1 fallback; report and summary byte-identical across repeats; runtimeObserved=false; backend=scripted-fixture",
+      "boundary": "scripted-contract-fixtures; not platform runtime observation; not cross-platform glyph-id identity",
+      "supports": "Open PR #38 head 706b1c8d03971a711bc0c6ec5921010fc9442170 CI run 50768363811 observed the same scripted shaping report on all three desktop jobs, validated by scripts/text-shaping/validate-scripted-report.mjs. Report checksum c123a6254e779b9df280c23c8befa537faf3e94bf3cdc4f810ef6a88eb15f5d7, report SHA-256 8726efdcd25555f449582a26d441d91fa5fb26b55b7557ff28d4a030071b8d0b, and summary SHA-256 b964f81084b3226afc6726b2db946c6e63019424fe118233c38d1f8719cebc62 were observed; this is scripted fixture evidence, not a native backend result."
+    },
+    "sun-text-shaping-linux": {
+      "sourceKind": "local",
+      "path": "scripts/text-shaping/build-linux.sh",
+      "command": "bash scripts/text-shaping/build-linux.sh",
+      "test": "Linux HarfBuzz system-font shaping proof (7 cases)",
+      "observedAt": "2026-12-21",
+      "commit": "706b1c8d03971a711bc0c6ec5921010fc9442170",
+      "ciRun": 50768363811,
+      "ciJob": 156671902800,
+      "testCount": "7 cases; 13 glyphs; 11 advances; 0 skipped; repeat byte-identical; report checksum 1063fa411b757055439089104db0d6eb30db2e0046dc59df515df702f8a8802b",
+      "boundary": "host-local-system-font-runtime-observation; not cross-platform identical glyph ids and not physical-desktop L3",
+      "supports": "Open PR #38 head 706b1c8d03971a711bc0c6ec5921010fc9442170 CI run 50768363811 Linux job 156671902800, artifact moui-sun-linux-text-shaping-evidence, observed status=passed, runtimeObserved=true, compileOnly=false, backend=harfbuzz 8.3.0 on Linux 7.0.0-1020-azure with cc 13.3.0 and system libraries harfbuzz/m. DejaVuSans.ttf SHA-256 ae7b7855e115a5966d8b1b3f80f254ccc117ec86f9965e202ee2940453837280 and NotoSansDevanagari-Regular.ttf SHA-256 79a470365ccb210fa3c7d8d8ff2e005ef9d983cfd067f735a0caf7e15070ca9f were observed; report JSON SHA-256 90d2819fa9cf569e6a5d99ea999ac21b094bd6e463d0053d1fc592d10e7a5213. Host-local runtime evidence only."
+    },
+    "sun-text-shaping-macos": {
+      "sourceKind": "local",
+      "path": "scripts/text-shaping/build-macos.sh",
+      "command": "bash scripts/text-shaping/build-macos.sh",
+      "test": "macOS CoreText system-font shaping proof (7 cases)",
+      "observedAt": "2026-12-21",
+      "commit": "706b1c8d03971a711bc0c6ec5921010fc9442170",
+      "ciRun": 50768363811,
+      "ciJob": 156671848115,
+      "testCount": "7 cases; 13 glyphs; 12 advances; 0 skipped; repeat byte-identical; report checksum 7f184861903a016291028d22b1f0f33cc799de7c7d9d604dfdbd3dc04205f6f9",
+      "boundary": "host-local-system-font-runtime-observation; not cross-platform identical glyph ids and not physical-desktop L3",
+      "supports": "Open PR #38 head 706b1c8d03971a711bc0c6ec5921010fc9442170 CI run 50768363811 macOS job 156671848115, artifact moui-sun-macos-text-shaping-evidence, observed status=passed, runtimeObserved=true, compileOnly=false, backend=coretext (system framework) on macOS 26.7.3 Build 25G342 with Apple clang 21.0.0. Helvetica.ttc SHA-256 25eceb458d4baf628ee0b6a135a9f8ac5ec7b2826646720834bd2bf00dfc825a, GeezaPro.ttc SHA-256 5b4309f8d596abee520c0826885a39483a16fb244489d2c313322575df4b04a2, and ITFDevanagari.ttc SHA-256 6f2c8f345e48803bc1497398b63e8a069d50b1699c951fb061da943ba8210f54 were observed; report JSON SHA-256 50f87f6bf3676fd73580f189d2d5fa97680594a4f7107a4d25a52ff90dbd38c7. Host-local runtime evidence only."
+    },
+    "sun-text-shaping-windows": {
+      "sourceKind": "local",
+      "path": "scripts/text-shaping/build-windows.ps1",
+      "command": "pwsh -NoProfile -File scripts/text-shaping/build-windows.ps1",
+      "test": "Windows DirectWrite system-font shaping proof (7 cases)",
+      "observedAt": "2026-12-21",
+      "commit": "706b1c8d03971a711bc0c6ec5921010fc9442170",
+      "ciRun": 50768363811,
+      "ciJob": 156671946802,
+      "testCount": "7 cases; 15 glyphs; 13 advances; 0 skipped; repeat byte-identical; report checksum 717556c58bb115422a893b9792a936d895d62c7990778b7eb6334a737a0fa1aa",
+      "boundary": "host-local-system-font-runtime-observation; not cross-platform identical glyph ids and not physical-desktop L3",
+      "supports": "Open PR #38 head 706b1c8d03971a711bc0c6ec5921010fc9442170 CI run 50768363811 Windows job 156671946802, artifact moui-sun-windows-text-shaping-evidence, observed status=passed, runtimeObserved=true, compileOnly=false, backend=directwrite DLL 6.2.20348.6016 on Windows NT 10.0.20348.0 with MSVC 19.44.35230.0. calibri.ttf SHA-256 618e82f1703bcdbfbfe1e9c85b92178afe51ccaab95a990807da1118f5ed860d, segoeui.ttf SHA-256 ba32a222b23d727267cf1aba4e5296fe84ce99b9d910915103fc085d7931bc88, and Nirmala.ttf SHA-256 290ab4239acf6145d080713cb79cf13be95f320d1ae47afea1f5dee4ad20ecc5 were observed; report JSON SHA-256 34743494de9aa2a850e2ebb13296a17ca5b89f37e78a59b9f22475023a823b05. Host-local runtime evidence only."
     },
     "sun-ime-smoke": {
       "sourceKind": "local",
