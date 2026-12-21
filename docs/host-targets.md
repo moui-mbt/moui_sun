@@ -227,6 +227,64 @@ moon run tests/accessibility_hosts_proof --target native -- --out artifacts/acce
 bash scripts/accessibility-desktop/build-linux.sh
 ```
 
+## IME route
+
+IME composition is a partial route family, not a seventh host-target cell and
+not a promotion of `inputIme` or any parity capability cell. `moui_sun/input/ime`
+provides the portable composition state, typed commands, grapheme-cluster and
+shared bidi snapping, typed anchor absence/invalidity/presence, limits, typed
+errors, deterministic JSON, and revisioned diff contract. Checked-in desktop
+adapter packages add macOS Objective-C++ `NSTextInputClient`, Windows C++
+IMM32/WndProc, and Linux C GTK3 IM context shims over a shared deterministic
+pure-C host engine, each with a portable unavailable fallback, typed
+availability probe, build route, and deterministic seams. The route uses only
+system OS APIs and SDK headers; no vendored SDK, downloaded binary, MoUI source
+copy, Skia, or third-party IME/input wrapper is added. It is documented in
+[ime.md](ime.md), and descriptive route metadata lives under `imeRoutes` in
+[`checks/host-targets.json`](../checks/host-targets.json); `inputIme` remains
+`partial`.
+
+Fresh CI run
+[`50618941578`](https://github.com/moui-mbt/moui_sun/actions/runs/50618941578)
+(attempt 2, code head `3103bddf81aaa43a01165f49c6d053bf245d4fc3`, 2026-12-20)
+observed Linux job `156195088929`, macOS job `156195088591`, and Windows job
+`156195089218` pass focused MoonBit IME tests `20/20`, pure-C host-engine checks
+`127/127`, the core proof `9/9` twice with byte-identical reports, the desktop
+seam proof `48/48` twice with byte-identical reports, and Node IME
+validator/runner tests `18/18`. All three desktop build/link routes passed in
+their CI jobs: macOS linked system AppKit/Foundation/`objc`/`c++`/`c++abi`,
+Linux linked system `gtk+-3.0`/`glib-2.0`/`m`/`pthread`, and Windows linked
+system `Imm32.lib`/`User32.lib`/`Kernel32.lib`. The macOS smoke wrapper observed
+the existing fixture's required AppKit `NSTextInputClient` markers and its
+composition visual marker under boundary
+`behavior-evidence-not-physical-desktop-L3`, with candidate UI and
+physical-desktop L3 flags false. The Linux GTK runtime probe explicitly skipped
+because GTK initialization failed without a display server or usable IM context
+runtime; the Windows IMM32 runtime probe explicitly skipped because its
+IMM32/User32 DLL probe was unavailable on the host, under
+`native-api-probe-only-not-input-method-session-composition-or-candidate-ui-rendering-or-physical-desktop-L3`.
+
+No external macOS input-method session, real Windows or Linux input-method
+composition session, TSF composition path, IBus/Gtk runtime session,
+candidate-window UI rendering, physical-desktop L3, or iOS/Android/HarmonyOS
+IME bridge has been observed. Do not use the portable core proof, deterministic
+seams, compile/link routes, or fixture-hosted macOS smoke to promote any
+host-target or parity platform cell; `inputIme` stays `partial`.
+
+```sh
+moon test moui_sun/input/ime/host_engine \
+  moui_sun/input/ime/macos \
+  moui_sun/input/ime/windows \
+  moui_sun/input/ime/linux \
+  tests/ime_core tests/ime_hosts --target native
+moon run tests/ime_proof --target native -- --out artifacts/ime
+moon run tests/ime_hosts_proof --target native -- --out artifacts/ime-hosts
+bash scripts/ime-desktop/build.sh
+node scripts/ime-desktop/validate-report.mjs artifacts/ime/report.json
+node scripts/ime-desktop/validate-report.mjs artifacts/ime-hosts/report.json
+node --test scripts/ime-desktop/validate-report.test.mjs scripts/ime-desktop/run-macos-smoke.test.mjs
+```
+
 Android now has a checked-in `AndroidHostSurface`/`AndroidFontSource`, a JNI
 `ANativeWindow` and `android.text` bridge, an NDK build route, a host JVM/JNI
 offscreen proof, and a managed-emulator Activity/JNI proof harness with APK
@@ -300,7 +358,10 @@ The Node validator rejects duplicate or missing targets, unsupported target
 ids, false `supported` or `partial` claims that lack a route artifact,
 route-backed claims whose artifact paths do not exist, and route artifacts
 attached to stubs or planned targets. Android is `partial` with a checked-in
-NDK route; HarmonyOS is a source-only `partial` route.
+NDK route; HarmonyOS is a source-only `partial` route. The descriptive
+`imeRoutes` metadata records the IME adapter routes, build scripts, proofs,
+fixture smoke, and explicit runtime-probe SKIPs without adding a seventh host
+target or changing any target status.
 
 Behavior evidence from CI is not a physical-device L3 claim. A mobile target
 still needs an observed build/present route before it can move beyond

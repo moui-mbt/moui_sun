@@ -570,8 +570,12 @@
           "status": "partial",
           "observedAt": "2026-12-20",
           "evidenceCheckedAt": "2026-12-20",
-          "note": "At merged main f3d0b7506622a66a8ea6f0bdf5d1a69954c45c7f, fresh main CI run 50534867927 macOS job 155929363850 observed the checked-in macOS native-IME smoke pass (NSTextInputClient markers, exit 0, boundary behavior-evidence-not-physical-desktop-L3). There is no cross-platform IME suite or observed Windows/Linux native IME result.",
+          "note": "At fresh CI run 50618941578 attempt 2 at code head 3103bddf81aaa43a01165f49c6d053bf245d4fc3, Linux job 156195088929, macOS job 156195088591, and Windows job 156195089218 observed focused portable IME tests 20/20, pure-C host-engine checks 127/127, core proof 9/9 twice with byte-identical reports, desktop seam proof 48/48 twice across macOS/Windows/Linux with byte-identical reports, and Node IME validator/runner tests 18/18; all three desktop native bridge build/link routes passed (macOS AppKit NSTextInputClient, Windows IMM32/WndProc, Linux GTK IM context). The macOS fixture smoke observed required AppKit NSTextInputClient markers plus the composition visual marker under boundary behavior-evidence-not-physical-desktop-L3 with candidate UI and L3 flags false; Linux GTK and Windows IMM32 runtime probes emitted explicit SKIP reasons. Evidence remains partial: no external macOS input-method session, real Windows/Linux composition session, TSF or IBus/Gtk runtime session, candidate-window UI rendering, physical-desktop L3, or mobile IME bridge has been observed; compile/link, mapping, and deterministic seams are not runtime composition observations.",
           "evidence": [
+            "sun-ime-core",
+            "sun-ime-hosts",
+            "sun-ime-desktop-routes",
+            "sun-ime-macos-smoke",
             "sun-ime-smoke"
           ]
         },
@@ -1079,6 +1083,58 @@
       "testCount": "macos_sun_ime_smoke passed (exit 0)",
       "boundary": "behavior-evidence-not-physical-desktop-L3",
       "supports": "Fresh main CI run 50534867927 macOS job 155929363850 observed the checked-in macOS native IME smoke pass with NSTextInputClient markers and exit 0; no Windows or Linux IME evidence."
+    },
+    "sun-ime-core": {
+      "sourceKind": "local",
+      "path": "tests/ime_proof/main.mbt",
+      "command": "moon run tests/ime_proof --target native -- --out artifacts/ime",
+      "test": "start-update-commit, cancel-selection, consecutive-compositions, empty-preedit, caret-around-preedit, grapheme-and-bidi, anchor, errors-and-limits, serialization-and-diff",
+      "observedAt": "2026-12-20",
+      "commit": "3103bddf81aaa43a01165f49c6d053bf245d4fc3",
+      "ciRun": 50618941578,
+      "ciJob": 156195088929,
+      "testCount": "9/9 checks twice per desktop job; reports byte-identical with SHA-256 324dc6ee6ab287d040f0cba69c0ed3a4b0644f84c6895cce3696d583de447d12",
+      "boundary": "portable-ime-core-deterministic-not-platform-runtime-observation",
+      "supports": "Executable deterministic evidence for the portable IME contract: typed composition commands, cancel restoration, repeated updates, empty preedit, caret and selection around marked text, grapheme-cluster and shared bidi snapping, typed anchor absence/invalidity/presence, bounded limits with typed errors, deterministic JSON, and revisioned diffs. It does not observe any platform IME runtime."
+    },
+    "sun-ime-hosts": {
+      "sourceKind": "local",
+      "path": "tests/ime_hosts_proof/main.mbt",
+      "command": "moon run tests/ime_hosts_proof --target native -- --out artifacts/ime-hosts",
+      "test": "macOS, Windows, and Linux deterministic host seams share the bridge contract",
+      "observedAt": "2026-12-20",
+      "commit": "3103bddf81aaa43a01165f49c6d053bf245d4fc3",
+      "ciRun": 50618941578,
+      "ciJob": "linux/macos/windows desktop jobs 156195088929, 156195088591, 156195089218",
+      "testCount": "48/48 checks twice across 3 platforms; focused MoonBit tests 20/20 and pure-C host-engine checks 127/127; reports byte-identical with SHA-256 d78b611b18b5eff8e8a67e0321255a7f61de1525d8487bfe57825433d9b3d760",
+      "boundary": "deterministic-host-engine-seam-not-native-ime-runtime-or-physical-desktop-L3",
+      "supports": "Executable deterministic seam evidence for the shared ImeCompositionHost bridge contract and the macOS, Windows, and Linux adapter packages over the pure-C host engine, including availability, geometry errors, traces, caret/selection around preedit, grapheme/bidi mapping, anchor geometry, limits, serialization/diff, raw/native event normalization, and disposal. It is not native IME runtime or physical-desktop L3 evidence."
+    },
+    "sun-ime-desktop-routes": {
+      "sourceKind": "local",
+      "path": "scripts/ime-desktop/build.sh",
+      "command": "bash scripts/ime-desktop/build.sh",
+      "test": "desktop IME bridge build/link routes emit explicit SKIP when OS SDKs or runtime prerequisites are unavailable",
+      "observedAt": "2026-12-20",
+      "commit": "3103bddf81aaa43a01165f49c6d053bf245d4fc3",
+      "ciRun": 50618941578,
+      "ciJob": "linux/macos/windows desktop jobs 156195088929, 156195088591, 156195089218",
+      "testCount": "all three desktop build/link routes passed; pure-C host-engine checks 127/127; Node IME validator/runner tests 18/18",
+      "boundary": "compile-link-and-deterministic-host-engine-not-native-ime-session-composition-or-candidate-ui",
+      "supports": "Fresh CI observed macOS AppKit NSTextInputClient linking system AppKit/Foundation/objc/c++/c++abi, Linux GTK IM context linking system gtk+-3.0/glib-2.0/m/pthread, and Windows IMM32/WndProc linking system Imm32.lib/User32.lib/Kernel32.lib. Native probes emitted explicit SKIP reasons under native-api-probe-only-not-input-method-session-composition-or-candidate-ui-rendering-or-physical-desktop-L3; compile/link and deterministic seams are not runtime composition observations."
+    },
+    "sun-ime-macos-smoke": {
+      "sourceKind": "local",
+      "path": "tests/macos_sun_ime_smoke/main.mbt",
+      "command": "node scripts/ime-desktop/run-macos-smoke.mjs",
+      "test": "required AppKit NSTextInputClient markers and composition visual marker",
+      "observedAt": "2026-12-20",
+      "commit": "3103bddf81aaa43a01165f49c6d053bf245d4fc3",
+      "ciRun": 50618941578,
+      "ciJob": 156195088591,
+      "testCount": "fixture smoke passed with exit 0; required markers and composition visual marker observed; candidate UI rendering and physical-desktop L3 false",
+      "boundary": "behavior-evidence-not-physical-desktop-L3",
+      "supports": "The strict macOS wrapper observed the existing MoUI fixture app with native_ime_runtime_smoke=true over Sun CPU, recording compositionVisualObserved, nativeImeSmokeObserved, and imeCompositionObserved true while candidateUiRenderingObserved and physicalDesktopL3Observed remain false. This is fixture-hosted AppKit behavior evidence only, not an external input-method session, candidate-window UI rendering, or physical-desktop L3."
     },
     "sun-images": {
       "sourceKind": "local",

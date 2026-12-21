@@ -1,0 +1,16 @@
+import {
+  "wzzc-dev/moui/core",
+  "wzzc-dev/moui_sun/input/ime",
+  "wzzc-dev/moui_sun/input/ime/host_engine" @engine,
+}
+
+supported_targets = "native"
+
+// On macOS the module prebuild hook compiles native/macos_ime.mm against
+// AppKit/Foundation/objc and links it into this package. Other hosts compile
+// the portable fallback below, which defines the same C ABI and returns typed
+// portable-fallback/unavailable statuses without claiming a runtime session.
+
+options(
+  "native-stub": [ "native/sun_macos_ime_unavailable.c" ],
+)

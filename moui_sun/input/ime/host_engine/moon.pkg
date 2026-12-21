@@ -1,0 +1,18 @@
+import {
+  "moonbitlang/core/encoding/utf8",
+  "wzzc-dev/moui/core",
+  "wzzc-dev/moui_sun/input/ime",
+}
+
+import {
+  "wzzc-dev/moui/core",
+} for "test"
+
+supported_targets = "native"
+
+// Shared bounded mapping engine used by all three desktop IME adapters and by
+// deterministic seam tests. The engine never touches an OS input method.
+
+options(
+  "native-stub": [ "native/ime_engine.c", "native/ime_engine_ffi.c" ],
+)

@@ -1,0 +1,16 @@
+import {
+  "wzzc-dev/moui/core",
+  "wzzc-dev/moui_sun/input/ime",
+  "wzzc-dev/moui_sun/input/ime/host_engine" @engine,
+}
+
+supported_targets = "native"
+
+// The Windows IMM32/WndProc shim is compiled against the Windows SDK by
+// scripts/ime-desktop/build-windows.ps1. Other hosts compile this portable
+// fallback so the MoonBit adapter package stays linkable and reports typed
+// portable-fallback/unavailable statuses without claiming an IME session.
+
+options(
+  "native-stub": [ "native/sun_windows_ime_unavailable.c" ],
+)

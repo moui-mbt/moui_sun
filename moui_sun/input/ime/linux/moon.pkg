@@ -1,0 +1,16 @@
+import {
+  "wzzc-dev/moui/core",
+  "wzzc-dev/moui_sun/input/ime",
+  "wzzc-dev/moui_sun/input/ime/host_engine" @engine,
+}
+
+supported_targets = "native"
+
+// The Linux GTK IM context shim is compiled against system GTK/GLib headers by
+// scripts/ime-desktop/build-linux.sh. Other hosts compile this portable
+// fallback so the MoonBit adapter package stays linkable and reports typed
+// portable-fallback/unavailable statuses without claiming an IME session.
+
+options(
+  "native-stub": [ "native/sun_linux_ime_unavailable.c" ],
+)

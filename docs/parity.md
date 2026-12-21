@@ -208,6 +208,88 @@ CI and headless Xvfb results are behavior evidence, not physical-desktop L3
 evidence. Do not label a matrix row L3 without a matching desktop or device run
 and an observed presentation route.
 
+## IME composition core evidence
+
+`moui_sun/input/ime` adds a portable IME composition core: immutable session
+state with committed text, caret/selection offsets, active composition and
+marked range, preedit text, underline/segment spans, caret-inside-preedit,
+typed anchor absence/invalidity/presence, and a revision counter; typed
+start/update/commit/cancel/caret/selection/anchor commands; deterministic
+grapheme-cluster snapping and shared bidi visual mapping; bounded preedit,
+segment, and buffer limits; typed errors; deterministic JSON serialization; and
+revisioned diffs. The core has no platform dependencies and reuses the existing
+`moui_sun/text` grapheme and bidi helpers. `tests/ime_core` exercises the
+focused core contract, and `tests/ime_proof` writes a byte-stable nine-check
+report covering start/update/commit, cancel over an existing selection,
+consecutive compositions, empty preedit, caret/selection inside and around
+preedit, grapheme and bidi-edge snapping, anchor absence/invalid/present,
+invalid transitions and limits, serialization, and revisioned diffs.
+
+On top of that core, checked-in desktop adapter packages add macOS
+Objective-C++ `NSTextInputClient`, Windows C++ IMM32/WndProc, and Linux C GTK3
+IM context shims over a shared deterministic pure-C host engine. Each package
+has a native shim, portable unavailable fallback, typed availability probe,
+build route, and deterministic seams; `tests/ime_hosts` exercises the bridge
+contract and dispose/idempotence, while `tests/ime_hosts_proof` writes a
+byte-stable 48-check report across macOS, Windows, and Linux seams. Only system
+OS APIs and SDK headers are used; no vendored SDK, downloaded binary, MoUI
+source copy, Skia, or third-party IME/input wrapper is added.
+
+Fresh CI run
+[`50618941578`](https://github.com/moui-mbt/moui_sun/actions/runs/50618941578)
+(attempt 2, code head `3103bddf81aaa43a01165f49c6d053bf245d4fc3`, observed
+2026-12-20) observed Linux job `156195088929`, macOS job `156195088591`, and
+Windows job `156195089218` pass focused MoonBit IME tests `20/20`, pure-C
+host-engine checks `127/127` in each desktop job, the core proof `9/9` twice
+with byte-identical reports (SHA-256
+`324dc6ee6ab287d040f0cba69c0ed3a4b0644f84c6895cce3696d583de447d12`, boundary
+`portable-ime-core-deterministic-not-platform-runtime-observation`), the
+desktop seam proof `48/48` twice with byte-identical reports (SHA-256
+`d78b611b18b5eff8e8a67e0321255a7f61de1525d8487bfe57825433d9b3d760`, boundary
+`deterministic-host-engine-seam-not-native-ime-runtime-or-physical-desktop-L3`),
+and Node IME validator/runner tests `18/18` in the Linux job.
+
+All three desktop build/link routes passed in CI: macOS linked system
+AppKit/Foundation/`objc`/`c++`/`c++abi`, Linux linked system
+`gtk+-3.0`/`glib-2.0`/`m`/`pthread`, and Windows linked system
+`Imm32.lib`/`User32.lib`/`Kernel32.lib`. The macOS smoke wrapper observed the
+existing `tests/macos_sun_ime_smoke` fixture's required AppKit
+`NSTextInputClient` markers and its optional composition visual marker under
+boundary `behavior-evidence-not-physical-desktop-L3`, with candidate UI
+rendering and physical-desktop L3 flags false. The Linux GTK runtime probe
+explicitly skipped because GTK initialization failed without a display server
+or usable IM context runtime; the Windows IMM32 runtime probe explicitly skipped
+because its IMM32/User32 DLL probe was unavailable on the host. Both probes use
+boundary
+`native-api-probe-only-not-input-method-session-composition-or-candidate-ui-rendering-or-physical-desktop-L3`
+and are not runtime composition observations. No external macOS input-method
+session, real Windows or Linux composition session, TSF composition path,
+IBus/Gtk runtime session, candidate-window UI rendering, physical-desktop L3,
+or iOS/Android/HarmonyOS IME bridge has been observed. This evidence does not
+promote `inputIme` or any parity platform cell; the matrix and scorecard keep
+`inputIme` `partial` and all 17 parity capability cells unchanged.
+
+```sh
+moon test moui_sun/input/ime/host_engine \
+  moui_sun/input/ime/macos \
+  moui_sun/input/ime/windows \
+  moui_sun/input/ime/linux \
+  tests/ime_core tests/ime_hosts --target native
+moon run tests/ime_proof --target native -- --out artifacts/ime
+moon run tests/ime_proof --target native -- --out artifacts/ime-repeat
+cmp artifacts/ime/report.json artifacts/ime-repeat/report.json
+moon run tests/ime_hosts_proof --target native -- --out artifacts/ime-hosts
+moon run tests/ime_hosts_proof --target native -- --out artifacts/ime-hosts-repeat
+cmp artifacts/ime-hosts/report.json artifacts/ime-hosts-repeat/report.json
+node scripts/ime-desktop/validate-report.mjs artifacts/ime/report.json
+node scripts/ime-desktop/validate-report.mjs artifacts/ime-hosts/report.json
+bash scripts/ime-desktop/build.sh
+node --test scripts/ime-desktop/validate-report.test.mjs scripts/ime-desktop/run-macos-smoke.test.mjs
+```
+
+See [ime.md](ime.md) for the model, limits, host contract, desktop adapter
+routes, evidence boundary, and remaining platform routes.
+
 ## Vulkan proof
 
 Run the proof from the repository root:
@@ -665,6 +747,26 @@ reports, and include the portable accessibility package in their core test
 list. CI rejects malformed reports or claimed passes without evidence while
 accepting explicit SDK/runtime SKIPs. Compile/link and seam results are not
 inspector or screen-reader certification.
+The Linux, macOS, and Windows jobs also run bounded IME steps: focused MoonBit
+core/seam tests, a pure-C host-engine test, two byte-identical core proof runs,
+two byte-identical desktop seam proof runs, native bridge compile/link steps,
+and report validation; the Linux job also runs the Node IME validator and
+runner tests. Native bridge routes emit explicit SKIP reports when their OS SDK
+is unavailable, and runtime API probes always start at SKIP unless a real
+input-method session is observed. The macOS job runs the existing
+`tests/macos_sun_ime_smoke` fixture through a strict wrapper that passes only
+with required AppKit `NSTextInputClient` markers or emits an explicit `SKIP:`
+when no desktop session is available, and never claims candidate UI rendering
+or physical-desktop L3. Fresh CI run `50618941578` attempt 2 at code head
+`3103bdd` observed focused IME tests `20/20`, pure-C host-engine `127/127`, core
+proof `9/9` twice with byte-identical reports, hosts proof `48/48` twice with
+byte-identical reports, Node IME tests `18/18`, and all three desktop bridge
+build/link routes passing; the macOS fixture smoke observed required AppKit
+markers and the composition visual marker under
+`behavior-evidence-not-physical-desktop-L3`, while the Linux/Windows runtime
+API probes explicitly skipped without an input-method/display session. No
+compile/link, mapping, probe, or seam result is counted as platform IME
+runtime observation or promotes `inputIme`/any parity cell.
 The macOS and Windows jobs keep their existing Sun test and golden coverage.
 The Linux job also runs the internal Vulkan package and
 `scripts/run-vulkan-smoke.mjs`; the Windows job runs the Vulkan package through

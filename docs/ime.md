@@ -1,0 +1,380 @@
+# Sun IME composition core
+
+Sun IME support is currently **partial**. The repository now contains a
+portable, platform-independent composition core under `moui_sun/input/ime`, a
+shared deterministic pure-C host engine, and checked-in desktop adapter
+packages for macOS `NSTextInputClient`, Windows IMM32/WndProc, and Linux GTK
+IM context. Each adapter has a native shim, a portable unavailable fallback,
+a typed availability probe, and deterministic seam tests. Fresh CI run
+`50618941578` observed all three desktop build/link routes and deterministic
+seams, and the macOS fixture smoke recorded the required AppKit
+`NSTextInputClient` markers plus its composition visual marker under
+`behavior-evidence-not-physical-desktop-L3`. No external macOS input-method
+session, real Windows or Linux input-method composition session, or
+candidate-window UI rendering has been observed.
+
+## Core model
+
+`ImeSession` owns one immutable snapshot described by `ImeSessionState` and
+stores every offset in UTF-16 code units, matching the shared grapheme clusters
+and caret helpers in `moui_sun/text`. The snapshot carries:
+
+- revision counter;
+- committed text and display text (committed text with the active preedit
+  overlaid on the captured target);
+- caret offset and normalized selection range;
+- active composition flag, captured composition target, and active marked
+  range;
+- preedit text, underline/wavy-underline/highlight segment spans, and caret
+  position inside preedit when present;
+- candidate-window anchor (`Absent`, `Invalid(reason)`, or `Present(rect)`) in
+  surface/layout coordinates; and
+- visual mapping (visual text, visual caret index, visual selection range,
+  base direction, and whether visual order differs from logical order).
+
+The core has no platform dependencies and reuses MoUI's `@core.TextRange` and
+the existing `@text` grapheme segmentation and bidi-plan helpers. It is part of
+the existing `wzzc-dev/moui_sun` module, so the root `moon.work` membership does
+not change.
+
+## Commands and deterministic rules
+
+Typed `ImeCommand` values are `Start(revision)`, `Update(ImeUpdateCommand)`,
+`Commit(revision)`, `CommitText(ImeCommitTextCommand)`, `Cancel(revision)`,
+`CaretRequest(ImeCaretRequest)`, `SelectionRequest(ImeSelectionRequest)`, and
+`AnchorRequest(ImeAnchorRequest)`.
+
+Every accepted command advances the revision by one and returns the new
+snapshot. A rejected command leaves the snapshot unchanged and does not advance
+the revision.
+
+- `Start` rejects an already active composition, captures the snapped current
+  selection as the composition target, and records the original committed
+  text, caret, and selection as the cancel origin. It starts with an empty
+  preedit, a collapsed marked range at the target start, collapsed selection,
+  and caret at the target start.
+- `Update` replaces the active preedit in place without committing it. Repeated
+  updates keep the original composition target captured at `Start`. The
+  display buffer overlays the new preedit on that target, the marked range
+  follows the preedit length, and the anchor resets to `Absent` because prior
+  geometry no longer describes the changed layout. When an explicit caret
+  inside preedit is supplied, it is snapped in the preedit and mapped back to
+  the display buffer; its observed preedit-local offset is recorded only while
+  the snapped display caret remains inside the marked range. With no explicit
+  caret, the caret moves to the end of the preedit and `caret_in_preedit`
+  becomes `None`.
+- `Commit` replaces the captured target with the current preedit text; explicit
+  `CommitText` replaces it with the platform-converted commit string instead.
+  Either path collapses the selection, places the caret at the grapheme-snapped
+  boundary after the committed text, clears preedit/segments/origin, and ends
+  composition.
+- `Cancel` restores the captured original committed text, caret, and selection
+  unchanged, clears preedit/segments/origin, and ends composition.
+- `CaretRequest` and `SelectionRequest` operate on the current display buffer.
+  Endpoints snap to grapheme-cluster boundaries; selection endpoints are
+  normalized to start <= end, and a caret request collapses the selection.
+  During active composition, `caret_in_preedit` is derived from the snapped
+  caret when it falls inside the marked range.
+
+## Grapheme, bidi, and anchor mapping
+
+Caret and selection snapping reuses `@text.nearest_grapheme_index`, so emoji
+ZWJ sequences, combining marks, and CJK clusters remain intact. Visual mapping
+reuses the shared `@text.BidiPlan`: visual text comes from
+`@text.bidi_visual_text`, visual caret indices map logical clusters to visual
+cluster indices, and selection visual endpoints are the min/max visual indices
+of intersecting clusters. Logical/source offsets remain UTF-16 indices, while
+visual indices follow the bidi plan's visual cluster order. This lets a host
+map display selection and candidate anchors without creating a second text
+stack.
+
+An anchor request accepts `ImeGeometry`, optionally derived from a readiness-
+checked `TextParagraphLayoutResult`. When renderer geometry is unavailable
+(`available=false`), the result is typed `Absent`; no coordinate is invented.
+Malformed rectangles (non-finite or non-positive width/height), mismatched
+geometry text, or geometry with no usable caret/selection rectangle yield a
+typed `Invalid(reason)`. A valid anchor chooses the union of selection
+rectangles for a non-collapsed selection when available, otherwise the caret
+rectangle (or selection rectangles if no caret rectangle exists), and records
+the visual caret/selection indices in the `Present` result.
+
+## Limits and typed errors
+
+`ImeLimits` bounds one session; defaults use UTF-16 lengths:
+
+| Limit | Default |
+| --- | ---: |
+| Preedit length | 256 |
+| Segment count | 32 |
+| Committed/display buffer length | 4096 |
+
+Invalid non-positive limits are rejected rather than treated as unbounded.
+Portable failures are typed as:
+
+- `BufferTooLarge(actual, limit)`;
+- `PreeditTooLong(actual, limit)`;
+- `TooManySegments(actual, limit)`;
+- `InvalidRange(start, end, length)`;
+- `InvalidSegmentRange(start, end, preedit_length)`;
+- `InactiveComposition`;
+- `AlreadyActive`;
+- `StaleRevision(current, requested)`; and
+- `InvalidLimits(reason)`.
+
+Segment spans must remain inside the preedit and start <= end. Stale revisions
+and inactive/active transitions are never silently coerced.
+
+## Serialization and revisioned diff
+
+`ImeSessionState::report_json()` emits stable JSON with kind
+`moui-sun-ime-core-state` and schema version 1. Strings are escaped
+deterministically; absent anchors serialize with status `absent` and their
+reason, present anchors serialize the rectangle plus selection provenance and
+visual indices, and `caret_in_preedit` is `null` when absent.
+
+`ImeStateDiff::between(previous, current)` compares immutable snapshots at
+their exact revisions and reports typed change flags for text, caret,
+selection, composition, preedit, segments, anchor, and visual mapping. It does
+not mutate either snapshot or infer across unrecorded revisions.
+
+## Host bridge contract
+
+`ImeCompositionHost` is the host-facing trait: host name, support, typed
+probe, command application, state/revision/report access, document reset,
+surface geometry setup, anchor-to-screen mapping, normalized raw/native event
+ingestion, and disposal.
+
+`ImeHostAvailability` distinguishes `NativeReady` (the native bridge was
+allocated), `DeterministicSeam`, `RuntimeUnavailable`, `PortableFallback`, and
+`Disposed`. Availability probes never claim an input-method session,
+composition, or candidate UI rendering.
+
+Host failures are typed as `UnsupportedHost`, `Disposed`, `Core(ImeError)`,
+`InvalidPlatformEvent`, `NativeUnavailable`, `NativeInvalidGeometry`,
+`NativeLimit`, and `NativeRejected`. Native bridge codes 1-16 normalize to
+stable kinds including `queue-full`; unknown codes become `native-rejected`
+with the platform detail. Adapters never invent counters or coordinates when
+the native route is unavailable.
+
+## Desktop host adapters
+
+The adapters live under `moui_sun/input/ime/<platform>`. They use only system
+OS APIs and SDK headers; no vendored SDK, downloaded binary, or third-party IME
+or input wrapper is added.
+
+| Platform | Package | Native route | Portable fallback | Build/link route |
+| --- | --- | --- | --- | --- |
+| macOS | `moui_sun/input/ime/macos` | Objective-C++ `NSTextInputClient` bridge mapping `setMarkedText`, `unmarkText`, `insertText`, selected/marked ranges, and `firstRectForCharacterRange`; screen Y-flip maps layout geometry to screen coordinates | `native/sun_macos_ime_unavailable.c` reports typed portable fallback/unavailable off macOS | `scripts/ime-desktop/build-macos.sh` compiles the Objective-C++ shim and links AppKit/Foundation `-lobjc -lc++ -lc++abi`; `moui_sun/build.mbtx` adds the same archive/link flags for the macOS package |
+| Windows | `moui_sun/input/ime/windows` | C++ IMM32/WndProc shim mapping `WM_IME_STARTCOMPOSITION`, `WM_IME_COMPOSITION`, `WM_IME_ENDCOMPOSITION`, and `WM_IME_REQUEST`; reads composition string/cursor/result through `ImmGetCompositionStringW` and maps candidate anchors | `native/sun_windows_ime_unavailable.c` reports typed portable fallback/unavailable where the native bridge is not linked | `scripts/ime-desktop/build-windows.ps1` compiles with MSVC and links system `Imm32.lib`, `User32.lib`, `Kernel32.lib` |
+| Linux | `moui_sun/input/ime/linux` | C GTK3/GLib IM context shim mapping `preedit-start`, `preedit-changed`, `preedit-end`, commit, reset-as-cancel, and cursor-location/GTK candidate anchors with GLib UTF-8 to UTF-16 conversion | `native/sun_linux_ime_unavailable.c` reports typed portable fallback/unavailable when GTK is not linked | `scripts/ime-desktop/build-linux.sh` compiles against system `gtk+-3.0` and `glib-2.0` and links those plus `-lm -pthread` |
+
+The macOS adapter is linked into the MoonBit package on macOS via
+`moui_sun/build.mbtx`. The Windows and Linux native shims are compiled and
+linked standalone by their build scripts; the MoonBit packages remain linkable
+everywhere through the portable fallbacks and expose deterministic seams over
+the shared pure-C engine.
+
+The shared deterministic engine is
+`moui_sun/input/ime/host_engine/native/ime_engine.c`. It owns bounded platform
+raw-code mapping (macOS callbacks, Windows messages, Linux GTK signals),
+normalized event validation, limits, segment validation, and anchor geometry
+validation without requiring an OS session. All three MoonBit adapter packages
+and `tests/ime_hosts_proof` exercise the same contract.
+
+## Executable evidence
+
+Focused MoonBit tests:
+
+```sh
+moon test moui_sun/input/ime/host_engine \
+  moui_sun/input/ime/macos \
+  moui_sun/input/ime/windows \
+  moui_sun/input/ime/linux \
+  tests/ime_core tests/ime_hosts --target native
+```
+
+The portable core proof writes a byte-stable nine-check report:
+
+```sh
+moon run tests/ime_proof --target native -- --out artifacts/ime
+moon run tests/ime_proof --target native -- --out artifacts/ime-repeat
+cmp artifacts/ime/report.json artifacts/ime-repeat/report.json
+node scripts/ime-desktop/validate-report.mjs artifacts/ime/report.json
+```
+
+Its nine checks cover start/update/commit, cancel over an existing selection,
+consecutive compositions, empty preedit, caret inside/around preedit, grapheme
+and bidi-edge snapping, anchor absence/invalid/present, invalid transitions and
+limits, and JSON serialization plus revisioned diff. The report declares
+`evidenceBoundary: portable-ime-core-deterministic-not-platform-runtime-observation`
+and keeps composition, candidate UI, and L3 observation flags false.
+
+The desktop seam proof writes a byte-stable 48-check report (16 checks for each
+of macOS, Windows, and Linux):
+
+```sh
+moon run tests/ime_hosts_proof --target native -- --out artifacts/ime-hosts
+moon run tests/ime_hosts_proof --target native -- --out artifacts/ime-hosts-repeat
+cmp artifacts/ime-hosts/report.json artifacts/ime-hosts-repeat/report.json
+node scripts/ime-desktop/validate-report.mjs artifacts/ime-hosts/report.json
+```
+
+The seam checks cover availability, raw/geometry errors, core traces, caret and
+selection in/around preedit, grapheme/bidi mapping, anchor geometry and
+screen mapping, limits, serialization/diff, raw-trace normalization,
+native-event normalization, and idempotent disposal. Its boundary is
+`deterministic-host-engine-seam-not-native-ime-runtime-or-physical-desktop-L3`.
+
+The pure-C host-engine test runs 127 deterministic mapping/validation checks
+for every platform through `scripts/ime-desktop/host_engine_test.c` and
+`scripts/check-release.sh`. Desktop build routes are:
+
+```sh
+bash scripts/ime-desktop/build.sh
+node scripts/ime-desktop/validate-report.mjs \
+  artifacts/ime-desktop/<platform>-build.json --platform <platform>
+```
+
+The macOS smoke wrapper runs the existing `tests/macos_sun_ime_smoke` fixture
+and records either required `NSTextInputClient` behavior markers or an explicit
+`SKIP:` when the runner cannot use a desktop session:
+
+```sh
+node scripts/ime-desktop/run-macos-smoke.mjs
+node scripts/ime-desktop/validate-report.mjs \
+  artifacts/ime-desktop/macos-smoke.json --platform macos
+```
+
+Only the optional `MoUI native IME composition visual passed` marker can set
+`imeCompositionObserved=true`; candidate UI rendering and physical-desktop L3
+always remain false. Required markers cover commit/delete, cursor update,
+scroll anchor, scale/DPR anchor, and resize anchor; a missing required marker or
+forbidden failure marker fails instead of passing.
+
+The Node validator and runner tests are:
+
+```sh
+node --test scripts/ime-desktop/validate-report.test.mjs
+node --test scripts/ime-desktop/run-macos-smoke.test.mjs
+```
+
+They reject malformed reports, fabricated passes from skipped hosts, missing
+required markers, invalid SKIP reasons, and incomplete proof totals, while
+accepting explicit prerequisite `SKIP:` results.
+
+Fresh CI run
+[`50618941578`](https://github.com/moui-mbt/moui_sun/actions/runs/50618941578)
+(attempt 2, code head `3103bddf81aaa43a01165f49c6d053bf245d4fc3`, observed
+2026-12-20) passed all six jobs: Linux `156195088929`, macOS `156195088591`,
+Windows `156195089218`, iOS `156195087409`, Android `156195089660`, and
+HarmonyOS `156195125496`. Across the Linux, macOS, and Windows jobs, the
+bounded IME steps observed:
+
+- focused MoonBit IME tests `20/20` in every desktop job;
+- `tests/ime_proof` `9/9` twice with byte-identical reports (SHA-256
+  `324dc6ee6ab287d040f0cba69c0ed3a4b0644f84c6895cce3696d583de447d12`) and
+  boundary
+  `portable-ime-core-deterministic-not-platform-runtime-observation`;
+- `tests/ime_hosts_proof` `48/48` twice across the three platforms with
+  byte-identical reports (SHA-256
+  `d78b611b18b5eff8e8a67e0321255a7f61de1525d8487bfe57825433d9b3d760`) and
+  boundary
+  `deterministic-host-engine-seam-not-native-ime-runtime-or-physical-desktop-L3`;
+- the pure-C host-engine test `127/127` in every desktop job, with boundary
+  `pure-c-mapping-and-validation-not-native-ime-runtime-or-composition-observation`;
+- Node IME report validator/runner tests `18/18` in the Linux job.
+
+All three desktop build/link routes passed in their respective CI jobs:
+
+- macOS job `156195088591` compiled
+  `artifacts/ime-desktop/libmoui_sun_macos_ime_bridge.a` with the
+  Objective-C++ `NSTextInputClient` shim and linked system AppKit, Foundation,
+  `objc`, `c++`, and `c++abi`; its native API probe recorded `probeCode=1`,
+  `apiStatus=available`, and `status=skipped` because the probe alone observes
+  no input-method session, composition, or candidate UI rendering.
+- Windows job `156195089218` compiled
+  `artifacts/ime-desktop/libmoui_sun_windows_ime_bridge.lib` with the C++
+  IMM32/WndProc shim and linked system `Imm32.lib`, `User32.lib`, and
+  `Kernel32.lib`; its runtime probe recorded `probeCode=2`,
+  `apiStatus=unavailable`, `status=skipped`, and the explicit SKIP reason
+  `SKIP: native IME runtime API probe is unavailable; probe reason: Win32 IMM32 or User32 system DLL is unavailable on this host`.
+- Linux job `156195088929` compiled
+  `artifacts/ime-desktop/libmoui_sun_linux_ime_bridge.a` and `.so` with the GTK3
+  IM context shim and linked system `gtk+-3.0`, `glib-2.0`, `m`, and `pthread`;
+  its runtime probe recorded `probeCode=2`, `apiStatus=unavailable`, and
+  `status=skipped` with the explicit SKIP reason
+  `SKIP: native IME runtime API probe is unavailable; probe reason: Linux GTK initialization failed: no display server or usable GTK IM context runtime is available`.
+
+All three build reports keep
+`compile-link-and-deterministic-host-engine-not-native-ime-session-composition-or-candidate-ui`,
+and the probes keep
+`native-api-probe-only-not-input-method-session-composition-or-candidate-ui-rendering-or-physical-desktop-L3`;
+none of those results is a runtime composition observation.
+
+The bounded macOS smoke wrapper in job `156195088591` ran the existing
+`tests/macos_sun_ime_smoke` fixture with `native_ime_runtime_smoke=true` on Sun
+CPU and observed the required markers `MoUI native IME commit delete passed`,
+`MoUI native IME cursor update passed`, `MoUI native IME scroll anchor passed`,
+`MoUI native IME scale DPR anchor passed`, and
+`MoUI native IME resize anchor passed`, plus the optional markers
+`MoUI native IME candidate anchor passed`, `MoUI native IME surrounding text passed`,
+and `MoUI native IME composition visual passed`.
+Its report records `exitCode=0`, `compositionVisualObserved=true`,
+`nativeImeSmokeObserved=true`, `imeCompositionObserved=true`,
+`candidateUiRenderingObserved=false`, `physicalDesktopL3Observed=false`, and
+boundary `behavior-evidence-not-physical-desktop-L3`. This is fixture-hosted
+AppKit `NSTextInputClient` behavior evidence; it does not observe an external
+input-method session, candidate-window UI rendering, or physical-desktop L3.
+
+Local worker observation on 2026-12-20 at commit
+`3103bddf81aaa43a01165f49c6d053bf245d4fc3` recorded focused MoonBit tests
+20/20, core proof 9/9 twice with byte-identical reports, desktop seam proof
+48/48 twice with byte-identical reports, pure-C host-engine 127/127, and Node
+IME validator/runner tests 18/18. On this Linux host the Linux GTK build route
+emitted `SKIP: system GTK3/GLib development headers are unavailable`, the macOS
+build route emitted `SKIP: macOS NSTextInputClient build route requires macOS`,
+and the macOS smoke wrapper emitted
+`SKIP: macOS NSTextInputClient IME smoke requires macOS; current host is linux`.
+These local SKIPs are host prerequisite results, not fabricated passes.
+
+Historical main CI run `50534867927` macOS job `155929363850` at commit
+`f3d0b7506622a66a8ea6f0bdf5d1a69954c45c7f` observed the existing
+`tests/macos_sun_ime_smoke` pass with `NSTextInputClient` markers, exit 0, and
+boundary `behavior-evidence-not-physical-desktop-L3`. That result predates the
+portable core/adapters and remains macOS-only behavior evidence.
+
+## Evidence boundary
+
+The competitive matrix and maturity scorecard keep `inputIme` **partial**.
+This evidence covers the portable core, shared pure-C engine, checked-in
+desktop adapter packages and build routes, deterministic seam/proof reports,
+explicit SKIP handling, and the bounded macOS fixture-hosted composition-visual
+markers. It does not claim:
+
+- real Windows or Linux input-method composition observed at runtime;
+- an external macOS input-method session, a TSF composition path, an IBus/Gtk
+  input-method session, or candidate-window UI rendering observed at runtime;
+- physical-desktop L3 presentation or composition evidence;
+- full cross-platform parity or any promotion of the 17 parity capability
+  cells; or
+- mobile IME bridges for iOS, Android, or HarmonyOS.
+
+Compile/link, mapping tables, deterministic seams, and native API availability
+probes are never counted as platform IME runtime observations. Missing SDKs,
+input methods, or display-server sessions must emit an explicit `SKIP:` reason.
+
+## Remaining platform routes
+
+| Platform | Route checked in | Current status |
+| --- | --- | --- |
+| macOS | `NSTextInputClient` adapter, build route, existing fixture smoke, strict smoke wrapper | Partial; fresh CI run 50618941578 macOS job 156195088591 observed build/link and fixture smoke pass with required AppKit markers and composition visual marker under `behavior-evidence-not-physical-desktop-L3`; external input-method session, candidate UI rendering, and physical-desktop L3 remain unobserved |
+| Windows | IMM32/WndProc adapter, MSVC build route, deterministic seam | Partial; fresh CI run 50618941578 Windows job 156195089218 observed build/link and deterministic seams while the runtime API probe explicitly skipped (Win32 IMM32/User32 DLL unavailable to probe); no HWND/input-method session, TSF composition, candidate UI, or runtime composition observation |
+| Linux | GTK3 IM context adapter, system GTK/GLib build route, deterministic seam | Partial; fresh CI run 50618941578 Linux job 156195088929 observed build/link and deterministic seams while the runtime API probe explicitly skipped (GTK initialization failed: no display server or usable GTK IM context runtime available); no IBus/Gtk runtime or candidate UI observation, and the IBus D-Bus route is not implemented |
+| iOS | None | Mobile IME bridge absent |
+| Android | None | Mobile IME bridge absent |
+| HarmonyOS | None | Mobile IME bridge absent |
+
+The matrix and parity cells remain unchanged. Promotion of `inputIme` or any
+capability cell requires observed real platform composition evidence with the
+corresponding host route, input method, and anchor/commit behavior, not merely a
+compiled shim or deterministic report.

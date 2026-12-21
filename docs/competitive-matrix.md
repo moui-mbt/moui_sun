@@ -76,7 +76,7 @@ state the missing evidence rather than borrowing another platform's proof.
 | Custom renderer/GPU backend policy | **verified** [mygo-renderer] | **partial** [nsgo-gpu], [nsgo-native-layers] | **verified** [cpui-renderer], [cpui-design] | **verified** [gpui-platforms] | **verified** [sun-backend] |
 | Text shaping | **verified** [mygo-text] | **verified** [nsgo-text] | **verified** [cpui-text] | **verified** [gpui-text] | **partial** [sun-text-catalog], [sun-text-conformance], [sun-text-v2], [sun-text-v3] |
 | Accessibility | **verified** [mygo-a11y] | **partial** [nsgo-a11y], [nsgo-a11y-yaml] | **verified** [cpui-a11y], [cpui-design] | **verified** [gpui-a11y], [gpui-a11y-example] | **partial** [sun-a11y-core], [sun-a11y-proof], [sun-a11y-hosts], [sun-a11y-host-proof], [sun-a11y-linux-route] |
-| Input/IME | **verified** [mygo-ime] | **verified** [nsgo-ime] | **verified** [cpui-ime] | **verified** [gpui-input] | **partial** [sun-ime-smoke] |
+| Input/IME | **verified** [mygo-ime] | **verified** [nsgo-ime] | **verified** [cpui-ime] | **verified** [gpui-input] | **partial** [sun-ime-core], [sun-ime-hosts], [sun-ime-desktop-routes], [sun-ime-macos-smoke], [sun-ime-smoke] |
 | Image loading | **verified** [mygo-images] | **verified** [nsgo-images] | **verified** [cpui-images] | **verified** [gpui-images], [gpui-image-example] | **verified** [sun-images] |
 | Layer/compositing | **verified** [mygo-layers] | **partial** [nsgo-native-layers] | **partial** [cpui-offscreen], [cpui-layer-source] | **verified** [gpui-scene] | **verified** [sun-layers], [sun-golden] |
 | API stability/release status | **partial** [mygo-release] | **partial** [nsgo-api], [nsgo-release] | **partial** [cpui-api], [cpui-release] | **partial** [gpui-api], [gpui-crate-release] | **partial** [sun-release] |
@@ -164,10 +164,25 @@ state the missing evidence rather than borrowing another platform's proof.
   accessibility-inspector, screen-reader, or physical-desktop L3 observation
   exists; announcement/focus behavior is limited to what compiled/tested, and
   iOS UIKit, Android accessibility, and HarmonyOS ArkUI remain future routes.
-- **Sun IME is partial:** fresh CI run `50534867927` observed the checked-in
-  macOS native-IME smoke pass with `NSTextInputClient` markers and exit 0 under
-  `behavior-evidence-not-physical-desktop-L3`; no Windows or Linux native IME
-  evidence exists.
+- **Sun IME is partial:** fresh CI run `50618941578` attempt 2 at code head
+  `3103bdd` observed focused MoonBit IME tests `20/20`, pure-C host-engine checks
+  `127/127`, the portable core proof `9/9` twice with byte-identical reports,
+  the desktop seam proof `48/48` twice across macOS, Windows, and Linux with
+  byte-identical reports, Node IME validator/runner tests `18/18`, and all three
+  desktop native bridge build/link routes passing across Linux job
+  `156195088929`, macOS job `156195088591`, and Windows job `156195089218`
+  (macOS AppKit `NSTextInputClient`, Windows IMM32/WndProc, Linux GTK IM
+  context). The portable core provides typed start/update/commit/cancel/caret/
+  selection/anchor commands, grapheme-cluster snapping, shared bidi visual
+  mapping, bounded limits with typed errors, deterministic JSON, and revisioned
+  diffs. The macOS fixture smoke observed required AppKit markers and the
+  composition visual marker under `behavior-evidence-not-physical-desktop-L3`
+  with candidate UI and physical-desktop L3 false, while Linux GTK and Windows
+  IMM32 runtime probes emitted explicit SKIP reasons. No external macOS
+  input-method session, real Windows/Linux composition session, TSF/IBus/Gtk
+  runtime, candidate-window UI rendering, physical-desktop L3, or mobile IME
+  bridge has been observed; compile/link, mapping, probes, and deterministic
+  seams are not runtime composition evidence, and `inputIme` stays `partial`.
 - **Sun text shaping is partial:** the provider catalog marks `TextShaping`
   partial even though fresh CI run `50534867927` observed all three
   deterministic text suites pass with repeat-identical reports:
@@ -202,7 +217,7 @@ and release boundary.
 | Renderer/backend policy | `moui_sun_renderer/backend/selector.mbt` and `selector_test.mbt`; `docs/compatibility.md`; fresh CI run `50534867927` observed GPU proof contract `4/4`, Linux GLES package `7/7` and smoke pass, Windows D3D12 package `12/12` and WARP smoke pass with 11 accepted shared scenes repeat-identical matching GLES, while fresh Linux Vulkan smoke skipped (no usable physical device) and Windows Vulkan/GLES runtime probes skipped (loaders missing); GPU remains partial | `verified` |
 | Text shaping | `checks/capabilities.json` marks `TextShaping` partial; fresh CI run `50534867927` observed `tests/text_conformance` 30/30, `tests/text_v2` 19/19, and `tests/text_v3` 23/23 with byte-identical reports across two runs | `partial` |
 | Accessibility | `moui_sun/accessibility` provides the portable core plus checked-in macOS NSAccessibility, Windows UIA, and Linux AT-SPI2 adapter packages over a shared deterministic host engine; fresh CI run `50534867927` observed build/link pass for all three, seams 14/14, two byte-identical 60/60 host-proof runs, and host engine 183/183. Fresh runtime probes are macOS/Windows code 1 available without inspector/screen reader, Linux code 2 unavailable (`atspi_init` returned 2). No inspector/screen-reader/physical-desktop L3 observation, and mobile bridges remain future work. | `partial` |
-| Input/IME | Fresh CI run `50534867927` macOS job observed `tests/macos_sun_ime_smoke/main.mbt` pass with `NSTextInputClient` markers under `behavior-evidence-not-physical-desktop-L3`; macOS-only, with no Windows/Linux native IME proof | `partial` |
+| Input/IME | `moui_sun/input/ime` provides the portable composition core plus checked-in macOS AppKit `NSTextInputClient`, Windows IMM32/WndProc, and Linux GTK IM context adapter packages over a shared pure-C host engine; fresh CI run `50618941578` attempt 2 observed focused tests `20/20`, pure-C engine `127/127`, byte-identical core `9/9` and desktop seam `48/48` proof repeats, Node tooling `18/18`, and all three desktop build/link routes passing. The macOS fixture smoke observed required AppKit markers and the composition visual marker under `behavior-evidence-not-physical-desktop-L3` with candidate UI/L3 flags false; Linux GTK and Windows IMM32 runtime probes explicitly skipped. No external input-method session, candidate UI rendering, physical-desktop L3, or mobile bridge is observed, so `inputIme` remains `partial` | `partial` |
 | Image loading | `moui_sun_renderer/renderer_image_codec_test.mbt` and `renderer_image_retry_test.mbt`; fresh CI provider tests 186/186 pass CPU codec/retry/lifecycle coverage | `verified` |
 | Layer/compositing | `checks/capabilities.json` marks `LayerCompositing` supported; renderer tests and `tests/golden` (fresh CI 4/4 on Linux, Windows, and macOS) cover layers, masks, blends, filters, caching, and deterministic pixels | `verified` |
 | API/release status | Owner-approved candidate modules at `0.12.0` over released baseline `0.11.0`, renderer/core pin pair `0.12.0`, and unchanged exact registry dependency `wzzc-dev/moui@0.11.2`; `checks/release-modules.json`, `docs/compatibility.md`, and the maturity scorecard record an unreleased external lab with `publicationClaimed: false`; `0.12.0` remains unpublished, untagged, and not yet resolved from Mooncakes, with actual publication/tag/release notes pending and no publish, tag, GitHub release, or merge in this candidate PR | `partial` |
@@ -222,6 +237,13 @@ moon run tests/accessibility_proof --target native -- --out artifacts/accessibil
 moon test moui_sun/accessibility/host_engine moui_sun/accessibility/macos moui_sun/accessibility/windows moui_sun/accessibility/linux tests/accessibility_hosts --target native
 moon run tests/accessibility_hosts_proof --target native -- --out artifacts/accessibility-hosts
 bash scripts/accessibility-desktop/build-linux.sh
+moon test moui_sun/input/ime/host_engine moui_sun/input/ime/macos moui_sun/input/ime/windows moui_sun/input/ime/linux tests/ime_core tests/ime_hosts --target native
+moon run tests/ime_proof --target native -- --out artifacts/ime
+moon run tests/ime_hosts_proof --target native -- --out artifacts/ime-hosts
+bash scripts/ime-desktop/build.sh
+node scripts/ime-desktop/validate-report.mjs artifacts/ime/report.json
+node scripts/ime-desktop/validate-report.mjs artifacts/ime-hosts/report.json
+node --test scripts/ime-desktop/validate-report.test.mjs scripts/ime-desktop/run-macos-smoke.test.mjs
 node tests/wasm_smoke/run.mjs
 node scripts/run-wasm-browser-smoke.mjs
 node --test tools/validate-wasm-browser-report.test.mjs
@@ -239,12 +261,18 @@ moon run tests/cpu_bench --target native -- \
   --compare-baseline tests/cpu_bench/baseline.json
 ```
 
-The macOS-only IME smoke is:
+The macOS-only fixture IME smoke and strict wrapper are:
 
 ```sh
 moon run tests/macos_sun_ime_smoke --target native
+node scripts/ime-desktop/run-macos-smoke.mjs
+node scripts/ime-desktop/validate-report.mjs \
+  artifacts/ime-desktop/macos-smoke.json --platform macos
 ```
 
+The wrapper passes only when required AppKit `NSTextInputClient` behavior
+markers are observed, emits an explicit `SKIP:` when the runner lacks a desktop
+session, and never claims candidate-window UI rendering or physical-desktop L3.
 The CPU benchmark fixes all scenes at 512x512 physical pixels and scale factor
 1.0. It reports a checksum, unsupported-command count, raw samples, median,
 p95, minimum, maximum, mean, and iterations per second. The checked-in baseline
@@ -426,6 +454,10 @@ command, and a test or case name.
 - `sun-text-conformance` — `local` — `tests/text_conformance/cases.mbt`; `moon run tests/text_conformance --target native -- --out artifacts/text-conformance`; cases `cjk.clusters.mixed_scripts`, `bidi.visual.latin_hebrew`, `emoji.zwj.cluster`; main CI run `50534867927` Linux job `155929363786` observed `30/30` with report and summary byte-identical across two runs
 - `sun-text-v2` — `local` — `tests/text_v2/cases.mbt`; `moon run tests/text_v2 --target native -- --out artifacts/text-v2`; cases `bidi.rtl_base.multiple_runs`, `bidi.brackets.display_mirroring`, `color.model.colr_v0_cpal_v1`, `renderer.color.pixels_alpha`, `renderer.pixels.byte_stable`; main CI run `50534867927` Linux job `155929363786` observed `19/19` with byte-identical reports across two runs
 - `sun-text-v3` — `local` — `tests/text_v3/cases.mbt`; `moon run tests/text_v3 --target native -- --out artifacts/text-v3`; cases `uba.isolate.nested`, `uba.reorder.level_sample`, `bidi.brackets.nested_canonical`, `color.v1.linear_gradient`, `color.v1.malformed_fallback`; main CI run `50534867927` Linux job `155929363786` observed `23/23` with byte-identical reports across two runs
+- `sun-ime-core` — `local` — `tests/ime_proof/main.mbt`; `moon run tests/ime_proof --target native -- --out artifacts/ime`; checks `start-update-commit`, `cancel-selection`, `consecutive-compositions`, `empty-preedit`, `caret-around-preedit`, `grapheme-and-bidi`, `anchor`, `errors-and-limits`, `serialization-and-diff`; fresh CI run `50618941578` attempt 2 at code head `3103bdd` observed `9/9` checks twice per desktop job with byte-identical reports (SHA-256 `324dc6ee6ab287d040f0cba69c0ed3a4b0644f84c6895cce3696d583de447d12`) under boundary `portable-ime-core-deterministic-not-platform-runtime-observation`
+- `sun-ime-hosts` — `local` — `tests/ime_hosts_proof/main.mbt`; `moon run tests/ime_hosts_proof --target native -- --out artifacts/ime-hosts`; test `macOS, Windows, and Linux deterministic host seams share the bridge contract`; fresh CI run `50618941578` attempt 2 observed focused MoonBit tests `20/20`, pure-C host-engine checks `127/127`, and `48/48` seam checks twice across 3 platforms with byte-identical reports (SHA-256 `d78b611b18b5eff8e8a67e0321255a7f61de1525d8487bfe57825433d9b3d760`) under boundary `deterministic-host-engine-seam-not-native-ime-runtime-or-physical-desktop-L3`
+- `sun-ime-desktop-routes` — `local` — `scripts/ime-desktop/build.sh`; `bash scripts/ime-desktop/build.sh`; test `desktop IME bridge build/link routes emit explicit SKIP when OS SDKs or runtime prerequisites are unavailable`; fresh CI run `50618941578` attempt 2 observed all three desktop bridge build/link routes passing (macOS AppKit `NSTextInputClient`, Windows IMM32/WndProc, Linux GTK IM context), pure-C host-engine `127/127`, and Node IME validator/runner tests `18/18`; runtime probes explicitly skipped under `native-api-probe-only-not-input-method-session-composition-or-candidate-ui-rendering-or-physical-desktop-L3`, and compile/link plus seams are not runtime composition observations
+- `sun-ime-macos-smoke` — `local` — `tests/macos_sun_ime_smoke/main.mbt`; `node scripts/ime-desktop/run-macos-smoke.mjs`; test `required AppKit NSTextInputClient markers and composition visual marker`; fresh CI run `50618941578` attempt 2 macOS job `156195088591` observed exit 0, required AppKit markers, and the composition visual marker under boundary `behavior-evidence-not-physical-desktop-L3` with `compositionVisualObserved`, `nativeImeSmokeObserved`, and `imeCompositionObserved` true while `candidateUiRenderingObserved` and `physicalDesktopL3Observed` remain false
 - `sun-ime-smoke` — `local` — `tests/macos_sun_ime_smoke/main.mbt`; `moon run tests/macos_sun_ime_smoke --target native`; smoke `native_ime_runtime_smoke=true`; main CI run `50534867927` macOS job `155929363850` observed it pass with exit 0 and `NSTextInputClient` markers under boundary `behavior-evidence-not-physical-desktop-L3`
 - `sun-images` — `local` — `moui_sun_renderer/renderer_image_codec_test.mbt`; `moon test moui_sun_renderer --target native`; test `sun renderer decodes jpeg data uri and local files`; main CI run `50534867927` Linux job `155929363786` observed provider `186/186` pass
 - `sun-layers` — `local` — `moui_sun_renderer/renderer_test.mbt`; `moon test moui_sun_renderer --target native`; test `sun renderer nested layers with opacity compositing`; main CI run `50534867927` observed native core pass across Linux (job `155929363786`), macOS (job `155929363850`), and Windows (job `155929363640`)
@@ -454,6 +486,19 @@ command, and a test or case name.
   interaction has been observed, announcement/focus behavior is limited to
   compiled/tested routes, and iOS UIKit, Android accessibility, and HarmonyOS
   ArkUI bridges remain future work.
+- MoUI/Sun IME is `partial`: the portable composition core, shared pure-C host
+  engine, and checked-in macOS AppKit `NSTextInputClient`, Windows IMM32/WndProc,
+  and Linux GTK IM context adapter routes build and test in CI with explicit
+  `SKIP:` probes and deterministic seam/proof reports. Fresh CI run
+  `50618941578` attempt 2 observed the macOS fixture smoke's required AppKit
+  markers and composition visual marker under `behavior-evidence-not-physical-desktop-L3`,
+  while Linux GTK and Windows IMM32 runtime probes explicitly skipped. No
+  external macOS input-method session, real Windows/Linux composition session,
+  TSF or IBus/Gtk runtime session, candidate-window UI rendering, physical-
+  desktop L3, or mobile iOS/Android/HarmonyOS IME bridge has been observed;
+  compile/link, mapping, probes, and seams are not runtime composition
+  observations, `inputIme` remains `partial`, and all 17 parity capability
+  cells stay as recorded.
 - MoUI/Sun text shaping is `partial`: all three text suites cover the exercised
   CPU cluster, caret, fallback, wrapping, bounded UBA levels/mirroring, and COLR
   v0/CPAL plus bounded COLR v1 paint paths. Full UCD/BN/BD16 UBA resolution,

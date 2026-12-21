@@ -149,19 +149,30 @@
     },
     "inputImage": {
       "status": "partial",
-      "scope": "Fresh CI run 50534867927 observed the macOS native IME smoke pass with NSTextInputClient markers and exit 0 under behavior-evidence-not-physical-desktop-L3; provider tests 186/186 pass CPU image codec/retry/async lifecycle coverage. No Windows/Linux native IME proof or GPU text/image parity exists",
+      "scope": "Fresh CI run 50618941578 attempt 2 at code head 3103bddf81aaa43a01165f49c6d053bf245d4fc3 observed focused MoonBit IME tests 20/20, pure-C host-engine checks 127/127, portable core proof 9/9 twice with byte-identical reports (SHA-256 324dc6ee6ab287d040f0cba69c0ed3a4b0644f84c6895cce3696d583de447d12), desktop seam proof 48/48 twice across macOS, Windows, and Linux with byte-identical reports (SHA-256 d78b611b18b5eff8e8a67e0321255a7f61de1525d8487bfe57825433d9b3d760), Node IME validator/runner tests 18/18, and all three desktop bridge build/link routes passing. The macOS fixture smoke observed required AppKit NSTextInputClient markers plus the composition visual marker under behavior-evidence-not-physical-desktop-L3 with candidate UI and physical-desktop L3 flags false; Linux GTK and Windows IMM32 runtime probes explicitly skipped. Provider tests 186/186 pass CPU image codec/retry/async lifecycle coverage. No external input-method session, real Windows/Linux composition session, candidate UI rendering, physical-desktop L3, mobile IME bridge, or GPU text/image parity is observed",
       "evidence": [
         "checks/host-targets.json",
         "tests/parity/matrix.json",
+        "docs/ime.md",
+        "moui_sun/input/ime",
+        "moui_sun/input/ime/host_engine/native/ime_engine.c",
+        "moui_sun/input/ime/macos/native/macos_ime.mm",
+        "moui_sun/input/ime/windows/native/windows_ime.cpp",
+        "moui_sun/input/ime/linux/native/linux_ime.c",
+        "tests/ime_proof/main.mbt",
+        "tests/ime_hosts_proof/main.mbt",
+        "scripts/ime-desktop/build.sh",
+        "scripts/ime-desktop/run-macos-smoke.mjs",
         "tests/macos_sun_ime_smoke/main.mbt",
         "moui_sun_renderer/renderer_image_codec_test.mbt",
         "moui_sun_renderer/renderer_image_retry_test.mbt",
         ".github/workflows/ci.yml"
       ],
       "remaining": [
-        "Cross-platform native IME proofs for Windows and Linux remain unobserved.",
+        "External macOS input-method sessions and candidate-window UI rendering remain unobserved; physical-desktop L3 composition evidence is not claimed.",
+        "No real Windows IMM32/TSF or Linux GTK/IBus composition session has been observed; fresh CI runtime probes explicitly skipped, and compile/link or deterministic seams are not runtime composition observations.",
         "GPU text/image parity remains unsupported outside the proof-only internal RGBA8 texture/composite path.",
-        "Mobile input parity and full mobile image/async-I/O parity remain unobserved; the iOS simulator report covers bounded Image rendering and AsyncImage in-memory state transitions only, and Android/HarmonyOS image/input cells remain unknown."
+        "Mobile input parity and full mobile image/async-I/O parity remain unobserved; mobile IME bridges are absent, the iOS simulator report covers bounded Image rendering and AsyncImage in-memory state transitions only, and Android/HarmonyOS image/input cells remain unknown."
       ]
     },
     "performance": {

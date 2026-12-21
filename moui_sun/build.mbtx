@@ -10,15 +10,20 @@ import {
 ///|
 /// Sun module prebuild hook (`--moonbit-unstable-prebuild`).
 ///
-/// The macOS NSAccessibility shim is compiled into a static archive only on
-/// macOS and linked into `moui_sun/accessibility/macos` through `link_configs`.
-/// Linux and Windows compile the portable fallback from `native-stub` and this
-/// hook emits no link configuration there, so AppKit, Foundation or Objective-C
-/// shims are never compiled or linked on those hosts. Windows UIA and Linux
-/// AT-SPI shims are compiled and linked by their checked-in desktop build
+/// The macOS NSAccessibility and NSTextInputClient shims are compiled into
+/// static archives only on macOS and linked into `moui_sun/accessibility/macos`
+/// and `moui_sun/input/ime/macos` through `link_configs`. Linux and Windows
+/// compile the portable fallbacks from `native-stub` and this hook emits no
+/// link configuration there, so AppKit, Foundation or Objective-C shims are
+/// never compiled or linked on those hosts. Windows UIA/IMM32 and Linux
+/// AT-SPI/GTK shims are compiled and linked by their checked-in desktop build
 /// scripts, and the shared pure-C host engine remains the deterministic seam.
 
 let macos_accessibility_link_flags : String =
+  "-framework AppKit -framework Foundation -lobjc -lc++ -lc++abi"
+
+///|
+let macos_ime_link_flags : String =
   "-framework AppKit -framework Foundation -lobjc -lc++ -lc++abi"
 
 ///|
@@ -247,6 +252,63 @@ async fn compile_macos_accessibility_archive(module_root : String) -> String {
 }
 
 ///|
+async fn compile_macos_ime_archive(module_root : String) -> String {
+  let native_dir = path_join(module_root, "input/ime/macos/native")
+  let engine_header = path_join(
+    module_root,
+    "input/ime/host_engine/native/ime_engine.h",
+  )
+  let source = path_join(native_dir, "macos_ime.mm")
+  let include_dir = moon_include_dir()
+  let stamp = source_stamp([source, engine_header])
+  let cache_dir = path_join(
+    module_root,
+    ".sun-ime-macos-cache/macos-\{stamp}",
+  )
+  let archive = path_join(
+    cache_dir,
+    "libmoui_sun_macos_ime.a",
+  )
+  if path_exists(archive) {
+    return archive
+  }
+  ensure_dir(cache_dir)
+  let object = path_join(cache_dir, "macos_ime.o")
+  let args : Array[String] = [
+    "-x",
+    "objective-c++",
+    "-std=c++17",
+    "-O2",
+    "-fobjc-arc",
+    "-I" + native_dir,
+  ]
+  if include_dir != "" {
+    args.push("-I" + include_dir)
+  }
+  args.push("-c")
+  args.push(source)
+  args.push("-o")
+  args.push(object)
+  let (code, _, err) = capture("clang++", args, module_root)
+  if code != 0 {
+    abort(
+      "failed to compile macOS NSTextInputClient source (\{err}) clang++ exited with \{code}",
+    )
+  }
+  let (archive_code, _, archive_err) = capture(
+    "ar",
+    ["rcs", archive, object],
+    module_root,
+  )
+  if archive_code != 0 {
+    abort(
+      "failed to archive macOS NSTextInputClient shim (ar exited with \{archive_code}): \{archive_err}",
+    )
+  }
+  archive
+}
+
+///|
 async fn main {
   let platform = host_platform()
   let module_root = match @env.current_dir() {
@@ -259,6 +321,11 @@ async fn main {
     link_configs.push((
       "wzzc-dev/moui_sun/accessibility/macos",
       link_path(archive) + " " + macos_accessibility_link_flags,
+    ))
+    let ime_archive = compile_macos_ime_archive(module_root)
+    link_configs.push((
+      "wzzc-dev/moui_sun/input/ime/macos",
+      link_path(ime_archive) + " " + macos_ime_link_flags,
     ))
   }
   emit([], link_configs)

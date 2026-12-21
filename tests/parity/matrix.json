@@ -728,6 +728,36 @@
       "name": "checked-in macOS NSAccessibility, Windows UIA, and Linux AT-SPI2 build/link scripts with explicit SKIP on unavailable SDK or runtime",
       "note": "Compile/link and deterministic-engine route evidence only; native runtime probes, accessibility inspectors, and screen readers remain unobserved."
     },
+    "sun-ime-core": {
+      "kind": "test",
+      "ref": "tests/ime_proof/main.mbt",
+      "name": "portable IME composition core with typed commands, grapheme/bidi snapping, typed anchor absence/invalidity, limits, errors, deterministic JSON, and revisioned diff",
+      "note": "Fresh CI run 50618941578 attempt 2 at code head 3103bddf81aaa43a01165f49c6d053bf245d4fc3 observed core proof 9/9 twice with byte-identical reports (SHA-256 324dc6ee6ab287d040f0cba69c0ed3a4b0644f84c6895cce3696d583de447d12) and boundary portable-ime-core-deterministic-not-platform-runtime-observation."
+    },
+    "sun-ime-hosts": {
+      "kind": "test",
+      "ref": "tests/ime_hosts_proof/main.mbt",
+      "name": "macOS, Windows, and Linux deterministic IME host seams and shared bridge contract over the pure-C host engine",
+      "note": "Fresh CI run 50618941578 attempt 2 at code head 3103bddf81aaa43a01165f49c6d053bf245d4fc3 observed focused IME tests 20/20, pure-C host-engine checks 127/127 in each desktop job, and desktop seam proof 48/48 twice with byte-identical reports (SHA-256 d78b611b18b5eff8e8a67e0321255a7f61de1525d8487bfe57825433d9b3d760) under boundary deterministic-host-engine-seam-not-native-ime-runtime-or-physical-desktop-L3."
+    },
+    "sun-ime-desktop-routes": {
+      "kind": "ci",
+      "ref": "scripts/ime-desktop/build.sh",
+      "name": "checked-in macOS AppKit NSTextInputClient, Windows IMM32/WndProc, and Linux GTK IM context native bridge build/link routes with portable unavailable fallbacks, typed probes, and explicit SKIPs",
+      "note": "Fresh CI run 50618941578 attempt 2 at code head 3103bddf81aaa43a01165f49c6d053bf245d4fc3 observed all three desktop build/link routes pass, pure-C host-engine 127/127, and Node validator/runner tests 18/18. macOS/Windows/Linux runtime API probes explicitly skipped under native-api-probe-only-not-input-method-session-composition-or-candidate-ui-rendering-or-physical-desktop-L3; compile/link and seams are not runtime composition observations."
+    },
+    "sun-ime-macos-smoke": {
+      "kind": "test",
+      "ref": "tests/macos_sun_ime_smoke/main.mbt",
+      "name": "macOS Sun native IME fixture smoke (native_ime_runtime_smoke=true) through the strict report wrapper",
+      "note": "Fresh CI run 50618941578 attempt 2 macOS job 156195088591 at code head 3103bddf81aaa43a01165f49c6d053bf245d4fc3 observed required AppKit NSTextInputClient markers, optional candidate-anchor/surrounding-text markers, and the composition visual marker; report records exit 0, compositionVisualObserved/nativeImeSmokeObserved/imeCompositionObserved true, candidateUiRenderingObserved and physicalDesktopL3Observed false, boundary behavior-evidence-not-physical-desktop-L3. Fixture-hosted behavior only; external input-method session, candidate UI rendering, and L3 remain unobserved."
+    },
+    "sun-ime-smoke": {
+      "kind": "test",
+      "ref": "tests/macos_sun_ime_smoke/main.mbt",
+      "name": "historical macOS Sun native IME fixture smoke evidence on merged main",
+      "note": "Historical main CI run 50534867927 macOS job 155929363850 at commit f3d0b7506622a66a8ea6f0bdf5d1a69954c45c7f observed the existing smoke pass with NSTextInputClient markers, exit 0, under behavior-evidence-not-physical-desktop-L3. It predates the portable IME core/adapters and was macOS-only behavior evidence."
+    },
     "gap-ios": {
       "kind": "gap-audit",
       "ref": "docs/ios-route.md#evidence-boundary-and-remaining-work",
@@ -784,6 +814,55 @@
       "No platform accessibility-inspector or screen-reader interaction has been observed.",
       "No mobile accessibility bridges exist yet (iOS UIKit, Android accessibility APIs, HarmonyOS ArkUI).",
       "Announcement and focus behavior is limited to what the desktop shims compiled/tested."
+    ]
+  },
+  "imeEvidence": {
+    "status": "partial",
+    "packages": [
+      "moui_sun/input/ime",
+      "moui_sun/input/ime/host_engine",
+      "moui_sun/input/ime/macos",
+      "moui_sun/input/ime/windows",
+      "moui_sun/input/ime/linux"
+    ],
+    "tests": [
+      "tests/ime_core",
+      "tests/ime_hosts",
+      "tests/ime_proof",
+      "tests/ime_hosts_proof"
+    ],
+    "verified": [
+      "sun-ime-core",
+      "sun-ime-hosts",
+      "sun-ime-desktop-routes",
+      "sun-ime-macos-smoke",
+      "sun-ime-smoke"
+    ],
+    "documentation": "docs/ime.md",
+    "ciObservation": {
+      "run": "https://github.com/moui-mbt/moui_sun/actions/runs/50618941578",
+      "attempt": 2,
+      "commit": "3103bddf81aaa43a01165f49c6d053bf245d4fc3",
+      "observedAt": "2026-12-20",
+      "linuxJob": 156195088929,
+      "macosJob": 156195088591,
+      "windowsJob": 156195089218,
+      "focusedMoonBitTests": "20/20",
+      "nodeValidatorAndRunnerTests": "18/18",
+      "pureCHostEngineChecks": "127/127",
+      "coreProof": "9/9 twice; byte-identical report SHA-256 324dc6ee6ab287d040f0cba69c0ed3a4b0644f84c6895cce3696d583de447d12",
+      "hostsProof": "48/48 twice across 3 platforms; byte-identical report SHA-256 d78b611b18b5eff8e8a67e0321255a7f61de1525d8487bfe57825433d9b3d760",
+      "buildRoutes": "macOS AppKit NSTextInputClient, Windows IMM32/WndProc, and Linux GTK IM context build/link passed; runtime API probes explicit SKIP",
+      "macosSmoke": "passed exit 0; required AppKit NSTextInputClient markers plus composition visual marker observed under behavior-evidence-not-physical-desktop-L3; candidate UI rendering and physical-desktop L3 false",
+      "historicalSmoke": "main CI run 50534867927 macOS job 155929363850 at f3d0b7506622a66a8ea6f0bdf5d1a69954c45c7f observed the earlier macOS-only fixture smoke pass"
+    },
+    "evidenceBoundary": "portable-core-proof-deterministic-host-engine-seam-and-compile-link-not-native-ime-runtime-or-physical-desktop-L3",
+    "gaps": [
+      "No external macOS input-method session, Windows/Linux real composition session, TSF composition path, IBus/Gtk runtime session, or candidate-window UI rendering has been observed.",
+      "Linux/Windows runtime API probes explicitly skipped in fresh CI; compile/link and deterministic seams are not runtime composition observations.",
+      "Physical-desktop L3 presentation or composition evidence is not claimed.",
+      "No mobile IME bridges exist for iOS, Android, or HarmonyOS.",
+      "inputIme remains partial and all 17 parity capability cells remain unchanged."
     ]
   },
   "wasmWebEvidence": {
@@ -1538,6 +1617,46 @@
         "purpose": "Run the deterministic host-engine proof and write a byte-identical report; not native runtime, inspector, or screen-reader evidence",
         "platforms": ["linux", "macos", "windows"],
         "command": ["moon", "run", "tests/accessibility_hosts_proof", "--target", "native", "--", "--out", "artifacts/accessibility-hosts"],
+        "default": false,
+        "timeoutMs": 300000
+      },
+      {
+        "id": "sun-ime-core",
+        "purpose": "Run focused portable IME core and desktop adapter seam tests; deterministic contract evidence, not platform runtime composition observation",
+        "platforms": ["linux", "macos", "windows"],
+        "command": ["moon", "test", "moui_sun/input/ime/host_engine", "moui_sun/input/ime/macos", "moui_sun/input/ime/windows", "moui_sun/input/ime/linux", "tests/ime_core", "tests/ime_hosts", "--target", "native"],
+        "default": false,
+        "timeoutMs": 600000
+      },
+      {
+        "id": "sun-ime-core-proof",
+        "purpose": "Run the nine-check portable IME core proof and write a report; deterministic core evidence, not platform runtime observation",
+        "platforms": ["linux", "macos", "windows"],
+        "command": ["moon", "run", "tests/ime_proof", "--target", "native", "--", "--out", "artifacts/ime"],
+        "default": false,
+        "timeoutMs": 300000
+      },
+      {
+        "id": "sun-ime-hosts-proof",
+        "purpose": "Run the 48-check macOS, Windows, and Linux deterministic host-seam proof; not native IME runtime or physical-desktop L3 evidence",
+        "platforms": ["linux", "macos", "windows"],
+        "command": ["moon", "run", "tests/ime_hosts_proof", "--target", "native", "--", "--out", "artifacts/ime-hosts"],
+        "default": false,
+        "timeoutMs": 300000
+      },
+      {
+        "id": "sun-ime-desktop-routes",
+        "purpose": "Build and link the macOS AppKit NSTextInputClient, Windows IMM32/WndProc, or Linux GTK IM context bridge with system SDKs; emit explicit SKIP when prerequisites are unavailable",
+        "platforms": ["linux", "macos", "windows"],
+        "command": ["bash", "scripts/ime-desktop/build.sh"],
+        "default": false,
+        "timeoutMs": 600000
+      },
+      {
+        "id": "sun-ime-macos-smoke",
+        "purpose": "Run the existing macOS Sun native IME fixture smoke through the strict wrapper; required AppKit markers pass or explicit SKIP, candidate UI and L3 never claimed",
+        "platforms": ["macos"],
+        "command": ["node", "scripts/ime-desktop/run-macos-smoke.mjs"],
         "default": false,
         "timeoutMs": 300000
       }
