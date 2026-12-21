@@ -23,7 +23,7 @@ import {
 let macos_accessibility_link_flags : String = "-framework AppKit -framework Foundation -lobjc -lc++ -lc++abi"
 
 ///|
-let macos_shaping_link_flags : String = "-framework CoreText -framework CoreFoundation -framework AppKit -lobjc -lc++ -lc++abi"
+let macos_shaping_link_flags : String = "-framework CoreText -framework CoreFoundation -framework Foundation -framework AppKit -lobjc -lc++ -lc++abi"
 
 ///|
 let linux_shaping_link_flags : String = "-lharfbuzz -lm"
@@ -427,6 +427,110 @@ async fn compile_linux_shaping_fallback_archive(module_root : String) -> String 
 }
 
 ///|
+async fn macos_coretext_sdk_path() -> String {
+  let (code, out, _) = capture(
+    "xcrun",
+    ["--sdk", "macosx", "--show-sdk-path"],
+    ".",
+  )
+  if code == 0 {
+    out.trim().to_owned()
+  } else {
+    ""
+  }
+}
+
+///|
+async fn compile_macos_coretext_shaping_archive(
+  module_root : String,
+) -> (String, Bool) {
+  let native_dir = path_join(module_root, "text/shaping/macos/native")
+  let protocol_header = path_join(
+    module_root, "text/shaping/native/shaping_protocol.h",
+  )
+  let source = path_join(native_dir, "coretext_shaping.mm")
+  let fallback_source = path_join(native_dir, "sun_macos_shaping_unavailable.c")
+  let sdk_path = macos_coretext_sdk_path()
+  let real = sdk_path != ""
+  let stamp = source_stamp([source, fallback_source, protocol_header])
+  let cache_name = if real {
+    "coretext-real-\{stamp}"
+  } else {
+    "coretext-fallback-\{stamp}"
+  }
+  let cache_dir = path_join(
+    module_root,
+    ".sun-shaping-macos-cache/" + cache_name,
+  )
+  let archive_name = if real {
+    "libmoui_sun_macos_shaping_coretext.a"
+  } else {
+    "libmoui_sun_macos_shaping_coretext_fallback.a"
+  }
+  let archive = path_join(cache_dir, archive_name)
+  if path_exists(archive) {
+    return (archive, real)
+  }
+  ensure_dir(cache_dir)
+  if real {
+    let object = path_join(cache_dir, "coretext_shaping.o")
+    let args : Array[String] = [
+      "-x", "objective-c++", "-std=c++17", "-O2", "-fobjc-arc", "-Wall", "-Wextra",
+      "-isysroot", sdk_path, "-c", source, "-o", object,
+    ]
+    let (code, _, err) = capture("clang++", args, module_root)
+    if code != 0 {
+      abort(
+        "failed to compile macOS CoreText shaping shim (clang++ exited with \{code}): \{err}",
+      )
+    }
+    let (archive_code, _, archive_err) = capture(
+      "ar",
+      ["rcs", archive, object],
+      module_root,
+    )
+    if archive_code != 0 {
+      abort(
+        "failed to archive macOS CoreText shaping shim (ar exited with \{archive_code}): \{archive_err}",
+      )
+    }
+    return (archive, true)
+  }
+  let object = path_join(cache_dir, "sun_macos_shaping_unavailable.o")
+  let include_dir = moon_include_dir()
+  let args : Array[String] = [
+    "-std=c11",
+    "-O2",
+    "-DMOUI_SUN_SHAPING_FORCE_FALLBACK",
+    "-I" + native_dir,
+  ]
+  if include_dir != "" {
+    args.push("-I" + include_dir)
+  }
+  args.push("-c")
+  args.push(fallback_source)
+  args.push("-o")
+  args.push(object)
+  let (code, _, err) = capture("clang", args, module_root)
+  if code != 0 {
+    abort(
+      "failed to compile macOS CoreText fallback shim (clang exited with \{code}): \{err}",
+    )
+  }
+  let (archive_code, _, archive_err) = capture(
+    "ar",
+    ["rcs", archive, object],
+    module_root,
+  )
+  if archive_code != 0 {
+    abort(
+      "failed to archive macOS CoreText fallback shim (ar exited with \{archive_code}): \{archive_err}",
+    )
+  }
+  (archive, false)
+}
+
+///|
 async fn main {
   let platform = host_platform()
   let module_root = match @env.current_dir() {
@@ -449,6 +553,15 @@ async fn main {
         link_path(ime_archive) + " " + macos_ime_link_flags,
       ),
     )
+    let (shaping_archive, real_coretext) = compile_macos_coretext_shaping_archive(
+      module_root,
+    )
+    let shaping_link = if real_coretext {
+      link_path(shaping_archive) + " " + macos_shaping_link_flags
+    } else {
+      link_path(shaping_archive)
+    }
+    link_configs.push(("wzzc-dev/moui_sun/text/shaping/macos", shaping_link))
   }
   if platform == "linux" {
     if linux_harfbuzz_available(module_root) {
