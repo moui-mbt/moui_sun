@@ -118,6 +118,45 @@ function makeReport(overrides = {}) {
   return finishReport(base);
 }
 
+function makeNonPassedReport(status, overrides = {}) {
+  const reason =
+    status === "compile-only"
+      ? "compile-only: SKIP: no runtime font was found for proof"
+      : status === "incomplete"
+        ? "incomplete: runtime proof failed"
+        : "SKIP: runtime backend is unavailable";
+  const compile =
+    status === "skipped"
+      ? {
+          status: "skipped",
+          compiled: false,
+          linked: false,
+          archive: "",
+          systemLibraries: [],
+          log: "",
+        }
+      : {
+          status: "passed",
+          compiled: true,
+          linked: true,
+          archive: "artifacts/libshaping.a",
+          systemLibraries: ["harfbuzz"],
+          log: "",
+        };
+  return makeReport({
+    status,
+    reason,
+    runtimeObserved: false,
+    compileOnly: status === "compile-only",
+    repeatByteIdentical: false,
+    backendVersion: "",
+    fonts: [],
+    cases: [],
+    compile,
+    ...overrides,
+  });
+}
+
 function expectInvalid(report, pattern, options = {}) {
   assert.throws(
     () => assertValidReport(report, { verifyFiles: false, ...options }),
@@ -607,6 +646,163 @@ test("accepts explicit skipped, compile-only, and incomplete reports", () => {
   assert.doesNotThrow(() => assertValidReport(incomplete, { verifyFiles: false }));
 });
 
+test("accepts desktop CoreText and DirectWrite skipped, compile-only, and incomplete reports", () => {
+  const macSkipped = makeNonPassedReport("skipped", {
+    platform: "macos",
+    backend: "coretext",
+    reason:
+      "SKIP: macOS CoreText SDK headers, framework, compiler, or Node is unavailable",
+  });
+  assert.doesNotThrow(() =>
+    assertValidReport(macSkipped, {
+      verifyFiles: false,
+      expectedPlatform: "macos",
+      expectedBackend: "coretext",
+    }),
+  );
+
+  const winCompileOnly = makeNonPassedReport("compile-only", {
+    platform: "windows",
+    backend: "directwrite",
+    reason:
+      "compile-only: SKIP: DirectWrite availability probe reported unavailable (HRESULT 0x8007007E)",
+    compile: {
+      status: "passed",
+      compiled: true,
+      linked: true,
+      archive: "artifacts/shaping.lib",
+      systemLibraries: ["DWrite", "OleAut32", "User32", "Version", "Kernel32", "Ole32"],
+      log: "artifacts/windows-build.log",
+    },
+  });
+  assert.doesNotThrow(() =>
+    assertValidReport(winCompileOnly, {
+      verifyFiles: false,
+      expectedPlatform: "windows",
+      expectedBackend: "directwrite",
+    }),
+  );
+
+  const macIncomplete = makeNonPassedReport("incomplete", {
+    platform: "macos",
+    backend: "coretext",
+    reason:
+      "incomplete: installed CoreText font candidates did not satisfy Latin ligature proof",
+    compile: {
+      status: "passed",
+      compiled: true,
+      linked: true,
+      archive: "artifacts/libshaping.a",
+      systemLibraries: [
+        "CoreText",
+        "CoreFoundation",
+        "Foundation",
+        "AppKit",
+        "objc",
+        "c++",
+        "c++abi",
+      ],
+      log: "artifacts/macos-build.log",
+    },
+  });
+  assert.doesNotThrow(() =>
+    assertValidReport(macIncomplete, {
+      verifyFiles: false,
+      expectedPlatform: "macos",
+      expectedBackend: "coretext",
+    }),
+  );
+
+  const winCompileFailed = makeNonPassedReport("incomplete", {
+    platform: "windows",
+    backend: "directwrite",
+    reason: "incomplete: DirectWrite shim compile failed; see the build log",
+    compile: {
+      status: "failed",
+      compiled: false,
+      linked: false,
+      archive: "",
+      systemLibraries: [],
+      log: "artifacts/windows-build.log",
+    },
+  });
+  assert.doesNotThrow(() =>
+    assertValidReport(winCompileFailed, {
+      verifyFiles: false,
+      expectedPlatform: "windows",
+      expectedBackend: "directwrite",
+    }),
+  );
+});
+
+test("rejects non-passed reports that claim runtime fields", () => {
+  const base = makeNonPassedReport("compile-only", {
+    platform: "macos",
+    backend: "coretext",
+    compile: {
+      status: "passed",
+      compiled: true,
+      linked: true,
+      archive: "artifacts/libshaping.a",
+      systemLibraries: ["CoreText", "CoreFoundation", "AppKit"],
+      log: "",
+    },
+  });
+  expectInvalid(
+    { ...base, backendVersion: "CoreText 1.0", checksum: "" },
+    /non-passed report must not record backend runtime version/,
+  );
+  expectInvalid(
+    {
+      ...base,
+      fonts: [
+        {
+          id: "fixture",
+          path: "/system/font.ttf",
+          bytes: 128,
+          sha256: "a".repeat(64),
+        },
+      ],
+    },
+    /non-passed report must not record runtime fonts/,
+  );
+  expectInvalid(
+    { ...base, cases: [passedCase()] },
+    /non-passed report must not record runtime cases/,
+  );
+  expectInvalid(
+    { ...base, checksum: "b".repeat(64) },
+    /non-passed report must have empty checksum/,
+  );
+  expectInvalid(
+    { ...base, repeatByteIdentical: true },
+    /non-passed report must not claim byte-identical runtime repeat/,
+  );
+});
+
+test("rejects notdef glyph ids and fabricated desktop runtime versions", () => {
+  const notdef = makeReport();
+  notdef.cases[0].glyphs[0].glyphId = 0;
+  notdef.cases[0].checksum = caseChecksum(notdef.cases[0]);
+  finishReport(notdef);
+  expectInvalid(notdef, /glyphId must be a positive integer \(notdef glyph id 0/);
+
+  const desktopMissingVersion = makeReport({
+    platform: "macos",
+    backend: "coretext",
+    backendVersion: "",
+    compile: {
+      status: "passed",
+      compiled: true,
+      linked: true,
+      archive: "artifacts/libshaping.a",
+      systemLibraries: ["CoreText", "CoreFoundation", "AppKit"],
+      log: "",
+    },
+  });
+  expectInvalid(desktopMissingVersion, /backendVersion is empty/);
+});
+
 test("rejects dishonest status labels and missing evidence reasons", () => {
   expectInvalid(
     makeReport({
@@ -648,6 +844,7 @@ test("rejects dishonest status labels and missing evidence reasons", () => {
       reason: "no runtime font",
       runtimeObserved: false,
       compileOnly: true,
+      repeatByteIdentical: false,
       backendVersion: "",
       fonts: [],
       cases: [],

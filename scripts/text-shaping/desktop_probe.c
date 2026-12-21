@@ -287,6 +287,18 @@ static const ProbeCase LATIN_ARABIC_CASES[] = {
     {"empty_text", "", "Latn", "en", "ltr", 0, 16.0, 5},
 };
 
+static const ProbeCase LATIN_CASES[] = {
+    {"latin_ligature", "fi", "Latn", "en", "ltr", 0, 16.0, 1},
+    {"latin_combining", "e\xcc\x81", "Latn", "en", "ltr", 0, 16.0, 2},
+    {"empty_text", "", "Latn", "en", "ltr", 0, 16.0, 5},
+};
+
+static const ProbeCase ARABIC_CASES[] = {
+    {"arabic_contextual", "سلام", "Arab", "ar", "rtl", 1, 16.0, 3},
+    /* Arabic سَلام (seen + fatha + lam + alef + meem). */
+    {"arabic_mark", "سَلام", "Arab", "ar", "rtl", 1, 16.0, 4},
+};
+
 static const ProbeCase DEVANAGARI_CASES[] = {
     {"devanagari_cluster", "कि", "Deva", "hi", "ltr", 0, 18.0, 6},
     {"devanagari_combining_mark", "कँ", "Deva", "hi", "ltr", 0, 18.0, 7},
@@ -379,6 +391,10 @@ static int32_t run_case(FILE *stream, const ProbeCase *probe_case,
   int32_t advance_count = 0;
   double sum_advance = 0.0;
   int32_t previous_cluster = -1;
+  int32_t unique_clusters = 0;
+  int32_t mark_offset_observed = 0;
+  int32_t has_mark_flag = 0;
+  int32_t has_contextual_evidence = 0;
   for (int32_t index = 0; index < glyph_count; index++) {
     const uint8_t *record =
         glyph_base + index * MOUI_SHAPING_GLYPH_RECORD_BYTES;
@@ -401,6 +417,13 @@ static int32_t run_case(FILE *stream, const ProbeCase *probe_case,
       free(out);
       return -1;
     }
+    if (text_utf16_len > 0 && glyph_id == 0) {
+      fputs("{\"failed\":true,\"error\":\"notdef glyph observed for non-empty text\"}\n",
+            stream);
+      free(packet);
+      free(out);
+      return -1;
+    }
     if (previous_cluster >= 0) {
       if (probe_case->direction_code == 1 && cluster > previous_cluster) {
         fputs("{\"failed\":true,\"error\":\"RTL glyph clusters are not monotonic\"}\n",
@@ -417,7 +440,20 @@ static int32_t run_case(FILE *stream, const ProbeCase *probe_case,
         return -1;
       }
     }
+    if (index == 0 || cluster != previous_cluster) {
+      unique_clusters += 1;
+    }
     previous_cluster = cluster;
+    if ((flags & MOUI_SHAPING_FLAG_MARK) != 0) {
+      has_mark_flag = 1;
+      if (x_offset != 0.0 || y_offset != 0.0) {
+        mark_offset_observed = 1;
+      }
+    }
+    if ((flags & (MOUI_SHAPING_FLAG_LIGATURE | MOUI_SHAPING_FLAG_CONTEXTUAL |
+                  MOUI_SHAPING_FLAG_SUBSTITUTE)) != 0) {
+      has_contextual_evidence = 1;
+    }
     if (x_advance > 0.0) {
       advance_count += 1;
     }
@@ -428,6 +464,57 @@ static int32_t run_case(FILE *stream, const ProbeCase *probe_case,
       !isfinite(sum_advance) ||
       fabs(total_advance - sum_advance) > 0.01) {
     fputs("{\"failed\":true,\"error\":\"advance width inconsistency\"}\n",
+          stream);
+    free(packet);
+    free(out);
+    return -1;
+  }
+  int32_t collapse_observed =
+      glyph_count > 0 && unique_clusters < text_utf16_len;
+  if (text_utf16_len == 0) {
+    if (glyph_count != 0 || total_advance != 0.0 || advance_count != 0) {
+      fputs("{\"failed\":true,\"error\":\"empty text must produce no glyphs or advance\"}\n",
+            stream);
+      free(packet);
+      free(out);
+      return -1;
+    }
+  } else if (glyph_count <= 0 || total_advance <= 0.0 ||
+             advance_count <= 0) {
+    fputs("{\"failed\":true,\"error\":\"non-empty text must produce glyphs and positive advance\"}\n",
+          stream);
+    free(packet);
+    free(out);
+    return -1;
+  }
+  if (strcmp(probe_case->id, "latin_ligature") == 0 && !collapse_observed) {
+    fputs("{\"failed\":true,\"error\":\"Latin ligature proof did not observe cluster collapse\"}\n",
+          stream);
+    free(packet);
+    free(out);
+    return -1;
+  }
+  if (strcmp(probe_case->id, "arabic_contextual") == 0 &&
+      !has_contextual_evidence && !collapse_observed) {
+    fputs("{\"failed\":true,\"error\":\"Arabic contextual proof observed neither substitution nor cluster collapse\"}\n",
+          stream);
+    free(packet);
+    free(out);
+    return -1;
+  }
+  if (strcmp(probe_case->id, "arabic_mark") == 0 &&
+      (!has_mark_flag ||
+       (!has_contextual_evidence && !collapse_observed))) {
+    fputs("{\"failed\":true,\"error\":\"Arabic mark proof did not observe mark and contextual evidence\"}\n",
+          stream);
+    free(packet);
+    free(out);
+    return -1;
+  }
+  if ((strcmp(probe_case->id, "devanagari_cluster") == 0 ||
+       strcmp(probe_case->id, "devanagari_combining_mark") == 0) &&
+      !collapse_observed && !mark_offset_observed) {
+    fputs("{\"failed\":true,\"error\":\"Devanagari proof observed neither cluster collapse nor mark placement\"}\n",
           stream);
     free(packet);
     free(out);
@@ -591,26 +678,36 @@ int main(int argc, char **argv) {
   fputs(",\"probe\":", stream);
   write_probe_json(stream, &probe, 1);
   fputs(",\"cases\":[", stream);
-  int32_t count = 0;
+  const ProbeCase *suite_cases = NULL;
+  int32_t suite_case_count = 0;
   if (strcmp(suite, "latin-arabic") == 0) {
-    for (int32_t index = 0; index < 5; index++) {
-      if (run_case(stream, &LATIN_ARABIC_CASES[index], font_path, count == 0) !=
-          0) {
-        return 2;
-      }
-      count += 1;
-    }
+    suite_cases = LATIN_ARABIC_CASES;
+    suite_case_count = 5;
+  } else if (strcmp(suite, "latin") == 0) {
+    suite_cases = LATIN_CASES;
+    suite_case_count = 3;
+  } else if (strcmp(suite, "arabic") == 0) {
+    suite_cases = ARABIC_CASES;
+    suite_case_count = 2;
   } else if (strcmp(suite, "devanagari") == 0) {
-    for (int32_t index = 0; index < 2; index++) {
-      if (run_case(stream, &DEVANAGARI_CASES[index], font_path, count == 0) !=
-          0) {
-        return 2;
-      }
-      count += 1;
-    }
+    suite_cases = DEVANAGARI_CASES;
+    suite_case_count = 2;
   } else {
     fprintf(stderr, "unknown suite: %s\n", suite);
+    if (out_path[0] != '\0') {
+      fclose(stream);
+    }
     return 2;
+  }
+  int32_t count = 0;
+  for (int32_t index = 0; index < suite_case_count; index++) {
+    if (run_case(stream, &suite_cases[index], font_path, count == 0) != 0) {
+      if (out_path[0] != '\0') {
+        fclose(stream);
+      }
+      return 2;
+    }
+    count += 1;
   }
   fputs("]}\n", stream);
   if (out_path[0] != '\0') {

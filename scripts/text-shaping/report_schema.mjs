@@ -251,8 +251,8 @@ function validateCase(caseRecord, fontsById, label) {
     const glyphLabel = `${label} glyph ${index}`;
     require(glyph && typeof glyph === "object", `${glyphLabel}: missing`);
     require(
-      Number.isInteger(glyph.glyphId) && glyph.glyphId >= 0,
-      `${glyphLabel}: glyphId invalid`,
+      Number.isInteger(glyph.glyphId) && glyph.glyphId > 0,
+      `${glyphLabel}: glyphId must be a positive integer (notdef glyph id 0 is not runtime proof)`,
     );
     require(
       Number.isInteger(glyph.clusterOffset) &&
@@ -516,6 +516,8 @@ export function assertValidReport(report, options = {}) {
     );
   } else {
     require(report.runtimeObserved === false, `${label}: non-passed report must not claim runtime observation`);
+    require(report.repeatByteIdentical === false,
+      `${label}: non-passed report must not claim byte-identical runtime repeat`);
     require(report.backendVersion === "", `${label}: non-passed report must not record backend runtime version`);
     require(report.fonts.length === 0, `${label}: non-passed report must not record runtime fonts`);
     require(report.cases.length === 0, `${label}: non-passed report must not record runtime cases`);
