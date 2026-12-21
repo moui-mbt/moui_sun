@@ -320,6 +320,7 @@ static int32_t moui_macos_ct_load_font(const MouiShapingRequest *request,
   CTFontDescriptorRef matched = NULL;
   CTFontDescriptorRef final_descriptor = NULL;
   CTFontRef font = NULL;
+  CFIndex descriptor_count = 0;
   int32_t status = MOUI_SHAPING_STATUS_OK;
   const char *reason = "";
   *out_font = NULL;
@@ -361,7 +362,7 @@ static int32_t moui_macos_ct_load_font(const MouiShapingRequest *request,
         "font data is missing, unreadable, or CoreText did not return font descriptors";
     goto cleanup;
   }
-  CFIndex descriptor_count = CFArrayGetCount(descriptors);
+  descriptor_count = CFArrayGetCount(descriptors);
   if (descriptor_count <= 0 ||
       (CFIndex)request->font_index >= descriptor_count) {
     status = MOUI_SHAPING_STATUS_INVALID_FONT;
@@ -508,6 +509,29 @@ extern "C" int32_t moui_macos_shaping_shape(const uint8_t *request_packet,
   CFDictionaryRef attributes = NULL;
   CFAttributedStringRef attributed = NULL;
   CTLineRef line = NULL;
+  int32_t point_count = 0;
+  int32_t text_utf16_len = 0;
+  int32_t decode_status = 0;
+  double ascent = 0.0;
+  double descent = 0.0;
+  const char *metrics_reason = "";
+  int32_t metrics_kind = MOUI_SHAPING_METRICS_ABSENT;
+  CTWritingDirection direction = kCTWritingDirectionLeftToRight;
+  CTParagraphStyleSetting direction_setting;
+  const void *attribute_keys[2] = {
+      (const void *)kCTFontAttributeName,
+      (const void *)kCTParagraphStyleAttributeName,
+  };
+  const void *attribute_values[2] = {NULL, NULL};
+  CFArrayRef runs = NULL;
+  CFIndex run_count = 0;
+  CFIndex total_glyphs = 0;
+  int32_t glyph_count = 0;
+  size_t allocation_count = 1;
+  int32_t cursor = 0;
+  double total_advance = 0.0;
+  double pen_x = 0.0;
+  MouiShapingResponseHeader header;
   int32_t result = -1;
   const char *load_reason = "";
   int32_t font_status =
@@ -525,9 +549,7 @@ extern "C" int32_t moui_macos_shaping_shape(const uint8_t *request_packet,
         0, 0, "CoreText bridge could not allocate the bounded codepoint buffer");
     goto cleanup;
   }
-  int32_t point_count = 0;
-  int32_t text_utf16_len = 0;
-  int32_t decode_status = moui_shaping_decode_utf8_points(
+  decode_status = moui_shaping_decode_utf8_points(
       request->text, request->text_len, points, MOUI_SHAPING_MAX_TEXT_UTF16,
       &point_count, &text_utf16_len);
   if (decode_status != 0 ||
@@ -539,14 +561,10 @@ extern "C" int32_t moui_macos_shaping_shape(const uint8_t *request_packet,
     goto cleanup;
   }
 
-  double ascent = 0.0;
-  double descent = 0.0;
-  const char *metrics_reason = "";
-  int32_t metrics_kind =
+  metrics_kind =
       moui_macos_ct_font_metrics(font, &ascent, &descent, &metrics_reason);
 
   if (request->text_len == 0) {
-    MouiShapingResponseHeader header;
     memset(&header, 0, sizeof(header));
     header.status = MOUI_SHAPING_STATUS_OK;
     header.backend_code = MOUI_SHAPING_BACKEND_CORETEXT;
@@ -567,10 +585,9 @@ extern "C" int32_t moui_macos_shaping_shape(const uint8_t *request_packet,
     goto cleanup;
   }
 
-  CTWritingDirection direction =
+  direction =
       request->direction == 0 ? kCTWritingDirectionLeftToRight
                               : kCTWritingDirectionRightToLeft;
-  CTParagraphStyleSetting direction_setting;
   direction_setting.spec = kCTParagraphStyleSpecifierBaseWritingDirection;
   direction_setting.valueSize = sizeof(CTWritingDirection);
   direction_setting.value = &direction;
@@ -592,12 +609,8 @@ extern "C" int32_t moui_macos_shaping_shape(const uint8_t *request_packet,
         "CoreText could not create a UTF-16 string matching the source text");
     goto cleanup;
   }
-  const void *attribute_keys[2] = {
-      (const void *)kCTFontAttributeName,
-      (const void *)kCTParagraphStyleAttributeName,
-  };
-  const void *attribute_values[2] = {(const void *)font,
-                                     (const void *)paragraph};
+  attribute_values[0] = (const void *)font;
+  attribute_values[1] = (const void *)paragraph;
   attributes = CFDictionaryCreate(
       kCFAllocatorDefault, attribute_keys, attribute_values, 2,
       &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
@@ -622,15 +635,15 @@ extern "C" int32_t moui_macos_shaping_shape(const uint8_t *request_packet,
         0, 0, "CoreText could not create a text line");
     goto cleanup;
   }
-  CFArrayRef runs = CTLineGetGlyphRuns(line);
+  runs = CTLineGetGlyphRuns(line);
   if (runs == NULL) {
     result = moui_macos_ct_write_error(
         out, out_bytes, MOUI_SHAPING_STATUS_RUNTIME_ERROR, request->revision,
         0, 0, "CoreText did not return glyph runs for the shaped line");
     goto cleanup;
   }
-  CFIndex run_count = CFArrayGetCount(runs);
-  CFIndex total_glyphs = 0;
+  run_count = CFArrayGetCount(runs);
+  total_glyphs = 0;
   for (CFIndex run_index = 0; run_index < run_count; run_index++) {
     CTRunRef run = (CTRunRef)CFArrayGetValueAtIndex(runs, run_index);
     if (run == NULL) {
@@ -663,9 +676,8 @@ extern "C" int32_t moui_macos_shaping_shape(const uint8_t *request_packet,
         0, 0, "CoreText line glyph count disagrees with its glyph runs");
     goto cleanup;
   }
-  int32_t glyph_count = (int32_t)total_glyphs;
-  size_t allocation_count =
-      glyph_count > 0 ? (size_t)glyph_count : (size_t)1;
+  glyph_count = (int32_t)total_glyphs;
+  allocation_count = glyph_count > 0 ? (size_t)glyph_count : (size_t)1;
   records = (MouiShapingGlyphRecord *)malloc(
       sizeof(MouiShapingGlyphRecord) * allocation_count);
   glyph_ids = (CGGlyph *)malloc(sizeof(CGGlyph) * allocation_count);
@@ -680,7 +692,7 @@ extern "C" int32_t moui_macos_shaping_shape(const uint8_t *request_packet,
         0, 0, "CoreText bridge could not allocate bounded glyph arrays");
     goto cleanup;
   }
-  int32_t cursor = 0;
+  cursor = 0;
   for (CFIndex run_index = 0; run_index < run_count; run_index++) {
     CTRunRef run = (CTRunRef)CFArrayGetValueAtIndex(runs, run_index);
     CFIndex run_glyph_count = CTRunGetGlyphCount(run);
@@ -717,8 +729,8 @@ extern "C" int32_t moui_macos_shaping_shape(const uint8_t *request_packet,
     }
     clusters[index] = cluster;
   }
-  double total_advance = 0.0;
-  double pen_x = 0.0;
+  total_advance = 0.0;
+  pen_x = 0.0;
   for (int32_t index = 0; index < glyph_count; index++) {
     double x_advance = (double)advances[index].width;
     double y_advance = -(double)advances[index].height;
@@ -753,7 +765,6 @@ extern "C" int32_t moui_macos_shaping_shape(const uint8_t *request_packet,
         0, 0, "CoreText shaped advances sum to a negative or non-finite width");
     goto cleanup;
   }
-  MouiShapingResponseHeader header;
   memset(&header, 0, sizeof(header));
   header.status = MOUI_SHAPING_STATUS_OK;
   header.backend_code = MOUI_SHAPING_BACKEND_CORETEXT;

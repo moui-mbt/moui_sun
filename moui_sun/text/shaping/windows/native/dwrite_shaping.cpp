@@ -723,6 +723,16 @@ static int32_t moui_dwrite_load_font(
   MouiDwriteFontLoader *loader = NULL;
   IDWriteFontFile *font_file = NULL;
   IDWriteFontFace *font_face = NULL;
+  HRESULT hr = S_OK;
+  int32_t needed = 0;
+  BOOL is_supported = FALSE;
+  DWRITE_FONT_FILE_TYPE file_type = DWRITE_FONT_FILE_TYPE_UNKNOWN;
+  DWRITE_FONT_FACE_TYPE face_type = DWRITE_FONT_FACE_TYPE_UNKNOWN;
+  UINT32 face_count = 0;
+  HRESULT analyze_result = S_OK;
+  bool supported_type = false;
+  IDWriteFontFile *font_files[1] = {NULL};
+  HRESULT create_result = S_OK;
   bool registered = false;
   int32_t status = MOUI_SHAPING_STATUS_OK;
   WCHAR wide_path[2049];
@@ -751,7 +761,7 @@ static int32_t moui_dwrite_load_font(
           "DirectWrite bridge could not allocate the bounded font file loader");
       goto cleanup;
     }
-    HRESULT hr = factory->RegisterFontFileLoader(loader);
+    hr = factory->RegisterFontFileLoader(loader);
     if (FAILED(hr)) {
       moui_dwrite_format_hresult(
           reason, reason_capacity,
@@ -773,7 +783,7 @@ static int32_t moui_dwrite_load_font(
       goto cleanup;
     }
   } else if (request->font_kind == 2) {
-    int32_t needed = MultiByteToWideChar(
+    needed = MultiByteToWideChar(
         CP_UTF8, MB_ERR_INVALID_CHARS,
         reinterpret_cast<const char *>(request->font_path),
         request->font_path_len, NULL, 0);
@@ -795,7 +805,7 @@ static int32_t moui_dwrite_load_font(
       goto cleanup;
     }
     wide_path[needed] = L'\0';
-    HRESULT hr = factory->CreateFontFileReference(wide_path, NULL, &font_file);
+    hr = factory->CreateFontFileReference(wide_path, NULL, &font_file);
     if (FAILED(hr) || font_file == NULL) {
       moui_dwrite_format_hresult(
           reason, reason_capacity,
@@ -812,11 +822,7 @@ static int32_t moui_dwrite_load_font(
     goto cleanup;
   }
 
-  BOOL is_supported = FALSE;
-  DWRITE_FONT_FILE_TYPE file_type = DWRITE_FONT_FILE_TYPE_UNKNOWN;
-  DWRITE_FONT_FACE_TYPE face_type = DWRITE_FONT_FACE_TYPE_UNKNOWN;
-  UINT32 face_count = 0;
-  HRESULT analyze_result =
+  analyze_result =
       font_file->Analyze(&is_supported, &file_type, &face_type, &face_count);
   if (FAILED(analyze_result)) {
     moui_dwrite_format_hresult(
@@ -825,7 +831,7 @@ static int32_t moui_dwrite_load_font(
     status = MOUI_SHAPING_STATUS_INVALID_FONT;
     goto cleanup;
   }
-  bool supported_type =
+  supported_type =
       face_type == DWRITE_FONT_FACE_TYPE_CFF ||
       face_type == DWRITE_FONT_FACE_TYPE_TRUETYPE ||
       face_type == DWRITE_FONT_FACE_TYPE_OPENTYPE_COLLECTION ||
@@ -840,8 +846,8 @@ static int32_t moui_dwrite_load_font(
     goto cleanup;
   }
 
-  IDWriteFontFile *const font_files[1] = {font_file};
-  HRESULT create_result = factory->CreateFontFace(
+  font_files[0] = font_file;
+  create_result = factory->CreateFontFace(
       face_type, 1, font_files, static_cast<UINT32>(request->font_index),
       DWRITE_FONT_SIMULATIONS_NONE, &font_face);
   if (FAILED(create_result) || font_face == NULL) {
@@ -970,6 +976,16 @@ extern "C" int32_t moui_windows_shaping_shape(
   MouiDwriteAnalysisSource source;
   MouiDwriteAnalysisSink sink;
   MouiShapingResponseHeader header;
+  DWRITE_FONT_METRICS font_metrics;
+  int32_t decode_status = 0;
+  const WCHAR *locale_ptr = L"";
+  HRESULT analyze_create = S_OK;
+  HRESULT script_result = S_OK;
+  UINT32 run_count = 0;
+  UINT32 expected_position = 0;
+  HRESULT nominal_result = S_OK;
+  double total_advance = 0.0;
+  int32_t glyph_count_i32 = 0;
   char reason[MOUI_DWRITE_MAX_REASON];
   reason[0] = '\0';
   double ascent = 0.0;
@@ -986,6 +1002,7 @@ extern "C" int32_t moui_windows_shaping_shape(
   feature_sets[0] = NULL;
   feature_lengths[0] = 0;
   memset(&header, 0, sizeof(header));
+  memset(&font_metrics, 0, sizeof(font_metrics));
   wide_locale[0] = L'\0';
 
   int32_t open_status = moui_dwrite_open_factory(
@@ -1004,8 +1021,6 @@ extern "C" int32_t moui_windows_shaping_shape(
     goto cleanup;
   }
 
-  DWRITE_FONT_METRICS font_metrics;
-  memset(&font_metrics, 0, sizeof(font_metrics));
   font_face->GetMetrics(&font_metrics);
   if (font_metrics.designUnitsPerEm > 0) {
     double calculated_ascent =
@@ -1061,7 +1076,7 @@ extern "C" int32_t moui_windows_shaping_shape(
         0, 0, reason);
     goto cleanup;
   }
-  int32_t decode_status = moui_shaping_decode_utf8_points(
+  decode_status = moui_shaping_decode_utf8_points(
       request->text, request->text_len, points, MOUI_SHAPING_MAX_TEXT_UTF16,
       &point_count, &text_utf16_len);
   if (decode_status != 0 ||
@@ -1100,7 +1115,6 @@ extern "C" int32_t moui_windows_shaping_shape(
   }
   wide_text[text_utf16_len] = L'\0';
 
-  const WCHAR *locale_ptr = L"";
   if (request->language_len > 0) {
     int32_t locale_needed = MultiByteToWideChar(
         CP_UTF8, MB_ERR_INVALID_CHARS,
@@ -1124,7 +1138,7 @@ extern "C" int32_t moui_windows_shaping_shape(
     locale_ptr = wide_locale;
   }
 
-  HRESULT analyze_create = factory->CreateTextAnalyzer(&analyzer);
+  analyze_create = factory->CreateTextAnalyzer(&analyzer);
   if (FAILED(analyze_create) || analyzer == NULL) {
     moui_dwrite_format_hresult(
         reason, sizeof(reason),
@@ -1150,7 +1164,7 @@ extern "C" int32_t moui_windows_shaping_shape(
               is_right_to_left ? TRUE : FALSE);
   sink.Init(script_runs, static_cast<UINT32>(text_utf16_len),
             static_cast<UINT32>(text_utf16_len));
-  HRESULT script_result =
+  script_result =
       analyzer->AnalyzeScript(&source, 0, static_cast<UINT32>(text_utf16_len),
                               &sink);
   if (FAILED(script_result) || sink.Failed()) {
@@ -1162,8 +1176,8 @@ extern "C" int32_t moui_windows_shaping_shape(
         0, 0, reason);
     goto cleanup;
   }
-  UINT32 run_count = sink.RunCount();
-  UINT32 expected_position = 0;
+  run_count = sink.RunCount();
+  expected_position = 0;
   for (UINT32 run_index = 0; run_index < run_count; run_index++) {
     MouiDwriteScriptRun *run = &script_runs[run_index];
     if (run->text_position != expected_position || run->text_length == 0 ||
@@ -1225,7 +1239,7 @@ extern "C" int32_t moui_windows_shaping_shape(
   for (int32_t index = 0; index < point_count; index++) {
     nominal_codepoints[index] = points[index].codepoint;
   }
-  HRESULT nominal_result = font_face->GetGlyphIndices(
+  nominal_result = font_face->GetGlyphIndices(
       nominal_codepoints, static_cast<UINT32>(point_count),
       nominal_glyph_ids);
   if (FAILED(nominal_result)) {
@@ -1395,8 +1409,8 @@ extern "C" int32_t moui_windows_shaping_shape(
     }
   }
 
-  double total_advance = 0.0;
-  int32_t glyph_count_i32 = static_cast<int32_t>(glyph_count);
+  total_advance = 0.0;
+  glyph_count_i32 = static_cast<int32_t>(glyph_count);
   for (int32_t index = 0; index < glyph_count_i32; index++) {
     int32_t cluster = glyph_clusters[index];
     if (cluster < 0 || cluster > text_utf16_len) {
