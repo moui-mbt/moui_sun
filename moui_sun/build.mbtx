@@ -32,6 +32,9 @@ let linux_shaping_link_flags : String = "-lharfbuzz -lm"
 let macos_ime_link_flags : String = "-framework AppKit -framework Foundation -lobjc -lc++ -lc++abi"
 
 ///|
+let windows_shaping_link_flags : String = "DWrite.lib OleAut32.lib User32.lib Version.lib Kernel32.lib Ole32.lib"
+
+///|
 fn lower_trim(value : String) -> String {
   value.trim().to_owned().to_lower()
 }
@@ -179,6 +182,49 @@ fn split_flag_tokens(value : String) -> Array[String] {
     }
   }
   tokens
+}
+
+///|
+fn split_semicolon_tokens(value : String) -> Array[String] {
+  let tokens = []
+  for token in value.split(";") {
+    let trimmed = token.trim().to_owned()
+    if trimmed != "" {
+      tokens.push(trimmed)
+    }
+  }
+  tokens
+}
+
+///|
+fn env_has_file(key : String, filename : String) -> Bool {
+  let value = env_or(key, "")
+  for directory in split_semicolon_tokens(value) {
+    if path_exists(path_join(directory, filename)) {
+      return true
+    }
+  }
+  false
+}
+
+///|
+async fn capture_env(
+  program : String,
+  args : Array[String],
+  cwd : String,
+  extra_env : Map[String, String],
+) -> (Int32, String, String) {
+  let result = @process.run(
+    program,
+    args,
+    extra_env~,
+    stdout=@process.Collect,
+    stderr=@process.Collect,
+    cwd~,
+  )
+  let out = result.stdout_text() catch { _ => "" }
+  let err = result.stderr_text() catch { _ => "" }
+  (result.exit_code, out, err)
 }
 
 ///|
@@ -531,6 +577,116 @@ async fn compile_macos_coretext_shaping_archive(
 }
 
 ///|
+async fn compile_windows_directwrite_shaping_archive(
+  module_root : String,
+) -> (String, Bool) {
+  let native_dir = path_join(module_root, "text/shaping/windows/native")
+  let protocol_header = path_join(
+    module_root, "text/shaping/native/shaping_protocol.h",
+  )
+  let source = path_join(native_dir, "dwrite_shaping.cpp")
+  let fallback_source = path_join(
+    native_dir, "sun_windows_shaping_unavailable.c",
+  )
+  let sdk_available = env_has_file("INCLUDE", "dwrite.h") &&
+    env_has_file("LIB", "dwrite.lib")
+  let stamp = source_stamp([source, fallback_source, protocol_header])
+  let cache_name = if sdk_available {
+    "directwrite-real-\{stamp}"
+  } else {
+    "directwrite-fallback-\{stamp}"
+  }
+  let cache_dir = path_join(
+    module_root,
+    ".sun-shaping-windows-cache/" + cache_name,
+  )
+  let archive_name = if sdk_available {
+    "libmoui_sun_windows_shaping_directwrite.lib"
+  } else {
+    "libmoui_sun_windows_shaping_fallback.lib"
+  }
+  let archive = path_join(cache_dir, archive_name)
+  if path_exists(archive) {
+    return (archive, sdk_available)
+  }
+  ensure_dir(cache_dir)
+  let direct_env : Map[String, String] = Map([("CL", ""), ("LINK", "")])
+  if sdk_available {
+    let object = path_join(cache_dir, "dwrite_shaping.obj")
+    let args : Array[String] = [
+      "/nologo",
+      "/std:c++17",
+      "/EHsc",
+      "/O2",
+      "/W4",
+      "/utf-8",
+      "/DWIN32_LEAN_AND_MEAN",
+      "/DNOMINMAX",
+      "/D_CRT_SECURE_NO_WARNINGS",
+      "/I" + native_dir,
+      "/c",
+      source,
+      "/Fo:" + object,
+    ]
+    let (code, _, err) = capture_env("cl.exe", args, module_root, direct_env)
+    if code != 0 {
+      abort(
+        "failed to compile Windows DirectWrite shaping shim (cl.exe exited with \{code}): \{err}",
+      )
+    }
+    let (archive_code, _, archive_err) = capture_env(
+      "lib.exe",
+      ["/nologo", "/OUT:" + archive, object],
+      module_root,
+      direct_env,
+    )
+    if archive_code != 0 {
+      abort(
+        "failed to archive Windows DirectWrite shaping shim (lib.exe exited with \{archive_code}): \{archive_err}",
+      )
+    }
+    return (archive, true)
+  }
+  let object = path_join(cache_dir, "sun_windows_shaping_unavailable.obj")
+  let include_dir = moon_include_dir()
+  let args : Array[String] = [
+    "/nologo",
+    "/std:c11",
+    "/O2",
+    "/W4",
+    "/DWIN32_LEAN_AND_MEAN",
+    "/DNOMINMAX",
+    "/D_CRT_SECURE_NO_WARNINGS",
+    "/DMOUI_SUN_SHAPING_FORCE_FALLBACK",
+    "/I" + native_dir,
+  ]
+  if include_dir != "" {
+    args.push("/I" + include_dir)
+  }
+  args.push("/c")
+  args.push(fallback_source)
+  args.push("/Fo:" + object)
+  let (code, _, err) = capture_env("cl.exe", args, module_root, direct_env)
+  if code != 0 {
+    abort(
+      "failed to compile Windows DirectWrite fallback shim (cl.exe exited with \{code}): \{err}",
+    )
+  }
+  let (archive_code, _, archive_err) = capture_env(
+    "lib.exe",
+    ["/nologo", "/OUT:" + archive, object],
+    module_root,
+    direct_env,
+  )
+  if archive_code != 0 {
+    abort(
+      "failed to archive Windows DirectWrite fallback shim (lib.exe exited with \{archive_code}): \{archive_err}",
+    )
+  }
+  (archive, false)
+}
+
+///|
 async fn main {
   let platform = host_platform()
   let module_root = match @env.current_dir() {
@@ -578,6 +734,17 @@ async fn main {
         ("wzzc-dev/moui_sun/text/shaping/linux", link_path(archive)),
       )
     }
+  }
+  if platform == "windows" {
+    let (archive, real_directwrite) = compile_windows_directwrite_shaping_archive(
+      module_root,
+    )
+    let shaping_link = if real_directwrite {
+      link_path(archive) + " " + windows_shaping_link_flags
+    } else {
+      link_path(archive)
+    }
+    link_configs.push(("wzzc-dev/moui_sun/text/shaping/windows", shaping_link))
   }
   emit([], link_configs)
 }
