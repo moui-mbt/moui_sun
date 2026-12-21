@@ -325,6 +325,72 @@
       "ref": "tests/text_v3/main.mbt",
       "name": "byte-identical JSON and Markdown reports with schemaVersion, totals, and 23 pass cases"
     },
+    "sun-text-shaping-contract": {
+      "kind": "test",
+      "ref": "tests/text_shaping/cases.mbt",
+      "name": "text shaping runner yields deterministic passing scripted cases",
+      "note": "16 scripted contract cases covering ligature/contextual cluster collapse, Arabic/Devanagari marks, mixed LTR/RTL ordering, empty text, typed malformed/oversized/stale errors, and simplified fallback identity; runtimeObserved=false and backend=scripted-fixture."
+    },
+    "sun-text-shaping-scripted": {
+      "kind": "artifact",
+      "ref": "artifacts/text-shaping-scripted/report.json",
+      "name": "Scripted text shaping contract proof (16 cases, runtimeObserved=false)",
+      "capability": "TextShaping",
+      "checksum": "c123a6254e779b9df280c23c8befa537faf3e94bf3cdc4f810ef6a88eb15f5d7",
+      "boundary": "scripted-contract-fixtures; not platform runtime observation; glyph ids and metrics remain host-local and do not claim cross-platform identity; TextShaping and EmojiText remain partial",
+      "ciRun": "50768363811",
+      "ciJob": "Linux 156671902800; macOS 156671848115; Windows 156671946802",
+      "ciArtifact": "moui-sun-linux-text-shaping-evidence; moui-sun-macos-text-shaping-evidence; moui-sun-windows-text-shaping-evidence",
+      "pullRequest": "https://github.com/moui-mbt/moui_sun/pull/38",
+      "headSha": "706b1c8d03971a711bc0c6ec5921010fc9442170",
+      "observedAt": "2026-12-21",
+      "note": "PR #38 head 706b1c8 CI run 50768363811 observed the same scripted report on all three desktop jobs: 16/16 cases, 21 glyphs, 18 advances, 5 collapse cases, 4 mark-offset cases, 6 typed-error cases, and 1 fallback case; report and summary were byte-identical across repeats; report SHA-256 8726efdcd25555f449582a26d441d91fa5fb26b55b7557ff28d4a030071b8d0b and summary SHA-256 b964f81084b3226afc6726b2db946c6e63019424fe118233c38d1f8719cebc62. This is scripted fixture evidence, not native runtime or cross-platform glyph-id identity."
+    },
+    "sun-text-shaping-linux": {
+      "kind": "artifact",
+      "ref": "artifacts/text-shaping/linux/report.json",
+      "name": "Linux HarfBuzz system-font shaping proof (7 cases)",
+      "capability": "TextShaping",
+      "checksum": "1063fa411b757055439089104db0d6eb30db2e0046dc59df515df702f8a8802b",
+      "boundary": "host-local-system-font-runtime-observation; not cross-platform identical glyph ids and not physical-desktop L3",
+      "ciRun": "50768363811",
+      "ciJob": "156671902800",
+      "ciArtifact": "moui-sun-linux-text-shaping-evidence",
+      "pullRequest": "https://github.com/moui-mbt/moui_sun/pull/38",
+      "headSha": "706b1c8d03971a711bc0c6ec5921010fc9442170",
+      "observedAt": "2026-12-21",
+      "note": "PR #38 head 706b1c8 CI run 50768363811 Linux job 156671902800 observed status=passed, runtimeObserved=true, backend=harfbuzz 8.3.0 on Linux 7.0.0-1020-azure with cc 13.3.0 and system libraries harfbuzz/m; 7 cases, 13 glyphs, 11 advances, 0 skipped; DejaVuSans.ttf SHA-256 ae7b7855e115a5966d8b1b3f80f254ccc117ec86f9965e202ee2940453837280 and NotoSansDevanagari-Regular.ttf SHA-256 79a470365ccb210fa3c7d8d8ff2e005ef9d983cfd067f735a0caf7e15070ca9f; repeat byte-identical; report JSON SHA-256 90d2819fa9cf569e6a5d99ea999ac21b094bd6e463d0053d1fc592d10e7a5213; fallback probe availability=0 backendCode=2. Host-local runtime evidence only, not cross-platform glyph-id identity or physical-desktop L3."
+    },
+    "sun-text-shaping-macos": {
+      "kind": "artifact",
+      "ref": "artifacts/text-shaping/macos/report.json",
+      "name": "macOS CoreText system-font shaping proof (7 cases)",
+      "capability": "TextShaping",
+      "checksum": "7f184861903a016291028d22b1f0f33cc799de7c7d9d604dfdbd3dc04205f6f9",
+      "boundary": "host-local-system-font-runtime-observation; not cross-platform identical glyph ids and not physical-desktop L3",
+      "ciRun": "50768363811",
+      "ciJob": "156671848115",
+      "ciArtifact": "moui-sun-macos-text-shaping-evidence",
+      "pullRequest": "https://github.com/moui-mbt/moui_sun/pull/38",
+      "headSha": "706b1c8d03971a711bc0c6ec5921010fc9442170",
+      "observedAt": "2026-12-21",
+      "note": "PR #38 head 706b1c8 CI run 50768363811 macOS job 156671848115 observed status=passed, runtimeObserved=true, backend=coretext (CoreText system framework; macOS 26.7.3 Build 25G342) with Apple clang 21.0.0; 7 cases, 13 glyphs, 12 advances, 0 skipped; Helvetica.ttc SHA-256 25eceb458d4baf628ee0b6a135a9f8ac5ec7b2826646720834bd2bf00dfc825a, GeezaPro.ttc SHA-256 5b4309f8d596abee520c0826885a39483a16fb244489d2c313322575df4b04a2, ITFDevanagari.ttc SHA-256 6f2c8f345e48803bc1497398b63e8a069d50b1699c951fb061da943ba8210f54; repeat byte-identical; report JSON SHA-256 50f87f6bf3676fd73580f189d2d5fa97680594a4f7107a4d25a52ff90dbd38c7; fallback probe availability=0 backendCode=3. Host-local runtime evidence only, not cross-platform glyph-id identity or physical-desktop L3."
+    },
+    "sun-text-shaping-windows": {
+      "kind": "artifact",
+      "ref": "artifacts/text-shaping/windows/report.json",
+      "name": "Windows DirectWrite system-font shaping proof (7 cases)",
+      "capability": "TextShaping",
+      "checksum": "717556c58bb115422a893b9792a936d895d62c7990778b7eb6334a737a0fa1aa",
+      "boundary": "host-local-system-font-runtime-observation; not cross-platform identical glyph ids and not physical-desktop L3",
+      "ciRun": "50768363811",
+      "ciJob": "156671946802",
+      "ciArtifact": "moui-sun-windows-text-shaping-evidence",
+      "pullRequest": "https://github.com/moui-mbt/moui_sun/pull/38",
+      "headSha": "706b1c8d03971a711bc0c6ec5921010fc9442170",
+      "observedAt": "2026-12-21",
+      "note": "PR #38 head 706b1c8 CI run 50768363811 Windows job 156671946802 observed status=passed, runtimeObserved=true, backend=directwrite (DirectWrite DLL 6.2.20348.6016) on Microsoft Windows NT 10.0.20348.0 with MSVC 19.44.35230.0; 7 cases, 15 glyphs, 13 advances, 0 skipped; calibri.ttf SHA-256 618e82f1703bcdbfbfe1e9c85b92178afe51ccaab95a990807da1118f5ed860d, segoeui.ttf SHA-256 ba32a222b23d727267cf1aba4e5296fe84ce99b9d910915103fc085d7931bc88, Nirmala.ttf SHA-256 290ab4239acf6145d080713cb79cf13be95f320d1ae47afea1f5dee4ad20ecc5; repeat byte-identical; report JSON SHA-256 34743494de9aa2a850e2ebb13296a17ca5b89f37e78a59b9f22475023a823b05; fallback probe availability=0 backendCode=4. Host-local runtime evidence only, not cross-platform glyph-id identity or physical-desktop L3."
+    },
     "text-grapheme-unit": {
       "kind": "test",
       "ref": "moui_sun/text/grapheme_test.mbt",
@@ -1675,12 +1741,12 @@
     {
       "id": "TextShaping",
       "cells": {
-        "macos": {"status": "partial", "evidence": ["shaping-paragraph", "shaping-rtl", "shaping-wrap", "text-conformance-bidi", "text-conformance-combining", "text-conformance-linebreak", "text-conformance-fallback", "text-grapheme-unit", "text-bidi-unit", "text-v2-bidi", "text-v2-bracket", "text-v2-caret", "text-v2-report", "text-v3-bidi", "text-v3-report"]},
+        "macos": {"status": "partial", "evidence": ["shaping-paragraph", "shaping-rtl", "shaping-wrap", "text-conformance-bidi", "text-conformance-combining", "text-conformance-linebreak", "text-conformance-fallback", "text-grapheme-unit", "text-bidi-unit", "text-v2-bidi", "text-v2-bracket", "text-v2-caret", "text-v2-report", "text-v3-bidi", "text-v3-report", "sun-text-shaping-contract", "sun-text-shaping-scripted", "sun-text-shaping-macos"]},
         "ios": {"status": "partial", "evidence": ["ios-text-shaping-proof", "ci-ios", "gap-ios"]},
-        "windows": {"status": "partial", "evidence": ["shaping-paragraph", "shaping-rtl", "shaping-wrap", "text-conformance-bidi", "text-conformance-combining", "text-conformance-linebreak", "text-conformance-fallback", "text-grapheme-unit", "text-bidi-unit", "text-v2-bidi", "text-v2-bracket", "text-v2-caret", "text-v2-report", "text-v3-bidi", "text-v3-report"]},
+        "windows": {"status": "partial", "evidence": ["shaping-paragraph", "shaping-rtl", "shaping-wrap", "text-conformance-bidi", "text-conformance-combining", "text-conformance-linebreak", "text-conformance-fallback", "text-grapheme-unit", "text-bidi-unit", "text-v2-bidi", "text-v2-bracket", "text-v2-caret", "text-v2-report", "text-v3-bidi", "text-v3-report", "sun-text-shaping-contract", "sun-text-shaping-scripted", "sun-text-shaping-windows"]},
         "android": {"status": "unknown", "evidence": ["gap-android"]},
         "harmonyos": {"status": "unknown", "evidence": ["gap-harmonyos"]},
-        "linux": {"status": "partial", "evidence": ["shaping-paragraph", "shaping-rtl", "shaping-wrap", "text-conformance-bidi", "text-conformance-combining", "text-conformance-linebreak", "text-conformance-fallback", "text-grapheme-unit", "text-bidi-unit", "text-v2-bidi", "text-v2-bracket", "text-v2-caret", "text-v2-report", "text-v3-bidi", "text-v3-report"]}
+        "linux": {"status": "partial", "evidence": ["shaping-paragraph", "shaping-rtl", "shaping-wrap", "text-conformance-bidi", "text-conformance-combining", "text-conformance-linebreak", "text-conformance-fallback", "text-grapheme-unit", "text-bidi-unit", "text-v2-bidi", "text-v2-bracket", "text-v2-caret", "text-v2-report", "text-v3-bidi", "text-v3-report", "sun-text-shaping-contract", "sun-text-shaping-scripted", "sun-text-shaping-linux"]}
       }
     },
     {
@@ -1770,6 +1836,51 @@
         "default": true,
         "timeoutMs": 300000,
         "covers": ["Text", "TextShaping", "EmojiText"]
+      },
+      {
+        "id": "sun-text-shaping-contract",
+        "purpose": "Run the portable shaping contract, typed errors, fallback identity, and checked-in desktop host wrappers",
+        "platforms": ["linux", "macos", "windows"],
+        "command": ["moon", "test", "moui_sun/text/shaping", "moui_sun/text/shaping/linux", "moui_sun/text/shaping/macos", "moui_sun/text/shaping/windows", "tests/text_shaping", "--target", "native"],
+        "default": false,
+        "timeoutMs": 600000,
+        "covers": ["TextShaping"]
+      },
+      {
+        "id": "sun-text-shaping-scripted",
+        "purpose": "Run 16 deterministic scripted shaping contract cases and emit a byte-stable report with runtimeObserved=false",
+        "platforms": ["linux", "macos", "windows"],
+        "command": ["moon", "run", "tests/text_shaping", "--target", "native", "--", "--out", "artifacts/text-shaping-scripted"],
+        "default": false,
+        "timeoutMs": 300000,
+        "covers": ["TextShaping"]
+      },
+      {
+        "id": "sun-text-shaping-linux-proof",
+        "purpose": "Build, link, and run the Linux HarfBuzz system-font shaping proof twice, validate the report, and emit explicit SKIP/compile-only/incomplete status when prerequisites are unavailable",
+        "platforms": ["linux"],
+        "command": ["bash", "-c", "bash scripts/text-shaping/build-linux.sh && node scripts/text-shaping/validate-report.mjs artifacts/text-shaping/linux/report.json --platform linux --backend harfbuzz"],
+        "default": false,
+        "timeoutMs": 900000,
+        "covers": ["TextShaping"]
+      },
+      {
+        "id": "sun-text-shaping-macos-proof",
+        "purpose": "Build, link, and run the macOS CoreText system-font shaping proof twice or emit explicit SKIP/compile-only/incomplete status, and validate the report",
+        "platforms": ["macos"],
+        "command": ["bash", "-c", "bash scripts/text-shaping/build-macos.sh && node scripts/text-shaping/validate-report.mjs artifacts/text-shaping/macos/report.json --platform macos --backend coretext"],
+        "default": false,
+        "timeoutMs": 900000,
+        "covers": ["TextShaping"]
+      },
+      {
+        "id": "sun-text-shaping-windows-proof",
+        "purpose": "Build, link, and run the Windows DirectWrite system-font shaping proof twice or emit explicit SKIP/compile-only/incomplete status, and validate the report",
+        "platforms": ["windows"],
+        "command": ["pwsh", "-NoProfile", "-Command", "pwsh -NoProfile -File scripts/text-shaping/build-windows.ps1; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }; node scripts/text-shaping/validate-report.mjs artifacts/text-shaping/windows/report.json --platform windows --backend directwrite; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }"],
+        "default": false,
+        "timeoutMs": 900000,
+        "covers": ["TextShaping"]
       },
       {
         "id": "sun-core-renderer",

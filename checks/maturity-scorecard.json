@@ -114,23 +114,39 @@
     },
     "text": {
       "status": "partial",
-      "scope": "Historical merged main f3d0b75 CI run 50534867927 observed text_conformance 30/30, text_v2 19/19, and text_v3 23/23 with byte-identical reports across two runs. Candidate CI run 50657952269 Linux job 156314066959 at code commit 0c82cbd re-observed text_conformance 30/30, text_v2 19/19, and text_v3 23/23 with byte-identical reports and summaries across two runs. Coverage includes cluster, caret, fallback, and wrapping conformance plus a shared bidi plan, grapheme-cluster mapping, bounded UAX #9 embedding/override/isolate levels, level-based reordering, canonical Unicode paired-bracket and glyph mirroring, renderer consumption, COLR v0/CPAL masks, and bounded COLR v1 solids/gradients/layers/glyph clips/transforms with alpha and malformed fallback; full shaping, full UBA, complete COLR v1, and the full color-emoji contract are not proved",
+      "scope": "Historical merged main f3d0b75 CI run 50534867927 observed text_conformance 30/30, text_v2 19/19, and text_v3 23/23 with byte-identical reports across two runs. Candidate CI run 50657952269 Linux job 156314066959 at code commit 0c82cbd re-observed text_conformance 30/30, text_v2 19/19, and text_v3 23/23 with byte-identical reports and summaries across two runs. Historical PR #38 head 706b1c8 fresh CI run 50768363811 (Linux job 156671902800, macOS job 156671848115, Windows job 156671946802) observed text_conformance 30/30, text_v2 19/19, and text_v3 23/23 with byte-identical reports across two runs, plus the shaping contract/host-wrapper test step pass and the scripted shaping report at 16/16 on all three desktop jobs (runtimeObserved=false, backend=scripted-fixture). The bounded desktop bridges also produced passing runtime reports: Linux HarfBuzz 8.3.0 (7 cases, 13 glyphs, 11 advances, report checksum 1063fa411b757055439089104db0d6eb30db2e0046dc59df515df702f8a8802b), macOS CoreText system framework (7 cases, 13 glyphs, 12 advances, checksum 7f184861903a016291028d22b1f0f33cc799de7c7d9d604dfdbd3dc04205f6f9), and Windows DirectWrite DLL 6.2.20348.6016 (7 cases, 15 glyphs, 13 advances, checksum 717556c58bb115422a893b9792a936d895d62c7990778b7eb6334a737a0fa1aa), each with byte-identical repeats and host-local system-font SHA-256 evidence under boundary host-local-system-font-runtime-observation. Additional coverage includes cluster, caret, fallback, wrapping conformance plus a shared bidi plan, grapheme-cluster mapping, bounded UAX #9 embedding/override/isolate levels, level-based reordering, canonical Unicode paired-bracket and glyph mirroring, renderer consumption, COLR v0/CPAL masks, and bounded COLR v1 solids/gradients/layers/glyph clips/transforms with alpha and malformed fallback; missing CoreText/DirectWrite SDKs or fonts emit explicit SKIP or compile-only status. Full shaping, full UBA, complete COLR v1, cross-platform glyph-id identity, physical-desktop L3, and the full color-emoji contract are not proved",
       "evidence": [
         "checks/capabilities.json",
+        "moui_sun/text/shaping/shaping_contract_test.mbt",
+        "moui_sun/text/shaping/linux/native/harfbuzz_shaping.c",
+        "moui_sun/text/shaping/macos/native/coretext_shaping.mm",
+        "moui_sun/text/shaping/windows/native/dwrite_shaping.cpp",
+        "moui_sun/build.mbtx",
         "docs/text-conformance.md",
+        "docs/competitive-matrix.json",
+        "docs/competitive-matrix.md",
         "tests/text_conformance/cases.mbt",
         "tests/text_v2/cases.mbt",
         "tests/text_v2/main.mbt",
         "tests/text_v3/cases.mbt",
         "tests/text_v3/color_cases.mbt",
-        "tests/text_v3/main.mbt"
+        "tests/text_v3/main.mbt",
+        "tests/text_shaping/cases.mbt",
+        "tests/text_shaping/text_shaping_test.mbt",
+        "scripts/text-shaping/report_schema.mjs",
+        "scripts/text-shaping/build-linux.sh",
+        "scripts/text-shaping/build-macos.sh",
+        "scripts/text-shaping/build-windows.ps1",
+        "scripts/text-shaping/validate-report.test.mjs",
+        ".github/workflows/ci.yml"
       ],
       "remaining": [
         "TextShaping and EmojiText are partial in the provider catalog.",
         "iOS TextShaping and EmojiText remain partial on the simulator: bounded Latin CoreText paragraph/caret behavior and bounded COLR v0/CPAL two-layer pixels are observed, not full shaping, color-emoji clusters, COLR v1 paints, or glyph-ink coverage.",
+        "Desktop HarfBuzz/CoreText/DirectWrite reports prove only host-local system-font fixture cases on their matching hosts, not cross-platform glyph-id identity, physical-desktop L3, full paragraph layout, or full shaping parity; missing SDKs or fonts emit explicit SKIP or compile-only status rather than a fabricated pass.",
         "Full UBA property tables, BN handling, multi-paragraph base direction, and BD16 canonical-equivalent bracket resolution remain unproved.",
         "COLR v1 variation paints/store, PaintComposite, PaintClipList, PaintColrGlyph, composite-glyph clips, exact two-circle radial interpolation, linear p2 behavior, and full color-emoji shaping remain unproved.",
-        "No full ICU/HarfBuzz-grade shaping or real-font color-glyph ink proof is claimed."
+        "No full ICU/HarfBuzz-grade shaping parity or real-font color-glyph ink proof is claimed."
       ]
     },
     "accessibility": {

@@ -150,9 +150,11 @@ PaintSweepGradient, PaintColrLayers, PaintGlyph, PaintTransform, and malformed
 paint graphs, with CPAL v1 palettes. Those fixtures prove level/mirroring
 invariants, mask geometry, gradient probes, transform clipping, alpha blending,
 and fallback behavior without host fonts, but not real color-glyph ink or
-variation. There are no checked-in binary font fixtures and no third-party
-shaping engine, ICU, HarfBuzz, Skia, or MoUI source snapshot in these suites.
-MoUI remains the registry dependency `wzzc-dev/moui@0.11.2`.
+variation. These generated fixture suites contain no checked-in binary font
+files and no HarfBuzz, CoreText, DirectWrite, ICU, Skia, or MoUI source
+snapshot. The separate desktop bridge proofs described below link only system
+text libraries on their matching hosts. MoUI remains the registry dependency
+`wzzc-dev/moui@0.11.2`.
 
 ## Coverage
 
@@ -278,8 +280,11 @@ The suite evidence is registered in `tests/parity/matrix.json` for the desktop
 in `docs/competitive-matrix.json` as `sun-text-conformance`, `sun-text-v2`,
 and `sun-text-v3`. `TextShaping` and `EmojiText` remain `partial`: the suites
 prove cluster, caret, fallback, wrapping, bounded UBA levels/mirroring, and
-COLR v0/CPAL plus bounded COLR v1 paint behavior in the CPU text stack, but
-not the full shaping or color-emoji contract. The iOS route adds a CPU/CoreText
+COLR v0/CPAL plus bounded COLR v1 paint behavior in the CPU text stack, while
+the separate scripted contract and desktop system-font bridge proofs cover the
+portable shaped-run protocol and host-local HarfBuzz/CoreText/DirectWrite
+fixtures without promoting full shaping or color-emoji parity. The iOS route
+adds a CPU/CoreText
 host adapter and simulator capability report, and maps iOS `TextShaping` and
 `EmojiText` as bounded `partial` cells under boundary
 `ios-simulator-cpu-coretext-not-physical-device-L3`: the simulator observes
@@ -292,6 +297,173 @@ its OHOS build and runtime unobserved. Android and HarmonyOS capability cells
 remain `unknown`; desktop text suites are not borrowed as mobile proof.
 `checks/capabilities.json` is unchanged because there is no genuine provider
 status change.
+
+## Desktop shaping bridges and proofs
+
+`moui_sun/text/shaping` owns the shared portable shaping contract: bounded
+`ShapingRequest` and `ShapedRun` packets, typed `ShapingError` kinds and limits
+(4096 UTF-16 units, glyphs, and font bytes; 64 OpenType feature entries),
+availability probes, cluster/caret geometry, SHA-256 helpers, and a
+`shape_fallback` outcome explicitly tagged `simplified` with a `SKIP:` reason.
+The fallback is never relabeled as HarfBuzz, CoreText, or DirectWrite. Renderer
+text drawing consumes shaped advances and cluster-based caret geometry through
+the shared contract.
+
+Three checked-in desktop bridges implement that protocol over system text
+libraries only:
+
+- Linux HarfBuzz: `moui_sun/text/shaping/linux/native/harfbuzz_shaping.c`
+  loads the system HarfBuzz library through `hb_blob`, `hb_face`, `hb_font`,
+  and `hb_buffer`, runs `hb_shape`, and returns glyph ids, advances, offsets,
+  clusters, flags, and font metrics. The MoonBit wrapper exposes
+  `probe_harfbuzz` and `shape_harfbuzz`.
+- macOS CoreText: `moui_sun/text/shaping/macos/native/coretext_shaping.mm`
+  builds a configured `CTFont` and `CTLine`, walks `CTRun` glyphs, advances,
+  positions, and string indices, snaps string indices into UTF-16 clusters,
+  and validates glyph/cluster bounds. The MoonBit wrapper exposes
+  `probe_coretext` and `shape_coretext`.
+- Windows DirectWrite: `moui_sun/text/shaping/windows/native/dwrite_shaping.cpp`
+  creates the factory with `DWriteCreateFactory`, registers a bounded
+  `IDWriteFontFileLoader`, uses `CreateFontFileReference`/`CreateFontFace`,
+  `CreateTextAnalyzer`/`AnalyzeScript`, `GetGlyphIndices`, `GetGlyphs`, and
+  `GetGlyphPlacements` to produce advances, offsets, glyph ids, and source
+  cluster mappings. The MoonBit wrapper exposes `probe_directwrite` and
+  `shape_directwrite`.
+
+`moui_sun/build.mbtx` wires the matching-host builds through the existing
+prebuild hook and preserves the macOS NSAccessibility archive and link route:
+macOS compiles both the accessibility archive and the CoreText archive;
+Linux compiles HarfBuzz with `pkg-config harfbuzz` and links `harfbuzz`/`m`;
+Windows compiles DirectWrite with MSVC against the Windows SDK and links
+`DWrite.lib`, `OleAut32.lib`, `User32.lib`, `Version.lib`, `Kernel32.lib`, and
+`Ole32.lib`. On a non-matching host or when the SDK, headers, or library is
+absent, the prebuild hook and proof scripts build checked-in portable
+unavailable shims instead, so probes return a typed unavailable reason rather
+than faking a native backend. No MoUI vendor/source copy, Skia, or third-party
+graphics/windowing/input wrapper is introduced by these bridges.
+
+The proof drivers write `artifacts/text-shaping/<platform>/report.json` and
+`summary.md` plus `pass1`/`pass2` intermediates, and validate them through
+`scripts/text-shaping/report_schema.mjs`. Report `status` distinguishes:
+
+- `passed`: runtime was observed, `runtimeObserved=true`,
+  `compileOnly=false`, and the repeated report is byte-identical;
+- `skipped`: prerequisites are absent, `runtimeObserved=false`,
+  `compileOnly=false`, and the reason begins with `SKIP:`;
+- `compile-only`: compile/link was observed with a real toolchain version but
+  runtime was not, and the reason begins with `compile-only:`;
+- `incomplete`: compile/link, probe, font, repeat, or assembly failed without
+  a runtime pass claim, and the reason begins with `incomplete:`.
+
+Backend name/version, platform version, toolchain version, system libraries,
+font path/byte count/SHA-256, and report checksum are recorded only when
+actually observed. The scripted contract report uses `backend=scripted-fixture`,
+`runtimeObserved=false`, and `compileOnly=false`;
+`scripts/text-shaping/validate-scripted-report.mjs` rejects a scripted report
+that claims runtime observation. Scripted evidence is never labeled as a
+native backend.
+
+Commands from the repository root:
+
+```sh
+moon test moui_sun/text/shaping \
+  moui_sun/text/shaping/linux \
+  moui_sun/text/shaping/macos \
+  moui_sun/text/shaping/windows \
+  tests/text_shaping --target native
+moon run tests/text_shaping --target native -- --out artifacts/text-shaping-scripted
+moon run tests/text_shaping --target native -- --out artifacts/text-shaping-scripted-repeat
+cmp artifacts/text-shaping-scripted/report.json artifacts/text-shaping-scripted-repeat/report.json
+cmp artifacts/text-shaping-scripted/summary.md artifacts/text-shaping-scripted-repeat/summary.md
+node scripts/text-shaping/validate-scripted-report.mjs \
+  artifacts/text-shaping-scripted/report.json
+bash scripts/text-shaping/build-linux.sh
+node scripts/text-shaping/validate-report.mjs \
+  artifacts/text-shaping/linux/report.json --platform linux --backend harfbuzz
+bash scripts/text-shaping/build-macos.sh
+node scripts/text-shaping/validate-report.mjs \
+  artifacts/text-shaping/macos/report.json --platform macos --backend coretext
+pwsh -File scripts/text-shaping/build-windows.ps1
+node scripts/text-shaping/validate-report.mjs \
+  artifacts/text-shaping/windows/report.json --platform windows --backend directwrite
+node --test scripts/text-shaping/validate-report.test.mjs
+```
+
+### Observed desktop proof run
+
+Fresh CI run `50768363811` on PR #38 head
+`706b1c8d03971a711bc0c6ec5921010fc9442170` observed all three desktop shaping
+proofs pass the schema validator and upload dedicated artifacts. Every report
+had `runtimeObserved=true`, `compileOnly=false`, `repeatByteIdentical=true`,
+and zero skipped cases, under boundary
+`host-local-system-font-runtime-observation; not cross-platform identical glyph
+ids and not physical-desktop L3`:
+
+- Linux (`HarfBuzz`) job `156671902800`, artifact
+  `moui-sun-linux-text-shaping-evidence` (id `17422957915`): HarfBuzz `8.3.0`
+  on `Linux 7.0.0-1020-azure` with `cc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0`
+  and system libraries `harfbuzz`, `m`; 7 cases, 13 glyphs, 11 advances, 0
+  skipped. Fonts observed: `/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf`
+  (`759720` bytes, SHA-256
+  `ae7b7855e115a5966d8b1b3f80f254ccc117ec86f9965e202ee2940453837280`) and
+  `/usr/share/fonts/truetype/noto/NotoSansDevanagari-Regular.ttf` (`229336`
+  bytes, SHA-256
+  `79a470365ccb210fa3c7d8d8ff2e005ef9d983cfd067f735a0caf7e15070ca9f`).
+  Report checksum `1063fa411b757055439089104db0d6eb30db2e0046dc59df515df702f8a8802b`,
+  report JSON SHA-256
+  `90d2819fa9cf569e6a5d99ea999ac21b094bd6e463d0053d1fc592d10e7a5213`
+  (`9834` bytes), and byte-identical `pass1`/`pass2` reports. The forced
+  fallback probe returned availability `0`, backend code `2`, and an explicit
+  unlinked-bridge `SKIP:` reason.
+- macOS (`CoreText`) job `156671848115`, artifact
+  `moui-sun-macos-text-shaping-evidence` (id `17422658824`): CoreText system
+  framework on macOS `26.7.3` (Build `25G342`, Darwin `25.6.0`) with Apple
+  clang `21.0.0` and system libraries `CoreText`, `CoreFoundation`,
+  `Foundation`, `AppKit`, `objc`, `c++`, `c++abi`; 7 cases, 13 glyphs, 12
+  advances, 0 skipped. Fonts observed: `/System/Library/Fonts/Helvetica.ttc`
+  (`2369592` bytes, SHA-256
+  `25eceb458d4baf628ee0b6a135a9f8ac5ec7b2826646720834bd2bf00dfc825a`),
+  `/System/Library/Fonts/GeezaPro.ttc` (`979396` bytes, SHA-256
+  `5b4309f8d596abee520c0826885a39483a16fb244489d2c313322575df4b04a2`), and
+  `/System/Library/Fonts/Supplemental/ITFDevanagari.ttc` (`818456` bytes,
+  SHA-256
+  `6f2c8f345e48803bc1497398b63e8a069d50b1699c951fb061da943ba8210f54`).
+  Report checksum `7f184861903a016291028d22b1f0f33cc799de7c7d9d604dfdbd3dc04205f6f9`,
+  report JSON SHA-256
+  `50f87f6bf3676fd73580f189d2d5fa97680594a4f7107a4d25a52ff90dbd38c7`
+  (`10083` bytes), and byte-identical repeats. The forced fallback probe
+  returned availability `0`, backend code `3`.
+- Windows (`DirectWrite`) job `156671946802`, artifact
+  `moui-sun-windows-text-shaping-evidence` (id `17423484825`): DirectWrite DLL
+  `6.2.20348.6016` on `Microsoft Windows NT 10.0.20348.0` with MSVC
+  `19.44.35230.0` and system libraries `DWrite`, `OleAut32`, `User32`,
+  `Version`, `Kernel32`, `Ole32`; 7 cases, 15 glyphs, 13 advances, 0 skipped.
+  Fonts observed: `C:\Windows\Fonts\calibri.ttf` (`1644256` bytes, SHA-256
+  `618e82f1703bcdbfbfe1e9c85b92178afe51ccaab95a990807da1118f5ed860d`),
+  `C:\Windows\Fonts\segoeui.ttf` (`955804` bytes, SHA-256
+  `ba32a222b23d727267cf1aba4e5296fe84ce99b9d910915103fc085d7931bc88`), and
+  `C:\Windows\Fonts\Nirmala.ttf` (`1518820` bytes, SHA-256
+  `290ab4239acf6145d080713cb79cf13be95f320d1ae47afea1f5dee4ad20ecc5`).
+  Report checksum `717556c58bb115422a893b9792a936d895d62c7990778b7eb6334a737a0fa1aa`,
+  report JSON SHA-256
+  `34743494de9aa2a850e2ebb13296a17ca5b89f37e78a59b9f22475023a823b05`
+  (`10573` bytes), and byte-identical repeats. The forced fallback probe
+  returned availability `0`, backend code `4`.
+
+The scripted proof was executed twice on all three desktop jobs and produced
+the same report bytes on every host: `runtimeObserved=false`,
+`backend=scripted-fixture`, 16/16 cases, 21 glyphs, 18 advances, 5 collapse
+cases, 4 mark-offset cases, 6 typed-error cases, and 1 fallback case. Its report
+checksum is
+`c123a6254e779b9df280c23c8befa537faf3e94bf3cdc4f810ef6a88eb15f5d7`,
+report JSON SHA-256 is
+`8726efdcd25555f449582a26d441d91fa5fb26b55b7557ff28d4a030071b8d0b`,
+and summary SHA-256 is
+`b964f81084b3226afc6726b2db946c6e63019424fe118233c38d1f8719cebc62`; both
+report and summary repeats were byte-identical. The
+`scripted-contract-fixtures` boundary explicitly denies platform runtime,
+cross-platform glyph identity, physical-desktop L3, color-emoji observation,
+and capability promotion.
 
 ## Remaining known gaps
 
@@ -315,12 +487,19 @@ status change.
   sweep/transformed gradient sampling follows the existing graphics shader
   approximations; stop offsets are clamped/normalized, and unsupported or
   malformed paints fall back to monochrome.
-- Shaping remains the deliberately simplified `ShapingBuffer::shape`; there is
-  no HarfBuzz/ICU/native paragraph shaper and no color-emoji or glyph-ink proof.
+- `ShapingBuffer::shape_simplified` remains the CPU fallback with simplified
+  metrics and generated fixtures. The desktop bridges observe host-local
+  HarfBuzz/CoreText/DirectWrite fixtures only; full ICU/HarfBuzz-grade
+  paragraph shaping parity, variation/compositing, color-emoji shaping,
+  real-font glyph-ink proof, cross-platform glyph-id identity, and
+  physical-desktop L3 remain unproved.
 - V2 fixtures have empty outlines and geometric color masks; v3 fixtures add
   rectangular outlines and generated paint tables. Together they prove
   metrics, clusters, fallback, line geometry, mask compositing, transform
   clipping, gradient probes, and fallback behavior, not real-font shading
   quality, variation, or host fallback.
-- macOS and Windows CI do not yet run these suites as mandatory steps; Linux CI
-  does, and all three suites are native-only and host-font independent.
+- Linux CI runs the three host-font-independent text suites twice and requires
+  byte-identical reports; all three desktop CI jobs run the shaping contract
+  and host-wrapper tests, the twice-run scripted proof, and their matching
+  system bridge proof or an explicit `SKIP:`/`compile-only` status. The text
+  v1/v2/v3 suite repeat steps remain Linux-only.
