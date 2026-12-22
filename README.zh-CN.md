@@ -169,13 +169,15 @@ Vulkan 证据。当工具链无法提供无副作用的打包检查时，`--pack
 | 变更 | Merge commit | 最终分支 head | PR CI run | Merged-main CI |
 |---|---|---|---|---|
 | PR #34 — iOS 模拟器能力证据 | `363e6096d1412bf27e5889ae21bd4c1f6c88aacc` | `9a1df22e1ed1faa12677483b875ac92adae90c87` | `50604487556`（attempt 1） | `50606046050`（attempt 1） |
+| PR #36 — portable IME composition contract 与桌面桥接 | `4fe0a15f074b7308f4b3d7ba056313dbadefbf6d` | `398a16fb770d030ac69cc8f6c9ccf85e25208ae3` | `50629631975`（attempt 1，success） | `50790605648`（attempt 1；macOS job `156739603226` cancelled，其余 5 个 job passed） |
 | PR #37 — GPU 呈现路线 | `af2812dbe7091ba88bd418297c32b64d556a9c62` | `915d74415722ac4daa990a36b8f1c1a3c9488df0` | `50794680033`（attempt 1） | `50950272739`（attempt 1） |
 | PR #38 — 文本整形证据与发布 | `dc3d8e3a5200e1ab96607599363667cf4af9c671` | `fc58d11fc6843e375f74b5feadb236fa3c50ce56` | `50951682866`（attempt 2） | `50953386546`（attempt 2） |
 | PR #39 — 发布后文档同步 | `6667f367389f2b4efe9db0d4ec4875646ea864aa` | `27d85438557f47f2abf34eb18c59b1a36876b435` | `50966212095`（attempt 3） | `50973162793`（attempt 2） |
 
 详细证据中保留的更早 run 都明确标注它们观察到的 pre-final 或 pre-rebase
-head/tree。特别是 PR #34 run `50600083489`、PR #37 run `50657952269` 和 PR #38
-run `50768363811` 仅是历史观察，绝不能作为后续最终 tree 的证据。
+head/tree。特别是 PR #34 run `50600083489`、PR #36 run `50618941578`、PR #37
+run `50657952269` 和 PR #38 run `50768363811` 仅是历史观察，绝不能作为后续最终
+tree 的证据。
 
 详细证据位于：
 
