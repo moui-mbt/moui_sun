@@ -5,13 +5,19 @@ portable, platform-independent composition core under `moui_sun/input/ime`, a
 shared deterministic pure-C host engine, and checked-in desktop adapter
 packages for macOS `NSTextInputClient`, Windows IMM32/WndProc, and Linux GTK
 IM context. Each adapter has a native shim, a portable unavailable fallback,
-a typed availability probe, and deterministic seam tests. Fresh CI run
-`50618941578` observed all three desktop build/link routes and deterministic
+a typed availability probe, and deterministic seam tests. Historical pre-final
+PR #36 CI run `50618941578` observed all three desktop build/link routes and deterministic
 seams, and the macOS fixture smoke recorded the required AppKit
 `NSTextInputClient` markers plus its composition visual marker under
 `behavior-evidence-not-physical-desktop-L3`. No external macOS input-method
 session, real Windows or Linux input-method composition session, or
 candidate-window UI rendering has been observed.
+
+PR #36 later merged in commit `4fe0a15f074b7308f4b3d7ba056313dbadefbf6d`; its
+final PR head `398a16fb770d030ac69cc8f6c9ccf85e25208ae3` passed CI run
+`50629631975` all six jobs, which carries the final IME evidence. Merged-main
+CI run `50790605648` at `4fe0a15` was cancelled in macOS job `156739603226`
+and is not counted as six-job green evidence.
 
 ## Core model
 
@@ -262,7 +268,7 @@ They reject malformed reports, fabricated passes from skipped hosts, missing
 required markers, invalid SKIP reasons, and incomplete proof totals, while
 accepting explicit prerequisite `SKIP:` results.
 
-Fresh CI run
+Historical pre-final PR #36 CI run
 [`50618941578`](https://github.com/moui-mbt/moui_sun/actions/runs/50618941578)
 (attempt 2, code head `3103bddf81aaa43a01165f49c6d053bf245d4fc3`, observed
 2026-12-20) passed all six jobs: Linux `156195088929`, macOS `156195088591`,
@@ -283,6 +289,12 @@ bounded IME steps observed:
 - the pure-C host-engine test `127/127` in every desktop job, with boundary
   `pure-c-mapping-and-validation-not-native-ime-runtime-or-composition-observation`;
 - Node IME report validator/runner tests `18/18` in the Linux job.
+
+PR #36 later merged in commit `4fe0a15`; its final PR head `398a16f` CI run
+`50629631975` passed all six jobs and carries the final IME evidence. The
+pre-final run above at head `3103bddf81aaa43a01165f49c6d053bf245d4fc3` is
+historical evidence only, and merged-main run `50790605648` at `4fe0a15` was
+cancelled in macOS job `156739603226`.
 
 All three desktop build/link routes passed in their respective CI jobs:
 
@@ -367,9 +379,9 @@ input methods, or display-server sessions must emit an explicit `SKIP:` reason.
 
 | Platform | Route checked in | Current status |
 | --- | --- | --- |
-| macOS | `NSTextInputClient` adapter, build route, existing fixture smoke, strict smoke wrapper | Partial; fresh CI run 50618941578 macOS job 156195088591 observed build/link and fixture smoke pass with required AppKit markers and composition visual marker under `behavior-evidence-not-physical-desktop-L3`; external input-method session, candidate UI rendering, and physical-desktop L3 remain unobserved |
-| Windows | IMM32/WndProc adapter, MSVC build route, deterministic seam | Partial; fresh CI run 50618941578 Windows job 156195089218 observed build/link and deterministic seams while the runtime API probe explicitly skipped (Win32 IMM32/User32 DLL unavailable to probe); no HWND/input-method session, TSF composition, candidate UI, or runtime composition observation |
-| Linux | GTK3 IM context adapter, system GTK/GLib build route, deterministic seam | Partial; fresh CI run 50618941578 Linux job 156195088929 observed build/link and deterministic seams while the runtime API probe explicitly skipped (GTK initialization failed: no display server or usable GTK IM context runtime available); no IBus/Gtk runtime or candidate UI observation, and the IBus D-Bus route is not implemented |
+| macOS | `NSTextInputClient` adapter, build route, existing fixture smoke, strict smoke wrapper | Partial; historical pre-final PR #36 CI run 50618941578 macOS job 156195088591 observed build/link and fixture smoke pass with required AppKit markers and composition visual marker under `behavior-evidence-not-physical-desktop-L3`; external input-method session, candidate UI rendering, and physical-desktop L3 remain unobserved |
+| Windows | IMM32/WndProc adapter, MSVC build route, deterministic seam | Partial; historical pre-final PR #36 CI run 50618941578 Windows job 156195089218 observed build/link and deterministic seams while the runtime API probe explicitly skipped (Win32 IMM32/User32 DLL unavailable to probe); no HWND/input-method session, TSF composition, candidate UI, or runtime composition observation |
+| Linux | GTK3 IM context adapter, system GTK/GLib build route, deterministic seam | Partial; historical pre-final PR #36 CI run 50618941578 Linux job 156195088929 observed build/link and deterministic seams while the runtime API probe explicitly skipped (GTK initialization failed: no display server or usable GTK IM context runtime available); no IBus/Gtk runtime or candidate UI observation, and the IBus D-Bus route is not implemented |
 | iOS | None | Mobile IME bridge absent |
 | Android | None | Mobile IME bridge absent |
 | HarmonyOS | None | Mobile IME bridge absent |

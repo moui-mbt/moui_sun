@@ -50,7 +50,7 @@ report value.
 The JSON reports have no timestamp, absolute path, host name, or duration
 field. The Linux CI job runs each suite twice into its normal directory and a
 `-repeat` directory, and byte-compares both `report.json` and `summary.md`.
-Fresh main CI run `50534867927` (Linux job `155929363786`, commit `f3d0b75`)
+Historical merged-main CI run `50534867927` (Linux job `155929363786`, commit `f3d0b75`)
 observed `30/30` conformance cases, `19/19` text-v2 cases, and `23/23`
 text-v3 cases, with repeat-identical report and summary pairs for all three.
 Wall-clock limits are enforced only as a CI step timeout; no case asserts on
@@ -391,9 +391,10 @@ node --test scripts/text-shaping/validate-report.test.mjs
 
 ### Observed desktop proof run
 
-Fresh CI run `50768363811` on PR #38 head
-`706b1c8d03971a711bc0c6ec5921010fc9442170` observed all three desktop shaping
-proofs pass the schema validator and upload dedicated artifacts. Every report
+Historical pre-final PR #38 head
+`706b1c8d03971a711bc0c6ec5921010fc9442170` CI run `50768363811` observed all
+three desktop shaping proofs pass the schema validator and upload dedicated
+artifacts. Every report
 had `runtimeObserved=true`, `compileOnly=false`, `repeatByteIdentical=true`,
 and zero skipped cases, under boundary
 `host-local-system-font-runtime-observation; not cross-platform identical glyph
@@ -464,6 +465,13 @@ report and summary repeats were byte-identical. The
 `scripted-contract-fixtures` boundary explicitly denies platform runtime,
 cross-platform glyph identity, physical-desktop L3, color-emoji observation,
 and capability promotion.
+
+PR #38 later merged as `dc3d8e3a5200e1ab96607599363667cf4af9c671`; the final PR
+branch head `fc58d11fc6843e375f74b5feadb236fa3c50ce56` passed PR CI run
+`50951682866` attempt 2 with the iOS rerun, and merged-main CI run
+`50953386546` attempt 2 at `dc3d8e3` passed all six jobs with the same observed
+shaping reports and artifacts. Historical pre-final run `50768363811` is not
+evidence for the merged or final tree.
 
 ## Remaining known gaps
 

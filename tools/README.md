@@ -35,3 +35,16 @@ The example and benchmark directories are not workspace members because their
 MoUI example modules are not selected by the default workspace. See the
 repository README, `CHANGELOG.md`, `docs/releases/`, and
 `docs/compatibility.md` for the registry, workspace, and release boundary.
+
+## Sibling MoUI historical baseline diagnostic
+
+`scripts/check-sibling-mo-ui.mjs` is a **local historical sibling-baseline
+diagnostic only**. The authoritative Sun build/runtime dependency remains the
+published Mooncakes release `wzzc-dev/moui@0.11.2`, and the default
+clean-clone/CI flow neither requires nor uses a sibling checkout. Run
+`node scripts/check-sibling-mo-ui.mjs --require-pinned` before any
+sibling-based blocking comparison.
+
+The guard is read-only and deliberately not wired into default CI or
+`scripts/check-release.sh`. Its synthetic-fixture tests live in
+`scripts/check-sibling-mo-ui.test.mjs`.

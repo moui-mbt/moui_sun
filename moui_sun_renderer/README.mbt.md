@@ -35,7 +35,7 @@ solid or two-stop linear/radial payloads. Its shared proof pass consumes 15
 visual command fixtures plus the internal proof-only RGBA8 texture/composite
 case: the five stroke fixtures report CPU fallback, while the five fills,
 rectangular clip/transform/opacity, and texture fixtures are gate-accepted
-and fresh main CI run `50534867927` (Windows job `155929363640`, commit
+and historical merged-main CI run `50534867927` (Windows job `155929363640`, commit
 `f3d0b75`) observed `12/12` D3D12 package tests and their repeat-identical
 checksums, matching GLES. Strokes, StopsGradient multi-stop/conic brushes,
 text, public images, paths, shadows, layers, retained layers, filters, shader
@@ -81,7 +81,7 @@ loader/compiler/adapter exists. WARP offscreen proof is legitimate runtime
 evidence but is not physical-desktop L3 or hidden-HWND presentation; malformed
 output or checksum mismatch fails.
 
-Observed Windows CI evidence: fresh main CI run `50534867927` (Windows job
+Observed Windows CI evidence: historical merged-main CI run `50534867927` (Windows job
 `155929363640` at commit `f3d0b75`) passed `12/12` D3D12 package tests and the
 WARP proof with `adapter: "warp"`, device
 `Microsoft Basic Render Driver` (vendor `0x1414`, device `0x008c`), feature
@@ -123,7 +123,8 @@ node scripts/run-gpu-presentation-windows.mjs
 node --test scripts/gpu-presentation-report.test.mjs
 ```
 
-Candidate CI run `50657952269` (code commit `0c82cbd`) observed the contract
+Historical pre-rebase PR #37 CI run `50657952269` at head `0c82cbd` (old base
+`c576cfb`) observed the contract
 tests `11/11`, validator tests `8/8`, and all three virtual-window proofs pass:
 Linux Xvfb (`:99`, screen `320x240x24`) Mesa llvmpipe Vulkan (driver `104865800`,
 API `Vulkan 1.4.318`) and GLES (driver version
@@ -143,7 +144,10 @@ emitted exact loader lines including
 `SKIP: MoUI GLES proof skipped: GLES loader not found`, without Windows runtime
 device evidence. These are virtual/headless behavior proofs,
 not physical-desktop L3, physical GPU hardware, real-display resize/present
-timing, or Android runtime evidence. GPU maturity remains `partial`; public
+timing, or Android runtime evidence. That run is not evidence for the combined
+rebased tree; final PR #37 evidence is the rebased head `915d744` CI run
+`50794680033`, merged commit `af2812d`, and merged-main CI run `50950272739`.
+GPU maturity remains `partial`; public
 image/atlas, rounded/path clips, text/path/shadows/filters/layers, Windows
 Vulkan/GLES runtime, hardware D3D12 adapters, macOS Metal swapchain changes, and
 cross-driver CPU parity remain gaps.

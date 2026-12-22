@@ -10,7 +10,7 @@ does not add a second renderer, a vendor font parser, or a MoonBit text stack.
 `checks/host-targets.json` records Android as **partial**, not supported. The
 adapter, JNI bridge, NDK build script, CI lane, and deterministic host proof are
 checked in, together with a managed-emulator Activity/JNI harness, APK builder,
-and report runner. Fresh main CI run `50534867927` (Android job `155929363730`,
+and report runner. Historical merged-main CI run `50534867927` (Android job `155929363730`,
 commit `f3d0b75`) observed `1024/1024` host tests, GLES package `12/12`
 host-simulated, GLES whitebox `7/7`, compiled both ABI artifacts with NDK
 26.3.11579264/API 28, passed the host JVM/JNI proof, and built and verified the
@@ -31,7 +31,7 @@ job runs the GLES proof as a host simulation labeled
 do not claim an Android runtime or physical-device proof, and the 17 parity
 capability cells remain unknown.
 
-HarmonyOS remains a separate source-only `partial` route: fresh main CI run
+HarmonyOS remains a separate source-only `partial` route: historical merged-main CI run
 `50534867927` observed `9/9` host tests twice and portable shim checks pass,
 while the OHOS build skipped because `OHOS_NDK_HOME` is not set, and no OHOS
 presentation or ArkUI text runtime proof has been observed.
@@ -148,7 +148,7 @@ MoonBit 0.1.20261126 produced both shared libraries with status `passed`; the
 ARM64 artifact is an AArch64 ELF and the x86_64 artifact is an x86-64 ELF. The
 exact hashes are recorded in the generated (gitignored) `build.json`.
 
-The Android CI job observed the same route in fresh main
+The Android CI job observed the same route in historical merged-main
 [run 50534867927](https://github.com/moui-mbt/moui_sun/actions/runs/50534867927)
 ([job 155929363730](https://github.com/moui-mbt/moui_sun/actions/runs/50534867927/job/155929363730),
 commit `f3d0b75`): NDK 26.3.11579264, API 28, status `passed`, both ABI
@@ -182,7 +182,7 @@ the adapter entry points and offscreen presenter. It is not an `ANativeWindow`
 or Android text pass; `jvm-proof.json` labels the text status `skipped` for the
 host shim.
 
-Fresh main CI run `50534867927` passed with baseline, presented, and read-back
+Historical merged-main CI run `50534867927` passed with baseline, presented, and read-back
 checksums all `2412021406753178770`, `offscreenStatus` `0`,
 `surfaceShimStatus` `2`, and `textStatus` `2` (`skipped`). The same job wrote
 `device-proof.json` with status `skipped` because `/dev/kvm` exists but is not
@@ -213,7 +213,7 @@ The checked-in harness reuses the portable proof entry points and
   creates a headless AVD, waits for boot, installs/starts the Activity, and
   captures one `MOUI_ANDROID_PROOF` logcat line into `device-proof.json`.
 
-On fresh main CI run `50534867927` the APK builder passed with build-tools
+On historical merged-main CI run `50534867927` the APK builder passed with build-tools
 35.0.0, `aapt2` 2.19-11948202, `d8` 8.6.2-dev, and `apksigner` 0.9; the signer
 verified the 233966-byte APK with SHA-256
 `51d859d4675bcabb0ab3d5ee6d9a7fb2e7734bec957f4a0dcacb5c0c9c32ca5f`. The
@@ -256,7 +256,7 @@ EGL_PLATFORM=surfaceless LIBGL_ALWAYS_SOFTWARE=1 \
 
 It writes `artifacts/gles-smoke/report.json` and records the actual vendor,
 renderer, version, and API strings plus the checksum and non-clear pixel count.
-Fresh main CI run `50534867927` observed the GLES package `12/12`, whitebox
+Historical merged-main CI run `50534867927` observed the GLES package `12/12`, whitebox
 `7/7`, legacy checksum `13094778244054615789` over 860 non-clear pixels, and
 all 16 features repeat-identical, under boundary
 `offscreen-gles-android-host-sim`. An absent EGL display/loader/context is an
@@ -270,7 +270,7 @@ separately in `build.json`.
 
 The following cells remain intentionally open:
 
-- Fresh main CI run `50534867927` observed the checked-in job pass: both ABI
+- Historical merged-main CI run `50534867927` observed the checked-in job pass: both ABI
   artifacts compiled, `1024/1024` host tests passed, the host JVM/JNI proof
   matched the expected checksum, and the 233966-byte x86_64 API-35 proof APK
   built and verified. This is compile/APK plus host-JVM evidence, not an
@@ -281,21 +281,21 @@ The following cells remain intentionally open:
   `offscreen-gles-android-host-sim`; Mesa llvmpipe/offscreen output is allowed
   as host-simulated evidence but is not an Android runtime or physical-device
   proof.
-- The managed-emulator harness and runner are checked in, but fresh CI run
+- The managed-emulator harness and runner are checked in, but historical merged-main CI run
   `50534867927` emitted an explicit KVM-permission `SKIP` before boot. No
   `ANativeWindow_lock`/`unlockAndPost`, PixelCopy readback, Java `Surface`
   ownership, or `android.text` metrics/measurement result exists yet.
 - The 17 parity capability cells remain `unknown` with `gap-android`. The
   shared smoke scene is route evidence, not per-capability text, image,
   blending, filter, or native-swapchain evidence.
-- HarmonyOS remains a source-only `partial` route: fresh CI observed host checks
+- HarmonyOS remains a source-only `partial` route: historical merged-main CI observed host checks
   `9/9` twice, but the OHOS build skipped (`OHOS_NDK_HOME` unset); its OHOS
   presentation and ArkUI text behavior are still unobserved.
 
 CI installs the NDK and runs the Android host/proof tests, the GLES package host
 tests, the NDK build, the host-simulated GLES smoke with boundary
 `offscreen-gles-android-host-sim`, and the JVM proof, then builds the proof APK
-and runs the managed-emulator proof with a bounded timeout. Fresh main CI run
+and runs the managed-emulator proof with a bounded timeout. Historical merged-main CI run
 `50534867927` observed `1024/1024` host tests, GLES package `12/12`, whitebox
 `7/7`, built/verified the APK, and wrote an explicit device-proof `SKIP` report
 because `/dev/kvm` was inaccessible to the runner. Android remains `partial`;

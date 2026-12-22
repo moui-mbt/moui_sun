@@ -132,13 +132,16 @@ passed `moon check --target native`.
   CoreText/UIKit `CALayer` route, with bounded per-capability scenes, FNV-1a64
   checksums, probes, commands/features, explicit partial reasons, repeat
   equality, a Node schema/parity validator, and explicit `SKIP:` reports when
-  simulator prerequisites are absent. Open PR #34 head `04670be` fresh CI run
-  `50600083489` observed 13 capabilities and 4 bounded partials (`Clip`,
-  `TextShaping`, `EmojiText`, `AsyncImage`) on `iOS 26.2` / `iPhone 16e` under
+  simulator prerequisites are absent. Historical pre-final PR #34 head `04670be`
+  CI run `50600083489` (overall cancelled; iOS job `156132794316` passed)
+  observed 13 capabilities and 4 bounded partials (`Clip`, `TextShaping`,
+  `EmojiText`, `AsyncImage`) on `iOS 26.2` / `iPhone 16e` under
   `ios-simulator-cpu-coretext-not-physical-device-L3`, mapping iOS parity cells
   only from simulator evidence while Android/HarmonyOS cells remain unknown and
   physical-device L3, iOS Metal, and accessibility certification remain
-  unobserved.
+  unobserved. PR #34 later merged in commit `363e609`; its final PR head
+  `9a1df22` CI run `50604487556` and merged-main CI run `50606046050` carry the
+  final simulator capability evidence.
 - A managed Android emulator proof harness that reuses the portable CPU proof
   and JNI bridge, passes the real Java `Surface` jobject into
   `ANativeWindow_lock`/`unlockAndPost`, checks PixelCopy readback and
@@ -227,11 +230,21 @@ passed `moon check --target native`.
 - Production modules and their runtime closure remain Skia-free. Skia is
   confined to the optional, non-default performance benchmark and future
   owner-managed reference tooling.
-- Merged release evidence at tag commit
-  `dc3d8e3a5200e1ab96607599363667cf4af9c671`: PR #36 IME (`4fe0a15`, CI run
-  `50629631975`), PR #37 GPU presentation (`af2812d`, CI run `50794680033`),
-  and PR #38 shaping (`dc3d8e3`, CI run `50951682866`, iOS rerun) all passed
-  six jobs.
+- Merged history and release evidence: PR #34 merged in
+  `363e6096d1412bf27e5889ae21bd4c1f6c88aacc` (final PR head `9a1df22`, PR CI
+  run `50604487556`, merged-main CI run `50606046050`); PR #36 IME merged in
+  `4fe0a15f074b7308f4b3d7ba056313dbadefbf6d` (final PR head `398a16f`, CI run
+  `50629631975` passed all six jobs, while merged-main push run `50790605648`
+  was cancelled in macOS job `156739603226`); PR #37 GPU presentation merged
+  as `af2812dbe7091ba88bd418297c32b64d556a9c62` (final rebased PR head
+  `915d744`, PR CI run `50794680033`, merged-main CI run `50950272739`, both
+  passing all six jobs); PR #38 shaping merged as
+  `dc3d8e3a5200e1ab96607599363667cf4af9c671` (final PR head `fc58d11`, PR CI
+  run `50951682866` attempt 2 with iOS rerun, merged-main CI run `50953386546`
+  attempt 2, both passing all six jobs); and PR #39 merged as
+  `6667f367389f2b4efe9db0d4ec4875646ea864aa` (final PR head `27d8543`, PR CI
+  run `50966212095` attempt 3, merged-main CI run `50973162793` attempt 2,
+  both passing all six jobs).
 - Main CI run `50953386546` at commit
   `dc3d8e3a5200e1ab96607599363667cf4af9c671` passed all six jobs: macOS
   `157303829141`, Windows `157303831132`, HarmonyOS `157303832518`, Android
@@ -262,7 +275,7 @@ passed `moon check --target native`.
   accessibility, and mobile/web stay partial or unknown exactly as recorded. No
   physical-desktop L3, hardware GPU, full shaping/color-emoji parity, paired
   competitor performance, or superiority claim is made.
-- Fresh CI run `50618941578` attempt 2 (code head
+- Historical pre-final PR #36 CI run `50618941578` attempt 2 (code head
   `3103bddf81aaa43a01165f49c6d053bf245d4fc3`, Linux job `156195088929`, macOS
   job `156195088591`, Windows job `156195089218`) observed focused MoonBit IME
   tests `20/20`, pure-C host-engine checks `127/127`, portable core proof `9/9`
@@ -280,17 +293,22 @@ passed `moon check --target native`.
   display-server, or HWND session. Compile/link, mapping, probes, and
   deterministic seams are not runtime IME composition observations; `inputIme`
   remains partial, all 17 parity capability cells stay unchanged, and no mobile
-  IME bridge is claimed.
-- Fresh main CI run `50534867927` (Linux job `155929363786`, commit `f3d0b75`)
+  IME bridge is claimed. PR #36 later merged in commit `4fe0a15`; the final PR
+  head `398a16f` CI run `50629631975` passed all six jobs, while merged-main CI
+  run `50790605648` at `4fe0a15` was cancelled in the macOS job and is not
+  counted as six-job green evidence.
+- Historical merged-main CI run `50534867927` (Linux job `155929363786`,
+  commit `f3d0b75`)
   observed text conformance `30/30`, text-v2 `19/19`, and text-v3 `23/23`,
   with two byte-identical report/summary runs for all three suites while
   preserving the existing golden gate. `tests/text_v3` emits
   `artifacts/text-v3/report.json` and `summary.md` for 23 deterministic bidi
   and bounded COLR v1 cases.
-- Open PR #38 head `706b1c8d03971a711bc0c6ec5921010fc9442170` CI run
-  `50768363811` observed all six jobs pass and the desktop shaping artifacts
-  upload. The portable shaping/wrapper tests passed, the twice-run scripted
-  proof produced byte-identical 16/16 reports and summaries with
+- Historical pre-final PR #38 head
+  `706b1c8d03971a711bc0c6ec5921010fc9442170` CI run `50768363811` observed all
+  six jobs pass and the desktop shaping artifacts upload. The portable
+  shaping/wrapper tests passed, the twice-run scripted proof produced
+  byte-identical 16/16 reports and summaries with
   `runtimeObserved=false` / `backend=scripted-fixture`, and native host-local
   proofs passed with byte-identical repeats: Linux HarfBuzz `8.3.0` (7 cases,
   13 glyphs, 11 advances), macOS CoreText (7 cases, 13 glyphs, 12 advances),
@@ -301,10 +319,14 @@ passed `moon check --target native`.
   font prerequisites must emit an exact `SKIP:` or `compile-only:` status;
   host-local fixtures do not prove cross-platform glyph-id identity,
   physical-desktop L3, or full shaping/color-emoji parity, and `TextShaping`
-  and `EmojiText` remain `partial`.
+  and `EmojiText` remain `partial`. PR #38 later merged as `dc3d8e3`; final PR
+  head `fc58d11` CI run `50951682866` attempt 2 with the iOS rerun and merged-main
+  CI run `50953386546` attempt 2 at `dc3d8e3` carry the final shaping evidence
+  with the same observed reports.
 - CI and local Vulkan output distinguish `SKIP:` from success; a missing
   loader or device never becomes a pass.
-- Fresh main CI run `50534867927` (Linux job `155929363786`, commit `f3d0b75`)
+- Historical merged-main CI run `50534867927` (Linux job `155929363786`,
+  commit `f3d0b75`)
   observed wasm-gc core `813/813` and scene `2/2` tests, and headless Google
   Chrome `158.0.8127.88` pass the real DOM Canvas2D wasm smoke: expected,
   wasm-reported, presented, and `getImageData` readback checksums all equal
@@ -327,7 +349,7 @@ passed `moon check --target native`.
   repeat-identical across both backends and are recorded under
   `offscreen-vulkan-proof-not-physical-desktop-L3` and
   `offscreen-gles-not-physical-desktop-L3`.
-- Fresh main CI run `50534867927` (Windows job `155929363640`, commit
+- Historical merged-main CI run `50534867927` (Windows job `155929363640`, commit
   `f3d0b75`) observed D3D12 package tests `12/12` and the WARP proof with the
   legacy checksum `17774717492367158877` and repeat-identical checksums for all
   11 accepted shared fill/clip/transform/opacity/proof-only texture scenes,
@@ -348,7 +370,8 @@ passed `moon check --target native`.
   per-ABI fields in `build.json`, and runs the host-simulated smoke labeled
   `offscreen-gles-android-host-sim`; no Android runtime or physical-device
   proof is claimed.
-- Fresh main CI run `50534867927` (Android job `155929363730`, commit
+- Historical merged-main CI run `50534867927` (Android job `155929363730`,
+  commit
   `f3d0b75`) observed `1024/1024` host tests, GLES package `12/12`
   host-simulated, GLES whitebox `7/7`, compiled both CPU ABIs, observed the
   host JVM/JNI checksum proof, and built/verified a 233966-byte x86_64 API-35
@@ -358,9 +381,10 @@ passed `moon check --target native`.
   `/dev/kvm` exists but is not readable/writable by the runner; no
   presentation, PixelCopy, `android.text` runtime result, or runtime checksum
   proof was observed, so Android remains `partial`.
-- Fresh main CI run `50534867927` at commit `f3d0b75` observed accessibility
+- Historical merged-main CI run `50534867927` at commit `f3d0b75` observed
+  accessibility
   host-engine checks `183/183`, bridge seams `14/14`, and two byte-identical
-  host-proof runs at `60/60`. Fresh runtime probes observed Linux unavailable
+  host-proof runs at `60/60`. Observed runtime probes recorded Linux unavailable
   (`code 2`, `atspi_init returned 2`) and macOS/Windows available (`code 1`);
   no inspector, screen reader, or physical-desktop L3 behavior is claimed, so
   accessibility remains `partial`.
@@ -374,14 +398,14 @@ passed `moon check --target native`.
   `released`, `currentVersion` and `releasedVersion` at `0.12.0`, previous
   `releasedBaseline` at `0.11.0`, `publicationClaimed: true`, tag/release and
   registry facts, and unchanged partial/unknown capability dimensions.
-- Candidate CI run `50657952269` at code commit
-  `0c82cbd492edaf9e7bcb0fdbbcf0a4dbd75d01b3` (open PR #37 pre-rebase head,
-  based on then-`origin/main` `c576cfb9825f0cc7c89a1bb74370e77d465a2a3c`; that
+- Historical pre-rebase PR #37 CI run `50657952269` at head
+  `0c82cbd492edaf9e7bcb0fdbbcf0a4dbd75d01b3` (based on then-`origin/main`
+  `c576cfb9825f0cc7c89a1bb74370e77d465a2a3c`; that
   run predates PR #36's merge and is not CI evidence for the combined rebased tree)
   observed all six jobs pass: Linux job
   `156314066959`, macOS job `156314066970`, Windows job `156314066876`, iOS job
   `156314066661`, Android job `156314067014`, and HarmonyOS job
-  `156314066976`. Exact candidate counts included Linux Vulkan package `13/13`,
+  `156314066976`. Exact historical pre-rebase counts included Linux Vulkan package `13/13`,
   GLES package `11/11`, GPU presentation contract `11/11`, report validator
   `8/8`, proof contract `4/4`, renderer `186/186`, core `1030/1030`, golden
   `4/4`, parity `24/24`, closure `15/15`, readiness `29/29`, accessibility
@@ -395,12 +419,12 @@ passed `moon check --target native`.
   golden `4/4`; iOS combined native `16/16` and capability validator `13/13`;
   Android host `1024/1024`, GLES package `12/12`, presentation white-box
   `11/11` host-simulated/compile-only, device-proof gate `9/9`, and verified
-  APK; and HarmonyOS host `9/9` twice.
-  The current PR #37 branch has since been rebased onto `origin/main`
-  `4fe0a15f074b7308f4b3d7ba056313dbadefbf6d` (PR #36 merged), preserving
-  PR #36 IME and PR #37 GPU presentation evidence; run `50657952269` remains
-  pre-rebase evidence and is not CI evidence for the combined tree.
-- Candidate Linux Xvfb `:99` (`320x240x24`) proofs passed twice byte-identically
+  APK; and HarmonyOS host `9/9` twice. PR #37 later merged as
+  `af2812dbe7091ba88bd418297c32b64d556a9c62`; its final rebased head `915d744`
+  passed PR CI run `50794680033` and merged-main CI run `50950272739`, carrying
+  the final GPU presentation evidence. Historical pre-rebase run `50657952269`
+  remains distinct and is not evidence for the combined or final tree.
+- Historical pre-rebase PR #37 Linux CI Xvfb `:99` (`320x240x24`) proofs passed twice byte-identically
   under virtual boundary `xvfb-llvmpipe-virtual-window-not-physical-desktop-L3`,
   not physical-desktop L3. Vulkan: driver `llvmpipe`, driver version `104865800`,
   adapter `llvmpipe (LLVM 20.1.2, 256 bits)` with adapter kind
@@ -415,8 +439,9 @@ passed `moon check --target native`.
   API `GLES 2.0 / EGL 1.5`, window `x11-egl-window`, format
   `egl-window-rgba8`, same checksums and counters, report SHA-256
   `b73a2fcbe2e7835340174f1d31582e895a94e7df2e9c0ec66ece9d8b521253e8` (821
-  bytes).
-- Candidate Windows hidden-HWND WARP proof passed twice byte-identically under
+  bytes). The final PR #37 head and merged-main artifacts matched these two
+  report hashes and checksums.
+- Historical pre-rebase PR #37 Windows CI hidden-HWND WARP proof passed twice byte-identically under
   `hidden-hwnd-warp-not-physical-desktop-L3`, not physical-desktop L3 or
   hardware-adapter evidence. Adapter `Microsoft Basic Render Driver` (WARP
   vendor `0x1414`, device `0x008c`), API `Direct3D 12 feature level 11_0`,
@@ -426,8 +451,9 @@ passed `moon check --target native`.
   counters `frames_presented=4 resize_count=1 gpu_attempts=4 fallback_count=0`,
   and report SHA-256
   `00c4dd84a4a322ed2790d530cb222bf1501bbcc7c95752f92c91d0eafde1bd7b` (817
-  bytes).
-- Candidate CI run `50657952269` re-observed the offscreen GPU smokes alongside
+  bytes). The final PR #37 head and merged-main artifacts matched this report
+  hash and checksums.
+- Historical pre-rebase PR #37 CI run `50657952269` re-observed the offscreen GPU smokes alongside
   presentation: Linux job `156314066959` passed Vulkan offscreen smoke on
   llvmpipe (driver `104865800`, API `Vulkan 1.4.318`, legacy checksum
   `6107042109939097997`, all 16 features repeat-identical) and GLES offscreen
@@ -451,7 +477,7 @@ passed `moon check --target native`.
   `SKIP: MoUI GLES hybrid test skipped: GLES loader not found`. Historical main
   CI run `50534867927`'s Linux Vulkan offscreen smoke SKIP (no usable physical
   device) remains recorded separately.
-- Candidate mobile evidence preserved bounded behavior without promotion: iOS
+- Historical pre-rebase PR #37 mobile evidence preserved bounded behavior without promotion: iOS
   combined native `16/16` and capability validator `13/13`, while the simulator
   proof emitted explicit
   `SKIP: CoreSimulator has no available devices; install an iOS simulator
@@ -464,10 +490,11 @@ passed `moon check --target native`.
   emulator `SKIP:` because `/dev/kvm` exists but is not readable/writable by
   the runner; HarmonyOS host `9/9` twice and explicit
   `SKIP: OHOS_NDK_HOME is not set; the HarmonyOS NDK/DevEco toolchain is
-  unavailable on this host (SKIP: no OHOS build observed)`. Historical PR #34
-  head `04670be` run `50600083489` simulator evidence remains recorded; no
+  unavailable on this host (SKIP: no OHOS build observed)`. Historical
+  pre-final PR #34 head `04670be` CI run `50600083489` (overall cancelled; iOS
+  job `156132794316` passed) simulator evidence remains recorded separately; no
   physical-device claim is made.
-- Candidate Linux job `156314066959` also observed wasm-gc core `813/813`,
+- Historical pre-rebase PR #37 Linux job `156314066959` also observed wasm-gc core `813/813`,
   scene `2/2`, browser validator `11/11`, and smoke runner `4/4`; the headless
   Google Chrome `158.0.8127.88` real DOM Canvas2D report remained passed with
   checksum `2412021406753178770` and two byte-identical runs under

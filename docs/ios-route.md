@@ -10,10 +10,10 @@ scene is rendered by the existing CPU renderer, then handed to
 
 The checked-in host matrix records iOS as `supported` at the host-route level.
 The adapter, CoreText bridge, build route, simulator proof, and the
-17-capability proof report are checked in. Open PR
-[#34](https://github.com/moui-mbt/moui_sun/pull/34) at head
-`04670be17987e01455f2096e612402967f05bcf1` ran fresh CI run
-`50600083489` ([iOS job
+17-capability proof report are checked in. Historical pre-final PR
+[#34](https://github.com/moui-mbt/moui_sun/pull/34) head
+`04670be17987e01455f2096e612402967f05bcf1` CI run
+`50600083489` (overall cancelled; [iOS job
 `156132794316`](https://github.com/moui-mbt/moui_sun/actions/runs/50600083489/job/156132794316)).
 That job observed `moon fmt --check` and 16/16 combined native tests
 (`moui_sun/host/ios` 4/4 plus `tests/ios_proof` 12/12, including the six-test
@@ -34,6 +34,13 @@ shared route smoke on runtime `iOS 26.4.1 (iPhone)`, with `6/6` legacy host
 tests; this document records the simulator runtime named by the current
 artifact rather than assuming a fixed runtime across runner images.
 
+PR #34 later merged in commit `363e6096d1412bf27e5889ae21bd4c1f6c88aacc`; its
+final PR head `9a1df22e1ed1faa12677483b875ac92adae90c87` passed CI run
+`50604487556` attempt 1 and merged-main CI run `50606046050` attempt 1, which
+carry the final simulator capability evidence with the same recorded route and
+capability observations. Run `50600083489` observed the pre-final tree and is
+not evidence for the merged or final tree.
+
 This evidence boundary is simulator behavior only:
 `ios-simulator-cpu-coretext-not-physical-device-L3`. It is not physical-device
 L3, not a physical iPhone/iPad or App Store runtime claim, and not an iOS Metal
@@ -45,7 +52,7 @@ reasons below, and Android/HarmonyOS capability cells remain `unknown`.
 Android and HarmonyOS remain separate mobile targets. They are not covered by
 this route. HarmonyOS has its own source-only CPU/ArkUI route documented in
 [harmonyos-route.md](harmonyos-route.md), but it is not iOS evidence and stays
-`partial`: fresh main CI observed host tests `9/9` twice, while the OHOS build
+`partial`: historical merged-main CI observed host tests `9/9` twice, while the OHOS build
 skipped because `OHOS_NDK_HOME` was unset and no device/emulator proof was
 observed.
 
@@ -190,8 +197,9 @@ that strict check is therefore not applied to the Linux-host skipped report.
 
 ## Observed simulator runtime and repeatability
 
-Observed on open PR #34 head `04670be17987e01455f2096e612402967f05bcf1`, CI run
-`50600083489`, iOS job `156132794316`, artifact `moui-sun-ios-proof`:
+Historical pre-final PR #34 head `04670be17987e01455f2096e612402967f05bcf1`, CI
+run `50600083489` (overall cancelled; iOS job `156132794316` passed), artifact
+`moui-sun-ios-proof`:
 
 | Field | Observed value |
 |---|---|
@@ -207,6 +215,11 @@ Observed on open PR #34 head `04670be17987e01455f2096e612402967f05bcf1`, CI run
 | Summary | total `17`, observed `13`, partial `4`, unsupported `0`, skipped `0` |
 | Repeat | `sceneChecksumsEqualAcrossFreshRenderers: true`; `runnerTwoLaunchReportsEqual: true`; both raw launches are 10585-byte byte-identical JSON files |
 | Boundary | `ios-simulator-cpu-coretext-not-physical-device-L3` |
+
+The final merged evidence is carried by PR #34's final head `9a1df22` PR CI run
+`50604487556` and merged-main CI run `50606046050` at merge commit `363e609`.
+The pre-final run `50600083489` observed head `04670be` and is historical
+evidence only.
 
 ## Observed per-capability simulator results
 

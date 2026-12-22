@@ -69,11 +69,11 @@ The current executable evidence routes are:
 | Platform | Route today | Evidence boundary |
 |---|---|---|
 | macOS | `sun_cpu` fallback; internal `sun_metal` when a compatible native surface and Metal probe succeed, else internal Vulkan when its probe succeeds | Native CI and macOS host-smoke behavior evidence |
-| Windows | `sun_cpu` through the MoUI host CPU-present target; internal D3D12 first when its probe succeeds, then internal Vulkan and GLES through portable paths. D3D12 has legacy offscreen proof and a hidden-Win32-HWND DXGI swapchain route: fresh candidate CI run `50657952269` (Windows job `156314066876`, code commit `0c82cbd`) observed hidden-HWND WARP presentation twice under boundary `hidden-hwnd-warp-not-physical-desktop-L3` with WARP `Microsoft Basic Render Driver`, 4 presented frames, readback/repeat checksum `6107042109939097997`, and resize `40x24` checksum `16119681303077079437`. Historical main CI run `50534867927` (job `155929363640`, commit `f3d0b75`) observed repeat-identical checksums for the 11 accepted shared offscreen fill/clip/transform/opacity/proof-only texture scenes matching GLES, while five stroke fixtures gate-reject to CPU; the candidate Windows job also re-observed the offscreen WARP smoke pass with legacy checksum `17774717492367158877`, the same 11 accepted shared scenes repeat-identical matching GLES, and five strokes `gate-rejected-cpu-fallback`; Windows Vulkan/GLES runtime device probes remain unobserved and emitted exact loader SKIPs (`SKIP: MoUI Vulkan whitebox skipped: Vulkan loader missing`, `SKIP: MoUI Vulkan proof skipped: Vulkan loader not found`, `SKIP: MoUI GLES whitebox skipped: GLES loader missing: system EGL/GLES backend is not compiled for this host`, `SKIP: MoUI GLES proof skipped: GLES loader not found`), while unavailable hosts report explicit SKIP with stage diagnostics | Native CI plus D3D12 offscreen WARP/hardware and hidden-HWND WARP virtual-window behavior evidence or explicit SKIP; not physical-desktop L3 or physical GPU hardware |
-| Linux | `sun_cpu` through the MoUI host CPU-present target; internal Vulkan then GLES render their supported visual subsets offscreen and through virtual X11 windows when probes succeed, with one-shot CPU fallback. Both share the backend-neutral feature/texture proof contract. Fresh candidate CI run `50657952269` (Linux job `156314066959`, code commit `0c82cbd`) observed Vulkan and GLES offscreen smoke passes (legacy checksums `6107042109939097997` and `13094778244054615789`, each with 16 repeat-identical features), plus Vulkan X11 swapchain and GLES EGL X11 window-surface presentation twice under Xvfb (`:99`, screen `320x240x24`) on Mesa llvmpipe, with 4 frames, readback/repeat checksum `6107042109939097997`, resize checksum `16119681303077079437`, and repeat-identical reports under `xvfb-llvmpipe-virtual-window-not-physical-desktop-L3` | Native CI plus llvmpipe offscreen and Xvfb virtual-window proof behavior evidence; not physical-desktop L3 or physical GPU hardware |
-| iOS | `IosHostSurface` CPU present route plus the shared CoreText bridge; `scripts/ios/run-simulator-proof.sh` runs the route proof and 17 deterministic CPU/CoreText capability scenes twice | `supported` at route level; open PR #34 head `04670be` fresh CI run `50600083489` (job `156132794316`) observed Xcode 26.6 / iPhoneSimulator 26.5 compiling `arm64-apple-ios15.0-simulator`, the route proof on `iOS 26.2` / `iPhone 16e` with checksum `2412021406753178770` and CoreText status `0`, and a repeat-identical capability report mapping 13 iOS cells `supported` and 4 bounded `partial` cells (`Clip`, `TextShaping`, `EmojiText`, `AsyncImage`) under boundary `ios-simulator-cpu-coretext-not-physical-device-L3`; candidate CI run `50657952269` (job `156314066661`) observed combined native tests `16/16` but emitted `SKIP: CoreSimulator has no available devices; install an iOS simulator runtime in Xcode`; not physical-device L3 or an iOS Metal backend |
-| Android | `AndroidHostSurface` CPU present route plus the JNI `android.text` bridge and managed-emulator Activity/JNI harness; `scripts/android/build.sh` builds both ABIs and compiles/links the internal GLES native object against system EGL/GLESv2; `scripts/android/build-proof-apk.sh` builds and verifies the x86_64 proof APK; GLES host-simulated smoke is labeled `offscreen-gles-android-host-sim` | `partial`; fresh candidate CI run `50657952269` (job `156314067014`, code commit `0c82cbd`) observed host tests `1024/1024`, GLES package `12/12`, presentation whitebox `11/11` on the host-simulated/compile-only route, both NDK ABI compiles, the host JVM/JNI checksum `2412021406753178770`, and a verified APK (SHA-256 `51d859d4675bcabb0ab3d5ee6d9a7fb2e7734bec957f4a0dcacb5c0c9c32ca5f`), but the managed-emulator run emitted `SKIP: /dev/kvm exists but is not readable/writable by runner; KVM acceleration is unavailable to this host user` under `emulator-route-level-not-physical-device-L3`, so runtime presentation/text and per-capability cells remain unobserved/`unknown` |
-| HarmonyOS | `HarmonyOsHostSurface` source-only CPU/ArkUI route plus the typed ArkGraphics2D text bridge | `partial`; candidate CI run `50657952269` (job `156314066976`, code commit `0c82cbd`) observed host tests `9/9` twice and portable shim/RGBA/text/shared smoke checks pass, but the OHOS build emitted `SKIP: OHOS_NDK_HOME is not set; the HarmonyOS NDK/DevEco toolchain is unavailable on this host (SKIP: no OHOS build observed)` and `runtimeObserved` remained false, so no OHOS build/link or device/emulator runtime proof has been observed and per-capability cells stay `unknown` |
+| Windows | `sun_cpu` through the MoUI host CPU-present target; internal D3D12 first when its probe succeeds, then internal Vulkan and GLES through portable paths. D3D12 has legacy offscreen proof and a hidden-Win32-HWND DXGI swapchain route: historical pre-rebase PR #37 CI run `50657952269` (Windows job `156314066876`, code commit `0c82cbd` on old base `c576cfb`) observed hidden-HWND WARP presentation twice under boundary `hidden-hwnd-warp-not-physical-desktop-L3` with WARP `Microsoft Basic Render Driver`, 4 presented frames, readback/repeat checksum `6107042109939097997`, and resize `40x24` checksum `16119681303077079437` on that pre-rebase tree only. Historical merged-main CI run `50534867927` (job `155929363640`, commit `f3d0b75`) observed repeat-identical checksums for the 11 accepted shared offscreen fill/clip/transform/opacity/proof-only texture scenes matching GLES, while five stroke fixtures gate-reject to CPU; that pre-rebase Windows job also re-observed the offscreen WARP smoke pass with legacy checksum `17774717492367158877`, the same 11 accepted shared scenes repeat-identical matching GLES, and five strokes `gate-rejected-cpu-fallback`; Windows Vulkan/GLES runtime device probes remain unobserved and emitted exact loader SKIPs (`SKIP: MoUI Vulkan whitebox skipped: Vulkan loader missing`, `SKIP: MoUI Vulkan proof skipped: Vulkan loader not found`, `SKIP: MoUI GLES whitebox skipped: GLES loader missing: system EGL/GLES backend is not compiled for this host`, `SKIP: MoUI GLES proof skipped: GLES loader not found`), while unavailable hosts report explicit SKIP with stage diagnostics. PR #37 later merged as `af2812dbe7091ba88bd418297c32b64d556a9c62` after final rebased head `915d74415722ac4daa990a36b8f1c1a3c9488df0` passed PR CI run `50794680033` and merged-main CI run `50950272739` | Native CI plus D3D12 offscreen WARP/hardware and hidden-HWND WARP virtual-window behavior evidence or explicit SKIP; not physical-desktop L3 or physical GPU hardware |
+| Linux | `sun_cpu` through the MoUI host CPU-present target; internal Vulkan then GLES render their supported visual subsets offscreen and through virtual X11 windows when probes succeed, with one-shot CPU fallback. Both share the backend-neutral feature/texture proof contract. Historical pre-rebase PR #37 CI run `50657952269` (Linux job `156314066959`, code commit `0c82cbd` on old base `c576cfb`) observed Vulkan and GLES offscreen smoke passes (legacy checksums `6107042109939097997` and `13094778244054615789`, each with 16 repeat-identical features), plus Vulkan X11 swapchain and GLES EGL X11 window-surface presentation twice under Xvfb (`:99`, screen `320x240x24`) on Mesa llvmpipe, with 4 frames, readback/repeat checksum `6107042109939097997`, resize checksum `16119681303077079437`, and repeat-identical reports under `xvfb-llvmpipe-virtual-window-not-physical-desktop-L3` on that pre-rebase tree only. PR #37 later merged as `af2812dbe7091ba88bd418297c32b64d556a9c62` after final rebased head `915d74415722ac4daa990a36b8f1c1a3c9488df0` passed PR CI run `50794680033` and merged-main CI run `50950272739` | Native CI plus llvmpipe offscreen and Xvfb virtual-window proof behavior evidence; not physical-desktop L3 or physical GPU hardware |
+| iOS | `IosHostSurface` CPU present route plus the shared CoreText bridge; `scripts/ios/run-simulator-proof.sh` runs the route proof and 17 deterministic CPU/CoreText capability scenes twice | `supported` at route level; historical pre-final PR #34 head `04670be17987e01455f2096e612402967f05bcf1` CI run `50600083489` (attempt 1 cancelled overall; iOS job `156132794316` passed) observed Xcode 26.6 / iPhoneSimulator 26.5 compiling `arm64-apple-ios15.0-simulator`, the route proof on `iOS 26.2` / `iPhone 16e` with checksum `2412021406753178770` and CoreText status `0`, and a repeat-identical capability report mapping 13 iOS cells `supported` and 4 bounded `partial` cells (`Clip`, `TextShaping`, `EmojiText`, `AsyncImage`) under boundary `ios-simulator-cpu-coretext-not-physical-device-L3` on that pre-final tree only; historical pre-rebase PR #37 CI run `50657952269` (job `156314066661`, code commit `0c82cbd` on old base `c576cfb`) observed combined native tests `16/16` but emitted `SKIP: CoreSimulator has no available devices; install an iOS simulator runtime in Xcode` on that pre-rebase tree only. PR #34 later merged as `363e6096d1412bf27e5889ae21bd4c1f6c88aacc` after final head `9a1df22e1ed1faa12677483b875ac92adae90c87` passed PR CI run `50604487556` and merged-main CI run `50606046050`; PR #37 later merged as `af2812dbe7091ba88bd418297c32b64d556a9c62` after final rebased head `915d74415722ac4daa990a36b8f1c1a3c9488df0` passed PR CI run `50794680033` and merged-main CI run `50950272739`; not physical-device L3 or an iOS Metal backend |
+| Android | `AndroidHostSurface` CPU present route plus the JNI `android.text` bridge and managed-emulator Activity/JNI harness; `scripts/android/build.sh` builds both ABIs and compiles/links the internal GLES native object against system EGL/GLESv2; `scripts/android/build-proof-apk.sh` builds and verifies the x86_64 proof APK; GLES host-simulated smoke is labeled `offscreen-gles-android-host-sim` | `partial`; historical pre-rebase PR #37 CI run `50657952269` (job `156314067014`, code commit `0c82cbd` on old base `c576cfb`) observed host tests `1024/1024`, GLES package `12/12`, presentation whitebox `11/11` on the host-simulated/compile-only route, both NDK ABI compiles, the host JVM/JNI checksum `2412021406753178770`, and a verified APK (SHA-256 `51d859d4675bcabb0ab3d5ee6d9a7fb2e7734bec957f4a0dcacb5c0c9c32ca5f`) on that pre-rebase tree only, but the managed-emulator run emitted `SKIP: /dev/kvm exists but is not readable/writable by runner; KVM acceleration is unavailable to this host user` under `emulator-route-level-not-physical-device-L3`, so runtime presentation/text and per-capability cells remain unobserved/`unknown`; PR #37 later merged as `af2812dbe7091ba88bd418297c32b64d556a9c62` after final rebased head `915d74415722ac4daa990a36b8f1c1a3c9488df0` passed PR CI run `50794680033` and merged-main CI run `50950272739` |
+| HarmonyOS | `HarmonyOsHostSurface` source-only CPU/ArkUI route plus the typed ArkGraphics2D text bridge | `partial`; historical pre-rebase PR #37 CI run `50657952269` (job `156314066976`, code commit `0c82cbd` on old base `c576cfb`) observed host tests `9/9` twice and portable shim/RGBA/text/shared smoke checks pass on that pre-rebase tree only, but the OHOS build emitted `SKIP: OHOS_NDK_HOME is not set; the HarmonyOS NDK/DevEco toolchain is unavailable on this host (SKIP: no OHOS build observed)` and `runtimeObserved` remained false, so no OHOS build/link or device/emulator runtime proof has been observed and per-capability cells stay `unknown`; PR #37 later merged as `af2812dbe7091ba88bd418297c32b64d556a9c62` after final rebased head `915d74415722ac4daa990a36b8f1c1a3c9488df0` passed PR CI run `50794680033` and merged-main CI run `50950272739` |
 
 Vulkan cannot promote a platform cell beyond the CPU route's evidence. The
 matrix records it separately under `vulkanEvidence` with the shared
@@ -97,9 +97,10 @@ Windows portable Vulkan probes emitted
 `SKIP: MoUI Vulkan whitebox shared proof skipped: Vulkan loader not found`,
 `SKIP: MoUI Vulkan hybrid test skipped: Vulkan loader not found`, and
 `SKIP: MoUI Vulkan hybrid conic test skipped: Vulkan loader not found`.
-Windows D3D12 has a separate fresh WARP offscreen proof for 11 accepted shared
-scenes and a hidden-HWND WARP presentation proof; Windows Vulkan itself has no
-runtime device proof. Text, public images, paths, shadows, layers, filters,
+Windows D3D12 has a separate historical merged-main WARP offscreen proof for 11
+accepted shared scenes and a hidden-HWND WARP presentation proof; Windows
+Vulkan itself has no runtime device proof. Text, public images, paths, shadows,
+layers, filters,
 shader effects, rounded/path clips, platform views, overlays,
 rotated/skewed/non-uniform transforms, layer-group opacity, physical-desktop
 L3, real-display resize/present timing, and physical GPU hardware remain
@@ -131,8 +132,9 @@ and `d3d12-proof`. It cites `d3d12-proof` only on Windows Rect, RoundedRect, and
 Gradient cells, where it supplements the CPU route evidence without claiming
 the remaining capabilities. The shared fixtures are gate-audited before device
 work: the five fills, rectangular clip/transform/opacity, and the proof-only
-texture path are accepted, while the five strokes report CPU fallback. Fresh
-Windows CI run `50534867927` observed repeat-identical checksums for all 11
+texture path are accepted, while the five strokes report CPU fallback.
+Historical merged-main Windows CI run `50534867927` observed repeat-identical
+checksums for all 11
 accepted shared feature/texture scenes, matching GLES values. D3D12 does not
 promote any Windows Vulkan or GLES cell, any Linux/macOS cell, or any mobile
 cell. `d3d12Evidence.presentationObservation` records the hidden Win32 HWND
@@ -171,12 +173,16 @@ the bridge contract and dispose/idempotence, while
 the three deterministic seams.
 
 This evidence covers portable semantics, checked-in desktop adapter routes,
-deterministic host-engine seams, and reproducible build/link reports. Fresh
-main CI run `50534867927` observed build/link pass for all three desktop
-adapters, host-engine `183/183`, seams `14/14`, and two byte-identical `60/60`
-host-proof runs. Fresh runtime probes report macOS/Windows code `1` available
-without an inspector or screen reader, and Linux code `2` unavailable because
-`atspi_init` returned 2. The evidence does not promote any parity platform
+deterministic host-engine seams, and reproducible build/link reports. Historical
+merged-main CI run `50534867927` at commit `f3d0b75` observed build/link pass for
+all three desktop adapters, host-engine `183/183`, seams `14/14`, and two
+byte-identical `60/60` host-proof runs. Historical runtime probes from that run
+and pre-rebase PR #37 CI run `50657952269` at code commit `0c82cbd` on old base
+`c576cfb` report macOS/Windows code `1` available without an inspector or
+screen reader, and Linux code `2` unavailable because `atspi_init` returned 2;
+PR #37 later merged as `af2812dbe7091ba88bd418297c32b64d556a9c62` after final
+rebased head `915d74415722ac4daa990a36b8f1c1a3c9488df0` passed PR CI run
+`50794680033` and merged-main CI run `50950272739`. The evidence does not promote any parity platform
 cell. No accessibility inspector or screen-reader interaction has been
 observed; announcement and focus behavior remains limited to what the desktop
 shims compiled/tested; macOS/Windows compile/link results depend on their CI
@@ -203,30 +209,39 @@ desktop adapter routes, evidence boundary, and the remaining platform routes.
 
 The iOS route is a CPU/CALayer adapter, not a Metal route. Its shared smoke
 scene checksum and `CALayer.contents` readback remain route evidence for the
-presentation boundary; fresh main CI run `50534867927` (job `155929363469`,
-commit `f3d0b75`) observed that route pass with `6/6` host tests, checksum
-`2412021406753178770`, and CoreText status `0` on `iOS 26.4.1 (iPhone)`. Open
-PR #34 head `04670be17987e01455f2096e612402967f05bcf1` fresh CI run
-`50600083489` (job `156132794316`) then observed the route proof plus two
-byte-identical 17-capability report launches on `iOS 26.2` with `iPhone 16e`,
-Xcode `26.6`, SDK `iphonesimulator 26.5`, logical `48x32`, and scale `2`.
-That artifact maps 13 iOS cells to `supported` and keeps `Clip`,
+presentation boundary; historical merged-main CI run `50534867927` (job
+`155929363469`, commit `f3d0b75`) observed that route pass with `6/6` host tests,
+checksum `2412021406753178770`, and CoreText status `0` on `iOS 26.4.1 (iPhone)`.
+Historical pre-final PR #34 head `04670be17987e01455f2096e612402967f05bcf1` CI
+run `50600083489` (attempt 1 cancelled overall; iOS job `156132794316` passed)
+then observed the route proof plus two byte-identical 17-capability report
+launches on `iOS 26.2` with `iPhone 16e`, Xcode `26.6`, SDK
+`iphonesimulator 26.5`, logical `48x32`, and scale `2` on that pre-final tree
+only. That artifact maps 13 iOS cells to `supported` and keeps `Clip`,
 `TextShaping`, `EmojiText`, and `AsyncImage` as bounded `partial` cells with
 `gap-ios`; it proves CPU/CoreText/CALayer simulator behavior only, not
-physical-device L3 or iOS Metal.
+physical-device L3 or iOS Metal. PR #34 later merged as
+`363e6096d1412bf27e5889ae21bd4c1f6c88aacc` after final head
+`9a1df22e1ed1faa12677483b875ac92adae90c87` passed PR CI run `50604487556` and
+merged-main CI run `50606046050`, while this simulator capability mapping
+remains the historical observation from head `04670be`.
 
-Candidate CI run `50657952269` (iOS job `156314066661`, code commit `0c82cbd`)
-observed the combined native tests `16/16` pass, but the simulator proof emitted
-`SKIP: CoreSimulator has no available devices; install an iOS simulator runtime in Xcode`.
-The PR #34 simulator evidence above remains the historical route capability
-result; the candidate run does not add a new simulator observation or promote
+Historical pre-rebase PR #37 CI run `50657952269` (iOS job `156314066661`, code
+commit `0c82cbd` on old base `c576cfb`) observed the combined native tests `16/16`
+pass, but the simulator proof emitted `SKIP: CoreSimulator has no available
+devices; install an iOS simulator runtime in Xcode` on that pre-rebase tree
+only. PR #37 later merged as `af2812dbe7091ba88bd418297c32b64d556a9c62` after
+final rebased head `915d74415722ac4daa990a36b8f1c1a3c9488df0` passed PR CI run
+`50794680033` and merged-main CI run `50950272739`. The PR #34 simulator
+evidence above remains the historical route capability result; that
+historical pre-rebase run does not add a new simulator observation or promote
 any cell.
 
 The Android route remains CPU presentation, not an Android runtime GPU
 presentation route. Its NDK build compiles the JNI/ANativeWindow implementation
 and the internal GLES native object for `arm64-v8a` and `x86_64`, and the host
 JVM proof exercises the shared scene through the portable offscreen presenter.
-Fresh main CI run `50534867927` (job `155929363730`, commit `f3d0b75`) observed
+Historical merged-main CI run `50534867927` (job `155929363730`, commit `f3d0b75`) observed
 host tests `1024/1024`, GLES package `12/12` host-simulated, whitebox `7/7`,
 both ABI artifacts, the JVM checksum proof pass (baseline, presented, and
 readback all `2412021406753178770`), host-simulated GLES legacy checksum
@@ -245,8 +260,9 @@ checks in job `155929363667`, but its OHOS build skipped because
 `OHOS_NDK_HOME` is unset, so its OHOS presentation and text behavior remain
 unobserved.
 
-Candidate CI run `50657952269` (code commit `0c82cbd`) re-observed the same
-host-side boundaries: Linux job `156314066959` passed the new GPU presentation
+Historical pre-rebase PR #37 CI run `50657952269` at code commit `0c82cbd` on
+old base `c576cfb` re-observed the same host-side boundaries on that pre-rebase
+tree only: Linux job `156314066959` passed the new GPU presentation
 contract and native-window proofs; Android job `156314067014` passed host tests
 `1024/1024`, GLES package `12/12`, and presentation whitebox `11/11` on the
 host-simulated/compile-only route, then emitted
@@ -254,7 +270,10 @@ host-simulated/compile-only route, then emitted
 before emulator boot; HarmonyOS job `156314066976` passed host tests `9/9` twice
 but emitted
 `SKIP: OHOS_NDK_HOME is not set; the HarmonyOS NDK/DevEco toolchain is unavailable on this host (SKIP: no OHOS build observed)`.
-No candidate mobile runtime capability cells are promoted.
+PR #37 later merged as `af2812dbe7091ba88bd418297c32b64d556a9c62` after final
+rebased head `915d74415722ac4daa990a36b8f1c1a3c9488df0` passed PR CI run
+`50794680033` and merged-main CI run `50950272739`. No mobile runtime capability
+cells are promoted by that pre-rebase run.
 
 CI and headless Xvfb results are behavior evidence, not physical-desktop L3
 evidence. Do not label a matrix row L3 without a matching desktop or device run
@@ -287,7 +306,7 @@ byte-stable 48-check report across macOS, Windows, and Linux seams. Only system
 OS APIs and SDK headers are used; no vendored SDK, downloaded binary, MoUI
 source copy, Skia, or third-party IME/input wrapper is added.
 
-Fresh CI run
+Historical pre-final PR #36 CI run
 [`50618941578`](https://github.com/moui-mbt/moui_sun/actions/runs/50618941578)
 (attempt 2, code head `3103bddf81aaa43a01165f49c6d053bf245d4fc3`, observed
 2026-12-20) observed Linux job `156195088929`, macOS job `156195088591`, and
@@ -299,9 +318,15 @@ with byte-identical reports (SHA-256
 desktop seam proof `48/48` twice with byte-identical reports (SHA-256
 `d78b611b18b5eff8e8a67e0321255a7f61de1525d8487bfe57825433d9b3d760`, boundary
 `deterministic-host-engine-seam-not-native-ime-runtime-or-physical-desktop-L3`),
-and Node IME validator/runner tests `18/18` in the Linux job.
+and Node IME validator/runner tests `18/18` in the Linux job on that pre-final
+tree only. PR #36 later merged as
+`4fe0a15f074b7308f4b3d7ba056313dbadefbf6d` after final head
+`398a16fb770d030ac69cc8f6c9ccf85e25208ae3` passed PR CI run `50629631975`;
+merged-main CI run `50790605648` attempt 1 was cancelled in macOS job
+`156739603226` while the other five jobs passed.
 
-All three desktop build/link routes passed in CI: macOS linked system
+In that historical pre-final run, all three desktop build/link routes passed:
+macOS linked system
 AppKit/Foundation/`objc`/`c++`/`c++abi`, Linux linked system
 `gtk+-3.0`/`glib-2.0`/`m`/`pthread`, and Windows linked system
 `Imm32.lib`/`User32.lib`/`Kernel32.lib`. The macOS smoke wrapper observed the
@@ -389,9 +414,10 @@ Report status distinguishes `passed`, `skipped`, `compile-only`, and
 byte count, SHA-256, and report checksum values are recorded only when actually
 observed.
 
-Fresh PR #38 head `706b1c8d03971a711bc0c6ec5921010fc9442170` CI run
-`50768363811` observed all six jobs pass and uploaded the dedicated desktop
-shaping artifacts. Each native report recorded `status=passed`,
+Historical pre-final PR #38 head `706b1c8d03971a711bc0c6ec5921010fc9442170` CI
+run `50768363811` attempt 2 observed all six jobs pass and uploaded the dedicated
+desktop shaping artifacts on that pre-final tree only. Each native report
+recorded `status=passed`,
 `runtimeObserved=true`, `compileOnly=false`, `repeatByteIdentical=true`, seven
 cases, zero skipped cases, and host-local font SHA-256 metadata:
 
@@ -409,11 +435,15 @@ cases, zero skipped cases, and host-local font SHA-256 metadata:
   report checksum
   `717556c58bb115422a893b9792a936d895d62c7990778b7eb6334a737a0fa1aa`.
 
-The scripted proof produced byte-identical reports and summaries on all three
-desktop jobs: 16/16 cases, the explicit `scripted-contract-fixtures` boundary,
-and report checksum
+In that historical pre-final run, the scripted proof produced byte-identical
+reports and summaries on all three desktop jobs: 16/16 cases, the explicit
+`scripted-contract-fixtures` boundary, and report checksum
 `c123a6254e779b9df280c23c8befa537faf3e94bf3cdc4f810ef6a88eb15f5d7`.
-The evidence remains bounded to host-local system-font fixtures:
+PR #38 later merged as `dc3d8e3a5200e1ab96607599363667cf4af9c671` after final
+head `fc58d11fc6843e375f74b5feadb236fa3c50ce56` passed PR CI run `50951682866`
+attempt 2 and merged-main CI run `50953386546` attempt 2, while the artifacts
+above remain the historical pre-final observation from head `706b1c8`. The
+evidence remains bounded to host-local system-font fixtures:
 `host-local-system-font-runtime-observation`, not cross-platform glyph-id
 identity, full paragraph shaping, physical-desktop L3, or full color-emoji
 parity. `TextShaping` and `EmojiText` remain `partial`.
@@ -458,12 +488,15 @@ physical GPU hardware. The separate X11 native-window presentation route uses
 `VkSurfaceKHR`/`VkSwapchainKHR` and is recorded under
 `vulkanEvidence.presentationObservation`.
 
-Historical main CI run `50534867927` observed Linux Vulkan package `6/6` while
-the offscreen smoke skipped because no usable physical device was present.
-Candidate CI run `50657952269` (Linux job `156314066959`, code commit `0c82cbd`)
-observed the Vulkan offscreen smoke pass on llvmpipe with driver `104865800`,
-API `Vulkan 1.4.318`, legacy checksum `6107042109939097997`, and all 16
-features repeat-identical under `offscreen-vulkan-proof-not-physical-desktop-L3`.
+Historical merged-main CI run `50534867927` observed Linux Vulkan package `6/6`
+while the offscreen smoke skipped because no usable physical device was present.
+Historical pre-rebase PR #37 CI run `50657952269` (Linux job `156314066959`,
+code commit `0c82cbd` on old base `c576cfb`) observed the Vulkan offscreen smoke
+pass on llvmpipe with driver `104865800`, API `Vulkan 1.4.318`, legacy
+checksum `6107042109939097997`, and all 16 features repeat-identical under
+`offscreen-vulkan-proof-not-physical-desktop-L3`. That run observed the
+pre-rebase tree only; PR #37 later merged as `af2812d` after final rebased head
+`915d744` passed PR CI run `50794680033` and merged-main CI run `50950272739`.
 
 `tests/vulkan_presentation` consumes the backend-neutral
 `moui_sun_renderer/gpu_presentation` contract and creates a real X11 window and
@@ -473,15 +506,18 @@ starts or reuses Xvfb (`:99`, screen `320x240x24` in CI), validates canonical
 report bytes and repeat parity, and writes `artifacts/gpu-presentation-linux/vulkan/`.
 Missing loader/ICD/X11 surface reports an explicit `SKIP:` under
 `unavailable-no-runtime-evidence`; runtime output is labeled
-`xvfb-llvmpipe-virtual-window-not-physical-desktop-L3`. Candidate CI run
-`50657952269` (Linux job `156314066959`, code commit `0c82cbd`) observed the
+`xvfb-llvmpipe-virtual-window-not-physical-desktop-L3`. Historical pre-rebase PR
+#37 CI run `50657952269` (Linux job `156314066959`, code commit `0c82cbd` on
+old base `c576cfb`) observed the
 route pass on Mesa llvmpipe driver `llvmpipe`, driver version `104865800`,
 adapter `llvmpipe (LLVM 20.1.2, 256 bits)`, API `Vulkan 1.4.318`, window
 `x11-window`, format `bgra8-unorm-swizzle-rgba8`, 4 presented frames, readback
 and repeat checksum `6107042109939097997`, resize `40x24` checksum
 `16119681303077079437`, zero fallback events, and byte-identical repeat reports.
 This is virtual-display behavior evidence, not physical-desktop L3, real-display
-resize/present timing, or physical GPU hardware.
+resize/present timing, or physical GPU hardware. The historical run belongs to
+the pre-rebase tree; PR #37 later merged as `af2812d` after final rebased head
+`915d744` passed PR CI run `50794680033` and merged-main CI run `50950272739`.
 
 `SKIP:` is a first-class result, not a pass. A missing loader, no physical
 device, or no RGBA8 offscreen-capable device remains a typed CPU fallback. The
@@ -541,8 +577,9 @@ two rectangular-clip fixtures, affine transform, two nested-opacity fixtures,
 and `texture_composite`. The gate rejects the five stroke fixtures and reports
 `gate-rejected-cpu-fallback` instead of a pixel pass, while the five fills,
 rectangular clip, affine transform, nested opacity, and internal proof-only
-RGBA8 texture/composite path are gate-accepted and ran on fresh Windows CI run
-`50534867927` with repeat-identical checksums matching GLES. Pre-device tests
+RGBA8 texture/composite path are gate-accepted and ran on historical
+merged-main Windows CI run `50534867927` with repeat-identical checksums
+matching GLES. Pre-device tests
 validate the gate and invalid-size rejection.
 
 `scripts/run-d3d12-smoke.mjs` writes `artifacts/d3d12-smoke/report.json` and
@@ -568,8 +605,9 @@ and one-shot CPU fallback. `scripts/run-gpu-presentation-windows.mjs` runs twice
 requires byte-identical canonical report bytes, and writes
 `artifacts/gpu-presentation-windows/`. Missing WARP swapchain/Present support
 reports an explicit `SKIP:` under `compile-only-no-runtime-evidence` or
-`unavailable-no-runtime-evidence`, never a fabricated pass. Candidate CI run
-`50657952269` (Windows job `156314066876`, code commit `0c82cbd`) observed the
+`unavailable-no-runtime-evidence`, never a fabricated pass. Historical
+pre-rebase PR #37 CI run `50657952269` (Windows job `156314066876`, code commit
+`0c82cbd` on old base `c576cfb`) observed the
 route pass under boundary `hidden-hwnd-warp-not-physical-desktop-L3` with driver
 `warp`, adapter `Microsoft Basic Render Driver` (vendor `0x1414`, device
 `0x008c`), feature level `11_0`, API `Direct3D 12 feature level 11_0`, window
@@ -578,9 +616,11 @@ checksum `6107042109939097997`, resize `40x24` checksum
 `16119681303077079437`, zero fallback events, and byte-identical repeat reports.
 This is hidden-HWND WARP virtual behavior evidence, not physical-desktop L3,
 real-display resize/present timing, hardware-adapter evidence, or physical GPU
-hardware.
+hardware. The pre-rebase observation is not final-tree evidence; PR #37 later
+merged as `af2812d` after final rebased head `915d744` passed PR CI run
+`50794680033` and merged-main CI run `50950272739`.
 
-Fresh Windows CI evidence is recorded in `matrix.json`
+Historical merged-main Windows CI evidence is recorded in `matrix.json`
 `d3d12Evidence.observedWindowsRun`: MoUI-Sun CI run `50534867927` (Windows job
 `155929363640`, commit `f3d0b75`) passed with `adapter: "warp"`, device
 `Microsoft Basic Render Driver` (vendor `0x1414`, device `0x008c`), feature
@@ -588,8 +628,9 @@ level `11.0`, package tests `12/12`. The legacy proof had 436 non-clear pixels
 at FNV-1a64 checksum `17774717492367158877`, and all 11 accepted shared
 fill/clip/transform/opacity/proof-only texture scenes were repeat-identical and
 matched GLES checksums; the five stroke fixtures reported
-`gate-rejected-cpu-fallback`. Candidate CI run `50657952269` Windows job
-`156314066876` at code commit `0c82cbd` observed D3D12 package `16/16`, D3D12
+`gate-rejected-cpu-fallback`. Historical pre-rebase PR #37 CI run `50657952269`
+Windows job `156314066876` at code commit `0c82cbd` on old base `c576cfb`
+observed D3D12 package `16/16`, D3D12
 smoke `2/2`, and D3D12 presentation `3/3`; its offscreen WARP smoke re-observed
 legacy checksum `17774717492367158877`, all 11 accepted shared scenes
 repeat-identical matching GLES, and five strokes `gate-rejected-cpu-fallback`.
@@ -597,7 +638,9 @@ This is offscreen WARP runtime evidence under
 boundary `offscreen-warp-not-physical-desktop-L3`; hardware-adapter D3D12
 runtime evidence remains unobserved, and it does not promote Windows Vulkan or
 GLES cells, physical desktop L3, hardware-adapter or real-display presentation,
-or unsupported commands.
+or unsupported commands. The historical pre-rebase run is not evidence for the
+final tree; PR #37 later merged as `af2812d` after final rebased head `915d744`
+passed PR CI run `50794680033` and merged-main CI run `50950272739`.
 
 The D3D12 command gate accepts `Clear`, `FillRect`, `FillRoundedRect`,
 `FillRoundedRectBrush` with solid or two-stop linear/radial payloads, and the
@@ -663,18 +706,21 @@ Historical local Linux llvmpipe GLES evidence observed vendor `Mesa`, renderer
 reported 860 non-clear pixels at FNV-1a64 `13094778244054615789`, and all 16
 shared feature checksums were repeat-identical and matched the historical local
 Vulkan values recorded under `vulkanEvidence.localLlvmPipeRun` and
-`glesEvidence.localLlvmPipeRun`. Fresh main CI run `50534867927` Linux job
-`155929363786` observed GLES pass on Mesa `25.2.8-0ubuntu0.24.04.5` with the
-same legacy checksum and 16 repeat-identical features, while Vulkan smoke
-skipped because no usable physical device was present. Candidate CI run
-`50657952269` Linux job `156314066959` at code commit `0c82cbd` re-observed
+`glesEvidence.localLlvmPipeRun`. Historical merged-main CI run `50534867927`
+Linux job `155929363786` observed GLES pass on Mesa `25.2.8-0ubuntu0.24.04.5`
+with the same legacy checksum and 16 repeat-identical features, while Vulkan
+smoke skipped because no usable physical device was present. Historical
+pre-rebase PR #37 CI run `50657952269` Linux job `156314066959` at code commit
+`0c82cbd` on old base `c576cfb` re-observed
 GLES package `11/11` and the offscreen smoke pass with legacy checksum
 `13094778244054615789` and all 16 features repeat-identical, and Vulkan package
 `13/13` with offscreen smoke legacy checksum `6107042109939097997` and all 16
 features repeat-identical. Both Linux Vulkan and GLES evidence are offscreen
 scope, not physical-desktop L3, physical Android, CPU pixel parity, or physical
-GPU hardware. The separate Linux EGL X11 window-surface route is recorded under
-`glesEvidence.presentationObservation`.
+GPU hardware. That pre-rebase run is not evidence for the combined final tree;
+PR #37 later merged as `af2812d` after final rebased head `915d744` passed PR CI
+run `50794680033` and merged-main CI run `50950272739`. The separate Linux EGL
+X11 window-surface route is recorded under `glesEvidence.presentationObservation`.
 
 `tests/gles_presentation` consumes the backend-neutral
 `moui_sun_renderer/gpu_presentation` contract, selects an EGL display/config for
@@ -684,8 +730,9 @@ rounded/two-stop-gradient subset, reads pixels with `glReadPixels` before
 `eglSwapBuffers`, and verifies resize/rebuild. `scripts/run-gpu-presentation-linux.mjs --backend gles`
 reuses the same Xvfb runner and writes
 `artifacts/gpu-presentation-linux/gles/`; missing EGL/X11 surface support reports
-an explicit `SKIP:` under `unavailable-no-runtime-evidence`. Candidate CI run
-`50657952269` (Linux job `156314066959`, code commit `0c82cbd`) observed the
+an explicit `SKIP:` under `unavailable-no-runtime-evidence`. Historical
+pre-rebase PR #37 CI run `50657952269` (Linux job `156314066959`, code commit
+`0c82cbd` on old base `c576cfb`) observed the
 route pass under boundary `xvfb-llvmpipe-virtual-window-not-physical-desktop-L3`
 with driver `llvmpipe`, driver version
 `OpenGL ES 3.2 Mesa 25.2.8-0ubuntu0.24.04.5`, adapter
@@ -694,7 +741,9 @@ with driver `llvmpipe`, driver version
 `6107042109939097997`, resize `40x24` checksum `16119681303077079437`, zero
 fallback events, and byte-identical repeat reports. This is virtual-display
 behavior evidence, not physical-desktop L3, real-display resize/present timing,
-Android runtime, or physical GPU hardware.
+Android runtime, or physical GPU hardware. That run observed the pre-rebase tree
+only; PR #37 later merged as `af2812d` after final rebased head `915d744` passed
+PR CI run `50794680033` and merged-main CI run `50950272739`.
 
 The GLES command gate accepts `Clear`, `FillRect`, `StrokeRect`,
 `FillRoundedRect`, `StrokeRoundedRect`, `FillRoundedRectBrush`,
@@ -979,8 +1028,9 @@ input-method session is observed. The macOS job runs the existing
 `tests/macos_sun_ime_smoke` fixture through a strict wrapper that passes only
 with required AppKit `NSTextInputClient` markers or emits an explicit `SKIP:`
 when no desktop session is available, and never claims candidate UI rendering
-or physical-desktop L3. Fresh CI run `50618941578` attempt 2 at code head
-`3103bdd` observed focused IME tests `20/20`, pure-C host-engine `127/127`, core
+or physical-desktop L3. Historical pre-final PR #36 CI run `50618941578`
+attempt 2 at code head `3103bdd` observed focused IME tests `20/20`, pure-C
+host-engine `127/127`, core
 proof `9/9` twice with byte-identical reports, hosts proof `48/48` twice with
 byte-identical reports, Node IME tests `18/18`, and all three desktop bridge
 build/link routes passing; the macOS fixture smoke observed required AppKit
@@ -988,7 +1038,10 @@ markers and the composition visual marker under
 `behavior-evidence-not-physical-desktop-L3`, while the Linux/Windows runtime
 API probes explicitly skipped without an input-method/display session. No
 compile/link, mapping, probe, or seam result is counted as platform IME
-runtime observation or promotes `inputIme`/any parity cell.
+runtime observation or promotes `inputIme`/any parity cell. PR #36 later merged
+in commit `4fe0a15` after final PR head `398a16f` passed PR CI run
+`50629631975`; merged-main CI run `50790605648` was cancelled in macOS job
+`156739603226` while the other five jobs passed.
 The macOS and Windows jobs keep their existing Sun test and golden coverage.
 The Linux and Windows jobs run `moui_sun_renderer/gpu_presentation` contract
 tests; the Linux job also runs the Node GPU presentation report validator tests
@@ -1044,12 +1097,14 @@ The Linux job also runs the bounded `scripts/run-wasm-browser-smoke.mjs` step,
 validates `artifacts/wasm-browser-smoke/report.json` with
 `tools/validate-wasm-browser-report.mjs`, and uploads
 `moui-sun-wasm-browser-evidence`; a missing system Chrome/Chromium binary is an
-explicit SKIP, while a mismatch or fabricated/missing report field fails. Fresh
-main CI run `50534867927` observed wasm-gc core `813/813` and scene `2/2`,
+explicit SKIP, while a mismatch or fabricated/missing report field fails.
+Historical merged-main CI run `50534867927` observed wasm-gc core `813/813` and
+scene `2/2`,
 headless Google Chrome `158.0.8127.88` pass the real DOM Canvas2D route with
 checksum `2412021406753178770`, `6144` pixels / `24576` bytes, and two stable
 runs.
-Candidate CI run `50657952269` (code commit `0c82cbd`) observed all six jobs
+Historical pre-rebase PR #37 CI run `50657952269` (code commit `0c82cbd` on old
+base `c576cfb`) observed all six jobs
 pass: Linux job `156314066959`, macOS job `156314066970`, Windows job
 `156314066876`, iOS job `156314066661`, Android job `156314067014`, and
 HarmonyOS job `156314066976`. The Linux job observed Vulkan package `13/13`,
@@ -1061,4 +1116,6 @@ presentation `3/3`, presentation contract `11/11`, and the hidden-HWND WARP
 pass. Mobile jobs observed the explicit
 simulator, KVM, and OHOS-toolchain `SKIP:` reasons recorded above; no physical
 desktop, physical GPU hardware, physical Android/iOS device, or real-display
-timing claim is made.
+timing claim is made. The run observed the pre-rebase tree only; PR #37 later
+merged as `af2812d` after final rebased head `915d744` passed PR CI run
+`50794680033` and merged-main CI run `50950272739`.

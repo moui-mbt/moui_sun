@@ -162,7 +162,7 @@ system browser binary exists does it emit `status: "skipped"` with a concrete
 `skipReason` and exit 0.
 
 The Linux Sun lab job runs this as a bounded step and uploads
-`moui-sun-wasm-browser-evidence`. Fresh main CI run `50534867927` (Linux job
+`moui-sun-wasm-browser-evidence`. Historical merged-main CI run `50534867927` (Linux job
 `155929363786`, commit `f3d0b75`) observed wasm-gc core tests `813/813`, scene
 tests `2/2`, and headless Google Chrome `158.0.8127.88` pass with expected,
 wasm-reported, presented, and DOM readback checksums all equal
@@ -189,11 +189,11 @@ node --test scripts/run-wasm-browser-smoke.test.mjs
 | Cell | Status | Evidence / reason |
 |---|---|---|
 | wasm-gc core compile | verified | `moon check --target wasm-gc` passes |
-| graphics/text/host wasm-gc unit tests | verified | fresh CI run `50534867927` observed `813/813` wasm-gc core tests pass |
+| graphics/text/host wasm-gc unit tests | verified | historical merged-main CI run `50534867927` observed `813/813` wasm-gc core tests pass |
 | shared scene/raster/font/image on wasm-gc | verified | `tests/wasm_smoke/scene` has 2 passing wasm-gc tests |
 | wasm `WebHostSurface` present path in Node fake canvas | verified | `node tests/wasm_smoke/run.mjs` passes with a presented 96x64 frame |
 | native-to-wasm pixel parity for the smoke scene | verified | checksums are identical: `2412021406753178770` |
-| real browser DOM Canvas2D `putImageData` / `getImageData` (headless Linux Chrome) | verified for the shared smoke scene | fresh CI run `50534867927` observed Google Chrome `158.0.8127.88` present and read back 96x64 pixels with all checksums at `2412021406753178770` over 6144 pixels / 24576 bytes and byte-identical repeat runs |
+| real browser DOM Canvas2D `putImageData` / `getImageData` (headless Linux Chrome) | verified for the shared smoke scene | historical merged-main CI run `50534867927` observed Google Chrome `158.0.8127.88` present and read back 96x64 pixels with all checksums at `2412021406753178770` over 6144 pixels / 24576 bytes and byte-identical repeat runs |
 | WebGPU `GPUQueue.writeBuffer` | not implemented | no provider or evidence |
 | real-device browser presentation | unknown | headless Linux CI Chrome is behavior evidence only; no physical-desktop/device browser L3 result is claimed |
 | iOS / Android / HarmonyOS mobile wasm hosts | unknown | none has a mobile wasm host; iOS has a separate CPU/CoreText/UIKit `CALayer` simulator route whose bounded 17-capability report maps simulator-only iOS cells as 13 `supported` and 4 `partial` under boundary `ios-simulator-cpu-coretext-not-physical-device-L3`, Android has a partial CPU/JNI host-proof and APK route with host-simulated GLES only, and HarmonyOS has host-side checks with OHOS build/runtime unobserved; separate mobile routes do not promote a mobile wasm host |

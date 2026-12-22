@@ -157,7 +157,7 @@ or physical-desktop L3 proof and it does not promote Android capability cells.
 
 ## Observed CI evidence
 
-On fresh main CI run `50534867927` (job `155929363730`, commit `f3d0b75`), the
+On historical merged-main CI run `50534867927` (job `155929363730`, commit `f3d0b75`), the
 `Android NDK, JVM, and managed-emulator Sun proof` job in
 [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) ran on ubuntu-24.04
 and observed `1024/1024` host tests, GLES package `12/12` host-simulated, GLES
@@ -200,7 +200,7 @@ physical-device proof is claimed.
 
 - `arm64-v8a` uses the `aarch64-linux-android<API>` NDK clang target.
 - `x86_64` uses the `x86_64-linux-android<API>` NDK clang target. This is the
-  usual emulator ABI on a Linux CI host. Fresh main CI run `50534867927` built
+  usual emulator ABI on a Linux CI host. Historical merged-main CI run `50534867927` built
   and verified that proof APK, but the emulator never booted because KVM was
   inaccessible.
 
