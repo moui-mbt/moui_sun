@@ -94,7 +94,11 @@ const LOCAL_GATE_COUNTS = [
   "29/29",
 ];
 const RELEASED_STATE_PHRASE =
-  /\b0\.12\.0 (?:was|has been|is|is now) (?:released|published)\b/i;
+  /\b0\.12\.0 (?:was|has been|is|is now) (?:released and published|published and released)\b/i;
+const RELEASED_TAG_COMMITS = new Map([
+  ["0.11.0", "580cd261b5ac51b762422796b67086955023ce72"],
+  [RELEASE_VERSION, RELEASE_TAG_COMMIT],
+]);
 const OWNER_APPROVAL_PHRASE =
   /\bowner approval\b.{0,80}\brecorded\b.{0,40}\b2026-12-20\b/i;
 const MOUI_PIN_PHRASE =
@@ -153,7 +157,6 @@ const RELEASE_POLICY_DOC_REQUIREMENTS = [
     "must record the clean consumer native check",
   ],
 ];
-const RELEASED_EVIDENCE_COMMIT = /\bcommit\s+[0-9a-f]{7,40}\b/i;
 const POSITIVE_RELEASE_CLAIMS = [
   /\b0\.12\.0 (?:is|has been|was) (?:released|published|tagged)\b/i,
   /\b0\.12\.0 (?:is|has been|was|is now) (?:available|resolved) (?:on|from) (?:Mooncakes|the MoonBit registry|registry)\b/i,
@@ -164,8 +167,8 @@ const POSITIVE_RELEASE_CLAIMS = [
 const STALE_RELEASE_PATTERNS = [
   /\b0\.12\.0 remains unpublished, untagged, and not yet resolved from Mooncakes\b/i,
   PENDING_ACTIONS_PHRASE,
-  /\b0\.12\.0\b[^.\n]{0,80}\b(?:unpublished|untagged|not yet resolved)\b/i,
-  /\b(?:unpublished|untagged|not yet resolved)\b[^.\n]{0,80}\b0\.12\.0\b/i,
+  /\b0\.12\.0\b[^.\n]{0,80}\b(?:unreleased|unpublished|untagged|pending|not\s+(?:yet\s+)?(?:been\s+)?(?:published|released|tagged|resolved))\b/i,
+  /\b(?:unreleased|unpublished|untagged|pending|not\s+(?:yet\s+)?(?:been\s+)?(?:published|released|tagged|resolved))\b[^.\n]{0,80}\b0\.12\.0\b/i,
   /\brelease status (?:remains|is) unreleased\b/i,
   /\bpublicationClaimed\s*(?:=|:|\s)\s*false\b/i,
   /\b0\.12\.0 candidate\b/i,
@@ -215,6 +218,27 @@ function containsStaleReleaseClaims(text) {
   return STALE_RELEASE_PATTERNS.some(pattern => pattern.test(normalized));
 }
 
+function tagCommitClaims(text, version) {
+  const escapedVersion = escapeRegex(version);
+  const patterns = [
+    new RegExp(
+      `\\btag\\s+${escapedVersion}\\b[^.\n]{0,80}\\bcommit\\s+([0-9a-f]{7,40})\\b`,
+      "gi",
+    ),
+    new RegExp(
+      `\\b${escapedVersion}\\s+(?:annotated\\s+)?tag\\b[^.\n]{0,80}\\bcommit\\s+([0-9a-f]{7,40})\\b`,
+      "gi",
+    ),
+  ];
+  return patterns.flatMap(pattern =>
+    [...text.matchAll(pattern)].map(match => match[1]),
+  );
+}
+
+function commitMatchesExpected(commit, expectedCommit) {
+  return expectedCommit.startsWith(commit.toLowerCase());
+}
+
 function unverifiedReleaseClaimErrors(text, label) {
   const normalized = normalizeWhitespace(text);
   const errors = [];
@@ -228,13 +252,13 @@ function unverifiedReleaseClaimErrors(text, label) {
       );
     }
   }
-  const tagCommitPattern =
-    /\btag\s+0\.12\.0\b[^.\n]{0,80}\bcommit\s+([0-9a-f]{7,40})\b/gi;
-  for (const match of normalized.matchAll(tagCommitPattern)) {
-    if (match[1] !== RELEASE_TAG_COMMIT) {
-      errors.push(
-        `${label} records tag ${RELEASE_TAG} at unverified commit ${match[1]}; expected ${RELEASE_TAG_COMMIT}`,
-      );
+  for (const [version, expectedCommit] of RELEASED_TAG_COMMITS) {
+    for (const commit of new Set(tagCommitClaims(normalized, version))) {
+      if (!commitMatchesExpected(commit, expectedCommit)) {
+        errors.push(
+          `${label} records tag ${version} at unverified commit ${commit}; expected ${expectedCommit}`,
+        );
+      }
     }
   }
   const timestampPattern = /\b\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z\b/g;
@@ -315,8 +339,11 @@ function compareVersions(left, right) {
 
 function hasReleasedBaselineEvidence(section, version) {
   const normalized = normalizeWhitespace(section.body);
-  const tagPattern = new RegExp(`\\btag\\s+${escapeRegex(version)}\\b`, "i");
-  return tagPattern.test(normalized) && RELEASED_EVIDENCE_COMMIT.test(normalized);
+  const claims = tagCommitClaims(normalized, version);
+  if (claims.length === 0) return false;
+  const expectedCommit = RELEASED_TAG_COMMITS.get(version);
+  if (!expectedCommit) return true;
+  return claims.every(commit => commitMatchesExpected(commit, expectedCommit));
 }
 
 function hasReleasedReleaseEvidence(section, version) {

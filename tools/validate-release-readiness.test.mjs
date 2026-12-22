@@ -316,6 +316,25 @@ test("changelog rejects the previous 0.11.0 baseline without tag and commit evid
     );
   }));
 
+test("changelog rejects a fabricated 0.11.0 baseline commit", () =>
+  withFixture(root => {
+    rewriteFixtureFile(root, "CHANGELOG.md", text =>
+      text.replace(
+        "The repository tag `0.11.0` points to commit `580cd26`",
+        "The repository tag `0.11.0` points to commit `deadbeef`",
+      ),
+    );
+    const result = validateReadiness(root);
+    assert.match(
+      result.errors.join("\n"),
+      /CHANGELOG\.md baseline 0\.11\.0 lacks tag\/commit released evidence/,
+    );
+    assert.match(
+      result.errors.join("\n"),
+      /CHANGELOG\.md records tag 0\.11\.0 at unverified commit deadbeef; expected 580cd261b5ac51b762422796b67086955023ce72/,
+    );
+  }));
+
 test("changelog rejects a fabricated future released section", () =>
   withFixture(root => {
     rewriteFixtureFile(root, "CHANGELOG.md", text =>
@@ -356,6 +375,111 @@ test("release docs require released state in each policy document and reject sta
     assert.match(
       result.errors.join("\n"),
       /release docs must not retain stale claims that 0\.12\.0 is unpublished, unreleased, untagged, or pending/,
+    );
+  }));
+
+test("release docs reject stale '0.12.0 remains unreleased' claims", () =>
+  withFixture(root => {
+    rewriteFixtureFile(root, "docs/releases/README.md", text =>
+      `${text}\n\n0.12.0 remains unreleased.\n`,
+    );
+    const result = validateReadiness(root);
+    assert.match(
+      result.errors.join("\n"),
+      /release docs must not retain stale claims that 0\.12\.0 is unpublished, unreleased, untagged, or pending/,
+    );
+  }));
+
+test("release docs reject stale '0.12.0 publication remains pending' claims", () =>
+  withFixture(root => {
+    rewriteFixtureFile(root, "docs/releases/README.md", text =>
+      `${text}\n\n0.12.0 publication remains pending.\n`,
+    );
+    const result = validateReadiness(root);
+    assert.match(
+      result.errors.join("\n"),
+      /release docs must not retain stale claims that 0\.12\.0 is unpublished, unreleased, untagged, or pending/,
+    );
+  }));
+
+test("release docs reject stale '0.12.0 is not published' claims", () =>
+  withFixture(root => {
+    rewriteFixtureFile(root, "docs/releases/README.md", text =>
+      `${text}\n\n0.12.0 is not published.\n`,
+    );
+    const result = validateReadiness(root);
+    assert.match(
+      result.errors.join("\n"),
+      /release docs must not retain stale claims that 0\.12\.0 is unpublished, unreleased, untagged, or pending/,
+    );
+  }));
+
+test("release docs reject reverse-order 0.12.0 tag commit claims", () =>
+  withFixture(root => {
+    rewriteFixtureFile(root, "docs/releases/README.md", text =>
+      `${text}\n\nThe 0.12.0 tag points at commit deadbeef.\n`,
+    );
+    const result = validateReadiness(root);
+    assert.match(
+      result.errors.join("\n"),
+      /release docs records tag 0\.12\.0 at unverified commit deadbeef; expected dc3d8e3a5200e1ab96607599363667cf4af9c671/,
+    );
+  }));
+
+test("release docs reject released-only 0.12.0 state claims", () =>
+  withFixture(root => {
+    rewriteFixtureFile(root, "docs/releases/README.md", text =>
+      text.replaceAll("released and published", "released"),
+    );
+    const result = validateReadiness(root);
+    assert.match(
+      result.errors.join("\n"),
+      /docs\/releases\/README\.md must state that 0\.12\.0 was released and published/,
+    );
+  }));
+
+test("release docs reject published-only 0.12.0 state claims", () =>
+  withFixture(root => {
+    rewriteFixtureFile(root, "docs/releases/README.md", text =>
+      text
+        .replace(
+          "**Current status:** `0.12.0` is released.",
+          "**Current status:** `0.12.0` is published.",
+        )
+        .replaceAll("released and published", "published"),
+    );
+    const result = validateReadiness(root);
+    assert.match(
+      result.errors.join("\n"),
+      /docs\/releases\/README\.md must state that 0\.12\.0 was released and published/,
+    );
+  }));
+
+test("api stability docs require both released and published 0.12.0 claims", () =>
+  withFixture(root => {
+    rewriteFixtureFile(root, "docs/api-stability.md", text =>
+      text.replace("was released and published", "was published"),
+    );
+    const result = validateReadiness(root);
+    assert.match(
+      result.errors.join("\n"),
+      /api stability docs must state that 0\.12\.0 was released and published/,
+    );
+  }));
+
+test("the scorecard release reason requires both released and published 0.12.0 claims", () =>
+  withFixture(root => {
+    const path = join(root, "checks/maturity-scorecard.json");
+    const scorecard = JSON.parse(readFileSync(path, "utf8"));
+    scorecard.release.reason = scorecard.release.reason.replace(
+      "0.12.0 was released and published",
+      "0.12.0 was released",
+    );
+    writeFileSync(path, `${JSON.stringify(scorecard, null, 2)}\n`);
+    const result = validateReadiness(root);
+    assert.match(
+      result.errors.join("\n"),
+      /maturity scorecard release reason must state that 0\.12\.0 was released and published/,
     );
   }));
 
