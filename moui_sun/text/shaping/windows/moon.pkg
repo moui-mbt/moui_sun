@@ -1,0 +1,20 @@
+import {
+  "wzzc-dev/moui_sun/text/shaping",
+}
+
+import {
+  "moonbitlang/x/fs",
+  "wzzc-dev/moui_sun/text",
+} for "test"
+
+supported_targets = "native"
+
+// The real DirectWrite COM bridge is compiled with MSVC against the Windows
+// SDK and linked through `moui_sun/build.mbtx`. The portable fallback below
+// defines the same symbols on non-Windows hosts and when the SDK is missing,
+// reporting a typed unavailable probe; it never labels simplified shaping as
+// DirectWrite.
+
+options(
+  "native-stub": [ "native/sun_windows_shaping_unavailable.c" ],
+)

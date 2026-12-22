@@ -10,6 +10,7 @@ import {
   "wzzc-dev/moui_sun/graphics",
   "wzzc-dev/moui_sun/renderer",
   "wzzc-dev/moui_sun/text",
+  "wzzc-dev/moui_sun/text/shaping",
 }
 
 // Values
@@ -194,6 +195,8 @@ pub fn SunRasterRenderer::draw_platform_view_pixels(Self, Bytes, Int32, Int32, I
 pub fn SunRasterRenderer::emoji_font_fallback_diagnostic(Self, text? : String, font? : @core.FontSpec) -> SunEmojiFontFallbackDiagnostic
 pub fn SunRasterRenderer::image_resources(Self) -> Array[@render.ImageResourceRecord]
 pub fn SunRasterRenderer::last_frame(Self) -> SunPixelFrame?
+pub fn SunRasterRenderer::measure_text_layout_with_shaped_run(Self, @core.TextLayoutInput, @shaping.ShapedRun) -> @core.TextLayoutResult
+pub fn SunRasterRenderer::paragraph_layout_with_shaped_run(Self, @core.TextLayoutInput, @shaping.ShapedRun) -> @core.TextParagraphLayoutResult
 pub fn SunRasterRenderer::platform_font_parse_count(Self) -> Int32
 pub fn SunRasterRenderer::platform_font_registration_count(Self) -> Int32
 pub fn SunRasterRenderer::platform_font_unique_file_count(Self) -> Int32
@@ -208,6 +211,9 @@ pub fn SunRasterRenderer::set_platform_view_draw_fn(Self, (() -> Unit)?) -> Unit
 pub fn SunRasterRenderer::shadow_cache_byte_budget(Self) -> Int64
 pub fn SunRasterRenderer::shadow_cache_byte_size(Self) -> Int64
 pub fn SunRasterRenderer::shadow_cache_entry_count(Self) -> Int32
+pub fn SunRasterRenderer::shaped_text_anchor_geometry(Self, @core.TextLayoutInput, @shaping.ShapedRun) -> @shaping.ShapingAnchorGeometry?
+pub fn SunRasterRenderer::shaped_text_layout(Self, @core.TextLayoutInput, @shaping.ShapedRun) -> SunShapedTextLayout
+pub fn SunRasterRenderer::shaped_text_system(Self, @shaping.ShapedRun) -> @core.TextSystem
 pub fn SunRasterRenderer::surface_diagnostic_summary(Self) -> String
 pub fn SunRasterRenderer::text_maturity_diagnostic(Self, text? : String, font? : @core.FontSpec, max_width? : Double) -> SunTextMaturityDiagnostic
 pub fn SunRasterRenderer::text_selection_geometry_diagnostic(Self, text? : String, selection? : @core.TextRange?, font? : @core.FontSpec, max_width? : Double) -> SunTextSelectionGeometryDiagnostic
@@ -216,6 +222,19 @@ pub fn SunRasterRenderer::text_visual_order_diagnostic(Self, String, font? : @co
 pub fn SunRasterRenderer::to_renderer_session(Self, image_source? : @render.HostImageSource, image_decoder? : @render.RendererImageDecoder?) -> @render.RendererSession
 pub fn SunRasterRenderer::unsupported_command_count(Self) -> Int32
 pub fn SunRasterRenderer::unsupported_command_diagnostics(Self) -> Array[SunUnsupportedCommandDiagnostic]
+
+#derive(Eq, @debug.Debug)
+pub(all) struct SunShapedTextLayout {
+  backend : String
+  applied : Bool
+  fallback_reason : String
+  measure : @core.TextLayoutResult
+  paragraph : @core.TextParagraphLayoutResult
+  anchor : @shaping.ShapingAnchorGeometry?
+}
+pub fn SunShapedTextLayout::equal(Self, Self) -> Bool
+pub fn SunShapedTextLayout::not_equal(Self, Self) -> Bool
+pub fn SunShapedTextLayout::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, @debug.Debug, @json.ToJson)
 pub struct SunTextMaturityDiagnostic {

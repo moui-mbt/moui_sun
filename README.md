@@ -219,6 +219,16 @@ node scripts/run-wasm-browser-smoke.mjs
 node tools/validate-wasm-browser-report.mjs artifacts/wasm-browser-smoke/report.json
 moon run tests/accessibility_proof --target native -- --out artifacts/accessibility
 moon run tests/accessibility_hosts_proof --target native -- --out artifacts/accessibility-hosts
+moon test moui_sun/text/shaping moui_sun/text/shaping/linux \
+  moui_sun/text/shaping/macos moui_sun/text/shaping/windows \
+  tests/text_shaping --target native
+node --test scripts/text-shaping/validate-report.test.mjs
+moon run tests/text_shaping --target native -- --out artifacts/text-shaping-scripted
+node scripts/text-shaping/validate-scripted-report.mjs \
+  artifacts/text-shaping-scripted/report.json
+bash scripts/text-shaping/build-linux.sh
+node scripts/text-shaping/validate-report.mjs \
+  artifacts/text-shaping/linux/report.json --platform linux --backend harfbuzz
 ```
 
 `scripts/check-release.sh --quick` is the bounded local pull-request gate.
@@ -430,6 +440,51 @@ explicit `SKIP:` reports rather than fabricated passes. See
 desktop routes, proof reports, evidence boundary, and remaining platform
 routes.
 
+## Text shaping evidence
+
+`moui_sun/text/shaping` defines a bounded portable shaped-run contract with
+typed errors, availability probes, advances, offsets, cluster/caret geometry,
+SHA-256 helpers, and a simplified fallback that carries an explicit `SKIP:`
+reason and is never relabeled as a native backend. Checked-in desktop bridges
+link only matching-host system libraries:
+
+- Linux HarfBuzz: `hb_shape` over system HarfBuzz, linked through
+  `moui_sun/build.mbtx` with `pkg-config harfbuzz` and `harfbuzz`/`m`.
+- macOS CoreText: `CTFont`/`CTLine`/`CTRun`, advances, positions, string
+  indices, and UTF-16 cluster snapping through the existing prebuild hook,
+  preserving the NSAccessibility archive/link route.
+- Windows DirectWrite: `DWriteCreateFactory`, bounded font loader/face,
+  script analysis, glyph ids, placements, advances, offsets, and cluster
+  mapping through MSVC/system `DWrite.lib` and companion system libraries.
+
+`tests/text_shaping` writes a deterministic 16-case scripted report with
+`runtimeObserved=false` and `backend=scripted-fixture`. Matching-host proof
+scripts write `artifacts/text-shaping/<platform>/report.json` plus repeated
+intermediates and are validated by `scripts/text-shaping/report_schema.mjs`.
+Report status distinguishes `passed`, `skipped`, `compile-only`, and
+`incomplete`; backend/version, platform/toolchain, system library, font path,
+size, SHA-256, and report checksum values are recorded only when observed.
+Non-matching hosts or missing SDK/runtime/font prerequisites emit an exact
+`SKIP:` or `compile-only:` status instead of a fabricated pass.
+
+Open PR #38 head `706b1c8d03971a711bc0c6ec5921010fc9442170`, CI run
+`50768363811`, observed all three desktop native proofs pass and upload
+dedicated artifacts (`moui-sun-linux-text-shaping-evidence` id `17422957915`,
+`moui-sun-macos-text-shaping-evidence` id `17422658824`, and
+`moui-sun-windows-text-shaping-evidence` id `17423484825`). The observed
+reports were Linux HarfBuzz `8.3.0` (7 cases, 13 glyphs, 11 advances), macOS
+CoreText on macOS `26.7.3` (7 cases, 13 glyphs, 12 advances), and Windows
+DirectWrite DLL `6.2.20348.6016` (7 cases, 15 glyphs, 13 advances), all with
+`runtimeObserved=true`, `compileOnly=false`, zero skipped cases, byte-identical
+repeats, and host-local font SHA-256 metadata. The scripted proof produced
+byte-identical 16/16 reports and summaries on all three jobs.
+
+The evidence boundary is `host-local-system-font-runtime-observation`, not
+cross-platform glyph-id identity, full paragraph shaping, physical-desktop L3,
+or full color-emoji parity. `TextShaping` and `EmojiText` remain `partial`.
+See [docs/text-conformance.md](docs/text-conformance.md) for exact font
+checksums, APIs, commands, schemas, and remaining gaps.
+
 ## Visual evidence
 
 The default visual evidence is Sun-only:
@@ -466,17 +521,23 @@ only route to an L3 claim. The Vulkan proof labels offscreen llvmpipe/CI evidenc
 device claim. The D3D12 proof labels observed WARP offscreen evidence
 `offscreen-warp-not-physical-desktop-L3`, hardware offscreen evidence
 `offscreen-d3d12-proof-not-physical-desktop-L3`, and skipped runs
-`offscreen-d3d12-not-run-on-host`; none is physical-desktop L3 or hidden-HWND
-presentation evidence. Candidate CI run `50657952269` (code commit `0c82cbd`)
-observed separate presentation evidence: Linux Vulkan X11 and GLES EGL X11
-under boundary `xvfb-llvmpipe-virtual-window-not-physical-desktop-L3`, and
-Windows hidden-HWND WARP under boundary
-`hidden-hwnd-warp-not-physical-desktop-L3`. Missing loader/ICD/display/surface
-or WARP swapchain support records `unavailable-no-runtime-evidence` or
-`compile-only-no-runtime-evidence` with an explicit `SKIP:`. These labels are
-virtual/headless behavior evidence, not physical-desktop L3, real-display
-resize/present timing, physical GPU hardware, or physical Android/iOS device
-claims.
+`offscreen-d3d12-not-run-on-host`; none is physical-desktop L3 or swapchain/
+native-window presentation evidence. Candidate CI run `50657952269` (code
+commit `0c82cbd`) observed separate presentation evidence: Linux Vulkan X11 and
+GLES EGL X11 under boundary
+`xvfb-llvmpipe-virtual-window-not-physical-desktop-L3`, and Windows hidden-HWND
+WARP under boundary `hidden-hwnd-warp-not-physical-desktop-L3`. Missing
+loader/ICD/display/surface or WARP swapchain support records
+`unavailable-no-runtime-evidence` or `compile-only-no-runtime-evidence` with an
+explicit `SKIP:`. These labels are virtual/headless behavior evidence, not
+physical-desktop L3, real-display resize/present timing, physical GPU hardware,
+or physical Android/iOS device claims.
+The desktop shaping proofs label their observed fixtures
+`host-local-system-font-runtime-observation`; scripted output is explicitly
+`runtimeObserved=false` and `backend=scripted-fixture`, never a native result.
+Missing shaping SDK/runtime/font prerequisites report exact `SKIP:` or
+`compile-only:` status, and host-local fixtures are not physical-desktop L3,
+cross-platform glyph-id identity, or full color-emoji evidence.
 The wasm browser proof labels its observed subset
 `real-browser-canvas2d-dom-not-webgpu`; headless Linux Chrome behavior is not
 physical/real-device browser L3, WebGPU, or mobile wasm evidence.

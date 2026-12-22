@@ -14,6 +14,7 @@ import {
   "wzzc-dev/moui_sun/renderer" @sun_renderer,
   "wzzc-dev/moui_sun/text" @sun_text,
   "wzzc-dev/moui_sun/text/native" @sun_text_native,
+  "wzzc-dev/moui_sun/text/shaping",
   "wzzc-dev/moui_sun_renderer/backend",
   "wzzc-dev/moui_sun_renderer/gles",
   "wzzc-dev/moui_sun_renderer/d3d12",

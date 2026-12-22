@@ -59,3 +59,28 @@ pub fn FontMetrics::new(
 pub fn FontMetrics::line_height(self : FontMetrics) -> Int32 {
   self.ascent - self.descent + self.line_gap
 }
+
+///|
+/// Get the raw OpenType `hhea` ascent in font design units.
+pub fn FontMetrics::ascent(self : FontMetrics) -> Int32 {
+  self.ascent
+}
+
+///|
+/// Get the raw OpenType `hhea` descent in font design units (normally
+/// negative).
+pub fn FontMetrics::descent(self : FontMetrics) -> Int32 {
+  self.descent
+}
+
+///|
+/// Get the raw OpenType `hhea` line gap in font design units.
+pub fn FontMetrics::line_gap(self : FontMetrics) -> Int32 {
+  self.line_gap
+}
+
+///|
+/// Get the font's design units per em.
+pub fn FontMetrics::units_per_em(self : FontMetrics) -> Int32 {
+  self.units_per_em
+}

@@ -1,0 +1,19 @@
+import {
+  "wzzc-dev/moui_sun/text/shaping",
+}
+
+import {
+  "moonbitlang/x/fs",
+  "wzzc-dev/moui_sun/text",
+} for "test"
+
+supported_targets = "native"
+
+// The real HarfBuzz bridge is compiled against system libharfbuzz and linked
+// through `moui_sun/build.mbtx` when pkg-config reports the system library.
+// The portable fallback below reports a typed unavailable probe on hosts where
+// the bridge is not built; it never labels simplified shaping as HarfBuzz.
+
+options(
+  "native-stub": [ "native/sun_linux_shaping_unavailable.c" ],
+)

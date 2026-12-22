@@ -74,6 +74,10 @@ jobs:
           node tests/parity/run.mjs --skip-suites --out artifacts/parity-matrix
           node tests/parity/baseline.mjs --out artifacts/parity-matrix/baseline.json
 
+      - name: Test text shaping report schema validators
+        shell: bash
+        run: node --test scripts/text-shaping/validate-report.test.mjs
+
       - name: Check release readiness
         shell: bash
         run: |
@@ -212,6 +216,29 @@ jobs:
           moon run tests/text_v3 --target native -- --out artifacts/text-v3-repeat
           cmp artifacts/text-v3/report.json artifacts/text-v3-repeat/report.json
           cmp artifacts/text-v3/summary.md artifacts/text-v3-repeat/summary.md
+
+      - name: Test text shaping contracts and host wrappers
+        shell: bash
+        run: moon test moui_sun/text/shaping moui_sun/text/shaping/linux moui_sun/text/shaping/macos moui_sun/text/shaping/windows tests/text_shaping --target native
+
+      - name: Build and run Linux HarfBuzz shaping proof twice
+        shell: bash
+        timeout-minutes: 10
+        run: bash scripts/text-shaping/build-linux.sh
+
+      - name: Validate Linux HarfBuzz shaping proof report
+        shell: bash
+        run: node scripts/text-shaping/validate-report.mjs artifacts/text-shaping/linux/report.json --platform linux --backend harfbuzz
+
+      - name: Run scripted text shaping proof twice and require byte-identical reports
+        shell: bash
+        timeout-minutes: 5
+        run: |
+          moon run tests/text_shaping --target native -- --out artifacts/text-shaping-scripted
+          moon run tests/text_shaping --target native -- --out artifacts/text-shaping-scripted-repeat
+          cmp artifacts/text-shaping-scripted/report.json artifacts/text-shaping-scripted-repeat/report.json
+          cmp artifacts/text-shaping-scripted/summary.md artifacts/text-shaping-scripted-repeat/summary.md
+          node scripts/text-shaping/validate-scripted-report.mjs artifacts/text-shaping-scripted/report.json
 
       - name: Test Sun host adapters
         shell: bash
@@ -352,6 +379,17 @@ jobs:
             MoUI-Sun/artifacts/ime-hosts/
           if-no-files-found: warn
 
+      - name: Upload Linux text shaping evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: moui-sun-linux-text-shaping-evidence
+          path: |
+            MoUI-Sun/artifacts/text-shaping/linux/
+            MoUI-Sun/artifacts/text-shaping-scripted/
+            MoUI-Sun/artifacts/text-shaping-scripted-repeat/
+          if-no-files-found: warn
+
   harmonyos:
     name: HarmonyOS source-only host checks
     runs-on: ubuntu-24.04
@@ -457,6 +495,11 @@ jobs:
         shell: bash
         run: bash scripts/install-moonbit.sh
 
+      - name: Set up Node for shaping evidence
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
       - name: Cache MoonBit and dependencies
         uses: actions/cache@v5
         with:
@@ -483,6 +526,29 @@ jobs:
       - name: Test Sun core packages
         shell: bash
         run: moon test moui_sun/graphics moui_sun/text moui_sun/renderer moui_sun/softbuffer moui_sun/accessibility --target native
+
+      - name: Test CoreText shaping wrapper and scripted contract
+        shell: bash
+        run: moon test moui_sun/text/shaping moui_sun/text/shaping/macos tests/text_shaping --target native
+
+      - name: Build and run macOS CoreText shaping proof twice or emit explicit SKIP
+        shell: bash
+        timeout-minutes: 15
+        run: bash scripts/text-shaping/build-macos.sh
+
+      - name: Validate macOS CoreText shaping proof report
+        shell: bash
+        run: node scripts/text-shaping/validate-report.mjs artifacts/text-shaping/macos/report.json --platform macos --backend coretext
+
+      - name: Run scripted text shaping proof twice on macOS
+        shell: bash
+        timeout-minutes: 5
+        run: |
+          moon run tests/text_shaping --target native -- --out artifacts/text-shaping-scripted
+          moon run tests/text_shaping --target native -- --out artifacts/text-shaping-scripted-repeat
+          cmp artifacts/text-shaping-scripted/report.json artifacts/text-shaping-scripted-repeat/report.json
+          cmp artifacts/text-shaping-scripted/summary.md artifacts/text-shaping-scripted-repeat/summary.md
+          node scripts/text-shaping/validate-scripted-report.mjs artifacts/text-shaping-scripted/report.json
 
       - name: Build macOS NSAccessibility bridge and run deterministic host-engine test
         shell: bash
@@ -587,6 +653,17 @@ jobs:
             MoUI-Sun/artifacts/ime-desktop/
             MoUI-Sun/artifacts/ime/
             MoUI-Sun/artifacts/ime-hosts/
+          if-no-files-found: warn
+
+      - name: Upload macOS text shaping evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: moui-sun-macos-text-shaping-evidence
+          path: |
+            MoUI-Sun/artifacts/text-shaping/macos/
+            MoUI-Sun/artifacts/text-shaping-scripted/
+            MoUI-Sun/artifacts/text-shaping-scripted-repeat/
           if-no-files-found: warn
 
   ios:
@@ -1009,6 +1086,11 @@ jobs:
         shell: pwsh
         run: powershell -ExecutionPolicy Bypass -File scripts/install-moonbit.ps1
 
+      - name: Set up Node for shaping evidence
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
       - name: Cache MoonBit and dependencies
         uses: actions/cache@v5
         with:
@@ -1102,6 +1184,32 @@ jobs:
             MoUI-Sun/artifacts/ime-hosts/
           if-no-files-found: warn
 
+      - name: Test DirectWrite shaping wrapper and scripted contract
+        shell: pwsh
+        timeout-minutes: 10
+        run: |
+          moon test moui_sun/text/shaping moui_sun/text/shaping/windows tests/text_shaping --target native
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Build and run Windows DirectWrite shaping proof twice or emit explicit SKIP
+        shell: pwsh
+        timeout-minutes: 15
+        run: pwsh -File scripts/text-shaping/build-windows.ps1
+
+      - name: Validate Windows DirectWrite shaping proof report
+        shell: bash
+        run: node scripts/text-shaping/validate-report.mjs artifacts/text-shaping/windows/report.json --platform windows --backend directwrite
+
+      - name: Run scripted text shaping proof twice on Windows
+        shell: bash
+        timeout-minutes: 5
+        run: |
+          moon run tests/text_shaping --target native -- --out artifacts/text-shaping-scripted
+          moon run tests/text_shaping --target native -- --out artifacts/text-shaping-scripted-repeat
+          cmp artifacts/text-shaping-scripted/report.json artifacts/text-shaping-scripted-repeat/report.json
+          cmp artifacts/text-shaping-scripted/summary.md artifacts/text-shaping-scripted-repeat/summary.md
+          node scripts/text-shaping/validate-scripted-report.mjs artifacts/text-shaping-scripted/report.json
+
       - name: Test Sun modules
         shell: pwsh
         run: |
@@ -1169,4 +1277,15 @@ jobs:
             MoUI-Sun/artifacts/windows-smoke/
             MoUI-Sun/artifacts/d3d12-smoke/
             MoUI-Sun/artifacts/gpu-presentation-windows/
+          if-no-files-found: warn
+
+      - name: Upload Windows text shaping evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: moui-sun-windows-text-shaping-evidence
+          path: |
+            MoUI-Sun/artifacts/text-shaping/windows/
+            MoUI-Sun/artifacts/text-shaping-scripted/
+            MoUI-Sun/artifacts/text-shaping-scripted-repeat/
           if-no-files-found: warn

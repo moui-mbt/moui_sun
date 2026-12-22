@@ -13,6 +13,9 @@ artifacts/
 .sun-metal-cache/
 .sun-accessibility-macos-cache/
 .sun-ime-macos-cache/
+.sun-shaping-linux-cache/
+.sun-shaping-macos-cache/
+.sun-shaping-windows-cache/
 .sun-vulkan-cache/
 .sun-gles-cache/
 .sun-d3d12-cache/

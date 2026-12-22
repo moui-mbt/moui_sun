@@ -132,6 +132,13 @@ pub fn is_grapheme_boundary(text : String, index : Int32) -> Bool {
 }
 
 ///|
+/// Return whether a Unicode scalar is covered by the grapheme engine's
+/// combining-mark table.
+pub fn is_combining_mark_codepoint(codepoint : Int32) -> Bool {
+  is_combining_mark(codepoint)
+}
+
+///|
 /// Snap an insertion index to the nearest preceding grapheme boundary.
 ///
 /// Carets never enter a cluster. Ties between the cluster start and end prefer

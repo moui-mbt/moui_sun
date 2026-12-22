@@ -1,0 +1,19 @@
+import {
+  "wzzc-dev/moui_sun/text/shaping",
+}
+
+import {
+  "moonbitlang/x/fs",
+  "wzzc-dev/moui_sun/text",
+} for "test"
+
+supported_targets = "native"
+
+// The real CoreText bridge is compiled against the macOS SDK and linked through
+// `moui_sun/build.mbtx`. The portable fallback below defines the same symbols
+// on non-macOS hosts and reports a typed unavailable probe; it never labels
+// simplified shaping as CoreText.
+
+options(
+  "native-stub": [ "native/sun_macos_shaping_unavailable.c" ],
+)

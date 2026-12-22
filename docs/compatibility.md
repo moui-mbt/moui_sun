@@ -328,6 +328,60 @@ failed submission, or injected context loss activate CPU once with a full
 repaint; recovery count is observable, disposal is idempotent, and later frames
 never retry D3D12.
 
+## Desktop text shaping bridges
+
+`moui_sun/text/shaping` keeps a shared portable shaped-run contract and links
+only system text libraries on matching desktop hosts:
+
+- Linux HarfBuzz (`moui_sun/text/shaping/linux/native/harfbuzz_shaping.c`) uses
+  `pkg-config harfbuzz` and links `harfbuzz` and `m`.
+- macOS CoreText (`moui_sun/text/shaping/macos/native/coretext_shaping.mm`)
+  uses `CTFont`, `CTLine`, `CTRun`, string indices, glyph positions, advances,
+  and cluster bounds, and links the system CoreText/CoreFoundation/Foundation/
+  AppKit/Objective-C/C++ frameworks.
+- Windows DirectWrite
+  (`moui_sun/text/shaping/windows/native/dwrite_shaping.cpp`) uses
+  `DWriteCreateFactory`, a bounded font-file loader, font collection/face,
+  script analysis, glyph ids, and glyph placements, linking `DWrite.lib`,
+  `OleAut32.lib`, `User32.lib`, `Version.lib`, `Kernel32.lib`, and `Ole32.lib`
+  through the Windows SDK/MSVC route.
+
+The existing prebuild hook in `moui_sun/build.mbtx` compiles the matching-host
+archive and preserves the macOS NSAccessibility archive/link route; it never
+replaces accessibility. On a non-matching host or when headers, SDKs,
+libraries, runtime, or fonts are absent, the hook and proof scripts use
+checked-in portable unavailable shims and emit an exact reason beginning with
+`SKIP:`, `compile-only:`, or `incomplete:`. No MoUI source is copied, no Skia or
+third-party graphics/window/input wrapper is linked, and no unavailable host is
+reported as a native pass. The simplified fallback outcome remains explicitly
+tagged `simplified` with its `SKIP:` reason and is never relabeled as HarfBuzz,
+CoreText, or DirectWrite.
+
+Proof reports distinguish `passed`, `skipped`, `compile-only`, and
+`incomplete`. Only observed backend/version, platform/toolchain, system
+library, font path, byte count, SHA-256, and report checksum values are
+recorded. Open PR #38 head `706b1c8d03971a711bc0c6ec5921010fc9442170`, CI run
+`50768363811`, observed all six jobs pass and uploaded dedicated shaping
+artifacts.
+Linux HarfBuzz `8.3.0` (job `156671902800`) passed with 7 cases, 13 glyphs, 11
+advances, and report checksum
+`1063fa411b757055439089104db0d6eb30db2e0046dc59df515df702f8a8802b`; macOS
+CoreText (job `156671848115`) passed with 7 cases, 13 glyphs, 12 advances, and
+checksum
+`7f184861903a016291028d22b1f0f33cc799de7c7d9d604dfdbd3dc04205f6f9`; Windows
+DirectWrite DLL `6.2.20348.6016` (job `156671946802`) passed with 7 cases, 15
+glyphs, 13 advances, and checksum
+`717556c58bb115422a893b9792a936d895d62c7990778b7eb6334a737a0fa1aa`. Each
+report had byte-identical repeats and host-local system-font SHA-256 metadata.
+
+The scripted shaping contract is `runtimeObserved=false`,
+`backend=scripted-fixture`, and 16/16 cases; it is fixture evidence, not a
+native backend observation. These desktop reports prove only host-local
+system-font fixture subsets under
+`host-local-system-font-runtime-observation`: they do not prove cross-platform
+glyph-id identity, full paragraph shaping, physical-desktop L3, or color-emoji
+parity. `TextShaping` and `EmojiText` remain `partial`.
+
 ## Presentation boundary
 
 On Linux and Windows, CPU frames reach the MoUI host through
@@ -587,6 +641,12 @@ loader-missing symbols only. No DirectX SDK import library, DirectXMath, DX12
 helper library, vendored graphics package, Vulkan SDK, Skia, or third-party
 graphics/windowing/shader-compiler wrapper is added.
 
+The desktop text shaping bridges use only system HarfBuzz, CoreText, and
+DirectWrite libraries through the existing prebuild hook. They do not add a
+MoUI source snapshot, Skia, vendored font engine, or third-party
+graphics/window/input wrapper. The root `moon.work` remains the exact four Sun
+members, and the base dependency remains `wzzc-dev/moui@0.11.2`.
+
 ## Release boundary
 
 `checks/release-modules.json` is the release ownership catalog for this lab.
@@ -628,4 +688,15 @@ physical-desktop L3 evidence. Virtual-window presentation evidence uses the
 separate boundaries `xvfb-llvmpipe-virtual-window-not-physical-desktop-L3`,
 `hidden-hwnd-warp-not-physical-desktop-L3`,
 `compile-only-no-runtime-evidence`, or `unavailable-no-runtime-evidence`; none
-is physical-desktop L3 or physical GPU hardware evidence.
+is physical-desktop L3 or physical GPU hardware evidence. The virtual-window
+results are headless behavior evidence, not real-display or physical-desktop
+presentation claims.
+
+Desktop shaping reports use boundary
+`host-local-system-font-runtime-observation`; a report with `runtimeObserved=false`
+or `compileOnly=true` is never treated as a native pass. Missing SDK/runtime/
+font prerequisites require an exact `SKIP:` or `compile-only:` reason,
+malformed or inconsistent reports fail validation, and the scripted report's
+`runtimeObserved=false` / `backend=scripted-fixture` identity is enforced.
+Host-local native fixtures do not establish cross-platform glyph-id identity,
+full shaping parity, physical-desktop L3, or full color-emoji support.
