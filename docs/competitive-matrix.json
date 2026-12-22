@@ -3,7 +3,7 @@
   "kind": "moui-sun-competitive-evidence-matrix",
   "title": "Sun Competitive Evidence Matrix",
   "description": "Source-backed capability and policy evidence for MyGo, NSGo, CPUI, GPUI, and the MoUI/Sun baseline. Statuses describe evidence scope, not marketing quality.",
-  "observedAt": "2026-12-20",
+  "observedAt": "2026-12-21",
   "timezone": "Asia/Shanghai",
   "statusVocabulary": {
     "verified": "A current official repository, official documentation, release page, or reproducible local test establishes the claim at the stated scope.",
@@ -315,7 +315,6 @@
         },
         "rendererPolicy": {
           "status": "verified",
-          "observedAt": "2026-12-19",
           "observedAt": "2026-12-20",
           "note": "CPUI is CPU-compositing: cpui-render creates no GPU context and presents through IOSurface, ANativeWindow, a DXGI flip-model swap chain on Windows, or softbuffer elsewhere.",
           "evidence": [
@@ -491,32 +490,37 @@
         "repository": "https://github.com/moui-mbt/moui_sun",
         "language": "MoonBit",
         "license": "Apache-2.0",
-        "latestObserved": "repository baseline HEAD f3d0b7506622a66a8ea6f0bdf5d1a69954c45c7f (PR #32 merged); current candidate branch modules wzzc-dev/moui_sun and wzzc-dev/moui_sun_renderer at 0.12.0 over released baseline 0.11.0",
+        "latestObserved": "historical merged baseline HEAD f3d0b7506622a66a8ea6f0bdf5d1a69954c45c7f (PR #32 merged) retained; pre-rebase PR #37 observed code HEAD 0c82cbd492edaf9e7bcb0fdbbcf0a4dbd75d01b3, based on then-origin/main c576cfb9825f0cc7c89a1bb74370e77d465a2a3c before PR #36 merged; CI run 50657952269 observed that pre-rebase head and is not CI evidence for the combined rebased tree. The current PR #37 branch has been rebased onto origin/main 4fe0a15f074b7308f4b3d7ba056313dbadefbf6d (PR #36 merged), preserving PR #36 IME and PR #37 GPU presentation evidence without overwriting historical PR #32/#34 evidence, and the final rebased PR #37 head is reported by PR metadata; candidate modules wzzc-dev/moui_sun and wzzc-dev/moui_sun_renderer remain at 0.12.0 over released baseline 0.11.0",
         "baseDependency": "wzzc-dev/moui@0.11.2",
         "releaseStatus": "experimental; owner-approved 0.12.0 pre-publish candidate at modules 0.12.0 over released baseline 0.11.0; no Stage 2 publish, tag, or GitHub release; actual publication/tag/release notes pending in owner-approved order wzzc-dev/moui_sun -> wzzc-dev/moui_sun_renderer",
-        "observedHead": "f3d0b7506622a66a8ea6f0bdf5d1a69954c45c7f",
-        "observedAt": "2026-12-20"
+        "observedHead": "0c82cbd492edaf9e7bcb0fdbbcf0a4dbd75d01b3",
+        "historicalMergedHead": "f3d0b7506622a66a8ea6f0bdf5d1a69954c45c7f",
+        "candidatePullRequest": "https://github.com/moui-mbt/moui_sun/pull/37",
+        "observedAt": "2026-12-21"
       },
       "identityEvidence": [
         "sun-repo",
+        "sun-candidate-head",
         "sun-license",
         "sun-release"
       ],
       "cells": {
         "desktopTargets": {
           "status": "verified",
-          "observedAt": "2026-12-20",
-          "evidenceCheckedAt": "2026-12-20",
-          "note": "At merged main f3d0b7506622a66a8ea6f0bdf5d1a69954c45c7f, the checked-in parity matrix marks macOS, Windows, and Linux CPU host routes supported. Fresh main CI run 50534867927 observed all three desktop jobs pass with native core 1030/1030 on Linux and 1018/1018 on macOS and Windows (Linux job 155929363786, macOS job 155929363850, Windows job 155929363640). This is native CI route evidence, not physical-desktop L3.",
+          "observedAt": "2026-12-21",
+          "evidenceCheckedAt": "2026-12-21",
+          "note": "At merged main f3d0b7506622a66a8ea6f0bdf5d1a69954c45c7f, the checked-in parity matrix marks macOS, Windows, and Linux CPU host routes supported. Historical main CI run 50534867927 observed all three desktop jobs pass with native core 1030/1030 on Linux and 1018/1018 on macOS and Windows (Linux job 155929363786, macOS job 155929363850, Windows job 155929363640). Candidate CI run 50657952269 at code commit 0c82cbd492edaf9e7bcb0fdbbcf0a4dbd75d01b3 observed all six jobs pass; Linux job 156314066959 passed native core 1030/1030 while macOS job 156314066970 and Windows job 156314066876 passed 1018/1018, plus bounded virtual X11 and hidden-HWND presentation proofs. This is native CI route and virtual-window behavior evidence, not physical-desktop L3.",
           "evidence": [
-            "sun-desktop-route"
+            "sun-desktop-route",
+            "sun-gpu-presentation-linux-proof",
+            "sun-gpu-presentation-windows-proof"
           ]
         },
         "mobileTargets": {
           "status": "partial",
-          "observedAt": "2026-12-20",
-          "evidenceCheckedAt": "2026-12-20",
-          "note": "Open PR #34 head 04670be17987e01455f2096e612402967f05bcf1 fresh CI run 50600083489 iOS job 156132794316 observed Xcode 26.6/iphonesimulator 26.5 compiling arm64-apple-ios15.0-simulator, the route proof on iOS 26.2/iPhone 16e (UDID 9BCEBB3C-0C28-41F3-AB47-A863C2F4A483, logical 48x32 at scale 2, readback 96x64 top-down), checksums 2412021406753178770, CoreText status 0, combined native tests 16/16, and two byte-identical 17-capability report launches mapping 13 iOS parity cells supported and Clip, TextShaping, EmojiText, AsyncImage partial under boundary ios-simulator-cpu-coretext-not-physical-device-L3. This is simulator CPU/CoreText/CALayer behavior only, not physical-device L3, iOS Metal/physical GPU, or accessibility certification. At merged main f3d0b7506622a66a8ea6f0bdf5d1a69954c45c7f, fresh CI run 50534867927 Android job 155929363730 passed 1024/1024 host tests, 12/12 GLES package tests, 7/7 whitebox tests, both NDK ABI builds, host-simulated GLES, and the 233966-byte x86_64 API-35 APK with SHA-256 51d859d4675bcabb0ab3d5ee6d9a7fb2e7734bec957f4a0dcacb5c0c9c32ca5f, but skipped before emulator boot because /dev/kvm was not readable/writable by the runner; HarmonyOS job 155929363667 passed host tests 9/9 twice and portable smoke checks, but its OHOS build skipped because OHOS_NDK_HOME is not set. Android and HarmonyOS remain partial routes with all 17 capability cells unknown.",
+          "observedAt": "2026-12-21",
+          "evidenceCheckedAt": "2026-12-21",
+          "note": "Open PR #34 head 04670be17987e01455f2096e612402967f05bcf1 fresh CI run 50600083489 iOS job 156132794316 observed Xcode 26.6/iphonesimulator 26.5 compiling arm64-apple-ios15.0-simulator, the route proof on iOS 26.2/iPhone 16e (UDID 9BCEBB3C-0C28-41F3-AB47-A863C2F4A483, logical 48x32 at scale 2, readback 96x64 top-down), checksums 2412021406753178770, CoreText status 0, combined native tests 16/16, and two byte-identical 17-capability report launches mapping 13 iOS parity cells supported and Clip, TextShaping, EmojiText, AsyncImage partial under boundary ios-simulator-cpu-coretext-not-physical-device-L3. This historical simulator evidence is CPU/CoreText/CALayer behavior only, not physical-device L3, iOS Metal/physical GPU, or accessibility certification. Candidate CI run 50657952269 at code commit 0c82cbd492edaf9e7bcb0fdbbcf0a4dbd75d01b3 observed iOS job 156314066661 pass combined native tests 16/16 and capability validator 13/13 while the simulator proof emitted SKIP: CoreSimulator has no available devices; install an iOS simulator runtime in Xcode; Android job 156314067014 passed host tests 1024/1024, GLES package 12/12, presentation whitebox 11/11 on the host-simulated/compile-only route, device-proof gate 9/9, and a verified API-35 proof APK with SHA-256 51d859d4675bcabb0ab3d5ee6d9a7fb2e7734bec957f4a0dcacb5c0c9c32ca5f, then emitted SKIP: /dev/kvm exists but is not readable/writable by runner; KVM acceleration is unavailable to this host user before emulator boot under emulator-route-level-not-physical-device-L3; HarmonyOS job 156314066976 passed host tests 9/9 twice and portable smoke checks, then emitted SKIP: OHOS_NDK_HOME is not set; the HarmonyOS NDK/DevEco toolchain is unavailable on this host (SKIP: no OHOS build observed). Historical main CI run 50534867927 Android and HarmonyOS route evidence remains recorded. Android and HarmonyOS remain partial routes with all 17 capability cells unknown.",
           "evidence": [
             "sun-mobile-gap",
             "sun-ios-capabilities"
@@ -524,9 +528,9 @@
         },
         "webWasm": {
           "status": "partial",
-          "observedAt": "2026-12-20",
-          "evidenceCheckedAt": "2026-12-20",
-          "note": "At merged main f3d0b7506622a66a8ea6f0bdf5d1a69954c45c7f, fresh main CI run 50534867927 Linux job 155929363786 observed wasm-gc core 813/813 and scene 2/2 pass, plus headless Google Chrome 158.0.8127.88 execute the real DOM Canvas2D putImageData/getImageData smoke: expected, wasm-reported, presented, and DOM readback checksums all equal 2412021406753178770 over 96x64 (6144 pixels / 24576 bytes), with two byte-identical runs. Evidence remains scoped to real-browser-canvas2d-dom-not-webgpu; WebGPU is not implemented, physical/real-device browser presentation is not observed, and mobile wasm hosts remain unknown.",
+          "observedAt": "2026-12-21",
+          "evidenceCheckedAt": "2026-12-21",
+          "note": "At merged main f3d0b7506622a66a8ea6f0bdf5d1a69954c45c7f, historical main CI run 50534867927 Linux job 155929363786 observed wasm-gc core 813/813 and scene 2/2 pass, plus headless Google Chrome 158.0.8127.88 execute the real DOM Canvas2D putImageData/getImageData smoke: expected, wasm-reported, presented, and DOM readback checksums all equal 2412021406753178770 over 96x64 (6144 pixels / 24576 bytes), with two byte-identical runs. Candidate CI run 50657952269 Linux job 156314066959 at code commit 0c82cbd492edaf9e7bcb0fdbbcf0a4dbd75d01b3 re-observed wasm-gc core 813/813, scene 2/2, browser validator 11/11, smoke runner 4/4, and headless Google Chrome 158.0.8127.88 real DOM Canvas2D presentation/readback with checksum 2412021406753178770 and two stable runs. Evidence remains scoped to real-browser-canvas2d-dom-not-webgpu; WebGPU is not implemented, physical/real-device browser presentation is not observed, and mobile wasm hosts remain unknown.",
           "evidence": [
             "sun-browser-smoke",
             "sun-web-scope"
@@ -534,18 +538,22 @@
         },
         "rendererPolicy": {
           "status": "verified",
-          "observedAt": "2026-12-20",
-          "evidenceCheckedAt": "2026-12-20",
-          "note": "At merged main f3d0b7506622a66a8ea6f0bdf5d1a69954c45c7f (PR #32 shared GPU command proofs), the checked-in backend contract keeps one sun-raster provider and selects compatible macOS Metal, internal Vulkan/GLES on Linux, internal D3D12 > Vulkan > GLES on Windows, and CPU fallback. Fresh main CI run 50534867927 observed GPU proof contract 4/4, Linux GLES package 7/7, GLES smoke pass (Mesa llvmpipe OpenGL ES 3.2 Mesa 25.2.8-0ubuntu0.24.04.5, legacy checksum 13094778244054615789, 16 features repeat-identical), Windows D3D12 package 12/12 and WARP smoke pass (legacy checksum 17774717492367158877; 11 accepted shared scenes repeat-identical, checksums matching GLES; 5 strokes gate-rejected-cpu-fallback), while fresh Linux Vulkan smoke skipped with no usable physical device and Windows Vulkan/GLES runtime package probes skipped without loaders. Shared offscreen proofs cover fills, solid/two-stop brush payloads, strokes, rectangular clip, affine transform, nested opacity/transform, and a proof-only RGBA8 texture/composite path; StopsGradient multi-stop/conic brushes gate-reject to one-shot CPU fallback. Hardware-adapter D3D12 proof, strokes on D3D12, and full public GPU parity remain partial gaps, not physical-desktop L3.",
+          "observedAt": "2026-12-21",
+          "evidenceCheckedAt": "2026-12-21",
+          "note": "At merged main f3d0b7506622a66a8ea6f0bdf5d1a69954c45c7f (PR #32 shared GPU command proofs), the checked-in backend contract keeps one sun-raster provider and selects compatible macOS Metal, internal Vulkan/GLES on Linux, internal D3D12 > Vulkan > GLES on Windows, and CPU fallback. Historical main CI run 50534867927 observed GPU proof contract 4/4, Linux GLES package 7/7, GLES smoke pass (Mesa llvmpipe OpenGL ES 3.2 Mesa 25.2.8-0ubuntu0.24.04.5, legacy checksum 13094778244054615789, 16 features repeat-identical), Windows D3D12 package 12/12 and WARP smoke pass (legacy checksum 17774717492367158877; 11 accepted shared scenes repeat-identical, checksums matching GLES; 5 strokes gate-rejected-cpu-fallback), while Linux Vulkan smoke skipped with no usable physical device and Windows Vulkan/GLES runtime probes emitted explicit loader SKIPs. Candidate CI run 50657952269 at code commit 0c82cbd492edaf9e7bcb0fdbbcf0a4dbd75d01b3 observed GPU presentation contract 11/11 and report validator 8/8, Linux Vulkan package 13/13 and GLES package 11/11, Windows Vulkan package 13/13, GLES shim package 11/11, D3D12 package 16/16, D3D12 smoke 2/2, and D3D12 presentation 3/3; Windows portable Vulkan/GLES runtime probes emitted SKIP: MoUI Vulkan whitebox skipped: Vulkan loader missing, SKIP: MoUI Vulkan proof skipped: Vulkan loader not found, SKIP: MoUI Vulkan whitebox shared proof skipped: Vulkan loader not found, SKIP: MoUI Vulkan hybrid test skipped: Vulkan loader not found, SKIP: MoUI Vulkan hybrid conic test skipped: Vulkan loader not found, SKIP: MoUI GLES whitebox skipped: GLES loader missing: system EGL/GLES backend is not compiled for this host, SKIP: MoUI GLES proof skipped: GLES loader not found, SKIP: MoUI GLES whitebox shared proof skipped: GLES loader not found, and SKIP: MoUI GLES hybrid test skipped: GLES loader not found, with no Windows runtime device evidence. Candidate Linux job 156314066959 also re-observed the Vulkan offscreen smoke pass on llvmpipe with legacy checksum 6107042109939097997 and 16 features repeat-identical, and the GLES offscreen smoke pass with legacy checksum 13094778244054615789 and 16 features repeat-identical; Windows job 156314066876 re-observed the D3D12 WARP offscreen smoke with legacy checksum 17774717492367158877, 11 accepted shared scenes repeat-identical matching GLES, and five strokes gate-rejected-cpu-fallback. New internal presentation routes passed twice byte-identically under virtual boundaries: Linux Xvfb :99 screen 320x240x24, driver llvmpipe, Vulkan driver version 104865800, adapter llvmpipe (LLVM 20.1.2, 256 bits), API Vulkan 1.4.318, window x11-window, format bgra8-unorm-swizzle-rgba8, 4 presented frames, readback/repeat checksum 6107042109939097997, resize 40x24 checksum 16119681303077079437, canonical report SHA-256 10f8d99a6f8c1a36219f099ebac66a7fc6cd2f0e83a54fd29ed1b0b623106381 under xvfb-llvmpipe-virtual-window-not-physical-desktop-L3; GLES driver version OpenGL ES 3.2 Mesa 25.2.8-0ubuntu0.24.04.5, API GLES 2.0 / EGL 1.5, window x11-egl-window, format egl-window-rgba8, 4 frames, same checksums and resize counters, report SHA-256 b73a2fcbe2e7835340174f1d31582e895a94e7df2e9c0ec66ece9d8b521253e8 under the same virtual boundary; Windows hidden Win32 HWND WARP DXGI swapchain, driver warp, adapter Microsoft Basic Render Driver (vendor 0x1414, device 0x008c, feature level 11_0), API Direct3D 12 feature level 11_0, window hidden-win32-hwnd, format dxgi-bgra8-unorm, 4 frames, same checksums and resize counters, report SHA-256 00c4dd84a4a322ed2790d530cb222bf1501bbcc7c95752f92c91d0eafde1bd7b under hidden-hwnd-warp-not-physical-desktop-L3. Shared offscreen proofs cover fills, solid/two-stop brush payloads, strokes, rectangular clip, affine transform, nested opacity/transform, and a proof-only RGBA8 texture/composite path; StopsGradient multi-stop/conic brushes gate-reject to one-shot CPU fallback. These Xvfb/WARP proofs are virtual/headless behavior evidence only, not physical-desktop L3 or physical GPU hardware; public image/atlas, rounded/path clips, D3D12 strokes, text/path/shadows/filters/layers, Windows Vulkan/GLES runtime, D3D12 hardware-adapter evidence, macOS Metal swapchain changes, real-display resize/present timing, and cross-driver CPU parity remain partial gaps, and GPU remains partial.",
           "evidence": [
-            "sun-backend"
+            "sun-backend",
+            "sun-gpu-presentation-contract",
+            "sun-gpu-presentation-linux-proof",
+            "sun-gpu-presentation-windows-proof",
+            "sun-gpu-presentation-validator"
           ]
         },
         "textShaping": {
           "status": "partial",
-          "observedAt": "2026-12-20",
-          "evidenceCheckedAt": "2026-12-20",
-          "note": "At merged main f3d0b7506622a66a8ea6f0bdf5d1a69954c45c7f, the capability catalog deliberately marks TextShaping partial. Fresh main CI run 50534867927 Linux job 155929363786 observed tests/text_conformance 30/30, tests/text_v2 19/19, and tests/text_v3 23/23, with each suite's report and summary byte-identical across two runs. The suites cover CJK, emoji clusters, combining marks, line breaks, fallback, shared bidi plans, grapheme-cluster and caret mapping, renderer visual order, COLR v0/CPAL masks, bounded UAX #9 embedding/override/isolate levels and reordering, canonical Unicode bracket/glyph mirroring, and bounded COLR v1 gradients/transforms with malformed fallback. Full UBA property tables and BD16 canonical-equivalent resolution, full shaping, variation paints/compositing, and the full color-emoji contract remain unproved.",
+          "observedAt": "2026-12-21",
+          "evidenceCheckedAt": "2026-12-21",
+          "note": "At merged main f3d0b7506622a66a8ea6f0bdf5d1a69954c45c7f, the capability catalog deliberately marks TextShaping partial. Historical main CI run 50534867927 Linux job 155929363786 observed tests/text_conformance 30/30, tests/text_v2 19/19, and tests/text_v3 23/23, with each suite's report and summary byte-identical across two runs. Candidate CI run 50657952269 Linux job 156314066959 at code commit 0c82cbd492edaf9e7bcb0fdbbcf0a4dbd75d01b3 re-observed the same suites at 30/30, 19/19, and 23/23 with byte-identical reports and summaries across two runs. The suites cover CJK, emoji clusters, combining marks, line breaks, fallback, shared bidi plans, grapheme-cluster and caret mapping, renderer visual order, COLR v0/CPAL masks, bounded UAX #9 embedding/override/isolate levels and reordering, canonical Unicode bracket/glyph mirroring, and bounded COLR v1 gradients/transforms with malformed fallback. Full UBA property tables and BD16 canonical-equivalent resolution, full shaping, variation paints/compositing, and the full color-emoji contract remain unproved.",
           "evidence": [
             "sun-text-catalog",
             "sun-text-conformance",
@@ -555,9 +563,9 @@
         },
         "accessibility": {
           "status": "partial",
-          "observedAt": "2026-12-20",
-          "evidenceCheckedAt": "2026-12-20",
-          "note": "At merged main f3d0b7506622a66a8ea6f0bdf5d1a69954c45c7f, the portable accessibility core sits beneath checked-in macOS NSAccessibility, Windows UIA COM, and Linux AT-SPI2 D-Bus adapter packages over a shared deterministic pure-C host engine. Fresh main CI run 50534867927 observed build/link pass for all three desktop adapters, host-engine 183/183, adapter/seam suites 14/14, and two byte-identical 60/60 host-proof runs (Linux job 155929363786, macOS job 155929363850, Windows job 155929363640). Fresh runtime probes report macOS and Windows code 1 available with no inspector or screen reader, while Linux returns code 2 unavailable because atspi_init returned 2. Evidence remains partial: no accessibility inspector or screen-reader interaction has been observed, no physical-desktop L3 or screen-reader certification is claimed, announcement/focus behavior is limited to compiled/tested routes, and iOS UIKit, Android accessibility, and HarmonyOS ArkUI bridges remain future work.",
+          "observedAt": "2026-12-21",
+          "evidenceCheckedAt": "2026-12-21",
+          "note": "At merged main f3d0b7506622a66a8ea6f0bdf5d1a69954c45c7f, the portable accessibility core sits beneath checked-in macOS NSAccessibility, Windows UIA COM, and Linux AT-SPI2 D-Bus adapter packages over a shared deterministic pure-C host engine. Historical main CI run 50534867927 observed build/link pass for all three desktop adapters, host-engine 183/183, adapter/seam suites 14/14, and two byte-identical 60/60 host-proof runs (Linux job 155929363786, macOS job 155929363850, Windows job 155929363640). Candidate CI run 50657952269 at code commit 0c82cbd492edaf9e7bcb0fdbbcf0a4dbd75d01b3 observed all jobs pass, desktop seam suites 14/14, host adapters 13/13, two byte-identical 60/60 host-proof runs on Linux, macOS, and Windows, and accessibility_proof 9/9 twice. Fresh runtime probes report macOS and Windows code 1 available with no inspector or screen reader, while Linux returns code 2 unavailable because atspi_init returned 2. Evidence remains partial: no accessibility inspector or screen-reader interaction has been observed, no physical-desktop L3 or screen-reader certification is claimed, announcement/focus behavior is limited to compiled/tested routes, and iOS UIKit, Android accessibility, and HarmonyOS ArkUI bridges remain future work.",
           "evidence": [
             "sun-a11y-core",
             "sun-a11y-proof",
@@ -568,9 +576,9 @@
         },
         "inputIme": {
           "status": "partial",
-          "observedAt": "2026-12-20",
-          "evidenceCheckedAt": "2026-12-20",
-          "note": "At fresh CI run 50618941578 attempt 2 at code head 3103bddf81aaa43a01165f49c6d053bf245d4fc3, Linux job 156195088929, macOS job 156195088591, and Windows job 156195089218 observed focused portable IME tests 20/20, pure-C host-engine checks 127/127, core proof 9/9 twice with byte-identical reports, desktop seam proof 48/48 twice across macOS/Windows/Linux with byte-identical reports, and Node IME validator/runner tests 18/18; all three desktop native bridge build/link routes passed (macOS AppKit NSTextInputClient, Windows IMM32/WndProc, Linux GTK IM context). The macOS fixture smoke observed required AppKit NSTextInputClient markers plus the composition visual marker under boundary behavior-evidence-not-physical-desktop-L3 with candidate UI and L3 flags false; Linux GTK and Windows IMM32 runtime probes emitted explicit SKIP reasons. Evidence remains partial: no external macOS input-method session, real Windows/Linux composition session, TSF or IBus/Gtk runtime session, candidate-window UI rendering, physical-desktop L3, or mobile IME bridge has been observed; compile/link, mapping, and deterministic seams are not runtime composition observations.",
+          "observedAt": "2026-12-21",
+          "evidenceCheckedAt": "2026-12-21",
+          "note": "Fresh CI run 50618941578 attempt 2 at code head 3103bddf81aaa43a01165f49c6d053bf245d4fc3, Linux job 156195088929, macOS job 156195088591, and Windows job 156195089218 observed focused portable IME tests 20/20, pure-C host-engine checks 127/127, core proof 9/9 twice with byte-identical reports, desktop seam proof 48/48 twice across macOS/Windows/Linux with byte-identical reports, and Node IME validator/runner tests 18/18; all three desktop native bridge build/link routes passed (macOS AppKit NSTextInputClient, Windows IMM32/WndProc, Linux GTK IM context). The macOS fixture smoke observed required AppKit NSTextInputClient markers plus the composition visual marker under boundary behavior-evidence-not-physical-desktop-L3 with candidate UI and L3 flags false; Linux GTK and Windows IMM32 runtime probes emitted explicit SKIP reasons. Historical main CI run 50534867927 macOS job 155929363850 observed the earlier macOS-only fixture smoke pass with NSTextInputClient markers and exit 0 under behavior-evidence-not-physical-desktop-L3, and pre-rebase PR #37 CI run 50657952269 macOS job 156314066970 re-observed macos_sun_ime_smoke exit 0 (that run predates PR #36's portable IME suite and is not cross-platform IME evidence). Evidence remains partial: no external macOS input-method session, real Windows/Linux composition session, TSF or IBus/Gtk runtime session, candidate-window UI rendering, physical-desktop L3, or mobile IME bridge has been observed; compile/link, mapping, and deterministic seams are not runtime composition observations.",
           "evidence": [
             "sun-ime-core",
             "sun-ime-hosts",
@@ -581,18 +589,18 @@
         },
         "imageLoading": {
           "status": "verified",
-          "observedAt": "2026-12-20",
-          "evidenceCheckedAt": "2026-12-20",
-          "note": "At merged main f3d0b7506622a66a8ea6f0bdf5d1a69954c45c7f, fresh main CI run 50534867927 Linux job 155929363786 observed provider tests 186/186 pass, exercising the checked-in JPEG data URI/local-file decoding, BMP variants, byte-signature fallback, retry, and async lifecycle tests. This remains CPU image-loading evidence, not GPU image parity.",
+          "observedAt": "2026-12-21",
+          "evidenceCheckedAt": "2026-12-21",
+          "note": "At merged main f3d0b7506622a66a8ea6f0bdf5d1a69954c45c7f, historical main CI run 50534867927 Linux job 155929363786 observed provider tests 186/186 pass, exercising the checked-in JPEG data URI/local-file decoding, BMP variants, byte-signature fallback, retry, and async lifecycle tests. Candidate CI run 50657952269 at code commit 0c82cbd492edaf9e7bcb0fdbbcf0a4dbd75d01b3 observed provider tests 186/186 on Linux job 156314066959, Windows job 156314066876, and macOS job 156314066970. This remains CPU image-loading evidence, not GPU image parity.",
           "evidence": [
             "sun-images"
           ]
         },
         "layerCompositing": {
           "status": "verified",
-          "observedAt": "2026-12-20",
-          "evidenceCheckedAt": "2026-12-20",
-          "note": "At merged main f3d0b7506622a66a8ea6f0bdf5d1a69954c45c7f, fresh main CI run 50534867927 observed native core 1030/1030 on Linux, core 1018/1018 on macOS and Windows, and golden 4/4 across all three desktop jobs. The capability catalog marks LayerCompositing supported; renderer tests cover nested layers, opacity, masks, blends, filters, retained caches, and deterministic golden pixels at CPU raster scope.",
+          "observedAt": "2026-12-21",
+          "evidenceCheckedAt": "2026-12-21",
+          "note": "At merged main f3d0b7506622a66a8ea6f0bdf5d1a69954c45c7f, historical main CI run 50534867927 observed native core 1030/1030 on Linux, core 1018/1018 on macOS and Windows, and golden 4/4 across all three desktop jobs. Candidate CI run 50657952269 at code commit 0c82cbd492edaf9e7bcb0fdbbcf0a4dbd75d01b3 re-observed native core 1030/1030 on Linux job 156314066959, core 1018/1018 on macOS job 156314066970 and Windows job 156314066876, and golden 4/4 across all three desktop jobs. The capability catalog marks LayerCompositing supported; renderer tests cover nested layers, opacity, masks, blends, filters, retained caches, and deterministic golden pixels at CPU raster scope.",
           "evidence": [
             "sun-layers",
             "sun-golden"
@@ -600,9 +608,9 @@
         },
         "apiStatus": {
           "status": "partial",
-          "observedAt": "2026-12-20",
-          "evidenceCheckedAt": "2026-12-20",
-          "note": "Current candidate state: owner approval for 0.12.0 was recorded on 2026-12-20, and both public modules plus the renderer/core pin pair hold the unreleased 0.12.0 candidate over the released baseline 0.11.0 with the exact registry dependency wzzc-dev/moui@0.11.2 unchanged. Release closure and readiness keep release status unreleased and publicationClaimed false; 0.12.0 remains unpublished, untagged, and not yet resolved from Mooncakes. Actual publication, tag, and release notes remain pending in the owner-approved order wzzc-dev/moui_sun -> wzzc-dev/moui_sun_renderer, and no Stage 2 publish, tag, GitHub release, or merge is performed by this candidate PR. Historical merged-main CI run 50534867927 at f3d0b7506622a66a8ea6f0bdf5d1a69954c45c7f validated the prior 0.11.0 tree.",
+          "observedAt": "2026-12-21",
+          "evidenceCheckedAt": "2026-12-21",
+          "note": "Current candidate state: owner approval for 0.12.0 was recorded on 2026-12-20, and both public modules plus the renderer/core pin pair hold the unreleased 0.12.0 candidate over the released baseline 0.11.0 with the exact registry dependency wzzc-dev/moui@0.11.2 unchanged. Release closure and readiness keep release status unreleased and publicationClaimed false; 0.12.0 remains unpublished, untagged, and not yet resolved from Mooncakes. Candidate CI run 50657952269 at code commit 0c82cbd492edaf9e7bcb0fdbbcf0a4dbd75d01b3 observed all six jobs pass, including Linux job 156314066959 release closure 15/15 and release readiness 29/29; historical merged-main CI run 50534867927 at f3d0b7506622a66a8ea6f0bdf5d1a69954c45c7f validated the prior 0.11.0 tree. Actual publication, tag, and release notes remain pending in the owner-approved order wzzc-dev/moui_sun -> wzzc-dev/moui_sun_renderer, and no Stage 2 publish, tag, GitHub release, or merge is performed by this candidate PR.",
           "evidence": [
             "sun-release"
           ]
@@ -937,6 +945,13 @@
       "commit": "f3d0b7506622a66a8ea6f0bdf5d1a69954c45c7f",
       "supports": "Exact merged MoUI/Sun repository HEAD f3d0b7506622a66a8ea6f0bdf5d1a69954c45c7f (PR #32) observed."
     },
+    "sun-candidate-head": {
+      "sourceKind": "repository",
+      "url": "https://github.com/moui-mbt/moui_sun/commit/0c82cbd492edaf9e7bcb0fdbbcf0a4dbd75d01b3",
+      "observedAt": "2026-12-21",
+      "commit": "0c82cbd492edaf9e7bcb0fdbbcf0a4dbd75d01b3",
+      "supports": "Observed pre-rebase PR #37 code commit 0c82cbd492edaf9e7bcb0fdbbcf0a4dbd75d01b3 on open PR #37, based on then-origin/main c576cfb9825f0cc7c89a1bb74370e77d465a2a3c before PR #36 merged; CI run 50657952269 observed that pre-rebase code head and the original evidence-docs commit followed it, but the run is not CI evidence for the combined rebased tree. The current PR #37 branch has been rebased onto origin/main 4fe0a15f074b7308f4b3d7ba056313dbadefbf6d (PR #36 merged), preserving PR #36 IME and PR #37 GPU presentation evidence without overwriting merged PR #32/#34 evidence; the final rebased PR #37 head is reported by PR metadata; historical merged baseline f3d0b7506622a66a8ea6f0bdf5d1a69954c45c7f remains recorded separately."
+    },
     "sun-license": {
       "sourceKind": "repository",
       "url": "https://github.com/moui-mbt/moui_sun/blob/f3d0b7506622a66a8ea6f0bdf5d1a69954c45c7f/LICENSE",
@@ -1020,7 +1035,61 @@
       "ciJob": "Linux 155929363786; Windows 155929363640",
       "checksum": "17774717492367158877",
       "testCount": "GPU proof contract 4/4; Linux GLES package 7/7; Windows D3D12 package 12/12",
-      "supports": "Backend policy selects compatible macOS Metal, internal Vulkan/GLES on Linux, internal D3D12 > Vulkan > GLES on Windows, and CPU fallback behind sun-raster. Fresh main CI run 50534867927 observed Linux GLES smoke pass and Windows D3D12 WARP smoke pass with 11 accepted shared scenes repeat-identical and matching GLES checksums; Linux Vulkan smoke skipped with no usable physical device and Windows Vulkan/GLES runtime probes skipped without loaders. GPU coverage is partial offscreen evidence, not full parity or physical-desktop L3."
+      "supports": "Backend policy selects compatible macOS Metal, internal Vulkan/GLES on Linux, internal D3D12 > Vulkan > GLES on Windows, and CPU fallback behind sun-raster. Fresh main CI run 50534867927 observed Linux GLES smoke pass and Windows D3D12 WARP smoke pass with 11 accepted shared scenes repeat-identical and matching GLES checksums; Linux Vulkan smoke skipped with no usable physical device and Windows Vulkan/GLES runtime probes emitted exact loader SKIPs. Candidate CI run 50657952269 observed Windows Vulkan package 13/13, GLES shim package 11/11, and explicit SKIPs including SKIP: MoUI Vulkan whitebox skipped: Vulkan loader missing, SKIP: MoUI Vulkan proof skipped: Vulkan loader not found, SKIP: MoUI GLES whitebox skipped: GLES loader missing: system EGL/GLES backend is not compiled for this host, and SKIP: MoUI GLES proof skipped: GLES loader not found, with no Windows runtime device evidence. GPU coverage is partial offscreen evidence, not full parity or physical-desktop L3."
+    },
+    "sun-gpu-presentation-contract": {
+      "sourceKind": "local",
+      "path": "moui_sun_renderer/gpu_presentation/presentation_wbtest.mbt",
+      "command": "moon test moui_sun_renderer/gpu_presentation --target native",
+      "test": "host mock presenter observes exact acquire render readback present resize dispose order",
+      "observedAt": "2026-12-21",
+      "commit": "0c82cbd492edaf9e7bcb0fdbbcf0a4dbd75d01b3",
+      "ciRun": 50657952269,
+      "ciJob": "Linux 156314066959; Windows 156314066876",
+      "testCount": "11/11 (presentation 7, report 4)",
+      "boundary": "deterministic-host-mock-presentation-contract-only",
+      "supports": "Backend-neutral GpuPresentationTarget/GpuPresenter contract with typed loader-missing, ICD-missing, surface-unavailable, swapchain-unsupported, present-failed, acquire-timeout, resize-needed, readback-failed, init-failed, and invalid-target errors plus deterministic report serialization and typed evidence boundaries. Mock presenter tests observe exact acquire/render/readback/present/resize/dispose ordering, map error categories, and prove one-shot permanent CPU fallback without per-frame GPU retry; this is deterministic host-mock evidence, not GPU runtime."
+    },
+    "sun-gpu-presentation-validator": {
+      "sourceKind": "local",
+      "path": "scripts/gpu-presentation-report.test.mjs",
+      "command": "node --test scripts/gpu-presentation-report.test.mjs",
+      "test": "validator accepts passed reports for all three backends and virtual boundaries",
+      "observedAt": "2026-12-21",
+      "commit": "0c82cbd492edaf9e7bcb0fdbbcf0a4dbd75d01b3",
+      "ciRun": 50657952269,
+      "ciJob": "Linux 156314066959",
+      "testCount": "8/8",
+      "boundary": "deterministic-report-schema-validator-only",
+      "supports": "Deterministic JSON report serializer/validator enforces schema version 1 field order, passed/skipped/compile-only/incomplete statuses, allowed virtual/unavailable/compile-only boundaries, exact driver/font/window metadata, frames/readback/repeat checksum parity, fallback counters, and typed skip/failure reasons while rejecting fabricated physical-desktop L3 or physical GPU hardware claims. Node validator tests are deterministic schema/parser evidence, not runtime proof."
+    },
+    "sun-gpu-presentation-linux-proof": {
+      "sourceKind": "local",
+      "path": "scripts/run-gpu-presentation-linux.mjs",
+      "command": "node scripts/run-gpu-presentation-linux.mjs --backend vulkan; node scripts/run-gpu-presentation-linux.mjs --backend gles",
+      "test": "Run Vulkan native-window presentation proof twice under Xvfb; Run GLES native-window presentation proof twice under Xvfb",
+      "observedAt": "2026-12-21",
+      "commit": "0c82cbd492edaf9e7bcb0fdbbcf0a4dbd75d01b3",
+      "ciRun": 50657952269,
+      "ciJob": 156314066959,
+      "checksum": "6107042109939097997",
+      "testCount": "Vulkan package 13/13; GLES package 11/11; presentation contract 11/11; 4 presented frames per backend; resize 40x24 checksum 16119681303077079437; two byte-identical report runs per backend",
+      "boundary": "xvfb-llvmpipe-virtual-window-not-physical-desktop-L3",
+      "supports": "Candidate Linux CI run 50657952269 job 156314066959 ran Xvfb :99 screen 320x240x24 and real X11 windows for internal Vulkan VkSurfaceKHR/VkSwapchainKHR and GLES EGL window-surface presentation. Vulkan reported driver llvmpipe, driver version 104865800, adapter llvmpipe (LLVM 20.1.2, 256 bits), adapter kind cpu-software-rasterizer, API Vulkan 1.4.318, window backend x11-window, format bgra8-unorm-swizzle-rgba8, 4 frames, readback/repeat checksum 6107042109939097997, resize 40x24 checksum 16119681303077079437, zero fallback events, canonical report SHA-256 10f8d99a6f8c1a36219f099ebac66a7fc6cd2f0e83a54fd29ed1b0b623106381, repeat report byte-identical; GLES reported driver llvmpipe, driver version OpenGL ES 3.2 Mesa 25.2.8-0ubuntu0.24.04.5, adapter llvmpipe (LLVM 20.1.2, 256 bits), adapter kind cpu-software-rasterizer, API GLES 2.0 / EGL 1.5, window backend x11-egl-window, format egl-window-rgba8, 4 frames, same checksums and resize counters, zero fallback events, canonical report SHA-256 b73a2fcbe2e7835340174f1d31582e895a94e7df2e9c0ec66ece9d8b521253e8, repeat report byte-identical. Boundaries remain virtual-window behavior evidence only, not physical-desktop L3 or physical GPU hardware."
+    },
+    "sun-gpu-presentation-windows-proof": {
+      "sourceKind": "local",
+      "path": "scripts/run-gpu-presentation-windows.mjs",
+      "command": "node scripts/run-gpu-presentation-windows.mjs",
+      "test": "Run D3D12 hidden-HWND presentation proof twice",
+      "observedAt": "2026-12-21",
+      "commit": "0c82cbd492edaf9e7bcb0fdbbcf0a4dbd75d01b3",
+      "ciRun": 50657952269,
+      "ciJob": 156314066876,
+      "checksum": "6107042109939097997",
+      "testCount": "D3D12 package 16/16; D3D12 smoke 2/2; D3D12 presentation 3/3; 4 presented frames; resize 40x24 checksum 16119681303077079437; two byte-identical report runs",
+      "boundary": "hidden-hwnd-warp-not-physical-desktop-L3",
+      "supports": "Candidate Windows CI run 50657952269 job 156314066876 created a hidden Win32 HWND and DXGI swapchain through CreateSwapChainForHwnd on WARP, rendered the clear/rect/rounded/gradient proof subset through descriptor heaps/root/simple PSO, fence-synchronized Present, verified swapchain-buffer readback, and rebuilt on resize. Observed driver warp, driver version DXGI adapter vendor=0x1414 device=0x008c; feature level 11_0, adapter Microsoft Basic Render Driver, adapter kind warp, API Direct3D 12 feature level 11_0, window backend hidden-win32-hwnd, format dxgi-bgra8-unorm, 4 presented frames, readback/repeat checksum 6107042109939097997, resize 40x24 checksum 16119681303077079437, zero fallback events, canonical report SHA-256 00c4dd84a4a322ed2790d530cb222bf1501bbcc7c95752f92c91d0eafde1bd7b, repeat report byte-identical. Boundary remains hidden-HWND WARP virtual/headless behavior evidence only, not physical-desktop L3 or physical GPU hardware; unavailable WARP swapchain/Present is required to emit explicit compile-only or unavailable SKIP rather than a pass."
     },
     "sun-text-catalog": {
       "sourceKind": "local",

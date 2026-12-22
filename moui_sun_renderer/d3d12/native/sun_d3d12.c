@@ -39,7 +39,20 @@
 #define SUN_D3D12_UNSUPPORTED 4
 #define SUN_D3D12_INIT_FAILED 5
 
+#define SUN_D3D12_PRES_OK 1
+#define SUN_D3D12_PRES_LOADER_MISSING 30
+#define SUN_D3D12_PRES_SURFACE_UNAVAILABLE 31
+#define SUN_D3D12_PRES_SWAPCHAIN_UNSUPPORTED 32
+#define SUN_D3D12_PRES_PRESENT_FAILED 33
+#define SUN_D3D12_PRES_ACQUIRE_TIMEOUT 34
+#define SUN_D3D12_PRES_RESIZE_NEEDED 35
+#define SUN_D3D12_PRES_INIT_FAILED 36
+#define SUN_D3D12_PRES_READBACK_FAILED 37
+#define SUN_D3D12_PRES_INVALID_TARGET 38
+
 #define SUN_D3D12_S_OK 0
+#define SUN_DXGI_ERROR_UNSUPPORTED 0x887a0004u
+#define SUN_DXGI_ERROR_NOT_CURRENTLY_AVAILABLE 0x887a0022u
 
 #define SUN_D3D12_INDEX_QUERY_INTERFACE 0
 #define SUN_D3D12_INDEX_ADD_REF 1
@@ -66,6 +79,7 @@
 #define SUN_D3D12_INDEX_DEVICE_CREATE_ROOT_SIGNATURE 16
 #define SUN_D3D12_INDEX_DEVICE_CREATE_SRV 18
 #define SUN_D3D12_INDEX_DEVICE_CREATE_RTV 20
+#define SUN_D3D12_INDEX_DEVICE_GET_DESCRIPTOR_INCREMENT 15
 #define SUN_D3D12_INDEX_DEVICE_CREATE_RESOURCE 27
 #define SUN_D3D12_INDEX_DEVICE_CREATE_FENCE 36
 #define SUN_D3D12_INDEX_DEVICE_GET_REMOVED_REASON 37
@@ -87,8 +101,14 @@
 
 #define SUN_D3D12_INDEX_FACTORY_ENUM_ADAPTERS1 12
 #define SUN_D3D12_INDEX_FACTORY4_ENUM_WARP_ADAPTER 27
+#define SUN_D3D12_INDEX_FACTORY2_CREATE_SWAPCHAIN_FOR_HWND 15
 #define SUN_D3D12_INDEX_ADAPTER_GET_DESC1 10
 #define SUN_D3D12_INDEX_HEAP_GET_GPU_HANDLE 10
+
+#define SUN_D3D12_INDEX_SWAPCHAIN_PRESENT 8
+#define SUN_D3D12_INDEX_SWAPCHAIN_GET_BUFFER 9
+#define SUN_D3D12_INDEX_SWAPCHAIN_RESIZE_BUFFERS 13
+#define SUN_D3D12_INDEX_SWAPCHAIN_GET_CURRENT_BACK_BUFFER 36
 
 #define SUN_D3D12_DCOMPILE_STRICTNESS 0x00000800u
 #define SUN_D3D12_DCOMPILE_OPTIMIZATION_LEVEL3 0x00008000u
@@ -133,6 +153,10 @@ static const SunD3D12Guid SUN_D3D12_IID_FACTORY1 = {
   0x770aae78u, 0xf26fu, 0x4dbau,
   { 0xa8, 0x29, 0x25, 0x3c, 0x83, 0xd1, 0xb3, 0x87 },
 };
+static const SunD3D12Guid SUN_D3D12_IID_FACTORY2 = {
+  0x50c83a1cu, 0xe072u, 0x4c48u,
+  { 0x87, 0xb0, 0x36, 0x30, 0xfa, 0x36, 0xa6, 0xd0 },
+};
 static const SunD3D12Guid SUN_D3D12_IID_FACTORY4 = {
   0x1bc6ea02u, 0xef36u, 0x464fu,
   { 0xbf, 0x0c, 0x21, 0xca, 0x39, 0xe5, 0x16, 0x8a },
@@ -140,6 +164,10 @@ static const SunD3D12Guid SUN_D3D12_IID_FACTORY4 = {
 static const SunD3D12Guid SUN_D3D12_IID_ADAPTER1 = {
   0x29038f61u, 0x3839u, 0x4626u,
   { 0x91, 0xfd, 0x08, 0x68, 0x79, 0x01, 0x1a, 0x05 },
+};
+static const SunD3D12Guid SUN_D3D12_IID_SWAPCHAIN3 = {
+  0x94d99bdbu, 0xf1f8u, 0x4ab0u,
+  { 0xb2, 0x36, 0x7d, 0xa0, 0x17, 0x0e, 0xda, 0xb1 },
 };
 
 typedef SunD3D12Handle(SUN_D3D12_STDCALL *SunD3D12LoadLibraryA)(const char *);
@@ -282,6 +310,23 @@ typedef struct {
 
   SunD3D12Uint64 fence_value;
   int adapter_is_warp;
+  int presentation_mode;
+  void *presentation_hwnd;
+  int32_t presentation_width;
+  int32_t presentation_height;
+  int presentation_acquired;
+  int presentation_rendered;
+  int32_t presentation_frames;
+  int32_t presentation_resizes;
+  void *swapchain;
+  void *swapchain3;
+  void *presentation_rtv_heap;
+  SunD3D12CpuDescriptorHandle presentation_rtv_base;
+  SunD3D12Uint presentation_rtv_increment;
+  void *presentation_readback;
+  SunD3D12Uint presentation_buffer_index;
+  SunDxgiAdapterDesc1 presentation_adapter;
+  char presentation_device_name[160];
   char info[SUN_D3D12_INFO_BYTES];
   int32_t info_length;
   char failure[SUN_D3D12_INFO_BYTES];
@@ -450,6 +495,10 @@ static void sun_d3d12_destroy_context(SunD3D12Context *context) {
   if (context == NULL) {
     return;
   }
+  sun_d3d12_release(context->presentation_readback);
+  sun_d3d12_release(context->swapchain3);
+  sun_d3d12_release(context->swapchain);
+  sun_d3d12_release(context->presentation_rtv_heap);
   sun_d3d12_release(context->pipeline);
   sun_d3d12_release(context->image_pipeline);
   sun_d3d12_release(context->composite_pipeline);
@@ -969,6 +1018,7 @@ static int sun_d3d12_create_root_signature(SunD3D12Context *context) {
 
 static int sun_d3d12_create_pipeline(SunD3D12Context *context,
                                      const char *pixel_entry,
+                                     SunD3D12Format rtv_format,
                                      void **out_pipeline) {
   *out_pipeline = NULL;
   void *vertex_blob = NULL;
@@ -1095,7 +1145,7 @@ static int sun_d3d12_create_pipeline(SunD3D12Context *context,
   desc.primitive_topology_type =
     SUN_D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE;
   desc.num_render_targets = 1;
-  desc.rtv_formats[0] = SUN_DXGI_FORMAT_R8G8B8A8_UNORM;
+  desc.rtv_formats[0] = rtv_format;
   desc.dsv_format = SUN_DXGI_FORMAT_UNKNOWN;
   desc.sample_desc.count = 1;
   desc.sample_desc.quality = 0;
@@ -1179,14 +1229,18 @@ static int sun_d3d12_create_context_objects(SunD3D12Context *context) {
   if (!sun_d3d12_create_root_signature(context)) {
     return SUN_D3D12_UNSUPPORTED;
   }
-  if (!sun_d3d12_create_pipeline(context, "PSMain", &context->pipeline)) {
+  if (!sun_d3d12_create_pipeline(context, "PSMain",
+                                 SUN_DXGI_FORMAT_R8G8B8A8_UNORM,
+                                 &context->pipeline)) {
     return SUN_D3D12_UNSUPPORTED;
   }
   if (!sun_d3d12_create_pipeline(context, "PSMainImage",
+                                 SUN_DXGI_FORMAT_R8G8B8A8_UNORM,
                                  &context->image_pipeline)) {
     return SUN_D3D12_UNSUPPORTED;
   }
   if (!sun_d3d12_create_pipeline(context, "PSMainComposite",
+                                 SUN_DXGI_FORMAT_R8G8B8A8_UNORM,
                                  &context->composite_pipeline)) {
     return SUN_D3D12_UNSUPPORTED;
   }
@@ -2133,6 +2187,1436 @@ static int sun_d3d12_draw_proof(SunD3D12Context *context,
   sun_d3d12_destroy_target(context, target, vertex_buffer, readback,
                            texture_resource, texture_upload);
   return 1;
+}
+
+typedef struct SunD3D12HiddenWindow {
+  SunD3D12Handle hwnd;
+  int32_t width;
+  int32_t height;
+} SunD3D12HiddenWindow;
+
+static void sun_d3d12_write_pres_result(moonbit_bytes_t out_status,
+                                        moonbit_bytes_t out_diag,
+                                        int32_t out_diag_bytes,
+                                        int32_t code,
+                                        int32_t width,
+                                        int32_t height,
+                                        const char *message) {
+  if (out_status != NULL) {
+    int32_t header[3] = { code, width, height };
+    for (int32_t index = 0; index < 3; index++) {
+      memcpy(out_status + index * 4, &header[index], sizeof(header[index]));
+    }
+  }
+  if (out_diag != NULL && out_diag_bytes > 0) {
+    size_t length = strlen(message);
+    if (length >= (size_t) out_diag_bytes) {
+      length = (size_t) out_diag_bytes - 1u;
+    }
+    memcpy(out_diag, message, length);
+    out_diag[length] = 0;
+  }
+}
+
+static int sun_d3d12_query_client_extent(SunD3D12Handle hwnd,
+                                         int32_t *out_width,
+                                         int32_t *out_height) {
+  if (out_width != NULL) {
+    *out_width = 0;
+  }
+  if (out_height != NULL) {
+    *out_height = 0;
+  }
+  if (hwnd == NULL) {
+    return 0;
+  }
+  SunD3D12Rect rect;
+  memset(&rect, 0, sizeof(rect));
+  if (!GetClientRect(hwnd, &rect)) {
+    return 0;
+  }
+  int32_t actual_width = rect.right - rect.left;
+  int32_t actual_height = rect.bottom - rect.top;
+  if (out_width != NULL) {
+    *out_width = actual_width;
+  }
+  if (out_height != NULL) {
+    *out_height = actual_height;
+  }
+  return actual_width > 0 && actual_height > 0;
+}
+
+static int sun_d3d12_wait_client_extent(SunD3D12Handle hwnd,
+                                        int32_t width,
+                                        int32_t height,
+                                        int32_t *out_live_width,
+                                        int32_t *out_live_height) {
+  if (out_live_width != NULL) {
+    *out_live_width = 0;
+  }
+  if (out_live_height != NULL) {
+    *out_live_height = 0;
+  }
+  for (int attempt = 0; attempt < 100; attempt++) {
+    int32_t live_width = 0;
+    int32_t live_height = 0;
+    if (sun_d3d12_query_client_extent(hwnd, &live_width, &live_height)) {
+      if (out_live_width != NULL) {
+        *out_live_width = live_width;
+      }
+      if (out_live_height != NULL) {
+        *out_live_height = live_height;
+      }
+      if (live_width == width && live_height == height) {
+        return 1;
+      }
+    }
+    sun_d3d12_sleep_millis(10);
+  }
+  return 0;
+}
+
+static void sun_d3d12_refresh_presentation_info(SunD3D12Context *context) {
+  if (context == NULL) {
+    return;
+  }
+  const char *adapter_name = context->presentation_device_name;
+  if (adapter_name[0] == '\0') {
+    adapter_name = "Microsoft Basic Render Driver";
+  }
+  int written = snprintf(
+    context->info, sizeof(context->info),
+    "%s\nDXGI adapter vendor=0x%04x device=0x%04x; feature level 11_0\n"
+    "Direct3D 12 feature level 11_0\nwarp\ndxgi-bgra8-unorm\n"
+    "hidden-win32-hwnd\nwarp\n%d\n%d\n%d\n%d",
+    adapter_name, (unsigned) context->presentation_adapter.vendor_id,
+    (unsigned) context->presentation_adapter.device_id,
+    context->presentation_width, context->presentation_height,
+    context->presentation_frames, context->presentation_resizes);
+  if (written < 0) {
+    context->info[0] = '\0';
+    context->info_length = 0;
+    return;
+  }
+  if ((size_t) written >= sizeof(context->info)) {
+    written = (int) sizeof(context->info) - 1;
+  }
+  context->info[written] = '\0';
+  context->info_length = written;
+}
+
+static int sun_d3d12_validate_presentation_payload(
+  int32_t width,
+  int32_t height,
+  const uint8_t *vertices,
+  int32_t vertex_bytes,
+  const uint8_t *items,
+  int32_t item_bytes,
+  const uint8_t *shapes,
+  int32_t shape_bytes,
+  int32_t *out_vertex_count,
+  int32_t *out_item_count) {
+  if (width <= 0 || height <= 0) {
+    return 0;
+  }
+  if (vertex_bytes < 0 || item_bytes < 0 || shape_bytes < 0 ||
+      vertex_bytes % SUN_D3D12_VERTEX_BYTES != 0 ||
+      item_bytes % SUN_D3D12_ITEM_BYTES != 0 ||
+      shape_bytes % SUN_D3D12_SHAPE_BYTES != 0 ||
+      (vertices == NULL && vertex_bytes != 0) ||
+      (items == NULL && item_bytes != 0) ||
+      (shapes == NULL && shape_bytes != 0)) {
+    return 0;
+  }
+  int32_t vertex_count = vertex_bytes / SUN_D3D12_VERTEX_BYTES;
+  int32_t item_count = item_bytes / SUN_D3D12_ITEM_BYTES;
+  if ((uint64_t) shape_bytes <
+      (uint64_t) item_count * (uint64_t) SUN_D3D12_SHAPE_BYTES) {
+    return 0;
+  }
+  for (int32_t index = 0; index < item_count; index++) {
+    const uint8_t *item = items + (size_t) index * SUN_D3D12_ITEM_BYTES;
+    int32_t pipeline = sun_d3d12_read_i32(item, 24);
+    int32_t owner = sun_d3d12_read_i32(item, 32);
+    int32_t first = sun_d3d12_read_i32(item, 0);
+    int32_t count = sun_d3d12_read_i32(item, 4);
+    if (pipeline != 0 || (owner != -1 && owner != 0) || first < 0 ||
+        count <= 0 || first + count > vertex_count) {
+      return 0;
+    }
+  }
+  if (out_vertex_count != NULL) {
+    *out_vertex_count = vertex_count;
+  }
+  if (out_item_count != NULL) {
+    *out_item_count = item_count;
+  }
+  return 1;
+}
+
+static int sun_d3d12_select_warp_device(SunD3D12Context *context,
+                                        void **out_factory2) {
+  *out_factory2 = NULL;
+  void *factory1 = NULL;
+  void *factory2 = NULL;
+  void *factory4 = NULL;
+  void *adapter = NULL;
+  SunD3D12Result hr = context->create_dxgi_factory(
+    &SUN_D3D12_IID_FACTORY1, &factory1);
+  if (hr != SUN_D3D12_S_OK || factory1 == NULL) {
+    sun_d3d12_set_failure(context,
+                          "CreateDXGIFactory1(IDXGIFactory1) hr=0x%08x",
+                          (unsigned) hr);
+    sun_d3d12_release(factory1);
+    return SUN_D3D12_PRES_INIT_FAILED;
+  }
+  SunD3D12QueryInterfaceFn query_interface =
+    SUN_D3D12_METHOD(factory1, SUN_D3D12_INDEX_QUERY_INTERFACE,
+                     SunD3D12QueryInterfaceFn);
+  hr = query_interface(factory1, &SUN_D3D12_IID_FACTORY2, &factory2);
+  if (hr != SUN_D3D12_S_OK || factory2 == NULL) {
+    sun_d3d12_set_failure(
+      context, "QueryInterface(IDXGIFactory2) hr=0x%08x factory2=%d",
+      (unsigned) hr, factory2 != NULL);
+    sun_d3d12_release(factory2);
+    sun_d3d12_release(factory1);
+    return SUN_D3D12_PRES_SWAPCHAIN_UNSUPPORTED;
+  }
+  hr = query_interface(factory1, &SUN_D3D12_IID_FACTORY4, &factory4);
+  if (hr != SUN_D3D12_S_OK || factory4 == NULL) {
+    sun_d3d12_set_failure(
+      context, "QueryInterface(IDXGIFactory4) hr=0x%08x factory4=%d",
+      (unsigned) hr, factory4 != NULL);
+    sun_d3d12_release(factory4);
+    sun_d3d12_release(factory2);
+    sun_d3d12_release(factory1);
+    return SUN_D3D12_PRES_SWAPCHAIN_UNSUPPORTED;
+  }
+  sun_d3d12_release(factory1);
+  SunD3D12EnumWarpAdapterFn enum_warp =
+    SUN_D3D12_METHOD(factory4, SUN_D3D12_INDEX_FACTORY4_ENUM_WARP_ADAPTER,
+                     SunD3D12EnumWarpAdapterFn);
+  hr = enum_warp(factory4, &SUN_D3D12_IID_ADAPTER1, &adapter);
+  sun_d3d12_release(factory4);
+  if (hr != SUN_D3D12_S_OK || adapter == NULL) {
+    sun_d3d12_set_failure(
+      context, "IDXGIFactory4::EnumWarpAdapter hr=0x%08x adapter=%d",
+      (unsigned) hr, adapter != NULL);
+    sun_d3d12_release(adapter);
+    sun_d3d12_release(factory2);
+    return SUN_D3D12_PRES_SWAPCHAIN_UNSUPPORTED;
+  }
+  SunDxgiAdapterDesc1 desc;
+  memset(&desc, 0, sizeof(desc));
+  int is_warp = 0;
+  void *device = NULL;
+  SunD3D12Result create_result = SUN_D3D12_S_OK;
+  int created = sun_d3d12_try_adapter(context, adapter, &desc, &is_warp,
+                                      &device, &create_result);
+  sun_d3d12_release(adapter);
+  if (!created || device == NULL) {
+    sun_d3d12_set_failure(
+      context,
+      "D3D12CreateDevice(WARP adapter, feature level 11.0) hr=0x%08x",
+      (unsigned) create_result);
+    sun_d3d12_release(device);
+    sun_d3d12_release(factory2);
+    return SUN_D3D12_PRES_SWAPCHAIN_UNSUPPORTED;
+  }
+  context->device = device;
+  context->adapter_is_warp = 1;
+  context->presentation_adapter = desc;
+  sun_d3d12_wide_name(desc.description, 128,
+                      context->presentation_device_name,
+                      sizeof(context->presentation_device_name));
+  if (context->presentation_device_name[0] == '\0') {
+    (void) snprintf(context->presentation_device_name,
+                    sizeof(context->presentation_device_name),
+                    "Microsoft Basic Render Driver");
+  }
+  context->failure[0] = '\0';
+  *out_factory2 = factory2;
+  return SUN_D3D12_PRES_OK;
+}
+
+static int sun_d3d12_attach_swapchain_rtvs(SunD3D12Context *context) {
+  if (context == NULL || context->device == NULL ||
+      context->swapchain == NULL ||
+      context->presentation_rtv_heap == NULL ||
+      context->presentation_rtv_base.ptr == 0 ||
+      context->presentation_rtv_increment == 0) {
+    return 0;
+  }
+  SunD3D12CreateRtvFn create_rtv =
+    SUN_D3D12_METHOD(context->device, SUN_D3D12_INDEX_DEVICE_CREATE_RTV,
+                     SunD3D12CreateRtvFn);
+  SunPfnDxgiSwapChainGetBuffer get_buffer =
+    SUN_D3D12_METHOD(context->swapchain, SUN_D3D12_INDEX_SWAPCHAIN_GET_BUFFER,
+                     SunPfnDxgiSwapChainGetBuffer);
+  for (SunD3D12Uint index = 0; index < 2u; index++) {
+    void *surface = NULL;
+    SunD3D12Result hr = get_buffer(
+      context->swapchain, index, &SUN_D3D12_IID_RESOURCE, &surface);
+    if (hr != SUN_D3D12_S_OK || surface == NULL) {
+      sun_d3d12_set_failure(
+        context, "IDXGISwapChain::GetBuffer(%u) hr=0x%08x surface=%d",
+        (unsigned) index, (unsigned) hr, surface != NULL);
+      sun_d3d12_release(surface);
+      return 0;
+    }
+    SunD3D12CpuDescriptorHandle rtv = context->presentation_rtv_base;
+    rtv.ptr += (SunD3D12Size) index *
+      (SunD3D12Size) context->presentation_rtv_increment;
+    create_rtv(context->device, surface, NULL, rtv);
+    sun_d3d12_release(surface);
+  }
+  return 1;
+}
+
+static int sun_d3d12_create_presentation_objects(
+  SunD3D12Context *context,
+  void *factory2,
+  SunD3D12Handle hwnd,
+  int32_t width,
+  int32_t height) {
+  SunD3D12CommandQueueDesc queue_desc;
+  memset(&queue_desc, 0, sizeof(queue_desc));
+  queue_desc.type = SUN_D3D12_COMMAND_LIST_TYPE_DIRECT;
+  SunD3D12CreateQueueFn create_queue =
+    SUN_D3D12_METHOD(context->device, SUN_D3D12_INDEX_DEVICE_CREATE_QUEUE,
+                     SunD3D12CreateQueueFn);
+  SunD3D12Result hr = create_queue(
+    context->device, &queue_desc, &SUN_D3D12_IID_QUEUE, &context->queue);
+  if (hr != SUN_D3D12_S_OK || context->queue == NULL) {
+    sun_d3d12_set_failure(context, "CreateCommandQueue hr=0x%08x",
+                          (unsigned) hr);
+    sun_d3d12_release(factory2);
+    return SUN_D3D12_PRES_INIT_FAILED;
+  }
+
+  SunD3D12CreateAllocatorFn create_allocator =
+    SUN_D3D12_METHOD(context->device, SUN_D3D12_INDEX_DEVICE_CREATE_ALLOCATOR,
+                     SunD3D12CreateAllocatorFn);
+  hr = create_allocator(context->device, SUN_D3D12_COMMAND_LIST_TYPE_DIRECT,
+                        &SUN_D3D12_IID_ALLOCATOR, &context->allocator);
+  if (hr != SUN_D3D12_S_OK || context->allocator == NULL) {
+    sun_d3d12_set_failure(context, "CreateCommandAllocator hr=0x%08x",
+                          (unsigned) hr);
+    sun_d3d12_release(factory2);
+    return SUN_D3D12_PRES_INIT_FAILED;
+  }
+
+  SunD3D12CreateCommandListFn create_command_list =
+    SUN_D3D12_METHOD(context->device,
+                     SUN_D3D12_INDEX_DEVICE_CREATE_COMMAND_LIST,
+                     SunD3D12CreateCommandListFn);
+  hr = create_command_list(context->device, 0,
+                           SUN_D3D12_COMMAND_LIST_TYPE_DIRECT,
+                           context->allocator, NULL,
+                           &SUN_D3D12_IID_COMMAND_LIST,
+                           &context->command_list);
+  if (hr != SUN_D3D12_S_OK || context->command_list == NULL) {
+    sun_d3d12_set_failure(context, "CreateCommandList hr=0x%08x",
+                          (unsigned) hr);
+    sun_d3d12_release(factory2);
+    return SUN_D3D12_PRES_INIT_FAILED;
+  }
+  SunD3D12CommandListCloseFn close_empty =
+    SUN_D3D12_METHOD(context->command_list,
+                     SUN_D3D12_INDEX_COMMAND_LIST_CLOSE,
+                     SunD3D12CommandListCloseFn);
+  hr = close_empty(context->command_list);
+  if (hr != SUN_D3D12_S_OK) {
+    sun_d3d12_set_failure(context, "Close initial command list hr=0x%08x",
+                          (unsigned) hr);
+    sun_d3d12_release(factory2);
+    return SUN_D3D12_PRES_INIT_FAILED;
+  }
+
+  SunD3D12CreateFenceFn create_fence =
+    SUN_D3D12_METHOD(context->device, SUN_D3D12_INDEX_DEVICE_CREATE_FENCE,
+                     SunD3D12CreateFenceFn);
+  hr = create_fence(context->device, 0, 0, &SUN_D3D12_IID_FENCE,
+                    &context->fence);
+  if (hr != SUN_D3D12_S_OK || context->fence == NULL) {
+    sun_d3d12_set_failure(context, "CreateFence hr=0x%08x", (unsigned) hr);
+    sun_d3d12_release(factory2);
+    return SUN_D3D12_PRES_INIT_FAILED;
+  }
+  context->fence_value = 0;
+
+  if (!sun_d3d12_create_root_signature(context)) {
+    sun_d3d12_release(factory2);
+    return SUN_D3D12_PRES_INIT_FAILED;
+  }
+  if (!sun_d3d12_create_pipeline(context, "PSMain",
+                                 SUN_DXGI_FORMAT_B8G8R8A8_UNORM,
+                                 &context->pipeline)) {
+    sun_d3d12_release(factory2);
+    return SUN_D3D12_PRES_SWAPCHAIN_UNSUPPORTED;
+  }
+
+  SunD3D12DescriptorHeapDesc heap_desc;
+  memset(&heap_desc, 0, sizeof(heap_desc));
+  heap_desc.type = SUN_D3D12_DESCRIPTOR_HEAP_TYPE_RTV;
+  heap_desc.num_descriptors = 2;
+  heap_desc.flags = 0;
+  heap_desc.node_mask = 0;
+  SunD3D12CreateHeapFn create_heap =
+    SUN_D3D12_METHOD(context->device, SUN_D3D12_INDEX_DEVICE_CREATE_DESCRIPTOR_HEAP,
+                     SunD3D12CreateHeapFn);
+  hr = create_heap(context->device, &heap_desc,
+                   &SUN_D3D12_IID_DESCRIPTOR_HEAP,
+                   &context->presentation_rtv_heap);
+  if (hr != SUN_D3D12_S_OK || context->presentation_rtv_heap == NULL) {
+    sun_d3d12_set_failure(context, "CreateDescriptorHeap swapchain RTVs hr=0x%08x",
+                          (unsigned) hr);
+    sun_d3d12_release(factory2);
+    return SUN_D3D12_PRES_INIT_FAILED;
+  }
+  SunD3D12HeapCpuHandleFn heap_handle =
+    SUN_D3D12_METHOD(context->presentation_rtv_heap,
+                     SUN_D3D12_INDEX_HEAP_GET_CPU_HANDLE,
+                     SunD3D12HeapCpuHandleFn);
+  memset(&context->presentation_rtv_base, 0,
+         sizeof(context->presentation_rtv_base));
+  heap_handle(context->presentation_rtv_heap,
+              &context->presentation_rtv_base);
+  if (context->presentation_rtv_base.ptr == 0) {
+    sun_d3d12_set_failure(
+      context, "GetCPUDescriptorHandleForHeapStart returned rtv=0x0 for swapchain heap");
+    sun_d3d12_release(factory2);
+    return SUN_D3D12_PRES_INIT_FAILED;
+  }
+  SunPfnD3D12GetDescriptorHandleIncrementSize get_increment =
+    SUN_D3D12_METHOD(context->device,
+                     SUN_D3D12_INDEX_DEVICE_GET_DESCRIPTOR_INCREMENT,
+                     SunPfnD3D12GetDescriptorHandleIncrementSize);
+  context->presentation_rtv_increment =
+    get_increment(context->device, SUN_D3D12_DESCRIPTOR_HEAP_TYPE_RTV);
+  if (context->presentation_rtv_increment == 0) {
+    sun_d3d12_set_failure(
+      context, "GetDescriptorHandleIncrementSize(RTV) returned 0");
+    sun_d3d12_release(factory2);
+    return SUN_D3D12_PRES_INIT_FAILED;
+  }
+
+  SunDxgiSwapChainDesc1 swap_desc;
+  memset(&swap_desc, 0, sizeof(swap_desc));
+  swap_desc.width = (SunD3D12Uint) width;
+  swap_desc.height = (SunD3D12Uint) height;
+  swap_desc.format = SUN_DXGI_FORMAT_B8G8R8A8_UNORM;
+  swap_desc.stereo = 0;
+  swap_desc.sample_desc.count = 1;
+  swap_desc.sample_desc.quality = 0;
+  swap_desc.buffer_usage = SUN_DXGI_USAGE_RENDER_TARGET_OUTPUT;
+  swap_desc.buffer_count = 2;
+  swap_desc.scaling = SUN_DXGI_SCALING_STRETCH;
+  swap_desc.swap_effect = SUN_DXGI_SWAP_EFFECT_FLIP_DISCARD;
+  swap_desc.alpha_mode = SUN_DXGI_ALPHA_MODE_IGNORE;
+  swap_desc.flags = SUN_DXGI_SWAP_CHAIN_FLAG_NONE;
+  SunPfnDxgiCreateSwapChainForHwnd create_swapchain =
+    SUN_D3D12_METHOD(factory2,
+                     SUN_D3D12_INDEX_FACTORY2_CREATE_SWAPCHAIN_FOR_HWND,
+                     SunPfnDxgiCreateSwapChainForHwnd);
+  void *swapchain = NULL;
+  hr = create_swapchain(factory2, context->queue, hwnd, &swap_desc,
+                        NULL, NULL, &swapchain);
+  sun_d3d12_release(factory2);
+  if (hr != SUN_D3D12_S_OK || swapchain == NULL) {
+    unsigned code = (unsigned) hr;
+    int unsupported =
+      code == SUN_DXGI_ERROR_UNSUPPORTED ||
+      code == SUN_DXGI_ERROR_NOT_CURRENTLY_AVAILABLE ||
+      code == 0x80070057u ||
+      code == 0x887a0001u;
+    sun_d3d12_set_failure(
+      context,
+      "IDXGIFactory2::CreateSwapChainForHwnd(WARP hidden HWND, %dx%d, "
+      "flip-discard BGRA8) hr=0x%08x swapchain=%d",
+      width, height, code, swapchain != NULL);
+    sun_d3d12_release(swapchain);
+    return unsupported
+      ? SUN_D3D12_PRES_SWAPCHAIN_UNSUPPORTED
+      : SUN_D3D12_PRES_INIT_FAILED;
+  }
+  context->swapchain = swapchain;
+  context->swapchain3 = NULL;
+  context->presentation_buffer_index = 0;
+  SunD3D12QueryInterfaceFn query_swapchain =
+    SUN_D3D12_METHOD(swapchain, SUN_D3D12_INDEX_QUERY_INTERFACE,
+                     SunD3D12QueryInterfaceFn);
+  void *swapchain3 = NULL;
+  hr = query_swapchain(swapchain, &SUN_D3D12_IID_SWAPCHAIN3, &swapchain3);
+  if (hr == SUN_D3D12_S_OK && swapchain3 != NULL) {
+    context->swapchain3 = swapchain3;
+  } else {
+    sun_d3d12_release(swapchain3);
+  }
+  if (!sun_d3d12_attach_swapchain_rtvs(context)) {
+    return SUN_D3D12_PRES_INIT_FAILED;
+  }
+  SunD3D12Uint row_pitch =
+    ((SunD3D12Uint) width * 4u + 255u) & ~255u;
+  SunD3D12Uint64 readback_size =
+    (SunD3D12Uint64) row_pitch * (SunD3D12Uint64) height;
+  if (!sun_d3d12_create_readback_buffer(
+        context, (SunD3D12Size) readback_size,
+        &context->presentation_readback)) {
+    return SUN_D3D12_PRES_INIT_FAILED;
+  }
+  return SUN_D3D12_PRES_OK;
+}
+
+static SunD3D12Context *sun_d3d12_create_presentation_context(
+  uint64_t hwnd_handle,
+  int32_t width,
+  int32_t height,
+  int32_t *out_status) {
+  if (out_status != NULL) {
+    *out_status = SUN_D3D12_PRES_INIT_FAILED;
+  }
+  SunD3D12Context *context =
+    (SunD3D12Context *) calloc(1, sizeof(SunD3D12Context));
+  if (context == NULL) {
+    return NULL;
+  }
+  int load_status = sun_d3d12_load_libraries(context);
+  if (load_status != SUN_D3D12_OK) {
+    if (out_status != NULL) {
+      *out_status = SUN_D3D12_PRES_LOADER_MISSING;
+    }
+    return context;
+  }
+  void *factory2 = NULL;
+  int select_status = sun_d3d12_select_warp_device(context, &factory2);
+  if (select_status != SUN_D3D12_PRES_OK) {
+    if (out_status != NULL) {
+      *out_status = select_status;
+    }
+    return context;
+  }
+  int object_status = sun_d3d12_create_presentation_objects(
+    context, factory2, (SunD3D12Handle) (uintptr_t) hwnd_handle,
+    width, height);
+  if (object_status == SUN_D3D12_PRES_OK) {
+    context->presentation_mode = 1;
+    context->presentation_hwnd = (SunD3D12Handle) (uintptr_t) hwnd_handle;
+    context->presentation_width = width;
+    context->presentation_height = height;
+    context->presentation_frames = 0;
+    context->presentation_resizes = 0;
+    context->presentation_acquired = 0;
+    context->presentation_rendered = 0;
+    sun_d3d12_refresh_presentation_info(context);
+  }
+  if (out_status != NULL) {
+    *out_status = object_status;
+  }
+  return context;
+}
+
+static SunD3D12Uint sun_d3d12_current_buffer_index(
+  SunD3D12Context *context) {
+  if (context == NULL) {
+    return 0;
+  }
+  if (context->swapchain3 != NULL) {
+    SunPfnDxgiSwapChainGetCurrentBackBufferIndex get_index =
+      SUN_D3D12_METHOD(context->swapchain3,
+                       SUN_D3D12_INDEX_SWAPCHAIN_GET_CURRENT_BACK_BUFFER,
+                       SunPfnDxgiSwapChainGetCurrentBackBufferIndex);
+    SunD3D12Uint index = get_index(context->swapchain3);
+    if (index < 2u) {
+      context->presentation_buffer_index = index;
+      return index;
+    }
+  }
+  if (context->presentation_buffer_index < 2u) {
+    return context->presentation_buffer_index;
+  }
+  context->presentation_buffer_index = 0;
+  return 0;
+}
+
+static int sun_d3d12_render_presentation_frame(
+  SunD3D12Context *context,
+  int32_t width,
+  int32_t height,
+  float red,
+  float green,
+  float blue,
+  float alpha,
+  const uint8_t *vertices,
+  int32_t vertex_bytes,
+  const uint8_t *items,
+  const uint8_t *shapes,
+  int32_t item_count,
+  int32_t *out_code) {
+  int32_t code = SUN_D3D12_PRES_INIT_FAILED;
+  if (out_code != NULL) {
+    *out_code = code;
+  }
+  SunD3D12Uint target_width = (SunD3D12Uint) width;
+  SunD3D12Uint target_height = (SunD3D12Uint) height;
+  SunD3D12Uint row_pitch =
+    ((target_width * 4u) + 255u) & ~255u;
+  SunD3D12Uint buffer_index = sun_d3d12_current_buffer_index(context);
+  void *surface = NULL;
+  void *vertex_buffer = NULL;
+  SunPfnDxgiSwapChainGetBuffer get_buffer =
+    SUN_D3D12_METHOD(context->swapchain, SUN_D3D12_INDEX_SWAPCHAIN_GET_BUFFER,
+                     SunPfnDxgiSwapChainGetBuffer);
+  SunD3D12Result hr = get_buffer(
+    context->swapchain, buffer_index, &SUN_D3D12_IID_RESOURCE, &surface);
+  if (hr != SUN_D3D12_S_OK || surface == NULL) {
+    sun_d3d12_set_failure(
+      context,
+      "IDXGISwapChain::GetBuffer(%u) hr=0x%08x surface=%d for presentation render",
+      (unsigned) buffer_index, (unsigned) hr, surface != NULL);
+    code = SUN_D3D12_PRES_READBACK_FAILED;
+    goto done;
+  }
+  if (vertex_bytes > 0 &&
+      !sun_d3d12_create_upload_buffer(context, (SunD3D12Size) vertex_bytes,
+                                      vertices, &vertex_buffer)) {
+    goto done;
+  }
+
+  SunD3D12AllocatorResetFn reset_allocator =
+    SUN_D3D12_METHOD(context->allocator, SUN_D3D12_INDEX_ALLOCATOR_RESET,
+                     SunD3D12AllocatorResetFn);
+  SunD3D12CommandListResetFn reset_list =
+    SUN_D3D12_METHOD(context->command_list,
+                     SUN_D3D12_INDEX_COMMAND_LIST_RESET,
+                     SunD3D12CommandListResetFn);
+  hr = reset_allocator(context->allocator);
+  if (hr != SUN_D3D12_S_OK) {
+    sun_d3d12_set_failure(
+      context, "ID3D12CommandAllocator::Reset presentation hr=0x%08x",
+      (unsigned) hr);
+    goto done;
+  }
+  hr = reset_list(context->command_list, context->allocator,
+                  context->pipeline);
+  if (hr != SUN_D3D12_S_OK) {
+    sun_d3d12_set_failure(
+      context,
+      "ID3D12GraphicsCommandList::Reset presentation hr=0x%08x pipeline=%d",
+      (unsigned) hr, context->pipeline != NULL);
+    goto done;
+  }
+
+  SunD3D12BarrierFn barrier =
+    SUN_D3D12_METHOD(context->command_list,
+                     SUN_D3D12_INDEX_RESOURCE_BARRIER,
+                     SunD3D12BarrierFn);
+  SunD3D12ResourceBarrier to_render_target;
+  memset(&to_render_target, 0, sizeof(to_render_target));
+  to_render_target.type = SUN_D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
+  to_render_target.flags = SUN_D3D12_RESOURCE_BARRIER_FLAG_NONE;
+  to_render_target.u.transition.resource = surface;
+  to_render_target.u.transition.subresource =
+    SUN_D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
+  to_render_target.u.transition.state_before =
+    SUN_D3D12_RESOURCE_STATE_PRESENT;
+  to_render_target.u.transition.state_after =
+    SUN_D3D12_RESOURCE_STATE_RENDER_TARGET;
+  barrier(context->command_list, 1, &to_render_target);
+
+  SunD3D12CpuDescriptorHandle rtv = context->presentation_rtv_base;
+  rtv.ptr += (SunD3D12Size) buffer_index *
+    (SunD3D12Size) context->presentation_rtv_increment;
+  SunD3D12SetTargetsFn set_targets =
+    SUN_D3D12_METHOD(context->command_list,
+                     SUN_D3D12_INDEX_SET_RENDER_TARGETS,
+                     SunD3D12SetTargetsFn);
+  set_targets(context->command_list, 1, &rtv, 0, NULL);
+  SunD3D12ClearRtvFn clear_rtv =
+    SUN_D3D12_METHOD(context->command_list, SUN_D3D12_INDEX_CLEAR_RTV,
+                     SunD3D12ClearRtvFn);
+  const float clear_color[4] = { red, green, blue, alpha };
+  clear_rtv(context->command_list, rtv, clear_color, 0, NULL);
+
+  if (item_count > 0 && vertex_bytes > 0) {
+    SunD3D12SetRootSigFn set_root_signature =
+      SUN_D3D12_METHOD(context->command_list,
+                       SUN_D3D12_INDEX_SET_ROOT_SIGNATURE,
+                       SunD3D12SetRootSigFn);
+    SunD3D12TopologyFn set_topology =
+      SUN_D3D12_METHOD(context->command_list,
+                       SUN_D3D12_INDEX_SET_PRIMITIVE_TOPOLOGY,
+                       SunD3D12TopologyFn);
+    SunD3D12ViewportFn set_viewport =
+      SUN_D3D12_METHOD(context->command_list,
+                       SUN_D3D12_INDEX_SET_VIEWPORTS,
+                       SunD3D12ViewportFn);
+    SunD3D12ScissorFn set_scissor =
+      SUN_D3D12_METHOD(context->command_list,
+                       SUN_D3D12_INDEX_SET_SCISSORS,
+                       SunD3D12ScissorFn);
+    SunD3D12SetVertexBuffersFn set_vertex_buffers =
+      SUN_D3D12_METHOD(context->command_list,
+                       SUN_D3D12_INDEX_SET_VERTEX_BUFFERS,
+                       SunD3D12SetVertexBuffersFn);
+    SunD3D12SetConstantsFn set_constants =
+      SUN_D3D12_METHOD(context->command_list,
+                       SUN_D3D12_INDEX_SET_ROOT_CONSTANTS,
+                       SunD3D12SetConstantsFn);
+    SunD3D12DrawFn draw =
+      SUN_D3D12_METHOD(context->command_list,
+                       SUN_D3D12_INDEX_DRAW_INSTANCED,
+                       SunD3D12DrawFn);
+    SunD3D12GpuVaFn get_gpu_va =
+      SUN_D3D12_METHOD(vertex_buffer, SUN_D3D12_INDEX_RESOURCE_GET_GPU_VA,
+                       SunD3D12GpuVaFn);
+
+    set_root_signature(context->command_list, context->root_signature);
+    set_topology(context->command_list,
+                 SUN_D3D12_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+    SunD3D12Viewport viewport;
+    memset(&viewport, 0, sizeof(viewport));
+    viewport.width = (float) target_width;
+    viewport.height = (float) target_height;
+    viewport.min_depth = 0.0f;
+    viewport.max_depth = 1.0f;
+    set_viewport(context->command_list, 1, &viewport);
+    SunD3D12VertexBufferView vertex_view;
+    memset(&vertex_view, 0, sizeof(vertex_view));
+    vertex_view.buffer_location = get_gpu_va(vertex_buffer);
+    vertex_view.size_in_bytes = (SunD3D12Uint) vertex_bytes;
+    vertex_view.stride_in_bytes = SUN_D3D12_VERTEX_BYTES;
+    set_vertex_buffers(context->command_list, 0, 1, &vertex_view);
+
+    for (int32_t index = 0; index < item_count; index++) {
+      const uint8_t *item = items + (size_t) index * SUN_D3D12_ITEM_BYTES;
+      int32_t x = sun_d3d12_read_i32(item, 8);
+      int32_t y = sun_d3d12_read_i32(item, 12);
+      int32_t item_width = sun_d3d12_read_i32(item, 16);
+      int32_t item_height = sun_d3d12_read_i32(item, 20);
+      if (x < 0) {
+        item_width += x;
+        x = 0;
+      }
+      if (y < 0) {
+        item_height += y;
+        y = 0;
+      }
+      if (x + item_width > width) {
+        item_width = width - x;
+      }
+      if (y + item_height > height) {
+        item_height = height - y;
+      }
+      if (item_width <= 0 || item_height <= 0) {
+        continue;
+      }
+      SunD3D12Rect scissor;
+      scissor.left = x;
+      scissor.top = y;
+      scissor.right = x + item_width;
+      scissor.bottom = y + item_height;
+      set_scissor(context->command_list, 1, &scissor);
+      float constants[SUN_D3D12_PUSH_FLOATS];
+      memset(constants, 0, sizeof(constants));
+      constants[0] = 1.0f;
+      constants[1] = 1.0f;
+      constants[2] = 0.0f;
+      constants[3] = 0.0f;
+      const uint8_t *shape = shapes + (size_t) index * SUN_D3D12_SHAPE_BYTES;
+      for (int i = 0; i < 16; i++) {
+        constants[4 + i] =
+          sun_d3d12_read_f32(shape, (size_t) i * 4u);
+      }
+      set_constants(context->command_list, 0, SUN_D3D12_PUSH_FLOATS,
+                    constants, 0);
+      draw(context->command_list,
+           (SunD3D12Uint) sun_d3d12_read_i32(item, 4), 1,
+           (SunD3D12Uint) sun_d3d12_read_i32(item, 0), 0);
+    }
+  }
+
+  SunD3D12ResourceBarrier to_copy_source;
+  memset(&to_copy_source, 0, sizeof(to_copy_source));
+  to_copy_source.type = SUN_D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
+  to_copy_source.flags = SUN_D3D12_RESOURCE_BARRIER_FLAG_NONE;
+  to_copy_source.u.transition.resource = surface;
+  to_copy_source.u.transition.subresource =
+    SUN_D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
+  to_copy_source.u.transition.state_before =
+    SUN_D3D12_RESOURCE_STATE_RENDER_TARGET;
+  to_copy_source.u.transition.state_after =
+    SUN_D3D12_RESOURCE_STATE_COPY_SOURCE;
+  barrier(context->command_list, 1, &to_copy_source);
+
+  SunD3D12CopyFn copy_texture =
+    SUN_D3D12_METHOD(context->command_list,
+                     SUN_D3D12_INDEX_COPY_TEXTURE_REGION,
+                     SunD3D12CopyFn);
+  SunD3D12TextureCopyLocation destination;
+  memset(&destination, 0, sizeof(destination));
+  destination.resource = context->presentation_readback;
+  destination.type = SUN_D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT;
+  destination.u.placed_footprint.offset = 0;
+  destination.u.placed_footprint.footprint.format =
+    SUN_DXGI_FORMAT_B8G8R8A8_UNORM;
+  destination.u.placed_footprint.footprint.width = target_width;
+  destination.u.placed_footprint.footprint.height = target_height;
+  destination.u.placed_footprint.footprint.depth = 1;
+  destination.u.placed_footprint.footprint.row_pitch = row_pitch;
+  SunD3D12TextureCopyLocation source;
+  memset(&source, 0, sizeof(source));
+  source.resource = surface;
+  source.type = SUN_D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
+  source.u.subresource_index = 0;
+  copy_texture(context->command_list, &destination, 0, 0, 0, &source, NULL);
+
+  SunD3D12ResourceBarrier to_present;
+  memset(&to_present, 0, sizeof(to_present));
+  to_present.type = SUN_D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
+  to_present.flags = SUN_D3D12_RESOURCE_BARRIER_FLAG_NONE;
+  to_present.u.transition.resource = surface;
+  to_present.u.transition.subresource =
+    SUN_D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
+  to_present.u.transition.state_before =
+    SUN_D3D12_RESOURCE_STATE_COPY_SOURCE;
+  to_present.u.transition.state_after = SUN_D3D12_RESOURCE_STATE_PRESENT;
+  barrier(context->command_list, 1, &to_present);
+
+  SunD3D12CommandListCloseFn close_list =
+    SUN_D3D12_METHOD(context->command_list,
+                     SUN_D3D12_INDEX_COMMAND_LIST_CLOSE,
+                     SunD3D12CommandListCloseFn);
+  hr = close_list(context->command_list);
+  if (hr != SUN_D3D12_S_OK) {
+    sun_d3d12_set_failure(
+      context,
+      "ID3D12GraphicsCommandList::Close presentation hr=0x%08x extent=%dx%d",
+      (unsigned) hr, width, height);
+    goto done;
+  }
+  SunD3D12ExecuteFn execute =
+    SUN_D3D12_METHOD(context->queue, SUN_D3D12_INDEX_EXECUTE_COMMAND_LISTS,
+                     SunD3D12ExecuteFn);
+  void *lists[1] = { context->command_list };
+  execute(context->queue, 1, lists);
+  context->fence_value = context->fence_value + 1;
+  SunD3D12SignalFn signal =
+    SUN_D3D12_METHOD(context->queue, SUN_D3D12_INDEX_QUEUE_SIGNAL,
+                     SunD3D12SignalFn);
+  hr = signal(context->queue, context->fence, context->fence_value);
+  if (hr != SUN_D3D12_S_OK) {
+    sun_d3d12_set_failure(
+      context,
+      "ID3D12CommandQueue::Signal presentation hr=0x%08x fence_value=%llu",
+      (unsigned) hr, (unsigned long long) context->fence_value);
+    sun_d3d12_append_device_removed_reason(context);
+    goto done;
+  }
+  SunD3D12Uint64 completed = 0;
+  if (!sun_d3d12_wait_for_fence(context, context->fence_value,
+                                &completed)) {
+    sun_d3d12_set_failure(
+      context,
+      "Fence wait timeout after 60000 polls presentation target=%llu "
+      "completed=%llu extent=%dx%d",
+      (unsigned long long) context->fence_value,
+      (unsigned long long) completed, width, height);
+    sun_d3d12_append_device_removed_reason(context);
+    code = SUN_D3D12_PRES_ACQUIRE_TIMEOUT;
+    goto done;
+  }
+  SunD3D12Result removed = sun_d3d12_device_removed_reason(context);
+  if (removed != SUN_D3D12_S_OK) {
+    sun_d3d12_set_failure(
+      context,
+      "GetDeviceRemovedReason after presentation submission hr=0x%08x "
+      "target=%llu completed=%llu extent=%dx%d",
+      (unsigned) removed, (unsigned long long) context->fence_value,
+      (unsigned long long) completed, width, height);
+    goto done;
+  }
+  context->presentation_rendered = 1;
+  code = SUN_D3D12_PRES_OK;
+  if (out_code != NULL) {
+    *out_code = code;
+  }
+  sun_d3d12_release(surface);
+  sun_d3d12_release(vertex_buffer);
+  return 1;
+
+done:
+  sun_d3d12_release(surface);
+  sun_d3d12_release(vertex_buffer);
+  if (out_code != NULL) {
+    *out_code = code;
+  }
+  return 0;
+}
+
+static int32_t sun_d3d12_readback_presentation_frame(
+  SunD3D12Context *context,
+  uint8_t *output,
+  int32_t output_bytes,
+  int32_t *out_code) {
+  int32_t code = SUN_D3D12_PRES_READBACK_FAILED;
+  if (out_code != NULL) {
+    *out_code = code;
+  }
+  int32_t width = context->presentation_width;
+  int32_t height = context->presentation_height;
+  uint64_t required_bytes = (uint64_t) width * (uint64_t) height * 4u;
+  if (width <= 0 || height <= 0 || context->presentation_readback == NULL ||
+      output == NULL || required_bytes > (uint64_t) output_bytes) {
+    sun_d3d12_set_failure(
+      context,
+      "D3D12 presentation readback buffer is unavailable or too small "
+      "extent=%dx%d required=%llu output=%d",
+      width, height, (unsigned long long) required_bytes, output_bytes);
+    return 0;
+  }
+  SunD3D12MapFn map_fn =
+    SUN_D3D12_METHOD(context->presentation_readback,
+                     SUN_D3D12_INDEX_RESOURCE_MAP, SunD3D12MapFn);
+  SunD3D12UnmapFn unmap_fn =
+    SUN_D3D12_METHOD(context->presentation_readback,
+                     SUN_D3D12_INDEX_RESOURCE_UNMAP, SunD3D12UnmapFn);
+  void *mapped = NULL;
+  SunD3D12Result hr = map_fn(context->presentation_readback, 0, NULL,
+                             &mapped);
+  if (hr != SUN_D3D12_S_OK || mapped == NULL) {
+    sun_d3d12_set_failure(
+      context,
+      "ID3D12Resource::Map presentation readback hr=0x%08x mapped=%d "
+      "extent=%dx%d",
+      (unsigned) hr, mapped != NULL, width, height);
+    sun_d3d12_append_device_removed_reason(context);
+    return 0;
+  }
+  SunD3D12Uint row_pitch =
+    (((SunD3D12Uint) width * 4u) + 255u) & ~255u;
+  size_t output_row_bytes = (size_t) width * 4u;
+  for (int32_t y = 0; y < height; y++) {
+    const uint8_t *source_row =
+      (const uint8_t *) mapped + (size_t) y * (size_t) row_pitch;
+    uint8_t *destination_row = output + (size_t) y * output_row_bytes;
+    for (int32_t x = 0; x < width; x++) {
+      size_t offset = (size_t) x * 4u;
+      destination_row[offset] = source_row[offset + 2u];
+      destination_row[offset + 1u] = source_row[offset + 1u];
+      destination_row[offset + 2u] = source_row[offset];
+      destination_row[offset + 3u] = source_row[offset + 3u];
+    }
+  }
+  unmap_fn(context->presentation_readback, 0, NULL);
+  if (out_code != NULL) {
+    *out_code = SUN_D3D12_PRES_OK;
+  }
+  return (int32_t) required_bytes;
+}
+
+SUN_D3D12_EXPORT
+uint64_t moui_d3d12_hidden_window_create(
+  int32_t width, int32_t height, moonbit_bytes_t out_status,
+  moonbit_bytes_t out_diag, int32_t out_diag_bytes) {
+  if (width <= 0 || height <= 0) {
+    sun_d3d12_write_pres_result(
+      out_status, out_diag, out_diag_bytes, SUN_D3D12_PRES_INVALID_TARGET,
+      0, 0, "D3D12 hidden Win32 HWND size must be positive");
+    return 0;
+  }
+  SunD3D12Handle instance = GetModuleHandleW(NULL);
+  if (instance == NULL) {
+    char message[128];
+    snprintf(message, sizeof(message),
+             "GetModuleHandleW(NULL) failed err=%u",
+             (unsigned) GetLastError());
+    sun_d3d12_write_pres_result(
+      out_status, out_diag, out_diag_bytes, SUN_D3D12_PRES_SURFACE_UNAVAILABLE,
+      0, 0, message);
+    return 0;
+  }
+  SunD3D12Handle hwnd = CreateWindowExW(
+    0u, (const uint16_t *) L"STATIC",
+    (const uint16_t *) L"MoUI Sun D3D12 presentation",
+    SUN_WIN32_WS_POPUP, 0, 0, width, height, NULL, NULL, instance, NULL);
+  if (hwnd == NULL) {
+    char message[160];
+    snprintf(message, sizeof(message),
+             "CreateWindowExW(STATIC hidden HWND %dx%d) failed err=%u",
+             width, height, (unsigned) GetLastError());
+    sun_d3d12_write_pres_result(
+      out_status, out_diag, out_diag_bytes, SUN_D3D12_PRES_SURFACE_UNAVAILABLE,
+      0, 0, message);
+    return 0;
+  }
+  int32_t live_width = 0;
+  int32_t live_height = 0;
+  if (!sun_d3d12_wait_client_extent(hwnd, width, height, &live_width,
+                                    &live_height)) {
+    if (!SetWindowPos(
+          hwnd, NULL, 0, 0, width, height,
+          SUN_WIN32_SWP_NOMOVE | SUN_WIN32_SWP_NOZORDER |
+          SUN_WIN32_SWP_NOACTIVATE)) {
+      char message[160];
+      snprintf(message, sizeof(message),
+               "SetWindowPos(hidden HWND %dx%d) failed err=%u live=%dx%d",
+               width, height, (unsigned) GetLastError(), live_width,
+               live_height);
+      DestroyWindow(hwnd);
+      sun_d3d12_write_pres_result(
+        out_status, out_diag, out_diag_bytes,
+        SUN_D3D12_PRES_SURFACE_UNAVAILABLE, 0, 0, message);
+      return 0;
+    }
+    if (!sun_d3d12_wait_client_extent(hwnd, width, height, &live_width,
+                                      &live_height)) {
+      char message[160];
+      snprintf(message, sizeof(message),
+               "hidden HWND client extent did not adopt %dx%d live=%dx%d",
+               width, height, live_width, live_height);
+      DestroyWindow(hwnd);
+      sun_d3d12_write_pres_result(
+        out_status, out_diag, out_diag_bytes,
+        SUN_D3D12_PRES_SURFACE_UNAVAILABLE, 0, 0, message);
+      return 0;
+    }
+  }
+  SunD3D12HiddenWindow *state =
+    (SunD3D12HiddenWindow *) calloc(1, sizeof(SunD3D12HiddenWindow));
+  if (state == NULL) {
+    DestroyWindow(hwnd);
+    sun_d3d12_write_pres_result(
+      out_status, out_diag, out_diag_bytes, SUN_D3D12_PRES_INIT_FAILED, 0, 0,
+      "D3D12 hidden HWND state allocation failed");
+    return 0;
+  }
+  state->hwnd = hwnd;
+  state->width = width;
+  state->height = height;
+  sun_d3d12_write_pres_result(out_status, out_diag, out_diag_bytes,
+                              SUN_D3D12_PRES_OK, width, height, "");
+  return (uint64_t) (uintptr_t) state;
+}
+
+SUN_D3D12_EXPORT
+uint64_t moui_d3d12_hidden_window_hwnd(uint64_t handle) {
+  SunD3D12HiddenWindow *state = (SunD3D12HiddenWindow *) (uintptr_t) handle;
+  if (state == NULL || state->hwnd == NULL) {
+    return 0;
+  }
+  return (uint64_t) (uintptr_t) state->hwnd;
+}
+
+SUN_D3D12_EXPORT
+int32_t moui_d3d12_hidden_window_resize(
+  uint64_t handle, int32_t width, int32_t height, moonbit_bytes_t out_status,
+  moonbit_bytes_t out_diag, int32_t out_diag_bytes) {
+  SunD3D12HiddenWindow *state = (SunD3D12HiddenWindow *) (uintptr_t) handle;
+  if (state == NULL || state->hwnd == NULL || width <= 0 || height <= 0) {
+    sun_d3d12_write_pres_result(
+      out_status, out_diag, out_diag_bytes, SUN_D3D12_PRES_SURFACE_UNAVAILABLE,
+      0, 0, "D3D12 hidden HWND handle or size is invalid");
+    return 0;
+  }
+  if (!SetWindowPos(
+        state->hwnd, NULL, 0, 0, width, height,
+        SUN_WIN32_SWP_NOMOVE | SUN_WIN32_SWP_NOZORDER |
+        SUN_WIN32_SWP_NOACTIVATE)) {
+    char message[128];
+    snprintf(message, sizeof(message),
+             "SetWindowPos(hidden HWND resize %dx%d) failed err=%u",
+             width, height, (unsigned) GetLastError());
+    sun_d3d12_write_pres_result(
+      out_status, out_diag, out_diag_bytes, SUN_D3D12_PRES_SURFACE_UNAVAILABLE,
+      0, 0, message);
+    return 0;
+  }
+  int32_t live_width = 0;
+  int32_t live_height = 0;
+  if (!sun_d3d12_wait_client_extent(state->hwnd, width, height, &live_width,
+                                    &live_height)) {
+    char message[128];
+    snprintf(message, sizeof(message),
+             "hidden HWND did not adopt resize extent %dx%d live=%dx%d",
+             width, height, live_width, live_height);
+    sun_d3d12_write_pres_result(
+      out_status, out_diag, out_diag_bytes, SUN_D3D12_PRES_RESIZE_NEEDED,
+      live_width, live_height, message);
+    return 0;
+  }
+  state->width = width;
+  state->height = height;
+  sun_d3d12_write_pres_result(out_status, out_diag, out_diag_bytes,
+                              SUN_D3D12_PRES_OK, width, height, "");
+  return 1;
+}
+
+SUN_D3D12_EXPORT
+void moui_d3d12_hidden_window_dispose(uint64_t handle) {
+  SunD3D12HiddenWindow *state = (SunD3D12HiddenWindow *) (uintptr_t) handle;
+  if (state == NULL) {
+    return;
+  }
+  if (state->hwnd != NULL) {
+    DestroyWindow(state->hwnd);
+  }
+  free(state);
+}
+
+SUN_D3D12_EXPORT
+uint64_t moui_d3d12_presentation_create(
+  uint64_t window_handle, int32_t width, int32_t height,
+  moonbit_bytes_t out_status, moonbit_bytes_t out_diag,
+  int32_t out_diag_bytes) {
+  if (window_handle == 0UL || width <= 0 || height <= 0) {
+    sun_d3d12_write_pres_result(
+      out_status, out_diag, out_diag_bytes, SUN_D3D12_PRES_SURFACE_UNAVAILABLE,
+      0, 0, "D3D12 presentation requires a valid Win32 HWND and positive size");
+    return 0;
+  }
+  int32_t status = SUN_D3D12_PRES_INIT_FAILED;
+  SunD3D12Context *context = sun_d3d12_create_presentation_context(
+    window_handle, width, height, &status);
+  if (context == NULL) {
+    sun_d3d12_write_pres_result(
+      out_status, out_diag, out_diag_bytes, SUN_D3D12_PRES_INIT_FAILED, 0, 0,
+      "D3D12 presentation context allocation failed");
+    return 0;
+  }
+  if (status != SUN_D3D12_PRES_OK) {
+    const char *message = context->failure[0] != '\0'
+                            ? context->failure
+                            : "D3D12 WARP hidden-HWND presentation initialization failed";
+    sun_d3d12_write_pres_result(
+      out_status, out_diag, out_diag_bytes,
+      status == SUN_D3D12_PRES_OK ? SUN_D3D12_PRES_INIT_FAILED : status,
+      0, 0, message);
+    sun_d3d12_destroy_context(context);
+    return 0;
+  }
+  sun_d3d12_write_pres_result(out_status, out_diag, out_diag_bytes,
+                              SUN_D3D12_PRES_OK, context->presentation_width,
+                              context->presentation_height, "");
+  return (uint64_t) (uintptr_t) context;
+}
+
+SUN_D3D12_EXPORT
+int32_t moui_d3d12_presentation_info(uint64_t handle, moonbit_bytes_t out,
+                                     int32_t out_bytes) {
+  SunD3D12Context *context = (SunD3D12Context *) (uintptr_t) handle;
+  if (context == NULL || !context->presentation_mode || out == NULL ||
+      out_bytes <= 0) {
+    return 0;
+  }
+  sun_d3d12_refresh_presentation_info(context);
+  int32_t length = context->info_length;
+  if (length > out_bytes) {
+    length = out_bytes;
+  }
+  if (length > 0) {
+    memcpy(out, context->info, (size_t) length);
+  }
+  return length;
+}
+
+SUN_D3D12_EXPORT
+int32_t moui_d3d12_presentation_acquire(
+  uint64_t handle, moonbit_bytes_t out_status, moonbit_bytes_t out_diag,
+  int32_t out_diag_bytes) {
+  SunD3D12Context *context = (SunD3D12Context *) (uintptr_t) handle;
+  if (context == NULL || !context->presentation_mode ||
+      context->presentation_hwnd == NULL || context->swapchain == NULL) {
+    sun_d3d12_write_pres_result(
+      out_status, out_diag, out_diag_bytes, SUN_D3D12_PRES_SURFACE_UNAVAILABLE,
+      0, 0, "D3D12 presentation session or swapchain is unavailable");
+    return 0;
+  }
+  if (context->presentation_acquired) {
+    sun_d3d12_write_pres_result(
+      out_status, out_diag, out_diag_bytes, SUN_D3D12_PRES_ACQUIRE_TIMEOUT,
+      context->presentation_width, context->presentation_height,
+      "D3D12 presentation frame is already acquired");
+    return 0;
+  }
+  int32_t live_width = 0;
+  int32_t live_height = 0;
+  if (!sun_d3d12_query_client_extent(context->presentation_hwnd, &live_width,
+                                     &live_height)) {
+    sun_d3d12_write_pres_result(
+      out_status, out_diag, out_diag_bytes, SUN_D3D12_PRES_SURFACE_UNAVAILABLE,
+      context->presentation_width, context->presentation_height,
+      "hidden HWND client extent query failed");
+    return 0;
+  }
+  if (live_width != context->presentation_width ||
+      live_height != context->presentation_height) {
+    sun_d3d12_write_pres_result(
+      out_status, out_diag, out_diag_bytes, SUN_D3D12_PRES_RESIZE_NEEDED,
+      live_width, live_height,
+      "hidden HWND client extent changed; swapchain resize/rebuild is required");
+    return 0;
+  }
+  context->presentation_acquired = 1;
+  context->presentation_rendered = 0;
+  sun_d3d12_write_pres_result(out_status, out_diag, out_diag_bytes,
+                              SUN_D3D12_PRES_OK, context->presentation_width,
+                              context->presentation_height, "");
+  return 1;
+}
+
+SUN_D3D12_EXPORT
+int32_t moui_d3d12_presentation_render(
+  uint64_t handle, int32_t width, int32_t height, double red, double green,
+  double blue, double alpha, moonbit_bytes_t vertices, int32_t vertex_bytes,
+  moonbit_bytes_t items, int32_t item_bytes, moonbit_bytes_t shapes,
+  int32_t shape_bytes, moonbit_bytes_t out_status, moonbit_bytes_t out_diag,
+  int32_t out_diag_bytes) {
+  SunD3D12Context *context = (SunD3D12Context *) (uintptr_t) handle;
+  if (context == NULL || !context->presentation_mode ||
+      context->presentation_hwnd == NULL || context->swapchain == NULL ||
+      !context->presentation_acquired || context->presentation_rendered) {
+    sun_d3d12_write_pres_result(
+      out_status, out_diag, out_diag_bytes, SUN_D3D12_PRES_INVALID_TARGET,
+      0, 0,
+      "D3D12 presentation render requires a freshly acquired hidden-HWND frame");
+    return 0;
+  }
+  if (width <= 0 || height <= 0 ||
+      width != context->presentation_width ||
+      height != context->presentation_height) {
+    sun_d3d12_write_pres_result(
+      out_status, out_diag, out_diag_bytes, SUN_D3D12_PRES_RESIZE_NEEDED,
+      context->presentation_width, context->presentation_height,
+      "D3D12 render extent does not match the swapchain");
+    return 0;
+  }
+  int32_t vertex_count = 0;
+  int32_t item_count = 0;
+  if (!sun_d3d12_validate_presentation_payload(
+        width, height, vertices, vertex_bytes, items, item_bytes, shapes,
+        shape_bytes, &vertex_count, &item_count)) {
+    sun_d3d12_write_pres_result(
+      out_status, out_diag, out_diag_bytes, SUN_D3D12_PRES_SWAPCHAIN_UNSUPPORTED,
+      width, height,
+      "D3D12 presentation wire geometry is invalid or outside the visual subset");
+    return 0;
+  }
+  (void) vertex_count;
+  int32_t code = SUN_D3D12_PRES_INIT_FAILED;
+  int ok = sun_d3d12_render_presentation_frame(
+    context, width, height, (float) red, (float) green, (float) blue,
+    (float) alpha, vertices, vertex_bytes, items, shapes, item_count, &code);
+  if (!ok || code != SUN_D3D12_PRES_OK) {
+    const char *message = context->failure[0] != '\0'
+                            ? context->failure
+                            : "D3D12 swapchain render failed";
+    sun_d3d12_write_pres_result(
+      out_status, out_diag, out_diag_bytes,
+      code == SUN_D3D12_PRES_OK ? SUN_D3D12_PRES_INIT_FAILED : code,
+      context->presentation_width, context->presentation_height, message);
+    return 0;
+  }
+  sun_d3d12_write_pres_result(out_status, out_diag, out_diag_bytes,
+                              SUN_D3D12_PRES_OK, width, height, "");
+  return 1;
+}
+
+SUN_D3D12_EXPORT
+int32_t moui_d3d12_presentation_readback(
+  uint64_t handle, moonbit_bytes_t output, int32_t output_bytes,
+  moonbit_bytes_t out_status, moonbit_bytes_t out_diag,
+  int32_t out_diag_bytes) {
+  SunD3D12Context *context = (SunD3D12Context *) (uintptr_t) handle;
+  if (context == NULL || !context->presentation_mode ||
+      context->swapchain == NULL || !context->presentation_acquired ||
+      !context->presentation_rendered) {
+    sun_d3d12_write_pres_result(
+      out_status, out_diag, out_diag_bytes, SUN_D3D12_PRES_INVALID_TARGET,
+      0, 0,
+      "D3D12 presentation readback requires a rendered acquired frame");
+    return 0;
+  }
+  int32_t code = SUN_D3D12_PRES_READBACK_FAILED;
+  int32_t bytes = sun_d3d12_readback_presentation_frame(
+    context, output, output_bytes, &code);
+  if (bytes <= 0 || code != SUN_D3D12_PRES_OK) {
+    const char *message = context->failure[0] != '\0'
+                            ? context->failure
+                            : "D3D12 swapchain readback failed";
+    sun_d3d12_write_pres_result(
+      out_status, out_diag, out_diag_bytes,
+      code == SUN_D3D12_PRES_OK ? SUN_D3D12_PRES_READBACK_FAILED : code,
+      context->presentation_width, context->presentation_height, message);
+    return 0;
+  }
+  sun_d3d12_write_pres_result(out_status, out_diag, out_diag_bytes,
+                              SUN_D3D12_PRES_OK,
+                              context->presentation_width,
+                              context->presentation_height, "");
+  return bytes;
+}
+
+SUN_D3D12_EXPORT
+int32_t moui_d3d12_presentation_present(
+  uint64_t handle, moonbit_bytes_t out_status, moonbit_bytes_t out_diag,
+  int32_t out_diag_bytes) {
+  SunD3D12Context *context = (SunD3D12Context *) (uintptr_t) handle;
+  if (context == NULL || !context->presentation_mode ||
+      context->swapchain == NULL || !context->presentation_acquired ||
+      !context->presentation_rendered) {
+    sun_d3d12_write_pres_result(
+      out_status, out_diag, out_diag_bytes, SUN_D3D12_PRES_INVALID_TARGET,
+      0, 0,
+      "D3D12 presentation present requires a rendered acquired frame");
+    return 0;
+  }
+  SunPfnDxgiSwapChainPresent present =
+    SUN_D3D12_METHOD(context->swapchain, SUN_D3D12_INDEX_SWAPCHAIN_PRESENT,
+                     SunPfnDxgiSwapChainPresent);
+  SunD3D12Result hr = present(context->swapchain, 0, 0);
+  if (hr != SUN_D3D12_S_OK) {
+    char message[160];
+    snprintf(message, sizeof(message),
+             "IDXGISwapChain::Present(0, 0) failed hr=0x%08x extent=%dx%d",
+             (unsigned) hr, context->presentation_width,
+             context->presentation_height);
+    sun_d3d12_set_failure(context, "%s", message);
+    sun_d3d12_append_device_removed_reason(context);
+    sun_d3d12_write_pres_result(
+      out_status, out_diag, out_diag_bytes, SUN_D3D12_PRES_PRESENT_FAILED,
+      context->presentation_width, context->presentation_height,
+      context->failure[0] != '\0' ? context->failure : message);
+    return 0;
+  }
+  context->presentation_frames = context->presentation_frames + 1;
+  context->presentation_acquired = 0;
+  context->presentation_rendered = 0;
+  if (context->swapchain3 != NULL) {
+    (void) sun_d3d12_current_buffer_index(context);
+  } else {
+    context->presentation_buffer_index =
+      (context->presentation_buffer_index + 1u) & 1u;
+  }
+  sun_d3d12_refresh_presentation_info(context);
+  sun_d3d12_write_pres_result(out_status, out_diag, out_diag_bytes,
+                              SUN_D3D12_PRES_OK,
+                              context->presentation_width,
+                              context->presentation_height, "");
+  return 1;
+}
+
+SUN_D3D12_EXPORT
+int32_t moui_d3d12_presentation_resize(
+  uint64_t handle, int32_t width, int32_t height,
+  moonbit_bytes_t out_status, moonbit_bytes_t out_diag,
+  int32_t out_diag_bytes) {
+  SunD3D12Context *context = (SunD3D12Context *) (uintptr_t) handle;
+  if (context == NULL || !context->presentation_mode ||
+      context->presentation_hwnd == NULL || context->swapchain == NULL ||
+      width <= 0 || height <= 0) {
+    sun_d3d12_write_pres_result(
+      out_status, out_diag, out_diag_bytes, SUN_D3D12_PRES_INVALID_TARGET,
+      0, 0, "D3D12 presentation resize session is invalid");
+    return 0;
+  }
+  if (context->presentation_acquired) {
+    sun_d3d12_write_pres_result(
+      out_status, out_diag, out_diag_bytes, SUN_D3D12_PRES_RESIZE_NEEDED,
+      context->presentation_width, context->presentation_height,
+      "D3D12 resize cannot rebuild the swapchain while a frame is acquired");
+    return 0;
+  }
+  if (!SetWindowPos(
+        context->presentation_hwnd, NULL, 0, 0, width, height,
+        SUN_WIN32_SWP_NOMOVE | SUN_WIN32_SWP_NOZORDER |
+        SUN_WIN32_SWP_NOACTIVATE)) {
+    char message[160];
+    snprintf(message, sizeof(message),
+             "SetWindowPos(hidden HWND presentation resize %dx%d) failed err=%u",
+             width, height, (unsigned) GetLastError());
+    sun_d3d12_write_pres_result(
+      out_status, out_diag, out_diag_bytes, SUN_D3D12_PRES_SURFACE_UNAVAILABLE,
+      context->presentation_width, context->presentation_height, message);
+    return 0;
+  }
+  int32_t live_width = 0;
+  int32_t live_height = 0;
+  if (!sun_d3d12_wait_client_extent(context->presentation_hwnd, width, height,
+                                    &live_width, &live_height)) {
+    char message[160];
+    snprintf(message, sizeof(message),
+             "hidden HWND did not adopt resize extent %dx%d live=%dx%d",
+             width, height, live_width, live_height);
+    sun_d3d12_write_pres_result(
+      out_status, out_diag, out_diag_bytes, SUN_D3D12_PRES_RESIZE_NEEDED,
+      live_width, live_height, message);
+    return 0;
+  }
+  sun_d3d12_release(context->presentation_readback);
+  context->presentation_readback = NULL;
+  SunPfnDxgiSwapChainResizeBuffers resize_buffers =
+    SUN_D3D12_METHOD(context->swapchain,
+                     SUN_D3D12_INDEX_SWAPCHAIN_RESIZE_BUFFERS,
+                     SunPfnDxgiSwapChainResizeBuffers);
+  SunD3D12Result hr = resize_buffers(
+    context->swapchain, 2u, (SunD3D12Uint) width, (SunD3D12Uint) height,
+    SUN_DXGI_FORMAT_B8G8R8A8_UNORM, SUN_DXGI_SWAP_CHAIN_FLAG_NONE);
+  if (hr != SUN_D3D12_S_OK) {
+    char message[160];
+    snprintf(message, sizeof(message),
+             "IDXGISwapChain::ResizeBuffers(%dx%d flip-discard BGRA8) "
+             "failed hr=0x%08x",
+             width, height, (unsigned) hr);
+    sun_d3d12_set_failure(context, "%s", message);
+    sun_d3d12_write_pres_result(
+      out_status, out_diag, out_diag_bytes, SUN_D3D12_PRES_RESIZE_NEEDED,
+      context->presentation_width, context->presentation_height, message);
+    return 0;
+  }
+  if (!sun_d3d12_attach_swapchain_rtvs(context)) {
+    const char *message = context->failure[0] != '\0'
+                            ? context->failure
+                            : "swapchain RTV rebuild failed after resize";
+    sun_d3d12_write_pres_result(
+      out_status, out_diag, out_diag_bytes, SUN_D3D12_PRES_RESIZE_NEEDED,
+      width, height, message);
+    return 0;
+  }
+  SunD3D12Uint row_pitch =
+    (((SunD3D12Uint) width * 4u) + 255u) & ~255u;
+  SunD3D12Uint64 readback_size =
+    (SunD3D12Uint64) row_pitch * (SunD3D12Uint64) height;
+  if (!sun_d3d12_create_readback_buffer(
+        context, (SunD3D12Size) readback_size,
+        &context->presentation_readback)) {
+    const char *message = context->failure[0] != '\0'
+                            ? context->failure
+                            : "swapchain readback buffer rebuild failed after resize";
+    sun_d3d12_write_pres_result(
+      out_status, out_diag, out_diag_bytes, SUN_D3D12_PRES_READBACK_FAILED,
+      context->presentation_width, context->presentation_height, message);
+    return 0;
+  }
+  context->presentation_width = width;
+  context->presentation_height = height;
+  context->presentation_resizes = context->presentation_resizes + 1;
+  context->presentation_acquired = 0;
+  context->presentation_rendered = 0;
+  if (context->swapchain3 != NULL) {
+    (void) sun_d3d12_current_buffer_index(context);
+  } else {
+    context->presentation_buffer_index = 0;
+  }
+  sun_d3d12_refresh_presentation_info(context);
+  sun_d3d12_write_pres_result(out_status, out_diag, out_diag_bytes,
+                              SUN_D3D12_PRES_OK, width, height, "");
+  return 1;
+}
+
+SUN_D3D12_EXPORT
+void moui_d3d12_presentation_dispose(uint64_t handle) {
+  sun_d3d12_destroy_context((SunD3D12Context *) (uintptr_t) handle);
 }
 
 SUN_D3D12_EXPORT

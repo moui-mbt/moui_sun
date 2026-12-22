@@ -5,11 +5,13 @@ import {
   "wzzc-dev/moui/render/common" @render_common,
   "wzzc-dev/moui/render/native_text",
   "wzzc-dev/moui_sun_renderer/backend",
+  "wzzc-dev/moui_sun_renderer/gpu_presentation",
   "wzzc-dev/moui_sun_renderer/metal",
 }
 
 import {
   "wzzc-dev/moui_sun_renderer/gpu_proof_contract" @proof,
+  "moonbitlang/core/env",
 } for "wbtest"
 
 supported_targets = "native"

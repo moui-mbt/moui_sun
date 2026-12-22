@@ -1,11 +1,14 @@
-// Internal Sun GLES backend: system EGL/GLES, offscreen RGBA8 readback, and the
-// shared 76-byte visual wire geometry consumed by the Metal/Vulkan/D3D12 paths.
-//
+// Internal Sun GLES backend: system EGL/GLES, offscreen RGBA8 readback, a
+// native X11 window EGL surface presentation route, and the shared 76-byte
+// visual wire geometry consumed by the Metal/Vulkan/D3D12 paths.
+// The Linux X11 surface is virtual-display evidence only, never physical L3.
 // Linux resolves libEGL.so.1 and libGLESv2.so.2 at runtime through dlopen so a
 // host without a driver returns a typed probe status instead of failing to
 // link. Android builds use the NDK's system EGL/GLES headers and link against
 // the platform libEGL/libGLESv2 libraries. No headers, wrappers, ANGLE bundle,
 // or third-party graphics libraries are vendored here.
+
+#define _POSIX_C_SOURCE 200809L
 
 #include "moonbit.h"
 
@@ -13,12 +16,22 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 #if defined(__ANDROID__)
 #include <EGL/egl.h>
 #include <GLES2/gl2.h>
 #else
 #include <dlfcn.h>
+#if defined(__linux__) && __has_include(<X11/Xlib.h>)
+#include <X11/Xlib.h>
+#define SUN_GLES_HAVE_X11 1
+#else
+#define SUN_GLES_HAVE_X11 0
+#endif
+#endif
+#ifndef SUN_GLES_HAVE_X11
+#define SUN_GLES_HAVE_X11 0
 #endif
 
 #ifndef SUN_GLES_EXPORT
@@ -37,6 +50,17 @@
 #define SUN_GLES_UNSUPPORTED 5
 #define SUN_GLES_INIT_FAILED 6
 
+#define SUN_GLES_PRES_OK 1
+#define SUN_GLES_PRES_LOADER_MISSING 20
+#define SUN_GLES_PRES_SURFACE_UNAVAILABLE 21
+#define SUN_GLES_PRES_SWAPCHAIN_UNSUPPORTED 22
+#define SUN_GLES_PRES_PRESENT_FAILED 23
+#define SUN_GLES_PRES_ACQUIRE_TIMEOUT 24
+#define SUN_GLES_PRES_RESIZE_NEEDED 25
+#define SUN_GLES_PRES_INIT_FAILED 26
+#define SUN_GLES_PRES_READBACK_FAILED 27
+#define SUN_GLES_PRES_INVALID_TARGET 28
+
 #define SUN_EGL_ALPHA_SIZE 0x3021
 #define SUN_EGL_BLUE_SIZE 0x3022
 #define SUN_EGL_GREEN_SIZE 0x3023
@@ -48,6 +72,7 @@
 #define SUN_EGL_CONTEXT_CLIENT_VERSION 0x3098
 #define SUN_EGL_NONE 0x3038
 #define SUN_EGL_PBUFFER_BIT 0x0001
+#define SUN_EGL_WINDOW_BIT 0x0004
 #define SUN_EGL_OPENGL_ES2_BIT 0x0004
 #define SUN_EGL_OPENGL_ES_API 0x30A0
 #define SUN_EGL_PLATFORM_SURFACELESS_MESA 0x31DF
@@ -124,6 +149,7 @@ typedef intptr_t SunGlIntptr;
 typedef void *SunEglProc;
 #endif
 
+typedef uintptr_t SunEglNativeWindow;
 typedef SunEglDisplay (*SunPfnEglGetDisplay)(void *);
 typedef SunEglBoolean (*SunPfnEglInitialize)(SunEglDisplay, SunEglInt *,
                                              SunEglInt *);
@@ -143,10 +169,18 @@ typedef SunEglBoolean (*SunPfnEglDestroyContext)(SunEglDisplay,
                                                  SunEglContext);
 typedef SunEglSurface (*SunPfnEglCreatePbufferSurface)(
   SunEglDisplay, SunEglConfig, const SunEglInt *);
+typedef SunEglSurface (*SunPfnEglCreateWindowSurface)(
+  SunEglDisplay, SunEglConfig, SunEglNativeWindow, const SunEglInt *);
 typedef SunEglBoolean (*SunPfnEglDestroySurface)(SunEglDisplay,
                                                  SunEglSurface);
 typedef SunEglBoolean (*SunPfnEglMakeCurrent)(SunEglDisplay, SunEglSurface,
                                               SunEglSurface, SunEglContext);
+typedef SunEglBoolean (*SunPfnEglSwapBuffers)(SunEglDisplay,
+                                              SunEglSurface);
+typedef SunEglBoolean (*SunPfnEglQuerySurface)(SunEglDisplay,
+                                               SunEglSurface, SunEglInt,
+                                               SunEglInt *);
+typedef SunEglBoolean (*SunPfnEglSwapInterval)(SunEglDisplay, SunEglInt);
 typedef SunEglInt (*SunPfnEglGetError)(void);
 typedef const char *(*SunPfnEglQueryString)(SunEglDisplay, SunEglInt);
 typedef SunEglBoolean (*SunPfnEglTerminate)(SunEglDisplay);
@@ -219,8 +253,12 @@ typedef struct {
   SunPfnEglCreateContext create_context;
   SunPfnEglDestroyContext destroy_context;
   SunPfnEglCreatePbufferSurface create_pbuffer;
+  SunPfnEglCreateWindowSurface create_window_surface;
   SunPfnEglDestroySurface destroy_surface;
   SunPfnEglMakeCurrent make_current;
+  SunPfnEglSwapBuffers swap_buffers;
+  SunPfnEglQuerySurface query_surface;
+  SunPfnEglSwapInterval swap_interval;
   SunPfnEglGetError get_error;
   SunPfnEglQueryString query_string;
   SunPfnEglTerminate terminate;
@@ -270,6 +308,15 @@ typedef struct {
   SunPfnGlDeleteTextures delete_textures;
 } SunGlesApi;
 
+#if SUN_GLES_HAVE_X11
+typedef struct {
+  Display *display;
+  Window window;
+  int32_t width;
+  int32_t height;
+} SunGlesX11Window;
+#endif
+
 typedef struct {
   void *egl_library;
   void *gles_library;
@@ -291,6 +338,21 @@ typedef struct {
   SunGlInt composite_uniform_layer;
   char info[SUN_GLES_INFO_BYTES];
   uint32_t info_len;
+  int presentation_mode;
+  uint64_t display_handle;
+  uint64_t window_handle;
+  int32_t egl_major;
+  int32_t egl_minor;
+  int32_t surface_width;
+  int32_t surface_height;
+  int32_t frames_presented;
+  int32_t resize_count;
+  int acquired;
+  int rendered;
+  double clear_red;
+  double clear_green;
+  double clear_blue;
+  double clear_alpha;
 } SunGlesContext;
 
 static const char *const sun_gles_vertex_source =
@@ -496,8 +558,12 @@ static int sun_gles_load_api(SunGlesContext *context) {
   api->create_context = eglCreateContext;
   api->destroy_context = eglDestroyContext;
   api->create_pbuffer = eglCreatePbufferSurface;
+  api->create_window_surface = NULL;
   api->destroy_surface = eglDestroySurface;
   api->make_current = eglMakeCurrent;
+  api->swap_buffers = NULL;
+  api->query_surface = NULL;
+  api->swap_interval = NULL;
   api->get_error = eglGetError;
   api->query_string = eglQueryString;
   api->terminate = eglTerminate;
@@ -599,8 +665,12 @@ static int sun_gles_load_api(SunGlesContext *context) {
   SUN_GLES_LOAD(create_context, "eglCreateContext");
   SUN_GLES_LOAD(destroy_context, "eglDestroyContext");
   SUN_GLES_LOAD(create_pbuffer, "eglCreatePbufferSurface");
+  SUN_GLES_LOAD(create_window_surface, "eglCreateWindowSurface");
   SUN_GLES_LOAD(destroy_surface, "eglDestroySurface");
   SUN_GLES_LOAD(make_current, "eglMakeCurrent");
+  SUN_GLES_LOAD(swap_buffers, "eglSwapBuffers");
+  SUN_GLES_LOAD(query_surface, "eglQuerySurface");
+  SUN_GLES_LOAD(swap_interval, "eglSwapInterval");
   SUN_GLES_LOAD(get_error, "eglGetError");
   SUN_GLES_LOAD(query_string, "eglQueryString");
   SUN_GLES_LOAD(terminate, "eglTerminate");
@@ -753,6 +823,147 @@ static int sun_gles_select_config(SunGlesContext *context) {
   }
   context->config = config;
   return SUN_GLES_OK;
+}
+
+static int sun_gles_select_window_config(SunGlesContext *context) {
+  const SunEglInt attributes[] = {
+    SUN_EGL_RED_SIZE,
+    8,
+    SUN_EGL_GREEN_SIZE,
+    8,
+    SUN_EGL_BLUE_SIZE,
+    8,
+    SUN_EGL_ALPHA_SIZE,
+    8,
+    SUN_EGL_RENDERABLE_TYPE,
+    SUN_EGL_OPENGL_ES2_BIT,
+    SUN_EGL_SURFACE_TYPE,
+    SUN_EGL_WINDOW_BIT,
+    SUN_EGL_NONE,
+  };
+  SunEglConfig config = NULL;
+  SunEglInt count = 0;
+  if (!context->api.choose_config(context->display, attributes, &config, 1,
+                                  &count) ||
+      count <= 0) {
+    SunEglInt total = 0;
+    context->api.get_configs(context->display, NULL, 0, &total);
+    if (total <= 0) {
+      sun_gles_copy_info(context, "no EGL device/config is available");
+      return SUN_GLES_PRES_SURFACE_UNAVAILABLE;
+    }
+    sun_gles_copy_info(
+      context,
+      "no RGBA8 window GLES2 EGL config is available");
+    return SUN_GLES_PRES_SWAPCHAIN_UNSUPPORTED;
+  }
+  SunEglInt red = 0;
+  SunEglInt green = 0;
+  SunEglInt blue = 0;
+  SunEglInt alpha = 0;
+  if (!context->api.get_config_attrib(context->display, config,
+                                      SUN_EGL_RED_SIZE, &red) ||
+      !context->api.get_config_attrib(context->display, config,
+                                      SUN_EGL_GREEN_SIZE, &green) ||
+      !context->api.get_config_attrib(context->display, config,
+                                      SUN_EGL_BLUE_SIZE, &blue) ||
+      !context->api.get_config_attrib(context->display, config,
+                                      SUN_EGL_ALPHA_SIZE, &alpha) ||
+      red != 8 || green != 8 || blue != 8 || alpha != 8) {
+    sun_gles_copy_info(
+      context, "selected EGL config is not an RGBA8 window target");
+    return SUN_GLES_PRES_SWAPCHAIN_UNSUPPORTED;
+  }
+  context->config = config;
+  return SUN_GLES_PRES_OK;
+}
+
+static SunEglDisplay sun_gles_open_window_display(
+  SunGlesContext *context,
+  uint64_t display_handle,
+  SunEglInt *major,
+  SunEglInt *minor) {
+  void *native_display = (void *) (uintptr_t) display_handle;
+  SunEglDisplay display = context->api.get_display(native_display);
+  if (display != NULL && context->api.initialize(display, major, minor)) {
+    return display;
+  }
+  if (display != NULL) {
+    context->api.terminate(display);
+  }
+  // When EGL_PLATFORM selects a default X11 platform, a null native display
+  // still opens the platform's default connection for the supplied XID.
+  display = context->api.get_display(NULL);
+  if (display != NULL && context->api.initialize(display, major, minor)) {
+    return display;
+  }
+  if (display != NULL) {
+    context->api.terminate(display);
+  }
+  return NULL;
+}
+
+static SunEglSurface sun_gles_create_window_surface(SunGlesContext *context) {
+  const SunEglInt attributes[] = { SUN_EGL_NONE };
+  SunEglNativeWindow native_window =
+    (SunEglNativeWindow) (uintptr_t) context->window_handle;
+  return context->api.create_window_surface(context->display, context->config,
+                                            native_window, attributes);
+}
+
+static int sun_gles_query_surface_size(
+  SunGlesContext *context,
+  SunEglSurface surface,
+  int32_t *width,
+  int32_t *height) {
+  SunEglInt w = -1;
+  SunEglInt h = -1;
+  if (surface == NULL ||
+      !context->api.query_surface(context->display, surface, SUN_EGL_WIDTH,
+                                  &w) ||
+      !context->api.query_surface(context->display, surface, SUN_EGL_HEIGHT,
+                                  &h) ||
+      w <= 0 || h <= 0) {
+    return 0;
+  }
+  *width = w;
+  *height = h;
+  return 1;
+}
+
+static void sun_gles_write_pres_result(moonbit_bytes_t out_status,
+                                       moonbit_bytes_t out_diag,
+                                       int32_t out_diag_bytes, int32_t code,
+                                       int32_t width, int32_t height,
+                                       const char *message) {
+  if (out_status != NULL) {
+    int32_t header[3] = { code, width, height };
+    memcpy(out_status, header, sizeof(header));
+  }
+  if (out_diag != NULL && out_diag_bytes > 0) {
+    const char *text = message == NULL ? "" : message;
+    size_t length = strlen(text);
+    if (length >= (size_t) out_diag_bytes) {
+      length = (size_t) out_diag_bytes - 1;
+    }
+    memcpy(out_diag, text, length);
+    out_diag[length] = 0;
+  }
+}
+
+static void sun_gles_fail_egl(SunGlesContext *context,
+                              moonbit_bytes_t out_status,
+                              moonbit_bytes_t out_diag,
+                              int32_t out_diag_bytes, int32_t code,
+                              const char *operation) {
+  SunEglInt error = context->api.get_error != NULL
+                      ? context->api.get_error()
+                      : 0;
+  char message[256];
+  snprintf(message, sizeof(message), "%s failed (EGL error 0x%x)", operation,
+           (unsigned) error);
+  sun_gles_write_pres_result(out_status, out_diag, out_diag_bytes, code, 0, 0,
+                             message);
 }
 
 static SunEglSurface sun_gles_create_pbuffer(
@@ -927,7 +1138,134 @@ static int sun_gles_build_texture_programs(SunGlesContext *context) {
   return 1;
 }
 
-static int sun_gles_create_context(SunGlesContext **out, int *status) {
+static void sun_gles_sanitize_text(char *out, size_t capacity,
+                                   const char *text) {
+  if (out == NULL || capacity == 0) {
+    return;
+  }
+  if (text == NULL) {
+    text = "";
+  }
+  size_t index = 0;
+  while (text[index] != '\0' && index + 1 < capacity) {
+    char ch = text[index];
+    out[index] = (ch == '\n' || ch == '\r' || ch == '\t') ? ' ' : ch;
+    index++;
+  }
+  out[index] = '\0';
+}
+
+static int sun_gles_contains_lower(const char *haystack, const char *needle) {
+  if (haystack == NULL || needle == NULL) {
+    return 0;
+  }
+  size_t hay_len = strlen(haystack);
+  size_t needle_len = strlen(needle);
+  if (needle_len == 0 || needle_len > hay_len) {
+    return 0;
+  }
+  for (size_t offset = 0; offset + needle_len <= hay_len; offset++) {
+    size_t index = 0;
+    while (index < needle_len) {
+      char hay_ch = haystack[offset + index];
+      if (hay_ch >= 'A' && hay_ch <= 'Z') {
+        hay_ch = (char) (hay_ch - 'A' + 'a');
+      }
+      if (hay_ch != needle[index]) {
+        break;
+      }
+      index++;
+    }
+    if (index == needle_len) {
+      return 1;
+    }
+  }
+  return 0;
+}
+
+static void sun_gles_first_token_lower(char *out, size_t capacity,
+                                       const char *text) {
+  if (out == NULL || capacity == 0) {
+    return;
+  }
+  if (text == NULL) {
+    text = "";
+  }
+  size_t index = 0;
+  while (text[index] != '\0' && text[index] != ' ' &&
+         text[index] != '\t' && text[index] != '\n' &&
+         index + 1 < capacity) {
+    char ch = text[index];
+    if (ch >= 'A' && ch <= 'Z') {
+      ch = (char) (ch - 'A' + 'a');
+    }
+    out[index] = ch;
+    index++;
+  }
+  out[index] = '\0';
+}
+
+static void sun_gles_refresh_presentation_info(SunGlesContext *context) {
+  const SunGlUByte *vendor_raw = context->api.get_string(SUN_GL_VENDOR);
+  const SunGlUByte *renderer_raw = context->api.get_string(SUN_GL_RENDERER);
+  const SunGlUByte *version_raw = context->api.get_string(SUN_GL_VERSION);
+  if (vendor_raw == NULL || renderer_raw == NULL || version_raw == NULL) {
+    sun_gles_copy_info(context, "presentation metadata is unavailable");
+    return;
+  }
+  char vendor[160];
+  char adapter[200];
+  char driver_version[220];
+  sun_gles_sanitize_text(vendor, sizeof(vendor), (const char *) vendor_raw);
+  sun_gles_sanitize_text(adapter, sizeof(adapter),
+                         (const char *) renderer_raw);
+  sun_gles_sanitize_text(driver_version, sizeof(driver_version),
+                         (const char *) version_raw);
+  if (renderer_raw[0] == '\0' || version_raw[0] == '\0') {
+    sun_gles_copy_info(context, "presentation metadata is unavailable");
+    return;
+  }
+  char driver_name[128];
+  char adapter_kind[64];
+  char api_version[96];
+  int software = sun_gles_contains_lower(adapter, "llvmpipe") ||
+                 sun_gles_contains_lower(adapter, "lavapipe") ||
+                 sun_gles_contains_lower(adapter, "softpipe") ||
+                 sun_gles_contains_lower(adapter, "swiftshader") ||
+                 sun_gles_contains_lower(adapter, "software") ||
+                 sun_gles_contains_lower(adapter, "llvm ") ||
+                 sun_gles_contains_lower(adapter, "cpu");
+  if (sun_gles_contains_lower(adapter, "llvmpipe")) {
+    sun_gles_sanitize_text(driver_name, sizeof(driver_name), "llvmpipe");
+  } else if (sun_gles_contains_lower(adapter, "lavapipe")) {
+    sun_gles_sanitize_text(driver_name, sizeof(driver_name), "lavapipe");
+  } else {
+    sun_gles_first_token_lower(driver_name, sizeof(driver_name), adapter);
+    if (driver_name[0] == '\0') {
+      sun_gles_first_token_lower(driver_name, sizeof(driver_name), vendor);
+    }
+  }
+  sun_gles_sanitize_text(adapter_kind, sizeof(adapter_kind),
+                         software ? "cpu-software-rasterizer" : "gpu");
+  snprintf(api_version, sizeof(api_version), "GLES 2.0 / EGL %d.%d",
+           (int) context->egl_major, (int) context->egl_minor);
+  char report[SUN_GLES_INFO_BYTES];
+  snprintf(report, sizeof(report),
+           "%s\n%s\n%s\n%s\negl-window-rgba8\nx11-egl-window\n%s\n%d\n%d\n%d\n%d\n",
+           adapter, driver_version, api_version, adapter_kind, driver_name,
+           (int) context->surface_width, (int) context->surface_height,
+           (int) context->frames_presented, (int) context->resize_count);
+  sun_gles_copy_info(context, report);
+}
+
+static int sun_gles_create_context_common(
+  SunGlesContext **out,
+  int *status,
+  int presentation_mode,
+  uint64_t display_handle,
+  uint64_t window_handle,
+  int32_t width,
+  int32_t height) {
   if (out == NULL || status == NULL) {
     return 0;
   }
@@ -935,43 +1273,86 @@ static int sun_gles_create_context(SunGlesContext **out, int *status) {
   SunGlesContext *context =
     (SunGlesContext *) calloc(1, sizeof(SunGlesContext));
   if (context == NULL) {
-    *status = SUN_GLES_INIT_FAILED;
+    *status = presentation_mode ? SUN_GLES_PRES_INIT_FAILED
+                                : SUN_GLES_INIT_FAILED;
     return 0;
   }
+  context->presentation_mode = presentation_mode;
+  context->display_handle = display_handle;
+  context->window_handle = window_handle;
+  context->surface_width = width;
+  context->surface_height = height;
   if (!sun_gles_load_api(context)) {
-    *status = SUN_GLES_LOADER_MISSING;
+    *status = presentation_mode ? SUN_GLES_PRES_LOADER_MISSING
+                                : SUN_GLES_LOADER_MISSING;
     *out = context;
     return 0;
   }
   SunEglInt major = 0;
   SunEglInt minor = 0;
-  context->display = sun_gles_open_display(context, &major, &minor);
+  context->display =
+    presentation_mode
+      ? sun_gles_open_window_display(context, display_handle, &major, &minor)
+      : sun_gles_open_display(context, &major, &minor);
+  context->egl_major = major;
+  context->egl_minor = minor;
   if (context->display == NULL) {
     sun_gles_copy_info(
       context,
-      "no EGL display is available (neither default nor Mesa surfaceless)");
-    *status = SUN_GLES_NO_DISPLAY;
+      presentation_mode
+        ? "no EGL X11 display is available for the native window"
+        : "no EGL display is available (neither default nor Mesa surfaceless)");
+    *status = presentation_mode ? SUN_GLES_PRES_SURFACE_UNAVAILABLE
+                                : SUN_GLES_NO_DISPLAY;
     *out = context;
     return 0;
   }
   if (!context->api.bind_api(SUN_EGL_OPENGL_ES_API)) {
     sun_gles_copy_info(context, "EGL OpenGL ES API binding failed");
-    *status = SUN_GLES_UNSUPPORTED;
+    *status = presentation_mode ? SUN_GLES_PRES_INIT_FAILED
+                                : SUN_GLES_UNSUPPORTED;
     *out = context;
     return 0;
   }
-  int config_status = sun_gles_select_config(context);
-  if (config_status != SUN_GLES_OK) {
+  int config_status = presentation_mode
+                        ? sun_gles_select_window_config(context)
+                        : sun_gles_select_config(context);
+  if (config_status != (presentation_mode ? SUN_GLES_PRES_OK
+                                          : SUN_GLES_OK)) {
     *status = config_status;
     *out = context;
     return 0;
   }
-  context->initial_surface = sun_gles_create_pbuffer(context, 1, 1);
+  context->initial_surface =
+    presentation_mode
+      ? sun_gles_create_window_surface(context)
+      : sun_gles_create_pbuffer(context, 1, 1);
   if (context->initial_surface == NULL) {
-    sun_gles_copy_info(context, "EGL pbuffer creation failed");
-    *status = SUN_GLES_INIT_FAILED;
+    if (presentation_mode) {
+      sun_gles_fail_egl(context, NULL, NULL, 0,
+                        SUN_GLES_PRES_SURFACE_UNAVAILABLE,
+                        "eglCreateWindowSurface");
+    } else {
+      sun_gles_copy_info(context, "EGL pbuffer creation failed");
+    }
+    *status = presentation_mode ? SUN_GLES_PRES_SURFACE_UNAVAILABLE
+                                : SUN_GLES_INIT_FAILED;
     *out = context;
     return 0;
+  }
+  if (presentation_mode) {
+    int32_t queried_width = 0;
+    int32_t queried_height = 0;
+    if (!sun_gles_query_surface_size(context, context->initial_surface,
+                                     &queried_width, &queried_height)) {
+      sun_gles_copy_info(context,
+                         "EGL window surface extent query failed");
+      *status = SUN_GLES_PRES_SWAPCHAIN_UNSUPPORTED;
+      *out = context;
+      return 0;
+    }
+    context->surface_width = queried_width;
+    context->surface_height = queried_height;
   }
   const SunEglInt context_attributes[] = {
     SUN_EGL_CONTEXT_CLIENT_VERSION,
@@ -982,16 +1363,21 @@ static int sun_gles_create_context(SunGlesContext **out, int *status) {
     context->display, context->config, NULL, context_attributes);
   if (context->context == NULL) {
     sun_gles_copy_info(context, "EGL GLES2 context creation failed");
-    *status = SUN_GLES_INIT_FAILED;
+    *status = presentation_mode ? SUN_GLES_PRES_INIT_FAILED
+                                : SUN_GLES_INIT_FAILED;
     *out = context;
     return 0;
   }
   if (!context->api.make_current(context->display, context->initial_surface,
                                  context->initial_surface, context->context)) {
     sun_gles_copy_info(context, "EGL GLES2 context could not become current");
-    *status = SUN_GLES_INIT_FAILED;
+    *status = presentation_mode ? SUN_GLES_PRES_INIT_FAILED
+                                : SUN_GLES_INIT_FAILED;
     *out = context;
     return 0;
+  }
+  if (presentation_mode && context->api.swap_interval != NULL) {
+    context->api.swap_interval(context->display, 0);
   }
   const SunGlUByte *vendor = context->api.get_string(SUN_GL_VENDOR);
   const SunGlUByte *renderer = context->api.get_string(SUN_GL_RENDERER);
@@ -999,28 +1385,40 @@ static int sun_gles_create_context(SunGlesContext **out, int *status) {
   if (vendor == NULL || renderer == NULL || version == NULL ||
       renderer[0] == '\0' || version[0] == '\0') {
     sun_gles_copy_info(context, "GLES vendor/renderer/version strings are unavailable");
-    *status = SUN_GLES_INIT_FAILED;
+    *status = presentation_mode ? SUN_GLES_PRES_INIT_FAILED
+                                : SUN_GLES_INIT_FAILED;
     *out = context;
     return 0;
   }
-  char report[SUN_GLES_INFO_BYTES];
-  snprintf(report, sizeof(report), "%s\n%s\n%s\nGLES2\n",
-           (const char *) vendor, (const char *) renderer,
-           (const char *) version);
-  sun_gles_copy_info(context, report);
+  if (presentation_mode) {
+    sun_gles_refresh_presentation_info(context);
+    *status = SUN_GLES_PRES_OK;
+  } else {
+    char report[SUN_GLES_INFO_BYTES];
+    snprintf(report, sizeof(report), "%s\n%s\n%s\nGLES2\n",
+             (const char *) vendor, (const char *) renderer,
+             (const char *) version);
+    sun_gles_copy_info(context, report);
+    *status = SUN_GLES_OK;
+  }
   if (!sun_gles_build_program(context)) {
-    *status = SUN_GLES_INIT_FAILED;
+    *status = presentation_mode ? SUN_GLES_PRES_INIT_FAILED
+                                : SUN_GLES_INIT_FAILED;
     *out = context;
     return 0;
   }
   if (!sun_gles_build_texture_programs(context)) {
-    *status = SUN_GLES_INIT_FAILED;
+    *status = presentation_mode ? SUN_GLES_PRES_INIT_FAILED
+                                : SUN_GLES_INIT_FAILED;
     *out = context;
     return 0;
   }
-  *status = SUN_GLES_OK;
   *out = context;
   return 1;
+}
+
+static int sun_gles_create_context(SunGlesContext **out, int *status) {
+  return sun_gles_create_context_common(out, status, 0, 0, 0, 0, 0);
 }
 
 static void sun_gles_destroy_context(SunGlesContext *context) {
@@ -1112,28 +1510,24 @@ int32_t moui_gles_context_info(uint64_t handle, moonbit_bytes_t out,
   return length;
 }
 
-SUN_GLES_EXPORT
-int32_t moui_gles_draw_proof(
-  uint64_t handle, int32_t width, int32_t height, double red, double green,
-  double blue, double alpha, moonbit_bytes_t vertices, int32_t vertex_bytes,
-  moonbit_bytes_t items, int32_t item_bytes, moonbit_bytes_t shapes,
-  int32_t shape_bytes, moonbit_bytes_t layers, int32_t layer_bytes,
-  moonbit_bytes_t texture, int32_t texture_bytes, int32_t texture_width,
-  int32_t texture_height, moonbit_bytes_t output, int32_t output_bytes) {
-  (void) layers;
-  (void) layer_bytes;
-  SunGlesContext *context = (SunGlesContext *) (uintptr_t) handle;
-  if (context == NULL || width <= 0 || height <= 0 || output == NULL ||
-      output_bytes <= 0) {
-    return 0;
-  }
-  uint64_t required_output =
-    (uint64_t) width * (uint64_t) height * 4u;
-  if (required_output > (uint64_t) output_bytes) {
-    return 0;
-  }
-  if (vertex_bytes < 0 || item_bytes < 0 || shape_bytes < 0 ||
-      vertex_bytes % SUN_GLES_VERTEX_BYTES != 0 ||
+static int sun_gles_validate_payload(
+  int32_t width,
+  int32_t height,
+  moonbit_bytes_t vertices,
+  int32_t vertex_bytes,
+  moonbit_bytes_t items,
+  int32_t item_bytes,
+  moonbit_bytes_t shapes,
+  int32_t shape_bytes,
+  moonbit_bytes_t texture,
+  int32_t texture_bytes,
+  int32_t texture_width,
+  int32_t texture_height,
+  int32_t *out_vertex_count,
+  int32_t *out_item_count,
+  int *out_needs_texture) {
+  if (width <= 0 || height <= 0 || vertex_bytes < 0 || item_bytes < 0 ||
+      shape_bytes < 0 || vertex_bytes % SUN_GLES_VERTEX_BYTES != 0 ||
       item_bytes % SUN_GLES_ITEM_BYTES != 0 ||
       (vertices == NULL && vertex_bytes != 0) ||
       (items == NULL && item_bytes != 0) || shapes == NULL ||
@@ -1175,15 +1569,35 @@ int32_t moui_gles_draw_proof(
       return 0;
     }
   }
-  SunEglSurface surface = sun_gles_create_pbuffer(context, width, height);
-  if (surface == NULL) {
-    return 0;
-  }
-  if (!context->api.make_current(context->display, surface, surface,
-                                 context->context)) {
-    context->api.destroy_surface(context->display, surface);
-    return 0;
-  }
+  *out_vertex_count = vertex_count;
+  *out_item_count = item_count;
+  *out_needs_texture = needs_texture;
+  return 1;
+}
+
+static int sun_gles_paint_current_surface(
+  SunGlesContext *context,
+  int32_t width,
+  int32_t height,
+  double red,
+  double green,
+  double blue,
+  double alpha,
+  moonbit_bytes_t vertices,
+  int32_t vertex_bytes,
+  moonbit_bytes_t items,
+  int32_t item_bytes,
+  moonbit_bytes_t shapes,
+  int32_t shape_bytes,
+  moonbit_bytes_t texture,
+  int32_t texture_width,
+  int32_t texture_height,
+  int needs_texture,
+  int32_t item_count,
+  int readback,
+  moonbit_bytes_t output) {
+  (void) shape_bytes;
+  (void) item_bytes;
   context->api.viewport(0, 0, width, height);
   context->api.disable(SUN_GL_DITHER);
   context->api.disable(SUN_GL_SCISSOR_TEST);
@@ -1196,8 +1610,6 @@ int32_t moui_gles_draw_proof(
   if (needs_texture) {
     context->api.gen_textures(1, &texture_id);
     if (texture_id == 0) {
-      context->api.make_current(context->display, NULL, NULL, NULL);
-      context->api.destroy_surface(context->display, surface);
       return 0;
     }
     context->api.active_texture(SUN_GL_TEXTURE0);
@@ -1338,25 +1750,621 @@ int32_t moui_gles_draw_proof(
     if (texture_id != 0) {
       context->api.delete_textures(1, &texture_id);
     }
-    context->api.make_current(context->display, NULL, NULL, NULL);
-    context->api.destroy_surface(context->display, surface);
     return 0;
   }
-  context->api.read_pixels(0, 0, width, height, SUN_GL_RGBA,
-                           SUN_GL_UNSIGNED_BYTE, output);
-  gl_error = context->api.get_gl_error();
+  if (readback) {
+    context->api.read_pixels(0, 0, width, height, SUN_GL_RGBA,
+                             SUN_GL_UNSIGNED_BYTE, output);
+    gl_error = context->api.get_gl_error();
+  }
   if (texture_id != 0) {
     context->api.delete_textures(1, &texture_id);
   }
-  context->api.make_current(context->display, NULL, NULL, NULL);
-  context->api.destroy_surface(context->display, surface);
-  if (gl_error != SUN_GL_NO_ERROR) {
+  return gl_error == SUN_GL_NO_ERROR ? 1 : 0;
+}
+
+SUN_GLES_EXPORT
+int32_t moui_gles_draw_proof(
+  uint64_t handle, int32_t width, int32_t height, double red, double green,
+  double blue, double alpha, moonbit_bytes_t vertices, int32_t vertex_bytes,
+  moonbit_bytes_t items, int32_t item_bytes, moonbit_bytes_t shapes,
+  int32_t shape_bytes, moonbit_bytes_t layers, int32_t layer_bytes,
+  moonbit_bytes_t texture, int32_t texture_bytes, int32_t texture_width,
+  int32_t texture_height, moonbit_bytes_t output, int32_t output_bytes) {
+  (void) layers;
+  (void) layer_bytes;
+  SunGlesContext *context = (SunGlesContext *) (uintptr_t) handle;
+  if (context == NULL || width <= 0 || height <= 0 || output == NULL ||
+      output_bytes <= 0) {
     return 0;
   }
-  return 1;
+  uint64_t required_output =
+    (uint64_t) width * (uint64_t) height * 4u;
+  if (required_output > (uint64_t) output_bytes) {
+    return 0;
+  }
+  int32_t vertex_count = 0;
+  int32_t item_count = 0;
+  int needs_texture = 0;
+  if (!sun_gles_validate_payload(
+        width, height, vertices, vertex_bytes, items, item_bytes, shapes,
+        shape_bytes, texture, texture_bytes, texture_width, texture_height,
+        &vertex_count, &item_count, &needs_texture)) {
+    return 0;
+  }
+  (void) vertex_count;
+  SunEglSurface surface = sun_gles_create_pbuffer(context, width, height);
+  if (surface == NULL) {
+    return 0;
+  }
+  if (!context->api.make_current(context->display, surface, surface,
+                                 context->context)) {
+    context->api.destroy_surface(context->display, surface);
+    return 0;
+  }
+  int painted = sun_gles_paint_current_surface(
+    context, width, height, red, green, blue, alpha, vertices, vertex_bytes,
+    items, item_bytes, shapes, shape_bytes, texture, texture_width,
+    texture_height, needs_texture, item_count, 1, output);
+  context->api.make_current(context->display, NULL, NULL, NULL);
+  context->api.destroy_surface(context->display, surface);
+  return painted;
 }
 
 SUN_GLES_EXPORT
 void moui_gles_context_release(uint64_t handle) {
+  sun_gles_destroy_context((SunGlesContext *) (uintptr_t) handle);
+}
+
+#if SUN_GLES_HAVE_X11
+static void sun_gles_sleep_milliseconds(int32_t milliseconds) {
+  struct timespec duration;
+  duration.tv_sec = milliseconds / 1000;
+  duration.tv_nsec = (long) (milliseconds % 1000) * 1000000L;
+  nanosleep(&duration, NULL);
+}
+
+static int sun_gles_wait_window_extent(Display *display, Window window,
+                                       int32_t width, int32_t height) {
+  for (int32_t attempt = 0; attempt < 100; attempt++) {
+    XSync(display, False);
+    Window root_return = 0;
+    int x = 0;
+    int y = 0;
+    unsigned int actual_width = 0;
+    unsigned int actual_height = 0;
+    unsigned int border_width = 0;
+    unsigned int depth = 0;
+    if (XGetGeometry(display, window, &root_return, &x, &y, &actual_width,
+                     &actual_height, &border_width, &depth) &&
+        (int32_t) actual_width == width &&
+        (int32_t) actual_height == height) {
+      return 1;
+    }
+    sun_gles_sleep_milliseconds(10);
+  }
+  return 0;
+}
+#endif
+
+SUN_GLES_EXPORT
+uint64_t moui_gles_x11_window_create(int32_t width, int32_t height,
+                                     moonbit_bytes_t out_status,
+                                     moonbit_bytes_t out_diag,
+                                     int32_t out_diag_bytes) {
+#if SUN_GLES_HAVE_X11
+  if (width <= 0 || height <= 0) {
+    sun_gles_write_pres_result(
+      out_status, out_diag, out_diag_bytes, SUN_GLES_PRES_INVALID_TARGET, 0,
+      0, "GLES X11 window size must be positive");
+    return 0;
+  }
+  Display *display = XOpenDisplay(NULL);
+  if (display == NULL) {
+    sun_gles_write_pres_result(
+      out_status, out_diag, out_diag_bytes,
+      SUN_GLES_PRES_SURFACE_UNAVAILABLE, 0, 0,
+      "XOpenDisplay returned null; no usable X11 display");
+    return 0;
+  }
+  int screen = DefaultScreen(display);
+  Window root = RootWindow(display, screen);
+  Window window = XCreateSimpleWindow(
+    display, root, 0, 0, (unsigned) width, (unsigned) height, 0, 0, 0);
+  if (window == 0) {
+    XCloseDisplay(display);
+    sun_gles_write_pres_result(
+      out_status, out_diag, out_diag_bytes,
+      SUN_GLES_PRES_SURFACE_UNAVAILABLE, 0, 0,
+      "XCreateSimpleWindow failed for the X11 display");
+    return 0;
+  }
+  XSelectInput(display, window, StructureNotifyMask);
+  XMapWindow(display, window);
+  if (!sun_gles_wait_window_extent(display, window, width, height)) {
+    XDestroyWindow(display, window);
+    XCloseDisplay(display);
+    sun_gles_write_pres_result(
+      out_status, out_diag, out_diag_bytes,
+      SUN_GLES_PRES_SURFACE_UNAVAILABLE, 0, 0,
+      "X11 window map did not expose the requested extent");
+    return 0;
+  }
+  SunGlesX11Window *state =
+    (SunGlesX11Window *) calloc(1, sizeof(SunGlesX11Window));
+  if (state == NULL) {
+    XDestroyWindow(display, window);
+    XCloseDisplay(display);
+    sun_gles_write_pres_result(
+      out_status, out_diag, out_diag_bytes, SUN_GLES_PRES_INIT_FAILED, 0, 0,
+      "GLES X11 window state allocation failed");
+    return 0;
+  }
+  state->display = display;
+  state->window = window;
+  state->width = width;
+  state->height = height;
+  sun_gles_write_pres_result(out_status, out_diag, out_diag_bytes,
+                             SUN_GLES_PRES_OK, width, height, "");
+  return (uint64_t) (uintptr_t) state;
+#else
+  (void) width;
+  (void) height;
+  sun_gles_write_pres_result(
+    out_status, out_diag, out_diag_bytes,
+    SUN_GLES_PRES_SURFACE_UNAVAILABLE, 0, 0,
+    "GLES X11 native window is unavailable on this host");
+  return 0;
+#endif
+}
+
+SUN_GLES_EXPORT
+uint64_t moui_gles_x11_window_display(uint64_t handle) {
+#if SUN_GLES_HAVE_X11
+  SunGlesX11Window *state = (SunGlesX11Window *) (uintptr_t) handle;
+  if (state == NULL || state->display == NULL) {
+    return 0;
+  }
+  return (uint64_t) (uintptr_t) state->display;
+#else
+  (void) handle;
+  return 0;
+#endif
+}
+
+SUN_GLES_EXPORT
+uint64_t moui_gles_x11_window_id(uint64_t handle) {
+#if SUN_GLES_HAVE_X11
+  SunGlesX11Window *state = (SunGlesX11Window *) (uintptr_t) handle;
+  if (state == NULL) {
+    return 0;
+  }
+  return (uint64_t) state->window;
+#else
+  (void) handle;
+  return 0;
+#endif
+}
+
+SUN_GLES_EXPORT
+int32_t moui_gles_x11_window_resize(uint64_t handle, int32_t width,
+                                    int32_t height,
+                                    moonbit_bytes_t out_status,
+                                    moonbit_bytes_t out_diag,
+                                    int32_t out_diag_bytes) {
+#if SUN_GLES_HAVE_X11
+  SunGlesX11Window *state = (SunGlesX11Window *) (uintptr_t) handle;
+  if (state == NULL || state->display == NULL || state->window == 0 ||
+      width <= 0 || height <= 0) {
+    sun_gles_write_pres_result(
+      out_status, out_diag, out_diag_bytes,
+      SUN_GLES_PRES_SURFACE_UNAVAILABLE, 0, 0,
+      "GLES X11 window handle is invalid");
+    return 0;
+  }
+  XResizeWindow(state->display, state->window, (unsigned) width,
+                (unsigned) height);
+  if (!sun_gles_wait_window_extent(state->display, state->window, width,
+                                   height)) {
+    sun_gles_write_pres_result(
+      out_status, out_diag, out_diag_bytes,
+      SUN_GLES_PRES_RESIZE_NEEDED, 0, 0,
+      "X11 window did not adopt the requested resize extent");
+    return 0;
+  }
+  state->width = width;
+  state->height = height;
+  sun_gles_write_pres_result(out_status, out_diag, out_diag_bytes,
+                             SUN_GLES_PRES_OK, width, height, "");
+  return 1;
+#else
+  (void) handle;
+  (void) width;
+  (void) height;
+  sun_gles_write_pres_result(
+    out_status, out_diag, out_diag_bytes,
+    SUN_GLES_PRES_SURFACE_UNAVAILABLE, 0, 0,
+    "GLES X11 native window is unavailable on this host");
+  return 0;
+#endif
+}
+
+SUN_GLES_EXPORT
+void moui_gles_x11_window_dispose(uint64_t handle) {
+#if SUN_GLES_HAVE_X11
+  SunGlesX11Window *state = (SunGlesX11Window *) (uintptr_t) handle;
+  if (state == NULL) {
+    return;
+  }
+  if (state->display != NULL) {
+    if (state->window != 0) {
+      XDestroyWindow(state->display, state->window);
+    }
+    XCloseDisplay(state->display);
+  }
+  free(state);
+#else
+  (void) handle;
+#endif
+}
+
+SUN_GLES_EXPORT
+uint64_t moui_gles_presentation_create(uint64_t display_handle,
+                                       uint64_t window_handle, int32_t width,
+                                       int32_t height,
+                                       moonbit_bytes_t out_status,
+                                       moonbit_bytes_t out_diag,
+                                       int32_t out_diag_bytes) {
+#if SUN_GLES_HAVE_X11
+  if (display_handle == 0 || window_handle == 0 || width <= 0 ||
+      height <= 0) {
+    sun_gles_write_pres_result(
+      out_status, out_diag, out_diag_bytes,
+      SUN_GLES_PRES_SURFACE_UNAVAILABLE, 0, 0,
+      "GLES presentation requires a valid X11 display and native window");
+    return 0;
+  }
+  SunGlesContext *context = NULL;
+  int status = SUN_GLES_PRES_INIT_FAILED;
+  int created = sun_gles_create_context_common(
+    &context, &status, 1, display_handle, window_handle, width, height);
+  if (!created || status != SUN_GLES_PRES_OK) {
+    const char *message = "GLES native-window presentation initialization failed";
+    if (context != NULL && context->info_len > 0) {
+      message = context->info;
+    }
+    sun_gles_write_pres_result(out_status, out_diag, out_diag_bytes,
+                               status == SUN_GLES_PRES_OK
+                                 ? SUN_GLES_PRES_INIT_FAILED
+                                 : status,
+                               0, 0, message);
+    sun_gles_destroy_context(context);
+    return 0;
+  }
+  int32_t surface_width = context->surface_width;
+  int32_t surface_height = context->surface_height;
+  sun_gles_write_pres_result(out_status, out_diag, out_diag_bytes,
+                             SUN_GLES_PRES_OK, surface_width, surface_height,
+                             "");
+  return (uint64_t) (uintptr_t) context;
+#else
+  (void) display_handle;
+  (void) window_handle;
+  (void) width;
+  (void) height;
+  sun_gles_write_pres_result(
+    out_status, out_diag, out_diag_bytes,
+    SUN_GLES_PRES_SURFACE_UNAVAILABLE, 0, 0,
+    "GLES native-window presentation is unavailable on this host");
+  return 0;
+#endif
+}
+
+SUN_GLES_EXPORT
+int32_t moui_gles_presentation_info(uint64_t handle, moonbit_bytes_t out,
+                                    int32_t out_bytes) {
+  SunGlesContext *context = (SunGlesContext *) (uintptr_t) handle;
+  if (context == NULL || !context->presentation_mode || out == NULL ||
+      out_bytes <= 0) {
+    return 0;
+  }
+  sun_gles_refresh_presentation_info(context);
+  int32_t length = (int32_t) context->info_len;
+  if (length > out_bytes) {
+    length = out_bytes;
+  }
+  memcpy(out, context->info, (size_t) length);
+  return length;
+}
+
+SUN_GLES_EXPORT
+int32_t moui_gles_presentation_acquire(
+  uint64_t handle, moonbit_bytes_t out_status, moonbit_bytes_t out_diag,
+  int32_t out_diag_bytes) {
+  SunGlesContext *context = (SunGlesContext *) (uintptr_t) handle;
+  if (context == NULL || !context->presentation_mode || context->display == NULL ||
+      context->initial_surface == NULL) {
+    sun_gles_write_pres_result(
+      out_status, out_diag, out_diag_bytes,
+      SUN_GLES_PRES_SURFACE_UNAVAILABLE, 0, 0,
+      "GLES presentation session or window surface is unavailable");
+    return 0;
+  }
+  if (context->acquired) {
+    sun_gles_write_pres_result(
+      out_status, out_diag, out_diag_bytes,
+      SUN_GLES_PRES_ACQUIRE_TIMEOUT, context->surface_width,
+      context->surface_height,
+      "GLES presentation frame is already acquired");
+    return 0;
+  }
+  int32_t live_width = 0;
+  int32_t live_height = 0;
+  if (!sun_gles_query_surface_size(context, context->initial_surface,
+                                   &live_width, &live_height)) {
+    sun_gles_write_pres_result(
+      out_status, out_diag, out_diag_bytes,
+      SUN_GLES_PRES_SURFACE_UNAVAILABLE, context->surface_width,
+      context->surface_height,
+      "GLES window surface extent query failed");
+    return 0;
+  }
+  if (live_width != context->surface_width ||
+      live_height != context->surface_height) {
+    sun_gles_write_pres_result(
+      out_status, out_diag, out_diag_bytes, SUN_GLES_PRES_RESIZE_NEEDED,
+      live_width, live_height,
+      "GLES window surface extent changed; resize/rebuild is required");
+    return 0;
+  }
+  context->acquired = 1;
+  context->rendered = 0;
+  sun_gles_write_pres_result(out_status, out_diag, out_diag_bytes,
+                             SUN_GLES_PRES_OK, context->surface_width,
+                             context->surface_height, "");
+  return 1;
+}
+
+SUN_GLES_EXPORT
+int32_t moui_gles_presentation_render(
+  uint64_t handle, int32_t width, int32_t height, double red, double green,
+  double blue, double alpha, moonbit_bytes_t vertices, int32_t vertex_bytes,
+  moonbit_bytes_t items, int32_t item_bytes, moonbit_bytes_t shapes,
+  int32_t shape_bytes, moonbit_bytes_t out_status, moonbit_bytes_t out_diag,
+  int32_t out_diag_bytes) {
+  SunGlesContext *context = (SunGlesContext *) (uintptr_t) handle;
+  if (context == NULL || !context->presentation_mode ||
+      context->display == NULL || context->initial_surface == NULL ||
+      !context->acquired || context->rendered) {
+    sun_gles_write_pres_result(
+      out_status, out_diag, out_diag_bytes, SUN_GLES_PRES_INVALID_TARGET, 0, 0,
+      "GLES presentation render requires a freshly acquired window frame");
+    return 0;
+  }
+  if (width <= 0 || height <= 0 || width != context->surface_width ||
+      height != context->surface_height) {
+    sun_gles_write_pres_result(
+      out_status, out_diag, out_diag_bytes, SUN_GLES_PRES_RESIZE_NEEDED,
+      context->surface_width, context->surface_height,
+      "GLES render extent does not match the window surface");
+    return 0;
+  }
+  int32_t vertex_count = 0;
+  int32_t item_count = 0;
+  int needs_texture = 0;
+  if (!sun_gles_validate_payload(
+        width, height, vertices, vertex_bytes, items, item_bytes, shapes,
+        shape_bytes, NULL, 0, 0, 0, &vertex_count, &item_count,
+        &needs_texture)) {
+    sun_gles_write_pres_result(
+      out_status, out_diag, out_diag_bytes,
+      SUN_GLES_PRES_SWAPCHAIN_UNSUPPORTED, width, height,
+      "GLES presentation wire geometry is invalid");
+    return 0;
+  }
+  (void) vertex_count;
+  if (needs_texture) {
+    sun_gles_write_pres_result(
+      out_status, out_diag, out_diag_bytes,
+      SUN_GLES_PRES_SWAPCHAIN_UNSUPPORTED, width, height,
+      "GLES native-window proof accepts only visual wire items");
+    return 0;
+  }
+  if (!context->api.make_current(context->display, context->initial_surface,
+                                 context->initial_surface, context->context)) {
+    sun_gles_fail_egl(context, out_status, out_diag, out_diag_bytes,
+                      SUN_GLES_PRES_SURFACE_UNAVAILABLE, "eglMakeCurrent");
+    return 0;
+  }
+  int painted = sun_gles_paint_current_surface(
+    context, width, height, red, green, blue, alpha, vertices, vertex_bytes,
+    items, item_bytes, shapes, shape_bytes, NULL, 0, 0, needs_texture,
+    item_count, 0, NULL);
+  if (!painted) {
+    sun_gles_write_pres_result(
+      out_status, out_diag, out_diag_bytes,
+      SUN_GLES_PRES_SWAPCHAIN_UNSUPPORTED, width, height,
+      "GLES window surface could not render the visual proof subset");
+    return 0;
+  }
+  context->clear_red = red;
+  context->clear_green = green;
+  context->clear_blue = blue;
+  context->clear_alpha = alpha;
+  context->rendered = 1;
+  sun_gles_write_pres_result(out_status, out_diag, out_diag_bytes,
+                             SUN_GLES_PRES_OK, width, height, "");
+  return 1;
+}
+
+SUN_GLES_EXPORT
+int32_t moui_gles_presentation_readback(
+  uint64_t handle, moonbit_bytes_t output, int32_t output_bytes,
+  moonbit_bytes_t out_status, moonbit_bytes_t out_diag,
+  int32_t out_diag_bytes) {
+  SunGlesContext *context = (SunGlesContext *) (uintptr_t) handle;
+  if (context == NULL || !context->presentation_mode ||
+      context->initial_surface == NULL || !context->acquired ||
+      !context->rendered) {
+    sun_gles_write_pres_result(
+      out_status, out_diag, out_diag_bytes, SUN_GLES_PRES_INVALID_TARGET, 0, 0,
+      "GLES presentation readback requires a rendered acquired frame");
+    return 0;
+  }
+  int32_t width = context->surface_width;
+  int32_t height = context->surface_height;
+  uint64_t required_bytes =
+    (uint64_t) width * (uint64_t) height * 4u;
+  if (width <= 0 || height <= 0 || output == NULL ||
+      required_bytes > (uint64_t) output_bytes) {
+    sun_gles_write_pres_result(
+      out_status, out_diag, out_diag_bytes,
+      SUN_GLES_PRES_READBACK_FAILED, width, height,
+      "GLES presentation readback output buffer is too small");
+    return 0;
+  }
+  context->api.finish();
+  context->api.read_pixels(0, 0, width, height, SUN_GL_RGBA,
+                           SUN_GL_UNSIGNED_BYTE, output);
+  SunGlEnum gl_error = context->api.get_gl_error();
+  if (gl_error != SUN_GL_NO_ERROR) {
+    char message[128];
+    snprintf(message, sizeof(message),
+             "GLES glReadPixels failed (GL error 0x%x)", (unsigned) gl_error);
+    sun_gles_write_pres_result(
+      out_status, out_diag, out_diag_bytes,
+      SUN_GLES_PRES_READBACK_FAILED, width, height, message);
+    return 0;
+  }
+  sun_gles_write_pres_result(out_status, out_diag, out_diag_bytes,
+                             SUN_GLES_PRES_OK, width, height, "");
+  return (int32_t) required_bytes;
+}
+
+SUN_GLES_EXPORT
+int32_t moui_gles_presentation_present(
+  uint64_t handle, moonbit_bytes_t out_status, moonbit_bytes_t out_diag,
+  int32_t out_diag_bytes) {
+  SunGlesContext *context = (SunGlesContext *) (uintptr_t) handle;
+  if (context == NULL || !context->presentation_mode ||
+      context->initial_surface == NULL || !context->acquired ||
+      !context->rendered) {
+    sun_gles_write_pres_result(
+      out_status, out_diag, out_diag_bytes, SUN_GLES_PRES_INVALID_TARGET, 0, 0,
+      "GLES presentation present requires a rendered acquired frame");
+    return 0;
+  }
+  if (!context->api.swap_buffers(context->display,
+                                 context->initial_surface)) {
+    sun_gles_fail_egl(context, out_status, out_diag, out_diag_bytes,
+                      SUN_GLES_PRES_PRESENT_FAILED, "eglSwapBuffers");
+    return 0;
+  }
+  context->frames_presented = context->frames_presented + 1;
+  context->acquired = 0;
+  context->rendered = 0;
+  sun_gles_refresh_presentation_info(context);
+  sun_gles_write_pres_result(out_status, out_diag, out_diag_bytes,
+                             SUN_GLES_PRES_OK, context->surface_width,
+                             context->surface_height, "");
+  return 1;
+}
+
+SUN_GLES_EXPORT
+int32_t moui_gles_presentation_resize(
+  uint64_t handle, int32_t width, int32_t height,
+  moonbit_bytes_t out_status, moonbit_bytes_t out_diag,
+  int32_t out_diag_bytes) {
+  SunGlesContext *context = (SunGlesContext *) (uintptr_t) handle;
+  if (context == NULL || !context->presentation_mode ||
+      context->display == NULL || context->window_handle == 0 ||
+      width <= 0 || height <= 0) {
+    sun_gles_write_pres_result(
+      out_status, out_diag, out_diag_bytes, SUN_GLES_PRES_INVALID_TARGET, 0, 0,
+      "GLES presentation resize session is invalid");
+    return 0;
+  }
+  if (context->acquired) {
+    sun_gles_write_pres_result(
+      out_status, out_diag, out_diag_bytes, SUN_GLES_PRES_RESIZE_NEEDED,
+      context->surface_width, context->surface_height,
+      "GLES resize cannot rebuild the surface while a frame is acquired");
+    return 0;
+  }
+  if (!context->api.make_current(context->display, NULL, NULL, NULL)) {
+    sun_gles_fail_egl(context, out_status, out_diag, out_diag_bytes,
+                      SUN_GLES_PRES_SURFACE_UNAVAILABLE, "eglMakeCurrent");
+    return 0;
+  }
+  if (context->initial_surface != NULL) {
+    SunEglSurface old_surface = context->initial_surface;
+    context->initial_surface = NULL;
+    if (!context->api.destroy_surface(context->display, old_surface)) {
+      sun_gles_fail_egl(context, out_status, out_diag, out_diag_bytes,
+                        SUN_GLES_PRES_SURFACE_UNAVAILABLE,
+                        "eglDestroySurface");
+      return 0;
+    }
+  }
+#if SUN_GLES_HAVE_X11
+  Display *display = (Display *) (uintptr_t) context->display_handle;
+  Window window = (Window) context->window_handle;
+  XResizeWindow(display, window, (unsigned) width, (unsigned) height);
+  if (!sun_gles_wait_window_extent(display, window, width, height)) {
+    sun_gles_write_pres_result(
+      out_status, out_diag, out_diag_bytes,
+      SUN_GLES_PRES_RESIZE_NEEDED, context->surface_width,
+      context->surface_height,
+      "X11 window did not adopt the requested resize extent");
+    return 0;
+  }
+  context->initial_surface = sun_gles_create_window_surface(context);
+  if (context->initial_surface == NULL) {
+    sun_gles_fail_egl(context, out_status, out_diag, out_diag_bytes,
+                      SUN_GLES_PRES_SURFACE_UNAVAILABLE,
+                      "eglCreateWindowSurface");
+    return 0;
+  }
+  int32_t queried_width = 0;
+  int32_t queried_height = 0;
+  if (!sun_gles_query_surface_size(context, context->initial_surface,
+                                   &queried_width, &queried_height)) {
+    sun_gles_write_pres_result(
+      out_status, out_diag, out_diag_bytes,
+      SUN_GLES_PRES_SWAPCHAIN_UNSUPPORTED, width, height,
+      "EGL window surface extent query failed after resize");
+    return 0;
+  }
+  if (queried_width != width || queried_height != height) {
+    sun_gles_write_pres_result(
+      out_status, out_diag, out_diag_bytes,
+      SUN_GLES_PRES_RESIZE_NEEDED, queried_width, queried_height,
+      "EGL window surface extent did not follow the requested resize");
+    return 0;
+  }
+  context->surface_width = queried_width;
+  context->surface_height = queried_height;
+  context->resize_count = context->resize_count + 1;
+  if (!context->api.make_current(context->display, context->initial_surface,
+                                 context->initial_surface, context->context)) {
+    sun_gles_fail_egl(context, out_status, out_diag, out_diag_bytes,
+                      SUN_GLES_PRES_SURFACE_UNAVAILABLE, "eglMakeCurrent");
+    return 0;
+  }
+  sun_gles_refresh_presentation_info(context);
+  sun_gles_write_pres_result(out_status, out_diag, out_diag_bytes,
+                             SUN_GLES_PRES_OK, width, height, "");
+  return 1;
+#else
+  sun_gles_write_pres_result(
+    out_status, out_diag, out_diag_bytes,
+    SUN_GLES_PRES_SURFACE_UNAVAILABLE, 0, 0,
+    "GLES X11 window resize is unavailable on this host");
+  return 0;
+#endif
+}
+
+SUN_GLES_EXPORT
+void moui_gles_presentation_dispose(uint64_t handle) {
   sun_gles_destroy_context((SunGlesContext *) (uintptr_t) handle);
 }

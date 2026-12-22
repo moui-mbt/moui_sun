@@ -66,11 +66,11 @@ The current executable evidence routes are:
 | Platform | Route today | Evidence boundary |
 |---|---|---|
 | macOS | `sun_cpu` fallback; internal `sun_metal` when a compatible native surface and Metal probe succeed, else internal Vulkan when its probe succeeds | Native CI and macOS host-smoke behavior evidence |
-| Windows | `sun_cpu` through the MoUI host CPU-present target; internal D3D12 first when its probe succeeds, then internal Vulkan and GLES through portable paths. D3D12 has legacy offscreen proof and fresh main CI run `50534867927` (job `155929363640`, commit `f3d0b75`) observed repeat-identical checksums for the 11 accepted shared fill/clip/transform/opacity/proof-only texture scenes matching GLES, while five stroke fixtures gate-reject to CPU, Windows Vulkan/GLES runtime probes skipped without loaders, and unavailable hosts report explicit SKIP with stage diagnostics; Windows Vulkan and GLES runtime device evidence remains unobserved | Native CI plus D3D12 offscreen WARP/hardware or explicit SKIP behavior evidence; not physical-desktop L3 |
-| Linux | `sun_cpu` through the MoUI host CPU-present target; internal Vulkan then GLES render their supported visual subsets offscreen when probes succeed, with one-shot CPU fallback. Both share the backend-neutral feature/texture proof contract and record llvmpipe repeat-identical checksums | Native CI plus lavapipe/llvmpipe offscreen proof behavior evidence; not physical-desktop L3 |
-| iOS | `IosHostSurface` CPU present route plus the shared CoreText bridge; `scripts/ios/run-simulator-proof.sh` runs the route proof and 17 deterministic CPU/CoreText capability scenes twice | `supported` at route level; open PR #34 head `04670be` fresh CI run `50600083489` (job `156132794316`) observed Xcode 26.6 / iPhoneSimulator 26.5 compiling `arm64-apple-ios15.0-simulator`, the route proof on `iOS 26.2` / `iPhone 16e` with checksum `2412021406753178770` and CoreText status `0`, and a repeat-identical capability report mapping 13 iOS cells `supported` and 4 bounded `partial` cells (`Clip`, `TextShaping`, `EmojiText`, `AsyncImage`) under boundary `ios-simulator-cpu-coretext-not-physical-device-L3`; not physical-device L3 or an iOS Metal backend |
-| Android | `AndroidHostSurface` CPU present route plus the JNI `android.text` bridge and managed-emulator Activity/JNI harness; `scripts/android/build.sh` builds both ABIs and compiles/links the internal GLES native object against system EGL/GLESv2; `scripts/android/build-proof-apk.sh` builds and verifies the x86_64 proof APK; GLES host-simulated smoke is labeled `offscreen-gles-android-host-sim` | `partial`; fresh CI run `50534867927` (job `155929363730`, commit `f3d0b75`) observed host tests `1024/1024`, GLES package `12/12` host-simulated, whitebox `7/7`, both NDK ABI compiles, the host JVM/JNI checksum proof, host-simulated GLES checksum `13094778244054615789`, and a verified `233966`-byte APK (SHA-256 `51d859d4675bcabb0ab3d5ee6d9a7fb2e7734bec957f4a0dcacb5c0c9c32ca5f`), but the managed-emulator run emitted a `/dev/kvm` permission `SKIP` before boot under `emulator-route-level-not-physical-device-L3`, so runtime presentation/text and per-capability cells remain unobserved/`unknown` |
-| HarmonyOS | `HarmonyOsHostSurface` source-only CPU/ArkUI route plus the typed ArkGraphics2D text bridge | `partial`; fresh CI run `50534867927` (job `155929363667`, commit `f3d0b75`) observed host tests `9/9` twice and portable shim/RGBA/text/shared smoke checks pass, but the OHOS build skipped because `OHOS_NDK_HOME` is not set and `runtimeObserved` remained false, so no OHOS build/link or device/emulator runtime proof has been observed and per-capability cells stay `unknown` |
+| Windows | `sun_cpu` through the MoUI host CPU-present target; internal D3D12 first when its probe succeeds, then internal Vulkan and GLES through portable paths. D3D12 has legacy offscreen proof and a hidden-Win32-HWND DXGI swapchain route: fresh candidate CI run `50657952269` (Windows job `156314066876`, code commit `0c82cbd`) observed hidden-HWND WARP presentation twice under boundary `hidden-hwnd-warp-not-physical-desktop-L3` with WARP `Microsoft Basic Render Driver`, 4 presented frames, readback/repeat checksum `6107042109939097997`, and resize `40x24` checksum `16119681303077079437`. Historical main CI run `50534867927` (job `155929363640`, commit `f3d0b75`) observed repeat-identical checksums for the 11 accepted shared offscreen fill/clip/transform/opacity/proof-only texture scenes matching GLES, while five stroke fixtures gate-reject to CPU; the candidate Windows job also re-observed the offscreen WARP smoke pass with legacy checksum `17774717492367158877`, the same 11 accepted shared scenes repeat-identical matching GLES, and five strokes `gate-rejected-cpu-fallback`; Windows Vulkan/GLES runtime device probes remain unobserved and emitted exact loader SKIPs (`SKIP: MoUI Vulkan whitebox skipped: Vulkan loader missing`, `SKIP: MoUI Vulkan proof skipped: Vulkan loader not found`, `SKIP: MoUI GLES whitebox skipped: GLES loader missing: system EGL/GLES backend is not compiled for this host`, `SKIP: MoUI GLES proof skipped: GLES loader not found`), while unavailable hosts report explicit SKIP with stage diagnostics | Native CI plus D3D12 offscreen WARP/hardware and hidden-HWND WARP virtual-window behavior evidence or explicit SKIP; not physical-desktop L3 or physical GPU hardware |
+| Linux | `sun_cpu` through the MoUI host CPU-present target; internal Vulkan then GLES render their supported visual subsets offscreen and through virtual X11 windows when probes succeed, with one-shot CPU fallback. Both share the backend-neutral feature/texture proof contract. Fresh candidate CI run `50657952269` (Linux job `156314066959`, code commit `0c82cbd`) observed Vulkan and GLES offscreen smoke passes (legacy checksums `6107042109939097997` and `13094778244054615789`, each with 16 repeat-identical features), plus Vulkan X11 swapchain and GLES EGL X11 window-surface presentation twice under Xvfb (`:99`, screen `320x240x24`) on Mesa llvmpipe, with 4 frames, readback/repeat checksum `6107042109939097997`, resize checksum `16119681303077079437`, and repeat-identical reports under `xvfb-llvmpipe-virtual-window-not-physical-desktop-L3` | Native CI plus llvmpipe offscreen and Xvfb virtual-window proof behavior evidence; not physical-desktop L3 or physical GPU hardware |
+| iOS | `IosHostSurface` CPU present route plus the shared CoreText bridge; `scripts/ios/run-simulator-proof.sh` runs the route proof and 17 deterministic CPU/CoreText capability scenes twice | `supported` at route level; open PR #34 head `04670be` fresh CI run `50600083489` (job `156132794316`) observed Xcode 26.6 / iPhoneSimulator 26.5 compiling `arm64-apple-ios15.0-simulator`, the route proof on `iOS 26.2` / `iPhone 16e` with checksum `2412021406753178770` and CoreText status `0`, and a repeat-identical capability report mapping 13 iOS cells `supported` and 4 bounded `partial` cells (`Clip`, `TextShaping`, `EmojiText`, `AsyncImage`) under boundary `ios-simulator-cpu-coretext-not-physical-device-L3`; candidate CI run `50657952269` (job `156314066661`) observed combined native tests `16/16` but emitted `SKIP: CoreSimulator has no available devices; install an iOS simulator runtime in Xcode`; not physical-device L3 or an iOS Metal backend |
+| Android | `AndroidHostSurface` CPU present route plus the JNI `android.text` bridge and managed-emulator Activity/JNI harness; `scripts/android/build.sh` builds both ABIs and compiles/links the internal GLES native object against system EGL/GLESv2; `scripts/android/build-proof-apk.sh` builds and verifies the x86_64 proof APK; GLES host-simulated smoke is labeled `offscreen-gles-android-host-sim` | `partial`; fresh candidate CI run `50657952269` (job `156314067014`, code commit `0c82cbd`) observed host tests `1024/1024`, GLES package `12/12`, presentation whitebox `11/11` on the host-simulated/compile-only route, both NDK ABI compiles, the host JVM/JNI checksum `2412021406753178770`, and a verified APK (SHA-256 `51d859d4675bcabb0ab3d5ee6d9a7fb2e7734bec957f4a0dcacb5c0c9c32ca5f`), but the managed-emulator run emitted `SKIP: /dev/kvm exists but is not readable/writable by runner; KVM acceleration is unavailable to this host user` under `emulator-route-level-not-physical-device-L3`, so runtime presentation/text and per-capability cells remain unobserved/`unknown` |
+| HarmonyOS | `HarmonyOsHostSurface` source-only CPU/ArkUI route plus the typed ArkGraphics2D text bridge | `partial`; candidate CI run `50657952269` (job `156314066976`, code commit `0c82cbd`) observed host tests `9/9` twice and portable shim/RGBA/text/shared smoke checks pass, but the OHOS build emitted `SKIP: OHOS_NDK_HOME is not set; the HarmonyOS NDK/DevEco toolchain is unavailable on this host (SKIP: no OHOS build observed)` and `runtimeObserved` remained false, so no OHOS build/link or device/emulator runtime proof has been observed and per-capability cells stay `unknown` |
 
 Vulkan cannot promote a platform cell beyond the CPU route's evidence. The
 matrix records it separately under `vulkanEvidence` with the shared
@@ -79,14 +79,28 @@ on Linux cells for rect, rounded rect, and gradient. The shared offscreen
 fixtures add pixel checksums for strokes, rectangular clip (including nested and
 clip-under-transform cases), affine transform, nested opacity, nested
 opacity-under-transform, and a proof-only RGBA8 texture/composite path with a
-clipped case. Windows has the implementation and CI compile/probe path, but no
-shared Windows feature/texture runtime proof, so its cells do not cite the Linux
-result. Windows D3D12 has a separate fresh WARP proof for 11 accepted shared
-scenes, but Windows Vulkan itself has no runtime device proof; its Vulkan
-cells do not cite the Linux result. Text, public images, paths, shadows,
-layers, filters, shader effects, rounded/path clips, platform views, overlays,
-rotated/skewed/non-uniform transforms, layer-group opacity, and native
-swapchain presentation remain explicit Vulkan gaps.
+clipped case. `vulkanEvidence.presentationObservation` records the checked-in
+X11 `VkSurfaceKHR`/`VkSwapchainKHR` route and its Xvfb llvmpipe run: driver
+`104865800`, API `Vulkan 1.4.318`, window `x11-window`, format
+`bgra8-unorm-swizzle-rgba8`, 4 frames, checksum `6107042109939097997`, resize
+checksum `16119681303077079437`, repeat-identical reports, boundary
+`xvfb-llvmpipe-virtual-window-not-physical-desktop-L3`, and zero fallback
+events. Windows has the implementation, hidden Win32 surface compile/probe
+path, and CI package coverage, but no shared Windows offscreen feature/texture
+or Windows runtime Vulkan proof, so its cells do not cite the Linux result.
+Windows portable Vulkan probes emitted
+`SKIP: MoUI Vulkan whitebox skipped: Vulkan loader missing`,
+`SKIP: MoUI Vulkan proof skipped: Vulkan loader not found`,
+`SKIP: MoUI Vulkan whitebox shared proof skipped: Vulkan loader not found`,
+`SKIP: MoUI Vulkan hybrid test skipped: Vulkan loader not found`, and
+`SKIP: MoUI Vulkan hybrid conic test skipped: Vulkan loader not found`.
+Windows D3D12 has a separate fresh WARP offscreen proof for 11 accepted shared
+scenes and a hidden-HWND WARP presentation proof; Windows Vulkan itself has no
+runtime device proof. Text, public images, paths, shadows, layers, filters,
+shader effects, rounded/path clips, platform views, overlays,
+rotated/skewed/non-uniform transforms, layer-group opacity, physical-desktop
+L3, real-display resize/present timing, and physical GPU hardware remain
+explicit Vulkan gaps.
 
 GLES is likewise recorded separately under `glesEvidence` with the shared
 `gpu-proof-contract` and `gles-proof` evidence. It cites `gles-proof` only on
@@ -95,7 +109,19 @@ stroke, clip, transform, opacity, and proof-only texture/composite subsets. It
 does not promote Windows Vulkan/D3D12 cells, Windows GLES rows, or any Android
 or mobile capability cell. Android NDK compile/link is recorded as route
 evidence, not as an Android runtime capability result, and GLES evidence does
-not promote Vulkan/D3D12 cells.
+not promote Vulkan/D3D12 cells. `glesEvidence.presentationObservation` records
+the Linux EGL X11 window-surface route (not Android) under Xvfb with driver
+`OpenGL ES 3.2 Mesa 25.2.8-0ubuntu0.24.04.5`, API `GLES 2.0 / EGL 1.5`, window
+`x11-egl-window`, format `egl-window-rgba8`, 4 frames, checksum
+`6107042109939097997`, resize checksum `16119681303077079437`, repeat-identical
+reports, boundary `xvfb-llvmpipe-virtual-window-not-physical-desktop-L3`, and
+zero fallback events. Windows portable GLES probes emitted
+`SKIP: MoUI GLES whitebox skipped: GLES loader missing: system EGL/GLES backend is not compiled for this host`,
+`SKIP: MoUI GLES proof skipped: GLES loader not found`,
+`SKIP: MoUI GLES whitebox shared proof skipped: GLES loader not found`, and
+`SKIP: MoUI GLES hybrid test skipped: GLES loader not found`. Windows runtime
+GLES, Android runtime/emulator/physical device GLES, physical-desktop L3, and
+physical GPU hardware remain gaps.
 
 D3D12 is recorded separately under `d3d12Evidence` with `gpu-proof-contract`
 and `d3d12-proof`. It cites `d3d12-proof` only on Windows Rect, RoundedRect, and
@@ -104,10 +130,15 @@ the remaining capabilities. The shared fixtures are gate-audited before device
 work: the five fills, rectangular clip/transform/opacity, and the proof-only
 texture path are accepted, while the five strokes report CPU fallback. Fresh
 Windows CI run `50534867927` observed repeat-identical checksums for all 11
-accepted shared feature/texture scenes, matching GLES values. D3D12 does not promote any
-Windows Vulkan or GLES cell, any Linux/macOS cell, or any mobile cell. Linux and
-macOS compile only the portable loader-missing shim, so D3D12 evidence is
-Windows-only and offscreen.
+accepted shared feature/texture scenes, matching GLES values. D3D12 does not
+promote any Windows Vulkan or GLES cell, any Linux/macOS cell, or any mobile
+cell. `d3d12Evidence.presentationObservation` records the hidden Win32 HWND
+DXGI swapchain route on WARP, not the offscreen proof: 4 frames, checksum
+`6107042109939097997`, resize checksum `16119681303077079437`, repeat-identical
+reports, zero fallback events, and boundary
+`hidden-hwnd-warp-not-physical-desktop-L3`. Linux and macOS compile only the
+portable loader-missing shim, so D3D12 evidence is Windows-only and covers
+offscreen plus hidden-HWND virtual-window behavior.
 
 The wasm-gc route is behavior evidence for the browser bridge in Node and
 headless Linux Chrome real DOM Canvas2D, with boundary
@@ -181,6 +212,13 @@ That artifact maps 13 iOS cells to `supported` and keeps `Clip`,
 `gap-ios`; it proves CPU/CoreText/CALayer simulator behavior only, not
 physical-device L3 or iOS Metal.
 
+Candidate CI run `50657952269` (iOS job `156314066661`, code commit `0c82cbd`)
+observed the combined native tests `16/16` pass, but the simulator proof emitted
+`SKIP: CoreSimulator has no available devices; install an iOS simulator runtime in Xcode`.
+The PR #34 simulator evidence above remains the historical route capability
+result; the candidate run does not add a new simulator observation or promote
+any cell.
+
 The Android route remains CPU presentation, not an Android runtime GPU
 presentation route. Its NDK build compiles the JNI/ANativeWindow implementation
 and the internal GLES native object for `arm64-v8a` and `x86_64`, and the host
@@ -203,6 +241,17 @@ not `supported`. HarmonyOS passed host tests `9/9` twice and portable smoke
 checks in job `155929363667`, but its OHOS build skipped because
 `OHOS_NDK_HOME` is unset, so its OHOS presentation and text behavior remain
 unobserved.
+
+Candidate CI run `50657952269` (code commit `0c82cbd`) re-observed the same
+host-side boundaries: Linux job `156314066959` passed the new GPU presentation
+contract and native-window proofs; Android job `156314067014` passed host tests
+`1024/1024`, GLES package `12/12`, and presentation whitebox `11/11` on the
+host-simulated/compile-only route, then emitted
+`SKIP: /dev/kvm exists but is not readable/writable by runner; KVM acceleration is unavailable to this host user`
+before emulator boot; HarmonyOS job `156314066976` passed host tests `9/9` twice
+but emitted
+`SKIP: OHOS_NDK_HOME is not set; the HarmonyOS NDK/DevEco toolchain is unavailable on this host (SKIP: no OHOS build observed)`.
+No candidate mobile runtime capability cells are promoted.
 
 CI and headless Xvfb results are behavior evidence, not physical-desktop L3
 evidence. Do not label a matrix row L3 without a matching desktop or device run
@@ -298,6 +347,9 @@ Run the proof from the repository root:
 moon test moui_sun_renderer/vulkan --target native
 moon run tests/vulkan_smoke --target native
 node scripts/run-vulkan-smoke.mjs
+moon test tests/vulkan_presentation --target native
+node scripts/run-gpu-presentation-linux.mjs --backend vulkan
+node --test scripts/gpu-presentation-report.test.mjs
 ```
 
 `tests/vulkan_smoke` probes the system Vulkan loader, creates a real offscreen
@@ -323,7 +375,34 @@ The legacy proof reported 460 non-clear pixels at FNV-1a64
 `6107042109939097997`; the shared feature checksums, all repeat-identical, are
 recorded in `matrix.json` `vulkanEvidence.localLlvmPipeRun`. These are
 offscreen-only runtime results, not physical-desktop L3, CPU pixel parity, or
-native-window presentation.
+physical GPU hardware. The separate X11 native-window presentation route uses
+`VkSurfaceKHR`/`VkSwapchainKHR` and is recorded under
+`vulkanEvidence.presentationObservation`.
+
+Historical main CI run `50534867927` observed Linux Vulkan package `6/6` while
+the offscreen smoke skipped because no usable physical device was present.
+Candidate CI run `50657952269` (Linux job `156314066959`, code commit `0c82cbd`)
+observed the Vulkan offscreen smoke pass on llvmpipe with driver `104865800`,
+API `Vulkan 1.4.318`, legacy checksum `6107042109939097997`, and all 16
+features repeat-identical under `offscreen-vulkan-proof-not-physical-desktop-L3`.
+
+`tests/vulkan_presentation` consumes the backend-neutral
+`moui_sun_renderer/gpu_presentation` contract and creates a real X11 window and
+swapchain when the system Vulkan loader, lavapipe ICD, and Xvfb display exist.
+`scripts/run-gpu-presentation-linux.mjs --backend vulkan` runs the proof twice,
+starts or reuses Xvfb (`:99`, screen `320x240x24` in CI), validates canonical
+report bytes and repeat parity, and writes `artifacts/gpu-presentation-linux/vulkan/`.
+Missing loader/ICD/X11 surface reports an explicit `SKIP:` under
+`unavailable-no-runtime-evidence`; runtime output is labeled
+`xvfb-llvmpipe-virtual-window-not-physical-desktop-L3`. Candidate CI run
+`50657952269` (Linux job `156314066959`, code commit `0c82cbd`) observed the
+route pass on Mesa llvmpipe driver `llvmpipe`, driver version `104865800`,
+adapter `llvmpipe (LLVM 20.1.2, 256 bits)`, API `Vulkan 1.4.318`, window
+`x11-window`, format `bgra8-unorm-swizzle-rgba8`, 4 presented frames, readback
+and repeat checksum `6107042109939097997`, resize `40x24` checksum
+`16119681303077079437`, zero fallback events, and byte-identical repeat reports.
+This is virtual-display behavior evidence, not physical-desktop L3, real-display
+resize/present timing, or physical GPU hardware.
 
 `SKIP:` is a first-class result, not a pass. A missing loader, no physical
 device, or no RGBA8 offscreen-capable device remains a typed CPU fallback. The
@@ -350,18 +429,22 @@ moon test moui_sun_renderer/d3d12 --target native
 moon test tests/d3d12_smoke --target native
 moon run tests/d3d12_smoke --target native
 node scripts/run-d3d12-smoke.mjs
+moon test tests/d3d12_presentation --target native
+node scripts/run-gpu-presentation-windows.mjs
 ```
 
 The internal `moui_sun_renderer/d3d12` package owns a Windows-only backend with
 typed probe status (`Ready`, `LoaderMissing`, `NoAdapter`, `Unsupported`,
 `InitFailed`), a device/queue/context lifecycle, an offscreen R8G8B8A8 target,
 GPU readback, and a graphics pipeline whose HLSL is compiled through the
-system `D3DCompile`. It resolves only `d3d12.dll`, `dxgi.dll`, and
-`d3dcompiler_47.dll` at runtime; no DirectX SDK import library, DirectXMath,
-DX12 helper/wrapper, Vulkan SDK, Skia, or third-party
-graphics/windowing/shader-compiler library is linked. Linux and macOS compile
-`sun_d3d12_unavailable.c`, which returns typed loader-missing status and
-selects CPU.
+system `D3DCompile`. It resolves `d3d12.dll`, `dxgi.dll`, and
+`d3dcompiler_47.dll` at runtime, while the Windows archive links only the
+system import libraries `d3d12.lib`, `dxgi.lib`, `user32.lib`, and
+`kernel32.lib`. `d3dcompiler_47.lib` is not linked because the Windows runner
+lacks it. No DirectX SDK import library, DirectXMath, DX12 helper/wrapper,
+Vulkan SDK, Skia, or third-party graphics/windowing/shader-compiler library is
+linked. Linux and macOS compile `sun_d3d12_unavailable.c`, which returns typed
+loader-missing status and selects CPU.
 
 Adapter selection enumerates DXGI adapters and prefers hardware. It reports
 `adapter: "warp"` only after an explicit `IDXGIFactory4::EnumWarpAdapter` or a
@@ -393,7 +476,30 @@ no adapter or proof fields. On this Linux host the portable shim reports
 `SKIP: D3D12 loader or shader compiler missing: D3D12 loader missing (portable shim)`.
 Malformed report output or a checksum mismatch fails. WARP offscreen rendering
 is legitimate runtime evidence for the proven pixel subset and is labeled as
-such, never physical-desktop L3 or native-window presentation.
+such, never physical-desktop L3 or hidden-HWND presentation; the separate DXGI
+swapchain route is recorded under `d3d12Evidence.presentationObservation`.
+
+`tests/d3d12_presentation` consumes the backend-neutral
+`moui_sun_renderer/gpu_presentation` contract and creates a hidden Win32 HWND
+and DXGI swapchain on the explicitly observed WARP adapter. Its clear, rect,
+rounded-rect, and two-stop gradient path uses descriptor heaps, a root signature,
+and a simple HLSL PSO compiled through system `D3DCompile`; Present is fence
+synced and swapchain buffer readback is checksummed. The route also covers resize
+and one-shot CPU fallback. `scripts/run-gpu-presentation-windows.mjs` runs twice,
+requires byte-identical canonical report bytes, and writes
+`artifacts/gpu-presentation-windows/`. Missing WARP swapchain/Present support
+reports an explicit `SKIP:` under `compile-only-no-runtime-evidence` or
+`unavailable-no-runtime-evidence`, never a fabricated pass. Candidate CI run
+`50657952269` (Windows job `156314066876`, code commit `0c82cbd`) observed the
+route pass under boundary `hidden-hwnd-warp-not-physical-desktop-L3` with driver
+`warp`, adapter `Microsoft Basic Render Driver` (vendor `0x1414`, device
+`0x008c`), feature level `11_0`, API `Direct3D 12 feature level 11_0`, window
+`hidden-win32-hwnd`, format `dxgi-bgra8-unorm`, 4 frames, readback/repeat
+checksum `6107042109939097997`, resize `40x24` checksum
+`16119681303077079437`, zero fallback events, and byte-identical repeat reports.
+This is hidden-HWND WARP virtual behavior evidence, not physical-desktop L3,
+real-display resize/present timing, hardware-adapter evidence, or physical GPU
+hardware.
 
 Fresh Windows CI evidence is recorded in `matrix.json`
 `d3d12Evidence.observedWindowsRun`: MoUI-Sun CI run `50534867927` (Windows job
@@ -403,11 +509,16 @@ level `11.0`, package tests `12/12`. The legacy proof had 436 non-clear pixels
 at FNV-1a64 checksum `17774717492367158877`, and all 11 accepted shared
 fill/clip/transform/opacity/proof-only texture scenes were repeat-identical and
 matched GLES checksums; the five stroke fixtures reported
-`gate-rejected-cpu-fallback`. This is offscreen WARP runtime evidence under
+`gate-rejected-cpu-fallback`. Candidate CI run `50657952269` Windows job
+`156314066876` at code commit `0c82cbd` observed D3D12 package `16/16`, D3D12
+smoke `2/2`, and D3D12 presentation `3/3`; its offscreen WARP smoke re-observed
+legacy checksum `17774717492367158877`, all 11 accepted shared scenes
+repeat-identical matching GLES, and five strokes `gate-rejected-cpu-fallback`.
+This is offscreen WARP runtime evidence under
 boundary `offscreen-warp-not-physical-desktop-L3`; hardware-adapter D3D12
 runtime evidence remains unobserved, and it does not promote Windows Vulkan or
-GLES cells, physical desktop L3, swapchain/native-window presentation, or
-unsupported commands.
+GLES cells, physical desktop L3, hardware-adapter or real-display presentation,
+or unsupported commands.
 
 The D3D12 command gate accepts `Clear`, `FillRect`, `FillRoundedRect`,
 `FillRoundedRectBrush` with solid or two-stop linear/radial payloads, and the
@@ -434,6 +545,8 @@ moon test moui_sun_renderer/gles --target native
 moon test tests/gles_smoke --target native
 EGL_PLATFORM=surfaceless LIBGL_ALWAYS_SOFTWARE=1 moon run tests/gles_smoke --target native
 node scripts/run-gles-smoke.mjs
+moon test tests/gles_presentation --target native
+node scripts/run-gpu-presentation-linux.mjs --backend gles
 ```
 
 The internal `moui_sun_renderer/gles` package owns a typed probe (`Ready`,
@@ -474,9 +587,35 @@ Vulkan values recorded under `vulkanEvidence.localLlvmPipeRun` and
 `glesEvidence.localLlvmPipeRun`. Fresh main CI run `50534867927` Linux job
 `155929363786` observed GLES pass on Mesa `25.2.8-0ubuntu0.24.04.5` with the
 same legacy checksum and 16 repeat-identical features, while Vulkan smoke
-skipped because no usable physical device was present. Both Linux Vulkan and
-GLES evidence are offscreen scope, not physical-desktop L3, physical Android,
-CPU pixel parity, or swapchain presentation.
+skipped because no usable physical device was present. Candidate CI run
+`50657952269` Linux job `156314066959` at code commit `0c82cbd` re-observed
+GLES package `11/11` and the offscreen smoke pass with legacy checksum
+`13094778244054615789` and all 16 features repeat-identical, and Vulkan package
+`13/13` with offscreen smoke legacy checksum `6107042109939097997` and all 16
+features repeat-identical. Both Linux Vulkan and GLES evidence are offscreen
+scope, not physical-desktop L3, physical Android, CPU pixel parity, or physical
+GPU hardware. The separate Linux EGL X11 window-surface route is recorded under
+`glesEvidence.presentationObservation`.
+
+`tests/gles_presentation` consumes the backend-neutral
+`moui_sun_renderer/gpu_presentation` contract, selects an EGL display/config for
+a native X11 window (`EGL_PLATFORM=x11` or default), calls
+`eglCreateWindowSurface`/`eglMakeCurrent`, renders the proven clear/rect/
+rounded/two-stop-gradient subset, reads pixels with `glReadPixels` before
+`eglSwapBuffers`, and verifies resize/rebuild. `scripts/run-gpu-presentation-linux.mjs --backend gles`
+reuses the same Xvfb runner and writes
+`artifacts/gpu-presentation-linux/gles/`; missing EGL/X11 surface support reports
+an explicit `SKIP:` under `unavailable-no-runtime-evidence`. Candidate CI run
+`50657952269` (Linux job `156314066959`, code commit `0c82cbd`) observed the
+route pass under boundary `xvfb-llvmpipe-virtual-window-not-physical-desktop-L3`
+with driver `llvmpipe`, driver version
+`OpenGL ES 3.2 Mesa 25.2.8-0ubuntu0.24.04.5`, adapter
+`llvmpipe (LLVM 20.1.2, 256 bits)`, API `GLES 2.0 / EGL 1.5`, window
+`x11-egl-window`, format `egl-window-rgba8`, 4 frames, readback/repeat checksum
+`6107042109939097997`, resize `40x24` checksum `16119681303077079437`, zero
+fallback events, and byte-identical repeat reports. This is virtual-display
+behavior evidence, not physical-desktop L3, real-display resize/present timing,
+Android runtime, or physical GPU hardware.
 
 The GLES command gate accepts `Clear`, `FillRect`, `StrokeRect`,
 `FillRoundedRect`, `StrokeRoundedRect`, `FillRoundedRectBrush`,
@@ -508,8 +647,9 @@ run uses `offscreen-gles-android-host-sim`. The Android NDK route compiles and
 links `sun_gles.c` for `arm64-v8a` and `x86_64` against system
 `libEGL`/`libGLESv2`, recording per-ABI status in `artifacts/android/build.json`.
 Neither route claims an Android runtime, emulator, or physical-device proof, and
-GLES frames still present through the host CPU route after readback rather than
-a GLES swapchain or native window.
+the offscreen GLES frames still present through the host CPU route after
+readback; the separate Linux EGL window-surface presentation route presents
+through `eglSwapBuffers` under Xvfb, not Android runtime evidence.
 
 ## Status vocabulary
 
@@ -768,6 +908,23 @@ API probes explicitly skipped without an input-method/display session. No
 compile/link, mapping, probe, or seam result is counted as platform IME
 runtime observation or promotes `inputIme`/any parity cell.
 The macOS and Windows jobs keep their existing Sun test and golden coverage.
+The Linux and Windows jobs run `moui_sun_renderer/gpu_presentation` contract
+tests; the Linux job also runs the Node GPU presentation report validator tests
+(`node --test scripts/gpu-presentation-report.test.mjs`). The bounded Linux job
+installs Mesa lavapipe Vulkan ICD and system EGL/X11 packages through
+`scripts/set_linux_deps.sh`, starts or reuses `Xvfb :99` with screen
+`320x240x24`, runs `scripts/run-gpu-presentation-linux.mjs --backend vulkan`
+and `--backend gles` (each itself launches the proof twice and requires
+byte-identical canonical report bytes), and uploads `artifacts/gpu-presentation-linux/`.
+The runner does not preflight the ICD: it sets `DISPLAY`,
+`VK_DRIVER_FILES`/`VK_ICD_FILENAMES` to `/usr/share/vulkan/icd.d/lvp_icd.json`,
+`EGL_PLATFORM=x11`, and `LIBGL_ALWAYS_SOFTWARE=1`, then maps backend
+loader/ICD/surface skips to explicit `SKIP:` reports.
+The bounded Windows job runs `scripts/run-gpu-presentation-windows.mjs`, which
+executes the hidden-HWND WARP proof twice and requires byte-identical reports,
+and uploads `artifacts/gpu-presentation-windows/`; a missing WARP swapchain or
+Present path records an explicit `SKIP:` and never becomes a pass. These steps
+are virtual/headless behavior evidence, never physical-desktop L3.
 The Linux job also runs the internal Vulkan package and
 `scripts/run-vulkan-smoke.mjs`; the Windows job runs the Vulkan package through
 the portable loader path. Missing Vulkan drivers report `SKIP` and do not turn
@@ -800,3 +957,16 @@ main CI run `50534867927` observed wasm-gc core `813/813` and scene `2/2`,
 headless Google Chrome `158.0.8127.88` pass the real DOM Canvas2D route with
 checksum `2412021406753178770`, `6144` pixels / `24576` bytes, and two stable
 runs.
+Candidate CI run `50657952269` (code commit `0c82cbd`) observed all six jobs
+pass: Linux job `156314066959`, macOS job `156314066970`, Windows job
+`156314066876`, iOS job `156314066661`, Android job `156314067014`, and
+HarmonyOS job `156314066976`. The Linux job observed Vulkan package `13/13`,
+GLES package `11/11`, GPU presentation contract `11/11`,
+report validator `8/8`, proof contract `4/4`, core `1030/1030`, renderer
+`186/186`, golden `4/4`, and the two virtual X11 presentation passes; the
+Windows job observed D3D12 package `16/16`, D3D12 smoke `2/2`, D3D12
+presentation `3/3`, presentation contract `11/11`, and the hidden-HWND WARP
+pass. Mobile jobs observed the explicit
+simulator, KVM, and OHOS-toolchain `SKIP:` reasons recorded above; no physical
+desktop, physical GPU hardware, physical Android/iOS device, or real-display
+timing claim is made.

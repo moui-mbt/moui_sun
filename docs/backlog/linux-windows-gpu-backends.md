@@ -5,9 +5,17 @@ and GLES backends, offscreen visual proofs for Vulkan, GLES, and D3D12, and a
 shared backend-neutral proof contract covering strokes, rectangular clip,
 affine transform, nested opacity, and proof-only RGBA8 texture upload/composite
 are checked in; fresh main CI run `50534867927` observed repeat-identical
-checksums for the 11 accepted shared D3D12 scenes on Windows. Native swapchain
-presentation, public image/atlas paths, rounded/path clips, D3D12 strokes and
-the remaining GPU command families remain open.
+checksums for the 11 accepted shared D3D12 scenes on Windows. A backend-neutral
+native-window presentation contract (`GpuPresentationTarget` / `GpuPresenter`,
+deterministic report validator, and one-shot CPU fallback) plus internal
+virtual-window swapchain routes for Vulkan/X11, GLES/EGL X11, and D3D12
+hidden-HWND WARP are checked in and observed in CI run `50657952269` (Linux job
+`156314066959`, Windows job `156314066876`, code commit `0c82cbd`). Those
+proofs use boundaries `xvfb-llvmpipe-virtual-window-not-physical-desktop-L3`
+and `hidden-hwnd-warp-not-physical-desktop-L3`; public image/atlas paths,
+rounded/path clips, D3D12 strokes, physical-desktop L3, real-display resize
+timing, hardware-adapter D3D12 evidence, and remaining GPU command families
+remain open.
 
 Sun keeps the existing CPU/softbuffer path on Linux and Windows. Production
 presentation comes from the MoUI host's `HostSurface.cpu_present` /
@@ -27,7 +35,9 @@ standalone Linux helper is a no-op.
 - Windows: D3D12 is the first candidate and is now implemented as an internal
   offscreen visual backend. It owns explicit device/queue/resource lifetime
   and keeps the CPU fallback available when device creation or presentation
-  fails; native HWND/swapchain presentation remains future work.
+  fails. An internal hidden-HWND DXGI swapchain route is implemented and proven
+  on WARP in virtual CI; hardware-adapter and physical-desktop behavior remain
+  open.
 - Windows Vulkan follows D3D12, and Windows GLES follows Vulkan and precedes
   CPU. Windows links the portable GLES unavailable shim, with no Windows
   runtime GLES proof.
@@ -52,10 +62,13 @@ hardware and the existing MoUI native-surface capability.
 - `moui_sun_renderer/d3d12` is a native-only Windows internal package with
   typed probe status (`Ready`, `LoaderMissing`, `NoAdapter`, `Unsupported`,
   `InitFailed`), device/queue/context lifecycle, and an offscreen R8G8B8A8
-  target read back through a GPU buffer. It resolves only `d3d12.dll`,
-  `dxgi.dll`, and `d3dcompiler_47.dll`, compiles HLSL through the system
-  `D3DCompile`, and obtains WARP explicitly through
-  `IDXGIFactory4::EnumWarpAdapter` instead of mislabeling a default adapter.
+  target read back through a GPU buffer. It resolves `d3d12.dll`, `dxgi.dll`,
+  and `d3dcompiler_47.dll` at runtime, compiles HLSL through the system
+  `D3DCompile`, and links only the system import libraries `d3d12.lib`,
+  `dxgi.lib`, `user32.lib`, and `kernel32.lib`; `d3dcompiler_47.lib` is not
+  linked because the Windows runner lacks it. It obtains WARP explicitly
+  through `IDXGIFactory4::EnumWarpAdapter` instead of mislabeling a default
+  adapter.
   Its internal RGBA8 texture path binds the sampled texture through a
   shader-visible CBV/SRV/UAV descriptor heap and SRV descriptor table. Linux
   and macOS link `sun_d3d12_unavailable.c`, a typed loader-missing shim.
@@ -75,6 +88,29 @@ hardware and the existing MoUI native-surface capability.
   `texture_composite`. The texture fixture uploads a deterministic 4x4 RGBA8
   quadrant pattern, composites it at 0.5 opacity over the offscreen target, and
   exercises a rectangular-clipped draw.
+- `moui_sun_renderer/gpu_presentation` defines the backend-neutral
+  `GpuPresentationTarget`/`GpuPresenter` seam, native-window or host-surface
+  descriptors, logical size and scale, acquire/render/present/readback/resize/
+  dispose ordering, typed loader/ICD/surface/swapchain/present/timeout/resize
+  errors, driver/adapter/version metadata, deterministic JSON report
+  serialization, and boundary labels. `GpuPresentationController` activates a
+  pre-bound CPU companion exactly once on initialization or presentation
+  failure, forces a full repaint, and never retries the GPU backend per frame.
+- The internal Vulkan presentation route creates win32 or XCB/X11
+  `VkSurfaceKHR`/`VkSwapchainKHR` objects on top of the unchanged offscreen
+  backend, renders the proven clear/rect/rounded/gradient subset into swapchain
+  images, synchronizes queue present, reads back before/after, and rebuilds on
+  resize. `sun_vulkan_unavailable.c` remains the portable typed-failure shim.
+- The internal GLES presentation route selects an X11 EGL display/config,
+  calls `eglCreateWindowSurface`, `eglMakeCurrent`, renders the proven subset,
+  calls `eglSwapBuffers`, reads back with `glReadPixels`, and rebuilds on
+  resize. The surfaceless PBuffer offscreen path and `sun_gles_unavailable.c`
+  shim remain unchanged.
+- The internal D3D12 presentation route creates a hidden Win32 HWND and DXGI
+  swapchain through `CreateSwapChainForHwnd` on WARP, uses descriptor heaps,
+  root/simple PSO, clear/rect/rounded/gradient command lowering, fence-synced
+  `Present`, swapchain-buffer readback verification, and resize rebuild.
+  `sun_d3d12_unavailable.c` remains the portable typed-failure shim.
 - The GLES proof uses the shared 76-byte visual wire geometry and renders a
   deterministic 64x32 clear, rect, rounded rect, two-stop linear gradient, and
   two-stop radial gradient scene, followed by the shared feature/texture
@@ -119,6 +155,15 @@ hardware and the existing MoUI native-surface capability.
   frames.
 - Linux CI runs the Vulkan package and `scripts/run-vulkan-smoke.mjs`. Missing
   drivers are an explicit `SKIP`; the smoke does not fabricate a pass.
+- Linux CI installs Mesa's Vulkan ICD and system loader/facilities through
+  `scripts/set_linux_deps.sh`, starts or reuses Xvfb (`:99`, screen
+  `320x240x24`), and runs `node scripts/run-gpu-presentation-linux.mjs
+  --backend vulkan` and `--backend gles` twice. The runner has no separate ICD
+  preflight: it sets `DISPLAY`, `VK_DRIVER_FILES`/`VK_ICD_FILENAMES` to
+  `/usr/share/vulkan/icd.d/lvp_icd.json`, `EGL_PLATFORM=x11`, and
+  `LIBGL_ALWAYS_SOFTWARE=1`, then maps backend loader/ICD/surface skips to an
+  explicit `SKIP:`; missing ICD/EGL/display or Xvfb is never reported as a
+  pass.
 - Linux CI runs the GLES package, the smoke source, and exactly one proof step
   through `scripts/run-gles-smoke.mjs`. The wrapper writes
   `artifacts/gles-smoke/report.json`, requires repeat pixel/checksum equality
@@ -149,8 +194,18 @@ hardware and the existing MoUI native-surface capability.
   shadows, layers, filters, shader effects, rounded/path clips, platform-view
   pixels, and overlays remain CPU-only.
 - Windows CI compiles and tests the native Vulkan package through the same
-  loader path, but fresh main CI runtime probes skipped because Vulkan/GLES
-  loaders were missing and no Windows physical-device proof has been recorded.
+  loader path. Fresh candidate CI observed
+  `SKIP: MoUI Vulkan whitebox skipped: Vulkan loader missing`,
+  `SKIP: MoUI Vulkan proof skipped: Vulkan loader not found`,
+  `SKIP: MoUI Vulkan whitebox shared proof skipped: Vulkan loader not found`,
+  `SKIP: MoUI Vulkan hybrid test skipped: Vulkan loader not found`, and
+  `SKIP: MoUI Vulkan hybrid conic test skipped: Vulkan loader not found`; no
+  Windows runtime Vulkan physical-device proof has been recorded. The Windows
+  GLES shim emitted
+  `SKIP: MoUI GLES whitebox skipped: GLES loader missing: system EGL/GLES backend is not compiled for this host`,
+  `SKIP: MoUI GLES proof skipped: GLES loader not found`,
+  `SKIP: MoUI GLES whitebox shared proof skipped: GLES loader not found`, and
+  `SKIP: MoUI GLES hybrid test skipped: GLES loader not found`.
 - Windows CI compiles and tests the native D3D12 package and runs exactly one
   D3D12 proof step through `scripts/run-d3d12-smoke.mjs`, uploading
   `artifacts/d3d12-smoke/`. The wrapper requires two byte-identical renders and
@@ -160,6 +215,13 @@ hardware and the existing MoUI native-surface capability.
   no system loader/compiler/adapter exists. Linux compiles the same package and
   smoke through the portable shim and reports a loader-missing `SKIP:` with its
   observed stage diagnostic.
+- Windows CI runs `node scripts/run-gpu-presentation-windows.mjs` twice on a
+  hidden Win32 HWND. The runner accepts `passed` only on Windows with boundary
+  `hidden-hwnd-warp-not-physical-desktop-L3`; `skipped` requires
+  `loader-missing:` or `surface-unavailable:`, and an unavailable WARP
+  swapchain produces compile-only route evidence with
+  `compile-only-no-runtime-evidence` and an explicit
+  `SKIP: swapchain-unsupported: ...` rather than a runtime observation.
 - Fresh main CI run `50534867927` (Windows job `155929363640` at commit
   `f3d0b75`) observed `12/12` D3D12 package tests and a passing D3D12 WARP run
   on `Microsoft Basic Render Driver`
@@ -171,9 +233,48 @@ hardware and the existing MoUI native-surface capability.
   while the five stroke fixtures reported `gate-rejected-cpu-fallback`. An
   earlier run `50485046515` observed the
   legacy proof only. This is offscreen runtime evidence under boundary
-  `offscreen-warp-not-physical-desktop-L3`, not physical-desktop L3,
-  hardware-adapter runtime evidence, or native-window presentation;
-  unavailable hosts remain explicit `SKIP` with observed stage diagnostics.
+  `offscreen-warp-not-physical-desktop-L3`; that offscreen run does not prove
+  physical-desktop L3, hardware-adapter runtime evidence, or native-window
+  presentation. Unavailable hosts remain explicit `SKIP` with stage
+  diagnostics.
+- CI run `50657952269` (Linux job `156314066959`, code commit `0c82cbd`) passed
+  `moui_sun_renderer/gpu_presentation` `11/11`, the report validator `8/8`,
+  Vulkan package `13/13`, GLES package `11/11`, and both X11 presentation
+  proofs; the same job re-observed the Vulkan offscreen smoke pass on
+  `llvmpipe (LLVM 20.1.2, 256 bits)` with legacy checksum
+  `6107042109939097997` and all 16 features repeat-identical, plus the GLES
+  offscreen smoke pass with legacy checksum `13094778244054615789` and all 16
+  features repeat-identical. Vulkan reported `llvmpipe (LLVM 20.1.2, 256
+  bits)`, driver
+  `104865800`, API `Vulkan 1.4.318`, window `x11-window`, format
+  `bgra8-unorm-swizzle-rgba8`, 4 frames, readback/repeat checksum
+  `6107042109939097997`, resize `40x24` checksum `16119681303077079437`,
+  and repeat-identical reports. GLES reported Mesa `llvmpipe`, driver
+  `OpenGL ES 3.2 Mesa 25.2.8-0ubuntu0.24.04.5`, API `GLES 2.0 / EGL 1.5`,
+  window `x11-egl-window`, format `egl-window-rgba8`, the same frame/checksum/
+  resize values, and repeat-identical reports. Both use boundary
+  `xvfb-llvmpipe-virtual-window-not-physical-desktop-L3` and report zero
+  fallback events; they are virtual behavior evidence, not physical-desktop L3
+  or physical GPU hardware evidence.
+- CI run `50657952269` Windows job `156314066876` passed D3D12 package tests
+  `16/16`, D3D12 smoke `2/2`, and the hidden-HWND WARP presentation proof
+  `3/3` twice; the offscreen WARP smoke re-observed legacy checksum
+  `17774717492367158877`, all 11 accepted shared scenes repeat-identical
+  matching GLES, and five strokes `gate-rejected-cpu-fallback`. The observed
+  presentation run reported
+  adapter `Microsoft Basic Render Driver` (vendor `0x1414`, device `0x008c`),
+  feature level `11_0`, driver `warp`, window `hidden-win32-hwnd`, format
+  `dxgi-bgra8-unorm`, 4 frames, readback/repeat checksum
+  `6107042109939097997`, resize `40x24` checksum `16119681303077079437`,
+  and zero fallback events under boundary
+  `hidden-hwnd-warp-not-physical-desktop-L3`. A Linux host running the Windows
+  runner exits with explicit `SKIP: surface-unavailable: D3D12 hidden Win32
+  HWND is unavailable on this host (portable shim)` and boundary
+  `unavailable-no-runtime-evidence`.
+- CI run `50657952269` Windows job `156314066876` observed Vulkan package
+  `13/13` and GLES shim `11/11`, but emitted only explicit loader `SKIP:`
+  lines for those portable runtime probes (listed above), with no Windows
+  Vulkan/GLES runtime device evidence.
 - Fresh main CI run `50534867927` observed Android `1024/1024` host tests,
   GLES package `12/12` host-simulated and whitebox `7/7`, NDK compile/link of
   `sun_gles.c` for `arm64-v8a` and `x86_64` against system
@@ -201,34 +302,35 @@ hardware and the existing MoUI native-surface capability.
 - Keep GPU jobs opt-in; they must not become default CI without owner-provided
   hardware.
 
-The implementation, selection, fallback, provider-boundary, and offscreen smoke
-criteria, including shared backend-neutral fixture/texture proof, GLES/Android
-compile/link evidence, and D3D12 Windows WARP evidence for the legacy proof
-plus the 11 accepted shared scenes, are represented by the checked-in tests.
+The implementation, selection, fallback, provider-boundary, offscreen smoke,
+and native-window presentation criteria are represented by the checked-in
+tests, including shared backend-neutral fixture/texture proof,
+GLES/Android compile/link evidence, D3D12 Windows WARP offscreen evidence for
+the legacy proof plus the 11 accepted shared scenes, and virtual-window
+presentation proofs for Vulkan/X11, GLES/EGL X11, and D3D12 hidden HWND.
 Golden/parity comparison against CPU, performance parity, a physical GPU
-budget, hardware-adapter D3D12 evidence beyond WARP, Android runtime evidence,
-and swapchain/native-window presentation are still open.
+budget, physical-desktop L3, real-display resize/present timing,
+hardware-adapter D3D12 evidence beyond WARP, Android runtime evidence, macOS
+Metal swapchain changes, public image/atlas paths, and remaining command
+families remain open.
 
 ## Explicit non-goals
 
-- No D3D12 swapchain, native-window presentation, public image/atlas path, image
-  decoder, text atlas, path rasterizer, shadow blur, filter, layer compositor,
-  or platform-view/overlay pass in this item. The internal proof-only RGBA8
+- No physical-desktop L3, physical-GPU hardware, or hardware-adapter swapchain
+  claim in this item. The D3D12 hidden-HWND WARP and Vulkan/GLES Xvfb proof
+  routes are virtual/headless behavior evidence only. No public image/atlas
+  path, image decoder, text atlas, path rasterizer, shadow blur, filter, layer
+  compositor, or platform-view/overlay pass. The internal proof-only RGBA8
   upload/composite path is not public image support or a transformed texture
-  contract. Public image and the remaining commands route to CPU once; the
-  proven pixels are limited to the offscreen legacy visual subset plus the
-  shared gate-audited fixtures, and WARP offscreen rendering is not
-  physical-desktop L3.
-- No Vulkan swapchain, native-window presentation, public image decoder or
-  atlas/cache lifecycle, rounded/path clips, or text atlas pass in this item.
-  The shared RGBA8 upload/composite proof is internal-only. Those public
-  commands route to CPU once.
-- No GLES swapchain/native-window presentation, public image decoder or
-  atlas/cache lifecycle, rounded/path clips, text atlas, path rasterizer,
-  shadow blur, filter, layer compositor, or platform-view/overlay pass in this
-  item. The proof-only RGBA8 upload/composite path is not public image support;
-  remaining public commands route to CPU once, and proven pixels are limited to
-  the offscreen legacy visual subset plus the shared fixtures.
+  contract; remaining public commands route to CPU once.
+- No Vulkan public image decoder or atlas/cache lifecycle, rounded/path clips,
+  text atlas, or physical-desktop swapchain claim. The X11 swapchain route
+  proves the existing clear/rect/rounded/gradient subset under Xvfb; shared
+  RGBA8 upload/composite remains internal-only.
+- No GLES public image decoder or atlas/cache lifecycle, rounded/path clips,
+  text atlas, path rasterizer, shadow blur, filter, layer compositor, or
+  platform-view/overlay pass. The X11 EGL window-surface proof covers the
+  existing visual subset under Xvfb; remaining public commands route to CPU.
 - No physical-desktop L3 proof from llvmpipe offscreen rendering and no physical
   Android device proof from NDK compile/link or host simulation.
 - No new public MoUI provider.

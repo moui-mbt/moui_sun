@@ -258,8 +258,10 @@ async fn compile_metal_archive(module_root : String) -> String {
 ///|
 /// Compile the dependency-free Vulkan translation unit into a static archive.
 /// The system loader is resolved with `dlopen`/`LoadLibrary`, so no Vulkan SDK,
-/// import library, or third-party wrapper is needed. The archive is linked only
-/// into the internal Vulkan package through `link_configs`.
+/// import library, or third-party wrapper is needed. Windows links only the
+/// system user32/kernel32 import libraries for the hidden-HWND surface route.
+/// The archive is linked only into the internal Vulkan package through
+/// `link_configs`.
 async fn compile_vulkan_archive(
   module_root : String,
   platform : String,
@@ -399,9 +401,10 @@ async fn compile_gles_archive(module_root : String) -> String {
 ///|
 /// Compile the Windows-only D3D12 translation unit with the system MSVC
 /// compiler. The implementation resolves `d3d12.dll`, `dxgi.dll`, and
-/// `d3dcompiler_47.dll` at runtime, so the archive carries no DirectX import
-/// library or helper dependency. The portable shim remains the only native
-/// source on Linux and macOS.
+/// `d3dcompiler_47.dll` at runtime and links only the system import libraries
+/// (`d3d12.lib`, `dxgi.lib`, `user32.lib`, `kernel32.lib`) without a DirectX
+/// SDK helper library or `d3dcompiler_47.lib`. The portable shim remains the
+/// only native source on Linux and macOS.
 async fn compile_d3d12_archive(module_root : String) -> String {
   let native_dir = path_join(module_root, "d3d12/native")
   let sources : Array[String] = [
@@ -469,9 +472,9 @@ async fn main {
     let archive = compile_vulkan_archive(module_root, platform)
     let archive_link = link_path(archive)
     let flags = if platform == "windows" {
-      archive_link
+      archive_link + " user32.lib kernel32.lib"
     } else {
-      archive_link + " -ldl"
+      archive_link + " -ldl -lX11 -lxcb"
     }
     link_configs.push(("wzzc-dev/moui_sun_renderer/vulkan", flags))
   }
@@ -479,14 +482,14 @@ async fn main {
     let archive = compile_gles_archive(module_root)
     link_configs.push((
       "wzzc-dev/moui_sun_renderer/gles",
-      link_path(archive) + " -ldl",
+      link_path(archive) + " -ldl -lX11",
     ))
   }
   if platform == "windows" {
     let archive = compile_d3d12_archive(module_root)
     link_configs.push((
       "wzzc-dev/moui_sun_renderer/d3d12",
-      link_path(archive),
+      link_path(archive) + " d3d12.lib dxgi.lib user32.lib kernel32.lib",
     ))
   }
   emit([], link_configs)

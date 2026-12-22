@@ -20,10 +20,23 @@
 #include <windows.h>
 #define SUN_VK_LOADER_NAME "vulkan-1.dll"
 typedef HMODULE SunVkLibrary;
+#define SUN_VK_WIN32_WINDOW 1
 #else
 #include <dlfcn.h>
 #define SUN_VK_LOADER_NAME "libvulkan.so.1"
 typedef void *SunVkLibrary;
+#if defined(__linux__) && !defined(SUN_NATIVE_WINDOW_UNAVAILABLE)
+#if defined(__has_include)
+#if __has_include(<X11/Xlib.h>)
+#include <X11/Xlib.h>
+#define SUN_VK_XLIB_WINDOW 1
+#endif
+#if __has_include(<xcb/xcb.h>)
+#include <xcb/xcb.h>
+#define SUN_VK_XCB_WINDOW 1
+#endif
+#endif
+#endif
 #endif
 
 #ifndef SUN_VK_EXPORT
@@ -44,6 +57,28 @@ typedef void *SunVkLibrary;
 #define SUN_VK_NO_PHYSICAL_DEVICE 3
 #define SUN_VK_UNSUPPORTED 4
 #define SUN_VK_INIT_FAILED 5
+
+// Presentation status codes are kept separate from the offscreen probe status
+// so the existing smoke contract stays byte-for-byte compatible.
+#define SUN_VK_PRES_OK 1
+#define SUN_VK_PRES_LOADER_MISSING 10
+#define SUN_VK_PRES_ICD_MISSING 11
+#define SUN_VK_PRES_SURFACE_UNAVAILABLE 12
+#define SUN_VK_PRES_SWAPCHAIN_UNSUPPORTED 13
+#define SUN_VK_PRES_PRESENT_FAILED 14
+#define SUN_VK_PRES_ACQUIRE_TIMEOUT 15
+#define SUN_VK_PRES_RESIZE_NEEDED 16
+#define SUN_VK_PRES_INIT_FAILED 17
+#define SUN_VK_PRES_READBACK_FAILED 18
+#define SUN_VK_PRES_INVALID_TARGET 19
+
+#define SUN_VK_SURFACE_DEFAULT 0
+#define SUN_VK_SURFACE_XLIB 1
+#define SUN_VK_SURFACE_XCB 2
+#define SUN_VK_SURFACE_WIN32 3
+
+#define SUN_VK_ACQUIRE_TIMEOUT_NS 5000000000ULL
+#define SUN_VK_SWAP_IMAGE_LIMIT 16
 
 typedef void *(*SunPfnGetInstanceProcAddr)(VkInstance, const char *);
 typedef VkResult (*SunPfnCreateInstance)(const VkInstanceCreateInfo *,
@@ -273,6 +308,62 @@ typedef VkResult (*SunPfnQueueSubmit)(VkQueue,
                                       const VkSubmitInfo *,
                                       VkFence);
 typedef VkResult (*SunPfnQueueWaitIdle)(VkQueue);
+typedef void *(*SunPfnGetDeviceProcAddr)(VkDevice, const char *);
+typedef VkResult (*SunPfnCreateXlibSurfaceKHR)(
+  VkInstance,
+  const VkXlibSurfaceCreateInfoKHR *,
+  const void *,
+  VkSurfaceKHR *);
+typedef VkResult (*SunPfnCreateXcbSurfaceKHR)(
+  VkInstance,
+  const VkXcbSurfaceCreateInfoKHR *,
+  const void *,
+  VkSurfaceKHR *);
+typedef VkResult (*SunPfnCreateWin32SurfaceKHR)(
+  VkInstance,
+  const VkWin32SurfaceCreateInfoKHR *,
+  const void *,
+  VkSurfaceKHR *);
+typedef void (*SunPfnDestroySurfaceKHR)(VkInstance,
+                                        VkSurfaceKHR,
+                                        const void *);
+typedef VkResult (*SunPfnGetPhysicalDeviceSurfaceSupportKHR)(VkPhysicalDevice,
+                                                              uint32_t,
+                                                              VkSurfaceKHR,
+                                                              VkBool32 *);
+typedef VkResult (*SunPfnGetPhysicalDeviceSurfaceCapabilitiesKHR)(
+  VkPhysicalDevice,
+  VkSurfaceKHR,
+  VkSurfaceCapabilitiesKHR *);
+typedef VkResult (*SunPfnGetPhysicalDeviceSurfaceFormatsKHR)(
+  VkPhysicalDevice,
+  VkSurfaceKHR,
+  uint32_t *,
+  VkSurfaceFormatKHR *);
+typedef VkResult (*SunPfnGetPhysicalDeviceSurfacePresentModesKHR)(
+  VkPhysicalDevice,
+  VkSurfaceKHR,
+  uint32_t *,
+  uint32_t *);
+typedef VkResult (*SunPfnCreateSwapchainKHR)(VkDevice,
+                                             const VkSwapchainCreateInfoKHR *,
+                                             const void *,
+                                             VkSwapchainKHR *);
+typedef void (*SunPfnDestroySwapchainKHR)(VkDevice,
+                                          VkSwapchainKHR,
+                                          const void *);
+typedef VkResult (*SunPfnGetSwapchainImagesKHR)(VkDevice,
+                                                VkSwapchainKHR,
+                                                uint32_t *,
+                                                VkImage *);
+typedef VkResult (*SunPfnAcquireNextImageKHR)(VkDevice,
+                                              VkSwapchainKHR,
+                                              uint64_t,
+                                              VkSemaphore,
+                                              VkFence,
+                                              uint32_t *);
+typedef VkResult (*SunPfnQueuePresentKHR)(VkQueue,
+                                          const VkPresentInfoKHR *);
 
 typedef struct {
   SunPfnGetInstanceProcAddr get_instance_proc;
@@ -343,6 +434,24 @@ typedef struct {
   SunPfnWaitForFences wait_for_fences;
   SunPfnQueueSubmit queue_submit;
   SunPfnQueueWaitIdle queue_wait_idle;
+  SunPfnGetDeviceProcAddr get_device_proc;
+  SunPfnCreateXlibSurfaceKHR create_xlib_surface;
+  SunPfnCreateXcbSurfaceKHR create_xcb_surface;
+  SunPfnCreateWin32SurfaceKHR create_win32_surface;
+  SunPfnDestroySurfaceKHR destroy_surface;
+  SunPfnGetPhysicalDeviceSurfaceSupportKHR
+    get_physical_device_surface_support;
+  SunPfnGetPhysicalDeviceSurfaceCapabilitiesKHR
+    get_physical_device_surface_capabilities;
+  SunPfnGetPhysicalDeviceSurfaceFormatsKHR
+    get_physical_device_surface_formats;
+  SunPfnGetPhysicalDeviceSurfacePresentModesKHR
+    get_physical_device_surface_present_modes;
+  SunPfnCreateSwapchainKHR create_swapchain;
+  SunPfnDestroySwapchainKHR destroy_swapchain;
+  SunPfnGetSwapchainImagesKHR get_swapchain_images;
+  SunPfnAcquireNextImageKHR acquire_next_image;
+  SunPfnQueuePresentKHR queue_present;
 } SunVkApi;
 
 typedef struct {
@@ -425,6 +534,14 @@ static void *sun_vk_lookup(SunVkContext *context, const char *name) {
     memcpy(&(context)->api.field, &sun_vk_proc, sizeof(sun_vk_proc));            \
   } while (0)
 
+#define SUN_VK_LOAD_OPTIONAL(context, field, name)                              \
+  do {                                                                         \
+    void *sun_vk_proc = sun_vk_lookup(context, name);                            \
+    if (sun_vk_proc != NULL) {                                                   \
+      memcpy(&(context)->api.field, &sun_vk_proc, sizeof(sun_vk_proc));          \
+    }                                                                            \
+  } while (0)
+
 static int sun_vk_load_instance_procs(SunVkContext *context) {
   SUN_VK_LOAD(context, destroy_instance, "vkDestroyInstance");
   SUN_VK_LOAD(context, enumerate_physical_devices, "vkEnumeratePhysicalDevices");
@@ -504,6 +621,56 @@ static int sun_vk_load_device_procs(SunVkContext *context) {
   SUN_VK_LOAD(context, wait_for_fences, "vkWaitForFences");
   SUN_VK_LOAD(context, queue_submit, "vkQueueSubmit");
   SUN_VK_LOAD(context, queue_wait_idle, "vkQueueWaitIdle");
+  SUN_VK_LOAD(context, get_device_proc, "vkGetDeviceProcAddr");
+  return 1;
+}
+
+// Surface and swapchain entry points are optional for the offscreen path and
+// are required only for native-window presentation. Keeping these loads out of
+// the base loaders leaves the existing offscreen route unchanged.
+static int sun_vk_load_surface_instance_procs(SunVkContext *context) {
+  SUN_VK_LOAD(context, destroy_surface, "vkDestroySurfaceKHR");
+  SUN_VK_LOAD(context, get_physical_device_surface_support,
+              "vkGetPhysicalDeviceSurfaceSupportKHR");
+  SUN_VK_LOAD(context, get_physical_device_surface_capabilities,
+              "vkGetPhysicalDeviceSurfaceCapabilitiesKHR");
+  SUN_VK_LOAD(context, get_physical_device_surface_formats,
+              "vkGetPhysicalDeviceSurfaceFormatsKHR");
+  SUN_VK_LOAD(context, get_physical_device_surface_present_modes,
+              "vkGetPhysicalDeviceSurfacePresentModesKHR");
+#if defined(SUN_VK_XLIB_WINDOW)
+  SUN_VK_LOAD_OPTIONAL(context, create_xlib_surface, "vkCreateXlibSurfaceKHR");
+#endif
+#if defined(SUN_VK_XCB_WINDOW)
+  SUN_VK_LOAD_OPTIONAL(context, create_xcb_surface, "vkCreateXcbSurfaceKHR");
+#elif defined(SUN_VK_WIN32_WINDOW)
+  SUN_VK_LOAD_OPTIONAL(context, create_win32_surface, "vkCreateWin32SurfaceKHR");
+#endif
+  return 1;
+}
+
+static int sun_vk_load_swapchain_device_procs(SunVkContext *context) {
+  #define SUN_VK_LOAD_DEVICE(context, field, name)                               \
+    do {                                                                         \
+      void *sun_vk_proc = NULL;                                                  \
+      if ((context)->api.get_device_proc != NULL && (context)->device != 0) {    \
+        sun_vk_proc =                                                            \
+          (context)->api.get_device_proc((context)->device, (name));             \
+      }                                                                          \
+      if (sun_vk_proc == NULL) {                                                 \
+        sun_vk_proc = sun_vk_lookup((context), (name));                          \
+      }                                                                          \
+      if (sun_vk_proc == NULL) {                                                 \
+        return 0;                                                                \
+      }                                                                          \
+      memcpy(&(context)->api.field, &sun_vk_proc, sizeof(sun_vk_proc));          \
+    } while (0)
+  SUN_VK_LOAD_DEVICE(context, create_swapchain, "vkCreateSwapchainKHR");
+  SUN_VK_LOAD_DEVICE(context, destroy_swapchain, "vkDestroySwapchainKHR");
+  SUN_VK_LOAD_DEVICE(context, get_swapchain_images, "vkGetSwapchainImagesKHR");
+  SUN_VK_LOAD_DEVICE(context, acquire_next_image, "vkAcquireNextImageKHR");
+  SUN_VK_LOAD_DEVICE(context, queue_present, "vkQueuePresentKHR");
+  #undef SUN_VK_LOAD_DEVICE
   return 1;
 }
 
@@ -991,7 +1158,9 @@ static int sun_vk_create_target(SunVkContext *context,
 }
 
 static int sun_vk_create_pipeline(SunVkContext *context,
-                                  SunVkTarget *target,
+                                  VkRenderPass render_pass,
+                                  int32_t width,
+                                  int32_t height,
                                   VkShaderModule fragment_shader,
                                   VkPipeline *out_pipeline) {
   VkPipelineShaderStageCreateInfo stages[2];
@@ -1061,14 +1230,14 @@ static int sun_vk_create_pipeline(SunVkContext *context,
 
   VkViewport viewport;
   memset(&viewport, 0, sizeof(viewport));
-  viewport.width = (float) target->width;
-  viewport.height = (float) target->height;
+  viewport.width = (float) width;
+  viewport.height = (float) height;
   viewport.minDepth = 0.0f;
   viewport.maxDepth = 1.0f;
   VkRect2D scissor;
   memset(&scissor, 0, sizeof(scissor));
-  scissor.extent.width = (uint32_t) target->width;
-  scissor.extent.height = (uint32_t) target->height;
+  scissor.extent.width = (uint32_t) width;
+  scissor.extent.height = (uint32_t) height;
   VkPipelineViewportStateCreateInfo viewport_state;
   memset(&viewport_state, 0, sizeof(viewport_state));
   viewport_state.sType = VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO;
@@ -1128,7 +1297,7 @@ static int sun_vk_create_pipeline(SunVkContext *context,
   pipeline_info.pColorBlendState = &blend;
   pipeline_info.pDynamicState = &dynamic_state;
   pipeline_info.layout = context->pipeline_layout;
-  pipeline_info.renderPass = target->render_pass;
+  pipeline_info.renderPass = render_pass;
   pipeline_info.subpass = 0;
   if (context->api.create_graphics_pipelines(context->device, 0, 1,
                                              &pipeline_info, NULL,
@@ -1138,7 +1307,13 @@ static int sun_vk_create_pipeline(SunVkContext *context,
   return 1;
 }
 
-static int sun_vk_create_context(SunVkContext **out, int *status) {
+static int sun_vk_create_context_ex(
+  SunVkContext **out,
+  int *status,
+  const char *const *instance_extensions,
+  uint32_t instance_extension_count,
+  const char *const *device_extensions,
+  uint32_t device_extension_count) {
   if (out == NULL || status == NULL) {
     return 0;
   }
@@ -1194,16 +1369,26 @@ static int sun_vk_create_context(SunVkContext **out, int *status) {
   memset(&instance_info, 0, sizeof(instance_info));
   instance_info.sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO;
   instance_info.pApplicationInfo = &app;
+  instance_info.enabledExtensionCount = instance_extension_count;
+  instance_info.ppEnabledExtensionNames = instance_extensions;
   VkResult instance_result =
     context->api.create_instance(&instance_info, NULL, &context->instance);
   if (instance_result != VK_SUCCESS) {
     char message[128];
-    snprintf(message, sizeof(message),
-             "Vulkan instance creation failed (VkResult %d); no usable "
-             "physical device",
-             (int) instance_result);
+    if (instance_extension_count > 0 &&
+        instance_result == VK_ERROR_EXTENSION_NOT_PRESENT) {
+      snprintf(message, sizeof(message),
+               "Vulkan surface instance extension unavailable (VkResult %d)",
+               (int) instance_result);
+      *status = SUN_VK_UNSUPPORTED;
+    } else {
+      snprintf(message, sizeof(message),
+               "Vulkan instance creation failed (VkResult %d); no usable "
+               "physical device",
+               (int) instance_result);
+      *status = SUN_VK_NO_PHYSICAL_DEVICE;
+    }
     sun_vk_copy_info(context, message);
-    *status = SUN_VK_NO_PHYSICAL_DEVICE;
     *out = context;
     return 0;
   }
@@ -1321,10 +1506,19 @@ static int sun_vk_create_context(SunVkContext **out, int *status) {
   device_info.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
   device_info.queueCreateInfoCount = 1;
   device_info.pQueueCreateInfos = &queue_info;
+  device_info.enabledExtensionCount = device_extension_count;
+  device_info.ppEnabledExtensionNames = device_extensions;
   if (context->api.create_device(context->physical_device, &device_info, NULL,
                                  &context->device) != VK_SUCCESS) {
-    sun_vk_copy_info(context, "Vulkan device creation failed");
-    *status = SUN_VK_INIT_FAILED;
+    if (device_extension_count > 0) {
+      sun_vk_copy_info(
+        context,
+        "Vulkan swapchain device extension unavailable (device creation failed)");
+      *status = SUN_VK_UNSUPPORTED;
+    } else {
+      sun_vk_copy_info(context, "Vulkan device creation failed");
+      *status = SUN_VK_INIT_FAILED;
+    }
     *out = context;
     return 0;
   }
@@ -1428,6 +1622,10 @@ static int sun_vk_create_context(SunVkContext **out, int *status) {
   *status = SUN_VK_OK;
   *out = context;
   return 1;
+}
+
+static int sun_vk_create_context(SunVkContext **out, int *status) {
+  return sun_vk_create_context_ex(out, status, NULL, 0, NULL, 0);
 }
 
 static void sun_vk_destroy_context(SunVkContext *context) {
@@ -1587,13 +1785,14 @@ static int sun_vk_draw_proof(SunVkContext *context,
     sun_vk_destroy_target(context, &target);
     return 0;
   }
-  if (!sun_vk_create_pipeline(context, &target, context->visual_shader,
-                              &target.pipeline) ||
+  if (!sun_vk_create_pipeline(context, target.render_pass, width, height,
+                              context->visual_shader, &target.pipeline) ||
       (has_image_item &&
-       !sun_vk_create_pipeline(context, &target, context->image_shader,
-                               &target.image_pipeline)) ||
+       !sun_vk_create_pipeline(context, target.render_pass, width, height,
+                               context->image_shader, &target.image_pipeline)) ||
       (has_composite_item &&
-       !sun_vk_create_pipeline(context, &target, context->composite_shader,
+       !sun_vk_create_pipeline(context, target.render_pass, width, height,
+                               context->composite_shader,
                                &target.composite_pipeline))) {
     sun_vk_destroy_target(context, &target);
     return 0;
@@ -1880,6 +2079,2419 @@ static int sun_vk_draw_proof(SunVkContext *context,
   sun_vk_destroy_texture(context, &texture_resources);
   sun_vk_destroy_target(context, &target);
   return 1;
+}
+
+#if defined(SUN_VK_XLIB_WINDOW)
+typedef struct {
+  Display *display;
+  Window window;
+  int32_t width;
+  int32_t height;
+} SunVkX11Window;
+#endif
+
+#if defined(SUN_VK_XCB_WINDOW)
+typedef struct {
+  xcb_connection_t *connection;
+  xcb_window_t window;
+  int32_t width;
+  int32_t height;
+} SunVkXcbWindow;
+#endif
+
+#if defined(SUN_VK_WIN32_WINDOW)
+typedef struct {
+  HWND hwnd;
+  int32_t width;
+  int32_t height;
+} SunVkWin32Window;
+
+static int sun_vk_win32_query_client_extent(HWND hwnd,
+                                            int32_t *out_width,
+                                            int32_t *out_height) {
+  if (out_width != NULL) {
+    *out_width = 0;
+  }
+  if (out_height != NULL) {
+    *out_height = 0;
+  }
+  if (hwnd == NULL) {
+    return 0;
+  }
+  RECT rect;
+  memset(&rect, 0, sizeof(rect));
+  if (!GetClientRect(hwnd, &rect)) {
+    return 0;
+  }
+  int32_t actual_width = rect.right - rect.left;
+  int32_t actual_height = rect.bottom - rect.top;
+  if (out_width != NULL) {
+    *out_width = actual_width;
+  }
+  if (out_height != NULL) {
+    *out_height = actual_height;
+  }
+  return actual_width > 0 && actual_height > 0;
+}
+
+static int sun_vk_win32_wait_client_extent(HWND hwnd,
+                                           int32_t width,
+                                           int32_t height,
+                                           int32_t *out_live_width,
+                                           int32_t *out_live_height) {
+  if (out_live_width != NULL) {
+    *out_live_width = 0;
+  }
+  if (out_live_height != NULL) {
+    *out_live_height = 0;
+  }
+  for (int attempt = 0; attempt < 100; attempt++) {
+    int32_t live_width = 0;
+    int32_t live_height = 0;
+    if (sun_vk_win32_query_client_extent(hwnd, &live_width, &live_height)) {
+      if (out_live_width != NULL) {
+        *out_live_width = live_width;
+      }
+      if (out_live_height != NULL) {
+        *out_live_height = live_height;
+      }
+      if (live_width == width && live_height == height) {
+        return 1;
+      }
+    }
+    Sleep(10);
+  }
+  return 0;
+}
+#endif
+
+typedef struct {
+  SunVkContext *context;
+  uint64_t display_handle;
+  uint64_t window_handle;
+  int32_t surface_kind;
+  const char *window_backend;
+  VkSurfaceKHR surface;
+  VkSwapchainKHR swapchain;
+  uint32_t image_count;
+  VkImage *images;
+  VkImageView *views;
+  VkFramebuffer *framebuffers;
+  VkRenderPass render_pass;
+  VkPipeline pipeline;
+  VkBuffer readback_buffer;
+  VkDeviceMemory readback_memory;
+  void *readback_mapped;
+  uint64_t readback_size;
+  uint32_t swapchain_format;
+  uint32_t swapchain_color_space;
+  int format_swizzle_bgra;
+  int32_t width;
+  int32_t height;
+  int32_t acquired_valid;
+  int32_t rendered_valid;
+  uint32_t acquired_index;
+  uint64_t acquired_serial;
+  uint32_t frames_presented;
+  uint32_t resize_count;
+  char info[SUN_VK_INFO_BYTES];
+  uint32_t info_len;
+} SunVkPresentationSession;
+
+static void sun_vk_pres_write_status(moonbit_bytes_t out_status,
+                                     int32_t status) {
+  if (out_status == NULL) {
+    return;
+  }
+  int32_t value = status;
+  memcpy(out_status, &value, sizeof(value));
+}
+
+static void sun_vk_pres_write_diag(moonbit_bytes_t out_diag,
+                                   int32_t out_diag_bytes,
+                                   const char *diag) {
+  if (out_diag == NULL || out_diag_bytes <= 0) {
+    return;
+  }
+  if (diag == NULL) {
+    diag = "";
+  }
+  size_t length = strlen(diag);
+  if ((int32_t) length >= out_diag_bytes) {
+    length = (size_t) out_diag_bytes - 1;
+  }
+  memcpy(out_diag, diag, length);
+  out_diag[length] = '\0';
+}
+
+static void sun_vk_pres_write_result(moonbit_bytes_t out_status,
+                                     moonbit_bytes_t out_diag,
+                                     int32_t out_diag_bytes,
+                                     int32_t status,
+                                     const char *diag) {
+  sun_vk_pres_write_status(out_status, status);
+  sun_vk_pres_write_diag(out_diag, out_diag_bytes, diag);
+}
+
+static void sun_vk_pres_set_diag(int32_t *status,
+                                 char *diag,
+                                 size_t diag_size,
+                                 int32_t code,
+                                 const char *message,
+                                 int32_t vk_result) {
+  if (status != NULL) {
+    *status = code;
+  }
+  if (diag != NULL && diag_size > 0) {
+    if (message == NULL) {
+      message = "";
+    }
+    size_t message_length = strlen(message);
+    if (vk_result != 0) {
+      char suffix[40];
+      int suffix_length =
+        snprintf(suffix, sizeof(suffix), " (VkResult %d)", vk_result);
+      size_t message_cap =
+        suffix_length >= 0 && diag_size > (size_t) suffix_length + 1
+          ? diag_size - (size_t) suffix_length - 1
+          : 0;
+      if (message_length > message_cap) {
+        message_length = message_cap;
+      }
+      if (suffix_length > 0 &&
+          message_length + (size_t) suffix_length + 1 <= diag_size) {
+        memcpy(diag, message, message_length);
+        memcpy(diag + message_length, suffix, (size_t) suffix_length + 1);
+      } else {
+        if (message_length >= diag_size) {
+          message_length = diag_size - 1;
+        }
+        memcpy(diag, message, message_length);
+        diag[message_length] = '\0';
+      }
+    } else {
+      if (message_length >= diag_size) {
+        message_length = diag_size - 1;
+      }
+      memcpy(diag, message, message_length);
+      diag[message_length] = '\0';
+    }
+  }
+}
+
+static SunVkPresentationSession *sun_vk_pres_from_handle(uint64_t handle) {
+  return (SunVkPresentationSession *) (uintptr_t) handle;
+}
+
+static void sun_vk_pres_info_field(const char *text,
+                                   int index,
+                                   char *out,
+                                   size_t out_size) {
+  if (out == NULL || out_size == 0) {
+    return;
+  }
+  out[0] = '\0';
+  if (text == NULL) {
+    return;
+  }
+  const char *cursor = text;
+  for (int i = 0; i < index; i++) {
+    const char *newline = strchr(cursor, '\n');
+    if (newline == NULL) {
+      return;
+    }
+    cursor = newline + 1;
+  }
+  const char *newline = strchr(cursor, '\n');
+  size_t length = newline == NULL ? strlen(cursor) : (size_t) (newline - cursor);
+  if (length >= out_size) {
+    length = out_size - 1;
+  }
+  memcpy(out, cursor, length);
+  out[length] = '\0';
+}
+
+static const char *sun_vk_pres_format_label(uint32_t format) {
+  switch (format) {
+    case VK_FORMAT_R8G8B8A8_UNORM:
+      return "rgba8-unorm";
+    case VK_FORMAT_R8G8B8A8_SRGB:
+      return "rgba8-srgb";
+    case VK_FORMAT_B8G8R8A8_UNORM:
+      return "bgra8-unorm-swizzle-rgba8";
+    case VK_FORMAT_B8G8R8A8_SRGB:
+      return "bgra8-srgb-swizzle-rgba8";
+    default:
+      return "unknown";
+  }
+}
+
+static const char *sun_vk_pres_window_backend(int32_t surface_kind) {
+  switch (surface_kind) {
+    case SUN_VK_SURFACE_XLIB:
+      return "x11-window";
+    case SUN_VK_SURFACE_XCB:
+      return "x11-xcb-window";
+    case SUN_VK_SURFACE_WIN32:
+      return "win32-hwnd";
+    default:
+      return "unavailable";
+  }
+}
+
+static int sun_vk_pres_resolve_surface_kind(int32_t requested_kind,
+                                            int32_t *out_kind,
+                                            const char **out_extension) {
+  *out_kind = -1;
+  *out_extension = NULL;
+  int32_t kind = requested_kind;
+  if (kind == SUN_VK_SURFACE_DEFAULT) {
+#if defined(SUN_VK_WIN32_WINDOW)
+    kind = SUN_VK_SURFACE_WIN32;
+#elif defined(SUN_VK_XLIB_WINDOW)
+    kind = SUN_VK_SURFACE_XLIB;
+#elif defined(SUN_VK_XCB_WINDOW)
+    kind = SUN_VK_SURFACE_XCB;
+#else
+    kind = -1;
+#endif
+  }
+  switch (kind) {
+#if defined(SUN_VK_XLIB_WINDOW)
+    case SUN_VK_SURFACE_XLIB:
+      *out_extension = VK_KHR_XLIB_SURFACE_EXTENSION_NAME;
+      break;
+#endif
+#if defined(SUN_VK_XCB_WINDOW)
+    case SUN_VK_SURFACE_XCB:
+      *out_extension = VK_KHR_XCB_SURFACE_EXTENSION_NAME;
+      break;
+#endif
+#if defined(SUN_VK_WIN32_WINDOW)
+    case SUN_VK_SURFACE_WIN32:
+      *out_extension = VK_KHR_WIN32_SURFACE_EXTENSION_NAME;
+      break;
+#endif
+    default:
+      return 0;
+  }
+  *out_kind = kind;
+  return 1;
+}
+
+static const char *sun_vk_pres_adapter_kind(const char *device_type) {
+  if (strcmp(device_type, "cpu") == 0) {
+    return "cpu-software-rasterizer";
+  }
+  if (strcmp(device_type, "virtual") == 0) {
+    return "virtual-gpu";
+  }
+  if (strcmp(device_type, "integrated") == 0) {
+    return "integrated-gpu";
+  }
+  if (strcmp(device_type, "discrete") == 0) {
+    return "discrete-gpu";
+  }
+  return "other";
+}
+
+static const char *sun_vk_pres_driver_name(const char *adapter) {
+  if (adapter != NULL && strstr(adapter, "llvmpipe") != NULL) {
+    return "llvmpipe";
+  }
+  if (adapter != NULL && strstr(adapter, "lavapipe") != NULL) {
+    return "lavapipe";
+  }
+  return adapter == NULL ? "" : adapter;
+}
+
+static void sun_vk_pres_refresh_info(SunVkPresentationSession *session) {
+  char adapter[256];
+  char driver_version[64];
+  char api_version[64];
+  char device_type[64];
+  sun_vk_pres_info_field(session->context->info, 0, adapter,
+                         sizeof(adapter));
+  sun_vk_pres_info_field(session->context->info, 1, driver_version,
+                         sizeof(driver_version));
+  sun_vk_pres_info_field(session->context->info, 2, api_version,
+                         sizeof(api_version));
+  sun_vk_pres_info_field(session->context->info, 3, device_type,
+                         sizeof(device_type));
+  const char *adapter_kind = sun_vk_pres_adapter_kind(device_type);
+  const char *driver_name = sun_vk_pres_driver_name(adapter);
+  const char *format_label = sun_vk_pres_format_label(
+    session->swapchain_format);
+  const char *window_backend = session->window_backend == NULL
+                                 ? sun_vk_pres_window_backend(session->surface_kind)
+                                 : session->window_backend;
+  snprintf(session->info, sizeof(session->info),
+           "%s\n%s\n%s\n%s\n%s\n%s\n%s\n%d\n%d\n%d\n%d\n", adapter,
+           driver_version, api_version, adapter_kind, format_label,
+           window_backend, driver_name, session->width, session->height,
+           (int) session->frames_presented, (int) session->resize_count);
+  session->info_len = (uint32_t) strlen(session->info);
+}
+
+static void sun_vk_pres_destroy_resources(SunVkPresentationSession *session) {
+  if (session == NULL) {
+    return;
+  }
+  SunVkContext *context = session->context;
+  if (context != NULL && context->device != 0) {
+    if (context->queue != 0 && context->api.queue_wait_idle != NULL) {
+      (void) context->api.queue_wait_idle(context->queue);
+    }
+    if (session->pipeline != 0 && context->api.destroy_pipeline != NULL) {
+      context->api.destroy_pipeline(context->device, session->pipeline, NULL);
+    }
+    if (session->framebuffers != NULL && context->api.destroy_framebuffer != NULL) {
+      for (uint32_t i = 0; i < session->image_count; i++) {
+        if (session->framebuffers[i] != 0) {
+          context->api.destroy_framebuffer(context->device,
+                                           session->framebuffers[i], NULL);
+        }
+      }
+    }
+    if (session->render_pass != 0 &&
+        context->api.destroy_render_pass != NULL) {
+      context->api.destroy_render_pass(context->device, session->render_pass,
+                                       NULL);
+    }
+    if (session->views != NULL && context->api.destroy_image_view != NULL) {
+      for (uint32_t i = 0; i < session->image_count; i++) {
+        if (session->views[i] != 0) {
+          context->api.destroy_image_view(context->device, session->views[i],
+                                          NULL);
+        }
+      }
+    }
+    if (session->swapchain != 0 && context->api.destroy_swapchain != NULL) {
+      context->api.destroy_swapchain(context->device, session->swapchain, NULL);
+    }
+    if (session->readback_memory != 0) {
+      sun_vk_unmap_and_destroy_buffer(context, session->readback_buffer,
+                                      session->readback_memory);
+    }
+  }
+  free(session->images);
+  free(session->views);
+  free(session->framebuffers);
+  session->images = NULL;
+  session->views = NULL;
+  session->framebuffers = NULL;
+  session->image_count = 0;
+  session->swapchain = 0;
+  session->render_pass = 0;
+  session->pipeline = 0;
+  session->readback_buffer = 0;
+  session->readback_memory = 0;
+  session->readback_mapped = NULL;
+  session->readback_size = 0;
+  session->swapchain_format = 0;
+  session->swapchain_color_space = 0;
+  session->format_swizzle_bgra = 0;
+  session->acquired_valid = 0;
+  session->rendered_valid = 0;
+  session->acquired_index = 0;
+  session->width = 0;
+  session->height = 0;
+}
+
+static void sun_vk_pres_dispose_session(SunVkPresentationSession *session) {
+  if (session == NULL) {
+    return;
+  }
+  sun_vk_pres_destroy_resources(session);
+  SunVkContext *context = session->context;
+  if (context != NULL) {
+    if (context->queue != 0 && context->api.queue_wait_idle != NULL) {
+      (void) context->api.queue_wait_idle(context->queue);
+    }
+    if (session->surface != 0 && context->instance != 0 &&
+        context->api.destroy_surface != NULL) {
+      context->api.destroy_surface(context->instance, session->surface, NULL);
+      session->surface = 0;
+    }
+    sun_vk_destroy_context(context);
+    session->context = NULL;
+  }
+  free(session);
+}
+
+static int sun_vk_pres_create_swapchain_resources(
+  SunVkPresentationSession *session,
+  int32_t width,
+  int32_t height,
+  int32_t *out_status,
+  char *diag,
+  size_t diag_size) {
+  SunVkContext *context = session->context;
+  VkSurfaceFormatKHR *formats = NULL;
+  uint32_t *present_modes = NULL;
+  int ok = 0;
+  if (context == NULL || context->device == 0 || session->surface == 0) {
+    sun_vk_pres_set_diag(out_status, diag, diag_size,
+                         SUN_VK_PRES_SURFACE_UNAVAILABLE,
+                         "Vulkan presentation context or surface is unavailable",
+                         0);
+    return 0;
+  }
+  if (width <= 0 || height <= 0) {
+    sun_vk_pres_set_diag(out_status, diag, diag_size,
+                         SUN_VK_PRES_INVALID_TARGET,
+                         "Vulkan presentation extent must be positive", 0);
+    return 0;
+  }
+  VkSurfaceCapabilitiesKHR caps;
+  memset(&caps, 0, sizeof(caps));
+  VkResult caps_result = context->api.get_physical_device_surface_capabilities(
+    context->physical_device, session->surface, &caps);
+  if (caps_result != VK_SUCCESS) {
+    sun_vk_pres_set_diag(
+      out_status, diag, diag_size,
+      caps_result == VK_ERROR_SURFACE_LOST_KHR
+        ? SUN_VK_PRES_SURFACE_UNAVAILABLE
+        : SUN_VK_PRES_SWAPCHAIN_UNSUPPORTED,
+      "Vulkan surface capabilities query failed", caps_result);
+    goto cleanup;
+  }
+  uint32_t extent_width = width;
+  uint32_t extent_height = height;
+  if (caps.currentExtent.width != 0xffffffffu &&
+      caps.currentExtent.height != 0xffffffffu) {
+    extent_width = caps.currentExtent.width;
+    extent_height = caps.currentExtent.height;
+  } else {
+    if (extent_width < caps.minImageExtent.width) {
+      extent_width = caps.minImageExtent.width;
+    }
+    if (extent_height < caps.minImageExtent.height) {
+      extent_height = caps.minImageExtent.height;
+    }
+    if (caps.maxImageExtent.width != 0 &&
+        extent_width > caps.maxImageExtent.width) {
+      extent_width = caps.maxImageExtent.width;
+    }
+    if (caps.maxImageExtent.height != 0 &&
+        extent_height > caps.maxImageExtent.height) {
+      extent_height = caps.maxImageExtent.height;
+    }
+  }
+  if (extent_width == 0 || extent_height == 0) {
+    sun_vk_pres_set_diag(out_status, diag, diag_size,
+                         SUN_VK_PRES_SWAPCHAIN_UNSUPPORTED,
+                         "Vulkan surface reports a zero swapchain extent", 0);
+    goto cleanup;
+  }
+  if ((uint32_t) width != extent_width || (uint32_t) height != extent_height) {
+    sun_vk_pres_set_diag(out_status, diag, diag_size,
+                         SUN_VK_PRES_RESIZE_NEEDED,
+                         "Vulkan surface extent differs from the requested window size",
+                         0);
+    goto cleanup;
+  }
+  VkFlags required_usage =
+    VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
+  if ((caps.supportedUsageFlags & required_usage) != required_usage) {
+    sun_vk_pres_set_diag(
+      out_status, diag, diag_size,
+      SUN_VK_PRES_SWAPCHAIN_UNSUPPORTED,
+      "Vulkan surface does not support color-attachment plus transfer-src swapchain usage",
+      0);
+    goto cleanup;
+  }
+  if ((caps.supportedTransforms & VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR) == 0) {
+    sun_vk_pres_set_diag(out_status, diag, diag_size,
+                         SUN_VK_PRES_SWAPCHAIN_UNSUPPORTED,
+                         "Vulkan surface does not support the identity transform",
+                         0);
+    goto cleanup;
+  }
+  uint32_t format_count = 0;
+  VkResult formats_result = context->api.get_physical_device_surface_formats(
+    context->physical_device, session->surface, &format_count, NULL);
+  if (formats_result != VK_SUCCESS || format_count == 0) {
+    sun_vk_pres_set_diag(out_status, diag, diag_size,
+                         SUN_VK_PRES_SWAPCHAIN_UNSUPPORTED,
+                         "Vulkan surface exposes no swapchain formats",
+                         formats_result);
+    goto cleanup;
+  }
+  formats = (VkSurfaceFormatKHR *) calloc(format_count, sizeof(*formats));
+  if (formats == NULL) {
+    sun_vk_pres_set_diag(out_status, diag, diag_size,
+                         SUN_VK_PRES_INIT_FAILED,
+                         "Vulkan surface-format allocation failed", 0);
+    goto cleanup;
+  }
+  formats_result = context->api.get_physical_device_surface_formats(
+    context->physical_device, session->surface, &format_count, formats);
+  if (formats_result != VK_SUCCESS) {
+    sun_vk_pres_set_diag(out_status, diag, diag_size,
+                         SUN_VK_PRES_SWAPCHAIN_UNSUPPORTED,
+                         "Vulkan surface formats enumeration failed",
+                         formats_result);
+    goto cleanup;
+  }
+  uint32_t chosen_format = 0;
+  uint32_t chosen_color_space = 0;
+  int found_format = 0;
+  if (format_count == 1 && formats[0].format == VK_FORMAT_UNDEFINED) {
+    chosen_format = VK_FORMAT_R8G8B8A8_UNORM;
+    chosen_color_space = formats[0].colorSpace;
+    found_format = 1;
+  } else {
+    const uint32_t candidates[4] = {
+      VK_FORMAT_R8G8B8A8_UNORM, VK_FORMAT_B8G8R8A8_UNORM,
+      VK_FORMAT_R8G8B8A8_SRGB, VK_FORMAT_B8G8R8A8_SRGB,
+    };
+    for (int candidate = 0; candidate < 4 && !found_format; candidate++) {
+      for (uint32_t i = 0; i < format_count; i++) {
+        if (formats[i].format == candidates[candidate] &&
+            formats[i].colorSpace == VK_COLOR_SPACE_SRGB_NONLINEAR_KHR) {
+          chosen_format = candidates[candidate];
+          chosen_color_space = formats[i].colorSpace;
+          found_format = 1;
+          break;
+        }
+      }
+    }
+  }
+  if (!found_format) {
+    sun_vk_pres_set_diag(
+      out_status, diag, diag_size,
+      SUN_VK_PRES_SWAPCHAIN_UNSUPPORTED,
+      "Vulkan surface exposes no RGBA8/BGRA8 UNORM or SRGB swapchain format",
+      0);
+    goto cleanup;
+  }
+  uint32_t present_mode_count = 0;
+  VkResult modes_result =
+    context->api.get_physical_device_surface_present_modes(
+      context->physical_device, session->surface, &present_mode_count, NULL);
+  if (modes_result != VK_SUCCESS || present_mode_count == 0) {
+    sun_vk_pres_set_diag(out_status, diag, diag_size,
+                         SUN_VK_PRES_SWAPCHAIN_UNSUPPORTED,
+                         "Vulkan surface exposes no present modes", modes_result);
+    goto cleanup;
+  }
+  present_modes = (uint32_t *) calloc(present_mode_count, sizeof(*present_modes));
+  if (present_modes == NULL) {
+    sun_vk_pres_set_diag(out_status, diag, diag_size,
+                         SUN_VK_PRES_INIT_FAILED,
+                         "Vulkan present-mode allocation failed", 0);
+    goto cleanup;
+  }
+  modes_result = context->api.get_physical_device_surface_present_modes(
+    context->physical_device, session->surface, &present_mode_count,
+    present_modes);
+  if (modes_result != VK_SUCCESS) {
+    sun_vk_pres_set_diag(out_status, diag, diag_size,
+                         SUN_VK_PRES_SWAPCHAIN_UNSUPPORTED,
+                         "Vulkan present modes enumeration failed", modes_result);
+    goto cleanup;
+  }
+  int has_fifo = 0;
+  for (uint32_t i = 0; i < present_mode_count; i++) {
+    if (present_modes[i] == VK_PRESENT_MODE_FIFO_KHR) {
+      has_fifo = 1;
+      break;
+    }
+  }
+  if (!has_fifo) {
+    sun_vk_pres_set_diag(out_status, diag, diag_size,
+                         SUN_VK_PRES_SWAPCHAIN_UNSUPPORTED,
+                         "Vulkan surface does not expose FIFO present mode", 0);
+    goto cleanup;
+  }
+  uint32_t composite_alpha = 0;
+  if ((caps.supportedCompositeAlpha & VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR) != 0) {
+    composite_alpha = VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR;
+  } else if ((caps.supportedCompositeAlpha &
+              VK_COMPOSITE_ALPHA_PRE_MULTIPLIED_BIT_KHR) != 0) {
+    composite_alpha = VK_COMPOSITE_ALPHA_PRE_MULTIPLIED_BIT_KHR;
+  } else if ((caps.supportedCompositeAlpha &
+              VK_COMPOSITE_ALPHA_INHERIT_BIT_KHR) != 0) {
+    composite_alpha = VK_COMPOSITE_ALPHA_INHERIT_BIT_KHR;
+  } else {
+    sun_vk_pres_set_diag(out_status, diag, diag_size,
+                         SUN_VK_PRES_SWAPCHAIN_UNSUPPORTED,
+                         "Vulkan surface exposes no supported composite alpha",
+                         0);
+    goto cleanup;
+  }
+  uint32_t min_image_count = caps.minImageCount == 0 ? 1 : caps.minImageCount;
+  uint32_t desired_images = min_image_count + 1;
+  if (caps.maxImageCount != 0 && desired_images > caps.maxImageCount) {
+    desired_images = caps.maxImageCount;
+  }
+  if (desired_images < min_image_count) {
+    desired_images = min_image_count;
+  }
+  if (desired_images > SUN_VK_SWAP_IMAGE_LIMIT) {
+    desired_images = SUN_VK_SWAP_IMAGE_LIMIT;
+  }
+  if (min_image_count > SUN_VK_SWAP_IMAGE_LIMIT ||
+      desired_images < min_image_count) {
+    sun_vk_pres_set_diag(out_status, diag, diag_size,
+                         SUN_VK_PRES_SWAPCHAIN_UNSUPPORTED,
+                         "Vulkan surface requires too many swapchain images", 0);
+    goto cleanup;
+  }
+  VkSwapchainCreateInfoKHR create_info;
+  memset(&create_info, 0, sizeof(create_info));
+  create_info.sType = VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR;
+  create_info.surface = session->surface;
+  create_info.minImageCount = desired_images;
+  create_info.imageFormat = chosen_format;
+  create_info.imageColorSpace = chosen_color_space;
+  create_info.imageExtent.width = extent_width;
+  create_info.imageExtent.height = extent_height;
+  create_info.imageArrayLayers = 1;
+  create_info.imageUsage = required_usage;
+  create_info.imageSharingMode = VK_SHARING_MODE_EXCLUSIVE;
+  create_info.preTransform = VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR;
+  create_info.compositeAlpha = composite_alpha;
+  create_info.presentMode = VK_PRESENT_MODE_FIFO_KHR;
+  create_info.clipped = 1;
+  VkResult swap_result = context->api.create_swapchain(
+    context->device, &create_info, NULL, &session->swapchain);
+  if (swap_result != VK_SUCCESS) {
+    sun_vk_pres_set_diag(
+      out_status, diag, diag_size,
+      swap_result == VK_ERROR_SURFACE_LOST_KHR
+        ? SUN_VK_PRES_SURFACE_UNAVAILABLE
+        : swap_result == VK_ERROR_OUT_OF_DATE_KHR
+          ? SUN_VK_PRES_RESIZE_NEEDED
+          : SUN_VK_PRES_SWAPCHAIN_UNSUPPORTED,
+      "Vulkan swapchain creation failed", swap_result);
+    goto cleanup;
+  }
+  uint32_t image_count = 0;
+  VkResult images_result = context->api.get_swapchain_images(
+    context->device, session->swapchain, &image_count, NULL);
+  if (images_result != VK_SUCCESS || image_count == 0 ||
+      image_count > SUN_VK_SWAP_IMAGE_LIMIT) {
+    sun_vk_pres_set_diag(out_status, diag, diag_size,
+                         SUN_VK_PRES_SWAPCHAIN_UNSUPPORTED,
+                         "Vulkan swapchain image enumeration failed",
+                         images_result);
+    goto cleanup;
+  }
+  session->images = (VkImage *) calloc(image_count, sizeof(*session->images));
+  session->views =
+    (VkImageView *) calloc(image_count, sizeof(*session->views));
+  session->framebuffers =
+    (VkFramebuffer *) calloc(image_count, sizeof(*session->framebuffers));
+  if (session->images == NULL || session->views == NULL ||
+      session->framebuffers == NULL) {
+    sun_vk_pres_set_diag(out_status, diag, diag_size,
+                         SUN_VK_PRES_INIT_FAILED,
+                         "Vulkan swapchain-resource allocation failed", 0);
+    goto cleanup;
+  }
+  session->image_count = image_count;
+  images_result = context->api.get_swapchain_images(
+    context->device, session->swapchain, &image_count, session->images);
+  if (images_result != VK_SUCCESS) {
+    sun_vk_pres_set_diag(out_status, diag, diag_size,
+                         SUN_VK_PRES_SWAPCHAIN_UNSUPPORTED,
+                         "Vulkan swapchain image retrieval failed",
+                         images_result);
+    goto cleanup;
+  }
+  VkAttachmentDescription attachment;
+  memset(&attachment, 0, sizeof(attachment));
+  attachment.format = chosen_format;
+  attachment.samples = 1;
+  attachment.loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR;
+  attachment.storeOp = VK_ATTACHMENT_STORE_OP_STORE;
+  attachment.stencilLoadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE;
+  attachment.stencilStoreOp = VK_ATTACHMENT_STORE_OP_DONT_CARE;
+  attachment.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+  attachment.finalLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
+  VkAttachmentReference color_reference;
+  memset(&color_reference, 0, sizeof(color_reference));
+  color_reference.attachment = 0;
+  color_reference.layout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL;
+  VkSubpassDescription subpass;
+  memset(&subpass, 0, sizeof(subpass));
+  subpass.pipelineBindPoint = VK_PIPELINE_BIND_POINT_GRAPHICS;
+  subpass.colorAttachmentCount = 1;
+  subpass.pColorAttachments = &color_reference;
+  VkRenderPassCreateInfo pass_info;
+  memset(&pass_info, 0, sizeof(pass_info));
+  pass_info.sType = VK_STRUCTURE_TYPE_RENDER_PASS_CREATE_INFO;
+  pass_info.attachmentCount = 1;
+  pass_info.pAttachments = &attachment;
+  pass_info.subpassCount = 1;
+  pass_info.pSubpasses = &subpass;
+  if (context->api.create_render_pass(context->device, &pass_info, NULL,
+                                      &session->render_pass) != VK_SUCCESS) {
+    sun_vk_pres_set_diag(out_status, diag, diag_size,
+                         SUN_VK_PRES_SWAPCHAIN_UNSUPPORTED,
+                         "Vulkan swapchain render-pass creation failed", 0);
+    goto cleanup;
+  }
+  for (uint32_t i = 0; i < image_count; i++) {
+    VkImageViewCreateInfo view_info;
+    memset(&view_info, 0, sizeof(view_info));
+    view_info.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
+    view_info.image = session->images[i];
+    view_info.viewType = VK_IMAGE_VIEW_TYPE_2D;
+    view_info.format = chosen_format;
+    view_info.components.r = VK_COMPONENT_SWIZZLE_IDENTITY;
+    view_info.components.g = VK_COMPONENT_SWIZZLE_IDENTITY;
+    view_info.components.b = VK_COMPONENT_SWIZZLE_IDENTITY;
+    view_info.components.a = VK_COMPONENT_SWIZZLE_IDENTITY;
+    view_info.subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+    view_info.subresourceRange.baseMipLevel = 0;
+    view_info.subresourceRange.levelCount = 1;
+    view_info.subresourceRange.baseArrayLayer = 0;
+    view_info.subresourceRange.layerCount = 1;
+    if (context->api.create_image_view(context->device, &view_info, NULL,
+                                       &session->views[i]) != VK_SUCCESS) {
+      sun_vk_pres_set_diag(out_status, diag, diag_size,
+                           SUN_VK_PRES_SWAPCHAIN_UNSUPPORTED,
+                           "Vulkan swapchain image-view creation failed", 0);
+      goto cleanup;
+    }
+    VkFramebufferCreateInfo framebuffer_info;
+    memset(&framebuffer_info, 0, sizeof(framebuffer_info));
+    framebuffer_info.sType = VK_STRUCTURE_TYPE_FRAMEBUFFER_CREATE_INFO;
+    framebuffer_info.renderPass = session->render_pass;
+    framebuffer_info.attachmentCount = 1;
+    framebuffer_info.pAttachments = &session->views[i];
+    framebuffer_info.width = extent_width;
+    framebuffer_info.height = extent_height;
+    framebuffer_info.layers = 1;
+    if (context->api.create_framebuffer(context->device, &framebuffer_info,
+                                        NULL, &session->framebuffers[i]) !=
+        VK_SUCCESS) {
+      sun_vk_pres_set_diag(out_status, diag, diag_size,
+                           SUN_VK_PRES_SWAPCHAIN_UNSUPPORTED,
+                           "Vulkan swapchain framebuffer creation failed", 0);
+      goto cleanup;
+    }
+  }
+  if (!sun_vk_create_pipeline(context, session->render_pass, (int32_t) extent_width,
+                              (int32_t) extent_height, context->visual_shader,
+                              &session->pipeline)) {
+    sun_vk_pres_set_diag(out_status, diag, diag_size,
+                         SUN_VK_PRES_INIT_FAILED,
+                         "Vulkan swapchain visual-pipeline creation failed", 0);
+    goto cleanup;
+  }
+  uint64_t readback_size = (uint64_t) extent_width * extent_height * 4u;
+  if (!sun_vk_create_buffer(
+        context, readback_size, VK_BUFFER_USAGE_TRANSFER_DST_BIT,
+        VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
+        &session->readback_buffer, &session->readback_memory,
+        &session->readback_mapped)) {
+    sun_vk_pres_set_diag(out_status, diag, diag_size,
+                         SUN_VK_PRES_READBACK_FAILED,
+                         "Vulkan swapchain readback-buffer creation failed", 0);
+    goto cleanup;
+  }
+  session->readback_size = readback_size;
+  session->swapchain_format = chosen_format;
+  session->swapchain_color_space = chosen_color_space;
+  session->format_swizzle_bgra = chosen_format == VK_FORMAT_B8G8R8A8_UNORM ||
+                                 chosen_format == VK_FORMAT_B8G8R8A8_SRGB;
+  session->width = (int32_t) extent_width;
+  session->height = (int32_t) extent_height;
+  session->acquired_valid = 0;
+  session->rendered_valid = 0;
+  ok = 1;
+
+cleanup:
+  free(formats);
+  free(present_modes);
+  if (!ok) {
+    sun_vk_pres_destroy_resources(session);
+  }
+  return ok;
+}
+
+static int sun_vk_pres_create_session(uint64_t display_handle,
+                                      uint64_t window_handle,
+                                      int32_t width,
+                                      int32_t height,
+                                      int32_t requested_surface_kind,
+                                      SunVkPresentationSession **out_session,
+                                      int32_t *out_status,
+                                      char *diag,
+                                      size_t diag_size) {
+  *out_session = NULL;
+  if (width <= 0 || height <= 0) {
+    sun_vk_pres_set_diag(out_status, diag, diag_size,
+                         SUN_VK_PRES_INVALID_TARGET,
+                         "Vulkan presentation target size must be positive", 0);
+    return 0;
+  }
+  int32_t surface_kind = -1;
+  const char *surface_extension = NULL;
+  if (!sun_vk_pres_resolve_surface_kind(requested_surface_kind, &surface_kind,
+                                        &surface_extension)) {
+    sun_vk_pres_set_diag(out_status, diag, diag_size,
+                         SUN_VK_PRES_SURFACE_UNAVAILABLE,
+                         "Vulkan native-window surface extension is unavailable on this host",
+                         0);
+    return 0;
+  }
+  SunVkPresentationSession *session =
+    (SunVkPresentationSession *) calloc(1, sizeof(SunVkPresentationSession));
+  if (session == NULL) {
+    sun_vk_pres_set_diag(out_status, diag, diag_size,
+                         SUN_VK_PRES_INIT_FAILED,
+                         "Vulkan presentation session allocation failed", 0);
+    return 0;
+  }
+  session->display_handle = display_handle;
+  session->window_handle = window_handle;
+  session->surface_kind = surface_kind;
+  session->window_backend = sun_vk_pres_window_backend(surface_kind);
+  const char *const instance_extensions[2] = {
+    VK_KHR_SURFACE_EXTENSION_NAME,
+    surface_extension,
+  };
+  const char *const device_extensions[1] = {
+    VK_KHR_SWAPCHAIN_EXTENSION_NAME,
+  };
+  SunVkContext *context = NULL;
+  int context_status = SUN_VK_INIT_FAILED;
+  if (!sun_vk_create_context_ex(&context, &context_status, instance_extensions,
+                                2u, device_extensions, 1)) {
+    const char *detail = context == NULL ? "" : context->info;
+    int32_t presentation_status = SUN_VK_PRES_INIT_FAILED;
+    if (context_status == SUN_VK_LOADER_MISSING) {
+      presentation_status = SUN_VK_PRES_LOADER_MISSING;
+    } else if (context_status == SUN_VK_NO_PHYSICAL_DEVICE) {
+      presentation_status = SUN_VK_PRES_ICD_MISSING;
+    } else if (context_status == SUN_VK_UNSUPPORTED) {
+      if (strstr(detail, "surface") != NULL) {
+        presentation_status = SUN_VK_PRES_SURFACE_UNAVAILABLE;
+      } else if (strstr(detail, "swapchain") != NULL) {
+        presentation_status = SUN_VK_PRES_SWAPCHAIN_UNSUPPORTED;
+      } else {
+        presentation_status = SUN_VK_PRES_SWAPCHAIN_UNSUPPORTED;
+      }
+    }
+    sun_vk_pres_set_diag(out_status, diag, diag_size, presentation_status,
+                         detail[0] == '\0' ? "Vulkan presentation context failed" : detail,
+                         0);
+    if (context != NULL) {
+      sun_vk_destroy_context(context);
+    }
+    free(session);
+    return 0;
+  }
+  session->context = context;
+  if (!sun_vk_load_surface_instance_procs(context)) {
+    sun_vk_pres_set_diag(out_status, diag, diag_size,
+                         SUN_VK_PRES_SURFACE_UNAVAILABLE,
+                         "Vulkan surface entry points are unavailable", 0);
+    sun_vk_pres_dispose_session(session);
+    return 0;
+  }
+  VkResult surface_result = VK_ERROR_INITIALIZATION_FAILED;
+  VkSurfaceKHR surface = 0;
+  if (surface_kind == SUN_VK_SURFACE_XCB) {
+#if defined(SUN_VK_XCB_WINDOW)
+    if (display_handle == 0 || window_handle == 0) {
+      sun_vk_pres_set_diag(
+        out_status, diag, diag_size, SUN_VK_PRES_SURFACE_UNAVAILABLE,
+        "Vulkan XCB surface requires a real connection and window handle", 0);
+      sun_vk_pres_dispose_session(session);
+      return 0;
+    }
+    if (context->api.create_xcb_surface == NULL) {
+      sun_vk_pres_set_diag(
+        out_status, diag, diag_size, SUN_VK_PRES_SURFACE_UNAVAILABLE,
+        "Vulkan loader did not expose vkCreateXcbSurfaceKHR", 0);
+      sun_vk_pres_dispose_session(session);
+      return 0;
+    }
+    VkXcbSurfaceCreateInfoKHR xcb_info;
+    memset(&xcb_info, 0, sizeof(xcb_info));
+    xcb_info.sType = VK_STRUCTURE_TYPE_XCB_SURFACE_CREATE_INFO_KHR;
+    xcb_info.connection = (void *) (uintptr_t) display_handle;
+    xcb_info.window = (uint32_t) window_handle;
+    surface_result = context->api.create_xcb_surface(
+      context->instance, &xcb_info, NULL, &surface);
+#else
+    sun_vk_pres_set_diag(
+      out_status, diag, diag_size, SUN_VK_PRES_SURFACE_UNAVAILABLE,
+      "Vulkan XCB native-window surface is unavailable on this host", 0);
+    sun_vk_pres_dispose_session(session);
+    return 0;
+#endif
+  } else if (surface_kind == SUN_VK_SURFACE_XLIB) {
+#if defined(SUN_VK_XLIB_WINDOW)
+    if (display_handle == 0 || window_handle == 0) {
+      sun_vk_pres_set_diag(
+        out_status, diag, diag_size, SUN_VK_PRES_SURFACE_UNAVAILABLE,
+        "Vulkan Xlib surface requires a real display and window handle", 0);
+      sun_vk_pres_dispose_session(session);
+      return 0;
+    }
+    if (context->api.create_xlib_surface == NULL) {
+      sun_vk_pres_set_diag(
+        out_status, diag, diag_size, SUN_VK_PRES_SURFACE_UNAVAILABLE,
+        "Vulkan loader did not expose vkCreateXlibSurfaceKHR", 0);
+      sun_vk_pres_dispose_session(session);
+      return 0;
+    }
+    VkXlibSurfaceCreateInfoKHR xlib_info;
+    memset(&xlib_info, 0, sizeof(xlib_info));
+    xlib_info.sType = VK_STRUCTURE_TYPE_XLIB_SURFACE_CREATE_INFO_KHR;
+    xlib_info.dpy = (void *) (uintptr_t) display_handle;
+    xlib_info.window = window_handle;
+    surface_result = context->api.create_xlib_surface(
+      context->instance, &xlib_info, NULL, &surface);
+#else
+    sun_vk_pres_set_diag(
+      out_status, diag, diag_size, SUN_VK_PRES_SURFACE_UNAVAILABLE,
+      "Vulkan Xlib native-window surface is unavailable on this host", 0);
+    sun_vk_pres_dispose_session(session);
+    return 0;
+#endif
+  } else if (surface_kind == SUN_VK_SURFACE_WIN32) {
+#if defined(SUN_VK_WIN32_WINDOW)
+    if (window_handle == 0) {
+      sun_vk_pres_set_diag(
+        out_status, diag, diag_size, SUN_VK_PRES_SURFACE_UNAVAILABLE,
+        "Vulkan Win32 surface requires a real HWND handle", 0);
+      sun_vk_pres_dispose_session(session);
+      return 0;
+    }
+    if (context->api.create_win32_surface == NULL) {
+      sun_vk_pres_set_diag(
+        out_status, diag, diag_size, SUN_VK_PRES_SURFACE_UNAVAILABLE,
+        "Vulkan loader did not expose vkCreateWin32SurfaceKHR", 0);
+      sun_vk_pres_dispose_session(session);
+      return 0;
+    }
+    VkWin32SurfaceCreateInfoKHR win32_info;
+    memset(&win32_info, 0, sizeof(win32_info));
+    win32_info.sType = VK_STRUCTURE_TYPE_WIN32_SURFACE_CREATE_INFO_KHR;
+    win32_info.hinstance = display_handle != 0
+                             ? display_handle
+                             : (uint64_t) (uintptr_t) GetModuleHandleW(NULL);
+    win32_info.hwnd = window_handle;
+    surface_result = context->api.create_win32_surface(
+      context->instance, &win32_info, NULL, &surface);
+#else
+    sun_vk_pres_set_diag(
+      out_status, diag, diag_size, SUN_VK_PRES_SURFACE_UNAVAILABLE,
+      "Vulkan Win32 native-window surface is unavailable on this host", 0);
+    sun_vk_pres_dispose_session(session);
+    return 0;
+#endif
+  } else {
+    sun_vk_pres_set_diag(
+      out_status, diag, diag_size, SUN_VK_PRES_SURFACE_UNAVAILABLE,
+      "Vulkan native-window surface route is invalid", 0);
+    sun_vk_pres_dispose_session(session);
+    return 0;
+  }
+  if (surface_result != VK_SUCCESS || surface == 0) {
+    sun_vk_pres_set_diag(out_status, diag, diag_size,
+                         SUN_VK_PRES_SURFACE_UNAVAILABLE,
+                         "Vulkan native-window surface creation failed",
+                         surface_result);
+    sun_vk_pres_dispose_session(session);
+    return 0;
+  }
+  session->surface = surface;
+  if (!sun_vk_load_swapchain_device_procs(context)) {
+    sun_vk_pres_set_diag(out_status, diag, diag_size,
+                         SUN_VK_PRES_SWAPCHAIN_UNSUPPORTED,
+                         "Vulkan swapchain device entry points are unavailable",
+                         0);
+    sun_vk_pres_dispose_session(session);
+    return 0;
+  }
+  VkBool32 supported = 0;
+  VkResult support_result =
+    context->api.get_physical_device_surface_support(
+      context->physical_device, context->queue_family, session->surface,
+      &supported);
+  if (support_result != VK_SUCCESS || supported == 0) {
+    sun_vk_pres_set_diag(out_status, diag, diag_size,
+                         SUN_VK_PRES_SURFACE_UNAVAILABLE,
+                         "Vulkan physical device queue family cannot present to the native window surface",
+                         support_result);
+    sun_vk_pres_dispose_session(session);
+    return 0;
+  }
+  int32_t resource_status = SUN_VK_PRES_INIT_FAILED;
+  char resource_diag[256];
+  resource_diag[0] = '\0';
+  if (!sun_vk_pres_create_swapchain_resources(
+        session, width, height, &resource_status, resource_diag,
+        sizeof(resource_diag))) {
+    sun_vk_pres_set_diag(out_status, diag, diag_size, resource_status,
+                         resource_diag, 0);
+    sun_vk_pres_dispose_session(session);
+    return 0;
+  }
+  sun_vk_pres_refresh_info(session);
+  *out_status = SUN_VK_PRES_OK;
+  if (diag != NULL && diag_size > 0) {
+    diag[0] = '\0';
+  }
+  *out_session = session;
+  return 1;
+}
+
+static int sun_vk_pres_acquire_session(SunVkPresentationSession *session,
+                                       int32_t *out_status,
+                                       uint32_t *out_width,
+                                       uint32_t *out_height,
+                                       char *diag,
+                                       size_t diag_size) {
+  SunVkContext *context = session == NULL ? NULL : session->context;
+  if (context == NULL || context->device == 0 || session->swapchain == 0) {
+    sun_vk_pres_set_diag(out_status, diag, diag_size,
+                         SUN_VK_PRES_INVALID_TARGET,
+                         "Vulkan presentation session is not initialized", 0);
+    return -1;
+  }
+  if (session->acquired_valid) {
+    sun_vk_pres_set_diag(out_status, diag, diag_size,
+                         SUN_VK_PRES_INVALID_TARGET,
+                         "Vulkan presentation frame is already acquired", 0);
+    return -1;
+  }
+  VkResult reset_result =
+    context->api.reset_fences(context->device, 1, &context->fence);
+  if (reset_result != VK_SUCCESS) {
+    sun_vk_pres_set_diag(out_status, diag, diag_size,
+                         SUN_VK_PRES_INIT_FAILED,
+                         "Vulkan acquire fence reset failed", reset_result);
+    return -1;
+  }
+  uint32_t image_index = 0;
+  VkResult acquire_result = context->api.acquire_next_image(
+    context->device, session->swapchain, SUN_VK_ACQUIRE_TIMEOUT_NS, 0,
+    context->fence, &image_index);
+  if (acquire_result == VK_TIMEOUT || acquire_result == VK_NOT_READY) {
+    sun_vk_pres_set_diag(out_status, diag, diag_size,
+                         SUN_VK_PRES_ACQUIRE_TIMEOUT,
+                         "Vulkan swapchain image acquisition timed out",
+                         acquire_result);
+    return -1;
+  }
+  if (acquire_result == VK_ERROR_OUT_OF_DATE_KHR) {
+    sun_vk_pres_set_diag(out_status, diag, diag_size,
+                         SUN_VK_PRES_RESIZE_NEEDED,
+                         "Vulkan swapchain image acquisition needs a resize",
+                         acquire_result);
+    return -1;
+  }
+  if (acquire_result == VK_ERROR_SURFACE_LOST_KHR) {
+    sun_vk_pres_set_diag(out_status, diag, diag_size,
+                         SUN_VK_PRES_SURFACE_UNAVAILABLE,
+                         "Vulkan surface was lost during image acquisition",
+                         acquire_result);
+    return -1;
+  }
+  if (acquire_result != VK_SUCCESS && acquire_result != VK_SUBOPTIMAL_KHR) {
+    sun_vk_pres_set_diag(out_status, diag, diag_size,
+                         SUN_VK_PRES_PRESENT_FAILED,
+                         "Vulkan swapchain image acquisition failed",
+                         acquire_result);
+    return -1;
+  }
+  VkResult wait_result = context->api.wait_for_fences(
+    context->device, 1, &context->fence, 1, SUN_VK_ACQUIRE_TIMEOUT_NS);
+  if (wait_result == VK_TIMEOUT) {
+    sun_vk_pres_set_diag(out_status, diag, diag_size,
+                         SUN_VK_PRES_ACQUIRE_TIMEOUT,
+                         "Vulkan swapchain acquire fence timed out",
+                         wait_result);
+    return -1;
+  }
+  if (wait_result != VK_SUCCESS) {
+    sun_vk_pres_set_diag(out_status, diag, diag_size,
+                         SUN_VK_PRES_PRESENT_FAILED,
+                         "Vulkan swapchain acquire fence wait failed",
+                         wait_result);
+    return -1;
+  }
+  session->acquired_index = image_index;
+  session->acquired_valid = 1;
+  session->rendered_valid = 0;
+  session->acquired_serial = session->acquired_serial + 1UL;
+  if (out_width != NULL) {
+    *out_width = (uint32_t) session->width;
+  }
+  if (out_height != NULL) {
+    *out_height = (uint32_t) session->height;
+  }
+  if (out_status != NULL) {
+    *out_status = SUN_VK_PRES_OK;
+  }
+  if (diag != NULL && diag_size > 0) {
+    diag[0] = '\0';
+  }
+  return (int32_t) image_index;
+}
+
+static int sun_vk_pres_render_session(SunVkPresentationSession *session,
+                                      int32_t width,
+                                      int32_t height,
+                                      float red,
+                                      float green,
+                                      float blue,
+                                      float alpha,
+                                      const uint8_t *vertices,
+                                      int32_t vertex_bytes,
+                                      const uint8_t *items,
+                                      int32_t item_bytes,
+                                      const uint8_t *shapes,
+                                      int32_t shape_bytes,
+                                      int32_t *out_status,
+                                      char *diag,
+                                      size_t diag_size) {
+  SunVkContext *context = session == NULL ? NULL : session->context;
+  VkCommandBuffer command_buffer = 0;
+  VkBuffer vertex_buffer = 0;
+  VkDeviceMemory vertex_memory = 0;
+  void *vertex_mapped = NULL;
+  int submitted = 0;
+  int ok = 0;
+  if (context == NULL || context->device == 0 || session->swapchain == 0 ||
+      session->render_pass == 0 || session->pipeline == 0 ||
+      session->readback_buffer == 0 || session->image_count == 0) {
+    sun_vk_pres_set_diag(out_status, diag, diag_size,
+                         SUN_VK_PRES_INVALID_TARGET,
+                         "Vulkan presentation session has no swapchain render target",
+                         0);
+    return 0;
+  }
+  if (!session->acquired_valid || session->rendered_valid) {
+    sun_vk_pres_set_diag(out_status, diag, diag_size,
+                         SUN_VK_PRES_INVALID_TARGET,
+                         "Vulkan presentation render requires a freshly acquired frame",
+                         0);
+    return 0;
+  }
+  if (session->acquired_index >= session->image_count) {
+    sun_vk_pres_set_diag(out_status, diag, diag_size,
+                         SUN_VK_PRES_INVALID_TARGET,
+                         "Vulkan acquired swapchain image index is invalid", 0);
+    return 0;
+  }
+  if (width <= 0 || height <= 0 || width != session->width ||
+      height != session->height) {
+    sun_vk_pres_set_diag(out_status, diag, diag_size,
+                         SUN_VK_PRES_RESIZE_NEEDED,
+                         "Vulkan presentation render extent does not match the swapchain",
+                         0);
+    return 0;
+  }
+  uint64_t required_output = (uint64_t) width * (uint64_t) height * 4u;
+  if (required_output > session->readback_size || vertex_bytes < 0 ||
+      item_bytes < 0 || shape_bytes < 0 ||
+      vertex_bytes % SUN_VK_VERTEX_BYTES != 0 ||
+      item_bytes % SUN_VK_ITEM_BYTES != 0 ||
+      (vertices == NULL && vertex_bytes != 0) ||
+      (items == NULL && item_bytes != 0) ||
+      (shapes == NULL && shape_bytes != 0)) {
+    sun_vk_pres_set_diag(out_status, diag, diag_size,
+                         SUN_VK_PRES_INVALID_TARGET,
+                         "Vulkan presentation wire geometry is invalid", 0);
+    return 0;
+  }
+  int32_t vertex_count = vertex_bytes / SUN_VK_VERTEX_BYTES;
+  int32_t item_count = item_bytes / SUN_VK_ITEM_BYTES;
+  if ((uint64_t) shape_bytes <
+      (uint64_t) item_count * (uint64_t) SUN_VK_SHAPE_BYTES) {
+    sun_vk_pres_set_diag(out_status, diag, diag_size,
+                         SUN_VK_PRES_INVALID_TARGET,
+                         "Vulkan presentation shape payload is truncated", 0);
+    return 0;
+  }
+  for (int32_t index = 0; index < item_count; index++) {
+    const uint8_t *item = items + index * SUN_VK_ITEM_BYTES;
+    int32_t pipeline_mode = sun_vk_read_i32(item, 24);
+    int32_t owner = sun_vk_read_i32(item, 32);
+    int32_t first = sun_vk_read_i32(item, 0);
+    int32_t count = sun_vk_read_i32(item, 4);
+    if (pipeline_mode != 0 || (owner != -1 && owner != 0) || first < 0 ||
+        count <= 0 || first + count > vertex_count) {
+      sun_vk_pres_set_diag(out_status, diag, diag_size,
+                           SUN_VK_PRES_INVALID_TARGET,
+                           "Vulkan presentation accepts only visual wire items",
+                           0);
+      return 0;
+    }
+  }
+  VkCommandBufferAllocateInfo allocate_info;
+  memset(&allocate_info, 0, sizeof(allocate_info));
+  allocate_info.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
+  allocate_info.commandPool = context->command_pool;
+  allocate_info.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
+  allocate_info.commandBufferCount = 1;
+  if (context->api.allocate_command_buffers(context->device, &allocate_info,
+                                            &command_buffer) != VK_SUCCESS) {
+    sun_vk_pres_set_diag(out_status, diag, diag_size,
+                         SUN_VK_PRES_INIT_FAILED,
+                         "Vulkan presentation command-buffer allocation failed",
+                         0);
+    goto cleanup;
+  }
+  if (vertex_bytes > 0 &&
+      !sun_vk_create_buffer(
+        context, (VkDeviceSize) vertex_bytes, VK_BUFFER_USAGE_VERTEX_BUFFER_BIT,
+        VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
+        &vertex_buffer, &vertex_memory, &vertex_mapped)) {
+    sun_vk_pres_set_diag(out_status, diag, diag_size,
+                         SUN_VK_PRES_INIT_FAILED,
+                         "Vulkan presentation vertex-buffer creation failed", 0);
+    goto cleanup;
+  }
+  if (vertex_bytes > 0 && vertex_mapped != NULL) {
+    memcpy(vertex_mapped, vertices, (size_t) vertex_bytes);
+  }
+  VkCommandBufferBeginInfo begin_info;
+  memset(&begin_info, 0, sizeof(begin_info));
+  begin_info.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
+  if (context->api.begin_command_buffer(command_buffer, &begin_info) !=
+      VK_SUCCESS) {
+    sun_vk_pres_set_diag(out_status, diag, diag_size,
+                         SUN_VK_PRES_INIT_FAILED,
+                         "Vulkan presentation command-buffer begin failed", 0);
+    goto cleanup;
+  }
+  VkClearValue clear_value;
+  memset(&clear_value, 0, sizeof(clear_value));
+  clear_value.color.float32[0] = red;
+  clear_value.color.float32[1] = green;
+  clear_value.color.float32[2] = blue;
+  clear_value.color.float32[3] = alpha;
+  VkRenderPassBeginInfo pass_begin;
+  memset(&pass_begin, 0, sizeof(pass_begin));
+  pass_begin.sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO;
+  pass_begin.renderPass = session->render_pass;
+  pass_begin.framebuffer = session->framebuffers[session->acquired_index];
+  pass_begin.renderArea.extent.width = (uint32_t) width;
+  pass_begin.renderArea.extent.height = (uint32_t) height;
+  pass_begin.clearValueCount = 1;
+  pass_begin.pClearValues = &clear_value;
+  context->api.cmd_begin_render_pass(command_buffer, &pass_begin,
+                                     VK_COMMAND_BUFFER_LEVEL_PRIMARY);
+  if (item_count > 0 && vertex_bytes > 0) {
+    VkViewport viewport;
+    memset(&viewport, 0, sizeof(viewport));
+    viewport.width = (float) width;
+    viewport.height = (float) height;
+    viewport.minDepth = 0.0f;
+    viewport.maxDepth = 1.0f;
+    context->api.cmd_set_viewport(command_buffer, 0, 1, &viewport);
+    VkDeviceSize vertex_offset = 0;
+    context->api.cmd_bind_vertex_buffers(command_buffer, 0, 1, &vertex_buffer,
+                                         &vertex_offset);
+    context->api.cmd_bind_pipeline(command_buffer,
+                                   VK_PIPELINE_BIND_POINT_GRAPHICS,
+                                   session->pipeline);
+    for (int32_t index = 0; index < item_count; index++) {
+      const uint8_t *item = items + index * SUN_VK_ITEM_BYTES;
+      int32_t x = sun_vk_read_i32(item, 8);
+      int32_t y = sun_vk_read_i32(item, 12);
+      int32_t item_width = sun_vk_read_i32(item, 16);
+      int32_t item_height = sun_vk_read_i32(item, 20);
+      if (x < 0) {
+        item_width += x;
+        x = 0;
+      }
+      if (y < 0) {
+        item_height += y;
+        y = 0;
+      }
+      if (x + item_width > width) {
+        item_width = width - x;
+      }
+      if (y + item_height > height) {
+        item_height = height - y;
+      }
+      if (item_width <= 0 || item_height <= 0) {
+        continue;
+      }
+      VkRect2D scissor;
+      memset(&scissor, 0, sizeof(scissor));
+      scissor.offset.x = x;
+      scissor.offset.y = y;
+      scissor.extent.width = (uint32_t) item_width;
+      scissor.extent.height = (uint32_t) item_height;
+      context->api.cmd_set_scissor(command_buffer, 0, 1, &scissor);
+      float push_constants[20];
+      memset(push_constants, 0, sizeof(push_constants));
+      push_constants[0] = 1.0f;
+      push_constants[1] = -1.0f;
+      push_constants[2] = 0.0f;
+      push_constants[3] = 0.0f;
+      const uint8_t *shape = shapes + index * SUN_VK_SHAPE_BYTES;
+      for (int i = 0; i < 16; i++) {
+        push_constants[4 + i] = sun_vk_read_f32(shape, (size_t) i * 4);
+      }
+      context->api.cmd_push_constants(command_buffer,
+                                      context->pipeline_layout,
+                                      VK_SHADER_STAGE_ALL_GRAPHICS, 0,
+                                      SUN_VK_PUSH_BYTES, push_constants);
+      context->api.cmd_draw(command_buffer, (uint32_t) sun_vk_read_i32(item, 4),
+                            1, (uint32_t) sun_vk_read_i32(item, 0), 0);
+    }
+  }
+  context->api.cmd_end_render_pass(command_buffer);
+  VkImage swapchain_image = session->images[session->acquired_index];
+  VkImageMemoryBarrier to_transfer;
+  memset(&to_transfer, 0, sizeof(to_transfer));
+  to_transfer.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
+  to_transfer.srcAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
+  to_transfer.dstAccessMask = VK_ACCESS_TRANSFER_READ_BIT;
+  to_transfer.oldLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
+  to_transfer.newLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
+  to_transfer.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+  to_transfer.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+  to_transfer.image = swapchain_image;
+  to_transfer.subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+  to_transfer.subresourceRange.baseMipLevel = 0;
+  to_transfer.subresourceRange.levelCount = 1;
+  to_transfer.subresourceRange.baseArrayLayer = 0;
+  to_transfer.subresourceRange.layerCount = 1;
+  context->api.cmd_pipeline_barrier(
+    command_buffer, VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,
+    VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, NULL, 0, NULL, 1, &to_transfer);
+  VkBufferImageCopy copy;
+  memset(&copy, 0, sizeof(copy));
+  copy.imageSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+  copy.imageSubresource.mipLevel = 0;
+  copy.imageSubresource.baseArrayLayer = 0;
+  copy.imageSubresource.layerCount = 1;
+  copy.imageExtent.width = (uint32_t) width;
+  copy.imageExtent.height = (uint32_t) height;
+  copy.imageExtent.depth = 1;
+  context->api.cmd_copy_image_to_buffer(
+    command_buffer, swapchain_image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+    session->readback_buffer, 1, &copy);
+  VkImageMemoryBarrier to_present;
+  memset(&to_present, 0, sizeof(to_present));
+  to_present.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
+  to_present.srcAccessMask = VK_ACCESS_TRANSFER_READ_BIT;
+  to_present.dstAccessMask = 0;
+  to_present.oldLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
+  to_present.newLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
+  to_present.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+  to_present.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+  to_present.image = swapchain_image;
+  to_present.subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+  to_present.subresourceRange.baseMipLevel = 0;
+  to_present.subresourceRange.levelCount = 1;
+  to_present.subresourceRange.baseArrayLayer = 0;
+  to_present.subresourceRange.layerCount = 1;
+  context->api.cmd_pipeline_barrier(
+    command_buffer, VK_PIPELINE_STAGE_TRANSFER_BIT,
+    VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, 0, 0, NULL, 0, NULL, 1, &to_present);
+  if (context->api.end_command_buffer(command_buffer) != VK_SUCCESS) {
+    sun_vk_pres_set_diag(out_status, diag, diag_size,
+                         SUN_VK_PRES_INIT_FAILED,
+                         "Vulkan presentation command-buffer end failed", 0);
+    goto cleanup;
+  }
+  VkResult reset_result =
+    context->api.reset_fences(context->device, 1, &context->fence);
+  if (reset_result != VK_SUCCESS) {
+    sun_vk_pres_set_diag(out_status, diag, diag_size,
+                         SUN_VK_PRES_INIT_FAILED,
+                         "Vulkan presentation render fence reset failed",
+                         reset_result);
+    goto cleanup;
+  }
+  VkSubmitInfo submit;
+  memset(&submit, 0, sizeof(submit));
+  submit.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
+  submit.commandBufferCount = 1;
+  submit.pCommandBuffers = &command_buffer;
+  VkResult submit_result = context->api.queue_submit(
+    context->queue, 1, &submit, context->fence);
+  if (submit_result != VK_SUCCESS) {
+    sun_vk_pres_set_diag(out_status, diag, diag_size,
+                         SUN_VK_PRES_PRESENT_FAILED,
+                         "Vulkan presentation render queue submission failed",
+                         submit_result);
+    goto cleanup;
+  }
+  submitted = 1;
+  VkResult wait_result = context->api.wait_for_fences(
+    context->device, 1, &context->fence, 1, SUN_VK_ACQUIRE_TIMEOUT_NS);
+  if (wait_result == VK_TIMEOUT) {
+    sun_vk_pres_set_diag(out_status, diag, diag_size,
+                         SUN_VK_PRES_ACQUIRE_TIMEOUT,
+                         "Vulkan presentation render fence timed out",
+                         wait_result);
+    goto cleanup;
+  }
+  if (wait_result != VK_SUCCESS) {
+    sun_vk_pres_set_diag(out_status, diag, diag_size,
+                         SUN_VK_PRES_PRESENT_FAILED,
+                         "Vulkan presentation render fence wait failed",
+                         wait_result);
+    goto cleanup;
+  }
+  session->rendered_valid = 1;
+  *out_status = SUN_VK_PRES_OK;
+  if (diag != NULL && diag_size > 0) {
+    diag[0] = '\0';
+  }
+  ok = 1;
+
+cleanup:
+  if (submitted) {
+    (void) context->api.queue_wait_idle(context->queue);
+  }
+  if (command_buffer != 0 &&
+      context->api.free_command_buffers != NULL) {
+    context->api.free_command_buffers(context->device, context->command_pool, 1,
+                                      &command_buffer);
+  }
+  if (vertex_memory != 0 || vertex_buffer != 0) {
+    sun_vk_unmap_and_destroy_buffer(context, vertex_buffer, vertex_memory);
+  }
+  return ok;
+}
+
+static int32_t sun_vk_pres_readback_session(SunVkPresentationSession *session,
+                                            uint8_t *output,
+                                            int32_t output_bytes,
+                                            int32_t *out_status,
+                                            char *diag,
+                                            size_t diag_size) {
+  if (session == NULL || session->context == NULL ||
+      session->context->device == 0 || !session->rendered_valid ||
+      session->readback_mapped == NULL || session->readback_size == 0) {
+    sun_vk_pres_set_diag(out_status, diag, diag_size,
+                         SUN_VK_PRES_READBACK_FAILED,
+                         "Vulkan presentation readback requires a rendered frame",
+                         0);
+    return -1;
+  }
+  if (output == NULL || session->readback_size > (uint64_t) output_bytes ||
+      session->readback_size > 2147483647ULL) {
+    sun_vk_pres_set_diag(out_status, diag, diag_size,
+                         SUN_VK_PRES_READBACK_FAILED,
+                         "Vulkan presentation readback output buffer is too small",
+                         0);
+    return -1;
+  }
+  int32_t required = (int32_t) session->readback_size;
+  const uint8_t *source = (const uint8_t *) session->readback_mapped;
+  if (session->format_swizzle_bgra) {
+    for (int32_t offset = 0; offset + 3 < required; offset += 4) {
+      output[offset] = source[offset + 2];
+      output[offset + 1] = source[offset + 1];
+      output[offset + 2] = source[offset];
+      output[offset + 3] = source[offset + 3];
+    }
+  } else {
+    memcpy(output, source, (size_t) required);
+  }
+  *out_status = SUN_VK_PRES_OK;
+  if (diag != NULL && diag_size > 0) {
+    diag[0] = '\0';
+  }
+  return required;
+}
+
+static int sun_vk_pres_present_session(SunVkPresentationSession *session,
+                                       int32_t *out_status,
+                                       char *diag,
+                                       size_t diag_size) {
+  SunVkContext *context = session == NULL ? NULL : session->context;
+  if (context == NULL || context->device == 0 || context->queue == 0 ||
+      session->swapchain == 0) {
+    sun_vk_pres_set_diag(out_status, diag, diag_size,
+                         SUN_VK_PRES_INVALID_TARGET,
+                         "Vulkan presentation session has no swapchain", 0);
+    return 0;
+  }
+  if (!session->acquired_valid || !session->rendered_valid ||
+      session->acquired_index >= session->image_count) {
+    sun_vk_pres_set_diag(out_status, diag, diag_size,
+                         SUN_VK_PRES_INVALID_TARGET,
+                         "Vulkan presentation present requires a rendered acquired frame",
+                         0);
+    return 0;
+  }
+  VkPresentInfoKHR present_info;
+  memset(&present_info, 0, sizeof(present_info));
+  present_info.sType = VK_STRUCTURE_TYPE_PRESENT_INFO_KHR;
+  uint64_t swapchain = session->swapchain;
+  uint32_t image_index = session->acquired_index;
+  present_info.swapchainCount = 1;
+  present_info.pSwapchains = &swapchain;
+  present_info.pImageIndices = &image_index;
+  VkResult present_result =
+    context->api.queue_present(context->queue, &present_info);
+  if (present_result == VK_ERROR_OUT_OF_DATE_KHR) {
+    sun_vk_pres_set_diag(out_status, diag, diag_size,
+                         SUN_VK_PRES_RESIZE_NEEDED,
+                         "Vulkan swapchain present needs a resize", present_result);
+    return 0;
+  }
+  if (present_result == VK_ERROR_SURFACE_LOST_KHR) {
+    sun_vk_pres_set_diag(out_status, diag, diag_size,
+                         SUN_VK_PRES_SURFACE_UNAVAILABLE,
+                         "Vulkan surface was lost during present", present_result);
+    return 0;
+  }
+  if (present_result != VK_SUCCESS && present_result != VK_SUBOPTIMAL_KHR) {
+    sun_vk_pres_set_diag(out_status, diag, diag_size,
+                         SUN_VK_PRES_PRESENT_FAILED,
+                         "Vulkan queue present failed", present_result);
+    return 0;
+  }
+  VkResult idle_result = context->api.queue_wait_idle(context->queue);
+  if (idle_result != VK_SUCCESS) {
+    sun_vk_pres_set_diag(out_status, diag, diag_size,
+                         SUN_VK_PRES_PRESENT_FAILED,
+                         "Vulkan queue wait after present failed", idle_result);
+    return 0;
+  }
+  session->frames_presented = session->frames_presented + 1;
+  session->acquired_valid = 0;
+  session->rendered_valid = 0;
+  sun_vk_pres_refresh_info(session);
+  *out_status = SUN_VK_PRES_OK;
+  if (diag != NULL && diag_size > 0) {
+    diag[0] = '\0';
+  }
+  return 1;
+}
+
+static int sun_vk_pres_resize_session(SunVkPresentationSession *session,
+                                      int32_t width,
+                                      int32_t height,
+                                      int32_t *out_status,
+                                      char *diag,
+                                      size_t diag_size) {
+  SunVkContext *context = session == NULL ? NULL : session->context;
+  if (context == NULL || context->device == 0 || session->surface == 0) {
+    sun_vk_pres_set_diag(out_status, diag, diag_size,
+                         SUN_VK_PRES_SURFACE_UNAVAILABLE,
+                         "Vulkan presentation session has no surface for resize",
+                         0);
+    return 0;
+  }
+  if (width <= 0 || height <= 0) {
+    sun_vk_pres_set_diag(out_status, diag, diag_size,
+                         SUN_VK_PRES_INVALID_TARGET,
+                         "Vulkan presentation resize extent must be positive", 0);
+    return 0;
+  }
+  (void) context->api.queue_wait_idle(context->queue);
+#if defined(SUN_VK_XCB_WINDOW)
+  if (session->surface_kind == SUN_VK_SURFACE_XCB &&
+      session->display_handle != 0 && session->window_handle != 0) {
+    xcb_connection_t *connection =
+      (xcb_connection_t *) (uintptr_t) session->display_handle;
+    xcb_window_t window = (xcb_window_t) session->window_handle;
+    uint32_t values[2] = {(uint32_t) width, (uint32_t) height};
+    xcb_configure_window(connection, window,
+                         XCB_CONFIG_WINDOW_WIDTH | XCB_CONFIG_WINDOW_HEIGHT,
+                         values);
+    xcb_get_geometry_cookie_t cookie = xcb_get_geometry(connection, window);
+    xcb_get_geometry_reply_t *reply =
+      xcb_get_geometry_reply(connection, cookie, NULL);
+    if (reply == NULL) {
+      sun_vk_pres_set_diag(out_status, diag, diag_size,
+                           SUN_VK_PRES_SURFACE_UNAVAILABLE,
+                           "Vulkan XCB window resize failed", 0);
+      return 0;
+    }
+    free(reply);
+  }
+#endif
+#if defined(SUN_VK_XLIB_WINDOW)
+  if (session->surface_kind == SUN_VK_SURFACE_XLIB &&
+      session->display_handle != 0 && session->window_handle != 0) {
+    Display *display = (Display *) (uintptr_t) session->display_handle;
+    Window window = (Window) session->window_handle;
+    XResizeWindow(display, window, (unsigned) width, (unsigned) height);
+    XSync(display, False);
+  }
+#endif
+#if defined(SUN_VK_WIN32_WINDOW)
+  if (session->surface_kind == SUN_VK_SURFACE_WIN32 &&
+      session->window_handle != 0) {
+    HWND hwnd = (HWND) (uintptr_t) session->window_handle;
+    if (!SetWindowPos(
+          hwnd, NULL, 0, 0, width, height,
+          SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE)) {
+      char message[128];
+      snprintf(message, sizeof(message),
+               "SetWindowPos(Vulkan hidden HWND resize %dx%d) failed err=%u",
+               width, height, (unsigned) GetLastError());
+      sun_vk_pres_set_diag(out_status, diag, diag_size,
+                           SUN_VK_PRES_SURFACE_UNAVAILABLE, message, 0);
+      return 0;
+    }
+    int32_t live_width = 0;
+    int32_t live_height = 0;
+    if (!sun_vk_win32_wait_client_extent(hwnd, width, height, &live_width,
+                                         &live_height)) {
+      char message[128];
+      snprintf(message, sizeof(message),
+               "Vulkan hidden HWND did not adopt resize extent %dx%d live=%dx%d",
+               width, height, live_width, live_height);
+      sun_vk_pres_set_diag(out_status, diag, diag_size,
+                           SUN_VK_PRES_RESIZE_NEEDED, message, 0);
+      return 0;
+    }
+  }
+#endif
+  sun_vk_pres_destroy_resources(session);
+  int32_t resource_status = SUN_VK_PRES_INIT_FAILED;
+  char resource_diag[256];
+  resource_diag[0] = '\0';
+  if (!sun_vk_pres_create_swapchain_resources(
+        session, width, height, &resource_status, resource_diag,
+        sizeof(resource_diag))) {
+    sun_vk_pres_set_diag(out_status, diag, diag_size, resource_status,
+                         resource_diag, 0);
+    return 0;
+  }
+  session->resize_count = session->resize_count + 1;
+  sun_vk_pres_refresh_info(session);
+  *out_status = SUN_VK_PRES_OK;
+  if (diag != NULL && diag_size > 0) {
+    diag[0] = '\0';
+  }
+  return 1;
+}
+
+SUN_VK_EXPORT
+uint64_t moui_vulkan_win32_window_create(int32_t width,
+                                         int32_t height,
+                                         moonbit_bytes_t out_status,
+                                         moonbit_bytes_t out_diag,
+                                         int32_t out_diag_bytes) {
+  if (width <= 0 || height <= 0) {
+    sun_vk_pres_write_result(out_status, out_diag, out_diag_bytes,
+                             SUN_VK_PRES_INVALID_TARGET,
+                             "Vulkan hidden Win32 HWND size must be positive");
+    return 0;
+  }
+#if defined(SUN_VK_WIN32_WINDOW)
+  HMODULE instance = GetModuleHandleW(NULL);
+  if (instance == NULL) {
+    char message[128];
+    snprintf(message, sizeof(message),
+             "GetModuleHandleW(NULL) failed err=%u",
+             (unsigned) GetLastError());
+    sun_vk_pres_write_result(out_status, out_diag, out_diag_bytes,
+                             SUN_VK_PRES_SURFACE_UNAVAILABLE, message);
+    return 0;
+  }
+  HWND hwnd = CreateWindowExW(
+    0u, L"STATIC", L"MoUI Sun Vulkan presentation", WS_POPUP, 0, 0, width,
+    height, NULL, NULL, instance, NULL);
+  if (hwnd == NULL) {
+    char message[160];
+    snprintf(message, sizeof(message),
+             "CreateWindowExW(STATIC hidden HWND %dx%d) failed err=%u",
+             width, height, (unsigned) GetLastError());
+    sun_vk_pres_write_result(out_status, out_diag, out_diag_bytes,
+                             SUN_VK_PRES_SURFACE_UNAVAILABLE, message);
+    return 0;
+  }
+  int32_t live_width = 0;
+  int32_t live_height = 0;
+  if (!sun_vk_win32_wait_client_extent(hwnd, width, height, &live_width,
+                                       &live_height)) {
+    if (!SetWindowPos(
+          hwnd, NULL, 0, 0, width, height,
+          SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE)) {
+      char message[160];
+      snprintf(message, sizeof(message),
+               "SetWindowPos(hidden HWND %dx%d) failed err=%u live=%dx%d",
+               width, height, (unsigned) GetLastError(), live_width,
+               live_height);
+      DestroyWindow(hwnd);
+      sun_vk_pres_write_result(out_status, out_diag, out_diag_bytes,
+                               SUN_VK_PRES_SURFACE_UNAVAILABLE, message);
+      return 0;
+    }
+    if (!sun_vk_win32_wait_client_extent(hwnd, width, height, &live_width,
+                                         &live_height)) {
+      char message[160];
+      snprintf(message, sizeof(message),
+               "hidden HWND client extent did not adopt %dx%d live=%dx%d",
+               width, height, live_width, live_height);
+      DestroyWindow(hwnd);
+      sun_vk_pres_write_result(out_status, out_diag, out_diag_bytes,
+                               SUN_VK_PRES_SURFACE_UNAVAILABLE, message);
+      return 0;
+    }
+  }
+  SunVkWin32Window *state =
+    (SunVkWin32Window *) calloc(1, sizeof(SunVkWin32Window));
+  if (state == NULL) {
+    DestroyWindow(hwnd);
+    sun_vk_pres_write_result(out_status, out_diag, out_diag_bytes,
+                             SUN_VK_PRES_INIT_FAILED,
+                             "Vulkan hidden HWND state allocation failed");
+    return 0;
+  }
+  state->hwnd = hwnd;
+  state->width = width;
+  state->height = height;
+  sun_vk_pres_write_result(out_status, out_diag, out_diag_bytes,
+                           SUN_VK_PRES_OK, "");
+  return (uint64_t) (uintptr_t) state;
+#else
+  (void) width;
+  (void) height;
+  sun_vk_pres_write_result(
+    out_status, out_diag, out_diag_bytes, SUN_VK_PRES_SURFACE_UNAVAILABLE,
+    "Vulkan hidden Win32 HWND is unavailable on this host");
+  return 0;
+#endif
+}
+
+SUN_VK_EXPORT
+uint64_t moui_vulkan_win32_window_hwnd(uint64_t handle) {
+#if defined(SUN_VK_WIN32_WINDOW)
+  SunVkWin32Window *state = (SunVkWin32Window *) (uintptr_t) handle;
+  if (state == NULL || state->hwnd == NULL) {
+    return 0;
+  }
+  return (uint64_t) (uintptr_t) state->hwnd;
+#else
+  (void) handle;
+  return 0;
+#endif
+}
+
+SUN_VK_EXPORT
+int32_t moui_vulkan_win32_window_resize(uint64_t handle,
+                                        int32_t width,
+                                        int32_t height,
+                                        moonbit_bytes_t out_status,
+                                        moonbit_bytes_t out_diag,
+                                        int32_t out_diag_bytes) {
+  if (width <= 0 || height <= 0) {
+    sun_vk_pres_write_result(out_status, out_diag, out_diag_bytes,
+                             SUN_VK_PRES_INVALID_TARGET,
+                             "Vulkan hidden HWND resize extent must be positive");
+    return 0;
+  }
+#if defined(SUN_VK_WIN32_WINDOW)
+  SunVkWin32Window *state = (SunVkWin32Window *) (uintptr_t) handle;
+  if (state == NULL || state->hwnd == NULL) {
+    sun_vk_pres_write_result(out_status, out_diag, out_diag_bytes,
+                             SUN_VK_PRES_SURFACE_UNAVAILABLE,
+                             "Vulkan hidden HWND handle is invalid");
+    return 0;
+  }
+  if (!SetWindowPos(
+        state->hwnd, NULL, 0, 0, width, height,
+        SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE)) {
+    char message[128];
+    snprintf(message, sizeof(message),
+             "SetWindowPos(Vulkan hidden HWND resize %dx%d) failed err=%u",
+             width, height, (unsigned) GetLastError());
+    sun_vk_pres_write_result(out_status, out_diag, out_diag_bytes,
+                             SUN_VK_PRES_SURFACE_UNAVAILABLE, message);
+    return 0;
+  }
+  int32_t live_width = 0;
+  int32_t live_height = 0;
+  if (!sun_vk_win32_wait_client_extent(state->hwnd, width, height, &live_width,
+                                       &live_height)) {
+    char message[128];
+    snprintf(message, sizeof(message),
+             "Vulkan hidden HWND did not adopt resize extent %dx%d live=%dx%d",
+             width, height, live_width, live_height);
+    sun_vk_pres_write_result(out_status, out_diag, out_diag_bytes,
+                             SUN_VK_PRES_RESIZE_NEEDED, message);
+    return 0;
+  }
+  state->width = width;
+  state->height = height;
+  sun_vk_pres_write_result(out_status, out_diag, out_diag_bytes,
+                           SUN_VK_PRES_OK, "");
+  return 1;
+#else
+  (void) handle;
+  (void) width;
+  (void) height;
+  sun_vk_pres_write_result(
+    out_status, out_diag, out_diag_bytes, SUN_VK_PRES_SURFACE_UNAVAILABLE,
+    "Vulkan hidden Win32 HWND is unavailable on this host");
+  return 0;
+#endif
+}
+
+SUN_VK_EXPORT
+void moui_vulkan_win32_window_dispose(uint64_t handle) {
+#if defined(SUN_VK_WIN32_WINDOW)
+  SunVkWin32Window *state = (SunVkWin32Window *) (uintptr_t) handle;
+  if (state == NULL) {
+    return;
+  }
+  if (state->hwnd != NULL) {
+    DestroyWindow(state->hwnd);
+  }
+  free(state);
+#else
+  (void) handle;
+#endif
+}
+
+SUN_VK_EXPORT
+uint64_t moui_vulkan_x11_window_create(int32_t width,
+                                       int32_t height,
+                                       moonbit_bytes_t out_status,
+                                       moonbit_bytes_t out_diag,
+                                       int32_t out_diag_bytes) {
+#if defined(SUN_VK_XLIB_WINDOW)
+  if (width <= 0 || height <= 0) {
+    sun_vk_pres_write_result(out_status, out_diag, out_diag_bytes,
+                             SUN_VK_PRES_INVALID_TARGET,
+                             "Vulkan X11 window size must be positive");
+    return 0;
+  }
+  Display *display = XOpenDisplay(NULL);
+  if (display == NULL) {
+    sun_vk_pres_write_result(out_status, out_diag, out_diag_bytes,
+                             SUN_VK_PRES_SURFACE_UNAVAILABLE,
+                             "XOpenDisplay returned null; no usable X11 display");
+    return 0;
+  }
+  int screen = DefaultScreen(display);
+  Window root = RootWindow(display, screen);
+  Window window = XCreateSimpleWindow(
+    display, root, 0, 0, (unsigned) width, (unsigned) height, 0, 0, 0);
+  if (window == 0) {
+    XCloseDisplay(display);
+    sun_vk_pres_write_result(out_status, out_diag, out_diag_bytes,
+                             SUN_VK_PRES_SURFACE_UNAVAILABLE,
+                             "XCreateSimpleWindow failed for the X11 display");
+    return 0;
+  }
+  XSelectInput(display, window, StructureNotifyMask);
+  XMapWindow(display, window);
+  XSync(display, False);
+  SunVkX11Window *state =
+    (SunVkX11Window *) calloc(1, sizeof(SunVkX11Window));
+  if (state == NULL) {
+    XDestroyWindow(display, window);
+    XCloseDisplay(display);
+    sun_vk_pres_write_result(out_status, out_diag, out_diag_bytes,
+                             SUN_VK_PRES_INIT_FAILED,
+                             "Vulkan X11 window state allocation failed");
+    return 0;
+  }
+  state->display = display;
+  state->window = window;
+  state->width = width;
+  state->height = height;
+  sun_vk_pres_write_result(out_status, out_diag, out_diag_bytes,
+                           SUN_VK_PRES_OK, "");
+  return (uint64_t) (uintptr_t) state;
+#else
+  (void) width;
+  (void) height;
+  sun_vk_pres_write_result(out_status, out_diag, out_diag_bytes,
+                           SUN_VK_PRES_SURFACE_UNAVAILABLE,
+                           "Vulkan X11 native window is unavailable on this host");
+  return 0;
+#endif
+}
+
+SUN_VK_EXPORT
+uint64_t moui_vulkan_x11_window_display(uint64_t handle) {
+#if defined(SUN_VK_XLIB_WINDOW)
+  SunVkX11Window *state = (SunVkX11Window *) (uintptr_t) handle;
+  if (state == NULL || state->display == NULL) {
+    return 0;
+  }
+  return (uint64_t) (uintptr_t) state->display;
+#else
+  (void) handle;
+  return 0;
+#endif
+}
+
+SUN_VK_EXPORT
+uint64_t moui_vulkan_x11_window_id(uint64_t handle) {
+#if defined(SUN_VK_XLIB_WINDOW)
+  SunVkX11Window *state = (SunVkX11Window *) (uintptr_t) handle;
+  if (state == NULL) {
+    return 0;
+  }
+  return (uint64_t) state->window;
+#else
+  (void) handle;
+  return 0;
+#endif
+}
+
+SUN_VK_EXPORT
+int32_t moui_vulkan_x11_window_resize(uint64_t handle,
+                                      int32_t width,
+                                      int32_t height,
+                                      moonbit_bytes_t out_status,
+                                      moonbit_bytes_t out_diag,
+                                      int32_t out_diag_bytes) {
+#if defined(SUN_VK_XLIB_WINDOW)
+  SunVkX11Window *state = (SunVkX11Window *) (uintptr_t) handle;
+  if (state == NULL || state->display == NULL || state->window == 0 ||
+      width <= 0 || height <= 0) {
+    sun_vk_pres_write_result(out_status, out_diag, out_diag_bytes,
+                             SUN_VK_PRES_SURFACE_UNAVAILABLE,
+                             "Vulkan X11 window handle is invalid");
+    return 0;
+  }
+  XResizeWindow(state->display, state->window, (unsigned) width,
+                (unsigned) height);
+  XSync(state->display, False);
+  state->width = width;
+  state->height = height;
+  sun_vk_pres_write_result(out_status, out_diag, out_diag_bytes,
+                           SUN_VK_PRES_OK, "");
+  return 1;
+#else
+  (void) handle;
+  (void) width;
+  (void) height;
+  sun_vk_pres_write_result(out_status, out_diag, out_diag_bytes,
+                           SUN_VK_PRES_SURFACE_UNAVAILABLE,
+                           "Vulkan X11 native window is unavailable on this host");
+  return 0;
+#endif
+}
+
+SUN_VK_EXPORT
+void moui_vulkan_x11_window_dispose(uint64_t handle) {
+#if defined(SUN_VK_XLIB_WINDOW)
+  SunVkX11Window *state = (SunVkX11Window *) (uintptr_t) handle;
+  if (state == NULL) {
+    return;
+  }
+  if (state->display != NULL) {
+    if (state->window != 0) {
+      XDestroyWindow(state->display, state->window);
+    }
+    XCloseDisplay(state->display);
+  }
+  free(state);
+#else
+  (void) handle;
+#endif
+}
+
+SUN_VK_EXPORT
+uint64_t moui_vulkan_xcb_window_create(int32_t width,
+                                       int32_t height,
+                                       moonbit_bytes_t out_status,
+                                       moonbit_bytes_t out_diag,
+                                       int32_t out_diag_bytes) {
+#if defined(SUN_VK_XCB_WINDOW)
+  if (width <= 0 || height <= 0) {
+    sun_vk_pres_write_result(out_status, out_diag, out_diag_bytes,
+                             SUN_VK_PRES_INVALID_TARGET,
+                             "Vulkan XCB window size must be positive");
+    return 0;
+  }
+  xcb_connection_t *connection = xcb_connect(NULL, NULL);
+  if (connection == NULL || xcb_connection_has_error(connection)) {
+    if (connection != NULL) {
+      xcb_disconnect(connection);
+    }
+    sun_vk_pres_write_result(
+      out_status, out_diag, out_diag_bytes, SUN_VK_PRES_SURFACE_UNAVAILABLE,
+      "xcb_connect returned no usable X11 display connection");
+    return 0;
+  }
+  xcb_screen_iterator_t screen_iter =
+    xcb_setup_roots_iterator(xcb_get_setup(connection));
+  xcb_screen_t *screen = screen_iter.data;
+  if (screen == NULL) {
+    xcb_disconnect(connection);
+    sun_vk_pres_write_result(out_status, out_diag, out_diag_bytes,
+                             SUN_VK_PRES_SURFACE_UNAVAILABLE,
+                             "XCB connection exposed no usable screen");
+    return 0;
+  }
+  xcb_window_t window = xcb_generate_id(connection);
+  uint32_t values[1] = {screen->black_pixel};
+  xcb_create_window(connection, XCB_COPY_FROM_PARENT, window, screen->root, 0,
+                    0, (uint16_t) width, (uint16_t) height, 0,
+                    XCB_WINDOW_CLASS_INPUT_OUTPUT, screen->root_visual,
+                    XCB_CW_BACK_PIXEL, values);
+  xcb_map_window(connection, window);
+  xcb_flush(connection);
+  xcb_get_geometry_cookie_t cookie = xcb_get_geometry(connection, window);
+  xcb_get_geometry_reply_t *reply =
+    xcb_get_geometry_reply(connection, cookie, NULL);
+  if (reply == NULL) {
+    xcb_destroy_window(connection, window);
+    xcb_disconnect(connection);
+    sun_vk_pres_write_result(out_status, out_diag, out_diag_bytes,
+                             SUN_VK_PRES_SURFACE_UNAVAILABLE,
+                             "XCB window map round-trip failed");
+    return 0;
+  }
+  free(reply);
+  SunVkXcbWindow *state =
+    (SunVkXcbWindow *) calloc(1, sizeof(SunVkXcbWindow));
+  if (state == NULL) {
+    xcb_destroy_window(connection, window);
+    xcb_flush(connection);
+    xcb_disconnect(connection);
+    sun_vk_pres_write_result(out_status, out_diag, out_diag_bytes,
+                             SUN_VK_PRES_INIT_FAILED,
+                             "Vulkan XCB window state allocation failed");
+    return 0;
+  }
+  state->connection = connection;
+  state->window = window;
+  state->width = width;
+  state->height = height;
+  sun_vk_pres_write_result(out_status, out_diag, out_diag_bytes,
+                           SUN_VK_PRES_OK, "");
+  return (uint64_t) (uintptr_t) state;
+#else
+  (void) width;
+  (void) height;
+  sun_vk_pres_write_result(out_status, out_diag, out_diag_bytes,
+                           SUN_VK_PRES_SURFACE_UNAVAILABLE,
+                           "Vulkan XCB native window is unavailable on this host");
+  return 0;
+#endif
+}
+
+SUN_VK_EXPORT
+uint64_t moui_vulkan_xcb_window_display(uint64_t handle) {
+#if defined(SUN_VK_XCB_WINDOW)
+  SunVkXcbWindow *state = (SunVkXcbWindow *) (uintptr_t) handle;
+  if (state == NULL || state->connection == NULL) {
+    return 0;
+  }
+  return (uint64_t) (uintptr_t) state->connection;
+#else
+  (void) handle;
+  return 0;
+#endif
+}
+
+SUN_VK_EXPORT
+uint64_t moui_vulkan_xcb_window_id(uint64_t handle) {
+#if defined(SUN_VK_XCB_WINDOW)
+  SunVkXcbWindow *state = (SunVkXcbWindow *) (uintptr_t) handle;
+  if (state == NULL) {
+    return 0;
+  }
+  return (uint64_t) state->window;
+#else
+  (void) handle;
+  return 0;
+#endif
+}
+
+SUN_VK_EXPORT
+int32_t moui_vulkan_xcb_window_resize(uint64_t handle,
+                                      int32_t width,
+                                      int32_t height,
+                                      moonbit_bytes_t out_status,
+                                      moonbit_bytes_t out_diag,
+                                      int32_t out_diag_bytes) {
+#if defined(SUN_VK_XCB_WINDOW)
+  SunVkXcbWindow *state = (SunVkXcbWindow *) (uintptr_t) handle;
+  if (state == NULL || state->connection == NULL || state->window == 0 ||
+      width <= 0 || height <= 0) {
+    sun_vk_pres_write_result(out_status, out_diag, out_diag_bytes,
+                             SUN_VK_PRES_SURFACE_UNAVAILABLE,
+                             "Vulkan XCB window handle is invalid");
+    return 0;
+  }
+  uint32_t values[2] = {(uint32_t) width, (uint32_t) height};
+  xcb_configure_window(
+    state->connection, state->window,
+    XCB_CONFIG_WINDOW_WIDTH | XCB_CONFIG_WINDOW_HEIGHT, values);
+  xcb_get_geometry_cookie_t cookie =
+    xcb_get_geometry(state->connection, state->window);
+  xcb_get_geometry_reply_t *reply =
+    xcb_get_geometry_reply(state->connection, cookie, NULL);
+  if (reply == NULL) {
+    sun_vk_pres_write_result(out_status, out_diag, out_diag_bytes,
+                             SUN_VK_PRES_SURFACE_UNAVAILABLE,
+                             "Vulkan XCB window resize round-trip failed");
+    return 0;
+  }
+  free(reply);
+  state->width = width;
+  state->height = height;
+  sun_vk_pres_write_result(out_status, out_diag, out_diag_bytes,
+                           SUN_VK_PRES_OK, "");
+  return 1;
+#else
+  (void) handle;
+  (void) width;
+  (void) height;
+  sun_vk_pres_write_result(out_status, out_diag, out_diag_bytes,
+                           SUN_VK_PRES_SURFACE_UNAVAILABLE,
+                           "Vulkan XCB native window is unavailable on this host");
+  return 0;
+#endif
+}
+
+SUN_VK_EXPORT
+void moui_vulkan_xcb_window_dispose(uint64_t handle) {
+#if defined(SUN_VK_XCB_WINDOW)
+  SunVkXcbWindow *state = (SunVkXcbWindow *) (uintptr_t) handle;
+  if (state == NULL) {
+    return;
+  }
+  if (state->connection != NULL) {
+    if (state->window != 0) {
+      xcb_destroy_window(state->connection, state->window);
+      xcb_flush(state->connection);
+    }
+    xcb_disconnect(state->connection);
+  }
+  free(state);
+#else
+  (void) handle;
+#endif
+}
+
+SUN_VK_EXPORT
+uint64_t moui_vulkan_presentation_create(uint64_t display_handle,
+                                         uint64_t window_handle,
+                                         int32_t width,
+                                         int32_t height,
+                                         moonbit_bytes_t out_status,
+                                         moonbit_bytes_t out_diag,
+                                         int32_t out_diag_bytes) {
+  SunVkPresentationSession *session = NULL;
+  int32_t status = SUN_VK_PRES_INIT_FAILED;
+  char diag[256];
+  diag[0] = '\0';
+  if (!sun_vk_pres_create_session(display_handle, window_handle, width, height,
+                                  SUN_VK_SURFACE_DEFAULT, &session, &status,
+                                  diag, sizeof(diag))) {
+    sun_vk_pres_write_result(out_status, out_diag, out_diag_bytes, status,
+                             diag);
+    return 0;
+  }
+  sun_vk_pres_write_result(out_status, out_diag, out_diag_bytes,
+                           SUN_VK_PRES_OK, "");
+  return (uint64_t) (uintptr_t) session;
+}
+
+SUN_VK_EXPORT
+uint64_t moui_vulkan_xcb_presentation_create(uint64_t connection_handle,
+                                             uint64_t window_handle,
+                                             int32_t width,
+                                             int32_t height,
+                                             moonbit_bytes_t out_status,
+                                             moonbit_bytes_t out_diag,
+                                             int32_t out_diag_bytes) {
+  SunVkPresentationSession *session = NULL;
+  int32_t status = SUN_VK_PRES_INIT_FAILED;
+  char diag[256];
+  diag[0] = '\0';
+  if (!sun_vk_pres_create_session(connection_handle, window_handle, width,
+                                  height, SUN_VK_SURFACE_XCB, &session, &status,
+                                  diag, sizeof(diag))) {
+    sun_vk_pres_write_result(out_status, out_diag, out_diag_bytes, status,
+                             diag);
+    return 0;
+  }
+  sun_vk_pres_write_result(out_status, out_diag, out_diag_bytes,
+                           SUN_VK_PRES_OK, "");
+  return (uint64_t) (uintptr_t) session;
+}
+
+SUN_VK_EXPORT
+uint64_t moui_vulkan_xlib_presentation_create(uint64_t display_handle,
+                                              uint64_t window_handle,
+                                              int32_t width,
+                                              int32_t height,
+                                              moonbit_bytes_t out_status,
+                                              moonbit_bytes_t out_diag,
+                                              int32_t out_diag_bytes) {
+  SunVkPresentationSession *session = NULL;
+  int32_t status = SUN_VK_PRES_INIT_FAILED;
+  char diag[256];
+  diag[0] = '\0';
+  if (!sun_vk_pres_create_session(display_handle, window_handle, width, height,
+                                  SUN_VK_SURFACE_XLIB, &session, &status, diag,
+                                  sizeof(diag))) {
+    sun_vk_pres_write_result(out_status, out_diag, out_diag_bytes, status,
+                             diag);
+    return 0;
+  }
+  sun_vk_pres_write_result(out_status, out_diag, out_diag_bytes,
+                           SUN_VK_PRES_OK, "");
+  return (uint64_t) (uintptr_t) session;
+}
+
+SUN_VK_EXPORT
+uint64_t moui_vulkan_win32_presentation_create(uint64_t display_handle,
+                                               uint64_t window_handle,
+                                               int32_t width,
+                                               int32_t height,
+                                               moonbit_bytes_t out_status,
+                                               moonbit_bytes_t out_diag,
+                                               int32_t out_diag_bytes) {
+  SunVkPresentationSession *session = NULL;
+  int32_t status = SUN_VK_PRES_INIT_FAILED;
+  char diag[256];
+  diag[0] = '\0';
+  if (!sun_vk_pres_create_session(display_handle, window_handle, width,
+                                  height, SUN_VK_SURFACE_WIN32, &session,
+                                  &status, diag, sizeof(diag))) {
+    sun_vk_pres_write_result(out_status, out_diag, out_diag_bytes, status,
+                             diag);
+    return 0;
+  }
+  sun_vk_pres_write_result(out_status, out_diag, out_diag_bytes,
+                           SUN_VK_PRES_OK, "");
+  return (uint64_t) (uintptr_t) session;
+}
+
+SUN_VK_EXPORT
+int32_t moui_vulkan_presentation_info(uint64_t handle,
+                                      moonbit_bytes_t out,
+                                      int32_t out_bytes) {
+  SunVkPresentationSession *session =
+    sun_vk_pres_from_handle(handle);
+  if (session == NULL || out == NULL || out_bytes <= 0) {
+    return 0;
+  }
+  int32_t length = (int32_t) session->info_len;
+  if (length > out_bytes) {
+    length = out_bytes;
+  }
+  memcpy(out, session->info, (size_t) length);
+  return length;
+}
+
+SUN_VK_EXPORT
+int32_t moui_vulkan_presentation_acquire(uint64_t handle,
+                                         moonbit_bytes_t out_status,
+                                         moonbit_bytes_t out_diag,
+                                         int32_t out_diag_bytes) {
+  SunVkPresentationSession *session =
+    sun_vk_pres_from_handle(handle);
+  int32_t status = SUN_VK_PRES_INIT_FAILED;
+  char diag[256];
+  diag[0] = '\0';
+  uint32_t width = 0;
+  uint32_t height = 0;
+  int32_t image_index = sun_vk_pres_acquire_session(
+    session, &status, &width, &height, diag, sizeof(diag));
+  if (out_status != NULL) {
+    int32_t values[3] = {status, (int32_t) width, (int32_t) height};
+    memcpy(out_status, values, sizeof(values));
+  }
+  sun_vk_pres_write_diag(out_diag, out_diag_bytes, diag);
+  return image_index;
+}
+
+SUN_VK_EXPORT
+int32_t moui_vulkan_presentation_render(
+  uint64_t handle,
+  int32_t width,
+  int32_t height,
+  double red,
+  double green,
+  double blue,
+  double alpha,
+  moonbit_bytes_t vertices,
+  int32_t vertex_bytes,
+  moonbit_bytes_t items,
+  int32_t item_bytes,
+  moonbit_bytes_t shapes,
+  int32_t shape_bytes,
+  moonbit_bytes_t out_status,
+  moonbit_bytes_t out_diag,
+  int32_t out_diag_bytes) {
+  SunVkPresentationSession *session =
+    sun_vk_pres_from_handle(handle);
+  int32_t status = SUN_VK_PRES_INIT_FAILED;
+  char diag[256];
+  diag[0] = '\0';
+  int ok = sun_vk_pres_render_session(
+    session, width, height, (float) red, (float) green, (float) blue,
+    (float) alpha, vertices, vertex_bytes, items, item_bytes, shapes,
+    shape_bytes, &status, diag, sizeof(diag));
+  sun_vk_pres_write_result(out_status, out_diag, out_diag_bytes, status, diag);
+  return ok;
+}
+
+SUN_VK_EXPORT
+int32_t moui_vulkan_presentation_readback(
+  uint64_t handle,
+  moonbit_bytes_t output,
+  int32_t output_bytes,
+  moonbit_bytes_t out_status,
+  moonbit_bytes_t out_diag,
+  int32_t out_diag_bytes) {
+  SunVkPresentationSession *session =
+    sun_vk_pres_from_handle(handle);
+  int32_t status = SUN_VK_PRES_INIT_FAILED;
+  char diag[256];
+  diag[0] = '\0';
+  int32_t written = sun_vk_pres_readback_session(
+    session, output, output_bytes, &status, diag, sizeof(diag));
+  sun_vk_pres_write_result(out_status, out_diag, out_diag_bytes, status, diag);
+  return written;
+}
+
+SUN_VK_EXPORT
+int32_t moui_vulkan_presentation_present(uint64_t handle,
+                                         moonbit_bytes_t out_status,
+                                         moonbit_bytes_t out_diag,
+                                         int32_t out_diag_bytes) {
+  SunVkPresentationSession *session =
+    sun_vk_pres_from_handle(handle);
+  int32_t status = SUN_VK_PRES_INIT_FAILED;
+  char diag[256];
+  diag[0] = '\0';
+  int ok = sun_vk_pres_present_session(session, &status, diag, sizeof(diag));
+  sun_vk_pres_write_result(out_status, out_diag, out_diag_bytes, status, diag);
+  return ok;
+}
+
+SUN_VK_EXPORT
+int32_t moui_vulkan_presentation_resize(uint64_t handle,
+                                        int32_t width,
+                                        int32_t height,
+                                        moonbit_bytes_t out_status,
+                                        moonbit_bytes_t out_diag,
+                                        int32_t out_diag_bytes) {
+  SunVkPresentationSession *session =
+    sun_vk_pres_from_handle(handle);
+  int32_t status = SUN_VK_PRES_INIT_FAILED;
+  char diag[256];
+  diag[0] = '\0';
+  int ok = sun_vk_pres_resize_session(session, width, height, &status, diag,
+                                      sizeof(diag));
+  sun_vk_pres_write_result(out_status, out_diag, out_diag_bytes, status, diag);
+  return ok;
+}
+
+SUN_VK_EXPORT
+void moui_vulkan_presentation_dispose(uint64_t handle) {
+  sun_vk_pres_dispose_session(sun_vk_pres_from_handle(handle));
 }
 
 SUN_VK_EXPORT

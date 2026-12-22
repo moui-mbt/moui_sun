@@ -1,12 +1,14 @@
 // Minimal, dependency-free Direct3D 12 / DXGI ABI declarations for the
 // internal Sun backend.
 //
-// The real backend loads only the system `d3d12.dll`, `dxgi.dll`, and
-// `d3dcompiler_47.dll` at runtime. It deliberately does not link an import
-// library or require the Windows SDK / DirectX helpers at build time, just as
-// `vulkan_abi.h` mirrors the Khronos ABI for the Vulkan route. Every entry
-// point and COM method below is resolved dynamically; these declarations
-// mirror the Windows x64 ABI (layout checked against the 2024 DirectX
+// The real backend loads the system `d3d12.dll`, `dxgi.dll`, and
+// `d3dcompiler_47.dll` at runtime and links only system import libraries
+// (`d3d12.lib`, `dxgi.lib`, `user32.lib`, `kernel32.lib`). It does not require
+// DirectXMath, DX12 helpers, `d3dcompiler_47.lib`, or a third-party wrapper,
+// just as `vulkan_abi.h` mirrors the Khronos ABI for the Vulkan route. Every
+// Direct3D/DXGI entry point and COM method below is resolved dynamically;
+// native-window creation uses the system user32/kernel32 ABI. These
+// declarations mirror the Windows x64 ABI (layout checked against the DirectX
 // headers).
 
 #ifndef MOUI_SUN_D3D12_ABI_H
@@ -51,6 +53,35 @@ typedef void *(SUN_D3D12_STDCALL *SunPfnGetProcAddress)(SunD3D12Handle,
 typedef int32_t(SUN_D3D12_STDCALL *SunPfnFreeLibrary)(SunD3D12Handle);
 typedef void(SUN_D3D12_STDCALL *SunPfnSleep)(SunD3D12Dword);
 
+// kernel32 / user32 entry points used by the native-window route. They are
+// declared directly so this translation unit never needs the Windows SDK;
+// the default linker resolves them from the system import libraries named in
+// `build.mbtx`.
+extern SunD3D12Handle SUN_D3D12_STDCALL GetModuleHandleW(const uint16_t *);
+extern SunD3D12Dword SUN_D3D12_STDCALL GetLastError(void);
+extern SunD3D12Handle SUN_D3D12_STDCALL CreateWindowExW(
+  SunD3D12Dword ex_style,
+  const uint16_t *class_name,
+  const uint16_t *window_name,
+  SunD3D12Dword style,
+  int32_t x,
+  int32_t y,
+  int32_t width,
+  int32_t height,
+  SunD3D12Handle parent,
+  SunD3D12Handle menu,
+  SunD3D12Handle instance,
+  const void *param);
+extern int32_t SUN_D3D12_STDCALL DestroyWindow(SunD3D12Handle window);
+extern int32_t SUN_D3D12_STDCALL SetWindowPos(
+  SunD3D12Handle window,
+  SunD3D12Handle insert_after,
+  int32_t x,
+  int32_t y,
+  int32_t width,
+  int32_t height,
+  SunD3D12Dword flags);
+
 // D3D12 / DXGI feature levels and enums used by the offscreen visual pass.
 #define SUN_D3D12_FEATURE_LEVEL_11_0 0xb000u
 
@@ -74,6 +105,8 @@ typedef void(SUN_D3D12_STDCALL *SunPfnSleep)(SunD3D12Dword);
 #define SUN_D3D12_RESOURCE_STATE_COPY_DEST 0x400u
 #define SUN_D3D12_RESOURCE_STATE_COPY_SOURCE 0x800u
 #define SUN_D3D12_RESOURCE_STATE_GENERIC_READ 0xac3u
+#define SUN_D3D12_RESOURCE_STATE_COMMON 0u
+#define SUN_D3D12_RESOURCE_STATE_PRESENT 0u
 
 #define SUN_D3D12_COMMAND_LIST_TYPE_DIRECT 0u
 
@@ -126,6 +159,18 @@ typedef void(SUN_D3D12_STDCALL *SunPfnSleep)(SunD3D12Dword);
 #define SUN_DXGI_FORMAT_R32G32_FLOAT 16u
 #define SUN_DXGI_FORMAT_R8G8B8A8_UNORM 28u
 #define SUN_DXGI_FORMAT_R32_FLOAT 41u
+#define SUN_DXGI_FORMAT_B8G8R8A8_UNORM 87u
+
+#define SUN_DXGI_USAGE_RENDER_TARGET_OUTPUT 0x20u
+#define SUN_DXGI_SCALING_STRETCH 0u
+#define SUN_DXGI_SWAP_EFFECT_FLIP_DISCARD 4u
+#define SUN_DXGI_ALPHA_MODE_IGNORE 3u
+#define SUN_DXGI_SWAP_CHAIN_FLAG_NONE 0u
+
+#define SUN_WIN32_SWP_NOMOVE 0x0002u
+#define SUN_WIN32_SWP_NOZORDER 0x0004u
+#define SUN_WIN32_SWP_NOACTIVATE 0x0010u
+#define SUN_WIN32_WS_POPUP 0x80000000u
 
 #define SUN_DXGI_ADAPTER_FLAG_NONE 0u
 #define SUN_DXGI_ADAPTER_FLAG_SOFTWARE 2u
@@ -147,6 +192,20 @@ typedef struct SunDxgiAdapterDesc1 {
   SunD3D12Luid adapter_luid;
   SunD3D12Uint flags;
 } SunDxgiAdapterDesc1;
+
+typedef struct SunDxgiSwapChainDesc1 {
+  SunD3D12Uint width;
+  SunD3D12Uint height;
+  SunD3D12Format format;
+  SunD3D12Bool stereo;
+  SunDxgiSampleDesc sample_desc;
+  SunD3D12Uint buffer_usage;
+  SunD3D12Uint buffer_count;
+  SunD3D12Uint scaling;
+  SunD3D12Uint swap_effect;
+  SunD3D12Uint alpha_mode;
+  SunD3D12Uint flags;
+} SunDxgiSwapChainDesc1;
 
 typedef struct SunD3D12HeapProperties {
   SunD3D12Uint type;
@@ -189,6 +248,10 @@ typedef struct SunD3D12Rect {
   int32_t right;
   int32_t bottom;
 } SunD3D12Rect;
+
+extern int32_t SUN_D3D12_STDCALL GetClientRect(
+  SunD3D12Handle window,
+  SunD3D12Rect *rect);
 
 typedef struct SunD3D12CpuDescriptorHandle {
   SunD3D12Size ptr;
@@ -550,6 +613,9 @@ typedef SunD3D12Result(SUN_D3D12_STDCALL *SunPfnD3D12CreateFence)(
   const SunD3D12Guid *riid,
   void **fence);
 typedef SunD3D12Luid(SUN_D3D12_STDCALL *SunPfnD3D12GetAdapterLuid)(void *device);
+typedef SunD3D12Uint(SUN_D3D12_STDCALL *SunPfnD3D12GetDescriptorHandleIncrementSize)(
+  void *device,
+  SunD3D12Uint heap_type);
 
 typedef void(SUN_D3D12_STDCALL *SunPfnD3D12ExecuteCommandLists)(
   void *queue,
@@ -645,5 +711,40 @@ typedef SunD3D12Uint64(SUN_D3D12_STDCALL *SunPfnD3D12GetGpuVirtualAddress)(
 
 typedef SunD3D12Uint64(SUN_D3D12_STDCALL *SunPfnD3D12FenceGetCompletedValue)(
   void *fence);
+
+typedef SunD3D12Result(SUN_D3D12_STDCALL *SunPfnDxgiQueryInterface)(
+  void *object,
+  const SunD3D12Guid *riid,
+  void **out_object);
+typedef SunD3D12Result(SUN_D3D12_STDCALL *SunPfnDxgiEnumWarpAdapter)(
+  void *factory,
+  const SunD3D12Guid *riid,
+  void **out_adapter);
+typedef SunD3D12Result(SUN_D3D12_STDCALL *SunPfnDxgiCreateSwapChainForHwnd)(
+  void *factory,
+  void *device_queue,
+  void *window,
+  const SunDxgiSwapChainDesc1 *desc,
+  const void *fullscreen_desc,
+  void *restrict_to_output,
+  void **out_swapchain);
+typedef SunD3D12Result(SUN_D3D12_STDCALL *SunPfnDxgiSwapChainGetBuffer)(
+  void *swapchain,
+  SunD3D12Uint buffer_index,
+  const SunD3D12Guid *riid,
+  void **out_surface);
+typedef SunD3D12Result(SUN_D3D12_STDCALL *SunPfnDxgiSwapChainPresent)(
+  void *swapchain,
+  SunD3D12Uint sync_interval,
+  SunD3D12Uint flags);
+typedef SunD3D12Result(SUN_D3D12_STDCALL *SunPfnDxgiSwapChainResizeBuffers)(
+  void *swapchain,
+  SunD3D12Uint buffer_count,
+  SunD3D12Uint width,
+  SunD3D12Uint height,
+  SunD3D12Format format,
+  SunD3D12Uint flags);
+typedef SunD3D12Uint(SUN_D3D12_STDCALL *SunPfnDxgiSwapChainGetCurrentBackBufferIndex)(
+  void *swapchain);
 
 #endif  // MOUI_SUN_D3D12_ABI_H
