@@ -3,7 +3,7 @@
   "kind": "moui-sun-competitive-evidence-matrix",
   "title": "Sun Competitive Evidence Matrix",
   "description": "Source-backed capability and policy evidence for MyGo, NSGo, CPUI, GPUI, and the MoUI/Sun baseline. Statuses describe evidence scope, not marketing quality.",
-  "observedAt": "2026-12-21",
+  "observedAt": "2026-12-22",
   "timezone": "Asia/Shanghai",
   "statusVocabulary": {
     "verified": "A current official repository, official documentation, release page, or reproducible local test establishes the claim at the stated scope.",
@@ -490,13 +490,17 @@
         "repository": "https://github.com/moui-mbt/moui_sun",
         "language": "MoonBit",
         "license": "Apache-2.0",
-        "latestObserved": "historical merged baseline HEAD f3d0b7506622a66a8ea6f0bdf5d1a69954c45c7f (PR #32 merged) retained; pre-rebase PR #37 observed code HEAD 0c82cbd492edaf9e7bcb0fdbbcf0a4dbd75d01b3, based on then-origin/main c576cfb9825f0cc7c89a1bb74370e77d465a2a3c before PR #36 merged; CI run 50657952269 observed that pre-rebase head and is not CI evidence for the combined rebased tree. The current PR #37 branch has been rebased onto origin/main 4fe0a15f074b7308f4b3d7ba056313dbadefbf6d (PR #36 merged), preserving PR #36 IME and PR #37 GPU presentation evidence without overwriting historical PR #32/#34 evidence, and the final rebased PR #37 head is reported by PR metadata; candidate modules wzzc-dev/moui_sun and wzzc-dev/moui_sun_renderer remain at 0.12.0 over released baseline 0.11.0",
+        "latestObserved": "released tag 0.12.0 points to commit dc3d8e3a5200e1ab96607599363667cf4af9c671; GitHub release MoUI-Sun 0.12.0 is live at https://github.com/moui-mbt/moui_sun/releases/tag/0.12.0, published 2026-12-22T02:53:08Z; both public modules wzzc-dev/moui_sun and wzzc-dev/moui_sun_renderer are released at 0.12.0 over the 0.11.0 baseline with the exact registry dependency wzzc-dev/moui@0.11.2 unchanged; historical merged baseline HEAD f3d0b7506622a66a8ea6f0bdf5d1a69954c45c7f (PR #32 merged) and pre-rebase PR #37 code head 0c82cbd492edaf9e7bcb0fdbbcf0a4dbd75d01b3 (CI run 50657952269) remain recorded as historical route evidence only",
         "baseDependency": "wzzc-dev/moui@0.11.2",
-        "releaseStatus": "experimental; owner-approved 0.12.0 pre-publish candidate at modules 0.12.0 over released baseline 0.11.0; no Stage 2 publish, tag, or GitHub release; actual publication/tag/release notes pending in owner-approved order wzzc-dev/moui_sun -> wzzc-dev/moui_sun_renderer",
-        "observedHead": "0c82cbd492edaf9e7bcb0fdbbcf0a4dbd75d01b3",
+        "releaseStatus": "experimental pre-1.0 lab; 0.12.0 released and published to Mooncakes in owner-approved order wzzc-dev/moui_sun -> wzzc-dev/moui_sun_renderer; annotated tag 0.12.0 points to commit dc3d8e3a5200e1ab96607599363667cf4af9c671; GitHub release MoUI-Sun 0.12.0 live at https://github.com/moui-mbt/moui_sun/releases/tag/0.12.0, published 2026-12-22T02:53:08Z; API stability remains partial because the release is pre-1.0 with no stable-API promise",
+        "releaseTag": "0.12.0",
+        "releaseUrl": "https://github.com/moui-mbt/moui_sun/releases/tag/0.12.0",
+        "publishedAt": "2026-12-22T02:53:08Z",
+        "tagCommit": "dc3d8e3a5200e1ab96607599363667cf4af9c671",
+        "observedHead": "dc3d8e3a5200e1ab96607599363667cf4af9c671",
         "historicalMergedHead": "f3d0b7506622a66a8ea6f0bdf5d1a69954c45c7f",
-        "candidatePullRequest": "https://github.com/moui-mbt/moui_sun/pull/37",
-        "observedAt": "2026-12-21"
+        "mergedPullRequest": "https://github.com/moui-mbt/moui_sun/pull/38",
+        "observedAt": "2026-12-22"
       },
       "identityEvidence": [
         "sun-repo",
@@ -613,9 +617,9 @@
         },
         "apiStatus": {
           "status": "partial",
-          "observedAt": "2026-12-21",
-          "evidenceCheckedAt": "2026-12-21",
-          "note": "Current candidate state: owner approval for 0.12.0 was recorded on 2026-12-20, and both public modules plus the renderer/core pin pair hold the unreleased 0.12.0 candidate over the released baseline 0.11.0 with the exact registry dependency wzzc-dev/moui@0.11.2 unchanged. Release closure and readiness keep release status unreleased and publicationClaimed false; 0.12.0 remains unpublished, untagged, and not yet resolved from Mooncakes. Candidate CI run 50657952269 at code commit 0c82cbd492edaf9e7bcb0fdbbcf0a4dbd75d01b3 observed all six jobs pass, including Linux job 156314066959 release closure 15/15 and release readiness 29/29; historical merged-main CI run 50534867927 at f3d0b7506622a66a8ea6f0bdf5d1a69954c45c7f validated the prior 0.11.0 tree. Actual publication, tag, and release notes remain pending in the owner-approved order wzzc-dev/moui_sun -> wzzc-dev/moui_sun_renderer, and no Stage 2 publish, tag, GitHub release, or merge is performed by this candidate PR.",
+          "observedAt": "2026-12-22",
+          "evidenceCheckedAt": "2026-12-22",
+          "note": "Released 0.12.0 state: owner approval for 0.12.0 was recorded on 2026-12-20; both public modules plus the renderer/core pin pair hold 0.12.0 over the previous 0.11.0 baseline with the exact registry dependency wzzc-dev/moui@0.11.2 unchanged. 0.12.0 was released and published to Mooncakes in the owner-approved order wzzc-dev/moui_sun -> wzzc-dev/moui_sun_renderer; annotated tag 0.12.0 points to commit dc3d8e3a5200e1ab96607599363667cf4af9c671; GitHub release MoUI-Sun 0.12.0 is live at https://github.com/moui-mbt/moui_sun/releases/tag/0.12.0, published 2026-12-22T02:53:08Z. Registry verification on 2026-12-22 via moon search reports wzzc-dev/moui_sun@0.12.0 and wzzc-dev/moui_sun_renderer@0.12.0; a clean temporary consumer resolved both exact modules with no local path override and passed moon check --target native. Release closure and readiness validate the released state with publicationClaimed true. Main CI run 50953386546 at commit dc3d8e3a5200e1ab96607599363667cf4af9c671 passed all six jobs (macOS 157303829141, Windows 157303831132, HarmonyOS 157303832518, Android 157303897420, Linux 157303898875, iOS 157303915300); the first attempt hung in macOS host-smoke, was cancelled, and the macOS rerun passed. Local scripts/check-release.sh --full passed 31 checks with 2 explicit SKIP. API stability remains partial: 0.12.0 is pre-1.0 and makes no stable-API claim. GPU, TextShaping, EmojiText, inputIme, accessibility, and mobile/web remain partial or unknown exactly as recorded; no physical-desktop L3, hardware GPU, full shaping/color-emoji parity, competitor pairing, or ranking claim is made.",
           "evidence": [
             "sun-release"
           ]
@@ -1316,13 +1320,13 @@
       "path": "checks/release-modules.json",
       "command": "node --test tools/validate-release-closure.test.mjs",
       "test": "the checked-in lab satisfies the release closure",
-      "observedAt": "2026-12-20",
-      "commit": "f3d0b7506622a66a8ea6f0bdf5d1a69954c45c7f",
-      "ciRun": 50534867927,
-      "ciJob": 155929363786,
-      "testCount": "historical merged-main 50534867927: release closure 13/13; release readiness 11/11",
-      "boundary": "release-status-check-only-not-published",
-      "supports": "Historical merged-main CI run 50534867927 Linux job 155929363786 observed release closure tests 13/13 and release readiness tests 11/11 on modules at 0.11.0. The current candidate moves wzzc-dev/moui_sun and wzzc-dev/moui_sun_renderer to 0.12.0, keeps released baseline 0.11.0, the renderer core pin wzzc-dev/moui_sun@0.12.0, and the exact published registry dependency wzzc-dev/moui@0.11.2; release status remains unreleased and publicationClaimed false, with 0.12.0 unpublished, untagged, and not yet resolved from Mooncakes and actual publication, tag, and release notes pending."
+      "observedAt": "2026-12-22",
+      "commit": "dc3d8e3a5200e1ab96607599363667cf4af9c671",
+      "ciRun": 50953386546,
+      "ciJob": "macOS 157303829141; Windows 157303831132; HarmonyOS 157303832518; Android 157303897420; Linux 157303898875; iOS 157303915300",
+      "testCount": "release closure 15/15; release readiness 29/29; local full gate 31 checks, 2 explicit SKIP",
+      "boundary": "released-metadata-and-local-gate-evidence-not-capability-promotion",
+      "supports": "The checked-in 0.12.0 release state validates under release closure tests 15/15 and release readiness tests 29/29; local scripts/check-release.sh --full passed 31 checks with 2 explicit SKIP (core 1028/1028, renderer 190/190, golden 4/4, text conformance 30/30, text-v2 19/19, text-v3 23/23, parity 24/24, competitive 17/17). Main CI run 50953386546 at released tag commit dc3d8e3a5200e1ab96607599363667cf4af9c671 passed all six jobs. No partial or unknown capability is promoted by the release."
     },
     "sun-a11y-core": {
       "sourceKind": "local",

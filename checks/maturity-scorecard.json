@@ -1,15 +1,20 @@
 {
   "schemaVersion": 1,
   "kind": "moui-sun-maturity-scorecard",
-  "assessedAt": "2026-12-21",
+  "assessedAt": "2026-12-22",
   "description": "Honest capability and release maturity for the external Sun lab. Partial or unknown evidence is never promoted to supported.",
   "release": {
-    "status": "unreleased",
+    "status": "released",
     "currentVersion": "0.12.0",
-    "candidateVersion": "0.12.0",
+    "releasedVersion": "0.12.0",
     "releasedBaseline": "0.11.0",
-    "publicationClaimed": false,
-    "reason": "Owner approval was recorded 2026-12-20, and the modules now hold the unreleased 0.12.0 candidate with the exact registry dependency wzzc-dev/moui@0.11.2; the released baseline remains 0.11.0. 0.12.0 remains unpublished, untagged, and not yet resolved from Mooncakes."
+    "publicationClaimed": true,
+    "tag": "0.12.0",
+    "tagCommit": "dc3d8e3a5200e1ab96607599363667cf4af9c671",
+    "releaseUrl": "https://github.com/moui-mbt/moui_sun/releases/tag/0.12.0",
+    "publishedAt": "2026-12-22T02:53:08Z",
+    "registryVerifiedAt": "2026-12-22",
+    "reason": "Owner approval for 0.12.0 was recorded on 2026-12-20. 0.12.0 was released and published to Mooncakes in the owner-approved order wzzc-dev/moui_sun -> wzzc-dev/moui_sun_renderer. The annotated tag 0.12.0 points to commit dc3d8e3a5200e1ab96607599363667cf4af9c671; GitHub release MoUI-Sun 0.12.0 is live at https://github.com/moui-mbt/moui_sun/releases/tag/0.12.0, published 2026-12-22T02:53:08Z. Registry verification on 2026-12-22 via moon search reports wzzc-dev/moui_sun@0.12.0 and wzzc-dev/moui_sun_renderer@0.12.0, with exact dependency wzzc-dev/moui@0.11.2; a clean temporary consumer resolved both exact modules with no local path override and passed moon check --target native. Main CI run 50953386546 at commit dc3d8e3a5200e1ab96607599363667cf4af9c671 passed all six jobs. The MoUI pin remains unchanged at the already-published registry release wzzc-dev/moui@0.11.2."
   },
   "dimensions": {
     "desktop": {
@@ -223,8 +228,8 @@
       ]
     },
     "release": {
-      "status": "unreleased",
-      "scope": "Owner approval was recorded 2026-12-20; modules moved to the unreleased 0.12.0 candidate with exact registry dependency wzzc-dev/moui@0.11.2 and renderer/core pin pair at 0.12.0 while the released baseline remains 0.11.0. Release closure and readiness keep status unreleased; 0.12.0 remains unpublished, untagged, and not yet resolved from Mooncakes. Candidate CI run 50657952269 Linux job 156314066959 at code commit 0c82cbd observed release closure 15/15 and release readiness 29/29 pass; historical main CI run 50534867927 validated the prior 0.11.0 tree.",
+      "status": "released",
+      "scope": "Owner approval for 0.12.0 was recorded on 2026-12-20. 0.12.0 was released and published to Mooncakes in the owner-approved order wzzc-dev/moui_sun -> wzzc-dev/moui_sun_renderer; annotated tag 0.12.0 points to commit dc3d8e3a5200e1ab96607599363667cf4af9c671; GitHub release MoUI-Sun 0.12.0 is live at https://github.com/moui-mbt/moui_sun/releases/tag/0.12.0, published 2026-12-22T02:53:08Z. Registry verification on 2026-12-22 via moon search reports wzzc-dev/moui_sun@0.12.0 and wzzc-dev/moui_sun_renderer@0.12.0; a clean temporary consumer resolved both exact modules with no local path override and passed moon check --target native. Main CI run 50953386546 at dc3d8e3a5200e1ab96607599363667cf4af9c671 passed all six jobs (macOS 157303829141, Windows 157303831132, HarmonyOS 157303832518, Android 157303897420, Linux 157303898875, iOS 157303915300); the first attempt hung in macOS host-smoke, was cancelled, and the macOS rerun passed. Local scripts/check-release.sh --full PASS (31 checks, 2 explicit SKIP) with core 1028/1028, renderer 190/190, golden 4/4, capabilities 3/3, IME focused 20/20, pure-C 127/127, IME core 9/9 twice byte-identical, IME hosts 48/48 twice byte-identical, text conformance 30/30, text-v2 19/19, text-v3 23/23, parity 24/24, competitive 17/17, release closure 15/15, readiness 29/29, and Vulkan offscreen 16 features checksum 6107042109939097997 repeat-identical. Observed SKIP lines include SKIP: MoUI GLES hybrid test skipped: no EGL display; SKIP: system GTK3/GLib development headers are unavailable; SKIP: macOS native IME smoke requires macOS on this host. Package dry-run PASS with 0 checks and 1 explicit toolchain SKIP: SKIP: moon package --dry-run is unsupported by this MoonBit toolchain (moon). GPU, TextShaping, EmojiText, inputIme, accessibility, and mobile/web remain partial/unknown exactly as recorded; no physical-desktop L3, hardware GPU, full shaping/color-emoji parity, paired competitor performance, or superiority claim is made.",
       "evidence": [
         "checks/release-modules.json",
         "CHANGELOG.md",
@@ -238,8 +243,8 @@
         "scripts/check-release.sh"
       ],
       "remaining": [
-        "Actual publication remains pending in the approved order wzzc-dev/moui_sun -> wzzc-dev/moui_sun_renderer; no new MoUI publication is needed because wzzc-dev/moui@0.11.2 is already published.",
-        "Registry resolution, tag creation, release notes, and post-publish evidence finalization remain pending; they must not be marked complete before the coordinator performs and verifies them."
+        "Rollback and recovery remain owner-authorized actions: do not delete or move a Mooncakes version, tag, or release artifact; deprecate and publish a corrective patch or minor through the owner-approved process if needed.",
+        "Future patch/minor releases still require recorded owner approval, and partial/unknown capabilities must not be promoted; no physical-desktop L3, hardware GPU, full shaping/color-emoji parity, paired competitor performance, or superiority claim is permitted."
       ]
     }
   }

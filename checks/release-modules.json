@@ -1,6 +1,27 @@
 {
   "schemaVersion": 1,
   "description": "MoUI-Sun release ownership catalog. The external lab owns the Sun renderer implementation and its lab packages; MoUI main no longer owns their release closure.",
+  "release": {
+    "version": "0.12.0",
+    "status": "released",
+    "publicationClaimed": true,
+    "tag": "0.12.0",
+    "tagCommit": "dc3d8e3a5200e1ab96607599363667cf4af9c671",
+    "releaseUrl": "https://github.com/moui-mbt/moui_sun/releases/tag/0.12.0",
+    "publishedAt": "2026-12-22T02:53:08Z",
+    "registryVerifiedAt": "2026-12-22",
+    "registryResolution": {
+      "verified": true,
+      "command": "moon search",
+      "localPathOverride": false,
+      "consumerCheck": "moon check --target native",
+      "modules": [
+        "wzzc-dev/moui_sun@0.12.0",
+        "wzzc-dev/moui_sun_renderer@0.12.0"
+      ],
+      "baseDependency": "wzzc-dev/moui@0.11.2"
+    }
+  },
   "releaseStages": [
     "core-modules",
     "lab-entrypoints",

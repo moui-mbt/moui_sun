@@ -21,6 +21,12 @@ import {
   HOST_TARGET_IDS,
   MOUI_REGISTRY_VERSION,
   parseMoonWorkMembers,
+  RELEASE_PUBLISHED_AT,
+  RELEASE_REGISTRY_VERIFIED_AT,
+  RELEASE_TAG,
+  RELEASE_TAG_COMMIT,
+  RELEASE_URL,
+  RELEASE_VERSION,
   validateHostTargets,
   validateRepo,
 } from "./validate-release-closure.mjs";
@@ -55,6 +61,31 @@ test("the checked-in lab satisfies the release closure", () => {
   assert.deepEqual(result.errors, []);
   assert.equal(result.release.baseDependency.version, MOUI_REGISTRY_VERSION);
   assert.equal(result.release.baseDependency.pinnedCommit, undefined);
+  assert.equal(result.release.release.version, RELEASE_VERSION);
+  assert.equal(result.release.release.status, "released");
+  assert.equal(result.release.release.publicationClaimed, true);
+  assert.equal(result.release.release.tag, RELEASE_TAG);
+  assert.equal(result.release.release.tagCommit, RELEASE_TAG_COMMIT);
+  assert.equal(result.release.release.releaseUrl, RELEASE_URL);
+  assert.equal(result.release.release.publishedAt, RELEASE_PUBLISHED_AT);
+  assert.equal(
+    result.release.release.registryVerifiedAt,
+    RELEASE_REGISTRY_VERIFIED_AT,
+  );
+  assert.equal(result.release.release.registryResolution.verified, true);
+  assert.equal(result.release.release.registryResolution.command, "moon search");
+  assert.equal(
+    result.release.release.registryResolution.localPathOverride,
+    false,
+  );
+  assert.equal(
+    result.release.release.registryResolution.consumerCheck,
+    "moon check --target native",
+  );
+  assert.deepEqual(result.release.release.registryResolution.modules, [
+    `wzzc-dev/moui_sun@${RELEASE_VERSION}`,
+    `wzzc-dev/moui_sun_renderer@${RELEASE_VERSION}`,
+  ]);
   assert.deepEqual(CORE_MODULES, [
     ["wzzc-dev/moui_sun", "0.12.0"],
     ["wzzc-dev/moui_sun_renderer", "0.12.0"],
@@ -74,7 +105,7 @@ test("the checked-in lab satisfies the release closure", () => {
   );
 });
 
-test("closure rejects stale core versions and a stale renderer core pin", () => {
+test("closure rejects stale core versions and fabricated or stale release claims", () => {
   const root = copyCheckedInRepo();
   try {
     for (const relativePath of [
@@ -105,6 +136,44 @@ test("closure rejects stale core versions and a stale renderer core pin", () => 
     assert.match(
       result.errors.join("\n"),
       /release catalog entry wzzc-dev\/moui_sun version 0\.12\.0 does not match moui_sun\/moon\.mod \(0\.11\.0\)/,
+    );
+
+    const releasePath = join(root, "checks/release-modules.json");
+    const release = JSON.parse(readFileSync(releasePath, "utf8"));
+    release.release.status = "unreleased";
+    release.release.publicationClaimed = false;
+    release.release.tag = "0.11.0";
+    release.release.tagCommit = "deadbeef";
+    release.release.releaseUrl =
+      "https://github.com/moui-mbt/moui_sun/releases/tag/0.13.0";
+    release.release.publishedAt = "2026-12-23T00:00:00Z";
+    release.release.registryVerifiedAt = "2026-12-23";
+    release.release.registryResolution.verified = false;
+    release.release.registryResolution.localPathOverride = true;
+    writeFileSync(releasePath, `${JSON.stringify(release, null, 2)}\n`);
+
+    const fabricated = validateRepo(root);
+    const fabricatedErrors = fabricated.errors.join("\n");
+    assert.match(fabricatedErrors, /release\.status is unreleased, expected released/);
+    assert.match(fabricatedErrors, /release\.publicationClaimed must be true/);
+    assert.match(fabricatedErrors, /release\.tag is 0\.11\.0, expected 0\.12\.0/);
+    assert.match(fabricatedErrors, /release\.tagCommit is deadbeef, expected dc3d8e3a/);
+    assert.match(
+      fabricatedErrors,
+      /release\.releaseUrl is .*\/releases\/tag\/0\.13\.0, expected .*\/releases\/tag\/0\.12\.0/,
+    );
+    assert.match(
+      fabricatedErrors,
+      /release\.publishedAt is 2026-12-23T00:00:00Z, expected 2026-12-22T02:53:08Z/,
+    );
+    assert.match(
+      fabricatedErrors,
+      /release\.registryVerifiedAt is 2026-12-23, expected 2026-12-22/,
+    );
+    assert.match(fabricatedErrors, /registryResolution\.verified must be true/);
+    assert.match(
+      fabricatedErrors,
+      /registryResolution\.localPathOverride must be false/,
     );
   } finally {
     rmSync(root, { recursive: true, force: true });

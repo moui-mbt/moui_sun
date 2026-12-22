@@ -113,16 +113,19 @@ so module resolution uses the published registry release rather than a
 sibling checkout, local path override, or commit pin.
 
 - `wzzc-dev/moui@0.11.2` (Mooncakes dependency)
-- `wzzc-dev/moui_sun@0.12.0` (workspace module; Sun 0.12.0 candidate)
-- `wzzc-dev/moui_sun_renderer@0.12.0` (workspace module; Sun 0.12.0 candidate)
+- `wzzc-dev/moui_sun@0.12.0` (workspace module; released Sun 0.12.0)
+- `wzzc-dev/moui_sun_renderer@0.12.0` (workspace module; released Sun 0.12.0)
 
-Owner approval for the `0.12.0` candidate was recorded on 2026-12-20. Both Sun
-modules and the renderer/core pin pair now hold `0.12.0` over the released
-`0.11.0` baseline while the MoUI dependency remains unchanged at the published
-`wzzc-dev/moui@0.11.2` registry release. `0.12.0` remains unpublished, untagged,
-and not yet resolved from Mooncakes; actual publication, tag, and release notes
-remain pending in the owner-approved order `wzzc-dev/moui_sun` ->
-`wzzc-dev/moui_sun_renderer`.
+Owner approval for `0.12.0` was recorded on 2026-12-20. Both Sun modules and
+the renderer/core pin pair now hold the released `0.12.0` over the previous
+`0.11.0` baseline while the MoUI dependency remains unchanged at the already
+published `wzzc-dev/moui@0.11.2` registry release. `0.12.0` was released and
+published in the owner-approved order `wzzc-dev/moui_sun` ->
+`wzzc-dev/moui_sun_renderer`; the annotated tag `0.12.0` points to commit
+`dc3d8e3a5200e1ab96607599363667cf4af9c671`, and GitHub release `MoUI-Sun
+0.12.0` is live at
+`https://github.com/moui-mbt/moui_sun/releases/tag/0.12.0`, published
+`2026-12-22T02:53:08Z`.
 
 The optional, non-default performance benchmark source pins
 `wzzc-dev/moui_skia@0.11.2` and `wzzc-dev/moui_skia_renderer@0.11.2`. That
@@ -562,10 +565,11 @@ after host tests `9/9` twice; no mobile runtime capability is promoted.
 
 ## Release gates
 
-This repository owns the Sun release catalog. The release gates and candidate
-PR do not publish modules, create release tags, add release automation, or
-merge. Actual publication, tag creation, and release notes remain separate
-owner-authorized actions in the recorded order.
+This repository owns the Sun release catalog. The release gates and CI do not
+publish modules, create release tags, add release automation, or merge.
+Publication, annotated tag creation, and GitHub release publication for
+`0.12.0` were completed separately as owner-authorized actions in the recorded
+order.
 
 The release-hardening layer is documented in
 [`CHANGELOG.md`](CHANGELOG.md), [`docs/releases/README.md`](docs/releases/README.md),
@@ -573,12 +577,17 @@ The release-hardening layer is documented in
 [`docs/api-stability.md`](docs/api-stability.md). The machine-readable maturity
 status is [`checks/maturity-scorecard.json`](checks/maturity-scorecard.json).
 Owner approval for `0.12.0` was recorded on 2026-12-20; both public modules and
-the renderer/core pin pair now hold the unreleased `0.12.0` candidate over the
-released `0.11.0` baseline. The MoUI pin remains unchanged at the
-already-published registry release `wzzc-dev/moui@0.11.2`, and `0.12.0` remains
-unpublished, untagged, and not yet resolved from Mooncakes. Actual publication,
-tag, and release notes remain pending in the owner-approved order
-`wzzc-dev/moui_sun` -> `wzzc-dev/moui_sun_renderer`; this candidate PR must not
+the renderer/core pin pair now hold the released `0.12.0` over the previous
+`0.11.0` baseline. The MoUI pin remains unchanged at the already-published
+registry release `wzzc-dev/moui@0.11.2`. `0.12.0` was released and published to
+Mooncakes in the owner-approved order `wzzc-dev/moui_sun` ->
+`wzzc-dev/moui_sun_renderer`; the annotated tag `0.12.0` points to commit
+`dc3d8e3a5200e1ab96607599363667cf4af9c671`, and GitHub release `MoUI-Sun 0.12.0`
+is live at `https://github.com/moui-mbt/moui_sun/releases/tag/0.12.0`, published
+`2026-12-22T02:53:08Z`. Registry verification on 2026-12-22 via `moon search`
+reports `wzzc-dev/moui_sun@0.12.0` and `wzzc-dev/moui_sun_renderer@0.12.0`; a
+clean temporary consumer resolved both modules with no local path override and
+passed `moon check --target native`. This post-release docs sync must not
 publish, tag, release, or merge.
 
 The single local gate is:
@@ -592,5 +601,6 @@ scripts/check-release.sh --package-dry-run
 `tools/validate-release-readiness.mjs` checks changelog/version consistency,
 the exact base dependency, root workspace membership, release documentation,
 the Skia-free runtime boundary, forbidden release commands, and the maturity
-scorecard. Actual publication, tag creation, release notes, and merge remain
-outside this candidate PR.
+scorecard. Publication, annotated tag creation, GitHub release publication, and
+merge remain outside the repository gates; this post-release docs sync performs
+no publish, tag, release, or merge.
