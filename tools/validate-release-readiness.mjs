@@ -15,6 +15,13 @@ import {
   findSunCorePins,
   moduleManifest,
   parseMoonWorkMembers,
+  RELEASE_PUBLISHED_AT,
+  RELEASE_REGISTRY_VERIFIED_AT,
+  RELEASE_TAG,
+  RELEASE_TAG_COMMIT,
+  RELEASE_URL,
+  RELEASE_VERSION,
+  validateReleaseMetadata,
 } from "./validate-release-closure.mjs";
 
 export const CHANGELOG_PATH = "CHANGELOG.md";
@@ -41,12 +48,57 @@ export const MATURITY_STATUSES = [
   "unknown",
   "not-applicable",
   "unreleased",
+  "released",
 ];
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const MAJOR_VERSION = /^(\d+)\.(\d+)\.(\d+)$/;
-const CANDIDATE_STATE_PHRASE =
-  /\b0\.12\.0 remains unpublished, untagged, and not yet resolved from Mooncakes\b/i;
+const MAIN_CI_RUN_ID = "50953386546";
+const MAIN_CI_JOB_IDS = [
+  "157303829141",
+  "157303831132",
+  "157303832518",
+  "157303897420",
+  "157303898875",
+  "157303915300",
+];
+const MERGED_PR_RUN_IDS = ["50629631975", "50794680033", "50951682866"];
+const MERGED_PR_COMMITS = ["4fe0a15", "af2812d", "dc3d8e3"];
+const RELEASE_ARTIFACTS = [
+  "moui-sun-linux-text-shaping-evidence",
+  "moui-sun-macos-text-shaping-evidence",
+  "moui-sun-windows-text-shaping-evidence",
+  "moui-sun-linux-ime-evidence",
+  "moui-sun-macos-ime-evidence",
+  "moui-sun-windows-ime-evidence",
+  "moui-sun-ios-proof",
+  "moui-sun-android-device-proof",
+  "moui-sun-harmonyos-host-evidence",
+  "moui-sun-wasm-browser-evidence",
+];
+const LOCAL_GATE_COUNTS = [
+  "1028/1028",
+  "190/190",
+  "4/4",
+  "3/3",
+  "20/20",
+  "127/127",
+  "9/9",
+  "48/48",
+  "30/30",
+  "19/19",
+  "23/23",
+  "24/24",
+  "17/17",
+  "15/15",
+  "29/29",
+];
+const RELEASED_STATE_PHRASE =
+  /\b0\.12\.0 (?:was|has been|is|is now) (?:released and published|published and released)\b/i;
+const RELEASED_TAG_COMMITS = new Map([
+  ["0.11.0", "580cd261b5ac51b762422796b67086955023ce72"],
+  [RELEASE_VERSION, RELEASE_TAG_COMMIT],
+]);
 const OWNER_APPROVAL_PHRASE =
   /\bowner approval\b.{0,80}\brecorded\b.{0,40}\b2026-12-20\b/i;
 const MOUI_PIN_PHRASE =
@@ -55,14 +107,14 @@ const PUBLICATION_ORDER_PHRASE =
   /\bowner-approved (?:publication )?order (?:remains )?wzzc-dev\/moui_sun\b.*\bwzzc-dev\/moui_sun_renderer\b/i;
 const PENDING_ACTIONS_PHRASE =
   /\bactual publication, tag, and release notes remain pending\b/i;
-const PRE_PUBLISH_DOCS = [
+const RELEASE_POLICY_DOCS = [
   "docs/releases/README.md",
   "docs/releases/0.12.0-checklist.md",
 ];
-const PRE_PUBLISH_DOC_REQUIREMENTS = [
+const RELEASE_POLICY_DOC_REQUIREMENTS = [
   [
-    CANDIDATE_STATE_PHRASE,
-    "must state that 0.12.0 remains unpublished, untagged, and not yet resolved from Mooncakes",
+    RELEASED_STATE_PHRASE,
+    "must state that 0.12.0 was released and published",
   ],
   [OWNER_APPROVAL_PHRASE, "must record owner approval on 2026-12-20"],
   [
@@ -74,11 +126,37 @@ const PRE_PUBLISH_DOC_REQUIREMENTS = [
     "must preserve the owner-approved Sun publication order",
   ],
   [
-    PENDING_ACTIONS_PHRASE,
-    "must state that publication, tag, and release notes remain pending",
+    new RegExp(
+      `\\btag\\s+${escapeRegex(RELEASE_TAG)} points to commit ${escapeRegex(RELEASE_TAG_COMMIT)}\\b`,
+      "i",
+    ),
+    "must record the annotated tag and exact tag commit",
+  ],
+  [
+    new RegExp(escapeRegex(RELEASE_URL)),
+    `must record the GitHub release URL ${RELEASE_URL}`,
+  ],
+  [
+    new RegExp(escapeRegex(RELEASE_PUBLISHED_AT)),
+    "must record the GitHub release publication timestamp",
+  ],
+  [
+    new RegExp(
+      `registry verification on ${escapeRegex(RELEASE_REGISTRY_VERIFIED_AT)}`,
+      "i",
+    ),
+    `must record registry verification on ${RELEASE_REGISTRY_VERIFIED_AT}`,
+  ],
+  [/moon search/i, "must record registry verification with moon search"],
+  [
+    /no local path override/i,
+    "must record the clean consumer resolution without a local path override",
+  ],
+  [
+    /moon check --target native/i,
+    "must record the clean consumer native check",
   ],
 ];
-const RELEASED_EVIDENCE_COMMIT = /\bcommit\s+[0-9a-f]{7,40}\b/i;
 const POSITIVE_RELEASE_CLAIMS = [
   /\b0\.12\.0 (?:is|has been|was) (?:released|published|tagged)\b/i,
   /\b0\.12\.0 (?:is|has been|was|is now) (?:available|resolved) (?:on|from) (?:Mooncakes|the MoonBit registry|registry)\b/i,
@@ -86,6 +164,21 @@ const POSITIVE_RELEASE_CLAIMS = [
   /\btag(?:ged)? 0\.12\.0\b/i,
   /\b0\.12\.0 tag\b/i,
 ];
+const STALE_RELEASE_PATTERNS = [
+  /\b0\.12\.0 remains unpublished, untagged, and not yet resolved from Mooncakes\b/i,
+  PENDING_ACTIONS_PHRASE,
+  /\b0\.12\.0\b[^.\n]{0,80}\b(?:unreleased|unpublished|untagged|pending|not\s+(?:yet\s+)?(?:been\s+)?(?:published|released|tagged|resolved))\b/i,
+  /\b(?:unreleased|unpublished|untagged|pending|not\s+(?:yet\s+)?(?:been\s+)?(?:published|released|tagged|resolved))\b[^.\n]{0,80}\b0\.12\.0\b/i,
+  /\brelease status (?:remains|is) unreleased\b/i,
+  /\bpublicationClaimed\s*(?:=|:|\s)\s*false\b/i,
+  /\b0\.12\.0 candidate\b/i,
+  /\bpre-publish candidate\b/i,
+  /\bactual publication(?:, tag)?\b[^.\n]{0,80}\bremain\w* pending\b/i,
+];
+const FUTURE_RELEASE_CLAIM_PATTERN =
+  /\b(?:0\.12\.(?:[1-9]\d*)|0\.(?:1[3-9]|[2-9]\d)\.\d+|1\.\d+\.\d+)\b[^.\n]{0,80}\b(?:is|was|has been|is now)\s+(?:released|published|tagged|available)\b/i;
+const FUTURE_TAG_PATTERN =
+  /\btag\s+(?:0\.12\.(?:[1-9]\d*)|0\.(?:1[3-9]|[2-9]\d)\.\d+|1\.\d+\.\d+)\b/i;
 
 function isObject(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -120,6 +213,82 @@ function repositoryRelativePath(root, value) {
   return !relativePath.startsWith("..") && !isAbsolute(relativePath);
 }
 
+function containsStaleReleaseClaims(text) {
+  const normalized = normalizeWhitespace(text);
+  return STALE_RELEASE_PATTERNS.some(pattern => pattern.test(normalized));
+}
+
+function tagCommitClaims(text, version) {
+  const escapedVersion = escapeRegex(version);
+  const patterns = [
+    new RegExp(
+      `\\btag\\s+${escapedVersion}\\b[^.\n]{0,80}\\bcommit\\s+([0-9a-f]{7,40})\\b`,
+      "gi",
+    ),
+    new RegExp(
+      `\\b${escapedVersion}\\s+(?:annotated\\s+)?tag\\b[^.\n]{0,80}\\bcommit\\s+([0-9a-f]{7,40})\\b`,
+      "gi",
+    ),
+  ];
+  return patterns.flatMap(pattern =>
+    [...text.matchAll(pattern)].map(match => match[1]),
+  );
+}
+
+function commitMatchesExpected(commit, expectedCommit) {
+  return expectedCommit.startsWith(commit.toLowerCase());
+}
+
+function unverifiedReleaseClaimErrors(text, label) {
+  const normalized = normalizeWhitespace(text);
+  const errors = [];
+  const urlPattern =
+    /https:\/\/github\.com\/moui-mbt\/moui_sun\/releases\/tag\/[^\s)\]"'<>]+/g;
+  for (const match of normalized.matchAll(urlPattern)) {
+    const url = match[0].replace(/[.,;:]+$/, "");
+    if (url !== RELEASE_URL) {
+      errors.push(
+        `${label} records unverified Sun release URL ${url}; expected ${RELEASE_URL}`,
+      );
+    }
+  }
+  for (const [version, expectedCommit] of RELEASED_TAG_COMMITS) {
+    for (const commit of new Set(tagCommitClaims(normalized, version))) {
+      if (!commitMatchesExpected(commit, expectedCommit)) {
+        errors.push(
+          `${label} records tag ${version} at unverified commit ${commit}; expected ${expectedCommit}`,
+        );
+      }
+    }
+  }
+  const timestampPattern = /\b\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z\b/g;
+  for (const match of normalized.matchAll(timestampPattern)) {
+    if (match[0] !== RELEASE_PUBLISHED_AT) {
+      errors.push(
+        `${label} records unverified GitHub release publication timestamp ${match[0]}; expected ${RELEASE_PUBLISHED_AT}`,
+      );
+    }
+  }
+  const registryDatePattern =
+    /\bregistry verification(?: on)?\s+(\d{4}-\d{2}-\d{2})\b/gi;
+  for (const match of normalized.matchAll(registryDatePattern)) {
+    if (match[1] !== RELEASE_REGISTRY_VERIFIED_AT) {
+      errors.push(
+        `${label} records registry verification date ${match[1]}; expected ${RELEASE_REGISTRY_VERIFIED_AT}`,
+      );
+    }
+  }
+  if (
+    FUTURE_RELEASE_CLAIM_PATTERN.test(normalized) ||
+    FUTURE_TAG_PATTERN.test(normalized)
+  ) {
+    errors.push(
+      `${label} claims a future version as released without verified evidence`,
+    );
+  }
+  return errors;
+}
+
 export function nextMinor(version) {
   const match = version.match(MAJOR_VERSION);
   if (!match) return null;
@@ -141,7 +310,7 @@ export function parseChangelog(text) {
       .join("\n")
       .trim();
     const versionMatch = heading.title.match(
-      /^(\d+\.\d+\.\d+)(?:\s+(?:baseline|unreleased))?$/i,
+      /^(\d+\.\d+\.\d+)(?:\s+(?:baseline|unreleased|released))?$/i,
     );
     return {
       title: heading.title,
@@ -170,8 +339,31 @@ function compareVersions(left, right) {
 
 function hasReleasedBaselineEvidence(section, version) {
   const normalized = normalizeWhitespace(section.body);
-  const tagPattern = new RegExp(`\\btag\\s+${escapeRegex(version)}\\b`, "i");
-  return tagPattern.test(normalized) && RELEASED_EVIDENCE_COMMIT.test(normalized);
+  const claims = tagCommitClaims(normalized, version);
+  if (claims.length === 0) return false;
+  const expectedCommit = RELEASED_TAG_COMMITS.get(version);
+  if (!expectedCommit) return true;
+  return claims.every(commit => commitMatchesExpected(commit, expectedCommit));
+}
+
+function hasReleasedReleaseEvidence(section, version) {
+  if (version !== RELEASE_VERSION) return false;
+  const normalized = normalizeWhitespace(section.body);
+  const tagCommitPattern = new RegExp(
+    `\\btag\\s+${escapeRegex(RELEASE_TAG)} points to commit ${escapeRegex(RELEASE_TAG_COMMIT)}\\b`,
+    "i",
+  );
+  return (
+    tagCommitPattern.test(normalized) &&
+    normalized.includes(RELEASE_URL) &&
+    normalized.includes(RELEASE_PUBLISHED_AT) &&
+    /\bmoon search\b/i.test(normalized) &&
+    normalized.includes(`wzzc-dev/moui_sun@${RELEASE_VERSION}`) &&
+    normalized.includes(`wzzc-dev/moui_sun_renderer@${RELEASE_VERSION}`) &&
+    /\bno local path override\b/i.test(normalized) &&
+    /\bmoon check --target native\b/i.test(normalized) &&
+    /\b50953386546\b/.test(normalized)
+  );
 }
 
 function claimsCandidateReleased(text) {
@@ -182,9 +374,14 @@ function claimsCandidateReleased(text) {
 export function validateChangelogText(text, moduleVersions) {
   const errors = [];
   const parsed = parseChangelog(text);
-  if (!parsed.unreleased) {
-    errors.push("CHANGELOG.md has no Unreleased section");
-  } else {
+  const uniqueModuleVersions = [...new Set(moduleVersions)];
+  const moduleVersion =
+    uniqueModuleVersions.length === 1 ? uniqueModuleVersions[0] : null;
+  if (uniqueModuleVersions.length > 1) {
+    errors.push("moui_sun and moui_sun_renderer module versions must match");
+  }
+
+  if (parsed.unreleased) {
     if (!nonEmptyString(parsed.unreleased.body)) {
       errors.push("CHANGELOG.md Unreleased section is empty");
     }
@@ -193,92 +390,182 @@ export function validateChangelogText(text, moduleVersions) {
         errors.push(`CHANGELOG.md Unreleased section is missing ${heading}`);
       }
     }
-  }
+    if (parsed.sections[0]?.title !== "Unreleased") {
+      errors.push("CHANGELOG.md must place Unreleased before released sections");
+    }
+    if (parsed.versioned.length === 0) {
+      errors.push("CHANGELOG.md has no released baseline section");
+      return {
+        errors,
+        parsed,
+        baselineVersion: null,
+        candidateVersion: null,
+        releasedVersion: null,
+        state: "candidate",
+      };
+    }
 
-  if (parsed.sections[0]?.title !== "Unreleased") {
-    errors.push("CHANGELOG.md must place Unreleased before released sections");
-  }
-
-  if (parsed.versioned.length === 0) {
-    errors.push("CHANGELOG.md has no released baseline section");
-    return { errors, parsed, baselineVersion: null, candidateVersion: null };
+    const latest = parsed.versioned[0];
+    const baselineVersion = latest.version;
+    if (!nonEmptyString(latest.body)) {
+      errors.push(`CHANGELOG.md released baseline ${baselineVersion} is empty`);
+    }
+    if (!hasReleasedBaselineEvidence(latest, baselineVersion)) {
+      errors.push(
+        `CHANGELOG.md latest released baseline ${baselineVersion} lacks tag/commit released evidence`,
+      );
+    }
+    if (compareVersions(baselineVersion, baselineVersion) === null) {
+      errors.push(`CHANGELOG.md baseline ${baselineVersion} is not valid semver`);
+    }
+    if (moduleVersion) {
+      const comparison = compareVersions(moduleVersion, baselineVersion);
+      if (comparison === null) {
+        errors.push(
+          `module version ${moduleVersion} is not valid semver for an unreleased candidate`,
+        );
+      } else if (comparison === 0) {
+        errors.push(
+          `module version ${moduleVersion} matches the released baseline; manifests must hold an unreleased candidate newer than ${baselineVersion}`,
+        );
+      } else if (comparison < 0) {
+        errors.push(
+          `module version ${moduleVersion} predates the released baseline ${baselineVersion}`,
+        );
+      }
+    }
+    if (moduleVersion) {
+      for (const section of parsed.versioned) {
+        if (section.version === moduleVersion) {
+          errors.push(
+            `CHANGELOG.md must not claim ${moduleVersion} as a released section before publication`,
+          );
+          continue;
+        }
+        const comparison = compareVersions(section.version, baselineVersion);
+        if (comparison !== null && comparison > 0) {
+          errors.push(
+            `CHANGELOG.md must not claim future version ${section.version} as released before publication`,
+          );
+        }
+      }
+      if (parsed.unreleased?.body) {
+        if (
+          !new RegExp(`\\b${escapeRegex(moduleVersion)}\\b`).test(
+            normalizeWhitespace(parsed.unreleased.body),
+          )
+        ) {
+          errors.push(
+            `CHANGELOG.md Unreleased section must name the unreleased candidate ${moduleVersion}`,
+          );
+        }
+        if (claimsCandidateReleased(parsed.unreleased.body)) {
+          errors.push(
+            `CHANGELOG.md Unreleased section must not claim ${moduleVersion} is released, published, tagged, or resolved`,
+          );
+        }
+      }
+    }
+    errors.push(...unverifiedReleaseClaimErrors(text, "CHANGELOG.md"));
+    return {
+      errors,
+      parsed,
+      baselineVersion,
+      candidateVersion: moduleVersion,
+      releasedVersion: null,
+      state: "candidate",
+    };
   }
 
   const latest = parsed.versioned[0];
-  const baselineVersion = latest.version;
-  if (!nonEmptyString(latest.body)) {
-    errors.push(`CHANGELOG.md released baseline ${baselineVersion} is empty`);
-  }
-  if (!hasReleasedBaselineEvidence(latest, baselineVersion)) {
+  if (parsed.sections[0]?.version !== RELEASE_VERSION) {
     errors.push(
-      `CHANGELOG.md latest released baseline ${baselineVersion} lacks tag/commit released evidence`,
+      `CHANGELOG.md must start with the released ${RELEASE_VERSION} section`,
+    );
+  }
+  if (!latest || latest.version !== RELEASE_VERSION) {
+    errors.push(
+      `CHANGELOG.md latest released version must be ${RELEASE_VERSION}`,
+    );
+    return {
+      errors,
+      parsed,
+      baselineVersion: null,
+      candidateVersion: null,
+      releasedVersion: null,
+      state: "released",
+    };
+  }
+  if (!nonEmptyString(latest.body)) {
+    errors.push(`CHANGELOG.md released ${RELEASE_VERSION} section is empty`);
+  }
+  for (const heading of ["Added", "Changed", "Fixed", "Evidence"]) {
+    if (!new RegExp(`^###\\s+${heading}`, "m").test(latest.body)) {
+      errors.push(
+        `CHANGELOG.md released ${RELEASE_VERSION} section is missing ${heading}`,
+      );
+    }
+  }
+  if (!hasReleasedReleaseEvidence(latest, latest.version)) {
+    errors.push(
+      `CHANGELOG.md released ${RELEASE_VERSION} section lacks verified tag/commit/release/registry/CI evidence`,
+    );
+  }
+  if (moduleVersion !== RELEASE_VERSION) {
+    errors.push(
+      `module version ${moduleVersion} does not match the released ${RELEASE_VERSION} section`,
     );
   }
 
-  const uniqueModuleVersions = [...new Set(moduleVersions)];
-  const candidateVersion =
-    uniqueModuleVersions.length === 1 ? uniqueModuleVersions[0] : null;
-  if (compareVersions(baselineVersion, baselineVersion) === null) {
-    errors.push(`CHANGELOG.md baseline ${baselineVersion} is not valid semver`);
+  const priorBaselines = parsed.versioned.slice(1);
+  const baseline = priorBaselines[0];
+  const baselineVersion = baseline?.version ?? null;
+  if (!baseline) {
+    errors.push(
+      `CHANGELOG.md must retain a previous released baseline section below ${RELEASE_VERSION}`,
+    );
+  } else {
+    if (!nonEmptyString(baseline.body)) {
+      errors.push(`CHANGELOG.md baseline ${baselineVersion} is empty`);
+    }
+    if (!hasReleasedBaselineEvidence(baseline, baselineVersion)) {
+      errors.push(
+        `CHANGELOG.md baseline ${baselineVersion} lacks tag/commit released evidence`,
+      );
+    }
   }
-  if (uniqueModuleVersions.length > 1) {
-    errors.push("moui_sun and moui_sun_renderer module versions must match");
-  }
-  if (candidateVersion) {
-    const comparison = compareVersions(candidateVersion, baselineVersion);
+  for (const section of priorBaselines) {
+    const comparison = compareVersions(section.version, RELEASE_VERSION);
     if (comparison === null) {
       errors.push(
-        `module version ${candidateVersion} is not valid semver for an unreleased candidate`,
+        `CHANGELOG.md baseline ${section.version} is not valid semver`,
       );
-    } else if (comparison === 0) {
+    } else if (comparison >= 0) {
       errors.push(
-        `module version ${candidateVersion} matches the released baseline; manifests must hold an unreleased candidate newer than ${baselineVersion}`,
+        `CHANGELOG.md must not claim version ${section.version} as released after ${RELEASE_VERSION}`,
       );
-    } else if (comparison < 0) {
+    } else if (!hasReleasedBaselineEvidence(section, section.version)) {
       errors.push(
-        `module version ${candidateVersion} predates the released baseline ${baselineVersion}`,
+        `CHANGELOG.md baseline ${section.version} lacks tag/commit released evidence`,
       );
     }
   }
-
-  if (candidateVersion) {
-    for (const section of parsed.versioned) {
-      if (section.version === candidateVersion) {
-        errors.push(
-          `CHANGELOG.md must not claim ${candidateVersion} as a released section before publication`,
-        );
-        continue;
-      }
-      const comparison = compareVersions(section.version, baselineVersion);
-      if (comparison !== null && comparison > 0) {
-        errors.push(
-          `CHANGELOG.md must not claim future version ${section.version} as released before publication`,
-        );
-      }
-    }
-    if (parsed.unreleased?.body) {
-      if (
-        !new RegExp(`\\b${escapeRegex(candidateVersion)}\\b`).test(
-          normalizeWhitespace(parsed.unreleased.body),
-        )
-      ) {
-        errors.push(
-          `CHANGELOG.md Unreleased section must name the unreleased candidate ${candidateVersion}`,
-        );
-      }
-      if (claimsCandidateReleased(parsed.unreleased.body)) {
-        errors.push(
-          `CHANGELOG.md Unreleased section must not claim ${candidateVersion} is released, published, tagged, or resolved`,
-        );
-      }
-    }
+  if (
+    containsStaleReleaseClaims(text)
+  ) {
+    errors.push(
+      `CHANGELOG.md must not retain stale claims that ${RELEASE_VERSION} is unpublished, unreleased, untagged, or pending`,
+    );
   }
+  errors.push(...unverifiedReleaseClaimErrors(text, "CHANGELOG.md"));
 
   return {
     errors,
     parsed,
     baselineVersion,
-    candidateVersion,
+    candidateVersion: null,
+    releasedVersion: RELEASE_VERSION,
+    state: "released",
   };
 }
 
@@ -318,8 +605,8 @@ function validateReleaseDocs(root) {
     [/SKIP:/i, "release docs must include explicit SKIP rules"],
     [/unavailable[- ]device/i, "release docs must include unavailable-device rules"],
     [
-      CANDIDATE_STATE_PHRASE,
-      "release docs must state that 0.12.0 remains unpublished, untagged, and not yet resolved from Mooncakes",
+      RELEASED_STATE_PHRASE,
+      "release docs must state that 0.12.0 was released and published",
     ],
     [
       OWNER_APPROVAL_PHRASE,
@@ -334,8 +621,45 @@ function validateReleaseDocs(root) {
       "release docs must preserve the owner-approved Sun publication order",
     ],
     [
-      PENDING_ACTIONS_PHRASE,
-      "release docs must state that publication, tag, and release notes remain pending",
+      new RegExp(
+        `\\btag\\s+${escapeRegex(RELEASE_TAG)} points to commit ${escapeRegex(RELEASE_TAG_COMMIT)}\\b`,
+        "i",
+      ),
+      `release docs must record annotated tag ${RELEASE_TAG} at commit ${RELEASE_TAG_COMMIT}`,
+    ],
+    [
+      new RegExp(escapeRegex(RELEASE_URL)),
+      `release docs must record the verified GitHub release URL ${RELEASE_URL}`,
+    ],
+    [
+      new RegExp(escapeRegex(RELEASE_PUBLISHED_AT)),
+      `release docs must record the GitHub release publication timestamp ${RELEASE_PUBLISHED_AT}`,
+    ],
+    [
+      new RegExp(
+        `registry verification on ${escapeRegex(RELEASE_REGISTRY_VERIFIED_AT)}`,
+        "i",
+      ),
+      `release docs must record registry verification on ${RELEASE_REGISTRY_VERIFIED_AT}`,
+    ],
+    [/moon search/i, "release docs must record moon search registry verification"],
+    [
+      new RegExp(escapeRegex(`wzzc-dev/moui_sun@${RELEASE_VERSION}`)),
+      `release docs must record registry resolution of wzzc-dev/moui_sun@${RELEASE_VERSION}`,
+    ],
+    [
+      new RegExp(
+        escapeRegex(`wzzc-dev/moui_sun_renderer@${RELEASE_VERSION}`),
+      ),
+      `release docs must record registry resolution of wzzc-dev/moui_sun_renderer@${RELEASE_VERSION}`,
+    ],
+    [
+      /no local path override/i,
+      "release docs must record clean consumer resolution without a local path override",
+    ],
+    [
+      /moon check --target native/i,
+      "release docs must record the clean consumer native check",
     ],
     [
       /version policy/i,
@@ -345,30 +669,139 @@ function validateReleaseDocs(root) {
   for (const [pattern, message] of required) {
     if (!pattern.test(docs)) errors.push(message);
   }
-  for (const relativePath of PRE_PUBLISH_DOCS) {
+  for (const relativePath of RELEASE_POLICY_DOCS) {
     const text = docTexts.get(relativePath);
     if (!text) continue;
     const normalized = normalizeWhitespace(text);
-    for (const [pattern, message] of PRE_PUBLISH_DOC_REQUIREMENTS) {
+    for (const [pattern, message] of RELEASE_POLICY_DOC_REQUIREMENTS) {
       if (!pattern.test(normalized)) {
         errors.push(`${relativePath} ${message}`);
       }
     }
   }
-  if (claimsCandidateReleased(texts.join("\n"))) {
+
+  const releaseEvidenceRequirements = [
+    [/\bPR #36\b/i, "release docs must record PR #36 IME evidence"],
+    [/\bPR #37\b/i, "release docs must record PR #37 GPU presentation evidence"],
+    [/\bPR #38\b/i, "release docs must record PR #38 shaping evidence"],
+    ...MERGED_PR_COMMITS.map(commit => [
+      new RegExp(`\\b${escapeRegex(commit)}\\b`),
+      `release docs must record merged release commit ${commit}`,
+    ]),
+    ...MERGED_PR_RUN_IDS.map(runId => [
+      new RegExp(`\\b${escapeRegex(runId)}\\b`),
+      `release docs must record merged release CI run ${runId}`,
+    ]),
+    [/iOS rerun/i, "release docs must record the PR #38 iOS rerun"],
+    [
+      new RegExp(`\\b${escapeRegex(MAIN_CI_RUN_ID)}\\b`),
+      `release docs must record main CI run ${MAIN_CI_RUN_ID}`,
+    ],
+    [/\ball six jobs\b/i, "release docs must record that all six jobs passed"],
+    ...MAIN_CI_JOB_IDS.map(jobId => [
+      new RegExp(`\\b${escapeRegex(jobId)}\\b`),
+      `release docs must record main CI job ${jobId}`,
+    ]),
+    [
+      /macOS host-smoke/i,
+      "release docs must record the macOS host-smoke rerun context",
+    ],
+    [/cancelled/i, "release docs must record that the hung macOS attempt was cancelled"],
+    [/rerun passed/i, "release docs must record that the macOS rerun passed"],
+    ...RELEASE_ARTIFACTS.map(artifact => [
+      new RegExp(escapeRegex(artifact)),
+      `release docs must record artifact ${artifact}`,
+    ]),
+    [
+      /accessibility\/behavior evidence bundles/i,
+      "release docs must record accessibility and behavior evidence bundles",
+    ],
+    [/\b31 checks\b/, "release docs must record the full gate's 31 checks"],
+    [
+      /\b2 explicit SKIP\b/,
+      "release docs must record the full gate's 2 explicit SKIP",
+    ],
+    ...LOCAL_GATE_COUNTS.map(count => [
+      new RegExp(`\\b${escapeRegex(count)}\\b`),
+      `release docs must record local gate count ${count}`,
+    ]),
+    [
+      /\bIME core ([0-9]+)\/([0-9]+) twice byte-identical\b/i,
+      "release docs must record byte-identical repeated IME core evidence",
+    ],
+    [
+      /\bIME hosts ([0-9]+)\/([0-9]+) twice byte-identical\b/i,
+      "release docs must record byte-identical repeated IME hosts evidence",
+    ],
+    [
+      /\b6107042109939097997\b/,
+      "release docs must record the repeated Vulkan checksum",
+    ],
+    [
+      /\b16 features\b/i,
+      "release docs must record the 16-feature Vulkan evidence",
+    ],
+    [/repeat-identical/i, "release docs must record repeat-identical Vulkan evidence"],
+    [
+      /SKIP: MoUI GLES hybrid test skipped: no EGL display/i,
+      "release docs must record the GLES hybrid SKIP reason",
+    ],
+    [
+      /SKIP: system GTK3\/GLib development headers are unavailable/i,
+      "release docs must record the GTK3/GLib headers SKIP reason",
+    ],
+    [
+      /SKIP: macOS native IME smoke requires macOS on this host/i,
+      "release docs must record the macOS native IME SKIP reason",
+    ],
+    [
+      /\bpackage dry-run\b/i,
+      "release docs must record the package dry-run result",
+    ],
+    [/\b0 checks\b/, "release docs must record package dry-run 0 checks"],
+    [
+      /\b1 explicit toolchain SKIP\b/,
+      "release docs must record package dry-run 1 explicit toolchain SKIP",
+    ],
+    [
+      /SKIP: moon package --dry-run is unsupported by this MoonBit toolchain \(moon\)/i,
+      "release docs must record the package dry-run toolchain SKIP reason",
+    ],
+  ];
+  for (const [pattern, message] of releaseEvidenceRequirements) {
+    if (!pattern.test(docs)) errors.push(message);
+  }
+
+  if (containsStaleReleaseClaims(texts.join("\n"))) {
     errors.push(
-      "release docs must not claim that 0.12.0 is released, published, tagged, or resolved from Mooncakes",
+      "release docs must not retain stale claims that 0.12.0 is unpublished, unreleased, untagged, or pending",
     );
   }
+  errors.push(...unverifiedReleaseClaimErrors(texts.join("\n"), "release docs"));
 
   const apiPath = join(root, "docs/api-stability.md");
   if (existsSync(apiPath)) {
     const api = normalizeWhitespace(readFileSync(apiPath, "utf8"));
     for (const [pattern, message] of [
+      [
+        RELEASED_STATE_PHRASE,
+        "api stability docs must state that 0.12.0 was released and published",
+      ],
       [/public api/i, "api stability docs must describe the public API"],
       [/deprecat/i, "api stability docs must define deprecation"],
       [/breaking/i, "api stability docs must define breaking changes"],
       [/migration/i, "api stability docs must define migration"],
+      [
+        new RegExp(
+          `\\btag\\s+${escapeRegex(RELEASE_TAG)} points to commit ${escapeRegex(RELEASE_TAG_COMMIT)}\\b`,
+          "i",
+        ),
+        `api stability docs must record annotated tag ${RELEASE_TAG} at commit ${RELEASE_TAG_COMMIT}`,
+      ],
+      [
+        new RegExp(escapeRegex(RELEASE_URL)),
+        `api stability docs must record the verified GitHub release URL ${RELEASE_URL}`,
+      ],
       [
         /two-release-line compatibility/i,
         "api stability docs must define two-release-line compatibility",
@@ -435,6 +868,7 @@ function validateBaseDependency(root, members) {
   if (release.schemaVersion !== 1) {
     errors.push("release catalog schemaVersion must be 1");
   }
+  errors.push(...validateReleaseMetadata(release));
   if (release.baseDependency?.name !== "wzzc-dev/moui") {
     errors.push("baseDependency must be wzzc-dev/moui");
   }
@@ -597,7 +1031,12 @@ function expectedGpuStatus(root) {
   return hasIncomplete ? "partial" : "supported";
 }
 
-function validateScorecard(root, moduleVersions, baselineVersion, candidateVersion) {
+function validateScorecard(
+  root,
+  moduleVersions,
+  releasedVersion,
+  baselineVersion,
+) {
   const errors = [];
   const path = join(root, SCORECARD_PATH);
   if (!existsSync(path)) {
@@ -624,11 +1063,36 @@ function validateScorecard(root, moduleVersions, baselineVersion, candidateVersi
   if (!isObject(release)) {
     errors.push("maturity scorecard release entry is missing");
   } else {
-    if (release.status !== "unreleased") {
-      errors.push("maturity scorecard release status must remain unreleased");
+    if (release.status !== "released") {
+      errors.push("maturity scorecard release status must be released");
     }
-    if (release.publicationClaimed !== false) {
-      errors.push("maturity scorecard must not claim publication");
+    if (release.publicationClaimed !== true) {
+      errors.push("maturity scorecard release publicationClaimed must be true");
+    }
+    if (release.tag !== RELEASE_TAG) {
+      errors.push(
+        `maturity scorecard release tag ${release.tag} does not match verified tag ${RELEASE_TAG}`,
+      );
+    }
+    if (release.tagCommit !== RELEASE_TAG_COMMIT) {
+      errors.push(
+        `maturity scorecard tagCommit ${release.tagCommit} does not match verified commit ${RELEASE_TAG_COMMIT}`,
+      );
+    }
+    if (release.releaseUrl !== RELEASE_URL) {
+      errors.push(
+        `maturity scorecard releaseUrl ${release.releaseUrl} does not match verified URL ${RELEASE_URL}`,
+      );
+    }
+    if (release.publishedAt !== RELEASE_PUBLISHED_AT) {
+      errors.push(
+        `maturity scorecard publishedAt ${release.publishedAt} does not match verified publication timestamp ${RELEASE_PUBLISHED_AT}`,
+      );
+    }
+    if (release.registryVerifiedAt !== RELEASE_REGISTRY_VERIFIED_AT) {
+      errors.push(
+        `maturity scorecard registryVerifiedAt ${release.registryVerifiedAt} does not match verified registry date ${RELEASE_REGISTRY_VERIFIED_AT}`,
+      );
     }
     if (!nonEmptyString(release.releasedBaseline)) {
       errors.push("maturity scorecard release releasedBaseline is missing");
@@ -637,17 +1101,17 @@ function validateScorecard(root, moduleVersions, baselineVersion, candidateVersi
       release.releasedBaseline !== baselineVersion
     ) {
       errors.push(
-        `maturity scorecard releasedBaseline ${release.releasedBaseline} does not match changelog released baseline ${baselineVersion}`,
+        `maturity scorecard releasedBaseline ${release.releasedBaseline} does not match changelog previous released baseline ${baselineVersion}`,
       );
     }
-    if (!nonEmptyString(release.candidateVersion)) {
-      errors.push("maturity scorecard release candidateVersion is missing");
+    if (!nonEmptyString(release.releasedVersion)) {
+      errors.push("maturity scorecard release releasedVersion is missing");
     } else if (
-      !candidateVersion ||
-      release.candidateVersion !== candidateVersion
+      !releasedVersion ||
+      release.releasedVersion !== releasedVersion
     ) {
       errors.push(
-        `maturity scorecard candidateVersion ${release.candidateVersion} does not match unreleased candidate ${candidateVersion}`,
+        `maturity scorecard releasedVersion ${release.releasedVersion} does not match changelog released version ${releasedVersion}`,
       );
     }
     for (const version of new Set(moduleVersions)) {
@@ -656,26 +1120,74 @@ function validateScorecard(root, moduleVersions, baselineVersion, candidateVersi
           `maturity scorecard currentVersion ${release.currentVersion} does not match module version ${version}`,
         );
       }
-      if (release.candidateVersion !== version) {
+      if (release.releasedVersion !== version) {
         errors.push(
-          `maturity scorecard candidateVersion ${release.candidateVersion} does not match module version ${version}`,
+          `maturity scorecard releasedVersion ${release.releasedVersion} does not match module version ${version}`,
         );
       }
     }
-    if (
-      candidateVersion &&
-      nonEmptyString(release.currentVersion) &&
-      release.currentVersion !== candidateVersion
-    ) {
+    if (release.currentVersion !== RELEASE_VERSION) {
       errors.push(
-        `maturity scorecard currentVersion ${release.currentVersion} must be the unreleased candidate ${candidateVersion}`,
+        `maturity scorecard currentVersion ${release.currentVersion} must be the released ${RELEASE_VERSION}`,
       );
     }
     if (!nonEmptyString(release.reason)) {
       errors.push("maturity scorecard release reason is missing");
-    } else if (!CANDIDATE_STATE_PHRASE.test(normalizeWhitespace(release.reason))) {
+    } else {
+      const reason = normalizeWhitespace(release.reason);
+      if (!RELEASED_STATE_PHRASE.test(reason)) {
+        errors.push(
+          `maturity scorecard release reason must state that ${RELEASE_VERSION} was released and published`,
+        );
+      }
+      if (!OWNER_APPROVAL_PHRASE.test(reason)) {
+        errors.push(
+          "maturity scorecard release reason must record owner approval on 2026-12-20",
+        );
+      }
+      if (!reason.includes(RELEASE_TAG_COMMIT)) {
+        errors.push(
+          `maturity scorecard release reason must record tag commit ${RELEASE_TAG_COMMIT}`,
+        );
+      }
+      if (!reason.includes(RELEASE_URL)) {
+        errors.push(
+          `maturity scorecard release reason must record release URL ${RELEASE_URL}`,
+        );
+      }
+      if (!/\bmoon search\b/i.test(reason)) {
+        errors.push(
+          "maturity scorecard release reason must record moon search registry verification",
+        );
+      }
+      if (
+        !reason.includes(`wzzc-dev/moui_sun@${RELEASE_VERSION}`) ||
+        !reason.includes(`wzzc-dev/moui_sun_renderer@${RELEASE_VERSION}`)
+      ) {
+        errors.push(
+          `maturity scorecard release reason must record both resolved ${RELEASE_VERSION} modules`,
+        );
+      }
+      if (!/\bno local path override\b/i.test(reason)) {
+        errors.push(
+          "maturity scorecard release reason must record clean consumer resolution without a local path override",
+        );
+      }
+      if (!/\bmoon check --target native\b/i.test(reason)) {
+        errors.push(
+          "maturity scorecard release reason must record the clean consumer native check",
+        );
+      }
+      if (!reason.includes(MAIN_CI_RUN_ID)) {
+        errors.push(
+          `maturity scorecard release reason must record main CI run ${MAIN_CI_RUN_ID}`,
+        );
+      }
       errors.push(
-        "maturity scorecard release reason must state that 0.12.0 remains unpublished, untagged, and not yet resolved from Mooncakes",
+        ...unverifiedReleaseClaimErrors(
+          release.reason,
+          "maturity scorecard release reason",
+        ),
       );
     }
   }
@@ -699,6 +1211,16 @@ function validateScorecard(root, moduleVersions, baselineVersion, candidateVersi
     if (!MATURITY_STATUSES.includes(entry.status)) {
       errors.push(
         `maturity scorecard dimension ${dimension} has invalid status ${entry.status}`,
+      );
+    } else if (dimension === "release") {
+      if (!["released", "unreleased"].includes(entry.status)) {
+        errors.push(
+          `maturity scorecard release dimension has invalid release-state status ${entry.status}`,
+        );
+      }
+    } else if (["released", "unreleased"].includes(entry.status)) {
+      errors.push(
+        `maturity scorecard capability dimension ${dimension} must not use release-state status ${entry.status}`,
       );
     }
     if (!nonEmptyString(entry.scope)) {
@@ -848,15 +1370,21 @@ function validateScorecard(root, moduleVersions, baselineVersion, candidateVersi
       `scorecard release dimension must match release.status ${release?.status ?? "missing"}`,
     );
   }
-  if (
-    claimsCandidateReleased(
-      [release?.reason ?? "", dimensions.release?.scope ?? ""].join("\n"),
-    )
-  ) {
+  const releaseMetadata = [
+    release?.reason ?? "",
+    dimensions.release?.scope ?? "",
+    Array.isArray(dimensions.release?.remaining)
+      ? dimensions.release.remaining.join("\n")
+      : "",
+  ].join("\n");
+  if (containsStaleReleaseClaims(releaseMetadata)) {
     errors.push(
-      "maturity scorecard must not equate the candidate module version with registry publication",
+      "maturity scorecard release metadata must not retain stale unpublished, unreleased, or pending claims",
     );
   }
+  errors.push(
+    ...unverifiedReleaseClaimErrors(releaseMetadata, "maturity scorecard release"),
+  );
 
   return { errors, scorecard };
 }
@@ -909,12 +1437,12 @@ export function validateReadiness(root = repoRoot) {
   errors.push(...docs.errors);
 
   const baselineVersion = changelog?.baselineVersion ?? null;
-  const candidateVersion = changelog?.candidateVersion ?? null;
+  const releasedVersion = changelog?.releasedVersion ?? null;
   const scorecard = validateScorecard(
     root,
     moduleVersions,
+    releasedVersion,
     baselineVersion,
-    candidateVersion,
   );
   errors.push(...scorecard.errors);
 
@@ -925,7 +1453,8 @@ export function validateReadiness(root = repoRoot) {
     warnings,
     moduleVersions,
     baselineVersion,
-    candidateVersion,
+    releasedVersion,
+    releaseState: changelog?.state ?? null,
     scorecard: scorecard.scorecard,
   };
 }
@@ -947,7 +1476,7 @@ if (isMain) {
   ).join(", ");
   console.log("release readiness: PASS");
   console.log(
-    `  modules=${result.moduleVersions.join(",")} baseline=${result.baselineVersion} candidate=${result.candidateVersion}`,
+    `  modules=${result.moduleVersions.join(",")} released=${result.releasedVersion} baseline=${result.baselineVersion}`,
   );
   console.log(`  release=${result.scorecard.release.status}`);
   console.log(`  maturity: ${statuses}`);

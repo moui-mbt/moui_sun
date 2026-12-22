@@ -1,10 +1,12 @@
 # API stability policy
 
 MoUI-Sun is experimental pre-1.0 lab software. There is no stable-API promise
-yet. Both public modules currently hold the owner-approved unreleased `0.12.0`
-candidate over the released `0.11.0` baseline; `0.12.0` remains unpublished,
-untagged, and not yet resolved from Mooncakes. A candidate version bump is not
-a release claim and does not imply a stable API.
+yet. Both public modules hold the released `0.12.0` over the previous `0.11.0`
+baseline. `0.12.0` was released and published to Mooncakes, and the annotated
+tag `0.12.0` points to commit
+`dc3d8e3a5200e1ab96607599363667cf4af9c671`; GitHub release `MoUI-Sun 0.12.0`
+is live at `https://github.com/moui-mbt/moui_sun/releases/tag/0.12.0`. The
+release does not imply a stable API at pre-1.0.
 
 ## Public API
 

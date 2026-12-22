@@ -7,9 +7,17 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+export const RELEASE_VERSION = "0.12.0";
+export const RELEASE_TAG = "0.12.0";
+export const RELEASE_TAG_COMMIT = "dc3d8e3a5200e1ab96607599363667cf4af9c671";
+export const RELEASE_URL =
+  "https://github.com/moui-mbt/moui_sun/releases/tag/0.12.0";
+export const RELEASE_PUBLISHED_AT = "2026-12-22T02:53:08Z";
+export const RELEASE_REGISTRY_VERIFIED_AT = "2026-12-22";
+
 export const CORE_MODULES = [
-  ["wzzc-dev/moui_sun", "0.12.0"],
-  ["wzzc-dev/moui_sun_renderer", "0.12.0"],
+  ["wzzc-dev/moui_sun", RELEASE_VERSION],
+  ["wzzc-dev/moui_sun_renderer", RELEASE_VERSION],
 ];
 
 export const MOUI_REGISTRY_VERSION = "0.11.2";
@@ -58,6 +66,100 @@ const FORBIDDEN_SKIA_DIRECTORIES = new Set([
   "moui_skia",
   "moui_skia_renderer",
 ]);
+
+export function validateReleaseMetadata(release) {
+  const errors = [];
+  const fail = message => errors.push(message);
+  const entry = release?.release;
+  if (!entry || typeof entry !== "object" || Array.isArray(entry)) {
+    fail("release catalog is missing release metadata");
+    return errors;
+  }
+  if (entry.version !== RELEASE_VERSION) {
+    fail(
+      `release catalog release.version is ${entry.version}, expected ${RELEASE_VERSION}`,
+    );
+  }
+  if (entry.status !== "released") {
+    fail(
+      `release catalog release.status is ${entry.status}, expected released`,
+    );
+  }
+  if (entry.publicationClaimed !== true) {
+    fail("release catalog release.publicationClaimed must be true");
+  }
+  if (entry.tag !== RELEASE_TAG) {
+    fail(
+      `release catalog release.tag is ${entry.tag}, expected ${RELEASE_TAG}`,
+    );
+  }
+  if (entry.tagCommit !== RELEASE_TAG_COMMIT) {
+    fail(
+      `release catalog release.tagCommit is ${entry.tagCommit}, expected ${RELEASE_TAG_COMMIT}`,
+    );
+  }
+  if (entry.releaseUrl !== RELEASE_URL) {
+    fail(
+      `release catalog release.releaseUrl is ${entry.releaseUrl}, expected ${RELEASE_URL}`,
+    );
+  }
+  if (entry.publishedAt !== RELEASE_PUBLISHED_AT) {
+    fail(
+      `release catalog release.publishedAt is ${entry.publishedAt}, expected ${RELEASE_PUBLISHED_AT}`,
+    );
+  }
+  if (entry.registryVerifiedAt !== RELEASE_REGISTRY_VERIFIED_AT) {
+    fail(
+      `release catalog release.registryVerifiedAt is ${entry.registryVerifiedAt}, expected ${RELEASE_REGISTRY_VERIFIED_AT}`,
+    );
+  }
+
+  const resolution = entry.registryResolution;
+  if (
+    !resolution ||
+    typeof resolution !== "object" ||
+    Array.isArray(resolution)
+  ) {
+    fail("release catalog release.registryResolution is missing");
+    return errors;
+  }
+  if (resolution.verified !== true) {
+    fail("release catalog registryResolution.verified must be true");
+  }
+  if (resolution.command !== "moon search") {
+    fail(
+      `release catalog registryResolution.command is ${resolution.command}, expected moon search`,
+    );
+  }
+  if (resolution.localPathOverride !== false) {
+    fail("release catalog registryResolution.localPathOverride must be false");
+  }
+  if (resolution.consumerCheck !== "moon check --target native") {
+    fail(
+      `release catalog registryResolution.consumerCheck is ${resolution.consumerCheck}, expected moon check --target native`,
+    );
+  }
+  if (resolution.baseDependency !== `wzzc-dev/moui@${MOUI_REGISTRY_VERSION}`) {
+    fail(
+      `release catalog registryResolution.baseDependency is ${resolution.baseDependency}, expected wzzc-dev/moui@${MOUI_REGISTRY_VERSION}`,
+    );
+  }
+  const expectedModules = CORE_MODULES.map(
+    ([name, version]) => `${name}@${version}`,
+  );
+  const actualModules = Array.isArray(resolution.modules)
+    ? resolution.modules
+    : [];
+  if (
+    actualModules.length !== expectedModules.length ||
+    actualModules.some((value, index) => value !== expectedModules[index])
+  ) {
+    fail(
+      `release catalog registryResolution.modules must record ${expectedModules.join(", ")}`,
+    );
+  }
+  return errors;
+}
 
 export const OPTIONAL_SKIA_DIRECTORIES = [
   "benchmarks/performance_budget",
@@ -464,6 +566,7 @@ export function validateRepo(root = repoRoot) {
     if (release.schemaVersion !== 1) {
       fail(`release catalog schemaVersion is ${release.schemaVersion}, expected 1`);
     }
+    for (const error of validateReleaseMetadata(release)) fail(error);
     if (!Array.isArray(release.modules) || release.modules.length === 0) {
       fail("release catalog has no modules");
     } else {

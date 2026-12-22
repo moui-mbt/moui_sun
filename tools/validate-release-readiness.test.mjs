@@ -86,12 +86,24 @@ test("the checked-in release readiness layer passes", () => {
   assert.deepEqual(result.errors, []);
   assert.deepEqual(result.moduleVersions, ["0.12.0", "0.12.0"]);
   assert.equal(result.baselineVersion, "0.11.0");
-  assert.equal(result.candidateVersion, "0.12.0");
-  assert.equal(result.scorecard.release.status, "unreleased");
+  assert.equal(result.releasedVersion, "0.12.0");
+  assert.equal(result.releaseState, "released");
+  assert.equal(result.scorecard.release.status, "released");
   assert.equal(result.scorecard.release.currentVersion, "0.12.0");
-  assert.equal(result.scorecard.release.candidateVersion, "0.12.0");
+  assert.equal(result.scorecard.release.releasedVersion, "0.12.0");
   assert.equal(result.scorecard.release.releasedBaseline, "0.11.0");
-  assert.equal(result.scorecard.release.publicationClaimed, false);
+  assert.equal(result.scorecard.release.publicationClaimed, true);
+  assert.equal(result.scorecard.release.tag, "0.12.0");
+  assert.equal(
+    result.scorecard.release.tagCommit,
+    "dc3d8e3a5200e1ab96607599363667cf4af9c671",
+  );
+  assert.equal(
+    result.scorecard.release.releaseUrl,
+    "https://github.com/moui-mbt/moui_sun/releases/tag/0.12.0",
+  );
+  assert.equal(result.scorecard.release.publishedAt, "2026-12-22T02:53:08Z");
+  assert.equal(result.scorecard.release.registryVerifiedAt, "2026-12-22");
   assert.deepEqual(
     Object.fromEntries(
       Object.entries(result.scorecard.dimensions).map(([key, value]) => [
@@ -108,27 +120,41 @@ test("the checked-in release readiness layer passes", () => {
       accessibility: "partial",
       inputImage: "partial",
       performance: "partial",
-      release: "unreleased",
+      release: "released",
     },
   );
 });
 
-test("the changelog accepts the explicit 0.11.0 -> 0.12.0 candidate state", () => {
+test("the changelog accepts the released 0.12.0 state over a 0.11.0 baseline", () => {
   const text = readFileSync(join(repoRoot, "CHANGELOG.md"), "utf8");
   const result = validateChangelogText(text, ["0.12.0", "0.12.0"]);
   assert.deepEqual(result.errors, []);
   assert.equal(result.baselineVersion, "0.11.0");
-  assert.equal(result.candidateVersion, "0.12.0");
+  assert.equal(result.candidateVersion, null);
+  assert.equal(result.releasedVersion, "0.12.0");
+  assert.equal(result.state, "released");
 });
 
-test("the changelog starts with Unreleased for 0.12.0 and keeps a 0.11.0 baseline", () => {
+test("the changelog starts with released 0.12.0 and keeps a 0.11.0 baseline", () => {
   const parsed = parseChangelog(readFileSync(join(repoRoot, "CHANGELOG.md"), "utf8"));
-  assert.equal(parsed.sections[0].title, "Unreleased");
-  assert.equal(parsed.versioned[0].version, "0.11.0");
-  assert.match(parsed.unreleased.body, /\b0\.12\.0\b/);
+  assert.equal(parsed.sections[0].title, "0.12.0");
+  assert.equal(parsed.versioned[0].version, "0.12.0");
+  assert.equal(parsed.versioned[1].version, "0.11.0");
+  assert.equal(parsed.unreleased, null);
+  assert.ok(
+    parsed.versioned[0].body.includes(
+      "dc3d8e3a5200e1ab96607599363667cf4af9c671",
+    ),
+  );
+  assert.ok(
+    parsed.versioned[0].body.includes(
+      "https://github.com/moui-mbt/moui_sun/releases/tag/0.12.0",
+    ),
+  );
+  assert.ok(parsed.versioned[0].body.includes("50953386546"));
   assert.doesNotMatch(
-    parsed.unreleased.body,
-    /\b0\.12\.0 (?:is|has been|was) (?:released|published|tagged)\b/i,
+    parsed.versioned[0].body,
+    /\bunpublished\b|\buntagged\b|\bnot yet resolved\b|\bremain pending\b/i,
   );
 });
 
@@ -210,7 +236,7 @@ test("the changelog is consistent for a 0.13.0 candidate over a 0.12.0 baseline"
     "",
     "## 0.12.0 baseline",
     "",
-    "The repository tag `0.12.0` points to commit `deadbeef`.",
+    "The repository tag `0.12.0` points to commit `dc3d8e3a5200e1ab96607599363667cf4af9c671`.",
   ].join("\n");
   const result = validateChangelogText(text, ["0.13.0", "0.13.0"]);
   assert.deepEqual(result.errors, []);
@@ -218,24 +244,31 @@ test("the changelog is consistent for a 0.13.0 candidate over a 0.12.0 baseline"
   assert.equal(result.candidateVersion, "0.13.0");
 });
 
-test("changelog rejects a released 0.12.0 section", () =>
+test("changelog rejects duplicate released 0.12.0 sections and stale unpublished claims", () =>
   withFixture(root => {
     const path = join(root, "CHANGELOG.md");
     const text = readFileSync(path, "utf8");
-    writeFileSync(path, `${text}\n## 0.12.0\n\nInvented release.\n`);
+    writeFileSync(
+      path,
+      `${text}\n## 0.12.0\n\nInvented release.\n0.12.0 remains unpublished, untagged, and not yet resolved from Mooncakes.\n`,
+    );
     const result = validateReadiness(root);
     assert.match(
       result.errors.join("\n"),
-      /must not claim 0\.12\.0 as a released section/,
+      /must not claim version 0\.12\.0 as released after 0\.12\.0/,
+    );
+    assert.match(
+      result.errors.join("\n"),
+      /CHANGELOG\.md must not retain stale claims that 0\.12\.0 is unpublished, unreleased, untagged, or pending/,
     );
   }));
 
-test("changelog rejects an Unreleased claim that 0.12.0 was published", () =>
+test("changelog rejects an Unreleased section that claims released 0.12.0 was published", () =>
   withFixture(root => {
     rewriteFixtureFile(root, "CHANGELOG.md", text =>
       text.replace(
-        "## Unreleased\n",
-        "## Unreleased\n\n`0.12.0` has been published to Mooncakes.\n",
+        "## 0.12.0\n",
+        "## Unreleased\n\n`0.12.0` has been published to Mooncakes.\n\n## 0.12.0\n",
       ),
     );
     const result = validateReadiness(root);
@@ -243,30 +276,32 @@ test("changelog rejects an Unreleased claim that 0.12.0 was published", () =>
       result.errors.join("\n"),
       /Unreleased section must not claim 0\.12\.0 is released, published, tagged, or resolved/,
     );
-  }));
-
-test("changelog rejects a fabricated released 0.12.0 baseline with tag and commit", () =>
-  withFixture(root => {
-    rewriteFixtureFile(root, "CHANGELOG.md", text =>
-      text
-        .replace("## 0.11.0 baseline", "## 0.12.0 baseline")
-        .replace(
-          /The repository tag `0\.11\.0` points to commit `580cd26`/,
-          "The repository tag `0.12.0` points to commit `deadbeef`",
-        ),
-    );
-    const result = validateReadiness(root);
     assert.match(
       result.errors.join("\n"),
       /module version 0\.12\.0 matches the released baseline/,
     );
+  }));
+
+test("changelog rejects a fabricated tag commit on the released 0.12.0 section", () =>
+  withFixture(root => {
+    rewriteFixtureFile(root, "CHANGELOG.md", text =>
+      text.replaceAll(
+        "dc3d8e3a5200e1ab96607599363667cf4af9c671",
+        "deadbeefdeadbeefdeadbeefdeadbeefdeadbeef",
+      ),
+    );
+    const result = validateReadiness(root);
     assert.match(
       result.errors.join("\n"),
-      /must not claim 0\.12\.0 as a released section/,
+      /released 0\.12\.0 section lacks verified tag\/commit\/release\/registry\/CI evidence/,
+    );
+    assert.match(
+      result.errors.join("\n"),
+      /CHANGELOG\.md records tag 0\.12\.0 at unverified commit deadbeefdeadbeefdeadbeefdeadbeefdeadbeef; expected dc3d8e3a5200e1ab96607599363667cf4af9c671/,
     );
   }));
 
-test("changelog rejects a released baseline without tag and commit evidence", () =>
+test("changelog rejects the previous 0.11.0 baseline without tag and commit evidence", () =>
   withFixture(root => {
     rewriteFixtureFile(root, "CHANGELOG.md", text =>
       text.replace(
@@ -277,11 +312,30 @@ test("changelog rejects a released baseline without tag and commit evidence", ()
     const result = validateReadiness(root);
     assert.match(
       result.errors.join("\n"),
-      /latest released baseline 0\.11\.0 lacks tag\/commit released evidence/,
+      /CHANGELOG\.md baseline 0\.11\.0 lacks tag\/commit released evidence/,
     );
   }));
 
-test("changelog rejects a future released section", () =>
+test("changelog rejects a fabricated 0.11.0 baseline commit", () =>
+  withFixture(root => {
+    rewriteFixtureFile(root, "CHANGELOG.md", text =>
+      text.replace(
+        "The repository tag `0.11.0` points to commit `580cd26`",
+        "The repository tag `0.11.0` points to commit `deadbeef`",
+      ),
+    );
+    const result = validateReadiness(root);
+    assert.match(
+      result.errors.join("\n"),
+      /CHANGELOG\.md baseline 0\.11\.0 lacks tag\/commit released evidence/,
+    );
+    assert.match(
+      result.errors.join("\n"),
+      /CHANGELOG\.md records tag 0\.11\.0 at unverified commit deadbeef; expected 580cd261b5ac51b762422796b67086955023ce72/,
+    );
+  }));
+
+test("changelog rejects a fabricated future released section", () =>
   withFixture(root => {
     rewriteFixtureFile(root, "CHANGELOG.md", text =>
       `${text}\n## 0.13.0 baseline\n\nThe repository tag \`0.13.0\` points to commit \`deadbeef\`.\n`,
@@ -289,39 +343,167 @@ test("changelog rejects a future released section", () =>
     const result = validateReadiness(root);
     assert.match(
       result.errors.join("\n"),
-      /must not claim future version 0\.13\.0 as released before publication/,
+      /must not claim version 0\.13\.0 as released after 0\.12\.0/,
+    );
+    assert.match(
+      result.errors.join("\n"),
+      /claims a future version as released without verified evidence/,
     );
   }));
 
-test("release docs require explicit pre-publish candidate state in each pre-publish doc", () =>
+test("release docs require released state in each policy document and reject stale unpublished claims", () =>
   withFixture(root => {
     rewriteFixtureFile(root, "docs/releases/README.md", text =>
       text
         .replace(
-          /unpublished, untagged, and not yet resolved\s+from Mooncakes/g,
-          "pending release state",
+          "**Current status:** `0.12.0` is released.",
+          "**Current status:** current lab release.",
         )
         .replace(
-          /unpublished, untagged,\s+not yet resolved from Mooncakes/g,
-          "pending release state",
+          /`0\.12\.0` was released and published/g,
+          "0.12.0 moved through Mooncakes",
+        )
+        .concat(
+          "\n\n`0.12.0` remains unpublished, untagged, and not yet resolved from Mooncakes.\n",
         ),
     );
     const result = validateReadiness(root);
     assert.match(
       result.errors.join("\n"),
-      /docs\/releases\/README\.md must state that 0\.12\.0 remains unpublished, untagged, and not yet resolved from Mooncakes/,
+      /docs\/releases\/README\.md must state that 0\.12\.0 was released and published/,
+    );
+    assert.match(
+      result.errors.join("\n"),
+      /release docs must not retain stale claims that 0\.12\.0 is unpublished, unreleased, untagged, or pending/,
     );
   }));
 
-test("release docs reject an invented 0.12.0 publication claim", () =>
+test("release docs reject stale '0.12.0 remains unreleased' claims", () =>
   withFixture(root => {
     rewriteFixtureFile(root, "docs/releases/README.md", text =>
-      `${text}\n\n0.12.0 is published on Mooncakes.\n`,
+      `${text}\n\n0.12.0 remains unreleased.\n`,
     );
     const result = validateReadiness(root);
     assert.match(
       result.errors.join("\n"),
-      /release docs must not claim that 0\.12\.0 is released, published, tagged, or resolved from Mooncakes/,
+      /release docs must not retain stale claims that 0\.12\.0 is unpublished, unreleased, untagged, or pending/,
+    );
+  }));
+
+test("release docs reject stale '0.12.0 publication remains pending' claims", () =>
+  withFixture(root => {
+    rewriteFixtureFile(root, "docs/releases/README.md", text =>
+      `${text}\n\n0.12.0 publication remains pending.\n`,
+    );
+    const result = validateReadiness(root);
+    assert.match(
+      result.errors.join("\n"),
+      /release docs must not retain stale claims that 0\.12\.0 is unpublished, unreleased, untagged, or pending/,
+    );
+  }));
+
+test("release docs reject stale '0.12.0 is not published' claims", () =>
+  withFixture(root => {
+    rewriteFixtureFile(root, "docs/releases/README.md", text =>
+      `${text}\n\n0.12.0 is not published.\n`,
+    );
+    const result = validateReadiness(root);
+    assert.match(
+      result.errors.join("\n"),
+      /release docs must not retain stale claims that 0\.12\.0 is unpublished, unreleased, untagged, or pending/,
+    );
+  }));
+
+test("release docs reject reverse-order 0.12.0 tag commit claims", () =>
+  withFixture(root => {
+    rewriteFixtureFile(root, "docs/releases/README.md", text =>
+      `${text}\n\nThe 0.12.0 tag points at commit deadbeef.\n`,
+    );
+    const result = validateReadiness(root);
+    assert.match(
+      result.errors.join("\n"),
+      /release docs records tag 0\.12\.0 at unverified commit deadbeef; expected dc3d8e3a5200e1ab96607599363667cf4af9c671/,
+    );
+  }));
+
+test("release docs reject released-only 0.12.0 state claims", () =>
+  withFixture(root => {
+    rewriteFixtureFile(root, "docs/releases/README.md", text =>
+      text.replaceAll("released and published", "released"),
+    );
+    const result = validateReadiness(root);
+    assert.match(
+      result.errors.join("\n"),
+      /docs\/releases\/README\.md must state that 0\.12\.0 was released and published/,
+    );
+  }));
+
+test("release docs reject published-only 0.12.0 state claims", () =>
+  withFixture(root => {
+    rewriteFixtureFile(root, "docs/releases/README.md", text =>
+      text
+        .replace(
+          "**Current status:** `0.12.0` is released.",
+          "**Current status:** `0.12.0` is published.",
+        )
+        .replaceAll("released and published", "published"),
+    );
+    const result = validateReadiness(root);
+    assert.match(
+      result.errors.join("\n"),
+      /docs\/releases\/README\.md must state that 0\.12\.0 was released and published/,
+    );
+  }));
+
+test("api stability docs require both released and published 0.12.0 claims", () =>
+  withFixture(root => {
+    rewriteFixtureFile(root, "docs/api-stability.md", text =>
+      text.replace("was released and published", "was published"),
+    );
+    const result = validateReadiness(root);
+    assert.match(
+      result.errors.join("\n"),
+      /api stability docs must state that 0\.12\.0 was released and published/,
+    );
+  }));
+
+test("the scorecard release reason requires both released and published 0.12.0 claims", () =>
+  withFixture(root => {
+    const path = join(root, "checks/maturity-scorecard.json");
+    const scorecard = JSON.parse(readFileSync(path, "utf8"));
+    scorecard.release.reason = scorecard.release.reason.replace(
+      "0.12.0 was released and published",
+      "0.12.0 was released",
+    );
+    writeFileSync(path, `${JSON.stringify(scorecard, null, 2)}\n`);
+    const result = validateReadiness(root);
+    assert.match(
+      result.errors.join("\n"),
+      /maturity scorecard release reason must state that 0\.12\.0 was released and published/,
+    );
+  }));
+
+test("release docs reject invented 0.12.0 tag commit, timestamp, registry date, and release URL claims", () =>
+  withFixture(root => {
+    rewriteFixtureFile(root, "docs/releases/README.md", text =>
+      `${text}\n\n\`0.12.0\` is released and published. The annotated tag \`0.12.0\` points to commit \`deadbeef\`, GitHub release published \`2026-12-23T00:00:00Z\`, registry verification 2026-12-23 via \`moon search\`, and \`https://github.com/moui-mbt/moui_sun/releases/tag/0.13.0\`.\n`,
+    );
+    const result = validateReadiness(root);
+    assert.match(
+      result.errors.join("\n"),
+      /release docs records unverified Sun release URL .*\/releases\/tag\/0\.13\.0; expected .*\/releases\/tag\/0\.12\.0/,
+    );
+    assert.match(
+      result.errors.join("\n"),
+      /release docs records tag 0\.12\.0 at unverified commit deadbeef; expected dc3d8e3a5200e1ab96607599363667cf4af9c671/,
+    );
+    assert.match(
+      result.errors.join("\n"),
+      /release docs records unverified GitHub release publication timestamp 2026-12-23T00:00:00Z; expected 2026-12-22T02:53:08Z/,
+    );
+    assert.match(
+      result.errors.join("\n"),
+      /release docs records registry verification date 2026-12-23; expected 2026-12-22/,
     );
   }));
 
@@ -333,17 +515,14 @@ test("release docs require recorded owner approval on 2026-12-20", () =>
     ]) {
       rewriteFixtureFile(root, relativePath, text =>
         text.replace(
-          "Owner approval for `0.12.0` was\nrecorded on 2026-12-20",
-          "Owner approval was noted",
-        ).replace(
-          "Owner approval for `0.12.0` was recorded on 2026-12-20",
+          /Owner approval for `0\.12\.0` was\s+recorded on 2026-12-20/g,
           "Owner approval was noted",
         ),
       );
     }
     rewriteFixtureFile(root, "CHANGELOG.md", text =>
       text.replace(
-        "Owner\napproval for the `0.12.0` candidate was recorded on 2026-12-20",
+        /Owner approval for\s+`0\.12\.0` was\s+recorded on 2026-12-20/g,
         "Owner approval was noted",
       ),
     );
@@ -441,49 +620,74 @@ test("the scorecard cannot promote performance without paired competitor measure
     );
   }));
 
-test("the scorecard release dimension must remain unreleased", () =>
+test("the scorecard release dimension must match the released status", () =>
   withFixture(root => {
     const path = join(root, "checks/maturity-scorecard.json");
     const scorecard = JSON.parse(readFileSync(path, "utf8"));
-    scorecard.dimensions.release.status = "supported";
+    scorecard.dimensions.release.status = "unreleased";
     writeFileSync(path, `${JSON.stringify(scorecard, null, 2)}\n`);
     const result = validateReadiness(root);
     assert.match(
       result.errors.join("\n"),
-      /scorecard release dimension must match release\.status unreleased/,
+      /scorecard release dimension must match release\.status released/,
     );
   }));
 
-test("the scorecard cannot claim publication or over-promote the release", () =>
+test("the scorecard rejects fabricated release metadata and stale unpublished claims", () =>
   withFixture(root => {
     const path = join(root, "checks/maturity-scorecard.json");
     const scorecard = JSON.parse(readFileSync(path, "utf8"));
     scorecard.release.status = "published";
-    scorecard.release.publicationClaimed = true;
+    scorecard.release.publicationClaimed = false;
+    scorecard.release.tagCommit = "deadbeef";
+    scorecard.release.releaseUrl =
+      "https://github.com/moui-mbt/moui_sun/releases/tag/0.13.0";
+    scorecard.release.publishedAt = "2026-12-23T00:00:00Z";
+    scorecard.release.registryVerifiedAt = "2026-12-23";
     scorecard.release.reason =
-      "0.12.0 remains unpublished, untagged, and not yet resolved from Mooncakes; 0.12.0 has been published to Mooncakes.";
+      "0.12.0 remains unpublished, untagged, and not yet resolved from Mooncakes.";
     writeFileSync(path, `${JSON.stringify(scorecard, null, 2)}\n`);
     const result = validateReadiness(root);
     assert.match(
       result.errors.join("\n"),
-      /maturity scorecard release status must remain unreleased/,
+      /maturity scorecard release status must be released/,
     );
     assert.match(
       result.errors.join("\n"),
-      /maturity scorecard must not claim publication/,
+      /maturity scorecard release publicationClaimed must be true/,
     );
     assert.match(
       result.errors.join("\n"),
-      /maturity scorecard must not equate the candidate module version with registry publication/,
+      /maturity scorecard tagCommit deadbeef does not match verified commit dc3d8e3a5200e1ab96607599363667cf4af9c671/,
+    );
+    assert.match(
+      result.errors.join("\n"),
+      /maturity scorecard releaseUrl .*\/releases\/tag\/0\.13\.0 does not match verified URL .*\/releases\/tag\/0\.12\.0/,
+    );
+    assert.match(
+      result.errors.join("\n"),
+      /maturity scorecard publishedAt 2026-12-23T00:00:00Z does not match verified publication timestamp 2026-12-22T02:53:08Z/,
+    );
+    assert.match(
+      result.errors.join("\n"),
+      /maturity scorecard registryVerifiedAt 2026-12-23 does not match verified registry date 2026-12-22/,
+    );
+    assert.match(
+      result.errors.join("\n"),
+      /scorecard release dimension must match release\.status published/,
+    );
+    assert.match(
+      result.errors.join("\n"),
+      /maturity scorecard release metadata must not retain stale unpublished, unreleased, or pending claims/,
     );
   }));
 
-test("the scorecard keeps candidate 0.12.0 and released baseline 0.11.0 distinct", () =>
+test("the scorecard keeps released 0.12.0 and previous baseline 0.11.0 distinct", () =>
   withFixture(root => {
     const path = join(root, "checks/maturity-scorecard.json");
     const scorecard = JSON.parse(readFileSync(path, "utf8"));
     scorecard.release.currentVersion = "0.11.0";
-    scorecard.release.candidateVersion = "0.11.0";
+    scorecard.release.releasedVersion = "0.11.0";
     scorecard.release.releasedBaseline = "0.12.0";
     writeFileSync(path, `${JSON.stringify(scorecard, null, 2)}\n`);
     const result = validateReadiness(root);
@@ -493,11 +697,15 @@ test("the scorecard keeps candidate 0.12.0 and released baseline 0.11.0 distinct
     );
     assert.match(
       result.errors.join("\n"),
-      /maturity scorecard candidateVersion 0\.11\.0 does not match module version 0\.12\.0/,
+      /maturity scorecard releasedVersion 0\.11\.0 does not match changelog released version 0\.12\.0/,
     );
     assert.match(
       result.errors.join("\n"),
-      /maturity scorecard releasedBaseline 0\.12\.0 does not match changelog released baseline 0\.11\.0/,
+      /maturity scorecard releasedBaseline 0\.12\.0 does not match changelog previous released baseline 0\.11\.0/,
+    );
+    assert.match(
+      result.errors.join("\n"),
+      /maturity scorecard currentVersion 0\.11\.0 must be the released 0\.12\.0/,
     );
   }));
 

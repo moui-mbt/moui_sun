@@ -10,11 +10,12 @@
 - `validate-release-closure.test.mjs` tests the validator and the checked-in
   release closure.
 - `validate-release-readiness.mjs` checks changelog/version consistency,
-  explicit `0.11.0` released-baseline and `0.12.0` unreleased-candidate release
-  documentation, the exact `wzzc-dev/moui@0.11.2` base dependency, the exact
+  the released `0.12.0` version and `0.11.0` baseline, tag/release/registry
+  evidence in release documentation, the exact `wzzc-dev/moui@0.11.2` base
+  dependency, the exact
   root workspace, forbidden runtime dependencies, the gate/CI no-publish
-  boundary, and the machine-readable unreleased maturity scorecard with
-  `publicationClaimed: false`.
+  boundary, and the machine-readable released maturity scorecard with
+  `publicationClaimed: true`.
 - `validate-release-readiness.test.mjs` tests the readiness checks and
   checked-in status values.
 

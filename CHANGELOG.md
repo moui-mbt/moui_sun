@@ -5,18 +5,26 @@ changes, not inferred publication dates. The current module versions and the
 release boundary are defined by `moui_sun/moon.mod`,
 `moui_sun_renderer/moon.mod`, and `checks/release-modules.json`.
 
-## Unreleased
+## 0.12.0
 
-No Sun release, tag, or Mooncakes publication is made by this entry. Owner
-approval for the `0.12.0` candidate was recorded on 2026-12-20, and both
-`moui_sun` and `moui_sun_renderer` have moved to `0.12.0` from the released
-`0.11.0` baseline. The MoUI pin remains unchanged at the already-published
-registry release `wzzc-dev/moui@0.11.2`; `0.12.0` remains unpublished,
-untagged, and not yet resolved from Mooncakes. Actual publication, tag, and
-release notes remain pending in the owner-approved order
-`wzzc-dev/moui_sun` -> `wzzc-dev/moui_sun_renderer`. See
-[the release plan](docs/releases/README.md) and
+`0.12.0` was released and published to Mooncakes in the owner-approved order
+`wzzc-dev/moui_sun` -> `wzzc-dev/moui_sun_renderer`. Owner approval for
+`0.12.0` was recorded on 2026-12-20, and both public modules and the
+renderer/core pin pair are `0.12.0` over the previous `0.11.0` baseline. The
+MoUI pin remains unchanged at the already-published registry release
+`wzzc-dev/moui@0.11.2`; no new MoUI publication was required. See
+[the release index](docs/releases/README.md) and
 [the 0.12.0 checklist](docs/releases/0.12.0-checklist.md).
+
+The annotated tag `0.12.0` points to commit
+`dc3d8e3a5200e1ab96607599363667cf4af9c671`. GitHub release `MoUI-Sun 0.12.0`
+is live at `https://github.com/moui-mbt/moui_sun/releases/tag/0.12.0`
+(non-draft, non-prerelease, Latest), published `2026-12-22T02:53:08Z`.
+Registry verification on 2026-12-22 via `moon search` reports
+`wzzc-dev/moui_sun@0.12.0` and `wzzc-dev/moui_sun_renderer@0.12.0`, with the
+exact dependency still `wzzc-dev/moui@0.11.2`. A clean temporary consumer
+resolved both exact modules from Mooncakes with no local path override and
+passed `moon check --target native`.
 
 ### Added
 
@@ -219,6 +227,41 @@ release notes remain pending in the owner-approved order
 - Production modules and their runtime closure remain Skia-free. Skia is
   confined to the optional, non-default performance benchmark and future
   owner-managed reference tooling.
+- Merged release evidence at tag commit
+  `dc3d8e3a5200e1ab96607599363667cf4af9c671`: PR #36 IME (`4fe0a15`, CI run
+  `50629631975`), PR #37 GPU presentation (`af2812d`, CI run `50794680033`),
+  and PR #38 shaping (`dc3d8e3`, CI run `50951682866`, iOS rerun) all passed
+  six jobs.
+- Main CI run `50953386546` at commit
+  `dc3d8e3a5200e1ab96607599363667cf4af9c671` passed all six jobs: macOS
+  `157303829141`, Windows `157303831132`, HarmonyOS `157303832518`, Android
+  `157303897420`, Linux `157303898875`, and iOS `157303915300`. The first
+  attempt hung in macOS host-smoke; that attempt was cancelled, and the macOS
+  rerun passed, leaving all six jobs green. Artifact names include
+  `moui-sun-linux-text-shaping-evidence`,
+  `moui-sun-macos-text-shaping-evidence`,
+  `moui-sun-windows-text-shaping-evidence`, `moui-sun-linux-ime-evidence`,
+  `moui-sun-macos-ime-evidence`, `moui-sun-windows-ime-evidence`,
+  `moui-sun-ios-proof`, `moui-sun-android-device-proof`,
+  `moui-sun-harmonyos-host-evidence`, `moui-sun-wasm-browser-evidence`, and
+  accessibility/behavior evidence bundles.
+- Local `scripts/check-release.sh --full` PASS (31 checks, 2 explicit SKIP):
+  core `1028/1028`, renderer `190/190`, golden `4/4`, capabilities `3/3`, IME
+  focused `20/20`, pure-C `127/127`, IME core `9/9` twice byte-identical, IME
+  hosts `48/48` twice byte-identical, text conformance `30/30`, text-v2
+  `19/19`, text-v3 `23/23`, parity `24/24`, competitive `17/17`, release
+  closure `15/15`, readiness `29/29`, and Vulkan offscreen 16 features checksum
+  `6107042109939097997` repeat-identical. Observed SKIP lines:
+  `SKIP: MoUI GLES hybrid test skipped: no EGL display`;
+  `SKIP: system GTK3/GLib development headers are unavailable` (Linux IME
+  desktop build route); `SKIP: macOS native IME smoke requires macOS on this
+  host`. Package dry-run PASS with 0 checks and 1 explicit toolchain SKIP:
+  `SKIP: moon package --dry-run is unsupported by this MoonBit toolchain
+  (moon)`.
+- Release boundaries remain unchanged: GPU, TextShaping, EmojiText, inputIme,
+  accessibility, and mobile/web stay partial or unknown exactly as recorded. No
+  physical-desktop L3, hardware GPU, full shaping/color-emoji parity, paired
+  competitor performance, or superiority claim is made.
 - Fresh CI run `50618941578` attempt 2 (code head
   `3103bddf81aaa43a01165f49c6d053bf245d4fc3`, Linux job `156195088929`, macOS
   job `156195088591`, Windows job `156195089218`) observed focused MoonBit IME
@@ -327,9 +370,10 @@ release notes remain pending in the owner-approved order
   with unknown performance; summaries separate fact, unknown, and
   not-comparable results without superiority claims. The scorecard records
   desktop, mobile, web, GPU, text, accessibility, input/image, performance, and
-  release dimensions; release remains unreleased with the `0.12.0` modules as
-  an unpublished candidate, the `0.11.0` released baseline retained, and
-  `publicationClaimed: false`.
+  release dimensions; for the released state it records `release` status
+  `released`, `currentVersion` and `releasedVersion` at `0.12.0`, previous
+  `releasedBaseline` at `0.11.0`, `publicationClaimed: true`, tag/release and
+  registry facts, and unchanged partial/unknown capability dimensions.
 - Candidate CI run `50657952269` at code commit
   `0c82cbd492edaf9e7bcb0fdbbcf0a4dbd75d01b3` (open PR #37 pre-rebase head,
   based on then-`origin/main` `c576cfb9825f0cc7c89a1bb74370e77d465a2a3c`; that
@@ -435,12 +479,14 @@ release notes remain pending in the owner-approved order
   Windows Vulkan/GLES runtime, D3D12 hardware-adapter, macOS Metal swapchain
   change, public image/atlas, rounded/path clips, text/path/shadows/filters/
   layers, cross-driver CPU parity, or performance win is claimed. GPU remains
-  `partial`, capability cells are unchanged, and actual tag creation,
-  publication, release notes, and merge remain pending with no version bump,
-  tag, publish, or merge performed here.
-- This repository does not publish modules, create release tags, or add
-  release automation in the candidate PR. Actual publication, tag creation,
-  release notes, and merge remain pending in the owner-approved order.
+  `partial` and capability cells are unchanged; the `0.12.0` publication, tag,
+  and GitHub release were completed outside the release gates, and this
+  post-release docs sync performs no publish, tag, release, or merge.
+- The repository-owned release gates and CI do not call `moon publish`,
+  `mooncake`, `git tag`, or `gh release`, and add no release automation.
+  Publication, annotated tag creation, and GitHub release for `0.12.0` were
+  owner-authorized actions completed before this post-release docs sync; this
+  docs sync performs no publish, tag, release, or merge.
 
 ## 0.11.0 baseline
 
@@ -458,4 +504,4 @@ baseline for the external Sun lab.
 
 - At the `0.11.0` tag, the renderer pinned the exact registry release
   `wzzc-dev/moui@0.11.0`. The later exact pin is
-  `wzzc-dev/moui@0.11.2`, recorded under Unreleased.
+  `wzzc-dev/moui@0.11.2`, recorded under the `0.12.0` release section.

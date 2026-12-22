@@ -312,8 +312,9 @@ on an iOS simulator, and it does not prove:
 `tests/parity/matrix.json` maps 13 iOS cells to `supported` from the observed
 report and keeps `Clip`, `TextShaping`, `EmojiText`, and `AsyncImage` as
 `partial` with both their proof evidence and `gap-ios`. Android and HarmonyOS
-stay `unknown` with their gap audits. Owner approval for the `0.12.0` candidate
-was recorded on 2026-12-20 and both Sun modules now hold the unreleased `0.12.0`
-candidate over the released `0.11.0` baseline, with the MoUI pin unchanged at
-`wzzc-dev/moui@0.11.2`; no tag, publish, registry resolution, or physical-device
-claim is made from this simulator evidence.
+stay `unknown` with their gap audits. Owner approval for `0.12.0`
+was recorded on 2026-12-20, and both Sun modules now hold the released `0.12.0`
+over the `0.11.0` baseline, with the MoUI pin unchanged at
+`wzzc-dev/moui@0.11.2`. The `0.12.0` publication, annotated tag, GitHub release,
+and registry resolution are verified separately; no physical-device claim is
+made from this simulator evidence.
