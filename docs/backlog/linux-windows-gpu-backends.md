@@ -4,13 +4,17 @@ Status: partially implemented. The backend-selection axis, the internal D3D12
 and GLES backends, offscreen visual proofs for Vulkan, GLES, and D3D12, and a
 shared backend-neutral proof contract covering strokes, rectangular clip,
 affine transform, nested opacity, and proof-only RGBA8 texture upload/composite
-are checked in; fresh main CI run `50534867927` observed repeat-identical
+are checked in; historical merged-main CI run `50534867927` observed repeat-identical
 checksums for the 11 accepted shared D3D12 scenes on Windows. A backend-neutral
 native-window presentation contract (`GpuPresentationTarget` / `GpuPresenter`,
 deterministic report validator, and one-shot CPU fallback) plus internal
 virtual-window swapchain routes for Vulkan/X11, GLES/EGL X11, and D3D12
-hidden-HWND WARP are checked in and observed in CI run `50657952269` (Linux job
-`156314066959`, Windows job `156314066876`, code commit `0c82cbd`). Those
+hidden-HWND WARP are checked in. Historical pre-rebase PR #37 CI run
+`50657952269` (Linux job `156314066959`, Windows job `156314066876`, code
+commit `0c82cbd`, old base `c576cfb`) observed the routes, but that run predates
+PR #37's rebase and is not evidence for the final tree; final PR #37 evidence is
+rebased head `915d744` CI run `50794680033` and merge commit `af2812d` with
+merged-main CI run `50950272739`. Those
 proofs use boundaries `xvfb-llvmpipe-virtual-window-not-physical-desktop-L3`
 and `hidden-hwnd-warp-not-physical-desktop-L3`; public image/atlas paths,
 rounded/path clips, D3D12 strokes, physical-desktop L3, real-display resize
@@ -123,7 +127,7 @@ hardware and the existing MoUI native-surface capability.
   backend-neutral fixtures: the five stroke fixtures report
   `gate-rejected-cpu-fallback`, while the five fill fixtures, rectangular
   clip/transform/opacity fixtures, and proof-only texture path render and
-  repeat-check when the Windows runtime device is ready. Fresh Windows CI run
+  repeat-check when the Windows runtime device is ready. Historical merged-main CI run
   `50534867927` observed `12/12` D3D12 package tests and repeat-identical
   checksums for all 11 accepted shared scenes, matching GLES; local Linux runs
   compile the portable shim and report an explicit loader-missing `SKIP:`.
@@ -178,7 +182,7 @@ hardware and the existing MoUI native-surface capability.
   `13094778244054615789` (GLES, 860 non-clear pixels). All 16 shared feature
   checksums (15 visual command fixtures plus `texture_composite`) were
   repeat-identical across both backends and are recorded in
-  `tests/parity/matrix.json`; fresh main CI run `50534867927` (Linux job
+  `tests/parity/matrix.json`; historical merged-main CI run `50534867927` (Linux job
   `155929363786`, commit `f3d0b75`) observed GLES package `7/7`, a smoke pass
   on Mesa `OpenGL ES 3.2 Mesa 25.2.8-0ubuntu0.24.04.5`, legacy checksum
   `13094778244054615789`, and all 16 features repeat-identical. Linux Vulkan
@@ -194,7 +198,8 @@ hardware and the existing MoUI native-surface capability.
   shadows, layers, filters, shader effects, rounded/path clips, platform-view
   pixels, and overlays remain CPU-only.
 - Windows CI compiles and tests the native Vulkan package through the same
-  loader path. Fresh candidate CI observed
+  loader path. Historical pre-rebase PR #37 CI run `50657952269` at code
+  commit `0c82cbd` observed
   `SKIP: MoUI Vulkan whitebox skipped: Vulkan loader missing`,
   `SKIP: MoUI Vulkan proof skipped: Vulkan loader not found`,
   `SKIP: MoUI Vulkan whitebox shared proof skipped: Vulkan loader not found`,
@@ -205,7 +210,9 @@ hardware and the existing MoUI native-surface capability.
   `SKIP: MoUI GLES whitebox skipped: GLES loader missing: system EGL/GLES backend is not compiled for this host`,
   `SKIP: MoUI GLES proof skipped: GLES loader not found`,
   `SKIP: MoUI GLES whitebox shared proof skipped: GLES loader not found`, and
-  `SKIP: MoUI GLES hybrid test skipped: GLES loader not found`.
+  `SKIP: MoUI GLES hybrid test skipped: GLES loader not found`. That run predates
+  PR #37's rebase; final PR #37 evidence is rebased head `915d744` CI run
+  `50794680033` and merged-main CI run `50950272739`.
 - Windows CI compiles and tests the native D3D12 package and runs exactly one
   D3D12 proof step through `scripts/run-d3d12-smoke.mjs`, uploading
   `artifacts/d3d12-smoke/`. The wrapper requires two byte-identical renders and
@@ -222,7 +229,7 @@ hardware and the existing MoUI native-surface capability.
   swapchain produces compile-only route evidence with
   `compile-only-no-runtime-evidence` and an explicit
   `SKIP: swapchain-unsupported: ...` rather than a runtime observation.
-- Fresh main CI run `50534867927` (Windows job `155929363640` at commit
+- Historical merged-main CI run `50534867927` (Windows job `155929363640` at commit
   `f3d0b75`) observed `12/12` D3D12 package tests and a passing D3D12 WARP run
   on `Microsoft Basic Render Driver`
   (vendor `0x1414`, device `0x008c`), feature level `11.0`. The legacy
@@ -237,7 +244,8 @@ hardware and the existing MoUI native-surface capability.
   physical-desktop L3, hardware-adapter runtime evidence, or native-window
   presentation. Unavailable hosts remain explicit `SKIP` with stage
   diagnostics.
-- CI run `50657952269` (Linux job `156314066959`, code commit `0c82cbd`) passed
+- Historical pre-rebase PR #37 CI run `50657952269` (Linux job `156314066959`, code
+  commit `0c82cbd`, old base `c576cfb`) passed
   `moui_sun_renderer/gpu_presentation` `11/11`, the report validator `8/8`,
   Vulkan package `13/13`, GLES package `11/11`, and both X11 presentation
   proofs; the same job re-observed the Vulkan offscreen smoke pass on
@@ -255,8 +263,11 @@ hardware and the existing MoUI native-surface capability.
   resize values, and repeat-identical reports. Both use boundary
   `xvfb-llvmpipe-virtual-window-not-physical-desktop-L3` and report zero
   fallback events; they are virtual behavior evidence, not physical-desktop L3
-  or physical GPU hardware evidence.
-- CI run `50657952269` Windows job `156314066876` passed D3D12 package tests
+  or physical GPU hardware evidence. The run predates PR #37's rebase and is
+  not evidence for the final tree; final PR #37 evidence is rebased head
+  `915d744` CI run `50794680033` and merged-main CI run `50950272739`.
+- Historical pre-rebase PR #37 CI run `50657952269` Windows job `156314066876`
+  passed D3D12 package tests
   `16/16`, D3D12 smoke `2/2`, and the hidden-HWND WARP presentation proof
   `3/3` twice; the offscreen WARP smoke re-observed legacy checksum
   `17774717492367158877`, all 11 accepted shared scenes repeat-identical
@@ -267,15 +278,18 @@ hardware and the existing MoUI native-surface capability.
   `dxgi-bgra8-unorm`, 4 frames, readback/repeat checksum
   `6107042109939097997`, resize `40x24` checksum `16119681303077079437`,
   and zero fallback events under boundary
-  `hidden-hwnd-warp-not-physical-desktop-L3`. A Linux host running the Windows
+  `hidden-hwnd-warp-not-physical-desktop-L3`. That run predates PR #37's
+  rebase; final PR #37 evidence is rebased head `915d744` CI run `50794680033`
+  and merged-main CI run `50950272739`. A Linux host running the Windows
   runner exits with explicit `SKIP: surface-unavailable: D3D12 hidden Win32
   HWND is unavailable on this host (portable shim)` and boundary
   `unavailable-no-runtime-evidence`.
-- CI run `50657952269` Windows job `156314066876` observed Vulkan package
+- Historical pre-rebase PR #37 CI run `50657952269` Windows job `156314066876`
+  observed Vulkan package
   `13/13` and GLES shim `11/11`, but emitted only explicit loader `SKIP:`
   lines for those portable runtime probes (listed above), with no Windows
   Vulkan/GLES runtime device evidence.
-- Fresh main CI run `50534867927` observed Android `1024/1024` host tests,
+- Historical merged-main CI run `50534867927` observed Android `1024/1024` host tests,
   GLES package `12/12` host-simulated and whitebox `7/7`, NDK compile/link of
   `sun_gles.c` for `arm64-v8a` and `x86_64` against system
   `libEGL`/`libGLESv2`, per-ABI evidence in `artifacts/android/build.json`, and

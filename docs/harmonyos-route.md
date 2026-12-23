@@ -9,7 +9,7 @@ stack, Skia, or any third-party graphics library.
 
 The checked-in host matrix records HarmonyOS as `partial`. The adapter, typed
 text bridge, portable shim, host tests, deterministic checksum proof, and an
-OHOS/DevEco build route are checked in. Fresh main CI run `50534867927`
+OHOS/DevEco build route are checked in. Historical merged-main CI run `50534867927`
 (HarmonyOS job `155929363667`, commit `f3d0b75`) observed host tests `9/9`
 twice and portable shim, RGBA, text, and shared smoke checks pass, but the OHOS
 build skipped because `OHOS_NDK_HOME` is not set and `runtimeObserved` remained
@@ -146,7 +146,7 @@ bash scripts/harmonyos/check-shim.sh
 bash scripts/harmonyos/run-host-proof.sh
 ```
 
-Fresh main CI run `50534867927` observed these host-side checks pass: `9/9` host
+Historical merged-main CI run `50534867927` observed these host-side checks pass: `9/9` host
 tests twice, plus portable shim, RGBA converter, text decoding, and shared
 smoke-scene checks. `run-host-proof.sh` writes
 `artifacts/harmonyos/report.json` and `report.md` with status `partial`, the
@@ -171,9 +171,9 @@ behavior in OHOS native buffers.
 
 | Area | Status |
 |---|---|
-| MoonBit HarmonyOS package and host tests | verified by fresh CI run `50534867927`: `9/9` twice |
-| portable C shim and RGBA converter | verified by fresh CI host checks |
-| shared smoke-scene checksum | verified by fresh CI host checks |
+| MoonBit HarmonyOS package and host tests | verified by historical merged-main CI run `50534867927`: `9/9` twice |
+| portable C shim and RGBA converter | verified by historical merged-main CI host checks |
+| shared smoke-scene checksum | verified by historical merged-main CI host checks |
 | `harmonyos_host.cpp` OHOS compile/link | source-only, not observed |
 | ArkTS/NAPI proof harness | source-only, not observed |
 | `OHNativeWindow` presentation | unknown |
