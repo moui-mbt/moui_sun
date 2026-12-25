@@ -8,6 +8,7 @@ import {
   FORBIDDEN_RELEASE_COMMAND_PATTERN,
   FORBIDDEN_SKIA_MODULES,
   MOUI_REGISTRY_VERSION,
+  RELEASE_MOUI_PIN_VERSION,
   REQUIRED_WORK_MEMBERS,
   findForbiddenProductionDependencies,
   findForbiddenRuntimeClosure,
@@ -102,7 +103,10 @@ const RELEASED_TAG_COMMITS = new Map([
 const OWNER_APPROVAL_PHRASE =
   /\bowner approval\b.{0,80}\brecorded\b.{0,40}\b2026-12-20\b/i;
 const MOUI_PIN_PHRASE =
-  /\bMoUI pin remains unchanged at the already-published registry release wzzc-dev\/moui@0\.11\.2\b/i;
+  new RegExp(
+    `\\bMoUI pin remains unchanged at the already-published registry release wzzc-dev\\/moui@${escapeRegex(RELEASE_MOUI_PIN_VERSION)}\\b`,
+    "i",
+  );
 const PUBLICATION_ORDER_PHRASE =
   /\bowner-approved (?:publication )?order (?:remains )?wzzc-dev\/moui_sun\b.*\bwzzc-dev\/moui_sun_renderer\b/i;
 const PENDING_ACTIONS_PHRASE =
@@ -119,7 +123,7 @@ const RELEASE_POLICY_DOC_REQUIREMENTS = [
   [OWNER_APPROVAL_PHRASE, "must record owner approval on 2026-12-20"],
   [
     MOUI_PIN_PHRASE,
-    "must keep the MoUI pin unchanged at the already-published wzzc-dev/moui@0.11.2 release",
+    `must keep the MoUI pin unchanged at the already-published wzzc-dev/moui@${RELEASE_MOUI_PIN_VERSION} release`,
   ],
   [
     PUBLICATION_ORDER_PHRASE,
@@ -614,7 +618,7 @@ function validateReleaseDocs(root) {
     ],
     [
       MOUI_PIN_PHRASE,
-      "release docs must keep the MoUI pin unchanged at the already-published wzzc-dev/moui@0.11.2 release",
+      `release docs must keep the MoUI pin unchanged at the already-published wzzc-dev/moui@${RELEASE_MOUI_PIN_VERSION} release`,
     ],
     [
       PUBLICATION_ORDER_PHRASE,

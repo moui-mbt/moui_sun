@@ -204,16 +204,16 @@ test("readiness rejects a stale renderer core pin", () =>
 test("readiness rejects a manifest MoUI pin drift", () =>
   withFixture(root => {
     rewriteFixtureFile(root, "moui_sun_renderer/moon.mod", text =>
-      text.replace('"wzzc-dev/moui@0.11.2"', '"wzzc-dev/moui@0.11.1"'),
+      text.replace('"wzzc-dev/moui@0.11.3"', '"wzzc-dev/moui@0.11.1"'),
     );
     const result = validateReadiness(root);
     assert.match(
       result.errors.join("\n"),
-      /moui_sun_renderer\/moon\.mod pins wzzc-dev\/moui@0\.11\.1, expected 0\.11\.2/,
+      /moui_sun_renderer\/moon\.mod pins wzzc-dev\/moui@0\.11\.1, expected 0\.11\.3/,
     );
     assert.match(
       result.errors.join("\n"),
-      /moui_sun_renderer must pin exactly wzzc-dev\/moui@0\.11\.2/,
+      /moui_sun_renderer must pin exactly wzzc-dev\/moui@0\.11\.3/,
     );
   }));
 
@@ -554,7 +554,7 @@ test("readiness rejects a non-exact MoUI base dependency", () =>
     catalog.baseDependency.version = "0.11.1";
     writeFileSync(path, `${JSON.stringify(catalog, null, 2)}\n`);
     const result = validateReadiness(root);
-    assert.match(result.errors.join("\n"), /baseDependency must be exactly 0\.11\.2/);
+    assert.match(result.errors.join("\n"), /baseDependency must be exactly 0\.11\.3/);
   }));
 
 test("readiness requires every release and API policy document", () =>
@@ -592,7 +592,7 @@ test("readiness rejects Skia in a production manifest", () =>
     const path = join(root, "moui_sun_renderer/moon.mod");
     writeFileSync(
       path,
-      `${readFileSync(path, "utf8")}\nimport {\n  "wzzc-dev/moui_skia@0.11.2",\n}\n`,
+      `${readFileSync(path, "utf8")}\nimport {\n  "wzzc-dev/moui_skia@0.11.3",\n}\n`,
     );
     const result = validateReadiness(root);
     assert.match(

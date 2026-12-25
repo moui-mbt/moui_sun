@@ -49,7 +49,7 @@ scripts/check-release.sh --quick
 The `examples/showcase`, `examples/chrome_demo`, and
 `benchmarks/performance_budget` directories remain lab-only entrypoints and
 are not root workspace members. Their direct MoUI dependencies are pinned to
-`0.11.2`, and default CI does not run them.
+`0.11.3`, and default CI does not run them.
 
 ## Public surface and internal backends
 
@@ -133,16 +133,19 @@ pass.
   `2026-12-22T02:53:08Z`. Registry verification on 2026-12-22 with
   `moon search` resolved both modules and a clean consumer passed
   `moon check --target native` with no local path override.
-- The authoritative build/runtime dependency remains the published Mooncakes
-  release `wzzc-dev/moui@0.11.2`, unchanged. `moon.work` contains exactly
-  `./moui_sun`, `./moui_sun_renderer`, `./tests`, and `./tools`; it does not
-  include MoUI, a sibling checkout, a local path override, or a commit pin.
+- The current authoritative build/runtime dependency is the published Mooncakes
+  release `wzzc-dev/moui@0.11.3`, pinned in every MoUI-consuming `moon.mod` in
+  this repository. The released `0.12.0` state recorded above was verified with
+  `0.11.2`, and this framework pin upgrade leaves MoUI-Sun's own `0.12.0`
+  module versions unchanged. `moon.work` contains exactly `./moui_sun`,
+  `./moui_sun_renderer`, `./tests`, and `./tools`; it does not include MoUI, a
+  sibling checkout, a local path override, or a commit pin.
 - There is no vendored MoUI source and no submodule today. If a source pin ever
   becomes unavoidable, use a Git submodule rather than committing copied
   source.
 - Sun's production dependency closure is Skia-free. The optional, non-default
-  benchmark tooling pins `wzzc-dev/moui_skia@0.11.2` and
-  `wzzc-dev/moui_skia_renderer@0.11.2`; it is outside the root workspace,
+  benchmark tooling pins `wzzc-dev/moui_skia@0.11.3` and
+  `wzzc-dev/moui_skia_renderer@0.11.3`; it is outside the root workspace,
   runtime closure, and default CI. `tools/validate-release-closure.mjs`
   enforces this boundary.
 - Owner approval for `0.12.0` was recorded on 2026-12-20. Publication,
@@ -223,7 +226,7 @@ Detailed evidence lives in:
 
 `scripts/check-sibling-mo-ui.mjs` is a **local historical sibling-baseline
 diagnostic**. The authoritative Sun build/runtime dependency remains the
-published Mooncakes release `wzzc-dev/moui@0.11.2`; the default clean-clone and
+published Mooncakes release `wzzc-dev/moui@0.11.3`; the default clean-clone and
 CI flow neither requires nor uses a sibling checkout. Run
 `node scripts/check-sibling-mo-ui.mjs --require-pinned` before any
 sibling-based blocking comparison.

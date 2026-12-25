@@ -17,7 +17,7 @@ exists yet. Those gaps are listed at the end of this document.
 The implementation lives in `moui_sun/accessibility`. It is part of the
 existing `wzzc-dev/moui_sun` module, so no root `moon.work` member is needed.
 The package reuses MoUI's `@core.Rect`, `@core.Point`, and the exact registry
-dependency `wzzc-dev/moui@0.11.2` instead of introducing a parallel geometry or
+dependency `wzzc-dev/moui@0.11.3` instead of introducing a parallel geometry or
 UI model.
 
 `AccessibilityNodeSpec` is the builder input. It carries:
