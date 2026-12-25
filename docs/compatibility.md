@@ -18,7 +18,7 @@ The public module names and release versions are pinned:
 
 | Module | Version | Role |
 |---|---|---|
-| `wzzc-dev/moui` | `0.11.2` | Mooncakes base dependency |
+| `wzzc-dev/moui` | `0.11.3` | Mooncakes base dependency |
 | `wzzc-dev/moui_sun` | `0.12.0` | CPU raster stack (`0.12.0` released) |
 | `wzzc-dev/moui_sun_renderer` | `0.12.0` | MoUI renderer provider (`0.12.0` released) |
 | `wzzc-dev/moui_sun_renderer/backend` | internal subpackage | `SunBackend` contract and selection |
@@ -646,7 +646,7 @@ node --test scripts/ime-desktop/validate-report.test.mjs scripts/ime-desktop/run
 
 ## Dependency boundary
 
-The base dependency is the exact published `wzzc-dev/moui@0.11.2` Mooncakes
+The base dependency is the exact published `wzzc-dev/moui@0.11.3` Mooncakes
 release. The root `moon.work` contains only the Sun workspace modules, so there
 is no live external sibling checkout, local path override, committed source
 snapshot, or MoUI commit pin in blocking CI. Never copy MoUI source into this
@@ -664,7 +664,7 @@ confirm it never reaches a Skia module.
 
 The example and benchmark directories are outside the default workspace because
 the MoUI example modules they import are not selected by the default workspace.
-Their direct MoUI dependencies are pinned to `0.11.2`.
+Their direct MoUI dependencies are pinned to `0.11.3`.
 
 The GLES backend uses only system EGL/GLES APIs (`libEGL`,
 `libGLESv2`/`libGLESv3` on Linux/Android). No ANGLE bundle, vendored EGL/GLES
@@ -686,7 +686,7 @@ The desktop text shaping bridges use only system HarfBuzz, CoreText, and
 DirectWrite libraries through the existing prebuild hook. They do not add a
 MoUI source snapshot, Skia, vendored font engine, or third-party
 graphics/window/input wrapper. The root `moon.work` remains the exact four Sun
-members, and the base dependency remains `wzzc-dev/moui@0.11.2`.
+members, and the base dependency is `wzzc-dev/moui@0.11.3`.
 
 ## Release boundary
 
@@ -702,10 +702,11 @@ The owner path is documented in [`CHANGELOG.md`](../CHANGELOG.md),
 [`docs/releases/README.md`](releases/README.md),
 [`docs/releases/0.12.0-checklist.md`](releases/0.12.0-checklist.md), and
 [`docs/api-stability.md`](api-stability.md). Owner approval for `0.12.0` was
-recorded on 2026-12-20. Both public modules and the renderer/core pin pair now
-hold the released `0.12.0` over the previous `0.11.0` baseline; the MoUI pin
-remains unchanged at the already-published registry release
-`wzzc-dev/moui@0.11.2`. `0.12.0` was released and published in the
+recorded on 2026-12-20. Both public modules and the renderer/core pin pair hold
+the released `0.12.0` over the previous `0.11.0` baseline; at the `0.12.0`
+release the MoUI pin was the already-published registry release
+`wzzc-dev/moui@0.11.2`, and the current lab manifests now pin the published
+`0.11.3` release. `0.12.0` was released and published in the
 owner-approved order `wzzc-dev/moui_sun` -> `wzzc-dev/moui_sun_renderer`; the
 annotated tag `0.12.0` points to commit
 `dc3d8e3a5200e1ab96607599363667cf4af9c671`, and GitHub release `MoUI-Sun 0.12.0`

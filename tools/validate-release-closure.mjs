@@ -20,7 +20,8 @@ export const CORE_MODULES = [
   ["wzzc-dev/moui_sun_renderer", RELEASE_VERSION],
 ];
 
-export const MOUI_REGISTRY_VERSION = "0.11.2";
+export const MOUI_REGISTRY_VERSION = "0.11.3";
+export const RELEASE_MOUI_PIN_VERSION = "0.11.2";
 
 export const FORBIDDEN_RELEASE_COMMAND_PATTERN =
   /\b(?:moon\s+publish|mooncake|git\s+tag|gh\s+release)\b/;
@@ -139,9 +140,9 @@ export function validateReleaseMetadata(release) {
       `release catalog registryResolution.consumerCheck is ${resolution.consumerCheck}, expected moon check --target native`,
     );
   }
-  if (resolution.baseDependency !== `wzzc-dev/moui@${MOUI_REGISTRY_VERSION}`) {
+  if (resolution.baseDependency !== `wzzc-dev/moui@${RELEASE_MOUI_PIN_VERSION}`) {
     fail(
-      `release catalog registryResolution.baseDependency is ${resolution.baseDependency}, expected wzzc-dev/moui@${MOUI_REGISTRY_VERSION}`,
+      `release catalog registryResolution.baseDependency is ${resolution.baseDependency}, expected wzzc-dev/moui@${RELEASE_MOUI_PIN_VERSION}`,
     );
   }
   const expectedModules = CORE_MODULES.map(

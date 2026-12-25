@@ -4,7 +4,7 @@ version = "0.12.0"
 
 import {
   "moonbitlang/x@0.5.6",
-  "wzzc-dev/moui@0.11.2",
+  "wzzc-dev/moui@0.11.3",
 }
 
 options(

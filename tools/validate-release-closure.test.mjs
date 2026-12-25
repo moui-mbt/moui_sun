@@ -20,6 +20,7 @@ import {
   findSkiaWorkspaceMembers,
   HOST_TARGET_IDS,
   MOUI_REGISTRY_VERSION,
+  RELEASE_MOUI_PIN_VERSION,
   parseMoonWorkMembers,
   RELEASE_PUBLISHED_AT,
   RELEASE_REGISTRY_VERIFIED_AT,
@@ -74,6 +75,10 @@ test("the checked-in lab satisfies the release closure", () => {
   );
   assert.equal(result.release.release.registryResolution.verified, true);
   assert.equal(result.release.release.registryResolution.command, "moon search");
+  assert.equal(
+    result.release.release.registryResolution.baseDependency,
+    `wzzc-dev/moui@${RELEASE_MOUI_PIN_VERSION}`,
+  );
   assert.equal(
     result.release.release.registryResolution.localPathOverride,
     false,
@@ -464,9 +469,9 @@ test("moon.work parsing rejects a missing members array", () => {
 
 test("MoUI dependency pins are exact and exclude Sun modules", () => {
   const text = [
-    '"wzzc-dev/moui@0.11.2"',
-    '"wzzc-dev/moui_skia@0.11.2"',
-    '"wzzc-dev/moui_skia_renderer@0.11.2"',
+    '"wzzc-dev/moui@0.11.3"',
+    '"wzzc-dev/moui_skia@0.11.3"',
+    '"wzzc-dev/moui_skia_renderer@0.11.3"',
     '"wzzc-dev/moui_sun@0.12.0"',
   ].join("\n");
   assert.deepEqual(findMouiRegistryPins(text), [

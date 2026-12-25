@@ -44,7 +44,7 @@ scripts/check-release.sh --quick
 
 `examples/showcase`、`examples/chrome_demo` 和
 `benchmarks/performance_budget` 仍保留为实验仓库入口，但都不是根 workspace
-成员。它们直接依赖的 MoUI 固定在 `0.11.2`，默认 CI 不会运行它们。
+成员。它们直接依赖的 MoUI 固定在 `0.11.3`，默认 CI 不会运行它们。
 
 ## 公开接口与内部后端
 
@@ -118,14 +118,16 @@ swapchain 证明位于内部 `moui_sun_renderer/gpu_presentation` contract 中�
   `2026-12-22T02:53:08Z`。2026-12-22 的 registry 验证使用 `moon search`
   解析到这两个模块，且干净 consumer 在没有本地路径覆盖的情况下通过
   `moon check --target native`。
-- 权威构建/运行时依赖仍是已发布的 Mooncakes release
-  `wzzc-dev/moui@0.11.2`，保持未变。`moon.work` 恰好包含 `./moui_sun`、
+- 当前权威构建/运行时依赖是已发布的 Mooncakes release
+  `wzzc-dev/moui@0.11.3`，并在本仓库所有消费 MoUI 的 `moon.mod` 中固定。上方
+  记录的 `0.12.0` 发布状态当时以 `0.11.2` 核验；本次框架 pin 升级不改变
+  MoUI-Sun 自身的 `0.12.0` 模块版本。`moon.work` 恰好包含 `./moui_sun`、
   `./moui_sun_renderer`、`./tests` 和 `./tools`；它不包含 MoUI、同级检出目录、
   本地路径覆盖或 commit pin。
 - 当前没有附带 MoUI 源码，也没有 submodule。如果未来无法避免源码 pin，应使用
   Git submodule，而不是提交复制的源码。
 - Sun 的生产依赖闭包不含 Skia。可选且非默认的 benchmark 工具固定为
-  `wzzc-dev/moui_skia@0.11.2` 和 `wzzc-dev/moui_skia_renderer@0.11.2`；它不在
+  `wzzc-dev/moui_skia@0.11.3` 和 `wzzc-dev/moui_skia_renderer@0.11.3`；它不在
   根 workspace、运行时闭包或默认 CI 中。`tools/validate-release-closure.mjs`
   强制保护这条边界。
 - `0.12.0` 的 owner approval 记录于 2026-12-20。发布、带注解 tag 创建和 GitHub
@@ -202,7 +204,7 @@ tree 的证据。
 ## 同级 MoUI 历史基线诊断（仅本地）
 
 `scripts/check-sibling-mo-ui.mjs` 是一个**本地历史同级基线诊断工具**。权威的 Sun
-构建/运行时依赖仍是已发布的 Mooncakes release `wzzc-dev/moui@0.11.2`；默认
+构建/运行时依赖仍是已发布的 Mooncakes release `wzzc-dev/moui@0.11.3`；默认
 干净克隆和 CI 流程既不要求也不使用同级检出目录。在任何基于同级仓库的阻塞式
 比较之前，运行 `node scripts/check-sibling-mo-ui.mjs --require-pinned`。
 

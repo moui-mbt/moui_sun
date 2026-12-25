@@ -143,7 +143,7 @@ export function checkSiblingBaseline({
     "Sibling MoUI baseline diagnostic (read-only)",
     `Sibling path: ${resolvedSiblingPath}`,
     `Expected pinned commit: ${expectedPin}`,
-    `Authority: published registry dependency wzzc-dev/moui@0.11.2; this sibling check is not a Sun build/runtime dependency.`,
+    `Authority: published registry dependency wzzc-dev/moui@0.11.3; this sibling check is not a Sun build/runtime dependency.`,
   ];
 
   if (

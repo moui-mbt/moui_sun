@@ -11,7 +11,7 @@
   release closure.
 - `validate-release-readiness.mjs` checks changelog/version consistency,
   the released `0.12.0` version and `0.11.0` baseline, tag/release/registry
-  evidence in release documentation, the exact `wzzc-dev/moui@0.11.2` base
+  evidence in release documentation, the exact `wzzc-dev/moui@0.11.3` base
   dependency, the exact
   root workspace, forbidden runtime dependencies, the gate/CI no-publish
   boundary, and the machine-readable released maturity scorecard with
@@ -40,7 +40,7 @@ repository README, `CHANGELOG.md`, `docs/releases/`, and
 
 `scripts/check-sibling-mo-ui.mjs` is a **local historical sibling-baseline
 diagnostic only**. The authoritative Sun build/runtime dependency remains the
-published Mooncakes release `wzzc-dev/moui@0.11.2`, and the default
+published Mooncakes release `wzzc-dev/moui@0.11.3`, and the default
 clean-clone/CI flow neither requires nor uses a sibling checkout. Run
 `node scripts/check-sibling-mo-ui.mjs --require-pinned` before any
 sibling-based blocking comparison.

@@ -154,7 +154,7 @@ variation. These generated fixture suites contain no checked-in binary font
 files and no HarfBuzz, CoreText, DirectWrite, ICU, Skia, or MoUI source
 snapshot. The separate desktop bridge proofs described below link only system
 text libraries on their matching hosts. MoUI remains the registry dependency
-`wzzc-dev/moui@0.11.2`.
+`wzzc-dev/moui@0.11.3`.
 
 ## Coverage
 
