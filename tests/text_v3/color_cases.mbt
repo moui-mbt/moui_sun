@@ -675,10 +675,113 @@ fn v3_add_malformed_fallback_case(cases : Array[TextV3Case]) -> Unit raise {
 }
 
 ///|
+fn v3_add_radial_gradient_two_circle_case(
+  cases : Array[TextV3Case],
+) -> Unit raise {
+  let paint = v3_paint_glyph(
+    2,
+    v3_paint_radial(2, 5, 1, 8, 5, 4, 0, [(0, 0, 16384), (16384, 2, 16384)]),
+  )
+  let bytes = v3_color_font(v3_colr_v1_root_paint(paint))
+  match @sun_text.FontFace::from_bytes(bytes) {
+    Ok(face) => {
+      let mut model_ok = face.has_color_glyph(1)
+      let mut model_text = "missing"
+      match face.get_color_glyph(1) {
+        Ok(glyph) => {
+          let paints = glyph.get_paints()
+          if glyph.is_paint_glyph() && paints.length() == 1 {
+            let leaf = paints[0]
+            let stops = leaf.get_stops()
+            match leaf.get_geometry() {
+              @sun_text.ColorGlyphPaintGeometry::RadialGradient(radial) => {
+                let geometry_ok = radial.get_x0() == 2.0 &&
+                  radial.get_y0() == 5.0 &&
+                  radial.get_radius0() == 1.0 &&
+                  radial.get_x1() == 8.0 &&
+                  radial.get_y1() == 5.0 &&
+                  radial.get_radius1() == 4.0
+                model_ok = model_ok &&
+                  geometry_ok &&
+                  leaf.get_paint_format() == 6 &&
+                  stops.length() == 2 &&
+                  stops[0].get_offset() == 0.0 &&
+                  stops[1].get_offset() == 1.0
+                model_text = "format=" +
+                  leaf.get_paint_format().to_string() +
+                  " inner=2,5 r=" +
+                  radial.get_radius0().to_string() +
+                  " outer=8,5 r=" +
+                  radial.get_radius1().to_string() +
+                  " stops=" +
+                  stops.length().to_string()
+              }
+              _ => model_ok = false
+            }
+          } else {
+            model_ok = false
+          }
+        }
+        Err(_) => model_ok = false
+      }
+      let (frames, unsupported) = v3_render_text_frames(
+        "v3-radial-two-circle", bytes, "A", 48.0,
+      )
+      match frames.last() {
+        Some(frame) => {
+          let (ired, igreen, iblue, _) = v3_pixel(frame, 5, 5)
+          let (ored, ogreen, oblue, _) = v3_pixel(frame, 8, 5)
+          let pixel_ok = ired >= 110 &&
+            ired <= 140 &&
+            igreen < 60 &&
+            iblue >= 115 &&
+            iblue <= 145 &&
+            ored >= 50 &&
+            ored <= 82 &&
+            ogreen < 60 &&
+            oblue >= 174 &&
+            oblue <= 206 &&
+            unsupported == 0
+          text_v3_add_case(
+            cases,
+            "color.v1.radial_gradient_two_circle",
+            "color",
+            "COLR v1 PaintRadialGradient distinct circles inner=(2,5) r=1 outer=(8,5) r=4, red@0 -> blue@1",
+            "distinct radial circles interpolate the gradient locus: device (5,5) samples about (125,0,131) and device (8,5) about (66,0,190), where an outer-circle-only ramp would give (30,0,226) and (93,0,163)",
+            "model=" +
+            model_text +
+            " inner=" +
+            v3_pixel_text(frame, 5, 5) +
+            " outer=" +
+            v3_pixel_text(frame, 8, 5) +
+            " unsupported=" +
+            unsupported.to_string(),
+            model_ok && pixel_ok,
+          )
+        }
+        None =>
+          text_v3_add_case(
+            cases, "color.v1.radial_gradient_two_circle", "color", "COLR v1 PaintRadialGradient distinct circles",
+            "distinct radial circles interpolate the gradient locus", "no frame",
+            false,
+          )
+      }
+    }
+    Err(_) =>
+      text_v3_add_case(
+        cases, "color.v1.radial_gradient_two_circle", "color", "COLR v1 PaintRadialGradient distinct circles",
+        "distinct radial circles interpolate the gradient locus", "face parse failed",
+        false,
+      )
+  }
+}
+
+///|
 fn text_v3_add_color_cases(cases : Array[TextV3Case]) -> Unit raise {
   v3_add_transform_solid_case(cases)
   v3_add_linear_gradient_case(cases)
   v3_add_radial_gradient_case(cases)
+  v3_add_radial_gradient_two_circle_case(cases)
   v3_add_sweep_gradient_case(cases)
   v3_add_paint_layers_case(cases)
   v3_add_foreground_solid_case(cases)

@@ -1284,8 +1284,8 @@ fn traverse_colr_paint(
       })
     }
     6 => {
-      // PaintRadialGradient records both circles. Rendering uses one circle in
-      // the bounded subset while retaining both circles in the model.
+      // PaintRadialGradient records both circles; rendering consumes the
+      // interpolated two-circle family, so the inner circle is not dropped.
       match require_color_bytes(ctx.table_length, paint_offset, 16, "COLR") {
         Err(error) => return Err(error)
         Ok(_) => ()

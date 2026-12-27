@@ -1376,18 +1376,13 @@ fn color_glyph_mask_paint(
       let local_to_device = root_to_device.multiply(
         graphics_color_glyph_affine(paint.get_transform()),
       )
-      let use_outer = radial.get_radius1() > 0.000000001
-      let cx = if use_outer { radial.get_x1() } else { radial.get_x0() }
-      let cy = if use_outer { radial.get_y1() } else { radial.get_y0() }
-      let radius = if use_outer {
-        radial.get_radius1()
-      } else {
-        radial.get_radius0()
-      }
-      let shader = @graphics.PaintShader::radial_gradient_stops(
-        cx~,
-        cy~,
-        radius~,
+      let shader = @graphics.PaintShader::radial_gradient_two_circle_stops(
+        x0=radial.get_x0(),
+        y0=radial.get_y0(),
+        radius0=radial.get_radius0(),
+        x1=radial.get_x1(),
+        y1=radial.get_y1(),
+        radius1=radial.get_radius1(),
         stops=graphics_color_glyph_stops(base, paint),
         spread=graphics_color_glyph_spread(paint.get_extend()),
       )
