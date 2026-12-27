@@ -55,13 +55,42 @@ export PATH="$HOME/.cache/nsgo-bench/go1.27.5/bin:$PATH" \
   GOCACHE="$HOME/.cache/nsgo-bench/gocache" \
   GOMODCACHE="$HOME/.cache/nsgo-bench/modcache"
 cd benchmarks/competitors/nsgo
-go build -o /tmp/nsgo-bench ./cmd/nsgo-bench
-/tmp/nsgo-bench --warmup 1 --samples 7 \
-  --host-cpu "$(grep -m1 'Model name' /proc/cpuinfo | cut -d: -f2- | xargs)" \
+go build -trimpath -ldflags='-s -w' -o /tmp/nsgo-bench-release ./cmd/nsgo-bench
+/tmp/nsgo-bench-release --playback --build-mode release --warmup 1 --samples 7 \
+  --host-cpu "$(grep -m1 -i 'Model name' /proc/cpuinfo | cut -d: -f2- | xargs)" \
   --host-gpu 'none (headless Cairo)' --power-mode 'ac' \
   --json-out artifacts/nsgo/report.json --md-out artifacts/nsgo/report.md
 node validate_report.mjs artifacts/nsgo/report.json artifacts/nsgo/report.md --expect-all
+node --test paired/validate_paired.test.mjs
 ```
+
+`--build-mode` is required (`debug` or `release`) and recorded verbatim;
+the harness refuses to guess a profile. The pinned font SHA-256 and the
+pinned tag identity are checked fail-closed before any render, and the
+NSGo tag object (`cd4cd4ed6ed5ce11dc68026dbee44f3641695715`) must
+dereference to `06aaa171e966189e5dfdf5729cbfae9d06911d65`
+(`git ls-remote`).
+
+### Playback mode (`--playback`)
+
+By default the harness builds a fresh `Drawing` inside the timer and
+times `Drawing` construction plus `nsgotest.Render`. `--playback` builds
+each `Drawing` once (the layer scene's offscreen `Source()` is recorded
+once) and times only `nsgotest.Render`. That matches Sun's
+`tests/cpu_bench`, which times `SunRasterRenderer::render(commands)`
+over a prebuilt batch on a retained renderer: both sides then execute
+recorded ops only, with construction excluded. `nsgotest.Render` does
+not consume the recorded ops — re-rendering one `Drawing` is
+byte-identical — and a clean offscreen `Source()` returns the recorded
+snapshot without re-running its draw callback.
+
+Only `--playback` reports may enter a paired comparison, and only for
+the eight matched scenes (`rect`, `rounded`, `gradient`, `text`,
+`image`, `clip`, `transform`, `layer`). The full `shadow` scene stays
+unpaired: Sun adds a live full-surface blur filter that NSGo cannot
+express. See `paired-evidence/README.md` for the measured rounds and
+`paired/validate_paired.mjs` for the fail-closed gate check. The
+default build+render mode remains probe evidence only.
 
 Hardware labels are never inferred; pass real values. The runner fails
 closed if `PlatformTextEngine()` returns nil, the font cannot be read or
@@ -83,7 +112,12 @@ this harness is lab evidence, not a paired Sun comparison.
 ## Tests
 
 ```sh
-node --test benchmarks/competitors/nsgo/validate_report.test.mjs
+node --test benchmarks/competitors/nsgo/validate_report.test.mjs \
+  benchmarks/competitors/nsgo/paired/validate_paired.test.mjs
+export PATH="$HOME/.cache/nsgo-bench/go1.27.5/bin:$PATH" \
+  GOCACHE="$HOME/.cache/nsgo-bench/gocache" \
+  GOMODCACHE="$HOME/.cache/nsgo-bench/modcache" GOTOOLCHAIN=local
+cd benchmarks/competitors/nsgo && go test ./cmd/nsgo-bench/
 ```
 
 The validator tests use the checked-in `testdata/example-report.json`, a
@@ -97,3 +131,16 @@ clip 2.555, transform 2.838, layer 16.486. A second independent full run
 reproduced every scene checksum and PNG SHA-256 exactly; medians moved by
 at most ~35% on the heaviest scene (layer 22.092 ms), so these numbers are
 bounded, noisy single-host observations — not a ranking.
+
+## Paired result (item 570)
+
+Two interleaved release rounds on one host (NSGo first, then Sun; then
+Sun first, then NSGo) under `--playback` are recorded in
+`paired-evidence/` with a generated `summary.json` and a fail-closed
+validator. The CPU gate (Sun p95 ≤ 1.1× NSGo p95 in every round) **failed
+on 7 of 8 matched scenes** — only `text` passed — so no superiority
+claim is made. NSGo's Cairo/Pango raster path was faster in these rounds
+on `rounded`, `gradient`, `image`, `clip`, `transform`, and `layer`;
+Sun was faster on `text` and on `rect` in round 1. `shadow` was not
+paired. These are single-host, two-round observations under a shared
+load; treat them as bounded evidence, not a ranking.

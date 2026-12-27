@@ -21,9 +21,11 @@ import (
 )
 
 const (
-	pinnedTag    = "v0.7.1-nightly.20261227"
-	pinnedCommit = "06aaa171e966189e5dfdf5729cbfae9d06911d65"
-	nsgoGoMod    = "go 1.27.5"
+	pinnedTag       = "v0.7.1-nightly.20261227"
+	pinnedTagObject = "cd4cd4ed6ed5ce11dc68026dbee44f3641695715"
+	pinnedCommit    = "06aaa171e966189e5dfdf5729cbfae9d06911d65"
+	nsgoGoMod       = "go 1.27.5"
+	pinnedFontSHA   = "5c1247acef7f2b8522a31742c76d6adcb5569bacc0be7ceaa4dc39dd252ce895"
 )
 
 type options struct {
@@ -37,6 +39,8 @@ type options struct {
 	hostGPU   string
 	power     string
 	goVersion string
+	buildMode string
+	playback  bool
 }
 
 type sceneStatistics struct {
@@ -128,6 +132,16 @@ type unsupportedScene struct {
 	Boundary string `json:"boundary"`
 }
 
+// entryPoint names the timed boundary. In --playback mode the Drawing is
+// built once outside the timer, so only Render is timed; in the default
+// mode Drawing construction is inside the timer.
+func entryPoint(playback bool) string {
+	if playback {
+		return "nsgotest.Render only (prebuilt Drawing; layer Source() recorded once) -> internal/platform/linux.RenderDrawing (Cairo image surface, Pango text)"
+	}
+	return "nsgotest.Render including Drawing construction -> internal/platform/linux.RenderDrawing (Cairo image surface, Pango text)"
+}
+
 func digest(img *image.RGBA) string {
 	h := fnv.New32a()
 	h.Write(img.Pix)
@@ -192,10 +206,15 @@ func computeStats(samples []float64) sceneStatistics {
 	}
 }
 
-// buildDrawing constructs one fresh Drawing for the scene. For the scoped
-// layer scene the Scope lives for the whole measurement loop so offscreen
-// layers resolve exactly as in the public API; the Drawing itself is
-// rebuilt per render because Render consumes recorded ops.
+// buildDrawing constructs one Drawing for the scene. For the scoped layer
+// scene the Scope lives for the whole measurement loop so offscreen layers
+// resolve exactly as in the public API. The Drawing is rebuilt per render in
+// the default (build+render) mode and built exactly once in --playback
+// mode, which times only Render: nsgotest.Render does not consume the
+// recorded ops (re-rendering one Drawing is byte-identical), and a clean
+// offscreen Source() returns the recorded snapshot without re-running its
+// draw callback, so playback isolates the same raster-only work class as
+// Sun's render(commands) over a prebuilt command batch.
 func buildDrawing(spec sceneSpec, engine core.TextEngine, scope *core.Scope) *core.Drawing {
 	d := core.NewDrawing(engine)
 	if spec.buildScoped != nil {
@@ -209,8 +228,15 @@ func buildDrawing(spec sceneSpec, engine core.TextEngine, scope *core.Scope) *co
 func renderScene(spec sceneSpec, engine core.TextEngine, opts options, fontSha string) (sceneResult, error) {
 	scope := core.NewRoot(core.RootOptions{})
 	defer scope.Dispose()
+	var playbackDrawing *core.Drawing
+	if opts.playback {
+		playbackDrawing = buildDrawing(spec, engine, scope)
+	}
 	render := func() (*image.RGBA, error) {
-		d := buildDrawing(spec, engine, scope)
+		d := playbackDrawing
+		if d == nil {
+			d = buildDrawing(spec, engine, scope)
+		}
 		return nsgotest.Render(d, core.Size{Width: sceneWidth, Height: sceneHeight}, 1)
 	}
 	first, err := render()
@@ -303,6 +329,8 @@ func main() {
 	flag.StringVar(&opts.hostGPU, "host-gpu", "", "host GPU label (required for a report)")
 	flag.StringVar(&opts.power, "power-mode", "", "host power-mode label (required for a report)")
 	flag.StringVar(&opts.goVersion, "go-version", "", "Go toolchain version used to build (default: runtime.Version)")
+	flag.StringVar(&opts.buildMode, "build-mode", "", "build profile recorded in the report: debug or release (required)")
+	flag.BoolVar(&opts.playback, "playback", false, "build each Drawing once (layer Source() recorded once) and time only nsgotest.Render; the Sun cpu_bench analogue for the matched scenes")
 	flag.Parse()
 	if opts.warmup < 1 {
 		fmt.Fprintln(os.Stderr, "nsgo-bench: --warmup must be at least 1")
@@ -314,6 +342,10 @@ func main() {
 	}
 	if opts.jsonOut == "" || opts.mdOut == "" {
 		fmt.Fprintln(os.Stderr, "nsgo-bench: --json-out and --md-out are required")
+		os.Exit(2)
+	}
+	if opts.buildMode != "debug" && opts.buildMode != "release" {
+		fmt.Fprintln(os.Stderr, "nsgo-bench: --build-mode must be debug or release (record the profile actually used; no default)")
 		os.Exit(2)
 	}
 	if opts.hostCPU == "" || opts.hostGPU == "" || opts.power == "" {
@@ -330,11 +362,15 @@ func main() {
 		fmt.Fprintf(os.Stderr, "nsgo-bench: read font: %v\n", err)
 		os.Exit(3)
 	}
+	fontSum := sha256.Sum256(fontData)
+	if got := hex.EncodeToString(fontSum[:]); got != pinnedFontSHA {
+		fmt.Fprintf(os.Stderr, "nsgo-bench: font SHA-256 mismatch: got %s want %s (fail closed; refusing to measure with an unpinned font)\n", got, pinnedFontSHA)
+		os.Exit(3)
+	}
 	if err := nsgotest.RegisterFont(fontData); err != nil {
 		fmt.Fprintf(os.Stderr, "nsgo-bench: RegisterFont: %v\n", err)
 		os.Exit(3)
 	}
-	fontSum := sha256.Sum256(fontData)
 	goVersion := opts.goVersion
 	if goVersion == "" {
 		goVersion = runtime.Version()
@@ -375,9 +411,9 @@ func main() {
 		Methodology: methodology{
 			SceneWidth: sceneWidth, SceneHeight: sceneHeight, ScaleFactor: 1,
 			Warmup: opts.warmup, Samples: opts.samples, Iterations: 1,
-			BuildMode: "debug", Clock: "time.Now monotonic (Go time.Since)", Statistic: "median with nearest-rank p95",
+			BuildMode: opts.buildMode, Clock: "time.Now monotonic (Go time.Since)", Statistic: "median with nearest-rank p95",
 			FontPath: opts.font, FontSha256: hex.EncodeToString(fontSum[:]),
-			EntryPoint: "nsgotest.Render -> internal/platform/linux.RenderDrawing (Cairo image surface, Pango text)",
+			EntryPoint: entryPoint(opts.playback),
 		},
 		WorkloadClass: "headless-cairo-drawing",
 		Unsupported: []unsupportedScene{
@@ -388,7 +424,8 @@ func main() {
 		Notes: []string{
 			"Headless Cairo drawing only; not a GTK4/GSK native frame, app, or presentation measurement.",
 			"Do not pool with Sun frame timings; checksums are workload-local and never establish superiority.",
-			"NSGo go.mod floor is " + nsgoGoMod + "; built with " + goVersion + ".",
+			"Playback mode times Render over a prebuilt Drawing only; the default mode also times Drawing construction. Pool only with a Sun measurement whose timed boundary matches this mode.",
+			"NSGo pin " + pinnedTag + " tag object " + pinnedTagObject + " dereferences to " + pinnedCommit + "; NSGo go.mod floor is " + nsgoGoMod + "; built with " + goVersion + " in " + opts.buildMode + " mode.",
 			"Font pinned by SHA-256 in methodology.fontSha256; render fails closed if Pango/Cairo or the font is unavailable.",
 		},
 	}

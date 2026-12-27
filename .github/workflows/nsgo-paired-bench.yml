@@ -1,0 +1,69 @@
+name: NSGo paired bench (manual)
+
+# Dispatch-only: this workflow never runs on pull requests, so it cannot
+# gate or destabilize the six-job PR CI. It rebuilds the NSGo harness in
+# release mode, runs the paired playback protocol once on a GitHub-hosted
+# runner, validates the single-side report, and uploads the artifact.
+# Cross-side gate evaluation stays a local, same-host activity: the
+# checked-in paired-evidence/ rounds were measured on one machine and
+# must not be recombined with runner timings.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  nsgo-paired-playback:
+    name: NSGo paired playback (release)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: benchmarks/competitors/nsgo
+    steps:
+      - name: Checkout MoUI-Sun
+        uses: actions/checkout@v5
+
+      - name: Install runtime libraries and pinned font
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libglib2.0-0 libgobject-2.0-0 libpango-1.0-0 \
+            libpangocairo-1.0-0 libcairo2 fonts-dejavu-core
+
+      - name: Verify pinned font SHA-256
+        run: |
+          sha256sum /usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf
+          test "$(sha256sum /usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf | cut -d' ' -f1)" = \
+            "5c1247acef7f2b8522a31742c76d6adcb5569bacc0be7ceaa4dc39dd252ce895"
+
+      - name: Set up Go 1.27.5
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.27.5"
+          cache: false
+
+      - name: Build harness in release mode
+        run: go build -trimpath -ldflags='-s -w' -o /tmp/nsgo-bench-release ./cmd/nsgo-bench
+
+      - name: Run paired playback protocol
+        run: |
+          /tmp/nsgo-bench-release --playback --build-mode release \
+            --warmup 1 --samples 7 \
+            --host-cpu "$(grep -m1 -i 'Model name' /proc/cpuinfo | cut -d: -f2- | xargs)" \
+            --host-gpu 'none (headless Cairo)' --power-mode 'ac' \
+            --json-out /tmp/nsgo-paired.json --md-out /tmp/nsgo-paired.md
+
+      - name: Validate report and paired validator tests
+        run: |
+          node validate_report.mjs /tmp/nsgo-paired.json /tmp/nsgo-paired.md --expect-all
+          node --test validate_report.test.mjs paired/validate_paired.test.mjs
+
+      - name: Upload paired playback artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: nsgo-paired-playback-report
+          path: |
+            /tmp/nsgo-paired.json
+            /tmp/nsgo-paired.md
