@@ -159,27 +159,31 @@ runtime_log="$out/native-runtime-ios.log"
   echo "Compiling host-native host-engine test and runtime probe"
   # The simulator binaries above are compile/link evidence only; they cannot
   # execute on the macOS build host. The host-native copies below run the
-  # deterministic engine checks and the UIKit class probe on this host.
+  # deterministic engine checks on this host, and run a Foundation-only
+  # class probe that reports the UIKit class as unavailable off iOS.
   host_engine_obj="$out/host-native-accessibility-engine.o"
   host_test_obj="$out/host-native-host-engine-test.o"
   host_test_bin="$out/host-native-host-engine-test"
-  host_probe_obj="$out/host-native-ios-native-probe.o"
   host_probe_bin="$out/host-native-native-probe-ios"
   xcrun clang -std=c11 -O2 -Wall -Wextra -Werror -I"$engine_hdr_dir" \
     -c "$engine_src" -o "$host_engine_obj"
   xcrun clang -std=c11 -O2 -Wall -Wextra -Werror -I"$engine_hdr_dir" \
     -c scripts/accessibility-desktop/host_engine_test.c -o "$host_test_obj"
   xcrun clang -o "$host_test_bin" "$host_engine_obj" "$host_test_obj" -lm
-  xcrun clang++ -x objective-c++ -std=c++17 -O2 -Wall -fobjc-arc \
-    -I"$shim_hdr_dir" -I"$engine_hdr_dir" -c "$shim_src" \
-    -o "$out/host-native-ios-accessibility.o"
-  xcrun clang -std=c11 -O2 -Wall -Wextra -Werror \
+  xcrun clang -std=gnu11 -O2 -Wall -Wextra -Werror \
     -DMOUI_NATIVE_PROBE_PLATFORM='"ios"' \
     -DMOUI_NATIVE_PROBE_SYMBOL=moui_ios_a11y_native_probe \
-    -c scripts/accessibility-desktop/native_probe.c -o "$host_probe_obj"
-  xcrun clang++ -o "$host_probe_bin" "$host_engine_obj" \
-    "$out/host-native-ios-accessibility.o" "$host_probe_obj" \
-    -framework UIKit -framework Foundation -lobjc -lc++ -lc++abi
+    -c scripts/accessibility-desktop/native_probe.c \
+    -o "$out/host-native-ios-native-probe.o"
+  xcrun clang -x objective-c -std=gnu11 -O2 -Wall -Wextra -Werror \
+    -DMOUI_NATIVE_PROBE_PLATFORM='"ios"' \
+    -DMOUI_NATIVE_PROBE_SYMBOL=moui_ios_a11y_native_probe \
+    -c scripts/accessibility-ios/host_native_probe.m \
+    -o "$out/host-native-ios-probe-stub.o"
+  xcrun clang++ -o "$host_probe_bin" \
+    "$out/host-native-ios-native-probe.o" \
+    "$out/host-native-ios-probe-stub.o" \
+    -framework Foundation -lobjc
 } >"$build_log" 2>&1 || write_failed "iOS UIKit accessibility shim compile/link failed; see artifacts/accessibility-ios/ios-build.log"
 
 "$host_test_bin" ios "$engine_report" >"$engine_log" 2>&1 \
