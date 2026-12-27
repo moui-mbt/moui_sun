@@ -1,6 +1,7 @@
 # Sun Competitive Evidence Matrix
 
-Observed **2026-12-22** in Asia/Shanghai. This document records what can be
+Observed **2026-12-22** in Asia/Shanghai (paired Sun/Skia update 2026-12-27).
+This document records what can be
 proved from official repositories, pinned documentation, release metadata, and
 checked-in local commands. It is not a leaderboard, and a matrix cell is not a
 claim that one framework is better than another. It separates source-pinned
@@ -31,7 +32,14 @@ No performance number appears in the capability cells. Competitor performance
 remains `unknown` unless the same fixed scene is run locally on comparable
 hardware with the protocol in
 [Paired Comparison Protocol](#paired-comparison-protocol). Source facts are
-`not-comparable` to runtime measurements without that paired evidence.
+`not-comparable` to runtime measurements without that paired evidence. The
+2026-12-27 paired Sun/Skia run in
+[`benchmarks/paired/evidence/2026-12-27-paired.json`](../benchmarks/paired/evidence/2026-12-27-paired.json)
+is the first paired frameMs evidence in this repository: it **fails** the
+ADR 0084 gate (Sun p95 <= 1.1x Skia p95) on 7 of 9 scenes on a Linux
+Xeon Gold 5218 host, and `presentMs` was unmeasured on both sides. No
+superiority claim follows from it in either direction, and MyGo, NSGo,
+GPUI, CPUI, and Rune remain `unknown`.
 
 ## Exact Identities
 
@@ -512,6 +520,27 @@ A paired runtime comparison is invalid unless both sides pass these gates:
 - Treat startup, steady-state frame time, text shaping, image decode,
   compositing, memory, and input latency as separate scenarios. A measured
   result in one scenario does not generalize to another.
+
+### Paired Sun vs Skia implementation (2026-12-27)
+
+The CPU-raster scenario above is implemented lab-only in
+[`benchmarks/paired/`](../benchmarks/paired/README.md):
+`lab/run-paired.mjs` runs interleaved Sun (`tests/cpu_bench`) and Skia
+(C++ raster adapter against a local `wzzc-dev/skia` prebuilt, never
+downloaded) rounds, pools raw `frameMs` samples, recomputes median/p95
+nearest-rank, and evaluates the ADR 0084 gate per scene. `lab/validate-paired.mjs`
+is fail-closed: a missing Skia side yields `status: "skip"` with stage
+diagnostics and `gate.status: "unmeasured"`, never a pass.
+Observed on 2026-12-27 (Linux x86_64, Intel Xeon Gold 5218 @ 2.30 GHz,
+power mode `balanced`, Sun `239973f`, Skia `dev-6d73578a36`, 1 round,
+7 samples): gate **fail** — `rect` 2.17x, `rounded` 3.35x, `gradient`
+1.56x, `text` 3.47x, `clip` 4.76x, `transform` 7.51x, `layer` 7.89x;
+`shadow` 0.73x and `image` 1.08x pass. `presentMs` is null on both
+sides (no window/swapchain in this CPU lab) and is reported separately.
+Competitor adapters for Rune, MyGo, GPUI, and NSGo are recorded as
+`unknown` with exact identities, blockers, and workload mappings in
+[`benchmarks/paired/lab/competitors/competitor-adapters.json`](../benchmarks/paired/lab/competitors/competitor-adapters.json);
+no Go/Rust toolchain was present on the observation host.
 
 ## Evidence Key
 
