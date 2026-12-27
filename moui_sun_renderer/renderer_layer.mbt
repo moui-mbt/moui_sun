@@ -67,6 +67,25 @@ fn sun_ceil_to_int(value : Double) -> Int32 {
 }
 
 ///|
+
+///|
+fn SunRasterRenderer::composite_path_clip(
+  self : SunRasterRenderer,
+  layer_pixmap : @sun_graphics.Pixmap,
+  path : @sun_graphics.Path,
+  transform : @sun_graphics.Transform,
+  opacity : Double,
+) -> Unit {
+  let masked = sun_path_masked_pixmap(layer_pixmap, path, transform)
+  self.canvas.draw_pixmap(
+    masked,
+    0,
+    0,
+    @sun_graphics.Paint::new().set_opacity(opacity),
+  )
+}
+
+///|
 fn SunRasterRenderer::composite_rounded_clip(
   self : SunRasterRenderer,
   layer_pixmap : @sun_graphics.Pixmap,
@@ -133,6 +152,21 @@ fn sun_rect_masked_pixmap(
 ) -> @sun_graphics.Pixmap {
   sun_masked_pixmap(layer_pixmap, transform, (x, y) => {
     if sun_rect_contains(rect, x, y) {
+      1.0
+    } else {
+      0.0
+    }
+  })
+}
+
+///|
+fn sun_path_masked_pixmap(
+  layer_pixmap : @sun_graphics.Pixmap,
+  path : @sun_graphics.Path,
+  transform : @sun_graphics.Transform,
+) -> @sun_graphics.Pixmap {
+  sun_masked_pixmap(layer_pixmap, transform, (x, y) => {
+    if path.contains_point(x, y, @sun_graphics.NonZero) {
       1.0
     } else {
       0.0

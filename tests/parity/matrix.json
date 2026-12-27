@@ -556,9 +556,9 @@
     "ios-clip-proof": {
       "kind": "artifact",
       "ref": "artifacts/ios/capabilities.json",
-      "name": "iOS simulator partial Clip capability scene (rect, rounded, path shape bounds)",
+      "name": "iOS simulator partial Clip capability scene (rect, rounded, NonZero path mask)",
       "capability": "Clip",
-      "checksum": "33442458261019285",
+      "checksum": "6384361671578722701",
       "boundary": "ios-simulator-cpu-coretext-not-physical-device-L3",
       "ciRun": "50600083489",
       "ciJob": "156132794316",
@@ -566,7 +566,7 @@
       "pullRequest": "https://github.com/moui-mbt/moui_sun/pull/34",
       "headSha": "04670be17987e01455f2096e612402967f05bcf1",
       "observedAt": "2026-12-20",
-      "note": "Partial: rect and rounded CPU masks observed, but PushPathClip/PopPathClip degrades to path shape bounds on the Sun CPU canvas; arbitrary path-mask clipping is not observed."
+      "note": "Partial: rect, rounded, and NonZero path clips render through CPU masks in the Sun CPU renderer; the proof observes a path clip masking child drawing inside the curve and excluding a bounds-only pixel, but nested path clips, transformed path clips, and EvenOdd fill-rule path clips remain unobserved on iOS. Historical pre-change proof: PR #34 CI run 50600083489 iOS job 156132794316, head 04670be17987e01455f2096e612402967f05bcf1, checksum 33442458261019285 (path shape bounds)."
     },
     "ios-transform-proof": {
       "kind": "artifact",

@@ -208,6 +208,7 @@ fn SunRasterRenderer::render_frame_command_stream(
     self.filter_stack.clear()
     self.blur_radius_stack.clear()
     self.rounded_clip_stack.clear()
+    self.path_clip_stack.clear()
     rounded_clip_transform_stack.clear()
     while !blend_mode_stack.is_empty() {
       ignore(blend_mode_stack.pop())

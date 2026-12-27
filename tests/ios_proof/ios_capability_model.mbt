@@ -107,7 +107,7 @@ priv struct IosCapabilitySpec {
 }
 
 ///|
-let ios_capability_partial_clip_reason : String = "PARTIAL: rect and rounded clips render through CPU masks; PushPathClip/PopPathClip degrades to the path shape bounds on the Sun CPU canvas, so arbitrary path-mask clipping is not observed."
+let ios_capability_partial_clip_reason : String = "PARTIAL: rect, rounded, and NonZero path clips render through CPU masks in the Sun CPU renderer; the iOS simulator proof now observes a path clip masking child drawing inside the curve and excluding a bounds-only pixel, but nested path clips, transformed path clips, and EvenOdd fill-rule path clips remain unobserved on iOS."
 
 ///|
 let ios_capability_partial_shaping_reason : String = "PARTIAL: bounded Latin CoreText measurement and CPU paragraph/caret layout are observed; complex-script shaping, glyph-ink verification, and emoji shaping remain unobserved."
@@ -178,7 +178,7 @@ fn ios_capability_specs() -> Array[IosCapabilitySpec] {
         "Clear", "PushClip", "FillRect", "PopClip", "PushRoundedClip", "FillRect",
         "PopRoundedClip", "PushPathClip", "FillRect", "PopPathClip",
       ],
-      features: ["clip-rect", "clip-rounded", "clip-path-shape-bounds"],
+      features: ["clip-rect", "clip-rounded", "clip-path-nonzero-mask"],
       expected_status: Partial,
       partial_reason: ios_capability_partial_clip_reason,
     },

@@ -236,7 +236,7 @@ use the exact `PARTIAL:` reasons in the next section.
 | Shadow | observed | `13004414851892271447` | 3770 | `(4,4)=[255,255,255,255]`; `(46,26)=[38,115,230,255]`; `(46,48)=[175,175,175,255]` | `Clear, DrawShadow, FillRoundedRect` | `shadow-offset, shadow-blur-radius, shadow-alpha, shadow-behind-shape` |
 | Text | observed | `1774915586850465957` | 800 | `(12,24)=[0,0,0,255]`; `(30,24)=[0,0,0,255]`; `(80,10)=[255,255,255,255]` | `Clear, DrawText` | `latin-ab-fixture-render, fixture-font-registration, coretext-measure-ab, coretext-caret-boundaries` |
 | Image | observed | `3638273489132959429` | 400 | `(4,4)=[255,255,255,255]`; `(14,14)=[255,0,0,255]`; `(20,14)=[102,0,153,255]`; `(24,14)=[0,0,255,255]` | `Clear, DrawImage` | `rgba-png-data-uri-decode, image-bilinear-balanced-sampling, image-fit-contain` |
-| Clip | partial | `33442458261019285` | 2072 | `(0,0)=[255,255,255,255]`; `(18,16)=[26,89,242,255]`; `(54,18)=[38,191,77,255]`; `(40,6)=[255,255,255,255]`; `(82,32)=[242,51,38,255]`; `(70,32)=[255,255,255,255]` | `Clear, PushClip, FillRect, PopClip, PushRoundedClip, FillRect, PopRoundedClip, PushPathClip, FillRect, PopPathClip` | `clip-rect, clip-rounded, clip-path-shape-bounds` |
+| Clip | partial | `6384361671578722701` | 1953 | `(0,0)=[255,255,255,255]`; `(18,16)=[26,89,242,255]`; `(54,18)=[38,191,77,255]`; `(80,8)=[255,255,255,255]`; `(78,30)=[242,51,38,255]`; `(80,14)=[242,51,38,255]` | `Clear, PushClip, FillRect, PopClip, PushRoundedClip, FillRect, PopRoundedClip, PushPathClip, FillRect, PopPathClip` | `clip-rect, clip-rounded, clip-path-nonzero-mask` |
 | Transform | observed | `562367864633347541` | 1123 | `(2,2)=[255,255,255,255]`; `(32,16)=[26,115,242,255]`; `(52,12)=[26,115,242,255]`; `(64,24)=[255,255,255,255]` | `Clear, PushTransform, FillRect, PopTransform` | `transform-rotate, transform-scale, transform-translate` |
 | Opacity | observed | `2768446541682275237` | 2880 | `(2,2)=[255,255,255,255]`; `(20,28)=[255,127,127,255]`; `(72,28)=[127,153,255,255]` | `Clear, PushOpacity, FillRect, PopOpacity, PushLayer, FillRect, PopLayer` | `opacity-scope-half, layer-opacity-half` |
 | LayerCompositing | observed | `1797989322046442085` | 6144 | `(14,18)=[100,100,100,255]`; `(38,18)=[228,228,228,255]`; `(62,18)=[38,191,89,255]`; `(84,18)=[242,51,38,255]`; `(76,8)=[200,200,200,255]` | `Clear, FillRect, PushLayer, FillRect, PopLayer, PushLayer, FillRect, PopLayer, BeginRetainedLayer, FillRect, EndRetainedLayer, PushLayer, FillRect, PopLayer` | `layer-multiply, layer-screen, layer-retained-cache, layer-rounded-mask` |
@@ -258,7 +258,7 @@ observed.
 
 ## Partial capability reasons
 
-- `Clip`: `PARTIAL: rect and rounded clips render through CPU masks; PushPathClip/PopPathClip degrades to the path shape bounds on the Sun CPU canvas, so arbitrary path-mask clipping is not observed.`
+- `Clip`: `PARTIAL: rect, rounded, and NonZero path clips render through CPU masks in the Sun CPU renderer; the iOS simulator proof now observes a path clip masking child drawing inside the curve and excluding a bounds-only pixel, but nested path clips, transformed path clips, and EvenOdd fill-rule path clips remain unobserved on iOS.`
 - `TextShaping`: `PARTIAL: bounded Latin CoreText measurement and CPU paragraph/caret layout are observed; complex-script shaping, glyph-ink verification, and emoji shaping remain unobserved.`
 - `EmojiText`: `PARTIAL: bounded COLR v0/CPAL two-layer color-glyph pixels are observed; full color-emoji clusters, COLR v1 paints, and glyph-ink coverage remain unobserved.`
 - `AsyncImage`: `PARTIAL: in-memory async image Loading/Ready state transitions and completion through background_io=true are observed without network; real host async I/O scheduling, retry/cancellation, and threaded delivery remain unobserved.`
@@ -311,7 +311,7 @@ on an iOS simulator, and it does not prove:
   (`TextShaping` remains partial);
 - full color-emoji clusters, COLR v1 paints, or glyph-ink coverage
   (`EmojiText` remains partial);
-- arbitrary path-mask clipping beyond path-shape bounds (`Clip` remains
+- nested, transformed, or EvenOdd fill-rule path-mask clipping (`Clip` remains
   partial);
 - real host async I/O scheduling, retry/cancellation, or threaded delivery
   (`AsyncImage` remains partial);

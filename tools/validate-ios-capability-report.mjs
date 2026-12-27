@@ -22,7 +22,7 @@ export const IOS_CAPABILITY_FRAME_HEIGHT = 64;
 export const IOS_CAPABILITY_ARTIFACT = "moui-sun-ios-proof";
 
 const PARTIAL_CLIP_REASON =
-  "PARTIAL: rect and rounded clips render through CPU masks; PushPathClip/PopPathClip degrades to the path shape bounds on the Sun CPU canvas, so arbitrary path-mask clipping is not observed.";
+  "PARTIAL: rect, rounded, and NonZero path clips render through CPU masks in the Sun CPU renderer; the iOS simulator proof now observes a path clip masking child drawing inside the curve and excluding a bounds-only pixel, but nested path clips, transformed path clips, and EvenOdd fill-rule path clips remain unobserved on iOS.";
 const PARTIAL_SHAPING_REASON =
   "PARTIAL: bounded Latin CoreText measurement and CPU paragraph/caret layout are observed; complex-script shaping, glyph-ink verification, and emoji shaping remain unobserved.";
 const PARTIAL_EMOJI_REASON =
@@ -105,7 +105,7 @@ export const IOS_CAPABILITY_CATALOG = [
       "FillRect",
       "PopPathClip",
     ],
-    features: ["clip-rect", "clip-rounded", "clip-path-shape-bounds"],
+    features: ["clip-rect", "clip-rounded", "clip-path-nonzero-mask"],
     expectedStatus: "partial",
     partialReason: PARTIAL_CLIP_REASON,
   },
