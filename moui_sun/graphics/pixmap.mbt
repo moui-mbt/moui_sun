@@ -456,6 +456,33 @@ fn Pixmap::blend_pixmap_source_over(
           pixels[idx + 1] = src_pixels[s + 1]
           pixels[idx + 2] = src_pixels[s + 2]
           pixels[idx + 3] = 255
+        } else if da == 255 {
+          // Opaque destination: the general formula reduces to a
+          // single-rounding lerp (out_a == 255, and the destination term
+          // loses its da factor). The layer benchmark composites onto the
+          // opaque clear colour, so this is the common case.
+          let inv_sa = 255 - sa
+          pixels[idx] = clamp_byte(
+            (src_pixels[s].to_int() * sa + pixels[idx].to_int() * inv_sa + 127) /
+            255,
+          )
+          pixels[idx + 1] = clamp_byte(
+            (
+              src_pixels[s + 1].to_int() * sa +
+              pixels[idx + 1].to_int() * inv_sa +
+              127
+            ) /
+            255,
+          )
+          pixels[idx + 2] = clamp_byte(
+            (
+              src_pixels[s + 2].to_int() * sa +
+              pixels[idx + 2].to_int() * inv_sa +
+              127
+            ) /
+            255,
+          )
+          pixels[idx + 3] = 255
         } else {
           let inv_sa = 255 - sa
           let out_a = sa + (da * inv_sa + 127) / 255
@@ -511,14 +538,24 @@ fn Pixmap::blend_pixmap_source_over(
 /// Multiply and Screen each need one rounded byte product per channel. The
 /// table replaces three integer divisions per channel with one byte load for
 /// layer composites, and Screen reuses the same product on complemented
-/// channels (`255 - div_round((255-a)(255-b), 255)`).
+/// channels (`255 - div_round((255-a)(255-b), 255)`). The table is
+/// content-independent, so it is built once and reused for every composite
+/// instead of paying 65,536 divisions per call.
+let blend_byte_product_table_cache : Ref[FixedArray[Byte]?] = Ref(None)
+
+///|
 fn blend_byte_product_table() -> FixedArray[Byte] {
+  match blend_byte_product_table_cache.val {
+    Some(cached) => return cached
+    None => ()
+  }
   let table : FixedArray[Byte] = FixedArray::make(256 * 256, 0)
   for a in 0..<256 {
     for b in 0..<256 {
       table[a * 256 + b] = ((a * b + 127) / 255).to_byte()
     }
   }
+  blend_byte_product_table_cache.val = Some(table)
   table
 }
 
@@ -571,6 +608,44 @@ fn Pixmap::blend_pixmap_multiply_screen(
         let dr = pixels[idx].to_int()
         let dg = pixels[idx + 1].to_int()
         let db = pixels[idx + 2].to_int()
+        if da == 255 {
+          // Opaque destination: inv_da == 0, out_a == 255, and the general
+          // formula reduces to a single-rounding lerp between the blended
+          // channel and the destination channel. The layer benchmark
+          // composites onto the opaque clear colour, so this is the common
+          // case.
+          let inv_sa = 255 - sa
+          let blended_r = if is_multiply {
+            product_lut[sr * 256 + dr].to_int()
+          } else {
+            255 - product_lut[(255 - sr) * 256 + (255 - dr)].to_int()
+          }
+          let blended_g = if is_multiply {
+            product_lut[sg * 256 + dg].to_int()
+          } else {
+            255 - product_lut[(255 - sg) * 256 + (255 - dg)].to_int()
+          }
+          let blended_b = if is_multiply {
+            product_lut[sb * 256 + db].to_int()
+          } else {
+            255 - product_lut[(255 - sb) * 256 + (255 - db)].to_int()
+          }
+          pixels[idx] = clamp_byte((blended_r * sa + dr * inv_sa + 127) / 255)
+          pixels[idx + 1] = clamp_byte(
+            (blended_g * sa + dg * inv_sa + 127) / 255,
+          )
+          pixels[idx + 2] = clamp_byte(
+            (blended_b * sa + db * inv_sa + 127) / 255,
+          )
+          pixels[idx + 3] = 255
+          if px < row_left {
+            row_left = px
+          }
+          if px + 1 > row_right {
+            row_right = px + 1
+          }
+          continue
+        }
         let inv_sa = 255 - sa
         let inv_da = 255 - da
         let out_a = sa + (da * inv_sa + 127) / 255

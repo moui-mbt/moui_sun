@@ -13,7 +13,6 @@ fn SunRasterRenderer::push_transparent_offscreen_canvas(
   let w = parent_canvas.get_pixmap().get_width()
   let h = parent_canvas.get_pixmap().get_height()
   let layer_canvas = @sun_graphics.Canvas::new(w, h)
-  layer_canvas.clear(@sun_graphics.Color::new(r=0, g=0, b=0, a=0))
   layer_canvas.set_transform(parent_canvas.get_transform())
   match parent_canvas.get_clip_rect() {
     Some(rect) => layer_canvas.set_clip_rect(rect)
@@ -90,13 +89,31 @@ fn SunRasterRenderer::composite_layer_pixmap(
   scope : SunLayerScope,
   opacity : Double,
   blend_mode : @sun_graphics.BlendMode,
+  dirty_bounds : @sun_graphics.PixelRect?,
 ) -> Unit {
   let spec = scope.spec
   let paint = @sun_graphics.Paint::new()
     .set_opacity(sun_clamp_unit(opacity * spec.opacity))
     .set_blend_mode(blend_mode)
   match spec.mask {
-    NoMask => self.canvas.draw_pixmap(layer_pixmap, 0, 0, paint)
+    NoMask =>
+      if blend_mode is @sun_graphics.SourceOver ||
+        blend_mode is @sun_graphics.Multiply ||
+        blend_mode is @sun_graphics.Screen {
+        match dirty_bounds {
+          Some(rect) =>
+            self.canvas.draw_pixmap_rect(
+              layer_pixmap,
+              rect,
+              rect.x,
+              rect.y,
+              paint,
+            )
+          None => ()
+        }
+      } else {
+        self.canvas.draw_pixmap(layer_pixmap, 0, 0, paint)
+      }
     RectMask(rect) =>
       self.canvas.draw_pixmap(
         sun_rect_masked_pixmap(layer_pixmap, rect, scope.transform),

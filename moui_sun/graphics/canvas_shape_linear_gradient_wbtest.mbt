@@ -390,3 +390,159 @@ test "linear-gradient fallback paths stay bit-exact" {
     )
   }
 }
+
+///|
+/// The analytic straight-span row must produce byte-identical pixels and the
+/// same dirty bounds as zeroing the cover row, accumulating the span at
+/// weight 1.0, and blending the coverage row — for opaque, mixed-alpha, and
+/// fully transparent destinations, integer and fractional span edges, and
+/// spans narrower than one pixel.
+fn assert_gradient_span_row_matches_coverage_row(
+  paint : Paint,
+  destination : Pixmap,
+  y : Int32,
+  left : Int32,
+  right : Int32,
+  span : (Double, Double),
+  paint_index : Int32,
+  destination_index : Int32,
+) -> Unit raise {
+  let first_px = left.max(span.0.floor().to_int())
+  let end_px = right.min(span.1.floor().to_int() + 1)
+  let fast = canvas_with_gradient_destination(destination)
+  fast.set_transform(Transform::identity())
+  fast.clear_dirty_region()
+  let sampler = fast.paint_sampler(paint)
+  match sampler.linear {
+    Some(linear) =>
+      fast.blend_linear_gradient_span_row(
+        linear, y, left, right, span, first_px, end_px,
+      )
+    None => fail("expected a plain linear gradient sampler")
+  }
+  let reference = canvas_with_gradient_destination(destination)
+  reference.set_transform(Transform::identity())
+  reference.clear_dirty_region()
+  let cover : Array[Double] = Array::make(right - left, 0.0)
+  sun_zero_cover_range(cover, left, first_px, end_px)
+  sun_accumulate_span_coverage(cover, left, span, 1.0)
+  reference.blend_coverage_row(paint, sampler, y, left, cover, first_px, end_px)
+  let actual_pixmap = fast.get_pixmap()
+  let expected_pixmap = reference.get_pixmap()
+  for py in 0..<actual_pixmap.get_height() {
+    for px in 0..<actual_pixmap.get_width() {
+      let actual = actual_pixmap.get_pixel(px, py)
+      let expected = expected_pixmap.get_pixel(px, py)
+      if actual != expected {
+        fail(
+          "pixel (\{px}, \{py}) differs: \{actual.to_repr()} != \{expected.to_repr()} (y=\{y}, left=\{left}, right=\{right}, span=(\{span.0}, \{span.1}), first_px=\{first_px}, end_px=\{end_px})",
+        )
+      }
+    }
+  }
+  let fast_bounds = fast.get_dirty_region().bounds()
+  let reference_bounds = reference.get_dirty_region().bounds()
+  if first_px >= end_px {
+    // The span falls entirely outside the row window: neither path writes a
+    // pixel. The coverage row's dirty bookkeeping would still spuriously
+    // mark (end_px, y, first_px, y + 1) from its first/end initialisation,
+    // so only require the analytic row to stay clean here.
+    if fast_bounds != None {
+      fail(
+        "empty span window marked dirty (paint=\{paint_index}, dest=\{destination_index}, y=\{y}, left=\{left}, right=\{right}, span=(\{span.0}, \{span.1}), first_px=\{first_px}, end_px=\{end_px}): \{describe_bounds(fast_bounds)}",
+      )
+    }
+  } else if fast_bounds != reference_bounds {
+    fail(
+      "dirty bounds differ (paint=\{paint_index}, dest=\{destination_index}, y=\{y}, left=\{left}, right=\{right}, span=(\{span.0}, \{span.1}), first_px=\{first_px}, end_px=\{end_px}): fast=\{describe_bounds(fast_bounds)} ref=\{describe_bounds(reference_bounds)}",
+    )
+  }
+}
+
+///|
+fn describe_bounds(bounds : PixelRect?) -> String {
+  match bounds {
+    Some(rect) =>
+      "Some(x=\{rect.x}, y=\{rect.y}, width=\{rect.width}, height=\{rect.height})"
+    None => "None"
+  }
+}
+
+///|
+test "linear-gradient straight span row matches coverage row" {
+  let spans : Array[(Double, Double)] = [
+    (0.0, 16.0),
+    (1.25, 14.75),
+    (0.5, 6.5),
+    (2.0, 2.9),
+    (3.0, 3.0 + 0.25),
+    (0.2, 15.8),
+    (4.0, 8.0),
+    (15.5, 16.0),
+    (0.0, 0.4),
+  ]
+  let paints : Array[Paint] = [
+    Paint::new().set_shader(
+      PaintShader::linear_gradient(
+        x0=0.0,
+        y0=0.0,
+        x1=16.0,
+        y1=8.0,
+        start_color=Color::new(r=248, g=64, b=17, a=255),
+        end_color=Color::new(r=17, g=203, b=129, a=255),
+      ),
+    ),
+    Paint::new().set_shader(
+      PaintShader::linear_gradient(
+        x0=2.0,
+        y0=1.0,
+        x1=14.0,
+        y1=7.0,
+        start_color=Color::new(r=240, g=11, b=77, a=37),
+        end_color=Color::new(r=18, g=205, b=129, a=173),
+      ),
+    ),
+    Paint::new().set_shader(
+      PaintShader::linear_gradient(
+        x0=14.0,
+        y0=7.0,
+        x1=2.0,
+        y1=1.0,
+        start_color=Color::new(r=200, g=30, b=40, a=255),
+        end_color=Color::new(r=10, g=220, b=250, a=0),
+      ),
+    ),
+    Paint::new().set_shader(
+      PaintShader::linear_gradient(
+        x0=0.0,
+        y0=0.0,
+        x1=16.0,
+        y1=0.0,
+        start_color=Color::new(r=255, g=0, b=0, a=255),
+        end_color=Color::new(r=0, g=255, b=0, a=255),
+        spread=Repeat,
+      ),
+    ),
+  ]
+  let destinations : Array[Pixmap] = [
+    gradient_destination_fixture(16, 8, 41, true),
+    gradient_destination_fixture(16, 8, 29, false),
+    gradient_transparent_destination_fixture(16, 8, 67),
+  ]
+  let mut paint_index = 0
+  for paint in paints {
+    let mut destination_index = 0
+    for destination in destinations {
+      for span in spans {
+        assert_gradient_span_row_matches_coverage_row(
+          paint, destination, 3, 0, 16, span, paint_index, destination_index,
+        )
+        assert_gradient_span_row_matches_coverage_row(
+          paint, destination, 0, 2, 14, span, paint_index, destination_index,
+        )
+      }
+      destination_index = destination_index + 1
+    }
+    paint_index = paint_index + 1
+  }
+}
