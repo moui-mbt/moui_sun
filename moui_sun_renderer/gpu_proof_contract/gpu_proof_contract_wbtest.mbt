@@ -92,3 +92,52 @@ test "shared non-clear counter matches the clear color exactly" {
   let mixed = Bytes::from_array([255, 255, 255, 255, 255, 0, 0, 255])
   assert_eq(sun_gpu_proof_non_clear_pixel_count(mixed, white), 1)
 }
+
+///|
+test "the DrawImage proof PNG decodes to the shared texture pattern" {
+  let data = @base64.decode(
+    sun_gpu_proof_texture_png_base64(),
+    ignore_whitespace=true,
+  ) catch {
+    _ => fail("DrawImage proof PNG base64 must decode")
+  }
+  match sun_gpu_decode_image_bytes(data) {
+    Some(decoded) => {
+      assert_eq(decoded.width, 4)
+      assert_eq(decoded.height, 4)
+      assert_eq(decoded.pixels, sun_gpu_proof_texture_pattern())
+    }
+    None => fail("DrawImage proof PNG must decode to RGBA8")
+  }
+}
+
+///|
+test "single-image detection requires exactly one DrawImage run" {
+  let feature = sun_gpu_image_proof_fixture()
+  match sun_gpu_single_image_frame(feature.commands) {
+    Some(run) => assert_eq(run.source, "texture.png")
+    None => fail("the DrawImage fixture must yield exactly one run")
+  }
+  let two = [
+    @core.DrawImage(
+      @core.ImageRun::new(
+        "a.png",
+        @core.Rect::new(x=0.0, y=0.0, width=4.0, height=4.0),
+      ),
+    ),
+    @core.DrawImage(
+      @core.ImageRun::new(
+        "b.png",
+        @core.Rect::new(x=0.0, y=0.0, width=4.0, height=4.0),
+      ),
+    ),
+  ]
+  assert_eq(sun_gpu_single_image_frame(two), None)
+  assert_eq(sun_gpu_single_image_frame([Clear(@core.Color::white())]), None)
+}
+
+///|
+test "undecodable image bytes stay off the GPU path" {
+  assert_eq(sun_gpu_decode_image_bytes(Bytes::from_array([1, 2, 3, 4])), None)
+  assert_eq(sun_gpu_decode_image_bytes(Bytes::make(0, 0)), None)
+}

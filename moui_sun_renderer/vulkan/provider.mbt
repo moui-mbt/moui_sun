@@ -7,6 +7,7 @@ pub struct SunVulkanBackend {
   priv mut context : UInt64
   priv target : @render.PresentTarget
   priv cache : @native_text.NativeTextCache
+  priv image_source : @render.HostImageSource
   priv mut present_count : Int32
   priv mut failed : Bool
 }
@@ -22,6 +23,7 @@ pub fn SunVulkanBackend::bind(
 pub fn SunVulkanBackend::bind_with_probe(
   surface : @render.HostSurface,
   probe~ : SunVulkanProbe,
+  image_source~ : @render.HostImageSource = @render.HostImageSource::unavailable(),
 ) -> Result[SunVulkanBackend, String] {
   match @render_common.host_surface_metrics_error(surface) {
     Some(message) => return Err(message)
@@ -42,6 +44,7 @@ pub fn SunVulkanBackend::bind_with_probe(
     cache: @native_text.NativeTextCache::new_with_engine(
       @native_text.native_noop_text_engine(),
     ),
+    image_source,
     present_count: 0,
     failed: false,
   })
@@ -79,14 +82,26 @@ pub impl @backend.SunBackend for SunVulkanBackend with fn sun_backend_submit(
   }
   let logical_width = self.metrics.logical_size.width.to_int()
   let logical_height = self.metrics.logical_size.height.to_int()
-  let pixels = vulkan_draw_with_context(
-    self.context,
-    logical_width,
-    logical_height,
-    frame.commands,
-    frame.clear_color,
-    self.metrics.scale_factor,
-  )
+  let pixels = if vulkan_image_frame_supported(frame) {
+    vulkan_draw_image_with_context(
+      self.context,
+      logical_width,
+      logical_height,
+      frame.commands,
+      frame.clear_color,
+      self.metrics.scale_factor,
+      self.image_source,
+    )
+  } else {
+    vulkan_draw_with_context(
+      self.context,
+      logical_width,
+      logical_height,
+      frame.commands,
+      frame.clear_color,
+      self.metrics.scale_factor,
+    )
+  }
   match pixels {
     Ok(pixels) => {
       let device_width = (logical_width.to_double() * self.metrics.scale_factor).to_int()

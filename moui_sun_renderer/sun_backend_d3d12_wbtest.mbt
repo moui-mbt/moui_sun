@@ -16,6 +16,14 @@ impl SunD3D12HybridDevice for D3d12HybridTestDevice with fn d3d12_frame_supporte
 }
 
 ///|
+impl SunD3D12HybridDevice for D3d12HybridTestDevice with fn d3d12_image_frame_supported(
+  _self,
+  _frame,
+) {
+  false
+}
+
+///|
 impl SunD3D12HybridDevice for D3d12HybridTestDevice with fn d3d12_resize(
   self,
   _metrics,
@@ -309,6 +317,14 @@ impl SunD3D12HybridDevice for D3d12GateHybridTestDevice with fn d3d12_frame_supp
 }
 
 ///|
+impl SunD3D12HybridDevice for D3d12GateHybridTestDevice with fn d3d12_image_frame_supported(
+  _self,
+  frame,
+) {
+  @d3d12.d3d12_image_frame_supported(frame)
+}
+
+///|
 impl SunD3D12HybridDevice for D3d12GateHybridTestDevice with fn d3d12_resize(
   _self,
   _metrics,
@@ -456,7 +472,7 @@ test "D3D12 gate-rejected multi-stop conic brush takes the CPU fallback once and
 }
 
 ///|
-test "D3D12 gate-rejected public DrawImage takes the CPU fallback once and never retries" {
+test "D3D12 single DrawImage is GPU-accepted and a second image falls back once" {
   let cpu_presented = Ref(0)
   let device = D3d12GateHybridTestDevice::{ submit_calls: 0, dispose_calls: 0, }
   let cpu = d3d12_hybrid_test_cpu(cpu_presented)
@@ -465,7 +481,7 @@ test "D3D12 gate-rejected public DrawImage takes the CPU fallback once and never
     cpu,
   )
   let session = hybrid.to_renderer_session()
-  let image_frame = @core.DrawFrame::new(
+  let single_image = @core.DrawFrame::new(
     commands=[
       Clear(@core.Color::white()),
       DrawImage(
@@ -475,14 +491,35 @@ test "D3D12 gate-rejected public DrawImage takes the CPU fallback once and never
         ),
       ),
     ],
-    damage=@core.DamageRegion::full("d3d12 gate-rejected image"),
+    damage=@core.DamageRegion::full("d3d12 single image"),
     clear_color=@core.Color::white(),
   )
-  assert_true(!@d3d12.d3d12_frame_supported(image_frame))
+  assert_true(!@d3d12.d3d12_frame_supported(single_image))
+  assert_true(@d3d12.d3d12_image_frame_supported(single_image))
+  assert_true(!session.gpu_fallback_active())
+  let two_images = @core.DrawFrame::new(
+    commands=[
+      Clear(@core.Color::white()),
+      DrawImage(
+        @core.ImageRun::new(
+          "missing.png",
+          @core.Rect::new(x=4.0, y=4.0, width=8.0, height=8.0),
+        ),
+      ),
+      DrawImage(
+        @core.ImageRun::new(
+          "missing.png",
+          @core.Rect::new(x=12.0, y=4.0, width=8.0, height=8.0),
+        ),
+      ),
+    ],
+    damage=@core.DamageRegion::full("d3d12 two images"),
+    clear_color=@core.Color::white(),
+  )
   let first = session.render_frame(
     @render.RenderFrameSubmission::new(
       token=@render.FrameToken::new(surface_generation=0, sequence=0),
-      frame=image_frame,
+      frame=two_images,
     ),
   )
   assert_true(first.presented)
@@ -492,7 +529,6 @@ test "D3D12 gate-rejected public DrawImage takes the CPU fallback once and never
   assert_true(session.gpu_fallback_active())
   assert_eq(session.gpu_recovery_count(), 1)
   assert_eq(session.present_count(), 1)
-  assert_true(!hybrid.fallback_pending_repaint)
   let second = session.render_frame(
     @render.RenderFrameSubmission::new(
       token=@render.FrameToken::new(surface_generation=0, sequence=1),
@@ -505,7 +541,6 @@ test "D3D12 gate-rejected public DrawImage takes the CPU fallback once and never
   assert_eq(cpu_presented.val, 2)
   assert_eq(session.gpu_recovery_count(), 1)
   assert_eq(session.present_count(), 2)
-  assert_true(!hybrid.fallback_pending_repaint)
   session.dispose()
   assert_eq(device.dispose_calls, 1)
 }

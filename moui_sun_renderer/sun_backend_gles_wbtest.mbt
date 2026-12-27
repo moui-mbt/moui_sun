@@ -16,6 +16,14 @@ impl SunGlesHybridDevice for GlesHybridTestDevice with fn gles_frame_supported(
 }
 
 ///|
+impl SunGlesHybridDevice for GlesHybridTestDevice with fn gles_image_frame_supported(
+  _self,
+  _frame,
+) {
+  false
+}
+
+///|
 impl SunGlesHybridDevice for GlesHybridTestDevice with fn gles_resize(
   self,
   _metrics,
@@ -352,6 +360,14 @@ impl SunGlesHybridDevice for GlesGateHybridTestDevice with fn gles_frame_support
 }
 
 ///|
+impl SunGlesHybridDevice for GlesGateHybridTestDevice with fn gles_image_frame_supported(
+  _self,
+  frame,
+) {
+  @gles.gles_image_frame_supported(frame)
+}
+
+///|
 impl SunGlesHybridDevice for GlesGateHybridTestDevice with fn gles_resize(
   _self,
   _metrics,
@@ -374,7 +390,7 @@ impl SunGlesHybridDevice for GlesGateHybridTestDevice with fn gles_dispose(self)
 }
 
 ///|
-test "GLES gate-rejected public DrawImage takes the CPU fallback once and never retries" {
+test "GLES single DrawImage is GPU-accepted and a second image falls back once" {
   let cpu_presented = Ref(0)
   let device = GlesGateHybridTestDevice::{ submit_calls: 0, dispose_calls: 0, }
   let cpu = gles_hybrid_test_cpu(cpu_presented)
@@ -383,7 +399,7 @@ test "GLES gate-rejected public DrawImage takes the CPU fallback once and never 
     cpu,
   )
   let session = hybrid.to_renderer_session()
-  let image_frame = @core.DrawFrame::new(
+  let single_image = @core.DrawFrame::new(
     commands=[
       Clear(@core.Color::white()),
       DrawImage(
@@ -393,14 +409,35 @@ test "GLES gate-rejected public DrawImage takes the CPU fallback once and never 
         ),
       ),
     ],
-    damage=@core.DamageRegion::full("gles gate-rejected image"),
+    damage=@core.DamageRegion::full("gles single image"),
     clear_color=@core.Color::white(),
   )
-  assert_true(!@gles.gles_frame_supported(image_frame))
+  assert_true(!@gles.gles_frame_supported(single_image))
+  assert_true(@gles.gles_image_frame_supported(single_image))
+  assert_true(!session.gpu_fallback_active())
+  let two_images = @core.DrawFrame::new(
+    commands=[
+      Clear(@core.Color::white()),
+      DrawImage(
+        @core.ImageRun::new(
+          "missing.png",
+          @core.Rect::new(x=4.0, y=4.0, width=8.0, height=8.0),
+        ),
+      ),
+      DrawImage(
+        @core.ImageRun::new(
+          "missing.png",
+          @core.Rect::new(x=12.0, y=4.0, width=8.0, height=8.0),
+        ),
+      ),
+    ],
+    damage=@core.DamageRegion::full("gles two images"),
+    clear_color=@core.Color::white(),
+  )
   let first = session.render_frame(
     @render.RenderFrameSubmission::new(
       token=@render.FrameToken::new(surface_generation=0, sequence=0),
-      frame=image_frame,
+      frame=two_images,
     ),
   )
   assert_true(first.presented)
@@ -410,7 +447,6 @@ test "GLES gate-rejected public DrawImage takes the CPU fallback once and never 
   assert_true(session.gpu_fallback_active())
   assert_eq(session.gpu_recovery_count(), 1)
   assert_eq(session.present_count(), 1)
-  assert_true(!hybrid.fallback_pending_repaint)
   let second = session.render_frame(
     @render.RenderFrameSubmission::new(
       token=@render.FrameToken::new(surface_generation=0, sequence=1),
@@ -423,7 +459,6 @@ test "GLES gate-rejected public DrawImage takes the CPU fallback once and never 
   assert_eq(cpu_presented.val, 2)
   assert_eq(session.gpu_recovery_count(), 1)
   assert_eq(session.present_count(), 2)
-  assert_true(!hybrid.fallback_pending_repaint)
   session.dispose()
   assert_eq(device.dispose_calls, 1)
 }

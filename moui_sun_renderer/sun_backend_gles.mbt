@@ -5,6 +5,7 @@
 /// even on a host without an EGL display.
 priv trait SunGlesHybridDevice {
   fn gles_frame_supported(Self, @core.DrawFrame) -> Bool
+  fn gles_image_frame_supported(Self, @core.DrawFrame) -> Bool
   fn gles_resize(Self, @core.SurfaceMetrics) -> Unit
   fn gles_submit(Self, @core.DrawFrame) -> @render.RenderFrameResult
   fn gles_dispose(Self) -> Unit
@@ -21,6 +22,14 @@ impl SunGlesHybridDevice for SunGlesHybridDeviceAdapter with fn gles_frame_suppo
   frame,
 ) {
   @gles.gles_frame_supported(frame)
+}
+
+///|
+impl SunGlesHybridDevice for SunGlesHybridDeviceAdapter with fn gles_image_frame_supported(
+  _self,
+  frame,
+) {
+  @gles.gles_image_frame_supported(frame)
 }
 
 ///|
@@ -147,7 +156,8 @@ fn SunGlesHybridBackend::submit(
   if self.fallback_active {
     return self.submit_cpu(frame)
   }
-  if !self.gles.gles_frame_supported(frame) {
+  if !self.gles.gles_frame_supported(frame) &&
+    !self.gles.gles_image_frame_supported(frame) {
     self.activate_fallback()
     return self.submit_cpu(frame)
   }

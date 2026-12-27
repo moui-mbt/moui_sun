@@ -78,7 +78,14 @@ pub fn raster() -> @render.RendererProvider {
             Some(probe) => probe
             None => return Err("D3D12 probe was not attempted on this host")
           }
-          match @d3d12.SunD3D12Backend::bind_with_probe(surface, probe~) {
+          match
+            @d3d12.SunD3D12Backend::bind_with_probe(
+              surface,
+              probe~,
+              image_source=surface
+                .image_source()
+                .unwrap_or(@render.HostImageSource::unavailable()),
+            ) {
             Err(message) => Err(message)
             Ok(d3d12) =>
               match bind_sun_cpu_backend(surface, image_decoder) {
@@ -101,7 +108,14 @@ pub fn raster() -> @render.RendererProvider {
             Some(probe) => probe
             None => return Err("Vulkan probe was not attempted on this host")
           }
-          match @vulkan.SunVulkanBackend::bind_with_probe(surface, probe~) {
+          match
+            @vulkan.SunVulkanBackend::bind_with_probe(
+              surface,
+              probe~,
+              image_source=surface
+                .image_source()
+                .unwrap_or(@render.HostImageSource::unavailable()),
+            ) {
             Err(message) => Err(message)
             Ok(vulkan) =>
               match bind_sun_cpu_backend(surface, image_decoder) {
@@ -124,7 +138,14 @@ pub fn raster() -> @render.RendererProvider {
             Some(probe) => probe
             None => return Err("GLES probe was not attempted on this host")
           }
-          match @gles.SunGlesBackend::bind_with_probe(surface, probe~) {
+          match
+            @gles.SunGlesBackend::bind_with_probe(
+              surface,
+              probe~,
+              image_source=surface
+                .image_source()
+                .unwrap_or(@render.HostImageSource::unavailable()),
+            ) {
             Err(message) => Err(message)
             Ok(gles) =>
               match bind_sun_cpu_backend(surface, image_decoder) {

@@ -77,7 +77,8 @@ fn SunVulkanHybridBackend::submit(
     }
     return result
   }
-  if !@vulkan.vulkan_frame_supported(frame) {
+  if !@vulkan.vulkan_frame_supported(frame) &&
+    !@vulkan.vulkan_image_frame_supported(frame) {
     self.activate_fallback()
     let result = @backend.SunBackend::sun_backend_submit(
       self.cpu,

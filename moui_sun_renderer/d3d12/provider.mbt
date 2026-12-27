@@ -7,6 +7,7 @@ pub struct SunD3D12Backend {
   priv mut metrics : @core.SurfaceMetrics
   priv mut context : UInt64
   priv target : @render.PresentTarget
+  priv image_source : @render.HostImageSource
   priv mut present_count : Int32
   priv mut failed : Bool
 }
@@ -22,6 +23,7 @@ pub fn SunD3D12Backend::bind(
 pub fn SunD3D12Backend::bind_with_probe(
   surface : @render.HostSurface,
   probe~ : SunD3D12Probe,
+  image_source~ : @render.HostImageSource = @render.HostImageSource::unavailable(),
 ) -> Result[SunD3D12Backend, String] {
   match @render_common.host_surface_metrics_error(surface) {
     Some(message) => return Err(message)
@@ -39,6 +41,7 @@ pub fn SunD3D12Backend::bind_with_probe(
     metrics: surface.metrics(),
     context,
     target,
+    image_source,
     present_count: 0,
     failed: false,
   })
@@ -72,20 +75,32 @@ pub impl @backend.SunBackend for SunD3D12Backend with fn sun_backend_submit(
   if self.failed || self.context == 0UL {
     return @render.RenderFrameResult::new(presented=false)
   }
-  if !d3d12_frame_supported(frame) {
+  if !d3d12_frame_supported(frame) && !d3d12_image_frame_supported(frame) {
     self.failed = true
     return @render.RenderFrameResult::new(presented=false)
   }
   let logical_width = self.metrics.logical_size.width.to_int()
   let logical_height = self.metrics.logical_size.height.to_int()
-  let pixels = d3d12_draw_with_context(
-    self.context,
-    logical_width,
-    logical_height,
-    frame.commands,
-    frame.clear_color,
-    self.metrics.scale_factor,
-  )
+  let pixels = if d3d12_image_frame_supported(frame) {
+    d3d12_draw_image_with_context(
+      self.context,
+      logical_width,
+      logical_height,
+      frame.commands,
+      frame.clear_color,
+      self.metrics.scale_factor,
+      self.image_source,
+    )
+  } else {
+    d3d12_draw_with_context(
+      self.context,
+      logical_width,
+      logical_height,
+      frame.commands,
+      frame.clear_color,
+      self.metrics.scale_factor,
+    )
+  }
   match pixels {
     Ok(pixels) => {
       let device_width = (logical_width.to_double() * self.metrics.scale_factor).to_int()

@@ -160,11 +160,10 @@ test "D3D12 capability rows claim only the proven visual subset" {
     match capability.feature {
       @render.RendererFeature::Rect | RoundedRect | Gradient =>
         assert_eq(capability.status, @render.RendererFeatureStatus::Supported)
-      Clip | Transform | Opacity =>
+      Clip | Transform | Opacity | Image =>
         assert_eq(capability.status, @render.RendererFeatureStatus::Partial)
       Shadow
       | Text
-      | Image
       | LayerCompositing
       | BlendMode
       | FilterEffect

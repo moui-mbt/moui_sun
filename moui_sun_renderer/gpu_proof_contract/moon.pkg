@@ -1,5 +1,11 @@
-supported_targets = "native"
-
 import {
   "wzzc-dev/moui/core",
+  "wzzc-dev/moui_sun/graphics" @sun_graphics,
+  "mizchi/image",
 }
+
+import {
+  "moonbitlang/core/encoding/base64",
+} for "wbtest"
+
+supported_targets = "native"

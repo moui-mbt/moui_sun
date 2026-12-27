@@ -7,6 +7,7 @@ pub struct SunGlesBackend {
   priv mut context : UInt64
   priv target : @render.PresentTarget
   priv cache : @native_text.NativeTextCache
+  priv image_source : @render.HostImageSource
   priv mut present_count : Int32
   priv mut failed : Bool
 }
@@ -22,6 +23,7 @@ pub fn SunGlesBackend::bind(
 pub fn SunGlesBackend::bind_with_probe(
   surface : @render.HostSurface,
   probe~ : SunGlesProbe,
+  image_source~ : @render.HostImageSource = @render.HostImageSource::unavailable(),
 ) -> Result[SunGlesBackend, String] {
   match @render_common.host_surface_metrics_error(surface) {
     Some(message) => return Err(message)
@@ -42,6 +44,7 @@ pub fn SunGlesBackend::bind_with_probe(
     cache: @native_text.NativeTextCache::new_with_engine(
       @native_text.native_noop_text_engine(),
     ),
+    image_source,
     present_count: 0,
     failed: false,
   })
@@ -75,20 +78,32 @@ pub impl @backend.SunBackend for SunGlesBackend with fn sun_backend_submit(
   if self.failed || self.context == 0UL {
     return @render.RenderFrameResult::new(presented=false)
   }
-  if !gles_frame_supported(frame) {
+  if !gles_frame_supported(frame) && !gles_image_frame_supported(frame) {
     self.failed = true
     return @render.RenderFrameResult::new(presented=false)
   }
   let logical_width = self.metrics.logical_size.width.to_int()
   let logical_height = self.metrics.logical_size.height.to_int()
-  let pixels = gles_draw_with_context(
-    self.context,
-    logical_width,
-    logical_height,
-    frame.commands,
-    frame.clear_color,
-    self.metrics.scale_factor,
-  )
+  let pixels = if gles_image_frame_supported(frame) {
+    gles_draw_image_with_context(
+      self.context,
+      logical_width,
+      logical_height,
+      frame.commands,
+      frame.clear_color,
+      self.metrics.scale_factor,
+      self.image_source,
+    )
+  } else {
+    gles_draw_with_context(
+      self.context,
+      logical_width,
+      logical_height,
+      frame.commands,
+      frame.clear_color,
+      self.metrics.scale_factor,
+    )
+  }
   match pixels {
     Ok(pixels) => {
       let device_width = (logical_width.to_double() * self.metrics.scale_factor).to_int()
