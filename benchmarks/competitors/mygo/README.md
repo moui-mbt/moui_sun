@@ -94,15 +94,21 @@ cd benchmarks/competitors/mygo
 go build -trimpath -buildvcs=false -o "$HOME/.cache/mygo-bench/build/mygo-bench" .
 
 # Full profile: 2 warmup, 21 sample batches, 1 fresh render per sample.
+# The harness refuses a dirty working tree, so stage outputs under /tmp and
+# copy them into evidence/ only after all runs finish; otherwise each run
+# records a different repository head and repeat consistency fails.
+mkdir -p /tmp/mygo-bench-out
+"$HOME/.cache/mygo-bench/build/mygo-bench" \
+  --json-out /tmp/mygo-bench-out/run1.json --md-out /tmp/mygo-bench-out/run1.md
+"$HOME/.cache/mygo-bench/build/mygo-bench" \
+  --json-out /tmp/mygo-bench-out/run2.json --md-out /tmp/mygo-bench-out/run2.md
 mkdir -p evidence
-"$HOME/.cache/mygo-bench/build/mygo-bench" \
-  --json-out evidence/run1.json --md-out evidence/run1.md
-"$HOME/.cache/mygo-bench/build/mygo-bench" \
-  --json-out evidence/run2.json --md-out evidence/run2.md
+cp /tmp/mygo-bench-out/run1.* /tmp/mygo-bench-out/run2.* evidence/
 
 # Bounded smoke profile: 1 warmup, 5 samples, 1 iteration.
 "$HOME/.cache/mygo-bench/build/mygo-bench" --smoke \
-  --json-out evidence/smoke.json --md-out evidence/smoke.md
+  --json-out /tmp/mygo-bench-out/smoke.json --md-out /tmp/mygo-bench-out/smoke.md
+cp /tmp/mygo-bench-out/smoke.* evidence/
 ```
 
 Validate a report and compare two runs for repeat consistency:
