@@ -24,7 +24,7 @@ export const IOS_CAPABILITY_ARTIFACT = "moui-sun-ios-proof";
 const PARTIAL_CLIP_REASON =
   "PARTIAL: rect, rounded, and NonZero path clips render through CPU masks in the Sun CPU renderer; the iOS simulator proof now observes a path clip masking child drawing inside the curve and excluding a bounds-only pixel, but nested path clips, transformed path clips, and EvenOdd fill-rule path clips remain unobserved on iOS.";
 const PARTIAL_SHAPING_REASON =
-  "PARTIAL: bounded Latin CoreText measurement and CPU paragraph/caret layout are observed; complex-script shaping, glyph-ink verification, and emoji shaping remain unobserved.";
+  "PARTIAL: bounded Latin CoreText measurement, CPU paragraph/caret layout, and deterministic glyph-ink probes for two distinct glyph boxes are observed; complex-script shaping, kerning/ligature shaping, and emoji shaping remain unobserved.";
 const PARTIAL_EMOJI_REASON =
   "PARTIAL: bounded COLR v0/CPAL two-layer color-glyph pixels are observed; full color-emoji clusters, COLR v1 paints, and glyph-ink coverage remain unobserved.";
 const PARTIAL_ASYNC_IMAGE_REASON =
@@ -229,6 +229,7 @@ export const IOS_CAPABILITY_CATALOG = [
       "cpu-paragraph-layout",
       "caret-boundaries",
       "renderer-text-maturity-diagnostic",
+      "glyph-ink-two-glyph",
     ],
     expectedStatus: "partial",
     partialReason: PARTIAL_SHAPING_REASON,

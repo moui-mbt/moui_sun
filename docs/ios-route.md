@@ -245,7 +245,7 @@ use the exact `PARTIAL:` reasons in the next section.
 | FilterEffect | observed | `12500109422595472269` | 3292 | `(24,32)=[255,255,255,255]`; `(72,32)=[218,0,0,255]`; `(64,32)=[36,0,0,255]`; `(50,32)=[0,0,0,255]` | `Clear, PushFilter, FillRect, PopFilter, PushFilter, FillRect, PopFilter` | `filter-brightness-two, filter-blur-two, filter-scope` |
 | PathVector | observed | `18394003595939982318` | 3444 | `(4,4)=[255,255,255,255]`; `(48,32)=[115,31,153,255]`; `(48,12)=[242,38,38,255]` | `Clear, DrawPath` | `path-moveto, path-lineto, path-quadto, path-cubic, path-close, path-fill, path-stroke` |
 | ShaderEffect | observed | `4293300398703374581` | 2624 | `(12,12)=[242,13,13,255]`; `(28,12)=[13,26,242,255]`; `(68,28)=[13,209,49,255]`; `(48,8)=[0,0,0,255]` | `Clear, DrawShaderEffect, DrawShaderEffect` | `shader-checker-builtin, shader-vignette-builtin, shader-fallback-brush` |
-| TextShaping | partial | `1774915586850465957` | 800 | `(12,24)=[0,0,0,255]`; `(80,10)=[255,255,255,255]` | `Clear, DrawText` | `coretext-measure-latin-ab, cpu-paragraph-layout, caret-boundaries, renderer-text-maturity-diagnostic` |
+| TextShaping | partial | `1774915586850465957` | 800 | `(12,24)=[0,0,0,255]`; `(36,28)=[0,0,0,255]`; `(20,8)=[255,255,255,255]`; `(80,10)=[255,255,255,255]` | `Clear, DrawText` | `coretext-measure-latin-ab, cpu-paragraph-layout, caret-boundaries, renderer-text-maturity-diagnostic, glyph-ink-two-glyph` |
 | EmojiText | partial | `14854132450383783221` | 400 | `(4,14)=[255,0,0,255]`; `(14,14)=[127,255,127,255]`; `(24,14)=[255,255,255,255]` | `Clear, DrawText` | `colr-v0-two-layer-glyph, cpal-palette-two-colors, color-glyph-raster, emoji-fallback-diagnostic` |
 | AsyncImage | partial | `3638273489132959429` | 400 | `(4,4)=[255,255,255,255]`; `(14,14)=[255,0,0,255]`; `(20,14)=[102,0,153,255]`; `(24,14)=[0,0,255,255]` | `Clear, DrawImage` | `async-loading-state, in-memory-png-completion-background-io, async-ready-rerender, async-placeholder-before-ready` |
 
@@ -260,7 +260,7 @@ observed.
 ## Partial capability reasons
 
 - `Clip`: `PARTIAL: rect, rounded, and NonZero path clips render through CPU masks in the Sun CPU renderer; the iOS simulator proof now observes a path clip masking child drawing inside the curve and excluding a bounds-only pixel, but nested path clips, transformed path clips, and EvenOdd fill-rule path clips remain unobserved on iOS.`
-- `TextShaping`: `PARTIAL: bounded Latin CoreText measurement and CPU paragraph/caret layout are observed; complex-script shaping, glyph-ink verification, and emoji shaping remain unobserved.`
+- `TextShaping`: `PARTIAL: bounded Latin CoreText measurement, CPU paragraph/caret layout, and deterministic glyph-ink probes for two distinct glyph boxes are observed; complex-script shaping, kerning/ligature shaping, and emoji shaping remain unobserved.`
 - `EmojiText`: `PARTIAL: bounded COLR v0/CPAL two-layer color-glyph pixels are observed; full color-emoji clusters, COLR v1 paints, and glyph-ink coverage remain unobserved.`
 - `AsyncImage`: `PARTIAL: in-memory async image Loading/Ready state transitions and completion through background_io=true are observed without network; real host async I/O scheduling, retry/cancellation, and threaded delivery remain unobserved.`
 
@@ -308,7 +308,7 @@ on an iOS simulator, and it does not prove:
   or physical-device L3 behavior;
 - an iOS Metal backend, physical GPU presentation, or iOS GPU parity (the
   route remains CPU/CoreText/UIKit `CALayer`);
-- full shaping, complex scripts, glyph-ink verification, or emoji shaping
+- full shaping, complex scripts, kerning/ligature shaping, or emoji shaping
   (`TextShaping` remains partial);
 - full color-emoji clusters, COLR v1 paints, or glyph-ink coverage
   (`EmojiText` remains partial);

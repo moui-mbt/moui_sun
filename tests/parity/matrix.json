@@ -676,7 +676,7 @@
     "ios-text-shaping-proof": {
       "kind": "artifact",
       "ref": "artifacts/ios/capabilities.json",
-      "name": "iOS simulator partial TextShaping capability scene (bounded Latin CoreText and CPU paragraph/caret)",
+      "name": "iOS simulator partial TextShaping capability scene (bounded Latin CoreText, CPU paragraph/caret, two-glyph ink)",
       "capability": "TextShaping",
       "checksum": "1774915586850465957",
       "boundary": "ios-simulator-cpu-coretext-not-physical-device-L3",
@@ -686,7 +686,7 @@
       "pullRequest": "https://github.com/moui-mbt/moui_sun/pull/34",
       "headSha": "04670be17987e01455f2096e612402967f05bcf1",
       "observedAt": "2026-12-20",
-      "note": "Partial: bounded Latin CoreText measurement and CPU paragraph/caret layout observed; complex-script shaping, glyph-ink verification, and emoji shaping remain unobserved."
+      "note": "Partial: bounded Latin CoreText measurement, CPU paragraph/caret layout, and deterministic glyph-ink probes for two distinct glyph boxes observed; complex-script shaping, kerning/ligature shaping, and emoji shaping remain unobserved."
     },
     "ios-emoji-text-proof": {
       "kind": "artifact",
