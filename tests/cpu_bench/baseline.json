@@ -680,6 +680,159 @@
           "layer": 1.074
         }
       }
+    },
+    "round4": {
+      "method": "pre-change median and p95 of six independent 21-sample runs from a clean tree at origin/main 239973f; post-change median and p95 of six independent 21-sample runs at code commit 2d54bb7 on the same Linux x86_64 host; every run used two warmups, 21 samples, one iteration per sample, and the default non-release native build; each reported value is the median across the six run-level benchmark statistics",
+      "base_commit": "239973f94cd9a6b0865c815b721d668a5f35ed0b",
+      "post_code_commit": "2d54bb744c060633639b6048ee1e75ecda5176bb",
+      "build_profile": "default non-release (debug), matching rounds 1-3",
+      "host_context": {
+        "os": "Ubuntu 24.04.3 LTS",
+        "kernel": "6.8.0-147-generic",
+        "arch": "x86_64",
+        "cpu": "Intel Xeon Gold 5218 at 2.30 GHz, 2 sockets x 16 cores, 32 online vCPUs under KVM",
+        "load_average_pre": "7.15-8.41",
+        "load_average_post": "6.63-7.42",
+        "moonbit": "0.1.20261126 (ccd306a 2026-11-26)",
+        "node": "v26.13.0"
+      },
+      "warmup_iterations": 2,
+      "measured_samples_per_run": 21,
+      "iterations_per_sample": 1,
+      "before_sample_runs": 6,
+      "after_sample_runs": 6,
+      "scenes_before": {
+        "rect": 5.212563499999994,
+        "rounded": 27.354592500000003,
+        "gradient": 51.947445,
+        "shadow": 56.099433000000005,
+        "text": 7.935791,
+        "image": 17.181807499999998,
+        "clip": 33.4919835,
+        "transform": 34.898911999999996,
+        "layer": 95.83864750000001
+      },
+      "p95_before": {
+        "rect": 6.824421,
+        "rounded": 29.708894,
+        "gradient": 53.6330505,
+        "shadow": 57.962663,
+        "text": 8.4848675,
+        "image": 17.88085,
+        "clip": 34.4197085,
+        "transform": 36.544790500000005,
+        "layer": 103.45920600000001
+      },
+      "scenes_after": {
+        "rect": 5.350559499999999,
+        "rounded": 27.645509,
+        "gradient": 50.4875035,
+        "shadow": 55.20688750000001,
+        "text": 7.842953,
+        "image": 17.480194000000004,
+        "clip": 33.197947500000005,
+        "transform": 34.835902000000004,
+        "layer": 54.0155735
+      },
+      "p95_after": {
+        "rect": 6.796773,
+        "rounded": 30.675262,
+        "gradient": 52.96060499999997,
+        "shadow": 58.1891875,
+        "text": 8.2604475,
+        "image": 19.309013,
+        "clip": 35.594196499999995,
+        "transform": 38.7682895,
+        "layer": 57.8498155
+      },
+      "after_over_before": {
+        "rect": 1.026474,
+        "rounded": 1.010635,
+        "gradient": 0.971896,
+        "shadow": 0.98409,
+        "text": 0.988301,
+        "image": 1.017366,
+        "clip": 0.991221,
+        "transform": 0.998194,
+        "layer": 0.56361
+      },
+      "speedups": {
+        "rect": 0.9742,
+        "rounded": 0.9895,
+        "gradient": 1.0289,
+        "shadow": 1.0162,
+        "text": 1.0118,
+        "image": 0.9829,
+        "clip": 1.0089,
+        "transform": 1.0018,
+        "layer": 1.7743
+      },
+      "p95_after_over_before": {
+        "rect": 0.995949,
+        "rounded": 1.032528,
+        "gradient": 0.987462,
+        "shadow": 1.003908,
+        "text": 0.973551,
+        "image": 1.079871,
+        "clip": 1.034123,
+        "transform": 1.060843,
+        "layer": 0.559156
+      },
+      "p95_speedups": {
+        "rect": 1.0041,
+        "rounded": 0.9685,
+        "gradient": 1.0127,
+        "shadow": 0.9961,
+        "text": 1.0272,
+        "image": 0.926,
+        "clip": 0.967,
+        "transform": 0.9426,
+        "layer": 1.7884
+      },
+      "max_non_target_median_scene": "rect",
+      "max_non_target_median_ratio": 1.026474,
+      "target_selection": "local command-bucket profile hotspot plus coordinator-supplied 2026-12-27 PR #42 paired CPU p95 evidence identifying layer as Sun's largest relative gap; the paired evidence is not modified or reproduced here and is not performance qualification",
+      "profile_evidence": {
+        "profiler": "renderer opt-in command-bucket profiler MOUI_SUN_PROFILE=1; a temporary local frame-report hook in SunRasterRenderer::render was reverted before commits and measurements",
+        "run": "--warmup 1 --samples 5 --iterations 1",
+        "scene": "layer",
+        "frames": "48-53",
+        "frame_total_ms_range": [101.109, 109.409],
+        "fill_rounded_rect_brush_ms_range": [77.819, 81.719],
+        "brush_fill_shader_ms_range": [77.809, 81.706],
+        "gradient_bucket_share_percent_range": [74.7, 77.0],
+        "pop_layer_ms_range": [16.941, 20.61],
+        "solid_fill_ms_range": [4.5, 5.453],
+        "push_layer_ms_range": [1.141, 1.803],
+        "note": "FillRoundedRectBrush and BrushFillShader are nested readings of the same three brush commands and are not additive"
+      },
+      "optimizations": [
+        {
+          "scene": "layer",
+          "hotspot": "three linear-gradient FillRoundedRectBrush commands into fully transparent offscreen layer pixmaps, 74.7%-77.0% of layer frame time",
+          "change": "add an exact fully-transparent-destination branch to Canvas::blend_linear_gradient_coverage_row that reuses the hoisted gradient geometry and writes source RGB plus coverage-scaled alpha directly; opaque destinations keep the existing inline path and translucent non-opaque destinations keep the general Porter-Duff fallback",
+          "before_median_ms": 95.83864750000001,
+          "after_median_ms": 54.0155735,
+          "before_p95_ms": 103.45920600000001,
+          "after_p95_ms": 57.8498155,
+          "ratio": 0.56361,
+          "speedup": 1.7743,
+          "p95_ratio": 0.559156,
+          "p95_speedup": 1.7884
+        }
+      ],
+      "checksums_match_round_3": true,
+      "checksums": {
+        "rect": "fnv1a32:1441775045",
+        "rounded": "fnv1a32:4159197229",
+        "gradient": "fnv1a32:1248592228",
+        "shadow": "fnv1a32:1010380470",
+        "text": "fnv1a32:3370805912",
+        "image": "fnv1a32:2153114261",
+        "clip": "fnv1a32:753448133",
+        "transform": "fnv1a32:1044765007",
+        "layer": "fnv1a32:1582491690"
+      }
     }
   }
 }
