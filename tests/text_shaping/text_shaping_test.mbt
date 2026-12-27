@@ -2,8 +2,8 @@
 test "text shaping runner yields deterministic passing scripted cases" {
   let cases = run_text_shaping_cases()
   let (total, passed, failed) = text_shaping_counts(cases)
-  assert_eq(total, 16)
-  assert_eq(passed, 16)
+  assert_eq(total, 17)
+  assert_eq(passed, 17)
   assert_eq(failed, 0)
   for case in cases {
     assert_true(case.passed)

@@ -920,5 +920,84 @@ pub fn run_text_shaping_cases() -> Array[TextShapingCase] {
   text_shaping_oversized_glyphs_case(cases)
   text_shaping_stale_revision_case(cases)
   text_shaping_fallback_identity_case(cases)
+  text_shaping_simplified_complex_script_case(cases)
   cases
+}
+
+///|
+fn text_shaping_simplified_complex_script_case(
+  cases : Array[TextShapingCase],
+) -> Unit {
+  let text = "\u{0915}\u{093F}"
+  let request = @shaping.ShapingRequest::new(
+    text~,
+    font_source=text_shaping_loaded_source(),
+    script="Deva",
+    language="hi",
+    direction=@text.TextDirection::left_to_right(),
+    point_size=10.0,
+    features=[],
+  )
+  let (run, shaped) = match @shaping.shape_simplified(request) {
+    Ok(value) => (value, true)
+    Err(_) =>
+      (
+        @shaping.ShapedRun::new(
+          backend=@shaping.ShapingBackend::Simplified,
+          glyphs=[],
+          total_advance=0.0,
+          metrics=@shaping.ShapingMetrics::Absent(
+            "simplified complex-script fixture",
+          ),
+        ),
+        false,
+      )
+  }
+  let glyphs = run.get_glyphs()
+  let spans = @shaping.shaping_cluster_spans(text, run)
+  let carets = @shaping.shaping_carets(text, run)
+  let run_valid = match @shaping.validate_shaped_run(request, run) {
+    Ok(_) => true
+    Err(_) => false
+  }
+  let passed = shaped &&
+    run.get_backend() == @shaping.ShapingBackend::Simplified &&
+    glyphs.length() == 2 &&
+    glyphs[0].get_cluster_offset() == 0 &&
+    glyphs[0].get_x_advance() == 6.0 &&
+    !glyphs[0].get_flags().mark &&
+    glyphs[1].get_cluster_offset() == 0 &&
+    glyphs[1].get_x_advance() == 0.0 &&
+    glyphs[1].get_flags().mark &&
+    run.get_total_advance() == 6.0 &&
+    spans.length() == 1 &&
+    spans[0].get_source_start() == 0 &&
+    spans[0].get_source_end() == 2 &&
+    spans[0].glyph_count() == 2 &&
+    spans[0].get_advance() == 6.0 &&
+    carets.length() == 3 &&
+    carets[1].get_snapped_offset() == 0 &&
+    carets[1].get_x() == 0.0 &&
+    carets[2].get_x() == 6.0 &&
+    @shaping.shaping_snap_caret_offset(text, run, 1) == 0 &&
+    run_valid
+  let observed = "simplified Deva run glyphs=" +
+    glyphs.length().to_string() +
+    " advances=1 total=6 markZeroAdvance=true; spans=" +
+    text_shaping_spans_text(spans) +
+    "; carets=" +
+    text_shaping_carets_text(carets)
+  text_shaping_add_case(
+    cases~,
+    id="simplified_complex_script",
+    category="simplified-complex-script",
+    backend=portable_simplified_backend,
+    direction="ltr",
+    input_text=text,
+    expected_invariant="simplified fallback keeps the Devanagari base and matra in one advancing cluster with a zero-advance mark and one snapped caret span",
+    observed~,
+    passed~,
+    glyphs~,
+    total_advance=run.get_total_advance(),
+  )
 }
