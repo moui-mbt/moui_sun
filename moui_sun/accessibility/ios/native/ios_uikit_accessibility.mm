@@ -145,7 +145,10 @@ static void moui_ios_write_cstr(uint8_t *out, int32_t out_bytes,
       [children addObject:element];
     }
   }
-  containerView.accessibilityChildren = [children copy];
+  // `accessibilityChildren` is a read-write property on UIResponder in
+  // current SDKs but is only settable through the explicit accessor on
+  // UIView; dot syntax does not resolve it here.
+  [containerView setAccessibilityChildren:[children copy]];
 }
 
 - (BOOL)publishSnapshot {
@@ -305,16 +308,17 @@ static void moui_ios_write_cstr(uint8_t *out, int32_t out_bytes,
     traits |= UIAccessibilityTraitSelected;
   } else if ([self.traitName isEqualToString:@"adjustable"]) {
     traits |= UIAccessibilityTraitAdjustable;
-  } else if ([self.traitName isEqualToString:@"textField"]) {
-    traits |= UIAccessibilityTraitTextField;
+  } else if ([self.traitName isEqualToString:@"textField"] ||
+             [self.traitName isEqualToString:@"scrollable"]) {
+    // UIKit has no dedicated text-field or scrollable traits; adjustable
+    // is the closest built-in signal for both engine trait names.
+    traits |= UIAccessibilityTraitAdjustable;
   } else if ([self.traitName isEqualToString:@"staticText"]) {
     traits |= UIAccessibilityTraitStaticText;
   } else if ([self.traitName isEqualToString:@"image"]) {
     traits |= UIAccessibilityTraitImage;
   } else if ([self.traitName isEqualToString:@"link"]) {
     traits |= UIAccessibilityTraitLink;
-  } else if ([self.traitName isEqualToString:@"scrollable"]) {
-    traits |= UIAccessibilityTraitScrollable;
   }
   if (node->checked == MOUI_A11Y_TRISTATE_TRUE) {
     traits |= UIAccessibilityTraitSelected;
