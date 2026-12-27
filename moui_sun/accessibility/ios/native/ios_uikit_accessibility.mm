@@ -145,10 +145,10 @@ static void moui_ios_write_cstr(uint8_t *out, int32_t out_bytes,
       [children addObject:element];
     }
   }
-  // `accessibilityChildren` is a read-write property on UIResponder in
-  // current SDKs but is only settable through the explicit accessor on
-  // UIView; dot syntax does not resolve it here.
-  [containerView setAccessibilityChildren:[children copy]];
+  // UIKit exposes container children through the read-write
+  // `accessibilityElements` property on UIResponder; there is no
+  // settable `accessibilityChildren` selector on UIView.
+  containerView.accessibilityElements = [children copy];
 }
 
 - (BOOL)publishSnapshot {
