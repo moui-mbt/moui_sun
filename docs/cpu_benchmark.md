@@ -154,7 +154,9 @@ iteration count, or contents to make a noisy result look better.
   six post-change default-profile runs with symmetric medians and p95s. Round 5
   records six pre-change and six post-change default-profile runs with
   symmetric medians and p95s, plus pre-change command-bucket profiling under
-  the default and release profiles.
+  the default and release profiles. Round 6 records six pre-change and six
+  post-change default-profile runs with symmetric medians and p95s, plus
+  pre-change command-bucket profiling under the default and release profiles.
 
 The benchmark is intentionally a CPU raster benchmark. It does not claim GPU,
 presentation-latency, or physical-desktop performance.
@@ -646,6 +648,169 @@ White-box coverage for round 5:
   strokes against unclipped pixel results and the exact dirty region for opaque,
   translucent `SourceOver`, `Source`, and gradient paints, narrow bands,
   corners, sides, and hole geometry.
+
+## Round 6: dirty-bounds layer compositing and analytic gradient spans
+
+Round 6 was measured on 2026-12-28 on the same Linux x86_64 development host:
+Ubuntu 24.04.3 LTS (kernel `6.8.0-147-generic`, `x86_64`), an Intel Xeon Gold
+5218 at 2.30 GHz with two sockets, 16 cores per socket, 32 online vCPUs under
+KVM, and 62 GiB of memory. The toolchain was MoonBit
+`0.1.20261126 (ccd306a 2026-11-26)` with Node `v26.13.0`, and kernel
+`perf_event_paranoid` was `4`. The host is shared and noisy: sampled load
+averages were `9.24-9.44` during the pre-change batch and `8.85-9.29` during
+the post-change batch. Both sides therefore use six independent runs and
+symmetric medians.
+
+The checked-in baseline profile matches rounds 1-5: the default non-release
+native build (`moon run tests/cpu_bench --target native`). The six pre-change
+runs came from a clean tree at `0287762c688bca07b5eab5407541c5662b5cb231`
+(`wzzc-dev/sun-cpu-perf-5`, PR #47 head), and the six post-change runs came
+from code commit `fd10218c20aab083ab985337cc2973d41945d3c5` on the same host. Every run used
+`--warmup 2 --samples 21 --iterations 1`, kept the fixed scenes unchanged,
+passed `tests/cpu_bench/validate_report.mjs`, reported zero unsupported
+commands, and produced the same frame checksums. Reported before/after values
+are the symmetric median across the six run-level benchmark statistics; each
+median is the median of 21 samples and each p95 is the nearest-rank p95 of 21
+samples in that run. Ratios are `after / before`; speedups are
+`before / after`. Raw JSON and Markdown reports are retained at
+`artifacts/cpu-bench/round6-pre-final/run-{1..6}.{json,md}` and
+`artifacts/cpu-bench/round6-post-final/run-{1..6}.{json,md}`, with host context
+and load logs at `artifacts/cpu-bench/round6-pre-final/host-context.txt`,
+`artifacts/cpu-bench/round6-pre-final/loads.txt`,
+`artifacts/cpu-bench/round6-post-final/host-context.txt`, and
+`artifacts/cpu-bench/round6-post-final/loads.txt`.
+
+Median comparison:
+
+| scene | before ms | after ms | ratio | speedup |
+| --- | ---: | ---: | ---: | ---: |
+| `rect` | 5.295 | 5.084 | 0.9603 | 1.04x |
+| `rounded` | 25.525 | 25.338 | 0.9927 | 1.01x |
+| `gradient` | 50.783 | 31.240 | 0.6152 | 1.63x |
+| `shadow` | 55.681 | 45.151 | 0.8109 | 1.23x |
+| `text` | 7.841 | 7.596 | 0.9687 | 1.03x |
+| `image` | 17.129 | 17.000 | 0.9925 | 1.01x |
+| `clip` | 9.110 | 9.153 | 1.0047 | 1.00x |
+| `transform` | 26.774 | 25.900 | 0.9674 | 1.03x |
+| `layer` | 52.788 | 29.331 | 0.5556 | 1.80x |
+
+p95 comparison:
+
+| scene | before ms | after ms | ratio | speedup |
+| --- | ---: | ---: | ---: | ---: |
+| `rect` | 5.704 | 5.534 | 0.9703 | 1.03x |
+| `rounded` | 26.706 | 27.603 | 1.0336 | 0.97x |
+| `gradient` | 55.725 | 32.340 | 0.5804 | 1.72x |
+| `shadow` | 58.376 | 48.860 | 0.8370 | 1.19x |
+| `text` | 8.129 | 8.712 | 1.0717 | 0.93x |
+| `image` | 18.043 | 18.531 | 1.0271 | 0.97x |
+| `clip` | 9.448 | 9.542 | 1.0099 | 0.99x |
+| `transform` | 27.905 | 26.787 | 0.9599 | 1.04x |
+| `layer` | 56.065 | 32.500 | 0.5797 | 1.73x |
+
+The primary target `layer` scene improves by 44.4% in median time (1.80x) and
+42.0% in p95 time (1.73x). `gradient` also improves by 38.5% in median time
+(1.63x) and 42.0% in p95 time (1.72x), and `shadow` by 18.9% in median time
+(1.23x) and 16.3% in p95 time (1.19x). Every non-target scene stays within 5%
+of its pre-change median; the largest median delta is `clip` at +0.47%.
+`rounded`, `image`, and `text` p95 rise by 3.4%, 2.7%, and 7.2% respectively
+under the shared host's run-to-run noise, although their medians stay inside
+the guard band; `rect` and `transform` p95 improve.
+
+Target repeat stability supports the measured direction:
+
+- `layer`: the six pre medians span `51.708-53.806` ms and the six post
+  medians span `28.964-30.696` ms, with no overlap between pre and post runs.
+  Five of six post p95s cluster at `31.196-32.968` ms; run 5's p95 is a
+  `47.337` ms outlier under the shared host's noise, but its median
+  (`30.696` ms) remains below every pre-change median.
+- `gradient`: the six pre medians span `50.484-52.075` ms and the six post
+  medians span `30.154-32.168` ms, with no overlap between pre and post runs.
+  Five of six post p95s cluster at `30.829-32.764` ms; run 5's p95 is a
+  `36.444` ms outlier, but its median (`31.640` ms) remains below every
+  pre-change median.
+
+Target selection used pre-change command-bucket profiling with
+`MOUI_SUN_PROFILE=1` on the round-6 base. `layer` frames 48-53 total
+`52.857-56.458` ms in the default profile, with `BrushFillShader` at
+`30.599-32.025` ms and `PopLayer` at `17.316-18.843` ms per frame — the
+largest remaining layer-scene hotspot. `rounded`, `transform`, and `text`
+frames were profiled in the same run and were not selected. The paired Skia
+evidence and the 1.1x qualification boundary from the earlier rounds are
+unchanged; this round's relative speedups are single-host Sun evidence only
+and are not performance qualification or a superiority claim.
+
+Profiling evidence:
+
+- Host kernel `perf_event_paranoid` is `4`, so Linux `perf` event collection
+  was unavailable. The renderer's opt-in command-bucket profiler
+  (`MOUI_SUN_PROFILE=1`, disabled by default) was used instead. For the profile
+  run, a temporary local hook wired the existing frame report into
+  `SunRasterRenderer::render`; the hook was reverted before commits and
+  measurements and is not part of this change.
+- The profile run used `--warmup 1 --samples 5 --iterations 1` and printed 54
+  frames under both the default non-release build and `--release`. Raw outputs
+  are in `artifacts/cpu-bench/round6-profile/debug.{json,md,stderr}` and
+  `artifacts/cpu-bench/round6-profile/release.{json,md,stderr}`.
+- Default profile, `layer` frames 48-53: frame totals were `52.857-56.458` ms.
+  `FillRoundedRectBrush` recorded 3 hits per frame at `30.603-32.030` ms with
+  nested `BrushFillShader` at `30.599-32.025` ms, `PopLayer` at
+  `17.316-18.843` ms (3 hits), `PushLayer` at `0.843-1.532` ms, and
+  `FillRoundedRect` at `3.831-4.705` ms. Release `layer` frames 48-53 were
+  `14.607-15.752` ms with `PopLayer` at `7.425-7.759` ms and
+  `BrushFillShader` at `5.764-6.082` ms.
+- Command buckets are inclusive and nested readings overlap, so bucket sums are
+  not additive and should not be compared directly to frame totals.
+
+The round-6 changes are:
+
+- `layer`: `push_transparent_offscreen_canvas` no longer clears the fresh
+  all-zero offscreen pixmap. At `PopLayer` the renderer captures the layer
+  canvas dirty bounds and, for mask-less `SourceOver`, `Multiply`, and
+  `Screen` layers, composites only that rectangle via `draw_pixmap_rect`;
+  other blend modes and masked layers keep the full-surface fallback. The
+  pixmap `SourceOver` and `Multiply`/`Screen` composites gain exact
+  opaque-destination single-rounding lerp fast paths, and the `Multiply`/
+  `Screen` byte-product table is cached once instead of paying 65,536 integer
+  divisions per call.
+- `gradient`: the linear-gradient row pixel math is extracted into one shared
+  `blend_linear_gradient_pixel` used by both the coverage-array row and a new
+  analytic straight-span row. The straight-span row writes full coverage for
+  interior pixels and analytic overlaps at the two span edges, skipping the
+  cover-array round trip. `sun_accumulate_span_coverage` fast-paths interior
+  pixels and `sun_write_straight_span_cover` writes a straight row's coverage
+  in one pass. Opaque, mixed-alpha, and fully transparent destinations and
+  non-`SourceOver` blends retain the existing paths.
+
+The rendered frame checksums are identical to round 5 for all nine scenes:
+
+| scene | checksum |
+| --- | --- |
+| `rect` | `fnv1a32:1441775045` |
+| `rounded` | `fnv1a32:4159197229` |
+| `gradient` | `fnv1a32:1248592228` |
+| `shadow` | `fnv1a32:1010380470` |
+| `text` | `fnv1a32:3370805912` |
+| `image` | `fnv1a32:2153114261` |
+| `clip` | `fnv1a32:753448133` |
+| `transform` | `fnv1a32:1044765007` |
+| `layer` | `fnv1a32:1582491690` |
+
+White-box coverage for round 6:
+
+- `moui_sun/graphics/canvas_shape_linear_gradient_wbtest.mbt` adds a
+  comparison of `blend_linear_gradient_span_row` against the coverage-array
+  reference for integer and fractional span edges, sub-pixel spans, opaque,
+  mixed-alpha, and fully transparent destinations, and empty span windows.
+- `moui_sun/graphics/canvas_layer_blend_wbtest.mbt` compares the `SourceOver`,
+  `Multiply`, and `Screen` pixmap composites (including the
+  opaque-destination fast paths and the cached byte-product table) against the
+  per-pixel `blend_pixel_with_mode` reference for opaque and mixed-alpha
+  destinations, several opacities, and clipped positions.
+- `moui_sun_renderer/renderer_layer_wbtest.mbt` renders mask-less
+  `SourceOver`, `Multiply`, and `Screen` layers with a strict sub-rect dirty
+  region and checks the blended interior and untouched exterior, plus
+  full-fallback behavior for `Darken` and masked layers.
 
 ## Correctness checks
 
