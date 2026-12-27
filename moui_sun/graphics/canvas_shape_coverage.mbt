@@ -109,7 +109,15 @@ fn sun_accumulate_span_coverage(
   }
   let first = x_left.floor().to_int()
   let last = x_right.floor().to_int()
-  for px in first..<=last {
+  // Pixels strictly inside the span are fully overlapped, so their coverage
+  // gains exactly `weight`; only the two pixels the span edges cut through
+  // need the overlap computation. The straight-row interior of a wide
+  // gradient fill is the common case, and the previous loop recomputed the
+  // same min/max per interior pixel. The three ranges partition [first, last]
+  // disjointly even when the interior is empty (a sub-pixel span).
+  let interior_first = x_left.ceil().to_int().max(first)
+  let interior_last = (x_right - 1.0).floor().to_int().min(last)
+  for px in first..<interior_first {
     let overlap = (x_right.min((px + 1).to_double()) -
     x_left.max(px.to_double())).max(0.0)
     if overlap > 0.0 {
@@ -118,6 +126,72 @@ fn sun_accumulate_span_coverage(
         cover[index] = cover[index] + overlap * weight
       }
     }
+  }
+  for px in interior_first..<=interior_last {
+    let index = px - left
+    if index >= 0 && index < cover.length() {
+      cover[index] = cover[index] + weight
+    }
+  }
+  for px in (interior_last + 1).max(interior_first)..<=last {
+    let overlap = (x_right.min((px + 1).to_double()) -
+    x_left.max(px.to_double())).max(0.0)
+    if overlap > 0.0 {
+      let index = px - left
+      if index >= 0 && index < cover.length() {
+        cover[index] = cover[index] + overlap * weight
+      }
+    }
+  }
+}
+
+///|
+/// Write a straight row's coverage into `cover` in one pass, without the
+/// separate zero pass `sun_accumulate_span_coverage` needs when accumulating
+/// into a reused buffer. The values written are exactly the ones zeroing then
+/// accumulating `span` at weight 1.0 produces: 1.0 for every fully covered
+/// pixel and the analytic overlap for the two pixels the span edges cut
+/// through. Only valid for a row whose cover slice is about to be read
+/// exclusively over `[first_px, end_px)`.
+fn sun_write_straight_span_cover(
+  cover : Array[Double],
+  left : Int32,
+  span : (Double, Double),
+  first_px : Int32,
+  end_px : Int32,
+) -> Unit {
+  let x_left = span.0
+  let x_right = span.1
+  if x_right <= x_left {
+    return
+  }
+  let interior_first = x_left.ceil().to_int().max(first_px)
+  let interior_last = (x_right - 1.0).floor().to_int().min(end_px - 1)
+  let mut px = first_px
+  while px < interior_first && px < end_px {
+    let overlap = (x_right.min((px + 1).to_double()) -
+    x_left.max(px.to_double())).max(0.0)
+    let index = px - left
+    if index >= 0 && index < cover.length() {
+      cover[index] = overlap
+    }
+    px = px + 1
+  }
+  while px <= interior_last && px < end_px {
+    let index = px - left
+    if index >= 0 && index < cover.length() {
+      cover[index] = 1.0
+    }
+    px = px + 1
+  }
+  while px < end_px {
+    let overlap = (x_right.min((px + 1).to_double()) -
+    x_left.max(px.to_double())).max(0.0)
+    let index = px - left
+    if index >= 0 && index < cover.length() {
+      cover[index] = overlap
+    }
+    px = px + 1
   }
 }
 
@@ -668,6 +742,158 @@ fn Canvas::blend_coverage_row(
 }
 
 ///|
+/// Blend one pixel of a plain linear gradient row under SourceOver.
+///
+/// `covered` is the coverage byte already derived by the caller (255 for a
+/// fully covered pixel, or the row's analytic edge fraction). This is the
+/// single implementation of the row's pixel math: the coverage-array row and
+/// the analytic straight-span row both delegate here, so their outputs cannot
+/// diverge. Returns whether the pixel was written, for dirty bookkeeping.
+fn Canvas::blend_linear_gradient_pixel(
+  self : Canvas,
+  linear : SunLinearGradientSampler,
+  y : Int32,
+  px : Int32,
+  covered : Int32,
+  y_term : Double,
+  use_length : Bool,
+  length_sq : Double,
+  x0 : Double,
+  dx : Double,
+  red_start : Double,
+  red_delta : Double,
+  green_start : Double,
+  green_delta : Double,
+  blue_start : Double,
+  blue_delta : Double,
+  alpha_start : Double,
+  alpha_delta : Double,
+  fully_opaque : Bool,
+  spread : PaintShaderSpread,
+) -> Bool {
+  let pixmap = self.pixmap
+  let pixels = pixmap.pixels
+  let width = pixmap.width
+  let offset = (y * width + px) * 4
+  if pixels.unsafe_get(offset + 3).to_int() == 255 {
+    let x = px.to_double() + 0.5
+    let raw = if use_length {
+      ((x - x0) * dx + y_term) / length_sq
+    } else {
+      0.0
+    }
+    // A Clamp spread inside [0, 1] is the identity; the benchmark's
+    // diagonal gradients spend most of their rows there, so skip the
+    // spread dispatch and keep the exact same `t` value.
+    let t = if spread is Clamp && raw >= 0.0 && raw <= 1.0 {
+      raw
+    } else {
+      apply_shader_spread(raw, spread)
+    }
+    if t >= 0.0 {
+      let red = clamp_byte((red_start + red_delta * t + 0.5).to_int())
+      let green = clamp_byte((green_start + green_delta * t + 0.5).to_int())
+      let blue = clamp_byte((blue_start + blue_delta * t + 0.5).to_int())
+      let alpha_byte = if fully_opaque {
+        clamp_byte(255)
+      } else {
+        clamp_byte((alpha_start + alpha_delta * t + 0.5).to_int())
+      }
+      if fully_opaque || alpha_byte.to_int() > 0 {
+        let weight = if fully_opaque {
+          covered
+        } else {
+          (alpha_byte.to_int() * covered + 127) / 255
+        }
+        if weight == 255 {
+          pixels.unsafe_set(offset, red)
+          pixels.unsafe_set(offset + 1, green)
+          pixels.unsafe_set(offset + 2, blue)
+          return true
+        } else if weight > 0 {
+          let inverse = 255 - weight
+          pixels.unsafe_set(
+            offset,
+            clamp_byte(
+              (
+                red.to_int() * weight +
+                pixels.unsafe_get(offset).to_int() * inverse +
+                127
+              ) /
+              255,
+            ),
+          )
+          pixels.unsafe_set(
+            offset + 1,
+            clamp_byte(
+              (
+                green.to_int() * weight +
+                pixels.unsafe_get(offset + 1).to_int() * inverse +
+                127
+              ) /
+              255,
+            ),
+          )
+          pixels.unsafe_set(
+            offset + 2,
+            clamp_byte(
+              (
+                blue.to_int() * weight +
+                pixels.unsafe_get(offset + 2).to_int() * inverse +
+                127
+              ) /
+              255,
+            ),
+          )
+          return true
+        }
+      }
+    }
+    false
+  } else if pixels.unsafe_get(offset + 3).to_int() == 0 {
+    let x = px.to_double() + 0.5
+    let raw = if use_length {
+      ((x - x0) * dx + y_term) / length_sq
+    } else {
+      0.0
+    }
+    let t = if spread is Clamp && raw >= 0.0 && raw <= 1.0 {
+      raw
+    } else {
+      apply_shader_spread(raw, spread)
+    }
+    if t >= 0.0 {
+      let red = clamp_byte((red_start + red_delta * t + 0.5).to_int())
+      let green = clamp_byte((green_start + green_delta * t + 0.5).to_int())
+      let blue = clamp_byte((blue_start + blue_delta * t + 0.5).to_int())
+      let alpha_byte = if fully_opaque {
+        clamp_byte(255)
+      } else {
+        clamp_byte((alpha_start + alpha_delta * t + 0.5).to_int())
+      }
+      if fully_opaque || alpha_byte.to_int() > 0 {
+        let weight = if fully_opaque {
+          covered
+        } else {
+          (alpha_byte.to_int() * covered + 127) / 255
+        }
+        if weight > 0 {
+          pixels.unsafe_set(offset, red)
+          pixels.unsafe_set(offset + 1, green)
+          pixels.unsafe_set(offset + 2, blue)
+          pixels.unsafe_set(offset + 3, clamp_byte(weight))
+          return true
+        }
+      }
+    }
+    false
+  } else {
+    let color = linear.sample(px.to_double() + 0.5, y.to_double() + 0.5)
+    blend_coverage_source_over_pixel(pixmap, px, y, color, covered, 255)
+  }
+}
+
+///|
 /// Coverage-blend one row of a plain linear gradient under SourceOver.
 ///
 /// This keeps the exact `SunLinearGradientSampler::sample` and
@@ -686,18 +912,9 @@ fn Canvas::blend_linear_gradient_coverage_row(
   first : Int32,
   end : Int32,
 ) -> Unit {
-  let pixmap = self.pixmap
-  let pixels = pixmap.pixels
-  let width = pixmap.width
   let start = first.max(left)
   let stop = end.min(left + cover.length())
-  let x0 = linear.x0
-  let y0 = linear.y0
-  let dx = linear.dx
-  let dy = linear.dy
-  let length_sq = linear.length_sq
-  let use_length = length_sq > 0.000000001
-  let spread = linear.spread
+  let use_length = linear.length_sq > 0.000000001
   let red_start = linear.start_color.r.to_int().to_double()
   let red_delta = linear.end_color.r.to_int().to_double() - red_start
   let green_start = linear.start_color.g.to_int().to_double()
@@ -708,7 +925,7 @@ fn Canvas::blend_linear_gradient_coverage_row(
   let alpha_delta = linear.end_color.a.to_int().to_double() - alpha_start
   let fully_opaque = linear.start_color.a.to_int() == 255 &&
     linear.end_color.a.to_int() == 255
-  let y_term = (y.to_double() + 0.5 - y0) * dy
+  let y_term = (y.to_double() + 0.5 - linear.y0) * linear.dy
   let mut dirty_start = end
   let mut dirty_end = first
   for px in start..<stop {
@@ -720,112 +937,118 @@ fn Canvas::blend_linear_gradient_coverage_row(
         (coverage * 255.0 + 0.5).to_int()
       }
       if covered > 0 {
-        let offset = (y * width + px) * 4
-        let mut wrote = false
-        if pixels[offset + 3].to_int() == 255 {
-          let x = px.to_double() + 0.5
-          let t = if use_length {
-            apply_shader_spread(((x - x0) * dx + y_term) / length_sq, spread)
-          } else {
-            0.0
-          }
-          if t >= 0.0 {
-            let red = clamp_byte((red_start + red_delta * t + 0.5).to_int())
-            let green = clamp_byte(
-              (green_start + green_delta * t + 0.5).to_int(),
-            )
-            let blue = clamp_byte((blue_start + blue_delta * t + 0.5).to_int())
-            let alpha_byte = if fully_opaque {
-              clamp_byte(255)
-            } else {
-              clamp_byte((alpha_start + alpha_delta * t + 0.5).to_int())
-            }
-            if fully_opaque || alpha_byte.to_int() > 0 {
-              let weight = if fully_opaque {
-                covered
-              } else {
-                (alpha_byte.to_int() * covered + 127) / 255
-              }
-              if weight == 255 {
-                pixels[offset] = red
-                pixels[offset + 1] = green
-                pixels[offset + 2] = blue
-                wrote = true
-              } else if weight > 0 {
-                let inverse = 255 - weight
-                pixels[offset] = clamp_byte(
-                  (
-                    red.to_int() * weight +
-                    pixels[offset].to_int() * inverse +
-                    127
-                  ) /
-                  255,
-                )
-                pixels[offset + 1] = clamp_byte(
-                  (
-                    green.to_int() * weight +
-                    pixels[offset + 1].to_int() * inverse +
-                    127
-                  ) /
-                  255,
-                )
-                pixels[offset + 2] = clamp_byte(
-                  (
-                    blue.to_int() * weight +
-                    pixels[offset + 2].to_int() * inverse +
-                    127
-                  ) /
-                  255,
-                )
-                wrote = true
-              }
-            }
-          }
-        } else if pixels[offset + 3].to_int() == 0 {
-          let x = px.to_double() + 0.5
-          let t = if use_length {
-            apply_shader_spread(((x - x0) * dx + y_term) / length_sq, spread)
-          } else {
-            0.0
-          }
-          if t >= 0.0 {
-            let red = clamp_byte((red_start + red_delta * t + 0.5).to_int())
-            let green = clamp_byte(
-              (green_start + green_delta * t + 0.5).to_int(),
-            )
-            let blue = clamp_byte((blue_start + blue_delta * t + 0.5).to_int())
-            let alpha_byte = if fully_opaque {
-              clamp_byte(255)
-            } else {
-              clamp_byte((alpha_start + alpha_delta * t + 0.5).to_int())
-            }
-            if fully_opaque || alpha_byte.to_int() > 0 {
-              let weight = if fully_opaque {
-                covered
-              } else {
-                (alpha_byte.to_int() * covered + 127) / 255
-              }
-              if weight > 0 {
-                pixels[offset] = red
-                pixels[offset + 1] = green
-                pixels[offset + 2] = blue
-                pixels[offset + 3] = clamp_byte(weight)
-                wrote = true
-              }
-            }
-          }
-        } else {
-          let color = linear.sample(px.to_double() + 0.5, y.to_double() + 0.5)
-          wrote = blend_coverage_source_over_pixel(
-            pixmap, px, y, color, covered, 255,
-          )
-        }
-        if wrote {
+        if self.blend_linear_gradient_pixel(
+            linear,
+            y,
+            px,
+            covered,
+            y_term,
+            use_length,
+            linear.length_sq,
+            linear.x0,
+            linear.dx,
+            red_start,
+            red_delta,
+            green_start,
+            green_delta,
+            blue_start,
+            blue_delta,
+            alpha_start,
+            alpha_delta,
+            fully_opaque,
+            linear.spread,
+          ) {
           dirty_start = dirty_start.min(px)
           dirty_end = dirty_end.max(px + 1)
         }
       }
     }
+  }
+  if dirty_start < dirty_end {
+    self.mark_dirty_bounds(dirty_start, y, dirty_end, y + 1)
+  }
+}
+
+///|
+/// Blend one straight row of a plain linear gradient under SourceOver.
+///
+/// A straight row's span is constant across the row, so coverage is analytic:
+/// interior pixels are fully covered and only the two pixels the span edges
+/// cut through carry an overlap fraction. This writes the same pixels as
+/// zeroing the cover row, accumulating the span at weight 1.0, and blending
+/// the coverage row, without the cover-array round trip. Only used for the
+/// no-hole straight-row case, where `first_px`/`end_px` bound the span's
+/// touched pixels exactly as the coverage path bounds them.
+fn Canvas::blend_linear_gradient_span_row(
+  self : Canvas,
+  linear : SunLinearGradientSampler,
+  y : Int32,
+  left : Int32,
+  right : Int32,
+  span : (Double, Double),
+  first_px : Int32,
+  end_px : Int32,
+) -> Unit {
+  let start = first_px.max(left)
+  let stop = end_px.min(right)
+  guard start < stop else { return }
+  let use_length = linear.length_sq > 0.000000001
+  let red_start = linear.start_color.r.to_int().to_double()
+  let red_delta = linear.end_color.r.to_int().to_double() - red_start
+  let green_start = linear.start_color.g.to_int().to_double()
+  let green_delta = linear.end_color.g.to_int().to_double() - green_start
+  let blue_start = linear.start_color.b.to_int().to_double()
+  let blue_delta = linear.end_color.b.to_int().to_double() - blue_start
+  let alpha_start = linear.start_color.a.to_int().to_double()
+  let alpha_delta = linear.end_color.a.to_int().to_double() - alpha_start
+  let fully_opaque = linear.start_color.a.to_int() == 255 &&
+    linear.end_color.a.to_int() == 255
+  let y_term = (y.to_double() + 0.5 - linear.y0) * linear.dy
+  let x_left = span.0
+  let x_right = span.1
+  let interior_first = x_left.ceil().to_int().max(start)
+  let interior_last = (x_right - 1.0).floor().to_int().min(stop - 1)
+  let mut dirty_start = end_px
+  let mut dirty_end = first_px
+  let mut px = start
+  while px < stop {
+    let covered = if px >= interior_first && px <= interior_last {
+      255
+    } else {
+      let overlap = (x_right.min((px + 1).to_double()) -
+      x_left.max(px.to_double())).max(0.0)
+      if overlap > 0.0 {
+        (overlap * 255.0 + 0.5).to_int()
+      } else {
+        0
+      }
+    }
+    if covered > 0 &&
+      self.blend_linear_gradient_pixel(
+        linear,
+        y,
+        px,
+        covered,
+        y_term,
+        use_length,
+        linear.length_sq,
+        linear.x0,
+        linear.dx,
+        red_start,
+        red_delta,
+        green_start,
+        green_delta,
+        blue_start,
+        blue_delta,
+        alpha_start,
+        alpha_delta,
+        fully_opaque,
+        linear.spread,
+      ) {
+      dirty_start = dirty_start.min(px)
+      dirty_end = dirty_end.max(px + 1)
+    }
+    px = px + 1
   }
   if dirty_start < dirty_end {
     self.mark_dirty_bounds(dirty_start, y, dirty_end, y + 1)
@@ -1087,6 +1310,13 @@ fn Canvas::fill_span_shape(
   } else {
     None
   }
+  let gradient_span : SunLinearGradientSampler? = if paint.blend_mode
+    is SourceOver &&
+    sampler.inverse is None {
+    sampler.linear
+  } else {
+    None
+  }
   for y in top..<bottom {
     let row_centre = y.to_double() + 0.5
     // A row that stays inside both straight bands has the same span on every
@@ -1117,11 +1347,20 @@ fn Canvas::fill_span_shape(
               span.1,
             )
           } else {
-            sun_zero_cover_range(cover, left, first_px, end_px)
-            sun_accumulate_span_coverage(cover, left, span, 1.0)
-            self.blend_coverage_row(
-              paint, sampler, y, left, cover, first_px, end_px,
-            )
+            match gradient_span {
+              Some(linear) =>
+                self.blend_linear_gradient_span_row(
+                  linear, y, left, right, span, first_px, end_px,
+                )
+              None => {
+                sun_write_straight_span_cover(
+                  cover, left, span, first_px, end_px,
+                )
+                self.blend_coverage_row(
+                  paint, sampler, y, left, cover, first_px, end_px,
+                )
+              }
+            }
           }
         Some(hole_span) => {
           let hole = sun_clip_span(hole_span(row_centre), clip_left, clip_right)
@@ -1129,11 +1368,20 @@ fn Canvas::fill_span_shape(
           let ix1 = hole.1.min(span.1)
           if ix1 <= ix0 {
             // No hole on this row after clipping: a plain full-span row.
-            sun_zero_cover_range(cover, left, first_px, end_px)
-            sun_accumulate_span_coverage(cover, left, span, 1.0)
-            self.blend_coverage_row(
-              paint, sampler, y, left, cover, first_px, end_px,
-            )
+            match gradient_span {
+              Some(linear) =>
+                self.blend_linear_gradient_span_row(
+                  linear, y, left, right, span, first_px, end_px,
+                )
+              None => {
+                sun_write_straight_span_cover(
+                  cover, left, span, first_px, end_px,
+                )
+                self.blend_coverage_row(
+                  paint, sampler, y, left, cover, first_px, end_px,
+                )
+              }
+            }
           } else {
             // The hole cancels the interior outright, so only the two side bands
             // and the pixels straddling the hole edges carry coverage. Blending

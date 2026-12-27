@@ -122,3 +122,52 @@ test "Multiply/Screen rect composite preserves source offsets" {
     }
   }
 }
+
+///|
+/// SourceOver pixmap composite matches the per-pixel reference, including
+/// the opaque-destination single-rounding lerp fast path: an all-opaque
+/// destination exercises it on every pixel, while the mixed-alpha fixture
+/// keeps the general Porter-Duff path.
+test "SourceOver pixmap composite matches the per-pixel reference" {
+  let opacities : Array[Double] = [0.0, 0.37, 0.7, 1.0]
+  let positions : Array[(Int32, Int32)] = [(-2, 1), (1, -2), (3, 2)]
+  let opaque_destination = Pixmap::new(8, 8)
+  for y in 0..<8 {
+    for x in 0..<8 {
+      let index = (x * 5 + y * 9 + 41) % 97
+      opaque_destination.set_pixel(
+        x,
+        y,
+        Color::new(
+          r=((index * 37 + 41) % 256).to_byte(),
+          g=((index * 61 + 123) % 256).to_byte(),
+          b=((index * 83 + 287) % 256).to_byte(),
+          a=255,
+        ),
+      )
+    }
+  }
+  for opacity in opacities {
+    let source = layer_blend_fixture(9, 7, 13)
+    for position in positions {
+      let (x, y) = position
+      let paint = Paint::new().set_blend_mode(SourceOver).set_opacity(opacity)
+      for destination in [opaque_destination, layer_blend_fixture(8, 8, 41)] {
+        let reference = layer_blend_reference(destination, source, x, y, paint)
+        let canvas = Canvas::new(8, 8)
+        let fast = canvas.get_pixmap()
+        for py in 0..<8 {
+          for px in 0..<8 {
+            fast.set_pixel(px, py, destination.get_pixel(px, py))
+          }
+        }
+        canvas.draw_pixmap(source, x, y, paint)
+        for py in 0..<8 {
+          for px in 0..<8 {
+            assert_eq(fast.get_pixel(px, py), reference.get_pixel(px, py))
+          }
+        }
+      }
+    }
+  }
+}

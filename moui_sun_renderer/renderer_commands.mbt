@@ -153,6 +153,7 @@ fn SunRasterRenderer::render_command(
       match canvas_scopes.pop() {
         Some(Layer) => {
           let layer_pixmap = self.canvas.get_pixmap()
+          let layer_dirty_bounds = self.canvas.get_dirty_region().bounds()
           let layer_blend = match blend_mode_stack.pop() {
             Some(m) => m
             None => SourceOver
@@ -173,7 +174,7 @@ fn SunRasterRenderer::render_command(
             Some(parent_canvas) => {
               self.canvas = parent_canvas
               self.composite_layer_pixmap(
-                layer_pixmap, layer_scope, opacity, layer_blend,
+                layer_pixmap, layer_scope, opacity, layer_blend, layer_dirty_bounds,
               )
             }
             None =>
