@@ -143,7 +143,7 @@ fn expected_gles_capabilities() -> Array[
       @render.RendererFeatureStatus::Supported,
     ),
     (@render.RendererFeature::Shadow, @render.RendererFeatureStatus::Gap),
-    (@render.RendererFeature::Text, @render.RendererFeatureStatus::Gap),
+    (@render.RendererFeature::Text, @render.RendererFeatureStatus::Partial),
     (@render.RendererFeature::Image, @render.RendererFeatureStatus::Partial),
     (@render.RendererFeature::Clip, @render.RendererFeatureStatus::Partial),
     (@render.RendererFeature::Transform, @render.RendererFeatureStatus::Partial),

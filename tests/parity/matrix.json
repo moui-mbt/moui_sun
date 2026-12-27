@@ -1239,7 +1239,8 @@
       "PushClip/PopClip",
       "PushTransform/PopTransform",
       "PushOpacity/PopOpacity",
-      "DrawImage (single, visual subset only)"
+      "DrawImage (single, visual subset only)",
+      "DrawText (single run, one atlas page only)"
     ],
     "proofFeatures": [
       "fill_rect",
@@ -1263,7 +1264,7 @@
     "textureComposite": "Proof-only internal RGBA8 texture upload sampled at a known 8,8 offset, alpha-composited at 0.5 at 32,8 over the clear target, and exercised through a rectangular-clipped draw; all pixels and checksums repeat identically. Public DrawImage is still gate-rejected and takes the one-shot CPU fallback; there is no image decoder, atlas/cache lifecycle, or transformed texture proof.",
     "gateRejectedCommands": [
       "StopsGradient multi-stop/conic brushes (FillRoundedRectBrush/StrokeRoundedRectBrush)",
-      "DrawText",
+      "DrawText beyond a single run on one atlas page (multiple runs/pages, shaping, emoji/colour glyphs)",
       "DrawShadow",
       "DrawPath",
       "DrawShaderEffect",
@@ -1394,12 +1395,13 @@
     "unknown": [
       "Windows runtime GLES proof",
       "Android runtime, emulator, or physical-device GLES proof",
-      "GLES text, public image, path, shadow, layer, filter, shader-effect, rounded/path-clip, platform-view, and overlay passes",
+      "GLES text beyond the bounded single-DrawText single-atlas-page proof (full shaping, emoji/colour glyphs, multi-run, multi-page), public image, path, shadow, layer, filter, shader-effect, rounded/path-clip, platform-view, and overlay passes",
       "GLES rotated/skewed/non-uniform transforms, layer-group opacity, and self-overlap opacity",
       "Windows/Android runtime GLES presentation; physical-desktop or hardware GLES window-surface presentation beyond the Linux Xvfb virtual proof recorded separately in presentationObservation",
       "cross-driver pixel parity against the CPU renderer"
     ],
-    "singleImage": "A single DrawImage run over the visual subset is decoded to tightly packed RGBA8 (PNG/BMP/JPEG) and lowered through the shared texture wire into one native texture upload; the shared draw_image_stretch fixture proves the four-quadrant PNG at 64x64 with repeat-identical FNV-1a64 checksums. A second DrawImage, a missing or undecodable source, or an image run outside the visual subset takes the one-shot CPU fallback. There is no atlas/cache lifecycle, async delivery, or full image parity; the internal texture_composite proof path remains available."
+    "singleImage": "A single DrawImage run over the visual subset is decoded to tightly packed RGBA8 (PNG/BMP/JPEG) and lowered through the shared texture wire into one native texture upload; the shared draw_image_stretch fixture proves the four-quadrant PNG at 64x64 with repeat-identical FNV-1a64 checksums. A second DrawImage, a missing or undecodable source, or an image run outside the visual subset takes the one-shot CPU fallback. There is no atlas/cache lifecycle, async delivery, or full image parity; the internal texture_composite proof path remains available.",
+    "singleText": "A single DrawText run over the visual subset is laid out and rasterized by the injected text engine into one 1024x1024 RGBA8 coverage atlas page and lowered through the shared text wire into pipeline-1 glyph quads; the shared draw_text_glyph_atlas fixture proves ink placement, clip scissor and vertex opacity with repeat-identical FNV-1a64 checksums. A second run, an image run, layers, filters, or a run the engine cannot lay out or rasterize onto page 0 takes the one-shot CPU fallback. There is no full shaping, emoji/colour glyph support, multi-run or multi-page text, atlas/cache lifecycle, CPU parity, physical-desktop L3, or physical GPU hardware evidence."
   },
   "d3d12Evidence": {
     "status": "partial",

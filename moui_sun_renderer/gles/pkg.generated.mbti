@@ -5,6 +5,7 @@ import {
   "moonbitlang/core/debug",
   "wzzc-dev/moui/core",
   "wzzc-dev/moui/render",
+  "wzzc-dev/moui/render/native_text",
   "wzzc-dev/moui_sun_renderer/backend",
   "wzzc-dev/moui_sun_renderer/gpu_presentation",
 }
@@ -34,6 +35,12 @@ pub fn gles_probe_ok() -> Bool
 
 pub fn gles_proof_pixels(width~ : Int32, height~ : Int32, commands~ : Array[@core.DrawCommand], clear~ : @core.Color, scale_factor? : Double) -> Result[Bytes, SunGlesProofError]
 
+pub fn gles_text_commands_supported(Array[@core.DrawCommand]) -> Bool
+
+pub fn gles_text_frame_supported(@core.DrawFrame) -> Bool
+
+pub fn gles_text_proof_pixels(width~ : Int32, height~ : Int32, commands~ : Array[@core.DrawCommand], clear~ : @core.Color, text_engine~ : @native_text.NativeTextEngine, scale_factor? : Double) -> Result[Bytes, SunGlesProofError]
+
 pub fn gles_texture_proof_pixels(width~ : Int32, height~ : Int32, commands~ : Array[@core.DrawCommand], clear~ : @core.Color, texture~ : Bytes, texture_width~ : Int32, texture_height~ : Int32, scale_factor? : Double, image_x? : Double, image_y? : Double, image_width? : Double, image_height? : Double, composite_x? : Double, composite_y? : Double, composite_width? : Double, composite_height? : Double, composite_opacity? : Double, proof_clip? : Bool) -> Result[Bytes, SunGlesProofError]
 
 pub fn sun_gles_feature_capabilities() -> Array[@render.RendererBackendFeatureCapability]
@@ -45,7 +52,7 @@ pub struct SunGlesBackend {
   // private fields
 }
 pub fn SunGlesBackend::bind(@render.HostSurface) -> Result[Self, String]
-pub fn SunGlesBackend::bind_with_probe(@render.HostSurface, probe~ : SunGlesProbe, image_source? : @render.HostImageSource) -> Result[Self, String]
+pub fn SunGlesBackend::bind_with_probe(@render.HostSurface, probe~ : SunGlesProbe, image_source? : @render.HostImageSource, text_engine? : @native_text.NativeTextEngine) -> Result[Self, String]
 pub fn SunGlesBackend::to_renderer_session(Self) -> @render.RendererSession
 pub impl @backend.SunBackend for SunGlesBackend
 
