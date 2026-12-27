@@ -18,6 +18,7 @@ export const sharedGpuProofFeatureIds = Object.freeze([
   "affine_transform",
   "opacity_nested",
   "nested_opacity_transform",
+  "shadow",
   "texture_composite",
 ]);
 
