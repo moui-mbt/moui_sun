@@ -833,6 +833,236 @@
         "transform": "fnv1a32:1044765007",
         "layer": "fnv1a32:1582491690"
       }
+    },
+    "round5": {
+      "method": "pre-change median and p95 of six independent 21-sample runs from a clean worktree at wzzc-dev/sun-cpu-perf-4 head 270b509; post-change median and p95 of six independent 21-sample runs at code commit 7a96ef5 on the same Linux x86_64 host; every run used two warmups, 21 samples, one iteration per sample, and the default non-release native build; each reported value is the median across the six run-level benchmark statistics",
+      "base_commit": "270b509ef5f37a0ad3cda8e936a2bc080ec751cd",
+      "post_code_commit": "7a96ef51c3eb118cb9bb7d5ba5cec786437724a2",
+      "build_profile": "default non-release (debug), matching rounds 1-4",
+      "host_context": {
+        "observed_at": "2026-12-27T22:02:11+08:00",
+        "os": "Ubuntu 24.04.3 LTS",
+        "kernel": "6.8.0-147-generic",
+        "arch": "x86_64",
+        "cpu": "Intel Xeon Gold 5218 at 2.30 GHz, 2 sockets x 16 cores, 32 online vCPUs under KVM",
+        "memory": "62 GiB",
+        "load_average_pre": "8.16-9.31",
+        "load_average_post": "7.60-8.04",
+        "moonbit": "0.1.20261126 (ccd306a 2026-11-26)",
+        "node": "v26.13.0",
+        "perf_event_paranoid": 4
+      },
+      "warmup_iterations": 2,
+      "measured_samples_per_run": 21,
+      "iterations_per_sample": 1,
+      "before_sample_runs": 6,
+      "after_sample_runs": 6,
+      "scenes_before": {
+        "rect": 5.1564075,
+        "rounded": 27.327697,
+        "gradient": 50.438457499999995,
+        "shadow": 55.39055649999999,
+        "text": 7.804057,
+        "image": 17.369111000000004,
+        "clip": 33.0629045,
+        "transform": 34.9687495,
+        "layer": 53.496804
+      },
+      "p95_before": {
+        "rect": 5.449309,
+        "rounded": 28.700212,
+        "gradient": 52.903541000000004,
+        "shadow": 57.709089,
+        "text": 8.220383000000002,
+        "image": 17.8986485,
+        "clip": 34.67530550000002,
+        "transform": 35.9217415,
+        "layer": 55.939533499999996
+      },
+      "scenes_after": {
+        "rect": 5.3742165,
+        "rounded": 26.300076500000003,
+        "gradient": 50.758939999999996,
+        "shadow": 55.650842499999996,
+        "text": 7.789467999999999,
+        "image": 17.305882,
+        "clip": 9.349933500000001,
+        "transform": 26.624116,
+        "layer": 51.9893525
+      },
+      "p95_after": {
+        "rect": 6.763784000000001,
+        "rounded": 27.0875,
+        "gradient": 53.633258999999995,
+        "shadow": 57.4071945,
+        "text": 8.235332,
+        "image": 18.49379,
+        "clip": 10.068668500000001,
+        "transform": 27.880264,
+        "layer": 54.520176500000005
+      },
+      "after_over_before": {
+        "rect": 1.04224,
+        "rounded": 0.962396,
+        "gradient": 1.006354,
+        "shadow": 1.004699,
+        "text": 0.998131,
+        "image": 0.99636,
+        "clip": 0.282792,
+        "transform": 0.761369,
+        "layer": 0.971822
+      },
+      "speedups": {
+        "rect": 0.9595,
+        "rounded": 1.0391,
+        "gradient": 0.9937,
+        "shadow": 0.9953,
+        "text": 1.0019,
+        "image": 1.0037,
+        "clip": 3.5362,
+        "transform": 1.3134,
+        "layer": 1.029
+      },
+      "p95_after_over_before": {
+        "rect": 1.241219,
+        "rounded": 0.943808,
+        "gradient": 1.013793,
+        "shadow": 0.994769,
+        "text": 1.001819,
+        "image": 1.033251,
+        "clip": 0.29037,
+        "transform": 0.776139,
+        "layer": 0.974627
+      },
+      "p95_speedups": {
+        "rect": 0.8057,
+        "rounded": 1.0595,
+        "gradient": 0.9864,
+        "shadow": 1.0053,
+        "text": 0.9982,
+        "image": 0.9678,
+        "clip": 3.4439,
+        "transform": 1.2884,
+        "layer": 1.026
+      },
+      "max_non_target_median_scene": "rect",
+      "max_non_target_median_ratio": 1.04224,
+      "repeat_stability": {
+        "clip_post_run_medians_ms": [
+          9.284922,
+          9.090789,
+          8.945141,
+          9.782731,
+          9.414945,
+          9.639063
+        ],
+        "clip_max_deviation_from_batch_median_percent": 4.63,
+        "transform_post_run_medians_ms": [
+          26.624039,
+          26.418833,
+          26.368612,
+          29.574924,
+          26.624193,
+          26.690074
+        ],
+        "transform_max_deviation_from_batch_median_percent": 11.08,
+        "transform_outlier_note": "five of six post runs cluster at 26.37-26.69 ms; run 4's 29.574924 ms outlier coincided with the highest sampled host load and was still faster than every pre-change run (minimum 34.028580 ms)"
+      },
+      "target_selection": "local pre-change command-bucket profiles for clip and transform plus the coordinator-supplied 2026-12-27 PR #42 paired CPU p95 report identifying transform and clip among Sun's largest relative gaps (paired p95 ratios across its two runs: transform 7.51x and 5.32x, clip 4.76x and 4.56x); the paired evidence is not modified or reproduced here and is not performance qualification",
+      "profile_evidence": {
+        "profiler": "renderer opt-in command-bucket profiler MOUI_SUN_PROFILE=1; a temporary local frame-report hook in SunRasterRenderer::render was reverted before commits and measurements",
+        "pre_change_code_commit": "270b509ef5f37a0ad3cda8e936a2bc080ec751cd",
+        "run": "--warmup 1 --samples 5 --iterations 1",
+        "debug": {
+          "build_profile": "default non-release",
+          "report": "artifacts/cpu-bench/profile-smoke.json",
+          "stderr": "artifacts/cpu-bench/profile-smoke.stderr",
+          "clip": {
+            "frames": "36-41",
+            "frame_total_ms_range": [31.387, 32.017],
+            "fill_rounded_rect_bucket_ms_range": [62.292, 63.626],
+            "nested_brush_fill_solid_ms_range": [31.112, 31.776]
+          },
+          "transform": {
+            "frames": "42-47",
+            "frame_total_ms_range": [33.789, 33.93],
+            "fill_rounded_rect_bucket_ms_range": [31.39, 31.495],
+            "fill_rounded_rect_brush_bucket_ms_range": [35.695, 35.922],
+            "nested_brush_fill_shader_ms_range": [17.846, 17.959],
+            "nested_brush_fill_solid_ms_range": [15.69, 15.742]
+          }
+        },
+        "release": {
+          "build_profile": "--release",
+          "report": "artifacts/cpu-bench/profile-release-smoke.json",
+          "stderr": "artifacts/cpu-bench/profile-release-smoke.stderr",
+          "clip": {
+            "frames": "36-41",
+            "frame_total_ms_range": [6.836, 7.478],
+            "fill_rounded_rect_bucket_ms_range": [13.312, 14.552],
+            "nested_brush_fill_solid_ms_range": [6.638, 7.252]
+          },
+          "transform": {
+            "frames": "42-47",
+            "frame_total_ms_range": [7.742, 7.934],
+            "fill_rounded_rect_bucket_ms_range": [8.15, 8.29],
+            "fill_rounded_rect_brush_bucket_ms_range": [6.919, 7.214],
+            "nested_brush_fill_shader_ms_range": [3.459, 3.606],
+            "nested_brush_fill_solid_ms_range": [4.072, 4.142]
+          }
+        },
+        "note": "command buckets are inclusive and nested readings overlap, so bucket sums are not additive and should not be compared directly to frame totals"
+      },
+      "optimizations": [
+        {
+          "scene": "clip",
+          "hotspot": "72 oversized translucent solid rounded rows under four narrow clips; debug FillRoundedRect bucket 62.292-63.626 ms with nested BrushFillSolid 31.112-31.776 ms, and release clip frames 6.836-7.478 ms dominated by the same rounded-fill work",
+          "change": "clamp rounded outer and hole spans to the integer clip bounds before coverage accumulation, detect curved rows whose clipped sub-scanline spans all collapse to the same full span and reuse the straight-row coverage/blit path, and add an exact full-coverage translucent SourceOver interior LUT path for opaque destinations while retaining the general helper for non-opaque destinations",
+          "before_median_ms": 33.0629045,
+          "after_median_ms": 9.349933500000001,
+          "before_p95_ms": 34.67530550000002,
+          "after_p95_ms": 10.068668500000001,
+          "ratio": 0.282792,
+          "speedup": 3.5362,
+          "p95_ratio": 0.29037,
+          "p95_speedup": 3.4439
+        },
+        {
+          "scene": "transform",
+          "hotspot": "rotated gradient cards use generic fill_path, while the scaled rounded grid is dominated by rounded fills; debug transform frames 33.789-33.930 ms report FillRoundedRect 31.390-31.495 ms and FillRoundedRectBrush 35.695-35.922 ms with nested BrushFillShader 17.846-17.959 ms, and release frames 7.742-7.934 ms show the same two command families",
+          "change": "insertion-sort each generic fill_path scanline's edge crossings and build suffix winding sums, then advance one cursor per sample row across monotonically increasing sample x coordinates; NaN crossings fall back to the original containment scan so odd-even parity and non-zero winding remain exact",
+          "before_median_ms": 34.9687495,
+          "after_median_ms": 26.624116,
+          "before_p95_ms": 35.9217415,
+          "after_p95_ms": 27.880264,
+          "ratio": 0.761369,
+          "speedup": 1.3134,
+          "p95_ratio": 0.776139,
+          "p95_speedup": 1.2884
+        }
+      ],
+      "checksums_match_round_4": true,
+      "checksums": {
+        "rect": "fnv1a32:1441775045",
+        "rounded": "fnv1a32:4159197229",
+        "gradient": "fnv1a32:1248592228",
+        "shadow": "fnv1a32:1010380470",
+        "text": "fnv1a32:3370805912",
+        "image": "fnv1a32:2153114261",
+        "clip": "fnv1a32:753448133",
+        "transform": "fnv1a32:1044765007",
+        "layer": "fnv1a32:1582491690"
+      },
+      "raw_evidence": {
+        "pre": "artifacts/cpu-bench/round5-pre/run-{1..6}.{json,md}",
+        "post": "artifacts/cpu-bench/round5-post/run-{1..6}.{json,md}",
+        "post_host_context": "artifacts/cpu-bench/round5-post/host-context.txt",
+        "post_load_log": "artifacts/cpu-bench/round5-post/loads.txt",
+        "profiles": [
+          "artifacts/cpu-bench/profile-smoke.{json,md,stderr}",
+          "artifacts/cpu-bench/profile-release-smoke.{json,md,stderr}"
+        ]
+      }
     }
   }
 }
