@@ -43,6 +43,18 @@ frame checksums, so the failure outcome is double-run stable. No
 superiority claim follows in either direction, and MyGo, NSGo, GPUI,
 CPUI, and Rune remain `unknown`.
 
+One exception is recorded outside the capability cells: the standalone MyGo
+headless CPU harness in `benchmarks/competitors/mygo/` measured
+`v1.0.0-beta.14` on 2026-12-28 with 8 of the 9 fixed scenes (`layer`
+explicitly unavailable). Those numbers are a full headless render pipeline
+(mount, layout, Painter construction, CPU rasterization, fresh RGBA
+allocation), a different workload class from the renderer-frame-work-only Sun
+and Skia baselines, so they remain `not-comparable` side-by-side labels and do
+not change any capability status, the `unknown` paired-performance boundary,
+or any superiority claim. See
+[docs/cpu_benchmark.md](cpu_benchmark.md#mygo-headless-cpu-evidence-separate-workload-class)
+and `benchmarks/competitors/mygo/evidence/`.
+
 ## Exact Identities
 
 Ambiguous names were resolved to these exact projects:

@@ -1,0 +1,1054 @@
+{
+  "schemaVersion": 1,
+  "kind": "moui-sun-mygo-repeat-consistency",
+  "status": "passed",
+  "profile": "full",
+  "protocolId": "mygo-headless-cpu-512-v1",
+  "comparison": {
+    "mode": "repeat-determinism-and-separate-timings",
+    "workloadClass": "full-headless-render-pipeline",
+    "baselineClass": "renderer-frame-work-only",
+    "runTimings": "separate",
+    "pooled": false,
+    "ratiosComputed": false,
+    "superiorityClaimed": false,
+    "caveat": "Repeat checks verify stable metadata and deterministic frames across two runs. MyGo's full headless render pipeline remains a different workload class from published Sun and Skia renderer-frame-work-only baselines. Run 1 and run 2 timings are displayed separately: no pooling, ratios, or superiority claims."
+  },
+  "checks": {
+    "inputValidationRun1": true,
+    "inputValidationRun2": true,
+    "profileMatchesExpected": true,
+    "reportEnvelopeIdentical": true,
+    "protocolIdentical": true,
+    "stableHostIdentical": true,
+    "toolchainIdentical": true,
+    "repositoryMetadataIdentical": true,
+    "harnessFingerprintAndFilesIdentical": true,
+    "mygoIdentityIdentical": true,
+    "baselineContextIdentical": true,
+    "workloadBoundaryIdentical": true,
+    "correctnessGateIdentical": true,
+    "correctnessEnvironmentIdentical": true,
+    "shadowControlIdentical": true,
+    "sceneSetsIdentical": true,
+    "sceneMetadataIdentical": true,
+    "sceneFramesAndCoverageIdentical": true,
+    "sceneGatesIdentical": true,
+    "layerUnavailableIdentical": true
+  },
+  "errors": [],
+  "runs": {
+    "run1": {
+      "observedAtUtc": "2026-12-27T19:13:16Z",
+      "observedAtLocal": "2026-12-28T03:13:16+08:00",
+      "timezone": "Asia/Shanghai",
+      "command": [
+        "/home/chuang/.cache/mygo-bench/build/mygo-bench",
+        "--json-out",
+        "/tmp/mygo-bench-out/run1.json",
+        "--md-out",
+        "/tmp/mygo-bench-out/run1.md"
+      ],
+      "loadAverage": {
+        "oneMinute": 14.46,
+        "fiveMinutes": 10.8,
+        "fifteenMinute": 8.85
+      }
+    },
+    "run2": {
+      "observedAtUtc": "2026-12-27T19:13:18Z",
+      "observedAtLocal": "2026-12-28T03:13:18+08:00",
+      "timezone": "Asia/Shanghai",
+      "command": [
+        "/home/chuang/.cache/mygo-bench/build/mygo-bench",
+        "--json-out",
+        "/tmp/mygo-bench-out/run2.json",
+        "--md-out",
+        "/tmp/mygo-bench-out/run2.md"
+      ],
+      "loadAverage": {
+        "oneMinute": 14.02,
+        "fiveMinutes": 10.77,
+        "fifteenMinute": 8.85
+      }
+    }
+  },
+  "metadata": {
+    "protocol": {
+      "id": "mygo-headless-cpu-512-v1",
+      "sceneWidth": 512,
+      "sceneHeight": 512,
+      "scaleFactor": 1,
+      "warmup": 2,
+      "samples": 21,
+      "iterations": 1,
+      "buildMode": "release",
+      "timedOperation": "fresh ui.Render(view, 512, 512, 1) with MYGO_GPU=0; each timed render mounts/lays out/paints and allocates a 512x512 RGBA frame",
+      "clock": "Go time.Now/time.Since monotonic wall clock around each fresh ui.Render",
+      "statistic": "per-iteration timing; median; nearest-rank p95; raw samples retained",
+      "sceneIDs": [
+        "rect",
+        "rounded",
+        "gradient",
+        "shadow",
+        "text",
+        "image",
+        "clip",
+        "transform",
+        "layer"
+      ]
+    },
+    "host": {
+      "os": "linux",
+      "distribution": "Ubuntu 24.04.3 LTS",
+      "version": "24.04",
+      "kernel": "6.8.0-147-generic",
+      "architecture": "x86_64",
+      "cpuModel": "Intel(R) Xeon(R) Gold 5218 CPU @ 2.30GHz",
+      "logicalCPUs": 32,
+      "sockets": 2,
+      "physicalCores": 32,
+      "threadsPerCore": 1,
+      "virtualization": "kvm",
+      "gpu": {
+        "physical": "none observed",
+        "devices": [
+          {
+            "driver": "bochs-drm",
+            "vendor": "0x1234",
+            "device": "0x1111",
+            "class": "0x030000"
+          }
+        ],
+        "acceleration": "no usable physical GPU observed; virtual display device only, not used by MYGO_GPU=0"
+      },
+      "powerMode": {
+        "label": "unspecified-no-readable-profile",
+        "source": "/sys/devices/system/cpu/cpu0/cpufreq/scaling_governor is absent or unreadable"
+      },
+      "timezone": "Asia/Shanghai"
+    },
+    "toolchain": {
+      "goVersion": "go1.27.5",
+      "minimumGoVersion": "1.27.3",
+      "goBinary": "/home/chuang/.local/go/bin/go",
+      "goBinarySha256": "sha256:309fc42328fbde1e2e57f9f464c0114f7c2a87cd9096c054ea7fb258894168c9",
+      "gomodcache": "/home/chuang/.cache/mygo-bench/gomodcache",
+      "gocache": "/home/chuang/.cache/mygo-bench/gocache",
+      "goos": "linux",
+      "goarch": "amd64",
+      "cgoEnabled": "0",
+      "gotoolchain": "local",
+      "buildMode": "release (Go compiler default optimization; no debug flags)",
+      "buildCommand": "go build -trimpath -buildvcs=false -o /home/chuang/.cache/mygo-bench/build/mygo-bench .",
+      "buildFlags": [
+        "-trimpath",
+        "-buildvcs=false"
+      ],
+      "harnessBinary": "/home/chuang/.cache/mygo-bench/build/mygo-bench",
+      "harnessBinarySha256": "sha256:c2292bd4e9fe4617d9ff568becb6fc30e8eb668f213f6abbbb124cc62cef829c",
+      "module": {
+        "path": "github.com/egoist/mygo",
+        "version": "v1.0.0-beta.14",
+        "checksum": "h1:4H3bIkT94odXl/WHvI5QoVVt96+JXWMOJY/EyUUiw64=",
+        "zipSha256": "sha256:947fde08adc78a2aef6bc68f4df242fe131483dfc56b37b6aada4d1b171fc796",
+        "modSha256": "sha256:cfc505739c6538d940370ecf375d1f4e6e97eafb7488f3dbb6c546cac41e740f",
+        "minimumGoVersion": "1.27.3"
+      },
+      "dependencies": [
+        {
+          "path": "github.com/ebitengine/purego",
+          "version": "v0.11.1",
+          "sum": "h1:2zpWRSQNVKN4eKsKO9eM1ILDgWfYMY9GwqRmK6XeQ/0="
+        },
+        {
+          "path": "github.com/egoist/mygo",
+          "version": "v1.0.0-beta.14",
+          "sum": "h1:4H3bIkT94odXl/WHvI5QoVVt96+JXWMOJY/EyUUiw64="
+        },
+        {
+          "path": "github.com/go-text/typesetting",
+          "version": "v0.3.5",
+          "sum": "h1:XZPUooClHY0Vf/rFyUyuPRNEkawARaFzLMQcXLSEyPk="
+        },
+        {
+          "path": "golang.org/x/image",
+          "version": "v0.46.0",
+          "sum": "h1:b1+oYj0Jbp6K5MDT4i4/eZpYlk3V8SJhhDKh6LBHAyQ="
+        },
+        {
+          "path": "golang.org/x/text",
+          "version": "v0.43.0",
+          "sum": "h1:1QivrlhwAsnMOcqgOdl9my7s9OyZl8O5/UGUTJVXoWc="
+        }
+      ]
+    },
+    "mygo": {
+      "id": "mygo",
+      "name": "MyGo",
+      "repository": "https://github.com/egoist/mygo",
+      "version": "v1.0.0-beta.14",
+      "commit": "de401c21db371f73ddabc8e84c596c78105f31ac",
+      "publishedAt": "2026-12-17T19:24:32Z",
+      "minimumGoVersion": "1.27.3",
+      "pinSource": "docs/competitive-matrix.json MyGo identity evidence observed 2026-12-19; release tag v1.0.0-beta.14 at de401c21db371f73ddabc8e84c596c78105f31ac.",
+      "pinRationale": "The registry/competitive entry pins v1.0.0-beta.14. This harness keeps that pin for an auditable measurement rather than silently adopting a newer tag; no registry, matrix, version, or pin file is modified.",
+      "identityObservedAt": "2026-12-28T00:27:01+08:00",
+      "newerTags": [
+        {
+          "tag": "v1.0.0-beta.15",
+          "commit": "646d637b824b4836faaec20f4203d08679d149e4",
+          "publishedAt": "2026-12-22T23:27:40Z"
+        },
+        {
+          "tag": "v1.0.0-beta.16",
+          "commit": "0ead0c07101e904f82fa9d5882052007ae6ed87c",
+          "publishedAt": "2026-12-25T00:44:05Z"
+        },
+        {
+          "tag": "v1.0.0-beta.17",
+          "commit": "a50dce03bec3565d10d4550e736e162928b959e5",
+          "publishedAt": "2026-12-26T20:42:53Z"
+        }
+      ],
+      "versionDifference": "Official tags beta.15-beta.17 exist after beta.14. Both beta.14 and beta.17 declare go 1.27.3, but beta.17's module metadata adds direct compression/media dependencies (including klauspost/compress v1.18.6 and audio codec modules) absent from beta.14's direct requirements. This PR does not benchmark beta.17 or assert API/performance equivalence.",
+      "officialMainHead": {
+        "commit": "e1c08b24ddae6ff8bc2cdbc88ef684e8415d2ae2",
+        "committedAt": "2026-12-27T16:20:22Z",
+        "observedAt": "2026-12-28T00:27:01+08:00",
+        "note": "Current official main observed through the GitHub commits API during harness implementation; it is later than both the beta.14 tag and the matrix's stale main snapshot."
+      },
+      "registryMainEvidence": {
+        "commit": "cb201aeca857ae8b5294f90bbc22bb197c1f89eb",
+        "observedAt": "2026-12-20",
+        "note": "docs/competitive-matrix.json still records this older MyGo main snapshot; this harness leaves the matrix untouched and reports the drift here."
+      }
+    },
+    "repository": {
+      "root": "/home/chuang/orca/workspaces/MoUI-Sun/mygo-bench",
+      "head": "d543d44384a2843110e1407b4965d2d61998f8e5",
+      "branch": "wzzc-dev/mygo-bench",
+      "cleanStart": true,
+      "dirtyPaths": [],
+      "harnessFingerprint": "sha256:87561f0d2c25c1e2c491807e86d917b70b4e6c6b913231bad9951dea1af5c19e",
+      "harnessFiles": {
+        "README.md": "sha256:3f5c44f0c425cd95b600481265d34f9154eafeebeedf98cbb1b7d228058d8ea0",
+        "baseline-context.json": "sha256:29845747ae560b4991523a4476fe92f812f77a3b18c796fa5e2ab55ee6abf600",
+        "baseline-context.md": "sha256:fa1362733772173cc6982837bec6ec0d32d36981c9388371a55ea834ebc78241",
+        "gate.go": "sha256:b056a2cfbd4214760ae0c2062b9c9727891dec54bf2c417dfabea86f7c7cc523",
+        "gate_test.go": "sha256:86d2e73985a3ba5fb62bf2fabc3b3fab70d2058a4564a8ea98b0cdc7ae909aa9",
+        "go.mod": "sha256:6c3870c5f955ec8f48581518c6c0a4d3236913d134334a91f50febb55279d5c3",
+        "go.sum": "sha256:8e978f06cca209588b6906efb51b2537bfffe91c26aef68c3f30fae3dddffef0",
+        "main.go": "sha256:ffeff2ab534c4abae5f157a573a0a4572a289e427e902afbce0fbf3e8a120afa",
+        "metadata.go": "sha256:0293170fee8a04ce05220ec0f59419791a9a0b9a7839a988eb53875af36cd205",
+        "repeat-consistency.mjs": "sha256:b4b57ae9853383b27a1cfa0e354f73f8fdb2f99b1d2e808b45540da6969de6e3",
+        "repeat-consistency.test.mjs": "sha256:adb0576ca678b7411aac42116a614ee92b55feeb8aeddc2cc30b2b7bc7457a22",
+        "scenes.go": "sha256:6e9bfc388d08ab374749a29bf28b8049dd75c1be678b15c6d2dced37d4bb5350",
+        "stats.go": "sha256:b6cb5e7513c2c896a33dbda4bb0e0f934dd3830b259724ea0390711b6fe8d589",
+        "stats_test.go": "sha256:94b7441e9dd5a5c01d7fa1cd5892cfa687322c913cd6d7e9ad07790888974f98",
+        "test-fixture.mjs": "sha256:99342e579cfe83475646b3e0ddc5485ebaeb11fc2815392f3bcc44ae9f1030f9",
+        "validate-report.mjs": "sha256:135283ca3e99fb1eda75fbb77489f947f13a68d93584f2579c8ab62db24be082",
+        "validate-report.test.mjs": "sha256:9535b3a07bbf007df2082883a67838285f00573bc8ec0a49b711d384c8c34af4"
+      }
+    },
+    "baselineContext": {
+      "path": "benchmarks/competitors/mygo/baseline-context.json",
+      "sha256": "sha256:29845747ae560b4991523a4476fe92f812f77a3b18c796fa5e2ab55ee6abf600",
+      "comparison": "separate-label-only",
+      "paired": false,
+      "pooled": false,
+      "ratiosComputed": false,
+      "superiorityClaimed": false
+    },
+    "workloadBoundary": {
+      "class": "full-headless-render-pipeline",
+      "baselineClass": "renderer-frame-work-only",
+      "includes": [
+        "UI tree mount and layout",
+        "Paint command construction through public MyGo Painter APIs",
+        "CPU rasterization on the MYGO_GPU=0 path",
+        "fresh 512x512 *image.RGBA frame allocation"
+      ],
+      "baselineIncludes": [
+        "Sun/Skia renderer work for a prebuilt draw-command batch",
+        "presentation and UI framework overhead excluded by the baseline protocol"
+      ],
+      "paired": false,
+      "pooled": false,
+      "ratiosComputed": false,
+      "superiorityClaimed": false,
+      "caveat": "MyGo's ui.Render includes the full headless mount/layout/paint/raster/allocation pipeline. Published Sun and Skia paired evidence measures renderer-frame work only. These are separate workload classes: compare side-by-side labels only; do not pool data, compute ratios, or infer superiority."
+    },
+    "correctnessGate": {
+      "status": "passed",
+      "environment": {
+        "MYGO_GPU": "0",
+        "CGO_ENABLED": "0",
+        "GOTOOLCHAIN": "local",
+        "headlessRender": true,
+        "cpuPath": true,
+        "scaleFactor": 1,
+        "cachesOutsideRepo": true,
+        "binariesOutsideRepo": true,
+        "cleanStart": true
+      },
+      "shadowControl": {
+        "status": "passed",
+        "blurredChecksum": "sha256:bcb063fcea6f077aff87a92cc62409f5f439660c87ec06feed4ad5bcbf6cba2a",
+        "controlFrame": {
+          "width": 512,
+          "height": 512,
+          "stride": 2048,
+          "pixLength": 1048576,
+          "alpha255": 262144,
+          "checksum": "sha256:156b6725070715c5166c4a978ac41901a1b628ab7da9dde48048801267e31a25",
+          "nonclearPixels": 228896,
+          "nonclearFraction": 0.8731689453125,
+          "clearRGBA": {
+            "r": 242,
+            "g": 242,
+            "b": 245,
+            "a": 255
+          },
+          "coverageBounds": {
+            "min": 0.8,
+            "max": 0.95
+          }
+        },
+        "deterministicRepeat": true,
+        "deterministicChecksumMatch": true,
+        "boundsValid": true,
+        "alphaAll255": true,
+        "cpuPath": true,
+        "scaleOne": true,
+        "clearMatches": true,
+        "nonblank": true,
+        "changedPixels": 32616,
+        "changedPixelsInsideBand": 25186,
+        "changedPixelsOutsideBand": 7430,
+        "materialBlurChanged": true,
+        "bandYMin": 252,
+        "bandYMax": 344
+      }
+    },
+    "summary": {
+      "measured": 8,
+      "unavailable": 1,
+      "unavailableSceneIds": [
+        "layer"
+      ]
+    }
+  },
+  "scenes": [
+    {
+      "id": "rect",
+      "status": "measured",
+      "description": "clear plus a 64-cell opaque/translucent FillRect grid",
+      "frameMatches": true,
+      "dimensionsMatch": true,
+      "coverageMatches": true,
+      "checksumMatches": true,
+      "gateMatches": true,
+      "run1": {
+        "checksum": "sha256:59c472869d7b4311c157f33675e83a2a6f4996e62970a354da4856b728ddc58d",
+        "nonclearFraction": 0.765625,
+        "skipReason": null,
+        "timing": {
+          "sampleCount": 21,
+          "medianMs": 2.393329,
+          "p95Ms": 3.316129,
+          "minMs": 1.848042,
+          "maxMs": 3.551532,
+          "meanMs": 2.449820857142857,
+          "elapsedMs": 51.446237999999994,
+          "iterationsPerSecond": 408.1931121960755,
+          "samplesMs": [
+            2.689141,
+            3.019397,
+            2.850751,
+            3.551532,
+            2.096871,
+            1.8826859999999999,
+            1.848042,
+            1.9117920000000002,
+            2.7672869999999996,
+            1.894288,
+            2.362035,
+            1.884917,
+            1.927125,
+            2.7304370000000002,
+            2.393329,
+            2.171991,
+            2.168335,
+            2.595212,
+            3.316129,
+            2.684095,
+            2.700846
+          ]
+        }
+      },
+      "run2": {
+        "checksum": "sha256:59c472869d7b4311c157f33675e83a2a6f4996e62970a354da4856b728ddc58d",
+        "nonclearFraction": 0.765625,
+        "skipReason": null,
+        "timing": {
+          "sampleCount": 21,
+          "medianMs": 2.249194,
+          "p95Ms": 3.64365,
+          "minMs": 1.8332190000000002,
+          "maxMs": 3.907909,
+          "meanMs": 2.392871380952381,
+          "elapsedMs": 50.250299000000005,
+          "iterationsPerSecond": 417.9079611048682,
+          "samplesMs": [
+            1.906848,
+            1.9046720000000001,
+            1.8332190000000002,
+            1.90968,
+            3.907909,
+            2.249194,
+            1.944412,
+            1.9203,
+            3.64365,
+            2.760971,
+            2.196052,
+            1.9662579999999998,
+            2.490415,
+            1.865108,
+            2.3999070000000002,
+            2.0803369999999997,
+            3.244781,
+            2.516944,
+            2.483554,
+            2.580018,
+            2.4460699999999997
+          ]
+        }
+      }
+    },
+    {
+      "id": "rounded",
+      "status": "measured",
+      "description": "36 rounded fills with mixed fills and one stroked ring",
+      "frameMatches": true,
+      "dimensionsMatch": true,
+      "coverageMatches": true,
+      "checksumMatches": true,
+      "gateMatches": true,
+      "run1": {
+        "checksum": "sha256:6cbac8f3cf1368d4d73ca396c3993a022ae3a8ecaa17b876dc3e9cebbd640379",
+        "nonclearFraction": 0.72540283203125,
+        "skipReason": null,
+        "timing": {
+          "sampleCount": 21,
+          "medianMs": 7.214773,
+          "p95Ms": 12.000023,
+          "minMs": 2.7531410000000003,
+          "maxMs": 13.01896,
+          "meanMs": 6.893684666666667,
+          "elapsedMs": 144.767378,
+          "iterationsPerSecond": 145.06030495350961,
+          "samplesMs": [
+            3.441497,
+            3.205057,
+            2.7531410000000003,
+            3.1580660000000003,
+            3.181216,
+            3.859952,
+            5.56084,
+            6.274827999999999,
+            7.734727,
+            7.214773,
+            11.235308,
+            13.01896,
+            12.000023,
+            8.762032,
+            8.80117,
+            8.129495,
+            8.587623,
+            9.362020000000001,
+            8.342122999999999,
+            4.965289,
+            5.179238
+          ]
+        }
+      },
+      "run2": {
+        "checksum": "sha256:6cbac8f3cf1368d4d73ca396c3993a022ae3a8ecaa17b876dc3e9cebbd640379",
+        "nonclearFraction": 0.72540283203125,
+        "skipReason": null,
+        "timing": {
+          "sampleCount": 21,
+          "medianMs": 3.391581,
+          "p95Ms": 4.233952,
+          "minMs": 2.240637,
+          "maxMs": 5.3526169999999995,
+          "meanMs": 3.278964857142858,
+          "elapsedMs": 68.85826200000001,
+          "iterationsPerSecond": 304.9742963306276,
+          "samplesMs": [
+            3.391581,
+            2.72415,
+            3.783033,
+            2.499288,
+            2.240637,
+            2.549532,
+            4.233952,
+            3.710546,
+            3.718088,
+            3.7607920000000004,
+            2.998317,
+            2.437573,
+            2.532195,
+            3.82443,
+            5.3526169999999995,
+            3.734121,
+            3.1588190000000003,
+            2.718627,
+            2.374954,
+            3.7082550000000003,
+            3.406755
+          ]
+        }
+      }
+    },
+    {
+      "id": "gradient",
+      "status": "measured",
+      "description": "four large diagonal rounded gradients plus eight gradient bars",
+      "frameMatches": true,
+      "dimensionsMatch": true,
+      "coverageMatches": true,
+      "checksumMatches": true,
+      "gateMatches": true,
+      "run1": {
+        "checksum": "sha256:60fa2f71f27b4a7790fd36b9ff799e05e764dacb896d8198e668a20aecd91898",
+        "nonclearFraction": 0.8947257995605469,
+        "skipReason": null,
+        "timing": {
+          "sampleCount": 21,
+          "medianMs": 10.116107,
+          "p95Ms": 12.075977,
+          "minMs": 8.035915,
+          "maxMs": 12.441996,
+          "meanMs": 9.99571266666667,
+          "elapsedMs": 209.90996600000005,
+          "iterationsPerSecond": 100.04289172244444,
+          "samplesMs": [
+            10.999694000000002,
+            12.441996,
+            12.075977,
+            11.141234,
+            10.654064,
+            11.155171000000001,
+            8.422799,
+            8.035915,
+            8.174129,
+            8.604868999999999,
+            10.116107,
+            9.097767,
+            8.561167,
+            9.363952,
+            9.190396,
+            8.945793,
+            9.602098,
+            11.496472,
+            10.613788000000001,
+            10.583332,
+            10.633246000000002
+          ]
+        }
+      },
+      "run2": {
+        "checksum": "sha256:60fa2f71f27b4a7790fd36b9ff799e05e764dacb896d8198e668a20aecd91898",
+        "nonclearFraction": 0.8947257995605469,
+        "skipReason": null,
+        "timing": {
+          "sampleCount": 21,
+          "medianMs": 8.674498,
+          "p95Ms": 9.801903000000001,
+          "minMs": 7.627773,
+          "maxMs": 10.364459,
+          "meanMs": 8.539543095238097,
+          "elapsedMs": 179.330405,
+          "iterationsPerSecond": 117.10228390997052,
+          "samplesMs": [
+            8.674498,
+            7.898067999999999,
+            7.627773,
+            7.782391,
+            7.701556,
+            8.041815000000001,
+            8.043861,
+            9.801903000000001,
+            8.805076999999999,
+            8.928175,
+            8.869705,
+            10.364459,
+            9.124201,
+            9.026292,
+            7.793368,
+            7.838127999999999,
+            8.397208,
+            8.793553000000001,
+            7.633525000000001,
+            8.782517,
+            9.402332
+          ]
+        }
+      }
+    },
+    {
+      "id": "shadow",
+      "status": "measured",
+      "description": "four cached rounded shadows plus one live full-surface blur filter",
+      "frameMatches": true,
+      "dimensionsMatch": true,
+      "coverageMatches": true,
+      "checksumMatches": true,
+      "gateMatches": true,
+      "run1": {
+        "checksum": "sha256:bcb063fcea6f077aff87a92cc62409f5f439660c87ec06feed4ad5bcbf6cba2a",
+        "nonclearFraction": 0.8757781982421875,
+        "skipReason": null,
+        "timing": {
+          "sampleCount": 21,
+          "medianMs": 13.68191,
+          "p95Ms": 18.433416,
+          "minMs": 10.940149,
+          "maxMs": 19.96939,
+          "meanMs": 14.380422142857144,
+          "elapsedMs": 301.98886500000003,
+          "iterationsPerSecond": 69.5389878034079,
+          "samplesMs": [
+            16.318724,
+            13.68191,
+            10.940149,
+            17.379125,
+            15.086461,
+            12.679895,
+            11.411694,
+            11.086867,
+            15.896032000000002,
+            19.96939,
+            12.346852,
+            12.377713,
+            11.12266,
+            14.086711,
+            17.871338,
+            16.164928,
+            13.430653000000001,
+            18.433416,
+            18.144699,
+            11.72659,
+            11.833058000000001
+          ]
+        }
+      },
+      "run2": {
+        "checksum": "sha256:bcb063fcea6f077aff87a92cc62409f5f439660c87ec06feed4ad5bcbf6cba2a",
+        "nonclearFraction": 0.8757781982421875,
+        "skipReason": null,
+        "timing": {
+          "sampleCount": 21,
+          "medianMs": 14.755568,
+          "p95Ms": 18.946738,
+          "minMs": 10.74918,
+          "maxMs": 18.951664,
+          "meanMs": 14.516915952380952,
+          "elapsedMs": 304.855235,
+          "iterationsPerSecond": 68.88515462101216,
+          "samplesMs": [
+            10.74918,
+            10.893353999999999,
+            12.159424,
+            16.156598000000002,
+            11.398402,
+            15.490609000000001,
+            14.755568,
+            14.776474,
+            18.951664,
+            16.932139999999997,
+            16.198677,
+            18.62112,
+            14.911150999999998,
+            12.554502000000001,
+            11.251487,
+            13.51437,
+            13.387658,
+            12.905575,
+            18.946738,
+            17.281000000000002,
+            13.019544
+          ]
+        }
+      }
+    },
+    {
+      "id": "text",
+      "status": "measured",
+      "description": "eight 32 px text runs, mask cache warm after warmup",
+      "frameMatches": true,
+      "dimensionsMatch": true,
+      "coverageMatches": true,
+      "checksumMatches": true,
+      "gateMatches": true,
+      "run1": {
+        "checksum": "sha256:2998b748597593906571c6a387d3681fbdfee4d2f49def08a0381cbf5f3e80b6",
+        "nonclearFraction": 0.09015655517578125,
+        "skipReason": null,
+        "timing": {
+          "sampleCount": 21,
+          "medianMs": 1.84524,
+          "p95Ms": 2.406871,
+          "minMs": 1.672181,
+          "maxMs": 8.831189,
+          "meanMs": 2.256813333333333,
+          "elapsedMs": 47.39308,
+          "iterationsPerSecond": 443.1026639332156,
+          "samplesMs": [
+            1.751641,
+            1.778987,
+            1.721033,
+            2.292174,
+            1.763097,
+            1.74499,
+            1.694106,
+            1.672181,
+            2.151172,
+            2.308716,
+            2.255845,
+            1.76651,
+            1.7025899999999998,
+            2.406871,
+            1.9820710000000001,
+            2.024793,
+            2.04756,
+            1.8832659999999999,
+            8.831189,
+            1.769048,
+            1.84524
+          ]
+        }
+      },
+      "run2": {
+        "checksum": "sha256:2998b748597593906571c6a387d3681fbdfee4d2f49def08a0381cbf5f3e80b6",
+        "nonclearFraction": 0.09015655517578125,
+        "skipReason": null,
+        "timing": {
+          "sampleCount": 21,
+          "medianMs": 1.685176,
+          "p95Ms": 2.71916,
+          "minMs": 1.564981,
+          "maxMs": 3.0005919999999997,
+          "meanMs": 1.8725796190476183,
+          "elapsedMs": 39.32417199999998,
+          "iterationsPerSecond": 534.0226871146838,
+          "samplesMs": [
+            1.685176,
+            2.6741479999999997,
+            1.827056,
+            1.564981,
+            1.643191,
+            3.0005919999999997,
+            1.669515,
+            1.673692,
+            1.689631,
+            1.635651,
+            2.71916,
+            1.7163490000000001,
+            1.771644,
+            1.655022,
+            1.6598769999999998,
+            2.029294,
+            1.677292,
+            1.659789,
+            1.728488,
+            1.68013,
+            1.963494
+          ]
+        }
+      }
+    },
+    {
+      "id": "image",
+      "status": "measured",
+      "description": "eight bilinear-scaled 64x64 checker bitmap draws covering 120x180 frames",
+      "frameMatches": true,
+      "dimensionsMatch": true,
+      "coverageMatches": true,
+      "checksumMatches": true,
+      "gateMatches": true,
+      "run1": {
+        "checksum": "sha256:c84f2dbd5fa136bbeea48b5db0d77d856228be70cbadad7bced5f48f6185040e",
+        "nonclearFraction": 0.6591796875,
+        "skipReason": null,
+        "timing": {
+          "sampleCount": 21,
+          "medianMs": 13.06559,
+          "p95Ms": 17.264204,
+          "minMs": 9.801141,
+          "maxMs": 18.062414,
+          "meanMs": 13.096834047619046,
+          "elapsedMs": 275.03351499999997,
+          "iterationsPerSecond": 76.35433085309623,
+          "samplesMs": [
+            13.087805,
+            18.062414,
+            17.264204,
+            15.873288999999998,
+            13.858229,
+            15.559336,
+            12.274438,
+            12.145726000000002,
+            10.558705,
+            10.273924000000001,
+            10.77845,
+            13.06559,
+            12.590131,
+            13.776849,
+            13.425592,
+            14.150322,
+            9.801141,
+            11.309673,
+            11.517294000000001,
+            11.974323,
+            13.68608
+          ]
+        }
+      },
+      "run2": {
+        "checksum": "sha256:c84f2dbd5fa136bbeea48b5db0d77d856228be70cbadad7bced5f48f6185040e",
+        "nonclearFraction": 0.6591796875,
+        "skipReason": null,
+        "timing": {
+          "sampleCount": 21,
+          "medianMs": 10.820209,
+          "p95Ms": 18.904075,
+          "minMs": 10.040544,
+          "maxMs": 19.55801,
+          "meanMs": 12.65091461904762,
+          "elapsedMs": 265.66920700000003,
+          "iterationsPerSecond": 79.0456682471296,
+          "samplesMs": [
+            10.040544,
+            10.212842,
+            10.329503,
+            11.528643,
+            10.725046,
+            10.651541,
+            10.651007,
+            11.20676,
+            10.414408,
+            10.820209,
+            10.674027,
+            10.79653,
+            12.195159,
+            10.72433,
+            13.246476,
+            15.192933,
+            18.904075,
+            15.968377999999998,
+            14.541335,
+            17.287450999999997,
+            19.55801
+          ]
+        }
+      }
+    },
+    {
+      "id": "clip",
+      "status": "measured",
+      "description": "four narrow clip bands over 72 oversized rounded rows",
+      "frameMatches": true,
+      "dimensionsMatch": true,
+      "coverageMatches": true,
+      "checksumMatches": true,
+      "gateMatches": true,
+      "run1": {
+        "checksum": "sha256:a0f16924b6279e6ebc1772194b7258d6eb48c3939aec9f82bee7436c4de0f41e",
+        "nonclearFraction": 0.6903076171875,
+        "skipReason": null,
+        "timing": {
+          "sampleCount": 21,
+          "medianMs": 2.381299,
+          "p95Ms": 3.327034,
+          "minMs": 2.131726,
+          "maxMs": 3.8585249999999998,
+          "meanMs": 2.526907571428571,
+          "elapsedMs": 53.065059,
+          "iterationsPerSecond": 395.74063226802406,
+          "samplesMs": [
+            2.180277,
+            2.2345189999999997,
+            2.710299,
+            2.381299,
+            2.2375350000000003,
+            2.38816,
+            3.8585249999999998,
+            2.560493,
+            3.327034,
+            2.461718,
+            2.623548,
+            2.157295,
+            2.15788,
+            2.131726,
+            2.685051,
+            2.2966539999999998,
+            2.2318350000000002,
+            2.160796,
+            2.763354,
+            2.250421,
+            3.2666399999999998
+          ]
+        }
+      },
+      "run2": {
+        "checksum": "sha256:a0f16924b6279e6ebc1772194b7258d6eb48c3939aec9f82bee7436c4de0f41e",
+        "nonclearFraction": 0.6903076171875,
+        "skipReason": null,
+        "timing": {
+          "sampleCount": 21,
+          "medianMs": 2.775625,
+          "p95Ms": 3.332701,
+          "minMs": 2.200561,
+          "maxMs": 3.7428209999999997,
+          "meanMs": 2.746971904761905,
+          "elapsedMs": 57.68641,
+          "iterationsPerSecond": 364.03721431096164,
+          "samplesMs": [
+            2.28191,
+            2.216728,
+            2.200561,
+            2.61359,
+            2.939588,
+            2.474889,
+            2.885187,
+            3.7428209999999997,
+            3.3128260000000003,
+            3.312363,
+            3.332701,
+            2.935063,
+            3.061108,
+            2.50833,
+            2.374583,
+            2.775625,
+            2.316226,
+            2.214845,
+            2.2659469999999997,
+            2.964382,
+            2.957137
+          ]
+        }
+      }
+    },
+    {
+      "id": "transform",
+      "status": "measured",
+      "description": "identity rounded grid plus two rotated gradient cards",
+      "frameMatches": true,
+      "dimensionsMatch": true,
+      "coverageMatches": true,
+      "checksumMatches": true,
+      "gateMatches": true,
+      "run1": {
+        "checksum": "sha256:5afd841b018fd211d3b5725d769ae856e1b89b698a2d167418b824d4ad954d03",
+        "nonclearFraction": 0.7732124328613281,
+        "skipReason": null,
+        "timing": {
+          "sampleCount": 21,
+          "medianMs": 8.918043,
+          "p95Ms": 11.302628,
+          "minMs": 7.866714,
+          "maxMs": 11.799975,
+          "meanMs": 9.214632952380951,
+          "elapsedMs": 193.50729199999998,
+          "iterationsPerSecond": 108.52304211874353,
+          "samplesMs": [
+            11.302628,
+            10.45784,
+            9.633740999999999,
+            8.93426,
+            9.321019999999999,
+            8.116026999999999,
+            8.159331,
+            8.150879,
+            9.841511,
+            8.272424,
+            8.586542000000001,
+            8.07101,
+            7.866714,
+            9.874252,
+            10.48735,
+            11.799975,
+            10.27113,
+            8.401673,
+            8.458531,
+            8.582411,
+            8.918043
+          ]
+        }
+      },
+      "run2": {
+        "checksum": "sha256:5afd841b018fd211d3b5725d769ae856e1b89b698a2d167418b824d4ad954d03",
+        "nonclearFraction": 0.7732124328613281,
+        "skipReason": null,
+        "timing": {
+          "sampleCount": 21,
+          "medianMs": 10.950597,
+          "p95Ms": 14.52559,
+          "minMs": 8.797961,
+          "maxMs": 14.985701,
+          "meanMs": 10.840118285714286,
+          "elapsedMs": 227.642484,
+          "iterationsPerSecond": 92.24991588125528,
+          "samplesMs": [
+            8.797961,
+            10.151462,
+            8.874081,
+            9.082229,
+            9.431847,
+            9.198097,
+            9.32909,
+            12.353951,
+            11.830824,
+            12.538518,
+            14.52559,
+            14.985701,
+            10.950597,
+            8.891428,
+            9.533747,
+            11.310562,
+            10.864887,
+            11.03163,
+            11.41346,
+            11.279037,
+            11.267785
+          ]
+        }
+      }
+    },
+    {
+      "id": "layer",
+      "status": "unavailable",
+      "description": "three full-surface layers with opacity, SourceOver/Multiply/Screen blending, gradients and rounded content",
+      "frameMatches": null,
+      "dimensionsMatch": null,
+      "coverageMatches": null,
+      "checksumMatches": null,
+      "gateMatches": null,
+      "run1": {
+        "checksum": null,
+        "nonclearFraction": null,
+        "skipReason": "MyGo v1.0.0-beta.14 exposes grouped element opacity and masks, but no public full-surface layer/compositing API equivalent to Sun's PushLayer(opacity, SourceOver|Multiply|Screen) stack; timing or checksum is not invented.",
+        "timing": null
+      },
+      "run2": {
+        "checksum": null,
+        "nonclearFraction": null,
+        "skipReason": "MyGo v1.0.0-beta.14 exposes grouped element opacity and masks, but no public full-surface layer/compositing API equivalent to Sun's PushLayer(opacity, SourceOver|Multiply|Screen) stack; timing or checksum is not invented.",
+        "timing": null
+      }
+    }
+  ]
+}
