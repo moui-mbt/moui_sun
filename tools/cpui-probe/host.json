@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "kind": "moui-sun-cpui-probe-host",
+  "observedAt": "2026-12-27T19:22:10Z",
+  "os": "Ubuntu 24.04.3 LTS",
+  "arch": "x86_64",
+  "cpu": "Intel(R) Xeon(R) Gold 5218 CPU @ 2.30GHz",
+  "gpu": "none (CPU offscreen only)",
+  "powerMode": "unknown (headless VM)",
+  "rustc": "rustc 1.100.0 (0ef1bc386 2026-11-09)",
+  "cargo": "cargo 1.100.0 (3acc79c0c 2026-11-05)",
+  "toolchainPath": "/home/chuang/.cache/gpui-bench/rust/bin (user-local, reused from the earlier gpui-bench cache; >= pinned 1.89)",
+  "binarySha256": "8add7bac6d247e609b64113e44db6432b3af950953e028b18717b0e24e29aa62",
+  "noGpuOrDisplay": true,
+  "cpuiCommit": "1ae45c625a4f63c00e7c4814a406711393dda7bc",
+  "buildProfile": "release (opt-level 2, lto fat, codegen-units 1, strip)",
+  "notes": "Headless: cpui_render::Renderer::offscreen_with allocates an in-memory Target::Image; no window, GPU context, or display server is created. The build pulled the platform presentation stack (winit/softbuffer/wayland) because cpui-render links it unconditionally, but the offscreen path does not open a window. Fontconfig is dlopen-only; fonts are pinned by path to the bundled Inter/GeistMono files, so no system-font lookup affects the scenes."
+}

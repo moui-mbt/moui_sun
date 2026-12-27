@@ -1,4 +1,7 @@
 /target/
+tools/.cpui-src/
+tools/cpui-probe/probe/target/
+tools/cpui-probe/probe/Cargo.lock
 /.moon/
 /.repos/
 *.log
