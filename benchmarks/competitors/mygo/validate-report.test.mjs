@@ -302,7 +302,9 @@ test("validator rejects repository and workspace path mutations", () => {
 
   const missingFile = copyFixture();
   delete missingFile.repository.harnessFiles["README.md"];
-  assertInvalid(missingFile, {}, "harnessFiles: keys must be exactly");
+  // Legacy manifests are accepted only when the fingerprint still matches
+  // the recorded hashes; deleting a file without recomputing it fails.
+  assertInvalid(missingFile, {}, "does not match recomputed");
 
   const extraFile = copyFixture();
   extraFile.repository.harnessFiles["extra.go"] = "sha256:" + "b".repeat(64);

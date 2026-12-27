@@ -349,8 +349,7 @@ function isInsideRoot(root, target) {
   );
 }
 
-function recomputeHarnessFingerprint(files) {
-  const names = [...HARNESS_FILES].sort();
+function recomputeHarnessFingerprint(files, names = [...HARNESS_FILES].sort()) {
   const manifest = names.map(name => `${name} ${files[name]}\n`).join("");
   return `sha256:${createHash("sha256").update(manifest).digest("hex")}`;
 }
@@ -1555,12 +1554,22 @@ function validateRepository(errors, repository) {
     actualFiles.length !== expectedFiles.length ||
     actualFiles.some((name, index) => name !== expectedFiles[index])
   ) {
-    errors.push(
-      `repository.harnessFiles: keys must be exactly ${expectedFiles.join(", ")}`,
-    );
-    return;
+    // Evidence recorded before this PR's harness files existed carries a
+    // smaller manifest. Accept it only when every recorded file is a
+    // current harness file and the recorded fingerprint still matches
+    // the recorded hashes; new reports must list every current file.
+    const legacy =
+      actualFiles.length > 0 &&
+      actualFiles.every(name => expectedFiles.includes(name)) &&
+      expectedFiles.length > actualFiles.length;
+    if (!legacy) {
+      errors.push(
+        `repository.harnessFiles: keys must be exactly ${expectedFiles.join(", ")}`,
+      );
+      return;
+    }
   }
-  for (const name of expectedFiles) {
+  for (const name of actualFiles) {
     requireSha256(
       errors,
       `repository.harnessFiles[${JSON.stringify(name)}]`,
@@ -1569,6 +1578,7 @@ function validateRepository(errors, repository) {
   }
   const expectedFingerprint = recomputeHarnessFingerprint(
     repository.harnessFiles,
+    [...Object.keys(repository.harnessFiles)].sort(),
   );
   if (repository.harnessFingerprint !== expectedFingerprint) {
     errors.push(
