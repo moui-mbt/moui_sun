@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "kind": "moui-sun-maturity-scorecard",
-  "assessedAt": "2026-12-22",
+  "assessedAt": "2026-12-27",
   "description": "Honest capability and release maturity for the external Sun lab. Partial or unknown evidence is never promoted to supported.",
   "release": {
     "status": "released",
@@ -211,20 +211,21 @@
     },
     "performance": {
       "status": "partial",
-      "scope": "CPU raster benchmark baseline covers nine fixed 512x512 scenes at scale factor 1.0; historical merged-main CI run 50534867927 ran the SHA f3d0b75 CPU smoke with 5 samples, 1 warmup, and 1 iteration/sample. Competitive performance remains unknown because no competitor runtime was installed or executed; no paired ratio or superiority claim exists",
+      "scope": "CPU raster benchmark baseline covers nine fixed 512x512 scenes at scale factor 1.0; historical merged-main CI run 50534867927 ran the SHA f3d0b75 CPU smoke with 5 samples, 1 warmup, and 1 iteration/sample. Round 4 on 2026-12-27 records six pre-change and six post-change default-profile runs on Ubuntu 24.04.3/x86_64: layer median improved from 95.839 ms to 54.016 ms (1.77x) and p95 from 103.459 ms to 57.850 ms (1.79x), all nine checksums remained identical, and no non-target scene median regressed more than 2.65%. The coordinator-supplied PR #42 paired CPU p95 report identifies layer as Sun's largest relative gap, but that paired evidence is unchanged and is not reproduced or treated as performance qualification; performance remains partial and no superiority claim exists",
       "evidence": [
         "docs/cpu_benchmark.md",
         "tests/cpu_bench/scenes.mbt",
         "tests/cpu_bench/baseline.json",
+        "moui_sun/graphics/canvas_shape_linear_gradient_wbtest.mbt",
         "tools/competitive-bench/run.mjs",
         "tools/competitive-bench/README.md",
         "docs/competitive-matrix.md",
         "docs/competitive-matrix.json"
       ],
       "remaining": [
-        "Paired, reproduced same-machine measurements against MyGo, NSGo, CPUI, or GPUI remain absent; competitor performance stays explicitly unknown.",
+        "Paired same-machine repeatability and performance qualification remain incomplete; PR #42's reported paired CPU p95 evidence was not modified, reproduced, or treated as qualification here. No superiority claim against Rune, MyGo, CPUI, NSGo, GPUI, or Skia is permitted.",
         "GPU, presentation-latency, input-latency, text-shaping, image-decode, and memory comparisons remain unobserved.",
-        "No superiority or beats claim is permitted from source facts or single/unpaired runs."
+        "Round 4's before/after numbers are single-host CPU raster evidence only, not a competitor comparison, performance qualification, or superiority claim."
       ]
     },
     "release": {

@@ -104,7 +104,8 @@ iteration count, or contents to make a noisy result look better.
   optimization round: round 1 records three independent 7-sample runs, and
   round 2 records six pre-change and three post-change 21-sample runs. Round 3
   records six pre-change and six post-change default-profile runs plus a
-  supplemental release-profile comparison.
+  supplemental release-profile comparison. Round 4 records six pre-change and
+  six post-change default-profile runs with symmetric medians and p95s.
 
 The benchmark is intentionally a CPU raster benchmark. It does not claim GPU,
 presentation-latency, or physical-desktop performance.
@@ -313,6 +314,128 @@ White-box coverage for round 3:
   edge cases; clipping and dirty bounds; non-opaque destinations; eligibility
   limits (filter, opacity, radial sampler, color stops, local transform); and
   fallback paths including other blend modes.
+
+## Round 4: transparent layer gradient coverage
+
+Round 4 was measured on the same Linux x86_64 development host:
+Ubuntu 24.04.3 LTS (kernel `6.8.0-147-generic`, `x86_64`), an Intel Xeon Gold
+5218 at 2.30 GHz with two sockets, 16 cores per socket, and 32 online vCPUs
+under KVM. The toolchain was MoonBit `0.1.20261126 (ccd306a 2026-11-26)` with
+Node `v26.13.0`. The host is shared and noisy: sampled load averages were
+`7.15-8.41` during the pre-change batch and `6.63-7.42` during the post-change
+batch. Both sides therefore use six independent runs and symmetric medians.
+
+The checked-in baseline profile matches rounds 1-3: the default non-release
+native build (`moon run tests/cpu_bench --target native`). The six pre-change
+runs came from a clean tree at `239973f94cd9a6b0865c815b721d668a5f35ed0b`
+(`origin/main`), and the six post-change runs came from code commit
+`2d54bb744c060633639b6048ee1e75ecda5176bb` on the same host. Every run used
+`--warmup 2 --samples 21 --iterations 1`, kept the fixed scenes unchanged,
+passed `tests/cpu_bench/validate_report.mjs`, reported zero unsupported
+commands, and produced the same frame checksums. Reported before/after values
+are the symmetric median across the six run-level benchmark statistics; each
+median is the median of 21 samples and each p95 is the nearest-rank p95 of 21
+samples in that run. Ratios are `after / before`; speedups are `before / after`.
+
+Median comparison:
+
+| scene | before ms | after ms | ratio | speedup |
+| --- | ---: | ---: | ---: | ---: |
+| `rect` | 5.212563 | 5.350559 | 1.0265 | 0.97x |
+| `rounded` | 27.354593 | 27.645509 | 1.0106 | 0.99x |
+| `gradient` | 51.947445 | 50.487504 | 0.9719 | 1.03x |
+| `shadow` | 56.099433 | 55.206888 | 0.9841 | 1.02x |
+| `text` | 7.935791 | 7.842953 | 0.9883 | 1.01x |
+| `image` | 17.181807 | 17.480194 | 1.0174 | 0.98x |
+| `clip` | 33.491984 | 33.197948 | 0.9912 | 1.01x |
+| `transform` | 34.898912 | 34.835902 | 0.9982 | 1.00x |
+| `layer` | 95.838648 | 54.015574 | 0.5636 | 1.77x |
+
+p95 comparison:
+
+| scene | before ms | after ms | ratio | speedup |
+| --- | ---: | ---: | ---: | ---: |
+| `rect` | 6.824421 | 6.796773 | 0.9959 | 1.00x |
+| `rounded` | 29.708894 | 30.675262 | 1.0325 | 0.97x |
+| `gradient` | 53.633051 | 52.960605 | 0.9875 | 1.01x |
+| `shadow` | 57.962663 | 58.189188 | 1.0039 | 1.00x |
+| `text` | 8.484868 | 8.260447 | 0.9736 | 1.03x |
+| `image` | 17.880850 | 19.309013 | 1.0799 | 0.93x |
+| `clip` | 34.419708 | 35.594196 | 1.0341 | 0.97x |
+| `transform` | 36.544791 | 38.768290 | 1.0608 | 0.94x |
+| `layer` | 103.459206 | 57.849815 | 0.5592 | 1.79x |
+
+The target `layer` scene improves by 44.4% in median time (1.77x) and 44.1%
+in p95 time (1.79x). Every non-target scene stays within 5% of its pre-change
+median; the largest median delta is `rect` at +2.65%. Several non-target p95
+values move by more than 5% under the shared host's run-to-run noise
+(`image` at +8.0% and `transform` at +6.1%), while their medians do not
+regress beyond the guard band.
+
+Target selection used both the local profile below and the coordinator-supplied
+2026-12-27 paired CPU p95 report from PR #42, which identifies `layer` as Sun's
+largest relative gap ahead of `transform`. The paired report is unchanged and
+is not reproduced here; it is not treated as performance qualification or a
+superiority claim.
+
+Profiling evidence:
+
+- Host kernel `perf_event_paranoid` is `4`, so Linux `perf` event collection
+  was unavailable. The renderer's opt-in command-bucket profiler
+  (`MOUI_SUN_PROFILE=1`, disabled by default) was used instead. For this
+  profile run, a temporary local hook wired the existing frame report into
+  `SunRasterRenderer::render` (the entry point the benchmark calls); the hook
+  was reverted before commits and measurements and is not part of this change.
+- The profile run used `--warmup 1 --samples 5 --iterations 1` and printed 54
+  frames. In the six `layer` frames (48-53), frame totals were
+  `101.109-109.409` ms. `FillRoundedRectBrush` and its nested `BrushFillShader`
+  bucket each recorded three hits at `77.819-81.719` ms, 74.7%-77.0% of the
+  frame. The next buckets were `PopLayer` at `16.941-20.610` ms, the translucent
+  solid rounded fill at `4.500-5.453` ms, and `PushLayer` at `1.141-1.803` ms.
+  The outer and nested gradient-bucket readings measure the same three brush
+  commands and are not additive.
+
+The round-4 change is:
+
+- `layer`: the scene's three offscreen layer pixmaps start fully transparent,
+  so the round-3 `Canvas::blend_linear_gradient_coverage_row` fast path missed
+  them and each gradient pixel fell back through `linear.sample` to the
+  general per-pixel coverage/Porter-Duff path. Round 4 adds a direct
+  transparent-destination branch to that row loop. It reuses the hoisted
+  gradient geometry and channel deltas, writes the exact source RGB plus the
+  coverage-scaled source alpha (`covered` for a fully opaque gradient, otherwise
+  `(alpha_byte * covered + 127) / 255`), and skips the write when effective
+  alpha is zero. This is byte-identical to `Color::blend_over` over `dst.a == 0`
+  while preserving hidden RGB in alpha-zero destinations when no source alpha
+  survives. Opaque destinations retain the existing inline path, translucent
+  non-opaque destinations retain the general Porter-Duff helper, and
+  transformed, filtered, opacity-adjusted, radial, non-SourceOver, and
+  multi-stop paints retain the fallback paths.
+
+The rendered frame checksums are identical to round 3 for all nine scenes:
+
+| scene | checksum |
+| --- | --- |
+| `rect` | `fnv1a32:1441775045` |
+| `rounded` | `fnv1a32:4159197229` |
+| `gradient` | `fnv1a32:1248592228` |
+| `shadow` | `fnv1a32:1010380470` |
+| `text` | `fnv1a32:3370805912` |
+| `image` | `fnv1a32:2153114261` |
+| `clip` | `fnv1a32:753448133` |
+| `transform` | `fnv1a32:1044765007` |
+| `layer` | `fnv1a32:1582491690` |
+
+White-box coverage for round 4:
+
+- `moui_sun/graphics/canvas_shape_linear_gradient_wbtest.mbt` extends the
+  existing optimized-row-versus-reference comparison with an all-transparent
+  destination fixture whose alpha-zero pixels carry non-zero hidden RGB. The
+  parameterized test still covers Clamp, Repeat, Mirror, and Decal spreads;
+  opaque, translucent, and zero-alpha color pairs; degenerate, negative, NaN,
+  and infinite geometries; partial and full coverage; clipping and dirty
+  bounds; opaque, mixed non-opaque, and fully transparent destinations; and
+  fallback paints and blend modes.
 
 ## Correctness checks
 
