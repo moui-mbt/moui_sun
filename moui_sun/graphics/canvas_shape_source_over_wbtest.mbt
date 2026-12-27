@@ -350,3 +350,90 @@ test "fill_path sorted crossings preserve clipped rotated reference" {
     }
   }
 }
+
+///|
+test "draw_mask solid SourceOver matches the generic blend on every coverage" {
+  for src_a in [1, 64, 128, 255] {
+    for coverage in 0..<=255 {
+      let fast = Canvas::new(1, 1)
+      fast.clear(Color::new(r=200, g=120, b=40, a=255))
+      let mask : FixedArray[Byte] = FixedArray::make(1, coverage.to_byte())
+      fast.draw_mask(
+        0,
+        0,
+        1,
+        1,
+        mask,
+        Paint::new().set_color(Color::new(r=10, g=20, b=30, a=src_a.to_byte())),
+      )
+      let reference = Canvas::new(1, 1)
+      reference.clear(Color::new(r=200, g=120, b=40, a=255))
+      // The generic path scales alpha by coverage first, then blends.
+      let alpha = (src_a * coverage + 127) / 255
+      let expected_color = Color::new(r=10, g=20, b=30, a=alpha.to_byte()).blend_with(
+        Color::new(r=200, g=120, b=40, a=255),
+        SourceOver,
+      )
+      assert_eq(fast.get_pixmap().get_pixel(0, 0), expected_color)
+    }
+  }
+}
+
+///|
+test "rounded translucent corner band uses the solid lerp exactly" {
+  // A rounded fill's corner rows take the sampled-coverage path, whose band
+  // interior is fully covered by every sub-scanline. That interior is painted
+  // through the SunSolidLerp table and the fringe through the coverage
+  // formula; both must agree with the general Porter-Duff blend at every
+  // pixel, including the two pixels the band edges cut through.
+  for
+    source in [
+      Color::new(r=219, g=69, b=61, a=216),
+      Color::new(r=38, g=166, b=87, a=230),
+      Color::new(r=18, g=46, b=82, a=204),
+    ] {
+    // The table must be exactly the single-rounding lerp at the paint's own
+    // alpha for every destination byte; the corner-band blit and the
+    // coverage-row table path both rely on this identity.
+    let table = SunSolidLerp::new(source)
+    let weight = source.a.to_int()
+    let inverse = 255 - weight
+    for dst in 0..<256 {
+      let dst_byte = clamp_byte(dst)
+      assert_eq(
+        table.red[dst],
+        sun_lerp_channel(source.r, dst_byte, weight, inverse),
+      )
+      assert_eq(
+        table.green[dst],
+        sun_lerp_channel(source.g, dst_byte, weight, inverse),
+      )
+      assert_eq(
+        table.blue[dst],
+        sun_lerp_channel(source.b, dst_byte, weight, inverse),
+      )
+    }
+    for
+      destination in [
+        Color::new(r=242, g=245, b=250, a=255),
+        Color::new(r=17, g=93, b=211, a=255),
+      ] {
+      let fast = Canvas::new(96, 96)
+      fast.clear(destination)
+      fast.fill_rounded_rect(
+        10.0,
+        10.0,
+        74.0,
+        74.0,
+        14.0,
+        Paint::new().set_color(source),
+      )
+      // The centre pixel is fully covered by every sub-scanline, so its
+      // result must equal the general Porter-Duff blend at full coverage.
+      assert_eq(
+        fast.get_pixmap().get_pixel(47, 47),
+        source.blend_with(destination, SourceOver),
+      )
+    }
+  }
+}

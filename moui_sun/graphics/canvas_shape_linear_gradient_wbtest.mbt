@@ -139,7 +139,7 @@ fn assert_gradient_coverage_row_matches_reference(
   fast.set_transform(transform)
   fast.clear_dirty_region()
   let sampler = fast.paint_sampler(paint)
-  fast.blend_coverage_row(paint, sampler, y, left, cover, first, end)
+  fast.blend_coverage_row(paint, sampler, None, y, left, cover, first, end)
 
   let reference = canvas_with_gradient_destination(destination)
   reference.set_transform(transform)
@@ -426,7 +426,16 @@ fn assert_gradient_span_row_matches_coverage_row(
   let cover : Array[Double] = Array::make(right - left, 0.0)
   sun_zero_cover_range(cover, left, first_px, end_px)
   sun_accumulate_span_coverage(cover, left, span, 1.0)
-  reference.blend_coverage_row(paint, sampler, y, left, cover, first_px, end_px)
+  reference.blend_coverage_row(
+    paint,
+    sampler,
+    None,
+    y,
+    left,
+    cover,
+    first_px,
+    end_px,
+  )
   let actual_pixmap = fast.get_pixmap()
   let expected_pixmap = reference.get_pixmap()
   for py in 0..<actual_pixmap.get_height() {

@@ -21,6 +21,19 @@ pub fn Canvas::draw_mask(
     y + height,
   )
   guard x_start < x_end && y_start < y_end else { return }
+  // A shader-free, filter-free solid SourceOver mask is the text path: the
+  // sampled colour is one constant, so each pixel only needs its coverage
+  // weight and the single-rounding lerp over an opaque destination. Running
+  // the generic path here rebuilt the colour, re-checked the blend mode, and
+  // walked `get_pixel`/`set_pixel`/`blend_with` per pixel.
+  if paint.blend_mode is SourceOver &&
+    paint.shader is None &&
+    paint.filter is None {
+    self.draw_mask_solid_source_over(
+      x, y, mask, 0, width, paint, x_start, y_start, x_end, y_end,
+    )
+    return
+  }
   // Mask compositing is the text path: build the sampler once for the whole
   // mask so a gradient fill pays one matrix inversion instead of one per glyph
   // pixel, and a solid fill samples a precomputed constant. Dirty bounds are
@@ -45,6 +58,95 @@ pub fn Canvas::draw_mask(
           ) {
           dirty_start = dirty_start.min(px)
           dirty_end = dirty_end.max(px + 1)
+        }
+      }
+    }
+    if dirty_start < dirty_end {
+      self.mark_dirty_bounds(dirty_start, py, dirty_end, py + 1)
+    }
+  }
+}
+
+///|
+/// Composite a grayscale coverage mask with a solid SourceOver paint.
+///
+/// The caller has already clipped `[x, y, x + width, y + height)` to the
+/// canvas and clip rects. The sampled colour is the paint colour scaled by
+/// its opacity once, exactly as `Paint::sample_color` produces it for every
+/// pixel, and the per-pixel weight is the same `(src_a * coverage + 127) / 255`
+/// the generic path computes. An opaque destination keeps `a == 255`, so the
+/// Porter-Duff result collapses to the single-rounding channel lerp already
+/// used by the coverage rows; non-opaque destinations fall back to the
+/// general per-pixel blend with the identical effective colour.
+fn Canvas::draw_mask_solid_source_over(
+  self : Canvas,
+  x : Int32,
+  y : Int32,
+  mask : FixedArray[Byte],
+  mask_origin : Int32,
+  mask_stride : Int32,
+  paint : Paint,
+  x_start : Int32,
+  y_start : Int32,
+  x_end : Int32,
+  y_end : Int32,
+) -> Unit {
+  let color = paint.color.scale_alpha(paint.opacity)
+  let src_a = color.a.to_int()
+  if src_a <= 0 {
+    return
+  }
+  let pixmap = self.pixmap
+  let pixels = pixmap.pixels
+  for py in y_start..<y_end {
+    let mut dirty_start = x_end
+    let mut dirty_end = x_start
+    let mask_row = mask_origin + (py - y) * mask_stride
+    let row_offset = py * pixmap.width
+    for px in x_start..<x_end {
+      let coverage = mask[mask_row + px - x].to_int()
+      if coverage > 0 {
+        let weight = (src_a * coverage + 127) / 255
+        if weight > 0 {
+          let offset = (row_offset + px) * 4
+          if pixels[offset + 3] == clamp_byte(255) {
+            if weight == 255 {
+              pixels[offset] = color.r
+              pixels[offset + 1] = color.g
+              pixels[offset + 2] = color.b
+            } else {
+              let inverse = 255 - weight
+              pixels[offset] = sun_lerp_channel(
+                color.r,
+                pixels[offset],
+                weight,
+                inverse,
+              )
+              pixels[offset + 1] = sun_lerp_channel(
+                color.g,
+                pixels[offset + 1],
+                weight,
+                inverse,
+              )
+              pixels[offset + 2] = sun_lerp_channel(
+                color.b,
+                pixels[offset + 2],
+                weight,
+                inverse,
+              )
+            }
+            dirty_start = dirty_start.min(px)
+            dirty_end = dirty_end.max(px + 1)
+          } else if blend_sampled_source_pixel(
+              pixmap,
+              px,
+              py,
+              color.with_alpha(clamp_byte(weight)),
+              SourceOver,
+            ) {
+            dirty_start = dirty_start.min(px)
+            dirty_end = dirty_end.max(px + 1)
+          }
         }
       }
     }
@@ -90,6 +192,23 @@ pub fn Canvas::draw_mask_rect(
         dst_y + clipped_src.height,
       )
       guard x_start < x_end && y_start < y_end else { return }
+      if paint.blend_mode is SourceOver &&
+        paint.shader is None &&
+        paint.filter is None {
+        self.draw_mask_solid_source_over(
+          dst_x,
+          dst_y,
+          mask,
+          clipped_src.y * mask_width + clipped_src.x,
+          mask_width,
+          paint,
+          x_start,
+          y_start,
+          x_end,
+          y_end,
+        )
+        return
+      }
       let sampler = self.paint_sampler(paint)
       for py in y_start..<y_end {
         let mut dirty_start = x_end
