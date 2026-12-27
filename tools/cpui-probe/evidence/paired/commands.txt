@@ -1,0 +1,16 @@
+# Exact commands for the checked-in paired evidence (run 2026-12-28T07:40:00Z).
+# CPUI_CARGO=cargo (rustc/cargo 1.100.0 from ~/.cache/gpui-bench/rust/bin), MOON_BIN=moon 0.1.20261126.
+tools/cpui-probe/setup.sh
+tools/cpui-probe/run-paired.sh --rounds 3 --out artifacts/cpui-paired
+CPUI_CARGO=cargo tools/cpui-probe/run.sh --correctness-only --out artifacts/cpui-paired/cpui-correctness-1.json
+CPUI_CARGO=cargo tools/cpui-probe/run.sh --correctness-only --out artifacts/cpui-paired/cpui-correctness-2.json
+moon run --release tests/cpui_paired --target native -- --correctness-only --json-out artifacts/cpui-paired/sun-correctness-1.json
+moon run --release tests/cpui_paired --target native -- --correctness-only --json-out artifacts/cpui-paired/sun-correctness-2.json
+moon run --release tests/cpui_paired --target native -- --warmup 1 --samples 7 --iterations 1 --rounds 3 --order sun-first --json-out artifacts/cpui-paired/sun-round-1.json
+CPUI_CARGO=cargo tools/cpui-probe/run.sh --paired --warmup 1 --samples 7 --iterations 1 --out artifacts/cpui-paired/cpui-round-1.json
+CPUI_CARGO=cargo tools/cpui-probe/run.sh --paired --warmup 1 --samples 7 --iterations 1 --out artifacts/cpui-paired/cpui-round-2.json
+moon run --release tests/cpui_paired --target native -- --warmup 1 --samples 7 --iterations 1 --rounds 3 --order cpui-first --json-out artifacts/cpui-paired/sun-round-2.json
+moon run --release tests/cpui_paired --target native -- --warmup 1 --samples 7 --iterations 1 --rounds 3 --order sun-first --json-out artifacts/cpui-paired/sun-round-3.json
+CPUI_CARGO=cargo tools/cpui-probe/run.sh --paired --warmup 1 --samples 7 --iterations 1 --out artifacts/cpui-paired/cpui-round-3.json
+node tools/cpui-probe/assemble-paired-evidence.mjs --out tools/cpui-probe/evidence/paired/evidence.json --host tools/cpui-probe/evidence/paired/host.json --commands tools/cpui-probe/evidence/paired/commands.txt --sun artifacts/cpui-paired/sun-round-1.json --cpui artifacts/cpui-paired/cpui-round-1.json --sun artifacts/cpui-paired/sun-round-2.json --cpui artifacts/cpui-paired/cpui-round-2.json --sun artifacts/cpui-paired/sun-round-3.json --cpui artifacts/cpui-paired/cpui-round-3.json
+node tools/cpui-probe/validate-paired.mjs --pin tools/cpui-probe/pin.json --contract tools/cpui-probe/workload-contract.json --evidence tools/cpui-probe/evidence/paired/evidence.json --cpui-correctness artifacts/cpui-paired/cpui-correctness-1.json --cpui-correctness2 artifacts/cpui-paired/cpui-correctness-2.json --sun-correctness artifacts/cpui-paired/sun-correctness-1.json --sun-correctness2 artifacts/cpui-paired/sun-correctness-2.json --sun artifacts/cpui-paired/sun-round-1.json --cpui artifacts/cpui-paired/cpui-round-1.json --sun artifacts/cpui-paired/sun-round-2.json --cpui artifacts/cpui-paired/cpui-round-2.json --sun artifacts/cpui-paired/sun-round-3.json --cpui artifacts/cpui-paired/cpui-round-3.json

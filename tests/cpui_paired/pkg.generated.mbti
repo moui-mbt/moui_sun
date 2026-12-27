@@ -1,0 +1,22 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "wzzc-dev/moui_sun_tests/cpui_paired"
+
+// Values
+
+// Errors
+type CpuiPairedError
+
+// Types and methods
+type CpuiPairedCorrectness
+
+type CpuiPairedOptions
+
+type CpuiPairedScene
+
+type CpuiPairedSceneResult
+
+type CpuiPairedStatistics
+
+// Type aliases
+
+// Traits

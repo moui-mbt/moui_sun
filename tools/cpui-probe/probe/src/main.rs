@@ -354,6 +354,93 @@ fn make_renderer(scene: &Scene) -> Renderer {
         .expect("cpui-render offscreen_with failed")
 }
 
+/// Paired-protocol renderer: identical construction, pinned to one thread
+/// via `Renderer::with_threads(1)` so no helper threads can enter a timed
+/// frame (the default `0` would spawn helpers for areas >= 1<<21 pixels).
+fn make_paired_renderer(scene: &Scene) -> Renderer {
+    Renderer::offscreen_with(WIDTH, HEIGHT, SCALE, rgb(scene.background), &font_set())
+        .expect("cpui-render offscreen_with failed")
+        .with_threads(1)
+}
+
+/// Matched scenes only: `rect`, `rounded` and `clip` execute the same
+/// solid-fill command semantics as Sun's protocol. The other scenes are
+/// deliberately excluded (see `equivalence.json`): gradient interpolation
+/// differs, image scaling/Cover differs, text font/shaper differs.
+fn paired_scene(scene: &Scene) -> bool {
+    matches!(scene.id, "rect" | "rounded" | "clip")
+}
+
+/// Byte value of the Sun `Clear` colour for a matched scene, converted with
+/// the same round-half-up rule CPUI uses (`Color::argb`) and Sun uses
+/// (`sun_channel`): `(v * 255 + 0.5) as u8`.
+fn clear_channel(v: f32) -> u8 {
+    (v.clamp(0.0, 1.0) * 255.0 + 0.5) as u8
+}
+
+fn clear_rgba(background: [f32; 3]) -> [u8; 4] {
+    [
+        clear_channel(background[0]),
+        clear_channel(background[1]),
+        clear_channel(background[2]),
+        255,
+    ]
+}
+
+fn count_distinct_colors(rgba: &[u8]) -> usize {
+    let mut seen = std::collections::HashSet::new();
+    for px in rgba.chunks_exact(4) {
+        seen.insert(u32::from_le_bytes([px[0], px[1], px[2], px[3]]));
+    }
+    seen.len()
+}
+
+fn count_nonclear_pixels(rgba: &[u8], clear: [u8; 4]) -> usize {
+    rgba.chunks_exact(4)
+        .filter(|px| px != &clear)
+        .count()
+}
+
+/// Correctness gate for one matched scene, outside any timed region:
+/// 512x512, byte-identical repeat render, non-blank, distinct colours.
+/// Returns (checksum, distinct colours, non-clear pixels).
+fn paired_correctness(scene: &Scene) -> Result<(String, usize, usize), String> {
+    let mut first = make_paired_renderer(scene);
+    draw_frame(scene, &mut first);
+    let first_snapshot = first
+        .snapshot()
+        .ok_or_else(|| format!("{}: snapshot missing after first draw", scene.id))?;
+    let first_rgba = snapshot_rgba(&first_snapshot);
+    if first_snapshot.width != 512 || first_snapshot.height != 512 {
+        return Err(format!(
+            "{}: snapshot is {}x{}, expected 512x512",
+            scene.id, first_snapshot.width, first_snapshot.height
+        ));
+    }
+    let first_checksum = sha256_hex(&first_rgba);
+    let distinct = count_distinct_colors(&first_rgba);
+    let nonclear = count_nonclear_pixels(&first_rgba, clear_rgba(scene.background));
+    let mut repeat = make_paired_renderer(scene);
+    draw_frame(scene, &mut repeat);
+    let repeat_snapshot = repeat
+        .snapshot()
+        .ok_or_else(|| format!("{}: snapshot missing after repeat draw", scene.id))?;
+    let repeat_checksum = sha256_hex(&snapshot_rgba(&repeat_snapshot));
+    if repeat_checksum != first_checksum {
+        return Err(format!(
+            "{}: not deterministic: {first_checksum} != {repeat_checksum}",
+            scene.id
+        ));
+    }
+    if nonclear == 0 {
+        return Err(format!("{}: blank frame", scene.id));
+    }
+    if distinct < 2 {
+        return Err(format!("{}: only {distinct} distinct colours", scene.id));
+    }
+    Ok((first_checksum, distinct, nonclear))
+}
+
 /// One full frame: invalidate (so no partial-redraw cache path is taken)
 /// and draw. No checksum or PNG work happens here, so bench timing
 /// measures only the renderer's draw path.
@@ -422,6 +509,8 @@ struct Options {
 enum Mode {
     Render,
     Bench,
+    Paired,
+    Correctness,
 }
 
 fn parse_options() -> Result<Options, String> {
@@ -435,6 +524,8 @@ fn parse_options() -> Result<Options, String> {
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--bench" => mode = Mode::Bench,
+            "--paired" => mode = Mode::Paired,
+            "--correctness-only" => mode = Mode::Correctness,
             "--warmup" => {
                 warmup = args
                     .next()
@@ -471,6 +562,17 @@ fn parse_options() -> Result<Options, String> {
     if samples < 5 {
         return Err("--samples must be >= 5".to_string());
     }
+    if matches!(mode, Mode::Paired | Mode::Correctness) {
+        if warmup != 1 {
+            return Err("--paired/--correctness-only require --warmup 1".to_string());
+        }
+        if samples < 7 {
+            return Err("--paired/--correctness-only require --samples >= 7".to_string());
+        }
+        if iterations != 1 {
+            return Err("--paired/--correctness-only require --iterations 1".to_string());
+        }
+    }
     if iterations == 0 {
         return Err("--iterations must be >= 1".to_string());
     }
@@ -496,7 +598,14 @@ fn run(opts: &Options) -> Result<(), String> {
     let mut json_scenes: Vec<String> = Vec::new();
     let mut summary_lines: Vec<String> = Vec::new();
     for scene in SCENES {
-        let mut renderer = make_renderer(scene);
+        if matches!(opts.mode, Mode::Paired | Mode::Correctness) && !paired_scene(scene) {
+            continue;
+        }
+        let mut renderer = if matches!(opts.mode, Mode::Paired | Mode::Correctness) {
+            make_paired_renderer(scene)
+        } else {
+            make_renderer(scene)
+        };
         match &opts.mode {
             Mode::Render => {
                 draw_frame(scene, &mut renderer);
@@ -523,6 +632,86 @@ fn run(opts: &Options) -> Result<(), String> {
                     scene.id,
                     checksum,
                     sha256_hex(&png)
+                ));
+            }
+            Mode::Paired | Mode::Correctness => {
+                // Correctness gate runs before any timing: a fresh
+                // renderer per repeat, byte-identical checksums, non-blank
+                // and distinct-colour invariants. Fails closed.
+                let (checksum, distinct, nonclear) = paired_correctness(scene)?;
+                if matches!(opts.mode, Mode::Correctness) {
+                    json_scenes.push(format!(
+                        "    {{\"id\": \"{}\", \"checksum\": \"{}\", \"repeatChecksum\": \"{}\", \"distinctColors\": {}, \"nonclearPixels\": {}, \"width\": {}, \"height\": {}, \"scale\": {}, \"background\": \"rgb({},{},{})\", \"unsupportedCommands\": 0}}",
+                        scene.id,
+                        checksum,
+                        checksum,
+                        distinct,
+                        nonclear,
+                        WIDTH as u32,
+                        HEIGHT as u32,
+                        SCALE,
+                        scene.background[0],
+                        scene.background[1],
+                        scene.background[2],
+                    ));
+                    summary_lines.push(format!(
+                        "{} checksum={} distinct={} nonclear={}",
+                        scene.id, checksum, distinct, nonclear
+                    ));
+                    continue;
+                }
+                // Paired bench: one warmup on a retained renderer, then
+                // 7 timed frames (iterations 1). The checksum above is
+                // recorded against the same retained-renderer protocol.
+                for _ in 0..opts.warmup {
+                    draw_frame(scene, &mut renderer);
+                }
+                let mut samples_ms = Vec::with_capacity(opts.samples);
+                for _ in 0..opts.samples {
+                    let start = Instant::now();
+                    for _ in 0..opts.iterations {
+                        draw_frame(scene, &mut renderer);
+                    }
+                    samples_ms.push(start.elapsed().as_secs_f64() * 1000.0 / opts.iterations as f64);
+                }
+                // Checksum of the last drawn frame, outside the timed region.
+                let (last_checksum, _) = snapshot_evidence(&renderer);
+                if last_checksum != checksum {
+                    return Err(format!(
+                        "{}: bench checksum {last_checksum} != correctness checksum {checksum}",
+                        scene.id
+                    ));
+                }
+                let mut sorted = samples_ms.clone();
+                sorted.sort_by(|a, b| a.partial_cmp(b).unwrap());
+                let med = median(&sorted);
+                let p95 = percentile_nearest_rank(&sorted, 0.95);
+                let min = sorted[0];
+                let max = sorted[sorted.len() - 1];
+                let mean = samples_ms.iter().sum::<f64>() / samples_ms.len() as f64;
+                let samples_json = samples_ms
+                    .iter()
+                    .map(|v| format_ms(*v))
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                json_scenes.push(format!(
+                    "    {{\"id\": \"{}\", \"checksum\": \"{}\", \"distinctColors\": {}, \"nonclearPixels\": {}, \"iterations\": {}, \"sampleCount\": {}, \"unsupportedCommands\": 0, \"statistics\": {{\"medianMs\": {}, \"p95Ms\": {}, \"minMs\": {}, \"maxMs\": {}, \"meanMs\": {}, \"samplesMs\": [{}]}}}}",
+                    scene.id,
+                    last_checksum,
+                    distinct,
+                    nonclear,
+                    opts.iterations,
+                    opts.samples,
+                    format_ms(med),
+                    format_ms(p95),
+                    format_ms(min),
+                    format_ms(max),
+                    format_ms(mean),
+                    samples_json,
+                ));
+                summary_lines.push(format!(
+                    "{} median={:.6}ms p95={:.6}ms min={:.6}ms max={:.6}ms checksum={}",
+                    scene.id, med, p95, min, max, last_checksum
                 ));
             }
             Mode::Bench => {
@@ -584,12 +773,22 @@ fn run(opts: &Options) -> Result<(), String> {
         let kind = match &opts.mode {
             Mode::Render => "cpui-probe-render",
             Mode::Bench => "cpui-probe-bench",
+            Mode::Paired => "cpui-paired-bench",
+            Mode::Correctness => "cpui-paired-correctness",
         };
         let methodology = match &opts.mode {
             Mode::Render => String::new(),
             Mode::Bench => format!(
                 ",\n  \"methodology\": {{\"sceneWidth\": {}, \"sceneHeight\": {}, \"scaleFactor\": {}, \"warmup\": {}, \"samples\": {}, \"iterations\": {}, \"buildMode\": \"release\", \"clock\": \"std::time::Instant (monotonic)\", \"statistic\": \"median and nearest-rank p95 over per-iteration samples\"}}",
                 WIDTH as u32, HEIGHT as u32, SCALE, opts.warmup, opts.samples, opts.iterations
+            ),
+            Mode::Paired => format!(
+                ",\n  \"methodology\": {{\"sceneWidth\": {}, \"sceneHeight\": {}, \"scaleFactor\": {}, \"warmup\": {}, \"samples\": {}, \"iterations\": {}, \"buildMode\": \"release\", \"threads\": 1, \"clock\": \"std::time::Instant (monotonic)\", \"statistic\": \"median and nearest-rank p95 over per-iteration samples\", \"matchedScenes\": [\"rect\", \"rounded\", \"clip\"], \"renderer\": \"cpui_render::Renderer::offscreen_with + invalidate() before every draw, Renderer::with_threads(1) (retained renderer)\"}}",
+                WIDTH as u32, HEIGHT as u32, SCALE, opts.warmup, opts.samples, opts.iterations
+            ),
+            Mode::Correctness => format!(
+                ",\n  \"methodology\": {{\"sceneWidth\": {}, \"sceneHeight\": {}, \"scaleFactor\": {}, \"warmup\": {}, \"renderer\": \"cpui_render::Renderer::offscreen_with + invalidate() before every draw, Renderer::with_threads(1)\"}}",
+                WIDTH as u32, HEIGHT as u32, SCALE, opts.warmup
             ),
         };
         let json = format!(

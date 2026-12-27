@@ -1,0 +1,143 @@
+{
+  "schema_version": 1,
+  "kind": "moui-sun-cpui-paired",
+  "git_sha": "4f3dab6b43ad057f3df0017ce67a1bced16e405d",
+  "host_os": "linux",
+  "host_arch": "x86_64",
+  "build_mode": "release",
+  "methodology": {
+    "scene_width": 512,
+    "scene_height": 512,
+    "scale_factor": 1,
+    "warmup": 1,
+    "samples": 7,
+    "iterations": 1,
+    "rounds": 3,
+    "order": "cpui-first",
+    "interleaving": "one warmup per side per round, then 7 samples per side per round, alternating side order per round",
+    "clock": "moonbitlang/core/bench monotonic clock",
+    "statistic": "per-iteration median and nearest-rank p95 over per-iteration samples",
+    "sun_renderer": "SunRasterRenderer::render(commands) (retained renderer, warmup 1)",
+    "cpui_renderer": "cpui_render::Renderer::offscreen_with + invalidate() before every draw (retained renderer, warmup 1)",
+    "threads": "Sun: single-threaded native build. CPUI: Renderer::with_threads(1)"
+  },
+  "matched_scenes": [
+    "rect",
+    "rounded",
+    "clip"
+  ],
+  "gate": {
+    "name": "sun-p95 <= 1.1x cpui-p95",
+    "ratio_threshold": 1.1
+  },
+  "correctness": {
+    "cpui_render": "",
+    "cpui_render2": "",
+    "sun_render": "",
+    "sun_render2": ""
+  },
+  "sun": {
+    "scenes": [
+      {
+        "id": "rect",
+        "description": "clear plus a 64-cell opaque/translucent FillRect grid",
+        "size": {
+          "width": 512,
+          "height": 512
+        },
+        "iterations": 1,
+        "sample_count": 7,
+        "frame_checksum": "fnv1a32:1441775045",
+        "repeat_checksum": "fnv1a32:1441775045",
+        "distinct_colors": 3,
+        "nonclear_pixels": 200704,
+        "unsupported_commands": 0,
+        "statistics": {
+          "median_ms": 3.17319,
+          "p95_ms": 3.237227,
+          "min_ms": 2.966071,
+          "max_ms": 3.237227,
+          "mean_ms": 3.1520599999999996,
+          "elapsed_ms": 22.06442,
+          "iterations_per_second": 315.1402846977332,
+          "samples_ms": [
+            3.237227,
+            3.142792,
+            3.142183,
+            3.1857290000000003,
+            3.217228,
+            3.17319,
+            2.966071
+          ]
+        }
+      },
+      {
+        "id": "rounded",
+        "description": "36 rounded fills with mixed fills and one stroked ring",
+        "size": {
+          "width": 512,
+          "height": 512
+        },
+        "iterations": 1,
+        "sample_count": 7,
+        "frame_checksum": "fnv1a32:4159197229",
+        "repeat_checksum": "fnv1a32:4159197229",
+        "distinct_colors": 87,
+        "nonclear_pixels": 193356,
+        "unsupported_commands": 0,
+        "statistics": {
+          "median_ms": 7.823583,
+          "p95_ms": 12.958537,
+          "min_ms": 6.872012,
+          "max_ms": 12.958537,
+          "mean_ms": 8.360902285714287,
+          "elapsed_ms": 58.52631600000001,
+          "iterations_per_second": 127.81867336232006,
+          "samples_ms": [
+            6.872012,
+            7.176461000000001,
+            7.823583,
+            12.958537,
+            8.915949000000001,
+            7.85853,
+            6.921244000000001
+          ]
+        }
+      },
+      {
+        "id": "clip",
+        "description": "four narrow clip bands over 72 oversized rounded rows",
+        "size": {
+          "width": 512,
+          "height": 512
+        },
+        "iterations": 1,
+        "sample_count": 7,
+        "frame_checksum": "fnv1a32:753448133",
+        "repeat_checksum": "fnv1a32:753448133",
+        "distinct_colors": 2,
+        "nonclear_pixels": 180960,
+        "unsupported_commands": 0,
+        "statistics": {
+          "median_ms": 6.924569,
+          "p95_ms": 7.051426,
+          "min_ms": 6.892766000000001,
+          "max_ms": 7.051426,
+          "mean_ms": 6.954306000000002,
+          "elapsed_ms": 48.68014200000001,
+          "iterations_per_second": 144.41332016476406,
+          "samples_ms": [
+            7.051426,
+            7.048449000000001,
+            6.924569,
+            6.909708,
+            6.933835,
+            6.892766000000001,
+            6.919389
+          ]
+        }
+      }
+    ]
+  },
+  "cpui_bench": ""
+}

@@ -1,0 +1,69 @@
+{
+  "schemaVersion": 1,
+  "kind": "moui-sun-cpui-paired-workload-contract",
+  "source": {
+    "sunScenes": "tests/cpu_bench/scenes.mbt",
+    "sunPairedHarness": "tests/cpui_paired/main.mbt",
+    "cpuiProbe": "tools/cpui-probe/probe/src/main.rs",
+    "sunRenderer": "moui_sun_renderer/renderer.mbt (SunRasterRenderer::render)",
+    "cpuiRenderer": "crates/cpui-render/src/renderer.rs (Renderer::offscreen_with)"
+  },
+  "matched": ["rect", "rounded", "clip"],
+  "unmatched": ["gradient", "image", "text"],
+  "unsupported": ["shadow", "transform", "layer"],
+  "protocol": {
+    "sceneWidth": 512,
+    "sceneHeight": 512,
+    "scaleFactor": 1.0,
+    "warmup": 1,
+    "samples": 7,
+    "iterations": 1,
+    "threads": 1,
+    "interleaving": "Same host, separate processes: one warmup and 7 samples per side per round, side order alternates per round (sun-first, cpui-first, ...).",
+    "sunRenderer": "SunRasterRenderer::render(commands) on one retained renderer per scene; command construction (scene builder closure) inside the timed region, matching CPUI's draw closure.",
+    "cpuiRenderer": "Renderer::offscreen_with + Renderer::with_threads(1) on one retained renderer per scene; Renderer::invalidate() before every draw, draw closure inside the timed region.",
+    "gate": "Sun p95 <= 1.1x CPUI p95 per matched scene, nearest-rank p95 over raw per-iteration samples. No superiority claim without a passed gate on matched scenes."
+  },
+  "scenes": {
+    "rect": {
+      "class": "matched",
+      "reason": "Solid FillRect grid: 64 cells at 8+64k, 56x56, Clear (0.97,0.98,1.0); translucent blue (0.18,0.42,0.86,0.72) where (row+column)%3==0 else opaque orange (0.92,0.52,0.16). Both sides quantize channels with (v*255+0.5) rounding (Sun sun_channel, CPUI Color::argb) and alpha-blend source-over; geometry, counts, colours and alpha match exactly. CPUI Frame::rect is a hard-edged fill; only AA/pixel-rounding at shared edges may differ, which is a raster difference, not a semantic one."
+    },
+    "rounded": {
+      "class": "matched",
+      "reason": "Solid rounded fills only: 36 cells at 10+82k, 74x74, radius 10+((row+column)%4)*4, red (0.86,0.27,0.24,0.85) / green (0.15,0.65,0.34,0.9) alternating by parity, plus a 2px StrokeRoundedRect ring (0.12,0.18,0.32,0.8) where (row+column)%4==0. Sun FillRoundedRect/FillRoundedRectBrush with a solid brush and CPUI Frame::rounded + Frame::stroke_rounded execute the same solid-fill and stroke semantics with identical geometry, radii, colours, alpha and stroke width. Only corner AA coverage may differ."
+    },
+    "clip": {
+      "class": "matched",
+      "reason": "Rect clip semantics match: Sun PushClip(rect 116x496) + 18 oversized FillRoundedRect rows (164x22, radius 11, blue (0.2,0.48,0.8,0.75), x-24) + PopClip, four bands. CPUI Frame::within(rect) applies the same physical-pixel limit to the same rows; clip bounds are integer pixels on both sides (clip rects and rows sit on whole pixels at scale 1.0), so the limit excludes exactly the same pixels. CPUI within_rounded (rounded-corner restore) is not used, and Sun does not round the clip. Only row AA coverage may differ. Both sides report identical non-clear pixel counts (180960)."
+    },
+    "gradient": {
+      "class": "unmatched",
+      "reason": "Geometry matches (4x 244x244 diagonal + 8x 476x18 bars, same endpoint colours and angles) but interpolation semantics differ: Sun lerps gradient colours in sRGB bytes (moui_sun/graphics/shader.mbt lerp_color/lerp_byte, round-half-up per byte); CPUI builds a 256-entry ramp in premultiplied linear light and 4x4-dithers it (crates/cpui-render/src/gradient.rs ramp). CPUI exposes no sRGB-byte interpolation control, so the executed work is not the same workload class. CPUI-only timing only."
+    },
+    "image": {
+      "class": "unmatched",
+      "reason": "Source (64x64 checkerboard) and destination (8x 120x180, opacity 0.95) match, but sampling and fit differ: Sun decodes the PNG, applies ImageFit::Cover (centre-crops the square source to the 120x180 aspect) and bilinear-scales via draw_quality_pixmap_rect (Balanced). CPUI Frame::pixels_scaled stretches the full source into the rect with nearest-neighbour fixed-point sampling (crates/cpui-render/src/draw/canvas.rs rgba_scaled) and has no Cover/crop control. Different pixels and different resampling work. CPUI-only timing only."
+    },
+    "text": {
+      "class": "unmatched",
+      "reason": "Same 8 strings, 32px, weight 600, ink (0.08,0.1,0.16) in 480x50 frames, but font and shaper differ: CPUI shapes with HarfBuzz (harfrust) against bundled Inter with baseline placement; Sun resolves a host font and shapes through its own text path with frame-based placement. Glyph outlines, advances and coverage differ, and CPUI exposes no control to select Sun's font/shaper. CPUI-only timing only."
+    },
+    "shadow": {
+      "class": "unsupported",
+      "reason": "Sun pairs four DrawShadow specs (blur 14, offset y=8, spread 0) with a live PushFilter(Blur(8)) full-surface pass. CPUI Frame::shadow draws a single rounded-rect shadow with a covered-card skip the Sun geometry does not use, and there is no public live blur filter API. No equivalent public control exists."
+    },
+    "transform": {
+      "class": "unsupported",
+      "reason": "Sun pushes an arbitrary affine transform (a=0.82, b=0.28, c=-0.28, d=0.82, tx=ty=256) for rotated gradient cards. CPUI's public Frame API offers only integer physical-pixel shifts (shifted) and uniform scale+shift (transformed); there is no general affine transform. No equivalent public control exists."
+    },
+    "layer": {
+      "class": "unsupported",
+      "reason": "Sun pushes three full-surface layers with opacity 0.7 and Multiply/Screen blend modes. CPUI's public Frame API has with_opacity (per-part fade, overlaps darken) but no blend modes and no offscreen layer compositing. Approximating Multiply/Screen as SourceOver would silently change semantics."
+    }
+  },
+  "retainedState": {
+    "sun": "SunRasterRenderer retains its canvas, text_run_cache/text_paragraph_cache, image cache, shadow_cache and cached layers across render() calls; prepare_canvas_for_frame reuses the same-size canvas (reset_for_frame). Warmup 1 leaves those caches warm for the timed samples, exactly as in tests/cpu_bench.",
+    "cpui": "Renderer retains its Image target, FontSystem glyph cache and scratch buffers across draw() calls; draw_frame calls Renderer::invalidate() before every draw so no partial-redraw cache path is taken, and Renderer::with_threads(1) disables helper threads. Warmup 1 leaves the glyph/scratch state warm for the timed samples, matching the Sun retained-renderer shape."
+  }
+}

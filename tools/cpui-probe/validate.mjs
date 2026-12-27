@@ -332,9 +332,8 @@ export function validateEquivalence(doc, label = "equivalence") {
   }
   const classes = requireObject(doc.classes, `${label}.classes`);
   const required = {
-    "geometry-only": ["rect", "rounded"],
-    "geometry-only-raster-differs": ["gradient", "clip", "image"],
-    "cpui-only": ["text"],
+    "matched": ["rect", "rounded", "clip"],
+    "unmatched": ["gradient", "image", "text"],
     "unsupported": UNSUPPORTED_SCENES,
   };
   const seen = new Set();
@@ -351,8 +350,11 @@ export function validateEquivalence(doc, label = "equivalence") {
   }
   if (seen.size !== 9) fail(`${label}: classes must cover exactly the nine fixed scenes`);
   requireString(doc.pairing, `${label}.pairing`);
-  if (!/no (paired )?ratio/i.test(doc.pairing)) {
-    fail(`${label}.pairing must state that no ratio is computed`);
+  if (!/paired ratios are computed only for the matched scenes/i.test(doc.pairing)) {
+    fail(`${label}.pairing must restrict paired ratios to the matched scenes`);
+  }
+  if (!/no ratio is computed for any of them/i.test(doc.pairing)) {
+    fail(`${label}.pairing must state that no ratio is computed for unmatched/unsupported scenes`);
   }
   return doc;
 }
