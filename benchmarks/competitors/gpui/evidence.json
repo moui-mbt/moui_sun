@@ -1,0 +1,172 @@
+{
+  "schemaVersion": 1,
+  "kind": "gpui-headless-capture-probe",
+  "status": "measured-capture-only",
+  "observedAt": "2026-12-28T03:08:53+08:00",
+  "timezone": "Asia/Shanghai",
+  "runtimePerformanceClaim": false,
+  "superiorityClaim": false,
+  "sunComparisonClaim": false,
+  "identity": {
+    "officialRepository": "zed-industries/gpui",
+    "defaultBranch": "main",
+    "pinnedCommit": "dae5f99965b8da7f845223060411f6ad9058de72",
+    "pinnedCommitDate": "2026-12-26T16:46:13Z",
+    "pinnedCommitSubject": "gpui_macros: Derive `Action` for empty braced and tuple structs (#1179)",
+    "liveMainHeadAtProbe": "dae5f99965b8da7f845223060411f6ad9058de72",
+    "workspaceVersion": "0.3.0",
+    "edition": "2024",
+    "rustToolchain": "1.100.0",
+    "rustToolchainFile": "rust-toolchain.toml",
+    "tagV030Commit": "531fd5df2f7fb9c6f8406f885c5254dfa5755ba9",
+    "tagV030Date": "2026-12-09",
+    "tagV030HasVisualTests": false,
+    "tagV030HeadlessRendererNote": "v0.3.0 gates current_headless_renderer behind bench-support/test-support and returns None on non-macOS/Linux; it has no crates/gpui_visual_tests and no render_scenes binary. The pinned main HEAD is therefore required for this capture route.",
+    "cratesIoPublished": false,
+    "cratesIoNote": "crates.io API returned 404 for crate `gpui` (workspace publish = false); only the git checkout at the pinned commit was used.",
+    "lockPackages": 700,
+    "lockSource": "Cargo.lock at pinned commit, resolved offline via rsproxy-sparse mirror"
+  },
+  "host": {
+    "os": "Linux ubunutu2404 6.8.0-147-generic x86_64",
+    "cpu": "Intel(R) Xeon(R) Gold 5218 CPU @ 2.30GHz",
+    "cpus": 32,
+    "memoryGiB": 62,
+    "node": "v26.13.0",
+    "cargoHome": "~/.cache/gpui-bench/cargo",
+    "cargoTargetDir": "~/.cache/gpui-bench/target",
+    "rustInstall": "~/.cache/gpui-bench/rust (standalone rust 1.100.0, not on default PATH)"
+  },
+  "backend": {
+    "classification": "wgpu_headless + software_vulkan_lavapipe",
+    "isHardwareGpu": false,
+    "isNativeCpuRaster": false,
+    "isWasm": false,
+    "route": "gpui_platform::current_headless_renderer() under the headless-renderer feature",
+    "linuxRenderer": "gpui_renderer_wgpu::WgpuHeadlessRenderer",
+    "readback": "PlatformHeadlessRenderer::render_scene_to_image(scene, size) -> BgraImage; SceneRenderer::capture_rgba converts BGRA to RGBA; render_scenes writes PNG plus manifest.json",
+    "adapterName": "llvmpipe (LLVM 20.1.2, 256 bits)",
+    "adapterVendor": 65541,
+    "adapterDevice": 0,
+    "adapterDeviceType": "Cpu",
+    "adapterDriver": "llvmpipe",
+    "adapterDriverInfo": "Mesa 25.2.8-0ubuntu0.24.04.4 (LLVM 20.1.2)",
+    "adapterBackend": "Vulkan",
+    "secondAdapter": "llvmpipe via Gl (4.5 Core Profile, Mesa 25.2.8), DeviceType Cpu",
+    "adapterCount": 2,
+    "gpuiDeviceId": "unset",
+    "gpuiSoftwareWarning": "Headless renderer selected software adapter \"llvmpipe (LLVM 20.1.2, 256 bits)\"; benchmark results measure CPU software rendering, not hardware GPU rendering",
+    "selectedLog": "Selected GPU adapter: \"llvmpipe (LLVM 20.1.2, 256 bits)\" (Vulkan)",
+    "timestampQuerySupported": true,
+    "pipelineStatisticsQuerySupported": true,
+    "displayOrWindowRequired": false,
+    "windowPathExcluded": "VisualTestAppContext window capture needs Wayland/X11 native window creation and was not used for displayless measurements.",
+    "gpuiHeadlessEnvExcluded": "GPUI_HEADLESS / gpui_platform::headless() is a no-op lifecycle path with no pixels; not the capture route.",
+    "wasmNote": "current_headless_renderer has no wasm branch (falls through to Ok(None)); WASM/browser is a separate WebGPU/WebGL2 backend and Chromium SwiftShader/CDP captures page compositing, not direct BGRA framebuffer.",
+    "selectionSource": "crates/gpui_renderer_wgpu/src/wgpu_context.rs create_headless(): enumerates all adapters, sorts, picks the first with a usable headless target format; software adapters are not rejected on the headless path and are logged as an error when bench-support is enabled."
+  },
+  "capture": {
+    "binary": "render_scenes",
+    "package": "gpui_visual_tests",
+    "features": "test-support",
+    "profile": "release",
+    "command": "cargo run --locked --release --offline -p gpui_visual_tests --features test-support --bin render_scenes -- --out <OUT> --scene <NAME>... --backdrop light --scale 1.0",
+    "scenesRequested": ["quad_corners", "quad_borders", "gradients", "shadows", "opacity_blend", "image_fit", "text_sizes", "text_contrast", "content_masks", "path_geometry"],
+    "backdrop": "light",
+    "scale": 1.0,
+    "outputFormat": "PNG (RGBA), named <scene>@1x-light.png, plus manifest.json",
+    "manifestSha256": "2ede0083cdcce09e9cf48440ae46085e2e427392c429bca48a5e549930451353",
+    "binarySha256": "5c486a383b4a2b8ea9e55991ee9d82106ee6811f1b1e0817c8f5141bf44f7bd5",
+    "binarySizeBytes": 130915024,
+    "coldBuildWallSeconds": 136.65,
+    "warmRunWallSeconds": 2.47,
+    "warmRunMaxRssKiB": 202320,
+    "warmRunNote": "Run 3 was timed with /usr/bin/time -v on the cached release binary build; it re-rendered all 10 scenes. Runs 1 and 2 used the same binary and command."
+  },
+  "repeatability": {
+    "runs": ["run1 (2026-12-28T02:18:32+08:00)", "run2 (2026-12-28T02:19:19+08:00)", "run3 (2026-12-28T03:08:53+08:00)"],
+    "allByteIdentical": true,
+    "comparison": "diff -r run1 run2 and diff -r run1 run3: no differences; all 10 PNG SHA-256 values identical across runs",
+    "invariantTest": {
+      "command": "cargo test --locked --release --offline -p gpui_visual_tests --test invariants rendering_a_scene_twice_gives_identical_images",
+      "result": "1 passed, 0 failed, 6.93s test time",
+      "wallSeconds": 7.63,
+      "maxRssKiB": 232012
+    },
+    "rendererTest": {
+      "command": "cargo test --locked --release --offline -p gpui_platform --test renderer",
+      "result": "15 passed, 0 failed, 0.45s test time"
+    }
+  },
+  "adapterProbe": {
+    "harness": "benchmarks/competitors/gpui/harness/adapter-probe (gpui-adapter-probe)",
+    "command": "cargo run --locked --release --offline (in adapter-probe)",
+    "runs": 2,
+    "repeatIdentical": true,
+    "render": {
+      "size": "64x64",
+      "bgraBytes": 16384,
+      "nonBackgroundPixels": 1024,
+      "distinctBgraColors": 2,
+      "channelMin": 0,
+      "channelMax": 255,
+      "centerBgra": [0, 0, 255, 255]
+    },
+    "gpuStats": {
+      "frameTimes": 1,
+      "vertexShaderInvocations": [8],
+      "fragmentShaderInvocations": [1024],
+      "note": "One 32x32 red quad rendered through the headless WGPU path; stats are shader invocation counts only, not frame timings."
+    },
+    "warmWallSeconds": 0.79,
+    "warmMaxRssKiB": 149412,
+    "binarySha256": "c0b5b3485ae10522d6fc7e049cd1d5b949603cb4d28021eced0149db18d273bf"
+  },
+  "sceneEvidence": [
+    { "file": "content_masks@1x-light.png", "scene": "content_masks", "width": 760, "height": 260, "distinctColors": 521, "backgroundFraction": 0.758, "sha256": "5240089ce1a2017d209f45b0d6143be7965d17f94c7b3def3d486e42bae6e580" },
+    { "file": "gradients@1x-light.png", "scene": "gradients", "width": 780, "height": 1114, "distinctColors": 7038, "backgroundFraction": 0.551, "sha256": "68668478d6dd1463dd8fcd5b959d99b9adf88ff88dbb74301d236bde3a79eff0" },
+    { "file": "image_fit@1x-light.png", "scene": "image_fit", "width": 720, "height": 460, "distinctColors": 832, "backgroundFraction": 0.683, "sha256": "9c52cba7c8b8558be8e048ea5f3ac86f19614c6cc42f6853ea32c32d7ffe3dd0" },
+    { "file": "opacity_blend@1x-light.png", "scene": "opacity_blend", "width": 760, "height": 260, "distinctColors": 1267, "backgroundFraction": 0.745, "sha256": "0d8c150ff20abd40cb8cdb192095d7fc73bb4d5766928e8071eeda815e9b449f" },
+    { "file": "path_geometry@1x-light.png", "scene": "path_geometry", "width": 624, "height": 688, "distinctColors": 460, "backgroundFraction": 0.758, "sha256": "4684e83cfc88f1855b7640bfc0dec5ea29473709269e66f5abdbaa7156d6500e" },
+    { "file": "quad_borders@1x-light.png", "scene": "quad_borders", "width": 540, "height": 540, "distinctColors": 538, "backgroundFraction": 0.684, "sha256": "dd36ae72e0d2e5a7fa2f72e77f0154251b7098d6b9170c36f5f1fe84e49c45c2" },
+    { "file": "quad_corners@1x-light.png", "scene": "quad_corners", "width": 760, "height": 400, "distinctColors": 293, "backgroundFraction": 0.733, "sha256": "e96e257ca93ddff94985602f76d3e0e69972f9eefbafbc6948eb91a31861179f" },
+    { "file": "shadows@1x-light.png", "scene": "shadows", "width": 1120, "height": 520, "distinctColors": 860, "backgroundFraction": 0.467, "sha256": "eff5fb318a397fa5c64c7b691036632fdc3fe247434b02550a699275b59af782" },
+    { "file": "text_contrast@1x-light.png", "scene": "text_contrast", "width": 1040, "height": 360, "distinctColors": 886, "backgroundFraction": 0.876, "sha256": "943f4854b901f448f612408449f03310eee12687a46c7bd3108b17114fb5a7a0" },
+    { "file": "text_sizes@1x-light.png", "scene": "text_sizes", "width": 1600, "height": 620, "distinctColors": 455, "backgroundFraction": 0.957, "sha256": "8cfd3407ea0efd854bc591791493274a43840a1fae28841384943f3fd60a9c70" }
+  ],
+  "sunSceneMapping": [
+    { "sunScene": "rect", "sunSize": "512x512", "gpuiScene": "quad_corners", "status": "workload-class-only", "executed": false, "note": "Filled quads with corner radii at GPUI-native sizes, not the 512x512 Sun scene; no timing comparison." },
+    { "sunScene": "rounded", "sunSize": "512x512", "gpuiScene": "quad_corners / quad_borders", "status": "workload-class-only", "executed": false, "note": "Rounded fills and borders are represented in GPUI scenes at different geometry; no timing comparison." },
+    { "sunScene": "gradient", "sunSize": "512x512", "gpuiScene": "gradients", "status": "workload-class-only", "executed": false, "note": "GPUI gradient scene is 780x1114 with many stops; not the Sun 512x512 linear-gradient batch." },
+    { "sunScene": "shadow", "sunSize": "512x512", "gpuiScene": "shadows", "status": "workload-class-only", "executed": false, "note": "GPUI shadow scene is 1120x520 with blur/spread variants; blur pipeline is GPU-shader based." },
+    { "sunScene": "text", "sunSize": "512x512", "gpuiScene": "text_sizes / text_contrast", "status": "workload-class-only", "executed": false, "note": "GPUI text uses cosmic-text shaping and bundled IBM Plex/Lilex fonts at GPUI-native sizes; not Sun text shaping." },
+    { "sunScene": "image", "sunSize": "512x512", "gpuiScene": "image_fit", "status": "workload-class-only", "executed": false, "note": "GPUI image scene is a 64x48 source fitted into 720x460 boxes; not the Sun 512x512 image scene." },
+    { "sunScene": "clip", "sunSize": "512x512", "gpuiScene": "content_masks", "status": "workload-class-only", "executed": false, "note": "Clip/mask coverage classes overlap; sizes and mask geometry differ; no timing comparison." },
+    { "sunScene": "transform", "sunSize": "512x512", "gpuiScene": "path_geometry", "status": "unsupported", "executed": false, "note": "No GPUI visual scene issues the Sun transform workload (affine-transformed draw batches); path_geometry covers stroke/fill rules only." },
+    { "sunScene": "layer", "sunSize": "512x512", "gpuiScene": "opacity_blend", "status": "workload-class-only", "executed": false, "note": "Opacity/nesting classes overlap; GPUI scene uses cached-view opacity at 760x260, not Sun layer compositing at 512x512." }
+  ],
+  "timingsBoundary": {
+    "recorded": true,
+    "rule": "No GPUI number in this pack is a frame time. Cold build wall time, warm process wall time, RSS, shader invocation counts, and test durations are host/process observations only. The headless WGPU path renders on llvmpipe (DeviceType Cpu), i.e. software GPU rasterization through Vulkan; it is not native CPU raster and must never be compared with Sun CPU frame timings or presented as superiority in either direction.",
+    "unmeasured": [
+      "Per-scene frame times (no timing query readback was taken in render_scenes output; take_gpu_stats frame_times was only exercised once on the 64x64 adapter probe)",
+      "Hardware GPU adapter selection (no discrete/integrated GPU present on this host; GPUI_DEVICE_ID was unset)",
+      "WASM/browser capture (separate backend, no wasm branch in current_headless_renderer)",
+      "CJK/emoji font coverage (bundled IBM Plex/Lilex only in these captures)",
+      "Dark backdrop and other scale factors (only light @ 1.0x captured)"
+    ]
+  },
+  "guardBoundaries": {
+    "siblingCheck": "node scripts/check-sibling-mo-ui.mjs --require-pinned exited 1: sibling directory missing at /home/chuang/orca/workspaces/MoUI-Sun/MoUI (expected pinned commit 47f71a7416b986ee7f5413a82f92ee6c88c28a1b). Read-only diagnostic; nothing was cloned or mutated.",
+    "registryDependencyUnchanged": "wzzc-dev/moui@0.11.3",
+    "matrixAndScorecardUnchanged": true,
+    "ciWorkflowUnchanged": true,
+    "noMergePublishTagOrBump": true
+  },
+  "artifacts": {
+    "cacheLocation": "~/.cache/gpui-bench (outside the repository; build artifacts are not committed)",
+    "gpuiCheckout": "~/.cache/gpui-bench/gpui-src (tarball gpui-dae5f999.tar.gz; not a git checkout)",
+    "outputs": "~/.cache/gpui-bench/out/run1, run2, run3 (byte-identical)",
+    "logs": ["render-run1.log", "render-run2.log", "render-run3.log", "invariant-test.log", "invariant-run2.log", "renderer-test.log", "adapter-probe.log", "adapter-run2.log"]
+  }
+}
