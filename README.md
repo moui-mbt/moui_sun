@@ -231,6 +231,37 @@ CI flow neither requires nor uses a sibling checkout. Run
 `node scripts/check-sibling-mo-ui.mjs --require-pinned` before any
 sibling-based blocking comparison.
 
+Fresh main CI run `50534867927` (Windows job `155929363640` at commit
+`f3d0b75`) observed `12/12` D3D12 package tests and a passing offscreen D3D12
+WARP run on `Microsoft Basic Render Driver` (vendor `0x1414`, device
+`0x008c`), feature level `11.0`. The legacy proof had 436 non-clear pixels and
+repeat renders at FNV-1a64 checksum `17774717492367158877`; all 11 accepted
+shared fill/clip/transform/opacity/proof-only texture scenes were
+repeat-identical and matched GLES checksums, while five stroke fixtures
+reported `gate-rejected-cpu-fallback`. Windows Vulkan and Windows GLES runtime
+probes reported `SKIP` because loaders were missing; the exact observed lines
+include `SKIP: MoUI Vulkan proof skipped: Vulkan loader not found` and
+`SKIP: MoUI GLES whitebox skipped: GLES loader missing: system EGL/GLES backend is not compiled for this host`,
+alongside whitebox, shared-proof, and provider-hybrid loader-not-found `SKIP:`
+lines. Its boundary is
+`offscreen-warp-not-physical-desktop-L3`: this is offscreen runtime evidence,
+not physical-desktop L3, hardware-adapter runtime evidence, or presentation
+evidence; unavailable hosts remain explicit `SKIP`. The historical offscreen
+boundary remains separate from the candidate presentation observation and does
+not promote GPU capability.
+
+A separate bounded WebGPU availability probe (`scripts/run-wasm-webgpu-probe.mjs`
+plus `tests/wasm_webgpu_probe/probe.*`) checks only the browser platform API
+(`navigator.gpu`, `requestAdapter()`, shader pipeline, offscreen 4x4
+readback) with SwiftShader flags and never `--disable-gpu`. It is not a Sun
+WebGPU route and does not render the Sun scene. Locally, `navigator.gpu` is
+present but `requestAdapter()` returned `null` on Chrome for Testing
+161.0.8219.4 and Google Chrome 159.0.8154.112, so the probe records
+`unavailable` at stage `requestAdapter` under boundary
+`webgpu-unavailable-headless-chrome-not-hardware-gpu` and the validator
+rejects any fabricated adapter/render evidence. The Canvas2D route remains
+the only Sun web presentation route.
+
 The guard checks the historical pinned sibling commit
 `47f71a7416b986ee7f5413a82f92ee6c88c28a1b`, validates that the checkout's root
 `moon.work` includes `./moui` and `moui/moon.mod` identifies as
