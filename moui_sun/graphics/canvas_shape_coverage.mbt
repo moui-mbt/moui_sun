@@ -1114,16 +1114,16 @@ fn Canvas::blend_solid_coverage_row(
       if covered > 0 {
         let offset = (row_offset + px) * 4
         let mut wrote = false
-        if pixels[offset + 3] == full_alpha {
+        if pixels.unsafe_get(offset + 3) == full_alpha {
           let weight = if covered == 255 {
             src_a
           } else {
             (src_a * covered + 127) / 255
           }
           if weight == 255 {
-            pixels[offset] = color.r
-            pixels[offset + 1] = color.g
-            pixels[offset + 2] = color.b
+            pixels.unsafe_set(offset, color.r)
+            pixels.unsafe_set(offset + 1, color.g)
+            pixels.unsafe_set(offset + 2, color.b)
             wrote = true
           } else if weight > 0 {
             // The table is built for one weight: the paint's own alpha, so it
@@ -1132,53 +1132,56 @@ fn Canvas::blend_solid_coverage_row(
             if covered == 255 {
               match lerp {
                 Some(table) => {
-                  pixels[offset] = table.red[pixels[offset].to_int()]
-                  pixels[offset + 1] = table.green[pixels[offset + 1].to_int()]
-                  pixels[offset + 2] = table.blue[pixels[offset + 2].to_int()]
+                  pixels.unsafe_set(
+                    offset,
+                    table.red[pixels.unsafe_get(offset).to_int()],
+                  )
+                  pixels.unsafe_set(
+                    offset + 1,
+                    table.green[pixels.unsafe_get(offset + 1).to_int()],
+                  )
+                  pixels.unsafe_set(
+                    offset + 2,
+                    table.blue[pixels.unsafe_get(offset + 2).to_int()],
+                  )
                   wrote = true
                 }
                 None => {
                   let inverse = 255 - weight
-                  pixels[offset] = sun_lerp_channel(
-                    color.r,
-                    pixels[offset],
-                    weight,
-                    inverse,
+                  let dst_r = pixels.unsafe_get(offset)
+                  let dst_g = pixels.unsafe_get(offset + 1)
+                  let dst_b = pixels.unsafe_get(offset + 2)
+                  pixels.unsafe_set(
+                    offset,
+                    sun_lerp_channel(color.r, dst_r, weight, inverse),
                   )
-                  pixels[offset + 1] = sun_lerp_channel(
-                    color.g,
-                    pixels[offset + 1],
-                    weight,
-                    inverse,
+                  pixels.unsafe_set(
+                    offset + 1,
+                    sun_lerp_channel(color.g, dst_g, weight, inverse),
                   )
-                  pixels[offset + 2] = sun_lerp_channel(
-                    color.b,
-                    pixels[offset + 2],
-                    weight,
-                    inverse,
+                  pixels.unsafe_set(
+                    offset + 2,
+                    sun_lerp_channel(color.b, dst_b, weight, inverse),
                   )
                   wrote = true
                 }
               }
             } else {
               let inverse = 255 - weight
-              pixels[offset] = sun_lerp_channel(
-                color.r,
-                pixels[offset],
-                weight,
-                inverse,
+              let dst_r = pixels.unsafe_get(offset)
+              let dst_g = pixels.unsafe_get(offset + 1)
+              let dst_b = pixels.unsafe_get(offset + 2)
+              pixels.unsafe_set(
+                offset,
+                sun_lerp_channel(color.r, dst_r, weight, inverse),
               )
-              pixels[offset + 1] = sun_lerp_channel(
-                color.g,
-                pixels[offset + 1],
-                weight,
-                inverse,
+              pixels.unsafe_set(
+                offset + 1,
+                sun_lerp_channel(color.g, dst_g, weight, inverse),
               )
-              pixels[offset + 2] = sun_lerp_channel(
-                color.b,
-                pixels[offset + 2],
-                weight,
-                inverse,
+              pixels.unsafe_set(
+                offset + 2,
+                sun_lerp_channel(color.b, dst_b, weight, inverse),
               )
               wrote = true
             }

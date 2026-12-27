@@ -589,6 +589,31 @@ pub fn Canvas::fill_path(self : Canvas, path : Path, paint : Paint) -> Unit {
   let sample_count_sq = sample_count * sample_count
   let sample_count_double = sample_count.to_double()
   let sampler = self.paint_sampler(paint)
+  // Solid SourceOver paints over an opaque destination reduce to one
+  // single-rounding lerp per channel whose weight is the paint's own alpha
+  // scaled by the pixel's 4x4 coverage. Precompute one table per distinct
+  // weight (at most 16) so the rotated and other generic-path fills stop
+  // paying three divisions per covered pixel; non-opaque destinations and
+  // shader paints keep `blend_coverage_source_over_pixel`.
+  let solid_path = sampler.is_solid && paint.blend_mode is SourceOver
+  let solid_lerp_tables : FixedArray[SunSolidLerp?] = if solid_path {
+    let tables : FixedArray[SunSolidLerp?] = FixedArray::make(
+      sample_count_sq + 1,
+      None,
+    )
+    for covered in 1..<=sample_count_sq {
+      let coverage = coverage_to_byte(covered, sample_count_sq).to_int()
+      let weight = (sampler.constant.a.to_int() * coverage + 127) / 255
+      tables[covered] = if weight > 0 {
+        Some(SunSolidLerp::new(sampler.constant.with_alpha(clamp_byte(weight))))
+      } else {
+        None
+      }
+    }
+    tables
+  } else {
+    FixedArray::make(1, None)
+  }
   let row_x : Array[FixedArray[Double]] = []
   let row_winding : Array[FixedArray[Int32]] = []
   let row_suffix_winding : Array[FixedArray[Int32]] = []
@@ -672,26 +697,51 @@ pub fn Canvas::fill_path(self : Canvas, path : Path, paint : Paint) -> Unit {
         )
       }
       if covered > 0 {
-        let color = sampler.sample(x.to_double() + 0.5, y.to_double() + 0.5)
-        let did_blend = if paint.blend_mode is SourceOver {
-          blend_coverage_source_over_pixel(
-            self.pixmap,
-            x,
-            y,
-            color,
-            covered,
-            sample_count_sq,
-          )
+        let did_blend = if solid_path {
+          match solid_lerp_tables[covered] {
+            Some(table) => {
+              let pixels = self.pixmap.pixels
+              let offset = (y * self.pixmap.width + x) * 4
+              if pixels[offset + 3].to_int() == 255 {
+                pixels[offset] = table.red[pixels[offset].to_int()]
+                pixels[offset + 1] = table.green[pixels[offset + 1].to_int()]
+                pixels[offset + 2] = table.blue[pixels[offset + 2].to_int()]
+                true
+              } else {
+                blend_coverage_source_over_pixel(
+                  self.pixmap,
+                  x,
+                  y,
+                  sampler.constant,
+                  covered,
+                  sample_count_sq,
+                )
+              }
+            }
+            None => false
+          }
         } else {
-          blend_coverage_pixel(
-            self.pixmap,
-            x,
-            y,
-            color,
-            covered,
-            sample_count_sq,
-            paint.blend_mode,
-          )
+          let color = sampler.sample(x.to_double() + 0.5, y.to_double() + 0.5)
+          if paint.blend_mode is SourceOver {
+            blend_coverage_source_over_pixel(
+              self.pixmap,
+              x,
+              y,
+              color,
+              covered,
+              sample_count_sq,
+            )
+          } else {
+            blend_coverage_pixel(
+              self.pixmap,
+              x,
+              y,
+              color,
+              covered,
+              sample_count_sq,
+              paint.blend_mode,
+            )
+          }
         }
         if did_blend {
           row_dirty_start = row_dirty_start.min(x)

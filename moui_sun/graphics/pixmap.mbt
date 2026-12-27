@@ -338,16 +338,28 @@ fn Pixmap::blend_rect_solid(
   let pixels = self.pixels
   let stride = self.width.to_int() * 4
   if sa == 255 {
-    // Opaque source: the composite is a straight copy of the colour.
+    // Opaque source: the composite is a straight copy of the colour. Build
+    // one row of it and blit it down the rectangle instead of storing every
+    // pixel through the guarded index access.
+    let span = (x_end - x_start).to_int()
+    let row_len = span * 4
+    let row : FixedArray[Byte] = FixedArray::make(row_len, 0)
+    for i in 0..<span {
+      let idx = i * 4
+      row[idx] = color.r
+      row[idx + 1] = color.g
+      row[idx + 2] = color.b
+      row[idx + 3] = 255
+    }
+    let left = x_start.to_int() * 4
     for py in y_start..<y_end {
-      let row = py.to_int() * stride
-      for px in x_start..<x_end {
-        let idx = row + px.to_int() * 4
-        pixels[idx] = color.r
-        pixels[idx + 1] = color.g
-        pixels[idx + 2] = color.b
-        pixels[idx + 3] = 255
-      }
+      FixedArray::unsafe_blit(
+        pixels,
+        py.to_int() * stride + left,
+        row,
+        0,
+        row_len,
+      )
     }
     return
   }
@@ -372,10 +384,29 @@ fn Pixmap::blend_rect_solid(
   let sg = color.g.to_int()
   let sb = color.b.to_int()
   let inv_sa = 255 - sa
+  // Opaque destinations collapse to one single-rounding lerp per channel:
+  // with `da == 255`, `out_a == 255` and the premultiplied formula reduces to
+  // `clamp_byte((src * sa + dst * inv_sa + 127) / 255)`. The per-channel
+  // result depends only on the destination byte, so a 256-entry table built
+  // once per call replaces three divisions per pixel. Rows run on the
+  // opaque clear colour in the rect-heavy scenes, so most pixels take this
+  // branch; a non-opaque destination keeps the general formula below.
+  let opaque_table : FixedArray[Byte] = FixedArray::make(768, 0)
+  for dst in 0..<256 {
+    opaque_table[dst] = clamp_byte((sr * sa + dst * inv_sa + 127) / 255)
+    opaque_table[256 + dst] = clamp_byte((sg * sa + dst * inv_sa + 127) / 255)
+    opaque_table[512 + dst] = clamp_byte((sb * sa + dst * inv_sa + 127) / 255)
+  }
   for py in y_start..<y_end {
     let row = py.to_int() * stride
     for px in x_start..<x_end {
       let idx = row + px.to_int() * 4
+      if pixels[idx + 3].to_int() == 255 {
+        pixels[idx] = opaque_table[pixels[idx].to_int()]
+        pixels[idx + 1] = opaque_table[256 + pixels[idx + 1].to_int()]
+        pixels[idx + 2] = opaque_table[512 + pixels[idx + 2].to_int()]
+        continue
+      }
       let da = pixels[idx + 3].to_int()
       let out_a = sa + (da * inv_sa + 127) / 255
       // `div_round(premul, out_a)` with `out_a > 0` because `sa > 0`.

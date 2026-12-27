@@ -766,6 +766,122 @@ White-box coverage for round 6:
   region and checks the blended interior and untouched exterior, plus
   full-fallback behavior for `Darken` and masked layers.
 
+## Round 8: opaque-destination solid rect and generic-path lerp tables
+
+Round 8 was measured on 2026-12-28 on the same Linux x86_64 development host
+as rounds 6-7 (Ubuntu 24.04.3 LTS, kernel `6.8.0-147-generic`, Intel Xeon
+Gold 5218 at 2.30 GHz, 32 online vCPUs under KVM, 62 GiB of memory, MoonBit
+`0.1.20261126 (ccd306a 2026-11-26)`, Node `v26.13.0`). The paired protocol
+uses the same host and Skia package as rounds 6-7: interleaved Sun/Skia runs
+(`--warmup 1 --samples 7 --iterations 1`, 512x512, `native --release`), two
+pre-change runs at the PR #64 head `1900bc3978b25d5eeb68b2d1a2e2ba9046db7648`
+and three post-change runs from the final code, raw samples pooled per side.
+Gate: Sun p95 <= 1.1x Skia p95. Raw artifacts are retained at
+`/tmp/paired-r8-2026-12-28/pre/{paired,pre2}/` and
+`/tmp/paired-r8-2026-12-28/post/final{1,2,3}/` (not committed). The paired
+harness itself lives on `origin/wzzc-dev/paired-performance`; Sun runs came
+from this checkout and the Skia adapter from the prebuilt
+`dev-6d73578a36` package (`libskia.a` sha256
+`f60af41f54487412cd09af1f9539a1aaa64586930be447316e69b6b14453ea15`).
+
+Reported before/after values are medians across the run-level medians (two
+pre, three post); ratios are `after / before` and speedups are
+`before / after`.
+
+| scene | before median ms | after median ms | speedup | before p95 ms | after p95 ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `rect` | 1.938 | 0.874 | 2.22x | 2.061 | 1.131 |
+| `rounded` | 6.325 | 5.666 | 1.12x | 6.662 | 7.918 |
+| `gradient` | 9.611 | 9.076 | 1.06x | 11.755 | 9.608 |
+| `shadow` | 19.317 | 17.843 | 1.08x | 26.735 | 20.891 |
+| `text` | 1.062 | 0.877 | 1.21x | 1.537 | 1.108 |
+| `image` | 6.754 | 6.101 | 1.11x | 7.720 | 7.293 |
+| `clip` | 3.017 | 2.936 | 1.03x | 3.105 | 3.258 |
+| `transform` | 6.055 | 6.065 | 1.00x | 6.616 | 6.768 |
+| `layer` | 9.033 | 9.358 | 0.97x | 10.183 | 10.519 |
+
+The target `rect` scene improves 2.22x in median time. The pooled Sun p95 /
+Skia p95 ratio improves from 2.03x (pre) to 1.23x (post); `rect` passes the
+1.1x gate in one of the three post runs and fails in the other two, where
+Skia's p95 outlier (0.89-0.92 ms) dominates the ratio. No non-target scene
+regresses more than 5% in median (largest is `layer` at -3.3%, within run
+noise); `rounded` and `clip` p95 rise under the shared host's noise while
+their medians improve. `transform` and `clip` are essentially unchanged:
+their work runs through the gradient and sampled-coverage paths, not the
+solid rect path this round attacks.
+
+**Honest gate status: the ADR 0084 gate still FAILS.** Pooled post ratios
+are `rect` 1.23x, `rounded` 3.29x, `gradient` 1.54x, `shadow` 0.65x,
+`text` 1.00x, `image` 1.09x, `clip` 2.05x, `transform` 4.01x, and `layer`
+1.59x, so `rounded`, `gradient`, `clip`, `transform`, and `layer` still
+fail. No superiority over Skia or any competitor is claimed.
+
+Profiling evidence:
+
+- Host kernel `perf_event_paranoid` is `4`, so Linux `perf` event collection
+  was unavailable. The renderer's opt-in command-bucket profiler
+  (`MOUI_SUN_PROFILE=1`, disabled by default) was used instead. For the
+  profile run, a temporary local hook wired the existing frame report into
+  `SunRasterRenderer::render`; the hook was reverted before commits and
+  measurements and is not part of this change.
+- The profile run used `--warmup 1 --samples 5 --iterations 1` under
+  `--release`. `rect` frames 0-5 (65 commands) totalled 1.9-2.0 ms with
+  `FillRect` at `2.845-3.095` ms (64 hits) and `Clear` at `0.057-0.094` ms.
+  `clip` frames 36-41 totalled 2.7-2.8 ms with `FillRoundedRect` /
+  `BrushFillSolid` at `2.685-2.803` ms (72 hits); `transform` frames 42-47
+  totalled 5.9-6.0 ms with `FillRoundedRect` / `BrushFillSolid` at
+  `2.464-2.494` ms (9 hits) and `FillRoundedRectBrush` / `BrushFillShader`
+  at `3.306-3.376` ms (2 hits).
+- Command buckets are inclusive and nested readings overlap, so bucket sums
+  are not additive and should not be compared directly to frame totals.
+
+The round-8 changes are:
+
+- `rect`: `Pixmap::blend_rect_solid` now builds a 768-entry per-channel
+  table once per call for translucent sources over opaque destinations
+  (where `out_a == 255` and the premultiplied formula reduces to one
+  single-rounding lerp) and bulk-blits one colour row for opaque sources,
+  instead of three integer divisions per pixel through the guarded index
+  access. Non-opaque destinations keep the general formula.
+- `transform` / generic path: `Canvas::fill_path` precomputes one
+  `SunSolidLerp` table per 4x4 coverage level for solid `SourceOver` paints
+  and writes opaque destinations through the tables; shader paints and
+  non-opaque destinations keep `blend_coverage_source_over_pixel`.
+  `Canvas::blend_solid_coverage_row` (the sampled-coverage row used by
+  `clip`'s corner rows) switches its in-bounds pixel access to
+  `unsafe_get`/`unsafe_set`, matching the gradient row.
+
+The rendered frame checksums are identical to round 7 for all nine scenes:
+
+| scene | checksum |
+| --- | --- |
+| `rect` | `fnv1a32:1441775045` |
+| `rounded` | `fnv1a32:4159197229` |
+| `gradient` | `fnv1a32:1248592228` |
+| `shadow` | `fnv1a32:1010380470` |
+| `text` | `fnv1a32:3370805912` |
+| `image` | `fnv1a32:2153114261` |
+| `clip` | `fnv1a32:753448133` |
+| `transform` | `fnv1a32:1044765007` |
+| `layer` | `fnv1a32:1582491690` |
+
+All 18 Sun and 18 Skia checksums are byte-identical across the two pre and
+three post paired runs (Skia: `rect` `1614474181`, `rounded` `3405860623`,
+`gradient` `2385483372`, `shadow` `3664301760`, `text` `2202395925`,
+`image` `3884442885`, `clip` `1201394245`, `transform` `2190809700`,
+`layer` `2336061255`).
+
+White-box coverage for round 8:
+
+- `moui_sun/graphics/pixmap_blend_test.mbt` compares `Pixmap::blend_rect`
+  against `Color::blend_over` for opaque and translucent sources over
+  opaque, mixed-alpha, and fully transparent destinations, including
+  clipped rectangles starting off-pixmap.
+- `moui_sun/graphics/canvas_shape_source_over_wbtest.mbt` checks each of
+  the sixteen `fill_path` solid lerp tables against `sun_lerp_channel` at
+  the coverage-scaled weight and renders a rotated translucent solid fill
+  against the 4x4 reference for three alphas.
+
 ## Correctness checks
 
 The benchmark's checksum is a tripwire, not the complete pixel proof. Before
