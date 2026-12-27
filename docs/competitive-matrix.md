@@ -1,7 +1,7 @@
 # Sun Competitive Evidence Matrix
 
-Observed **2026-12-22** in Asia/Shanghai (paired Sun/Skia update 2026-12-27).
-This document records what can be
+Observed **2026-12-22** in Asia/Shanghai (Rune and paired Sun/Skia updates
+2026-12-27). This document records what can be
 proved from official repositories, pinned documentation, release metadata, and
 checked-in local commands. It is not a leaderboard, and a matrix cell is not a
 claim that one framework is better than another. It separates source-pinned
@@ -9,9 +9,8 @@ facts from `unknown` performance and `not-comparable` measurements.
 
 The machine-readable source of truth is
 [`competitive-matrix.json`](competitive-matrix.json). The Markdown and JSON must
-describe the same five frameworks and fifty cells. Blog posts, screenshots, and
-third-party summaries were not used to establish any `verified` or `partial`
-cell.
+describe the same six frameworks and sixty cells. Blog posts, screenshots, and
+third-party summaries were not used to establish any `verified` or `partial` cell.
 
 ## How To Read This
 
@@ -57,6 +56,8 @@ Ambiguous names were resolved to these exact projects:
   <https://cpui.io/>.
 - **GPUI** is [`zed-industries/gpui`](https://github.com/zed-industries/gpui),
   documented at <https://gpui.rs/>.
+- **Rune** is [`anomalyco/rune`](https://github.com/anomalyco/rune), the official
+  Rust native UI framework whose default branch is `dev`.
 - **MoUI/Sun** is this repository,
   [`moui-mbt/moui_sun`](https://github.com/moui-mbt/moui_sun), used only as the
   current baseline.
@@ -67,30 +68,31 @@ Ambiguous names were resolved to these exact projects:
 | NSGo | [nsgo-dev/nsgo](https://github.com/nsgo-dev/nsgo) / [nsgo.dev](https://nsgo.dev/) | Go | [Apache-2.0](https://github.com/nsgo-dev/nsgo/blob/3c429843d31a1581804cc215b47facd290056045/LICENSE) (LICENSE/NOTICE; GitHub detector says `NOASSERTION`) | Release [`v0.7.0`](https://github.com/nsgo-dev/nsgo/releases/tag/v0.7.0), published `2026-12-17T19:46:05Z`; tag object `be764fa`; tag commit [`79fd848`](https://github.com/nsgo-dev/nsgo/commit/79fd848b9186e02fed5d485c0dfa1da4a83e7ee4); main HEAD [`3c42984`](https://github.com/nsgo-dev/nsgo/commit/3c429843d31a1581804cc215b47facd290056045) | 2026-12-20 |
 | CPUI | [DEEIX-AI/cpui](https://github.com/DEEIX-AI/cpui) / [cpui.io](https://cpui.io/) | Rust | [Apache-2.0](https://github.com/DEEIX-AI/cpui/blob/a0cc06a4e639190a94c0143399f9997aa976541a/LICENSE) | Release [`v0.4.0`](https://github.com/DEEIX-AI/cpui/releases/tag/v0.4.0), published `2026-12-17T15:38:09Z`; tag object `2408bff`; tag commit [`e8edd7a`](https://github.com/DEEIX-AI/cpui/commit/e8edd7a956eecd9c3a9337678973c05d7eb5bd41); main HEAD [`e8edd7a`](https://github.com/DEEIX-AI/cpui/commit/e8edd7a956eecd9c3a9337678973c05d7eb5bd41); default branch `dev` HEAD [`a0cc06a`](https://github.com/DEEIX-AI/cpui/commit/a0cc06a4e639190a94c0143399f9997aa976541a) | 2026-12-20 |
 | GPUI | [zed-industries/gpui](https://github.com/zed-industries/gpui) / [gpui.rs](https://gpui.rs/) | Rust | [Apache-2.0](https://github.com/zed-industries/gpui/blob/531fd5df2f7fb9c6f8406f885c5254dfa5755ba9/LICENSE-APACHE) | [`crates.io 0.3.0`](https://crates.io/crates/gpui/0.3.0) created `2026-12-09T17:39:16Z`, SHA-256 `92c8921628e8982138048a3f759d156040a440ca299c99977a8472e4c311035c`; semver tag commit [`531fd5d`](https://github.com/zed-industries/gpui/commit/531fd5df2f7fb9c6f8406f885c5254dfa5755ba9); main HEAD [`b3503fc`](https://github.com/zed-industries/gpui/commit/b3503fcd910f715554969a4750b737d0d81e1654); GitHub also shows non-semver release tags such as [`shaders-metal-d745e2f8fb7d`](https://github.com/zed-industries/gpui/releases/tag/shaders-metal-d745e2f8fb7d), published `2026-12-18T16:41:17Z` at tag ref commit `e2f5d05`, recorded separately from the crate release | 2026-12-20 |
+| Rune | [anomalyco/rune](https://github.com/anomalyco/rune) | Rust | [MIT](https://github.com/anomalyco/rune/blob/86a741dd6a5555b234ee59ce659445e1140ee330/LICENSE) | Default branch `dev` HEAD [`86a741d`](https://github.com/anomalyco/rune/commit/86a741dd6a5555b234ee59ce659445e1140ee330), commit timestamp `2026-12-27T09:02:49Z`; GitHub releases and tags APIs returned empty lists and the crates.io API returned crate `rune-ui` does not exist on 2026-12-27; the root README declares Rune pre-release, recommends pinning a dev revision, and documents maintainer-staged `0.0.0-dev.N` snapshots under `rune-ui` | 2026-12-27 |
 | MoUI/Sun | [moui-mbt/moui_sun](https://github.com/moui-mbt/moui_sun) | MoonBit | [Apache-2.0](https://github.com/moui-mbt/moui_sun/blob/f3d0b7506622a66a8ea6f0bdf5d1a69954c45c7f/LICENSE) | Released tag [`0.12.0`](https://github.com/moui-mbt/moui_sun/releases/tag/0.12.0) published `2026-12-22T02:53:08Z` at tag commit [`dc3d8e3`](https://github.com/moui-mbt/moui_sun/commit/dc3d8e3a5200e1ab96607599363667cf4af9c671); GitHub release `MoUI-Sun 0.12.0` is non-draft, non-prerelease, Latest. Both modules `wzzc-dev/moui_sun` and `wzzc-dev/moui_sun_renderer` are released at `0.12.0` over the `0.11.0` baseline; base dependency `wzzc-dev/moui@0.11.2` is unchanged; owner approval was recorded 2026-12-20. Historical merged baseline HEAD [`f3d0b75`](https://github.com/moui-mbt/moui_sun/commit/f3d0b7506622a66a8ea6f0bdf5d1a69954c45c7f) (PR #32 merged) and pre-rebase PR #37 code HEAD [`0c82cbd`](https://github.com/moui-mbt/moui_sun/commit/0c82cbd492edaf9e7bcb0fdbbcf0a4dbd75d01b3) (CI run `50657952269`) remain recorded as historical route evidence only | 2026-12-22 |
 
-Release timestamps above are the exact UTC values returned by the official
-repository APIs on the observation date. The observation date itself is the ISO
-date in Asia/Shanghai.
+Release and commit timestamps above are the exact UTC values returned by the
+official repository APIs on the observation date. The observation dates
+themselves are the ISO dates in Asia/Shanghai.
 
 ## Capability Matrix
 
-The matrix has **5 frameworks x 10 capabilities = 50 cells**. Every
+The matrix has **6 frameworks x 10 capabilities = 60 cells**. Every
 `verified` or `partial` cell cites at least one source below. Unknown cells
 state the missing evidence rather than borrowing another platform's proof.
 
-| Capability | MyGo | NSGo | CPUI | GPUI | MoUI/Sun |
-| --- | --- | --- | --- | --- | --- |
-| Desktop targets | **verified** [mygo-desktop] | **verified** [nsgo-platforms] | **verified** [cpui-platforms] | **verified** [gpui-platforms] | **verified** [sun-desktop-route], [sun-gpu-presentation-linux-proof], [sun-gpu-presentation-windows-proof] |
-| Mobile targets | **verified** [mygo-mobile] | **verified** [nsgo-platforms] | **partial** [cpui-platforms] | **partial** [gpui-platforms] | **partial** [sun-mobile-gap], [sun-ios-capabilities] |
-| Web/WASM | **verified** [mygo-web] | **verified** [nsgo-platforms] | **partial** [cpui-browser] | **verified** [gpui-platforms] | **partial** [sun-browser-smoke], [sun-web-scope] |
-| Custom renderer/GPU backend policy | **verified** [mygo-renderer] | **partial** [nsgo-gpu], [nsgo-native-layers] | **verified** [cpui-renderer], [cpui-design] | **verified** [gpui-platforms] | **verified** [sun-backend], [sun-gpu-presentation-contract], [sun-gpu-presentation-linux-proof], [sun-gpu-presentation-windows-proof], [sun-gpu-presentation-validator] |
-| Text shaping | **verified** [mygo-text] | **verified** [nsgo-text] | **verified** [cpui-text] | **verified** [gpui-text] | **partial** [sun-text-catalog], [sun-text-conformance], [sun-text-v2], [sun-text-v3], [sun-text-shaping-contract], [sun-text-shaping-scripted], [sun-text-shaping-linux], [sun-text-shaping-macos], [sun-text-shaping-windows] |
-| Accessibility | **verified** [mygo-a11y] | **partial** [nsgo-a11y], [nsgo-a11y-yaml] | **verified** [cpui-a11y], [cpui-design] | **verified** [gpui-a11y], [gpui-a11y-example] | **partial** [sun-a11y-core], [sun-a11y-proof], [sun-a11y-hosts], [sun-a11y-host-proof], [sun-a11y-linux-route] |
-| Input/IME | **verified** [mygo-ime] | **verified** [nsgo-ime] | **verified** [cpui-ime] | **verified** [gpui-input] | **partial** [sun-ime-core], [sun-ime-hosts], [sun-ime-desktop-routes], [sun-ime-macos-smoke], [sun-ime-smoke] |
-| Image loading | **verified** [mygo-images] | **verified** [nsgo-images] | **verified** [cpui-images] | **verified** [gpui-images], [gpui-image-example] | **verified** [sun-images] |
-| Layer/compositing | **verified** [mygo-layers] | **partial** [nsgo-native-layers] | **partial** [cpui-offscreen], [cpui-layer-source] | **verified** [gpui-scene] | **verified** [sun-layers], [sun-golden] |
-| API stability/release status | **partial** [mygo-release] | **partial** [nsgo-api], [nsgo-release] | **partial** [cpui-api], [cpui-release] | **partial** [gpui-api], [gpui-crate-release] | **partial** [sun-release] |
+| Capability | MyGo | NSGo | CPUI | GPUI | Rune | MoUI/Sun |
+| --- | --- | --- | --- | --- | --- | --- |
+| Desktop targets | **verified** [mygo-desktop] | **verified** [nsgo-platforms] | **verified** [cpui-platforms] | **verified** [gpui-platforms] | **verified** [rune-readme], [rune-architecture] | **verified** [sun-desktop-route], [sun-gpu-presentation-linux-proof], [sun-gpu-presentation-windows-proof] |
+| Mobile targets | **verified** [mygo-mobile] | **verified** [nsgo-platforms] | **partial** [cpui-platforms] | **partial** [gpui-platforms] | **verified** [rune-readme], [rune-ios], [rune-android], [rune-architecture] | **partial** [sun-mobile-gap], [sun-ios-capabilities] |
+| Web/WASM | **verified** [mygo-web] | **verified** [nsgo-platforms] | **partial** [cpui-browser] | **verified** [gpui-platforms] | **partial** [rune-web], [rune-architecture], [rune-readme] | **partial** [sun-browser-smoke], [sun-web-scope] |
+| Custom renderer/GPU backend policy | **verified** [mygo-renderer] | **partial** [nsgo-gpu], [nsgo-native-layers] | **verified** [cpui-renderer], [cpui-design] | **verified** [gpui-platforms] | **verified** [rune-architecture], [rune-gpu-source] | **verified** [sun-backend], [sun-gpu-presentation-contract], [sun-gpu-presentation-linux-proof], [sun-gpu-presentation-windows-proof], [sun-gpu-presentation-validator] |
+| Text shaping | **verified** [mygo-text] | **verified** [nsgo-text] | **verified** [cpui-text] | **verified** [gpui-text] | **verified** [rune-architecture], [rune-docs], [rune-text-source] | **partial** [sun-text-catalog], [sun-text-conformance], [sun-text-v2], [sun-text-v3], [sun-text-shaping-contract], [sun-text-shaping-scripted], [sun-text-shaping-linux], [sun-text-shaping-macos], [sun-text-shaping-windows] |
+| Accessibility | **verified** [mygo-a11y] | **partial** [nsgo-a11y], [nsgo-a11y-yaml] | **verified** [cpui-a11y], [cpui-design] | **verified** [gpui-a11y], [gpui-a11y-example] | **verified** [rune-docs], [rune-architecture], [rune-ios], [rune-android], [rune-web], [rune-cargo] | **partial** [sun-a11y-core], [sun-a11y-proof], [sun-a11y-hosts], [sun-a11y-host-proof], [sun-a11y-linux-route] |
+| Input/IME | **verified** [mygo-ime] | **verified** [nsgo-ime] | **verified** [cpui-ime] | **verified** [gpui-input] | **verified** [rune-docs], [rune-ios], [rune-android], [rune-architecture] | **partial** [sun-ime-core], [sun-ime-hosts], [sun-ime-desktop-routes], [sun-ime-macos-smoke], [sun-ime-smoke] |
+| Image loading | **verified** [mygo-images] | **verified** [nsgo-images] | **verified** [cpui-images] | **verified** [gpui-images], [gpui-image-example] | **verified** [rune-architecture], [rune-image-source], [rune-cargo] | **verified** [sun-images] |
+| Layer/compositing | **verified** [mygo-layers] | **partial** [nsgo-native-layers] | **partial** [cpui-offscreen], [cpui-layer-source] | **verified** [gpui-scene] | **verified** [rune-architecture], [rune-docs], [rune-paint-source], [rune-compose-source] | **verified** [sun-layers], [sun-golden] |
+| API stability/release status | **partial** [mygo-release] | **partial** [nsgo-api], [nsgo-release] | **partial** [cpui-api], [cpui-release] | **partial** [gpui-api], [gpui-crate-release] | **partial** [rune-readme], [rune-release-status], [rune-crates-ui] | **partial** [sun-release] |
 
 ### Cell Boundaries
 
@@ -174,6 +176,16 @@ state the missing evidence rather than borrowing another platform's proof.
   elsewhere. This is a policy claim, not a paired performance comparison.
 - **GPUI mobile is partial:** iOS is experimental in the official README;
   Android is not listed in the observed identity.
+- **Rune non-partial cells are verified at pinned source/documentation scope:**
+  the claims come from the repository at commit `86a741d`, not from a local
+  Rune build or runtime run on this worker.
+- **Rune Web/WASM is partial:** `WEB.md` calls the web target experimental,
+  documents WebGPU and CPU fallback paths, and records retirement of the
+  WebGL2 GPU renderer with `rune/webgl` as a deprecated no-op alias.
+- **Rune API status is partial:** no GitHub release or tag or crates.io
+  `rune-ui` crate was observed on 2026-12-27; the README declares Rune
+  pre-release and directs consumers to pin a `dev` revision while documenting
+  maintainer-staged `0.0.0-dev.N` snapshots under `rune-ui`.
 - **Sun mobile is partial:** historical pre-final PR #34 head
   `04670be17987e01455f2096e612402967f05bcf1` CI run `50600083489` (overall
   cancelled; iOS job `156132794316` passed) observed Xcode 26.6 / SDK
@@ -614,6 +626,26 @@ command, and a test or case name.
 - `gpui-api` — `repository` — <https://github.com/zed-industries/gpui/blob/531fd5df2f7fb9c6f8406f885c5254dfa5755ba9/docs/src/reference/versioning.md>
 - `gpui-crate-release` — `release` — <https://crates.io/crates/gpui/0.3.0>
 
+### Rune
+
+- `rune-repo` — `repository` — <https://github.com/anomalyco/rune>; default branch `dev`, Rust, MIT, not archived
+- `rune-main` — `repository` — <https://github.com/anomalyco/rune/commit/86a741dd6a5555b234ee59ce659445e1140ee330>; observed `2026-12-27T09:02:49Z`
+- `rune-license` — `repository` — <https://github.com/anomalyco/rune/blob/86a741dd6a5555b234ee59ce659445e1140ee330/LICENSE>
+- `rune-readme` — `repository` — <https://github.com/anomalyco/rune/blob/86a741dd6a5555b234ee59ce659445e1140ee330/README.md>
+- `rune-architecture` — `repository` — <https://github.com/anomalyco/rune/blob/86a741dd6a5555b234ee59ce659445e1140ee330/ARCHITECTURE.md>
+- `rune-docs` — `repository` — <https://github.com/anomalyco/rune/blob/86a741dd6a5555b234ee59ce659445e1140ee330/crates/rune/README.md>
+- `rune-ios` — `repository` — <https://github.com/anomalyco/rune/blob/86a741dd6a5555b234ee59ce659445e1140ee330/IOS.md>
+- `rune-android` — `repository` — <https://github.com/anomalyco/rune/blob/86a741dd6a5555b234ee59ce659445e1140ee330/ANDROID.md>
+- `rune-web` — `repository` — <https://github.com/anomalyco/rune/blob/86a741dd6a5555b234ee59ce659445e1140ee330/WEB.md>
+- `rune-gpu-source` — `repository` — <https://github.com/anomalyco/rune/blob/86a741dd6a5555b234ee59ce659445e1140ee330/crates/rune-gpu/src/lib.rs>
+- `rune-text-source` — `repository` — <https://github.com/anomalyco/rune/blob/86a741dd6a5555b234ee59ce659445e1140ee330/crates/rune-text/src/lib.rs>
+- `rune-image-source` — `repository` — <https://github.com/anomalyco/rune/blob/86a741dd6a5555b234ee59ce659445e1140ee330/crates/rune-image/src/lib.rs>
+- `rune-cargo` — `repository` — <https://github.com/anomalyco/rune/blob/86a741dd6a5555b234ee59ce659445e1140ee330/crates/rune/Cargo.toml>
+- `rune-paint-source` — `repository` — <https://github.com/anomalyco/rune/blob/86a741dd6a5555b234ee59ce659445e1140ee330/crates/rune-paint/src/lib.rs>
+- `rune-compose-source` — `repository` — <https://github.com/anomalyco/rune/blob/86a741dd6a5555b234ee59ce659445e1140ee330/crates/rune-host/src/compose.rs>
+- `rune-release-status` — `release` — <https://api.github.com/repos/anomalyco/rune/releases> and <https://api.github.com/repos/anomalyco/rune/tags>; both APIs returned empty lists on 2026-12-27
+- `rune-crates-ui` — `release` — <https://crates.io/api/v1/crates/rune-ui>; crates.io API returned HTTP 404 on 2026-12-27
+
 ### MoUI/Sun
 
 - `sun-pr37-prerebase-head` — `repository` — <https://github.com/moui-mbt/moui_sun/commit/0c82cbd492edaf9e7bcb0fdbbcf0a4dbd75d01b3>; supports observed pre-rebase PR #37 code commit `0c82cbd492edaf9e7bcb0fdbbcf0a4dbd75d01b3`, based on then-`origin/main` `c576cfb9825f0cc7c89a1bb74370e77d465a2a3c` before PR #36 merged; CI run `50657952269` observed that pre-rebase head and the original evidence-docs commit followed it, but the run is not CI evidence for the combined rebased tree. PR #37 later merged as `af2812dbe7091ba88bd418297c32b64d556a9c62` after final rebased head `915d74415722ac4daa990a36b8f1c1a3c9488df0` passed PR CI run `50794680033` and merged-main CI run `50950272739`, carrying final combined-tree evidence without overwriting merged PR #32/#34 evidence; historical merged baseline `f3d0b7506622a66a8ea6f0bdf5d1a69954c45c7f` remains recorded separately
@@ -656,9 +688,16 @@ command, and a test or case name.
 - No competitor was installed or executed for this observation. All competitor
   performance results are therefore `unknown`; this document contains no
   competitor timing numbers.
-- MyGo, NSGo, CPUI, and GPUI capability cells are source-verified, not locally
-  built or run on this Linux worker. Their source claims should be re-run on the
-  named platform before making a platform-quality claim.
+- MyGo, NSGo, CPUI, GPUI, and Rune capability cells are source-verified, not
+  locally built or run on this Linux worker. Their source claims should be
+  re-run on the named platform before making a platform-quality claim.
+- Rune is pinned at commit `86a741dd6a5555b234ee59ce659445e1140ee330`
+  (`2026-12-27T09:02:49Z`); no GitHub release or tag and no crates.io
+  `rune-ui` crate were observed on that date. Its root README describes
+  maintainer-staged `0.0.0-dev.N` snapshots and directs consumers to pin a
+  `dev` revision. Web/WASM remains `partial` because `WEB.md` marks the target
+  experimental, and no Rune benchmark or paired performance result has been
+  executed.
 - MoUI/Sun accessibility is `partial`: the portable core, deterministic host
   engine, and checked-in macOS NSAccessibility, Windows UIA, and Linux AT-SPI2
   desktop adapter routes build and test in CI where platform prerequisites

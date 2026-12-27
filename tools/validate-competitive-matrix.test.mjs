@@ -24,16 +24,27 @@ test("the checked-in matrix validates and reports the expected shape", () => {
   const result = validateCompetitiveMatrix(matrix, { root: repoRoot });
   assert.deepEqual(result.errors, []);
   assert.deepEqual(result.warnings, []);
-  assert.equal(result.summary.frameworks, 5);
-  assert.equal(result.summary.capabilities, 10);
-  assert.equal(result.summary.cells, 50);
+  const expectedStatuses = Object.fromEntries(
+    STATUSES.map(status => [status, 0]),
+  );
+  for (const framework of matrix.frameworks) {
+    for (const cell of Object.values(framework.cells)) {
+      expectedStatuses[cell.status] += 1;
+    }
+  }
+  assert.equal(result.summary.frameworks, matrix.frameworks.length);
+  assert.equal(result.summary.capabilities, matrix.capabilities.length);
+  assert.equal(
+    result.summary.cells,
+    matrix.frameworks.length * matrix.capabilities.length,
+  );
   assert.ok(result.summary.evidence > 0);
-  assert.deepEqual(result.summary.statuses, {
-    verified: 33,
-    partial: 17,
-    unknown: 0,
-    "not-applicable": 0,
-  });
+  assert.equal(result.summary.evidence, Object.keys(matrix.evidence).length);
+  assert.deepEqual(result.summary.statuses, expectedStatuses);
+  assert.ok(
+    matrix.frameworks.some(framework => framework.name === "Rune"),
+    "checked-in matrix must include Rune",
+  );
 });
 
 test("the validator rejects duplicate framework and capability ids", () => {
@@ -62,6 +73,16 @@ test("the validator rejects malformed framework rows without throwing", () => {
   const errors = errorsFor(candidate);
   assert.ok(
     errors.some(error => error.includes("each framework row must be an object")),
+  );
+
+  const missingRune = clone();
+  missingRune.frameworks = missingRune.frameworks.filter(
+    framework => framework.name !== "Rune",
+  );
+  assert.ok(
+    errorsFor(missingRune).some(error =>
+      error.includes("missing required framework Rune"),
+    ),
   );
 });
 
@@ -264,7 +285,8 @@ test("the Markdown capability table matches the JSON statuses", () => {
   for (const capability of matrix.capabilities) {
     const row = lines.find(line => line.startsWith(`| ${capability.label} |`));
     assert.ok(row, `Markdown is missing capability row ${capability.label}`);
-    const cells = row.split("|").slice(2, 7);
+    const cells = row.split("|").slice(2, 2 + matrix.frameworks.length);
+    assert.equal(cells.length, matrix.frameworks.length);
     for (const [index, framework] of matrix.frameworks.entries()) {
       const status = cells[index]?.match(
         /\*\*(verified|partial|unknown|not-applicable)\*\*/,
@@ -278,7 +300,7 @@ test("the Markdown capability table matches the JSON statuses", () => {
   }
 });
 
-test("Sun cells require evidenceCheckedAt and validate structured evidence metadata", () => {
+test("Sun cells require evidenceCheckedAt and structured metadata is validated", () => {
   const missingCheckedDate = clone();
   delete frameworkById(missingCheckedDate, "moui-sun").cells.desktopTargets.evidenceCheckedAt;
   assert.ok(
@@ -295,6 +317,28 @@ test("Sun cells require evidenceCheckedAt and validate structured evidence metad
   assert.ok(metadataErrors.some(error => error.includes("full 40-character")));
   assert.ok(metadataErrors.some(error => error.includes("positive integer run id")));
   assert.ok(metadataErrors.some(error => error.includes("decimal checksum string")));
+
+  const malformedRune = clone();
+  const runeIdentity = frameworkById(malformedRune, "rune").identity;
+  runeIdentity.observedHead = "not-a-commit-sha";
+  runeIdentity.observedHeadUrl = "https://github.com/anomalyco/rune/commit/other";
+  runeIdentity.releaseStatus = "";
+  runeIdentity.releaseUrl = "http://github.com/anomalyco/rune/releases";
+  const runeErrors = errorsFor(malformedRune);
+  assert.ok(
+    runeErrors.some(error =>
+      error.includes("observedHead must be a full 40-character"),
+    ),
+  );
+  assert.ok(
+    runeErrors.some(error => error.includes("observedHeadUrl must identify observedHead")),
+  );
+  assert.ok(
+    runeErrors.some(error => error.includes("releaseStatus must be a non-empty string")),
+  );
+  assert.ok(
+    runeErrors.some(error => error.includes("releaseUrl must be an https URL")),
+  );
 });
 
 test("the validator rejects superiority and paired-performance language", () => {
