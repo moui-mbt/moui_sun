@@ -614,8 +614,9 @@ fn Canvas::blend_coverage_row(
 /// `lerp_gradient_color` double expressions, but hoists the vector constants
 /// and channel deltas out of the column loop and writes straight into the
 /// destination pixels. Opaque destinations collapse to the same single-rounding
-/// lerp as `blend_coverage_source_over_pixel`; non-opaque destinations retain
-/// the general Porter-Duff path.
+/// lerp as `blend_coverage_source_over_pixel`; fully transparent destinations
+/// become the exact source colour with coverage-scaled alpha; other non-opaque
+/// destinations retain the general Porter-Duff path.
 fn Canvas::blend_linear_gradient_coverage_row(
   self : Canvas,
   linear : SunLinearGradientSampler,
@@ -716,6 +717,39 @@ fn Canvas::blend_linear_gradient_coverage_row(
                   ) /
                   255,
                 )
+                wrote = true
+              }
+            }
+          }
+        } else if pixels[offset + 3].to_int() == 0 {
+          let x = px.to_double() + 0.5
+          let t = if use_length {
+            apply_shader_spread(((x - x0) * dx + y_term) / length_sq, spread)
+          } else {
+            0.0
+          }
+          if t >= 0.0 {
+            let red = clamp_byte((red_start + red_delta * t + 0.5).to_int())
+            let green = clamp_byte(
+              (green_start + green_delta * t + 0.5).to_int(),
+            )
+            let blue = clamp_byte((blue_start + blue_delta * t + 0.5).to_int())
+            let alpha_byte = if fully_opaque {
+              clamp_byte(255)
+            } else {
+              clamp_byte((alpha_start + alpha_delta * t + 0.5).to_int())
+            }
+            if fully_opaque || alpha_byte.to_int() > 0 {
+              let weight = if fully_opaque {
+                covered
+              } else {
+                (alpha_byte.to_int() * covered + 127) / 255
+              }
+              if weight > 0 {
+                pixels[offset] = red
+                pixels[offset + 1] = green
+                pixels[offset + 2] = blue
+                pixels[offset + 3] = clamp_byte(weight)
                 wrote = true
               }
             }
