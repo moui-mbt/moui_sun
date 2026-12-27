@@ -553,8 +553,9 @@ honor placement, rect clip, transform and vertex opacity. The shared
 `draw_text_glyph_atlas` fixture (synthetic coverage engine) proves ink
 placement, clip scissor and half-opacity with repeat-identical FNV-1a64
 checksums on Vulkan and GLES (`6611460756659092933` on this host); the
-D3D12 proof targets the same checksum and 24 non-clear pixels on WARP
-pending Windows CI. A second run, an image run, layers, filters, a run
+D3D12 proof observed the same checksum and 24 non-clear pixels on WARP
+in Windows CI run `52182382860`, job `161362664626` (clip/opacity proof
+and 23/23 D3D12 tests). A second run, an image run, layers, filters, a run
 the engine cannot lay out or rasterize onto page 0, full shaping,
 emoji/colour glyphs, multiple runs and multiple atlas pages all
 gate-reject to the one-shot CPU fallback; Metal keeps its existing text
@@ -687,9 +688,10 @@ path described above: one 1024x1024 RGBA8 coverage atlas page lowered
 through the shared text wire into pipeline-1 quads via a `PSMainText`
 pipeline state, with a second run, an image run, layers, filters, or a run
 the engine cannot lay out or rasterize onto page 0 gate-rejecting to the
-one-shot CPU fallback; the shared `draw_text_glyph_atlas` fixture targets
-the same repeat-identical FNV-1a64 checksum (`6611460756659092933`) and
-24 non-clear pixels observed by Vulkan/GLES, pending Windows CI. Paths,
+one-shot CPU fallback; the shared `draw_text_glyph_atlas` fixture observed the same
+repeat-identical FNV-1a64 checksum (`6611460756659092933`) and 24
+non-clear pixels as Vulkan/GLES on WARP in Windows CI run `52182382860`,
+job `161362664626` (clip/opacity proof and 23/23 D3D12 tests). Paths,
 shadows, layers, retained layers, filters, shader effects,
 rounded/path clips, and unsupported commands also take the one-shot CPU
 fallback. Capability rows report Rect, RoundedRect, and Gradient
