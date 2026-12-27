@@ -30,30 +30,33 @@ resize.
 The D3D12 proof reuses the shared 76-byte visual wire geometry and evidences
 clear, rect, rounded rect, and two-stop linear/radial gradients on a 32x32
 scene. Its command gate accepts clear, rect, rounded-rect and brush fills plus
-the rectangular clip/transform/opacity scope stack, with brush fills limited to
-solid or two-stop linear/radial payloads. Its shared proof pass consumes 15
-visual command fixtures plus the internal proof-only RGBA8 texture/composite
-case: the five stroke fixtures report CPU fallback, while the five fills,
-rectangular clip/transform/opacity, and texture fixtures are gate-accepted
+the rectangular clip/transform/opacity scope stack and `DrawShadow` (one
+mode-2 quad with a Gaussian tail over the inner rounded-rect distance field),
+with brush fills limited to solid or two-stop linear/radial payloads. Its
+shared proof pass consumes 16 visual command fixtures plus the internal
+proof-only RGBA8 texture/composite case: the five stroke fixtures report CPU
+fallback, while the five fills, rectangular clip/transform/opacity, the
+`shadow` fixture, and texture fixtures are gate-accepted
 and historical merged-main CI run `50534867927` (Windows job `155929363640`, commit
 `f3d0b75`) observed `12/12` D3D12 package tests and their repeat-identical
 checksums, matching GLES. Strokes, StopsGradient multi-stop/conic brushes,
-text, public images, paths, shadows, layers, retained layers, filters, shader
+text, public images, paths, layers, retained layers, filters, shader
 effects, rounded/path clips, platform views, overlays, and unsupported
 commands route to the CPU companion once. The capability catalog marks only
-Rect, RoundedRect, and Gradient supported; Clip, Transform, and Opacity
-partial; Image and the remainder gap.
+Rect, RoundedRect, and Gradient supported; Clip, Transform, Opacity, Image,
+Text, and Shadow partial; the remainder gap.
 
 GLES uses only system EGL/GLES APIs, renders an offscreen RGBA8 PBuffer target
 from the shared 76-byte visual wire geometry, and reads back with
 `glReadPixels`; Linux resolves the loader dynamically, Android links NDK system
 libraries, and macOS/Windows use a typed loader-missing shim. The evidenced
 pixels cover clear, rect, rounded rect, and two-stop linear/radial gradients on
-the deterministic 64x32 legacy proof scene plus 15 shared visual command
+the deterministic 64x32 legacy proof scene plus 16 shared visual command
 fixtures (fills, solid/two-stop brush strokes and fills, strokes, rectangular
-clip/transform, nested opacity) and the proof-only RGBA8 texture/composite
-case. StopsGradient multi-stop/conic brushes, public images, text, paths,
-shadows, layers, filters, shader effects, rounded/path clips, platform views,
+clip/transform, nested opacity, and a `DrawShadow` Gaussian-tail profile) and
+the proof-only RGBA8 texture/composite case. StopsGradient multi-stop/conic
+brushes, public images, text, paths, layers, filters, shader effects,
+rounded/path clips, platform views,
 and overlays route to the CPU companion.
 
 The GLES smoke is run with `moon test tests/gles_smoke --target native`,
@@ -148,7 +151,7 @@ timing, or Android runtime evidence. That run is not evidence for the combined
 rebased tree; final PR #37 evidence is the rebased head `915d744` CI run
 `50794680033`, merged commit `af2812d`, and merged-main CI run `50950272739`.
 GPU maturity remains `partial`; public
-image/atlas, rounded/path clips, text/path/shadows/filters/layers, Windows
+image/atlas, rounded/path clips, text/path/filters/layers, Windows
 Vulkan/GLES runtime, hardware D3D12 adapters, macOS Metal swapchain changes, and
 cross-driver CPU parity remain gaps.
 

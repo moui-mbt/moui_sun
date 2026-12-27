@@ -70,14 +70,15 @@ or retry per frame.
 The internal Vulkan backend is an offscreen visual accelerator, not a second
 provider and not yet a replacement for the CPU renderer. Its command gate
 accepts `Clear`, `FillRect`, `StrokeRect`, `FillRoundedRect`,
-`StrokeRoundedRect`, `FillRoundedRectBrush`, `StrokeRoundedRectBrush`, and the
-rectangular clip/transform/opacity scope stack, but only when brush payloads are
+`StrokeRoundedRect`, `FillRoundedRectBrush`, `StrokeRoundedRectBrush`, `DrawShadow` (one mode-2 quad with a Gaussian tail
+over the inner rounded-rect distance field), and the rectangular
+clip/transform/opacity scope stack, but only when brush payloads are
 solid or two-stop linear/radial. Multi-stop linear/radial and conic
 `StopsGradient` payloads are rejected by the gate. The deterministic proof
-verifies clear, rect, rounded rect, and gradient pixels, plus 15 shared
+verifies clear, rect, rounded rect, and gradient pixels, plus 16 shared
 backend-neutral visual fixtures (five fills, five strokes, nested rectangular
-clips, clip under transform, affine transform, nested opacity, and nested
-opacity under transform) and an internal proof-only RGBA8 texture
+clips, clip under transform, affine transform, nested opacity, nested
+opacity under transform, and a `DrawShadow` Gaussian-tail profile) and an internal proof-only RGBA8 texture
 upload/composite fixture with a clipped case.
 Every fixture checks representative pixels and repeats twice for byte-identical
 pixels and equal FNV-1a64 checksums. Clip, transform, and opacity stay partial
@@ -86,13 +87,13 @@ layer-group opacity, and CPU parity remain gaps. Geometry comes from the same
 visual wire format as the Metal backend.
 
 Public `DrawImage`, text, `StopsGradient` multi-stop/conic brushes, paths,
-shadows, layers, filters, shader effects, rounded/path clips, platform-view
+layers, filters, shader effects, rounded/path clips, platform-view
 pixels, and runtime overlays are not implemented in the Vulkan pass and take
 the one-shot CPU fallback. The RGBA8
 upload/composite path exists only behind the internal `texture_composite` proof
 API; it has no image decoder, atlas/cache lifecycle, or transformed texture
 draw. The capability catalog reports only rect, rounded rect, and gradient as
-supported for Vulkan; clip/transform/opacity are partial, Image is a gap, and
+supported for Vulkan; clip/transform/opacity, image, text, and shadow are partial, and
 the remainder are explicit gaps.
 
 The Linux proof creates a real Vulkan device, renders a deterministic 32x32
@@ -153,10 +154,10 @@ PBuffer config, GLES2/GLES3 context, offscreen framebuffer target, and
 `glReadPixels` readback. The command gate accepts `Clear`, `FillRect`,
 `StrokeRect`, `FillRoundedRect`, `StrokeRoundedRect`, `FillRoundedRectBrush`,
 `StrokeRoundedRectBrush` (solid or two-stop linear/radial brush payloads only),
-and the rectangular clip/transform/opacity scope stack; multi-stop
+`DrawShadow`, and the rectangular clip/transform/opacity scope stack; multi-stop
 linear/radial and conic `StopsGradient` payloads are rejected by the gate. A
 frame carrying platform views or runtime overlay bounds is rejected
-by the gate. Public `DrawImage`, text, paths, shadows, layers, filters, shader
+by the gate. Public `DrawImage`, text, paths, layers, filters, shader
 effects, rounded/path clips, platform-view pixels, and overlays take the
 one-shot CPU fallback; the gate also rejects `PushLayer`/`PopLayer`,
 `BeginRetainedLayer`/`EndRetainedLayer`, and `PushFilter`/`PopFilter`.
@@ -166,8 +167,9 @@ RGBA8 texture upload/composite is implemented only as the internal
 The deterministic proof reuses the shared 76-byte visual wire geometry and
 verifies clear, axis-aligned rect, rounded rect, two-stop linear gradient, and
 two-stop radial gradient pixels on a 64x32 scene, then consumes the shared
-backend-neutral 15 visual command fixtures (five fills, five strokes, nested
-rectangular clips, clip under transform, affine transform, nested opacity, and
+backend-neutral 16 visual command fixtures (five fills, five strokes, nested
+rectangular clips, clip under transform, affine transform, nested opacity,
+nested opacity under transform, and a `DrawShadow` Gaussian-tail profile) and
 nested opacity under transform) plus the proof-only RGBA8 upload/composite with
 a clipped case. Every fixture
 checks representative pixels and repeats twice for byte-identical pixels and
@@ -266,12 +268,13 @@ evidence is rebased head `915d744` CI run `50794680033`, merge commit
 `af2812d`, and merged-main CI run `50950272739`.
 
 The command gate accepts `Clear`, `FillRect`, `FillRoundedRect`,
-`FillRoundedRectBrush` with solid or two-stop linear/radial payloads, and the
-rectangular clip/transform/opacity scope stack; it rejects strokes and
+`FillRoundedRectBrush` with solid or two-stop linear/radial payloads,
+`DrawShadow`, and the rectangular clip/transform/opacity scope stack; it rejects strokes and
 `StopsGradient` multi-stop/conic brushes, and routes public `DrawImage`, text,
-paths, shadows, layers, retained layers, filters, shader effects, rounded/path
+paths, layers, retained layers, filters, shader effects, rounded/path
 clips, and other unsupported commands to the one-shot CPU companion. The gate audit accepts the
-five shared fill fixtures, rectangular clip/transform/opacity fixtures, and the
+five shared fill fixtures, rectangular clip/transform/opacity fixtures, the
+`shadow` fixture, and the
 internal proof-only RGBA8 texture/composite path, while reporting the five
 stroke fixtures as gate-rejected CPU fallback. A frame carrying platform views
 or runtime overlay bounds is rejected by the frame gate. The capability catalog reports Rect,

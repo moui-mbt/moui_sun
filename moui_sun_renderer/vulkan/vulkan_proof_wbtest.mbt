@@ -113,7 +113,7 @@ test "Vulkan command gate accepts the visual subset and rejects host-only comman
       ),
     ),
   ]
-  assert_true(!vulkan_commands_supported(shadow))
+  assert_true(vulkan_commands_supported(shadow))
   let image : Array[@core.DrawCommand] = [
     DrawImage(
       @core.ImageRun::new(

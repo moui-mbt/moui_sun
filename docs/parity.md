@@ -104,7 +104,7 @@ Windows portable Vulkan probes emitted
 `SKIP: MoUI Vulkan hybrid conic test skipped: Vulkan loader not found`.
 Windows D3D12 has a separate historical merged-main WARP offscreen proof for 11
 accepted shared scenes and a hidden-HWND WARP presentation proof; Windows
-Vulkan itself has no runtime device proof. Text, public images, paths, shadows,
+Vulkan itself has no runtime device proof. Text, public images, paths,
 layers, filters,
 shader effects, rounded/path clips, platform views, overlays,
 rotated/skewed/non-uniform transforms, layer-group opacity, physical-desktop
@@ -532,9 +532,11 @@ third-party wrapper and accepts lavapipe as CI evidence.
 The Vulkan command gate accepts exactly the commands with deterministic
 offscreen proof: clear, rect/stroke, rounded rect/stroke/fill, brush fills and
 strokes carrying solid or two-stop linear/radial payloads, and the rectangular
-clip/transform/vertex-opacity scope stack. Multi-stop linear/radial and conic
+clip/transform/vertex-opacity scope stack, and `DrawShadow` (one mode-2
+quad with a Gaussian tail over the inner rounded-rect distance field, proved
+by the shared `shadow` fixture). Multi-stop linear/radial and conic
 `StopsGradient` payloads are rejected by the gate, as are rounded/path clips,
-paths, shadows, layers, retained layers, filters, shader effects,
+paths, layers, retained layers, filters, shader effects,
 platform views, and overlays; all take the one-shot CPU fallback. A frame
 carrying exactly one `DrawImage` run over the visual subset is decoded to
 tightly packed RGBA8 (PNG/BMP/JPEG) and lowered through the shared texture wire
@@ -692,10 +694,10 @@ one-shot CPU fallback; the shared `draw_text_glyph_atlas` fixture observed the s
 repeat-identical FNV-1a64 checksum (`6611460756659092933`) and 24
 non-clear pixels as Vulkan/GLES on WARP in Windows CI run `52182382860`,
 job `161362664626` (clip/opacity proof and 23/23 D3D12 tests). Paths,
-shadows, layers, retained layers, filters, shader effects,
+layers, retained layers, filters, shader effects,
 rounded/path clips, and unsupported commands also take the one-shot CPU
 fallback. Capability rows report Rect, RoundedRect, and Gradient
-supported; Clip, Transform, Opacity, Image, and Text partial; the
+supported; Clip, Transform, Opacity, Image, Text, and Shadow partial; the
 remainder gap. A bound D3D12
 session pairs a pre-bound CPU companion: unsupported commands, failed
 submission, or injected context loss activate CPU once with a full repaint,
@@ -792,7 +794,9 @@ PR CI run `50794680033` and merged-main CI run `50950272739`.
 The GLES command gate accepts `Clear`, `FillRect`, `StrokeRect`,
 `FillRoundedRect`, `StrokeRoundedRect`, `FillRoundedRectBrush`,
 `StrokeRoundedRectBrush` with solid or two-stop linear/radial payloads, and the
-rectangular clip/transform/opacity scope stack. It rejects `StopsGradient`
+rectangular clip/transform/opacity scope stack and `DrawShadow` (one
+mode-2 quad with a Gaussian tail over the inner rounded-rect distance field,
+proved by the shared `shadow` fixture). It rejects `StopsGradient`
 multi-stop/conic brushes. Frames carrying platform views or runtime overlays
 are rejected. A frame carrying exactly one `DrawImage` run over the visual
 subset is decoded to tightly packed RGBA8 (PNG/BMP/JPEG) and lowered through
@@ -800,13 +804,13 @@ the shared texture wire into one native texture upload; the shared
 `draw_image_stretch` fixture proves the four-quadrant PNG at 64x64 with
 repeat-identical FNV-1a64 checksums. A second `DrawImage`, a missing or
 undecodable source, or an image run outside the visual subset takes the
-one-shot CPU fallback. `DrawShadow`, `DrawText`, `DrawPath`,
+one-shot CPU fallback. `DrawText`, `DrawPath`,
 `DrawShaderEffect`, `PushRoundedClip`/`PopRoundedClip`,
 `PushPathClip`/`PopPathClip`, `PushLayer`/`PopLayer`,
 `BeginRetainedLayer`/`EndRetainedLayer`, and `PushFilter`/`PopFilter` take the
 one-shot CPU fallback. Its capability catalog marks Rect, RoundedRect, and
-Gradient supported; Clip, Transform, Opacity, and Image partial; the remaining
-rows gap. Strokes, rectangular clip, affine transform, and vertex opacity are
+Gradient supported; Clip, Transform, Opacity, Image, Text, and Shadow partial;
+the remaining rows gap. Strokes, rectangular clip, affine transform, and vertex opacity are
 accepted only with their shared offscreen pixel fixtures; the internal
 `texture_composite` proof path remains available, and there is no atlas/cache
 lifecycle or async delivery.
