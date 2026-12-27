@@ -28,7 +28,7 @@ const PARTIAL_SHAPING_REASON =
 const PARTIAL_EMOJI_REASON =
   "PARTIAL: bounded COLR v0/CPAL two-layer color-glyph pixels are observed at the exact red/green layer boundary, with exact color-glyph diagnostic fields for one covered glyph; full color-emoji clusters, COLR v1 paints, and glyph-ink coverage remain unobserved.";
 const PARTIAL_ASYNC_IMAGE_REASON =
-  "PARTIAL: in-memory async image Loading/Ready state transitions and completion through background_io=true are observed without network; real host async I/O scheduling, retry/cancellation, and threaded delivery remain unobserved.";
+  "PARTIAL: bounded in-memory async image proof discriminates the exact Loading record, a stable placeholder across a second pre-completion render, an initial-vs-ready checksum change, a decoded 4x4 RGBA payload completion through background_io=true, and rejection of duplicate, failed-after-ready, and failed-before-load completions; real host async I/O scheduling, retry/cancellation, and threaded delivery remain unobserved.";
 
 export const IOS_CAPABILITY_CATALOG = [
   {
@@ -270,12 +270,19 @@ export const IOS_CAPABILITY_CATALOG = [
   {
     id: "AsyncImage",
     commands: ["Clear", "DrawImage"],
-    features: [
+    features:     [
       "async-loading-state",
       "in-memory-png-completion-background-io",
       "async-ready-rerender",
       "async-placeholder-before-ready",
-    ],
+      "async-exact-loading-ready-records",
+      "async-placeholder-stable-before-completion",
+      "async-initial-vs-ready-checksum",
+      "async-decoded-rgba-payload-completion",
+      "async-stale-duplicate-completion-rejected",
+      "async-failed-completion-rejected",
+      "async-failed-before-load-rejected",
+      ],
     expectedStatus: "partial",
     partialReason: PARTIAL_ASYNC_IMAGE_REASON,
   },

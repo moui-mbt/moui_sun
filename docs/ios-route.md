@@ -247,22 +247,30 @@ use the exact `PARTIAL:` reasons in the next section.
 | ShaderEffect | observed | `4293300398703374581` | 2624 | `(12,12)=[242,13,13,255]`; `(28,12)=[13,26,242,255]`; `(68,28)=[13,209,49,255]`; `(48,8)=[0,0,0,255]` | `Clear, DrawShaderEffect, DrawShaderEffect` | `shader-checker-builtin, shader-vignette-builtin, shader-fallback-brush` |
 | TextShaping | partial | `1774915586850465957` | 800 | `(12,24)=[0,0,0,255]`; `(36,28)=[0,0,0,255]`; `(20,8)=[255,255,255,255]`; `(80,10)=[255,255,255,255]` | `Clear, DrawText` | `coretext-measure-latin-ab, cpu-paragraph-layout, caret-boundaries, renderer-text-maturity-diagnostic, glyph-ink-two-glyph` |
 | EmojiText | partial | `14854132450383783221` | 400 | `(4,14)=[255,0,0,255]`; `(9,14)=[255,0,0,255]`; `(10,14)=[127,255,127,255]`; `(14,14)=[127,255,127,255]`; `(24,14)=[255,255,255,255]` | `Clear, DrawText` | `colr-v0-two-layer-glyph, cpal-palette-two-colors, color-glyph-raster, colr-v0-layer-boundary-probes, emoji-fallback-diagnostic, emoji-diagnostic-exact-fields` |
-| AsyncImage | partial | `3638273489132959429` | 400 | `(4,4)=[255,255,255,255]`; `(14,14)=[255,0,0,255]`; `(20,14)=[102,0,153,255]`; `(24,14)=[0,0,255,255]` | `Clear, DrawImage` | `async-loading-state, in-memory-png-completion-background-io, async-ready-rerender, async-placeholder-before-ready` |
+| AsyncImage | partial | `3638273489132959429` | 400 | `(4,4)=[255,255,255,255]`; `(14,14)=[255,0,0,255]`; `(20,14)=[102,0,153,255]`; `(24,14)=[0,0,255,255]` | `Clear, DrawImage` | `async-loading-state, in-memory-png-completion-background-io, async-ready-rerender, async-placeholder-before-ready, async-exact-loading-ready-records, async-placeholder-stable-before-completion, async-initial-vs-ready-checksum, async-decoded-rgba-payload-completion, async-stale-duplicate-completion-rejected, async-failed-completion-rejected, async-failed-before-load-rejected` |
 
-The `AsyncImage` probes are the final Ready-state pixels. Its Loading/Ready
-state transitions and placeholder-before-ready behavior are asserted in the
-scene logic and recorded through `async-loading-state`,
-`in-memory-png-completion-background-io`, `async-ready-rerender`, and
-`async-placeholder-before-ready`; the report does not add separate placeholder
-pixel fields. The partial boundary remains because no real host async I/O was
-observed.
+The `AsyncImage` probes are the final Ready-state pixels. The scene logic
+discriminates the transition instead of only sampling the final frame: the
+first render must leave an exact `Loading` record (source, 0x0, empty
+diagnostic) and a non-clear placeholder frame; a second pre-completion render
+must keep the same `Loading` record and the identical placeholder checksum; the
+completion must carry a decoded 4x4 RGBA payload (row_bytes 16, 64 bytes,
+`background_io=true`); applying it must leave an exact `Ready` record at 4x4;
+the ready rerender checksum must differ from the initial placeholder checksum
+in both fresh-renderer executions; and duplicate, failed-after-ready, and
+failed-before-load completions must be rejected without moving the record.
+Both the placeholder frame and the final frame are presented through the host
+surface. The report does not add separate placeholder pixel or checksum fields
+(the discrimination is asserted in scene logic and fails closed to
+`UNSUPPORTED`); the partial boundary remains because no real host async I/O
+scheduling, retry/cancellation, or threaded delivery was observed.
 
 ## Partial capability reasons
 
 - `Clip`: `PARTIAL: rect, rounded, nested, and transformed NonZero path clips render through CPU masks in the Sun CPU renderer; the iOS simulator proof observes nested path clips intersecting to the inner path and a transformed path clip masking child drawing inside the triangle and excluding a bounds-only pixel, but EvenOdd fill-rule path clips remain unobserved on iOS because the pinned MoUI PathSpec carries no fill-rule field.`
 - `TextShaping`: `PARTIAL: bounded Latin CoreText measurement, CPU paragraph/caret layout, and deterministic glyph-ink probes for two distinct glyph boxes are observed; complex-script shaping, kerning/ligature shaping, and emoji shaping remain unobserved.`
 - `EmojiText`: `PARTIAL: bounded COLR v0/CPAL two-layer color-glyph pixels are observed at the exact red/green layer boundary, with exact color-glyph diagnostic fields for one covered glyph; full color-emoji clusters, COLR v1 paints, and glyph-ink coverage remain unobserved.` The tightened gate adds layer-boundary probes `(9,14)` (last opaque-red physical pixel) and `(10,14)` (first 50%-alpha green physical pixel) and requires exact diagnostic fields (`glyph_format`, `deterministic_color_emoji_ready`, zero missing chars, one covered glyph/cluster, 10x10 extent, fallback character `65`); a missing diagnostic or a coverage-mask fallback becomes an explicit `UNSUPPORTED` entry. The historical PR #34 run observed the three-probe gate; the tightened gate is observed only by the stacked PR CI rerun on the simulator.
-- `AsyncImage`: `PARTIAL: in-memory async image Loading/Ready state transitions and completion through background_io=true are observed without network; real host async I/O scheduling, retry/cancellation, and threaded delivery remain unobserved.`
+- `AsyncImage`: `PARTIAL: bounded in-memory async image proof discriminates the exact Loading record, a stable placeholder across a second pre-completion render, an initial-vs-ready checksum change, a decoded 4x4 RGBA payload completion through background_io=true, and rejection of duplicate, failed-after-ready, and failed-before-load completions; real host async I/O scheduling, retry/cancellation, and threaded delivery remain unobserved.`
 
 ## Validation commands
 
