@@ -668,6 +668,7 @@ fn Canvas::blend_coverage_row(
   self : Canvas,
   paint : Paint,
   sampler : PaintSampler,
+  solid_lerp : SunSolidLerp?,
   y : Int32,
   left : Int32,
   cover : Array[Double],
@@ -680,7 +681,15 @@ fn Canvas::blend_coverage_row(
   // the dominant control-surface case and only need a 255-weight lerp (or a
   // plain copy at full coverage) over the opaque clear colour.
   if sampler.is_solid && paint.blend_mode is SourceOver {
-    self.blend_solid_coverage_row(sampler.constant, y, left, cover, first, end)
+    self.blend_solid_coverage_row(
+      sampler.constant,
+      solid_lerp,
+      y,
+      left,
+      cover,
+      first,
+      end,
+    )
     return
   }
   if sampler.is_solid && paint.blend_mode is Source {
@@ -1080,6 +1089,7 @@ fn sun_lerp_channel(
 fn Canvas::blend_solid_coverage_row(
   self : Canvas,
   color : Color,
+  lerp : SunSolidLerp?,
   y : Int32,
   left : Int32,
   cover : Array[Double],
@@ -1116,26 +1126,62 @@ fn Canvas::blend_solid_coverage_row(
             pixels[offset + 2] = color.b
             wrote = true
           } else if weight > 0 {
-            let inverse = 255 - weight
-            pixels[offset] = sun_lerp_channel(
-              color.r,
-              pixels[offset],
-              weight,
-              inverse,
-            )
-            pixels[offset + 1] = sun_lerp_channel(
-              color.g,
-              pixels[offset + 1],
-              weight,
-              inverse,
-            )
-            pixels[offset + 2] = sun_lerp_channel(
-              color.b,
-              pixels[offset + 2],
-              weight,
-              inverse,
-            )
-            wrote = true
+            // The table is built for one weight: the paint's own alpha, so it
+            // applies exactly when the pixel is fully covered. Partial
+            // coverage rescales the weight and keeps the formula below.
+            if covered == 255 {
+              match lerp {
+                Some(table) => {
+                  pixels[offset] = table.red[pixels[offset].to_int()]
+                  pixels[offset + 1] = table.green[pixels[offset + 1].to_int()]
+                  pixels[offset + 2] = table.blue[pixels[offset + 2].to_int()]
+                  wrote = true
+                }
+                None => {
+                  let inverse = 255 - weight
+                  pixels[offset] = sun_lerp_channel(
+                    color.r,
+                    pixels[offset],
+                    weight,
+                    inverse,
+                  )
+                  pixels[offset + 1] = sun_lerp_channel(
+                    color.g,
+                    pixels[offset + 1],
+                    weight,
+                    inverse,
+                  )
+                  pixels[offset + 2] = sun_lerp_channel(
+                    color.b,
+                    pixels[offset + 2],
+                    weight,
+                    inverse,
+                  )
+                  wrote = true
+                }
+              }
+            } else {
+              let inverse = 255 - weight
+              pixels[offset] = sun_lerp_channel(
+                color.r,
+                pixels[offset],
+                weight,
+                inverse,
+              )
+              pixels[offset + 1] = sun_lerp_channel(
+                color.g,
+                pixels[offset + 1],
+                weight,
+                inverse,
+              )
+              pixels[offset + 2] = sun_lerp_channel(
+                color.b,
+                pixels[offset + 2],
+                weight,
+                inverse,
+              )
+              wrote = true
+            }
           }
         } else {
           wrote = blend_coverage_pixel(
@@ -1357,7 +1403,7 @@ fn Canvas::fill_span_shape(
                   cover, left, span, first_px, end_px,
                 )
                 self.blend_coverage_row(
-                  paint, sampler, y, left, cover, first_px, end_px,
+                  paint, sampler, solid_lerp, y, left, cover, first_px, end_px,
                 )
               }
             }
@@ -1378,7 +1424,7 @@ fn Canvas::fill_span_shape(
                   cover, left, span, first_px, end_px,
                 )
                 self.blend_coverage_row(
-                  paint, sampler, y, left, cover, first_px, end_px,
+                  paint, sampler, solid_lerp, y, left, cover, first_px, end_px,
                 )
               }
             }
@@ -1397,11 +1443,11 @@ fn Canvas::fill_span_shape(
             }
             sun_accumulate_ring_coverage(cover, left, span, hole, 1.0)
             self.blend_coverage_row(
-              paint, sampler, y, left, cover, first_px, left_end,
+              paint, sampler, solid_lerp, y, left, cover, first_px, left_end,
             )
             if right_start < end_px {
               self.blend_coverage_row(
-                paint, sampler, y, left, cover, right_start, end_px,
+                paint, sampler, solid_lerp, y, left, cover, right_start, end_px,
               )
             }
           }
@@ -1495,7 +1541,7 @@ fn Canvas::fill_span_shape(
               1.0,
             )
             self.blend_coverage_row(
-              paint, sampler, y, left, cover, first_px, end_px,
+              paint, sampler, solid_lerp, y, left, cover, first_px, end_px,
             )
           }
         }
@@ -1524,6 +1570,52 @@ fn Canvas::fill_span_shape(
                 0,
                 (hi - lo) * 4,
               )
+              band_px_lo = lo
+              band_px_hi = hi
+              band_blit = true
+              self.mark_dirty_bounds(lo, y, hi, y + 1)
+            }
+          }
+          None => ()
+        }
+      }
+      if !band_blit && band_ok && hole_span_at is None {
+        // A translucent solid's band interior is fully covered by every
+        // sub-scanline, so it takes the same single-weight table lookup the
+        // straight rows use instead of re-accumulating and re-dividing a
+        // coverage value that is provably 1.0. Only the fully-inside pixels
+        // are painted here; the two pixels the band edges cut through keep
+        // their fringe contributions through the coverage path below.
+        match solid_lerp {
+          Some(table) => {
+            let lo = left.max(band_lo.ceil().to_int())
+            let hi = right.min(band_hi.floor().to_int())
+            if lo < hi {
+              let pixels = self.pixmap.pixels
+              let row_offset = y * self.pixmap.width
+              let full_alpha = clamp_byte(255)
+              for px in lo..<hi {
+                let offset = (row_offset + px) * 4
+                if pixels[offset + 3] == full_alpha {
+                  pixels[offset] = table.red[pixels[offset].to_int()]
+                  pixels[offset + 1] = table.green[pixels[offset + 1].to_int()]
+                  pixels[offset + 2] = table.blue[pixels[offset + 2].to_int()]
+                } else {
+                  ignore(
+                    self.fill_solid_span_pixel(
+                      solid_color,
+                      paint.blend_mode,
+                      solid_lerp,
+                      y,
+                      px,
+                      lo,
+                      hi,
+                      lo.to_double(),
+                      hi.to_double(),
+                    ),
+                  )
+                }
+              }
               band_px_lo = lo
               band_px_hi = hi
               band_blit = true
@@ -1604,17 +1696,17 @@ fn Canvas::fill_span_shape(
         // above touched.
         if first_px < band_px_lo {
           self.blend_coverage_row(
-            paint, sampler, y, left, cover, first_px, band_px_lo,
+            paint, sampler, solid_lerp, y, left, cover, first_px, band_px_lo,
           )
         }
         if band_px_hi < end_px {
           self.blend_coverage_row(
-            paint, sampler, y, left, cover, band_px_hi, end_px,
+            paint, sampler, solid_lerp, y, left, cover, band_px_hi, end_px,
           )
         }
       } else {
         self.blend_coverage_row(
-          paint, sampler, y, left, cover, first_px, end_px,
+          paint, sampler, solid_lerp, y, left, cover, first_px, end_px,
         )
       }
     }
