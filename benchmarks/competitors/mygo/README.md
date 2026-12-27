@@ -22,6 +22,21 @@ prebuilt draw-command batch. These are different workload classes: display
 them side by side under their own labels only. Never pool the data, compute
 ratios, or infer superiority from them.
 
+A second, separate method exists for a fair same-workload comparison: the
+**paired raster** mode (`--paired`, protocol `mygo-paired-raster-512-v1`).
+Each scene is built exactly once with the public `ui.NewTester` entry point,
+which mounts, lays out, and paints the identical UI tree the full-pipeline
+gate measured. Timing then calls only `Tester.Image()`, which rasterizes
+the prebuilt display list on the CPU (`MYGO_GPU=0`) and allocates a fresh
+512x512 `*image.RGBA` — the same workload class as Sun's
+`SunRasterRenderer.render` over a prebuilt draw-command batch. Mount, layout,
+paint-command construction, and presentation are excluded on both sides.
+Paired mode is fixed at warmup 1, 7 samples, 1 iteration, 512x512, and
+produces kind `moui-sun-mygo-paired-cpu-bench`. It is still not a ratio:
+comparing MyGo paired numbers with a Sun number requires running both
+harnesses interleaved on the same host under the same protocol, which the
+paired driver in this directory does not do by itself.
+
 ## Pin rationale
 
 The competitive registry entry pins `v1.0.0-beta.14`. This harness keeps that
@@ -67,6 +82,13 @@ painter count, and full root draw bounds. The shadow scene additionally
 renders a no-blur control: the blurred frame must differ materially and
 deterministically. Timed and warmup renders must match the gate frame.
 
+In paired mode the same `ui.Render` gate runs first and is unchanged. The
+Tester-built scene must then reproduce the gate frame byte-for-byte, and
+every warmup/timed `Tester.Image()` call must match it too. The harness also
+asserts that `Tester.Image()` is pure rasterization by comparing
+`Tester.Stats()` before and after raster calls: any mount, layout, or paint
+work during timing fails the run closed.
+
 ## Environment requirements
 
 - Go `>= 1.27.3` (verified minimum for MyGo beta.14), used with
@@ -109,6 +131,13 @@ cp /tmp/mygo-bench-out/run1.* /tmp/mygo-bench-out/run2.* evidence/
 "$HOME/.cache/mygo-bench/build/mygo-bench" --smoke \
   --json-out /tmp/mygo-bench-out/smoke.json --md-out /tmp/mygo-bench-out/smoke.md
 cp /tmp/mygo-bench-out/smoke.* evidence/
+
+# Paired raster profile: 1 warmup, 7 samples, 1 iteration. Builds each
+# scene once with ui.NewTester and times only Tester.Image() rasterization
+# of the prebuilt display list. layer remains explicitly unavailable.
+"$HOME/.cache/mygo-bench/build/mygo-bench" --paired \
+  --json-out /tmp/mygo-bench-out/paired.json --md-out /tmp/mygo-bench-out/paired.md
+cp /tmp/mygo-bench-out/paired.* evidence/
 ```
 
 Validate a report and compare two runs for repeat consistency:
@@ -116,6 +145,7 @@ Validate a report and compare two runs for repeat consistency:
 ```sh
 node validate-report.mjs evidence/run1.json evidence/run1.md
 node validate-report.mjs evidence/run2.json evidence/run2.md
+node validate-report.mjs --paired evidence/paired.json evidence/paired.md
 node repeat-consistency.mjs \
   --run1 evidence/run1.json --run2 evidence/run2.json \
   --json-out evidence/repeat-consistency.json \
@@ -148,6 +178,8 @@ and checks the Markdown tables against the JSON.
 - `evidence/repeat-consistency.json`, `evidence/repeat-consistency.md` —
   comparison of the two runs.
 - `evidence/smoke.json`, `evidence/smoke.md` — bounded smoke run.
+- `evidence/paired.json`, `evidence/paired.md` — paired raster run
+  (prebuilt display list only; see the workload contract above).
 
 Reports record host, toolchain (including Go and harness binary SHA-256),
 repository head/branch/clean-start, harness fingerprint over the listed

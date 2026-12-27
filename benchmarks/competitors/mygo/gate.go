@@ -227,7 +227,7 @@ func evaluateSceneGate(scene benchScene, environment EnvironmentGate) (SceneGate
 	deterministicChecksumMatch := checksumEqual
 	childBoundsValid := true
 	var childBounds *RectBounds
-	if scene.renderControl != nil || scene.id == "shadow" {
+	if scene.controlParts != nil || scene.id == "shadow" {
 		child := toRectBounds(first.childRect)
 		secondChild := toRectBounds(second.childRect)
 		childBounds = &child
@@ -237,7 +237,7 @@ func evaluateSceneGate(scene benchScene, environment EnvironmentGate) (SceneGate
 			child == secondChild
 	}
 
-	sceneSpecific, shadowControl, err := evaluateSceneSpecific(scene, firstFrame, environment, scene.renderControl)
+	sceneSpecific, shadowControl, err := evaluateSceneSpecific(scene, firstFrame, environment, scene.controlFunc())
 	if err != nil {
 		return SceneGate{}, gateFrame{}, ShadowControlGate{}, err
 	}

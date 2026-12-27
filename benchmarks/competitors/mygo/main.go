@@ -6,6 +6,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"image"
 	"os"
 	"path/filepath"
 	"strings"
@@ -326,6 +327,7 @@ type Report struct {
 
 type benchConfig struct {
 	Profile    string
+	Paired     bool
 	Warmup     int
 	Samples    int
 	Iterations int
@@ -347,6 +349,7 @@ func parseConfig(args []string) (benchConfig, error) {
 	fs := flag.NewFlagSet("mygo-bench", flag.ContinueOnError)
 	fs.SetOutput(os.Stderr)
 	smoke := fs.Bool("smoke", false, "use bounded smoke profile (1 warmup, 5 samples, 1 iteration)")
+	paired := fs.Bool("paired", false, "paired raster mode: build each scene once with ui.NewTester, then time only Tester.Image() rasterization of the prebuilt display list (requires --warmup 1 --samples 7 --iterations 1)")
 	warmup := fs.Int("warmup", config.Warmup, "untimed renders before sampling (full profile requires at least 2)")
 	samples := fs.Int("samples", config.Samples, "timed sample batches (minimum 5)")
 	iterations := fs.Int("iterations", config.Iterations, "fresh renders per timed sample (minimum 1)")
@@ -372,7 +375,25 @@ func parseConfig(args []string) (benchConfig, error) {
 
 	config.JSONOut = *jsonOut
 	config.MDOut = *mdOut
-	if *smoke {
+	if *paired {
+		config.Paired = true
+		if *smoke {
+			return config, errors.New("--paired cannot be combined with --smoke")
+		}
+		if explicitWarmup && *warmup != 1 {
+			return config, fmt.Errorf("--paired requires --warmup 1, got %d", *warmup)
+		}
+		if explicitSamples && *samples != 7 {
+			return config, fmt.Errorf("--paired requires --samples 7, got %d", *samples)
+		}
+		if explicitIterations && *iterations != 1 {
+			return config, fmt.Errorf("--paired requires --iterations 1, got %d", *iterations)
+		}
+		config.Profile = "paired"
+		config.Warmup = 1
+		config.Samples = 7
+		config.Iterations = 1
+	} else if *smoke {
 		config.Profile = "smoke"
 		if !explicitWarmup {
 			config.Warmup = 1
@@ -396,6 +417,11 @@ func parseConfig(args []string) (benchConfig, error) {
 		config.Warmup = *warmup
 		config.Samples = *samples
 		config.Iterations = *iterations
+	}
+	if config.Paired {
+		if config.Warmup != 1 || config.Samples != 7 || config.Iterations != 1 {
+			return config, fmt.Errorf("--paired requires --warmup 1 --samples 7 --iterations 1, got warmup=%d samples=%d iterations=%d", config.Warmup, config.Samples, config.Iterations)
+		}
 	}
 	if config.Samples < 5 {
 		return config, fmt.Errorf("--samples must be at least 5, got %d", config.Samples)
@@ -468,7 +494,14 @@ func run() error {
 			return fmt.Errorf("%s: missing gate frame", scene.id)
 		}
 		gate := evaluation.sceneGates[scene.id]
-		statistics, checked, err := measureScene(scene, gateFrame, config)
+		var statistics Statistics
+		var checked int
+		var err error
+		if config.Paired {
+			statistics, checked, err = measurePairedScene(scene, gateFrame, config)
+		} else {
+			statistics, checked, err = measureScene(scene, gateFrame, config)
+		}
 		if err != nil {
 			return fmt.Errorf("%s: timing/gate: %w", scene.id, err)
 		}
@@ -531,6 +564,12 @@ func run() error {
 		Statistic:      "per-iteration timing; median; nearest-rank p95; raw samples retained",
 		SceneIDs:       []string{"rect", "rounded", "gradient", "shadow", "text", "image", "clip", "transform", "layer"},
 	}
+	if config.Paired {
+		protocol.ID = "mygo-paired-raster-512-v1"
+		protocol.TimedOperation = "ui.NewTester built once per scene (mount/layout/paint excluded); each timed Tester.Image() rasterizes the prebuilt display list on the CPU with MYGO_GPU=0 and allocates a 512x512 RGBA frame"
+		protocol.Clock = "Go time.Now/time.Since monotonic wall clock around each Tester.Image() call"
+		protocol.SceneIDs = []string{"rect", "rounded", "gradient", "shadow", "text", "image", "clip", "transform"}
+	}
 	boundary := WorkloadBoundary{
 		Class:         "full-headless-render-pipeline",
 		BaselineClass: "renderer-frame-work-only",
@@ -550,7 +589,30 @@ func run() error {
 		SuperiorityClaimed: false,
 		Caveat:             "MyGo's ui.Render includes the full headless mount/layout/paint/raster/allocation pipeline. Published Sun and Skia paired evidence measures renderer-frame work only. These are separate workload classes: compare side-by-side labels only; do not pool data, compute ratios, or infer superiority.",
 	}
+	if config.Paired {
+		boundary = WorkloadBoundary{
+			Class:         "paired-raster-prebuilt-display-list",
+			BaselineClass: "renderer-frame-work-only",
+			Includes: []string{
+				"CPU rasterization of a prebuilt display list through Tester.Image() on the MYGO_GPU=0 path",
+				"fresh 512x512 *image.RGBA frame allocation per rasterization",
+			},
+			BaselineIncludes: []string{
+				"Sun renderer work for a prebuilt draw-command batch through SunRasterRenderer.render",
+				"UI mount, layout, paint-command construction, and presentation excluded on both sides",
+			},
+			Paired:             true,
+			Pooled:             false,
+			RatiosComputed:     false,
+			SuperiorityClaimed: false,
+			Caveat:             "Paired raster workload: the MyGo scene is built once (mount, layout, and paint excluded from timing) and each timed call only rasterizes the prebuilt display list; Sun's prebuilt draw-command batch is the matching renderer-frame work only workload class. This report contains no pooled full-pipeline timings and no superiority claim: do not pool the two workload classes; ratios may only be computed by a paired driver that runs both harnesses interleaved on the same host.",
+		}
+	}
 
+	reportKind := reportKind
+	if config.Paired {
+		reportKind = "moui-sun-mygo-paired-cpu-bench"
+	}
 	report := Report{
 		SchemaVersion:    1,
 		Kind:             reportKind,
@@ -584,6 +646,82 @@ func run() error {
 		if err := writeMarkdown(config.MDOut, renderReportMarkdown(report)); err != nil {
 			return fmt.Errorf("write Markdown report: %w", err)
 		}
+	}
+	return nil
+}
+
+// measurePairedScene builds the scene once with ui.NewTester (mount, layout,
+// and paint are untimed), verifies the built scene reproduces the
+// full-pipeline gate frame byte-for-byte and that Tester.Image() is pure
+// raster (Stats unchanged, pixels unchanged), then times only
+// Tester.Image() calls. Each timed raster is checked against the gate
+// frame, so a stale or drifting display list fails the run closed.
+func measurePairedScene(scene benchScene, gateFrame gateFrame, config benchConfig) (Statistics, int, error) {
+	built := scene.buildPaired()
+	defer built.close()
+
+	observed := built.observation()
+	if err := validateFrameGeometry(observed.img); err != nil {
+		return Statistics{}, 0, fmt.Errorf("built scene: %w", err)
+	}
+	if !bytes.Equal(observed.img.Pix, gateFrame.pix) {
+		return Statistics{}, 0, fmt.Errorf("built scene pixels differ from full-pipeline gate frame %s", gateFrame.info.Checksum)
+	}
+	if observed.painterCount != scene.expectedPainters {
+		return Statistics{}, 0, fmt.Errorf("built scene painter count = %d, want %d", observed.painterCount, scene.expectedPainters)
+	}
+	if observed.acceleratedAll {
+		return Statistics{}, 0, errors.New("built scene did not stay on the CPU path")
+	}
+	if !observed.scaleAllOne {
+		return Statistics{}, 0, errors.New("built scene did not stay at scale factor 1")
+	}
+
+	before := built.tester.Stats()
+	warmup := built.raster()
+	if err := rasterMatchesGate(scene, warmup, gateFrame); err != nil {
+		return Statistics{}, 0, fmt.Errorf("warmup raster: %w", err)
+	}
+	if after := built.tester.Stats(); after != before {
+		return Statistics{}, 0, fmt.Errorf("Tester.Image() changed engine stats (%+v -> %+v); raster is not pure display-list rasterization", before, after)
+	}
+
+	checked := 0
+	samples := make([]float64, 0, config.Samples*config.Iterations)
+	for sample := 0; sample < config.Samples; sample++ {
+		for iteration := 0; iteration < config.Iterations; iteration++ {
+			start := time.Now()
+			img := built.raster()
+			elapsed := time.Since(start)
+			if err := rasterMatchesGate(scene, img, gateFrame); err != nil {
+				return Statistics{}, checked, fmt.Errorf("timed sample %d iteration %d: %w", sample+1, iteration+1, err)
+			}
+			checked++
+			samples = append(samples, elapsed.Seconds()*1000)
+		}
+	}
+	if len(samples) == 0 {
+		return Statistics{}, checked, errors.New("no paired raster samples collected")
+	}
+	if after := built.tester.Stats(); after != before {
+		return Statistics{}, checked, fmt.Errorf("timed Tester.Image() calls changed engine stats (%+v -> %+v); raster is not pure display-list rasterization", before, after)
+	}
+	statistics := computeStatistics(samples)
+	if err := validateStatistics(scene.id, statistics); err != nil {
+		return Statistics{}, checked, err
+	}
+	return statistics, checked, nil
+}
+
+func rasterMatchesGate(scene benchScene, img *image.RGBA, gate gateFrame) error {
+	if img == nil {
+		return errors.New("raster returned nil image")
+	}
+	if err := validateFrameGeometry(img); err != nil {
+		return err
+	}
+	if !bytes.Equal(img.Pix, gate.pix) {
+		return fmt.Errorf("raster pixels differ from gate frame %s", gate.info.Checksum)
 	}
 	return nil
 }
@@ -656,8 +794,13 @@ func writeMarkdown(path string, text string) error {
 }
 
 func renderReportMarkdown(report Report) string {
+	paired := report.Profile == "paired"
 	var out strings.Builder
-	fmt.Fprintf(&out, "# MyGo headless CPU benchmark\n\n")
+	if paired {
+		fmt.Fprintf(&out, "# MyGo paired CPU raster benchmark\n\n")
+	} else {
+		fmt.Fprintf(&out, "# MyGo headless CPU benchmark\n\n")
+	}
 	fmt.Fprintf(&out, "- Status: `%s`\n", report.Status)
 	fmt.Fprintf(&out, "- Observed: `%s` (UTC `%s`, `%s`)\n", report.ObservedAtLocal, report.ObservedAtUTC, report.Timezone)
 	fmt.Fprintf(&out, "- Profile: `%s`, %d warmup, %d sample batches, %d iteration per sample\n",
@@ -678,12 +821,21 @@ func renderReportMarkdown(report Report) string {
 			scene.ID, scene.Statistics.MedianMs, scene.Statistics.P95Ms, scene.Statistics.SampleCount,
 			scene.Frame.Checksum, scene.Frame.NonclearFraction)
 	}
-	fmt.Fprintf(&out, "\nNo timings exist for unavailable scenes. This report contains no Sun/Skia ratios, pooled timings, or superiority claim.\n\n")
+	if paired {
+		fmt.Fprintf(&out, "\nNo timings exist for unavailable scenes. Timed values are CPU rasterization of a prebuilt display list only (mount, layout, and paint excluded); they are not comparable with full-pipeline `ui.Render` timings. This report contains no Sun/Skia ratios, pooled timings, or superiority claim.\n\n")
+	} else {
+		fmt.Fprintf(&out, "\nNo timings exist for unavailable scenes. This report contains no Sun/Skia ratios, pooled timings, or superiority claim.\n\n")
+	}
 
 	fmt.Fprintf(&out, "## Correctness gate\n\n")
 	fmt.Fprintf(&out, "- Status: `%s`; two fresh renders per scene matched byte-for-byte and by SHA-256.\n", report.CorrectnessGate.Status)
-	fmt.Fprintf(&out, "- `MYGO_GPU=%s`, CPU path observed, scale factor %.1f, headless `ui.Render` only.\n",
-		report.CorrectnessGate.Environment.MyGoGPU, report.CorrectnessGate.Environment.ScaleFactor)
+	if paired {
+		fmt.Fprintf(&out, "- `MYGO_GPU=%s`, CPU path observed, scale factor %.1f, headless `ui.Render` gate only; timed values are `Tester.Image()` rasterizations of the prebuilt display list built once per scene.\n",
+			report.CorrectnessGate.Environment.MyGoGPU, report.CorrectnessGate.Environment.ScaleFactor)
+	} else {
+		fmt.Fprintf(&out, "- `MYGO_GPU=%s`, CPU path observed, scale factor %.1f, headless `ui.Render` only.\n",
+			report.CorrectnessGate.Environment.MyGoGPU, report.CorrectnessGate.Environment.ScaleFactor)
+	}
 	fmt.Fprintf(&out, "- Shadow blur was deterministic and changed %d pixels vs the no-blur control (%d inside y=%d..%d, %d outside that band); control checksum `%s`.\n",
 		report.CorrectnessGate.ShadowControl.ChangedPixels,
 		report.CorrectnessGate.ShadowControl.ChangedPixelsInsideBand,

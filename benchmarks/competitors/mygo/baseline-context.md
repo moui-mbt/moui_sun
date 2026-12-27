@@ -32,3 +32,10 @@ draw-command batch. MyGo's headless `ui.Render` measurement includes UI tree
 mount/layout, public Painter command construction, CPU rasterization, and a
 fresh RGBA frame allocation. They are different workload classes. Show labels
 side by side only; do not pool data, compute ratios, or claim superiority.
+
+**Paired raster method (this PR):** the harness's `--paired` mode builds
+each scene once with `ui.NewTester` and times only `Tester.Image()`
+rasterization of the prebuilt display list, which is the workload class
+matching these baselines. It still does not compute Sun/MyGo ratios by
+itself: a ratio requires running both harnesses interleaved on the same
+host. `layer` remains unavailable on the MyGo side.

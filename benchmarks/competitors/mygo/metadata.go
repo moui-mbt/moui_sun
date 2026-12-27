@@ -35,6 +35,7 @@ var harnessSourceFiles = []string{
 	"gate.go",
 	"stats.go",
 	"metadata.go",
+	"paired_test.go",
 	"stats_test.go",
 	"gate_test.go",
 	"validate-report.mjs",

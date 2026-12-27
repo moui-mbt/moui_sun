@@ -84,5 +84,14 @@
         "layer": { "medianMs": 6.544649, "p95Ms": 6.63127 }
       }
     }
-  ]
+  ],
+  "pairedRasterMethod": {
+    "protocolId": "mygo-paired-raster-512-v1",
+    "entryPoint": "ui.NewTester built once per scene; timed Tester.Image() rasterizes the prebuilt display list on CPU with MYGO_GPU=0",
+    "excluded": ["UI tree mount", "layout", "paint-command construction", "presentation"],
+    "workloadClass": "paired-raster-prebuilt-display-list",
+    "pairedAgainst": "Sun SunRasterRenderer.render over a prebuilt draw-command batch (renderer-frame work only)",
+    "ratioRequires": "interleaved same-host Sun and MyGo runs under the same protocol; this context file computes no ratio",
+    "unavailableScenes": ["layer"]
+  }
 }

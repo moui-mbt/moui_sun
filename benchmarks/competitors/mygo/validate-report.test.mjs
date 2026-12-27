@@ -785,3 +785,86 @@ test("validator CLI accepts a valid fixture and rejects an invalid report", () =
     rmSync(directory, { recursive: true, force: true });
   }
 });
+
+test("valid paired fixture passes JSON and Markdown validation", () => {
+  const report = makeFixtureReport({ profile: "paired", runLabel: "paired" });
+  const result = validateReport(report, {
+    expectedProfile: "paired",
+    markdown: fixtureMarkdown(report),
+  });
+  assert.deepEqual(result.errors, []);
+  assert.deepEqual(result.warnings, []);
+  assert.deepEqual(result.summary, { measured: 8, unavailable: 1, samples: 7 });
+  assert.equal(report.kind, "moui-sun-mygo-paired-cpu-bench");
+  assert.equal(report.protocol.id, "mygo-paired-raster-512-v1");
+  assert.deepEqual(report.protocol.sceneIDs, [
+    "rect", "rounded", "gradient", "shadow", "text", "image", "clip", "transform", "layer",
+  ]);
+  assert.equal(report.workloadBoundary.paired, true);
+  assert.equal(report.workloadBoundary.class, "paired-raster-prebuilt-display-list");
+});
+
+test("validator rejects paired profile mutations", () => {
+  const base = () => makeFixtureReport({ profile: "paired", runLabel: "paired" });
+  const withMarkdown = report => ({ expectedProfile: "paired", markdown: fixtureMarkdown(report) });
+
+  const wrongKind = base();
+  wrongKind.kind = "moui-sun-mygo-cpu-bench";
+  assertInvalid(wrongKind, withMarkdown(wrongKind), "kind");
+
+  const wrongWarmup = base();
+  wrongWarmup.protocol.warmup = 2;
+  assertInvalid(wrongWarmup, withMarkdown(wrongWarmup), "warmup 1, samples 7");
+
+  const wrongSamples = base();
+  wrongSamples.protocol.samples = 21;
+  assertInvalid(wrongSamples, withMarkdown(wrongSamples), "warmup 1, samples 7");
+
+  const missingLayer = base();
+  missingLayer.protocol.sceneIDs.pop();
+  assertInvalid(missingLayer, withMarkdown(missingLayer), "protocol.sceneIDs");
+
+  const unpairedBoundary = base();
+  unpairedBoundary.workloadBoundary.paired = false;
+  assertInvalid(unpairedBoundary, withMarkdown(unpairedBoundary), "workloadBoundary.paired");
+
+  const fullBoundary = base();
+  fullBoundary.workloadBoundary.class = "full-headless-render-pipeline";
+  assertInvalid(fullBoundary, withMarkdown(fullBoundary), "workloadBoundary.class");
+
+  const noPairedFlag = base();
+  noPairedFlag.command = noPairedFlag.command.filter(flag => flag !== "--paired");
+  assertInvalid(noPairedFlag, withMarkdown(noPairedFlag), "-paired flag");
+
+  const pooled = base();
+  pooled.workloadBoundary.pooled = true;
+  assertInvalid(pooled, withMarkdown(pooled), "workloadBoundary.pooled");
+
+  const ratios = base();
+  ratios.workloadBoundary.ratiosComputed = true;
+  assertInvalid(ratios, withMarkdown(ratios), "workloadBoundary.ratiosComputed");
+
+  const superiority = base();
+  superiority.workloadBoundary.superiorityClaimed = true;
+  assertInvalid(superiority, withMarkdown(superiority), "workloadBoundary.superiorityClaimed");
+});
+
+test("validator rejects full report validated as paired and vice versa", () => {
+  const full = copyFixture();
+  assertInvalid(full, { expectedProfile: "paired", markdown: fixtureMarkdown(full) }, "profile: expected paired");
+  const paired = makeFixtureReport({ profile: "paired", runLabel: "paired" });
+  assertInvalid(paired, { expectedProfile: "full", markdown: fixtureMarkdown(paired) }, "profile: expected full");
+});
+
+test("validator rejects paired Markdown without paired labelling", () => {
+  const report = makeFixtureReport({ profile: "paired", runLabel: "paired" });
+  const markdown = fixtureMarkdown(report).replace(
+    "# MyGo paired CPU raster benchmark",
+    "# MyGo headless CPU benchmark",
+  );
+  const result = validateReport(report, { expectedProfile: "paired", markdown });
+  assert.ok(
+    result.errors.some(error => error.includes("paired CPU raster benchmark")),
+    `expected paired heading error; got: ${result.errors.join("; ")}`,
+  );
+});
