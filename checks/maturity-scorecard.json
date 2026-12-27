@@ -211,7 +211,7 @@
     },
     "performance": {
       "status": "partial",
-      "scope": "CPU raster benchmark baseline covers nine fixed 512x512 scenes at scale factor 1.0; historical merged-main CI run 50534867927 ran the SHA f3d0b75 CPU smoke with 5 samples, 1 warmup, and 1 iteration/sample. Paired Sun-vs-Skia evidence was measured 2026-12-27 on Linux x86_64 (Intel Xeon Gold 5218 @ 2.30 GHz, power mode balanced) with the lab-only interleaved harness in benchmarks/paired: Sun commit 239973f vs Skia dev-6d73578a36 (6d73578a36506d10bc044e920cc71037982e481d), 1 round, 7 samples, warmup 1, iterations 1. The ADR 0084 frameMs p95 gate (Sun <= 1.1x Skia) FAILED: rect 2.17x, rounded 3.35x, gradient 1.56x, text 3.47x, clip 4.76x, transform 7.51x, layer 7.89x; shadow 0.73x and image 1.08x passed. presentMs was unmeasured on both sides (no window or swapchain in this CPU lab) and is reported separately, never folded into frameMs. Competitor performance against MyGo, NSGo, GPUI, CPUI, or Rune remains unknown because no Go/Rust toolchain was present on the observation host and no competitor runtime was executed; no paired ratio or superiority claim exists",
+      "scope": "CPU raster benchmark baseline covers nine fixed 512x512 scenes at scale factor 1.0; historical merged-main CI run 50534867927 ran the SHA f3d0b75 CPU smoke with 5 samples, 1 warmup, and 1 iteration/sample. Paired Sun-vs-Skia evidence was measured 2026-12-27 on Linux x86_64 (Intel Xeon Gold 5218 @ 2.30 GHz, power mode balanced) with the lab-only interleaved harness in benchmarks/paired: Sun commit 239973f vs Skia dev-6d73578a36 (6d73578a36506d10bc044e920cc71037982e481d), 1 round, 7 samples, warmup 1, iterations 1. The ADR 0084 frameMs p95 gate (Sun <= 1.1x Skia) FAILED: rect 2.17x, rounded 3.35x, gradient 1.56x, text 3.47x, clip 4.76x, transform 7.51x, layer 7.89x; shadow 0.73x and image 1.08x passed. A second independent run on 2026-12-27 (Sun d17df57, harness/docs only; same host, protocol, and Skia identity) repeated the failure on the same 7 scenes (rect 2.06x, rounded 3.81x, gradient 1.81x, text 3.43x, clip 4.56x, transform 5.32x, layer 5.13x; shadow 0.74x and image 1.00x passed) with all 18 side-scene frame checksums identical across runs, so the failure outcome is double-run stable. presentMs was unmeasured on both sides (no window or swapchain in this CPU lab) and is reported separately, never folded into frameMs. Competitor performance against MyGo, NSGo, GPUI, CPUI, or Rune remains unknown because no Go/Rust toolchain was present on the observation host and no competitor runtime was executed; no paired ratio or superiority claim exists",
       "evidence": [
         "docs/cpu_benchmark.md",
         "tests/cpu_bench/scenes.mbt",
@@ -225,11 +225,14 @@
         "benchmarks/paired/lab/validate-paired.mjs",
         "benchmarks/paired/lab/skia-adapter/skia_bench.cpp",
         "benchmarks/paired/evidence/2026-12-27-paired.json",
+        "benchmarks/paired/lab/competitors/competitor-adapters.json",
         "benchmarks/paired/evidence/2026-12-27-paired.md",
-        "benchmarks/paired/lab/competitors/competitor-adapters.json"
+        "benchmarks/paired/evidence/2026-12-27-paired-run2.json",
+        "benchmarks/paired/evidence/2026-12-27-paired-run2.md",
+        "benchmarks/paired/evidence/2026-12-27-repeat.md"
       ],
       "remaining": [
-        "The ADR 0084 frameMs p95 gate fails on the 2026-12-27 host on 7 of 9 scenes; Sun CPU raster performance qualification against Skia is not met and must not be claimed.",
+        "The ADR 0084 frameMs p95 gate fails on the 2026-12-27 host on 7 of 9 scenes in both independent runs; Sun CPU raster performance qualification against Skia is not met and must not be claimed.",
         "Paired, reproduced same-machine measurements against MyGo, NSGo, CPUI, GPUI, or Rune remain absent; competitor performance stays explicitly unknown.",
         "GPU, presentation-latency (presentMs), input-latency, text-shaping, image-decode, and memory comparisons remain unobserved.",
         "No superiority or beats claim is permitted from source facts, a single unpaired run, or the failing paired run above."

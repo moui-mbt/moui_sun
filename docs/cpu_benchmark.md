@@ -94,6 +94,17 @@ see `benchmarks/paired/lab/competitors/competitor-adapters.json`. This
 paired failure is evidence, not a merge gate and not a superiority
 claim in either direction.
 
+**Double-run repeat:** a second independent measurement with the same
+host, protocol, and Skia identity (Sun commit advanced only by the
+harness/docs commit; no `tests/cpu_bench`, `moui_sun`, or
+`moui_sun_renderer` code changed) also **fails** the gate on the same
+7 scenes — see
+[`benchmarks/paired/evidence/2026-12-27-paired-run2.json`](../benchmarks/paired/evidence/2026-12-27-paired-run2.json)
+and the repeat record
+[`benchmarks/paired/evidence/2026-12-27-repeat.md`](../benchmarks/paired/evidence/2026-12-27-repeat.md).
+All 18 side-scene frame checksums are identical across runs, so the
+failure outcome is stable; the gate is still not met.
+
 Historical merged-main CI run `50534867927` (Linux job `155929363786`, commit `f3d0b75`)
 observed the bounded CPU smoke over all nine 512x512 scenes with one warmup,
 five samples, and one iteration per sample, with the report schema and frame

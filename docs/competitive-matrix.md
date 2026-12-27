@@ -37,9 +37,12 @@ hardware with the protocol in
 [`benchmarks/paired/evidence/2026-12-27-paired.json`](../benchmarks/paired/evidence/2026-12-27-paired.json)
 is the first paired frameMs evidence in this repository: it **fails** the
 ADR 0084 gate (Sun p95 <= 1.1x Skia p95) on 7 of 9 scenes on a Linux
-Xeon Gold 5218 host, and `presentMs` was unmeasured on both sides. No
-superiority claim follows from it in either direction, and MyGo, NSGo,
-GPUI, CPUI, and Rune remain `unknown`.
+Xeon Gold 5218 host, and `presentMs` was unmeasured on both sides. A
+second independent run (`2026-12-27-paired-run2.json`, same host and
+protocol) repeats the same failure on the same 7 scenes with identical
+frame checksums, so the failure outcome is double-run stable. No
+superiority claim follows in either direction, and MyGo, NSGo, GPUI,
+CPUI, and Rune remain `unknown`.
 
 ## Exact Identities
 
@@ -537,6 +540,12 @@ power mode `balanced`, Sun `239973f`, Skia `dev-6d73578a36`, 1 round,
 1.56x, `text` 3.47x, `clip` 4.76x, `transform` 7.51x, `layer` 7.89x;
 `shadow` 0.73x and `image` 1.08x pass. `presentMs` is null on both
 sides (no window/swapchain in this CPU lab) and is reported separately.
+A second independent run (Sun `d17df57`, harness/docs only; same host,
+protocol, and Skia identity) repeats the failure on the same 7 scenes —
+`rect` 2.06x, `rounded` 3.81x, `gradient` 1.81x, `text` 3.43x,
+`clip` 4.56x, `transform` 5.32x, `layer` 5.13x; `shadow` 0.74x and
+`image` 1.00x pass — with all 18 side-scene frame checksums identical
+across runs (`benchmarks/paired/evidence/2026-12-27-repeat.md`).
 Competitor adapters for Rune, MyGo, GPUI, and NSGo are recorded as
 `unknown` with exact identities, blockers, and workload mappings in
 [`benchmarks/paired/lab/competitors/competitor-adapters.json`](../benchmarks/paired/lab/competitors/competitor-adapters.json);

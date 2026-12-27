@@ -58,7 +58,7 @@ existing reports for single-round pairing.
 ## Observed evidence
 
 - `evidence/2026-12-27-paired.json` (SHA-256 in
-  `evidence/2026-12-27-sha256.txt`): measured on Linux x86_64
+  `evidence/2026-12-27-sha256.txt`): run 1, measured on Linux x86_64
   (Intel Xeon Gold 5218 @ 2.30 GHz, power mode `balanced`), Sun commit
   `239973f` vs Skia `dev-6d73578a36`. **Gate: fail** — Sun p95 exceeds
   1.1x Skia p95 on 7 of 9 scenes (`rect` 2.17x, `rounded` 3.35x,
@@ -67,6 +67,16 @@ existing reports for single-round pairing.
   real, reproducible failure of the ADR 0084 CPU gate on this host, not
   a pass and not a superiority claim in either direction. `presentMs`
   was unmeasured on both sides.
+- `evidence/2026-12-27-paired-run2.json` plus
+  `evidence/2026-12-27-repeat.md`: run 2, an independent second
+  measurement with the same host/protocol/Skia identity (Sun commit
+  advanced only by the harness/docs commit; no renderer or bench code
+  changed). **Gate: fail again** — same 7 scenes fail (`rect` 2.06x,
+  `rounded` 3.81x, `gradient` 1.81x, `text` 3.43x, `clip` 4.56x,
+  `transform` 5.32x, `layer` 5.13x), same 2 pass (`shadow` 0.74x,
+  `image` 1.00x). All 18 side-scene frame checksums are identical
+  across runs, so double-run stability holds for the failure outcome;
+  the gate is still not met and `presentMs` is still unmeasured.
 
 ## Competitors
 
