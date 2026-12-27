@@ -1,0 +1,56 @@
+name: NSGo headless Cairo bench (manual)
+
+# Lab-only, dispatch-only: this workflow never runs on pull requests, so it
+# cannot gate or destabilize the six-job PR CI. It builds the pinned NSGo
+# harness and runs one full 9-scene pass on a GitHub-hosted runner.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  nsgo-headless:
+    name: NSGo nsgotest.Render probe
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: benchmarks/competitors/nsgo
+    steps:
+      - name: Checkout MoUI-Sun
+        uses: actions/checkout@v5
+
+      - name: Install runtime libraries and pinned font
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libglib2.0-0 libgobject-2.0-0 libpango-1.0-0 \
+            libpangocairo-1.0-0 libcairo2 fonts-dejavu-core
+
+      - name: Set up Go 1.27.5
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.27.5"
+          cache: false
+
+      - name: Build harness
+        run: go build -o /tmp/nsgo-bench ./cmd/nsgo-bench
+
+      - name: Run all nine scenes
+        run: |
+          /tmp/nsgo-bench --warmup 1 --samples 7 \
+            --host-cpu "$(grep -m1 'Model name' /proc/cpuinfo | cut -d: -f2- | xargs)" \
+            --host-gpu 'none (headless Cairo)' --power-mode 'ac' \
+            --json-out /tmp/nsgo-report.json --md-out /tmp/nsgo-report.md
+
+      - name: Validate report
+        run: node validate_report.mjs /tmp/nsgo-report.json /tmp/nsgo-report.md --expect-all
+
+      - name: Upload report artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: nsgo-headless-report
+          path: |
+            /tmp/nsgo-report.json
+            /tmp/nsgo-report.md

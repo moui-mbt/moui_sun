@@ -109,6 +109,24 @@ iteration count, or contents to make a noisy result look better.
 The benchmark is intentionally a CPU raster benchmark. It does not claim GPU,
 presentation-latency, or physical-desktop performance.
 
+## NSGo headless Cairo probe (separate workload class)
+
+`benchmarks/competitors/nsgo` measures NSGo's displayless Linux path
+(`nsgotest.Render` over `internal/platform/linux.RenderDrawing`: Cairo image
+surface + Pango) on the same fixed 512×512 geometry, pinned to NSGo
+`v0.7.1-nightly.20261227` (`06aaa171e966189e5dfdf5729cbfae9d06911d65`).
+It is headless Cairo drawing evidence only — not a GTK4/GSK native frame,
+app, or presentation measurement — and must not be pooled with the Sun
+timings above. Eight of nine scenes have exact public-API ports; the full
+`shadow` scene (live full-surface blur filter) is unsupported and recorded
+as `shadow-cards-only`. On 2026-12-28 two independent full runs on a Xeon
+Gold 5218 reproduced every scene checksum and PNG SHA-256 exactly
+(medians: rect 2.097, rounded 3.842, gradient 6.713, shadow-cards-only
+14.038, text 4.894, image 3.586, clip 2.555, transform 2.838, layer
+16.486 ms, 1 warmup / 7 samples, Go 1.27.5 debug build). No paired
+comparison or superiority claim follows from this probe; see
+`benchmarks/competitors/nsgo/README.md`.
+
 ## Round 1: gradient and transform
 
 Medians below are the median of three independent 7-sample runs on the Linux

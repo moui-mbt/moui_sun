@@ -1,0 +1,403 @@
+{
+  "schemaVersion": 1,
+  "kind": "moui-sun-competitive-bench-report",
+  "observedAt": "2026-12-28",
+  "timezone": "+08:00",
+  "framework": {
+    "id": "nsgo",
+    "name": "NSGo",
+    "version": "v0.7.1-nightly.20261227",
+    "commit": "06aaa171e966189e5dfdf5729cbfae9d06911d65",
+    "repository": "https://github.com/nsgo-dev/nsgo",
+    "binarySha256": "a21598b967c6d40c372f9e595fc5c484a8a248f358260004a80f950ebf7b8741"
+  },
+  "hardware": {
+    "os": "linux",
+    "arch": "amd64",
+    "cpu": "Intel(R) Xeon(R) Gold 5218 CPU @ 2.30GHz",
+    "gpu": "none (headless Cairo)",
+    "powerMode": "ac"
+  },
+  "methodology": {
+    "sceneWidth": 512,
+    "sceneHeight": 512,
+    "scaleFactor": 1,
+    "warmup": 1,
+    "samples": 7,
+    "iterations": 1,
+    "buildMode": "debug",
+    "clock": "time.Now monotonic (Go time.Since)",
+    "statistic": "median with nearest-rank p95",
+    "fontPath": "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+    "fontSha256": "5c1247acef7f2b8522a31742c76d6adcb5569bacc0be7ceaa4dc39dd252ce895",
+    "entryPoint": "nsgotest.Render -\u003e internal/platform/linux.RenderDrawing (Cairo image surface, Pango text)"
+  },
+  "workloadClass": "headless-cairo-drawing",
+  "scenes": [
+    {
+      "id": "rect",
+      "description": "64-cell grid of opaque and translucent axis-aligned FillRect",
+      "size": {
+        "width": 512,
+        "height": 512
+      },
+      "iterations": 1,
+      "sampleCount": 7,
+      "checksum": "fnv1a32:34aa00c5",
+      "repeatChecksum": "fnv1a32:34aa00c5",
+      "pngSha256": "56841ad8fb8a055abfd0c15e72655a584a7e77dde79cae607d07249b15c8b8c3",
+      "pngBytes": 5130,
+      "nonzeroPixels": 262144,
+      "opaquePixels": 262144,
+      "distinctPixels": 3,
+      "unsupportedCommands": 0,
+      "correctness": {
+        "gate": "passed",
+        "reference": "repeat-digest+premultiplied-rgba+nonblank+png-roundtrip"
+      },
+      "statistics": {
+        "medianMs": 2.097,
+        "p95Ms": 2.161,
+        "minMs": 2.08,
+        "maxMs": 2.161,
+        "meanMs": 2.1134285714285714,
+        "samplesMs": [
+          2.08,
+          2.08,
+          2.081,
+          2.097,
+          2.142,
+          2.153,
+          2.161
+        ]
+      }
+    },
+    {
+      "id": "rounded",
+      "description": "36 rounded fills with mixed solid fills and outline rings",
+      "size": {
+        "width": 512,
+        "height": 512
+      },
+      "iterations": 1,
+      "sampleCount": 7,
+      "checksum": "fnv1a32:6c8e6913",
+      "repeatChecksum": "fnv1a32:6c8e6913",
+      "pngSha256": "4414597ee47990322c14d50f47df00fe21f5b450f3c19be962f8f7722e65e8eb",
+      "pngBytes": 23237,
+      "nonzeroPixels": 262144,
+      "opaquePixels": 262144,
+      "distinctPixels": 225,
+      "unsupportedCommands": 0,
+      "correctness": {
+        "gate": "passed",
+        "reference": "repeat-digest+premultiplied-rgba+nonblank+png-roundtrip"
+      },
+      "statistics": {
+        "medianMs": 3.842,
+        "p95Ms": 4.25,
+        "minMs": 3.442,
+        "maxMs": 4.25,
+        "meanMs": 3.8461428571428575,
+        "samplesMs": [
+          3.442,
+          3.768,
+          3.822,
+          3.842,
+          3.854,
+          3.945,
+          4.25
+        ]
+      }
+    },
+    {
+      "id": "gradient",
+      "description": "four large diagonal linear-gradient rounded cards and eight bars",
+      "size": {
+        "width": 512,
+        "height": 512
+      },
+      "iterations": 1,
+      "sampleCount": 7,
+      "checksum": "fnv1a32:b6ed2117",
+      "repeatChecksum": "fnv1a32:b6ed2117",
+      "pngSha256": "4f7e5be2b69010b14f5cc8427bf70bdaa49689f8f08196378a96d59198d33a5e",
+      "pngBytes": 37201,
+      "nonzeroPixels": 262144,
+      "opaquePixels": 262144,
+      "distinctPixels": 1168,
+      "unsupportedCommands": 0,
+      "correctness": {
+        "gate": "passed",
+        "reference": "repeat-digest+premultiplied-rgba+nonblank+png-roundtrip"
+      },
+      "statistics": {
+        "medianMs": 6.713,
+        "p95Ms": 10.668,
+        "minMs": 6.051,
+        "maxMs": 10.668,
+        "meanMs": 7.178571428571429,
+        "samplesMs": [
+          6.051,
+          6.147,
+          6.615,
+          6.713,
+          6.763,
+          7.293,
+          10.668
+        ]
+      }
+    },
+    {
+      "id": "shadow-cards-only",
+      "description": "four rounded cards with SetShadow only; Sun live blur-filter tail unsupported",
+      "size": {
+        "width": 512,
+        "height": 512
+      },
+      "iterations": 1,
+      "sampleCount": 7,
+      "checksum": "fnv1a32:9740df4d",
+      "repeatChecksum": "fnv1a32:9740df4d",
+      "pngSha256": "215928ce50b8d98b7b3b1e14b479b32c46c9b2b053b952ed4ec33a70421af141",
+      "pngBytes": 11768,
+      "nonzeroPixels": 262144,
+      "opaquePixels": 262144,
+      "distinctPixels": 135,
+      "unsupportedCommands": 0,
+      "correctness": {
+        "gate": "passed",
+        "reference": "repeat-digest+premultiplied-rgba+nonblank+png-roundtrip"
+      },
+      "statistics": {
+        "medianMs": 14.038,
+        "p95Ms": 15.019,
+        "minMs": 12.517,
+        "maxMs": 15.019,
+        "meanMs": 13.928,
+        "samplesMs": [
+          12.517,
+          13.555,
+          13.621,
+          14.038,
+          14.051,
+          14.695,
+          15.019
+        ]
+      }
+    },
+    {
+      "id": "text",
+      "description": "eight 32 px text runs through Pango",
+      "size": {
+        "width": 512,
+        "height": 512
+      },
+      "iterations": 1,
+      "sampleCount": 7,
+      "checksum": "fnv1a32:de143d75",
+      "repeatChecksum": "fnv1a32:de143d75",
+      "pngSha256": "b3745294cd1d1b3f701aec21365c99e803fa492c2a2d045736a1d87656b61ef0",
+      "pngBytes": 56132,
+      "nonzeroPixels": 262144,
+      "opaquePixels": 262144,
+      "distinctPixels": 4320,
+      "unsupportedCommands": 0,
+      "correctness": {
+        "gate": "passed",
+        "reference": "repeat-digest+premultiplied-rgba+nonblank+png-roundtrip"
+      },
+      "statistics": {
+        "medianMs": 4.894,
+        "p95Ms": 5.809,
+        "minMs": 4.322,
+        "maxMs": 5.809,
+        "meanMs": 5.0321428571428575,
+        "samplesMs": [
+          4.322,
+          4.617,
+          4.865,
+          4.894,
+          5.209,
+          5.509,
+          5.809
+        ]
+      }
+    },
+    {
+      "id": "image",
+      "description": "eight bilinear-scaled 64x64 PNG image draws (cover-cropped)",
+      "size": {
+        "width": 512,
+        "height": 512
+      },
+      "iterations": 1,
+      "sampleCount": 7,
+      "checksum": "fnv1a32:84d06e3d",
+      "repeatChecksum": "fnv1a32:84d06e3d",
+      "pngSha256": "4f5e612d44001ef3ceaade9d538ef5f5c18f6b97008bad474a50588057f563a8",
+      "pngBytes": 7601,
+      "nonzeroPixels": 262144,
+      "opaquePixels": 262144,
+      "distinctPixels": 26,
+      "unsupportedCommands": 0,
+      "correctness": {
+        "gate": "passed",
+        "reference": "repeat-digest+premultiplied-rgba+nonblank+png-roundtrip"
+      },
+      "statistics": {
+        "medianMs": 3.586,
+        "p95Ms": 5.827,
+        "minMs": 2.858,
+        "maxMs": 5.827,
+        "meanMs": 3.848,
+        "samplesMs": [
+          2.858,
+          2.956,
+          3.543,
+          3.586,
+          3.7,
+          4.466,
+          5.827
+        ]
+      }
+    },
+    {
+      "id": "clip",
+      "description": "four narrow clip bands over 72 oversized rounded rows",
+      "size": {
+        "width": 512,
+        "height": 512
+      },
+      "iterations": 1,
+      "sampleCount": 7,
+      "checksum": "fnv1a32:42042f85",
+      "repeatChecksum": "fnv1a32:42042f85",
+      "pngSha256": "505767bde31f7287848462d867696269239f993d0341a76fcc44d743aef75c0d",
+      "pngBytes": 5295,
+      "nonzeroPixels": 262144,
+      "opaquePixels": 262144,
+      "distinctPixels": 2,
+      "unsupportedCommands": 0,
+      "correctness": {
+        "gate": "passed",
+        "reference": "repeat-digest+premultiplied-rgba+nonblank+png-roundtrip"
+      },
+      "statistics": {
+        "medianMs": 2.555,
+        "p95Ms": 3.637,
+        "minMs": 2.098,
+        "maxMs": 3.637,
+        "meanMs": 2.6508571428571424,
+        "samplesMs": [
+          2.098,
+          2.166,
+          2.273,
+          2.555,
+          2.586,
+          3.241,
+          3.637
+        ]
+      }
+    },
+    {
+      "id": "transform",
+      "description": "scaled rounded grid plus two rotated linear-gradient cards",
+      "size": {
+        "width": 512,
+        "height": 512
+      },
+      "iterations": 1,
+      "sampleCount": 7,
+      "checksum": "fnv1a32:e258891e",
+      "repeatChecksum": "fnv1a32:e258891e",
+      "pngSha256": "2e1ca88e505653f88394660fa441db91c41025cb2d3dcb156063c3a3cc8456f3",
+      "pngBytes": 17050,
+      "nonzeroPixels": 262144,
+      "opaquePixels": 262144,
+      "distinctPixels": 852,
+      "unsupportedCommands": 0,
+      "correctness": {
+        "gate": "passed",
+        "reference": "repeat-digest+premultiplied-rgba+nonblank+png-roundtrip"
+      },
+      "statistics": {
+        "medianMs": 2.838,
+        "p95Ms": 3.399,
+        "minMs": 2.369,
+        "maxMs": 3.399,
+        "meanMs": 2.8862857142857146,
+        "samplesMs": [
+          2.369,
+          2.425,
+          2.804,
+          2.838,
+          3.044,
+          3.325,
+          3.399
+        ]
+      }
+    },
+    {
+      "id": "layer",
+      "description": "three full-surface offscreen layers with opacity, blends, gradients, and rounded content",
+      "size": {
+        "width": 512,
+        "height": 512
+      },
+      "iterations": 1,
+      "sampleCount": 7,
+      "checksum": "fnv1a32:4cc1d215",
+      "repeatChecksum": "fnv1a32:4cc1d215",
+      "pngSha256": "2a9a2111a8d2dfbb1b2ccba5581ec2a7c0a6ac6b5123c227686af4b40d20acc8",
+      "pngBytes": 46000,
+      "nonzeroPixels": 262144,
+      "opaquePixels": 262144,
+      "distinctPixels": 1734,
+      "unsupportedCommands": 0,
+      "correctness": {
+        "gate": "passed",
+        "reference": "repeat-digest+premultiplied-rgba+nonblank+png-roundtrip"
+      },
+      "statistics": {
+        "medianMs": 16.486,
+        "p95Ms": 24.066,
+        "minMs": 14.698,
+        "maxMs": 24.066,
+        "meanMs": 18.250142857142855,
+        "samplesMs": [
+          14.698,
+          15.44,
+          15.845,
+          16.486,
+          17.903,
+          23.313,
+          24.066
+        ]
+      }
+    }
+  ],
+  "unsupported": [
+    {
+      "id": "shadow",
+      "reason": "Sun live full-surface blur filter has no public NSGo Drawing equivalent",
+      "boundary": "cards-only port recorded as shadow-cards-only; full shadow scene unsupported"
+    },
+    {
+      "id": "native-gtk4-frame",
+      "reason": "no displayless GTK4/GSK native frame path; Scope.Capture returns CodeUnavailable",
+      "boundary": "native display scenes unsupported without a display-backed run"
+    },
+    {
+      "id": "gtk4-app-capture",
+      "reason": "app.CaptureSurface is a test hook returning arbitrary bytes, not a renderer",
+      "boundary": "rejected as evidence"
+    }
+  ],
+  "notes": [
+    "Headless Cairo drawing only; not a GTK4/GSK native frame, app, or presentation measurement.",
+    "Do not pool with Sun frame timings; checksums are workload-local and never establish superiority.",
+    "NSGo go.mod floor is go 1.27.5; built with go1.27.5.",
+    "Font pinned by SHA-256 in methodology.fontSha256; render fails closed if Pango/Cairo or the font is unavailable."
+  ]
+}
