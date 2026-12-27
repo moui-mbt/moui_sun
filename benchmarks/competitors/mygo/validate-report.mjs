@@ -39,6 +39,8 @@ export const HARNESS_FILES = [
   "stats.go",
   "metadata.go",
   "paired_test.go",
+  "validate-paired-comparison.mjs",
+  "validate-paired-comparison.test.mjs",
   "stats_test.go",
   "gate_test.go",
   "validate-report.mjs",

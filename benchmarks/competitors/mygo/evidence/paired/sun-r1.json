@@ -1,0 +1,289 @@
+{
+  "schema_version": 1,
+  "kind": "moui-sun-cpu-bench",
+  "git_sha": "6a6aba724347f59582633084af437cbb4c86766b",
+  "host_os": "linux",
+  "host_arch": "x86_64",
+  "methodology": {
+    "scene_width": 512,
+    "scene_height": 512,
+    "scale_factor": 1,
+    "warmup_iterations": 1,
+    "measured_samples": 7,
+    "iterations_per_sample": 1,
+    "clock": "moonbitlang/core/bench monotonic clock",
+    "statistic": "per-iteration median of measured samples"
+  },
+  "scenes": [
+    {
+      "id": "rect",
+      "description": "clear plus a 64-cell opaque/translucent FillRect grid",
+      "size": {
+        "width": 512,
+        "height": 512
+      },
+      "iterations": 1,
+      "sample_count": 7,
+      "frame_checksum": "fnv1a32:1441775045",
+      "unsupported_commands": 0,
+      "statistics": {
+        "median_ms": 5.214822,
+        "p95_ms": 5.23425,
+        "min_ms": 5.061645,
+        "max_ms": 5.23425,
+        "mean_ms": 5.188232857142857,
+        "elapsed_ms": 36.31763,
+        "iterations_per_second": 191.76109942007608,
+        "samples_ms": [
+          5.230984,
+          5.23425,
+          5.180749,
+          5.214822,
+          5.061645,
+          5.221934,
+          5.173246
+        ]
+      }
+    },
+    {
+      "id": "rounded",
+      "description": "36 rounded fills with mixed fills and one stroked ring",
+      "size": {
+        "width": 512,
+        "height": 512
+      },
+      "iterations": 1,
+      "sample_count": 7,
+      "frame_checksum": "fnv1a32:4159197229",
+      "unsupported_commands": 0,
+      "statistics": {
+        "median_ms": 27.739729999999998,
+        "p95_ms": 28.687366,
+        "min_ms": 27.152107,
+        "max_ms": 28.687366,
+        "mean_ms": 27.737754857142853,
+        "elapsed_ms": 194.16428399999998,
+        "iterations_per_second": 36.049377553422474,
+        "samples_ms": [
+          27.227341,
+          27.264924999999998,
+          27.739729999999998,
+          28.687366,
+          28.332208,
+          27.152107,
+          27.760607
+        ]
+      }
+    },
+    {
+      "id": "gradient",
+      "description": "four large diagonal rounded gradients plus eight gradient bars",
+      "size": {
+        "width": 512,
+        "height": 512
+      },
+      "iterations": 1,
+      "sample_count": 7,
+      "frame_checksum": "fnv1a32:1248592228",
+      "unsupported_commands": 0,
+      "statistics": {
+        "median_ms": 52.96952,
+        "p95_ms": 60.796524000000005,
+        "min_ms": 51.432379,
+        "max_ms": 60.796524000000005,
+        "mean_ms": 54.963729571428566,
+        "elapsed_ms": 384.74610699999994,
+        "iterations_per_second": 18.878781608744045,
+        "samples_ms": [
+          52.793426,
+          51.432379,
+          54.102635,
+          52.96952,
+          52.628243000000005,
+          60.796524000000005,
+          60.02338
+        ]
+      }
+    },
+    {
+      "id": "shadow",
+      "description": "four cached rounded shadows plus one live full-surface blur filter",
+      "size": {
+        "width": 512,
+        "height": 512
+      },
+      "iterations": 1,
+      "sample_count": 7,
+      "frame_checksum": "fnv1a32:1010380470",
+      "unsupported_commands": 0,
+      "statistics": {
+        "median_ms": 70.758429,
+        "p95_ms": 104.35847,
+        "min_ms": 55.98079,
+        "max_ms": 104.35847,
+        "mean_ms": 78.15927771428572,
+        "elapsed_ms": 547.114944,
+        "iterations_per_second": 14.132591892338366,
+        "samples_ms": [
+          104.35847,
+          99.445792,
+          100.30692700000003,
+          70.758429,
+          56.541394,
+          59.723142,
+          55.98079
+        ]
+      }
+    },
+    {
+      "id": "text",
+      "description": "eight 32 px text runs, mask cache warm after warmup",
+      "size": {
+        "width": 512,
+        "height": 512
+      },
+      "iterations": 1,
+      "sample_count": 7,
+      "frame_checksum": "fnv1a32:3370805912",
+      "unsupported_commands": 0,
+      "statistics": {
+        "median_ms": 8.171026,
+        "p95_ms": 8.824301,
+        "min_ms": 7.942818,
+        "max_ms": 8.824301,
+        "mean_ms": 8.278103857142856,
+        "elapsed_ms": 57.946726999999996,
+        "iterations_per_second": 122.38365169808542,
+        "samples_ms": [
+          8.171026,
+          7.986763,
+          7.942818,
+          8.824301,
+          7.97737,
+          8.227585000000001,
+          8.816863999999999
+        ]
+      }
+    },
+    {
+      "id": "image",
+      "description": "eight bilinear-scaled 64x64 PNG draws covering a 120x180 frame",
+      "size": {
+        "width": 512,
+        "height": 512
+      },
+      "iterations": 1,
+      "sample_count": 7,
+      "frame_checksum": "fnv1a32:2153114261",
+      "unsupported_commands": 0,
+      "statistics": {
+        "median_ms": 18.362736,
+        "p95_ms": 18.701130999999936,
+        "min_ms": 17.329053,
+        "max_ms": 18.701130999999936,
+        "mean_ms": 18.076837428571416,
+        "elapsed_ms": 126.53786199999992,
+        "iterations_per_second": 54.45811560978712,
+        "samples_ms": [
+          18.544614000000003,
+          17.329053,
+          18.701130999999936,
+          18.49377,
+          17.397174,
+          18.362736,
+          17.709384000000004
+        ]
+      }
+    },
+    {
+      "id": "clip",
+      "description": "four narrow clip bands over 72 oversized rounded rows",
+      "size": {
+        "width": 512,
+        "height": 512
+      },
+      "iterations": 1,
+      "sample_count": 7,
+      "frame_checksum": "fnv1a32:753448133",
+      "unsupported_commands": 0,
+      "statistics": {
+        "median_ms": 33.246229,
+        "p95_ms": 34.733942000000006,
+        "min_ms": 32.576626,
+        "max_ms": 34.733942000000006,
+        "mean_ms": 33.46956071428572,
+        "elapsed_ms": 234.28692500000002,
+        "iterations_per_second": 30.078599290163105,
+        "samples_ms": [
+          33.117421,
+          33.819925000000005,
+          32.84451,
+          33.246229,
+          33.948271999999996,
+          34.733942000000006,
+          32.576626
+        ]
+      }
+    },
+    {
+      "id": "transform",
+      "description": "axis-aligned scaled rounded grid plus two rotated gradient cards",
+      "size": {
+        "width": 512,
+        "height": 512
+      },
+      "iterations": 1,
+      "sample_count": 7,
+      "frame_checksum": "fnv1a32:1044765007",
+      "unsupported_commands": 0,
+      "statistics": {
+        "median_ms": 37.945235000000004,
+        "p95_ms": 42.692411,
+        "min_ms": 34.901137999999996,
+        "max_ms": 42.692411,
+        "mean_ms": 38.14776928571428,
+        "elapsed_ms": 267.034385,
+        "iterations_per_second": 26.353770111056104,
+        "samples_ms": [
+          41.046595,
+          39.989923000000005,
+          35.015656,
+          42.692411,
+          35.443427,
+          37.945235000000004,
+          34.901137999999996
+        ]
+      }
+    },
+    {
+      "id": "layer",
+      "description": "three full-surface layers with opacity, blends, gradient and rounded content",
+      "size": {
+        "width": 512,
+        "height": 512
+      },
+      "iterations": 1,
+      "sample_count": 7,
+      "frame_checksum": "fnv1a32:1582491690",
+      "unsupported_commands": 0,
+      "statistics": {
+        "median_ms": 96.39377,
+        "p95_ms": 147.846269,
+        "min_ms": 93.70737799999999,
+        "max_ms": 147.846269,
+        "mean_ms": 103.97884342857142,
+        "elapsed_ms": 727.851904,
+        "iterations_per_second": 10.374114426689609,
+        "samples_ms": [
+          98.03546899999999,
+          96.39377,
+          94.93303399999999,
+          93.70737799999999,
+          94.034588,
+          102.901396,
+          147.846269
+        ]
+      }
+    }
+  ]
+}

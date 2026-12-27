@@ -1,0 +1,310 @@
+{
+  "schemaVersion": 1,
+  "kind": "moui-sun-mygo-paired-comparison",
+  "status": "measured",
+  "workloadContract": {
+    "sun": "tests/cpu_bench SunRasterRenderer.render over a prebuilt draw-command batch; 512x512, scale 1.0, warmup 1, 7 samples, 1 iteration; moonbitlang/core/bench monotonic clock",
+    "mygo": "ui.NewTester built once per scene (mount/layout/paint excluded); timed Tester.Image() rasterizes the prebuilt display list on CPU with MYGO_GPU=0; 512x512, scale 1.0, warmup 1, 7 samples, 1 iteration; Go time.Now/time.Since monotonic wall clock",
+    "sharedWorkloadClass": "paired-raster-prebuilt-display-list / renderer-frame-work-only",
+    "excludedOnBothSides": [
+      "UI mount",
+      "layout",
+      "paint-command construction",
+      "presentation"
+    ],
+    "interleaving": "AB/BA: MyGo round 1, Sun round 1, Sun round 2, MyGo round 2, same host, same head",
+    "pixelSemantics": "Scene geometry, clears, fills, gradients, clips, transforms, text strings, image destination rects, and the Cover source window (x in [2,62]) are matched. Rasterizers differ (Sun CPU vs MyGo CPU), so checksums are not compared across implementations; each side is gated on its own deterministic checksums.",
+    "notCompared": [
+      "layer (MyGo has no public full-surface layer/compositing API)",
+      "full-pipeline ui.Render timings",
+      "GPU, mobile, and full-parity claims"
+    ]
+  },
+  "host": {
+    "os": "linux",
+    "arch": "x86_64",
+    "cpuModel": "Intel(R) Xeon(R) Gold 5218 CPU @ 2.30GHz",
+    "kernel": "6.8.0-147-generic",
+    "timezone": "Asia/Shanghai"
+  },
+  "identities": {
+    "sun": {
+      "gitSha": "6a6aba724347f59582633084af437cbb4c86766b",
+      "harness": "tests/cpu_bench (moon run --target native)",
+      "clock": "moonbitlang/core/bench monotonic clock"
+    },
+    "mygo": {
+      "version": "v1.0.0-beta.14",
+      "commit": "de401c21db371f73ddabc8e84c596c78105f31ac",
+      "goVersion": "go1.27.5",
+      "repositoryHead": "6a6aba724347f59582633084af437cbb4c86766b",
+      "harnessBinarySha256": "sha256:7654d6577649b70afd2d31b5f4a97fceaabed289d49f4f4949c87dcd2f1543cc",
+      "protocol": "mygo-paired-raster-512-v1"
+    }
+  },
+  "correctnessGates": {
+    "sun": {
+      "checksumsStableAcrossRounds": true,
+      "unsupportedCommandsAllZero": true
+    },
+    "mygo": {
+      "gateStatus": "passed",
+      "checksumsStableAcrossRounds": true,
+      "allSceneGatesPassed": true,
+      "allTimedFramesChecked": true
+    }
+  },
+  "scenes": [
+    {
+      "scene": "rect",
+      "sun": {
+        "medianMs": 5.2342175,
+        "p95Ms": 5.741378,
+        "minMs": 5.061645,
+        "maxMs": 5.741378,
+        "meanMs": 5.3417417857142855,
+        "n": 14,
+        "round1MedianMs": 5.214822,
+        "round2MedianMs": 5.566537,
+        "frameChecksum": "fnv1a32:1441775045",
+        "unsupportedCommands": 0
+      },
+      "mygo": {
+        "medianMs": 1.8842879999999997,
+        "p95Ms": 2.888814,
+        "minMs": 1.6470960000000001,
+        "maxMs": 2.888814,
+        "meanMs": 1.9806723571428573,
+        "n": 14,
+        "round1MedianMs": 1.752209,
+        "round2MedianMs": 2.027119,
+        "frameChecksum": "sha256:59c472869d7b4311c157f33675e83a2a6f4996e62970a354da4856b728ddc58d",
+        "gatePassed": true,
+        "timedFramesChecked": 7
+      },
+      "medianRatioSunOverMyGo": 2.777822445401128,
+      "p95RatioSunOverMyGo": 1.9874515977837273
+    },
+    {
+      "scene": "rounded",
+      "sun": {
+        "medianMs": 28.971884000000003,
+        "p95Ms": 51.173863,
+        "minMs": 27.152107,
+        "maxMs": 51.173863,
+        "meanMs": 32.74424621428572,
+        "n": 14,
+        "round1MedianMs": 27.739729999999998,
+        "round2MedianMs": 30.830458000000004,
+        "frameChecksum": "fnv1a32:4159197229",
+        "unsupportedCommands": 0
+      },
+      "mygo": {
+        "medianMs": 2.435221,
+        "p95Ms": 4.027867,
+        "minMs": 2.1671709999999997,
+        "maxMs": 4.027867,
+        "meanMs": 2.642841428571429,
+        "n": 14,
+        "round1MedianMs": 2.529637,
+        "round2MedianMs": 2.229138,
+        "frameChecksum": "sha256:6cbac8f3cf1368d4d73ca396c3993a022ae3a8ecaa17b876dc3e9cebbd640379",
+        "gatePassed": true,
+        "timedFramesChecked": 7
+      },
+      "medianRatioSunOverMyGo": 11.897024541099146,
+      "p95RatioSunOverMyGo": 12.704953515098687
+    },
+    {
+      "scene": "gradient",
+      "sun": {
+        "medianMs": 52.112565000000004,
+        "p95Ms": 60.796524000000005,
+        "minMs": 50.052256,
+        "maxMs": 60.796524000000005,
+        "meanMs": 53.200678357142856,
+        "n": 14,
+        "round1MedianMs": 52.96952,
+        "round2MedianMs": 50.262377,
+        "frameChecksum": "fnv1a32:1248592228",
+        "unsupportedCommands": 0
+      },
+      "mygo": {
+        "medianMs": 8.943833999999999,
+        "p95Ms": 11.849649,
+        "minMs": 7.675796,
+        "maxMs": 11.849649,
+        "meanMs": 8.975471785714285,
+        "n": 14,
+        "round1MedianMs": 9.008047999999999,
+        "round2MedianMs": 7.722199,
+        "frameChecksum": "sha256:60fa2f71f27b4a7790fd36b9ff799e05e764dacb896d8198e668a20aecd91898",
+        "gatePassed": true,
+        "timedFramesChecked": 7
+      },
+      "medianRatioSunOverMyGo": 5.826647162726858,
+      "p95RatioSunOverMyGo": 5.130660325888135
+    },
+    {
+      "scene": "shadow",
+      "sun": {
+        "medianMs": 56.447846999999996,
+        "p95Ms": 104.35847,
+        "minMs": 54.223853000000005,
+        "maxMs": 104.35847,
+        "meanMs": 66.83396864285714,
+        "n": 14,
+        "round1MedianMs": 70.758429,
+        "round2MedianMs": 55.733305,
+        "frameChecksum": "fnv1a32:1010380470",
+        "unsupportedCommands": 0
+      },
+      "mygo": {
+        "medianMs": 10.123451,
+        "p95Ms": 16.463017,
+        "minMs": 9.080712,
+        "maxMs": 16.463017,
+        "meanMs": 11.027840642857143,
+        "n": 14,
+        "round1MedianMs": 10.063893,
+        "round2MedianMs": 11.686847,
+        "frameChecksum": "sha256:bcb063fcea6f077aff87a92cc62409f5f439660c87ec06feed4ad5bcbf6cba2a",
+        "gatePassed": true,
+        "timedFramesChecked": 7
+      },
+      "medianRatioSunOverMyGo": 5.575949051365982,
+      "p95RatioSunOverMyGo": 6.338963872782249
+    },
+    {
+      "scene": "text",
+      "sun": {
+        "medianMs": 8.2438685,
+        "p95Ms": 8.824301,
+        "minMs": 7.942818,
+        "maxMs": 8.824301,
+        "meanMs": 8.322353785714286,
+        "n": 14,
+        "round1MedianMs": 8.171026,
+        "round2MedianMs": 8.349921,
+        "frameChecksum": "fnv1a32:3370805912",
+        "unsupportedCommands": 0
+      },
+      "mygo": {
+        "medianMs": 2.401332,
+        "p95Ms": 3.2267620000000004,
+        "minMs": 1.4767649999999999,
+        "maxMs": 3.2267620000000004,
+        "meanMs": 2.235946785714286,
+        "n": 14,
+        "round1MedianMs": 1.90648,
+        "round2MedianMs": 2.528746,
+        "frameChecksum": "sha256:2998b748597593906571c6a387d3681fbdfee4d2f49def08a0381cbf5f3e80b6",
+        "gatePassed": true,
+        "timedFramesChecked": 7
+      },
+      "medianRatioSunOverMyGo": 3.4330398712048145,
+      "p95RatioSunOverMyGo": 2.734723230284725
+    },
+    {
+      "scene": "image",
+      "sun": {
+        "medianMs": 18.057787,
+        "p95Ms": 18.701130999999936,
+        "minMs": 17.138019,
+        "maxMs": 18.701130999999936,
+        "meanMs": 17.936633285714283,
+        "n": 14,
+        "round1MedianMs": 18.362736,
+        "round2MedianMs": 18.049757000000003,
+        "frameChecksum": "fnv1a32:2153114261",
+        "unsupportedCommands": 0
+      },
+      "mygo": {
+        "medianMs": 10.186829500000002,
+        "p95Ms": 16.563288999999997,
+        "minMs": 9.823147,
+        "maxMs": 16.563288999999997,
+        "meanMs": 10.958008214285714,
+        "n": 14,
+        "round1MedianMs": 10.263724999999999,
+        "round2MedianMs": 10.02459,
+        "frameChecksum": "sha256:7a678b975673ccf7d94c9eed2ec25259b1fcdead064b4636c98804c8f47ba331",
+        "gatePassed": true,
+        "timedFramesChecked": 7
+      },
+      "medianRatioSunOverMyGo": 1.7726601785177614,
+      "p95RatioSunOverMyGo": 1.1290711041750185
+    },
+    {
+      "scene": "clip",
+      "sun": {
+        "medianMs": 33.8840985,
+        "p95Ms": 59.257436,
+        "minMs": 32.130162,
+        "maxMs": 59.257436,
+        "meanMs": 38.04585935714285,
+        "n": 14,
+        "round1MedianMs": 33.246229,
+        "round2MedianMs": 42.080305,
+        "frameChecksum": "fnv1a32:753448133",
+        "unsupportedCommands": 0
+      },
+      "mygo": {
+        "medianMs": 2.1158275,
+        "p95Ms": 2.9238459999999997,
+        "minMs": 1.940965,
+        "maxMs": 2.9238459999999997,
+        "meanMs": 2.2604865,
+        "n": 14,
+        "round1MedianMs": 2.163176,
+        "round2MedianMs": 2.013715,
+        "frameChecksum": "sha256:a0f16924b6279e6ebc1772194b7258d6eb48c3939aec9f82bee7436c4de0f41e",
+        "gatePassed": true,
+        "timedFramesChecked": 7
+      },
+      "medianRatioSunOverMyGo": 16.014584601060342,
+      "p95RatioSunOverMyGo": 20.266948396050957
+    },
+    {
+      "scene": "transform",
+      "sun": {
+        "medianMs": 34.481911999999994,
+        "p95Ms": 42.692411,
+        "minMs": 32.289767,
+        "maxMs": 42.692411,
+        "meanMs": 35.84363521428572,
+        "n": 14,
+        "round1MedianMs": 37.945235000000004,
+        "round2MedianMs": 33.689552000000006,
+        "frameChecksum": "fnv1a32:1044765007",
+        "unsupportedCommands": 0
+      },
+      "mygo": {
+        "medianMs": 8.616109,
+        "p95Ms": 12.850847,
+        "minMs": 8.177769999999999,
+        "maxMs": 12.850847,
+        "meanMs": 9.346152285714286,
+        "n": 14,
+        "round1MedianMs": 8.564820000000001,
+        "round2MedianMs": 9.706434999999999,
+        "frameChecksum": "sha256:5afd841b018fd211d3b5725d769ae856e1b89b698a2d167418b824d4ad954d03",
+        "gatePassed": true,
+        "timedFramesChecked": 7
+      },
+      "medianRatioSunOverMyGo": 4.002028293746051,
+      "p95RatioSunOverMyGo": 3.322147637428101
+    }
+  ],
+  "files": {
+    "sun-r1.json": "sha256:d32ac6aa369ed06e9dbcaaf2f18e08175eb17b7d606eee2665a5054e0f69e3a1",
+    "sun-r1.md": "sha256:ea77a1041e0937bca70a7ba45f7372c8d3aa5a2f1e08d999c73c56f42afbf34d",
+    "sun-r2.json": "sha256:76bf1a9ccec9dccf0b41e1eac9dd42906a10c45e1e6cf9fa19f3b53775aa591b",
+    "sun-r2.md": "sha256:0297ec89b6269f480b7c83c16647aa9b806417507c09d8c61a7f84b0f9cd4dd0",
+    "mygo-r1.json": "sha256:7b79a8f1499ead992337cf450bcd98d5dcccd5af9b52a8dc69cbc278047e5894",
+    "mygo-r1.md": "sha256:ad388a46d26a5917c431238d3543bfd934842d4ad8ca4c35e2067c0635d71042",
+    "mygo-r2.json": "sha256:f6b5547006361863ba4bf043cebbdeb05f48b29a4eb98ec42c717c27845f3ff0",
+    "mygo-r2.md": "sha256:9e5634166182f49528e420559b14b50aa487bb22a9270ac1e93d390df30bd493"
+  },
+  "caveat": "Ratios are Sun/MyGo medians and p95s pooled from raw samples (14 per scene) on one host and one head. They compare CPU rasterization of matched prebuilt scenes only; they do not include mount, layout, paint construction, or presentation on either side, and they are not a general superiority claim. layer is unmeasured on the MyGo side."
+}
