@@ -34,12 +34,13 @@ function expectInvalid(evidence, messagePattern) {
   );
 }
 
-test("checked-in Rune evidence validates as unmeasured with a proven single-frame snapshot", () => {
+test("checked-in Rune evidence validates as partially measured with a proven single-frame snapshot", () => {
   const summary = validateEvidence(checkedInEvidence);
-  assert.equal(summary.status, "unmeasured");
+  assert.equal(summary.status, "partially-measured");
   assert.equal(summary.scenes, 9);
   assert.equal(summary.buildProbes, 13);
-  assert.equal(summary.runtime, "snapshot-proven-scene-measurement-unmeasured");
+  assert.equal(summary.probeScenes, 7);
+  assert.equal(summary.runtime, "snapshot-proven-and-partial-nine-scene-measurement");
   assert.equal(
     summary.snapshotSha256,
     "ee6f8413b56ff586bec73aebbfbce80b59fafae45e32f89798f31967f5fcde2e",
@@ -47,17 +48,23 @@ test("checked-in Rune evidence validates as unmeasured with a proven single-fram
   assert.equal(checkedInEvidence.runtimePerformanceClaim, false);
   assert.equal(checkedInEvidence.superiorityClaim, false);
   assert.equal(checkedInEvidence.measurement.singleFrameSnapshotProven, true);
-  assert.equal(checkedInEvidence.measurement.sceneTimingsRecorded, false);
-  for (const scene of checkedInEvidence.sceneMapping) {
-    assert.equal(scene.status, "unmeasured");
-    assert.equal(scene.executed, false);
+  assert.equal(checkedInEvidence.measurement.sceneTimingsRecorded, true);
+  assert.equal(checkedInEvidence.measurement.sunComparisonAllowed, false);
+  assert.equal(checkedInEvidence.measurement.comparableToSun, false);
+  const byId = new Map(checkedInEvidence.sceneMapping.map((scene) => [scene.id, scene]));
+  for (const id of ["rect", "rounded", "gradient", "image", "clip", "layer"]) {
+    assert.equal(byId.get(id).status, "measured", id);
+    assert.equal(byId.get(id).executed, true, id);
   }
+  assert.equal(byId.get("shadow").status, "partial");
+  assert.equal(byId.get("text").status, "unsupported");
+  assert.equal(byId.get("transform").status, "unsupported");
 });
 
 test("rejects measured status or a runtime performance claim", () => {
-  const measured = mutableEvidence();
-  measured.status = "measured";
-  expectInvalid(measured, /status must be "unmeasured"/);
+  const unmeasured = mutableEvidence();
+  unmeasured.status = "unmeasured";
+  expectInvalid(unmeasured, /status must be "partially-measured"/);
 
   const claimed = mutableEvidence();
   claimed.runtimePerformanceClaim = true;
@@ -76,6 +83,26 @@ test("rejects fabricated timing, ratio, and superiority payloads", () => {
   const superior = mutableEvidence();
   superior.superiorityClaim = true;
   expectInvalid(superior, /superiorityClaim must be false/);
+
+  const comparable = mutableEvidence();
+  comparable.sceneMapping[0].comparableTimingAllowed = true;
+  expectInvalid(comparable, /sceneMapping\.rect\.comparableTimingAllowed/);
+
+  const tampered = mutableEvidence();
+  tampered.probeRun.scenes[0].samples_ns[0] = 999999;
+  expectInvalid(tampered, /probeRun\.rect\.samples_ns must match/);
+
+  const wrongMedian = mutableEvidence();
+  wrongMedian.probeRun.scenes[0].median_ns = 1;
+  expectInvalid(wrongMedian, /probeRun\.rect\.median_ns/);
+
+  const wrongDigest = mutableEvidence();
+  wrongDigest.probeRun.scenes[0].pngSha256 = "0".repeat(64);
+  expectInvalid(wrongDigest, /probeRun\.rect\.pngSha256/);
+
+  const wrongQuantity = mutableEvidence();
+  wrongQuantity.probeRun.measuredQuantity = "steady-frame damage fast path";
+  expectInvalid(wrongQuantity, /probeRun\.measuredQuantity/);
 });
 
 test("rejects pinned-commit or live-head identity drift", () => {
@@ -92,6 +119,10 @@ test("rejects pinned-commit or live-head identity drift", () => {
   const released = mutableEvidence();
   released.identity.releaseState.githubReleases = 1;
   expectInvalid(released, /githubReleases/);
+
+  const wrongPinRun = mutableEvidence();
+  wrongPinRun.probeRun.pinVerified = "HEAD matched something else";
+  expectInvalid(wrongPinRun, /probeRun\.pinVerified/);
 });
 
 test("rejects an unblocked devtools build or omitted failure evidence", () => {
@@ -153,28 +184,34 @@ test("rejects fabricated or overstated snapshot and selection observations", () 
   expectInvalid(fakeGpuInit, /forced-only\.gpuInitMs/);
 });
 
-test("rejects scene timing claims while the snapshot proof stays unmeasured", () => {
-  const timed = mutableEvidence();
-  timed.sceneMapping[0].medianMs = 1.25;
-  expectInvalid(timed, /forbidden measured-performance key/);
-
-  const timedScene = mutableEvidence();
-  timedScene.measurement.sceneTimingsRecorded = true;
-  expectInvalid(timedScene, /sceneTimingsRecorded must be false/);
-});
-
 test("rejects falsely proven scene adapters or missing fixed scenes", () => {
   const proven = mutableEvidence();
-  proven.sceneMapping[0].adapterProven = true;
-  expectInvalid(proven, /sceneMapping\.rect\.adapterProven/);
+  proven.sceneMapping.find((scene) => scene.id === "text").adapterProven = true;
+  expectInvalid(proven, /sceneMapping\.text\.adapterProven/);
 
   const executed = mutableEvidence();
-  executed.sceneMapping[1].executed = true;
-  expectInvalid(executed, /sceneMapping\.rounded\.executed/);
+  executed.sceneMapping.find((scene) => scene.id === "transform").executed = true;
+  expectInvalid(executed, /sceneMapping\.transform\.executed/);
+
+  const demoted = mutableEvidence();
+  demoted.sceneMapping.find((scene) => scene.id === "rect").status = "unsupported";
+  expectInvalid(demoted, /sceneMapping\.rect\.status/);
+
+  const promoted = mutableEvidence();
+  promoted.sceneMapping.find((scene) => scene.id === "text").status = "measured";
+  expectInvalid(promoted, /sceneMapping\.text\.status/);
 
   const missing = mutableEvidence();
   missing.sceneMapping.pop();
   expectInvalid(missing, /sceneMapping must contain exactly 9 scenes/);
+
+  const shadowPromoted = mutableEvidence();
+  shadowPromoted.sceneMapping.find((scene) => scene.id === "shadow").status = "measured";
+  expectInvalid(shadowPromoted, /sceneMapping\.shadow\.status/);
+
+  const droppedProbeScene = mutableEvidence();
+  droppedProbeScene.probeRun.scenes.pop();
+  expectInvalid(droppedProbeScene, /probeRun\.scenes must contain exactly the seven/);
 });
 
 test("rejects scope mutations and sibling-guard boundary breaks", () => {
@@ -184,7 +221,14 @@ test("rejects scope mutations and sibling-guard boundary breaks", () => {
 
   const extraFile = mutableEvidence();
   extraFile.scopeBoundaries.addedFiles.push("docs/cpu_benchmark.md");
-  expectInvalid(extraFile, /exactly the four evidence files/);
+  expectInvalid(extraFile, /exactly the six probe evidence files/);
+
+  const missingProbe = mutableEvidence();
+  missingProbe.scopeBoundaries.addedFiles =
+    missingProbe.scopeBoundaries.addedFiles.filter(
+      (file) => file !== "benchmarks/competitors/rune/probe/rune_nine_scene_probe.rs",
+    );
+  expectInvalid(missingProbe, /exactly the six probe evidence files/);
 
   const siblingPassed = mutableEvidence();
   siblingPassed.siblingBaselineGuard.cases[0].result = "passed";
@@ -192,7 +236,7 @@ test("rejects scope mutations and sibling-guard boundary breaks", () => {
 
   const siblingMutated = mutableEvidence();
   siblingMutated.siblingBaselineGuard.mutatesSibling = true;
-  expectInvalid(siblingMutated, /mutatesSibling must be false/);
+  expectInvalid(siblingMutated, /siblingBaselineGuard\.mutatesSibling/);
 });
 
 test("validator rejects a removed recovery build probe", () => {
@@ -210,7 +254,7 @@ test("validator CLI accepts checked-in evidence and fails closed on fabricated d
     { encoding: "utf8" },
   );
   assert.equal(validRun.status, 0, validRun.stderr);
-  assert.match(validRun.stdout, /rune evidence ok: status=unmeasured/);
+  assert.match(validRun.stdout, /rune evidence ok: status=partially-measured/);
 
   const directoryForInvalid = mkdtempSync(join(tmpdir(), "rune-evidence-"));
   try {
