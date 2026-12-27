@@ -531,14 +531,22 @@ fn sha256_hex(data: &[u8]) -> String {
 enum Mode {
     Check,
     Bench,
+    /// Paired-benchmark single sample: correctness gate for one scene,
+    /// then one warmup and one timed cold/full-frame repaint. The
+    /// shell orchestrator interleaves this with the Sun side, so every
+    /// paired sample is measured in the same workload class
+    /// (`CpuPainter::forget()` + `paint()`) as Sun's fresh-renderer
+    /// `SunRasterRenderer::render`.
+    PairedOne,
 }
 
 fn parse_mode() -> Mode {
     match env::args().nth(1).as_deref() {
         Some("check") => Mode::Check,
         Some("bench") => Mode::Bench,
+        Some("paired-one") => Mode::PairedOne,
         _ => {
-            eprintln!("usage: rune_nine_scene_probe <check|bench> [out_dir] [--threads N]");
+            eprintln!("usage: rune_nine_scene_probe <check|bench|paired-one> [scene] [out_dir] [--threads N]");
             std::process::exit(2);
         }
     }
@@ -557,6 +565,16 @@ fn threads_arg() -> usize {
         }
     }
     1
+}
+
+fn scene_arg() -> Option<String> {
+    let args: Vec<String> = env::args().skip(2).collect();
+    for a in &args {
+        if !a.starts_with("--") {
+            return Some(a.clone());
+        }
+    }
+    None
 }
 
 fn out_dir_arg() -> PathBuf {
@@ -721,6 +739,91 @@ fn main() {
                     built.instances.len(),
                 );
             }
+        }
+        Mode::PairedOne => {
+            // One paired sample for one scene: correctness gate first
+            // (two independent cold painters plus the stateless entry
+            // point, 512x512, nonblank, >=2 distinct colors, every alpha
+            // byte 255), then one warmup and exactly one timed sample.
+            // The orchestrator repeats this per round and interleaves
+            // the Sun side, so the timed quantity here is exactly the
+            // cold/full-frame repaint class the Sun side measures.
+            let Some(want) = scene_arg() else {
+                eprintln!("paired-one requires a scene name");
+                std::process::exit(2);
+            };
+            let Some(built) = scenes.iter().find(|s| s.id == want) else {
+                eprintln!("paired-one: unknown scene {want}");
+                std::process::exit(2);
+            };
+            let mut painter_a = CpuPainter::new(threads);
+            let run1 = paint_fresh(built, &setup.atlas, &mut painter_a, threads);
+            let mut painter_b = CpuPainter::new(threads);
+            let run2 = paint_fresh(built, &setup.atlas, &mut painter_b, threads);
+            let stateless = paint_stateless(built, &setup.atlas, threads);
+            let (r1, r2, rs) = match (run1, run2, stateless) {
+                (Ok(a), Ok(b), Ok(s)) => (a, b, s),
+                _ => {
+                    eprintln!("FAIL {} paired-one gate: NeedsGpu", built.id);
+                    std::process::exit(1);
+                }
+            };
+            let identical = r1 == r2 && r1 == rs;
+            let nonblank = r1.iter().any(|&b| b != 0);
+            let distinct: usize = {
+                let mut seen = std::collections::HashSet::new();
+                for px in r1.chunks_exact(4) {
+                    seen.insert([px[0], px[1], px[2], px[3]]);
+                }
+                seen.len()
+            };
+            let alpha255 = r1.chunks_exact(4).filter(|px| px[3] == 255).count();
+            if !identical || !nonblank || distinct < 2 || alpha255 != (W * H) as usize {
+                eprintln!(
+                    "FAIL {} paired-one gate: identical={identical} nonblank={nonblank} distinct={distinct} alpha255={alpha255}",
+                    built.id
+                );
+                std::process::exit(1);
+            }
+            let mut painter = CpuPainter::new(threads);
+            let mut buf = vec![0u8; (W * H * 4) as usize];
+            let text_atlas = Atlas::new();
+            let scene = Scene::new(
+                &built.instances,
+                &text_atlas,
+                &setup.atlas,
+                (W, H),
+                built.clear,
+            )
+            .srgb_blend(true)
+            .spatial_nodes(&built.spatial_nodes);
+            let _ = painter
+                .paint(&scene, &mut Target::new(&mut buf, W, H))
+                .map_err(|e| {
+                    eprintln!("FAIL {} paired-one warmup: NeedsGpu::{:?}", built.id, e.name());
+                    std::process::exit(1);
+                });
+            painter.forget();
+            let start = Instant::now();
+            painter
+                .paint(&scene, &mut Target::new(&mut buf, W, H))
+                .map_err(|e| {
+                    eprintln!("FAIL {} paired-one sample: NeedsGpu::{:?}", built.id, e.name());
+                    std::process::exit(1);
+                })
+                .unwrap();
+            let elapsed_ns = start.elapsed().as_nanos() as u64;
+            if elapsed_ns == 0 {
+                eprintln!("FAIL {} paired-one: zero timing sample", built.id);
+                std::process::exit(1);
+            }
+            println!(
+                "{{\"scene\":{:?},\"measured_quantity\":\"CpuPainter::paint cold full-frame repaint after forget() (threads={threads})\",\"round_sample\":1,\"warmup\":1,\"iterations\":1,\"sample_ns\":{elapsed_ns},\"checksum\":{:?},\"instances\":{},\"threads\":{threads},\"gate\":{{\"identical_two_runs\":{identical},\"nonblank\":{nonblank},\"distinct_colors\":{distinct},\"alpha255_pixels\":{alpha255},\"pixels\":{}}}}}",
+                built.id,
+                sha256_hex(&buf),
+                built.instances.len(),
+                W * H,
+            );
         }
     }
 }

@@ -996,5 +996,37 @@
         "checksum": "fnv64:062483b9c4d77255:c634030567f866aa"
       }
     ]
+  },
+  "pairedColdFullRepaint": {
+    "status": "paired-measured-cold-full-repaint",
+    "workloadClass": "cold-full-repaint",
+    "evidenceFile": "benchmarks/competitors/rune/paired-evidence.json",
+    "validator": "benchmarks/competitors/rune/validate-paired-evidence.mjs",
+    "driver": "benchmarks/competitors/rune/run-paired.sh",
+    "sunHarness": "benchmarks/competitors/rune/sun-paired",
+    "pooler": "benchmarks/competitors/rune/pool-paired.mjs",
+    "scenes": [
+      "rect",
+      "rounded",
+      "gradient",
+      "shadow",
+      "image",
+      "clip",
+      "layer"
+    ],
+    "gateOverall": "not-passed",
+    "gatePassedScenes": [
+      "gradient",
+      "image"
+    ],
+    "sunSlowerScenes": [
+      "rect",
+      "rounded",
+      "shadow",
+      "clip",
+      "layer"
+    ],
+    "superiorityClaim": false,
+    "note": "Paired ratios are reported only in the matched cold/full-repaint class (Sun fresh-renderer render vs Rune forget()+paint()). The Rune-only cold probe timings in probeRun remain unpoolable with Sun's tests/cpu_bench retained render; this paired evidence supersedes that gap for the seven jointly supported scenes only. Shadow stays partial; text and transform stay unsupported."
   }
 }

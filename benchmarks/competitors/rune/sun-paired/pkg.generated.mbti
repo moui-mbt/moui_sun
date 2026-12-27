@@ -1,0 +1,14 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "wzzc-dev/moui_sun_rune_paired_sun"
+
+// Values
+
+// Errors
+type PairedError
+
+// Types and methods
+type PairedScene
+
+// Type aliases
+
+// Traits

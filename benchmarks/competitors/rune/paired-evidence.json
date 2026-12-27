@@ -1,0 +1,437 @@
+{
+  "schemaVersion": 1,
+  "kind": "rune-paired-cold-full-repaint-evidence",
+  "observedAt": "2026-12-28",
+  "recordedAt": "2026-12-28",
+  "timezone": "Asia/Shanghai",
+  "status": "paired-measured-cold-full-repaint",
+  "superiorityClaim": false,
+  "runtimePerformanceClaim": false,
+  "workload": {
+    "class": "cold-full-repaint",
+    "sun": "SunRasterRenderer::render on a fresh renderer per sample: prepare_canvas_for_frame allocates a fresh 512x512 canvas, render clears and replays every command exactly once; no retained tile, damage, cached-layer, or shadow-cache state is carried across samples",
+    "rune": "CpuPainter::forget() + CpuPainter::paint() per sample: retained tile hashes are cleared so every tile is re-rastered (binning + raster); the retained steady-frame damage fast path is not timed",
+    "matched": true,
+    "notCompared": [
+      "Rune retained steady-frame damage fast path vs Sun render (different work classes)",
+      "Rune full app/layout pipeline vs Sun command-batch renderer",
+      "Sun tests/cpu_bench warmup-then-repeated-render timings (renderer state is reused there; this harness constructs a fresh renderer per sample)"
+    ],
+    "sceneSizePx": 512,
+    "scaleFactor": 1,
+    "threads": 1,
+    "warmup": 1,
+    "samples": 7,
+    "iterations": 1,
+    "interleaving": "per scene, 7 rounds; odd rounds measure Sun first then Rune, even rounds Rune first then Sun",
+    "singleThread": "Sun renderer is single-threaded by construction; Rune threads=1"
+  },
+  "identities": {
+    "sun": {
+      "repository": "moui-mbt/moui_sun",
+      "commit": "935ef97b8223c1211871e39d36525ed32ab5dc4c",
+      "base": "wzzc-dev/rune-nine-scenes",
+      "baseHead": "935ef97b8223c1211871e39d36525ed32ab5dc4c",
+      "mouiDependency": "wzzc-dev/moui@0.11.3",
+      "harness": "benchmarks/competitors/rune/sun-paired",
+      "moonVersion": "moon 0.1.20261126 (ccd306a 2026-11-26) ~/.moon/bin/moon"
+    },
+    "rune": {
+      "repository": "anomalyco/rune",
+      "pinnedCommit": "285d8f17119505255758223823419e1d17cfd238",
+      "cargoLockSha256": "ebe88ea1f6a6a071dc7b58347ec1e79b502d22e9270f9035a7d862bbd1d69f09",
+      "toolchain": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+      "checkout": "/tmp/rune-544/repo",
+      "probe": "benchmarks/competitors/rune/probe/rune_nine_scene_probe.rs",
+      "buildCommand": "cargo build --locked --release -p rune --example rune_nine_scene_probe --manifest-path /tmp/rune-544/repo/Cargo.toml"
+    }
+  },
+  "host": {
+    "cpu": "Intel(R) Xeon(R) Gold 5218 CPU @ 2.30GHz",
+    "os": "Linux 6.8.0-147-generic",
+    "arch": "x86_64",
+    "vcpu": 32,
+    "memoryGiB": 64,
+    "powerMode": "shared cloud host, no power-mode control available; load averaged 8.97/8.91/8.42 at run start",
+    "note": "Same host for both sides; interleaved rounds balance ordering/thermal bias. Two independent runs (manual-1, manual-2) produced identical gate outcomes and ratio directions; manual-2 is the canonical recorded run."
+  },
+  "commands": {
+    "sunBuild": "cd benchmarks/competitors/rune/sun-paired && moon build --target native --release",
+    "sunCheck": "moon run --target native --release . -- check",
+    "driver": "benchmarks/competitors/rune/run-paired.sh /tmp/rune-544/paired-runs/manual-2",
+    "pool": "node benchmarks/competitors/rune/pool-paired.mjs /tmp/rune-544/paired-runs/manual-2/samples.jsonl /tmp/rune-544/paired-runs/manual-2/pooled.json"
+  },
+  "rawArtifacts": {
+    "directory": "/tmp/rune-544/paired-runs/manual-2",
+    "samplesJsonlSha256": "2095279741245b776b3d4c7cbb53c723249666a53f0a6edf848712c897474fc8",
+    "pooledJsonSha256": "cd39f3f6c0c9bf1aa76b63a2ce4a8355ac50ea6c06ae96067d2aa7ffa74fa706",
+    "sampleCount": 98,
+    "hostJsonl": "paired-host + paired-preflight lines in the artifact directory"
+  },
+  "correctnessGate": {
+    "beforeTiming": true,
+    "sun": "two independent fresh renderers byte-identical; 512x512; nonblank; >=2 distinct colors; zero unsupported commands; at least one drawn pixel differs from the clear color; re-checked on every paired-one invocation and on every timed sample",
+    "rune": "two independent cold painters plus stateless paint byte-identical; 512x512; nonblank; >=2 distinct colors; every alpha byte 255 (premultiplied BGRA8); re-checked on every paired-one invocation",
+    "crossImplementationHashes": "independent per side; rasterization semantics differ, so Sun fnv1a32 and Rune fnv64 checksums are never required to match",
+    "sunChecksums": {
+      "rect": "fnv1a32:1441775045",
+      "rounded": "fnv1a32:4159197229",
+      "gradient": "fnv1a32:1248592228",
+      "shadow": "fnv1a32:3704032907",
+      "image": "fnv1a32:2153114261",
+      "clip": "fnv1a32:753448133",
+      "layer": "fnv1a32:1582491690"
+    },
+    "sunDistinctColors": {
+      "rect": 3,
+      "rounded": 87,
+      "gradient": 1040,
+      "shadow": 148,
+      "image": 84,
+      "clip": 2,
+      "layer": 1688
+    },
+    "runeGateDistinctColors": {
+      "rect": 3,
+      "rounded": 47,
+      "gradient": 816,
+      "shadow": 107,
+      "image": 81,
+      "clip": 2,
+      "layer": 1217
+    }
+  },
+  "scenes": [
+    {
+      "id": "rect",
+      "sun": {
+        "samples_ns": [
+          1755942,
+          3322674,
+          3126061,
+          1697387,
+          1846606,
+          1820687,
+          1792397
+        ],
+        "median_ns": 1820687,
+        "p95_of_7_ns": 3322674,
+        "min_ns": 1697387,
+        "max_ns": 3322674,
+        "mean_ns": 2194536.285714286
+      },
+      "rune": {
+        "samples_ns": [
+          1268853,
+          2236613,
+          1235328,
+          1252748,
+          1248447,
+          1242103,
+          1264940
+        ],
+        "median_ns": 1252748,
+        "p95_of_7_ns": 2236613,
+        "min_ns": 1235328,
+        "max_ns": 2236613,
+        "mean_ns": 1392718.857142857
+      },
+      "median_ratio_rune_over_sun": 0.68806335191057,
+      "p95_ratio_rune_over_sun": 0.6731364557582237,
+      "gate": {
+        "rule": "sun p95 <= 1.1 * rune p95",
+        "pass": false,
+        "outcome": "sun-slower"
+      }
+    },
+    {
+      "id": "rounded",
+      "sun": {
+        "samples_ns": [
+          6680421,
+          6608355,
+          6258819,
+          6543849,
+          7019565,
+          6417369,
+          6698039
+        ],
+        "median_ns": 6608355,
+        "p95_of_7_ns": 7019565,
+        "min_ns": 6258819,
+        "max_ns": 7019565,
+        "mean_ns": 6603773.857142857
+      },
+      "rune": {
+        "samples_ns": [
+          6000636,
+          5790876,
+          3922674,
+          4028816,
+          3852120,
+          6147511,
+          3856164
+        ],
+        "median_ns": 4028816,
+        "p95_of_7_ns": 6147511,
+        "min_ns": 3852120,
+        "max_ns": 6147511,
+        "mean_ns": 4799828.142857143
+      },
+      "median_ratio_rune_over_sun": 0.6096548989877209,
+      "p95_ratio_rune_over_sun": 0.8757680853443198,
+      "gate": {
+        "rule": "sun p95 <= 1.1 * rune p95",
+        "pass": false,
+        "outcome": "sun-slower"
+      }
+    },
+    {
+      "id": "gradient",
+      "sun": {
+        "samples_ns": [
+          9437660,
+          8674269,
+          8973192,
+          17656713,
+          9024020,
+          8933139,
+          8987911
+        ],
+        "median_ns": 8987911,
+        "p95_of_7_ns": 17656713,
+        "min_ns": 8674269,
+        "max_ns": 17656713,
+        "mean_ns": 10240986.285714285
+      },
+      "rune": {
+        "samples_ns": [
+          17015662,
+          17328343,
+          18256249,
+          17936857,
+          17807513,
+          18257586,
+          18053533
+        ],
+        "median_ns": 17936857,
+        "p95_of_7_ns": 18257586,
+        "min_ns": 17015662,
+        "max_ns": 18257586,
+        "mean_ns": 17807963.285714287
+      },
+      "median_ratio_rune_over_sun": 1.9956647323276788,
+      "p95_ratio_rune_over_sun": 1.0340308527413908,
+      "gate": {
+        "rule": "sun p95 <= 1.1 * rune p95",
+        "pass": true,
+        "outcome": "pass"
+      }
+    },
+    {
+      "id": "shadow",
+      "sun": {
+        "samples_ns": [
+          11654578,
+          12231212,
+          11758564,
+          12136388,
+          12633243,
+          12000967,
+          16548904
+        ],
+        "median_ns": 12136388,
+        "p95_of_7_ns": 16548904,
+        "min_ns": 11654578,
+        "max_ns": 16548904,
+        "mean_ns": 12709122.285714285
+      },
+      "rune": {
+        "samples_ns": [
+          7094821,
+          6992616,
+          7087583,
+          6887922,
+          7188657,
+          6869983,
+          7008410
+        ],
+        "median_ns": 7008410,
+        "p95_of_7_ns": 7188657,
+        "min_ns": 6869983,
+        "max_ns": 7188657,
+        "mean_ns": 7018570.285714285
+      },
+      "median_ratio_rune_over_sun": 0.5774708257514509,
+      "p95_ratio_rune_over_sun": 0.43438870634574955,
+      "gate": {
+        "rule": "sun p95 <= 1.1 * rune p95",
+        "pass": false,
+        "outcome": "sun-slower"
+      }
+    },
+    {
+      "id": "image",
+      "sun": {
+        "samples_ns": [
+          7540176,
+          7583201,
+          7594824,
+          11591268,
+          7794834,
+          7525599,
+          8087281
+        ],
+        "median_ns": 7594824,
+        "p95_of_7_ns": 11591268,
+        "min_ns": 7525599,
+        "max_ns": 11591268,
+        "mean_ns": 8245311.857142857
+      },
+      "rune": {
+        "samples_ns": [
+          13850858,
+          13651086,
+          13904408,
+          13809686,
+          14140904,
+          13929371,
+          13723918
+        ],
+        "median_ns": 13850858,
+        "p95_of_7_ns": 14140904,
+        "min_ns": 13651086,
+        "max_ns": 14140904,
+        "mean_ns": 13858604.42857143
+      },
+      "median_ratio_rune_over_sun": 1.8237233673881055,
+      "p95_ratio_rune_over_sun": 1.2199617850264526,
+      "gate": {
+        "rule": "sun p95 <= 1.1 * rune p95",
+        "pass": true,
+        "outcome": "pass"
+      }
+    },
+    {
+      "id": "clip",
+      "sun": {
+        "samples_ns": [
+          13898775,
+          6415973,
+          6407808,
+          13967962,
+          6714783,
+          6489445,
+          6317406
+        ],
+        "median_ns": 6489445,
+        "p95_of_7_ns": 13967962,
+        "min_ns": 6317406,
+        "max_ns": 13967962,
+        "mean_ns": 8601736
+      },
+      "rune": {
+        "samples_ns": [
+          2268966,
+          2314697,
+          1284389,
+          1280543,
+          1250244,
+          1306456,
+          1291500
+        ],
+        "median_ns": 1291500,
+        "p95_of_7_ns": 2314697,
+        "min_ns": 1250244,
+        "max_ns": 2314697,
+        "mean_ns": 1570970.7142857143
+      },
+      "median_ratio_rune_over_sun": 0.19901547821115673,
+      "p95_ratio_rune_over_sun": 0.16571472631440434,
+      "gate": {
+        "rule": "sun p95 <= 1.1 * rune p95",
+        "pass": false,
+        "outcome": "sun-slower"
+      }
+    },
+    {
+      "id": "layer",
+      "sun": {
+        "samples_ns": [
+          31551571,
+          30876846,
+          35763034,
+          32136119,
+          31979420,
+          32885898,
+          32067954
+        ],
+        "median_ns": 32067954,
+        "p95_of_7_ns": 35763034,
+        "min_ns": 30876846,
+        "max_ns": 35763034,
+        "mean_ns": 32465834.57142857
+      },
+      "rune": {
+        "samples_ns": [
+          23178832,
+          23445860,
+          22565549,
+          22373419,
+          22755601,
+          23197792,
+          22779149
+        ],
+        "median_ns": 22779149,
+        "p95_of_7_ns": 23445860,
+        "min_ns": 22373419,
+        "max_ns": 23445860,
+        "mean_ns": 22899457.42857143
+      },
+      "median_ratio_rune_over_sun": 0.7103399549593965,
+      "p95_ratio_rune_over_sun": 0.655589232166376,
+      "gate": {
+        "rule": "sun p95 <= 1.1 * rune p95",
+        "pass": false,
+        "outcome": "sun-slower"
+      }
+    }
+  ],
+  "gate": {
+    "rule": "Sun p95 <= 1.1 * Rune p95 (per scene, cold/full-repaint class only)",
+    "passedScenes": [
+      "gradient",
+      "image"
+    ],
+    "sunSlowerScenes": [
+      "rect",
+      "rounded",
+      "shadow",
+      "clip",
+      "layer"
+    ],
+    "overall": "not-passed",
+    "conclusion": "No superiority claim: the gate passes only on gradient and image and fails on rect, rounded, shadow, clip, and layer. Ratios are reported as measured evidence in the matched cold/full-repaint class only."
+  },
+  "boundaries": {
+    "jointlySupported": [
+      "rect",
+      "rounded",
+      "gradient",
+      "shadow",
+      "image",
+      "clip",
+      "layer"
+    ],
+    "shadow": "partial: only the four analytic drop shadows plus white fills, on both sides; the Sun PushFilter(Blur(8)) strip has no public Rune CPU equivalent (NeedsGpu::BackdropBlur) and is excluded from the paired scene",
+    "text": "unsupported: no public Rune API builds Kind::Glyph scenes from text runs (NeedsGpu::OutlineGlyph)",
+    "transform": "unsupported: general affine/rotation is GPU-only on the Rune CPU painter (NeedsGpu::TurnedLayer)",
+    "nineScenePass": false,
+    "capabilityCellsPromoted": false,
+    "hardwareMobileFullParity": "unchanged"
+  },
+  "replication": {
+    "secondRun": "manual-1 (same host, same pins): identical gate outcomes for all seven scenes and the same median-ratio direction on every scene",
+    "pinVerifiedBeforeAndAfter": true
+  }
+}
