@@ -63,15 +63,16 @@ pub fn vulkan_image_frame_supported(frame : @core.DrawFrame) -> Bool {
 }
 
 ///|
-fn vulkan_draw_image_with_context(
-  context : UInt64,
-  width : Int32,
-  height : Int32,
+
+///|
+/// Resolve a frame's single `DrawImage` run to decoded RGBA8 without touching
+/// any device state. Missing or undecodable sources report
+/// `SunVulkanProofUnsupportedCommands` so callers route the frame to CPU
+/// before doing device work.
+fn vulkan_resolve_image_frame(
   commands : Array[@core.DrawCommand],
-  clear : @core.Color,
-  scale_factor : Double,
   image_source : @render.HostImageSource,
-) -> Result[Bytes, SunVulkanProofError] {
+) -> Result[@proof.SunGpuDecodedImage, SunVulkanProofError] {
   guard vulkan_image_commands_supported(commands) else {
     return Err(SunVulkanProofUnsupportedCommands)
   }
@@ -83,9 +84,24 @@ fn vulkan_draw_image_with_context(
     Some(data) => data
     None => return Err(SunVulkanProofUnsupportedCommands)
   }
-  let decoded = match @proof.sun_gpu_decode_image_bytes(data) {
-    Some(decoded) => decoded
-    None => return Err(SunVulkanProofUnsupportedCommands)
+  match @proof.sun_gpu_decode_image_bytes(data) {
+    Some(decoded) => Ok(decoded)
+    None => Err(SunVulkanProofUnsupportedCommands)
+  }
+}
+
+///|
+fn vulkan_draw_image_with_context(
+  context : UInt64,
+  width : Int32,
+  height : Int32,
+  commands : Array[@core.DrawCommand],
+  clear : @core.Color,
+  scale_factor : Double,
+  decoded : @proof.SunGpuDecodedImage,
+) -> Result[Bytes, SunVulkanProofError] {
+  guard vulkan_image_commands_supported(commands) else {
+    return Err(SunVulkanProofUnsupportedCommands)
   }
   let geometry = @metal.sun_texture_wire_geometry(
     commands~,
@@ -124,6 +140,10 @@ pub fn vulkan_image_proof_pixels(
   guard vulkan_image_commands_supported(commands) else {
     return Err(SunVulkanProofUnsupportedCommands)
   }
+  let decoded = match vulkan_resolve_image_frame(commands, image_source) {
+    Ok(decoded) => decoded
+    Err(error) => return Err(error)
+  }
   let probe = vulkan_probe()
   if probe.status != SunVulkanReady {
     return Err(SunVulkanProofNotReady(probe.status))
@@ -133,7 +153,7 @@ pub fn vulkan_image_proof_pixels(
     return Err(SunVulkanProofNotReady(SunVulkanInitFailed))
   }
   let result = vulkan_draw_image_with_context(
-    context, width, height, commands, clear, scale_factor, image_source,
+    context, width, height, commands, clear, scale_factor, decoded,
   )
   vulkan_context_release_raw(context)
   result

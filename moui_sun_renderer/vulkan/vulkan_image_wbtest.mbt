@@ -119,6 +119,27 @@ test "Vulkan image gate rejects second images, text, and missing sources" {
 }
 
 ///|
+test "Vulkan image resolve decodes before any device work" {
+  let feature = @proof.sun_gpu_image_proof_fixture()
+  match
+    vulkan_resolve_image_frame(
+      feature.commands,
+      @render.HostImageSource::unavailable(),
+    ) {
+    Err(SunVulkanProofUnsupportedCommands) => ()
+    _ => fail("unavailable image source must resolve as unsupported")
+  }
+  let decoded = match
+    vulkan_resolve_image_frame(feature.commands, vulkan_image_proof_source()) {
+    Ok(decoded) => decoded
+    Err(_) => fail("proof image source must resolve")
+  }
+  assert_eq(decoded.width, 4)
+  assert_eq(decoded.height, 4)
+  assert_eq(decoded.pixels.length(), 4 * 4 * 4)
+}
+
+///|
 test "Vulkan image decoder reports ready and failed completions" {
   let decoder = vulkan_image_decoder()
   let data = @base64.decode(

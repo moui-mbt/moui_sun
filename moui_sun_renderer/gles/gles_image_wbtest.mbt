@@ -118,6 +118,27 @@ test "GLES image gate rejects second images, text, and missing sources" {
 }
 
 ///|
+test "GLES image resolve decodes before any device work" {
+  let feature = @proof.sun_gpu_image_proof_fixture()
+  match
+    gles_resolve_image_frame(
+      feature.commands,
+      @render.HostImageSource::unavailable(),
+    ) {
+    Err(SunGlesProofUnsupportedCommands) => ()
+    _ => fail("unavailable image source must resolve as unsupported")
+  }
+  let decoded = match
+    gles_resolve_image_frame(feature.commands, gles_image_proof_source()) {
+    Ok(decoded) => decoded
+    Err(_) => fail("proof image source must resolve")
+  }
+  assert_eq(decoded.width, 4)
+  assert_eq(decoded.height, 4)
+  assert_eq(decoded.pixels.length(), 4 * 4 * 4)
+}
+
+///|
 test "GLES image decoder reports ready and failed completions" {
   let decoder = gles_image_decoder()
   let data = @base64.decode(

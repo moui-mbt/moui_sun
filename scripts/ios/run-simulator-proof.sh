@@ -13,6 +13,7 @@ BUNDLE_ID="com.moui.sun.iosproof"
 DEVICE_JSON_PATH="$ARTIFACT_DIR/simulator-device.json"
 BOOTSTATUS_TIMEOUT_SECONDS=240
 INSTALL_TIMEOUT_SECONDS=60
+INSTALL_ATTEMPTS=3
 LAUNCH_TIMEOUT_SECONDS=120
 CONTAINER_TIMEOUT_SECONDS=30
 CLEANUP_TIMEOUT_SECONDS=30
@@ -213,11 +214,21 @@ if ! run_bounded "$BOOTSTATUS_TIMEOUT_SECONDS" xcrun simctl bootstatus "$UDID" -
 fi
 
 run_bounded "$CLEANUP_TIMEOUT_SECONDS" xcrun simctl uninstall "$UDID" "$BUNDLE_ID" >/dev/null 2>&1 || true
-if ! run_bounded "$INSTALL_TIMEOUT_SECONDS" xcrun simctl install "$UDID" "$APP_DIR"; then
-  write_failure_proof "simulator install failed or timed out" -1 "install"
-  fail_capability "simulator install failed or timed out"
+INSTALLED=0
+for INSTALL_ATTEMPT in $(seq 1 "$INSTALL_ATTEMPTS"); do
+  if run_bounded "$INSTALL_TIMEOUT_SECONDS" xcrun simctl install "$UDID" "$APP_DIR" && \
+     run_bounded "$CONTAINER_TIMEOUT_SECONDS" \
+       xcrun simctl get_app_container "$UDID" "$BUNDLE_ID" data >/dev/null 2>&1; then
+    INSTALLED=1
+    break
+  fi
+  echo "simulator install attempt ${INSTALL_ATTEMPT}/${INSTALL_ATTEMPTS} failed or timed out" >&2
+  run_bounded "$CLEANUP_TIMEOUT_SECONDS" xcrun simctl uninstall "$UDID" "$BUNDLE_ID" >/dev/null 2>&1 || true
+done
+if [[ "$INSTALLED" != "1" ]]; then
+  write_failure_proof "simulator install failed or timed out after ${INSTALL_ATTEMPTS} attempts" -1 "install"
+  fail_capability "simulator install failed or timed out after ${INSTALL_ATTEMPTS} attempts"
 fi
-INSTALLED=1
 
 RUN_1_STATUS=0
 RUN_2_STATUS=0

@@ -63,15 +63,16 @@ pub fn gles_image_frame_supported(frame : @core.DrawFrame) -> Bool {
 }
 
 ///|
-fn gles_draw_image_with_context(
-  context : UInt64,
-  width : Int32,
-  height : Int32,
+
+///|
+/// Resolve a frame's single `DrawImage` run to decoded RGBA8 without touching
+/// any device state. Missing or undecodable sources report
+/// `SunGlesProofUnsupportedCommands` so callers route the frame to CPU before
+/// doing device work.
+fn gles_resolve_image_frame(
   commands : Array[@core.DrawCommand],
-  clear : @core.Color,
-  scale_factor : Double,
   image_source : @render.HostImageSource,
-) -> Result[Bytes, SunGlesProofError] {
+) -> Result[@proof.SunGpuDecodedImage, SunGlesProofError] {
   guard gles_image_commands_supported(commands) else {
     return Err(SunGlesProofUnsupportedCommands)
   }
@@ -83,9 +84,24 @@ fn gles_draw_image_with_context(
     Some(data) => data
     None => return Err(SunGlesProofUnsupportedCommands)
   }
-  let decoded = match @proof.sun_gpu_decode_image_bytes(data) {
-    Some(decoded) => decoded
-    None => return Err(SunGlesProofUnsupportedCommands)
+  match @proof.sun_gpu_decode_image_bytes(data) {
+    Some(decoded) => Ok(decoded)
+    None => Err(SunGlesProofUnsupportedCommands)
+  }
+}
+
+///|
+fn gles_draw_image_with_context(
+  context : UInt64,
+  width : Int32,
+  height : Int32,
+  commands : Array[@core.DrawCommand],
+  clear : @core.Color,
+  scale_factor : Double,
+  decoded : @proof.SunGpuDecodedImage,
+) -> Result[Bytes, SunGlesProofError] {
+  guard gles_image_commands_supported(commands) else {
+    return Err(SunGlesProofUnsupportedCommands)
   }
   let geometry = @metal.sun_texture_wire_geometry(
     commands~,
@@ -124,6 +140,10 @@ pub fn gles_image_proof_pixels(
   guard gles_image_commands_supported(commands) else {
     return Err(SunGlesProofUnsupportedCommands)
   }
+  let decoded = match gles_resolve_image_frame(commands, image_source) {
+    Ok(decoded) => decoded
+    Err(error) => return Err(error)
+  }
   let probe = gles_probe()
   if probe.status != SunGlesReady {
     return Err(SunGlesProofNotReady(probe.status))
@@ -133,7 +153,7 @@ pub fn gles_image_proof_pixels(
     return Err(SunGlesProofNotReady(SunGlesInitFailed))
   }
   let result = gles_draw_image_with_context(
-    context, width, height, commands, clear, scale_factor, image_source,
+    context, width, height, commands, clear, scale_factor, decoded,
   )
   gles_context_release_raw(context)
   result

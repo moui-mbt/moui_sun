@@ -112,7 +112,6 @@ test "D3D12 image gate rejects second images, text, and missing sources" {
       image_source=@render.HostImageSource::unavailable(),
     ) {
     Err(@d3d12.SunD3D12ProofUnsupportedCommands) => ()
-    Err(@d3d12.SunD3D12ProofNotReady(_)) => ()
     Err(_) => fail("unavailable image source must not render")
     Ok(_) => fail("unavailable image source must not render")
   }

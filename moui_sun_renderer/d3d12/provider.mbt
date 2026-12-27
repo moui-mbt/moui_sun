@@ -82,15 +82,19 @@ pub impl @backend.SunBackend for SunD3D12Backend with fn sun_backend_submit(
   let logical_width = self.metrics.logical_size.width.to_int()
   let logical_height = self.metrics.logical_size.height.to_int()
   let pixels = if d3d12_image_frame_supported(frame) {
-    d3d12_draw_image_with_context(
-      self.context,
-      logical_width,
-      logical_height,
-      frame.commands,
-      frame.clear_color,
-      self.metrics.scale_factor,
-      self.image_source,
-    )
+    match d3d12_resolve_image_frame(frame.commands, self.image_source) {
+      Ok(decoded) =>
+        d3d12_draw_image_with_context(
+          self.context,
+          logical_width,
+          logical_height,
+          frame.commands,
+          frame.clear_color,
+          self.metrics.scale_factor,
+          decoded,
+        )
+      Err(error) => Err(error)
+    }
   } else {
     d3d12_draw_with_context(
       self.context,

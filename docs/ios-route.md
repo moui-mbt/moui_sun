@@ -159,10 +159,11 @@ The proof app:
    counts, commands, features, checksums, and boundary, and writes
    `Documents/ios-capabilities.json`.
 
-`run-simulator-proof.sh` applies bounded bootstatus (240s), install (60s),
-launch (120s), container-copy (30s), cleanup (30s), and finalizer (60s)
-timeouts. It boots the first available iPhone simulator, installs the app, and
-launches it twice. Each launch copies `Documents/ios-proof.json` and
+`run-simulator-proof.sh` applies bounded bootstatus (240s), install (60s per
+attempt, up to 3 attempts), launch (120s), container-copy (30s), cleanup
+(30s), and finalizer (60s) timeouts. It boots the first available iPhone
+simulator, installs the app (retrying a failed or timed-out install and
+verifying the app container before continuing), and launches it twice. Each launch copies `Documents/ios-proof.json` and
 `Documents/ios-capabilities.json` into `proof-runN.json` and
 `capabilities-runN.json`. The runner requires canonical equality of the route
 proof reports, byte equality of the raw capability reports, and both launch
