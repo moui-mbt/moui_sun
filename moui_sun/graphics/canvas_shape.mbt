@@ -528,6 +528,48 @@ fn sun_coverage_rows_contain(
 }
 
 ///|
+/// Count covered 4x4 samples from sorted crossing rows.
+///
+/// Sample x coordinates increase monotonically across pixels and within each
+/// pixel, so one cursor per sample row advances through crossings once instead
+/// of rescanning every crossing for all sixteen samples of every pixel. The
+/// cursor leaves only crossings strictly greater than `sample_x`, preserving
+/// the original odd-even parity and non-zero suffix winding decisions.
+fn sun_coverage_rows_contain_sorted(
+  x : Double,
+  sample_count : Int32,
+  row_x : Array[FixedArray[Double]],
+  row_suffix_winding : Array[FixedArray[Int32]],
+  row_count : FixedArray[Int32],
+  row_cursor : FixedArray[Int32],
+  even_odd : Bool,
+) -> Int32 {
+  let sample_count_double = sample_count.to_double()
+  let mut covered = 0
+  for sy in 0..<sample_count {
+    let crossings_x = row_x[sy]
+    let suffix_winding = row_suffix_winding[sy]
+    let count = row_count[sy]
+    let mut cursor = row_cursor[sy]
+    for sx in 0..<sample_count {
+      let sample_x = x + (sx.to_double() + 0.5) / sample_count_double
+      while cursor < count && crossings_x[cursor] <= sample_x {
+        cursor = cursor + 1
+      }
+      if even_odd {
+        if (count - cursor) % 2 == 1 {
+          covered = covered + 1
+        }
+      } else if suffix_winding[cursor] != 0 {
+        covered = covered + 1
+      }
+    }
+    row_cursor[sy] = cursor
+  }
+  covered
+}
+
+///|
 /// Fill a path with the given paint
 pub fn Canvas::fill_path(self : Canvas, path : Path, paint : Paint) -> Unit {
   guard paint.style is Fill && !path.is_empty() else { return }
@@ -549,40 +591,86 @@ pub fn Canvas::fill_path(self : Canvas, path : Path, paint : Paint) -> Unit {
   let sampler = self.paint_sampler(paint)
   let row_x : Array[FixedArray[Double]] = []
   let row_winding : Array[FixedArray[Int32]] = []
+  let row_suffix_winding : Array[FixedArray[Int32]] = []
   for _ in 0..<sample_count {
     row_x.push(FixedArray::make(edges.length(), 0.0))
     row_winding.push(FixedArray::make(edges.length(), 0))
+    row_suffix_winding.push(FixedArray::make(edges.length() + 1, 0))
   }
   let row_count = FixedArray::make(sample_count, 0)
+  let row_cursor = FixedArray::make(sample_count, 0)
   let even_odd = paint.fill_rule is EvenOdd
 
   for y in y_start..<y_end {
+    let mut row_fallback = false
     for sy in 0..<sample_count {
       let sample_y = y.to_double() +
         (sy.to_double() + 0.5) / sample_count_double
       let crossings_x = row_x[sy]
       let crossings_winding = row_winding[sy]
       let mut count = 0
+      let mut has_nan = false
       for edge in edges {
         if edge_crosses_ray(edge, sample_y) {
-          crossings_x[count] = edge_intersection_x(edge, sample_y)
+          let crossing_x = edge_intersection_x(edge, sample_y)
+          crossings_x[count] = crossing_x
           crossings_winding[count] = if edge.y1 > edge.y0 { 1 } else { -1 }
+          if crossing_x.is_nan() {
+            has_nan = true
+          }
           count = count + 1
         }
       }
       row_count[sy] = count
+      if has_nan {
+        row_fallback = true
+      } else {
+        for index in 1..<count {
+          let mut current = index
+          while current > 0 && crossings_x[current - 1] > crossings_x[current] {
+            let left_x = crossings_x[current - 1]
+            crossings_x[current - 1] = crossings_x[current]
+            crossings_x[current] = left_x
+            let left_winding = crossings_winding[current - 1]
+            crossings_winding[current - 1] = crossings_winding[current]
+            crossings_winding[current] = left_winding
+            current = current - 1
+          }
+        }
+        let suffix_winding = row_suffix_winding[sy]
+        suffix_winding[count] = 0
+        let mut winding_sum = 0
+        for offset in 1..<=count {
+          let index = count - offset
+          winding_sum = winding_sum + crossings_winding[index]
+          suffix_winding[index] = winding_sum
+        }
+        row_cursor[sy] = 0
+      }
     }
     let mut row_dirty_start = x_end
     let mut row_dirty_end = x_start
     for x in x_start..<x_end {
-      let covered = sun_coverage_rows_contain(
-        x.to_double(),
-        sample_count,
-        row_x,
-        row_winding,
-        row_count,
-        even_odd,
-      )
+      let covered = if row_fallback {
+        sun_coverage_rows_contain(
+          x.to_double(),
+          sample_count,
+          row_x,
+          row_winding,
+          row_count,
+          even_odd,
+        )
+      } else {
+        sun_coverage_rows_contain_sorted(
+          x.to_double(),
+          sample_count,
+          row_x,
+          row_suffix_winding,
+          row_count,
+          row_cursor,
+          even_odd,
+        )
+      }
       if covered > 0 {
         let color = sampler.sample(x.to_double() + 0.5, y.to_double() + 0.5)
         let did_blend = if paint.blend_mode is SourceOver {
