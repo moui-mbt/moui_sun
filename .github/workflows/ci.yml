@@ -346,6 +346,19 @@ jobs:
         shell: bash
         run: moon test tools/capabilities --target native
 
+      - name: Test and run bounded soak smoke twice
+        shell: bash
+        timeout-minutes: 5
+        run: |
+          node --test tools/soak/run.test.mjs tools/soak/validate.test.mjs
+          node tools/soak/run.mjs --config tools/soak/bounded-smoke.json --deterministic --out artifacts/soak
+          node tools/soak/run.mjs --config tools/soak/bounded-smoke.json --deterministic --out artifacts/soak-repeat
+          cmp artifacts/soak/report.json artifacts/soak-repeat/report.json
+          cmp artifacts/soak/config.json artifacts/soak-repeat/config.json
+          node tools/soak/validate.mjs --expect-mode bounded-smoke artifacts/soak/report.json
+          node tools/soak/validate.mjs --expect-mode bounded-smoke --config artifacts/soak/config.json
+          node tools/soak/validate.mjs --expect-mode bounded-smoke --config tools/soak/bounded-smoke.json
+
       - name: Check the visual parity gate itself
         shell: bash
         run: node scripts/visual-parity-gate.mjs --self-test
@@ -371,6 +384,7 @@ jobs:
             MoUI-Sun/artifacts/vulkan-smoke/
             MoUI-Sun/artifacts/gles-smoke/
             MoUI-Sun/artifacts/gpu-presentation-linux/
+            MoUI-Sun/artifacts/soak/
           if-no-files-found: warn
 
       - name: Upload Linux accessibility host evidence

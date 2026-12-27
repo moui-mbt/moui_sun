@@ -41,6 +41,7 @@ export const SCORECARD_DIMENSIONS = [
   "accessibility",
   "inputImage",
   "performance",
+  "stability",
   "release",
 ];
 export const MATURITY_STATUSES = [
@@ -1366,6 +1367,27 @@ function validateScorecard(
   if (!["partial", "unknown"].includes(dimensions.performance?.status)) {
     errors.push(
       "scorecard performance must remain partial or unknown without paired, reproduced competitor measurements",
+    );
+  }
+
+  // A bounded smoke is not a 72-hour observation. Until a real 72h run is
+  // recorded, the stability dimension must stay unknown and must not claim
+  // that a 72h gate passed.
+  if (dimensions.stability?.status !== "unknown") {
+    errors.push(
+      'scorecard stability must remain "unknown" until a real 72h soak observation is recorded; bounded smoke evidence does not promote it',
+    );
+  }
+  const stabilityText = [
+    dimensions.stability?.scope ?? "",
+    ...(Array.isArray(dimensions.stability?.remaining)
+      ? dimensions.stability.remaining
+      : []),
+  ].join("\n");
+  if (/\b72\s?h(?:our)?\b[^\n]*\b(pass|passed|stable|proven)\b/i.test(stabilityText) &&
+      !/not (?:passed|claimed|observed|promoted)/i.test(stabilityText)) {
+    errors.push(
+      "scorecard stability must not claim that a 72h gate passed without a recorded 72h observation",
     );
   }
 

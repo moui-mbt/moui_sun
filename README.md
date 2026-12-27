@@ -173,6 +173,9 @@ node --test tools/validate-release-readiness.test.mjs
 node tools/validate-release-readiness.mjs
 node --test tests/parity/matrix.test.mjs
 node tools/validate-competitive-matrix.mjs
+node --test tools/soak/run.test.mjs tools/soak/validate.test.mjs
+node tools/soak/run.mjs --config tools/soak/bounded-smoke.json --deterministic --out artifacts/soak
+node tools/soak/validate.mjs --expect-mode bounded-smoke artifacts/soak/report.json
 node --test scripts/check-sibling-mo-ui.test.mjs
 scripts/check-release.sh --quick
 scripts/check-release.sh --full
@@ -216,6 +219,7 @@ Detailed evidence lives in:
 - [HarmonyOS route](docs/harmonyos-route.md)
 - [iOS route](docs/ios-route.md)
 - [WASM route](docs/wasm-route.md)
+- [Soak stability harness](docs/soak.md)
 - [Release index](docs/releases/README.md)
 - [0.12.0 checklist](docs/releases/0.12.0-checklist.md)
 - [API stability policy](docs/api-stability.md)
@@ -259,6 +263,9 @@ This repository does not claim:
   interaction, or mobile accessibility bridges;
 - WebGPU support, mobile WASM host support, or physical/real-device browser
   behavior;
+- 72-hour soak stability: the lab harness runs a deterministic bounded smoke
+  in CI, but no real 72-hour observation exists, so `stability` stays
+  `unknown` in the maturity scorecard;
 - competitor superiority, paired performance, or hardware-GPU performance.
 
 Headless Xvfb, hosted CI runners, simulator, emulator, and browser proof
