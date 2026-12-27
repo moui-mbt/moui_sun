@@ -1064,5 +1064,216 @@
         ]
       }
     }
-  }
+  },
+    "round6":     {
+      "method": "pre-change median and p95 of six independent 21-sample runs from a clean worktree at wzzc-dev/sun-cpu-perf-5 head 0287762 (PR #47); post-change median and p95 of six independent 21-sample runs at code commit fd10218c20aab083ab985337cc2973d41945d3c5 on the same Linux x86_64 host; every run used two warmups, 21 samples, one iteration per sample, and the default non-release native build; each reported value is the median across the six run-level benchmark statistics",
+      "base_commit": "0287762c688bca07b5eab5407541c5662b5cb231",
+      "post_code_commit": "fd10218c20aab083ab985337cc2973d41945d3c5",
+      "build_profile": "default non-release (debug), matching rounds 1-5",
+      "host_context": {
+        "observed_at": "2026-12-28T03:34:51+08:00",
+        "os": "Ubuntu 24.04.3 LTS",
+        "kernel": "6.8.0-147-generic",
+        "arch": "x86_64",
+        "cpu": "Intel Xeon Gold 5218 at 2.30 GHz, 2 sockets x 16 cores, 32 online vCPUs under KVM",
+        "memory": "62 GiB",
+        "load_average_pre": "9.24-9.44",
+        "load_average_post": "8.85-9.29",
+        "moonbit": "0.1.20261126 (ccd306a 2026-11-26)",
+        "node": "v26.13.0",
+        "perf_event_paranoid": 4
+      },
+      "warmup_iterations": 2,
+      "measured_samples_per_run": 21,
+      "iterations_per_sample": 1,
+      "before_sample_runs": 6,
+      "after_sample_runs": 6,
+      "scenes_before": {
+        "rect": 5.2945215,
+        "rounded": 25.525363,
+        "gradient": 50.783139000000006,
+        "shadow": 55.6809775,
+        "text": 7.8412869999999995,
+        "image": 17.1288955,
+        "clip": 9.109989500000001,
+        "transform": 26.774305,
+        "layer": 52.78803550000001
+      },
+      "p95_before": {
+        "rect": 5.7036415,
+        "rounded": 26.705815,
+        "gradient": 55.7252085,
+        "shadow": 58.37575,
+        "text": 8.128911,
+        "image": 18.043174,
+        "clip": 9.447757,
+        "transform": 27.904911,
+        "layer": 56.064975
+      },
+      "scenes_after": {
+        "rect": 5.084484,
+        "rounded": 25.337879,
+        "gradient": 31.239749500000002,
+        "shadow": 45.151075500000005,
+        "text": 7.595807,
+        "image": 17.000244000000002,
+        "clip": 9.152777500000001,
+        "transform": 25.900356,
+        "layer": 29.331447
+      },
+      "p95_after": {
+        "rect": 5.5344745,
+        "rounded": 27.6033605,
+        "gradient": 32.340225000000004,
+        "shadow": 48.85995,
+        "text": 8.711922000000001,
+        "image": 18.53139649999998,
+        "clip": 9.541543,
+        "transform": 26.786829000000004,
+        "layer": 32.500025
+      },
+      "after_over_before": {
+        "rect": 0.960329,
+        "rounded": 0.992655,
+        "gradient": 0.61516,
+        "shadow": 0.810889,
+        "text": 0.968694,
+        "image": 0.992489,
+        "clip": 1.004697,
+        "transform": 0.967359,
+        "layer": 0.555646
+      },
+      "speedups": {
+        "rect": 1.0413,
+        "rounded": 1.0074,
+        "gradient": 1.6256,
+        "shadow": 1.2332,
+        "text": 1.0323,
+        "image": 1.0076,
+        "clip": 0.9953,
+        "transform": 1.0337,
+        "layer": 1.7997
+      },
+      "p95_after_over_before": {
+        "rect": 0.970341,
+        "rounded": 1.033609,
+        "gradient": 0.580352,
+        "shadow": 0.836991,
+        "text": 1.071721,
+        "image": 1.027059,
+        "clip": 1.009927,
+        "transform": 0.959932,
+        "layer": 0.579685
+      },
+      "p95_speedups": {
+        "rect": 1.0306,
+        "rounded": 0.9675,
+        "gradient": 1.7231,
+        "shadow": 1.1948,
+        "text": 0.9331,
+        "image": 0.9737,
+        "clip": 0.9902,
+        "transform": 1.0417,
+        "layer": 1.7251
+      },
+      "max_non_target_median_scene": "clip",
+      "max_non_target_median_ratio": 1.004697,
+      "target_selection": "pre-change MOUI_SUN_PROFILE=1 command-bucket profiling on the round-6 base: layer frames 48-53 total 52.857-56.458 ms with BrushFillShader 30.603-32.030 ms and PopLayer 17.316-18.843 ms per frame, the largest remaining layer-scene hotspot; rounded, transform, and text frames were profiled in the same run and were not selected",
+      "profile_evidence": {
+        "profiler": "renderer opt-in command-bucket profiler MOUI_SUN_PROFILE=1; a temporary local frame-report hook in SunRasterRenderer::render was reverted before commits and measurements",
+        "pre_change_code_commit": "0287762c688bca07b5eab5407541c5662b5cb231",
+        "run": "--warmup 1 --samples 5 --iterations 1",
+        "debug": {
+          "build_profile": "default non-release",
+          "report": "artifacts/cpu-bench/round6-profile/debug.json",
+          "stderr": "artifacts/cpu-bench/round6-profile/debug.stderr",
+          "layer": {
+            "frames": "48-53",
+            "frame_total_ms_range": [
+              52.857,
+              56.458
+            ],
+            "fill_rounded_rect_brush_bucket_ms_range": [
+              30.603,
+              32.03
+            ],
+            "brush_fill_shader_ms_range": [
+              30.599,
+              32.025
+            ],
+            "pop_layer_ms_range": [
+              17.316,
+              18.843
+            ],
+            "push_layer_ms_range": [
+              0.843,
+              1.532
+            ],
+            "fill_rounded_rect_ms_range": [
+              3.831,
+              4.705
+            ]
+          }
+        },
+        "release": {
+          "build_profile": "--release",
+          "report": "artifacts/cpu-bench/round6-profile/release.json",
+          "stderr": "artifacts/cpu-bench/round6-profile/release.stderr"
+        },
+        "note": "command buckets are inclusive and nested readings overlap, so bucket sums are not additive and should not be compared directly to frame totals"
+      },
+      "optimizations": [
+        {
+          "scene": "layer",
+          "hotspot": "layer frames 48-53 total 52.857-56.458 ms in debug; PopLayer composites the full 512x512 offscreen (17.316-18.843 ms) after BrushFillShader fills it (30.603-32.030 ms), and PushLayer redundantly clears the fresh all-zero offscreen canvas",
+          "change": "remove the redundant clear of the fresh all-zero layer pixmap, capture the layer canvas dirty bounds at PopLayer, and for mask-less SourceOver/Multiply/Screen layers composite only the dirty rectangle via draw_pixmap_rect; other blend modes and masked layers keep the full fallback. Pixmap SourceOver and Multiply/Screen composites gain exact opaque-destination single-rounding lerp fast paths, and the Multiply/Screen byte-product table is built once instead of 65,536 divisions per call",
+          "before_median_ms": 52.78803550000001,
+          "after_median_ms": 29.331447,
+          "before_p95_ms": 56.064975,
+          "after_p95_ms": 32.500025,
+          "ratio": 0.555646,
+          "speedup": 1.7997,
+          "p95_ratio": 0.579685,
+          "p95_speedup": 1.7251
+        },
+        {
+          "scene": "gradient",
+          "hotspot": "plain linear-gradient coverage rows recomputed the sampler vector per pixel, rebuilt the Multiply/Screen product table per call, and walked the whole cover row for straight spans",
+          "change": "extract the shared per-pixel gradient blend so the coverage-array row and a new analytic straight-span row produce byte-identical pixels; the straight-span row writes interior pixels at full coverage and analytic edge overlaps without the cover-array round trip; opaque and transparent destinations keep exact fast paths",
+          "before_median_ms": 50.783139000000006,
+          "after_median_ms": 31.239749500000002,
+          "before_p95_ms": 55.7252085,
+          "after_p95_ms": 32.340225000000004,
+          "ratio": 0.61516,
+          "speedup": 1.6256,
+          "p95_ratio": 0.580352,
+          "p95_speedup": 1.7231
+        }
+      ],
+      "checksums_match_round_5": true,
+      "checksums": {
+        "rect": "fnv1a32:1441775045",
+        "rounded": "fnv1a32:4159197229",
+        "gradient": "fnv1a32:1248592228",
+        "shadow": "fnv1a32:1010380470",
+        "text": "fnv1a32:3370805912",
+        "image": "fnv1a32:2153114261",
+        "clip": "fnv1a32:753448133",
+        "transform": "fnv1a32:1044765007",
+        "layer": "fnv1a32:1582491690"
+      },
+      "raw_evidence": {
+        "pre": "artifacts/cpu-bench/round6-pre-final/run-{1..6}.{json,md}",
+        "post": "artifacts/cpu-bench/round6-post-final/run-{1..6}.{json,md}",
+        "pre_host_context": "artifacts/cpu-bench/round6-pre-final/host-context.txt",
+        "pre_load_log": "artifacts/cpu-bench/round6-pre-final/loads.txt",
+        "post_host_context": "artifacts/cpu-bench/round6-post-final/host-context.txt",
+        "post_load_log": "artifacts/cpu-bench/round6-post-final/loads.txt",
+        "profiles": [
+          "artifacts/cpu-bench/round6-profile/debug.{json,md,stderr}",
+          "artifacts/cpu-bench/round6-profile/release.{json,md,stderr}"
+        ]
+      }
+    }
+
 }
