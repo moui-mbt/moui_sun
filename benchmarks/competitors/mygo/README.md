@@ -71,6 +71,8 @@ deterministically. Timed and warmup renders must match the gate frame.
 
 - Go `>= 1.27.3` (verified minimum for MyGo beta.14), used with
   `GOTOOLCHAIN=local` so the recorded toolchain is exactly the installed one.
+- `MYGO_BENCH_GO_BIN` pointing at the absolute `go` binary (required when the
+  harness is built with `-trimpath`, because `runtime.GOROOT()` is then empty).
 - `MYGO_GPU=0`, `CGO_ENABLED=0`, `GOTOOLCHAIN=local` at build and run time.
 - Go module/build caches and the built binary outside the repository, e.g.
   under `~/.cache/mygo-bench/`. The harness refuses to start on a dirty
@@ -85,6 +87,7 @@ export GOPATH="$HOME/.cache/mygo-bench/gopath"
 export GOMODCACHE="$HOME/.cache/mygo-bench/gomodcache"
 export GOCACHE="$HOME/.cache/mygo-bench/gocache"
 export GOTOOLCHAIN=local CGO_ENABLED=0 MYGO_GPU=0
+export MYGO_BENCH_GO_BIN="$HOME/.local/go/bin/go"
 export PATH="$HOME/.local/go/bin:$PATH"
 
 cd benchmarks/competitors/mygo

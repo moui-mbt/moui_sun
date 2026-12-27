@@ -172,7 +172,7 @@ type PowerMode struct {
 type LoadAverage struct {
 	OneMinute     float64 `json:"oneMinute"`
 	FiveMinutes   float64 `json:"fiveMinutes"`
-	FifteenMinute float64 `json:"fifteenMinutes"`
+	FifteenMinute float64 `json:"fifteenMinute"`
 }
 
 type HostInfo struct {
