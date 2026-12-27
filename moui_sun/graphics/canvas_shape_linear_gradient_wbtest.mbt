@@ -38,6 +38,31 @@ fn gradient_destination_fixture(
 }
 
 ///|
+fn gradient_transparent_destination_fixture(
+  width : Int32,
+  height : Int32,
+  salt : Int32,
+) -> Pixmap {
+  let pixmap = Pixmap::new(width, height)
+  for y in 0..<height {
+    for x in 0..<width {
+      let index = (x * 11 + y * 17 + salt) % 103
+      pixmap.set_pixel(
+        x,
+        y,
+        Color::new(
+          r=((index * 23 + salt * 3) % 256).to_byte(),
+          g=((index * 29 + salt * 5) % 256).to_byte(),
+          b=((index * 41 + salt * 7) % 256).to_byte(),
+          a=0,
+        ),
+      )
+    }
+  }
+  pixmap
+}
+
+///|
 fn canvas_with_gradient_destination(destination : Pixmap) -> Canvas {
   let canvas = Canvas::new(destination.get_width(), destination.get_height())
   let pixmap = canvas.get_pixmap()
@@ -191,6 +216,7 @@ test "linear-gradient coverage fast path matches per-pixel reference" {
   let destinations : Array[Pixmap] = [
     gradient_destination_fixture(16, 8, 41, true),
     gradient_destination_fixture(16, 8, 29, false),
+    gradient_transparent_destination_fixture(16, 8, 67),
   ]
   let spreads : Array[PaintShaderSpread] = [Clamp, Repeat, Mirror, Decal]
   for geometry in geometries {
