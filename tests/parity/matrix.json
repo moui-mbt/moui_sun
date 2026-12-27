@@ -4,12 +4,12 @@
   "description": "Evidence matrix for the 17 Sun renderer capabilities across the six MoUI parity target platforms. A cell is a claim about evidence in this repository, not about a platform that has no route here.",
   "capabilityCatalog": "checks/capabilities.json",
   "baseline": {
-    "measuredAt": "2026-11-19",
+    "measuredAt": "2026-12-27",
     "platform": "linux",
     "cells": 60,
-    "avgPct": 7.93,
-    "worstPct": 19.72,
-    "worstCell": "checkbox/dark/focused",
+    "avgPct": 1.178,
+    "worstPct": 2.6669,
+    "worstCell": "text_field/light/pressed",
     "source": "docs/plans/active/sun-visual-parity.md"
   },
   "targets": {

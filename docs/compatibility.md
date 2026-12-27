@@ -655,8 +655,9 @@ never committed code.
 
 `moui_sun` and `moui_sun_renderer` never import or link `moui_skia` or
 `moui_skia_renderer`. Skia is allowed only in the optional, non-default
-performance benchmark source (or a future owner-managed parity/reference
-package); it is not in runtime closure and not a default CI requirement.
+performance benchmark source or the checked-in optional parity/reference
+package `tests/parity/skia_matrix`; it is not in runtime closure and not a
+default CI requirement.
 `tools/validate-release-closure.mjs` scans the production workspace manifests
 and fails on a production Skia dependency. It also rejects a Skia module named
 directly in the root `moon.work` and resolves the production runtime closure to

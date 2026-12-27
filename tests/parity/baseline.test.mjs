@@ -10,13 +10,10 @@ import {
   readCheckedInGoldens,
   summarizeGateReport,
 } from "./lib/baseline.mjs";
+import { readMatrix } from "./lib/matrix.mjs";
 
 const targets = { maxAvgPct: 3, maxWorstPct: 10 };
-const baseline = {
-  avgPct: 7.93,
-  worstPct: 19.72,
-  worstCell: "checkbox/dark/focused",
-};
+const baseline = readMatrix().baseline;
 
 test("checked-in goldens are recognized as digest-only, not visual percentages", () => {
   const goldens = readCheckedInGoldens();
@@ -45,7 +42,7 @@ test("gate reports are aggregated into avg/worst and target gaps", () => {
     worstCell: "text_field/light/default",
   });
   assert.deepEqual(result.targetGaps, { avgPct: 0.5, worstPct: 0.5 });
-  assert.deepEqual(result.baselineDelta, { avgPct: 5.43, worstPct: 10.22 });
+  assert.deepEqual(result.baselineDelta, { avgPct: -1.322, worstPct: -6.8331 });
 
   const miss = summarizeGateReport(
     {
@@ -97,7 +94,7 @@ test("missing paired artifacts produce an explicit skip without spawning the gat
     const summary = formatBaselineSummary(result);
     assert.match(summary, /SKIPPED \(not verified\)/);
     assert.match(summary, /no percentages were inferred/);
-    assert.match(summary, /last recorded baseline: avg 7.93%/);
+    assert.match(summary, /last recorded baseline: avg 1\.178%/);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -119,16 +116,16 @@ test("existing paired artifacts are measured through the visual parity gate", ()
       writeFileSync(
         args[reportIndex + 1],
         JSON.stringify({
-          status: "fail",
+          status: "pass",
           cells: 60,
-          avgPct: 7.93,
-          worstPct: 19.72,
-          worstCell: "checkbox/dark/focused",
+          avgPct: baseline.avgPct,
+          worstPct: baseline.worstPct,
+          worstCell: baseline.worstCell,
           problems: [],
           rows: [],
         }),
       );
-      return { status: 0, stdout: "visual parity: FAIL", stderr: "" };
+      return { status: 0, stdout: "visual parity: PASS", stderr: "" };
     };
     const result = evaluateBaseline({
       root,
@@ -139,14 +136,14 @@ test("existing paired artifacts are measured through the visual parity gate", ()
       goldens: readCheckedInGoldens(),
       spawn: fakeGate,
     });
-    assert.equal(result.status, "fail");
+    assert.equal(result.status, "pass");
     assert.deepEqual(result.metrics, {
       cells: 60,
-      avgPct: 7.93,
-      worstPct: 19.72,
-      worstCell: "checkbox/dark/focused",
+      avgPct: 1.178,
+      worstPct: 2.6669,
+      worstCell: "text_field/light/pressed",
     });
-    assert.deepEqual(result.targetGaps, { avgPct: -4.93, worstPct: -9.72 });
+    assert.deepEqual(result.targetGaps, { avgPct: 1.822, worstPct: 7.3331 });
     assert.deepEqual(result.baselineDelta, { avgPct: 0, worstPct: 0 });
   } finally {
     rmSync(root, { recursive: true, force: true });
