@@ -69,6 +69,28 @@ fn sun_rounded_rect_span_at(
 }
 
 ///|
+/// Clamp a horizontal span to the integer device bounds currently being
+/// rasterised. Pixels outside those bounds cannot contribute to the row, so
+/// collapsing the span before accumulation keeps both edge fractions and
+/// uniform-span checks honest about what is actually visible.
+fn sun_clip_span(
+  span : (Double, Double),
+  clip_left : Double,
+  clip_right : Double,
+) -> (Double, Double) {
+  if span.0.is_nan() || span.1.is_nan() {
+    return span
+  }
+  let x_left = span.0.max(clip_left).min(clip_right)
+  let x_right = span.1.min(clip_right).max(clip_left)
+  if x_right <= x_left {
+    (x_left, x_left)
+  } else {
+    (x_left, x_right)
+  }
+}
+
+///|
 /// Add one sub-scanline's horizontal coverage of `span` into `cover`.
 ///
 /// `cover` is indexed from `left`; `weight` is one vertical sample's share of
@@ -423,6 +445,7 @@ fn Canvas::fill_solid_span_row(
   let mut dirty_end = clip_left
   let mut interior_lo = last_px
   let mut interior_hi = last_px
+  let full_alpha = clamp_byte(255)
   match row_pattern {
     Some(pattern) => {
       let lo = first_full.max(first_px)
@@ -442,6 +465,43 @@ fn Canvas::fill_solid_span_row(
       }
     }
     None => ()
+  }
+  // Translucent SourceOver over opaque pixels collapses to the same
+  // single-rounding channel lerp as the coverage path. The interior pixels are
+  // fully covered, so walk them directly through the lookup tables instead of
+  // recomputing coverage, weight, and dirty bounds for every pixel. Non-opaque
+  // destinations keep the general pixel helper.
+  if row_pattern is None && blend_mode is SourceOver {
+    match lerp {
+      Some(table) => {
+        let lo = first_full.max(first_px)
+        let hi = end_full.min(last_px)
+        if lo < hi {
+          for px in lo..<hi {
+            let offset = (row_offset + px) * 4
+            if pixels[offset + 3] == full_alpha {
+              pixels[offset] = table.red[pixels[offset].to_int()]
+              pixels[offset + 1] = table.green[pixels[offset + 1].to_int()]
+              pixels[offset + 2] = table.blue[pixels[offset + 2].to_int()]
+            } else {
+              ignore(
+                self.fill_solid_span_pixel(
+                  color, blend_mode, lerp, y, px, first_full, end_full, x_left, x_right,
+                ),
+              )
+            }
+          }
+          interior_lo = lo
+          interior_hi = hi
+          // `lerp` exists only for a non-zero translucent SourceOver paint,
+          // so every fully covered interior pixel writes and falls inside this
+          // row's dirty bounds.
+          dirty_start = dirty_start.min(lo)
+          dirty_end = dirty_end.max(hi)
+        }
+      }
+      None => ()
+    }
   }
   if first_px < interior_lo {
     for px in first_px..<interior_lo {
@@ -998,6 +1058,8 @@ fn Canvas::fill_span_shape(
   )
   guard left < right && top < bottom else { return }
   let width = right - left
+  let clip_left = left.to_double()
+  let clip_right = right.to_double()
   let cover = self.cover_scratch_for(width)
   let step = 1.0 / sun_shape_coverage_steps.to_double()
   let sampler = self.paint_sampler(paint)
@@ -1035,7 +1097,7 @@ fn Canvas::fill_span_shape(
       None => false
     }
     if straight {
-      let span = span_at(row_centre)
+      let span = sun_clip_span(span_at(row_centre), clip_left, clip_right)
       // Only the pixels this row can touch are zeroed and blended; stale
       // coverage outside the span is never read by a range-limited blend.
       let first_px = left.max(span.0.floor().to_int())
@@ -1062,7 +1124,7 @@ fn Canvas::fill_span_shape(
             )
           }
         Some(hole_span) => {
-          let hole = hole_span(row_centre)
+          let hole = sun_clip_span(hole_span(row_centre), clip_left, clip_right)
           let ix0 = hole.0.max(span.0)
           let ix1 = hole.1.min(span.1)
           if ix1 <= ix0 {
@@ -1115,13 +1177,15 @@ fn Canvas::fill_span_shape(
       let mut hole_band_lo = 0.0
       let mut hole_band_hi = 0.0
       let mut hole_band_ok = true
+      let mut outer_uniform = true
       for sample in 0..<steps {
         let sample_y = y.to_double() + (sample.to_double() + 0.5) * step
-        let span = span_at(sample_y)
+        let span = sun_clip_span(span_at(sample_y), clip_left, clip_right)
         outer_lo[sample] = span.0
         outer_hi[sample] = span.1
         let hole = match hole_span_at {
-          Some(hole_span) => hole_span(sample_y)
+          Some(hole_span) =>
+            sun_clip_span(hole_span(sample_y), clip_left, clip_right)
           None => (span.0, span.0)
         }
         hole_lo[sample] = hole.0
@@ -1135,6 +1199,9 @@ fn Canvas::fill_span_shape(
           hole_band_hi = hole.1
           hole_band_ok = hole.1 > hole.0
         } else {
+          if span.0 != outer_lo[0] || span.1 != outer_hi[0] {
+            outer_uniform = false
+          }
           band_lo = band_lo.max(span.0)
           band_hi = band_hi.min(span.1)
           union_lo = union_lo.min(span.0)
@@ -1150,6 +1217,41 @@ fn Canvas::fill_span_shape(
             }
           }
         }
+      }
+      // A clip band can collapse every sub-scanline of a curved row to the
+      // same full span. Sixteen identical spans accumulate to the span itself
+      // at full weight, so reuse the straight-row coverage/blit path and skip
+      // the sixteen-sample band-and-fringe walk.
+      if outer_uniform && hole_span_at is None {
+        if outer_lo[0] < outer_hi[0] {
+          if solid {
+            self.fill_solid_span_row(
+              solid_color,
+              paint.blend_mode,
+              solid_lerp,
+              solid_pattern,
+              y,
+              left,
+              right,
+              outer_lo[0],
+              outer_hi[0],
+            )
+          } else {
+            let first_px = left.max(outer_lo[0].floor().to_int())
+            let end_px = right.min(outer_hi[0].floor().to_int() + 1)
+            sun_zero_cover_range(cover, left, first_px, end_px)
+            sun_accumulate_span_coverage(
+              cover,
+              left,
+              (outer_lo[0], outer_hi[0]),
+              1.0,
+            )
+            self.blend_coverage_row(
+              paint, sampler, y, left, cover, first_px, end_px,
+            )
+          }
+        }
+        continue
       }
       let band_ok = band_hi > band_lo
       let first_px = left.max(union_lo.floor().to_int())
