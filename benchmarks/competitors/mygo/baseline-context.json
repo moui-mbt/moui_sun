@@ -1,0 +1,88 @@
+{
+  "schemaVersion": 1,
+  "kind": "moui-sun-mygo-baseline-context",
+  "comparison": "separate-label-only",
+  "paired": false,
+  "pooled": false,
+  "ratiosComputed": false,
+  "superiorityClaimed": false,
+  "caveat": "Published Sun and Skia numbers are renderer-frame-work-only evidence from PR #42 paired run 2. MyGo numbers are a full headless render pipeline (mount, layout, public paint construction, CPU rasterization, fresh RGBA allocation). These are separate workload classes: display labels side by side only; do not pool timings, compute ratios, or infer superiority.",
+  "source": {
+    "pullRequest": 42,
+    "branch": "wzzc-dev/paired-performance",
+    "head": "8cc2812cd5b7b7c823c3ffa79cd1d3d13dfc92ec",
+    "evidencePath": "benchmarks/paired/evidence/2026-12-27-paired-run2.json",
+    "evidenceUrl": "https://github.com/moui-mbt/moui_sun/blob/8cc2812cd5b7b7c823c3ffa79cd1d3d13dfc92ec/benchmarks/paired/evidence/2026-12-27-paired-run2.json",
+    "evidenceSha256": "sha256:48acc6f53269063b8f6ab4a25388bf49225a2c5be9953011c32de2ba71043ba1",
+    "evidenceGitBlob": "5180c66c37ba45c7af934ff3287460d6e171fd4a",
+    "observedAt": "2026-12-27",
+    "timezone": "Asia/Shanghai",
+    "status": "measured",
+    "gateStatus": "fail",
+    "workloadClass": "renderer-frame-work-only",
+    "host": {
+      "os": "Linux",
+      "arch": "x86_64",
+      "cpu": "Intel(R) Xeon(R) Gold 5218 CPU @ 2.30GHz",
+      "gpu": "none",
+      "powerMode": "balanced",
+      "kernel": "6.8.0-147-generic"
+    },
+    "protocol": {
+      "id": "sun-vs-skia-512-interleaved",
+      "sceneWidth": 512,
+      "sceneHeight": 512,
+      "scaleFactor": 1,
+      "warmup": 1,
+      "samples": 7,
+      "iterations": 1,
+      "rounds": 1,
+      "interleaving": "alternating",
+      "clock": "Sun: moonbitlang/core/bench monotonic clock; Skia: std::chrono::steady_clock",
+      "statistic": "per-iteration median and p95 (nearest rank), pooled across rounds",
+      "gateRatioLimit": 1.1
+    }
+  },
+  "baselines": [
+    {
+      "label": "Sun published paired run 2 (renderer-frame-work-only)",
+      "id": "moui-sun",
+      "name": "MoUI/Sun",
+      "version": "0.12.0",
+      "commit": "d17df578b5a6b182da7fed1362f1e33a2e01e2f1",
+      "repository": "https://github.com/moui-mbt/moui_sun",
+      "toolchain": "moon 0.1.20261126 (native --release)",
+      "scenes": {
+        "rect": { "medianMs": 1.8062930000000001, "p95Ms": 1.909856 },
+        "rounded": { "medianMs": 6.31372, "p95Ms": 7.784153 },
+        "gradient": { "medianMs": 9.136999, "p95Ms": 11.169589 },
+        "shadow": { "medianMs": 22.170386999999998, "p95Ms": 22.505501 },
+        "text": { "medianMs": 3.7278430000000005, "p95Ms": 3.873559 },
+        "image": { "medianMs": 6.303745, "p95Ms": 6.377402 },
+        "clip": { "medianMs": 6.881952, "p95Ms": 6.973525 },
+        "transform": { "medianMs": 8.208716, "p95Ms": 8.407725000000001 },
+        "layer": { "medianMs": 31.905749, "p95Ms": 33.989832 }
+      }
+    },
+    {
+      "label": "Skia dev published paired run 2 (renderer-frame-work-only)",
+      "id": "skia",
+      "name": "Skia",
+      "version": "dev-6d73578a36",
+      "commit": "6d73578a36506d10bc044e920cc71037982e481d",
+      "repository": "https://github.com/wzzc-dev/skia",
+      "toolchain": "g++ -std=c++20 -O3 (local Skia prebuilt, see benchmarks/paired/lab/skia-adapter/README.md)",
+      "scenes": {
+        "rect": { "medianMs": 0.5567, "p95Ms": 0.927376 },
+        "rounded": { "medianMs": 1.997715, "p95Ms": 2.040833 },
+        "gradient": { "medianMs": 6.033807, "p95Ms": 6.176041 },
+        "shadow": { "medianMs": 29.980875, "p95Ms": 30.303773 },
+        "text": { "medianMs": 1.088359, "p95Ms": 1.130463 },
+        "image": { "medianMs": 6.251923, "p95Ms": 6.362114 },
+        "clip": { "medianMs": 1.493406, "p95Ms": 1.528185 },
+        "transform": { "medianMs": 1.558703, "p95Ms": 1.580272 },
+        "layer": { "medianMs": 6.544649, "p95Ms": 6.63127 }
+      }
+    }
+  ]
+}
