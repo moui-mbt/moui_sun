@@ -743,7 +743,7 @@
     "vulkan-proof": {
       "kind": "test",
       "ref": "tests/vulkan_smoke/main.mbt",
-      "name": "deterministic offscreen Vulkan legacy visual proof plus 15 shared visual command fixtures (fills, solid/two-stop brushes, strokes, rectangular clip, affine transform, nested opacity/transform) and the RGBA8 texture/composite proof with repeat pixel/checksum equality",
+      "name": "deterministic offscreen Vulkan legacy visual proof plus 16 shared visual command fixtures (fills, solid/two-stop brushes, strokes, rectangular clip, affine transform, nested opacity/transform, DrawShadow) and the RGBA8 texture/composite proof with repeat pixel/checksum equality",
       "note": "Runs only when a Vulkan loader and compatible device exist; otherwise the entry prints an explicit SKIP. Windows portable loader probes observed SKIP: MoUI Vulkan proof skipped: Vulkan loader not found, while Windows Vulkan whitebox observed SKIP: MoUI Vulkan whitebox skipped: Vulkan loader missing; Linux llvmpipe checksums are recorded in vulkanEvidence. It is offscreen evidence only: not full CPU parity, public DrawImage support, or physical-desktop L3; virtual X11 window presentation is recorded separately in vulkan-presentation-proof."
     },
     "gpu-proof-contract": {
@@ -755,7 +755,7 @@
     "gles-proof": {
       "kind": "test",
       "ref": "tests/gles_smoke/main.mbt",
-      "name": "deterministic offscreen GLES legacy clear/rect/rounded/gradient proof plus 15 shared visual command fixtures (fills, solid/two-stop brushes, strokes, rectangular clip, affine transform, nested opacity/transform) and the RGBA8 texture/composite proof with repeat pixel/checksum equality",
+      "name": "deterministic offscreen GLES legacy clear/rect/rounded/gradient proof plus 16 shared visual command fixtures (fills, solid/two-stop brushes, strokes, rectangular clip, affine transform, nested opacity/transform, DrawShadow) and the RGBA8 texture/composite proof with repeat pixel/checksum equality",
       "note": "Runs only when a system EGL loader/display/context exists; otherwise it prints an explicit SKIP. Windows GLES shim probes observed SKIP: MoUI GLES whitebox skipped: GLES loader missing: system EGL/GLES backend is not compiled for this host and SKIP: MoUI GLES proof skipped: GLES loader not found. Linux llvmpipe/offscreen evidence uses boundary offscreen-gles-not-physical-desktop-L3; Android host simulation uses offscreen-gles-android-host-sim. It is not physical-desktop L3, physical Android, public DrawImage support, or per-capability parity evidence; Linux virtual EGL X11 window presentation is recorded separately in gles-presentation-proof."
     },
     "d3d12-proof": {

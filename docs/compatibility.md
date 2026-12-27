@@ -169,9 +169,8 @@ verifies clear, axis-aligned rect, rounded rect, two-stop linear gradient, and
 two-stop radial gradient pixels on a 64x32 scene, then consumes the shared
 backend-neutral 16 visual command fixtures (five fills, five strokes, nested
 rectangular clips, clip under transform, affine transform, nested opacity,
-nested opacity under transform, and a `DrawShadow` Gaussian-tail profile) and
-nested opacity under transform) plus the proof-only RGBA8 upload/composite with
-a clipped case. Every fixture
+nested opacity under transform, and a `DrawShadow` Gaussian-tail profile) plus
+the proof-only RGBA8 upload/composite with a clipped case. Every fixture
 checks representative pixels and repeats twice for byte-identical pixels and
 equal FNV-1a64 checksums. Clip/Transform/Opacity stay partial because
 rounded/path clips, rotated/skewed/non-uniform transforms, layer-group opacity,
