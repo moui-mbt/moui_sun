@@ -150,17 +150,41 @@ runtime_log="$out/native-runtime-ios.log"
   xcrun clang++ -target "$IOS_TRIPLE" -isysroot "$sdk_path" -o "$probe_bin" \
     "$engine_obj" "$shim_obj" "$probe_obj" \
     -framework UIKit -framework Foundation -lobjc -lc++ -lc++abi
-  echo "Compiling deterministic host-engine test"
+  echo "Compiling deterministic host-engine test for the simulator triple"
   xcrun clang -target "$IOS_TRIPLE" -isysroot "$sdk_path" -std=c11 -O2 \
     -Wall -Wextra -Werror -I"$engine_hdr_dir" \
     -c scripts/accessibility-desktop/host_engine_test.c -o "$engine_test_obj"
   xcrun clang -target "$IOS_TRIPLE" -isysroot "$sdk_path" -o "$test_bin" \
     "$engine_obj" "$engine_test_obj" -lm
+  echo "Compiling host-native host-engine test and runtime probe"
+  # The simulator binaries above are compile/link evidence only; they cannot
+  # execute on the macOS build host. The host-native copies below run the
+  # deterministic engine checks and the UIKit class probe on this host.
+  host_engine_obj="$out/host-native-accessibility-engine.o"
+  host_test_obj="$out/host-native-host-engine-test.o"
+  host_test_bin="$out/host-native-host-engine-test"
+  host_probe_obj="$out/host-native-ios-native-probe.o"
+  host_probe_bin="$out/host-native-native-probe-ios"
+  xcrun clang -std=c11 -O2 -Wall -Wextra -Werror -I"$engine_hdr_dir" \
+    -c "$engine_src" -o "$host_engine_obj"
+  xcrun clang -std=c11 -O2 -Wall -Wextra -Werror -I"$engine_hdr_dir" \
+    -c scripts/accessibility-desktop/host_engine_test.c -o "$host_test_obj"
+  xcrun clang -o "$host_test_bin" "$host_engine_obj" "$host_test_obj" -lm
+  xcrun clang++ -x objective-c++ -std=c++17 -O2 -Wall -fobjc-arc \
+    -I"$shim_hdr_dir" -I"$engine_hdr_dir" -c "$shim_src" \
+    -o "$out/host-native-ios-accessibility.o"
+  xcrun clang -std=c11 -O2 -Wall -Wextra -Werror \
+    -DMOUI_NATIVE_PROBE_PLATFORM='"ios"' \
+    -DMOUI_NATIVE_PROBE_SYMBOL=moui_ios_a11y_native_probe \
+    -c scripts/accessibility-desktop/native_probe.c -o "$host_probe_obj"
+  xcrun clang++ -o "$host_probe_bin" "$host_engine_obj" \
+    "$out/host-native-ios-accessibility.o" "$host_probe_obj" \
+    -framework UIKit -framework Foundation -lobjc -lc++ -lc++abi
 } >"$build_log" 2>&1 || write_failed "iOS UIKit accessibility shim compile/link failed; see artifacts/accessibility-ios/ios-build.log"
 
-"$test_bin" ios "$engine_report" >"$engine_log" 2>&1 \
+"$host_test_bin" ios "$engine_report" >"$engine_log" 2>&1 \
   || write_failed "deterministic iOS host-engine test failed; see artifacts/accessibility-ios/ios-host-engine.log"
-"$probe_bin" >"$runtime_report" 2>"$runtime_log" \
+"$host_probe_bin" >"$runtime_report" 2>"$runtime_log" \
   || write_failed "iOS native runtime probe failed to run; see artifacts/accessibility-ios/native-runtime-ios.json"
 
 cat >"$report" <<JSON
