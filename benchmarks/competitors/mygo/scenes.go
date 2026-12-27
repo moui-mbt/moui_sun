@@ -333,7 +333,10 @@ func checkerBitmap() *ui.Bitmap {
 }
 
 func imageParts(clear style.Color, bitmap *ui.Bitmap) sceneParts {
-	source := rect(64.0/3.0, 0, 128.0/3.0, 64)
+	// Source window matching Sun's Cover fit: 64x64 scaled by
+	// max(120/64, 180/64) = 2.8125 gives a 180x180 display, cropped
+	// 60 source pixels horizontally and centred, i.e. source x in [2, 62].
+	source := rect(2, 0, 60, 64)
 	return sceneParts{
 		clear: clear,
 		draw: func(painter *ui.Painter, _ ui.Rect) {

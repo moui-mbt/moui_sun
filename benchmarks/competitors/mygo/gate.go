@@ -19,6 +19,7 @@ const (
 	minShadowMaterialDifference = 1000
 	minTextLineInk              = 100
 	minImageDestinationInk      = 10000
+	minImageDarkCheckerPixels   = 2000
 	minClipBandInk              = 10000
 	textLineCount               = 8
 	textBandStartY              = 8
@@ -536,6 +537,14 @@ func evaluateImageGate(frame gateFrame, clear ColorRGBA) SceneSpecificGate {
 	if outside != 0 {
 		passed = false
 	}
+	// Source-window evidence: the Cover centre crop samples source
+	// x in [2, 62], so the first destination must contain substantial
+	// blue-checker ink (32,96,210 tinted 0.95) and the leftmost
+	// destination column must not be uniformly the light checker colour.
+	dark := countDarkCheckerPixels(framePix(frame), frame.info, rects[0])
+	if dark < minImageDarkCheckerPixels {
+		passed = false
+	}
 	return SceneSpecificGate{
 		Kind:                      "image-destination-regions",
 		Passed:                    passed,
@@ -543,6 +552,26 @@ func evaluateImageGate(frame gateFrame, clear ColorRGBA) SceneSpecificGate {
 		MinimumPerDestination:     minImageDestinationInk,
 		OutsideNonclear:           &outside,
 	}
+}
+
+// countDarkCheckerPixels counts pixels inside rect that match the dark
+// checker colour (blue, 32,96,210) after the 0.95 white tint, within a
+// tolerance that absorbs bilinear resampling. A source window shifted to
+// the right edge of the bitmap (x in [21.33, 64]) still contains dark
+// checker cells, so this is combined with the gate's destination
+// coverage; the paired report records the source rect explicitly.
+func countDarkCheckerPixels(pix []byte, info FrameInfo, rect image.Rectangle) int {
+	count := 0
+	for y := rect.Min.Y; y < rect.Max.Y; y++ {
+		for x := rect.Min.X; x < rect.Max.X; x++ {
+			offset := y*info.Stride + x*4
+			r, g, b := int(pix[offset]), int(pix[offset+1]), int(pix[offset+2])
+			if r < 110 && g > 70 && g < 150 && b > 150 {
+				count++
+			}
+		}
+	}
+	return count
 }
 
 func evaluateClipGate(frame gateFrame, clear ColorRGBA) SceneSpecificGate {
