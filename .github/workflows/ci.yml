@@ -144,7 +144,7 @@ jobs:
         shell: bash
         timeout-minutes: 5
         run: |
-          moon test moui_sun/accessibility/host_engine moui_sun/accessibility/macos moui_sun/accessibility/windows moui_sun/accessibility/linux tests/accessibility_hosts --target native
+          moon test moui_sun/accessibility/host_engine moui_sun/accessibility/macos moui_sun/accessibility/windows moui_sun/accessibility/linux moui_sun/accessibility/ios tests/accessibility_hosts --target native
           moon run tests/accessibility_hosts_proof --target native -- --out artifacts/accessibility-hosts
           moon run tests/accessibility_hosts_proof --target native -- --out artifacts/accessibility-hosts-repeat
           cmp artifacts/accessibility-hosts/report.json artifacts/accessibility-hosts-repeat/report.json
@@ -563,7 +563,7 @@ jobs:
         shell: bash
         timeout-minutes: 5
         run: |
-          moon test moui_sun/accessibility/host_engine moui_sun/accessibility/macos moui_sun/accessibility/windows moui_sun/accessibility/linux tests/accessibility_hosts --target native
+          moon test moui_sun/accessibility/host_engine moui_sun/accessibility/macos moui_sun/accessibility/windows moui_sun/accessibility/linux moui_sun/accessibility/ios tests/accessibility_hosts --target native
           moon run tests/accessibility_hosts_proof --target native -- --out artifacts/accessibility-hosts
           moon run tests/accessibility_hosts_proof --target native -- --out artifacts/accessibility-hosts-repeat
           cmp artifacts/accessibility-hosts/report.json artifacts/accessibility-hosts-repeat/report.json
@@ -713,6 +713,15 @@ jobs:
       - name: Build the iOS adapter and proof app
         shell: bash
         run: bash scripts/ios/build.sh
+
+      - name: Build the iOS UIKit accessibility bridge
+        shell: bash
+        timeout-minutes: 5
+        run: bash scripts/accessibility-ios/build-simulator.sh
+
+      - name: Validate iOS UIKit accessibility build report
+        shell: bash
+        run: node scripts/accessibility-ios/validate-report.mjs artifacts/accessibility-ios/ios-build.json --platform ios
 
       - name: Require real iOS compile evidence
         shell: bash
@@ -1127,7 +1136,7 @@ jobs:
         shell: bash
         timeout-minutes: 5
         run: |
-          moon test moui_sun/accessibility/host_engine moui_sun/accessibility/macos moui_sun/accessibility/windows moui_sun/accessibility/linux tests/accessibility_hosts --target native
+          moon test moui_sun/accessibility/host_engine moui_sun/accessibility/macos moui_sun/accessibility/windows moui_sun/accessibility/linux moui_sun/accessibility/ios tests/accessibility_hosts --target native
           moon run tests/accessibility_hosts_proof --target native -- --out artifacts/accessibility-hosts
           moon run tests/accessibility_hosts_proof --target native -- --out artifacts/accessibility-hosts-repeat
           cmp artifacts/accessibility-hosts/report.json artifacts/accessibility-hosts-repeat/report.json

@@ -396,6 +396,11 @@ MOONBIT_FFI_EXPORT int32_t moui_a11y_host_engine_linux_role(int32_t role) {
   return moui_a11y_core_linux_role(role);
 }
 
+MOONBIT_FFI_EXPORT moonbit_bytes_t moui_a11y_host_engine_ios_trait(
+    int32_t role) {
+  return string_to_bytes(moui_a11y_core_ios_trait(role));
+}
+
 MOONBIT_FFI_EXPORT moonbit_bytes_t moui_a11y_host_engine_action_label(
     int32_t action) {
   return string_to_bytes(moui_a11y_core_action_label(action));
@@ -418,6 +423,11 @@ MOONBIT_FFI_EXPORT int32_t moui_a11y_host_engine_windows_pattern_for_action(
 MOONBIT_FFI_EXPORT moonbit_bytes_t moui_a11y_host_engine_macos_priority(
     int32_t priority) {
   return string_to_bytes(moui_a11y_core_macos_priority(priority));
+}
+
+MOONBIT_FFI_EXPORT moonbit_bytes_t moui_a11y_host_engine_ios_notification(
+    int32_t priority) {
+  return string_to_bytes(moui_a11y_core_ios_notification(priority));
 }
 
 MOONBIT_FFI_EXPORT int32_t moui_a11y_host_engine_windows_notification_processing(
@@ -448,6 +458,10 @@ MOONBIT_FFI_EXPORT moonbit_bytes_t moui_a11y_host_engine_platform_fallback_reaso
   if (platform == MOUI_A11Y_PLATFORM_LINUX) {
     return string_to_bytes("portable fallback: Linux AT-SPI shim is not "
                            "compiled on this host");
+  }
+  if (platform == MOUI_A11Y_PLATFORM_IOS) {
+    return string_to_bytes("portable fallback: iOS UIKit accessibility shim "
+                           "is not compiled on this host");
   }
   return string_to_bytes("portable fallback: unknown platform");
 }

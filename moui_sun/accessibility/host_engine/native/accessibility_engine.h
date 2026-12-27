@@ -24,6 +24,7 @@ extern "C" {
 #define MOUI_A11Y_PLATFORM_MACOS 1
 #define MOUI_A11Y_PLATFORM_WINDOWS 2
 #define MOUI_A11Y_PLATFORM_LINUX 3
+#define MOUI_A11Y_PLATFORM_IOS 4
 
 /* Canonical role codes, matching AccessibilityRole in pre-order of role.mbt. */
 #define MOUI_A11Y_ROLE_BUTTON 0
@@ -226,11 +227,13 @@ const char *moui_a11y_core_role_label(int32_t role);
 const char *moui_a11y_core_macos_role(int32_t role);
 int32_t moui_a11y_core_windows_control_type(int32_t role);
 int32_t moui_a11y_core_linux_role(int32_t role);
+const char *moui_a11y_core_ios_trait(int32_t role);
 const char *moui_a11y_core_action_label(int32_t action);
 const char *moui_a11y_core_action_name(int32_t platform, int32_t action);
 int32_t moui_a11y_core_action_bit(int32_t action);
 int32_t moui_a11y_core_windows_pattern_for_action(int32_t action);
 const char *moui_a11y_core_macos_priority(int32_t priority);
+const char *moui_a11y_core_ios_notification(int32_t priority);
 int32_t moui_a11y_core_windows_notification_processing(int32_t priority);
 int32_t moui_a11y_core_linux_live_priority(int32_t priority);
 int32_t moui_a11y_core_linux_state_bitset(int32_t state_flags,

@@ -137,6 +137,9 @@ extern "C" fn engine_windows_control_type_raw(role : Int32) -> Int32 = "moui_a11
 extern "C" fn engine_linux_role_raw(role : Int32) -> Int32 = "moui_a11y_host_engine_linux_role"
 
 ///|
+extern "C" fn engine_ios_trait_raw(role : Int32) -> Bytes = "moui_a11y_host_engine_ios_trait"
+
+///|
 extern "C" fn engine_action_label_raw(action : Int32) -> Bytes = "moui_a11y_host_engine_action_label"
 
 ///|
@@ -150,6 +153,9 @@ extern "C" fn engine_windows_pattern_for_action_raw(action : Int32) -> Int32 = "
 
 ///|
 extern "C" fn engine_macos_priority_raw(priority : Int32) -> Bytes = "moui_a11y_host_engine_macos_priority"
+
+///|
+extern "C" fn engine_ios_notification_raw(priority : Int32) -> Bytes = "moui_a11y_host_engine_ios_notification"
 
 ///|
 extern "C" fn engine_windows_notification_processing_raw(

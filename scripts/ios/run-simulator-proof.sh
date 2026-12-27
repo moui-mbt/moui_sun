@@ -29,6 +29,9 @@ rm -f \
   "$ARTIFACT_DIR/capabilities.json" \
   "$ARTIFACT_DIR/capabilities-run1.json" \
   "$ARTIFACT_DIR/capabilities-run2.json" \
+  "$ARTIFACT_DIR/a11y.json" \
+  "$ARTIFACT_DIR/a11y-run1.json" \
+  "$ARTIFACT_DIR/a11y-run2.json" \
   "$ARTIFACT_DIR/proof-console.log" \
   "$ARTIFACT_DIR/proof-console-run1.log" \
   "$ARTIFACT_DIR/proof-console-run2.log" \
@@ -238,6 +241,7 @@ for RUN in 1 2; do
     xcrun simctl get_app_container "$UDID" "$BUNDLE_ID" data 2>/dev/null || true)"
   PROOF_REPORT="$CONTAINER/Documents/ios-proof.json"
   CAPABILITY_REPORT="$CONTAINER/Documents/ios-capabilities.json"
+  A11Y_REPORT="$CONTAINER/Documents/ios-a11y.json"
   if [[ -z "$CONTAINER" || ! -f "$PROOF_REPORT" ]]; then
     write_failure_proof "the proof app did not write Documents/ios-proof.json" \
       "$LAUNCH_STATUS" "launch-${RUN}"
@@ -248,6 +252,10 @@ for RUN in 1 2; do
     fail_capability "simulator launch ${RUN} did not write Documents/ios-capabilities.json (launch status ${LAUNCH_STATUS})"
   fi
   cp "$CAPABILITY_REPORT" "$ARTIFACT_DIR/capabilities-run${RUN}.json"
+  if [[ ! -f "$A11Y_REPORT" ]]; then
+    fail_capability "simulator launch ${RUN} did not write Documents/ios-a11y.json (launch status ${LAUNCH_STATUS})"
+  fi
+  cp "$A11Y_REPORT" "$ARTIFACT_DIR/a11y-run${RUN}.json"
 done
 
 {
@@ -297,6 +305,35 @@ fi
 if ! cmp -s "$ARTIFACT_DIR/capabilities-run1.json" "$ARTIFACT_DIR/capabilities-run2.json"; then
   fail_capability "capability report bytes differed between simulator launch runs"
 fi
+
+cp "$ARTIFACT_DIR/a11y-run1.json" "$ARTIFACT_DIR/a11y.json"
+if ! cmp -s "$ARTIFACT_DIR/a11y-run1.json" "$ARTIFACT_DIR/a11y-run2.json"; then
+  fail_capability "iOS accessibility proof bytes differed between simulator launch runs"
+fi
+node - "$ARTIFACT_DIR/a11y.json" <<'NODE'
+const fs = require("node:fs");
+const report = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+if (report.schemaVersion !== 1 || report.kind !== "moui-sun-ios-a11y-proof") {
+  console.error(`iOS accessibility report has an unexpected schema/kind: ${JSON.stringify(report)}`);
+  process.exit(1);
+}
+if (!String(report.evidenceBoundary ?? "").includes("not-voiceover")) {
+  console.error("iOS accessibility report must declare its not-VoiceOver evidence boundary");
+  process.exit(1);
+}
+if (report.status === "passed") {
+  console.log("iOS accessibility proof: passed (UIKit seam observed; no VoiceOver/inspector claim)");
+} else if (report.status === "skipped") {
+  if (typeof report.reason !== "string" || !report.reason.startsWith("SKIP:")) {
+    console.error("skipped iOS accessibility report must carry an explicit SKIP: reason");
+    process.exit(1);
+  }
+  console.log(`iOS accessibility proof: SKIP: ${report.reason}`);
+} else {
+  console.error(`iOS accessibility proof status is ${report.status ?? "unknown"}; expected passed or skipped`);
+  process.exit(1);
+}
+NODE
 
 set +e
 FINALIZE_OUTPUT="$(run_bounded 60 node "$ROOT/scripts/ios/finalize-capability-report.mjs" \

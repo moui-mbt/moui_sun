@@ -29,6 +29,9 @@ extern int32_t moui_ios_capabilities_run(uint64_t view_handle,
                                          double layer_scale);
 extern moonbit_bytes_t moui_ios_capability_report(void);
 extern int32_t moui_ios_capability_report_length(void);
+extern int32_t moui_ios_a11y_run(uint64_t view_handle);
+extern moonbit_bytes_t moui_ios_a11y_report(void);
+extern int32_t moui_ios_a11y_report_length(void);
 
 static uint64_t fnv1a_rgba(const uint8_t *pixels, size_t length) {
   uint64_t hash = 14695981039346656037ULL;
@@ -172,6 +175,28 @@ static BOOL write_capability_report(void) {
   return YES;
 }
 
+static BOOL write_a11y_report(void) {
+  NSString *directory = documents_directory();
+  NSString *path =
+      [directory stringByAppendingPathComponent:@"ios-a11y.json"];
+  const moonbit_bytes_t bytes = moui_ios_a11y_report();
+  const int32_t length = moui_ios_a11y_report_length();
+  if (bytes == NULL || length <= 0) {
+    fprintf(stderr,
+            "MOUI_IOS_A11Y report bytes are unavailable (length=%d)\n",
+            length);
+    return NO;
+  }
+  NSData *data = [NSData dataWithBytes:(const void *)bytes
+                                length:(NSUInteger)length];
+  if (data == nil || ![data writeToFile:path atomically:YES]) {
+    fprintf(stderr, "MOUI_IOS_A11Y report write failed: %s\n",
+            path.UTF8String);
+    return NO;
+  }
+  return YES;
+}
+
 static int run_proof(void) {
   moonbit_init();
 
@@ -291,6 +316,18 @@ static int run_proof(void) {
       capability_status,
       capability_report_written ? "written" : "missing",
       moui_ios_capability_report_length());
+  fflush(stdout);
+  // The UIKit accessibility seam proof is additional evidence only. It runs
+  // after the CPU route proof and never gates the route proof exit status;
+  // a non-NativeReady host writes an explicit skipped report instead.
+  const int32_t a11y_status = moui_ios_a11y_run(
+      (uint64_t)(__bridge void *)view);
+  const BOOL a11y_report_written = write_a11y_report();
+  printf(
+      "MOUI_IOS_A11Y status=%d report=%s length=%d\n",
+      a11y_status,
+      a11y_report_written ? "written" : "missing",
+      moui_ios_a11y_report_length());
   fflush(stdout);
   return [status isEqualToString:@"passed"] && capability_status == 0 &&
                  capability_report_written

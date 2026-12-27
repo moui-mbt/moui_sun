@@ -126,6 +126,19 @@ static const char *const kLinuxActions[MOUI_A11Y_ACTION_COUNT] = {
     "click", "focus", "toggle", "set-value", "increment",
     "decrement", "scroll", "show-menu", "dismiss"};
 
+/* UIKit accessibility trait tokens. UIAccessibilityTrait bit values are
+ * runtime constants, so the mapping table records the trait names the shim
+ * composes into accessibilityTraits. */
+static const char *const kIosTraits[MOUI_A11Y_ROLE_COUNT] = {
+    "button",     "selected",   "selected", "adjustable", "textField",
+    "staticText", "adjustable", "none",     "none",       "none",
+    "image",      "link",       "none",     "none",       "scrollable",
+    "none"};
+
+static const char *const kIosActions[MOUI_A11Y_ACTION_COUNT] = {
+    "press", "focus", "toggle", "setValue", "increment",
+    "decrement", "scroll", "showMenu", "dismiss"};
+
 static void set_reason(MouiA11yEngine *engine, const char *message) {
   if (engine == NULL) {
     return;
@@ -209,7 +222,7 @@ static int32_t string_equals(const uint8_t *left,
 
 MouiA11yEngine *moui_a11y_core_create(int32_t platform) {
   if (platform < MOUI_A11Y_PLATFORM_MACOS ||
-      platform > MOUI_A11Y_PLATFORM_LINUX) {
+      platform > MOUI_A11Y_PLATFORM_IOS) {
     return NULL;
   }
   MouiA11yEngine *engine = (MouiA11yEngine *)calloc(1, sizeof(MouiA11yEngine));
@@ -998,6 +1011,13 @@ int32_t moui_a11y_core_linux_role(int32_t role) {
   return kLinuxRoles[role];
 }
 
+const char *moui_a11y_core_ios_trait(int32_t role) {
+  if (!valid_role(role)) {
+    return "none";
+  }
+  return kIosTraits[role];
+}
+
 const char *moui_a11y_core_action_label(int32_t action) {
   if (!valid_action(action)) {
     return "invalid";
@@ -1017,6 +1037,9 @@ const char *moui_a11y_core_action_name(int32_t platform, int32_t action) {
   }
   if (platform == MOUI_A11Y_PLATFORM_LINUX) {
     return kLinuxActions[action];
+  }
+  if (platform == MOUI_A11Y_PLATFORM_IOS) {
+    return kIosActions[action];
   }
   return kActionLabels[action];
 }
@@ -1058,6 +1081,16 @@ const char *moui_a11y_core_macos_priority(int32_t priority) {
   }
   if (priority == MOUI_A11Y_PRIORITY_ASSERTIVE) {
     return "NSAccessibilityPriorityHigh";
+  }
+  return "";
+}
+
+const char *moui_a11y_core_ios_notification(int32_t priority) {
+  if (priority == MOUI_A11Y_PRIORITY_POLITE) {
+    return "UIAccessibilityAnnouncementNotification";
+  }
+  if (priority == MOUI_A11Y_PRIORITY_ASSERTIVE) {
+    return "UIAccessibilityAnnouncementNotification";
   }
   return "";
 }

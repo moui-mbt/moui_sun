@@ -309,7 +309,7 @@ fn[H : @a11y.AccessibilityHost] accessibility_hosts_test_bridge_contract(
 }
 
 ///|
-test "macOS, Windows, and Linux deterministic seams share the bridge contract" {
+test "macOS, Windows, Linux, and iOS deterministic seams share the bridge contract" {
   accessibility_hosts_test_bridge_contract(
     @macos.MacAccessibilityHost::deterministic(),
   )
@@ -318,6 +318,9 @@ test "macOS, Windows, and Linux deterministic seams share the bridge contract" {
   )
   accessibility_hosts_test_bridge_contract(
     @linux.LinuxAccessibilityHost::deterministic(),
+  )
+  accessibility_hosts_test_bridge_contract(
+    @ios.IosAccessibilityHost::deterministic(),
   )
 }
 
@@ -385,6 +388,38 @@ test "Windows deterministic seam disposes idempotently and rejects later bridge 
   assert_eq(
     bridge.request_focus("save"),
     Err(@a11y.UnsupportedHost("windows-uia")),
+  )
+}
+
+///|
+test "iOS deterministic seam disposes idempotently and rejects later bridge calls" {
+  let host = @ios.IosAccessibilityHost::deterministic()
+  let bridge = @a11y.AccessibilityBridge::new(host)
+  assert_eq(bridge.publish(accessibility_hosts_test_first_tree()), Ok(1))
+  let seam = bridge.host()
+  seam.dispose()
+  seam.dispose()
+  assert_eq(seam.availability(), @ios.IosAccessibilityAvailability::Disposed)
+  assert_eq(seam.published_revision(), 0)
+  match seam.published_tree() {
+    None => ()
+    Some(_) => fail("disposed iOS host must drop its published tree")
+  }
+  assert_eq(seam.stats().live_revision, 0)
+  assert_eq(seam.announcements(), [])
+  assert_eq(seam.focus_requests(), [])
+  assert_eq(seam.queued_actions(), [])
+  assert_eq(
+    bridge.publish(accessibility_hosts_test_first_tree()),
+    Err(@a11y.UnsupportedHost("ios-uikit")),
+  )
+  assert_eq(
+    bridge.announce("After dispose"),
+    Err(@a11y.UnsupportedHost("ios-uikit")),
+  )
+  assert_eq(
+    bridge.request_focus("save"),
+    Err(@a11y.UnsupportedHost("ios-uikit")),
   )
 }
 

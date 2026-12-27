@@ -202,6 +202,10 @@ test "mapping tables cover the bounded role and action catalogs" {
   let linux_roles : Array[Int32] = [
     43, 7, 44, 62, 79, 116, 51, 31, 32, 16, 27, 88, 42, 99, 49, 67,
   ]
+  let ios_traits : Array[String] = [
+    "button", "selected", "selected", "adjustable", "textField", "staticText", "adjustable",
+    "none", "none", "none", "image", "link", "none", "none", "scrollable", "none",
+  ]
   let roles : Array[@a11y.AccessibilityRole] = [
     @a11y.Button,
     @a11y.Checkbox,
@@ -228,11 +232,13 @@ test "mapping tables cover the bounded role and action catalogs" {
     assert_eq(macos_role(code), mac_roles[index])
     assert_eq(windows_control_type(code), windows_types[index])
     assert_eq(linux_role(code), linux_roles[index])
+    assert_eq(ios_trait(code), ios_traits[index])
   }
   assert_eq(role_label(99), "invalid")
   assert_eq(macos_role(99), "AXUnknown")
   assert_eq(windows_control_type(99), 0)
   assert_eq(linux_role(99), 67)
+  assert_eq(ios_trait(99), "none")
 
   let action_labels : Array[String] = [
     "press", "focus", "toggle", "set_value", "increment", "decrement", "scroll",
@@ -249,6 +255,10 @@ test "mapping tables cover the bounded role and action catalogs" {
   let linux_actions : Array[String] = [
     "click", "focus", "toggle", "set-value", "increment", "decrement", "scroll",
     "show-menu", "dismiss",
+  ]
+  let ios_actions : Array[String] = [
+    "press", "focus", "toggle", "setValue", "increment", "decrement", "scroll", "showMenu",
+    "dismiss",
   ]
   let windows_patterns : Array[Int32] = [
     10000, 0, 10015, 10002, 10003, 10003, 10004, 0, 10009,
@@ -275,11 +285,13 @@ test "mapping tables cover the bounded role and action catalogs" {
       windows_actions[index],
     )
     assert_eq(action_name(linux_platform_code(), code), linux_actions[index])
+    assert_eq(action_name(ios_platform_code(), code), ios_actions[index])
     assert_eq(action_bit(code), 1 << index)
     assert_eq(windows_pattern_for_action(code), windows_patterns[index])
   }
   assert_eq(action_label(99), "invalid")
   assert_eq(action_name(linux_platform_code(), 99), "")
+  assert_eq(action_name(ios_platform_code(), 99), "")
   assert_eq(action_bit(99), 0)
   assert_eq(windows_pattern_for_action(99), 0)
 }
@@ -315,6 +327,16 @@ test "priority and state mappings preserve bounded platform encodings" {
     2,
   )
   assert_eq(macos_priority_name(99), "")
+  assert_eq(
+    ios_notification_name(priority_code(@a11y.AnnouncementPriority::Polite)),
+    "UIAccessibilityAnnouncementNotification",
+  )
+  assert_eq(
+    ios_notification_name(priority_code(@a11y.AnnouncementPriority::Assertive)),
+    "UIAccessibilityAnnouncementNotification",
+  )
+  assert_eq(ios_notification_name(99), "")
+  assert_eq(ios_platform_code(), 4)
 
   let state = {
     ..@a11y.AccessibilityState::default(),
