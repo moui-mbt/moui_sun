@@ -68,6 +68,15 @@
       "promptTreeEntries": 18909,
       "observedTreeEntries": 16809,
       "note": "The recorded sparse metadata and tree scans observed 143 workspace members and 16,809 tree entries; the evidence records those observed counts instead of the preliminary prompt counts."
+    },
+    "fullCheckoutRestored": {
+      "command": "git -c http.version=HTTP/1.1 sparse-checkout disable && git -c http.version=HTTP/1.1 checkout -f HEAD",
+      "timeoutBudgetSecondsEach": 480,
+      "sparseCheckoutDisabled": true,
+      "headMatchesPinnedCommit": true,
+      "repositoryTreeEntries": 16809,
+      "repoCheckoutDiskMb": 478,
+      "note": "Full checkout restored from the existing partial-clone cache without refetching; HEAD verified against the pinned SHA. The sparse-era 45 MB / 544 KB figures above remain the original acquisition record."
     }
   },
   "toolchain": {
@@ -123,9 +132,16 @@
       "cargo": 21,
       "rustup": 716
     },
-    "linuxPackagesVerified": false,
+    "linuxPackagesVerified": true,
     "buildArtifactsOutsideRepository": true,
-    "status": "installed-outside-repository-runtime-unverified"
+    "status": "installed-outside-repository-runtime-verified",
+    "linuxPackageVerificationNote": "Verified by successful release link and headless runs; ldd on the built hello binary lists only linux-vdso, libgcc_s, libm, and libc. No package-manager audit was performed.",
+    "dynamicLinkDependenciesObserved": [
+      "linux-vdso.so.1",
+      "libgcc_s.so.1",
+      "libm.so.6",
+      "libc.so.6"
+    ]
   },
   "buildProbes": [
     {
@@ -183,6 +199,125 @@
       "maxRssKb": null,
       "failure": "Cargo timed out after 60 seconds while updating the crates.io index and git repository https://github.com/anomalyco/psychoscript. The captured warning reported less than 10 bytes/sec over the last 30 seconds; no compilation or binary produced.",
       "runtimeArtifact": false
+    },
+    {
+      "id": "rune-cpu-boot-lib-build",
+      "command": "cargo build --locked -p rune-cpu-boot --lib",
+      "status": "succeeded",
+      "exitCode": 0,
+      "wallTimeSeconds": 34.22,
+      "maxRssKb": 398672,
+      "runtimeArtifact": false,
+      "artifact": "/tmp/rune-544/target/debug/librune_cpu_boot.rlib"
+    },
+    {
+      "id": "hello-release-default-features",
+      "command": "cargo build --locked --release -p hello",
+      "status": "succeeded",
+      "exitCode": 0,
+      "wallTimeSeconds": 259.16,
+      "maxRssKb": 3113316,
+      "runtimeArtifact": true,
+      "binary": "/tmp/rune-544/target/release/hello",
+      "binarySha256": "f7f362ee04c5588510ece6279546eb9866038466efc3d790acff60e8e99af35a",
+      "headlessFlagsParsed": false,
+      "failure": "Release build without the rune/tooling feature does not parse headless flags (dev_tooling_enabled requires tooling/hot or debug devtools); --snap was ignored and the binary attempted OS windowing, failing on missing Wayland/X11."
+    },
+    {
+      "id": "hello-release-tooling",
+      "command": "cargo build --locked --release -p hello --features rune/tooling",
+      "status": "succeeded",
+      "exitCode": 0,
+      "wallTimeSeconds": 178.71,
+      "maxRssKb": 3186844,
+      "runtimeArtifact": true,
+      "binary": "/tmp/rune-544/target/release/hello",
+      "binarySha256": "62f955d6eaac77199e7426e8c8997ea5a788d7472d9b4e094031634e2ae0695e",
+      "binaryBytes": 45080896,
+      "headlessFlagsParsed": true
+    },
+    {
+      "id": "hello-snap-only-512",
+      "command": "RUNE_CPU_FIRST=only /tmp/rune-544/target/release/hello --size 512x512 --scale 1 --snap /tmp/rune-544/out/hello-only-512.png --until-idle 5",
+      "status": "succeeded",
+      "exitCode": 0,
+      "wallTimeSeconds": 0.04,
+      "maxRssKb": 31980,
+      "runtimeArtifact": true,
+      "pngPath": "/tmp/rune-544/out/hello-only-512.png",
+      "pngBytes": 4307,
+      "pngSha256": "ee6f8413b56ff586bec73aebbfbce80b59fafae45e32f89798f31967f5fcde2e",
+      "pngDimensions": [
+        512,
+        512
+      ],
+      "gpuInitMs": 1.4,
+      "frames": 302
+    },
+    {
+      "id": "hello-snap-only-512-repeat",
+      "command": "RUNE_CPU_FIRST=only /tmp/rune-544/target/release/hello --size 512x512 --scale 1 --snap /tmp/rune-544/out/hello-only-512-run2.png --until-idle 5",
+      "status": "succeeded",
+      "exitCode": 0,
+      "wallTimeSeconds": 0.04,
+      "maxRssKb": 31712,
+      "runtimeArtifact": true,
+      "pngPath": "/tmp/rune-544/out/hello-only-512-run2.png",
+      "pngBytes": 4307,
+      "pngSha256": "ee6f8413b56ff586bec73aebbfbce80b59fafae45e32f89798f31967f5fcde2e",
+      "pngDimensions": [
+        512,
+        512
+      ],
+      "gpuInitMs": 1.4,
+      "frames": 302
+    },
+    {
+      "id": "hello-snap-auto-512",
+      "command": "env -u RUNE_CPU_FIRST /tmp/rune-544/target/release/hello --size 512x512 --scale 1 --snap /tmp/rune-544/out/hello-auto-512.png --until-idle 5",
+      "status": "succeeded",
+      "exitCode": 0,
+      "wallTimeSeconds": 3.17,
+      "maxRssKb": 206564,
+      "runtimeArtifact": true,
+      "pngPath": "/tmp/rune-544/out/hello-auto-512.png",
+      "pngBytes": 4307,
+      "pngSha256": "ee6f8413b56ff586bec73aebbfbce80b59fafae45e32f89798f31967f5fcde2e",
+      "pngDimensions": [
+        512,
+        512
+      ],
+      "gpuInitMs": 447.4,
+      "frames": 302
+    },
+    {
+      "id": "hello-snap-off-512",
+      "command": "RUNE_CPU_FIRST=off /tmp/rune-544/target/release/hello --size 512x512 --scale 1 --snap /tmp/rune-544/out/hello-off-512.png --until-idle 5",
+      "status": "succeeded",
+      "exitCode": 0,
+      "wallTimeSeconds": 0.46,
+      "maxRssKb": 157304,
+      "runtimeArtifact": true,
+      "pngPath": "/tmp/rune-544/out/hello-off-512.png",
+      "pngBytes": 4307,
+      "pngSha256": "ee6f8413b56ff586bec73aebbfbce80b59fafae45e32f89798f31967f5fcde2e",
+      "pngDimensions": [
+        512,
+        512
+      ],
+      "gpuInitMs": 394.2,
+      "frames": 302
+    },
+    {
+      "id": "rune-cpu-boot-lib-tests",
+      "command": "cargo test --locked -p rune-cpu-boot --lib",
+      "status": "succeeded",
+      "exitCode": 0,
+      "wallTimeSeconds": 72.58,
+      "maxRssKb": 1382352,
+      "runtimeArtifact": false,
+      "testsPassed": 187,
+      "testsFailed": 0
     }
   ],
   "cargoLock": {
@@ -194,10 +329,10 @@
     "lockedPackageCount": 319
   },
   "sourceVerification": {
-    "status": "pinned-source-inspected-runtime-unverified",
+    "status": "pinned-source-inspected-runtime-verified-single-frame",
     "sourceRoot": "/tmp/rune-544/repo",
     "copiedSourceArtifacts": "/tmp/rune-544/sources",
-    "runtimeValidated": false,
+    "runtimeValidated": true,
     "entryPoints": [
       {
         "path": "crates/rune-host/src/app/headless.rs",
@@ -298,7 +433,7 @@
         "hardBlockerBehavior": "Hard non-degradable NeedsGpu blockers can trigger promote_cpu_to_gpu; degraded blockers paint a degraded scene with a one-time degraded diagnostic."
       },
       "sourceVerified": true,
-      "runtimeStatus": "not-run"
+      "runtimeStatus": "observed-three-cases"
     },
     "snapshot": {
       "sourceEntryPoint": "Application binary using rune-devtools::tooling::headless::run_headless_app",
@@ -330,18 +465,20 @@
       },
       "waitEnvironment": "RUNE_HEADLESS_WAIT=SECS delays startup for profiler attachment; it is not a CPU-selection control.",
       "runtimeChecks": {
-        "pngOutput": "not-run",
-        "dimensions": "not-run",
-        "channelAndAlphaOrientation": "not-run",
-        "nonblankPixels": "not-run",
-        "repeatDigestIdentity": "not-run",
-        "rendererKindCpuObservation": "not-run",
-        "forcedOnlySelection": "not-run",
-        "automaticFallbackSelection": "not-run",
-        "offGpuControlSelection": "not-run"
+        "pngOutput": "passed",
+        "dimensions": "passed-512x512",
+        "channelAndAlphaOrientation": "passed-rgba8-srgb-all-opaque",
+        "nonblankPixels": "passed-262144-of-262144",
+        "repeatDigestIdentity": "passed-identical-sha256",
+        "rendererKindCpuObservation": "inferred-only-via-gpu-init-skip",
+        "forcedOnlySelection": "passed-gpu-init-1.4ms",
+        "automaticFallbackSelection": "gpu-adapter-present-no-fallback-diagnostic",
+        "offGpuControlSelection": "passed-gpu-init-394.2ms"
       },
       "sourceVerified": true,
-      "runtimeValidated": false
+      "runtimeValidated": true,
+      "toolingFeatureRequirement": "Release builds parse headless flags only with the rune/tooling (or hot) feature, or debug devtools; the rune default feature set has devtools but not tooling, so a plain release hello ignores --snap and opens a window. The snapshot build uses --features rune/tooling.",
+      "pixelChannelRuntimeEvidence": "CPU path: retained premultiplied BGRA8 buffer is decoded via decode_readback_to_srgb_rgba8(raw, Bgra8Unorm, true) and unpremultiplied by premul_to_straight_rgba, then render::write_png writes the straight sRGB RGBA8 buffer unchanged. GPU path: mapped readback RGBA8 is passed to the same render::write_png. With the png feature, EncodeOptions stamps an sRGB chunk (observed in the PNG header). Decoded PNG is 8-bit RGBA, color type 6, all 262144 pixels alpha=255, 147 distinct colors, background 121314ff."
     },
     "changelog": {
       "source": "HEAD changelog",
@@ -356,41 +493,111 @@
     }
   },
   "runtimeValidation": {
-    "status": "not-run",
-    "blocker": "No compiled binary or executable headless run was produced; cargo test and cargo check were blocked before compilation.",
-    "linuxPackagesVerified": false,
-    "compiledBinaryProduced": false,
+    "status": "snapshot-proven-scene-measurement-unmeasured",
+    "linuxPackagesVerified": true,
+    "compiledBinaryProduced": true,
     "selectionCases": [
       {
         "id": "forced-only",
         "environment": "RUNE_CPU_FIRST=only",
         "sourceSelection": "CpuFirst::Only",
         "sourceExpectation": "Attach runtime sets RendererKind::Cpu and GPU initialization is skipped; degraded and hard blocker behavior follows the source rules.",
-        "runtimeStatus": "not-run",
-        "observedRendererKind": null,
-        "observedDiagnostics": []
+        "runtimeStatus": "observed",
+        "observedRendererKind": "RendererKind::Cpu (inferred: HeadlessCpu::attach_runtime sets it and GPU init is skipped; the kind is never printed)",
+        "observedDiagnostics": [
+          "rune: running headless because tooling flag --snap was consumed (pass app flags after --, or use --rune-snap)",
+          "rune: 302 frames in 0.03 s wall (9874.5 frames/s)",
+          "rune: 302 frames at 60 fps, gpu init 1.4 ms, first frame 9.15 ms, frame cpu mean 0.007 ms p50 0.006 p95 0.007 max 9.155, 12 instances",
+          "rune: animating frames 0 (cpu p50 0.000 p95 0.000 ms), at-rest frames 301 (the window draws none; forced cpu p50 0.006 p95 0.007 ms), layout nodes 4, glyphs 9"
+        ],
+        "gpuInitMs": 1.4,
+        "exitCode": 0,
+        "fallbackDiagnosticObserved": false,
+        "repeatDigestIdentical": true
       },
       {
         "id": "automatic-fallback",
         "environment": "RUNE_CPU_FIRST unset (default Auto)",
         "sourceSelection": "CpuFirst::Auto",
         "sourceExpectation": "GPU is attempted first; eligible no-adapter fallback can report the SurfaceCpuFallback diagnostic and CPU renderer. Actual fallback occurrence is unobserved.",
-        "runtimeStatus": "not-run",
-        "observedRendererKind": null,
-        "observedDiagnostics": []
+        "runtimeStatus": "observed-gpu-adapter-present",
+        "observedRendererKind": "RendererKind::Gpu (inferred: GPU init 447.4 ms and no fallback diagnostic; the kind is never printed)",
+        "observedDiagnostics": [
+          "rune: running headless because tooling flag --snap was consumed (pass app flags after --, or use --rune-snap)",
+          "rune: 302 frames in 2.68 s wall (112.6 frames/s)",
+          "rune: 302 frames at 60 fps, gpu init 447.4 ms, first frame 6.40 ms, frame cpu mean 0.005 ms p50 0.005 p95 0.010 max 6.404, 12 instances",
+          "rune: animating frames 0 (cpu p50 0.000 p95 0.000 ms), at-rest frames 301 (the window draws none; forced cpu p50 0.005 p95 0.010 ms), layout nodes 4, glyphs 9"
+        ],
+        "gpuInitMs": 447.4,
+        "exitCode": 0,
+        "fallbackDiagnosticObserved": false,
+        "noAdapterFallbackNote": "NoAdapter -> SurfaceCpuFallback path was NOT exercised: this host has Vulkan adapters (lvp and intel ICDs installed), so Auto took the GPU path. The fallback diagnostic remains source-verified only."
       },
       {
         "id": "off-gpu-control",
         "environment": "RUNE_CPU_FIRST=off",
         "sourceSelection": "CpuFirst::Off",
         "sourceExpectation": "GPU path, including software GL, is forced and CPU fallback is disabled.",
-        "runtimeStatus": "not-run",
-        "observedRendererKind": null,
-        "observedDiagnostics": []
+        "runtimeStatus": "observed",
+        "observedRendererKind": "RendererKind::Gpu (inferred: GPU init 394.2 ms; the kind is never printed)",
+        "observedDiagnostics": [
+          "rune: running headless because tooling flag --snap was consumed (pass app flags after --, or use --rune-snap)",
+          "rune: 302 frames in 0.04 s wall (7151.2 frames/s)",
+          "rune: 302 frames at 60 fps, gpu init 394.2 ms, first frame 5.96 ms, frame cpu mean 0.005 ms p50 0.005 p95 0.005 max 5.958, 12 instances",
+          "rune: animating frames 0 (cpu p50 0.000 p95 0.000 ms), at-rest frames 301 (the window draws none; forced cpu p50 0.005 p95 0.005 ms), layout nodes 4, glyphs 9"
+        ],
+        "gpuInitMs": 394.2,
+        "exitCode": 0,
+        "fallbackDiagnosticObserved": false,
+        "cpuFallbackDisabled": true
       }
     ],
-    "snapshotChecksRun": false,
-    "repeatDigestCompared": false
+    "snapshotChecksRun": true,
+    "repeatDigestCompared": true,
+    "buildEnvironment": "CARGO_HOME=$HOME/.cache/rune-bench/cargo RUSTUP_HOME=$HOME/.cache/rune-bench/rustup CARGO_TARGET_DIR=/tmp/rune-544/target CARGO_JOBS=32; total bounded budget 1200 s; build+snapshot phase completed in 516 s (03:11:32 to 03:20:08 Asia/Shanghai).",
+    "snapshotProof": {
+      "executable": "/tmp/rune-544/target/release/hello",
+      "buildCommand": "cargo build --locked --release -p hello --features rune/tooling",
+      "executableSha256": "62f955d6eaac77199e7426e8c8997ea5a788d7472d9b4e094031634e2ae0695e",
+      "executableBytes": 45080896,
+      "packageVersion": "0.0.1 (rune workspace version; upstream has no releases/tags, only 0.0.0-dev.N snapshots)",
+      "pinnedCommit": "285d8f17119505255758223823419e1d17cfd238",
+      "sizeFlagRationale": "hello defaults to 320x200; --size 512x512 sets the logical size. Headless scale defaults to 2.0; --scale 1 makes pixel dimensions round(512*1)=512 per axis.",
+      "untilIdleValue": 5,
+      "pngPath": "/tmp/rune-544/out/hello-only-512.png",
+      "pngSha256": "ee6f8413b56ff586bec73aebbfbce80b59fafae45e32f89798f31967f5fcde2e",
+      "pngBytes": 4307,
+      "dimensions": [
+        512,
+        512
+      ],
+      "bitDepth": 8,
+      "colorType": 6,
+      "srgbChunk": true,
+      "nonblankPixels": 262144,
+      "totalPixels": 262144,
+      "distinctColors": 147,
+      "alphaValues": [
+        255
+      ],
+      "repeatDigestIdentical": true,
+      "allFourSelectionRunsIdentical": true,
+      "timingBoundary": "gpu-init and frame-cpu lines are Rune headless pipeline diagnostics for the hello demo only. They are not benchmark samples, are not pooled with Sun draw-batch timings, and support no performance or superiority claim.",
+      "logs": [
+        "/tmp/rune-544/build-cpu-boot.log",
+        "/tmp/rune-544/build-hello-release.log",
+        "/tmp/rune-544/build-hello-tooling.log",
+        "/tmp/rune-544/run-only.log",
+        "/tmp/rune-544/run-only-2.log",
+        "/tmp/rune-544/run-auto.log",
+        "/tmp/rune-544/run-off.log",
+        "/tmp/rune-544/test-cpu-boot-lib.log"
+      ]
+    },
+    "rendererKindDirectlyObserved": false,
+    "rendererKindInferenceBasis": "Headless runs never print RendererKind. CPU is inferred for only from ensure_pixel_backend taking the CpuFirst::Only branch (HeadlessCpu::try_new + attach_runtime) with gpu init 1.4 ms, versus 394.2-447.4 ms GPU init in auto/off; GPU is inferred for auto/off from the real GPU init. The identical PNG digests across backends corroborate pixel identity, not the renderer kind.",
+    "degradedNeedsGpuObserved": false,
+    "degradedNeedsGpuNote": "hello has no GPU-only features, so degraded/hard NeedsGpu blockers, promote_cpu_to_gpu, and the degraded diagnostic were not exercised."
   },
   "measurement": {
     "status": "unmeasured",
@@ -399,7 +606,9 @@
     "pairedComparison": false,
     "sunComparisonAllowed": false,
     "sampleCount": 0,
-    "reason": "No adapter, compiled binary, snapshot, repeat digest, or timing samples exist. Rune headless render-pipeline timings are not equivalent to or poolable with Sun raster draw-batch frame timings."
+    "reason": "A single deterministic 512x512 hello snapshot is proven (see runtimeValidation.snapshotProof), but there is no nine-scene adapter, no scene executed, and no timing samples. Rune headless render-pipeline timings are not equivalent to or poolable with Sun raster draw-batch frame timings.",
+    "singleFrameSnapshotProven": true,
+    "sceneTimingsRecorded": false
   },
   "workloadReference": {
     "protocol": "tools/competitive-bench/README.md",
@@ -534,10 +743,12 @@
         "moduleVersion": "0.11.3"
       }
     ],
-    "boundary": "The guard fails closed and never checks out, fetches, or mutates the sibling checkout."
+    "boundary": "The guard fails closed and never checks out, fetches, or mutates the sibling checkout.",
+    "reverifiedAt": "2026-12-28",
+    "reverifiedResult": "Both cases still fail closed with identical observed values (default sibling missing; explicit HEAD 884e892dc348cea1222fb52f5923e7965ed0f55d)."
   },
   "scopeBoundaries": {
-    "mode": "feasibility-evidence-only",
+    "mode": "feasibility-evidence-plus-single-frame-snapshot-proof",
     "addedFiles": [
       "benchmarks/competitors/rune/README.md",
       "benchmarks/competitors/rune/evidence.json",
@@ -555,14 +766,18 @@
       "mergePublishTag": false
     },
     "runtimeMeasurementHarnessProven": false,
-    "runtimePerformancePrJustified": false
+    "runtimePerformancePrJustified": false,
+    "runtimeArtifactsOutsideRepository": true,
+    "snapshotArtifactsOutsideRepository": true
   },
   "remainingGaps": [
-    "Actual Rust compilation and rune-cpu-boot test execution.",
-    "Linux headless runtime dependency/package verification.",
-    "Runtime observations for forced-only, automatic fallback, and off GPU-control selection.",
-    "End-to-end --snap PNG generation, dimensions, channel/alpha orientation, nonblank pixels, and repeat digest identity.",
+    "NoAdapter automatic fallback (SurfaceCpuFallback) not exercised: the host has Vulkan adapters, so Auto took the GPU path; an adapter-less environment is needed.",
+    "RendererKind is never printed by headless runs; CPU/GPU attribution rests on gpu-init timing and the ensure_pixel_backend source branches, not a direct observation.",
+    "Degraded/hard NeedsGpu blockers, promote_cpu_to_gpu, and the degraded diagnostic not exercised (hello has no GPU-only features).",
+    "Linux package-manager audit not performed; runtime dependencies verified only by successful link, ldd, and headless runs.",
     "A framework-specific equivalent-workload adapter and correctness gate for the nine scenes.",
     "Paired protocol execution and raw sample collection before any comparison statement."
-  ]
+  ],
+  "runtimeObservedAt": "2026-12-28",
+  "snapshotProofStatus": "proven-single-deterministic-frame"
 }
