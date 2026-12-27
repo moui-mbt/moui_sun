@@ -33,6 +33,50 @@ test "Pixmap::blend_rect composites clipped rectangle" {
 }
 
 ///|
+test "Pixmap::blend_rect opaque and translucent SourceOver match blend_over" {
+  // The opaque-source blit and the translucent opaque-destination LUT must
+  // be byte-identical to `Color::blend_over` at every pixel, over opaque,
+  // mixed-alpha, and fully transparent destinations, including clipped
+  // rectangles that start off-pixmap.
+  let destinations : Array[@graphics.Color] = [
+    @graphics.Color::new(r=255, g=255, b=255, a=255),
+    @graphics.Color::new(r=17, g=93, b=211, a=255),
+    @graphics.Color::new(r=17, g=93, b=211, a=128),
+    @graphics.Color::new(r=17, g=93, b=211, a=1),
+    @graphics.Color::new(r=17, g=93, b=211, a=0),
+  ]
+  let sources : Array[@graphics.Color] = [
+    @graphics.Color::new(r=240, g=11, b=77, a=255),
+    @graphics.Color::new(r=240, g=11, b=77, a=1),
+    @graphics.Color::new(r=240, g=11, b=77, a=128),
+    @graphics.Color::new(r=240, g=11, b=77, a=254),
+  ]
+  for destination in destinations {
+    for source in sources {
+      let fast = @graphics.Pixmap::new(4, 3)
+      fast.clear(destination)
+      fast.blend_rect(-1, -1, 4, 4, source)
+      let reference = @graphics.Pixmap::new(4, 3)
+      reference.clear(destination)
+      for y in 0..<3 {
+        for x in 0..<3 {
+          reference.set_pixel(x, y, source.blend_over(destination))
+        }
+      }
+      for y in 0..<3 {
+        for x in 0..<4 {
+          if x < 3 {
+            assert_eq(fast.get_pixel(x, y), reference.get_pixel(x, y))
+          } else {
+            assert_eq(fast.get_pixel(x, y), destination)
+          }
+        }
+      }
+    }
+  }
+}
+
+///|
 test "Pixmap::blend_mask composites grayscale coverage" {
   let pixmap = @graphics.Pixmap::new(2, 2)
   pixmap.clear(@graphics.Color::white())
