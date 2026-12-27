@@ -8,6 +8,7 @@ pub struct SunD3D12Backend {
   priv mut context : UInt64
   priv target : @render.PresentTarget
   priv image_source : @render.HostImageSource
+  priv text_engine : @native_text.NativeTextEngine
   priv mut present_count : Int32
   priv mut failed : Bool
 }
@@ -24,6 +25,7 @@ pub fn SunD3D12Backend::bind_with_probe(
   surface : @render.HostSurface,
   probe~ : SunD3D12Probe,
   image_source~ : @render.HostImageSource = @render.HostImageSource::unavailable(),
+  text_engine~ : @native_text.NativeTextEngine = @native_text.native_noop_text_engine(),
 ) -> Result[SunD3D12Backend, String] {
   match @render_common.host_surface_metrics_error(surface) {
     Some(message) => return Err(message)
@@ -42,6 +44,7 @@ pub fn SunD3D12Backend::bind_with_probe(
     context,
     target,
     image_source,
+    text_engine,
     present_count: 0,
     failed: false,
   })
@@ -75,13 +78,35 @@ pub impl @backend.SunBackend for SunD3D12Backend with fn sun_backend_submit(
   if self.failed || self.context == 0UL {
     return @render.RenderFrameResult::new(presented=false)
   }
-  if !d3d12_frame_supported(frame) && !d3d12_image_frame_supported(frame) {
+  if !d3d12_frame_supported(frame) &&
+    !d3d12_image_frame_supported(frame) &&
+    !d3d12_text_frame_supported(frame) {
     self.failed = true
     return @render.RenderFrameResult::new(presented=false)
   }
   let logical_width = self.metrics.logical_size.width.to_int()
   let logical_height = self.metrics.logical_size.height.to_int()
-  let pixels = if d3d12_image_frame_supported(frame) {
+  let pixels = if d3d12_text_frame_supported(frame) {
+    match
+      d3d12_resolve_text_frame(
+        frame.commands,
+        logical_width,
+        logical_height,
+        self.metrics.scale_factor,
+        self.text_engine,
+      ) {
+      Ok(geometry) =>
+        d3d12_draw_text_with_context(
+          self.context,
+          logical_width,
+          logical_height,
+          frame.clear_color,
+          self.metrics.scale_factor,
+          geometry,
+        )
+      Err(error) => Err(error)
+    }
+  } else if d3d12_image_frame_supported(frame) {
     match d3d12_resolve_image_frame(frame.commands, self.image_source) {
       Ok(decoded) =>
         d3d12_draw_image_with_context(
@@ -162,7 +187,11 @@ pub fn SunD3D12Backend::to_renderer_session(
     render_frame=submission => {
       @backend.SunBackend::sun_backend_submit(self, submission.frame())
     },
-    text_system=() => @core.TextSystem::fallback(),
+    text_system=() => {
+      @native_text.native_text_system_with_cache(
+        @native_text.NativeTextCache::new_with_engine(self.text_engine),
+      )
+    },
     present_count=() => self.present_count,
     recover=_reason => @backend.SunBackend::sun_backend_recover(self),
     dispose=() => @backend.SunBackend::sun_backend_dispose(self),

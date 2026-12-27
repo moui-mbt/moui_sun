@@ -13,8 +13,8 @@ fn sun_d3d12_feature_status(
     Transform => Partial
     Opacity => Partial
     Image => Partial
+    Text => Partial
     Shadow
-    | Text
     | LayerCompositing
     | BlendMode
     | FilterEffect
@@ -43,10 +43,14 @@ fn sun_d3d12_feature_note(feature : @render.RendererFeature) -> String {
       "Opacity multiplies into the shared premultiplied vertex colour, and Windows CI observed the shared `opacity_nested` and `nested_opacity_transform` fixtures with repeat-identical checksums. Remaining: layer/group opacity, overlapping self-draw blending, and CPU parity."
     Image =>
       "A single `DrawImage` run over the visual subset is decoded to tightly packed RGBA8 (PNG/BMP/JPEG) and lowered through the shared texture wire into one native texture upload; the shared `draw_image_stretch` fixture is gated for the D3D12 proof and checks repeat-identical FNV-1a64 checksums when a D3D12 adapter is present. The proof-only `texture_composite` path remains available. Remaining: multiple images per frame, atlas/cache lifecycle, async delivery, Windows runtime evidence for the new fixture, and CPU parity."
+    Text =>
+      "A single `DrawText` run over the visual subset is laid out and rasterized by the injected text engine into one 1024x1024 RGBA8 coverage atlas page and lowered through the shared text wire into pipeline-1 glyph quads; the shared `draw_text_glyph_atlas` fixture proves ink placement, clip scissor and vertex opacity with repeat-identical FNV-1a64 checksums when a D3D12 adapter is present. Remaining: full shaping, emoji/colour glyphs, multiple runs and multiple atlas pages, atlas/cache lifecycle, Windows runtime evidence for the new fixture, and CPU parity."
     _ => {
       let remaining = match feature {
         Image =>
           "multiple images per frame, atlas/cache lifecycle, async delivery, Windows runtime evidence for the new fixture, and CPU parity"
+        Text =>
+          "full shaping, emoji/colour glyphs, multiple runs and multiple atlas pages, atlas/cache lifecycle, Windows runtime evidence for the new fixture, and CPU parity"
         _ => "full implementation, Windows runtime evidence, and CPU parity"
       }
       "Not implemented in the public D3D12 pass: " +

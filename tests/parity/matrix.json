@@ -1420,7 +1420,8 @@
       "PushClip/PopClip",
       "PushTransform/PopTransform",
       "PushOpacity/PopOpacity",
-      "DrawImage (single, visual subset only)"
+      "DrawImage (single, visual subset only)",
+      "DrawText (single run, one atlas page only)"
     ],
     "proofFeatures": [
       "fill_rect",
@@ -1439,7 +1440,8 @@
       "opacity_nested",
       "nested_opacity_transform",
       "texture_composite",
-      "draw_image_stretch"
+      "draw_image_stretch",
+      "draw_text_glyph_atlas"
     ],
     "gateRejectedProofFeatures": [
       "stroke_rect",
@@ -1471,7 +1473,7 @@
       "StrokeRect",
       "StrokeRoundedRect",
       "StrokeRoundedRectBrush",
-      "DrawText",
+      "DrawText beyond a single run on one atlas page (multiple runs/pages, shaping, emoji/colour glyphs)",
       "DrawShadow",
       "DrawPath",
       "DrawShaderEffect",
@@ -1589,10 +1591,11 @@
       "Windows D3D12 physical-desktop L3 or real-display presentation (hidden-HWND WARP virtual-window proof is recorded separately in presentationObservation)",
       "Windows D3D12 hardware-adapter runtime proof beyond WARP",
       "D3D12 rotated/skewed/non-uniform transforms, layer-group opacity, self-overlap opacity, and transformed texture draws",
-      "D3D12 public image, text, path, shadow, layer, filter, shader-effect, rounded/path-clip, platform-view, and overlay passes; strokes and multi-stop/conic StopsGradient brushes are gate-rejected to CPU",
+      "D3D12 text beyond the bounded single-DrawText single-atlas-page proof (full shaping, emoji/colour glyphs, multi-run, multi-page), public image, path, shadow, layer, filter, shader-effect, rounded/path-clip, platform-view, and overlay passes; strokes and multi-stop/conic StopsGradient brushes are gate-rejected to CPU",
       "cross-driver pixel parity against the CPU renderer"
     ],
-    "singleImage": "A single DrawImage run over the visual subset is decoded to tightly packed RGBA8 (PNG/BMP/JPEG) and lowered through the shared texture wire into one native texture upload; the shared draw_image_stretch fixture proves the four-quadrant PNG at 64x64 with repeat-identical FNV-1a64 checksums. A second DrawImage, a missing or undecodable source, or an image run outside the visual subset takes the one-shot CPU fallback. There is no atlas/cache lifecycle, async delivery, or full image parity; the internal texture_composite proof path remains available. The draw_image_stretch fixture is gated for the D3D12 proof and checks repeat-identical FNV-1a64 checksums when a D3D12 adapter is present; Windows runtime evidence for this fixture is pending PR CI."
+    "singleImage": "A single DrawImage run over the visual subset is decoded to tightly packed RGBA8 (PNG/BMP/JPEG) and lowered through the shared texture wire into one native texture upload; the shared draw_image_stretch fixture proves the four-quadrant PNG at 64x64 with repeat-identical FNV-1a64 checksums. A second DrawImage, a missing or undecodable source, or an image run outside the visual subset takes the one-shot CPU fallback. There is no atlas/cache lifecycle, async delivery, or full image parity; the internal texture_composite proof path remains available. The draw_image_stretch fixture is gated for the D3D12 proof and checks repeat-identical FNV-1a64 checksums when a D3D12 adapter is present; Windows runtime evidence for this fixture is pending PR CI.",
+    "singleText": "A single DrawText run over the visual subset is laid out and rasterized by the injected text engine into one 1024x1024 RGBA8 coverage atlas page and lowered through the shared text wire into pipeline-1 glyph quads; the shared draw_text_glyph_atlas fixture proves ink placement, clip scissor and vertex opacity with repeat-identical FNV-1a64 checksums when a D3D12 adapter is present. A second run, an image run, layers, filters, or a run the engine cannot lay out or rasterize onto page 0 takes the one-shot CPU fallback. There is no full shaping, emoji/colour glyph support, multi-run or multi-page text, atlas/cache lifecycle, CPU parity, physical-desktop L3, or physical GPU hardware evidence; Windows runtime evidence for this fixture is pending PR CI."
   },
   "capabilities": [
     {

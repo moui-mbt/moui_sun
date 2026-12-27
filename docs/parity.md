@@ -546,19 +546,21 @@ lifecycle, async delivery, or full image parity; the internal
 `texture_composite` proof path remains available.
 
 A frame carrying exactly one `DrawText` run over the visual subset takes a
-Vulkan or GLES glyph-atlas path: the injected text engine lays out and
-rasterizes the run into one 1024x1024 RGBA8 coverage atlas page, lowered
-through the shared text wire into pipeline-1 glyph quads that honor
-placement, rect clip, transform and vertex opacity. The shared
+Vulkan, GLES or D3D12 glyph-atlas path: the injected text engine lays out
+and rasterizes the run into one 1024x1024 RGBA8 coverage atlas page,
+lowered through the shared text wire into pipeline-1 glyph quads that
+honor placement, rect clip, transform and vertex opacity. The shared
 `draw_text_glyph_atlas` fixture (synthetic coverage engine) proves ink
 placement, clip scissor and half-opacity with repeat-identical FNV-1a64
-checksums on both backends (`6611460756659092933` on this host). A second
-run, an image run, layers, filters, a run the engine cannot lay out or
-rasterize onto page 0, full shaping, emoji/colour glyphs, multiple runs and
-multiple atlas pages all gate-reject to the one-shot CPU fallback; D3D12 and
-Metal keep their existing text gates unchanged. This is a partial,
-offscreen-proven text subset — not full GPU text parity, not a physical L3
-result, and not hardware-GPU evidence.
+checksums on Vulkan and GLES (`6611460756659092933` on this host); the
+D3D12 proof targets the same checksum and 24 non-clear pixels on WARP
+pending Windows CI. A second run, an image run, layers, filters, a run
+the engine cannot lay out or rasterize onto page 0, full shaping,
+emoji/colour glyphs, multiple runs and multiple atlas pages all
+gate-reject to the one-shot CPU fallback; Metal keeps its existing text
+gate unchanged. This is a partial, offscreen-proven text subset — not
+full GPU text parity, not a physical L3 result, and not hardware-GPU
+evidence.
 
 ## D3D12 proof
 
@@ -679,11 +681,20 @@ through the shared texture wire into one native texture upload; the shared
 `draw_image_stretch` fixture is gated for the D3D12 proof and checks
 repeat-identical FNV-1a64 checksums when a D3D12 adapter is present. A second
 `DrawImage`, a missing or undecodable source, or an image run outside the
-visual subset takes the one-shot CPU fallback. Text, paths, shadows, layers,
-retained layers, filters, shader effects, rounded/path clips, and unsupported
-commands also take the one-shot CPU fallback. Capability rows report Rect,
-RoundedRect, and Gradient supported; Clip, Transform, Opacity, and Image
-partial; the remainder gap. A bound D3D12
+visual subset takes the one-shot CPU fallback. A frame carrying exactly one
+`DrawText` run over the visual subset takes the bounded single-atlas glyph
+path described above: one 1024x1024 RGBA8 coverage atlas page lowered
+through the shared text wire into pipeline-1 quads via a `PSMainText`
+pipeline state, with a second run, an image run, layers, filters, or a run
+the engine cannot lay out or rasterize onto page 0 gate-rejecting to the
+one-shot CPU fallback; the shared `draw_text_glyph_atlas` fixture targets
+the same repeat-identical FNV-1a64 checksum (`6611460756659092933`) and
+24 non-clear pixels observed by Vulkan/GLES, pending Windows CI. Paths,
+shadows, layers, retained layers, filters, shader effects,
+rounded/path clips, and unsupported commands also take the one-shot CPU
+fallback. Capability rows report Rect, RoundedRect, and Gradient
+supported; Clip, Transform, Opacity, Image, and Text partial; the
+remainder gap. A bound D3D12
 session pairs a pre-bound CPU companion: unsupported commands, failed
 submission, or injected context loss activate CPU once with a full repaint,
 expose the recovery count, dispose idempotently, and never retry D3D12 on later

@@ -6,9 +6,11 @@
 //
 // The command stream is the shared 76-byte Metal visual wire format. This file
 // mirrors the small ABI surface it touches in `d3d12_abi.h`, just as the Vulkan
-// route mirrors its loader ABI. The proof pass is deliberately visual-only:
-// text, images, layers, filters, shadows, paths, and platform-view overlays are
-// rejected before submission so the hybrid route can fall back to CPU once.
+// route mirrors its loader ABI. The proof pass is deliberately bounded: the
+// visual subset plus a single DrawText run lowered through the shared text
+// wire into one 1024x1024 RGBA8 coverage atlas page (pipeline 1). Layers,
+// filters, shadows, paths and platform-view overlays are rejected before
+// submission so the hybrid route can fall back to CPU once.
 
 #if defined(_WIN32)
 
@@ -300,6 +302,7 @@ typedef struct {
   void *fence;
   void *root_signature;
   void *pipeline;
+  void *text_pipeline;
   void *image_pipeline;
   void *composite_pipeline;
   void *rtv_heap;
@@ -500,6 +503,7 @@ static void sun_d3d12_destroy_context(SunD3D12Context *context) {
   sun_d3d12_release(context->swapchain);
   sun_d3d12_release(context->presentation_rtv_heap);
   sun_d3d12_release(context->pipeline);
+  sun_d3d12_release(context->text_pipeline);
   sun_d3d12_release(context->image_pipeline);
   sun_d3d12_release(context->composite_pipeline);
   sun_d3d12_release(context->root_signature);
@@ -887,6 +891,10 @@ static const char *const SUN_D3D12_HLSL_SOURCE =
   "float4 PSMainImage(VSOut input) : SV_Target {\n"
   "  return sourceTexture.Sample(imageSampler, input.uv) * input.color0.a;\n"
   "}\n"
+  "float4 PSMainText(VSOut input) : SV_Target {\n"
+  "  float4 tinted = input.color0 * sourceTexture.Sample(imageSampler, input.uv);\n"
+  "  return float4(tinted.rgb * tinted.a, tinted.a);\n"
+  "}\n"
   "float4 PSMainComposite(VSOut input) : SV_Target {\n"
   "  float4 sampleColor = sourceTexture.Sample(imageSampler, input.uv);\n"
   "  float alpha = sampleColor.a;\n"
@@ -1232,6 +1240,11 @@ static int sun_d3d12_create_context_objects(SunD3D12Context *context) {
   if (!sun_d3d12_create_pipeline(context, "PSMain",
                                  SUN_DXGI_FORMAT_R8G8B8A8_UNORM,
                                  &context->pipeline)) {
+    return SUN_D3D12_UNSUPPORTED;
+  }
+  if (!sun_d3d12_create_pipeline(context, "PSMainText",
+                                 SUN_DXGI_FORMAT_R8G8B8A8_UNORM,
+                                 &context->text_pipeline)) {
     return SUN_D3D12_UNSUPPORTED;
   }
   if (!sun_d3d12_create_pipeline(context, "PSMainImage",
@@ -1752,20 +1765,39 @@ static int sun_d3d12_draw_proof(SunD3D12Context *context,
     return 0;
   }
   int needs_texture = 0;
+  int has_text_item = 0;
+  int has_image_item = 0;
+  int has_composite_item = 0;
   for (int32_t index = 0; index < item_count; index++) {
     const uint8_t *item = items + index * SUN_D3D12_ITEM_BYTES;
     int32_t pipeline = sun_d3d12_read_i32(item, 24);
     int32_t owner = sun_d3d12_read_i32(item, 32);
     int32_t first = sun_d3d12_read_i32(item, 0);
     int32_t count = sun_d3d12_read_i32(item, 4);
-    if ((pipeline != 0 && pipeline != 2 && pipeline != 3) ||
+    // Visual items use pipeline 0; the single-atlas glyph path uses pipeline
+    // 1 and proof-only texture items use pipelines 2 (image) and 3
+    // (composite). A text item must be the only texture item in the pass:
+    // this draw uploads exactly one texture, so mixing a glyph atlas with an
+    // image texture would sample the wrong buffer. Any other pipeline or
+    // owner scope is outside this offscreen pass and must be rejected.
+    if ((pipeline != 0 && pipeline != 1 && pipeline != 2 && pipeline != 3) ||
         (owner != -1 && owner != 0) ||
         first < 0 || count <= 0 || first + count > vertex_count) {
       return 0;
     }
+    if (pipeline == 1) {
+      has_text_item = 1;
+    } else if (pipeline == 2) {
+      has_image_item = 1;
+    } else if (pipeline == 3) {
+      has_composite_item = 1;
+    }
     if (pipeline != 0) {
       needs_texture = 1;
     }
+  }
+  if (has_text_item && (has_image_item || has_composite_item)) {
+    return 0;
   }
   if (needs_texture) {
     if (texture_width <= 0 || texture_height <= 0 || texture_bytes < 0 ||
@@ -2024,7 +2056,9 @@ static int sun_d3d12_draw_proof(SunD3D12Context *context,
       last_scissor_right = scissor.right;
       last_scissor_bottom = scissor.bottom;
       void *item_pipeline = context->pipeline;
-      if (pipeline == 2) {
+      if (pipeline == 1) {
+        item_pipeline = context->text_pipeline;
+      } else if (pipeline == 2) {
         item_pipeline = context->image_pipeline;
       } else if (pipeline == 3) {
         item_pipeline = context->composite_pipeline;
