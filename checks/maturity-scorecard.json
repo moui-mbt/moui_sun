@@ -147,7 +147,7 @@
       ],
       "remaining": [
         "TextShaping and EmojiText are partial in the provider catalog.",
-        "iOS TextShaping and EmojiText remain partial on the simulator: bounded Latin CoreText paragraph/caret behavior and bounded COLR v0/CPAL two-layer pixels are observed, not full shaping, color-emoji clusters, COLR v1 paints, or glyph-ink coverage.",
+        "iOS TextShaping and EmojiText remain partial on the simulator: bounded Latin CoreText paragraph/caret behavior and bounded COLR v0/CPAL two-layer pixels are observed (EmojiText tightened to exact layer-boundary probes and exact color-glyph diagnostic fields, fail-closed to UNSUPPORTED without the color face), not full shaping, color-emoji clusters, COLR v1 paints, or glyph-ink coverage.",
         "Desktop HarfBuzz/CoreText/DirectWrite reports prove only host-local system-font fixture cases on their matching hosts, not cross-platform glyph-id identity, physical-desktop L3, full paragraph layout, or full shaping parity; missing SDKs or fonts emit explicit SKIP or compile-only status rather than a fabricated pass.",
         "Full UBA property tables, BN handling, multi-paragraph base direction, and BD16 canonical-equivalent bracket resolution remain unproved.",
         "COLR v1 variation paints/store, PaintComposite, PaintClipList, PaintColrGlyph, composite-glyph clips, exact two-circle radial interpolation, linear p2 behavior, and full color-emoji shaping remain unproved.",

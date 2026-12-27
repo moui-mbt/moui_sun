@@ -26,7 +26,7 @@ const PARTIAL_CLIP_REASON =
 const PARTIAL_SHAPING_REASON =
   "PARTIAL: bounded Latin CoreText measurement, CPU paragraph/caret layout, and deterministic glyph-ink probes for two distinct glyph boxes are observed; complex-script shaping, kerning/ligature shaping, and emoji shaping remain unobserved.";
 const PARTIAL_EMOJI_REASON =
-  "PARTIAL: bounded COLR v0/CPAL two-layer color-glyph pixels are observed; full color-emoji clusters, COLR v1 paints, and glyph-ink coverage remain unobserved.";
+  "PARTIAL: bounded COLR v0/CPAL two-layer color-glyph pixels are observed at the exact red/green layer boundary, with exact color-glyph diagnostic fields for one covered glyph; full color-emoji clusters, COLR v1 paints, and glyph-ink coverage remain unobserved.";
 const PARTIAL_ASYNC_IMAGE_REASON =
   "PARTIAL: in-memory async image Loading/Ready state transitions and completion through background_io=true are observed without network; real host async I/O scheduling, retry/cancellation, and threaded delivery remain unobserved.";
 
@@ -260,7 +260,9 @@ export const IOS_CAPABILITY_CATALOG = [
       "colr-v0-two-layer-glyph",
       "cpal-palette-two-colors",
       "color-glyph-raster",
+      "colr-v0-layer-boundary-probes",
       "emoji-fallback-diagnostic",
+      "emoji-diagnostic-exact-fields",
     ],
     expectedStatus: "partial",
     partialReason: PARTIAL_EMOJI_REASON,

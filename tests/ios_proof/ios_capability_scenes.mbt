@@ -760,7 +760,7 @@ fn ios_capability_scene_definition(
         bg_green: 255,
         bg_blue: 255,
         bg_alpha: 255,
-        probes: [(4, 14), (14, 14), (24, 14)],
+        probes: [(4, 14), (9, 14), (10, 14), (14, 14), (24, 14)],
         font_family: Some(ios_capability_scene_emoji_font_family()),
         font_bytes: Some(ios_capability_colr_cpal_font_bytes()),
         async_image: false,
@@ -976,9 +976,22 @@ fn ios_capability_scene_render_fresh(
       text="A",
       font=ios_capability_scene_font_spec(family),
     )
+    // Discriminating color-glyph observation for "A": the COLR fixture face
+    // must resolve the single covered glyph directly (no missing chars, one
+    // glyph, one cluster, advance/height 10), with the COLR/CPAL color-mask
+    // format. A coverage-mask fallback, a dropped glyph, or an unbound
+    // diagnostic must not satisfy the gate.
     emoji_diagnostic_observed = diagnostic.glyph_format() ==
       "colr-cpal-color-mask" &&
-      diagnostic.deterministic_color_emoji_ready()
+      diagnostic.deterministic_color_emoji_ready() &&
+      diagnostic.missing_char_count() == 0 &&
+      diagnostic.covered_char_count() == 1 &&
+      diagnostic.glyph_count() == 1 &&
+      diagnostic.cluster_count() == 1 &&
+      diagnostic.glyph_width() == 10 &&
+      diagnostic.glyph_height() == 10 &&
+      diagnostic.fallback_character() == 65 &&
+      diagnostic.requested_font_family() == family
   }
   let frame = match frames.last() {
     Some(value) => value

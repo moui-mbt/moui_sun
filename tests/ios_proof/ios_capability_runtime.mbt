@@ -248,22 +248,37 @@ fn ios_capability_scene_semantics_observed(
       ios_capability_probe_white(execution.probes[3])
     }
     "EmojiText" => {
-      guard execution.probes.length() == 3 &&
+      guard execution.probes.length() == 5 &&
         execution.emoji_diagnostic_observed else {
         return false
       }
-      let half_green = execution.probes[1]
+      // Layer-boundary discrimination: (9, 14) is the last physical pixel
+      // of the opaque red layer and (10, 14) the first of the 50%-alpha
+      // green layer. A merged, single-layer, or off-by-one raster fails.
+      let last_red = execution.probes[1]
+      let first_half_green = execution.probes[2]
+      let half_green = execution.probes[3]
       execution.probes[0].red >= 230 &&
       execution.probes[0].green <= 24 &&
       execution.probes[0].blue <= 24 &&
       execution.probes[0].alpha >= 250 &&
+      last_red.red >= 230 &&
+      last_red.green <= 24 &&
+      last_red.blue <= 24 &&
+      last_red.alpha >= 250 &&
+      first_half_green.green >= 230 &&
+      first_half_green.red >= 100 &&
+      first_half_green.red <= 165 &&
+      first_half_green.blue >= 100 &&
+      first_half_green.blue <= 165 &&
+      first_half_green.alpha >= 250 &&
       half_green.green >= 230 &&
       half_green.red >= 100 &&
       half_green.red <= 165 &&
       half_green.blue >= 100 &&
       half_green.blue <= 165 &&
       half_green.alpha >= 250 &&
-      ios_capability_probe_white(execution.probes[2])
+      ios_capability_probe_white(execution.probes[4])
     }
     "AsyncImage" => {
       guard execution.probes.length() == 4 &&
@@ -397,7 +412,7 @@ fn ios_capability_runtime_observation(
   }
   if id == "EmojiText" && !execution.emoji_diagnostic_observed {
     return ios_capability_unsupported_observation(
-      id, "UNSUPPORTED: EmojiText COLR v0/CPAL color-glyph diagnostic was not ready; bounded color-glyph raster was not observed.",
+      id, "UNSUPPORTED: EmojiText COLR v0/CPAL color-glyph diagnostic was not ready (exact glyph_format, coverage, glyph/cluster counts, and extent); bounded color-glyph raster was not observed.",
     )
   }
   if id == "AsyncImage" {

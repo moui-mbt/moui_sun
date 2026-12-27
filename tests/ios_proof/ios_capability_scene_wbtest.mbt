@@ -56,7 +56,9 @@ test "capability scenes record bounded LayerCompositing, text, emoji, and async 
   assert_eq(shaping.probes.length(), 4)
   let emoji = ios_capability_test_execute("EmojiText")
   assert_true(emoji.emoji_diagnostic_observed)
-  assert_eq(emoji.probes.length(), 3)
+  assert_eq(emoji.probes.length(), 5)
+  assert_eq(emoji.checksum, 14854132450383783221UL)
+  assert_eq(emoji.non_clear_pixels, 400)
   let async_image = ios_capability_test_execute("AsyncImage")
   assert_true(async_image.async_initial_frame is Some(_))
   assert_true(async_image.async_initial_non_clear_pixels > 0)
@@ -314,4 +316,144 @@ test "TextShaping layout observation rejects shifted caret geometry" {
     visual_order: { ..paragraph.visual_order, glyph_count: 1, },
   }
   assert_true(merged.visual_order.glyph_count != 2)
+}
+
+///|
+test "EmojiText layer-boundary probes pin the COLR layer seam" {
+  let execution = ios_capability_test_execute("EmojiText")
+  // The fixture glyph spans physical x 0..19 at scale 2; the red layer
+  // occupies x 0..9 and the 50%-alpha green layer x 10..19. Probes (9, 14)
+  // and (10, 14) bracket that seam, so a raster that merges the layers or
+  // shifts the boundary by one pixel fails even though the checksum and the
+  // coarse probes would still look plausible.
+  assert_eq(execution.probes.length(), 5)
+  assert_eq(execution.probes[0].x, 4)
+  assert_eq(execution.probes[0].y, 14)
+  assert_eq(execution.probes[1].x, 9)
+  assert_eq(execution.probes[1].y, 14)
+  assert_eq(execution.probes[2].x, 10)
+  assert_eq(execution.probes[2].y, 14)
+  assert_eq(execution.probes[3].x, 14)
+  assert_eq(execution.probes[3].y, 14)
+  assert_eq(execution.probes[4].x, 24)
+  assert_eq(execution.probes[4].y, 14)
+  assert_true(
+    execution.probes[0].red >= 230 &&
+    execution.probes[0].green <= 24 &&
+    execution.probes[0].blue <= 24,
+  )
+  assert_true(
+    execution.probes[1].red >= 230 &&
+    execution.probes[1].green <= 24 &&
+    execution.probes[1].blue <= 24,
+  )
+  assert_true(
+    execution.probes[2].green >= 230 &&
+    execution.probes[2].red >= 100 &&
+    execution.probes[2].red <= 165 &&
+    execution.probes[2].blue >= 100 &&
+    execution.probes[2].blue <= 165,
+  )
+  assert_true(
+    execution.probes[3].green >= 230 &&
+    execution.probes[3].red >= 100 &&
+    execution.probes[3].red <= 165,
+  )
+  assert_true(
+    execution.probes[4].red >= 250 &&
+    execution.probes[4].green >= 250 &&
+    execution.probes[4].blue >= 250,
+  )
+  assert_true(ios_capability_scene_semantics_observed("EmojiText", execution))
+  // A shifted boundary probe (last red pixel read as half-green) must not
+  // satisfy the semantics gate.
+  let shifted = {
+    ..execution,
+    probes: [
+      execution.probes[0],
+      execution.probes[2],
+      execution.probes[1],
+      execution.probes[3],
+      execution.probes[4],
+    ],
+  }
+  assert_true(!ios_capability_scene_semantics_observed("EmojiText", shifted))
+  let truncated = {
+    ..execution,
+    probes: [execution.probes[0], execution.probes[3], execution.probes[4]],
+  }
+  assert_true(!ios_capability_scene_semantics_observed("EmojiText", truncated))
+}
+
+///|
+test "EmojiText diagnostic requires exact COLR fields and fails closed without the color face" {
+  let renderer = @moui_sun_renderer.create_with_present_target(
+    ios_capability_scene_metrics(),
+    @moui_sun_renderer.SunPresentTarget::new(
+      description="emoji-diagnostic-guard",
+      present=_ => true,
+    ),
+  ) catch {
+    _ => fail("renderer creation failed")
+  }
+  renderer.register_font_bytes(
+    ios_capability_scene_emoji_font_family(),
+    ios_capability_colr_cpal_font_bytes(),
+  )
+  let font = ios_capability_scene_font_spec(
+    ios_capability_scene_emoji_font_family(),
+  )
+  let diagnostic = renderer.emoji_font_fallback_diagnostic(text="A", font~)
+  assert_eq(diagnostic.glyph_format(), "colr-cpal-color-mask")
+  assert_true(diagnostic.deterministic_color_emoji_ready())
+  assert_eq(diagnostic.missing_char_count(), 0)
+  assert_eq(diagnostic.covered_char_count(), 1)
+  assert_eq(diagnostic.glyph_count(), 1)
+  assert_eq(diagnostic.cluster_count(), 1)
+  assert_eq(diagnostic.glyph_width(), 10)
+  assert_eq(diagnostic.glyph_height(), 10)
+  assert_eq(diagnostic.fallback_character(), 65)
+  assert_eq(
+    diagnostic.requested_font_family(),
+    ios_capability_scene_emoji_font_family(),
+  )
+  // The same single character through the plain smoke font is a coverage
+  // mask, not a color glyph; the gate must reject it.
+  let plain = @moui_sun_renderer.create_with_present_target(
+    ios_capability_scene_metrics(),
+    @moui_sun_renderer.SunPresentTarget::new(
+      description="emoji-diagnostic-negative",
+      present=_ => true,
+    ),
+  ) catch {
+    _ => fail("renderer creation failed")
+  }
+  plain.register_font_bytes(
+    ios_capability_scene_text_font_family(),
+    @scene.smoke_font_bytes(),
+  )
+  let plain_diagnostic = plain.emoji_font_fallback_diagnostic(
+    text="A",
+    font=ios_capability_scene_font_spec(ios_capability_scene_text_font_family()),
+  )
+  assert_eq(plain_diagnostic.glyph_format(), "coverage-mask")
+  assert_true(!plain_diagnostic.deterministic_color_emoji_ready())
+  // A missing color-glyph diagnostic fails the whole observation closed.
+  let execution = ios_capability_test_execute("EmojiText")
+  let degraded = { ..execution, emoji_diagnostic_observed: false, }
+  let observation = ios_capability_runtime_observation(
+    "EmojiText",
+    Ok(degraded),
+    None,
+    0,
+    0,
+  )
+  assert_eq(observation.status, Unsupported)
+  assert_true(
+    observation.reason.has_prefix("UNSUPPORTED: EmojiText COLR v0/CPAL"),
+  )
+  assert_eq(observation.checksum, 0UL)
+  assert_eq(observation.non_clear_pixels, 0)
+  assert_eq(observation.probes.length(), 0)
+  assert_true(!observation.repeat_equal)
 }
