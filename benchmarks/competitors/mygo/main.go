@@ -568,7 +568,6 @@ func run() error {
 		protocol.ID = "mygo-paired-raster-512-v1"
 		protocol.TimedOperation = "ui.NewTester built once per scene (mount/layout/paint excluded); each timed Tester.Image() rasterizes the prebuilt display list on the CPU with MYGO_GPU=0 and allocates a 512x512 RGBA frame"
 		protocol.Clock = "Go time.Now/time.Since monotonic wall clock around each Tester.Image() call"
-		protocol.SceneIDs = []string{"rect", "rounded", "gradient", "shadow", "text", "image", "clip", "transform"}
 	}
 	boundary := WorkloadBoundary{
 		Class:         "full-headless-render-pipeline",
