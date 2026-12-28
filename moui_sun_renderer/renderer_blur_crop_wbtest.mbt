@@ -524,3 +524,36 @@ test "PopFilter non-blur filter is unchanged by the crop trigger" {
   assert_true(centre > 100)
   assert_true(centre < 200)
 }
+
+///|
+test "PopFilter filter canvas starts with an empty dirty region" {
+  // Regression for the merged-main offscreen: `push_transparent_offscreen_canvas`
+  // clears the filter canvas, and `Canvas::clear` marks the whole surface
+  // dirty. Without dropping that initialization mark, `PopFilter` sees
+  // full-surface bounds and the 60% crop trigger never fires. After a
+  // `PushFilter`, the active canvas must report an empty dirty region until
+  // content is drawn into the scope.
+  let target = SunPresentTarget::new(description="blur-crop-empty-dirty", present=_ => {
+    true
+  })
+  let renderer = create_with_present_target(
+    @core.SurfaceMetrics::from_logical(
+      size=@core.Size::new(width=64.0, height=64.0),
+      scale_factor=1.0,
+    ),
+    target,
+  )
+  renderer.push_transparent_offscreen_canvas()
+  assert_true(renderer.canvas.get_dirty_region().is_empty())
+  renderer.canvas.fill_rect(
+    28.0,
+    28.0,
+    8.0,
+    8.0,
+    @sun_graphics.Paint::new().set_color(@sun_graphics.Color::black()),
+  )
+  assert_true(
+    renderer.canvas.get_dirty_region().bounds() ==
+    Some(@sun_graphics.PixelRect::new(x=28, y=28, width=8, height=8)),
+  )
+}
