@@ -1373,7 +1373,41 @@ fn Canvas::blend_linear_gradient_fringe_row(
   let y_term = (y.to_double() + 0.5 - linear.y0) * linear.dy
   let mut dirty_start = end
   let mut dirty_end = first
+  let interior_first = band_lo.ceil().to_int().max(first)
+  let interior_last = (band_hi - 1.0).floor().to_int().min(end - 1)
   for px in first..<end {
+    // Band-interior pixels are fully covered by every sub-scanline, so
+    // their coverage is exactly 1.0: the sixteen outside pieces can
+    // never reach them. Skipping the sample scan here is what keeps
+    // the fused row cheaper than the buffered accumulate, which writes
+    // `weight` directly for the same pixels.
+    if px >= interior_first && px <= interior_last {
+      if self.blend_linear_gradient_pixel(
+          linear,
+          y,
+          px,
+          255,
+          y_term,
+          use_length,
+          linear.length_sq,
+          linear.x0,
+          linear.dx,
+          red_start,
+          red_delta,
+          green_start,
+          green_delta,
+          blue_start,
+          blue_delta,
+          alpha_start,
+          alpha_delta,
+          fully_opaque,
+          linear.spread,
+        ) {
+        dirty_start = dirty_start.min(px)
+        dirty_end = dirty_end.max(px + 1)
+      }
+      continue
+    }
     let mut coverage = 0.0
     let band_overlap = (band_hi.min((px + 1).to_double()) -
     band_lo.max(px.to_double())).max(0.0)
