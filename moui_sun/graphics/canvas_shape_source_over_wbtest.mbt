@@ -631,63 +631,10 @@ test "solid fringe fusion matches cover-buffer accumulation" {
 }
 
 ///|
-test "hoisted linear gradient sample matches sampler.sample" {
-  // The fill_path hoist must reproduce `sampler.sample` exactly: same
-  // inverse-then-dot order, same spread, same lerp. Sampled on a rotated
-  // grid over every spread, including points whose t leaves [0, 1].
-  let spreads : Array[PaintShaderSpread] = [Clamp, Repeat, Mirror, Decal]
-  let transforms : Array[Transform] = [
-    Transform::affine(a=0.82, b=0.28, c=-0.28, d=0.82, tx=13.0, ty=-4.0),
-    Transform::affine(a=1.31, b=-0.47, c=0.19, d=0.93, tx=-21.5, ty=17.25),
-  ]
-  for spread in spreads {
-    let shader = PaintShader::linear_gradient(
-      x0=-9.0,
-      y0=4.0,
-      x1=23.0,
-      y1=41.0,
-      start_color=Color::new(r=248, g=64, b=17, a=255),
-      end_color=Color::new(r=17, g=203, b=129, a=173),
-      spread~,
-    )
-    let paint = Paint::new().set_shader(shader)
-    for transform in transforms {
-      let canvas = Canvas::new(12, 12)
-      canvas.set_transform(transform)
-      let sampler = canvas.paint_sampler(paint)
-      match (sampler.linear, sampler.inverse) {
-        (Some(linear), Some(inverse)) =>
-          for y in 0..<12 {
-            for x in 0..<12 {
-              let device_x = x.to_double() * 3.25 - 7.0
-              let device_y = y.to_double() * 2.75 - 5.0
-              let hoisted = sun_sample_linear_gradient_hoisted(
-                inverse,
-                device_x,
-                device_y,
-                linear.x0,
-                linear.y0,
-                linear.dx,
-                linear.dy,
-                linear.length_sq,
-                linear.start_color,
-                linear.end_color,
-                linear.spread,
-              )
-              assert_eq(hoisted, sampler.sample(device_x, device_y))
-            }
-          }
-        _ => fail("expected a hoistable linear gradient with an inverse")
-      }
-    }
-  }
-}
-
-///|
-test "fill_path gradient hoist matches reference on opaque and mixed destinations" {
-  // The hoist only changes how the colour is computed, never the blend,
-  // so a rotated gradient fill must match the 4x4 reference pixel for
-  // pixel over opaque and non-opaque destinations alike.
+test "fill_path gradient matches reference on opaque and mixed destinations" {
+  // A rotated gradient fill must match the 4x4 reference pixel for
+  // pixel over opaque and non-opaque destinations alike, through the
+  // active-edge scan.
   let spreads : Array[PaintShaderSpread] = [Clamp, Repeat, Mirror, Decal]
   let path = Path::new()
     .add_rounded_rect(1.25, 2.25, 22.5, 17.75, 5.5)

@@ -570,39 +570,6 @@ fn sun_coverage_rows_contain_sorted(
 }
 
 ///|
-/// Sample a plain linear gradient through a hoisted inverse transform.
-///
-/// `inverse.apply` is spelled out component by component, in the same
-/// order as `Transform::apply`, and the gradient dot keeps the original
-/// `(x - x0) * dx + (y - y0) * dy` evaluation, so the result is the same
-/// `t` as `SunLinearGradientSampler::sample` on the inverse-mapped point.
-fn sun_sample_linear_gradient_hoisted(
-  inverse : Transform,
-  x : Double,
-  y : Double,
-  x0 : Double,
-  y0 : Double,
-  dx : Double,
-  dy : Double,
-  length_sq : Double,
-  start_color : Color,
-  end_color : Color,
-  spread : PaintShaderSpread,
-) -> Color {
-  let sample_x = inverse.a * x + inverse.b * y + inverse.tx
-  let sample_y = inverse.c * x + inverse.d * y + inverse.ty
-  let t = if length_sq > 0.000000001 {
-    apply_shader_spread(
-      ((sample_x - x0) * dx + (sample_y - y0) * dy) / length_sq,
-      spread,
-    )
-  } else {
-    0.0
-  }
-  lerp_gradient_color(start_color, end_color, t)
-}
-
-///|
 /// Fill a path with the given paint
 pub fn Canvas::fill_path(self : Canvas, path : Path, paint : Paint) -> Unit {
   guard paint.style is Fill && !path.is_empty() else { return }
@@ -662,33 +629,6 @@ pub fn Canvas::fill_path(self : Canvas, path : Path, paint : Paint) -> Unit {
   // an edge once and drops it once; crossings are still computed only
   // through `edge_crosses_ray` and `edge_intersection_x`.
   let active_edges = SunActiveEdgeSet::new(edges)
-  // A plain linear gradient without a local shader transform samples
-  // through one inverse, so the inverse-matrix components and the gradient
-  // vector constants are hoisted out of the pixel loop. The per-pixel
-  // evaluation keeps the original order (inverse apply, then the
-  // `(x - x0) * dx + (y - y0) * dy` dot) so rounding is unchanged.
-  let gradient_hoist = match sampler.linear {
-    Some(linear) =>
-      match sampler.inverse {
-        Some(inverse) =>
-          Some(
-            (
-              inverse,
-              linear.x0,
-              linear.y0,
-              linear.dx,
-              linear.dy,
-              linear.length_sq,
-              linear.start_color,
-              linear.end_color,
-              linear.spread,
-            ),
-          )
-        None => None
-      }
-    None => None
-  }
-
   for y in y_start..<y_end {
     let mut row_fallback = false
     for sy in 0..<sample_count {
@@ -786,23 +726,7 @@ pub fn Canvas::fill_path(self : Canvas, path : Path, paint : Paint) -> Unit {
             None => false
           }
         } else {
-          let color = match gradient_hoist {
-            Some(hoist) =>
-              sun_sample_linear_gradient_hoisted(
-                hoist.0,
-                x.to_double() + 0.5,
-                y.to_double() + 0.5,
-                hoist.1,
-                hoist.2,
-                hoist.3,
-                hoist.4,
-                hoist.5,
-                hoist.6,
-                hoist.7,
-                hoist.8,
-              )
-            None => sampler.sample(x.to_double() + 0.5, y.to_double() + 0.5)
-          }
+          let color = sampler.sample(x.to_double() + 0.5, y.to_double() + 0.5)
           if paint.blend_mode is SourceOver {
             blend_coverage_source_over_pixel(
               self.pixmap,
