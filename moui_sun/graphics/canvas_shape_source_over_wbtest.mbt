@@ -751,3 +751,448 @@ test "fill_path active edges preserve coverage for both fill rules" {
     )
   }
 }
+
+///|
+/// Reference `fill_path` for the rotated linear fast path: 4x4 coverage
+/// through the full edge scan, then `paint.sample_color` at the pixel
+/// centre mapped through the inverse transform. The production fast path
+/// steps the mapped coordinates along the row instead of calling
+/// `Transform::apply` per pixel; the two must stay pixel-identical.
+fn reference_fill_path_rotated_gradient(
+  canvas : Canvas,
+  path : Path,
+  paint : Paint,
+  transform : Transform,
+) -> Unit {
+  let edges = path_to_edges(path, transform)
+  let pixmap = canvas.get_pixmap()
+  let sample_count = 4
+  let sample_count_sq = sample_count * sample_count
+  let sample_count_double = sample_count.to_double()
+  let inverse = transform.inverse()
+  for y in 0..<pixmap.height {
+    for x in 0..<pixmap.width {
+      let mut covered = 0
+      for sy in 0..<sample_count {
+        for sx in 0..<sample_count {
+          let sample_x = x.to_double() +
+            (sx.to_double() + 0.5) / sample_count_double
+          let sample_y = y.to_double() +
+            (sy.to_double() + 0.5) / sample_count_double
+          if is_point_in_edges(sample_x, sample_y, edges, paint.fill_rule) {
+            covered = covered + 1
+          }
+        }
+      }
+      if covered > 0 {
+        let (sample_x, sample_y) = match inverse {
+          Some(inverse) =>
+            inverse.apply(x.to_double() + 0.5, y.to_double() + 0.5)
+          None => (x.to_double() + 0.5, y.to_double() + 0.5)
+        }
+        ignore(
+          blend_coverage_pixel(
+            pixmap,
+            x,
+            y,
+            paint.sample_color(sample_x, sample_y),
+            covered,
+            sample_count_sq,
+            paint.blend_mode,
+          ),
+        )
+      }
+    }
+  }
+}
+
+///|
+fn assert_rotated_gradient_fill_matches_reference(
+  path : Path,
+  paint : Paint,
+  transform : Transform,
+  width : Int32,
+  height : Int32,
+) -> Unit raise {
+  let actual = Canvas::new(width, height)
+  actual.clear(Color::white())
+  actual.set_transform(transform)
+  actual.fill_path(path, paint)
+
+  let reference = Canvas::new(width, height)
+  reference.clear(Color::white())
+  reference_fill_path_rotated_gradient(reference, path, paint, transform)
+
+  let actual_pixmap = actual.get_pixmap()
+  let reference_pixmap = reference.get_pixmap()
+  for y in 0..<actual_pixmap.height {
+    for x in 0..<actual_pixmap.width {
+      assert_eq(actual_pixmap.get_pixel(x, y), reference_pixmap.get_pixel(x, y))
+    }
+  }
+}
+
+///|
+test "rotated linear gradient rows stay bit-exact over long rows" {
+  // Long rows force many 32-pixel re-anchors; a stepped `sx`/`sy` that
+  // drifted by 1 ULP would flip a `Clamp` boundary or a `lerp_byte`
+  // rounding threshold somewhere along the row. All four spreads are
+  // exercised so the spread dispatch sees the same raw values as the
+  // per-pixel `Transform::apply` reference.
+  let spreads : Array[PaintShaderSpread] = [Clamp, Repeat, Mirror, Decal]
+  let path = Path::new().add_rect(2.25, 3.5, 220.0, 26.75)
+  for spread in spreads {
+    let shader = PaintShader::linear_gradient(
+      x0=-14.0,
+      y0=4.0,
+      x1=181.0,
+      y1=29.0,
+      start_color=Color::new(r=248, g=64, b=17, a=255),
+      end_color=Color::new(r=17, g=203, b=129, a=173),
+      spread~,
+    )
+    let paint = Paint::new().set_shader(shader)
+    assert_rotated_gradient_fill_matches_reference(
+      path,
+      paint,
+      Transform::affine(a=0.82, b=0.28, c=-0.28, d=0.82, tx=24.0, ty=20.0),
+      240,
+      36,
+    )
+    assert_rotated_gradient_fill_matches_reference(
+      path,
+      paint,
+      Transform::affine(a=0.91, b=0.17, c=-0.17, d=0.91, tx=15.0, ty=12.0),
+      240,
+      36,
+    )
+  }
+}
+
+///|
+test "rotated linear gradient rows re-anchor across coverage gaps" {
+  // Two disjoint bands in one row: the stepped coordinate must not carry
+  // over the uncovered gap, or the second band samples shifted colours.
+  let spreads : Array[PaintShaderSpread] = [Clamp, Repeat, Mirror, Decal]
+  let path = Path::new()
+    .add_rect(3.25, 4.5, 58.0, 18.75)
+    .add_rect(128.25, 4.5, 62.0, 18.75)
+  for spread in spreads {
+    let shader = PaintShader::linear_gradient(
+      x0=-6.0,
+      y0=2.0,
+      x1=196.0,
+      y1=22.0,
+      start_color=Color::new(r=230, g=41, b=17, a=255),
+      end_color=Color::new(r=29, g=199, b=241, a=211),
+      spread~,
+    )
+    let paint = Paint::new().set_shader(shader)
+    assert_rotated_gradient_fill_matches_reference(
+      path,
+      paint,
+      Transform::affine(a=0.82, b=0.28, c=-0.28, d=0.82, tx=24.0, ty=20.0),
+      210,
+      30,
+    )
+  }
+}
+
+///|
+test "rotated linear gradient fast path keeps sampled colours on long rows" {
+  // Direct sampler-level check: stepping the inverse-mapped coordinates
+  // along a 200-pixel row must produce the same `Color` as mapping each
+  // pixel centre through `Transform::apply` and sampling the gradient.
+  let spreads : Array[PaintShaderSpread] = [Clamp, Repeat, Mirror, Decal]
+  let transform = Transform::affine(
+    a=0.82,
+    b=0.28,
+    c=-0.28,
+    d=0.82,
+    tx=24.0,
+    ty=20.0,
+  )
+  for spread in spreads {
+    let shader = PaintShader::linear_gradient(
+      x0=-14.0,
+      y0=4.0,
+      x1=181.0,
+      y1=29.0,
+      start_color=Color::new(r=248, g=64, b=17, a=255),
+      end_color=Color::new(r=17, g=203, b=129, a=173),
+      spread~,
+    )
+    let paint = Paint::new().set_shader(shader)
+    let canvas = Canvas::new(8, 8)
+    canvas.set_transform(transform)
+    let sampler = canvas.paint_sampler(paint)
+    match sampler.linear {
+      Some(linear) =>
+        match sampler.inverse {
+          Some(inverse) =>
+            for y in 0..<8 {
+              let mut sx = 0.0
+              let mut sy = 0.0
+              let mut step = 32
+              for x in 0..<200 {
+                if step >= 32 {
+                  let (anchored_x, anchored_y) = inverse.apply(
+                    x.to_double() + 0.5,
+                    y.to_double() + 0.5,
+                  )
+                  sx = anchored_x
+                  sy = anchored_y
+                  step = 0
+                } else {
+                  sx = sx + inverse.a
+                  sy = sy + inverse.c
+                  step = step + 1
+                }
+                assert_eq(
+                  linear.sample_mapped(sx, sy),
+                  sampler.sample(x.to_double() + 0.5, y.to_double() + 0.5),
+                )
+              }
+            }
+          None => fail("expected an inverse for a transformed canvas")
+        }
+      None => fail("expected a linear sampler for a plain linear gradient")
+    }
+  }
+}
+
+///|
+/// Fused gradient fringe row vs. the zero/accumulate/blend cover-buffer
+/// reference over one full corner-band row window. The reference
+/// accumulates the shared band at weight 1.0, then each sub-scanline's
+/// outside pieces, in the same order the fused row recomputes coverage,
+/// and blends through `blend_linear_gradient_coverage_row`.
+fn assert_gradient_fringe_matches_cover_reference(
+  paint : Paint,
+  destination : Color,
+  y : Int32,
+  left : Int32,
+  first : Int32,
+  end : Int32,
+  band_lo : Double,
+  band_hi : Double,
+  outer_lo : FixedArray[Double],
+  outer_hi : FixedArray[Double],
+  step : Double,
+) -> Unit raise {
+  let fast = Canvas::new(96, 96)
+  fast.clear(destination)
+  fast.clear_dirty_region()
+  match fast.paint_sampler(paint).linear {
+    Some(linear) =>
+      if first < end {
+        fast.blend_linear_gradient_fringe_row(
+          linear, y, first, end, band_lo, band_hi, outer_lo, outer_hi, step,
+        )
+      }
+    None => fail("expected a linear sampler for a plain linear gradient")
+  }
+  let reference = Canvas::new(96, 96)
+  reference.clear(destination)
+  reference.clear_dirty_region()
+  match reference.paint_sampler(paint).linear {
+    Some(linear) =>
+      if first < end {
+        let cover : Array[Double] = Array::make(96 - left, 0.0)
+        sun_zero_cover_range(cover, left, first, end)
+        if band_hi > band_lo {
+          sun_accumulate_span_coverage(cover, left, (band_lo, band_hi), 1.0)
+        }
+        for sample in 0..<outer_lo.length() {
+          sun_accumulate_span_outside(
+            cover,
+            left,
+            (outer_lo[sample], outer_hi[sample]),
+            step,
+            band_lo,
+            band_hi,
+          )
+        }
+        reference.blend_linear_gradient_coverage_row(
+          linear, y, left, cover, first, end,
+        )
+      }
+    None => fail("expected a linear sampler for a plain linear gradient")
+  }
+  let actual = fast.get_pixmap()
+  let expected = reference.get_pixmap()
+  for py in 0..<actual.get_height() {
+    for px in 0..<actual.get_width() {
+      if actual.get_pixel(px, py) != expected.get_pixel(px, py) {
+        fail(
+          "gradient fringe pixel (\{px}, \{py}) differs for y=\{y} window=\{first}..\{end} band=(\{band_lo}, \{band_hi}): \{actual.get_pixel(px, py).to_repr()} != \{expected.get_pixel(px, py).to_repr()}",
+        )
+      }
+    }
+  }
+  assert_eq(
+    fast.get_dirty_region().bounds(),
+    reference.get_dirty_region().bounds(),
+  )
+}
+
+///|
+test "gradient fringe fusion matches cover-buffer accumulation" {
+  let step = 1.0 / sun_shape_coverage_steps.to_double()
+  let radii : Array[Double] = [10.0, 14.0, 18.0, 22.0]
+  let destinations : Array[Color] = [
+    Color::new(r=242, g=245, b=250, a=255),
+    Color::new(r=17, g=93, b=211, a=255),
+    Color::new(r=17, g=93, b=211, a=128),
+    Color::new(r=17, g=93, b=211, a=0),
+  ]
+  let paints : Array[Paint] = [
+    Paint::new().set_shader(
+      PaintShader::linear_gradient(
+        x0=10.0,
+        y0=10.0,
+        x1=84.0,
+        y1=84.0,
+        start_color=Color::new(r=248, g=64, b=17, a=255),
+        end_color=Color::new(r=17, g=203, b=129, a=255),
+      ),
+    ),
+    Paint::new().set_shader(
+      PaintShader::linear_gradient(
+        x0=10.0,
+        y0=10.0,
+        x1=84.0,
+        y1=84.0,
+        start_color=Color::new(r=248, g=64, b=17, a=216),
+        end_color=Color::new(r=17, g=203, b=129, a=230),
+      ),
+    ),
+    Paint::new().set_shader(
+      PaintShader::linear_gradient(
+        x0=10.0,
+        y0=10.0,
+        x1=84.0,
+        y1=10.0,
+        start_color=Color::new(r=248, g=64, b=17, a=255),
+        end_color=Color::new(r=17, g=203, b=129, a=255),
+      ),
+    ),
+    Paint::new().set_shader(
+      PaintShader::linear_gradient(
+        x0=-20.0,
+        y0=20.0,
+        x1=120.0,
+        y1=70.0,
+        start_color=Color::new(r=230, g=41, b=17, a=255),
+        end_color=Color::new(r=29, g=199, b=241, a=211),
+        spread=Repeat,
+      ),
+    ),
+    Paint::new().set_shader(
+      PaintShader::linear_gradient(
+        x0=-20.0,
+        y0=20.0,
+        x1=120.0,
+        y1=70.0,
+        start_color=Color::new(r=230, g=41, b=17, a=255),
+        end_color=Color::new(r=29, g=199, b=241, a=211),
+        spread=Mirror,
+      ),
+    ),
+    Paint::new().set_shader(
+      PaintShader::linear_gradient(
+        x0=-20.0,
+        y0=20.0,
+        x1=120.0,
+        y1=70.0,
+        start_color=Color::new(r=230, g=41, b=17, a=255),
+        end_color=Color::new(r=29, g=199, b=241, a=211),
+        spread=Decal,
+      ),
+    ),
+  ]
+  for paint in paints {
+    for radius in radii {
+      let rounded = SunRoundedRectSpan::new(10.0, 10.0, 84.0, 84.0, radius)
+      for y in [10, 11, 12, 13, 16, 20, 24, 28, 32, 36, 47, 60, 70, 78, 83] {
+        let outer_lo = FixedArray::make(sun_shape_coverage_steps, 0.0)
+        let outer_hi = FixedArray::make(sun_shape_coverage_steps, 0.0)
+        let mut band_lo = 0.0
+        let mut band_hi = 0.0
+        let mut union_lo = 0.0
+        let mut union_hi = 0.0
+        for sample in 0..<sun_shape_coverage_steps {
+          let sample_y = y.to_double() + (sample.to_double() + 0.5) * step
+          let span = rounded.span_at(sample_y)
+          outer_lo[sample] = span.0
+          outer_hi[sample] = span.1
+          if sample == 0 {
+            band_lo = span.0
+            band_hi = span.1
+            union_lo = span.0
+            union_hi = span.1
+          } else {
+            band_lo = band_lo.max(span.0)
+            band_hi = band_hi.min(span.1)
+            union_lo = union_lo.min(span.0)
+            union_hi = union_hi.max(span.1)
+          }
+        }
+        let first_px = union_lo.floor().to_int()
+        let end_px = (union_hi.floor().to_int() + 1).min(96)
+        if band_hi > band_lo && first_px < end_px {
+          for destination in destinations {
+            assert_gradient_fringe_matches_cover_reference(
+              paint, destination, y, 0, first_px, end_px, band_lo, band_hi, outer_lo,
+              outer_hi, step,
+            )
+          }
+        }
+      }
+    }
+  }
+}
+
+///|
+test "gradient rounded rect corner bands render through fused fringe row" {
+  // End-to-end guard for the fill_span_shape dispatch: a gradient rounded
+  // rect must paint the full shape extent (dirty bounds reach the union)
+  // and stay deterministic across canvases, exercising the fused corner
+  // band rows the white-box reference test covers pixel-by-pixel.
+  let shader = PaintShader::linear_gradient(
+    x0=10.0,
+    y0=10.0,
+    x1=84.0,
+    y1=84.0,
+    start_color=Color::new(r=248, g=64, b=17, a=255),
+    end_color=Color::new(r=17, g=203, b=129, a=255),
+  )
+  let paint = Paint::new().set_shader(shader)
+  let first = Canvas::new(96, 96)
+  first.clear(Color::white())
+  first.fill_rounded_rect(10.0, 10.0, 74.0, 74.0, 18.0, paint)
+  let second = Canvas::new(96, 96)
+  second.clear(Color::white())
+  second.fill_rounded_rect(10.0, 10.0, 74.0, 74.0, 18.0, paint)
+  let first_pixmap = first.get_pixmap()
+  let second_pixmap = second.get_pixmap()
+  for y in 0..<96 {
+    for x in 0..<96 {
+      assert_eq(first_pixmap.get_pixel(x, y), second_pixmap.get_pixel(x, y))
+    }
+  }
+  match first.get_dirty_region().bounds() {
+    Some(bounds) => {
+      assert_true(bounds.x <= 10 && bounds.y <= 10)
+      assert_true(
+        bounds.x + bounds.width >= 84 && bounds.y + bounds.height >= 84,
+      )
+    }
+    None => fail("gradient rounded rect left no dirty region")
+  }
+  // A fully covered interior pixel is painted (not left at the clear
+  // colour) and opaque.
+  let centre = first_pixmap.get_pixel(47, 47)
+  assert_true(centre != Color::white())
+  assert_true(centre.a.to_int() == 255)
+}

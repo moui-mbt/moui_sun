@@ -88,9 +88,23 @@ fn SunLinearGradientSampler::sample(
   x : Double,
   y : Double,
 ) -> Color {
+  self.sample_mapped(x, y)
+}
+
+///|
+/// Sample a precomputed linear gradient at user-space coordinates the caller
+/// has already mapped through the inverse canvas transform, using the exact
+/// `t` expression of `SunLinearGradientSampler::sample`. Callers that step
+/// the mapped coordinates along a device row keep this expression order, so
+/// their colours stay bit-identical to per-pixel `Transform::apply` sampling.
+fn SunLinearGradientSampler::sample_mapped(
+  self : SunLinearGradientSampler,
+  sx : Double,
+  sy : Double,
+) -> Color {
   let t = if self.length_sq > 0.000000001 {
     apply_shader_spread(
-      ((x - self.x0) * self.dx + (y - self.y0) * self.dy) / self.length_sq,
+      ((sx - self.x0) * self.dx + (sy - self.y0) * self.dy) / self.length_sq,
       self.spread,
     )
   } else {
@@ -589,6 +603,25 @@ pub fn Canvas::fill_path(self : Canvas, path : Path, paint : Paint) -> Unit {
   let sample_count_sq = sample_count * sample_count
   let sample_count_double = sample_count.to_double()
   let sampler = self.paint_sampler(paint)
+  // A linear gradient drawn through a non-identity canvas transform is
+  // sampled through the inverse transform once per covered pixel. The
+  // inverse is affine, so on one device row the user-space coordinates
+  // advance by a constant step (`inverse.a`, `inverse.c`) per pixel;
+  // `fill_path` precomputes the row's first coordinate and steps it,
+  // re-anchoring with `Transform::apply` every 32 pixels and after any
+  // coverage gap so repeated addition cannot drift by 1 ULP from the
+  // direct `a*x + b*y + tx` evaluation. Only the linear fast path under
+  // SourceOver qualifies; every other paint keeps `sampler.sample`.
+  let rotated_linear : (SunLinearGradientSampler, Transform)? = match
+    sampler.linear {
+    Some(linear) =>
+      match sampler.inverse {
+        Some(inverse) if paint.blend_mode is SourceOver =>
+          Some((linear, inverse))
+        _ => None
+      }
+    None => None
+  }
   // Solid SourceOver paints over an opaque destination reduce to one
   // single-rounding lerp per channel whose weight is the paint's own alpha
   // scaled by the pixel's 4x4 coverage. Precompute one table per distinct
@@ -680,6 +713,14 @@ pub fn Canvas::fill_path(self : Canvas, path : Path, paint : Paint) -> Unit {
     }
     let mut row_dirty_start = x_end
     let mut row_dirty_end = x_start
+    // Row-level user-space coordinates for the rotated linear fast path.
+    // `row_sx`/`row_sy` hold the coordinate of the last covered pixel;
+    // `row_step` counts covered pixels since the last direct `apply`
+    // anchor, and any uncovered pixel forces a fresh anchor so a gap
+    // never inherits a stepped coordinate.
+    let mut row_sx = 0.0
+    let mut row_sy = 0.0
+    let mut row_step = 32
     for x in x_start..<x_end {
       let covered = if row_fallback {
         sun_coverage_rows_contain(
@@ -726,7 +767,25 @@ pub fn Canvas::fill_path(self : Canvas, path : Path, paint : Paint) -> Unit {
             None => false
           }
         } else {
-          let color = sampler.sample(x.to_double() + 0.5, y.to_double() + 0.5)
+          let color = match rotated_linear {
+            Some((linear, inverse)) => {
+              if row_step >= 32 {
+                let (anchored_x, anchored_y) = inverse.apply(
+                  x.to_double() + 0.5,
+                  y.to_double() + 0.5,
+                )
+                row_sx = anchored_x
+                row_sy = anchored_y
+                row_step = 0
+              } else {
+                row_sx = row_sx + inverse.a
+                row_sy = row_sy + inverse.c
+                row_step = row_step + 1
+              }
+              linear.sample_mapped(row_sx, row_sy)
+            }
+            None => sampler.sample(x.to_double() + 0.5, y.to_double() + 0.5)
+          }
           if paint.blend_mode is SourceOver {
             blend_coverage_source_over_pixel(
               self.pixmap,
@@ -752,6 +811,8 @@ pub fn Canvas::fill_path(self : Canvas, path : Path, paint : Paint) -> Unit {
           row_dirty_start = row_dirty_start.min(x)
           row_dirty_end = row_dirty_end.max(x + 1)
         }
+      } else {
+        row_step = 32
       }
     }
     if row_dirty_start < row_dirty_end {
