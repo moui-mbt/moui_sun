@@ -902,3 +902,118 @@ inverse-transformed paint sampling, and clipped rotated solid/gradient paths.
 The clipped rounded fill/stroke pixel and dirty-region checks in
 `moui_sun/graphics/canvas_shape_test.mbt` complement the benchmark checksum
 tripwire.
+
+## Round 9: fringe-fusion and active-edge gradient path hot paths
+
+Round 9 was measured on 2026-12-28 on the same Linux x86_64 development
+host as rounds 6-8 (Ubuntu 24.04.3 LTS, kernel `6.8.0-147-generic`, Intel
+Xeon Gold 5218 at 2.30 GHz, 32 online vCPUs under KVM, 62 GiB of memory,
+MoonBit `0.1.20261126 (ccd306a 2026-11-26)`, Node `v26.13.0`). The paired
+protocol uses the same host and Skia package as rounds 6-8: interleaved
+Sun/Skia runs (`--warmup 1 --samples 7 --iterations 1`, 512x512,
+`native --release`), two pre-change runs at the PR #70 head `c806764a`
+and three post-change runs from the final code `d75a24d`, raw samples
+pooled per side. The paired harness itself lives on
+`origin/wzzc-dev/paired-performance`; Sun runs came from this checkout
+and the Skia adapter from the prebuilt `dev-6d73578a36` package
+(`libskia.a` sha256
+`f60af41f54487412cd09af1f9539a1aaa64586930be447316e69b6b14453ea15`).
+Raw artifacts are retained at `/tmp/paired-r9-2026-12-28/pre/pre{1,2}/`
+and `/tmp/paired-r9-2026-12-28/final/final{1,2,3}/` (not committed); a
+fourth post run (`final4`) was also collected and is reported separately
+below. Gate: Sun p95 <= 1.1x Skia p95.
+
+The host throttles between runs: `final2`'s Sun medians rise ~2x on
+`rounded`/`image`/`text` while Skia's stay flat (rounded 2.115 ms,
+transform 1.611 ms), so pooled p95 over the three required post runs is
+dominated by that one run. The table therefore reports both the pooled
+values and the median-of-medians (median across run-level medians, the
+round-8 convention); neither is hidden.
+
+| scene | before median ms | after median ms | speedup | before p95 ms | after p95 ms | before ratio | after ratio |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `rect` | 0.652 | 0.753 | 0.87x | 0.667 | 1.112 | 0.714x | 1.189x |
+| `rounded` | 5.676 | 5.138 | 1.10x | 5.912 | 9.289 | 2.435x | 4.349x |
+| `gradient` | 9.002 | 9.566 | 0.94x | 9.616 | 9.675 | 1.607x | 1.546x |
+| `shadow` | 18.528 | 18.457 | 1.00x | 19.285 | 19.117 | 0.648x | 0.592x |
+| `text` | 0.843 | 0.884 | 0.95x | 1.014 | 1.559 | 0.924x | 1.085x |
+| `image` | 5.996 | 6.117 | 0.98x | 6.199 | 9.230 | 0.966x | 1.407x |
+| `clip` | 2.887 | 2.805 | 1.03x | 2.944 | 2.880 | 2.027x | 1.724x |
+| `transform` | 5.858 | 5.392 | 1.09x | 6.452 | 6.496 | 4.129x | 4.008x |
+| `layer` | 8.669 | 8.906 | 0.97x | 9.469 | 9.584 | 1.482x | 1.416x |
+
+Median-of-medians tells the same story without the throttle outlier:
+`rounded` 5.652 -> 5.141 ms (1.10x), `transform` 5.773 -> 5.397 ms
+(1.07x), `rect` 0.652 -> 0.753 ms (0.87x, driven by the same `final2`
+run), `gradient` 8.793 -> 9.588 ms (0.92x), `layer` 8.578 -> 8.906 ms
+(0.96x), the rest within 3%. The fourth post run (`final4`, clean host)
+lands at `rounded` 4.663 ms and `transform` 5.402 ms, matching
+`final1`/`final3`; pooling `final1`+`final3`+`final4` gives `rounded`
+4.679 ms median / 5.305 ms p95 (ratio 2.58x) and `transform` 5.444 ms
+median / 6.496 ms p95 (ratio 4.16x). The `rounded` target range
+4.2-5.0 ms is met in the clean runs and missed in the pooled three-run
+figure only because of `final2`; the `transform` target range
+4.6-5.2 ms is missed in every run (5.29-5.45 ms). These are
+gap-reduction measurements, not target passes.
+
+**Honest gate status: the ADR 0084 gate still FAILS.** Pooled post
+ratios are `rect` 1.19x, `rounded` 4.35x, `gradient` 1.55x, `shadow`
+0.59x, `text` 1.09x, `image` 1.41x, `clip` 1.72x, `transform` 4.01x,
+and `layer` 1.42x, so `rounded`, `rect`, `gradient`, `image`, `clip`,
+`transform`, and `layer` fail. The pre-change pooled ratios were
+`rect` 0.71x, `rounded` 2.44x, `gradient` 1.61x, `shadow` 0.65x, `text`
+0.92x, `image` 0.97x, `clip` 2.03x, `transform` 4.13x, and `layer`
+1.48x. No superiority over Skia or any competitor is claimed.
+
+The round-9 changes are:
+
+- `rounded` (R-A): sampled corner-band rows of a solid SourceOver fill
+  now fuse the sixteen-span coverage accumulation with the blend. The
+  band interior keeps the existing blit / `SunSolidLerp` lookup-table
+  pass; each fringe window is blended by a fused pass that recomputes
+  the pixel's covered value from the band overlap plus every sample's
+  contribution outside `[band_lo, band_hi)`, in the same order and
+  rounding as `sun_accumulate_span_coverage` /
+  `sun_accumulate_span_outside`, skipping the `cover` zero/store and
+  the second `blend_coverage_row` pass. The per-pixel solid blend was
+  factored out of `blend_solid_coverage_row` into
+  `blend_solid_coverage_pixel`, whose `unsafe_get`/`unsafe_set` access
+  stays inside the clipped bounds. `sun_rounded_rect_span_at` now
+  delegates to a `SunRoundedRectSpan` built once per shape, keeping the
+  exact `dx = r - (r*r - dy*dy).max(0.0).sqrt()` expression order.
+  Hole (stroke) and shader rows keep the buffered path.
+- `transform` (T-B, active-edge part): `fill_path` maintains a
+  `SunActiveEdgeSet` across the monotonically increasing sample rows,
+  admitting an edge once at its `y_min` and dropping it at its `y_max`,
+  and computes crossings only for active edges through the unchanged
+  `edge_crosses_ray` and `edge_intersection_x`. The insertion sort and
+  NaN fallback are unchanged. The gradient-row hoist from the design
+  was measured and **aborted**: it cost ~0.25 ms on `transform` versus
+  the active-edge scan alone (5.55-5.62 ms hoisted vs 5.29-5.40 ms
+  active-edge only, two paired runs each), below the 5% guardrail, so
+  it was reverted rather than shipped.
+
+Sun-only pre/post check (`tests/cpu_bench`, `native --release`,
+`--warmup 1 --samples 7 --iterations 1`): `rounded` 5.520 -> 4.699 ms
+median, `transform` 5.879 -> 5.704 ms median, all nine Sun checksums
+identical. The paired pre/post runs confirm all 18 Sun and 18 Skia
+checksums are byte-identical (Sun: `rect` `fnv1a32:1441775045`,
+`rounded` `fnv1a32:4159197229`, `gradient` `fnv1a32:1248592228`,
+`shadow` `fnv1a32:1010380470`, `text` `fnv1a32:3370805912`, `image`
+`fnv1a32:2153114261`, `clip` `fnv1a32:753448133`, `transform`
+`fnv1a32:1044765007`, `layer` `fnv1a32:1582491690`; Skia: `rect`
+`1614474181`, `rounded` `3405860623`, `gradient` `2385483372`,
+`shadow` `3664301760`, `text` `2202395925`, `image` `3884442885`,
+`clip` `1201394245`, `transform` `2190809700`, `layer`
+`2336061255`).
+
+White-box coverage for round 9:
+
+- `moui_sun/graphics/canvas_shape_source_over_wbtest.mbt` compares the
+  fused fringe row against the zero/accumulate/blend cover-buffer
+  reference for alphas 0.85/0.9 and radii 10/14/18/22 over opaque,
+  mixed-alpha, and transparent destinations, including the two fringe
+  windows the production path actually receives; compares the
+  active-edge set against the full scan for rotated rounded-rect paths
+  and both fill rules at boundary rows; and checks rotated gradient
+  fills against the 4x4 reference for Clamp/Repeat/Mirror/Decal.
