@@ -560,22 +560,50 @@ fn sun_coverage_rows_contain_sorted(
 ) -> Int32 {
   let sample_count_double = sample_count.to_double()
   let mut covered = 0
+  // For the 4x4 grid, the first sample is x + 0.125 and the last is
+  // x + 0.875. After advancing past crossings at or before the first
+  // sample, if the next crossing is strictly beyond the last sample (or
+  // none remains), the cursor cannot move for the other three samples.
+  // Evaluate the parity or suffix-winding decision once and add four
+  // covered samples (or none). The strict `>` keeps a crossing exactly
+  // on the last sample in the per-sample loop, where it advances.
+  let first_sample_x = if sample_count == 4 {
+    x + 0.125
+  } else {
+    x + 0.5 / sample_count_double
+  }
+  let last_sample_x = x + 0.875
   for sy in 0..<sample_count {
     let crossings_x = row_x[sy]
     let suffix_winding = row_suffix_winding[sy]
     let count = row_count[sy]
     let mut cursor = row_cursor[sy]
-    for sx in 0..<sample_count {
-      let sample_x = x + (sx.to_double() + 0.5) / sample_count_double
-      while cursor < count && crossings_x[cursor] <= sample_x {
-        cursor = cursor + 1
-      }
+    while cursor < count && crossings_x[cursor] <= first_sample_x {
+      cursor = cursor + 1
+    }
+    let interior_decision = sample_count == 4 &&
+      (cursor == count || crossings_x[cursor] > last_sample_x)
+    if interior_decision {
       if even_odd {
         if (count - cursor) % 2 == 1 {
-          covered = covered + 1
+          covered = covered + 4
         }
       } else if suffix_winding[cursor] != 0 {
-        covered = covered + 1
+        covered = covered + 4
+      }
+    } else {
+      for sx in 0..<sample_count {
+        let sample_x = x + (sx.to_double() + 0.5) / sample_count_double
+        while cursor < count && crossings_x[cursor] <= sample_x {
+          cursor = cursor + 1
+        }
+        if even_odd {
+          if (count - cursor) % 2 == 1 {
+            covered = covered + 1
+          }
+        } else if suffix_winding[cursor] != 0 {
+          covered = covered + 1
+        }
       }
     }
     row_cursor[sy] = cursor
