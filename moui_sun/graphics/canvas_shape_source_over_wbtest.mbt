@@ -114,6 +114,7 @@ fn reference_fill_path_4x4(
   let sample_count = 4
   let sample_count_sq = sample_count * sample_count
   let sample_count_double = sample_count.to_double()
+  let inverse = transform.inverse()
   for y in 0..<pixmap.height {
     for x in 0..<pixmap.width {
       let mut covered = 0
@@ -129,12 +130,17 @@ fn reference_fill_path_4x4(
         }
       }
       if covered > 0 {
+        let (sample_x, sample_y) = match inverse {
+          Some(inverse) =>
+            inverse.apply(x.to_double() + 0.5, y.to_double() + 0.5)
+          None => (x.to_double() + 0.5, y.to_double() + 0.5)
+        }
         ignore(
           blend_coverage_pixel(
             pixmap,
             x,
             y,
-            paint.sample_color(x.to_double() + 0.5, y.to_double() + 0.5),
+            paint.sample_color(sample_x, sample_y),
             covered,
             sample_count_sq,
             paint.blend_mode,
@@ -170,6 +176,45 @@ fn assert_fill_path_matches_reference(
 }
 
 ///|
+fn assert_clipped_fill_path_matches_reference(
+  path : Path,
+  paint : Paint,
+  transform : Transform,
+  clip : Rect,
+) -> Unit raise {
+  let width = 48
+  let height = 40
+  let actual = Canvas::new(width, height)
+  actual.clear(Color::white())
+  actual.set_transform(transform)
+  actual.set_clip_rect(clip)
+  actual.fill_path(path, paint)
+
+  let reference = Canvas::new(width, height)
+  reference.clear(Color::white())
+  reference_fill_path_4x4(reference, path, paint, transform)
+
+  let actual_pixmap = actual.get_pixmap()
+  let reference_pixmap = reference.get_pixmap()
+  let clip_left = clip.x.to_int().max(0)
+  let clip_top = clip.y.to_int().max(0)
+  let clip_right = clip.right().to_int().min(width)
+  let clip_bottom = clip.bottom().to_int().min(height)
+  for y in 0..<height {
+    for x in 0..<width {
+      if x >= clip_left && x < clip_right && y >= clip_top && y < clip_bottom {
+        assert_eq(
+          actual_pixmap.get_pixel(x, y),
+          reference_pixmap.get_pixel(x, y),
+        )
+      } else {
+        assert_eq(actual_pixmap.get_pixel(x, y), Color::white())
+      }
+    }
+  }
+}
+
+///|
 test "fill_path scanline coverage preserves the 4x4 sample result" {
   let path = Path::new()
     .add_rounded_rect(1.25, 2.25, 22.5, 17.75, 5.5)
@@ -185,5 +230,123 @@ test "fill_path scanline coverage preserves the 4x4 sample result" {
       paint,
       Transform::affine(a=0.91, b=0.17, c=-0.17, d=0.91, tx=15.0, ty=12.0),
     )
+  }
+}
+
+///|
+test "sorted crossing cursor matches unsorted containment scan" {
+  let unsorted_x : Array[Array[Double]] = [
+    [0.375, 0.125, 1.625, 0.625, 0.875, 0.125],
+    [-0.5, 0.375, 0.5, 2.125],
+    [0.0, 1.125, 3.625],
+    [],
+  ]
+  let unsorted_winding : Array[Array[Int32]] = [
+    [1, 1, -1, -1, 1, -1],
+    [1, 1, -1, -1],
+    [-1, 1, 1],
+    [],
+  ]
+  let row_x : Array[FixedArray[Double]] = []
+  let row_winding : Array[FixedArray[Int32]] = []
+  let row_suffix_winding : Array[FixedArray[Int32]] = []
+  let row_count = FixedArray::make(4, 0)
+  let row_cursor = FixedArray::make(4, 0)
+  for sy in 0..<4 {
+    let xs = unsorted_x[sy]
+    let ws = unsorted_winding[sy]
+    let crossing_x = FixedArray::make(xs.length(), 0.0)
+    let crossing_winding = FixedArray::make(ws.length(), 0)
+    for index in 0..<xs.length() {
+      crossing_x[index] = xs[index]
+      crossing_winding[index] = ws[index]
+    }
+    for index in 1..<crossing_x.length() {
+      let mut current = index
+      while current > 0 && crossing_x[current - 1] > crossing_x[current] {
+        let left_x = crossing_x[current - 1]
+        crossing_x[current - 1] = crossing_x[current]
+        crossing_x[current] = left_x
+        let left_winding = crossing_winding[current - 1]
+        crossing_winding[current - 1] = crossing_winding[current]
+        crossing_winding[current] = left_winding
+        current = current - 1
+      }
+    }
+    let suffix = FixedArray::make(crossing_x.length() + 1, 0)
+    suffix[crossing_x.length()] = 0
+    let mut winding_sum = 0
+    for offset in 1..<=crossing_x.length() {
+      let index = crossing_x.length() - offset
+      winding_sum = winding_sum + crossing_winding[index]
+      suffix[index] = winding_sum
+    }
+    row_x.push(crossing_x)
+    row_winding.push(crossing_winding)
+    row_suffix_winding.push(suffix)
+    row_count[sy] = crossing_x.length()
+  }
+  let rules : Array[Bool] = [false, true]
+  for even_odd in rules {
+    for sy in 0..<4 {
+      row_cursor[sy] = 0
+    }
+    for x in -2..<6 {
+      let expected = sun_coverage_rows_contain(
+        x.to_double(),
+        4,
+        row_x,
+        row_winding,
+        row_count,
+        even_odd,
+      )
+      let actual = sun_coverage_rows_contain_sorted(
+        x.to_double(),
+        4,
+        row_x,
+        row_suffix_winding,
+        row_count,
+        row_cursor,
+        even_odd,
+      )
+      assert_eq(actual, expected)
+    }
+  }
+}
+
+///|
+test "fill_path sorted crossings preserve clipped rotated reference" {
+  let path = Path::new()
+    .add_rounded_rect(5.25, 6.5, 32.0, 24.0, 7.5)
+    .add_rect(14.0, 12.0, 14.0, 11.5)
+  let transform = Transform::affine(
+    a=0.82,
+    b=0.28,
+    c=-0.28,
+    d=0.82,
+    tx=24.0,
+    ty=20.0,
+  )
+  let clip = Rect::new(x=8.0, y=6.0, width=26.0, height=28.0)
+  let shader = PaintShader::linear_gradient(
+    x0=2.0,
+    y0=4.0,
+    x1=38.0,
+    y1=30.0,
+    start_color=Color::new(r=240, g=90, b=31, a=230),
+    end_color=Color::new(r=42, g=85, b=220, a=170),
+  )
+  let paints : Array[Paint] = [
+    Paint::new().set_color(Color::new(r=31, g=127, b=223, a=173)),
+    Paint::new().set_shader(shader),
+  ]
+  let rules : Array[FillRule] = [NonZero, EvenOdd]
+  for paint in paints {
+    for rule in rules {
+      let configured = paint.set_fill_rule(rule)
+      assert_clipped_fill_path_matches_reference(
+        path, configured, transform, clip,
+      )
+    }
   }
 }

@@ -1,4 +1,228 @@
 ///|
+fn assert_clipped_region_and_dirty(
+  clipped : @graphics.Canvas,
+  reference : @graphics.Canvas,
+  clip : @graphics.Rect,
+  canvas_width : Int32,
+  canvas_height : Int32,
+) -> Unit raise {
+  let clipped_pixmap = clipped.get_pixmap()
+  let reference_pixmap = reference.get_pixmap()
+  let clip_left = clip.x.to_int().max(0)
+  let clip_top = clip.y.to_int().max(0)
+  let clip_right = clip.right().to_int().min(canvas_width)
+  let clip_bottom = clip.bottom().to_int().min(canvas_height)
+  let mut dirty_left = clip_right
+  let mut dirty_top = clip_bottom
+  let mut dirty_right = clip_left
+  let mut dirty_bottom = clip_top
+  for y in 0..<canvas_height {
+    for x in 0..<canvas_width {
+      if x >= clip_left && x < clip_right && y >= clip_top && y < clip_bottom {
+        let actual = clipped_pixmap.get_pixel(x, y)
+        let expected = reference_pixmap.get_pixel(x, y)
+        assert_eq(actual, expected)
+        if expected != @graphics.Color::white() {
+          dirty_left = dirty_left.min(x)
+          dirty_top = dirty_top.min(y)
+          dirty_right = dirty_right.max(x + 1)
+          dirty_bottom = dirty_bottom.max(y + 1)
+        }
+      } else {
+        assert_eq(clipped_pixmap.get_pixel(x, y), @graphics.Color::white())
+      }
+    }
+  }
+  let expected_dirty = if dirty_left < dirty_right && dirty_top < dirty_bottom {
+    Some(
+      @graphics.PixelRect::new(
+        x=dirty_left,
+        y=dirty_top,
+        width=dirty_right - dirty_left,
+        height=dirty_bottom - dirty_top,
+      ),
+    )
+  } else {
+    None
+  }
+  assert_true(clipped.get_dirty_region().bounds() == expected_dirty)
+}
+
+///|
+fn assert_clipped_rounded_fill_matches_unclipped(
+  paint : @graphics.Paint,
+  clip : @graphics.Rect,
+  x~ : Double,
+  y~ : Double,
+  width~ : Double,
+  height~ : Double,
+  radius~ : Double,
+  canvas_width~ : Int32,
+  canvas_height~ : Int32,
+) -> Unit raise {
+  let reference = @graphics.Canvas::new(canvas_width, canvas_height)
+  reference.clear(@graphics.Color::white())
+  reference.fill_rounded_rect(x, y, width, height, radius, paint)
+
+  let clipped = @graphics.Canvas::new(canvas_width, canvas_height)
+  clipped.clear(@graphics.Color::white())
+  clipped.clear_dirty_region()
+  clipped.set_clip_rect(clip)
+  clipped.fill_rounded_rect(x, y, width, height, radius, paint)
+
+  assert_clipped_region_and_dirty(
+    clipped, reference, clip, canvas_width, canvas_height,
+  )
+}
+
+///|
+fn assert_clipped_rounded_stroke_matches_unclipped(
+  paint : @graphics.Paint,
+  clip : @graphics.Rect,
+  x~ : Double,
+  y~ : Double,
+  width~ : Double,
+  height~ : Double,
+  radius~ : Double,
+  canvas_width~ : Int32,
+  canvas_height~ : Int32,
+) -> Unit raise {
+  let reference = @graphics.Canvas::new(canvas_width, canvas_height)
+  reference.clear(@graphics.Color::white())
+  reference.stroke_rounded_rect(x, y, width, height, radius, paint)
+
+  let clipped = @graphics.Canvas::new(canvas_width, canvas_height)
+  clipped.clear(@graphics.Color::white())
+  clipped.clear_dirty_region()
+  clipped.set_clip_rect(clip)
+  clipped.stroke_rounded_rect(x, y, width, height, radius, paint)
+
+  assert_clipped_region_and_dirty(
+    clipped, reference, clip, canvas_width, canvas_height,
+  )
+}
+
+///|
+test "Canvas::fill_rounded_rect clipped spans match unclipped pixels" {
+  let opaque_paint = @graphics.Paint::new().set_color(@graphics.Color::black())
+  let translucent_paint = @graphics.Paint::new().set_color(
+    @graphics.Color::new(r=51, g=122, b=204, a=191),
+  )
+  let source_paint = @graphics.Paint::new()
+    .set_color(@graphics.Color::new(r=51, g=122, b=204, a=191))
+    .set_blend_mode(Source)
+  let shader = @graphics.PaintShader::linear_gradient(
+    x0=0.0,
+    y0=0.0,
+    x1=140.0,
+    y1=40.0,
+    start_color=@graphics.Color::red(),
+    end_color=@graphics.Color::blue(),
+  )
+  let gradient_paint = @graphics.Paint::new().set_shader(shader)
+  let paints : Array[@graphics.Paint] = [
+    opaque_paint, translucent_paint, source_paint, gradient_paint,
+  ]
+  for paint in paints {
+    // Clip band shorter than an oversized rounded row: all clipped corner and
+    // straight spans collapse to the same full band.
+    let clip_a = @graphics.Rect::new(x=8.0, y=2.0, width=116.0, height=30.0)
+    assert_clipped_rounded_fill_matches_unclipped(
+      paint,
+      clip_a,
+      x=-24.0,
+      y=12.0,
+      width=164.0,
+      height=22.0,
+      radius=11.0,
+      canvas_width=140,
+      canvas_height=40,
+    )
+    // Clip cuts through the rounded left and right edges and the bottom rows.
+    let clip_b = @graphics.Rect::new(x=5.0, y=0.0, width=20.0, height=30.0)
+    assert_clipped_rounded_fill_matches_unclipped(
+      paint,
+      clip_b,
+      x=-2.0,
+      y=2.0,
+      width=40.0,
+      height=30.0,
+      radius=8.0,
+      canvas_width=60,
+      canvas_height=40,
+    )
+    // Clip cuts through variable top-corner spans without horizontal clipping.
+    let clip_c = @graphics.Rect::new(x=0.0, y=5.0, width=40.0, height=20.0)
+    assert_clipped_rounded_fill_matches_unclipped(
+      paint,
+      clip_c,
+      x=2.0,
+      y=0.0,
+      width=30.0,
+      height=34.0,
+      radius=8.0,
+      canvas_width=60,
+      canvas_height=40,
+    )
+  }
+}
+
+///|
+test "Canvas::stroke_rounded_rect clipped spans match unclipped pixels" {
+  let opaque_paint = @graphics.Paint::new()
+    .set_color(@graphics.Color::black())
+    .set_style(Stroke)
+    .set_stroke_width(3.0)
+  let translucent_paint = @graphics.Paint::new()
+    .set_color(@graphics.Color::new(r=34, g=140, b=206, a=160))
+    .set_style(Stroke)
+    .set_stroke_width(3.0)
+  let shader = @graphics.PaintShader::linear_gradient(
+    x0=0.0,
+    y0=0.0,
+    x1=140.0,
+    y1=50.0,
+    start_color=@graphics.Color::red(),
+    end_color=@graphics.Color::blue(),
+  )
+  let gradient_paint = @graphics.Paint::new()
+    .set_shader(shader)
+    .set_style(Stroke)
+    .set_stroke_width(3.0)
+  let paints : Array[@graphics.Paint] = [
+    opaque_paint, translucent_paint, gradient_paint,
+  ]
+  for paint in paints {
+    // Clip cuts both side bands and the bottom corner rows.
+    let clip_a = @graphics.Rect::new(x=32.0, y=8.0, width=36.0, height=30.0)
+    assert_clipped_rounded_stroke_matches_unclipped(
+      paint,
+      clip_a,
+      x=20.0,
+      y=8.0,
+      width=60.0,
+      height=30.0,
+      radius=10.0,
+      canvas_width=140,
+      canvas_height=50,
+    )
+    // Clip keeps the left side band while clamping the hole's right edge.
+    let clip_b = @graphics.Rect::new(x=20.0, y=0.0, width=26.0, height=50.0)
+    assert_clipped_rounded_stroke_matches_unclipped(
+      paint,
+      clip_b,
+      x=24.0,
+      y=4.0,
+      width=52.0,
+      height=36.0,
+      radius=10.0,
+      canvas_width=140,
+      canvas_height=50,
+    )
+  }
+}
+
+///|
 test "Canvas::fill_rect respects and clears clip rect" {
   let canvas = @graphics.Canvas::new(3, 1)
   canvas.clear(@graphics.Color::white())

@@ -151,7 +151,10 @@ iteration count, or contents to make a noisy result look better.
   round 2 records six pre-change and three post-change 21-sample runs. Round 3
   records six pre-change and six post-change default-profile runs plus a
   supplemental release-profile comparison. Round 4 records six pre-change and
-  six post-change default-profile runs with symmetric medians and p95s.
+  six post-change default-profile runs with symmetric medians and p95s. Round 5
+  records six pre-change and six post-change default-profile runs with
+  symmetric medians and p95s, plus pre-change command-bucket profiling under
+  the default and release profiles.
 
 The benchmark is intentionally a CPU raster benchmark. It does not claim GPU,
 presentation-latency, or physical-desktop performance.
@@ -483,6 +486,167 @@ White-box coverage for round 4:
   bounds; opaque, mixed non-opaque, and fully transparent destinations; and
   fallback paints and blend modes.
 
+## Round 5: clipped rounded coverage and path crossing cursors
+
+Round 5 was measured on 2026-12-27 on the same Linux x86_64 development host:
+Ubuntu 24.04.3 LTS (kernel `6.8.0-147-generic`, `x86_64`), an Intel Xeon Gold
+5218 at 2.30 GHz with two sockets, 16 cores per socket, 32 online vCPUs under
+KVM, and 62 GiB of memory. The toolchain was MoonBit
+`0.1.20261126 (ccd306a 2026-11-26)` with Node `v26.13.0`, and kernel
+`perf_event_paranoid` was `4`. The
+host is shared and noisy: sampled load averages were `8.16-9.31` during the
+pre-change batch and `7.60-8.04` during the post-change batch. Both sides
+therefore use six independent runs and symmetric medians.
+
+The checked-in baseline profile matches rounds 1-4: the default non-release
+native build (`moon run tests/cpu_bench --target native`). The six pre-change
+runs came from a clean tree at `270b509ef5f37a0ad3cda8e936a2bc080ec751cd`
+(`wzzc-dev/sun-cpu-perf-4`, PR #44 head), and the six post-change runs came
+from code commit `7a96ef51c3eb118cb9bb7d5ba5cec786437724a2` on the same host.
+Every run used `--warmup 2 --samples 21 --iterations 1`, kept the fixed scenes
+unchanged, passed `tests/cpu_bench/validate_report.mjs`, reported zero
+unsupported commands, and produced the same frame checksums. Reported
+before/after values are the symmetric median across the six run-level benchmark
+statistics; each median is the median of 21 samples and each p95 is the
+nearest-rank p95 of 21 samples in that run. Ratios are `after / before`;
+speedups are `before / after`. Raw JSON and Markdown reports are retained at
+`artifacts/cpu-bench/round5-pre/run-{1..6}.{json,md}` and
+`artifacts/cpu-bench/round5-post/run-{1..6}.{json,md}`, with host context and
+the post-run load log at `artifacts/cpu-bench/round5-post/host-context.txt` and
+`loads.txt`.
+
+Median comparison:
+
+| scene | before ms | after ms | ratio | speedup |
+| --- | ---: | ---: | ---: | ---: |
+| `rect` | 5.156 | 5.374 | 1.0422 | 0.96x |
+| `rounded` | 27.328 | 26.300 | 0.9624 | 1.04x |
+| `gradient` | 50.438 | 50.759 | 1.0064 | 0.99x |
+| `shadow` | 55.391 | 55.651 | 1.0047 | 1.00x |
+| `text` | 7.804 | 7.789 | 0.9981 | 1.00x |
+| `image` | 17.369 | 17.306 | 0.9964 | 1.00x |
+| `clip` | 33.063 | 9.350 | 0.2828 | 3.54x |
+| `transform` | 34.969 | 26.624 | 0.7614 | 1.31x |
+| `layer` | 53.497 | 51.989 | 0.9718 | 1.03x |
+
+p95 comparison:
+
+| scene | before ms | after ms | ratio | speedup |
+| --- | ---: | ---: | ---: | ---: |
+| `rect` | 5.449 | 6.764 | 1.2412 | 0.81x |
+| `rounded` | 28.700 | 27.088 | 0.9438 | 1.06x |
+| `gradient` | 52.904 | 53.633 | 1.0138 | 0.99x |
+| `shadow` | 57.709 | 57.407 | 0.9948 | 1.01x |
+| `text` | 8.220 | 8.235 | 1.0018 | 1.00x |
+| `image` | 17.899 | 18.494 | 1.0333 | 0.97x |
+| `clip` | 34.675 | 10.069 | 0.2904 | 3.44x |
+| `transform` | 35.922 | 27.880 | 0.7761 | 1.29x |
+| `layer` | 55.940 | 54.520 | 0.9746 | 1.03x |
+
+The target `clip` scene improves by 71.7% in median time (3.54x) and 71.0% in
+p95 time (3.44x). The target `transform` scene improves by 23.9% in median
+time (1.31x) and 22.4% in p95 time (1.29x). Every non-target scene stays within
+5% of its pre-change median; the largest median delta is `rect` at +4.22%.
+`rect` p95 rises by 24.1% (5.449 to 6.764 ms) under the shared host's run-to-run
+noise, although its median remains inside the guard band; `image` p95 rises by
+3.3%, while `gradient` (+1.4%), `text` (+0.2%), and `shadow` (-0.5%) stay close
+to pre-change and `rounded` (-5.6%) and `layer` (-2.5%) improve.
+
+Target repeat stability supports the measured direction:
+
+- `clip`: the six pre medians span `32.439-33.811` ms and the six post medians
+  span `8.945-9.783` ms, with a 4.63% maximum deviation from the symmetric
+  batch median and no overlap between pre and post runs. Pre p95s span
+  `33.172-47.344` ms and post p95s span `9.474-12.201` ms, also separated.
+- `transform`: five of six post medians cluster at `26.369-26.690` ms; run 4 is
+  a `29.575` ms outlier, 11.08% above the symmetric batch median, coinciding
+  with the highest sampled host load. It is still faster than every pre-change
+  run (pre medians `34.029-35.693` ms), and post p95s (`26.781-31.103` ms) are
+  all below pre p95s (`35.054-39.377` ms), so the repeat drift does not
+  undermine the direction.
+
+Target selection used both local pre-change command-bucket profiles and the
+coordinator-supplied 2026-12-27 paired CPU p95 report from PR #42, which
+identifies `transform` and `clip` among Sun's largest relative gaps. Across its
+two paired runs, the reported p95 ratios were 7.51x and 5.32x for `transform`
+and 4.76x and 4.56x for `clip`; that report measured PR #42's Sun commit
+`239973f`, not this round's base `270b509`. The paired evidence is unchanged,
+is not reproduced here, and is not treated as performance qualification or a
+superiority claim.
+
+Profiling evidence:
+
+- Host kernel `perf_event_paranoid` is `4`, so Linux `perf` event collection
+  was unavailable. The renderer's opt-in command-bucket profiler
+  (`MOUI_SUN_PROFILE=1`, disabled by default) was used instead. For the profile
+  run, a temporary local hook wired the existing frame report into
+  `SunRasterRenderer::render`; the hook was reverted before commits and
+  measurements and is not part of this change.
+- The profile run used `--warmup 1 --samples 5 --iterations 1` and printed 54
+  frames under both the default non-release build and `--release`. Raw outputs
+  are in `artifacts/cpu-bench/profile-smoke.{json,md,stderr}` and
+  `artifacts/cpu-bench/profile-release-smoke.{json,md,stderr}`.
+- Default profile, `clip` frames 36-41: frame totals were `31.387-32.017` ms.
+  The `FillRoundedRect` bucket recorded 144 hits at `62.292-63.626` ms, with
+  nested `BrushFillSolid` at `31.112-31.776` ms (72 hits). Release `clip`
+  frames 36-41 were `6.836-7.478` ms with `FillRoundedRect` at `13.312-14.552`
+  ms and nested `BrushFillSolid` at `6.638-7.252` ms.
+- Default profile, `transform` frames 42-47: frame totals were `33.789-33.930`
+  ms. `FillRoundedRect` recorded 18 hits at `31.390-31.495` ms and
+  `FillRoundedRectBrush` 4 hits at `35.695-35.922` ms, with nested
+  `BrushFillShader` at `17.846-17.959` ms (2 hits) and nested
+  `BrushFillSolid` at `15.690-15.742` ms (9 hits). Release `transform` frames
+  42-47 were `7.742-7.934` ms with `FillRoundedRect` at `8.150-8.290` ms,
+  `FillRoundedRectBrush` at `6.919-7.214` ms, `BrushFillShader` at
+  `3.459-3.606` ms, and `BrushFillSolid` at `4.072-4.142` ms.
+- Command buckets are inclusive and nested readings overlap, so bucket sums are
+  not additive and should not be compared directly to frame totals.
+
+The round-5 changes are:
+
+- `clip`: `sun_clip_span` clamps rounded outer and hole spans to the integer
+  device clip bounds before coverage accumulation. Curved rows whose clipped
+  sub-scanline spans all collapse to the same full span now reuse the
+  straight-row coverage/blit path. For straight full-coverage spans, a
+  translucent solid `SourceOver` interior walks opaque destination pixels
+  through the exact `SunSolidLerp` channel tables instead of recomputing
+  coverage, weight, and dirty bounds per pixel. Non-opaque destinations,
+  partially covered edge pixels, brushes and gradients, `Source` blend mode,
+  hole geometry, NaN spans, and dirty bounds retain the existing paths.
+- `transform`: generic `fill_path` scanlines now insertion-sort edge crossings,
+  build suffix winding sums, and advance one cursor per sample row as sample x
+  coordinates increase. This avoids rescanning every crossing for all sixteen
+  samples of every pixel while preserving exact `NonZero` winding and
+  `EvenOdd` parity. A NaN crossing falls back to the original containment scan,
+  and clipping, transforms, paint sampling, and dirty bounds remain unchanged.
+
+The rendered frame checksums are identical to round 4 for all nine scenes:
+
+| scene | checksum |
+| --- | --- |
+| `rect` | `fnv1a32:1441775045` |
+| `rounded` | `fnv1a32:4159197229` |
+| `gradient` | `fnv1a32:1248592228` |
+| `shadow` | `fnv1a32:1010380470` |
+| `text` | `fnv1a32:3370805912` |
+| `image` | `fnv1a32:2153114261` |
+| `clip` | `fnv1a32:753448133` |
+| `transform` | `fnv1a32:1044765007` |
+| `layer` | `fnv1a32:1582491690` |
+
+White-box coverage for round 5:
+
+- `moui_sun/graphics/canvas_shape_source_over_wbtest.mbt` updates the
+  transformed 4x4 reference to apply the inverse transform when sampling paint
+  colors, adds a direct comparison of the sorted crossing cursor against the
+  unsorted containment scan for both fill rules, and checks clipped rotated
+  solid and linear-gradient paths against the reference for `NonZero` and
+  `EvenOdd`.
+- `moui_sun/graphics/canvas_shape_test.mbt` compares clipped rounded fills and
+  strokes against unclipped pixel results and the exact dirty region for opaque,
+  translucent `SourceOver`, `Source`, and gradient paints, narrow bands,
+  corners, sides, and hole geometry.
+
 ## Correctness checks
 
 The benchmark's checksum is a tripwire, not the complete pixel proof. Before
@@ -496,6 +660,10 @@ moon test tests/golden --target native
 
 White-box tests in `moui_sun/graphics/canvas_shape_source_over_wbtest.mbt`
 compare the SourceOver coverage shortcut against the general blend path for
-opaque and non-opaque destinations, and compare the scanline path fill against
-a direct implementation of the former 4x4 sample loop for both fill rules and
-an affine transform.
+opaque and non-opaque destinations, compare the scanline path fill against a
+direct implementation of the former 4x4 sample loop for both fill rules and an
+affine transform, and cover the round-5 sorted-crossing cursor,
+inverse-transformed paint sampling, and clipped rotated solid/gradient paths.
+The clipped rounded fill/stroke pixel and dirty-region checks in
+`moui_sun/graphics/canvas_shape_test.mbt` complement the benchmark checksum
+tripwire.
