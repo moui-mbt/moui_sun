@@ -1,0 +1,86 @@
+{
+  "schemaVersion": 1,
+  "kind": "moui-sun-competitor-adapter-registry",
+  "observedAt": "2026-12-27",
+  "timezone": "Asia/Shanghai",
+  "description": "Feasibility registry for non-Skia competitor adapters. An entry with status unknown was not built or run on the observation host; no timing is implied. Adapter sources are templates only: no competitor binary is downloaded, installed, or executed by this repository.",
+  "protocol": {
+    "sceneWidth": 512,
+    "sceneHeight": 512,
+    "scaleFactor": 1,
+    "warmup": 1,
+    "samples": 7,
+    "iterations": 1,
+    "sceneIds": ["rect", "rounded", "gradient", "shadow", "text", "image", "clip", "transform", "layer"]
+  },
+  "adapters": [
+    {
+      "id": "rune",
+      "name": "Rune",
+      "repository": "https://github.com/anomalyco/rune",
+      "language": "Rust",
+      "status": "unknown",
+      "observedAt": "2026-12-27",
+      "identity": {
+        "release": null,
+        "commit": null,
+        "note": "No release tag was observed via the GitHub API on 2026-12-27; default branch is dev (Rust). A pinned release/commit must be recorded from the official repository before any adapter run."
+      },
+      "blocker": "No Rust toolchain (cargo/rustc) is installed on the observation host; no release pin is recorded. Rune performance is explicitly unknown.",
+      "workloadMapping": "The nine fixed scenes map to Rune's immediate-mode canvas primitives (rect/rounded/gradient/clip/transform) where they exist; shadow and layer compositing require a documented equivalent-workload note before timing. No adapter source is shipped until a pinned release is verified.",
+      "adapterPath": null,
+      "evidence": []
+    },
+    {
+      "id": "mygo",
+      "name": "MyGo",
+      "repository": "https://github.com/egoist/mygo",
+      "language": "Go",
+      "status": "unknown",
+      "observedAt": "2026-12-27",
+      "identity": {
+        "release": "v1.0.0-beta.14",
+        "commit": "de401c21db371f73ddabc8e84c596c78105f31ac",
+        "note": "Identity recorded in docs/competitive-matrix.json (observed 2026-12-20)."
+      },
+      "blocker": "No Go toolchain is installed on the observation host; the harness never installs competitor toolchains. MyGo performance is explicitly unknown.",
+      "workloadMapping": "Template: benchmarks/paired/lab/competitors/mygo-template.go implements the nine scenes against MyGo's Canvas API surface as documented in the matrix; it is not compilable here and must be verified against the pinned release before use.",
+      "adapterPath": "benchmarks/paired/lab/competitors/mygo-template.go",
+      "evidence": []
+    },
+    {
+      "id": "gpui",
+      "name": "GPUI",
+      "repository": "https://github.com/zed-industries/gpui",
+      "language": "Rust",
+      "status": "unknown",
+      "observedAt": "2026-12-27",
+      "identity": {
+        "release": "0.3.0",
+        "commit": "531fd5df2f7fb9c6f8406f885c5254dfa5755ba9",
+        "note": "crates.io 0.3.0; identity recorded in docs/competitive-matrix.json (observed 2026-12-20)."
+      },
+      "blocker": "No Rust toolchain (cargo/rustc) is installed on the observation host. GPUI performance is explicitly unknown.",
+      "workloadMapping": "Template: benchmarks/paired/lab/competitors/gpui-template.rs sketches the nine scenes through GPUI's paint API; GPU-backed presentation differs from Sun's CPU raster, so any GPUI number must be labelled as a different workload class and never pooled with the CPU gate.",
+      "adapterPath": "benchmarks/paired/lab/competitors/gpui-template.rs",
+      "evidence": []
+    },
+    {
+      "id": "nsgo",
+      "name": "NSGo",
+      "repository": "https://github.com/nsgo-dev/nsgo",
+      "language": "Go",
+      "status": "unknown",
+      "observedAt": "2026-12-27",
+      "identity": {
+        "release": "v0.7.0",
+        "commit": "79fd848b9186e02fed5d485c0dfa1da4a83e7ee4",
+        "note": "Identity recorded in docs/competitive-matrix.json (observed 2026-12-20)."
+      },
+      "blocker": "No Go toolchain is installed on the observation host. NSGo performance is explicitly unknown.",
+      "workloadMapping": "No adapter template is shipped: NSGo's public drawing surface was not verified against the nine fixed scenes on a toolchain-equipped host. Mapping must be derived from the pinned release's API before any timing claim.",
+      "adapterPath": null,
+      "evidence": []
+    }
+  ]
+}

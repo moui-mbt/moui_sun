@@ -59,6 +59,52 @@ node tests/cpu_bench/validate_report.mjs \
 scene set, finite statistics, sample counts, checksums, and Markdown rows. It
 does not compare absolute timings.
 
+## Paired Sun vs Skia evidence
+
+This document's timings are internal-only. Paired evidence against Skia is
+produced lab-only by [`benchmarks/paired/`](../benchmarks/paired/README.md):
+an interleaved same-host runner (`lab/run-paired.mjs`) pools raw `frameMs`
+samples from `tests/cpu_bench` and a C++ Skia raster adapter built against
+a local `wzzc-dev/skia` prebuilt, then evaluates the ADR 0084 gate (Sun
+`frameMs` p95 <= 1.1x Skia p95 per scene). `presentMs` is reported
+separately and never folded into `frameMs`.
+
+Observed 2026-12-27 on Linux x86_64 (Intel Xeon Gold 5218 @ 2.30 GHz,
+power mode `balanced`), Sun commit `239973f` vs Skia `dev-6d73578a36`
+(`6d73578a36506d10bc044e920cc71037982e481d`), 1 round, 7 samples, warmup
+1, iterations 1 — see
+[`benchmarks/paired/evidence/2026-12-27-paired.json`](../benchmarks/paired/evidence/2026-12-27-paired.json):
+
+| scene | Sun p95 ms | Skia p95 ms | ratio | gate |
+| --- | ---: | ---: | ---: | --- |
+| `rect` | 2.005 | 0.925 | 2.17x | fail |
+| `rounded` | 6.892 | 2.059 | 3.35x | fail |
+| `gradient` | 9.346 | 5.998 | 1.56x | fail |
+| `shadow` | 22.543 | 30.983 | 0.73x | pass |
+| `text` | 3.674 | 1.057 | 3.47x | fail |
+| `image` | 6.517 | 6.031 | 1.08x | pass |
+| `clip` | 6.936 | 1.457 | 4.76x | fail |
+| `transform` | 11.483 | 1.529 | 7.51x | fail |
+| `layer` | 49.938 | 6.334 | 7.89x | fail |
+
+**The ADR 0084 CPU gate fails on this host.** `presentMs` was unmeasured
+on both sides (no window/swapchain in this CPU lab). Competitor
+performance against Rune, MyGo, GPUI, NSGo, and CPUI remains unknown;
+see `benchmarks/paired/lab/competitors/competitor-adapters.json`. This
+paired failure is evidence, not a merge gate and not a superiority
+claim in either direction.
+
+**Double-run repeat:** a second independent measurement with the same
+host, protocol, and Skia identity (Sun commit advanced only by the
+harness/docs commit; no `tests/cpu_bench`, `moui_sun`, or
+`moui_sun_renderer` code changed) also **fails** the gate on the same
+7 scenes — see
+[`benchmarks/paired/evidence/2026-12-27-paired-run2.json`](../benchmarks/paired/evidence/2026-12-27-paired-run2.json)
+and the repeat record
+[`benchmarks/paired/evidence/2026-12-27-repeat.md`](../benchmarks/paired/evidence/2026-12-27-repeat.md).
+All 18 side-scene frame checksums are identical across runs, so the
+failure outcome is stable; the gate is still not met.
+
 Historical merged-main CI run `50534867927` (Linux job `155929363786`, commit `f3d0b75`)
 observed the bounded CPU smoke over all nine 512x512 scenes with one warmup,
 five samples, and one iteration per sample, with the report schema and frame

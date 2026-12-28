@@ -329,6 +329,19 @@ jobs:
             artifacts/cpu-bench/smoke.md \
             --smoke
 
+      - name: Test paired Sun/Skia benchmark protocol (lab-only, no Skia in CI)
+        shell: bash
+        run: |
+          node --test benchmarks/paired/lab/paired-stats.test.mjs \
+            benchmarks/paired/lab/validate-paired.test.mjs \
+            benchmarks/paired/lab/run-paired.test.mjs \
+            benchmarks/paired/lab/competitors/validate-registry.test.mjs
+          node benchmarks/paired/lab/validate-paired.mjs \
+            benchmarks/paired/evidence/2026-12-27-paired.json
+          node benchmarks/paired/lab/validate-paired.mjs \
+            benchmarks/paired/evidence/2026-12-27-paired-run2.json
+          sha256sum -c benchmarks/paired/evidence/2026-12-27-sha256.txt --ignore-missing
+
       - name: Check Sun capability catalog
         shell: bash
         run: moon test tools/capabilities --target native

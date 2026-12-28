@@ -1,0 +1,89 @@
+# Paired Sun vs Skia performance benchmark (lab-only)
+
+This directory holds the deterministic, same-host paired benchmark that
+turns internal Sun CPU timings into paired evidence against Skia. It is
+**lab-only**: nothing here enters the Sun production closure, `moon.work`
+is unchanged, and Skia is linked only by the C++ reference adapter under
+`lab/skia-adapter/` against a locally provided prebuilt package. The
+registry dependency remains `wzzc-dev/moui@0.11.3`.
+
+## Protocol
+
+- Nine fixed 512x512 scenes at scale 1.0, identical to
+  `tests/cpu_bench/scenes.mbt` (geometry, colors, fonts, image source).
+  Scene batches and checksums are never edited to improve a result.
+- Interleaved rounds: Sun, Skia, Skia, Sun, ... on the same host, so
+  host drift affects both sides symmetrically. Raw `frameMs` samples are
+  pooled across rounds; median and p95 (nearest rank) are recomputed
+  from the pooled raw samples.
+- `frameMs` is render-to-presentable-frame time only. `presentMs` is a
+  separate submit-to-present interval, reported in `gate.present` and
+  never folded into `frameMs`. Neither side of this CPU lab has a
+  window, so `presentMs` is `null` on both sides; that absence is
+  explicit evidence, not a zero.
+- Gate (ADR 0084): Sun `frameMs` p95 <= 1.1x Skia `frameMs` p95 per
+  scene on like hosts/scenarios. A single round is evidence, not a
+  superiority claim.
+
+## Run
+
+```sh
+# With a local Skia prebuilt (see lab/skia-adapter/README.md):
+SKIA_PACKAGE=/path/to/linux-Release-x64-static/package \
+  node benchmarks/paired/lab/run-paired.mjs \
+    --out benchmarks/paired/evidence/<date>-paired.json \
+    --md-out benchmarks/paired/evidence/<date>-paired.md \
+    --host-cpu "exact CPU model" --power-mode "observed power mode" \
+    --rounds 1 --samples 7 --warmup 1 --iterations 1
+node benchmarks/paired/lab/validate-paired.mjs benchmarks/paired/evidence/<date>-paired.json
+```
+
+Without a Skia package the runner still runs Sun and writes
+`status: "skip"` with stage diagnostics and `gate.status: "unmeasured"`.
+It never invents a Skia timing. `--sun-report` / `--skia-report` reuse
+existing reports for single-round pairing.
+
+## Files
+
+| Path | Purpose |
+|---|---|
+| `lab/run-paired.mjs` | Interleaved runner, pooling, gate evaluation, Markdown rendering. |
+| `lab/paired-stats.mjs` | Median / p95 nearest-rank, summary recomputation, gate and present-evidence helpers. |
+| `lab/paired-schema.json` | JSON Schema for the paired report. |
+| `lab/validate-paired.mjs` | Fail-closed validator (scene set, recomputed statistics, gate, skip rules). |
+| `lab/skia-adapter/` | C++ Skia reference adapter + build script (lab-only, no `moon` manifest). |
+| `lab/competitors/` | Feasibility registry and template mappings for Rune, MyGo, GPUI, NSGo. |
+| `evidence/` | Checked-in observed reports on this host. |
+
+## Observed evidence
+
+- `evidence/2026-12-27-paired.json` (SHA-256 in
+  `evidence/2026-12-27-sha256.txt`): run 1, measured on Linux x86_64
+  (Intel Xeon Gold 5218 @ 2.30 GHz, power mode `balanced`), Sun commit
+  `239973f` vs Skia `dev-6d73578a36`. **Gate: fail** — Sun p95 exceeds
+  1.1x Skia p95 on 7 of 9 scenes (`rect` 2.17x, `rounded` 3.35x,
+  `gradient` 1.56x, `text` 3.47x, `clip` 4.76x, `transform` 7.51x,
+  `layer` 7.89x); `shadow` (0.73x) and `image` (1.08x) pass. This is a
+  real, reproducible failure of the ADR 0084 CPU gate on this host, not
+  a pass and not a superiority claim in either direction. `presentMs`
+  was unmeasured on both sides.
+- `evidence/2026-12-27-paired-run2.json` plus
+  `evidence/2026-12-27-repeat.md`: run 2, an independent second
+  measurement with the same host/protocol/Skia identity (Sun commit
+  advanced only by the harness/docs commit; no renderer or bench code
+  changed). **Gate: fail again** — same 7 scenes fail (`rect` 2.06x,
+  `rounded` 3.81x, `gradient` 1.81x, `text` 3.43x, `clip` 4.56x,
+  `transform` 5.32x, `layer` 5.13x), same 2 pass (`shadow` 0.74x,
+  `image` 1.00x). All 18 side-scene frame checksums are identical
+  across runs, so double-run stability holds for the failure outcome;
+  the gate is still not met and `presentMs` is still unmeasured.
+
+## Competitors
+
+No competitor was run on the observation host: `go`, `cargo`, `rustc`,
+and `zig` are absent, and this harness never installs competitor
+toolchains. `lab/competitors/competitor-adapters.json` records exact
+repo/release/commit, language, blocker, and workload mapping for Rune
+(no release pin observed), MyGo, GPUI, and NSGo; all four remain
+**unknown**. The existing `tools/competitive-bench` harness remains the
+entry point once a toolchain-equipped host supplies adapter reports.
