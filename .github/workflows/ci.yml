@@ -357,7 +357,12 @@ jobs:
             benchmarks/paired/evidence/2026-12-27-paired.json
           node benchmarks/paired/lab/validate-paired.mjs \
             benchmarks/paired/evidence/2026-12-27-paired-run2.json
+          node benchmarks/paired/lab/validate-paired.mjs \
+            benchmarks/paired/evidence/2026-12-28-paired.json
+          node benchmarks/paired/lab/validate-paired.mjs \
+            benchmarks/paired/evidence/2026-12-28-paired-run2.json
           sha256sum -c benchmarks/paired/evidence/2026-12-27-sha256.txt --ignore-missing
+          sha256sum -c benchmarks/paired/evidence/2026-12-28-sha256.txt --ignore-missing
 
       - name: Check Sun capability catalog
         shell: bash
