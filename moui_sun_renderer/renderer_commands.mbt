@@ -213,13 +213,41 @@ fn SunRasterRenderer::render_command(
           let layer_pixmap = self.canvas.get_pixmap()
           // Blur radii are logical; the layer pixmap is device-resolution, so
           // scale the kernel by DPR to keep the perceived softness.
-          let effective_pixmap = if blur_radius > 0.0 {
-            self.sun_box_blur_pixmap(
-              layer_pixmap,
-              blur_radius * self.metrics.scale_factor,
-            )
+          let device_radius = blur_radius * self.metrics.scale_factor
+          // Crop the blur to the dirty bounds inflated by 3r when that
+          // expanded rectangle covers at most 60% of the layer. Dirty
+          // bounds contain every non-zero layer pixel (audited: every
+          // Canvas write path inside a filter scope marks the pixels it
+          // writes), so outside the expanded rectangle the full blur is
+          // all-zero and SourceOver compositing skips those pixels; inside
+          // it the crop's clamped edges replicate the same values the
+          // full pixmap would read. Any other case keeps the full blur.
+          let crop = if device_radius > 0.0 {
+            match
+              sun_blur_crop_rect(
+                self.canvas.get_dirty_region(),
+                layer_pixmap.get_width(),
+                layer_pixmap.get_height(),
+                device_radius,
+              ) {
+              Some(crop) => Some(crop)
+              None => None
+            }
           } else {
-            layer_pixmap
+            None
+          }
+          let effective_pixmap = match crop {
+            Some(crop_rect) =>
+              self.sun_box_blur_pixmap(
+                sun_crop_pixmap(layer_pixmap, crop_rect),
+                device_radius,
+              )
+            None =>
+              if device_radius > 0.0 {
+                self.sun_box_blur_pixmap(layer_pixmap, device_radius)
+              } else {
+                layer_pixmap
+              }
           }
           match self.canvas_stack.pop() {
             Some(parent_canvas) => {
@@ -238,12 +266,22 @@ fn SunRasterRenderer::render_command(
                   }
                 None => effective_pixmap
               }
-              self.canvas.draw_pixmap(
-                composited,
-                0,
-                0,
-                @sun_graphics.Paint::new().set_opacity(opacity),
-              )
+              match crop {
+                Some(crop_rect) =>
+                  self.canvas.draw_pixmap(
+                    composited,
+                    crop_rect.x,
+                    crop_rect.y,
+                    @sun_graphics.Paint::new().set_opacity(opacity),
+                  )
+                None =>
+                  self.canvas.draw_pixmap(
+                    composited,
+                    0,
+                    0,
+                    @sun_graphics.Paint::new().set_opacity(opacity),
+                  )
+              }
             }
             None =>
               self.record_unsupported_command(
@@ -680,6 +718,72 @@ fn sun_filter_effect(effect : @core.FilterEffect) -> @sun_graphics.PaintFilter {
 
 ///|
 let sun_blur_scratch_byte_cap : Int64 = 4L * 1024L * 1024L
+
+///|
+/// The expanded dirty-bounds rectangle to blur instead of the full layer
+/// pixmap, or `None` to keep the full-pixmap blur.
+///
+/// The rectangle is the dirty bounds inflated by `3 * r`, where `r` is the
+/// device-space blur radius truncated the same way `sun_box_blur_pixmap`
+/// truncates it; the three box passes can reach at most `3r` from a
+/// non-zero input pixel. The expansion is clamped to the layer, and the
+/// crop only applies when the layer is non-empty, the radius truncates to
+/// at least one, the dirty region is non-empty, and the expanded area is
+/// at most 60% of the layer area (compared as `5 * crop_area <=
+/// 3 * layer_area` so the boundary is exact integer arithmetic).
+fn sun_blur_crop_rect(
+  dirty_region : @sun_graphics.DirtyRegion,
+  layer_width : Int32,
+  layer_height : Int32,
+  device_radius : Double,
+) -> @sun_graphics.PixelRect? {
+  guard layer_width > 0 && layer_height > 0 else { return None }
+  let r = device_radius.max(0.0).to_int()
+  guard r > 0 else { return None }
+  guard !dirty_region.is_empty() else { return None }
+  match dirty_region.bounds() {
+    None => None
+    Some(bounds) => {
+      let margin = 3 * r
+      let x = (bounds.x - margin).max(0)
+      let y = (bounds.y - margin).max(0)
+      let right = (bounds.right() + margin).min(layer_width)
+      let bottom = (bounds.bottom() + margin).min(layer_height)
+      guard x < right && y < bottom else { return None }
+      let crop_area = (right - x).to_int64() * (bottom - y).to_int64()
+      let layer_area = layer_width.to_int64() * layer_height.to_int64()
+      guard 5L * crop_area <= 3L * layer_area else { return None }
+      Some(
+        @sun_graphics.PixelRect::new(x~, y~, width=right - x, height=bottom - y),
+      )
+    }
+  }
+}
+
+///|
+/// Copy one axis-aligned rectangle of a pixmap into a fresh pixmap of
+/// exactly that rectangle's size, row by row.
+fn sun_crop_pixmap(
+  src : @sun_graphics.Pixmap,
+  rect : @sun_graphics.PixelRect,
+) -> @sun_graphics.Pixmap {
+  let crop = @sun_graphics.Pixmap::new(rect.width, rect.height)
+  let src_pixels = src.get_pixels()
+  let dst_pixels = crop.get_pixels()
+  let src_stride = src.get_width().to_int() * 4
+  let dst_stride = rect.width.to_int() * 4
+  let row_bytes = rect.width.to_int() * 4
+  for row in 0..<rect.height.to_int() {
+    FixedArray::unsafe_blit(
+      dst_pixels,
+      row * dst_stride,
+      src_pixels,
+      (rect.y.to_int() + row) * src_stride + rect.x.to_int() * 4,
+      row_bytes,
+    )
+  }
+  crop
+}
 
 ///|
 fn SunRasterRenderer::sun_box_blur_pixmap(
