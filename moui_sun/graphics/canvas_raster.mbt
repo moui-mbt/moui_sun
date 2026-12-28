@@ -742,6 +742,88 @@ fn edge_intersection_x(edge : CanvasEdge, py : Double) -> Double {
 }
 
 ///|
+/// Active edge set for one fill: the edges whose y-range covers the next
+/// sample row of a monotonically increasing sweep.
+///
+/// `fill_path` walks sample rows in increasing `sample_y`, so an edge only
+/// needs its crossing recomputed while the ray passes through its y-range.
+/// Edges are admitted once, in `y_min` order, and dropped when the ray
+/// reaches `y_max` — exactly the half-open `edge_crosses_ray` predicate's
+/// range — so the set never holds an edge the full scan would skip, and
+/// every edge the full scan would take is still present.
+priv struct SunActiveEdgeSet {
+  pending : FixedArray[CanvasEdge]
+  active : FixedArray[CanvasEdge]
+  mut active_count : Int32
+  mut next_pending : Int32
+}
+
+///|
+fn sun_edge_y_min(edge : CanvasEdge) -> Double {
+  edge.y0.min(edge.y1)
+}
+
+///|
+fn sun_edge_y_max(edge : CanvasEdge) -> Double {
+  edge.y0.max(edge.y1)
+}
+
+///|
+fn SunActiveEdgeSet::new(edges : Array[CanvasEdge]) -> SunActiveEdgeSet {
+  let empty : CanvasEdge = { x0: 0.0, y0: 0.0, x1: 0.0, y1: 0.0, }
+  let pending = FixedArray::make(edges.length(), empty)
+  for index in 0..<edges.length() {
+    pending[index] = edges[index]
+  }
+  // Insertion sort by y_min ascending; equal keys keep their original
+  // order, and the caller re-sorts crossings anyway, so stability here is
+  // only about deterministic admission.
+  for index in 1..<pending.length() {
+    let mut current = index
+    while current > 0 &&
+          sun_edge_y_min(pending[current - 1]) >
+          sun_edge_y_min(pending[current]) {
+      let left_edge = pending[current - 1]
+      pending[current - 1] = pending[current]
+      pending[current] = left_edge
+      current = current - 1
+    }
+  }
+  {
+    pending,
+    active: FixedArray::make(edges.length(), empty),
+    active_count: 0,
+    next_pending: 0,
+  }
+}
+
+///|
+/// Advance the set to `sample_y`: drop edges the ray has passed and admit
+/// every pending edge whose y-range now covers the ray.
+fn SunActiveEdgeSet::advance(
+  self : SunActiveEdgeSet,
+  sample_y : Double,
+) -> Unit {
+  let mut write = 0
+  for read in 0..<self.active_count {
+    if sample_y < sun_edge_y_max(self.active[read]) {
+      self.active[write] = self.active[read]
+      write = write + 1
+    }
+  }
+  self.active_count = write
+  while self.next_pending < self.pending.length() &&
+        sun_edge_y_min(self.pending[self.next_pending]) <= sample_y {
+    let edge = self.pending[self.next_pending]
+    if sample_y < sun_edge_y_max(edge) {
+      self.active[self.active_count] = edge
+      self.active_count = self.active_count + 1
+    }
+    self.next_pending = self.next_pending + 1
+  }
+}
+
+///|
 fn is_point_on_stroke(
   px : Double,
   py : Double,

@@ -35,6 +35,64 @@ fn Canvas::uniform_device_scale(self : Canvas) -> Double? {
 }
 
 ///|
+/// Precomputed span terms for one axis-aligned rounded rectangle.
+///
+/// A shape's sixteen sub-scanline samples share the clamped radius and the
+/// two corner-centre rows, so computing them once per shape instead of once
+/// per sample keeps the hot loop to the circle offset itself. The `dx`
+/// expression in `span_at` is unchanged from the per-call helper it replaces.
+priv struct SunRoundedRectSpan {
+  x0 : Double
+  y0 : Double
+  x1 : Double
+  y1 : Double
+  radius : Double
+  top_centre : Double
+  bottom_centre : Double
+}
+
+///|
+fn SunRoundedRectSpan::new(
+  x0 : Double,
+  y0 : Double,
+  x1 : Double,
+  y1 : Double,
+  radius : Double,
+) -> SunRoundedRectSpan {
+  let half_side = ((x1 - x0) * 0.5).min((y1 - y0) * 0.5)
+  let r = radius.max(0.0).min(half_side)
+  { x0, y0, x1, y1, radius: r, top_centre: y0 + r, bottom_centre: y1 - r, }
+}
+
+///|
+/// Horizontal span of the rounded rectangle at device row `y`.
+fn SunRoundedRectSpan::span_at(
+  self : SunRoundedRectSpan,
+  y : Double,
+) -> (Double, Double) {
+  // Outside the shape's vertical range the span is empty, not full: the same
+  // helper describes the hole of a stroked round rect, where a full-width span
+  // outside the inner rect would erase the ring.
+  if y <= self.y0 || y >= self.y1 {
+    return (self.x0, self.x0)
+  }
+  if self.radius <= 0.0 {
+    return (self.x0, self.x1)
+  }
+  if y < self.top_centre {
+    let dy = self.top_centre - y
+    let dx = self.radius - (self.radius * self.radius - dy * dy).max(0.0).sqrt()
+    (self.x0 + dx, self.x1 - dx)
+  } else if y > self.bottom_centre {
+    let dy = y - self.bottom_centre
+    let dx = self.radius - (self.radius * self.radius - dy * dy).max(0.0).sqrt()
+    (self.x0 + dx, self.x1 - dx)
+  } else {
+    (self.x0, self.x1)
+  }
+}
+
+///|
 /// Horizontal span of an axis-aligned rounded rectangle at device row `y`.
 fn sun_rounded_rect_span_at(
   x0 : Double,
@@ -44,28 +102,7 @@ fn sun_rounded_rect_span_at(
   radius : Double,
   y : Double,
 ) -> (Double, Double) {
-  let half_side = ((x1 - x0) * 0.5).min((y1 - y0) * 0.5)
-  let r = radius.max(0.0).min(half_side)
-  // Outside the shape's vertical range the span is empty, not full: the same
-  // helper describes the hole of a stroked round rect, where a full-width span
-  // outside the inner rect would erase the ring.
-  if y <= y0 || y >= y1 {
-    return (x0, x0)
-  }
-  if r <= 0.0 {
-    return (x0, x1)
-  }
-  if y < y0 + r {
-    let dy = y0 + r - y
-    let dx = r - (r * r - dy * dy).max(0.0).sqrt()
-    (x0 + dx, x1 - dx)
-  } else if y > y1 - r {
-    let dy = y - (y1 - r)
-    let dx = r - (r * r - dy * dy).max(0.0).sqrt()
-    (x0 + dx, x1 - dx)
-  } else {
-    (x0, x1)
-  }
+  SunRoundedRectSpan::new(x0, y0, x1, y1, radius).span_at(y)
 }
 
 ///|
@@ -1080,6 +1117,106 @@ fn sun_lerp_channel(
 }
 
 ///|
+/// Blend one solid SourceOver pixel at coverage byte `covered`.
+///
+/// Callers must only pass pixels inside the row's clipped bounds, which is
+/// what makes the `unsafe_get`/`unsafe_set` access below sound. Over an
+/// opaque destination the Porter-Duff result collapses to a per-channel
+/// lerp (or a plain copy at full weight, or the full-coverage lookup table);
+/// non-opaque destinations keep the general path.
+fn Canvas::blend_solid_coverage_pixel(
+  self : Canvas,
+  color : Color,
+  lerp : SunSolidLerp?,
+  y : Int32,
+  px : Int32,
+  covered : Int32,
+) -> Bool {
+  let pixmap = self.pixmap
+  let pixels = pixmap.pixels
+  let row_offset = y * pixmap.width
+  let src_a = color.a.to_int()
+  let full_alpha = clamp_byte(255)
+  let offset = (row_offset + px) * 4
+  if pixels.unsafe_get(offset + 3) != full_alpha {
+    return blend_coverage_pixel(pixmap, px, y, color, covered, 255, SourceOver)
+  }
+  let weight = if covered == 255 {
+    src_a
+  } else {
+    (src_a * covered + 127) / 255
+  }
+  if weight == 255 {
+    pixels.unsafe_set(offset, color.r)
+    pixels.unsafe_set(offset + 1, color.g)
+    pixels.unsafe_set(offset + 2, color.b)
+    true
+  } else if weight > 0 {
+    // The table is built for one weight: the paint's own alpha, so it
+    // applies exactly when the pixel is fully covered. Partial
+    // coverage rescales the weight and keeps the formula below.
+    if covered == 255 {
+      match lerp {
+        Some(table) => {
+          pixels.unsafe_set(
+            offset,
+            table.red[pixels.unsafe_get(offset).to_int()],
+          )
+          pixels.unsafe_set(
+            offset + 1,
+            table.green[pixels.unsafe_get(offset + 1).to_int()],
+          )
+          pixels.unsafe_set(
+            offset + 2,
+            table.blue[pixels.unsafe_get(offset + 2).to_int()],
+          )
+          true
+        }
+        None => {
+          let inverse = 255 - weight
+          let dst_r = pixels.unsafe_get(offset)
+          let dst_g = pixels.unsafe_get(offset + 1)
+          let dst_b = pixels.unsafe_get(offset + 2)
+          pixels.unsafe_set(
+            offset,
+            sun_lerp_channel(color.r, dst_r, weight, inverse),
+          )
+          pixels.unsafe_set(
+            offset + 1,
+            sun_lerp_channel(color.g, dst_g, weight, inverse),
+          )
+          pixels.unsafe_set(
+            offset + 2,
+            sun_lerp_channel(color.b, dst_b, weight, inverse),
+          )
+          true
+        }
+      }
+    } else {
+      let inverse = 255 - weight
+      let dst_r = pixels.unsafe_get(offset)
+      let dst_g = pixels.unsafe_get(offset + 1)
+      let dst_b = pixels.unsafe_get(offset + 2)
+      pixels.unsafe_set(
+        offset,
+        sun_lerp_channel(color.r, dst_r, weight, inverse),
+      )
+      pixels.unsafe_set(
+        offset + 1,
+        sun_lerp_channel(color.g, dst_g, weight, inverse),
+      )
+      pixels.unsafe_set(
+        offset + 2,
+        sun_lerp_channel(color.b, dst_b, weight, inverse),
+      )
+      true
+    }
+  } else {
+    false
+  }
+}
+
+///|
 /// Coverage-blend one row of a solid paint under SourceOver.
 ///
 /// Over the opaque clear colour every touched pixel keeps `a == 255`, so the
@@ -1096,11 +1233,6 @@ fn Canvas::blend_solid_coverage_row(
   first : Int32,
   end : Int32,
 ) -> Unit {
-  let pixmap = self.pixmap
-  let pixels = pixmap.pixels
-  let row_offset = y * pixmap.width
-  let src_a = color.a.to_int()
-  let full_alpha = clamp_byte(255)
   let mut dirty_start = end
   let mut dirty_end = first
   for px in first.max(left)..<end.min(left + cover.length()) {
@@ -1111,96 +1243,87 @@ fn Canvas::blend_solid_coverage_row(
       } else {
         (coverage * 255.0 + 0.5).to_int()
       }
-      if covered > 0 {
-        let offset = (row_offset + px) * 4
-        let mut wrote = false
-        if pixels.unsafe_get(offset + 3) == full_alpha {
-          let weight = if covered == 255 {
-            src_a
-          } else {
-            (src_a * covered + 127) / 255
+      if covered > 0 &&
+        self.blend_solid_coverage_pixel(color, lerp, y, px, covered) {
+        dirty_start = dirty_start.min(px)
+        dirty_end = dirty_end.max(px + 1)
+      }
+    }
+  }
+  if dirty_start < dirty_end {
+    self.mark_dirty_bounds(dirty_start, y, dirty_end, y + 1)
+  }
+}
+
+///|
+/// Blend one fringe window of a sampled solid SourceOver row without the
+/// coverage buffer.
+///
+/// The band interior of the row has already been painted by the blit or
+/// lookup-table pass; only the pixels outside it carry accumulated coverage.
+/// Each fringe pixel's coverage is the band's partial overlap plus every
+/// sub-scanline's contribution outside `[band_lo, band_hi)`, added in the
+/// same order `sun_accumulate_span_coverage` and
+/// `sun_accumulate_span_outside` add them (band first, then samples in
+/// order, left piece before right piece), so the `covered` byte and the
+/// blend are bit-identical to zeroing, accumulating, and blending the row.
+/// Only valid for a window inside the row's clipped bounds.
+fn Canvas::blend_solid_fringe_row(
+  self : Canvas,
+  color : Color,
+  lerp : SunSolidLerp?,
+  y : Int32,
+  first : Int32,
+  end : Int32,
+  band_lo : Double,
+  band_hi : Double,
+  outer_lo : FixedArray[Double],
+  outer_hi : FixedArray[Double],
+  step : Double,
+) -> Unit {
+  let mut dirty_start = end
+  let mut dirty_end = first
+  for px in first..<end {
+    let mut coverage = 0.0
+    let band_overlap = (band_hi.min((px + 1).to_double()) -
+    band_lo.max(px.to_double())).max(0.0)
+    if band_overlap > 0.0 {
+      coverage = coverage + band_overlap
+    }
+    for sample in 0..<outer_lo.length() {
+      let span_lo = outer_lo[sample]
+      let span_hi = outer_hi[sample]
+      if span_lo < band_lo {
+        let piece_hi = span_hi.min(band_lo)
+        if piece_hi > span_lo {
+          let overlap = (piece_hi.min((px + 1).to_double()) -
+          span_lo.max(px.to_double())).max(0.0)
+          if overlap > 0.0 {
+            coverage = coverage + overlap * step
           }
-          if weight == 255 {
-            pixels.unsafe_set(offset, color.r)
-            pixels.unsafe_set(offset + 1, color.g)
-            pixels.unsafe_set(offset + 2, color.b)
-            wrote = true
-          } else if weight > 0 {
-            // The table is built for one weight: the paint's own alpha, so it
-            // applies exactly when the pixel is fully covered. Partial
-            // coverage rescales the weight and keeps the formula below.
-            if covered == 255 {
-              match lerp {
-                Some(table) => {
-                  pixels.unsafe_set(
-                    offset,
-                    table.red[pixels.unsafe_get(offset).to_int()],
-                  )
-                  pixels.unsafe_set(
-                    offset + 1,
-                    table.green[pixels.unsafe_get(offset + 1).to_int()],
-                  )
-                  pixels.unsafe_set(
-                    offset + 2,
-                    table.blue[pixels.unsafe_get(offset + 2).to_int()],
-                  )
-                  wrote = true
-                }
-                None => {
-                  let inverse = 255 - weight
-                  let dst_r = pixels.unsafe_get(offset)
-                  let dst_g = pixels.unsafe_get(offset + 1)
-                  let dst_b = pixels.unsafe_get(offset + 2)
-                  pixels.unsafe_set(
-                    offset,
-                    sun_lerp_channel(color.r, dst_r, weight, inverse),
-                  )
-                  pixels.unsafe_set(
-                    offset + 1,
-                    sun_lerp_channel(color.g, dst_g, weight, inverse),
-                  )
-                  pixels.unsafe_set(
-                    offset + 2,
-                    sun_lerp_channel(color.b, dst_b, weight, inverse),
-                  )
-                  wrote = true
-                }
-              }
-            } else {
-              let inverse = 255 - weight
-              let dst_r = pixels.unsafe_get(offset)
-              let dst_g = pixels.unsafe_get(offset + 1)
-              let dst_b = pixels.unsafe_get(offset + 2)
-              pixels.unsafe_set(
-                offset,
-                sun_lerp_channel(color.r, dst_r, weight, inverse),
-              )
-              pixels.unsafe_set(
-                offset + 1,
-                sun_lerp_channel(color.g, dst_g, weight, inverse),
-              )
-              pixels.unsafe_set(
-                offset + 2,
-                sun_lerp_channel(color.b, dst_b, weight, inverse),
-              )
-              wrote = true
-            }
+        }
+      }
+      if span_hi > band_hi {
+        let piece_lo = span_lo.max(band_hi)
+        if span_hi > piece_lo {
+          let overlap = (span_hi.min((px + 1).to_double()) -
+          piece_lo.max(px.to_double())).max(0.0)
+          if overlap > 0.0 {
+            coverage = coverage + overlap * step
           }
-        } else {
-          wrote = blend_coverage_pixel(
-            pixmap,
-            px,
-            y,
-            color,
-            covered,
-            255,
-            SourceOver,
-          )
         }
-        if wrote {
-          dirty_start = dirty_start.min(px)
-          dirty_end = dirty_end.max(px + 1)
-        }
+      }
+    }
+    if coverage > 0.0 {
+      let covered = if coverage >= 1.0 {
+        255
+      } else {
+        (coverage * 255.0 + 0.5).to_int()
+      }
+      if covered > 0 &&
+        self.blend_solid_coverage_pixel(color, lerp, y, px, covered) {
+        dirty_start = dirty_start.min(px)
+        dirty_end = dirty_end.max(px + 1)
       }
     }
   }
@@ -1628,6 +1751,29 @@ fn Canvas::fill_span_shape(
           None => ()
         }
       }
+      // A solid SourceOver blit row's fringe is the only place the coverage
+      // buffer is still needed, and only for solid paints: fusing the
+      // sixteen-span accumulation with the blend skips the zero/store and
+      // the second pass, while shader paints and hole rings keep the
+      // buffered path below.
+      if band_blit &&
+        sampler.is_solid &&
+        paint.blend_mode is SourceOver &&
+        solid_lerp is Some(_) {
+        if first_px < band_px_lo {
+          self.blend_solid_fringe_row(
+            solid_color, solid_lerp, y, first_px, band_px_lo, band_lo, band_hi, outer_lo,
+            outer_hi, step,
+          )
+        }
+        if band_px_hi < end_px {
+          self.blend_solid_fringe_row(
+            solid_color, solid_lerp, y, band_px_hi, end_px, band_lo, band_hi, outer_lo,
+            outer_hi, step,
+          )
+        }
+        continue
+      }
       if band_blit {
         if first_px < band_px_lo {
           sun_zero_cover_range(cover, left, first_px, band_px_lo)
@@ -1739,9 +1885,8 @@ fn Canvas::fill_rounded_rect_coverage(
       let x1 = (x + w) * scale + self.transform.tx
       let y1 = (y + h) * scale + self.transform.ty
       let device_radius = radius * scale
-      let span_at = sample_y => {
-        sun_rounded_rect_span_at(x0, y0, x1, y1, device_radius, sample_y)
-      }
+      let rounded = SunRoundedRectSpan::new(x0, y0, x1, y1, device_radius)
+      let span_at = sample_y => rounded.span_at(sample_y)
       // Rows wholly inside the straight side band have one span for the whole
       // row; only the corner bands need the sixteen sub-scanline samples.
       let straight_row = fn(row_centre : Double) -> Bool {
@@ -1797,14 +1942,14 @@ fn Canvas::stroke_rounded_rect_coverage(
       let inner_x1 = x1 - half * 2.0
       let inner_y1 = y1 - half * 2.0
       let has_hole = inner_x1 > inner_x0 && inner_y1 > inner_y0
-      let span_at = sample_y => {
-        sun_rounded_rect_span_at(x0, y0, x1, y1, outer_radius, sample_y)
-      }
+      let outer = SunRoundedRectSpan::new(x0, y0, x1, y1, outer_radius)
+      let span_at = sample_y => outer.span_at(sample_y)
       let hole_span_at = if has_hole {
+        let inner = SunRoundedRectSpan::new(
+          inner_x0, inner_y0, inner_x1, inner_y1, inner_radius,
+        )
         Some(fn(sample_y : Double) -> (Double, Double) {
-          sun_rounded_rect_span_at(
-            inner_x0, inner_y0, inner_x1, inner_y1, inner_radius, sample_y,
-          )
+          inner.span_at(sample_y)
         })
       } else {
         None
