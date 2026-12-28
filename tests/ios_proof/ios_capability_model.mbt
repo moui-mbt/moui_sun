@@ -107,7 +107,7 @@ priv struct IosCapabilitySpec {
 }
 
 ///|
-let ios_capability_partial_clip_reason : String = "PARTIAL: rect, rounded, and NonZero path clips render through CPU masks in the Sun CPU renderer; the iOS simulator proof now observes a path clip masking child drawing inside the curve and excluding a bounds-only pixel, but nested path clips, transformed path clips, and EvenOdd fill-rule path clips remain unobserved on iOS."
+let ios_capability_partial_clip_reason : String = "PARTIAL: rect, rounded, nested, and transformed NonZero path clips render through CPU masks in the Sun CPU renderer; the iOS simulator proof observes nested path clips intersecting to the inner path and a transformed path clip masking child drawing inside the triangle and excluding a bounds-only pixel, but EvenOdd fill-rule path clips remain unobserved on iOS because the pinned MoUI PathSpec carries no fill-rule field."
 
 ///|
 let ios_capability_partial_shaping_reason : String = "PARTIAL: bounded Latin CoreText measurement, CPU paragraph/caret layout, and deterministic glyph-ink probes for two distinct glyph boxes are observed; complex-script shaping, kerning/ligature shaping, and emoji shaping remain unobserved."
@@ -176,9 +176,15 @@ fn ios_capability_specs() -> Array[IosCapabilitySpec] {
       id: "Clip",
       commands: [
         "Clear", "PushClip", "FillRect", "PopClip", "PushRoundedClip", "FillRect",
-        "PopRoundedClip", "PushPathClip", "FillRect", "PopPathClip",
+        "PopRoundedClip", "PushPathClip", "FillRect", "PopPathClip", "PushTransform",
+        "PushPathClip", "FillRect", "PushPathClip", "FillRect", "PopPathClip", "PopPathClip",
+        "PopTransform", "PushTransform", "PushPathClip", "FillRect", "PopPathClip",
+        "PopTransform",
       ],
-      features: ["clip-rect", "clip-rounded", "clip-path-nonzero-mask"],
+      features: [
+        "clip-rect", "clip-rounded", "clip-path-nonzero-mask", "clip-path-nested",
+        "clip-path-transformed",
+      ],
       expected_status: Partial,
       partial_reason: ios_capability_partial_clip_reason,
     },

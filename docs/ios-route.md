@@ -237,7 +237,7 @@ use the exact `PARTIAL:` reasons in the next section.
 | Shadow | observed | `13004414851892271447` | 3770 | `(4,4)=[255,255,255,255]`; `(46,26)=[38,115,230,255]`; `(46,48)=[175,175,175,255]` | `Clear, DrawShadow, FillRoundedRect` | `shadow-offset, shadow-blur-radius, shadow-alpha, shadow-behind-shape` |
 | Text | observed | `1774915586850465957` | 800 | `(12,24)=[0,0,0,255]`; `(30,24)=[0,0,0,255]`; `(80,10)=[255,255,255,255]` | `Clear, DrawText` | `latin-ab-fixture-render, fixture-font-registration, coretext-measure-ab, coretext-caret-boundaries` |
 | Image | observed | `3638273489132959429` | 400 | `(4,4)=[255,255,255,255]`; `(14,14)=[255,0,0,255]`; `(20,14)=[102,0,153,255]`; `(24,14)=[0,0,255,255]` | `Clear, DrawImage` | `rgba-png-data-uri-decode, image-bilinear-balanced-sampling, image-fit-contain` |
-| Clip | partial | `6384361671578722701` | 1953 | `(0,0)=[255,255,255,255]`; `(18,16)=[26,89,242,255]`; `(54,18)=[38,191,77,255]`; `(80,8)=[255,255,255,255]`; `(78,30)=[242,51,38,255]`; `(80,14)=[242,51,38,255]` | `Clear, PushClip, FillRect, PopClip, PushRoundedClip, FillRect, PopRoundedClip, PushPathClip, FillRect, PopPathClip` | `clip-rect, clip-rounded, clip-path-nonzero-mask` |
+| Clip | partial | `6585553731432853789` | 3124 | `(0,0)=[255,255,255,255]`; `(18,16)=[26,89,242,255]`; `(54,18)=[38,191,77,255]`; `(80,8)=[26,89,242,255]`; `(78,30)=[242,51,38,255]`; `(80,14)=[26,89,242,255]`; `(12,12)=[26,89,242,255]`; `(20,20)=[242,51,38,255]`; `(26,26)=[38,191,77,255]`; `(90,10)=[255,255,255,255]`; `(78,10)=[26,89,242,255]`; `(86,14)=[242,51,38,255]` | `Clear, PushClip, FillRect, PopClip, PushRoundedClip, FillRect, PopRoundedClip, PushPathClip, FillRect, PopPathClip, PushTransform, PushPathClip, FillRect, PushPathClip, FillRect, PopPathClip, PopPathClip, PopTransform, PushTransform, PushPathClip, FillRect, PopPathClip, PopTransform` | `clip-rect, clip-rounded, clip-path-nonzero-mask, clip-path-nested, clip-path-transformed` |
 | Transform | observed | `562367864633347541` | 1123 | `(2,2)=[255,255,255,255]`; `(32,16)=[26,115,242,255]`; `(52,12)=[26,115,242,255]`; `(64,24)=[255,255,255,255]` | `Clear, PushTransform, FillRect, PopTransform` | `transform-rotate, transform-scale, transform-translate` |
 | Opacity | observed | `2768446541682275237` | 2880 | `(2,2)=[255,255,255,255]`; `(20,28)=[255,127,127,255]`; `(72,28)=[127,153,255,255]` | `Clear, PushOpacity, FillRect, PopOpacity, PushLayer, FillRect, PopLayer` | `opacity-scope-half, layer-opacity-half` |
 | LayerCompositing | observed | `1797989322046442085` | 6144 | `(14,18)=[100,100,100,255]`; `(38,18)=[228,228,228,255]`; `(62,18)=[38,191,89,255]`; `(84,18)=[242,51,38,255]`; `(76,8)=[200,200,200,255]` | `Clear, FillRect, PushLayer, FillRect, PopLayer, PushLayer, FillRect, PopLayer, BeginRetainedLayer, FillRect, EndRetainedLayer, PushLayer, FillRect, PopLayer` | `layer-multiply, layer-screen, layer-retained-cache, layer-rounded-mask` |
@@ -259,7 +259,7 @@ observed.
 
 ## Partial capability reasons
 
-- `Clip`: `PARTIAL: rect, rounded, and NonZero path clips render through CPU masks in the Sun CPU renderer; the iOS simulator proof now observes a path clip masking child drawing inside the curve and excluding a bounds-only pixel, but nested path clips, transformed path clips, and EvenOdd fill-rule path clips remain unobserved on iOS.`
+- `Clip`: `PARTIAL: rect, rounded, nested, and transformed NonZero path clips render through CPU masks in the Sun CPU renderer; the iOS simulator proof observes nested path clips intersecting to the inner path and a transformed path clip masking child drawing inside the triangle and excluding a bounds-only pixel, but EvenOdd fill-rule path clips remain unobserved on iOS because the pinned MoUI PathSpec carries no fill-rule field.`
 - `TextShaping`: `PARTIAL: bounded Latin CoreText measurement, CPU paragraph/caret layout, and deterministic glyph-ink probes for two distinct glyph boxes are observed; complex-script shaping, kerning/ligature shaping, and emoji shaping remain unobserved.`
 - `EmojiText`: `PARTIAL: bounded COLR v0/CPAL two-layer color-glyph pixels are observed; full color-emoji clusters, COLR v1 paints, and glyph-ink coverage remain unobserved.`
 - `AsyncImage`: `PARTIAL: in-memory async image Loading/Ready state transitions and completion through background_io=true are observed without network; real host async I/O scheduling, retry/cancellation, and threaded delivery remain unobserved.`
@@ -312,8 +312,9 @@ on an iOS simulator, and it does not prove:
   (`TextShaping` remains partial);
 - full color-emoji clusters, COLR v1 paints, or glyph-ink coverage
   (`EmojiText` remains partial);
-- nested, transformed, or EvenOdd fill-rule path-mask clipping (`Clip` remains
-  partial);
+- EvenOdd fill-rule path-mask clipping (`Clip` remains partial: the pinned
+  MoUI `PathSpec` carries no fill-rule field, so nested and transformed
+  NonZero path clips are observed but an EvenOdd rule cannot be requested);
 - real host async I/O scheduling, retry/cancellation, or threaded delivery
   (`AsyncImage` remains partial);
 - bundled-font directory discovery beyond the explicit bundle-root mapping;

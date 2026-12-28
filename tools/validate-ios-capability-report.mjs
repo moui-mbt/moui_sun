@@ -22,7 +22,7 @@ export const IOS_CAPABILITY_FRAME_HEIGHT = 64;
 export const IOS_CAPABILITY_ARTIFACT = "moui-sun-ios-proof";
 
 const PARTIAL_CLIP_REASON =
-  "PARTIAL: rect, rounded, and NonZero path clips render through CPU masks in the Sun CPU renderer; the iOS simulator proof now observes a path clip masking child drawing inside the curve and excluding a bounds-only pixel, but nested path clips, transformed path clips, and EvenOdd fill-rule path clips remain unobserved on iOS.";
+  "PARTIAL: rect, rounded, nested, and transformed NonZero path clips render through CPU masks in the Sun CPU renderer; the iOS simulator proof observes nested path clips intersecting to the inner path and a transformed path clip masking child drawing inside the triangle and excluding a bounds-only pixel, but EvenOdd fill-rule path clips remain unobserved on iOS because the pinned MoUI PathSpec carries no fill-rule field.";
 const PARTIAL_SHAPING_REASON =
   "PARTIAL: bounded Latin CoreText measurement, CPU paragraph/caret layout, and deterministic glyph-ink probes for two distinct glyph boxes are observed; complex-script shaping, kerning/ligature shaping, and emoji shaping remain unobserved.";
 const PARTIAL_EMOJI_REASON =
@@ -104,8 +104,27 @@ export const IOS_CAPABILITY_CATALOG = [
       "PushPathClip",
       "FillRect",
       "PopPathClip",
+      "PushTransform",
+      "PushPathClip",
+      "FillRect",
+      "PushPathClip",
+      "FillRect",
+      "PopPathClip",
+      "PopPathClip",
+      "PopTransform",
+      "PushTransform",
+      "PushPathClip",
+      "FillRect",
+      "PopPathClip",
+      "PopTransform",
     ],
-    features: ["clip-rect", "clip-rounded", "clip-path-nonzero-mask"],
+    features: [
+      "clip-rect",
+      "clip-rounded",
+      "clip-path-nonzero-mask",
+      "clip-path-nested",
+      "clip-path-transformed",
+    ],
     expectedStatus: "partial",
     partialReason: PARTIAL_CLIP_REASON,
   },
