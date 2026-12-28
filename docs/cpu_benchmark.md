@@ -1017,3 +1017,101 @@ White-box coverage for round 9:
   active-edge set against the full scan for rotated rounded-rect paths
   and both fill rules at boundary rows; and checks rotated gradient
   fills against the 4x4 reference for Clamp/Repeat/Mirror/Decal.
+
+## Round 10: row-stepped rotated gradients (Slice A only; Slice B rejected)
+
+Round 10 was measured on 2026-12-28 on the same Linux x86_64
+development host as rounds 6-9 (Ubuntu 24.04.3 LTS, kernel
+`6.8.0-147-generic`, Intel Xeon Gold 5218 at 2.30 GHz, 32 online
+vCPUs under KVM, MoonBit `0.1.20261126 (ccd306a 2026-11-26)`, Node
+`v26.13.0`), with the same interleaved paired protocol
+(`--warmup 1 --samples 7 --iterations 1`, 512x512, `native --release`)
+and the same Skia package (`dev-6d73578a36`, `libskia.a` sha256
+`f60af41f54487412cd09af1f9539a1aaa64586930be447316e69b6b14453ea15`).
+Two pre-change runs at the PR #78 head `16fa81f` and four post-change
+runs from the final Slice-A-only code `56c4766` were collected; raw
+artifacts are retained at `/tmp/paired-r10-2026-12-28/pre/pre{1,2}/`
+and `/tmp/paired-r10-2026-12-28/post/final{1,2,3,4}/` (not committed).
+The host was under sustained load (~7-8 average over 32 vCPUs from
+sibling agents' `moonc` builds) for the whole round, so absolute
+values run higher than the round-9 clean runs; the interleaved
+protocol absorbs drift symmetrically (Skia medians stay flat across
+runs), and both pooled and contamination-aware figures are reported
+below.
+
+Slice A (retained): `Canvas::fill_path` now precomputes the
+inverse-transformed user-space coordinates once per device row and
+steps them by `(inverse.a, inverse.c)`, re-anchoring with
+`Transform::apply` every 32 pixels and after any coverage gap, then
+samples through the exact `t` expression of
+`SunLinearGradientSampler::sample` (factored as `sample_mapped`).
+Only the plain linear-gradient fast path under SourceOver qualifies;
+every other paint keeps `PaintSampler::sample`. `t` is never
+accumulated, so the row stays bit-identical to per-pixel inverse
+mapping.
+
+Slice B (rejected, reverted in `56c4766`): the fused gradient
+corner-band row (sixteen-span coverage accumulation fused with
+`blend_linear_gradient_pixel`, following the solid fringe-fusion
+pattern) measured +1.3%, +5.5%, and +11.1% on three back-to-back
+HEAD-vs-baseline gradient runs (median-of-medians 8.62 vs 8.95 ms,
+3.8%) after the band-interior sample-scan fix, below the 5%
+guardrail, so it was reverted following the round-9 hoist precedent.
+Slice C was not attempted in this PR.
+
+| scene | before median ms | after median ms | speedup | before p95 ms | after p95 ms | before ratio | after ratio |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `rect` | 0.667 | 0.580 | 1.15x | 0.750 | 1.013 | 0.80x | 1.05x |
+| `rounded` | 4.658 | 4.761 | 0.98x | 5.359 | 10.129 | 2.21x | 4.81x |
+| `gradient` | 9.045 | 8.928 | 1.01x | 9.360 | 9.364 | 1.61x | 1.50x |
+| `shadow` | 18.479 | 17.418 | 1.06x | 21.559 | 18.078 | 0.72x | 0.58x |
+| `text` | 0.885 | 0.840 | 1.05x | 1.143 | 0.980 | 1.03x | 0.88x |
+| `image` | 6.213 | 5.995 | 1.04x | 8.804 | 6.255 | 1.45x | 0.68x |
+| `clip` | 3.010 | 2.852 | 1.06x | 3.571 | 2.907 | 2.48x | 1.52x |
+| `transform` | 5.398 | 5.116 | 1.06x | 6.067 | 5.464 | 3.95x | 3.43x |
+| `layer` | 8.787 | 8.795 | 1.00x | 10.544 | 10.270 | 1.63x | 1.54x |
+
+The table pools the two pre runs against the three clean post runs
+(`final2`+`final3`+`final4`, n=21 per side); `final1` is retained
+and reported separately below, not deleted. Median-of-medians
+(before -> clean after): `transform` 5.396 -> 5.110 ms (1.06x),
+`gradient` 9.041 -> 8.911 ms (1.01x), `rect` 0.667 -> 0.557 ms,
+`shadow` 18.388 -> 17.400 ms, `text` 0.875 -> 0.840 ms, `image`
+6.361 -> 5.997 ms, `clip` 3.161 -> 2.868 ms, `rounded` 4.650 ->
+4.795 ms, `layer` 8.892 -> 8.708 ms. Pooling all four post runs
+gives `transform` 5.153 ms median / 6.358 ms p95 (ratio 3.99x) and
+`gradient` 9.041 ms median / 10.702 ms p95 (ratio 1.71x), dominated
+by `final1`'s host-inflated maxima (transform p95 8.21 ms, gradient
+p95 10.98 ms, with Skia medians flat in the same run).
+
+**Honest gate status: the ADR 0084 gate still FAILS, and the round
+targets are only partly met.** The clean pooled `transform` p95 of
+5.46 ms meets the <=6.0 ms target and the median-of-medians improves
+5.4%, but the `gradient` p95 (9.36 ms) misses the <=9.2 ms target
+and its median is unchanged (Slice B rejected), so the gradient
+goal is not met. Clean pooled ratios fail for `rounded` (4.81x),
+`gradient` (1.50x), `clip` (1.52x), `transform` (3.43x), and
+`layer` (1.54x); `rect` (1.05x), `shadow` (0.58x), `text` (0.88x),
+and `image` (0.68x) pass. No 1.1x gate pass and no superiority over
+Skia or any competitor is claimed.
+
+All 18 Sun and 18 Skia checksums are byte-identical to the round-9
+baseline across every pre and post run (Sun: `rect`
+`fnv1a32:1441775045`, `rounded` `fnv1a32:4159197229`, `gradient`
+`fnv1a32:1248592228`, `shadow` `fnv1a32:1010380470`, `text`
+`fnv1a32:3370805912`, `image` `fnv1a32:2153114261`, `clip`
+`fnv1a32:753448133`, `transform` `fnv1a32:1044765007`, `layer`
+`fnv1a32:1582491690`; Skia: `rect` `1614474181`, `rounded`
+`3405860623`, `gradient` `2385483372`, `shadow` `3664301760`,
+`text` `2202395925`, `image` `3884442885`, `clip` `1201394245`,
+`transform` `2190809700`, `layer` `2336061255`).
+
+White-box coverage for round 10:
+
+- `moui_sun/graphics/canvas_shape_source_over_wbtest.mbt` checks
+  rotated gradient fills against the per-pixel `Transform::apply`
+  4x4 reference over 220-pixel rows and across coverage gaps for all
+  four spreads (Clamp/Repeat/Mirror/Decal), and checks the stepped
+  `sample_mapped` colours against `PaintSampler::sample` on 200-pixel
+  rows. The Slice B fused-row tests (radii 10/14/18/22 against the
+  cover-buffer reference) were removed with the rejected slice.
