@@ -45,9 +45,63 @@ pub fn vulkan_text_proof_pixels(width~ : Int32, height~ : Int32, commands~ : Arr
 
 pub fn vulkan_texture_proof_pixels(width~ : Int32, height~ : Int32, commands~ : Array[@core.DrawCommand], clear~ : @core.Color, texture~ : Bytes, texture_width~ : Int32, texture_height~ : Int32, scale_factor? : Double, image_x? : Double, image_y? : Double, image_width? : Double, image_height? : Double, composite_x? : Double, composite_y? : Double, composite_width? : Double, composite_height? : Double, composite_opacity? : Double, proof_clip? : Bool) -> Result[Bytes, SunVulkanProofError]
 
+pub fn vulkan_timing_session(width~ : Int32, height~ : Int32, commands~ : Array[@core.DrawCommand], clear~ : @core.Color, scale_factor? : Double) -> Result[SunGpuTimingSession, SunGpuTimingError]
+
 // Errors
 
 // Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) struct SunGpuFrameTiming {
+  gpu_ns : Double
+  cpu_submit_ns : Double
+  timestamp_period_ns : Double
+  query_complete : Bool
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum SunGpuTimingError {
+  SunGpuTimingNotReady(SunVulkanStatus)
+  SunGpuTimingUnsupportedCommands
+  SunGpuTimingInvalidSize
+  SunGpuTimingNoTimestampSupport
+  SunGpuTimingIdentityMismatch
+  SunGpuTimingDrawFailed
+  SunGpuTimingQueryIncomplete
+}
+pub fn SunGpuTimingError::label(Self) -> String
+
+#derive(Eq, @debug.Debug)
+pub(all) struct SunGpuTimingIdentity {
+  device_name : String
+  driver_version : String
+  api_version : String
+  device_type : String
+  timestamp_period : Double
+  timestamp_valid_bits : Int32
+}
+pub fn SunGpuTimingIdentity::is_llvmpipe_cpu(Self) -> Bool
+pub fn SunGpuTimingIdentity::parse(String) -> Result[Self, SunGpuTimingError]
+
+#derive(Eq, @debug.Debug)
+pub(all) struct SunGpuTimingSession {
+  handle : UInt64
+  width : Int32
+  height : Int32
+  device_width : Int32
+  device_height : Int32
+  items : Bytes
+  shapes : Bytes
+  identity : SunGpuTimingIdentity
+}
+pub fn SunGpuTimingSession::capture(Self) -> Result[Bytes, SunGpuTimingError]
+pub fn SunGpuTimingSession::close(Self) -> Unit
+pub fn SunGpuTimingSession::device_height(Self) -> Int32
+pub fn SunGpuTimingSession::device_width(Self) -> Int32
+pub fn SunGpuTimingSession::draw(Self) -> Result[SunGpuFrameTiming, SunGpuTimingError]
+pub fn SunGpuTimingSession::height(Self) -> Int32
+pub fn SunGpuTimingSession::identity(Self) -> SunGpuTimingIdentity
+pub fn SunGpuTimingSession::width(Self) -> Int32
+
 pub struct SunVulkanBackend {
   // private fields
 }
