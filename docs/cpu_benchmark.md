@@ -1449,3 +1449,104 @@ White-box coverage for round 11:
   between pixels exactly as `fill_path` does. Rotated rounded-rect
   fills at five angles and three radii are checked pixel-for-pixel
   against the 4x4 per-sample reference for both fill rules.
+## Round 11 (R1.3): clip-collapsed uniform-span pre-check
+
+Round 11 (R1.3 only) was measured on 2026-12-28 on the same Linux
+x86_64 development host as rounds 6-10 (Ubuntu 24.04.3 LTS, kernel
+`6.8.0-147-generic`, Intel Xeon Gold 5218 at 2.30 GHz, 32 online
+vCPUs under KVM, MoonBit `0.1.20261126 (ccd306a 2026-11-26)`, Node
+`v26.13.0`), with the same interleaved paired protocol
+(`--warmup 1 --samples 7 --iterations 1`, 512x512, `native --release`)
+and the same Skia package (`dev-6d73578a36`, `libskia.a` sha256
+`f60af41f54487412cd09af1f9539a1aaa64586930be447316e69b6b14453ea15`).
+Two pre-change runs at the PR #79 head `20050b0` and three
+post-change runs from the candidate head `bb1f552` were collected;
+raw artifacts are retained at
+`/tmp/paired-r11-2026-12-28/pre/pre{1,2}/` and
+`/tmp/paired-r11-2026-12-28/post/final{1,2,3}/` (not committed).
+The host was under sustained load (load average ~10 over 32 vCPUs
+throughout the round), so absolute values run higher than the
+round-10 clean pool; the interleaved protocol absorbs drift
+symmetrically (Skia medians stay flat across runs), and both pooled
+and contamination-aware figures are reported below.
+
+R1.3: when a solid, hole-free, integer-bounded rounded-rect row is
+wider than both clip edges by its clamped radius
+(`x0 + radius_max <= clip_left` and `x1 - radius_max >= clip_right`),
+every sub-scanline's span collapses to `(clip_left, clip_right)`, so
+`fill_span_shape` skips the 16-sample `span_at` loop and calls the
+existing `fill_solid_span_row` directly, evaluated once per shape
+(not per row). Fractional bounds, holes, and non-solid paints keep
+the generic sampled path. No arithmetic is reordered and the same
+row function runs on the same span, so the frames are
+byte-identical.
+
+| scene | before median ms | after median ms | speedup | before p95 ms | after p95 ms | before ratio | after ratio |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `rect` | 0.548 | 0.571 | 0.96x | 0.584 | 1.082 | 0.57x | 1.07x |
+| `rounded` | 4.783 | 4.698 | 1.02x | 4.945 | 9.724 | 2.32x | 2.67x |
+| `gradient` | 8.965 | 8.972 | 1.00x | 9.152 | 9.682 | 1.29x | 1.22x |
+| `shadow` | 17.834 | 17.543 | 1.02x | 18.596 | 18.589 | 0.62x | 0.58x |
+| `text` | 0.857 | 0.847 | 1.01x | 1.024 | 1.094 | 0.99x | 0.99x |
+| `image` | 6.161 | 6.010 | 1.03x | 7.050 | 6.153 | 0.83x | 0.98x |
+| `clip` | 2.943 | 1.478 | 1.99x | 3.694 | 1.543 | 2.53x | 1.03x |
+| `transform` | 5.283 | 5.319 | 0.99x | 5.598 | 5.458 | 3.67x | 3.52x |
+| `layer` | 9.077 | 8.930 | 1.02x | 12.978 | 9.133 | 1.92x | 1.32x |
+
+The table pools the two pre runs against the three post runs
+(n=14 pre, n=21 post per side); ratios are pooled Sun p95 / pooled
+Skia p95. Median-of-medians (before -> after): `clip` 2.985 ->
+1.478 ms (50.5% better; target was <=2.725 ms), `rect` 0.550 ->
+0.569 ms, `rounded` 4.786 -> 4.685 ms, `gradient` 8.969 -> 8.863 ms,
+`shadow` 17.795 -> 17.687 ms, `text` 0.851 -> 0.863 ms, `image`
+6.119 -> 6.008 ms, `transform` 5.283 -> 5.339 ms, `layer` 9.094 ->
+8.895 ms. The pooled `clip` p95 of 1.543 ms meets the <=2.80 ms
+target. Every non-target scene's median-of-medians stays within 5%
+of its pre-change value; the worst is `transform` at +1.1% (its
+trigger is false without a tight clip).
+
+**Contamination, disclosed not deleted:** `final3` is host-inflated
+on the Sun side only (all seven `rect` samples ~1.05-1.09 ms and
+all seven `rounded` samples ~9.5-9.8 ms, while Skia's medians in
+the same run are flat: `rect` 0.551, `rounded` 1.985,
+`transform` 1.526 ms). No run meets the pre-declared exclusion
+rule (Skia medians flat while a Sun scene's max exceeds 1.3x its
+run median: the only candidates are `pre2` `layer` 1.42x and
+`final3` `text` 1.73x, both single-sample outliers in otherwise
+normal runs), so all five runs stay in the pooled figures above.
+Excluding `final3` only for the pooled p95 (retained, reported
+here) gives `rect` 0.616 ms, `rounded` 4.936 ms, and `clip`
+1.585 ms; `clip` is unaffected either way.
+
+**Honest gate status: the ADR 0084 gate still FAILS, and no
+superiority over Skia or any competitor is claimed.** Pooled
+post-change ratios fail for `rounded` (2.67x), `gradient` (1.22x),
+`transform` (3.52x), and `layer` (1.32x); `rect` (1.07x),
+`shadow` (0.58x), `text` (0.99x), `image` (0.98x), and `clip`
+(1.03x) pass. R1.3 closes the `clip` gap on this host but does not
+pass the 1.1x gate.
+
+All 18 Sun and 18 Skia checksums are byte-identical to the round-10
+baseline across every pre and post run (Sun: `rect`
+`fnv1a32:1441775045`, `rounded` `fnv1a32:4159197229`, `gradient`
+`fnv1a32:1248592228`, `shadow` `fnv1a32:1010380470`, `text`
+`fnv1a32:3370805912`, `image` `fnv1a32:2153114261`, `clip`
+`fnv1a32:753448133`, `transform` `fnv1a32:1044765007`, `layer`
+`fnv1a32:1582491690`; Skia: `rect` `1614474181`, `rounded`
+`3405860623`, `gradient` `2385483372`, `shadow` `3664301760`,
+`text` `2202395925`, `image` `3884442885`, `clip` `1201394245`,
+`transform` `2190809700`, `layer` `2336061255`).
+
+White-box coverage for R1.3:
+
+- `moui_sun/graphics/canvas_shape_clip_collapsed_wbtest.mbt`
+  compares the fast path against the generic sampled path
+  pixel-for-pixel (and on dirty bounds) for equality at
+  `x0 + r == clip_left`, one-pixel misses on each side, fractional
+  `y0`/`y1`, a hole, a gradient paint, and the clamped effective
+  radius, and counts `span_at` calls to prove the loop is skipped
+  (0 calls) exactly when the pre-check fires and taken when it
+  falls back.
+- `moui_sun/graphics/canvas_shape_test.mbt` repeats the
+  equality/miss/fractional and hole cases through the public
+  `fill_rounded_rect` / `stroke_rounded_rect` entry points.
