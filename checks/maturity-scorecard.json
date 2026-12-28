@@ -247,6 +247,24 @@
         "Round 4 and Round 5 before/after numbers are single-host CPU raster evidence only, not competitor comparisons, performance qualification, or superiority claims; round 5 retains one transform repeat outlier and noisy rect p95 evidence as documented."
       ]
     },
+    "stability": {
+      "status": "unknown",
+      "scope": "Long-running renderer stability is not observed. The lab-only soak harness in tools/soak/ records crashes, dropped/failed presents, GPU device loss, CPU fallback, memory growth, and frameMs median/p95 for configurable durations, and CI runs only a deterministic 12-second bounded smoke (seed 20261227, CPU cpu-raster, 24 frames). No real 72-hour observation exists, so 72h stability is explicitly unknown and the bounded smoke is never promoted to a 72h claim.",
+      "evidence": [
+        "tools/soak/run.mjs",
+        "tools/soak/validate.mjs",
+        "tools/soak/run.test.mjs",
+        "tools/soak/validate.test.mjs",
+        "tools/soak/bounded-smoke.json",
+        "docs/soak.md",
+        ".github/workflows/ci.yml"
+      ],
+      "remaining": [
+        "A real 72-hour soak observation on a lab host with a real workload command has not been recorded; the 72h gate remains unknown.",
+        "Bounded-smoke evidence covers deterministic synthetic samples only; it does not observe real-window presentation, physical GPU device loss, or real memory growth.",
+        "Dropped-present, failed-present, and real GPU device-loss capabilities remain unknown until a real workload reports them."
+      ]
+    },
     "release": {
       "status": "released",
       "scope": "Owner approval for 0.12.0 was recorded on 2026-12-20. 0.12.0 was released and published to Mooncakes in the owner-approved order wzzc-dev/moui_sun -> wzzc-dev/moui_sun_renderer; annotated tag 0.12.0 points to commit dc3d8e3a5200e1ab96607599363667cf4af9c671; GitHub release MoUI-Sun 0.12.0 is live at https://github.com/moui-mbt/moui_sun/releases/tag/0.12.0, published 2026-12-22T02:53:08Z. Registry verification on 2026-12-22 via moon search reports wzzc-dev/moui_sun@0.12.0 and wzzc-dev/moui_sun_renderer@0.12.0; a clean temporary consumer resolved both exact modules with no local path override and passed moon check --target native. Main CI run 50953386546 at dc3d8e3a5200e1ab96607599363667cf4af9c671 passed all six jobs (macOS 157303829141, Windows 157303831132, HarmonyOS 157303832518, Android 157303897420, Linux 157303898875, iOS 157303915300); the first attempt hung in macOS host-smoke, was cancelled, and the macOS rerun passed. Local scripts/check-release.sh --full PASS (31 checks, 2 explicit SKIP) with core 1028/1028, renderer 190/190, golden 4/4, capabilities 3/3, IME focused 20/20, pure-C 127/127, IME core 9/9 twice byte-identical, IME hosts 48/48 twice byte-identical, text conformance 30/30, text-v2 19/19, text-v3 23/23, parity 24/24, competitive 17/17, release closure 15/15, readiness 29/29, and Vulkan offscreen 16 features checksum 6107042109939097997 repeat-identical. Observed SKIP lines include SKIP: MoUI GLES hybrid test skipped: no EGL display; SKIP: system GTK3/GLib development headers are unavailable; SKIP: macOS native IME smoke requires macOS on this host. Package dry-run PASS with 0 checks and 1 explicit toolchain SKIP: SKIP: moon package --dry-run is unsupported by this MoonBit toolchain (moon). GPU, TextShaping, EmojiText, inputIme, accessibility, and mobile/web remain partial/unknown exactly as recorded; no physical-desktop L3, hardware GPU, full shaping/color-emoji parity, paired competitor performance, or superiority claim is made.",

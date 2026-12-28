@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "kind": "moui-sun-soak-config",
+  "mode": "bounded-smoke",
+  "backend": "cpu",
+  "scenario": "cpu-raster",
+  "rendererPath": "cpu",
+  "seed": 20261227,
+  "frames": 24,
+  "durationSeconds": 12,
+  "boundary": "lab-only-reference-only-bounded-smoke-not-72h-observation",
+  "capabilities": {
+    "crash-termination": true,
+    "dropped-present": true,
+    "failed-present": true,
+    "gpu-device-loss": true,
+    "cpu-fallback": true,
+    "memory-growth": true,
+    "frame-timing": true,
+    "real-window-presentation": true,
+    "physical-gpu": true
+  }
+}
