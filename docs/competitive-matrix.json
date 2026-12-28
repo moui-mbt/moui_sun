@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "kind": "moui-sun-competitive-evidence-matrix",
   "title": "Sun Competitive Evidence Matrix",
-  "description": "Source-backed capability and policy evidence for MyGo, NSGo, CPUI, GPUI, and the MoUI/Sun baseline. Statuses describe evidence scope, not marketing quality.",
-  "observedAt": "2026-12-22",
+  "description": "Source-backed capability and policy evidence for MyGo, NSGo, CPUI, GPUI, Rune, and the MoUI/Sun baseline. Statuses describe evidence scope, not marketing quality.",
+  "observedAt": "2026-12-27",
   "timezone": "Asia/Shanghai",
   "statusVocabulary": {
     "verified": "A current official repository, official documentation, release page, or reproducible local test establishes the claim at the stated scope.",
@@ -484,6 +484,136 @@
       }
     },
     {
+      "id": "rune",
+      "name": "Rune",
+      "identity": {
+        "repository": "https://github.com/anomalyco/rune",
+        "language": "Rust",
+        "license": "MIT",
+        "latestObserved": "observed dev commit 86a741dd6a5555b234ee59ce659445e1140ee330 (2026-12-27T09:02:49Z); no GitHub release or tag observed on 2026-12-27; root README declares Rune pre-release and dev-revision pinning while documenting maintainer-staged 0.0.0-dev.N snapshots under rune-ui; crates.io API returned crate rune-ui does not exist",
+        "releaseStatus": "pre-release; pin a dev rev; no GitHub release or tag observed on 2026-12-27; root README documents maintainer staging/verification/publishing of 0.0.0-dev.N snapshots under rune-ui while crates.io API observed no rune-ui crate",
+        "defaultBranch": "dev",
+        "observedHead": "86a741dd6a5555b234ee59ce659445e1140ee330",
+        "observedHeadUrl": "https://github.com/anomalyco/rune/commit/86a741dd6a5555b234ee59ce659445e1140ee330",
+        "releaseUrl": "https://github.com/anomalyco/rune/releases",
+        "observedAt": "2026-12-27"
+      },
+      "identityEvidence": [
+        "rune-repo",
+        "rune-main",
+        "rune-license",
+        "rune-readme",
+        "rune-release-status",
+        "rune-crates-ui"
+      ],
+      "cells": {
+        "desktopTargets": {
+          "status": "verified",
+          "observedAt": "2026-12-27",
+          "note": "The root README lists macOS, Windows, and Linux targets, and the architecture document describes native desktop windows with winit and platform shells.",
+          "evidence": [
+            "rune-readme",
+            "rune-architecture"
+          ]
+        },
+        "mobileTargets": {
+          "status": "verified",
+          "observedAt": "2026-12-27",
+          "note": "The root README lists iOS and Android; IOS.md documents UIKit RuneView over CAMetalLayer/CADisplayLink with simulator and device build routes, and ANDROID.md documents Kotlin RuneActivity/RuneView over SurfaceView/Choreographer and ANativeWindow via JNI with emulator and device routes.",
+          "evidence": [
+            "rune-readme",
+            "rune-ios",
+            "rune-android",
+            "rune-architecture"
+          ]
+        },
+        "webWasm": {
+          "status": "partial",
+          "observedAt": "2026-12-27",
+          "note": "WEB.md calls the web target experimental and documents canvas WebGPU rendering, CPU CpuPainter fallback, retirement of the WebGL2 GPU renderer with rune/webgl as a deprecated no-op alias, a DOM accessibility mirror, a hidden textarea IME bridge, and static HTML export.",
+          "evidence": [
+            "rune-web",
+            "rune-architecture",
+            "rune-readme"
+          ]
+        },
+        "rendererPolicy": {
+          "status": "verified",
+          "observedAt": "2026-12-27",
+          "note": "ARCHITECTURE.md maps wgpu backends to D3D12 on Windows (WARP fallback), Vulkan on Linux, Vulkan/GLES on Android, Metal on Apple, and WebGPU on wasm; pinned rune-gpu source documents native Apple Metal defaults, macOS opt-out through GpuBackend::Wgpu/RUNE_GPU_BACKEND=wgpu, and iOS wgpu default unless GpuBackend::Metal is selected.",
+          "evidence": [
+            "rune-architecture",
+            "rune-gpu-source"
+          ]
+        },
+        "textShaping": {
+          "status": "verified",
+          "observedAt": "2026-12-27",
+          "note": "The architecture document and pinned rune-text source describe first-party two-stage shaping and line-breaking layout over embedded/system fonts, font discovery and fallbacks, glyph rasterization and icon rendering, plus layout caches.",
+          "evidence": [
+            "rune-architecture",
+            "rune-docs",
+            "rune-text-source"
+          ]
+        },
+        "accessibility": {
+          "status": "verified",
+          "observedAt": "2026-12-27",
+          "note": "Rune docs and architecture document native rune-a11y bridges for macOS NSAccessibility/VoiceOver, Windows UI Automation/Narrator/NVDA, Linux AT-SPI2/Orca, Android AccessibilityNodeProvider/TalkBack, iOS UIAccessibility, and the browser DOM mirror, enabled by the default accessibility feature.",
+          "evidence": [
+            "rune-docs",
+            "rune-architecture",
+            "rune-ios",
+            "rune-android",
+            "rune-web",
+            "rune-cargo"
+          ]
+        },
+        "inputIme": {
+          "status": "verified",
+          "observedAt": "2026-12-27",
+          "note": "Rune docs, architecture, and mobile guides document TextEdit paired with native IME bridges for macOS NSTextInputClient, Windows IMM32 clauses/reconversion, Wayland zwp_text_input_v3, Android InputConnection, the web sliding-window textarea, and iOS UITextInput/UIKeyInput/UITextInputTraits insert/replace/marked-text APIs.",
+          "evidence": [
+            "rune-docs",
+            "rune-ios",
+            "rune-android",
+            "rune-architecture"
+          ]
+        },
+        "imageLoading": {
+          "status": "verified",
+          "observedAt": "2026-12-27",
+          "note": "Pinned rune-image source documents content-addressed decoding, RGB ICC-to-sRGB conversion, linear-light mip generation, pixel buffers and atlas placement, SVG/AVIF/JXL/EXR codecs, app-icon rasterization, and off-UI decoder workers; rune Cargo features expose default PNG/JPEG/GIF/WebP/BMP/ICO/SVG/animated/ICC and optional AVIF/JXL/EXR/HEIF paths.",
+          "evidence": [
+            "rune-architecture",
+            "rune-image-source",
+            "rune-cargo"
+          ]
+        },
+        "layerCompositing": {
+          "status": "verified",
+          "observedAt": "2026-12-27",
+          "note": "The architecture and rune docs describe isolated effect layers, backdrop blur, native system materials, retained layer effects, and public Compositor hooks; pinned rune-paint and rune-host sources expose LayerSpec/LayerFilter, layer kinds, backdrop math, Frame, and Renderer::draw_with.",
+          "evidence": [
+            "rune-architecture",
+            "rune-docs",
+            "rune-paint-source",
+            "rune-compose-source"
+          ]
+        },
+        "apiStatus": {
+          "status": "partial",
+          "observedAt": "2026-12-27",
+          "note": "No GitHub release or tag was observed on 2026-12-27. The root README declares Rune pre-release and requires pinning a dev revision while documenting maintainer-staged/published 0.0.0-dev.N snapshots under rune-ui; the crates.io API observed no rune-ui crate that day. No stable API claim is made.",
+          "evidence": [
+            "rune-readme",
+            "rune-release-status",
+            "rune-crates-ui"
+          ]
+        }
+      }
+    },
+    {
       "id": "moui-sun",
       "name": "MoUI/Sun",
       "identity": {
@@ -946,6 +1076,109 @@
       "url": "https://github.com/zed-industries/gpui/blob/531fd5df2f7fb9c6f8406f885c5254dfa5755ba9/docs/src/reference/versioning.md",
       "observedAt": "2026-12-19",
       "supports": "Pre-1.0 status and incompatible 0.2/0.3 API surfaces."
+    },
+    "rune-repo": {
+      "sourceKind": "repository",
+      "url": "https://github.com/anomalyco/rune",
+      "observedAt": "2026-12-27",
+      "supports": "Exact Rune repository metadata observed: default branch dev, language Rust, MIT license, description Rune: Native UI framework, not archived."
+    },
+    "rune-main": {
+      "sourceKind": "repository",
+      "url": "https://github.com/anomalyco/rune/commit/86a741dd6a5555b234ee59ce659445e1140ee330",
+      "observedAt": "2026-12-27",
+      "commit": "86a741dd6a5555b234ee59ce659445e1140ee330",
+      "supports": "Pinned dev commit 86a741dd6a5555b234ee59ce659445e1140ee330 observed 2026-12-27T09:02:49Z with subject fix(rune-a11y): drop unused Result via .ok() in test TLS helpers (#12706)."
+    },
+    "rune-license": {
+      "sourceKind": "repository",
+      "url": "https://github.com/anomalyco/rune/blob/86a741dd6a5555b234ee59ce659445e1140ee330/LICENSE",
+      "observedAt": "2026-12-27",
+      "supports": "MIT License, Copyright (c) 2026 Anomaly."
+    },
+    "rune-readme": {
+      "sourceKind": "repository",
+      "url": "https://github.com/anomalyco/rune/blob/86a741dd6a5555b234ee59ce659445e1140ee330/README.md",
+      "observedAt": "2026-12-27",
+      "supports": "macOS, Windows, Linux, iOS, Android, and web targets; pre-release dev-revision pinning; documented 73-crate 0.0.0-dev.N rune-ui snapshot workflow."
+    },
+    "rune-architecture": {
+      "sourceKind": "repository",
+      "url": "https://github.com/anomalyco/rune/blob/86a741dd6a5555b234ee59ce659445e1140ee330/ARCHITECTURE.md",
+      "observedAt": "2026-12-27",
+      "supports": "winit/platform desktop hosts, iOS UIKit CAMetalLayer, Android Kotlin SurfaceView/Choreographer, wgpu/native Metal policy, text pipeline, accessibility bridges, isolated layers, image decode workers, and experimental web target."
+    },
+    "rune-docs": {
+      "sourceKind": "repository",
+      "url": "https://github.com/anomalyco/rune/blob/86a741dd6a5555b234ee59ce659445e1140ee330/crates/rune/README.md",
+      "observedAt": "2026-12-27",
+      "supports": "Crate README documents text shaping/editing and IME bridges, accessibility bridges, effects/backdrops/Compositor, retained layers, and feature behavior."
+    },
+    "rune-ios": {
+      "sourceKind": "repository",
+      "url": "https://github.com/anomalyco/rune/blob/86a741dd6a5555b234ee59ce659445e1140ee330/IOS.md",
+      "observedAt": "2026-12-27",
+      "supports": "IOS.md documents UIKit RuneView over CAMetalLayer/CADisplayLink, UITextInput/UIKeyInput/UITextInputTraits, UIAccessibility, Swift package iOS 15+, and simulator/device build routes."
+    },
+    "rune-android": {
+      "sourceKind": "repository",
+      "url": "https://github.com/anomalyco/rune/blob/86a741dd6a5555b234ee59ce659445e1140ee330/ANDROID.md",
+      "observedAt": "2026-12-27",
+      "supports": "ANDROID.md documents Kotlin RuneActivity/RuneView over SurfaceView/Choreographer and ANativeWindow via JNI, InputConnection, TalkBack AccessibilityNodeProvider, and signed debug APK/emulator/device routes."
+    },
+    "rune-web": {
+      "sourceKind": "repository",
+      "url": "https://github.com/anomalyco/rune/blob/86a741dd6a5555b234ee59ce659445e1140ee330/WEB.md",
+      "observedAt": "2026-12-27",
+      "supports": "WEB.md marks the web target experimental and documents WebGPU plus CpuPainter fallback, retired WebGL2 renderer and deprecated rune/webgl alias, DOM accessibility mirror, hidden textarea IME bridge, and static HTML export."
+    },
+    "rune-gpu-source": {
+      "sourceKind": "repository",
+      "url": "https://github.com/anomalyco/rune/blob/86a741dd6a5555b234ee59ce659445e1140ee330/crates/rune-gpu/src/lib.rs",
+      "observedAt": "2026-12-27",
+      "supports": "rune-gpu source documents default native Apple Metal backend, macOS opt-out through GpuBackend::Wgpu/RUNE_GPU_BACKEND=wgpu, and iOS wgpu default unless GpuBackend::Metal is selected."
+    },
+    "rune-text-source": {
+      "sourceKind": "repository",
+      "url": "https://github.com/anomalyco/rune/blob/86a741dd6a5555b234ee59ce659445e1140ee330/crates/rune-text/src/lib.rs",
+      "observedAt": "2026-12-27",
+      "supports": "rune-text source documents first-party two-stage shaping and line-breaking layout, font discovery/fallbacks, glyph rasterization/icon rendering, and layout caches."
+    },
+    "rune-image-source": {
+      "sourceKind": "repository",
+      "url": "https://github.com/anomalyco/rune/blob/86a741dd6a5555b234ee59ce659445e1140ee330/crates/rune-image/src/lib.rs",
+      "observedAt": "2026-12-27",
+      "supports": "rune-image source documents content-addressed decoding, RGB ICC-to-sRGB conversion, linear-light mip generation, pixel buffers/atlas placement, SVG/AVIF/JXL/EXR codecs, app-icon rasterization, and off-UI decoder workers."
+    },
+    "rune-cargo": {
+      "sourceKind": "repository",
+      "url": "https://github.com/anomalyco/rune/blob/86a741dd6a5555b234ee59ce659445e1140ee330/crates/rune/Cargo.toml",
+      "observedAt": "2026-12-27",
+      "supports": "rune Cargo features include default accessibility, layer-effects, text-full, PNG/JPEG/GIF/WebP/BMP/ICO/SVG/animated/ICC, and optional AVIF/JXL/EXR/HEIF codec paths."
+    },
+    "rune-paint-source": {
+      "sourceKind": "repository",
+      "url": "https://github.com/anomalyco/rune/blob/86a741dd6a5555b234ee59ce659445e1140ee330/crates/rune-paint/src/lib.rs",
+      "observedAt": "2026-12-27",
+      "supports": "rune-paint source exposes LayerSpec/LayerFilter, LayerStep, layer kinds, masks, shadows, blur, and backdrop math."
+    },
+    "rune-compose-source": {
+      "sourceKind": "repository",
+      "url": "https://github.com/anomalyco/rune/blob/86a741dd6a5555b234ee59ce659445e1140ee330/crates/rune-host/src/compose.rs",
+      "observedAt": "2026-12-27",
+      "supports": "Public rune-host compose source exposes Compositor, Frame, isolated effect layers, effects_unchanged, and Renderer::draw_with hooks for custom compositors."
+    },
+    "rune-release-status": {
+      "sourceKind": "release",
+      "url": "https://api.github.com/repos/anomalyco/rune/releases",
+      "observedAt": "2026-12-27",
+      "supports": "GitHub releases API https://api.github.com/repos/anomalyco/rune/releases and tags API https://api.github.com/repos/anomalyco/rune/tags both returned empty arrays on 2026-12-27; root README states Rune is pre-release and directs consumers to pin a dev revision."
+    },
+    "rune-crates-ui": {
+      "sourceKind": "release",
+      "url": "https://crates.io/api/v1/crates/rune-ui",
+      "observedAt": "2026-12-27",
+      "supports": "crates.io API returned HTTP 404 because crate rune-ui does not exist on 2026-12-27, while root README documents maintainers staging, verifying, and publishing 0.0.0-dev.N snapshots under rune-ui."
     },
     "sun-repo": {
       "sourceKind": "repository",

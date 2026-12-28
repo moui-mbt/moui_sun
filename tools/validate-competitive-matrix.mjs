@@ -20,7 +20,14 @@ export const REQUIRED_CAPABILITY_IDS = [
   "layerCompositing",
   "apiStatus",
 ];
-export const REQUIRED_FRAMEWORK_NAMES = ["MyGo", "NSGo", "CPUI", "GPUI", "MoUI/Sun"];
+export const REQUIRED_FRAMEWORK_NAMES = [
+  "MyGo",
+  "NSGo",
+  "CPUI",
+  "GPUI",
+  "Rune",
+  "MoUI/Sun",
+];
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const SUPERIORITY_PATTERNS = [
@@ -301,6 +308,37 @@ function validateFramework(errors, matrix, framework, capabilityIds, root) {
     for (const field of ["language", "license", "latestObserved"]) {
       if (!nonEmptyString(framework.identity[field])) {
         errors.push(`${path}.identity: ${field} must be a non-empty string`);
+      }
+    }
+    if (framework.name === "Rune") {
+      const observedHead = framework.identity.observedHead;
+      if (
+        !(
+          typeof observedHead === "string" &&
+          /^[0-9a-f]{40}$/.test(observedHead)
+        )
+      ) {
+        errors.push(
+          `${path}.identity: observedHead must be a full 40-character lowercase hex SHA`,
+        );
+      }
+      if (!isHttpsUrl(framework.identity.observedHeadUrl)) {
+        errors.push(`${path}.identity: observedHeadUrl must be an https URL`);
+      } else if (
+        nonEmptyString(observedHead) &&
+        !framework.identity.observedHeadUrl.includes(observedHead)
+      ) {
+        errors.push(
+          `${path}.identity: observedHeadUrl must identify observedHead`,
+        );
+      }
+      if (!nonEmptyString(framework.identity.releaseStatus)) {
+        errors.push(
+          `${path}.identity: releaseStatus must be a non-empty string`,
+        );
+      }
+      if (!isHttpsUrl(framework.identity.releaseUrl)) {
+        errors.push(`${path}.identity: releaseUrl must be an https URL`);
       }
     }
   }
