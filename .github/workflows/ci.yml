@@ -319,7 +319,11 @@ jobs:
         shell: bash
         run: node scripts/run-vulkan-smoke.mjs
 
-      - name: Run Vulkan GPU timing (rect, slice 1)
+      - name: Test GPU timing report validator
+        shell: bash
+        run: node --test scripts/gpu-timing/validate-report.test.mjs
+
+      - name: Run Vulkan GPU timing (slice 2)
         shell: bash
         run: node scripts/run-gpu-timing.mjs --backend vulkan
 

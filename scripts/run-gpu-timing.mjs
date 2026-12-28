@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-// Run the displayless Sun GPU timing harness (slice 1: Vulkan, rect) and
+// Run the displayless Sun GPU timing harness (slice 2: Vulkan, five scenes) and
 // validate the report fail-closed. A host without a CPU llvmpipe device or
 // usable timestamp support is reported as skipped with its explicit reason;
 // a failure is never reported as passed.
@@ -31,7 +31,7 @@ function parseArgs(argv) {
 const { backend } = parseArgs(process.argv.slice(2));
 if (backend !== "vulkan") {
   console.error(
-    `gpu timing: backend '${backend}' is not implemented in slice 1 (Vulkan only)`,
+    `gpu timing: backend '${backend}' is not implemented in slice 2 (Vulkan only)`,
   );
   process.exit(2);
 }

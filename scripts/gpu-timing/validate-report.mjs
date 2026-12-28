@@ -1,14 +1,17 @@
 #!/usr/bin/env node
 // Fail-closed validator for the displayless Sun GPU timing report
-// (slice 1: Vulkan, rect only). Recomputes medians/p95 from raw samples,
-// requires every sample finite and gpu_ns > 0, requires exactly 7 samples
-// per run (warmup 1, iterations 1) and exactly 2 runs, requires the
+// (slice 2: Vulkan, five pipeline-0 scenes). Recomputes medians/p95 from
+// raw samples, requires every sample finite and gpu_ns > 0, requires
+// exactly 7 samples per run entry (warmup 1, iterations 1) and exactly 2
+// runs of the ordered five-scene list (10 run entries), requires the
 // pinned llvmpipe/CPU identity with real timestamp support, and requires
 // correctness hashes to agree. Never emits a pairedRatio or a superiority
 // claim: both must be null/false in the report itself.
 import { readFileSync } from "node:fs";
 
 const EXPECTED_DEVICE = "llvmpipe (LLVM 20.1.2, 256 bits)";
+const EXPECTED_SCENES = ["rect", "rounded", "gradient", "clip", "transform"];
+const EXPECTED_RUN_ENTRIES = EXPECTED_SCENES.length * 2;
 
 export function sortedCopy(values) {
   return [...values].sort((a, b) => a - b);
@@ -45,16 +48,16 @@ export function validateTimingReport(report) {
   if (report.evidenceBoundary !== "llvmpipe-vulkan-timestamp-query-not-hardware") {
     fail("evidenceBoundary mismatch");
   }
-  if (JSON.stringify(report.scenes) !== JSON.stringify(["rect"])) {
-    fail("scenes must be exactly [rect] in slice 1");
+  if (JSON.stringify(report.scenes) !== JSON.stringify(EXPECTED_SCENES)) {
+    fail(`scenes must be exactly ${JSON.stringify(EXPECTED_SCENES)} in order`);
   }
   if (report.warmup !== 1) fail("warmup must be 1");
   if (report.iterations !== 1) fail("iterations must be 1");
   if (report.pairedRatio !== null) {
-    fail("pairedRatio must be null in slice 1 (no paired comparison exists)");
+    fail("pairedRatio must be null in slice 2 (no paired comparison exists)");
   }
   if (report.superiorityClaim !== false) {
-    fail("superiorityClaim must be false in slice 1");
+    fail("superiorityClaim must be false in slice 2");
   }
 
   const identity = report.identity;
@@ -83,16 +86,22 @@ export function validateTimingReport(report) {
     }
   }
 
-  if (!Array.isArray(report.runs) || report.runs.length !== 2) {
-    fail("runs must be an array of exactly 2 runs");
+  if (!Array.isArray(report.runs) || report.runs.length !== EXPECTED_RUN_ENTRIES) {
+    fail(`runs must be an array of exactly ${EXPECTED_RUN_ENTRIES} run entries (2 runs x ${EXPECTED_SCENES.length} scenes)`);
     return { ok: errors.length === 0, errors };
   }
 
   const pooledGpu = [];
   for (const [index, run] of report.runs.entries()) {
     const prefix = `runs[${index}]`;
-    if (run.runIndex !== index + 1) fail(`${prefix}.runIndex must be ${index + 1}`);
-    if (run.scene !== "rect") fail(`${prefix}.scene must be rect`);
+    const expectedScene = EXPECTED_SCENES[index % EXPECTED_SCENES.length];
+    const expectedRunIndex = Math.floor(index / EXPECTED_SCENES.length) + 1;
+    if (run.runIndex !== expectedRunIndex) {
+      fail(`${prefix}.runIndex must be ${expectedRunIndex}`);
+    }
+    if (run.scene !== expectedScene) {
+      fail(`${prefix}.scene must be ${expectedScene}`);
+    }
     if (run.width !== 512 || run.height !== 512) {
       fail(`${prefix} must be 512x512`);
     }
@@ -158,19 +167,50 @@ export function validateTimingReport(report) {
     }
   }
 
+  const perScene = EXPECTED_SCENES.map((scene) => {
+    const sceneGpu = [];
+    for (const run of report.runs) {
+      if (run.scene === scene && Array.isArray(run.gpuNs) && run.gpuNs.length === 7) {
+        sceneGpu.push(...run.gpuNs);
+      }
+    }
+    return {
+      scene,
+      pooledSampleCount: sceneGpu.length,
+      pooledMedianNs: sceneGpu.length === 14 ? medianOf(sceneGpu) : null,
+      pooledP95Ns: sceneGpu.length === 14 ? p95Of(sceneGpu) : null,
+      runMediansNs: report.runs
+        .filter((run) => run.scene === scene)
+        .map((run) =>
+          Array.isArray(run.gpuNs) && run.gpuNs.length === 7
+            ? medianOf(run.gpuNs)
+            : null,
+        ),
+    };
+  });
   const summary = {
-    runs: report.runs.length,
+    runs: 2,
+    runEntries: report.runs.length,
+    scenes: [...EXPECTED_SCENES],
     samplesPerRun: 7,
     pooledSampleCount: pooledGpu.length,
-    pooledMedianNs: pooledGpu.length === 7 * 2 ? medianOf(pooledGpu) : null,
-    pooledP95Ns: pooledGpu.length === 7 * 2 ? p95Of(pooledGpu) : null,
+    pooledMedianNs: pooledGpu.length === 7 * EXPECTED_RUN_ENTRIES ? medianOf(pooledGpu) : null,
+    pooledP95Ns: pooledGpu.length === 7 * EXPECTED_RUN_ENTRIES ? p95Of(pooledGpu) : null,
     runMediansNs: report.runs.map((run) =>
       Array.isArray(run.gpuNs) && run.gpuNs.length === 7
         ? medianOf(run.gpuNs)
         : null,
     ),
+    perScene,
   };
-  if (pooledGpu.length !== 14) fail("pooled sample count must be 14");
+  if (pooledGpu.length !== 7 * EXPECTED_RUN_ENTRIES) {
+    fail(`pooled sample count must be ${7 * EXPECTED_RUN_ENTRIES}`);
+  }
+  for (const entry of perScene) {
+    if (entry.pooledSampleCount !== 14) {
+      fail(`scene ${entry.scene} must have exactly 14 pooled samples`);
+    }
+  }
 
   return { ok: errors.length === 0, errors, summary };
 }
@@ -197,6 +237,8 @@ function main() {
   }
   console.log(
     `gpu timing report valid: runs=${result.summary.runs} ` +
+    `runEntries=${result.summary.runEntries} ` +
+    `scenes=${result.summary.scenes.join(",")} ` +
     `samplesPerRun=${result.summary.samplesPerRun} ` +
     `pooledMedianNs=${result.summary.pooledMedianNs} ` +
     `pooledP95Ns=${result.summary.pooledP95Ns} ` +
@@ -205,6 +247,12 @@ function main() {
     `timestampPeriod=${report.identity.timestampPeriod} ` +
     `timestampValidBits=${report.identity.timestampValidBits}`,
   );
+  for (const entry of result.summary.perScene ?? []) {
+    console.log(
+      `gpu timing scene ${entry.scene}: pooledMedianNs=${entry.pooledMedianNs} ` +
+      `pooledP95Ns=${entry.pooledP95Ns} runMediansNs=${entry.runMediansNs.join(",")}`,
+    );
+  }
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
