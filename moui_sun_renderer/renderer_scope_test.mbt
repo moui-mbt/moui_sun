@@ -852,14 +852,7 @@ test "sun renderer transformed nested path clips then transformed path clip" {
   )
   renderer.render([
     Clear(@core.Color::white()),
-    PushTransform({
-      a: 1.5,
-      b: 0.0,
-      c: 0.0,
-      d: 1.5,
-      tx: 2.0,
-      ty: 2.0,
-    }),
+    PushTransform({ a: 1.5, b: 0.0, c: 0.0, d: 1.5, tx: 2.0, ty: 2.0, }),
     PushPathClip(
       @core.PathSpec::new(verbs=[
         MoveTo(@core.Point::new(x=1.0, y=1.0)),
@@ -889,14 +882,7 @@ test "sun renderer transformed nested path clips then transformed path clip" {
     PopPathClip,
     PopPathClip,
     PopTransform,
-    PushTransform({
-      a: 1.5,
-      b: 0.0,
-      c: 0.0,
-      d: 1.5,
-      tx: 10.0,
-      ty: 2.0,
-    }),
+    PushTransform({ a: 1.5, b: 0.0, c: 0.0, d: 1.5, tx: 10.0, ty: 2.0, }),
     PushPathClip(
       @core.PathSpec::new(verbs=[
         MoveTo(@core.Point::new(x=0.0, y=0.0)),
