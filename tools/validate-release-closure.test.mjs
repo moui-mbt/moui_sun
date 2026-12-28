@@ -381,7 +381,7 @@ test("the checked-in lab has no Skia dependency outside the optional package", (
   assert.deepEqual(findSkiaWorkspaceMembers(), []);
 });
 
-test("the closure scan rejects a production Skia import and allows the benchmark", () => {
+test("the closure scan rejects production Skia imports and allows optional packages", () => {
   const root = mkdtempSync(join(tmpdir(), "moui-sun-closure-"));
   try {
     mkdirSync(join(root, "moui_sun_renderer"), { recursive: true });
@@ -397,6 +397,15 @@ test("the closure scan rejects a production Skia import and allows the benchmark
     writeFileSync(
       join(root, "benchmarks/performance_budget/moon.pkg"),
       'import {\n  "wzzc-dev/moui_skia/native" @skia_native,\n}\n',
+    );
+    assert.deepEqual(findForbiddenProductionDependencies(root), [
+      "moui_sun_renderer/moon.mod: wzzc-dev/moui_skia",
+    ]);
+
+    mkdirSync(join(root, "tests/parity/skia_matrix"), { recursive: true });
+    writeFileSync(
+      join(root, "tests/parity/skia_matrix/moon.mod"),
+      'name = "tests/parity/skia_matrix"\nimport {\n  "wzzc-dev/moui_skia@0.11.3",\n  "wzzc-dev/moui_skia_renderer@0.11.3",\n}\n',
     );
     assert.deepEqual(findForbiddenProductionDependencies(root), [
       "moui_sun_renderer/moon.mod: wzzc-dev/moui_skia",

@@ -17,6 +17,11 @@ not change the existing release or visual gate.
   pixel artifacts. If those artifacts do not exist it reports `skipped` and
   explains how to produce them. It never turns a checked-in hash baseline into
   an invented percentage.
+- `tests/parity/skia_matrix` is the checked-in optional Skia reference package.
+  It mirrors the Sun fixture matrix through native `moui_skia_renderer` output,
+  pins the `0.11.3` Skia dependencies, stays outside `moon.work` and the
+  default runtime closure, and runs only when explicitly selected with
+  `--renderer skia`.
 - The `tests/parity/lib/` modules contain the matrix parser, report aggregator,
   runner, and baseline helpers exercised by the Node unit tests.
 - `tests/text_conformance`, `tests/text_v2`, and `tests/text_v3` are the three
@@ -871,13 +876,14 @@ node tests/parity/run.mjs --require-complete
 ```
 
 The default command exits `0` for a format-complete skeleton even when the
-report is `incomplete`, because the visual reference and per-capability mobile
-runtime evidence are expected to be absent in this P0 step. A bounded iOS
-simulator capability report now maps the iOS cells, but Android/HarmonyOS
-capability evidence, physical-device runtime evidence, and the visual reference
-remain absent. It exits `1` for a validation error or a failed suite.
-`--require-complete` makes `incomplete` a failure. Skipped suites and skipped
-visual checks are never counted as passed.
+report is `incomplete`, because paired visual artifacts and per-capability
+mobile runtime evidence are expected to be absent from a default checkout. A
+bounded iOS simulator capability report now maps the iOS cells, but
+Android/HarmonyOS capability evidence, physical-device runtime evidence, and
+paired visual pixel artifacts remain absent unless generated locally. It exits
+`1` for a validation error or a failed suite. `--require-complete` makes
+`incomplete` a failure. Skipped suites and skipped visual checks are never
+counted as passed.
 
 ### Reading the report
 
@@ -894,8 +900,8 @@ The JSON report has:
 - `failures`: validation, suite, or threshold failures.
 
 `incomplete` is the correct status for a run with passing matrix validation,
-passing suites, and no visual reference. It means "the skeleton worked and the
-claim is not yet proven", not "parity passed".
+passing suites, and no paired visual artifacts. It means "the skeleton worked
+and the claim is not yet proven", not "parity passed".
 
 ## Baseline recomputation
 
@@ -915,7 +921,11 @@ The paired directories are the same artifacts used by the existing
 each pixel, take the maximum absolute difference over R/G/B, average it over
 the cell, and normalize by 255 into a percentage. The baseline script reports
 the aggregate avg, the worst cell, the gap to the 3% / 10% targets, and the
-change from the recorded 7.93% / 19.72% baseline.
+change from the current recorded baseline: Linux 2026-12-27, avg 1.178%, worst
+2.6669% (`text_field/light/pressed`). The older 7.93% / 19.72% (2026-11-19)
+and 1.23% / 2.63% (2026-11-20 frozen tree) entries in
+`docs/plans/active/sun-visual-parity.md` remain dated historical records and
+are not current baseline values.
 
 Generate the Sun side in this repository:
 
@@ -930,10 +940,21 @@ host:
 node scripts/visual-control-matrix.mjs --renderer skia --out artifacts/vm-skia --keep-rgba
 ```
 
+The checked-in optional package used the locked Skia release provider
+`dev-6d73578a36` (`linux-Release-x64-static`) for the 2026-12-27 latest-main
+remeasurement. Two independent 60-cell runs were byte-identical and both passed
+the unchanged 3% / 10% blocking gate: avg 1.178%, worst 2.6669%
+(`text_field/light/pressed`), 22 transitions, no missing/blank cells, and a
+diagnostic changed-pixel share of 19.50%. The two gate reports share SHA-256
+`40bdb31a72b431a78c82027520bbdf000af8eaac47383ef4176236cab5c18969`; all 242
+artifact files per run (both renderers' 60 RGBA and 60 PNG frames plus their two
+reports) compared byte-identically.
+
 Skia remains outside the workspace and outside the default runtime closure. It
-is allowed only in the optional benchmark or a future optional parity/reference
-package such as `tests/parity/skia_matrix`; `tools/validate-release-closure.mjs`
-enforces that boundary.
+is allowed only in the optional, non-default performance benchmark or the
+checked-in optional parity/reference package `tests/parity/skia_matrix`; it is
+not part of default CI. `tools/validate-release-closure.mjs` enforces that
+boundary.
 
 ### Why there is no number when artifacts are absent
 
@@ -1005,10 +1026,11 @@ stronger status than the catalog on any platform.
 ## CI behavior
 
 The Linux CI job runs the parity unit tests and generates a format-only
-skeleton report with `--skip-suites`. It does not run the Skia visual gate and
-does not change the existing release or visual gate. The report is uploaded
-with the Linux behavior evidence so reviewers can see the matrix coverage and
-the explicit gaps. The Linux job also installs system AT-SPI2/D-Bus headers,
+skeleton report with `--skip-suites`. It runs the Sun control matrix and gate
+self-test but not the optional Skia visual comparison, which remains an
+owner-managed run outside default CI. The report is uploaded with the Linux
+behavior evidence so reviewers can see the matrix coverage and the explicit
+gaps. The Linux job also installs system AT-SPI2/D-Bus headers,
 builds/links the Linux shim, runs the deterministic 183-check host-engine test
 and validates its report, runs the desktop seam tests, and requires two
 byte-identical 60-check host proofs; the macOS and Windows jobs compile/link

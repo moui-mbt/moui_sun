@@ -2,13 +2,15 @@
 
 // Control-state matrix gate.
 //
-// Runs the Sun-lab offscreen renderer in tests/visual_matrix, encodes one
-// PNG per cell for review, and fails when an expected state paints exactly
-// like the resting state (`missing_states`) or a control paints nothing
-// (`blank`). The report is machine-readable; PNGs land next to it.
+// Runs the Sun-lab offscreen renderer in tests/visual_matrix, or the optional
+// genuine Skia reference package in tests/parity/skia_matrix, encodes one PNG
+// per cell for review, and fails when an expected state paints exactly like the
+// resting state (`missing_states`) or a control paints nothing (`blank`). The
+// report is machine-readable; PNGs land next to it.
 //
 // Usage:
 //   node scripts/visual-control-matrix.mjs [--out DIR] [--keep-rgba]
+//     [--renderer auto|skia|sun]
 import { spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -62,13 +64,17 @@ for (const entry of ["report.json"]) {
   }
 }
 
+const [packageDir, packageName] =
+  renderer === "skia"
+    ? ["tests/parity/skia_matrix", "."]
+    : ["tests", "visual_matrix"];
 const run = spawnSync(
   "moon",
   [
     "-C",
-    "tests",
+    packageDir,
     "run",
-    "visual_matrix",
+    packageName,
     "--target",
     "native",
     "--",
@@ -109,6 +115,11 @@ const report = JSON.parse(rawReport);
 const problems = [];
 if (report.schemaVersion !== 1) {
   problems.push(`unexpected report schemaVersion ${report.schemaVersion}`);
+}
+if (report.renderer !== renderer) {
+  problems.push(
+    `requested renderer "${renderer}" but report identifies "${report.renderer}"`,
+  );
 }
 const controls = report.controls ?? [];
 const states = report.states ?? [];

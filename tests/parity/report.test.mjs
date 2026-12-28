@@ -26,8 +26,8 @@ const suite = (id, status, extra = {}) => ({
 
 const passingVisual = {
   status: "pass",
-  metrics: { cells: 60, avgPct: 2.5, worstPct: 9.5, worstCell: "checkbox/dark/focused" },
-  targetGaps: { avgPct: 0.5, worstPct: 0.5 },
+  metrics: { cells: 60, avgPct: 1.178, worstPct: 2.6669, worstCell: "text_field/light/pressed" },
+  targetGaps: { avgPct: 1.822, worstPct: 7.3331 },
   problems: [],
   targets: { maxAvgPct: 3, maxWorstPct: 10 },
 };

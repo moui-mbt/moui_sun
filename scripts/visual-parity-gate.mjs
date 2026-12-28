@@ -12,9 +12,13 @@
 // A second column reports the share of pixels with any non-zero channel
 // difference; it is diagnostic only and never a threshold.
 //
-// Baseline measured on Linux 2026-11-19, `sun` at cb7287a, same fixtures:
+// Historical baseline measured on Linux 2026-11-19, `sun` at cb7287a:
 //   60 cells, avg 7.93%, worst 19.72% (checkbox/dark/focused)
 //   diagnostic changed-pixel share 20.89%
+// Current Linux remeasurement on 2026-12-27 at main 239973f, locked Skia
+// provider dev-6d73578a36:
+//   60 cells, avg 1.178%, worst 2.6669% (text_field/light/pressed)
+//   diagnostic changed-pixel share 19.50%
 // Target: avg ≤3%, worst ≤10%.
 //
 // Usage:

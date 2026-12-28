@@ -44,7 +44,7 @@
       "benchmarks/performance_budget",
       "tests/parity/skia_matrix"
     ],
-    "note": "Sun production modules and the internal sun_cpu/sun_metal backends never import or link Skia. Skia may appear only in the optional, non-default performance benchmark or a future parity/reference package, never in runtime closure or default CI."
+    "note": "Sun production modules and the internal sun_cpu/sun_metal backends never import or link Skia. Skia may appear only in the optional, non-default performance benchmark or the checked-in optional parity/reference package tests/parity/skia_matrix, never in runtime closure or default CI."
   },
   "modules": [
     {

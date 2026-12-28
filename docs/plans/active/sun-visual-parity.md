@@ -12,6 +12,11 @@
 > owner-managed parity tooling for a host with an explicitly built Skia
 > provider. Historical measurements below still describe how the baseline was
 > established.
+>
+> Current evidence update (2026-12-27): the checked-in optional reference
+> package `tests/parity/skia_matrix` sits outside `moon.work`, mirrors the Sun
+> fixture matrix, pins the `0.11.3` Skia packages, and is run explicitly with
+> `--renderer skia`. It leaves Sun's runtime closure and default CI unchanged.
 
 - **Status**: active
 - **Last reviewed**: 2026-12-27
@@ -81,6 +86,52 @@ Top offenders at baseline: `checkbox/dark/focused` 19.72%,
 `checkbox/dark/default` 19.69%, `checkbox/light/focused` 19.01%,
 `checkbox/light/default` 18.98%, `checkbox/dark/hover` 18.66%. Best cells are
 slider rest states at ~0.01–0.03%. Diagnostic changed-pixel share: 20.89%.
+
+## Current Linux remeasurement (2026-12-27, latest `origin/main` at `239973f`)
+
+The checked-in optional Skia reference package `tests/parity/skia_matrix`
+mirrors `tests/visual_matrix`'s 6 controls × 5 states × 2 schemes through the
+native `moui_skia_renderer` CPU-present path. It is outside `moon.work`, pins
+`wzzc-dev/moui@0.11.3`, `wzzc-dev/moui_skia@0.11.3`, and
+`wzzc-dev/moui_skia_renderer@0.11.3`, and used the locked Skia release provider
+`dev-6d73578a36` at commit `6d73578a36506d10bc044e920cc71037982e481d`
+(`linux-Release-x64-static`). Measurement ran on Linux x86_64 with Moon
+`0.1.20261126` and Node `v26.13.0`.
+
+| Cell group | Avg | Worst | Diagnostic changed-pixel share |
+|---|---|---|---|
+| 60 cells (`6 × 5 × 2`) | 1.178% (limit 3%) | 2.6669% (`text_field/light/pressed`, limit 10%) | 19.50% |
+
+Both blocking gate runs passed with 60 cells and 22 transitions, no missing
+styles, blank cells, or missing transitions. The recorded aggregate values are
+avg 1.178% and worst 2.6669%; the mean changed-pixel share is 19.5024% (printed
+as 19.50%) and is diagnostic only, never a threshold. Top cells are
+`text_field/light/pressed` 2.6669%, `text_field/light/hover` 2.6642%,
+`text_field/light/default` 2.6588%, `text_field/light/focused` 2.6574%, and
+`text_field/dark/pressed` 2.5223%. Checkbox cells remain below 2.52%; their
+hover/pressed overlay cells have broad low-amplitude blending (for example
+`checkbox/light/hover` changed share 89.5660% at avg 2.5167%), which is why the
+diagnostic share is not treated as a gate metric.
+
+Two independent runs were byte-identical: the gate reports both hash to
+SHA-256 `40bdb31a72b431a78c82027520bbdf000af8eaac47383ef4176236cab5c18969`;
+the paired Sun and Skia `report.json` files hash to
+`becd002ce2501a4637d22dab47a1d4b911f42f9c5de12b739273502b538b27de` and
+`d8bb4f77c62a2b89e0968d5e7b60bc480b7141d8f802af728f1920c48d764fc7`;
+all 242 files per run (60 RGBA and 60 PNG frames for each renderer plus the two
+reports) compared byte-identically. Controls, states, backgrounds, transitions,
+dimensions, row bytes, and file lists also matched.
+
+Reconciliation: `tests/parity/matrix.json` retained the original 2026-11-19
+baseline (`7.93% / 19.72%`, `checkbox/dark/focused`) even though stage 4/5 on
+its frozen tree recorded `1.23% / 2.63%` (`text_field/light/default`). Those
+rows remain dated historical evidence; neither is the latest-main
+remeasurement. The baseline record now carries the 2026-12-27 measurement, and
+the targets remain 3% / 10%. The difference from stage 4's historical worst
+value (2.63% → 2.6669%, default → pressed) is from a differently dated
+tree/provider/fixture pair rather than a like-for-like regression claim. No
+renderer or GPU/CPU fallback change was made because the gate passed, preserving
+the control states, goldens/checksums, and intended visual semantics.
 
 ## Stages
 
@@ -226,4 +277,5 @@ while DirectWrite fell back to Segoe UI Symbol. With the face registered,
 | 2026-11-20 | Phase 2 stages 6–7: Windows baseline before the fix was `avg 7.41%` / worst `17.67% checkbox/dark/focused` (changed-pixel share 20.00%) with every label in placeholder glyphs. After the Windows face query: `avg 1.57%` (limit 3.00%) / worst `5.04% toggle/light/focused` (limit 10.00%), gate PASS, changed-pixel share 11.73%; the button cell inspected at 2x now shows real Segoe UI outlines. `moon test moui_sun_renderer --target native` 124/124. The reference matrix came from the same host with the locked release provider; `icudtl.dat` staging is deferred to stage 9. |
 | 2026-11-20 | Phase 2 stage 9: one full `scripts/windows-platform-evidence.sh` run on Windows (MSVC x64, release provider `dev-6d73578a36`) exits 0 and records `softbuffer_smoke_status=passed`, `visual_parity_status=passed` (report-only), `showcase_first_frame_status=passed`. Parity with `icudtl.dat` staged: 60 cells, `avg 1.52%` (limit 3.00%), worst `4.00% checkbox/dark/pressed` (limit 10.00%), 22 transitions, no missing/blank cells, changed-pixel share 11.60%. The worst group is now checkbox (3.6–4.0%), then toggle (2.6–3.0%); slider stays ≤0.06%. |
 | 2026-11-20 | Phase 2 stage 8: Windows symbol fallback landed. 60-cell matrix avg 1.04% (limit 3.00%), worst 2.30% `checkbox/dark/pressed` (limit 10.00%), changed-pixel share 11.01% — better than Linux (1.23% / 2.63%). Checkbox group 3.6–4.0% → 1.95–2.30%, toggle 2.6–3.0% → 0.91–1.25%. `moon test moui_sun_renderer --target native` 126/126 (two new tests: the fallback stack covers U+2713, and the symbol role registers no generic family); `windows_sun` first-frame smoke still prints its marker. Local note: the five image/font fixture tests only pass with TEMP/TMP pointed inside the repo, because this machine denies %TEMP% writes to locally built executables. Closeout: the gate run without `--report-only` exits 0 on the same artifacts; `moon fmt --check` clean; 9/10 pre-push static validators PASS — `validate-renderer-capability-consistency` stays red on this Windows host because MSVC `cl` cannot produce the Metal `.mm` object (Linux CI covers it). |
+| 2026-12-27 | Item 536 remeasurement on latest `origin/main` (`239973f`): added the checked-in optional Skia reference package `tests/parity/skia_matrix`; reconciled the stale 7.93% / 19.72% baseline and historical 1.23% / 2.63% plan row with the current 1.178% avg / 2.6669% worst (`text_field/light/pressed`). Repeat-identical blocking gate runs passed with unchanged 3% / 10% targets, 60 cells, 22 transitions, no missing/blank cells, and 242 artifact files byte-identical per run; both gate reports hash to SHA-256 `40bdb31a72b431a78c82027520bbdf000af8eaac47383ef4176236cab5c18969`. No renderer or fallback change was needed. |
 | 2026-12-27 | Performance qualification (ADR 0084) now has paired evidence, separate from visual parity: `benchmarks/paired/` runs interleaved Sun vs Skia rounds over the same nine CPU scenes. On Linux x86_64 (Xeon Gold 5218, Sun `239973f` vs Skia `dev-6d73578a36`) the frameMs p95 gate (<=1.1x Skia) **failed** on 7 of 9 scenes (worst `layer` 7.89x, `transform` 7.51x; `shadow` 0.73x and `image` 1.08x passed); `presentMs` unmeasured on both sides. A second independent run (Sun `d17df57`, harness/docs only) repeats the failure on the same 7 scenes with identical frame checksums, so the failure outcome is double-run stable. Visual parity results above are unchanged; performance qualification stays open. Competitor (Rune/MyGo/GPUI/NSGo) performance remains unknown — no Go/Rust toolchain on the observation host. |

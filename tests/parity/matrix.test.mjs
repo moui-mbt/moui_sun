@@ -58,6 +58,13 @@ const IOS_EXPECTED_EVIDENCE_IDS = {
 test("the checked-in matrix is valid and covers the catalog exactly", () => {
   const result = validateMatrix(matrix, catalog);
   assert.deepEqual(result.errors, []);
+  assert.deepEqual(matrix.targets, { maxAvgPct: 3, maxWorstPct: 10 });
+  assert.equal(matrix.baseline.measuredAt, "2026-12-27");
+  assert.equal(matrix.baseline.platform, "linux");
+  assert.equal(matrix.baseline.cells, 60);
+  assert.equal(matrix.baseline.avgPct, 1.178);
+  assert.equal(matrix.baseline.worstPct, 2.6669);
+  assert.equal(matrix.baseline.worstCell, "text_field/light/pressed");
   assert.equal(matrix.capabilities.length, catalog.features.length);
   assert.deepEqual(
     matrix.capabilities.map(capability => capability.id),
