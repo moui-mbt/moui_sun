@@ -1,0 +1,568 @@
+{
+  "schemaVersion": 1,
+  "kind": "rune-headless-cpu-feasibility-evidence",
+  "observedAt": "2026-12-27",
+  "recordedAt": "2026-12-28",
+  "timezone": "Asia/Shanghai",
+  "status": "unmeasured",
+  "runtimePerformanceClaim": false,
+  "superiorityClaim": false,
+  "identity": {
+    "repository": "anomalyco/rune",
+    "repositoryUrl": "https://github.com/anomalyco/rune",
+    "defaultBranch": "dev",
+    "pinnedCommit": "285d8f17119505255758223823419e1d17cfd238",
+    "pinnedCommitVerified": true,
+    "pinnedCommitSubject": "perf(paint): frame outer shadows around large cutout holes (#12751) (#12756)",
+    "pinnedCommitDate": "2026-12-27T23:43:13+11:00",
+    "previousSunMatrixPin": "86a741dd",
+    "liveHeadDrift": {
+      "observedAt": "2026-12-27T13:41Z",
+      "liveHead": "d8b8de716c54cd6658c6ed6e928cbd67fc686678",
+      "inspectedCommitPosition": "third-latest dev commit at 12:43Z",
+      "probePinsInspectedCommit": true,
+      "note": "Live dev HEAD advanced after the inspected commit. This evidence stays pinned to 285d8f17119505255758223823419e1d17cfd238 and does not silently re-pin."
+    },
+    "releaseState": {
+      "githubReleases": 0,
+      "githubTags": 0,
+      "snapshotVersionPattern": "0.0.0-dev.N",
+      "preReleaseOnly": true,
+      "unreleasedDevFacts": true
+    }
+  },
+  "acquisition": {
+    "root": "/tmp/rune-544",
+    "checkout": "/tmp/rune-544/repo",
+    "method": "bounded pinned-SHA target fetch using a partial clone with --filter=blob:none, shallow checkout, and HTTP/1.1 configuration; checkout HEAD verified against the full SHA",
+    "fetchTraceCommand": "git fetch origin --no-tags --no-write-fetch-head --recurse-submodules=no --filter=blob:none --stdin",
+    "httpVersion": "HTTP/1.1",
+    "headMatchesPinnedCommit": true,
+    "cpuTestClosure": {
+      "sourceAndBuildFiles": 1608,
+      "bytes": 30415125,
+      "elapsedSeconds": 171.2,
+      "batches": 41,
+      "binaryFallbacks": 1,
+      "failedFiles": 0
+    },
+    "additionalTargets": {
+      "files": 131,
+      "elapsedSeconds": 27.6,
+      "batches": 4,
+      "binaryFallbacks": 0,
+      "failedFiles": 0
+    },
+    "unifiedSourceClosure": {
+      "sourceAndBuildFiles": 4906,
+      "crateDirectories": 37
+    },
+    "repositoryTreeEntries": 16809,
+    "cargoLockPackages": 319,
+    "repoCheckoutDiskMb": 45,
+    "copiedSourceArtifactsKb": 544,
+    "targetDirectoryCreated": false,
+    "preliminaryPromptCountDifference": {
+      "promptWorkspaceMembers": 144,
+      "observedWorkspaceMembers": 143,
+      "promptTreeEntries": 18909,
+      "observedTreeEntries": 16809,
+      "note": "The recorded sparse metadata and tree scans observed 143 workspace members and 16,809 tree entries; the evidence records those observed counts instead of the preliminary prompt counts."
+    }
+  },
+  "toolchain": {
+    "installRoot": "/home/chuang/.cache/rune-bench",
+    "outsideRepository": true,
+    "rustVersion": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+    "cargoVersion": "cargo 1.99.1 (58cf8f9c3 2026-10-13)",
+    "installedComponents": [
+      "cargo",
+      "rustc",
+      "clippy",
+      "rustfmt"
+    ],
+    "installedTargets": [
+      "x86_64-unknown-linux-gnu",
+      "wasm32-unknown-unknown"
+    ],
+    "rustToolchainFile": {
+      "channel": "1.99.1",
+      "components": [
+        "clippy",
+        "rustfmt"
+      ],
+      "targets": [
+        "wasm32-unknown-unknown"
+      ]
+    },
+    "workspace": {
+      "edition": "2024",
+      "rustVersion": "1.99",
+      "workspaceMembers": 143,
+      "packages": 143
+    },
+    "cargoConfig": {
+      "paintKeepStrictForced": true,
+      "overrideValue": "0"
+    },
+    "devtoolsDefaultFeatures": [
+      "cpu-boot",
+      "devtools",
+      "headless",
+      "json",
+      "media",
+      "png"
+    ],
+    "hostLinuxDependencySummary": [
+      "rune-unix",
+      "Wayland/window support",
+      "optional DBus/X11 support"
+    ],
+    "diskMb": {
+      "total": 738,
+      "cargo": 21,
+      "rustup": 716
+    },
+    "linuxPackagesVerified": false,
+    "buildArtifactsOutsideRepository": true,
+    "status": "installed-outside-repository-runtime-unverified"
+  },
+  "buildProbes": [
+    {
+      "id": "cargo-metadata",
+      "command": "cargo metadata --locked --no-deps --format-version 1",
+      "status": "succeeded",
+      "exitCode": 0,
+      "wallTimeSeconds": 0.11,
+      "maxRssKb": 30976,
+      "packages": 143,
+      "workspaceMembers": 143,
+      "resolveNull": true,
+      "targetDirectory": "/tmp/rune-544/repo/target",
+      "runtimeArtifact": false
+    },
+    {
+      "id": "cargo-metadata-recheck",
+      "command": "cargo metadata --locked --no-deps --format-version 1",
+      "status": "succeeded",
+      "exitCode": 0,
+      "wallTimeSeconds": 0.12,
+      "maxRssKb": 30720,
+      "packages": 143,
+      "workspaceMembers": 143,
+      "resolveNull": true,
+      "targetDirectory": "/tmp/rune-544/repo/target",
+      "runtimeArtifact": false
+    },
+    {
+      "id": "rune-cpu-boot-lib-test-first-attempt",
+      "command": "cargo test --locked -p rune-cpu-boot --lib",
+      "status": "blocked",
+      "exitCode": 101,
+      "wallTimeSeconds": 0.13,
+      "maxRssKb": 30976,
+      "failure": "Cargo failed manifest parsing because the sparse acquisition omitted manifest-declared tests and examples across many workspace members (for example crates/rune-i18n tests/locale.rs, crates/rune-text tests/*, and crates/rune examples/*).",
+      "runtimeArtifact": false
+    },
+    {
+      "id": "rune-cpu-boot-lib-test-timeout",
+      "command": "cargo test --locked -p rune-cpu-boot --lib",
+      "status": "timed_out",
+      "exitCode": 124,
+      "wallTimeSeconds": 240,
+      "maxRssKb": null,
+      "failure": "Cargo timed out after 240 seconds while updating the crates.io index and git repository https://github.com/anomalyco/psychoscript; no tests executed.",
+      "runtimeArtifact": false
+    },
+    {
+      "id": "rune-devtools-minimal-check",
+      "command": "cargo check --locked -p rune-devtools --no-default-features --features cpu-boot,headless,png",
+      "status": "timed_out",
+      "exitCode": 124,
+      "wallTimeSeconds": 60,
+      "maxRssKb": null,
+      "failure": "Cargo timed out after 60 seconds while updating the crates.io index and git repository https://github.com/anomalyco/psychoscript. The captured warning reported less than 10 bytes/sec over the last 30 seconds; no compilation or binary produced.",
+      "runtimeArtifact": false
+    }
+  ],
+  "cargoLock": {
+    "path": "/tmp/rune-544/repo/Cargo.lock",
+    "command": "sha256sum /tmp/rune-544/repo/Cargo.lock",
+    "sha256Before": "ebe88ea1f6a6a071dc7b58347ec1e79b502d22e9270f9035a7d862bbd1d69f09",
+    "sha256After": "ebe88ea1f6a6a071dc7b58347ec1e79b502d22e9270f9035a7d862bbd1d69f09",
+    "unchanged": true,
+    "lockedPackageCount": 319
+  },
+  "sourceVerification": {
+    "status": "pinned-source-inspected-runtime-unverified",
+    "sourceRoot": "/tmp/rune-544/repo",
+    "copiedSourceArtifacts": "/tmp/rune-544/sources",
+    "runtimeValidated": false,
+    "entryPoints": [
+      {
+        "path": "crates/rune-host/src/app/headless.rs",
+        "symbols": [
+          "App::headless_runtime",
+          "headless_runtime_with_on_ready",
+          "headless_stepper",
+          "headless_stepper_with_gpu"
+        ]
+      },
+      {
+        "path": "crates/rune-devtools/src/tooling/headless.rs",
+        "symbols": [
+          "run_headless_app",
+          "try_headless_multi",
+          "headless",
+          "try_headless"
+        ]
+      },
+      {
+        "path": "crates/rune-devtools/src/tooling/headless/run_pool.rs",
+        "symbols": [
+          "run_headless_pool"
+        ]
+      },
+      {
+        "path": "crates/rune-devtools/src/tooling/headless/frame.rs",
+        "symbols": [
+          "HeadlessLoop::ensure_pixel_backend",
+          "HeadlessLoop::promote_cpu_to_gpu",
+          "HeadlessLoop::capture_last_frame_srgb_rgba8"
+        ]
+      },
+      {
+        "path": "crates/rune-devtools/src/tooling/headless/frame/cpu.rs",
+        "symbols": [
+          "HeadlessCpu::try_new",
+          "HeadlessCpu::attach_runtime",
+          "HeadlessCpu::prepare_and_check_blocker",
+          "HeadlessCpu::paint_app",
+          "HeadlessCpu::paint_runtime",
+          "HeadlessCpu::answer_captures",
+          "HeadlessCpu::compose_bgra",
+          "HeadlessCpu::to_srgb_rgba8",
+          "bgra_premul_to_straight_srgb_rgba8"
+        ]
+      },
+      {
+        "path": "crates/rune-cpu-boot/src/painter.rs",
+        "symbols": [
+          "CpuPainter",
+          "Scene",
+          "Target",
+          "NeedsGpu"
+        ]
+      }
+    ],
+    "selection": {
+      "cpuFirstEnum": [
+        "Auto",
+        "Gpu",
+        "Only",
+        "Off"
+      ],
+      "default": "Auto",
+      "environmentVariable": "RUNE_CPU_FIRST",
+      "environmentParsing": "trimmed and ASCII case-insensitive before mapping",
+      "environmentMapping": {
+        "0": "Off",
+        "off": "Off",
+        "only": "Only",
+        "auto": "Auto",
+        "gpu": "Gpu",
+        "prefer-gpu": "Gpu"
+      },
+      "recognizedEnvironmentOverrideWins": true,
+      "unknownEnvironmentIgnored": true,
+      "cliCpuFirstFlagFound": false,
+      "cpuBootRelationship": "--cpu-boot is a separate CPU boot path. It disqualifies retained HeadlessCpu and is not the flag that forces retained headless CPU rendering.",
+      "eligibility": {
+        "requiredFeature": "cpu-boot",
+        "requiresCfgFeature": true,
+        "exclusions": [
+          "hard GPU-only compositor",
+          "GpuFrameSink",
+          "initial or caller-provided App::gpu",
+          "--cpu-boot",
+          "HDR capture"
+        ]
+      },
+      "backendSelection": {
+        "only": "When eligible, ensure_pixel_backend creates HeadlessCpu, attaches the runtime so RendererKind::Cpu is set, and skips GPU initialization.",
+        "auto": "Attempts GPU first. If CPU fallback is eligible, CpuFirst is not Off, and software-GL rescue is disabled, HeadlessGpuInitError::NoAdapter falls back to HeadlessCpu and reports the source diagnostic.",
+        "off": "Keeps the GPU path including software GL and disables CPU fallback.",
+        "fallbackDiagnostic": "rune: headless GPU unavailable ({gpu_error}); falling back to CpuPainter",
+        "fallbackDiagnosticCode": "SurfaceCpuFallback",
+        "degradedDiagnostic": "rune: headless CpuPainter degraded GPU-only feature {reason} (set RUNE_CPU_FIRST=off to force GPU)",
+        "hardBlockerBehavior": "Hard non-degradable NeedsGpu blockers can trigger promote_cpu_to_gpu; degraded blockers paint a degraded scene with a one-time degraded diagnostic."
+      },
+      "sourceVerified": true,
+      "runtimeStatus": "not-run"
+    },
+    "snapshot": {
+      "sourceEntryPoint": "Application binary using rune-devtools::tooling::headless::run_headless_app",
+      "snapshotFlag": "--snap <path>",
+      "documentedExampleCommand": "cargo run -p hello -- --snap target/hello.png",
+      "pngOutputWriter": "render::write_png(path, width, height, straight_srgb_rgba8_pixels)",
+      "runeCliBoundary": "The rune CLI parser does not expose --snap. rune capture handles .runecap bundles; no screenshot/PNG or headless CPU subcommand was found.",
+      "pngFeature": {
+        "feature": "png",
+        "enables": [
+          "rune-codecs",
+          "rune-image/png",
+          "rune-transfer/png",
+          "rune-host/png"
+        ]
+      },
+      "dimensionsSourceRule": "round(logical size * scale).max(1) for each axis",
+      "captureFlow": {
+        "txCapture": "HeadlessCpu::answer_captures answers Tx::capture_frame requests through frame::capture::capture_cpu_buffer using the retained buffer, pixel size, stride width*4, and scale.",
+        "untilIdleCapture": "HeadlessLoop::capture_last_frame_srgb_rgba8 returns straight sRGB RGBA8 pixels when an intermediate frame skipped rasterization before an --until-idle stop.",
+        "snapshotWrite": "capture.rs passes the RGBA8 pixels to render::write_png for --snap."
+      },
+      "pixelContract": {
+        "retainedBuffer": "premultiplied BGRA8",
+        "composition": "HeadlessCpu::to_srgb_rgba8 calls compose_bgra, applying optional overlay opacity and overlay compositing without disturbing the retained buffer",
+        "decode": "decode_readback_to_srgb_rgba8(raw, Bgra8Unorm, true)",
+        "unpremultiply": "premul_to_straight_rgba",
+        "output": "straight sRGB RGBA8 for PNG, video, strip, and FrameSink outputs"
+      },
+      "waitEnvironment": "RUNE_HEADLESS_WAIT=SECS delays startup for profiler attachment; it is not a CPU-selection control.",
+      "runtimeChecks": {
+        "pngOutput": "not-run",
+        "dimensions": "not-run",
+        "channelAndAlphaOrientation": "not-run",
+        "nonblankPixels": "not-run",
+        "repeatDigestIdentity": "not-run",
+        "rendererKindCpuObservation": "not-run",
+        "forcedOnlySelection": "not-run",
+        "automaticFallbackSelection": "not-run",
+        "offGpuControlSelection": "not-run"
+      },
+      "sourceVerified": true,
+      "runtimeValidated": false
+    },
+    "changelog": {
+      "source": "HEAD changelog",
+      "unreleased": true,
+      "facts": [
+        "rune-headless",
+        "headless CPU painter fallback",
+        "raster RGBA output",
+        "macOS CPU path without Metal"
+      ],
+      "runtimeValidated": false
+    }
+  },
+  "runtimeValidation": {
+    "status": "not-run",
+    "blocker": "No compiled binary or executable headless run was produced; cargo test and cargo check were blocked before compilation.",
+    "linuxPackagesVerified": false,
+    "compiledBinaryProduced": false,
+    "selectionCases": [
+      {
+        "id": "forced-only",
+        "environment": "RUNE_CPU_FIRST=only",
+        "sourceSelection": "CpuFirst::Only",
+        "sourceExpectation": "Attach runtime sets RendererKind::Cpu and GPU initialization is skipped; degraded and hard blocker behavior follows the source rules.",
+        "runtimeStatus": "not-run",
+        "observedRendererKind": null,
+        "observedDiagnostics": []
+      },
+      {
+        "id": "automatic-fallback",
+        "environment": "RUNE_CPU_FIRST unset (default Auto)",
+        "sourceSelection": "CpuFirst::Auto",
+        "sourceExpectation": "GPU is attempted first; eligible no-adapter fallback can report the SurfaceCpuFallback diagnostic and CPU renderer. Actual fallback occurrence is unobserved.",
+        "runtimeStatus": "not-run",
+        "observedRendererKind": null,
+        "observedDiagnostics": []
+      },
+      {
+        "id": "off-gpu-control",
+        "environment": "RUNE_CPU_FIRST=off",
+        "sourceSelection": "CpuFirst::Off",
+        "sourceExpectation": "GPU path, including software GL, is forced and CPU fallback is disabled.",
+        "runtimeStatus": "not-run",
+        "observedRendererKind": null,
+        "observedDiagnostics": []
+      }
+    ],
+    "snapshotChecksRun": false,
+    "repeatDigestCompared": false
+  },
+  "measurement": {
+    "status": "unmeasured",
+    "runtimePerformanceClaim": false,
+    "superiorityClaim": false,
+    "pairedComparison": false,
+    "sunComparisonAllowed": false,
+    "sampleCount": 0,
+    "reason": "No adapter, compiled binary, snapshot, repeat digest, or timing samples exist. Rune headless render-pipeline timings are not equivalent to or poolable with Sun raster draw-batch frame timings."
+  },
+  "workloadReference": {
+    "protocol": "tools/competitive-bench/README.md",
+    "geometry": "tests/cpu_bench/scenes.mbt",
+    "sunCpuDocs": "docs/cpu_benchmark.md",
+    "pairedProtocol": "docs/competitive-matrix.md#paired-comparison-protocol",
+    "pairedProtocolIssue": 42,
+    "existingAdapterConvention": "tools/competitive-bench/README.md defines the strict competitor adapter and correctness gates; no shipped MyGo, NSGo, CPUI, or GPUI adapter was found, and no Rune adapter exists."
+  },
+  "protocol": {
+    "sceneWidth": 512,
+    "sceneHeight": 512,
+    "scaleFactor": 1,
+    "warmup": 1,
+    "samples": 7,
+    "iterations": 1,
+    "buildMode": "release"
+  },
+  "sceneMapping": [
+    {
+      "id": "rect",
+      "sunWork": "64-cell grid of opaque and translucent FillRect commands",
+      "runeCandidate": "Immediate-mode canvas rectangle paint primitives; the exact 64-cell paint list and correctness reference are not implemented.",
+      "adapterExists": false,
+      "adapterProven": false,
+      "executed": false,
+      "status": "unmeasured",
+      "comparableTimingAllowed": false
+    },
+    {
+      "id": "rounded",
+      "sunWork": "36 rounded fills with mixed paints and outline rings",
+      "runeCandidate": "Rounded fill/stroke paint primitives are a possible primitive-level workload; the exact geometry and correctness reference are not implemented.",
+      "adapterExists": false,
+      "adapterProven": false,
+      "executed": false,
+      "status": "unmeasured",
+      "comparableTimingAllowed": false
+    },
+    {
+      "id": "gradient",
+      "sunWork": "four large diagonal gradients and eight gradient bars",
+      "runeCandidate": "Gradient paint primitives are a possible primitive-level workload; diagonal and bar geometry plus parity are not implemented.",
+      "adapterExists": false,
+      "adapterProven": false,
+      "executed": false,
+      "status": "unmeasured",
+      "comparableTimingAllowed": false
+    },
+    {
+      "id": "shadow",
+      "sunWork": "four rounded drop shadows and one live blur filter",
+      "runeCandidate": "Pinned source and changelog mention outer-shadow framing, but an equivalent drop-shadow/blur adapter and correctness gate are unimplemented.",
+      "adapterExists": false,
+      "adapterProven": false,
+      "executed": false,
+      "status": "unmeasured",
+      "comparableTimingAllowed": false
+    },
+    {
+      "id": "text",
+      "sunWork": "eight 32 px text runs with a warm glyph-mask cache",
+      "runeCandidate": "Rune's headless pipeline includes text/glyph painting, but the exact eight runs, font inputs, cache state, and parity are unimplemented.",
+      "adapterExists": false,
+      "adapterProven": false,
+      "executed": false,
+      "status": "unmeasured",
+      "comparableTimingAllowed": false
+    },
+    {
+      "id": "image",
+      "sunWork": "eight bilinear-scaled PNG draws",
+      "runeCandidate": "Rune has image decode and draw paths, but the exact eight PNG assets, bilinear scaling, and parity are unimplemented.",
+      "adapterExists": false,
+      "adapterProven": false,
+      "executed": false,
+      "status": "unmeasured",
+      "comparableTimingAllowed": false
+    },
+    {
+      "id": "clip",
+      "sunWork": "four narrow clip bands over oversized rounded rows",
+      "runeCandidate": "Clip-band painting is not adapted or proven against the exact Sun geometry.",
+      "adapterExists": false,
+      "adapterProven": false,
+      "executed": false,
+      "status": "unmeasured",
+      "comparableTimingAllowed": false
+    },
+    {
+      "id": "transform",
+      "sunWork": "a scaled rounded grid and two rotated gradient cards",
+      "runeCandidate": "Transform paint paths are not adapted or proven against the exact Sun geometry.",
+      "adapterExists": false,
+      "adapterProven": false,
+      "executed": false,
+      "status": "unmeasured",
+      "comparableTimingAllowed": false
+    },
+    {
+      "id": "layer",
+      "sunWork": "three full-surface layers with opacity, blending, gradients, and rounded content",
+      "runeCandidate": "Layer/opacity/blending paths are not adapted or proven against the exact Sun geometry.",
+      "adapterExists": false,
+      "adapterProven": false,
+      "executed": false,
+      "status": "unmeasured",
+      "comparableTimingAllowed": false
+    }
+  ],
+  "siblingBaselineGuard": {
+    "script": "scripts/check-sibling-mo-ui.mjs",
+    "command": "node scripts/check-sibling-mo-ui.mjs --require-pinned",
+    "expectedPinnedCommit": "47f71a7416b986ee7f5413a82f92ee6c88c28a1b",
+    "readOnly": true,
+    "mutatesSibling": false,
+    "cases": [
+      {
+        "id": "default-sibling",
+        "siblingPath": "/home/chuang/orca/workspaces/MoUI-Sun/MoUI",
+        "result": "fail",
+        "reason": "sibling directory is missing"
+      },
+      {
+        "id": "explicit-local-sibling",
+        "siblingPath": "/home/chuang/Code/MoUI",
+        "result": "fail",
+        "reason": "--require-pinned: sibling HEAD differs from the historical baseline pin",
+        "observedHead": "884e892dc348cea1222fb52f5923e7965ed0f55d",
+        "pinnedCommitObjectPresent": true,
+        "moduleName": "wzzc-dev/moui",
+        "moduleVersion": "0.11.3"
+      }
+    ],
+    "boundary": "The guard fails closed and never checks out, fetches, or mutates the sibling checkout."
+  },
+  "scopeBoundaries": {
+    "mode": "feasibility-evidence-only",
+    "addedFiles": [
+      "benchmarks/competitors/rune/README.md",
+      "benchmarks/competitors/rune/evidence.json",
+      "benchmarks/competitors/rune/validate-evidence.mjs",
+      "benchmarks/competitors/rune/validate-evidence.test.mjs"
+    ],
+    "mutations": {
+      "mouiRepository": false,
+      "registryDependency": false,
+      "versionOrPinFiles": false,
+      "competitiveMatrix": false,
+      "scorecard": false,
+      "ciWorkflow": false,
+      "productionBehavior": false,
+      "mergePublishTag": false
+    },
+    "runtimeMeasurementHarnessProven": false,
+    "runtimePerformancePrJustified": false
+  },
+  "remainingGaps": [
+    "Actual Rust compilation and rune-cpu-boot test execution.",
+    "Linux headless runtime dependency/package verification.",
+    "Runtime observations for forced-only, automatic fallback, and off GPU-control selection.",
+    "End-to-end --snap PNG generation, dimensions, channel/alpha orientation, nonblank pixels, and repeat digest identity.",
+    "A framework-specific equivalent-workload adapter and correctness gate for the nine scenes.",
+    "Paired protocol execution and raw sample collection before any comparison statement."
+  ]
+}
