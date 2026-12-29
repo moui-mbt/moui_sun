@@ -286,6 +286,11 @@ fn ios_capability_scene_semantics_observed(
         execution.async_loading_observed &&
         execution.async_completion_observed &&
         execution.async_ready_observed &&
+        execution.async_placeholder_stable_observed &&
+        execution.async_stale_completion_rejected_observed &&
+        execution.async_failed_completion_rejected_observed &&
+        execution.async_failed_before_load_rejected_observed &&
+        execution.async_initial_differs_from_final &&
         execution.async_initial_repeat_equal else {
         return false
       }
@@ -421,9 +426,14 @@ fn ios_capability_runtime_observation(
       !execution.async_loading_observed ||
       !execution.async_completion_observed ||
       !execution.async_ready_observed ||
+      !execution.async_placeholder_stable_observed ||
+      !execution.async_stale_completion_rejected_observed ||
+      !execution.async_failed_completion_rejected_observed ||
+      !execution.async_failed_before_load_rejected_observed ||
+      !execution.async_initial_differs_from_final ||
       !execution.async_initial_repeat_equal {
       return ios_capability_unsupported_observation(
-        id, "UNSUPPORTED: AsyncImage loading placeholder, in-memory background_io completion, or ready rerender was not observed on the CPU/CoreText path.",
+        id, "UNSUPPORTED: AsyncImage exact Loading/Ready records, stable placeholder, initial-vs-ready checksum discrimination, decoded-payload background_io completion, or stale/failed completion rejection was not observed on the CPU/CoreText path.",
       )
     }
   }

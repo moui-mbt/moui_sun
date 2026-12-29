@@ -33,6 +33,12 @@ priv struct IosCapabilitySceneRender {
   async_loading_observed : Bool
   async_ready_observed : Bool
   async_completion_observed : Bool
+  async_placeholder_stable_observed : Bool
+  async_stale_completion_rejected_observed : Bool
+  async_failed_completion_rejected_observed : Bool
+  async_failed_before_load_rejected_observed : Bool
+  async_initial_checksum : UInt64
+  async_final_checksum : UInt64
   layout_observed : Bool
   emoji_diagnostic_observed : Bool
 }
@@ -53,6 +59,13 @@ priv struct IosCapabilitySceneExecution {
   async_loading_observed : Bool
   async_ready_observed : Bool
   async_completion_observed : Bool
+  async_placeholder_stable_observed : Bool
+  async_stale_completion_rejected_observed : Bool
+  async_failed_completion_rejected_observed : Bool
+  async_failed_before_load_rejected_observed : Bool
+  async_initial_checksum : UInt64
+  async_final_checksum : UInt64
+  async_initial_differs_from_final : Bool
   layout_observed : Bool
   emoji_diagnostic_observed : Bool
 }
@@ -797,6 +810,60 @@ fn ios_capability_scene_definition(
 }
 
 ///|
+fn ios_capability_scene_async_loading_record(
+  renderer : @moui_sun_renderer.SunRasterRenderer,
+  source : String,
+) -> Bool {
+  match renderer.image_resources().last() {
+    Some(record) =>
+      record.source == source &&
+      record.status == ImageLoading &&
+      record.width == 0 &&
+      record.height == 0 &&
+      record.diagnostic == ""
+    None => false
+  }
+}
+
+///|
+fn ios_capability_scene_async_ready_record(
+  renderer : @moui_sun_renderer.SunRasterRenderer,
+  source : String,
+) -> Bool {
+  match renderer.image_resources().last() {
+    Some(record) =>
+      record.source == source &&
+      record.status == ImageReady &&
+      record.width == 4 &&
+      record.height == 4 &&
+      record.diagnostic == ""
+    None => false
+  }
+}
+
+///|
+fn ios_capability_scene_async_failed_before_load_rejected() -> Bool {
+  let renderer = @moui_sun_renderer.create_with_present_target(
+    ios_capability_scene_metrics(),
+    @moui_sun_renderer.SunPresentTarget::new(
+      description="moui-sun-ios-async-failed-before-load",
+      present=_ => true,
+    ),
+    async_image_loading=true,
+  ) catch {
+    _ => return false
+  }
+  let source = ios_capability_scene_png_source()
+  let failed = @render.ImageResourceLoadCompletion::failed(
+    source,
+    diagnostic="async image completion before any Loading record",
+    background_io=true,
+  )
+  !renderer.apply_image_resource_load_completion(failed) &&
+  renderer.image_resources().is_empty()
+}
+
+///|
 fn ios_capability_scene_frame_probe(
   frame : @moui_sun_renderer.SunPixelFrame,
   x : Int32,
@@ -892,15 +959,42 @@ fn ios_capability_scene_render_fresh(
   let mut async_loading_observed = false
   let mut async_ready_observed = false
   let mut async_completion_observed = false
+  let mut async_placeholder_stable_observed = false
+  let mut async_stale_completion_rejected_observed = false
+  let mut async_failed_completion_rejected_observed = false
+  let mut async_failed_before_load_rejected_observed = false
+  let mut async_initial_checksum : UInt64 = 0UL
+  let mut async_final_checksum : UInt64 = 0UL
   if definition.async_image {
     renderer.render(definition.commands) catch {
       err => return Err(err.message())
     }
-    async_loading_observed = match renderer.image_resources().last() {
-      Some(record) => record.status == ImageLoading
-      None => false
-    }
+    async_loading_observed = ios_capability_scene_async_loading_record(
+      renderer,
+      ios_capability_scene_png_source(),
+    )
     async_initial_frame = frames.last()
+    async_initial_checksum = match async_initial_frame {
+      Some(frame) => ios_capability_scene_frame_checksum(frame)
+      None => 0UL
+    }
+    // A second render before any completion must keep the Loading record and
+    // present the identical placeholder frame; a renderer that paints the
+    // decoded image early, or clears the record, fails this discriminator.
+    renderer.render(definition.commands) catch {
+      err => return Err(err.message())
+    }
+    let placeholder_checksum = match frames.last() {
+      Some(frame) => ios_capability_scene_frame_checksum(frame)
+      None => 0UL
+    }
+    async_placeholder_stable_observed = async_loading_observed &&
+      placeholder_checksum != 0UL &&
+      placeholder_checksum == async_initial_checksum &&
+      ios_capability_scene_async_loading_record(
+        renderer,
+        ios_capability_scene_png_source(),
+      )
     let decoded : Bytes? = Some(
       @base64.decode(ios_capability_scene_png_base64, ignore_whitespace=true),
     ) catch {
@@ -917,17 +1011,51 @@ fn ios_capability_scene_render_fresh(
     )
     async_completion_observed = completion.status == ImageLoadReady &&
       completion.background_io &&
+      !completion.background_decode &&
+      completion.source == ios_capability_scene_png_source() &&
       completion.width == 4 &&
-      completion.height == 4
+      completion.height == 4 &&
+      completion.decoded_row_bytes == 16 &&
+      completion.decoded_pixels.length() == 64 &&
+      completion.has_decoded_rgba_payload() &&
+      completion.diagnostic == ""
     let applied = renderer.apply_image_resource_load_completion(completion)
-    let ready_record = match renderer.image_resources().last() {
-      Some(record) =>
-        record.status == ImageReady && record.width == 4 && record.height == 4
-      None => false
-    }
-    async_ready_observed = applied && ready_record
+    async_ready_observed = applied &&
+      ios_capability_scene_async_ready_record(
+        renderer,
+        ios_capability_scene_png_source(),
+      )
+    // Stale and failed completions must not move a Ready record: a duplicate
+    // ready completion and a failed completion for the same source are both
+    // rejected and the record stays Ready at 4x4.
+    let duplicate_rejected = !renderer.apply_image_resource_load_completion(
+        completion,
+      ) &&
+      ios_capability_scene_async_ready_record(
+        renderer,
+        ios_capability_scene_png_source(),
+      )
+    let failed_completion = @render.ImageResourceLoadCompletion::failed(
+      ios_capability_scene_png_source(),
+      diagnostic="async image completion probe failure",
+      background_io=true,
+    )
+    let failed_rejected = !renderer.apply_image_resource_load_completion(
+        failed_completion,
+      ) &&
+      ios_capability_scene_async_ready_record(
+        renderer,
+        ios_capability_scene_png_source(),
+      )
+    async_stale_completion_rejected_observed = duplicate_rejected
+    async_failed_completion_rejected_observed = failed_rejected
+    async_failed_before_load_rejected_observed = ios_capability_scene_async_failed_before_load_rejected()
     renderer.render(definition.commands) catch {
       err => return Err(err.message())
+    }
+    async_final_checksum = match frames.last() {
+      Some(frame) => ios_capability_scene_frame_checksum(frame)
+      None => 0UL
     }
   } else {
     for _pass in 0..<definition.passes {
@@ -1005,6 +1133,12 @@ fn ios_capability_scene_render_fresh(
     async_loading_observed,
     async_ready_observed,
     async_completion_observed,
+    async_placeholder_stable_observed,
+    async_stale_completion_rejected_observed,
+    async_failed_completion_rejected_observed,
+    async_failed_before_load_rejected_observed,
+    async_initial_checksum,
+    async_final_checksum,
     layout_observed,
     emoji_diagnostic_observed,
   })
@@ -1101,6 +1235,21 @@ fn ios_capability_scene_execute(
     second.async_ready_observed,
     async_completion_observed: first.async_completion_observed &&
     second.async_completion_observed,
+    async_placeholder_stable_observed: first.async_placeholder_stable_observed &&
+    second.async_placeholder_stable_observed,
+    async_stale_completion_rejected_observed: first.async_stale_completion_rejected_observed &&
+    second.async_stale_completion_rejected_observed,
+    async_failed_completion_rejected_observed: first.async_failed_completion_rejected_observed &&
+    second.async_failed_completion_rejected_observed,
+    async_failed_before_load_rejected_observed: first.async_failed_before_load_rejected_observed &&
+    second.async_failed_before_load_rejected_observed,
+    async_initial_checksum: first.async_initial_checksum,
+    async_final_checksum: first.async_final_checksum,
+    async_initial_differs_from_final: first.async_initial_checksum != 0UL &&
+    first.async_final_checksum != 0UL &&
+    first.async_initial_checksum != first.async_final_checksum &&
+    first.async_initial_checksum == second.async_initial_checksum &&
+    first.async_final_checksum == second.async_final_checksum,
     layout_observed: first.layout_observed && second.layout_observed,
     emoji_diagnostic_observed: first.emoji_diagnostic_observed &&
     second.emoji_diagnostic_observed,

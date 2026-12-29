@@ -65,6 +65,16 @@ test "capability scenes record bounded LayerCompositing, text, emoji, and async 
   assert_true(async_image.async_loading_observed)
   assert_true(async_image.async_ready_observed)
   assert_true(async_image.async_completion_observed)
+  assert_true(async_image.async_placeholder_stable_observed)
+  assert_true(async_image.async_stale_completion_rejected_observed)
+  assert_true(async_image.async_failed_completion_rejected_observed)
+  assert_true(async_image.async_failed_before_load_rejected_observed)
+  assert_true(async_image.async_initial_differs_from_final)
+  assert_true(async_image.async_initial_checksum != 0UL)
+  assert_true(async_image.async_final_checksum != 0UL)
+  assert_true(
+    async_image.async_initial_checksum != async_image.async_final_checksum,
+  )
   assert_true(async_image.async_initial_repeat_equal)
   assert_eq(async_image.probes.length(), 4)
   let clip = ios_capability_test_execute("Clip")
@@ -456,4 +466,73 @@ test "EmojiText diagnostic requires exact COLR fields and fails closed without t
   assert_eq(observation.non_clear_pixels, 0)
   assert_eq(observation.probes.length(), 0)
   assert_true(!observation.repeat_equal)
+}
+
+///|
+test "AsyncImage gate rejects a missing initial-vs-ready checksum discrimination" {
+  let async_execution = match ios_capability_scene_execute("AsyncImage") {
+    Ok(value) => Ok({ ..value, async_initial_differs_from_final: false, })
+    Err(message) => Err(message)
+  }
+  let async_failure = ios_capability_runtime_observation(
+    "AsyncImage",
+    async_execution,
+    None,
+    0,
+    0,
+  )
+  assert_eq(async_failure.status, Unsupported)
+  assert_true(async_failure.reason.has_prefix("UNSUPPORTED: AsyncImage"))
+  assert_true(
+    async_failure.reason.contains("initial-vs-ready checksum discrimination"),
+  )
+  assert_eq(async_failure.probes.length(), 0)
+}
+
+///|
+test "AsyncImage gate rejects a missing stale-completion rejection" {
+  let async_execution = match ios_capability_scene_execute("AsyncImage") {
+    Ok(value) =>
+      Ok({ ..value, async_stale_completion_rejected_observed: false, })
+    Err(message) => Err(message)
+  }
+  let async_failure = ios_capability_runtime_observation(
+    "AsyncImage",
+    async_execution,
+    None,
+    0,
+    0,
+  )
+  assert_eq(async_failure.status, Unsupported)
+  assert_true(async_failure.reason.has_prefix("UNSUPPORTED: AsyncImage"))
+  assert_eq(async_failure.probes.length(), 0)
+}
+
+///|
+test "AsyncImage failed completion before any Loading record is rejected" {
+  assert_true(ios_capability_scene_async_failed_before_load_rejected())
+}
+
+///|
+test "AsyncImage completion requires a decoded RGBA payload" {
+  let decoded = @base64.decode(
+    ios_capability_scene_png_base64,
+    ignore_whitespace=true,
+  ) catch {
+    _ => fail("async image fixture did not decode")
+  }
+  let completion = @moui_sun_renderer.sun_image_load_completion_from_bytes(
+    ios_capability_scene_png_source(),
+    decoded,
+    background_io=true,
+  )
+  assert_true(completion.status == ImageLoadReady)
+  assert_true(completion.background_io)
+  assert_true(!completion.background_decode)
+  assert_eq(completion.width, 4)
+  assert_eq(completion.height, 4)
+  assert_eq(completion.decoded_row_bytes, 16)
+  assert_eq(completion.decoded_pixels.length(), 64)
+  assert_true(completion.has_decoded_rgba_payload())
+  assert_eq(completion.diagnostic, "")
 }
