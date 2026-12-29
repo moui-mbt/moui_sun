@@ -64,10 +64,12 @@
         "scripts/run-wasm-browser-smoke.mjs",
         "tools/validate-wasm-browser-report.mjs",
         "tools/validate-wasm-browser-report.test.mjs",
-        ".github/workflows/ci.yml"
+        ".github/workflows/ci.yml",
+        "tests/wasm_webgpu_probe/writebuffer.mjs",
+        "tests/wasm_webgpu_probe/writebuffer.test.mjs"
       ],
       "remaining": [
-        "WebGPU GPUQueue.writeBuffer is not implemented or observed.",
+        "WebGPU GPUQueue.writeBuffer runtime observation is not observed; only the bounded transfer helper and fake-queue contract tests exist, and full Sun WebGPU rendering/presentation remains unimplemented.",
         "Physical/real-device browser presentation (L3) is not observed; current evidence is headless Linux Chrome behavior only.",
         "Mobile wasm hosts are not observed."
       ]

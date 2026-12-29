@@ -238,8 +238,13 @@ CI job produced byte-identical pixels. The browser runner writes
 `moui-sun-wasm-browser-evidence` with boundary
 `real-browser-canvas2d-dom-not-webgpu`.
 
-WebGPU is not implemented, and physical/real-device browser presentation is not
-observed; current browser evidence is headless Linux CI behavior only. This is
+WebGPU rendering is not implemented, and physical/real-device browser
+presentation is not observed; current browser evidence is headless Linux CI
+behavior only. The bounded `GPUQueue.writeBuffer` transfer helper exists in
+`tests/wasm_webgpu_probe/writebuffer.mjs` and is proven only by deterministic
+fake-queue contract tests; no real adapter or runtime `writeBuffer` transfer
+has been observed, so the web dimension stays `partial` and Canvas2D stays
+the default route. This is
 not a mobile route, so iOS, Android, and HarmonyOS mobile wasm hosts stay
 `unknown`; the separate iOS CPU/CoreText simulator capability report does not
 promote any mobile wasm host.

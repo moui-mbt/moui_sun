@@ -160,3 +160,84 @@ test("probe artifact directory is under artifacts/wasm-webgpu-probe", async () =
   assert.ok(dir.includes(tmpdir()));
   await delay(0);
 });
+
+test("normalizeProbeResult passes writeBuffer evidence through for a passed probe", () => {
+  const browser = {
+    binary: "google-chrome",
+    binaryPath: "/usr/bin/google-chrome",
+    binaryVersion: "Google Chrome 158.0.8127.88",
+    headlessFlag: "--headless=new",
+  };
+  const chrome = {
+    versionInfo: {
+      Browser: "Chrome/158.0.8127.88",
+      "User-Agent": "Mozilla/5.0 HeadlessChrome/158.0.0.0",
+    },
+    port: 9222,
+    args: ["--headless=new", "--enable-unsafe-swiftshader", "about:blank"],
+  };
+  const writeBuffer = {
+    byteOffset: 0,
+    byteCount: 32,
+    bytesBase64: "3q2+7wAAAgMDEQogM3BAM@//+9+7+...==",
+    checksum: "2096891117326275824",
+    expectedChecksum: "2096891117326275824",
+    byteIdentical: true,
+  };
+  const report = normalizeProbeResult(
+    {
+      ok: true,
+      page: { secureContext: true, hasGpu: true, gpuType: "object" },
+      attempts: [{ powerPreference: "default", adapterFound: true, error: null }],
+      adapter: { isFallbackAdapter: true, features: [], limitsCount: 12, info: null, infoError: null },
+      device: { present: true },
+      shader: { compiled: true, pipelineCreated: true },
+      writeBuffer,
+      readback: {
+        width: 4,
+        height: 4,
+        byteCount: 64,
+        bytesBase64: Buffer.alloc(64).toString("base64"),
+        checksum: "6515227295102406821",
+        allRed: true,
+      },
+    },
+    browser,
+    chrome,
+  );
+  assert.equal(report.status, "passed");
+  assert.deepEqual(report.writeBuffer, writeBuffer);
+});
+
+test("normalizeProbeResult maps a writeBuffer-stage page result to unavailable without writeBuffer evidence", () => {
+  const browser = {
+    binary: "google-chrome",
+    binaryPath: "/usr/bin/google-chrome",
+    binaryVersion: "Google Chrome 158.0.8127.88",
+    headlessFlag: "--headless=new",
+  };
+  const chrome = {
+    versionInfo: {
+      Browser: "Chrome/158.0.8127.88",
+      "User-Agent": "Mozilla/5.0 HeadlessChrome/158.0.0.0",
+    },
+    port: 9222,
+    args: ["--headless=new", "--enable-unsafe-swiftshader", "about:blank"],
+  };
+  const report = normalizeProbeResult(
+    {
+      ok: true,
+      page: { secureContext: true, hasGpu: true, gpuType: "object" },
+      attempts: [{ powerPreference: "default", adapterFound: true, error: null }],
+      adapter: { isFallbackAdapter: true, features: [], limitsCount: 12, info: null, infoError: null },
+      unavailableStage: "writeBuffer",
+      unavailableReason: "writeBuffer transfer stopped at stage writeBuffer",
+    },
+    browser,
+    chrome,
+  );
+  assert.equal(report.status, "unavailable");
+  assert.equal(report.unavailableStage, "writeBuffer");
+  assert.equal(report.writeBuffer, undefined);
+  assert.equal(report.adapter.isFallbackAdapter, true);
+});

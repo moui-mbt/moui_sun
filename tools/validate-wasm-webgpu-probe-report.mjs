@@ -30,8 +30,15 @@ export const UNAVAILABLE_STAGES = Object.freeze([
   "navigator.gpu",
   "requestAdapter",
   "requestDevice",
+  "queue",
+  "createBuffer",
+  "writeBuffer",
+  "mapAsync",
+  "getMappedRange",
+  "unmap",
+  "readback-mismatch",
+  "checksum-mismatch",
 ]);
-export const DEFAULT_REPORT_PATH = "artifacts/wasm-webgpu-probe/report.json";
 
 const isRecord = value =>
   value !== null && typeof value === "object" && !Array.isArray(value);
@@ -60,6 +67,21 @@ export const fnv1a64 = bytes => {
 };
 
 export const EXPECTED_READBACK_CHECKSUM = fnv1a64(readbackPatternBytes());
+
+export const WRITEBUFFER_PATTERN = Object.freeze([
+  0xde, 0xad, 0xbe, 0xef, 0x00, 0x01, 0x02, 0x03,
+  0x10, 0x20, 0x30, 0x40, 0x50, 0x60, 0x70, 0x80,
+  0xff, 0xfe, 0xfd, 0xfc, 0x7f, 0x01, 0xa5, 0x5a,
+  0x00, 0x00, 0x00, 0x00, 0x01, 0x02, 0x03, 0x04,
+]);
+
+export const WRITEBUFFER_BYTE_COUNT = WRITEBUFFER_PATTERN.length;
+
+export const EXPECTED_WRITEBUFFER_CHECKSUM = fnv1a64(WRITEBUFFER_PATTERN);
+
+export const writeBufferPatternBytes = () => Uint8Array.from(WRITEBUFFER_PATTERN);
+export const DEFAULT_REPORT_PATH = "artifacts/wasm-webgpu-probe/report.json";
+
 
 const validateCommon = (report, errors) => {
   if (!isRecord(report)) {
@@ -236,6 +258,7 @@ const validatePassed = (report, errors) => {
   if (report.device?.present !== true) {
     errors.push("passed probe requires report.device.present to be true");
   }
+  validateWriteBufferEvidence(report, errors);
   if (report.shader?.compiled !== true || report.shader?.pipelineCreated !== true) {
     errors.push(
       "passed probe requires shader.compiled and shader.pipelineCreated to be true",
@@ -280,6 +303,48 @@ const validatePassed = (report, errors) => {
   }
 };
 
+const validateWriteBufferEvidence = (report, errors) => {
+  const writeBuffer = report.writeBuffer;
+  if (!isRecord(writeBuffer)) {
+    errors.push("passed probe requires report.writeBuffer to be an object");
+    return;
+  }
+  if (writeBuffer.byteOffset !== 0) {
+    errors.push("report.writeBuffer.byteOffset must be 0");
+  }
+  if (writeBuffer.byteCount !== WRITEBUFFER_BYTE_COUNT) {
+    errors.push(
+      `report.writeBuffer.byteCount must be ${WRITEBUFFER_BYTE_COUNT}`,
+    );
+  }
+  if (writeBuffer.byteIdentical !== true) {
+    errors.push("report.writeBuffer.byteIdentical must be true");
+  }
+  const decoded =
+    typeof writeBuffer.bytesBase64 === "string"
+      ? Buffer.from(writeBuffer.bytesBase64, "base64")
+      : null;
+  if (!decoded || decoded.toString("base64") !== writeBuffer.bytesBase64) {
+    errors.push("report.writeBuffer.bytesBase64 must be canonical base64");
+  } else if (Buffer.compare(Buffer.from(writeBufferPatternBytes()), decoded) !== 0) {
+    errors.push(
+      "report.writeBuffer bytes must equal the deterministic writeBuffer pattern",
+    );
+  } else if (writeBuffer.checksum !== fnv1a64(decoded)) {
+    errors.push("report.writeBuffer.checksum must match its decoded bytes");
+  }
+  if (writeBuffer.checksum !== EXPECTED_WRITEBUFFER_CHECKSUM) {
+    errors.push(
+      `report.writeBuffer.checksum must equal "${EXPECTED_WRITEBUFFER_CHECKSUM}"`,
+    );
+  }
+  if (writeBuffer.expectedChecksum !== EXPECTED_WRITEBUFFER_CHECKSUM) {
+    errors.push(
+      `report.writeBuffer.expectedChecksum must equal "${EXPECTED_WRITEBUFFER_CHECKSUM}"`,
+    );
+  }
+};
+
 const validateUnavailable = (report, errors) => {
   validateLaunchedBrowser(report.browser, errors);
   validatePage(report, errors);
@@ -302,10 +367,29 @@ const validateUnavailable = (report, errors) => {
       );
     }
   }
-  for (const key of ["readback", "shader"]) {
+  for (const key of ["readback", "shader", "writeBuffer"]) {
     if (report[key] !== undefined) {
       errors.push(
-        `report.${key} must be absent from an unavailable probe (no render was observed)`,
+        `report.${key} must be absent from an unavailable probe (no ${key} was observed)`,
+      );
+    }
+  }
+  if (
+    ["queue", "createBuffer", "writeBuffer", "mapAsync", "getMappedRange", "unmap", "readback-mismatch", "checksum-mismatch"].includes(report.unavailableStage) &&
+    !isRecord(report.adapter)
+  ) {
+    errors.push(
+      `unavailableStage "${report.unavailableStage}" requires report.adapter to be an object`,
+    );
+  }
+  if (
+    ["queue", "createBuffer", "writeBuffer", "mapAsync", "getMappedRange", "unmap", "readback-mismatch", "checksum-mismatch"].includes(report.unavailableStage)
+  ) {
+    if (!Array.isArray(report.attempts) || report.attempts.length === 0) {
+      errors.push("report.attempts must be a non-empty array");
+    } else if (!report.attempts.some(attempt => attempt.adapterFound === true)) {
+      errors.push(
+        `unavailableStage "${report.unavailableStage}" requires an adapterFound attempt`,
       );
     }
   }
@@ -350,7 +434,7 @@ const validateSkipped = (report, errors) => {
       errors.push("report.browser.launchArgs must be null for an explicit skip");
     }
   }
-  for (const key of ["page", "attempts", "adapter", "device", "readback", "shader"]) {
+  for (const key of ["page", "attempts", "adapter", "device", "readback", "shader", "writeBuffer"]) {
     if (report[key] !== undefined) {
       errors.push(`report.${key} must be absent from an explicit skip report`);
     }

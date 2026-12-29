@@ -6,11 +6,13 @@ import test from "node:test";
 import {
   EVIDENCE_BOUNDARY,
   EXPECTED_READBACK_CHECKSUM,
+  EXPECTED_WRITEBUFFER_CHECKSUM,
   PROBE_LABEL,
   REPORT_KIND,
   REPORT_SCHEMA_VERSION,
   readbackPatternBytes,
   validateWasmWebGpuProbeReport,
+  writeBufferPatternBytes,
 } from "./validate-wasm-webgpu-probe-report.mjs";
 
 const bytesToBase64 = bytes => Buffer.from(bytes).toString("base64");
@@ -62,6 +64,14 @@ const passedReport = () => ({
   },
   device: { present: true },
   shader: { compiled: true, pipelineCreated: true },
+  writeBuffer: {
+    byteOffset: 0,
+    byteCount: 32,
+    bytesBase64: bytesToBase64(writeBufferPatternBytes()),
+    checksum: EXPECTED_WRITEBUFFER_CHECKSUM,
+    expectedChecksum: EXPECTED_WRITEBUFFER_CHECKSUM,
+    byteIdentical: true,
+  },
   readback: {
     width: 4,
     height: 4,
@@ -77,6 +87,7 @@ const unavailableReport = () => {
   delete report.adapter;
   delete report.device;
   delete report.shader;
+  delete report.writeBuffer;
   delete report.readback;
   report.status = "unavailable";
   report.unavailableStage = "requestAdapter";
@@ -225,4 +236,68 @@ test("rejects a skip with a launched browser", () => {
   const report = skippedReport();
   report.browser.binary = "google-chrome";
   assert.ok(errorsFor(report).some(error => error.includes("report.browser.binary must be null")));
+});
+
+test("accepts an unavailable writeBuffer-stage report with adapter evidence", () => {
+  const report = unavailableReport();
+  report.attempts = [
+    { powerPreference: "default", adapterFound: true, error: null },
+  ];
+  report.adapter = {
+    isFallbackAdapter: true,
+    features: [],
+    limitsCount: 12,
+    info: null,
+    infoError: null,
+  };
+  report.unavailableStage = "writeBuffer";
+  report.unavailableReason =
+    "device.queue exists but the writeBuffer transfer probe stopped at stage writeBuffer";
+  const result = validateWasmWebGpuProbeReport(report);
+  assert.deepEqual(result.errors, []);
+  assert.equal(result.valid, true);
+  assert.equal(result.status, "unavailable");
+});
+
+test("rejects a passed report missing writeBuffer evidence", () => {
+  const report = passedReport();
+  delete report.writeBuffer;
+  assert.ok(errorsFor(report).some(error => error.includes("report.writeBuffer")));
+});
+
+test("rejects a passed report with a tampered writeBuffer byte string", () => {
+  const report = passedReport();
+  const bytes = writeBufferPatternBytes();
+  bytes[0] ^= 0xff;
+  report.writeBuffer.bytesBase64 = bytesToBase64(bytes);
+  assert.ok(errorsFor(report).some(error => error.includes("deterministic writeBuffer pattern")));
+});
+
+test("rejects a passed report whose writeBuffer checksum does not match the pattern", () => {
+  const report = passedReport();
+  report.writeBuffer.checksum = "1";
+  assert.ok(errorsFor(report).some(error => error.includes("writeBuffer.checksum")));
+});
+
+test("rejects writeBuffer evidence smuggled into an unavailable report", () => {
+  const report = unavailableReport();
+  report.writeBuffer = {
+    byteOffset: 0,
+    byteCount: 32,
+    bytesBase64: bytesToBase64(writeBufferPatternBytes()),
+    checksum: EXPECTED_WRITEBUFFER_CHECKSUM,
+    expectedChecksum: EXPECTED_WRITEBUFFER_CHECKSUM,
+    byteIdentical: true,
+  };
+  assert.ok(errorsFor(report).some(error => error.includes("report.writeBuffer must be absent")));
+});
+
+test("rejects a queue-stage unavailable report without adapter evidence", () => {
+  const report = unavailableReport();
+  report.unavailableStage = "queue";
+  report.unavailableReason = "device.queue is absent";
+  report.attempts = [
+    { powerPreference: "default", adapterFound: true, error: null },
+  ];
+  assert.ok(errorsFor(report).some(error => error.includes("report.adapter")));
 });

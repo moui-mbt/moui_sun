@@ -1043,11 +1043,11 @@
       "evidenceBoundary": "real-browser-canvas2d-dom-not-webgpu"
     },
     "unknown": [
-      "WebGPU GPUQueue.writeBuffer",
+      "real GPUQueue.writeBuffer runtime observation (no adapter observed)",
       "physical/real-device browser presentation",
       "mobile wasm hosts"
     ],
-    "boundary": "The route remains partial and behavior-only. Historical merged-main Linux CI run 50534867927 observed wasm-gc core 813/813 and scene 2/2 tests, Node fake-canvas smoke, and headless Chrome real DOM Canvas2D evidence proving only real-browser-canvas2d-dom-not-webgpu; historical pre-rebase PR #37 CI run 50657952269 Linux job 156314066959 at code commit 0c82cbd492edaf9e7bcb0fdbbcf0a4dbd75d01b3 on old base c576cfb9825f0cc7c89a1bb74370e77d465a2a3c re-observed wasm-gc core 813/813, scene 2/2, browser validator 11/11, smoke runner 4/4, Chrome 158.0.8127.88, checksum 2412021406753178770, and two stable runs under the same boundary. That pre-rebase observation is not final-tree evidence; PR #37 later merged as af2812dbe7091ba88bd418297c32b64d556a9c62 after final rebased head 915d74415722ac4daa990a36b8f1c1a3c9488df0 passed PR CI run 50794680033 and merged-main CI run 50950272739, carrying the final wasm evidence. WebGPU is not implemented, physical/real-device browser L3 is not observed, mobile wasm hosts remain unknown, and mobile capability cells are not promoted."
+    "boundary": "The route remains partial and behavior-only. Historical merged-main Linux CI run 50534867927 observed wasm-gc core 813/813 and scene 2/2 tests, Node fake-canvas smoke, and headless Chrome real DOM Canvas2D evidence proving only real-browser-canvas2d-dom-not-webgpu; historical pre-rebase PR #37 CI run 50657952269 Linux job 156314066959 at code commit 0c82cbd492edaf9e7bcb0fdbbcf0a4dbd75d01b3 on old base c576cfb9825f0cc7c89a1bb74370e77d465a2a3c re-observed wasm-gc core 813/813, scene 2/2, browser validator 11/11, smoke runner 4/4, Chrome 158.0.8127.88, checksum 2412021406753178770, and two stable runs under the same boundary. That pre-rebase observation is not final-tree evidence; PR #37 later merged as af2812dbe7091ba88bd418297c32b64d556a9c62 after final rebased head 915d74415722ac4daa990a36b8f1c1a3c9488df0 passed PR CI run 50794680033 and merged-main CI run 50950272739, carrying the final wasm evidence. WebGPU rendering is not implemented (only the bounded GPUQueue.writeBuffer transfer helper, proven by fake-queue contract tests, exists; no real adapter transfer observed), physical/real-device browser L3 is not observed, mobile wasm hosts remain unknown, and mobile capability cells are not promoted."
   },
   "vulkanEvidence": {
     "status": "partial",

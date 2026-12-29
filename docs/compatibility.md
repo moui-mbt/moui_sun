@@ -578,9 +578,11 @@ Chrome `158.0.8127.88` execute the shared wasm smoke through `WebHostSurface` /
 and read back with `getImageData`. Expected, wasm-reported, presented, and DOM
 readback checksums all equal `2412021406753178770` over 6144 pixels / 24576
 bytes; two runs are byte-identical. This proves only the
-`real-browser-canvas2d-dom-not-webgpu` behavior subset. WebGPU is not
-implemented, physical/real-device browser presentation is not observed, mobile
-wasm hosts remain unknown, and the web dimension stays `partial`.
+`real-browser-canvas2d-dom-not-webgpu` behavior subset. WebGPU rendering is
+not implemented (only the bounded `GPUQueue.writeBuffer` transfer helper,
+proven by fake-queue contract tests, exists; no real adapter transfer has
+been observed), physical/real-device browser presentation is not observed,
+mobile wasm hosts remain unknown, and the web dimension stays `partial`.
 
 ### IME composition boundary
 
