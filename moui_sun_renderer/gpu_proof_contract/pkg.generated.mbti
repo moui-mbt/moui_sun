@@ -7,6 +7,8 @@ import {
 }
 
 // Values
+pub fn sun_gpu_blur_proof_fixture() -> SunGpuProofFeature
+
 pub fn sun_gpu_decode_image_bytes(Bytes) -> SunGpuDecodedImage?
 
 pub fn sun_gpu_image_proof_fixture() -> SunGpuProofFeature

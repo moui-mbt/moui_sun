@@ -17,12 +17,12 @@ fn sun_vulkan_feature_status(
     Shadow => Partial
     LayerCompositing
     | BlendMode
-    | FilterEffect
     | PathVector
     | ShaderEffect
     | TextShaping
     | EmojiText
     | AsyncImage => Gap
+    FilterEffect => Partial
   }
 }
 
@@ -47,6 +47,8 @@ fn sun_vulkan_feature_note(feature : @render.RendererFeature) -> String {
       "A single `DrawText` run over the visual subset is laid out and rasterized by the injected text engine into one 1024x1024 RGBA8 coverage atlas page and lowered through the shared text wire into pipeline-1 glyph quads; the shared `draw_text_glyph_atlas` fixture proves ink placement, clip scissor and vertex opacity with repeat-identical FNV-1a64 checksums. Remaining: full shaping, emoji/colour glyphs, multiple runs and multiple atlas pages, atlas/cache lifecycle, and CPU parity."
     Shadow =>
       "A single `DrawShadow` over the visual subset is lowered by the shared wire to one mode-2 quad grown by 3*sigma + spread, and the visual shader evaluates the Gaussian tail over the inner rounded-rect distance field; the shared `shadow` fixture proves the profile (near-saturated inside, about half-covered at the shape edge, a faint one-sigma tail, nearly clear three sigma out) at 64x64 with repeat-identical FNV-1a64 checksums. Remaining: offset/spread sweep, rotated/skewed/non-uniform-scale shadows, CPU parity, and hardware GPU evidence."
+    FilterEffect =>
+      "Bounded public PushFilter(Blur) support is proved on llvmpipe offscreen: balanced (including nested) blur scopes over the visual subset lower to owner-tagged children plus separable pipeline-3 composites rendered deepest-first, and the shared push_filter_blur fixture (the CPU-bench shadow scene) passes repeat-identical FNV-1a64 checksums with blur spill outside the child bounds. Non-blur filters, layers, retained layers, rounded/path clips, text, public images, paths, and shader effects stay rejected by the gate and take the one-shot CPU fallback. Remaining: non-blur filters, CPU parity, and hardware GPU evidence."
     _ => {
       let remaining = match feature {
         Image =>

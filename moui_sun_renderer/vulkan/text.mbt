@@ -18,7 +18,7 @@ pub fn vulkan_text_commands_supported(
       _ => visual.push(command)
     }
   }
-  text_count == 1 && vulkan_commands_supported(visual)
+  text_count == 1 && vulkan_visual_commands_supported(visual)
 }
 
 ///|

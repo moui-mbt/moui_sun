@@ -1069,7 +1069,8 @@
       "PushTransform/PopTransform",
       "PushOpacity/PopOpacity",
       "DrawImage (single, visual subset only)",
-      "DrawShadow"
+      "DrawShadow",
+      "PushFilter(Blur)/PopFilter (balanced, incl. nested, visual subset only)"
     ],
     "proofFeatures": [
       "fill_rect",
@@ -1088,6 +1089,7 @@
       "opacity_nested",
       "nested_opacity_transform",
       "shadow",
+      "push_filter_blur",
       "texture_composite",
       "draw_image_stretch"
     ],
@@ -1101,7 +1103,7 @@
       "PushPathClip/PopPathClip",
       "PushLayer/PopLayer",
       "BeginRetainedLayer/EndRetainedLayer",
-      "PushFilter/PopFilter",
+      "PushFilter/PopFilter (non-blur filters and unbalanced scopes)",
       "multiple DrawImage runs per frame",
       "platform views and overlays"
     ],
@@ -1135,7 +1137,8 @@
         "opacity_nested": {"nonClearPixelCount": 320, "fnv1a64": "2144255168924884389", "repeatIdentical": true},
         "nested_opacity_transform": {"nonClearPixelCount": 384, "fnv1a64": "11231559444091368085", "repeatIdentical": true},
         "shadow": {"nonClearPixelCount": 2552, "fnv1a64": "6308079139726771413", "repeatIdentical": true},
-        "texture_composite": {"nonClearPixelCount": 576, "fnv1a64": "3401767597111936805", "repeatIdentical": true}
+        "texture_composite": {"nonClearPixelCount": 576, "fnv1a64": "3401767597111936805", "repeatIdentical": true},
+        "push_filter_blur": {"nonClearPixelCount": 262144, "fnv1a64": "15457661811321211158", "repeatIdentical": true, "note": "exact-match non-clear count is the full surface (clear 0.95/0.95/0.96 rounds to 242,242,245); whitebox and smoke additionally require a tolerant non-clear count strictly between 0 and the full surface"}
       }
     },
     "ciObservation": {

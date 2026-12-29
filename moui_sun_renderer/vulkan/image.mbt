@@ -50,7 +50,7 @@ pub fn vulkan_image_commands_supported(
       _ => visual.push(command)
     }
   }
-  image_count == 1 && vulkan_commands_supported(visual)
+  image_count == 1 && vulkan_visual_commands_supported(visual)
 }
 
 ///|

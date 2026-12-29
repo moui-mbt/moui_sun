@@ -175,12 +175,67 @@ fn vulkan_brush_supported(brush : @core.Brush) -> Bool {
 /// linear/radial brushes. Strokes, rectangular clip, affine transform, and
 /// vertex opacity are proved by the shared fixtures, as is `DrawShadow`: the
 /// shared wire lowers it to one mode-2 quad and the visual shader evaluates
-/// the Gaussian tail over the inner rounded-rect distance field. Public
-/// images, text, paths, layers, filters, shader effects, stop/conic gradients
-/// and rounded/path clips stay rejected so the session takes the one-shot CPU
-/// fallback; RGBA8 texture upload/composite exists only as an internal proof
-/// path, not as support for public `DrawImage`.
+/// the Gaussian tail over the inner rounded-rect distance field. Balanced
+/// `PushFilter(@core.FilterEffect::Blur(_))` / `PopFilter` scopes over this
+/// visual subset are also accepted: the shared wire lowers each blur group to
+/// owner-tagged children plus separable pipeline-3 composites and the native
+/// proof renders the pass records deepest-first. Nested blur scopes are
+/// accepted for the same reason (the timing session already proves them).
+/// Public images, text, paths, layers, non-blur filters, shader effects,
+/// stop/conic gradients and rounded/path clips stay rejected so the session
+/// takes the one-shot CPU fallback; RGBA8 texture upload/composite exists
+/// only as an internal proof path, not as support for public `DrawImage`.
 pub fn vulkan_commands_supported(commands : Array[@core.DrawCommand]) -> Bool {
+  let mut filter_depth = 0
+  for command in commands {
+    match command {
+      @core.PushFilter(@core.FilterEffect::Blur(_)) =>
+        filter_depth = filter_depth + 1
+      @core.PushFilter(_) => return false
+      @core.PopFilter => {
+        if filter_depth <= 0 {
+          return false
+        }
+        filter_depth = filter_depth - 1
+      }
+      @core.PushLayer(_)
+      | @core.PopLayer
+      | @core.BeginRetainedLayer(_)
+      | @core.EndRetainedLayer(_)
+      | @core.PushRoundedClip(_)
+      | @core.PopRoundedClip
+      | @core.PushPathClip(_)
+      | @core.PopPathClip
+      | @core.DrawText(_)
+      | @core.DrawImage(_)
+      | @core.DrawShaderEffect(_) => return false
+      _ => ()
+    }
+  }
+  if filter_depth != 0 {
+    return false
+  }
+  // Strip filter markers and let the visual gate judge every remaining
+  // command exactly as before. DrawPath is rejected by the visual gate, so
+  // it needs no arm here.
+  let visual : Array[@core.DrawCommand] = []
+  for command in commands {
+    match command {
+      @core.PushFilter(_) | @core.PopFilter => ()
+      _ => visual.push(command)
+    }
+  }
+  vulkan_visual_commands_supported(visual)
+}
+
+///|
+/// The single-pass visual gate: the command families with deterministic
+/// offscreen pixel proof (see `vulkan_commands_supported`). Filter markers
+/// are handled by the public gate above; this helper rejects them so a
+/// direct call can never smuggle an unrendered scope past the check.
+fn vulkan_visual_commands_supported(
+  commands : Array[@core.DrawCommand],
+) -> Bool {
   for command in commands {
     match command {
       Clear(_)
