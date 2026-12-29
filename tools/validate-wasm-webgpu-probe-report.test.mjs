@@ -1,10 +1,14 @@
 #!/usr/bin/env node
 
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import test from "node:test";
 
 import {
   EVIDENCE_BOUNDARY,
+  EVIDENCE_BOUNDARY_PASSED,
   EXPECTED_READBACK_CHECKSUM,
   EXPECTED_WRITEBUFFER_CHECKSUM,
   PROBE_LABEL,
@@ -14,6 +18,11 @@ import {
   validateWasmWebGpuProbeReport,
   writeBufferPatternBytes,
 } from "./validate-wasm-webgpu-probe-report.mjs";
+
+const repositoryRoot = resolve(
+  fileURLToPath(new URL(".", import.meta.url)),
+  "..",
+);
 
 const bytesToBase64 = bytes => Buffer.from(bytes).toString("base64");
 
@@ -30,7 +39,11 @@ const launchedBrowser = () => ({
   launchArgs: [
     "--headless=new",
     "--enable-unsafe-swiftshader",
+    "--enable-unsafe-webgpu",
     "--use-angle=swiftshader",
+    "--use-vulkan=swiftshader",
+    "--enable-features=Vulkan,VulkanFromANGLE,DefaultANGLEVulkan,WebGPU",
+    "--disable-vulkan-surface",
   ],
   searched: ["google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "chrome"],
 });
@@ -39,7 +52,7 @@ const passedReport = () => ({
   schemaVersion: REPORT_SCHEMA_VERSION,
   kind: REPORT_KIND,
   status: "passed",
-  evidenceBoundary: EVIDENCE_BOUNDARY,
+  evidenceBoundary: EVIDENCE_BOUNDARY_PASSED,
   generatedAt: "2026-12-28T00:00:00.000Z",
   probe: PROBE_LABEL,
   paths: {
@@ -75,6 +88,7 @@ const passedReport = () => ({
   readback: {
     width: 4,
     height: 4,
+    rowStrideBytes: 256,
     byteCount: 64,
     bytesBase64: bytesToBase64(readbackPatternBytes()),
     checksum: EXPECTED_READBACK_CHECKSUM,
@@ -90,6 +104,7 @@ const unavailableReport = () => {
   delete report.writeBuffer;
   delete report.readback;
   report.status = "unavailable";
+  report.evidenceBoundary = EVIDENCE_BOUNDARY;
   report.unavailableStage = "requestAdapter";
   report.unavailableReason =
     "navigator.gpu is present but requestAdapter() returned null for both default and low-power preferences (no adapter in this headless environment)";
@@ -203,6 +218,16 @@ test("rejects a hardware-GPU boundary claim", () => {
   assert.ok(errorsFor(report).some(error => error.includes("evidenceBoundary")));
 });
 
+test("rejects a passed report carrying the unavailable boundary label", () => {
+  const report = passedReport();
+  report.evidenceBoundary = EVIDENCE_BOUNDARY;
+  assert.ok(
+    errorsFor(report).some(error =>
+      error.includes(EVIDENCE_BOUNDARY_PASSED),
+    ),
+  );
+});
+
 test("rejects failed reports as evidence", () => {
   const report = skippedReport();
   report.status = "failed";
@@ -300,4 +325,116 @@ test("rejects a queue-stage unavailable report without adapter evidence", () => 
     { powerPreference: "default", adapterFound: true, error: null },
   ];
   assert.ok(errorsFor(report).some(error => error.includes("report.adapter")));
+});
+
+const CHROMIUM_161_FLAGS = [
+  "--enable-unsafe-swiftshader",
+  "--enable-unsafe-webgpu",
+  "--use-angle=swiftshader",
+  "--use-vulkan=swiftshader",
+  "--enable-features=Vulkan,VulkanFromANGLE,DefaultANGLEVulkan,WebGPU",
+  "--disable-vulkan-surface",
+];
+
+const readCheckedInReport = name =>
+  JSON.parse(
+    readFileSync(
+      resolve(
+        repositoryRoot,
+        `tests/wasm_webgpu_probe/evidence/${name}`,
+      ),
+      "utf8",
+    ),
+  );
+
+const repeatEvidence = report => {
+  const normalized = structuredClone(report);
+  delete normalized.generatedAt;
+  delete normalized.browser.remoteDebuggingPort;
+  return normalized;
+};
+
+test("accepts both checked-in Chromium 161 repeat reports with pinned passed evidence", () => {
+  const run1 = readCheckedInReport("2026-12-30-run1.json");
+  const run2 = readCheckedInReport("2026-12-30-run2.json");
+  const expectedAdapterInfo = {
+    vendor: "google",
+    architecture: "swiftshader",
+    device: "",
+    description: "",
+    subgroupMinSize: 4,
+    subgroupMaxSize: 4,
+    isFallbackAdapter: true,
+  };
+
+  for (const [report, expected] of [
+    [run1, { generatedAt: "2026-12-29T20:28:54.703Z", port: 35679 }],
+    [run2, { generatedAt: "2026-12-29T20:29:20.353Z", port: 39423 }],
+  ]) {
+    const validation = validateWasmWebGpuProbeReport(report);
+    assert.deepEqual(validation.errors, []);
+    assert.equal(validation.valid, true);
+    assert.equal(validation.status, "passed");
+    assert.equal(report.generatedAt, expected.generatedAt);
+    assert.equal(report.evidenceBoundary, EVIDENCE_BOUNDARY_PASSED);
+    assert.equal(report.browser.binary, "chrome");
+    assert.equal(report.browser.binaryPath, "/tmp/moui-chrome-path/chrome");
+    assert.equal(
+      report.browser.binaryVersion,
+      "Google Chrome for Testing 161.0.8219.4",
+    );
+    assert.equal(report.browser.version, "Chrome/161.0.8219.4");
+    assert.equal(report.browser.headless, true);
+    assert.equal(report.browser.remoteDebuggingPort, expected.port);
+    assert.deepEqual(report.browser.searched, [
+      "google-chrome",
+      "google-chrome-stable",
+      "chromium",
+      "chromium-browser",
+      "chrome",
+    ]);
+    for (const flag of CHROMIUM_161_FLAGS) {
+      assert.ok(report.browser.launchArgs.includes(flag), flag);
+    }
+    assert.ok(!report.browser.launchArgs.includes("--disable-gpu"));
+    assert.equal(report.page.hasGpu, true);
+    assert.deepEqual(report.attempts, [
+      { powerPreference: "default", adapterFound: true, error: null },
+    ]);
+    assert.equal(report.adapter.isFallbackAdapter, true);
+    assert.equal(report.adapter.features.length, 21);
+    assert.equal(report.adapter.limitsCount, 31);
+    assert.deepEqual(report.adapter.info, expectedAdapterInfo);
+    assert.equal(report.adapter.infoSource, "adapter.info");
+    assert.equal(report.adapter.infoError, null);
+    assert.deepEqual(report.device, { present: true });
+    assert.deepEqual(report.shader, { compiled: true, pipelineCreated: true });
+    assert.equal(report.writeBuffer.byteOffset, 0);
+    assert.equal(report.writeBuffer.byteCount, 32);
+    assert.equal(report.writeBuffer.byteIdentical, true);
+    assert.equal(
+      report.writeBuffer.checksum,
+      EXPECTED_WRITEBUFFER_CHECKSUM,
+    );
+    assert.equal(
+      report.writeBuffer.expectedChecksum,
+      EXPECTED_WRITEBUFFER_CHECKSUM,
+    );
+    assert.deepEqual(
+      Buffer.from(report.writeBuffer.bytesBase64, "base64"),
+      Buffer.from(writeBufferPatternBytes()),
+    );
+    assert.equal(report.readback.width, 4);
+    assert.equal(report.readback.height, 4);
+    assert.equal(report.readback.rowStrideBytes, 256);
+    assert.equal(report.readback.byteCount, 64);
+    assert.equal(report.readback.allRed, true);
+    assert.equal(report.readback.checksum, EXPECTED_READBACK_CHECKSUM);
+    assert.deepEqual(
+      Buffer.from(report.readback.bytesBase64, "base64"),
+      Buffer.from(readbackPatternBytes()),
+    );
+  }
+
+  assert.deepEqual(repeatEvidence(run1), repeatEvidence(run2));
 });

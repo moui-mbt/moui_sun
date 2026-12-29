@@ -146,7 +146,22 @@ export const readBackWriteBufferProbe = async ({ buffer, byteCount, byteOffset =
   let bytes;
   try {
     const mapped = buffer.getMappedRange(byteOffset, byteCount);
-    bytes = mapped instanceof Uint8Array ? new Uint8Array(mapped) : null;
+    if (mapped instanceof ArrayBuffer) {
+      bytes =
+        mapped.byteLength === byteCount ? new Uint8Array(mapped.slice(0)) : null;
+    } else if (ArrayBuffer.isView(mapped)) {
+      bytes =
+        mapped.byteLength === byteCount
+          ? new Uint8Array(
+              mapped.buffer.slice(
+                mapped.byteOffset,
+                mapped.byteOffset + mapped.byteLength,
+              ),
+            )
+          : null;
+    } else {
+      bytes = null;
+    }
   } catch {
     bytes = null;
   }

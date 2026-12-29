@@ -54,7 +54,7 @@
     },
     "web": {
       "status": "partial",
-      "scope": "Historical merged-main CI run 50534867927 at commit f3d0b75 observed wasm-gc core 813/813 and scene 2/2 pass; Node fake-canvas smoke passes, and Linux headless Chrome 158.0.8127.88 real DOM Canvas2D putImageData/getImageData passes with checksum 2412021406753178770 over 6144 pixels and two byte-identical runs. Historical pre-rebase PR #37 CI run 50657952269 Linux job 156314066959 at code head 0c82cbd (old base c576cfb) re-observed wasm-gc core 813/813, scene 2/2, browser validator 11/11, smoke runner 4/4, and headless Chrome 158.0.8127.88 real DOM Canvas2D presentation/readback with checksum 2412021406753178770 and two byte-identical runs. PR #37 later merged as af2812dbe7091ba88bd418297c32b64d556a9c62 after final rebased head 915d74415722ac4daa990a36b8f1c1a3c9488df0 passed CI runs 50794680033 and 50950272739.",
+      "scope": "Historical merged-main CI run 50534867927 at commit f3d0b75 observed wasm-gc core 813/813 and scene 2/2 pass; Node fake-canvas smoke passes, and Linux headless Chrome 158.0.8127.88 real DOM Canvas2D putImageData/getImageData passes with checksum 2412021406753178770 over 6144 pixels and two byte-identical runs. Historical pre-rebase PR #37 CI run 50657952269 Linux job 156314066959 at code head 0c82cbd (old base c576cfb) re-observed wasm-gc core 813/813, scene 2/2, browser validator 11/11, smoke runner 4/4, and headless Chrome 158.0.8127.88 real DOM Canvas2D presentation/readback with checksum 2412021406753178770 and two byte-identical runs. PR #37 later merged as af2812dbe7091ba88bd418297c32b64d556a9c62 after final rebased head 915d74415722ac4daa990a36b8f1c1a3c9488df0 passed CI runs 50794680033 and 50950272739. Local bounded two-run headless software Chromium 161.0.8219.4 WebGPU probe evidence dated 2026-12-30 (reports generated 2026-12-29T20:28:54.703Z and 2026-12-29T20:29:20.353Z) observed a fallback adapter (vendor google, architecture swiftshader, 21 features, 31 limits), device present, byte-identical queue writeBuffer readback checksum 2096891117326275824, compiled shader and created render pipeline, and 4x4 opaque-red offscreen readback checksum 16824045258827521797. The runs used --enable-unsafe-swiftshader, --enable-unsafe-webgpu, --use-angle=swiftshader, --use-vulkan=swiftshader, --enable-features=Vulkan,VulkanFromANGLE,DefaultANGLEVulkan,WebGPU, and --disable-vulkan-surface without --disable-gpu, under boundary webgpu-headless-swiftshader-vulkan-software-adapter-not-hardware-gpu-not-physical-browser-L3. The checked-in reports are identical except generatedAt and browser.remoteDebuggingPort. This is a bounded capability observation on a shared, busy host, not hardware-GPU, physical-browser L3, quiet-host, presentMs, performance, gate-pass, or capability-promotion evidence.",
       "evidence": [
         "checks/host-targets.json",
         "docs/wasm-route.md",
@@ -66,11 +66,20 @@
         "tools/validate-wasm-browser-report.test.mjs",
         ".github/workflows/ci.yml",
         "tests/wasm_webgpu_probe/writebuffer.mjs",
-        "tests/wasm_webgpu_probe/writebuffer.test.mjs"
+        "tests/wasm_webgpu_probe/writebuffer.test.mjs",
+        "tests/wasm_webgpu_probe/probe.html",
+        "tests/wasm_webgpu_probe/probe.mjs",
+        "scripts/run-wasm-webgpu-probe.mjs",
+        "scripts/run-wasm-webgpu-probe.test.mjs",
+        "tools/validate-wasm-webgpu-probe-report.mjs",
+        "tools/validate-wasm-webgpu-probe-report.test.mjs",
+        "tests/wasm_webgpu_probe/evidence/2026-12-30-run1.json",
+        "tests/wasm_webgpu_probe/evidence/2026-12-30-run2.json",
+        "tests/wasm_webgpu_probe/evidence/2026-12-30-repeat.md"
       ],
       "remaining": [
-        "WebGPU GPUQueue.writeBuffer runtime observation is not observed; only the bounded transfer helper and fake-queue contract tests exist, and full Sun WebGPU rendering/presentation remains unimplemented.",
-        "Physical/real-device browser presentation (L3) is not observed; current evidence is headless Linux Chrome behavior only.",
+        "Full Sun WebGPU rendering/presentation remains unimplemented; the bounded headless software Chromium probe observes only browser-platform adapter, queue.writeBuffer, shader pipeline, and offscreen readback, and does not establish hardware GPU, physical-browser L3, presentMs, performance, gate pass, or capability promotion.",
+        "Physical/real-device browser presentation (L3) is not observed; current evidence is headless Linux Chrome Canvas2D behavior and a bounded headless software Chromium WebGPU capability probe only.",
         "Mobile wasm hosts are not observed."
       ]
     },

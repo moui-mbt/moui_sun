@@ -238,13 +238,21 @@ CI job produced byte-identical pixels. The browser runner writes
 `moui-sun-wasm-browser-evidence` with boundary
 `real-browser-canvas2d-dom-not-webgpu`.
 
-WebGPU rendering is not implemented, and physical/real-device browser
-presentation is not observed; current browser evidence is headless Linux CI
-behavior only. The bounded `GPUQueue.writeBuffer` transfer helper exists in
-`tests/wasm_webgpu_probe/writebuffer.mjs` and is proven only by deterministic
-fake-queue contract tests; no real adapter or runtime `writeBuffer` transfer
-has been observed, so the web dimension stays `partial` and Canvas2D stays
-the default route. This is
+Full Sun WebGPU rendering and presentation are not implemented, and
+physical/real-device browser presentation is not observed. In addition to the
+Canvas2D smoke, a separate bounded two-run headless software Chromium
+`161.0.8219.4` probe on 2026-12-30 observed a fallback SwiftShader adapter,
+device present, byte-identical `queue.writeBuffer` readback (checksum
+`2096891117326275824`), compiled shader and created render pipeline, and 4x4
+all-red offscreen readback (checksum `16824045258827521797`) under boundary
+`webgpu-headless-swiftshader-vulkan-software-adapter-not-hardware-gpu-not-physical-browser-L3`.
+Checked-in reports, summaries, browser logs, and the repeat record are under
+`tests/wasm_webgpu_probe/evidence/`. That observation proves only a
+browser-platform capability on headless software Chromium (SwiftShader/Vulkan)
+on this shared, busy host; it does not establish hardware GPU, physical-browser
+L3, quiet-host, `presentMs`, performance, gate pass, or capability promotion.
+The web dimension stays `partial`, Canvas2D stays the default route, and the
+old 2026-12-28 null-adapter trials remain historical absence evidence. This is
 not a mobile route, so iOS, Android, and HarmonyOS mobile wasm hosts stay
 `unknown`; the separate iOS CPU/CoreText simulator capability report does not
 promote any mobile wasm host.

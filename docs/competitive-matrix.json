@@ -663,12 +663,13 @@
         },
         "webWasm": {
           "status": "partial",
-          "observedAt": "2026-12-21",
-          "evidenceCheckedAt": "2026-12-21",
-          "note": "At merged main f3d0b7506622a66a8ea6f0bdf5d1a69954c45c7f, historical merged-main CI run 50534867927 Linux job 155929363786 observed wasm-gc core 813/813 and scene 2/2 pass, plus headless Google Chrome 158.0.8127.88 execute the real DOM Canvas2D putImageData/getImageData smoke: expected, wasm-reported, presented, and DOM readback checksums all equal 2412021406753178770 over 96x64 (6144 pixels / 24576 bytes), with two byte-identical runs. Historical pre-rebase PR #37 CI run 50657952269 Linux job 156314066959 at code commit 0c82cbd492edaf9e7bcb0fdbbcf0a4dbd75d01b3 on old base c576cfb9825f0cc7c89a1bb74370e77d465a2a3c re-observed wasm-gc core 813/813, scene 2/2, browser validator 11/11, smoke runner 4/4, and headless Google Chrome 158.0.8127.88 real DOM Canvas2D presentation/readback with checksum 2412021406753178770 and two stable runs on that pre-rebase tree only. PR #37 merged as af2812dbe7091ba88bd418297c32b64d556a9c62 after final rebased head 915d74415722ac4daa990a36b8f1c1a3c9488df0 passed PR CI run 50794680033 and merged-main CI run 50950272739. Evidence remains scoped to real-browser-canvas2d-dom-not-webgpu; WebGPU is not implemented, physical/real-device browser presentation is not observed, and mobile wasm hosts remain unknown.",
+          "observedAt": "2026-12-30",
+          "evidenceCheckedAt": "2026-12-30",
+          "note": "At merged main f3d0b7506622a66a8ea6f0bdf5d1a69954c45c7f, historical merged-main CI run 50534867927 Linux job 155929363786 observed wasm-gc core 813/813 and scene 2/2 pass, plus headless Google Chrome 158.0.8127.88 execute the real DOM Canvas2D putImageData/getImageData smoke: expected, wasm-reported, presented, and DOM readback checksums all equal 2412021406753178770 over 96x64 (6144 pixels / 24576 bytes), with two byte-identical runs. Historical pre-rebase PR #37 CI run 50657952269 Linux job 156314066959 at code commit 0c82cbd492edaf9e7bcb0fdbbcf0a4dbd75d01b3 on old base c576cfb9825f0cc7c89a1bb74370e77d465a2a3c re-observed wasm-gc core 813/813, scene 2/2, browser validator 11/11, smoke runner 4/4, and headless Google Chrome 158.0.8127.88 real DOM Canvas2D presentation/readback with checksum 2412021406753178770 and two stable runs on that pre-rebase tree only. PR #37 merged as af2812dbe7091ba88bd418297c32b64d556a9c62 after final rebased head 915d74415722ac4daa990a36b8f1c1a3c9488df0 passed PR CI run 50794680033 and merged-main CI run 50950272739. Canvas2D evidence remains scoped to real-browser-canvas2d-dom-not-webgpu. A separate local bounded two-run headless software Chromium 161.0.8219.4 probe on 2026-12-30 observed a fallback SwiftShader adapter, device present, byte-identical queue writeBuffer readback checksum 2096891117326275824, compiled shader and created render pipeline, and 4x4 all-red offscreen readback checksum 16824045258827521797 under boundary webgpu-headless-swiftshader-vulkan-software-adapter-not-hardware-gpu-not-physical-browser-L3; the two reports are identical except generatedAt and browser.remoteDebuggingPort. That proves only a browser-platform capability observation on headless software Chromium (SwiftShader/Vulkan) on this shared, busy host. Full Sun WebGPU rendering/presentation remains unimplemented; hardware GPU, physical/real-device browser presentation (L3), presentMs, performance, gate pass, capability promotion, and mobile wasm hosts are not claimed or observed.",
           "evidence": [
             "sun-browser-smoke",
-            "sun-web-scope"
+            "sun-web-scope",
+            "sun-webgpu-probe"
           ]
         },
         "rendererPolicy": {
@@ -1265,7 +1266,19 @@
       "checksum": "2412021406753178770",
       "testCount": "6144 pixels / 24576 bytes; two byte-identical runs",
       "boundary": "real-browser-canvas2d-dom-not-webgpu",
-      "supports": "Main CI run 50534867927 Linux job 155929363786 uploaded artifact moui-sun-wasm-browser-evidence with status passed: headless Google Chrome 158.0.8127.88 presented through a real DOM Canvas2D canvas using putImageData, read back with getImageData, matched native checksum 2412021406753178770, and produced byte-identical repeats. Evidence boundary is real-browser-canvas2d-dom-not-webgpu; WebGPU, physical/real-device browsers, and mobile wasm hosts remain unobserved."
+      "supports": "Main CI run 50534867927 Linux job 155929363786 uploaded artifact moui-sun-wasm-browser-evidence with status passed: headless Google Chrome 158.0.8127.88 presented through a real DOM Canvas2D canvas using putImageData, read back with getImageData, matched native checksum 2412021406753178770, and produced byte-identical repeats. Evidence boundary is real-browser-canvas2d-dom-not-webgpu; this Canvas2D smoke does not prove WebGPU, physical/real-device browser L3, or mobile wasm hosts. Separate bounded headless software Chromium WebGPU probe evidence is recorded under sun-webgpu-probe."
+    },
+    "sun-webgpu-probe": {
+      "sourceKind": "local",
+      "path": "tests/wasm_webgpu_probe/evidence/2026-12-30-run1.json",
+      "command": "node scripts/run-wasm-webgpu-probe.mjs with temporary PATH symlink chrome -> Playwright Chromium 161 browser",
+      "test": "accepts both checked-in Chromium 161 repeat reports with pinned passed evidence",
+      "observedAt": "2026-12-30",
+      "commit": "c3c7730012ff1360ad7d8a6adb2a8d4bab86c693",
+      "checksum": "16824045258827521797",
+      "testCount": "two passed runs; adapter features 21; limits 31; writeBuffer checksum 2096891117326275824; readback checksum 16824045258827521797",
+      "boundary": "webgpu-headless-swiftshader-vulkan-software-adapter-not-hardware-gpu-not-physical-browser-L3",
+      "supports": "Two independent bounded runs on 2026-12-30 using locally cached Google Chrome for Testing 161.0.8219.4 exposed through a temporary PATH symlink as candidate chrome passed and validated. The reports observed a fallback SwiftShader adapter (vendor google, architecture swiftshader, 21 features, 31 limits), device present, byte-identical queue writeBuffer readback checksum 2096891117326275824, compiled shader and render pipeline, and 4x4 all-red offscreen readback checksum 16824045258827521797; reports match except generatedAt and browser.remoteDebuggingPort. Supported launch flags include --enable-unsafe-swiftshader, --enable-unsafe-webgpu, --use-angle=swiftshader, --use-vulkan=swiftshader, --enable-features=Vulkan,VulkanFromANGLE,DefaultANGLEVulkan,WebGPU, and --disable-vulkan-surface, without --disable-gpu. This is a browser-platform capability observation on headless software Chromium (SwiftShader/Vulkan) on a shared, busy host only, not hardware GPU, physical-browser L3, presentMs, paired performance, gate pass, capability promotion, or full Sun WebGPU rendering/presentation."
     },
     "sun-backend": {
       "sourceKind": "local",

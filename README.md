@@ -115,13 +115,13 @@ pass.
 | iOS route | Supported | Simulator CPU/UIKit `CALayer`/CoreText route; 13 simulator capability cells supported and `Clip`, `TextShaping`, `EmojiText`, `AsyncImage` bounded partial. | Physical iPhone/iPad or App Store runtime, physical-device L3, iOS Metal/physical GPU, accessibility certification, and real host async I/O remain unproven. |
 | Android route | Partial | Host tests, JNI/JVM route, both NDK CPU ABIs, host-simulated GLES, compile/link GLES, and proof APK build/verify. | Runtime `ANativeWindow`/PixelCopy/`android.text`, emulator boot, Android runtime GLES presentation, physical-device L3, and all 17 capability cells remain unknown; `/dev/kvm` has been unavailable in CI. |
 | HarmonyOS route | Partial | Source-only host tests, portable shim, RGBA/text/shared smoke checks, and typed ArkGraphics2D bridge source. | OHOS build/link, device/emulator runtime, `runtimeObserved=true`, and all HarmonyOS capability cells remain unknown because `OHOS_NDK_HOME` was unavailable in CI. |
-| Web/WASM route | Partial | Node fake-canvas path and headless Linux Chrome DOM Canvas2D `putImageData`/`getImageData` proof. | WebGPU rendering is not implemented; only the bounded `GPUQueue.writeBuffer` transfer helper (fake-queue contract tests, no real adapter observed) exists; physical/real-device browser presentation, mobile WASM hosts, and parity cells remain unknown. |
+| Web/WASM route | Partial | Node fake-canvas path, headless Linux Chrome DOM Canvas2D `putImageData`/`getImageData` proof, and a bounded two-run headless software Chromium 161 WebGPU adapter/`writeBuffer`/shader/offscreen-readback probe. | Full Sun WebGPU rendering/presentation is not implemented; hardware GPU, physical/real-device browser presentation, mobile WASM hosts, and parity cells remain unknown. |
 | GPU backends (`sun_metal`, `sun_vulkan`, `sun_gles`, `sun_d3d12`) | Partial | Scoped offscreen subsets, shared fixtures, one-shot CPU fallback, and virtual X11/hidden-HWND presentation proofs. | Physical GPU hardware, physical-desktop L3, real-display present/resize timing, full cross-driver parity, and broad command coverage remain unproven. |
 | Text shaping and emoji | Partial | Host-local HarfBuzz/CoreText/DirectWrite fixture reports, scripted shaping contract, bounded UAX #9/bidi/COLR/CPAL coverage, and explicit SKIP/compile-only paths. | Full paragraph shaping, full UBA/COLR v1, cross-platform glyph-id identity, full color-emoji parity, variation paints/compositing, and physical-desktop L3 remain unproven. |
 | Accessibility | Partial | Portable semantic core, deterministic pure-C host engine, macOS NSAccessibility, Windows UIA, and Linux AT-SPI2 build/seam proofs. | Inspector or screen-reader interaction, accessibility certification, physical-desktop L3, and iOS/Android/HarmonyOS bridges remain unobserved. |
 | Input / IME | Partial | Portable composition core, pure-C host engine, deterministic desktop seams, desktop bridge build/link, and macOS fixture smoke markers. | External input-method sessions, real Windows/Linux composition, candidate-window UI rendering, physical-desktop L3, and mobile IME bridges remain unobserved. |
 | Image loading | Partial | CPU image codec, retry, and async lifecycle tests. | GPU image parity and real host async I/O remain unproven. |
-| Non-claims | Unknown / no claim | None. | Physical desktop L3, hardware GPU, physical Android/iOS/HarmonyOS devices, WebGPU, competitor superiority, and paired performance are not claimed. |
+| Non-claims | Unknown / no claim | None. | Physical desktop L3, hardware GPU, physical Android/iOS/HarmonyOS devices, full Sun WebGPU rendering/presentation, competitor superiority, and paired performance are not claimed. |
 
 ## Release and dependency policy
 
@@ -254,21 +254,34 @@ evidence; unavailable hosts remain explicit `SKIP`. The historical offscreen
 boundary remains separate from the candidate presentation observation and does
 not promote GPU capability.
 
-A separate bounded WebGPU availability probe (`scripts/run-wasm-webgpu-probe.mjs`
+A separate bounded WebGPU capability probe (`scripts/run-wasm-webgpu-probe.mjs`
 plus `tests/wasm_webgpu_probe/probe.*`) checks only the browser platform API
 (`navigator.gpu`, `requestAdapter()`, a bounded `GPUQueue.writeBuffer`
 transfer with byte-identical readback, shader pipeline, offscreen 4x4
-readback) with SwiftShader flags and never `--disable-gpu`. The
+readback) with `--enable-unsafe-swiftshader`, `--enable-unsafe-webgpu`,
+`--use-angle=swiftshader`, `--use-vulkan=swiftshader`,
+`--enable-features=Vulkan,VulkanFromANGLE,DefaultANGLEVulkan,WebGPU`, and
+`--disable-vulkan-surface`, and never `--disable-gpu`. The
 `GPUQueue.writeBuffer` helper in `tests/wasm_webgpu_probe/writebuffer.mjs`
-fails closed on missing queue/buffer/`writeBuffer` and is proven by
-deterministic fake-queue tests; it is not a Sun WebGPU route and does not
-render the Sun scene. Locally, `navigator.gpu` is
-present but `requestAdapter()` returned `null` on Chrome for Testing
-161.0.8219.4 and Google Chrome 159.0.8154.112, so the probe records
-`unavailable` at stage `requestAdapter` under boundary
-`webgpu-unavailable-headless-chrome-not-hardware-gpu` and the validator
-rejects any fabricated adapter/render evidence. The Canvas2D route remains
-the only Sun web presentation route.
+fails closed on missing queue/buffer/`writeBuffer` and remains covered by
+deterministic fake-queue tests. On 2026-12-30, two independent bounded runs
+against locally cached Playwright Chromium `161.0.8219.4` (exposed through a
+temporary `PATH` symlink as candidate `chrome`) passed and validated with a
+fallback SwiftShader adapter, device present, byte-identical `writeBuffer`
+readback (checksum `2096891117326275824`), compiled shader and render
+pipeline, and 4x4 opaque-red offscreen readback (checksum
+`16824045258827521797`) under boundary
+`webgpu-headless-swiftshader-vulkan-software-adapter-not-hardware-gpu-not-physical-browser-L3`.
+The checked-in reports, summaries, browser logs, and repeat record are under
+`tests/wasm_webgpu_probe/evidence/`; the reports match except timestamps and
+the remote debugging port. This is browser-platform capability evidence on a
+shared, busy host only: it is not hardware GPU, physical-browser L3,
+quiet-host, `presentMs`, performance, gate pass, capability promotion, or a
+Sun WebGPU route, and it does not render the Sun scene. Earlier 2026-12-28
+trials returned `null` from `requestAdapter()` on Chrome for Testing
+161.0.8219.4 and Google Chrome 159.0.8154.112 and remain historical absence
+evidence under boundary `webgpu-unavailable-headless-chrome-not-hardware-gpu`.
+The Canvas2D route remains the only Sun web presentation route.
 
 The guard checks the historical pinned sibling commit
 `47f71a7416b986ee7f5413a82f92ee6c88c28a1b`, validates that the checkout's root
@@ -296,8 +309,8 @@ This repository does not claim:
   full color-emoji parity;
 - accessibility certification, inspector observation, screen-reader
   interaction, or mobile accessibility bridges;
-- WebGPU support, mobile WASM host support, or physical/real-device browser
-  behavior;
+- full Sun WebGPU rendering/presentation, hardware-GPU support, mobile WASM
+  host support, or physical/real-device browser behavior;
 - 72-hour soak stability: the lab harness runs a deterministic bounded smoke
   in CI, but no real 72-hour observation exists, so `stability` stays
   `unknown` in the maturity scorecard;
@@ -307,8 +320,11 @@ Headless Xvfb, hosted CI runners, simulator, emulator, and browser proof
 reports are behavior evidence only. Offscreen GPU evidence retains its
 `offscreen-...-not-physical-desktop-L3` boundary; presentation proofs retain
 their virtual/headless boundaries; iOS retains
-`ios-simulator-cpu-coretext-not-physical-device-L3`; WASM browsing retains
-`real-browser-canvas2d-dom-not-webgpu`; and emulator route evidence retains
+`ios-simulator-cpu-coretext-not-physical-device-L3`; WASM Canvas2D browsing
+retains `real-browser-canvas2d-dom-not-webgpu`; the bounded headless software
+Chromium WebGPU probe retains
+`webgpu-headless-swiftshader-vulkan-software-adapter-not-hardware-gpu-not-physical-browser-L3`;
+and emulator route evidence retains
 `emulator-route-level-not-physical-device-L3`. Missing prerequisites must
 produce an explicit `SKIP:`, never a fabricated pass. Capability cells that
 lack matching evidence remain `unknown`, and maturity dimensions remain

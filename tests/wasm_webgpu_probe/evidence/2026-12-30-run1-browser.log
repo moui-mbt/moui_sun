@@ -1,0 +1,34 @@
+Status: passed
+Binary: /tmp/moui-chrome-path/chrome
+Binary version: Google Chrome for Testing 161.0.8219.4
+CDP version: Chrome/161.0.8219.4
+User-Agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/161.0.0.0 Safari/537.36
+Headless flag: --headless=new
+Remote debugging port: 35679
+Chrome arguments:
+  --headless=new
+  --remote-debugging-port=0
+  --remote-debugging-address=127.0.0.1
+  --remote-allow-origins=*
+  --no-sandbox
+  --disable-dev-shm-usage
+  --no-first-run
+  --no-default-browser-check
+  --disable-extensions
+  --disable-background-networking
+  --disable-component-update
+  --disable-sync
+  --disable-default-apps
+  --mute-audio
+  --hide-scrollbars
+  --enable-unsafe-swiftshader
+  --enable-unsafe-webgpu
+  --use-angle=swiftshader
+  --use-vulkan=swiftshader
+  --enable-features=Vulkan,VulkanFromANGLE,DefaultANGLEVulkan,WebGPU
+  --disable-vulkan-surface
+  --user-data-dir=/tmp/moui-sun-webgpu-probe-xgdde2
+  http://127.0.0.1:35385/tests/wasm_webgpu_probe/probe.html
+Chrome stdout: <empty>
+Chrome stderr: DevTools listening on ws://127.0.0.1:35679/devtools/browser/4f76eac4-c986-4694-8c64-e7d97b26e6c2
+Cleanup warnings: <none>

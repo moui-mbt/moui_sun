@@ -8,6 +8,8 @@ export const REPORT_SCHEMA_VERSION = 1;
 export const REPORT_KIND = "moui-sun-wasm-webgpu-probe";
 export const EVIDENCE_BOUNDARY =
   "webgpu-unavailable-headless-chrome-not-hardware-gpu";
+export const EVIDENCE_BOUNDARY_PASSED =
+  "webgpu-headless-swiftshader-vulkan-software-adapter-not-hardware-gpu-not-physical-browser-L3";
 export const PROBE_LABEL =
   "navigator.gpu+requestAdapter+shader+offscreen-readback";
 export const READBACK_WIDTH = 4;
@@ -52,7 +54,7 @@ const hasValidDate = value =>
 export const readbackPatternBytes = () => {
   const bytes = new Uint8Array(READBACK_BYTE_COUNT);
   for (let index = 0; index < bytes.length; index += 1) {
-    bytes[index] = index % 4 === 0 ? 255 : 0;
+    bytes[index] = index % 4 === 0 || index % 4 === 3 ? 255 : 0;
   }
   return bytes;
 };
@@ -99,8 +101,10 @@ const validateCommon = (report, errors) => {
       'report.status must be "passed", "unavailable", "skipped", or "failed"',
     );
   }
-  if (report.evidenceBoundary !== EVIDENCE_BOUNDARY) {
-    errors.push(`report.evidenceBoundary must be "${EVIDENCE_BOUNDARY}"`);
+  const expectedBoundary =
+    report.status === "passed" ? EVIDENCE_BOUNDARY_PASSED : EVIDENCE_BOUNDARY;
+  if (report.evidenceBoundary !== expectedBoundary) {
+    errors.push(`report.evidenceBoundary must be "${expectedBoundary}"`);
   }
   if (!hasValidDate(report.generatedAt)) {
     errors.push("report.generatedAt must be an ISO-8601 timestamp");

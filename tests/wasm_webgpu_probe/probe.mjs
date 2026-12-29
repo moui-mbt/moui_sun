@@ -7,7 +7,12 @@ const RESULT_KEY = "__MOUI_SUN_WEBGPU_PROBE__";
 
 const SHADER = `@vertex
 fn main(@builtin(vertex_index) index: u32) -> @builtin(position) vec4<f32> {
-  return vec4<f32>(0.0, 0.0, 0.0, 1.0);
+  let positions = array<vec2<f32>, 3>(
+    vec2<f32>(-1.0, -1.0),
+    vec2<f32>(3.0, -1.0),
+    vec2<f32>(-1.0, 3.0),
+  );
+  return vec4<f32>(positions[index], 0.0, 1.0);
 }
 
 @fragment
@@ -34,26 +39,90 @@ const bytesToBase64 = bytes => {
   return btoa(binary);
 };
 
+const KNOWN_ADAPTER_LIMITS = [
+  "maxTextureDimension1D",
+  "maxTextureDimension2D",
+  "maxTextureDimension3D",
+  "maxTextureArrayLayers",
+  "maxBindGroups",
+  "maxBindGroupsPlusVertexBuffers",
+  "maxBindingsPerBindGroup",
+  "maxDynamicUniformBuffersPerPipelineLayout",
+  "maxDynamicStorageBuffersPerPipelineLayout",
+  "maxSampledTexturesPerShaderStage",
+  "maxSamplersPerShaderStage",
+  "maxStorageBuffersPerShaderStage",
+  "maxStorageTexturesPerShaderStage",
+  "maxUniformBuffersPerShaderStage",
+  "maxUniformBufferBindingSize",
+  "maxStorageBufferBindingSize",
+  "minUniformBufferOffsetAlignment",
+  "minStorageBufferOffsetAlignment",
+  "maxVertexBuffers",
+  "maxBufferSize",
+  "maxVertexAttributes",
+  "maxVertexBufferArrayStride",
+  "maxInterStageShaderVariables",
+  "maxColorAttachments",
+  "maxColorAttachmentBytesPerSample",
+  "maxComputeWorkgroupStorageSize",
+  "maxComputeInvocationsPerWorkgroup",
+  "maxComputeWorkgroupSizeX",
+  "maxComputeWorkgroupSizeY",
+  "maxComputeWorkgroupSizeZ",
+  "maxComputeWorkgroupsPerDimension",
+];
+
 const requestDevice = async adapter => {
   let info = null;
+  let infoSource = null;
   let infoError = null;
+  if (adapter.info) {
+    info = adapter.info;
+    infoSource = "adapter.info";
+  }
   try {
-    info = await adapter.requestAdapterInfo?.();
+    if (!info && typeof adapter.requestAdapterInfo === "function") {
+      info = await adapter.requestAdapterInfo();
+      if (info) infoSource = "requestAdapterInfo";
+    }
   } catch (infoCandidateError) {
     infoError = String(infoCandidateError?.stack ?? infoCandidateError);
   }
+  const fallbackAdapter =
+    typeof adapter.isFallbackAdapter === "boolean"
+      ? adapter.isFallbackAdapter
+      : typeof info?.isFallbackAdapter === "boolean"
+        ? info.isFallbackAdapter
+        : false;
+  const limits = adapter.limits ?? {};
+  const limitKeys = new Set(Object.keys(limits));
+  for (const key of KNOWN_ADAPTER_LIMITS) {
+    if (key in limits) limitKeys.add(key);
+  }
   const adapterData = {
-    isFallbackAdapter: adapter.isFallbackAdapter === true,
+    isFallbackAdapter: fallbackAdapter,
     features: [...(adapter.features ?? [])],
-    limitsCount: Object.keys(adapter.limits ?? {}).length,
+    limitsCount: limitKeys.size,
     info: info
       ? {
           vendor: info.vendor ?? null,
           architecture: info.architecture ?? null,
           device: info.device ?? null,
           description: info.description ?? null,
+          subgroupMinSize: Number.isInteger(info.subgroupMinSize)
+            ? info.subgroupMinSize
+            : null,
+          subgroupMaxSize: Number.isInteger(info.subgroupMaxSize)
+            ? info.subgroupMaxSize
+            : null,
+          isFallbackAdapter:
+            typeof info.isFallbackAdapter === "boolean"
+              ? info.isFallbackAdapter
+              : null,
         }
       : null,
+    infoSource,
     infoError,
   };
   let device = null;
@@ -143,6 +212,7 @@ const runProbe = async () => {
     }
 
     try {
+      device.pushErrorScope("validation");
       const module = device.createShaderModule({ code: SHADER });
       const pipeline = await device.createRenderPipelineAsync({
         layout: "auto",
@@ -171,20 +241,36 @@ const runProbe = async () => {
           },
         ],
       });
+      pass.setPipeline(pipeline);
       pass.draw(3);
       pass.end();
       const buffer = device.createBuffer({
-        size: 4 * 4 * 4,
+        size: 4 * 256,
         usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ,
       });
       encoder.copyTextureToBuffer(
         { texture },
-        { buffer, bytesPerRow: 16, rowsPerImage: 4 },
+        { buffer, bytesPerRow: 256, rowsPerImage: 4 },
         [4, 4],
       );
       device.queue.submit([encoder.finish()]);
+      const validationError = await device.popErrorScope();
+      if (validationError) {
+        return {
+          ok: false,
+          page,
+          attempts,
+          adapter: adapterData,
+          error: `WebGPU validation error: ${validationError.message}`,
+        };
+      }
+      await device.queue.onSubmittedWorkDone();
       await buffer.mapAsync(GPUMapMode.READ);
-      const bytes = new Uint8Array(buffer.getMappedRange().slice());
+      const mapped = new Uint8Array(buffer.getMappedRange().slice());
+      const bytes = new Uint8Array(4 * 4 * 4);
+      for (let row = 0; row < 4; row += 1) {
+        bytes.set(mapped.subarray(row * 256, row * 256 + 16), row * 16);
+      }
       buffer.unmap();
       return {
         ok: true,
@@ -196,10 +282,14 @@ const runProbe = async () => {
         readback: {
           width: 4,
           height: 4,
+          rowStrideBytes: 256,
           byteCount: bytes.length,
           bytesBase64: bytesToBase64(bytes),
           checksum: fnv1a64(bytes),
-          allRed: [...bytes].every((value, index) => value === (index % 4 === 0 ? 255 : 0)),
+          allRed: [...bytes].every(
+            (value, index) =>
+              value === (index % 4 === 0 || index % 4 === 3 ? 255 : 0),
+          ),
         },
         writeBuffer: {
           byteOffset: writeBuffer.byteOffset,
