@@ -1,0 +1,11 @@
+[package]
+name = "gpui-scene-timing"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+anyhow = "1.0.86"
+env_logger = "0.11"
+gpui = { path = "<PINNED_GPUI_CHECKOUT>/crates/gpui", version = "=0.3.0", default-features = false, features = ["bench-support"] }
+gpui_platform = { path = "<PINNED_GPUI_CHECKOUT>/crates/gpui_platform", version = "=0.3.0", features = ["bench-support"] }
+wgpu = { version = "31.0.1", default-features = false, features = ["std", "metal", "gles", "vulkan", "wgsl", "webgpu"] }

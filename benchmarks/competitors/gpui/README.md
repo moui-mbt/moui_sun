@@ -85,20 +85,64 @@ scene plus a `manifest.json`. Ten scenes were captured (light backdrop, 1.0x).
   Two runs were identical. These are shader invocation counts for one quad,
   not timings.
 
+## Scene timing (GPUI-only, no paired gate)
+
+`harness/scene-timing` (lab-only, pinned checkout path placeholders like
+`harness/adapter-probe`) builds Sun-geometry 512x512 scenes directly as GPUI
+`Scene` primitives and separates three costs that PR #49 did not:
+
+- **`frameMs`** — `PlatformHeadlessRenderer::render_scene` + `take_gpu_stats`
+  (`GpuStats.frame_times`, wgpu `TIMESTAMP_QUERY`, GPU-side). `render_scene`
+  does not wait on GPU completion or read back.
+- **`captureMs`** — wall time of `render_scene_to_image`, which renders and
+  blocks on `copy_texture_to_buffer`/`map_async` readback. Never mixed with
+  `frameMs`.
+- **`cpuSubmitMs`** — `Instant` around `render_scene` only (encode + submit).
+
+Correctness gates run first per scene: two `render_scene_to_image` captures
+must be byte-identical (SHA-256), non-blank, 512x512 at scale 1. Protocol:
+warmup 1, 7 samples per run, iterations 1, two runs on the same host; raw
+samples, medians and nearest-rank p95 are in `timing-evidence.json` and
+checked by `validate-timing-evidence.mjs` (fail-closed on any paired ratio,
+superiority claim, hardware/CPU-raster reclassification, or scene promotion).
+
+| scene | median frameMs (pooled n=14) | p95 | capture repeat (ms) | status |
+| --- | ---: | ---: | ---: | --- |
+| rect | 1.305 | 1.975 | ~2.7–3.5 | measured-gpui-only |
+| rounded | 1.449 | 2.065 | ~2.5–3.0 | measured-gpui-only |
+| gradient | 1.675 | 2.087 | ~2.5–3.5 | measured-gpui-only |
+| shadow | 1.998 | 2.657 | ~2.9 | partial (no blur-filter primitive) |
+| clip | 1.591 | 1.755 | ~2.2–2.4 | partial (bounds mask only) |
+| layer | 1.453 | 1.655 | ~2.3 | partial (no blend modes) |
+| transform | 1.245 | 1.332 | ~2.0–2.6 | unsupported (identity grid only) |
+| path | 1.333 | 1.793 | ~2.3–2.8 | measured-gpui-only (GPUI-only) |
+
+**No paired ratio is produced.** Sun's Vulkan route is proof-pixels only:
+`vulkan_commands_supported` rejects text, image, shadow, layers, paths and
+rounded/path clips, and no timing API exists in `moui_sun_renderer/vulkan/`
+or `gpu_presentation/`; `SunVulkanBackend::bind` also requires a host surface
+with a CPU presenter. Sun CPU raster is a different backend class from
+llvmpipe software Vulkan, so GPUI `frameMs` must never be presented against
+Sun CPU timings as a paired CPU comparison or superiority claim. `text`,
+`image` and `transform` have no headless GPUI `Scene` equivalent at all
+(text/image live in Window/atlas paint paths; quads carry no affine
+transform). Next route: a displayless Sun Vulkan/GLES timing path with GPU
+timestamp queries on the same llvmpipe identity, then interleaved runs on the
+shared subset only.
+
 ## Boundaries
 
-- **No timings.** No per-scene frame time was measured. Build/process wall
-  times, RSS, and shader invocation counts above are host observations only.
-  The path renders through a software GPU (llvmpipe/Vulkan); its timings, if
-  taken, would still not be comparable with Sun's native CPU raster timings.
-- **No Sun equivalence.** The nine Sun 512x512 scenes (`rect`, `rounded`,
-  `gradient`, `shadow`, `text`, `image`, `clip`, `transform`, `layer`) are
-  mapped only by workload class in `evidence.json`. GPUI scenes differ in size,
-  geometry, fonts, and pipeline; `transform` has no GPUI visual-scene
-  equivalent. None was executed as a Sun scene.
-- **Unmeasured:** hardware-GPU selection, per-scene frame times, WASM/browser
-  capture, CJK/emoji fonts (bundled IBM Plex/Lilex only), dark backdrop and
-  other scale factors.
+- **Capture evidence above is not a benchmark.** Build/process wall times,
+  RSS, and shader invocation counts in the capture section are host
+  observations only. The timing section above is GPUI-only software-GPU
+  evidence, not a Sun comparison.
+- **No Sun equivalence.** The nine Sun 512x512 scenes are mapped by workload
+  class in `evidence.json` and by executable status in
+  `timing-evidence.json`. GPUI-native visual scenes differ in size, geometry,
+  fonts, and pipeline; `transform` has no GPUI visual-scene equivalent.
+- **Unmeasured:** hardware-GPU selection, WASM/browser capture, CJK/emoji
+  fonts (bundled IBM Plex/Lilex only), dark backdrop and other scale factors,
+  Sun GPU timings, and any paired ratio.
 - Scope: this directory only. No competitive matrix, scorecard, CI workflow,
   version/pin file, registry dependency (`wzzc-dev/moui@0.11.3`), or sibling
   MoUI checkout was changed. The sibling guard
