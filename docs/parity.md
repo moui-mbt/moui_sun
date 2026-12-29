@@ -546,18 +546,19 @@ lifecycle, async delivery, or full image parity; the internal
 `texture_composite` proof path remains available.
 
 A frame carrying exactly one `DrawText` run over the visual subset takes a
-Vulkan-only glyph-atlas path: the injected text engine lays out and
+Vulkan or GLES glyph-atlas path: the injected text engine lays out and
 rasterizes the run into one 1024x1024 RGBA8 coverage atlas page, lowered
 through the shared text wire into pipeline-1 glyph quads that honor
 placement, rect clip, transform and vertex opacity. The shared
 `draw_text_glyph_atlas` fixture (synthetic coverage engine) proves ink
 placement, clip scissor and half-opacity with repeat-identical FNV-1a64
-checksums. A second run, an image run, layers, filters, a run the engine
-cannot lay out or rasterize onto page 0, full shaping, emoji/colour glyphs,
-multiple runs and multiple atlas pages all gate-reject to the one-shot CPU
-fallback; GLES, D3D12 and Metal keep their existing text gates unchanged.
-This is a partial, offscreen-proven text subset — not full GPU text parity,
-not a physical L3 result, and not hardware-GPU evidence.
+checksums on both backends (`6611460756659092933` on this host). A second
+run, an image run, layers, filters, a run the engine cannot lay out or
+rasterize onto page 0, full shaping, emoji/colour glyphs, multiple runs and
+multiple atlas pages all gate-reject to the one-shot CPU fallback; D3D12 and
+Metal keep their existing text gates unchanged. This is a partial,
+offscreen-proven text subset — not full GPU text parity, not a physical L3
+result, and not hardware-GPU evidence.
 
 ## D3D12 proof
 

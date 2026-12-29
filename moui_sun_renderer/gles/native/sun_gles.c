@@ -336,6 +336,9 @@ typedef struct {
   SunGlInt composite_uniform_pass;
   SunGlInt composite_uniform_sampler;
   SunGlInt composite_uniform_layer;
+  SunGlUint program_text;
+  SunGlInt text_uniform_pass;
+  SunGlInt text_uniform_sampler;
   char info[SUN_GLES_INFO_BYTES];
   uint32_t info_len;
   int presentation_mode;
@@ -514,6 +517,20 @@ static const char *const sun_gles_composite_fragment_source =
   "  vec3 straight = alpha > 0.0001 ? sample_color.rgb / alpha : vec3(0.0);\n"
   "  float factor = clamp(u_layer.x, 0.0, 1.0);\n"
   "  gl_FragColor = vec4(straight.rgb * alpha * factor, alpha * factor);\n"
+  "}\n";
+
+static const char *const sun_gles_text_fragment_source =
+  "#ifdef GL_FRAGMENT_PRECISION_HIGH\n"
+  "precision highp float;\n"
+  "#else\n"
+  "precision mediump float;\n"
+  "#endif\n"
+  "uniform sampler2D u_coverage;\n"
+  "varying vec2 v_uv;\n"
+  "varying vec4 v_color0;\n"
+  "void main() {\n"
+  "  vec4 tinted = v_color0 * texture2D(u_coverage, v_uv);\n"
+  "  gl_FragColor = vec4(tinted.rgb * tinted.a, tinted.a);\n"
   "}\n";
 
 static void sun_gles_copy_info(SunGlesContext *context, const char *text) {
@@ -1135,6 +1152,32 @@ static int sun_gles_build_texture_programs(SunGlesContext *context) {
     context->program_image = 0;
     return 0;
   }
+  SunGlUint text_program = 0;
+  if (!sun_gles_link_program(context, sun_gles_text_fragment_source,
+                             &text_program,
+                             "GLES text program link failed")) {
+    context->api.delete_program(composite_program);
+    context->api.delete_program(image_program);
+    context->program_composite = 0;
+    context->program_image = 0;
+    return 0;
+  }
+  context->program_text = text_program;
+  context->text_uniform_pass =
+    context->api.get_uniform_location(text_program, "u_pass");
+  context->text_uniform_sampler =
+    context->api.get_uniform_location(text_program, "u_coverage");
+  if (context->text_uniform_pass < 0 || context->text_uniform_sampler < 0) {
+    sun_gles_copy_info(context,
+                       "GLES text program is missing required uniforms");
+    context->api.delete_program(text_program);
+    context->api.delete_program(composite_program);
+    context->api.delete_program(image_program);
+    context->program_text = 0;
+    context->program_composite = 0;
+    context->program_image = 0;
+    return 0;
+  }
   return 1;
 }
 
@@ -1438,6 +1481,10 @@ static void sun_gles_destroy_context(SunGlesContext *context) {
         context->api.delete_program != NULL) {
       context->api.delete_program(context->program_composite);
     }
+    if (context->program_text != 0 && context->context != NULL &&
+        context->api.delete_program != NULL) {
+      context->api.delete_program(context->program_text);
+    }
     if (context->context != NULL && context->api.make_current != NULL) {
       context->api.make_current(context->display, NULL, NULL, NULL);
       context->api.destroy_context(context->display, context->context);
@@ -1541,22 +1588,35 @@ static int sun_gles_validate_payload(
     return 0;
   }
   int needs_texture = 0;
+  int has_text_item = 0;
+  int has_image_item = 0;
+  int has_composite_item = 0;
   for (int32_t index = 0; index < item_count; index++) {
     const uint8_t *item = items + (size_t) index * SUN_GLES_ITEM_BYTES;
     int32_t pipeline = sun_gles_read_i32_signed(item, 24);
     int32_t owner = sun_gles_read_i32_signed(item, 32);
-    if ((pipeline != 0 && pipeline != 2 && pipeline != 3) ||
+    if ((pipeline != 0 && pipeline != 1 && pipeline != 2 && pipeline != 3) ||
         (owner != -1 && owner != 0)) {
       return 0;
     }
     if (pipeline != 0) {
       needs_texture = 1;
     }
+    if (pipeline == 1) {
+      has_text_item = 1;
+    } else if (pipeline == 2) {
+      has_image_item = 1;
+    } else if (pipeline == 3) {
+      has_composite_item = 1;
+    }
     int32_t first = sun_gles_read_i32_signed(item, 0);
     int32_t count = sun_gles_read_i32_signed(item, 4);
     if (first < 0 || count <= 0 || first + count > vertex_count) {
       return 0;
     }
+  }
+  if (has_text_item && (has_image_item || has_composite_item)) {
+    return 0;
   }
   if (needs_texture) {
     if (texture_width <= 0 || texture_height <= 0 || texture_bytes < 0 ||
@@ -1693,7 +1753,15 @@ static int sun_gles_paint_current_surface(
       float blur_radius = sun_gles_read_f32(shape, 20);
       float effect_kind = sun_gles_read_f32(shape, 24);
       float effect_amount = sun_gles_read_f32(shape, 28);
-      if (pipeline == 2) {
+      if (pipeline == 1) {
+        if (active_program != context->program_text) {
+          context->api.use_program(context->program_text);
+          active_program = context->program_text;
+        }
+        context->api.uniform4f(context->text_uniform_pass, 1.0f, -1.0f,
+                               0.0f, 0.0f);
+        context->api.uniform1i(context->text_uniform_sampler, 0);
+      } else if (pipeline == 2) {
         if (active_program != context->program_image) {
           context->api.use_program(context->program_image);
           active_program = context->program_image;

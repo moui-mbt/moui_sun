@@ -13,8 +13,8 @@ fn sun_gles_feature_status(
     Transform => Partial
     Opacity => Partial
     Image => Partial
+    Text => Partial
     Shadow
-    | Text
     | LayerCompositing
     | BlendMode
     | FilterEffect
@@ -43,10 +43,14 @@ fn sun_gles_feature_note(feature : @render.RendererFeature) -> String {
       "Opacity multiplies into the shared premultiplied vertex colour; the offscreen fixtures `opacity_nested` and `nested_opacity_transform` prove nested opacity and nested opacity under transform with repeat-identical checksums. Remaining: layer/group opacity, overlapping self-draw blending, and CPU parity."
     Image =>
       "A single `DrawImage` run over the visual subset is decoded to tightly packed RGBA8 (PNG/BMP/JPEG) and lowered through the shared texture wire into one native texture upload; the shared `draw_image_stretch` fixture proves the four-quadrant PNG at 64x64 with repeat-identical FNV-1a64 checksums. The internal proof-only `texture_composite` path remains available. Remaining: multiple images per frame, atlas/cache lifecycle, async delivery, and CPU parity."
+    Text =>
+      "A single `DrawText` run over the visual subset is laid out and rasterized by the injected text engine into one 1024x1024 RGBA8 coverage atlas page and lowered through the shared text wire into pipeline-1 glyph quads; the shared `draw_text_glyph_atlas` fixture proves ink placement, clip scissor and vertex opacity with repeat-identical FNV-1a64 checksums. Remaining: full shaping, emoji/colour glyphs, multiple runs and multiple atlas pages, atlas/cache lifecycle, and CPU parity."
     _ => {
       let remaining = match feature {
         Image =>
           "multiple images per frame, atlas/cache lifecycle, async delivery, and CPU parity"
+        Text =>
+          "full shaping, emoji/colour glyphs, multiple runs and multiple atlas pages, atlas/cache lifecycle, and CPU parity"
         _ => "platform evidence and full CPU parity"
       }
       "Not implemented in the public GLES pass: " +
