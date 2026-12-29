@@ -315,6 +315,185 @@ test "sorted crossing cursor matches unsorted containment scan" {
 }
 
 ///|
+fn sorted_cursor_rows_match_reference(
+  cases : Array[Array[(Double, Int32)]],
+  x_values : Array[Int32],
+) -> Unit raise {
+  let row_x : Array[FixedArray[Double]] = []
+  let row_winding : Array[FixedArray[Int32]] = []
+  let row_suffix_winding : Array[FixedArray[Int32]] = []
+  let row_count = FixedArray::make(cases.length(), 0)
+  for case_index in 0..<cases.length() {
+    let cases_in_row = cases[case_index]
+    let crossing_x = FixedArray::make(cases_in_row.length(), 0.0)
+    let crossing_winding = FixedArray::make(cases_in_row.length(), 0)
+    for index in 0..<cases_in_row.length() {
+      crossing_x[index] = cases_in_row[index].0
+      crossing_winding[index] = cases_in_row[index].1
+    }
+    for index in 1..<crossing_x.length() {
+      let mut current = index
+      while current > 0 && crossing_x[current - 1] > crossing_x[current] {
+        let left_x = crossing_x[current - 1]
+        crossing_x[current - 1] = crossing_x[current]
+        crossing_x[current] = left_x
+        let left_winding = crossing_winding[current - 1]
+        crossing_winding[current - 1] = crossing_winding[current]
+        crossing_winding[current] = left_winding
+        current = current - 1
+      }
+    }
+    let suffix = FixedArray::make(crossing_x.length() + 1, 0)
+    suffix[crossing_x.length()] = 0
+    let mut winding_sum = 0
+    for offset in 1..<=crossing_x.length() {
+      let index = crossing_x.length() - offset
+      winding_sum = winding_sum + crossing_winding[index]
+      suffix[index] = winding_sum
+    }
+    row_x.push(crossing_x)
+    row_winding.push(crossing_winding)
+    row_suffix_winding.push(suffix)
+    row_count[case_index] = crossing_x.length()
+  }
+  for even_odd in [false, true] {
+    let row_cursor = FixedArray::make(cases.length(), 0)
+    for x in x_values {
+      let expected = sun_coverage_rows_contain(
+        x.to_double(),
+        4,
+        row_x,
+        row_winding,
+        row_count,
+        even_odd,
+      )
+      let actual = sun_coverage_rows_contain_sorted(
+        x.to_double(),
+        4,
+        row_x,
+        row_suffix_winding,
+        row_count,
+        row_cursor,
+        even_odd,
+      )
+      assert_eq(actual, expected)
+    }
+  }
+}
+
+///|
+test "sorted cursor interior decision matches reference at sample boundaries" {
+  // Every crossing sits exactly on a 4x4 sample offset: crossings at
+  // `x + 0.125`, `x + 0.375`, `x + 0.625`, and `x + 0.875`. The strict
+  // interior guard must not take the 4x decision for a crossing exactly
+  // on the last sample, and the pre-advance must consume crossings
+  // exactly on the first sample before the guard is evaluated.
+  sorted_cursor_rows_match_reference(
+    [
+      [(0.125, 1), (0.875, 1)],
+      [(0.125, 1), (0.375, 1)],
+      [(0.125, 1), (0.625, 1)],
+      [(0.125, 1), (0.375, 1), (0.625, 1), (0.875, 1)],
+      [(0.375, 1), (0.875, -1)],
+      [(0.875, 1)],
+      [(0.875, -1)],
+      [(1.125, 1), (1.875, 1)],
+      [(1.125, 1), (1.375, 1)],
+      [(1.625, 1), (2.875, -1)],
+      [(2.875, 1), (3.125, -1)],
+    ],
+    [-1, 0, 1, 2, 3],
+  )
+}
+
+///|
+test "sorted cursor interior decision matches reference for interior spans" {
+  // Crossings strictly inside the pixel, strictly between sample offsets,
+  // and strictly beyond the last sample (or none remaining). These rows
+  // exercise the 4x interior decision, including suffix-winding sums
+  // that cancel to zero only after all four samples are counted.
+  sorted_cursor_rows_match_reference(
+    [
+      [(0.2, 1), (0.9, -1)],
+      [(0.1, 1), (0.99, 1)],
+      [(0.5, 1)],
+      [(0.5, -1)],
+      [(0.5, 1), (0.5, -1)],
+      [(1.2, 1), (2.3, 1)],
+      [(1.2, 1), (1.4, -1), (1.6, 1), (2.8, -1)],
+      [(0.2, 1), (0.9, 1), (1.2, -1), (1.9, -1)],
+      [(0.2, 1), (0.9, 1), (1.2, 1), (1.9, -1)],
+    ],
+    [-1, 0, 1, 2, 3],
+  )
+}
+
+///|
+test "sorted cursor interior decision matches reference for empty and duplicates" {
+  sorted_cursor_rows_match_reference(
+    [
+      [],
+      [(0.5, 1)],
+      [(0.5, 1), (0.5, 1)],
+      [(0.5, 1), (0.5, -1), (0.5, 1)],
+      [(0.125, 1), (0.125, -1), (0.875, 1), (0.875, -1)],
+      [(0.125, 1), (0.125, 1), (0.125, -1), (0.875, 1)],
+      [(1.0, 1), (1.0, -1)],
+      [(2.0, 1)],
+    ],
+    [-1, 0, 1, 2, 3],
+  )
+}
+
+///|
+test "sorted cursor interior decision matches reference for large x offsets" {
+  // Sample offsets are exact dyadic fractions, so the guard boundaries
+  // stay exact even when the pixel coordinate is large.
+  sorted_cursor_rows_match_reference(
+    [
+      [(1000.125, 1), (1000.875, 1)],
+      [(1000.125, 1), (1001.375, -1)],
+      [(1000.2, 1), (1000.9, 1)],
+      [(999.875, 1), (1000.125, -1)],
+      [(1000.125, 1), (1000.875, -1), (1001.125, 1), (1001.875, -1)],
+    ],
+    [999, 1000, 1001],
+  )
+}
+
+///|
+test "fill_path rotated rounded rect matches 4x4 reference at many angles" {
+  // The interior 4x decision fires only for rows whose next crossing is
+  // beyond the last sample, which rotated rounded rects produce on most
+  // interior rows. Sweep several angles, radii, and both fill rules
+  // against the per-sample 4x4 reference.
+  let angles : Array[Double] = [
+    @math.PI / 12.0,
+    @math.PI / 6.0,
+    @math.PI / 4.0,
+    @math.PI / 3.0,
+    5.0 * @math.PI / 12.0,
+  ]
+  let radii : Array[Double] = [3.5, 7.5, 12.0]
+  for angle in angles {
+    let rotated = Transform::rotate(angle).multiply(
+      Transform::translate(tx=10.0, ty=10.0),
+    )
+    for radius in radii {
+      let path = Path::new().add_rounded_rect(2.0, 2.0, 26.0, 20.0, radius)
+      for rule in [NonZero, EvenOdd] {
+        let paint = Paint::new()
+          .set_color(Color::new(r=31, g=127, b=223, a=173))
+          .set_fill_rule(rule)
+        assert_fill_path_matches_reference(path, paint, rotated)
+      }
+    }
+  }
+}
+
+///|
+
+///|
 test "fill_path sorted crossings preserve clipped rotated reference" {
   let path = Path::new()
     .add_rounded_rect(5.25, 6.5, 32.0, 24.0, 7.5)

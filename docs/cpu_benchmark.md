@@ -1326,3 +1326,126 @@ White-box coverage for round 10:
   `sample_mapped` colours against `PaintSampler::sample` on 200-pixel
   rows. The Slice B fused-row tests (radii 10/14/18/22 against the
   cover-buffer reference) were removed with the rejected slice.
+
+## Round 11: sorted-cursor interior 4x decision in `fill_path` (R1.2)
+
+Round 11 was measured on 2026-12-28 on the same Linux x86_64
+development host as rounds 6-10 (Ubuntu 24.04.3 LTS, kernel
+`6.8.0-147-generic`, Intel Xeon Gold 5218 at 2.30 GHz, 32 online
+vCPUs under KVM, MoonBit `0.1.20261126 (ccd306a 2026-11-26)`, Node
+`v26.13.0`), with the same interleaved paired protocol
+(`--warmup 1 --samples 7 --iterations 1`, 512x512, `native --release`)
+and the same Skia package (`dev-6d73578a36`, `libskia.a` sha256
+`f60af41f54487412cd09af1f9539a1aaa64586930be447316e69b6b14453ea15`).
+The paired harness is the `wzzc-dev/paired-performance` branch's
+`benchmarks/paired/lab/run-paired.mjs`, copied read-only into
+`/tmp/r12-stage` with only the repository root and Skia adapter
+directory made overridable; the sibling MoUI checkout was never
+mutated. Four pre-change runs at the PR #79 head `20050b08` and five
+post-change runs from the R1.2 candidate were collected; raw
+artifacts are retained at `/tmp/paired-r11/{pre,post}/`
+(not committed). Host load averaged ~9-10 over 32 vCPUs for the whole
+round (recorded in `load_*.txt` beside each run), so absolute values
+run higher than the round-10 clean runs; the interleaved protocol
+absorbs drift symmetrically (Skia medians stay flat across runs, e.g.
+`transform` 1.498-1.521 ms and `text` 1.020-1.062 ms on both sides).
+
+R1.2 (retained): `sun_coverage_rows_contain_sorted` now pre-advances
+the cursor past crossings `<= x + 0.125` (the first 4x4 sample). If
+the next crossing is strictly beyond the last sample `x + 0.875` (or
+none remains), the cursor cannot move for the other three samples, so
+the even-odd parity or suffix-winding decision is evaluated once and
+`covered` grows by 4 (or 0) instead of re-deciding per sample.
+Otherwise the per-sample loop runs unchanged, and `row_cursor[sy]`
+is written back exactly as before. The guard is only entered inside
+`sun_coverage_rows_contain_sorted` (the non-`row_fallback` path), and
+the strict `>` keeps a crossing exactly on the last sample in the old
+loop, so the decision and the write-back are byte-identical.
+
+| scene | before median ms | after median ms | speedup | before p95 ms | after p95 ms | before ratio | after ratio |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `rect` | 0.540 | 0.547 | 0.99x | 0.558 | 0.606 | 0.39x | 0.42x |
+| `rounded` | 4.784 | 4.711 | 1.02x | 5.787 | 7.182 | 1.74x | 2.31x |
+| `gradient` | 8.990 | 9.095 | 0.99x | 10.479 | 10.904 | 1.18x | 1.18x |
+| `shadow` | 17.902 | 17.998 | 0.99x | 20.808 | 18.627 | 0.72x | 0.62x |
+| `text` | 0.876 | 1.427 | 0.61x | 1.313 | 1.585 | 1.21x | 1.46x |
+| `image` | 6.137 | 5.956 | 1.03x | 12.749 | 7.566 | 1.93x | 1.22x |
+| `clip` | 2.873 | 2.819 | 1.02x | 3.086 | 2.968 | 2.11x | 1.96x |
+| `transform` | 5.123 | 4.115 | 1.25x | 5.237 | 4.441 | 3.46x | 2.87x |
+| `layer` | 8.661 | 8.777 | 0.99x | 8.775 | 15.135 | 1.35x | 2.31x |
+
+The table pools the three clean pre runs (`pre2`+`pre3`+`pre4`,
+n=21 per side) against the three clean post runs (`post3`+`post4`+
+`post5`, n=21 per side), following the pre-declared contamination
+rule (a run is excluded only when a Sun scene's max exceeds 1.3x its
+run median while Skia medians stay flat, with host load recorded).
+`pre1` is retained and reported separately below: its `rounded`
+max/median was 1.34x (6.153 vs 4.583 ms) with Skia medians flat,
+and its `transform` median (7.054 ms) was inflated by the same load
+spike. `post1` and `post2` are likewise retained and reported
+separately: both were taken under the same sustained load spike that
+inflated `rect` (1.005/0.979 ms vs 0.53-0.55 ms in every clean run)
+and `rounded` (10.056/9.146 ms vs 4.68-4.77 ms in every clean run)
+uniformly across all seven samples, while Skia medians stayed flat
+(`rounded` 2.879/2.051 ms, `rect` 0.721/0.550 ms). The pooled clean
+figures are the symmetric counterpart of the round-10 clean pool;
+pooling all four pre and five post runs instead gives `transform`
+5.137 ms median / 8.254 ms p95 (MoM 5.137 ms) before and 4.130 ms
+median / 4.602 ms p95 (MoM 4.133 ms) after, and every other scene
+within the same few percent.
+
+Median-of-medians (clean before -> clean after): `transform` 5.134
+-> 4.105 ms (1.25x, a 20.0% improvement, exceeding the 5% target of
+<=4.85 ms), `clip` 2.887 -> 2.829 ms, `rounded` 4.790 -> 4.710 ms,
+`shadow` 17.902 -> 17.790 ms, `image` 6.035 -> 5.956 ms, `rect`
+0.540 -> 0.542 ms, `gradient` 8.998 -> 9.016 ms, and `layer` 8.686
+-> 8.829 ms. Clean pooled `transform` p95 of 4.44 ms stays within
+the <=6.0 ms target. No scene's clean median-of-medians regresses
+by more than 5% except `text` (0.847 -> 1.432 ms, +69.1% on the
+clean pool), which is a host-load artifact, not a code effect: the
+`text` scene renders only glyph-mask fills through `fill_rect` on
+axis-aligned integer rectangles, which never call
+`sun_coverage_rows_contain_sorted`, and the same uniform level
+shift appears at the unmodified base `20050b08` (`pre4` text
+median 1.284 ms, all seven samples 1.258-1.530 ms, while every
+other scene in that run matched the clean pool). The `text` level
+is bimodal on this host (0.82-0.96 ms in low runs, 1.28-1.44 ms in
+high runs, on both sides of the change); the clean pool happens to
+pair two high post runs against one high pre run, so the pooled
+`text` median and ratio move without any change to the text path.
+All other scenes stay within +/-2% on median-of-medians, and the
+all-runs pool shows the same picture (`text` 0.847 -> 0.955 ms
+across all nine runs, driven by the same bimodality).
+
+**Honest gate status: the ADR 0084 gate still FAILS, and no
+superiority over Skia or any competitor is claimed.** Clean pooled
+ratios fail for `rounded` (2.31x), `gradient` (1.18x), `clip`
+(1.96x), `transform` (2.87x), `layer` (2.31x), and `text` (1.46x,
+host artifact as above); `rect` (0.42x), `shadow` (0.62x), and
+`image` (1.22x) pass. R1.2 closes a real `transform` gap (20% on
+median-of-medians, p95 5.24 -> 4.44 ms) but does not bring any
+scene within the 1.1x gate.
+
+All 18 Sun and 18 Skia checksums are byte-identical to the round-10
+baseline across every pre and post run (Sun: `rect`
+`fnv1a32:1441775045`, `rounded` `fnv1a32:4159197229`, `gradient`
+`fnv1a32:1248592228`, `shadow` `fnv1a32:1010380470`, `text`
+`fnv1a32:3370805912`, `image` `fnv1a32:2153114261`, `clip`
+`fnv1a32:753448133`, `transform` `fnv1a32:1044765007`, `layer`
+`fnv1a32:1582491690`; Skia: `rect` `1614474181`, `rounded`
+`3405860623`, `gradient` `2385483372`, `shadow` `3664301760`,
+`text` `2202395925`, `image` `3884442885`, `clip` `1201394245`,
+`transform` `2190809700`, `layer` `2336061255`).
+
+White-box coverage for round 11:
+
+- `moui_sun/graphics/canvas_shape_source_over_wbtest.mbt` compares
+  `sun_coverage_rows_contain_sorted` against the unsorted reference
+  `sun_coverage_rows_contain` exhaustively over synthetic crossing
+  sets with crossings exactly on every sample boundary
+  (`x + 0.125`/`x + 0.375`/`x + 0.625`/`x + 0.875`), strictly
+  interior crossings, duplicate crossings, empty crossing lists,
+  large x offsets, and both fill rules, resetting `row_cursor`
+  between pixels exactly as `fill_path` does. Rotated rounded-rect
+  fills at five angles and three radii are checked pixel-for-pixel
+  against the 4x4 per-sample reference for both fill rules.
