@@ -534,10 +534,19 @@ offscreen proof: clear, rect/stroke, rounded rect/stroke/fill, brush fills and
 strokes carrying solid or two-stop linear/radial payloads, and the rectangular
 clip/transform/vertex-opacity scope stack, and `DrawShadow` (one mode-2
 quad with a Gaussian tail over the inner rounded-rect distance field, proved
-by the shared `shadow` fixture). Multi-stop linear/radial and conic
-`StopsGradient` payloads are rejected by the gate, as are rounded/path clips,
-paths, layers, retained layers, filters, shader effects,
-platform views, and overlays; all take the one-shot CPU fallback. A frame
+by the shared `shadow` fixture). Balanced `PushFilter(Blur)` / `PopFilter`
+scopes over that visual subset (including nested blur scopes) are also
+accepted: the shared wire lowers each blur group to owner-tagged children
+plus separable pipeline-3 composites, and the native proof renders the pass
+records deepest-first into per-slot offscreen targets. The shared
+`push_filter_blur` fixture (the `tests/cpu_bench` shadow scene at 512x512)
+proves this on llvmpipe with repeat-identical FNV-1a64 checksums and blur
+spill outside the child bounds; its public-proof hash matches the
+displayless timing-session capture of the same scene on this host.
+Multi-stop linear/radial and conic `StopsGradient` payloads are rejected by
+the gate, as are rounded/path clips, paths, layers, retained layers,
+non-blur filters, shader effects, platform views, and overlays; all take
+the one-shot CPU fallback. A frame
 carrying exactly one `DrawImage` run over the visual subset is decoded to
 tightly packed RGBA8 (PNG/BMP/JPEG) and lowered through the shared texture wire
 into one native texture upload; the shared `draw_image_stretch` fixture proves

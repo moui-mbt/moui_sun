@@ -169,6 +169,10 @@ fn check_repeat_pixels(
 
 ///|
 fn run_visual_feature(feature : @proof.SunGpuProofFeature) -> Unit {
+  if feature.id == "push_filter_blur" &&
+    !@vulkan.vulkan_commands_supported(feature.commands) {
+    smoke_fail("push_filter_blur must pass the public Vulkan proof gate")
+  }
   if !@vulkan.vulkan_commands_supported(feature.commands) {
     println(
       "MoUI Vulkan feature: id=\{feature.id} status=gate-rejected-cpu-fallback",
@@ -218,6 +222,24 @@ fn run_visual_feature(feature : @proof.SunGpuProofFeature) -> Unit {
   let painted = @proof.sun_gpu_proof_non_clear_pixel_count(first, feature.clear)
   if painted <= 0 {
     smoke_fail(feature.id + " rendered no non-clear pixels")
+  }
+  if feature.id == "push_filter_blur" {
+    let mut tolerant_painted = 0
+    for index in 0..<(first.length() / 4) {
+      let offset = index * 4
+      if (first[offset].to_int() - 242).abs() > 8 ||
+        (first[offset + 1].to_int() - 242).abs() > 8 ||
+        (first[offset + 2].to_int() - 245).abs() > 8 {
+        tolerant_painted = tolerant_painted + 1
+      }
+    }
+    if tolerant_painted <= 0 || tolerant_painted >= first.length() / 4 {
+      smoke_fail(
+        "push_filter_blur painted " +
+        tolerant_painted.to_string() +
+        " tolerant non-clear pixels",
+      )
+    }
   }
   println(
     "MoUI Vulkan feature: id=\{feature.id} status=passed non_clear=\{painted} fnv1a64_a=\{first_hash} fnv1a64_b=\{second_hash} repeat_identical=true",
@@ -371,6 +393,7 @@ fn main {
   for feature in @proof.sun_gpu_proof_features() {
     run_visual_feature(feature)
   }
+  run_visual_feature(@proof.sun_gpu_blur_proof_fixture())
   run_texture_feature()
   println("MoUI Vulkan proof passed")
 }

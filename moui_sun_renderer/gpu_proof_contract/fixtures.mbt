@@ -105,6 +105,112 @@ pub fn sun_gpu_proof_texture_png_base64() -> String {
 }
 
 ///|
+/// The public `PushFilter(Blur)` proof: the `shadow` scene from
+/// `tests/cpu_bench/scenes.mbt` (duplicated byte-for-byte by
+/// `tests/gpu_timing/scenes.mbt`), rendered through the Vulkan public proof
+/// path. Four rounded shadow cards sit above a `Blur(8.0)` group of three
+/// blue rounded strips. The probes pin the card interior, the offset shadow
+/// below a card, the blurred strip centre, and blur spill outside the strip
+/// bounds: a point 2 px above the strip top (y=278, strip spans y 280..316)
+/// must already be tinted by the separable blur, and a point well outside
+/// (y=268) must stay clear. Nested blur scopes are exercised separately by
+/// the Vulkan whitebox tests.
+pub fn sun_gpu_blur_proof_fixture() -> SunGpuProofFeature {
+  let rounded = fn(
+    x : Double,
+    y : Double,
+    width : Double,
+    height : Double,
+    radius : Double,
+  ) -> @core.RoundedRect {
+    @core.RoundedRect::new(
+      rect=@core.Rect::new(x~, y~, width~, height~),
+      radius~,
+    )
+  }
+  let commands : Array[@core.DrawCommand] = [
+    Clear(@core.Color::rgba(r=0.95, g=0.95, b=0.96)),
+  ]
+  for index in 0..<4 {
+    let x = 22.0 + (index % 2).to_double() * 238.0
+    let y = 22.0 + (index / 2).to_double() * 238.0
+    commands.push(
+      DrawShadow(
+        @core.ShadowSpec::new(
+          rect=rounded(x, y, 210.0, 210.0, 22.0),
+          color=@core.Color::rgba(r=0.0, g=0.0, b=0.0, a=0.35),
+          offset=@core.Point::new(x=0.0, y=8.0),
+          blur_radius=14.0,
+          spread=0.0,
+        ),
+      ),
+    )
+    commands.push(
+      FillRoundedRect(
+        rounded(x, y, 210.0, 210.0, 22.0),
+        @core.Color::rgba(r=1.0, g=1.0, b=1.0),
+      ),
+    )
+  }
+  commands.push(PushFilter(@core.FilterEffect::Blur(8.0)))
+  for index in 0..<3 {
+    let x = 80.0 + index.to_double() * 130.0
+    commands.push(
+      FillRoundedRect(
+        rounded(x, 280.0, 110.0, 36.0, 18.0),
+        @core.Color::rgba(r=0.18, g=0.42, b=0.86, a=0.65),
+      ),
+    )
+  }
+  commands.push(PopFilter)
+  SunGpuProofFeature::{
+    id: "push_filter_blur",
+    width: 512,
+    height: 512,
+    clear: @core.Color::rgba(r=0.95, g=0.95, b=0.96),
+    commands,
+    probes: [
+      sun_gpu_probe(
+        "shadow card interior",
+        127,
+        127,
+        255,
+        255,
+        255,
+        tolerance=16,
+      ),
+      sun_gpu_probe(
+        "blurred strip centre",
+        135,
+        298,
+        119,
+        159,
+        232,
+        tolerance=24,
+      ),
+      sun_gpu_probe(
+        "blur spill above strip",
+        135,
+        278,
+        212,
+        224,
+        244,
+        tolerance=32,
+      ),
+      sun_gpu_probe(
+        "blur spill far above strip",
+        135,
+        268,
+        242,
+        242,
+        245,
+        tolerance=12,
+      ),
+    ],
+  }
+}
+
+///|
 /// The public `DrawImage` proof. The decoded 4x4 PNG is drawn stretched into
 /// the 16x16 frame at (8, 8), so each quadrant covers a 8x8 block and the
 /// probes sample the centre of each block plus a clear corner outside the

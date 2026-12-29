@@ -174,14 +174,15 @@ test "GPU timing scenes are the ordered six scenes" {
   ])
   assert_eq(scenes.length(), 6)
   for scene in scenes {
-    // The timing gate accepts the visual subset plus blur filter scopes;
-    // the plain visual gate still rejects the shadow scene's filter scope.
+    // The timing gate accepts the visual subset plus blur filter scopes,
+    // and the public proof gate now accepts the same balanced blur scopes
+    // (the shadow scene renders through both routes).
     if scene.id == "shadow" {
       if !@vulkan.vulkan_timing_commands_supported(scene.commands) {
         fail("shadow scene must pass vulkan_timing_commands_supported")
       }
-      if @vulkan.vulkan_commands_supported(scene.commands) {
-        fail("shadow scene must stay rejected by the plain visual gate")
+      if !@vulkan.vulkan_commands_supported(scene.commands) {
+        fail("shadow scene must pass the public Vulkan proof gate")
       }
     } else if !@vulkan.vulkan_commands_supported(scene.commands) {
       fail("scene \{scene.id} must pass vulkan_commands_supported")

@@ -50,13 +50,24 @@ function parseU64(value) {
   return parsed.toString();
 }
 
+// Backend-only features, on top of the shared set. Vulkan's public proof
+// path renders balanced PushFilter(Blur) scopes (push_filter_blur); GLES and
+// D3D12 still reject PushFilter, so the id must not leak into their
+// expectations.
+const backendOnlyFeatureIds = Object.freeze({
+  Vulkan: Object.freeze(["push_filter_blur"]),
+  GLES: Object.freeze([]),
+  D3D12: Object.freeze([]),
+});
+
 export function expectedFeatureStatuses(backend) {
   const rejected = gateRejectedFeatures[backend];
   if (!rejected) {
     throw new Error(`unknown GPU smoke backend ${JSON.stringify(backend)}`);
   }
+  const ids = [...sharedGpuProofFeatureIds, ...(backendOnlyFeatureIds[backend] ?? [])];
   return new Map(
-    sharedGpuProofFeatureIds.map(id => [
+    ids.map(id => [
       id,
       rejected.has(id) ? "gate-rejected-cpu-fallback" : "passed",
     ]),

@@ -259,7 +259,9 @@ pub fn vulkan_timing_commands_supported(
     return false
   }
   // The visual gate rejects PushFilter/PopFilter themselves; strip them and
-  // let it judge every remaining command exactly as before.
+  // let it judge every remaining command exactly as before. The public gate
+  // now accepts balanced blur scopes, so the timing gate must call the
+  // single-pass helper directly to keep its own strip-and-recheck contract.
   let visual : Array[@core.DrawCommand] = []
   for command in commands {
     match command {
@@ -267,7 +269,7 @@ pub fn vulkan_timing_commands_supported(
       _ => visual.push(command)
     }
   }
-  vulkan_commands_supported(visual)
+  vulkan_visual_commands_supported(visual)
 }
 
 ///|

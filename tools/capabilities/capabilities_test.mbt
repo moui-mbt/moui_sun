@@ -100,7 +100,10 @@ fn expected_vulkan_capabilities() -> Array[
       @render.RendererFeatureStatus::Gap,
     ),
     (@render.RendererFeature::BlendMode, @render.RendererFeatureStatus::Gap),
-    (@render.RendererFeature::FilterEffect, @render.RendererFeatureStatus::Gap),
+    (
+      @render.RendererFeature::FilterEffect,
+      @render.RendererFeatureStatus::Partial,
+    ),
     (@render.RendererFeature::PathVector, @render.RendererFeatureStatus::Gap),
     (@render.RendererFeature::ShaderEffect, @render.RendererFeatureStatus::Gap),
     (@render.RendererFeature::TextShaping, @render.RendererFeatureStatus::Gap),
