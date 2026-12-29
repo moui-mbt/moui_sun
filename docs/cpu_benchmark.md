@@ -2090,7 +2090,10 @@ Two pre-change runs at the exact `origin/main` base
 docs-only Round 13 C5 record) and two post-change runs from the
 rejected C2 commit `4ffd0d56310b710af42def42b8cbfd0b0c8ab094`
 (rebased onto `origin/main` `502f0763f337bf118c7af9cbe84bd4c6397ea7ec`,
-PR #90 merged) were collected; host load averaged 2.4-4.1 during the
+PR #90 merged, before validation) were collected; the docs-only
+record was then rebased onto `3b0f3ff` (PR #93, Round 14 C1) after
+main advanced again, resolving the appended-section conflict by
+keeping both Round 14 sections intact; host load averaged 2.4-4.1 during the
 four runs. Raw artifacts are retained at `/tmp/r14c2-pre1.json`,
 `/tmp/r14c2-pre2.json`, `/tmp/r14c2-post1.json`, and
 `/tmp/r14c2-post2.json` (not committed). The pre-declared
