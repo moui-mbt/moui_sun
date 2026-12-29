@@ -3091,3 +3091,286 @@ and dirty-bounds equivalence for accepted, rejected, mixed-alpha,
 partial-coverage, and edge-only writes. The unchanged K1 opaque
 tests include its 600-case differential fuzz and still pass, and all
 Sun/Skia scene checksums above remain byte-identical.
+
+## Round 17 G/L1: fused SSE2 pre-write validation for K1/K2 (rejected, rolled back)
+
+Round 17 G/L1 was measured on 2026-12-30 on the same Linux x86_64
+development host as rounds 6-16 (Ubuntu 24.04.3 LTS, kernel
+`6.8.0-147-generic`, Intel Xeon Gold 5218 at 2.30 GHz, 32 online
+vCPUs under KVM, power mode `balanced`, MoonBit `0.1.20261126
+(ccd306a 2026-11-26)`, `moonc v1.0.0-rc1+3c0520448`, Node
+`v26.13.0`, GCC 13.3.0). The paired protocol used the pinned Linux
+configuration (`--warmup 1 --samples 7 --iterations 1`, 512x512,
+scale 1, `native --release`, alternating Sun/Skia via
+`benchmarks/paired/lab/run-paired.mjs`) and the pinned Skia package
+`/home/chuang/Code/MoUI/moui_skia/.skia-cache/release/dev-6d73578a36/linux-Release-x64-static/package`
+(`dev-6d73578a36`, adapter binary SHA-256
+`86db112f1d041a7963530b62c93f6c9fce46d07308ddc086431b47c8cfe9c85e`,
+matched in every run). No other paired-timing worker was live, and
+the Vulkan/GPU lab was not used.
+
+The dispatch base was `dd2ca693ad5bee1f029289405ac8efbbd639e736`
+(PR #105 merge, with CPU-rendering delta zero versus
+`c3c7730012ff1360ad7d8a6adb2a8d4bab86c693`). A fresh `origin/main`
+fetch advanced to `bc602564fcb8373c60f909d5ac837e84f0a8a65f`
+(PR #106, accessibility docs/scripts/tests/CI/scorecard only); the
+CPU-relevant delta from `dd2ca69` to `bc60256` is zero bytes and zero
+paths across `moui_sun`, `moui_sun_renderer`, `tests/cpu_bench`,
+`tests/golden`, `benchmarks`, and `docs/cpu_benchmark.md`. The
+attempted implementation head was
+`fd17f3c78e0aee7e5467dbec6449f8a8cf3d1be9`; it was measured against
+the exact dispatch base and then rolled back, resetting the tree to
+fresh `origin/main` `bc60256`.
+
+G/L1 kept both merged K1/K2 entry points,
+`moui_sun_gradient_kernel_try` and
+`moui_sun_gradient_kernel_try_transparent`, byte-for-byte callable
+semantics: opaque requires destination alpha exactly 255, transparent
+requires destination alpha exactly 0, and both require recomputed raw
+in `[0, 1]` for every pixel. One static read-only C preflight helper
+was shared by both entries. Before any write, it traversed the whole
+segment two pixels per SSE2 iteration, evaluating
+`((x - x0) * dx + y_term) / length_sq` with separate `_mm_sub_pd`,
+`_mm_mul_pd`, `_mm_add_pd`, `_mm_div_pd`, true division, and no FMA;
+`px` converted exactly to double under validated `Int32` bounds,
+`x = px + 0.5`, each lane was compared independently with both
+`>= 0.0` and `<= 1.0` so unordered NaN fails closed, and exact
+destination alpha bytes were loaded (`255` opaque, `0` transparent).
+The odd tail used the existing volatile scalar helper. Endpoint
+raw/alpha checks, finite-input checks, `length_sq > 0`, pointer/range
+checks, and `_mm_cvttpd_epi32` truncation remained in force.
+
+Writes began only after the complete preflight passed. On any
+predicate failure the entry returned 0 immediately with no pixel
+write and no dirty update, so the unchanged MoonBit scalar reference
+loop ran. The existing SSE2 pack/write loops, channel
+truncation/clamp/pack, alpha writes, pixel order, and dirty-bounds
+logic were not duplicated or changed. Eligibility and dispatch
+(`gradient_kernel_eligible`, `Canvas::try_gradient_kernel_segment`,
+and both gradient callers in `canvas_shape_coverage.mbt`) were
+unchanged; no MoonBit API, LUT, caller gate, heap/scratch buffer, or
+Skia dependency was added. x86_64 used baseline SSE2, other native
+targets kept the portable scalar C fallback, and wasm-gc/js/wasm kept
+the existing fail-closed pure-MoonBit fallback in `moon.pkg`.
+
+Sixteen independent runs were collected and retained: four original
+pre-change runs at the exact base (`pre1`-`pre4`), four original
+post-change runs at the exact implementation head (`post1`-`post4`),
+four supplemental pre-change runs (`fpre1`-`fpre4`), and four
+supplemental post-change runs (`fpost1`-`fpost4`). Raw reports,
+Markdown pairs, runner logs, and load snapshots remain at
+`/tmp/r17gl1/` (not committed). The first setup attempt for `pre1`
+failed before timing in its pre-run snapshot helper and was retained
+as `pre-pre1.setup-fail.log`; the timed `pre1` run was rerun and
+retained. No timed evidence was deleted. Every one of the sixteen
+reports validates with `benchmarks/paired/lab/validate-paired.mjs`,
+reports `status: measured`, `gate.status: fail`, and `presentMs: null`
+on both Sun and Skia.
+
+The clean-pool rule was pre-declared before collecting timing
+evidence: exclude a Sun scene-run from the clean pool when its scene
+median exceeds 1.3x the combined batch median for that scene across
+the whole pre+post batch, and retain and report every excluded run.
+Raw pooled values use all runs; clean pooled values use retained runs
+with MoM as the median of run medians and p95 as the nearest-rank p95
+of pooled raw samples. The rule excluded exactly one scene-run:
+`fpre4` `rect` had median 1.161525 ms against combined batch median
+0.6706735 ms (1.731878x, threshold 0.87187555 ms). Therefore `rect`
+clean pools contain 7 runs / 49 samples, and every other scene contains
+8 runs / 56 samples; every post pool retains all 8 runs / 56 samples.
+
+Host load and contamination were not quiet in any batch, so none of
+the figures below is quiet-host evidence. Start/end snapshot windows
+and 1/5/15-minute load averages were:
+
+| run | snapshot window (Asia/Shanghai) | load start | load end |
+| --- | --- | --- | --- |
+| `pre1` | `05:44:25`-`05:44:59` | 1.53 / 2.30 / 2.01 | 1.82 / 2.29 / 2.01 |
+| `pre2` | `05:45:04`-`05:45:06` | 1.83 / 2.28 / 2.01 | 1.83 / 2.28 / 2.01 |
+| `pre3` | `05:45:06`-`05:45:08` | 1.83 / 2.28 / 2.01 | 1.85 / 2.28 / 2.01 |
+| `pre4` | `05:45:08`-`05:45:10` | 1.85 / 2.28 / 2.01 | 1.85 / 2.28 / 2.01 |
+| `post1` | `05:45:18`-`05:45:53` | 1.72 / 2.23 / 2.00 | 2.01 / 2.25 / 2.01 |
+| `post2` | `05:45:53`-`05:45:55` | 2.01 / 2.25 / 2.01 | 2.01 / 2.25 / 2.01 |
+| `post3` | `05:45:55`-`05:45:57` | 2.01 / 2.25 / 2.01 | 2.01 / 2.25 / 2.01 |
+| `post4` | `05:45:57`-`05:45:58` | 2.01 / 2.25 / 2.01 | 2.01 / 2.25 / 2.01 |
+| `fpre1` | `05:47:11`-`05:47:12` | 1.34 / 2.00 / 1.94 | 1.34 / 2.00 / 1.94 |
+| `fpre2` | `05:47:12`-`05:47:14` | 1.39 / 2.00 / 1.94 | 1.39 / 2.00 / 1.94 |
+| `fpre3` | `05:47:14`-`05:47:16` | 1.39 / 2.00 / 1.94 | 1.39 / 2.00 / 1.94 |
+| `fpre4` | `05:47:16`-`05:47:18` | 1.39 / 2.00 / 1.94 | 1.44 / 2.00 / 1.94 |
+| `fpost1` | `05:47:19`-`05:47:21` | 1.44 / 2.00 / 1.94 | 1.44 / 2.00 / 1.94 |
+| `fpost2` | `05:47:21`-`05:47:23` | 1.44 / 2.00 / 1.94 | 1.49 / 2.00 / 1.94 |
+| `fpost3` | `05:47:23`-`05:47:25` | 1.49 / 2.00 / 1.94 | 1.49 / 2.00 / 1.94 |
+| `fpost4` | `05:47:25`-`05:47:27` | 1.49 / 2.00 / 1.94 | 1.49 / 2.00 / 1.94 |
+
+Every start and end snapshot listed persistent unrelated
+`census.exe` PID 3345814 at 99.9% of one CPU core, long-running
+defunct `qemu-system-x86` PID 3787195 reported at 42.0%, Orca main
+Node PID 301899 at 15.4%, Magpie web PID 964211 at 6.6%, Codex
+app-servers at 2.5/2.4/2.2/1.8%, and unrelated esbuild services at
+1.2/1.1/1.1%. `post1` end and `post2` snapshots additionally listed
+unrelated `gh` PID 3374508 at 11.4% and 10.7%. Supplemental post
+snapshots also showed transient Orca `worker-read` Node activity
+(120% in an `fpost1` snapshot and 116% in an `fpost2` snapshot) and
+orchestration inspection Python/zsh work up to 6.6%; own run-driver
+shells appeared at up to 60%. These snapshots and processes are
+retained in `/tmp/r17gl1/load/`; the contamination is disclosed,
+not corrected for, and the numeric results are not presented as
+quiet-host evidence.
+
+The pooled timing results are shown below with raw/clean pairs for
+both MoM and p95 (milliseconds):
+
+| scene | pre MoM raw / clean | pre p95 raw / clean | post MoM raw / clean | post p95 raw / clean | post vs PR #88 | clean runs/samples |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `rect` | 0.671655 / 0.669054 | 1.181392 / 0.766593 | 0.665586 / 0.665586 | 0.784869 / 0.784869 | +0.85% | 7/49 |
+| `rounded` | 5.026405 / 5.026405 | 6.595842 / 6.595842 | 4.774545 / 4.774545 | 5.794388 / 5.794388 | +2.04% | 8/56 |
+| `gradient` | 6.863731 / 6.863731 | 7.297730 / 7.297730 | 6.293086 / 6.293086 | 7.165686 / 7.165686 | -31.59% | 8/56 |
+| `shadow` | 8.513494 / 8.513494 | 9.026292 / 9.026292 | 8.240521 / 8.240521 | 11.818486 / 11.818486 | -0.43% | 8/56 |
+| `text` | 0.891699 / 0.891699 | 1.109279 / 1.109279 | 0.878007 / 0.878007 | 1.096026 / 1.096026 | +2.21% | 8/56 |
+| `image` | 6.070758 / 6.070758 | 7.370392 / 7.370392 | 5.992868 / 5.992868 | 6.458354 / 6.458354 | -2.71% | 8/56 |
+| `clip` | 1.421188 / 1.421188 | 1.591870 / 1.591870 | 1.449918 / 1.449918 | 1.986619 / 1.986619 | +1.18% | 8/56 |
+| `transform` | 4.236261 / 4.236261 | 4.664796 / 4.664796 | 4.318933 / 4.318933 | 4.622271 / 4.622271 | +1.12% | 8/56 |
+| `layer` | 6.986846 / 6.986846 | 7.702573 / 7.702573 | 6.625967 / 6.625967 | 8.000619 / 8.000619 | -23.08% | 8/56 |
+
+The clean post `gradient` MoM of 6.293086 ms passes the incremental
+ceiling `<= 6.456304 ms` and the PR #88 bound `<= 8.739 ms`; its clean
+pooled p95 of 7.165686 ms passes `<= 7.354070 ms` and `<= 9.009 ms`.
+The clean post `layer` MoM of 6.625967 ms passes the incremental
+ceiling `<= 6.715865 ms` and PR #88 bound `<= 8.184 ms`, and its p95
+is inside the PR #88 bound `<= 9.071 ms`, but its clean pooled p95 of
+8.000619 ms exceeds the incremental ceiling `<= 7.523453 ms`.
+The clean post target scenes also remain below their PR #88 baseline
+MoMs (`gradient` 9.199 ms, `layer` 8.614 ms).
+
+All seven non-target scenes pass both +5% MoM guardrails: `rect`
+0.665586 <= 0.693000 (PR #88) and 0.702507 (own pre pool); `rounded`
+4.774545 <= 4.912950 and 5.277725; `shadow` 8.240521 <= 8.689800 and
+8.939168; `text` 0.878007 <= 0.901950 and 0.936284; `image`
+5.992868 <= 6.468000 and 6.374296; `clip` 1.449918 <= 1.504650 and
+1.492247; `transform` 4.318933 <= 4.484550 and 4.448074.
+
+ADR p95 closure against the pinned matched Skia adapter fails for
+both target scenes. Post-pooled Skia p95 is 6.158570 ms for `gradient`
+(Sun/Skia ratio 7.165686 / 6.158570 = 1.164x, above the
+6.684039 ms / 1.1x closure) and 6.674236 ms for `layer` (Sun/Skia
+ratio 8.000619 / 6.674236 = 1.199x, above the 7.377316 ms / 1.1x
+closure). Every paired report's overall ADR 0084 gate is `fail`;
+per-run target and scene p95 ratios are reported below (`P` means
+Sun p95 <= 1.1x Skia p95, `F` means above):
+
+| run | gate | rect | rounded | gradient | shadow | text | image | clip | transform | layer |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `pre1` | fail | 0.782x P | 2.100x F | 1.088x P | 0.322x P | 1.057x P | 1.023x P | 1.026x P | 2.996x F | 1.119x F |
+| `pre2` | fail | 0.663x P | 2.323x F | 1.132x F | 0.283x P | 0.963x P | 0.900x P | 0.895x P | 2.605x F | 1.063x P |
+| `pre3` | fail | 0.830x P | 2.587x F | 1.144x F | 0.294x P | 0.948x P | 0.946x P | 0.913x P | 2.656x F | 1.053x P |
+| `pre4` | fail | 0.772x P | 2.825x F | 1.257x F | 0.294x P | 1.002x P | 0.881x P | 0.964x P | 2.742x F | 1.155x F |
+| `fpre1` | fail | 0.735x P | 2.414x F | 1.088x P | 0.305x P | 0.896x P | 1.375x F | 1.024x P | 2.769x F | 1.084x P |
+| `fpre2` | fail | 0.853x P | 2.614x F | 1.254x F | 0.327x P | 1.023x P | 1.054x P | 1.028x P | 2.924x F | 1.278x F |
+| `fpre3` | fail | 0.833x P | 3.356x F | 1.207x F | 0.297x P | 1.052x P | 0.977x P | 0.981x P | 2.336x F | 1.243x F |
+| `fpre4` | fail | 1.374x F | 3.709x F | 1.031x P | 0.282x P | 1.023x P | 0.972x P | 0.945x P | 2.754x F | 1.067x P |
+| `post1` | fail | 0.740x P | 2.779x F | 1.093x P | 0.285x P | 0.943x P | 0.953x P | 1.071x P | 2.743x F | 1.025x P |
+| `post2` | fail | 0.752x P | 2.392x F | 1.055x P | 0.486x P | 0.951x P | 0.969x P | 1.021x P | 2.895x F | 1.139x F |
+| `post3` | fail | 0.957x P | 2.936x F | 1.164x F | 0.329x P | 0.984x P | 0.991x P | 1.553x F | 2.893x F | 1.594x F |
+| `post4` | fail | 0.717x P | 2.329x F | 1.007x P | 0.267x P | 0.948x P | 0.981x P | 0.992x P | 2.813x F | 1.274x F |
+| `fpost1` | fail | 0.750x P | 2.430x F | 1.057x P | 0.276x P | 0.964x P | 1.011x P | 0.994x P | 2.985x F | 1.174x F |
+| `fpost2` | fail | 0.867x P | 2.526x F | 1.208x F | 0.301x P | 0.905x P | 0.993x P | 1.345x F | 2.636x F | 1.228x F |
+| `fpost3` | fail | 0.764x P | 2.534x F | 1.096x P | 0.279x P | 1.045x P | 0.912x P | 0.874x P | 2.753x F | 1.002x P |
+| `fpost4` | fail | 0.853x P | 2.335x F | 1.042x P | 0.285x P | 1.007x P | 0.975x P | 1.018x P | 2.843x F | 1.103x F |
+
+All 18 Sun and 18 Skia frame checksums were byte-identical and
+repeat-identical across all sixteen retained runs and match PR #88:
+
+| scene | Sun checksum | Skia checksum |
+| --- | --- | --- |
+| `rect` | `fnv1a32:1441775045` | `fnv1a32:1614474181` |
+| `rounded` | `fnv1a32:4159197229` | `fnv1a32:3405860623` |
+| `gradient` | `fnv1a32:1248592228` | `fnv1a32:2385483372` |
+| `shadow` | `fnv1a32:1010380470` | `fnv1a32:3664301760` |
+| `text` | `fnv1a32:3370805912` | `fnv1a32:2202395925` |
+| `image` | `fnv1a32:2153114261` | `fnv1a32:3884442885` |
+| `clip` | `fnv1a32:753448133` | `fnv1a32:1201394245` |
+| `transform` | `fnv1a32:1044765007` | `fnv1a32:2190809700` |
+| `layer` | `fnv1a32:1582491690` | `fnv1a32:2336061255` |
+
+**Acceptance verdict: Round 17 G/L1 FAILS and is reverted.**
+`gradient` passes the incremental MoM/p95 bounds and PR #88 bounds
+but fails the ADR p95 ceiling and 1.1x matched-Skia gate. `layer`
+passes the MoM bounds and PR #88 bounds but fails the incremental p95
+bound (`8.000619 > 7.523453`) and the ADR p95 ceiling/1.1x gate.
+All non-target guardrails and checksum gates pass, but both targets
+must pass; the paired numeric acceptance gate therefore misses. The
+production kernel change and its tests were rolled back, the tree
+was reset to fresh `origin/main` `bc60256`, and this docs-only section
+is the surviving artifact. No ADR 0084 full-gate pass, superiority,
+hardware-GPU, quiet-host, or `presentMs` claim is made (`presentMs`
+was unmeasured/`null` on both sides in every report).
+
+Correctness evidence was collected on attempted head
+`fd17f3c` before the paired measurements and then reverted with the
+production change. `moon fmt --check` passed. `moon check --target
+native` ran 297 tasks with 193 warnings and 0 errors; wasm-gc ran
+65 tasks/60 warnings/0 errors; js ran 17/60/0; wasm ran 23/60/0;
+and llvm ran 147/60/0. Stable LLVM execution was check-only: linking
+failed with `LLVM backend is disabled`, so no LLVM runtime claim is
+made. `moon test moui_sun/graphics moui_sun/text moui_sun/renderer
+--target native` reported 1032 passed and 0 failed; `moon test
+moui_sun/graphics --target native --release` reported 710 passed and
+0 failed (701 baseline tests plus 9 added test blocks); `moon test
+moui_sun/graphics --target wasm-gc` reported 676 passed and 0 failed
+(native-only kernel tests excluded, pure-MoonBit fallback exercised);
+`moon test tests/golden --target native` reported 4 passed; and
+`moon test moui_sun_renderer --target native` reported 215 passed
+with environment skips recorded for Metal, EGL/GLES display, and the
+SVG font resolver. Adjacent Node validators reported 21 paired-lab /
+competitor tests, 8 competitive-bench tests, 3 Android proof
+native-stub tests, and 7 sibling-guard unit tests passed. The
+`node scripts/check-sibling-mo-ui.mjs --require-pinned` diagnostic
+failed only because the local sibling MoUI checkout is absent; this
+is diagnostic-only and no dependency, pin, version, manifest,
+registry, tag, or release was touched. `bash
+scripts/check-release.sh --quick` passed with 21 checks and 2
+explicit SKIPs (Linux GTK/GLib headers unavailable and macOS native
+IME smoke unavailable). A `native --release` 512x512 5-sample CPU
+smoke report matched all nine Sun scene checksums and passed
+`tests/cpu_bench/validate_report.mjs`.
+
+Observed C compilation flags were `/usr/bin/cc ... -I/home/chuang/.moon/include -g -c -fwrapv -fno-strict-aliasing -ffp-contract=off -Og`
+for the debug test trace, the same `-g`/`-Og` flags in the release
+test artifact trace, and `-c -fwrapv -fno-strict-aliasing
+-ffp-contract=off -O2` in the `native --release` CPU benchmark trace.
+Recompiling the attempted C file with GCC 13.3 under
+`-std=c11 -Wall -Wextra -Werror -fwrapv -fno-strict-aliasing` passed
+all four combinations of `-O2`/`-Og` and `-ffp-contract=off`/`fast`.
+All four objects contained the static preflight symbol and both
+exported entry symbols, contained `cvttpd2dq`, contained no
+FMA instruction (`fma`/`vfm`), and used SSE2 `xmm` operations only
+(no `ymm` or `zmm`).
+
+The native-only white-box suite added 9 test blocks (34 total in
+`moui_sun/graphics/gradient_kernel_wbtest.mbt`; the existing 25
+K1/K2 blocks were unchanged) and compared both entry points against
+an independently written MoonBit scalar reference. Coverage included
+success/failure differentials for every count 0..17 (odd tails and
+pair boundaries), raw boundaries `{-1, -1e-9, -0, 0, 0.5, 1,
+1+1e-9, 2, +/-Inf, NaN}`, negative/zero `dx`, zero/negative
+`length_sq`, endpoint raw/alpha failures, interior failure with both
+endpoints passing, alpha 255 all-opaque success and alpha 0
+all-transparent success, and mixed-alpha rejections (254, 128, 1,
+first/last mismatches) with full destination-byte and dirty-bounds
+snapshots proving unchanged fallback output. It also covered
+nonfinite x/y/color inputs, out-of-range `first_px/count/y`, width
+edges, empty segments, endpoint-colour extremes, `.5` and
+negative-half truncation distinguishing `_mm_cvttpd_epi32` from
+`_mm_cvtpd_epi32`, 1,200 randomized differential cases per entry
+point, row-level dirty-bounds equivalence for accepted, rejected,
+mixed-alpha, partial-coverage, edge-only, multiple-run, and
+zero-gap runs, explicit kernel-attempt/success/fail-closed/miss/no
+duplicate-write assertions, and trigger misses for non-Clamp,
+non-opaque endpoints, `use_length=false`, zero length, and
+`covered < 255`. The existing K1/K2 tests, golden tests, and
+rendering tests passed unchanged; all new tests were reverted with
+the production change. The audit's deterministic attribution counters
+(1,120 `gradient` K1 attempts/successes/0 failures and 299,072
+written pixels; 690 `layer` K2 attempts/successes/0 failures and
+170,454 written pixels; 38 scalar-tail writes preserved) were not
+retained as instrumentation and are not reported as measured here.
