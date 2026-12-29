@@ -1,0 +1,131 @@
+{
+  "schemaVersion": 1,
+  "kind": "moui-sun-wasm-webgpu-probe",
+  "evidenceBoundary": "webgpu-headless-swiftshader-vulkan-software-adapter-not-hardware-gpu-not-physical-browser-L3",
+  "generatedAt": "2026-12-29T20:28:54.703Z",
+  "probe": "navigator.gpu+requestAdapter+shader+offscreen-readback",
+  "paths": {
+    "page": "tests/wasm_webgpu_probe/probe.html",
+    "module": "tests/wasm_webgpu_probe/probe.mjs",
+    "writebuffer": "tests/wasm_webgpu_probe/writebuffer.mjs",
+    "report": "artifacts/wasm-webgpu-probe/report.json",
+    "summary": "artifacts/wasm-webgpu-probe/summary.md",
+    "log": "artifacts/wasm-webgpu-probe/webgpu-probe.log"
+  },
+  "browser": {
+    "binary": "chrome",
+    "binaryPath": "/tmp/moui-chrome-path/chrome",
+    "binaryVersion": "Google Chrome for Testing 161.0.8219.4",
+    "version": "Chrome/161.0.8219.4",
+    "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/161.0.0.0 Safari/537.36",
+    "headless": true,
+    "headlessFlag": "--headless=new",
+    "remoteDebugging": true,
+    "remoteDebuggingPort": 35679,
+    "launchArgs": [
+      "--headless=new",
+      "--remote-debugging-port=0",
+      "--remote-debugging-address=127.0.0.1",
+      "--remote-allow-origins=*",
+      "--no-sandbox",
+      "--disable-dev-shm-usage",
+      "--no-first-run",
+      "--no-default-browser-check",
+      "--disable-extensions",
+      "--disable-background-networking",
+      "--disable-component-update",
+      "--disable-sync",
+      "--disable-default-apps",
+      "--mute-audio",
+      "--hide-scrollbars",
+      "--enable-unsafe-swiftshader",
+      "--enable-unsafe-webgpu",
+      "--use-angle=swiftshader",
+      "--use-vulkan=swiftshader",
+      "--enable-features=Vulkan,VulkanFromANGLE,DefaultANGLEVulkan,WebGPU",
+      "--disable-vulkan-surface"
+    ],
+    "searched": [
+      "google-chrome",
+      "google-chrome-stable",
+      "chromium",
+      "chromium-browser",
+      "chrome"
+    ]
+  },
+  "page": {
+    "secureContext": true,
+    "hasGpu": true,
+    "gpuType": "object"
+  },
+  "status": "passed",
+  "attempts": [
+    {
+      "powerPreference": "default",
+      "adapterFound": true,
+      "error": null
+    }
+  ],
+  "adapter": {
+    "isFallbackAdapter": true,
+    "features": [
+      "depth32float-stencil8",
+      "rg11b10ufloat-renderable",
+      "bgra8unorm-storage",
+      "texture-compression-bc",
+      "chromium-experimental-sampling-resource-table",
+      "core-features-and-limits",
+      "chromium-experimental-timestamp-query-inside-passes",
+      "float32-filterable",
+      "indirect-first-instance",
+      "texture-compression-astc-sliced-3d",
+      "float32-blendable",
+      "subgroup-size-control",
+      "texture-compression-unaligned",
+      "texture-compression-astc",
+      "texture-compression-etc2",
+      "depth-clip-control",
+      "texture-compression-bc-sliced-3d",
+      "timestamp-query",
+      "clip-distances",
+      "texture-component-swizzle",
+      "subgroups"
+    ],
+    "limitsCount": 31,
+    "info": {
+      "vendor": "google",
+      "architecture": "swiftshader",
+      "device": "",
+      "description": "",
+      "subgroupMinSize": 4,
+      "subgroupMaxSize": 4,
+      "isFallbackAdapter": true
+    },
+    "infoSource": "adapter.info",
+    "infoError": null
+  },
+  "device": {
+    "present": true
+  },
+  "shader": {
+    "compiled": true,
+    "pipelineCreated": true
+  },
+  "writeBuffer": {
+    "byteOffset": 0,
+    "byteCount": 32,
+    "bytesBase64": "3q2+7wABAgMQIDBAUGBwgP/+/fx/AaVaAAAAAAECAwQ=",
+    "checksum": "2096891117326275824",
+    "expectedChecksum": "2096891117326275824",
+    "byteIdentical": true
+  },
+  "readback": {
+    "width": 4,
+    "height": 4,
+    "rowStrideBytes": 256,
+    "byteCount": 64,
+    "bytesBase64": "/wAA//8AAP//AAD//wAA//8AAP//AAD//wAA//8AAP//AAD//wAA//8AAP//AAD//wAA//8AAP//AAD//wAA/w==",
+    "checksum": "16824045258827521797",
+    "allRed": true
+  }
+}

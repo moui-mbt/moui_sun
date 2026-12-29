@@ -103,12 +103,13 @@ back with `getImageData` and compares those bytes with the native reference.
 Frame validation is shared across native and browser surfaces through
 `@host.validate_rgba_frame`.
 
-WebGPU rendering is not implemented. There is no third-party graphics
-library and no Skia dependency in this route. The only WebGPU code path is
-the bounded `GPUQueue.writeBuffer` transfer helper described below; it is a
-browser-platform data-transfer probe, not a Sun WebGPU presentation route,
-and the Canvas2D route stays the default and only Sun web presentation
-route.
+Full Sun WebGPU rendering and presentation are not implemented. There is no
+third-party graphics library and no Skia dependency in this route. The only
+WebGPU code paths are the bounded browser-platform capability probe described
+below (adapter, device, queue, `writeBuffer`, shader pipeline, and offscreen
+readback) and its `GPUQueue.writeBuffer` transfer helper. Neither is a Sun
+WebGPU renderer or presentation route, and the Canvas2D route stays the
+default and only Sun web presentation route.
 
 ### `GPUQueue.writeBuffer` transfer helper (bounded, fail-closed)
 
@@ -135,7 +136,10 @@ with a fake queue and fake buffer
 `writeBuffer` arguments, offset + byte preservation, and every fail-closed
 case without claiming a real adapter. Fake-queue tests are contract
 evidence only: they do not prove a real GPU, a real adapter, or a
-hardware queue.
+hardware queue. The 2026-12-30 headless software Chromium probe below
+executes this helper against a browser-platform SwiftShader adapter and
+observes byte-identical transfer readback; that remains a software-adapter
+capability observation, not a hardware queue or Sun WebGPU route.
 
 ### WebGPU availability probe (fail-closed)
 
@@ -145,7 +149,7 @@ platform API: `navigator.gpu`, `requestAdapter()` (default and low-power),
 `requestDevice()`, the `GPUQueue.writeBuffer` transfer probe above, a WGSL
 shader pipeline, an offscreen 4x4 render, and a buffer readback of the
 deterministic red clear pattern (FNV-1a 64 checksum
-`6515227295102406821`). It does not render the Sun scene and never
+`16824045258827521797`). It does not render the Sun scene and never
 fabricates adapter, writeBuffer, shader, or pixel observations. A
 `passed` report requires a real adapter, device, and queue, an actually
 executed `writeBuffer` whose readback matched byte-for-byte, a compiled
@@ -165,10 +169,12 @@ node --test scripts/run-wasm-webgpu-probe.test.mjs
 ```
 
 The runner launches a system Chrome/Chromium binary with
-`--enable-unsafe-swiftshader`, `--use-angle=swiftshader`, and
-`--enable-features=Vulkan,VulkanFromANGLE,DefaultANGLEVulkan,WebGPU` (never
-`--disable-gpu`, which would suppress the probe itself), serves
-`tests/wasm_webgpu_probe/probe.*` over localhost, and drives it over CDP.
+`--enable-unsafe-swiftshader`, `--enable-unsafe-webgpu`,
+`--use-angle=swiftshader`, `--use-vulkan=swiftshader`,
+`--enable-features=Vulkan,VulkanFromANGLE,DefaultANGLEVulkan,WebGPU`, and
+`--disable-vulkan-surface` (never `--disable-gpu`, which would suppress the
+probe itself), serves `tests/wasm_webgpu_probe/probe.*` over localhost, and
+drives it over CDP.
 The validator accepts exactly three evidence forms: `passed` (real adapter,
 executed `writeBuffer` with byte-identical readback, shader pipeline, and
 red-pattern readback bytes), `unavailable` (the exact stage where the
@@ -178,23 +184,43 @@ are rejected as evidence, and an `unavailable` report carrying writeBuffer
 or render evidence is rejected. The runner exits 0 for both `passed` and honest `unavailable`;
 CI uploads `moui-sun-wasm-webgpu-probe-evidence` and validates the report.
 
-Locally observed on 2026-12-28 with Chrome for Testing 161.0.8219.4 and
-Google Chrome 159.0.8154.112 (headless, SwiftShader/Vulkan/ANGLE flag sets
-tried, including `--use-angle=vulkan`, `--use-gl=swiftshader`, Xvfb-headed,
-and `--in-process-gpu`): `navigator.gpu` is present as an object but
-`requestAdapter()` returned `null` for both power preferences. The probe
-therefore records `status: "unavailable"`, `unavailableStage:
-"requestAdapter"`, under boundary
-`webgpu-unavailable-headless-chrome-not-hardware-gpu`. That is software-
-renderer / headless-environment absence evidence only: it is not a
-hardware-GPU, physical-device, performance, or parity claim, and it does not
-prove that no other environment has a WebGPU adapter. The local machine
-for this slice has no Chrome/Chromium binary in `PATH`, so the runner
-records the explicit `skipped` stage (`no-system-browser-binary`) rather
-than a pass. Until a real adapter is observed, the `writeBuffer` transfer
-path is proven only by fake-queue contract tests, full Sun WebGPU
-rendering/presentation remains unimplemented, and the Canvas2D route stays
-the default and only Sun web presentation route.
+On 2026-12-30 (Asia/Shanghai), two independent bounded runs using the locally
+cached Google Chrome for Testing `161.0.8219.4` binary at
+`/home/chuang/.cache/ms-playwright/chromium-1260/chrome-linux64/chrome`
+passed. The binary was exposed through a temporary `PATH` symlink
+`/tmp/moui-chrome-path/chrome` as candidate `chrome`, so no runner override
+was needed and the system-search contract stayed unchanged. Both runs used
+the six flags above, omitted `--disable-gpu`, and reported `Chrome/161.0.8219.4`
+at `--headless=new`. The reports were generated at
+`2026-12-29T20:28:54.703Z` and `2026-12-29T20:29:20.353Z` and are identical
+except for `generatedAt` and `browser.remoteDebuggingPort`. Checked-in
+evidence is in `tests/wasm_webgpu_probe/evidence/2026-12-30-run1.json`,
+`2026-12-30-run2.json`, the matching summaries and browser logs, and
+`2026-12-30-repeat.md`.
+
+The observed adapter reports `vendor: google`, `architecture: swiftshader`,
+`isFallbackAdapter: true`, `infoSource: adapter.info`, 21 feature names, and
+31 limits. `device.present`, `shader.compiled`, and `shader.pipelineCreated`
+are true. The queue writes the deterministic 32-byte pattern at offset 0 and
+reads it back byte-identically with checksum `2096891117326275824`. The
+offscreen 4x4 render uses a 256-byte row stride and reads back all opaque red
+pixels with checksum `16824045258827521797`. Both reports validate as
+`passed` with boundary
+`webgpu-headless-swiftshader-vulkan-software-adapter-not-hardware-gpu-not-physical-browser-L3`.
+
+This proves only a bounded WebGPU adapter, device, queue `writeBuffer`,
+shader pipeline, offscreen render, and readback observation on headless
+software Chromium (SwiftShader/Vulkan) on this shared, busy host. It is not
+hardware-GPU, physical-browser L3, quiet-host, performance, paired-timing,
+gate-pass, or capability-promotion evidence; full Sun WebGPU rendering and
+presentation remain unimplemented. Earlier local trials on 2026-12-28 with
+Chrome for Testing `161.0.8219.4` and Google Chrome `159.0.8154.112` returned
+`null` from `requestAdapter()` for both preferences and remain historical
+absence evidence only under boundary
+`webgpu-unavailable-headless-chrome-not-hardware-gpu`. The ordinary host
+`PATH` still contains no system browser candidate, so a default local run
+records the explicit `skipped` stage (`no-system-browser-binary`); the runner
+continues to fail closed rather than fabricate a pass.
 
 ## Build and run
 
@@ -284,20 +310,23 @@ node --test scripts/run-wasm-browser-smoke.test.mjs
 | wasm `WebHostSurface` present path in Node fake canvas | verified | `node tests/wasm_smoke/run.mjs` passes with a presented 96x64 frame |
 | native-to-wasm pixel parity for the smoke scene | verified | checksums are identical: `2412021406753178770` |
 | real browser DOM Canvas2D `putImageData` / `getImageData` (headless Linux Chrome) | verified for the shared smoke scene | historical merged-main CI run `50534867927` observed Google Chrome `158.0.8127.88` present and read back 96x64 pixels with all checksums at `2412021406753178770` over 6144 pixels / 24576 bytes and byte-identical repeat runs |
-| WebGPU `GPUQueue.writeBuffer` transfer helper | implemented (bounded probe path only) | `tests/wasm_webgpu_probe/writebuffer.mjs` calls the platform `queue.writeBuffer` and fails closed; fake-queue contract tests prove argument/byte semantics; no real adapter observed locally, so no runtime transfer evidence is claimed |
-| WebGPU adapter/writeBuffer/shader/readback probe (headless Chrome) | unavailable locally | `requestAdapter()` returned `null` on Chrome for Testing 161 and Chrome 159 with SwiftShader/Vulkan flags; no Chrome binary in `PATH` on the slice machine records an explicit `skipped`; fail-closed probe records the exact stage, boundary `webgpu-unavailable-headless-chrome-not-hardware-gpu` |
+| WebGPU `GPUQueue.writeBuffer` transfer helper | implemented and observed in bounded software probe | `tests/wasm_webgpu_probe/writebuffer.mjs` calls the platform `queue.writeBuffer` and fails closed; fake-queue contract tests prove argument/byte semantics; the 2026-12-30 headless software Chromium probe observed byte-identical transfer readback, not a hardware queue |
+| WebGPU adapter/writeBuffer/shader/readback probe (headless Chrome) | observed in bounded headless software Chromium | two Chromium `161.0.8219.4` runs on 2026-12-30 (`SwiftShader/Vulkan`) passed with adapter, device, queue `writeBuffer`, shader pipeline, and 4x4 red readback evidence; boundary `webgpu-headless-swiftshader-vulkan-software-adapter-not-hardware-gpu-not-physical-browser-L3`; 2026-12-28 null-adapter trials remain historical absence evidence, and an ordinary no-browser `PATH` still records explicit `skipped` |
 | Full Sun WebGPU rendering / presentation | not implemented | no WebGPU renderer, swapchain, or Sun scene route exists; Canvas2D remains the default route |
-| real-device browser presentation | unknown | headless Linux CI Chrome is behavior evidence only; no physical-desktop/device browser L3 result is claimed |
+| real-device browser presentation | unknown | headless Linux CI Chrome Canvas2D and local headless software Chromium WebGPU probe evidence are behavior evidence only; no physical-desktop/device browser L3 result is claimed |
 | iOS / Android / HarmonyOS mobile wasm hosts | unknown | none has a mobile wasm host; iOS has a separate CPU/CoreText/UIKit `CALayer` simulator route whose bounded 17-capability report maps simulator-only iOS cells as 13 `supported` and 4 `partial` under boundary `ios-simulator-cpu-coretext-not-physical-device-L3`, Android has a partial CPU/JNI host-proof and APK route with host-simulated GLES only, and HarmonyOS has host-side checks with OHOS build/runtime unobserved; separate mobile routes do not promote a mobile wasm host |
 
 The Node smoke verifies the import contract, asset transfer, frame transfer,
 checksum, and PNG encoding. The browser smoke verifies the real DOM Canvas2D
 present/readback subset in headless Linux Chrome and uses the
-`real-browser-canvas2d-dom-not-webgpu` boundary. Neither route claims
-physical-browser L3, WebGPU rendering, or mobile wasm hosts, and neither
-promotes any mobile capability cell from the shared wasm smoke. The
-`GPUQueue.writeBuffer` helper is a bounded browser-platform transfer probe
-only; its fake-queue tests do not promote the web dimension beyond
-`partial`. The iOS parity cells are
+`real-browser-canvas2d-dom-not-webgpu` boundary. The separate headless
+software Chromium 161 WebGPU probe verifies only browser-platform adapter,
+`writeBuffer`, shader pipeline, and offscreen readback under
+`webgpu-headless-swiftshader-vulkan-software-adapter-not-hardware-gpu-not-physical-browser-L3`.
+Neither route claims physical-browser L3, hardware GPU, Sun WebGPU rendering
+or presentation, or mobile wasm hosts, and neither promotes any capability
+cell from the shared wasm smoke. The `GPUQueue.writeBuffer` helper and the
+headless software probe are bounded browser-platform capability observations
+only; they do not promote the web dimension beyond `partial`. The iOS parity cells are
 mapped only from the separate iOS CPU/CoreText simulator capability report;
 Android and HarmonyOS capability cells remain `unknown`.

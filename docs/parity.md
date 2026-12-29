@@ -152,9 +152,15 @@ offscreen plus hidden-HWND virtual-window behavior.
 
 The wasm-gc route is behavior evidence for the browser bridge in Node and
 headless Linux Chrome real DOM Canvas2D, with boundary
-`real-browser-canvas2d-dom-not-webgpu`; it is not physical-browser L3, WebGPU,
-or mobile evidence. The six native platform cells above remain the only parity
-cells.
+`real-browser-canvas2d-dom-not-webgpu`; it is not physical-browser L3 or mobile
+evidence. A separate bounded two-run headless software Chromium 161 probe on
+2026-12-30 observed a fallback SwiftShader adapter, device, byte-identical
+`queue.writeBuffer` readback, shader pipeline, and 4x4 all-red offscreen
+readback under boundary
+`webgpu-headless-swiftshader-vulkan-software-adapter-not-hardware-gpu-not-physical-browser-L3`;
+that is browser-platform capability evidence only, not hardware GPU, physical
+browser L3, presentMs, performance, or Sun WebGPU rendering/presentation. The
+six native platform cells above remain the only parity cells.
 
 ## Accessibility core evidence
 

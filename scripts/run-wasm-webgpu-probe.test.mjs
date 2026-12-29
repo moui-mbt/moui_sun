@@ -36,13 +36,19 @@ const listen = async () => {
 test("probe launch args enable SwiftShader WebGPU and never disable the GPU", () => {
   const args = buildProbeLaunchArgs({ headlessFlag: "--headless=new" });
   assert.ok(args.includes("--enable-unsafe-swiftshader"));
+  assert.ok(args.includes("--enable-unsafe-webgpu"));
   assert.ok(args.includes("--use-angle=swiftshader"));
+  assert.ok(args.includes("--use-vulkan=swiftshader"));
+  assert.ok(args.includes("--disable-vulkan-surface"));
   assert.ok(args.some(value => value.includes("WebGPU")));
   assert.ok(!args.includes("--disable-gpu"));
   assert.deepEqual([...WEBGPU_PROBE_LAUNCH_ARGS], [
     "--enable-unsafe-swiftshader",
+    "--enable-unsafe-webgpu",
     "--use-angle=swiftshader",
+    "--use-vulkan=swiftshader",
     "--enable-features=Vulkan,VulkanFromANGLE,DefaultANGLEVulkan,WebGPU",
+    "--disable-vulkan-surface",
   ]);
 });
 
@@ -199,8 +205,10 @@ test("normalizeProbeResult passes writeBuffer evidence through for a passed prob
         width: 4,
         height: 4,
         byteCount: 64,
-        bytesBase64: Buffer.alloc(64).toString("base64"),
-        checksum: "6515227295102406821",
+        bytesBase64: Buffer.from(
+          Array.from({ length: 16 }, () => [255, 0, 0, 255]).flat(),
+        ).toString("base64"),
+        checksum: "16824045258827521797",
         allRed: true,
       },
     },
@@ -208,6 +216,10 @@ test("normalizeProbeResult passes writeBuffer evidence through for a passed prob
     chrome,
   );
   assert.equal(report.status, "passed");
+  assert.equal(
+    report.evidenceBoundary,
+    "webgpu-headless-swiftshader-vulkan-software-adapter-not-hardware-gpu-not-physical-browser-L3",
+  );
   assert.deepEqual(report.writeBuffer, writeBuffer);
 });
 

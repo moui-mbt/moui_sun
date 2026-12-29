@@ -19,6 +19,7 @@ import { fileURLToPath } from "node:url";
 
 import {
   EVIDENCE_BOUNDARY,
+  EVIDENCE_BOUNDARY_PASSED,
   PROBE_LABEL,
   REPORT_KIND,
   REPORT_SCHEMA_VERSION,
@@ -88,8 +89,11 @@ export const findSystemBrowser = () => {
 
 export const WEBGPU_PROBE_LAUNCH_ARGS = Object.freeze([
   "--enable-unsafe-swiftshader",
+  "--enable-unsafe-webgpu",
   "--use-angle=swiftshader",
+  "--use-vulkan=swiftshader",
   "--enable-features=Vulkan,VulkanFromANGLE,DefaultANGLEVulkan,WebGPU",
+  "--disable-vulkan-surface",
 ]);
 
 export const buildProbeLaunchArgs = browser => [
@@ -691,6 +695,7 @@ export const normalizeProbeResult = (pageResult, browser, chrome) => {
   }
   return {
     ...base,
+    evidenceBoundary: EVIDENCE_BOUNDARY_PASSED,
     status: "passed",
     attempts: pageResult.attempts,
     adapter: pageResult.adapter,

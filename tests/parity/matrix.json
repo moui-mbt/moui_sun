@@ -967,7 +967,8 @@
     "verified": [
       "wasm-core-tests",
       "wasm-canvas-smoke",
-      "wasm-browser-smoke"
+      "wasm-browser-smoke",
+      "wasm-webgpu-probe"
     ],
     "documentation": "wasm-route-doc",
     "checksum": "2412021406753178770",
@@ -1020,6 +1021,61 @@
       },
       "evidenceBoundary": "real-browser-canvas2d-dom-not-webgpu"
     },
+    "webgpuProbe": {
+      "observedAt": "2026-12-30",
+      "repeatRuns": 2,
+      "repeatStable": true,
+      "repeatExcludedFields": ["generatedAt", "browser.remoteDebuggingPort"],
+      "reports": [
+        "tests/wasm_webgpu_probe/evidence/2026-12-30-run1.json",
+        "tests/wasm_webgpu_probe/evidence/2026-12-30-run2.json"
+      ],
+      "repeatRecord": "tests/wasm_webgpu_probe/evidence/2026-12-30-repeat.md",
+      "chromiumBinary": "/home/chuang/.cache/ms-playwright/chromium-1260/chrome-linux64/chrome",
+      "pathSymlink": "/tmp/moui-chrome-path/chrome",
+      "browser": "chrome",
+      "binaryVersion": "Google Chrome for Testing 161.0.8219.4",
+      "version": "Chrome/161.0.8219.4",
+      "headlessFlag": "--headless=new",
+      "launchArgs": [
+        "--headless=new",
+        "--enable-unsafe-swiftshader",
+        "--enable-unsafe-webgpu",
+        "--use-angle=swiftshader",
+        "--use-vulkan=swiftshader",
+        "--enable-features=Vulkan,VulkanFromANGLE,DefaultANGLEVulkan,WebGPU",
+        "--disable-vulkan-surface"
+      ],
+      "adapter": {
+        "vendor": "google",
+        "architecture": "swiftshader",
+        "isFallbackAdapter": true,
+        "features": 21,
+        "limits": 31,
+        "infoSource": "adapter.info"
+      },
+      "devicePresent": true,
+      "shader": {
+        "compiled": true,
+        "pipelineCreated": true
+      },
+      "writeBuffer": {
+        "byteOffset": 0,
+        "byteCount": 32,
+        "byteIdentical": true,
+        "checksum": "2096891117326275824"
+      },
+      "readback": {
+        "width": 4,
+        "height": 4,
+        "rowStrideBytes": 256,
+        "byteCount": 64,
+        "allRed": true,
+        "checksum": "16824045258827521797"
+      },
+      "evidenceBoundary": "webgpu-headless-swiftshader-vulkan-software-adapter-not-hardware-gpu-not-physical-browser-L3",
+      "hostContext": "shared, busy host; bounded capability observation only, not quiet-host, presentMs, performance, gate-pass, or physical-browser L3 evidence"
+    },
     "prerebaseObservation": {
       "observedAt": "2026-12-21",
       "run": "https://github.com/moui-mbt/moui_sun/actions/runs/50657952269",
@@ -1043,11 +1099,12 @@
       "evidenceBoundary": "real-browser-canvas2d-dom-not-webgpu"
     },
     "unknown": [
-      "real GPUQueue.writeBuffer runtime observation (no adapter observed)",
+      "full Sun WebGPU rendering/presentation (bounded headless software-adapter capability probe only)",
+      "hardware GPU adapter runtime evidence",
       "physical/real-device browser presentation",
       "mobile wasm hosts"
     ],
-    "boundary": "The route remains partial and behavior-only. Historical merged-main Linux CI run 50534867927 observed wasm-gc core 813/813 and scene 2/2 tests, Node fake-canvas smoke, and headless Chrome real DOM Canvas2D evidence proving only real-browser-canvas2d-dom-not-webgpu; historical pre-rebase PR #37 CI run 50657952269 Linux job 156314066959 at code commit 0c82cbd492edaf9e7bcb0fdbbcf0a4dbd75d01b3 on old base c576cfb9825f0cc7c89a1bb74370e77d465a2a3c re-observed wasm-gc core 813/813, scene 2/2, browser validator 11/11, smoke runner 4/4, Chrome 158.0.8127.88, checksum 2412021406753178770, and two stable runs under the same boundary. That pre-rebase observation is not final-tree evidence; PR #37 later merged as af2812dbe7091ba88bd418297c32b64d556a9c62 after final rebased head 915d74415722ac4daa990a36b8f1c1a3c9488df0 passed PR CI run 50794680033 and merged-main CI run 50950272739, carrying the final wasm evidence. WebGPU rendering is not implemented (only the bounded GPUQueue.writeBuffer transfer helper, proven by fake-queue contract tests, exists; no real adapter transfer observed), physical/real-device browser L3 is not observed, mobile wasm hosts remain unknown, and mobile capability cells are not promoted."
+    "boundary": "The route remains partial and behavior-only. Historical merged-main Linux CI run 50534867927 observed wasm-gc core 813/813 and scene 2/2 tests, Node fake-canvas smoke, and headless Chrome real DOM Canvas2D evidence proving only real-browser-canvas2d-dom-not-webgpu; historical pre-rebase PR #37 CI run 50657952269 Linux job 156314066959 at code commit 0c82cbd492edaf9e7bcb0fdbbcf0a4dbd75d01b3 on old base c576cfb9825f0cc7c89a1bb74370e77d465a2a3c re-observed wasm-gc core 813/813, scene 2/2, browser validator 11/11, smoke runner 4/4, Chrome 158.0.8127.88, checksum 2412021406753178770, and two stable runs under the same boundary. That pre-rebase observation is not final-tree evidence; PR #37 later merged as af2812dbe7091ba88bd418297c32b64d556a9c62 after final rebased head 915d74415722ac4daa990a36b8f1c1a3c9488df0 passed PR CI run 50794680033 and merged-main CI run 50950272739, carrying the final wasm evidence. A separate local bounded two-run headless software Chromium 161.0.8219.4 WebGPU probe on 2026-12-30 observed a fallback SwiftShader adapter, device present, byte-identical queue writeBuffer readback checksum 2096891117326275824, compiled shader and created render pipeline, and 4x4 all-red offscreen readback checksum 16824045258827521797 under boundary webgpu-headless-swiftshader-vulkan-software-adapter-not-hardware-gpu-not-physical-browser-L3. That proves only a browser-platform capability observation on shared busy host headless software Chromium (SwiftShader/Vulkan); full Sun WebGPU rendering/presentation is not implemented, hardware-GPU and physical/real-device browser L3 evidence are not observed, no presentMs/performance/gate-pass/capability-promotion claim exists, mobile wasm hosts remain unknown, and mobile capability cells are not promoted."
   },
   "vulkanEvidence": {
     "status": "partial",

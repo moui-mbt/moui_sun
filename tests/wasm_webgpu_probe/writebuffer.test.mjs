@@ -229,3 +229,39 @@ test("readBackWriteBufferProbe returns the mapped bytes and unmaps", async () =>
   assert.deepEqual([...result.bytes], [1, 2]);
   assert.equal(unmapped, true);
 });
+
+test("readBackWriteBufferProbe copies an ArrayBuffer mapped range before unmap", async () => {
+  const backing = new ArrayBuffer(4);
+  new Uint8Array(backing).set([1, 2, 3, 4]);
+  let unmapped = false;
+  const buffer = {
+    async mapAsync(mode) {
+      assert.equal(mode, 1);
+    },
+    getMappedRange: (offset, length) => {
+      assert.equal(offset, 0);
+      assert.equal(length, 4);
+      return backing;
+    },
+    unmap: () => {
+      unmapped = true;
+    },
+  };
+  const result = await readBackWriteBufferProbe({ buffer, byteCount: 4 });
+  assert.equal(result.ok, true);
+  assert.deepEqual([...result.bytes], [1, 2, 3, 4]);
+  assert.notEqual(result.bytes.buffer, backing);
+  assert.equal(unmapped, true);
+});
+
+test("readBackWriteBufferProbe rejects an unexpected mapped range shape", async () => {
+  const buffer = {
+    mapAsync: async () => {},
+    getMappedRange: () => ({ bytes: [1, 2] }),
+    unmap: () => {},
+  };
+  assert.deepEqual(
+    await readBackWriteBufferProbe({ buffer, byteCount: 2 }),
+    { ok: false, stage: "getMappedRange" },
+  );
+});
