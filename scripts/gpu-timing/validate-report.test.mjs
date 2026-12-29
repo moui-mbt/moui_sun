@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { validateTimingReport, medianOf, p95Of } from "./validate-report.mjs";
 
-const EXPECTED_SCENES = ["rect", "rounded", "gradient", "clip", "transform"];
+const EXPECTED_SCENES = ["rect", "rounded", "gradient", "shadow", "clip", "transform"];
 
 function validReport() {
   const identity = {
@@ -54,13 +54,13 @@ function validReport() {
   };
 }
 
-test("valid five-scene report passes and recomputes statistics from raw samples", () => {
+test("valid six-scene report passes and recomputes statistics from raw samples", () => {
   const result = validateTimingReport(validReport());
   assert.equal(result.ok, true, result.errors.join("; "));
   assert.equal(result.summary.runs, 2);
-  assert.equal(result.summary.runEntries, 10);
-  assert.equal(result.summary.pooledSampleCount, 70);
-  assert.equal(result.summary.perScene.length, 5);
+  assert.equal(result.summary.runEntries, 12);
+  assert.equal(result.summary.pooledSampleCount, 84);
+  assert.equal(result.summary.perScene.length, 6);
   assert.deepEqual(
     result.summary.perScene.map((entry) => entry.scene),
     EXPECTED_SCENES,
@@ -148,7 +148,7 @@ test("correctness hashes must agree and be non-clear", () => {
 
 test("two runs and warmup/iterations protocol are enforced", () => {
   const oneRun = validReport();
-  oneRun.runs = oneRun.runs.slice(0, 5);
+  oneRun.runs = oneRun.runs.slice(0, 6);
   assert.equal(validateTimingReport(oneRun).ok, false);
   const warmup = validReport();
   warmup.warmup = 0;
@@ -160,7 +160,7 @@ test("two runs and warmup/iterations protocol are enforced", () => {
 
 test("wrong scene order fails", () => {
   const swapped = validReport();
-  swapped.scenes = ["rounded", "rect", "gradient", "clip", "transform"];
+  swapped.scenes = ["rounded", "rect", "gradient", "shadow", "clip", "transform"];
   assert.equal(validateTimingReport(swapped).ok, false);
   const misplaced = validReport();
   misplaced.runs[1].scene = "rect";
@@ -169,16 +169,37 @@ test("wrong scene order fails", () => {
 
 test("missing scene fails", () => {
   const report = validReport();
-  report.scenes = ["rect", "rounded", "gradient", "clip"];
+  report.scenes = ["rect", "rounded", "gradient", "shadow", "clip"];
   report.runs = report.runs.filter((run) => run.scene !== "transform");
   assert.equal(validateTimingReport(report).ok, false);
 });
 
 test("extra scenes fail", () => {
   const report = validReport();
-  report.scenes = [...EXPECTED_SCENES, "shadow"];
+  report.scenes = [...EXPECTED_SCENES, "text"];
   assert.equal(validateTimingReport(report).ok, false);
-  const text = validReport();
-  text.scenes = [...EXPECTED_SCENES, "text"];
-  assert.equal(validateTimingReport(text).ok, false);
+  const duplicate = validReport();
+  duplicate.scenes = [...EXPECTED_SCENES, "shadow"];
+  assert.equal(validateTimingReport(duplicate).ok, false);
+});
+
+test("missing shadow scene fails", () => {
+  const report = validReport();
+  report.scenes = ["rect", "rounded", "gradient", "clip", "transform"];
+  report.runs = report.runs.filter((run) => run.scene !== "shadow");
+  assert.equal(validateTimingReport(report).ok, false);
+});
+
+test("shadow run with incomplete queries fails", () => {
+  const report = validReport();
+  const shadowRun = report.runs.find((run) => run.scene === "shadow");
+  shadowRun.queryCompleteCount = 6;
+  assert.equal(validateTimingReport(report).ok, false);
+});
+
+test("shadow hash mismatch fails", () => {
+  const report = validReport();
+  const shadowRun = report.runs.find((run) => run.scene === "shadow");
+  shadowRun.correctness.hashFinal = "42";
+  assert.equal(validateTimingReport(report).ok, false);
 });

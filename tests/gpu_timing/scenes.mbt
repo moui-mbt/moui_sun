@@ -1,11 +1,14 @@
 ///|
-/// GPU timing scene builders. Slice 2 implements `rect`, `rounded`,
-/// `gradient`, `clip`, and `transform`, each duplicated byte-for-byte from
-/// `tests/cpu_bench/scenes.mbt` because the CPU bench is an executable
-/// package and cannot be imported. The builders must stay byte-for-byte
-/// equivalent: same clear, same geometry, same colours, same brush
-/// endpoints, same transform matrices, same clip rects. The ordered scene
-/// list is `rect`, `rounded`, `gradient`, `clip`, `transform`.
+/// GPU timing scene builders. Slice 3 implements `rect`, `rounded`,
+/// `gradient`, `shadow`, `clip`, and `transform`, each duplicated
+/// byte-for-byte from `tests/cpu_bench/scenes.mbt` because the CPU bench is
+/// an executable package and cannot be imported. The builders must stay
+/// byte-for-byte equivalent: same clear, same geometry, same colours, same
+/// brush endpoints, same transform matrices, same clip rects, same shadow
+/// specs and blur filter. The ordered scene list is `rect`, `rounded`,
+/// `gradient`, `shadow`, `clip`, `transform`. `shadow` is the only scene
+/// with an offscreen pass: its `PushFilter` blur group lowers to
+/// owner-tagged children plus two pipeline-3 separable-blur composites.
 struct GpuTimingScene {
   id : String
   description : String
@@ -189,6 +192,50 @@ fn gpu_timing_scene_gradient() -> GpuTimingScene {
 }
 
 ///|
+fn gpu_timing_scene_shadow() -> GpuTimingScene {
+  let commands : Array[@core.DrawCommand] = [
+    @core.DrawCommand::Clear(@core.Color::rgba(r=0.95, g=0.95, b=0.96)),
+  ]
+  for index in 0..<4 {
+    let x = 22.0 + (index % 2).to_double() * 238.0
+    let y = 22.0 + (index / 2).to_double() * 238.0
+    commands.push(
+      @core.DrawCommand::DrawShadow(
+        @core.ShadowSpec::new(
+          rect=gpu_timing_rounded(x, y, 210.0, 210.0, 22.0),
+          color=@core.Color::rgba(r=0.0, g=0.0, b=0.0, a=0.35),
+          offset=@core.Point::new(x=0.0, y=8.0),
+          blur_radius=14.0,
+          spread=0.0,
+        ),
+      ),
+    )
+    commands.push(
+      @core.DrawCommand::FillRoundedRect(
+        gpu_timing_rounded(x, y, 210.0, 210.0, 22.0),
+        @core.Color::rgba(r=1.0, g=1.0, b=1.0),
+      ),
+    )
+  }
+  commands.push(@core.DrawCommand::PushFilter(@core.FilterEffect::Blur(8.0)))
+  for index in 0..<3 {
+    let x = 80.0 + index.to_double() * 130.0
+    commands.push(
+      @core.DrawCommand::FillRoundedRect(
+        gpu_timing_rounded(x, 280.0, 110.0, 36.0, 18.0),
+        @core.Color::rgba(r=0.18, g=0.42, b=0.86, a=0.65),
+      ),
+    )
+  }
+  commands.push(@core.DrawCommand::PopFilter)
+  {
+    id: "shadow",
+    description: "four cached rounded shadows plus one live full-surface blur filter",
+    commands,
+  }
+}
+
+///|
 fn gpu_timing_scene_clip() -> GpuTimingScene {
   let commands : Array[@core.DrawCommand] = [
     @core.DrawCommand::Clear(@core.Color::rgba(r=0.96, g=0.97, b=0.99)),
@@ -277,6 +324,7 @@ fn gpu_timing_scenes() -> Array[GpuTimingScene] {
     gpu_timing_scene_rect(),
     gpu_timing_scene_rounded(),
     gpu_timing_scene_gradient(),
+    gpu_timing_scene_shadow(),
     gpu_timing_scene_clip(),
     gpu_timing_scene_transform(),
   ]

@@ -1,5 +1,5 @@
 ///|
-/// Displayless Sun GPU timing harness (slice 2: Vulkan, five pipeline-0 scenes).
+/// Displayless Sun GPU timing harness (slice 3: Vulkan, six scenes (five pipeline-0 plus shadow blur passes)).
 ///
 /// Protocol per run: create a timing session, take two correctness captures
 /// (byte-identical, nonempty, non-clear, per-scene pixel invariants), run the
@@ -52,7 +52,7 @@ let gpu_timing_schema_version : Int32 = 1
 ///|
 fn gpu_timing_usage() -> String {
   "usage: moon run tests/gpu_timing --target native -- [options]\n" +
-  "  --backend <vulkan>   only Vulkan is implemented in slice 2\n" +
+  "  --backend <vulkan>   only Vulkan is implemented in slice 3\n" +
   "  --warmup <n>         untimed warmup draws (default 1, minimum 1)\n" +
   "  --samples <n>        timed samples per run (default 7, minimum 7)\n" +
   "  --runs <n>           full runs (default 2, minimum 2)\n" +
@@ -137,7 +137,7 @@ fn gpu_timing_parse_options(args : Array[String]) -> GpuTimingOptions raise {
   }
   if options.backend != "vulkan" {
     raise GpuTimingError(
-      "backend '\{options.backend}' is not implemented in slice 2 (Vulkan only)",
+      "backend '\{options.backend}' is not implemented in slice 3 (Vulkan only)",
     )
   }
   if options.warmup < 1 {
@@ -150,7 +150,7 @@ fn gpu_timing_parse_options(args : Array[String]) -> GpuTimingOptions raise {
     raise GpuTimingError("--runs must be at least 2")
   }
   if options.iterations != 1 {
-    raise GpuTimingError("--iterations must be exactly 1 in slice 2")
+    raise GpuTimingError("--iterations must be exactly 1 in slice 3")
   }
   options
 }
@@ -224,6 +224,41 @@ fn gpu_timing_pixel_at(
 /// Rect fixture invariants: the first cell (0,0) is translucent blue
 /// (row+column % 3 == 0), the second cell (0,1) is opaque orange, and the
 /// gap between cells is clear. Tolerances mirror the smoke gates.
+
+///|
+/// Shadow fixture invariants: the first rounded card (22,22,210x210) is
+/// opaque white in its interior, its offset shadow darkens the clear just
+/// below the card, and the blurred blue strip (280,110x36) survives the
+/// separable blur with its centre still blue-ish. Clear is
+/// (0.95, 0.95, 0.96).
+fn gpu_timing_check_shadow_invariants(pixels : Bytes, width : Int32) -> Unit {
+  let (r0, g0, b0, a0) = gpu_timing_pixel_at(pixels, width, 127, 127)
+  if (r0 - 255).abs() > 16 ||
+    (g0 - 255).abs() > 16 ||
+    (b0 - 255).abs() > 16 ||
+    a0 < 200 {
+    gpu_timing_fail(
+      "shadow card interior was rgba(\{r0}, \{g0}, \{b0}, \{a0}); expected white",
+    )
+  }
+  let (rs, gs, bs, as_) = gpu_timing_pixel_at(pixels, width, 127, 240)
+  if rs > 225 || gs > 225 || bs > 225 || as_ < 180 {
+    gpu_timing_fail(
+      "shadow below card was rgba(\{rs}, \{gs}, \{bs}, \{as_}); expected darkened shadow",
+    )
+  }
+  let (r2, g2, b2, a2) = gpu_timing_pixel_at(pixels, width, 135, 298)
+  if (r2 - 119).abs() > 24 ||
+    (g2 - 159).abs() > 24 ||
+    (b2 - 232).abs() > 24 ||
+    a2 < 200 {
+    gpu_timing_fail(
+      "blurred strip was rgba(\{r2}, \{g2}, \{b2}, \{a2}); expected blue blur",
+    )
+  }
+}
+
+///|
 fn gpu_timing_check_rect_invariants(
   pixels : Bytes,
   width : Int32,
@@ -275,6 +310,7 @@ fn gpu_timing_check_scene_invariants(
     "rect" => gpu_timing_check_rect_invariants(pixels, width, clear)
     "rounded" => gpu_timing_check_rounded_invariants(pixels, width)
     "gradient" => gpu_timing_check_gradient_invariants(pixels, width)
+    "shadow" => gpu_timing_check_shadow_invariants(pixels, width)
     "clip" => gpu_timing_check_clip_invariants(pixels, width)
     "transform" => gpu_timing_check_transform_invariants(pixels, width)
     _ => gpu_timing_fail("unknown timing scene: \{scene.id}")

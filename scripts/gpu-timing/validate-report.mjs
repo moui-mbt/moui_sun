@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Fail-closed validator for the displayless Sun GPU timing report
-// (slice 2: Vulkan, five pipeline-0 scenes). Recomputes medians/p95 from
+// (slice 3: Vulkan, six scenes: five pipeline-0 plus shadow blur passes).
+// Recomputes medians/p95 from
 // raw samples, requires every sample finite and gpu_ns > 0, requires
 // exactly 7 samples per run entry (warmup 1, iterations 1) and exactly 2
 // runs of the ordered five-scene list (10 run entries), requires the
@@ -10,7 +11,7 @@
 import { readFileSync } from "node:fs";
 
 const EXPECTED_DEVICE = "llvmpipe (LLVM 20.1.2, 256 bits)";
-const EXPECTED_SCENES = ["rect", "rounded", "gradient", "clip", "transform"];
+const EXPECTED_SCENES = ["rect", "rounded", "gradient", "shadow", "clip", "transform"];
 const EXPECTED_RUN_ENTRIES = EXPECTED_SCENES.length * 2;
 
 export function sortedCopy(values) {
@@ -54,10 +55,10 @@ export function validateTimingReport(report) {
   if (report.warmup !== 1) fail("warmup must be 1");
   if (report.iterations !== 1) fail("iterations must be 1");
   if (report.pairedRatio !== null) {
-    fail("pairedRatio must be null in slice 2 (no paired comparison exists)");
+    fail("pairedRatio must be null in slice 3 (no paired comparison exists)");
   }
   if (report.superiorityClaim !== false) {
-    fail("superiorityClaim must be false in slice 2");
+    fail("superiorityClaim must be false in slice 3");
   }
 
   const identity = report.identity;

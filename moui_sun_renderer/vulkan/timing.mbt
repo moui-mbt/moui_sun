@@ -109,7 +109,7 @@ fn vulkan_timing_parse_int(text : StringView) -> Int32? {
 }
 
 ///|
-#borrow(vertices, items, shapes, info)
+#borrow(vertices, items, shapes, layers, info)
 extern "C" fn vulkan_timing_begin_raw(
   width : Int32,
   height : Int32,
@@ -123,6 +123,8 @@ extern "C" fn vulkan_timing_begin_raw(
   item_bytes : Int32,
   shapes : Bytes,
   shape_bytes : Int32,
+  layers : Bytes,
+  layer_bytes : Int32,
   info : Bytes,
   info_bytes : Int32,
 ) -> UInt64 = "moui_vulkan_timing_begin"
@@ -212,7 +214,63 @@ pub fn SunGpuTimingSession::device_height(self : SunGpuTimingSession) -> Int32 {
 /// Create a displayless timing session. Probes the device, requires CPU
 /// `llvmpipe` identity and real timestamp support, lowers the command batch
 /// once and builds the target, pipeline, vertex buffer and query pool once.
-/// Only visual (pipeline 0) batches are accepted in this slice.
+/// Visual (pipeline 0) batches and batches whose only offscreen passes are
+/// `PushFilter`/`PopFilter` blur groups (pipeline-3 composites over
+/// owner-tagged children) are accepted; the native session renders pass
+/// records deepest-first into per-slot offscreen targets and composites them
+/// into the main pass. Other offscreen scopes stay rejected.
+
+///|
+/// Timing batches accept the visual command subset plus `PushFilter` blur
+/// scopes (closed by `PopFilter`) and nothing else offscreen. The native
+/// session renders those scopes as separable-blur pass records; layers,
+/// rounded/path clips, text, images and shader effects stay rejected so no
+/// command is ever silently dropped from a timed frame.
+pub fn vulkan_timing_commands_supported(
+  commands : Array[@core.DrawCommand],
+) -> Bool {
+  let mut filter_depth = 0
+  for command in commands {
+    match command {
+      @core.PushFilter(@core.FilterEffect::Blur(_)) =>
+        filter_depth = filter_depth + 1
+      @core.PushFilter(_) => return false
+      @core.PopFilter => {
+        if filter_depth <= 0 {
+          return false
+        }
+        filter_depth = filter_depth - 1
+      }
+      @core.PushLayer(_)
+      | @core.PopLayer
+      | @core.BeginRetainedLayer(_)
+      | @core.EndRetainedLayer(_)
+      | @core.PushRoundedClip(_)
+      | @core.PopRoundedClip
+      | @core.PushPathClip(_)
+      | @core.PopPathClip
+      | @core.DrawText(_)
+      | @core.DrawImage(_)
+      | @core.DrawShaderEffect(_) => return false
+      _ => ()
+    }
+  }
+  if filter_depth != 0 {
+    return false
+  }
+  // The visual gate rejects PushFilter/PopFilter themselves; strip them and
+  // let it judge every remaining command exactly as before.
+  let visual : Array[@core.DrawCommand] = []
+  for command in commands {
+    match command {
+      @core.PushFilter(_) | @core.PopFilter => ()
+      _ => visual.push(command)
+    }
+  }
+  vulkan_commands_supported(visual)
+}
+
+///|
 pub fn vulkan_timing_session(
   width~ : Int32,
   height~ : Int32,
@@ -228,7 +286,7 @@ pub fn vulkan_timing_session(
   guard device_width > 0 && device_height > 0 else {
     return Err(SunGpuTimingInvalidSize)
   }
-  guard vulkan_commands_supported(commands) else {
+  guard vulkan_timing_commands_supported(commands) else {
     return Err(SunGpuTimingUnsupportedCommands)
   }
   let probe = vulkan_probe()
@@ -244,6 +302,7 @@ pub fn vulkan_timing_session(
   let vertices = geometry.vertices()
   let items = geometry.items()
   let shapes = geometry.shapes()
+  let layers = geometry.layers()
   if vertices.is_empty() || items.is_empty() || shapes.is_empty() {
     return Err(SunGpuTimingUnsupportedCommands)
   }
@@ -261,6 +320,8 @@ pub fn vulkan_timing_session(
     items.length(),
     shapes,
     shapes.length(),
+    layers,
+    layers.length(),
     info,
     info.length(),
   )

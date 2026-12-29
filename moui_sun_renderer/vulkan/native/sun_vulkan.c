@@ -54,6 +54,9 @@ typedef void *SunVkLibrary;
 #define SUN_VK_SHAPE_FLOATS 36
 #define SUN_VK_SHAPE_BYTES 144
 #define SUN_VK_PUSH_BYTES 80
+// One layer record: 7 int32 + 4 float32 (44 bytes), matching
+// MetalFrameGeometry::layer_bytes.
+#define SUN_VK_LAYER_RECORD_BYTES 44
 
 #define SUN_VK_OK 1
 #define SUN_VK_LOADER_MISSING 2
@@ -4748,18 +4751,35 @@ typedef struct {
   uint8_t *shapes_copy;
   int32_t shapes_bytes;
   int32_t initialized;
+  VkPipeline composite_pipeline;
+  VkPipeline *pass_pipelines;
+  VkPipeline *pass_composite_pipelines;
+  SunVkTarget *pass_targets;
+  VkDescriptorSet *pass_sets;
+  VkDescriptorPool *pass_pools;
+  VkImageView *pass_sampled_views;
+  VkSampler *pass_samplers;
+  uint8_t *layers_copy;
+  int32_t layers_bytes;
+  int32_t pass_count;
 } SunVkTimingSession;
+
+
 
 // Shared validation of the wire payload used by both the proof pass and the
 // timing session. Returns the item count on success, -1 on rejection.
 static int32_t sun_vk_timing_validate_payload(
   const uint8_t *vertices, int32_t vertex_bytes, const uint8_t *items,
-  int32_t item_bytes, const uint8_t *shapes, int32_t shape_bytes) {
+  int32_t item_bytes, const uint8_t *shapes, int32_t shape_bytes,
+  const uint8_t *layers, int32_t layer_bytes) {
   if (vertex_bytes < 0 || item_bytes < 0 || shape_bytes < 0 ||
+      layer_bytes < 0 ||
       vertex_bytes % SUN_VK_VERTEX_BYTES != 0 ||
       item_bytes % SUN_VK_ITEM_BYTES != 0 ||
+      layer_bytes % SUN_VK_LAYER_RECORD_BYTES != 0 ||
       (vertices == NULL && vertex_bytes != 0) ||
-      (items == NULL && item_bytes != 0) || shapes == NULL) {
+      (items == NULL && item_bytes != 0) || shapes == NULL ||
+      (layers == NULL && layer_bytes != 0)) {
     return -1;
   }
   int32_t vertex_count = vertex_bytes / SUN_VK_VERTEX_BYTES;
@@ -4768,18 +4788,51 @@ static int32_t sun_vk_timing_validate_payload(
       (uint64_t) item_count * (uint64_t) SUN_VK_SHAPE_BYTES) {
     return -1;
   }
+  int32_t pass_count = layer_bytes / SUN_VK_LAYER_RECORD_BYTES;
   for (int32_t index = 0; index < item_count; index++) {
     const uint8_t *item = items + index * SUN_VK_ITEM_BYTES;
     int32_t pipeline = sun_vk_read_i32(item, 24);
+    int32_t texture_key = sun_vk_read_i32(item, 28);
     int32_t owner = sun_vk_read_i32(item, 32);
-    if ((pipeline != 0 && pipeline != 1 && pipeline != 2 && pipeline != 3) ||
-        (owner != -1 && owner != 0)) {
+    // Pipelines 0 (visual) and 3 (composite) only. A composite must sample
+    // a pass slot; every other owner belongs to a pass whose child range is
+    // validated against the layer records below. Discarded owner -2 items
+    // are never drawn by any pass, so they are rejected here too.
+    if (pipeline != 0 && pipeline != 3) {
+      return -1;
+    }
+    if (pipeline == 3 &&
+        (texture_key < 0 || texture_key >= pass_count)) {
+      return -1;
+    }
+    if (owner == -2 || owner < -1 || owner >= pass_count) {
       return -1;
     }
     int32_t first = sun_vk_read_i32(item, 0);
     int32_t count = sun_vk_read_i32(item, 4);
     if (first < 0 || count <= 0 || first + count > vertex_count) {
       return -1;
+    }
+  }
+  for (int32_t slot = 0; slot < pass_count; slot++) {
+    int32_t device_x = sun_vk_read_i32(layers + slot * SUN_VK_LAYER_RECORD_BYTES, 0);
+    int32_t device_y = sun_vk_read_i32(layers + slot * SUN_VK_LAYER_RECORD_BYTES, 4);
+    int32_t device_width = sun_vk_read_i32(layers + slot * SUN_VK_LAYER_RECORD_BYTES, 8);
+    int32_t device_height = sun_vk_read_i32(layers + slot * SUN_VK_LAYER_RECORD_BYTES, 12);
+    int32_t child_first = sun_vk_read_i32(layers + slot * SUN_VK_LAYER_RECORD_BYTES, 16);
+    int32_t child_count = sun_vk_read_i32(layers + slot * SUN_VK_LAYER_RECORD_BYTES, 20);
+    if (device_width <= 0 || device_height <= 0 || device_x < 0 ||
+        device_y < 0 || child_first < 0 || child_count <= 0 ||
+        child_first + child_count > item_count) {
+      return -1;
+    }
+    // Every child of a pass must be tagged with that pass's owner.
+    for (int32_t rel = 0; rel < child_count; rel++) {
+      const uint8_t *child =
+        items + (child_first + rel) * SUN_VK_ITEM_BYTES;
+      if (sun_vk_read_i32(child, 32) != slot) {
+        return -1;
+      }
     }
   }
   return item_count;
@@ -4807,6 +4860,14 @@ static void sun_vk_timing_destroy_resources(SunVkTimingSession *session) {
   }
   free(session->items_copy);
   free(session->shapes_copy);
+  free(session->layers_copy);
+  free(session->pass_pipelines);
+  free(session->pass_composite_pipelines);
+  free(session->pass_targets);
+  free(session->pass_sets);
+  free(session->pass_pools);
+  free(session->pass_sampled_views);
+  free(session->pass_samplers);
   sun_vk_destroy_target(context, &session->target);
   memset(session, 0, sizeof(*session));
 }
@@ -4826,95 +4887,28 @@ static void sun_vk_timing_dispose(SunVkTimingSession *session) {
   free(session);
 }
 
+static void sun_vk_timing_record_frame(SunVkTimingSession *session,
+                                       VkCommandBuffer command_buffer,
+                                       const uint8_t *items,
+                                       int32_t item_count);
+
+static void sun_vk_timing_image_barrier(SunVkContext *context,
+                                        VkCommandBuffer command_buffer,
+                                        VkImage image, VkFlags src_access,
+                                        VkFlags dst_access,
+                                        uint32_t src_stage,
+                                        uint32_t dst_stage,
+                                        uint32_t old_layout,
+                                        uint32_t new_layout);
+
 static int sun_vk_timing_record_draws(
   SunVkTimingSession *session, VkCommandBuffer command_buffer, int32_t width,
   int32_t height, const uint8_t *items, int32_t item_count,
   const uint8_t *shapes) {
-  SunVkContext *context = session->context;
-  VkViewport viewport;
-  memset(&viewport, 0, sizeof(viewport));
-  viewport.width = (float) width;
-  viewport.height = (float) height;
-  viewport.minDepth = 0.0f;
-  viewport.maxDepth = 1.0f;
-  context->api.cmd_set_viewport(command_buffer, 0, 1, &viewport);
-  VkDeviceSize vertex_offset = 0;
-  context->api.cmd_bind_vertex_buffers(command_buffer, 0, 1,
-                                       &session->vertex_buffer,
-                                       &vertex_offset);
-  for (int32_t index = 0; index < item_count; index++) {
-    const uint8_t *item = items + index * SUN_VK_ITEM_BYTES;
-    int32_t x = sun_vk_read_i32(item, 8);
-    int32_t y = sun_vk_read_i32(item, 12);
-    int32_t item_width = sun_vk_read_i32(item, 16);
-    int32_t item_height = sun_vk_read_i32(item, 20);
-    if (x < 0) {
-      item_width += x;
-      x = 0;
-    }
-    if (y < 0) {
-      item_height += y;
-      y = 0;
-    }
-    if (x + item_width > width) {
-      item_width = width - x;
-    }
-    if (y + item_height > height) {
-      item_height = height - y;
-    }
-    if (item_width <= 0 || item_height <= 0) {
-      continue;
-    }
-    context->api.cmd_bind_pipeline(command_buffer,
-                                   VK_PIPELINE_BIND_POINT_GRAPHICS,
-                                   session->pipeline);
-    VkRect2D scissor;
-    memset(&scissor, 0, sizeof(scissor));
-    scissor.offset.x = x;
-    scissor.offset.y = y;
-    scissor.extent.width = (uint32_t) item_width;
-    scissor.extent.height = (uint32_t) item_height;
-    context->api.cmd_set_scissor(command_buffer, 0, 1, &scissor);
-    float push_constants[20];
-    memset(push_constants, 0, sizeof(push_constants));
-    push_constants[0] = 1.0f;
-    push_constants[1] = -1.0f;
-    push_constants[2] = 0.0f;
-    push_constants[3] = 0.0f;
-    const uint8_t *shape = shapes + index * SUN_VK_SHAPE_BYTES;
-    for (int i = 0; i < 16; i++) {
-      push_constants[4 + i] = sun_vk_read_f32(shape, (size_t) i * 4);
-    }
-    context->api.cmd_push_constants(command_buffer,
-                                    context->pipeline_layout,
-                                    VK_SHADER_STAGE_ALL_GRAPHICS, 0,
-                                    SUN_VK_PUSH_BYTES, push_constants);
-    context->api.cmd_draw(command_buffer, (uint32_t) sun_vk_read_i32(item, 4),
-                          1, (uint32_t) sun_vk_read_i32(item, 0), 0);
-  }
-  return 1;
-}
-
-static int sun_vk_timing_begin_pass(SunVkTimingSession *session,
-                                    VkCommandBuffer command_buffer) {
-  SunVkContext *context = session->context;
-  VkClearValue clear_value;
-  memset(&clear_value, 0, sizeof(clear_value));
-  clear_value.color.float32[0] = session->red;
-  clear_value.color.float32[1] = session->green;
-  clear_value.color.float32[2] = session->blue;
-  clear_value.color.float32[3] = session->alpha;
-  VkRenderPassBeginInfo pass_begin;
-  memset(&pass_begin, 0, sizeof(pass_begin));
-  pass_begin.sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO;
-  pass_begin.renderPass = session->target.render_pass;
-  pass_begin.framebuffer = session->target.framebuffer;
-  pass_begin.renderArea.extent.width = (uint32_t) session->width;
-  pass_begin.renderArea.extent.height = (uint32_t) session->height;
-  pass_begin.clearValueCount = 1;
-  pass_begin.pClearValues = &clear_value;
-  context->api.cmd_begin_render_pass(command_buffer, &pass_begin,
-                                     VK_COMMAND_BUFFER_LEVEL_PRIMARY);
+  (void) width;
+  (void) height;
+  (void) shapes;
+  sun_vk_timing_record_frame(session, command_buffer, items, item_count);
   return 1;
 }
 
@@ -4993,6 +4987,427 @@ static void sun_vk_timing_free_command_buffer(SunVkTimingSession *session,
                                     &command_buffer);
 }
 
+// Read one layer record field. Records are 44 bytes: device_x/y/width/height,
+// child_first, child_count, blend_mode (int32), then pass_scale_x/y and
+// pass_offset_x/y (float32).
+static int32_t sun_vk_timing_layer_i32(const uint8_t *layers, int32_t slot,
+                                       int32_t field) {
+  return sun_vk_read_i32(layers + slot * SUN_VK_LAYER_RECORD_BYTES,
+                         field * 4);
+}
+
+static float sun_vk_timing_layer_f32(const uint8_t *layers, int32_t slot,
+                                     int32_t field) {
+  return sun_vk_read_f32(layers + slot * SUN_VK_LAYER_RECORD_BYTES,
+                         28 + field * 4);
+}
+
+// Create one pass target (image + render pass + framebuffer) at the record's
+// device rect, a composite pipeline bound to its render pass, and a single
+// descriptor set sampling the target for the blur/composite stages.
+static int sun_vk_timing_create_pass(SunVkContext *context, SunVkTarget *target,
+                                     VkDescriptorSet *set,
+                                     VkDescriptorPool *pool_out,
+                                     VkImageView *sampled_view_out,
+                                     VkSampler *sampler_out,
+                                     int32_t width, int32_t height) {
+  if (!sun_vk_create_target(context, width, height, target)) {
+    return 0;
+  }
+  VkImageViewCreateInfo view_info;
+  memset(&view_info, 0, sizeof(view_info));
+  view_info.sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO;
+  view_info.image = target->image;
+  view_info.viewType = VK_IMAGE_VIEW_TYPE_2D;
+  view_info.format = VK_FORMAT_R8G8B8A8_UNORM;
+  view_info.components.r = VK_COMPONENT_SWIZZLE_IDENTITY;
+  view_info.components.g = VK_COMPONENT_SWIZZLE_IDENTITY;
+  view_info.components.b = VK_COMPONENT_SWIZZLE_IDENTITY;
+  view_info.components.a = VK_COMPONENT_SWIZZLE_IDENTITY;
+  view_info.subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+  view_info.subresourceRange.baseMipLevel = 0;
+  view_info.subresourceRange.levelCount = 1;
+  view_info.subresourceRange.baseArrayLayer = 0;
+  view_info.subresourceRange.layerCount = 1;
+  VkImageView sampled_view = 0;
+  if (context->api.create_image_view(context->device, &view_info, NULL,
+                                     &sampled_view) != VK_SUCCESS) {
+    return 0;
+  }
+  VkSamplerCreateInfo sampler_info;
+  memset(&sampler_info, 0, sizeof(sampler_info));
+  sampler_info.sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO;
+  sampler_info.magFilter = VK_FILTER_LINEAR;
+  sampler_info.minFilter = VK_FILTER_LINEAR;
+  sampler_info.mipmapMode = VK_SAMPLER_MIPMAP_MODE_NEAREST;
+  sampler_info.addressModeU = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
+  sampler_info.addressModeV = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
+  sampler_info.addressModeW = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE;
+  sampler_info.anisotropyEnable = 0;
+  sampler_info.compareEnable = 0;
+  sampler_info.minLod = 0.0f;
+  sampler_info.maxLod = 0.0f;
+  sampler_info.borderColor = 0;
+  sampler_info.unnormalizedCoordinates = 0;
+  VkSampler sampler = 0;
+  if (context->api.create_sampler(context->device, &sampler_info, NULL,
+                                  &sampler) != VK_SUCCESS) {
+    context->api.destroy_image_view(context->device, sampled_view, NULL);
+    return 0;
+  }
+  VkDescriptorPoolSize pool_size;
+  memset(&pool_size, 0, sizeof(pool_size));
+  pool_size.type = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+  pool_size.count = 1;
+  VkDescriptorPoolCreateInfo pool_info;
+  memset(&pool_info, 0, sizeof(pool_info));
+  pool_info.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
+  pool_info.maxSets = 1;
+  pool_info.poolSizeCount = 1;
+  pool_info.pPoolSizes = &pool_size;
+  VkDescriptorPool pool = 0;
+  if (context->api.create_descriptor_pool(context->device, &pool_info, NULL,
+                                          &pool) != VK_SUCCESS) {
+    context->api.destroy_sampler(context->device, sampler, NULL);
+    context->api.destroy_image_view(context->device, sampled_view, NULL);
+    return 0;
+  }
+  VkDescriptorSetAllocateInfo set_info;
+  memset(&set_info, 0, sizeof(set_info));
+  set_info.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO;
+  set_info.descriptorPool = pool;
+  set_info.descriptorSetCount = 1;
+  set_info.pSetLayouts = &context->descriptor_set_layout;
+  VkDescriptorSet descriptor_set = 0;
+  if (context->api.allocate_descriptor_sets(context->device, &set_info,
+                                            &descriptor_set) != VK_SUCCESS) {
+    context->api.destroy_descriptor_pool(context->device, pool, NULL);
+    context->api.destroy_sampler(context->device, sampler, NULL);
+    context->api.destroy_image_view(context->device, sampled_view, NULL);
+    return 0;
+  }
+  VkDescriptorImageInfo image_info_write;
+  memset(&image_info_write, 0, sizeof(image_info_write));
+  image_info_write.sampler = sampler;
+  image_info_write.imageView = sampled_view;
+  image_info_write.imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+  VkWriteDescriptorSet write;
+  memset(&write, 0, sizeof(write));
+  write.sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+  write.dstSet = descriptor_set;
+  write.dstBinding = 0;
+  write.dstArrayElement = 0;
+  write.descriptorCount = 1;
+  write.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+  write.pImageInfo = &image_info_write;
+  context->api.update_descriptor_sets(context->device, 1, &write, 0, NULL);
+  *set = descriptor_set;
+  *pool_out = pool;
+  *sampled_view_out = sampled_view;
+  *sampler_out = sampler;
+  return 1;
+}
+
+// Shared barrier that moves an image from its last written layout into
+// SHADER_READ_ONLY_OPTIMAL for sampling, or back to COLOR_ATTACHMENT_OPTIMAL
+// for writing. src_access/dst_access describe the transition endpoints.
+static void sun_vk_timing_image_barrier(SunVkContext *context,
+                                        VkCommandBuffer command_buffer,
+                                        VkImage image,
+                                        VkFlags src_access,
+                                        VkFlags dst_access,
+                                        uint32_t src_stage,
+                                        uint32_t dst_stage,
+                                        uint32_t old_layout,
+                                        uint32_t new_layout) {
+  VkImageMemoryBarrier barrier;
+  memset(&barrier, 0, sizeof(barrier));
+  barrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
+  barrier.srcAccessMask = src_access;
+  barrier.dstAccessMask = dst_access;
+  barrier.oldLayout = old_layout;
+  barrier.newLayout = new_layout;
+  barrier.srcQueueFamilyIndex = ~0u;
+  barrier.dstQueueFamilyIndex = ~0u;
+  barrier.image = image;
+  barrier.subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+  barrier.subresourceRange.baseMipLevel = 0;
+  barrier.subresourceRange.levelCount = 1;
+  barrier.subresourceRange.baseArrayLayer = 0;
+  barrier.subresourceRange.layerCount = 1;
+  context->api.cmd_pipeline_barrier(command_buffer, src_stage, dst_stage, 0, 0,
+                                    NULL, 0, NULL, 1, &barrier);
+}
+
+// Render one item range into a pass target. Pipeline 0 uses the visual
+// pipeline with the pass transform; pipeline 3 binds the composite pipeline
+// and the descriptor set for texture_key, sampling the source pass. The
+// scissor is expressed in target device coordinates (item rect minus the
+// pass origin), matching the vertex transform.
+static void sun_vk_timing_record_items(SunVkTimingSession *session,
+                                       VkCommandBuffer command_buffer,
+                                       int32_t slot, SunVkTarget *target,
+                                       VkPipeline visual_pipeline,
+                                       VkPipeline composite_pipeline,
+                                       int32_t origin_x, int32_t origin_y,
+                                       int32_t first_index, int32_t count,
+                                       float pass_scale_x, float pass_scale_y,
+                                       float pass_offset_x,
+                                       float pass_offset_y) {
+  SunVkContext *context = session->context;
+  VkViewport viewport;
+  memset(&viewport, 0, sizeof(viewport));
+  viewport.width = (float) target->width;
+  viewport.height = (float) target->height;
+  viewport.minDepth = 0.0f;
+  viewport.maxDepth = 1.0f;
+  context->api.cmd_set_viewport(command_buffer, 0, 1, &viewport);
+  VkDeviceSize vertex_offset = 0;
+  context->api.cmd_bind_vertex_buffers(command_buffer, 0, 1,
+                                       &session->vertex_buffer,
+                                       &vertex_offset);
+  for (int32_t rel = 0; rel < count; rel++) {
+    int32_t index = first_index + rel;
+    const uint8_t *item = session->items_copy + index * SUN_VK_ITEM_BYTES;
+    int32_t x = sun_vk_read_i32(item, 8) - origin_x;
+    int32_t y = sun_vk_read_i32(item, 12) - origin_y;
+    int32_t item_width = sun_vk_read_i32(item, 16);
+    int32_t item_height = sun_vk_read_i32(item, 20);
+    if (x < 0) {
+      item_width += x;
+      x = 0;
+    }
+    if (y < 0) {
+      item_height += y;
+      y = 0;
+    }
+    if (x + item_width > target->width) {
+      item_width = target->width - x;
+    }
+    if (y + item_height > target->height) {
+      item_height = target->height - y;
+    }
+    if (item_width <= 0 || item_height <= 0) {
+      continue;
+    }
+    int32_t pipeline_mode = sun_vk_read_i32(item, 24);
+    if (pipeline_mode == 0) {
+      context->api.cmd_bind_pipeline(command_buffer,
+                                     VK_PIPELINE_BIND_POINT_GRAPHICS,
+                                     visual_pipeline);
+    } else if (pipeline_mode == 3) {
+      context->api.cmd_bind_pipeline(command_buffer,
+                                     VK_PIPELINE_BIND_POINT_GRAPHICS,
+                                     composite_pipeline);
+      int32_t texture_key = sun_vk_read_i32(item, 28);
+      if (texture_key >= 0 && texture_key < session->pass_count &&
+          session->pass_sets != NULL) {
+        context->api.cmd_bind_descriptor_sets(
+          command_buffer, VK_PIPELINE_BIND_POINT_GRAPHICS,
+          context->pipeline_layout, 0, 1, &session->pass_sets[texture_key], 0,
+          NULL);
+      }
+    } else {
+      continue;
+    }
+    VkRect2D scissor;
+    memset(&scissor, 0, sizeof(scissor));
+    scissor.offset.x = x;
+    scissor.offset.y = y;
+    scissor.extent.width = (uint32_t) item_width;
+    scissor.extent.height = (uint32_t) item_height;
+    context->api.cmd_set_scissor(command_buffer, 0, 1, &scissor);
+    float push_constants[20];
+    memset(push_constants, 0, sizeof(push_constants));
+    push_constants[0] = pass_scale_x;
+    push_constants[1] = pass_scale_y;
+    push_constants[2] = pass_offset_x;
+    push_constants[3] = pass_offset_y;
+    const uint8_t *shape = session->shapes_copy + index * SUN_VK_SHAPE_BYTES;
+    for (int i = 0; i < 16; i++) {
+      push_constants[4 + i] = sun_vk_read_f32(shape, (size_t) i * 4);
+    }
+    context->api.cmd_push_constants(command_buffer,
+                                    context->pipeline_layout,
+                                    VK_SHADER_STAGE_ALL_GRAPHICS, 0,
+                                    SUN_VK_PUSH_BYTES, push_constants);
+    context->api.cmd_draw(command_buffer, (uint32_t) sun_vk_read_i32(item, 4),
+                          1, (uint32_t) sun_vk_read_i32(item, 0), 0);
+  }
+}
+
+// Begin a pass on the given target, clearing to the session clear colour.
+static void sun_vk_timing_begin_pass_on(SunVkTimingSession *session,
+                                        VkCommandBuffer command_buffer,
+                                        SunVkTarget *target) {
+  SunVkContext *context = session->context;
+  VkClearValue clear_value;
+  memset(&clear_value, 0, sizeof(clear_value));
+  // Only the main target clears to the session colour. Offscreen pass
+  // targets clear to transparent black so composite stages alpha-blend
+  // over the main-pass content beneath them instead of erasing it.
+  if (target->image == session->target.image) {
+    clear_value.color.float32[0] = session->red;
+    clear_value.color.float32[1] = session->green;
+    clear_value.color.float32[2] = session->blue;
+    clear_value.color.float32[3] = session->alpha;
+  }
+  VkRenderPassBeginInfo pass_begin;
+  memset(&pass_begin, 0, sizeof(pass_begin));
+  pass_begin.sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO;
+  pass_begin.renderPass = target->render_pass;
+  pass_begin.framebuffer = target->framebuffer;
+  pass_begin.renderArea.extent.width = (uint32_t) target->width;
+  pass_begin.renderArea.extent.height = (uint32_t) target->height;
+  pass_begin.clearValueCount = 1;
+  pass_begin.pClearValues = &clear_value;
+  context->api.cmd_begin_render_pass(command_buffer, &pass_begin,
+                                     VK_COMMAND_BUFFER_LEVEL_PRIMARY);
+}
+
+// Render the whole frame: pass records deepest-first (reverse slot order),
+// then the main pass over owner -1 items and the main-pass composites in item
+// order. A pass render ends by transitioning its image to
+// SHADER_READ_ONLY_OPTIMAL so later composites can sample it. The main pass
+// re-binds the vertex buffer and viewport after the pass renders so no pass
+// state leaks into it.
+static void sun_vk_timing_record_frame(SunVkTimingSession *session,
+                                       VkCommandBuffer command_buffer,
+                                       const uint8_t *items,
+                                       int32_t item_count) {
+  SunVkContext *context = session->context;
+  (void) item_count;
+  for (int32_t slot = session->pass_count - 1; slot >= 0; slot--) {
+    int32_t origin_x = sun_vk_timing_layer_i32(session->layers_copy, slot, 0);
+    int32_t origin_y = sun_vk_timing_layer_i32(session->layers_copy, slot, 1);
+    int32_t child_first =
+      sun_vk_timing_layer_i32(session->layers_copy, slot, 4);
+    int32_t child_count =
+      sun_vk_timing_layer_i32(session->layers_copy, slot, 5);
+    SunVkTarget *target = &session->pass_targets[slot];
+    sun_vk_timing_begin_pass_on(session, command_buffer, target);
+    sun_vk_timing_record_items(
+      session, command_buffer, slot, target, session->pass_pipelines[slot],
+      session->pass_composite_pipelines[slot], origin_x, origin_y,
+      child_first, child_count, sun_vk_timing_layer_f32(session->layers_copy,
+                                                         slot, 0),
+      sun_vk_timing_layer_f32(session->layers_copy, slot, 1),
+      sun_vk_timing_layer_f32(session->layers_copy, slot, 2),
+      sun_vk_timing_layer_f32(session->layers_copy, slot, 3));
+    context->api.cmd_end_render_pass(command_buffer);
+    sun_vk_timing_image_barrier(
+      context, command_buffer, target->image,
+      VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT, VK_ACCESS_SHADER_READ_BIT,
+      VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,
+      VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,
+      VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+      VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL);
+  }
+  // Main pass: owner -1 items only, in item order. Composite items in the
+  // main pass sample their source pass (already in SHADER_READ_ONLY_OPTIMAL).
+  SunVkTarget main_target = session->target;
+  sun_vk_timing_begin_pass_on(session, command_buffer, &main_target);
+  {
+    VkViewport viewport;
+    memset(&viewport, 0, sizeof(viewport));
+    viewport.width = (float) session->width;
+    viewport.height = (float) session->height;
+    viewport.minDepth = 0.0f;
+    viewport.maxDepth = 1.0f;
+    context->api.cmd_set_viewport(command_buffer, 0, 1, &viewport);
+  }
+  VkDeviceSize vertex_offset = 0;
+  context->api.cmd_bind_vertex_buffers(command_buffer, 0, 1,
+                                       &session->vertex_buffer,
+                                       &vertex_offset);
+  for (int32_t index = 0; index < (int32_t) (session->items_bytes /
+                                             SUN_VK_ITEM_BYTES);
+       index++) {
+    const uint8_t *item = items + index * SUN_VK_ITEM_BYTES;
+    int32_t owner = sun_vk_read_i32(item, 32);
+    if (owner != -1) {
+      continue;
+    }
+    int32_t x = sun_vk_read_i32(item, 8);
+    int32_t y = sun_vk_read_i32(item, 12);
+    int32_t item_width = sun_vk_read_i32(item, 16);
+    int32_t item_height = sun_vk_read_i32(item, 20);
+    if (x < 0) {
+      item_width += x;
+      x = 0;
+    }
+    if (y < 0) {
+      item_height += y;
+      y = 0;
+    }
+    if (x + item_width > session->width) {
+      item_width = session->width - x;
+    }
+    if (y + item_height > session->height) {
+      item_height = session->height - y;
+    }
+    if (item_width <= 0 || item_height <= 0) {
+      continue;
+    }
+    int32_t pipeline_mode = sun_vk_read_i32(item, 24);
+    if (pipeline_mode == 0) {
+      context->api.cmd_bind_pipeline(command_buffer,
+                                     VK_PIPELINE_BIND_POINT_GRAPHICS,
+                                     session->pipeline);
+    } else if (pipeline_mode == 3) {
+      context->api.cmd_bind_pipeline(command_buffer,
+                                     VK_PIPELINE_BIND_POINT_GRAPHICS,
+                                     session->composite_pipeline);
+      int32_t texture_key = sun_vk_read_i32(item, 28);
+      if (texture_key >= 0 && texture_key < session->pass_count &&
+          session->pass_sets != NULL) {
+        context->api.cmd_bind_descriptor_sets(
+          command_buffer, VK_PIPELINE_BIND_POINT_GRAPHICS,
+          context->pipeline_layout, 0, 1, &session->pass_sets[texture_key], 0,
+          NULL);
+      }
+    } else {
+      continue;
+    }
+    VkRect2D scissor;
+    memset(&scissor, 0, sizeof(scissor));
+    scissor.offset.x = x;
+    scissor.offset.y = y;
+    scissor.extent.width = (uint32_t) item_width;
+    scissor.extent.height = (uint32_t) item_height;
+    context->api.cmd_set_scissor(command_buffer, 0, 1, &scissor);
+    float push_constants[20];
+    memset(push_constants, 0, sizeof(push_constants));
+    push_constants[0] = 1.0f;
+    push_constants[1] = -1.0f;
+    push_constants[2] = 0.0f;
+    push_constants[3] = 0.0f;
+    const uint8_t *shape = session->shapes_copy + index * SUN_VK_SHAPE_BYTES;
+    for (int i = 0; i < 16; i++) {
+      push_constants[4 + i] = sun_vk_read_f32(shape, (size_t) i * 4);
+    }
+    context->api.cmd_push_constants(command_buffer,
+                                    context->pipeline_layout,
+                                    VK_SHADER_STAGE_ALL_GRAPHICS, 0,
+                                    SUN_VK_PUSH_BYTES, push_constants);
+    context->api.cmd_draw(command_buffer, (uint32_t) sun_vk_read_i32(item, 4),
+                          1, (uint32_t) sun_vk_read_i32(item, 0), 0);
+  }
+  context->api.cmd_end_render_pass(command_buffer);
+  // Leave every pass image in COLOR_ATTACHMENT_OPTIMAL so the next frame's
+  // render-pass begin starts from a layout the driver accepts after the
+  // previous frame's sampling.
+  for (int32_t slot = 0; slot < session->pass_count; slot++) {
+    sun_vk_timing_image_barrier(
+      context, command_buffer, session->pass_targets[slot].image,
+      VK_ACCESS_SHADER_READ_BIT, VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT,
+      VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT,
+      VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,
+      VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+      VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL);
+  }
+}
+
 SUN_VK_EXPORT
 uint64_t moui_vulkan_timing_begin(int32_t width, int32_t height, double red,
                                   double green, double blue, double alpha,
@@ -5002,6 +5417,8 @@ uint64_t moui_vulkan_timing_begin(int32_t width, int32_t height, double red,
                                   int32_t item_bytes,
                                   moonbit_bytes_t shapes,
                                   int32_t shape_bytes,
+                                  moonbit_bytes_t layers,
+                                  int32_t layer_bytes,
                                   moonbit_bytes_t out_info,
                                   int32_t out_info_bytes) {
   if (width <= 0 || height <= 0 || out_info == NULL || out_info_bytes <= 0) {
@@ -5009,7 +5426,7 @@ uint64_t moui_vulkan_timing_begin(int32_t width, int32_t height, double red,
   }
   int32_t item_count =
     sun_vk_timing_validate_payload(vertices, vertex_bytes, items, item_bytes,
-                                   shapes, shape_bytes);
+                                   shapes, shape_bytes, layers, layer_bytes);
   if (item_count < 0 || vertex_bytes <= 0) {
       return 0;
   }
@@ -5047,12 +5464,16 @@ uint64_t moui_vulkan_timing_begin(int32_t width, int32_t height, double red,
   session->blue = (float) blue;
   session->alpha = (float) alpha;
   session->vertex_bytes = vertex_bytes;
-  for (int32_t index = 0; index < item_count; index++) {
-    if (sun_vk_read_i32(items + index * SUN_VK_ITEM_BYTES, 24) != 0) {
+  session->pass_count = layer_bytes / SUN_VK_LAYER_RECORD_BYTES;
+  if (session->pass_count > 0) {
+    session->layers_copy = (uint8_t *) malloc((size_t) layer_bytes);
+    if (session->layers_copy == NULL) {
       free(session);
       sun_vk_destroy_context(context);
       return 0;
     }
+    memcpy(session->layers_copy, layers, (size_t) layer_bytes);
+    session->layers_bytes = layer_bytes;
   }
   session->items_bytes = item_bytes;
   session->items_copy =
@@ -5090,6 +5511,58 @@ uint64_t moui_vulkan_timing_begin(int32_t width, int32_t height, double red,
     return 0;
   }
   memcpy(session->vertex_mapped, vertices, (size_t) vertex_bytes);
+  if (session->pass_count > 0) {
+    if (!sun_vk_create_pipeline(context, session->target.render_pass, width,
+                                height, context->composite_shader,
+                                &session->composite_pipeline)) {
+      sun_vk_timing_dispose(session);
+      return 0;
+    }
+    session->pass_pipelines = (VkPipeline *) calloc(
+      (size_t) session->pass_count, sizeof(VkPipeline));
+    session->pass_composite_pipelines = (VkPipeline *) calloc(
+      (size_t) session->pass_count, sizeof(VkPipeline));
+    session->pass_targets =
+      (SunVkTarget *) calloc((size_t) session->pass_count, sizeof(SunVkTarget));
+    session->pass_sets = (VkDescriptorSet *) calloc(
+      (size_t) session->pass_count, sizeof(VkDescriptorSet));
+    session->pass_pools = (VkDescriptorPool *) calloc(
+      (size_t) session->pass_count, sizeof(VkDescriptorPool));
+    session->pass_sampled_views = (VkImageView *) calloc(
+      (size_t) session->pass_count, sizeof(VkImageView));
+    session->pass_samplers = (VkSampler *) calloc(
+      (size_t) session->pass_count, sizeof(VkSampler));
+    if (session->pass_pipelines == NULL ||
+        session->pass_composite_pipelines == NULL ||
+        session->pass_targets == NULL || session->pass_sets == NULL ||
+        session->pass_pools == NULL || session->pass_sampled_views == NULL ||
+        session->pass_samplers == NULL) {
+      sun_vk_timing_dispose(session);
+      return 0;
+    }
+    for (int32_t slot = 0; slot < session->pass_count; slot++) {
+      int32_t pass_width =
+        sun_vk_timing_layer_i32(session->layers_copy, slot, 2);
+      int32_t pass_height =
+        sun_vk_timing_layer_i32(session->layers_copy, slot, 3);
+      if (pass_width <= 0 || pass_height <= 0 ||
+          !sun_vk_timing_create_pass(
+            context, &session->pass_targets[slot], &session->pass_sets[slot],
+            &session->pass_pools[slot], &session->pass_sampled_views[slot],
+            &session->pass_samplers[slot], pass_width, pass_height) ||
+          !sun_vk_create_pipeline(context, session->pass_targets[slot].render_pass,
+                                  pass_width, pass_height,
+                                  context->visual_shader,
+                                  &session->pass_pipelines[slot]) ||
+          !sun_vk_create_pipeline(context, session->pass_targets[slot].render_pass,
+                                  pass_width, pass_height,
+                                  context->composite_shader,
+                                  &session->pass_composite_pipelines[slot])) {
+        sun_vk_timing_dispose(session);
+        return 0;
+      }
+    }
+  }
   VkQueryPoolCreateInfo pool_info;
   memset(&pool_info, 0, sizeof(pool_info));
   pool_info.sType = VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO;
@@ -5153,12 +5626,12 @@ int32_t moui_vulkan_timing_draw(uint64_t handle, moonbit_bytes_t items,
   if (!sun_vk_timing_allocate_command_buffer(session, &command_buffer)) {
       return 0;
   }
-  sun_vk_timing_begin_pass(session, command_buffer);
   context->api.cmd_write_timestamp(command_buffer,
                                    VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,
                                    session->query_pool, 0);
-  // Re-validate cheaply: item ranges were checked at begin; items/shapes are
-  // re-passed per draw so the session stays geometry-faithful.
+  // Item ranges were validated at begin; items/shapes are re-passed per draw
+  // so the session stays geometry-faithful. The frame renderer records every
+  // pass (deepest first) then the main pass, all inside the query window.
   int32_t item_count = item_bytes / SUN_VK_ITEM_BYTES;
   if (item_count > 0) {
     sun_vk_timing_record_draws(session, command_buffer, session->width,
@@ -5167,7 +5640,6 @@ int32_t moui_vulkan_timing_draw(uint64_t handle, moonbit_bytes_t items,
   context->api.cmd_write_timestamp(command_buffer,
                                    VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT,
                                    session->query_pool, 1);
-  context->api.cmd_end_render_pass(command_buffer);
   uint64_t submit_ns = 0;
   if (!sun_vk_timing_submit_and_wait(session, command_buffer, &submit_ns)) {
     sun_vk_timing_free_command_buffer(session, command_buffer);
@@ -5232,7 +5704,6 @@ int32_t moui_vulkan_timing_capture(uint64_t handle, moonbit_bytes_t output,
     sun_vk_destroy_buffer(context, readback_buffer, readback_memory);
     return 0;
   }
-  sun_vk_timing_begin_pass(session, command_buffer);
   // Capture re-renders the cached session geometry without timestamp writes.
   if (session->items_bytes > 0 && session->items_copy != NULL) {
     sun_vk_timing_record_draws(session, command_buffer, width, height,
@@ -5240,7 +5711,6 @@ int32_t moui_vulkan_timing_capture(uint64_t handle, moonbit_bytes_t output,
                                session->items_bytes / SUN_VK_ITEM_BYTES,
                                session->shapes_copy);
   }
-  context->api.cmd_end_render_pass(command_buffer);
   VkImageMemoryBarrier barrier;
   memset(&barrier, 0, sizeof(barrier));
   barrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
