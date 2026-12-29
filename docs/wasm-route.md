@@ -106,6 +106,51 @@ Frame validation is shared across native and browser surfaces through
 WebGPU is not implemented. There is no `GPUQueue.writeBuffer` path, no
 third-party graphics library, and no Skia dependency in this route.
 
+### WebGPU availability probe (fail-closed)
+
+A bounded browser-platform probe, not a Sun WebGPU route, checks whether
+headless Chrome exposes a usable WebGPU adapter. It uses only the browser
+platform API: `navigator.gpu`, `requestAdapter()` (default and low-power),
+`requestDevice()`, a WGSL shader pipeline, an offscreen 4x4 render, and a
+buffer readback of the deterministic red clear pattern (FNV-1a 64 checksum
+`6515227295102406821`). It does not render the Sun scene, does not use
+`GPUQueue.writeBuffer`, and never fabricates adapter, shader, or pixel
+observations.
+
+```sh
+node scripts/run-wasm-webgpu-probe.mjs
+node tools/validate-wasm-webgpu-probe-report.mjs artifacts/wasm-webgpu-probe/report.json
+node --test tools/validate-wasm-webgpu-probe-report.test.mjs
+node --test scripts/run-wasm-webgpu-probe.test.mjs
+```
+
+The runner launches a system Chrome/Chromium binary with
+`--enable-unsafe-swiftshader`, `--use-angle=swiftshader`, and
+`--enable-features=Vulkan,VulkanFromANGLE,DefaultANGLEVulkan,WebGPU` (never
+`--disable-gpu`, which would suppress the probe itself), serves
+`tests/wasm_webgpu_probe/probe.*` over localhost, and drives it over CDP.
+The validator accepts exactly three evidence forms: `passed` (real adapter,
+shader pipeline, and red-pattern readback bytes), `unavailable` (the exact
+stage where the platform stopped, with no render evidence beyond it), and
+`skipped` (no system browser binary in `PATH`). `failed` reports are rejected
+as evidence, and an `unavailable` report carrying render evidence is
+rejected. The runner exits 0 for both `passed` and honest `unavailable`;
+CI uploads `moui-sun-wasm-webgpu-probe-evidence` and validates the report.
+
+Locally observed on 2026-12-28 with Chrome for Testing 161.0.8219.4 and
+Google Chrome 159.0.8154.112 (headless, SwiftShader/Vulkan/ANGLE flag sets
+tried, including `--use-angle=vulkan`, `--use-gl=swiftshader`, Xvfb-headed,
+and `--in-process-gpu`): `navigator.gpu` is present as an object but
+`requestAdapter()` returned `null` for both power preferences. The probe
+therefore records `status: "unavailable"`, `unavailableStage:
+"requestAdapter"`, under boundary
+`webgpu-unavailable-headless-chrome-not-hardware-gpu`. That is software-
+renderer / headless-environment absence evidence only: it is not a
+hardware-GPU, physical-device, performance, or parity claim, and it does not
+prove that no other environment has a WebGPU adapter. Until a real adapter
+is observed, WebGPU stays unimplemented and the Canvas2D route stays the
+only Sun web presentation route.
+
 ## Build and run
 
 The reproducible smoke is one Node command:
@@ -195,6 +240,7 @@ node --test scripts/run-wasm-browser-smoke.test.mjs
 | native-to-wasm pixel parity for the smoke scene | verified | checksums are identical: `2412021406753178770` |
 | real browser DOM Canvas2D `putImageData` / `getImageData` (headless Linux Chrome) | verified for the shared smoke scene | historical merged-main CI run `50534867927` observed Google Chrome `158.0.8127.88` present and read back 96x64 pixels with all checksums at `2412021406753178770` over 6144 pixels / 24576 bytes and byte-identical repeat runs |
 | WebGPU `GPUQueue.writeBuffer` | not implemented | no provider or evidence |
+| WebGPU adapter/shader/readback probe (headless Chrome) | unavailable locally | `requestAdapter()` returned `null` on Chrome for Testing 161 and Chrome 159 with SwiftShader/Vulkan flags; fail-closed probe records the stage, boundary `webgpu-unavailable-headless-chrome-not-hardware-gpu` |
 | real-device browser presentation | unknown | headless Linux CI Chrome is behavior evidence only; no physical-desktop/device browser L3 result is claimed |
 | iOS / Android / HarmonyOS mobile wasm hosts | unknown | none has a mobile wasm host; iOS has a separate CPU/CoreText/UIKit `CALayer` simulator route whose bounded 17-capability report maps simulator-only iOS cells as 13 `supported` and 4 `partial` under boundary `ios-simulator-cpu-coretext-not-physical-device-L3`, Android has a partial CPU/JNI host-proof and APK route with host-simulated GLES only, and HarmonyOS has host-side checks with OHOS build/runtime unobserved; separate mobile routes do not promote a mobile wasm host |
 

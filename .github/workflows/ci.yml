@@ -63,6 +63,8 @@ jobs:
           node --test tools/validate-release-closure.test.mjs
           node --test tools/validate-wasm-browser-report.test.mjs
           node --test scripts/run-wasm-browser-smoke.test.mjs
+          node --test tools/validate-wasm-webgpu-probe-report.test.mjs
+          node --test scripts/run-wasm-webgpu-probe.test.mjs
           node tools/validate-release-closure.mjs
           node --test tools/validate-competitive-matrix.test.mjs
           node tools/validate-competitive-matrix.mjs
@@ -125,6 +127,21 @@ jobs:
         with:
           name: moui-sun-wasm-browser-evidence
           path: MoUI-Sun/artifacts/wasm-browser-smoke/
+          if-no-files-found: warn
+
+      - name: Probe wasm-gc WebGPU availability (fail-closed)
+        shell: bash
+        timeout-minutes: 5
+        run: |
+          node scripts/run-wasm-webgpu-probe.mjs || true
+          node tools/validate-wasm-webgpu-probe-report.mjs artifacts/wasm-webgpu-probe/report.json
+
+      - name: Upload wasm-gc WebGPU probe evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: moui-sun-wasm-webgpu-probe-evidence
+          path: MoUI-Sun/artifacts/wasm-webgpu-probe/
           if-no-files-found: warn
 
       - name: Test Sun core packages
