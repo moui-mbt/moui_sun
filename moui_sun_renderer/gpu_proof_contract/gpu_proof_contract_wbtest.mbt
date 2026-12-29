@@ -141,3 +141,35 @@ test "undecodable image bytes stay off the GPU path" {
   assert_eq(sun_gpu_decode_image_bytes(Bytes::from_array([1, 2, 3, 4])), None)
   assert_eq(sun_gpu_decode_image_bytes(Bytes::make(0, 0)), None)
 }
+
+///|
+test "text proof fixture carries exactly one DrawText run" {
+  let feature = sun_gpu_text_proof_fixture()
+  assert_eq(feature.id, "draw_text_glyph_atlas")
+  assert_eq(feature.width, 64)
+  assert_eq(feature.height, 64)
+  match sun_gpu_single_text_frame(feature.commands) {
+    Some(run) => assert_eq(run.text, "i")
+    None => fail("the text fixture must yield exactly one run")
+  }
+  let two = [
+    @core.DrawText(
+      @core.TextRun::new(
+        text="a",
+        frame=@core.Rect::new(x=0.0, y=0.0, width=4.0, height=4.0),
+        font=@core.FontSpec::new(size=12.0),
+        color=@core.Color::black(),
+      ),
+    ),
+    @core.DrawText(
+      @core.TextRun::new(
+        text="b",
+        frame=@core.Rect::new(x=0.0, y=0.0, width=4.0, height=4.0),
+        font=@core.FontSpec::new(size=12.0),
+        color=@core.Color::black(),
+      ),
+    ),
+  ]
+  assert_eq(sun_gpu_single_text_frame(two), None)
+  assert_eq(sun_gpu_single_text_frame([Clear(@core.Color::white())]), None)
+}

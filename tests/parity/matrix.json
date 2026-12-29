@@ -1211,7 +1211,7 @@
     "fallback": "A missing loader/device probes to CPU. A bound Vulkan session uses its pre-bound CPU companion once for gate-rejected commands or a failed present, then stays on CPU.",
     "unknown": [
       "Windows physical Vulkan device proof",
-      "Vulkan text, public image, path, shadow, layer, filter, shader-effect, rounded/path-clip, platform-view, and overlay passes",
+      "Vulkan path, shadow, layer, filter, shader-effect, rounded/path-clip, platform-view, and overlay passes; general text beyond the bounded single-DrawText single-atlas-page Vulkan proof (full shaping, emoji/colour glyphs, multi-run, multi-page)",
       "Vulkan rotated/skewed/non-uniform transforms, layer-group opacity, and self-overlap opacity",
       "Physical-desktop or hardware Vulkan swapchain presentation; Windows/Android Vulkan runtime proof (Linux virtual Xvfb proof is recorded separately in presentationObservation)",
       "cross-driver pixel parity against the CPU renderer"

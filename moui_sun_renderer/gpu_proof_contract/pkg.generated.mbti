@@ -25,6 +25,10 @@ pub fn sun_gpu_proof_texture_png_base64() -> String
 
 pub fn sun_gpu_single_image_frame(Array[@core.DrawCommand]) -> @core.ImageRun?
 
+pub fn sun_gpu_single_text_frame(Array[@core.DrawCommand]) -> @core.TextRun?
+
+pub fn sun_gpu_text_proof_fixture() -> SunGpuProofFeature
+
 pub fn sun_gpu_texture_proof_fixture() -> SunGpuTextureProofFixture
 
 // Errors

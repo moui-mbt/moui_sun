@@ -463,6 +463,7 @@ typedef struct {
   VkPipeline pipeline;
   VkPipeline image_pipeline;
   VkPipeline composite_pipeline;
+  VkPipeline text_pipeline;
   int32_t width;
   int32_t height;
 } SunVkTarget;
@@ -495,6 +496,7 @@ typedef struct {
   VkShaderModule visual_shader;
   VkShaderModule image_shader;
   VkShaderModule composite_shader;
+  VkShaderModule text_shader;
   VkPhysicalDeviceMemoryProperties memory_properties;
   char info[SUN_VK_INFO_BYTES];
   uint32_t info_len;
@@ -758,6 +760,9 @@ static void sun_vk_destroy_target(SunVkContext *context, SunVkTarget *target) {
       context->api.destroy_pipeline != NULL) {
     context->api.destroy_pipeline(context->device, target->composite_pipeline,
                                   NULL);
+  }
+  if (target->text_pipeline != 0 && context->api.destroy_pipeline != NULL) {
+    context->api.destroy_pipeline(context->device, target->text_pipeline, NULL);
   }
   if (target->framebuffer != 0 && context->api.destroy_framebuffer != NULL) {
     context->api.destroy_framebuffer(context->device, target->framebuffer, NULL);
@@ -1606,7 +1611,10 @@ static int sun_vk_create_context_ex(
                             &context->image_shader) ||
       !sun_vk_create_shader(context, kSun_sun_composite_spirv,
                             sizeof(kSun_sun_composite_spirv) / sizeof(uint32_t),
-                            &context->composite_shader)) {
+                            &context->composite_shader) ||
+      !sun_vk_create_shader(context, kSun_sun_text_spirv,
+                            sizeof(kSun_sun_text_spirv) / sizeof(uint32_t),
+                            &context->text_shader)) {
     sun_vk_copy_info(context, "Vulkan SPIR-V shader-module creation failed");
     *status = SUN_VK_INIT_FAILED;
     *out = context;
@@ -1652,6 +1660,11 @@ static void sun_vk_destroy_context(SunVkContext *context) {
         context->api.destroy_shader_module != NULL) {
       context->api.destroy_shader_module(context->device,
                                          context->composite_shader, NULL);
+    }
+    if (context->text_shader != 0 &&
+        context->api.destroy_shader_module != NULL) {
+      context->api.destroy_shader_module(context->device, context->text_shader,
+                                          NULL);
     }
     if (context->pipeline_layout != 0 &&
         context->api.destroy_pipeline_layout != NULL) {
@@ -1746,9 +1759,13 @@ static int sun_vk_draw_proof(SunVkContext *context,
   }
   int32_t has_image_item = 0;
   int32_t has_composite_item = 0;
+  int32_t has_text_item = 0;
   // Visual items use pipeline 0; proof-only texture upload items use pipeline
-  // 2 (image) and pipeline 3 (composite). Any other pipeline or owner scope is
-  // outside this offscreen pass and must be rejected instead of dropped.
+  // 1 (glyph atlas), 2 (image) and pipeline 3 (composite). A text item must
+  // be the only texture item in the pass: this offscreen draw uploads exactly
+  // one texture, so mixing a glyph atlas with an image texture would sample
+  // the wrong buffer. Any other pipeline or owner scope is outside this
+  // offscreen pass and must be rejected instead of dropped.
   for (int32_t index = 0; index < item_count; index++) {
     const uint8_t *item = items + index * SUN_VK_ITEM_BYTES;
     int32_t pipeline = sun_vk_read_i32(item, 24);
@@ -1756,9 +1773,12 @@ static int sun_vk_draw_proof(SunVkContext *context,
     // The main pass tags its visual items with owner -1; proof-only callers
     // may use 0. Any other owner belongs to a layer/filter composite and is
     // not handled by this first, visual-only pass.
-    if ((pipeline != 0 && pipeline != 2 && pipeline != 3) ||
+    if ((pipeline != 0 && pipeline != 1 && pipeline != 2 && pipeline != 3) ||
         (owner != -1 && owner != 0)) {
       return 0;
+    }
+    if (pipeline == 1) {
+      has_text_item = 1;
     }
     if (pipeline == 2) {
       has_image_item = 1;
@@ -1772,8 +1792,18 @@ static int sun_vk_draw_proof(SunVkContext *context,
       return 0;
     }
   }
+  if (has_text_item && (has_image_item || has_composite_item)) {
+    return 0;
+  }
   int32_t needs_texture = has_image_item || has_composite_item;
+  int32_t needs_text_texture = has_text_item;
   if (needs_texture) {
+    if (texture == NULL || texture_width <= 0 || texture_height <= 0 ||
+        texture_bytes < texture_width * texture_height * 4) {
+      return 0;
+    }
+  }
+  if (needs_text_texture) {
     if (texture == NULL || texture_width <= 0 || texture_height <= 0 ||
         texture_bytes < texture_width * texture_height * 4) {
       return 0;
@@ -1793,7 +1823,11 @@ static int sun_vk_draw_proof(SunVkContext *context,
       (has_composite_item &&
        !sun_vk_create_pipeline(context, target.render_pass, width, height,
                                context->composite_shader,
-                               &target.composite_pipeline))) {
+                               &target.composite_pipeline)) ||
+      (has_text_item &&
+       !sun_vk_create_pipeline(context, target.render_pass, width, height,
+                               context->text_shader,
+                               &target.text_pipeline))) {
     sun_vk_destroy_target(context, &target);
     return 0;
   }
@@ -1828,7 +1862,7 @@ static int sun_vk_draw_proof(SunVkContext *context,
   }
   SunVkTexture texture_resources;
   memset(&texture_resources, 0, sizeof(texture_resources));
-  if (needs_texture &&
+  if ((needs_texture || needs_text_texture) &&
       !sun_vk_create_texture(context, texture, texture_width, texture_height,
                              &texture_resources)) {
     sun_vk_unmap_and_destroy_buffer(context, vertex_buffer, vertex_memory);
@@ -1864,7 +1898,7 @@ static int sun_vk_draw_proof(SunVkContext *context,
     sun_vk_destroy_target(context, &target);
     return 0;
   }
-  if (needs_texture) {
+  if (needs_texture || needs_text_texture) {
     VkImageMemoryBarrier texture_to_copy;
     memset(&texture_to_copy, 0, sizeof(texture_to_copy));
     texture_to_copy.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
@@ -1969,7 +2003,9 @@ static int sun_vk_draw_proof(SunVkContext *context,
       }
       int32_t pipeline_mode = sun_vk_read_i32(item, 24);
       VkPipeline item_pipeline = target.pipeline;
-      if (pipeline_mode == 2) {
+      if (pipeline_mode == 1) {
+        item_pipeline = target.text_pipeline;
+      } else if (pipeline_mode == 2) {
         item_pipeline = target.image_pipeline;
       } else if (pipeline_mode == 3) {
         item_pipeline = target.composite_pipeline;
@@ -1977,7 +2013,7 @@ static int sun_vk_draw_proof(SunVkContext *context,
       context->api.cmd_bind_pipeline(command_buffer,
                                      VK_PIPELINE_BIND_POINT_GRAPHICS,
                                      item_pipeline);
-      if (needs_texture) {
+      if (needs_texture || needs_text_texture) {
         context->api.cmd_bind_descriptor_sets(
           command_buffer, VK_PIPELINE_BIND_POINT_GRAPHICS,
           context->pipeline_layout, 0, 1, &texture_resources.set, 0, NULL);

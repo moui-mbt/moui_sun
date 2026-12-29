@@ -534,7 +534,7 @@ offscreen proof: clear, rect/stroke, rounded rect/stroke/fill, brush fills and
 strokes carrying solid or two-stop linear/radial payloads, and the rectangular
 clip/transform/vertex-opacity scope stack. Multi-stop linear/radial and conic
 `StopsGradient` payloads are rejected by the gate, as are rounded/path clips,
-text, paths, shadows, layers, retained layers, filters, shader effects,
+paths, shadows, layers, retained layers, filters, shader effects,
 platform views, and overlays; all take the one-shot CPU fallback. A frame
 carrying exactly one `DrawImage` run over the visual subset is decoded to
 tightly packed RGBA8 (PNG/BMP/JPEG) and lowered through the shared texture wire
@@ -544,6 +544,20 @@ second `DrawImage`, a missing or undecodable source, or an image run outside
 the visual subset takes the one-shot CPU fallback. There is no atlas/cache
 lifecycle, async delivery, or full image parity; the internal
 `texture_composite` proof path remains available.
+
+A frame carrying exactly one `DrawText` run over the visual subset takes a
+Vulkan-only glyph-atlas path: the injected text engine lays out and
+rasterizes the run into one 1024x1024 RGBA8 coverage atlas page, lowered
+through the shared text wire into pipeline-1 glyph quads that honor
+placement, rect clip, transform and vertex opacity. The shared
+`draw_text_glyph_atlas` fixture (synthetic coverage engine) proves ink
+placement, clip scissor and half-opacity with repeat-identical FNV-1a64
+checksums. A second run, an image run, layers, filters, a run the engine
+cannot lay out or rasterize onto page 0, full shaping, emoji/colour glyphs,
+multiple runs and multiple atlas pages all gate-reject to the one-shot CPU
+fallback; GLES, D3D12 and Metal keep their existing text gates unchanged.
+This is a partial, offscreen-proven text subset — not full GPU text parity,
+not a physical L3 result, and not hardware-GPU evidence.
 
 ## D3D12 proof
 

@@ -6,8 +6,8 @@ pub struct SunVulkanBackend {
   priv mut metrics : @core.SurfaceMetrics
   priv mut context : UInt64
   priv target : @render.PresentTarget
-  priv cache : @native_text.NativeTextCache
   priv image_source : @render.HostImageSource
+  priv text_engine : @native_text.NativeTextEngine
   priv mut present_count : Int32
   priv mut failed : Bool
 }
@@ -24,6 +24,7 @@ pub fn SunVulkanBackend::bind_with_probe(
   surface : @render.HostSurface,
   probe~ : SunVulkanProbe,
   image_source~ : @render.HostImageSource = @render.HostImageSource::unavailable(),
+  text_engine~ : @native_text.NativeTextEngine = @native_text.native_noop_text_engine(),
 ) -> Result[SunVulkanBackend, String] {
   match @render_common.host_surface_metrics_error(surface) {
     Some(message) => return Err(message)
@@ -41,10 +42,8 @@ pub fn SunVulkanBackend::bind_with_probe(
     metrics: surface.metrics(),
     context,
     target,
-    cache: @native_text.NativeTextCache::new_with_engine(
-      @native_text.native_noop_text_engine(),
-    ),
     image_source,
+    text_engine,
     present_count: 0,
     failed: false,
   })
@@ -93,6 +92,26 @@ pub impl @backend.SunBackend for SunVulkanBackend with fn sun_backend_submit(
           frame.clear_color,
           self.metrics.scale_factor,
           decoded,
+        )
+      Err(error) => Err(error)
+    }
+  } else if vulkan_text_frame_supported(frame) {
+    match
+      vulkan_resolve_text_frame(
+        frame.commands,
+        logical_width,
+        logical_height,
+        self.metrics.scale_factor,
+        self.text_engine,
+      ) {
+      Ok(geometry) =>
+        vulkan_draw_text_with_context(
+          self.context,
+          logical_width,
+          logical_height,
+          frame.clear_color,
+          self.metrics.scale_factor,
+          geometry,
         )
       Err(error) => Err(error)
     }
@@ -163,7 +182,11 @@ pub fn SunVulkanBackend::to_renderer_session(
     render_frame=submission => {
       @backend.SunBackend::sun_backend_submit(self, submission.frame())
     },
-    text_system=() => @native_text.native_text_system_with_cache(self.cache),
+    text_system=() => {
+      @native_text.native_text_system_with_cache(
+        @native_text.NativeTextCache::new_with_engine(self.text_engine),
+      )
+    },
     present_count=() => self.present_count,
     recover=_reason => @backend.SunBackend::sun_backend_recover(self),
     dispose=() => @backend.SunBackend::sun_backend_dispose(self),
