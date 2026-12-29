@@ -2353,3 +2353,119 @@ accounting was preserved exactly by construction (direct pixels
 mark from the blit or from each pixel call's write return, residual
 pixels keep the existing `blend_coverage_row` marking, and
 hole-interior pixels are never written).
+
+## Round 15: byte-exact div255 LUT for `PopLayer` SourceOver composite (rejected, rolled back)
+
+Round 15 was measured on 2026-12-30 on the same Linux x86_64
+development host as rounds 6-14 (Ubuntu 24.04.3 LTS, kernel
+`6.8.0-147-generic`, Intel Xeon Gold 5218 at 2.30 GHz, 32 online
+vCPUs under KVM, power mode `balanced`, MoonBit `0.1.20261126
+(ccd306a 2026-11-26)`, Node `v26.13.0`, g++ `13.3.0 -O3`), with
+the same interleaved paired protocol (`--warmup 1 --samples 7
+--iterations 1`, 512x512, `native --release`, alternating Sun/Skia)
+and the same pinned Skia package (`dev-6d73578a36`, adapter binary
+SHA-256
+`86db112f1d041a7963530b62c93f6c9fce46d07308ddc086431b47c8cfe9c85e`,
+identical to the PR #88 history). Five pre-change runs at the exact
+`origin/main` base `298737f3e14ce200c38645515d211588b3352d8a`
+(PR #96 merged, the docs-only Round 14 C3 record) and five
+post-change runs from the rejected Round 15 commit (the same base
+plus the cached `div255` table in `blend_pixmap_source_over` and
+its white-box tests, built locally; the production commit is not
+retained on `main`) were collected; `origin/main` did not advance
+while the slice was worked, so base and head share the same base
+SHA. Host load averaged 1.8-2.2 during the first three pre-change
+runs and 2.7-3.9 during the post-change and confirmation runs
+(another worker ran a heavy debug test process on the same host
+throughout; the coordinator flagged the overlap). Raw artifacts are
+retained at `/tmp/r15/pre/pre{1..5}.json` and
+`/tmp/r15/post/post{1..5}.json` (not committed). The pre-declared
+contamination rule (a Sun scene max exceeding 1.3x its run median)
+excluded exactly three scene-runs from the clean pools: `clip` in
+`pre5` (max 2.645 ms vs median 1.622 ms, ratio 1.630), and `rect`
+in `post4` (0.726 vs 0.553, ratio 1.313) and `post5` (0.745 vs
+0.565, ratio 1.319). No `layer` scene-run was excluded, and all ten
+runs are retained in the raw record; the clean figures below use
+the remaining scene-runs. The change was a cached,
+content-independent 65,153-entry table mapping `x` to
+`clamp_byte(x / 255)` over the exact reachable range of the
+opaque-destination lerp (`src * sa + dst * (255 - sa) + 127`, max
+`255 * 255 + 127 = 65152`), built once via a `Ref` cache (the same
+pattern as `blend_byte_product_table`) and consulted by the
+`da == 255` branch of `Pixmap::blend_pixmap_source_over` instead of
+three integer divisions per pixel; the `sa == 255` straight copy,
+zero-alpha skip, general `da != 255` formula, and dirty-bounds
+tracking were unchanged. Correctness evidence for the rejected
+commit (run before rollback): `moon fmt --check` pass,
+`moon check --target native` pass, `moon test moui_sun/graphics
+moui_sun/text moui_sun/renderer --target native` 1003 passed (681
+in `moui_sun/graphics`, including the new white-box tests),
+`moon test moui_sun_renderer --target native` 215 passed, Node
+paired-lab and validator tests 162 passed, and `bash
+scripts/check-release.sh --quick` PASS (21 checks, 2 explicit
+SKIP). `node scripts/check-sibling-mo-ui.mjs --require-pinned`
+failed on this host for an unrelated pre-existing reason: no local
+MoUI sibling checkout sits at the historical pin
+`47f71a7416b986ee7f5413a82f92ee6c88c28a1b` (the two available
+checkouts contain the pin object but have later HEADs, and the
+default `../MoUI` path is absent); this slice touches no
+dependency, pin, or manifest. The rejected white-box tests
+exhaustively verified the table against `clamp_byte(x / 255)` for
+all 65,153 reachable `x`, swept every source alpha 0..255 against
+six destination bytes and five destination alphas (0, 1, 128, 254,
+255) plus the opacity/position fixture grid, and proved the
+`da != 255` general-formula path, zero-alpha gaps, all-zero rows,
+and dirty bounds byte-for-byte against an independently written
+pre-table reference.
+
+The acceptance bounds were `layer` median-of-medians <= 8.184 ms
+(5% better than the PR #88 baseline of 8.614 ms) and clean pooled
+`layer` p95 <= 9.071 ms (0.95x the PR #88 pooled p95 of 9.548 ms),
+with every non-target scene MoM within +5% of its PR #88 baseline
+(`rect` 0.660, `rounded` 4.679, `gradient` 9.199, `shadow` 8.276,
+`text` 0.859, `image` 6.160, `clip` 1.433, `transform` 4.271). The
+post-change clean `layer` MoM is 9.150 ms (+6.2% versus the PR #88
+baseline, +6.5% versus the same-batch clean pre pool of 8.586 ms)
+and clean pooled `layer` p95 is 9.737 ms (1.02x the PR #88 pooled
+p95, and worse than the same-batch clean pre p95 of 13.017 ms only
+because the pre pool's `pre1` wholesale-slow run, which the
+pre-declared rule does not exclude since its layer max was not a
+spike, inflates it). The five post-change run medians (9.446,
+8.926, 9.288, 9.150, 8.572 ms) are all at or above the five
+pre-change run medians (12.915, 8.527, 8.586, 8.938, 8.580 ms)
+apart from the contaminated `pre1`, so the SourceOver-only slice
+shows no measurable gain: the three divisions it replaces are
+apparently not the bottleneck, and the table's extra index
+arithmetic plus the first-call table build do not pay for
+themselves. One non-target guardrail also failed: `rounded` MoM
+5.450 ms is +16.5% versus the PR #88 baseline and +5.9% versus the
+same-batch clean pre pool of 5.139 ms, though `rounded` is not a
+scene the change touches and its post-change medians track the
+same rising host load. The ADR 0084 bound for `layer` (p95 <= 1.1x
+Skia pooled p95) is 9.737 ms vs Skia 6.655 ms (1.46x) and still
+fails, as it did in PR #88.
+
+**Acceptance verdict: Round 15 FAILS and is reverted.** `layer`
+misses both primary gates (MoM 9.150 ms vs <= 8.184 ms, p95
+9.737 ms vs <= 9.071 ms) and `rounded` breaches the +5%
+non-target guardrail versus PR #88. The production change and its
+tests were rolled back; this section is the only surviving
+artifact. All 18 Sun and 18 Skia frame checksums were
+byte-identical across all ten runs and to the PR #88 baseline
+(Sun: `rect` `fnv1a32:1441775045`, `rounded` `fnv1a32:4159197229`,
+`gradient` `fnv1a32:1248592228`, `shadow` `fnv1a32:1010380470`,
+`text` `fnv1a32:3370805912`, `image` `fnv1a32:2153114261`,
+`clip` `fnv1a32:753448133`, `transform` `fnv1a32:1044765007`,
+`layer` `fnv1a32:1582491690`; Skia: `rect` `1614474181`,
+`rounded` `3405860623`, `gradient` `2385483372`, `shadow`
+`3664301760`, `text` `2202395925`, `image` `3884442885`,
+`clip` `1201394245`, `transform` `2190809700`, `layer`
+`2336061255`). The table was verified correct but not
+beneficial for SourceOver alone, so the same div255 extension to
+the Multiply/Screen `da == 255` branch was not attempted on this
+slice; it would need its own exhaustive byte-parity proof and
+paired measurement.
+
+**Honest gate status: the ADR 0084 gate still FAILS.** No gate
+pass, no superiority over Skia or any competitor, and no ADR 0084
+claim is made.
