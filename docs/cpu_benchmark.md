@@ -2729,3 +2729,160 @@ equivalence for the coverage and span rows plus trigger misses
 coverage) against the per-pixel reference. AVX2 runtime
 dispatch and the layer `da == 0` kernel (K2) are follow-ups,
 not part of this slice.
+
+## Round 16 C1: `fill_path` interior-run skip armed on `rotated_linear` only, re-evaluated on the K1 baseline (rejected, rolled back)
+
+Round 16 C1 was measured on 2026-12-30 on the same Linux x86_64
+development host as rounds 6-16 (Ubuntu 24.04.3 LTS, kernel
+`6.8.0-147-generic`, Intel Xeon Gold 5218 at 2.30 GHz, 32 online
+vCPUs under KVM, power mode `balanced`, MoonBit `0.1.20261126
+(ccd306a 2026-11-26)`, Node `v26.13.0`), with the same interleaved
+paired protocol (`--warmup 1 --samples 7 --iterations 1`, 512x512,
+`native --release`, alternating Sun/Skia via
+`benchmarks/paired/lab/run-paired.mjs`) and the same pinned Skia
+package (`dev-6d73578a36`, adapter binary SHA-256
+`86db112f1d041a7963530b62c93f6c9fce46d07308ddc086431b47c8cfe9c85e`).
+Eight pre-change runs at the exact `origin/main` base
+`88136a257b5a54c7d124217d5706bbd485da8041` (PR #100, Round 16 K1)
+and eight post-change runs at the combined head
+`a5f50d36e90bbe1030ce5d1eda6624fd2bf2b976` were collected; raw
+artifacts are retained at `/tmp/r16c1/pre/run{3..10}.json` and
+`/tmp/r16c1/post/run{3..10}.json` (not committed). No other timing
+worker was live. Host load was 0.45-0.88 (1-minute) during the
+first pre batch and 1.39-1.99 during the post and late-pre
+batches, so the post batch ran measurably hotter than the early
+pre batch; that drift is disclosed, not corrected for. The
+pre-declared clean-pool rule (a Sun scene-run excluded when its
+median exceeds 1.3x the batch median for that scene) excluded
+exactly one scene-run, pre run 9 (`rect` 1.017 ms and `rounded`
+9.207 ms against batch medians 0.552 ms and 4.844 ms); every
+other scene-run was retained, and raw pooled p95 values are
+reported alongside the clean figures below.
+
+This is a re-evaluation of Round 15 C1 (commit
+`7abd9e77b69966509332289fe5137adfbe80e40a`, rolled back and
+recorded docs-only in PR #99), not an unchanged retry. Round 15
+C1 passed `transform` (4.211 -> 3.494 ms) but was rejected
+because `gradient` measured 9.824 ms, +6.8% above the PR #88
+baseline 9.199 ms, when measured alone. Round 16 K1 has since
+landed and measures `gradient` at 6.624 ms / p95 7.292 ms, so
+the guardrail context that rejected the first attempt has
+materially changed. The implementation re-applied here is the
+same rotated-linear-only arming: `fill_path` evaluates the arm
+once per call when `rotated_linear is Some` (linear gradient,
+`sampler.inverse is Some`, SourceOver), and when every sub-row's
+next crossing is strictly beyond the pixel's last sample
+(`x + 0.875`, or no crossing remains) and `row_fallback` is
+false, and at least two pixels qualify, emits the run end
+`min over sy of ceil(next_crossing_sy - 0.875)` (or `x_end`)
+with the same covered count (16 or 0) per sub-row, the same
+per-pixel `blend_coverage_source_over_pixel` on
+`linear.sample_mapped` with the 32-pixel re-anchor stepping, and
+cursors left at the first sample's decision. One contiguous
+dirty span over the run, gated on `did_blend` exactly as the
+per-pixel loop. Solid `fill_path` and every non-armed caller
+keep the unchanged scalar path, and rounded fills route to
+`fill_span_shape`, never `fill_path`.
+
+The implementation was byte-identical in every correctness gate
+(see below) and `transform` cleared both acceptance bounds by a
+wide margin, but two non-target scenes exceeded the +5%
+guardrail against the PR #88 baselines, so the slice was rolled
+back before any PR was opened. No superiority or ADR 0084 1.1x
+gate claim is made.
+
+| scene | pre clean MoM ms | post clean MoM ms | post vs PR #88 | post clean p95 ms | post raw p95 ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `rect` | 0.552 | 0.661 | +0.2% | 0.762 | 0.762 |
+| `rounded` | 4.844 | 5.025 | +7.4% | 5.219 | 5.219 |
+| `gradient` | 6.876 | 6.970 | -24.2% | 7.849 | 7.849 |
+| `shadow` | 8.353 | 8.296 | +0.2% | 8.952 | 8.952 |
+| `text` | 0.880 | 0.892 | +3.8% | 1.083 | 1.083 |
+| `image` | 6.112 | 6.099 | -1.0% | 6.199 | 6.199 |
+| `clip` | 1.483 | 1.550 | +8.2% | 1.609 | 1.609 |
+| `transform` | 4.225 | 3.623 | -15.2% | 3.770 | 3.770 |
+| `layer` | 8.983 | 8.968 | +4.1% | 9.652 | 9.652 |
+
+The clean post `transform` median-of-medians of 3.623 ms beats
+the 4.058 ms target (5% better than the PR #88 MoM of 4.271 ms)
+by 15.2%, and the clean pooled `transform` p95 of 3.770 ms is
+inside the 4.406 ms ceiling (0.95 x the PR #88 pooled p95 of
+4.638 ms). The clean post `gradient` median-of-medians of
+6.970 ms and p95 of 7.849 ms are inside its K1 target (<=
+8.739 ms / <= 9.009 ms) and the +5% guardrail against the PR
+#88 baseline of 9.199 ms, which is the context that changed
+since Round 15. Same-batch A/B movement is consistent with the
+slice: `transform` 4.225 -> 3.623 ms (-14.3%) while `gradient`
+moves only 6.876 -> 6.970 ms (+1.4%), the Skia `gradient`
+control is flat between the pools (MoM 5.969-6.034 ms pre vs
+5.719-5.917 ms post), and the Skia `rounded`/`clip` controls
+are likewise flat (2.004-2.054 ms and 1.435-1.513 ms pre vs
+1.943-2.003 ms and 1.422-1.482 ms post). The breaching scenes
+never reach the armed code: `rounded` and `clip` fills route
+through `fill_rounded_rect_coverage` into `fill_span_shape`
+under a uniform device scale, and `rect`/`text` do not enter
+`fill_path` with an armed paint at all. Their post-pool
+elevations (`rounded` +7.4%, `clip` +8.2%, and `rect` +19.8%
+versus the pre pool while still passing its baseline) are host
+drift at the guardrail boundary, not a slice effect; the
+pre pool itself sat +3.5% above the PR #88 `rounded` and `clip`
+baselines. The guardrail is nonetheless a hard acceptance
+bound, and the literal reading (post clean MoM vs PR #88
+baseline) fails for `rounded` (5.025 ms vs the 4.913 ms
+ceiling) and `clip` (1.550 ms vs the 1.505 ms ceiling), so the
+slice is rejected rather than tuned further.
+
+**Acceptance verdict: Round 16 C1 FAILS and is reverted.**
+`transform` passes both acceptance bounds (median-of-medians
+3.623 ms <= 4.058 ms; clean pooled p95 3.770 ms <= 4.406 ms),
+and `gradient` passes its K1 target and guardrail (6.970 ms <=
+8.739 ms; p95 7.849 ms <= 9.009 ms), but the non-target
+`rounded` and `clip` median-of-medians exceed the +5%
+guardrails (5.025 ms vs 4.679 ms baseline, +7.4%; 1.550 ms vs
+1.433 ms baseline, +8.2%). The production change and its tests
+were rolled back; this section is the only surviving artifact.
+All 18 Sun and 18 Skia frame checksums were byte-identical
+and repeat-identical across all sixteen runs (Sun: `rect`
+`fnv1a32:1441775045`, `rounded` `fnv1a32:4159197229`,
+`gradient` `fnv1a32:1248592228`, `shadow` `fnv1a32:1010380470`,
+`text` `fnv1a32:3370805912`, `image` `fnv1a32:2153114261`,
+`clip` `fnv1a32:753448133`, `transform` `fnv1a32:1044765007`,
+`layer` `fnv1a32:1582491690`; Skia: `rect` `1614474181`,
+`rounded` `3405860623`, `gradient` `2385483372`, `shadow`
+`3664301760`, `text` `2202395925`, `image` `3884442885`,
+`clip` `1201394245`, `transform` `2190809700`, `layer`
+`2336061255`).
+
+**Honest gate status: the ADR 0084 gate still FAILS.** No gate
+pass, no superiority over Skia or any competitor, and no ADR
+0084 claim is made.
+
+Correctness evidence for the rejected combined head
+`a5f50d3` (run before rollback): `moon fmt --check` pass,
+`moon check --target native`, `--target wasm-gc`, `--target
+js`, `--target wasm` and `--target llvm` pass, `moon test
+moui_sun/graphics moui_sun/text moui_sun/renderer --target
+native` 1013 passed, `moon test tests/golden --target native`
+4 passed, `moon test moui_sun_renderer --target native` 215
+passed, `moon test moui_sun/graphics --target wasm-gc` 680
+passed, `node --test` paired-lab and competitive-bench suites
+26 passed, `node tests/cpu_bench/validate_report.mjs` accepts
+the bench reports, and `bash scripts/check-release.sh --quick`
+PASS (21 checks, 2 explicit SKIP). `node
+scripts/check-sibling-mo-ui.mjs --require-pinned` FAILs on
+this host for the pre-existing reason that no local MoUI
+sibling checkout sits at the pin (the default `../MoUI` path
+is absent); this slice touches no dependency, pin or manifest.
+The white-box tests drove `sun_coverage_run_interior` against
+the per-pixel sorted scan for run boundaries exactly at
+`x + 0.875`, duplicate crossings, empty crossing lists, both
+fill rules, and `x_end` capping; checked rotated rounded-rect
+gradient fills at five angles against the 4x4 per-sample
+reference; covered trigger misses (solid SourceOver
+`fill_path`, rotated linear with Multiply blend, identity-
+transform linear gradient) plus a rounded-scene checksum
+proving `fill_span_shape` dispatch unchanged. The tests were
+reverted with the production change; dirty-region accounting
+was preserved exactly by construction (one contiguous span
+over written pixels, gated on `did_blend`, exactly as the
+per-pixel loop).
