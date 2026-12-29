@@ -667,3 +667,47 @@ inverse-transformed paint sampling, and clipped rotated solid/gradient paths.
 The clipped rounded fill/stroke pixel and dirty-region checks in
 `moui_sun/graphics/canvas_shape_test.mbt` complement the benchmark checksum
 tripwire.
+
+## MyGo headless CPU evidence (separate workload class)
+
+`benchmarks/competitors/mygo/` is a standalone harness that measures
+`egoist/mygo` `v1.0.0-beta.14` (tag commit
+`de401c21db371f73ddabc8e84c596c78105f31ac`) through headless
+`ui.Render(view, 512, 512, 1)` with `MYGO_GPU=0`, `CGO_ENABLED=0`, and
+`GOTOOLCHAIN=local`. It is not a paired comparison with Sun: MyGo timings
+include UI mount/layout, Painter construction, CPU rasterization, and a fresh
+RGBA allocation (full headless render pipeline), while the Sun and Skia values
+in `benchmarks/competitors/mygo/baseline-context.json` time renderer frame
+work for a prebuilt draw-command batch. Keep the labels separate; do not pool
+timings, compute ratios, or claim superiority.
+
+Recorded 2026-12-28 (Asia/Shanghai) on Ubuntu 24.04.3 LTS, kernel
+`6.8.0-147-generic`, Intel Xeon Gold 5218 @ 2.30 GHz (32 logical CPUs,
+virtualization `kvm`), Go `go1.27.5` (minimum `1.27.3`), harness head
+`d543d44` (`wzzc-dev/mygo-bench`). Full profile: 2 warmup, 21 sample batches,
+1 fresh render per sample. Two independent runs passed the deterministic
+correctness gate (byte-identical repeat frames, per-scene pixel/coverage
+gates, shadow blur control) and `repeat-consistency.mjs` passed all 20 checks
+with identical frames, checksums, and gates. `layer` is explicitly
+unavailable: beta.14 has no public full-surface layer/compositing API
+equivalent to Sun's `PushLayer` stack, so no timing or checksum is invented.
+
+| scene | run 1 median ms | run 1 p95 ms | run 2 median ms | run 2 p95 ms |
+| --- | ---: | ---: | ---: | ---: |
+| `rect` | 2.393329 | 3.316129 | 2.249194 | 3.643650 |
+| `rounded` | 7.214773 | 12.000023 | 3.391581 | 4.233952 |
+| `gradient` | 10.116107 | 12.075977 | 8.674498 | 9.801903 |
+| `shadow` | 13.681910 | 18.433416 | 14.755568 | 18.946738 |
+| `text` | 1.845240 | 2.406871 | 1.685176 | 2.719160 |
+| `image` | 13.065590 | 17.264204 | 10.820209 | 18.904075 |
+| `clip` | 2.381299 | 3.327034 | 2.775625 | 3.332701 |
+| `transform` | 8.918043 | 11.302628 | 10.950597 | 14.525590 |
+| `layer` | unavailable | unavailable | unavailable | unavailable |
+
+Raw samples are retained in
+`benchmarks/competitors/mygo/evidence/run1.json` and `run2.json`; the
+comparison is in `evidence/repeat-consistency.md`, and a bounded smoke run
+(1 warmup, 5 samples) is in `evidence/smoke.json`. The published Sun and Skia
+baselines above are separate labels only. Newer official tags beta.15–beta.17
+exist after beta.14; they were not benchmarked, and no API or performance
+equivalence is asserted.

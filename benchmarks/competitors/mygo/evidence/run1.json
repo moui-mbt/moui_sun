@@ -1,0 +1,1079 @@
+{
+  "schemaVersion": 1,
+  "kind": "moui-sun-mygo-cpu-bench",
+  "status": "measured",
+  "profile": "full",
+  "observedAt": "2026-12-28T03:13:16+08:00",
+  "observedAtUtc": "2026-12-27T19:13:16Z",
+  "observedAtLocal": "2026-12-28T03:13:16+08:00",
+  "timezone": "Asia/Shanghai",
+  "command": [
+    "/home/chuang/.cache/mygo-bench/build/mygo-bench",
+    "--json-out",
+    "/tmp/mygo-bench-out/run1.json",
+    "--md-out",
+    "/tmp/mygo-bench-out/run1.md"
+  ],
+  "protocol": {
+    "id": "mygo-headless-cpu-512-v1",
+    "sceneWidth": 512,
+    "sceneHeight": 512,
+    "scaleFactor": 1,
+    "warmup": 2,
+    "samples": 21,
+    "iterations": 1,
+    "buildMode": "release",
+    "timedOperation": "fresh ui.Render(view, 512, 512, 1) with MYGO_GPU=0; each timed render mounts/lays out/paints and allocates a 512x512 RGBA frame",
+    "clock": "Go time.Now/time.Since monotonic wall clock around each fresh ui.Render",
+    "statistic": "per-iteration timing; median; nearest-rank p95; raw samples retained",
+    "sceneIDs": [
+      "rect",
+      "rounded",
+      "gradient",
+      "shadow",
+      "text",
+      "image",
+      "clip",
+      "transform",
+      "layer"
+    ]
+  },
+  "workloadBoundary": {
+    "class": "full-headless-render-pipeline",
+    "baselineClass": "renderer-frame-work-only",
+    "includes": [
+      "UI tree mount and layout",
+      "Paint command construction through public MyGo Painter APIs",
+      "CPU rasterization on the MYGO_GPU=0 path",
+      "fresh 512x512 *image.RGBA frame allocation"
+    ],
+    "baselineIncludes": [
+      "Sun/Skia renderer work for a prebuilt draw-command batch",
+      "presentation and UI framework overhead excluded by the baseline protocol"
+    ],
+    "paired": false,
+    "pooled": false,
+    "ratiosComputed": false,
+    "superiorityClaimed": false,
+    "caveat": "MyGo's ui.Render includes the full headless mount/layout/paint/raster/allocation pipeline. Published Sun and Skia paired evidence measures renderer-frame work only. These are separate workload classes: compare side-by-side labels only; do not pool data, compute ratios, or infer superiority."
+  },
+  "host": {
+    "os": "linux",
+    "distribution": "Ubuntu 24.04.3 LTS",
+    "version": "24.04",
+    "kernel": "6.8.0-147-generic",
+    "architecture": "x86_64",
+    "cpuModel": "Intel(R) Xeon(R) Gold 5218 CPU @ 2.30GHz",
+    "logicalCPUs": 32,
+    "sockets": 2,
+    "physicalCores": 32,
+    "threadsPerCore": 1,
+    "virtualization": "kvm",
+    "gpu": {
+      "physical": "none observed",
+      "devices": [
+        {
+          "driver": "bochs-drm",
+          "vendor": "0x1234",
+          "device": "0x1111",
+          "class": "0x030000"
+        }
+      ],
+      "acceleration": "no usable physical GPU observed; virtual display device only, not used by MYGO_GPU=0"
+    },
+    "powerMode": {
+      "label": "unspecified-no-readable-profile",
+      "source": "/sys/devices/system/cpu/cpu0/cpufreq/scaling_governor is absent or unreadable"
+    },
+    "loadAverage": {
+      "oneMinute": 14.46,
+      "fiveMinutes": 10.8,
+      "fifteenMinute": 8.85
+    },
+    "timezone": "Asia/Shanghai"
+  },
+  "toolchain": {
+    "goVersion": "go1.27.5",
+    "minimumGoVersion": "1.27.3",
+    "goBinary": "/home/chuang/.local/go/bin/go",
+    "goBinarySha256": "sha256:309fc42328fbde1e2e57f9f464c0114f7c2a87cd9096c054ea7fb258894168c9",
+    "gomodcache": "/home/chuang/.cache/mygo-bench/gomodcache",
+    "gocache": "/home/chuang/.cache/mygo-bench/gocache",
+    "goos": "linux",
+    "goarch": "amd64",
+    "cgoEnabled": "0",
+    "gotoolchain": "local",
+    "buildMode": "release (Go compiler default optimization; no debug flags)",
+    "buildCommand": "go build -trimpath -buildvcs=false -o /home/chuang/.cache/mygo-bench/build/mygo-bench .",
+    "buildFlags": [
+      "-trimpath",
+      "-buildvcs=false"
+    ],
+    "harnessBinary": "/home/chuang/.cache/mygo-bench/build/mygo-bench",
+    "harnessBinarySha256": "sha256:c2292bd4e9fe4617d9ff568becb6fc30e8eb668f213f6abbbb124cc62cef829c",
+    "module": {
+      "path": "github.com/egoist/mygo",
+      "version": "v1.0.0-beta.14",
+      "checksum": "h1:4H3bIkT94odXl/WHvI5QoVVt96+JXWMOJY/EyUUiw64=",
+      "zipSha256": "sha256:947fde08adc78a2aef6bc68f4df242fe131483dfc56b37b6aada4d1b171fc796",
+      "modSha256": "sha256:cfc505739c6538d940370ecf375d1f4e6e97eafb7488f3dbb6c546cac41e740f",
+      "minimumGoVersion": "1.27.3"
+    },
+    "dependencies": [
+      {
+        "path": "github.com/ebitengine/purego",
+        "version": "v0.11.1",
+        "sum": "h1:2zpWRSQNVKN4eKsKO9eM1ILDgWfYMY9GwqRmK6XeQ/0="
+      },
+      {
+        "path": "github.com/egoist/mygo",
+        "version": "v1.0.0-beta.14",
+        "sum": "h1:4H3bIkT94odXl/WHvI5QoVVt96+JXWMOJY/EyUUiw64="
+      },
+      {
+        "path": "github.com/go-text/typesetting",
+        "version": "v0.3.5",
+        "sum": "h1:XZPUooClHY0Vf/rFyUyuPRNEkawARaFzLMQcXLSEyPk="
+      },
+      {
+        "path": "golang.org/x/image",
+        "version": "v0.46.0",
+        "sum": "h1:b1+oYj0Jbp6K5MDT4i4/eZpYlk3V8SJhhDKh6LBHAyQ="
+      },
+      {
+        "path": "golang.org/x/text",
+        "version": "v0.43.0",
+        "sum": "h1:1QivrlhwAsnMOcqgOdl9my7s9OyZl8O5/UGUTJVXoWc="
+      }
+    ]
+  },
+  "repository": {
+    "root": "/home/chuang/orca/workspaces/MoUI-Sun/mygo-bench",
+    "head": "d543d44384a2843110e1407b4965d2d61998f8e5",
+    "branch": "wzzc-dev/mygo-bench",
+    "cleanStart": true,
+    "dirtyPaths": [],
+    "harnessFingerprint": "sha256:87561f0d2c25c1e2c491807e86d917b70b4e6c6b913231bad9951dea1af5c19e",
+    "harnessFiles": {
+      "README.md": "sha256:3f5c44f0c425cd95b600481265d34f9154eafeebeedf98cbb1b7d228058d8ea0",
+      "baseline-context.json": "sha256:29845747ae560b4991523a4476fe92f812f77a3b18c796fa5e2ab55ee6abf600",
+      "baseline-context.md": "sha256:fa1362733772173cc6982837bec6ec0d32d36981c9388371a55ea834ebc78241",
+      "gate.go": "sha256:b056a2cfbd4214760ae0c2062b9c9727891dec54bf2c417dfabea86f7c7cc523",
+      "gate_test.go": "sha256:86d2e73985a3ba5fb62bf2fabc3b3fab70d2058a4564a8ea98b0cdc7ae909aa9",
+      "go.mod": "sha256:6c3870c5f955ec8f48581518c6c0a4d3236913d134334a91f50febb55279d5c3",
+      "go.sum": "sha256:8e978f06cca209588b6906efb51b2537bfffe91c26aef68c3f30fae3dddffef0",
+      "main.go": "sha256:ffeff2ab534c4abae5f157a573a0a4572a289e427e902afbce0fbf3e8a120afa",
+      "metadata.go": "sha256:0293170fee8a04ce05220ec0f59419791a9a0b9a7839a988eb53875af36cd205",
+      "repeat-consistency.mjs": "sha256:b4b57ae9853383b27a1cfa0e354f73f8fdb2f99b1d2e808b45540da6969de6e3",
+      "repeat-consistency.test.mjs": "sha256:adb0576ca678b7411aac42116a614ee92b55feeb8aeddc2cc30b2b7bc7457a22",
+      "scenes.go": "sha256:6e9bfc388d08ab374749a29bf28b8049dd75c1be678b15c6d2dced37d4bb5350",
+      "stats.go": "sha256:b6cb5e7513c2c896a33dbda4bb0e0f934dd3830b259724ea0390711b6fe8d589",
+      "stats_test.go": "sha256:94b7441e9dd5a5c01d7fa1cd5892cfa687322c913cd6d7e9ad07790888974f98",
+      "test-fixture.mjs": "sha256:99342e579cfe83475646b3e0ddc5485ebaeb11fc2815392f3bcc44ae9f1030f9",
+      "validate-report.mjs": "sha256:135283ca3e99fb1eda75fbb77489f947f13a68d93584f2579c8ab62db24be082",
+      "validate-report.test.mjs": "sha256:9535b3a07bbf007df2082883a67838285f00573bc8ec0a49b711d384c8c34af4"
+    }
+  },
+  "mygo": {
+    "id": "mygo",
+    "name": "MyGo",
+    "repository": "https://github.com/egoist/mygo",
+    "version": "v1.0.0-beta.14",
+    "commit": "de401c21db371f73ddabc8e84c596c78105f31ac",
+    "publishedAt": "2026-12-17T19:24:32Z",
+    "minimumGoVersion": "1.27.3",
+    "pinSource": "docs/competitive-matrix.json MyGo identity evidence observed 2026-12-19; release tag v1.0.0-beta.14 at de401c21db371f73ddabc8e84c596c78105f31ac.",
+    "pinRationale": "The registry/competitive entry pins v1.0.0-beta.14. This harness keeps that pin for an auditable measurement rather than silently adopting a newer tag; no registry, matrix, version, or pin file is modified.",
+    "identityObservedAt": "2026-12-28T00:27:01+08:00",
+    "newerTags": [
+      {
+        "tag": "v1.0.0-beta.15",
+        "commit": "646d637b824b4836faaec20f4203d08679d149e4",
+        "publishedAt": "2026-12-22T23:27:40Z"
+      },
+      {
+        "tag": "v1.0.0-beta.16",
+        "commit": "0ead0c07101e904f82fa9d5882052007ae6ed87c",
+        "publishedAt": "2026-12-25T00:44:05Z"
+      },
+      {
+        "tag": "v1.0.0-beta.17",
+        "commit": "a50dce03bec3565d10d4550e736e162928b959e5",
+        "publishedAt": "2026-12-26T20:42:53Z"
+      }
+    ],
+    "versionDifference": "Official tags beta.15-beta.17 exist after beta.14. Both beta.14 and beta.17 declare go 1.27.3, but beta.17's module metadata adds direct compression/media dependencies (including klauspost/compress v1.18.6 and audio codec modules) absent from beta.14's direct requirements. This PR does not benchmark beta.17 or assert API/performance equivalence.",
+    "officialMainHead": {
+      "commit": "e1c08b24ddae6ff8bc2cdbc88ef684e8415d2ae2",
+      "committedAt": "2026-12-27T16:20:22Z",
+      "observedAt": "2026-12-28T00:27:01+08:00",
+      "note": "Current official main observed through the GitHub commits API during harness implementation; it is later than both the beta.14 tag and the matrix's stale main snapshot."
+    },
+    "registryMainEvidence": {
+      "commit": "cb201aeca857ae8b5294f90bbc22bb197c1f89eb",
+      "observedAt": "2026-12-20",
+      "note": "docs/competitive-matrix.json still records this older MyGo main snapshot; this harness leaves the matrix untouched and reports the drift here."
+    }
+  },
+  "baselineContext": {
+    "path": "benchmarks/competitors/mygo/baseline-context.json",
+    "sha256": "sha256:29845747ae560b4991523a4476fe92f812f77a3b18c796fa5e2ab55ee6abf600",
+    "comparison": "separate-label-only",
+    "paired": false,
+    "pooled": false,
+    "ratiosComputed": false,
+    "superiorityClaimed": false
+  },
+  "correctnessGate": {
+    "status": "passed",
+    "environment": {
+      "MYGO_GPU": "0",
+      "CGO_ENABLED": "0",
+      "GOTOOLCHAIN": "local",
+      "headlessRender": true,
+      "cpuPath": true,
+      "scaleFactor": 1,
+      "cachesOutsideRepo": true,
+      "binariesOutsideRepo": true,
+      "cleanStart": true
+    },
+    "shadowControl": {
+      "status": "passed",
+      "blurredChecksum": "sha256:bcb063fcea6f077aff87a92cc62409f5f439660c87ec06feed4ad5bcbf6cba2a",
+      "controlFrame": {
+        "width": 512,
+        "height": 512,
+        "stride": 2048,
+        "pixLength": 1048576,
+        "alpha255": 262144,
+        "checksum": "sha256:156b6725070715c5166c4a978ac41901a1b628ab7da9dde48048801267e31a25",
+        "nonclearPixels": 228896,
+        "nonclearFraction": 0.8731689453125,
+        "clearRGBA": {
+          "r": 242,
+          "g": 242,
+          "b": 245,
+          "a": 255
+        },
+        "coverageBounds": {
+          "min": 0.8,
+          "max": 0.95
+        }
+      },
+      "deterministicRepeat": true,
+      "deterministicChecksumMatch": true,
+      "boundsValid": true,
+      "alphaAll255": true,
+      "cpuPath": true,
+      "scaleOne": true,
+      "clearMatches": true,
+      "nonblank": true,
+      "changedPixels": 32616,
+      "changedPixelsInsideBand": 25186,
+      "changedPixelsOutsideBand": 7430,
+      "materialBlurChanged": true,
+      "bandYMin": 252,
+      "bandYMax": 344
+    }
+  },
+  "summary": {
+    "measured": 8,
+    "unavailable": 1,
+    "unavailableSceneIds": [
+      "layer"
+    ]
+  },
+  "scenes": [
+    {
+      "id": "rect",
+      "status": "measured",
+      "description": "clear plus a 64-cell opaque/translucent FillRect grid",
+      "size": {
+        "width": 512,
+        "height": 512
+      },
+      "sampleCount": 21,
+      "iterations": 1,
+      "warmup": 2,
+      "frame": {
+        "width": 512,
+        "height": 512,
+        "stride": 2048,
+        "pixLength": 1048576,
+        "alpha255": 262144,
+        "checksum": "sha256:59c472869d7b4311c157f33675e83a2a6f4996e62970a354da4856b728ddc58d",
+        "nonclearPixels": 200704,
+        "nonclearFraction": 0.765625,
+        "clearRGBA": {
+          "r": 247,
+          "g": 250,
+          "b": 255,
+          "a": 255
+        },
+        "coverageBounds": {
+          "min": 0.7,
+          "max": 0.82
+        }
+      },
+      "gate": {
+        "passed": true,
+        "deterministicRepeat": true,
+        "deterministicChecksumMatch": true,
+        "repeatFrameChecksums": [
+          "sha256:59c472869d7b4311c157f33675e83a2a6f4996e62970a354da4856b728ddc58d",
+          "sha256:59c472869d7b4311c157f33675e83a2a6f4996e62970a354da4856b728ddc58d"
+        ],
+        "timedFramesMatchGate": true,
+        "timedFramesChecked": 21,
+        "cpuPath": true,
+        "scaleOne": true,
+        "painterCount": 1,
+        "rootDrawBounds": {
+          "x": 0,
+          "y": 0,
+          "width": 512,
+          "height": 512
+        },
+        "alphaAll255": true,
+        "nonblank": true,
+        "clearMatches": true,
+        "coverageWithinBounds": true,
+        "sceneSpecific": {
+          "kind": "coverage-bounds",
+          "passed": true
+        }
+      },
+      "statistics": {
+        "sampleCount": 21,
+        "medianMs": 2.393329,
+        "p95Ms": 3.316129,
+        "minMs": 1.848042,
+        "maxMs": 3.551532,
+        "meanMs": 2.449820857142857,
+        "elapsedMs": 51.446237999999994,
+        "iterationsPerSecond": 408.1931121960755,
+        "samplesMs": [
+          2.689141,
+          3.019397,
+          2.850751,
+          3.551532,
+          2.096871,
+          1.8826859999999999,
+          1.848042,
+          1.9117920000000002,
+          2.7672869999999996,
+          1.894288,
+          2.362035,
+          1.884917,
+          1.927125,
+          2.7304370000000002,
+          2.393329,
+          2.171991,
+          2.168335,
+          2.595212,
+          3.316129,
+          2.684095,
+          2.700846
+        ]
+      }
+    },
+    {
+      "id": "rounded",
+      "status": "measured",
+      "description": "36 rounded fills with mixed fills and one stroked ring",
+      "size": {
+        "width": 512,
+        "height": 512
+      },
+      "sampleCount": 21,
+      "iterations": 1,
+      "warmup": 2,
+      "frame": {
+        "width": 512,
+        "height": 512,
+        "stride": 2048,
+        "pixLength": 1048576,
+        "alpha255": 262144,
+        "checksum": "sha256:6cbac8f3cf1368d4d73ca396c3993a022ae3a8ecaa17b876dc3e9cebbd640379",
+        "nonclearPixels": 190160,
+        "nonclearFraction": 0.72540283203125,
+        "clearRGBA": {
+          "r": 242,
+          "g": 245,
+          "b": 250,
+          "a": 255
+        },
+        "coverageBounds": {
+          "min": 0.65,
+          "max": 0.78
+        }
+      },
+      "gate": {
+        "passed": true,
+        "deterministicRepeat": true,
+        "deterministicChecksumMatch": true,
+        "repeatFrameChecksums": [
+          "sha256:6cbac8f3cf1368d4d73ca396c3993a022ae3a8ecaa17b876dc3e9cebbd640379",
+          "sha256:6cbac8f3cf1368d4d73ca396c3993a022ae3a8ecaa17b876dc3e9cebbd640379"
+        ],
+        "timedFramesMatchGate": true,
+        "timedFramesChecked": 21,
+        "cpuPath": true,
+        "scaleOne": true,
+        "painterCount": 1,
+        "rootDrawBounds": {
+          "x": 0,
+          "y": 0,
+          "width": 512,
+          "height": 512
+        },
+        "alphaAll255": true,
+        "nonblank": true,
+        "clearMatches": true,
+        "coverageWithinBounds": true,
+        "sceneSpecific": {
+          "kind": "coverage-bounds",
+          "passed": true
+        }
+      },
+      "statistics": {
+        "sampleCount": 21,
+        "medianMs": 7.214773,
+        "p95Ms": 12.000023,
+        "minMs": 2.7531410000000003,
+        "maxMs": 13.01896,
+        "meanMs": 6.893684666666667,
+        "elapsedMs": 144.767378,
+        "iterationsPerSecond": 145.06030495350961,
+        "samplesMs": [
+          3.441497,
+          3.205057,
+          2.7531410000000003,
+          3.1580660000000003,
+          3.181216,
+          3.859952,
+          5.56084,
+          6.274827999999999,
+          7.734727,
+          7.214773,
+          11.235308,
+          13.01896,
+          12.000023,
+          8.762032,
+          8.80117,
+          8.129495,
+          8.587623,
+          9.362020000000001,
+          8.342122999999999,
+          4.965289,
+          5.179238
+        ]
+      }
+    },
+    {
+      "id": "gradient",
+      "status": "measured",
+      "description": "four large diagonal rounded gradients plus eight gradient bars",
+      "size": {
+        "width": 512,
+        "height": 512
+      },
+      "sampleCount": 21,
+      "iterations": 1,
+      "warmup": 2,
+      "frame": {
+        "width": 512,
+        "height": 512,
+        "stride": 2048,
+        "pixLength": 1048576,
+        "alpha255": 262144,
+        "checksum": "sha256:60fa2f71f27b4a7790fd36b9ff799e05e764dacb896d8198e668a20aecd91898",
+        "nonclearPixels": 234547,
+        "nonclearFraction": 0.8947257995605469,
+        "clearRGBA": {
+          "r": 250,
+          "g": 250,
+          "b": 250,
+          "a": 255
+        },
+        "coverageBounds": {
+          "min": 0.82,
+          "max": 0.94
+        }
+      },
+      "gate": {
+        "passed": true,
+        "deterministicRepeat": true,
+        "deterministicChecksumMatch": true,
+        "repeatFrameChecksums": [
+          "sha256:60fa2f71f27b4a7790fd36b9ff799e05e764dacb896d8198e668a20aecd91898",
+          "sha256:60fa2f71f27b4a7790fd36b9ff799e05e764dacb896d8198e668a20aecd91898"
+        ],
+        "timedFramesMatchGate": true,
+        "timedFramesChecked": 21,
+        "cpuPath": true,
+        "scaleOne": true,
+        "painterCount": 1,
+        "rootDrawBounds": {
+          "x": 0,
+          "y": 0,
+          "width": 512,
+          "height": 512
+        },
+        "alphaAll255": true,
+        "nonblank": true,
+        "clearMatches": true,
+        "coverageWithinBounds": true,
+        "sceneSpecific": {
+          "kind": "coverage-bounds",
+          "passed": true
+        }
+      },
+      "statistics": {
+        "sampleCount": 21,
+        "medianMs": 10.116107,
+        "p95Ms": 12.075977,
+        "minMs": 8.035915,
+        "maxMs": 12.441996,
+        "meanMs": 9.99571266666667,
+        "elapsedMs": 209.90996600000005,
+        "iterationsPerSecond": 100.04289172244444,
+        "samplesMs": [
+          10.999694000000002,
+          12.441996,
+          12.075977,
+          11.141234,
+          10.654064,
+          11.155171000000001,
+          8.422799,
+          8.035915,
+          8.174129,
+          8.604868999999999,
+          10.116107,
+          9.097767,
+          8.561167,
+          9.363952,
+          9.190396,
+          8.945793,
+          9.602098,
+          11.496472,
+          10.613788000000001,
+          10.583332,
+          10.633246000000002
+        ]
+      }
+    },
+    {
+      "id": "shadow",
+      "status": "measured",
+      "description": "four cached rounded shadows plus one live full-surface blur filter",
+      "size": {
+        "width": 512,
+        "height": 512
+      },
+      "sampleCount": 21,
+      "iterations": 1,
+      "warmup": 2,
+      "frame": {
+        "width": 512,
+        "height": 512,
+        "stride": 2048,
+        "pixLength": 1048576,
+        "alpha255": 262144,
+        "checksum": "sha256:bcb063fcea6f077aff87a92cc62409f5f439660c87ec06feed4ad5bcbf6cba2a",
+        "nonclearPixels": 229580,
+        "nonclearFraction": 0.8757781982421875,
+        "clearRGBA": {
+          "r": 242,
+          "g": 242,
+          "b": 245,
+          "a": 255
+        },
+        "coverageBounds": {
+          "min": 0.8,
+          "max": 0.95
+        }
+      },
+      "gate": {
+        "passed": true,
+        "deterministicRepeat": true,
+        "deterministicChecksumMatch": true,
+        "repeatFrameChecksums": [
+          "sha256:bcb063fcea6f077aff87a92cc62409f5f439660c87ec06feed4ad5bcbf6cba2a",
+          "sha256:bcb063fcea6f077aff87a92cc62409f5f439660c87ec06feed4ad5bcbf6cba2a"
+        ],
+        "timedFramesMatchGate": true,
+        "timedFramesChecked": 21,
+        "cpuPath": true,
+        "scaleOne": true,
+        "painterCount": 2,
+        "rootDrawBounds": {
+          "x": 0,
+          "y": 0,
+          "width": 512,
+          "height": 512
+        },
+        "childDrawBounds": {
+          "x": 28,
+          "y": 28,
+          "width": 512,
+          "height": 512
+        },
+        "alphaAll255": true,
+        "nonblank": true,
+        "clearMatches": true,
+        "coverageWithinBounds": true,
+        "sceneSpecific": {
+          "kind": "shadow-blur-material",
+          "passed": true,
+          "changedPixels": 32616,
+          "changedPixelsInsideBand": 25186,
+          "changedPixelsOutsideBand": 7430,
+          "minimumMaterialDifference": 1000
+        }
+      },
+      "statistics": {
+        "sampleCount": 21,
+        "medianMs": 13.68191,
+        "p95Ms": 18.433416,
+        "minMs": 10.940149,
+        "maxMs": 19.96939,
+        "meanMs": 14.380422142857144,
+        "elapsedMs": 301.98886500000003,
+        "iterationsPerSecond": 69.5389878034079,
+        "samplesMs": [
+          16.318724,
+          13.68191,
+          10.940149,
+          17.379125,
+          15.086461,
+          12.679895,
+          11.411694,
+          11.086867,
+          15.896032000000002,
+          19.96939,
+          12.346852,
+          12.377713,
+          11.12266,
+          14.086711,
+          17.871338,
+          16.164928,
+          13.430653000000001,
+          18.433416,
+          18.144699,
+          11.72659,
+          11.833058000000001
+        ]
+      }
+    },
+    {
+      "id": "text",
+      "status": "measured",
+      "description": "eight 32 px text runs, mask cache warm after warmup",
+      "size": {
+        "width": 512,
+        "height": 512
+      },
+      "sampleCount": 21,
+      "iterations": 1,
+      "warmup": 2,
+      "frame": {
+        "width": 512,
+        "height": 512,
+        "stride": 2048,
+        "pixLength": 1048576,
+        "alpha255": 262144,
+        "checksum": "sha256:2998b748597593906571c6a387d3681fbdfee4d2f49def08a0381cbf5f3e80b6",
+        "nonclearPixels": 23634,
+        "nonclearFraction": 0.09015655517578125,
+        "clearRGBA": {
+          "r": 255,
+          "g": 255,
+          "b": 255,
+          "a": 255
+        },
+        "coverageBounds": {
+          "min": 0.03,
+          "max": 0.18
+        }
+      },
+      "gate": {
+        "passed": true,
+        "deterministicRepeat": true,
+        "deterministicChecksumMatch": true,
+        "repeatFrameChecksums": [
+          "sha256:2998b748597593906571c6a387d3681fbdfee4d2f49def08a0381cbf5f3e80b6",
+          "sha256:2998b748597593906571c6a387d3681fbdfee4d2f49def08a0381cbf5f3e80b6"
+        ],
+        "timedFramesMatchGate": true,
+        "timedFramesChecked": 21,
+        "cpuPath": true,
+        "scaleOne": true,
+        "painterCount": 1,
+        "rootDrawBounds": {
+          "x": 0,
+          "y": 0,
+          "width": 512,
+          "height": 512
+        },
+        "alphaAll255": true,
+        "nonblank": true,
+        "clearMatches": true,
+        "coverageWithinBounds": true,
+        "sceneSpecific": {
+          "kind": "text-line-bands",
+          "passed": true,
+          "lineInkPixels": [
+            2149,
+            3610,
+            3058,
+            2701,
+            2935,
+            2778,
+            2714,
+            3689
+          ],
+          "minimumPerLine": 100
+        }
+      },
+      "statistics": {
+        "sampleCount": 21,
+        "medianMs": 1.84524,
+        "p95Ms": 2.406871,
+        "minMs": 1.672181,
+        "maxMs": 8.831189,
+        "meanMs": 2.256813333333333,
+        "elapsedMs": 47.39308,
+        "iterationsPerSecond": 443.1026639332156,
+        "samplesMs": [
+          1.751641,
+          1.778987,
+          1.721033,
+          2.292174,
+          1.763097,
+          1.74499,
+          1.694106,
+          1.672181,
+          2.151172,
+          2.308716,
+          2.255845,
+          1.76651,
+          1.7025899999999998,
+          2.406871,
+          1.9820710000000001,
+          2.024793,
+          2.04756,
+          1.8832659999999999,
+          8.831189,
+          1.769048,
+          1.84524
+        ]
+      }
+    },
+    {
+      "id": "image",
+      "status": "measured",
+      "description": "eight bilinear-scaled 64x64 checker bitmap draws covering 120x180 frames",
+      "size": {
+        "width": 512,
+        "height": 512
+      },
+      "sampleCount": 21,
+      "iterations": 1,
+      "warmup": 2,
+      "frame": {
+        "width": 512,
+        "height": 512,
+        "stride": 2048,
+        "pixLength": 1048576,
+        "alpha255": 262144,
+        "checksum": "sha256:c84f2dbd5fa136bbeea48b5db0d77d856228be70cbadad7bced5f48f6185040e",
+        "nonclearPixels": 172800,
+        "nonclearFraction": 0.6591796875,
+        "clearRGBA": {
+          "r": 240,
+          "g": 242,
+          "b": 247,
+          "a": 255
+        },
+        "coverageBounds": {
+          "min": 0.6,
+          "max": 0.7
+        }
+      },
+      "gate": {
+        "passed": true,
+        "deterministicRepeat": true,
+        "deterministicChecksumMatch": true,
+        "repeatFrameChecksums": [
+          "sha256:c84f2dbd5fa136bbeea48b5db0d77d856228be70cbadad7bced5f48f6185040e",
+          "sha256:c84f2dbd5fa136bbeea48b5db0d77d856228be70cbadad7bced5f48f6185040e"
+        ],
+        "timedFramesMatchGate": true,
+        "timedFramesChecked": 21,
+        "cpuPath": true,
+        "scaleOne": true,
+        "painterCount": 1,
+        "rootDrawBounds": {
+          "x": 0,
+          "y": 0,
+          "width": 512,
+          "height": 512
+        },
+        "alphaAll255": true,
+        "nonblank": true,
+        "clearMatches": true,
+        "coverageWithinBounds": true,
+        "sceneSpecific": {
+          "kind": "image-destination-regions",
+          "passed": true,
+          "destinationNonclearPixels": [
+            21600,
+            21600,
+            21600,
+            21600,
+            21600,
+            21600,
+            21600,
+            21600
+          ],
+          "minimumPerDestination": 10000,
+          "outsideNonclear": 0
+        }
+      },
+      "statistics": {
+        "sampleCount": 21,
+        "medianMs": 13.06559,
+        "p95Ms": 17.264204,
+        "minMs": 9.801141,
+        "maxMs": 18.062414,
+        "meanMs": 13.096834047619046,
+        "elapsedMs": 275.03351499999997,
+        "iterationsPerSecond": 76.35433085309623,
+        "samplesMs": [
+          13.087805,
+          18.062414,
+          17.264204,
+          15.873288999999998,
+          13.858229,
+          15.559336,
+          12.274438,
+          12.145726000000002,
+          10.558705,
+          10.273924000000001,
+          10.77845,
+          13.06559,
+          12.590131,
+          13.776849,
+          13.425592,
+          14.150322,
+          9.801141,
+          11.309673,
+          11.517294000000001,
+          11.974323,
+          13.68608
+        ]
+      }
+    },
+    {
+      "id": "clip",
+      "status": "measured",
+      "description": "four narrow clip bands over 72 oversized rounded rows",
+      "size": {
+        "width": 512,
+        "height": 512
+      },
+      "sampleCount": 21,
+      "iterations": 1,
+      "warmup": 2,
+      "frame": {
+        "width": 512,
+        "height": 512,
+        "stride": 2048,
+        "pixLength": 1048576,
+        "alpha255": 262144,
+        "checksum": "sha256:a0f16924b6279e6ebc1772194b7258d6eb48c3939aec9f82bee7436c4de0f41e",
+        "nonclearPixels": 180960,
+        "nonclearFraction": 0.6903076171875,
+        "clearRGBA": {
+          "r": 245,
+          "g": 247,
+          "b": 252,
+          "a": 255
+        },
+        "coverageBounds": {
+          "min": 0.62,
+          "max": 0.75
+        }
+      },
+      "gate": {
+        "passed": true,
+        "deterministicRepeat": true,
+        "deterministicChecksumMatch": true,
+        "repeatFrameChecksums": [
+          "sha256:a0f16924b6279e6ebc1772194b7258d6eb48c3939aec9f82bee7436c4de0f41e",
+          "sha256:a0f16924b6279e6ebc1772194b7258d6eb48c3939aec9f82bee7436c4de0f41e"
+        ],
+        "timedFramesMatchGate": true,
+        "timedFramesChecked": 21,
+        "cpuPath": true,
+        "scaleOne": true,
+        "painterCount": 1,
+        "rootDrawBounds": {
+          "x": 0,
+          "y": 0,
+          "width": 512,
+          "height": 512
+        },
+        "alphaAll255": true,
+        "nonblank": true,
+        "clearMatches": true,
+        "coverageWithinBounds": true,
+        "sceneSpecific": {
+          "kind": "clip-band-regions",
+          "passed": true,
+          "bandInkPixels": [
+            45240,
+            45240,
+            45240,
+            45240
+          ],
+          "minimumPerBand": 10000,
+          "outsideNonclear": 0
+        }
+      },
+      "statistics": {
+        "sampleCount": 21,
+        "medianMs": 2.381299,
+        "p95Ms": 3.327034,
+        "minMs": 2.131726,
+        "maxMs": 3.8585249999999998,
+        "meanMs": 2.526907571428571,
+        "elapsedMs": 53.065059,
+        "iterationsPerSecond": 395.74063226802406,
+        "samplesMs": [
+          2.180277,
+          2.2345189999999997,
+          2.710299,
+          2.381299,
+          2.2375350000000003,
+          2.38816,
+          3.8585249999999998,
+          2.560493,
+          3.327034,
+          2.461718,
+          2.623548,
+          2.157295,
+          2.15788,
+          2.131726,
+          2.685051,
+          2.2966539999999998,
+          2.2318350000000002,
+          2.160796,
+          2.763354,
+          2.250421,
+          3.2666399999999998
+        ]
+      }
+    },
+    {
+      "id": "transform",
+      "status": "measured",
+      "description": "identity rounded grid plus two rotated gradient cards",
+      "size": {
+        "width": 512,
+        "height": 512
+      },
+      "sampleCount": 21,
+      "iterations": 1,
+      "warmup": 2,
+      "frame": {
+        "width": 512,
+        "height": 512,
+        "stride": 2048,
+        "pixLength": 1048576,
+        "alpha255": 262144,
+        "checksum": "sha256:5afd841b018fd211d3b5725d769ae856e1b89b698a2d167418b824d4ad954d03",
+        "nonclearPixels": 202693,
+        "nonclearFraction": 0.7732124328613281,
+        "clearRGBA": {
+          "r": 247,
+          "g": 247,
+          "b": 250,
+          "a": 255
+        },
+        "coverageBounds": {
+          "min": 0.7,
+          "max": 0.84
+        }
+      },
+      "gate": {
+        "passed": true,
+        "deterministicRepeat": true,
+        "deterministicChecksumMatch": true,
+        "repeatFrameChecksums": [
+          "sha256:5afd841b018fd211d3b5725d769ae856e1b89b698a2d167418b824d4ad954d03",
+          "sha256:5afd841b018fd211d3b5725d769ae856e1b89b698a2d167418b824d4ad954d03"
+        ],
+        "timedFramesMatchGate": true,
+        "timedFramesChecked": 21,
+        "cpuPath": true,
+        "scaleOne": true,
+        "painterCount": 1,
+        "rootDrawBounds": {
+          "x": 0,
+          "y": 0,
+          "width": 512,
+          "height": 512
+        },
+        "alphaAll255": true,
+        "nonblank": true,
+        "clearMatches": true,
+        "coverageWithinBounds": true,
+        "sceneSpecific": {
+          "kind": "coverage-bounds",
+          "passed": true
+        }
+      },
+      "statistics": {
+        "sampleCount": 21,
+        "medianMs": 8.918043,
+        "p95Ms": 11.302628,
+        "minMs": 7.866714,
+        "maxMs": 11.799975,
+        "meanMs": 9.214632952380951,
+        "elapsedMs": 193.50729199999998,
+        "iterationsPerSecond": 108.52304211874353,
+        "samplesMs": [
+          11.302628,
+          10.45784,
+          9.633740999999999,
+          8.93426,
+          9.321019999999999,
+          8.116026999999999,
+          8.159331,
+          8.150879,
+          9.841511,
+          8.272424,
+          8.586542000000001,
+          8.07101,
+          7.866714,
+          9.874252,
+          10.48735,
+          11.799975,
+          10.27113,
+          8.401673,
+          8.458531,
+          8.582411,
+          8.918043
+        ]
+      }
+    },
+    {
+      "id": "layer",
+      "status": "unavailable",
+      "description": "three full-surface layers with opacity, SourceOver/Multiply/Screen blending, gradients and rounded content",
+      "skipReason": "MyGo v1.0.0-beta.14 exposes grouped element opacity and masks, but no public full-surface layer/compositing API equivalent to Sun's PushLayer(opacity, SourceOver|Multiply|Screen) stack; timing or checksum is not invented."
+    }
+  ]
+}
