@@ -176,6 +176,20 @@ jobs:
           moon run tests/accessibility_proof --target native -- --out artifacts/accessibility-repeat
           cmp artifacts/accessibility/report.json artifacts/accessibility-repeat/report.json
 
+      - name: Test accessibility AT-SPI2 round-trip probe tooling
+        shell: bash
+        run: node --test tests/accessibility_atspi/validate-report.test.mjs tests/accessibility_atspi/atspi-roundtrip-probe.test.mjs
+
+      - name: Run Linux AT-SPI2 accessibility round-trip probe twice
+        shell: bash
+        timeout-minutes: 5
+        run: |
+          node scripts/accessibility-atspi/atspi-roundtrip-probe.mjs --out artifacts/accessibility-atspi
+          node scripts/accessibility-atspi/validate-report.mjs artifacts/accessibility-atspi/report.json --repeat artifacts/accessibility-atspi/repeat-report.json
+          node scripts/accessibility-atspi/atspi-roundtrip-probe.mjs --out artifacts/accessibility-atspi-repeat
+          node scripts/accessibility-atspi/validate-report.mjs artifacts/accessibility-atspi-repeat/report.json --repeat artifacts/accessibility-atspi-repeat/repeat-report.json
+          node -e 'const fs = require("node:fs"); const first = JSON.parse(fs.readFileSync("artifacts/accessibility-atspi/summary.json", "utf8")); const second = JSON.parse(fs.readFileSync("artifacts/accessibility-atspi-repeat/summary.json", "utf8")); if (first.status !== second.status) { console.error("AT-SPI2 probe statuses differ across runs: " + first.status + " vs " + second.status); process.exit(1); } if (first.status === "passed" && (!first.repeatStable || !second.repeatStable || first.checksum !== second.checksum)) { console.error("AT-SPI2 probe repeat mismatch: " + first.checksum + " vs " + second.checksum); process.exit(1); } console.log("AT-SPI2 probe cross-run status: " + first.status + "; checksum: " + (first.checksum ?? "null"));'
+
       - name: Test portable IME core and desktop seams
         shell: bash
         timeout-minutes: 5
@@ -433,6 +447,16 @@ jobs:
         with:
           name: moui-sun-linux-accessibility-evidence
           path: MoUI-Sun/artifacts/accessibility-hosts/
+          if-no-files-found: warn
+
+      - name: Upload Linux AT-SPI2 round-trip evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: moui-sun-linux-atspi-roundtrip-evidence
+          path: |
+            MoUI-Sun/artifacts/accessibility-atspi/
+            MoUI-Sun/artifacts/accessibility-atspi-repeat/
           if-no-files-found: warn
 
       - name: Upload Linux IME evidence

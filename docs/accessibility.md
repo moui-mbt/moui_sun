@@ -11,8 +11,13 @@ and deterministic host tests. Historical merged-main CI run `50534867927` at com
 and bounded runtime availability probes. An iOS UIKit accessibility seam
 (`moui_sun/accessibility/ios`) now bridges the same shared engine to
 `UIAccessibilityElement` in the simulator proof app; it is compile/link and
-deterministic-seam evidence only. No platform accessibility inspector or
-screen-reader interaction has been observed. Those gaps are listed at the end of
+deterministic-seam evidence only. On 2026-12-30, a bounded local Linux AT-SPI2
+query and action round trip was observed under Xvfb and a private D-Bus session
+with a Python GI GTK3 probe app and a separate Atspi client process. The
+observation carries the exact boundary
+`xvfb-private-dbus-atspi2-round-trip-not-physical-desktop-not-screen-reader-certification`;
+no dedicated accessibility-inspector app, screen-reader certification, or
+physical-desktop L3 observation exists. Those gaps are listed at the end of
 this document.
 
 ## Core model
@@ -167,7 +172,7 @@ new root `moon.work` member is introduced.
 | --- | --- | --- | --- | --- |
 | macOS | `moui_sun/accessibility/macos` | Objective-C++ `NSAccessibilityElement`-style shim mapped to the bounded roles, states, bounds, labels/values, children, focus, and press-class actions | `native/sun_macos_accessibility_unavailable.c` reports typed `UnsupportedHost`/unavailable probes off macOS | Historical merged-main CI run `50534867927` observed compile/link and runtime probe available (`code 1`); no inspector/screen reader; **partial** |
 | Windows | `moui_sun/accessibility/windows` | C++ COM `IRawElementProviderSimple`/`IRawElementProviderFragment`/`IRawElementProviderFragmentRoot` implementation with typed patterns and actions | `native/sun_windows_accessibility_unavailable.c` reports typed unavailable probes off Windows | Historical merged-main CI run `50534867927` observed compile/link and runtime probe available (`code 1`); no inspector/screen reader; **partial** |
-| Linux | `moui_sun/accessibility/linux` | System AT-SPI2 D-Bus object adapter through `libatspi`/GLib/D-Bus mapping roles, states, extents, actions, text/value, announcements, and focus | `native/sun_linux_accessibility_unavailable.c` reports typed unavailable probes when the AT-SPI runtime is absent | Historical merged-main CI run `50534867927` observed compile/link and runtime probe unavailable (`code 2`, `atspi_init returned 2`); no inspector/screen reader; **partial** |
+| Linux | `moui_sun/accessibility/linux` | System AT-SPI2 D-Bus object adapter through `libatspi`/GLib/D-Bus mapping roles, states, extents, actions, text/value, announcements, and focus | `native/sun_linux_accessibility_unavailable.c` reports typed unavailable probes when the AT-SPI runtime is absent | Historical merged-main CI run `50534867927` observed compile/link and runtime probe unavailable (`code 2`, `atspi_init returned 2`); local 2026-12-30 Xvfb/private-DBus GI GTK3/Atspi query and button-action round trip observed (checksum `8842732024795042871`); no dedicated inspector app, screen-reader certification, or physical-desktop L3; **partial** |
 | iOS | `moui_sun/accessibility/ios` | Objective-C++ `UIAccessibilityElement` subclass mapped to the bounded roles (16 traits), states, bounds, labels/values, children, focus, and press-class actions, linked into the simulator proof app | `native/sun_ios_accessibility_unavailable.c` reports typed `UnsupportedHost`/unavailable probes off the iPhone simulator SDK | Simulator build route checked in (`scripts/accessibility-ios/build-simulator.sh`); deterministic host proof 20/20 for iOS (80/80 across four platforms); compile/link observed only by the macOS CI iOS job; no inspector/screen reader; **partial** |
 
 The shared deterministic engine is
@@ -345,20 +350,97 @@ macOS CI iOS job; local Linux runs emit explicit `SKIP:` reports for both the
 accessibility build route and the simulator proof app build. No VoiceOver,
 inspector, or screen-reader behavior has been observed for iOS.
 
+### Linux AT-SPI2 query and action round trip
+
+The bounded Python GI probe adds live Linux AT-SPI2 evidence. The runner
+executes two separate private sessions per invocation, validates each report
+against the exact schema and boundary, requires repeat-identical normalized
+observations and checksums, scans for leftover runtime processes, and removes
+the private runtime directory:
+
+```sh
+node --test tests/accessibility_atspi/validate-report.test.mjs \
+  tests/accessibility_atspi/atspi-roundtrip-probe.test.mjs
+node scripts/accessibility-atspi/atspi-roundtrip-probe.mjs \
+  --out artifacts/accessibility-atspi
+node scripts/accessibility-atspi/validate-report.mjs \
+  artifacts/accessibility-atspi/report.json \
+  --repeat artifacts/accessibility-atspi/repeat-report.json
+```
+
+Each session runs
+`xvfb-run -a -s '-screen 0 640x480x24' dbus-run-session -- python3 scripts/accessibility-atspi/roundtrip.py --result <session-result.json>`
+with a unique 0700 private `XDG_RUNTIME_DIR`. `app.py` is a Gtk 3.0 process
+with a window titled `MoUI Sun AT-SPI Probe`, a `GtkButton` named
+`Activate probe`, and a status `GtkLabel` whose accessible name and text start
+at `Probe status: idle`. `client.py` is a separate Atspi 2.0/Gio process that
+calls `org.a11y.Bus.GetAddress` on the private session bus, connects to the
+private accessibility bus, verifies `org.a11y.atspi.Registry`, discovers the
+application/frame, and walks the tree. The client then invokes the button's
+`click` action through `Atspi.Action` and re-reads the label.
+
+| Path | Role | Accessible name | States | Bounds | Interfaces / action |
+| --- | --- | --- | --- | --- | --- |
+| `0` | `frame` | `MoUI Sun AT-SPI Probe` | enabled, sensitive, visible, showing | `[0, 0, 360, 140]` | Accessible, Collection, Component |
+| `0/0` | `filler` | empty | enabled, sensitive, visible, showing | `[0, 0, 360, 140]` | Accessible, Collection, Component |
+| `0/0/0` | `push button` | `Activate probe` | enabled, sensitive, visible, showing, focusable | `[0, 0, 360, 34]` | Accessible, Action, Collection, Component, Image; action `click` (`Clicks the button`) |
+| `0/0/1` | `label` | `Probe status: idle` -> `Probe status: activated` | enabled, sensitive, visible, showing | `[0, 42, 360, 17]` | Accessible, Collection, Component, Hypertext, Text |
+
+`Atspi.Action.do_action(0)` on the button returned `true`, and the post-action
+re-read observed both the label's accessible name and Text interface change
+from `Probe status: idle` to `Probe status: activated` (`nameChanged=true`,
+`textChanged=true`). Button and label states remained unchanged. No AT-SPI
+event listener was used (`events=[]`, `eventObservationUsed=false`); the
+state/text change was observed by polling the accessible tree. The app and
+client were separate processes, the app started first, and cleanup killed the
+app/client and private AT-SPI daemons, removed the runtime directory, and left
+no private processes.
+
+Two independent bounded runner invocations were executed locally on
+2026-12-30 (four private sessions in total; host shared and busy). All four
+sessions passed with identical normalized observation fields and the same
+FNV-1a64 checksum, `8842732024795042871`. Observed versions were GTK
+`3.24.41`, Atspi `2.52.0`, PyGObject `3.48.2`, Python `3.12.3`, Xvfb
+`2:21.1.12-1ubuntu1.9` on screen `640x480x24`, and `dbus-run-session`
+`1.14.10`. Checked-in evidence is
+`tests/accessibility_atspi/evidence/2026-12-30-run1.json`,
+`tests/accessibility_atspi/evidence/2026-12-30-run2.json`,
+`tests/accessibility_atspi/evidence/2026-12-30-repeat.md`, and the per-run
+summaries beside them. The CI Linux job runs the probe twice and validates both
+pairs when the packages are available, uploading both evidence directories;
+an environment without display, bus, bridge, discovery, or action support
+emits explicit `SKIP:` report pairs that are accepted only as skip evidence and
+are never promoted to passed evidence.
+
+This observation carries the exact boundary
+`xvfb-private-dbus-atspi2-round-trip-not-physical-desktop-not-screen-reader-certification`.
+It proves a live AT-SPI2 query and client-initiated action/state change under
+private Xvfb and D-Bus only. It is not a dedicated accessibility-inspector app
+observation, not screen-reader interaction or certification, not
+physical-desktop L3, not a macOS/Windows runtime round trip, and not mobile
+bridge, timing, gate-pass, or superiority evidence. `accessibility` remains
+**partial**.
+
 ## Evidence boundary
 
 The matrix and scorecard record **partial**, not supported. Current evidence
 covers the portable core, the deterministic host-engine state/mapping engine,
 three checked-in desktop adapter packages and build routes, the iOS UIKit
 accessibility seam package and simulator build route, the mock host contract,
-reproducible proof reports, and bounded runtime availability probes.
-It does not cover:
+reproducible proof reports, bounded runtime availability probes, and a bounded
+live Linux AT-SPI2 query/action round trip under Xvfb and a private D-Bus
+session (a separate AT-SPI client inspected the live accessible tree and
+invoked a button action). The Linux observation carries the exact boundary
+`xvfb-private-dbus-atspi2-round-trip-not-physical-desktop-not-screen-reader-certification`
+and does not promote `accessibility` above **partial**. It does not cover:
 
-- an accessibility-inspector observation on any platform (no live tree was
-  inspected);
+- a dedicated accessibility-inspector application observation, screen-reader
+  certification, or physical-desktop L3;
 - a real screen reader run, delivered announcement, OS focus event, or
   screen-reader-initiated action round trip;
-- native runtime behavior beyond the bounded availability probe; or
+- a macOS or Windows runtime query/action round trip beyond their historical
+  availability probes;
+- mobile accessibility bridges; or
 - screen-reader certification of any kind.
 
 Announcement and focus behavior is limited to what the desktop shims compiled
@@ -374,7 +456,7 @@ are future work:
 | --- | --- | --- |
 | macOS | NSAccessibility | Adapter, compile/link, and availability probe observed in historical merged-main CI (`code 1` available); no inspector/screen-reader observation |
 | Windows | UI Automation (UIA) | COM provider, compile/link, and availability probe observed in historical merged-main CI (`code 1` available); no inspector/screen-reader observation |
-| Linux | AT-SPI2 | D-Bus adapter and compile/link observed in historical merged-main CI; runtime probe unavailable (`code 2`, `atspi_init returned 2`); no inspector/screen-reader observation |
+| Linux | AT-SPI2 | D-Bus adapter and compile/link observed in historical merged-main CI; runtime probe unavailable there (`code 2`, `atspi_init returned 2`); local bounded Xvfb/private-DBus GI GTK3/Atspi query and button-action round trip observed 2026-12-30; no dedicated inspector app, screen-reader certification, or physical-desktop L3 |
 | iOS | UIKit accessibility | `UIAccessibilityElement` seam checked in with simulator build route and deterministic host proof (20/20 iOS checks, 209/209 engine checks); simulator proof is non-gating and reports `skipped` with `SKIP:` when the UIKit host is not ready; no inspector/screen-reader observation |
 | Android | Android accessibility APIs | Not implemented or observed |
 | HarmonyOS | ArkUI accessibility | Not implemented or observed |
@@ -382,6 +464,9 @@ are future work:
 Before claiming supported accessibility, a platform route needs its real
 adapter, a compiled/linked and runtime-observed route, an observed
 accessibility-tree inspection, and an observed screen-reader interaction that
-covers focus, actions, announcements, and state changes. Mobile bridges remain
-future work, and announcement/focus behavior remains limited to the compiled
-and deterministically tested routes.
+covers focus, actions, announcements, and state changes. The Linux AT-SPI2
+observation covers live accessible-tree query and a client-initiated
+action/state-change round trip only; it does not satisfy the screen-reader or
+physical-desktop requirement. Mobile bridges remain future work, and
+announcement/focus behavior remains limited to the compiled and
+deterministically tested routes.
