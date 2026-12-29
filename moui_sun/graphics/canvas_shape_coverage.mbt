@@ -128,6 +128,34 @@ fn sun_clip_span(
 }
 
 ///|
+/// Whether every sub-scanline span of an integer-bounded rounded rect is
+/// wider than both clip edges. The caller supplies the effective radius
+/// already clamped by `SunRoundedRectSpan`, so the arc insets cannot exceed
+/// this bound. Fail closed for non-finite, fractional, or invalid geometry.
+fn sun_clip_uniform_span_precheck(
+  x0 : Double,
+  y0 : Double,
+  x1 : Double,
+  y1 : Double,
+  radius_max : Double,
+  clip_left : Double,
+  clip_right : Double,
+) -> Bool {
+  guard x0.is_finite() &&
+    y0.is_finite() &&
+    x1.is_finite() &&
+    y1.is_finite() &&
+    radius_max.is_finite() else {
+    return false
+  }
+  guard x1 > x0 && y1 > y0 && clip_right > clip_left else { return false }
+  let half_side = ((x1 - x0) * 0.5).min((y1 - y0) * 0.5)
+  guard radius_max >= 0.0 && radius_max <= half_side else { return false }
+  guard y0 == y0.floor() && y1 == y1.floor() else { return false }
+  x0 + radius_max <= clip_left && x1 - radius_max >= clip_right
+}
+
+///|
 /// Add one sub-scanline's horizontal coverage of `span` into `cover`.
 ///
 /// `cover` is indexed from `left`; `weight` is one vertical sample's share of
@@ -1440,6 +1468,7 @@ fn Canvas::fill_span_shape(
   span_at : (Double) -> (Double, Double),
   hole_span_at : ((Double) -> (Double, Double))?,
   straight_row : ((Double) -> Bool)?,
+  effective_radius : Double?,
 ) -> Unit {
   if x1 <= x0 || y1 <= y0 {
     return
@@ -1488,6 +1517,15 @@ fn Canvas::fill_span_shape(
     sampler.linear
   } else {
     None
+  }
+  let clip_collapsed_uniform = match effective_radius {
+    Some(radius_max) =>
+      solid &&
+      hole_span_at is None &&
+      sun_clip_uniform_span_precheck(
+        x0, y0, x1, y1, radius_max, clip_left, clip_right,
+      )
+    None => false
   }
   for y in top..<bottom {
     let row_centre = y.to_double() + 0.5
@@ -1585,6 +1623,20 @@ fn Canvas::fill_span_shape(
       // weight and each sample only contributes the fringe pixels outside it.
       // A wide control's corner rows stop walking the whole width sixteen
       // times, which is what dominates an unoptimised build.
+      if clip_collapsed_uniform {
+        self.fill_solid_span_row(
+          solid_color,
+          paint.blend_mode,
+          solid_lerp,
+          solid_pattern,
+          y,
+          left,
+          right,
+          clip_left,
+          clip_right,
+        )
+        continue
+      }
       let steps = sun_shape_coverage_steps
       let outer_lo = self.sample_outer_lo
       let outer_hi = self.sample_outer_hi
@@ -1902,6 +1954,7 @@ fn Canvas::fill_rounded_rect_coverage(
         span_at,
         None,
         Some(straight_row),
+        Some(rounded.radius),
       )
       true
     }
@@ -1988,6 +2041,7 @@ fn Canvas::stroke_rounded_rect_coverage(
         span_at,
         hole_span_at,
         Some(straight_row),
+        Some(outer.radius),
       )
       true
     }

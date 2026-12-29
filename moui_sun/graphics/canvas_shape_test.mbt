@@ -168,6 +168,99 @@ test "Canvas::fill_rounded_rect clipped spans match unclipped pixels" {
 }
 
 ///|
+test "Canvas::fill_rounded_rect clip-collapsed equality and misses match unclipped" {
+  let opaque_paint = @graphics.Paint::new().set_color(@graphics.Color::black())
+  let translucent_paint = @graphics.Paint::new().set_color(
+    @graphics.Color::new(r=51, g=122, b=204, a=160),
+  )
+  let source_paint = @graphics.Paint::new()
+    .set_color(@graphics.Color::new(r=51, g=122, b=204, a=191))
+    .set_blend_mode(Source)
+  let shader = @graphics.PaintShader::linear_gradient(
+    x0=10.0,
+    y0=8.0,
+    x1=30.0,
+    y1=20.0,
+    start_color=@graphics.Color::red(),
+    end_color=@graphics.Color::blue(),
+  )
+  let gradient_paint = @graphics.Paint::new().set_shader(shader)
+  let paints : Array[@graphics.Paint] = [
+    opaque_paint, translucent_paint, source_paint, gradient_paint,
+  ]
+  for paint in paints {
+    let equality_clip = @graphics.Rect::new(
+      x=15.0,
+      y=8.0,
+      width=10.0,
+      height=12.0,
+    )
+    assert_clipped_rounded_fill_matches_unclipped(
+      paint,
+      equality_clip,
+      x=10.0,
+      y=8.0,
+      width=20.0,
+      height=12.0,
+      radius=5.0,
+      canvas_width=48,
+      canvas_height=40,
+    )
+    let left_miss_clip = @graphics.Rect::new(
+      x=14.0,
+      y=8.0,
+      width=11.0,
+      height=12.0,
+    )
+    assert_clipped_rounded_fill_matches_unclipped(
+      paint,
+      left_miss_clip,
+      x=10.0,
+      y=8.0,
+      width=20.0,
+      height=12.0,
+      radius=5.0,
+      canvas_width=48,
+      canvas_height=40,
+    )
+    let right_miss_clip = @graphics.Rect::new(
+      x=15.0,
+      y=8.0,
+      width=11.0,
+      height=12.0,
+    )
+    assert_clipped_rounded_fill_matches_unclipped(
+      paint,
+      right_miss_clip,
+      x=10.0,
+      y=8.0,
+      width=20.0,
+      height=12.0,
+      radius=5.0,
+      canvas_width=48,
+      canvas_height=40,
+    )
+    let fractional_clip = @graphics.Rect::new(
+      x=15.0,
+      y=8.0,
+      width=10.0,
+      height=12.0,
+    )
+    assert_clipped_rounded_fill_matches_unclipped(
+      paint,
+      fractional_clip,
+      x=10.0,
+      y=8.25,
+      width=20.0,
+      height=11.5,
+      radius=5.0,
+      canvas_width=48,
+      canvas_height=40,
+    )
+  }
+}
+
+///|
 test "Canvas::stroke_rounded_rect clipped spans match unclipped pixels" {
   let opaque_paint = @graphics.Paint::new()
     .set_color(@graphics.Color::black())
@@ -220,6 +313,26 @@ test "Canvas::stroke_rounded_rect clipped spans match unclipped pixels" {
       canvas_height=50,
     )
   }
+}
+
+///|
+test "Canvas::stroke_rounded_rect clip-collapsed hole matches unclipped" {
+  let paint = @graphics.Paint::new()
+    .set_color(@graphics.Color::black())
+    .set_style(Stroke)
+    .set_stroke_width(2.0)
+  let clip = @graphics.Rect::new(x=25.0, y=9.0, width=30.0, height=22.0)
+  assert_clipped_rounded_stroke_matches_unclipped(
+    paint,
+    clip,
+    x=20.0,
+    y=10.0,
+    width=40.0,
+    height=20.0,
+    radius=5.0,
+    canvas_width=80,
+    canvas_height=48,
+  )
 }
 
 ///|
