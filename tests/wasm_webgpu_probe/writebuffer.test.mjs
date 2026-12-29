@@ -136,7 +136,8 @@ test("normalizeBytes returns null for non-byte input", () => {
 test("pattern checksum is stable and matches the exported constant", () => {
   assert.equal(fnv1a64(WRITEBUFFER_PATTERN), WRITEBUFFER_PATTERN_CHECKSUM);
   assert.equal(WRITEBUFFER_PATTERN.length, 32);
-  assert.equal(WRITEBUFFER_USAGE, 0x00000008 | 0x00000020);
+  assert.equal(WRITEBUFFER_USAGE, 0x00000008 | 0x00000001);
+  assert.equal(WRITEBUFFER_USAGE, 9);
 });
 
 test("createWriteBufferProbe creates a COPY_DST|MAP_READ buffer and writes the pattern", () => {
@@ -146,6 +147,7 @@ test("createWriteBufferProbe creates a COPY_DST|MAP_READ buffer and writes the p
   assert.equal(device.createBufferCalls.length, 1);
   assert.equal(device.createBufferCalls[0].size, WRITEBUFFER_PATTERN.length);
   assert.equal(device.createBufferCalls[0].usage, WRITEBUFFER_USAGE);
+  assert.equal(device.createBufferCalls[0].usage, 9);
   assert.equal(device.queue.calls.length, 1);
   assert.equal(device.queue.calls[0].byteOffset, 0);
   assert.deepEqual([...device.queue.calls[0].data], [...WRITEBUFFER_PATTERN]);

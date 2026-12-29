@@ -38,6 +38,7 @@ const toRepoPath = path => relative(root, path).replaceAll("\\", "/");
 const paths = {
   page: "tests/wasm_webgpu_probe/probe.html",
   module: "tests/wasm_webgpu_probe/probe.mjs",
+  writebuffer: "tests/wasm_webgpu_probe/writebuffer.mjs",
   report: toRepoPath(reportPath),
   summary: toRepoPath(summaryPath),
   log: toRepoPath(logPath),
@@ -158,7 +159,7 @@ const httpGetJson = url => {
   });
 };
 
-const startProbeServer = () => {
+export const startProbeServer = () => {
   const routes = new Map([
     [
       "/tests/wasm_webgpu_probe/probe.html",
@@ -171,6 +172,13 @@ const startProbeServer = () => {
       "/tests/wasm_webgpu_probe/probe.mjs",
       {
         body: readFileSync(join(root, paths.module)),
+        contentType: "text/javascript; charset=utf-8",
+      },
+    ],
+    [
+      "/tests/wasm_webgpu_probe/writebuffer.mjs",
+      {
+        body: readFileSync(join(root, paths.writebuffer)),
         contentType: "text/javascript; charset=utf-8",
       },
     ],
