@@ -134,14 +134,56 @@ test "GPU timing transform scene has id transform and 16 commands" {
 }
 
 ///|
-test "GPU timing scenes are the ordered five pipeline-0 scenes" {
+test "GPU timing shadow scene has id shadow and 14 commands" {
+  let scene = gpu_timing_scene_shadow()
+  assert_eq(scene.id, "shadow")
+  assert_eq(scene.commands.length(), 14)
+  match scene.commands[0] {
+    @core.DrawCommand::Clear(_) => ()
+    _ => fail("first command must be Clear")
+  }
+  match scene.commands[1] {
+    @core.DrawCommand::DrawShadow(shadow) => {
+      assert_eq(shadow.rect.rect.origin.x, 22.0)
+      assert_eq(shadow.rect.rect.origin.y, 22.0)
+      assert_eq(shadow.rect.rect.size.width, 210.0)
+      assert_eq(shadow.rect.radius, 22.0)
+      assert_eq(shadow.blur_radius, 14.0)
+      assert_eq(shadow.spread, 0.0)
+      assert_eq(shadow.offset.x, 0.0)
+      assert_eq(shadow.offset.y, 8.0)
+    }
+    _ => fail("second command must be DrawShadow")
+  }
+  match scene.commands[9] {
+    @core.DrawCommand::PushFilter(@core.FilterEffect::Blur(radius)) =>
+      assert_eq(radius, 8.0)
+    _ => fail("ninth command must be PushFilter(Blur(8.0))")
+  }
+  match scene.commands[13] {
+    @core.DrawCommand::PopFilter => ()
+    _ => fail("last command must be PopFilter")
+  }
+}
+
+///|
+test "GPU timing scenes are the ordered six scenes" {
   let scenes = gpu_timing_scenes()
   assert_eq(scenes.map(scene => scene.id), [
-    "rect", "rounded", "gradient", "clip", "transform",
+    "rect", "rounded", "gradient", "shadow", "clip", "transform",
   ])
-  assert_eq(scenes.length(), 5)
+  assert_eq(scenes.length(), 6)
   for scene in scenes {
-    if !@vulkan.vulkan_commands_supported(scene.commands) {
+    // The timing gate accepts the visual subset plus blur filter scopes;
+    // the plain visual gate still rejects the shadow scene's filter scope.
+    if scene.id == "shadow" {
+      if !@vulkan.vulkan_timing_commands_supported(scene.commands) {
+        fail("shadow scene must pass vulkan_timing_commands_supported")
+      }
+      if @vulkan.vulkan_commands_supported(scene.commands) {
+        fail("shadow scene must stay rejected by the plain visual gate")
+      }
+    } else if !@vulkan.vulkan_commands_supported(scene.commands) {
       fail("scene \{scene.id} must pass vulkan_commands_supported")
     }
   }
