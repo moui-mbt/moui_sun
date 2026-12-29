@@ -660,7 +660,7 @@ fn ios_capability_scene_definition(
         bg_green: 255,
         bg_blue: 255,
         bg_alpha: 255,
-        probes: [(12, 24), (80, 10)],
+        probes: [(12, 24), (36, 28), (20, 8), (80, 10)],
         font_family: Some(ios_capability_scene_text_font_family()),
         font_bytes: Some(@scene.smoke_font_bytes()),
         async_image: false,
@@ -881,8 +881,17 @@ fn ios_capability_scene_render_fresh(
       font~,
       max_width=120.0,
     )
-    layout_observed = paragraph.line_count() >= 1 &&
-      paragraph.caret_rects.length() >= 2 &&
+    // Discriminating layout observation for "AB": exactly one line, three
+    // caret boundaries at the two glyph origins and the end of the run, two
+    // shaped glyphs for two logical clusters, and the maturity diagnostic
+    // ready. A layout that merged, dropped, or duplicated a glyph fails.
+    layout_observed = paragraph.line_count() == 1 &&
+      paragraph.caret_rects.length() == 3 &&
+      paragraph.visual_order.glyph_count == 2 &&
+      paragraph.visual_order.logical_cluster_count == 2 &&
+      paragraph.caret_rects[0].origin.x == 0.0 &&
+      paragraph.caret_rects[1].origin.x == 10.0 &&
+      paragraph.caret_rects[2].origin.x == 20.0 &&
       maturity.paragraph_layout_ready()
   }
   let mut emoji_diagnostic_observed = true

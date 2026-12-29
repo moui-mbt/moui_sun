@@ -222,11 +222,16 @@ fn ios_capability_scene_semantics_observed(
       ios_capability_probe_gray_in_range(execution.probes[3], 0, 40)
     }
     "TextShaping" => {
-      guard execution.probes.length() == 2 && execution.layout_observed else {
+      guard execution.probes.length() == 4 && execution.layout_observed else {
         return false
       }
+      // Ink inside both glyph boxes, white above the ink band, and white
+      // outside the run: the second dark probe discriminates glyph ink
+      // from a single-glyph or placeholder render.
       ios_capability_probe_dark(execution.probes[0]) &&
-      ios_capability_probe_white(execution.probes[1])
+      ios_capability_probe_dark(execution.probes[1]) &&
+      ios_capability_probe_white(execution.probes[2]) &&
+      ios_capability_probe_white(execution.probes[3])
     }
     "EmojiText" => {
       guard execution.probes.length() == 3 &&

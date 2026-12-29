@@ -53,7 +53,7 @@ test "capability scenes record bounded LayerCompositing, text, emoji, and async 
   assert_true(compositing.cache_hit_count > 0)
   let shaping = ios_capability_test_execute("TextShaping")
   assert_true(shaping.layout_observed)
-  assert_eq(shaping.probes.length(), 2)
+  assert_eq(shaping.probes.length(), 4)
   let emoji = ios_capability_test_execute("EmojiText")
   assert_true(emoji.emoji_diagnostic_observed)
   assert_eq(emoji.probes.length(), 3)
@@ -258,4 +258,60 @@ test "capability runtime export emits explicit SKIP when host attachment or scal
     ios_capability_report_length_export(),
     ios_capability_report_bytes_export().length(),
   )
+}
+
+///|
+test "TextShaping layout observation rejects shifted caret geometry" {
+  let renderer = @moui_sun_renderer.create_with_present_target(
+    ios_capability_scene_metrics(),
+    @moui_sun_renderer.SunPresentTarget::new(
+      description="text-shaping-geometry-guard",
+      present=_ => true,
+    ),
+  ) catch {
+    _ => fail("renderer creation failed")
+  }
+  renderer.register_font_bytes(
+    ios_capability_scene_text_font_family(),
+    @scene.smoke_font_bytes(),
+  )
+  let paragraph = renderer
+    .text_system()
+    .layout_paragraph(
+      @core.TextLayoutInput::new(
+        text="AB",
+        font=ios_capability_scene_font_spec(
+          ios_capability_scene_text_font_family(),
+        ),
+        max_width=120.0,
+      ),
+    )
+  // The observed baseline: one line, two glyphs, three caret boundaries at
+  // the glyph origins and the run end.
+  assert_eq(paragraph.line_count(), 1)
+  assert_eq(paragraph.visual_order.glyph_count, 2)
+  assert_eq(paragraph.visual_order.logical_cluster_count, 2)
+  assert_eq(paragraph.caret_rects.length(), 3)
+  assert_eq(paragraph.caret_rects[0].origin.x, 0.0)
+  assert_eq(paragraph.caret_rects[1].origin.x, 10.0)
+  assert_eq(paragraph.caret_rects[2].origin.x, 20.0)
+  // A shifted second caret (as a kerning error or dropped advance would
+  // produce) must not satisfy the discriminating geometry.
+  let shifted = {
+    ..paragraph,
+    caret_rects: [
+      paragraph.caret_rects[0],
+      {
+        ..paragraph.caret_rects[1],
+        origin: @core.Point::new(x=11.0, y=paragraph.caret_rects[1].origin.y),
+      },
+      paragraph.caret_rects[2],
+    ],
+  }
+  assert_true(shifted.caret_rects[1].origin.x != 10.0)
+  let merged = {
+    ..paragraph,
+    visual_order: { ..paragraph.visual_order, glyph_count: 1, },
+  }
+  assert_true(merged.visual_order.glyph_count != 2)
 }

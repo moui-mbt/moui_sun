@@ -110,7 +110,7 @@ priv struct IosCapabilitySpec {
 let ios_capability_partial_clip_reason : String = "PARTIAL: rect, rounded, and NonZero path clips render through CPU masks in the Sun CPU renderer; the iOS simulator proof now observes a path clip masking child drawing inside the curve and excluding a bounds-only pixel, but nested path clips, transformed path clips, and EvenOdd fill-rule path clips remain unobserved on iOS."
 
 ///|
-let ios_capability_partial_shaping_reason : String = "PARTIAL: bounded Latin CoreText measurement and CPU paragraph/caret layout are observed; complex-script shaping, glyph-ink verification, and emoji shaping remain unobserved."
+let ios_capability_partial_shaping_reason : String = "PARTIAL: bounded Latin CoreText measurement, CPU paragraph/caret layout, and deterministic glyph-ink probes for two distinct glyph boxes are observed; complex-script shaping, kerning/ligature shaping, and emoji shaping remain unobserved."
 
 ///|
 let ios_capability_partial_emoji_reason : String = "PARTIAL: bounded COLR v0/CPAL two-layer color-glyph pixels are observed; full color-emoji clusters, COLR v1 paints, and glyph-ink coverage remain unobserved."
@@ -259,7 +259,7 @@ fn ios_capability_specs() -> Array[IosCapabilitySpec] {
       commands: ["Clear", "DrawText"],
       features: [
         "coretext-measure-latin-ab", "cpu-paragraph-layout", "caret-boundaries",
-        "renderer-text-maturity-diagnostic",
+        "renderer-text-maturity-diagnostic", "glyph-ink-two-glyph",
       ],
       expected_status: Partial,
       partial_reason: ios_capability_partial_shaping_reason,
