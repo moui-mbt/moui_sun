@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "kind": "cpui-paired-bench",
+  "framework": {"id": "cpui", "name": "CPUI", "version": "0.4.3", "commit": "1ae45c625a4f63c00e7c4814a406711393dda7bc", "repository": "https://github.com/DEEIX-AI/cpui", "renderer": "cpui_render::Renderer::offscreen_with (CPU, no GPU/display)", "fonts": "tools/cpui-probe/fonts/Inter-Regular.ttf, Inter-SemiBold.ttf (ui), GeistMono-Regular.ttf (mono)", "textAntialias": "Grayscale (offscreen default)"},
+  "methodology": {"sceneWidth": 512, "sceneHeight": 512, "scaleFactor": 1, "warmup": 1, "samples": 7, "iterations": 1, "buildMode": "release", "threads": 1, "clock": "std::time::Instant (monotonic)", "statistic": "median and nearest-rank p95 over per-iteration samples", "matchedScenes": ["rect", "rounded", "clip"], "renderer": "cpui_render::Renderer::offscreen_with + invalidate() before every draw, Renderer::with_threads(1) (retained renderer)"},
+  "scenes": [
+    {"id": "rect", "checksum": "59c472869d7b4311c157f33675e83a2a6f4996e62970a354da4856b728ddc58d", "distinctColors": 3, "nonclearPixels": 200704, "iterations": 1, "sampleCount": 7, "unsupportedCommands": 0, "statistics": {"medianMs": 0.123799, "p95Ms": 0.151449, "minMs": 0.122758, "maxMs": 0.151449, "meanMs": 0.129775, "samplesMs": [0.151449, 0.129011, 0.135500, 0.123799, 0.122781, 0.122758, 0.123130]}},
+    {"id": "rounded", "checksum": "6850ffe3604fe2011e57b9f36b178cd70b85f78bf0c9f607edae6068ff8bac7c", "distinctColors": 90, "nonclearPixels": 193084, "iterations": 1, "sampleCount": 7, "unsupportedCommands": 0, "statistics": {"medianMs": 1.178447, "p95Ms": 1.207945, "minMs": 1.165685, "maxMs": 1.207945, "meanMs": 1.183503, "samplesMs": [1.197011, 1.199559, 1.178447, 1.167390, 1.165685, 1.168486, 1.207945]}},
+    {"id": "clip", "checksum": "42a399abc87c3fe3be42573051afecf2b99361dae43d5d026a079777cccf6189", "distinctColors": 2, "nonclearPixels": 180960, "iterations": 1, "sampleCount": 7, "unsupportedCommands": 0, "statistics": {"medianMs": 0.187871, "p95Ms": 0.209991, "minMs": 0.185046, "maxMs": 0.209991, "meanMs": 0.194261, "samplesMs": [0.196115, 0.187356, 0.208369, 0.209991, 0.187871, 0.185046, 0.185082]}}
+  ]
+}

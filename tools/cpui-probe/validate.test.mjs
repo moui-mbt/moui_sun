@@ -93,12 +93,11 @@ function makeEquivalence() {
     schemaVersion: 1,
     kind: "moui-sun-cpui-probe-equivalence",
     classes: {
-      "geometry-only": ["rect", "rounded"],
-      "geometry-only-raster-differs": ["gradient", "clip", "image"],
-      "cpui-only": ["text"],
+      matched: ["rect", "rounded", "clip"],
+      unmatched: ["gradient", "image", "text"],
       unsupported: [...UNSUPPORTED_SCENES],
     },
-    pairing: "No paired ratio is computed: no scene is pixel-equivalent.",
+    pairing: "Paired ratios are computed only for the matched scenes (rect, rounded, clip). No ratio is computed for any of them (gradient, image, text, shadow, transform, layer).",
   };
 }
 
@@ -177,11 +176,11 @@ test("equivalence classes cover exactly the nine fixed scenes", () => {
   assert.equal(validateEquivalence(makeEquivalence()).kind, "moui-sun-cpui-probe-equivalence");
   const promoted = makeEquivalence();
   promoted.classes.unsupported = ["shadow", "transform"];
-  promoted.classes["geometry-only"].push("layer");
+  promoted.classes.matched.push("layer");
   assert.throws(() => validateEquivalence(promoted), /classes\./);
   const ratioClaim = makeEquivalence();
-  ratioClaim.pairing = "Ratios computed against Sun.";
-  assert.throws(() => validateEquivalence(ratioClaim), /no ratio/);
+  ratioClaim.pairing = "Ratios computed against Sun for all nine scenes.";
+  assert.throws(() => validateEquivalence(ratioClaim), /matched scenes/);
 });
 
 test("host capture requires Rust >= 1.89 and a CPU-only route", () => {

@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "kind": "cpui-paired-correctness",
+  "framework": {"id": "cpui", "name": "CPUI", "version": "0.4.3", "commit": "1ae45c625a4f63c00e7c4814a406711393dda7bc", "repository": "https://github.com/DEEIX-AI/cpui", "renderer": "cpui_render::Renderer::offscreen_with (CPU, no GPU/display)", "fonts": "tools/cpui-probe/fonts/Inter-Regular.ttf, Inter-SemiBold.ttf (ui), GeistMono-Regular.ttf (mono)", "textAntialias": "Grayscale (offscreen default)"},
+  "methodology": {"sceneWidth": 512, "sceneHeight": 512, "scaleFactor": 1, "warmup": 1, "renderer": "cpui_render::Renderer::offscreen_with + invalidate() before every draw, Renderer::with_threads(1)"},
+  "scenes": [
+    {"id": "rect", "checksum": "59c472869d7b4311c157f33675e83a2a6f4996e62970a354da4856b728ddc58d", "repeatChecksum": "59c472869d7b4311c157f33675e83a2a6f4996e62970a354da4856b728ddc58d", "distinctColors": 3, "nonclearPixels": 200704, "width": 512, "height": 512, "scale": 1, "background": "rgb(0.97,0.98,1)", "unsupportedCommands": 0},
+    {"id": "rounded", "checksum": "6850ffe3604fe2011e57b9f36b178cd70b85f78bf0c9f607edae6068ff8bac7c", "repeatChecksum": "6850ffe3604fe2011e57b9f36b178cd70b85f78bf0c9f607edae6068ff8bac7c", "distinctColors": 90, "nonclearPixels": 193084, "width": 512, "height": 512, "scale": 1, "background": "rgb(0.95,0.96,0.98)", "unsupportedCommands": 0},
+    {"id": "clip", "checksum": "42a399abc87c3fe3be42573051afecf2b99361dae43d5d026a079777cccf6189", "repeatChecksum": "42a399abc87c3fe3be42573051afecf2b99361dae43d5d026a079777cccf6189", "distinctColors": 2, "nonclearPixels": 180960, "width": 512, "height": 512, "scale": 1, "background": "rgb(0.96,0.97,0.99)", "unsupportedCommands": 0}
+  ]
+}

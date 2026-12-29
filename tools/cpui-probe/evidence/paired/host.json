@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "kind": "moui-sun-cpui-paired-host",
+  "observedAt": "2026-12-28T07:40:00Z",
+  "os": "Ubuntu 24.04.3 LTS",
+  "arch": "x86_64",
+  "cpu": "Intel(R) Xeon(R) Gold 5218 CPU @ 2.30GHz",
+  "gpu": "none (CPU offscreen only)",
+  "powerMode": "unknown (headless VM, no cpufreq governor exposed)",
+  "moon": "moon 0.1.20261126 (ccd306a 2026-11-26)",
+  "rustc": "rustc 1.100.0 (0ef1bc386 2026-11-09)",
+  "cargo": "cargo 1.100.0 (3acc79c0c 2026-11-05)",
+  "cpuiCommit": "1ae45c625a4f63c00e7c4814a406711393dda7bc",
+  "buildMode": "release (moon run --release; cargo --release, opt-level 2, lto fat, codegen-units 1)",
+  "notes": "Host load was high (load average ~10 on 32 vCPUs) during the run; raw per-round samples are retained in evidence/paired so the load-sensitive rounds stay visible. CPUI toolchain is user-local under ~/.cache/gpui-bench/rust/bin; pinned CPUI archive SHA-256 and size verified before and after builds by run-paired.sh."
+}

@@ -7,25 +7,36 @@
     "sunProtocol": "tools/competitive-bench/README.md (512x512, scale 1.0, warmup 1, samples 7, iterations 1, release)"
   },
   "classes": {
-    "geometry-only": ["rect", "rounded"],
-    "geometry-only-raster-differs": ["gradient", "clip", "image"],
-    "cpui-only": ["text"],
-    "unsupported": ["shadow", "transform", "layer"]
+    "matched": [
+      "rect",
+      "rounded",
+      "clip"
+    ],
+    "unmatched": [
+      "gradient",
+      "image",
+      "text"
+    ],
+    "unsupported": [
+      "shadow",
+      "transform",
+      "layer"
+    ]
   },
   "scenes": [
     {
       "id": "rect",
-      "class": "geometry-only",
+      "class": "matched",
       "sun": "Clear + 64-cell 56x56 FillRect grid, translucent blue where (row+column)%3==0, else orange",
       "cpui": "Frame::rect with the same geometry and colours on the Sun Clear background",
-      "difference": "Rasterization (coverage/AA) may differ; geometry, colours and counts match"
+      "difference": "Rasterization (coverage/AA) may differ; geometry, colours, counts and alpha match, and both sides quantize channels with (v*255+0.5) rounding. Promoted to matched in the paired protocol; see workload-contract.json."
     },
     {
       "id": "rounded",
-      "class": "geometry-only",
+      "class": "matched",
       "sun": "Clear + 36 FillRoundedRect/FillRoundedRectBrush with alternating fills and StrokeRoundedRect rings where (row+column)%4==0",
       "cpui": "Frame::rounded plus Frame::stroke_rounded with the same geometry, colours, radii and 2px width",
-      "difference": "Rasterization may differ; geometry, colours, radii and counts match"
+      "difference": "Rasterization may differ; geometry, colours, radii, stroke width and counts match. Promoted to matched in the paired protocol; see workload-contract.json."
     },
     {
       "id": "gradient",
@@ -36,10 +47,10 @@
     },
     {
       "id": "clip",
-      "class": "geometry-only-raster-differs",
+      "class": "matched",
       "sun": "Clear + four PushClip bands (116x496) over 18 oversized FillRoundedRect rows each",
       "cpui": "Frame::within with the same clip rects and the same 18 rows per band",
-      "difference": "Sun clips at the draw-command level; CPUI clips to a physical-pixel limit. The oversized rows extend 24px past the clip on the left; CPUI's rounded-corner restore path is not exercised because rows are clipped by a plain rect. Geometry matches."
+      "difference": "Rect clip semantics match: Sun PushClip 116x496 bands and CPUI Frame::within use the same integer-pixel limit over the same 18 oversized rounded rows per band. Only AA coverage may differ. Promoted to matched in the paired protocol; see workload-contract.json."
     },
     {
       "id": "image",
@@ -71,5 +82,5 @@
       "reason": "Sun pushes three full-surface layers with opacity 0.7 and Multiply/Screen blend modes. CPUI's public Frame API has with_opacity (per-part fade, overlaps darken) but no blend modes and no offscreen layer compositing; approximating Multiply/Screen as SourceOver would silently change semantics."
     }
   ],
-  "pairing": "No paired ratio is computed against Sun for any scene: no scene is pixel-equivalent, and the competitor-report schema requires all nine scenes with zero unsupported commands and a passed correctness gate. CPUI timings are reported as a CPUI-only workload class (cpui_render offscreen frame) and must not be compared numerically with Sun's raster primitive scene class."
+  "pairing": "Paired ratios are computed only for the matched scenes (rect, rounded, clip) under tools/cpui-probe/run-paired.sh and validated by validate-paired.mjs. gradient, image and text remain unmatched (different interpolation, sampling/fit, or font/shaper semantics) and shadow, transform, layer remain unsupported; no ratio is computed for any of them. The gate (Sun p95 <= 1.1x CPUI p95) failed on every interleaved round in the checked-in evidence: Sun is slower than CPUI on the matched workload, and no superiority claim is made."
 }
