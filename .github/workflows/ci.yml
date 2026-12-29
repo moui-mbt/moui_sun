@@ -91,6 +91,10 @@ jobs:
         shell: bash
         run: node --test scripts/ime-desktop/validate-report.test.mjs scripts/ime-desktop/run-macos-smoke.test.mjs
 
+      - name: Run macOS smoke runner tooling tests
+        shell: bash
+        run: node --test scripts/run-macos-smokes.test.mjs
+
       - name: Check formatting
         shell: bash
         run: moon fmt --check
@@ -733,6 +737,7 @@ jobs:
 
       - name: Run macOS Sun host smokes
         shell: bash
+        timeout-minutes: 10
         run: node scripts/run-macos-smokes.mjs
 
       - name: Upload macOS smoke evidence
