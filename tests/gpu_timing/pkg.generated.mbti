@@ -1,0 +1,18 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "wzzc-dev/moui_sun_tests/gpu_timing"
+
+// Values
+
+// Errors
+type GpuTimingError
+
+// Types and methods
+type GpuTimingOptions
+
+type GpuTimingRun
+
+type GpuTimingScene
+
+// Type aliases
+
+// Traits

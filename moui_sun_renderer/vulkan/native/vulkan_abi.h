@@ -159,6 +159,26 @@ typedef struct {
   uint64_t reserved[256];
 } VkPhysicalDevicePropertiesPrefix;
 
+// Offset of `timestampPeriod` from the start of
+// VkPhysicalDeviceProperties (Vulkan 1.3.275 layout, LP64): the 296-byte
+// header (5 x uint32 + 256-byte deviceName + 16-byte pipelineCacheUUID,
+// padded to the limits alignment) plus 424 bytes of VkPhysicalDeviceLimits
+// fields through `timestampComputeAndGraphics`. Verified empirically
+// against the llvmpipe ICD (period 1.0 at this offset). The timing probe
+// reads it through this offset instead of depending on the full limits
+// ABI.
+#define SUN_VK_TIMESTAMP_PERIOD_OFFSET 720
+
+// VkQueryPoolCreateInfo (Vulkan 1.0).
+typedef struct {
+  uint32_t sType;
+  const void *pNext;
+  uint32_t flags;
+  uint32_t queryType;
+  uint32_t queryCount;
+  uint32_t pipelineStatistics;
+} VkQueryPoolCreateInfo;
+
 typedef struct {
   float x;
   float y;
@@ -730,6 +750,7 @@ typedef struct {
 #define VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO 39
 #define VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO 40
 #define VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO 42
+#define VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO 11
 #define VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO 43
 #define VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER 45
 #define VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR 1000001000
@@ -815,7 +836,10 @@ typedef struct {
 #define VK_ACCESS_TRANSFER_READ_BIT 0x00000800u
 #define VK_ACCESS_TRANSFER_WRITE_BIT 0x00001000u
 #define VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT 0x00000001u
-#define VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT 0x00000002u
+#define VK_QUERY_TYPE_TIMESTAMP 2
+#define VK_QUERY_RESULT_64_BIT 0x00000001u
+#define VK_QUERY_RESULT_WAIT_BIT 0x00000002u
+#define VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT 0x00002000u
 #define VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT 0x00000400u
 #define VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT 0x00000080u
 #define VK_PIPELINE_STAGE_TRANSFER_BIT 0x00001000u

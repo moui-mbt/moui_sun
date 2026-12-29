@@ -319,6 +319,10 @@ jobs:
         shell: bash
         run: node scripts/run-vulkan-smoke.mjs
 
+      - name: Run Vulkan GPU timing (rect, slice 1)
+        shell: bash
+        run: node scripts/run-gpu-timing.mjs --backend vulkan
+
       - name: Run Vulkan native-window presentation proof twice under Xvfb
         shell: bash
         timeout-minutes: 5
@@ -405,6 +409,7 @@ jobs:
             MoUI-Sun/artifacts/wasm-smoke/
             MoUI-Sun/artifacts/vulkan-smoke/
             MoUI-Sun/artifacts/gles-smoke/
+            MoUI-Sun/artifacts/gpu-timing/
             MoUI-Sun/artifacts/gpu-presentation-linux/
             MoUI-Sun/artifacts/soak/
           if-no-files-found: warn

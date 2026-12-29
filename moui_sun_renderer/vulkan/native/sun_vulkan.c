@@ -6,12 +6,15 @@
 // record the Metal route writes, so the visual shaders are a second consumer
 // of one wire format rather than a parallel renderer.
 
+#define _POSIX_C_SOURCE 199309L
+
 #include "moonbit.h"
 
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 #include <stdio.h>
+#include <time.h>
 
 #include "vulkan_abi.h"
 #include "sun_spirv.h"
@@ -156,6 +159,26 @@ typedef void (*SunPfnCmdDraw)(VkCommandBuffer,
                               uint32_t,
                               uint32_t,
                               uint32_t);
+typedef void (*SunPfnCmdWriteTimestamp)(VkCommandBuffer,
+                                        uint32_t,
+                                        VkQueryPool,
+                                        uint32_t);
+typedef VkResult (*SunPfnCreateQueryPool)(VkDevice,
+                                          const VkQueryPoolCreateInfo *,
+                                          const void *,
+                                          VkQueryPool *);
+typedef void (*SunPfnDestroyQueryPool)(VkDevice, VkQueryPool, const void *);
+typedef VkResult (*SunPfnGetQueryPoolResults)(VkDevice,
+                                              VkQueryPool,
+                                              uint32_t,
+                                              uint32_t,
+                                              VkDeviceSize,
+                                              void *,
+                                              uint32_t);
+typedef VkResult (*SunPfnResetQueryPool)(VkDevice,
+                                         VkQueryPool,
+                                         uint32_t,
+                                         uint32_t);
 typedef void (*SunPfnCmdCopyImageToBuffer)(VkCommandBuffer,
                                            VkImage,
                                            uint32_t,
@@ -392,6 +415,11 @@ typedef struct {
   SunPfnCmdBindVertexBuffers cmd_bind_vertex_buffers;
   SunPfnCmdPushConstants cmd_push_constants;
   SunPfnCmdDraw cmd_draw;
+  SunPfnCmdWriteTimestamp cmd_write_timestamp;
+  SunPfnCreateQueryPool create_query_pool;
+  SunPfnDestroyQueryPool destroy_query_pool;
+  SunPfnGetQueryPoolResults get_query_pool_results;
+  SunPfnResetQueryPool reset_query_pool;
   SunPfnCmdCopyImageToBuffer cmd_copy_image_to_buffer;
   SunPfnCmdCopyBufferToImage cmd_copy_buffer_to_image;
   SunPfnCmdBindDescriptorSets cmd_bind_descriptor_sets;
@@ -498,6 +526,9 @@ typedef struct {
   VkShaderModule composite_shader;
   VkShaderModule text_shader;
   VkPhysicalDeviceMemoryProperties memory_properties;
+  float timestamp_period;
+  uint32_t timestamp_valid_bits;
+  uint32_t device_type_value;
   char info[SUN_VK_INFO_BYTES];
   uint32_t info_len;
 } SunVkContext;
@@ -525,6 +556,21 @@ static void *sun_vk_lookup(SunVkContext *context, const char *name) {
     return NULL;
   }
   return context->api.get_instance_proc(context->instance, name);
+}
+
+// Device-level entry points must be resolved through vkGetDeviceProcAddr
+// once the device exists; vkGetInstanceProcAddr returns dispatchable
+// trampolines that fault on llvmpipe for query-pool functions.
+static void *sun_vk_lookup_device(SunVkContext *context, const char *name) {
+  if (context == NULL || context->device == 0 ||
+      context->api.get_device_proc == NULL) {
+    return NULL;
+  }
+  void *proc = context->api.get_device_proc(context->device, name);
+  if (proc != NULL) {
+    return proc;
+  }
+  return sun_vk_lookup(context, name);
 }
 
 #define SUN_VK_LOAD(context, field, name)                                       \
@@ -560,6 +606,7 @@ static int sun_vk_load_instance_procs(SunVkContext *context) {
 }
 
 static int sun_vk_load_device_procs(SunVkContext *context) {
+  SUN_VK_LOAD(context, get_device_proc, "vkGetDeviceProcAddr");
   SUN_VK_LOAD(context, destroy_device, "vkDestroyDevice");
   SUN_VK_LOAD(context, get_device_queue, "vkGetDeviceQueue");
   SUN_VK_LOAD(context, create_command_pool, "vkCreateCommandPool");
@@ -576,6 +623,43 @@ static int sun_vk_load_device_procs(SunVkContext *context) {
   SUN_VK_LOAD(context, cmd_bind_vertex_buffers, "vkCmdBindVertexBuffers");
   SUN_VK_LOAD(context, cmd_push_constants, "vkCmdPushConstants");
   SUN_VK_LOAD(context, cmd_draw, "vkCmdDraw");
+  SUN_VK_LOAD(context, cmd_write_timestamp, "vkCmdWriteTimestamp");
+  {
+    void *proc = sun_vk_lookup_device(context, "vkCreateQueryPool");
+    if (proc == NULL) {
+      return 0;
+    }
+    memcpy(&context->api.create_query_pool, &proc, sizeof(proc));
+  }
+  {
+    void *proc = sun_vk_lookup_device(context, "vkDestroyQueryPool");
+    if (proc == NULL) {
+      return 0;
+    }
+    memcpy(&context->api.destroy_query_pool, &proc, sizeof(proc));
+  }
+  {
+    void *proc = sun_vk_lookup_device(context, "vkGetQueryPoolResults");
+    if (proc == NULL) {
+      return 0;
+    }
+    memcpy(&context->api.get_query_pool_results, &proc, sizeof(proc));
+  }
+  {
+    // vkResetQueryPool is optional: every timed draw overwrites both query
+    // slots with vkCmdWriteTimestamp before reading them, so a pool that
+    // cannot be reset (some loaders do not dispatch it) still yields fresh
+    // results. Resolve it through vkGetDeviceProcAddr only -- the instance
+    // trampoline for this function faults on llvmpipe, so never fall back.
+    void *proc = NULL;
+    if (context->api.get_device_proc != NULL) {
+      proc = context->api.get_device_proc(context->device,
+                                          "vkResetQueryPool");
+    }
+    if (proc != NULL) {
+      memcpy(&context->api.reset_query_pool, &proc, sizeof(proc));
+    }
+  }
   SUN_VK_LOAD(context, cmd_copy_image_to_buffer, "vkCmdCopyImageToBuffer");
   SUN_VK_LOAD(context, cmd_copy_buffer_to_image, "vkCmdCopyBufferToImage");
   SUN_VK_LOAD(context, cmd_bind_descriptor_sets, "vkCmdBindDescriptorSets");
@@ -1433,6 +1517,7 @@ static int sun_vk_create_context_ex(
   memset(&selected_props, 0, sizeof(selected_props));
   uint32_t selected_score = 0;
   uint32_t selected_family = 0;
+  uint32_t selected_timestamp_valid_bits = 0;
   for (uint32_t device_index = 0; device_index < device_count; device_index++) {
     VkPhysicalDevice device = devices[device_index];
     VkPhysicalDevicePropertiesPrefix props;
@@ -1479,6 +1564,8 @@ static int sun_vk_create_context_ex(
         family_has_transfer = 1;
       }
     }
+    uint32_t device_timestamp_valid_bits =
+      found_family ? families[family].timestampValidBits : 0;
     free(families);
     if (!found_family) {
       continue;
@@ -1489,6 +1576,7 @@ static int sun_vk_create_context_ex(
       selected_props = props;
       selected_score = score;
       selected_family = family;
+      selected_timestamp_valid_bits = device_timestamp_valid_bits;
     }
   }
   if (selected == 0) {
@@ -1499,6 +1587,15 @@ static int sun_vk_create_context_ex(
   }
   context->physical_device = selected;
   context->queue_family = selected_family;
+  context->device_type_value = selected_props.deviceType;
+  {
+    const uint8_t *props_bytes = (const uint8_t *) &selected_props;
+    float period = 0.0f;
+    memcpy(&period, props_bytes + SUN_VK_TIMESTAMP_PERIOD_OFFSET,
+           sizeof(period));
+    context->timestamp_period = period;
+  }
+  context->timestamp_valid_bits = selected_timestamp_valid_bits;
   float priority = 1.0f;
   VkDeviceQueueCreateInfo queue_info;
   memset(&queue_info, 0, sizeof(queue_info));
@@ -4610,6 +4707,590 @@ int32_t moui_vulkan_draw_proof(uint64_t handle,
 }
 
 SUN_VK_EXPORT
+
+// ---------------------------------------------------------------------------
+// Displayless GPU timing session (slice 1: rect).
+//
+// A session owns one VkContext plus one VkQueryPool (2 timestamp queries),
+// one reusable target, one visual pipeline, one persistent vertex buffer
+// and cached copies of the item/shape streams. A timed draw records a
+// timestamp before the render pass and one after it in the same command
+// buffer as the draws, submits, waits on the fence and fetches the two
+// query results. Capture reuses the readback-buffer path with no query
+// writes. The wall-clock submit window is measured natively with
+// clock_gettime (GetTickCount64 on Windows) around reset_fences +
+// vkQueueSubmit only and returned in the timing record, so the fence wait
+// and query fetch stay out of both gpu_ns and cpu_submit_ns.
+// ---------------------------------------------------------------------------
+
+#define SUN_VK_TIMING_QUERY_COUNT 2
+// Timing record layout (little-endian, 40 bytes): start_tick u64, end_tick
+// u64, submit_ns u64, query_complete u32, reserved u32.
+#define SUN_VK_TIMING_RECORD_BYTES 40
+
+typedef struct {
+  SunVkContext *context;
+  SunVkTarget target;
+  VkPipeline pipeline;
+  VkBuffer vertex_buffer;
+  VkDeviceMemory vertex_memory;
+  void *vertex_mapped;
+  int32_t vertex_bytes;
+  int32_t width;
+  int32_t height;
+  float red;
+  float green;
+  float blue;
+  float alpha;
+  VkQueryPool query_pool;
+  uint8_t *items_copy;
+  int32_t items_bytes;
+  uint8_t *shapes_copy;
+  int32_t shapes_bytes;
+  int32_t initialized;
+} SunVkTimingSession;
+
+// Shared validation of the wire payload used by both the proof pass and the
+// timing session. Returns the item count on success, -1 on rejection.
+static int32_t sun_vk_timing_validate_payload(
+  const uint8_t *vertices, int32_t vertex_bytes, const uint8_t *items,
+  int32_t item_bytes, const uint8_t *shapes, int32_t shape_bytes) {
+  if (vertex_bytes < 0 || item_bytes < 0 || shape_bytes < 0 ||
+      vertex_bytes % SUN_VK_VERTEX_BYTES != 0 ||
+      item_bytes % SUN_VK_ITEM_BYTES != 0 ||
+      (vertices == NULL && vertex_bytes != 0) ||
+      (items == NULL && item_bytes != 0) || shapes == NULL) {
+    return -1;
+  }
+  int32_t vertex_count = vertex_bytes / SUN_VK_VERTEX_BYTES;
+  int32_t item_count = item_bytes / SUN_VK_ITEM_BYTES;
+  if ((uint64_t) shape_bytes <
+      (uint64_t) item_count * (uint64_t) SUN_VK_SHAPE_BYTES) {
+    return -1;
+  }
+  for (int32_t index = 0; index < item_count; index++) {
+    const uint8_t *item = items + index * SUN_VK_ITEM_BYTES;
+    int32_t pipeline = sun_vk_read_i32(item, 24);
+    int32_t owner = sun_vk_read_i32(item, 32);
+    if ((pipeline != 0 && pipeline != 1 && pipeline != 2 && pipeline != 3) ||
+        (owner != -1 && owner != 0)) {
+      return -1;
+    }
+    int32_t first = sun_vk_read_i32(item, 0);
+    int32_t count = sun_vk_read_i32(item, 4);
+    if (first < 0 || count <= 0 || first + count > vertex_count) {
+      return -1;
+    }
+  }
+  return item_count;
+}
+
+static void sun_vk_timing_destroy_resources(SunVkTimingSession *session) {
+  SunVkContext *context = session->context;
+  if (context != NULL && context->device != 0) {
+    if (session->vertex_mapped != NULL && session->vertex_memory != 0 &&
+        context->api.unmap_memory != NULL) {
+      context->api.unmap_memory(context->device, session->vertex_memory);
+    }
+    if (session->vertex_buffer != 0 && session->vertex_memory != 0) {
+      sun_vk_destroy_buffer(context, session->vertex_buffer,
+                            session->vertex_memory);
+    }
+    if (session->pipeline != 0 && context->api.destroy_pipeline != NULL) {
+      context->api.destroy_pipeline(context->device, session->pipeline, NULL);
+    }
+    if (session->query_pool != 0 &&
+        context->api.destroy_query_pool != NULL) {
+      context->api.destroy_query_pool(context->device, session->query_pool,
+                                      NULL);
+    }
+  }
+  free(session->items_copy);
+  free(session->shapes_copy);
+  sun_vk_destroy_target(context, &session->target);
+  memset(session, 0, sizeof(*session));
+}
+
+static void sun_vk_timing_dispose(SunVkTimingSession *session) {
+  if (session == NULL) {
+    return;
+  }
+  if (session->context != NULL) {
+    if (session->initialized) {
+      sun_vk_timing_destroy_resources(session);
+    }
+    SunVkContext *context = session->context;
+    session->context = NULL;
+    sun_vk_destroy_context(context);
+  }
+  free(session);
+}
+
+static int sun_vk_timing_record_draws(
+  SunVkTimingSession *session, VkCommandBuffer command_buffer, int32_t width,
+  int32_t height, const uint8_t *items, int32_t item_count,
+  const uint8_t *shapes) {
+  SunVkContext *context = session->context;
+  VkViewport viewport;
+  memset(&viewport, 0, sizeof(viewport));
+  viewport.width = (float) width;
+  viewport.height = (float) height;
+  viewport.minDepth = 0.0f;
+  viewport.maxDepth = 1.0f;
+  context->api.cmd_set_viewport(command_buffer, 0, 1, &viewport);
+  VkDeviceSize vertex_offset = 0;
+  context->api.cmd_bind_vertex_buffers(command_buffer, 0, 1,
+                                       &session->vertex_buffer,
+                                       &vertex_offset);
+  for (int32_t index = 0; index < item_count; index++) {
+    const uint8_t *item = items + index * SUN_VK_ITEM_BYTES;
+    int32_t x = sun_vk_read_i32(item, 8);
+    int32_t y = sun_vk_read_i32(item, 12);
+    int32_t item_width = sun_vk_read_i32(item, 16);
+    int32_t item_height = sun_vk_read_i32(item, 20);
+    if (x < 0) {
+      item_width += x;
+      x = 0;
+    }
+    if (y < 0) {
+      item_height += y;
+      y = 0;
+    }
+    if (x + item_width > width) {
+      item_width = width - x;
+    }
+    if (y + item_height > height) {
+      item_height = height - y;
+    }
+    if (item_width <= 0 || item_height <= 0) {
+      continue;
+    }
+    context->api.cmd_bind_pipeline(command_buffer,
+                                   VK_PIPELINE_BIND_POINT_GRAPHICS,
+                                   session->pipeline);
+    VkRect2D scissor;
+    memset(&scissor, 0, sizeof(scissor));
+    scissor.offset.x = x;
+    scissor.offset.y = y;
+    scissor.extent.width = (uint32_t) item_width;
+    scissor.extent.height = (uint32_t) item_height;
+    context->api.cmd_set_scissor(command_buffer, 0, 1, &scissor);
+    float push_constants[20];
+    memset(push_constants, 0, sizeof(push_constants));
+    push_constants[0] = 1.0f;
+    push_constants[1] = -1.0f;
+    push_constants[2] = 0.0f;
+    push_constants[3] = 0.0f;
+    const uint8_t *shape = shapes + index * SUN_VK_SHAPE_BYTES;
+    for (int i = 0; i < 16; i++) {
+      push_constants[4 + i] = sun_vk_read_f32(shape, (size_t) i * 4);
+    }
+    context->api.cmd_push_constants(command_buffer,
+                                    context->pipeline_layout,
+                                    VK_SHADER_STAGE_ALL_GRAPHICS, 0,
+                                    SUN_VK_PUSH_BYTES, push_constants);
+    context->api.cmd_draw(command_buffer, (uint32_t) sun_vk_read_i32(item, 4),
+                          1, (uint32_t) sun_vk_read_i32(item, 0), 0);
+  }
+  return 1;
+}
+
+static int sun_vk_timing_begin_pass(SunVkTimingSession *session,
+                                    VkCommandBuffer command_buffer) {
+  SunVkContext *context = session->context;
+  VkClearValue clear_value;
+  memset(&clear_value, 0, sizeof(clear_value));
+  clear_value.color.float32[0] = session->red;
+  clear_value.color.float32[1] = session->green;
+  clear_value.color.float32[2] = session->blue;
+  clear_value.color.float32[3] = session->alpha;
+  VkRenderPassBeginInfo pass_begin;
+  memset(&pass_begin, 0, sizeof(pass_begin));
+  pass_begin.sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO;
+  pass_begin.renderPass = session->target.render_pass;
+  pass_begin.framebuffer = session->target.framebuffer;
+  pass_begin.renderArea.extent.width = (uint32_t) session->width;
+  pass_begin.renderArea.extent.height = (uint32_t) session->height;
+  pass_begin.clearValueCount = 1;
+  pass_begin.pClearValues = &clear_value;
+  context->api.cmd_begin_render_pass(command_buffer, &pass_begin,
+                                     VK_COMMAND_BUFFER_LEVEL_PRIMARY);
+  return 1;
+}
+
+static int sun_vk_timing_submit_and_wait(SunVkTimingSession *session,
+                                         VkCommandBuffer command_buffer,
+                                         uint64_t *submit_ns_out) {
+  SunVkContext *context = session->context;
+  if (context->api.end_command_buffer(command_buffer) != VK_SUCCESS) {
+    return 0;
+  }
+  VkSubmitInfo submit;
+  memset(&submit, 0, sizeof(submit));
+  submit.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
+  submit.commandBufferCount = 1;
+  submit.pCommandBuffers = &command_buffer;
+#if defined(_WIN32)
+  uint64_t t0 = (uint64_t) GetTickCount64();
+  if (context->api.reset_fences(context->device, 1, &context->fence) !=
+          VK_SUCCESS ||
+      context->api.queue_submit(context->queue, 1, &submit,
+                                context->fence) != VK_SUCCESS) {
+    return 0;
+  }
+  uint64_t t1 = (uint64_t) GetTickCount64();
+  *submit_ns_out = (t1 - t0) * 1000000ULL;
+#else
+  struct timespec submit_start;
+  struct timespec submit_end;
+  clock_gettime(CLOCK_MONOTONIC, &submit_start);
+  if (context->api.reset_fences(context->device, 1, &context->fence) !=
+          VK_SUCCESS ||
+      context->api.queue_submit(context->queue, 1, &submit,
+                                context->fence) != VK_SUCCESS) {
+    return 0;
+  }
+  clock_gettime(CLOCK_MONOTONIC, &submit_end);
+  *submit_ns_out = (uint64_t) (submit_end.tv_sec - submit_start.tv_sec) *
+                     1000000000ULL +
+                   (uint64_t) (submit_end.tv_nsec - submit_start.tv_nsec);
+#endif
+  if (context->api.wait_for_fences(context->device, 1, &context->fence, 1,
+                                   ~(uint64_t) 0) != VK_SUCCESS) {
+    return 0;
+  }
+  return 1;
+}
+
+static int sun_vk_timing_allocate_command_buffer(SunVkTimingSession *session,
+                                                 VkCommandBuffer *out) {
+  SunVkContext *context = session->context;
+  VkCommandBufferAllocateInfo allocate_info;
+  memset(&allocate_info, 0, sizeof(allocate_info));
+  allocate_info.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
+  allocate_info.commandPool = context->command_pool;
+  allocate_info.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
+  allocate_info.commandBufferCount = 1;
+  if (context->api.allocate_command_buffers(context->device, &allocate_info,
+                                            out) != VK_SUCCESS) {
+    return 0;
+  }
+  VkCommandBufferBeginInfo begin_info;
+  memset(&begin_info, 0, sizeof(begin_info));
+  begin_info.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
+  if (context->api.begin_command_buffer(*out, &begin_info) != VK_SUCCESS) {
+    context->api.free_command_buffers(context->device, context->command_pool,
+                                      1, out);
+    return 0;
+  }
+  return 1;
+}
+
+static void sun_vk_timing_free_command_buffer(SunVkTimingSession *session,
+                                              VkCommandBuffer command_buffer) {
+  SunVkContext *context = session->context;
+  context->api.free_command_buffers(context->device, context->command_pool, 1,
+                                    &command_buffer);
+}
+
+SUN_VK_EXPORT
+uint64_t moui_vulkan_timing_begin(int32_t width, int32_t height, double red,
+                                  double green, double blue, double alpha,
+                                  moonbit_bytes_t vertices,
+                                  int32_t vertex_bytes,
+                                  moonbit_bytes_t items,
+                                  int32_t item_bytes,
+                                  moonbit_bytes_t shapes,
+                                  int32_t shape_bytes,
+                                  moonbit_bytes_t out_info,
+                                  int32_t out_info_bytes) {
+  if (width <= 0 || height <= 0 || out_info == NULL || out_info_bytes <= 0) {
+    return 0;
+  }
+  int32_t item_count =
+    sun_vk_timing_validate_payload(vertices, vertex_bytes, items, item_bytes,
+                                   shapes, shape_bytes);
+  if (item_count < 0 || vertex_bytes <= 0) {
+      return 0;
+  }
+  SunVkContext *context = NULL;
+  int status = SUN_VK_INIT_FAILED;
+  if (!sun_vk_create_context(&context, &status)) {
+    sun_vk_destroy_context(context);
+    return 0;
+  }
+  if (context->timestamp_period <= 0.0f ||
+      context->timestamp_valid_bits == 0 ||
+      context->device_type_value != VK_PHYSICAL_DEVICE_TYPE_CPU ||
+      context->api.cmd_write_timestamp == NULL ||
+      context->api.create_query_pool == NULL ||
+      context->api.get_query_pool_results == NULL) {
+      sun_vk_destroy_context(context);
+    return 0;
+  }
+  const char *device_name = context->info;
+  if (strstr(device_name, "llvmpipe") == NULL) {
+    sun_vk_destroy_context(context);
+    return 0;
+  }
+  SunVkTimingSession *session =
+    (SunVkTimingSession *) calloc(1, sizeof(SunVkTimingSession));
+  if (session == NULL) {
+    sun_vk_destroy_context(context);
+    return 0;
+  }
+  session->context = context;
+  session->width = width;
+  session->height = height;
+  session->red = (float) red;
+  session->green = (float) green;
+  session->blue = (float) blue;
+  session->alpha = (float) alpha;
+  session->vertex_bytes = vertex_bytes;
+  for (int32_t index = 0; index < item_count; index++) {
+    if (sun_vk_read_i32(items + index * SUN_VK_ITEM_BYTES, 24) != 0) {
+      free(session);
+      sun_vk_destroy_context(context);
+      return 0;
+    }
+  }
+  session->items_bytes = item_bytes;
+  session->items_copy =
+    (uint8_t *) malloc((size_t) (item_bytes > 0 ? item_bytes : 1));
+  session->shapes_bytes = shape_bytes;
+  session->shapes_copy =
+    (uint8_t *) malloc((size_t) (shape_bytes > 0 ? shape_bytes : 1));
+  if (session->items_copy == NULL || session->shapes_copy == NULL) {
+    free(session->items_copy);
+    free(session->shapes_copy);
+    free(session);
+    sun_vk_destroy_context(context);
+    return 0;
+  }
+  memcpy(session->items_copy, items, (size_t) item_bytes);
+  memcpy(session->shapes_copy, shapes, (size_t) shape_bytes);
+  if (!sun_vk_create_target(context, width, height, &session->target)) {
+      sun_vk_timing_dispose(session);
+    return 0;
+  }
+  if (!sun_vk_create_pipeline(context, session->target.render_pass, width,
+                              height, context->visual_shader,
+                              &session->pipeline)) {
+      sun_vk_timing_dispose(session);
+    return 0;
+  }
+  if (!sun_vk_create_buffer(
+        context, (VkDeviceSize) vertex_bytes,
+        VK_BUFFER_USAGE_VERTEX_BUFFER_BIT,
+        VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT |
+          VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
+        &session->vertex_buffer, &session->vertex_memory,
+        &session->vertex_mapped)) {
+    sun_vk_timing_dispose(session);
+    return 0;
+  }
+  memcpy(session->vertex_mapped, vertices, (size_t) vertex_bytes);
+  VkQueryPoolCreateInfo pool_info;
+  memset(&pool_info, 0, sizeof(pool_info));
+  pool_info.sType = VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO;
+  pool_info.queryType = VK_QUERY_TYPE_TIMESTAMP;
+  pool_info.queryCount = SUN_VK_TIMING_QUERY_COUNT;
+  if (context->api.create_query_pool(context->device, &pool_info, NULL,
+                                     &session->query_pool) != VK_SUCCESS) {
+      sun_vk_timing_dispose(session);
+    return 0;
+  }
+  session->initialized = 1;
+  // context->info already holds "device\ndriver\napi\ntype\n"; append
+  // the timestamp fields so the MoonBit side parses one report.
+  {
+    size_t used = strlen(context->info);
+    char tail[64];
+    snprintf(tail, sizeof(tail), "%f\n%u\n",
+             (double) context->timestamp_period,
+             context->timestamp_valid_bits);
+    size_t tail_len = strlen(tail);
+    size_t copy_len = tail_len;
+    if (used + tail_len >= SUN_VK_INFO_BYTES) {
+      copy_len = SUN_VK_INFO_BYTES - 1 - used;
+    }
+    memcpy(context->info + used, tail, copy_len);
+    context->info[used + copy_len] = '\0';
+    context->info_len = (uint32_t) (used + copy_len);
+  }
+  int32_t length = (int32_t) context->info_len;
+  if (length > out_info_bytes) {
+    length = out_info_bytes;
+  }
+  memcpy(out_info, context->info, (size_t) length);
+  return (uint64_t) (uintptr_t) session;
+}
+
+SUN_VK_EXPORT
+int32_t moui_vulkan_timing_draw(uint64_t handle, moonbit_bytes_t items,
+                                int32_t item_bytes,
+                                moonbit_bytes_t shapes,
+                                int32_t shape_bytes,
+                                moonbit_bytes_t record,
+                                int32_t record_bytes) {
+  SunVkTimingSession *session = (SunVkTimingSession *) (uintptr_t) handle;
+  if (session == NULL || !session->initialized || items == NULL ||
+      shapes == NULL || record == NULL || record_bytes < SUN_VK_TIMING_RECORD_BYTES) {
+      return 0;
+  }
+  SunVkContext *context = session->context;
+  if (context == NULL || item_bytes < 0 ||
+      item_bytes % SUN_VK_ITEM_BYTES != 0 ||
+      shape_bytes < (item_bytes / SUN_VK_ITEM_BYTES) * SUN_VK_SHAPE_BYTES) {
+    return 0;
+  }
+  if (context->api.reset_query_pool != NULL &&
+      context->api.reset_query_pool(context->device, session->query_pool, 0,
+                                    SUN_VK_TIMING_QUERY_COUNT) != VK_SUCCESS) {
+    return 0;
+  }
+  VkCommandBuffer command_buffer = 0;
+  if (!sun_vk_timing_allocate_command_buffer(session, &command_buffer)) {
+      return 0;
+  }
+  sun_vk_timing_begin_pass(session, command_buffer);
+  context->api.cmd_write_timestamp(command_buffer,
+                                   VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,
+                                   session->query_pool, 0);
+  // Re-validate cheaply: item ranges were checked at begin; items/shapes are
+  // re-passed per draw so the session stays geometry-faithful.
+  int32_t item_count = item_bytes / SUN_VK_ITEM_BYTES;
+  if (item_count > 0) {
+    sun_vk_timing_record_draws(session, command_buffer, session->width,
+                               session->height, items, item_count, shapes);
+  }
+  context->api.cmd_write_timestamp(command_buffer,
+                                   VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT,
+                                   session->query_pool, 1);
+  context->api.cmd_end_render_pass(command_buffer);
+  uint64_t submit_ns = 0;
+  if (!sun_vk_timing_submit_and_wait(session, command_buffer, &submit_ns)) {
+    sun_vk_timing_free_command_buffer(session, command_buffer);
+    return 0;
+  }
+  sun_vk_timing_free_command_buffer(session, command_buffer);
+  uint64_t ticks[SUN_VK_TIMING_QUERY_COUNT] = {0, 0};
+  // Fetch the two results individually: this llvmpipe build only writes
+  // one result for a batched queryCount=2 read, while single-query reads
+  // return the correct values for both slots.
+  if (context->api.get_query_pool_results(
+        context->device, session->query_pool, 0, 1, sizeof(ticks[0]),
+        &ticks[0], VK_QUERY_RESULT_64_BIT | VK_QUERY_RESULT_WAIT_BIT) !=
+        VK_SUCCESS ||
+      context->api.get_query_pool_results(
+        context->device, session->query_pool, 1, 1, sizeof(ticks[1]),
+        &ticks[1], VK_QUERY_RESULT_64_BIT | VK_QUERY_RESULT_WAIT_BIT) !=
+        VK_SUCCESS) {
+    return 0;
+  }
+  uint64_t start_tick = ticks[0];
+  uint64_t end_tick = ticks[1];
+  int query_complete = end_tick >= start_tick && end_tick != 0;
+  uint32_t complete_word = query_complete ? 1u : 0u;
+  memcpy(record + 0, &start_tick, sizeof(start_tick));
+  memcpy(record + 8, &end_tick, sizeof(end_tick));
+  memcpy(record + 16, &submit_ns, sizeof(submit_ns));
+  memcpy(record + 24, &complete_word, sizeof(complete_word));
+  memcpy(record + 28, &complete_word, sizeof(complete_word));
+  return 1;
+}
+
+SUN_VK_EXPORT
+int32_t moui_vulkan_timing_capture(uint64_t handle, moonbit_bytes_t output,
+                                   int32_t output_bytes) {
+  SunVkTimingSession *session = (SunVkTimingSession *) (uintptr_t) handle;
+  if (session == NULL || !session->initialized || output == NULL ||
+      output_bytes <= 0) {
+    return 0;
+  }
+  SunVkContext *context = session->context;
+  int32_t width = session->width;
+  int32_t height = session->height;
+  uint64_t required_output = (uint64_t) width * (uint64_t) height * 4u;
+  if (required_output > (uint64_t) output_bytes) {
+    return 0;
+  }
+  VkDeviceSize readback_size = required_output;
+  VkBuffer readback_buffer = 0;
+  VkDeviceMemory readback_memory = 0;
+  void *readback_mapped = NULL;
+  if (!sun_vk_create_buffer(context, readback_size,
+                            VK_BUFFER_USAGE_TRANSFER_DST_BIT,
+                            VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT |
+                              VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
+                            &readback_buffer, &readback_memory,
+                            &readback_mapped)) {
+    return 0;
+  }
+  VkCommandBuffer command_buffer = 0;
+  if (!sun_vk_timing_allocate_command_buffer(session, &command_buffer)) {
+    sun_vk_destroy_buffer(context, readback_buffer, readback_memory);
+    return 0;
+  }
+  sun_vk_timing_begin_pass(session, command_buffer);
+  // Capture re-renders the cached session geometry without timestamp writes.
+  if (session->items_bytes > 0 && session->items_copy != NULL) {
+    sun_vk_timing_record_draws(session, command_buffer, width, height,
+                               session->items_copy,
+                               session->items_bytes / SUN_VK_ITEM_BYTES,
+                               session->shapes_copy);
+  }
+  context->api.cmd_end_render_pass(command_buffer);
+  VkImageMemoryBarrier barrier;
+  memset(&barrier, 0, sizeof(barrier));
+  barrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
+  barrier.srcAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
+  barrier.dstAccessMask = VK_ACCESS_TRANSFER_READ_BIT;
+  barrier.oldLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
+  barrier.newLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
+  barrier.srcQueueFamilyIndex = ~0u;
+  barrier.dstQueueFamilyIndex = ~0u;
+  barrier.image = session->target.image;
+  barrier.subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+  barrier.subresourceRange.baseMipLevel = 0;
+  barrier.subresourceRange.levelCount = 1;
+  barrier.subresourceRange.baseArrayLayer = 0;
+  barrier.subresourceRange.layerCount = 1;
+  context->api.cmd_pipeline_barrier(command_buffer,
+                                    VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,
+                                    VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, NULL,
+                                    0, NULL, 1, &barrier);
+  VkBufferImageCopy copy;
+  memset(&copy, 0, sizeof(copy));
+  copy.imageSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+  copy.imageSubresource.mipLevel = 0;
+  copy.imageSubresource.baseArrayLayer = 0;
+  copy.imageSubresource.layerCount = 1;
+  copy.imageExtent.width = (uint32_t) width;
+  copy.imageExtent.height = (uint32_t) height;
+  copy.imageExtent.depth = 1;
+  context->api.cmd_copy_image_to_buffer(command_buffer, session->target.image,
+                                        VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+                                        readback_buffer, 1, &copy);
+  uint64_t submit_ns = 0;
+  if (!sun_vk_timing_submit_and_wait(session, command_buffer, &submit_ns)) {
+      sun_vk_timing_free_command_buffer(session, command_buffer);
+    sun_vk_destroy_buffer(context, readback_buffer, readback_memory);
+    return 0;
+  }
+  (void) submit_ns;
+  memcpy(output, readback_mapped, (size_t) readback_size);
+  context->api.unmap_memory(context->device, readback_memory);
+  sun_vk_timing_free_command_buffer(session, command_buffer);
+  sun_vk_destroy_buffer(context, readback_buffer, readback_memory);
+  return 1;
+}
+
+SUN_VK_EXPORT
+void moui_vulkan_timing_release(uint64_t handle) {
+  sun_vk_timing_dispose((SunVkTimingSession *) (uintptr_t) handle);
+}
+
 void moui_vulkan_context_release(uint64_t handle) {
   sun_vk_destroy_context((SunVkContext *) (uintptr_t) handle);
 }
