@@ -295,6 +295,7 @@ run_full() {
     tests/parity/matrix.test.mjs \
     tests/parity/report.test.mjs \
     tests/parity/baseline.test.mjs
+  run node --test benchmarks/competitors/nsgo/validate_report.test.mjs
   run node --test tools/validate-competitive-matrix.test.mjs
   run node tools/validate-competitive-matrix.mjs
   run_vulkan_smoke
