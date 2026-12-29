@@ -34,14 +34,20 @@ function expectInvalid(evidence, messagePattern) {
   );
 }
 
-test("checked-in Rune evidence validates as explicitly unmeasured", () => {
+test("checked-in Rune evidence validates as unmeasured with a proven single-frame snapshot", () => {
   const summary = validateEvidence(checkedInEvidence);
   assert.equal(summary.status, "unmeasured");
   assert.equal(summary.scenes, 9);
-  assert.equal(summary.buildProbes, 5);
-  assert.equal(summary.runtime, "not-run");
+  assert.equal(summary.buildProbes, 13);
+  assert.equal(summary.runtime, "snapshot-proven-scene-measurement-unmeasured");
+  assert.equal(
+    summary.snapshotSha256,
+    "ee6f8413b56ff586bec73aebbfbce80b59fafae45e32f89798f31967f5fcde2e",
+  );
   assert.equal(checkedInEvidence.runtimePerformanceClaim, false);
   assert.equal(checkedInEvidence.superiorityClaim, false);
+  assert.equal(checkedInEvidence.measurement.singleFrameSnapshotProven, true);
+  assert.equal(checkedInEvidence.measurement.sceneTimingsRecorded, false);
   for (const scene of checkedInEvidence.sceneMapping) {
     assert.equal(scene.status, "unmeasured");
     assert.equal(scene.executed, false);
@@ -110,23 +116,51 @@ test("rejects an unblocked devtools build or omitted failure evidence", () => {
   expectInvalid(lockMutated, /sha256After/);
 });
 
-test("rejects runtime snapshot and selection observations that were not run", () => {
-  const snapshotClaim = mutableEvidence();
-  snapshotClaim.sourceVerification.snapshot.runtimeChecks.pngOutput = "passed";
-  expectInvalid(snapshotClaim, /runtimeChecks\.pngOutput/);
+test("rejects fabricated or overstated snapshot and selection observations", () => {
+  const wrongDigest = mutableEvidence();
+  wrongDigest.runtimeValidation.snapshotProof.pngSha256 = "0".repeat(64);
+  expectInvalid(wrongDigest, /snapshotProof\.pngSha256/);
 
-  const digestClaim = mutableEvidence();
-  digestClaim.runtimeValidation.repeatDigestCompared = true;
-  expectInvalid(digestClaim, /repeatDigestCompared must be false/);
+  const wrongDimensions = mutableEvidence();
+  wrongDimensions.runtimeValidation.snapshotProof.dimensions = [320, 200];
+  expectInvalid(wrongDimensions, /snapshotProof\.dimensions/);
 
-  const binaryClaim = mutableEvidence();
-  binaryClaim.runtimeValidation.compiledBinaryProduced = true;
-  expectInvalid(binaryClaim, /compiledBinaryProduced must be false/);
+  const wrongBinary = mutableEvidence();
+  wrongBinary.runtimeValidation.snapshotProof.executableSha256 = "0".repeat(64);
+  expectInvalid(wrongBinary, /snapshotProof\.executableSha256/);
 
-  const rendererClaim = mutableEvidence();
-  rendererClaim.runtimeValidation.selectionCases[0].observedRendererKind =
+  const directRendererClaim = mutableEvidence();
+  directRendererClaim.runtimeValidation.selectionCases[0].observedRendererKind =
     "RendererKind::Cpu";
-  expectInvalid(rendererClaim, /observedRendererKind/);
+  expectInvalid(directRendererClaim, /observedRendererKind must stay inferred/);
+
+  const directObservationClaim = mutableEvidence();
+  directObservationClaim.runtimeValidation.rendererKindDirectlyObserved = true;
+  expectInvalid(
+    directObservationClaim,
+    /rendererKindDirectlyObserved must be false/,
+  );
+
+  const fakeFallback = mutableEvidence();
+  const autoCase = fakeFallback.runtimeValidation.selectionCases.find(
+    (selectionCase) => selectionCase.id === "automatic-fallback",
+  );
+  autoCase.noAdapterFallbackNote = "fallback was exercised";
+  expectInvalid(fakeFallback, /noAdapterFallbackNote/);
+
+  const fakeGpuInit = mutableEvidence();
+  fakeGpuInit.runtimeValidation.selectionCases[0].gpuInitMs = 447.4;
+  expectInvalid(fakeGpuInit, /forced-only\.gpuInitMs/);
+});
+
+test("rejects scene timing claims while the snapshot proof stays unmeasured", () => {
+  const timed = mutableEvidence();
+  timed.sceneMapping[0].medianMs = 1.25;
+  expectInvalid(timed, /forbidden measured-performance key/);
+
+  const timedScene = mutableEvidence();
+  timedScene.measurement.sceneTimingsRecorded = true;
+  expectInvalid(timedScene, /sceneTimingsRecorded must be false/);
 });
 
 test("rejects falsely proven scene adapters or missing fixed scenes", () => {
@@ -159,6 +193,14 @@ test("rejects scope mutations and sibling-guard boundary breaks", () => {
   const siblingMutated = mutableEvidence();
   siblingMutated.siblingBaselineGuard.mutatesSibling = true;
   expectInvalid(siblingMutated, /mutatesSibling must be false/);
+});
+
+test("validator rejects a removed recovery build probe", () => {
+  const missing = mutableEvidence();
+  missing.buildProbes = missing.buildProbes.filter(
+    (probe) => probe.id !== "hello-release-tooling",
+  );
+  expectInvalid(missing, /thirteen recorded probes/);
 });
 
 test("validator CLI accepts checked-in evidence and fails closed on fabricated data", () => {

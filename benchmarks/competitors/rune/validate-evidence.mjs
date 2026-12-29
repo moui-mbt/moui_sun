@@ -8,6 +8,12 @@ export const EXPECTED_PINNED_COMMIT = "285d8f17119505255758223823419e1d17cfd238"
 export const EXPECTED_LIVE_HEAD = "d8b8de716c54cd6658c6ed6e928cbd67fc686678";
 export const EXPECTED_LOCK_SHA256 =
   "ebe88ea1f6a6a071dc7b58347ec1e79b502d22e9270f9035a7d862bbd1d69f09";
+export const EXPECTED_HELLO_SHA256 =
+  "62f955d6eaac77199e7426e8c8997ea5a788d7472d9b4e094031634e2ae0695e";
+export const EXPECTED_HELLO_DEFAULT_SHA256 =
+  "f7f362ee04c5588510ece6279546eb9866038466efc3d790acff60e8e99af35a";
+export const EXPECTED_SNAPSHOT_SHA256 =
+  "ee6f8413b56ff586bec73aebbfbce80b59fafae45e32f89798f31967f5fcde2e";
 export const EXPECTED_SCENES = [
   "rect",
   "rounded",
@@ -167,6 +173,13 @@ function requireFalse(value, field) {
   if (value !== false) {
     reject(`${field} must be false`);
   }
+}
+
+function requireBoolean(value, field) {
+  if (typeof value !== "boolean") {
+    reject(`${field} must be a boolean`);
+  }
+  return value;
 }
 
 function requireIncludes(values, expected, field) {
@@ -363,18 +376,34 @@ function validateToolchain(toolchain) {
   requireExact(disk.total, 738, "toolchain.diskMb.total");
   requireExact(disk.cargo, 21, "toolchain.diskMb.cargo");
   requireExact(disk.rustup, 716, "toolchain.diskMb.rustup");
-  requireFalse(toolchain.linuxPackagesVerified, "toolchain.linuxPackagesVerified");
+  requireTrue(toolchain.linuxPackagesVerified, "toolchain.linuxPackagesVerified");
+  requireIncludes(
+    toolchain.dynamicLinkDependenciesObserved,
+    ["linux-vdso.so.1", "libgcc_s.so.1", "libm.so.6", "libc.so.6"],
+    "toolchain.dynamicLinkDependenciesObserved",
+  );
+  const linuxNote = requireString(
+    toolchain.linuxPackageVerificationNote,
+    "toolchain.linuxPackageVerificationNote",
+  );
+  if (!linuxNote.includes("ldd")) {
+    reject("toolchain.linuxPackageVerificationNote must record the ldd verification");
+  }
   requireTrue(
     toolchain.buildArtifactsOutsideRepository,
     "toolchain.buildArtifactsOutsideRepository",
   );
-  requireString(toolchain.status, "toolchain.status");
+  requireExact(
+    toolchain.status,
+    "installed-outside-repository-runtime-verified",
+    "toolchain.status",
+  );
 }
 
 function validateBuildProbes(buildProbes) {
   requireArray(buildProbes, "buildProbes");
-  if (buildProbes.length !== 5) {
-    reject("buildProbes must contain exactly five recorded probes");
+  if (buildProbes.length !== 13) {
+    reject("buildProbes must contain exactly thirteen recorded probes");
   }
   const byId = new Map();
   for (const probe of buildProbes) {
@@ -391,7 +420,7 @@ function validateBuildProbes(buildProbes) {
     if (probe.maxRssKb !== null) {
       requireInteger(probe.maxRssKb, `buildProbes.${id}.maxRssKb`);
     }
-    requireFalse(probe.runtimeArtifact, `buildProbes.${id}.runtimeArtifact`);
+    requireBoolean(probe.runtimeArtifact, `buildProbes.${id}.runtimeArtifact`);
   }
 
   const metadata = byId.get("cargo-metadata");
@@ -399,8 +428,21 @@ function validateBuildProbes(buildProbes) {
   const firstTest = byId.get("rune-cpu-boot-lib-test-first-attempt");
   const timeoutTest = byId.get("rune-cpu-boot-lib-test-timeout");
   const devtoolsCheck = byId.get("rune-devtools-minimal-check");
-  if (!metadata || !metadataRecheck || !firstTest || !timeoutTest || !devtoolsCheck) {
-    reject("buildProbes is missing one of the five required probe IDs");
+  const cpuBootBuild = byId.get("rune-cpu-boot-lib-build");
+  const helloDefault = byId.get("hello-release-default-features");
+  const helloTooling = byId.get("hello-release-tooling");
+  const helloOnly = byId.get("hello-snap-only-512");
+  const helloOnlyRepeat = byId.get("hello-snap-only-512-repeat");
+  const helloAuto = byId.get("hello-snap-auto-512");
+  const helloOff = byId.get("hello-snap-off-512");
+  const cpuBootTests = byId.get("rune-cpu-boot-lib-tests");
+  const requiredProbes = [
+    metadata, metadataRecheck, firstTest, timeoutTest, devtoolsCheck,
+    cpuBootBuild, helloDefault, helloTooling, helloOnly, helloOnlyRepeat,
+    helloAuto, helloOff, cpuBootTests,
+  ];
+  if (requiredProbes.some((probe) => !probe)) {
+    reject("buildProbes is missing one of the thirteen required probe IDs");
   }
 
   for (const probe of [metadata, metadataRecheck]) {
@@ -516,6 +558,70 @@ function validateBuildProbes(buildProbes) {
   ) {
     reject("devtools probe failure must record the timeout and absence of compilation/binary");
   }
+
+  // Bounded 2026-12-28 recovery run: the earlier dependency timeouts were
+  // transient. Every probe below must keep its exact recorded facts.
+  requireExact(cpuBootBuild.command, "cargo build --locked -p rune-cpu-boot --lib", "buildProbes.rune-cpu-boot-lib-build.command");
+  requireExact(cpuBootBuild.status, "succeeded", "buildProbes.rune-cpu-boot-lib-build.status");
+  requireExact(cpuBootBuild.exitCode, 0, "buildProbes.rune-cpu-boot-lib-build.exitCode");
+  requireExact(cpuBootBuild.wallTimeSeconds, 34.22, "buildProbes.rune-cpu-boot-lib-build.wallTimeSeconds");
+  requireExact(cpuBootBuild.maxRssKb, 398672, "buildProbes.rune-cpu-boot-lib-build.maxRssKb");
+  requireFalse(cpuBootBuild.runtimeArtifact, "buildProbes.rune-cpu-boot-lib-build.runtimeArtifact");
+
+  requireExact(helloDefault.command, "cargo build --locked --release -p hello", "buildProbes.hello-release-default-features.command");
+  requireExact(helloDefault.status, "succeeded", "buildProbes.hello-release-default-features.status");
+  requireExact(helloDefault.exitCode, 0, "buildProbes.hello-release-default-features.exitCode");
+  requireExact(helloDefault.wallTimeSeconds, 259.16, "buildProbes.hello-release-default-features.wallTimeSeconds");
+  requireExact(helloDefault.maxRssKb, 3113316, "buildProbes.hello-release-default-features.maxRssKb");
+  requireExact(helloDefault.binarySha256, EXPECTED_HELLO_DEFAULT_SHA256, "buildProbes.hello-release-default-features.binarySha256");
+  requireFalse(helloDefault.headlessFlagsParsed, "buildProbes.hello-release-default-features.headlessFlagsParsed");
+  const defaultFailure = requireString(helloDefault.failure, "buildProbes.hello-release-default-features.failure");
+  if (!defaultFailure.includes("tooling") || !defaultFailure.includes("Wayland")) {
+    reject("hello-release-default-features failure must record the missing tooling feature and windowing failure");
+  }
+
+  requireExact(helloTooling.command, "cargo build --locked --release -p hello --features rune/tooling", "buildProbes.hello-release-tooling.command");
+  requireExact(helloTooling.status, "succeeded", "buildProbes.hello-release-tooling.status");
+  requireExact(helloTooling.exitCode, 0, "buildProbes.hello-release-tooling.exitCode");
+  requireExact(helloTooling.wallTimeSeconds, 178.71, "buildProbes.hello-release-tooling.wallTimeSeconds");
+  requireExact(helloTooling.maxRssKb, 3186844, "buildProbes.hello-release-tooling.maxRssKb");
+  requireExact(helloTooling.binarySha256, EXPECTED_HELLO_SHA256, "buildProbes.hello-release-tooling.binarySha256");
+  requireExact(helloTooling.binaryBytes, 45080896, "buildProbes.hello-release-tooling.binaryBytes");
+  requireTrue(helloTooling.headlessFlagsParsed, "buildProbes.hello-release-tooling.headlessFlagsParsed");
+
+  const snapshotProbes = [
+    [helloOnly, "hello-snap-only-512", "RUNE_CPU_FIRST=only ", 1.4, 31980],
+    [helloOnlyRepeat, "hello-snap-only-512-repeat", "RUNE_CPU_FIRST=only ", 1.4, 31712],
+    [helloAuto, "hello-snap-auto-512", "env -u RUNE_CPU_FIRST ", 447.4, 206564],
+    [helloOff, "hello-snap-off-512", "RUNE_CPU_FIRST=off ", 394.2, 157304],
+  ];
+  for (const [probe, id, prefix, gpuInitMs, maxRssKb] of snapshotProbes) {
+    if (!probe.command.startsWith(prefix) || !probe.command.includes("--size 512x512 --scale 1 --snap ") || !probe.command.includes("--until-idle 5")) {
+      reject(`buildProbes.${id}.command must record the 512x512 scale-1 snapshot run`);
+    }
+    requireExact(probe.status, "succeeded", `buildProbes.${id}.status`);
+    requireExact(probe.exitCode, 0, `buildProbes.${id}.exitCode`);
+    requireTrue(probe.runtimeArtifact, `buildProbes.${id}.runtimeArtifact`);
+    requireExact(probe.pngSha256, EXPECTED_SNAPSHOT_SHA256, `buildProbes.${id}.pngSha256`);
+    requireExact(probe.pngBytes, 4307, `buildProbes.${id}.pngBytes`);
+    requireArray(probe.pngDimensions, `buildProbes.${id}.pngDimensions`);
+    requireExact(probe.pngDimensions[0], 512, `buildProbes.${id}.pngDimensions[0]`);
+    requireExact(probe.pngDimensions[1], 512, `buildProbes.${id}.pngDimensions[1]`);
+    requireExact(probe.gpuInitMs, gpuInitMs, `buildProbes.${id}.gpuInitMs`);
+    requireExact(probe.maxRssKb, maxRssKb, `buildProbes.${id}.maxRssKb`);
+    requireExact(probe.frames, 302, `buildProbes.${id}.frames`);
+  }
+  requireExact(helloOnly.wallTimeSeconds, 0.04, "buildProbes.hello-snap-only-512.wallTimeSeconds");
+  requireExact(helloAuto.wallTimeSeconds, 3.17, "buildProbes.hello-snap-auto-512.wallTimeSeconds");
+  requireExact(helloOff.wallTimeSeconds, 0.46, "buildProbes.hello-snap-off-512.wallTimeSeconds");
+
+  requireExact(cpuBootTests.command, "cargo test --locked -p rune-cpu-boot --lib", "buildProbes.rune-cpu-boot-lib-tests.command");
+  requireExact(cpuBootTests.status, "succeeded", "buildProbes.rune-cpu-boot-lib-tests.status");
+  requireExact(cpuBootTests.exitCode, 0, "buildProbes.rune-cpu-boot-lib-tests.exitCode");
+  requireExact(cpuBootTests.wallTimeSeconds, 72.58, "buildProbes.rune-cpu-boot-lib-tests.wallTimeSeconds");
+  requireExact(cpuBootTests.maxRssKb, 1382352, "buildProbes.rune-cpu-boot-lib-tests.maxRssKb");
+  requireExact(cpuBootTests.testsPassed, 187, "buildProbes.rune-cpu-boot-lib-tests.testsPassed");
+  requireExact(cpuBootTests.testsFailed, 0, "buildProbes.rune-cpu-boot-lib-tests.testsFailed");
 }
 
 function validateCargoLock(cargoLock) {
@@ -537,7 +643,12 @@ function validateSourceVerification(sourceVerification) {
     "/tmp/rune-544/sources",
     "sourceVerification.copiedSourceArtifacts",
   );
-  requireFalse(sourceVerification.runtimeValidated, "sourceVerification.runtimeValidated");
+  requireTrue(sourceVerification.runtimeValidated, "sourceVerification.runtimeValidated");
+  requireExact(
+    sourceVerification.status,
+    "pinned-source-inspected-runtime-verified-single-frame",
+    "sourceVerification.status",
+  );
 
   requireArray(sourceVerification.entryPoints, "sourceVerification.entryPoints");
   const entryPointByPath = new Map();
@@ -680,7 +791,7 @@ function validateSourceVerification(sourceVerification) {
   );
   requireExact(
     selection.runtimeStatus,
-    "not-run",
+    "observed-three-cases",
     "sourceVerification.selection.runtimeStatus",
   );
 
@@ -802,15 +913,35 @@ function validateSourceVerification(sourceVerification) {
     snapshot.runtimeChecks,
     "sourceVerification.snapshot.runtimeChecks",
   );
-  for (const check of REQUIRED_RUNTIME_CHECKS) {
-    requireExact(
-      runtimeChecks[check],
-      "not-run",
-      `sourceVerification.snapshot.runtimeChecks.${check}`,
-    );
-  }
+  requireExact(runtimeChecks.pngOutput, "passed", "sourceVerification.snapshot.runtimeChecks.pngOutput");
+  requireExact(runtimeChecks.dimensions, "passed-512x512", "sourceVerification.snapshot.runtimeChecks.dimensions");
+  requireExact(runtimeChecks.channelAndAlphaOrientation, "passed-rgba8-srgb-all-opaque", "sourceVerification.snapshot.runtimeChecks.channelAndAlphaOrientation");
+  requireExact(runtimeChecks.nonblankPixels, "passed-262144-of-262144", "sourceVerification.snapshot.runtimeChecks.nonblankPixels");
+  requireExact(runtimeChecks.repeatDigestIdentity, "passed-identical-sha256", "sourceVerification.snapshot.runtimeChecks.repeatDigestIdentity");
+  requireExact(runtimeChecks.rendererKindCpuObservation, "inferred-only-via-gpu-init-skip", "sourceVerification.snapshot.runtimeChecks.rendererKindCpuObservation");
+  requireExact(runtimeChecks.forcedOnlySelection, "passed-gpu-init-1.4ms", "sourceVerification.snapshot.runtimeChecks.forcedOnlySelection");
+  requireExact(runtimeChecks.automaticFallbackSelection, "gpu-adapter-present-no-fallback-diagnostic", "sourceVerification.snapshot.runtimeChecks.automaticFallbackSelection");
+  requireExact(runtimeChecks.offGpuControlSelection, "passed-gpu-init-394.2ms", "sourceVerification.snapshot.runtimeChecks.offGpuControlSelection");
   requireTrue(snapshot.sourceVerified, "sourceVerification.snapshot.sourceVerified");
-  requireFalse(snapshot.runtimeValidated, "sourceVerification.snapshot.runtimeValidated");
+  requireTrue(snapshot.runtimeValidated, "sourceVerification.snapshot.runtimeValidated");
+  const toolingRequirement = requireString(
+    snapshot.toolingFeatureRequirement,
+    "sourceVerification.snapshot.toolingFeatureRequirement",
+  );
+  if (!toolingRequirement.includes("rune/tooling")) {
+    reject("snapshot.toolingFeatureRequirement must record the rune/tooling feature requirement");
+  }
+  const channelEvidence = requireString(
+    snapshot.pixelChannelRuntimeEvidence,
+    "sourceVerification.snapshot.pixelChannelRuntimeEvidence",
+  );
+  if (
+    !channelEvidence.includes("Bgra8Unorm") ||
+    !channelEvidence.includes("premul_to_straight_rgba") ||
+    !channelEvidence.includes("render::write_png")
+  ) {
+    reject("snapshot.pixelChannelRuntimeEvidence must record the BGRA8 decode, unpremultiply, and PNG write path");
+  }
 
   const changelog = requireRecord(
     sourceVerification.changelog,
@@ -832,24 +963,62 @@ function validateSourceVerification(sourceVerification) {
 
 function validateRuntimeValidation(runtimeValidation) {
   requireRecord(runtimeValidation, "runtimeValidation");
-  requireExact(runtimeValidation.status, "not-run", "runtimeValidation.status");
-  const blocker = requireString(runtimeValidation.blocker, "runtimeValidation.blocker");
-  if (!blocker.includes("No compiled binary")) {
-    reject("runtimeValidation.blocker must record that no compiled binary/runtime exists");
+  requireExact(
+    runtimeValidation.status,
+    "snapshot-proven-scene-measurement-unmeasured",
+    "runtimeValidation.status",
+  );
+  requireTrue(runtimeValidation.linuxPackagesVerified, "runtimeValidation.linuxPackagesVerified");
+  requireTrue(runtimeValidation.compiledBinaryProduced, "runtimeValidation.compiledBinaryProduced");
+  requireTrue(runtimeValidation.snapshotChecksRun, "runtimeValidation.snapshotChecksRun");
+  requireTrue(runtimeValidation.repeatDigestCompared, "runtimeValidation.repeatDigestCompared");
+  requireFalse(runtimeValidation.rendererKindDirectlyObserved, "runtimeValidation.rendererKindDirectlyObserved");
+  const inferenceBasis = requireString(runtimeValidation.rendererKindInferenceBasis, "runtimeValidation.rendererKindInferenceBasis");
+  if (!inferenceBasis.includes("never print") || !inferenceBasis.includes("ensure_pixel_backend")) {
+    reject("runtimeValidation.rendererKindInferenceBasis must record that RendererKind is never printed and rests on ensure_pixel_backend");
   }
-  requireFalse(
-    runtimeValidation.linuxPackagesVerified,
-    "runtimeValidation.linuxPackagesVerified",
-  );
-  requireFalse(
-    runtimeValidation.compiledBinaryProduced,
-    "runtimeValidation.compiledBinaryProduced",
-  );
-  requireFalse(runtimeValidation.snapshotChecksRun, "runtimeValidation.snapshotChecksRun");
-  requireFalse(
-    runtimeValidation.repeatDigestCompared,
-    "runtimeValidation.repeatDigestCompared",
-  );
+  requireFalse(runtimeValidation.degradedNeedsGpuObserved, "runtimeValidation.degradedNeedsGpuObserved");
+  requireString(runtimeValidation.degradedNeedsGpuNote, "runtimeValidation.degradedNeedsGpuNote");
+
+  const proof = requireRecord(runtimeValidation.snapshotProof, "runtimeValidation.snapshotProof");
+  requireExact(proof.executable, "/tmp/rune-544/target/release/hello", "runtimeValidation.snapshotProof.executable");
+  requireExact(proof.buildCommand, "cargo build --locked --release -p hello --features rune/tooling", "runtimeValidation.snapshotProof.buildCommand");
+  requireExact(proof.executableSha256, EXPECTED_HELLO_SHA256, "runtimeValidation.snapshotProof.executableSha256");
+  requireExact(proof.executableBytes, 45080896, "runtimeValidation.snapshotProof.executableBytes");
+  requireExact(proof.pinnedCommit, EXPECTED_PINNED_COMMIT, "runtimeValidation.snapshotProof.pinnedCommit");
+  requireString(proof.packageVersion, "runtimeValidation.snapshotProof.packageVersion");
+  if (!proof.packageVersion.includes("no releases")) {
+    reject("runtimeValidation.snapshotProof.packageVersion must record that upstream has no releases");
+  }
+  const sizeRationale = requireString(proof.sizeFlagRationale, "runtimeValidation.snapshotProof.sizeFlagRationale");
+  if (!sizeRationale.includes("--size 512x512") || !sizeRationale.includes("--scale 1")) {
+    reject("runtimeValidation.snapshotProof.sizeFlagRationale must record --size 512x512 and --scale 1");
+  }
+  requireExact(proof.untilIdleValue, 5, "runtimeValidation.snapshotProof.untilIdleValue");
+  requireExact(proof.pngSha256, EXPECTED_SNAPSHOT_SHA256, "runtimeValidation.snapshotProof.pngSha256");
+  requireExact(proof.pngBytes, 4307, "runtimeValidation.snapshotProof.pngBytes");
+  requireArray(proof.dimensions, "runtimeValidation.snapshotProof.dimensions");
+  requireExact(proof.dimensions[0], 512, "runtimeValidation.snapshotProof.dimensions[0]");
+  requireExact(proof.dimensions[1], 512, "runtimeValidation.snapshotProof.dimensions[1]");
+  requireExact(proof.bitDepth, 8, "runtimeValidation.snapshotProof.bitDepth");
+  requireExact(proof.colorType, 6, "runtimeValidation.snapshotProof.colorType");
+  requireTrue(proof.srgbChunk, "runtimeValidation.snapshotProof.srgbChunk");
+  requireExact(proof.nonblankPixels, 262144, "runtimeValidation.snapshotProof.nonblankPixels");
+  requireExact(proof.totalPixels, 262144, "runtimeValidation.snapshotProof.totalPixels");
+  requireExact(proof.distinctColors, 147, "runtimeValidation.snapshotProof.distinctColors");
+  requireArray(proof.alphaValues, "runtimeValidation.snapshotProof.alphaValues");
+  requireExact(proof.alphaValues.length, 1, "runtimeValidation.snapshotProof.alphaValues.length");
+  requireExact(proof.alphaValues[0], 255, "runtimeValidation.snapshotProof.alphaValues[0]");
+  requireTrue(proof.repeatDigestIdentical, "runtimeValidation.snapshotProof.repeatDigestIdentical");
+  requireTrue(proof.allFourSelectionRunsIdentical, "runtimeValidation.snapshotProof.allFourSelectionRunsIdentical");
+  const timingBoundary = requireString(proof.timingBoundary, "runtimeValidation.snapshotProof.timingBoundary");
+  if (!timingBoundary.includes("not pooled") || !timingBoundary.includes("no performance")) {
+    reject("runtimeValidation.snapshotProof.timingBoundary must forbid pooling and performance claims");
+  }
+  requireArray(proof.logs, "runtimeValidation.snapshotProof.logs");
+  if (proof.logs.length < 8) {
+    reject("runtimeValidation.snapshotProof.logs must preserve the build and run logs");
+  }
 
   requireArray(runtimeValidation.selectionCases, "runtimeValidation.selectionCases");
   if (runtimeValidation.selectionCases.length !== 3) {
@@ -859,14 +1028,20 @@ function validateRuntimeValidation(runtimeValidation) {
     "forced-only": {
       environment: "RUNE_CPU_FIRST=only",
       sourceSelection: "CpuFirst::Only",
+      runtimeStatus: "observed",
+      gpuInitMs: 1.4,
     },
     "automatic-fallback": {
       environment: "RUNE_CPU_FIRST unset (default Auto)",
       sourceSelection: "CpuFirst::Auto",
+      runtimeStatus: "observed-gpu-adapter-present",
+      gpuInitMs: 447.4,
     },
     "off-gpu-control": {
       environment: "RUNE_CPU_FIRST=off",
       sourceSelection: "CpuFirst::Off",
+      runtimeStatus: "observed",
+      gpuInitMs: 394.2,
     },
   };
   const seen = new Set();
@@ -877,38 +1052,34 @@ function validateRuntimeValidation(runtimeValidation) {
     }
     seen.add(id);
     const expected = expectedCases[id];
-    requireExact(
-      selectionCase.environment,
-      expected.environment,
-      `runtimeValidation.selectionCases.${id}.environment`,
-    );
-    requireExact(
-      selectionCase.sourceSelection,
-      expected.sourceSelection,
-      `runtimeValidation.selectionCases.${id}.sourceSelection`,
-    );
-    requireString(
-      selectionCase.sourceExpectation,
-      `runtimeValidation.selectionCases.${id}.sourceExpectation`,
-    );
-    requireExact(
-      selectionCase.runtimeStatus,
-      "not-run",
-      `runtimeValidation.selectionCases.${id}.runtimeStatus`,
-    );
-    requireExact(
-      selectionCase.observedRendererKind,
-      null,
-      `runtimeValidation.selectionCases.${id}.observedRendererKind`,
-    );
-    requireArray(
-      selectionCase.observedDiagnostics,
-      `runtimeValidation.selectionCases.${id}.observedDiagnostics`,
-    );
-    if (selectionCase.observedDiagnostics.length !== 0) {
-      reject(`runtimeValidation.selectionCases.${id}.observedDiagnostics must be empty`);
+    requireExact(selectionCase.environment, expected.environment, `runtimeValidation.selectionCases.${id}.environment`);
+    requireExact(selectionCase.sourceSelection, expected.sourceSelection, `runtimeValidation.selectionCases.${id}.sourceSelection`);
+    requireString(selectionCase.sourceExpectation, `runtimeValidation.selectionCases.${id}.sourceExpectation`);
+    requireExact(selectionCase.runtimeStatus, expected.runtimeStatus, `runtimeValidation.selectionCases.${id}.runtimeStatus`);
+    requireExact(selectionCase.gpuInitMs, expected.gpuInitMs, `runtimeValidation.selectionCases.${id}.gpuInitMs`);
+    requireExact(selectionCase.exitCode, 0, `runtimeValidation.selectionCases.${id}.exitCode`);
+    requireFalse(selectionCase.fallbackDiagnosticObserved, `runtimeValidation.selectionCases.${id}.fallbackDiagnosticObserved`);
+    requireString(selectionCase.observedRendererKind, `runtimeValidation.selectionCases.${id}.observedRendererKind`);
+    if (!selectionCase.observedRendererKind.includes("inferred")) {
+      reject(`runtimeValidation.selectionCases.${id}.observedRendererKind must stay inferred, never directly observed`);
+    }
+    requireArray(selectionCase.observedDiagnostics, `runtimeValidation.selectionCases.${id}.observedDiagnostics`);
+    if (selectionCase.observedDiagnostics.length === 0) {
+      reject(`runtimeValidation.selectionCases.${id}.observedDiagnostics must record the observed run output`);
+    }
+    for (const diagnostic of selectionCase.observedDiagnostics) {
+      requireString(diagnostic, `runtimeValidation.selectionCases.${id}.observedDiagnostics[]`);
     }
   }
+  const onlyCase = runtimeValidation.selectionCases.find((c) => c.id === "forced-only");
+  requireTrue(onlyCase.repeatDigestIdentical, "runtimeValidation.selectionCases.forced-only.repeatDigestIdentical");
+  const autoCase = runtimeValidation.selectionCases.find((c) => c.id === "automatic-fallback");
+  requireString(autoCase.noAdapterFallbackNote, "runtimeValidation.selectionCases.automatic-fallback.noAdapterFallbackNote");
+  if (!autoCase.noAdapterFallbackNote.includes("NOT exercised")) {
+    reject("automatic-fallback noAdapterFallbackNote must record that the NoAdapter fallback was not exercised");
+  }
+  const offCase = runtimeValidation.selectionCases.find((c) => c.id === "off-gpu-control");
+  requireTrue(offCase.cpuFallbackDisabled, "runtimeValidation.selectionCases.off-gpu-control.cpuFallbackDisabled");
 }
 
 function validateMeasurement(measurement) {
@@ -923,9 +1094,11 @@ function validateMeasurement(measurement) {
   requireFalse(measurement.sunComparisonAllowed, "measurement.sunComparisonAllowed");
   requireExact(measurement.sampleCount, 0, "measurement.sampleCount");
   const reason = requireString(measurement.reason, "measurement.reason");
-  if (!reason.includes("No adapter") || !reason.includes("poolable")) {
-    reject("measurement.reason must record the missing adapter and no-pooling boundary");
+  if (!reason.includes("no nine-scene adapter") || !reason.includes("poolable")) {
+    reject("measurement.reason must record the missing nine-scene adapter and no-pooling boundary");
   }
+  requireTrue(measurement.singleFrameSnapshotProven, "measurement.singleFrameSnapshotProven");
+  requireFalse(measurement.sceneTimingsRecorded, "measurement.sceneTimingsRecorded");
 }
 
 function validateWorkloadReference(workloadReference) {
@@ -1081,7 +1254,7 @@ function validateScopeBoundaries(scopeBoundaries) {
   requireRecord(scopeBoundaries, "scopeBoundaries");
   requireExact(
     scopeBoundaries.mode,
-    "feasibility-evidence-only",
+    "feasibility-evidence-plus-single-frame-snapshot-proof",
     "scopeBoundaries.mode",
   );
   requireArray(scopeBoundaries.addedFiles, "scopeBoundaries.addedFiles");
@@ -1123,15 +1296,29 @@ function validateScopeBoundaries(scopeBoundaries) {
     scopeBoundaries.runtimePerformancePrJustified,
     "scopeBoundaries.runtimePerformancePrJustified",
   );
+  requireTrue(
+    scopeBoundaries.runtimeArtifactsOutsideRepository,
+    "scopeBoundaries.runtimeArtifactsOutsideRepository",
+  );
+  requireTrue(
+    scopeBoundaries.snapshotArtifactsOutsideRepository,
+    "scopeBoundaries.snapshotArtifactsOutsideRepository",
+  );
 }
 
 function validateRemainingGaps(remainingGaps) {
   requireArray(remainingGaps, "remainingGaps");
   if (remainingGaps.length < 6) {
-    reject("remainingGaps must record the compile, runtime, snapshot, adapter, and pairing gaps");
+    reject("remainingGaps must record the fallback, renderer-kind, NeedsGpu, package-audit, adapter, and pairing gaps");
   }
   for (const gap of remainingGaps) {
     requireString(gap, "remainingGaps[]");
+  }
+  const joined = remainingGaps.join(" ");
+  for (const required of ["NoAdapter", "RendererKind", "NeedsGpu", "adapter", "Paired protocol"]) {
+    if (!joined.includes(required)) {
+      reject(`remainingGaps must still record the ${required} boundary`);
+    }
   }
 }
 
@@ -1172,6 +1359,7 @@ export function validateEvidence(evidence) {
     scenes: evidence.sceneMapping.length,
     buildProbes: evidence.buildProbes.length,
     runtime: evidence.runtimeValidation.status,
+    snapshotSha256: evidence.runtimeValidation.snapshotProof.pngSha256,
   };
 }
 
@@ -1205,7 +1393,7 @@ export function main(argv = process.argv.slice(2)) {
     const summary = validateEvidence(evidence);
     console.log(
       `rune evidence ok: status=${summary.status}, ` +
-      `${summary.scenes} scenes unmeasured, ` +
+      `${summary.scenes} scenes unmeasured, snapshot=${summary.snapshotSha256}, ` +
       `${summary.buildProbes} build probes recorded, ` +
       `runtime=${summary.runtime}`,
     );

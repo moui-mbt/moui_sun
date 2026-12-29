@@ -1,20 +1,22 @@
-# Rune headless CPU feasibility evidence
+# Rune headless CPU feasibility evidence and single-frame snapshot proof
 
-This directory records a bounded feasibility probe for `anomalyco/rune`. It is
-**not a measurement harness or competitor report**. Rune remains `unmeasured`:
-no runtime performance claim, comparison ratio, or superiority claim is made.
+This directory records a bounded feasibility probe for `anomalyco/rune` plus
+one proven deterministic snapshot. It is **not a measurement harness or
+competitor report**. Rune remains `unmeasured`: no runtime performance claim,
+comparison ratio, or superiority claim is made. The nine scenes remain
+`unmeasured`; only the `hello` demo frame was executed.
 
 ## Scope And Safety
 
 - Only this evidence directory is added. No production behavior, competitive
   matrix, scorecard, CI workflow, version/pin file, Mooncakes dependency, or
   sibling MoUI checkout is changed.
-- The probe used a pinned full commit and kept acquisition, build attempts, and
-  copied source artifacts under `/tmp/rune-544`; the Rust toolchain lives
-  outside the repository at `~/.cache/rune-bench`.
-- No Rune binary was produced, no headless app ran, and no snapshot was
-  generated. Source semantics below are read-only observations, not runtime
-  verification.
+- The probe used a pinned full commit and kept acquisition, build attempts,
+  and copied source artifacts under `/tmp/rune-544`; the Rust toolchain lives
+  outside the repository at `~/.cache/rune-bench`. Built binaries, target
+  directory, and PNG outputs also live under `/tmp/rune-544` only.
+- No Moonbit code, Mooncakes dependency, registry pin, tag, release, or merge
+  is touched.
 
 ## Exact Identity And Drift
 
@@ -25,7 +27,7 @@ no runtime performance claim, comparison ratio, or superiority claim is made.
 | pinned inspected commit | `285d8f17119505255758223823419e1d17cfd238` |
 | commit subject | `perf(paint): frame outer shadows around large cutout holes (#12751) (#12756)` |
 | commit date | `2026-12-27T23:43:13+11:00` |
-| checkout verification | `git rev-parse HEAD` matched the pinned full SHA |
+| checkout verification | `git rev-parse HEAD` matched the pinned full SHA (re-verified after full-checkout restore on 2026-12-28) |
 | previous Sun matrix pin | `86a741dd` |
 | live `dev` HEAD at 13:41Z on 2026-12-27 | `d8b8de716c54cd6658c6ed6e928cbd67fc686678` |
 | inspected commit position at 12:43Z | third-latest `dev` commit |
@@ -33,9 +35,10 @@ no runtime performance claim, comparison ratio, or superiority claim is made.
 The live branch advanced after the inspected commit. This evidence stays pinned
 to `285d8f17...` rather than silently re-pinning to live `dev`. GitHub reported
 zero releases and zero tags, with only `0.0.0-dev.N` snapshots; all changelog
-statements are unreleased dev facts.
+statements are unreleased dev facts. The built `hello` package version is
+`0.0.1`, the workspace version, not a release.
 
-## Pinned Source Verification Only
+## Pinned Source Verification
 
 Read-only source inspection covered:
 
@@ -77,9 +80,9 @@ HDR capture.
 
 | selection case | source-verified behavior | runtime observation |
 | --- | --- | --- |
-| `RUNE_CPU_FIRST=only` | When eligible, backend setup creates `HeadlessCpu`, attaches runtime with `RendererKind::Cpu`, and skips GPU initialization | not run |
-| unset environment (`Auto`) | Attempts GPU first; eligible no-adapter fallback is allowed when software-GL rescue is disabled. It reports `rune: headless GPU unavailable ({gpu_error}); falling back to CpuPainter` with `SurfaceCpuFallback` | not run; fallback occurrence unobserved |
-| `RUNE_CPU_FIRST=off` | Forces the GPU path including software GL and disables CPU fallback | not run |
+| `RUNE_CPU_FIRST=only` | When eligible, backend setup creates `HeadlessCpu`, attaches runtime with `RendererKind::Cpu`, and skips GPU initialization | **observed**: exit 0, `gpu init 1.4 ms`, PNG digest `ee6f8413…` |
+| unset environment (`Auto`) | Attempts GPU first; eligible no-adapter fallback is allowed when software-GL rescue is disabled. It reports `rune: headless GPU unavailable ({gpu_error}); falling back to CpuPainter` with `SurfaceCpuFallback` | **observed on a GPU-adapter host**: exit 0, `gpu init 447.4 ms`, no fallback diagnostic — fallback **not exercised** |
+| `RUNE_CPU_FIRST=off` | Forces the GPU path including software GL and disables CPU fallback | **observed**: exit 0, `gpu init 394.2 ms` |
 
 Hard non-degradable `NeedsGpu` blockers can trigger `promote_cpu_to_gpu`.
 Degradable blockers paint a degraded scene with:
@@ -88,9 +91,12 @@ Degradable blockers paint a degraded scene with:
 rune: headless CpuPainter degraded GPU-only feature {reason} (set RUNE_CPU_FIRST=off to force GPU)
 ```
 
-These are source-verified behaviors only. Actual `RendererKind::Cpu`, fallback
-diagnostics, degraded `NeedsGpu`, and GPU-control behavior were not observed at
-runtime.
+These remain source-verified only: `hello` has no GPU-only features, so no
+degraded/hard `NeedsGpu` behavior was exercised. `RendererKind` is only set
+internally (`HeadlessCpu::attach_runtime` sets `RendererKind::Cpu`;
+`publish_runtime_adapter` sets `RendererKind::Gpu`) and is never printed by a
+headless run, so CPU/GPU attribution rests on the `gpu init` timing and the
+`ensure_pixel_backend` source branches, not a direct observation.
 
 ### Snapshot Contract
 
@@ -113,13 +119,15 @@ invent a CLI flag.
   applies optional overlay opacity/compositing, decodes with
   `decode_readback_to_srgb_rgba8(raw, Bgra8Unorm, true)`, and unpremultiplies via
   `premul_to_straight_rgba` to straight sRGB RGBA8 for PNG/video/strip/FrameSink
-  outputs.
+  outputs. The GPU readback path passes mapped RGBA8 to the same
+  `render::write_png`, which writes the buffer unchanged; with the `png` feature
+  it stamps an sRGB chunk (`EncodeOptions` perceptual sRGB intent).
 - `RUNE_HEADLESS_WAIT=SECS` delays startup for profiler attachment; it is not a
   CPU-selection control.
-
-Runtime checks for PNG output, dimensions, channel/alpha orientation, nonblank
-pixels, repeat digest identity, renderer kind, and all three selection cases are
-`not-run`.
+- Release builds parse headless flags only with the `rune/tooling` (or `hot`)
+  feature, or debug `devtools`. The `rune` default feature set has `devtools`
+  but not `tooling`, so a plain release `hello` ignores `--snap` and attempts
+  OS windowing. The snapshot build below adds `--features rune/tooling`.
 
 ## Toolchain And Bounded Build Probes
 
@@ -137,11 +145,14 @@ and checkout `HEAD` matched `285d8f17119505255758223823419e1d17cfd238`.
 | unified source closure | 4,906 source/build files across 37 crate directories |
 | sparse tree scan | 16,809 entries |
 | lock package count | 319 packages |
-| checkout / copied sources | 45 MB repo; 544 KB copied source snippets; no target directory created |
+| sparse checkout / copied sources | 45 MB repo; 544 KB copied source snippets; no target directory created |
 
-The recorded observed counts are 143 workspace members and 16,809 tree entries;
-these differ from the preliminary prompt counts (144 and 18,909) and the
-evidence records the observed values.
+On 2026-12-28 the existing partial clone was restored in place
+(`git sparse-checkout disable` then `git checkout -f HEAD`, 480 s budget each)
+without refetching: `HEAD` still matched the pinned SHA, 16,809 files, 478 MB
+checkout. The recorded observed counts are 143 workspace members and 16,809
+tree entries; these differ from the preliminary prompt counts (144 and 18,909)
+and the evidence records the observed values.
 
 ### Toolchain
 
@@ -156,29 +167,92 @@ Rust/cargo `1.99.1` (`58cf8f9c3 2026-10-13`) is installed outside the repo under
 (overridable with `RUNE_PAINT_KEEP_STRICT=0`). `rune-devtools` default features
 are `cpu-boot,devtools,headless,json,media,png`; `rune-host` Linux dependencies
 include `rune-unix`, Wayland/window support, and optional DBus/X11 support.
-Linux packages and runtime dependencies were not verified because no build
-completed.
 
 ### Build Attempts
 
-| command | outcome | wall time / RSS | blocker |
-| --- | --- | --- | --- |
-| `cargo metadata --locked --no-deps --format-version 1` | succeeded twice; 143 packages/members, `resolve: null` | 0.11 s / 30,976 KB; 0.12 s / 30,720 KB | none |
-| `cargo test --locked -p rune-cpu-boot --lib` (first attempt) | blocked, exit 101 | 0.13 s / 30,976 KB | sparse acquisition omitted manifest-declared tests/examples across many members, causing manifest parsing failure |
-| `cargo test --locked -p rune-cpu-boot --lib` (second attempt) | timed out, exit 124 | 240 s; RSS not recorded | stuck updating the crates.io index and git repository `https://github.com/anomalyco/psychoscript`; no tests executed |
-| `cargo check --locked -p rune-devtools --no-default-features --features cpu-boot,headless,png` | timed out, exit 124 | 60 s; RSS not recorded | stuck updating the crates.io index and `psychoscript`; captured a low-speed network warning (<10 bytes/sec over 30 s); no compilation or binary produced |
+The first bounded probes were blocked before compilation (sparse-tree manifest
+failure, then crates.io/`psychoscript` index timeouts). A bounded 20-minute
+recovery run on 2026-12-28 (budget started 03:11:32, snapshot phase done by
+03:20:08 Asia/Shanghai) superseded those blockers: network to crates.io and
+`psychoscript` answered, and every build completed. All probes are recorded
+verbatim in `evidence.json`; the decisive ones:
 
-Cargo.lock remained unchanged:
+| command | outcome | wall time / RSS | notes |
+| --- | --- | --- | --- |
+| `cargo metadata --locked --no-deps --format-version 1` | succeeded twice | 0.11 s / 30,976 KB; 0.12 s / 30,720 KB | 143 packages/members, `resolve: null` |
+| `cargo test --locked -p rune-cpu-boot --lib` (first attempt) | blocked, exit 101 | 0.13 s / 30,976 KB | sparse acquisition omitted manifest-declared tests/examples |
+| `cargo test --locked -p rune-cpu-boot --lib` (second attempt) | timed out, exit 124 | 240 s | stuck updating crates.io index and `psychoscript`; no tests executed |
+| `cargo check --locked -p rune-devtools --no-default-features --features cpu-boot,headless,png` | timed out, exit 124 | 60 s | stuck on index/`psychoscript`; no compilation or binary |
+| `cargo build --locked -p rune-cpu-boot --lib` | succeeded | 34.22 s / 398,672 KB | first successful compilation |
+| `cargo build --locked --release -p hello` | succeeded but unusable for snapshots | 259.16 s / 3,113,316 KB | binary `f7f362ee…`; no `tooling` feature, so `--snap` was ignored and it failed on missing Wayland/X11 |
+| `cargo build --locked --release -p hello --features rune/tooling` | succeeded | 178.71 s / 3,186,844 KB | binary `62f955d6…`, 45,080,896 bytes |
+| `cargo test --locked -p rune-cpu-boot --lib` | succeeded | 72.58 s / 1,382,352 KB | 187 passed, 0 failed |
+
+Cargo.lock remained unchanged throughout:
 
 ```text
 sha256sum /tmp/rune-544/repo/Cargo.lock
 ebe88ea1f6a6a071dc7b58347ec1e79b502d22e9270f9035a7d862bbd1d69f09
 ```
 
-The same digest was observed before and after the probes. The exact blocker is
-dependency-index/`psychoscript` timeout after the sparse-tree manifest failure;
-there is no compiled Rune binary, no Linux headless runtime verification, no
-selection-case observation, and no snapshot/digest evidence.
+The built `hello` links only `linux-vdso`, `libgcc_s`, `libm`, and `libc`
+(`ldd`), and the headless runs need no display server. No package-manager
+audit was performed; Linux runtime dependencies are verified only by successful
+link, `ldd`, and headless runs.
+
+## Snapshot Proof
+
+Command (all three selection cases, plus a forced-CPU repeat):
+
+```sh
+export CARGO_HOME=$HOME/.cache/rune-bench/cargo RUSTUP_HOME=$HOME/.cache/rune-bench/rustup
+export CARGO_TARGET_DIR=/tmp/rune-544/target CARGO_JOBS=32
+cargo build --locked --release -p hello --features rune/tooling
+
+RUNE_CPU_FIRST=only /tmp/rune-544/target/release/hello \
+  --size 512x512 --scale 1 --snap /tmp/rune-544/out/hello-only-512.png --until-idle 5
+env -u RUNE_CPU_FIRST /tmp/rune-544/target/release/hello \
+  --size 512x512 --scale 1 --snap /tmp/rune-544/out/hello-auto-512.png --until-idle 5
+RUNE_CPU_FIRST=off /tmp/rune-544/target/release/hello \
+  --size 512x512 --scale 1 --snap /tmp/rune-544/out/hello-off-512.png --until-idle 5
+```
+
+`hello` defaults to 320×200 and headless scale defaults to 2.0; `--size
+512x512 --scale 1` makes the pixel dimensions `round(512*1) = 512` per axis.
+`--until-idle 5` takes a required numeric value (seconds).
+
+| case | exit | wall / RSS | `gpu init` | PNG digest |
+| --- | --- | --- | --- | --- |
+| `only` (run 1) | 0 | 0.04 s / 31,980 KB | 1.4 ms | `ee6f8413b56ff586bec73aebbfbce80b59fafae45e32f89798f31967f5fcde2e` |
+| `only` (repeat) | 0 | 0.04 s / 31,712 KB | 1.4 ms | identical (`cmp` byte-identical) |
+| unset (`Auto`) | 0 | 3.17 s / 206,564 KB | 447.4 ms | identical |
+| `off` | 0 | 0.46 s / 157,304 KB | 394.2 ms | identical |
+
+All four runs printed `302 frames` and the headless notice; none printed a
+`SurfaceCpuFallback`/`falling back to CpuPainter` diagnostic. The `only` case
+skips GPU initialization (1.4 ms), while `Auto` and `Off` initialise a real GPU
+adapter (394.2–447.4 ms) because this host has Vulkan adapters (lavapipe and
+Intel ICDs installed). The NoAdapter → CPU fallback path is therefore still
+source-verified only.
+
+Decoded PNG evidence (Python `zlib` decode of the IDAT stream):
+
+- 4,307 bytes; `IHDR` 512×512, bit depth 8, color type 6 (RGBA),
+  non-interlaced; `sRGB` chunk present.
+- All 262,144 pixels are nonblank (not `0,0,0,0`) and fully opaque
+  (`alpha = 255` for every pixel); 147 distinct RGBA colors; background
+  `121314ff` at 260,973 pixels.
+- Channel orientation: the PNG carries the straight sRGB RGBA8 buffer that
+  `render::write_png` writes unchanged (CPU path: premultiplied BGRA8 decoded
+  via `decode_readback_to_srgb_rgba8(..., Bgra8Unorm, true)` and
+  `premul_to_straight_rgba`; GPU path: mapped RGBA8 readback). The identical
+  digest across the CPU-only and GPU runs corroborates pixel identity.
+
+The `gpu init` / `frame cpu` lines are Rune headless pipeline diagnostics for
+the `hello` demo only. They are **not benchmark samples**, are **not pooled**
+with Sun draw-batch frame timings, and support no performance or superiority
+claim. Logs are preserved under `/tmp/rune-544/*.log`; the PNGs and target
+directory stay outside the repository.
 
 ## Nine-Scene Workload Boundary
 
@@ -211,7 +285,7 @@ surface, protocol, and correctness gate before the paired protocol can run.
 ## Sibling Baseline Guard Boundary
 
 `node scripts/check-sibling-mo-ui.mjs --require-pinned` is read-only and fails
-closed:
+closed. Re-verified 2026-12-28 with identical observed values:
 
 - Default sibling `/home/chuang/orca/workspaces/MoUI-Sun/MoUI` is missing.
 - Explicit `/home/chuang/Code/MoUI` HEAD is
@@ -232,18 +306,20 @@ node --test benchmarks/competitors/rune/validate-evidence.test.mjs
 ```
 
 The validator fails closed on identity drift, measured/performance claims,
-timing statistics or ratios, false runtime/snapshot observations, missing
-compile blockers, unmeasured scene claims, lock changes, sibling mutations, or
-scope changes. Passing validation confirms only that this evidence is honestly
-unmeasured; it does not prove Rune runtime performance.
+timing statistics or ratios, false runtime/snapshot observations, lock changes,
+sibling mutations, or scope changes. Passing validation confirms the recorded
+snapshot facts and that the nine scenes remain honestly `unmeasured`; it does
+not prove Rune runtime performance.
 
 ## Remaining Gaps
 
-1. Compile and run `rune-cpu-boot` tests past dependency resolution.
-2. Verify Linux headless runtime packages and produce a runnable binary.
-3. Run forced CPU (`only`), automatic fallback/no env, and GPU control (`off`),
-   observing `RendererKind::Cpu`, diagnostics, and degraded/`NeedsGpu` behavior.
-4. Execute `--snap`, check PNG dimensions/channel/alpha/nonblank pixels, and
-   compare repeat digests.
+1. Exercise the NoAdapter automatic fallback (`SurfaceCpuFallback`) in an
+   adapter-less environment; this host's Vulkan adapters took the GPU path.
+2. Observe `RendererKind` directly (headless runs never print it) or accept the
+   `gpu init` timing + `ensure_pixel_backend` branch attribution recorded here.
+3. Exercise degraded/hard `NeedsGpu` blockers, `promote_cpu_to_gpu`, and the
+   degraded diagnostic with a GPU-only feature.
+4. Perform a Linux package-manager audit (runtime deps currently verified only
+   by link/`ldd`/headless runs).
 5. Implement an equivalent-workload adapter and correctness gate for all nine
    scenes, then follow the paired protocol with raw samples.
