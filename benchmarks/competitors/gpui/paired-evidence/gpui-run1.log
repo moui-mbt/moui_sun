@@ -1,0 +1,14 @@
+GPUI_SCENE_TIMING_START warmup=1 samples=7 size=512x512 scale=1
+GPUI_DEVICE_ID=<unset>
+WGPU_ADAPTER_COUNT=2
+WGPU_ADAPTER name="llvmpipe (LLVM 20.1.2, 256 bits)" vendor=65541 device=0 device_type=Cpu driver="llvmpipe" driver_info="Mesa 25.2.8-0ubuntu0.24.04.4 (LLVM 20.1.2)" backend=Vulkan timestamp_query=true pipeline_statistics_query=true
+WGPU_ADAPTER name="llvmpipe (LLVM 20.1.2, 256 bits)" vendor=65541 device=0 device_type=Cpu driver="" driver_info="4.5 (Core Profile) Mesa 25.2.8-0ubuntu0.24.04.4" backend=Gl timestamp_query=true pipeline_statistics_query=false
+[ERROR gpui_renderer_wgpu::wgpu_context] Headless renderer selected software adapter "llvmpipe (LLVM 20.1.2, 256 bits)"; benchmark results measure CPU software rendering, not hardware GPU rendering
+[INFO  gpui_renderer_wgpu::wgpu_context] Selected GPU adapter: "llvmpipe (LLVM 20.1.2, 256 bits)" (Vulkan)
+SCENE_CAPTURE scene=rect size=512x512 identical=true distinct=3 non_blank=true non_bg_pixels=262144 sha256=e4f3b65cae610e12fdb8aff9da3bd0b2d3b021b077f0eb09c523a7bd62780a78 sha256_repeat=e4f3b65cae610e12fdb8aff9da3bd0b2d3b021b077f0eb09c523a7bd62780a78 capture_ms_first=19.108 capture_ms_repeat=2.765
+SCENE_TIMING scene=rect frame_ms=[1.199,1.238,1.398,1.361,1.339,1.285,1.455] frame_ms_median=1.339 frame_ms_p95=1.455 cpu_submit_ms=[0.244,0.235,0.218,0.215,0.209,0.327,0.244] vertex=[520,520,520,520,520,520,520] fragment=[328000,328000,328000,328000,328000,328000,328000] capture_ms_first=19.108 capture_ms_repeat=2.765
+SCENE_CAPTURE scene=rounded size=512x512 identical=true distinct=47 non_blank=true non_bg_pixels=262144 sha256=f505f6b14b1f200d376e2d0f44b3cd6e284c3aa4304b9b01e34638b5fc96bec6 sha256_repeat=f505f6b14b1f200d376e2d0f44b3cd6e284c3aa4304b9b01e34638b5fc96bec6 capture_ms_first=1.854 capture_ms_repeat=2.649
+SCENE_TIMING scene=rounded frame_ms=[1.384,1.378,1.379,1.505,1.313,1.286,1.305] frame_ms_median=1.378 frame_ms_p95=1.505 cpu_submit_ms=[0.233,0.217,0.211,0.284,0.209,0.233,0.200] vertex=[368,368,368,368,368,368,368] fragment=[508564,508564,508564,508564,508564,508564,508564] capture_ms_first=1.854 capture_ms_repeat=2.649
+SCENE_CAPTURE scene=gradient size=512x512 identical=true distinct=2866 non_blank=true non_bg_pixels=262144 sha256=64e85f43f818640d86e025e39f834ea0b84254225a8d954337d083a228d44010 sha256_repeat=64e85f43f818640d86e025e39f834ea0b84254225a8d954337d083a228d44010 capture_ms_first=1.860 capture_ms_repeat=2.209
+SCENE_TIMING scene=gradient frame_ms=[1.708,1.716,1.487,1.598,1.472,2.029,1.573] frame_ms_median=1.598 frame_ms_p95=2.029 cpu_submit_ms=[0.252,0.294,0.276,0.219,0.197,0.213,0.302] vertex=[104,104,104,104,104,104,104] fragment=[568832,568832,568832,568832,568832,568832,568832] capture_ms_first=1.860 capture_ms_repeat=2.209
+GPUI_SCENE_TIMING_DONE scenes=rect:1.339,rounded:1.378,gradient:1.598

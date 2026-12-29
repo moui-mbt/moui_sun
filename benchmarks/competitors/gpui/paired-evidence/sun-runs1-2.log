@@ -1,0 +1,43 @@
+Warning: Legacy stdin JSON for prebuild script `build.mbtx` in module `wzzc-dev/moui_sun` is deprecated and will be removed; read `MOON_MOD`, `MOON_BUILD_DIR`, and the other `MOON_*` environment variables instead.
+Warning: Legacy stdin JSON for prebuild script `build.mbtx` in module `wzzc-dev/moui_sun_renderer` is deprecated and will be removed; read `MOON_MOD`, `MOON_BUILD_DIR`, and the other `MOON_*` environment variables instead.
+Warning: [0001]
+    ╭─[ /home/chuang/orca/workspaces/MoUI-Sun/gpu-timing-paired-gpui/moui_sun/graphics/canvas_shape_coverage.mbt:97:4 ]
+    │
+ 97 │ fn sun_rounded_rect_span_at(
+    │    ────────────┬───────────  
+    │                ╰───────────── Warning (unused_value): Unused function 'sun_rounded_rect_span_at'
+────╯
+Warning: [0001]
+     ╭─[ /home/chuang/orca/workspaces/MoUI-Sun/gpu-timing-paired-gpui/moui_sun_renderer/metal/provider.mbt:154:19 ]
+     │
+ 154 │ fn MetalRenderer::to_renderer_session(
+     │                   ─────────┬─────────  
+     │                            ╰─────────── Warning (unused_value): Unused function 'to_renderer_session'
+─────╯
+Warning: [0020]
+     ╭─[ /home/chuang/orca/workspaces/MoUI-Sun/gpu-timing-paired-gpui/tests/gpu_timing/main.mbt:736:56 ]
+     │
+ 736 │       "cpu_submit_ns=\{run.cpu_submit_ns} capture_ns=\{run.capture_ns} " +
+     │                                                        ───────┬──────  
+     │                                                               ╰──────── Warning (deprecated): Use Debug instead of Show for debugging purposes. See https://github.com/moonbitlang/core/blob/main/debug/README.mbt.md
+─────╯
+Warning: [0007]
+    ╭─[ /home/chuang/orca/workspaces/MoUI-Sun/gpu-timing-paired-gpui/tests/gpu_timing/scenes.mbt:14:3 ]
+    │
+ 14 │   description : String
+    │   ─────┬─────  
+    │        ╰─────── Warning (unused_field): Field 'description' is never read
+────╯
+MoUI Vulkan timing: scene=rect gpu_ns=[2809956, 2448597, 2894679, 2495548, 2493022, 2588439, 2624400] median_ns=2495548 cpu_submit_ns=[8478, 6688, 5203, 6558, 6538, 5014, 5503] capture_ns=[14822557, 3751889, 3550480] identity=llvmpipe (LLVM 20.1.2, 256 bits) timestampPeriod=1 timestampValidBits=64
+MoUI Vulkan timing: scene=rounded gpu_ns=[2150767, 2291602, 2222335, 2371739, 2109880, 2182854, 2094824] median_ns=2371739 cpu_submit_ns=[5566, 6479, 6804, 7324, 6990, 6573, 7645] capture_ns=[11536648.000000002, 3620023, 2745882] identity=llvmpipe (LLVM 20.1.2, 256 bits) timestampPeriod=1 timestampValidBits=64
+MoUI Vulkan timing: scene=gradient gpu_ns=[1299921, 1318574, 1110235, 1269191, 1120443, 1185549, 1202530] median_ns=1269191 cpu_submit_ns=[6113, 9537, 7246, 9573, 8066, 8366, 9527] capture_ns=[10847348, 2394429, 2080637.0000000002] identity=llvmpipe (LLVM 20.1.2, 256 bits) timestampPeriod=1 timestampValidBits=64
+MoUI Vulkan timing: scene=shadow gpu_ns=[16480256, 13902019, 13648016, 12884061, 12434789, 14143393, 15256074] median_ns=12884061 cpu_submit_ns=[4414, 5539, 8601, 5728, 6029, 5815, 8238] capture_ns=[40278009, 20616945, 15116306] identity=llvmpipe (LLVM 20.1.2, 256 bits) timestampPeriod=1 timestampValidBits=64
+MoUI Vulkan timing: scene=clip gpu_ns=[2522878, 2532570, 2340318, 2380074, 2243760, 2245196, 2306506] median_ns=2380074 cpu_submit_ns=[8046, 5308, 6415, 6020, 7628, 12587, 9641] capture_ns=[11545849, 3702413, 4237560] identity=llvmpipe (LLVM 20.1.2, 256 bits) timestampPeriod=1 timestampValidBits=64
+MoUI Vulkan timing: scene=transform gpu_ns=[962344, 993887, 961411, 1004999, 973228, 1931562, 996953] median_ns=1004999 cpu_submit_ns=[6383, 5617, 6497, 5959, 5824, 6220, 4747] capture_ns=[10080130.000000002, 1959412, 1552515] identity=llvmpipe (LLVM 20.1.2, 256 bits) timestampPeriod=1 timestampValidBits=64
+MoUI Vulkan timing: scene=rect gpu_ns=[2847722, 2560500, 2223217, 2069333, 2355677, 1992349, 2050959] median_ns=2069333 cpu_submit_ns=[6831, 5443, 6032, 5524, 17515, 4609, 6324] capture_ns=[11421333, 2837408, 2562381] identity=llvmpipe (LLVM 20.1.2, 256 bits) timestampPeriod=1 timestampValidBits=64
+MoUI Vulkan timing: scene=rounded gpu_ns=[2221229, 2155846, 2224115, 2053502, 2178238, 2262779, 2193533] median_ns=2053502 cpu_submit_ns=[4894, 5436, 6724, 6097, 5741, 5983, 6051] capture_ns=[10098179, 2898471, 2696547] identity=llvmpipe (LLVM 20.1.2, 256 bits) timestampPeriod=1 timestampValidBits=64
+MoUI Vulkan timing: scene=gradient gpu_ns=[1233724, 1259348, 1300669, 1146782, 1260974, 1249487, 1010094] median_ns=1146782 cpu_submit_ns=[7468, 9398, 6493, 8632, 6658, 6919, 5997] capture_ns=[11456040, 2219659, 1673800] identity=llvmpipe (LLVM 20.1.2, 256 bits) timestampPeriod=1 timestampValidBits=64
+MoUI Vulkan timing: scene=shadow gpu_ns=[13193061, 13360930, 13118184, 13206241, 12970104, 13060829, 12950503] median_ns=13206241 cpu_submit_ns=[6295, 4845, 4377, 4397, 4814, 4590, 5751] capture_ns=[33750992, 14798092, 14176586.000000002] identity=llvmpipe (LLVM 20.1.2, 256 bits) timestampPeriod=1 timestampValidBits=64
+MoUI Vulkan timing: scene=clip gpu_ns=[2466093, 2095752, 2154524, 2038590, 2410202, 2321025, 2391896] median_ns=2038590 cpu_submit_ns=[7154, 6366, 5253, 7059, 5961, 6024, 8257] capture_ns=[12243370, 3580498, 2836978] identity=llvmpipe (LLVM 20.1.2, 256 bits) timestampPeriod=1 timestampValidBits=64
+MoUI Vulkan timing: scene=transform gpu_ns=[968938, 1036648, 1380091, 1047335, 982917, 922193, 1022056] median_ns=1047335 cpu_submit_ns=[3922, 4459, 3507, 3626, 5858, 6089, 5756] capture_ns=[9484046, 1888836, 1548017] identity=llvmpipe (LLVM 20.1.2, 256 bits) timestampPeriod=1 timestampValidBits=64
+MoUI Vulkan timing passed: scenes=12 runs=2 samples_per_run=7

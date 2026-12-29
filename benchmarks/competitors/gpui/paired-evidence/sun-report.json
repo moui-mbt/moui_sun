@@ -1,0 +1,592 @@
+{
+  "schemaVersion": 1,
+  "kind": "moui-sun-gpu-timing",
+  "backend": "vulkan",
+  "evidenceBoundary": "llvmpipe-vulkan-timestamp-query-not-hardware",
+  "scenes": [
+    "rect",
+    "rounded",
+    "gradient",
+    "shadow",
+    "clip",
+    "transform"
+  ],
+  "warmup": 1,
+  "iterations": 1,
+  "pairedRatio": null,
+  "superiorityClaim": false,
+  "identity": {
+    "deviceName": "llvmpipe (LLVM 20.1.2, 256 bits)",
+    "driverVersion": "104865800",
+    "apiVersion": "1.4.318",
+    "deviceType": "cpu",
+    "timestampPeriod": 1,
+    "timestampValidBits": 64
+  },
+  "runs": [
+    {
+      "runIndex": 1,
+      "scene": "rect",
+      "width": 512,
+      "height": 512,
+      "scaleFactor": 1,
+      "gpuNs": [
+        2809956,
+        2448597,
+        2894679,
+        2495548,
+        2493022,
+        2588439,
+        2624400
+      ],
+      "cpuSubmitNs": [
+        8478,
+        6688,
+        5203,
+        6558,
+        6538,
+        5014,
+        5503
+      ],
+      "captureNs": [
+        14822557,
+        3751889,
+        3550480
+      ],
+      "queryCompleteCount": 7,
+      "sampleCount": 7,
+      "correctness": {
+        "hashA": "15921560541601309477",
+        "hashB": "15921560541601309477",
+        "hashFinal": "15921560541601309477",
+        "nonClearPixelCount": 262144,
+        "byteIdentical": true
+      },
+      "identity": {
+        "deviceName": "llvmpipe (LLVM 20.1.2, 256 bits)",
+        "driverVersion": "104865800",
+        "apiVersion": "1.4.318",
+        "deviceType": "cpu",
+        "timestampPeriod": 1,
+        "timestampValidBits": 64
+      }
+    },
+    {
+      "runIndex": 1,
+      "scene": "rounded",
+      "width": 512,
+      "height": 512,
+      "scaleFactor": 1,
+      "gpuNs": [
+        2150767,
+        2291602,
+        2222335,
+        2371739,
+        2109880,
+        2182854,
+        2094824
+      ],
+      "cpuSubmitNs": [
+        5566,
+        6479,
+        6804,
+        7324,
+        6990,
+        6573,
+        7645
+      ],
+      "captureNs": [
+        11536648.000000002,
+        3620023,
+        2745882
+      ],
+      "queryCompleteCount": 7,
+      "sampleCount": 7,
+      "correctness": {
+        "hashA": "10928731965471346477",
+        "hashB": "10928731965471346477",
+        "hashFinal": "10928731965471346477",
+        "nonClearPixelCount": 262144,
+        "byteIdentical": true
+      },
+      "identity": {
+        "deviceName": "llvmpipe (LLVM 20.1.2, 256 bits)",
+        "driverVersion": "104865800",
+        "apiVersion": "1.4.318",
+        "deviceType": "cpu",
+        "timestampPeriod": 1,
+        "timestampValidBits": 64
+      }
+    },
+    {
+      "runIndex": 1,
+      "scene": "gradient",
+      "width": 512,
+      "height": 512,
+      "scaleFactor": 1,
+      "gpuNs": [
+        1299921,
+        1318574,
+        1110235,
+        1269191,
+        1120443,
+        1185549,
+        1202530
+      ],
+      "cpuSubmitNs": [
+        6113,
+        9537,
+        7246,
+        9573,
+        8066,
+        8366,
+        9527
+      ],
+      "captureNs": [
+        10847348,
+        2394429,
+        2080637.0000000002
+      ],
+      "queryCompleteCount": 7,
+      "sampleCount": 7,
+      "correctness": {
+        "hashA": "936910569251625576",
+        "hashB": "936910569251625576",
+        "hashFinal": "936910569251625576",
+        "nonClearPixelCount": 262144,
+        "byteIdentical": true
+      },
+      "identity": {
+        "deviceName": "llvmpipe (LLVM 20.1.2, 256 bits)",
+        "driverVersion": "104865800",
+        "apiVersion": "1.4.318",
+        "deviceType": "cpu",
+        "timestampPeriod": 1,
+        "timestampValidBits": 64
+      }
+    },
+    {
+      "runIndex": 1,
+      "scene": "shadow",
+      "width": 512,
+      "height": 512,
+      "scaleFactor": 1,
+      "gpuNs": [
+        16480256,
+        13902019,
+        13648016,
+        12884061,
+        12434789,
+        14143393,
+        15256074
+      ],
+      "cpuSubmitNs": [
+        4414,
+        5539,
+        8601,
+        5728,
+        6029,
+        5815,
+        8238
+      ],
+      "captureNs": [
+        40278009,
+        20616945,
+        15116306
+      ],
+      "queryCompleteCount": 7,
+      "sampleCount": 7,
+      "correctness": {
+        "hashA": "16775552230607113713",
+        "hashB": "16775552230607113713",
+        "hashFinal": "16775552230607113713",
+        "nonClearPixelCount": 262144,
+        "byteIdentical": true
+      },
+      "identity": {
+        "deviceName": "llvmpipe (LLVM 20.1.2, 256 bits)",
+        "driverVersion": "104865800",
+        "apiVersion": "1.4.318",
+        "deviceType": "cpu",
+        "timestampPeriod": 1,
+        "timestampValidBits": 64
+      }
+    },
+    {
+      "runIndex": 1,
+      "scene": "clip",
+      "width": 512,
+      "height": 512,
+      "scaleFactor": 1,
+      "gpuNs": [
+        2522878,
+        2532570,
+        2340318,
+        2380074,
+        2243760,
+        2245196,
+        2306506
+      ],
+      "cpuSubmitNs": [
+        8046,
+        5308,
+        6415,
+        6020,
+        7628,
+        12587,
+        9641
+      ],
+      "captureNs": [
+        11545849,
+        3702413,
+        4237560
+      ],
+      "queryCompleteCount": 7,
+      "sampleCount": 7,
+      "correctness": {
+        "hashA": "11228695872846663205",
+        "hashB": "11228695872846663205",
+        "hashFinal": "11228695872846663205",
+        "nonClearPixelCount": 262144,
+        "byteIdentical": true
+      },
+      "identity": {
+        "deviceName": "llvmpipe (LLVM 20.1.2, 256 bits)",
+        "driverVersion": "104865800",
+        "apiVersion": "1.4.318",
+        "deviceType": "cpu",
+        "timestampPeriod": 1,
+        "timestampValidBits": 64
+      }
+    },
+    {
+      "runIndex": 1,
+      "scene": "transform",
+      "width": 512,
+      "height": 512,
+      "scaleFactor": 1,
+      "gpuNs": [
+        962344,
+        993887,
+        961411,
+        1004999,
+        973228,
+        1931562,
+        996953
+      ],
+      "cpuSubmitNs": [
+        6383,
+        5617,
+        6497,
+        5959,
+        5824,
+        6220,
+        4747
+      ],
+      "captureNs": [
+        10080130.000000002,
+        1959412,
+        1552515
+      ],
+      "queryCompleteCount": 7,
+      "sampleCount": 7,
+      "correctness": {
+        "hashA": "14480275062811796169",
+        "hashB": "14480275062811796169",
+        "hashFinal": "14480275062811796169",
+        "nonClearPixelCount": 262144,
+        "byteIdentical": true
+      },
+      "identity": {
+        "deviceName": "llvmpipe (LLVM 20.1.2, 256 bits)",
+        "driverVersion": "104865800",
+        "apiVersion": "1.4.318",
+        "deviceType": "cpu",
+        "timestampPeriod": 1,
+        "timestampValidBits": 64
+      }
+    },
+    {
+      "runIndex": 2,
+      "scene": "rect",
+      "width": 512,
+      "height": 512,
+      "scaleFactor": 1,
+      "gpuNs": [
+        2847722,
+        2560500,
+        2223217,
+        2069333,
+        2355677,
+        1992349,
+        2050959
+      ],
+      "cpuSubmitNs": [
+        6831,
+        5443,
+        6032,
+        5524,
+        17515,
+        4609,
+        6324
+      ],
+      "captureNs": [
+        11421333,
+        2837408,
+        2562381
+      ],
+      "queryCompleteCount": 7,
+      "sampleCount": 7,
+      "correctness": {
+        "hashA": "15921560541601309477",
+        "hashB": "15921560541601309477",
+        "hashFinal": "15921560541601309477",
+        "nonClearPixelCount": 262144,
+        "byteIdentical": true
+      },
+      "identity": {
+        "deviceName": "llvmpipe (LLVM 20.1.2, 256 bits)",
+        "driverVersion": "104865800",
+        "apiVersion": "1.4.318",
+        "deviceType": "cpu",
+        "timestampPeriod": 1,
+        "timestampValidBits": 64
+      }
+    },
+    {
+      "runIndex": 2,
+      "scene": "rounded",
+      "width": 512,
+      "height": 512,
+      "scaleFactor": 1,
+      "gpuNs": [
+        2221229,
+        2155846,
+        2224115,
+        2053502,
+        2178238,
+        2262779,
+        2193533
+      ],
+      "cpuSubmitNs": [
+        4894,
+        5436,
+        6724,
+        6097,
+        5741,
+        5983,
+        6051
+      ],
+      "captureNs": [
+        10098179,
+        2898471,
+        2696547
+      ],
+      "queryCompleteCount": 7,
+      "sampleCount": 7,
+      "correctness": {
+        "hashA": "10928731965471346477",
+        "hashB": "10928731965471346477",
+        "hashFinal": "10928731965471346477",
+        "nonClearPixelCount": 262144,
+        "byteIdentical": true
+      },
+      "identity": {
+        "deviceName": "llvmpipe (LLVM 20.1.2, 256 bits)",
+        "driverVersion": "104865800",
+        "apiVersion": "1.4.318",
+        "deviceType": "cpu",
+        "timestampPeriod": 1,
+        "timestampValidBits": 64
+      }
+    },
+    {
+      "runIndex": 2,
+      "scene": "gradient",
+      "width": 512,
+      "height": 512,
+      "scaleFactor": 1,
+      "gpuNs": [
+        1233724,
+        1259348,
+        1300669,
+        1146782,
+        1260974,
+        1249487,
+        1010094
+      ],
+      "cpuSubmitNs": [
+        7468,
+        9398,
+        6493,
+        8632,
+        6658,
+        6919,
+        5997
+      ],
+      "captureNs": [
+        11456040,
+        2219659,
+        1673800
+      ],
+      "queryCompleteCount": 7,
+      "sampleCount": 7,
+      "correctness": {
+        "hashA": "936910569251625576",
+        "hashB": "936910569251625576",
+        "hashFinal": "936910569251625576",
+        "nonClearPixelCount": 262144,
+        "byteIdentical": true
+      },
+      "identity": {
+        "deviceName": "llvmpipe (LLVM 20.1.2, 256 bits)",
+        "driverVersion": "104865800",
+        "apiVersion": "1.4.318",
+        "deviceType": "cpu",
+        "timestampPeriod": 1,
+        "timestampValidBits": 64
+      }
+    },
+    {
+      "runIndex": 2,
+      "scene": "shadow",
+      "width": 512,
+      "height": 512,
+      "scaleFactor": 1,
+      "gpuNs": [
+        13193061,
+        13360930,
+        13118184,
+        13206241,
+        12970104,
+        13060829,
+        12950503
+      ],
+      "cpuSubmitNs": [
+        6295,
+        4845,
+        4377,
+        4397,
+        4814,
+        4590,
+        5751
+      ],
+      "captureNs": [
+        33750992,
+        14798092,
+        14176586.000000002
+      ],
+      "queryCompleteCount": 7,
+      "sampleCount": 7,
+      "correctness": {
+        "hashA": "16775552230607113713",
+        "hashB": "16775552230607113713",
+        "hashFinal": "16775552230607113713",
+        "nonClearPixelCount": 262144,
+        "byteIdentical": true
+      },
+      "identity": {
+        "deviceName": "llvmpipe (LLVM 20.1.2, 256 bits)",
+        "driverVersion": "104865800",
+        "apiVersion": "1.4.318",
+        "deviceType": "cpu",
+        "timestampPeriod": 1,
+        "timestampValidBits": 64
+      }
+    },
+    {
+      "runIndex": 2,
+      "scene": "clip",
+      "width": 512,
+      "height": 512,
+      "scaleFactor": 1,
+      "gpuNs": [
+        2466093,
+        2095752,
+        2154524,
+        2038590,
+        2410202,
+        2321025,
+        2391896
+      ],
+      "cpuSubmitNs": [
+        7154,
+        6366,
+        5253,
+        7059,
+        5961,
+        6024,
+        8257
+      ],
+      "captureNs": [
+        12243370,
+        3580498,
+        2836978
+      ],
+      "queryCompleteCount": 7,
+      "sampleCount": 7,
+      "correctness": {
+        "hashA": "11228695872846663205",
+        "hashB": "11228695872846663205",
+        "hashFinal": "11228695872846663205",
+        "nonClearPixelCount": 262144,
+        "byteIdentical": true
+      },
+      "identity": {
+        "deviceName": "llvmpipe (LLVM 20.1.2, 256 bits)",
+        "driverVersion": "104865800",
+        "apiVersion": "1.4.318",
+        "deviceType": "cpu",
+        "timestampPeriod": 1,
+        "timestampValidBits": 64
+      }
+    },
+    {
+      "runIndex": 2,
+      "scene": "transform",
+      "width": 512,
+      "height": 512,
+      "scaleFactor": 1,
+      "gpuNs": [
+        968938,
+        1036648,
+        1380091,
+        1047335,
+        982917,
+        922193,
+        1022056
+      ],
+      "cpuSubmitNs": [
+        3922,
+        4459,
+        3507,
+        3626,
+        5858,
+        6089,
+        5756
+      ],
+      "captureNs": [
+        9484046,
+        1888836,
+        1548017
+      ],
+      "queryCompleteCount": 7,
+      "sampleCount": 7,
+      "correctness": {
+        "hashA": "14480275062811796169",
+        "hashB": "14480275062811796169",
+        "hashFinal": "14480275062811796169",
+        "nonClearPixelCount": 262144,
+        "byteIdentical": true
+      },
+      "identity": {
+        "deviceName": "llvmpipe (LLVM 20.1.2, 256 bits)",
+        "driverVersion": "104865800",
+        "apiVersion": "1.4.318",
+        "deviceType": "cpu",
+        "timestampPeriod": 1,
+        "timestampValidBits": 64
+      }
+    }
+  ]
+}

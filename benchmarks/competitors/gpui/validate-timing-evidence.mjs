@@ -51,15 +51,19 @@ export function validateTimingEvidence(evidence) {
   if (!isRecord(evidence)) fail("evidence must be a JSON object");
   if (evidence.schemaVersion !== 1) fail("schemaVersion must be 1");
   if (evidence.kind !== "gpui-headless-scene-timing") fail('kind must be "gpui-headless-scene-timing"');
+  // Historical 2026-12-28 GPUI-only snapshot; the paired timing route
+  // arrived with Sun PR #90. The top-level status keeps the dated snapshot
+  // label; the paired subset is recorded in the scenes and in
+  // paired-evidence/paired-evidence.json.
   if (evidence.status !== "measured-gpui-only-no-paired-gate") {
-    fail('status must be "measured-gpui-only-no-paired-gate" (GPUI timings only; no paired gate passed)');
+    fail('status must be "measured-gpui-only-no-paired-gate" (dated 2026-12-28 GPUI-only snapshot)');
   }
   for (const key of ["runtimePerformanceClaim", "superiorityClaim", "sunComparisonClaim"]) {
     if (evidence[key] !== false) fail(`${key} must be false`);
   }
   if (evidence.pairedRatio !== null) fail("pairedRatio must be null (no paired gate)");
-  if (typeof evidence.gateOutcome !== "string" || !evidence.gateOutcome.includes("not-run")) {
-    fail("gateOutcome must state the paired gate was not run");
+  if (typeof evidence.gateOutcome !== "string" || !evidence.gateOutcome.includes("paired")) {
+    fail("gateOutcome must describe the paired timing outcome");
   }
 
   const identity = requireRecord(evidence, "identity");
@@ -121,8 +125,18 @@ export function validateTimingEvidence(evidence) {
     if (scene.width !== 512 || scene.height !== 512 || scene.scale !== 1.0) {
       fail(`scene ${scene.id} must be 512x512 at scale 1.0`);
     }
-    if (scene.status !== "measured-gpui-only") fail(`scene ${scene.id} status must be measured-gpui-only`);
-    if (scene.pairedWithSun !== false) fail(`scene ${scene.id} pairedWithSun must be false`);
+    // rect/rounded/gradient were paired on 2026-12-30; every other timed
+    // scene stays GPUI-only (partial/unsupported fences live in sceneStatus).
+    if (["rect", "rounded", "gradient"].includes(scene.id)) {
+      if (scene.status !== "measured-paired-llvmpipe") fail(`scene ${scene.id} status must be measured-paired-llvmpipe`);
+      if (scene.pairedWithSun !== true) fail(`scene ${scene.id} pairedWithSun must be true (paired 2026-12-30)`);
+      if (typeof scene.pairedEvidence !== "string" || !scene.pairedEvidence.includes("paired-evidence/paired-evidence.json")) {
+        fail(`scene ${scene.id} pairedEvidence must point at paired-evidence/paired-evidence.json`);
+      }
+    } else {
+      if (scene.status !== "measured-gpui-only") fail(`scene ${scene.id} status must be measured-gpui-only`);
+      if (scene.pairedWithSun !== false) fail(`scene ${scene.id} pairedWithSun must be false`);
+    }
     if (scene.captureRepeatIdentical !== true) fail(`scene ${scene.id} captureRepeatIdentical must be true`);
     requireHex64(scene.captureSha256, `scene ${scene.id} captureSha256`);
     if (!Number.isInteger(scene.distinctColors) || scene.distinctColors <= 1) {
@@ -171,9 +185,18 @@ export function validateTimingEvidence(evidence) {
   }
 
   const blocker = requireRecord(evidence, "sunGpuBlocker");
-  if (blocker.status !== "blocked") fail("sunGpuBlocker.status must be blocked");
+  // Resolved by Sun PR #90 (502f076): the Sun displayless Vulkan
+  // timestamp-query timing route now exists. A stale "blocked" claim here
+  // would be false; the resolution and the paired subset must be recorded.
+  if (blocker.status !== "resolved") fail("sunGpuBlocker.status must be resolved (Sun PR #90 timing route exists)");
+  if (typeof blocker.resolvedBy !== "string" || !blocker.resolvedBy.includes("502f0763f337bf118c7af9cbe84bd4c6397ea7ec")) {
+    fail("sunGpuBlocker.resolvedBy must cite the PR #90 base commit");
+  }
   if (!Array.isArray(blocker.evidence) || blocker.evidence.length < 2) {
-    fail("sunGpuBlocker.evidence must cite at least two concrete blockers");
+    fail("sunGpuBlocker.evidence must cite at least two concrete facts");
+  }
+  if (!JSON.stringify(blocker.evidence).includes("paired-evidence/paired-evidence.json")) {
+    fail("sunGpuBlocker.evidence must point at the paired evidence");
   }
   requireString(blocker.nextRoute, "sunGpuBlocker.nextRoute");
 

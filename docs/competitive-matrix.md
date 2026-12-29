@@ -1,7 +1,7 @@
 # Sun Competitive Evidence Matrix
 
 Observed **2026-12-22** in Asia/Shanghai (Rune and paired Sun/Skia updates
-2026-12-27). This document records what can be
+2026-12-27; GPUI paired llvmpipe timing update 2026-12-30). This document records what can be
 proved from official repositories, pinned documentation, release metadata, and
 checked-in local commands. It is not a leaderboard, and a matrix cell is not a
 claim that one framework is better than another. It separates source-pinned
@@ -41,9 +41,16 @@ raster-playback (`benchmarks/competitors/nsgo/paired-evidence/summary.json`,
 `rect`/`rounded`/`clip` only (`tools/cpui-probe/evidence/paired/evidence.json`,
 `v0.4.3`), Rune paired cold/full-repaint on 7 jointly supported scenes
 (`benchmarks/competitors/rune/paired-evidence.json`, gate not passed
-overall), and GPUI headless capture plus GPUI-only scene timing with no
-paired gate (`benchmarks/competitors/gpui/evidence.json`,
-`timing-evidence.json`, llvmpipe software Vulkan). Where the workload
+overall), and GPUI headless capture plus GPUI-only scene timing
+(`benchmarks/competitors/gpui/evidence.json`, `timing-evidence.json`,
+llvmpipe software Vulkan), plus the first paired llvmpipe Vulkan
+timestamp-query timing on the shared `rect`/`rounded`/`gradient` subset
+only (`benchmarks/competitors/gpui/paired-evidence/paired-evidence.json`,
+2026-12-30, base `502f076` / PR #90): Sun pooled-median ratios vs GPUI
+2.0059x (rect, Sun slower), 1.7176x (rounded, Sun slower), 0.8097x
+(gradient, Sun faster); no aggregate ratio, no documented paired gate, no
+superiority claim in either direction, and `shadow`/`clip`/`transform`/
+`layer`/`path`/`text`/`image` remain fenced out. Where the workload
 class differs from the Sun/Skia renderer-frame-work protocol, no paired
 ratio or superiority claim follows; Sun's matched-class paired gates
 against these competitors also do not pass overall. The paired Sun/Skia
@@ -714,7 +721,9 @@ command, and a test or case name.
 - Competitor performance evidence is now merged, but only in bounded,
   workload-class-specific form: MyGo, NSGo, CPUI, and Rune have matched-class
   paired measurements (paths, dates, and heads in the introduction above) and
-  GPUI has headless capture plus GPUI-only timing with no paired gate. The
+  GPUI has headless capture plus the first paired llvmpipe Vulkan timing on
+  three shared scenes (rect/rounded/gradient) with mixed per-scene results
+  and no superiority gate. The
   matched-class paired gates do not pass overall against any of them, the
   workload classes differ from the Sun/Skia renderer-frame-work protocol, and
   `presentMs` remains unmeasured for every competitor pair; superiority
