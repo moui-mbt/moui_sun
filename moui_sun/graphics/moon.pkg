@@ -1,3 +1,12 @@
 import {
   "moonbitlang/core/math",
 }
+
+options(
+  "native-stub": [ "gradient_kernel.c" ],
+  targets: {
+    "gradient_kernel_native.mbt": [ "native" ],
+    "gradient_kernel_fallback.mbt": [ "wasm-gc", "js", "wasm" ],
+    "gradient_kernel_wbtest.mbt": [ "native" ],
+  },
+)
