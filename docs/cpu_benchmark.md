@@ -1550,3 +1550,126 @@ White-box coverage for R1.3:
 - `moui_sun/graphics/canvas_shape_test.mbt` repeats the
   equality/miss/fractional and hole cases through the public
   `fill_rounded_rect` / `stroke_rounded_rect` entry points.
+
+
+
+## Round 12 C3: sampled-row fringe monotone break (rejected, rolled back)
+
+Round 12 C3 was measured on 2026-12-28 on the same Linux x86_64
+development host as rounds 6-10 (Ubuntu 24.04.3 LTS, kernel
+`6.8.0-147-generic`, Intel Xeon Gold 5218 at 2.30 GHz, 32 online
+vCPUs under KVM, MoonBit `0.1.20261126 (ccd306a 2026-11-26)`, Node
+`v26.13.0`), with the same interleaved paired protocol
+(`--warmup 1 --samples 7 --iterations 1`, 512x512, `native --release`)
+and the same Skia package (`dev-6d73578a36`, `libskia.a` sha256
+`f60af41f54487412cd09af1f9539a1aaa64586930be447316e69b6b14453ea15`).
+Two pre-change runs at the PR #79 head `20050b08e8abe99c8f3e13c19b67876b89591e9e`
+and three post-change runs from the C3 commit `afbfeace776673b6345fc242fb4b3c790f6c0bb4`
+were collected; raw artifacts are retained at
+`/tmp/paired-r12-c3/pre/{pre1,pre2}/` and `/tmp/paired-r12-c3/post/{post1,post2,post3}/`
+(not committed). The host was under sustained load (1-minute load
+average 9.2-11.5 over 32 vCPUs) for the whole round, so absolute
+values run higher than the round-10 clean runs; the interleaved
+protocol absorbs drift symmetrically (Skia medians stay flat across
+runs, except `gradient` in `pre2` where both sides are host-inflated).
+
+C3 (rejected, reverted): `Canvas::blend_solid_fringe_row` simplified
+the band-constant piece bounds when `band_ok` and broke the sample
+scan on a side whose edge contracted monotonically toward its band
+edge. The implementation was byte-identical in every focused and
+broad gate (see below), but `rounded` median-of-medians improved
+only 4.21% (5.288 -> 5.065 ms), below the 5% acceptance threshold
+(target <= 4.56 ms against the round-10 baseline of 4.80 ms), so the
+slice was rolled back before any PR was opened. No superiority or
+ADR 0084 1.1x gate claim is made.
+
+| scene | before median-of-medians ms | after median-of-medians ms | delta |
+| --- | ---: | ---: | ---: |
+| `rect` | 0.569 | 0.566 | -0.44% |
+| `rounded` | 5.288 | 5.065 | -4.21% |
+| `gradient` | 9.451 | 9.530 | +0.83% |
+| `shadow` | 18.802 | 18.106 | -3.70% |
+| `text` | 0.902 | 0.845 | -6.30% |
+| `image` | 6.115 | 6.003 | -1.83% |
+| `clip` | 2.964 | 2.841 | -4.14% |
+| `transform` | 5.308 | 5.290 | -0.34% |
+| `layer` | 9.061 | 8.742 | -3.52% |
+
+Per-run Sun medians (ms): pre1 `rounded` 5.271, `gradient` 9.541,
+`text` 0.855; pre2 `rounded` 5.306, `gradient` 9.362, `text` 0.949;
+post1 `rounded` 4.925, `gradient` 9.666, `text` 0.836; post2
+`rounded` 5.065, `gradient` 8.968, `text` 1.388; post3 `rounded`
+5.254, `gradient` 9.530, `text` 0.845. Pooled Sun p95 (all runs):
+`rect` 0.938 ms, `rounded` 7.955 ms, `gradient` 10.508 ms, `shadow`
+20.165 ms, `text` 1.426 ms, `image` 9.022 ms, `clip` 3.028 ms,
+`transform` 5.579 ms, `layer` 9.494 ms; pooled Skia p95 (all five
+runs): `rect` 0.969 ms, `rounded` 2.796 ms, `gradient` 9.861 ms,
+`shadow` 34.841 ms, `text` 1.250 ms, `image` 6.561 ms, `clip` 1.566 ms,
+`transform` 1.729 ms, `layer` 6.805 ms. Contamination was disclosed
+per the pre-declared rule: `pre1` `text` (max 1.40x run median),
+`post2` `rect` (1.66x), `post3` `rounded` (1.71x) and `post3` `text`
+(1.52x) exceed 1.3x their run median with Skia medians flat; the
+affected runs are retained above and no exclusion changes the
+verdict (dropping `post3` whole-run gives `rounded` 5.288 ->
+4.995 ms, -5.54%, but `text` +23.29% and `image` +11.34%, so that
+pooling is not clean either and was not used). The post2 `text`
+and `image` runs are uniformly slow across all seven samples, not
+single-sample spikes, which is host noise rather than a C3 effect
+(C3 touches only the solid fringe row).
+
+**Honest gate status: the ADR 0084 gate still FAILS, and the C3
+target is not met.** Pooled Sun/Skia p95 ratios (all five runs) are
+`rect` 0.97x, `rounded` 2.84x, `gradient` 1.07x, `shadow` 0.58x,
+`text` 1.14x, `image` 1.38x, `clip` 1.93x, `transform` 3.23x, and
+`layer` 1.40x, so `rounded`, `text`, `image`, `clip`, `transform`,
+and `layer` fail; no 1.1x gate pass and no superiority over Skia or
+any competitor is claimed. Every non-target scene median-of-medians
+stays within +5% (worst is `gradient` at +0.83%), but the target
+scene misses its 5% guardrail, so the slice is rejected.
+
+All 18 Sun and 18 Skia checksums are byte-identical to the round-10
+baseline across every pre and post run (Sun: `rect`
+`fnv1a32:1441775045`, `rounded` `fnv1a32:4159197229`, `gradient`
+`fnv1a32:1248592228`, `shadow` `fnv1a32:1010380470`, `text`
+`fnv1a32:3370805912`, `image` `fnv1a32:2153114261`, `clip`
+`fnv1a32:753448133`, `transform` `fnv1a32:1044765007`, `layer`
+`fnv1a32:1582491690`; Skia: `rect` `1614474181`, `rounded`
+`3405860623`, `gradient` `2385483372`, `shadow` `3664301760`,
+`text` `2202395925`, `image` `3884442885`, `clip` `1201394245`,
+`transform` `2190809700`, `layer` `2336061255`).
+
+Correctness evidence for the rejected C3 commit `afbfeac`:
+
+- `moon test moui_sun/graphics moui_sun/text moui_sun/renderer
+  --target native`: 977 passed.
+- `moon test moui_sun_renderer --target native`: 193 passed.
+- `moon test tests/golden --target native`: 4 passed.
+- `moon fmt --check` and `node --test
+  scripts/check-sibling-mo-ui.test.mjs`: passed; the sibling guard
+  against `/home/chuang/Code/MoUI` reports the pinned commit
+  `47f71a7416b986ee7f5413a82f92ee6c88c28a1b` present with HEAD drift
+  (pre-existing, non-strict warning; MoUI was not modified).
+
+White-box coverage for the rejected C3: the fringe row was compared
+against the cover-buffer reference for radii 10/14/18/22, integer
+and fractional shape origins, top and bottom corner rows, and the
+bench alphas 216/230, plus synthetic monotone, expanding,
+non-monotone, repeated, band-edge-equality, one-pixel-outside-band,
+non-`band_ok`, and zero-weight cases; stroked rings (holes) kept the
+buffered path. The implementation and its tests were reverted in
+full; the branch returns to the PR #79 head `20050b08`.
+
+Retarget notes (2026-12-29): PR #79 was merged into `main` as
+`3476f9b8fea7692d1db182e6f07ef82b140445ea` (squash), so this
+docs-only rejection record was rebased onto fresh `origin/main`
+(`3476f9b`) and PR #83 was retargeted from
+`wzzc-dev/sun-cpu-perf-10` to `main`. PR #81 (Round 11 R1.2) was
+then merged into `main` as `829040b56d2e044a3d038a954aec28aea89a63e8`
+(squash), so the record was rebased again onto fresh `origin/main`
+(`829040b`), preserving both the Round 11 R1.2 section above and
+this C3 section in full. R1.3 (PR #80, clip-collapsed uniform-span
+pre-check) has since been merged into `main` as
+`06575cd5b6647f138e292c21ef67a954ce3a6b46` and its
+Round 11 (R1.3) section is preserved above. The C3 implementation and its tests remain reverted in
+full; this section records the rejection only, with no superiority
+or ADR 0084 gate claim.
