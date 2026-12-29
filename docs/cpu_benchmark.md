@@ -88,11 +88,15 @@ power mode `balanced`), Sun commit `239973f` vs Skia `dev-6d73578a36`
 | `layer` | 49.938 | 6.334 | 7.89x | fail |
 
 **The ADR 0084 CPU gate fails on this host.** `presentMs` was unmeasured
-on both sides (no window/swapchain in this CPU lab). Competitor
-performance against Rune, MyGo, GPUI, NSGo, and CPUI remains unknown;
-see `benchmarks/paired/lab/competitors/competitor-adapters.json`. This
-paired failure is evidence, not a merge gate and not a superiority
-claim in either direction.
+on both sides (no window/swapchain in this CPU lab). Merged competitor
+evidence now exists in separate, bounded workload classes (MyGo, NSGo,
+CPUI, and Rune paired raster/cold-full-repaint measurements, plus
+GPUI headless capture/timing only); those classes do not match this
+Sun-vs-Skia renderer-frame-work protocol, so no paired ratio or
+superiority claim against any competitor follows from them. See
+`benchmarks/paired/lab/competitors/competitor-adapters.json` and the
+competitor sections below. This paired failure is evidence, not a merge
+gate and not a superiority claim in either direction.
 
 **Double-run repeat:** a second independent measurement with the same
 host, protocol, and Skia identity (Sun commit advanced only by the
@@ -126,6 +130,32 @@ host-noise-sensitive on `gradient` and `image`; only the `fail`
 outcome (and `shadow` passing) repeats. The merged-tip optimizations
 therefore do not close the gate on this host, and `presentMs` remains
 null on both sides.
+
+**Merged-tip re-measurement (2026-12-30, `20741d0`):** two independent
+runs with the same host, protocol, and pinned Skia adapter
+(`dev-6d73578a36`, binary SHA-256
+`86db112f1d041a7963530b62c93f6c9fce46d07308ddc086431b47c8cfe9c85e`)
+were measured on the exact `origin/main` head
+`20741d066a42959c8d1abce3e1dc08d382e62229` (PR #87 merged) — see
+[`benchmarks/paired/evidence/2026-12-30-paired.json`](../benchmarks/paired/evidence/2026-12-30-paired.json),
+[`benchmarks/paired/evidence/2026-12-30-paired-run2.json`](../benchmarks/paired/evidence/2026-12-30-paired-run2.json),
+and the repeat record
+[`benchmarks/paired/evidence/2026-12-30-repeat.md`](../benchmarks/paired/evidence/2026-12-30-repeat.md).
+Both runs are `measured` and both **fail** the ADR 0084 gate, on the
+same 4 of 9 scenes. Run 1: `rect` 0.73x (pass), `rounded` 2.43x,
+`gradient` 1.58x, `shadow` 0.29x (pass), `text` 0.96x (pass),
+`image` 1.01x (pass), `clip` 0.95x (pass), `transform` 2.97x,
+`layer` 1.47x. Run 2: `rect` 0.86x (pass), `rounded` 3.15x,
+`gradient` 1.56x, `shadow` 0.30x (pass), `text` 0.93x (pass),
+`image` 1.08x (pass), `clip` 1.09x (pass), `transform` 3.04x,
+`layer` 1.51x. Full medians/p95s are in the JSON reports and the
+repeat record. All 18 side-scene frame checksums are identical across
+runs and to 2026-12-27/2026-12-28, so the failing set
+(`rounded`, `gradient`, `transform`, `layer`) repeats; the narrower
+failing set than 2026-12-28 (7 of 9) is consistent with merged
+optimizations, but the gate is still not met, `presentMs` remains
+null on both sides, and no superiority claim follows in either
+direction.
 
 Historical merged-main CI run `50534867927` (Linux job `155929363786`, commit `f3d0b75`)
 observed the bounded CPU smoke over all nine 512x512 scenes with one warmup,

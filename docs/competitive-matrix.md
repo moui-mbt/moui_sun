@@ -27,31 +27,45 @@ used, not a trust score. `verified` means verified at the **cell's stated
 scope**; it does not mean independently certified, production-grade, or
 superior.
 
-No performance number appears in the capability cells. Competitor performance
-remains `unknown` unless the same fixed scene is run locally on comparable
-hardware with the protocol in
-[Paired Comparison Protocol](#paired-comparison-protocol). Source facts are
-`not-comparable` to runtime measurements without that paired evidence. The
-2026-12-27 paired Sun/Skia run in
+No performance number appears in the capability cells. A competitor
+timing is only comparable under the same fixed scene, on comparable
+hardware, with the protocol in
+[Paired Comparison Protocol](#paired-comparison-protocol); otherwise it is
+`not-comparable`. Merged competitor evidence now exists, recorded outside
+the capability cells, in separate bounded workload classes on a Linux
+Xeon Gold 5218 host: MyGo paired prebuilt-display-list raster
+(`benchmarks/competitors/mygo/evidence/paired/comparison.json`,
+`v1.0.0-beta.14`, 8 of 9 scenes, `layer` unavailable), NSGo paired
+raster-playback (`benchmarks/competitors/nsgo/paired-evidence/summary.json`,
+8 matched scenes, `shadow` cards-only), CPUI paired on matched
+`rect`/`rounded`/`clip` only (`tools/cpui-probe/evidence/paired/evidence.json`,
+`v0.4.3`), Rune paired cold/full-repaint on 7 jointly supported scenes
+(`benchmarks/competitors/rune/paired-evidence.json`, gate not passed
+overall), and GPUI headless capture plus GPUI-only scene timing with no
+paired gate (`benchmarks/competitors/gpui/evidence.json`,
+`timing-evidence.json`, llvmpipe software Vulkan). Where the workload
+class differs from the Sun/Skia renderer-frame-work protocol, no paired
+ratio or superiority claim follows; Sun's matched-class paired gates
+against these competitors also do not pass overall. The paired Sun/Skia
+evidence is the first paired frameMs evidence in this repository: the
+2026-12-27 run in
 [`benchmarks/paired/evidence/2026-12-27-paired.json`](../benchmarks/paired/evidence/2026-12-27-paired.json)
-is the first paired frameMs evidence in this repository: it **fails** the
-ADR 0084 gate (Sun p95 <= 1.1x Skia p95) on 7 of 9 scenes on a Linux
-Xeon Gold 5218 host, and `presentMs` was unmeasured on both sides. A
-second independent run (`2026-12-27-paired-run2.json`, same host and
-protocol) repeats the same failure on the same 7 scenes with identical
-frame checksums, so the failure outcome is double-run stable. No
-superiority claim follows in either direction, and MyGo, NSGo, GPUI,
-CPUI, and Rune remain `unknown`.
+**fails** the ADR 0084 gate (Sun p95 <= 1.1x Skia p95) on 7 of 9 scenes,
+and `presentMs` was unmeasured on both sides; a second independent run
+repeats the same failure on the same 7 scenes with identical frame
+checksums. Re-measurements at merged tips `840b906` (2026-12-28, 7 of 9
+in both runs) and `20741d0` (2026-12-30, 4 of 9 in both runs, the same
+failing set) also fail the gate. No superiority claim follows in either
+direction, and no capability status below is changed by this evidence.
 
-One exception is recorded outside the capability cells: the standalone MyGo
-headless CPU harness in `benchmarks/competitors/mygo/` measured
-`v1.0.0-beta.14` on 2026-12-28 with 8 of the 9 fixed scenes (`layer`
-explicitly unavailable). Those numbers are a full headless render pipeline
+The standalone MyGo full-pipeline headless CPU harness in
+`benchmarks/competitors/mygo/` additionally measured `v1.0.0-beta.14`
+on 2026-12-28 with 8 of the 9 fixed scenes (`layer` explicitly
+unavailable). Those numbers are a full headless render pipeline
 (mount, layout, Painter construction, CPU rasterization, fresh RGBA
 allocation), a different workload class from the renderer-frame-work-only Sun
 and Skia baselines, so they remain `not-comparable` side-by-side labels and do
-not change any capability status, the `unknown` paired-performance boundary,
-or any superiority claim. See
+not change any capability status or any superiority claim. See
 [docs/cpu_benchmark.md](cpu_benchmark.md#mygo-headless-cpu-evidence-separate-workload-class)
 and `benchmarks/competitors/mygo/evidence/`.
 
@@ -697,19 +711,32 @@ command, and a test or case name.
 
 ## Remaining Unknowns
 
-- No competitor was installed or executed for this observation. All competitor
-  performance results are therefore `unknown`; this document contains no
-  competitor timing numbers.
-- MyGo, NSGo, CPUI, GPUI, and Rune capability cells are source-verified, not
-  locally built or run on this Linux worker. Their source claims should be
-  re-run on the named platform before making a platform-quality claim.
+- Competitor performance evidence is now merged, but only in bounded,
+  workload-class-specific form: MyGo, NSGo, CPUI, and Rune have matched-class
+  paired measurements (paths, dates, and heads in the introduction above) and
+  GPUI has headless capture plus GPUI-only timing with no paired gate. The
+  matched-class paired gates do not pass overall against any of them, the
+  workload classes differ from the Sun/Skia renderer-frame-work protocol, and
+  `presentMs` remains unmeasured for every competitor pair; superiority
+  remains unproven in either direction and no capability cell above is
+  promoted. Unpaired full-pipeline numbers (for example MyGo `ui.Render`)
+  remain `not-comparable` side-by-side labels.
+- MyGo, NSGo, CPUI, GPUI, and Rune capability cells are source-verified
+  for the capability claims they state; the performance evidence listed
+  above is bounded probe/harness evidence, not a full local build or run of
+  each framework's application pipeline on this Linux worker. Their source
+  claims should be re-run on the named platform before making a
+  platform-quality claim.
 - Rune is pinned at commit `86a741dd6a5555b234ee59ce659445e1140ee330`
-  (`2026-12-27T09:02:49Z`); no GitHub release or tag and no crates.io
-  `rune-ui` crate were observed on that date. Its root README describes
-  maintainer-staged `0.0.0-dev.N` snapshots and directs consumers to pin a
-  `dev` revision. Web/WASM remains `partial` because `WEB.md` marks the target
-  experimental, and no Rune benchmark or paired performance result has been
-  executed.
+  (`2026-12-27T09:02:49Z`) for the capability observation; no GitHub
+  release or tag and no crates.io `rune-ui` crate were observed on that
+  date. Its root README describes maintainer-staged `0.0.0-dev.N`
+  snapshots and directs consumers to pin a `dev` revision. Web/WASM remains
+  `partial` because `WEB.md` marks the target experimental. A separate
+  Rune paired cold/full-repaint benchmark at pinned commit `285d8f1`
+  (`benchmarks/competitors/rune/paired-evidence.json`, 2026-12-28) exists;
+  its gate does not pass overall (2 of 7 scenes), so no superiority claim
+  follows.
 - MoUI/Sun accessibility is `partial`: the portable core, deterministic host
   engine, and checked-in macOS NSAccessibility, Windows UIA, and Linux AT-SPI2
   desktop adapter routes build and test in CI where platform prerequisites

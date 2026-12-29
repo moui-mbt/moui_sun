@@ -96,12 +96,63 @@ existing reports for single-round pairing.
   stable evidence. The #44/#47 optimizations do not close the gate on
   this host. `presentMs` is null (unmeasured) on both sides.
 
+- `evidence/2026-12-30-paired.json` and
+  `evidence/2026-12-30-paired-run2.json` plus
+  `evidence/2026-12-30-repeat.md` (SHA-256 in
+  `evidence/2026-12-30-sha256.txt`): fresh re-measurement on
+  2026-12-30 at exact `origin/main` head
+  `20741d066a42959c8d1abce3e1dc08d382e62229` (PR #87 merged), same
+  host/protocol and pinned Skia `dev-6d73578a36` (adapter binary
+  SHA-256 `86db112f1d041a7963530b62c93f6c9fce46d07308ddc086431b47c8cfe9c85e`,
+  identical to the 2026-12-28 build). **Gate: fail in both
+  independent runs**, on the same 4 of 9 scenes. Run 1: `rect` 0.73x
+  (pass), `rounded` 2.43x, `gradient` 1.58x, `shadow` 0.29x (pass),
+  `text` 0.96x (pass), `image` 1.01x (pass), `clip` 0.95x (pass),
+  `transform` 2.97x, `layer` 1.47x. Run 2: `rect` 0.86x (pass),
+  `rounded` 3.15x, `gradient` 1.56x, `shadow` 0.30x (pass),
+  `text` 0.93x (pass), `image` 1.08x (pass), `clip` 1.09x (pass),
+  `transform` 3.04x, `layer` 1.51x. All 18 side-scene frame
+  checksums are identical across runs and to 2026-12-27/2026-12-28;
+  the failing set (`rounded`, `gradient`, `transform`, `layer`)
+  repeats, so the gate is still not met and `presentMs` is null
+  (unmeasured) on both sides. The narrower failing set than
+  2026-12-28 (7 of 9) is consistent with merged optimizations but is
+  not a pass and not a superiority claim.
+
 ## Competitors
 
-No competitor was run on the observation host: `go`, `cargo`, `rustc`,
-and `zig` are absent, and this harness never installs competitor
-toolchains. `lab/competitors/competitor-adapters.json` records exact
-repo/release/commit, language, blocker, and workload mapping for Rune
-(no release pin observed), MyGo, GPUI, and NSGo; all four remain
-**unknown**. The existing `tools/competitive-bench` harness remains the
-entry point once a toolchain-equipped host supplies adapter reports.
+Competitor evidence now exists, merged, in separate bounded workload
+classes; it is not pooled with the Sun-vs-Skia paired protocol above
+and supports no paired ratio or superiority claim where the workload
+classes do not match. `lab/competitors/competitor-adapters.json`
+remains the feasibility registry of exact repo/release/commit,
+language, and workload mapping; the evidence below supersedes its
+"not yet run" status for the named paths:
+
+- **MyGo** — `benchmarks/competitors/mygo/`: paired prebuilt
+  display-list raster comparison (`evidence/paired/comparison.json`,
+  AB/BA, 8 of 9 scenes, `layer` unavailable), plus a separate
+  full-pipeline headless `ui.Render` measurement
+  (`evidence/run1.json`, `run2.json`). MyGo `v1.0.0-beta.14`
+  (`de401c2`), Go 1.27.5, Sun head `6a6aba7`. Full-pipeline numbers
+  are a different workload class and are `not-comparable`.
+- **NSGo** — `benchmarks/competitors/nsgo/`: paired raster-playback
+  evidence (`paired-evidence/summary.json`, two interleaved rounds,
+  8 matched scenes; `shadow` is cards-only and not paired), NSGo
+  `v0.7.1-nightly.20261227` (`06aaa17`), Sun `f945f84`, observed
+  2026-12-28 under shared-host load ~7.5-9.8.
+- **CPUI** — `tools/cpui-probe/`: paired evidence on matched
+  `rect`/`rounded`/`clip` only (`evidence/paired/evidence.json`,
+  3 rounds), CPUI `v0.4.3` (`1ae45c6`), observed 2026-12-28.
+- **Rune** — `benchmarks/competitors/rune/`: paired
+  cold/full-repaint evidence on 7 jointly supported scenes
+  (`paired-evidence.json`, gate not passed overall), Rune
+  `285d8f1`, Sun `935ef97`, observed 2026-12-28.
+- **GPUI** — `benchmarks/competitors/gpui/`: headless capture
+  (`evidence.json`) and GPUI-only scene timing
+  (`timing-evidence.json`, no Sun backend, no paired gate),
+  pinned commit `dae5f99`, observed 2026-12-28 on llvmpipe
+  software Vulkan, not a native CPU raster path.
+
+The existing `tools/competitive-bench` harness remains the generic
+pairing entry point for adapter reports of this same shape.
