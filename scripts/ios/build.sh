@@ -118,7 +118,7 @@ find "$EXCLUDED_DIR" -mindepth 1 -delete
 # and the CPU proof does not use the Metal backend archive.
 while IFS= read -r object; do
   case "$(basename "$object")" in
-    sun_ios_unavailable.o|macos_coretext_text.o|metal_renderer.o|metal_present_smoke.o|sun_metal_unavailable.o)
+    sun_ios_unavailable.o|sun_ios_accessibility_unavailable.o|macos_coretext_text.o|metal_renderer.o|metal_present_smoke.o|sun_metal_unavailable.o)
       mv "$object" "$EXCLUDED_DIR/"
       ;;
   esac
@@ -135,6 +135,12 @@ echo "Compiling iOS adapter sources with the iPhone simulator SDK"
   -I "$MOON_HOME/include" \
   -c "$ROOT/moui_sun/host/ios/native/ios_host.mm" \
   -o "$OBJECT_DIR/ios_host.o"
+"${IOS_CXX[@]}" -std=c++17 -fobjc-arc -O2 -g \
+  -I "$MOON_HOME/include" \
+  -I "$ROOT/moui_sun/accessibility/host_engine/native" \
+  -I "$ROOT/moui_sun/accessibility/ios/native" \
+  -c "$ROOT/moui_sun/accessibility/ios/native/ios_uikit_accessibility.mm" \
+  -o "$OBJECT_DIR/ios_uikit_accessibility.o"
 "${IOS_CC[@]}" -std=gnu11 -fno-objc-arc -O2 -g \
   -I "$MOON_HOME/include" \
   -Wno-deprecated-declarations \

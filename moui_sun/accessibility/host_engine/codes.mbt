@@ -14,6 +14,11 @@ pub fn linux_platform_code() -> Int32 {
 }
 
 ///|
+pub fn ios_platform_code() -> Int32 {
+  4
+}
+
+///|
 pub fn role_code(role : @a11y.AccessibilityRole) -> Int32 {
   match role {
     @a11y.Button => 0

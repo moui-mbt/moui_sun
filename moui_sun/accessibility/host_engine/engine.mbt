@@ -463,6 +463,11 @@ pub fn linux_role(role : Int32) -> Int32 {
 }
 
 ///|
+pub fn ios_trait(role : Int32) -> String {
+  decode_bytes(engine_ios_trait_raw(role))
+}
+
+///|
 pub fn action_label(action : Int32) -> String {
   decode_bytes(engine_action_label_raw(action))
 }
@@ -485,6 +490,11 @@ pub fn windows_pattern_for_action(action : Int32) -> Int32 {
 ///|
 pub fn macos_priority_name(priority : Int32) -> String {
   decode_bytes(engine_macos_priority_raw(priority))
+}
+
+///|
+pub fn ios_notification_name(priority : Int32) -> String {
+  decode_bytes(engine_ios_notification_raw(priority))
 }
 
 ///|

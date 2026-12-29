@@ -207,6 +207,10 @@ static void check_mappings(TestReport *report) {
       50007, 50032, 50006, 50005, 50012, 50026, 50033, 50025};
   static const int32_t linux_roles[MOUI_A11Y_ROLE_COUNT] = {
       43, 7, 44, 62, 79, 116, 51, 31, 32, 16, 27, 88, 42, 99, 49, 67};
+  static const char *const ios_traits[MOUI_A11Y_ROLE_COUNT] = {
+      "button", "selected", "selected", "adjustable", "textField",
+      "staticText", "adjustable", "none", "none", "none", "image", "link",
+      "none", "none", "scrollable", "none"};
   for (int32_t role = 0; role < MOUI_A11Y_ROLE_COUNT; role++) {
     char id[64];
     snprintf(id, sizeof(id), "role-label-%d", role);
@@ -218,6 +222,8 @@ static void check_mappings(TestReport *report) {
           moui_a11y_core_windows_control_type(role) == win_types[role]);
     check(report, "linux-role-table",
           moui_a11y_core_linux_role(role) == linux_roles[role]);
+    check(report, "ios-trait-table",
+          strcmp(moui_a11y_core_ios_trait(role), ios_traits[role]) == 0);
   }
   static const char *const action_labels[MOUI_A11Y_ACTION_COUNT] = {
       "press", "focus", "toggle", "set_value", "increment",
@@ -231,6 +237,9 @@ static void check_mappings(TestReport *report) {
   static const char *const linux_actions[MOUI_A11Y_ACTION_COUNT] = {
       "click", "focus", "toggle", "set-value", "increment",
       "decrement", "scroll", "show-menu", "dismiss"};
+  static const char *const ios_actions[MOUI_A11Y_ACTION_COUNT] = {
+      "press", "focus", "toggle", "setValue", "increment",
+      "decrement", "scroll", "showMenu", "dismiss"};
   static const int32_t win_patterns[MOUI_A11Y_ACTION_COUNT] = {
       10000, 0, 10015, 10002, 10003, 10003, 10004, 0, 10009};
   for (int32_t action = 0; action < MOUI_A11Y_ACTION_COUNT; action++) {
@@ -246,6 +255,9 @@ static void check_mappings(TestReport *report) {
     check(report, "linux-action-name-table",
           strcmp(moui_a11y_core_action_name(MOUI_A11Y_PLATFORM_LINUX, action),
                  linux_actions[action]) == 0);
+    check(report, "ios-action-name-table",
+          strcmp(moui_a11y_core_action_name(MOUI_A11Y_PLATFORM_IOS, action),
+                 ios_actions[action]) == 0);
     check(report, "action-bit-table",
           moui_a11y_core_action_bit(action) == (1 << action));
     check(report, "windows-pattern-table",
@@ -267,6 +279,12 @@ static void check_mappings(TestReport *report) {
         moui_a11y_core_linux_live_priority(MOUI_A11Y_PRIORITY_POLITE) == 1 &&
             moui_a11y_core_linux_live_priority(
                 MOUI_A11Y_PRIORITY_ASSERTIVE) == 2);
+  check(report, "ios-notification",
+        strcmp(moui_a11y_core_ios_notification(MOUI_A11Y_PRIORITY_POLITE),
+               "UIAccessibilityAnnouncementNotification") == 0 &&
+            strcmp(moui_a11y_core_ios_notification(
+                       MOUI_A11Y_PRIORITY_ASSERTIVE),
+                   "UIAccessibilityAnnouncementNotification") == 0);
   uint32_t expected_bits = (1u << 8) | (1u << 24) | (1u << 30) | (1u << 25) |
                            (1u << 12) | (1u << 11) | (1u << 23) | (1u << 4) |
                            (1u << 10) | (1u << 3);
@@ -284,7 +302,8 @@ static void check_mappings(TestReport *report) {
         strcmp(moui_a11y_core_role_label(99), "invalid") == 0 &&
             strcmp(moui_a11y_core_macos_role(99), "AXUnknown") == 0 &&
             moui_a11y_core_windows_control_type(99) == 0 &&
-            moui_a11y_core_linux_role(99) == 67);
+            moui_a11y_core_linux_role(99) == 67 &&
+            strcmp(moui_a11y_core_ios_trait(99), "none") == 0);
 }
 
 static void check_engine(TestReport *report, int32_t platform_code) {
@@ -511,6 +530,9 @@ static int32_t parse_platform(const char *name) {
   }
   if (strcmp(name, "windows") == 0) {
     return MOUI_A11Y_PLATFORM_WINDOWS;
+  }
+  if (strcmp(name, "ios") == 0) {
+    return MOUI_A11Y_PLATFORM_IOS;
   }
   return MOUI_A11Y_PLATFORM_LINUX;
 }
