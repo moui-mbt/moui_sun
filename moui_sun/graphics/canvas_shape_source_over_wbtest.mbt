@@ -437,3 +437,50 @@ test "rounded translucent corner band uses the solid lerp exactly" {
     }
   }
 }
+
+///|
+test "fill_path solid lerp tables match the general coverage blend" {
+  // The generic-path solid fast path precomputes one SunSolidLerp table per
+  // 4x4 coverage level. Each table must equal the single-rounding lerp at
+  // the coverage-scaled weight, and a rotated translucent solid fill must
+  // match the 4x4 reference pixel-for-pixel over an opaque clear colour.
+  for
+    source in [
+      Color::new(r=219, g=69, b=61, a=204),
+      Color::new(r=38, g=166, b=87, a=128),
+      Color::new(r=18, g=46, b=82, a=255),
+    ] {
+    for covered in 1..<=16 {
+      let coverage = coverage_to_byte(covered, 16).to_int()
+      let weight = (source.a.to_int() * coverage + 127) / 255
+      if weight > 0 {
+        let table = SunSolidLerp::new(source.with_alpha(clamp_byte(weight)))
+        let inverse = 255 - weight
+        for dst in 0..<256 {
+          let dst_byte = clamp_byte(dst)
+          assert_eq(
+            table.red[dst],
+            sun_lerp_channel(source.r, dst_byte, weight, inverse),
+          )
+          assert_eq(
+            table.green[dst],
+            sun_lerp_channel(source.g, dst_byte, weight, inverse),
+          )
+          assert_eq(
+            table.blue[dst],
+            sun_lerp_channel(source.b, dst_byte, weight, inverse),
+          )
+        }
+      }
+    }
+    let path = Path::new()
+      .add_rounded_rect(2.25, 3.5, 24.0, 19.0, 6.5)
+      .add_rect(8.0, 9.0, 14.0, 11.5)
+    let paint = Paint::new().set_color(source)
+    assert_fill_path_matches_reference(
+      path,
+      paint,
+      Transform::affine(a=0.82, b=0.28, c=-0.28, d=0.82, tx=24.0, ty=20.0),
+    )
+  }
+}
