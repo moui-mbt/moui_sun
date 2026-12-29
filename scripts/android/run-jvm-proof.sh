@@ -106,6 +106,9 @@ CFLAGS=(
 
 run "host JNI proof object compile" \
   "$CC" "${CFLAGS[@]}" -c "$PROOF_C" -o "$OBJECT_DIR/android_proof.o"
+run "host JNI gradient native stub compile" \
+  "$CC" "${CFLAGS[@]}" -c "$ROOT/moui_sun/graphics/gradient_kernel.c" \
+  -o "$OBJECT_DIR/gradient_kernel.o"
 for runtime_source in "$MOON_HOME"/lib/runtime/*.c; do
   source_name="$(basename "$runtime_source" .c)"
   run "host JNI runtime/$source_name.c compile" \
