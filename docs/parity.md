@@ -533,12 +533,17 @@ The Vulkan command gate accepts exactly the commands with deterministic
 offscreen proof: clear, rect/stroke, rounded rect/stroke/fill, brush fills and
 strokes carrying solid or two-stop linear/radial payloads, and the rectangular
 clip/transform/vertex-opacity scope stack. Multi-stop linear/radial and conic
-`StopsGradient` payloads are rejected by the gate, as are public `DrawImage`,
-rounded/path clips, text, paths, shadows, layers, retained layers, filters,
-shader effects, platform views, and overlays; all take the one-shot CPU
-fallback. RGBA8 upload/composite exists only as the internal
-`texture_composite` proof path; it does not implement public image decoding,
-atlas/cache lifecycle, or transformed texture draws.
+`StopsGradient` payloads are rejected by the gate, as are rounded/path clips,
+text, paths, shadows, layers, retained layers, filters, shader effects,
+platform views, and overlays; all take the one-shot CPU fallback. A frame
+carrying exactly one `DrawImage` run over the visual subset is decoded to
+tightly packed RGBA8 (PNG/BMP/JPEG) and lowered through the shared texture wire
+into one native texture upload; the shared `draw_image_stretch` fixture proves
+the four-quadrant PNG at 64x64 with repeat-identical FNV-1a64 checksums. A
+second `DrawImage`, a missing or undecodable source, or an image run outside
+the visual subset takes the one-shot CPU fallback. There is no atlas/cache
+lifecycle, async delivery, or full image parity; the internal
+`texture_composite` proof path remains available.
 
 ## D3D12 proof
 
@@ -653,11 +658,17 @@ rectangular clip/transform/opacity scope stack; it rejects strokes,
 `StopsGradient` multi-stop/conic brushes, and other unsupported commands, and
 rejects frames carrying platform views or overlays. The gate-audited fill/clip/
 transform/opacity and proof-only texture commands now have observed Windows
-runtime checksums. Public
-`DrawImage`, text, paths, shadows, layers, retained layers, filters, shader
-effects, rounded/path clips, and unsupported commands take the one-shot CPU
-fallback. Capability rows report Rect, RoundedRect, and Gradient supported;
-Clip, Transform, and Opacity partial; Image and the remainder gap. A bound D3D12
+runtime checksums. A frame carrying exactly one `DrawImage` run over the
+visual subset is decoded to tightly packed RGBA8 (PNG/BMP/JPEG) and lowered
+through the shared texture wire into one native texture upload; the shared
+`draw_image_stretch` fixture is gated for the D3D12 proof and checks
+repeat-identical FNV-1a64 checksums when a D3D12 adapter is present. A second
+`DrawImage`, a missing or undecodable source, or an image run outside the
+visual subset takes the one-shot CPU fallback. Text, paths, shadows, layers,
+retained layers, filters, shader effects, rounded/path clips, and unsupported
+commands also take the one-shot CPU fallback. Capability rows report Rect,
+RoundedRect, and Gradient supported; Clip, Transform, Opacity, and Image
+partial; the remainder gap. A bound D3D12
 session pairs a pre-bound CPU companion: unsupported commands, failed
 submission, or injected context loss activate CPU once with a full repaint,
 expose the recovery count, dispose idempotently, and never retry D3D12 on later
@@ -755,16 +766,22 @@ The GLES command gate accepts `Clear`, `FillRect`, `StrokeRect`,
 `StrokeRoundedRectBrush` with solid or two-stop linear/radial payloads, and the
 rectangular clip/transform/opacity scope stack. It rejects `StopsGradient`
 multi-stop/conic brushes. Frames carrying platform views or runtime overlays
-are rejected.
-Public `DrawImage`, `DrawShadow`, `DrawText`, `DrawPath`, `DrawShaderEffect`,
-`PushRoundedClip`/`PopRoundedClip`, `PushPathClip`/`PopPathClip`,
-`PushLayer`/`PopLayer`, `BeginRetainedLayer`/`EndRetainedLayer`, and
-`PushFilter`/`PopFilter` take the one-shot CPU fallback. Its capability catalog
-marks Rect, RoundedRect, and Gradient supported; Clip, Transform, and Opacity
-partial; Image and the remaining rows gap. Strokes, rectangular clip, affine
-transform, and vertex opacity are accepted only with their shared offscreen
-pixel fixtures; RGBA8 upload/composite remains proof-only and does not
-implement public image decoding or an atlas/cache lifecycle.
+are rejected. A frame carrying exactly one `DrawImage` run over the visual
+subset is decoded to tightly packed RGBA8 (PNG/BMP/JPEG) and lowered through
+the shared texture wire into one native texture upload; the shared
+`draw_image_stretch` fixture proves the four-quadrant PNG at 64x64 with
+repeat-identical FNV-1a64 checksums. A second `DrawImage`, a missing or
+undecodable source, or an image run outside the visual subset takes the
+one-shot CPU fallback. `DrawShadow`, `DrawText`, `DrawPath`,
+`DrawShaderEffect`, `PushRoundedClip`/`PopRoundedClip`,
+`PushPathClip`/`PopPathClip`, `PushLayer`/`PopLayer`,
+`BeginRetainedLayer`/`EndRetainedLayer`, and `PushFilter`/`PopFilter` take the
+one-shot CPU fallback. Its capability catalog marks Rect, RoundedRect, and
+Gradient supported; Clip, Transform, Opacity, and Image partial; the remaining
+rows gap. Strokes, rectangular clip, affine transform, and vertex opacity are
+accepted only with their shared offscreen pixel fixtures; the internal
+`texture_composite` proof path remains available, and there is no atlas/cache
+lifecycle or async delivery.
 
 A bound GLES session pairs a pre-bound CPU companion. Unsupported commands,
 failed submission, or injected context loss activate CPU once with a full

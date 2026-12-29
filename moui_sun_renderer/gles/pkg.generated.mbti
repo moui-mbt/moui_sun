@@ -18,6 +18,14 @@ pub fn gles_fnv1a64(Bytes) -> UInt64
 
 pub fn gles_frame_supported(@core.DrawFrame) -> Bool
 
+pub fn gles_image_commands_supported(Array[@core.DrawCommand]) -> Bool
+
+pub fn gles_image_decoder() -> @render.RendererImageDecoder
+
+pub fn gles_image_frame_supported(@core.DrawFrame) -> Bool
+
+pub fn gles_image_proof_pixels(width~ : Int32, height~ : Int32, commands~ : Array[@core.DrawCommand], clear~ : @core.Color, image_source~ : @render.HostImageSource, scale_factor? : Double) -> Result[Bytes, SunGlesProofError]
+
 pub fn gles_presentation_error(Int32, String) -> @gpu_presentation.GpuPresentationError
 
 pub fn gles_probe() -> SunGlesProbe
@@ -37,7 +45,7 @@ pub struct SunGlesBackend {
   // private fields
 }
 pub fn SunGlesBackend::bind(@render.HostSurface) -> Result[Self, String]
-pub fn SunGlesBackend::bind_with_probe(@render.HostSurface, probe~ : SunGlesProbe) -> Result[Self, String]
+pub fn SunGlesBackend::bind_with_probe(@render.HostSurface, probe~ : SunGlesProbe, image_source? : @render.HostImageSource) -> Result[Self, String]
 pub fn SunGlesBackend::to_renderer_session(Self) -> @render.RendererSession
 pub impl @backend.SunBackend for SunGlesBackend
 

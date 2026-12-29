@@ -5,6 +5,7 @@
 /// behavior are checked even on a host without a D3D12 adapter.
 priv trait SunD3D12HybridDevice {
   fn d3d12_frame_supported(Self, @core.DrawFrame) -> Bool
+  fn d3d12_image_frame_supported(Self, @core.DrawFrame) -> Bool
   fn d3d12_resize(Self, @core.SurfaceMetrics) -> Unit
   fn d3d12_submit(Self, @core.DrawFrame) -> @render.RenderFrameResult
   fn d3d12_dispose(Self) -> Unit
@@ -21,6 +22,14 @@ impl SunD3D12HybridDevice for SunD3D12HybridDeviceAdapter with fn d3d12_frame_su
   frame,
 ) {
   @d3d12.d3d12_frame_supported(frame)
+}
+
+///|
+impl SunD3D12HybridDevice for SunD3D12HybridDeviceAdapter with fn d3d12_image_frame_supported(
+  _self,
+  frame,
+) {
+  @d3d12.d3d12_image_frame_supported(frame)
 }
 
 ///|
@@ -143,7 +152,8 @@ fn SunD3D12HybridBackend::submit(
   if !@backend.SunGpuFallback::should_submit_gpu(self.fallback) {
     return self.submit_cpu(frame)
   }
-  if !self.d3d12.d3d12_frame_supported(frame) {
+  if !self.d3d12.d3d12_frame_supported(frame) &&
+    !self.d3d12.d3d12_image_frame_supported(frame) {
     self.activate_fallback()
     return self.submit_cpu(frame)
   }

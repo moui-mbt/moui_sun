@@ -6,10 +6,12 @@ import {
   "wzzc-dev/moui/render/native_text",
   "wzzc-dev/moui_sun_renderer/backend",
   "wzzc-dev/moui_sun_renderer/gpu_presentation",
+  "wzzc-dev/moui_sun_renderer/gpu_proof_contract" @proof,
   "wzzc-dev/moui_sun_renderer/metal",
 }
 
 import {
+  "moonbitlang/core/encoding/base64",
   "wzzc-dev/moui_sun_renderer/gpu_proof_contract" @proof,
   "moonbitlang/core/env",
 } for "wbtest"

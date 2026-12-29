@@ -18,6 +18,14 @@ pub fn d3d12_fnv1a64(Bytes) -> UInt64
 
 pub fn d3d12_frame_supported(@core.DrawFrame) -> Bool
 
+pub fn d3d12_image_commands_supported(Array[@core.DrawCommand]) -> Bool
+
+pub fn d3d12_image_decoder() -> @render.RendererImageDecoder
+
+pub fn d3d12_image_frame_supported(@core.DrawFrame) -> Bool
+
+pub fn d3d12_image_proof_pixels(width~ : Int32, height~ : Int32, commands~ : Array[@core.DrawCommand], clear~ : @core.Color, image_source~ : @render.HostImageSource, scale_factor? : Double) -> Result[Bytes, SunD3D12ProofError]
+
 pub fn d3d12_presentation_error(Int32, String) -> @gpu_presentation.GpuPresentationError
 
 pub fn d3d12_probe() -> SunD3D12Probe
@@ -37,7 +45,7 @@ pub struct SunD3D12Backend {
   // private fields
 }
 pub fn SunD3D12Backend::bind(@render.HostSurface) -> Result[Self, String]
-pub fn SunD3D12Backend::bind_with_probe(@render.HostSurface, probe~ : SunD3D12Probe) -> Result[Self, String]
+pub fn SunD3D12Backend::bind_with_probe(@render.HostSurface, probe~ : SunD3D12Probe, image_source? : @render.HostImageSource) -> Result[Self, String]
 pub fn SunD3D12Backend::to_renderer_session(Self) -> @render.RendererSession
 pub impl @backend.SunBackend for SunD3D12Backend
 

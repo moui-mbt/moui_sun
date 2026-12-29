@@ -96,6 +96,46 @@ pub fn sun_gpu_proof_texture_pattern() -> Bytes {
 }
 
 ///|
+/// A 4x4 PNG whose quadrants are red, green, blue and yellow (top-left,
+/// top-right, bottom-left, bottom-right). It decodes to exactly
+/// `sun_gpu_proof_texture_pattern()`, so the `DrawImage` proof below checks
+/// the same pixels the internal `texture_composite` fixture does.
+pub fn sun_gpu_proof_texture_png_base64() -> String {
+  "iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAYAAACp8Z5+AAAAGklEQVR4nGP4z8DwH4SRIJoAlA8EDGCMIQAAZhYj3TSWLAcAAAAASUVORK5CYII="
+}
+
+///|
+/// The public `DrawImage` proof. The decoded 4x4 PNG is drawn stretched into
+/// the 16x16 frame at (8, 8), so each quadrant covers a 8x8 block and the
+/// probes sample the centre of each block plus a clear corner outside the
+/// frame. Backends render this twice and require byte-identical pixels.
+pub fn sun_gpu_image_proof_fixture() -> SunGpuProofFeature {
+  SunGpuProofFeature::{
+    id: "draw_image_stretch",
+    width: 64,
+    height: 64,
+    clear: @core.Color::white(),
+    commands: [
+      Clear(@core.Color::white()),
+      @core.DrawImage(
+        @core.ImageRun::new(
+          "texture.png",
+          @core.Rect::new(x=8.0, y=8.0, width=16.0, height=16.0),
+          fit=@core.Stretch,
+        ),
+      ),
+    ],
+    probes: [
+      sun_gpu_probe("image red quadrant", 11, 11, 255, 0, 0, tolerance=8),
+      sun_gpu_probe("image green quadrant", 19, 11, 0, 255, 0, tolerance=8),
+      sun_gpu_probe("image blue quadrant", 11, 19, 0, 0, 255, tolerance=8),
+      sun_gpu_probe("image yellow quadrant", 19, 19, 255, 255, 0, tolerance=8),
+      sun_gpu_probe("outside image clear", 4, 4, 255, 255, 255, tolerance=8),
+    ],
+  }
+}
+
+///|
 /// Every visual command accepted by a backend gate has a fixture here. A
 /// backend whose gate rejects a fixture reports CPU fallback instead of a
 /// fabricated pixel pass.

@@ -1067,7 +1067,8 @@
       "StrokeRoundedRectBrush",
       "PushClip/PopClip",
       "PushTransform/PopTransform",
-      "PushOpacity/PopOpacity"
+      "PushOpacity/PopOpacity",
+      "DrawImage (single, visual subset only)"
     ],
     "proofFeatures": [
       "fill_rect",
@@ -1085,12 +1086,12 @@
       "affine_transform",
       "opacity_nested",
       "nested_opacity_transform",
-      "texture_composite"
+      "texture_composite",
+      "draw_image_stretch"
     ],
     "textureComposite": "Proof-only internal RGBA8 texture upload sampled at a known 8,8 offset, alpha-composited at 0.5 at 32,8 over the clear target, and exercised through a rectangular-clipped draw; all pixels and checksums repeat identically. Public DrawImage is still gate-rejected and takes the one-shot CPU fallback; there is no image decoder, atlas/cache lifecycle, or transformed texture proof.",
     "gateRejectedCommands": [
       "StopsGradient multi-stop/conic brushes (FillRoundedRectBrush/StrokeRoundedRectBrush)",
-      "DrawImage",
       "DrawText",
       "DrawShadow",
       "DrawPath",
@@ -1100,6 +1101,7 @@
       "PushLayer/PopLayer",
       "BeginRetainedLayer/EndRetainedLayer",
       "PushFilter/PopFilter",
+      "multiple DrawImage runs per frame",
       "platform views and overlays"
     ],
     "localLlvmPipeRun": {
@@ -1213,7 +1215,8 @@
       "Vulkan rotated/skewed/non-uniform transforms, layer-group opacity, and self-overlap opacity",
       "Physical-desktop or hardware Vulkan swapchain presentation; Windows/Android Vulkan runtime proof (Linux virtual Xvfb proof is recorded separately in presentationObservation)",
       "cross-driver pixel parity against the CPU renderer"
-    ]
+    ],
+    "singleImage": "A single DrawImage run over the visual subset is decoded to tightly packed RGBA8 (PNG/BMP/JPEG) and lowered through the shared texture wire into one native texture upload; the shared draw_image_stretch fixture proves the four-quadrant PNG at 64x64 with repeat-identical FNV-1a64 checksums. A second DrawImage, a missing or undecodable source, or an image run outside the visual subset takes the one-shot CPU fallback. There is no atlas/cache lifecycle, async delivery, or full image parity; the internal texture_composite proof path remains available."
   },
   "glesEvidence": {
     "status": "partial",
@@ -1235,7 +1238,8 @@
       "StrokeRoundedRectBrush",
       "PushClip/PopClip",
       "PushTransform/PopTransform",
-      "PushOpacity/PopOpacity"
+      "PushOpacity/PopOpacity",
+      "DrawImage (single, visual subset only)"
     ],
     "proofFeatures": [
       "fill_rect",
@@ -1253,12 +1257,12 @@
       "affine_transform",
       "opacity_nested",
       "nested_opacity_transform",
-      "texture_composite"
+      "texture_composite",
+      "draw_image_stretch"
     ],
     "textureComposite": "Proof-only internal RGBA8 texture upload sampled at a known 8,8 offset, alpha-composited at 0.5 at 32,8 over the clear target, and exercised through a rectangular-clipped draw; all pixels and checksums repeat identically. Public DrawImage is still gate-rejected and takes the one-shot CPU fallback; there is no image decoder, atlas/cache lifecycle, or transformed texture proof.",
     "gateRejectedCommands": [
       "StopsGradient multi-stop/conic brushes (FillRoundedRectBrush/StrokeRoundedRectBrush)",
-      "DrawImage",
       "DrawText",
       "DrawShadow",
       "DrawPath",
@@ -1268,6 +1272,7 @@
       "PushLayer/PopLayer",
       "BeginRetainedLayer/EndRetainedLayer",
       "PushFilter/PopFilter",
+      "multiple DrawImage runs per frame",
       "platform views and overlays"
     ],
     "localLlvmPipeRun": {
@@ -1393,7 +1398,8 @@
       "GLES rotated/skewed/non-uniform transforms, layer-group opacity, and self-overlap opacity",
       "Windows/Android runtime GLES presentation; physical-desktop or hardware GLES window-surface presentation beyond the Linux Xvfb virtual proof recorded separately in presentationObservation",
       "cross-driver pixel parity against the CPU renderer"
-    ]
+    ],
+    "singleImage": "A single DrawImage run over the visual subset is decoded to tightly packed RGBA8 (PNG/BMP/JPEG) and lowered through the shared texture wire into one native texture upload; the shared draw_image_stretch fixture proves the four-quadrant PNG at 64x64 with repeat-identical FNV-1a64 checksums. A second DrawImage, a missing or undecodable source, or an image run outside the visual subset takes the one-shot CPU fallback. There is no atlas/cache lifecycle, async delivery, or full image parity; the internal texture_composite proof path remains available."
   },
   "d3d12Evidence": {
     "status": "partial",
@@ -1411,7 +1417,8 @@
       "FillRoundedRectBrush",
       "PushClip/PopClip",
       "PushTransform/PopTransform",
-      "PushOpacity/PopOpacity"
+      "PushOpacity/PopOpacity",
+      "DrawImage (single, visual subset only)"
     ],
     "proofFeatures": [
       "fill_rect",
@@ -1429,7 +1436,8 @@
       "affine_transform",
       "opacity_nested",
       "nested_opacity_transform",
-      "texture_composite"
+      "texture_composite",
+      "draw_image_stretch"
     ],
     "gateRejectedProofFeatures": [
       "stroke_rect",
@@ -1461,7 +1469,6 @@
       "StrokeRect",
       "StrokeRoundedRect",
       "StrokeRoundedRectBrush",
-      "DrawImage",
       "DrawText",
       "DrawShadow",
       "DrawPath",
@@ -1471,6 +1478,7 @@
       "PushLayer/PopLayer",
       "BeginRetainedLayer/EndRetainedLayer",
       "PushFilter/PopFilter",
+      "multiple DrawImage runs per frame",
       "platform views and overlays"
     ],
     "textureComposite": "Backend-native RGBA8 upload and alpha composite plus a rectangular-clipped proof case are implemented behind the internal proof API and share the backend-neutral fixture. Historical merged-main Windows CI run 50534867927 observed `texture_composite` at 576 non-clear pixels with repeat-identical FNV-1a64 checksum 3401767597111936805, matching GLES. Public DrawImage is still gate-rejected and takes the one-shot CPU fallback.",
@@ -1581,7 +1589,8 @@
       "D3D12 rotated/skewed/non-uniform transforms, layer-group opacity, self-overlap opacity, and transformed texture draws",
       "D3D12 public image, text, path, shadow, layer, filter, shader-effect, rounded/path-clip, platform-view, and overlay passes; strokes and multi-stop/conic StopsGradient brushes are gate-rejected to CPU",
       "cross-driver pixel parity against the CPU renderer"
-    ]
+    ],
+    "singleImage": "A single DrawImage run over the visual subset is decoded to tightly packed RGBA8 (PNG/BMP/JPEG) and lowered through the shared texture wire into one native texture upload; the shared draw_image_stretch fixture proves the four-quadrant PNG at 64x64 with repeat-identical FNV-1a64 checksums. A second DrawImage, a missing or undecodable source, or an image run outside the visual subset takes the one-shot CPU fallback. There is no atlas/cache lifecycle, async delivery, or full image parity; the internal texture_composite proof path remains available. The draw_image_stretch fixture is gated for the D3D12 proof and checks repeat-identical FNV-1a64 checksums when a D3D12 adapter is present; Windows runtime evidence for this fixture is pending PR CI."
   },
   "capabilities": [
     {

@@ -18,7 +18,7 @@ fn vulkan_test_surface(presented : Ref[Bool]) -> @render.HostSurface {
 }
 
 ///|
-test "Vulkan hybrid falls back to its pre-bound CPU session once on gate-rejected image commands" {
+test "Vulkan hybrid falls back to its pre-bound CPU session once when an image source is unavailable" {
   let probe = @vulkan.vulkan_probe()
   if probe.status != @vulkan.SunVulkanReady {
     println("SKIP: MoUI Vulkan hybrid test skipped: " + probe.status.label())
@@ -76,6 +76,9 @@ test "Vulkan hybrid falls back to its pre-bound CPU session once on gate-rejecte
     clear_color=@core.Color::white(),
   )
   assert_true(!@vulkan.vulkan_frame_supported(unsupported))
+  // The image gate accepts the single run, but this backend was bound with
+  // no image source, so the submit fails and the one-shot CPU fallback fires.
+  assert_true(@vulkan.vulkan_image_frame_supported(unsupported))
   let second = session.render_frame(
     @render.RenderFrameSubmission::new(
       token=@render.FrameToken::new(surface_generation=0, sequence=1),
@@ -178,6 +181,91 @@ test "Vulkan hybrid falls back to its pre-bound CPU session once on gate-rejecte
     ),
   )
   assert_true(second.presented)
+  assert_eq(session.gpu_recovery_count(), 1)
+  session.dispose()
+}
+
+///|
+test "Vulkan hybrid renders a single DrawImage on the GPU and keeps the CPU fallback for a second image" {
+  let probe = @vulkan.vulkan_probe()
+  if probe.status != @vulkan.SunVulkanReady {
+    println(
+      "SKIP: MoUI Vulkan hybrid image test skipped: " + probe.status.label(),
+    )
+    return
+  }
+  let presented = Ref(false)
+  let surface = vulkan_test_surface(presented)
+  let png = @base64.decode(
+    @proof.sun_gpu_proof_texture_png_base64(),
+    ignore_whitespace=true,
+  ) catch {
+    _ => fail("Vulkan hybrid image PNG must decode")
+  }
+  let image_source = @render.HostImageSource::new(read=_ => Some(png))
+  let vulkan = match
+    @vulkan.SunVulkanBackend::bind_with_probe(surface, probe~, image_source~) {
+    Ok(vulkan) => vulkan
+    Err(message) => fail("Vulkan test bind failed: " + message)
+  }
+  let cpu = SunCpuBackend::new(
+    surface.metrics(),
+    SunPresentTarget::new(description="vulkan hybrid image CPU fallback", present=_frame => {
+      presented.val = true
+      true
+    }),
+    async_image_loading=false,
+  ) catch {
+    err => fail("CPU fallback bind failed: " + err.message())
+  }
+  let session = SunVulkanHybridBackend::new(vulkan, cpu).to_renderer_session()
+  let image_frame = @core.DrawFrame::new(
+    commands=[
+      Clear(@core.Color::white()),
+      DrawImage(
+        @core.ImageRun::new(
+          "texture.png",
+          @core.Rect::new(x=4.0, y=4.0, width=16.0, height=16.0),
+          fit=@core.Stretch,
+        ),
+      ),
+    ],
+    damage=@core.DamageRegion::full("vulkan hybrid single image"),
+    clear_color=@core.Color::white(),
+  )
+  assert_true(@vulkan.vulkan_image_frame_supported(image_frame))
+  let first = session.render_frame(
+    @render.RenderFrameSubmission::new(
+      token=@render.FrameToken::new(surface_generation=0, sequence=0),
+      frame=image_frame,
+    ),
+  )
+  assert_true(first.presented)
+  assert_true(!session.gpu_fallback_active())
+  assert_eq(session.gpu_recovery_count(), 0)
+  let two_images = @core.DrawFrame::new(
+    commands=image_frame.commands +
+      [
+        DrawImage(
+          @core.ImageRun::new(
+            "texture.png",
+            @core.Rect::new(x=20.0, y=4.0, width=8.0, height=8.0),
+            fit=@core.Stretch,
+          ),
+        ),
+      ],
+    damage=@core.DamageRegion::full("vulkan hybrid two images"),
+    clear_color=@core.Color::white(),
+  )
+  assert_true(!@vulkan.vulkan_image_frame_supported(two_images))
+  let second = session.render_frame(
+    @render.RenderFrameSubmission::new(
+      token=@render.FrameToken::new(surface_generation=0, sequence=1),
+      frame=two_images,
+    ),
+  )
+  assert_true(second.presented)
+  assert_true(session.gpu_fallback_active())
   assert_eq(session.gpu_recovery_count(), 1)
   session.dispose()
 }

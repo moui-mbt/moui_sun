@@ -20,6 +20,14 @@ pub fn vulkan_fnv1a64(Bytes) -> UInt64
 
 pub fn vulkan_frame_supported(@core.DrawFrame) -> Bool
 
+pub fn vulkan_image_commands_supported(Array[@core.DrawCommand]) -> Bool
+
+pub fn vulkan_image_decoder() -> @render.RendererImageDecoder
+
+pub fn vulkan_image_frame_supported(@core.DrawFrame) -> Bool
+
+pub fn vulkan_image_proof_pixels(width~ : Int32, height~ : Int32, commands~ : Array[@core.DrawCommand], clear~ : @core.Color, image_source~ : @render.HostImageSource, scale_factor? : Double) -> Result[Bytes, SunVulkanProofError]
+
 pub fn vulkan_presentation_error(Int32, String) -> @gpu_presentation.GpuPresentationError
 
 pub fn vulkan_probe() -> SunVulkanProbe
@@ -37,7 +45,7 @@ pub struct SunVulkanBackend {
   // private fields
 }
 pub fn SunVulkanBackend::bind(@render.HostSurface) -> Result[Self, String]
-pub fn SunVulkanBackend::bind_with_probe(@render.HostSurface, probe~ : SunVulkanProbe) -> Result[Self, String]
+pub fn SunVulkanBackend::bind_with_probe(@render.HostSurface, probe~ : SunVulkanProbe, image_source? : @render.HostImageSource) -> Result[Self, String]
 pub fn SunVulkanBackend::to_renderer_session(Self) -> @render.RendererSession
 pub impl @backend.SunBackend for SunVulkanBackend
 

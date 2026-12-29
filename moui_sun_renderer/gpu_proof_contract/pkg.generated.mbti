@@ -2,10 +2,15 @@
 package "wzzc-dev/moui_sun_renderer/gpu_proof_contract"
 
 import {
+  "moonbitlang/core/debug",
   "wzzc-dev/moui/core",
 }
 
 // Values
+pub fn sun_gpu_decode_image_bytes(Bytes) -> SunGpuDecodedImage?
+
+pub fn sun_gpu_image_proof_fixture() -> SunGpuProofFeature
+
 pub fn sun_gpu_probe(String, Int32, Int32, Int32, Int32, Int32, tolerance? : Int32) -> SunGpuProofPixelProbe
 
 pub fn sun_gpu_proof_features() -> Array[SunGpuProofFeature]
@@ -16,11 +21,22 @@ pub fn sun_gpu_proof_pixel_mismatches(Bytes, Int32, Int32, Array[SunGpuProofPixe
 
 pub fn sun_gpu_proof_texture_pattern() -> Bytes
 
+pub fn sun_gpu_proof_texture_png_base64() -> String
+
+pub fn sun_gpu_single_image_frame(Array[@core.DrawCommand]) -> @core.ImageRun?
+
 pub fn sun_gpu_texture_proof_fixture() -> SunGpuTextureProofFixture
 
 // Errors
 
 // Types and methods
+#derive(Eq, @debug.Debug)
+pub struct SunGpuDecodedImage {
+  width : Int32
+  height : Int32
+  pixels : Bytes
+}
+
 pub struct SunGpuProofFeature {
   id : String
   width : Int32
