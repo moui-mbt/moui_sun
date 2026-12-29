@@ -8,7 +8,7 @@
   "superiorityClaim": false,
   "sunComparisonClaim": false,
   "pairedRatio": null,
-  "gateOutcome": "not-run: no Sun backend expresses the same workloads with a comparable timing API",
+  "gateOutcome": "paired timing measured 2026-12-30 on rect/rounded/gradient (llvmpipe Vulkan); no documented superiority gate exists, so ratios are observational only",
   "identity": {
     "officialRepository": "zed-industries/gpui",
     "defaultBranch": "main",
@@ -75,8 +75,8 @@
     "correctnessBeforeTiming": "Each scene: two render_scene_to_image captures must be byte-identical (SHA-256 equal), non-blank (distinct BGRA colors > 1), and 512x512 at scale 1 before any render_scene sample is taken; harness aborts on failure.",
     "timingSeparation": "frame_ms = GpuStats.frame_times from take_gpu_stats (GPU timestamp queries, one per render_scene call). capture_ms = wall time of render_scene_to_image including blocking readback. cpu_submit_ms = Instant around render_scene only. Process wall (0.65 s per run) and max RSS (~155700 KiB) are process observations, not frame times.",
     "medianAndP95": "median = middle value of sorted samples (run-level n=7, pooled n=14). p95 = nearest-rank ceil(0.95*n)-th sorted sample.",
-    "sunSide": "No Sun run was executed: Sun has no headless GPU timing API (see sunGpuBlocker) and Sun CPU raster is a different backend class from llvmpipe software Vulkan, so no paired ratio is computed.",
-    "interleaving": "not applicable: no Sun counterpart to interleave; two sequential GPUI runs only."
+    "sunSide": "Historical 2026-12-28 snapshot: no Sun run was executed at that time. Sun's displayless Vulkan timestamp-query timing route arrived with PR #90 (502f076); the first paired llvmpipe Vulkan measurement on the shared subset (rect/rounded/gradient) is in benchmarks/competitors/gpui/paired-evidence/paired-evidence.json. This file remains the dated GPUI-only snapshot.",
+    "interleaving": "Historical GPUI-only snapshot: two sequential GPUI runs only. The paired run (2026-12-30) used block-alternated order GPUI run 1, Sun runs 1-2, GPUI run 2; not per-sample interleaved."
   },
   "scenes": [
     {
@@ -84,8 +84,8 @@
       "width": 512,
       "height": 512,
       "scale": 1.0,
-      "status": "measured-gpui-only",
-      "pairedWithSun": false,
+      "status": "measured-paired-llvmpipe",
+      "pairedWithSun": true,
       "captureSha256": "e4f3b65cae610e12fdb8aff9da3bd0b2d3b021b077f0eb09c523a7bd62780a78",
       "captureRepeatIdentical": true,
       "distinctColors": 3,
@@ -134,15 +134,16 @@
       "capture_ms_run1_first": 20.965,
       "capture_ms_run1_repeat": 2.738,
       "capture_ms_run2_first": 27.957,
-      "capture_ms_run2_repeat": 3.5
+      "capture_ms_run2_repeat": 3.5,
+      "pairedEvidence": "benchmarks/competitors/gpui/paired-evidence/paired-evidence.json (2026-12-30)"
     },
     {
       "id": "rounded",
       "width": 512,
       "height": 512,
       "scale": 1.0,
-      "status": "measured-gpui-only",
-      "pairedWithSun": false,
+      "status": "measured-paired-llvmpipe",
+      "pairedWithSun": true,
       "captureSha256": "f505f6b14b1f200d376e2d0f44b3cd6e284c3aa4304b9b01e34638b5fc96bec6",
       "captureRepeatIdentical": true,
       "distinctColors": 47,
@@ -191,15 +192,16 @@
       "capture_ms_run1_first": 2.166,
       "capture_ms_run1_repeat": 2.956,
       "capture_ms_run2_first": 1.861,
-      "capture_ms_run2_repeat": 2.516
+      "capture_ms_run2_repeat": 2.516,
+      "pairedEvidence": "benchmarks/competitors/gpui/paired-evidence/paired-evidence.json (2026-12-30)"
     },
     {
       "id": "gradient",
       "width": 512,
       "height": 512,
       "scale": 1.0,
-      "status": "measured-gpui-only",
-      "pairedWithSun": false,
+      "status": "measured-paired-llvmpipe",
+      "pairedWithSun": true,
       "captureSha256": "64e85f43f818640d86e025e39f834ea0b84254225a8d954337d083a228d44010",
       "captureRepeatIdentical": true,
       "distinctColors": 2866,
@@ -248,7 +250,8 @@
       "capture_ms_run1_first": 2.197,
       "capture_ms_run1_repeat": 3.544,
       "capture_ms_run2_first": 2.024,
-      "capture_ms_run2_repeat": 2.529
+      "capture_ms_run2_repeat": 2.529,
+      "pairedEvidence": "benchmarks/competitors/gpui/paired-evidence/paired-evidence.json (2026-12-30)"
     },
     {
       "id": "shadow",
@@ -305,7 +308,8 @@
       "capture_ms_run1_first": 8.857,
       "capture_ms_run1_repeat": 2.914,
       "capture_ms_run2_first": 8.742,
-      "capture_ms_run2_repeat": 2.899
+      "capture_ms_run2_repeat": 2.899,
+      "pairedEvidence": "excluded from pairing: GPUI-partial or unsupported (see sceneStatus)"
     },
     {
       "id": "clip",
@@ -362,7 +366,8 @@
       "capture_ms_run1_first": 2.046,
       "capture_ms_run1_repeat": 2.447,
       "capture_ms_run2_first": 1.842,
-      "capture_ms_run2_repeat": 2.197
+      "capture_ms_run2_repeat": 2.197,
+      "pairedEvidence": "excluded from pairing: GPUI-partial or unsupported (see sceneStatus)"
     },
     {
       "id": "layer",
@@ -419,7 +424,8 @@
       "capture_ms_run1_first": 1.792,
       "capture_ms_run1_repeat": 2.326,
       "capture_ms_run2_first": 2.208,
-      "capture_ms_run2_repeat": 2.286
+      "capture_ms_run2_repeat": 2.286,
+      "pairedEvidence": "excluded from pairing: GPUI-partial or unsupported (see sceneStatus)"
     },
     {
       "id": "transform",
@@ -476,7 +482,8 @@
       "capture_ms_run1_first": 1.659,
       "capture_ms_run1_repeat": 1.998,
       "capture_ms_run2_first": 1.739,
-      "capture_ms_run2_repeat": 2.561
+      "capture_ms_run2_repeat": 2.561,
+      "pairedEvidence": "excluded from pairing: GPUI-partial or unsupported (see sceneStatus)"
     },
     {
       "id": "path",
@@ -544,13 +551,13 @@
     "note": "Warm release binary; excludes build. Process wall/RSS are host observations, not frame times."
   },
   "sunGpuBlocker": {
-    "status": "blocked",
+    "status": "resolved",
+    "resolvedBy": "Sun PR #90 (502f0763f337bf118c7af9cbe84bd4c6397ea7ec): displayless Vulkan timestamp-query timing route in tests/gpu_timing",
     "evidence": [
-      "moui_sun_renderer/vulkan/vulkan.mbt vulkan_commands_supported rejects DrawText, DrawImage, DrawShadow, PushLayer/PopLayer, DrawPath, PushRoundedClip/PushPathClip, filters and shader effects; only Clear/FillRect/StrokeRect/FillRoundedRect/StrokeRoundedRect/PushClip/PopClip/PushTransform/PopTransform/PushOpacity/PopOpacity and solid/two-stop linear/radial brushes pass. The Sun nine scenes use text (8 DrawText runs), image (8 DrawImage), shadow (4 DrawShadow + PushFilter Blur), layer (3 PushLayer with Multiply/Screen blends), and rounded/path clips, so at most rect/rounded/gradient/clip/transform subsets are expressible, and only as proof pixels.",
-      "vulkan_proof_pixels / vulkan_texture_proof_pixels return raw proof bytes through extern C FFI (vulkan_draw_proof_raw); no Instant/Duration, timestamp query, or frame-timing field exists anywhere in moui_sun_renderer/vulkan/, sun_backend_vulkan.mbt, or gpu_presentation/. SunVulkanBackend::bind requires a host HostSurface with a CPU presenter (surface.cpu_present()), not a displayless renderer handle.",
-      "Sun CPU bench (tests/cpu_bench) is native CPU raster; GPUI headless is llvmpipe software Vulkan (DeviceType Cpu). Matching workload without matching backend class, or matching backend class without a Sun timing API, is not a fair paired gate."
+      "PR #90 added tests/gpu_timing (six scenes rect/rounded/gradient/shadow/clip/transform) with gpu_ns from Vulkan timestamp queries scaled by the real timestampPeriod, cpu_submit_ns and capture_ns kept separate, and repeat-identical correctness captures frozen by scripts/gpu-timing/validate-report.mjs.",
+      "First paired llvmpipe Vulkan measurement on the honestly shared subset (rect/rounded/gradient) is recorded in benchmarks/competitors/gpui/paired-evidence/paired-evidence.json (2026-12-30). shadow/clip/transform remain fenced out (GPUI-partial or unsupported); no paired ratio was computed for them."
     ],
-    "nextRoute": "Add a displayless Sun Vulkan (or GLES) headless timing path that (a) accepts the nine scene command batches or a declared subset with explicit rejections, (b) exposes GPU timestamp-query frame times separate from readback, and (c) runs on the same llvmpipe/Vulkan adapter identity. Only then re-run interleaved GPUI vs Sun on the shared subset. Separately, a Sun CPU vs GPUI llvmpipe comparison must stay labelled cross-backend and is not a paired CPU gate."
+    "nextRoute": "None for the paired subset: the paired timing route exists. Follow-up work is measurement only (e.g. additional runs); no ADR 0084 CPU gate applies to this software-Vulkan timestamp-query comparison."
   },
   "sceneStatus": [
     {
@@ -609,7 +616,7 @@
     "WASM/browser capture (separate WebGPU/WebGL2 backend, no wasm branch in current_headless_renderer)",
     "CJK/emoji font coverage and text timing (no headless text scene route)",
     "Dark backdrop and other scale factors (only light-equivalent 512x512 scale 1)",
-    "Sun GPU timings for any scene (Sun Vulkan is proof-pixels only, no timing API)",
-    "Paired ratio / superiority gate (blocked: no Sun backend expresses the same workloads with a comparable timing API)"
+    "presentMs / window / presentation timing on either side (no presentMs measurement exists)",
+    "Hardware GPU timing (llvmpipe is software Vulkan, not a hardware GPU)"
   ]
 }

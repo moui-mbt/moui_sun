@@ -324,6 +324,14 @@ jobs:
         shell: bash
         run: node --test scripts/gpu-timing/validate-report.test.mjs
 
+      - name: Test GPUI paired timing evidence validator
+        shell: bash
+        run: |
+          node --test benchmarks/competitors/gpui/paired-evidence/validate-paired.test.mjs
+          node --test benchmarks/competitors/gpui/validate-timing-evidence.test.mjs
+          node benchmarks/competitors/gpui/paired-evidence/validate-paired.mjs benchmarks/competitors/gpui/paired-evidence/paired-evidence.json benchmarks/competitors/gpui/paired-evidence
+          node benchmarks/competitors/gpui/validate-timing-evidence.mjs
+
       - name: Run Vulkan GPU timing (slice 3)
         shell: bash
         run: node scripts/run-gpu-timing.mjs --backend vulkan

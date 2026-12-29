@@ -85,7 +85,7 @@ scene plus a `manifest.json`. Ten scenes were captured (light backdrop, 1.0x).
   Two runs were identical. These are shader invocation counts for one quad,
   not timings.
 
-## Scene timing (GPUI-only, no paired gate)
+## Scene timing (GPUI-only snapshot + first paired llvmpipe subset)
 
 `harness/scene-timing` (lab-only, pinned checkout path placeholders like
 `harness/adapter-probe`) builds Sun-geometry 512x512 scenes directly as GPUI
@@ -117,38 +117,75 @@ superiority claim, hardware/CPU-raster reclassification, or scene promotion).
 | transform | 1.245 | 1.332 | ~2.0–2.6 | unsupported (identity grid only) |
 | path | 1.333 | 1.793 | ~2.3–2.8 | measured-gpui-only (GPUI-only) |
 
-**No paired ratio is produced.** Sun's Vulkan route is proof-pixels only:
-`vulkan_commands_supported` rejects text, image, shadow, layers, paths and
-rounded/path clips, and no timing API exists in `moui_sun_renderer/vulkan/`
-or `gpu_presentation/`; `SunVulkanBackend::bind` also requires a host surface
-with a CPU presenter. Sun CPU raster is a different backend class from
-llvmpipe software Vulkan, so GPUI `frameMs` must never be presented against
-Sun CPU timings as a paired CPU comparison or superiority claim. `text`,
-`image` and `transform` have no headless GPUI `Scene` equivalent at all
-(text/image live in Window/atlas paint paths; quads carry no affine
-transform). Next route: a displayless Sun Vulkan/GLES timing path with GPU
-timestamp queries on the same llvmpipe identity, then interleaved runs on the
-shared subset only.
+The table above is the dated 2026-12-28 GPUI-only snapshot in
+`timing-evidence.json` (now marked `resolved` for the Sun route; see below).
+Sun CPU raster remains a different backend class from llvmpipe software
+Vulkan, so GPUI `frameMs` must never be presented against Sun CPU timings as
+a paired CPU comparison or superiority claim. `text` and `image` have no
+headless GPUI `Scene` equivalent at all (text/image live in Window/atlas
+paint paths); `transform` is GPUI-unsupported for pairing (identity grid
+only).
+
+### Paired llvmpipe Vulkan timing (2026-12-30, base `502f076` / PR #90)
+
+PR #90 added the displayless Sun Vulkan timestamp-query timing route
+(`tests/gpu_timing`, six scenes). The first paired measurement ran on the
+same host in block-alternated order (GPUI run 1, Sun runs 1–2, GPUI run 2;
+not per-sample interleaved — the Sun harness enforces `--runs >= 2` in one
+invocation and the GPUI harness takes all scenes per process), release
+builds, 512x512, scale 1.0, warmup 1, 7 samples per run, iterations 1.
+Both sides selected `llvmpipe (LLVM 20.1.2, 256 bits)` (Vulkan, `Cpu`,
+timestamp query supported; Sun `timestampPeriod` 1, 64 valid bits). Only
+the honestly shared subset **`rect`, `rounded`, `gradient`** is paired;
+`shadow` (GPUI-partial, no PushFilter blur), `clip` (GPUI-partial, bounds
+mask only), `transform` (GPUI-unsupported), `layer`/`path`/`text`/`image`
+are fenced out. Sun `gpu_ns` (timestamp-query delta scaled by
+`timestampPeriod`) and GPUI `frame_ms` (`GpuStats.frame_times`) are both
+GPU-side; `cpu_submit` and `capture` stay separate on both sides. Raw
+inputs, pooled statistics, and per-scene ratios are in
+`paired-evidence/paired-evidence.json`, fail-closed-checked by
+`paired-evidence/validate-paired.mjs` (recomputes every median/p95/ratio
+from raw samples and re-derives GPUI/Sun samples from the checked-in raw
+logs/report); reproduce with `paired-evidence/run-paired.mjs`.
+
+| scene | Sun pooled median (ms) | GPUI pooled median (ms) | Sun/GPUI median ratio | Sun/GPUI p95 ratio | slower side |
+| --- | ---: | ---: | ---: | ---: | --- |
+| rect | 2.494 | 1.244 | 2.0059 | 1.9895 | Sun |
+| rounded | 2.188 | 1.274 | 1.7176 | 1.5759 | Sun |
+| gradient | 1.242 | 1.534 | 0.8097 | 0.4606 | GPUI |
+
+Sun is slower on two of three shared scenes and faster on gradient. No
+aggregate ratio is reported (it would hide the per-scene losses), no
+documented paired gate exists, and **overall GPU superiority is not proven
+in either direction**. These are llvmpipe software-Vulkan timestamp-query
+measurements only: not hardware GPU, not native CPU raster, and no
+`presentMs`/window/presentation measurement. Gradient caveat: GPUI uses a
+CSS-angle convention (Sun diagonal is 135°, horizontal bars 90°) with
+two-stop sRGB gradients, while Sun uses endpoint gradients with two-stop
+linear bars; pixels are not byte-identical across implementations, but
+each side's internal repeat correctness and nonblank/coverage invariants
+hold.
 
 ## Boundaries
 
 - **Capture evidence above is not a benchmark.** Build/process wall times,
   RSS, and shader invocation counts in the capture section are host
-  observations only. The timing section above is GPUI-only software-GPU
-  evidence, not a Sun comparison.
+  observations only. The timing table above is the dated GPUI-only snapshot;
+  the paired subset above is software-Vulkan timestamp-query evidence only.
 - **No Sun equivalence.** The nine Sun 512x512 scenes are mapped by workload
   class in `evidence.json` and by executable status in
   `timing-evidence.json`. GPUI-native visual scenes differ in size, geometry,
   fonts, and pipeline; `transform` has no GPUI visual-scene equivalent.
 - **Unmeasured:** hardware-GPU selection, WASM/browser capture, CJK/emoji
   fonts (bundled IBM Plex/Lilex only), dark backdrop and other scale factors,
-  Sun GPU timings, and any paired ratio.
-- Scope: this directory only. No competitive matrix, scorecard, CI workflow,
-  version/pin file, registry dependency (`wzzc-dev/moui@0.11.3`), or sibling
-  MoUI checkout was changed. The sibling guard
-  `node scripts/check-sibling-mo-ui.mjs --require-pinned` exits 1 because the
-  sibling checkout is absent on this host; that boundary is recorded in
-  `evidence.json` and nothing was cloned or mutated.
+  `presentMs`/window/presentation timing, and paired timing for
+  `shadow`/`clip`/`transform`/`layer`/`path`/`text`/`image`.
+- Scope: this PR changes only the paired-timing evidence, the GPUI timing
+  validators, `docs/competitive-matrix.{md,json}` and
+  `checks/maturity-scorecard.json` (GPU dimension stays `partial`; no
+  capability cell is promoted), and one CI validator step. No MoUI, Sun/MoUI
+  version, pin, manifest, registry, tag, release, production dependency, or
+  renderer production code was changed.
 
 ## Reproduce
 

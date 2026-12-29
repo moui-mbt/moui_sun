@@ -395,7 +395,8 @@
         "gpui-main",
         "gpui-crate-release",
         "gpui-release",
-        "gpui-license"
+        "gpui-license",
+        "gpui-paired-timing"
       ],
       "cells": {
         "desktopTargets": {
@@ -1624,6 +1625,15 @@
       "testCount": "183/183 engine checks",
       "boundary": "compile-link-and-deterministic-engine-only-not-runtime-inspector-or-screen-reader",
       "supports": "Historical merged-main CI run 50534867927 at f3d0b7506622a66a8ea6f0bdf5d1a69954c45c7f observed Linux compile/link and deterministic engine route evidence, with macOS/Windows build/link pass and historical runtime probes code 1 available without inspector or screen reader; Linux runtime probe is code 2 unavailable (atspi_init returned 2). Historical pre-rebase PR #37 CI run 50657952269 re-observed the probes at code head 0c82cbd492edaf9e7bcb0fdbbcf0a4dbd75d01b3 only; PR #37 later merged as af2812dbe7091ba88bd418297c32b64d556a9c62 after final rebased head 915d74415722ac4daa990a36b8f1c1a3c9488df0 passed PR CI run 50794680033 and merged-main CI run 50950272739. Desktop routes remain partial, and no inspector, screen-reader, physical-desktop L3, or mobile bridge has been observed."
+    },
+    "gpui-paired-timing": {
+      "sourceKind": "local",
+      "observedAt": "2026-12-30",
+      "path": "benchmarks/competitors/gpui/paired-evidence/paired-evidence.json",
+      "command": "node benchmarks/competitors/gpui/paired-evidence/validate-paired.mjs benchmarks/competitors/gpui/paired-evidence/paired-evidence.json benchmarks/competitors/gpui/paired-evidence",
+      "test": "node --test benchmarks/competitors/gpui/paired-evidence/validate-paired.test.mjs",
+      "supports": "First paired Sun vs GPUI llvmpipe Vulkan timestamp-query timing on the shared rect/rounded/gradient subset only (Sun slower on rect 2.0059x and rounded 1.7176x median, faster on gradient 0.8097x; no aggregate, no superiority gate). Base 502f0763f337bf118c7af9cbe84bd4c6397ea7ec (PR #90), GPUI pinned dae5f99965b8da7f845223060411f6ad9058de72. Hardware GPU and presentMs remain unmeasured; capability cells unchanged.",
+      "commit": "502f0763f337bf118c7af9cbe84bd4c6397ea7ec"
     }
   }
 }

@@ -22,9 +22,15 @@ function expectInvalid(evidence, pattern) {
   );
 }
 
-test("checked-in timing evidence validates as GPUI-only with no paired gate", () => {
+test("checked-in historical snapshot validates; paired subset links to paired-evidence", () => {
   const summary = validateTimingEvidence(checkedIn);
   assert.equal(summary.status, "measured-gpui-only-no-paired-gate");
+  for (const id of ["rect", "rounded", "gradient"]) {
+    const scene = checkedIn.scenes.find((entry) => entry.id === id);
+    assert.equal(scene.status, "measured-paired-llvmpipe");
+    assert.equal(scene.pairedWithSun, true);
+  }
+  assert.equal(checkedIn.sunGpuBlocker.status, "resolved");
   assert.equal(summary.backend, "wgpu_headless + software_vulkan_lavapipe");
   assert.equal(summary.scenes, 8);
   assert.equal(summary.samples, 112);
@@ -46,8 +52,8 @@ test("rejects any paired ratio, superiority, or performance claim", () => {
   expectInvalid(superior, /superiorityClaim must be false/);
 
   const gate = mutable();
-  gate.gateOutcome = "passed";
-  expectInvalid(gate, /gateOutcome must state/);
+  gate.gateOutcome = "not related";
+  expectInvalid(gate, /gateOutcome must describe the paired timing outcome/);
 });
 
 test("rejects hardware-GPU or CPU-raster reclassification and unpinned identity", () => {
@@ -68,7 +74,7 @@ test("rejects hardware-GPU or CPU-raster reclassification and unpinned identity"
   expectInvalid(adapter, /adapterName must name llvmpipe/);
 });
 
-test("rejects dropping raw samples, faking medians/p95, or pairing a scene with Sun", () => {
+test("rejects dropping raw samples, faking medians/p95, or mis-pairing a scene", () => {
   const dropped = mutable();
   dropped.scenes[0].frame_ms.pop();
   expectInvalid(dropped, /frame_ms must have at least 14/);
@@ -82,8 +88,12 @@ test("rejects dropping raw samples, faking medians/p95, or pairing a scene with 
   expectInvalid(p95, /frame_ms_p95_nearest_rank/);
 
   const paired = mutable();
-  paired.scenes[0].pairedWithSun = true;
+  paired.scenes.find((entry) => entry.id === "path").pairedWithSun = true;
   expectInvalid(paired, /pairedWithSun must be false/);
+
+  const unpair = mutable();
+  unpair.scenes[0].pairedWithSun = false;
+  expectInvalid(unpair, /pairedWithSun must be true/);
 
   const blank = mutable();
   blank.scenes[0].distinctColors = 1;
@@ -104,8 +114,8 @@ test("rejects conflating capture route with frame route and dropping the Sun blo
   expectInvalid(route, /frameTimingRoute must name take_gpu_stats/);
 
   const blocker = mutable();
-  blocker.sunGpuBlocker.status = "unblocked";
-  expectInvalid(blocker, /sunGpuBlocker\.status must be blocked/);
+  blocker.sunGpuBlocker.status = "blocked";
+  expectInvalid(blocker, /sunGpuBlocker\.status must be resolved/);
 
   const noRoute = mutable();
   delete noRoute.sunGpuBlocker.nextRoute;
