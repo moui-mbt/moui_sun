@@ -178,6 +178,10 @@ for spec in "${abi_specs[@]}"; do
   run "NDK compile of MoonBit proof C for $abi" \
     "$CC" "${CFLAGS[@]}" -c "$PROOF_C" -o "$object_dir/moonbit_proof.o"
 
+  run "NDK compile gradient native stub for $abi" \
+    "$CC" "${CFLAGS[@]}" -c "$ROOT/moui_sun/graphics/gradient_kernel.c" \
+    -o "$object_dir/gradient_kernel.o"
+
   echo "Compiling Android runtime and adapter sources for $abi"
   for runtime_source in "$MOON_HOME"/lib/runtime/*.c; do
     source_name="$(basename "$runtime_source" .c)"

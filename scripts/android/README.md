@@ -40,9 +40,18 @@ The script:
 4. compiles `native/android_offscreen.c`, `native/android_host.c`, the
    portable font-discovery helper, `moonlang/x/fs`, and
    `moui_sun_renderer/gles/native/sun_gles.c`;
-5. links `libmoui_sun_android_proof-arm64-v8a.so` and
+5. compiles the native-stub C sources required by the generated proof C
+   (currently `moui_sun/graphics/gradient_kernel.c`, which defines
+   `moui_sun_gradient_kernel_try`) into each ABI object directory, so the
+   wildcard object link below includes them; the same applies to
+   `run-jvm-proof.sh` with the host compiler;
+6. links `libmoui_sun_android_proof-arm64-v8a.so` and
    `libmoui_sun_android_proof-x86_64.so` with NDK system `-lEGL -lGLESv2`, and
-   verifies the exported GLES symbols.
+   verifies the exported GLES symbols. Native-stub sources are compiled and
+   linked by these manual proof scripts because `moon build` to generated C
+   does not link them; a missing stub fails the `-Wl,--no-undefined` link.
+   This is compile/link evidence only — real NDK CI must still confirm the
+   Android link/build before any device or runtime claim.
 
 Generated evidence is written under `artifacts/android/`:
 
