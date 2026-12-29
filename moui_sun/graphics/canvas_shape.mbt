@@ -625,17 +625,22 @@ pub fn Canvas::fill_path(self : Canvas, path : Path, paint : Paint) -> Unit {
   let row_count = FixedArray::make(sample_count, 0)
   let row_cursor = FixedArray::make(sample_count, 0)
   let even_odd = paint.fill_rule is EvenOdd
-
+  // Sample rows advance monotonically, so the active set only ever admits
+  // an edge once and drops it once; crossings are still computed only
+  // through `edge_crosses_ray` and `edge_intersection_x`.
+  let active_edges = SunActiveEdgeSet::new(edges)
   for y in y_start..<y_end {
     let mut row_fallback = false
     for sy in 0..<sample_count {
       let sample_y = y.to_double() +
         (sy.to_double() + 0.5) / sample_count_double
+      active_edges.advance(sample_y)
       let crossings_x = row_x[sy]
       let crossings_winding = row_winding[sy]
       let mut count = 0
       let mut has_nan = false
-      for edge in edges {
+      for active_index in 0..<active_edges.active_count {
+        let edge = active_edges.active[active_index]
         if edge_crosses_ray(edge, sample_y) {
           let crossing_x = edge_intersection_x(edge, sample_y)
           crossings_x[count] = crossing_x

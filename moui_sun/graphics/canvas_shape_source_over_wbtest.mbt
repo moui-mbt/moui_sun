@@ -484,3 +484,270 @@ test "fill_path solid lerp tables match the general coverage blend" {
     )
   }
 }
+
+///|
+/// Fused fringe row against the cover-buffer reference: zero, accumulate
+/// the band at weight 1.0, accumulate each sample outside the band, then
+/// blend through `blend_coverage_row`. The fused helper must produce the
+/// same pixels and the same dirty bounds for every window of every row.
+fn assert_solid_fringe_matches_cover_reference(
+  source : Color,
+  destination : Color,
+  y : Int32,
+  left : Int32,
+  first : Int32,
+  end : Int32,
+  band_lo : Double,
+  band_hi : Double,
+  outer_lo : FixedArray[Double],
+  outer_hi : FixedArray[Double],
+  step : Double,
+) -> Unit raise {
+  let paint = Paint::new().set_color(source)
+  let fast = Canvas::new(96, 96)
+  fast.clear(destination)
+  fast.clear_dirty_region()
+  let lerp = Some(SunSolidLerp::new(source))
+  if first < end {
+    fast.blend_solid_fringe_row(
+      source, lerp, y, first, end, band_lo, band_hi, outer_lo, outer_hi, step,
+    )
+  }
+  let reference = Canvas::new(96, 96)
+  reference.clear(destination)
+  reference.clear_dirty_region()
+  if first < end {
+    let cover : Array[Double] = Array::make(96 - left, 0.0)
+    sun_zero_cover_range(cover, left, first, end)
+    if band_hi > band_lo {
+      sun_accumulate_span_coverage(cover, left, (band_lo, band_hi), 1.0)
+    }
+    for sample in 0..<outer_lo.length() {
+      sun_accumulate_span_outside(
+        cover,
+        left,
+        (outer_lo[sample], outer_hi[sample]),
+        step,
+        band_lo,
+        band_hi,
+      )
+    }
+    reference.blend_coverage_row(
+      paint,
+      reference.paint_sampler(paint),
+      lerp,
+      y,
+      left,
+      cover,
+      first,
+      end,
+    )
+  }
+  let actual = fast.get_pixmap()
+  let expected = reference.get_pixmap()
+  for py in 0..<actual.get_height() {
+    for px in 0..<actual.get_width() {
+      if actual.get_pixel(px, py) != expected.get_pixel(px, py) {
+        fail(
+          "fringe pixel (\{px}, \{py}) differs for source=\{source.to_repr()} dest=\{destination.to_repr()} y=\{y} window=\{first}..\{end} band=(\{band_lo}, \{band_hi}): \{actual.get_pixel(px, py).to_repr()} != \{expected.get_pixel(px, py).to_repr()}",
+        )
+      }
+    }
+  }
+  assert_eq(
+    fast.get_dirty_region().bounds(),
+    reference.get_dirty_region().bounds(),
+  )
+}
+
+///|
+test "solid fringe fusion matches cover-buffer accumulation" {
+  let step = 1.0 / sun_shape_coverage_steps.to_double()
+  let alphas : Array[Int32] = [216, 230]
+  let radii : Array[Double] = [10.0, 14.0, 18.0, 22.0]
+  let destinations : Array[Color] = [
+    Color::new(r=242, g=245, b=250, a=255),
+    Color::new(r=17, g=93, b=211, a=255),
+    Color::new(r=17, g=93, b=211, a=128),
+    Color::new(r=17, g=93, b=211, a=0),
+  ]
+  for alpha in alphas {
+    let source = Color::new(r=219, g=69, b=61, a=alpha.to_byte())
+    for radius in radii {
+      let rounded = SunRoundedRectSpan::new(10.0, 10.0, 84.0, 84.0, radius)
+      for y in [10, 11, 12, 13, 16, 20, 24, 28, 32, 36, 47, 60, 70, 78, 83] {
+        let outer_lo = FixedArray::make(sun_shape_coverage_steps, 0.0)
+        let outer_hi = FixedArray::make(sun_shape_coverage_steps, 0.0)
+        let mut band_lo = 0.0
+        let mut band_hi = 0.0
+        let mut union_lo = 0.0
+        let mut union_hi = 0.0
+        for sample in 0..<sun_shape_coverage_steps {
+          let sample_y = y.to_double() + (sample.to_double() + 0.5) * step
+          let span = rounded.span_at(sample_y)
+          outer_lo[sample] = span.0
+          outer_hi[sample] = span.1
+          if sample == 0 {
+            band_lo = span.0
+            band_hi = span.1
+            union_lo = span.0
+            union_hi = span.1
+          } else {
+            band_lo = band_lo.max(span.0)
+            band_hi = band_hi.min(span.1)
+            union_lo = union_lo.min(span.0)
+            union_hi = union_hi.max(span.1)
+          }
+        }
+        let zero_px : Int32 = 0
+        let canvas_px : Int32 = 96
+        let first_px = zero_px.max(union_lo.floor().to_int())
+        let end_px = canvas_px.min(union_hi.floor().to_int() + 1)
+        for destination in destinations {
+          assert_solid_fringe_matches_cover_reference(
+            source, destination, y, 0, first_px, end_px, band_lo, band_hi, outer_lo,
+            outer_hi, step,
+          )
+          // The two fringe windows the fused path actually receives:
+          // outside the fully covered band interior.
+          let lo = zero_px.max(band_lo.ceil().to_int())
+          let hi = canvas_px.min(band_hi.floor().to_int())
+          if lo > first_px {
+            assert_solid_fringe_matches_cover_reference(
+              source, destination, y, 0, first_px, lo, band_lo, band_hi, outer_lo,
+              outer_hi, step,
+            )
+          }
+          if hi < end_px {
+            assert_solid_fringe_matches_cover_reference(
+              source, destination, y, 0, hi, end_px, band_lo, band_hi, outer_lo,
+              outer_hi, step,
+            )
+          }
+        }
+      }
+    }
+  }
+}
+
+///|
+test "fill_path gradient matches reference on opaque and mixed destinations" {
+  // A rotated gradient fill must match the 4x4 reference pixel for
+  // pixel over opaque and non-opaque destinations alike, through the
+  // active-edge scan.
+  let spreads : Array[PaintShaderSpread] = [Clamp, Repeat, Mirror, Decal]
+  let path = Path::new()
+    .add_rounded_rect(1.25, 2.25, 22.5, 17.75, 5.5)
+    .add_rect(10.25, 7.0, 12.5, 14.25)
+  for spread in spreads {
+    let shader = PaintShader::linear_gradient(
+      x0=2.0,
+      y0=3.0,
+      x1=19.0,
+      y1=24.0,
+      start_color=Color::new(r=248, g=64, b=17, a=255),
+      end_color=Color::new(r=17, g=203, b=129, a=173),
+      spread~,
+    )
+    let paint = Paint::new().set_shader(shader)
+    assert_fill_path_matches_reference(
+      path,
+      paint,
+      Transform::affine(a=0.82, b=0.28, c=-0.28, d=0.82, tx=24.0, ty=20.0),
+    )
+    assert_fill_path_matches_reference(
+      path,
+      paint,
+      Transform::affine(a=0.91, b=0.17, c=-0.17, d=0.91, tx=15.0, ty=12.0),
+    )
+  }
+}
+
+///|
+fn assert_active_edges_match_full_scan(
+  edges : Array[CanvasEdge],
+  sample_ys : Array[Double],
+) -> Unit raise {
+  let active = SunActiveEdgeSet::new(edges)
+  for sample_y in sample_ys {
+    active.advance(sample_y)
+    let mut full_count = 0
+    for edge in edges {
+      if edge_crosses_ray(edge, sample_y) {
+        full_count = full_count + 1
+      }
+    }
+    let mut active_count = 0
+    for active_index in 0..<active.active_count {
+      let edge = active.active[active_index]
+      if edge_crosses_ray(edge, sample_y) {
+        active_count = active_count + 1
+      }
+    }
+    assert_eq(active_count, full_count)
+    // Every active edge must be one the full scan takes, and every edge
+    // the full scan takes must be active: same crossings, same order
+    // after the caller's insertion sort, so compare sorted x lists.
+    let full_xs : Array[Double] = []
+    for edge in edges {
+      if edge_crosses_ray(edge, sample_y) {
+        full_xs.push(edge_intersection_x(edge, sample_y))
+      }
+    }
+    let active_xs : Array[Double] = []
+    for active_index in 0..<active.active_count {
+      let edge = active.active[active_index]
+      if edge_crosses_ray(edge, sample_y) {
+        active_xs.push(edge_intersection_x(edge, sample_y))
+      }
+    }
+    full_xs.sort_by(fn(a : Double, b : Double) -> Int32 { a.compare(b) })
+    active_xs.sort_by(fn(a : Double, b : Double) -> Int32 { a.compare(b) })
+    assert_eq(active_xs, full_xs)
+  }
+}
+
+///|
+test "active edge set matches full scan across sample rows" {
+  // A rotated rounded-rect path exercises shared vertices, horizontal
+  // and vertical edges, and sample rows exactly on y0/y1 boundaries.
+  let path = Path::new()
+    .add_rounded_rect(1.25, 2.25, 22.5, 17.75, 5.5)
+    .add_rect(10.25, 7.0, 12.5, 14.25)
+  let transforms : Array[Transform] = [
+    Transform::identity(),
+    Transform::affine(a=0.82, b=0.28, c=-0.28, d=0.82, tx=24.0, ty=20.0),
+    Transform::affine(a=1.0, b=0.0, c=0.0, d=1.0, tx=0.5, ty=0.25),
+  ]
+  for transform in transforms {
+    let edges = path_to_edges(path, transform)
+    let sample_ys : Array[Double] = []
+    for y in 0..<40 {
+      for sy in 0..<4 {
+        sample_ys.push(y.to_double() + (sy.to_double() + 0.5) / 4.0)
+      }
+    }
+    assert_active_edges_match_full_scan(edges, sample_ys)
+  }
+}
+
+///|
+test "fill_path active edges preserve coverage for both fill rules" {
+  // The active-edge scan feeds the same insertion-sorted crossings as the
+  // full scan, so NonZero and EvenOdd fills keep the 4x4 reference result
+  // at every boundary row.
+  let path = Path::new()
+    .add_rounded_rect(1.25, 2.25, 22.5, 17.75, 5.5)
+    .add_rect(10.25, 7.0, 12.5, 14.25)
+  for rule in [NonZero, EvenOdd] {
+    let paint = Paint::new()
+      .set_color(Color::new(r=31, g=127, b=223, a=173))
+      .set_fill_rule(rule)
+    assert_fill_path_matches_reference(path, paint, Transform::identity())
+    assert_fill_path_matches_reference(
+      path,
+      paint,
+      Transform::affine(a=0.91, b=0.17, c=-0.17, d=0.91, tx=15.0, ty=12.0),
+    )
+  }
+}
