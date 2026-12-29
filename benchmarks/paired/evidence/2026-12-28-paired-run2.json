@@ -1,0 +1,549 @@
+{
+  "schemaVersion": 1,
+  "kind": "moui-sun-paired-perf-report",
+  "protocol": {
+    "id": "sun-vs-skia-512-interleaved",
+    "sceneWidth": 512,
+    "sceneHeight": 512,
+    "scaleFactor": 1,
+    "warmup": 1,
+    "samples": 7,
+    "iterations": 1,
+    "rounds": 1,
+    "interleaving": "alternating",
+    "clock": "Sun: moonbitlang/core/bench monotonic clock; Skia: std::chrono::steady_clock",
+    "statistic": "per-iteration median and p95 (nearest rank), pooled across rounds",
+    "gateRatioLimit": 1.1
+  },
+  "observedAt": "2026-12-28",
+  "timezone": "Asia/Shanghai",
+  "host": {
+    "os": "Linux",
+    "arch": "x86_64",
+    "cpu": "Intel(R) Xeon(R) Gold 5218 CPU @ 2.30GHz",
+    "gpu": "none",
+    "powerMode": "balanced",
+    "kernel": "6.8.0-147-generic"
+  },
+  "sun": {
+    "status": "measured",
+    "identity": {
+      "id": "moui-sun",
+      "name": "MoUI/Sun",
+      "version": "0.12.0",
+      "commit": "840b906359a40639a23eaf4d69ed105078522139",
+      "repository": "https://github.com/moui-mbt/moui_sun",
+      "toolchain": "moon 0.1.20261126 (native --release)",
+      "binarySha256": null
+    },
+    "scenes": [
+      {
+        "id": "rect",
+        "frameChecksum": "fnv1a32:1441775045",
+        "unsupportedCommands": 0,
+        "correctnessGate": "passed",
+        "statistics": {
+          "sampleCount": 7,
+          "medianMs": 3.392462,
+          "p95Ms": 3.430493,
+          "minMs": 3.2838160000000003,
+          "maxMs": 3.430493,
+          "meanMs": 3.3713405714285716,
+          "samplesMs": [
+            3.310757,
+            3.2838160000000003,
+            3.395971,
+            3.40616,
+            3.379725,
+            3.392462,
+            3.430493
+          ]
+        }
+      },
+      {
+        "id": "rounded",
+        "frameChecksum": "fnv1a32:4159197229",
+        "unsupportedCommands": 0,
+        "correctnessGate": "passed",
+        "statistics": {
+          "sampleCount": 7,
+          "medianMs": 12.975449000000001,
+          "p95Ms": 13.030729000000001,
+          "minMs": 11.862855,
+          "maxMs": 13.030729000000001,
+          "meanMs": 12.815768,
+          "samplesMs": [
+            13.030729000000001,
+            12.888596999999999,
+            12.95761,
+            12.992163,
+            12.975449000000001,
+            13.002973,
+            11.862855
+          ]
+        }
+      },
+      {
+        "id": "gradient",
+        "frameChecksum": "fnv1a32:1248592228",
+        "unsupportedCommands": 0,
+        "correctnessGate": "passed",
+        "statistics": {
+          "sampleCount": 7,
+          "medianMs": 9.119024999999999,
+          "p95Ms": 9.234955,
+          "minMs": 9.08007,
+          "maxMs": 9.234955,
+          "meanMs": 9.141585428571428,
+          "samplesMs": [
+            9.090011,
+            9.119024999999999,
+            9.13025,
+            9.230711999999999,
+            9.106075,
+            9.08007,
+            9.234955
+          ]
+        }
+      },
+      {
+        "id": "shadow",
+        "frameChecksum": "fnv1a32:1010380470",
+        "unsupportedCommands": 0,
+        "correctnessGate": "passed",
+        "statistics": {
+          "sampleCount": 7,
+          "medianMs": 22.522521,
+          "p95Ms": 23.252637999999997,
+          "minMs": 21.791790000000002,
+          "maxMs": 23.252637999999997,
+          "meanMs": 22.644548571428572,
+          "samplesMs": [
+            22.518632,
+            21.791790000000002,
+            22.522521,
+            23.252637999999997,
+            22.382581000000005,
+            23.022876,
+            23.020802
+          ]
+        }
+      },
+      {
+        "id": "text",
+        "frameChecksum": "fnv1a32:3370805912",
+        "unsupportedCommands": 0,
+        "correctnessGate": "passed",
+        "statistics": {
+          "sampleCount": 7,
+          "medianMs": 5.969293,
+          "p95Ms": 6.045902,
+          "minMs": 5.363365,
+          "maxMs": 6.045902,
+          "meanMs": 5.880183000000001,
+          "samplesMs": [
+            5.991249,
+            5.972354,
+            5.363365,
+            5.854043000000001,
+            5.965075,
+            5.969293,
+            6.045902
+          ]
+        }
+      },
+      {
+        "id": "image",
+        "frameChecksum": "fnv1a32:2153114261",
+        "unsupportedCommands": 0,
+        "correctnessGate": "passed",
+        "statistics": {
+          "sampleCount": 7,
+          "medianMs": 6.624961,
+          "p95Ms": 8.879427,
+          "minMs": 6.221961,
+          "maxMs": 8.879427,
+          "meanMs": 6.832043571428572,
+          "samplesMs": [
+            8.879427,
+            6.317702000000001,
+            6.221961,
+            6.240136000000001,
+            6.624961,
+            6.770996,
+            6.769122
+          ]
+        }
+      },
+      {
+        "id": "clip",
+        "frameChecksum": "fnv1a32:753448133",
+        "unsupportedCommands": 0,
+        "correctnessGate": "passed",
+        "statistics": {
+          "sampleCount": 7,
+          "medianMs": 3.134164,
+          "p95Ms": 3.2102370000000002,
+          "minMs": 3.107573,
+          "maxMs": 3.2102370000000002,
+          "meanMs": 3.1441082857142857,
+          "samplesMs": [
+            3.2102370000000002,
+            3.168109,
+            3.138396,
+            3.134164,
+            3.107573,
+            3.1321730000000003,
+            3.118106
+          ]
+        }
+      },
+      {
+        "id": "transform",
+        "frameChecksum": "fnv1a32:1044765007",
+        "unsupportedCommands": 0,
+        "correctnessGate": "passed",
+        "statistics": {
+          "sampleCount": 7,
+          "medianMs": 6.9991710000000005,
+          "p95Ms": 7.076247,
+          "minMs": 6.955123,
+          "maxMs": 7.076247,
+          "meanMs": 7.00113042857143,
+          "samplesMs": [
+            6.955123,
+            7.076247,
+            7.037404,
+            6.977214,
+            7.001824000000001,
+            6.9991710000000005,
+            6.96093
+          ]
+        }
+      },
+      {
+        "id": "layer",
+        "frameChecksum": "fnv1a32:1582491690",
+        "unsupportedCommands": 0,
+        "correctnessGate": "passed",
+        "statistics": {
+          "sampleCount": 7,
+          "medianMs": 13.963008,
+          "p95Ms": 14.334632,
+          "minMs": 13.687921000000001,
+          "maxMs": 14.334632,
+          "meanMs": 13.988913857142858,
+          "samplesMs": [
+            14.334632,
+            13.963008,
+            13.930742,
+            13.942587,
+            14.008222,
+            14.055285,
+            13.687921000000001
+          ]
+        }
+      }
+    ],
+    "presentMs": null,
+    "diagnostics": []
+  },
+  "skia": {
+    "status": "measured",
+    "identity": {
+      "id": "skia",
+      "name": "Skia",
+      "version": "dev-6d73578a36",
+      "commit": "6d73578a36506d10bc044e920cc71037982e481d",
+      "repository": "https://github.com/wzzc-dev/skia",
+      "toolchain": "g++ -std=c++20 -O3 (local Skia prebuilt, see benchmarks/paired/lab/skia-adapter/README.md)",
+      "binarySha256": "86db112f1d041a7963530b62c93f6c9fce46d07308ddc086431b47c8cfe9c85e"
+    },
+    "scenes": [
+      {
+        "id": "rect",
+        "frameChecksum": "skia-fnv1a32:1614474181",
+        "unsupportedCommands": 0,
+        "correctnessGate": "passed",
+        "statistics": {
+          "sampleCount": 7,
+          "medianMs": 1.404894,
+          "p95Ms": 2.061255,
+          "minMs": 1.384121,
+          "maxMs": 2.061255,
+          "meanMs": 1.4977115714285714,
+          "samplesMs": [
+            2.061255,
+            1.39118,
+            1.404894,
+            1.390236,
+            1.438684,
+            1.384121,
+            1.413611
+          ]
+        }
+      },
+      {
+        "id": "rounded",
+        "frameChecksum": "skia-fnv1a32:3405860623",
+        "unsupportedCommands": 0,
+        "correctnessGate": "passed",
+        "statistics": {
+          "sampleCount": 7,
+          "medianMs": 4.417465,
+          "p95Ms": 5.427663,
+          "minMs": 4.341812,
+          "maxMs": 5.427663,
+          "meanMs": 4.6398405714285715,
+          "samplesMs": [
+            4.341812,
+            4.377812,
+            4.3765,
+            4.434216,
+            4.417465,
+            5.103416,
+            5.427663
+          ]
+        }
+      },
+      {
+        "id": "gradient",
+        "frameChecksum": "skia-fnv1a32:2385483372",
+        "unsupportedCommands": 0,
+        "correctnessGate": "passed",
+        "statistics": {
+          "sampleCount": 7,
+          "medianMs": 9.176289,
+          "p95Ms": 10.027061,
+          "minMs": 6.744022,
+          "maxMs": 10.027061,
+          "meanMs": 9.130497,
+          "samplesMs": [
+            9.104495,
+            9.090744,
+            9.176289,
+            9.747236,
+            10.023632,
+            10.027061,
+            6.744022
+          ]
+        }
+      },
+      {
+        "id": "shadow",
+        "frameChecksum": "skia-fnv1a32:3664301760",
+        "unsupportedCommands": 0,
+        "correctnessGate": "passed",
+        "statistics": {
+          "sampleCount": 7,
+          "medianMs": 30.642459,
+          "p95Ms": 36.647046,
+          "minMs": 29.532285,
+          "maxMs": 36.647046,
+          "meanMs": 31.76174185714286,
+          "samplesMs": [
+            30.642459,
+            30.563526,
+            29.532285,
+            30.972068,
+            30.003966,
+            33.970843,
+            36.647046
+          ]
+        }
+      },
+      {
+        "id": "text",
+        "frameChecksum": "skia-fnv1a32:2202395925",
+        "unsupportedCommands": 0,
+        "correctnessGate": "passed",
+        "statistics": {
+          "sampleCount": 7,
+          "medianMs": 1.032644,
+          "p95Ms": 1.528644,
+          "minMs": 1.026254,
+          "maxMs": 1.528644,
+          "meanMs": 1.1120381428571429,
+          "samplesMs": [
+            1.528644,
+            1.026254,
+            1.032644,
+            1.026387,
+            1.085108,
+            1.055451,
+            1.029779
+          ]
+        }
+      },
+      {
+        "id": "image",
+        "frameChecksum": "skia-fnv1a32:3884442885",
+        "unsupportedCommands": 0,
+        "correctnessGate": "passed",
+        "statistics": {
+          "sampleCount": 7,
+          "medianMs": 6.050591,
+          "p95Ms": 6.226532,
+          "minMs": 5.887358,
+          "maxMs": 6.226532,
+          "meanMs": 6.049449,
+          "samplesMs": [
+            6.125837,
+            6.097239,
+            6.012696,
+            5.887358,
+            5.94589,
+            6.226532,
+            6.050591
+          ]
+        }
+      },
+      {
+        "id": "clip",
+        "frameChecksum": "skia-fnv1a32:1201394245",
+        "unsupportedCommands": 0,
+        "correctnessGate": "passed",
+        "statistics": {
+          "sampleCount": 7,
+          "medianMs": 1.467158,
+          "p95Ms": 1.475831,
+          "minMs": 1.427258,
+          "maxMs": 1.475831,
+          "meanMs": 1.456532,
+          "samplesMs": [
+            1.471898,
+            1.430351,
+            1.467158,
+            1.427258,
+            1.473717,
+            1.449511,
+            1.475831
+          ]
+        }
+      },
+      {
+        "id": "transform",
+        "frameChecksum": "skia-fnv1a32:2190809700",
+        "unsupportedCommands": 0,
+        "correctnessGate": "passed",
+        "statistics": {
+          "sampleCount": 7,
+          "medianMs": 1.52664,
+          "p95Ms": 1.60581,
+          "minMs": 1.505889,
+          "maxMs": 1.60581,
+          "meanMs": 1.5404445714285715,
+          "samplesMs": [
+            1.60581,
+            1.505889,
+            1.52664,
+            1.535318,
+            1.518188,
+            1.525287,
+            1.56598
+          ]
+        }
+      },
+      {
+        "id": "layer",
+        "frameChecksum": "skia-fnv1a32:2336061255",
+        "unsupportedCommands": 0,
+        "correctnessGate": "passed",
+        "statistics": {
+          "sampleCount": 7,
+          "medianMs": 6.351222,
+          "p95Ms": 6.690783,
+          "minMs": 6.298259,
+          "maxMs": 6.690783,
+          "meanMs": 6.470735571428571,
+          "samplesMs": [
+            6.690783,
+            6.351222,
+            6.67489,
+            6.629094,
+            6.335951,
+            6.298259,
+            6.31495
+          ]
+        }
+      }
+    ],
+    "presentMs": null,
+    "diagnostics": []
+  },
+  "gate": {
+    "status": "fail",
+    "perScene": [
+      {
+        "id": "rect",
+        "sunP95Ms": 3.430493,
+        "skiaP95Ms": 2.061255,
+        "ratio": 1.6642739496083696,
+        "status": "fail"
+      },
+      {
+        "id": "rounded",
+        "sunP95Ms": 13.030729000000001,
+        "skiaP95Ms": 5.427663,
+        "ratio": 2.400799202161225,
+        "status": "fail"
+      },
+      {
+        "id": "gradient",
+        "sunP95Ms": 9.234955,
+        "skiaP95Ms": 10.027061,
+        "ratio": 0.9210031733126984,
+        "status": "pass"
+      },
+      {
+        "id": "shadow",
+        "sunP95Ms": 23.252637999999997,
+        "skiaP95Ms": 36.647046,
+        "ratio": 0.6345023825385543,
+        "status": "pass"
+      },
+      {
+        "id": "text",
+        "sunP95Ms": 6.045902,
+        "skiaP95Ms": 1.528644,
+        "ratio": 3.955075216989698,
+        "status": "fail"
+      },
+      {
+        "id": "image",
+        "sunP95Ms": 8.879427,
+        "skiaP95Ms": 6.226532,
+        "ratio": 1.4260630154956242,
+        "status": "fail"
+      },
+      {
+        "id": "clip",
+        "sunP95Ms": 3.2102370000000002,
+        "skiaP95Ms": 1.475831,
+        "ratio": 2.1752063752557036,
+        "status": "fail"
+      },
+      {
+        "id": "transform",
+        "sunP95Ms": 7.076247,
+        "skiaP95Ms": 1.60581,
+        "ratio": 4.406652717320231,
+        "status": "fail"
+      },
+      {
+        "id": "layer",
+        "sunP95Ms": 14.334632,
+        "skiaP95Ms": 6.690783,
+        "ratio": 2.1424446137320547,
+        "status": "fail"
+      }
+    ],
+    "present": {
+      "sunPresentMs": null,
+      "skiaPresentMs": null,
+      "ratio": null
+    }
+  },
+  "status": "measured",
+  "skipReason": null
+}

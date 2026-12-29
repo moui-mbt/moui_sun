@@ -105,6 +105,28 @@ and the repeat record
 All 18 side-scene frame checksums are identical across runs, so the
 failure outcome is stable; the gate is still not met.
 
+**Merged-tip re-measurement (2026-12-28, `840b906`):** after PRs
+#42/#44/#47 merged, two independent runs with the same host, protocol,
+and pinned Skia adapter (`dev-6d73578a36`) were measured on the exact
+`origin/main` head `840b906359a40639a23eaf4d69ed105078522139` —
+see
+[`benchmarks/paired/evidence/2026-12-28-paired.json`](../benchmarks/paired/evidence/2026-12-28-paired.json),
+[`benchmarks/paired/evidence/2026-12-28-paired-run2.json`](../benchmarks/paired/evidence/2026-12-28-paired-run2.json),
+and the repeat record
+[`benchmarks/paired/evidence/2026-12-28-repeat.md`](../benchmarks/paired/evidence/2026-12-28-repeat.md).
+Both runs are `measured` and both **fail** the ADR 0084 gate on 7 of
+9 scenes, with all 18 side-scene frame checksums identical across
+runs and to 2026-12-27. Run 1: `rect` 2.38x, `rounded` 3.14x,
+`gradient` 1.62x, `shadow` 0.61x (pass), `text` 2.34x, `image` 0.59x
+(pass), `clip` 1.95x, `transform` 4.23x, `layer` 2.12x. Run 2:
+`rect` 1.66x, `rounded` 2.40x, `gradient` 0.92x (pass), `shadow`
+0.64x (pass), `text` 3.96x, `image` 1.43x, `clip` 2.18x,
+`transform` 4.41x, `layer` 2.14x. The passing split is
+host-noise-sensitive on `gradient` and `image`; only the `fail`
+outcome (and `shadow` passing) repeats. The merged-tip optimizations
+therefore do not close the gate on this host, and `presentMs` remains
+null on both sides.
+
 Historical merged-main CI run `50534867927` (Linux job `155929363786`, commit `f3d0b75`)
 observed the bounded CPU smoke over all nine 512x512 scenes with one warmup,
 five samples, and one iteration per sample, with the report schema and frame

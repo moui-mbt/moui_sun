@@ -77,6 +77,24 @@ existing reports for single-round pairing.
   `image` 1.00x). All 18 side-scene frame checksums are identical
   across runs, so double-run stability holds for the failure outcome;
   the gate is still not met and `presentMs` is still unmeasured.
+- `evidence/2026-12-28-paired.json` and
+  `evidence/2026-12-28-paired-run2.json` plus
+  `evidence/2026-12-28-repeat.md` (SHA-256 in
+  `evidence/2026-12-28-sha256.txt`): merged-tip re-measurement on
+  2026-12-28 at exact `origin/main` head
+  `840b906359a40639a23eaf4d69ed105078522139` (PR #47 merged,
+  including merged #42/#44/#47), same host/protocol and pinned Skia
+  `dev-6d73578a36`. **Gate: fail in both independent runs** (7 of 9
+  scenes each). Run 1: `rect` 2.38x, `rounded` 3.14x, `gradient`
+  1.62x, `shadow` 0.61x, `text` 2.34x, `image` 0.59x, `clip` 1.95x,
+  `transform` 4.23x, `layer` 2.12x. Run 2: `rect` 1.66x, `rounded`
+  2.40x, `gradient` 0.92x, `shadow` 0.64x, `text` 3.96x, `image`
+  1.43x, `clip` 2.18x, `transform` 4.41x, `layer` 2.14x. All 18
+  side-scene frame checksums are identical across runs and to
+  2026-12-27, so the failure outcome repeats; the `gradient`/`image`
+  passing split is host-noise-sensitive and no per-scene pass is
+  stable evidence. The #44/#47 optimizations do not close the gate on
+  this host. `presentMs` is null (unmeasured) on both sides.
 
 ## Competitors
 
