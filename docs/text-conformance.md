@@ -310,6 +310,16 @@ The fallback is never relabeled as HarfBuzz, CoreText, or DirectWrite. Renderer
 text drawing consumes shaped advances and cluster-based caret geometry through
 the shared contract.
 
+The simplified fallback is grapheme-cluster atomic: each cluster emits one
+advancing base glyph and later scalars in the cluster (combining marks,
+variation selectors, ZWJ continuations) share the base cluster offset with
+zero advance and the mark flag, so a Devanagari matra or an Arabic vowel
+mark stays with its base for caret snapping, selection, and span geometry
+rather than taking independent advance. This is a cluster/caret fix only:
+the fallback still emits synthetic glyph ids and fixed advances, performs
+no contextual joining, ligature substitution, or kerning, and is not a
+replacement for the HarfBuzz, CoreText, or DirectWrite bridges.
+
 Three checked-in desktop bridges implement that protocol over system text
 libraries only:
 
@@ -498,8 +508,11 @@ evidence for the merged or final tree.
   the existing graphics shader approximations; stop offsets are
   clamped/normalized, and unsupported or
   malformed paints fall back to monochrome.
-- `ShapingBuffer::shape_simplified` remains the CPU fallback with simplified
-  metrics and generated fixtures. The desktop bridges observe host-local
+- The simplified fallback remains the CPU fallback with simplified metrics
+  and synthetic glyph ids. It is grapheme-cluster atomic (one advancing
+  base glyph per cluster, zero-advance marks sharing the base cluster
+  offset) but performs no contextual joining, ligature substitution, or
+  kerning. The desktop bridges observe host-local
   HarfBuzz/CoreText/DirectWrite fixtures only; full ICU/HarfBuzz-grade
   paragraph shaping parity, variation/compositing, color-emoji shaping,
   real-font glyph-ink proof, cross-platform glyph-id identity, and

@@ -108,37 +108,67 @@ pub fn ShapingBuffer::get_font_size(self : ShapingBuffer) -> Double {
 }
 
 ///|
-/// Shape text into glyphs (simplified implementation)
-/// In a real implementation, this would use the font data to perform OpenType shaping
+/// Shape text into glyphs (simplified implementation). Grapheme clusters
+/// stay atomic: the first scalar of a cluster carries the advance and later
+/// scalars (combining marks, variation selectors, ZWJ continuations) share
+/// the cluster start with zero advance. In a real implementation, this would
+/// use the font data to perform OpenType shaping.
 pub fn ShapingBuffer::shape(
   self : ShapingBuffer,
   _font : FontData,
 ) -> ShapedText {
-  let len = self.text.length()
   let glyphs = []
   let positions = []
   let mut total_width = 0
 
-  for i in 0..<len {
-    let cluster = match self.direction {
-      LeftToRight => i
-      RightToLeft => len - i - 1
+  for cluster in segment_graphemes(self.text) {
+    let cluster_start = cluster.get_start_index()
+    let mut cursor = cluster_start
+    let mut first_in_cluster = true
+    while cursor < cluster.get_end_index() {
+      match self.text.get_char(cursor) {
+        Some(_) => {
+          let char_width = if first_in_cluster {
+            (self.font_size * 0.6).to_int()
+          } else {
+            0
+          }
+          first_in_cluster = false
+          glyphs.push(
+            GlyphInfo::new(
+              glyph_id=GlyphId::new(cluster_start),
+              cluster=cluster_start,
+            ),
+          )
+          positions.push(
+            GlyphPosition::new(
+              glyph_id=GlyphId::new(cluster_start),
+              x_advance=char_width,
+              y_advance=0,
+              x_offset=0,
+              y_offset=0,
+            ),
+          )
+          total_width = total_width + char_width
+          cursor = next_text_char_index(self.text, cursor)
+        }
+        None => cursor = cursor + 1
+      }
     }
-    let glyph_id = GlyphId::new(cluster)
-    let char_width = (self.font_size * 0.6).to_int()
-
-    glyphs.push(GlyphInfo::new(glyph_id~, cluster~))
-    positions.push(
-      GlyphPosition::new(
-        glyph_id~,
-        x_advance=char_width,
-        y_advance=0,
-        x_offset=0,
-        y_offset=0,
-      ),
-    )
-    total_width = total_width + char_width
   }
-
-  { glyphs, positions, width: total_width, }
+  if self.direction is RightToLeft {
+    let reversed_glyphs = []
+    let reversed_positions = []
+    for index in 0..<glyphs.length() {
+      reversed_glyphs.push(glyphs[glyphs.length() - 1 - index])
+      reversed_positions.push(positions[positions.length() - 1 - index])
+    }
+    {
+      glyphs: reversed_glyphs,
+      positions: reversed_positions,
+      width: total_width,
+    }
+  } else {
+    { glyphs, positions, width: total_width, }
+  }
 }

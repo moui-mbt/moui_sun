@@ -46,9 +46,15 @@ fn simplified_font_metrics(
 }
 
 ///|
-/// Shape with the portable simplified one-glyph-per-code-unit contract. The
-/// result is always tagged `Simplified`; callers that reach this path because
-/// a native bridge is unavailable must preserve the fallback reason separately.
+/// Shape with the portable simplified grapheme-cluster contract. Each
+/// grapheme cluster emits one advancing base glyph; subsequent scalars in the
+/// cluster (combining marks, variation selectors, ZWJ continuations) share
+/// the base cluster offset with zero advance and the mark flag, so a
+/// Devanagari matra or Arabic vowel mark never splits its base or takes
+/// independent caret space. Right-to-left runs emit the logical glyph list in
+/// reverse visual order. The result is always tagged `Simplified`; callers
+/// that reach this path because a native bridge is unavailable must preserve
+/// the fallback reason separately.
 pub fn shape_simplified(
   request : ShapingRequest,
 ) -> Result[ShapedRun, ShapingError] {
@@ -61,32 +67,75 @@ pub fn shape_simplified(
     Err(error) => return Err(error)
     Ok(value) => value
   }
-  let len = request.text.length()
   let advance = (request.point_size * 0.6).to_int().to_double()
   let glyphs : Array[ShapingGlyph] = []
-  for index in 0..<len {
-    let cluster = match request.direction {
-      @text.TextDirection::LeftToRight => index
-      @text.TextDirection::RightToLeft => len - index - 1
+  let clusters = @text.segment_graphemes(request.text)
+  for cluster in clusters {
+    let mut cursor = cluster.get_start_index()
+    let mut first_in_cluster = true
+    while cursor < cluster.get_end_index() {
+      match request.text.get_char(cursor) {
+        Some(_) => {
+          if first_in_cluster {
+            glyphs.push(
+              ShapingGlyph::new(
+                glyph_id=cluster.get_start_index(),
+                cluster_offset=cluster.get_start_index(),
+                x_advance=advance,
+              ),
+            )
+            first_in_cluster = false
+          } else {
+            glyphs.push(
+              ShapingGlyph::new(
+                glyph_id=cluster.get_start_index(),
+                cluster_offset=cluster.get_start_index(),
+                x_advance=0.0,
+                flags=ShapingGlyphFlags::from_bitmask(2),
+              ),
+            )
+          }
+          cursor = simplified_next_scalar_index(request.text, cursor)
+        }
+        None => cursor = cursor + 1
+      }
     }
-    glyphs.push(
-      ShapingGlyph::new(
-        glyph_id=cluster,
-        cluster_offset=cluster,
-        x_advance=advance,
-        flags=ShapingGlyphFlags::none(),
-      ),
-    )
+  }
+  let ordered : Array[ShapingGlyph] = match request.direction {
+    @text.TextDirection::LeftToRight => glyphs
+    @text.TextDirection::RightToLeft => {
+      let reversed : Array[ShapingGlyph] = []
+      for index in 0..<glyphs.length() {
+        reversed.push(glyphs[glyphs.length() - 1 - index])
+      }
+      reversed
+    }
+  }
+  let mut total_advance = 0.0
+  for glyph in ordered {
+    total_advance = total_advance + glyph.x_advance
   }
   Ok(
     ShapedRun::new(
       backend=Simplified,
-      glyphs~,
-      total_advance=advance * len.to_double(),
+      glyphs=ordered,
+      total_advance~,
       metrics~,
       revision=request.revision,
     ),
   )
+}
+
+///|
+fn simplified_next_scalar_index(text : String, index : Int32) -> Int32 {
+  let mut cursor = (index + 1).max(0)
+  while cursor < text.length() {
+    match text.get_char(cursor) {
+      Some(_) => return cursor
+      None => cursor = cursor + 1
+    }
+  }
+  text.length()
 }
 
 ///|

@@ -79,3 +79,51 @@ test "ShapedText getters return isolated arrays" {
   assert_eq(fresh_glyphs[0].get_cluster(), 0)
   assert_eq(fresh_positions[0].get_glyph_id().to_int(), 0)
 }
+
+///|
+test "ShapingBuffer::shape keeps Devanagari base+mark in one cluster" {
+  let font = @text.FontData::new(b"fake_font_data")
+  let text = "\u{0915}\u{093F}"
+  let shaped = @text.ShapingBuffer::new(text, font_size=10.0).shape(font)
+  assert_eq(shaped.glyph_count(), 2)
+  assert_eq(shaped.get_width(), 6)
+  let glyphs = shaped.get_glyphs()
+  let positions = shaped.get_positions()
+  assert_eq(glyphs[0].get_glyph_id().to_int(), 0)
+  assert_eq(glyphs[0].get_cluster(), 0)
+  assert_eq(glyphs[1].get_glyph_id().to_int(), 0)
+  assert_eq(glyphs[1].get_cluster(), 0)
+  assert_eq(positions[0].get_x_advance(), 6)
+  assert_eq(positions[1].get_x_advance(), 0)
+  let rtl = @text.ShapingBuffer::new(
+    text,
+    direction=@text.TextDirection::right_to_left(),
+    font_size=10.0,
+  ).shape(font)
+  assert_eq(rtl.glyph_count(), 2)
+  assert_eq(rtl.get_width(), 6)
+  assert_eq(rtl.get_positions()[0].get_x_advance(), 0)
+  assert_eq(rtl.get_positions()[1].get_x_advance(), 6)
+}
+
+///|
+test "ShapingBuffer::shape keeps Arabic vowel mark with its base in RTL" {
+  let font = @text.FontData::new(b"fake_font_data")
+  let text = "\u{0633}\u{064E}\u{0644}\u{0627}\u{0645}"
+  let shaped = @text.ShapingBuffer::new(
+    text,
+    direction=@text.TextDirection::right_to_left(),
+    font_size=10.0,
+  ).shape(font)
+  assert_eq(shaped.glyph_count(), 5)
+  assert_eq(shaped.get_width(), 24)
+  let glyphs = shaped.get_glyphs()
+  assert_eq(glyphs[0].get_cluster(), 4)
+  assert_eq(glyphs[1].get_cluster(), 3)
+  assert_eq(glyphs[2].get_cluster(), 2)
+  assert_eq(glyphs[3].get_cluster(), 0)
+  assert_eq(glyphs[4].get_cluster(), 0)
+  let positions = shaped.get_positions()
+  assert_eq(positions[3].get_x_advance(), 0)
+  assert_eq(positions[4].get_x_advance(), 6)
+}

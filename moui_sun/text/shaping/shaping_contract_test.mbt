@@ -708,3 +708,128 @@ test "shaped run JSON and summary are repeat-identical" {
     @shaping.shaping_outcome_json(request, outcome),
   )
 }
+
+///|
+fn test_scripted_request(
+  text : String,
+  script~ : String = "Latn",
+  language~ : String = "",
+  direction~ : @text.TextDirection = @text.TextDirection::left_to_right(),
+  revision~ : Int32 = 0,
+) -> @shaping.ShapingRequest {
+  @shaping.ShapingRequest::new(
+    text~,
+    font_source=test_loaded_source(),
+    script~,
+    language~,
+    direction~,
+    point_size=10.0,
+    features=[],
+    revision~,
+  )
+}
+
+///|
+test "simplified fallback keeps base+mark clusters atomic for Devanagari and Arabic" {
+  let deva = "\u{0915}\u{093F}"
+  let deva_run = match
+    @shaping.shape_simplified(
+      test_scripted_request(deva, script="Deva", language="hi"),
+    ) {
+    Ok(value) => value
+    Err(_) => fail("expected simplified Devanagari shaping to succeed")
+  }
+  assert_eq(deva_run.glyph_count(), 2)
+  assert_eq(deva_run.get_total_advance(), 6.0)
+  let deva_glyphs = deva_run.get_glyphs()
+  assert_eq(deva_glyphs[0].get_cluster_offset(), 0)
+  assert_eq(deva_glyphs[0].get_x_advance(), 6.0)
+  assert_false(deva_glyphs[0].get_flags().mark)
+  assert_eq(deva_glyphs[1].get_cluster_offset(), 0)
+  assert_eq(deva_glyphs[1].get_x_advance(), 0.0)
+  assert_true(deva_glyphs[1].get_flags().mark)
+  assert_eq(
+    @shaping.validate_shaped_run(
+      test_scripted_request(deva, script="Deva", language="hi"),
+      deva_run,
+    ),
+    Ok(()),
+  )
+  let deva_spans = @shaping.shaping_cluster_spans(deva, deva_run)
+  assert_eq(deva_spans.length(), 1)
+  assert_eq(deva_spans[0].get_source_start(), 0)
+  assert_eq(deva_spans[0].get_source_end(), 2)
+  assert_eq(deva_spans[0].glyph_count(), 2)
+  assert_eq(deva_spans[0].get_advance(), 6.0)
+  let deva_carets = @shaping.shaping_carets(deva, deva_run)
+  assert_eq(deva_carets.length(), 3)
+  assert_eq(deva_carets[1].get_snapped_offset(), 0)
+  assert_eq(deva_carets[1].get_x(), 0.0)
+  assert_eq(deva_carets[2].get_x(), 6.0)
+  assert_eq(@shaping.shaping_snap_caret_offset(deva, deva_run, 1), 0)
+  let deva_selection = @shaping.shaping_selection_geometry(deva, deva_run, 1, 1)
+  assert_eq(deva_selection.get_start_offset(), 0)
+  assert_eq(deva_selection.get_end_offset(), 2)
+  assert_eq(deva_selection.rect_count(), 1)
+
+  let arabic = "\u{0633}\u{064E}\u{0644}\u{0627}\u{0645}"
+  let arabic_request = test_scripted_request(
+    arabic,
+    script="Arab",
+    language="ar",
+    direction=@text.TextDirection::right_to_left(),
+    revision=3,
+  )
+  let arabic_run = match @shaping.shape_simplified(arabic_request) {
+    Ok(value) => value
+    Err(_) => fail("expected simplified Arabic shaping to succeed")
+  }
+  assert_eq(arabic_run.glyph_count(), 5)
+  assert_eq(arabic_run.get_total_advance(), 24.0)
+  let arabic_glyphs = arabic_run.get_glyphs()
+  assert_eq(arabic_glyphs[0].get_cluster_offset(), 4)
+  assert_eq(arabic_glyphs[1].get_cluster_offset(), 3)
+  assert_eq(arabic_glyphs[2].get_cluster_offset(), 2)
+  assert_eq(arabic_glyphs[3].get_cluster_offset(), 0)
+  assert_eq(arabic_glyphs[3].get_x_advance(), 0.0)
+  assert_true(arabic_glyphs[3].get_flags().mark)
+  assert_eq(arabic_glyphs[4].get_cluster_offset(), 0)
+  assert_eq(arabic_glyphs[4].get_x_advance(), 6.0)
+  assert_eq(@shaping.validate_shaped_run(arabic_request, arabic_run), Ok(()))
+  let arabic_spans = @shaping.shaping_cluster_spans(arabic, arabic_run)
+  assert_eq(arabic_spans.length(), 4)
+  assert_eq(arabic_spans[0].get_source_start(), 4)
+  assert_eq(arabic_spans[3].get_source_start(), 0)
+  assert_eq(arabic_spans[3].get_source_end(), 2)
+  assert_eq(arabic_spans[3].glyph_count(), 2)
+  let arabic_carets = @shaping.shaping_carets(arabic, arabic_run)
+  assert_eq(arabic_carets.length(), 6)
+  assert_eq(arabic_carets[0].get_x(), 24.0)
+  assert_eq(arabic_carets[5].get_x(), 0.0)
+  assert_eq(arabic_carets[1].get_snapped_offset(), 0)
+  assert_eq(@shaping.shaping_snap_caret_offset(arabic, arabic_run, 1), 0)
+
+  let latin = match
+    @shaping.shape_simplified(test_scripted_request("e\u{0301}")) {
+    Ok(value) => value
+    Err(_) => fail("expected simplified Latin combining shaping to succeed")
+  }
+  assert_eq(latin.glyph_count(), 2)
+  assert_eq(latin.get_glyphs()[1].get_cluster_offset(), 0)
+  assert_eq(latin.get_glyphs()[1].get_x_advance(), 0.0)
+  assert_true(latin.get_glyphs()[1].get_flags().mark)
+  assert_eq(latin.get_total_advance(), 6.0)
+
+  let repeat = match
+    @shaping.shape_simplified(
+      test_scripted_request(deva, script="Deva", language="hi"),
+    ) {
+    Ok(value) => value
+    Err(_) => fail("expected repeated simplified Devanagari shaping to succeed")
+  }
+  assert_eq(
+    @shaping.shaped_run_json(repeat),
+    @shaping.shaped_run_json(deva_run),
+  )
+  assert_eq(repeat.get_digest(), deva_run.get_digest())
+}
