@@ -2071,3 +2071,136 @@ run skip. The tests were reverted with the production change;
 dirty-region accounting was preserved exactly by construction
 (one contiguous span over written pixels, gated on `did_blend`,
 exactly as the per-pixel loop).
+## Round 14 C2: gradient sampled-row band-interior direct blend (rejected, rolled back)
+
+Round 14 C2 was measured on 2026-12-30 on the same Linux x86_64
+development host as rounds 6-13 (Ubuntu 24.04.3 LTS, kernel
+`6.8.0-147-generic`, Intel Xeon Gold 5218 at 2.30 GHz, 32 online
+vCPUs under KVM, power mode `balanced`, MoonBit `0.1.20261126
+(ccd306a 2026-11-26)`, Node `v26.13.0`, g++ `13.3.0 -O3`), with the
+same interleaved paired protocol (`--warmup 1 --samples 7
+--iterations 1`, 512x512, `native --release`, alternating Sun/Skia)
+and the same pinned Skia package (`dev-6d73578a36`, adapter binary
+SHA-256
+`86db112f1d041a7963530b62c93f6c9fce46d07308ddc086431b47c8cfe9c85e`,
+`libskia.a` SHA-256
+`f60af41f54487412cd09af1f9539a1aaa64586930be447316e69b6b14453ea15`).
+Two pre-change runs at the exact `origin/main` base
+`744d2752ecb7d5b5d891f2f54c4f34d37f7b6356` (PR #92 merged, the
+docs-only Round 13 C5 record) and two post-change runs from the
+rejected C2 commit `4ffd0d56310b710af42def42b8cbfd0b0c8ab094`
+(rebased onto `origin/main` `502f0763f337bf118c7af9cbe84bd4c6397ea7ec`,
+PR #90 merged, before validation) were collected; the docs-only
+record was then rebased onto `3b0f3ff` (PR #93, Round 14 C1) after
+main advanced again, resolving the appended-section conflict by
+keeping both Round 14 sections intact; host load averaged 2.4-4.1 during the
+four runs. Raw artifacts are retained at `/tmp/r14c2-pre1.json`,
+`/tmp/r14c2-pre2.json`, `/tmp/r14c2-post1.json`, and
+`/tmp/r14c2-post2.json` (not committed). The pre-declared
+contamination rule (a Sun scene max exceeding 1.3x its run median)
+excluded no run: the worst Sun max/median ratio across all four runs
+was 1.438 (`clip` in `post2`, a single 2.165 ms sample against a
+1.505 ms median — a Sun-only spike, since Skia `clip` stayed flat at
+1.426 ms median), and the worst `gradient` max/median was 1.031.
+Clean and all-runs figures therefore coincide for `gradient`, and
+all four runs are retained in the figures below.
+
+C2 (rejected, reverted): for a sampled (non-straight) row in
+`fill_span_shape` with no hole, a SourceOver linear gradient with
+`sampler.inverse is None`, `band_ok`, and a non-empty band pixel
+range `[ceil(band_lo), floor(band_hi))`, the band-interior pixels
+were painted directly with `blend_linear_gradient_pixel(...,
+covered=255, ...)` from a new `blend_linear_gradient_band_row`,
+reusing the coverage row's hoisted constants and `y_term`; the
+cover buffer was then zeroed and accumulated only over the two
+fringe windows `[first_px, lo)` and `[hi, end_px)`, blended through
+the existing `blend_linear_gradient_coverage_row`. Straight rows,
+holes/strokes, non-SourceOver blends, transformed gradients, radial
+shaders, `band_ok == false`, and empty bands kept the buffered
+path unchanged. The blend math, `t` expression, sample counts,
+geometry, and AA semantics were untouched.
+
+Results (median-of-medians = median of the two run medians; pooled
+p95 = nearest-rank over the 14 pooled samples, so it is the pooled
+maximum):
+
+| scene | before median ms | after median ms | MoM before -> after | before p95 ms | after p95 ms |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| `rect` | 0.737 | 0.598 | 0.703 -> 0.574 (-18.26%) | 0.770 | 0.640 |
+| `rounded` | 5.151 | 4.973 | 5.026 -> 4.985 (-0.81%) | 5.255 | 5.502 |
+| `gradient` | 9.886 | 8.969 | 9.695 -> 9.289 (-4.19%) | 9.975 | 9.907 |
+| `shadow` | 8.678 | 8.569 | 8.674 -> 8.551 (-1.42%) | 9.601 | 8.693 |
+| `text` | 0.922 | 0.858 | 0.892 -> 0.889 (-0.44%) | 1.039 | 1.069 |
+| `image` | 6.083 | 6.393 | 6.022 -> 6.274 (+4.19%) | 6.167 | 7.173 |
+| `clip` | 1.488 | 1.505 | 1.454 -> 1.500 (+3.16%) | 1.510 | 2.165 |
+| `transform` | 4.167 | 4.258 | 4.232 -> 4.251 (+0.46%) | 4.407 | 4.311 |
+| `layer` | 8.477 | 8.991 | 8.699 -> 8.955 (+2.94%) | 9.976 | 10.140 |
+
+Against the PR #88 paired baseline the acceptance bounds were
+`gradient` MoM <= 8.739 ms and clean pooled `gradient` p95 <= 9.009
+ms, with every non-target scene MoM at most +5% of its baseline
+(`rect` 0.660, `rounded` 4.679, `shadow` 8.276, `text` 0.859,
+`image` 6.160, `clip` 1.433, `transform` 4.271, `layer` 8.614 ms).
+Post-change `gradient` MoM is 9.289 ms (+1.0% versus the PR #88
+baseline, -4.19% versus the local pre-change runs) and clean pooled
+`gradient` p95 is 9.907 ms, so both gates miss. The non-target
+guardrails also miss on this host: `rounded` post-change MoM
+4.985 ms is +6.5% versus its PR #88 baseline (and +0.81% versus
+local pre), so the all-scene +5% rule fails on `rounded` even
+though the target slice never touches rounded rows. The single
+`clip` 2.165 ms sample in `post2` inflates only `clip`'s pooled
+p95 (2.165 ms, max/median 1.438); `clip`'s MoM still stays within
++5% of its PR #88 baseline (1.500 ms, +4.7%). The `gradient` and
+`layer` changes are within the run-to-run noise of this host
+(local pre `gradient` MoM 9.695 ms versus the PR #88 baseline
+9.199 ms, a 5.4% host drift), and the expected 8-14% `gradient`
+gain did not materialise: the band-interior pass still pays the
+per-pixel `blend_linear_gradient_pixel` call and the fringe still
+pays the full sixteen-span accumulation.
+
+**Acceptance verdict: C2 FAILS and is reverted.** `gradient`
+improves only 4.19% locally (9.695 -> 9.289 ms MoM) and stays
+above the PR #88 baseline (9.199 ms); clean pooled `gradient` p95
+is 9.907 ms against the <= 9.009 ms gate. The production change
+and its tests were rolled back; this section is the only surviving
+artifact. All 18 Sun and 18 Skia frame checksums were byte-identical
+across all four runs and to the PR #88 baseline (Sun: `rect`
+`fnv1a32:1441775045`, `rounded` `fnv1a32:4159197229`, `gradient`
+`fnv1a32:1248592228`, `shadow` `fnv1a32:1010380470`, `text`
+`fnv1a32:3370805912`, `image` `fnv1a32:2153114261`, `clip`
+`fnv1a32:753448133`, `transform` `fnv1a32:1044765007`, `layer`
+`fnv1a32:1582491690`; Skia: `rect` `1614474181`, `rounded`
+`3405860623`, `gradient` `2385483372`, `shadow` `3664301760`,
+`text` `2202395925`, `image` `3884442885`, `clip` `1201394245`,
+`transform` `2190809700`, `layer` `2336061255`).
+
+**Honest gate status: the ADR 0084 gate still FAILS.** No gate
+pass, no superiority over Skia or any competitor, and no ADR 0084
+claim is made.
+
+Correctness evidence for the rejected C2 commit `4ffd0d5` (run
+before rollback): `moon fmt --check` pass, `moon check --target
+native` pass, `moon test moui_sun/graphics moui_sun/text
+moui_sun/renderer --target native` 1001 passed (679 in
+`moui_sun/graphics`, including the new white-box tests),
+`moon test moui_sun_renderer --target native` 215 passed, `moon
+test tests/golden --target native` 4 passed, and `bash
+scripts/check-release.sh --quick` PASS (21 checks, 2 explicit
+SKIP). `node scripts/check-sibling-mo-ui.mjs --require-pinned`
+failed on this host for an unrelated pre-existing reason: no local
+MoUI sibling checkout sits at the historical pin
+`47f71a7416b986ee7f5413a82f92ee6c88c28a1b` (the two available
+checkouts contain the pin object but have later HEADs, and the
+default `../MoUI` path is absent); this slice touches no
+dependency, pin, or manifest. The rejected C2 white-box tests
+compared the direct band-interior painter against the
+zero/accumulate/blend coverage reference for radii 10/14/18/22
+and 42, opaque and translucent colour pairs, all four spreads,
+fractional origins, opaque/mixed-alpha/transparent destinations,
+and empty-band rows, plus trigger-miss paths (hole rows at stroke
+widths 2 and 4, non-SourceOver blends, transformed gradients,
+radial shaders); a mutation check (covered 255 -> 128 in the new
+painter) failed 5 of the 679 graphics tests. The tests were
+reverted with the production change; dirty-region accounting was
+preserved by construction (interior pixels mark from each pixel
+call's return value, fringe pixels keep the existing marking).
