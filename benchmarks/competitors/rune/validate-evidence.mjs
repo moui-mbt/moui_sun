@@ -30,7 +30,39 @@ export const EXPECTED_SCOPE_FILES = [
   "benchmarks/competitors/rune/evidence.json",
   "benchmarks/competitors/rune/validate-evidence.mjs",
   "benchmarks/competitors/rune/validate-evidence.test.mjs",
+  "benchmarks/competitors/rune/probe/rune_nine_scene_probe.rs",
+  "benchmarks/competitors/rune/run-probe.sh",
 ];
+
+export const EXPECTED_PROBE_SCENES = [
+  "rect",
+  "rounded",
+  "gradient",
+  "shadow",
+  "clip",
+  "layer",
+  "image",
+];
+
+export const EXPECTED_PROBE_PNG_SHA256 = {
+  rect: "d2a00c637720c5ce123f4d0f9c126ab32ce25c7ac62bb41553d5b451411453e8",
+  rounded: "1bfa0ea9e3aa017703750e7f3a515961d8b4e0085ae4fd425ca10e74586d4aa5",
+  gradient: "70ce00a3f133861e5710ca60203fdb1d01c8057e5725986fae7d3be71304ddfb",
+  shadow: "b1020951d03e0fa6562d499ce46a21a8ea13dc55d32dce0263bd111722f50ef3",
+  clip: "17c2bdc68b203d876b5b242d5c1e9e24d9a7549287eeb19ead32b93e158b737a",
+  layer: "e43ab1400345fca2d8fa9b7ed86f56abecf00b82499ebdfadc7536891f1ef36e",
+  image: "e19649ae24a0398f5190b5c6b563fcd3fb9950f586cb10b60e833e3d42507874",
+};
+
+export const EXPECTED_PROBE_SAMPLES_NS = {
+  rect: [1322081, 1229636, 1223572, 1226351, 1285738, 1223471, 1220826],
+  rounded: [3873962, 3842526, 3835016, 3818592, 3813683, 3878114, 3812452],
+  gradient: [17819723, 17827798, 17840299, 17870752, 17831451, 17818827, 17806708],
+  shadow: [7068560, 7051110, 7089191, 7084609, 7071016, 7060952, 7192493],
+  clip: [1280784, 1273152, 1278770, 1268576, 1266359, 1272719, 1272191],
+  layer: [22315161, 22301777, 22357924, 22327227, 22294871, 22090878, 22379219],
+  image: [14160736, 13782030, 13840204, 13795019, 13857902, 13764363, 13796642],
+};
 
 const FORBIDDEN_KEYS = new Set([
   "statistics",
@@ -965,7 +997,7 @@ function validateRuntimeValidation(runtimeValidation) {
   requireRecord(runtimeValidation, "runtimeValidation");
   requireExact(
     runtimeValidation.status,
-    "snapshot-proven-scene-measurement-unmeasured",
+    "snapshot-proven-and-partial-nine-scene-measurement",
     "runtimeValidation.status",
   );
   requireTrue(runtimeValidation.linuxPackagesVerified, "runtimeValidation.linuxPackagesVerified");
@@ -1084,7 +1116,7 @@ function validateRuntimeValidation(runtimeValidation) {
 
 function validateMeasurement(measurement) {
   requireRecord(measurement, "measurement");
-  requireExact(measurement.status, "unmeasured", "measurement.status");
+  requireExact(measurement.status, "partially-measured", "measurement.status");
   requireFalse(
     measurement.runtimePerformanceClaim,
     "measurement.runtimePerformanceClaim",
@@ -1094,11 +1126,127 @@ function validateMeasurement(measurement) {
   requireFalse(measurement.sunComparisonAllowed, "measurement.sunComparisonAllowed");
   requireExact(measurement.sampleCount, 0, "measurement.sampleCount");
   const reason = requireString(measurement.reason, "measurement.reason");
-  if (!reason.includes("no nine-scene adapter") || !reason.includes("poolable")) {
-    reject("measurement.reason must record the missing nine-scene adapter and no-pooling boundary");
+  if (!reason.includes("Six of nine scenes") || !reason.includes("not poolable")) {
+    reject("measurement.reason must record partial coverage and the no-pooling boundary");
   }
   requireTrue(measurement.singleFrameSnapshotProven, "measurement.singleFrameSnapshotProven");
-  requireFalse(measurement.sceneTimingsRecorded, "measurement.sceneTimingsRecorded");
+  requireTrue(measurement.sceneTimingsRecorded, "measurement.sceneTimingsRecorded");
+  requireIncludes(
+    measurement.measuredScenes,
+    ["rect", "rounded", "gradient", "shadow", "clip", "layer", "image"],
+    "measurement.measuredScenes",
+  );
+  requireIncludes(
+    measurement.unsupportedScenes,
+    ["text", "transform"],
+    "measurement.unsupportedScenes",
+  );
+  requireIncludes(measurement.partialScenes, ["shadow"], "measurement.partialScenes");
+  requireExact(
+    measurement.measuredQuantity,
+    "CpuPainter::paint cold full-frame repaint after forget()",
+    "measurement.measuredQuantity",
+  );
+  requireExact(measurement.threads, 1, "measurement.threads");
+  requireFalse(measurement.comparableToSun, "measurement.comparableToSun");
+  requireString(measurement.boundary, "measurement.boundary");
+}
+
+function validateProbeRun(probeRun) {
+  requireRecord(probeRun, "probeRun");
+  requireExact(
+    probeRun.adapter,
+    "benchmarks/competitors/rune/probe/rune_nine_scene_probe.rs",
+    "probeRun.adapter",
+  );
+  requireExact(
+    probeRun.driver,
+    "benchmarks/competitors/rune/run-probe.sh",
+    "probeRun.driver",
+  );
+  requireExact(
+    probeRun.installedAs,
+    "/tmp/rune-544/repo/crates/rune/examples/rune_nine_scene_probe.rs",
+    "probeRun.installedAs",
+  );
+  requireExact(
+    probeRun.rawArtifacts,
+    "/tmp/rune-544/probe-runs/20261228T044902",
+    "probeRun.rawArtifacts",
+  );
+  requireExact(
+    probeRun.benchJsonlSha256,
+    "9dc1b2d1b3a994f02f51ad4a7e46101aa9677f3c9deda973bc3d744b6351c4b1",
+    "probeRun.benchJsonlSha256",
+  );
+  requireExact(probeRun.warmup, 1, "probeRun.warmup");
+  requireExact(probeRun.samples, 7, "probeRun.samples");
+  requireExact(probeRun.iterations, 1, "probeRun.iterations");
+  requireExact(probeRun.threads, 1, "probeRun.threads");
+  requireExact(probeRun.buildProfile, "release", "probeRun.buildProfile");
+  requireExact(probeRun.sceneWidth, 512, "probeRun.sceneWidth");
+  requireExact(probeRun.sceneHeight, 512, "probeRun.sceneHeight");
+  requireExact(probeRun.scaleFactor, 1, "probeRun.scaleFactor");
+  requireExact(
+    probeRun.measuredQuantity,
+    "CpuPainter::paint cold full-frame repaint after forget()",
+    "probeRun.measuredQuantity",
+  );
+  const gate = requireString(probeRun.correctnessGate, "probeRun.correctnessGate");
+  if (!gate.includes("byte-identical") || !gate.includes("alpha byte 255")) {
+    reject("probeRun.correctnessGate must record the byte-identity and alpha gates");
+  }
+  const pin = requireString(probeRun.pinVerified, "probeRun.pinVerified");
+  if (!pin.includes(EXPECTED_PINNED_COMMIT) || !pin.includes(EXPECTED_LOCK_SHA256)) {
+    reject("probeRun.pinVerified must record the pinned commit and lock SHA256");
+  }
+  requireArray(probeRun.scenes, "probeRun.scenes");
+  if (probeRun.scenes.length !== EXPECTED_PROBE_SCENES.length) {
+    reject("probeRun.scenes must contain exactly the seven measured scenes");
+  }
+  const seen = new Set();
+  for (const scene of probeRun.scenes) {
+    const id = requireString(scene.id, "probeRun.scenes[].id");
+    if (!EXPECTED_PROBE_SCENES.includes(id) || seen.has(id)) {
+      reject(`unexpected or duplicate probe scene ${id}`);
+    }
+    seen.add(id);
+    requireExact(scene.pngSha256, EXPECTED_PROBE_PNG_SHA256[id], `probeRun.${id}.pngSha256`);
+    requireInteger(scene.pngBytes, `probeRun.${id}.pngBytes`);
+    if (scene.pngBytes <= 0) {
+      reject(`probeRun.${id}.pngBytes must be positive`);
+    }
+    requireInteger(scene.distinctColors, `probeRun.${id}.distinctColors`);
+    if (scene.distinctColors < 2) {
+      reject(`probeRun.${id}.distinctColors must be at least 2`);
+    }
+    requireInteger(scene.instances, `probeRun.${id}.instances`);
+    if (scene.instances <= 0) {
+      reject(`probeRun.${id}.instances must be positive`);
+    }
+    requireArray(scene.samples_ns, `probeRun.${id}.samples_ns`);
+    if (scene.samples_ns.length !== 7) {
+      reject(`probeRun.${id}.samples_ns must contain seven samples`);
+    }
+    for (const sample of scene.samples_ns) {
+      requireInteger(sample, `probeRun.${id}.samples_ns[]`);
+      if (sample <= 0) {
+        reject(`probeRun.${id}.samples_ns must be positive nanoseconds`);
+      }
+    }
+    const expectedSamples = EXPECTED_PROBE_SAMPLES_NS[id];
+    if (JSON.stringify(scene.samples_ns) !== JSON.stringify(expectedSamples)) {
+      reject(`probeRun.${id}.samples_ns must match the recorded raw samples verbatim`);
+    }
+    const sorted = [...scene.samples_ns].sort((a, b) => a - b);
+    requireExact(scene.median_ns, sorted[3], `probeRun.${id}.median_ns`);
+    requireExact(scene.p95_of_7_ns, sorted[6], `probeRun.${id}.p95_of_7_ns`);
+    requireExact(scene.min_ns, sorted[0], `probeRun.${id}.min_ns`);
+    requireExact(scene.max_ns, sorted[6], `probeRun.${id}.max_ns`);
+    const expectedMean = Math.floor(sorted.reduce((a, b) => a + b, 0) / 7);
+    requireExact(scene.mean_ns, expectedMean, `probeRun.${id}.mean_ns`);
+    requireString(scene.checksum, `probeRun.${id}.checksum`);
+  }
 }
 
 function validateWorkloadReference(workloadReference) {
@@ -1151,20 +1299,43 @@ function validateProtocol(protocol) {
   requireExact(protocol.buildMode, "release", "protocol.buildMode");
 }
 
+const EXPECTED_SCENE_STATUSES = {
+  rect: "measured",
+  rounded: "measured",
+  gradient: "measured",
+  shadow: "partial",
+  text: "unsupported",
+  image: "measured",
+  clip: "measured",
+  transform: "unsupported",
+  layer: "measured",
+};
+
 function validateSceneMapping(sceneMapping) {
   requireUniqueSceneIds(sceneMapping);
   for (const scene of sceneMapping) {
     const id = scene.id;
     requireString(scene.sunWork, `sceneMapping.${id}.sunWork`);
     requireString(scene.runeCandidate, `sceneMapping.${id}.runeCandidate`);
-    requireFalse(scene.adapterExists, `sceneMapping.${id}.adapterExists`);
-    requireFalse(scene.adapterProven, `sceneMapping.${id}.adapterProven`);
-    requireFalse(scene.executed, `sceneMapping.${id}.executed`);
-    requireExact(scene.status, "unmeasured", `sceneMapping.${id}.status`);
+    requireString(scene.evidence, `sceneMapping.${id}.evidence`);
+    requireExact(scene.status, EXPECTED_SCENE_STATUSES[id], `sceneMapping.${id}.status`);
     requireFalse(
       scene.comparableTimingAllowed,
       `sceneMapping.${id}.comparableTimingAllowed`,
     );
+    if (scene.status === "measured" || scene.status === "partial") {
+      requireTrue(scene.adapterExists, `sceneMapping.${id}.adapterExists`);
+      requireTrue(scene.adapterProven, `sceneMapping.${id}.adapterProven`);
+      requireTrue(scene.executed, `sceneMapping.${id}.executed`);
+    } else {
+      requireFalse(scene.adapterExists, `sceneMapping.${id}.adapterExists`);
+      requireFalse(scene.adapterProven, `sceneMapping.${id}.adapterProven`);
+      requireFalse(scene.executed, `sceneMapping.${id}.executed`);
+      requireString(scene.unsupportedReason, `sceneMapping.${id}.unsupportedReason`);
+    }
+    if (scene.status === "partial") {
+      requireString(scene.partialReason, `sceneMapping.${id}.partialReason`);
+    }
   }
 }
 
@@ -1254,7 +1425,7 @@ function validateScopeBoundaries(scopeBoundaries) {
   requireRecord(scopeBoundaries, "scopeBoundaries");
   requireExact(
     scopeBoundaries.mode,
-    "feasibility-evidence-plus-single-frame-snapshot-proof",
+    "feasibility-evidence-plus-single-frame-snapshot-proof-plus-partial-nine-scene-probe",
     "scopeBoundaries.mode",
   );
   requireArray(scopeBoundaries.addedFiles, "scopeBoundaries.addedFiles");
@@ -1263,7 +1434,7 @@ function validateScopeBoundaries(scopeBoundaries) {
     observedFiles.size !== EXPECTED_SCOPE_FILES.length ||
     scopeBoundaries.addedFiles.length !== EXPECTED_SCOPE_FILES.length
   ) {
-    reject("scopeBoundaries.addedFiles must list exactly the four evidence files");
+    reject("scopeBoundaries.addedFiles must list exactly the six probe evidence files");
   }
   for (const filePath of EXPECTED_SCOPE_FILES) {
     if (!observedFiles.has(filePath)) {
@@ -1288,7 +1459,7 @@ function validateScopeBoundaries(scopeBoundaries) {
       `scopeBoundaries.mutations.${mutation}`,
     );
   }
-  requireFalse(
+  requireTrue(
     scopeBoundaries.runtimeMeasurementHarnessProven,
     "scopeBoundaries.runtimeMeasurementHarnessProven",
   );
@@ -1304,6 +1475,11 @@ function validateScopeBoundaries(scopeBoundaries) {
     scopeBoundaries.snapshotArtifactsOutsideRepository,
     "scopeBoundaries.snapshotArtifactsOutsideRepository",
   );
+  requireTrue(
+    scopeBoundaries.probeBinaryOutsideRepository,
+    "scopeBoundaries.probeBinaryOutsideRepository",
+  );
+  requireString(scopeBoundaries.note, "scopeBoundaries.note");
 }
 
 function validateRemainingGaps(remainingGaps) {
@@ -1315,7 +1491,7 @@ function validateRemainingGaps(remainingGaps) {
     requireString(gap, "remainingGaps[]");
   }
   const joined = remainingGaps.join(" ");
-  for (const required of ["NoAdapter", "RendererKind", "NeedsGpu", "adapter", "Paired protocol"]) {
+  for (const required of ["NoAdapter", "RendererKind", "NeedsGpu", "OutlineGlyph", "TurnedLayer", "BackdropBlur", "Paired protocol"]) {
     if (!joined.includes(required)) {
       reject(`remainingGaps must still record the ${required} boundary`);
     }
@@ -1329,13 +1505,13 @@ export function validateEvidence(evidence) {
   requireExact(evidence.schemaVersion, 1, "schemaVersion");
   requireExact(
     evidence.kind,
-    "rune-headless-cpu-feasibility-evidence",
+    "rune-headless-cpu-nine-scene-probe-evidence",
     "kind",
   );
   requireExact(evidence.observedAt, "2026-12-27", "observedAt");
   requireExact(evidence.recordedAt, "2026-12-28", "recordedAt");
   requireExact(evidence.timezone, "Asia/Shanghai", "timezone");
-  requireExact(evidence.status, "unmeasured", "status");
+  requireExact(evidence.status, "partially-measured", "status");
   requireFalse(evidence.runtimePerformanceClaim, "runtimePerformanceClaim");
   requireFalse(evidence.superiorityClaim, "superiorityClaim");
 
@@ -1347,6 +1523,7 @@ export function validateEvidence(evidence) {
   validateSourceVerification(evidence.sourceVerification);
   validateRuntimeValidation(evidence.runtimeValidation);
   validateMeasurement(evidence.measurement);
+  validateProbeRun(evidence.probeRun);
   validateWorkloadReference(evidence.workloadReference);
   validateProtocol(evidence.protocol);
   validateSceneMapping(evidence.sceneMapping);
@@ -1360,6 +1537,7 @@ export function validateEvidence(evidence) {
     buildProbes: evidence.buildProbes.length,
     runtime: evidence.runtimeValidation.status,
     snapshotSha256: evidence.runtimeValidation.snapshotProof.pngSha256,
+    probeScenes: evidence.probeRun.scenes.length,
   };
 }
 
@@ -1393,7 +1571,7 @@ export function main(argv = process.argv.slice(2)) {
     const summary = validateEvidence(evidence);
     console.log(
       `rune evidence ok: status=${summary.status}, ` +
-      `${summary.scenes} scenes unmeasured, snapshot=${summary.snapshotSha256}, ` +
+      `${summary.scenes} scenes mapped (${summary.probeScenes} measured), snapshot=${summary.snapshotSha256}, ` +
       `${summary.buildProbes} build probes recorded, ` +
       `runtime=${summary.runtime}`,
     );
