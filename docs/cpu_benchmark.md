@@ -711,3 +711,85 @@ comparison is in `evidence/repeat-consistency.md`, and a bounded smoke run
 baselines above are separate labels only. Newer official tags beta.15–beta.17
 exist after beta.14; they were not benchmarked, and no API or performance
 equivalence is asserted.
+
+## Round 12 C4: transparent offscreen pooling (reverted)
+
+Round 12 C4 attempted bounded pooling/reuse of the transparent
+offscreen canvases allocated by `push_transparent_offscreen_canvas`
+for `PushLayer`, `PushFilter`, and `PushRoundedClip`. The design
+keyed a two-entry FIFO pool by `(width, height)`, restored a reused
+canvas to fresh-canvas state (transform, clip, damage clip,
+saved-state stack, and dirty tracking reset), and zeroed exactly the
+union of the dirty rects recorded when the canvas was returned, so
+no unrelated pixels were ever cleared. `PopLayer`, `PopFilter`, and
+`PopRoundedClip` returned their canvas through one helper that
+recorded its dirty rects; canvases with a non-empty saved-state stack
+were dropped instead of pooled, and `resize`/`dispose` dropped the
+whole pool. The dirty-region audit from round 12 C1 was reused as the
+write-path invariant: every `Canvas` write path marks the pixels it
+changes (or a superset), with the single exception of
+`Pixmap::blend_rect_solid`'s `sa == 0` branch, which rewrites fully
+transparent destinations to zero but is unreachable from
+`fill_device_rect` (guarded by `should_blend_source_color`) and so
+cannot leave a non-zero pixel outside the dirty rects.
+
+The implementation passed all correctness gates: nine white-box
+tests in `renderer_offscreen_pool_wbtest.mbt` (warm-pool frames
+byte-identical to cold frames, nested layer-in-filter and
+consecutive layers, disjoint dirty-rect unions, empty-dirty layers,
+resize invalidation, depth-3 eviction, C1 shadow `PopFilter` and
+rounded-clip scene repeats), `moon test moui_sun_renderer` (213
+tests) and `moon test moui_sun/graphics moui_sun/text
+moui_sun/renderer` (977 tests), and all 45 Sun scene checksums
+across the paired runs below were byte-identical to the round-10
+baseline. It did not pass the performance gates, so the production
+change was reverted in full (no pool code remains in this tree) and
+only this record is kept, following the round-10 Slice B precedent.
+
+Paired protocol (same host as rounds 6-12: Ubuntu 24.04.3 LTS,
+kernel `6.8.0-147-generic`, Intel Xeon Gold 5218, 32 vCPUs, MoonBit
+`0.1.20261126`, `native --release`, `--warmup 1 --samples 7
+--iterations 1`, 512x512, scale 1.0; host load 6.2-13.3 over the
+round, sibling agents' builds). Two pre-change runs at the PR #82
+head `f83a5ab` and six post-change runs were collected; raw
+artifacts are retained at `/tmp/c4-paired/` (not committed). The
+pre-declared contamination rule (a Sun scene max exceeding 1.3x its
+run median) excluded no run: `post1` inflated uniformly across all
+samples (layer 15.51 ms, text 1.57 ms, image 7.52 ms) rather than
+spiking, so it is retained in the sensitivity figures and excluded
+from the clean set on the uniform-inflation rule instead (all seven
+of its layer samples sit at 13.0-15.7 ms against 8.8-9.6 ms in
+every other run, while its rect samples stay in range). Clean
+figures pool the 2 pre runs against the 5 clean post runs.
+
+| scene | before median ms | after median ms | MoM before -> after | before p95 ms | after p95 ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `rect` | 0.654 | 0.671 | 0.654 -> 0.671 (+2.62%) | 0.916 | 1.140 |
+| `rounded` | 5.737 | 4.910 | 5.737 -> 4.910 (-14.40%) | 8.340 | 10.067 |
+| `gradient` | 9.082 | 9.245 | 9.082 -> 9.245 (+1.80%) | 10.418 | 10.076 |
+| `shadow` | 8.212 | 8.188 | 8.212 -> 8.188 (-0.29%) | 8.921 | 8.720 |
+| `text` | 0.884 | 0.885 | 0.884 -> 0.885 (+0.13%) | 1.128 | 1.448 |
+| `image` | 6.273 | 6.205 | 6.273 -> 6.205 (-1.09%) | 6.508 | 6.371 |
+| `clip` | 2.990 | 2.903 | 2.990 -> 2.903 (-2.91%) | 3.176 | 3.166 |
+| `transform` | 5.450 | 5.332 | 5.450 -> 5.332 (-2.16%) | 5.600 | 5.742 |
+| `layer` | 9.217 | 9.101 | 9.217 -> 9.101 (-1.26%) | 9.782 | 9.663 |
+
+**Acceptance verdict: C4 FAILS and is reverted.** Layer
+median-of-medians improves only 1.26% (9.217 -> 9.101 ms), far
+short of the >= 5% / <= 8.28 ms gate, and clean pooled layer p95
+is 9.663 ms against the <= 9.0 ms gate. Pooling all six post runs
+including `post1` gives layer MoM 9.170 ms (-0.51%) and pooled
+p95 15.534 ms, so the verdict is insensitive to the exclusion
+choice. Every non-target scene stays within +5% MoM (worst `rect`
++2.62%) and all checksums are byte-identical, but the target gate
+misses, and the spec requires reverting the production change in
+that case. The likely cause is that the layer scene's dirty rects
+cover nearly the whole surface, so the dirty-union zeroing costs
+about as much as the fresh allocation's zero fill it replaces;
+revisit only with a dirty-region representation that makes the
+reuse cheaper than the allocation (for example row-run dirty
+records instead of rect unions).
+
+**Honest gate status: unchanged.** No ADR 0084 gate pass, no
+superiority over Skia or any competitor, and no performance
+qualification is claimed; single-host evidence stays `partial`.
