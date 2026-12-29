@@ -2,6 +2,8 @@ import { createHash } from "node:crypto";
 
 import {
   BASELINE_CONTEXT_PATH,
+  EXPECTED_PAIRED_PROTOCOL,
+  EXPECTED_PAIRED_WORKLOAD_BOUNDARY,
   EXPECTED_MYGO_CHECKSUM,
   EXPECTED_MYGO_COMMIT,
   EXPECTED_MYGO_MOD_SHA256,
@@ -97,7 +99,7 @@ function recomputeStatistics(samples) {
 }
 
 function fixtureSamples(sceneId, sceneIndex, profile, timingShift) {
-  const count = profile === "full" ? 21 : 5;
+  const count = profile === "full" ? 21 : profile === "paired" ? 7 : 5;
   const base = FIXTURE_BASE_MS[sceneId] + timingShift;
   const samples = [];
   for (let index = 0; index < count; index += 1) {
@@ -223,6 +225,7 @@ function fixtureCommand(profile, runLabel) {
     `/tmp/fixture-${runLabel}.md`,
   ];
   if (profile === "smoke") command.push("--smoke");
+  if (profile === "paired") command.push("--paired");
   return command;
 }
 
@@ -233,18 +236,20 @@ export function makeFixtureReport(options = {}) {
     timingShift = 0,
     loadAverage = { oneMinute: 1.25, fiveMinutes: 0.9, fifteenMinute: 0.6 },
   } = options;
+  const paired = profile === "paired";
+  const expectedProtocol = paired ? EXPECTED_PAIRED_PROTOCOL : EXPECTED_PROTOCOL;
   const protocol = {
-    id: EXPECTED_PROTOCOL.id,
+    id: expectedProtocol.id,
     sceneWidth: SCENE_WIDTH,
     sceneHeight: SCENE_HEIGHT,
     scaleFactor: 1,
     warmup: profile === "full" ? 2 : 1,
-    samples: profile === "full" ? 21 : 5,
+    samples: profile === "full" ? 21 : paired ? 7 : 5,
     iterations: 1,
-    buildMode: EXPECTED_PROTOCOL.buildMode,
-    timedOperation: EXPECTED_PROTOCOL.timedOperation,
-    clock: EXPECTED_PROTOCOL.clock,
-    statistic: EXPECTED_PROTOCOL.statistic,
+    buildMode: expectedProtocol.buildMode,
+    timedOperation: expectedProtocol.timedOperation,
+    clock: expectedProtocol.clock,
+    statistic: expectedProtocol.statistic,
     sceneIDs: [...EXPECTED_SCENE_IDS],
   };
   const harnessFiles = syntheticHarnessFiles();
@@ -286,7 +291,7 @@ export function makeFixtureReport(options = {}) {
 
   return {
     schemaVersion: 1,
-    kind: "moui-sun-mygo-cpu-bench",
+    kind: paired ? "moui-sun-mygo-paired-cpu-bench" : "moui-sun-mygo-cpu-bench",
     status: "measured",
     profile,
     observedAt: observedAtLocal,
@@ -295,13 +300,21 @@ export function makeFixtureReport(options = {}) {
     timezone: "Asia/Shanghai",
     command: fixtureCommand(profile, runLabel),
     protocol,
-    workloadBoundary: {
-      ...EXPECTED_WORKLOAD_BOUNDARY,
-      includes: [...EXPECTED_WORKLOAD_BOUNDARY.includes],
-      baselineIncludes: [...EXPECTED_WORKLOAD_BOUNDARY.baselineIncludes],
-      caveat:
-        "MyGo's ui.Render includes the full headless mount/layout/paint/raster/allocation pipeline. Published Sun and Skia paired evidence measures renderer-frame work only. These are separate workload classes: compare side-by-side labels only; do not pool data, compute ratios, or infer superiority.",
-    },
+    workloadBoundary: paired
+      ? {
+          ...EXPECTED_PAIRED_WORKLOAD_BOUNDARY,
+          includes: [...EXPECTED_PAIRED_WORKLOAD_BOUNDARY.includes],
+          baselineIncludes: [...EXPECTED_PAIRED_WORKLOAD_BOUNDARY.baselineIncludes],
+          caveat:
+            "Paired raster workload: the MyGo scene is built once (mount, layout, and paint excluded from timing) and each timed call only rasterizes the prebuilt display list; Sun's prebuilt draw-command batch is the matching renderer-frame work only workload class. This report contains no pooled full-pipeline timings and no superiority claim: do not pool the two workload classes; ratios may only be computed by a paired driver that runs both harnesses interleaved on the same host.",
+        }
+      : {
+          ...EXPECTED_WORKLOAD_BOUNDARY,
+          includes: [...EXPECTED_WORKLOAD_BOUNDARY.includes],
+          baselineIncludes: [...EXPECTED_WORKLOAD_BOUNDARY.baselineIncludes],
+          caveat:
+            "MyGo's ui.Render includes the full headless mount/layout/paint/raster/allocation pipeline. Published Sun and Skia paired evidence measures renderer-frame work only. These are separate workload classes: compare side-by-side labels only; do not pool data, compute ratios, or infer superiority.",
+        },
     host: {
       os: "linux",
       distribution: "Fixture Linux",
@@ -487,8 +500,9 @@ function escapeMarkdownCell(text) {
 }
 
 export function fixtureMarkdown(report) {
+  const paired = report.profile === "paired";
   const lines = [];
-  lines.push("# MyGo headless CPU benchmark", "");
+  lines.push(paired ? "# MyGo paired CPU raster benchmark" : "# MyGo headless CPU benchmark", "");
   lines.push(`- Status: \`${report.status}\``);
   lines.push(
     `- Observed: \`${report.observedAtLocal}\` (UTC \`${report.observedAtUtc}\`, \`${report.timezone}\`)`,
@@ -519,7 +533,9 @@ export function fixtureMarkdown(report) {
   }
   lines.push(
     "",
-    "No timings exist for unavailable scenes. This report contains no Sun/Skia ratios, pooled timings, or superiority claim.",
+    paired
+      ? "No timings exist for unavailable scenes. Timed values are CPU rasterization of a prebuilt display list only (mount, layout, and paint excluded); they are not comparable with full-pipeline `ui.Render` timings. This report contains no Sun/Skia ratios, pooled timings, or superiority claim."
+      : "No timings exist for unavailable scenes. This report contains no Sun/Skia ratios, pooled timings, or superiority claim.",
     "",
   );
   lines.push("## Correctness gate", "");
@@ -527,7 +543,9 @@ export function fixtureMarkdown(report) {
     `- Status: \`${report.correctnessGate.status}\`; two fresh renders per scene matched byte-for-byte and by SHA-256.`,
   );
   lines.push(
-    `- \`MYGO_GPU=${report.correctnessGate.environment.MYGO_GPU}\`, CPU path observed, scale factor ${report.correctnessGate.environment.scaleFactor.toFixed(1)}, headless \`ui.Render\` only.`,
+    paired
+      ? `- \`MYGO_GPU=${report.correctnessGate.environment.MYGO_GPU}\`, CPU path observed, scale factor ${report.correctnessGate.environment.scaleFactor.toFixed(1)}, headless \`ui.Render\` gate only; timed values are \`Tester.Image()\` rasterizations of the prebuilt display list built once per scene.`
+      : `- \`MYGO_GPU=${report.correctnessGate.environment.MYGO_GPU}\`, CPU path observed, scale factor ${report.correctnessGate.environment.scaleFactor.toFixed(1)}, headless \`ui.Render\` only.`,
   );
   lines.push(
     `- Shadow blur was deterministic and changed ${report.correctnessGate.shadowControl.changedPixels} pixels vs the no-blur control (${report.correctnessGate.shadowControl.changedPixelsInsideBand} inside y=${report.correctnessGate.shadowControl.bandYMin}..${report.correctnessGate.shadowControl.bandYMax}, ${report.correctnessGate.shadowControl.changedPixelsOutsideBand} outside that band); control checksum \`${report.correctnessGate.shadowControl.controlFrame.checksum}\`.`,

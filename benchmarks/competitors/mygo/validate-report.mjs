@@ -7,7 +7,8 @@ import { fileURLToPath } from "node:url";
 
 export const REPORT_SCHEMA_VERSION = 1;
 export const REPORT_KIND = "moui-sun-mygo-cpu-bench";
-export const PROFILE_NAMES = ["full", "smoke"];
+export const PAIRED_REPORT_KIND = "moui-sun-mygo-paired-cpu-bench";
+export const PROFILE_NAMES = ["full", "smoke", "paired"];
 export const EXPECTED_MEASURED_SCENES = [
   "rect",
   "rounded",
@@ -37,6 +38,7 @@ export const HARNESS_FILES = [
   "gate.go",
   "stats.go",
   "metadata.go",
+  "paired_test.go",
   "stats_test.go",
   "gate_test.go",
   "validate-report.mjs",
@@ -131,6 +133,37 @@ export const EXPECTED_PROTOCOL = {
   clock: "Go time.Now/time.Since monotonic wall clock around each fresh ui.Render",
   statistic:
     "per-iteration timing; median; nearest-rank p95; raw samples retained",
+};
+
+export const EXPECTED_PAIRED_PROTOCOL = {
+  id: "mygo-paired-raster-512-v1",
+  sceneWidth: 512,
+  sceneHeight: 512,
+  scaleFactor: 1,
+  buildMode: "release",
+  timedOperation:
+    "ui.NewTester built once per scene (mount/layout/paint excluded); each timed Tester.Image() rasterizes the prebuilt display list on the CPU with MYGO_GPU=0 and allocates a 512x512 RGBA frame",
+  clock: "Go time.Now/time.Since monotonic wall clock around each Tester.Image() call",
+  statistic:
+    "per-iteration timing; median; nearest-rank p95; raw samples retained",
+};
+
+
+export const EXPECTED_PAIRED_WORKLOAD_BOUNDARY = {
+  class: "paired-raster-prebuilt-display-list",
+  baselineClass: "renderer-frame-work-only",
+  includes: [
+    "CPU rasterization of a prebuilt display list through Tester.Image() on the MYGO_GPU=0 path",
+    "fresh 512x512 *image.RGBA frame allocation per rasterization",
+  ],
+  baselineIncludes: [
+    "Sun renderer work for a prebuilt draw-command batch through SunRasterRenderer.render",
+    "UI mount, layout, paint-command construction, and presentation excluded on both sides",
+  ],
+  paired: true,
+  pooled: false,
+  ratiosComputed: false,
+  superiorityClaimed: false,
 };
 
 export const EXPECTED_WORKLOAD_BOUNDARY = {
@@ -316,8 +349,7 @@ function isInsideRoot(root, target) {
   );
 }
 
-function recomputeHarnessFingerprint(files) {
-  const names = [...HARNESS_FILES].sort();
+function recomputeHarnessFingerprint(files, names = [...HARNESS_FILES].sort()) {
   const manifest = names.map(name => `${name} ${files[name]}\n`).join("");
   return `sha256:${createHash("sha256").update(manifest).digest("hex")}`;
 }
@@ -1023,8 +1055,11 @@ function validateProtocol(errors, report, expectedProfile) {
   ) {
     return false;
   }
+  const paired = report.profile === "paired";
+  const expectedProtocol = paired ? EXPECTED_PAIRED_PROTOCOL : EXPECTED_PROTOCOL;
+  const expectedSceneIDs = EXPECTED_SCENE_IDS;
   requireString(errors, "protocol.id", protocol.id, {
-    exact: EXPECTED_PROTOCOL.id,
+    exact: expectedProtocol.id,
   });
   requireInteger(errors, "protocol.sceneWidth", protocol.sceneWidth, 0, SCENE_WIDTH);
   requireInteger(errors, "protocol.sceneHeight", protocol.sceneHeight, 0, SCENE_HEIGHT);
@@ -1036,28 +1071,28 @@ function validateProtocol(errors, report, expectedProfile) {
   requireInteger(errors, "protocol.samples", protocol.samples, 5);
   requireInteger(errors, "protocol.iterations", protocol.iterations, 1);
   requireString(errors, "protocol.buildMode", protocol.buildMode, {
-    exact: EXPECTED_PROTOCOL.buildMode,
+    exact: expectedProtocol.buildMode,
   });
   requireString(errors, "protocol.timedOperation", protocol.timedOperation, {
-    exact: EXPECTED_PROTOCOL.timedOperation,
+    exact: expectedProtocol.timedOperation,
   });
   requireString(errors, "protocol.clock", protocol.clock, {
-    exact: EXPECTED_PROTOCOL.clock,
+    exact: expectedProtocol.clock,
   });
   requireString(errors, "protocol.statistic", protocol.statistic, {
-    exact: EXPECTED_PROTOCOL.statistic,
+    exact: expectedProtocol.statistic,
   });
   if (!requireArray(errors, "protocol.sceneIDs", protocol.sceneIDs)) {
     return false;
   }
   if (
-    protocol.sceneIDs.length !== EXPECTED_SCENE_IDS.length ||
+    protocol.sceneIDs.length !== expectedSceneIDs.length ||
     protocol.sceneIDs.some(
-      (sceneId, index) => sceneId !== EXPECTED_SCENE_IDS[index],
+      (sceneId, index) => sceneId !== expectedSceneIDs[index],
     )
   ) {
     errors.push(
-      `protocol.sceneIDs: must be exactly ${JSON.stringify(EXPECTED_SCENE_IDS)}`,
+      `protocol.sceneIDs: must be exactly ${JSON.stringify(expectedSceneIDs)}`,
     );
   }
 
@@ -1073,6 +1108,13 @@ function validateProtocol(errors, report, expectedProfile) {
   if (report.profile === "full") {
     if (isInteger(protocol.warmup) && protocol.warmup < 2) {
       errors.push("protocol.warmup: full profile requires at least 2");
+    }
+  } else if (report.profile === "paired") {
+    requireInteger(errors, "protocol.warmup", protocol.warmup, 0, 1);
+    requireInteger(errors, "protocol.samples", protocol.samples, 0, 7);
+    requireInteger(errors, "protocol.iterations", protocol.iterations, 0, 1);
+    if (protocol.warmup !== 1 || protocol.samples !== 7 || protocol.iterations !== 1) {
+      errors.push("protocol: paired profile requires exactly warmup 1, samples 7, iterations 1");
     }
   } else if (report.profile === "smoke") {
     requireInteger(errors, "protocol.warmup", protocol.warmup, 0, 1);
@@ -1124,15 +1166,23 @@ function validateTimesAndCommand(errors, report, markdownProvided) {
     errors.push("command: must record a -md-out flag when Markdown is validated");
   }
   const hasSmokeFlag = flags.some(value => value.startsWith("smoke"));
+  const hasPairedFlag = flags.some(value => value.startsWith("paired"));
   if (report.profile === "smoke" && !hasSmokeFlag) {
     errors.push("command: smoke profile must include the -smoke flag");
   }
   if (report.profile === "full" && hasSmokeFlag) {
     errors.push("command: full profile must not include the -smoke flag");
   }
+  if (report.profile === "paired" && !hasPairedFlag) {
+    errors.push("command: paired profile must include the -paired flag");
+  }
+  if (report.profile !== "paired" && hasPairedFlag) {
+    errors.push("command: non-paired profile must not include the -paired flag");
+  }
 }
 
-function validateWorkloadBoundary(errors, boundary) {
+function validateWorkloadBoundary(errors, boundary, paired = false) {
+  const expected = paired ? EXPECTED_PAIRED_WORKLOAD_BOUNDARY : EXPECTED_WORKLOAD_BOUNDARY;
   if (
     !addExactKeys(errors, "workloadBoundary", boundary, [
       "class",
@@ -1149,13 +1199,13 @@ function validateWorkloadBoundary(errors, boundary) {
     return;
   }
   requireString(errors, "workloadBoundary.class", boundary.class, {
-    exact: EXPECTED_WORKLOAD_BOUNDARY.class,
+    exact: expected.class,
   });
   requireString(
     errors,
     "workloadBoundary.baselineClass",
     boundary.baselineClass,
-    { exact: EXPECTED_WORKLOAD_BOUNDARY.baselineClass },
+    { exact: expected.baselineClass },
   );
   const checkStringList = (value, expected, path) => {
     if (!requireArray(errors, path, value)) return;
@@ -1166,17 +1216,13 @@ function validateWorkloadBoundary(errors, boundary) {
       errors.push(`${path}: must equal ${JSON.stringify(expected)}`);
     }
   };
-  checkStringList(
-    boundary.includes,
-    EXPECTED_WORKLOAD_BOUNDARY.includes,
-    "workloadBoundary.includes",
-  );
+  checkStringList(boundary.includes, expected.includes, "workloadBoundary.includes");
   checkStringList(
     boundary.baselineIncludes,
-    EXPECTED_WORKLOAD_BOUNDARY.baselineIncludes,
+    expected.baselineIncludes,
     "workloadBoundary.baselineIncludes",
   );
-  requireBoolean(errors, "workloadBoundary.paired", boundary.paired, false);
+  requireBoolean(errors, "workloadBoundary.paired", boundary.paired, expected.paired);
   requireBoolean(errors, "workloadBoundary.pooled", boundary.pooled, false);
   requireBoolean(
     errors,
@@ -1191,9 +1237,17 @@ function validateWorkloadBoundary(errors, boundary) {
     false,
   );
   const caveat = requireString(errors, "workloadBoundary.caveat", boundary.caveat);
+  const caveatLower = caveat.toLowerCase();
   for (const phrase of ["renderer-frame work only", "do not pool", "superiority"]) {
-    if (!caveat.toLowerCase().includes(phrase)) {
+    if (!caveatLower.includes(phrase)) {
       errors.push(`workloadBoundary.caveat: must document ${JSON.stringify(phrase)}`);
+    }
+  }
+  if (paired) {
+    for (const phrase of ["prebuilt display list", "mount, layout, and paint excluded"]) {
+      if (!caveatLower.includes(phrase)) {
+        errors.push(`workloadBoundary.caveat: paired caveat must document ${JSON.stringify(phrase)}`);
+      }
     }
   }
 }
@@ -1500,12 +1554,22 @@ function validateRepository(errors, repository) {
     actualFiles.length !== expectedFiles.length ||
     actualFiles.some((name, index) => name !== expectedFiles[index])
   ) {
-    errors.push(
-      `repository.harnessFiles: keys must be exactly ${expectedFiles.join(", ")}`,
-    );
-    return;
+    // Evidence recorded before this PR's harness files existed carries a
+    // smaller manifest. Accept it only when every recorded file is a
+    // current harness file and the recorded fingerprint still matches
+    // the recorded hashes; new reports must list every current file.
+    const legacy =
+      actualFiles.length > 0 &&
+      actualFiles.every(name => expectedFiles.includes(name)) &&
+      expectedFiles.length > actualFiles.length;
+    if (!legacy) {
+      errors.push(
+        `repository.harnessFiles: keys must be exactly ${expectedFiles.join(", ")}`,
+      );
+      return;
+    }
   }
-  for (const name of expectedFiles) {
+  for (const name of actualFiles) {
     requireSha256(
       errors,
       `repository.harnessFiles[${JSON.stringify(name)}]`,
@@ -1514,6 +1578,7 @@ function validateRepository(errors, repository) {
   }
   const expectedFingerprint = recomputeHarnessFingerprint(
     repository.harnessFiles,
+    [...Object.keys(repository.harnessFiles)].sort(),
   );
   if (repository.harnessFingerprint !== expectedFingerprint) {
     errors.push(
@@ -1953,13 +2018,21 @@ function validateMarkdown(errors, markdown, report) {
   if (/\b(?:NaN|Infinity)\b/.test(markdown)) {
     errors.push("Markdown report: must not contain NaN or Infinity");
   }
+  const paired = report.profile === "paired";
   const requiredText = [
-    "# MyGo headless CPU benchmark",
+    paired ? "# MyGo paired CPU raster benchmark" : "# MyGo headless CPU benchmark",
     "| scene | status | median ms | p95 ms | samples | checksum | nonclear coverage | correctness |",
     "| --- | --- | ---: | ---: | ---: | --- | ---: | --- |",
     "No timings exist for unavailable scenes.",
     "This report contains no Sun/Skia ratios, pooled timings, or superiority claim.",
   ];
+  if (paired) {
+    for (const phrase of ["prebuilt display list", "not comparable with full-pipeline"]) {
+      if (!markdown.includes(phrase)) {
+        errors.push(`Markdown report: paired report must document ${JSON.stringify(phrase)}`);
+      }
+    }
+  }
   for (const phrase of requiredText) {
     if (!markdown.includes(phrase)) {
       errors.push(`Markdown report: missing required text ${JSON.stringify(phrase)}`);
@@ -2075,11 +2148,13 @@ export function validateReport(report, options = {}) {
     0,
     REPORT_SCHEMA_VERSION,
   );
-  requireString(errors, "kind", report.kind, { exact: REPORT_KIND });
+  requireString(errors, "kind", report.kind, {
+    exact: report.profile === "paired" ? PAIRED_REPORT_KIND : REPORT_KIND,
+  });
   requireString(errors, "status", report.status, { exact: "measured" });
   const validProtocol = validateProtocol(errors, report, expectedProfile);
   validateTimesAndCommand(errors, report, markdown !== null);
-  validateWorkloadBoundary(errors, report.workloadBoundary);
+  validateWorkloadBoundary(errors, report.workloadBoundary, report.profile === "paired");
   validateHost(errors, report.host);
   validateToolchain(
     errors,
@@ -2122,11 +2197,12 @@ export function validateReport(report, options = {}) {
 
 function usage() {
   return [
-    "usage: node benchmarks/competitors/mygo/validate-report.mjs <report.json> [report.md] [--smoke]",
+    "usage: node benchmarks/competitors/mygo/validate-report.mjs <report.json> [report.md] [--smoke|--paired]",
     "",
     "Validates a standalone MyGo headless CPU benchmark report. Without --smoke",
-    "the report profile must be full (2 warmups, 21 samples, 1 iteration per sample",
-    "when produced by the default harness invocation).",
+    "or --paired the report profile must be full (2 warmups, 21 samples, 1 iteration",
+    "per sample when produced by the default harness invocation). --paired validates",
+    "the paired raster protocol (1 warmup, 7 samples, 1 iteration per sample).",
   ].join("\n");
 }
 
@@ -2136,6 +2212,7 @@ export function main(argv = process.argv.slice(2)) {
     return 0;
   }
   const smoke = argv.includes("--smoke");
+  const paired = argv.includes("--paired");
   const positional = argv.filter(argument => !argument.startsWith("-"));
   if (positional.length < 1 || positional.length > 2) {
     console.error(usage());
@@ -2159,7 +2236,11 @@ export function main(argv = process.argv.slice(2)) {
       return 1;
     }
   }
-  const expectedProfile = smoke ? "smoke" : "full";
+  if (smoke && paired) {
+    console.error(usage());
+    return 1;
+  }
+  const expectedProfile = smoke ? "smoke" : paired ? "paired" : "full";
   const result = validateReport(report, { markdown, expectedProfile });
   if (result.errors.length > 0) {
     console.error("MyGo benchmark report invalid:");

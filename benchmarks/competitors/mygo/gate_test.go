@@ -591,15 +591,15 @@ func TestMeasuredScenesAndUnavailableLayerContract(t *testing.T) {
 		if scene.coverage.Min <= 0 || scene.coverage.Min >= scene.coverage.Max || scene.coverage.Max > 1 {
 			t.Fatalf("%s: invalid coverage bounds %+v", scene.id, scene.coverage)
 		}
-		if scene.render == nil {
-			t.Fatalf("%s: nil render function", scene.id)
+		if scene.parts == nil {
+			t.Fatalf("%s: nil parts function", scene.id)
 		}
 		if scene.id == "shadow" {
-			if scene.renderControl == nil {
+			if scene.controlParts == nil {
 				t.Fatal("shadow scene has no no-blur control")
 			}
-		} else if scene.renderControl != nil {
-			t.Fatalf("%s: unexpected renderControl", scene.id)
+		} else if scene.controlParts != nil {
+			t.Fatalf("%s: unexpected controlParts", scene.id)
 		}
 	}
 
