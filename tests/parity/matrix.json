@@ -691,7 +691,7 @@
     "ios-emoji-text-proof": {
       "kind": "artifact",
       "ref": "artifacts/ios/capabilities.json",
-      "name": "iOS simulator partial EmojiText capability scene (bounded COLR v0/CPAL two-layer glyph)",
+      "name": "iOS simulator partial EmojiText capability scene (bounded COLR v0/CPAL two-layer glyph with exact layer-boundary probes)",
       "capability": "EmojiText",
       "checksum": "14854132450383783221",
       "boundary": "ios-simulator-cpu-coretext-not-physical-device-L3",
@@ -701,7 +701,7 @@
       "pullRequest": "https://github.com/moui-mbt/moui_sun/pull/34",
       "headSha": "04670be17987e01455f2096e612402967f05bcf1",
       "observedAt": "2026-12-20",
-      "note": "Partial: bounded COLR v0/CPAL two-layer color-glyph pixels observed; full color-emoji clusters, COLR v1 paints, and glyph-ink coverage remain unobserved."
+      "note": "Partial: bounded COLR v0/CPAL two-layer color-glyph pixels observed at the exact red/green layer boundary, with exact color-glyph diagnostic fields for one covered glyph; full color-emoji clusters, COLR v1 paints, and glyph-ink coverage remain unobserved. Tightened gate: layer-boundary probes (9, 14) and (10, 14) and exact diagnostic fields are asserted on every simulator run; this gate change itself is observed only by the stacked PR CI rerun, not by the historical PR #34 run."
     },
     "ios-async-image-proof": {
       "kind": "artifact",

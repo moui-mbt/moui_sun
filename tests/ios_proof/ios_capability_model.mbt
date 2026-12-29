@@ -113,7 +113,7 @@ let ios_capability_partial_clip_reason : String = "PARTIAL: rect, rounded, neste
 let ios_capability_partial_shaping_reason : String = "PARTIAL: bounded Latin CoreText measurement, CPU paragraph/caret layout, and deterministic glyph-ink probes for two distinct glyph boxes are observed; complex-script shaping, kerning/ligature shaping, and emoji shaping remain unobserved."
 
 ///|
-let ios_capability_partial_emoji_reason : String = "PARTIAL: bounded COLR v0/CPAL two-layer color-glyph pixels are observed; full color-emoji clusters, COLR v1 paints, and glyph-ink coverage remain unobserved."
+let ios_capability_partial_emoji_reason : String = "PARTIAL: bounded COLR v0/CPAL two-layer color-glyph pixels are observed at the exact red/green layer boundary, with exact color-glyph diagnostic fields for one covered glyph; full color-emoji clusters, COLR v1 paints, and glyph-ink coverage remain unobserved."
 
 ///|
 let ios_capability_partial_async_image_reason : String = "PARTIAL: in-memory async image Loading/Ready state transitions and completion through background_io=true are observed without network; real host async I/O scheduling, retry/cancellation, and threaded delivery remain unobserved."
@@ -275,7 +275,7 @@ fn ios_capability_specs() -> Array[IosCapabilitySpec] {
       commands: ["Clear", "DrawText"],
       features: [
         "colr-v0-two-layer-glyph", "cpal-palette-two-colors", "color-glyph-raster",
-        "emoji-fallback-diagnostic",
+        "colr-v0-layer-boundary-probes", "emoji-fallback-diagnostic", "emoji-diagnostic-exact-fields",
       ],
       expected_status: Partial,
       partial_reason: ios_capability_partial_emoji_reason,
