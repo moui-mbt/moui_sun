@@ -2204,3 +2204,152 @@ painter) failed 5 of the 679 graphics tests. The tests were
 reverted with the production change; dirty-region accounting was
 preserved by construction (interior pixels mark from each pixel
 call's return value, fringe pixels keep the existing marking).
+
+## Round 14 C3: stroke-ring sampled-row band direct blend (rejected, rolled back)
+
+Round 14 C3 was measured on 2026-12-30 on the same Linux x86_64
+development host as rounds 6-14 (Ubuntu 24.04.3 LTS, kernel
+`6.8.0-147-generic`, Intel Xeon Gold 5218 at 2.30 GHz, 32 online
+vCPUs under KVM, power mode `balanced`, MoonBit `0.1.20261126
+(ccd306a 2026-11-26)`, Node `v26.13.0`, g++ `13.3.0 -O3`), with the
+same interleaved paired protocol (`--warmup 1 --samples 7
+--iterations 1`, 512x512, `native --release`, alternating Sun/Skia)
+and the same pinned Skia package (`dev-6d73578a36`, adapter binary
+SHA-256
+`86db112f1d041a7963530b62c93f6c9fce46d07308ddc086431b47c8cfe9c85e`,
+identical to the PR #88 history). Three pre-change runs at the exact
+`origin/main` base `3ea2bda0d57259c3d9e7e01b16fd518f9ddab7da` (PR #94
+merged, the docs-only Round 14 C2 record) and three post-change runs
+from the rejected C3 commit (the same base plus the ring-band change
+and its white-box tests, built locally; the production commit is not
+retained on `main`) were collected; `origin/main` did not advance
+while the slice was worked, so base and head share the same base SHA.
+Host load averaged 2.1-3.7 during the six runs. Raw artifacts are
+retained at `/tmp/r14c3/pre/pre{1,2,3}.json` and
+`/tmp/r14c3/post/post{1,2,3}.json` (not committed), plus three
+Sun-only confirmation runs per side at
+`/tmp/r14c3/pre/sunonly{1,2,3}.json` and
+`/tmp/r14c3/post/sunonly{1,2,3}.json`. The pre-declared
+contamination rule (a Sun scene max exceeding 1.3x its run median)
+excluded exactly three scene-runs from the clean pools: `gradient`
+in `pre2` (max 12.245 ms vs median 9.202 ms, ratio 1.331), `rect`
+in `post2` (0.959 vs 0.682, ratio 1.405), and `image` in `post2`
+(9.006 vs 6.091, ratio 1.479). All six runs are retained in the raw
+record; the clean figures below use the remaining scene-runs (two
+runs for the three excluded scenes, three otherwise). Sun-only
+confirmation runs (no Skia interleaving) reproduced the paired
+result exactly: `rounded` MoM 4.762 ms pre vs 5.714 ms post
+(+20.0%), with `rect` 0.677 -> 0.663 ms and `gradient` 9.933 ->
+9.266 ms, so the `rounded` regression is attributable to the
+production change, not to pairing noise.
+
+C3 (rejected, reverted): for a sampled (non-straight) row in
+`fill_span_shape` with `hole_span_at is Some(_)`, `band_ok` and
+`hole_band_ok` true, a solid SourceOver paint with `solid_pattern`
+(opaque) or `solid_lerp` (translucent) present, and non-empty direct
+intervals, the row tracked `hole_union_lo`/`hole_union_hi` (min/max
+of the sixteen hole spans) alongside the existing hole band. Pixels
+in the outer-band direct range `[ceil(band_lo), floor(band_hi))`
+fully outside every hole span (`[direct_lo, floor(hole_union_lo))`
+and `[ceil(hole_union_hi), direct_hi)`) were painted directly with
+`covered = 255` — the opaque-pattern blit or
+`blend_solid_coverage_pixel` — and pixels inside the hole-band
+intersection `[ceil(hole_band_lo), floor(hole_band_hi))` were left
+unblended at exact coverage 0. The remaining residual windows kept
+the current accumulation order (outer band, sixteen outer outside
+passes, hole band, sixteen hole outside passes) with spans clipped
+to each residual integer window, blended through the existing
+`blend_coverage_row`. Straight rows, no-hole rows, non-solid paints,
+non-SourceOver blends, dashed strokes, non-uniform transforms,
+`hole_band_ok == false`, and empty direct intervals kept the
+buffered path unchanged. The blend math, geometry, sample count,
+AA semantics, fixed point, and reciprocals were untouched; a
+double-blend bug found by the paired tests (a residual window
+extending past the hole interior into the right window) was fixed
+before measurement by clamping both split bounds to the window.
+
+Results (median-of-medians over clean scene-runs; pooled p95 =
+nearest-rank over the clean pooled samples):
+
+| scene | clean MoM before -> after | clean p95 before -> after |
+| ---: | ---: | ---: |
+| `rect` | 0.663 -> 0.665 (+0.23%) | 0.981 -> 0.711 |
+| `rounded` | 4.718 -> 5.543 (+17.49%) | 5.091 -> 5.699 (1.119x) |
+| `gradient` | 9.343 -> 9.079 (-2.82%) | 9.621 -> 9.304 |
+| `shadow` | 8.132 -> 8.257 (+1.55%) | 8.718 -> 8.553 |
+| `text` | 0.865 -> 0.893 (+3.25%) | 1.010 -> 1.436 |
+| `image` | 6.033 -> 6.017 (-0.28%) | 6.318 -> 6.140 |
+| `clip` | 1.423 -> 1.424 (+0.09%) | 1.439 -> 1.492 |
+| `transform` | 4.219 -> 4.221 (+0.07%) | 4.299 -> 4.366 |
+| `layer` | 8.710 -> 8.887 (+2.04%) | 9.021 -> 9.216 |
+
+Against the PR #88 paired baseline the acceptance bounds were
+`rounded` MoM <= 4.445 ms (5% better than 4.679 ms) and clean pooled
+`rounded` p95 <= 6.003 ms (0.95x the PR #88 pooled p95 of 6.319 ms),
+with every non-target scene MoM within +5% of its PR #88 baseline
+(`rect` 0.660, `gradient` 9.199, `shadow` 8.276, `text` 0.859,
+`image` 6.160, `clip` 1.433, `transform` 4.271, `layer` 8.614 ms).
+The post-change clean `rounded` MoM is 5.543 ms (+18.5% versus the
+PR #88 baseline, +17.49% versus the same-batch clean pre pool) and
+clean pooled `rounded` p95 is 5.699 ms (0.902x the PR #88 pooled
+p95, so the absolute p95 bound alone passes, but the MoM gate and
+the same-batch causal gate both fail decisively). Non-target scenes
+stay within +5% of their same-batch clean pre pools (worst: `text`
++3.25%), and the `rounded` regression is specific to the ring path:
+the `rounded` scene's nine translucent stroke-2 rings go through
+the new direct/residual split, while its 36 fills keep the existing
+paths. The mechanism is visible in the numbers: the direct intervals
+of a stroke-2 ring are only one to three pixels wide, so the split
+saves almost no accumulation work while paying the per-window
+zero/accumulate setup and a second blend pass over the residual
+windows; the expected 5-8% gain did not materialise.
+
+**Acceptance verdict: C3 FAILS and is reverted.** `rounded`
+median-of-medians worsens 17.49% versus the same-batch clean
+pre-change pool (4.718 -> 5.543 ms) and clean pooled `rounded` p95
+worsens 1.119x (5.091 -> 5.699 ms); both primary gates miss by a
+wide margin. The production change and its tests were rolled back;
+this section is the only surviving artifact. All 18 Sun and 18 Skia
+frame checksums were byte-identical across all six paired runs and
+to the PR #88 baseline (Sun: `rect` `fnv1a32:1441775045`,
+`rounded` `fnv1a32:4159197229`, `gradient` `fnv1a32:1248592228`,
+`shadow` `fnv1a32:1010380470`, `text` `fnv1a32:3370805912`,
+`image` `fnv1a32:2153114261`, `clip` `fnv1a32:753448133`,
+`transform` `fnv1a32:1044765007`, `layer` `fnv1a32:1582491690`;
+Skia: `rect` `1614474181`, `rounded` `3405860623`, `gradient`
+`2385483372`, `shadow` `3664301760`, `text` `2202395925`, `image`
+`3884442885`, `clip` `1201394245`, `transform` `2190809700`,
+`layer` `2336061255`), and the post-change clean pooled `rounded`
+p95 ratio versus Skia is 2.74x (Sun 5.699 ms vs Skia 2.082 ms).
+
+**Honest gate status: the ADR 0084 gate still FAILS.** No gate
+pass, no superiority over Skia or any competitor, and no ADR 0084
+claim is made.
+
+Correctness evidence for the rejected C3 commit (run before
+rollback): `moon fmt --check` pass, `moon check --target native`
+pass, `moon test moui_sun/graphics moui_sun/text
+moui_sun/renderer --target native` 1004 passed (682 in
+`moui_sun/graphics`, including the new white-box tests), `moon
+test moui_sun_renderer --target native` 215 passed, `moon test
+tests/golden --target native` 4 passed, Node paired-lab and
+validator tests 162 passed, and `bash scripts/check-release.sh
+--quick` PASS (21 checks, 2 explicit SKIP).
+`node scripts/check-sibling-mo-ui.mjs --require-pinned` failed on
+this host for an unrelated pre-existing reason: no local MoUI
+sibling checkout exists at `/home/chuang/orca/workspaces/MoUI-Sun/MoUI`
+(the default path is absent); this slice touches no dependency,
+pin, or manifest. The rejected C3 white-box tests compared the
+direct/residual split against an independently written buffered
+ring reference for radii 10/14/18/22 and stroke widths 2 and 4,
+opaque and translucent paints, opaque/mixed-alpha/transparent
+destinations, integer and fractional origins, and full top/bottom
+corner sweeps; they caught and verified the fix for the residual
+window double-blend described above. Trigger-miss tests covered
+gradient paints, non-SourceOver blends, dashed strokes,
+non-uniform transforms, no-hole rows, and collapsed holes. The
+tests were reverted with the production change; dirty-region
+accounting was preserved exactly by construction (direct pixels
+mark from the blit or from each pixel call's write return, residual
+pixels keep the existing `blend_coverage_row` marking, and
+hole-interior pixels are never written).
