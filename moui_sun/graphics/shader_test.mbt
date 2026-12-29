@@ -997,6 +997,149 @@ test "PaintShader::radial_gradient_stops handles spread and degenerate radius" {
 }
 
 ///|
+
+///|
+test "PaintShader::radial_gradient_two_circle_stops samples interpolated circles" {
+  let shader = @graphics.PaintShader::radial_gradient_two_circle_stops(
+    x0=0.0,
+    y0=0.0,
+    radius0=2.0,
+    x1=4.0,
+    y1=0.0,
+    radius1=4.0,
+    stops=[
+      @graphics.PaintGradientStop::new(offset=0.0, color=@graphics.Color::red()),
+      @graphics.PaintGradientStop::new(
+        offset=1.0,
+        color=@graphics.Color::blue(),
+      ),
+    ],
+  )
+  assert_eq(shader.get_type(), @graphics.PaintShaderType::RadialGradient)
+  assert_eq(shader.get_gradient_stop_count(), 2)
+  assert_true(
+    shader.get_radial_gradient_circles() ==
+    Some(
+      (
+        (@graphics.Point::new(x=0.0, y=0.0), 2.0),
+        (@graphics.Point::new(x=4.0, y=0.0), 4.0),
+      ),
+    ),
+  )
+  assert_true(
+    shader.get_radial_gradient_circle() ==
+    Some((@graphics.Point::new(x=4.0, y=0.0), 4.0)),
+  )
+  assert_eq(shader.sample(2.0, 0.0), @graphics.Color::red())
+  assert_eq(shader.sample(3.0, 0.0), @graphics.Color::new(r=213, g=0, b=43))
+  assert_eq(shader.sample(4.0, 0.0), @graphics.Color::new(r=170, g=0, b=85))
+  assert_eq(shader.sample(5.0, 0.0), @graphics.Color::new(r=128, g=0, b=128))
+  assert_eq(shader.sample(0.0, 2.0), @graphics.Color::red())
+  assert_eq(shader.sample(0.0, 0.0), @graphics.Color::blue())
+  let single = @graphics.PaintShader::radial_gradient_stops(
+    cx=4.0,
+    cy=0.0,
+    radius=4.0,
+    stops=[
+      @graphics.PaintGradientStop::new(offset=0.0, color=@graphics.Color::red()),
+      @graphics.PaintGradientStop::new(
+        offset=1.0,
+        color=@graphics.Color::blue(),
+      ),
+    ],
+  )
+  assert_eq(single.sample(2.0, 0.0), @graphics.Color::new(r=128, g=0, b=128))
+  assert_eq(single.sample(4.0, 0.0), @graphics.Color::red())
+}
+
+///|
+test "PaintShader::radial_gradient_two_circle_stops coincident circles match single circle" {
+  let shader = @graphics.PaintShader::radial_gradient_two_circle_stops(
+    x0=2.0,
+    y0=5.0,
+    radius0=4.0,
+    x1=2.0,
+    y1=5.0,
+    radius1=4.0,
+    stops=[
+      @graphics.PaintGradientStop::new(offset=0.0, color=@graphics.Color::red()),
+      @graphics.PaintGradientStop::new(
+        offset=1.0,
+        color=@graphics.Color::blue(),
+      ),
+    ],
+  )
+  assert_eq(shader.sample(2.0, 5.0), @graphics.Color::red())
+  assert_eq(shader.sample(4.0, 5.0), @graphics.Color::new(r=128, g=0, b=128))
+  assert_eq(shader.sample(6.0, 5.0), @graphics.Color::blue())
+  assert_eq(shader.sample(2.0, 9.0), @graphics.Color::blue())
+  let single = @graphics.PaintShader::radial_gradient_stops(
+    cx=2.0,
+    cy=5.0,
+    radius=4.0,
+    stops=[
+      @graphics.PaintGradientStop::new(offset=0.0, color=@graphics.Color::red()),
+      @graphics.PaintGradientStop::new(
+        offset=1.0,
+        color=@graphics.Color::blue(),
+      ),
+    ],
+  )
+  assert_eq(shader.sample(4.0, 5.0), single.sample(4.0, 5.0))
+  assert_eq(shader.sample(6.0, 5.0), single.sample(6.0, 5.0))
+}
+
+///|
+test "PaintShader::radial_gradient_two_circle_stops handles point inner circle and spread" {
+  let shader = @graphics.PaintShader::radial_gradient_two_circle_stops(
+    x0=0.0,
+    y0=0.0,
+    radius0=0.0,
+    x1=4.0,
+    y1=0.0,
+    radius1=4.0,
+    stops=[
+      @graphics.PaintGradientStop::new(offset=0.0, color=@graphics.Color::red()),
+      @graphics.PaintGradientStop::new(
+        offset=1.0,
+        color=@graphics.Color::blue(),
+      ),
+    ],
+  )
+  assert_eq(shader.sample(1.0, 0.0), @graphics.Color::new(r=223, g=0, b=32))
+  assert_eq(shader.sample(2.0, 0.0), @graphics.Color::new(r=191, g=0, b=64))
+  assert_eq(shader.sample(4.0, 0.0), @graphics.Color::new(r=128, g=0, b=128))
+  assert_eq(shader.sample(0.0, 0.0), @graphics.Color::red())
+  let repeated = @graphics.PaintShader::radial_gradient_two_circle_stops(
+    x0=0.0,
+    y0=0.0,
+    radius0=2.0,
+    x1=4.0,
+    y1=0.0,
+    radius1=4.0,
+    stops=[
+      @graphics.PaintGradientStop::new(offset=0.0, color=@graphics.Color::red()),
+      @graphics.PaintGradientStop::new(
+        offset=1.0,
+        color=@graphics.Color::blue(),
+      ),
+    ],
+    spread=Repeat,
+  )
+  assert_eq(repeated.sample(6.0, 0.0), @graphics.Color::new(r=85, g=0, b=170))
+  assert_true(
+    @graphics.PaintShader::radial_gradient(
+      cx=0.0,
+      cy=0.0,
+      radius=1.0,
+      start_color=@graphics.Color::red(),
+      end_color=@graphics.Color::blue(),
+    ).get_radial_gradient_circles()
+    is None,
+  )
+}
+
+///|
 test "PaintShader::sweep_gradient samples angles around a center" {
   let shader = @graphics.PaintShader::sweep_gradient(
     cx=0.0,

@@ -65,6 +65,7 @@ priv enum PaintShaderKind {
   LinearGradientStops(LinearGradientStopsShader)
   RadialGradient(RadialGradientShader)
   RadialGradientStops(RadialGradientStopsShader)
+  RadialGradientTwoCircleStops(RadialGradientTwoCircleStopsShader)
   SweepGradient(SweepGradientShader)
   SweepGradientStops(SweepGradientStopsShader)
 }
@@ -109,6 +110,19 @@ priv struct RadialGradientStopsShader {
   cx : Double
   cy : Double
   radius : Double
+  stops : Array[PaintGradientStop]
+  spread : PaintShaderSpread
+}
+
+///|
+#derive(Eq, Debug)
+priv struct RadialGradientTwoCircleStopsShader {
+  x0 : Double
+  y0 : Double
+  radius0 : Double
+  x1 : Double
+  y1 : Double
+  radius1 : Double
   stops : Array[PaintGradientStop]
   spread : PaintShaderSpread
 }
@@ -238,6 +252,36 @@ pub fn PaintShader::radial_gradient_stops(
 }
 
 ///|
+/// Create a multi-stop radial gradient shader from two circles in canvas
+/// space. The gradient locus is the family of circles interpolating the
+/// inner circle `(x0, y0, radius0)` at offset 0 to the outer circle
+/// `(x1, y1, radius1)` at offset 1, so distinct centers or radii move the
+/// gradient instead of collapsing to the outer circle.
+pub fn PaintShader::radial_gradient_two_circle_stops(
+  x0~ : Double,
+  y0~ : Double,
+  radius0~ : Double,
+  x1~ : Double,
+  y1~ : Double,
+  radius1~ : Double,
+  stops~ : Array[PaintGradientStop],
+  spread~ : PaintShaderSpread = Clamp,
+) -> PaintShader {
+  make_paint_shader(
+    RadialGradientTwoCircleStops({
+      x0,
+      y0,
+      radius0: normalize_radial_gradient_radius(radius0),
+      x1,
+      y1,
+      radius1: normalize_radial_gradient_radius(radius1),
+      stops: copy_gradient_stops(stops),
+      spread,
+    }),
+  )
+}
+
+///|
 /// Create a device-space sweep gradient shader around a center point.
 pub fn PaintShader::sweep_gradient(
   cx~ : Double,
@@ -288,7 +332,9 @@ pub fn PaintShader::sweep_gradient_stops(
 pub fn PaintShader::get_type(self : PaintShader) -> PaintShaderType {
   match self.kind {
     LinearGradient(_) | LinearGradientStops(_) => LinearGradient
-    RadialGradient(_) | RadialGradientStops(_) => RadialGradient
+    RadialGradient(_)
+    | RadialGradientStops(_)
+    | RadialGradientTwoCircleStops(_) => RadialGradient
     SweepGradient(_) | SweepGradientStops(_) => SweepGradient
   }
 }
@@ -301,6 +347,7 @@ pub fn PaintShader::get_spread(self : PaintShader) -> PaintShaderSpread {
     LinearGradientStops(shader) => shader.spread
     RadialGradient(shader) => shader.spread
     RadialGradientStops(shader) => shader.spread
+    RadialGradientTwoCircleStops(shader) => shader.spread
     SweepGradient(shader) => shader.spread
     SweepGradientStops(shader) => shader.spread
   }
@@ -314,6 +361,7 @@ pub fn PaintShader::get_gradient_stop_count(self : PaintShader) -> Int32 {
     LinearGradient(_) | RadialGradient(_) | SweepGradient(_) => 2
     LinearGradientStops(shader) => shader.stops.length()
     RadialGradientStops(shader) => shader.stops.length()
+    RadialGradientTwoCircleStops(shader) => shader.stops.length()
     SweepGradientStops(shader) => shader.stops.length()
   }
 }
@@ -331,6 +379,7 @@ pub fn PaintShader::get_gradient_stops(
     RadialGradient(shader) =>
       two_gradient_stops(shader.start_color, shader.end_color)
     RadialGradientStops(shader) => copy_gradient_stops(shader.stops)
+    RadialGradientTwoCircleStops(shader) => copy_gradient_stops(shader.stops)
     SweepGradient(shader) =>
       two_gradient_stops(shader.start_color, shader.end_color)
     SweepGradientStops(shader) => copy_gradient_stops(shader.stops)
@@ -382,6 +431,26 @@ pub fn PaintShader::get_radial_gradient_circle(
       Some((Point::new(x=shader.cx, y=shader.cy), shader.radius))
     RadialGradientStops(shader) =>
       Some((Point::new(x=shader.cx, y=shader.cy), shader.radius))
+    RadialGradientTwoCircleStops(shader) =>
+      Some((Point::new(x=shader.x1, y=shader.y1), shader.radius1))
+    _ => None
+  }
+}
+
+///|
+/// Return the local inner and outer circles, if this is a two-circle radial
+/// gradient. Single-circle radial gradients report `None`.
+pub fn PaintShader::get_radial_gradient_circles(
+  self : PaintShader,
+) -> ((Point, Double), (Point, Double))? {
+  match self.kind {
+    RadialGradientTwoCircleStops(shader) =>
+      Some(
+        (
+          (Point::new(x=shader.x0, y=shader.y0), shader.radius0),
+          (Point::new(x=shader.x1, y=shader.y1), shader.radius1),
+        ),
+      )
     _ => None
   }
 }
@@ -494,6 +563,7 @@ fn PaintShader::sample_local(
     LinearGradientStops(shader) => shader.sample(x, y)
     RadialGradient(shader) => shader.sample(x, y)
     RadialGradientStops(shader) => shader.sample(x, y)
+    RadialGradientTwoCircleStops(shader) => shader.sample(x, y)
     SweepGradient(shader) => shader.sample(x, y)
     SweepGradientStops(shader) => shader.sample(x, y)
   }
@@ -543,6 +613,28 @@ fn RadialGradientStopsShader::sample(
   sample_gradient_stops(
     self.stops,
     radial_gradient_t(self.cx, self.cy, self.radius, x, y, self.spread),
+  )
+}
+
+///|
+fn RadialGradientTwoCircleStopsShader::sample(
+  self : RadialGradientTwoCircleStopsShader,
+  x : Double,
+  y : Double,
+) -> Color {
+  sample_gradient_stops(
+    self.stops,
+    radial_gradient_two_circle_t(
+      self.x0,
+      self.y0,
+      self.radius0,
+      self.x1,
+      self.y1,
+      self.radius1,
+      x,
+      y,
+      self.spread,
+    ),
   )
 }
 
@@ -696,6 +788,85 @@ fn radial_gradient_t(
     apply_shader_spread((dx * dx + dy * dy).sqrt() / radius, spread)
   } else {
     0.0
+  }
+}
+
+///|
+fn radial_gradient_two_circle_t(
+  x0 : Double,
+  y0 : Double,
+  radius0 : Double,
+  x1 : Double,
+  y1 : Double,
+  radius1 : Double,
+  x : Double,
+  y : Double,
+  spread : PaintShaderSpread,
+) -> Double {
+  let dx = x1 - x0
+  let dy = y1 - y0
+  let dr = radius1 - radius0
+  let u = x - x0
+  let v = y - y0
+  let inner = u * u + v * v - radius0 * radius0
+  let outer = (x - x1) * (x - x1) + (y - y1) * (y - y1) - radius1 * radius1
+  let a = dx * dx + dy * dy - dr * dr
+  let b = -2.0 * (u * dx + v * dy + radius0 * dr)
+  let c = inner
+  let value = if a.abs() <= 0.000000001 {
+    if b.abs() <= 0.000000001 {
+      if dx == 0.0 && dy == 0.0 && dr == 0.0 {
+        if radius0 > 0.000000001 {
+          ((x - x0) * (x - x0) + (y - y0) * (y - y0)).sqrt() / radius0
+        } else {
+          0.0
+        }
+      } else if inner < 0.0 {
+        0.0
+      } else if inner > 0.0 {
+        1.0
+      } else {
+        0.0
+      }
+    } else {
+      -c / b
+    }
+  } else {
+    let discriminant = b * b - 4.0 * a * c
+    if discriminant < 0.0 {
+      if inner < 0.0 && outer < 0.0 {
+        0.0
+      } else if inner > 0.0 && outer > 0.0 {
+        1.0
+      } else if inner < 0.0 {
+        0.0
+      } else {
+        1.0
+      }
+    } else {
+      let root = discriminant.sqrt()
+      let first = (-b - root) / (2.0 * a)
+      let second = (-b + root) / (2.0 * a)
+      radial_two_circle_root(first, second)
+    }
+  }
+  apply_shader_spread(value, spread)
+}
+
+///|
+fn radial_two_circle_root(first : Double, second : Double) -> Double {
+  let first_in = first >= 0.0 && first <= 1.0
+  let second_in = second >= 0.0 && second <= 1.0
+  if first_in && second_in {
+    first.min(second)
+  } else if first_in {
+    first
+  } else if second_in {
+    second
+  } else if first < 0.0 && second < 0.0 {
+    first.max(second)
+  } else {
+    first.min(second)
   }
 }
 

@@ -199,7 +199,7 @@ The `tests/text_v2` suite runs 19 cases across three categories:
   `0xFFFF`; two layer masks sharing one offset box; typed errors
   `UnsupportedColorTableVersion(COLR,1)` and `ColorTableMissing(COLR)`.
 
-The `tests/text_v3` suite runs 23 cases across two categories:
+The `tests/text_v3` suite runs 24 cases across two categories:
 
 - `bidi` (16 cases): `uba.nested.embeddings`, `uba.override.lro`,
   `uba.override.rlo`, `uba.isolate.rli`, `uba.isolate.nested`,
@@ -213,8 +213,9 @@ The `tests/text_v3` suite runs 23 cases across two categories:
   sorted 438-entry BidiMirroring table, nested/opposite/isolate N0 pairs,
   non-bracket mirroring (`U+2208` to `U+220B`), and the canonical exclusion of
   `U+FD3E`/`U+FD3F` from bracket pairing.
-- `color` (7 cases): `color.v1.transform_solid`,
+- `color` (8 cases): `color.v1.transform_solid`,
   `color.v1.linear_gradient`, `color.v1.radial_gradient`,
+  `color.v1.radial_gradient_two_circle`,
   `color.v1.sweep_gradient`, `color.v1.paint_colr_layers_alpha`,
   `color.v1.foreground_solid`, and `color.v1.malformed_fallback`. The cases
   assert PaintTransform clip movement, linear/radial/sweep pixel probes,
@@ -490,10 +491,12 @@ evidence for the merged or final tree.
   Variable paints/variation store, PaintComposite, PaintClipList,
   PaintColrGlyph, composite-glyph clips, and full color-emoji shaping/fallback
   remain gaps. Linear gradient `p2` is retained as metadata but ignored by
-  rendering; radial rendering chooses the outer circle when `radius1 > 0` and
-  the inner circle otherwise instead of interpolating two-circle geometry;
-  sweep/transformed gradient sampling follows the existing graphics shader
-  approximations; stop offsets are clamped/normalized, and unsupported or
+  rendering; COLR v1 radial gradients now render through a two-circle
+  `PaintShader` family that interpolates inner/outer circle centers and radii,
+  including coincident-circle reduction to the single-circle ramp, instead of
+  collapsing to the outer circle; sweep/transformed gradient sampling follows
+  the existing graphics shader approximations; stop offsets are
+  clamped/normalized, and unsupported or
   malformed paints fall back to monochrome.
 - `ShapingBuffer::shape_simplified` remains the CPU fallback with simplified
   metrics and generated fixtures. The desktop bridges observe host-local
