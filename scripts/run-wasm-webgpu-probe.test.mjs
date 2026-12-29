@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 
 import assert from "node:assert/strict";
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import test from "node:test";
 
 import {
@@ -12,6 +13,7 @@ import {
   cleanupResources,
   normalizeProbeResult,
   removeUserDataDir,
+  startProbeServer,
   stopServer,
   WEBGPU_PROBE_LAUNCH_ARGS,
 } from "./run-wasm-webgpu-probe.mjs";
@@ -240,4 +242,42 @@ test("normalizeProbeResult maps a writeBuffer-stage page result to unavailable w
   assert.equal(report.unavailableStage, "writeBuffer");
   assert.equal(report.writeBuffer, undefined);
   assert.equal(report.adapter.isFallbackAdapter, true);
+});
+
+const probeHere = fileURLToPath(new URL(".", import.meta.url));
+const probeRoot = resolve(probeHere, "..");
+
+test("probe server serves probe.html, probe.mjs, and writebuffer.mjs with exact bytes", async () => {
+  const { server, port } = await startProbeServer();
+  try {
+    const cases = [
+      {
+        pathname: "/tests/wasm_webgpu_probe/probe.html",
+        file: "tests/wasm_webgpu_probe/probe.html",
+        contentType: "text/html; charset=utf-8",
+      },
+      {
+        pathname: "/tests/wasm_webgpu_probe/probe.mjs",
+        file: "tests/wasm_webgpu_probe/probe.mjs",
+        contentType: "text/javascript; charset=utf-8",
+      },
+      {
+        pathname: "/tests/wasm_webgpu_probe/writebuffer.mjs",
+        file: "tests/wasm_webgpu_probe/writebuffer.mjs",
+        contentType: "text/javascript; charset=utf-8",
+      },
+    ];
+    for (const { pathname, file, contentType } of cases) {
+      const response = await fetch(`http://127.0.0.1:${port}${pathname}`);
+      assert.equal(response.status, 200, pathname);
+      assert.equal(response.headers.get("content-type"), contentType, pathname);
+      assert.equal(response.headers.get("cache-control"), "no-store", pathname);
+      assert.equal(response.headers.get("x-content-type-options"), "nosniff", pathname);
+      assert.deepEqual(Buffer.from(await response.arrayBuffer()), readFileSync(join(probeRoot, file)), pathname);
+    }
+    const unknown = await fetch(`http://127.0.0.1:${port}/tests/wasm_webgpu_probe/missing.mjs`);
+    assert.equal(unknown.status, 404);
+  } finally {
+    await stopServer(server);
+  }
 });

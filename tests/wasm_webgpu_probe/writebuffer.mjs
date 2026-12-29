@@ -12,7 +12,7 @@
 // passed to writeBuffer.
 
 export const WRITEBUFFER_USAGE =
-  0x00000008 | 0x00000020; // GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ
+  0x00000008 | 0x00000001; // GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ
 
 export const WRITEBUFFER_PATTERN = new Uint8Array([
     0xde, 0xad, 0xbe, 0xef, 0x00, 0x01, 0x02, 0x03,
