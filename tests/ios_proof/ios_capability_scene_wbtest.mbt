@@ -36,8 +36,8 @@ test "all 17 capability scenes execute deterministically with catalog commands" 
   ]
   assert_eq(ids, expected)
   for id in ids {
-    assert_true(ios_capability_scene_commands_match_catalog(id))
     let execution = ios_capability_test_execute(id)
+    assert_true(ios_capability_scene_commands_match_catalog(id))
     assert_true(execution.checksum != 0UL)
     assert_true(execution.non_clear_pixels > 0)
     assert_true(execution.probes.length() > 0)
@@ -66,7 +66,7 @@ test "capability scenes record bounded LayerCompositing, text, emoji, and async 
   assert_true(async_image.async_initial_repeat_equal)
   assert_eq(async_image.probes.length(), 4)
   let clip = ios_capability_test_execute("Clip")
-  assert_eq(clip.probes.length(), 6)
+  assert_eq(clip.probes.length(), 12)
   match ios_capability_partial_reason_for_id("Clip") {
     Some(reason) => assert_true(reason.has_prefix("PARTIAL:"))
     None => assert_true(false)

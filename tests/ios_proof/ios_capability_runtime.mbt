@@ -140,13 +140,27 @@ fn ios_capability_scene_semantics_observed(
       ios_capability_probe_blue_dominant(execution.probes[3])
     }
     "Clip" => {
-      guard execution.probes.length() == 6 else { return false }
+      guard execution.probes.length() == 12 else { return false }
       ios_capability_probe_white(execution.probes[0]) &&
       ios_capability_probe_blue_dominant(execution.probes[1]) &&
       ios_capability_probe_green_dominant(execution.probes[2]) &&
-      ios_capability_probe_white(execution.probes[3]) &&
+      // (80,8) and (80,14) fall inside the transformed triangle, so the
+      // last segment repaints the earlier path clip's white and red.
+      ios_capability_probe_blue_dominant(execution.probes[3]) &&
       ios_capability_probe_red_dominant(execution.probes[4]) &&
-      ios_capability_probe_red_dominant(execution.probes[5])
+      ios_capability_probe_blue_dominant(execution.probes[5]) &&
+      // Nested path clips intersect: (12,12) is outside the outer path
+      // (rect clip blue survives), (20,20) is inside the outer path only,
+      // (26,26) is inside the inner path, and (90,10) is outside both.
+      ios_capability_probe_blue_dominant(execution.probes[6]) &&
+      ios_capability_probe_red_dominant(execution.probes[7]) &&
+      ios_capability_probe_green_dominant(execution.probes[8]) &&
+      ios_capability_probe_white(execution.probes[9]) &&
+      // Transformed path clip: (78,10) is inside the triangle in the
+      // transformed frame, (86,14) is inside its control bounds only and
+      // keeps the first path clip's red.
+      ios_capability_probe_blue_dominant(execution.probes[10]) &&
+      ios_capability_probe_red_dominant(execution.probes[11])
     }
     "Transform" => {
       guard execution.probes.length() == 4 else { return false }
