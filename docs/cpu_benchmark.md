@@ -1821,3 +1821,120 @@ White-box coverage for round 12 C1 (merged-main base):
   clips, negative coordinates, `draw_pixel`, and `clear`, plus the
   #47 clip-collapsed `outer_uniform` rounded fill and translucent
   rounded fill interior/fringe marking.
+
+## Round 13 C5: gradient straight-row run emission (rejected, rolled back)
+
+Round 13 C5 was measured on 2026-12-30 on the same Linux x86_64
+development host as rounds 6-12 (Ubuntu 24.04.3 LTS, kernel
+`6.8.0-147-generic`, Intel Xeon Gold 5218 at 2.30 GHz, 32 online
+vCPUs under KVM, MoonBit `0.1.20261126 (ccd306a 2026-11-26)`, Node
+`v26.13.0`), with the same interleaved paired protocol
+(`--warmup 1 --samples 7 --iterations 1`, 512x512, `native --release`)
+and the same pinned Skia package (`dev-6d73578a36`, `libskia.a`
+sha256 `f60af41f54487412cd09af1f9539a1aaa64586930be447316e69b6b14453ea15`).
+Two pre-change runs at the exact `origin/main` base
+`1911686c965bd2c03ea2ab78d942b35b5059d360` and three post-change
+runs from the C5 commit `6e362a24f033a910df2017766fd82b27dfc75032`
+(rejected C5 attempt; base `1911686c965bd2c03ea2ab78d942b35b5059d360`,
+rebased onto the newest `origin/main` `9fe338530d4026b1c8bc58a8f7d851382a1f3eb6`
+for this docs-only record) were collected; raw artifacts are retained at
+`/tmp/paired-r13-c5/pre/{pre1,pre2}/` and
+`/tmp/paired-r13-c5/post4/{post1,post2,post3}/` (not committed).
+Host load was quiet (1-minute load average 1.93-3.83 over 32 vCPUs)
+throughout.
+
+C5 (rejected, reverted): `Canvas::blend_linear_gradient_span_row`
+emitted its fully opaque interior as runs of one exact
+`(red, green, blue)` tuple via `unsafe_set`, gated on a fully opaque
+gradient, opaque destination, and non-degenerate gradient vector,
+with every run boundary verified against the exact per-pixel
+channel expressions at `boundary - 1` and `boundary` and the
+per-pixel path as the fallback on any doubt. The implementation was
+byte-identical in every correctness gate (see below), but the
+`gradient` median-of-medians regressed 262.30% (9.251 -> 33.515 ms),
+far above the 5% improvement the acceptance required, so the
+production change was rolled back before any PR was opened and this
+section is docs-only. No superiority or ADR 0084 1.1x gate claim is
+made.
+
+| scene | before median-of-medians ms | after median-of-medians ms | delta |
+| --- | ---: | ---: | ---: |
+| `rect` | 0.938 | 0.560 | -40.31% |
+| `rounded` | 4.756 | 4.944 | +3.95% |
+| `gradient` | 9.251 | 33.515 | +262.30% |
+| `shadow` | 8.299 | 8.056 | -2.93% |
+| `text` | 0.889 | 0.871 | -2.04% |
+| `image` | 6.068 | 5.890 | -2.94% |
+| `clip` | 1.447 | 1.483 | +2.54% |
+| `transform` | 4.358 | 4.110 | -5.69% |
+| `layer` | 8.784 | 8.650 | -1.53% |
+
+Per-run Sun medians (ms): pre1 `gradient` 9.390, `layer` 8.614;
+pre2 `gradient` 9.112, `layer` 8.955; post1 `gradient` 33.021,
+`layer` 8.680; post2 `gradient` 34.196, `layer` 8.650; post3
+`gradient` 33.515, `layer` 8.601. Pooled Sun p95 (pre 14 samples,
+post 21 samples): `rect` 1.240 -> 0.661 ms, `rounded` 9.454 ->
+5.237 ms, `gradient` 9.637 -> 34.728 ms, `shadow` 8.610 -> 8.246 ms,
+`text` 1.105 -> 1.038 ms, `image` 6.272 -> 6.040 ms, `clip` 1.517
+-> 1.543 ms, `transform` 4.833 -> 4.208 ms, `layer` 9.910 -> 9.716
+ms. The clean pooled `gradient` p95 of 34.728 ms misses the 9.2 ms
+acceptance ceiling; every non-target median and `layer` stayed
+within +5% of the pre-change median-of-medians, and the ADR 0084
+gate itself still fails (pooled post `gradient` Sun/Skia p95 ratio
+remains above 1.1x, as does `rounded`).
+
+Why it lost: run length is too short for the mandated verification
+to pay. Across the four diagonal cards the exact tuple changes
+every 1.75 px on average (59,536 interior pixels, 34,106 runs), and
+the eight bars average 1.65 px. Verifying a run requires evaluating
+the exact per-pixel channel expressions at `boundary - 1` and
+`boundary`, i.e. at least two exact tuple evaluations per run, plus
+a breakpoint predictor and a destination-alpha pre-scan per row.
+At an average run length below 2 px, the verification alone costs
+as much as the per-pixel work it was meant to skip, and the
+predictor's per-run work is pure overhead on top. No amount of
+predictor tuning changes that arithmetic, which is why the design
+was rejected rather than tuned further.
+
+**Acceptance verdict: C5 FAILS and is reverted.** `gradient`
+median-of-medians worsened 262.30% (9.251 -> 33.515 ms) against a
+required improvement of at least 5%, and clean pooled `gradient`
+p95 was 34.728 ms against a 9.2 ms ceiling. The production change
+and its tests were rolled back; this section is the only surviving
+artifact. All 18 Sun and 18 Skia checksums were byte-identical to
+the Round-10 baseline across all five runs (Sun: `rect`
+`fnv1a32:1441775045`, `rounded` `fnv1a32:4159197229`, `gradient`
+`fnv1a32:1248592228`, `shadow` `fnv1a32:1010380470`, `text`
+`fnv1a32:3370805912`, `image` `fnv1a32:2153114261`, `clip`
+`fnv1a32:753448133`, `transform` `fnv1a32:1044765007`, `layer`
+`fnv1a32:1582491690`; Skia: `rect` `1614474181`, `rounded`
+`3405860623`, `gradient` `2385483372`, `shadow` `3664301760`,
+`text` `2202395925`, `image` `3884442885`, `clip` `1201394245`,
+`transform` `2190809700`, `layer` `2336061255`).
+
+**Honest gate status: the ADR 0084 gate still FAILS.** No gate
+pass, no superiority over Skia or any competitor, and no ADR 0084
+claim is made.
+
+Correctness evidence for the rejected C5 commit `6e362a2` (run
+before rollback): `moon fmt --check` pass, `moon check --target
+native` pass, `moon test moui_sun/graphics moui_sun/text
+moui_sun/renderer --target native` 1002 passed, `moon test
+moui_sun_renderer --target native` 215 passed, `moon test
+tests/golden --target native` 4 passed, and `bash
+scripts/check-release.sh --quick` PASS (21 checks, 2 explicit
+SKIP). The rejected C5 white-box tests compared the run-emitting
+straight-span row against the coverage-row reference for all four
+spreads (`Clamp`, `Repeat`, `Mirror`, `Decal`), positive/negative
+`dx`, `dx == 0`, thresholds landing exactly on pixel centres,
+narrow runs, the benchmark's 244 px diagonal-card and 476 px bar
+geometries, opaque destination with opaque gradient, and
+alpha/non-opaque fallbacks; a white-box test proved verification
+failure (a `Decal` interior the per-pixel path would not write)
+returns `false` and leaves the row untouched before the per-pixel
+fallback, and a predictor test proved a verified prediction equals
+the first exact tuple change. The tests were reverted with the
+production change; dirty-region accounting was preserved exactly
+by construction (run interiors mark the same `[interior_first,
+interior_last + 1)` range the per-pixel path marks when every
+pixel writes, and fringe pixels keep the per-pixel path).
