@@ -144,6 +144,8 @@ test "D3D12 text gate accepts one run over the visual subset and rejects the res
       @core.PopLayer,
     ]
   assert_true(!d3d12_text_commands_supported(with_layer))
+  // `DrawShadow` is part of the visual subset now, so a text run beside a
+  // shadow still takes the single-atlas text path.
   let with_shadow = feature.commands +
     [
       @core.DrawShadow(
@@ -155,7 +157,7 @@ test "D3D12 text gate accepts one run over the visual subset and rejects the res
         ),
       ),
     ]
-  assert_true(!d3d12_text_commands_supported(with_shadow))
+  assert_true(d3d12_text_commands_supported(with_shadow))
   let with_filter = feature.commands +
     [@core.PushFilter(Blur(3.0)), @core.PopFilter]
   assert_true(!d3d12_text_commands_supported(with_filter))

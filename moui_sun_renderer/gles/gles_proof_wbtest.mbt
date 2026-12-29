@@ -146,7 +146,7 @@ test "GLES command gate accepts the visual subset and rejects host-only commands
       ),
     ),
   ]
-  assert_true(!gles_commands_supported(shadow))
+  assert_true(gles_commands_supported(shadow))
   let image : Array[@core.DrawCommand] = [
     DrawImage(
       @core.ImageRun::new(
@@ -202,7 +202,7 @@ test "GLES frame gate rejects platform views and overlays before drawing" {
     clear_color=@core.Color::white(),
   )
   assert_true(!gles_frame_supported(overlay_frame))
-  let unsupported_frame = @core.DrawFrame::new(
+  let shadow_frame = @core.DrawFrame::new(
     commands=[
       DrawShadow(
         @core.ShadowSpec::new(
@@ -210,6 +210,23 @@ test "GLES frame gate rejects platform views and overlays before drawing" {
             rect=@core.Rect::new(x=2.0, y=2.0, width=4.0, height=4.0),
           ),
           color=@core.Color::black(),
+        ),
+      ),
+    ],
+    damage=@core.DamageRegion::full("gles frame gate shadow"),
+    clear_color=@core.Color::white(),
+  )
+  assert_true(gles_frame_supported(shadow_frame))
+  let unsupported_frame = @core.DrawFrame::new(
+    commands=[
+      DrawPath(
+        @core.PathSpec::new(
+          verbs=[
+            @core.MoveTo(@core.Point::new(x=0.0, y=0.0)),
+            @core.LineTo(@core.Point::new(x=4.0, y=0.0)),
+            @core.Close,
+          ],
+          fill=Some(@core.Brush::solid(@core.Color::black())),
         ),
       ),
     ],

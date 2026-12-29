@@ -14,8 +14,8 @@ fn sun_d3d12_feature_status(
     Opacity => Partial
     Image => Partial
     Text => Partial
-    Shadow
-    | LayerCompositing
+    Shadow => Partial
+    LayerCompositing
     | BlendMode
     | FilterEffect
     | PathVector
@@ -45,6 +45,8 @@ fn sun_d3d12_feature_note(feature : @render.RendererFeature) -> String {
       "A single `DrawImage` run over the visual subset is decoded to tightly packed RGBA8 (PNG/BMP/JPEG) and lowered through the shared texture wire into one native texture upload; the shared `draw_image_stretch` fixture is gated for the D3D12 proof and checks repeat-identical FNV-1a64 checksums when a D3D12 adapter is present. The proof-only `texture_composite` path remains available. Remaining: multiple images per frame, atlas/cache lifecycle, async delivery, Windows runtime evidence for the new fixture, and CPU parity."
     Text =>
       "A single `DrawText` run over the visual subset is laid out and rasterized by the injected text engine into one 1024x1024 RGBA8 coverage atlas page and lowered through the shared text wire into pipeline-1 glyph quads; the shared `draw_text_glyph_atlas` fixture proves ink placement, clip scissor and vertex opacity with repeat-identical FNV-1a64 checksums when a D3D12 adapter is present. Remaining: full shaping, emoji/colour glyphs, multiple runs and multiple atlas pages, atlas/cache lifecycle, Windows runtime evidence for the new fixture, and CPU parity."
+    Shadow =>
+      "A single `DrawShadow` over the visual subset is lowered by the shared wire to one mode-2 quad grown by 3*sigma + spread, and the HLSL visual shader evaluates the Gaussian tail over the inner rounded-rect distance field; the shared `shadow` fixture proves the profile (near-saturated inside, about half-covered at the shape edge, a faint one-sigma tail, nearly clear three sigma out) at 64x64 with repeat-identical FNV-1a64 checksums when a D3D12 adapter is present. Remaining: offset/spread sweep, rotated/skewed/non-uniform-scale shadows, CPU parity, and hardware GPU evidence."
     _ => {
       let remaining = match feature {
         Image =>

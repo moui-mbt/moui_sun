@@ -1,7 +1,7 @@
 ///|
 test "shared GPU proof contract covers every supported visual command family" {
   let features = sun_gpu_proof_features()
-  assert_eq(features.length(), 15)
+  assert_eq(features.length(), 16)
   let ids = features.map(feature => feature.id)
   assert_true(ids.contains("fill_rect"))
   assert_true(ids.contains("fill_rounded_rect"))
@@ -18,6 +18,7 @@ test "shared GPU proof contract covers every supported visual command family" {
   assert_true(ids.contains("affine_transform"))
   assert_true(ids.contains("opacity_nested"))
   assert_true(ids.contains("nested_opacity_transform"))
+  assert_true(ids.contains("shadow"))
   for feature in features {
     assert_true(feature.commands.length() > 0)
     assert_true(feature.probes.length() > 0)

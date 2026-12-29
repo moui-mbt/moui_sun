@@ -89,12 +89,15 @@ fn d3d12_hybrid_supported_frame() -> @core.DrawFrame {
 fn d3d12_hybrid_unsupported_frame() -> @core.DrawFrame {
   @core.DrawFrame::new(
     commands=[
-      DrawShadow(
-        @core.ShadowSpec::new(
-          rect=@core.RoundedRect::new(
-            rect=@core.Rect::new(x=2.0, y=2.0, width=8.0, height=8.0),
-          ),
-          color=@core.Color::black(),
+      DrawPath(
+        @core.PathSpec::new(
+          verbs=[
+            @core.MoveTo(@core.Point::new(x=0.0, y=0.0)),
+            @core.LineTo(@core.Point::new(x=4.0, y=0.0)),
+            @core.LineTo(@core.Point::new(x=4.0, y=4.0)),
+            @core.Close,
+          ],
+          fill=Some(@core.Brush::solid(@core.Color::black())),
         ),
       ),
     ],

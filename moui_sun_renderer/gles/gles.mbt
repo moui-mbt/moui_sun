@@ -174,9 +174,11 @@ fn gles_brush_supported(brush : @core.Brush) -> Bool {
 /// The GLES command gate accepts exactly the command families with
 /// deterministic offscreen pixel proof, including only solid and two-stop
 /// linear/radial brushes. Strokes, rectangular clip, affine transform, and
-/// vertex opacity are proved by the shared fixtures. Public images, text,
-/// paths, shadows, layers, filters, shader effects, stop/conic gradients and
-/// rounded/path clips stay rejected so the session takes the one-shot CPU
+/// vertex opacity are proved by the shared fixtures, as is `DrawShadow`: the
+/// shared wire lowers it to one mode-2 quad and the visual shader evaluates
+/// the Gaussian tail over the inner rounded-rect distance field. Public
+/// images, text, paths, layers, filters, shader effects, stop/conic gradients
+/// and rounded/path clips stay rejected so the session takes the one-shot CPU
 /// fallback; RGBA8 texture upload/composite exists only as an internal proof
 /// path, not as support for public `DrawImage`.
 pub fn gles_commands_supported(commands : Array[@core.DrawCommand]) -> Bool {
@@ -187,6 +189,7 @@ pub fn gles_commands_supported(commands : Array[@core.DrawCommand]) -> Bool {
       | StrokeRect(_, _, _)
       | FillRoundedRect(_, _)
       | StrokeRoundedRect(_, _, _)
+      | DrawShadow(_)
       | PushClip(_)
       | PopClip
       | PushTransform(_)
@@ -201,8 +204,7 @@ pub fn gles_commands_supported(commands : Array[@core.DrawCommand]) -> Bool {
         if !gles_brush_supported(brush) {
           return false
         }
-      DrawShadow(_)
-      | DrawText(_)
+      DrawText(_)
       | DrawImage(_)
       | PushRoundedClip(_)
       | PopRoundedClip

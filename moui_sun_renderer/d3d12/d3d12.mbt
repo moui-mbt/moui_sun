@@ -178,17 +178,20 @@ fn d3d12_brush_supported(brush : @core.Brush) -> Bool {
 ///|
 /// The D3D12 command gate accepts exactly the offscreen-proven fills plus the
 /// rectangular clip/transform/opacity scope stack, including only solid and
-/// two-stop linear/radial fill brushes. Strokes, public images, text, paths,
-/// shadows, layers, filters, shader effects, stop/conic gradients, and
-/// rounded/path clips are rejected and routed to the CPU companion once instead
-/// of being silently dropped. RGBA8 texture upload/composite exists only as an
-/// internal proof path, not as support for public `DrawImage`.
+/// two-stop linear/radial fill brushes, plus `DrawShadow`: the shared wire
+/// lowers it to one mode-2 quad and the HLSL visual shader evaluates the
+/// Gaussian tail over the inner rounded-rect distance field. Strokes, public
+/// images, text, paths, layers, filters, shader effects, stop/conic gradients,
+/// and rounded/path clips are rejected and routed to the CPU companion once
+/// instead of being silently dropped. RGBA8 texture upload/composite exists
+/// only as an internal proof path, not as support for public `DrawImage`.
 pub fn d3d12_commands_supported(commands : Array[@core.DrawCommand]) -> Bool {
   for command in commands {
     match command {
       Clear(_)
       | FillRect(_, _)
       | FillRoundedRect(_, _)
+      | DrawShadow(_)
       | PushClip(_)
       | PopClip
       | PushTransform(_)
@@ -199,8 +202,7 @@ pub fn d3d12_commands_supported(commands : Array[@core.DrawCommand]) -> Bool {
         if !d3d12_brush_supported(brush) {
           return false
         }
-      DrawShadow(_)
-      | StrokeRect(_, _, _)
+      StrokeRect(_, _, _)
       | StrokeRoundedRect(_, _, _)
       | StrokeRoundedRectBrush(_, _, _)
       | DrawText(_)

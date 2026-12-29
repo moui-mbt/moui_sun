@@ -503,10 +503,93 @@ pub fn sun_gpu_proof_features() -> Array[SunGpuProofFeature] {
       ),
     ],
   )
+  // A single rounded-rect `DrawShadow` with no offset or spread. The shared
+  // wire lowers it to one mode-2 quad grown by 3*sigma + spread (12 device
+  // pixels at blur_radius 4) and every backend's visual shader evaluates the
+  // same Gaussian tail over the inner shape's signed distance, so the probes
+  // pin the profile rather than a flat box: near-saturated inside, about
+  // half-covered at the shape edge, a faint tail one sigma out, nearly clear
+  // three sigma out, and clear outside the grown quad.
+  let shadow = sun_gpu_feature(
+    "shadow",
+    [
+      Clear(@core.Color::white()),
+      DrawShadow(
+        @core.ShadowSpec::new(
+          rect=@core.RoundedRect::new(
+            rect=@core.Rect::new(x=16.0, y=16.0, width=32.0, height=32.0),
+            radius=4.0,
+          ),
+          color=@core.Color::rgba(r=0.0, g=0.0, b=0.0, a=0.45),
+          offset=@core.Point::new(x=0.0, y=0.0),
+          blur_radius=4.0,
+          spread=0.0,
+        ),
+      ),
+    ],
+    [
+      sun_gpu_probe("shadow centre", 32, 32, 140, 140, 140, tolerance=8),
+      sun_gpu_probe(
+        "shadow shape edge half-covered",
+        48,
+        32,
+        215,
+        215,
+        215,
+        tolerance=12,
+      ),
+      sun_gpu_probe(
+        "shadow one sigma tail",
+        52,
+        32,
+        243,
+        243,
+        243,
+        tolerance=12,
+      ),
+      sun_gpu_probe(
+        "shadow three sigma nearly clear",
+        56,
+        32,
+        253,
+        253,
+        253,
+        tolerance=8,
+      ),
+      sun_gpu_probe(
+        "shadow inside top-left",
+        20,
+        20,
+        152,
+        152,
+        152,
+        tolerance=12,
+      ),
+      sun_gpu_probe(
+        "shadow outside grown quad clear",
+        3,
+        32,
+        255,
+        255,
+        255,
+        tolerance=4,
+      ),
+      sun_gpu_probe(
+        "shadow far right clear",
+        60,
+        32,
+        255,
+        255,
+        255,
+        tolerance=4,
+      ),
+    ],
+  )
   [
     fill_rect, fill_rounded, fill_brush_solid, fill_brush_linear, fill_brush_radial,
     stroke_rect, stroke_rounded, stroke_brush_solid, stroke_brush, stroke_brush_radial,
     rect_clip, clip_under_transform, affine_transform, opacity, nested_opacity_transform,
+    shadow,
   ]
 }
 
