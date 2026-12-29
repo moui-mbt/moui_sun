@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "kind": "moui-sun-cpui-probe-pin",
+  "framework": {
+    "id": "cpui",
+    "name": "CPUI",
+    "repository": "https://github.com/DEEIX-AI/cpui",
+    "defaultBranch": "dev",
+    "license": "Apache-2.0",
+    "release": "v0.4.3",
+    "releasePublishedAt": "2026-12-21T03:36:46Z",
+    "tagCommit": "1ae45c625a4f63c00e7c4814a406711393dda7bc",
+    "workspaceRustVersion": "1.89",
+    "workspaceVersion": "0.4.3"
+  },
+  "archive": {
+    "url": "https://github.com/DEEIX-AI/cpui/archive/1ae45c625a4f63c00e7c4814a406711393dda7bc.tar.gz",
+    "sha256": "ec03bc562b9118043b9445204941614925db3b9aa1e7961e30c85af2c6db4a0f",
+    "sizeBytes": 3837911,
+    "note": "Tarball observed in the local probe cache. The SHA-256 must be re-verified by setup.sh on every fresh fetch; a mismatch fails closed."
+  },
+  "probe": {
+    "crate": "cpui-render",
+    "entry": "tools/cpui-probe/probe",
+    "renderer": "cpui_render::Renderer::offscreen_with",
+    "sceneSize": 512,
+    "scaleFactor": 1.0,
+    "fonts": [
+      {
+        "path": "tools/cpui-probe/fonts/Inter-Regular.ttf",
+        "role": "ui",
+        "sha256": "40d692fce188e4471e2b3cba937be967878f631ad3ebbbdcd587687c7ebe0c82"
+      },
+      {
+        "path": "tools/cpui-probe/fonts/Inter-SemiBold.ttf",
+        "role": "ui",
+        "sha256": "78a843fade9d4612a5567302fb595b56976eb5fcebf4fea5a5912d638bafcde3"
+      },
+      {
+        "path": "tools/cpui-probe/fonts/GeistMono-Regular.ttf",
+        "role": "mono",
+        "sha256": "686914333e77a620c85b35481064788deb33fc25f69901bdbf296c1bbc26a7fe"
+      }
+    ],
+    "fontLicenseFiles": [
+      "tools/cpui-probe/fonts/Inter-LICENSE.txt",
+      "tools/cpui-probe/fonts/GeistMono-LICENSE.txt"
+    ]
+  }
+}

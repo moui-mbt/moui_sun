@@ -1,0 +1,75 @@
+{
+  "schemaVersion": 1,
+  "kind": "moui-sun-cpui-probe-equivalence",
+  "source": {
+    "sunScenes": "tests/cpu_bench/scenes.mbt",
+    "cpuiProbe": "tools/cpui-probe/probe/src/main.rs",
+    "sunProtocol": "tools/competitive-bench/README.md (512x512, scale 1.0, warmup 1, samples 7, iterations 1, release)"
+  },
+  "classes": {
+    "geometry-only": ["rect", "rounded"],
+    "geometry-only-raster-differs": ["gradient", "clip", "image"],
+    "cpui-only": ["text"],
+    "unsupported": ["shadow", "transform", "layer"]
+  },
+  "scenes": [
+    {
+      "id": "rect",
+      "class": "geometry-only",
+      "sun": "Clear + 64-cell 56x56 FillRect grid, translucent blue where (row+column)%3==0, else orange",
+      "cpui": "Frame::rect with the same geometry and colours on the Sun Clear background",
+      "difference": "Rasterization (coverage/AA) may differ; geometry, colours and counts match"
+    },
+    {
+      "id": "rounded",
+      "class": "geometry-only",
+      "sun": "Clear + 36 FillRoundedRect/FillRoundedRectBrush with alternating fills and StrokeRoundedRect rings where (row+column)%4==0",
+      "cpui": "Frame::rounded plus Frame::stroke_rounded with the same geometry, colours, radii and 2px width",
+      "difference": "Rasterization may differ; geometry, colours, radii and counts match"
+    },
+    {
+      "id": "gradient",
+      "class": "geometry-only-raster-differs",
+      "sun": "Clear + four 244x244 diagonal rounded gradients plus eight horizontal gradient bars (two-colour linear gradients)",
+      "cpui": "Frame::fill_gradient with the same rects, radii, endpoint colours and angles, laid out over each fill box",
+      "difference": "CPUI interpolates the gradient ramp in linear light and 4x4-dithers it (crates/cpui-render/src/gradient.rs); Sun interpolates in sRGB bytes (moui_sun/graphics/shader.mbt lerp_color). Pixels differ by design; geometry matches."
+    },
+    {
+      "id": "clip",
+      "class": "geometry-only-raster-differs",
+      "sun": "Clear + four PushClip bands (116x496) over 18 oversized FillRoundedRect rows each",
+      "cpui": "Frame::within with the same clip rects and the same 18 rows per band",
+      "difference": "Sun clips at the draw-command level; CPUI clips to a physical-pixel limit. The oversized rows extend 24px past the clip on the left; CPUI's rounded-corner restore path is not exercised because rows are clipped by a plain rect. Geometry matches."
+    },
+    {
+      "id": "image",
+      "class": "geometry-only-raster-differs",
+      "sun": "Clear + eight 120x180 DrawImage draws of a generated 64x64 PNG checkerboard, opacity 0.95, ImageFit::Cover",
+      "cpui": "Frame::pixels_scaled of the same 64x64 checkerboard as straight RGBA, inside Frame::with_opacity(0.95)",
+      "difference": "Sun bilinear-scales the PNG; CPUI's rgba_scaled uses nearest-neighbour fixed-point sampling (crates/cpui-render/src/draw/canvas.rs). Sun's ImageFit::Cover centre-crops the 64x64 source to the 120x180 aspect; CPUI stretches the full source into the rect. Pixels differ."
+    },
+    {
+      "id": "text",
+      "class": "cpui-only",
+      "sun": "Clear + eight 32px weight-600 DrawText runs in 480x50 frames, host-resolved font",
+      "cpui": "Frame::text with the same strings, size, weight and ink colour, baseline = frame top + ascent, embedded Inter (ui stack)",
+      "difference": "CPUI shapes with HarfBuzz (harfrust) against bundled Inter; Sun's text path resolves a different font and shaper. Baseline placement also differs (Sun uses a frame; CPUI uses a baseline). Same strings/size/weight/colour only."
+    },
+    {
+      "id": "shadow",
+      "class": "unsupported",
+      "reason": "Sun pairs four DrawShadow specs (blur 14, offset y=8) with a live PushFilter(Blur(8)) full-surface pass. CPUI's public Frame::shadow draws a single rounded-rect shadow with no covered-card skip for the Sun geometry in this probe, and there is no public live blur filter API at all."
+    },
+    {
+      "id": "transform",
+      "class": "unsupported",
+      "reason": "Sun pushes an arbitrary affine transform (a=0.82, b=0.28, c=-0.28, d=0.82, tx=ty=256) for rotated gradient cards. CPUI's public Frame API offers only integer physical-pixel shifts (shifted) and uniform scale+shift (transformed); there is no general affine transform."
+    },
+    {
+      "id": "layer",
+      "class": "unsupported",
+      "reason": "Sun pushes three full-surface layers with opacity 0.7 and Multiply/Screen blend modes. CPUI's public Frame API has with_opacity (per-part fade, overlaps darken) but no blend modes and no offscreen layer compositing; approximating Multiply/Screen as SourceOver would silently change semantics."
+    }
+  ],
+  "pairing": "No paired ratio is computed against Sun for any scene: no scene is pixel-equivalent, and the competitor-report schema requires all nine scenes with zero unsupported commands and a passed correctness gate. CPUI timings are reported as a CPUI-only workload class (cpui_render offscreen frame) and must not be compared numerically with Sun's raster primitive scene class."
+}
