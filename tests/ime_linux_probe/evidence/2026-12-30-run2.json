@@ -1,0 +1,1563 @@
+{
+  "schemaVersion": 1,
+  "kind": "moui-sun-ime-linux-ibus-composition",
+  "platform": "linux",
+  "route": "scripts/ime-linux/ibus-composition-probe.mjs",
+  "helper": "scripts/ime-linux/ibus-compose-helper.py",
+  "command": "node scripts/ime-linux/ibus-composition-probe.mjs --repeat 2 --out tests/ime_linux_probe/evidence/2026-12-30-run2.json",
+  "repeatCount": 2,
+  "generatedAt": "2026-12-29T23:00:20.298Z",
+  "evidenceBoundary": "xvfb-private-dbus-gtk-ibus-real-engine-composition-not-physical-desktop-not-candidate-ui-not-full-ime-parity",
+  "checksumAlgorithm": "sha256",
+  "checksumScope": "normalized deterministic observation fields; ephemeral session fields excluded",
+  "preflight": {
+    "status": "passed",
+    "stages": [
+      {
+        "stage": "python3",
+        "status": "available",
+        "detail": "/usr/bin/python3 (Python 3.12.3)"
+      },
+      {
+        "stage": "python-gi",
+        "status": "available",
+        "detail": "PyGObject: 3.48.2"
+      },
+      {
+        "stage": "gi-gtk-3.0",
+        "status": "available",
+        "detail": "GTK 3.0 GI: 3.24.41"
+      },
+      {
+        "stage": "gi-ibus-1.0",
+        "status": "available",
+        "detail": "IBus 1.0 GI: IBus GI available"
+      },
+      {
+        "stage": "ibus-daemon",
+        "status": "available",
+        "detail": "/usr/bin/ibus-daemon (ibus-daemon - Version 1.5.29-rc2)"
+      },
+      {
+        "stage": "ibus-cli",
+        "status": "available",
+        "detail": "/usr/bin/ibus (IBus 1.5.29-rc2)"
+      },
+      {
+        "stage": "xvfb",
+        "status": "available",
+        "detail": "Xvfb executable at /usr/bin/Xvfb"
+      },
+      {
+        "stage": "dbus-run-session",
+        "status": "available",
+        "detail": "/usr/bin/dbus-run-session (dbus-run-session 1.14.10 Copyright (C) 2003-2006 Red Hat, Inc. Copyright (C) 2006 Thiago Macieira Copyright © 2011-2012 Nokia Corporation Copyright © 2018, 2021 Ralf Habacker This is free software; see the source for copying conditions. There is NO warranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.)"
+      },
+      {
+        "stage": "xdotool",
+        "status": "available",
+        "detail": "/usr/bin/xdotool (xdotool version 3.20160805.1)"
+      },
+      {
+        "stage": "ibus-engine-simple",
+        "status": "available",
+        "detail": "IBus simple engine binary at /usr/libexec/ibus-engine-simple"
+      },
+      {
+        "stage": "ibus-simple-component",
+        "status": "available",
+        "detail": "org.freedesktop.IBus.Simple version 1.5.29-rc2.20231109 declares xkb:us::eng (English (US), layout us, language en) with exec /usr/libexec/ibus-engine-simple"
+      },
+      {
+        "stage": "gtk-im-module",
+        "status": "available",
+        "detail": "GTK3 IBus IM module at /usr/lib/x86_64-linux-gnu/gtk-3.0/3.0.0/immodules/im-ibus.so"
+      }
+    ],
+    "skippedStage": null,
+    "reason": null
+  },
+  "status": "passed",
+  "reason": "Private Xvfb DBus GTK3 entry received IBus simple-engine preedit updates, committed é, and cancelled preedit without changing the committed entry text.",
+  "observation": {
+    "platform": "linux",
+    "session": {
+      "xvfbDisplayConfigured": true,
+      "privateDbusSessionConfigured": true,
+      "ibusAddressFromIsolatedConfig": true,
+      "isolatedHome": true,
+      "isolatedXdgConfig": true,
+      "isolatedXdgData": true,
+      "isolatedXdgCache": true,
+      "isolatedXdgRuntime": true,
+      "gtkImModuleEnv": "ibus",
+      "gdkBackend": "x11",
+      "xmodifiers": "@im=ibus",
+      "qtImModule": "ibus",
+      "ibusEnableCtrlShiftU": "1",
+      "ibusEnableSyncMode": "1",
+      "noAtBridge": "1",
+      "locale": "C.UTF-8"
+    },
+    "versions": {
+      "platform": "linux",
+      "ibusCli": "IBus 1.5.29-rc2",
+      "ibusDaemon": "ibus-daemon - Version 1.5.29-rc2",
+      "gtk": "3.24.41",
+      "glib": "2.80.0",
+      "gi": "3.48.2",
+      "python": "3.12.3"
+    },
+    "engine": {
+      "requestedName": "xkb:us::eng",
+      "activeName": "xkb:us::eng",
+      "engineListObserved": true,
+      "componentName": "org.freedesktop.IBus.Simple",
+      "componentDescription": "A table based simple engine",
+      "componentVersion": "1.5.29-rc2.20231109",
+      "componentFile": "/usr/share/ibus/component/simple.xml",
+      "componentExec": "/usr/libexec/ibus-engine-simple",
+      "engineBinary": "/usr/libexec/ibus-engine-simple",
+      "engineLongName": "English (US)",
+      "engineDescription": "English (US)",
+      "engineLayout": "us",
+      "engineLanguage": "en",
+      "engineProcessLaunched": true,
+      "engineProcessExe": "/usr/libexec/ibus-engine-simple",
+      "engineDbusObjectObserved": true,
+      "engineSignalInterface": "org.freedesktop.IBus.Engine",
+      "engineObjectPrefix": "/org/freedesktop/IBus/engine/simple/"
+    },
+    "gtk": {
+      "windowTitle": "MoUISunIBusProbeWindow",
+      "widget": "Gtk.Entry",
+      "imModule": "ibus",
+      "imModuleProperty": "ibus",
+      "imModuleFile": "/usr/lib/x86_64-linux-gnu/gtk-3.0/3.0.0/immodules/im-ibus.so",
+      "windowFocusExitCode": 0,
+      "entryFocusGained": true,
+      "x11WindowIdObserved": true,
+      "imContextEvidence": "gtk-entry-im-module-ibus-x11-key-dispatch-drives-real-ibus-engine-preedit-commit-and-entry-text-change"
+    },
+    "fixture": {
+      "text": "",
+      "cursor": 0,
+      "selection": null
+    },
+    "inputSequence": {
+      "commit": {
+        "chord": [
+          "ctrl+shift+u"
+        ],
+        "hexDigits": [
+          "0",
+          "0",
+          "e",
+          "9"
+        ],
+        "commitKey": "space",
+        "expectedPreedit": [
+          "u",
+          "u0",
+          "u00",
+          "u00e",
+          "u00e9"
+        ],
+        "expectedCommitText": "é"
+      },
+      "cancel": {
+        "chord": [
+          "ctrl+shift+u"
+        ],
+        "hexDigits": [
+          "0",
+          "0",
+          "4",
+          "1"
+        ],
+        "cancelKey": "Escape",
+        "expectedPreedit": [
+          "u",
+          "u0",
+          "u00",
+          "u004",
+          "u0041"
+        ]
+      }
+    },
+    "commit": {
+      "preeditUpdates": [
+        {
+          "text": "u",
+          "cursor": 1,
+          "visible": true,
+          "segments": [
+            {
+              "typeCode": 1,
+              "valueCode": 1,
+              "start": 0,
+              "end": 1
+            }
+          ],
+          "mode": 0
+        },
+        {
+          "text": "u0",
+          "cursor": 2,
+          "visible": true,
+          "segments": [
+            {
+              "typeCode": 1,
+              "valueCode": 1,
+              "start": 0,
+              "end": 2
+            }
+          ],
+          "mode": 0
+        },
+        {
+          "text": "u00",
+          "cursor": 3,
+          "visible": true,
+          "segments": [
+            {
+              "typeCode": 1,
+              "valueCode": 1,
+              "start": 0,
+              "end": 3
+            }
+          ],
+          "mode": 0
+        },
+        {
+          "text": "u00e",
+          "cursor": 4,
+          "visible": true,
+          "segments": [
+            {
+              "typeCode": 1,
+              "valueCode": 1,
+              "start": 0,
+              "end": 4
+            }
+          ],
+          "mode": 0
+        },
+        {
+          "text": "u00e9",
+          "cursor": 5,
+          "visible": true,
+          "segments": [
+            {
+              "typeCode": 1,
+              "valueCode": 1,
+              "start": 0,
+              "end": 5
+            }
+          ],
+          "mode": 0
+        }
+      ],
+      "preeditVisibleBeforeCommit": true,
+      "commitEvents": [
+        {
+          "text": "é",
+          "segments": []
+        }
+      ],
+      "hidePreeditEvents": 1,
+      "preeditHiddenAfterCommit": true,
+      "entryBeforeCommit": {
+        "text": "",
+        "cursor": 0,
+        "selection": null
+      },
+      "entryAfterCommit": {
+        "text": "é",
+        "cursor": 1,
+        "selection": null
+      },
+      "entryTextChanged": true,
+      "committedText": "é"
+    },
+    "cancel": {
+      "preeditUpdates": [
+        {
+          "text": "u",
+          "cursor": 1,
+          "visible": true,
+          "segments": [
+            {
+              "typeCode": 1,
+              "valueCode": 1,
+              "start": 0,
+              "end": 1
+            }
+          ],
+          "mode": 0
+        },
+        {
+          "text": "u0",
+          "cursor": 2,
+          "visible": true,
+          "segments": [
+            {
+              "typeCode": 1,
+              "valueCode": 1,
+              "start": 0,
+              "end": 2
+            }
+          ],
+          "mode": 0
+        },
+        {
+          "text": "u00",
+          "cursor": 3,
+          "visible": true,
+          "segments": [
+            {
+              "typeCode": 1,
+              "valueCode": 1,
+              "start": 0,
+              "end": 3
+            }
+          ],
+          "mode": 0
+        },
+        {
+          "text": "u004",
+          "cursor": 4,
+          "visible": true,
+          "segments": [
+            {
+              "typeCode": 1,
+              "valueCode": 1,
+              "start": 0,
+              "end": 4
+            }
+          ],
+          "mode": 0
+        },
+        {
+          "text": "u0041",
+          "cursor": 5,
+          "visible": true,
+          "segments": [
+            {
+              "typeCode": 1,
+              "valueCode": 1,
+              "start": 0,
+              "end": 5
+            }
+          ],
+          "mode": 0
+        }
+      ],
+      "preeditVisibleBeforeCancel": true,
+      "hidePreeditEvents": 1,
+      "commitEvents": [],
+      "noCommitOnCancel": true,
+      "entryBeforeCancel": {
+        "text": "é",
+        "cursor": 1,
+        "selection": null
+      },
+      "entryAfterCancel": {
+        "text": "é",
+        "cursor": 1,
+        "selection": null
+      },
+      "entryTextUnchanged": true,
+      "preeditCleared": true
+    },
+    "entrySnapshots": {
+      "fixture": {
+        "text": "",
+        "cursor": 0,
+        "selection": null
+      },
+      "midCommitPreedit": {
+        "text": "",
+        "cursor": 0,
+        "selection": null
+      },
+      "beforeCommit": {
+        "text": "",
+        "cursor": 0,
+        "selection": null
+      },
+      "afterCommit": {
+        "text": "é",
+        "cursor": 1,
+        "selection": null
+      },
+      "midCancelPreedit": {
+        "text": "é",
+        "cursor": 1,
+        "selection": null
+      },
+      "beforeCancel": {
+        "text": "é",
+        "cursor": 1,
+        "selection": null
+      },
+      "afterCancel": {
+        "text": "é",
+        "cursor": 1,
+        "selection": null
+      }
+    }
+  },
+  "observationChecksum": "8d53c3246b76d6159c10d890b76b54c9c28cab923c41f6979949376ff9746ee7",
+  "runs": [
+    {
+      "runIndex": 1,
+      "status": "passed",
+      "reason": "Private Xvfb DBus GTK3 entry received IBus simple-engine preedit updates, committed é, and cancelled preedit without changing the committed entry text.",
+      "stage": "complete",
+      "observation": {
+        "platform": "linux",
+        "session": {
+          "xvfbDisplayConfigured": true,
+          "privateDbusSessionConfigured": true,
+          "ibusAddressFromIsolatedConfig": true,
+          "isolatedHome": true,
+          "isolatedXdgConfig": true,
+          "isolatedXdgData": true,
+          "isolatedXdgCache": true,
+          "isolatedXdgRuntime": true,
+          "gtkImModuleEnv": "ibus",
+          "gdkBackend": "x11",
+          "xmodifiers": "@im=ibus",
+          "qtImModule": "ibus",
+          "ibusEnableCtrlShiftU": "1",
+          "ibusEnableSyncMode": "1",
+          "noAtBridge": "1",
+          "locale": "C.UTF-8"
+        },
+        "versions": {
+          "platform": "linux",
+          "ibusCli": "IBus 1.5.29-rc2",
+          "ibusDaemon": "ibus-daemon - Version 1.5.29-rc2",
+          "gtk": "3.24.41",
+          "glib": "2.80.0",
+          "gi": "3.48.2",
+          "python": "3.12.3"
+        },
+        "engine": {
+          "requestedName": "xkb:us::eng",
+          "activeName": "xkb:us::eng",
+          "engineListObserved": true,
+          "componentName": "org.freedesktop.IBus.Simple",
+          "componentDescription": "A table based simple engine",
+          "componentVersion": "1.5.29-rc2.20231109",
+          "componentFile": "/usr/share/ibus/component/simple.xml",
+          "componentExec": "/usr/libexec/ibus-engine-simple",
+          "engineBinary": "/usr/libexec/ibus-engine-simple",
+          "engineLongName": "English (US)",
+          "engineDescription": "English (US)",
+          "engineLayout": "us",
+          "engineLanguage": "en",
+          "engineProcessLaunched": true,
+          "engineProcessExe": "/usr/libexec/ibus-engine-simple",
+          "engineDbusObjectObserved": true,
+          "engineSignalInterface": "org.freedesktop.IBus.Engine",
+          "engineObjectPrefix": "/org/freedesktop/IBus/engine/simple/"
+        },
+        "gtk": {
+          "windowTitle": "MoUISunIBusProbeWindow",
+          "widget": "Gtk.Entry",
+          "imModule": "ibus",
+          "imModuleProperty": "ibus",
+          "imModuleFile": "/usr/lib/x86_64-linux-gnu/gtk-3.0/3.0.0/immodules/im-ibus.so",
+          "windowFocusExitCode": 0,
+          "entryFocusGained": true,
+          "x11WindowIdObserved": true,
+          "imContextEvidence": "gtk-entry-im-module-ibus-x11-key-dispatch-drives-real-ibus-engine-preedit-commit-and-entry-text-change"
+        },
+        "fixture": {
+          "text": "",
+          "cursor": 0,
+          "selection": null
+        },
+        "inputSequence": {
+          "commit": {
+            "chord": [
+              "ctrl+shift+u"
+            ],
+            "hexDigits": [
+              "0",
+              "0",
+              "e",
+              "9"
+            ],
+            "commitKey": "space",
+            "expectedPreedit": [
+              "u",
+              "u0",
+              "u00",
+              "u00e",
+              "u00e9"
+            ],
+            "expectedCommitText": "é"
+          },
+          "cancel": {
+            "chord": [
+              "ctrl+shift+u"
+            ],
+            "hexDigits": [
+              "0",
+              "0",
+              "4",
+              "1"
+            ],
+            "cancelKey": "Escape",
+            "expectedPreedit": [
+              "u",
+              "u0",
+              "u00",
+              "u004",
+              "u0041"
+            ]
+          }
+        },
+        "commit": {
+          "preeditUpdates": [
+            {
+              "text": "u",
+              "cursor": 1,
+              "visible": true,
+              "segments": [
+                {
+                  "typeCode": 1,
+                  "valueCode": 1,
+                  "start": 0,
+                  "end": 1
+                }
+              ],
+              "mode": 0
+            },
+            {
+              "text": "u0",
+              "cursor": 2,
+              "visible": true,
+              "segments": [
+                {
+                  "typeCode": 1,
+                  "valueCode": 1,
+                  "start": 0,
+                  "end": 2
+                }
+              ],
+              "mode": 0
+            },
+            {
+              "text": "u00",
+              "cursor": 3,
+              "visible": true,
+              "segments": [
+                {
+                  "typeCode": 1,
+                  "valueCode": 1,
+                  "start": 0,
+                  "end": 3
+                }
+              ],
+              "mode": 0
+            },
+            {
+              "text": "u00e",
+              "cursor": 4,
+              "visible": true,
+              "segments": [
+                {
+                  "typeCode": 1,
+                  "valueCode": 1,
+                  "start": 0,
+                  "end": 4
+                }
+              ],
+              "mode": 0
+            },
+            {
+              "text": "u00e9",
+              "cursor": 5,
+              "visible": true,
+              "segments": [
+                {
+                  "typeCode": 1,
+                  "valueCode": 1,
+                  "start": 0,
+                  "end": 5
+                }
+              ],
+              "mode": 0
+            }
+          ],
+          "preeditVisibleBeforeCommit": true,
+          "commitEvents": [
+            {
+              "text": "é",
+              "segments": []
+            }
+          ],
+          "hidePreeditEvents": 1,
+          "preeditHiddenAfterCommit": true,
+          "entryBeforeCommit": {
+            "text": "",
+            "cursor": 0,
+            "selection": null
+          },
+          "entryAfterCommit": {
+            "text": "é",
+            "cursor": 1,
+            "selection": null
+          },
+          "entryTextChanged": true,
+          "committedText": "é"
+        },
+        "cancel": {
+          "preeditUpdates": [
+            {
+              "text": "u",
+              "cursor": 1,
+              "visible": true,
+              "segments": [
+                {
+                  "typeCode": 1,
+                  "valueCode": 1,
+                  "start": 0,
+                  "end": 1
+                }
+              ],
+              "mode": 0
+            },
+            {
+              "text": "u0",
+              "cursor": 2,
+              "visible": true,
+              "segments": [
+                {
+                  "typeCode": 1,
+                  "valueCode": 1,
+                  "start": 0,
+                  "end": 2
+                }
+              ],
+              "mode": 0
+            },
+            {
+              "text": "u00",
+              "cursor": 3,
+              "visible": true,
+              "segments": [
+                {
+                  "typeCode": 1,
+                  "valueCode": 1,
+                  "start": 0,
+                  "end": 3
+                }
+              ],
+              "mode": 0
+            },
+            {
+              "text": "u004",
+              "cursor": 4,
+              "visible": true,
+              "segments": [
+                {
+                  "typeCode": 1,
+                  "valueCode": 1,
+                  "start": 0,
+                  "end": 4
+                }
+              ],
+              "mode": 0
+            },
+            {
+              "text": "u0041",
+              "cursor": 5,
+              "visible": true,
+              "segments": [
+                {
+                  "typeCode": 1,
+                  "valueCode": 1,
+                  "start": 0,
+                  "end": 5
+                }
+              ],
+              "mode": 0
+            }
+          ],
+          "preeditVisibleBeforeCancel": true,
+          "hidePreeditEvents": 1,
+          "commitEvents": [],
+          "noCommitOnCancel": true,
+          "entryBeforeCancel": {
+            "text": "é",
+            "cursor": 1,
+            "selection": null
+          },
+          "entryAfterCancel": {
+            "text": "é",
+            "cursor": 1,
+            "selection": null
+          },
+          "entryTextUnchanged": true,
+          "preeditCleared": true
+        },
+        "entrySnapshots": {
+          "fixture": {
+            "text": "",
+            "cursor": 0,
+            "selection": null
+          },
+          "midCommitPreedit": {
+            "text": "",
+            "cursor": 0,
+            "selection": null
+          },
+          "beforeCommit": {
+            "text": "",
+            "cursor": 0,
+            "selection": null
+          },
+          "afterCommit": {
+            "text": "é",
+            "cursor": 1,
+            "selection": null
+          },
+          "midCancelPreedit": {
+            "text": "é",
+            "cursor": 1,
+            "selection": null
+          },
+          "beforeCancel": {
+            "text": "é",
+            "cursor": 1,
+            "selection": null
+          },
+          "afterCancel": {
+            "text": "é",
+            "cursor": 1,
+            "selection": null
+          }
+        }
+      },
+      "observationChecksum": "8d53c3246b76d6159c10d890b76b54c9c28cab923c41f6979949376ff9746ee7",
+      "session": {
+        "display": ":164",
+        "xvfbPid": 3404991,
+        "dbusRunSessionLaunched": true,
+        "dbusRunSessionCommand": [
+          "dbus-run-session",
+          "--",
+          "sh",
+          "-c",
+          "printf \"%s\\n\" \"$DBUS_SESSION_BUS_ADDRESS\" > \"$1\"; shift; exec \"$@\"",
+          "sh",
+          "artifacts/ime-linux/run-1-KB4UP2/dbus-session-address.txt",
+          "python3",
+          "scripts/ime-linux/ibus-compose-helper.py",
+          "--raw-out",
+          "artifacts/ime-linux/run-1-KB4UP2/raw-helper.json",
+          "--temp-root",
+          "/tmp/moui-gtk-ibus-K6J0yu",
+          "--probe-display",
+          ":164"
+        ],
+        "dbusSessionAddress": "unix:path=/tmp/dbus-nWMZwJE1CQ,guid=4ce805518f0177ca1a0942c66b343b84",
+        "dbusSessionExited": true,
+        "privateBusSocketRemoved": true,
+        "isolatedEnvironment": true,
+        "helperExitCode": 0,
+        "helperSignal": null,
+        "helperTimedOut": false
+      },
+      "runtime": {
+        "ibusAddress": "unix:path=/tmp/moui-gtk-ibus-K6J0yu/cache/ibus/dbus-UkYe5P4P,guid=37b6443955461d1db593a0266b343b84",
+        "daemonPid": 3404999,
+        "enginePids": [
+          3405027
+        ],
+        "engineProcessExe": "/usr/libexec/ibus-engine-simple",
+        "engineSignalSender": ":1.4",
+        "x11WindowId": 2097155,
+        "helperStartedAt": "2026-12-29T23:00:20.629Z",
+        "helperFinishedAt": "2026-12-29T23:00:25.861Z",
+        "helperDurationMs": 5232,
+        "xvfbStartedAt": "2026-12-29T23:00:20.629Z",
+        "xvfbFinishedAt": "2026-12-29T23:00:25.904Z",
+        "tempRoot": "/tmp/moui-gtk-ibus-K6J0yu",
+        "tempRootRemoved": true,
+        "rawHelperReportPath": "artifacts/ime-linux/run-1-KB4UP2/raw-helper.json",
+        "logs": [
+          "artifacts/ime-linux/run-1-KB4UP2/helper.log",
+          "artifacts/ime-linux/run-1-KB4UP2/xvfb.log"
+        ]
+      },
+      "inputCommands": [
+        {
+          "phase": "commit-chord",
+          "args": [
+            "key",
+            "--clearmodifiers",
+            "--delay",
+            "120",
+            "ctrl+shift+u"
+          ],
+          "exitCode": 0
+        },
+        {
+          "phase": "commit-digit-0",
+          "args": [
+            "key",
+            "--delay",
+            "120",
+            "0"
+          ],
+          "exitCode": 0
+        },
+        {
+          "phase": "commit-digit-0",
+          "args": [
+            "key",
+            "--delay",
+            "120",
+            "0"
+          ],
+          "exitCode": 0
+        },
+        {
+          "phase": "commit-digit-e",
+          "args": [
+            "key",
+            "--delay",
+            "120",
+            "e"
+          ],
+          "exitCode": 0
+        },
+        {
+          "phase": "commit-digit-9",
+          "args": [
+            "key",
+            "--delay",
+            "120",
+            "9"
+          ],
+          "exitCode": 0
+        },
+        {
+          "phase": "commit-space",
+          "args": [
+            "key",
+            "--delay",
+            "120",
+            "space"
+          ],
+          "exitCode": 0
+        },
+        {
+          "phase": "cancel-chord",
+          "args": [
+            "key",
+            "--clearmodifiers",
+            "--delay",
+            "120",
+            "ctrl+shift+u"
+          ],
+          "exitCode": 0
+        },
+        {
+          "phase": "cancel-digit-0",
+          "args": [
+            "key",
+            "--delay",
+            "120",
+            "0"
+          ],
+          "exitCode": 0
+        },
+        {
+          "phase": "cancel-digit-0",
+          "args": [
+            "key",
+            "--delay",
+            "120",
+            "0"
+          ],
+          "exitCode": 0
+        },
+        {
+          "phase": "cancel-digit-4",
+          "args": [
+            "key",
+            "--delay",
+            "120",
+            "4"
+          ],
+          "exitCode": 0
+        },
+        {
+          "phase": "cancel-digit-1",
+          "args": [
+            "key",
+            "--delay",
+            "120",
+            "1"
+          ],
+          "exitCode": 0
+        },
+        {
+          "phase": "cancel-escape",
+          "args": [
+            "key",
+            "--delay",
+            "120",
+            "Escape"
+          ],
+          "exitCode": 0
+        }
+      ],
+      "cleanup": {
+        "helperExitCode": 0,
+        "helperSignal": null,
+        "helperTimedOut": false,
+        "xvfbStopped": true,
+        "displaySocketRemoved": true,
+        "dbusSessionExited": true,
+        "privateBusSocketRemoved": true,
+        "daemonStopped": true,
+        "engineStopped": true,
+        "windowDestroyed": true,
+        "gtkConnectionClosed": true,
+        "ibusObserverUnsubscribed": true,
+        "tempRootRemoved": true,
+        "leakedProcesses": []
+      },
+      "diagnostics": {
+        "gtkWarnings": [
+          {
+            "tool": "IBUS",
+            "level": "WARNING",
+            "message": "ibus_input_context_post_process_key_event: Type 'h' is not supported.",
+            "occurrences": 2
+          }
+        ],
+        "fatalLines": [],
+        "lineCount": 20
+      }
+    },
+    {
+      "runIndex": 2,
+      "status": "passed",
+      "reason": "Private Xvfb DBus GTK3 entry received IBus simple-engine preedit updates, committed é, and cancelled preedit without changing the committed entry text.",
+      "stage": "complete",
+      "observation": {
+        "platform": "linux",
+        "session": {
+          "xvfbDisplayConfigured": true,
+          "privateDbusSessionConfigured": true,
+          "ibusAddressFromIsolatedConfig": true,
+          "isolatedHome": true,
+          "isolatedXdgConfig": true,
+          "isolatedXdgData": true,
+          "isolatedXdgCache": true,
+          "isolatedXdgRuntime": true,
+          "gtkImModuleEnv": "ibus",
+          "gdkBackend": "x11",
+          "xmodifiers": "@im=ibus",
+          "qtImModule": "ibus",
+          "ibusEnableCtrlShiftU": "1",
+          "ibusEnableSyncMode": "1",
+          "noAtBridge": "1",
+          "locale": "C.UTF-8"
+        },
+        "versions": {
+          "platform": "linux",
+          "ibusCli": "IBus 1.5.29-rc2",
+          "ibusDaemon": "ibus-daemon - Version 1.5.29-rc2",
+          "gtk": "3.24.41",
+          "glib": "2.80.0",
+          "gi": "3.48.2",
+          "python": "3.12.3"
+        },
+        "engine": {
+          "requestedName": "xkb:us::eng",
+          "activeName": "xkb:us::eng",
+          "engineListObserved": true,
+          "componentName": "org.freedesktop.IBus.Simple",
+          "componentDescription": "A table based simple engine",
+          "componentVersion": "1.5.29-rc2.20231109",
+          "componentFile": "/usr/share/ibus/component/simple.xml",
+          "componentExec": "/usr/libexec/ibus-engine-simple",
+          "engineBinary": "/usr/libexec/ibus-engine-simple",
+          "engineLongName": "English (US)",
+          "engineDescription": "English (US)",
+          "engineLayout": "us",
+          "engineLanguage": "en",
+          "engineProcessLaunched": true,
+          "engineProcessExe": "/usr/libexec/ibus-engine-simple",
+          "engineDbusObjectObserved": true,
+          "engineSignalInterface": "org.freedesktop.IBus.Engine",
+          "engineObjectPrefix": "/org/freedesktop/IBus/engine/simple/"
+        },
+        "gtk": {
+          "windowTitle": "MoUISunIBusProbeWindow",
+          "widget": "Gtk.Entry",
+          "imModule": "ibus",
+          "imModuleProperty": "ibus",
+          "imModuleFile": "/usr/lib/x86_64-linux-gnu/gtk-3.0/3.0.0/immodules/im-ibus.so",
+          "windowFocusExitCode": 0,
+          "entryFocusGained": true,
+          "x11WindowIdObserved": true,
+          "imContextEvidence": "gtk-entry-im-module-ibus-x11-key-dispatch-drives-real-ibus-engine-preedit-commit-and-entry-text-change"
+        },
+        "fixture": {
+          "text": "",
+          "cursor": 0,
+          "selection": null
+        },
+        "inputSequence": {
+          "commit": {
+            "chord": [
+              "ctrl+shift+u"
+            ],
+            "hexDigits": [
+              "0",
+              "0",
+              "e",
+              "9"
+            ],
+            "commitKey": "space",
+            "expectedPreedit": [
+              "u",
+              "u0",
+              "u00",
+              "u00e",
+              "u00e9"
+            ],
+            "expectedCommitText": "é"
+          },
+          "cancel": {
+            "chord": [
+              "ctrl+shift+u"
+            ],
+            "hexDigits": [
+              "0",
+              "0",
+              "4",
+              "1"
+            ],
+            "cancelKey": "Escape",
+            "expectedPreedit": [
+              "u",
+              "u0",
+              "u00",
+              "u004",
+              "u0041"
+            ]
+          }
+        },
+        "commit": {
+          "preeditUpdates": [
+            {
+              "text": "u",
+              "cursor": 1,
+              "visible": true,
+              "segments": [
+                {
+                  "typeCode": 1,
+                  "valueCode": 1,
+                  "start": 0,
+                  "end": 1
+                }
+              ],
+              "mode": 0
+            },
+            {
+              "text": "u0",
+              "cursor": 2,
+              "visible": true,
+              "segments": [
+                {
+                  "typeCode": 1,
+                  "valueCode": 1,
+                  "start": 0,
+                  "end": 2
+                }
+              ],
+              "mode": 0
+            },
+            {
+              "text": "u00",
+              "cursor": 3,
+              "visible": true,
+              "segments": [
+                {
+                  "typeCode": 1,
+                  "valueCode": 1,
+                  "start": 0,
+                  "end": 3
+                }
+              ],
+              "mode": 0
+            },
+            {
+              "text": "u00e",
+              "cursor": 4,
+              "visible": true,
+              "segments": [
+                {
+                  "typeCode": 1,
+                  "valueCode": 1,
+                  "start": 0,
+                  "end": 4
+                }
+              ],
+              "mode": 0
+            },
+            {
+              "text": "u00e9",
+              "cursor": 5,
+              "visible": true,
+              "segments": [
+                {
+                  "typeCode": 1,
+                  "valueCode": 1,
+                  "start": 0,
+                  "end": 5
+                }
+              ],
+              "mode": 0
+            }
+          ],
+          "preeditVisibleBeforeCommit": true,
+          "commitEvents": [
+            {
+              "text": "é",
+              "segments": []
+            }
+          ],
+          "hidePreeditEvents": 1,
+          "preeditHiddenAfterCommit": true,
+          "entryBeforeCommit": {
+            "text": "",
+            "cursor": 0,
+            "selection": null
+          },
+          "entryAfterCommit": {
+            "text": "é",
+            "cursor": 1,
+            "selection": null
+          },
+          "entryTextChanged": true,
+          "committedText": "é"
+        },
+        "cancel": {
+          "preeditUpdates": [
+            {
+              "text": "u",
+              "cursor": 1,
+              "visible": true,
+              "segments": [
+                {
+                  "typeCode": 1,
+                  "valueCode": 1,
+                  "start": 0,
+                  "end": 1
+                }
+              ],
+              "mode": 0
+            },
+            {
+              "text": "u0",
+              "cursor": 2,
+              "visible": true,
+              "segments": [
+                {
+                  "typeCode": 1,
+                  "valueCode": 1,
+                  "start": 0,
+                  "end": 2
+                }
+              ],
+              "mode": 0
+            },
+            {
+              "text": "u00",
+              "cursor": 3,
+              "visible": true,
+              "segments": [
+                {
+                  "typeCode": 1,
+                  "valueCode": 1,
+                  "start": 0,
+                  "end": 3
+                }
+              ],
+              "mode": 0
+            },
+            {
+              "text": "u004",
+              "cursor": 4,
+              "visible": true,
+              "segments": [
+                {
+                  "typeCode": 1,
+                  "valueCode": 1,
+                  "start": 0,
+                  "end": 4
+                }
+              ],
+              "mode": 0
+            },
+            {
+              "text": "u0041",
+              "cursor": 5,
+              "visible": true,
+              "segments": [
+                {
+                  "typeCode": 1,
+                  "valueCode": 1,
+                  "start": 0,
+                  "end": 5
+                }
+              ],
+              "mode": 0
+            }
+          ],
+          "preeditVisibleBeforeCancel": true,
+          "hidePreeditEvents": 1,
+          "commitEvents": [],
+          "noCommitOnCancel": true,
+          "entryBeforeCancel": {
+            "text": "é",
+            "cursor": 1,
+            "selection": null
+          },
+          "entryAfterCancel": {
+            "text": "é",
+            "cursor": 1,
+            "selection": null
+          },
+          "entryTextUnchanged": true,
+          "preeditCleared": true
+        },
+        "entrySnapshots": {
+          "fixture": {
+            "text": "",
+            "cursor": 0,
+            "selection": null
+          },
+          "midCommitPreedit": {
+            "text": "",
+            "cursor": 0,
+            "selection": null
+          },
+          "beforeCommit": {
+            "text": "",
+            "cursor": 0,
+            "selection": null
+          },
+          "afterCommit": {
+            "text": "é",
+            "cursor": 1,
+            "selection": null
+          },
+          "midCancelPreedit": {
+            "text": "é",
+            "cursor": 1,
+            "selection": null
+          },
+          "beforeCancel": {
+            "text": "é",
+            "cursor": 1,
+            "selection": null
+          },
+          "afterCancel": {
+            "text": "é",
+            "cursor": 1,
+            "selection": null
+          }
+        }
+      },
+      "observationChecksum": "8d53c3246b76d6159c10d890b76b54c9c28cab923c41f6979949376ff9746ee7",
+      "session": {
+        "display": ":166",
+        "xvfbPid": 3405074,
+        "dbusRunSessionLaunched": true,
+        "dbusRunSessionCommand": [
+          "dbus-run-session",
+          "--",
+          "sh",
+          "-c",
+          "printf \"%s\\n\" \"$DBUS_SESSION_BUS_ADDRESS\" > \"$1\"; shift; exec \"$@\"",
+          "sh",
+          "artifacts/ime-linux/run-2-7XVZOq/dbus-session-address.txt",
+          "python3",
+          "scripts/ime-linux/ibus-compose-helper.py",
+          "--raw-out",
+          "artifacts/ime-linux/run-2-7XVZOq/raw-helper.json",
+          "--temp-root",
+          "/tmp/moui-gtk-ibus-x0onp6",
+          "--probe-display",
+          ":166"
+        ],
+        "dbusSessionAddress": "unix:path=/tmp/dbus-S0oWBoAV1u,guid=49e7e8b0451f16120ba874cb6b343b8a",
+        "dbusSessionExited": true,
+        "privateBusSocketRemoved": true,
+        "isolatedEnvironment": true,
+        "helperExitCode": 0,
+        "helperSignal": null,
+        "helperTimedOut": false
+      },
+      "runtime": {
+        "ibusAddress": "unix:path=/tmp/moui-gtk-ibus-x0onp6/cache/ibus/dbus-tGwDeJi9,guid=82aed68055b8e5e195aa4f2a6b343b8a",
+        "daemonPid": 3405082,
+        "enginePids": [
+          3405110
+        ],
+        "engineProcessExe": "/usr/libexec/ibus-engine-simple",
+        "engineSignalSender": ":1.4",
+        "x11WindowId": 2097155,
+        "helperStartedAt": "2026-12-29T23:00:26.007Z",
+        "helperFinishedAt": "2026-12-29T23:00:31.258Z",
+        "helperDurationMs": 5251,
+        "xvfbStartedAt": "2026-12-29T23:00:26.007Z",
+        "xvfbFinishedAt": "2026-12-29T23:00:31.264Z",
+        "tempRoot": "/tmp/moui-gtk-ibus-x0onp6",
+        "tempRootRemoved": true,
+        "rawHelperReportPath": "artifacts/ime-linux/run-2-7XVZOq/raw-helper.json",
+        "logs": [
+          "artifacts/ime-linux/run-2-7XVZOq/helper.log",
+          "artifacts/ime-linux/run-2-7XVZOq/xvfb.log"
+        ]
+      },
+      "inputCommands": [
+        {
+          "phase": "commit-chord",
+          "args": [
+            "key",
+            "--clearmodifiers",
+            "--delay",
+            "120",
+            "ctrl+shift+u"
+          ],
+          "exitCode": 0
+        },
+        {
+          "phase": "commit-digit-0",
+          "args": [
+            "key",
+            "--delay",
+            "120",
+            "0"
+          ],
+          "exitCode": 0
+        },
+        {
+          "phase": "commit-digit-0",
+          "args": [
+            "key",
+            "--delay",
+            "120",
+            "0"
+          ],
+          "exitCode": 0
+        },
+        {
+          "phase": "commit-digit-e",
+          "args": [
+            "key",
+            "--delay",
+            "120",
+            "e"
+          ],
+          "exitCode": 0
+        },
+        {
+          "phase": "commit-digit-9",
+          "args": [
+            "key",
+            "--delay",
+            "120",
+            "9"
+          ],
+          "exitCode": 0
+        },
+        {
+          "phase": "commit-space",
+          "args": [
+            "key",
+            "--delay",
+            "120",
+            "space"
+          ],
+          "exitCode": 0
+        },
+        {
+          "phase": "cancel-chord",
+          "args": [
+            "key",
+            "--clearmodifiers",
+            "--delay",
+            "120",
+            "ctrl+shift+u"
+          ],
+          "exitCode": 0
+        },
+        {
+          "phase": "cancel-digit-0",
+          "args": [
+            "key",
+            "--delay",
+            "120",
+            "0"
+          ],
+          "exitCode": 0
+        },
+        {
+          "phase": "cancel-digit-0",
+          "args": [
+            "key",
+            "--delay",
+            "120",
+            "0"
+          ],
+          "exitCode": 0
+        },
+        {
+          "phase": "cancel-digit-4",
+          "args": [
+            "key",
+            "--delay",
+            "120",
+            "4"
+          ],
+          "exitCode": 0
+        },
+        {
+          "phase": "cancel-digit-1",
+          "args": [
+            "key",
+            "--delay",
+            "120",
+            "1"
+          ],
+          "exitCode": 0
+        },
+        {
+          "phase": "cancel-escape",
+          "args": [
+            "key",
+            "--delay",
+            "120",
+            "Escape"
+          ],
+          "exitCode": 0
+        }
+      ],
+      "cleanup": {
+        "helperExitCode": 0,
+        "helperSignal": null,
+        "helperTimedOut": false,
+        "xvfbStopped": true,
+        "displaySocketRemoved": true,
+        "dbusSessionExited": true,
+        "privateBusSocketRemoved": true,
+        "daemonStopped": true,
+        "engineStopped": true,
+        "windowDestroyed": true,
+        "gtkConnectionClosed": true,
+        "ibusObserverUnsubscribed": true,
+        "tempRootRemoved": true,
+        "leakedProcesses": []
+      },
+      "diagnostics": {
+        "gtkWarnings": [
+          {
+            "tool": "IBUS",
+            "level": "WARNING",
+            "message": "ibus_input_context_post_process_key_event: Type 'h' is not supported.",
+            "occurrences": 2
+          }
+        ],
+        "fatalLines": [],
+        "lineCount": 19
+      }
+    }
+  ],
+  "repeat": {
+    "requestedCount": 2,
+    "attemptedRuns": 2,
+    "passedRuns": 2,
+    "identical": true,
+    "observationFieldsIdentical": true,
+    "checksumIdentical": true,
+    "comparedFields": [
+      "observation",
+      "observationChecksum"
+    ],
+    "ephemeralFieldsExcluded": [
+      "generatedAt",
+      "display",
+      "xvfbPid",
+      "dbusRunSessionCommand",
+      "dbusSessionAddress",
+      "ibusAddress",
+      "daemonPid",
+      "enginePids",
+      "engineSignalSender",
+      "x11WindowId",
+      "helperStartedAt",
+      "helperFinishedAt",
+      "helperDurationMs",
+      "xvfbStartedAt",
+      "xvfbFinishedAt",
+      "tempRoot",
+      "logs",
+      "rawHelperReportPath"
+    ]
+  },
+  "claims": {
+    "imeCompositionObserved": true,
+    "realIbusEngineObserved": true,
+    "gtkImContextObserved": true,
+    "preeditObserved": true,
+    "commitObserved": true,
+    "cancelObserved": true,
+    "candidateWindowUiObserved": false,
+    "physicalDesktopL3Observed": false,
+    "fullImeParityObserved": false,
+    "fullCrossPlatformParity": false,
+    "externalMacosSessionObserved": false,
+    "windowsImeSessionObserved": false,
+    "mobileInputParityObserved": false,
+    "timingClaimObserved": false,
+    "gatePassClaimed": false,
+    "superiorityClaimObserved": false
+  },
+  "cleanup": {
+    "sessionsAttempted": 2,
+    "allSessionsCleaned": true,
+    "leakedProcesses": [],
+    "stages": [
+      "xvfb",
+      "dbus-run-session",
+      "ibus-daemon",
+      "ibus-engine-simple",
+      "gtk-window",
+      "temp-root"
+    ]
+  },
+  "logs": [
+    "artifacts/ime-linux/run-1-KB4UP2/helper.log",
+    "artifacts/ime-linux/run-1-KB4UP2/xvfb.log",
+    "artifacts/ime-linux/run-2-7XVZOq/helper.log",
+    "artifacts/ime-linux/run-2-7XVZOq/xvfb.log"
+  ],
+  "skippedStage": null,
+  "failureStage": null
+}

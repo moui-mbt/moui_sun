@@ -12,6 +12,9 @@ packages=(
   python3-gi
   gir1.2-gtk-3.0
   gir1.2-atspi-2.0
+  gir1.2-ibus-1.0
+  ibus
+  ibus-gtk3
   libwayland-dev
   libwayland-bin
   wayland-protocols
@@ -21,6 +24,7 @@ packages=(
   dbus-daemon
   dbus-x11
   at-spi2-core
+  xdotool
   libgtk-3-dev
   zlib1g-dev
   libx11-dev

@@ -204,6 +204,20 @@ jobs:
         shell: bash
         run: node scripts/ime-desktop/validate-report.mjs artifacts/ime-desktop/linux-build.json --platform linux
 
+      - name: Test Linux GTK/IBus composition probe tooling
+        shell: bash
+        run: node --test tests/ime_linux_probe/validate-report.test.mjs tests/ime_linux_probe/ibus-composition-probe.test.mjs
+
+      - name: Run Linux GTK3/IBus composition probe twice
+        shell: bash
+        timeout-minutes: 10
+        run: |
+          node scripts/ime-linux/ibus-composition-probe.mjs --repeat 2 --out artifacts/ime-linux/report.json
+          node scripts/ime-linux/validate-report.mjs artifacts/ime-linux/report.json
+          node scripts/ime-linux/ibus-composition-probe.mjs --repeat 2 --out artifacts/ime-linux-repeat/report.json --artifact-dir artifacts/ime-linux-repeat
+          node scripts/ime-linux/validate-report.mjs artifacts/ime-linux-repeat/report.json
+          node -e 'const fs = require("node:fs"); const first = JSON.parse(fs.readFileSync("artifacts/ime-linux/report.json", "utf8")); const second = JSON.parse(fs.readFileSync("artifacts/ime-linux-repeat/report.json", "utf8")); if (first.status !== second.status) { console.error("Linux GTK/IBus probe statuses differ across runs: " + first.status + " vs " + second.status); process.exit(1); } if (first.status === "passed" && (!first.repeat.identical || !second.repeat.identical || first.observationChecksum !== second.observationChecksum)) { console.error("Linux GTK/IBus probe repeat mismatch: " + first.observationChecksum + " vs " + second.observationChecksum); process.exit(1); } if (first.status === "skipped" && (first.skippedStage !== second.skippedStage || first.reason !== second.reason)) { console.error("Linux GTK/IBus probe SKIP stages differ across runs"); process.exit(1); } console.log("Linux GTK/IBus probe cross-run status: " + first.status + "; checksum: " + (first.observationChecksum ?? "null"));'
+
       - name: Run IME core proof twice and require byte-identical reports
         shell: bash
         timeout-minutes: 5
@@ -468,6 +482,8 @@ jobs:
             MoUI-Sun/artifacts/ime-desktop/
             MoUI-Sun/artifacts/ime/
             MoUI-Sun/artifacts/ime-hosts/
+            MoUI-Sun/artifacts/ime-linux/
+            MoUI-Sun/artifacts/ime-linux-repeat/
           if-no-files-found: warn
 
       - name: Upload Linux text shaping evidence

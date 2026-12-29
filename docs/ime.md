@@ -9,9 +9,12 @@ a typed availability probe, and deterministic seam tests. Historical pre-final
 PR #36 CI run `50618941578` observed all three desktop build/link routes and deterministic
 seams, and the macOS fixture smoke recorded the required AppKit
 `NSTextInputClient` markers plus its composition visual marker under
-`behavior-evidence-not-physical-desktop-L3`. No external macOS input-method
-session, real Windows or Linux input-method composition session, or
-candidate-window UI rendering has been observed.
+`behavior-evidence-not-physical-desktop-L3`. A bounded local Linux GTK3 + IBus
+composition probe observed a real GTK IM-context composition transaction on
+2026-12-30 under Xvfb and a private D-Bus session (see "Bounded Linux GTK3 +
+IBus composition probe" below). No external macOS input-method session, real
+Windows IMM32/TSF composition session, candidate-window UI rendering, or
+physical-desktop L3 presentation has been observed.
 
 PR #36 later merged in commit `4fe0a15f074b7308f4b3d7ba056313dbadefbf6d`; its
 final PR head `398a16fb770d030ac69cc8f6c9ccf85e25208ae3` passed CI run
@@ -355,20 +358,83 @@ Historical main CI run `50534867927` macOS job `155929363850` at commit
 boundary `behavior-evidence-not-physical-desktop-L3`. That result predates the
 portable core/adapters and remains macOS-only behavior evidence.
 
+## Bounded Linux GTK3 + IBus composition probe
+
+On 2026-12-30, the bounded probe observed a real GTK3 IM-context + IBus
+composition transaction under Xvfb and a private D-Bus session on Ubuntu
+24.04.3 LTS. Two independent probe invocations each ran two private sessions
+(displays `:164` and `:166`, `1024x768x24`) with isolated `HOME`/XDG
+directories, `GTK_IM_MODULE=ibus`, `GDK_BACKEND=x11`, `XMODIFIERS=@im=ibus`,
+`QT_IM_MODULE=ibus`, and `ibus-daemon --single --panel=disable --config=disable
+--emoji-extension=disable --cache=none --desktop=xvfb`. Each session activated
+the installed real engine `xkb:us::eng` (`org.freedesktop.IBus.Simple`
+`1.5.29-rc2.20231109`, exec `/usr/libexec/ibus-engine-simple`) and focused a
+`Gtk.Entry` with `im-module=ibus` through `im-ibus.so` and `xdotool`.
+
+Observed versions were IBus `1.5.29-rc2` (CLI and daemon), GTK `3.24.41`,
+GLib `2.80.0`, PyGObject `3.48.2`, Python `3.12.3`, `xdotool` `3.20160805.1`,
+and `dbus-run-session` `1.14.10`. In all four sessions, `xdotool` dispatched
+`Ctrl+Shift+U`, hex digits `0 0 e 9`, and `space`: the engine emitted visible
+preedit updates `u`, `u0`, `u00`, `u00e`, `u00e9` followed by `CommitText("é")`
+and `HidePreeditText`; the GTK entry changed from `text=""`, cursor `0`,
+selection `null` to `text="é"`, cursor `1`, selection `null`. A second sequence
+(`Ctrl+Shift+U`, `0 0 4 1`, `Escape`) emitted preedit updates `u`, `u0`, `u00`,
+`u004`, `u0041` and `HidePreeditText` with zero `CommitText` events; the entry
+remained `text="é"`, cursor `1`, selection `null`, and preedit cleared. Engine
+D-Bus signals from sender `:1.4` on interface `org.freedesktop.IBus.Engine` and
+object prefix `/org/freedesktop/IBus/engine/simple/` were observed directly.
+The helper logs record two `IBUS-WARNING: ibus_input_context_post_process_key_event:
+Type 'h' is not supported.` lines per session and no fatal lines.
+
+Normalized observations and SHA-256 checksum
+`8d53c3246b76d6159c10d890b76b54c9c28cab923c41f6979949376ff9746ee7` were
+identical across all four sessions; ephemeral fields (timestamps, displays,
+PIDs, addresses, runtime directories, log paths) were excluded. Every session
+cleaned up Xvfb, private D-Bus, IBus daemon, engine, GTK window, observer, and
+temporary runtime root with no leaked processes.
+
+Probe and strict validator commands:
+
+```sh
+node --test tests/ime_linux_probe/validate-report.test.mjs \
+  tests/ime_linux_probe/ibus-composition-probe.test.mjs
+node scripts/ime-linux/ibus-composition-probe.mjs --repeat 2 \
+  --out artifacts/ime-linux/report.json
+node scripts/ime-linux/validate-report.mjs artifacts/ime-linux/report.json
+```
+
+CI installs `gir1.2-ibus-1.0`, `ibus`, `ibus-gtk3`, and `xdotool` through
+`scripts/set_linux_deps.sh`, runs the probe twice in independent artifact
+directories, validates both reports, requires equal status and checksum, and
+uploads them under `moui-sun-linux-ime-evidence`. Checked-in evidence is
+`tests/ime_linux_probe/evidence/2026-12-30-run1.json`,
+`tests/ime_linux_probe/evidence/2026-12-30-run2.json`, and the run/repeat
+markdown files alongside them.
+
+The bounded boundary is
+`xvfb-private-dbus-gtk-ibus-real-engine-composition-not-physical-desktop-not-candidate-ui-not-full-ime-parity`.
+This is real GTK IM-context and IBus engine composition evidence, not
+candidate-window UI rendering, physical-desktop L3, an external macOS or
+Windows composition session, mobile input parity, the Linux C shim's runtime
+composition route, or full IME/GTK parity. The host was shared and busy; no
+timing, gate-pass, or superiority claim is made.
+
 ## Evidence boundary
 
-The competitive matrix and maturity scorecard keep `inputIme` **partial**.
-This evidence covers the portable core, shared pure-C engine, checked-in
-desktop adapter packages and build routes, deterministic seam/proof reports,
-explicit SKIP handling, and the bounded macOS fixture-hosted composition-visual
-markers. It does not claim:
+The competitive matrix keeps `inputIme` **partial**, and the maturity scorecard
+keeps `inputImage` **partial**. This evidence covers the portable core, shared
+pure-C engine, checked-in desktop adapter packages and build routes,
+deterministic seam/proof reports, explicit SKIP handling, the bounded macOS
+fixture-hosted composition-visual markers, and the bounded 2026-12-30 Linux
+GTK3/IBus Xvfb/private-DBus composition observation. It does not claim:
 
-- real Windows or Linux input-method composition observed at runtime;
-- an external macOS input-method session, a TSF composition path, an IBus/Gtk
-  input-method session, or candidate-window UI rendering observed at runtime;
+- real Windows IMM32 or TSF input-method composition observed at runtime;
+- an external macOS input-method session, the Linux C shim's runtime
+  composition route, candidate-window UI rendering (including IBus candidate
+  UI);
 - physical-desktop L3 presentation or composition evidence;
-- full cross-platform parity or any promotion of the 17 parity capability
-  cells; or
+- full IME/GTK parity, full cross-platform parity, or any promotion of the 17
+  parity capability cells; or
 - mobile IME bridges for iOS, Android, or HarmonyOS.
 
 Compile/link, mapping tables, deterministic seams, and native API availability
@@ -381,12 +447,14 @@ input methods, or display-server sessions must emit an explicit `SKIP:` reason.
 | --- | --- | --- |
 | macOS | `NSTextInputClient` adapter, build route, existing fixture smoke, strict smoke wrapper | Partial; historical pre-final PR #36 CI run 50618941578 macOS job 156195088591 observed build/link and fixture smoke pass with required AppKit markers and composition visual marker under `behavior-evidence-not-physical-desktop-L3`; external input-method session, candidate UI rendering, and physical-desktop L3 remain unobserved |
 | Windows | IMM32/WndProc adapter, MSVC build route, deterministic seam | Partial; historical pre-final PR #36 CI run 50618941578 Windows job 156195089218 observed build/link and deterministic seams while the runtime API probe explicitly skipped (Win32 IMM32/User32 DLL unavailable to probe); no HWND/input-method session, TSF composition, candidate UI, or runtime composition observation |
-| Linux | GTK3 IM context adapter, system GTK/GLib build route, deterministic seam | Partial; historical pre-final PR #36 CI run 50618941578 Linux job 156195088929 observed build/link and deterministic seams while the runtime API probe explicitly skipped (GTK initialization failed: no display server or usable GTK IM context runtime available); no IBus/Gtk runtime or candidate UI observation, and the IBus D-Bus route is not implemented |
+| Linux | GTK3 IM context adapter, system GTK/GLib build route, deterministic seam, bounded Python GI GTK3/IBus private-session probe | Partial; historical pre-final PR #36 CI run 50618941578 Linux job 156195088929 observed build/link and deterministic seams while the runtime API probe explicitly skipped (GTK initialization failed: no display server or usable GTK IM context runtime available); the bounded 2026-12-30 probe observed a real GTK3 IM-context + IBus simple-engine preedit/commit/cancel transaction under Xvfb/private D-Bus (checksum `8d53c3246b76d6159c10d890b76b54c9c28cab923c41f6979949376ff9746ee7`), but the native C shim runtime route, candidate UI, physical-desktop L3, and full IME/GTK parity remain unobserved |
 | iOS | None | Mobile IME bridge absent |
 | Android | None | Mobile IME bridge absent |
 | HarmonyOS | None | Mobile IME bridge absent |
 
-The matrix and parity cells remain unchanged. Promotion of `inputIme` or any
-capability cell requires observed real platform composition evidence with the
-corresponding host route, input method, and anchor/commit behavior, not merely a
-compiled shim or deterministic report.
+The matrix, parity cells, and capability statuses remain unchanged; `inputIme`
+and scorecard `inputImage` stay `partial`. The bounded Linux observation does
+not promote other platforms or a full parity cell. Promotion of `inputIme` or
+any capability cell requires observed real platform composition evidence with
+the corresponding host route, input method, and anchor/commit behavior, not
+merely a compiled shim or deterministic report.
