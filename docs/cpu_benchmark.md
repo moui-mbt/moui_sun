@@ -1938,3 +1938,136 @@ production change; dirty-region accounting was preserved exactly
 by construction (run interiors mark the same `[interior_first,
 interior_last + 1)` range the per-pixel path marks when every
 pixel writes, and fringe pixels keep the per-pixel path).
+
+## Round 14 C1: `fill_path` interior-run decision skip (rejected, rolled back)
+
+Round 14 C1 was measured on 2026-12-30 on the same Linux x86_64
+development host as rounds 6-13 (Ubuntu 24.04.3 LTS, kernel
+`6.8.0-147-generic`, Intel Xeon Gold 5218 at 2.30 GHz, 32 online
+vCPUs under KVM, MoonBit `0.1.20261126 (ccd306a 2026-11-26)`, Node
+`v26.13.0`), with the same interleaved paired protocol
+(`--warmup 1 --samples 7 --iterations 1`, 512x512, `native --release`)
+and the same pinned Skia package (`dev-6d73578a36`, adapter binary
+sha256
+`86db112f1d041a7963530b62c93f6c9fce46d07308ddc086431b47c8cfe9c85e`,
+identical to PR #88). The base is `502f0763f337bf118c7af9cbe84bd4c6397ea7ec`
+(the newest `origin/main` at measurement time; the dispatch expected
+`9fe3385`, which main had advanced past before the work started).
+Six pre-change runs at the base and six post-change runs from the
+rejected C1 commit `cecfdc29379d77202ed585120339115527c0b1ae` (the
+`cc051a5` implementation plus the `cecfdc2` arming variant) were
+collected; raw artifacts are retained at
+`/tmp/c1-paired/{pre,post}/` (not committed). Host load was quiet
+(1-minute load average 2.4-3.1 over 32 vCPUs) throughout.
+
+C1 (rejected, reverted): `fill_path` extended R1.2's per-pixel
+interior decision to multi-pixel runs for solid SourceOver (LUT
+path) or `rotated_linear` gradients. When every sub-row's next
+crossing was strictly beyond the pixel's last sample (or no crossing
+remained), `row_fallback` was false, and at least two pixels
+qualified, the run end was `min over sy of ceil(next_crossing_sy -
+0.875)` (or `x_end`), the same covered count (16 or 0 per sub-row)
+and the same per-pixel blend were emitted for the whole run, and the
+cursors were left at the first sample's decision. The implementation
+was byte-identical in every correctness gate (see below), but the
+non-target `rounded` median-of-medians regressed 6.3% on the clean
+pool (4.800 -> 5.104 ms), above the +5% guardrail against the
+PR #88 baseline (4.679 ms), so the slice was rolled back before any
+PR was opened. No superiority or ADR 0084 1.1x gate claim is made.
+
+| scene | before median-of-medians ms | after median-of-medians ms | delta |
+| --- | ---: | ---: | ---: |
+| `rect` | 0.660 | 0.570 | -13.6% |
+| `rounded` | 4.800 | 5.104 | +6.3% |
+| `gradient` | 9.408 | 9.474 | +0.7% |
+| `shadow` | 8.314 | 8.472 | +1.9% |
+| `text` | 0.859 | 0.835 | -2.8% |
+| `image` | 5.974 | 5.998 | +0.4% |
+| `clip` | 1.434 | 1.503 | +4.8% |
+| `transform` | 4.222 | 3.609 | -14.5% |
+| `layer` | 8.783 | 8.626 | -1.8% |
+
+The table is the clean pool: five pre runs (`pre2`-`pre6`) and five
+post runs (`post2`-`post6`), following the pre-declared
+contamination rule used by earlier rounds (a run is excluded only
+when a Sun scene's max exceeds 1.3x its run median while Skia
+medians stay flat, with host load recorded). `pre1` is retained and
+reported separately: its `clip` max/median was 1.52x (1.920 vs
+1.261 ms) with Skia medians flat. `post1` is likewise retained and
+reported separately: its `rect` max/median was 1.34x and its
+`gradient` max/median was 1.32x, with Skia medians flat. The
+all-runs pool (six pre, six post) agrees: `transform` 4.213 ->
+3.594 ms, `rounded` 4.717 -> 5.109 ms. The clean pooled
+`transform` p95 is 4.000 ms (post, n=35) against the acceptance
+ceiling of 4.406 ms (0.95 x the PR #88 pooled p95 of 4.638 ms), and
+the clean `transform` median-of-medians of 3.609 ms beats the 4.058
+ms target (5% better than the PR #88 MoM of 4.271 ms) by 15.5%.
+Against the PR #88 baseline directly, the clean post median-of-
+medians are: `rect` 0.570 (-13.7%), `rounded` 5.104 (+9.1%),
+`gradient` 9.474 (+3.0%), `shadow` 8.472 (+2.4%), `text` 0.835
+(-2.8%), `image` 5.998 (-2.6%), `clip` 1.503 (+4.9%), `transform`
+3.609 (-15.5%), `layer` 8.626 (+0.1%). Every non-target scene is
+within +5% of its own pre-change clean median-of-medians except
+`rounded` (+6.3%); the `rounded` excess is not host drift: the
+pre-change clean pool sits within 2.6% of the PR #88 baseline
+while the post-change pool sits 9.1% above it, and the same
+~10% `rounded` gap appears in back-to-back Sun-only A/B runs at
+both commits (pre 4.782/4.869 ms, post 5.349/5.107 ms). `rounded`
+fills reach `fill_path` through the generic path (the span fast
+path covers only the uniform-scale case), so the run probe runs
+on every pixel of every row there, including corner rows where
+the next crossing sits inside the pixel and the probe falls
+through after paying a first-sample pass per row. Gating the
+probe on the previous pixel being covered (`cecfdc2`) did not
+close the gap (post5/post6 `rounded` 5.181/5.103 ms), because
+corner rows are covered too. The target gain is real, but the
+guardrail failure is decisive: the slice is rejected rather
+than tuned further.
+
+**Acceptance verdict: C1 FAILS and is reverted.** `transform`
+passes both acceptance bounds (median-of-medians 3.609 ms <=
+4.058 ms; clean pooled p95 4.000 ms <= 4.406 ms), but the
+non-target `rounded` median-of-medians exceeds the +5%
+guardrail (5.104 ms vs 4.679 ms baseline, +9.1%; +6.3% against
+the same-batch clean pre pool). The production change and its
+tests were rolled back; this section is the only surviving
+artifact. All 18 Sun and 18 Skia checksums were byte-identical
+to the PR #88 baseline across all twelve runs (Sun: `rect`
+`fnv1a32:1441775045`, `rounded` `fnv1a32:4159197229`, `gradient`
+`fnv1a32:1248592228`, `shadow` `fnv1a32:1010380470`, `text`
+`fnv1a32:3370805912`, `image` `fnv1a32:2153114261`, `clip`
+`fnv1a32:753448133`, `transform` `fnv1a32:1044765007`, `layer`
+`fnv1a32:1582491690`; Skia: `rect` `1614474181`, `rounded`
+`3405860623`, `gradient` `2385483372`, `shadow` `3664301760`,
+`text` `2202395925`, `image` `3884442885`, `clip` `1201394245`,
+`transform` `2190809700`, `layer` `2336061255`).
+
+**Honest gate status: the ADR 0084 gate still FAILS.** No gate
+pass, no superiority over Skia or any competitor, and no ADR 0084
+claim is made.
+
+Correctness evidence for the rejected C1 commit `cc051a5` (run
+before rollback): `moon fmt --check` pass, `moon check --target
+native` pass, `moon test moui_sun/graphics moui_sun/text
+moui_sun/renderer --target native` 1005 passed, `moon test
+moui_sun_renderer --target native` 215 passed, `moon test
+tests/golden --target native` 4 passed, Node paired-lab validators
+18 passed, `node scripts/check-sibling-mo-ui.mjs --require-pinned`
+failed only because the local MoUI checkout is at a newer HEAD
+than the historical pin (pinned object present; pre-existing,
+unrelated to this slice), and `bash scripts/check-release.sh
+--quick` PASS (21 checks, 2 explicit SKIP). The rejected C1
+white-box tests drove `sun_coverage_run_interior` against the
+per-pixel sorted scan for run boundaries exactly at `x + 0.875`
+(a crossing on the last sample ends the run), duplicate
+crossings, empty crossing lists, both fill rules, and interior
+spans; checked rotated rounded-rect fills at five angles
+against the 4x4 per-sample reference for solid and gradient
+paints; and covered trigger misses (run length 1, non-SourceOver
+Multiply paint). A NaN-vertex trigger-miss test was dropped
+during development: it failed identically on clean `origin/main`,
+so it exercises a pre-existing NaN bounds divergence, not the
+run skip. The tests were reverted with the production change;
+dirty-region accounting was preserved exactly by construction
+(one contiguous span over written pixels, gated on `did_blend`,
+exactly as the per-pixel loop).
