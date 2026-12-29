@@ -4,9 +4,13 @@ This directory records a bounded feasibility probe for `anomalyco/rune`, one
 proven deterministic `hello` snapshot, and a partial nine-scene headless CPU
 measurement adapter built on Rune's public `CpuPainter`/`Scene`/`Target` API.
 Coverage is **partial**: seven scenes are measured, one is partial
-(`shadow`), and two are `unsupported`. No runtime performance claim,
-comparison ratio, or superiority claim is made. Rune's `CpuPainter::paint`
-cold full-frame times are not poolable with Sun's draw-batch frame timings.
+(`shadow`), and two are `unsupported`. The Rune-only probe timings in
+`probeRun` are not poolable with Sun's `tests/cpu_bench` retained
+`SunRasterRenderer::render` timings (different work classes). A separate
+**paired cold/full-repaint** measurement on the seven jointly supported
+scenes *is* poolable and is recorded in `paired-evidence.json`; its
+gate does not pass overall, so no superiority claim is made there
+either.
 
 ## Files
 
@@ -16,6 +20,11 @@ cold full-frame times are not poolable with Sun's draw-batch frame timings.
 | `run-probe.sh` | pin/lock-verified driver: builds the probe with `--locked --release`, runs the correctness gate, then the timed protocol |
 | `evidence.json` | machine-readable evidence (snapshot proof, probe run, per-scene status) |
 | `validate-evidence.mjs` / `.test.mjs` | fail-closed validator and focused tests |
+| `sun-paired/` | standalone Sun harness: fresh-renderer cold/full-repaint samples for the seven jointly supported scenes (not in the root `moon.work`) |
+| `run-paired.sh` | interleaved paired driver: verifies pins, builds both sides, alternates Sun/Rune order per round, pools raw samples |
+| `pool-paired.mjs` / `.test.mjs` | pooled-statistics + gate computation from raw interleaved JSONL, fail-closed on incomplete pairs |
+| `paired-evidence.json` | machine-readable paired evidence: raw samples, medians/p95s, ratios, gate outcome, pins, host, commands |
+| `validate-paired-evidence.mjs` / `.test.mjs` | fail-closed paired validator (recomputes statistics and gate from raw samples) |
 
 ## Identity and pin
 
@@ -45,7 +54,8 @@ straight sRGB RGBA8 decode of the captured BGRA buffer with Rune's own
 Timed quantity: one cold full-frame repaint — `CpuPainter::forget()` before
 each of 7 samples (after 1 warmup), so every sample repaints every tile.
 This is **not** the retained steady-frame damage fast path, and it is not a
-Sun-equivalent frame time.
+Sun-equivalent frame time. The paired benchmark below resolves exactly
+this mismatch.
 
 ## Equivalence map (Sun `tests/cpu_bench/scenes.mbt` -> Rune public API)
 
@@ -87,6 +97,91 @@ Full sample lists and PNG digests are in `evidence.json` under `probeRun`.
 These numbers describe only the Rune cold full-frame CPU repaint of the
 mapped workloads. They are not comparable to Sun timings, and no ratio is
 computed.
+
+
+## Paired cold/full-repaint benchmark (Sun vs Rune)
+
+The Rune-only probe above times `CpuPainter::paint` after `forget()`
+(cold full-frame repaint). Sun's `tests/cpu_bench` times
+`SunRasterRenderer::render` on a reused renderer after warmup. Those
+are different work classes: Rune's retained `paint()` skips raster for
+tiles whose content hash is unchanged, while Sun's `render()` always
+clears and replays every command. Pooling them would be a false ratio.
+
+The matched class used here is **cold / full repaint on both sides**:
+
+| side | timed quantity |
+| --- | --- |
+| Sun | `SunRasterRenderer::render(commands)` on a **fresh renderer** per sample: `prepare_canvas_for_frame` allocates a fresh 512x512 canvas, `render` clears and replays every command once. No retained tile, damage, cached-layer, or shadow-cache state crosses samples. Renderer construction is outside the timed window. |
+| Rune | `CpuPainter::forget()` + `CpuPainter::paint()` per sample: retained tile hashes are cleared, so every tile is re-rastered (binning + raster). The retained damage fast path is not timed. |
+
+Neither side mixes in an app/layout pipeline. Geometry, colors, and
+command order are copied from `tests/cpu_bench/scenes.mbt` at the
+stacked base `935ef97`. The paired `shadow` scene is the four
+analytic drop shadows plus white fills on **both** sides; the Sun
+`PushFilter(Blur(8))` strip has no public Rune CPU equivalent and is
+excluded from the paired scene. `text` and `transform` stay
+`unsupported`. This is a seven-scene paired measurement, never a
+nine-scene pass.
+
+Correctness gate before timing, on every sample: Sun — two
+independent fresh renderers byte-identical, 512x512, nonblank, >=2
+distinct colors, zero unsupported commands, at least one drawn pixel
+differing from the clear color. Rune — two independent cold painters
+plus the stateless `paint` entry point byte-identical, 512x512,
+nonblank, >=2 distinct colors, every alpha byte 255. Checksums are
+deterministic per implementation only and are never compared across
+implementations.
+
+Sampling: same host, 7 rounds per scene; odd rounds measure Sun then
+Rune, even rounds Rune then Sun. One warmup and one timed sample per
+side per round, iterations 1, 512x512, scale 1.0, threads 1.
+Raw samples are kept in the artifact directory and hashed in
+`paired-evidence.json`.
+
+### Results (canonical run `/tmp/rune-544/paired-runs/manual-2`)
+
+Host: Intel Xeon Gold 5218 @ 2.30 GHz, 32 vCPUs, 64 GiB, Linux
+6.8.0-147-generic. Sun commit `935ef97b8223c1211871e39d36525ed32ab5dc4c`
+(the stacked base head), Rune pin
+`285d8f17119505255758223823419e1d17cfd238`, `Cargo.lock`
+`ebe88ea1f6a6a071dc7b58347ec1e79b502d22e9270f9035a7d862bbd1d69f09`
+(verified before and after the run). A second independent run
+(`manual-1`) gave identical gate outcomes and ratio directions on
+every scene. Raw samples are in `paired-evidence.json`.
+
+| scene | Sun median ns | Sun p95 ns | Rune median ns | Rune p95 ns | median ratio (Rune/Sun) | gate (Sun p95 <= 1.1x Rune p95) |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| `rect` | 1,820,687 | 3,322,674 | 1,252,748 | 2,236,613 | 0.688 | **sun-slower** |
+| `rounded` | 6,608,355 | 7,019,565 | 4,028,816 | 6,147,511 | 0.610 | **sun-slower** |
+| `gradient` | 8,978,911 | 17,656,713 | 17,936,857 | 18,257,586 | 1.996 | pass |
+| `shadow` | 12,136,388 | 16,548,904 | 7,008,410 | 7,188,657 | 0.578 | **sun-slower** |
+| `image` | 7,594,824 | 11,591,268 | 13,850,858 | 14,140,904 | 1.824 | pass |
+| `clip` | 6,489,445 | 13,967,962 | 1,291,500 | 2,314,697 | 0.199 | **sun-slower** |
+| `layer` | 32,067,954 | 35,763,034 | 22,779,149 | 23,445,860 | 0.710 | **sun-slower** |
+
+**Gate outcome: not passed.** Sun is slower (by this gate) on five of
+seven scenes; it passes only on `gradient` and `image`. There is no
+superiority claim. Occasional samples run roughly 2x the scene
+median on both sides (shared-host contention, load average ~9);
+medians and the predeclared p95 gate report them honestly rather
+than dropping them.
+
+### Run it
+
+```sh
+benchmarks/competitors/rune/run-paired.sh            # builds both sides, interleaves, pools
+node benchmarks/competitors/rune/pool-paired.mjs <samples.jsonl> <pooled.json>
+node benchmarks/competitors/rune/validate-paired-evidence.mjs
+node --test benchmarks/competitors/rune/pool-paired.test.mjs \
+  benchmarks/competitors/rune/validate-paired-evidence.test.mjs
+```
+
+The Sun harness is a standalone MoonBit module under `sun-paired/`
+(deliberately outside the root `moon.work`, so the root check does
+not build it) and resolves `wzzc-dev/moui@0.11.3` and
+`wzzc-dev/moui_sun_renderer@0.12.0` from the registry, exactly like
+the checked-in probes.
 
 ## Run it
 
