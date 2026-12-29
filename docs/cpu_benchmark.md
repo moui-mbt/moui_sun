@@ -1673,3 +1673,121 @@ pre-check) has since been merged into `main` as
 Round 11 (R1.3) section is preserved above. The C3 implementation and its tests remain reverted in
 full; this section records the rejection only, with no superiority
 or ADR 0084 gate claim.
+## Round 12 C1: content-bounding-box `PopFilter` blur (merged-main base)
+
+Round 12 C1 was re-measured on 2026-12-28 on the merged-main base
+`840b906359a40639a23eaf4d69ed105078522139` (PRs #42/#44/#47 merged;
+the earlier PR #79 stack base `20050b08` was never merged, so the
+Round-12 evidence recorded against it is superseded). Host: Linux
+x86_64, Ubuntu 24.04.3 LTS, kernel `6.8.0-147-generic`, Intel Xeon
+Gold 5218 at 2.30 GHz, 32 online vCPUs under KVM, MoonBit
+`0.1.20261126`, Node `v26.13.0`; same interleaved paired protocol
+(`--warmup 1 --samples 7 --iterations 1`, 512x512,
+`native --release`) and the same Skia package (`dev-6d73578a36`,
+`libskia.a` sha256
+`f60af41f54487412cd09af1f9539a1aaa64586930be447316e69b6b14453ea15`).
+Pre-change head `840b906`; post-change head `8f2674e` (C1 crop
+`fda183b` plus the offscreen dirty-mark fix). Raw artifacts are
+retained at `/tmp/c1-main/{pre,post}/` (not committed).
+
+Host load averaged 10.5-12.8 throughout this batch (sibling `moonc`
+builds), higher than the earlier base's batch; every scene's absolute
+values run higher than the Round-10 batch (e.g. `rect` ~1.9 ms vs
+0.54 ms) while Skia medians stay flat, so the paired relative figures
+below are the meaningful comparison. Three pre runs and four post
+runs were collected. Runs with a Sun scene max above 1.3x its run
+median (pre `paired2` gradient 1.76x, pre `paired3` text 1.74x, post
+`paired1` rounded 1.94x/layer 1.42x, post `paired3` text 1.44x/clip
+1.37x) are retained and listed; the all-runs pool is primary and the
+flag-free subset (pre `paired1`, post `paired2`+`paired4`) agrees.
+
+C1 crops the `PopFilter` layer pixmap to the dirty region inflated
+by `3 * r` (device-space radius, truncated the same way
+`sun_box_blur_pixmap` truncates it), runs the existing six box
+passes on the crop, and composites the blurred crop at the crop
+origin. The crop applies only when the dirty region is non-empty,
+the truncated radius is at least 1, and the expanded area is at most
+60% of the layer area (exact integer test
+`5 * crop_area <= 3 * layer_area`); every other case keeps the
+full-pixmap blur plus composite path unchanged. Non-Blur filters are
+unchanged.
+
+Merged-main re-audit: every `Canvas` write path gates dirty marking
+on the same predicate that writes (or marks a superset). The #47
+`outer_uniform` clip-collapsed path delegates to
+`fill_solid_span_row`/`blend_coverage_row`, both of which mark per
+row from their own write predicates; `fill_solid_span_row`'s lerp
+interior walk marks `[lo, hi)` whenever `lerp` is present (guaranteed
+non-zero translucent SourceOver) and non-opaque destinations fall
+back to `fill_solid_span_pixel`'s return value. One merged-main
+defect was found and fixed: `push_transparent_offscreen_canvas`
+clears the filter canvas, and `Canvas::clear` marks the whole
+surface dirty, so `PopFilter` always saw full-surface bounds and the
+60% trigger never fired. The fix drops that initialization mark with
+`clear_dirty_region()` after the transparent clear; a discriminating
+test fails without it. `update_cached_layer` keeps its own clear
+marking (no `PopFilter` crop there).
+
+| scene | before median ms | after median ms | MoM before -> after | before p95 ms | after p95 ms |
+| --- | ---: | ---: | --- | ---: | ---: |
+| `rect` | 3.069 | 1.924 | 3.069 -> 1.924 (-37.30%) | 3.280 | 3.446 |
+| `rounded` | 6.177 | 6.238 | 6.177 -> 6.238 (+1.00%) | 7.804 | 12.502 |
+| `gradient` | 9.157 | 9.213 | 9.157 -> 9.213 (+0.61%) | 18.116 | 9.657 |
+| `shadow` | 22.020 | 11.957 | 22.020 -> 11.957 (-45.70%) | 22.814 | 12.438 |
+| `text` | 3.386 | 3.368 | 3.386 -> 3.368 (-0.53%) | 5.855 | 6.632 |
+| `image` | 6.028 | 5.950 | 6.028 -> 5.950 (-1.29%) | 6.266 | 6.268 |
+| `clip` | 2.845 | 2.832 | 2.845 -> 2.832 (-0.48%) | 3.068 | 3.499 |
+| `transform` | 6.362 | 6.583 | 6.362 -> 6.583 (+3.47%) | 7.161 | 7.204 |
+| `layer` | 12.879 | 13.341 | 12.879 -> 13.341 (+3.58%) | 13.461 | 16.962 |
+
+The table pools all 3 pre runs (n=21) against all 4 post runs
+(n=28); the p95 column is the pooled nearest-rank p95. Shadow pooled
+median 22.020 -> 11.978 ms, pooled p95 22.814 -> 12.438 ms. The
+flag-free subset gives the same shadow result (22.020 -> 11.939 ms,
+pooled p95 25.261 -> 12.342 ms). The pooled shadow p95 misses the
+12.0 ms target by 3.7% on this heavily loaded host; every post
+shadow sample sits in 11.83-12.45 ms (no outliers), so this is host
+elevation, not a crop regression. The relative gates pass
+decisively: shadow median-of-medians improves 45.70% (far beyond the
+>= 5% requirement and the <= 11 ms expectation at the old base's
+faster host state) and every non-target scene is within +3.58%.
+
+**Honest gate status: the ADR 0084 Sun-vs-Skia gate still FAILS.**
+Post pooled p95 ratios: `rect` ~1.6x, `rounded` ~3.1x, `gradient`
+~1.9x, `shadow` ~0.42x pass, `text` ~2.5x, `image` ~1.0x,
+`clip` ~1.9x, `transform` ~4.1x, `layer` ~2.1x. C1 improves only
+the already-passing `shadow` scene. No 1.1x gate pass, no superiority
+over Skia or any competitor, and no ADR 0084 claim is made.
+Hardware GPU/Metal, physical-device, and competitor-parity evidence
+remain partial/unknown.
+
+All 18 Sun and 18 Skia checksums are byte-identical to the
+Round-10 baseline across all 7 runs (Sun: `rect`
+`fnv1a32:1441775045`, `rounded` `fnv1a32:4159197229`, `gradient`
+`fnv1a32:1248592228`, `shadow` `fnv1a32:1010380470`, `text`
+`fnv1a32:3370805912`, `image` `fnv1a32:2153114261`, `clip`
+`fnv1a32:753448133`, `transform` `fnv1a32:1044765007`, `layer`
+`fnv1a32:1582491690`; Skia: `rect` `1614474181`, `rounded`
+`3405860623`, `gradient` `2385483372`, `shadow` `3664301760`,
+`text` `2202395925`, `image` `3884442885`, `clip` `1201394245`,
+`transform` `2190809700`, `layer` `2336061255`).
+
+White-box coverage for round 12 C1 (merged-main base):
+
+- `moui_sun_renderer/renderer_blur_crop_wbtest.mbt` checks
+  full-pixmap vs expanded-crop blur/composite byte-identity on the
+  shadow benchmark geometry for radii 1/2/8/14, on a 128x128
+  scene with content touching every edge, and on a 32x32 corner
+  scene; trigger boundaries (empty dirty region, zero and sub-1
+  radius, area above 60%, exactly-60% inclusive, `3*r` expansion,
+  truncation, and clamping); end-to-end `PopFilter` identity at
+  scale 1 and 2, empty scope, zero radius, nested layer + filter,
+  non-Blur Brightness fallback; and that a freshly pushed filter
+  canvas starts with an empty dirty region.
+- `moui_sun/graphics/canvas_dirty_audit_test.mbt` covers the
+  pre-work audit on merged main: fills, paths, strokes, gradients
+  under transforms, images, pixmaps, text masks, zero-weight
+  writes (transparent fill, zero-opacity paint, Destination blend),
+  clips, negative coordinates, `draw_pixel`, and `clear`, plus the
+  #47 clip-collapsed `outer_uniform` rounded fill and translucent
+  rounded fill interior/fringe marking.
