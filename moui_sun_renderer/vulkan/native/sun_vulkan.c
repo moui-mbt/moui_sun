@@ -4805,12 +4805,21 @@ static int32_t sun_vk_timing_validate_payload(
         (texture_key < 0 || texture_key >= pass_count)) {
       return -1;
     }
+    // A pass renders before every composite that samples it (slots render
+    // deepest-first, i.e. from the highest slot down), so a composite owned
+    // by pass slot `owner` may only sample a slot strictly above `owner`,
+    // which renders earlier. Main-pass
+    // composites (owner -1) run after all passes and may sample any slot.
+    if (pipeline == 3 && owner >= 0 && texture_key <= owner) {
+      return -1;
+    }
     if (owner == -2 || owner < -1 || owner >= pass_count) {
       return -1;
     }
     int32_t first = sun_vk_read_i32(item, 0);
     int32_t count = sun_vk_read_i32(item, 4);
-    if (first < 0 || count <= 0 || first + count > vertex_count) {
+    if (first < 0 || count <= 0 ||
+        (int64_t) first + (int64_t) count > (int64_t) vertex_count) {
       return -1;
     }
   }
@@ -4823,16 +4832,30 @@ static int32_t sun_vk_timing_validate_payload(
     int32_t child_count = sun_vk_read_i32(layers + slot * SUN_VK_LAYER_RECORD_BYTES, 20);
     if (device_width <= 0 || device_height <= 0 || device_x < 0 ||
         device_y < 0 || child_first < 0 || child_count <= 0 ||
-        child_first + child_count > item_count) {
+        (int64_t) child_first + (int64_t) child_count > (int64_t) item_count ||
+        (int64_t) device_x + (int64_t) device_width > (int64_t) INT32_MAX ||
+        (int64_t) device_y + (int64_t) device_height > (int64_t) INT32_MAX) {
       return -1;
     }
-    // Every child of a pass must be tagged with that pass's owner.
-    for (int32_t rel = 0; rel < child_count; rel++) {
-      const uint8_t *child =
-        items + (child_first + rel) * SUN_VK_ITEM_BYTES;
-      if (sun_vk_read_i32(child, 32) != slot) {
-        return -1;
-      }
+  }
+  // Every owner-tagged item must lie inside its own slot's child range. A
+  // slot's range may also hold items owned by nested slots (their composites
+  // are pushed while the enclosing walk is still open), so the range does
+  // not have to be owner-homogeneous; the pass draws only its own owner tag.
+  // An item claimed by one slot but sitting outside that slot's range (or in
+  // no range at all) is an orphan this route refuses to draw.
+  for (int32_t index = 0; index < item_count; index++) {
+    const uint8_t *item = items + index * SUN_VK_ITEM_BYTES;
+    int32_t owner = sun_vk_read_i32(item, 32);
+    if (owner < 0) {
+      continue;
+    }
+    int32_t child_first =
+      sun_vk_read_i32(layers + owner * SUN_VK_LAYER_RECORD_BYTES, 16);
+    int32_t child_count =
+      sun_vk_read_i32(layers + owner * SUN_VK_LAYER_RECORD_BYTES, 20);
+    if (index < child_first || index >= child_first + child_count) {
+      return -1;
     }
   }
   return item_count;
@@ -4851,6 +4874,71 @@ static void sun_vk_timing_destroy_resources(SunVkTimingSession *session) {
     }
     if (session->pipeline != 0 && context->api.destroy_pipeline != NULL) {
       context->api.destroy_pipeline(context->device, session->pipeline, NULL);
+    }
+    // Pass resources are destroyed in dependency order: pipelines first
+    // (they use the descriptor sets and targets), then descriptor pools
+    // (which own the allocated sets), then samplers and sampled views,
+    // then the pass targets themselves. The main-target composite pipeline
+    // is session-level and destroyed with the rest of the pipelines.
+    if (session->composite_pipeline != 0 &&
+        context->api.destroy_pipeline != NULL) {
+      context->api.destroy_pipeline(context->device,
+                                    session->composite_pipeline, NULL);
+    }
+    if (session->pass_count > 0) {
+      if (session->pass_pipelines != NULL &&
+          context->api.destroy_pipeline != NULL) {
+        for (int32_t slot = 0; slot < session->pass_count; slot++) {
+          if (session->pass_pipelines[slot] != 0) {
+            context->api.destroy_pipeline(context->device,
+                                          session->pass_pipelines[slot],
+                                          NULL);
+          }
+        }
+      }
+      if (session->pass_composite_pipelines != NULL &&
+          context->api.destroy_pipeline != NULL) {
+        for (int32_t slot = 0; slot < session->pass_count; slot++) {
+          if (session->pass_composite_pipelines[slot] != 0) {
+            context->api.destroy_pipeline(
+              context->device, session->pass_composite_pipelines[slot], NULL);
+          }
+        }
+      }
+      if (session->pass_pools != NULL &&
+          context->api.destroy_descriptor_pool != NULL) {
+        for (int32_t slot = 0; slot < session->pass_count; slot++) {
+          if (session->pass_pools[slot] != 0) {
+            context->api.destroy_descriptor_pool(context->device,
+                                                 session->pass_pools[slot],
+                                                 NULL);
+          }
+        }
+      }
+      if (session->pass_samplers != NULL &&
+          context->api.destroy_sampler != NULL) {
+        for (int32_t slot = 0; slot < session->pass_count; slot++) {
+          if (session->pass_samplers[slot] != 0) {
+            context->api.destroy_sampler(context->device,
+                                         session->pass_samplers[slot], NULL);
+          }
+        }
+      }
+      if (session->pass_sampled_views != NULL &&
+          context->api.destroy_image_view != NULL) {
+        for (int32_t slot = 0; slot < session->pass_count; slot++) {
+          if (session->pass_sampled_views[slot] != 0) {
+            context->api.destroy_image_view(context->device,
+                                            session->pass_sampled_views[slot],
+                                            NULL);
+          }
+        }
+      }
+      if (session->pass_targets != NULL) {
+        for (int32_t slot = 0; slot < session->pass_count; slot++) {
+          sun_vk_destroy_target(context, &session->pass_targets[slot]);
+        }
+      }
     }
     if (session->query_pool != 0 &&
         context->api.destroy_query_pool != NULL) {
@@ -4877,10 +4965,12 @@ static void sun_vk_timing_dispose(SunVkTimingSession *session) {
     return;
   }
   if (session->context != NULL) {
-    if (session->initialized) {
-      sun_vk_timing_destroy_resources(session);
-    }
+    // Run teardown even when a later creation step failed: the calloc'd
+    // session is zero-initialized, so every handle is still safe to destroy
+    // and the payload copies and partially allocated arrays must be freed.
+    // Capture the context first: destroy_resources zeroes the session.
     SunVkContext *context = session->context;
+    sun_vk_timing_destroy_resources(session);
     session->context = NULL;
     sun_vk_destroy_context(context);
   }
@@ -5169,6 +5259,13 @@ static void sun_vk_timing_record_items(SunVkTimingSession *session,
   for (int32_t rel = 0; rel < count; rel++) {
     int32_t index = first_index + rel;
     const uint8_t *item = session->items_copy + index * SUN_VK_ITEM_BYTES;
+    // A pass draws only its own owner-tagged children, exactly as the Metal
+    // host filters by owner: a mismatched item in the range is skipped here
+    // rather than drawn into the wrong target (validation rejects such
+    // payloads before the session exists, so this is defense in depth).
+    if (sun_vk_read_i32(item, 32) != slot) {
+      continue;
+    }
     int32_t x = sun_vk_read_i32(item, 8) - origin_x;
     int32_t y = sun_vk_read_i32(item, 12) - origin_y;
     int32_t item_width = sun_vk_read_i32(item, 16);
