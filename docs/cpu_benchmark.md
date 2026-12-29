@@ -2589,3 +2589,143 @@ linear gradient) plus a rounded-scene checksum proving
 the production change; dirty-region accounting was preserved
 exactly by construction (one contiguous span over written pixels,
 gated on `did_blend`, exactly as the per-pixel loop).
+
+## Round 16 K1: native C/SSE2 opaque-destination gradient row kernel (accepted)
+
+Round 16 K1 was measured on 2026-12-30 on the same Linux x86_64
+development host as rounds 6-15 (Ubuntu 24.04.3 LTS, kernel
+`6.8.0-147-generic`, Intel Xeon Gold 5218 at 2.30 GHz, 32 online
+vCPUs under KVM, power mode `balanced`, MoonBit `0.1.20261126
+(ccd306a 2026-11-26)`, g++ `13.3.0`), with the same interleaved
+paired protocol (`--warmup 1 --samples 7 --iterations 1`, 512x512,
+`native --release`, alternating Sun/Skia via
+`benchmarks/paired/lab/run-paired.mjs`) and the same pinned Skia
+package (`dev-6d73578a36`, adapter binary SHA-256
+`86db112f1d041a7963530b62c93f6c9fce46d07308ddc086431b47c8cfe9c85e`).
+Four pre-change runs at the exact `origin/main` base
+`b477be7ac67b53505e1a7f5e54f1f0e932c5109d` and four post-change
+runs at the kernel head `f80e4940eebadb0deee91792e829c1c2ad203241`
+were collected; raw artifacts are retained at `/tmp/r16k1/pre/pre{1..4}.json`
+and `/tmp/r16k1/post/post{1..4}.json` (not committed). Host loadavg
+was 2.0-2.2 (1-minute) throughout and no other timing worker was
+live. The pre-declared clean-pool rule (a Sun scene-run excluded
+when its median exceeds 1.3x the batch median for that scene)
+excluded no scene-run: raw and clean figures are identical.
+
+The change adds a native C kernel
+(`moui_sun/graphics/gradient_kernel.c`, target-partitioned in
+`moui_sun/graphics/moon.pkg`) for the opaque-destination linear
+gradient copy path only. The two row callers
+(`blend_linear_gradient_coverage_row` and
+`blend_linear_gradient_span_row`) attempt the kernel over each
+maximal contiguous covered == 255 run; the MoonBit side proves
+Clamp spread, `use_length` and fully opaque endpoints, and the C
+stub re-proves, before writing anything, that every input is
+finite, `length_sq > 0`, the run is in range, the raw value is in
+`[0, 1]` at both ends and at every pixel, and every destination
+alpha in the run is 255. Any failure returns fail-closed with the
+destination untouched and the row runs the unchanged scalar loop.
+The SSE2 path (x86_64 baseline, `_mm_mul_pd`/`_mm_add_pd`/
+`_mm_sub_pd`/`_mm_div_pd`, `_mm_cvttpd_epi32` truncating
+conversion, compare-and-select clamp, unsigned pack) reproduces
+`start + delta * raw + 0.5` in the scalar expression order with
+true division and no fused multiply-add; a portable scalar C
+fallback with `volatile` barriers serves every other native
+architecture and the odd tail. Non-native targets (`wasm-gc`,
+`js`, `wasm`) use a fail-closed pure-MoonBit fallback that never
+claims the kernel. `llvm` is assigned the native
+implementation instead: the generated
+`_build/llvm/debug/check/packages.json` lists
+`gradient_kernel_native.mbt` and `gradient_kernel_wbtest.mbt`
+under backend `LLVM` (alongside `Native`), while
+`gradient_kernel_fallback.mbt` is listed only for `Wasm`,
+`WasmGC` and `Js`. `moon check --target llvm` passes on this
+host, but `moon test moui_sun/graphics --target llvm` (debug
+and release, with and without `--no-parallelize`) fails here
+with `Error: LLVM backend is disabled` on this stable
+toolchain, so no LLVM execution of the C FFI stub or the
+kernel white-box tests was observed; the kernel's byte-exactness
+evidence rests on the native target, and `llvm` remains
+experimental/nightly-only.
+Build-flag evidence observed on this host: `moon test
+moui_sun/graphics --target native -v` compiles the stub with
+`/usr/bin/cc ... -fwrapv -fno-strict-aliasing -ffp-contract=off
+-Og` (debug) and `-O2` (release); the C file also compiles clean
+with `-Werror` under gcc 13.3 at `-O2`, `-Og` and
+`-ffp-contract=fast`, and the generated code uses `cvttpd2dq`
+with no FMA instructions. macOS/Windows CI compilation of the
+stub was not observed on this host and is not claimed.
+
+Acceptance bounds: `gradient` clean pooled median-of-medians <=
+8.739 ms (>=5% better than the PR #88 baseline of 9.199 ms) and
+clean pooled p95 <= 9.009 ms (<=0.95x the PR #88 pooled p95 of
+9.483 ms), with every non-target scene clean pooled MoM at most
++5% of its PR #88 baseline (`rect` 0.660, `rounded` 4.679,
+`shadow` 8.276, `text` 0.859, `image` 6.160, `clip` 1.433,
+`transform` 4.271, `layer` 8.614 ms).
+
+| scene | pre MoM ms | post MoM ms | post vs PR #88 | post clean p95 ms |
+| --- | ---: | ---: | ---: | ---: |
+| `rect` | 0.659 | 0.541 | -18.0% | 0.636 |
+| `rounded` | 4.735 | 4.724 | +1.0% | 4.999 |
+| `gradient` | 9.083 | 6.624 | -28.0% | 7.292 |
+| `shadow` | 8.244 | 8.306 | +0.4% | 8.961 |
+| `text` | 0.853 | 0.859 | -0.0% | 1.034 |
+| `image` | 5.955 | 6.007 | -2.5% | 6.412 |
+| `clip` | 1.406 | 1.442 | +0.6% | 1.529 |
+| `transform` | 4.204 | 4.158 | -2.6% | 4.455 |
+| `layer` | 8.724 | 8.796 | +2.1% | 9.149 |
+
+**Acceptance verdict: K1 PASSES.** The post-change `gradient`
+clean pooled median-of-medians is 6.624 ms (<= 8.739 ms target,
+-27.9% versus the same-batch pre pool of 9.083 ms) and the clean
+pooled p95 is 7.292 ms (<= 9.009 ms target, 0.77x the PR #88
+pooled p95). Every non-target scene is within the +5% guardrail
+against the PR #88 baseline. All 18 Sun and 18 Skia frame
+checksums are byte-identical and repeat-identical across all
+eight runs (Sun: `rect` `fnv1a32:1441775045`, `rounded`
+`fnv1a32:4159197229`, `gradient` `fnv1a32:1248592228`, `shadow`
+`fnv1a32:1010380470`, `text` `fnv1a32:3370805912`, `image`
+`fnv1a32:2153114261`, `clip` `fnv1a32:753448133`, `transform`
+`fnv1a32:1044765007`, `layer` `fnv1a32:1582491690`; Skia: `rect`
+`1614474181`, `rounded` `3405860623`, `gradient` `2385483372`,
+`shadow` `3664301760`, `text` `2202395925`, `image` `3884442885`,
+`clip` `1201394245`, `transform` `2190809700`, `layer`
+`2336061255`). The per-run paired gate still reports `fail`
+(Sun p95 above 1.1x Skia p95 on several scenes); no ADR 0084
+gate pass, no competitor superiority, and no unmeasured claim
+is made.
+
+Correctness evidence (run before the paired measurements):
+`moon fmt --check` pass, `moon check --target native`,
+`--target wasm-gc`, `--target js`, `--target wasm` and
+`--target llvm` pass, `moon test moui_sun/graphics moui_sun/text
+moui_sun/renderer --target native` 1009 passed, `moon test
+moui_sun/graphics --target native --release` 687 passed, `moon
+test moui_sun/graphics --target wasm-gc` 676 passed (the
+native-only kernel wbtest correctly excluded), `moon test
+tests/golden --target native` 4 passed, `moon test
+moui_sun_renderer --target native` 215 passed, `node --test`
+paired-lab suites 21 passed, `node
+tests/cpu_bench/validate_report.mjs` accepts the bench reports,
+and `bash scripts/check-release.sh --quick` PASS (21 checks, 2
+explicit SKIP). `node scripts/check-sibling-mo-ui.mjs
+--require-pinned` FAILs on this host for the pre-existing
+reason that no local MoUI sibling checkout sits at the pin
+(the default `../MoUI` path is absent); this slice touches no
+dependency, pin or manifest. The new white-box differential
+suite (`gradient_kernel_wbtest.mbt`, native only) compares the
+kernel against an independently written MoonBit scalar reference
+over raw boundaries {-1, -1e-9, 0, 0.5, 1, 1+1e-9, 2}, negative
+and zero `dx`, NaN/+-Inf inputs, non-opaque destinations
+(0, 1, 128, 254), empty and out-of-range segments, endpoint
+colours at 0/255 extremes, odd tails (counts 1-16), the .5 and
+negative-half truncation cases that distinguish
+`_mm_cvttpd_epi32` from `_mm_cvtpd_epi32`, a 600-case
+randomized differential fuzz, the eligibility gate (spread,
+`use_length`, `fully_opaque`), and row-level dirty-bounds
+equivalence for the coverage and span rows plus trigger misses
+(non-Clamp, non-opaque endpoints, zero-length gradient, mixed
+coverage) against the per-pixel reference. AVX2 runtime
+dispatch and the layer `da == 0` kernel (K2) are follow-ups,
+not part of this slice.

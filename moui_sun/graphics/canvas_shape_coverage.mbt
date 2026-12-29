@@ -1002,7 +1002,63 @@ fn Canvas::blend_linear_gradient_coverage_row(
   let y_term = (y.to_double() + 0.5 - linear.y0) * linear.dy
   let mut dirty_start = end
   let mut dirty_end = first
+  // Native kernel over every maximal contiguous run of fully covered
+  // pixels (coverage >= 1.0, i.e. covered == 255). Each run the kernel
+  // takes is consumed whole by the row loop below, so no pixel is visited
+  // twice; a run the kernel rejects keeps the scalar loop.
+  let kernel_runs : Array[(Int32, Int32)] = []
+  {
+    let mut run_start = -1
+    let mut px = start
+    while px < stop {
+      if cover[px - left].min(1.0) >= 1.0 {
+        if run_start < 0 {
+          run_start = px
+        }
+      } else if run_start >= 0 {
+        kernel_runs.push((run_start, px))
+        run_start = -1
+      }
+      px = px + 1
+    }
+    if run_start >= 0 {
+      kernel_runs.push((run_start, stop))
+    }
+  }
+  let kernel_consumed : Array[(Int32, Int32)] = []
+  for (run_first, run_end) in kernel_runs {
+    if self.try_gradient_kernel_segment(
+        linear,
+        y,
+        run_first,
+        run_end,
+        y_term,
+        use_length,
+        linear.length_sq,
+        red_start,
+        red_delta,
+        green_start,
+        green_delta,
+        blue_start,
+        blue_delta,
+        fully_opaque,
+      ) {
+      dirty_start = dirty_start.min(run_first)
+      dirty_end = dirty_end.max(run_end)
+      kernel_consumed.push((run_first, run_end))
+    }
+  }
   for px in start..<stop {
+    let mut in_consumed = false
+    for (consumed_first, consumed_end) in kernel_consumed {
+      if px >= consumed_first && px < consumed_end {
+        in_consumed = true
+        break
+      }
+    }
+    if in_consumed {
+      continue
+    }
     let coverage = cover[px - left].min(1.0)
     if coverage > 0.0 {
       let covered = if coverage >= 1.0 {
@@ -1084,8 +1140,37 @@ fn Canvas::blend_linear_gradient_span_row(
   let interior_last = (x_right - 1.0).floor().to_int().min(stop - 1)
   let mut dirty_start = end_px
   let mut dirty_end = first_px
+  // Native kernel over the contiguous covered == 255 interior run; the
+  // edge pixels keep the scalar loop below.
+  let mut kernel_consumed_end = start
+  if interior_last >= interior_first {
+    if self.try_gradient_kernel_segment(
+        linear,
+        y,
+        interior_first,
+        interior_last + 1,
+        y_term,
+        use_length,
+        linear.length_sq,
+        red_start,
+        red_delta,
+        green_start,
+        green_delta,
+        blue_start,
+        blue_delta,
+        fully_opaque,
+      ) {
+      dirty_start = dirty_start.min(interior_first)
+      dirty_end = dirty_end.max(interior_last + 1)
+      kernel_consumed_end = interior_last + 1
+    }
+  }
   let mut px = start
   while px < stop {
+    if px >= interior_first && px < kernel_consumed_end {
+      px = px + 1
+      continue
+    }
     let covered = if px >= interior_first && px <= interior_last {
       255
     } else {
