@@ -1,8 +1,8 @@
 ///|
-/// Displayless Sun GPU timing harness (slice 1: Vulkan, rect only).
+/// Displayless Sun GPU timing harness (slice 2: Vulkan, five pipeline-0 scenes).
 ///
 /// Protocol per run: create a timing session, take two correctness captures
-/// (byte-identical, nonempty, non-clear, rect fixture invariants), run the
+/// (byte-identical, nonempty, non-clear, per-scene pixel invariants), run the
 /// warmup draws (query-validated, discarded), take `samples` timed draws,
 /// then one final capture that must match the first. Two full runs are
 /// required. The report is fail-closed: any mismatch exits nonzero and no
@@ -52,7 +52,7 @@ let gpu_timing_schema_version : Int32 = 1
 ///|
 fn gpu_timing_usage() -> String {
   "usage: moon run tests/gpu_timing --target native -- [options]\n" +
-  "  --backend <vulkan>   only Vulkan is implemented in slice 1\n" +
+  "  --backend <vulkan>   only Vulkan is implemented in slice 2\n" +
   "  --warmup <n>         untimed warmup draws (default 1, minimum 1)\n" +
   "  --samples <n>        timed samples per run (default 7, minimum 7)\n" +
   "  --runs <n>           full runs (default 2, minimum 2)\n" +
@@ -137,7 +137,7 @@ fn gpu_timing_parse_options(args : Array[String]) -> GpuTimingOptions raise {
   }
   if options.backend != "vulkan" {
     raise GpuTimingError(
-      "backend '\{options.backend}' is not implemented in slice 1 (Vulkan only)",
+      "backend '\{options.backend}' is not implemented in slice 2 (Vulkan only)",
     )
   }
   if options.warmup < 1 {
@@ -150,7 +150,7 @@ fn gpu_timing_parse_options(args : Array[String]) -> GpuTimingOptions raise {
     raise GpuTimingError("--runs must be at least 2")
   }
   if options.iterations != 1 {
-    raise GpuTimingError("--iterations must be exactly 1 in slice 1")
+    raise GpuTimingError("--iterations must be exactly 1 in slice 2")
   }
   options
 }
@@ -260,6 +260,167 @@ fn gpu_timing_check_rect_invariants(
 }
 
 ///|
+/// Check the per-scene pixel invariants on capture A. Each probe derives
+/// from the duplicated CPU-bench geometry; a failure is a hard FAIL, never
+/// a skip. Tolerances mirror the smoke gates.
+
+///|
+fn gpu_timing_check_scene_invariants(
+  pixels : Bytes,
+  width : Int32,
+  clear : @core.Color,
+  scene : GpuTimingScene,
+) -> Unit {
+  match scene.id {
+    "rect" => gpu_timing_check_rect_invariants(pixels, width, clear)
+    "rounded" => gpu_timing_check_rounded_invariants(pixels, width)
+    "gradient" => gpu_timing_check_gradient_invariants(pixels, width)
+    "clip" => gpu_timing_check_clip_invariants(pixels, width)
+    "transform" => gpu_timing_check_transform_invariants(pixels, width)
+    _ => gpu_timing_fail("unknown timing scene: \{scene.id}")
+  }
+}
+
+///|
+/// Rounded fixture invariants: cell (0,0) is the red fill (row+column even)
+/// with a stroked ring, cell (0,1) is the green solid brush, and the gap
+/// between cells is clear (0.95, 0.96, 0.98).
+fn gpu_timing_check_rounded_invariants(pixels : Bytes, width : Int32) -> Unit {
+  let (r0, g0, b0, a0) = gpu_timing_pixel_at(pixels, width, 47, 47)
+  if (r0 - 223).abs() > 24 ||
+    (g0 - 96).abs() > 24 ||
+    (b0 - 90).abs() > 24 ||
+    a0 < 180 {
+    gpu_timing_fail(
+      "rounded cell (0,0) was rgba(\{r0}, \{g0}, \{b0}, \{a0}); expected red fill",
+    )
+  }
+  let (r1, g1, b1, a1) = gpu_timing_pixel_at(pixels, width, 47 + 82, 47)
+  if (r1 - 58).abs() > 24 ||
+    (g1 - 173).abs() > 24 ||
+    (b1 - 103).abs() > 24 ||
+    a1 < 180 {
+    gpu_timing_fail(
+      "rounded cell (0,1) was rgba(\{r1}, \{g1}, \{b1}, \{a1}); expected green solid brush",
+    )
+  }
+  let (rc, gc, bc, ac) = gpu_timing_pixel_at(pixels, width, 89, 47)
+  if (rc - 242).abs() > 8 ||
+    (gc - 245).abs() > 8 ||
+    (bc - 250).abs() > 8 ||
+    ac < 200 {
+    gpu_timing_fail(
+      "rounded gap was rgba(\{rc}, \{gc}, \{bc}, \{ac}); expected near-clear",
+    )
+  }
+}
+
+///|
+/// Gradient fixture invariants: the first diagonal card starts amber
+/// (0.98, 0.74, 0.18) at its top-left and ends purple (0.61, 0.15, 0.67) at
+/// its bottom-right; the first horizontal bar starts steel blue and ends
+/// orange. Clear is (0.98, 0.98, 0.98).
+fn gpu_timing_check_gradient_invariants(pixels : Bytes, width : Int32) -> Unit {
+  let (r0, g0, b0, a0) = gpu_timing_pixel_at(pixels, width, 47, 47)
+  if (r0 - 235).abs() > 24 ||
+    (g0 - 164).abs() > 24 ||
+    (b0 - 66).abs() > 24 ||
+    a0 < 200 {
+    gpu_timing_fail(
+      "gradient card start was rgba(\{r0}, \{g0}, \{b0}, \{a0}); expected amber",
+    )
+  }
+  let (r1, g1, b1, a1) = gpu_timing_pixel_at(pixels, width, 230, 230)
+  if (r1 - 156).abs() > 24 ||
+    (g1 - 38).abs() > 24 ||
+    (b1 - 171).abs() > 24 ||
+    a1 < 200 {
+    gpu_timing_fail(
+      "gradient card end was rgba(\{r1}, \{g1}, \{b1}, \{a1}); expected purple",
+    )
+  }
+  let (r2, g2, b2, a2) = gpu_timing_pixel_at(pixels, width, 30, 27)
+  if (r2 - 41).abs() > 24 ||
+    (g2 - 128).abs() > 24 ||
+    (b2 - 186).abs() > 24 ||
+    a2 < 200 {
+    gpu_timing_fail(
+      "gradient bar start was rgba(\{r2}, \{g2}, \{b2}, \{a2}); expected steel blue",
+    )
+  }
+  let (r3, g3, b3, a3) = gpu_timing_pixel_at(pixels, width, 480, 27)
+  if (r3 - 230).abs() > 24 ||
+    (g3 - 89).abs() > 24 ||
+    (b3 - 51).abs() > 24 ||
+    a3 < 200 {
+    gpu_timing_fail(
+      "gradient bar end was rgba(\{r3}, \{g3}, \{b3}, \{a3}); expected orange",
+    )
+  }
+}
+
+///|
+/// Clip fixture invariants: band 0 spans x in [8, 124); its oversized rows
+/// are visible inside the band and clipped away outside it. A row centre is
+/// blue inside the band; the same row centre at x=130 (between bands) is
+/// clear (0.96, 0.97, 0.99).
+fn gpu_timing_check_clip_invariants(pixels : Bytes, width : Int32) -> Unit {
+  let (r0, g0, b0, a0) = gpu_timing_pixel_at(pixels, width, 66, 23)
+  if (r0 - 100).abs() > 24 ||
+    (g0 - 153).abs() > 24 ||
+    (b0 - 216).abs() > 24 ||
+    a0 < 180 {
+    gpu_timing_fail(
+      "clip band row was rgba(\{r0}, \{g0}, \{b0}, \{a0}); expected clipped blue row",
+    )
+  }
+  let (rc, gc, bc, ac) = gpu_timing_pixel_at(pixels, width, 130, 23)
+  if (rc - 245).abs() > 8 ||
+    (gc - 247).abs() > 8 ||
+    (bc - 252).abs() > 8 ||
+    ac < 200 {
+    gpu_timing_fail(
+      "clip gap was rgba(\{rc}, \{gc}, \{bc}, \{ac}); expected near-clear outside band",
+    )
+  }
+}
+
+///|
+/// Transform fixture invariants: the identity grid cell (0,0) is green
+/// (0.24, 0.58, 0.36), the gap between grid cells is clear
+/// (0.97, 0.97, 0.98), and the first rotated gradient card lands near the
+/// rotated footprint (x=256, y=180) in orange/purple gradient space.
+fn gpu_timing_check_transform_invariants(pixels : Bytes, width : Int32) -> Unit {
+  let (r0, g0, b0, a0) = gpu_timing_pixel_at(pixels, width, 85, 85)
+  if (r0 - 98).abs() > 24 ||
+    (g0 - 168).abs() > 24 ||
+    (b0 - 124).abs() > 24 ||
+    a0 < 180 {
+    gpu_timing_fail(
+      "transform grid cell was rgba(\{r0}, \{g0}, \{b0}, \{a0}); expected green fill",
+    )
+  }
+  let (rc, gc, bc, ac) = gpu_timing_pixel_at(pixels, width, 165, 85)
+  if (rc - 247).abs() > 8 ||
+    (gc - 247).abs() > 8 ||
+    (bc - 250).abs() > 8 ||
+    ac < 200 {
+    gpu_timing_fail(
+      "transform grid gap was rgba(\{rc}, \{gc}, \{bc}, \{ac}); expected near-clear",
+    )
+  }
+  let (r1, g1, b1, a1) = gpu_timing_pixel_at(pixels, width, 202, 187)
+  if (r1 - 185).abs() > 32 ||
+    (g1 - 89).abs() > 32 ||
+    (b1 - 89).abs() > 32 ||
+    a1 < 180 {
+    gpu_timing_fail(
+      "transform rotated card was rgba(\{r1}, \{g1}, \{b1}, \{a1}); expected gradient card",
+    )
+  }
+}
+
+///|
 fn gpu_timing_error_label(error : @vulkan.SunGpuTimingError) -> String {
   match error {
     @vulkan.SunGpuTimingNotReady(status) => status.label()
@@ -335,7 +496,12 @@ fn gpu_timing_run_one(
   if non_clear <= 0 {
     gpu_timing_fail("correctness capture has no non-clear pixels")
   }
-  gpu_timing_check_rect_invariants(capture_a, session.device_width(), clear)
+  gpu_timing_check_scene_invariants(
+    capture_a,
+    session.device_width(),
+    clear,
+    scene,
+  )
   let hash_a = @vulkan.vulkan_fnv1a64(capture_a)
   let hash_b = @vulkan.vulkan_fnv1a64(capture_b)
   if hash_a != hash_b {
@@ -474,7 +640,9 @@ fn gpu_timing_report_json(
     "evidenceBoundary": @json.Json::string(
       "llvmpipe-vulkan-timestamp-query-not-hardware",
     ),
-    "scenes": @json.Json::array([@json.Json::string("rect")]),
+    "scenes": @json.Json::array(
+      gpu_timing_scenes().map(scene => @json.Json::string(scene.id)),
+    ),
     "warmup": @json.Json::number(options.warmup.to_double()),
     "iterations": @json.Json::number(options.iterations.to_double()),
     "pairedRatio": @json.Json::null(),
@@ -518,8 +686,12 @@ fn gpu_timing_run(options : GpuTimingOptions) -> Bool {
       runs.push(gpu_timing_run_one(run_index + 1, scene, options))
     }
   }
-  if runs.length() != options.runs {
-    gpu_timing_fail("expected \{options.runs} runs, got \{runs.length()}")
+  let expected_run_entries = options.runs * gpu_timing_scenes().length()
+  if runs.length() != expected_run_entries {
+    gpu_timing_fail(
+      "expected \{expected_run_entries} run entries (\{options.runs} runs x " +
+      "\{gpu_timing_scenes().length()} scenes), got \{runs.length()}",
+    )
   }
   for run in runs {
     println(

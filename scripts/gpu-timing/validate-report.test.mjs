@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { validateTimingReport, medianOf, p95Of } from "./validate-report.mjs";
 
+const EXPECTED_SCENES = ["rect", "rounded", "gradient", "clip", "transform"];
+
 function validReport() {
   const identity = {
     deviceName: "llvmpipe (LLVM 20.1.2, 256 bits)",
@@ -11,9 +13,9 @@ function validReport() {
     timestampPeriod: 1,
     timestampValidBits: 64,
   };
-  const makeRun = (runIndex, base) => ({
+  const makeRun = (runIndex, scene, base) => ({
     runIndex,
-    scene: "rect",
+    scene,
     width: 512,
     height: 512,
     scaleFactor: 1,
@@ -31,28 +33,47 @@ function validReport() {
     },
     identity: { ...identity },
   });
+  const runs = [];
+  for (const runIndex of [1, 2]) {
+    for (const [sceneIndex, scene] of EXPECTED_SCENES.entries()) {
+      runs.push(makeRun(runIndex, scene, 2000000 + runIndex * 100000 + sceneIndex * 20000));
+    }
+  }
   return {
     schemaVersion: 1,
     kind: "moui-sun-gpu-timing",
     backend: "vulkan",
     evidenceBoundary: "llvmpipe-vulkan-timestamp-query-not-hardware",
-    scenes: ["rect"],
+    scenes: [...EXPECTED_SCENES],
     warmup: 1,
     iterations: 1,
     pairedRatio: null,
     superiorityClaim: false,
     identity,
-    runs: [makeRun(1, 2000000), makeRun(2, 2100000)],
+    runs,
   };
 }
 
-test("valid report passes and recomputes statistics from raw samples", () => {
+test("valid five-scene report passes and recomputes statistics from raw samples", () => {
   const result = validateTimingReport(validReport());
   assert.equal(result.ok, true, result.errors.join("; "));
   assert.equal(result.summary.runs, 2);
-  assert.equal(result.summary.pooledSampleCount, 14);
-  assert.equal(result.summary.runMediansNs[0], 2003000);
-  assert.equal(result.summary.runMediansNs[1], 2103000);
+  assert.equal(result.summary.runEntries, 10);
+  assert.equal(result.summary.pooledSampleCount, 70);
+  assert.equal(result.summary.perScene.length, 5);
+  assert.deepEqual(
+    result.summary.perScene.map((entry) => entry.scene),
+    EXPECTED_SCENES,
+  );
+  for (const entry of result.summary.perScene) {
+    assert.equal(entry.pooledSampleCount, 14);
+    assert.equal(entry.runMediansNs.length, 2);
+    assert.notEqual(entry.pooledMedianNs, null);
+    assert.notEqual(entry.pooledP95Ns, null);
+  }
+  // rect run 1: base 2000000 + 100000 + 0 => median index 3 => 2103000
+  assert.equal(result.summary.perScene[0].runMediansNs[0], 2103000);
+  assert.equal(result.summary.runMediansNs[0], 2103000);
 });
 
 test("median and p95 use the pinned definitions", () => {
@@ -80,6 +101,12 @@ test("non-finite gpu_ns fails", () => {
   assert.equal(validateTimingReport(report).ok, false);
 });
 
+test("incomplete query fails", () => {
+  const report = validReport();
+  report.runs[4].queryCompleteCount = 6;
+  assert.equal(validateTimingReport(report).ok, false);
+});
+
 test("pairedRatio must be null and superiorityClaim false", () => {
   const ratio = validReport();
   ratio.pairedRatio = 1.2;
@@ -104,6 +131,12 @@ test("identity must be the pinned llvmpipe CPU device with real timestamps", () 
   assert.equal(validateTimingReport(noBits).ok, false);
 });
 
+test("identity drift between runs fails", () => {
+  const report = validReport();
+  report.runs[9].identity = { ...report.runs[9].identity, timestampPeriod: 2 };
+  assert.equal(validateTimingReport(report).ok, false);
+});
+
 test("correctness hashes must agree and be non-clear", () => {
   const report = validReport();
   report.runs[0].correctness.hashFinal = "999";
@@ -115,7 +148,7 @@ test("correctness hashes must agree and be non-clear", () => {
 
 test("two runs and warmup/iterations protocol are enforced", () => {
   const oneRun = validReport();
-  oneRun.runs.pop();
+  oneRun.runs = oneRun.runs.slice(0, 5);
   assert.equal(validateTimingReport(oneRun).ok, false);
   const warmup = validReport();
   warmup.warmup = 0;
@@ -125,8 +158,27 @@ test("two runs and warmup/iterations protocol are enforced", () => {
   assert.equal(validateTimingReport(iterations).ok, false);
 });
 
-test("extra scenes fail in slice 1", () => {
+test("wrong scene order fails", () => {
+  const swapped = validReport();
+  swapped.scenes = ["rounded", "rect", "gradient", "clip", "transform"];
+  assert.equal(validateTimingReport(swapped).ok, false);
+  const misplaced = validReport();
+  misplaced.runs[1].scene = "rect";
+  assert.equal(validateTimingReport(misplaced).ok, false);
+});
+
+test("missing scene fails", () => {
   const report = validReport();
-  report.scenes = ["rect", "rounded"];
+  report.scenes = ["rect", "rounded", "gradient", "clip"];
+  report.runs = report.runs.filter((run) => run.scene !== "transform");
   assert.equal(validateTimingReport(report).ok, false);
+});
+
+test("extra scenes fail", () => {
+  const report = validReport();
+  report.scenes = [...EXPECTED_SCENES, "shadow"];
+  assert.equal(validateTimingReport(report).ok, false);
+  const text = validReport();
+  text.scenes = [...EXPECTED_SCENES, "text"];
+  assert.equal(validateTimingReport(text).ok, false);
 });
