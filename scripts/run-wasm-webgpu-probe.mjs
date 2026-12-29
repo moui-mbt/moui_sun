@@ -688,6 +688,7 @@ export const normalizeProbeResult = (pageResult, browser, chrome) => {
     adapter: pageResult.adapter,
     device: pageResult.device,
     shader: pageResult.shader,
+    writeBuffer: pageResult.writeBuffer,
     readback: pageResult.readback,
   };
 };
@@ -778,6 +779,7 @@ Status: **PASSED** (browser-platform probe only)
 - Adapter fallback: ${report.adapter.isFallbackAdapter}; features: ${report.adapter.features.join(", ") || "(none)"}
 - Adapter info: ${report.adapter.info ? JSON.stringify(report.adapter.info) : "(unavailable)"}
 - Shader compiled: ${report.shader.compiled}; pipeline created: ${report.shader.pipelineCreated}
+- writeBuffer: ${report.writeBuffer.byteOffset} offset, ${report.writeBuffer.byteCount} bytes, checksum \`${report.writeBuffer.checksum}\`, byteIdentical=${report.writeBuffer.byteIdentical}
 - Readback: ${report.readback.width}x${report.readback.height}, checksum \`${report.readback.checksum}\`, allRed=${report.readback.allRed}
 
 This is a browser-platform capability probe only. It does not render the Sun scene, does not implement a Sun WebGPU route, and is not hardware-GPU, physical-device, performance, or parity evidence. The Canvas2D route remains the only Sun web presentation route.
@@ -793,7 +795,7 @@ Status: **UNAVAILABLE** (fail-closed)
 - Secure context: ${report.page.secureContext}; navigator.gpu present: ${report.page.hasGpu} (${report.page.gpuType})
 - Unavailable stage: \`${report.unavailableStage}\`
 - Reason: ${report.unavailableReason}
-${report.attempts ? `- Attempts: ${report.attempts.map(attempt => `${attempt.powerPreference}=adapterFound:${attempt.adapterFound}`).join(", ")}\n` : ""}${report.adapter ? `- Adapter info: ${report.adapter.info ? JSON.stringify(report.adapter.info) : "(unavailable)"}; fallback=${report.adapter.isFallbackAdapter}\n` : ""}No Sun WebGPU route is claimed. No shader, render, or readback evidence was observed beyond the stage above, and no adapter observation was fabricated. The Canvas2D route remains the only Sun web presentation route.
+${report.attempts ? `- Attempts: ${report.attempts.map(attempt => `${attempt.powerPreference}=adapterFound:${attempt.adapterFound}`).join(", ")}\n` : ""}${report.adapter ? `- Adapter info: ${report.adapter.info ? JSON.stringify(report.adapter.info) : "(unavailable)"}; fallback=${report.adapter.isFallbackAdapter}\n` : ""}No Sun WebGPU route is claimed. No shader, render, writeBuffer, or readback evidence was observed beyond the stage above, and no adapter observation was fabricated. The Canvas2D route remains the only Sun web presentation route.
 `;
 
 const summaryForSkipped = report => `# MoUI-Sun wasm-gc WebGPU probe
@@ -805,7 +807,7 @@ Status: **SKIPPED**
 - Browser candidates searched in PATH: ${report.browser.searched.map(value => `\`${value}\``).join(", ")}
 - Evidence boundary: \`${report.evidenceBoundary}\`
 
-No system browser binary was available, so the WebGPU probe was **not observed**. This explicit SKIP is absence evidence only, not a passing WebGPU result and not a Sun WebGPU route.
+No system browser binary was available, so the WebGPU probe was **not observed**. This explicit SKIP is absence evidence only, not a passing WebGPU result, no writeBuffer transfer, and not a Sun WebGPU route.
 `;
 
 const summaryForFailed = report => `# MoUI-Sun wasm-gc WebGPU probe

@@ -65,6 +65,7 @@ jobs:
           node --test scripts/run-wasm-browser-smoke.test.mjs
           node --test tools/validate-wasm-webgpu-probe-report.test.mjs
           node --test scripts/run-wasm-webgpu-probe.test.mjs
+          node --test tests/wasm_webgpu_probe/writebuffer.test.mjs
           node tools/validate-release-closure.mjs
           node --test tools/validate-competitive-matrix.test.mjs
           node tools/validate-competitive-matrix.mjs

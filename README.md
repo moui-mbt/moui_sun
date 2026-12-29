@@ -115,7 +115,7 @@ pass.
 | iOS route | Supported | Simulator CPU/UIKit `CALayer`/CoreText route; 13 simulator capability cells supported and `Clip`, `TextShaping`, `EmojiText`, `AsyncImage` bounded partial. | Physical iPhone/iPad or App Store runtime, physical-device L3, iOS Metal/physical GPU, accessibility certification, and real host async I/O remain unproven. |
 | Android route | Partial | Host tests, JNI/JVM route, both NDK CPU ABIs, host-simulated GLES, compile/link GLES, and proof APK build/verify. | Runtime `ANativeWindow`/PixelCopy/`android.text`, emulator boot, Android runtime GLES presentation, physical-device L3, and all 17 capability cells remain unknown; `/dev/kvm` has been unavailable in CI. |
 | HarmonyOS route | Partial | Source-only host tests, portable shim, RGBA/text/shared smoke checks, and typed ArkGraphics2D bridge source. | OHOS build/link, device/emulator runtime, `runtimeObserved=true`, and all HarmonyOS capability cells remain unknown because `OHOS_NDK_HOME` was unavailable in CI. |
-| Web/WASM route | Partial | Node fake-canvas path and headless Linux Chrome DOM Canvas2D `putImageData`/`getImageData` proof. | WebGPU is not implemented; physical/real-device browser presentation, mobile WASM hosts, and parity cells remain unknown. |
+| Web/WASM route | Partial | Node fake-canvas path and headless Linux Chrome DOM Canvas2D `putImageData`/`getImageData` proof. | WebGPU rendering is not implemented; only the bounded `GPUQueue.writeBuffer` transfer helper (fake-queue contract tests, no real adapter observed) exists; physical/real-device browser presentation, mobile WASM hosts, and parity cells remain unknown. |
 | GPU backends (`sun_metal`, `sun_vulkan`, `sun_gles`, `sun_d3d12`) | Partial | Scoped offscreen subsets, shared fixtures, one-shot CPU fallback, and virtual X11/hidden-HWND presentation proofs. | Physical GPU hardware, physical-desktop L3, real-display present/resize timing, full cross-driver parity, and broad command coverage remain unproven. |
 | Text shaping and emoji | Partial | Host-local HarfBuzz/CoreText/DirectWrite fixture reports, scripted shaping contract, bounded UAX #9/bidi/COLR/CPAL coverage, and explicit SKIP/compile-only paths. | Full paragraph shaping, full UBA/COLR v1, cross-platform glyph-id identity, full color-emoji parity, variation paints/compositing, and physical-desktop L3 remain unproven. |
 | Accessibility | Partial | Portable semantic core, deterministic pure-C host engine, macOS NSAccessibility, Windows UIA, and Linux AT-SPI2 build/seam proofs. | Inspector or screen-reader interaction, accessibility certification, physical-desktop L3, and iOS/Android/HarmonyOS bridges remain unobserved. |
@@ -256,9 +256,13 @@ not promote GPU capability.
 
 A separate bounded WebGPU availability probe (`scripts/run-wasm-webgpu-probe.mjs`
 plus `tests/wasm_webgpu_probe/probe.*`) checks only the browser platform API
-(`navigator.gpu`, `requestAdapter()`, shader pipeline, offscreen 4x4
-readback) with SwiftShader flags and never `--disable-gpu`. It is not a Sun
-WebGPU route and does not render the Sun scene. Locally, `navigator.gpu` is
+(`navigator.gpu`, `requestAdapter()`, a bounded `GPUQueue.writeBuffer`
+transfer with byte-identical readback, shader pipeline, offscreen 4x4
+readback) with SwiftShader flags and never `--disable-gpu`. The
+`GPUQueue.writeBuffer` helper in `tests/wasm_webgpu_probe/writebuffer.mjs`
+fails closed on missing queue/buffer/`writeBuffer` and is proven by
+deterministic fake-queue tests; it is not a Sun WebGPU route and does not
+render the Sun scene. Locally, `navigator.gpu` is
 present but `requestAdapter()` returned `null` on Chrome for Testing
 161.0.8219.4 and Google Chrome 159.0.8154.112, so the probe records
 `unavailable` at stage `requestAdapter` under boundary
