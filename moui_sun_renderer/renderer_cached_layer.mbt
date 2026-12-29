@@ -561,11 +561,13 @@ fn SunRasterRenderer::update_cached_layer(
   let saved_filter_stack = self.filter_stack
   let saved_blur_radius_stack = self.blur_radius_stack
   let saved_rounded_clip_stack = self.rounded_clip_stack
+  let saved_path_clip_stack = self.path_clip_stack
   self.canvas = layer_canvas
   self.canvas_stack = []
   self.filter_stack = []
   self.blur_radius_stack = []
   self.rounded_clip_stack = []
+  self.path_clip_stack = []
   let child_scopes : Array[@render_common.PlanScopeKind] = []
   let child_opacity : Array[Double] = []
   let child_blend : Array[@sun_graphics.BlendMode] = []
@@ -599,6 +601,7 @@ fn SunRasterRenderer::update_cached_layer(
     self.filter_stack.clear()
     self.blur_radius_stack.clear()
     self.rounded_clip_stack.clear()
+    self.path_clip_stack.clear()
     child_rounded_clip_transforms.clear()
     while !child_blend.is_empty() {
       ignore(child_blend.pop())
@@ -613,6 +616,7 @@ fn SunRasterRenderer::update_cached_layer(
     self.filter_stack = saved_filter_stack
     self.blur_radius_stack = saved_blur_radius_stack
     self.rounded_clip_stack = saved_rounded_clip_stack
+    self.path_clip_stack = saved_path_clip_stack
     return false
   }
   let pixmap = self.canvas.get_pixmap()
@@ -628,6 +632,7 @@ fn SunRasterRenderer::update_cached_layer(
       self.filter_stack = saved_filter_stack
       self.blur_radius_stack = saved_blur_radius_stack
       self.rounded_clip_stack = saved_rounded_clip_stack
+      self.path_clip_stack = saved_path_clip_stack
       self.draw_cached_layer_pixmap(pixmap, spec.frame, opacity)
       return true
     }
@@ -656,6 +661,7 @@ fn SunRasterRenderer::update_cached_layer(
   self.filter_stack = saved_filter_stack
   self.blur_radius_stack = saved_blur_radius_stack
   self.rounded_clip_stack = saved_rounded_clip_stack
+  self.path_clip_stack = saved_path_clip_stack
   self.draw_cached_layer_pixmap(pixmap, spec.frame, opacity)
   self.cached_layer_miss_count = self.cached_layer_miss_count + 1
   true

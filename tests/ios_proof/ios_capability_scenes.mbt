@@ -343,7 +343,7 @@ fn ios_capability_scene_definition(
         bg_green: 255,
         bg_blue: 255,
         bg_alpha: 255,
-        probes: [(0, 0), (18, 16), (54, 18), (40, 6), (82, 32), (70, 32)],
+        probes: [(0, 0), (18, 16), (54, 18), (80, 8), (78, 30), (80, 14)],
         font_family: None,
         font_bytes: None,
         async_image: false,

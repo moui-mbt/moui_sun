@@ -146,7 +146,7 @@ fn ios_capability_scene_semantics_observed(
       ios_capability_probe_green_dominant(execution.probes[2]) &&
       ios_capability_probe_white(execution.probes[3]) &&
       ios_capability_probe_red_dominant(execution.probes[4]) &&
-      ios_capability_probe_white(execution.probes[5])
+      ios_capability_probe_red_dominant(execution.probes[5])
     }
     "Transform" => {
       guard execution.probes.length() == 4 else { return false }

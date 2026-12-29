@@ -462,3 +462,102 @@ fn sun_test_frame_has_dark_pixel(
   }
   false
 }
+
+///|
+test "sun renderer path clip masks interior and excludes bounds-only pixels" {
+  let presented = Ref(None)
+  let target = @moui_sun_renderer.SunPresentTarget::new(description="test", present=frame => {
+    presented.val = Some(frame)
+    true
+  })
+  let renderer = @moui_sun_renderer.create_with_present_target(
+    @core.SurfaceMetrics::from_logical(
+      size=@core.Size::new(width=16.0, height=16.0),
+      scale_factor=2.0,
+    ),
+    target,
+  )
+  renderer.render([
+    Clear(@core.Color::white()),
+    PushPathClip(
+      @core.PathSpec::new(verbs=[
+        MoveTo(@core.Point::new(x=4.0, y=4.0)),
+        LineTo(@core.Point::new(x=12.0, y=4.0)),
+        LineTo(@core.Point::new(x=4.0, y=12.0)),
+        Close,
+      ]),
+    ),
+    FillRect(
+      @core.Rect::new(x=0.0, y=0.0, width=16.0, height=16.0),
+      @core.Color::blue(),
+    ),
+    PopPathClip,
+  ])
+  match presented.val {
+    Some(frame) => {
+      // (10,10) device = logical (5,5): inside the triangle.
+      let inside = (10 * frame.width() + 10) * 4
+      assert_true(frame.pixels()[inside + 2].to_int() > 200)
+      // (18,18) device = logical (9,9): inside the path control bounds but
+      // below the hypotenuse, so a bounds-only clip would wrongly paint it.
+      let bounds_only = (18 * frame.width() + 18) * 4
+      assert_true(frame.pixels()[bounds_only].to_int() > 240)
+      assert_true(frame.pixels()[bounds_only + 2].to_int() > 240)
+      inspect(renderer.unsupported_command_count(), content="0")
+    }
+    None => fail("expected Sun frame")
+  }
+}
+
+///|
+test "sun renderer empty path clip paints nothing" {
+  let presented = Ref(None)
+  let target = @moui_sun_renderer.SunPresentTarget::new(description="test", present=frame => {
+    presented.val = Some(frame)
+    true
+  })
+  let renderer = @moui_sun_renderer.create_with_present_target(
+    @core.SurfaceMetrics::from_logical(
+      size=@core.Size::new(width=8.0, height=8.0),
+    ),
+    target,
+  )
+  renderer.render([
+    Clear(@core.Color::white()),
+    PushPathClip(@core.PathSpec::new(verbs=[])),
+    FillRect(
+      @core.Rect::new(x=0.0, y=0.0, width=8.0, height=8.0),
+      @core.Color::blue(),
+    ),
+    PopPathClip,
+  ])
+  match presented.val {
+    Some(frame) => {
+      let center = (4 * frame.width() + 4) * 4
+      assert_true(frame.pixels()[center].to_int() > 240)
+      assert_true(frame.pixels()[center + 2].to_int() > 240)
+      inspect(renderer.unsupported_command_count(), content="0")
+    }
+    None => fail("expected Sun frame")
+  }
+}
+
+///|
+test "sun renderer unmatched PopPathClip is recorded unsupported" {
+  let presented = Ref(None)
+  let target = @moui_sun_renderer.SunPresentTarget::new(description="test", present=frame => {
+    presented.val = Some(frame)
+    true
+  })
+  let renderer = @moui_sun_renderer.create_with_present_target(
+    @core.SurfaceMetrics::from_logical(
+      size=@core.Size::new(width=4.0, height=4.0),
+    ),
+    target,
+  )
+  renderer.render([Clear(@core.Color::white()), PopPathClip])
+  match presented.val {
+    Some(_) => assert_true(renderer.unsupported_command_count() == 1)
+    None => fail("expected Sun frame")
+  }
+}

@@ -58,22 +58,54 @@ fn SunRasterRenderer::render_command(
     }
     PopClip => self.pop_canvas_scope(canvas_scopes, opacity_stack, Clip)
     PushPathClip(spec) => {
-      self.canvas.save()
-      canvas_scopes.push(Clip)
-      // The software canvas only stores a rect clip; path clips degrade to
-      // their bounds until the rasterizer grows a mask scope.
-      match spec.shape_bounds() {
-        Some(bounds) =>
-          self.canvas.intersect_clip_rect(
-            sun_transformed_rect_bounds(self.canvas.get_transform(), bounds),
+      // Render children into an offscreen canvas and composite back through
+      // a per-pixel NonZero path mask, mirroring PushRoundedClip. An empty
+      // path has no interior, so it composites nothing.
+      self.path_clip_stack.push(sun_path(spec))
+      self.push_transparent_offscreen_canvas()
+      canvas_scopes.push(RoundedClip)
+    }
+    PopPathClip =>
+      match canvas_scopes.pop() {
+        Some(RoundedClip) => {
+          let layer_pixmap = self.canvas.get_pixmap()
+          match self.canvas_stack.pop() {
+            Some(parent_canvas) =>
+              match self.path_clip_stack.pop() {
+                Some(path) => {
+                  self.canvas = parent_canvas
+                  self.composite_path_clip(
+                    layer_pixmap,
+                    path,
+                    self.canvas.get_transform(),
+                    opacity,
+                  )
+                }
+                None => {
+                  self.canvas = parent_canvas
+                  self.record_unsupported_command(
+                    "PopPathClip", "PopPathClip has no matching path clip stack entry",
+                  )
+                }
+              }
+            None =>
+              self.record_unsupported_command(
+                "PopPathClip", "PopPathClip has no matching canvas stack entry",
+              )
+          }
+        }
+        Some(other) => {
+          canvas_scopes.push(other)
+          self.record_unsupported_command(
+            "PopPathClip",
+            "pop did not match active \{@render_common.plan_scope_name(other)} scope",
           )
+        }
         None =>
-          self.canvas.intersect_clip_rect(
-            @sun_graphics.Rect::new(x=0.0, y=0.0, width=0.0, height=0.0),
+          self.record_unsupported_command(
+            "PopPathClip", "pop has no matching push scope",
           )
       }
-    }
-    PopPathClip => self.pop_canvas_scope(canvas_scopes, opacity_stack, Clip)
     PushRoundedClip(rounded) => {
       self.rounded_clip_stack.push(rounded)
       rounded_clip_transform_stack.push(self.canvas.get_transform())

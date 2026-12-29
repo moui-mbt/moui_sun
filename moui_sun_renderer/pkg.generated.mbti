@@ -182,6 +182,7 @@ pub struct SunRasterRenderer {
   cached_layer_admissions : Array[SunCachedLayerAdmissionRecord]
   mut blur_radius_stack : Array[Double]
   mut rounded_clip_stack : Array[@core.RoundedRect]
+  mut path_clip_stack : Array[@graphics.Path]
   mut platform_view_draw_fn : (() -> Unit)?
   // private fields
 }

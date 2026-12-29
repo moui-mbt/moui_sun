@@ -70,6 +70,7 @@ pub struct SunRasterRenderer {
   cached_layer_admissions : Array[SunCachedLayerAdmissionRecord]
   mut blur_radius_stack : Array[Double]
   mut rounded_clip_stack : Array[@core.RoundedRect]
+  mut path_clip_stack : Array[@sun_graphics.Path]
   priv shadow_cache : Array[SunShadowMaskEntry]
   priv mut shadow_cache_next : Int32
   priv mut shadow_cache_byte_size : Int64
@@ -169,6 +170,7 @@ pub fn create_with_present_target(
     cached_layer_admissions: [],
     blur_radius_stack: [],
     rounded_clip_stack: [],
+    path_clip_stack: [],
     shadow_cache: [],
     shadow_cache_next: 0,
     shadow_cache_byte_size: 0L,
@@ -245,6 +247,7 @@ pub fn SunRasterRenderer::render(
     self.filter_stack.clear()
     self.blur_radius_stack.clear()
     self.rounded_clip_stack.clear()
+    self.path_clip_stack.clear()
     rounded_clip_transform_stack.clear()
     while !blend_mode_stack.is_empty() {
       ignore(blend_mode_stack.pop())
@@ -335,6 +338,7 @@ pub fn SunRasterRenderer::dispose(self : SunRasterRenderer) -> Unit {
   self.resources.get_image_cache().clear()
   self.clear_cached_layers()
   self.rounded_clip_stack = []
+  self.path_clip_stack = []
   self.blur_radius_stack = []
 }
 
