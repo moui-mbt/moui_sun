@@ -2633,8 +2633,20 @@ true division and no fused multiply-add; a portable scalar C
 fallback with `volatile` barriers serves every other native
 architecture and the odd tail. Non-native targets (`wasm-gc`,
 `js`, `wasm`) use a fail-closed pure-MoonBit fallback that never
-claims the kernel, and `llvm` gets neither implementation (the
-target partition is documented honestly as experimental there).
+claims the kernel. `llvm` is assigned the native
+implementation instead: the generated
+`_build/llvm/debug/check/packages.json` lists
+`gradient_kernel_native.mbt` and `gradient_kernel_wbtest.mbt`
+under backend `LLVM` (alongside `Native`), while
+`gradient_kernel_fallback.mbt` is listed only for `Wasm`,
+`WasmGC` and `Js`. `moon check --target llvm` passes on this
+host, but `moon test moui_sun/graphics --target llvm` (debug
+and release, with and without `--no-parallelize`) fails here
+with `Error: LLVM backend is disabled` on this stable
+toolchain, so no LLVM execution of the C FFI stub or the
+kernel white-box tests was observed; the kernel's byte-exactness
+evidence rests on the native target, and `llvm` remains
+experimental/nightly-only.
 Build-flag evidence observed on this host: `moon test
 moui_sun/graphics --target native -v` compiles the stub with
 `/usr/bin/cc ... -fwrapv -fno-strict-aliasing -ffp-contract=off
