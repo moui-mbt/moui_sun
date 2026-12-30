@@ -610,7 +610,9 @@ NSRange NSRangeFromJsonRange(JsonRange range);
 @property(nonatomic, assign) NSRange entrySelectedRange;
 @property(nonatomic, copy) NSString* markedText;
 @property(nonatomic, assign) NSRange markedSelectedRange;
-@property(nonatomic, strong) NSTextInputContext* inputContext;
+// NSView already declares a readonly `inputContext`; the probe keeps its
+// own stored context so it can create, activate, deactivate, and clear it.
+@property(nonatomic, strong) NSTextInputContext* probeInputContext;
 @property(nonatomic, assign) uint64_t bridgeHandle;
 @property(nonatomic, assign) int32_t currentKeyIndex;
 @property(nonatomic, assign) BOOL bridgeMappingFailed;
@@ -1135,8 +1137,7 @@ TISInputSourceRef FindSourceRef(CFArrayRef list,
       continue;
     }
     TISInputSourceRef candidate =
-        const_cast<TISInputSourceRef>(
-            static_cast<const TISInputSourceRef>(item));
+        reinterpret_cast<TISInputSourceRef>(item);
     if (CfPropertyString(candidate, kTISPropertyInputSourceID) == sourceId) {
       return candidate;
     }
@@ -1305,15 +1306,15 @@ void PumpRunLoop(NSTimeInterval seconds) {
 WindowCleanup CleanupWindow(NSWindow* window,
                             MoUISunMacExternalIMEProbeClient* client) {
   WindowCleanup cleanup;
-  if (client.inputContext != nil) {
-    [client.inputContext deactivate];
+  if (client.probeInputContext != nil) {
+    [client.probeInputContext deactivate];
     cleanup.contextDeactivated =
-        [NSTextInputContext currentInputContext] != client.inputContext;
+        [NSTextInputContext currentInputContext] != client.probeInputContext;
   } else {
     cleanup.contextDeactivated = true;
   }
-  client.inputContext = nil;
-  cleanup.inputContextCleared = client.inputContext == nil;
+  client.probeInputContext = nil;
+  cleanup.inputContextCleared = client.probeInputContext == nil;
   [window makeFirstResponder:nil];
   cleanup.firstResponderCleared = window.firstResponder == nil;
   window.contentView = nil;
@@ -1841,9 +1842,9 @@ int main(int argc, const char* argv[]) {
     [window makeKeyAndOrderFront:nil];
     [app activateIgnoringOtherApps:YES];
     [window makeFirstResponder:client];
-    [client setInputContext:[[NSTextInputContext alloc]
+    [client setProbeInputContext:[[NSTextInputContext alloc]
                                 initWithClient:client]];
-    [client.inputContext activate];
+    [client.probeInputContext activate];
     PumpRunLoop(0.25);
 
     bool windowVisible = window.isVisible;
@@ -1851,11 +1852,11 @@ int main(int argc, const char* argv[]) {
     bool keyWindowMatches = [NSApp keyWindow] == window;
     bool firstResponderMatches = window.firstResponder == client;
     bool inputContextActivated =
-        client.inputContext != nil &&
-        [NSTextInputContext currentInputContext] == client.inputContext;
+        client.probeInputContext != nil &&
+        [NSTextInputContext currentInputContext] == client.probeInputContext;
     bool inputContextCurrentMatches =
-        client.inputContext != nil &&
-        [NSTextInputContext currentInputContext] == client.inputContext;
+        client.probeInputContext != nil &&
+        [NSTextInputContext currentInputContext] == client.probeInputContext;
     if (!windowVisible || !windowKey || !firstResponderMatches ||
         !inputContextActivated || !inputContextCurrentMatches) {
       WindowCleanup windowCleanup = CleanupWindow(window, client);
@@ -1894,8 +1895,7 @@ int main(int argc, const char* argv[]) {
         if (item != nullptr &&
             CFGetTypeID(item) == TISInputSourceGetTypeID()) {
           enumerated.push_back(
-              ReadSource(const_cast<TISInputSourceRef>(
-                        static_cast<const TISInputSourceRef>(item))));
+              ReadSource(reinterpret_cast<TISInputSourceRef>(item)));
         }
       }
       CFRelease(sourceListRef);
@@ -2067,7 +2067,7 @@ int main(int argc, const char* argv[]) {
                     characters:[NSString stringWithUTF8String:spec.eventCharacter]
                charactersIgnoringModifiers:
                    [NSString stringWithUTF8String:spec.eventCharacter]
-                        isRepeat:NO
+                       isARepeat:NO
                           keyCode:spec.keyCode];
       size_t callbacksBefore = client.callbackRecords.size();
       if (!DeliverKey(keyDown, client)) {
@@ -2287,7 +2287,9 @@ int main(int argc, const char* argv[]) {
         CallbackRecordsJson(client.callbackRecords) +
         ",\"disposeCalled\":true,\"disposeDetachedStatus\":" +
         std::to_string(detachedStatus) +
-        ",\"disposeDetachedReason\":\"" + JsonEscape(detachedBuffer) +
+        ",\"disposeDetachedReason\":\"" +
+        JsonEscape(std::string(
+            reinterpret_cast<const char*>(detachedBuffer))) +
         "\"},\"composition\":{\"entryInitial\":{\"text\":\"\",\"caret\":0,"
         "\"selection\":null},\"preeditUpdates\":" +
         PreeditUpdatesJson(client.preeditUpdates) +
