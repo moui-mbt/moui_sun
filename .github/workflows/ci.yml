@@ -53,6 +53,10 @@ jobs:
         with:
           node-version: "22"
 
+      - name: Test MoonBit installer pipeline safety
+        shell: bash
+        run: node --test scripts/install-moonbit.test.mjs
+
       - name: Update MoonBit registry
         shell: bash
         run: sh scripts/ci-moon-update.sh
@@ -1255,7 +1259,7 @@ jobs:
         shell: bash
         run: |
           bash -n scripts/android/acceleration.sh scripts/android/run-emulator-proof.sh
-          node --test scripts/android/write-device-proof.test.mjs scripts/android/acceleration.test.mjs scripts/android/check-device-proof.test.mjs
+          node --test scripts/android/write-device-proof.test.mjs scripts/android/acceleration.test.mjs scripts/android/check-device-proof.test.mjs scripts/android/run-emulator-proof.test.mjs
 
       - name: Build the installable x86_64 proof APK
         shell: bash

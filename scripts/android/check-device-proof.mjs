@@ -2,7 +2,10 @@
 // CI/local gate for artifacts/android/device-proof.json: accept only an honest
 // passed report with matching checksums, package-service readiness, and
 // concrete android.text metrics, or an explicit skipped report with concrete
-// provenance. Failed reports, mismatches, and invalid shapes fail the gate.
+// bounded provenance (including the post-readiness software-TCG system_server
+// instability SKIP only when service/liveness, Watchdog logcat, and stage
+// bounds are recorded). Failed reports, mismatches, and invalid shapes fail the
+// gate.
 
 import { readFileSync } from "node:fs";
 import { validateDeviceProofReport } from "./write-device-proof.mjs";

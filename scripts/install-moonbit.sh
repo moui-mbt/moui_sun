@@ -9,7 +9,9 @@ if [[ -z "$version" ]]; then
   exit 1
 fi
 
-if command -v moon >/dev/null 2>&1 && moon version --all 2>/dev/null | grep -Fq "$version"; then
+if command -v moon >/dev/null 2>&1 &&
+  moon_output="$(moon version --all 2>/dev/null)" &&
+  [[ "$moon_output" == *"$version"* ]]; then
   echo "Reusing MoonBit toolchain $version"
 else
   echo "Installing MoonBit toolchain $version"
@@ -17,7 +19,7 @@ else
 fi
 
 export PATH="$HOME/.moon/bin:$PATH"
-if ! moon version --all | grep -Fq "$version"; then
+if ! moon_output="$(moon version --all)" || [[ "$moon_output" != *"$version"* ]]; then
   echo "Installed MoonBit toolchain does not match $version" >&2
   exit 1
 fi
