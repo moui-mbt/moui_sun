@@ -27,6 +27,7 @@
 static const PROPERTYID kMouiUiaNamePropertyId = 30005;
 static const PROPERTYID kMouiUiaAutomationIdPropertyId = 30011;
 static const PROPERTYID kMouiUiaControlTypePropertyId = 30003;
+static const PROPERTYID kMouiUiaBoundingRectanglePropertyId = 30001;
 static const PROPERTYID kMouiUiaIsControlElementPropertyId = 30016;
 static const PROPERTYID kMouiUiaIsContentElementPropertyId = 30017;
 static const PROPERTYID kMouiUiaIsEnabledPropertyId = 30010;
@@ -726,6 +727,22 @@ class MouiUiaProvider : public IRawElementProviderFragmentRoot,
         pRetVal->lVal =
             moui_a11y_core_windows_control_type(view->role);
         return S_OK;
+      case kMouiUiaBoundingRectanglePropertyId: {
+        SAFEARRAY *rectangle = SafeArrayCreateVector(VT_R8, 0, 4);
+        if (rectangle == NULL) {
+          return E_OUTOFMEMORY;
+        }
+        double values[4] = {view->x, view->y, view->width, view->height};
+        for (LONG index = 0; index < 4; ++index) {
+          if (FAILED(SafeArrayPutElement(rectangle, &index, &values[index]))) {
+            SafeArrayDestroy(rectangle);
+            return E_FAIL;
+          }
+        }
+        pRetVal->vt = VT_R8 | VT_ARRAY;
+        pRetVal->parray = rectangle;
+        return S_OK;
+      }
       case kMouiUiaIsControlElementPropertyId:
       case kMouiUiaIsContentElementPropertyId:
         pRetVal->vt = VT_BOOL;
@@ -1276,6 +1293,31 @@ extern "C" uint64_t moui_windows_a11y_native_create(uint64_t engine_handle) {
   }
   moui_uia_bridge_registry()->push_back(bridge);
   return static_cast<uint64_t>(reinterpret_cast<uintptr_t>(bridge));
+}
+
+extern "C" uint64_t moui_windows_a11y_native_root_provider(uint64_t handle) {
+  MouiUiaBridge *bridge = moui_uia_find_bridge(handle);
+  if (bridge == NULL || bridge->root == NULL) {
+    return 0;
+  }
+  bridge->root->AddRef();
+  return static_cast<uint64_t>(reinterpret_cast<uintptr_t>(
+      static_cast<IRawElementProviderSimple *>(bridge->root)));
+}
+
+extern "C" uint64_t moui_windows_a11y_native_provider_for_node(
+    uint64_t handle, const uint8_t *node_id, int32_t node_id_len) {
+  MouiUiaBridge *bridge = moui_uia_find_bridge(handle);
+  if (bridge == NULL) {
+    return 0;
+  }
+  MouiUiaProvider *provider =
+      bridge->providerForId(node_id, node_id_len, true);
+  if (provider == NULL) {
+    return 0;
+  }
+  return static_cast<uint64_t>(reinterpret_cast<uintptr_t>(
+      static_cast<IRawElementProviderSimple *>(provider)));
 }
 
 extern "C" int32_t moui_windows_a11y_native_publish(uint64_t handle) {

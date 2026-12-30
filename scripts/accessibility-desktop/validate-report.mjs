@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
 import { validateMacosRoundtripReport } from "./macos-runtime-validate.mjs";
+import { validateWindowsUiaReport } from "./validate-windows-uia-report.mjs";
 
 const args = process.argv.slice(2);
 if (args.length === 0) {
@@ -101,6 +102,18 @@ function validateHostEngine(file, expectedPlatform) {
 
 function validateRuntimeProbe(file, expectedPlatform) {
   const report = readJson(file);
+  if (report.kind === "moui-sun-accessibility-windows-uia-roundtrip") {
+    const result = validateWindowsUiaReport(report);
+    require(
+      result.valid,
+      `${file}: ${result.errors.length > 0 ? result.errors.join("; ") : "invalid Windows UIA round-trip report"}`,
+    );
+    require(
+      expectedPlatform === "windows",
+      `${file}: Windows UIA round-trip probe requires platform windows, observed ${expectedPlatform}`,
+    );
+    return report;
+  }
   if (
     report.kind ===
     "moui-sun-accessibility-macos-nsaccessibility-roundtrip"
@@ -331,6 +344,9 @@ function validateAny(file) {
       break;
     case "moui-sun-accessibility-macos-nsaccessibility-roundtrip":
       validateRuntimeProbe(file, "macos");
+      break;
+    case "moui-sun-accessibility-windows-uia-roundtrip":
+      validateRuntimeProbe(file, expectedPlatform ?? "windows");
       break;
     default:
       throw new Error(`${file}: unknown report kind ${report.kind}`);
