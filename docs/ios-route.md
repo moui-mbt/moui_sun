@@ -34,6 +34,22 @@ shared route smoke on runtime `iOS 26.4.1 (iPhone)`, with `6/6` legacy host
 tests; this document records the simulator runtime named by the current
 artifact rather than assuming a fixed runtime across runner images.
 
+PR #137 adds a bounded in-process UIKit accessibility runtime query/action
+observation to the same simulator proof. PR CI run `52853693900` at head
+`a5581bb2cc2cfc8d5dbf70e58496e4b78fdd97b1` (base
+`0f56ba11962c3faf57d1b111357e48a001cc4249`, created
+`2026-12-30T22:32:00Z`) passed iOS job `163617612946` on runner `1000005666`
+from `22:32:21Z` to `22:39:21Z`; simulator proof step 13 ran
+`22:33:59Z`-`22:38:24Z`, and strict route/capability/accessibility validation
+steps 14 and 15 passed. Artifact `moui-sun-ios-proof` (`18283738198`, created
+`22:38:42Z`, 3012248 bytes, SHA-256
+`633dac24527c9bbec7b0b57fb041a96cada206db779155bf13d20f9f759eac0e`)
+contains raw and finalized route, capability, and accessibility reports plus
+simulator metadata. This observation carries boundary
+`ios-simulator-uikit-runtime-query-action-not-voiceover-not-inspector-not-screen-reader-not-physical-device-L3`;
+it is not VoiceOver delivery, Accessibility Inspector or XCTest UI automation,
+screen-reader certification, physical iOS/iPad L3, or route parity.
+
 PR #34 later merged in commit `363e6096d1412bf27e5889ae21bd4c1f6c88aacc`; its
 final PR head `9a1df22e1ed1faa12677483b875ac92adae90c87` passed CI run
 `50604487556` attempt 1 and merged-main CI run `50606046050` attempt 1, which
@@ -121,8 +137,13 @@ Generated evidence is written under `artifacts/ios/`:
   and CoreText status for the two launches.
 - `capabilities.json` is the finalized 17-capability report;
   `capabilities-run1.json` and `capabilities-run2.json` are the raw launches.
+- `a11y.json` is the finalized UIKit accessibility runtime report;
+  `a11y-run1.json` and `a11y-run2.json` are the raw launches.
 - `simulator-device.json` records the selected UDID, runtime identifier,
   device name/type, and selection rule.
+- `simulator-evidence.json`, `simulator-evidence-run1.json`, and
+  `simulator-evidence-run2.json` record bounded container resolution, report
+  visibility, raw report byte lengths, and per-document repeat hashes/identity.
 - `proof-console.log`, `proof-console-run1.log`, and
   `proof-console-run2.log` record the `simctl` console output.
 - `MoUISunIosProof.app/` and `libmoui_sun_ios.a` are the compiled artifacts.
@@ -157,23 +178,46 @@ The proof app:
    fresh CPU/CoreText scene to `IosHostSurface`, verifies the registered
    bundled `SunSmoke` CoreText fixture metrics/carets, records probes, pixel
    counts, commands, features, checksums, and boundary, and writes
-   `Documents/ios-capabilities.json`.
+   `Documents/ios-capabilities.json`;
+7. runs the UIKit accessibility runtime proof: publishes the fixed six-node
+   portable tree, attaches the proof `UIView` as container, verifies six
+   retained `UIAccessibilityElement` objects, queries labels/traits/frames/
+   values/children/container/focus, invokes the real
+   `save.accessibilityActivate`, checks the one-record `Press` queue delta and
+   unchanged portable tree, posts accessibility notifications without claiming
+   delivery, disposes the bridge/container/registry, and writes
+   `Documents/ios-a11y.json`.
+
+The proof app resolves the sandbox `Documents` directory explicitly and fails
+closed on resolution or write failure. Route proof, capability, and
+accessibility report writers log exact paths, byte lengths, and write results;
+a route proof write failure makes the route report `failed` and exits nonzero.
 
 `run-simulator-proof.sh` applies bounded bootstatus (240s), install (60s per
-attempt, up to 3 attempts), launch (120s), container-copy (30s), cleanup
-(30s), and finalizer (60s) timeouts. It boots the first available iPhone
-simulator, installs the app (retrying a failed or timed-out install and
-verifying the app container before continuing), and launches it twice. Each launch copies `Documents/ios-proof.json` and
-`Documents/ios-capabilities.json` into `proof-runN.json` and
-`capabilities-runN.json`. The runner requires canonical equality of the route
-proof reports, byte equality of the raw capability reports, and both launch
-statuses `0`; `scripts/ios/finalize-capability-report.mjs` then fills exact
-runtime/device/build/proof metadata into the finalized pretty JSON and runs
-`tools/validate-ios-capability-report.mjs`. Cleanup terminates and uninstalls
-the app. Any route proof, capability scene, finalization, metadata, or
-validation failure writes an explicit failed proof and a skipped capability
-report prefixed `SKIP: the iOS simulator proof failed before capability
-evidence was finalized:` and exits non-zero. A skip is never treated as a pass.
+attempt, up to 3 attempts), launch (120s), evidence collection (60s total,
+including 30s container resolution and 20s report-visibility polling),
+directory listing (5s), cleanup (30s), and finalizer (60s) timeouts. It boots
+the first available iPhone simulator, installs the app with bounded retries,
+and launches it twice. Each launch invokes
+`scripts/ios/collect-simulator-evidence.mjs`, which polls
+`simctl get_app_container` within the container deadline and polls
+`Documents/ios-proof.json`, `Documents/ios-capabilities.json`, and
+`Documents/ios-a11y.json` within the report deadline. It copies the raw reports
+to `proof-runN.json`, `capabilities-runN.json`, and `a11y-runN.json`, and
+distinguishes container-resolution timeout/failure from missing reports with
+bounded launch/container/listing/console diagnostics. The runner requires both
+launch statuses `0`, strict route and accessibility validation, canonical
+equality of the route proof reports, byte equality of the raw accessibility
+reports, and byte equality of the raw capability reports;
+`scripts/ios/finalize-capability-report.mjs` fills exact runtime/device/build/
+proof metadata and validates the finalized capability report. Cleanup
+terminates and uninstalls the app. Any route proof, accessibility, capability
+scene, finalization, metadata, or validation failure writes an explicit failed
+proof and a skipped capability report prefixed `SKIP: the iOS simulator proof
+failed before capability evidence was finalized:` and exits non-zero. Missing,
+malformed, or non-pass reports are failures; a skip is accepted only for an
+explicit prerequisite or genuinely unavailable UIKit runtime and is never
+treated as a pass.
 
 On a non-macOS host, `bash scripts/ios/run-simulator-proof.sh` writes
 `proof.json` with `status: "skipped"`, prints and records
@@ -186,11 +230,18 @@ iPhone runtime each writes an explicit skip reason. The unexecuted report model
 defaults to `SKIP: iOS simulator capability scenes were not executed on this
 host; native logic checks and Linux builds are not iOS runtime evidence.`
 
-CI uploads `artifacts/ios/` as artifact `moui-sun-ios-proof`. The iOS validation
-step runs `node --test tools/validate-ios-capability-report.test.mjs` (13/13)
-and `node tools/validate-ios-capability-report.mjs
-artifacts/ios/capabilities.json`; when the report is runtime-executed
-(`observed` or `partial`) it also runs the strict parity check
+CI uploads `artifacts/ios/` as artifact `moui-sun-ios-proof`. The iOS job runs
+the collector and strict route/accessibility/capability validator Node tests,
+then gates on `tools/validate-ios-route-report.mjs`,
+`tools/validate-ios-a11y-report.mjs`, and
+`tools/validate-ios-capability-report.mjs`. For simulator-executed evidence it
+also requires the six raw launch reports, route canonical/byte repeat identity,
+byte-identical raw capability and accessibility reports, and finalized report
+status agreement. A prerequisite skip is accepted only when route, capability,
+and accessibility reports are all explicitly skipped with no fabricated raw
+launch reports; malformed, missing, failed, or contradictory accessibility
+evidence fails the job. When the capability report is runtime-executed
+(`observed` or `partial`) the job also runs the strict parity check
 `node tools/validate-ios-capability-report.mjs
 artifacts/ios/capabilities.json --matrix tests/parity/matrix.json`. A skipped
 or unexecuted report must keep iOS matrix cells unknown and cite `gap-ios`;
@@ -221,6 +272,31 @@ The final merged evidence is carried by PR #34's final head `9a1df22` PR CI run
 `50604487556` and merged-main CI run `50606046050` at merge commit `363e609`.
 The pre-final run `50600083489` observed head `04670be` and is historical
 evidence only.
+
+### PR #137 UIKit runtime observation
+
+PR CI run `52853693900`, head `a5581bb2cc2cfc8d5dbf70e58496e4b78fdd97b1`,
+base `0f56ba11962c3faf57d1b111357e48a001cc4249`, iOS job `163617612946`,
+runner `1000005666`, artifact `moui-sun-ios-proof` `18283738198`:
+
+| Field | Observed value |
+|---|---|
+| Build | Xcode `Xcode 26.6`, SDK `iphonesimulator 26.5`, triple `arm64-apple-ios15.0-simulator`, deployment target `15.0`, status `passed` |
+| Simulator | runtime `iOS 26.2` (`com.apple.CoreSimulator.SimRuntime.iOS-26-2`), device `iPhone 16e`, UDID `9BCEBB3C-0C28-41F3-AB47-A863C2F4A483` |
+| Route proof | status `passed`; runtime `iOS 26.2 (iPhone)`; expected/presented/readback checksums all `2412021406753178770`; readback `96x64` top-down; CoreText `0`; both launches exited `0`; raw/final reports byte-identical, 461 bytes, SHA-256 `1cd123f54f2772648f6816380b83d939f7ed1f059aef8cd1ddf16902c86eb78e` |
+| Capability report | finalized `partial`: 13 observed, 4 partial, 0 unsupported, 0 skipped; raw launches byte-identical, 12151 bytes, SHA-256 `10c5782d463e5e3fd54578fd21e47e16d5207a462015894f6c70a34816f1558d`; finalized 24530 bytes, SHA-256 `ff0f8e555163e34f6573e747d3cad0e61c979978a3d6309bf69775b0d5c29c40` |
+| Accessibility report | status `passed`; exact runtime boundary above; raw launches and finalized report byte-identical, 5589 bytes, SHA-256 `296aa08782662935962a013dbe7ef052028e57dc939b17741ca67e65f980c7a8`; digest `fnv1a64:16308198662497086047` |
+| UIKit container | six retained `UIAccessibilityElement` objects in order `root`, `save`, `status`, `field`, `checkbox`, `disabled`; all expose matching container; root exposes five retained children |
+| UIKit properties | `save` `Save`/`button`/`{10,10,80,30}`; `status` `Status`/`staticText`/`{10,50,180,24}`; `field` `Name`/`adjustable`/`{10,90,180,30}` with string value `Ada`; `checkbox` `Enable animations`/`selected`/`{10,130,120,30}` with boolean value `true`; `disabled` `Disabled`/`button,notEnabled`/`{10,170,80,30}`; root `{0,0,320,240}` with empty label/traits |
+| Focus and notification | `field` focused through `accessibilityElementIsFocused`; engine focus request count `1` for revision `1`/`field`; two announcement and one focus notification posts observed, delivery `false` and explicitly unobserved |
+| Activation and tree | real `save.accessibilityActivate` returned `YES`; queue `0 -> 1`, delta `1`, one `press` action for revision `1`/`save`; portable tree unchanged at revision `1`, six live nodes, hash before/after `4089891722668871522` |
+| Cleanup | bridge/container/registry disposed; container element count after dispose `0`; retained runtime/bridge/element objects all `0`; spawned processes `0`; no leaked process |
+| Artifact | 3012248 bytes; zip SHA-256 `633dac24527c9bbec7b0b57fb041a96cada206db779155bf13d20f9f759eac0e`; created `2026-12-30T22:38:42Z` |
+
+This is in-process simulator UIKit query/action evidence only. It does not
+observe VoiceOver delivery or presentation, Accessibility Inspector/XCTest UI
+automation, screen-reader interaction, physical-device/iPad L3, or mobile route
+parity.
 
 ## Observed per-capability simulator results
 
@@ -326,8 +402,10 @@ on an iOS simulator, and it does not prove:
 - real host async I/O scheduling, retry/cancellation, or threaded delivery
   (`AsyncImage` remains partial);
 - bundled-font directory discovery beyond the explicit bundle-root mapping;
-- iOS UIKit accessibility bridge behavior, accessibility inspectors, screen
-  readers, or accessibility certification;
+- VoiceOver delivery/presentation, Accessibility Inspector/XCTest UI automation,
+  screen-reader certification/interaction, or physical-device L3 for iOS UIKit
+  (the bounded in-process simulator UIKit query/action observation does not
+  satisfy these; `docs/accessibility.md` records it separately);
 - Android or HarmonyOS presentation/capabilities; their 17 cells remain
   unknown (`gap-android`, `gap-harmonyos`), and HarmonyOS remains a separate
   source-only partial route with no OHOS build/device runtime proof.
