@@ -54,8 +54,16 @@ under a `60s` bound, matching baseline/presented/PixelCopy checksums, and
 `textStatus=0` with concrete metrics under
 `android-emulator-software-tcg-not-physical-device-L3`. The same run's iOS job
 `163421952208` failed repo-owned on the MoonBit installer post-check pipeline,
-so the overall run was not six-green. Android remains `partial` because this
-software-TCG emulator evidence is not physical-device L3, hardware-GPU,
+so the overall run was not six-green. The fresh rebased PR #129 CI run
+`52817402996` attempt 1 at base
+`a6fd6365f58e8757d1c36609296fe7146161245e`, head
+`feec6823a33d874842edee175ba863ac826137ac` then passed Linux, HarmonyOS,
+Windows, macOS, and Android jobs (Android job `163494231356`, `580s`
+software-TCG boot); macOS step 24 accepted an honest `appkit-init` `SKIP`
+rather than runtime composition evidence, and the overall run failed only
+because iOS job `163494230682` was cancelled in the Apple queue with runner
+`0` and zero steps, so it was not six-green. Android remains `partial` because
+neither software-TCG emulator report is physical-device L3, hardware-GPU,
 mobile parity, timing, gate-pass, or superiority evidence. The shared smoke
 scene is route evidence; it is not evidence for every parity capability.
 
@@ -384,6 +392,59 @@ Even this passed TCG report is CPU-rendered software-emulator evidence, not
 physical Android L3, physical GPU behavior, GLES runtime evidence,
 hardware-GPU timing, or per-capability parity.
 
+On the fresh rebased PR #129 CI run `52817402996` attempt 1 (run number `435`,
+base `a6fd6365f58e8757d1c36609296fe7146161245e`, head
+`feec6823a33d874842edee175ba863ac826137ac`, created
+`2026-12-30T18:52:34Z`, completed failure `2026-12-30T19:09:33Z`), the PR
+test-merge commit `10ba6b472c47a03840e0a15b4f22064606589c67` exercised PR #135's
+macOS cleanup-by-identity fix together with the rebased PR #129 diff. Linux job
+`163494231170` (runner `1000005570`) succeeded `18:52:37Z`-`18:57:13Z`; its
+step 7 `Test MoonBit installer pipeline safety` succeeded
+`18:53:41Z`-`18:53:42Z`, exercising the MoonBit installer output-drain fix
+`b0a22147db741b15e36ddf5e5262452ae6dba032`. HarmonyOS job `163494231314`
+(runner `1000005571`) succeeded `18:52:37Z`-`18:53:49Z`; Windows job
+`163494231279` (runner `1000005572`) succeeded `18:52:39Z`-`18:57:32Z`. macOS
+job `163494231271` (runner `1000005577`) succeeded
+`18:58:52Z`-`19:01:31Z`; step 24 succeeded
+`19:00:43Z`-`19:00:50Z` through an accepted honest `appkit-init` `SKIP`
+(`status=skipped`, checksum and observation null; raw cleanup had
+`firstResponderCleared=true`, `cleanupComplete=true`, and
+`leakedProcesses=0`) in artifact `moui-sun-macos-ime-evidence` id
+`18267994252`,
+`sha256:86df15107e8108a00f9f06fbfd4f484a55b24dda18a5f75b92d21d26fcc4f510`.
+This accepted `SKIP` confirms the cleanup fix but is not a macOS runtime
+composition pass.
+Android job `163494231356` (runner `1000005569`) succeeded
+`18:52:38Z`-`19:09:32Z`; step 19 `Run the managed Android emulator proof`
+succeeded `18:57:06Z`-`19:09:23Z`, and step 20 `Require an honest passed
+emulator proof or explicit SKIP` succeeded `19:09:23Z`-`19:09:24Z`. The
+software-TCG emulator booted in `580s`; PackageManager readiness reported
+`ready` after `7s` under a `60s` bound. The stability cycle logged package
+probe status `0` at `4s`, boot probe status `0` at `5s` with
+`sysBootCompleted=1`, and `system_server` probe status `0` at `6s` with
+`pidof=630`; the next package probe exhausted the `10s` gate budget at
+elapsed `10s` with status `124` and empty output, and the gate accepted
+completed-cycle deadline exhaustion after `12s` under the `10s` bound before
+install. Install finished status `0` after `100s` under a `684s` bound.
+Activity report `passed`, baseline/presented/PixelCopy checksums all
+`2412021406753178770`, PixelCopy readback `96x64`,
+`surfacePresentationStatus=0`, `textStatus=0`, and text metrics had
+`width=18`, `ascent=12.9883`, `descent=3.418`, and `height=18.5801` under
+`android-emulator-software-tcg-not-physical-device-L3`. Fresh artifacts were
+`moui-sun-android-proof` id `18269322316`,
+`sha256:f7cbbab82771dfb98dc4ccd02ea3ce267a74c3ea998e444e9f7d01e7f85e5706`,
+and `moui-sun-android-device-proof` id `18268374459`,
+`sha256:74d456e7ef5a4f41bae31857ba20f3113037e1ccaf713f5505b5260550316a38`;
+the extracted `device-proof.json` (SHA-256
+`52a930ad841206bcd1eb905c4d8185ddc2470dc29183a7de7faf3c100037030b`)
+validated with `status=passed` by `scripts/android/check-device-proof.mjs`.
+Only iOS job `163494230682` failed, as an Apple queue cancellation with
+runner ID `0`, empty runner name, zero steps, and `18:52:35Z`-`19:07:36Z`; it
+was not repo-owned and was not rerun. All five repo-owned jobs passed, so the
+run had no repo-owned failure but was not six-green. Even this fresh bounded
+TCG report is software-emulator evidence, not physical-device L3, hardware
+GPU, Android runtime parity, timing, gate-pass, or superiority evidence.
+
 `device-proof.json` records `accelerationMode` (`kvm`, `tcg-software`, or
 `unknown`), `accelerationFlag`, `accelerationEnv` (`none` or
 `ANDROID_I_WANT_MY_TCG=yes`), `accelerationReason`, `packageServiceStatus`,
@@ -496,7 +557,13 @@ The following cells remain intentionally open:
   `96x64`, `surfacePresentationStatus=0`, `textStatus=0`, and concrete text
   metrics under `android-emulator-software-tcg-not-physical-device-L3`; its
   Android job was success but the same run failed repo-owned on the iOS MoonBit
-  installer pipeline, so no six-green claim is made.
+  installer pipeline, so no six-green claim is made. Fresh PR #129 CI run
+  `52817402996` attempt 1 then booted the software-TCG emulator in `580s`,
+  recorded a bounded `passed` report with fresh artifacts `18269322316` and
+  `18268374459`, and passed all five repo-owned jobs; macOS step 24 remained
+  an accepted honest `appkit-init` `SKIP` (not runtime composition) and iOS
+  job `163494230682` was cancelled in the Apple queue with runner `0` and zero
+  steps, so the overall run was not six-green and no six-green claim is made.
 - The 17 parity capability cells remain `unknown` with `gap-android`. The
   shared smoke scene is route evidence, not per-capability text, image,
   blending, filter, or native-swapchain evidence.
@@ -550,6 +617,34 @@ extracted `device-proof.json` SHA-256
 with exit `0` and status `passed` under
 `android-emulator-software-tcg-not-physical-device-L3`. The overall run failed
 on the iOS MoonBit installer post-check pipe panic, so it is not six-green.
+On the fresh rebased PR #129 CI run `52817402996` attempt 1 (base
+`a6fd6365f58e8757d1c36609296fe7146161245e`, head
+`feec6823a33d874842edee175ba863ac826137ac` at that run, PR test-merge commit
+`10ba6b472c47a03840e0a15b4f22064606589c67`), Linux job `163494231170`
+succeeded `18:52:37Z`-`18:57:13Z`, with step 7
+`Test MoonBit installer pipeline safety` succeeding
+`18:53:41Z`-`18:53:42Z` and exercising the installer output-drain fix
+`b0a2214`; HarmonyOS job `163494231314` succeeded
+`18:52:37Z`-`18:53:49Z`; Windows job `163494231279` succeeded
+`18:52:39Z`-`18:57:32Z`; macOS job `163494231271` succeeded
+`18:58:52Z`-`19:01:31Z`, with step 24 `19:00:43Z`-`19:00:50Z` accepting an
+honest `appkit-init` `SKIP` in artifact `18267994252` and not providing
+runtime composition evidence; Android job `163494231356` succeeded
+`18:52:38Z`-`19:09:32Z`, with step 19 `18:57:06Z`-`19:09:23Z` booting the
+software-TCG emulator in `580s`, observing PackageManager ready after `7s`
+under a `60s` bound, matching all baseline/presented/PixelCopy checksums
+`2412021406753178770`, PixelCopy readback `96x64`, `textStatus=0`, and fresh
+artifacts `moui-sun-android-proof` `18269322316`
+(`sha256:f7cbbab82771dfb98dc4ccd02ea3ce267a74c3ea998e444e9f7d01e7f85e5706`)
+and `moui-sun-android-device-proof` `18268374459`
+(`sha256:74d456e7ef5a4f41bae31857ba20f3113037e1ccaf713f5505b5260550316a38`);
+extracted `device-proof.json` SHA-256
+`52a930ad841206bcd1eb905c4d8185ddc2470dc29183a7de7faf3c100037030b`
+validated with exit `0` and status `passed` under
+`android-emulator-software-tcg-not-physical-device-L3`. Only iOS job
+`163494230682` was cancelled in the Apple queue (`18:52:35Z`-`19:07:36Z`,
+runner ID `0`, zero steps); all five repo-owned jobs passed, so the run had no
+repo-owned failure but was not six-green.
 Android remains `partial`, not `supported`, because this is software-TCG
 emulator evidence only: no physical-device L3, hardware GPU, Android runtime
 parity, timing, gate-pass, or superiority claim follows. GPU maturity remains

@@ -362,12 +362,56 @@ the pipe and `moon` panicked with `failed printing to stdout: Broken pipe`
 under `set -o pipefail`; the installer was fixed to capture output and the
 overall run was not six-green.
 
+On the fresh rebased PR #129 CI run `52817402996` attempt 1 (base
+`a6fd6365f58e8757d1c36609296fe7146161245e`, head
+`feec6823a33d874842edee175ba863ac826137ac` at that run, PR test-merge commit
+`10ba6b472c47a03840e0a15b4f22064606589c67`), Linux job `163494231170`
+succeeded `18:52:37Z`-`18:57:13Z`, with step 7
+`Test MoonBit installer pipeline safety` succeeding
+`18:53:41Z`-`18:53:42Z` and exercising the installer output-drain fix
+`b0a2214`; HarmonyOS job `163494231314` succeeded
+`18:52:37Z`-`18:53:49Z`; Windows job `163494231279` succeeded
+`18:52:39Z`-`18:57:32Z`; macOS job `163494231271` succeeded
+`18:58:52Z`-`19:01:31Z`, with step 24 `19:00:43Z`-`19:00:50Z` accepting an
+honest `appkit-init` `SKIP` in artifact `moui-sun-macos-ime-evidence` id
+`18267994252`
+(`sha256:86df15107e8108a00f9f06fbfd4f484a55b24dda18a5f75b92d21d26fcc4f510`)
+and not providing runtime composition evidence; and Android job `163494231356`
+succeeded `18:52:38Z`-`19:09:32Z`, with step 19
+`Run the managed Android emulator proof` succeeding `18:57:06Z`-`19:09:23Z`
+and step 20 `Require an honest passed emulator proof or explicit SKIP`
+succeeding `19:09:23Z`-`19:09:24Z`.
+The software-TCG emulator booted in `580s`; PackageManager readiness reported
+`ready` after `7s` under a `60s` bound. The stability cycle logged package
+probe status `0` at `4s`, boot probe status `0` at `5s` with
+`sysBootCompleted=1`, and `system_server` probe status `0` at `6s` with
+`pidof=630`; the next package probe exhausted the `10s` gate budget at
+elapsed `10s` with status `124` and empty output, and the gate accepted
+completed-cycle deadline exhaustion after `12s` under the `10s` bound before
+install. Install finished status `0` after `100s` under a `684s` bound.
+Activity report `passed`, baseline/presented/PixelCopy checksums all
+`2412021406753178770`, PixelCopy readback `96x64`,
+`surfacePresentationStatus=0`, `textStatus=0`, and text metrics had
+`width=18`, `ascent=12.9883`, `descent=3.418`, and `height=18.5801` under
+`android-emulator-software-tcg-not-physical-device-L3`. Fresh artifacts were
+`moui-sun-android-proof` id `18269322316`
+(`sha256:f7cbbab82771dfb98dc4ccd02ea3ce267a74c3ea998e444e9f7d01e7f85e5706`)
+and `moui-sun-android-device-proof` id `18268374459`
+(`sha256:74d456e7ef5a4f41bae31857ba20f3113037e1ccaf713f5505b5260550316a38`);
+extracted `device-proof.json` SHA-256
+`52a930ad841206bcd1eb905c4d8185ddc2470dc29183a7de7faf3c100037030b`
+validated with exit `0` and status `passed`. Only iOS job `163494230682` was
+cancelled in the Apple queue (`18:52:35Z`-`19:07:36Z`, runner ID `0`, zero
+steps); all five repo-owned jobs passed, so the run had no repo-owned failure
+but the overall run was not six-green because of that queue cancellation.
+
 Android therefore remains `partial`, not `supported`. The checked-in managed
 emulator harness and APK gate replace the old configured-device assumption and
-have now recorded a bounded software-TCG emulator pass with matching checksums
-and concrete `android.text` metrics, but this is not physical-device L3,
-hardware GPU, Android runtime parity, timing, gate-pass, or superiority
-evidence. The 17 parity capability cells remain `unknown`.
+have recorded bounded software-TCG emulator passes, including the fresh rebased
+run `52817402996`, with matching checksums and concrete `android.text` metrics,
+but this is not physical-device L3, hardware GPU, Android runtime parity,
+timing, gate-pass, or superiority evidence. The 17 parity capability cells
+remain `unknown`.
 The Android CI job timeout is `75` minutes and the managed-emulator proof step
 timeout is `30` minutes, so the bounded 900s TCG boot and cleanup are not cut
 off by job-timeout-only cancellation.
