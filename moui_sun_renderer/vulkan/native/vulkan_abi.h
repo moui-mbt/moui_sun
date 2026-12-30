@@ -144,6 +144,69 @@ typedef struct {
   VkExtent3D minImageTransferGranularity;
 } VkQueueFamilyProperties;
 
+typedef struct {
+  char extensionName[256];
+  uint32_t specVersion;
+} VkExtensionProperties;
+
+typedef struct {
+  VkBool32 robustBufferAccess;
+  VkBool32 fullDrawIndexUint32;
+  VkBool32 imageCubeArray;
+  VkBool32 independentBlend;
+  VkBool32 geometryShader;
+  VkBool32 tessellationShader;
+  VkBool32 sampleRateShading;
+  VkBool32 dualSrcBlend;
+  VkBool32 logicOp;
+  VkBool32 multiDrawIndirect;
+  VkBool32 drawIndirectFirstInstance;
+  VkBool32 depthClamp;
+  VkBool32 depthBiasClamp;
+  VkBool32 fillModeNonSolid;
+  VkBool32 depthBounds;
+  VkBool32 wideLines;
+  VkBool32 largePoints;
+  VkBool32 alphaToOne;
+  VkBool32 multiViewport;
+  VkBool32 samplerAnisotropy;
+  VkBool32 textureCompressionETC2;
+  VkBool32 textureCompressionASTC_LDR;
+  VkBool32 textureCompressionBC;
+  VkBool32 occlusionQueryPrecise;
+  VkBool32 pipelineStatisticsQuery;
+  VkBool32 vertexPipelineStoresAndAtomics;
+  VkBool32 fragmentStoresAndAtomics;
+  VkBool32 shaderTessellationAndGeometryPointSize;
+  VkBool32 shaderImageGatherExtended;
+  VkBool32 shaderStorageImageExtendedFormats;
+  VkBool32 shaderStorageImageMultisample;
+  VkBool32 shaderStorageImageReadWithoutFormat;
+  VkBool32 shaderStorageImageWriteWithoutFormat;
+  VkBool32 shaderUniformBufferArrayDynamicIndexing;
+  VkBool32 shaderSampledImageArrayDynamicIndexing;
+  VkBool32 shaderStorageBufferArrayDynamicIndexing;
+  VkBool32 shaderStorageImageArrayDynamicIndexing;
+  VkBool32 shaderClipDistance;
+  VkBool32 shaderCullDistance;
+  VkBool32 shaderFloat64;
+  VkBool32 shaderInt64;
+  VkBool32 shaderInt16;
+  VkBool32 shaderResourceResidency;
+  VkBool32 shaderResourceMinLod;
+  VkBool32 sparseBinding;
+  VkBool32 sparseResidencyBuffer;
+  VkBool32 sparseResidencyImage2D;
+  VkBool32 sparseResidencyImage3D;
+  VkBool32 sparseResidency2Samples;
+  VkBool32 sparseResidency4Samples;
+  VkBool32 sparseResidency8Samples;
+  VkBool32 sparseResidency16Samples;
+  VkBool32 sparseResidencyAliased;
+  VkBool32 variableMultisampleRate;
+  VkBool32 inheritedQueries;
+} VkPhysicalDeviceFeatures;
+
 // Only the prefix through deviceName is required by the backend. The trailing
 // storage keeps the object large enough for the loader to write the complete
 // VkPhysicalDeviceProperties structure without us depending on the full limits
@@ -837,9 +900,22 @@ typedef struct {
 #define VK_ACCESS_TRANSFER_READ_BIT 0x00000800u
 #define VK_ACCESS_TRANSFER_WRITE_BIT 0x00001000u
 #define VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT 0x00000001u
+#define VK_QUERY_TYPE_PIPELINE_STATISTICS 1
 #define VK_QUERY_TYPE_TIMESTAMP 2
 #define VK_QUERY_RESULT_64_BIT 0x00000001u
 #define VK_QUERY_RESULT_WAIT_BIT 0x00000002u
+#define VK_QUERY_RESULT_PARTIAL_BIT 0x00000008u
+#define VK_QUERY_PIPELINE_STATISTIC_INPUT_ASSEMBLY_VERTICES_BIT 0x00000001u
+#define VK_QUERY_PIPELINE_STATISTIC_INPUT_ASSEMBLY_PRIMITIVES_BIT 0x00000002u
+#define VK_QUERY_PIPELINE_STATISTIC_VERTEX_SHADER_INVOCATIONS_BIT 0x00000004u
+#define VK_QUERY_PIPELINE_STATISTIC_GEOMETRY_SHADER_INVOCATIONS_BIT 0x00000008u
+#define VK_QUERY_PIPELINE_STATISTIC_GEOMETRY_SHADER_PRIMITIVES_BIT 0x00000010u
+#define VK_QUERY_PIPELINE_STATISTIC_CLIPPING_INVOCATIONS_BIT 0x00000020u
+#define VK_QUERY_PIPELINE_STATISTIC_CLIPPING_PRIMITIVES_BIT 0x00000040u
+#define VK_QUERY_PIPELINE_STATISTIC_FRAGMENT_SHADER_INVOCATIONS_BIT 0x00000080u
+#define VK_QUERY_PIPELINE_STATISTIC_TESSELLATION_CONTROL_SHADER_PATCHES_BIT 0x00000100u
+#define VK_QUERY_PIPELINE_STATISTIC_TESSELLATION_EVALUATION_SHADER_INVOCATIONS_BIT 0x00000200u
+#define VK_QUERY_PIPELINE_STATISTIC_COMPUTE_SHADER_INVOCATIONS_BIT 0x00000400u
 #define VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT 0x00002000u
 #define VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT 0x00000400u
 #define VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT 0x00000080u

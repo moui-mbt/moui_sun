@@ -58,7 +58,27 @@ pub(all) struct SunGpuFrameTiming {
   cpu_submit_ns : Double
   timestamp_period_ns : Double
   query_complete : Bool
+  pipeline_statistics : SunGpuPipelineStatistics
 }
+
+#derive(Eq, @debug.Debug)
+pub(all) struct SunGpuPipelineStatistics {
+  available : Bool
+  reason_code : Int32
+  query_flags : Int32
+  input_assembly_vertices : UInt64
+  input_assembly_primitives : UInt64
+  vertex_shader_invocations : UInt64
+  geometry_shader_invocations : UInt64
+  geometry_shader_primitives : UInt64
+  clipping_invocations : UInt64
+  clipping_primitives : UInt64
+  fragment_shader_invocations : UInt64
+  tessellation_control_shader_patches : UInt64
+  tessellation_evaluation_shader_invocations : UInt64
+  compute_shader_invocations : UInt64
+}
+pub fn SunGpuPipelineStatistics::unavailable_reason(Self) -> String?
 
 #derive(Eq, @debug.Debug)
 pub(all) enum SunGpuTimingError {
@@ -69,6 +89,7 @@ pub(all) enum SunGpuTimingError {
   SunGpuTimingIdentityMismatch
   SunGpuTimingDrawFailed
   SunGpuTimingQueryIncomplete
+  SunGpuTimingPipelineStatisticsInvalid
 }
 pub fn SunGpuTimingError::label(Self) -> String
 
@@ -80,6 +101,8 @@ pub(all) struct SunGpuTimingIdentity {
   device_type : String
   timestamp_period : Double
   timestamp_valid_bits : Int32
+  pipeline_statistics_feature_supported : Bool
+  pipeline_statistics_extension_advertised : Bool
 }
 pub fn SunGpuTimingIdentity::is_llvmpipe_cpu(Self) -> Bool
 pub fn SunGpuTimingIdentity::parse(String) -> Result[Self, SunGpuTimingError]

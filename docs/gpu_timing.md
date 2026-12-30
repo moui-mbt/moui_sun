@@ -319,3 +319,172 @@ reverted; the tree contains only this docs-only rejection record. No GPUI
 re-pairing was run because that step applies only to an accepted slice. No
 hardware GPU, `presentMs`, aggregate ratio, GPUI parity, or superiority claim
 is made.
+
+## M0: Vulkan pipeline-statistics attribution counters (evidence only, GPU partial)
+
+M0 was measured on 2026-12-30 on the Linux x86_64 development host and is
+linked to item 610. It is a bounded measurement-completeness increment only:
+the runtime reports `/tmp/m0-evidence/run1/report.json` and
+`/tmp/m0-evidence/run2/report.json` are local evidence and are not committed.
+Counters are llvmpipe software-Vulkan attribution evidence, not a timing win,
+a hardware-GPU observation, `presentMs`, an ADR 0084 gate pass, competitor
+parity, an aggregate ratio, or a superiority claim. GPU maturity remains
+`partial`.
+
+**Repository base:** fresh `origin/main`
+`1ac30fd43a92d513717361087d8d7c719d481fa0` (PR #114 merged). The PR head
+commit carries this record; exact head, PR URL, and CI state are recorded in
+the PR and item 610 comment.
+
+### Feature-checked query boundary
+
+The timing session queries `VkPhysicalDeviceFeatures.pipelineStatisticsQuery`
+and `VK_EXT_pipeline_statistics_query` only when creating the timing device
+with `enable_pipeline_statistics=1`; normal proof and presentation contexts
+keep `enable_pipeline_statistics=0`, so device selection and rendering
+requirements are unchanged. The timing device enables the core feature when
+advertised and enables the extension when advertised. If advertised support is
+present but the query entry points or query-pool creation fail, session
+creation fails closed instead of pretending counters were unavailable.
+
+When neither the feature nor the extension is advertised, no statistics query
+pool is created; the timing record carries `available=false`, reason code 1,
+zero query flags, and zero counter slots. The MoonBit decoder rejects
+non-zero counters in that unavailable record, and
+`SunGpuPipelineStatistics::unavailable_reason()` emits:
+
+`SKIP: pipeline statistics unavailable: VkPhysicalDeviceFeatures.pipelineStatisticsQuery is not advertised`
+
+The report then has `pipelineStatistics.available=false`, the explicit
+`SKIP:` reason, no `counts`/`model`/`deltas` fields, and `queryFlags=0`; the
+runner validates that unavailable report and treats it as skipped, never
+passed. Historical reports without a `pipelineStatistics` section remain
+valid. The unsupported-device branch is covered by timing whitebox tests and
+the report validator tests; it was not exercised at runtime on this host
+because the feature is advertised here.
+
+The statistics query pool is bounded: `queryCount=1` per frame,
+`VkQueryType=VK_QUERY_TYPE_PIPELINE_STATISTICS`, and pipeline-statistics flag
+mask `0x7FF` (2047), recording the 11 available counters:
+input-assembly vertices and primitives, vertex-shader invocations,
+geometry-shader invocations and primitives, clipping invocations and
+primitives, fragment-shader invocations, tessellation-control patches,
+tessellation-evaluation invocations, and compute invocations. The statistics
+query is issued on a separate command buffer and query pool after the
+timestamp window; it re-records the same frame outside the window, ignores
+the statistics submit time, and does not change the timed timestamp query or
+draw command stream. The evidence boundary is
+`llvmpipe-vulkan-pipeline-statistics-outside-window-not-hardware`.
+
+### Device, protocol, and attribution table
+
+The probe ran twice with the fixed protocol:
+`--backend vulkan --warmup 1 --samples 7 --runs 2 --iterations 1`. Host and
+versions: Intel Xeon Gold 5218 @ 2.30 GHz, 32 online vCPUs, 62 GiB RAM,
+Ubuntu 24.04.3 LTS, kernel `6.8.0-147-generic`, Mesa
+`25.2.8-0ubuntu0.24.04.4`, MoonBit `0.1.20261126 (ccd306a 2026-11-26)`, and
+Node `v26.13.0`. Device identity observed in both reports: llvmpipe
+`(LLVM 20.1.2, 256 bits)`, driver version `104865800`, Vulkan API `1.4.318`,
+device type `cpu`, timestamp period `1`, timestamp valid bits `64`.
+
+Advertised support: `VkPhysicalDeviceFeatures.pipelineStatisticsQuery=true`
+and `VK_EXT_pipeline_statistics_query=false`; counters were observed via the
+advertised core feature, with `queryFlags=2047` and `queryCountPerFrame=1`.
+The extension-advertised-only branch is accepted by the identity and
+validator tests but was not observed at runtime on this llvmpipe host because
+the extension is not advertised.
+
+All six timing scenes produced identical observed counts in warmup, every
+sample, both runs in a probe execution, and across the two probe executions:
+
+| scene | IA vertices | IA primitives | vertex-shader invocations | clipping invocations / primitives | fragment-shader invocations | modeled raster area | edge allowance | fragment upper bound | fragment overdraw delta | upper-bound margin |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `rect` | 384 | 128 | 384 | 128 / 0 | 200704 | 200704 | 14592 | 215296 | 0 | 14592 |
+| `rounded` | 270 | 90 | 270 | 90 / 0 | 246420 | 246420 | 13500 | 259920 | 0 | 13500 |
+| `gradient` | 72 | 24 | 72 | 24 / 0 | 306688 | 306688 | 11856 | 318544 | 0 | 11856 |
+| `shadow` | 78 | 26 | 78 | 26 / 0 | 1035192 | 1035192 | 12928 | 1048120 | 0 | 12928 |
+| `clip` | 432 | 144 | 432 | 144 / 0 | 180960 | 180960 | 16576 | 197536 | 0 | 16576 |
+| `transform` | 66 | 22 | 66 | 22 / 4 | 220670 | 220670 | 6412 | 227082 | 0 | 6412 |
+
+Geometry-shader invocations/primitives, tessellation-control patches,
+tessellation-evaluation invocations, and compute invocations were all `0/0`
+for every scene. Vertex-shader and input-assembly vertex counts match the
+static geometry expectations for all six scenes (notably 384/270/72 for
+`rect`/`rounded`/`gradient`), with vertex delta `0` and input-assembly
+primitive/clipping-invocation deltas `0`. Fragment-shader invocations are
+positive, at least the modeled item raster area, and within the modeled upper
+bound. The allowance formula is
+`per item: 2*(rasterWidth+rasterHeight)+4; software llvmpipe modeled bound, not hardware guarantee`;
+`transform` uses rotated-footprint bounding boxes. The harness and validator
+reject missing, malformed, repeated-drift, below-area, over-bound, or
+inconsistent counters rather than copying report expectations.
+
+### Repeatability and correctness hashes
+
+The two probe executions reported the same counters, model bounds, deltas, and
+hashes for every scene and run. Correctness captures A, B, and final were
+byte-identical (`byteIdentical=true`), with `nonClearPixelCount=262144` for
+every scene. The matched scenes retain the PR #95 hashes exactly:
+
+| scene | hashA / hashB / hashFinal in runs 1 and 2 |
+| --- | ---: |
+| `rect` | 15921560541601309477 |
+| `rounded` | 10928731965471346477 |
+| `gradient` | 936910569251625576 |
+
+The other timing scenes also repeated exactly across runs and executions:
+`shadow` `16775552230607113713`, `clip` `11228695872846663205`, and
+`transform` `14480275062811796169`.
+
+### Tests and validator coverage
+
+Local validation passed: full Vulkan package tests 35/35; timing whitebox
+tests 10/10 (including identity flag parsing, available-counter decoding,
+unavailable `SKIP:`/zero-slot decoding, and malformed-record rejection); scene
+whitebox tests 7/7; `tests/gpu_timing` tests 7/7; report-validator tests
+26/26; the validator CLI accepted both fixed-protocol reports;
+`scripts/run-gpu-timing.mjs` accepted the fixed-protocol run and reported
+`pipelineStatistics=available`; `moon fmt --check` and `moon check` passed.
+The validator recomputes timing medians/p95, geometry expectations, raster
+bounds, and deltas from its own constants, preserves all existing timing
+fields and summaries, accepts historical reports without counters, accepts
+explicit unavailable reports, and fails closed on mixed or partial presence,
+availability/reason mismatches, negative/non-integer/unsafe/string/zero/
+under-area/over-bound counters, geometry/tessellation/compute work, clipping
+overflow, tampered model/deltas, repeatability or protocol mismatches, and
+observed-counter fields on unavailable records.
+
+CI state is not claimed in this docs record; it is recorded on the PR and item
+610 comment after the branch is pushed.
+
+### Host load and contamination disclosure
+
+The host was not idle and was contaminated continuously; measurements were
+disclosed, not normalized or corrected. `/proc/loadavg` (1m / 5m / 15m) and
+census snapshots around the two probe executions (UTC):
+
+| probe | before | after |
+| --- | --- | --- |
+| run 1 (2026-12-30T05:24:32Z to 05:24:36Z) | 1.81 / 1.75 / 2.42 | 1.83 / 1.76 / 2.42 |
+| run 2 (2026-12-30T05:24:37Z to 05:24:40Z) | 1.83 / 1.76 / 2.42 | 1.92 / 1.78 / 2.42 |
+
+The snapshot reported 3 users, 1421 tasks, and 548 zombies; the second probe
+saw tasks 1421 then 1418 and the same 548 zombies. Persistent top CPU
+consumers included `census.exe` at 99.9%, `qemu-system-x86` at 41.4%,
+`MainThread` at 15.3%, `magpie` at 6.7%, multiple `codex` processes around
+1.7-2.2%, `orca-agents` at 1.4%, and `ssh` at 2.6% in the before snapshot.
+No timing comparison, improvement, or superiority claim is made from these
+loaded probes; the counters are attribution evidence only.
+
+### Evidence limits and unknowns
+
+This slice observes only llvmpipe software Vulkan on this CPU host. No
+hardware GPU, physical-desktop L3, `presentMs`, ADR 0084 gate pass, competitor
+parity, aggregate ratio, or superiority is claimed. Runtime counters on
+hardware adapters, macOS Metal, Windows, Android, or GLES/D3D12 are unobserved.
+The runtime unavailable branch and extension-only branch were not exercised on
+this host because llvmpipe advertises the core feature and not the extension;
+both are covered by whitebox/validator tests. Because the statistics query is
+outside the timestamp window on a separate command buffer, the counters
+attribute the frame command stream without asserting statistics-query overhead
+or timing neutrality beyond preserving the existing timed timestamp stream.

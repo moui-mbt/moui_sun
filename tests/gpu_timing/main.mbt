@@ -41,6 +41,7 @@ struct GpuTimingRun {
   correctness_hash_final : UInt64
   correctness_non_clear : Int32
   identity : @vulkan.SunGpuTimingIdentity
+  pipeline_statistics : @vulkan.SunGpuPipelineStatistics
 }
 
 ///|
@@ -48,6 +49,219 @@ let gpu_timing_scene_size_px : Int32 = 512
 
 ///|
 let gpu_timing_schema_version : Int32 = 1
+
+///|
+let gpu_timing_pipeline_stats_flag_mask : Int32 = 2047
+
+///|
+let gpu_timing_pipeline_stats_query_type : String = "VK_QUERY_TYPE_PIPELINE_STATISTICS"
+
+///|
+let gpu_timing_timestamp_evidence_boundary : String = "llvmpipe-vulkan-timestamp-query-not-hardware"
+
+///|
+let gpu_timing_pipeline_stats_evidence_boundary : String = "llvmpipe-vulkan-pipeline-statistics-outside-window-not-hardware"
+
+///|
+let gpu_timing_pipeline_stats_feature : String = "VkPhysicalDeviceFeatures.pipelineStatisticsQuery"
+
+///|
+let gpu_timing_pipeline_stats_extension : String = "VK_EXT_pipeline_statistics_query"
+
+///|
+let gpu_timing_pipeline_stats_allowance_formula : String = "per item: 2*(rasterWidth+rasterHeight)+4; software llvmpipe modeled bound, not hardware guarantee"
+
+///|
+let gpu_timing_pipeline_stats_flags : Array[String] = [
+  "inputAssemblyVertices", "inputAssemblyPrimitives", "vertexShaderInvocations",
+  "geometryShaderInvocations", "geometryShaderPrimitives", "clippingInvocations",
+  "clippingPrimitives", "fragmentShaderInvocations", "tessellationControlShaderPatches",
+  "tessellationEvaluationShaderInvocations", "computeShaderInvocations",
+]
+
+///|
+/// Static geometry and software-raster attribution model for the pinned
+/// llvmpipe timing scenes. Vertex expectations are six vertices per quad
+/// item (two triangles), matching the static scene geometry. Fragment bounds
+/// are modeled item raster area plus `2*(width+height)+4` edge-overdraw
+/// allowance per drawn item (or the rotated footprint's bounding box).
+struct GpuTimingStatsModel {
+  expected_vertices : UInt64
+  expected_primitives : UInt64
+  modeled_area : UInt64
+  edge_overdraw_allowance : UInt64
+  fragment_upper_bound : UInt64
+}
+
+///|
+fn gpu_timing_stats_model(scene_id : String) -> GpuTimingStatsModel {
+  match scene_id {
+    "rect" =>
+      {
+        expected_vertices: 384UL,
+        expected_primitives: 128UL,
+        modeled_area: 200704UL,
+        edge_overdraw_allowance: 14592UL,
+        fragment_upper_bound: 215296UL,
+      }
+    "rounded" =>
+      {
+        expected_vertices: 270UL,
+        expected_primitives: 90UL,
+        modeled_area: 246420UL,
+        edge_overdraw_allowance: 13500UL,
+        fragment_upper_bound: 259920UL,
+      }
+    "gradient" =>
+      {
+        expected_vertices: 72UL,
+        expected_primitives: 24UL,
+        modeled_area: 306688UL,
+        edge_overdraw_allowance: 11856UL,
+        fragment_upper_bound: 318544UL,
+      }
+    "shadow" =>
+      {
+        expected_vertices: 78UL,
+        expected_primitives: 26UL,
+        modeled_area: 1035192UL,
+        edge_overdraw_allowance: 12928UL,
+        fragment_upper_bound: 1048120UL,
+      }
+    "clip" =>
+      {
+        expected_vertices: 432UL,
+        expected_primitives: 144UL,
+        modeled_area: 180960UL,
+        edge_overdraw_allowance: 16576UL,
+        fragment_upper_bound: 197536UL,
+      }
+    "transform" =>
+      {
+        expected_vertices: 66UL,
+        expected_primitives: 22UL,
+        modeled_area: 220670UL,
+        edge_overdraw_allowance: 6412UL,
+        fragment_upper_bound: 227082UL,
+      }
+    _ => abort("gpu_timing: no pipeline-statistics model for scene \{scene_id}")
+  }
+}
+
+///|
+fn gpu_timing_stats_unavailable_reason(
+  stats : @vulkan.SunGpuPipelineStatistics,
+) -> String {
+  match stats.unavailable_reason() {
+    Some(reason) => reason
+    None =>
+      abort("gpu_timing: available pipeline statistics have no SKIP reason")
+  }
+}
+
+///|
+fn gpu_timing_record_observed_stats(
+  current : @vulkan.SunGpuPipelineStatistics?,
+  observed : @vulkan.SunGpuPipelineStatistics,
+  scene_id : String,
+  phase : String,
+) -> @vulkan.SunGpuPipelineStatistics {
+  match current {
+    None => observed
+    Some(previous) => {
+      if previous != observed {
+        gpu_timing_fail(
+          "pipeline statistics changed during \{phase} for scene \{scene_id}",
+        )
+      }
+      previous
+    }
+  }
+}
+
+///|
+fn gpu_timing_check_pipeline_statistics(
+  scene_id : String,
+  stats : @vulkan.SunGpuPipelineStatistics,
+) -> Unit {
+  if !stats.available {
+    if stats.reason_code <= 0 {
+      gpu_timing_fail(
+        "pipeline statistics unavailable without a reason for scene \{scene_id}",
+      )
+    }
+    if stats.query_flags != 0 {
+      gpu_timing_fail(
+        "unavailable pipeline statistics must carry zero query flags for scene \{scene_id}",
+      )
+    }
+    return
+  }
+  if stats.reason_code != 0 ||
+    stats.query_flags != gpu_timing_pipeline_stats_flag_mask {
+    gpu_timing_fail(
+      "pipeline statistics availability/query flags invalid for scene \{scene_id}",
+    )
+  }
+  let model = gpu_timing_stats_model(scene_id)
+  if stats.input_assembly_vertices != model.expected_vertices {
+    gpu_timing_fail(
+      "scene \{scene_id} input-assembly vertices \{stats.input_assembly_vertices} != expected \{model.expected_vertices}",
+    )
+  }
+  if stats.vertex_shader_invocations != model.expected_vertices {
+    gpu_timing_fail(
+      "scene \{scene_id} vertex-shader invocations \{stats.vertex_shader_invocations} != expected \{model.expected_vertices}",
+    )
+  }
+  if stats.input_assembly_primitives != model.expected_primitives {
+    gpu_timing_fail(
+      "scene \{scene_id} input-assembly primitives \{stats.input_assembly_primitives} != expected \{model.expected_primitives}",
+    )
+  }
+  if stats.geometry_shader_invocations != 0UL ||
+    stats.geometry_shader_primitives != 0UL {
+    gpu_timing_fail(
+      "scene \{scene_id} reported geometry-shader work without a geometry shader",
+    )
+  }
+  if stats.clipping_invocations != model.expected_primitives {
+    gpu_timing_fail(
+      "scene \{scene_id} clipping invocations \{stats.clipping_invocations} != expected \{model.expected_primitives}",
+    )
+  }
+  if stats.clipping_primitives > model.expected_primitives {
+    gpu_timing_fail(
+      "scene \{scene_id} clipping primitives \{stats.clipping_primitives} exceed input primitives \{model.expected_primitives}",
+    )
+  }
+  if stats.tessellation_control_shader_patches != 0UL ||
+    stats.tessellation_evaluation_shader_invocations != 0UL {
+    gpu_timing_fail(
+      "scene \{scene_id} reported tessellation work without tessellation shaders",
+    )
+  }
+  if stats.compute_shader_invocations != 0UL {
+    gpu_timing_fail(
+      "scene \{scene_id} reported compute work without a compute dispatch",
+    )
+  }
+  if stats.fragment_shader_invocations == 0UL {
+    gpu_timing_fail(
+      "scene \{scene_id} fragment-shader invocations must be positive",
+    )
+  }
+  if stats.fragment_shader_invocations < model.modeled_area {
+    gpu_timing_fail(
+      "scene \{scene_id} fragment-shader invocations \{stats.fragment_shader_invocations} are below modeled item raster area \{model.modeled_area}",
+    )
+  }
+  if stats.fragment_shader_invocations > model.fragment_upper_bound {
+    gpu_timing_fail(
+      "scene \{scene_id} fragment-shader invocations \{stats.fragment_shader_invocations} exceed modeled upper bound \{model.fragment_upper_bound}",
+    )
+  }
+}
 
 ///|
 fn gpu_timing_usage() -> String {
@@ -467,6 +681,8 @@ fn gpu_timing_error_label(error : @vulkan.SunGpuTimingError) -> String {
       "selected device is not a CPU llvmpipe device"
     @vulkan.SunGpuTimingDrawFailed => "timed draw failed"
     @vulkan.SunGpuTimingQueryIncomplete => "timestamp query incomplete"
+    @vulkan.SunGpuTimingPipelineStatisticsInvalid =>
+      "pipeline statistics record invalid"
   }
 }
 
@@ -543,14 +759,24 @@ fn gpu_timing_run_one(
   if hash_a != hash_b {
     gpu_timing_fail("correctness capture hashes differ")
   }
+  let mut observed_stats : @vulkan.SunGpuPipelineStatistics? = None
   for _ in 0..<options.warmup {
     match session.draw() {
-      Ok(timing) =>
+      Ok(timing) => {
         if !timing.query_complete ||
           !timing.gpu_ns.is_finite() ||
           timing.gpu_ns <= 0.0 {
           gpu_timing_fail("warmup draw was not query-complete")
         }
+        observed_stats = Some(
+          gpu_timing_record_observed_stats(
+            observed_stats,
+            timing.pipeline_statistics,
+            scene.id,
+            "warmup draw",
+          ),
+        )
+      }
       Err(error) =>
         gpu_timing_fail("warmup draw failed: \{gpu_timing_error_label(error)}")
     }
@@ -566,6 +792,14 @@ fn gpu_timing_run_one(
           timing.gpu_ns <= 0.0 {
           gpu_timing_fail("timed sample was not query-complete")
         }
+        observed_stats = Some(
+          gpu_timing_record_observed_stats(
+            observed_stats,
+            timing.pipeline_statistics,
+            scene.id,
+            "timed sample",
+          ),
+        )
         gpu_ns.push(timing.gpu_ns)
         cpu_submit_ns.push(timing.cpu_submit_ns)
         if timing.query_complete {
@@ -592,6 +826,11 @@ fn gpu_timing_run_one(
     query_complete_count != options.samples {
     gpu_timing_fail("timed sample count or query completeness mismatch")
   }
+  let pipeline_statistics = match observed_stats {
+    Some(stats) => stats
+    None => abort("gpu_timing: no pipeline-statistics observation recorded")
+  }
+  gpu_timing_check_pipeline_statistics(scene.id, pipeline_statistics)
   {
     run_index,
     scene_id: scene.id,
@@ -608,6 +847,7 @@ fn gpu_timing_run_one(
     correctness_hash_final: @vulkan.vulkan_fnv1a64(final_capture),
     correctness_non_clear: non_clear,
     identity: session.identity(),
+    pipeline_statistics,
   }
 }
 
@@ -628,6 +868,227 @@ fn gpu_timing_identity_json(
     "timestampPeriod": @json.Json::number(identity.timestamp_period),
     "timestampValidBits": @json.Json::number(
       identity.timestamp_valid_bits.to_double(),
+    ),
+  })
+}
+
+///|
+fn gpu_timing_pipeline_counts_json(
+  stats : @vulkan.SunGpuPipelineStatistics,
+) -> @json.Json {
+  @json.Json::object({
+    "inputAssemblyVertices": @json.Json::number(
+      stats.input_assembly_vertices.to_double(),
+    ),
+    "inputAssemblyPrimitives": @json.Json::number(
+      stats.input_assembly_primitives.to_double(),
+    ),
+    "vertexShaderInvocations": @json.Json::number(
+      stats.vertex_shader_invocations.to_double(),
+    ),
+    "geometryShaderInvocations": @json.Json::number(
+      stats.geometry_shader_invocations.to_double(),
+    ),
+    "geometryShaderPrimitives": @json.Json::number(
+      stats.geometry_shader_primitives.to_double(),
+    ),
+    "clippingInvocations": @json.Json::number(
+      stats.clipping_invocations.to_double(),
+    ),
+    "clippingPrimitives": @json.Json::number(
+      stats.clipping_primitives.to_double(),
+    ),
+    "fragmentShaderInvocations": @json.Json::number(
+      stats.fragment_shader_invocations.to_double(),
+    ),
+    "tessellationControlShaderPatches": @json.Json::number(
+      stats.tessellation_control_shader_patches.to_double(),
+    ),
+    "tessellationEvaluationShaderInvocations": @json.Json::number(
+      stats.tessellation_evaluation_shader_invocations.to_double(),
+    ),
+    "computeShaderInvocations": @json.Json::number(
+      stats.compute_shader_invocations.to_double(),
+    ),
+  })
+}
+
+///|
+fn gpu_timing_stats_model_json(model : GpuTimingStatsModel) -> @json.Json {
+  @json.Json::object({
+    "expectedVertexInvocations": @json.Json::number(
+      model.expected_vertices.to_double(),
+    ),
+    "expectedInputAssemblyPrimitives": @json.Json::number(
+      model.expected_primitives.to_double(),
+    ),
+    "modeledItemRasterArea": @json.Json::number(model.modeled_area.to_double()),
+    "edgeOverdrawAllowance": @json.Json::number(
+      model.edge_overdraw_allowance.to_double(),
+    ),
+    "fragmentUpperBound": @json.Json::number(
+      model.fragment_upper_bound.to_double(),
+    ),
+  })
+}
+
+///|
+fn gpu_timing_stats_deltas_json(
+  stats : @vulkan.SunGpuPipelineStatistics,
+  model : GpuTimingStatsModel,
+) -> @json.Json {
+  @json.Json::object({
+    "vertex": @json.Json::number(
+      stats.vertex_shader_invocations.to_double() -
+      model.expected_vertices.to_double(),
+    ),
+    "inputAssemblyVertices": @json.Json::number(
+      stats.input_assembly_vertices.to_double() -
+      model.expected_vertices.to_double(),
+    ),
+    "inputAssemblyPrimitives": @json.Json::number(
+      stats.input_assembly_primitives.to_double() -
+      model.expected_primitives.to_double(),
+    ),
+    "clippingInvocations": @json.Json::number(
+      stats.clipping_invocations.to_double() -
+      model.expected_primitives.to_double(),
+    ),
+    "fragmentOverdraw": @json.Json::number(
+      stats.fragment_shader_invocations.to_double() -
+      model.modeled_area.to_double(),
+    ),
+    "fragmentUpperBoundMargin": @json.Json::number(
+      model.fragment_upper_bound.to_double() -
+      stats.fragment_shader_invocations.to_double(),
+    ),
+  })
+}
+
+///|
+fn gpu_timing_run_pipeline_statistics_json(run : GpuTimingRun) -> @json.Json {
+  let stats = run.pipeline_statistics
+  if stats.available {
+    let model = gpu_timing_stats_model(run.scene_id)
+    @json.Json::object({
+      "runIndex": @json.Json::number(run.run_index.to_double()),
+      "scene": @json.Json::string(run.scene_id),
+      "available": @json.Json::boolean(true),
+      "reason": @json.Json::null(),
+      "queryType": @json.Json::string(gpu_timing_pipeline_stats_query_type),
+      "evidenceBoundary": @json.Json::string(
+        gpu_timing_pipeline_stats_evidence_boundary,
+      ),
+      "queryFlags": @json.Json::number(stats.query_flags.to_double()),
+      "sampleCount": @json.Json::number(run.sample_count.to_double()),
+      "identicalAcrossSamples": @json.Json::boolean(true),
+      "counts": gpu_timing_pipeline_counts_json(stats),
+      "model": gpu_timing_stats_model_json(model),
+      "deltas": gpu_timing_stats_deltas_json(stats, model),
+    })
+  } else {
+    @json.Json::object({
+      "runIndex": @json.Json::number(run.run_index.to_double()),
+      "scene": @json.Json::string(run.scene_id),
+      "available": @json.Json::boolean(false),
+      "reason": @json.Json::string(gpu_timing_stats_unavailable_reason(stats)),
+      "queryType": @json.Json::string(gpu_timing_pipeline_stats_query_type),
+      "evidenceBoundary": @json.Json::string(
+        gpu_timing_pipeline_stats_evidence_boundary,
+      ),
+      "queryFlags": @json.Json::number(0.0),
+      "sampleCount": @json.Json::number(run.sample_count.to_double()),
+      "identicalAcrossSamples": @json.Json::boolean(true),
+    })
+  }
+}
+
+///|
+fn gpu_timing_scene_pipeline_statistics_json(
+  scene_id : String,
+  runs : Array[GpuTimingRun],
+) -> @json.Json {
+  let mut selected : @vulkan.SunGpuPipelineStatistics? = None
+  let mut scene_run_count = 0
+  for run in runs {
+    if run.scene_id == scene_id {
+      selected = Some(run.pipeline_statistics)
+      scene_run_count = scene_run_count + 1
+    }
+  }
+  let stats = match selected {
+    Some(value) => value
+    None =>
+      abort("gpu_timing: missing scene pipeline statistics for \{scene_id}")
+  }
+  if stats.available {
+    let model = gpu_timing_stats_model(scene_id)
+    @json.Json::object({
+      "scene": @json.Json::string(scene_id),
+      "available": @json.Json::boolean(true),
+      "reason": @json.Json::null(),
+      "runCount": @json.Json::number(scene_run_count.to_double()),
+      "identicalAcrossRuns": @json.Json::boolean(true),
+      "queryFlags": @json.Json::number(stats.query_flags.to_double()),
+      "counts": gpu_timing_pipeline_counts_json(stats),
+      "model": gpu_timing_stats_model_json(model),
+      "deltas": gpu_timing_stats_deltas_json(stats, model),
+    })
+  } else {
+    @json.Json::object({
+      "scene": @json.Json::string(scene_id),
+      "available": @json.Json::boolean(false),
+      "reason": @json.Json::string(gpu_timing_stats_unavailable_reason(stats)),
+      "runCount": @json.Json::number(scene_run_count.to_double()),
+      "identicalAcrossRuns": @json.Json::boolean(true),
+      "queryFlags": @json.Json::number(0.0),
+    })
+  }
+}
+
+///|
+fn gpu_timing_pipeline_statistics_json(
+  runs : Array[GpuTimingRun],
+) -> @json.Json {
+  let first = match runs.get(0) {
+    Some(run) => run
+    None => abort("gpu_timing: report has no pipeline-statistics runs")
+  }
+  let stats = first.pipeline_statistics
+  let reason = if stats.available {
+    @json.Json::null()
+  } else {
+    @json.Json::string(gpu_timing_stats_unavailable_reason(stats))
+  }
+  @json.Json::object({
+    "available": @json.Json::boolean(stats.available),
+    "reason": reason,
+    "queryType": @json.Json::string(gpu_timing_pipeline_stats_query_type),
+    "evidenceBoundary": @json.Json::string(
+      gpu_timing_pipeline_stats_evidence_boundary,
+    ),
+    "feature": @json.Json::string(gpu_timing_pipeline_stats_feature),
+    "extension": @json.Json::string(gpu_timing_pipeline_stats_extension),
+    "featureSupported": @json.Json::boolean(
+      first.identity.pipeline_statistics_feature_supported,
+    ),
+    "extensionAdvertised": @json.Json::boolean(
+      first.identity.pipeline_statistics_extension_advertised,
+    ),
+    "flagMask": @json.Json::number(
+      gpu_timing_pipeline_stats_flag_mask.to_double(),
+    ),
+    "flags": @json.Json::array(
+      gpu_timing_pipeline_stats_flags.map(flag => @json.Json::string(flag)),
+    ),
+    "queryCountPerFrame": @json.Json::number(1.0),
+    "allowanceFormula": @json.Json::string(
+      gpu_timing_pipeline_stats_allowance_formula,
+    ),
+    "scenes": @json.Json::array(
+      gpu_timing_scenes().map(scene => {
+        gpu_timing_scene_pipeline_statistics_json(scene.id, runs)
+      }),
     ),
   })
 }
@@ -657,6 +1118,7 @@ fn gpu_timing_run_json(run : GpuTimingRun) -> @json.Json {
       "byteIdentical": @json.Json::boolean(true),
     }),
     "identity": gpu_timing_identity_json(run.identity),
+    "pipelineStatistics": gpu_timing_run_pipeline_statistics_json(run),
   })
 }
 
@@ -674,7 +1136,7 @@ fn gpu_timing_report_json(
     "kind": @json.Json::string("moui-sun-gpu-timing"),
     "backend": @json.Json::string("vulkan"),
     "evidenceBoundary": @json.Json::string(
-      "llvmpipe-vulkan-timestamp-query-not-hardware",
+      gpu_timing_timestamp_evidence_boundary,
     ),
     "scenes": @json.Json::array(
       gpu_timing_scenes().map(scene => @json.Json::string(scene.id)),
@@ -684,6 +1146,7 @@ fn gpu_timing_report_json(
     "pairedRatio": @json.Json::null(),
     "superiorityClaim": @json.Json::boolean(false),
     "identity": gpu_timing_identity_json(identity),
+    "pipelineStatistics": gpu_timing_pipeline_statistics_json(runs),
     "runs": @json.Json::array(runs.map(gpu_timing_run_json)),
   }).stringify(indent=2) +
   "\n"
@@ -729,6 +1192,70 @@ fn gpu_timing_run(options : GpuTimingOptions) -> Bool {
       "\{gpu_timing_scenes().length()} scenes), got \{runs.length()}",
     )
   }
+  let first = match runs.get(0) {
+    Some(run) => run
+    None => abort("gpu_timing: no run entries collected")
+  }
+  let first_stats = first.pipeline_statistics
+  let available = first_stats.available
+  let first_reason = if available {
+    ""
+  } else {
+    gpu_timing_stats_unavailable_reason(first_stats)
+  }
+  for run in runs {
+    if run.identity != first.identity {
+      gpu_timing_fail("device identity drifted across timing runs")
+    }
+    if run.pipeline_statistics.available != available {
+      gpu_timing_fail("pipeline-statistics availability is mixed across runs")
+    }
+    gpu_timing_check_pipeline_statistics(run.scene_id, run.pipeline_statistics)
+    if available {
+      if !run.identity.pipeline_statistics_feature_supported &&
+        !run.identity.pipeline_statistics_extension_advertised {
+        gpu_timing_fail(
+          "pipeline statistics observed without an advertised device feature or extension",
+        )
+      }
+    } else {
+      if run.identity.pipeline_statistics_feature_supported ||
+        run.identity.pipeline_statistics_extension_advertised {
+        gpu_timing_fail(
+          "pipeline-statistics feature or extension advertised but query unavailable",
+        )
+      }
+      let reason = gpu_timing_stats_unavailable_reason(run.pipeline_statistics)
+      if reason != first_reason {
+        gpu_timing_fail(
+          "pipeline-statistics unavailable reason drifted across runs",
+        )
+      }
+    }
+  }
+  for scene in gpu_timing_scenes() {
+    let mut scene_run_count = 0
+    let mut first_scene_stats : @vulkan.SunGpuPipelineStatistics? = None
+    for run in runs {
+      if run.scene_id == scene.id {
+        scene_run_count = scene_run_count + 1
+        match first_scene_stats {
+          None => first_scene_stats = Some(run.pipeline_statistics)
+          Some(previous) =>
+            if previous != run.pipeline_statistics {
+              gpu_timing_fail(
+                "pipeline statistics drifted across runs for scene \{scene.id}",
+              )
+            }
+        }
+      }
+    }
+    if scene_run_count != options.runs {
+      gpu_timing_fail(
+        "scene \{scene.id} has \{scene_run_count} run entries, expected \{options.runs}",
+      )
+    }
+  }
   for run in runs {
     println(
       "MoUI Vulkan timing: scene=\{run.scene_id} gpu_ns=\{run.gpu_ns} " +
@@ -739,10 +1266,6 @@ fn gpu_timing_run(options : GpuTimingOptions) -> Bool {
       "timestampValidBits=\{run.identity.timestamp_valid_bits}",
     )
   }
-  println(
-    "MoUI Vulkan timing passed: scenes=\{runs.length()} " +
-    "runs=\{options.runs} samples_per_run=\{options.samples}",
-  )
   match options.json_out {
     Some(path) => {
       gpu_timing_ensure_dir(path)
@@ -752,6 +1275,33 @@ fn gpu_timing_run(options : GpuTimingOptions) -> Bool {
     }
     None => ()
   }
+  if !available {
+    println(first_reason)
+    return true
+  }
+  for run in runs {
+    let stats = run.pipeline_statistics
+    let model = gpu_timing_stats_model(run.scene_id)
+    println(
+      "MoUI Vulkan pipeline statistics: run=\{run.run_index} " +
+      "scene=\{run.scene_id} query_flags=\{stats.query_flags} " +
+      "ia_vertices=\{stats.input_assembly_vertices} " +
+      "ia_primitives=\{stats.input_assembly_primitives} " +
+      "vertex_shader=\{stats.vertex_shader_invocations} " +
+      "geometry=\{stats.geometry_shader_invocations}/\{stats.geometry_shader_primitives} " +
+      "clipping=\{stats.clipping_invocations}/\{stats.clipping_primitives} " +
+      "fragment_shader=\{stats.fragment_shader_invocations} " +
+      "tess_control=\{stats.tessellation_control_shader_patches} " +
+      "tess_eval=\{stats.tessellation_evaluation_shader_invocations} " +
+      "compute=\{stats.compute_shader_invocations} " +
+      "expected_vertices=\{model.expected_vertices} " +
+      "fragment_upper_bound=\{model.fragment_upper_bound}",
+    )
+  }
+  println(
+    "MoUI Vulkan timing passed: scenes=\{runs.length()} " +
+    "runs=\{options.runs} samples_per_run=\{options.samples}",
+  )
   true
 }
 
