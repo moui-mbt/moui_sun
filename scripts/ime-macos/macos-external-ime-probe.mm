@@ -607,7 +607,11 @@ struct CommandSelector {
   std::string selector;
 };
 
-NSRange NSRangeFromJsonRange(JsonRange range);
+NSRange NSRangeFromJsonRange(JsonRange range) {
+  return NSMakeRange(range.locationNull ? NSNotFound
+                                        : static_cast<NSUInteger>(range.location),
+                     static_cast<NSUInteger>(range.length));
+}
 
 }  // namespace
 
@@ -978,12 +982,6 @@ NSRange NSRangeFromJsonRange(JsonRange range);
 }
 
 @end
-
-NSRange NSRangeFromJsonRange(JsonRange range) {
-  return NSMakeRange(range.locationNull ? NSNotFound
-                                        : static_cast<NSUInteger>(range.location),
-                     static_cast<NSUInteger>(range.length));
-}
 
 namespace {
 
