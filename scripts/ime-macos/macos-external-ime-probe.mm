@@ -1,0 +1,2323 @@
+// Bounded macOS AppKit external input-method probe. The NSTextInputClient
+// forwards every protocol callback through the Sun macOS IME bridge and
+// records the normalized observations the strict validator requires. No
+// composition is fabricated: if no composition-capable TIS source exists,
+// key delivery fails, or AppKit reports no marked/commit callbacks, the
+// probe emits an explicit SKIP (or a failed report) instead of a pass.
+#import <AppKit/AppKit.h>
+#import <Carbon/Carbon.h>
+#import <Foundation/Foundation.h>
+
+#include "ime_engine.h"
+
+#include <algorithm>
+#include <array>
+#include <cctype>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <string>
+#include <vector>
+
+#include <sys/sysctl.h>
+
+extern "C" {
+int32_t moui_macos_ime_native_probe(uint8_t *out, int32_t out_bytes);
+uint64_t moui_macos_ime_native_create(void);
+int32_t moui_macos_ime_native_map_raw(uint64_t handle, int32_t raw_code,
+                                      int32_t flags, int32_t text_length,
+                                      int32_t caret_position,
+                                      int32_t has_caret,
+                                      int32_t segment_count, uint8_t *out,
+                                      int32_t out_bytes);
+int32_t moui_macos_ime_native_anchor(
+    uint64_t handle, int32_t available, int32_t prefer_selection,
+    int32_t has_caret, double caret_x, double caret_y, double caret_width,
+    double caret_height, int32_t has_selection_rect, double selection_x,
+    double selection_y, double selection_width, double selection_height,
+    double surface_x, double surface_y, double surface_height, uint8_t *out,
+    int32_t out_bytes);
+int32_t moui_macos_ime_native_reason(uint64_t handle, uint8_t *out,
+                                     int32_t out_bytes);
+void moui_macos_ime_native_dispose(uint64_t handle);
+}
+
+namespace {
+
+constexpr int32_t kSchemaVersion = 1;
+constexpr const char* kRawReportKind =
+    "moui-sun-ime-macos-external-appkit-probe-raw";
+constexpr const char* kPassedReason =
+    "Observed a bounded external macOS AppKit composition transaction "
+    "through the Sun NSTextInputClient bridge: a real composition-capable "
+    "TIS source was selected, synthetic keyDown events produced nonempty "
+    "marked/preedit and commit callbacks with normalized bridge events and "
+    "entry state changes, and cleanup restored the input source and disposed "
+    "the bridge.";
+constexpr const char* kBridgeApiReason =
+    "macOS AppKit NSTextInputContext and NSTextInputClient protocol "
+    "available; bridge compiled and linked; no input-method session or "
+    "composition observed";
+constexpr const char* kBridgeMapReason =
+    "NSTextInputClient raw callback mapped to normalized event; no external "
+    "composition observed";
+constexpr const char* kBridgeDetachedReason =
+    "macOS NSTextInputClient bridge is not attached";
+constexpr const char* kAnchorAbsentReason =
+    "firstRectForCharacterRange has no renderer geometry; anchor is typed "
+    "absent";
+constexpr const char* kDeliveryMethod =
+    "NSView interpretKeyEvents: synthetic NSEventTypeKeyDown events";
+constexpr const char* kEnumerationMethod =
+    "TISCreateInputSourceList(NULL, true)";
+constexpr const char* kClientClass = "MoUISunMacExternalIMEProbeClient";
+
+void AppendUtf8(std::string& out, uint32_t codePoint) {
+  if (codePoint < 0x80) {
+    out.push_back(static_cast<char>(codePoint));
+  } else if (codePoint < 0x800) {
+    out.push_back(static_cast<char>(0xc0 | (codePoint >> 6)));
+    out.push_back(static_cast<char>(0x80 | (codePoint & 0x3f)));
+  } else if (codePoint < 0x10000) {
+    out.push_back(static_cast<char>(0xe0 | (codePoint >> 12)));
+    out.push_back(static_cast<char>(0x80 | ((codePoint >> 6) & 0x3f)));
+    out.push_back(static_cast<char>(0x80 | (codePoint & 0x3f)));
+  } else {
+    out.push_back(static_cast<char>(0xf0 | (codePoint >> 18)));
+    out.push_back(static_cast<char>(0x80 | ((codePoint >> 12) & 0x3f)));
+    out.push_back(static_cast<char>(0x80 | ((codePoint >> 6) & 0x3f)));
+    out.push_back(static_cast<char>(0x80 | (codePoint & 0x3f)));
+  }
+}
+
+std::string JsonEscape(NSString* value) {
+  std::string result;
+  if (value == nil) {
+    return result;
+  }
+  for (NSUInteger i = 0; i < value.length;) {
+    unichar c = [value characterAtIndex:i];
+    uint32_t codePoint = c;
+    if (c >= 0xd800 && c <= 0xdbff && i + 1 < value.length) {
+      unichar low = [value characterAtIndex:i + 1];
+      if (low >= 0xdc00 && low <= 0xdfff) {
+        codePoint = 0x10000 + ((static_cast<uint32_t>(c) - 0xd800) << 10) +
+                    (static_cast<uint32_t>(low) - 0xdc00);
+        i += 2;
+      } else {
+        i += 1;
+      }
+    } else {
+      i += 1;
+    }
+    switch (codePoint) {
+      case '"':
+        result += "\\\"";
+        break;
+      case '\\':
+        result += "\\\\";
+        break;
+      case '\n':
+        result += "\\n";
+        break;
+      case '\r':
+        result += "\\r";
+        break;
+      case '\t':
+        result += "\\t";
+        break;
+      case '\b':
+        result += "\\b";
+        break;
+      case '\f':
+        result += "\\f";
+        break;
+      default:
+        if (codePoint < 0x20) {
+          char escaped[8];
+          std::snprintf(escaped, sizeof escaped, "\\u%04x", codePoint);
+          result += escaped;
+        } else {
+          AppendUtf8(result, codePoint);
+        }
+        break;
+    }
+  }
+  return result;
+}
+
+std::string JsonEscape(const std::string& value) {
+  std::string result;
+  for (unsigned char c : value) {
+    switch (c) {
+      case '"':
+        result += "\\\"";
+        break;
+      case '\\':
+        result += "\\\\";
+        break;
+      case '\n':
+        result += "\\n";
+        break;
+      case '\r':
+        result += "\\r";
+        break;
+      case '\t':
+        result += "\\t";
+        break;
+      case '\b':
+        result += "\\b";
+        break;
+      case '\f':
+        result += "\\f";
+        break;
+      default:
+        if (c < 0x20) {
+          char escaped[8];
+          std::snprintf(escaped, sizeof escaped, "\\u%04x", c);
+          result += escaped;
+        } else {
+          result.push_back(static_cast<char>(c));
+        }
+        break;
+    }
+  }
+  return result;
+}
+
+std::string BoolJson(bool value) { return value ? "true" : "false"; }
+
+std::string Lower(const std::string& value) {
+  std::string lowered = value;
+  for (char& c : lowered) {
+    c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+  }
+  return lowered;
+}
+
+bool StartsWith(const std::string& value, const std::string& prefix) {
+  return value.size() >= prefix.size() &&
+         value.compare(0, prefix.size(), prefix) == 0;
+}
+
+struct JsonRange {
+  bool locationNull = true;
+  int32_t location = 0;
+  bool lengthNull = true;
+  int32_t length = 0;
+};
+
+JsonRange RangeFromNS(NSRange range) {
+  JsonRange result;
+  result.locationNull = range.location == NSNotFound;
+  result.location = static_cast<int32_t>(range.location);
+  result.lengthNull = false;
+  result.length = static_cast<int32_t>(range.length);
+  return result;
+}
+
+JsonRange NullRange() { return JsonRange{}; }
+
+std::string RangeJson(const JsonRange& range) {
+  return std::string("{\"location\":") +
+         (range.locationNull ? "null" : std::to_string(range.location)) +
+         ",\"length\":" +
+         (range.lengthNull ? "null" : std::to_string(range.length)) + "}";
+}
+
+struct EntrySnapshot {
+  std::string text;
+  int32_t caret = 0;
+  bool hasSelection = false;
+  int32_t selectionLocation = 0;
+  int32_t selectionLength = 0;
+};
+
+std::string EntryJson(const EntrySnapshot& entry) {
+  return std::string("{\"text\":\"") + JsonEscape(entry.text) +
+         "\",\"caret\":" + std::to_string(entry.caret) +
+         ",\"selection\":" +
+         (entry.hasSelection
+              ? std::string("{\"location\":") +
+                    std::to_string(entry.selectionLocation) +
+                    ",\"length\":" +
+                    std::to_string(entry.selectionLength) + "}"
+              : "null") +
+         "}";
+}
+
+std::string CfPropertyString(TISInputSourceRef source, CFStringRef key) {
+  CFTypeRef value = TISGetInputSourceProperty(source, key);
+  if (value == nullptr || CFGetTypeID(value) != CFStringGetTypeID()) {
+    return "";
+  }
+  char buffer[2048] = {};
+  std::string result;
+  if (CFStringGetCString(static_cast<CFStringRef>(value), buffer,
+                         sizeof buffer, kCFStringEncodingUTF8)) {
+    result = buffer;
+  }
+  return result;
+}
+
+bool CfPropertyBoolean(TISInputSourceRef source, CFStringRef key) {
+  CFTypeRef value = TISGetInputSourceProperty(source, key);
+  bool result =
+      value != nullptr && CFGetTypeID(value) == CFBooleanGetTypeID() &&
+      CFBooleanGetValue(static_cast<CFBooleanRef>(value));
+  return result;
+}
+
+bool CfPropertyEquals(TISInputSourceRef source, CFStringRef key,
+                      CFStringRef expected) {
+  CFTypeRef value = TISGetInputSourceProperty(source, key);
+  return value != nullptr && CFGetTypeID(value) == CFStringGetTypeID() &&
+         CFStringCompare(static_cast<CFStringRef>(value), expected,
+                         kCFCompareEqualTo) == kCFCompareEqualTo;
+}
+
+// Some TIS property keys (e.g. the parent input source of a keyboard input
+// mode) have no public constant in TextInputSources.h. Look them up by their
+// documented CFString name and treat a missing/unsupported key as absent
+// rather than failing the probe.
+std::string CfPropertyStringByName(TISInputSourceRef source,
+                                   const char* keyName) {
+  CFStringRef key = CFStringCreateWithCString(
+      kCFAllocatorDefault, keyName, kCFStringEncodingUTF8);
+  if (key == nullptr) {
+    return "";
+  }
+  std::string result = CfPropertyString(source, key);
+  CFRelease(key);
+  return result;
+}
+
+// CFArrayGetValueAtIndex returns CFTypeRef (const void*). The array is
+// borrowed and its elements are owned by the TIS enumeration, so dropping
+// the constness for a TISInputSourceRef is safe; callers must not release
+// the result. The caller has already verified TISInputSourceGetTypeID().
+TISInputSourceRef BorrowedTisSource(CFTypeRef item) {
+  return static_cast<TISInputSourceRef>(const_cast<void*>(item));
+}
+
+struct SourceDescriptor {
+  std::string sourceId;
+  bool hasModeId = false;
+  std::string modeId;
+  std::string bundleId;
+  bool hasCategory = false;
+  std::string category;
+  bool hasSourceType = false;
+  std::string sourceType;
+  bool hasParentId = false;
+  std::string parentId;
+  std::vector<std::string> languages;
+  bool enabled = false;
+  bool selectable = false;
+  bool enableCapable = false;
+  bool asciiCapable = false;
+  bool selected = false;
+};
+
+SourceDescriptor ReadSource(TISInputSourceRef source) {
+  SourceDescriptor descriptor;
+  descriptor.sourceId = CfPropertyString(source, kTISPropertyInputSourceID);
+  descriptor.sourceType =
+      CfPropertyString(source, kTISPropertyInputSourceType);
+  descriptor.hasSourceType = !descriptor.sourceType.empty();
+  descriptor.category =
+      CfPropertyString(source, kTISPropertyInputSourceCategory);
+  descriptor.hasCategory = !descriptor.category.empty();
+  descriptor.bundleId = CfPropertyString(source, kTISPropertyBundleID);
+  if (descriptor.bundleId.empty()) {
+    descriptor.bundleId = descriptor.sourceId;
+  }
+  descriptor.parentId = CfPropertyStringByName(source, "TISPropertyParentID");
+  descriptor.hasParentId = !descriptor.parentId.empty();
+  CFTypeRef languages = TISGetInputSourceProperty(
+      source, kTISPropertyInputSourceLanguages);
+  if (languages != nullptr && CFGetTypeID(languages) == CFArrayGetTypeID()) {
+    CFArrayRef array = static_cast<CFArrayRef>(languages);
+    CFIndex count = CFArrayGetCount(array);
+    for (CFIndex i = 0; i < count; ++i) {
+      CFTypeRef item = CFArrayGetValueAtIndex(array, i);
+      if (item != nullptr && CFGetTypeID(item) == CFStringGetTypeID()) {
+        char buffer[256] = {};
+        if (CFStringGetCString(static_cast<CFStringRef>(item), buffer,
+                               sizeof buffer, kCFStringEncodingUTF8)) {
+          if (buffer[0] != '\0') {
+            descriptor.languages.emplace_back(buffer);
+          }
+        }
+      }
+    }
+  }
+  std::sort(descriptor.languages.begin(), descriptor.languages.end());
+  descriptor.enabled =
+      CfPropertyBoolean(source, kTISPropertyInputSourceIsEnabled);
+  descriptor.selectable =
+      CfPropertyBoolean(source, kTISPropertyInputSourceIsSelectCapable);
+  descriptor.asciiCapable =
+      CfPropertyBoolean(source, kTISPropertyInputSourceIsASCIICapable);
+  descriptor.selected =
+      CfPropertyBoolean(source, kTISPropertyInputSourceIsSelected);
+  if (CfPropertyEquals(source, kTISPropertyInputSourceType,
+                       kTISTypeKeyboardInputMode)) {
+    descriptor.hasModeId = true;
+    descriptor.modeId = descriptor.sourceId;
+  }
+  descriptor.enableCapable =
+      CfPropertyBoolean(source, kTISPropertyInputSourceIsEnableCapable);
+  return descriptor;
+}
+
+std::string SourceDescriptorJson(const SourceDescriptor& descriptor) {
+  std::string result = "{\"sourceId\":\"" + JsonEscape(descriptor.sourceId) +
+                       "\",\"modeId\":";
+  result += descriptor.hasModeId
+                ? "\"" + JsonEscape(descriptor.modeId) + "\""
+                : "null";
+  result += ",\"bundleId\":\"" + JsonEscape(descriptor.bundleId) + "\"";
+  result += ",\"category\":";
+  result += descriptor.hasCategory
+                ? "\"" + JsonEscape(descriptor.category) + "\""
+                : "null";
+  result += ",\"sourceType\":";
+  result += descriptor.hasSourceType
+                ? "\"" + JsonEscape(descriptor.sourceType) + "\""
+                : "null";
+  result += ",\"parentId\":";
+  result += descriptor.hasParentId
+                ? "\"" + JsonEscape(descriptor.parentId) + "\""
+                : "null";
+  result += ",\"languages\":[";
+  for (size_t i = 0; i < descriptor.languages.size(); ++i) {
+    if (i > 0) {
+      result += ",";
+    }
+    result += "\"" + JsonEscape(descriptor.languages[i]) + "\"";
+  }
+  result += "],\"enabled\":" + BoolJson(descriptor.enabled) +
+            ",\"selectable\":" + BoolJson(descriptor.selectable) +
+            ",\"enableCapable\":" + BoolJson(descriptor.enableCapable) +
+            ",\"asciiCapable\":" + BoolJson(descriptor.asciiCapable) +
+            ",\"selected\":" + BoolJson(descriptor.selected) + "}";
+  return result;
+}
+
+std::string SourceListJson(const std::vector<SourceDescriptor>& sources) {
+  std::string result = "[";
+  for (size_t i = 0; i < sources.size(); ++i) {
+    if (i > 0) {
+      result += ",";
+    }
+    result += SourceDescriptorJson(sources[i]);
+  }
+  result += "]";
+  return result;
+}
+
+std::string SourceSortKey(const SourceDescriptor& descriptor) {
+  return descriptor.sourceId + "\0" +
+         (descriptor.hasModeId ? descriptor.modeId : "");
+}
+
+void SortAndDedupeSources(std::vector<SourceDescriptor>* sources) {
+  std::sort(sources->begin(), sources->end(),
+            [](const SourceDescriptor& a, const SourceDescriptor& b) {
+              return SourceSortKey(a) < SourceSortKey(b);
+            });
+  std::vector<SourceDescriptor> unique;
+  for (const SourceDescriptor& source : *sources) {
+    if (unique.empty() ||
+        SourceSortKey(unique.back()) != SourceSortKey(source)) {
+      unique.push_back(source);
+    }
+  }
+  *sources = unique;
+}
+
+enum class CandidateKind { None, Japanese, Pinyin };
+
+bool HasDelimitedToken(const std::string& lowerModeId, const char* token) {
+  size_t start = 0;
+  while (start <= lowerModeId.size()) {
+    size_t end = start;
+    while (end < lowerModeId.size() && lowerModeId[end] != '.' &&
+           lowerModeId[end] != ' ' && lowerModeId[end] != '_' &&
+           lowerModeId[end] != '-') {
+      ++end;
+    }
+    if (lowerModeId.substr(start, end - start) == token) {
+      return true;
+    }
+    if (end >= lowerModeId.size()) {
+      break;
+    }
+    start = end + 1;
+  }
+  return false;
+}
+
+CandidateKind DetectCandidate(const SourceDescriptor& descriptor) {
+  std::string sourceId = Lower(descriptor.sourceId);
+  std::string modeId = descriptor.hasModeId ? Lower(descriptor.modeId) : "";
+  if (sourceId.find("fixture") != std::string::npos ||
+      sourceId.find("mock") != std::string::npos ||
+      sourceId.find("fake") != std::string::npos ||
+      modeId.find("fixture") != std::string::npos ||
+      modeId.find("mock") != std::string::npos ||
+      modeId.find("fake") != std::string::npos) {
+    return CandidateKind::None;
+  }
+  std::vector<std::string> languages;
+  for (const std::string& language : descriptor.languages) {
+    languages.push_back(Lower(language));
+  }
+  bool hasJapanese = false;
+  bool hasSimplifiedChinese = false;
+  for (const std::string& language : languages) {
+    if (language == "ja" || StartsWith(language, "ja-")) {
+      hasJapanese = true;
+    }
+    if (language == "zh-hans" || StartsWith(language, "zh-hans") ||
+        language == "zh-cn" || StartsWith(language, "zh-cn")) {
+      hasSimplifiedChinese = true;
+    }
+  }
+  std::string mode = sourceId + " " + modeId;
+  bool asciiRomanMode =
+      !modeId.empty() &&
+      (HasDelimitedToken(modeId, "roman") ||
+       HasDelimitedToken(modeId, "ascii")) &&
+      mode.find("romajityping") == std::string::npos;
+  if (hasJapanese &&
+      (mode.find("inputmethod.kotoeri") != std::string::npos ||
+       mode.find("romajityping") != std::string::npos) &&
+      descriptor.hasModeId && !descriptor.modeId.empty() && !asciiRomanMode) {
+    return CandidateKind::Japanese;
+  }
+  if (hasSimplifiedChinese &&
+      (mode.find("scim.itabc") != std::string::npos ||
+       mode.find("scim.pinyin") != std::string::npos ||
+       mode.find("inputmethod.pinyin") != std::string::npos) &&
+      descriptor.hasModeId && !descriptor.modeId.empty()) {
+    return CandidateKind::Pinyin;
+  }
+  return CandidateKind::None;
+}
+
+struct CallbackRecord {
+  int32_t sequenceIndex = -1;
+  std::string callback;
+  int32_t rawCode = 0;
+  std::string normalizedLabel;
+  int32_t normalizedStatus = 0;
+  std::string reason;
+};
+
+std::string CallbackRecordsJson(
+    const std::vector<CallbackRecord>& records) {
+  std::string result = "[";
+  for (size_t i = 0; i < records.size(); ++i) {
+    const CallbackRecord& record = records[i];
+    if (i > 0) {
+      result += ",";
+    }
+    result += "{\"sequenceIndex\":" + std::to_string(record.sequenceIndex) +
+              ",\"callback\":\"" + JsonEscape(record.callback) +
+              "\",\"rawCode\":" + std::to_string(record.rawCode) +
+              ",\"normalizedLabel\":\"" + JsonEscape(record.normalizedLabel) +
+              "\",\"normalizedStatus\":" +
+              std::to_string(record.normalizedStatus) +
+              ",\"normalizedStatusName\":\"" +
+              (record.normalizedStatus == 0 ? "ok" : "error") +
+              "\",\"reason\":\"" + JsonEscape(record.reason) + "\"}";
+  }
+  result += "]";
+  return result;
+}
+
+std::string LabelForRawCode(int32_t code) {
+  switch (code) {
+    case MOUI_IME_MACOS_RAW_SET_MARKED_TEXT:
+      return "update";
+    case MOUI_IME_MACOS_RAW_UNMARK_TEXT:
+      return "cancel";
+    case MOUI_IME_MACOS_RAW_INSERT_TEXT:
+      return "commit";
+    case MOUI_IME_MACOS_RAW_SELECTED_RANGE:
+      return "selected-range";
+    case MOUI_IME_MACOS_RAW_MARKED_RANGE:
+      return "start";
+    case MOUI_IME_MACOS_RAW_FIRST_RECT:
+      return "anchor";
+    default:
+      return "unknown";
+  }
+}
+
+struct PreeditUpdate {
+  int32_t sequenceIndex = -1;
+  std::string text;
+  int32_t selectedLocation = 0;
+  int32_t selectedLength = 0;
+  bool hasReplacement = false;
+  int32_t replacementLocation = 0;
+  int32_t replacementLength = 0;
+  EntrySnapshot entryBefore;
+  EntrySnapshot entryAfter;
+  JsonRange markedRangeBefore;
+  JsonRange markedRangeAfter;
+};
+
+struct UnmarkEvent {
+  int32_t sequenceIndex = -1;
+  std::string textBefore;
+};
+
+struct CommitEvent {
+  int32_t sequenceIndex = -1;
+  std::string text;
+  bool hasReplacement = false;
+  int32_t replacementLocation = 0;
+  int32_t replacementLength = 0;
+  EntrySnapshot entryBefore;
+  EntrySnapshot entryAfter;
+  JsonRange selectedRangeBefore;
+  JsonRange selectedRangeAfter;
+  bool markedCleared = false;
+};
+
+struct RangeQuery {
+  int32_t sequenceIndex = -1;
+  std::string callback;
+  JsonRange range;
+};
+
+struct AnchorQuery {
+  int32_t sequenceIndex = -1;
+  JsonRange characterRange;
+  JsonRange actualRange;
+};
+
+struct CommandSelector {
+  int32_t sequenceIndex = -1;
+  std::string selector;
+};
+
+NSRange NSRangeFromJsonRange(JsonRange range) {
+  return NSMakeRange(range.locationNull ? NSNotFound
+                                        : static_cast<NSUInteger>(range.location),
+                     static_cast<NSUInteger>(range.length));
+}
+
+}  // namespace
+
+@interface MoUISunMacExternalIMEProbeClient : NSView <NSTextInputClient>
+@property(nonatomic, copy) NSString* entryText;
+@property(nonatomic, assign) NSRange entrySelectedRange;
+@property(nonatomic, copy) NSString* markedText;
+@property(nonatomic, assign) NSRange markedSelectedRange;
+// NSView already declares a readonly `inputContext`; the probe keeps its
+// own stored context so it can create, activate, deactivate, and clear it.
+// The overridden getter returns that context so interpretKeyEvents: uses the
+// probe's activated context rather than a separately auto-created AppKit one.
+@property(nonatomic, strong) NSTextInputContext* probeInputContext;
+@property(nonatomic, assign) uint64_t bridgeHandle;
+@property(nonatomic, assign) int32_t currentKeyIndex;
+@property(nonatomic, assign) BOOL bridgeMappingFailed;
+@property(nonatomic, assign) BOOL observedCompositionUpdate;
+@property(nonatomic, assign) BOOL observedCommit;
+- (instancetype)initWithBridgeHandle:(uint64_t)handle;
+- (EntrySnapshot)entrySnapshot;
+- (JsonRange)markedRangeValue;
+- (BOOL)recordBridge:(const char*)callback
+             rawCode:(int32_t)rawCode
+                text:(NSString*)text
+         caretPosition:(int32_t)caretPosition
+             hasCaret:(int32_t)hasCaret
+           isAnchor:(BOOL)isAnchor;
+- (NSString*)plainStringFrom:(id)value;
+- (const std::vector<CallbackRecord>&)callbackRecords;
+- (const std::vector<PreeditUpdate>&)preeditUpdates;
+- (const std::vector<UnmarkEvent>&)unmarkEvents;
+- (const std::vector<CommitEvent>&)commitEvents;
+- (const std::vector<RangeQuery>&)rangeQueries;
+- (const std::vector<AnchorQuery>&)anchorQueries;
+- (const std::vector<CommandSelector>&)commandSelectors;
+@end
+
+@implementation MoUISunMacExternalIMEProbeClient {
+  std::vector<CallbackRecord> _callbackRecords;
+  std::vector<PreeditUpdate> _preeditUpdates;
+  std::vector<UnmarkEvent> _unmarkEvents;
+  std::vector<CommitEvent> _commitEvents;
+  std::vector<RangeQuery> _rangeQueries;
+  std::vector<AnchorQuery> _anchorQueries;
+  std::vector<CommandSelector> _commandSelectors;
+}
+
+- (instancetype)initWithBridgeHandle:(uint64_t)handle {
+  self = [super initWithFrame:NSMakeRect(0, 0, 320, 180)];
+  if (self != nil) {
+    _bridgeHandle = handle;
+    _currentKeyIndex = -1;
+    _entryText = @"";
+    _entrySelectedRange = NSMakeRange(0, 0);
+    _markedText = @"";
+    _markedSelectedRange = NSMakeRange(NSNotFound, 0);
+  }
+  return self;
+}
+
+- (EntrySnapshot)entrySnapshot {
+  EntrySnapshot snapshot;
+  snapshot.text = _entryText == nil ? "" : [_entryText UTF8String];
+  snapshot.caret = static_cast<int32_t>(_entrySelectedRange.location);
+  snapshot.hasSelection = _entrySelectedRange.length > 0;
+  snapshot.selectionLocation =
+      static_cast<int32_t>(_entrySelectedRange.location);
+  snapshot.selectionLength = static_cast<int32_t>(_entrySelectedRange.length);
+  return snapshot;
+}
+
+- (JsonRange)markedRangeValue {
+  if (_markedText == nil || _markedText.length == 0) {
+    return NullRange();
+  }
+  JsonRange range;
+  range.locationNull = false;
+  range.location = 0;
+  range.lengthNull = false;
+  range.length = static_cast<int32_t>(_markedText.length);
+  return range;
+}
+
+- (NSString*)plainStringFrom:(id)value {
+  if ([value isKindOfClass:[NSAttributedString class]]) {
+    return [(NSAttributedString*)value string] ?: @"";
+  }
+  if ([value isKindOfClass:[NSString class]]) {
+    return (NSString*)value;
+  }
+  if ([value respondsToSelector:@selector(description)]) {
+    return [value description] ?: @"";
+  }
+  return @"";
+}
+
+- (BOOL)recordBridge:(const char*)callback
+             rawCode:(int32_t)rawCode
+                text:(NSString*)text
+         caretPosition:(int32_t)caretPosition
+             hasCaret:(int32_t)hasCaret
+           isAnchor:(BOOL)isAnchor {
+  uint8_t buffer[512] = {};
+  int32_t status = 0;
+  if (isAnchor) {
+    status = moui_macos_ime_native_anchor(
+        _bridgeHandle, 0, 0, 0, 0.0, 0.0, 0.0, 0.0, 0, 0.0, 0.0, 0.0, 0.0,
+        0.0, 0.0, 0.0, buffer, sizeof buffer);
+  } else {
+    status = moui_macos_ime_native_map_raw(
+        _bridgeHandle, rawCode, 0,
+        static_cast<int32_t>(text == nil ? 0 : text.length), caretPosition,
+        hasCaret, 0, buffer, sizeof buffer);
+  }
+  if (status != MOUI_IME_OK) {
+    _bridgeMappingFailed = YES;
+  }
+  uint8_t reasonBuffer[512] = {};
+  int32_t reasonStatus =
+      moui_macos_ime_native_reason(_bridgeHandle, reasonBuffer,
+                                   sizeof reasonBuffer);
+  CallbackRecord record;
+  record.sequenceIndex = _currentKeyIndex;
+  record.callback = callback;
+  record.rawCode = rawCode;
+  record.normalizedLabel = LabelForRawCode(rawCode);
+  record.normalizedStatus = status;
+  record.reason =
+      reinterpret_cast<const char*>(reasonStatus == MOUI_IME_OK ? reasonBuffer
+                                                                : buffer);
+  _callbackRecords.push_back(record);
+  return status == MOUI_IME_OK;
+}
+
+- (BOOL)acceptsFirstResponder {
+  return YES;
+}
+
+- (NSTextInputContext*)inputContext {
+  return self.probeInputContext;
+}
+
+- (BOOL)isFlipped {
+  return YES;
+}
+
+- (void)insertText:(id)string replacementRange:(NSRange)replacementRange {
+  NSString* value = [self plainStringFrom:string];
+  EntrySnapshot entryBefore = [self entrySnapshot];
+  JsonRange selectedBefore = RangeFromNS(_entrySelectedRange);
+  NSRange target = replacementRange.location == NSNotFound &&
+                           replacementRange.length == 0
+                       ? _entrySelectedRange
+                       : replacementRange;
+  NSMutableString* updated = [NSMutableString stringWithString:_entryText];
+  NSRange safeTarget =
+      NSIntersectionRange(target, NSMakeRange(0, updated.length));
+  [updated replaceCharactersInRange:safeTarget withString:value];
+  _entryText = [updated copy];
+  _entrySelectedRange = NSMakeRange(safeTarget.location + value.length, 0);
+  _markedText = @"";
+  _markedSelectedRange = NSMakeRange(NSNotFound, 0);
+  if (value.length > 0) {
+    _observedCommit = YES;
+  }
+  CommitEvent event;
+  event.sequenceIndex = _currentKeyIndex;
+  event.text = [value UTF8String];
+  event.hasReplacement = replacementRange.location != NSNotFound;
+  event.replacementLocation =
+      static_cast<int32_t>(replacementRange.location);
+  event.replacementLength = static_cast<int32_t>(replacementRange.length);
+  event.entryBefore = entryBefore;
+  event.entryAfter = [self entrySnapshot];
+  event.selectedRangeBefore = selectedBefore;
+  event.selectedRangeAfter = RangeFromNS(_entrySelectedRange);
+  event.markedCleared = _markedText.length == 0;
+  _commitEvents.push_back(event);
+  [self recordBridge:"insertText"
+             rawCode:MOUI_IME_MACOS_RAW_INSERT_TEXT
+                text:value
+         caretPosition:static_cast<int32_t>(_entrySelectedRange.location)
+             hasCaret:1
+           isAnchor:NO];
+}
+
+- (void)setMarkedText:(id)string
+        selectedRange:(NSRange)selectedRange
+     replacementRange:(NSRange)replacementRange {
+  NSString* value = [self plainStringFrom:string];
+  EntrySnapshot entryBefore = [self entrySnapshot];
+  JsonRange markedBefore = [self markedRangeValue];
+  _markedText = [value copy];
+  _markedSelectedRange = selectedRange;
+  if (_markedText.length > 0) {
+    _observedCompositionUpdate = YES;
+  }
+  PreeditUpdate update;
+  update.sequenceIndex = _currentKeyIndex;
+  update.text = _markedText == nil ? "" : [_markedText UTF8String];
+  update.selectedLocation = static_cast<int32_t>(selectedRange.location);
+  update.selectedLength = static_cast<int32_t>(selectedRange.length);
+  update.hasReplacement = replacementRange.location != NSNotFound;
+  update.replacementLocation =
+      static_cast<int32_t>(replacementRange.location);
+  update.replacementLength = static_cast<int32_t>(replacementRange.length);
+  update.entryBefore = entryBefore;
+  update.entryAfter = [self entrySnapshot];
+  update.markedRangeBefore = markedBefore;
+  update.markedRangeAfter = [self markedRangeValue];
+  _preeditUpdates.push_back(update);
+  [self recordBridge:"setMarkedText"
+             rawCode:MOUI_IME_MACOS_RAW_SET_MARKED_TEXT
+                text:_markedText
+         caretPosition:static_cast<int32_t>(selectedRange.location)
+             hasCaret:1
+           isAnchor:NO];
+}
+
+- (void)unmarkText {
+  UnmarkEvent event;
+  event.sequenceIndex = _currentKeyIndex;
+  event.textBefore = _markedText == nil ? "" : [_markedText UTF8String];
+  _markedText = @"";
+  _markedSelectedRange = NSMakeRange(NSNotFound, 0);
+  _unmarkEvents.push_back(event);
+  [self recordBridge:"unmarkText"
+             rawCode:MOUI_IME_MACOS_RAW_UNMARK_TEXT
+                text:@""
+         caretPosition:0
+             hasCaret:0
+           isAnchor:NO];
+}
+
+- (NSRange)selectedRange {
+  [self recordBridge:"selectedRange"
+             rawCode:MOUI_IME_MACOS_RAW_SELECTED_RANGE
+                text:nil
+         caretPosition:static_cast<int32_t>(_entrySelectedRange.location)
+             hasCaret:1
+           isAnchor:NO];
+  RangeQuery query;
+  query.sequenceIndex = _currentKeyIndex;
+  query.callback = "selectedRange";
+  query.range = RangeFromNS(_entrySelectedRange);
+  _rangeQueries.push_back(query);
+  return _entrySelectedRange;
+}
+
+- (NSRange)markedRange {
+  JsonRange range = [self markedRangeValue];
+  [self recordBridge:"markedRange"
+             rawCode:MOUI_IME_MACOS_RAW_MARKED_RANGE
+                text:_markedText
+         caretPosition:0
+             hasCaret:0
+           isAnchor:NO];
+  RangeQuery query;
+  query.sequenceIndex = _currentKeyIndex;
+  query.callback = "markedRange";
+  query.range = range;
+  _rangeQueries.push_back(query);
+  return NSRangeFromJsonRange(range);
+}
+
+- (BOOL)hasMarkedText {
+  return _markedText.length > 0;
+}
+
+- (NSAttributedString*)attributedSubstringForProposedRange:(NSRange)range
+                                               actualRange:(NSRangePointer)actualRange {
+  NSRange safe = NSIntersectionRange(range, NSMakeRange(0, _entryText.length));
+  if (actualRange != nullptr) {
+    *actualRange = safe;
+  }
+  if (safe.length == 0) {
+    return nil;
+  }
+  return [[NSAttributedString alloc]
+      initWithString:[_entryText substringWithRange:safe]];
+}
+
+- (NSArray<NSString*>*)validAttributesForMarkedText {
+  return @[];
+}
+
+- (NSRect)firstRectForCharacterRange:(NSRange)range
+                           actualRange:(NSRangePointer)actualRange {
+  NSRange actual = range.length == 0 ? NSMakeRange(NSNotFound, 0) : range;
+  if (actualRange != nullptr) {
+    *actualRange = actual;
+  }
+  [self recordBridge:"firstRectForCharacterRange"
+             rawCode:MOUI_IME_MACOS_RAW_FIRST_RECT
+                text:nil
+         caretPosition:static_cast<int32_t>(range.location)
+             hasCaret:range.location == NSNotFound ? 0 : 1
+           isAnchor:YES];
+  AnchorQuery query;
+  query.sequenceIndex = _currentKeyIndex;
+  query.characterRange = RangeFromNS(range);
+  query.actualRange = RangeFromNS(actual);
+  _anchorQueries.push_back(query);
+  return NSMakeRect(0.0, 0.0, 0.0, 0.0);
+}
+
+- (NSUInteger)characterIndexForInsertionAtPoint:(NSPoint)point {
+  (void)point;
+  return 0;
+}
+
+- (NSUInteger)characterIndexForPoint:(NSPoint)point {
+  (void)point;
+  return 0;
+}
+
+- (NSAttributedString*)attributedString {
+  return [[NSAttributedString alloc] initWithString:_entryText ?: @""];
+}
+
+- (BOOL)drawsVerticallyForCharacterAtIndex:(NSUInteger)characterIndex {
+  (void)characterIndex;
+  return NO;
+}
+
+- (NSInteger)windowLevel {
+  return 0;
+}
+
+- (void)doCommandBySelector:(SEL)selector {
+  CommandSelector command;
+  command.sequenceIndex = _currentKeyIndex;
+  command.selector = [NSStringFromSelector(selector) UTF8String];
+  _commandSelectors.push_back(command);
+}
+
+- (void)drawGlyphsForGlyphRange:(NSRange)glyphRange atPoint:(NSPoint)point {
+  (void)glyphRange;
+  (void)point;
+}
+
+- (const std::vector<CallbackRecord>&)callbackRecords {
+  return _callbackRecords;
+}
+
+- (const std::vector<PreeditUpdate>&)preeditUpdates {
+  return _preeditUpdates;
+}
+
+- (const std::vector<UnmarkEvent>&)unmarkEvents {
+  return _unmarkEvents;
+}
+
+- (const std::vector<CommitEvent>&)commitEvents {
+  return _commitEvents;
+}
+
+- (const std::vector<RangeQuery>&)rangeQueries {
+  return _rangeQueries;
+}
+
+- (const std::vector<AnchorQuery>&)anchorQueries {
+  return _anchorQueries;
+}
+
+- (const std::vector<CommandSelector>&)commandSelectors {
+  return _commandSelectors;
+}
+
+@end
+
+namespace {
+
+struct DeliveryEvent {
+  int32_t sequenceIndex = 0;
+  std::string character;
+  int32_t keyCode = 0;
+  size_t callbacksBefore = 0;
+  size_t callbacksAfter = 0;
+};
+
+struct KeyAttempt {
+  int32_t sequenceIndex = 0;
+  std::string character;
+  int32_t keyCode = 0;
+};
+
+struct SelectionAttempt {
+  std::string sourceId;
+  bool hasModeId = false;
+  std::string modeId;
+  bool hasParentId = false;
+  std::string parentId;
+  bool parentWasEnabled = false;
+  bool parentEnableAttempted = false;
+  bool hasParentEnableStatus = false;
+  int32_t parentEnableStatus = 0;
+  bool modeWasEnabled = false;
+  bool modeEnableAttempted = false;
+  bool hasModeEnableStatus = false;
+  int32_t modeEnableStatus = 0;
+  bool selectAttempted = false;
+  bool hasSelectStatus = false;
+  int32_t selectStatus = 0;
+  bool selectedVerified = false;
+  bool currentRestoreAttempted = false;
+  bool hasCurrentRestoreStatus = false;
+  int32_t currentRestoreStatus = 0;
+  bool currentRestoreVerified = false;
+  std::string detail;
+};
+
+std::string SelectionAttemptJson(const SelectionAttempt& attempt) {
+  std::string result = "{\"sourceId\":\"" + JsonEscape(attempt.sourceId) +
+                       "\",\"modeId\":";
+  result += attempt.hasModeId ? "\"" + JsonEscape(attempt.modeId) + "\"" : "null";
+  result += ",\"parentId\":";
+  result += attempt.hasParentId ? "\"" + JsonEscape(attempt.parentId) + "\"" : "null";
+  result += ",\"parentWasEnabled\":" + BoolJson(attempt.parentWasEnabled) +
+            ",\"parentEnableAttempted\":" +
+            BoolJson(attempt.parentEnableAttempted) +
+            ",\"parentEnableStatus\":" +
+            (attempt.hasParentEnableStatus
+                 ? std::to_string(attempt.parentEnableStatus)
+                 : "null") +
+            ",\"modeWasEnabled\":" + BoolJson(attempt.modeWasEnabled) +
+            ",\"modeEnableAttempted\":" +
+            BoolJson(attempt.modeEnableAttempted) +
+            ",\"modeEnableStatus\":" +
+            (attempt.hasModeEnableStatus
+                 ? std::to_string(attempt.modeEnableStatus)
+                 : "null") +
+            ",\"selectAttempted\":" + BoolJson(attempt.selectAttempted) +
+            ",\"selectStatus\":" +
+            (attempt.hasSelectStatus ? std::to_string(attempt.selectStatus)
+                                     : "null") +
+            ",\"selectedVerified\":" + BoolJson(attempt.selectedVerified) +
+            ",\"currentRestoreAttempted\":" +
+            BoolJson(attempt.currentRestoreAttempted) +
+            ",\"currentRestoreStatus\":" +
+            (attempt.hasCurrentRestoreStatus
+                 ? std::to_string(attempt.currentRestoreStatus)
+                 : "null") +
+            ",\"currentRestoreVerified\":" +
+            BoolJson(attempt.currentRestoreVerified) +
+            ",\"detail\":\"" + JsonEscape(attempt.detail) + "\"}";
+  return result;
+}
+
+std::string SelectionAttemptsJson(
+    const std::vector<SelectionAttempt>& attempts) {
+  std::string result = "[";
+  for (size_t i = 0; i < attempts.size(); ++i) {
+    if (i > 0) {
+      result += ",";
+    }
+    result += SelectionAttemptJson(attempts[i]);
+  }
+  result += "]";
+  return result;
+}
+
+struct EnableRestore {
+  std::string sourceId;
+  bool disableAttempted = true;
+  bool hasDisableStatus = false;
+  int32_t disableStatus = 0;
+  bool restoredEnabled = false;
+};
+
+std::string EnableRestoresJson(const std::vector<EnableRestore>& restores) {
+  std::string result = "[";
+  for (size_t i = 0; i < restores.size(); ++i) {
+    const EnableRestore& restore = restores[i];
+    if (i > 0) {
+      result += ",";
+    }
+    result += "{\"sourceId\":\"" + JsonEscape(restore.sourceId) +
+              "\",\"disableAttempted\":" +
+              BoolJson(restore.disableAttempted) + ",\"disableStatus\":" +
+              (restore.hasDisableStatus ? std::to_string(restore.disableStatus)
+                                        : "null") +
+              ",\"restoredEnabled\":" + BoolJson(restore.restoredEnabled) +
+              "}";
+  }
+  result += "]";
+  return result;
+}
+
+struct RestoreSummary {
+  std::string previousSourceId;
+  bool hasPreviousModeId = false;
+  std::string previousModeId;
+  bool restoreCalled = false;
+  bool hasRestoreStatus = false;
+  int32_t restoreStatus = 0;
+  bool verified = false;
+  bool enabledStateRestored = false;
+};
+
+std::string RestoreSummaryJson(const RestoreSummary& restored) {
+  return std::string("{\"previousSourceId\":\"") +
+         JsonEscape(restored.previousSourceId) + "\",\"previousModeId\":" +
+         (restored.hasPreviousModeId
+              ? "\"" + JsonEscape(restored.previousModeId) + "\""
+              : "null") +
+         ",\"restoreCalled\":" + BoolJson(restored.restoreCalled) +
+         ",\"restoreStatus\":" +
+         (restored.hasRestoreStatus ? std::to_string(restored.restoreStatus)
+                                    : "null") +
+         ",\"verified\":" + BoolJson(restored.verified) +
+         ",\"enabledStateRestored\":" +
+         BoolJson(restored.enabledStateRestored) + "}";
+}
+
+struct SourceFinish {
+  RestoreSummary restored;
+  std::vector<EnableRestore> enableRestores;
+  SourceDescriptor currentAfter;
+  bool probeEnabledSourcesDisabled = true;
+  bool enabledSourceMutationsRestored = false;
+};
+
+TISInputSourceRef FindSourceRef(CFArrayRef list,
+                                const std::string& sourceId) {
+  if (list == nullptr) {
+    return nullptr;
+  }
+  for (CFIndex i = 0; i < CFArrayGetCount(list); ++i) {
+    CFTypeRef item = CFArrayGetValueAtIndex(list, i);
+    if (item == nullptr ||
+        CFGetTypeID(item) != TISInputSourceGetTypeID()) {
+      continue;
+    }
+    TISInputSourceRef candidate =
+        BorrowedTisSource(item);
+    if (CfPropertyString(candidate, kTISPropertyInputSourceID) == sourceId) {
+      return candidate;
+    }
+  }
+  return nullptr;
+}
+
+SourceDescriptor CurrentDescriptor() {
+  TISInputSourceRef current = TISCopyCurrentKeyboardInputSource();
+  SourceDescriptor descriptor;
+  if (current != nullptr) {
+    descriptor = ReadSource(current);
+    CFRelease(current);
+  }
+  return descriptor;
+}
+
+SourceFinish FinishSourceState(
+    const SourceDescriptor& original,
+    const std::vector<std::string>& enabledByProbe) {
+  SourceFinish finish;
+  finish.restored.previousSourceId = original.sourceId;
+  finish.restored.hasPreviousModeId = original.hasModeId;
+  finish.restored.previousModeId = original.modeId;
+  CFArrayRef list = TISCreateInputSourceList(nullptr, true);
+  if (list != nullptr) {
+    TISInputSourceRef target = FindSourceRef(list, original.sourceId);
+    if (target != nullptr) {
+      finish.restored.restoreCalled = true;
+      finish.restored.hasRestoreStatus = true;
+      finish.restored.restoreStatus = TISSelectInputSource(target);
+    }
+    CFRelease(list);
+  }
+  finish.currentAfter = CurrentDescriptor();
+  finish.restored.verified =
+      finish.restored.restoreCalled && finish.restored.restoreStatus == 0 &&
+      finish.currentAfter.sourceId == original.sourceId &&
+      finish.currentAfter.hasModeId == original.hasModeId &&
+      (!original.hasModeId || finish.currentAfter.modeId == original.modeId) &&
+      finish.currentAfter.enabled == original.enabled;
+  finish.restored.enabledStateRestored =
+      finish.restored.verified &&
+      finish.currentAfter.enabled == original.enabled;
+  for (auto it = enabledByProbe.rbegin(); it != enabledByProbe.rend(); ++it) {
+    EnableRestore restore;
+    restore.sourceId = *it;
+    restore.disableAttempted = true;
+    restore.restoredEnabled = false;
+    CFArrayRef disableList = TISCreateInputSourceList(nullptr, true);
+    TISInputSourceRef target =
+        disableList == nullptr ? nullptr : FindSourceRef(disableList, *it);
+    if (target != nullptr) {
+      restore.hasDisableStatus = true;
+      restore.disableStatus = TISDisableInputSource(target);
+    } else {
+      restore.hasDisableStatus = true;
+      restore.disableStatus = 1;
+    }
+    if (disableList != nullptr) {
+      CFRelease(disableList);
+    }
+    if (restore.disableStatus != 0) {
+      finish.probeEnabledSourcesDisabled = false;
+    }
+    finish.enableRestores.push_back(restore);
+  }
+  finish.enabledSourceMutationsRestored =
+      finish.probeEnabledSourcesDisabled && finish.restored.verified;
+  return finish;
+}
+
+struct SelectionResult {
+  bool ok = false;
+  SourceDescriptor selected;
+  CandidateKind kind = CandidateKind::None;
+  SelectionAttempt attempt;
+  std::vector<std::string> enabledByProbe;
+};
+
+SelectionResult SelectCandidate(const SourceDescriptor& candidate,
+                                CandidateKind kind) {
+  SelectionResult result;
+  result.kind = kind;
+  result.attempt.sourceId = candidate.sourceId;
+  result.attempt.hasModeId = candidate.hasModeId;
+  result.attempt.modeId = candidate.modeId;
+  result.attempt.hasParentId = candidate.hasParentId;
+  result.attempt.parentId = candidate.parentId;
+  CFArrayRef list = TISCreateInputSourceList(nullptr, true);
+  TISInputSourceRef target =
+      list == nullptr ? nullptr : FindSourceRef(list, candidate.sourceId);
+  if (target == nullptr) {
+    result.attempt.detail =
+        "TISSelectInputSource not attempted: selected source " +
+        candidate.sourceId +
+        " absent from fresh TIS enumeration";
+    if (list != nullptr) {
+      CFRelease(list);
+    }
+    return result;
+  }
+  if (candidate.hasParentId) {
+    TISInputSourceRef parent = FindSourceRef(list, candidate.parentId);
+    if (parent != nullptr) {
+      result.attempt.parentWasEnabled =
+          CfPropertyBoolean(parent, kTISPropertyInputSourceIsEnabled);
+      if (!result.attempt.parentWasEnabled) {
+        result.attempt.parentEnableAttempted = true;
+        result.attempt.hasParentEnableStatus = true;
+        result.attempt.parentEnableStatus = TISEnableInputSource(parent);
+        if (result.attempt.parentEnableStatus == 0) {
+          result.enabledByProbe.push_back(candidate.parentId);
+        }
+      }
+    }
+  }
+  result.attempt.modeWasEnabled =
+      CfPropertyBoolean(target, kTISPropertyInputSourceIsEnabled);
+  if (!result.attempt.modeWasEnabled) {
+    result.attempt.modeEnableAttempted = true;
+    result.attempt.hasModeEnableStatus = true;
+    result.attempt.modeEnableStatus = TISEnableInputSource(target);
+    if (result.attempt.modeEnableStatus == 0) {
+      result.enabledByProbe.push_back(candidate.sourceId);
+    }
+  }
+  result.attempt.selectAttempted = true;
+  result.attempt.hasSelectStatus = true;
+  result.attempt.selectStatus = TISSelectInputSource(target);
+  if (list != nullptr) {
+    CFRelease(list);
+  }
+  SourceDescriptor current = CurrentDescriptor();
+  result.attempt.selectedVerified =
+      result.attempt.selectStatus == 0 &&
+      current.sourceId == candidate.sourceId &&
+      current.hasModeId == candidate.hasModeId &&
+      (!candidate.hasModeId || current.modeId == candidate.modeId);
+  result.attempt.detail =
+      result.attempt.selectedVerified
+          ? "TISSelectInputSource returned 0 and TISCopyCurrentKeyboardInputSource matched " +
+                candidate.sourceId
+          : "TISSelectInputSource returned " +
+                std::to_string(result.attempt.selectStatus) +
+                " or current source verification failed for " +
+                candidate.sourceId;
+  result.ok = result.attempt.selectedVerified;
+  result.selected = candidate;
+  return result;
+}
+
+struct WindowCleanup {
+  bool contextDeactivated = false;
+  bool inputContextCleared = false;
+  bool firstResponderCleared = false;
+  bool windowClosed = false;
+  bool clientDetached = false;
+};
+
+void PumpRunLoop(NSTimeInterval seconds) {
+  [[NSRunLoop currentRunLoop]
+      runUntilDate:[NSDate dateWithTimeIntervalSinceNow:seconds]];
+}
+
+WindowCleanup CleanupWindow(NSWindow* window,
+                            MoUISunMacExternalIMEProbeClient* client) {
+  WindowCleanup cleanup;
+  if (client.probeInputContext != nil) {
+    [client.probeInputContext deactivate];
+    cleanup.contextDeactivated =
+        [NSTextInputContext currentInputContext] != client.probeInputContext;
+  } else {
+    cleanup.contextDeactivated = true;
+  }
+  client.probeInputContext = nil;
+  cleanup.inputContextCleared = client.probeInputContext == nil;
+  [window makeFirstResponder:nil];
+  cleanup.firstResponderCleared = window.firstResponder == nil;
+  window.contentView = nil;
+  cleanup.clientDetached = window.contentView != client;
+  [window close];
+  PumpRunLoop(0.1);
+  cleanup.windowClosed = !window.isVisible;
+  return cleanup;
+}
+
+std::string CleanupJson(const WindowCleanup& windowCleanup,
+                        const SourceFinish& finish,
+                        bool bridgeDisposedVerified,
+                        bool sourceRestored,
+                        bool sourceRestoreVerified) {
+  bool probeEnabledSourcesDisabled = finish.probeEnabledSourcesDisabled;
+  bool enabledSourceMutationsRestored = finish.enabledSourceMutationsRestored;
+  bool complete =
+      windowCleanup.contextDeactivated && windowCleanup.inputContextCleared &&
+      windowCleanup.firstResponderCleared && windowCleanup.windowClosed &&
+      windowCleanup.clientDetached && bridgeDisposedVerified &&
+      sourceRestored && sourceRestoreVerified &&
+      probeEnabledSourcesDisabled && enabledSourceMutationsRestored;
+  return std::string("{\"contextDeactivated\":") +
+         BoolJson(windowCleanup.contextDeactivated) +
+         ",\"inputContextCleared\":" +
+         BoolJson(windowCleanup.inputContextCleared) +
+         ",\"firstResponderCleared\":" +
+         BoolJson(windowCleanup.firstResponderCleared) +
+         ",\"windowClosed\":" + BoolJson(windowCleanup.windowClosed) +
+         ",\"clientDetached\":" + BoolJson(windowCleanup.clientDetached) +
+         ",\"bridgeDisposedVerified\":" + BoolJson(bridgeDisposedVerified) +
+         ",\"sourceRestored\":" + BoolJson(sourceRestored) +
+         ",\"sourceRestoreVerified\":" + BoolJson(sourceRestoreVerified) +
+         ",\"probeEnabledSourcesDisabled\":" +
+         BoolJson(probeEnabledSourcesDisabled) +
+         ",\"enabledSourceMutationsRestored\":" +
+         BoolJson(enabledSourceMutationsRestored) +
+         ",\"leakedProcesses\":0,\"cleanupComplete\":" +
+         BoolJson(complete) + "}";
+}
+
+bool CleanupComplete(const WindowCleanup& windowCleanup,
+                     const SourceFinish& finish,
+                     bool bridgeDisposedVerified,
+                     bool sourceRestored,
+                     bool sourceRestoreVerified) {
+  return windowCleanup.contextDeactivated &&
+         windowCleanup.inputContextCleared &&
+         windowCleanup.firstResponderCleared && windowCleanup.windowClosed &&
+         windowCleanup.clientDetached && bridgeDisposedVerified &&
+         sourceRestored && sourceRestoreVerified &&
+         finish.probeEnabledSourcesDisabled &&
+         finish.enabledSourceMutationsRestored;
+}
+
+struct CallbackCounts {
+  int32_t setMarkedText = 0;
+  int32_t unmarkText = 0;
+  int32_t insertText = 0;
+  int32_t selectedRange = 0;
+  int32_t markedRange = 0;
+  int32_t firstRectForCharacterRange = 0;
+  int32_t doCommandBySelector = 0;
+};
+
+CallbackCounts CountCallbacks(MoUISunMacExternalIMEProbeClient* client) {
+  CallbackCounts counts;
+  counts.setMarkedText =
+      static_cast<int32_t>(client.preeditUpdates.size());
+  counts.unmarkText = static_cast<int32_t>(client.unmarkEvents.size());
+  counts.insertText = static_cast<int32_t>(client.commitEvents.size());
+  counts.firstRectForCharacterRange =
+      static_cast<int32_t>(client.anchorQueries.size());
+  counts.doCommandBySelector =
+      static_cast<int32_t>(client.commandSelectors.size());
+  for (const RangeQuery& query : client.rangeQueries) {
+    if (query.callback == "selectedRange") {
+      counts.selectedRange += 1;
+    } else if (query.callback == "markedRange") {
+      counts.markedRange += 1;
+    }
+  }
+  return counts;
+}
+
+std::string CallbackCountsJson(const CallbackCounts& counts) {
+  return std::string("{\"setMarkedText\":") +
+         std::to_string(counts.setMarkedText) +
+         ",\"unmarkText\":" + std::to_string(counts.unmarkText) +
+         ",\"insertText\":" + std::to_string(counts.insertText) +
+         ",\"selectedRange\":" + std::to_string(counts.selectedRange) +
+         ",\"markedRange\":" + std::to_string(counts.markedRange) +
+         ",\"firstRectForCharacterRange\":" +
+         std::to_string(counts.firstRectForCharacterRange) +
+         ",\"doCommandBySelector\":" +
+         std::to_string(counts.doCommandBySelector) + "}";
+}
+
+std::string KeyAttemptsJson(const std::vector<KeyAttempt>& attempts) {
+  std::string result = "[";
+  for (size_t i = 0; i < attempts.size(); ++i) {
+    if (i > 0) {
+      result += ",";
+    }
+    result += "{\"sequenceIndex\":" +
+              std::to_string(attempts[i].sequenceIndex) +
+              ",\"character\":\"" + JsonEscape(attempts[i].character) +
+              "\",\"keyCode\":" + std::to_string(attempts[i].keyCode) +
+              ",\"method\":\"" + JsonEscape(kDeliveryMethod) + "\"}";
+  }
+  result += "]";
+  return result;
+}
+
+std::string SkipEvidenceJson(
+    bool enumerationAttempted,
+    const std::string& enumerationMethod,
+    const std::string& reasonDetail,
+    const SourceDescriptor* currentSource,
+    const std::vector<SourceDescriptor>& enumerated,
+    const std::vector<SourceDescriptor>& candidates,
+    const std::vector<SelectionAttempt>& attempts,
+    const std::vector<EnableRestore>& enableRestores,
+    const SourceDescriptor* selectedCandidate,
+    const std::vector<KeyAttempt>& keyAttempts,
+    const CallbackCounts& counts,
+    const std::string& cleanupJson) {
+  return std::string("{\"enumerationAttempted\":") +
+         BoolJson(enumerationAttempted) +
+         ",\"enumerationMethod\":\"" + JsonEscape(enumerationMethod) +
+         "\",\"reasonDetail\":\"" + JsonEscape(reasonDetail) +
+         "\",\"currentSource\":" +
+         (currentSource == nullptr
+              ? "null"
+              : SourceDescriptorJson(*currentSource)) +
+         ",\"enumeratedSources\":" + SourceListJson(enumerated) +
+         ",\"compositionCandidates\":" + SourceListJson(candidates) +
+         ",\"selectionAttempts\":" + SelectionAttemptsJson(attempts) +
+         ",\"enableRestores\":" + EnableRestoresJson(enableRestores) +
+         ",\"selectedCandidate\":" +
+         (selectedCandidate == nullptr
+              ? "null"
+              : SourceDescriptorJson(*selectedCandidate)) +
+         ",\"keyEventsAttempted\":" + KeyAttemptsJson(keyAttempts) +
+         ",\"observedCallbackCounts\":" + CallbackCountsJson(counts) +
+         ",\"cleanup\":" + cleanupJson + "}";
+}
+
+std::string BaseReport(const char* status, const char* stage,
+                       const std::string& reason,
+                       const std::string& observation,
+                       const std::string& skipEvidence,
+                       const std::string& failureEvidence) {
+  return std::string("{") + "\"schemaVersion\":" +
+         std::to_string(kSchemaVersion) + ",\"kind\":\"" + kRawReportKind +
+         "\",\"status\":\"" + status + "\",\"stage\":\"" + stage +
+         "\",\"reason\":\"" + JsonEscape(reason) +
+         "\",\"observation\":" + observation +
+         ",\"skipEvidence\":" + skipEvidence +
+         ",\"failureEvidence\":" + failureEvidence + "}";
+}
+
+bool WriteReport(const std::string& path, const std::string& report) {
+  FILE* file = std::fopen(path.c_str(), "wb");
+  if (file == nullptr) {
+    return false;
+  }
+  bool ok = std::fwrite(report.data(), 1, report.size(), file) == report.size();
+  std::fclose(file);
+  return ok;
+}
+
+int32_t EmitSkipped(const std::string& reportPath, const char* stage,
+                    const std::string& reasonDetail,
+                    const std::string& skipEvidence) {
+  std::string report = BaseReport("skipped", stage, "SKIP: " + reasonDetail,
+                                  "null", skipEvidence, "null");
+  return WriteReport(reportPath, report) ? 0 : 2;
+}
+
+int32_t EmitFailed(const std::string& reportPath, const char* stage,
+                   const std::string& detail,
+                   const std::string& cleanupJson) {
+  std::string failureEvidence =
+      std::string("{\"detail\":\"") + JsonEscape(detail) +
+      "\",\"cleanup\":" + cleanupJson + "}";
+  std::string report =
+      BaseReport("failed", stage, detail, "null", "null", failureEvidence);
+  return WriteReport(reportPath, report) ? 1 : 2;
+}
+
+SourceFinish TrivialFinish(const SourceDescriptor& original) {
+  SourceFinish finish;
+  finish.restored.previousSourceId = original.sourceId;
+  finish.restored.hasPreviousModeId = original.hasModeId;
+  finish.restored.previousModeId = original.modeId;
+  finish.restored.restoreCalled = false;
+  finish.restored.verified = true;
+  finish.restored.enabledStateRestored = true;
+  finish.currentAfter = original;
+  finish.probeEnabledSourcesDisabled = true;
+  finish.enabledSourceMutationsRestored = true;
+  return finish;
+}
+
+std::string RuntimeJson() {
+  char machine[256] = {};
+  size_t machineSize = sizeof machine;
+  if (sysctlbyname("hw.machine", machine, &machineSize, nullptr, 0) != 0) {
+    std::strncpy(machine, "unknown", sizeof machine - 1);
+  }
+  NSBundle* appKitBundle = [NSBundle bundleForClass:[NSWindow class]];
+  std::string appKitVersion = "unknown";
+  if (appKitBundle != nil) {
+    NSString* shortVersion =
+        appKitBundle.infoDictionary[@"CFBundleShortVersionString"];
+    NSString* version = appKitBundle.infoDictionary[@"CFBundleVersion"];
+    if (shortVersion != nil && shortVersion.length > 0) {
+      appKitVersion = [shortVersion UTF8String];
+    } else if (version != nil && version.length > 0) {
+      appKitVersion = [version UTF8String];
+    }
+  }
+  char coreFoundationVersion[64] = {};
+  std::snprintf(coreFoundationVersion, sizeof coreFoundationVersion, "%.1f",
+                static_cast<double>(kCFCoreFoundationVersionNumber));
+  NSOperatingSystemVersion osVersion =
+      [[NSProcessInfo processInfo] operatingSystemVersion];
+  return std::string("{\"platform\":\"macos\",\"macosVersion\":\"") +
+         std::to_string(osVersion.majorVersion) + "." +
+         std::to_string(osVersion.minorVersion) + "." +
+         std::to_string(osVersion.patchVersion) +
+         "\",\"macosVersionString\":\"" +
+         JsonEscape(
+             [[[NSProcessInfo processInfo] operatingSystemVersionString]
+                 copy]) +
+         "\",\"architecture\":\"" + JsonEscape(machine) +
+         "\",\"appKitBundleIdentifier\":\"com.apple.AppKit\","
+         "\"appKitVersion\":\"" +
+         JsonEscape(appKitVersion) +
+         "\",\"coreFoundationBundleIdentifier\":\"com.apple.CoreFoundation\","
+         "\"coreFoundationVersion\":\"" +
+         coreFoundationVersion +
+         "\",\"coreFoundationShortVersion\":\"" +
+         coreFoundationVersion +
+         "\",\"windowServerSession\":true}";
+}
+
+bool DeliverKey(NSEvent* keyEvent, MoUISunMacExternalIMEProbeClient* client) {
+  if (keyEvent == nil || client == nil) {
+    return false;
+  }
+  NSWindow* window = client.window;
+  if (window == nil || !window.isKeyWindow || !window.isVisible) {
+    return false;
+  }
+  if (window.firstResponder != client) {
+    return false;
+  }
+  @try {
+    [client interpretKeyEvents:@[ keyEvent ]];
+    return true;
+  } @catch (NSException* exception) {
+    (void)exception;
+    return false;
+  }
+}
+
+struct KeySpec {
+  const char* character;
+  unsigned short keyCode;
+  const char* eventCharacter;
+};
+
+std::array<KeySpec, 2> JapaneseKeys() {
+  return {{ {"a", 0, "a"}, {"Return", 36, "\r"} }};
+}
+
+std::array<KeySpec, 3> PinyinKeys() {
+  return {{ {"n", 45, "n"}, {"i", 34, "i"}, {"Space", 49, " "} }};
+}
+
+std::string PreeditUpdatesJson(
+    const std::vector<PreeditUpdate>& updates) {
+  std::string result = "[";
+  for (size_t i = 0; i < updates.size(); ++i) {
+    const PreeditUpdate& update = updates[i];
+    if (i > 0) {
+      result += ",";
+    }
+    result += "{\"sequenceIndex\":" +
+              std::to_string(update.sequenceIndex) +
+              ",\"text\":\"" + JsonEscape(update.text) +
+              "\",\"selectedLocation\":" +
+              std::to_string(update.selectedLocation) +
+              ",\"selectedLength\":" + std::to_string(update.selectedLength) +
+              ",\"replacementLocation\":" +
+              (update.hasReplacement
+                   ? std::to_string(update.replacementLocation)
+                   : "null") +
+              ",\"replacementLength\":" +
+              (update.hasReplacement
+                   ? std::to_string(update.replacementLength)
+                   : "null") +
+              ",\"entryBefore\":" + EntryJson(update.entryBefore) +
+              ",\"entryAfter\":" + EntryJson(update.entryAfter) +
+              ",\"markedRangeBefore\":" +
+              RangeJson(update.markedRangeBefore) +
+              ",\"markedRangeAfter\":" + RangeJson(update.markedRangeAfter) +
+              ",\"normalizedLabel\":\"update\",\"normalizedStatus\":0}";
+  }
+  result += "]";
+  return result;
+}
+
+std::string UnmarkEventsJson(const std::vector<UnmarkEvent>& events) {
+  std::string result = "[";
+  for (size_t i = 0; i < events.size(); ++i) {
+    if (i > 0) {
+      result += ",";
+    }
+    result += "{\"sequenceIndex\":" + std::to_string(events[i].sequenceIndex) +
+              ",\"textBefore\":\"" + JsonEscape(events[i].textBefore) +
+              "\",\"textAfter\":\"\",\"normalizedLabel\":\"cancel\","
+              "\"normalizedStatus\":0}";
+  }
+  result += "]";
+  return result;
+}
+
+std::string CommitEventsJson(const std::vector<CommitEvent>& events) {
+  std::string result = "[";
+  for (size_t i = 0; i < events.size(); ++i) {
+    const CommitEvent& event = events[i];
+    if (i > 0) {
+      result += ",";
+    }
+    result += "{\"sequenceIndex\":" + std::to_string(event.sequenceIndex) +
+              ",\"text\":\"" + JsonEscape(event.text) +
+              "\",\"replacementLocation\":" +
+              (event.hasReplacement
+                   ? std::to_string(event.replacementLocation)
+                   : "null") +
+              ",\"replacementLength\":" +
+              (event.hasReplacement
+                   ? std::to_string(event.replacementLength)
+                   : "null") +
+              ",\"entryBefore\":" + EntryJson(event.entryBefore) +
+              ",\"entryAfter\":" + EntryJson(event.entryAfter) +
+              ",\"selectedRangeBefore\":" +
+              RangeJson(event.selectedRangeBefore) +
+              ",\"selectedRangeAfter\":" +
+              RangeJson(event.selectedRangeAfter) +
+              ",\"markedCleared\":" + BoolJson(event.markedCleared) +
+              ",\"normalizedLabel\":\"commit\",\"normalizedStatus\":0}";
+  }
+  result += "]";
+  return result;
+}
+
+std::string RangeQueriesJson(const std::vector<RangeQuery>& queries) {
+  std::string result = "[";
+  for (size_t i = 0; i < queries.size(); ++i) {
+    if (i > 0) {
+      result += ",";
+    }
+    result += "{\"sequenceIndex\":" +
+              std::to_string(queries[i].sequenceIndex) +
+              ",\"callback\":\"" + JsonEscape(queries[i].callback) +
+              "\",\"range\":" + RangeJson(queries[i].range) +
+              ",\"normalizedLabel\":\"" +
+              (queries[i].callback == "selectedRange" ? "selected-range"
+                                                      : "start") +
+              "\",\"normalizedStatus\":0,\"reason\":\"" +
+              JsonEscape(kBridgeMapReason) + "\"}";
+  }
+  result += "]";
+  return result;
+}
+
+std::string CommandSelectorsJson(
+    const std::vector<CommandSelector>& commands) {
+  std::string result = "[";
+  for (size_t i = 0; i < commands.size(); ++i) {
+    if (i > 0) {
+      result += ",";
+    }
+    result += "{\"sequenceIndex\":" +
+              std::to_string(commands[i].sequenceIndex) +
+              ",\"selector\":\"" + JsonEscape(commands[i].selector) + "\"}";
+  }
+  result += "]";
+  return result;
+}
+
+std::string AnchorQueriesJson(const std::vector<AnchorQuery>& queries) {
+  std::string result = "[";
+  for (size_t i = 0; i < queries.size(); ++i) {
+    if (i > 0) {
+      result += ",";
+    }
+    result += "{\"sequenceIndex\":" +
+              std::to_string(queries[i].sequenceIndex) +
+              ",\"characterRange\":" +
+              RangeJson(queries[i].characterRange) +
+              ",\"actualRange\":" + RangeJson(queries[i].actualRange) +
+              ",\"returnedRect\":{\"x\":0,\"y\":0,\"width\":0,\"height\":0},"
+              "\"normalizedLabel\":\"anchor\",\"normalizedStatus\":0,"
+              "\"anchorStatus\":0,\"anchorStatusName\":\"absent\","
+              "\"anchorPresent\":false,\"reason\":\"" +
+              JsonEscape(kAnchorAbsentReason) + "\"}";
+  }
+  result += "]";
+  return result;
+}
+
+std::string DeliveryEventsJson(const std::vector<DeliveryEvent>& events) {
+  std::string result = "[";
+  for (size_t i = 0; i < events.size(); ++i) {
+    const DeliveryEvent& event = events[i];
+    if (i > 0) {
+      result += ",";
+    }
+    result += "{\"sequenceIndex\":" +
+              std::to_string(event.sequenceIndex) +
+              ",\"character\":\"" + JsonEscape(event.character) +
+              "\",\"keyCode\":" + std::to_string(event.keyCode) +
+              ",\"eventType\":\"NSEventTypeKeyDown\",\"modifierFlags\":0,"
+              "\"isRepeat\":false,\"callbacksBefore\":" +
+              std::to_string(event.callbacksBefore) +
+              ",\"callbacksAfter\":" + std::to_string(event.callbacksAfter) +
+              ",\"callbackDelta\":" +
+              std::to_string(event.callbacksAfter - event.callbacksBefore) +
+              "}";
+  }
+  result += "]";
+  return result;
+}
+
+}  // namespace
+
+int main(int argc, const char* argv[]) {
+  @autoreleasepool {
+    std::string reportPath;
+    for (int i = 1; i < argc; ++i) {
+      if (std::strcmp(argv[i], "--report") == 0 && i + 1 < argc) {
+        reportPath = argv[++i];
+      }
+    }
+    if (reportPath.empty()) {
+      std::fprintf(stderr,
+                   "usage: macos-external-ime-probe-macos --report <path>\n");
+      return 2;
+    }
+    if (![NSThread isMainThread]) {
+      return EmitFailed(reportPath, "runtime",
+                        "probe must execute on the macOS main thread", "null");
+    }
+
+    NSApplication* app = [NSApplication sharedApplication];
+    if (app == nil) {
+      CallbackCounts emptyCounts;
+      std::string skipEvidence = SkipEvidenceJson(
+          false, "not attempted: macOS AppKit prerequisite unavailable",
+          "NSApplication initialization failed in the macOS session", nullptr,
+          {}, {}, {}, {}, nullptr, {}, emptyCounts, "null");
+      return EmitSkipped(reportPath, "appkit-init",
+                         "NSApplication initialization failed in the macOS "
+                         "session",
+                         skipEvidence);
+    }
+    app.activationPolicy = NSApplicationActivationPolicyAccessory;
+
+    uint8_t bridgeProbeBuffer[512] = {};
+    int32_t bridgeProbeCode =
+        moui_macos_ime_native_probe(bridgeProbeBuffer,
+                                    sizeof bridgeProbeBuffer);
+    if (bridgeProbeCode != 1 ||
+        std::string(reinterpret_cast<const char*>(bridgeProbeBuffer)) !=
+            kBridgeApiReason) {
+      return EmitFailed(
+          reportPath, "bridge",
+          "Sun macOS IME bridge API probe failed before window setup",
+          "null");
+    }
+    uint64_t bridgeHandle = moui_macos_ime_native_create();
+    if (bridgeHandle == 0) {
+      return EmitFailed(
+          reportPath, "bridge",
+          "Sun macOS IME bridge handle creation failed before window setup",
+          "null");
+    }
+
+    NSWindow* window =
+        [[NSWindow alloc]
+            initWithContentRect:NSMakeRect(-10000, -10000, 320, 180)
+                      styleMask:NSWindowStyleMaskTitled |
+                                NSWindowStyleMaskClosable
+                        backing:NSBackingStoreBuffered
+                          defer:NO];
+    if (window == nil) {
+      moui_macos_ime_native_dispose(bridgeHandle);
+      CallbackCounts emptyCounts;
+      std::string skipEvidence = SkipEvidenceJson(
+          false, "not attempted: AppKit window prerequisite unavailable",
+          "NSWindow creation failed in the macOS session", nullptr, {}, {},
+          {}, {}, nullptr, {}, emptyCounts, "null");
+      return EmitSkipped(reportPath, "window-session",
+                         "NSWindow creation failed in the macOS session",
+                         skipEvidence);
+    }
+    window.alphaValue = 0.0;
+    window.level = NSFloatingWindowLevel;
+    window.releasedWhenClosed = NO;
+    window.title = @"MoUI Sun macOS External IME Probe";
+    window.collectionBehavior =
+        NSWindowCollectionBehaviorCanJoinAllSpaces |
+        NSWindowCollectionBehaviorStationary;
+
+    MoUISunMacExternalIMEProbeClient* client =
+        [[MoUISunMacExternalIMEProbeClient alloc]
+            initWithBridgeHandle:bridgeHandle];
+    window.contentView = client;
+    [window makeKeyAndOrderFront:nil];
+    [app activateIgnoringOtherApps:YES];
+    [window makeFirstResponder:client];
+    [client setProbeInputContext:[[NSTextInputContext alloc]
+                                initWithClient:client]];
+    [client.probeInputContext activate];
+    PumpRunLoop(0.25);
+
+    bool windowVisible = window.isVisible;
+    bool windowKey = window.isKeyWindow;
+    bool keyWindowMatches = [NSApp keyWindow] == window;
+    bool firstResponderMatches = window.firstResponder == client;
+    bool inputContextActivated =
+        client.probeInputContext != nil &&
+        [NSTextInputContext currentInputContext] == client.probeInputContext;
+    bool inputContextCurrentMatches =
+        client.probeInputContext != nil &&
+        [NSTextInputContext currentInputContext] == client.probeInputContext;
+    if (!windowVisible || !windowKey || !firstResponderMatches ||
+        !inputContextActivated || !inputContextCurrentMatches) {
+      WindowCleanup windowCleanup = CleanupWindow(window, client);
+      moui_macos_ime_native_dispose(bridgeHandle);
+      uint8_t detachedBuffer[512] = {};
+      int32_t detachedStatus = moui_macos_ime_native_reason(
+          bridgeHandle, detachedBuffer, sizeof detachedBuffer);
+      bool bridgeDisposedVerified =
+          detachedStatus == MOUI_IME_UNAVAILABLE &&
+          std::string(reinterpret_cast<const char*>(detachedBuffer)) ==
+            kBridgeDetachedReason;
+      std::string cleanupJson =
+          CleanupJson(windowCleanup, TrivialFinish(SourceDescriptor{}),
+                      bridgeDisposedVerified, true, true);
+      CallbackCounts emptyCounts;
+      std::string skipEvidence = SkipEvidenceJson(
+          false, "not attempted: AppKit window/session prerequisite failed",
+          "AppKit window, key responder, or NSTextInputContext could not be "
+          "activated in the macOS session",
+          nullptr, {}, {}, {}, {}, nullptr, {}, emptyCounts, cleanupJson);
+      return EmitSkipped(
+          reportPath, "appkit-init",
+          "AppKit window, key responder, or NSTextInputContext could not be "
+          "activated in the macOS session",
+          skipEvidence);
+    }
+
+    std::vector<SourceDescriptor> enumerated;
+    SourceDescriptor currentBefore;
+    bool haveCurrentBefore = false;
+    CFArrayRef sourceListRef = TISCreateInputSourceList(nullptr, true);
+    if (sourceListRef != nullptr) {
+      CFIndex count = CFArrayGetCount(sourceListRef);
+      for (CFIndex i = 0; i < count; ++i) {
+        CFTypeRef item = CFArrayGetValueAtIndex(sourceListRef, i);
+        if (item != nullptr &&
+            CFGetTypeID(item) == TISInputSourceGetTypeID()) {
+          enumerated.push_back(
+              ReadSource(BorrowedTisSource(item)));
+        }
+      }
+      CFRelease(sourceListRef);
+    }
+    SortAndDedupeSources(&enumerated);
+    {
+      TISInputSourceRef current = TISCopyCurrentKeyboardInputSource();
+      if (current != nullptr) {
+        currentBefore = ReadSource(current);
+        haveCurrentBefore = true;
+        CFRelease(current);
+      }
+    }
+    if (enumerated.empty()) {
+      WindowCleanup windowCleanup = CleanupWindow(window, client);
+      moui_macos_ime_native_dispose(bridgeHandle);
+      uint8_t detachedBuffer[512] = {};
+      int32_t detachedStatus = moui_macos_ime_native_reason(
+          bridgeHandle, detachedBuffer, sizeof detachedBuffer);
+      bool bridgeDisposedVerified =
+          detachedStatus == MOUI_IME_UNAVAILABLE &&
+          std::string(reinterpret_cast<const char*>(detachedBuffer)) ==
+            kBridgeDetachedReason;
+      std::string cleanupJson =
+          CleanupJson(windowCleanup, TrivialFinish(SourceDescriptor{}),
+                      bridgeDisposedVerified, true, true);
+      std::string skipEvidence = SkipEvidenceJson(
+          true, kEnumerationMethod,
+          "TIS input source enumeration returned no keyboard input sources "
+          "on this macOS runner",
+          haveCurrentBefore ? &currentBefore : nullptr, enumerated, {}, {},
+          {}, nullptr, {}, CountCallbacks(client), cleanupJson);
+      return EmitSkipped(
+          reportPath, "input-source-enumeration",
+          "TIS input source enumeration returned no keyboard input sources "
+          "on this macOS runner",
+          skipEvidence);
+    }
+
+    std::vector<SourceDescriptor> candidates;
+    for (const SourceDescriptor& source : enumerated) {
+      if (DetectCandidate(source) != CandidateKind::None) {
+        candidates.push_back(source);
+      }
+    }
+    if (candidates.empty()) {
+      WindowCleanup windowCleanup = CleanupWindow(window, client);
+      moui_macos_ime_native_dispose(bridgeHandle);
+      uint8_t detachedBuffer[512] = {};
+      int32_t detachedStatus = moui_macos_ime_native_reason(
+          bridgeHandle, detachedBuffer, sizeof detachedBuffer);
+      bool bridgeDisposedVerified =
+          detachedStatus == MOUI_IME_UNAVAILABLE &&
+          std::string(reinterpret_cast<const char*>(detachedBuffer)) ==
+            kBridgeDetachedReason;
+      SourceFinish trivial = haveCurrentBefore
+                                 ? TrivialFinish(currentBefore)
+                                 : TrivialFinish(SourceDescriptor{});
+      std::string cleanupJson = CleanupJson(windowCleanup, trivial,
+                                            bridgeDisposedVerified, true, true);
+      std::string reasonDetail =
+          "no composition-capable macOS TIS input source (Japanese "
+          "Kotoeri/RomajiTyping or Simplified Chinese Pinyin) was present "
+          "among " +
+          std::to_string(enumerated.size()) +
+          " enumerated keyboard input source(s)";
+      std::string skipEvidence = SkipEvidenceJson(
+          true, kEnumerationMethod, reasonDetail,
+          haveCurrentBefore ? &currentBefore : nullptr, enumerated,
+          candidates, {}, {}, nullptr, {}, CountCallbacks(client),
+          cleanupJson);
+      return EmitSkipped(reportPath, "input-source", reasonDetail,
+                         skipEvidence);
+    }
+
+    const SourceDescriptor* selectedDescriptor = nullptr;
+    CandidateKind selectedKind = CandidateKind::None;
+    for (const SourceDescriptor& candidate : candidates) {
+      if (DetectCandidate(candidate) == CandidateKind::Japanese) {
+        selectedDescriptor = &candidate;
+        selectedKind = CandidateKind::Japanese;
+        break;
+      }
+    }
+    if (selectedDescriptor == nullptr) {
+      selectedDescriptor = &candidates.front();
+      selectedKind = DetectCandidate(*selectedDescriptor);
+    }
+
+    SelectionResult selection = SelectCandidate(*selectedDescriptor,
+                                                selectedKind);
+    if (!selection.ok) {
+      SourceFinish finish =
+          haveCurrentBefore
+              ? FinishSourceState(currentBefore, selection.enabledByProbe)
+              : FinishSourceState(SourceDescriptor{},
+                                  selection.enabledByProbe);
+      WindowCleanup windowCleanup = CleanupWindow(window, client);
+      moui_macos_ime_native_dispose(bridgeHandle);
+      uint8_t detachedBuffer[512] = {};
+      int32_t detachedStatus = moui_macos_ime_native_reason(
+          bridgeHandle, detachedBuffer, sizeof detachedBuffer);
+      bool bridgeDisposedVerified =
+          detachedStatus == MOUI_IME_UNAVAILABLE &&
+          std::string(reinterpret_cast<const char*>(detachedBuffer)) ==
+            kBridgeDetachedReason;
+      bool sourceRestored = haveCurrentBefore && finish.restored.verified;
+      bool sourceRestoreVerified = finish.restored.verified;
+      std::string cleanupJson =
+          CleanupJson(windowCleanup, finish, bridgeDisposedVerified,
+                      sourceRestored, sourceRestoreVerified);
+      std::string reasonDetail =
+          "none could be selected: composition-capable macOS TIS input "
+          "source " +
+          selectedDescriptor->sourceId +
+          " was present but selection or verification failed on this macOS "
+          "runner";
+      std::string skipEvidence = SkipEvidenceJson(
+          true, kEnumerationMethod, reasonDetail,
+          haveCurrentBefore ? &currentBefore : nullptr, enumerated,
+          candidates, {selection.attempt}, finish.enableRestores, nullptr,
+          {}, CountCallbacks(client), cleanupJson);
+      if (!CleanupComplete(windowCleanup, finish, bridgeDisposedVerified,
+                           sourceRestored, sourceRestoreVerified) ||
+          !haveCurrentBefore) {
+        return EmitFailed(
+            reportPath, "cleanup",
+            "input source restore or cleanup could not be verified after "
+            "selection failure",
+            cleanupJson);
+      }
+      return EmitSkipped(reportPath, "input-source", reasonDetail,
+                         skipEvidence);
+    }
+
+    SourceDescriptor selected = selection.selected;
+    selected.selected = true;
+    std::vector<SelectionAttempt> selectionAttempts{selection.attempt};
+
+    std::vector<KeySpec> keys;
+    if (selectedKind == CandidateKind::Japanese) {
+      auto sequence = JapaneseKeys();
+      keys.assign(sequence.begin(), sequence.end());
+    } else {
+      auto sequence = PinyinKeys();
+      keys.assign(sequence.begin(), sequence.end());
+    }
+
+    std::vector<DeliveryEvent> deliveryEvents;
+    std::vector<KeyAttempt> keyAttempts;
+    bool deliveryFailed = false;
+    std::string failedCharacter;
+    int32_t failedKeyCode = 0;
+    for (size_t index = 0; index < keys.size(); ++index) {
+      const KeySpec& spec = keys[index];
+      KeyAttempt attempt;
+      attempt.sequenceIndex = static_cast<int32_t>(index);
+      attempt.character = spec.character;
+      attempt.keyCode = spec.keyCode;
+      keyAttempts.push_back(attempt);
+      client.currentKeyIndex = static_cast<int32_t>(index);
+      NSEvent* keyDown = [NSEvent
+          keyEventWithType:NSEventTypeKeyDown
+                      location:NSMakePoint(20, 20)
+                 modifierFlags:0
+                     timestamp:0.0
+                  windowNumber:static_cast<NSInteger>(window.windowNumber)
+                       context:nil
+                    characters:[NSString stringWithUTF8String:spec.eventCharacter]
+               charactersIgnoringModifiers:
+                   [NSString stringWithUTF8String:spec.eventCharacter]
+                       isARepeat:NO
+                          keyCode:spec.keyCode];
+      size_t callbacksBefore = client.callbackRecords.size();
+      if (!DeliverKey(keyDown, client)) {
+        deliveryFailed = true;
+        failedCharacter = spec.character;
+        failedKeyCode = spec.keyCode;
+        break;
+      }
+      PumpRunLoop(0.25);
+      DeliveryEvent event;
+      event.sequenceIndex = static_cast<int32_t>(index);
+      event.character = spec.character;
+      event.keyCode = spec.keyCode;
+      event.callbacksBefore = callbacksBefore;
+      event.callbacksAfter = client.callbackRecords.size();
+      deliveryEvents.push_back(event);
+    }
+    client.currentKeyIndex = -1;
+    PumpRunLoop(0.5);
+
+    if (client.bridgeMappingFailed) {
+      SourceFinish finish =
+          haveCurrentBefore
+              ? FinishSourceState(currentBefore, selection.enabledByProbe)
+              : FinishSourceState(SourceDescriptor{},
+                                  selection.enabledByProbe);
+      WindowCleanup windowCleanup = CleanupWindow(window, client);
+      moui_macos_ime_native_dispose(bridgeHandle);
+      uint8_t detachedBuffer[512] = {};
+      int32_t detachedStatus = moui_macos_ime_native_reason(
+          bridgeHandle, detachedBuffer, sizeof detachedBuffer);
+      bool bridgeDisposedVerified =
+          detachedStatus == MOUI_IME_UNAVAILABLE &&
+          std::string(reinterpret_cast<const char*>(detachedBuffer)) ==
+            kBridgeDetachedReason;
+      std::string cleanupJson =
+          CleanupJson(windowCleanup, finish, bridgeDisposedVerified,
+                      finish.restored.verified,
+                      finish.restored.verified);
+      return EmitFailed(
+          reportPath, "bridge",
+          "Sun macOS IME bridge rejected an NSTextInputClient callback "
+          "during key delivery",
+          cleanupJson);
+    }
+
+    if (deliveryFailed) {
+      SourceFinish finish =
+          haveCurrentBefore
+              ? FinishSourceState(currentBefore, selection.enabledByProbe)
+              : FinishSourceState(SourceDescriptor{},
+                                  selection.enabledByProbe);
+      WindowCleanup windowCleanup = CleanupWindow(window, client);
+      moui_macos_ime_native_dispose(bridgeHandle);
+      uint8_t detachedBuffer[512] = {};
+      int32_t detachedStatus = moui_macos_ime_native_reason(
+          bridgeHandle, detachedBuffer, sizeof detachedBuffer);
+      bool bridgeDisposedVerified =
+          detachedStatus == MOUI_IME_UNAVAILABLE &&
+          std::string(reinterpret_cast<const char*>(detachedBuffer)) ==
+            kBridgeDetachedReason;
+      std::string cleanupJson =
+          CleanupJson(windowCleanup, finish, bridgeDisposedVerified,
+                      finish.restored.verified,
+                      finish.restored.verified);
+      std::string reasonDetail =
+          "synthetic keyDown delivery through interpretKeyEvents: failed for "
+          "key " +
+          failedCharacter + " (keyCode " + std::to_string(failedKeyCode) +
+          ") on this macOS runner";
+      std::string skipEvidence = SkipEvidenceJson(
+          true, kEnumerationMethod, reasonDetail,
+          haveCurrentBefore ? &currentBefore : nullptr, enumerated,
+          candidates, selectionAttempts, finish.enableRestores, &selected,
+          keyAttempts, CountCallbacks(client), cleanupJson);
+      if (!CleanupComplete(windowCleanup, finish, bridgeDisposedVerified,
+                           finish.restored.verified,
+                           finish.restored.verified)) {
+        return EmitFailed(
+            reportPath, "cleanup",
+            "input source restore or cleanup could not be verified after "
+            "key delivery failure",
+            cleanupJson);
+      }
+      return EmitSkipped(reportPath, "key-delivery", reasonDetail,
+                         skipEvidence);
+    }
+
+    bool hasPreedit = false;
+    for (const PreeditUpdate& update : client.preeditUpdates) {
+      if (update.sequenceIndex >= 0 && !update.text.empty()) {
+        hasPreedit = true;
+        break;
+      }
+    }
+    std::vector<const CommitEvent*> boundedCommits;
+    for (const CommitEvent& event : client.commitEvents) {
+      if (event.sequenceIndex >= 0 && !event.text.empty()) {
+        boundedCommits.push_back(&event);
+      }
+    }
+    EntrySnapshot entryFinal = client.entrySnapshot;
+    bool compositionObserved =
+        hasPreedit && !boundedCommits.empty() && !entryFinal.text.empty() &&
+        entryFinal.text == boundedCommits.back()->entryAfter.text &&
+        entryFinal.caret == boundedCommits.back()->entryAfter.caret;
+    if (!compositionObserved) {
+      SourceFinish finish =
+          haveCurrentBefore
+              ? FinishSourceState(currentBefore, selection.enabledByProbe)
+              : FinishSourceState(SourceDescriptor{},
+                                  selection.enabledByProbe);
+      WindowCleanup windowCleanup = CleanupWindow(window, client);
+      moui_macos_ime_native_dispose(bridgeHandle);
+      uint8_t detachedBuffer[512] = {};
+      int32_t detachedStatus = moui_macos_ime_native_reason(
+          bridgeHandle, detachedBuffer, sizeof detachedBuffer);
+      bool bridgeDisposedVerified =
+          detachedStatus == MOUI_IME_UNAVAILABLE &&
+          std::string(reinterpret_cast<const char*>(detachedBuffer)) ==
+            kBridgeDetachedReason;
+      std::string cleanupJson =
+          CleanupJson(windowCleanup, finish, bridgeDisposedVerified,
+                      finish.restored.verified,
+                      finish.restored.verified);
+      std::string reasonDetail =
+          "external input source accepted synthetic keyDown events but "
+          "AppKit did not observe both nonempty marked/preedit and commit "
+          "callbacks on this macOS runner";
+      std::string skipEvidence = SkipEvidenceJson(
+          true, kEnumerationMethod, reasonDetail,
+          haveCurrentBefore ? &currentBefore : nullptr, enumerated,
+          candidates, selectionAttempts, finish.enableRestores, &selected,
+          keyAttempts, CountCallbacks(client), cleanupJson);
+      if (!CleanupComplete(windowCleanup, finish, bridgeDisposedVerified,
+                           finish.restored.verified,
+                           finish.restored.verified)) {
+        return EmitFailed(
+            reportPath, "cleanup",
+            "input source restore or cleanup could not be verified after "
+            "composition check",
+            cleanupJson);
+      }
+      return EmitSkipped(reportPath, "composition-unobserved", reasonDetail,
+                         skipEvidence);
+    }
+
+    SourceFinish finish =
+        haveCurrentBefore
+            ? FinishSourceState(currentBefore, selection.enabledByProbe)
+            : FinishSourceState(SourceDescriptor{},
+                                selection.enabledByProbe);
+    WindowCleanup windowCleanup = CleanupWindow(window, client);
+    moui_macos_ime_native_dispose(bridgeHandle);
+    uint8_t detachedBuffer[512] = {};
+    int32_t detachedStatus = moui_macos_ime_native_reason(
+        bridgeHandle, detachedBuffer, sizeof detachedBuffer);
+    bool bridgeDisposedVerified =
+        detachedStatus == MOUI_IME_UNAVAILABLE &&
+        std::string(reinterpret_cast<const char*>(detachedBuffer)) ==
+            kBridgeDetachedReason;
+    bool sourceRestored = haveCurrentBefore && finish.restored.verified;
+    bool sourceRestoreVerified = finish.restored.verified;
+    std::string cleanupJson =
+        CleanupJson(windowCleanup, finish, bridgeDisposedVerified,
+                    sourceRestored, sourceRestoreVerified);
+    if (!CleanupComplete(windowCleanup, finish, bridgeDisposedVerified,
+                         sourceRestored, sourceRestoreVerified)) {
+      return EmitFailed(
+          reportPath, "cleanup",
+          "window, input context, bridge, or input source cleanup could "
+          "not be verified after composition",
+          cleanupJson);
+    }
+    if (!bridgeDisposedVerified) {
+      return EmitFailed(
+          reportPath, "bridge",
+          "Sun macOS IME bridge handle was not verified detached after "
+          "dispose",
+          cleanupJson);
+    }
+
+    std::string observation =
+        "{\"runtime\":" + RuntimeJson() +
+        ",\"inputSources\":{\"enumerationMethod\":\"" +
+        JsonEscape(kEnumerationMethod) +
+        "\",\"enumerationAttempted\":true,\"enumeratedCount\":" +
+        std::to_string(enumerated.size()) +
+        ",\"enumerated\":" + SourceListJson(enumerated) +
+        ",\"currentBefore\":" + SourceDescriptorJson(currentBefore) +
+        ",\"currentAfter\":" + SourceDescriptorJson(finish.currentAfter) +
+        ",\"candidates\":" + SourceListJson(candidates) +
+        ",\"selectionAttempts\":" +
+        SelectionAttemptsJson(selectionAttempts) +
+        ",\"selected\":" + SourceDescriptorJson(selected) +
+        ",\"selectedVerified\":true,\"restored\":" +
+        RestoreSummaryJson(finish.restored) +
+        ",\"enableRestores\":" + EnableRestoresJson(finish.enableRestores) +
+        "},\"inputDelivery\":{\"clientClass\":\"" +
+        JsonEscape(kClientClass) +
+        "\",\"windowConfigured\":true,\"windowOffscreen\":true,"
+        "\"windowAlphaZero\":true,\"windowVisible\":" +
+        BoolJson(windowVisible) + ",\"windowKey\":" + BoolJson(windowKey) +
+        ",\"keyWindowMatches\":" + BoolJson(keyWindowMatches) +
+        ",\"firstResponderMatches\":" +
+        BoolJson(firstResponderMatches) +
+        ",\"inputContextActivated\":" +
+        BoolJson(inputContextActivated) +
+        ",\"inputContextCurrentMatches\":" +
+        BoolJson(inputContextCurrentMatches) +
+        ",\"method\":\"" + JsonEscape(kDeliveryMethod) +
+        "\",\"events\":" + DeliveryEventsJson(deliveryEvents) +
+        "},\"bridge\":{\"apiProbeCode\":1,\"apiProbeStatus\":\"available\","
+        "\"apiProbeReason\":\"" + JsonEscape(kBridgeApiReason) +
+        "\",\"handleCreated\":true,\"handleNonNull\":true,"
+        "\"callbackRecords\":" +
+        CallbackRecordsJson(client.callbackRecords) +
+        ",\"disposeCalled\":true,\"disposeDetachedStatus\":" +
+        std::to_string(detachedStatus) +
+        ",\"disposeDetachedReason\":\"" +
+        JsonEscape(std::string(
+            reinterpret_cast<const char*>(detachedBuffer))) +
+        "\"},\"composition\":{\"entryInitial\":{\"text\":\"\",\"caret\":0,"
+        "\"selection\":null},\"preeditUpdates\":" +
+        PreeditUpdatesJson(client.preeditUpdates) +
+        ",\"unmarkEvents\":" + UnmarkEventsJson(client.unmarkEvents) +
+        ",\"commitEvents\":" + CommitEventsJson(client.commitEvents) +
+        ",\"rangeQueries\":" + RangeQueriesJson(client.rangeQueries) +
+        ",\"commandSelectors\":" +
+        CommandSelectorsJson(client.commandSelectors) +
+        ",\"entryFinal\":" + EntryJson(entryFinal) +
+        ",\"entryTextChanged\":true,\"preeditObserved\":true,"
+        "\"commitObserved\":true},\"frameAnchor\":{\"observed\":" +
+        BoolJson(!client.anchorQueries.empty()) +
+        ",\"anchorPresent\":false,\"queries\":" +
+        AnchorQueriesJson(client.anchorQueries) +
+        "},\"cleanup\":" + cleanupJson + "}";
+    std::string report =
+        BaseReport("passed", "complete", kPassedReason, observation, "null",
+                   "null");
+    return WriteReport(reportPath, report) ? 0 : 2;
+  }
+}
