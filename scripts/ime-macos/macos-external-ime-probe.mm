@@ -1325,10 +1325,20 @@ WindowCleanup CleanupWindow(NSWindow* window,
   }
   client.probeInputContext = nil;
   cleanup.inputContextCleared = client.probeInputContext == nil;
+  // NSWindow may legitimately leave nil or the window itself as
+  // firstResponder after clearing a responder. Actively clear and detach the
+  // probe client, then prove by client identity that it no longer owns the
+  // first-responder slot instead of requiring window.firstResponder == nil.
   [window makeFirstResponder:nil];
-  cleanup.firstResponderCleared = window.firstResponder == nil;
+  if (window.firstResponder == client) {
+    [client resignFirstResponder];
+    [window makeFirstResponder:window];
+  }
+  cleanup.firstResponderCleared = window.firstResponder != client;
+  [client removeFromSuperview];
   window.contentView = nil;
-  cleanup.clientDetached = window.contentView != client;
+  cleanup.clientDetached =
+      window.contentView != client && client.superview == nil;
   [window close];
   PumpRunLoop(0.1);
   cleanup.windowClosed = !window.isVisible;
@@ -1828,6 +1838,20 @@ int main(int argc, const char* argv[]) {
                           defer:NO];
     if (window == nil) {
       moui_macos_ime_native_dispose(bridgeHandle);
+      uint8_t detachedBuffer[512] = {};
+      int32_t detachedStatus = moui_macos_ime_native_reason(
+          bridgeHandle, detachedBuffer, sizeof detachedBuffer);
+      bool bridgeDisposedVerified =
+          detachedStatus == MOUI_IME_UNAVAILABLE &&
+          std::string(reinterpret_cast<const char*>(detachedBuffer)) ==
+            kBridgeDetachedReason;
+      if (!bridgeDisposedVerified) {
+        return EmitFailed(
+            reportPath, "cleanup",
+            "Sun macOS IME bridge handle was not verified detached after "
+            "window creation failed",
+            "null");
+      }
       CallbackCounts emptyCounts;
       std::string skipEvidence = SkipEvidenceJson(
           false, "not attempted: AppKit window prerequisite unavailable",
@@ -1878,9 +1902,18 @@ int main(int argc, const char* argv[]) {
           detachedStatus == MOUI_IME_UNAVAILABLE &&
           std::string(reinterpret_cast<const char*>(detachedBuffer)) ==
             kBridgeDetachedReason;
+      SourceFinish trivialFinish = TrivialFinish(SourceDescriptor{});
       std::string cleanupJson =
-          CleanupJson(windowCleanup, TrivialFinish(SourceDescriptor{}),
+          CleanupJson(windowCleanup, trivialFinish,
                       bridgeDisposedVerified, true, true);
+      if (!CleanupComplete(windowCleanup, trivialFinish,
+                           bridgeDisposedVerified, true, true)) {
+        return EmitFailed(
+            reportPath, "cleanup",
+            "window, input context, bridge, or responder cleanup could not "
+            "be verified after AppKit session prerequisite failure",
+            cleanupJson);
+      }
       CallbackCounts emptyCounts;
       std::string skipEvidence = SkipEvidenceJson(
           false, "not attempted: AppKit window/session prerequisite failed",
@@ -1929,9 +1962,19 @@ int main(int argc, const char* argv[]) {
           detachedStatus == MOUI_IME_UNAVAILABLE &&
           std::string(reinterpret_cast<const char*>(detachedBuffer)) ==
             kBridgeDetachedReason;
+      SourceFinish trivialFinish = TrivialFinish(SourceDescriptor{});
       std::string cleanupJson =
-          CleanupJson(windowCleanup, TrivialFinish(SourceDescriptor{}),
+          CleanupJson(windowCleanup, trivialFinish,
                       bridgeDisposedVerified, true, true);
+      if (!CleanupComplete(windowCleanup, trivialFinish,
+                           bridgeDisposedVerified, true, true)) {
+        return EmitFailed(
+            reportPath, "cleanup",
+            "window, input context, bridge, or responder cleanup could not "
+            "be verified after input-source enumeration returned no keyboard "
+            "sources",
+            cleanupJson);
+      }
       std::string skipEvidence = SkipEvidenceJson(
           true, kEnumerationMethod,
           "TIS input source enumeration returned no keyboard input sources "
@@ -1966,6 +2009,14 @@ int main(int argc, const char* argv[]) {
                                  : TrivialFinish(SourceDescriptor{});
       std::string cleanupJson = CleanupJson(windowCleanup, trivial,
                                             bridgeDisposedVerified, true, true);
+      if (!CleanupComplete(windowCleanup, trivial, bridgeDisposedVerified,
+                           true, true)) {
+        return EmitFailed(
+            reportPath, "cleanup",
+            "window, input context, bridge, or responder cleanup could not "
+            "be verified after no composition-capable input source was found",
+            cleanupJson);
+      }
       std::string reasonDetail =
           "no composition-capable macOS TIS input source (Japanese "
           "Kotoeri/RomajiTyping or Simplified Chinese Pinyin) was present "

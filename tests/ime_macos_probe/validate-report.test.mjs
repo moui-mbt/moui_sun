@@ -23,11 +23,14 @@ import {
   validateReportPair,
 } from "../../scripts/ime-macos/validate-report.mjs";
 import {
+  APPKIT_INIT_REASON_DETAIL,
+  APPKIT_INIT_SKIP_REASON,
   FAILURE_DETAIL,
   NO_SOURCE_REASON_DETAIL,
   NO_SOURCE_SKIP_REASON,
   PLATFORM_SKIP_REASON,
   makeEmptyCallbackCounts,
+  makeAppkitInitSkipEvidence,
   makeFailedReport,
   makeJapaneseSourceDescriptor,
   makeNoSourceSkipEvidence,
@@ -36,6 +39,8 @@ import {
   makeRawFailed,
   makeRawPassed,
   makeRawSkippedNoSource,
+  makeRawSkippedAppkitInit,
+  makeSkippedAppkitInitReport,
   makeSkippedNoSourceReport,
   makeSkippedPlatformReport,
   makeSourceDescriptor,
@@ -115,6 +120,30 @@ test("accepts explicit prerequisite SKIP reports and no-source enumeration evide
   assert.equal(pair.skipEvidenceIdentical, true);
   assert.equal(pair.checksumsEqual, false);
   assert.deepEqual(pair.errors, []);
+});
+
+test("accepts appkit-init SKIP cleanup only when the probe client is cleared", () => {
+  const appkit = makeSkippedAppkitInitReport();
+  const validated = validateReportObject(appkit);
+  assert.equal(validated.status, "skipped");
+  assert.equal(validated.stage, "appkit-init");
+  assert.equal(validated.reason, APPKIT_INIT_SKIP_REASON);
+  assert.equal(validated.skipEvidence.reasonDetail, APPKIT_INIT_REASON_DETAIL);
+  assert.equal(validated.skipEvidence.enumerationAttempted, false);
+  assert.equal(validated.skipEvidence.cleanup.firstResponderCleared, true);
+  assert.equal(validated.skipEvidence.cleanup.cleanupComplete, true);
+  assert.equal(validateRawReportObject(makeRawSkippedAppkitInit()).status, "skipped");
+
+  const incomplete = makeSkippedAppkitInitReport({
+    skipEvidence: makeAppkitInitSkipEvidence({
+      cleanup: {
+        ...makeObservation().cleanup,
+        firstResponderCleared: false,
+        cleanupComplete: false,
+      },
+    }),
+  });
+  expectValidationError(incomplete, /firstResponderCleared must be true/);
 });
 
 test("rejects wrong boundary and promotion claims", () => {

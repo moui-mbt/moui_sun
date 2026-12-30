@@ -294,8 +294,45 @@ This attempt is not evidence by itself: until a validated passed pair is
 recorded from the macOS CI job, external macOS input-method sessions remain
 unobserved and the probe emits an explicit prerequisite `SKIP:` (no
 composition-capable source, failed key delivery, or no marked/commit
-callbacks) instead of a pass. Candidate-window UI rendering, physical-desktop
+callbacks, or the AppKit session prerequisite could not be activated)
+instead of a pass; if cleanup cannot be verified complete, it fails closed
+instead of emitting `SKIP:`. Candidate-window UI rendering, physical-desktop
 L3, full IME parity, and other languages are not claimed either way.
+
+The merged PR #131 tree (`e385c03806efa15ee46fa81dde50d554b3d20554`)
+received its first real macOS runtime in exact-head main push CI run
+[`52803121973`](https://github.com/moui-mbt/moui_sun/actions/runs/52803121973)
+attempt 1: macOS job `163445458888` (runner `1000005493`) failed at step 24
+"Build and run macOS AppKit external input-method probe twice and require
+repeat identity" (`2026-12-30T17:38:22Z`-`17:38:28Z`, exit `1`). Build status
+recorded `built`, and artifact `18263915240` carried
+`artifacts/ime-macos/run-a/raw-report-run-1.json` as an honest
+`status=skipped`, `stage=appkit-init` report with `observation=null` and
+reason `SKIP: AppKit window, key responder, or NSTextInputContext could not be
+activated in the macOS session`; its cleanup recorded all other flags true and
+`leakedProcesses=0`, but `firstResponderCleared=false` for
+`cleanupComplete=false`. Normalized `run-a/report.json` therefore failed strict
+validation at stage `validation` with
+`skipEvidence.cleanup.firstResponderCleared must be true`; the run-a
+orchestrator exited `1` before `run-b` executed. PR #131's earlier PR CI run
+`52797324403` at head `58e154a` had macOS queue-cancelled with runner `0` and
+zero steps, so it is not runtime evidence.
+
+The failure came from `CleanupWindow` requiring `window.firstResponder == nil`
+after `makeFirstResponder:nil`; macOS may leave `nil` or the window itself as
+`window.firstResponder` even when the probe client no longer owns the slot. The
+fix actively clears the client (`makeFirstResponder:nil`, then
+`resignFirstResponder` and `makeFirstResponder:window` if it remains the
+client), detaches it from the content view, and records
+`firstResponderCleared = window.firstResponder != client` with
+`clientDetached = window.contentView != client && client.superview == nil`.
+The strict validator is unchanged: any recorded cleanup must be complete with
+`firstResponderCleared=true`, and an unverified cleanup fails closed as a
+failed `cleanup` report rather than a `SKIP`. A runtime pass is claimed only
+from exact-head macOS CI step 24 green with a validated passed pair; an
+accepted honest prerequisite `SKIP` leaves external macOS input-method
+sessions unobserved. Candidate UI, physical-desktop L3, and full IME parity
+remain unobserved.
 
 The Node validator and runner tests are:
 

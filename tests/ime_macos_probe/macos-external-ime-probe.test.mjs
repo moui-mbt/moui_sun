@@ -3,6 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 
 import {
   EXECUTION_SKIP_REASON_DETAIL,
@@ -23,13 +24,19 @@ import {
   validateReportForRunner,
 } from "../../scripts/ime-macos/validate-report.mjs";
 import {
+  makeAppkitInitSkipEvidence,
   makeObservation,
   makeRawFailed,
   makeRawPassed,
   makeRawSkippedNoSource,
+  makeRawSkippedAppkitInit,
 } from "./composition-fixture.mjs";
 
 const GENERATED_AT = "2026-12-30T00:00:00.000Z";
+const PROBE_SOURCE = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  "../../scripts/ime-macos/macos-external-ime-probe.mm",
+);
 
 function tempDir() {
   return fs.mkdtempSync(path.join(os.tmpdir(), "moui-ime-macos-probe-"));
@@ -116,6 +123,80 @@ test("raw passed and skipped reports normalize into strict reports", () => {
   assert.equal(skipped.skipEvidence.enumeratedSources.length, 1);
 });
 
+test("appkit-init SKIP normalizes to an accepted honest SKIP with complete cleanup", () => {
+  const raw = makeRawSkippedAppkitInit();
+  const normalized = buildNormalizedReport(raw, {
+    runId: "run-1",
+    generatedAt: GENERATED_AT,
+  });
+  assert.equal(normalized.status, "skipped");
+  assert.equal(normalized.stage, "appkit-init");
+  assert.equal(normalized.reason, raw.reason);
+  assert.equal(normalized.skipEvidence.cleanup.firstResponderCleared, true);
+  assert.equal(normalized.skipEvidence.cleanup.cleanupComplete, true);
+  assert.equal(validateReportObject(normalized).status, "skipped");
+});
+
+test("appkit-init SKIP with incomplete first-responder cleanup fails closed", () => {
+  const raw = makeRawSkippedAppkitInit({
+    skipEvidence: makeAppkitInitSkipEvidence({
+      cleanup: {
+        ...makeObservation().cleanup,
+        firstResponderCleared: false,
+        cleanupComplete: false,
+      },
+    }),
+  });
+  assert.throws(
+    () => buildNormalizedReport(raw, {
+      runId: "run-1",
+      generatedAt: GENERATED_AT,
+    }),
+    /skipEvidence\.cleanup\.firstResponderCleared must be true/,
+  );
+
+  const dir = tempDir();
+  try {
+    fs.writeFileSync(path.join(dir, "probe"), "");
+    const result = runMacosExternalImeProbe({
+      repoRoot: dir,
+      outDir: dir,
+      hostPlatform: "darwin",
+      binary: path.join(dir, "probe"),
+      build: false,
+      spawnSync: rawWriteSpawn(raw, 0),
+      generatedAt: GENERATED_AT,
+    });
+    assert.equal(result.status, "failed");
+    assert.equal(result.report.stage, "validation");
+    assert.match(
+      result.report.reason,
+      /skipEvidence\.cleanup\.firstResponderCleared must be true/,
+    );
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("probe cleanup proves client identity, active clearing, and detachment", () => {
+  const source = fs.readFileSync(PROBE_SOURCE, "utf8");
+  assert.match(source, /\[window makeFirstResponder:nil\];/);
+  assert.match(source, /\[client resignFirstResponder\];/);
+  assert.match(
+    source,
+    /cleanup\.firstResponderCleared = window\.firstResponder != client;/,
+  );
+  assert.match(source, /\[client removeFromSuperview\];/);
+  assert.match(
+    source,
+    /cleanup\.clientDetached =\s*window\.contentView != client &&\s*client\.superview == nil;/,
+  );
+  assert.doesNotMatch(
+    source,
+    /cleanup\.firstResponderCleared = window\.firstResponder == nil/,
+  );
+});
+
 test("normalization rejects a raw passed reason that is not pinned", () => {
   const raw = makeRawPassed({ reason: "observed something" });
   assert.equal(validateRawReportObject(raw).status, "passed");
@@ -156,6 +237,39 @@ test("darwin run with a mock binary normalizes a no-source SKIP", () => {
       "--report",
       path.join(dir, "raw-report-run-1.json"),
     ]);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("darwin double run accepts an appkit-init SKIP pair with complete cleanup", () => {
+  const dir = tempDir();
+  try {
+    fs.writeFileSync(path.join(dir, "probe"), "");
+    const spawn = rawWriteSpawn(makeRawSkippedAppkitInit(), 0);
+    const result = runMacosExternalImeProbe({
+      repoRoot: dir,
+      outDir: dir,
+      hostPlatform: "darwin",
+      binary: path.join(dir, "probe"),
+      build: false,
+      runs: 2,
+      spawnSync: spawn,
+      generatedAt: GENERATED_AT,
+    });
+    assert.equal(result.status, "skipped");
+    assert.equal(result.pair.valid, true);
+    assert.equal(result.pair.repeatStable, true);
+    assert.equal(result.pair.skipEvidenceIdentical, true);
+    assert.equal(result.reports.length, 2);
+    assert.equal(result.report.stage, "appkit-init");
+    assert.equal(result.report.skipEvidence.cleanup.cleanupComplete, true);
+    assert.equal(fs.existsSync(path.join(dir, "summary.json")), true);
+    const summary = JSON.parse(
+      fs.readFileSync(path.join(dir, "summary.json"), "utf8"),
+    );
+    assert.equal(summary.status, "skipped");
+    assert.equal(summary.repeatStable, true);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
