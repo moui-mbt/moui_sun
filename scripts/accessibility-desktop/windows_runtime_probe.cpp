@@ -2739,7 +2739,7 @@ static ProbeResult runProbe() {
         "cleanup",
         "moui_windows_a11y_native_dispose did not detach the bridge handle");
   }
-  engine.dispose();
+  engineGuard.dispose();
   oleModule.reset();
   uiaModule.reset();
   com.uninitialize();
