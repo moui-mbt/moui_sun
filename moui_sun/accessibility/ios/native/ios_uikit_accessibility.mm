@@ -1660,7 +1660,8 @@ extern "C" int32_t moui_ios_a11y_native_observe(uint64_t handle,
           "runtime unavailable: UIAccessibilityElement class is not present");
       return 2;
     }
-    UIView *view = (__bridge UIView *)(uintptr_t)view_handle;
+    UIView *view =
+        (__bridge UIView *)(void *)(uintptr_t)view_handle;
     if (view == nil || ![view isKindOfClass:[UIView class]]) {
       moui_ios_write_cstr(
           out, out_bytes,
@@ -1689,7 +1690,8 @@ extern "C" int32_t moui_ios_a11y_native_cleanup_state(
           "UIKit cleanup state unavailable: native bridge is not registered");
       return 2;
     }
-    UIView *view = (__bridge UIView *)(uintptr_t)view_handle;
+    UIView *view =
+        (__bridge UIView *)(void *)(uintptr_t)view_handle;
     if (view == nil || ![view isKindOfClass:[UIView class]]) {
       moui_ios_write_cstr(
           out, out_bytes,
