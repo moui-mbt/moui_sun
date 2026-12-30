@@ -2,6 +2,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import process from "node:process";
+import { validateMacosRoundtripReport } from "./macos-runtime-validate.mjs";
 
 const args = process.argv.slice(2);
 if (args.length === 0) {
@@ -100,6 +101,21 @@ function validateHostEngine(file, expectedPlatform) {
 
 function validateRuntimeProbe(file, expectedPlatform) {
   const report = readJson(file);
+  if (
+    report.kind ===
+    "moui-sun-accessibility-macos-nsaccessibility-roundtrip"
+  ) {
+    const result = validateMacosRoundtripReport(report);
+    require(
+      result.valid,
+      `${file}: ${result.errors.length > 0 ? result.errors.join("; ") : "invalid macOS round-trip report"}`,
+    );
+    require(
+      report.platform === expectedPlatform,
+      `${file}: runtime probe platform ${report.platform} does not match ${expectedPlatform}`,
+    );
+    return report;
+  }
   require(report.schemaVersion === 1, `${file}: schemaVersion must be 1`);
   require(
     report.kind === "moui-sun-accessibility-native-runtime-probe",
@@ -132,6 +148,7 @@ function validateRuntimeProbe(file, expectedPlatform) {
   } else {
     require(nonEmpty(report.reason), `${file}: runtime probe reason is empty`);
   }
+  return report;
 }
 
 function validateDesktopBuild(file) {
@@ -205,7 +222,32 @@ function validateDesktopBuild(file) {
     nonEmpty(report.runtimeProbe?.report),
     `${file}: runtimeProbe.report is empty`,
   );
-  validateRuntimeProbe(report.runtimeProbe.report, report.platform);
+  const runtimeReport = validateRuntimeProbe(
+    report.runtimeProbe.report,
+    report.platform,
+  );
+  if (
+    report.platform === "macos" &&
+    runtimeReport.kind ===
+      "moui-sun-accessibility-macos-nsaccessibility-roundtrip"
+  ) {
+    if (runtimeReport.status === "passed") {
+      require(
+        report.runtimeProbe.status === "recorded",
+        `${file}: passed macOS runtime probe requires runtimeProbe.status "recorded"`,
+      );
+    } else if (runtimeReport.status === "skipped") {
+      require(
+        report.runtimeProbe.status === "skipped",
+        `${file}: skipped macOS runtime probe requires runtimeProbe.status "skipped"`,
+      );
+      require(
+        nonEmpty(report.runtimeProbe.reason) &&
+          report.runtimeProbe.reason.startsWith("SKIP:"),
+        `${file}: skipped runtime probe must carry an explicit SKIP: reason`,
+      );
+    }
+  }
 }
 
 function validateHostProof(file) {
@@ -286,6 +328,9 @@ function validateAny(file) {
       break;
     case "moui-sun-accessibility-native-runtime-probe":
       validateRuntimeProbe(file, report.platform);
+      break;
+    case "moui-sun-accessibility-macos-nsaccessibility-roundtrip":
+      validateRuntimeProbe(file, "macos");
       break;
     default:
       throw new Error(`${file}: unknown report kind ${report.kind}`);

@@ -638,3 +638,27 @@ extern "C" int32_t moui_macos_a11y_native_reason(uint64_t handle,
 extern "C" void moui_macos_a11y_native_dispose(uint64_t handle) {
   [moui_mac_bridge_registry() removeObjectForKey:@(handle)];
 }
+
+extern "C" uint64_t moui_macos_a11y_retained_element_handle(
+    uint64_t handle, const uint8_t *node_id, int32_t node_id_len) {
+  MouiMacAccessibilityBridge *bridge =
+      [moui_mac_bridge_registry() objectForKey:@(handle)];
+  if (bridge == nil || node_id == NULL || node_id_len <= 0 ||
+      node_id_len > MOUI_A11Y_MAX_ID_BYTES) {
+    return 0;
+  }
+  NSData *data =
+      [NSData dataWithBytes:(const void *)node_id length:(NSUInteger)node_id_len];
+  int32_t nodeIndex =
+      moui_a11y_core_lookup_node(bridge->engine, (const uint8_t *)data.bytes,
+                                 (int32_t)data.length);
+  if (nodeIndex < 0) {
+    return 0;
+  }
+  MouiMacAccessibilityElement *element =
+      [bridge elementForNodeIndex:nodeIndex];
+  if (element == nil) {
+    return 0;
+  }
+  return (uint64_t)(uintptr_t)(__bridge void *)element;
+}
