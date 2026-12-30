@@ -1268,6 +1268,74 @@ test("post-readiness install failures remain failed with package-ready provenanc
   assert.deepEqual(validateDeviceProofReport(report), []);
 });
 
+test("deadline-budget exhaustion reports validate only as failed, never as an honest instability SKIP", () => {
+  const boundaryFailureReason =
+    "the bounded pre-install stability gate detected an unstable emulator after PackageManager readiness after 10s under a 10s bound; packageProbeStatus=124; lastPackageProbe=; bootPropStatus=0; sysBootCompleted=1; pidofStatus=0; pidofOutput=615; inspect /runner.log";
+  const failedReport = assembleDeviceProofReport({
+    mode: "failed",
+    reason: boundaryFailureReason,
+    metadata: validTcgMetadata({
+      bootStatus: "completed",
+      bootDurationSeconds: 581,
+      sysBootCompleted: "1",
+      packageServiceStatus: "ready",
+      packageServiceWaitSeconds: 1,
+      packageServiceWaitBoundSeconds: 60,
+    }),
+  });
+  assert.equal(failedReport.status, "failed");
+  assert.equal(failedReport.packageServiceStatus, "ready");
+  assert.ok(!failedReport.reason.startsWith("SKIP:"));
+  assert.deepEqual(validateDeviceProofReport(failedReport), []);
+
+  const boundarySkipReason =
+    "SKIP: the software-TCG Android emulator's pre-install stability gate exhausted its 10s deadline budget after PackageManager readiness with packageProbeStatus=124 and empty package probe; packageService unavailable; PackageManager ready after 1s under a 60s bound; pidof system_server=615 while the emulator remained alive; bootStatus=completed; sysBootCompleted=1; bootDurationSeconds=581; packageServiceStatus=unavailable; packageWaitSeconds=1; packageWaitBoundSeconds=60; stabilityGateBoundSeconds=10; stabilityGateElapsedSeconds=10; accelerationMode=tcg-software; accelerationFlag=-accel off; accelerationEnv=ANDROID_I_WANT_MY_TCG=yes; deadline=10s; elapsed=10s; inspect /runner.log";
+  const dishonestSkip = assembleDeviceProofReport({
+    mode: "skipped",
+    reason: boundarySkipReason,
+    metadata: validTcgMetadata({
+      bootStatus: "completed",
+      bootDurationSeconds: 581,
+      sysBootCompleted: "1",
+      packageServiceStatus: "unavailable",
+      packageServiceWaitSeconds: 1,
+      packageServiceWaitBoundSeconds: 60,
+    }),
+  });
+  const dishonestErrors = validateDeviceProofReport(dishonestSkip);
+  assert.ok(
+    dishonestErrors.some((error) =>
+      error.includes("concrete package-service death evidence"),
+    ),
+  );
+  assert.ok(
+    dishonestErrors.some((error) =>
+      error.includes("logcat Watchdog kill or DeadSystemException evidence"),
+    ),
+  );
+
+  const readyStatusSkip = assembleDeviceProofReport({
+    mode: "skipped",
+    reason: boundarySkipReason
+      .replace("packageService unavailable", "package service ready")
+      .replace("packageServiceStatus=unavailable", "packageServiceStatus=ready"),
+    metadata: validTcgMetadata({
+      bootStatus: "completed",
+      bootDurationSeconds: 581,
+      sysBootCompleted: "1",
+      packageServiceStatus: "ready",
+      packageServiceWaitSeconds: 1,
+      packageServiceWaitBoundSeconds: 60,
+    }),
+  });
+  const readyErrors = validateDeviceProofReport(readyStatusSkip);
+  assert.ok(
+    readyErrors.some((error) =>
+      error.includes("packageServiceStatus=unavailable"),
+    ),
+  );
+});
+
 test("outer-deadline failures after boot stay failed even if packageService never became ready", () => {
   const report = assembleDeviceProofReport({
     mode: "failed",

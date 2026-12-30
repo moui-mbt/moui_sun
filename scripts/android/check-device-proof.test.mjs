@@ -345,6 +345,60 @@ test("gate rejects malformed or dishonest post-readiness instability SKIPs", () 
   assert.match(nonNullProof.stderr, /must be null/);
 });
 
+test("gate rejects deadline-budget exhaustion SKIPs without death evidence and keeps boundary failures failed", () => {
+  const boundarySkipReason =
+    "SKIP: the software-TCG Android emulator's pre-install stability gate exhausted its 10s deadline budget after PackageManager readiness with packageProbeStatus=124 and empty package probe; packageService unavailable; PackageManager ready after 1s under a 60s bound; pidof system_server=615 while the emulator remained alive; bootStatus=completed; sysBootCompleted=1; bootDurationSeconds=581; packageServiceStatus=unavailable; packageWaitSeconds=1; packageWaitBoundSeconds=60; stabilityGateBoundSeconds=10; stabilityGateElapsedSeconds=10; accelerationMode=tcg-software; accelerationFlag=-accel off; accelerationEnv=ANDROID_I_WANT_MY_TCG=yes; deadline=10s; elapsed=10s; inspect /runner.log";
+
+  const boundarySkipWithoutDeath = runGate({
+    ...packageReadinessSkipReport(),
+    bootDurationSeconds: 581,
+    packageServiceWaitSeconds: 1,
+    packageServiceWaitBoundSeconds: 60,
+    reason: boundarySkipReason,
+  });
+  assert.equal(boundarySkipWithoutDeath.status, 1);
+  assert.match(boundarySkipWithoutDeath.stderr, /Android device proof report is invalid/);
+  assert.match(
+    boundarySkipWithoutDeath.stderr,
+    /concrete package-service death evidence/,
+  );
+  assert.match(
+    boundarySkipWithoutDeath.stderr,
+    /logcat Watchdog kill or DeadSystemException evidence/,
+  );
+  assert.doesNotMatch(boundarySkipWithoutDeath.stdout, /honest SKIP/);
+
+  const readyStatusBoundarySkip = runGate({
+    ...packageReadinessSkipReport(),
+    bootDurationSeconds: 581,
+    packageServiceStatus: "ready",
+    packageServiceWaitSeconds: 1,
+    packageServiceWaitBoundSeconds: 60,
+    reason: boundarySkipReason
+      .replace("packageService unavailable", "package service ready")
+      .replace("packageServiceStatus=unavailable", "packageServiceStatus=ready"),
+  });
+  assert.equal(readyStatusBoundarySkip.status, 1);
+  assert.match(readyStatusBoundarySkip.stderr, /packageServiceStatus=unavailable/);
+  assert.doesNotMatch(readyStatusBoundarySkip.stdout, /honest SKIP/);
+
+  const boundaryFailure = runGate({
+    ...bootedFailureReport(
+      "the bounded pre-install stability gate detected an unstable emulator after PackageManager readiness after 10s under a 10s bound; packageProbeStatus=124; lastPackageProbe=; bootPropStatus=0; sysBootCompleted=1; pidofStatus=0; pidofOutput=615; inspect /runner.log",
+    ),
+    bootDurationSeconds: 581,
+    packageServiceWaitSeconds: 1,
+    packageServiceWaitBoundSeconds: 60,
+  });
+  assert.equal(boundaryFailure.status, 1);
+  assert.match(
+    boundaryFailure.stderr,
+    /Android device proof FAILED \(real mismatch\/error, not an honest SKIP\)/,
+  );
+  assert.match(boundaryFailure.stderr, /packageProbeStatus=124/);
+  assert.doesNotMatch(boundaryFailure.stdout, /honest SKIP/);
+});
+
 test("gate fails checksum/text mismatches and real post-readiness failures", () => {
   const badChecksum = runGate({
     ...kvmPassedReport(),

@@ -315,6 +315,30 @@ stability gate plus bounded install checks are intended to catch this
 post-readiness instability before install (or during install) and record an
 explicit honest `SKIP` with concrete provenance.
 
+On PR #129 CI run `52781432013` attempt 1 (head
+`f6db1ce41b84efd806353ad3895f91b24035aacf`, base
+`158f5b1e94564bf1b4ec65f95a2f2f0cc84e67c6`, Android job `163371058725`,
+runner `1000005311`, failure `15:31:19Z`-`15:45:49Z`, failing step 19
+`15:35:46Z`-`15:45:45Z`), the TCG emulator booted in `581s` and PackageManager
+readiness reported `ready` after `1s` under a `60s` bound. The first
+pre-install stability cycle observed package probe status `0` after `3s`, boot
+probe status `0` after `4s` with `sysBootCompleted=1`, and system_server probe
+status `0` after `6s` with `pidof=615`; a second package probe timed out at
+elapsed `10s` under the `10s` bound with status `124` and empty output.
+The emulator remained alive and logcat showed no Watchdog kill or
+`DeadSystemException`. The pre-fix gate classified that deadline-budget
+exhaustion as instability and left `device-proof.json` at `status=failed` with
+null proof fields under `android-emulator-software-tcg-not-physical-device-L3`
+(artifacts `moui-sun-android-proof` id `18254003568`,
+`sha256:f2c6a0b06159182d05db391d28aa0a02af135d55d38aeb236582d7b830ae552e`,
+and `moui-sun-android-device-proof` id `18255096159`,
+`sha256:669074c9edb30e1a45eb43a29607743d3d634f497a7a8de038f41b433064bc1f`).
+The corrected gate distinguishes deadline-budget exhaustion from concrete
+instability: only a completed successful cycle with a live emulator and no
+concrete package-service death, `pidof system_server` absence, or Watchdog/
+`DeadSystemException` evidence may accept the boundary timeout and proceed to
+install; concrete software-TCG system_server death remains an honest `SKIP`.
+
 `device-proof.json` records `accelerationMode` (`kvm`, `tcg-software`, or
 `unknown`), `accelerationFlag`, `accelerationEnv` (`none` or
 `ANDROID_I_WANT_MY_TCG=yes`), `accelerationReason`, `packageServiceStatus`,
@@ -347,7 +371,12 @@ reject unrelated `INSTALL_FAILED_*`, permission/space, APK, Activity,
 presentation, checksum, readback, or `android.text` failures. Every genuine
 post-readiness install, Activity, presentation, `android.text`, PixelCopy
 readback, checksum, or missing `MOUI_ANDROID_PROOF` report failure remains
-`failed` and exits nonzero. A passing report
+`failed` and exits nonzero. Deadline-budget exhaustion in the stability gate is
+not a skip: after a completed successful cycle without concrete death evidence
+it accepts that cycle and proceeds to install, while a pre-deadline timeout,
+a timeout without a completed cycle, emulator exit, KVM instability, or
+concrete system_server death follows the failure or concrete-TCG-skip path
+described above. A passing report
 requires booted `sysBootCompleted` `"1"`, `packageServiceStatus: "ready"` with a
 bounded wait at most `60s`, all baseline/presented/PixelCopy checksums to equal
 `2412021406753178770`, `surfacePresentationStatus` `0`, `textStatus` `0`, and
@@ -408,7 +437,14 @@ The following cells remain intentionally open:
   current runner makes a bounded TCG attempt instead of skipping pre-launch on
   KVM-inaccessible hosts; PR #123 CI run `52742746849` booted in `586s` and
   reached PackageManager readiness in `6s`, but its TCG `system_server` was
-  killed by `Watchdog` before install and no runtime proof passed.
+  killed by `Watchdog` before install and no runtime proof passed. PR #129 CI
+  run `52781432013` booted in `581s`, reached PackageManager readiness in `1s`,
+  and completed one pre-install stability cycle before the next package probe
+  exhausted its `10s` deadline budget with status `124` and empty output; no
+  Watchdog/`DeadSystemException` death evidence appeared, and the pre-fix gate
+  misclassified that boundary timeout as instability. The corrected gate
+  accepts only boundary exhaustion after a completed cycle with no concrete
+  death evidence and proceeds without claiming a runtime proof.
 - The 17 parity capability cells remain `unknown` with `gap-android`. The
   shared smoke scene is route evidence, not per-capability text, image,
   blending, filter, or native-swapchain evidence.
@@ -434,7 +470,16 @@ ready at `6s` under the `60s` bound, but the `system_server` Watchdog kill and
 install `Can't find service: package` failure left `device-proof.json` at
 `status=failed` with null proof fields; its artifacts were
 `moui-sun-android-proof` `18237019538` and `moui-sun-android-device-proof`
-`18237897660`. Android remains `partial` until a booted emulator passes
+`18237897660`. PR #129 CI run `52781432013` attempt 1 (Android job
+`163371058725`, runner `1000005311`) booted the TCG emulator in `581s`,
+observed PackageManager ready at `1s` under the `60s` bound, completed a first
+stability cycle with `sysBootCompleted=1` and `pidof system_server` `615`, and
+then timed out on the next package probe at the `10s`/`10s` gate budget with
+status `124` and empty output while the emulator was alive and no Watchdog
+kill/`DeadSystemException` appeared; the pre-fix gate misclassified it as
+failed, leaving `status=failed` with null proof fields and artifacts
+`moui-sun-android-proof` `18254003568` and `moui-sun-android-device-proof`
+`18255096159`. Android remains `partial` until a booted emulator passes
 presentation, readback, checksum, and text checks (TCG evidence remains
 software-emulation only), and GPU maturity remains `partial`; no Android
 runtime parity, physical-device L3, hardware GPU, timing, gate-pass, or

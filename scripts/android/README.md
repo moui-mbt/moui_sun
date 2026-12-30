@@ -144,8 +144,16 @@ node scripts/android/check-device-proof.mjs artifacts/android/device-proof.json
   pre-install stability gate that checks emulator PID liveness and repeatedly
   probes `cmd package list packages`, `sys.boot_completed=1`, and
   `pidof system_server`; each probe timeout and the gate deadline are bounded
-  by the remaining outer script budget. An emulator exit or absent
-  `system_server` fails before install. Only after the gate passes does it run
+  by the remaining outer script budget. A completed successful probe cycle
+  establishes PackageManager readiness, `sys.boot_completed=1`, and a live
+  `system_server`; if a later probe only exhausts the stability deadline budget
+  with the emulator still alive and no concrete package-service death,
+  `pidof system_server` absence, or Watchdog/`DeadSystemException` evidence,
+  the gate accepts that completed cycle and proceeds to install. A timeout
+  before the deadline, a timeout without a completed cycle, an emulator exit,
+  KVM instability, or concrete system_server death fails or follows the
+  concrete software-TCG instability-skip path below. Only after the gate
+  completes does it run
   a `10s`-bounded uninstall, an install bounded by the remaining script budget,
   and Activity start, passing `--es accelerationMode "$ACCELERATION_MODE"` and
   capturing the single `MOUI_ANDROID_PROOF` logcat line into
@@ -203,6 +211,16 @@ node scripts/android/check-device-proof.mjs artifacts/android/device-proof.json
   `Android device proof honest SKIP`); failed reports, ready-status completed
   boot skips, KVM instability skips, missing tokens, and mismatched wait/bound
   fields exit nonzero.
+
+Deadline-budget exhaustion during the stability gate is never itself a
+post-boot skip. After a full successful cycle, a boundary timeout with no
+concrete death evidence accepts the completed cycle and proceeds to install;
+it does not synthesize proof fields or establish runtime proof. Concrete
+software-TCG `system_server` death remains the only post-readiness instability
+skip class. A timeout before the gate deadline, a timeout without a completed
+cycle, emulator exit, KVM instability, generic install/Activity/presentation/
+checksum/readback/`android.text` failure, or missing `MOUI_ANDROID_PROOF`
+report remains `status: "failed"` with a nonzero exit.
 
 This is a CPU-rendered emulator route-level proof. It does not claim a physical
 Android device, physical GPU behavior, GLES runtime evidence, or L3 maturity.
@@ -289,12 +307,39 @@ detected and recorded as an explicit honest `SKIP:` with stage bounds rather
 than a generic failed install; it never synthesizes proof fields or claims a
 passed runtime proof.
 
+On PR #129 CI run `52781432013` attempt 1 (head
+`f6db1ce41b84efd806353ad3895f91b24035aacf`, base
+`158f5b1e94564bf1b4ec65f95a2f2f0cc84e67c6`, Android job `163371058725`,
+runner `1000005311`, job failure `15:31:19Z`-`15:45:49Z`, failing step 19
+`15:35:46Z`-`15:45:45Z`, exit `1`), the managed TCG emulator booted in `581s`
+with `tcg-software`, `-accel off`, and `ANDROID_I_WANT_MY_TCG=yes`;
+PackageManager readiness reported `ready` after `1s` under a `60s` bound. The
+10s stability gate completed its first cycle with package probe status `0`
+after `3s`, boot probe status `0` after `4s` (`sysBootCompleted=1`), and
+`system_server` probe status `0` after `6s` (`pidof=615`). A second package
+probe timed out at elapsed `10s` under the `10s` bound with status `124` and
+empty output while the emulator remained alive; no Watchdog kill or
+`DeadSystemException` appeared. The pre-fix gate misclassified that
+deadline-budget exhaustion as unstable and wrote `status: "failed"` with null
+proof fields under `android-emulator-software-tcg-not-physical-device-L3`
+(artifacts `moui-sun-android-proof` id `18254003568`,
+`sha256:f2c6a0b06159182d05db391d28aa0a02af135d55d38aeb236582d7b830ae552e`,
+and `moui-sun-android-device-proof` id `18255096159`,
+`sha256:669074c9edb30e1a45eb43a29607743d3d634f497a7a8de038f41b433064bc1f`).
+The corrected gate accepts deadline-budget exhaustion only after a completed
+successful cycle with the emulator alive and no concrete death evidence, then
+proceeds to install; concrete software-TCG death remains an honest `SKIP`, and
+pre-deadline timeouts, KVM instability, emulator exit, or ordinary install/
+Activity/checksum failures remain failed. No Android runtime proof passed.
+
 Android therefore remains `partial`, not `supported`. The checked-in managed
 emulator harness and APK gate replace the old configured-device assumption, but
 the route stays `partial` until a booted run (KVM or software TCG) observes
 `device-proof.json` status `passed` with matching checksums, `textStatus` 0,
 and concrete `android.text` metrics; PR #123 booted but lost `system_server`
-before install, and an explicit SKIP never promotes the route. The Android
+before install, PR #129 observed the pre-install gate cycle before boundary
+budget exhaustion was misclassified, and neither an explicit SKIP nor a
+boundary-exhaustion acceptance promotes the route. The Android
 job also has not recorded a passed managed-emulator presentation, PixelCopy,
 or `android.text` proof, so no Android runtime parity, physical-device L3,
 hardware GPU, timing, gate-pass, or superiority claim follows.

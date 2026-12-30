@@ -18,12 +18,16 @@
 # boot/script deadline produce an explicit skipped report and exit 0. Once the
 # emulator sets sys.boot_completed=1, a PackageManager service that never
 # becomes available within the bounded readiness interval also produces an
-# explicit skipped report and exits 0. After package-service readiness, concrete
-# software-TCG system_server/Watchdog death evidence from the bounded stability
-# gate or a failed install yields an explicit skipped report and exits 0 without
-# synthesizing proof fields. A genuine install failure, Activity start failure,
-# presentation/checksum mismatch, missing readback, or failed android.text check
-# produces a failed report and a nonzero exit.
+# explicit skipped report and exits 0. After package-service readiness, a
+# completed stability probe cycle is accepted when a later probe only exhausts
+# the bounded stability deadline budget and no concrete system_server death
+# evidence exists; a probe timeout before that deadline, or without a completed
+# cycle, remains failed. Concrete software-TCG system_server/Watchdog death
+# evidence from the bounded stability gate or a failed install yields an
+# explicit skipped report and exits 0 without synthesizing proof fields. A
+# genuine install failure, Activity start failure, presentation/checksum
+# mismatch, missing readback, or failed android.text check produces a failed
+# report and a nonzero exit.
 
 set -u
 
@@ -96,6 +100,8 @@ STABILITY_DEADLINE=""
 STABILITY_ELAPSED=""
 STABILITY_UNSTABLE=0
 STABILITY_PROBES_COMPLETED=0
+STABILITY_BOUNDARY_EXHAUSTED=0
+STABILITY_PROBE_START=""
 STABILITY_PACKAGE_PROBE_OUTPUT=""
 STABILITY_PACKAGE_PROBE_STATUS=""
 STABILITY_PACKAGE_PROBE_LAST=""
@@ -377,8 +383,11 @@ bounded_remaining_seconds() {
 }
 
 stability_probe_seconds() {
-  local now remaining script_remaining
-  now=$(date +%s)
+  local now="${1:-}"
+  local remaining script_remaining
+  if [[ -z "$now" ]]; then
+    now=$(date +%s)
+  fi
   remaining=$((STABILITY_DEADLINE - now))
   if (( remaining < 1 )); then
     printf '0\n'
@@ -392,6 +401,31 @@ stability_probe_seconds() {
     remaining="$script_remaining"
   fi
   printf '%s\n' "$remaining"
+}
+
+probe_status_is_timeout() {
+  case "$1" in
+    124|137)
+      return 0
+      ;;
+  esac
+  return 1
+}
+
+stability_probe_exhausted_deadline_budget() {
+  local probe_status="$1"
+  local probe_seconds="$2"
+  local probe_started_at="$3"
+  local remaining now
+
+  probe_status_is_timeout "$probe_status" || return 1
+  (( STABILITY_PROBES_COMPLETED == 1 )) || return 1
+  (( STABILITY_DEADLINE < OUTER_DEADLINE )) || return 1
+  remaining=$((STABILITY_DEADLINE - probe_started_at))
+  (( remaining >= 1 )) || return 1
+  (( probe_seconds >= remaining )) || return 1
+  now=$(date +%s)
+  (( now >= STABILITY_DEADLINE )) || return 1
 }
 
 capture_logcat_bounded() {
@@ -540,6 +574,103 @@ emit_tcg_system_server_skip() {
   SKIP_DEADLINE="$skip_deadline"
   SKIP_ELAPSED="$skip_elapsed"
   skip_and_exit "${detail}; inspect $RUN_LOG"
+}
+
+resolve_stability_deadline_boundary() {
+  local stage="$1"
+  local probe_status="$2"
+  local probe_seconds="$3"
+  local probe_started_at="$4"
+  local probe_output="$5"
+  local package_death=0
+  local pidof_absent=0
+  local logcat_death=0
+  local compacted_output
+  local pidof_budget
+
+  stability_probe_exhausted_deadline_budget \
+    "$probe_status" "$probe_seconds" "$probe_started_at" || return 1
+
+  STABILITY_ELAPSED=$(( $(date +%s) - STABILITY_START ))
+  if (( $(date +%s) >= OUTER_DEADLINE )); then
+    script_deadline_skip
+  fi
+  if ! kill -0 "$EMULATOR_PID" 2>/dev/null; then
+    capture_logcat_bounded 10
+    wait "$EMULATOR_PID" 2>/dev/null || true
+    EMULATOR_PID=""
+    fail_and_exit "the Android emulator exited after PackageManager readiness during the bounded pre-install stability gate after ${STABILITY_ELAPSED}s under a ${STABILITY_BOUND}s bound; packageServiceStatus=${PACKAGE_SERVICE_STATUS}; inspect $RUN_LOG"
+  fi
+  compacted_output="$(compact_probe_output "$probe_output")"
+  printf '+ stability %s probe reached the %ss gate deadline budget after a completed successful probe cycle; elapsed=%ss probeStatus=%s output=%s\n' \
+    "$stage" "$STABILITY_BOUND" "$STABILITY_ELAPSED" "$probe_status" \
+    "${compacted_output:-<empty>}" >>"$RUN_LOG"
+
+  capture_logcat_bounded 2
+  if package_probe_output_shows_death "$STABILITY_PACKAGE_PROBE_OUTPUT" ||
+     package_probe_output_shows_death "$probe_output"; then
+    package_death=1
+  fi
+  if pidof_probe_is_absent "$STABILITY_PIDOF_STATUS" "$STABILITY_PIDOF_OUTPUT"; then
+    pidof_absent=1
+  fi
+  if system_server_logcat_has_watchdog "$FULL_LOGCAT" ||
+     system_server_logcat_has_dead_system "$FULL_LOGCAT"; then
+    logcat_death=1
+  fi
+
+  if (( package_death == 1 || pidof_absent == 1 || logcat_death == 1 )); then
+    if (( package_death == 0 && pidof_absent == 0 )); then
+      pidof_budget="$(bounded_remaining_seconds 3)"
+      STABILITY_PIDOF_OUTPUT="$(run_with_timeout "$pidof_budget" \
+        "$ADB" -s "$EMULATOR_SERIAL" shell pidof system_server 2>&1)"
+      STABILITY_PIDOF_STATUS=$?
+      printf '+ stability boundary-timeout system_server probe bound=%ss probeStatus=%s pidof=%s\n' \
+        "$pidof_budget" "$STABILITY_PIDOF_STATUS" \
+        "$(compact_probe_output "$STABILITY_PIDOF_OUTPUT")" >>"$RUN_LOG"
+      if pidof_probe_is_absent \
+        "$STABILITY_PIDOF_STATUS" "$STABILITY_PIDOF_OUTPUT"; then
+        pidof_absent=1
+      fi
+    fi
+    if (( $(date +%s) >= OUTER_DEADLINE )); then
+      script_deadline_skip
+    fi
+    STABILITY_ELAPSED=$(( $(date +%s) - STABILITY_START ))
+    STABILITY_UNSTABLE=1
+    return 0
+  fi
+
+  if (( $(date +%s) >= OUTER_DEADLINE )); then
+    script_deadline_skip
+  fi
+  STABILITY_ELAPSED=$(( $(date +%s) - STABILITY_START ))
+  STABILITY_BOUNDARY_EXHAUSTED=1
+  printf '+ stability gate deadline budget exhaustion accepted after a completed successful probe cycle with no concrete system_server death evidence; elapsed=%ss bound=%ss\n' \
+    "$STABILITY_ELAPSED" "$STABILITY_BOUND" >>"$RUN_LOG"
+  return 0
+}
+
+handle_stability_probe_failure() {
+  local stage="$1"
+  local probe_status="$2"
+  local probe_seconds="$3"
+  local probe_started_at="$4"
+  local probe_output="$5"
+  local now
+
+  now=$(date +%s)
+  if (( now >= OUTER_DEADLINE )); then
+    STABILITY_ELAPSED=$((now - STABILITY_START))
+    script_deadline_skip
+  fi
+  if stability_probe_exhausted_deadline_budget \
+    "$probe_status" "$probe_seconds" "$probe_started_at"; then
+    resolve_stability_deadline_boundary \
+      "$stage" "$probe_status" "$probe_seconds" "$probe_started_at" "$probe_output"
+    return 0
+  fi
+  STABILITY_UNSTABLE=1
 }
 
 if ! command -v node >/dev/null 2>&1; then
@@ -973,9 +1104,10 @@ while true; do
   if (( now >= STABILITY_DEADLINE )); then
     break
   fi
-  probe_seconds="$(stability_probe_seconds)"
+  STABILITY_PROBE_START=$(date +%s)
+  probe_seconds="$(stability_probe_seconds "$STABILITY_PROBE_START")"
   if (( probe_seconds < 1 )); then
-    STABILITY_ELAPSED=$(( $(date +%s) - STABILITY_START ))
+    STABILITY_ELAPSED=$(( STABILITY_PROBE_START - STABILITY_START ))
     break
   fi
 
@@ -989,13 +1121,16 @@ while true; do
     "$STABILITY_PACKAGE_PROBE_STATUS" "${STABILITY_PACKAGE_PROBE_LAST:-<empty>}" >>"$RUN_LOG"
   if ! package_probe_output_is_ready \
     "$STABILITY_PACKAGE_PROBE_STATUS" "$STABILITY_PACKAGE_PROBE_OUTPUT"; then
-    STABILITY_UNSTABLE=1
+    handle_stability_probe_failure "package" \
+      "$STABILITY_PACKAGE_PROBE_STATUS" "$probe_seconds" \
+      "$STABILITY_PROBE_START" "$STABILITY_PACKAGE_PROBE_OUTPUT"
     break
   fi
 
-  probe_seconds="$(stability_probe_seconds)"
+  STABILITY_PROBE_START=$(date +%s)
+  probe_seconds="$(stability_probe_seconds "$STABILITY_PROBE_START")"
   if (( probe_seconds < 1 )); then
-    STABILITY_ELAPSED=$(( $(date +%s) - STABILITY_START ))
+    STABILITY_ELAPSED=$(( STABILITY_PROBE_START - STABILITY_START ))
     break
   fi
   STABILITY_BOOT_PROP="$(run_with_timeout "$probe_seconds" \
@@ -1007,13 +1142,16 @@ while true; do
     "$STABILITY_ELAPSED" "$STABILITY_BOUND" "$STABILITY_BOOT_STATUS" \
     "${STABILITY_BOOT_PROP:-<empty>}" >>"$RUN_LOG"
   if [[ "$STABILITY_BOOT_STATUS" != "0" || "$STABILITY_BOOT_PROP" != "1" ]]; then
-    STABILITY_UNSTABLE=1
+    handle_stability_probe_failure "boot" \
+      "$STABILITY_BOOT_STATUS" "$probe_seconds" \
+      "$STABILITY_PROBE_START" "$STABILITY_BOOT_PROP"
     break
   fi
 
-  probe_seconds="$(stability_probe_seconds)"
+  STABILITY_PROBE_START=$(date +%s)
+  probe_seconds="$(stability_probe_seconds "$STABILITY_PROBE_START")"
   if (( probe_seconds < 1 )); then
-    STABILITY_ELAPSED=$(( $(date +%s) - STABILITY_START ))
+    STABILITY_ELAPSED=$(( STABILITY_PROBE_START - STABILITY_START ))
     break
   fi
   STABILITY_PIDOF_OUTPUT="$(run_with_timeout "$probe_seconds" \
@@ -1024,7 +1162,9 @@ while true; do
     "$STABILITY_ELAPSED" "$STABILITY_BOUND" "$STABILITY_PIDOF_STATUS" \
     "$(compact_probe_output "$STABILITY_PIDOF_OUTPUT")" >>"$RUN_LOG"
   if ! pidof_probe_is_alive "$STABILITY_PIDOF_STATUS" "$STABILITY_PIDOF_OUTPUT"; then
-    STABILITY_UNSTABLE=1
+    handle_stability_probe_failure "system_server" \
+      "$STABILITY_PIDOF_STATUS" "$probe_seconds" \
+      "$STABILITY_PROBE_START" "$STABILITY_PIDOF_OUTPUT"
     break
   fi
   STABILITY_PROBES_COMPLETED=1
@@ -1059,7 +1199,11 @@ if (( STABILITY_PROBES_COMPLETED == 0 )); then
   fail_and_exit "the bounded pre-install stability gate completed no packageService/sys.boot_completed/system_server probe cycle within its ${STABILITY_BOUND}s bound after ${STABILITY_ELAPSED}s; inspect $RUN_LOG"
 fi
 
-echo "Pre-install stability gate passed after ${STABILITY_ELAPSED}s under a ${STABILITY_BOUND}s bound; installing $APK" >>"$RUN_LOG"
+if (( STABILITY_BOUNDARY_EXHAUSTED == 1 )); then
+  echo "Pre-install stability gate accepted after ${STABILITY_ELAPSED}s under a ${STABILITY_BOUND}s bound on a completed successful probe cycle; a later probe exhausted the deadline budget with no concrete system_server death evidence; installing $APK" >>"$RUN_LOG"
+else
+  echo "Pre-install stability gate passed after ${STABILITY_ELAPSED}s under a ${STABILITY_BOUND}s bound; installing $APK" >>"$RUN_LOG"
+fi
 if ! kill -0 "$EMULATOR_PID" 2>/dev/null; then
   capture_logcat_bounded 10
   wait "$EMULATOR_PID" 2>/dev/null || true

@@ -73,12 +73,12 @@ case "$command_name" in
       exit 0
     fi
     case "$scenario" in
-      stability-service-death|stability-pidof-empty|install-service-death|install-unrelated-failure|kvm-service-death)
+      stability-service-death|stability-pidof-empty|install-service-death|install-unrelated-failure|kvm-service-death|stability-boundary-death)
         echo "12-30 11:56:02.879  613  650 W Watchdog: *** WATCHDOG KILLING SYSTEM PROCESS: Blocked in handler on main thread (main)"
         echo "12-30 11:56:03.369  613  650 W Watchdog: *** GOODBYE!"
         echo "12-30 11:56:11.760  613  613 E AndroidRuntime: DeadSystemException: The system died"
         ;;
-      checksum-mismatch)
+      checksum-mismatch|stability-boundary-timeout)
         printf '%s\\n' "$FAKE_TAGGED_PROOF_LINE"
         ;;
       *)
@@ -117,6 +117,13 @@ case "$command_name" in
           stability-hang)
             exec sleep 30
             ;;
+          stability-boundary-timeout|stability-predeadline-timeout|stability-boundary-death)
+            if (( count == 3 )); then
+              exec sleep 30
+            fi
+            echo "package:com.android.settings"
+            exit 0
+            ;;
           emulator-exit-stability)
             touch "$FAKE_STATE_DIR/emulator-exit"
             sleep 0.4
@@ -137,6 +144,11 @@ case "$command_name" in
         case "$scenario" in
           stability-pidof-empty)
             exit 0
+            ;;
+          stability-boundary-death)
+            if (( count >= 2 )); then
+              exit 0
+            fi
             ;;
           install-service-death|install-unrelated-failure)
             if [[ -f "$FAKE_STATE_DIR/install-attempted" ]]; then
@@ -493,6 +505,84 @@ test("bounded pre-install stability gate accepts pidof-empty system_server evide
   }
 });
 
+test("deadline-boundary package timeout with concrete TCG Watchdog/pidof death evidence remains honest SKIP", () => {
+  const context = runScenario("stability-boundary-death", {
+    stabilityTimeout: 4,
+    scriptTimeout: 30,
+    proofTimeout: 2,
+  });
+  try {
+    assert.equal(context.result.status, 0, context.result.stderr);
+    assert.equal(context.result.error, undefined);
+    assert.ok(
+      context.wallMs < 15000,
+      `boundary death run must stay bounded, took ${context.wallMs}ms`,
+    );
+    assert.equal(context.report?.status, "skipped");
+    assert.equal(context.report.bootStatus, "completed");
+    assert.equal(context.report.sysBootCompleted, "1");
+    assert.equal(context.report.packageServiceStatus, "unavailable");
+    assert.equal(context.report.accelerationMode, "tcg-software");
+    assert.equal(context.report.accelerationFlag, "-accel off");
+    assert.equal(context.report.accelerationEnv, "ANDROID_I_WANT_MY_TCG=yes");
+    assert.equal(context.report.evidenceBoundary, TCG_BOUNDARY);
+    assert.equal(context.report.activityReportStatus, null);
+    assert.equal(context.report.baselineChecksum, null);
+    assert.equal(context.report.presentedChecksum, null);
+    assert.equal(context.report.pixelCopyReadbackChecksum, null);
+    assert.equal(context.report.textStatus, null);
+    assert.equal(context.report.textMetrics, null);
+    assert.match(context.report.reason, /^SKIP:/);
+    assert.match(
+      context.report.reason,
+      /system_server died after PackageManager readiness before proof install during the 4s bounded pre-install stability gate/,
+    );
+    assert.match(context.report.reason, /packageService unavailable/);
+    assert.match(
+      context.report.reason,
+      /pidof system_server empty while the emulator remained alive/,
+    );
+    assert.match(context.report.reason, /Watchdog/);
+    assert.match(context.report.reason, /DeadSystemException/);
+    assert.match(context.report.reason, /bootStatus=completed/);
+    assert.match(context.report.reason, /sysBootCompleted=1/);
+    assert.match(context.report.reason, /bootDurationSeconds=\d+/);
+    assert.match(context.report.reason, /packageServiceStatus=unavailable/);
+    assert.match(context.report.reason, /packageWaitSeconds=\d+/);
+    assert.match(context.report.reason, /packageWaitBoundSeconds=4/);
+    assert.match(context.report.reason, /stabilityGateBoundSeconds=4/);
+    assert.match(context.report.reason, /stabilityGateElapsedSeconds=\d+/);
+    assert.match(context.report.reason, /accelerationMode=tcg-software/);
+    assert.match(context.report.reason, /accelerationFlag=-accel off/);
+    assert.match(
+      context.report.reason,
+      /accelerationEnv=ANDROID_I_WANT_MY_TCG=yes/,
+    );
+    assert.match(context.report.reason, /deadline=4s/);
+    assert.match(context.report.reason, /elapsed=\d+s/);
+    assert.match(
+      context.runnerLog,
+      /\+ stability package probe elapsed=\d+s bound=4s probeStatus=124 output=<empty>/,
+    );
+    assert.match(
+      context.runnerLog,
+      /reached the 4s gate deadline budget after a completed successful probe cycle/,
+    );
+    assert.match(
+      context.runnerLog,
+      /\+ stability boundary-timeout system_server probe bound=3s probeStatus=0 pidof=/,
+    );
+    assert.doesNotMatch(context.adbInvocations, /\binstall\b/);
+    assert.match(context.adbInvocations, /emu kill/);
+    assert.equal(emulatorAlive(context.stateDir), false);
+    assert.equal(context.gate?.status, 0, context.gate?.stderr);
+    assert.match(context.gate.stdout, /Android device proof honest SKIP/);
+    assert.doesNotMatch(context.gate.stdout, /Android emulator proof PASSED/);
+  } finally {
+    removeFixture(context);
+  }
+});
+
 test("install-time Can't find service: package with Watchdog and DeadSystemException is honest SKIP exit 0", () => {
   const context = runScenario("install-service-death");
   try {
@@ -628,6 +718,94 @@ test("hanging bounded stability probe fails closed within its bound without hang
     assert.equal(emulatorAlive(context.stateDir), false);
     assert.equal(context.gate?.status, 1);
     assert.match(context.gate.stderr, /Android device proof FAILED/);
+  } finally {
+    removeFixture(context);
+  }
+});
+
+test("deadline-boundary package timeout after a completed stable cycle is accepted and proceeds to install", () => {
+  const context = runScenario("stability-boundary-timeout", {
+    stabilityTimeout: 4,
+    scriptTimeout: 30,
+    proofTimeout: 2,
+    taggedProofLine: taggedProofLine(activityReport()),
+  });
+  try {
+    assert.equal(context.result.status, 0, context.result.stderr);
+    assert.equal(context.result.error, undefined);
+    assert.ok(
+      context.wallMs < 15000,
+      `boundary exhaustion run must stay bounded, took ${context.wallMs}ms`,
+    );
+    assert.equal(context.report?.status, "passed");
+    assert.equal(context.report.reason, null);
+    assert.equal(context.report.accelerationMode, "tcg-software");
+    assert.equal(context.report.evidenceBoundary, TCG_BOUNDARY);
+    assert.equal(context.report.packageServiceStatus, "ready");
+    assert.match(
+      context.runnerLog,
+      /\+ stability package probe elapsed=\d+s bound=4s probeStatus=124 output=<empty>/,
+    );
+    assert.match(
+      context.runnerLog,
+      /reached the 4s gate deadline budget after a completed successful probe cycle/,
+    );
+    assert.match(
+      context.runnerLog,
+      /deadline budget exhaustion accepted after a completed successful probe cycle with no concrete system_server death evidence/,
+    );
+    assert.match(
+      context.runnerLog,
+      /Pre-install stability gate accepted after \d+s under a 4s bound on a completed successful probe cycle/,
+    );
+    assert.doesNotMatch(context.runnerLog, /SKIP:/);
+    assert.doesNotMatch(context.runnerLog, /system_server died/);
+    assert.doesNotMatch(context.runnerLog, /Watchdog|DeadSystemException/);
+    assert.match(context.adbInvocations, /\binstall\b/);
+    assert.match(context.adbInvocations, /emu kill/);
+    assert.equal(emulatorAlive(context.stateDir), false);
+    assert.equal(context.gate?.status, 0, context.gate?.stderr);
+    assert.match(context.gate.stdout, /Android emulator proof PASSED/);
+    assert.doesNotMatch(context.gate.stdout, /honest SKIP/);
+  } finally {
+    removeFixture(context);
+  }
+});
+
+test("package probe timeout before the stability deadline without death evidence remains failed", () => {
+  const context = runScenario("stability-predeadline-timeout", {
+    stabilityTimeout: 7,
+    scriptTimeout: 30,
+    proofTimeout: 2,
+  });
+  try {
+    assert.equal(context.result.status, 1, context.result.stderr);
+    assert.equal(context.result.error, undefined);
+    assert.ok(
+      context.wallMs < 20000,
+      `pre-deadline timeout run must stay bounded, took ${context.wallMs}ms`,
+    );
+    assert.equal(context.report?.status, "failed");
+    assert.match(
+      context.report.reason,
+      /bounded pre-install stability gate detected an unstable emulator/,
+    );
+    assert.match(context.report.reason, /under a 7s bound/);
+    assert.match(context.report.reason, /packageProbeStatus=124/);
+    assert.match(context.report.reason, /pidofStatus=0/);
+    assert.match(context.report.reason, /pidofOutput=1234/);
+    assert.doesNotMatch(context.report.reason, /^SKIP:/);
+    assert.match(
+      context.runnerLog,
+      /\+ stability package probe elapsed=\d+s bound=7s probeStatus=124 output=<empty>/,
+    );
+    assert.doesNotMatch(context.runnerLog, /reached the 7s gate deadline budget/);
+    assert.doesNotMatch(context.runnerLog, /deadline budget exhaustion accepted/);
+    assert.doesNotMatch(context.adbInvocations, /\binstall\b/);
+    assert.match(context.adbInvocations, /emu kill/);
+    assert.equal(emulatorAlive(context.stateDir), false);
+    assert.equal(context.gate?.status, 1);
+    assert.match(context.gate.stderr, /real mismatch\/error, not an honest SKIP/);
   } finally {
     removeFixture(context);
   }

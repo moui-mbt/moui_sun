@@ -247,6 +247,22 @@ test("emulator runner shell syntax and acceleration-aware bounded wiring are val
   assert.match(runner, /STABILITY_DEADLINE > OUTER_DEADLINE/);
   assert.match(runner, /bounded_remaining_seconds/);
   assert.match(runner, /stability_probe_seconds/);
+  assert.match(runner, /STABILITY_PROBE_START/);
+  assert.match(runner, /stability_probe_seconds "\$STABILITY_PROBE_START"/);
+  assert.match(runner, /probe_status_is_timeout/);
+  assert.match(runner, /stability_probe_exhausted_deadline_budget/);
+  assert.match(runner, /STABILITY_PROBES_COMPLETED == 1/);
+  assert.match(runner, /STABILITY_DEADLINE < OUTER_DEADLINE/);
+  assert.match(runner, /resolve_stability_deadline_boundary/);
+  assert.match(runner, /handle_stability_probe_failure/);
+  assert.match(runner, /STABILITY_BOUNDARY_EXHAUSTED=0/);
+  assert.match(runner, /STABILITY_BOUNDARY_EXHAUSTED=1/);
+  assert.match(runner, /bounded_remaining_seconds 3/);
+  assert.match(runner, /run_with_timeout "\$pidof_budget"/);
+  assert.match(runner, /deadline budget exhaustion accepted/);
+  assert.match(runner, /handle_stability_probe_failure "package"/);
+  assert.match(runner, /handle_stability_probe_failure "boot"/);
+  assert.match(runner, /handle_stability_probe_failure "system_server"/);
   assert.match(
     runner,
     /run_with_timeout "\$probe_seconds" \\\n\s+"\$ADB" -s "\$EMULATOR_SERIAL" shell cmd package list packages/,
@@ -367,6 +383,114 @@ printf 'past_deadline=%s\\n' "$(STUB_REMAINING=100 stability_probe_seconds)"
   assert.equal(values.far_deadline, "5");
   assert.equal(values.script_truncated, "3");
   assert.equal(values.past_deadline, "0");
+});
+
+test("deadline-boundary budget exhaustion requires a completed cycle, timeout, and full remaining-budget consumption", () => {
+  const timeout = shellFunction("probe_status_is_timeout");
+  const exhausted = shellFunction("stability_probe_exhausted_deadline_budget");
+  const script = `set -u
+date() { printf '%s\\n' "$STUB_NOW"; }
+${timeout}
+${exhausted}
+if stability_probe_exhausted_deadline_budget "$PROBE_STATUS" "$PROBE_SECONDS" "$PROBE_STARTED_AT"; then accepted=1; else accepted=0; fi
+printf 'accepted=%s\\n' "$accepted"
+`;
+  function classify({
+    probeStatus,
+    probeSeconds,
+    probeStartedAt,
+    deadline,
+    outerDeadline = 200,
+    completed = 1,
+    now = 100,
+  }) {
+    const result = runShell(script, {
+      PROBE_STATUS: String(probeStatus),
+      PROBE_SECONDS: String(probeSeconds),
+      PROBE_STARTED_AT: String(probeStartedAt),
+      STABILITY_DEADLINE: String(deadline),
+      OUTER_DEADLINE: String(outerDeadline),
+      STABILITY_PROBES_COMPLETED: String(completed),
+      STUB_NOW: String(now),
+    });
+    assert.equal(result.status, 0, result.stderr);
+    return result.stdout.trim() === "accepted=1";
+  }
+  assert.equal(
+    classify({
+      probeStatus: 124,
+      probeSeconds: 3,
+      probeStartedAt: 97,
+      deadline: 100,
+    }),
+    true,
+  );
+  assert.equal(
+    classify({
+      probeStatus: 137,
+      probeSeconds: 3,
+      probeStartedAt: 97,
+      deadline: 100,
+    }),
+    true,
+  );
+  assert.equal(
+    classify({
+      probeStatus: 124,
+      probeSeconds: 3,
+      probeStartedAt: 97,
+      deadline: 100,
+      now: 99,
+    }),
+    false,
+  );
+  assert.equal(
+    classify({
+      probeStatus: 1,
+      probeSeconds: 3,
+      probeStartedAt: 97,
+      deadline: 100,
+    }),
+    false,
+  );
+  assert.equal(
+    classify({
+      probeStatus: 124,
+      probeSeconds: 3,
+      probeStartedAt: 97,
+      deadline: 100,
+      completed: 0,
+    }),
+    false,
+  );
+  assert.equal(
+    classify({
+      probeStatus: 124,
+      probeSeconds: 3,
+      probeStartedAt: 97,
+      deadline: 100,
+      outerDeadline: 100,
+    }),
+    false,
+  );
+  assert.equal(
+    classify({
+      probeStatus: 124,
+      probeSeconds: 2,
+      probeStartedAt: 97,
+      deadline: 100,
+    }),
+    false,
+  );
+  assert.equal(
+    classify({
+      probeStatus: 124,
+      probeSeconds: 1,
+      probeStartedAt: 100,
+      deadline: 100,
+    }),
+    false,
+  );
 });
 
 test("package service death evidence keeps concrete PR #123 phrases and ignores activity warnings", () => {
