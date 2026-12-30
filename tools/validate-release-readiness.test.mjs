@@ -120,7 +120,7 @@ test("the checked-in release readiness layer passes", () => {
       accessibility: "partial",
       inputImage: "partial",
       performance: "partial",
-      stability: "unknown",
+      stability: "partial",
       release: "released",
     },
   );
@@ -626,11 +626,66 @@ test("the scorecard cannot promote stability from bounded smoke evidence", () =>
     const path = join(root, "checks/maturity-scorecard.json");
     const scorecard = JSON.parse(readFileSync(path, "utf8"));
     scorecard.dimensions.stability.status = "partial";
+    scorecard.dimensions.stability.evidence =
+      scorecard.dimensions.stability.evidence.filter(
+        evidencePath => !evidencePath.startsWith("tools/soak/evidence/"),
+      );
     writeFileSync(path, `${JSON.stringify(scorecard, null, 2)}\n`);
     const result = validateReadiness(root);
     assert.match(
       result.errors.join("\n"),
+      /scorecard stability must remain "unknown" unless a validated bounded-soak real-process report/,
+    );
+  }));
+
+test("the scorecard rejects a failed bounded-soak report for partial stability", () =>
+  withFixture(root => {
+    const reportPath = join(
+      root,
+      "tools/soak/evidence/2026-12-30-bounded-soak/report.json",
+    );
+    const report = JSON.parse(readFileSync(reportPath, "utf8"));
+    report.status = "failed";
+    report.summary.outcome = "failed";
+    report.summary.claims = [];
+    writeFileSync(reportPath, `${JSON.stringify(report, null, 2)}\n`);
+    const result = validateReadiness(root);
+    assert.match(
+      result.errors.join("\n"),
       /scorecard stability must remain "unknown"/,
+    );
+  }));
+
+test("the scorecard rejects a short bounded-soak window for partial stability", () =>
+  withFixture(root => {
+    const reportPath = join(
+      root,
+      "tools/soak/evidence/2026-12-30-bounded-soak/report.json",
+    );
+    const report = JSON.parse(readFileSync(reportPath, "utf8"));
+    report.metadata.observationWindow.requestedDurationSeconds = 899;
+    writeFileSync(reportPath, `${JSON.stringify(report, null, 2)}\n`);
+    const result = validateReadiness(root);
+    assert.match(
+      result.errors.join("\n"),
+      /scorecard stability must remain "unknown"/,
+    );
+  }));
+
+test("partial stability scope must state bounded duration and that 72h remains unknown", () =>
+  withFixture(root => {
+    const path = join(root, "checks/maturity-scorecard.json");
+    const scorecard = JSON.parse(readFileSync(path, "utf8"));
+    scorecard.dimensions.stability.scope =
+      scorecard.dimensions.stability.scope.replace(
+        /72[-\s]?h(?:our)?/gi,
+        "long-run",
+      );
+    writeFileSync(path, `${JSON.stringify(scorecard, null, 2)}\n`);
+    const result = validateReadiness(root);
+    assert.match(
+      result.errors.join("\n"),
+      /scope must state bounded real-process duration and that 72h remains unknown/,
     );
   }));
 

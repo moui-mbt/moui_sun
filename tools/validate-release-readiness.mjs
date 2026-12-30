@@ -24,6 +24,10 @@ import {
   RELEASE_VERSION,
   validateReleaseMetadata,
 } from "./validate-release-closure.mjs";
+import {
+  validateSoakConfig,
+  validateSoakReport,
+} from "./soak/validate.mjs";
 
 export const CHANGELOG_PATH = "CHANGELOG.md";
 export const SCORECARD_PATH = "checks/maturity-scorecard.json";
@@ -221,6 +225,186 @@ function repositoryRelativePath(root, value) {
 function containsStaleReleaseClaims(text) {
   const normalized = normalizeWhitespace(text);
   return STALE_RELEASE_PATTERNS.some(pattern => pattern.test(normalized));
+}
+
+const BOUNDED_SOAK_EVIDENCE_PREFIX = "tools/soak/evidence/";
+const BOUNDED_SOAK_PARTIAL_REQUIREMENT =
+  'scorecard stability must remain "unknown" unless a validated bounded-soak real-process report covers at least 900 seconds; bounded smoke evidence does not promote it';
+
+function boundedSoakEvidencePaths(stability, suffix) {
+  const evidence = Array.isArray(stability?.evidence)
+    ? stability.evidence
+    : [];
+  return evidence.filter(
+    path =>
+      typeof path === "string" &&
+      path.startsWith(BOUNDED_SOAK_EVIDENCE_PREFIX) &&
+      path.endsWith(suffix),
+  );
+}
+
+function validateBoundedSoakStabilityEvidence(root, stability, errors) {
+  if (!isObject(stability) || stability.status !== "partial") return;
+  const reportPaths = boundedSoakEvidencePaths(stability, "/report.json");
+  const configPaths = boundedSoakEvidencePaths(stability, "/config.json");
+  const logPaths = boundedSoakEvidencePaths(stability, "/run.log");
+  if (
+    reportPaths.length === 0 ||
+    configPaths.length === 0 ||
+    logPaths.length === 0
+  ) {
+    errors.push(BOUNDED_SOAK_PARTIAL_REQUIREMENT);
+    return;
+  }
+
+  let evidenceValid = true;
+  const validReports = [];
+  for (const reportPath of reportPaths) {
+    const absolute = resolve(root, reportPath);
+    if (!existsSync(absolute)) {
+      evidenceValid = false;
+      errors.push(
+        `scorecard stability partial bounded-soak report is missing: ${reportPath}`,
+      );
+      continue;
+    }
+    const parsed = readJson(absolute);
+    if (parsed.error) {
+      evidenceValid = false;
+      errors.push(
+        `scorecard stability partial bounded-soak report ${reportPath} is not valid JSON: ${parsed.error}`,
+      );
+      continue;
+    }
+    const result = validateSoakReport(parsed.value, {
+      expectMode: "bounded-soak",
+    });
+    if (result.errors.length > 0) {
+      evidenceValid = false;
+      errors.push(
+        `scorecard stability partial bounded-soak report ${reportPath} failed validation: ${result.errors.join("; ")}`,
+      );
+      continue;
+    }
+    const report = result.normalized;
+    const window = report.metadata.observationWindow;
+    if (
+      report.status !== "passed" ||
+      report.resultKind !== "bounded-soak" ||
+      window.requestedDurationSeconds < 900 ||
+      window.durationSeconds < 900
+    ) {
+      evidenceValid = false;
+      errors.push(
+        `scorecard stability partial bounded-soak report ${reportPath} must be passed with a real requested and observed window of at least 900 seconds`,
+      );
+      continue;
+    }
+    validReports.push(report);
+  }
+
+  for (const configPath of configPaths) {
+    const absolute = resolve(root, configPath);
+    if (!existsSync(absolute)) {
+      evidenceValid = false;
+      errors.push(
+        `scorecard stability partial bounded-soak config is missing: ${configPath}`,
+      );
+      continue;
+    }
+    const parsed = readJson(absolute);
+    if (parsed.error) {
+      evidenceValid = false;
+      errors.push(
+        `scorecard stability partial bounded-soak config ${configPath} is not valid JSON: ${parsed.error}`,
+      );
+      continue;
+    }
+    const result = validateSoakConfig(parsed.value, {
+      expectMode: "bounded-soak",
+    });
+    if (
+      result.errors.length > 0 ||
+      !result.normalized ||
+      result.normalized.durationSeconds < 900
+    ) {
+      evidenceValid = false;
+      errors.push(
+        `scorecard stability partial bounded-soak config ${configPath} failed validation: ${result.errors.join("; ") || "requested duration is below 900 seconds"}`,
+      );
+    }
+  }
+
+  for (const logPath of logPaths) {
+    const absolute = resolve(root, logPath);
+    if (!existsSync(absolute)) {
+      evidenceValid = false;
+      errors.push(
+        `scorecard stability partial bounded-soak run log is missing: ${logPath}`,
+      );
+      continue;
+    }
+    const logText = readFileSync(absolute, "utf8");
+    if (logText.trim().length === 0 || validReports.length === 0) {
+      evidenceValid = false;
+      errors.push(
+        `scorecard stability partial bounded-soak run log ${logPath} is empty or has no validated report metadata`,
+      );
+      continue;
+    }
+    const report = validReports[0];
+    const expected = {
+      host: report.metadata.host,
+      build: report.metadata.build,
+      revision: report.metadata.revision,
+      "window.start": report.metadata.observationWindow.start,
+      "window.end": report.metadata.observationWindow.end,
+    };
+    for (const [field, value] of Object.entries(expected)) {
+      const line = logText.match(
+        new RegExp(`^${escapeRegex(field)}=(.*)$`, "m"),
+      );
+      if (!line || line[1] !== value) {
+        evidenceValid = false;
+        errors.push(
+          `scorecard stability partial bounded-soak run log ${logPath} ${field} must match the validated report`,
+        );
+      }
+    }
+  }
+
+  if (!evidenceValid) {
+    errors.push(BOUNDED_SOAK_PARTIAL_REQUIREMENT);
+    if (validReports.length === 0) return;
+  }
+
+  const scope = stability.scope;
+  if (typeof scope !== "string") return;
+  const normalizedScope = scope.toLowerCase().replace(/[-_ ]+/g, " ");
+  if (
+    !/\bbounded\b/i.test(scope) ||
+    !normalizedScope.includes("real process") ||
+    !/\b\d{3,}(?:\.\d+)?\s*(?:s|seconds?)\b/i.test(scope) ||
+    !/\b72\s?h(?:our)?\b/i.test(scope) ||
+    !/\bunknown\b/i.test(scope)
+  ) {
+    errors.push(
+      "scorecard stability partial scope must state bounded real-process duration and that 72h remains unknown",
+    );
+  }
+  const capabilityKeys = new Set(
+    validReports.flatMap(report => Object.keys(report.capabilities ?? {})),
+  );
+  for (const capability of capabilityKeys) {
+    const normalizedCapability = capability
+      .toLowerCase()
+      .replace(/[-_ ]+/g, " ");
+    if (!normalizedScope.includes(normalizedCapability)) {
+      errors.push(
+        `scorecard stability partial scope must state capability "${capability}"`,
+      );
+    }
+  }
 }
 
 function tagCommitClaims(text, version) {
@@ -1370,14 +1554,13 @@ function validateScorecard(
     );
   }
 
-  // A bounded smoke is not a 72-hour observation. Until a real 72h run is
-  // recorded, the stability dimension must stay unknown and must not claim
-  // that a 72h gate passed.
-  if (dimensions.stability?.status !== "unknown") {
+  const stabilityStatus = dimensions.stability?.status;
+  if (!["unknown", "partial"].includes(stabilityStatus)) {
     errors.push(
-      'scorecard stability must remain "unknown" until a real 72h soak observation is recorded; bounded smoke evidence does not promote it',
+      'scorecard stability must remain "unknown" or at most "partial" without a validated bounded-soak real-process report; a 72h gate pass is never implied',
     );
   }
+  validateBoundedSoakStabilityEvidence(root, dimensions.stability, errors);
   const stabilityText = [
     dimensions.stability?.scope ?? "",
     ...(Array.isArray(dimensions.stability?.remaining)

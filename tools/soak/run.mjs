@@ -14,6 +14,7 @@ import {
   readFileSync,
   writeFileSync,
 } from "node:fs";
+import { hostname } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
@@ -25,6 +26,12 @@ import {
   summarizeFrameMs,
 } from "./deterministic.mjs";
 import {
+  buildBoundedSoakReport,
+  formatBoundedSoakRunLog,
+  runBoundedWorkload,
+} from "./bounded.mjs";
+import { parseWorkloadProtocol } from "./protocol.mjs";
+import {
   SOAK_BACKENDS,
   SOAK_BOUNDED_SMOKE_BACKEND,
   SOAK_BOUNDED_SMOKE_DEFAULT_FRAMES,
@@ -33,6 +40,11 @@ import {
   SOAK_BOUNDED_SMOKE_RENDERER_PATH,
   SOAK_BOUNDED_SMOKE_SCENARIO,
   SOAK_BOUNDED_SMOKE_SEED,
+  SOAK_BOUNDED_SOAK_BOUNDARY,
+  SOAK_BOUNDED_SOAK_DEFAULT_GRACE_SECONDS,
+  SOAK_BOUNDED_SOAK_DEFAULT_SECONDS,
+  SOAK_BOUNDED_SOAK_MAX_SECONDS,
+  SOAK_BOUNDED_SOAK_MIN_SECONDS,
   SOAK_CAPABILITIES,
   SOAK_CONFIG_KIND,
   SOAK_CONFIG_SCHEMA_VERSION,
@@ -42,6 +54,7 @@ import {
   SOAK_REPORT_KIND,
   SOAK_SCHEMA_VERSION,
   SOAK_SCENARIOS,
+  SOAK_WORKLOAD_PROTOCOL,
 } from "./report_schema.mjs";
 import { validateSoakConfig, validateSoakReport } from "./validate.mjs";
 
@@ -62,6 +75,33 @@ export function defaultSoakConfig(overrides = {}) {
     capabilities: Object.fromEntries(
       SOAK_CAPABILITIES.map(capability => [capability, true]),
     ),
+    ...overrides,
+  };
+}
+
+export function boundedSoakDefaultConfig(overrides = {}) {
+  return {
+    schemaVersion: SOAK_CONFIG_SCHEMA_VERSION,
+    kind: SOAK_CONFIG_KIND,
+    mode: "bounded-soak",
+    backend: SOAK_BOUNDED_SMOKE_BACKEND,
+    scenario: SOAK_BOUNDED_SMOKE_SCENARIO,
+    rendererPath: SOAK_BOUNDED_SMOKE_RENDERER_PATH,
+    durationSeconds: SOAK_BOUNDED_SOAK_DEFAULT_SECONDS,
+    workloadProtocol: SOAK_WORKLOAD_PROTOCOL,
+    timeoutGraceSeconds: SOAK_BOUNDED_SOAK_DEFAULT_GRACE_SECONDS,
+    boundary: SOAK_BOUNDED_SOAK_BOUNDARY,
+    capabilities: {
+      "crash-termination": true,
+      "dropped-present": false,
+      "failed-present": false,
+      "gpu-device-loss": false,
+      "cpu-fallback": false,
+      "memory-growth": true,
+      "frame-timing": true,
+      "real-window-presentation": false,
+      "physical-gpu": false,
+    },
     ...overrides,
   };
 }
@@ -179,13 +219,13 @@ export function buildDeterministicReport({
 
 export function collectHostMetadata() {
   const host = [
-    process.env.HOSTNAME || process.env.COMPUTERNAME || "unknown",
+    process.env.HOSTNAME || process.env.COMPUTERNAME || hostname(),
     process.platform,
     process.arch,
   ].filter(Boolean).join("/");
   let revision = process.env.SOAK_REVISION || "unknown";
   if (revision === "unknown") {
-    const git = spawnSync("git", ["rev-parse", "--short", "HEAD"], {
+    const git = spawnSync("git", ["rev-parse", "HEAD"], {
       encoding: "utf8",
       stdio: ["ignore", "pipe", "ignore"],
     });
@@ -195,7 +235,7 @@ export function collectHostMetadata() {
   }
   return {
     host,
-    build: process.env.SOAK_BUILD || "lab",
+    build: process.env.SOAK_BUILD || "moon-native-lab",
     revision,
     startedAt: new Date().toISOString(),
   };
@@ -314,6 +354,7 @@ export function parseArgs(argv) {
     seed: null,
     frames: null,
     durationSeconds: null,
+    timeoutGraceSeconds: null,
     deterministic: false,
     command: null,
     commandArgs: [],
@@ -368,6 +409,12 @@ export function parseArgs(argv) {
       case "--duration-seconds":
         args.durationSeconds = parseNumberOption(take(), "--duration-seconds");
         break;
+      case "--timeout-grace-seconds":
+        args.timeoutGraceSeconds = parseNumberOption(
+          take(),
+          "--timeout-grace-seconds",
+        );
+        break;
       case "--deterministic": args.deterministic = true; break;
       case "--help":
       case "-h": return { help: true };
@@ -382,7 +429,9 @@ export function parseArgs(argv) {
 }
 
 export function resolveConfig(args, readFile = readFileSync) {
-  let base = defaultSoakConfig();
+  let base = args.mode === "bounded-soak"
+    ? boundedSoakDefaultConfig()
+    : defaultSoakConfig();
   if (args.configPath) {
     let parsed;
     try {
@@ -402,12 +451,70 @@ export function resolveConfig(args, readFile = readFileSync) {
   if (args.durationSeconds !== null) {
     overrides.durationSeconds = args.durationSeconds;
   }
+  if (args.timeoutGraceSeconds !== null) {
+    overrides.timeoutGraceSeconds = args.timeoutGraceSeconds;
+  }
   return { ...base, ...overrides };
 }
 
 function writeJson(path, value) {
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, `${JSON.stringify(value, null, 2)}\n`, "utf8");
+}
+
+function writeText(path, value) {
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, value, "utf8");
+}
+
+export async function runBoundedSoak(args, config, options = {}) {
+  const meta = options.metadata ?? collectHostMetadata();
+  const raw = await runBoundedWorkload({
+    command: args.command,
+    args: args.commandArgs,
+    durationSeconds: config.durationSeconds,
+    graceSeconds: config.timeoutGraceSeconds,
+    ...options.processOptions,
+  });
+  const protocol = parseWorkloadProtocol(raw.stdout);
+  const report = buildBoundedSoakReport({
+    config,
+    raw,
+    protocol,
+    host: meta.host,
+    build: meta.build,
+    revision: meta.revision,
+  });
+  const validation = validateSoakReport(report);
+  const outDir = resolve(args.outDir);
+  writeJson(join(outDir, "config.json"), config);
+  writeJson(join(outDir, "report.json"), report);
+  writeText(join(outDir, "workload.stdout.jsonl"), raw.stdout);
+  writeText(join(outDir, "workload.stderr.log"), raw.stderr);
+  writeText(join(outDir, "run.log"), formatBoundedSoakRunLog(report, raw));
+  if (validation.errors.length > 0) {
+    for (const error of validation.errors) {
+      console.error(`FAIL: report: ${error}`);
+    }
+    console.error(
+      `FAIL: bounded-soak ${report.status} report and raw logs written to ${outDir}`,
+    );
+    return {
+      exitCode: 1,
+      config,
+      report,
+      validation,
+    };
+  }
+  console.log(
+    `PASS: bounded-soak report written to ${join(outDir, "report.json")}`,
+  );
+  return {
+    exitCode: 0,
+    config,
+    report,
+    validation,
+  };
 }
 
 export function runSoak(args, options = {}) {
@@ -438,6 +545,23 @@ export function runSoak(args, options = {}) {
       `FAIL: bounded-smoke durationSeconds must be <= ${SOAK_BOUNDED_SMOKE_MAX_SECONDS}`,
     );
     return { exitCode: 2, config, report: null };
+  }
+  if (config.mode === "bounded-soak") {
+    if (args.deterministic) {
+      console.error(
+        "FAIL: --deterministic is bounded-smoke only; bounded-soak requires " +
+        "a real workload process, never synthesised samples",
+      );
+      return { exitCode: 2, config, report: null };
+    }
+    if (!args.command) {
+      console.error(
+        "FAIL: bounded-soak requires a real workload command after --; " +
+        "missing observations are never filled",
+      );
+      return { exitCode: 2, config, report: null };
+    }
+    return runBoundedSoak(args, config, options);
   }
   const meta = options.metadata ?? collectHostMetadata();
   let report;
@@ -492,27 +616,39 @@ export function runSoak(args, options = {}) {
 
 const USAGE =
   "Usage: node tools/soak/run.mjs [--config <config.json>] [--out <dir>] \\\n" +
-  "         [--mode bounded-smoke|soak] [--backend <backend>] [--scenario <scenario>] \\\n" +
+  "         [--mode bounded-smoke|bounded-soak|soak] [--backend <backend>] \\\n" +
+  "         [--scenario <scenario>] \\\n" +
   "         [--renderer-path <path>] [--seed <n>] [--frames <n>] \\\n" +
-  "         [--duration-seconds <n>] --deterministic\n" +
-  "       node tools/soak/run.mjs [options] -- <workload-command> [args...]";
+  "         [--duration-seconds <n>] [--timeout-grace-seconds <n>] --deterministic\n" +
+  "       node tools/soak/run.mjs [options] -- <workload-command> [args...]\n" +
+  "       bounded-soak (lab-only, real process, 60..3600s):\n" +
+  "         node tools/soak/run.mjs --config tools/soak/bounded-soak.json \\\n" +
+  "           --out artifacts/soak-bounded -- <workload-command> [args...]";
 
 if (
   process.argv[1] &&
   resolve(process.argv[1]) === fileURLToPath(import.meta.url)
 ) {
-  let args;
-  try {
-    args = parseArgs(process.argv.slice(2));
-  } catch (error) {
+  async function main() {
+    let args;
+    try {
+      args = parseArgs(process.argv.slice(2));
+    } catch (error) {
+      console.error(`FAIL: ${error.message}`);
+      console.error(USAGE);
+      return 2;
+    }
+    if (args.help) {
+      console.log(USAGE);
+      return 0;
+    }
+    const { exitCode } = await runSoak(args);
+    return exitCode;
+  }
+  main().then(code => {
+    process.exit(code);
+  }, error => {
     console.error(`FAIL: ${error.message}`);
-    console.error(USAGE);
     process.exit(2);
-  }
-  if (args.help) {
-    console.log(USAGE);
-    process.exit(0);
-  }
-  const { exitCode } = runSoak(args);
-  process.exit(exitCode);
+  });
 }

@@ -2,7 +2,7 @@
 
 import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { hostname, tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 import test from "node:test";
@@ -10,6 +10,7 @@ import { fileURLToPath } from "node:url";
 
 import {
   buildDeterministicReport,
+  collectHostMetadata,
   defaultSoakConfig,
   parseArgs,
   runSoak,
@@ -57,6 +58,26 @@ test("deterministic memory samples grow monotonically in drift", () => {
   assert.equal(samples.length, 24);
   assert.ok(samples.at(-1).value > samples[0].value);
   assert.ok(samples.every(sample => sample.source === "allocated"));
+});
+
+test("host metadata falls back to the actual hostname", () => {
+  const previousHostname = process.env.HOSTNAME;
+  const previousComputerName = process.env.COMPUTERNAME;
+  delete process.env.HOSTNAME;
+  delete process.env.COMPUTERNAME;
+  try {
+    const metadata = collectHostMetadata();
+    assert.equal(
+      metadata.host,
+      `${hostname()}/${process.platform}/${process.arch}`,
+    );
+    assert.ok(!metadata.host.toLowerCase().startsWith("unknown/"));
+  } finally {
+    if (previousHostname === undefined) delete process.env.HOSTNAME;
+    else process.env.HOSTNAME = previousHostname;
+    if (previousComputerName === undefined) delete process.env.COMPUTERNAME;
+    else process.env.COMPUTERNAME = previousComputerName;
+  }
 });
 
 test("frame summary median and p95 recompute correctly", () => {

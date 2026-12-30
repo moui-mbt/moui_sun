@@ -367,21 +367,35 @@
       ]
     },
     "stability": {
-      "status": "unknown",
-      "scope": "Long-running renderer stability is not observed. The lab-only soak harness in tools/soak/ records crashes, dropped/failed presents, GPU device loss, CPU fallback, memory growth, and frameMs median/p95 for configurable durations, and CI runs only a deterministic 12-second bounded smoke (seed 20261227, CPU cpu-raster, 24 frames). No real 72-hour observation exists, so 72h stability is explicitly unknown and the bounded smoke is never promoted to a 72h claim.",
+      "status": "partial",
+      "scope": "Bounded real-process CPU raster stability observation only (lab-only-real-process-bounded-soak-not-72h-observation), not a 72-hour or real-window observation. One authorized observation on 2026-12-30 ran the checked-in 1800s config with 60s timeout grace and 5s kill escalation on host ubunutu2404/linux/x64 (Linux x64, 32 CPUs), build moon-native-lab, revision 337a13b995d2fa665a9b7bebd2c353ce7acb0af3, backend cpu, scenario cpu-raster, rendererPath cpu, protocol moui-sun-soak-jsonl-v1, command moon run tools/soak/workload --target native -- --duration-seconds 1800. Exact window 2026-12-30T08:45:00.536Z to 2026-12-30T09:15:04.640Z (1804.104s actual, 1800s requested); the workload exited 0 with no signal, timeout, kill escalation, or spawn error, and no crash, non-zero-exit, cpu-fallback, dropped-present, failed-present, or gpu-device-loss events. Observed capabilities are crash-termination, frame-timing, and memory-growth: 40,858 real frames with median 42.084 ms and p95 59.864 ms (min 37.880018 ms, max 72.041161 ms); 1,766 real RSS memory samples first 5,234,688 bytes, last 5,488,640 bytes, growth 253,952 bytes. Host-load disclosure before 2026-12-30T08:45:00.418Z observed load [36.07,35.99,32.79], memoryAvailableBytes 49,615,474,688 of 67,418,738,688, 1,488 process rows; during 2026-12-30T09:00:00.544Z observed load [36.2,36.49,35.22], memoryAvailableBytes 48,749,940,736, 1,466 rows including expected workload.exe PID 4094269 at 99.9% CPU; after 2026-12-30T09:15:04.519Z observed load [36.51,36.58,36.13], memoryAvailableBytes 42,997,096,448, 1,483 rows. This discloses busy shared-host load and is not a quiet-host claim: census.exe PID 4019285 at 99.2% CPU appeared before and during and was absent after; four qemu-system-x86 rows were defunct in all snapshots; Orca, Magpie, Codex, and esbuild processes remained present throughout alongside clang++ and rustc builds; none were killed. Unknown capabilities remain dropped-present, failed-present, gpu-device-loss, cpu-fallback, real-window-presentation, and physical-gpu; 72h stability is explicitly unknown. The checked-in evidence report/config/run.log was validated by the fail-closed bounded-soak validator after documented host metadata normalization from unknown/linux/x64 to verified ubunutu2404/linux/x64; samples, window, lifecycle, and host-load snapshots were unchanged. No 72h, real-window-presentation, physical-gpu, GPU device-loss, quiet-host, performance/timing qualification, gate success, competitor parity, or superiority claim is made.",
       "evidence": [
         "tools/soak/run.mjs",
         "tools/soak/validate.mjs",
         "tools/soak/run.test.mjs",
         "tools/soak/validate.test.mjs",
         "tools/soak/bounded-smoke.json",
+        "tools/soak/report_schema.mjs",
+        "tools/soak/protocol.mjs",
+        "tools/soak/bounded.mjs",
+        "tools/soak/bounded-soak.json",
+        "tools/soak/bounded-soak.test.mjs",
+        "tools/soak/evidence/2026-12-30-bounded-soak/report.json",
+        "tools/soak/evidence/2026-12-30-bounded-soak/config.json",
+        "tools/soak/evidence/2026-12-30-bounded-soak/run.log",
+        "tools/soak/workload/README.md",
+        "tools/soak/workload/main.mbt",
+        "tools/soak/workload/soak_host.c",
+        "tools/soak/workload/soak_host.mbt",
         "docs/soak.md",
         ".github/workflows/ci.yml"
       ],
       "remaining": [
+        "The bounded 2026-12-30 real-process observation is recorded in tools/soak/evidence/2026-12-30-bounded-soak/report.json, config.json, and run.log and validated by the fail-closed validator with a requested 1800s window and 1804.104s wall-clock coverage; it is one non-quiet single-host lab observation and does not cover 72-hour stability.",
         "A real 72-hour soak observation on a lab host with a real workload command has not been recorded; the 72h gate remains unknown.",
-        "Bounded-smoke evidence covers deterministic synthetic samples only; it does not observe real-window presentation, physical GPU device loss, or real memory growth.",
-        "Dropped-present, failed-present, and real GPU device-loss capabilities remain unknown until a real workload reports them."
+        "Observed capabilities are limited to crash-termination, frame-timing, and bounded memory-growth for CPU raster; host load was disclosed before/during/after with census.exe before and during, defunct qemu rows, and Orca/Magpie/Codex/esbuild throughout, so no quiet-host or performance claim is made.",
+        "Bounded-smoke evidence covers deterministic synthetic samples only; dropped-present, failed-present, cpu-fallback, gpu-device-loss, real-window-presentation, and physical-gpu remain unknown, and bounded-soak mode is not claimed to exercise GPU or real-window paths.",
+        "Real 72-hour stability, real-window presentation, physical GPU behaviour, GPU device loss, paired timing, gate qualification, competitor parity, and superiority remain unknown or unclaimed; this single bounded run does not justify further promotion."
       ]
     },
     "release": {
