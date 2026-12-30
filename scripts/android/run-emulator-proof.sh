@@ -8,18 +8,22 @@
 # inaccessible. It installs the emulator package and x86_64 system image when
 # possible, creates a fresh headless AVD, boots it with SwiftShader software GPU
 # within a bounded budget, waits up to a bounded interval for the PackageManager
-# service after sys.boot_completed=1, installs the proof APK, runs its Activity,
-# captures the MOUI_ANDROID_PROOF logcat line, and writes
-# artifacts/android/device-proof.json.
+# service after sys.boot_completed=1, runs a bounded pre-install stability gate
+# for sys.boot_completed, the package service, and system_server liveness,
+# installs the proof APK, runs its Activity, captures the MOUI_ANDROID_PROOF
+# logcat line, and writes artifacts/android/device-proof.json.
 #
 # Missing prerequisite SDK tooling, uninstallable packages, an emulator that
 # exits immediately or reports unsupported acceleration, or an expired bounded
 # boot/script deadline produce an explicit skipped report and exit 0. Once the
 # emulator sets sys.boot_completed=1, a PackageManager service that never
 # becomes available within the bounded readiness interval also produces an
-# explicit skipped report and exits 0. After package-service readiness, a failed
-# install, Activity start, presentation, checksum mismatch, missing readback, or
-# failed android.text check produces a failed report and a nonzero exit.
+# explicit skipped report and exits 0. After package-service readiness, concrete
+# software-TCG system_server/Watchdog death evidence from the bounded stability
+# gate or a failed install yields an explicit skipped report and exits 0 without
+# synthesizing proof fields. A genuine install failure, Activity start failure,
+# presentation/checksum mismatch, missing readback, or failed android.text check
+# produces a failed report and a nonzero exit.
 
 set -u
 
@@ -62,6 +66,7 @@ select_acceleration \
   "$(id -un)" "${ANDROID_BOOT_TIMEOUT:-}"
 select_proof_timeout "${ANDROID_PROOF_TIMEOUT:-}"
 select_package_readiness_timeout "${ANDROID_PACKAGE_READINESS_TIMEOUT:-}"
+select_stability_timeout "${ANDROID_STABILITY_TIMEOUT:-}"
 select_script_timeout \
   "$BOOT_TIMEOUT" "$PROOF_TIMEOUT" "${ANDROID_SCRIPT_TIMEOUT:-}"
 
@@ -83,6 +88,28 @@ PACKAGE_WAIT_START=""
 PACKAGE_WAIT_SECONDS=""
 PACKAGE_WAIT_BOUND=""
 PACKAGE_PROBE_LAST=""
+PACKAGE_PROBE_OUTPUT=""
+PACKAGE_PROBE_STATUS=""
+STABILITY_START=""
+STABILITY_BOUND=""
+STABILITY_DEADLINE=""
+STABILITY_ELAPSED=""
+STABILITY_UNSTABLE=0
+STABILITY_PROBES_COMPLETED=0
+STABILITY_PACKAGE_PROBE_OUTPUT=""
+STABILITY_PACKAGE_PROBE_STATUS=""
+STABILITY_PACKAGE_PROBE_LAST=""
+STABILITY_BOOT_PROP=""
+STABILITY_BOOT_STATUS="124"
+STABILITY_PIDOF_STATUS="124"
+STABILITY_PIDOF_OUTPUT=""
+INSTALL_START=""
+INSTALL_ELAPSED=""
+INSTALL_TIMEOUT_BOUND=""
+INSTALL_OUTPUT=""
+INSTALL_STATUS=""
+INSTALL_PIDOF_STATUS="124"
+INSTALL_PIDOF_OUTPUT=""
 
 SDK_ROOT=""
 SDKMANAGER=""
@@ -331,7 +358,188 @@ package_probe_output_is_ready() {
 
 compact_probe_output() {
   local probe_output="$1"
-  printf '%s' "$probe_output" | tr -d '\r' | tr '\n' ' ' | tr -s ' ' | cut -c 1-160
+  local max_chars="${2:-160}"
+  printf '%s' "$probe_output" | tr -d '\r' | tr '\n' ' ' | tr -s ' ' |
+    cut -c "1-${max_chars}"
+}
+
+bounded_remaining_seconds() {
+  local max_seconds="$1"
+  local remaining
+  remaining="$(remaining_script_seconds)"
+  if (( remaining < max_seconds )); then
+    max_seconds="$remaining"
+  fi
+  if (( max_seconds < 1 )); then
+    max_seconds=1
+  fi
+  printf '%s\n' "$max_seconds"
+}
+
+stability_probe_seconds() {
+  local now remaining script_remaining
+  now=$(date +%s)
+  remaining=$((STABILITY_DEADLINE - now))
+  if (( remaining < 1 )); then
+    printf '0\n'
+    return 0
+  fi
+  if (( remaining > 5 )); then
+    remaining=5
+  fi
+  script_remaining="$(remaining_script_seconds)"
+  if (( script_remaining < remaining )); then
+    remaining="$script_remaining"
+  fi
+  printf '%s\n' "$remaining"
+}
+
+capture_logcat_bounded() {
+  local max_seconds="$1"
+  local budget
+  budget="$(bounded_remaining_seconds "$max_seconds")"
+  run_with_timeout "$budget" "$ADB" -s "$EMULATOR_SERIAL" logcat -d -t 2000 \
+    >"$FULL_LOGCAT" 2>/dev/null || true
+  cp "$FULL_LOGCAT" "$FILTERED_LOGCAT"
+}
+
+package_probe_output_shows_death() {
+  local probe_output="$1"
+  printf '%s' "$probe_output" | tr -d '\r' |
+    grep -Eiq "(cmd: )?failure calling service package|(cmd: )?(can'?t|can not|cannot) find service:?[ ]*package"
+}
+
+extract_package_service_death_phrase() {
+  local probe_output="$1"
+  printf '%s' "$probe_output" | tr -d '\r' | tr '\n' ' ' | tr -s ' ' |
+    grep -Eio "failure calling service package(:[ ]*broken pipe( \([0-9]+\))?)?|(cmd: )?(can'?t|can not|cannot) find service:?[ ]*package" |
+    awk '!seen[tolower($0)]++' |
+    head -3 |
+    paste -sd ';' -
+}
+
+pidof_probe_is_absent() {
+  local probe_status="$1"
+  local probe_output="$2"
+  case "$probe_status" in
+    124|137)
+      return 1
+      ;;
+  esac
+  if printf '%s' "$probe_output" | tr -d '\r' |
+    grep -Eiq "adb:.*(error|offline|unauthorized)|can'?t find service|can not find service|cannot find service|broken pipe|error:|not found"; then
+    return 1
+  fi
+  local trimmed
+  trimmed="$(printf '%s' "$probe_output" | tr -d '[:space:]')"
+  [[ -z "$trimmed" ]]
+}
+
+pidof_probe_is_alive() {
+  local probe_status="$1"
+  local probe_output="$2"
+  [[ "$probe_status" == "0" ]] || return 1
+  printf '%s' "$probe_output" | tr -d '\r\n' |
+    grep -Eq '^[[:space:]]*[0-9]+([[:space:]]+[0-9]+)*[[:space:]]*$'
+}
+
+system_server_logcat_has_watchdog() {
+  local log_path="$1"
+  grep -Eiq 'WATCHDOG KILLING SYSTEM PROCESS|Watchdog: \*\*\* (WATCHDOG KILLING SYSTEM PROCESS|GOODBYE)' \
+    "$log_path" 2>/dev/null
+}
+
+system_server_logcat_has_dead_system() {
+  local log_path="$1"
+  grep -Eiq 'DeadSystemException' "$log_path" 2>/dev/null
+}
+
+install_output_has_unrelated_failure() {
+  local install_output="$1"
+  printf '%s' "$install_output" | tr -d '\r' |
+    grep -Eiq 'INSTALL_FAILED_|INSTALL_PARSE_FAILED_|Failure \[[^]]*(FAILED|DENIED)|failure \[[^]]*(permission|storage)|permission denied|securityexception|no space left|insufficient (storage|space)|enospc|not a valid apk|invalid apk|failed to parse|no such file or directory|failed to (open|stat|read)|cannot open|signature (invalid|mismatch)|install.*(denied|forbidden)'
+}
+
+tcg_system_server_death_evidence_ready() {
+  local package_output="$1"
+  local pidof_status="$2"
+  local pidof_output="$3"
+  local logcat_path="$4"
+  local failure_kind="${5:-}"
+
+  [[ "$ACCELERATION_MODE" == "tcg-software" ]] || return 1
+  [[ -n "$EMULATOR_PID" ]] && kill -0 "$EMULATOR_PID" 2>/dev/null || return 1
+  if ! system_server_logcat_has_watchdog "$logcat_path" &&
+     ! system_server_logcat_has_dead_system "$logcat_path"; then
+    return 1
+  fi
+  if [[ "$failure_kind" == "install" ]]; then
+    if install_output_has_unrelated_failure "$package_output"; then
+      return 1
+    fi
+    if ! package_probe_output_shows_death "$package_output"; then
+      return 1
+    fi
+  fi
+  local package_death=0
+  if package_probe_output_shows_death "$package_output"; then
+    package_death=1
+  fi
+  local pidof_absent=0
+  if pidof_probe_is_absent "$pidof_status" "$pidof_output"; then
+    pidof_absent=1
+  fi
+  if [[ "$failure_kind" == "install" ]]; then
+    (( package_death == 1 ))
+  else
+    (( package_death == 1 || pidof_absent == 1 ))
+  fi
+}
+
+emit_tcg_system_server_skip() {
+  local stage="$1"
+  local failure_output="$2"
+  local pidof_status="$3"
+  local pidof_output="$4"
+  local skip_deadline="$5"
+  local skip_elapsed="$6"
+  local evidence=""
+  local service_phrase=""
+
+  PACKAGE_SERVICE_STATUS="unavailable"
+  if package_probe_output_shows_death "$failure_output"; then
+    service_phrase="$(extract_package_service_death_phrase "$failure_output" || true)"
+    if [[ -n "$service_phrase" ]]; then
+      evidence="package service evidence: ${service_phrase}"
+    else
+      evidence="package service evidence: $(compact_probe_output "$failure_output")"
+    fi
+  fi
+  if pidof_probe_is_absent "$pidof_status" "$pidof_output"; then
+    evidence="${evidence:+${evidence}; }pidof system_server empty while the emulator remained alive"
+  fi
+  if system_server_logcat_has_watchdog "$FULL_LOGCAT"; then
+    evidence="${evidence:+${evidence}; }logcat Watchdog kill evidence (Watchdog/WATCHDOG KILLING SYSTEM PROCESS or GOODBYE)"
+  fi
+  if system_server_logcat_has_dead_system "$FULL_LOGCAT"; then
+    evidence="${evidence:+${evidence}; }logcat DeadSystemException"
+  fi
+
+  local stage_text
+  if [[ "$stage" == "stability" ]]; then
+    stage_text="before proof install during the ${STABILITY_BOUND}s bounded pre-install stability gate"
+  else
+    stage_text="during the bounded proof APK install"
+  fi
+  local detail
+  detail="the software-TCG Android emulator's system_server died after PackageManager readiness ${stage_text}: packageService unavailable; PackageManager ready after ${PACKAGE_WAIT_SECONDS}s under a ${PACKAGE_WAIT_BOUND}s bound; ${evidence}; bootStatus=${BOOT_STATUS}; sysBootCompleted=${SYS_BOOT}; bootDurationSeconds=${BOOT_DURATION}; packageServiceStatus=${PACKAGE_SERVICE_STATUS}; packageWaitSeconds=${PACKAGE_WAIT_SECONDS}; packageWaitBoundSeconds=${PACKAGE_WAIT_BOUND}"
+  detail="${detail}; stabilityGateBoundSeconds=${STABILITY_BOUND}; stabilityGateElapsedSeconds=${STABILITY_ELAPSED}"
+  if [[ "$stage" == "install" ]]; then
+    detail="${detail}; installBoundSeconds=${INSTALL_TIMEOUT_BOUND}; installElapsedSeconds=${INSTALL_ELAPSED}"
+  fi
+  SKIP_DEADLINE="$skip_deadline"
+  SKIP_ELAPSED="$skip_elapsed"
+  skip_and_exit "${detail}; inspect $RUN_LOG"
 }
 
 if ! command -v node >/dev/null 2>&1; then
@@ -736,7 +944,128 @@ if [[ "$PACKAGE_SERVICE_STATUS" != "ready" ]]; then
   skip_and_exit "${detail}; inspect $RUN_LOG"
 fi
 
-echo "Emulator booted in ${BOOT_DURATION}s with ${ACCELERATION_MODE} (${ACCELERATION_FLAG}, accelerationEnv=${ACCELERATION_ENV}); PackageManager ready after ${PACKAGE_WAIT_SECONDS}s under a ${PACKAGE_WAIT_BOUND}s bound; installing $APK" >>"$RUN_LOG"
+STABILITY_START=$(date +%s)
+STABILITY_BOUND="$STABILITY_TIMEOUT"
+STABILITY_DEADLINE=$((STABILITY_START + STABILITY_BOUND))
+if (( STABILITY_DEADLINE > OUTER_DEADLINE )); then
+  STABILITY_DEADLINE="$OUTER_DEADLINE"
+fi
+STABILITY_BOUND=$((STABILITY_DEADLINE - STABILITY_START))
+if (( STABILITY_BOUND < 1 )); then
+  STABILITY_BOUND=1
+fi
+STABILITY_ELAPSED=0
+echo "Emulator booted in ${BOOT_DURATION}s with ${ACCELERATION_MODE} (${ACCELERATION_FLAG}, accelerationEnv=${ACCELERATION_ENV}); PackageManager ready after ${PACKAGE_WAIT_SECONDS}s under a ${PACKAGE_WAIT_BOUND}s bound; running a ${STABILITY_BOUND}s bounded pre-install stability gate" >>"$RUN_LOG"
+
+while true; do
+  now=$(date +%s)
+  if (( now >= OUTER_DEADLINE )); then
+    STABILITY_ELAPSED=$((now - STABILITY_START))
+    script_deadline_skip
+  fi
+  if ! kill -0 "$EMULATOR_PID" 2>/dev/null; then
+    STABILITY_ELAPSED=$((now - STABILITY_START))
+    capture_logcat_bounded 10
+    wait "$EMULATOR_PID" 2>/dev/null || true
+    EMULATOR_PID=""
+    fail_and_exit "the Android emulator exited after PackageManager readiness during the bounded pre-install stability gate after ${STABILITY_ELAPSED}s under a ${STABILITY_BOUND}s bound; packageServiceStatus=${PACKAGE_SERVICE_STATUS}; inspect $RUN_LOG"
+  fi
+  if (( now >= STABILITY_DEADLINE )); then
+    break
+  fi
+  probe_seconds="$(stability_probe_seconds)"
+  if (( probe_seconds < 1 )); then
+    STABILITY_ELAPSED=$(( $(date +%s) - STABILITY_START ))
+    break
+  fi
+
+  STABILITY_PACKAGE_PROBE_OUTPUT="$(run_with_timeout "$probe_seconds" \
+    "$ADB" -s "$EMULATOR_SERIAL" shell cmd package list packages 2>&1)"
+  STABILITY_PACKAGE_PROBE_STATUS=$?
+  STABILITY_PACKAGE_PROBE_LAST="$(compact_probe_output "$STABILITY_PACKAGE_PROBE_OUTPUT")"
+  STABILITY_ELAPSED=$(( $(date +%s) - STABILITY_START ))
+  printf '+ stability package probe elapsed=%ss bound=%ss probeStatus=%s output=%s\n' \
+    "$STABILITY_ELAPSED" "$STABILITY_BOUND" \
+    "$STABILITY_PACKAGE_PROBE_STATUS" "${STABILITY_PACKAGE_PROBE_LAST:-<empty>}" >>"$RUN_LOG"
+  if ! package_probe_output_is_ready \
+    "$STABILITY_PACKAGE_PROBE_STATUS" "$STABILITY_PACKAGE_PROBE_OUTPUT"; then
+    STABILITY_UNSTABLE=1
+    break
+  fi
+
+  probe_seconds="$(stability_probe_seconds)"
+  if (( probe_seconds < 1 )); then
+    STABILITY_ELAPSED=$(( $(date +%s) - STABILITY_START ))
+    break
+  fi
+  STABILITY_BOOT_PROP="$(run_with_timeout "$probe_seconds" \
+    "$ADB" -s "$EMULATOR_SERIAL" shell getprop sys.boot_completed 2>/dev/null)"
+  STABILITY_BOOT_STATUS=$?
+  STABILITY_BOOT_PROP="$(printf '%s' "$STABILITY_BOOT_PROP" | tr -d '\r\n')"
+  STABILITY_ELAPSED=$(( $(date +%s) - STABILITY_START ))
+  printf '+ stability boot probe elapsed=%ss bound=%ss probeStatus=%s sysBootCompleted=%s\n' \
+    "$STABILITY_ELAPSED" "$STABILITY_BOUND" "$STABILITY_BOOT_STATUS" \
+    "${STABILITY_BOOT_PROP:-<empty>}" >>"$RUN_LOG"
+  if [[ "$STABILITY_BOOT_STATUS" != "0" || "$STABILITY_BOOT_PROP" != "1" ]]; then
+    STABILITY_UNSTABLE=1
+    break
+  fi
+
+  probe_seconds="$(stability_probe_seconds)"
+  if (( probe_seconds < 1 )); then
+    STABILITY_ELAPSED=$(( $(date +%s) - STABILITY_START ))
+    break
+  fi
+  STABILITY_PIDOF_OUTPUT="$(run_with_timeout "$probe_seconds" \
+    "$ADB" -s "$EMULATOR_SERIAL" shell pidof system_server 2>&1)"
+  STABILITY_PIDOF_STATUS=$?
+  STABILITY_ELAPSED=$(( $(date +%s) - STABILITY_START ))
+  printf '+ stability system_server probe elapsed=%ss bound=%ss probeStatus=%s pidof=%s\n' \
+    "$STABILITY_ELAPSED" "$STABILITY_BOUND" "$STABILITY_PIDOF_STATUS" \
+    "$(compact_probe_output "$STABILITY_PIDOF_OUTPUT")" >>"$RUN_LOG"
+  if ! pidof_probe_is_alive "$STABILITY_PIDOF_STATUS" "$STABILITY_PIDOF_OUTPUT"; then
+    STABILITY_UNSTABLE=1
+    break
+  fi
+  STABILITY_PROBES_COMPLETED=1
+
+  now=$(date +%s)
+  if (( now >= OUTER_DEADLINE )); then
+    STABILITY_ELAPSED=$((now - STABILITY_START))
+    script_deadline_skip
+  fi
+  if (( now >= STABILITY_DEADLINE )); then
+    break
+  fi
+  sleep 1
+done
+
+STABILITY_ELAPSED=$(( $(date +%s) - STABILITY_START ))
+if (( STABILITY_UNSTABLE == 1 )); then
+  capture_logcat_bounded 10
+  if tcg_system_server_death_evidence_ready \
+    "$STABILITY_PACKAGE_PROBE_OUTPUT" \
+    "$STABILITY_PIDOF_STATUS" "$STABILITY_PIDOF_OUTPUT" \
+    "$FULL_LOGCAT" "stability"; then
+    emit_tcg_system_server_skip "stability" \
+      "$STABILITY_PACKAGE_PROBE_OUTPUT" \
+      "$STABILITY_PIDOF_STATUS" "$STABILITY_PIDOF_OUTPUT" \
+      "$STABILITY_BOUND" "$STABILITY_ELAPSED"
+  fi
+  stability_detail="the bounded pre-install stability gate detected an unstable emulator after PackageManager readiness after ${STABILITY_ELAPSED}s under a ${STABILITY_BOUND}s bound; packageProbeStatus=${STABILITY_PACKAGE_PROBE_STATUS}; lastPackageProbe=$(compact_probe_output "$STABILITY_PACKAGE_PROBE_OUTPUT"); bootPropStatus=${STABILITY_BOOT_STATUS}; sysBootCompleted=${STABILITY_BOOT_PROP:-<empty>}; pidofStatus=${STABILITY_PIDOF_STATUS}; pidofOutput=$(compact_probe_output "$STABILITY_PIDOF_OUTPUT")"
+  fail_and_exit "${stability_detail}; inspect $RUN_LOG"
+fi
+if (( STABILITY_PROBES_COMPLETED == 0 )); then
+  fail_and_exit "the bounded pre-install stability gate completed no packageService/sys.boot_completed/system_server probe cycle within its ${STABILITY_BOUND}s bound after ${STABILITY_ELAPSED}s; inspect $RUN_LOG"
+fi
+
+echo "Pre-install stability gate passed after ${STABILITY_ELAPSED}s under a ${STABILITY_BOUND}s bound; installing $APK" >>"$RUN_LOG"
+if ! kill -0 "$EMULATOR_PID" 2>/dev/null; then
+  capture_logcat_bounded 10
+  wait "$EMULATOR_PID" 2>/dev/null || true
+  EMULATOR_PID=""
+  fail_and_exit "the Android emulator exited after the bounded pre-install stability gate before proof APK install; inspect $RUN_LOG"
+fi
 run_with_timeout 10 "$ADB" -s "$EMULATOR_SERIAL" shell input keyevent KEYCODE_WAKEUP \
   >>"$RUN_LOG" 2>&1 || true
 run_with_timeout 10 "$ADB" -s "$EMULATOR_SERIAL" shell wm dismiss-keyguard \
@@ -744,11 +1073,32 @@ run_with_timeout 10 "$ADB" -s "$EMULATOR_SERIAL" shell wm dismiss-keyguard \
 run_with_timeout 10 "$ADB" -s "$EMULATOR_SERIAL" uninstall "$APP_PACKAGE" \
   >>"$RUN_LOG" 2>&1 || true
 printf '+ %s -s %s install -r -t %s\n' "$ADB" "$EMULATOR_SERIAL" "$APK" >>"$RUN_LOG"
-if ! run_with_timeout "$(remaining_script_seconds)" \
-  "$ADB" -s "$EMULATOR_SERIAL" install -r -t "$APK" >>"$RUN_LOG" 2>&1; then
-  run_with_timeout 10 "$ADB" -s "$EMULATOR_SERIAL" logcat -d -t 2000 \
-    >"$FULL_LOGCAT" 2>/dev/null || true
-  fail_and_exit "adb install failed for the booted emulator and proof APK; inspect $RUN_LOG"
+INSTALL_START=$(date +%s)
+INSTALL_TIMEOUT_BOUND="$(remaining_script_seconds)"
+INSTALL_OUTPUT="$(run_with_timeout "$INSTALL_TIMEOUT_BOUND" \
+  "$ADB" -s "$EMULATOR_SERIAL" install -r -t "$APK" 2>&1)"
+INSTALL_STATUS=$?
+INSTALL_ELAPSED=$(( $(date +%s) - INSTALL_START ))
+printf '%s\n' "$INSTALL_OUTPUT" >>"$RUN_LOG"
+printf '+ install finished status=%s elapsed=%ss bound=%ss\n' \
+  "$INSTALL_STATUS" "$INSTALL_ELAPSED" "$INSTALL_TIMEOUT_BOUND" >>"$RUN_LOG"
+if [[ "$INSTALL_STATUS" != "0" ]]; then
+  capture_logcat_bounded 10
+  INSTALL_PIDOF_OUTPUT="$(run_with_timeout "$(bounded_remaining_seconds 10)" \
+    "$ADB" -s "$EMULATOR_SERIAL" shell pidof system_server 2>&1)"
+  INSTALL_PIDOF_STATUS=$?
+  printf '+ install-failure system_server probe bound=%ss probeStatus=%s pidof=%s\n' \
+    "$(bounded_remaining_seconds 10)" "$INSTALL_PIDOF_STATUS" \
+    "$(compact_probe_output "$INSTALL_PIDOF_OUTPUT")" >>"$RUN_LOG"
+  if tcg_system_server_death_evidence_ready \
+    "$INSTALL_OUTPUT" "$INSTALL_PIDOF_STATUS" "$INSTALL_PIDOF_OUTPUT" \
+    "$FULL_LOGCAT" "install"; then
+    emit_tcg_system_server_skip "install" \
+      "$INSTALL_OUTPUT" "$INSTALL_PIDOF_STATUS" "$INSTALL_PIDOF_OUTPUT" \
+      "$INSTALL_TIMEOUT_BOUND" "$INSTALL_ELAPSED"
+  fi
+  install_failure_detail="adb install failed for the booted emulator and proof APK; installStatus=${INSTALL_STATUS}; installBoundSeconds=${INSTALL_TIMEOUT_BOUND}; installElapsedSeconds=${INSTALL_ELAPSED}; installOutput=$(compact_probe_output "$INSTALL_OUTPUT" 400); pidofStatus=${INSTALL_PIDOF_STATUS}; pidofOutput=$(compact_probe_output "$INSTALL_PIDOF_OUTPUT")"
+  fail_and_exit "${install_failure_detail}; inspect $RUN_LOG"
 fi
 
 run_with_timeout 10 "$ADB" -s "$EMULATOR_SERIAL" logcat -c \

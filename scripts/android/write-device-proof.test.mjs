@@ -4,6 +4,9 @@ import test from "node:test";
 import {
   EXPECTED_CHECKSUM,
   KVM_EVIDENCE_BOUNDARY,
+  PACKAGE_READINESS_TIMEOUT_CAP_SECONDS,
+  SCRIPT_TIMEOUT_CAP_SECONDS,
+  STABILITY_GATE_TIMEOUT_CAP_SECONDS,
   TCG_EVIDENCE_BOUNDARY,
   assembleDeviceProofReport,
   metadataFromEnv,
@@ -143,6 +146,78 @@ function validPackageReadinessSkipMetadata(overrides = {}) {
     packageServiceWaitSeconds: 60,
     packageServiceWaitBoundSeconds: 60,
     ...overrides,
+  });
+}
+
+function validPostReadinessSkipReason(stage, overrides = {}) {
+  const stabilityBound = overrides.stabilityBound ?? "10";
+  const stabilityElapsed = overrides.stabilityElapsed ?? "2";
+  const installBound = overrides.installBound ?? "170";
+  const installElapsed = overrides.installElapsed ?? "4";
+  const wait = overrides.wait ?? "6";
+  const bound = overrides.bound ?? String(PACKAGE_READINESS_TIMEOUT_CAP_SECONDS);
+  const bootDuration = overrides.bootDuration ?? "586";
+  const flag = overrides.flag ?? "-accel off";
+  const env = overrides.env ?? "ANDROID_I_WANT_MY_TCG=yes";
+  const mode = overrides.mode ?? "tcg-software";
+  const deadline =
+    overrides.deadline ??
+    (stage === "install" ? installBound : stabilityBound);
+  const elapsed =
+    overrides.elapsed ??
+    (stage === "install" ? installElapsed : stabilityElapsed);
+  const evidence =
+    overrides.evidence ??
+    "package service evidence: Failure calling service package: Broken pipe (32); cmd: Can't find service: package; pidof system_server empty while the emulator remained alive; logcat Watchdog kill evidence (Watchdog/WATCHDOG KILLING SYSTEM PROCESS or GOODBYE); logcat DeadSystemException";
+  const stageText =
+    stage === "install"
+      ? "during the bounded proof APK install"
+      : `before proof install during the ${stabilityBound}s bounded pre-install stability gate`;
+  let reason =
+    `SKIP: the ${overrides.modeLabel ?? "software-TCG"} Android emulator's system_server died after PackageManager readiness ${stageText}: packageService unavailable; PackageManager ready after ${wait}s under a ${bound}s bound; ${evidence}; bootStatus=completed; sysBootCompleted=1; bootDurationSeconds=${bootDuration}; packageServiceStatus=unavailable; packageWaitSeconds=${wait}; packageWaitBoundSeconds=${bound}; stabilityGateBoundSeconds=${stabilityBound}; stabilityGateElapsedSeconds=${stabilityElapsed}`;
+  if (stage === "install") {
+    reason += `; installBoundSeconds=${installBound}; installElapsedSeconds=${installElapsed}`;
+  }
+  reason += `; accelerationMode=${mode}; accelerationFlag=${flag}; accelerationEnv=${env}; deadline=${deadline}s; elapsed=${elapsed}s; inspect /runner.log`;
+  return reason;
+}
+
+function validPostReadinessSkipMetadata(overrides = {}) {
+  return validTcgMetadata({
+    accelerationFlag: "-accel off",
+    bootStatus: "completed",
+    bootDurationSeconds: 586,
+    sysBootCompleted: "1",
+    packageServiceStatus: "unavailable",
+    packageServiceWaitSeconds: 6,
+    packageServiceWaitBoundSeconds: PACKAGE_READINESS_TIMEOUT_CAP_SECONDS,
+    ...overrides,
+  });
+}
+
+function assemblePostReadinessSkip(stage, reasonOverrides = {}, metadataOverrides = {}) {
+  return assembleDeviceProofReport({
+    mode: "skipped",
+    reason: validPostReadinessSkipReason(stage, reasonOverrides),
+    metadata: validPostReadinessSkipMetadata(metadataOverrides),
+  });
+}
+
+function errorsForPostReadinessSkip(stage, reasonOverrides = {}, metadataOverrides = {}) {
+  return validateDeviceProofReport(
+    assemblePostReadinessSkip(stage, reasonOverrides, metadataOverrides),
+  );
+}
+
+function postReadinessSkipWithReason(
+  stage,
+  transform,
+  metadataOverrides = {},
+) {
+  return assembleDeviceProofReport({
+    mode: "skipped",
+    reason: transform(validPostReadinessSkipReason(stage)),
+    metadata: validPostReadinessSkipMetadata(metadataOverrides),
   });
 }
 
@@ -474,6 +549,370 @@ test("package-readiness skips reject non-null proof fields, unsafe bounds, and p
       error.includes("evidenceBoundary"),
     ),
   );
+});
+
+test("honest post-readiness TCG system_server instability skips pass validation for stability and install stages", () => {
+  for (const stage of ["stability", "install"]) {
+    const report = assemblePostReadinessSkip(stage);
+    assert.equal(report.status, "skipped");
+    assert.equal(report.reason, validPostReadinessSkipReason(stage));
+    assert.equal(report.bootStatus, "completed");
+    assert.equal(report.sysBootCompleted, "1");
+    assert.equal(report.bootDurationSeconds, 586);
+    assert.equal(report.packageServiceStatus, "unavailable");
+    assert.equal(report.packageServiceWaitSeconds, 6);
+    assert.equal(
+      report.packageServiceWaitBoundSeconds,
+      PACKAGE_READINESS_TIMEOUT_CAP_SECONDS,
+    );
+    assert.equal(report.accelerationMode, "tcg-software");
+    assert.equal(report.accelerationFlag, "-accel off");
+    assert.equal(report.accelerationEnv, "ANDROID_I_WANT_MY_TCG=yes");
+    assert.equal(report.evidenceBoundary, TCG_BOUNDARY);
+    assert.equal(report.baselineChecksum, null);
+    assert.equal(report.presentedChecksum, null);
+    assert.equal(report.pixelCopyReadbackChecksum, null);
+    assert.equal(report.textStatus, null);
+    assert.equal(report.textMetrics, null);
+    assert.equal(report.activityReportStatus, null);
+    assert.deepEqual(validateDeviceProofReport(report), []);
+  }
+
+  const noAccel = assemblePostReadinessSkip(
+    "stability",
+    { flag: "-no-accel" },
+    { accelerationFlag: "-no-accel" },
+  );
+  assert.deepEqual(validateDeviceProofReport(noAccel), []);
+
+  const pidofOnly = assemblePostReadinessSkip("stability", {
+    evidence:
+      "pidof system_server empty while the emulator remained alive; logcat DeadSystemException",
+  });
+  assert.deepEqual(validateDeviceProofReport(pidofOnly), []);
+
+  const installBrokenPipe = assemblePostReadinessSkip("install", {
+    evidence:
+      "package service evidence: Failure calling service package: Broken pipe (32); logcat DeadSystemException",
+  });
+  assert.deepEqual(validateDeviceProofReport(installBrokenPipe), []);
+});
+
+test("post-readiness instability skips reject missing or mismatched bounded provenance", () => {
+  const base = assemblePostReadinessSkip("stability");
+  assert.deepEqual(validateDeviceProofReport(base), []);
+
+  const cases = [
+    [
+      "missing packageService unavailable",
+      postReadinessSkipWithReason("stability", (reason) =>
+        reason.replace("packageService unavailable", "package service missing"),
+      ),
+      /packageService unavailable/,
+    ],
+    [
+      "missing bootStatus=completed token",
+      postReadinessSkipWithReason("stability", (reason) =>
+        reason.replace("bootStatus=completed", "bootStatus=timeout"),
+      ),
+      /bootStatus=completed/,
+    ],
+    [
+      "missing sysBootCompleted=1",
+      postReadinessSkipWithReason("stability", (reason) =>
+        reason.replace("sysBootCompleted=1", "sysBootCompleted=0"),
+      ),
+      /sysBootCompleted=1/,
+    ],
+    [
+      "missing bootDurationSeconds token",
+      postReadinessSkipWithReason("stability", (reason) =>
+        reason.replace("bootDurationSeconds=586", "bootDurationSeconds="),
+      ),
+      /bootDurationSeconds/,
+    ],
+    [
+      "report boot duration disagrees with reason",
+      assemblePostReadinessSkip("stability", {}, { bootDurationSeconds: 587 }),
+      /bootDurationSeconds=586/,
+    ],
+    [
+      "missing packageWaitSeconds token",
+      postReadinessSkipWithReason("stability", (reason) =>
+        reason.replace("packageWaitSeconds=6", "packageWaitSeconds="),
+      ),
+      /packageWaitSeconds/,
+    ],
+    [
+      "missing packageWaitBoundSeconds token",
+      postReadinessSkipWithReason("stability", (reason) =>
+        reason.replace(
+          "packageWaitBoundSeconds=60",
+          "packageWaitBoundSeconds=",
+        ),
+      ),
+      /packageWaitBoundSeconds/,
+    ],
+    [
+      "package service status ready on completed boot skip",
+      assemblePostReadinessSkip(
+        "stability",
+        {},
+        { packageServiceStatus: "ready" },
+      ),
+      /packageServiceStatus/,
+    ],
+    [
+      "reason says packageServiceStatus=ready",
+      postReadinessSkipWithReason("stability", (reason) =>
+        reason.replace(
+          "packageServiceStatus=unavailable",
+          "packageServiceStatus=ready",
+        ),
+      ),
+      /packageServiceStatus=unavailable/,
+    ],
+    [
+      "wait disagrees with packageServiceWaitSeconds",
+      postReadinessSkipWithReason("stability", (reason) =>
+        reason.replace("packageWaitSeconds=6", "packageWaitSeconds=7"),
+      ),
+      /packageWaitSeconds=7/,
+    ],
+    [
+      "bound disagrees with packageServiceWaitBoundSeconds",
+      postReadinessSkipWithReason("stability", (reason) =>
+        reason.replace("packageWaitBoundSeconds=60", "packageWaitBoundSeconds=59"),
+      ),
+      /packageWaitBoundSeconds=59/,
+    ],
+    [
+      "wait exceeds bound plus probe grace",
+      postReadinessSkipWithReason(
+        "stability",
+        (reason) =>
+          reason
+            .replace("packageWaitSeconds=6", "packageWaitSeconds=67")
+            .replace("packageWaitBoundSeconds=60", "packageWaitBoundSeconds=60"),
+        {
+          packageServiceWaitSeconds: 67,
+        },
+      ),
+      /exceeds packageServiceWaitBoundSeconds 60 plus 6s probe grace/,
+    ],
+    [
+      "stability bound exceeds cap",
+      assemblePostReadinessSkip("stability", {
+        stabilityBound: String(STABILITY_GATE_TIMEOUT_CAP_SECONDS + 1),
+        stabilityElapsed: "2",
+      }),
+      /stabilityGateBoundSeconds is 16, expected 1\.\.15/,
+    ],
+    [
+      "stability elapsed exceeds bound plus grace",
+      assemblePostReadinessSkip("stability", {
+        stabilityBound: "10",
+        stabilityElapsed: "16",
+      }),
+      /stabilityGateElapsedSeconds is 16, expected 0\.\.15/,
+    ],
+    [
+      "stability deadline token mismatch",
+      postReadinessSkipWithReason("stability", (reason) =>
+        reason.replace("deadline=10s", "deadline=11s"),
+      ),
+      /deadline=11s, but stabilityGateBoundSeconds=10/,
+    ],
+    [
+      "stability elapsed token mismatch",
+      postReadinessSkipWithReason("stability", (reason) =>
+        reason.replace("elapsed=2s", "elapsed=3s"),
+      ),
+      /elapsed=3s, but stabilityGateElapsedSeconds=2/,
+    ],
+    [
+      "install stage missing install bound tokens",
+      postReadinessSkipWithReason("install", (reason) =>
+        reason.replace(
+          "; installBoundSeconds=170; installElapsedSeconds=4",
+          "",
+        ),
+      ),
+      /installBoundSeconds/,
+    ],
+    [
+      "install bound exceeds outer script cap",
+      assemblePostReadinessSkip("install", {
+        installBound: String(SCRIPT_TIMEOUT_CAP_SECONDS + 1),
+        installElapsed: "4",
+        deadline: String(SCRIPT_TIMEOUT_CAP_SECONDS + 1),
+        elapsed: "4",
+      }),
+      /installBoundSeconds is 1741, expected 1\.\.1740/,
+    ],
+    [
+      "install elapsed exceeds bound plus grace",
+      assemblePostReadinessSkip("install", {
+        installBound: "10",
+        installElapsed: "16",
+        deadline: "10",
+        elapsed: "16",
+      }),
+      /installElapsedSeconds is 16, expected 0\.\.15/,
+    ],
+    [
+      "install deadline token mismatch",
+      postReadinessSkipWithReason("install", (reason) =>
+        reason.replace("deadline=170s", "deadline=171s"),
+      ),
+      /deadline=171s, but installBoundSeconds=170/,
+    ],
+    [
+      "install elapsed token mismatch",
+      postReadinessSkipWithReason("install", (reason) =>
+        reason.replace("elapsed=4s", "elapsed=5s"),
+      ),
+      /elapsed=5s, but installElapsedSeconds=4/,
+    ],
+  ];
+
+  for (const [label, report, expected] of cases) {
+    const errors = validateDeviceProofReport(report);
+    assert.ok(
+      errors.some((error) => expected.test(error)),
+      `${label}: expected ${expected}, got ${JSON.stringify(errors)}`,
+    );
+  }
+});
+
+test("dishonest post-readiness instability skips reject missing evidence, KVM, and hidden real failures", () => {
+  const packageAndLogcat =
+    "package service evidence: Failure calling service package: Broken pipe (32); logcat Watchdog kill evidence (Watchdog/WATCHDOG KILLING SYSTEM PROCESS or GOODBYE)";
+  const packageOnly =
+    "package service evidence: Failure calling service package: Broken pipe (32); logcat DeadSystemException";
+  const pidofOnly =
+    "pidof system_server empty while the emulator remained alive; logcat Watchdog kill evidence (Watchdog/WATCHDOG KILLING SYSTEM PROCESS or GOODBYE)";
+
+  const cases = [
+    [
+      "missing system_server evidence",
+      assemblePostReadinessSkip("stability", {}, {}),
+      /must include system_server evidence/,
+      (report) => {
+        report.reason = report.reason.replaceAll("system_server", "core process");
+      },
+    ],
+    [
+      "missing concrete package or pidof death evidence",
+      assemblePostReadinessSkip("stability", {
+        evidence:
+          "logcat Watchdog kill evidence (Watchdog/WATCHDOG KILLING SYSTEM PROCESS or GOODBYE); logcat DeadSystemException",
+      }),
+      /concrete package-service death evidence/,
+    ],
+    [
+      "pidof empty without emulator-alive evidence",
+      assemblePostReadinessSkip("stability", {
+        evidence:
+          "pidof system_server empty; logcat Watchdog kill evidence (Watchdog/WATCHDOG KILLING SYSTEM PROCESS or GOODBYE)",
+      }),
+      /concrete package-service death evidence/,
+    ],
+    [
+      "missing logcat Watchdog or DeadSystemException evidence",
+      assemblePostReadinessSkip("stability", {
+        evidence:
+          "package service evidence: Failure calling service package: Broken pipe (32); pidof system_server empty while the emulator remained alive",
+      }),
+      /logcat Watchdog kill or DeadSystemException evidence/,
+    ],
+    [
+      "install stage pidof evidence without package-service death",
+      assemblePostReadinessSkip("install", {
+        evidence: pidofOnly,
+      }),
+      /install-stage software-TCG instability skip must include concrete package-service death evidence/,
+    ],
+    [
+      "KVM run claiming instability skip",
+      assemblePostReadinessSkip(
+        "stability",
+        {
+          mode: "kvm",
+          modeLabel: "KVM",
+          flag: "-accel auto",
+          env: "none",
+        },
+        validMetadata({
+          bootStatus: "completed",
+          bootDurationSeconds: 586,
+          sysBootCompleted: "1",
+          packageServiceStatus: "unavailable",
+          packageServiceWaitSeconds: 6,
+          packageServiceWaitBoundSeconds:
+            PACKAGE_READINESS_TIMEOUT_CAP_SECONDS,
+        }),
+      ),
+      /requires accelerationMode=tcg-software, got kvm/,
+    ],
+    [
+      "TCG skip missing TCG environment token",
+      assemblePostReadinessSkip(
+        "stability",
+        { env: "none" },
+        { accelerationEnv: "none" },
+      ),
+      /ANDROID_I_WANT_MY_TCG=yes/,
+    ],
+    [
+      "non-null proof field on instability skip",
+      assemblePostReadinessSkip("stability", {}, {
+        packageServiceStatus: "unavailable",
+      }),
+      /baselineChecksum must be null|textMetrics must be null/,
+    ],
+  ];
+  cases[7][1].baselineChecksum = EXPECTED_CHECKSUM;
+  cases[7][1].pixelCopyReadbackChecksum = EXPECTED_CHECKSUM;
+  cases[7][1].textStatus = 0;
+  cases[7][1].activityReportStatus = "passed";
+  cases[7][1].textMetrics = validActivityReport().textMetrics;
+
+  for (let index = 0; index < cases.length; index += 1) {
+    const [label, report, expected, mutate] = cases[index];
+    if (mutate) {
+      mutate(report);
+    }
+    const errors = validateDeviceProofReport(report);
+    assert.ok(
+      errors.some((error) => expected.test(error)),
+      `${label}: expected ${expected}, got ${JSON.stringify(errors)}`,
+    );
+  }
+
+  const hiddenFailures = [
+    "INSTALL_FAILED_INSUFFICIENT_STORAGE",
+    "INSTALL_PARSE_FAILED_NO_CERTIFICATES",
+    "Failure [DELETE_FAILED_INTERNAL_ERROR]",
+    "the proof Activity failed to start",
+    "am start failed with an error",
+    "checksum mismatch",
+    "presentation mismatch",
+    "PixelCopy readback mismatch",
+    "android.text check failed",
+    "MOUI_ANDROID_PROOF report missing",
+  ];
+  for (const hiddenFailure of hiddenFailures) {
+    const report = assemblePostReadinessSkip("stability", {}, {});
+    report.reason = report.reason + `; ${hiddenFailure}`;
+    const errors = validateDeviceProofReport(report);
+    assert.ok(
+      errors.some((error) =>
+        error.includes("completed boot skipped report must not hide an unrelated failure"),
+      ),
+      `${hiddenFailure} must be rejected: ${JSON.stringify(errors)}`,
+    );
+  }
 });
 
 test("skipped report reason must include acceleration mode and exact deadline/elapsed", () => {

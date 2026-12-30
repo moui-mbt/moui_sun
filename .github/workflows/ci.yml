@@ -1255,7 +1255,7 @@ jobs:
         shell: bash
         run: |
           bash -n scripts/android/acceleration.sh scripts/android/run-emulator-proof.sh
-          node --test scripts/android/write-device-proof.test.mjs scripts/android/acceleration.test.mjs scripts/android/check-device-proof.test.mjs
+          node --test scripts/android/write-device-proof.test.mjs scripts/android/acceleration.test.mjs scripts/android/check-device-proof.test.mjs scripts/android/run-emulator-proof.test.mjs
 
       - name: Build the installable x86_64 proof APK
         shell: bash

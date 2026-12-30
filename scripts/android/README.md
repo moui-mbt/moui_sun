@@ -131,19 +131,27 @@ node scripts/android/check-device-proof.mjs artifacts/android/device-proof.json
   `ANDROID_PROOF_TIMEOUT` defaults to `90s` and is capped at `90s`; the outer
   `ANDROID_SCRIPT_TIMEOUT` watchdog defaults to boot + proof + `300s` and is
   capped at `1740s`; `ANDROID_PACKAGE_READINESS_TIMEOUT` defaults to `60s` and
-  is capped at `60s`. If the installed emulator rejects `-accel off`, the
-  runner retries once with `-no-accel` and records the exact flag used.
+  is capped at `60s`; `ANDROID_STABILITY_TIMEOUT` defaults to `10s` and is
+  capped at `15s`. If the installed emulator rejects `-accel off`, the runner
+  retries once with `-no-accel` and records the exact flag used.
 - The runner installs the emulator package and
   `system-images;android-35;google_apis;x86_64` when missing, creates a fresh
   headless AVD, boots with
   `-no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect`,
   waits for `sys.boot_completed=1`, then polls `cmd package list packages` for
   a bounded interval (also limited by the outer deadline) until the
-  PackageManager service is ready. After readiness it installs and starts the
-  Activity, passes `--es accelerationMode "$ACCELERATION_MODE"`, and captures
-  the single
-  `MOUI_ANDROID_PROOF` logcat line into `artifacts/android/device-proof.json`.
-- The exit trap runs `adb emu kill`, polls, then `SIGTERM`/`SIGKILL`s the
+  PackageManager service is ready. After readiness it runs a bounded
+  pre-install stability gate that checks emulator PID liveness and repeatedly
+  probes `cmd package list packages`, `sys.boot_completed=1`, and
+  `pidof system_server`; each probe timeout and the gate deadline are bounded
+  by the remaining outer script budget. An emulator exit or absent
+  `system_server` fails before install. Only after the gate passes does it run
+  a `10s`-bounded uninstall, an install bounded by the remaining script budget,
+  and Activity start, passing `--es accelerationMode "$ACCELERATION_MODE"` and
+  capturing the single `MOUI_ANDROID_PROOF` logcat line into
+  `artifacts/android/device-proof.json`.
+- The exit trap runs a `10s`-bounded `adb emu kill`, polls, then
+  `SIGTERM`/`SIGKILL`s the
   emulator PID so timed-out runs leave no orphan; the outer-deadline watchdog
   triggers the same cleanup.
 - Missing or inaccessible `/dev/kvm` is never a pre-launch skip. The runner
@@ -153,18 +161,23 @@ node scripts/android/check-device-proof.mjs artifacts/android/device-proof.json
   `avdmanager`, AVD or proof-APK creation failure, an emulator that exits
   immediately or reports acceleration unsupported, or an expired bounded
   boot deadline. Once the emulator boots, an expired outer deadline, failed
-  install, Activity start, presentation, checksum mismatch, missing readback,
-  failed
-  `android.text` check, or expired proof deadline writes `status: "failed"`
-  and exits nonzero; it is never converted to `skipped`. The sole post-boot
-  `skipped` path is PackageManager readiness: if `packageService unavailable`
-  persists for the bounded interval after `sys.boot_completed=1`, the report
-  records `status: "skipped"`, `bootStatus: "completed"`,
+  install, Activity start, presentation, checksum mismatch, missing readback
+  or `MOUI_ANDROID_PROOF` report, or failed `android.text` check writes
+  `status: "failed"` and exits nonzero. Post-boot honest skips are limited to
+  PackageManager readiness and concrete software-TCG `system_server` death.
+  PackageManager readiness records `bootStatus: "completed"`,
   `sysBootCompleted: "1"`, `packageServiceStatus: "unavailable"`, measured
-  `packageServiceWaitSeconds` and bounded
-  `packageServiceWaitBoundSeconds`, null checksums/readback/text fields, and
-  concrete boot/package/acceleration provenance; it exits zero only in that
-  bounded case.
+  `packageServiceWaitSeconds` and bounded `packageServiceWaitBoundSeconds`
+  after the readiness bound expires. Post-readiness instability skips require
+  software-TCG mode/flag/env, a live emulator, concrete package-service death
+  (`Can't find service: package` or `Failure calling service package:
+  Broken pipe`) or empty `pidof system_server` while the emulator remained
+  alive, and logcat `Watchdog` kill or `DeadSystemException` evidence. An
+  install-stage skip additionally requires package-service death and rejects
+  hidden `INSTALL_FAILED_*`, permission/space, APK/missing-file, Activity,
+  checksum, presentation, readback, or `android.text` failures. KVM runs and
+  genuine failures never use the instability skip. In every skip, checksums,
+  readback, Activity, and text proof fields are null.
 - `device-proof.json` keeps emulator API/image/ABI, AVD name, boot status and
   duration, `sysBootCompleted`, emulator/adb versions, and adds
   `accelerationMode` (`kvm`, `tcg-software`, or `unknown`), `accelerationFlag`,
@@ -180,8 +193,16 @@ node scripts/android/check-device-proof.mjs artifacts/android/device-proof.json
   require `packageService unavailable`, `bootStatus=completed`,
   `sysBootCompleted=1`, `bootDurationSeconds=`, `packageServiceStatus=`,
   `packageWaitSeconds=`, and `packageWaitBoundSeconds=` matching the report
-  fields. `check-device-proof.mjs` accepts only a validator-clean passed report
-  or explicit honest `SKIP`; failed reports and mismatches exit nonzero.
+  fields. Post-readiness instability skips additionally require `system_server`
+  evidence, logcat `Watchdog`/`DeadSystemException`, package-service death or
+  emulator-alive `pidof system_server` absence, `stabilityGateBoundSeconds=`
+  and `stabilityGateElapsedSeconds=`, plus `installBoundSeconds=` and
+  `installElapsedSeconds=` for install-stage skips; `deadline`/`elapsed` must
+  match the stage bound. `check-device-proof.mjs` accepts only a
+  validator-clean passed report or explicit honest `SKIP` (printed as
+  `Android device proof honest SKIP`); failed reports, ready-status completed
+  boot skips, KVM instability skips, missing tokens, and mismatched wait/bound
+  fields exit nonzero.
 
 This is a CPU-rendered emulator route-level proof. It does not claim a physical
 Android device, physical GPU behavior, GLES runtime evidence, or L3 maturity.
@@ -249,11 +270,34 @@ baseline/presented/PixelCopy checksums under
 `android-emulator-software-tcg-not-physical-device-L3`; the cleanup trap killed
 the emulator. No booted runtime proof was observed.
 
+On PR #123 CI run `52742746849` attempt 1 (Android job `163239805429`, runner
+`1000005148`, job failure `11:42:41Z`-`11:56:25Z`, failing step 19
+`11:45:51Z`-`11:56:17Z`), the managed TCG emulator booted in `586s` with
+`tcg-software`, `-accel off`, and `ANDROID_I_WANT_MY_TCG=yes`; PackageManager
+readiness reported `ready` after `6s` under a `60s` bound. The logcat then
+recorded `12-30 11:56:02.879` `Watchdog: *** WATCHDOG KILLING SYSTEM PROCESS`,
+`11:56:03.369` `Watchdog: *** GOODBYE!`, and `11:56:11.760`
+`AndroidRuntime: DeadSystemException: The system died`. The install printed
+`Failure calling service package: Broken pipe (32)` and `cmd: Can't find
+service: package`. `device-proof.json` was `status: "failed"` with all proof
+fields `null` under `android-emulator-software-tcg-not-physical-device-L3`
+(artifact `moui-sun-android-device-proof` id `18237897660`; companion
+`moui-sun-android-proof` id `18237019538`). The bounded pre-install stability
+gate now rechecks PackageManager, `sys.boot_completed=1`, and
+`system_server` liveness before install so this post-readiness instability is
+detected and recorded as an explicit honest `SKIP:` with stage bounds rather
+than a generic failed install; it never synthesizes proof fields or claims a
+passed runtime proof.
+
 Android therefore remains `partial`, not `supported`. The checked-in managed
 emulator harness and APK gate replace the old configured-device assumption, but
 the route stays `partial` until a booted run (KVM or software TCG) observes
 `device-proof.json` status `passed` with matching checksums, `textStatus` 0,
-and concrete `android.text` metrics; an explicit SKIP never promotes the route.
+and concrete `android.text` metrics; PR #123 booted but lost `system_server`
+before install, and an explicit SKIP never promotes the route. The Android
+job also has not recorded a passed managed-emulator presentation, PixelCopy,
+or `android.text` proof, so no Android runtime parity, physical-device L3,
+hardware GPU, timing, gate-pass, or superiority claim follows.
 The Android CI job timeout is `75` minutes and the managed-emulator proof step
 timeout is `30` minutes, so the bounded 900s TCG boot and cleanup are not cut
 off by job-timeout-only cancellation.

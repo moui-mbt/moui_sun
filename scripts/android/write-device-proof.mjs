@@ -4,8 +4,9 @@
 // DeviceProofActivity. A booted emulator whose report is missing, malformed,
 // checksum-mismatched, or text-empty is a failure, never a skip. A booted
 // emulator whose PackageManager service never becomes ready within the
-// bounded readiness interval is recorded as an explicit skip with booted and
-// package-service provenance.
+// bounded readiness interval, or whose software-TCG system_server dies after
+// readiness with concrete Watchdog/logcat/service evidence, is recorded as an
+// explicit skip with booted and bounded provenance.
 
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
@@ -26,6 +27,8 @@ export const ACCELERATION_FLAGS = [
 export const ACCELERATION_ENVS = ["none", "ANDROID_I_WANT_MY_TCG=yes"];
 export const PACKAGE_SERVICE_STATUSES = ["ready", "unavailable"];
 export const PACKAGE_READINESS_TIMEOUT_CAP_SECONDS = 60;
+export const STABILITY_GATE_TIMEOUT_CAP_SECONDS = 15;
+export const SCRIPT_TIMEOUT_CAP_SECONDS = 1740;
 export const BOOT_STATUSES = [
   "not-booted",
   "completed",
@@ -35,6 +38,9 @@ export const BOOT_STATUSES = [
   "script-deadline",
 ];
 export const DEVICE_PROOF_KIND = "moui-sun-android-device-proof";
+const PACKAGE_WAIT_GRACE_SECONDS = 6;
+const STABILITY_GATE_GRACE_SECONDS = 5;
+const INSTALL_GRACE_SECONDS = 5;
 
 export function evidenceBoundaryForAccelerationMode(mode) {
   if (mode === "tcg-software") {
@@ -430,6 +436,16 @@ function validatePackageServiceMetadata(report, errors) {
       `packageServiceWaitBoundSeconds is ${String(report.packageServiceWaitBoundSeconds)}, expected a positive finite number at most ${PACKAGE_READINESS_TIMEOUT_CAP_SECONDS}`,
     );
   }
+  if (
+    finiteNumber(report.packageServiceWaitSeconds) &&
+    finiteNumber(report.packageServiceWaitBoundSeconds) &&
+    report.packageServiceWaitSeconds >
+      report.packageServiceWaitBoundSeconds + PACKAGE_WAIT_GRACE_SECONDS
+  ) {
+    errors.push(
+      `packageServiceWaitSeconds ${report.packageServiceWaitSeconds} exceeds packageServiceWaitBoundSeconds ${report.packageServiceWaitBoundSeconds} plus ${PACKAGE_WAIT_GRACE_SECONDS}s probe grace`,
+    );
+  }
   if (report.bootStatus !== "completed") {
     errors.push(
       `packageServiceStatus=${status} requires bootStatus=completed, got ${String(report.bootStatus)}`,
@@ -439,6 +455,302 @@ function validatePackageServiceMetadata(report, errors) {
     errors.push(
       `packageServiceStatus=${status} requires sysBootCompleted "1", got ${String(report.sysBootCompleted)}`,
     );
+  }
+}
+
+function unrelatedFailureClaim(reason) {
+  const patterns = [
+    /\bINSTALL_(?:PARSE_)?FAILED_[A-Z0-9_]*\b/i,
+    /\bFailure\s*\[[^\]\n]{0,200}(?:FAILED|DENIED|permission|storage|security|signature|invalid)[^\]\n]{0,200}\]/i,
+    /\b(?:permission denied|securityexception|no space left|insufficient (?:storage|space)|enospc|invalid apk|not a valid apk|failed to parse|signature (?:invalid|mismatch))\b/i,
+    /\b(?:proof\s+)?Activity\b[^;]{0,160}\b(?:could not|fail(?:ed|ure)?|error|unable|not started|did not start)\b/,
+    /\bam start\b[^;]{0,160}\b(?:fail(?:ed|ure)?|error|unable|not start)/i,
+    /\b(?:checksum|presentation|android\.text|pixelcopy|readback|moui_android_proof)\b[^;]{0,160}\b(?:mismatch|fail(?:ed|ure)?|missing|empty|absent|not emitted|no report|error|invalid)\b/i,
+  ];
+  for (const pattern of patterns) {
+    const match = reason.match(pattern);
+    if (match !== null) {
+      return match[0];
+    }
+  }
+  return null;
+}
+
+function validateCompletedBootSkipReason(reason, report, errors) {
+  if (!reason.includes("packageService unavailable")) {
+    errors.push(
+      "a package-readiness skipped report reason must include packageService unavailable",
+    );
+  }
+  if (!/\bbootStatus=completed\b/.test(reason)) {
+    errors.push(
+      "a package-readiness skipped report reason must include bootStatus=completed",
+    );
+  }
+  const sysBootToken = reason.match(/\bsysBootCompleted=(\d+)\b/);
+  if (sysBootToken === null || sysBootToken[1] !== "1") {
+    errors.push(
+      "a package-readiness skipped report reason must include sysBootCompleted=1",
+    );
+  }
+  if (
+    !finiteNumber(report.bootDurationSeconds) ||
+    report.bootDurationSeconds < 0
+  ) {
+    errors.push(
+      "bootDurationSeconds must record elapsed seconds for a package-readiness skip",
+    );
+  }
+  const bootDurationToken = reason.match(/\bbootDurationSeconds=(\d+)\b/);
+  if (bootDurationToken === null) {
+    errors.push(
+      "a package-readiness skipped report reason must include bootDurationSeconds=<seconds>",
+    );
+  } else if (
+    finiteNumber(report.bootDurationSeconds) &&
+    Number(bootDurationToken[1]) !== report.bootDurationSeconds
+  ) {
+    errors.push(
+      `a package-readiness skipped report reason says bootDurationSeconds=${bootDurationToken[1]}, but the report field is ${report.bootDurationSeconds}`,
+    );
+  }
+  if (report.packageServiceStatus !== "unavailable") {
+    errors.push(
+      `a completed boot skipped report requires packageServiceStatus=unavailable, got ${String(report.packageServiceStatus)}`,
+    );
+  }
+  const packageStatusToken = reason.match(
+    /\bpackageServiceStatus=(ready|unavailable)\b/,
+  );
+  if (packageStatusToken === null) {
+    errors.push(
+      "a package-readiness skipped report reason must include packageServiceStatus=unavailable",
+    );
+  } else if (packageStatusToken[1] !== "unavailable") {
+    errors.push(
+      `a completed boot skipped report reason must record packageServiceStatus=unavailable, got packageServiceStatus=${packageStatusToken[1]}`,
+    );
+  } else if (packageStatusToken[1] !== report.packageServiceStatus) {
+    errors.push(
+      `a package-readiness skipped report reason says packageServiceStatus=${packageStatusToken[1]}, but the report field is ${report.packageServiceStatus}`,
+    );
+  }
+  const waitToken = reason.match(/\bpackageWaitSeconds=(\d+)\b/);
+  if (waitToken === null) {
+    errors.push(
+      "a package-readiness skipped report reason must include packageWaitSeconds=<seconds>",
+    );
+  } else if (
+    finiteNumber(report.packageServiceWaitSeconds) &&
+    Number(waitToken[1]) !== report.packageServiceWaitSeconds
+  ) {
+    errors.push(
+      `a package-readiness skipped report reason says packageWaitSeconds=${waitToken[1]}, but the report field is ${report.packageServiceWaitSeconds}`,
+    );
+  }
+  const packageBoundToken = reason.match(
+    /\bpackageWaitBoundSeconds=(\d+)\b/,
+  );
+  if (packageBoundToken === null) {
+    errors.push(
+      "a package-readiness skipped report reason must include packageWaitBoundSeconds=<seconds>",
+    );
+  } else if (
+    finiteNumber(report.packageServiceWaitBoundSeconds) &&
+    Number(packageBoundToken[1]) !== report.packageServiceWaitBoundSeconds
+  ) {
+    errors.push(
+      `a package-readiness skipped report reason says packageWaitBoundSeconds=${packageBoundToken[1]}, but the report field is ${report.packageServiceWaitBoundSeconds}`,
+    );
+  }
+  if (waitToken !== null && packageBoundToken !== null) {
+    const reasonWait = Number(waitToken[1]);
+    const reasonBound = Number(packageBoundToken[1]);
+    if (reasonWait > reasonBound + PACKAGE_WAIT_GRACE_SECONDS) {
+      errors.push(
+        `a completed boot skipped report reason says packageWaitSeconds=${reasonWait} exceeds packageWaitBoundSeconds=${reasonBound} plus ${PACKAGE_WAIT_GRACE_SECONDS}s probe grace`,
+      );
+    }
+  }
+
+  const unrelatedFailure = unrelatedFailureClaim(reason);
+  if (unrelatedFailure !== null) {
+    errors.push(
+      `a completed boot skipped report must not hide an unrelated failure: ${unrelatedFailure}`,
+    );
+  }
+
+  const deadlineToken = reason.match(/\bdeadline=(\d+)s\b/);
+  const elapsedToken = reason.match(/\belapsed=(\d+)s\b/);
+  const claimsPostReadinessInstability =
+    /\bsystem_server\b|stabilityGateBoundSeconds=|stabilityGateElapsedSeconds=|installBoundSeconds=|installElapsedSeconds=|\bWatchdog\b|\bDeadSystemException\b|during the bounded proof APK install/i.test(
+      reason,
+    );
+  if (!claimsPostReadinessInstability) {
+    if (
+      deadlineToken !== null &&
+      finiteNumber(report.packageServiceWaitBoundSeconds) &&
+      Number(deadlineToken[1]) !== report.packageServiceWaitBoundSeconds
+    ) {
+      errors.push(
+        `a package-readiness skipped report reason says deadline=${deadlineToken[1]}s, but packageServiceWaitBoundSeconds=${report.packageServiceWaitBoundSeconds}`,
+      );
+    }
+    if (
+      elapsedToken !== null &&
+      finiteNumber(report.packageServiceWaitSeconds) &&
+      Number(elapsedToken[1]) !== report.packageServiceWaitSeconds
+    ) {
+      errors.push(
+        `a package-readiness skipped report reason says elapsed=${elapsedToken[1]}s, but packageServiceWaitSeconds=${report.packageServiceWaitSeconds}`,
+      );
+    }
+    return;
+  }
+
+  if (report.accelerationMode !== "tcg-software") {
+    errors.push(
+      `a post-readiness system_server instability skip requires accelerationMode=tcg-software, got ${String(report.accelerationMode)}; KVM runs must remain failed`,
+    );
+  }
+  if (
+    report.accelerationFlag !== "-accel off" &&
+    report.accelerationFlag !== "-no-accel"
+  ) {
+    errors.push(
+      `a post-readiness system_server instability skip requires accelerationFlag=-accel off or -no-accel, got ${String(report.accelerationFlag)}`,
+    );
+  }
+  if (report.accelerationEnv !== "ANDROID_I_WANT_MY_TCG=yes") {
+    errors.push(
+      `a post-readiness system_server instability skip requires accelerationEnv=ANDROID_I_WANT_MY_TCG=yes, got ${String(report.accelerationEnv)}`,
+    );
+  }
+  if (!/\bsystem_server\b/.test(reason)) {
+    errors.push(
+      "a post-readiness software-TCG instability skip reason must include system_server evidence",
+    );
+  }
+  const packageServiceDeathEvidence =
+    /\b(?:Can'?t|Can not|Cannot) find service:?\s*package\b/i.test(reason) ||
+    /\bFailure calling service package\b/i.test(reason) ||
+    /\bpackage service evidence:[^;]{0,100}\bBroken pipe\b/i.test(
+      reason,
+    );
+  const pidofAbsentEvidence =
+    /\bpidof system_server\b[^;]{0,120}\b(?:empty|absent|no output|not found)\b/i.test(
+      reason,
+    ) &&
+    /\bemulator\b[^;]{0,80}\balive\b/i.test(reason);
+  if (!packageServiceDeathEvidence && !pidofAbsentEvidence) {
+    errors.push(
+      "a post-readiness software-TCG instability skip reason must include concrete package-service death evidence (Can't find service: package or Failure calling service package: Broken pipe) or pidof system_server empty/absent evidence while the emulator remained alive",
+    );
+  }
+  const installStage =
+    reason.includes("during the bounded proof APK install") ||
+    /\binstallBoundSeconds=|\binstallElapsedSeconds=/.test(reason);
+  if (installStage && !packageServiceDeathEvidence) {
+    errors.push(
+      "an install-stage software-TCG instability skip must include concrete package-service death evidence (Can't find service: package or Failure calling service package: Broken pipe)",
+    );
+  }
+  const logcatEvidence = /\blogcat\b/i.test(reason);
+  const watchdogKillEvidence =
+    /\bWatchdog\b[^;]{0,160}\b(?:kill(?:ed|ing)?|GOODBYE)\b/i.test(reason) ||
+    /\bWATCHDOG KILLING SYSTEM PROCESS\b/i.test(reason);
+  const deadSystemEvidence = /\bDeadSystemException\b/i.test(reason);
+  if (!logcatEvidence || (!watchdogKillEvidence && !deadSystemEvidence)) {
+    errors.push(
+      "a post-readiness software-TCG instability skip reason must include logcat Watchdog kill or DeadSystemException evidence",
+    );
+  }
+
+  const stabilityBoundToken = reason.match(
+    /\bstabilityGateBoundSeconds=(\d+)\b/,
+  );
+  const stabilityElapsedToken = reason.match(
+    /\bstabilityGateElapsedSeconds=(\d+)\b/,
+  );
+  if (stabilityBoundToken === null || stabilityElapsedToken === null) {
+    errors.push(
+      "a post-readiness system_server instability skip reason must include stabilityGateBoundSeconds=<seconds> and stabilityGateElapsedSeconds=<seconds>",
+    );
+  } else {
+    const stabilityBound = Number(stabilityBoundToken[1]);
+    const stabilityElapsed = Number(stabilityElapsedToken[1]);
+    if (
+      stabilityBound < 1 ||
+      stabilityBound > STABILITY_GATE_TIMEOUT_CAP_SECONDS
+    ) {
+      errors.push(
+        `stabilityGateBoundSeconds is ${stabilityBound}, expected 1..${STABILITY_GATE_TIMEOUT_CAP_SECONDS}`,
+      );
+    }
+    if (
+      stabilityElapsed < 0 ||
+      stabilityElapsed >
+        stabilityBound + STABILITY_GATE_GRACE_SECONDS
+    ) {
+      errors.push(
+        `stabilityGateElapsedSeconds is ${stabilityElapsed}, expected 0..${stabilityBound + STABILITY_GATE_GRACE_SECONDS}`,
+      );
+    }
+  }
+
+  if (installStage) {
+    const installBoundToken = reason.match(/\binstallBoundSeconds=(\d+)\b/);
+    const installElapsedToken = reason.match(/\binstallElapsedSeconds=(\d+)\b/);
+    if (installBoundToken === null || installElapsedToken === null) {
+      errors.push(
+        "a post-readiness install-stage instability skip reason must include installBoundSeconds=<seconds> and installElapsedSeconds=<seconds>",
+      );
+    } else {
+      const installBound = Number(installBoundToken[1]);
+      const installElapsed = Number(installElapsedToken[1]);
+      if (installBound < 1 || installBound > SCRIPT_TIMEOUT_CAP_SECONDS) {
+        errors.push(
+          `installBoundSeconds is ${installBound}, expected 1..${SCRIPT_TIMEOUT_CAP_SECONDS}`,
+        );
+      }
+      if (
+        installElapsed < 0 ||
+        installElapsed > installBound + INSTALL_GRACE_SECONDS
+      ) {
+        errors.push(
+          `installElapsedSeconds is ${installElapsed}, expected 0..${installBound + INSTALL_GRACE_SECONDS}`,
+        );
+      }
+      if (
+        deadlineToken !== null &&
+        Number(deadlineToken[1]) !== installBound
+      ) {
+        errors.push(
+          `an install-stage instability skip reason says deadline=${deadlineToken[1]}s, but installBoundSeconds=${installBound}`,
+        );
+      }
+      if (
+        elapsedToken !== null &&
+        Number(elapsedToken[1]) !== installElapsed
+      ) {
+        errors.push(
+          `an install-stage instability skip reason says elapsed=${elapsedToken[1]}s, but installElapsedSeconds=${installElapsed}`,
+        );
+      }
+    }
+  } else if (stabilityBoundToken !== null && stabilityElapsedToken !== null) {
+    const stabilityBound = Number(stabilityBoundToken[1]);
+    const stabilityElapsed = Number(stabilityElapsedToken[1]);
+    if (deadlineToken !== null && Number(deadlineToken[1]) !== stabilityBound) {
+      errors.push(
+        `a stability-gate instability skip reason says deadline=${deadlineToken[1]}s, but stabilityGateBoundSeconds=${stabilityBound}`,
+      );
+    }
+    if (elapsedToken !== null && Number(elapsedToken[1]) !== stabilityElapsed) {
+      errors.push(
+        `a stability-gate instability skip reason says elapsed=${elapsedToken[1]}s, but stabilityGateElapsedSeconds=${stabilityElapsed}`,
+      );
+    }
   }
 }
 
@@ -723,105 +1035,7 @@ export function validateDeviceProofReport(report) {
         );
       }
       if (packageReadinessSkip) {
-        if (!report.reason.includes("packageService unavailable")) {
-          errors.push(
-            "a package-readiness skipped report reason must include packageService unavailable",
-          );
-        }
-        if (!/\bbootStatus=completed\b/.test(report.reason)) {
-          errors.push(
-            "a package-readiness skipped report reason must include bootStatus=completed",
-          );
-        }
-        const sysBootToken = report.reason.match(/\bsysBootCompleted=(\d+)\b/);
-        if (sysBootToken === null || sysBootToken[1] !== "1") {
-          errors.push(
-            "a package-readiness skipped report reason must include sysBootCompleted=1",
-          );
-        }
-        if (
-          !finiteNumber(report.bootDurationSeconds) ||
-          report.bootDurationSeconds < 0
-        ) {
-          errors.push(
-            "bootDurationSeconds must record elapsed seconds for a package-readiness skip",
-          );
-        }
-        const bootDurationToken = report.reason.match(
-          /\bbootDurationSeconds=(\d+)\b/,
-        );
-        if (bootDurationToken === null) {
-          errors.push(
-            "a package-readiness skipped report reason must include bootDurationSeconds=<seconds>",
-          );
-        } else if (
-          finiteNumber(report.bootDurationSeconds) &&
-          Number(bootDurationToken[1]) !== report.bootDurationSeconds
-        ) {
-          errors.push(
-            `a package-readiness skipped report reason says bootDurationSeconds=${bootDurationToken[1]}, but the report field is ${report.bootDurationSeconds}`,
-          );
-        }
-        const packageStatusToken = report.reason.match(
-          /\bpackageServiceStatus=(ready|unavailable)\b/,
-        );
-        if (packageStatusToken === null) {
-          errors.push(
-            "a package-readiness skipped report reason must include packageServiceStatus=unavailable",
-          );
-        } else if (packageStatusToken[1] !== report.packageServiceStatus) {
-          errors.push(
-            `a package-readiness skipped report reason says packageServiceStatus=${packageStatusToken[1]}, but the report field is ${report.packageServiceStatus}`,
-          );
-        }
-        const waitToken = report.reason.match(/\bpackageWaitSeconds=(\d+)\b/);
-        if (waitToken === null) {
-          errors.push(
-            "a package-readiness skipped report reason must include packageWaitSeconds=<seconds>",
-          );
-        } else if (
-          finiteNumber(report.packageServiceWaitSeconds) &&
-          Number(waitToken[1]) !== report.packageServiceWaitSeconds
-        ) {
-          errors.push(
-            `a package-readiness skipped report reason says packageWaitSeconds=${waitToken[1]}, but the report field is ${report.packageServiceWaitSeconds}`,
-          );
-        }
-        const boundToken = report.reason.match(
-          /\bpackageWaitBoundSeconds=(\d+)\b/,
-        );
-        if (boundToken === null) {
-          errors.push(
-            "a package-readiness skipped report reason must include packageWaitBoundSeconds=<seconds>",
-          );
-        } else if (
-          finiteNumber(report.packageServiceWaitBoundSeconds) &&
-          Number(boundToken[1]) !== report.packageServiceWaitBoundSeconds
-        ) {
-          errors.push(
-            `a package-readiness skipped report reason says packageWaitBoundSeconds=${boundToken[1]}, but the report field is ${report.packageServiceWaitBoundSeconds}`,
-          );
-        }
-        const deadlineToken = report.reason.match(/\bdeadline=(\d+)s\b/);
-        if (
-          deadlineToken !== null &&
-          finiteNumber(report.packageServiceWaitBoundSeconds) &&
-          Number(deadlineToken[1]) !== report.packageServiceWaitBoundSeconds
-        ) {
-          errors.push(
-            `a package-readiness skipped report reason says deadline=${deadlineToken[1]}s, but packageServiceWaitBoundSeconds=${report.packageServiceWaitBoundSeconds}`,
-          );
-        }
-        const elapsedToken = report.reason.match(/\belapsed=(\d+)s\b/);
-        if (
-          elapsedToken !== null &&
-          finiteNumber(report.packageServiceWaitSeconds) &&
-          Number(elapsedToken[1]) !== report.packageServiceWaitSeconds
-        ) {
-          errors.push(
-            `a package-readiness skipped report reason says elapsed=${elapsedToken[1]}s, but packageServiceWaitSeconds=${report.packageServiceWaitSeconds}`,
-          );
-        }
+        validateCompletedBootSkipReason(report.reason, report, errors);
       }
     }
     if (

@@ -113,3 +113,19 @@ select_package_readiness_timeout() {
     PACKAGE_READINESS_TIMEOUT=60
   fi
 }
+
+select_stability_timeout() {
+  local timeout_override="${1:-}"
+
+  STABILITY_TIMEOUT_CAP=15
+  if [[ -z "$timeout_override" ]]; then
+    STABILITY_TIMEOUT=10
+  elif [[ "$timeout_override" =~ ^[1-9][0-9]*$ ]]; then
+    STABILITY_TIMEOUT="$timeout_override"
+    if (( STABILITY_TIMEOUT > STABILITY_TIMEOUT_CAP )); then
+      STABILITY_TIMEOUT="$STABILITY_TIMEOUT_CAP"
+    fi
+  else
+    STABILITY_TIMEOUT=10
+  fi
+}

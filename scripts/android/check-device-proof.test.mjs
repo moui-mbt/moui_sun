@@ -127,6 +127,48 @@ function packageReadinessSkipReport(overrides = {}) {
   };
 }
 
+function postReadinessSkipReason(stage) {
+  const stageText =
+    stage === "install"
+      ? "during the bounded proof APK install"
+      : "before proof install during the 10s bounded pre-install stability gate";
+  const installTokens =
+    stage === "install"
+      ? "; installBoundSeconds=170; installElapsedSeconds=4"
+      : "";
+  const deadline = stage === "install" ? "170s" : "10s";
+  const elapsed = stage === "install" ? "4s" : "2s";
+  return (
+    "SKIP: the software-TCG Android emulator's system_server died after PackageManager readiness " +
+    stageText +
+    ": packageService unavailable; PackageManager ready after 6s under a 60s bound; " +
+    "package service evidence: Failure calling service package: Broken pipe (32); " +
+    "cmd: Can't find service: package; " +
+    "pidof system_server empty while the emulator remained alive; " +
+    "logcat Watchdog kill evidence (Watchdog/WATCHDOG KILLING SYSTEM PROCESS or GOODBYE); " +
+    "logcat DeadSystemException; bootStatus=completed; sysBootCompleted=1; " +
+    "bootDurationSeconds=586; packageServiceStatus=unavailable; " +
+    "packageWaitSeconds=6; packageWaitBoundSeconds=60; " +
+    "stabilityGateBoundSeconds=10; stabilityGateElapsedSeconds=2" +
+    installTokens +
+    "; accelerationMode=tcg-software; accelerationFlag=-accel off; " +
+    "accelerationEnv=ANDROID_I_WANT_MY_TCG=yes; " +
+    `deadline=${deadline}; elapsed=${elapsed}; inspect /runner.log`
+  );
+}
+
+function postReadinessSkipReport(stage, overrides = {}) {
+  return {
+    ...packageReadinessSkipReport(),
+    bootDurationSeconds: 586,
+    packageServiceStatus: "unavailable",
+    packageServiceWaitSeconds: 6,
+    packageServiceWaitBoundSeconds: 60,
+    reason: postReadinessSkipReason(stage),
+    ...overrides,
+  };
+}
+
 function installFailureReport() {
   return {
     ...packageReadinessSkipReport(),
@@ -136,6 +178,18 @@ function installFailureReport() {
     packageServiceWaitBoundSeconds: 60,
     reason:
       "adb install failed for the booted emulator and proof APK; inspect runner log",
+  };
+}
+
+function bootedFailureReport(reason, overrides = {}) {
+  return {
+    ...packageReadinessSkipReport(),
+    status: "failed",
+    packageServiceStatus: "ready",
+    packageServiceWaitSeconds: 6,
+    packageServiceWaitBoundSeconds: 60,
+    reason,
+    ...overrides,
   };
 }
 
@@ -176,6 +230,121 @@ test("gate accepts only honest passed, pre-boot SKIP, and package-readiness SKIP
   assert.match(packageSkip.stdout, /image=system-images;android-35/);
 });
 
+test("gate accepts honest post-readiness TCG system_server instability SKIPs for stability and install stages", () => {
+  for (const stage of ["stability", "install"]) {
+    const skip = runGate(postReadinessSkipReport(stage));
+    assert.equal(skip.status, 0, skip.stderr);
+    assert.match(skip.stdout, /Android device proof honest SKIP/);
+    assert.match(skip.stdout, /bootStatus=completed/);
+    assert.match(skip.stdout, /packageServiceStatus=unavailable/);
+    assert.match(skip.stdout, /packageWaitSeconds=6/);
+    assert.match(skip.stdout, /packageWaitBoundSeconds=60/);
+    assert.match(skip.stdout, /accelerationMode=tcg-software/);
+    assert.match(skip.stdout, /system_server died/);
+    assert.match(skip.stdout, /Watchdog/);
+    assert.doesNotMatch(skip.stdout, /Android emulator proof PASSED/);
+  }
+});
+
+test("gate rejects malformed or dishonest post-readiness instability SKIPs", () => {
+  const readyStatus = runGate(
+    postReadinessSkipReport("stability", { packageServiceStatus: "ready" }),
+  );
+  assert.equal(readyStatus.status, 1);
+  assert.match(readyStatus.stderr, /invalid/);
+  assert.match(readyStatus.stderr, /packageServiceStatus/);
+
+  const missingWatchdog = runGate(
+    postReadinessSkipReport("stability", {
+      reason: postReadinessSkipReason("stability").replace(
+        "logcat Watchdog kill evidence (Watchdog/WATCHDOG KILLING SYSTEM PROCESS or GOODBYE); logcat DeadSystemException; ",
+        "",
+      ),
+    }),
+  );
+  assert.equal(missingWatchdog.status, 1);
+  assert.match(missingWatchdog.stderr, /logcat Watchdog kill or DeadSystemException/);
+
+  const installPidofOnly = runGate(
+    postReadinessSkipReport("install", {
+      reason: postReadinessSkipReason("install")
+        .replace(
+          "package service evidence: Failure calling service package: Broken pipe (32); cmd: Can't find service: package; ",
+          "",
+        )
+        .replace(
+          "logcat Watchdog kill evidence (Watchdog/WATCHDOG KILLING SYSTEM PROCESS or GOODBYE); logcat DeadSystemException; ",
+          "logcat DeadSystemException; ",
+        ),
+    }),
+  );
+  assert.equal(installPidofOnly.status, 1);
+  assert.match(installPidofOnly.stderr, /install-stage software-TCG instability skip must include concrete package-service death evidence/);
+
+  const waitMismatch = runGate(
+    postReadinessSkipReport("stability", {
+      reason: postReadinessSkipReason("stability").replace(
+        "packageWaitSeconds=6",
+        "packageWaitSeconds=7",
+      ),
+    }),
+  );
+  assert.equal(waitMismatch.status, 1);
+  assert.match(waitMismatch.stderr, /packageWaitSeconds=7/);
+
+  const unsafeStabilityBound = runGate(
+    postReadinessSkipReport("stability", {
+      reason: postReadinessSkipReason("stability")
+        .replaceAll("stabilityGateBoundSeconds=10", "stabilityGateBoundSeconds=16")
+        .replace("deadline=10s", "deadline=16s"),
+    }),
+  );
+  assert.equal(unsafeStabilityBound.status, 1);
+  assert.match(unsafeStabilityBound.stderr, /stabilityGateBoundSeconds is 16/);
+
+  const kvmInstability = runGate(
+    postReadinessSkipReport("stability", {
+      accelerationMode: "kvm",
+      accelerationFlag: "-accel auto",
+      accelerationEnv: "none",
+      accelerationReason:
+        "/dev/kvm is readable/writable by runner; using KVM acceleration (-accel auto)",
+      evidenceBoundary: KVM_BOUNDARY,
+      reason: postReadinessSkipReason("stability")
+        .replace("software-TCG Android emulator", "KVM Android emulator")
+        .replace("accelerationMode=tcg-software", "accelerationMode=kvm")
+        .replace("accelerationFlag=-accel off", "accelerationFlag=-accel auto")
+        .replace(
+          "accelerationEnv=ANDROID_I_WANT_MY_TCG=yes",
+          "accelerationEnv=none",
+        ),
+    }),
+  );
+  assert.equal(kvmInstability.status, 1);
+  assert.match(kvmInstability.stderr, /requires accelerationMode=tcg-software, got kvm/);
+
+  const hiddenFailure = runGate(
+    postReadinessSkipReport("stability", {
+      reason:
+        postReadinessSkipReason("stability") +
+        "; INSTALL_FAILED_INSUFFICIENT_STORAGE",
+    }),
+  );
+  assert.equal(hiddenFailure.status, 1);
+  assert.match(hiddenFailure.stderr, /must not hide an unrelated failure/);
+
+  const nonNullProof = runGate(
+    postReadinessSkipReport("install", {
+      baselineChecksum: EXPECTED_CHECKSUM,
+      pixelCopyReadbackChecksum: EXPECTED_CHECKSUM,
+      textStatus: 0,
+      textMetrics: textMetrics(),
+    }),
+  );
+  assert.equal(nonNullProof.status, 1);
+  assert.match(nonNullProof.stderr, /must be null/);
+});
+
 test("gate fails checksum/text mismatches and real post-readiness failures", () => {
   const badChecksum = runGate({
     ...kvmPassedReport(),
@@ -192,6 +361,38 @@ test("gate fails checksum/text mismatches and real post-readiness failures", () 
   const installFailure = runGate(installFailureReport());
   assert.equal(installFailure.status, 1);
   assert.match(installFailure.stderr, /real mismatch\/error, not an honest SKIP/);
+
+  const activityFailure = runGate(
+    bootedFailureReport(
+      "the proof Activity could not be started on the booted emulator; inspect runner log",
+    ),
+  );
+  assert.equal(activityFailure.status, 1);
+  assert.match(activityFailure.stderr, /real mismatch\/error, not an honest SKIP/);
+
+  const checksumFailure = runGate(
+    bootedFailureReport(
+      "PixelCopy readback checksum 1 differs from native Sun baseline 2412021406753178770; inspect runner log",
+    ),
+  );
+  assert.equal(checksumFailure.status, 1);
+  assert.match(checksumFailure.stderr, /real mismatch\/error, not an honest SKIP/);
+
+  const androidTextFailure = runGate(
+    bootedFailureReport(
+      "android.text bridge failed to resolve Android runtime metrics; inspect runner log",
+    ),
+  );
+  assert.equal(androidTextFailure.status, 1);
+  assert.match(androidTextFailure.stderr, /real mismatch\/error, not an honest SKIP/);
+
+  const missingProofReport = runGate(
+    bootedFailureReport(
+      "the proof Activity emitted no MOUI_ANDROID_PROOF report within 90s; inspect runner log",
+    ),
+  );
+  assert.equal(missingProofReport.status, 1);
+  assert.match(missingProofReport.stderr, /real mismatch\/error, not an honest SKIP/);
 
   const outerDeadlineFailure = runGate({
     ...packageReadinessSkipReport(),
