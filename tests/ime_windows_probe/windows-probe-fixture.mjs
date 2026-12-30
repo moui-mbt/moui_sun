@@ -1,5 +1,6 @@
 import {
   ALL_FALSE_CLAIMS,
+  ALL_SKIP_STAGES,
   BUILD_PASSED_REASON,
   BUILD_REPORT_KIND,
   BUILD_REPORT_SCHEMA_VERSION,
@@ -31,6 +32,7 @@ import {
   NATIVE_REPORT_SCHEMA_VERSION,
   PASSED_CLAIMS,
   PASSED_REASON,
+  PROBE_SKIP_STAGES,
   PROBE_EXECUTABLE,
   PROBE_SOURCE,
   REPORT_KIND,
@@ -52,6 +54,8 @@ const clone = value => structuredClone(value);
 
 export const KEYBOARD_CATEGORY_GUID = "34745C63-B2F0-4784-8B67-5E12C8701A31";
 export const KEYBOARD_PROFILE_GUID = "00000000-0000-0000-0000-000000000001";
+export const KEYBOARD_PROFILE_GUID_0411 =
+  "00000000-0000-0000-0000-000000000002";
 export const INPUT_PROCESSOR_CLSID = "11111111-2222-3333-4444-555555555555";
 export const INPUT_PROCESSOR_PROFILE_GUID =
   "AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE";
@@ -70,28 +74,18 @@ export function makeEnvironment() {
 }
 
 function makeLoadedLayouts(externalPresent) {
-  if (!externalPresent) {
-    return [
-      {
-        languageIdHex: "0409",
-        isIme: false,
-        imeFileName: "",
-        isCurrent: true,
-      },
-    ];
-  }
   return [
     {
       languageIdHex: "0409",
-      isIme: false,
+      isIme: true,
       imeFileName: "",
-      isCurrent: true,
+      isCurrent: false,
     },
     {
-      languageIdHex: "0804",
+      languageIdHex: "0411",
       isIme: true,
-      imeFileName: "imectl.dll",
-      isCurrent: false,
+      imeFileName: externalPresent ? "imjp32.dll" : "",
+      isCurrent: true,
     },
   ];
 }
@@ -107,18 +101,27 @@ function makeTsfProfiles(externalPresent) {
     description: "",
   };
   if (!externalPresent) {
-    return [keyboardProfile];
+    return [];
   }
   return [
     keyboardProfile,
     {
       profileType: "input-processor",
-      langIdHex: "0804",
+      langIdHex: "0411",
       clsid: INPUT_PROCESSOR_CLSID,
       profileGuid: INPUT_PROCESSOR_PROFILE_GUID,
       categoryGuid: KEYBOARD_CATEGORY_GUID,
       active: true,
-      description: "Microsoft Pinyin IME",
+      description: "Microsoft Japanese IME",
+    },
+    {
+      profileType: "keyboard-layout",
+      langIdHex: "0411",
+      clsid: ZERO_GUID,
+      profileGuid: KEYBOARD_PROFILE_GUID_0411,
+      categoryGuid: KEYBOARD_CATEGORY_GUID,
+      active: false,
+      description: "",
     },
   ];
 }
@@ -128,7 +131,7 @@ export function makeObservation(options = {}) {
   const cursorPosition = cursorReported
     ? (options.cursorPosition ?? 1)
     : null;
-  const externalPresent = options.externalPresent === true;
+  const externalPresent = options.externalPresent !== false;
   const updateFlags = cursorReported
     ? [GCS_COMPSTR_FLAG, GCS_CURSORPOS_FLAG]
     : [GCS_COMPSTR_FLAG];
@@ -237,9 +240,9 @@ export function makeObservation(options = {}) {
       presenceCheckMethod: EXTERNAL_PRESENCE_CHECK_METHOD,
       loadedKeyboardLayoutCount: loadedLayouts.length,
       loadedImeLayoutCount: loadedLayouts.filter(
-        layout => layout.isIme || layout.imeFileName.length > 0,
+        layout => layout.imeFileName.length > 0,
       ).length,
-      currentKeyboardLayoutKlid: "00000409",
+      currentKeyboardLayoutKlid: "00000411",
       currentKeyboardLayoutIsIme: currentLayout.isIme,
       currentKeyboardLayoutImeFileName: currentLayout.imeFileName,
       loadedLayouts,
@@ -287,7 +290,11 @@ export function makeNativeReport(options = {}) {
     status,
     reason:
       options.reason ??
-      (status === "passed" ? PASSED_REASON : "native probe failed"),
+      (status === "passed"
+        ? PASSED_REASON
+        : status === "skipped"
+          ? PROBE_SKIP_STAGES["windows-composition-ime"]
+          : "native probe failed"),
     observation:
       options.observation === undefined
         ? status === "passed"
@@ -427,7 +434,7 @@ export function makeSkippedReport(options = {}) {
     kind: REPORT_KIND,
     platform: "windows",
     status: "skipped",
-    reason: BUILD_SKIP_STAGES[skippedStage],
+    reason: ALL_SKIP_STAGES[skippedStage],
     route: ROUTE,
     probeSource: PROBE_SOURCE,
     shimSource: SHIM_SOURCE,

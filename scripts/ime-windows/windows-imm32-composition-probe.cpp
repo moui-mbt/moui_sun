@@ -41,6 +41,8 @@ namespace {
 
 constexpr wchar_t kWindowClassName[] = L"MoUISunImm32CompositionProbeWindow";
 constexpr wchar_t kWindowTitle[] = L"MoUISunImm32CompositionProbeWindow";
+constexpr wchar_t kCompositionInputLayoutKlid[] = L"00000411";
+constexpr char kCompositionLanguageIdHex[] = "0411";
 constexpr wchar_t kCompositionString[] = L"\u00E9";
 constexpr wchar_t kEmptyCompositionString[] = L"";
 constexpr char kEvidenceBoundary[] =
@@ -69,6 +71,10 @@ constexpr char kExternalPresenceCheckMethod[] =
     "ITfInputProcessorProfiles.GetLanguageList+EnumLanguageProfiles+"
     "GetLanguageProfileDescription;GetKeyboardLayoutList+ImmIsIME+"
     "ImmGetIMEFileNameW+GetKeyboardLayoutNameW";
+constexpr char kCompositionPrerequisiteSkipReason[] =
+    "SKIP: Windows IMM32 composition prerequisite is unavailable: Microsoft "
+    "Japanese IME keyboard layout 00000411 or a real composition-capable IME "
+    "input processor is unavailable";
 constexpr size_t kMaxTsfLanguages = 64;
 constexpr size_t kMaxTsfProfiles = 512;
 constexpr size_t kMaxKeyboardLayouts = 64;
@@ -374,6 +380,70 @@ std::wstring uppercase_ascii(const std::string &value) {
   return out;
 }
 
+struct CompositionInputLayout {
+  bool attempted = false;
+  bool loadKeyboardLayoutReturn = false;
+  bool activateKeyboardLayoutReturn = false;
+  std::wstring activeKeyboardLayoutKlid;
+  bool immIsIme = false;
+  std::wstring imeFileName;
+  bool immGetPropertyObserved = false;
+  DWORD immSetCompStrPropertyFlags = 0;
+  bool compositionStringCapable = false;
+  bool prerequisiteAvailable = false;
+  bool apiFailure = false;
+  std::string apiFailureReason;
+};
+
+CompositionInputLayout activate_composition_input_layout() {
+  CompositionInputLayout layout;
+  layout.attempted = true;
+
+  HKL target = LoadKeyboardLayoutW(kCompositionInputLayoutKlid, KLF_ACTIVATE);
+  layout.loadKeyboardLayoutReturn = target != NULL;
+  if (!layout.loadKeyboardLayoutReturn) {
+    return layout;
+  }
+
+  HKL previous = ActivateKeyboardLayout(target, 0);
+  layout.activateKeyboardLayoutReturn = previous != NULL;
+
+  wchar_t klid[16] = {0};
+  if (GetKeyboardLayoutNameW(klid) == FALSE) {
+    layout.apiFailure = true;
+    layout.apiFailureReason =
+        "GetKeyboardLayoutNameW could not report the activated composition "
+        "keyboard layout";
+    return layout;
+  }
+  layout.activeKeyboardLayoutKlid =
+      uppercase_ascii(wide_to_ascii(std::wstring(klid)));
+
+  HKL active = GetKeyboardLayout(0);
+  layout.immIsIme = ImmIsIME(active) != FALSE;
+
+  wchar_t ime_name[260] = {0};
+  UINT ime_length =
+      ImmGetIMEFileNameW(active, ime_name, static_cast<UINT>(260));
+  if (ime_length > 0 && ime_length < 260) {
+    layout.imeFileName.assign(ime_name, ime_name + ime_length);
+  } else if (ime_length >= 260) {
+    layout.imeFileName.assign(ime_name, ime_name + 259);
+  }
+
+  layout.immGetPropertyObserved = true;
+  layout.immSetCompStrPropertyFlags = ImmGetProperty(active, IGP_SETCOMPSTR);
+  layout.compositionStringCapable =
+      (layout.immSetCompStrPropertyFlags & SCS_CAP_COMPSTR) != 0;
+  layout.prerequisiteAvailable =
+      layout.loadKeyboardLayoutReturn &&
+      layout.activateKeyboardLayoutReturn &&
+      layout.activeKeyboardLayoutKlid ==
+          std::wstring(kCompositionInputLayoutKlid) &&
+      layout.immIsIme && layout.compositionStringCapable;
+  return layout;
+}
+
 bool enumerate_external_presence(ExternalObservation *external,
                                  std::string *error) {
   external->presenceCheckAttempted = true;
@@ -434,7 +504,7 @@ bool enumerate_external_presence(ExternalObservation *external,
     } else if (length >= 260) {
       entry.imeFileName.assign(ime_name, ime_name + 259);
     }
-    if (entry.isIme || !entry.imeFileName.empty()) {
+    if (!entry.imeFileName.empty()) {
       external->loadedImeLayoutCount++;
     }
     external->loadedLayouts.push_back(entry);
@@ -674,6 +744,110 @@ int main(int argc, char **argv) {
       failure_reason = reason;
     }
   };
+
+  CompositionInputLayout input_layout = activate_composition_input_layout();
+  auto write_terminal_report = [](const std::string &probe_status,
+                                  const std::string &probe_reason) -> int {
+    std::ostringstream out;
+    out << "{\"schemaVersion\":1,"
+        << "\"kind\":\"moui-sun-ime-windows-imm32-composition-probe-native\","
+        << "\"platform\":\"windows\","
+        << "\"route\":" << json_escape_ascii(kRoute) << ","
+        << "\"source\":" << json_escape_ascii(kProbeSource) << ","
+        << "\"buildRoute\":" << json_escape_ascii(kBuildRoute) << ","
+        << "\"evidenceBoundary\":" << json_escape_ascii(kEvidenceBoundary)
+        << ",\"status\":" << json_escape_ascii(probe_status) << ","
+        << "\"reason\":" << json_escape_ascii(probe_reason) << ","
+        << "\"observation\":null}\n";
+    const std::string payload = out.str();
+    std::fwrite(payload.data(), 1, payload.size(), stdout);
+    std::fflush(stdout);
+    return probe_status == "failed" ? 1 : 0;
+  };
+
+  if (input_layout.apiFailure) {
+    std::fprintf(stderr,
+                 "IMM32 composition prerequisite failed: layoutLoaded=%s "
+                 "activateReturn=%s activeKlid=%s immIsIme=%s "
+                 "imeFileNamePresent=%s compositionStringCapable=%s\n",
+                 json_bool(input_layout.loadKeyboardLayoutReturn).c_str(),
+                 json_bool(input_layout.activateKeyboardLayoutReturn).c_str(),
+                 wide_to_ascii(input_layout.activeKeyboardLayoutKlid).c_str(),
+                 json_bool(input_layout.immIsIme).c_str(),
+                 json_bool(!input_layout.imeFileName.empty()).c_str(),
+                 json_bool(input_layout.compositionStringCapable).c_str());
+    return write_terminal_report("failed", input_layout.apiFailureReason);
+  }
+  if (!input_layout.prerequisiteAvailable) {
+    std::fprintf(stderr,
+                 "IMM32 composition prerequisite skip: layoutLoaded=%s "
+                 "activateReturn=%s activeKlid=%s immIsIme=%s "
+                 "imeFileNamePresent=%s compositionStringCapable=%s\n",
+                 json_bool(input_layout.loadKeyboardLayoutReturn).c_str(),
+                 json_bool(input_layout.activateKeyboardLayoutReturn).c_str(),
+                 wide_to_ascii(input_layout.activeKeyboardLayoutKlid).c_str(),
+                 json_bool(input_layout.immIsIme).c_str(),
+                 json_bool(!input_layout.imeFileName.empty()).c_str(),
+                 json_bool(input_layout.compositionStringCapable).c_str());
+    return write_terminal_report(
+        "skipped", std::string(kCompositionPrerequisiteSkipReason));
+  }
+
+  std::string external_error;
+  if (!enumerate_external_presence(&external, &external_error)) {
+    std::fprintf(stderr,
+                 "IMM32 composition prerequisite failed: external presence "
+                 "enumeration failed: %s\n",
+                 external_error.c_str());
+    return write_terminal_report("failed", external_error);
+  }
+
+  const bool external_current_matches =
+      external.currentKeyboardLayoutKlid ==
+          std::wstring(kCompositionInputLayoutKlid) &&
+      external.currentKeyboardLayoutIsIme == input_layout.immIsIme &&
+      external.currentKeyboardLayoutImeFileName ==
+          input_layout.imeFileName;
+  if (!external_current_matches) {
+    std::fprintf(stderr,
+                 "IMM32 composition prerequisite failed: activated Klid=%s "
+                 "reportedCurrentKlid=%s currentImmIsIme=%s "
+                 "currentImeFileNamePresent=%s\n",
+                 wide_to_ascii(input_layout.activeKeyboardLayoutKlid).c_str(),
+                 wide_to_ascii(external.currentKeyboardLayoutKlid).c_str(),
+                 json_bool(external.currentKeyboardLayoutIsIme).c_str(),
+                 json_bool(!external.currentKeyboardLayoutImeFileName.empty())
+                     .c_str());
+    return write_terminal_report(
+        "failed",
+        "activated Microsoft Japanese IME keyboard layout 00000411 was not "
+        "reported consistently by current layout enumeration");
+  }
+
+  bool target_active_tsf_profile = false;
+  for (const TsfProfileEntry &profile : external.tsfProfilesObserved) {
+    if (profile.profileType == "input-processor" && profile.active &&
+        profile.languageIdHex == std::string(kCompositionLanguageIdHex)) {
+      target_active_tsf_profile = true;
+    }
+  }
+  const bool real_ime_present =
+      !external.currentKeyboardLayoutImeFileName.empty() ||
+      target_active_tsf_profile;
+  if (!real_ime_present) {
+    std::fprintf(stderr,
+                 "IMM32 composition prerequisite skip: currentKlid=%s "
+                 "currentImmIsIme=%s currentImeFileNamePresent=%s "
+                 "targetActiveTsfProfile=%s activeInputProcessorCount=%d\n",
+                 wide_to_ascii(external.currentKeyboardLayoutKlid).c_str(),
+                 json_bool(external.currentKeyboardLayoutIsIme).c_str(),
+                 json_bool(!external.currentKeyboardLayoutImeFileName.empty())
+                     .c_str(),
+                 json_bool(target_active_tsf_profile).c_str(),
+                 external.activeInputProcessorProfileCount);
+    return write_terminal_report(
+        "skipped", std::string(kCompositionPrerequisiteSkipReason));
+  }
 
   himc.requestedCompositionString.assign(kCompositionString,
                                          kCompositionString +
@@ -1065,11 +1239,6 @@ int main(int argc, char **argv) {
   if (!cleanup.cleanupComplete) {
     fail("probe cleanup did not prove every window, context, and handle "
          "released or destroyed");
-  }
-
-  std::string external_error;
-  if (!enumerate_external_presence(&external, &external_error)) {
-    fail(external_error);
   }
 
   const bool passed = failure_reason.empty();

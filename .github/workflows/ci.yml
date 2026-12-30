@@ -1402,6 +1402,11 @@ jobs:
         shell: bash
         run: node scripts/ime-desktop/validate-report.mjs artifacts/ime-desktop/windows-build.json --platform windows
 
+      - name: Prepare Microsoft Japanese IME prerequisite for IMM32 composition probe
+        shell: pwsh
+        timeout-minutes: 5
+        run: pwsh -File scripts/ime-windows/prepare-im32-composition-ime.ps1
+
       - name: Build Windows hidden-window IMM32 composition probe
         shell: pwsh
         timeout-minutes: 5

@@ -7,10 +7,13 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 import {
+  ALL_SKIP_STAGES,
+  EXTERNAL_UNAVAILABLE_SKIP_REASON,
   MOUI_IME_ANCHOR_ABSENT,
   MOUI_IME_INVALID_PLATFORM_EVENT,
   MOUI_IME_OK,
   MOUI_IME_UNAVAILABLE,
+  PROBE_SKIP_STAGES,
   SHIM_INVALID_DISPATCH_REASON,
   SHIM_INVALID_RAW_REASON,
   observationChecksum,
@@ -107,13 +110,125 @@ test("valid external present-but-SKIP observation keeps skipped status", () => {
   assert.equal(validated.observation.externalSession.tsfSessionObserved, false);
 });
 
+test("passed observation requires layout 00000411 and real IME presence", () => {
+  const baseline = validateReportObject(makePassedReport());
+  assert.equal(baseline.status, "passed");
+  assert.equal(
+    baseline.observation.externalSession.currentKeyboardLayoutKlid,
+    "00000411",
+  );
+  assert.equal(
+    baseline.observation.externalSession.currentKeyboardLayoutIsIme,
+    true,
+  );
+  assert.equal(
+    baseline.observation.externalSession.currentKeyboardLayoutImeFileName,
+    "imjp32.dll",
+  );
+
+  const unavailable = makePassedReport({
+    observation: makeObservation({ externalPresent: false }),
+  });
+  const unavailableExternal = unavailable.observation.externalSession;
+  assert.equal(unavailableExternal.reason, EXTERNAL_UNAVAILABLE_SKIP_REASON);
+  assert.equal(unavailableExternal.loadedKeyboardLayoutCount, 2);
+  assert.equal(unavailableExternal.loadedImeLayoutCount, 0);
+  assert.equal(unavailableExternal.currentKeyboardLayoutKlid, "00000411");
+  assert.equal(unavailableExternal.currentKeyboardLayoutIsIme, true);
+  assert.equal(unavailableExternal.currentKeyboardLayoutImeFileName, "");
+  assert.equal(unavailableExternal.activeInputProcessorProfileCount, 0);
+  assert.throws(
+    () => validateReportObject(unavailable),
+    /requires a real IME file name or an active TSF input-processor profile for layout 00000411; ImmIsIME alone is insufficient/,
+  );
+
+  const wrongCurrent = makePassedReport();
+  const wrongExternal = wrongCurrent.observation.externalSession;
+  const current0409 = wrongExternal.loadedLayouts.find(
+    layout => layout.languageIdHex === "0409",
+  );
+  const layout0411 = wrongExternal.loadedLayouts.find(
+    layout => layout.languageIdHex === "0411",
+  );
+  current0409.isCurrent = true;
+  layout0411.isCurrent = false;
+  wrongExternal.currentKeyboardLayoutKlid = "00000409";
+  wrongExternal.currentKeyboardLayoutIsIme = current0409.isIme;
+  wrongExternal.currentKeyboardLayoutImeFileName = current0409.imeFileName;
+  assert.throws(
+    () => validateReportObject(wrongCurrent),
+    /must record the composition-capable Microsoft Japanese IME layout 00000411 as current/,
+  );
+
+  const rawImmIsImeFalse = makePassedReport();
+  const rawExternal = rawImmIsImeFalse.observation.externalSession;
+  rawExternal.currentKeyboardLayoutIsIme = false;
+  rawExternal.loadedLayouts.find(layout => layout.isCurrent).isIme = false;
+  assert.throws(
+    () => validateReportObject(rawImmIsImeFalse),
+    /must record the composition-capable Microsoft Japanese IME layout 00000411 as current/,
+  );
+});
+
+test("passed observation accepts active TSF profile or IMM32 filename as real presence", () => {
+  const activeTsfOnly = makePassedReport({
+    observation: makeObservation({
+      apply: observation => {
+        const external = observation.externalSession;
+        external.loadedLayouts.find(layout => layout.languageIdHex === "0411").imeFileName =
+          "";
+        external.currentKeyboardLayoutImeFileName = "";
+        external.loadedImeLayoutCount = 0;
+      },
+    }),
+  });
+  assert.equal(
+    activeTsfOnly.observation.externalSession.activeInputProcessorProfileCount,
+    1,
+  );
+  assert.equal(
+    activeTsfOnly.observation.externalSession.reason,
+    "SKIP: external Windows IME/TSF input-method session is present but deterministic focus and key injection are unavailable on this runner",
+  );
+  assert.equal(validateReportObject(activeTsfOnly).status, "passed");
+
+  const imm32FilenameOnly = makePassedReport({
+    observation: makeObservation({
+      apply: observation => {
+        const external = observation.externalSession;
+        external.tsfProfilesObserved = [];
+        external.tsfProfileCount = 0;
+        external.activeInputProcessorProfileCount = 0;
+      },
+    }),
+  });
+  assert.equal(
+    imm32FilenameOnly.observation.externalSession.currentKeyboardLayoutImeFileName,
+    "imjp32.dll",
+  );
+  assert.equal(
+    imm32FilenameOnly.observation.externalSession.activeInputProcessorProfileCount,
+    0,
+  );
+  assert.equal(validateReportObject(imm32FilenameOnly).status, "passed");
+});
+
 test("valid prerequisite SKIP report is accepted and never claims a pass", () => {
-  const report = makeSkippedReport({ skippedStage: "windows-host" });
-  const validated = validateReportObject(report);
-  assert.equal(validated.status, "skipped");
-  assert.equal(validated.observation, null);
-  assert.equal(validated.claims.apiCompositionStringObserved, false);
-  assert.equal(exitCodeForReport(validated), 0);
+  for (const skippedStage of Object.keys(ALL_SKIP_STAGES)) {
+    const report = makeSkippedReport({ skippedStage });
+    const validated = validateReportObject(report);
+    assert.equal(validated.status, "skipped");
+    assert.equal(validated.skippedStage, skippedStage);
+    assert.equal(validated.reason, ALL_SKIP_STAGES[skippedStage]);
+    assert.equal(validated.observation, null);
+    assert.equal(validated.claims.apiCompositionStringObserved, false);
+    assert.equal(exitCodeForReport(validated), 0);
+  }
+  const probeSkip = makeSkippedReport({ skippedStage: "windows-composition-ime" });
+  assert.equal(
+    probeSkip.reason,
+    PROBE_SKIP_STAGES["windows-composition-ime"],
+  );
 });
 
 test("valid native and build reports are accepted", () => {
@@ -406,7 +521,7 @@ test("TSF profile and keyboard layout enumeration invariants are enforced", () =
   );
 
   const countMismatch = makePassedReport();
-  countMismatch.observation.externalSession.loadedImeLayoutCount = 1;
+  countMismatch.observation.externalSession.loadedImeLayoutCount = 0;
   assert.throws(
     () => validateReportObject(countMismatch),
     /loadedImeLayoutCount mismatch/,
@@ -459,6 +574,32 @@ test("build report strict skip/pass/fail contracts", () => {
 test("native passed report requires pinned reason and strict observation", () => {
   const native = makeNativeReport();
   assert.equal(validateNativeReportObject(native).status, "passed");
+
+  const nativeSkip = makeNativeReport({ status: "skipped" });
+  assert.equal(validateNativeReportObject(nativeSkip).status, "skipped");
+  assert.equal(
+    nativeSkip.reason,
+    PROBE_SKIP_STAGES["windows-composition-ime"],
+  );
+  assert.equal(nativeSkip.observation, null);
+
+  const wrongSkipReason = makeNativeReport({
+    status: "skipped",
+    reason: "SKIP: unavailable",
+  });
+  assert.throws(
+    () => validateNativeReportObject(wrongSkipReason),
+    /native prerequisite SKIP reason must exactly match/,
+  );
+
+  const observationOnSkip = makeNativeReport({
+    status: "skipped",
+    observation: makeObservation(),
+  });
+  assert.throws(
+    () => validateNativeReportObject(observationOnSkip),
+    /native prerequisite SKIP report must not carry an observation/,
+  );
 
   const wrongReason = makeNativeReport();
   wrongReason.reason = "passed";

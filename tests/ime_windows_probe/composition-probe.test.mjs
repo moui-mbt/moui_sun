@@ -13,6 +13,7 @@ import {
   EXTERNAL_UNAVAILABLE_SKIP_REASON,
   EXTERNAL_PRESENT_SKIP_REASON,
   PASSED_CLAIMS,
+  PROBE_SKIP_STAGES,
   ROUTE,
   observationChecksum,
 } from "../../scripts/ime-windows/report-schema.mjs";
@@ -81,6 +82,15 @@ function failedNativeResponse(reason, observation = makeObservation()) {
     stdout: JSON.stringify(
       makeNativeReport({ status: "failed", reason, observation }),
     ),
+    stderr: "",
+    signal: null,
+  };
+}
+
+function skippedNativeResponse() {
+  return {
+    status: 0,
+    stdout: JSON.stringify(makeNativeReport({ status: "skipped" })),
     stderr: "",
     signal: null,
   };
@@ -170,13 +180,13 @@ test("runner normalizes reversed repeat observations to an identical checksum", 
   assert.equal(report.repeat.checksumIdentical, true);
   assert.deepEqual(
     report.observation.externalSession.loadedLayouts.map(layout => layout.languageIdHex),
-    ["0409", "0804"],
+    ["0409", "0411"],
   );
   assert.deepEqual(
     report.observation.externalSession.tsfProfilesObserved.map(
       profile => profile.langIdHex,
     ),
-    ["0409", "0804"],
+    ["0409", "0411", "0411"],
   );
   assert.equal(
     report.observation.externalSession.reason,
@@ -207,7 +217,7 @@ test("runner normalizes reversed repeat observations to an identical checksum", 
       savedNative.observation.externalSession.loadedLayouts.map(
         layout => layout.languageIdHex,
       ),
-      ["0409", "0804"],
+      ["0409", "0411"],
     );
   }
 
@@ -216,22 +226,28 @@ test("runner normalizes reversed repeat observations to an identical checksum", 
   assert.equal(validated.observationChecksum, expectedChecksum);
 });
 
-test("runner records unavailable external IME/TSF presence as exact SKIP fields", async () => {
+test("runner rejects a passed observation without a real IME input processor", async () => {
+  const unavailable = makeObservation({ externalPresent: false });
+  assert.equal(
+    unavailable.externalSession.reason,
+    EXTERNAL_UNAVAILABLE_SKIP_REASON,
+  );
   const { result, context } = await runScenario({
-    responses: [passedResponse(makeObservation()), passedResponse(makeObservation())],
+    responses: [passedResponse(unavailable), passedResponse(unavailable)],
   });
-  assert.equal(result.report.status, "passed");
-  assert.equal(result.exitCode, 0);
-  const external = result.report.observation.externalSession;
-  assert.equal(external.status, "skipped");
-  assert.equal(external.reason, EXTERNAL_UNAVAILABLE_SKIP_REASON);
-  assert.equal(external.loadedImeLayoutCount, 0);
-  assert.equal(external.activeInputProcessorProfileCount, 0);
-  assert.equal(external.keyInjectionAttempted, false);
-  assert.equal(external.focusAttempted, false);
-  assert.equal(result.report.claims.externalImeSessionObserved, false);
-  assert.equal(result.report.claims.externalTsfSessionObserved, false);
-  assert.equal(validateReportFile(context.outPath).status, "passed");
+  assert.equal(result.exitCode, 1);
+  assert.equal(result.report.status, "failed");
+  assert.equal(result.report.failureStage, "validation");
+  assert.match(
+    result.report.reason,
+    /passed observation requires a real IME file name or an active TSF input-processor profile for layout 00000411/,
+  );
+  assert.equal(result.report.observation, null);
+  assert.deepEqual(result.report.claims, ALL_FALSE_CLAIMS);
+  assert.throws(
+    () => validateReportFile(context.outPath),
+    /Windows hidden-window IMM32 composition probe failed/,
+  );
 });
 
 test("runner accepts cancel return false when empty-set read-back clears composition", async () => {
@@ -347,6 +363,55 @@ test("runner rejects composition string mismatch even when native reports passed
   assert.deepEqual(result.report.claims, ALL_FALSE_CLAIMS);
 });
 
+test("runner fails closed on empty composition read-back and retains actual native fields", async () => {
+  const emptyReadback = makeObservation({
+    cursorReported: true,
+    cursorPosition: 0,
+    apply: observation => {
+      observation.himc.observedCompositionString = "";
+      observation.himc.compositionStringEqual = false;
+      observation.himc.observedUtf16UnitCount = 0;
+      observation.himc.observedUtf16ByteCount = 0;
+    },
+  });
+
+  const fabricatedPass = await runScenario({
+    responses: [passedResponse(emptyReadback)],
+  });
+  assert.equal(fabricatedPass.result.exitCode, 1);
+  assert.equal(fabricatedPass.result.report.status, "failed");
+  assert.equal(fabricatedPass.result.report.failureStage, "validation");
+  assert.match(
+    fabricatedPass.result.report.reason,
+    /composition strings must both equal/,
+  );
+  assert.equal(fabricatedPass.result.report.observation, null);
+  assert.deepEqual(fabricatedPass.result.report.claims, ALL_FALSE_CLAIMS);
+
+  const failedRun = await runScenario({
+    responses: [
+      failedNativeResponse(
+        "ImmGetCompositionStringW(GCS_COMPSTR) did not return the set UTF-16 composition string",
+        emptyReadback,
+      ),
+    ],
+  });
+  assert.equal(failedRun.result.exitCode, 1);
+  assert.equal(failedRun.result.report.status, "failed");
+  assert.equal(failedRun.result.report.failureStage, "composition");
+  assert.equal(failedRun.result.report.observation, null);
+  assert.equal(failedRun.result.report.runs.length, 1);
+  const savedNative = JSON.parse(
+    fs.readFileSync(failedRun.result.report.runs[0].nativeJsonPath, "utf8"),
+  );
+  assert.equal(savedNative.observation.himc.observedCompositionString, "");
+  assert.equal(savedNative.observation.himc.compositionStringEqual, false);
+  assert.equal(savedNative.observation.himc.observedUtf16UnitCount, 0);
+  assert.equal(savedNative.observation.himc.observedUtf16ByteCount, 0);
+  assert.equal(savedNative.observation.himc.osCursorReported, true);
+  assert.equal(savedNative.observation.himc.osCursorPosition, 0);
+});
+
 test("runner fails repeat mismatch instead of promoting two different runs", async () => {
   const { result, context } = await runScenario({
     responses: [
@@ -372,6 +437,115 @@ test("runner fails repeat mismatch instead of promoting two different runs", asy
     () => validateReportFile(context.outPath),
     /Windows hidden-window IMM32 composition probe failed/,
   );
+});
+
+test("runner records native composition prerequisite SKIP twice without promoting to pass", async () => {
+  const { result, context, calls } = await runScenario({
+    responses: [skippedNativeResponse(), skippedNativeResponse()],
+  });
+  assert.equal(calls.length, 2);
+  assert.equal(result.exitCode, 0);
+  assert.equal(result.report.status, "skipped");
+  assert.equal(result.report.skippedStage, "windows-composition-ime");
+  assert.equal(
+    result.report.reason,
+    PROBE_SKIP_STAGES["windows-composition-ime"],
+  );
+  assert.equal(result.report.failureStage, null);
+  assert.equal(result.report.observation, null);
+  assert.equal(result.report.observationChecksum, null);
+  assert.equal(result.report.runs.length, 0);
+  assert.equal(result.report.repeat.requestedCount, 2);
+  assert.equal(result.report.repeat.attemptedRuns, 0);
+  assert.equal(result.report.repeat.passedRuns, 0);
+  assert.equal(result.report.repeat.identical, false);
+  assert.deepEqual(result.report.claims, ALL_FALSE_CLAIMS);
+  assert.equal(validateReportFile(context.outPath).status, "skipped");
+  for (const runIndex of [1, 2]) {
+    const nativeFile = path.join(
+      context.artifactDir,
+      `run-${runIndex}`,
+      "native-report.json",
+    );
+    assert.equal(fs.existsSync(nativeFile), true);
+    const saved = JSON.parse(fs.readFileSync(nativeFile, "utf8"));
+    assert.equal(saved.status, "skipped");
+    assert.equal(saved.reason, PROBE_SKIP_STAGES["windows-composition-ime"]);
+    assert.equal(saved.observation, null);
+  }
+});
+
+test("runner fails closed on malformed prerequisite SKIP reports", async () => {
+  const wrongReason = await runScenario({
+    responses: [
+      {
+        status: 0,
+        stdout: JSON.stringify(
+          makeNativeReport({ status: "skipped", reason: "SKIP: unavailable" }),
+        ),
+        stderr: "",
+        signal: null,
+      },
+    ],
+  });
+  assert.equal(wrongReason.result.exitCode, 1);
+  assert.equal(wrongReason.result.report.status, "failed");
+  assert.equal(wrongReason.result.report.failureStage, "validation");
+  assert.match(wrongReason.result.report.reason, /strict native report validation failed/);
+
+  const nonzeroExit = await runScenario({
+    responses: [
+      {
+        ...skippedNativeResponse(),
+        status: 1,
+      },
+    ],
+  });
+  assert.equal(nonzeroExit.result.exitCode, 1);
+  assert.equal(nonzeroExit.result.report.status, "failed");
+  assert.equal(nonzeroExit.result.report.failureStage, "native-output");
+  assert.match(nonzeroExit.result.report.reason, /reported skipped but exited with status 1/);
+
+  const observationOnSkip = await runScenario({
+    responses: [
+      {
+        status: 0,
+        stdout: JSON.stringify(
+          makeNativeReport({
+            status: "skipped",
+            observation: makeObservation(),
+          }),
+        ),
+        stderr: "",
+        signal: null,
+      },
+    ],
+  });
+  assert.equal(observationOnSkip.result.exitCode, 1);
+  assert.equal(observationOnSkip.result.report.failureStage, "validation");
+  assert.match(
+    observationOnSkip.result.report.reason,
+    /native prerequisite SKIP report must not carry an observation/,
+  );
+});
+
+test("runner rejects mixed prerequisite SKIP and passed repeat runs", async () => {
+  const { result } = await runScenario({
+    responses: [skippedNativeResponse(), passedResponse()],
+  });
+  assert.equal(result.exitCode, 1);
+  assert.equal(result.report.status, "failed");
+  assert.equal(result.report.failureStage, "repeat");
+  assert.match(
+    result.report.reason,
+    /repeat native probe runs disagreed on the composition IME prerequisite SKIP status/,
+  );
+  assert.deepEqual(
+    result.report.runs.map(run => run.status),
+    ["skipped", "passed"],
+  );
+  assert.equal(result.report.observation, null);
+  assert.deepEqual(result.report.claims, ALL_FALSE_CLAIMS);
 });
 
 test("runner fails on malformed native output", async () => {
@@ -619,11 +793,11 @@ test("normalizeObservation is deterministic and checksum ignores ephemeral field
   const normalized = normalizeObservation(reversed);
   assert.deepEqual(
     normalized.externalSession.loadedLayouts.map(layout => layout.languageIdHex),
-    ["0409", "0804"],
+    ["0409", "0411"],
   );
   assert.deepEqual(
     normalized.externalSession.tsfProfilesObserved.map(profile => profile.langIdHex),
-    ["0409", "0804"],
+    ["0409", "0411", "0411"],
   );
   assert.equal(
     observationChecksum(normalized),

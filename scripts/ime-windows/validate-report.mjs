@@ -13,6 +13,8 @@ import { fileURLToPath } from "node:url";
 
 import {
   ALL_FALSE_CLAIMS,
+  ALL_SKIP_STAGE_IDS,
+  ALL_SKIP_STAGES,
   BUILD_LOG_PATH,
   BUILD_PASSED_REASON,
   BUILD_REPORT_KIND,
@@ -23,6 +25,7 @@ import {
   CHECKSUM_ALGORITHM,
   CHECKSUM_SCOPE,
   COMPOSITION_STRING,
+  COMPOSITION_INPUT_LAYOUT_KLID,
   COMPOSITION_UTF16_BYTES,
   COMPOSITION_UTF16_UNITS,
   DELIVERY_ROUTE,
@@ -56,6 +59,7 @@ import {
   NATIVE_REPORT_SCHEMA_VERSION,
   PASSED_CLAIMS,
   PASSED_REASON,
+  PROBE_SKIP_STAGES,
   PROBE_EXECUTABLE,
   PROBE_SOURCE,
   REPORT_KIND,
@@ -761,7 +765,7 @@ function validateLoadedLayouts(external, file) {
     "observation.externalSession.loadedLayouts",
   );
   const computedImeCount = external.loadedLayouts.filter(
-    layout => layout.isIme || layout.imeFileName.length > 0,
+    layout => layout.imeFileName.length > 0,
   ).length;
   require(
     external.loadedImeLayoutCount === computedImeCount,
@@ -893,6 +897,22 @@ function validateExternalSession(external, file) {
       external.focusAttempted === false,
     `${file}: observation.externalSession must never claim a TSF session, composition, focus injection, or key injection`,
   );
+  require(
+    external.currentKeyboardLayoutKlid === COMPOSITION_INPUT_LAYOUT_KLID &&
+      external.currentKeyboardLayoutIsIme === true,
+    `${file}: passed observation must record the composition-capable Microsoft Japanese IME layout 00000411 as current`,
+  );
+  const activeTargetInputProcessor = external.tsfProfilesObserved.some(
+    profile =>
+      profile.profileType === EXTERNAL_PROFILE_TYPE_INPUT_PROCESSOR &&
+      profile.langIdHex === COMPOSITION_INPUT_LAYOUT_KLID.slice(-4) &&
+      profile.active === true,
+  );
+  require(
+    external.currentKeyboardLayoutImeFileName.length > 0 ||
+      activeTargetInputProcessor,
+    `${file}: passed observation requires a real IME file name or an active TSF input-processor profile for layout 00000411; ImmIsIME alone is insufficient`,
+  );
 }
 
 function validateCleanup(cleanup, file) {
@@ -962,6 +982,17 @@ export function validateNativeReportObject(nativeReport, file = "<native-report>
       nativeReport.evidenceBoundary === EVIDENCE_BOUNDARY,
     `${file}: native report must pin the probe route, source, build route, and boundary`,
   );
+  if (nativeReport.status === "skipped") {
+    require(
+      nativeReport.reason === PROBE_SKIP_STAGES["windows-composition-ime"],
+      `${file}: native prerequisite SKIP reason must exactly match the pinned prerequisite skip reason`,
+    );
+    require(
+      nativeReport.observation === null,
+      `${file}: native prerequisite SKIP report must not carry an observation`,
+    );
+    return nativeReport;
+  }
   if (nativeReport.status !== "passed") {
     throw new Error(
       `${file}: native Windows IMM32 composition probe failed: ${nativeReport.reason ?? "no reason"}`,
@@ -1246,11 +1277,11 @@ export function validateWindowsImm32CompositionReport(report, file = "<report>")
 
   if (report.status === "skipped") {
     require(
-      BUILD_SKIP_STAGE_IDS.includes(report.skippedStage),
-      `${file}: skipped report must identify a known prerequisite build stage`,
+      ALL_SKIP_STAGE_IDS.includes(report.skippedStage),
+      `${file}: skipped report must identify a known prerequisite skip stage`,
     );
     require(
-      report.reason === BUILD_SKIP_STAGES[report.skippedStage],
+      report.reason === ALL_SKIP_STAGES[report.skippedStage],
       `${file}: skipped report reason must exactly match the prerequisite skip reason`,
     );
     require(

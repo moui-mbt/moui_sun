@@ -55,6 +55,7 @@ export const EXPECTED_SYSTEM_LIBRARIES = Object.freeze([
 export const COMPOSITION_STRING = "é";
 export const COMPOSITION_UTF16_UNITS = 1;
 export const COMPOSITION_UTF16_BYTES = 2;
+export const COMPOSITION_INPUT_LAYOUT_KLID = "00000411";
 export const EXPECTED_EVENT_LABELS = Object.freeze([
   "start",
   "update",
@@ -141,6 +142,16 @@ export const BUILD_SKIP_STAGES = Object.freeze({
     "SKIP: Windows SDK IMM32/Win32/TSF headers or import libraries are unavailable",
 });
 export const BUILD_SKIP_STAGE_IDS = Object.freeze(Object.keys(BUILD_SKIP_STAGES));
+export const PROBE_SKIP_STAGES = Object.freeze({
+  "windows-composition-ime":
+    "SKIP: Windows IMM32 composition prerequisite is unavailable: Microsoft Japanese IME keyboard layout 00000411 or a real composition-capable IME input processor is unavailable",
+});
+export const PROBE_SKIP_STAGE_IDS = Object.freeze(Object.keys(PROBE_SKIP_STAGES));
+export const ALL_SKIP_STAGES = Object.freeze({
+  ...BUILD_SKIP_STAGES,
+  ...PROBE_SKIP_STAGES,
+});
+export const ALL_SKIP_STAGE_IDS = Object.freeze(Object.keys(ALL_SKIP_STAGES));
 
 export const PASSED_CLAIMS = Object.freeze({
   apiCompositionStringObserved: true,

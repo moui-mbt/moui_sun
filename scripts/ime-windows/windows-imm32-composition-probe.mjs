@@ -27,6 +27,7 @@ import {
   PASSED_REASON,
   PROBE_EXECUTABLE,
   PROBE_SOURCE,
+  PROBE_SKIP_STAGES,
   REPORT_KIND,
   REPORT_SCHEMA_VERSION,
   ROUTE,
@@ -259,6 +260,42 @@ export function buildReportFromRuns({
     };
   }
 
+  const skippedRuns = runs.filter(run => run.status === "skipped");
+  if (skippedRuns.length > 0) {
+    const allRunsSkipped =
+      runs.length === requestedCount &&
+      runs.every(
+        run =>
+          run.status === "skipped" &&
+          run.reason === PROBE_SKIP_STAGES["windows-composition-ime"],
+      );
+    if (allRunsSkipped) {
+      return {
+        ...envelope,
+        status: "skipped",
+        reason: PROBE_SKIP_STAGES["windows-composition-ime"],
+        observation: null,
+        observationChecksum: null,
+        repeat: skippedRepeatMetadata(requestedCount),
+        claims: { ...ALL_FALSE_CLAIMS },
+        runs: [],
+        skippedStage: "windows-composition-ime",
+        failureStage: null,
+      };
+    }
+    return buildFailedReport({
+      reason:
+        "repeat native probe runs disagreed on the composition IME prerequisite SKIP status",
+      failureStage: "repeat",
+      environment,
+      requestedCount,
+      artifactDir,
+      generatedAt,
+      command,
+      runs,
+    });
+  }
+
   const repeat = repeatMetadata({ requestedCount, runs });
   const allPassed =
     requestedCount === EXPECTED_REPEAT_RUN_COUNT &&
@@ -332,6 +369,13 @@ function failureStageForNativeReason(reason) {
   }
   if (/composition|ImmSetCompositionString|ImmGetCompositionString|ImmNotifyIME|CPS_CANCEL|UTF-16/i.test(reason)) {
     return "composition";
+  }
+  if (
+    /KeyboardLayout|ImmGetProperty|IME prerequisite|ITfInputProcessorProfiles|TSF|external presence/i.test(
+      reason,
+    )
+  ) {
+    return "prerequisite";
   }
   return "native-probe";
 }
@@ -485,6 +529,40 @@ export function executeNativeRun(options = {}, dependencies = {}) {
       "native probe emitted an unexpected or non-native report kind",
       "native-output",
     );
+  }
+  if (nativeReport.status === "skipped") {
+    try {
+      validateNativeReportObject(nativeReport, paths.nativeJsonPath);
+    } catch (error) {
+      return fail(
+        `strict native report validation failed: ${compact(error.message ?? error)}`,
+        "validation",
+      );
+    }
+    if (exitCode !== 0) {
+      return fail(
+        `native probe reported skipped but exited with status ${exitCode ?? "none"} signal ${signal ?? "none"}`,
+        "native-output",
+      );
+    }
+    return {
+      run: {
+        runIndex,
+        status: "skipped",
+        reason: nativeReport.reason,
+        observation: null,
+        observationChecksum: null,
+        exitCode: 0,
+        signal: null,
+        timedOut: false,
+        executable: paths.executable,
+        artifactDir: toDisplayPath(paths.runDir),
+        nativeJsonPath: toDisplayPath(paths.nativeJsonPath),
+        stdoutLog: toDisplayPath(paths.stdoutLog),
+        stderrLog: toDisplayPath(paths.stderrLog),
+      },
+      failureStage: null,
+    };
   }
   if (nativeReport.status !== "passed") {
     const nativeReason =
@@ -691,7 +769,7 @@ export async function runProbe(options = {}, dependencies = {}) {
       }
       runs.push(outcome.run ?? run);
       runStages.push(outcome.failureStage ?? null);
-      if ((outcome.run ?? run).status !== "passed") {
+      if ((outcome.run ?? run).status === "failed") {
         break;
       }
     }
