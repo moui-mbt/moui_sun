@@ -193,13 +193,14 @@ static BOOL write_report_data(NSData *data,
     fflush(stdout);
     return YES;
   }
-  *out_error = error == nil
-                   ? @"unknown atomic write failure"
+  NSString *error_message =
+      error == nil ? @"unknown atomic write failure"
                    : error.localizedDescription;
+  *out_error = error_message;
   fprintf(stderr,
           "MOUI_IOS_%s_REPORT path=%s bytes=%lu result=failed error=%s\n",
           tag, path.UTF8String, (unsigned long)byte_count,
-          out_error.UTF8String);
+          error_message.UTF8String);
   return NO;
 }
 
@@ -218,12 +219,14 @@ static BOOL write_report(NSDictionary *report,
   if (data == nil) {
     *out_path = path;
     *out_bytes = 0u;
-    *out_error = serialization_error == nil
-                     ? @"unknown report serialization failure"
-                     : serialization_error.localizedDescription;
+    NSString *error_message =
+        serialization_error == nil
+            ? @"unknown report serialization failure"
+            : serialization_error.localizedDescription;
+    *out_error = error_message;
     fprintf(stderr,
             "MOUI_IOS_PROOF_REPORT path=%s bytes=0 result=failed error=%s\n",
-            path.UTF8String, out_error.UTF8String);
+            path.UTF8String, error_message.UTF8String);
     return NO;
   }
   return write_report_data(data, directory, directory_error, @"ios-proof.json",
@@ -238,15 +241,17 @@ static BOOL write_capability_report(NSString *directory,
   const moonbit_bytes_t bytes = moui_ios_capability_report();
   const int32_t length = moui_ios_capability_report_length();
   if (bytes == NULL || length <= 0) {
-    *out_path = report_path(directory, @"ios-capabilities.json");
-    *out_bytes = 0u;
-    *out_error =
+    NSString *path = report_path(directory, @"ios-capabilities.json");
+    NSString *error_message =
         [NSString stringWithFormat:@"report bytes are unavailable "
                                    @"(length=%d)",
                                    length];
+    *out_path = path;
+    *out_bytes = 0u;
+    *out_error = error_message;
     fprintf(stderr,
             "MOUI_IOS_CAPABILITY_REPORT path=%s bytes=0 result=failed error=%s\n",
-            out_path.UTF8String, out_error.UTF8String);
+            path.UTF8String, error_message.UTF8String);
     return NO;
   }
   NSData *data = [NSData dataWithBytes:(const void *)bytes
@@ -264,15 +269,17 @@ static BOOL write_a11y_report(NSString *directory,
   const moonbit_bytes_t bytes = moui_ios_a11y_report();
   const int32_t length = moui_ios_a11y_report_length();
   if (bytes == NULL || length <= 0) {
-    *out_path = report_path(directory, @"ios-a11y.json");
-    *out_bytes = 0u;
-    *out_error =
+    NSString *path = report_path(directory, @"ios-a11y.json");
+    NSString *error_message =
         [NSString stringWithFormat:@"report bytes are unavailable "
                                    @"(length=%d)",
                                    length];
+    *out_path = path;
+    *out_bytes = 0u;
+    *out_error = error_message;
     fprintf(stderr,
             "MOUI_IOS_A11Y_REPORT path=%s bytes=0 result=failed error=%s\n",
-            out_path.UTF8String, out_error.UTF8String);
+            path.UTF8String, error_message.UTF8String);
     return NO;
   }
   NSData *data = [NSData dataWithBytes:(const void *)bytes
