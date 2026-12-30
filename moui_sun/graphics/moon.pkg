@@ -3,10 +3,13 @@ import {
 }
 
 options(
-  "native-stub": [ "gradient_kernel.c" ],
+  "native-stub": [ "gradient_kernel.c", "composite_kernel.c" ],
   targets: {
     "gradient_kernel_native.mbt": [ "native" ],
     "gradient_kernel_fallback.mbt": [ "wasm-gc", "js", "wasm" ],
     "gradient_kernel_wbtest.mbt": [ "native" ],
+    "composite_kernel_native.mbt": [ "native" ],
+    "composite_kernel_fallback.mbt": [ "wasm-gc", "js", "wasm" ],
+    "composite_kernel_wbtest.mbt": [ "native" ],
   },
 )

@@ -42,7 +42,9 @@ The script:
    `moui_sun_renderer/gles/native/sun_gles.c`;
 5. compiles the native-stub C sources required by the generated proof C
    (currently `moui_sun/graphics/gradient_kernel.c`, which defines
-   `moui_sun_gradient_kernel_try`) into each ABI object directory, so the
+   `moui_sun_gradient_kernel_try`, and
+   `moui_sun/graphics/composite_kernel.c`, which defines
+   `moui_sun_composite_kernel_try`) into each ABI object directory, so the
    wildcard object link below includes them; the same applies to
    `run-jvm-proof.sh` with the host compiler;
 6. links `libmoui_sun_android_proof-arm64-v8a.so` and

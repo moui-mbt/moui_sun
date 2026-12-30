@@ -123,3 +123,58 @@ test "layer dirty-bounds composite falls back for masked layers" {
   assert_eq(pixels[outside + 1].to_int(), 255)
   assert_eq(pixels[outside + 2].to_int(), 255)
 }
+
+///|
+/// Masked Multiply/Screen layers must take the mask path instead of the
+/// opaque-destination native attempt: the base colour outside the mask
+/// survives, and pixels inside the mask match the unmasked layer composite.
+test "masked Multiply and Screen layers bypass the native attempt" {
+  let width = 8
+  let height = 6
+  let modes : Array[@core.BlendMode] = [Multiply, Screen]
+  for mode in modes {
+    let masked_pixels = sun_layer_frame_pixels(width, height, [
+      Clear(@core.Color::white()),
+      FillRect(
+        @core.Rect::new(x=0.0, y=0.0, width=8.0, height=6.0),
+        @core.Color::rgba(r=0.784, g=0.784, b=0.784, a=1.0),
+      ),
+      PushLayer(
+        @core.LayerSpec::new(
+          blend_mode=mode,
+          mask=RectMask(@core.Rect::new(x=2.0, y=1.0, width=3.0, height=2.0)),
+        ),
+      ),
+      FillRect(
+        @core.Rect::new(x=0.0, y=0.0, width=8.0, height=6.0),
+        @core.Color::rgba(r=0.502, g=0.502, b=0.502, a=1.0),
+      ),
+      PopLayer,
+    ])
+    let unmasked_pixels = sun_layer_frame_pixels(width, height, [
+      Clear(@core.Color::white()),
+      FillRect(
+        @core.Rect::new(x=0.0, y=0.0, width=8.0, height=6.0),
+        @core.Color::rgba(r=0.784, g=0.784, b=0.784, a=1.0),
+      ),
+      PushLayer(@core.LayerSpec::new(blend_mode=mode)),
+      FillRect(
+        @core.Rect::new(x=2.0, y=1.0, width=3.0, height=2.0),
+        @core.Color::rgba(r=0.502, g=0.502, b=0.502, a=1.0),
+      ),
+      PopLayer,
+    ])
+    let inside = (1 * width + 2) * 4
+    for channel in 0..<3 {
+      assert_eq(
+        masked_pixels[inside + channel].to_int(),
+        unmasked_pixels[inside + channel].to_int(),
+      )
+    }
+    let outside = 0
+    assert_eq(masked_pixels[outside].to_int(), 200)
+    assert_eq(masked_pixels[outside + 1].to_int(), 200)
+    assert_eq(masked_pixels[outside + 2].to_int(), 200)
+    assert_eq(masked_pixels[outside + 3].to_int(), 255)
+  }
+}

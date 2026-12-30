@@ -109,6 +109,9 @@ run "host JNI proof object compile" \
 run "host JNI gradient native stub compile" \
   "$CC" "${CFLAGS[@]}" -c "$ROOT/moui_sun/graphics/gradient_kernel.c" \
   -o "$OBJECT_DIR/gradient_kernel.o"
+run "host JNI composite native stub compile" \
+  "$CC" "${CFLAGS[@]}" -c "$ROOT/moui_sun/graphics/composite_kernel.c" \
+  -o "$OBJECT_DIR/composite_kernel.o"
 for runtime_source in "$MOON_HOME"/lib/runtime/*.c; do
   source_name="$(basename "$runtime_source" .c)"
   run "host JNI runtime/$source_name.c compile" \

@@ -109,7 +109,7 @@ fn SunRasterRenderer::composite_layer_pixmap(
   opacity : Double,
   blend_mode : @sun_graphics.BlendMode,
   dirty_bounds : @sun_graphics.PixelRect?,
-) -> Unit {
+) -> Bool {
   let spec = scope.spec
   let paint = @sun_graphics.Paint::new()
     .set_opacity(sun_clamp_unit(opacity * spec.opacity))
@@ -120,7 +120,20 @@ fn SunRasterRenderer::composite_layer_pixmap(
         blend_mode is @sun_graphics.Multiply ||
         blend_mode is @sun_graphics.Screen {
         match dirty_bounds {
-          Some(rect) =>
+          Some(rect) => {
+            if (
+                blend_mode is @sun_graphics.Multiply ||
+                blend_mode is @sun_graphics.Screen
+              ) &&
+              self.canvas.try_layer_multiply_screen_composite(
+                layer_pixmap,
+                rect,
+                rect.x,
+                rect.y,
+                paint,
+              ) {
+              return true
+            }
             self.canvas.draw_pixmap_rect(
               layer_pixmap,
               rect,
@@ -128,25 +141,32 @@ fn SunRasterRenderer::composite_layer_pixmap(
               rect.y,
               paint,
             )
-          None => ()
+            false
+          }
+          None => false
         }
       } else {
         self.canvas.draw_pixmap(layer_pixmap, 0, 0, paint)
+        false
       }
-    RectMask(rect) =>
+    RectMask(rect) => {
       self.canvas.draw_pixmap(
         sun_rect_masked_pixmap(layer_pixmap, rect, scope.transform),
         0,
         0,
         paint,
       )
-    RoundedMask(rounded) =>
+      false
+    }
+    RoundedMask(rounded) => {
       self.canvas.draw_pixmap(
         sun_rounded_masked_pixmap(layer_pixmap, rounded, scope.transform),
         0,
         0,
         paint,
       )
+      false
+    }
   }
 }
 
