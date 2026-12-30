@@ -364,6 +364,16 @@ test("contract-only: fake adapter inspection preserves honest software fields", 
   assert.equal(inspected.infoSource, "adapter.info");
   assert.equal(inspected.infoError, null);
 
+  const normalizedFeatures = await inspectAdapter({
+    features: ["timestamp-query", "shader-f16", "float32-filterable"],
+    limits: {},
+  });
+  assert.deepEqual(normalizedFeatures.features, [
+    "float32-filterable",
+    "shader-f16",
+    "timestamp-query",
+  ]);
+
   const withoutInfo = await inspectAdapter({
     features: new Set(["shader-f16"]),
     limits: {},

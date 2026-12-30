@@ -687,6 +687,14 @@ test("repeat comparison rejects changed evidence fields, mismatched statuses, an
     featureResult.errors.some(error => error.includes("adapter.features")),
   );
 
+  const reorderedFeatures = clone(primary);
+  reorderedFeatures.adapter.features.reverse();
+  const orderResult = compareRepeatPresentationReports(primary, reorderedFeatures);
+  assert.equal(orderResult.valid, false);
+  assert.ok(
+    orderResult.errors.some(error => error.includes("adapter.features")),
+  );
+
   const statusResult = compareRepeatPresentationReports(
     primary,
     unavailableReport("requestAdapter"),

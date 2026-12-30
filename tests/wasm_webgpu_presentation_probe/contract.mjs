@@ -286,7 +286,7 @@ export const inspectAdapter = async adapter => {
   return {
     found: true,
     isFallbackAdapter: fallbackAdapter,
-    features: [...(adapter.features ?? [])],
+    features: [...(adapter.features ?? [])].sort(),
     limitsCount: limitKeys.size,
     info: info
       ? {
