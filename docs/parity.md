@@ -268,7 +268,13 @@ readable/writable by the runner, so that AVD never booted under boundary
 software-emulation TCG attempt with `-accel off` (or one `-no-accel` retry when
 rejected) and `ANDROID_I_WANT_MY_TCG=yes` set under boundary
 `android-emulator-software-tcg-not-physical-device-L3`
-instead of skipping before launch.
+instead of skipping before launch. PR #116 CI run `52689959109` Android job
+`163064107846` at head `83e0a53` launched the emulator with
+`ANDROID_I_WANT_MY_TCG=yes` and `-accel off`, then timed out at `901s` under the
+`900s` boot deadline without `sys.boot_completed=1`; `device-proof.json`
+remained `skipped` with `bootStatus=timeout`, null checksums/PixelCopy/text
+fields, and `accelerationMode=tcg-software`, `accelerationFlag=-accel off`,
+`accelerationEnv=ANDROID_I_WANT_MY_TCG=yes`.
 The host JVM proof does not call `ANativeWindow_lock`, PixelCopy, or
 `android.text`, and no emulator or physical-device runtime proof has been
 observed, so all Android capability cells remain `unknown` with `gap-android`,

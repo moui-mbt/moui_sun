@@ -217,6 +217,18 @@ under boundary `emulator-route-level-not-physical-device-L3`. The uploaded
 and `device-proof.json`. No runtime presentation, PixelCopy readback, or
 `android.text` metrics result was observed.
 
+On PR #116 CI run `52689959109` (Android job `163064107846`, head
+`83e0a5344a7eb432d920da1da8b1327c1e1448b3`, artifact id `18215049892`,
+artifact name `moui-sun-android-device-proof`), the checked-in TCG branch
+launched with `ANDROID_I_WANT_MY_TCG=yes` and `-accel off` but timed out at
+`901s` under the `900s` boot deadline. `device-proof.json` was `skipped` with
+`bootStatus` `timeout`, `accelerationMode` `tcg-software`, `accelerationEnv`
+`ANDROID_I_WANT_MY_TCG=yes`, `sysBootCompleted` null, `bootDurationSeconds`
+`901`, null `activityReportStatus`, `textStatus`/`textMetrics`, and null
+baseline/presented/PixelCopy checksums under
+`android-emulator-software-tcg-not-physical-device-L3`; the cleanup trap killed
+the emulator. No booted runtime proof was observed.
+
 Android therefore remains `partial`, not `supported`. The checked-in managed
 emulator harness and APK gate replace the old configured-device assumption, but
 the route stays `partial` until a booted run (KVM or software TCG) observes

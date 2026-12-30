@@ -22,7 +22,18 @@ AVD never booted. The checked-in runner no longer skips solely on KVM absence
 or permissions: it probes `/dev/kvm`, uses KVM acceleration (`-accel auto`) when
 usable, and otherwise makes a bounded software-emulation TCG attempt
 (`-accel off` with `ANDROID_I_WANT_MY_TCG=yes` exported before launch, and one
-`-no-accel` retry only if the installed emulator rejects `-accel off`). No booted Android runtime proof has been observed; the route
+`-no-accel` retry only if the installed emulator rejects `-accel off`).
+Current PR #116 CI run `52689959109` (Android job `163064107846`, head
+`83e0a5344a7eb432d920da1da8b1327c1e1448b3`) exercised that software TCG branch:
+the emulator launched with `ANDROID_I_WANT_MY_TCG=yes` and `-accel off`, ran
+for the bounded `900s` boot deadline, and did not reach
+`sys.boot_completed=1` before the deadline expired at `901s`. The
+`moui-sun-android-device-proof` artifact recorded status `skipped`,
+`bootStatus=timeout`, `accelerationMode=tcg-software`,
+`accelerationEnv=ANDROID_I_WANT_MY_TCG=yes`, and null booted checksums,
+PixelCopy readback, Activity report, and text metrics under
+`android-emulator-software-tcg-not-physical-device-L3`. The cleanup trap
+killed the emulator. No booted Android runtime proof has been observed; the route
 must not move to `supported` until a booted managed emulator (KVM or software
 TCG) or physical-device presentation/text run passes. The shared smoke scene is
 route evidence; it is not evidence for every parity capability.
@@ -194,6 +205,13 @@ readable/writable by the runner; the AVD never booted, so `bootStatus` is
 `not-booted` and runtime checksums, `android.text` metrics, and PixelCopy
 evidence are `null`. That is historical KVM-only-runner behavior; the current
 runner instead attempts bounded software TCG emulation when KVM is unusable.
+On PR #116 CI run `52689959109` (Android job `163064107846`, head
+`83e0a5344a7eb432d920da1da8b1327c1e1448b3`), the emulator launched with
+`ANDROID_I_WANT_MY_TCG=yes` and `-accel off` at Android emulator 37.3.10.0 and
+adb 1.0.41, but the bounded boot deadline expired after `901s` without
+`sys.boot_completed=1`; the report remained `skipped` with `bootStatus`
+`timeout`, null runtime checksums/text/PixelCopy values, and boundary
+`android-emulator-software-tcg-not-physical-device-L3`.
 
 ## Managed-emulator harness
 
@@ -234,6 +252,21 @@ x86_64 native library hash was
 `3ec261219ec9179375e2382e8afd293ec23a093506440d701e75ef7e3cd08512`.
 The emulator runner then skipped before boot because `/dev/kvm` was not
 readable/writable by the host user.
+On PR #116 CI run `52689959109` (Android job `163064107846`, head
+`83e0a5344a7eb432d920da1da8b1327c1e1448b3`, artifact
+`moui-sun-android-device-proof`, artifact id `18215049892`) the checked-in TCG
+branch launched with `ANDROID_I_WANT_MY_TCG=yes` and `-accel off`, then timed out
+at `901s` under the `900s` boot deadline. The report recorded `status=skipped`,
+`bootStatus=timeout`, `accelerationMode=tcg-software`,
+`accelerationFlag=-accel off`, `accelerationEnv=ANDROID_I_WANT_MY_TCG=yes`,
+`sysBootCompleted=null`, `bootDurationSeconds=901`, `activityReportStatus=null`,
+`textStatus=null`, `textMetrics=null`, and null `baselineChecksum`,
+`presentedChecksum`, and `pixelCopyReadbackChecksum` (expected checksum
+`2412021406753178770`). Its exact reason is:
+`SKIP: the managed Android emulator did not reach sys.boot_completed=1 within 900s; inspect /home/runner/work/moui_sun/moui_sun/MoUI-Sun/artifacts/android/device-proof-runner.log; accelerationMode=tcg-software; accelerationFlag=-accel off; accelerationEnv=ANDROID_I_WANT_MY_TCG=yes; deadline=900s; elapsed=901s`.
+The runner log confirmed the launch command, the `TCG doesn't support requested
+feature` notices, and cleanup (`OK: killing emulator, bye bye`); no booted
+checksum or runtime proof was observed.
 The uploaded `moui-sun-android-device-proof` artifact records both
 `proof-apk-build.json` and `device-proof.json`; the separate
 `moui-sun-android-proof` artifact records `build.json`, `jvm-proof.json`, and
@@ -325,7 +358,10 @@ and runs the managed-emulator proof with a bounded timeout. Historical merged-ma
 `7/7`, built/verified the APK, and wrote an explicit device-proof `SKIP` report
 because `/dev/kvm` was inaccessible to the runner under the old KVM-only logic.
 The Android job timeout is `75` minutes and the emulator proof step timeout is
-`30` minutes; the runner now makes a bounded TCG attempt when KVM is unusable.
+`30` minutes; PR #116 CI run `52689959109` (Android job `163064107846`)
+completed within those bounds after the checked-in runner made the bounded TCG
+attempt and recorded `skipped` / `bootStatus=timeout` at `901s` under the `900s`
+deadline, with no booted presentation, PixelCopy, or `android.text` evidence.
 Android remains `partial` until a booted emulator passes presentation, readback,
 checksum, and text checks (TCG evidence remains software-emulation only), and
 GPU maturity remains `partial`.

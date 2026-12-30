@@ -537,7 +537,16 @@ software TCG attempt (`-accel off` with `ANDROID_I_WANT_MY_TCG=yes`, or
 boundary `android-emulator-software-tcg-not-physical-device-L3`, never skipping
 solely on KVM absence or permissions. The route remains `partial`; a booted
 managed emulator (KVM or software TCG) or physical-device pass is required
-before Android can become `supported`. See
+before Android can become `supported`. PR #116 CI run `52689959109` Android job
+`163064107846` at head `83e0a53` exercised the bounded TCG branch with
+`ANDROID_I_WANT_MY_TCG=yes` and `-accel off`; the emulator ran for `901s` and
+timed out without `sys.boot_completed=1`, leaving `device-proof.json`
+`skipped` with `bootStatus=timeout`, null runtime checksums/PixelCopy/text
+fields, and the exact reason `SKIP: the managed Android emulator did not reach
+sys.boot_completed=1 within 900s; ... accelerationMode=tcg-software;
+accelerationFlag=-accel off; accelerationEnv=ANDROID_I_WANT_MY_TCG=yes;
+deadline=900s; elapsed=901s`. No booted Android runtime presentation, PixelCopy,
+or `android.text` evidence has been observed, and Android stays `partial`. See
 [android-route.md](android-route.md).
 
 Historical pre-rebase PR #37 CI run `50657952269` (Android job `156314067014`)

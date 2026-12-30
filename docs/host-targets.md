@@ -425,7 +425,15 @@ never booted. The checked-in runner now probes `/dev/kvm`, uses KVM
 acceleration (`-accel auto`) when usable, and otherwise makes a bounded
 software-emulation TCG attempt (`-accel off` with `ANDROID_I_WANT_MY_TCG=yes`,
 or one `-no-accel` retry only if the emulator rejects `-accel off`) with TCG boundary
-`android-emulator-software-tcg-not-physical-device-L3`. The matrix keeps
+`android-emulator-software-tcg-not-physical-device-L3`. PR #116 CI run
+`52689959109` (Android job `163064107846`, head `83e0a53`) made that bounded TCG
+attempt with `ANDROID_I_WANT_MY_TCG=yes`, and timed out at `901s` under the
+`900s` boot deadline; `device-proof.json` remained `skipped` with
+`bootStatus=timeout`, null booted checksums/PixelCopy/text fields, and the exact
+reason `SKIP: the managed Android emulator did not reach sys.boot_completed=1
+within 900s; accelerationMode=tcg-software; accelerationFlag=-accel off;
+accelerationEnv=ANDROID_I_WANT_MY_TCG=yes; deadline=900s; elapsed=901s`. The
+matrix keeps
 Android `partial` because `ANativeWindow_lock`/`unlockAndPost`, PixelCopy
 readback, and Android text context remain unobserved; the route claims neither
 a physical-device nor physical-GPU runtime pass, and the shared smoke scene is
