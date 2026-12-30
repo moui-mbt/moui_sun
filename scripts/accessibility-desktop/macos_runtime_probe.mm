@@ -936,7 +936,7 @@ static ProbeResult runProbe() {
   if (moui_a11y_core_action_request_at(
           engine, 0, &queuedRevision, &queuedNodeId, &queuedNodeIdLen,
           &queuedActionCode, &queuedValue, &queuedValueLen,
-          &queuedHasValue) == 0) {
+          &queuedHasValue) != 1) {
     return failWithCleanup("action-queue",
                            "engine action queue record could not be read",
                            engine, bridgeHandle);
