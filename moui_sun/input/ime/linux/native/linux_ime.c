@@ -530,3 +530,39 @@ void moui_linux_ime_native_dispose(uint64_t handle) {
   moui_linux_ime_registry[(size_t)(handle - 1)] = NULL;
   free(bridge);
 }
+
+// Probe-only runtime hooks for the checked-in Linux GTK3 IM-context
+// composition probe. They are compiled only in this native shim and are not
+// exposed through the MoonBit package API. Existing exports, validation,
+// reason strings, and unavailable fallbacks are unchanged.
+//
+// Returns the bridge's own GtkIMContext so a probe host can attach it to a
+// real GTK window, forward genuine GdkEventKey presses/releases through
+// gtk_im_context_filter_keypress(), and observe IBus composition from the
+// shim's context. Returns NULL for detached or invalid handles.
+GtkIMContext *moui_linux_ime_native_context(uint64_t handle) {
+  MouiLinuxImeBridge *bridge = moui_linux_ime_bridge(handle);
+  if (bridge == NULL) {
+    return NULL;
+  }
+  return bridge->context;
+}
+
+// Probe-only getter for the bridge's last mapped callback status and event
+// kind. Does not mutate bridge state. Returns MOUI_IME_UNAVAILABLE when the
+// handle is detached or invalid.
+int32_t moui_linux_ime_native_probe_state(uint64_t handle,
+                                          int32_t *out_status,
+                                          int32_t *out_event_kind) {
+  MouiLinuxImeBridge *bridge = moui_linux_ime_bridge(handle);
+  if (bridge == NULL) {
+    return MOUI_IME_UNAVAILABLE;
+  }
+  if (out_status != NULL) {
+    *out_status = bridge->last_status;
+  }
+  if (out_event_kind != NULL) {
+    *out_event_kind = bridge->last_event_kind;
+  }
+  return MOUI_IME_OK;
+}
