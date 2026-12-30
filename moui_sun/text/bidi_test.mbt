@@ -628,11 +628,11 @@ test "bidi Unicode 16 BN range table covers every expanded row" {
 ///|
 test "bidi Unicode 16 BN controls preserve X9 levels and post-X9 WNI sequence" {
   let probes : Array[Int32] = [
-    0x0001, 0x000E, 0x007F, 0x0086, 0x00AD, 0x180E, 0x200B, 0x2060, 0x2061, 0x2062,
-    0x2063, 0x2064, 0x2065, 0x206A, 0x206F, 0xFDD0, 0xFDEF, 0xFEFF, 0xFFF0, 0xFFF8,
-    0xFFFE, 0xFFFF, 0x1BCA0, 0x1D173, 0x1FFFE, 0x2FFFE, 0x3FFFE, 0xDFFFE, 0xE0000,
-    0xE0001, 0xE0002, 0xE001F, 0xE0080, 0xE00FF, 0xE01F0, 0xE0FFF, 0xEFFFE, 0xFFFFE,
-    0x10FFFE, 0x10FFFF,
+    0x0001, 0x000E, 0x007F, 0x0086, 0x00AD, 0x180E, 0x200B, 0x200C, 0x2060, 0x2061,
+    0x2062, 0x2063, 0x2064, 0x2065, 0x206A, 0x206B, 0x206C, 0x206D, 0x206E, 0x206F,
+    0xFDD0, 0xFDEF, 0xFEFF, 0xFFF0, 0xFFF8, 0xFFFE, 0xFFFF, 0x1BCA0, 0x1BCA3, 0x1D173,
+    0x1D17A, 0x1FFFE, 0x1FFFF, 0x2FFFE, 0x3FFFE, 0xDFFFE, 0xE0000, 0xE0001, 0xE0002,
+    0xE001F, 0xE0080, 0xE00FF, 0xE01F0, 0xE0FFF, 0xEFFFE, 0xFFFFE, 0x10FFFE, 0x10FFFF,
   ]
   for cp in probes {
     let text = "A\u{202B}" + bidi_test_codepoint_string(cp) + "B\u{202C}"
@@ -645,6 +645,55 @@ test "bidi Unicode 16 BN controls preserve X9 levels and post-X9 WNI sequence" {
     assert_eq(clusters[3].get_level(), 2)
     assert_eq(clusters[3].get_direction(), @text.TextDirection::left_to_right())
     assert_eq(@text.bidi_visual_text(text, plan), "AB")
+  }
+
+  let zwj_probe = "A\u{202B}\u{200D}\u{200B}B\u{202C}"
+  let zwj_plan = @text.plan_bidi_runs(zwj_probe)
+  let zwj_clusters = zwj_plan.get_logical_clusters()
+  assert_eq(zwj_clusters.length(), 4)
+  assert_true(zwj_clusters[1].get_removed())
+  assert_eq(zwj_clusters[2].get_level(), 2)
+  assert_eq(
+    zwj_clusters[2].get_direction(),
+    @text.TextDirection::left_to_right(),
+  )
+  assert_eq(@text.bidi_visual_text(zwj_probe, zwj_plan), "AB")
+
+  let zwj_base_text = "\u{200D}\u{200B}\u{05D0}"
+  let zwj_base_plan = @text.plan_bidi_runs(zwj_base_text)
+  let zwj_base_clusters = zwj_base_plan.get_logical_clusters()
+  assert_eq(zwj_base_clusters.length(), 2)
+  assert_true(zwj_base_clusters[0].get_removed())
+  assert_eq(zwj_base_clusters[0].get_level(), 1)
+  assert_eq(
+    zwj_base_clusters[0].get_direction(),
+    @text.TextDirection::right_to_left(),
+  )
+  assert_eq(@text.bidi_visual_text(zwj_base_text, zwj_base_plan), "\u{05D0}")
+
+  for cp in [0xE0020, 0xE007F] {
+    let tag_embedded = "A\u{202B}" +
+      bidi_test_codepoint_string(cp) +
+      "\u{200B}B\u{202C}"
+    let tag_embedded_plan = @text.plan_bidi_runs(tag_embedded)
+    let tag_embedded_clusters = tag_embedded_plan.get_logical_clusters()
+    assert_eq(tag_embedded_clusters.length(), 5)
+    assert_true(tag_embedded_clusters[1].get_removed())
+    assert_true(tag_embedded_clusters[2].get_removed())
+    assert_eq(tag_embedded_clusters[3].get_level(), 2)
+    assert_eq(@text.bidi_visual_text(tag_embedded, tag_embedded_plan), "AB")
+
+    let tag_base_text = bidi_test_codepoint_string(cp) + "\u{05D0}"
+    let tag_base_plan = @text.plan_bidi_runs(tag_base_text)
+    let tag_base_clusters = tag_base_plan.get_logical_clusters()
+    assert_eq(tag_base_clusters.length(), 2)
+    assert_true(tag_base_clusters[0].get_removed())
+    assert_eq(tag_base_clusters[0].get_level(), 1)
+    assert_eq(
+      tag_base_clusters[0].get_direction(),
+      @text.TextDirection::right_to_left(),
+    )
+    assert_eq(@text.bidi_visual_text(tag_base_text, tag_base_plan), "\u{05D0}")
   }
 
   let w1 = "\u{05D0}A\u{2060}\u{0301}\u{05D1}"
