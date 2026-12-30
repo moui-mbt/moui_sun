@@ -95,6 +95,10 @@ jobs:
         shell: bash
         run: node --test tests/ime_windows_probe/validate-report.test.mjs tests/ime_windows_probe/composition-probe.test.mjs
 
+      - name: Run macOS external IME probe tooling tests
+        shell: bash
+        run: node --test tests/ime_macos_probe/validate-report.test.mjs tests/ime_macos_probe/macos-external-ime-probe.test.mjs
+
       - name: Run macOS smoke runner tooling tests
         shell: bash
         run: node --test scripts/run-macos-smokes.test.mjs
@@ -836,6 +840,16 @@ jobs:
           node scripts/ime-desktop/run-macos-smoke.mjs
           node scripts/ime-desktop/validate-report.mjs artifacts/ime-desktop/macos-smoke.json --platform macos
 
+      - name: Build and run macOS AppKit external input-method probe twice and require repeat identity
+        shell: bash
+        timeout-minutes: 5
+        run: |
+          bash scripts/ime-macos/build-macos.sh artifacts/ime-macos
+          node scripts/ime-macos/macos-external-ime-probe.mjs --out artifacts/ime-macos/run-a --runs 1 --no-build
+          node scripts/ime-macos/macos-external-ime-probe.mjs --out artifacts/ime-macos/run-b --runs 1 --no-build
+          node scripts/ime-macos/validate-report.mjs artifacts/ime-macos/run-a/report.json --repeat artifacts/ime-macos/run-b/report.json
+          node -e 'const fs = require("node:fs"); const first = JSON.parse(fs.readFileSync("artifacts/ime-macos/run-a/report.json", "utf8")); const second = JSON.parse(fs.readFileSync("artifacts/ime-macos/run-b/report.json", "utf8")); if (first.status !== second.status) { console.error("macOS external IME probe statuses differ across runs: " + first.status + " vs " + second.status); process.exit(1); } if (first.status === "passed" && first.checksum !== second.checksum) { console.error("macOS external IME probe repeat mismatch: " + first.checksum + " vs " + second.checksum); process.exit(1); } if (first.status === "skipped" && (first.stage !== second.stage || first.reason !== second.reason)) { console.error("macOS external IME probe SKIP stage or reason differs across runs"); process.exit(1); } console.log("macOS external IME probe cross-run status: " + first.status + "; checksum: " + (first.checksum ?? "null"));'
+
       - name: Test Sun host adapters
         shell: bash
         run: moon test moui_sun/host tests/host_adapter --target native
@@ -882,6 +896,7 @@ jobs:
             MoUI-Sun/artifacts/ime-desktop/
             MoUI-Sun/artifacts/ime/
             MoUI-Sun/artifacts/ime-hosts/
+            MoUI-Sun/artifacts/ime-macos/
           if-no-files-found: warn
 
       - name: Upload macOS text shaping evidence
