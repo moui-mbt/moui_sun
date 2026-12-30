@@ -3374,3 +3374,311 @@ the production change. The audit's deterministic attribution counters
 written pixels; 690 `layer` K2 attempts/successes/0 failures and
 170,454 written pixels; 38 scalar-tail writes preserved) were not
 retained as instrumentation and are not reported as measured here.
+
+## Round 17 L2-MS: layer-gated opaque-destination Multiply/Screen composite kernel (accepted)
+
+Round 17 L2-MS was measured on 2026-12-30 on the same Linux x86_64
+development host as recent rounds (Ubuntu 24.04.3 LTS, kernel
+`6.8.0-147-generic`, Intel Xeon Gold 5218 at 2.30 GHz, 32 online
+vCPUs under KVM, power mode `balanced`, MoonBit `0.1.20261126
+(ccd306a 2026-11-26)`, `moonc v1.0.0-rc1+3c0520448`, Node `v26.13.0`,
+GCC `13.3.0`, git `2.43.0`, gh `2.45.0`). A fresh `origin/main` fetch
+confirmed main advanced from dispatch base
+`dd2ca693ad5bee1f029289405ac8efbbd639e736` to
+`22c4c3ef486182ad3ecf7b01fcb6294492bc8572` (PR #109), with zero
+changed paths or bytes across the CPU-relevant trees `moui_sun`,
+`moui_sun_renderer`, `tests/cpu_bench`, `tests/golden`, `benchmarks`,
+and `tools`; only documentation advanced. The paired implementation
+head measured here is
+`8a0362c37d1267e0aa024d594050ae0220f2e4ae`; this record is a
+subsequent docs-only commit. The paired protocol was the pinned
+interleaved PR #88 protocol (`--warmup 1 --samples 7 --iterations 1`,
+512x512, scale 1, `native --release`, alternating Sun/Skia via
+`benchmarks/paired/lab/run-paired.mjs`) with the same host/toolchain
+and pinned Skia package
+`/home/chuang/Code/MoUI/moui_skia/.skia-cache/release/dev-6d73578a36/linux-Release-x64-static/package`
+(`dev-6d73578a36`; adapter binary SHA-256
+`86db112f1d041a7963530b62c93f6c9fce46d07308ddc086431b47c8cfe9c85e`,
+matched in every run). This slice invoked only one paired-timing
+worker.
+
+The implementation adds a distinct fail-closed native entry
+`moui_sun_composite_kernel_try` in the new standard-C/SSE2 file
+`moui_sun/graphics/composite_kernel.c`, registered as a `native-stub`
+in `moui_sun/graphics/moon.pkg` alongside the existing gradient
+kernel. Only `SunRasterRenderer::composite_layer_pixmap`'s `NoMask`
+`Multiply`/`Screen` branch calls it, for fill paint, none/identity
+filter, and a nonempty clipped rectangle; `draw_pixmap`,
+`draw_pixmap_rect`, image/canvas paths, masks, `SourceOver`, and other
+modes keep the unchanged MoonBit reference path. The gate checks
+source/destination bounds and strides, byte lengths, non-null
+pointers, non-overlap of source/destination/LUT/dirty buffers, and
+the unchanged 256-byte monotone `source_alpha_lut` result, then
+preflights every destination pixel in the clipped rectangle for
+alpha exactly 255 before the first write. Any failure returns 0 with
+destination bytes and dirty bounds untouched, so the caller runs the
+unchanged MoonBit composite and produces baseline-identical output
+and dirty bounds. Clipping, source-rect cropping and translation,
+paint opacity/blend handling, dirty marking, and channel order are
+preserved. The kernel borrows the existing source-alpha LUT; it
+rebuilds no product table, creates no 65,536-entry div255 LUT, uses no
+floating point or FMA, and keeps production closure Skia-free.
+
+For every `sa > 0` pixel, destination alpha is proven 255 and the
+per-channel inline arithmetic is
+`clamp_byte((a * b + 127) / 255)` for Multiply and
+`255 - clamp_byte(((255 - a) * (255 - b) + 127) / 255)` for Screen,
+followed by `(blended * sa + dst * (255 - sa) + 127) / 255` and an
+alpha-255 write. The largest reachable product or lerp numerator is
+65,152. The x86_64 path processes two pixels per SSE2 iteration with
+scalar special-case/tail handling and divides by the bounded exact
+sequence `mulhi_epu16(numerator, 32897) >> 7`, proven equal to
+`floor(numerator / 255)` over `0..65535`; the scalar path uses literal
+unsigned `/ 255u` arithmetic matching MoonBit's nonnegative `Int32`
+division. `sa == 0` pixels are skipped and contribute nothing to
+dirty bounds; `sa == 255` follows the same formula. Dirty bounds use
+the same `sa > 0` row min/max/top/bottom union as
+`blend_pixmap_multiply_screen`, including a zero result when no pixel
+writes. x86_64 uses baseline SSE2; other native architectures use the
+portable scalar C fallback; `wasm-gc`, `js`, and `wasm` use the
+unchanged MoonBit fallback wrapper returning "not taken" so the
+reference loop runs. Android manual-link scripts
+`scripts/android/build.sh` and `scripts/android/run-jvm-proof.sh`
+compile and link `composite_kernel.c`, and
+`scripts/android/android-proof-native-stubs.test.mjs` regression-guards
+those link lists; `scripts/android/README.md` records the same link
+set. No prohibited path, dependency, version, pin, manifest, registry,
+tag, release, MoUI path, or GPU/Vulkan code was touched.
+
+The audit's deterministic attribution expectation for the benchmark
+`layer` scene was 2 Multiply/Screen composite calls, 113,160 bbox
+pixels, 1,146 `sa == 0` skipped pixels, 112,014 opaque-destination
+pixels, and 0 other destination alpha pixels. No throwaway-clone
+instrumentation was retained, so these audit counters are an
+expectation, not a fresh measurement claimed here; the white-box tests
+prove written bytes, skip behavior, and dirty bounds unchanged.
+
+Eight independent runs were retained: four pre-change (`pre1`-`pre4`)
+at exact base `22c4c3e` and four post-change (`post1`-`post4`) at exact
+implementation head `8a0362c`, with every run retained and none used to
+delete evidence. Reports, Markdown pairs, runner logs, and load
+snapshots remain under `/tmp/r17l2ms/pre/pre{1..4}.json`,
+`/tmp/r17l2ms/post/post{1..4}.json`, and `/tmp/r17l2ms/load/` (not
+committed). All eight reports validate as `status: measured`, have
+`presentMs: null` for Sun and Skia, and report overall ADR 0084 gate
+`fail`. The pre-declared clean-pool rule excludes a Sun scene-run when
+its scene median exceeds 1.3x the combined pre+post batch median for
+that scene (median of the eight per-run scene medians), retaining and
+reporting excluded runs. Combined batch medians / 1.3x thresholds
+were: `rect` 0.6722985 / 0.87398805; `rounded` 4.918715 / 6.3943295;
+`gradient` 6.9243185 / 9.00161405; `shadow` 8.445509 / 10.9791617;
+`text` 0.8849665 / 1.15045645; `image` 6.130575 / 7.9697475; `clip`
+1.460497 / 1.8986461; `transform` 4.268359 / 5.5488667; `layer`
+6.336425 / 8.2373525. No run exceeded its threshold, so no exclusion
+was applied and raw and clean pools are identical (4 runs / 28 samples
+per scene on each side). Raw pooled figures use all Sun samples;
+clean pooled MoM is the median of retained run medians and p95 is the
+nearest-rank p95 of pooled retained samples, in milliseconds:
+
+| scene | pre raw=clean MoM / p95 | post raw=clean MoM / p95 | post vs PR #88 MoM | post vs pre MoM |
+| --- | ---: | ---: | ---: | ---: |
+| `rect` | 0.670977 / 0.745345 | 0.672828 / 0.757248 | +1.94% | +0.28% |
+| `rounded` | 4.952065 / 5.089335 | 4.834861 / 5.041106 | +3.33% | -2.37% |
+| `gradient` | 6.980692 / 7.273215 | 6.869416 / 7.067765 | -25.32% | -1.59% |
+| `shadow` | 8.496889 / 8.971342 | 8.443835 / 8.728525 | +2.03% | -0.62% |
+| `text` | 0.936430 / 1.149553 | 0.865930 / 1.092916 | +0.81% | -7.53% |
+| `image` | 6.166812 / 6.337322 | 6.023839 / 7.539909 | -2.21% | -2.32% |
+| `clip` | 1.498128 / 1.570846 | 1.411998 / 1.505418 | -1.47% | -5.75% |
+| `transform` | 4.279945 / 4.565749 | 4.218729 / 4.486536 | -1.22% | -1.43% |
+| `layer` | 6.994301 / 7.297354 | 5.493650 / 6.029446 | -36.22% | -21.46% |
+
+The clean post `layer` MoM of 5.493650 ms passes both the incremental
+ceiling `<= 6.715865 ms` and the relative bound `<= 0.95x` the pre
+clean pool `6.994301 ms` (0.785447x; threshold 6.644586 ms); its clean
+p95 of 6.029446 ms passes `<= 7.523453 ms` and `<= 0.95x` the pre
+clean pool `7.297354 ms` (0.826251x; threshold 6.932486 ms). Both are
+also inside the PR #88 bounds `<= 8.184 ms` / `<= 9.071 ms`. Every
+post clean non-target MoM stays inside both +5% guardrails: `rect`
+0.672828 <= 0.693000 (PR #88) and 0.704526 (own pre pool); `rounded`
+4.834861 <= 4.912950 and 5.199668; `gradient` 6.869416 <= 9.658950
+and 7.329726; `shadow` 8.443835 <= 8.689800 and 8.921733; `text`
+0.865930 <= 0.901950 and 0.983251; `image` 6.023839 <= 6.468000 and
+6.475153; `clip` 1.411998 <= 1.504650 and 1.573034; `transform`
+4.218729 <= 4.484550 and 4.493942. `gradient` also remains inside its
+accepted K1 bounds: MoM 6.869416 <= 8.739 ms and p95 7.067765 <=
+9.009 ms.
+
+Matched-Skia post clean pool, Sun p95 / pooled Skia p95 ratio, and
+layer ADR p95 closure (`<= 1.1x`) are shown below (`P` means the
+scene ratio is at most 1.1x, `F` means above):
+
+| scene | post Skia MoM / p95 ms | post Sun/Skia p95 ratio | gate |
+| --- | ---: | ---: | --- |
+| `rect` | 0.552863 / 0.921552 | 0.821709x | P |
+| `rounded` | 2.015481 / 2.188457 | 2.303498x | F |
+| `gradient` | 6.067550 / 6.562606 | 1.076975x | P |
+| `shadow` | 29.333083 / 31.030405 | 0.281289x | P |
+| `text` | 1.036425 / 1.056835 | 1.034141x | P |
+| `image` | 6.080398 / 6.730977 | 1.120180x | F |
+| `clip` | 1.469583 / 1.509494 | 0.997300x | P |
+| `transform` | 1.543040 / 1.622477 | 2.765239x | F |
+| `layer` | 6.302665 / 6.562938 | 0.918711x | P |
+
+The post `layer` matched-Skia ratio 6.029446 / 6.562938 = 0.918711x
+(0.919x) is inside 1.1x and inside the disclosed post-K2 ceiling
+6.029446 <= 7.377316 ms, so layer ADR p95 closure is observed for this
+pool. ADR 0084 full gate still `fail`s in every one of the eight
+reports (combined post `rounded` 2.303x, `transform` 2.765x, `image`
+1.120x fail); no ADR 0084 full-gate pass is claimed. Per-run gate
+state and Sun/Skia p95 ratios (`P` = pass, `F` = fail) are:
+
+| run | gate | rect | rounded | gradient | shadow | text | image | clip | transform | layer |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `pre1` | fail | 0.792365x P | 2.423920x F | 1.208721x F | 0.314016x P | 0.950803x P | 1.025766x P | 1.051351x P | 2.826154x F | 1.159637x F |
+| `pre2` | fail | 0.793120x P | 2.447878x F | 1.353287x F | 0.284951x P | 0.775061x P | 0.967944x P | 0.997123x P | 3.562524x F | 0.989504x P |
+| `pre3` | fail | 0.809383x P | 2.484949x F | 1.087260x P | 0.285691x P | 1.060415x P | 0.997012x P | 1.055232x P | 2.838173x F | 1.112425x F |
+| `pre4` | fail | 0.668917x P | 2.354125x F | 1.065436x P | 0.284221x P | 1.015097x P | 1.019530x P | 0.994609x P | 2.879115x F | 1.210893x F |
+| `post1` | fail | 0.688048x P | 2.221055x F | 1.033611x P | 0.271093x P | 0.938966x P | 1.201004x F | 0.952317x P | 2.541523x F | 0.843934x P |
+| `post2` | fail | 0.754672x P | 2.431929x F | 1.113407x F | 0.292698x P | 1.160896x F | 1.026490x P | 1.005302x P | 2.779935x F | 0.919429x P |
+| `post3` | fail | 0.813697x P | 2.415244x F | 1.138706x F | 0.291322x P | 0.959500x P | 0.952035x P | 1.003178x P | 2.792391x F | 0.939852x P |
+| `post4` | fail | 0.879669x P | 2.452793x F | 1.201414x F | 0.291801x P | 0.961239x P | 0.873248x P | 0.988776x P | 2.792174x F | 0.874794x P |
+
+All nine Sun and nine Skia scene checksums (18 side-scene checksum
+pairs; 72 Sun and 72 Skia observations) were byte-identical and
+repeat-identical across all eight runs to PR #88:
+
+| scene | Sun checksum | Skia checksum |
+| --- | --- | --- |
+| `rect` | `fnv1a32:1441775045` | `fnv1a32:1614474181` |
+| `rounded` | `fnv1a32:4159197229` | `fnv1a32:3405860623` |
+| `gradient` | `fnv1a32:1248592228` | `fnv1a32:2385483372` |
+| `shadow` | `fnv1a32:1010380470` | `fnv1a32:3664301760` |
+| `text` | `fnv1a32:3370805912` | `fnv1a32:2202395925` |
+| `image` | `fnv1a32:2153114261` | `fnv1a32:3884442885` |
+| `clip` | `fnv1a32:753448133` | `fnv1a32:1201394245` |
+| `transform` | `fnv1a32:1044765007` | `fnv1a32:2190809700` |
+| `layer` | `fnv1a32:1582491690` | `fnv1a32:2336061255` |
+
+Host load and contamination were not quiet, so none of the timing
+figures is claimed as quiet-host evidence. Each run captured
+before/during_early/during_late/after snapshots (UTC windows in the
+table; Asia/Shanghai local time is UTC+8: 09:41:11-09:41:32) plus a
+0.5-second load stream. Loadavg 1/5/15-minute values were:
+
+| run | UTC window | before 1/5/15 | during early 1/5/15 | during late 1/5/15 | after 1/5/15 |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `pre1` | `01:41:11`-`01:41:13` | 1.52/1.64/1.60 | 1.52/1.64/1.60 | 1.52/1.64/1.60 | 1.52/1.64/1.60 |
+| `pre2` | `01:41:13`-`01:41:15` | 1.52/1.64/1.60 | 1.52/1.64/1.60 | 1.52/1.64/1.60 | 1.52/1.64/1.60 |
+| `pre3` | `01:41:15`-`01:41:18` | 1.56/1.65/1.60 | 1.56/1.65/1.60 | 1.56/1.65/1.60 | 1.56/1.65/1.60 |
+| `pre4` | `01:41:18`-`01:41:20` | 1.56/1.65/1.60 | 1.56/1.65/1.60 | 1.56/1.65/1.60 | 1.56/1.65/1.60 |
+| `post1` | `01:41:23`-`01:41:25` | 1.51/1.63/1.60 | 1.51/1.63/1.60 | 1.51/1.63/1.60 | 1.51/1.63/1.60 |
+| `post2` | `01:41:25`-`01:41:27` | 1.51/1.63/1.60 | 1.55/1.64/1.60 | 1.55/1.64/1.60 | 1.55/1.64/1.60 |
+| `post3` | `01:41:27`-`01:41:30` | 1.55/1.64/1.60 | 1.55/1.64/1.60 | 1.55/1.64/1.60 | 1.55/1.64/1.60 |
+| `post4` | `01:41:30`-`01:41:32` | 1.55/1.64/1.60 | 1.59/1.65/1.61 | 1.59/1.65/1.61 | 1.59/1.65/1.61 |
+
+Persistent unrelated processes in the snapshots included
+`census.exe` PID 3481471 at 99.9% of one CPU core, defunct
+`qemu-system-x86` PID 3787195 at 41.7%, Orca main Node PID 301899 at
+15.3%, Magpie web PID 964211 at 6.6%, Codex app-servers at
+2.2/2.1/1.7/1.7/1.7/1.6%, and unrelated esbuild services at
+1.2/1.1/1.1%. Own processes appearing during runs included
+`cpu_bench.exe` at about 118-140% early, `moon` at about 50-55%, the
+run driver at 13.4-19.2%, and the driver shell transiently; no `moonc`
+appeared in these run snapshots. Snapshots are retained in
+`/tmp/r17l2ms/load/`; contamination was disclosed, not corrected for,
+and no unrelated process was killed. No quiet-host, superiority,
+hardware-GPU, or measured `presentMs` claim is made.
+
+Correctness evidence was collected before paired timing and did not
+change the benchmark workload. `moon fmt --check` passed (544 tasks).
+Native tests passed with zero failures: `moui_sun/graphics` 713/713
+(701 baseline blocks plus 12 added white-box blocks), native release
+`moui_sun/graphics` 713/713, `moui_sun_renderer` 216/216 (215 baseline
+plus 1 added renderer block; environment skips logged for Metal,
+EGL/GLES, and SVG font resolver availability), `moui_sun/text`
+172/172, and `tests/golden` 4/4. `moon test moui_sun/graphics
+--target wasm-gc` passed 676/676, exercising the unchanged
+pure-MoonBit fallback with native-only kernel tests excluded;
+`moui_sun_renderer` itself does not support wasm-gc (native-only
+package error), and the combined text/renderer wasm-gc invocation ran
+only `moui_sun/text` at 172/172. `moon check` ran native 39 tasks/193
+warnings/0 errors, wasm-gc 65/60/0, js 17/60/0, wasm 23/60/0, and llvm
+147/60/0. LLVM was check-only: stable execution failed with `LLVM
+backend is disabled`, so no LLVM runtime claim is made. `node --test`
+passed 23 tests, 0 failed (18 paired-lab validator tests and 5 Android
+native-stub link regression tests). `bash scripts/check-release.sh
+--quick` passed with 21 checks and 2 explicit SKIPs (Linux GTK/GLib
+headers unavailable and macOS native IME smoke unavailable); its
+embedded native run reported 1109/1109 combined tests, renderer
+216/216, golden 4/4, capabilities 4/4, IME suites 20/20 and core 9/9,
+IME hosts 48/48, and pure-C host-engine 127/127. Android host
+build/JVM proof runs produced explicit SKIPs because
+`ANDROID_NDK_HOME`/`ANDROID_NDK_ROOT`/`ANDROID_HOME` were unset and
+`java`/`javac` were unavailable; the Node link-list regression tests
+passed, and real NDK/JVM link confirmation is reported when observed
+in PR CI (not claimed from the host run). The pinned sibling guard
+diagnostic failed only because
+`/home/chuang/orca/workspaces/MoUI-Sun/MoUI` is absent; this is
+diagnostic-only and no dependency, pin, version, manifest, registry,
+tag, release, or competitor document was touched.
+
+Observed debug/release-test C flags were `/usr/bin/cc ... -I/home/chuang/.moon/include -g -c -fwrapv -fno-strict-aliasing -ffp-contract=off -Og`,
+and the native release CPU bench trace compiled `composite_kernel.c`
+with `-c -fwrapv -fno-strict-aliasing '-ffp-contract=off' -O2`.
+Manual GCC 13.3 compiles passed `-std=c11 -Wall -Wextra -Werror
+-fwrapv -fno-strict-aliasing` for all four combinations of
+`-O2`/`-Og` with `-ffp-contract=off`/`fast`. Inspected manual and
+release objects export `moui_sun_composite_kernel_try` and contain
+the local scalar writer; the static preflight is inlined. Object
+disassembly contains SSE2 integer `pmullw`, `pmulhuw`, `psrlw $0x7`,
+`paddw`, `psubw`, `pminsw`, `pandn`, and `packuswb` in the intended
+sequence, with no FMA (`fma`/`vfm`), no floating-point instructions,
+no `cvttpd`, and no `ymm`/`zmm` in the inspected objects.
+
+The native-only white-box suite adds 12 blocks in
+`moui_sun/graphics/composite_kernel_wbtest.mbt` and 1 trigger-bypass
+block in `moui_sun_renderer/renderer_layer_wbtest.mbt`; existing
+`pixmap_blend_test`, `canvas_layer_blend_wbtest`, golden, and
+rendering tests remain unchanged and pass. The exhaustive formula
+test independently checks the SSE2 reciprocal sequence and literal
+division against MoonBit division for every numerator `0..65152`,
+checks all 65,536 byte pairs for Multiply and Screen product
+complementation against `blend_byte_product_table`, checks both
+lerp formulas and exact divisions over every `sa` 0..255 for all
+65,536 pairs, and asserts both maximum numerators are 65,152. The FFI
+suite matches the current MoonBit reference for all 65,536 byte pairs
+in each mode (256x256 pixmap, opacity 1.0), channel extremes
+0/1/127/254/255, all source alphas including `sa=0` skip and
+`sa=255` exactness, opacity tables `NaN`, -1, 0, 0.37, 0.63, 1, and
+2, and direct LUT checks for NaN/<0/>1. Geometry tests cover row and
+column clipping, source/destination offsets, `PixelRect` and canvas
+cropping, odd widths 1/3/5/7/9, tails, empty rectangles/pixmaps, and
+custom-stride padding boundaries. Mixed destination alpha 254, 0, 1,
+and 128 at first/middle/last pixel positions is rejected before any
+write, with byte and dirty-bounds snapshots proving unchanged
+fallback output. Dirty-bounds equivalence covers all `sa=0` rows,
+separated written rows, one-pixel rows, `sa=255` rows, empty/no-write
+results, and writes across rows. Raw-entry rejection covers
+source/destination/LUT/dirty buffer overlap, short LUT/dirty/bytes,
+non-monotone/incorrect-length LUT, short destination bytes,
+source/destination strides, invalid rectangles/offsets, bad mode,
+and a skipped-alpha preflight with all-zero source alpha. The
+1,200-case randomized differential fuzz compares final RGBA bytes and
+dirty results against the MoonBit reference across offsets, cropping,
+opacity including NaN, filters, modes, mixed-alpha rejection, and
+eligible opaque rectangles. Trigger/miss assertions prove the kernel
+is taken only for layer no-mask Multiply/Screen (identity filter and
+empty-source clipping included), misses for SourceOver/Darken/Add,
+stroke paint, invert filter, empty rects, mixed alpha, masks, and
+non-layer `draw_pixmap`/`draw_pixmap_rect` callers, and that a second
+composite does not duplicate writes.
+
+**Acceptance verdict: Round 17 L2-MS PASSES the declared numeric
+bounds on a disclosed non-quiet host and is retained.** All
+correctness, checksum, repeat-identical, non-target +5%, gradient K1,
+layer incremental MoM/p95, and layer ADR p95 closure gates pass; the
+production kernel and tests remain in the tree. ADR 0084 full gate
+still fails in every report (rounded/transform/image), so no
+full-gate, superiority, hardware-GPU, quiet-host, or `presentMs`
+claim is made. The PR is left open for coordinator review under the
+owner waiver; no merge was performed by this worker.
