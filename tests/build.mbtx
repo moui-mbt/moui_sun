@@ -156,7 +156,11 @@ fn source_stamp(path : String) -> String {
   let bytes = @fs.read_file_to_bytes(path) catch {
     _ => b""
   }
-  "\{bytes.length().to_uint64()}"
+  let mut hash : UInt64 = 14695981039346656037UL
+  for index in 0..<bytes.length() {
+    hash = (hash ^ bytes[index].to_uint64()) * 1099511628211UL
+  }
+  "\{bytes.length().to_uint64()}-\{hash.to_string()}"
 }
 
 ///|

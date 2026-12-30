@@ -7,6 +7,7 @@ import path from "node:path";
 import { PassThrough } from "node:stream";
 import { fileURLToPath } from "node:url";
 import {
+  DEFAULT_CHECKS,
   EVIDENCE_BOUNDARY,
   reportExitCode,
   runMacosSmokes,
@@ -34,6 +35,13 @@ const REPORT_FIELDS = [
   "schemaVersion",
   "status",
 ].sort();
+const DRAG_CHECK = DEFAULT_CHECKS.find(
+  check => check.name === "macos_sun_drag_smoke",
+);
+const NO_FOCUS_DIAGNOSTIC =
+  "MoUI macOS drag smoke desktop unavailable: gui session did not grant " +
+  "key window focus within 30000 ms (attempts=121 active=0 primary_found=1 " +
+  "primary_visible=0 primary_key=0)\n";
 
 function tempDir() {
   return mkdtempSync(path.join(os.tmpdir(), "moui-macos-smokes-"));
@@ -276,6 +284,160 @@ test("desktop-unavailable output maps to blocked, never passed", async () => {
       readFileSync(report.checks[0].logPath, "utf8"),
       "CGWindowListCopyWindowInfo failed: no display server\n",
     );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("explicit no-focus diagnostic with clean exit is blocked and never passed", async () => {
+  const dir = tempDir();
+  try {
+    const fake = fakeProcess({
+      pid: 5701,
+      stderr: NO_FOCUS_DIAGNOSTIC,
+      exitCode: 0,
+    });
+    assert.ok(DRAG_CHECK, "default drag smoke check must be registered");
+    const result = await runWithFake(dir, fake, DRAG_CHECK);
+    const report = validateWrittenReport(result);
+    assert.equal(report.status, "blocked");
+    assert.equal(report.evidenceBoundary, EVIDENCE_BOUNDARY);
+    assert.equal(reportExitCode(report.status), 0);
+    assert.equal(report.checks[0].status, "blocked");
+    assert.equal(report.checks[0].exitCode, 0);
+    assert.equal(report.checks[0].signal, null);
+    assert.equal(report.checks[0].timedOut, false);
+    assert.deepEqual(report.checks[0].missing, ["recorded frames"]);
+    assert.deepEqual(report.checks[0].forbidden, []);
+    const log = readFileSync(report.checks[0].logPath, "utf8");
+    assert.equal(log, NO_FOCUS_DIAGNOSTIC);
+    assert.doesNotMatch(log, /MoUI macOS drag smoke: frames=/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("blocked no-focus exit still cleans a leftover process group", async () => {
+  const dir = tempDir();
+  try {
+    const fake = fakeProcess({
+      pid: 5702,
+      stderr: NO_FOCUS_DIAGNOSTIC,
+      exitCode: 0,
+      leftoverGroup: true,
+    });
+    const result = await runWithFake(dir, fake, DRAG_CHECK);
+    const report = validateWrittenReport(result);
+    assert.equal(report.status, "blocked");
+    assert.equal(report.checks[0].status, "blocked");
+    assert.ok(
+      fake.killCalls.some(
+        call => call.pid === -5702 && call.signal === "SIGTERM",
+      ),
+    );
+    assert.ok(
+      fake.killCalls.some(
+        call => call.pid === -5702 && call.signal === "SIGKILL",
+      ),
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("desktop-unavailable output during a real timeout remains failed", async () => {
+  const dir = tempDir();
+  try {
+    const fake = fakeProcess({
+      pid: 5703,
+      stdout: "partial stdout before timeout\n",
+      stderr: NO_FOCUS_DIAGNOSTIC,
+      hang: true,
+      ignoreTerm: true,
+    });
+    const result = await runWithFake(dir, fake, DRAG_CHECK, {
+      timeoutMs: 40,
+      graceMs: 70,
+      killPollMs: 5,
+      killWaitMs: 200,
+      drainMs: 20,
+    });
+    const report = validateWrittenReport(result);
+    assert.equal(report.status, "failed");
+    assert.equal(reportExitCode(report.status), 1);
+    assert.equal(report.checks[0].status, "failed");
+    assert.equal(report.checks[0].timedOut, true);
+    assert.equal(report.checks[0].exitCode, null);
+    assert.equal(report.checks[0].signal, "SIGKILL");
+    assert.deepEqual(report.checks[0].missing, ["recorded frames"]);
+    const log = readFileSync(report.checks[0].logPath, "utf8");
+    assert.match(log, /partial stdout before timeout/);
+    assert.ok(log.includes(NO_FOCUS_DIAGNOSTIC));
+    assert.ok(
+      fake.killCalls.some(
+        call => call.pid === -5703 && call.signal === "SIGTERM",
+      ),
+    );
+    assert.ok(
+      fake.killCalls.some(
+        call => call.pid === -5703 && call.signal === "SIGKILL",
+      ),
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("clean exit without the frames marker remains failed", async () => {
+  const dir = tempDir();
+  try {
+    const fake = fakeProcess({
+      stdout: "MoUI macOS drag smoke activation: keyed=1\n",
+      exitCode: 0,
+    });
+    const result = await runWithFake(dir, fake, DRAG_CHECK);
+    const report = validateWrittenReport(result);
+    assert.equal(report.status, "failed");
+    assert.equal(reportExitCode(report.status), 1);
+    assert.equal(report.checks[0].status, "failed");
+    assert.equal(report.checks[0].exitCode, 0);
+    assert.equal(report.checks[0].timedOut, false);
+    assert.deepEqual(report.checks[0].missing, ["recorded frames"]);
+    assert.deepEqual(report.checks[0].forbidden, []);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("partial frames output before timeout is preserved and still fails", async () => {
+  const dir = tempDir();
+  try {
+    const partialFrames =
+      "MoUI macOS drag smoke: frames=7 p50_ms=8.0 p95_ms=9.0 max_ms=10.0 fps=120.0\n";
+    const fake = fakeProcess({
+      pid: 5704,
+      stdout: partialFrames,
+      stderr: "partial stderr before timeout\n",
+      hang: true,
+      ignoreTerm: true,
+    });
+    const result = await runWithFake(dir, fake, DRAG_CHECK, {
+      timeoutMs: 40,
+      graceMs: 70,
+      killPollMs: 5,
+      killWaitMs: 200,
+      drainMs: 20,
+    });
+    const report = validateWrittenReport(result);
+    assert.equal(report.status, "failed");
+    assert.equal(report.checks[0].status, "failed");
+    assert.equal(report.checks[0].timedOut, true);
+    assert.equal(report.checks[0].signal, "SIGKILL");
+    assert.deepEqual(report.checks[0].missing, []);
+    assert.deepEqual(report.checks[0].forbidden, []);
+    const log = readFileSync(report.checks[0].logPath, "utf8");
+    assert.ok(log.includes(partialFrames));
+    assert.match(log, /partial stderr before timeout/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

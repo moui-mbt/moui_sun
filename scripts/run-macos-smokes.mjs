@@ -393,7 +393,10 @@ function evaluateCheck(check, command, run, logPath) {
 
   let status = "passed";
   if (processFailed || markerFailed) {
-    status = DESKTOP_UNAVAILABLE_PATTERN.test(output) ? "blocked" : "failed";
+    status =
+      !timedOut && DESKTOP_UNAVAILABLE_PATTERN.test(output)
+        ? "blocked"
+        : "failed";
   }
 
   return {
