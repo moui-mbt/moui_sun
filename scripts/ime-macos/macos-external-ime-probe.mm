@@ -293,6 +293,15 @@ std::string CfPropertyStringByName(TISInputSourceRef source,
   return result;
 }
 
+// CFArrayGetValueAtIndex returns CFTypeRef (const void*). The array is
+// borrowed and its elements are owned by the TIS enumeration, so dropping
+// the constness for a TISInputSourceRef is safe; callers must not release
+// the result. The caller has already verified TISInputSourceGetTypeID().
+TISInputSourceRef BorrowedTisSource(CFTypeRef item) {
+  return const_cast<TISInputSourceRef>(
+      reinterpret_cast<const TISInputSourceRef>(item));
+}
+
 struct SourceDescriptor {
   std::string sourceId;
   bool hasModeId = false;
@@ -1141,7 +1150,7 @@ TISInputSourceRef FindSourceRef(CFArrayRef list,
       continue;
     }
     TISInputSourceRef candidate =
-        reinterpret_cast<TISInputSourceRef>(item);
+        BorrowedTisSource(item);
     if (CfPropertyString(candidate, kTISPropertyInputSourceID) == sourceId) {
       return candidate;
     }
@@ -1899,7 +1908,7 @@ int main(int argc, const char* argv[]) {
         if (item != nullptr &&
             CFGetTypeID(item) == TISInputSourceGetTypeID()) {
           enumerated.push_back(
-              ReadSource(reinterpret_cast<TISInputSourceRef>(item)));
+              ReadSource(BorrowedTisSource(item)));
         }
       }
       CFRelease(sourceListRef);
