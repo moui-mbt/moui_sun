@@ -838,13 +838,19 @@ int main(int argc, char **argv) {
     std::fprintf(stderr,
                  "IMM32 composition prerequisite skip: currentKlid=%s "
                  "currentImmIsIme=%s currentImeFileNamePresent=%s "
-                 "targetActiveTsfProfile=%s activeInputProcessorCount=%d\n",
+                 "tsfProfilesEnumerated=%s tsfProfileCount=%d "
+                 "targetActiveTsfProfile=%s activeInputProcessorCount=%d "
+                 "loadedKeyboardLayoutCount=%d loadedImeLayoutCount=%d\n",
                  wide_to_ascii(external.currentKeyboardLayoutKlid).c_str(),
                  json_bool(external.currentKeyboardLayoutIsIme).c_str(),
                  json_bool(!external.currentKeyboardLayoutImeFileName.empty())
                      .c_str(),
+                 json_bool(external.tsfProfilesEnumerated).c_str(),
+                 external.tsfProfileCount,
                  json_bool(target_active_tsf_profile).c_str(),
-                 external.activeInputProcessorProfileCount);
+                 external.activeInputProcessorProfileCount,
+                 external.loadedKeyboardLayoutCount,
+                 external.loadedImeLayoutCount);
     return write_terminal_report(
         "skipped", std::string(kCompositionPrerequisiteSkipReason));
   }
