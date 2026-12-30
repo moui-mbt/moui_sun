@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>MoUI-Sun bounded WebGPU presentation probe</title>
+  </head>
+  <body>
+    <h1>MoUI-Sun bounded WebGPU presentation probe</h1>
+    <p>
+      Test-only probe: renders the shared Sun wasm-gc CPU scene through the real
+      DOM Canvas2D host, uploads its RGBA frame to WebGPU, and reads back an
+      offscreen 96x64 texture. It is not a Sun WebGPU renderer or host surface.
+    </p>
+    <canvas id="sun-wasm-smoke" width="96" height="64"></canvas>
+    <p id="status" role="status">Running...</p>
+    <script type="module" src="./presentation.mjs"></script>
+  </body>
+</html>

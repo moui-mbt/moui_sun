@@ -66,6 +66,9 @@ jobs:
           node --test tools/validate-wasm-webgpu-probe-report.test.mjs
           node --test scripts/run-wasm-webgpu-probe.test.mjs
           node --test tests/wasm_webgpu_probe/writebuffer.test.mjs
+          node --test tests/wasm_webgpu_presentation_probe/contract.test.mjs
+          node --test tools/validate-wasm-webgpu-presentation-report.test.mjs
+          node --test scripts/run-wasm-webgpu-presentation-probe.test.mjs
           node tools/validate-release-closure.mjs
           node --test tools/validate-competitive-matrix.test.mjs
           node tools/validate-competitive-matrix.mjs
@@ -155,6 +158,27 @@ jobs:
         with:
           name: moui-sun-wasm-webgpu-probe-evidence
           path: MoUI-Sun/artifacts/wasm-webgpu-probe/
+          if-no-files-found: warn
+
+      - name: Run wasm-gc WebGPU presentation probe twice (fail-closed)
+        shell: bash
+        timeout-minutes: 10
+        run: |
+          node scripts/run-wasm-webgpu-presentation-probe.mjs
+          mkdir -p artifacts/wasm-webgpu-presentation-probe/run1 artifacts/wasm-webgpu-presentation-probe/run2
+          cp artifacts/wasm-webgpu-presentation-probe/report.json artifacts/wasm-webgpu-presentation-probe/summary.md artifacts/wasm-webgpu-presentation-probe/presentation-probe.log artifacts/wasm-webgpu-presentation-probe/run1/
+          node tools/validate-wasm-webgpu-presentation-report.mjs artifacts/wasm-webgpu-presentation-probe/run1/report.json
+          node scripts/run-wasm-webgpu-presentation-probe.mjs
+          cp artifacts/wasm-webgpu-presentation-probe/report.json artifacts/wasm-webgpu-presentation-probe/summary.md artifacts/wasm-webgpu-presentation-probe/presentation-probe.log artifacts/wasm-webgpu-presentation-probe/run2/
+          node tools/validate-wasm-webgpu-presentation-report.mjs artifacts/wasm-webgpu-presentation-probe/run2/report.json
+          node tools/validate-wasm-webgpu-presentation-report.mjs artifacts/wasm-webgpu-presentation-probe/run1/report.json --repeat artifacts/wasm-webgpu-presentation-probe/run2/report.json
+
+      - name: Upload wasm-gc WebGPU presentation probe evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: moui-sun-wasm-webgpu-presentation-evidence
+          path: MoUI-Sun/artifacts/wasm-webgpu-presentation-probe/
           if-no-files-found: warn
 
       - name: Test Sun core packages
