@@ -268,7 +268,7 @@
     "text-conformance-bidi": {
       "kind": "test",
       "ref": "tests/text_conformance/cases.mbt",
-      "name": "bidi.visual.latin_hebrew, bidi.visual.rtl_base, bidi.visual.arabic, bidi.caret.run_boundaries"
+      "name": "bidi.visual.latin_hebrew, bidi.visual.rtl_base, bidi.visual.arabic, bidi.caret.run_boundaries, bidi.bd16.canonical.cross, bidi.bd16.bn_classes, bidi.lrm_rlm_alm.classes"
     },
     "text-conformance-fallback": {
       "kind": "test",
@@ -313,7 +313,7 @@
     "text-v3-bidi": {
       "kind": "test",
       "ref": "tests/text_v3/cases.mbt",
-      "name": "uba.nested.embeddings, uba.isolate.nested, uba.reorder.level_sample, bidi.brackets.nested_canonical, bidi.brackets.isolate, bidi.mirror.fd3e_exception"
+      "name": "uba.nested.embeddings, uba.isolate.nested, uba.reorder.level_sample, bidi.brackets.nested_canonical, bidi.brackets.isolate, bidi.mirror.fd3e_exception, bidi.bd16.canonical.cross, bidi.bd16.bn_classes, bidi.lrm_rlm_alm.classes"
     },
     "text-v3-color": {
       "kind": "test",
@@ -323,7 +323,7 @@
     "text-v3-report": {
       "kind": "test",
       "ref": "tests/text_v3/main.mbt",
-      "name": "byte-identical JSON and Markdown reports with schemaVersion, totals, and 23 pass cases"
+      "name": "byte-identical JSON and Markdown reports with schemaVersion, totals, and 27 pass cases"
     },
     "sun-text-shaping-contract": {
       "kind": "test",
@@ -399,7 +399,7 @@
     "text-bidi-unit": {
       "kind": "test",
       "ref": "moui_sun/text/bidi_test.mbt",
-      "name": "bidi base direction, run reversal, and neutral resolution"
+      "name": "bidi base direction, run reversal, neutral resolution, BD16 canonical bracket pairing, Unicode 16 BN classes, and LRM/RLM/ALM classes"
     },
     "emoji-measure": {
       "kind": "test",
@@ -1896,7 +1896,7 @@
       },
       {
         "id": "sun-text-conformance",
-        "purpose": "Run deterministic CJK, emoji, bidi, combining-mark, line-break, and fallback conformance cases and emit a byte-stable JSON report",
+        "purpose": "Run deterministic CJK, emoji, bidi, BD16 canonical-equivalent bracket pairing, Unicode 16 BN classes, LRM/RLM/ALM classes, combining-mark, line-break, and fallback conformance cases and emit a byte-stable JSON report",
         "platforms": ["linux", "macos", "windows"],
         "command": ["moon", "run", "tests/text_conformance", "--target", "native", "--", "--out", "artifacts/text-conformance"],
         "default": true,
@@ -1914,7 +1914,7 @@
       },
       {
         "id": "sun-text-v3",
-        "purpose": "Run deterministic bounded UBA level/isolate, level reorder, canonical bracket mirroring, and bounded COLR v1 gradient/transform/fallback cases and emit byte-stable JSON and Markdown reports",
+        "purpose": "Run deterministic bounded UBA level/isolate, level reorder, canonical bracket mirroring, BD16 canonical-equivalent bracket pairing, Unicode 16 BN/LRM/RLM/ALM classes, and bounded COLR v1 gradient/transform/fallback cases and emit byte-stable JSON and Markdown reports",
         "platforms": ["linux", "macos", "windows"],
         "command": ["moon", "run", "tests/text_v3", "--target", "native", "--", "--out", "artifacts/text-v3"],
         "default": true,

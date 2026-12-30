@@ -369,14 +369,22 @@ state the missing evidence rather than borrowing another platform's proof.
   fabricated pass; these host-local fixtures do not claim cross-platform
   glyph-id identity or physical-desktop L3.
   `tests/text_conformance` covers CJK, emoji clusters, combining marks, line
-  breaks, and fallback; `tests/text_v2` covers the shared bidi plan,
+  breaks, fallback, Unicode 16 BN removal, and corrected LRM/RLM/ALM classes;
+  `tests/text_v2` covers the shared bidi plan,
   grapheme-cluster mapping, caret mapping, renderer visual-order consumption,
   and COLR v0/CPAL mask and alpha behavior; `tests/text_v3` covers a bounded
   UAX #9 embedding/override/isolate level subset, level-based reordering,
-  canonical Unicode paired-bracket and glyph mirroring, and bounded COLR v1
-  solids, gradients, layer lists, glyph clips, transforms, and malformed
-  fallback. Full UCD/BN/BD16 UBA resolution, full shaping, variation paints,
-  compositing/clip lists, and the full color-emoji contract remain unproved.
+  canonical Unicode paired-bracket and glyph mirroring, BD16
+  canonical-equivalent angle-bracket pairing, Unicode 16 BN removal and
+  LRM/RLM/ALM classes, and bounded COLR v1 solids, gradients, layer lists,
+  glyph clips, transforms, and malformed fallback. Local double runs on
+  2026-12-30 at base `b72d9530` additionally observed `tests/text_conformance`
+  33/33, `tests/text_v2` 19/19, and `tests/text_v3` 27/27 with byte-identical
+  reports and summaries. Full non-BN UCD/UBA property tables, multi-paragraph
+  base direction, full shaping/paragraph layout, COLR v1
+  variation/compositing/clip-list behavior, cross-platform glyph-id identity,
+  physical-desktop L3, and the full color-emoji contract remain unproved;
+  `TextShaping` stays `partial`.
 - **Accessibility `verified` scope:** where used, it means first-party
   documentation or source establishes an accessibility integration. It is not a
   blanket claim of independent screen-reader certification. MyGo's official
@@ -516,10 +524,11 @@ gates first.
    `tests/text_conformance/cases.mbt`, `tests/text_v2/cases.mbt`, and
    `tests/text_v3/cases.mbt`: CJK clusters and fallback, combining marks, emoji
    ZWJ sequences, shared bidi plans, bounded UBA embedding/override/isolate
-   levels, level-based reordering, canonical bracket mirroring, line breaking,
-   font fallback, COLR/CPAL layer masks, and bounded COLR v1 gradient/transform
-   paint. Compare cluster boundaries, caret positions, selection ranges, glyph
-   runs, and rendered output.
+   levels, level-based reordering, canonical bracket mirroring, BD16
+   canonical-equivalent bracket pairing, Unicode 16 BN/LRM/RLM/ALM classes,
+   line breaking, font fallback, COLR/CPAL layer masks, and bounded COLR v1
+   gradient/transform paint. Compare cluster boundaries, caret positions,
+   selection ranges, glyph runs, and rendered output.
 3. **Input and IME.** Run the same text field, multiline field, and custom
    canvas editor through platform input methods on macOS, Windows, and Linux.
    Check preedit ranges, composition underlines, candidate placement, commit,
@@ -783,13 +792,16 @@ command, and a test or case name.
   observations, `inputIme` remains `partial`, and all 17 parity capability
   cells stay as recorded.
 - MoUI/Sun text shaping is `partial`: all three text suites cover the exercised
-  CPU cluster, caret, fallback, wrapping, bounded UBA levels/mirroring, and COLR
-  v0/CPAL plus bounded COLR v1 paint paths; the scripted contract and
+  CPU cluster, caret, fallback, wrapping, bounded UBA levels/mirroring, BD16
+  canonical-equivalent angle-bracket pairing, Unicode 16 BN removal and
+  corrected LRM/RLM/ALM classes, and COLR v0/CPAL plus bounded COLR v1 paint
+  paths; the scripted contract and
   host-local HarfBuzz/CoreText/DirectWrite proofs cover only the bounded
   shaped-run protocol and matching-host system-font fixtures, with explicit
-  SKIP/compile-only handling when prerequisites are missing. Full UCD/BN/BD16
-  UBA resolution, full paragraph shaping, cross-platform glyph-id identity,
-  variable/composite/clip-list COLR paints, physical-desktop L3, and the full
+  SKIP/compile-only handling when prerequisites are missing. Full non-BN
+  UCD/UBA property tables, multi-paragraph base direction, full paragraph
+  shaping, cross-platform glyph-id identity, COLR v1
+  variation/compositing/clip-list paints, physical-desktop L3, and the full
   color-emoji contract remain unproved.
 - MoUI/Sun Web/WASM is `partial`: real-browser evidence covers headless Linux
   Chrome DOM Canvas2D `putImageData`/`getImageData` for the shared 96x64 smoke

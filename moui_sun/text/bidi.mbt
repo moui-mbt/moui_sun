@@ -192,12 +192,13 @@ pub fn BidiVisualCluster::get_mirrored(self : BidiVisualCluster) -> Bool {
 /// The plan implements a bounded UAX #9 subset: explicit embedding, override,
 /// and isolate levels (X1-X8), isolating run sequences (BD13), weak/numeric
 /// rules W1-W7, paired-bracket/neutral rules N0-N2 using the canonical Unicode
-/// BidiBrackets table, implicit levels I1-I2, line resets L1, level reordering
-/// L2, and full BidiMirroring glyph mapping L4. Grapheme clusters stay atomic
-/// during reordering. Bounded gaps: class assignment uses script ranges rather
-/// than the full UCD table, BN defaults are limited, multi-paragraph base
-/// direction stays at the first paragraph, and BD16 canonical equivalents are
-/// not applied.
+/// BidiBrackets table with the two Unicode 16 canonical bracket equivalences
+/// (U+2329/U+3008 and U+232A/U+3009), Unicode 16 BN ranges, corrected
+/// LRM/RLM/ALM classes, implicit levels I1-I2, line resets L1, level
+/// reordering L2, and full BidiMirroring glyph mapping L4. Grapheme clusters
+/// stay atomic during reordering. Bounded gaps: non-BN class assignment uses
+/// script ranges rather than the full UCD table and multi-paragraph base
+/// direction stays at the first paragraph.
 #derive(Eq, Debug)
 pub struct BidiPlan {
   base_direction : TextDirection
@@ -1312,7 +1313,8 @@ fn bidi_apply_bracket_and_neutral_rules(
           let mut probe = stack_expected.length() - 1
           let mut found = -1
           while probe >= 0 {
-            if stack_expected[probe] == scalars.codepoints[index] {
+            if bidi_canonical_bracket_codepoint(stack_expected[probe]) ==
+              bidi_canonical_bracket_codepoint(scalars.codepoints[index]) {
               found = probe
               break
             }
@@ -1713,6 +1715,38 @@ fn bidi_mirror_lookup(codepoint : Int32) -> Int32 {
 }
 
 ///|
+/// Map the two Unicode 16 canonical-equivalent bracket codepoints to their
+/// NFD form, leaving every other codepoint unchanged.
+fn bidi_canonical_bracket_codepoint(codepoint : Int32) -> Int32 {
+  if codepoint == 0x2329 {
+    0x3008
+  } else if codepoint == 0x232A {
+    0x3009
+  } else {
+    codepoint
+  }
+}
+
+///|
+/// Return whether a codepoint falls in the Unicode 16.0 BN class range table.
+fn bidi_is_bn_codepoint(cp : Int32) -> Bool {
+  let mut low = 0
+  let mut high = bidi_bn_table.length() - 1
+  while low <= high {
+    let mid = (low + high) >> 1
+    let (start, end) = bidi_bn_table[mid]
+    if cp < start {
+      high = mid - 1
+    } else if cp > end {
+      low = mid + 1
+    } else {
+      return true
+    }
+  }
+  false
+}
+
+///|
 fn bidi_is_bracket_codepoint(codepoint : Int32) -> Bool {
   match bidi_bracket_lookup(codepoint) {
     Some(_) => true
@@ -1766,7 +1800,16 @@ fn bidi_class_for_codepoint(cp : Int32) -> BidiType {
   if cp == 0x0009 || cp == 0x001F || cp == 0x2028 {
     return S
   }
-  if cp == 0x200E || cp == 0x200F || cp == 0x061C || cp == 0x2060 {
+  if cp == 0x200E {
+    return L
+  }
+  if cp == 0x200F {
+    return R
+  }
+  if cp == 0x061C {
+    return AL
+  }
+  if bidi_is_bn_codepoint(cp) {
     return BN
   }
   if cp == 0x20 ||
@@ -1823,6 +1866,37 @@ fn bidi_class_for_codepoint(cp : Int32) -> BidiType {
     return L
   }
   ON
+}
+
+///|
+/// Return the bidi class code for a codepoint under this bounded implementation:
+/// Unicode 16 BN ranges plus script-range classes for the remaining codepoints.
+pub fn bidi_class_label_for_codepoint(codepoint : Int32) -> String {
+  match bidi_class_for_codepoint(codepoint) {
+    L => "L"
+    R => "R"
+    AL => "AL"
+    EN => "EN"
+    AN => "AN"
+    ES => "ES"
+    ET => "ET"
+    CS => "CS"
+    B => "B"
+    S => "S"
+    WS => "WS"
+    ON => "ON"
+    NSM => "NSM"
+    BN => "BN"
+    LRE => "LRE"
+    RLE => "RLE"
+    LRO => "LRO"
+    RLO => "RLO"
+    PDF => "PDF"
+    LRI => "LRI"
+    RLI => "RLI"
+    FSI => "FSI"
+    PDI => "PDI"
+  }
 }
 
 ///|

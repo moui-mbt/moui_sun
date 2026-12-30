@@ -405,6 +405,516 @@ fn run_emoji_cases(cases : Array[ConformanceCase]) -> Unit {
 }
 
 ///|
+fn bidi_conformance_codepoint_string(codepoint : Int32) -> String {
+  let out = StringBuilder(capacity=2)
+  out.write_char(codepoint.unsafe_to_char())
+  out.to_string()
+}
+
+///|
+fn bidi_conformance_bn_ranges() -> Array[(Int32, Int32)] {
+  let ranges : Array[(Int32, Int32)] = [
+    (0x0000, 0x0008),
+    (0x000E, 0x001B),
+    (0x007F, 0x0084),
+    (0x0086, 0x009F),
+    (0x00AD, 0x00AD),
+    (0x180E, 0x180E),
+    (0x200B, 0x200D),
+    (0x2060, 0x2064),
+    (0x2065, 0x2065),
+    (0x206A, 0x206F),
+    (0xFDD0, 0xFDEF),
+    (0xFEFF, 0xFEFF),
+    (0xFFF0, 0xFFF8),
+    (0xFFFE, 0xFFFF),
+    (0x1BCA0, 0x1BCA3),
+    (0x1D173, 0x1D17A),
+    (0x1FFFE, 0x1FFFF),
+    (0x2FFFE, 0x2FFFF),
+    (0x3FFFE, 0x3FFFF),
+    (0x4FFFE, 0x4FFFF),
+    (0x5FFFE, 0x5FFFF),
+    (0x6FFFE, 0x6FFFF),
+    (0x7FFFE, 0x7FFFF),
+    (0x8FFFE, 0x8FFFF),
+    (0x9FFFE, 0x9FFFF),
+    (0xAFFFE, 0xAFFFF),
+    (0xBFFFE, 0xBFFFF),
+    (0xCFFFE, 0xCFFFF),
+    (0xDFFFE, 0xE0000),
+    (0xE0001, 0xE0001),
+    (0xE0002, 0xE001F),
+    (0xE0020, 0xE007F),
+    (0xE0080, 0xE00FF),
+    (0xE01F0, 0xE0FFF),
+    (0xEFFFE, 0xEFFFF),
+    (0xFFFFE, 0xFFFFF),
+    (0x10FFFE, 0x10FFFF),
+  ]
+  ranges
+}
+
+///|
+fn bidi_conformance_levels(
+  text : String,
+  plan : @text.BidiPlan,
+) -> Array[Int32] {
+  let values = []
+  for index in 0..<text.to_array().length() {
+    values.push(plan.get_level_for_source(index))
+  }
+  values
+}
+
+///|
+fn bidi_conformance_directions(
+  text : String,
+  plan : @text.BidiPlan,
+) -> Array[Int32] {
+  let values = []
+  for index in 0..<text.to_array().length() {
+    if plan.get_resolved_direction_for_source(index) ==
+      @text.TextDirection::right_to_left() {
+      values.push(1)
+    } else {
+      values.push(0)
+    }
+  }
+  values
+}
+
+///|
+fn bidi_conformance_mirrors(
+  text : String,
+  plan : @text.BidiPlan,
+) -> Array[Bool] {
+  let values = []
+  for index in 0..<text.to_array().length() {
+    values.push(plan.get_mirrored_for_source(index))
+  }
+  values
+}
+
+///|
+fn bidi_conformance_bool_list(values : Array[Bool]) -> String {
+  let builder = StringBuilder(capacity=64)
+  builder.write_string("[")
+  for index in 0..<values.length() {
+    if index > 0 {
+      builder.write_string(",")
+    }
+    builder.write_string(if values[index] { "true" } else { "false" })
+  }
+  builder.write_string("]")
+  builder.to_string()
+}
+
+///|
+fn suite_add_bd16_canonical_case(cases : Array[ConformanceCase]) -> Unit {
+  let direct_embed = "A\u{3008}BC\u{3009}"
+  let cross_embed = "A\u{3008}BC\u{232A}"
+  let direct_opposite = "A\u{05D0}\u{3008}\u{05D1}\u{3009}\u{05D2}"
+  let cross_opposite = "A\u{05D0}\u{3008}\u{05D1}\u{232A}\u{05D2}"
+  let direct_opposite_b = "A\u{05D0}\u{2329}\u{05D1}\u{232A}\u{05D2}"
+  let cross_opposite_b = "A\u{05D0}\u{2329}\u{05D1}\u{3009}\u{05D2}"
+  let preceding = "A\u{3008}\u{05D1}\u{232A}"
+  let preceding_direct = "A\u{3008}\u{05D1}\u{3009}"
+  let nested = "AB\u{05D3}\u{3008}\u{05D1}\u{2329}A\u{232A}\u{3009}"
+  let mismatch = "A\u{05D1}\u{3008}He\u{05D2}\u{0029}\u{05D3}"
+  let valid_cross = "A\u{05D1}\u{3008}He\u{05D2}\u{232A}\u{05D3}"
+  let inverse_mismatch = "A\u{05D1}\u{0028}He\u{05D2}\u{3009}\u{05D3}"
+  let trailing_close = "A\u{3008}B\u{232A}\u{3009}"
+
+  let direct_embed_plan = @text.plan_bidi_runs(direct_embed)
+  let cross_embed_plan = @text.plan_bidi_runs(cross_embed)
+  let direct_opposite_plan = @text.plan_bidi_runs(direct_opposite)
+  let cross_opposite_plan = @text.plan_bidi_runs(cross_opposite)
+  let direct_opposite_b_plan = @text.plan_bidi_runs(direct_opposite_b)
+  let cross_opposite_b_plan = @text.plan_bidi_runs(cross_opposite_b)
+  let preceding_plan = @text.plan_bidi_runs(preceding)
+  let preceding_direct_plan = @text.plan_bidi_runs(preceding_direct)
+  let nested_plan = @text.plan_bidi_runs(nested)
+  let mismatch_plan = @text.plan_bidi_runs(mismatch)
+  let valid_cross_plan = @text.plan_bidi_runs(valid_cross)
+  let inverse_mismatch_plan = @text.plan_bidi_runs(inverse_mismatch)
+  let trailing_close_plan = @text.plan_bidi_runs(trailing_close)
+
+  let nested_levels : Array[Int32] = [0, 0, 1, 1, 1, 0, 0, 0, 1]
+  let nested_directions : Array[Int32] = [0, 0, 1, 1, 1, 0, 0, 0, 1]
+  let nested_mirrors : Array[Bool] = [
+    false, false, false, true, false, false, false, false, true,
+  ]
+  let nested_visual = "AB\u{05D1}\u{3009}\u{05D3}\u{2329}A\u{232A}\u{3008}"
+  let nested_levels_observed = bidi_conformance_levels(nested, nested_plan)
+  let nested_directions_observed = bidi_conformance_directions(
+    nested, nested_plan,
+  )
+  let nested_mirrors_observed = bidi_conformance_mirrors(nested, nested_plan)
+
+  let ok = cross_embed_plan == direct_embed_plan &&
+    cross_opposite_plan == direct_opposite_plan &&
+    cross_opposite_b_plan == direct_opposite_b_plan &&
+    preceding_plan == preceding_direct_plan &&
+    cross_embed_plan.get_level_for_source(4) == 0 &&
+    cross_embed_plan.get_resolved_direction_for_source(4) ==
+    @text.TextDirection::left_to_right() &&
+    !cross_embed_plan.get_mirrored_for_source(4) &&
+    cross_opposite_plan.get_level_for_source(4) == 1 &&
+    cross_opposite_plan.get_resolved_direction_for_source(4) ==
+    @text.TextDirection::right_to_left() &&
+    cross_opposite_plan.get_mirrored_for_source(4) &&
+    cross_opposite_b_plan.get_level_for_source(4) == 1 &&
+    cross_opposite_b_plan.get_resolved_direction_for_source(4) ==
+    @text.TextDirection::right_to_left() &&
+    cross_opposite_b_plan.get_mirrored_for_source(4) &&
+    preceding_plan.get_level_for_source(3) == 0 &&
+    preceding_plan.get_resolved_direction_for_source(3) ==
+    @text.TextDirection::left_to_right() &&
+    !preceding_plan.get_mirrored_for_source(3) &&
+    int_list(nested_levels_observed) == int_list(nested_levels) &&
+    int_list(nested_directions_observed) == int_list(nested_directions) &&
+    bidi_conformance_bool_list(nested_mirrors_observed) ==
+    bidi_conformance_bool_list(nested_mirrors) &&
+    @text.bidi_visual_text(nested, nested_plan) == nested_visual &&
+    mismatch_plan != valid_cross_plan &&
+    mismatch_plan.get_level_for_source(6) == 1 &&
+    mismatch_plan.get_resolved_direction_for_source(6) ==
+    @text.TextDirection::right_to_left() &&
+    mismatch_plan.get_mirrored_for_source(6) &&
+    inverse_mismatch_plan.get_level_for_source(6) == 1 &&
+    inverse_mismatch_plan.get_resolved_direction_for_source(6) ==
+    @text.TextDirection::right_to_left() &&
+    inverse_mismatch_plan.get_mirrored_for_source(6) &&
+    trailing_close_plan.get_level_for_source(4) == 0 &&
+    trailing_close_plan.get_resolved_direction_for_source(4) ==
+    @text.TextDirection::left_to_right() &&
+    !trailing_close_plan.get_mirrored_for_source(4) &&
+    @text.bidi_visual_text(trailing_close, trailing_close_plan) ==
+    trailing_close &&
+    @text.bidi_mirror_codepoint(0x2329) == 0x232A &&
+    @text.bidi_mirror_codepoint(0x232A) == 0x2329 &&
+    @text.bidi_mirror_codepoint(0x3008) == 0x3009 &&
+    @text.bidi_mirror_codepoint(0x3009) == 0x3008
+
+  add_conformance_case(
+    cases,
+    "bidi.bd16.canonical.cross",
+    "bidi",
+    cross_embed +
+    " | " +
+    cross_opposite +
+    " | " +
+    cross_opposite_b +
+    " | " +
+    preceding +
+    " | " +
+    nested +
+    " | " +
+    mismatch +
+    " | " +
+    inverse_mismatch +
+    " | " +
+    trailing_close,
+    "Unicode 16 canonical-equivalent angle brackets pair in embedding, opposite, preceding, nested, and mismatch contexts without changing N0 order or L4 mirroring",
+    "embed_level=" +
+    cross_embed_plan.get_level_for_source(4).to_string() +
+    " opposite_level=" +
+    cross_opposite_plan.get_level_for_source(4).to_string() +
+    " opposite_mirrored=" +
+    bool_text(cross_opposite_plan.get_mirrored_for_source(4)) +
+    " preceding_level=" +
+    preceding_plan.get_level_for_source(3).to_string() +
+    " nested_levels=" +
+    int_list(nested_levels_observed) +
+    " nested_mirrors=" +
+    bidi_conformance_bool_list(nested_mirrors_observed) +
+    " nested_visual=" +
+    @text.bidi_visual_text(nested, nested_plan) +
+    " mismatch_differs=" +
+    bool_text(mismatch_plan != valid_cross_plan) +
+    " mirrors=232A,2329,3009,3008",
+    ok,
+  )
+}
+
+///|
+fn suite_add_bidi_bn_case(cases : Array[ConformanceCase]) -> Unit {
+  let ranges = bidi_conformance_bn_ranges()
+  let mut codepoint_count = 0
+  let mut all_bn = true
+  let mut all_removed = true
+  let mut all_zero_levels = true
+  let mut all_empty_visual = true
+  for (start, end) in ranges {
+    for cp in start..<=end {
+      codepoint_count = codepoint_count + 1
+      if @text.bidi_class_label_for_codepoint(cp) != "BN" {
+        all_bn = false
+      }
+      let text = bidi_conformance_codepoint_string(cp)
+      let plan = @text.plan_bidi_runs(text)
+      let clusters = plan.get_logical_clusters()
+      if clusters.length() != 1 ||
+        !clusters[0].get_removed() ||
+        clusters[0].get_level() != 0 ||
+        plan.get_level_for_source(0) != 0 ||
+        @text.bidi_visual_text(text, plan) != "" {
+        all_removed = false
+        all_zero_levels = false
+        all_empty_visual = false
+      }
+    }
+  }
+
+  let probes : Array[Int32] = [
+    0x0001, 0x000E, 0x007F, 0x0086, 0x00AD, 0x180E, 0x200B, 0x200C, 0x2060, 0x2061,
+    0x2062, 0x2063, 0x2064, 0x2065, 0x206A, 0x206B, 0x206C, 0x206D, 0x206E, 0x206F,
+    0xFDD0, 0xFDEF, 0xFEFF, 0xFFF0, 0xFFF8, 0xFFFE, 0xFFFF, 0x1BCA0, 0x1BCA3, 0x1D173,
+    0x1D17A, 0x1FFFE, 0x1FFFF, 0xDFFFE, 0xE0000, 0xE0001, 0xE0002, 0xE001F, 0xE0080,
+    0xE00FF, 0xE01F0, 0xE0FFF, 0xEFFFE, 0xFFFFE, 0x10FFFE, 0x10FFFF,
+  ]
+  let mut sequence_ok = true
+  for cp in probes {
+    let text = "A\u{202B}" + bidi_conformance_codepoint_string(cp) + "B\u{202C}"
+    let plan = @text.plan_bidi_runs(text)
+    let clusters = plan.get_logical_clusters()
+    if clusters.length() != 5 ||
+      !clusters[2].get_removed() ||
+      clusters[2].get_level() != 1 ||
+      clusters[2].get_direction() != @text.TextDirection::right_to_left() ||
+      clusters[3].get_level() != 2 ||
+      clusters[3].get_direction() != @text.TextDirection::left_to_right() ||
+      @text.bidi_visual_text(text, plan) != "AB" {
+      sequence_ok = false
+    }
+  }
+
+  let extend_probes : Array[Int32] = [0x200D, 0xE0020, 0xE007F]
+  let mut extend_sequence_ok = true
+  let mut extend_base_ok = true
+  for cp in extend_probes {
+    let embedded = "A\u{202B}" +
+      bidi_conformance_codepoint_string(cp) +
+      "\u{200B}B\u{202C}"
+    let embedded_plan = @text.plan_bidi_runs(embedded)
+    let embedded_clusters = embedded_plan.get_logical_clusters()
+    if cp == 0x200D {
+      if embedded_clusters.length() != 4 ||
+        !embedded_clusters[1].get_removed() ||
+        embedded_clusters[2].get_level() != 2 ||
+        embedded_clusters[2].get_direction() !=
+        @text.TextDirection::left_to_right() ||
+        @text.bidi_visual_text(embedded, embedded_plan) != "AB" {
+        extend_sequence_ok = false
+      }
+    } else if embedded_clusters.length() != 5 ||
+      !embedded_clusters[1].get_removed() ||
+      !embedded_clusters[2].get_removed() ||
+      embedded_clusters[3].get_level() != 2 ||
+      embedded_clusters[3].get_direction() !=
+      @text.TextDirection::left_to_right() ||
+      @text.bidi_visual_text(embedded, embedded_plan) != "AB" {
+      extend_sequence_ok = false
+    }
+
+    let base_text = bidi_conformance_codepoint_string(cp) +
+      (if cp == 0x200D { "\u{200B}" } else { "" }) +
+      "\u{05D0}"
+    let base_plan = @text.plan_bidi_runs(base_text)
+    let base_clusters = base_plan.get_logical_clusters()
+    if base_clusters.length() != 2 ||
+      !base_clusters[0].get_removed() ||
+      base_clusters[0].get_level() != 1 ||
+      base_clusters[0].get_direction() != @text.TextDirection::right_to_left() ||
+      base_plan.get_base_direction() != @text.TextDirection::right_to_left() ||
+      @text.bidi_visual_text(base_text, base_plan) != "\u{05D0}" {
+      extend_base_ok = false
+    }
+  }
+
+  let w1 = "\u{05D0}A\u{2060}\u{0301}\u{05D1}"
+  let w1_plan = @text.plan_bidi_runs(w1)
+  let w1_clusters = w1_plan.get_logical_clusters()
+  let w1_ok = w1_clusters.length() == 4 &&
+    !w1_clusters[2].get_removed() &&
+    w1_clusters[2].get_level() == 2 &&
+    w1_clusters[2].get_direction() == @text.TextDirection::left_to_right()
+
+  let w7 = "A\u{2060}1"
+  let w7_plan = @text.plan_bidi_runs(w7)
+  let w7_ok = w7_plan.get_level_for_source(2) == 0 &&
+    w7_plan.get_resolved_direction_for_source(2) ==
+    @text.TextDirection::left_to_right()
+
+  let n0_bn = "A\u{05D0}\u{3008}\u{05D1}\u{232A}\u{2060}\u{0301}"
+  let n0_bn_plan = @text.plan_bidi_runs(n0_bn)
+  let n0_bn_clusters = n0_bn_plan.get_logical_clusters()
+  let n0_ok = n0_bn_clusters.length() == 6 &&
+    n0_bn_plan.get_level_for_source(2) == 1 &&
+    n0_bn_plan.get_level_for_source(4) == 1 &&
+    n0_bn_plan.get_level_for_source(6) == 1 &&
+    n0_bn_plan.get_resolved_direction_for_source(6) ==
+    @text.TextDirection::right_to_left() &&
+    n0_bn_clusters[5].get_level() == 1 &&
+    n0_bn_clusters[5].get_direction() == @text.TextDirection::right_to_left()
+
+  let implicit = "A\u{2060}\u{0627}B"
+  let implicit_plan = @text.plan_bidi_runs(implicit)
+  let implicit_ok = implicit_plan.get_level_for_source(2) == 1 &&
+    implicit_plan.get_resolved_direction_for_source(2) ==
+    @text.TextDirection::right_to_left() &&
+    implicit_plan.get_level_for_source(3) == 0 &&
+    implicit_plan.get_resolved_direction_for_source(3) ==
+    @text.TextDirection::left_to_right()
+
+  let ok = codepoint_count == 4016 &&
+    all_bn &&
+    all_removed &&
+    all_zero_levels &&
+    all_empty_visual &&
+    sequence_ok &&
+    extend_sequence_ok &&
+    extend_base_ok &&
+    w1_ok &&
+    w7_ok &&
+    n0_ok &&
+    implicit_ok
+
+  add_conformance_case(
+    cases,
+    "bidi.bd16.bn_classes",
+    "bidi",
+    "Unicode 16 DerivedBidiClass BN rows through U+10FFFE..U+10FFFF; A RLE BN B PDF; Hebrew A BN acute Hebrew; bracket BN acute; A BN 1; A BN Arabic B",
+    "every listed BN codepoint is removed at its explicit stack level, and post-X9 W/N/I behavior remains unchanged",
+    "ranges=" +
+    ranges.length().to_string() +
+    " codepoints=" +
+    codepoint_count.to_string() +
+    " all_bn=" +
+    bool_text(all_bn) +
+    " all_removed=" +
+    bool_text(all_removed) +
+    " all_level0=" +
+    bool_text(all_zero_levels) +
+    " all_visual_empty=" +
+    bool_text(all_empty_visual) +
+    " sequence_probes=" +
+    probes.length().to_string() +
+    " sequence_ok=" +
+    bool_text(sequence_ok) +
+    " extend_sequence_ok=" +
+    bool_text(extend_sequence_ok) +
+    " extend_base_ok=" +
+    bool_text(extend_base_ok) +
+    " w1=" +
+    bool_text(w1_ok) +
+    " w7=" +
+    bool_text(w7_ok) +
+    " n0_nsm=" +
+    bool_text(n0_ok) +
+    " implicit=" +
+    bool_text(implicit_ok),
+    ok,
+  )
+}
+
+///|
+fn suite_add_bidi_mark_classes_case(cases : Array[ConformanceCase]) -> Unit {
+  let lrm_class = @text.bidi_class_label_for_codepoint(0x200E)
+  let rlm_class = @text.bidi_class_label_for_codepoint(0x200F)
+  let alm_class = @text.bidi_class_label_for_codepoint(0x061C)
+
+  let lrm_plan = @text.plan_bidi_runs("\u{200E}")
+  let rlm_plan = @text.plan_bidi_runs("\u{200F}")
+  let alm_plan = @text.plan_bidi_runs("\u{061C}")
+  let base_ok = lrm_plan.get_base_direction() ==
+    @text.TextDirection::left_to_right() &&
+    rlm_plan.get_base_direction() == @text.TextDirection::right_to_left() &&
+    alm_plan.get_base_direction() == @text.TextDirection::right_to_left() &&
+    !lrm_plan.get_logical_clusters()[0].get_removed() &&
+    !rlm_plan.get_logical_clusters()[0].get_removed() &&
+    !alm_plan.get_logical_clusters()[0].get_removed()
+
+  let lrm_w1 = @text.plan_bidi_runs("A\u{200E}\u{0301}")
+  let rlm_w1 = @text.plan_bidi_runs("A\u{200F}\u{0301}")
+  let alm_w1 = @text.plan_bidi_runs("A\u{061C}\u{0301}")
+  let w1_ok = lrm_w1.get_level_for_source(2) == 0 &&
+    lrm_w1.get_resolved_direction_for_source(2) ==
+    @text.TextDirection::left_to_right() &&
+    rlm_w1.get_level_for_source(2) == 1 &&
+    rlm_w1.get_resolved_direction_for_source(2) ==
+    @text.TextDirection::right_to_left() &&
+    alm_w1.get_level_for_source(2) == 1 &&
+    alm_w1.get_resolved_direction_for_source(2) ==
+    @text.TextDirection::right_to_left()
+
+  let lrm_number = @text.plan_bidi_runs("\u{200E}1")
+  let rlm_number = @text.plan_bidi_runs("\u{200F}1")
+  let alm_number = @text.plan_bidi_runs("\u{061C}1")
+  let numbers_ok = lrm_number.get_base_direction() ==
+    @text.TextDirection::left_to_right() &&
+    lrm_number.get_level_for_source(1) == 0 &&
+    rlm_number.get_base_direction() == @text.TextDirection::right_to_left() &&
+    rlm_number.get_level_for_source(1) == 2 &&
+    alm_number.get_base_direction() == @text.TextDirection::right_to_left() &&
+    alm_number.get_level_for_source(1) == 2
+
+  let rlm_n = @text.plan_bidi_runs("A\u{200F}! \u{05D0}")
+  let alm_n = @text.plan_bidi_runs("A\u{061C}! \u{05D0}")
+  let lrm_n = @text.plan_bidi_runs("\u{05D0}\u{200E}!ABC")
+  let n_rules_ok = rlm_n.get_level_for_source(2) == 1 &&
+    rlm_n.get_resolved_direction_for_source(2) ==
+    @text.TextDirection::right_to_left() &&
+    alm_n.get_level_for_source(2) == 1 &&
+    alm_n.get_resolved_direction_for_source(2) ==
+    @text.TextDirection::right_to_left() &&
+    lrm_n.get_level_for_source(2) == 2 &&
+    lrm_n.get_resolved_direction_for_source(2) ==
+    @text.TextDirection::left_to_right()
+
+  let fsi_lrm = @text.plan_bidi_runs("A\u{2068}\u{200E}\u{05D0}\u{2069}B")
+  let fsi_ok = fsi_lrm.get_level_for_source(2) == 2 &&
+    fsi_lrm.get_level_for_source(3) == 3 &&
+    fsi_lrm.get_resolved_direction_for_source(3) ==
+    @text.TextDirection::right_to_left()
+
+  let ok = lrm_class == "L" &&
+    rlm_class == "R" &&
+    alm_class == "AL" &&
+    base_ok &&
+    w1_ok &&
+    numbers_ok &&
+    n_rules_ok &&
+    fsi_ok
+
+  add_conformance_case(
+    cases,
+    "bidi.lrm_rlm_alm.classes",
+    "bidi",
+    "U+200E / U+200F / U+061C; A LRM acute; A RLM acute; A ALM acute; LRM 1; RLM 1; ALM 1; A RLM ! Hebrew; Hebrew LRM ! ABC; A FSI LRM Hebrew PDI B",
+    "LRM is L, RLM is R, and ALM is AL under Unicode 16, driving base direction, W1/W2/W3/W7, N rules, and FSI scanning",
+    "classes=" +
+    lrm_class +
+    "," +
+    rlm_class +
+    "," +
+    alm_class +
+    " base_ok=" +
+    bool_text(base_ok) +
+    " w1_ok=" +
+    bool_text(w1_ok) +
+    " numbers_ok=" +
+    bool_text(numbers_ok) +
+    " n_rules_ok=" +
+    bool_text(n_rules_ok) +
+    " fsi_ok=" +
+    bool_text(fsi_ok),
+    ok,
+  )
+}
+
+///|
 fn run_bidi_cases(cases : Array[ConformanceCase]) -> Unit {
   let text = "ABC \u{05D0}\u{05D1}\u{05D2} 123"
   let plan = @text.plan_bidi_runs(text)
@@ -487,6 +997,9 @@ fn run_bidi_cases(cases : Array[ConformanceCase]) -> Unit {
     "indices=" + int_list(indices),
     caret_ok,
   )
+  suite_add_bd16_canonical_case(cases)
+  suite_add_bidi_bn_case(cases)
+  suite_add_bidi_mark_classes_case(cases)
 }
 
 ///|

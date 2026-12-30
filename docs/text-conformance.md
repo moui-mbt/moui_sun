@@ -6,7 +6,8 @@ Sun CPU text stack exposes. They are executable evidence, not golden-image
 fixtures, and they never depend on fonts installed on the host.
 
 `tests/text_conformance` covers grapheme clusters, caret and selection
-geometry, font fallback spans, bidi run ordering, and line breaking.
+geometry, font fallback spans, bidi run ordering, Unicode 16 BN removal and
+LRM/RLM/ALM classes, and line breaking.
 
 `tests/text_v2` covers the shared `BidiPlan`, grapheme-cluster mapping, paired
 ASCII bracket mirroring, renderer visual-order and caret consumption, lazy
@@ -16,8 +17,9 @@ determinism.
 
 `tests/text_v3` covers a bounded UAX #9 embedding/override/isolate subset with
 per-character levels and resolved directions, level-aware visual reordering,
-canonical paired-bracket and glyph mirroring, renderer caret consumption of
-isolate levels, and bounded COLR v1 paint consumption for solids,
+canonical paired-bracket and glyph mirroring, BD16 canonical-equivalent angle
+bracket pairing, Unicode 16 BN removal and LRM/RLM/ALM classes, renderer caret
+consumption of isolate levels, and bounded COLR v1 paint consumption for solids,
 linear/radial/sweep gradients, layer lists, glyph clips, transforms,
 foreground paint, alpha, and malformed fallback.
 
@@ -63,7 +65,7 @@ elapsed time.
   "schemaVersion": 1,
   "kind": "moui-sun-text-conformance",
   "suite": "tests/text_conformance",
-  "totals": { "cases": 30, "passed": 30, "failed": 0 },
+  "totals": { "cases": 33, "passed": 33, "failed": 0 },
   "cases": [
     {
       "id": "combining.caret.boundaries",
@@ -111,7 +113,7 @@ without host encoding differences.
   "schemaVersion": 1,
   "kind": "moui-sun-text-v3",
   "suite": "tests/text_v3",
-  "totals": { "cases": 23, "passed": 23, "failed": 0 },
+  "totals": { "cases": 27, "passed": 27, "failed": 0 },
   "cases": [
     {
       "id": "uba.isolate.nested",
@@ -158,7 +160,7 @@ text libraries on their matching hosts. MoUI remains the registry dependency
 
 ## Coverage
 
-The `tests/text_conformance` suite currently runs 30 cases across these
+The `tests/text_conformance` suite currently runs 33 cases across these
 categories:
 
 - `cjk`: Han, hiragana, katakana, and Hangul runs mixed with Latin; fallback
@@ -167,7 +169,11 @@ categories:
   variation selectors (including the keycap sequence), cluster boundaries,
   caret movement, and selection rectangles.
 - `bidi`: Latin + Hebrew and Latin + Arabic runs; first-strong base direction;
-  RTL base run reversal; neutral and digit resolution; caret at run boundaries.
+  RTL base run reversal; neutral and digit resolution; caret at run boundaries;
+  Unicode 16 canonical-equivalent angle-bracket pairing (`U+2329`/`U+3008`
+  and `U+232A`/`U+3009`); all Unicode 16 DerivedBidiClass BN ranges removed at
+  their explicit stack levels with post-X9 W/N/I sequences unchanged; and
+  corrected LRM=L, RLM=R, and ALM=AL classes.
 - `combining`: base + combining acute and double-diaeresis clusters; cluster
   counts; caret, hit-test, and selection snapping.
 - `linebreak`: CJK without spaces, emoji, Latin word boundaries, and hyphenated
@@ -199,20 +205,24 @@ The `tests/text_v2` suite runs 19 cases across three categories:
   `0xFFFF`; two layer masks sharing one offset box; typed errors
   `UnsupportedColorTableVersion(COLR,1)` and `ColorTableMissing(COLR)`.
 
-The `tests/text_v3` suite runs 24 cases across two categories:
+The `tests/text_v3` suite runs 27 cases across two categories:
 
-- `bidi` (16 cases): `uba.nested.embeddings`, `uba.override.lro`,
+- `bidi` (19 cases): `uba.nested.embeddings`, `uba.override.lro`,
   `uba.override.rlo`, `uba.isolate.rli`, `uba.isolate.nested`,
   `uba.fsi.ltr`, `uba.fsi.rtl`, `uba.lri.rtl_content`,
   `uba.reorder.level_sample`, `bidi.canonical.table`, `bidi.brackets.ornate`,
   `bidi.brackets.nested_canonical`, `bidi.brackets.opposite_direction`,
   `bidi.brackets.isolate`, `bidi.mirror.non_bracket_symbol`, and
-  `bidi.mirror.fd3e_exception`. The cases assert nested explicit levels,
-  overrides, isolate scanning, implicit I1 levels, level-based reordering,
-  the sorted 130-entry Unicode 16.0 BidiBrackets table mapped through the
-  sorted 438-entry BidiMirroring table, nested/opposite/isolate N0 pairs,
-  non-bracket mirroring (`U+2208` to `U+220B`), and the canonical exclusion of
-  `U+FD3E`/`U+FD3F` from bracket pairing.
+  `bidi.mirror.fd3e_exception`, `bidi.bd16.canonical.cross`,
+  `bidi.bd16.bn_classes`, and `bidi.lrm_rlm_alm.classes`. The cases assert
+  nested explicit levels, overrides, isolate scanning, implicit I1 levels,
+  level-based reordering, the sorted 130-entry Unicode 16.0 BidiBrackets table
+  mapped through the sorted 438-entry BidiMirroring table,
+  nested/opposite/isolate N0 pairs, cross-pair canonical-equivalent brackets
+  with preserved top-of-stack order, non-bracket mirroring (`U+2208` to
+  `U+220B`), the canonical exclusion of `U+FD3E`/`U+FD3F` from bracket
+  pairing, all 37 Unicode 16 DerivedBidiClass BN ranges (4016 codepoints),
+  and LRM/RLM/ALM behavior under the applicable W/N/I rules.
 - `color` (8 cases): `color.v1.transform_solid`,
   `color.v1.linear_gradient`, `color.v1.radial_gradient`,
   `color.v1.radial_gradient_two_circle`,
@@ -244,15 +254,25 @@ This change makes the following gaps executable and fixes them:
   (BD13), weak/numeric rules W1-W7, bracket and neutral rules N0-N2, implicit
   levels I1-I2, line resets L1, level reordering L2, and glyph mirroring L4.
   `moui_sun/text/bidi_tables.mbt` carries the canonical Unicode 16.0
-  BidiBrackets table (130 entries) and BidiMirroring table (438 entries), while
-  the legacy ASCII bracket case in `tests/text_v2` remains passing.
+  BidiBrackets table (130 entries), BidiMirroring table (438 entries), and the
+  37-row DerivedBidiClass BN range table (4016 codepoints). N0 compares
+  canonical-normalized bracket codepoints, implementing only the two
+  single-code-point Unicode 16 canonical equivalences verified from
+  `UnicodeData.txt` (`U+2329` -> `U+3008`, `U+232A` -> `U+3009`); both direct
+  pairs remain in BidiBrackets/BidiMirroring, nested direct pairs preserve
+  top-of-stack pairing order, malformed/unpaired sequences stay unresolved,
+  and L4 continues to use the existing canonical mirror table. X9 removes BN
+  codepoints and retains their explicit stack-top levels, with post-X9 W/N/I
+  behavior tested separately. The corrected classes map `U+200E` to L,
+  `U+200F` to R, and `U+061C` to AL rather than BN. The legacy ASCII bracket
+  case in `tests/text_v2` remains passing.
   `BidiPlan` exposes per-source level, resolved-direction, mirroring, and
   logical/visual mapping queries, and `moui_sun_renderer/renderer_text_layout.mbt`
   plus `renderer_text_draw.mbt` consume the plan for visual order, mirroring,
   and level-aware caret boundary mapping. Focused tests are in
   `moui_sun/text/bidi_test.mbt`,
   `moui_sun_renderer/renderer_text_fallback_test.mbt`, `tests/text_v2`, and
-  `tests/text_v3/cases.mbt`.
+  `tests/text_conformance/cases.mbt` plus `tests/text_v3/cases.mbt`.
 - **Color glyphs and fallback**: `moui_sun/text/color.mbt` lazily parses COLR
   v0 + CPAL v0/v1 into RGBA palette colors, layer ids, palette indices, alphas,
   the foreground index, coverage masks, and typed errors.
@@ -281,7 +301,9 @@ The suite evidence is registered in `tests/parity/matrix.json` for the desktop
 in `docs/competitive-matrix.json` as `sun-text-conformance`, `sun-text-v2`,
 and `sun-text-v3`. `TextShaping` and `EmojiText` remain `partial`: the suites
 prove cluster, caret, fallback, wrapping, bounded UBA levels/mirroring, and
-COLR v0/CPAL plus bounded COLR v1 paint behavior in the CPU text stack, while
+BD16 canonical-equivalent bracket pairing, Unicode 16 BN removal, corrected
+LRM/RLM/ALM classes, COLR v0/CPAL, and bounded COLR v1 paint behavior in the
+CPU text stack, while
 the separate scripted contract and desktop system-font bridge proofs cover the
 portable shaped-run protocol and host-local HarfBuzz/CoreText/DirectWrite
 fixtures without promoting full shaping or color-emoji parity. The iOS route
@@ -484,17 +506,64 @@ branch head `fc58d11fc6843e375f74b5feadb236fa3c50ce56` passed PR CI run
 shaping reports and artifacts. Historical pre-final run `50768363811` is not
 evidence for the merged or final tree.
 
+### Current local bounded-slice evidence
+
+Two local runs on 2026-12-30 over base
+`b72d9530c5f14fa38b06c5d3ab01b0715c8dfb01` with implementation commit
+`06bd0d6` and test commit `f6767e9` produced byte-identical report and summary
+pairs for every runner: `tests/text_conformance` 33/33 (`bidi` 7),
+`tests/text_v2` 19/19, `tests/text_v3` 27/27 (`bidi` 19, `color` 8), and the
+scripted shaping runner 17/17 (`runtimeObserved=false`,
+`backend=scripted-fixture`). The `moui_sun/text` package passed 178/178,
+`tests/text_v3` unit tests passed 2/2, and the shaping contract/wrapper package
+run passed 41/41.
+
+Current SHA-256 values are:
+
+- `text_conformance` report
+  `78e86319aa7f589b3d267c636d3cdb4e50a3bcfcfea7d48acc041f5dd63f1e51`, summary
+  `369eab5017ad20a9c16a0aff8749278c27b15457c8bb297f27fe048be7f8e47d`
+- `text_v2` report
+  `3abbe892852dbb6e6ff0ed1117000c05b861f3d604aaa32ad1774be408f0ea0e`, summary
+  `f5a5e605101aa729952b14246a01601d85eafb8749a0b95a8cffe707c8cb4c75`
+- `text_v3` report
+  `7efd53d0b2361ee55b069880d8c7c03c08ddcdc9c75c2a3822e070634ea0bdb6`, summary
+  `a7b771bbdc0cea008e667160ce6e73c73b7f153700092ae272f6e5038ab44c37`
+- `text_shaping` scripted report
+  `77122e0b475c6be4ef0df32a382834ce7f75773318c0a2db7a7b8b6540a36fe5`, summary
+  `5447db6df74fc15da5c58512c67659852758feffc3eaf0c7199a5b7553e25b95`;
+  internal report checksum
+  `8e52f4944e9a4c39a90e04c426864091392b6a3a87c17302dcaa8ec95aa90967`
+
+Baseline runs at `b72d9530` had 30 conformance cases, 19 text-v2 cases, 24
+text-v3 cases (the old checked-in test count assertion was 23), and 17 scripted
+shaping cases. Comparing case IDs and serialized case payloads confirmed every
+pre-existing case stayed unchanged; the three new cases were appended, and the
+text-v2 and scripted shaping reports remained byte-identical. These are local
+CPU text evidence only; CI evidence for the submitted head is tracked
+separately.
+
 ## Remaining known gaps
 
+- The bounded slice implements the canonical Unicode 16 BD16 angle-bracket
+  equivalences, DerivedBidiClass BN ranges, and corrected LRM/RLM/ALM classes,
+  but full non-BN UCD/UBA property tables, complete class assignment,
+  multi-paragraph base direction, and full UBA resolution remain open.
+- Full shaping and paragraph layout, COLR v1 variation/compositing/clip-list
+  behavior, cross-platform glyph-id identity, real-font ink parity, and
+  physical-desktop L3 remain open; no full UBA/HarfBuzz/ICU, full
+  shaping/color-emoji, physical GPU, timing, or competitor parity claim is
+  made.
 - Grapheme segmentation is a documented UAX #29 subset, not a generated full
   property table. It covers the scripts exercised here and falls back to one
   cluster per scalar for unknown scripts.
 - Bidi remains a bounded UAX #9 subset, not full UAX #9: class assignment uses
-  deterministic script ranges rather than the full UCD property tables, BN
-  handling is limited, base direction covers the first paragraph only, and
-  BD16 canonical-equivalent bracket resolution is not applied. The canonical
-  BidiBrackets/BidiMirroring tables and X1-X8/W1-W7/N0-N2/I1-I2/L1-L2/L4 subset
-  are tested, but full UBA resolution is not claimed.
+  deterministic script ranges rather than the full non-BN UCD property tables,
+  base direction covers the first paragraph only, and full UBA resolution is
+  not claimed. The implemented slice covers all Unicode 16 BN ranges, corrected
+  LRM/RLM/ALM classes, and BD16 canonical-equivalent bracket pairing; the
+  canonical BidiBrackets/BidiMirroring tables and
+  X1-X8/W1-W7/N0-N2/I1-I2/L1-L2/L4 subset are tested.
 - COLR v1 support is bounded to static BaseGlyphList/LayerList paint graphs
   with PaintSolid, PaintLinearGradient, PaintRadialGradient,
   PaintSweepGradient, PaintColrLayers, PaintGlyph, and PaintTransform.

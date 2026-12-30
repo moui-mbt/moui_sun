@@ -553,12 +553,433 @@ fn text_v3_add_bracket_cases(cases : Array[TextV3Case]) -> Unit {
 }
 
 ///|
+fn text_v3_codepoint_string(codepoint : Int32) -> String {
+  let out = StringBuilder(capacity=2)
+  out.write_char(codepoint.unsafe_to_char())
+  out.to_string()
+}
+
+///|
+fn text_v3_bn_ranges() -> Array[(Int32, Int32)] {
+  let ranges : Array[(Int32, Int32)] = [
+    (0x0000, 0x0008),
+    (0x000E, 0x001B),
+    (0x007F, 0x0084),
+    (0x0086, 0x009F),
+    (0x00AD, 0x00AD),
+    (0x180E, 0x180E),
+    (0x200B, 0x200D),
+    (0x2060, 0x2064),
+    (0x2065, 0x2065),
+    (0x206A, 0x206F),
+    (0xFDD0, 0xFDEF),
+    (0xFEFF, 0xFEFF),
+    (0xFFF0, 0xFFF8),
+    (0xFFFE, 0xFFFF),
+    (0x1BCA0, 0x1BCA3),
+    (0x1D173, 0x1D17A),
+    (0x1FFFE, 0x1FFFF),
+    (0x2FFFE, 0x2FFFF),
+    (0x3FFFE, 0x3FFFF),
+    (0x4FFFE, 0x4FFFF),
+    (0x5FFFE, 0x5FFFF),
+    (0x6FFFE, 0x6FFFF),
+    (0x7FFFE, 0x7FFFF),
+    (0x8FFFE, 0x8FFFF),
+    (0x9FFFE, 0x9FFFF),
+    (0xAFFFE, 0xAFFFF),
+    (0xBFFFE, 0xBFFFF),
+    (0xCFFFE, 0xCFFFF),
+    (0xDFFFE, 0xE0000),
+    (0xE0001, 0xE0001),
+    (0xE0002, 0xE001F),
+    (0xE0020, 0xE007F),
+    (0xE0080, 0xE00FF),
+    (0xE01F0, 0xE0FFF),
+    (0xEFFFE, 0xEFFFF),
+    (0xFFFFE, 0xFFFFF),
+    (0x10FFFE, 0x10FFFF),
+  ]
+  ranges
+}
+
+///|
+fn text_v3_add_bd16_bn_cases(cases : Array[TextV3Case]) -> Unit {
+  let direct_embed = "A\u{3008}BC\u{3009}"
+  let cross_embed = "A\u{3008}BC\u{232A}"
+  let direct_mixed = "A\u{05D1}\u{3008}He\u{05D2}\u{3009}\u{05D3}"
+  let cross_mixed = "A\u{05D1}\u{3008}He\u{05D2}\u{232A}\u{05D3}"
+  let direct_opposite = "A\u{05D0}\u{3008}\u{05D1}\u{3009}\u{05D2}"
+  let cross_opposite = "A\u{05D0}\u{3008}\u{05D1}\u{232A}\u{05D2}"
+  let nested = "AB\u{05D3}\u{3008}\u{05D1}\u{2329}A\u{232A}\u{3009}"
+  let nested_levels : Array[Int32] = [0, 0, 1, 1, 1, 0, 0, 0, 1]
+  let nested_directions : Array[Int32] = [0, 0, 1, 1, 1, 0, 0, 0, 1]
+  let nested_mirrors : Array[Bool] = [
+    false, false, false, true, false, false, false, false, true,
+  ]
+  let mismatch = "A\u{05D1}\u{3008}He\u{05D2}\u{0029}\u{05D3}"
+  let valid_cross = "A\u{05D1}\u{3008}He\u{05D2}\u{232A}\u{05D3}"
+
+  let direct_embed_plan = @sun_text.plan_bidi_runs(direct_embed)
+  let cross_embed_plan = @sun_text.plan_bidi_runs(cross_embed)
+  let direct_mixed_plan = @sun_text.plan_bidi_runs(direct_mixed)
+  let cross_mixed_plan = @sun_text.plan_bidi_runs(cross_mixed)
+  let direct_opposite_plan = @sun_text.plan_bidi_runs(direct_opposite)
+  let cross_opposite_plan = @sun_text.plan_bidi_runs(cross_opposite)
+  let nested_plan = @sun_text.plan_bidi_runs(nested)
+  let mismatch_plan = @sun_text.plan_bidi_runs(mismatch)
+  let valid_cross_plan = @sun_text.plan_bidi_runs(valid_cross)
+
+  let nested_observed_levels = text_v3_levels(nested, nested_plan)
+  let nested_observed_directions = text_v3_directions(nested, nested_plan)
+  let nested_observed_mirrors = text_v3_mirrored(nested, nested_plan)
+  let nested_visual = @sun_text.bidi_visual_text(nested, nested_plan)
+  let nested_expected_visual = "AB\u{05D1}\u{3009}\u{05D3}\u{2329}A\u{232A}\u{3008}"
+  let mismatch_visual = @sun_text.bidi_visual_text(mismatch, mismatch_plan)
+  let cross_mixed_visual = @sun_text.bidi_visual_text(
+    cross_mixed, cross_mixed_plan,
+  )
+  let ok = cross_embed_plan == direct_embed_plan &&
+    cross_mixed_plan == direct_mixed_plan &&
+    cross_opposite_plan == direct_opposite_plan &&
+    cross_mixed_plan.get_level_for_source(6) == 0 &&
+    cross_mixed_plan.get_resolved_direction_for_source(6) ==
+    @sun_text.TextDirection::left_to_right() &&
+    !cross_mixed_plan.get_mirrored_for_source(6) &&
+    cross_opposite_plan.get_level_for_source(4) == 1 &&
+    cross_opposite_plan.get_resolved_direction_for_source(4) ==
+    @sun_text.TextDirection::right_to_left() &&
+    cross_opposite_plan.get_mirrored_for_source(4) &&
+    text_v3_int_arrays_equal(nested_observed_levels, nested_levels) &&
+    text_v3_int_arrays_equal(nested_observed_directions, nested_directions) &&
+    text_v3_bool_list(nested_observed_mirrors) ==
+    text_v3_bool_list(nested_mirrors) &&
+    nested_visual == nested_expected_visual &&
+    mismatch_plan != valid_cross_plan &&
+    mismatch_plan.get_level_for_source(6) == 1 &&
+    mismatch_plan.get_resolved_direction_for_source(6) ==
+    @sun_text.TextDirection::right_to_left() &&
+    mismatch_plan.get_mirrored_for_source(6) &&
+    @sun_text.bidi_mirror_codepoint(0x2329) == 0x232A &&
+    @sun_text.bidi_mirror_codepoint(0x232A) == 0x2329 &&
+    @sun_text.bidi_mirror_codepoint(0x3008) == 0x3009 &&
+    @sun_text.bidi_mirror_codepoint(0x3009) == 0x3008
+
+  text_v3_add_case(
+    cases,
+    "bidi.bd16.canonical.cross",
+    "bidi",
+    cross_embed +
+    " | " +
+    cross_mixed +
+    " | " +
+    cross_opposite +
+    " | " +
+    nested +
+    " | " +
+    mismatch,
+    "Unicode 16 canonical-equivalent angle brackets pair in embedding, opposite, preceding, nested, and mismatch contexts without changing N0 order or L4 mirroring",
+    "embed_equal=" +
+    (if cross_embed_plan == direct_embed_plan { "true" } else { "false" }) +
+    " mixed_level=" +
+    cross_mixed_plan.get_level_for_source(6).to_string() +
+    " mixed_visual=" +
+    cross_mixed_visual +
+    " opposite_level=" +
+    cross_opposite_plan.get_level_for_source(4).to_string() +
+    " nested_levels=" +
+    text_v3_int_list(nested_observed_levels) +
+    " nested_directions=" +
+    text_v3_int_list(nested_observed_directions) +
+    " nested_mirrors=" +
+    text_v3_bool_list(nested_observed_mirrors) +
+    " nested_visual=" +
+    nested_visual +
+    " mismatch_differs=" +
+    (if mismatch_plan != valid_cross_plan { "true" } else { "false" }) +
+    " mismatch_visual=" +
+    mismatch_visual,
+    ok,
+  )
+
+  let ranges = text_v3_bn_ranges()
+  let mut codepoint_count = 0
+  let mut all_bn = true
+  let mut all_removed = true
+  let mut all_levels_zero = true
+  let mut all_visual_empty = true
+  for (start, end) in ranges {
+    for cp in start..<=end {
+      codepoint_count = codepoint_count + 1
+      if @sun_text.bidi_class_label_for_codepoint(cp) != "BN" {
+        all_bn = false
+      }
+      let text = text_v3_codepoint_string(cp)
+      let plan = @sun_text.plan_bidi_runs(text)
+      let clusters = plan.get_logical_clusters()
+      if clusters.length() != 1 ||
+        !clusters[0].get_removed() ||
+        clusters[0].get_level() != 0 ||
+        plan.get_level_for_source(0) != 0 ||
+        @sun_text.bidi_visual_text(text, plan) != "" {
+        all_removed = false
+        all_levels_zero = false
+        all_visual_empty = false
+      }
+    }
+  }
+
+  let probes : Array[Int32] = [
+    0x0001, 0x000E, 0x007F, 0x0086, 0x00AD, 0x180E, 0x200B, 0x200C, 0x2060, 0x2061,
+    0x2062, 0x2063, 0x2064, 0x2065, 0x206A, 0x206B, 0x206C, 0x206D, 0x206E, 0x206F,
+    0xFDD0, 0xFDEF, 0xFEFF, 0xFFF0, 0xFFF8, 0xFFFE, 0xFFFF, 0x1BCA0, 0x1BCA3, 0x1D173,
+    0x1D17A, 0x1FFFE, 0x1FFFF, 0xDFFFE, 0xE0000, 0xE0001, 0xE0002, 0xE001F, 0xE0080,
+    0xE00FF, 0xE01F0, 0xE0FFF, 0xEFFFE, 0xFFFFE, 0x10FFFE, 0x10FFFF,
+  ]
+  let mut sequence_ok = true
+  for cp in probes {
+    let text = "A\u{202B}" + text_v3_codepoint_string(cp) + "B\u{202C}"
+    let plan = @sun_text.plan_bidi_runs(text)
+    let clusters = plan.get_logical_clusters()
+    if clusters.length() != 5 ||
+      !clusters[2].get_removed() ||
+      clusters[2].get_level() != 1 ||
+      clusters[2].get_direction() != @sun_text.TextDirection::right_to_left() ||
+      clusters[3].get_level() != 2 ||
+      clusters[3].get_direction() != @sun_text.TextDirection::left_to_right() ||
+      @sun_text.bidi_visual_text(text, plan) != "AB" {
+      sequence_ok = false
+    }
+  }
+
+  let extend_probes : Array[Int32] = [0x200D, 0xE0020, 0xE007F]
+  let mut extend_sequence_ok = true
+  let mut extend_base_ok = true
+  for cp in extend_probes {
+    let embedded = "A\u{202B}" +
+      text_v3_codepoint_string(cp) +
+      "\u{200B}B\u{202C}"
+    let embedded_plan = @sun_text.plan_bidi_runs(embedded)
+    let embedded_clusters = embedded_plan.get_logical_clusters()
+    if cp == 0x200D {
+      if embedded_clusters.length() != 4 ||
+        !embedded_clusters[1].get_removed() ||
+        embedded_clusters[2].get_level() != 2 ||
+        embedded_clusters[2].get_direction() !=
+        @sun_text.TextDirection::left_to_right() ||
+        @sun_text.bidi_visual_text(embedded, embedded_plan) != "AB" {
+        extend_sequence_ok = false
+      }
+    } else if embedded_clusters.length() != 5 ||
+      !embedded_clusters[1].get_removed() ||
+      !embedded_clusters[2].get_removed() ||
+      embedded_clusters[3].get_level() != 2 ||
+      embedded_clusters[3].get_direction() !=
+      @sun_text.TextDirection::left_to_right() ||
+      @sun_text.bidi_visual_text(embedded, embedded_plan) != "AB" {
+      extend_sequence_ok = false
+    }
+
+    let base_text = text_v3_codepoint_string(cp) +
+      (if cp == 0x200D { "\u{200B}" } else { "" }) +
+      "\u{05D0}"
+    let base_plan = @sun_text.plan_bidi_runs(base_text)
+    let base_clusters = base_plan.get_logical_clusters()
+    if base_clusters.length() != 2 ||
+      !base_clusters[0].get_removed() ||
+      base_clusters[0].get_level() != 1 ||
+      base_clusters[0].get_direction() !=
+      @sun_text.TextDirection::right_to_left() ||
+      base_plan.get_base_direction() != @sun_text.TextDirection::right_to_left() ||
+      @sun_text.bidi_visual_text(base_text, base_plan) != "\u{05D0}" {
+      extend_base_ok = false
+    }
+  }
+
+  let w1 = "\u{05D0}A\u{2060}\u{0301}\u{05D1}"
+  let w1_plan = @sun_text.plan_bidi_runs(w1)
+  let w1_clusters = w1_plan.get_logical_clusters()
+  let w1_ok = w1_clusters.length() == 4 &&
+    !w1_clusters[2].get_removed() &&
+    w1_clusters[2].get_level() == 2 &&
+    w1_clusters[2].get_direction() == @sun_text.TextDirection::left_to_right()
+
+  let w7 = "A\u{2060}1"
+  let w7_plan = @sun_text.plan_bidi_runs(w7)
+  let w7_ok = w7_plan.get_level_for_source(2) == 0 &&
+    w7_plan.get_resolved_direction_for_source(2) ==
+    @sun_text.TextDirection::left_to_right()
+
+  let n0_bn = "A\u{05D0}\u{3008}\u{05D1}\u{232A}\u{2060}\u{0301}"
+  let n0_bn_plan = @sun_text.plan_bidi_runs(n0_bn)
+  let n0_bn_clusters = n0_bn_plan.get_logical_clusters()
+  let n0_ok = n0_bn_clusters.length() == 6 &&
+    n0_bn_plan.get_level_for_source(2) == 1 &&
+    n0_bn_plan.get_level_for_source(4) == 1 &&
+    n0_bn_plan.get_level_for_source(6) == 1 &&
+    n0_bn_plan.get_resolved_direction_for_source(6) ==
+    @sun_text.TextDirection::right_to_left() &&
+    n0_bn_clusters[5].get_level() == 1 &&
+    n0_bn_clusters[5].get_direction() ==
+    @sun_text.TextDirection::right_to_left()
+
+  let implicit = "A\u{2060}\u{0627}B"
+  let implicit_plan = @sun_text.plan_bidi_runs(implicit)
+  let implicit_ok = implicit_plan.get_level_for_source(2) == 1 &&
+    implicit_plan.get_resolved_direction_for_source(2) ==
+    @sun_text.TextDirection::right_to_left() &&
+    implicit_plan.get_level_for_source(3) == 0 &&
+    implicit_plan.get_resolved_direction_for_source(3) ==
+    @sun_text.TextDirection::left_to_right()
+
+  let bn_ok = codepoint_count == 4016 &&
+    all_bn &&
+    all_removed &&
+    all_levels_zero &&
+    all_visual_empty &&
+    sequence_ok &&
+    extend_sequence_ok &&
+    extend_base_ok &&
+    w1_ok &&
+    w7_ok &&
+    n0_ok &&
+    implicit_ok
+  text_v3_add_case(
+    cases,
+    "bidi.bd16.bn_classes",
+    "bidi",
+    "Unicode 16 DerivedBidiClass BN rows through U+10FFFE..U+10FFFF; A RLE BN B PDF; Hebrew A BN acute Hebrew; bracket BN acute; A BN 1; A BN Arabic B",
+    "every listed BN codepoint is removed at its explicit stack level, and post-X9 W/N/I behavior remains unchanged",
+    "ranges=" +
+    ranges.length().to_string() +
+    " codepoints=" +
+    codepoint_count.to_string() +
+    " all_bn=" +
+    (if all_bn { "true" } else { "false" }) +
+    " all_removed=" +
+    (if all_removed { "true" } else { "false" }) +
+    " all_level0=" +
+    (if all_levels_zero { "true" } else { "false" }) +
+    " all_visual_empty=" +
+    (if all_visual_empty { "true" } else { "false" }) +
+    " sequence_probes=" +
+    probes.length().to_string() +
+    " sequence_ok=" +
+    (if sequence_ok { "true" } else { "false" }) +
+    " extend_sequence_ok=" +
+    (if extend_sequence_ok { "true" } else { "false" }) +
+    " extend_base_ok=" +
+    (if extend_base_ok { "true" } else { "false" }) +
+    " w1=" +
+    (if w1_ok { "true" } else { "false" }) +
+    " w7=" +
+    (if w7_ok { "true" } else { "false" }) +
+    " n0_nsm=" +
+    (if n0_ok { "true" } else { "false" }) +
+    " implicit=" +
+    (if implicit_ok { "true" } else { "false" }),
+    bn_ok,
+  )
+
+  let lrm_class = @sun_text.bidi_class_label_for_codepoint(0x200E)
+  let rlm_class = @sun_text.bidi_class_label_for_codepoint(0x200F)
+  let alm_class = @sun_text.bidi_class_label_for_codepoint(0x061C)
+  let lrm_plan = @sun_text.plan_bidi_runs("\u{200E}")
+  let rlm_plan = @sun_text.plan_bidi_runs("\u{200F}")
+  let alm_plan = @sun_text.plan_bidi_runs("\u{061C}")
+  let base_ok = lrm_plan.get_base_direction() ==
+    @sun_text.TextDirection::left_to_right() &&
+    rlm_plan.get_base_direction() == @sun_text.TextDirection::right_to_left() &&
+    alm_plan.get_base_direction() == @sun_text.TextDirection::right_to_left() &&
+    !lrm_plan.get_logical_clusters()[0].get_removed() &&
+    !rlm_plan.get_logical_clusters()[0].get_removed() &&
+    !alm_plan.get_logical_clusters()[0].get_removed()
+
+  let lrm_w1 = @sun_text.plan_bidi_runs("A\u{200E}\u{0301}")
+  let rlm_w1 = @sun_text.plan_bidi_runs("A\u{200F}\u{0301}")
+  let alm_w1 = @sun_text.plan_bidi_runs("A\u{061C}\u{0301}")
+  let w1_ok = lrm_w1.get_level_for_source(2) == 0 &&
+    lrm_w1.get_resolved_direction_for_source(2) ==
+    @sun_text.TextDirection::left_to_right() &&
+    rlm_w1.get_level_for_source(2) == 1 &&
+    rlm_w1.get_resolved_direction_for_source(2) ==
+    @sun_text.TextDirection::right_to_left() &&
+    alm_w1.get_level_for_source(2) == 1 &&
+    alm_w1.get_resolved_direction_for_source(2) ==
+    @sun_text.TextDirection::right_to_left()
+
+  let lrm_number = @sun_text.plan_bidi_runs("\u{200E}1")
+  let rlm_number = @sun_text.plan_bidi_runs("\u{200F}1")
+  let alm_number = @sun_text.plan_bidi_runs("\u{061C}1")
+  let numbers_ok = lrm_number.get_base_direction() ==
+    @sun_text.TextDirection::left_to_right() &&
+    lrm_number.get_level_for_source(1) == 0 &&
+    rlm_number.get_base_direction() == @sun_text.TextDirection::right_to_left() &&
+    rlm_number.get_level_for_source(1) == 2 &&
+    alm_number.get_base_direction() == @sun_text.TextDirection::right_to_left() &&
+    alm_number.get_level_for_source(1) == 2
+
+  let rlm_n = @sun_text.plan_bidi_runs("A\u{200F}! \u{05D0}")
+  let alm_n = @sun_text.plan_bidi_runs("A\u{061C}! \u{05D0}")
+  let lrm_n = @sun_text.plan_bidi_runs("\u{05D0}\u{200E}!ABC")
+  let n_rules_ok = rlm_n.get_level_for_source(2) == 1 &&
+    rlm_n.get_resolved_direction_for_source(2) ==
+    @sun_text.TextDirection::right_to_left() &&
+    alm_n.get_level_for_source(2) == 1 &&
+    alm_n.get_resolved_direction_for_source(2) ==
+    @sun_text.TextDirection::right_to_left() &&
+    lrm_n.get_level_for_source(2) == 2 &&
+    lrm_n.get_resolved_direction_for_source(2) ==
+    @sun_text.TextDirection::left_to_right()
+
+  let fsi_lrm = @sun_text.plan_bidi_runs("A\u{2068}\u{200E}\u{05D0}\u{2069}B")
+  let fsi_ok = fsi_lrm.get_level_for_source(2) == 2 &&
+    fsi_lrm.get_level_for_source(3) == 3 &&
+    fsi_lrm.get_resolved_direction_for_source(3) ==
+    @sun_text.TextDirection::right_to_left()
+
+  let marks_ok = lrm_class == "L" &&
+    rlm_class == "R" &&
+    alm_class == "AL" &&
+    base_ok &&
+    w1_ok &&
+    numbers_ok &&
+    n_rules_ok &&
+    fsi_ok
+  text_v3_add_case(
+    cases,
+    "bidi.lrm_rlm_alm.classes",
+    "bidi",
+    "U+200E / U+200F / U+061C; A LRM acute; A RLM acute; A ALM acute; LRM 1; RLM 1; ALM 1; A RLM ! Hebrew; Hebrew LRM ! ABC; A FSI LRM Hebrew PDI B",
+    "LRM is L, RLM is R, and ALM is AL under Unicode 16, driving base direction, W1/W2/W3/W7, N rules, and FSI scanning",
+    "classes=" +
+    lrm_class +
+    "," +
+    rlm_class +
+    "," +
+    alm_class +
+    " base_ok=" +
+    (if base_ok { "true" } else { "false" }) +
+    " w1_ok=" +
+    (if w1_ok { "true" } else { "false" }) +
+    " numbers_ok=" +
+    (if numbers_ok { "true" } else { "false" }) +
+    " n_rules_ok=" +
+    (if n_rules_ok { "true" } else { "false" }) +
+    " fsi_ok=" +
+    (if fsi_ok { "true" } else { "false" }),
+    marks_ok,
+  )
+}
+
+///|
 pub fn run_text_v3_cases() -> Array[TextV3Case] raise {
   let cases = []
   text_v3_add_nested_embedding_cases(cases)
   text_v3_add_isolate_cases(cases)
   text_v3_add_reorder_case(cases)
   text_v3_add_bracket_cases(cases)
+  text_v3_add_bd16_bn_cases(cases)
   text_v3_add_color_cases(cases)
   cases
 }
