@@ -80,9 +80,9 @@ function Install-CapabilityBounded {
 
 try {
     $os = Get-CimInstance -ClassName Win32_OperatingSystem -ErrorAction SilentlyContinue
-    $psVersion = $PSVersionTable.PSVersion.ToString()
-    $psEdition = $PSVersionTable.PSEdition
-    Write-ProgressLine "host: $($os.Caption) $($os.Version); UI language $((Get-UICulture).Name); PowerShell $psVersion ($psEdition)"
+    $powerShellVersion = $PSVersionTable.PSVersion.ToString()
+    $powerShellEdition = $PSVersionTable.PSEdition
+    Write-ProgressLine "host: $($os.Caption) $($os.Version); UI language $((Get-UICulture).Name); PowerShell $powerShellVersion ($powerShellEdition)"
 
     $windowsUpdate = Get-Service -Name wuauserv -ErrorAction SilentlyContinue
     if ($windowsUpdate) {

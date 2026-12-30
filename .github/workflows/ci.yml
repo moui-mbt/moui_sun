@@ -1404,7 +1404,7 @@ jobs:
 
       - name: Prepare Microsoft Japanese IME prerequisite for IMM32 composition probe
         shell: powershell
-        timeout-minutes: 5
+        timeout-minutes: 8
         run: powershell -NoProfile -ExecutionPolicy Bypass -File scripts/ime-windows/prepare-im32-composition-ime.ps1
 
       - name: Build Windows hidden-window IMM32 composition probe
