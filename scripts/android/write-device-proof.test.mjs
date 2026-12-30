@@ -59,6 +59,19 @@ function validTcgActivityReport(overrides = {}) {
 }
 
 function validMetadata(overrides = {}) {
+  const bootStatus = overrides.bootStatus ?? "completed";
+  const packageDefaults =
+    bootStatus === "completed"
+      ? {
+          packageServiceStatus: "ready",
+          packageServiceWaitSeconds: 5,
+          packageServiceWaitBoundSeconds: 60,
+        }
+      : {
+          packageServiceStatus: null,
+          packageServiceWaitSeconds: null,
+          packageServiceWaitBoundSeconds: null,
+        };
   return {
     emulatorApi: 35,
     emulatorImage: "system-images;android-35;google_apis;x86_64",
@@ -74,6 +87,7 @@ function validMetadata(overrides = {}) {
     accelerationEnv: "none",
     accelerationReason:
       "/dev/kvm is readable/writable by runner; using KVM acceleration (-accel auto)",
+    ...packageDefaults,
     ...overrides,
   };
 }
@@ -99,6 +113,37 @@ function validSkipReason(overrides = {}) {
     `deadline=${overrides.deadline ?? "900"}s; ` +
     `elapsed=${overrides.elapsed ?? "900"}s`
   );
+}
+
+function validPackageReadinessSkipReason(overrides = {}) {
+  return (
+    "SKIP: Android emulator reached sys.boot_completed=1; " +
+    "packageService unavailable within the bounded readiness interval; " +
+    `bootStatus=${overrides.bootStatusToken ?? "completed"}; ` +
+    `sysBootCompleted=${overrides.sysBootToken ?? "1"}; ` +
+    `bootDurationSeconds=${overrides.bootDuration ?? "489"}; ` +
+    `packageServiceStatus=${overrides.packageStatusToken ?? "unavailable"}; ` +
+    `packageWaitSeconds=${overrides.wait ?? "60"}; ` +
+    `packageWaitBoundSeconds=${overrides.bound ?? "60"}; ` +
+    `accelerationMode=${overrides.mode ?? "tcg-software"}; ` +
+    `accelerationFlag=${overrides.flag ?? "-accel off"}; ` +
+    `accelerationEnv=${overrides.env ?? "ANDROID_I_WANT_MY_TCG=yes"}; ` +
+    `deadline=${overrides.deadline ?? overrides.bound ?? "60"}s; ` +
+    `elapsed=${overrides.elapsed ?? overrides.wait ?? "60"}s`
+  );
+}
+
+function validPackageReadinessSkipMetadata(overrides = {}) {
+  return validTcgMetadata({
+    accelerationFlag: "-accel off",
+    bootStatus: "completed",
+    bootDurationSeconds: 489,
+    sysBootCompleted: "1",
+    packageServiceStatus: "unavailable",
+    packageServiceWaitSeconds: 60,
+    packageServiceWaitBoundSeconds: 60,
+    ...overrides,
+  });
 }
 
 test("valid KVM Activity report passes strict validation", () => {
@@ -190,6 +235,9 @@ test("assembled KVM passed report keeps checksums, acceleration, and the KVM bou
   assert.equal(report.textMetrics.width, 19.25);
   assert.equal(report.accelerationMode, "kvm");
   assert.equal(report.accelerationFlag, "-accel auto");
+  assert.equal(report.packageServiceStatus, "ready");
+  assert.equal(report.packageServiceWaitSeconds, 5);
+  assert.equal(report.packageServiceWaitBoundSeconds, 60);
   assert.equal(report.evidenceBoundary, KVM_BOUNDARY);
   assert.deepEqual(validateDeviceProofReport(report), []);
 });
@@ -261,8 +309,171 @@ test("explicit TCG skip keeps proof fields null and records mode, flag, deadline
   assert.equal(report.surfacePresentationStatus, null);
   assert.equal(report.textStatus, null);
   assert.equal(report.textMetrics, null);
+  assert.equal(report.packageServiceStatus, null);
+  assert.equal(report.packageServiceWaitSeconds, null);
+  assert.equal(report.packageServiceWaitBoundSeconds, null);
   assert.equal(report.bootDurationSeconds, 900);
   assert.deepEqual(validateDeviceProofReport(report), []);
+});
+
+test("package-readiness timeout assembles an honest booted skip with concrete provenance and null proof fields", () => {
+  const report = assembleDeviceProofReport({
+    mode: "skipped",
+    reason: validPackageReadinessSkipReason(),
+    metadata: validPackageReadinessSkipMetadata(),
+  });
+  assert.equal(report.status, "skipped");
+  assert.equal(report.reason, validPackageReadinessSkipReason());
+  assert.equal(report.bootStatus, "completed");
+  assert.equal(report.bootDurationSeconds, 489);
+  assert.equal(report.sysBootCompleted, "1");
+  assert.equal(report.packageServiceStatus, "unavailable");
+  assert.equal(report.packageServiceWaitSeconds, 60);
+  assert.equal(report.packageServiceWaitBoundSeconds, 60);
+  assert.equal(report.emulatorApi, 35);
+  assert.equal(
+    report.emulatorImage,
+    "system-images;android-35;google_apis;x86_64",
+  );
+  assert.equal(report.emulatorAbi, "x86_64");
+  assert.equal(report.avdName, "moui-sun-proof-api35");
+  assert.equal(report.accelerationMode, "tcg-software");
+  assert.equal(report.accelerationFlag, "-accel off");
+  assert.equal(report.accelerationEnv, "ANDROID_I_WANT_MY_TCG=yes");
+  assert.equal(report.evidenceBoundary, TCG_BOUNDARY);
+  assert.equal(report.baselineChecksum, null);
+  assert.equal(report.presentedChecksum, null);
+  assert.equal(report.pixelCopyReadbackChecksum, null);
+  assert.equal(report.readbackWidth, null);
+  assert.equal(report.readbackHeight, null);
+  assert.equal(report.surfacePresentationStatus, null);
+  assert.equal(report.textStatus, null);
+  assert.equal(report.textStatusMeaning, null);
+  assert.equal(report.textMetrics, null);
+  assert.equal(report.activityReportStatus, null);
+  assert.deepEqual(validateDeviceProofReport(report), []);
+});
+
+test("package-readiness skips reject non-null proof fields, unsafe bounds, and provenance mismatches", () => {
+  const base = assembleDeviceProofReport({
+    mode: "skipped",
+    reason: validPackageReadinessSkipReason(),
+    metadata: validPackageReadinessSkipMetadata(),
+  });
+  assert.deepEqual(validateDeviceProofReport(base), []);
+
+  for (const [field, value] of [
+    ["baselineChecksum", EXPECTED_CHECKSUM],
+    ["presentedChecksum", EXPECTED_CHECKSUM],
+    ["pixelCopyReadbackChecksum", EXPECTED_CHECKSUM],
+    ["readbackWidth", 96],
+    ["readbackHeight", 64],
+    ["surfacePresentationStatus", 0],
+    ["textStatus", 0],
+    ["textStatusMeaning", "measured"],
+    ["textMetrics", validActivityReport().textMetrics],
+    ["activityReportStatus", "passed"],
+  ]) {
+    const report = { ...base, [field]: value };
+    assert.ok(
+      validateDeviceProofReport(report).some((error) =>
+        error.includes(`${field} must be null`),
+      ),
+      `${field} should be rejected when non-null`,
+    );
+  }
+
+  const readyStatus = { ...base, packageServiceStatus: "ready" };
+  assert.ok(
+    validateDeviceProofReport(readyStatus).some((error) =>
+      error.includes("packageServiceStatus"),
+    ),
+  );
+  const missingPhrase = {
+    ...base,
+    reason: base.reason.replace(
+      "packageService unavailable",
+      "package readiness probe did not succeed",
+    ),
+  };
+  assert.ok(
+    validateDeviceProofReport(missingPhrase).some((error) =>
+      error.includes("packageService unavailable"),
+    ),
+  );
+  const waitMismatch = assembleDeviceProofReport({
+    mode: "skipped",
+    reason: validPackageReadinessSkipReason({ wait: "59" }),
+    metadata: validPackageReadinessSkipMetadata(),
+  });
+  assert.ok(
+    validateDeviceProofReport(waitMismatch).some((error) =>
+      error.includes("packageWaitSeconds=59"),
+    ),
+  );
+  const boundMismatch = assembleDeviceProofReport({
+    mode: "skipped",
+    reason: validPackageReadinessSkipReason({ bound: "59" }),
+    metadata: validPackageReadinessSkipMetadata(),
+  });
+  assert.ok(
+    validateDeviceProofReport(boundMismatch).some((error) =>
+      error.includes("packageWaitBoundSeconds=59"),
+    ),
+  );
+  const overCapBound = assembleDeviceProofReport({
+    mode: "skipped",
+    reason: validPackageReadinessSkipReason({ bound: "61" }),
+    metadata: validPackageReadinessSkipMetadata({
+      packageServiceWaitBoundSeconds: 61,
+    }),
+  });
+  assert.ok(
+    validateDeviceProofReport(overCapBound).some((error) =>
+      error.includes("at most 60"),
+    ),
+  );
+  const missingSysBoot = assembleDeviceProofReport({
+    mode: "skipped",
+    reason: validPackageReadinessSkipReason(),
+    metadata: validPackageReadinessSkipMetadata({ sysBootCompleted: null }),
+  });
+  assert.ok(
+    validateDeviceProofReport(missingSysBoot).some((error) =>
+      error.includes(`sysBootCompleted`),
+    ),
+  );
+  const missingBootDuration = assembleDeviceProofReport({
+    mode: "skipped",
+    reason: validPackageReadinessSkipReason(),
+    metadata: validPackageReadinessSkipMetadata({
+      bootDurationSeconds: null,
+    }),
+  });
+  assert.ok(
+    validateDeviceProofReport(missingBootDuration).some((error) =>
+      error.includes("bootDurationSeconds"),
+    ),
+  );
+  const wrongBootToken = assembleDeviceProofReport({
+    mode: "skipped",
+    reason: validPackageReadinessSkipReason({ bootStatusToken: "timeout" }),
+    metadata: validPackageReadinessSkipMetadata(),
+  });
+  assert.ok(
+    validateDeviceProofReport(wrongBootToken).some((error) =>
+      error.includes("bootStatus=completed"),
+    ),
+  );
+  const physicalBoundary = {
+    ...base,
+    evidenceBoundary: "physical-device-L3",
+  };
+  assert.ok(
+    validateDeviceProofReport(physicalBoundary).some((error) =>
+      error.includes("evidenceBoundary"),
+    ),
+  );
 });
 
 test("skipped report reason must include acceleration mode and exact deadline/elapsed", () => {
@@ -549,6 +760,93 @@ test("failed reports preserve booted sys.boot_completed or explicit pre-launch s
   assert.deepEqual(validateDeviceProofReport(prelaunchFailure), []);
 });
 
+test("passed reports require bounded package-service readiness metadata", () => {
+  const base = assembleDeviceProofReport({
+    mode: "activity",
+    activity: validActivityReport(),
+    metadata: validMetadata(),
+  });
+  assert.deepEqual(validateDeviceProofReport(base), []);
+
+  const missingStatus = {
+    ...base,
+    packageServiceStatus: null,
+    packageServiceWaitSeconds: null,
+    packageServiceWaitBoundSeconds: null,
+  };
+  assert.ok(
+    validateDeviceProofReport(missingStatus).some((error) =>
+      error.includes("passed report requires packageServiceStatus=ready"),
+    ),
+  );
+  const unavailableStatus = {
+    ...base,
+    packageServiceStatus: "unavailable",
+  };
+  assert.ok(
+    validateDeviceProofReport(unavailableStatus).some((error) =>
+      error.includes("passed report requires packageServiceStatus=ready"),
+    ),
+  );
+  const missingWait = { ...base, packageServiceWaitSeconds: null };
+  assert.ok(
+    validateDeviceProofReport(missingWait).some((error) =>
+      error.includes("packageServiceWaitSeconds"),
+    ),
+  );
+  const overCapBound = {
+    ...base,
+    packageServiceWaitBoundSeconds: 61,
+  };
+  assert.ok(
+    validateDeviceProofReport(overCapBound).some((error) =>
+      error.includes("at most 60"),
+    ),
+  );
+});
+
+test("post-readiness install failures remain failed with package-ready provenance", () => {
+  const report = assembleDeviceProofReport({
+    mode: "failed",
+    reason:
+      "adb install failed for the booted emulator and proof APK; inspect runner log",
+    metadata: validTcgMetadata({
+      bootStatus: "completed",
+      bootDurationSeconds: 489,
+      sysBootCompleted: "1",
+      packageServiceStatus: "ready",
+      packageServiceWaitSeconds: 3,
+      packageServiceWaitBoundSeconds: 60,
+    }),
+  });
+  assert.equal(report.status, "failed");
+  assert.equal(report.bootStatus, "completed");
+  assert.equal(report.sysBootCompleted, "1");
+  assert.equal(report.packageServiceStatus, "ready");
+  assert.equal(report.packageServiceWaitSeconds, 3);
+  assert.equal(report.packageServiceWaitBoundSeconds, 60);
+  assert.ok(!report.reason.startsWith("SKIP:"));
+  assert.deepEqual(validateDeviceProofReport(report), []);
+});
+
+test("outer-deadline failures after boot stay failed even if packageService never became ready", () => {
+  const report = assembleDeviceProofReport({
+    mode: "failed",
+    reason:
+      "outer script deadline of 1290s expired after the emulator booted before proof evidence was captured",
+    metadata: validPackageReadinessSkipMetadata({
+      packageServiceWaitSeconds: 15,
+      packageServiceWaitBoundSeconds: 60,
+    }),
+  });
+  assert.equal(report.status, "failed");
+  assert.equal(report.bootStatus, "completed");
+  assert.equal(report.sysBootCompleted, "1");
+  assert.equal(report.packageServiceStatus, "unavailable");
+  assert.ok(!report.reason.startsWith("SKIP:"));
+  assert.deepEqual(validateDeviceProofReport(report), []);
+});
+
 test("unknown acceleration is accepted only as a skipped report with flag none", () => {
   const report = assembleDeviceProofReport({
     mode: "skipped",
@@ -656,6 +954,43 @@ test("metadataFromEnv reads acceleration fields without fabricating defaults", (
       ["MOUI_ACCELERATION_FLAG", previous.flag],
       ["MOUI_ACCELERATION_ENV", previous.env],
       ["MOUI_ACCELERATION_REASON", previous.reason],
+    ]) {
+      if (value === undefined) {
+        delete process.env[key];
+      } else {
+        process.env[key] = value;
+      }
+    }
+  }
+});
+
+test("metadataFromEnv reads package-service readiness fields without fabricating defaults", () => {
+  const previous = {
+    status: process.env.MOUI_PACKAGE_SERVICE_STATUS,
+    wait: process.env.MOUI_PACKAGE_SERVICE_WAIT_SECONDS,
+    bound: process.env.MOUI_PACKAGE_SERVICE_WAIT_BOUND_SECONDS,
+  };
+  delete process.env.MOUI_PACKAGE_SERVICE_STATUS;
+  delete process.env.MOUI_PACKAGE_SERVICE_WAIT_SECONDS;
+  delete process.env.MOUI_PACKAGE_SERVICE_WAIT_BOUND_SECONDS;
+  try {
+    const unsetMetadata = metadataFromEnv();
+    assert.equal(unsetMetadata.packageServiceStatus, null);
+    assert.equal(unsetMetadata.packageServiceWaitSeconds, null);
+    assert.equal(unsetMetadata.packageServiceWaitBoundSeconds, null);
+
+    process.env.MOUI_PACKAGE_SERVICE_STATUS = "unavailable";
+    process.env.MOUI_PACKAGE_SERVICE_WAIT_SECONDS = "60";
+    process.env.MOUI_PACKAGE_SERVICE_WAIT_BOUND_SECONDS = "60";
+    const metadata = metadataFromEnv();
+    assert.equal(metadata.packageServiceStatus, "unavailable");
+    assert.equal(metadata.packageServiceWaitSeconds, 60);
+    assert.equal(metadata.packageServiceWaitBoundSeconds, 60);
+  } finally {
+    for (const [key, value] of [
+      ["MOUI_PACKAGE_SERVICE_STATUS", previous.status],
+      ["MOUI_PACKAGE_SERVICE_WAIT_SECONDS", previous.wait],
+      ["MOUI_PACKAGE_SERVICE_WAIT_BOUND_SECONDS", previous.bound],
     ]) {
       if (value === undefined) {
         delete process.env[key];

@@ -7,16 +7,19 @@
 # skips solely because KVM is absent or
 # inaccessible. It installs the emulator package and x86_64 system image when
 # possible, creates a fresh headless AVD, boots it with SwiftShader software GPU
-# within a bounded budget, installs the proof APK, runs its Activity, captures
-# the MOUI_ANDROID_PROOF logcat line, and writes
+# within a bounded budget, waits up to a bounded interval for the PackageManager
+# service after sys.boot_completed=1, installs the proof APK, runs its Activity,
+# captures the MOUI_ANDROID_PROOF logcat line, and writes
 # artifacts/android/device-proof.json.
 #
 # Missing prerequisite SDK tooling, uninstallable packages, an emulator that
 # exits immediately or reports unsupported acceleration, or an expired bounded
 # boot/script deadline produce an explicit skipped report and exit 0. Once the
-# emulator boots, a failed install, Activity start, presentation, checksum
-# mismatch, missing readback, or failed android.text check produces a failed
-# report and a nonzero exit.
+# emulator sets sys.boot_completed=1, a PackageManager service that never
+# becomes available within the bounded readiness interval also produces an
+# explicit skipped report and exits 0. After package-service readiness, a failed
+# install, Activity start, presentation, checksum mismatch, missing readback, or
+# failed android.text check produces a failed report and a nonzero exit.
 
 set -u
 
@@ -58,6 +61,7 @@ select_acceleration \
   "$KVM_EXISTS" "$KVM_READABLE" "$KVM_WRITABLE" \
   "$(id -un)" "${ANDROID_BOOT_TIMEOUT:-}"
 select_proof_timeout "${ANDROID_PROOF_TIMEOUT:-}"
+select_package_readiness_timeout "${ANDROID_PACKAGE_READINESS_TIMEOUT:-}"
 select_script_timeout \
   "$BOOT_TIMEOUT" "$PROOF_TIMEOUT" "${ANDROID_SCRIPT_TIMEOUT:-}"
 
@@ -74,6 +78,11 @@ EMULATOR_LAUNCHED=0
 FALLBACK_TRIED=0
 SKIP_DEADLINE=""
 SKIP_ELAPSED=""
+PACKAGE_SERVICE_STATUS=""
+PACKAGE_WAIT_START=""
+PACKAGE_WAIT_SECONDS=""
+PACKAGE_WAIT_BOUND=""
+PACKAGE_PROBE_LAST=""
 
 SDK_ROOT=""
 SDKMANAGER=""
@@ -123,6 +132,9 @@ write_minimal_report() {
     printf '  "accelerationFlag": %s,\n' "$(json_string "$ACCELERATION_FLAG")"
     printf '  "accelerationEnv": %s,\n' "$(json_string "$ACCELERATION_ENV")"
     printf '  "accelerationReason": %s,\n' "$(json_string "$ACCELERATION_REASON")"
+    printf '  "packageServiceStatus": null,\n'
+    printf '  "packageServiceWaitSeconds": null,\n'
+    printf '  "packageServiceWaitBoundSeconds": null,\n'
     printf '  "activityReportStatus": null,\n'
     printf '  "pixelWidth": 96,\n'
     printf '  "pixelHeight": 64,\n'
@@ -221,6 +233,9 @@ finish_report() {
   MOUI_ACCELERATION_FLAG="$ACCELERATION_FLAG" \
   MOUI_ACCELERATION_ENV="$ACCELERATION_ENV" \
   MOUI_ACCELERATION_REASON="$ACCELERATION_REASON" \
+  MOUI_PACKAGE_SERVICE_STATUS="$PACKAGE_SERVICE_STATUS" \
+  MOUI_PACKAGE_SERVICE_WAIT_SECONDS="$PACKAGE_WAIT_SECONDS" \
+  MOUI_PACKAGE_SERVICE_WAIT_BOUND_SECONDS="$PACKAGE_WAIT_BOUND" \
   MOUI_ACTIVITY_LOG="$FILTERED_LOGCAT" \
   node "$REPORT_WRITER" "$REPORT"
   status=$?
@@ -248,6 +263,17 @@ script_deadline_skip() {
   now=$(date +%s)
   elapsed=$((now - SCRIPT_START))
   if (( BOOTED == 1 )); then
+    if [[ -n "$PACKAGE_WAIT_START" ]]; then
+      if [[ -z "$PACKAGE_SERVICE_STATUS" ]]; then
+        PACKAGE_SERVICE_STATUS="unavailable"
+      fi
+      if [[ -z "$PACKAGE_WAIT_BOUND" ]]; then
+        PACKAGE_WAIT_BOUND="$PACKAGE_READINESS_TIMEOUT"
+      fi
+      if [[ -z "$PACKAGE_WAIT_SECONDS" ]]; then
+        PACKAGE_WAIT_SECONDS=$((now - PACKAGE_WAIT_START))
+      fi
+    fi
     fail_and_exit "outer script deadline of ${SCRIPT_TIMEOUT}s expired after the emulator booted before proof evidence was captured"
   fi
   if [[ -n "$EMULATOR_PID" ]]; then
@@ -290,6 +316,22 @@ start_deadline_watchdog() {
 
 elapsed_since_script_start() {
   printf '%s\n' "$(( $(date +%s) - SCRIPT_START ))"
+}
+
+package_probe_output_is_ready() {
+  local probe_status="$1"
+  local probe_output="$2"
+  [[ "$probe_status" == "0" ]] || return 1
+  if printf '%s' "$probe_output" | tr -d '\r' |
+    grep -Eiq "can'?t find service|can not find service|failure calling service|broken pipe|adb: failed|error:"; then
+    return 1
+  fi
+  printf '%s' "$probe_output" | tr -d '\r' | grep -q '^package:'
+}
+
+compact_probe_output() {
+  local probe_output="$1"
+  printf '%s' "$probe_output" | tr -d '\r' | tr '\n' ' ' | tr -s ' ' | cut -c 1-160
 }
 
 if ! command -v node >/dev/null 2>&1; then
@@ -628,7 +670,73 @@ if (( BOOTED == 0 )); then
   skip_and_exit "the managed Android emulator did not reach sys.boot_completed=1 within ${BOOT_TIMEOUT}s; inspect $RUN_LOG"
 fi
 
-echo "Emulator booted in ${BOOT_DURATION}s with ${ACCELERATION_MODE} (${ACCELERATION_FLAG}, accelerationEnv=${ACCELERATION_ENV}); installing $APK" >>"$RUN_LOG"
+if (( $(date +%s) >= OUTER_DEADLINE )); then
+  script_deadline_skip
+fi
+
+PACKAGE_WAIT_START=$(date +%s)
+PACKAGE_WAIT_BOUND="$PACKAGE_READINESS_TIMEOUT"
+PACKAGE_DEADLINE=$((PACKAGE_WAIT_START + PACKAGE_WAIT_BOUND))
+if (( PACKAGE_DEADLINE > OUTER_DEADLINE )); then
+  PACKAGE_DEADLINE="$OUTER_DEADLINE"
+  PACKAGE_WAIT_BOUND=$((PACKAGE_DEADLINE - PACKAGE_WAIT_START))
+fi
+if (( PACKAGE_WAIT_BOUND < 1 )); then
+  PACKAGE_WAIT_BOUND=1
+fi
+PACKAGE_SERVICE_STATUS="unavailable"
+
+while true; do
+  now=$(date +%s)
+  if (( now >= OUTER_DEADLINE )); then
+    script_deadline_skip
+  fi
+  if ! kill -0 "$EMULATOR_PID" 2>/dev/null; then
+    wait "$EMULATOR_PID" 2>/dev/null || true
+    EMULATOR_PID=""
+    PACKAGE_WAIT_SECONDS=$(( $(date +%s) - PACKAGE_WAIT_START ))
+    run_with_timeout 10 "$ADB" -s "$EMULATOR_SERIAL" logcat -d -t 2000 \
+      >"$FULL_LOGCAT" 2>/dev/null || true
+    cp "$FULL_LOGCAT" "$FILTERED_LOGCAT"
+    fail_and_exit "the Android emulator exited after sys.boot_completed=1 while waiting for packageService readiness; inspect $RUN_LOG"
+  fi
+  if (( now >= PACKAGE_DEADLINE )); then
+    break
+  fi
+  PROBE_TIMEOUT_SECONDS=$((PACKAGE_DEADLINE - now))
+  if (( PROBE_TIMEOUT_SECONDS < 1 )); then
+    break
+  fi
+  PACKAGE_PROBE_OUTPUT="$(run_with_timeout "$PROBE_TIMEOUT_SECONDS" \
+    "$ADB" -s "$EMULATOR_SERIAL" shell cmd package list packages 2>&1)"
+  PACKAGE_PROBE_STATUS=$?
+  PACKAGE_PROBE_LAST="$(compact_probe_output "$PACKAGE_PROBE_OUTPUT")"
+  printf '+ package readiness probe elapsed=%ss bound=%ss probeStatus=%s output=%s\n' \
+    "$(( $(date +%s) - PACKAGE_WAIT_START ))" "$PACKAGE_WAIT_BOUND" \
+    "$PACKAGE_PROBE_STATUS" "${PACKAGE_PROBE_LAST:-<empty>}" >>"$RUN_LOG"
+  if package_probe_output_is_ready "$PACKAGE_PROBE_STATUS" "$PACKAGE_PROBE_OUTPUT"; then
+    PACKAGE_SERVICE_STATUS="ready"
+    PACKAGE_WAIT_SECONDS=$(( $(date +%s) - PACKAGE_WAIT_START ))
+    break
+  fi
+  sleep 1
+done
+
+if [[ "$PACKAGE_SERVICE_STATUS" != "ready" ]]; then
+  PACKAGE_WAIT_SECONDS=$(( $(date +%s) - PACKAGE_WAIT_START ))
+  run_with_timeout 10 "$ADB" -s "$EMULATOR_SERIAL" logcat -d -t 2000 \
+    >"$FILTERED_LOGCAT" 2>/dev/null || true
+  cp "$FILTERED_LOGCAT" "$FULL_LOGCAT"
+  SKIP_DEADLINE="$PACKAGE_WAIT_BOUND"
+  SKIP_ELAPSED="$PACKAGE_WAIT_SECONDS"
+  detail="the Android emulator reached sys.boot_completed=1 with ${ACCELERATION_MODE} (${ACCELERATION_FLAG}, accelerationEnv=${ACCELERATION_ENV}), but packageService unavailable after ${PACKAGE_WAIT_SECONDS}s of readiness probes with a ${PACKAGE_WAIT_BOUND}s bound; bootStatus=${BOOT_STATUS}; sysBootCompleted=${SYS_BOOT}; bootDurationSeconds=${BOOT_DURATION}; packageServiceStatus=${PACKAGE_SERVICE_STATUS}; packageWaitSeconds=${PACKAGE_WAIT_SECONDS}; packageWaitBoundSeconds=${PACKAGE_WAIT_BOUND}"
+  if [[ -n "$PACKAGE_PROBE_LAST" ]]; then
+    detail="${detail}; lastProbe=${PACKAGE_PROBE_LAST}"
+  fi
+  skip_and_exit "${detail}; inspect $RUN_LOG"
+fi
+
+echo "Emulator booted in ${BOOT_DURATION}s with ${ACCELERATION_MODE} (${ACCELERATION_FLAG}, accelerationEnv=${ACCELERATION_ENV}); PackageManager ready after ${PACKAGE_WAIT_SECONDS}s under a ${PACKAGE_WAIT_BOUND}s bound; installing $APK" >>"$RUN_LOG"
 run_with_timeout 10 "$ADB" -s "$EMULATOR_SERIAL" shell input keyevent KEYCODE_WAKEUP \
   >>"$RUN_LOG" 2>&1 || true
 run_with_timeout 10 "$ADB" -s "$EMULATOR_SERIAL" shell wm dismiss-keyguard \

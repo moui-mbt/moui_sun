@@ -130,14 +130,18 @@ node scripts/android/check-device-proof.mjs artifacts/android/device-proof.json
   otherwise. `ANDROID_BOOT_TIMEOUT` overrides are capped by mode;
   `ANDROID_PROOF_TIMEOUT` defaults to `90s` and is capped at `90s`; the outer
   `ANDROID_SCRIPT_TIMEOUT` watchdog defaults to boot + proof + `300s` and is
-  capped at `1740s`. If the installed emulator rejects `-accel off`, the runner
-  retries once with `-no-accel` and records the exact flag used.
+  capped at `1740s`; `ANDROID_PACKAGE_READINESS_TIMEOUT` defaults to `60s` and
+  is capped at `60s`. If the installed emulator rejects `-accel off`, the
+  runner retries once with `-no-accel` and records the exact flag used.
 - The runner installs the emulator package and
   `system-images;android-35;google_apis;x86_64` when missing, creates a fresh
   headless AVD, boots with
   `-no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect`,
-  waits for `sys.boot_completed=1`, installs and starts the Activity, passes
-  `--es accelerationMode "$ACCELERATION_MODE"`, and captures the single
+  waits for `sys.boot_completed=1`, then polls `cmd package list packages` for
+  a bounded interval (also limited by the outer deadline) until the
+  PackageManager service is ready. After readiness it installs and starts the
+  Activity, passes `--es accelerationMode "$ACCELERATION_MODE"`, and captures
+  the single
   `MOUI_ANDROID_PROOF` logcat line into `artifacts/android/device-proof.json`.
 - The exit trap runs `adb emu kill`, polls, then `SIGTERM`/`SIGKILL`s the
   emulator PID so timed-out runs leave no orphan; the outer-deadline watchdog
@@ -148,20 +152,36 @@ node scripts/android/check-device-proof.mjs artifacts/android/device-proof.json
   an emulator/package/system-image that cannot be installed, unavailable
   `avdmanager`, AVD or proof-APK creation failure, an emulator that exits
   immediately or reports acceleration unsupported, or an expired bounded
-  boot/outer deadline. Once the emulator boots, a failed install, Activity
-  start, presentation, checksum mismatch, missing readback, failed
+  boot deadline. Once the emulator boots, an expired outer deadline, failed
+  install, Activity start, presentation, checksum mismatch, missing readback,
+  failed
   `android.text` check, or expired proof deadline writes `status: "failed"`
-  and exits nonzero; it is never converted to `skipped`.
+  and exits nonzero; it is never converted to `skipped`. The sole post-boot
+  `skipped` path is PackageManager readiness: if `packageService unavailable`
+  persists for the bounded interval after `sys.boot_completed=1`, the report
+  records `status: "skipped"`, `bootStatus: "completed"`,
+  `sysBootCompleted: "1"`, `packageServiceStatus: "unavailable"`, measured
+  `packageServiceWaitSeconds` and bounded
+  `packageServiceWaitBoundSeconds`, null checksums/readback/text fields, and
+  concrete boot/package/acceleration provenance; it exits zero only in that
+  bounded case.
 - `device-proof.json` keeps emulator API/image/ABI, AVD name, boot status and
   duration, `sysBootCompleted`, emulator/adb versions, and adds
   `accelerationMode` (`kvm`, `tcg-software`, or `unknown`), `accelerationFlag`,
-  `accelerationEnv` (`none` or `ANDROID_I_WANT_MY_TCG=yes`), and
-  `accelerationReason`. Passing reports require booted
-  `sysBootCompleted` `"1"`, baseline/presented/PixelCopy readback checksums
-  equal to `2412021406753178770`, `surfacePresentationStatus` `0`,
-  `textStatus` `0`, and concrete positive width/ascent/descent/height metrics.
-  Skipped reasons record `accelerationMode=`, `accelerationFlag=`,
-  `accelerationEnv=`, exact `deadline=<seconds>s`, and `elapsed=<seconds>s`.
+  `accelerationEnv` (`none` or `ANDROID_I_WANT_MY_TCG=yes`),
+  `accelerationReason`, `packageServiceStatus`, `packageServiceWaitSeconds`,
+  and `packageServiceWaitBoundSeconds`. Passing reports require booted
+  `sysBootCompleted` `"1"`, `packageServiceStatus: "ready"` with a bounded wait
+  at most `60s`, baseline/presented/PixelCopy readback checksums equal to
+  `2412021406753178770`, `surfacePresentationStatus` `0`, `textStatus` `0`,
+  and concrete positive width/ascent/descent/height metrics. Skipped reasons
+  record `accelerationMode=`, `accelerationFlag=`, `accelerationEnv=`, exact
+  `deadline=<seconds>s`, and `elapsed=<seconds>s`; package-readiness skips also
+  require `packageService unavailable`, `bootStatus=completed`,
+  `sysBootCompleted=1`, `bootDurationSeconds=`, `packageServiceStatus=`,
+  `packageWaitSeconds=`, and `packageWaitBoundSeconds=` matching the report
+  fields. `check-device-proof.mjs` accepts only a validator-clean passed report
+  or explicit honest `SKIP`; failed reports and mismatches exit nonzero.
 
 This is a CPU-rendered emulator route-level proof. It does not claim a physical
 Android device, physical GPU behavior, GLES runtime evidence, or L3 maturity.

@@ -97,3 +97,19 @@ select_script_timeout() {
     SCRIPT_TIMEOUT="$default_timeout"
   fi
 }
+
+select_package_readiness_timeout() {
+  local timeout_override="${1:-}"
+
+  PACKAGE_READINESS_TIMEOUT_CAP=60
+  if [[ -z "$timeout_override" ]]; then
+    PACKAGE_READINESS_TIMEOUT=60
+  elif [[ "$timeout_override" =~ ^[1-9][0-9]*$ ]]; then
+    PACKAGE_READINESS_TIMEOUT="$timeout_override"
+    if (( PACKAGE_READINESS_TIMEOUT > PACKAGE_READINESS_TIMEOUT_CAP )); then
+      PACKAGE_READINESS_TIMEOUT="$PACKAGE_READINESS_TIMEOUT_CAP"
+    fi
+  else
+    PACKAGE_READINESS_TIMEOUT=60
+  fi
+}
