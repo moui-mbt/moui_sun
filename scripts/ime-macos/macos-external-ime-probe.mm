@@ -250,9 +250,6 @@ std::string EntryJson(const EntrySnapshot& entry) {
 std::string CfPropertyString(TISInputSourceRef source, CFStringRef key) {
   CFTypeRef value = TISGetInputSourceProperty(source, key);
   if (value == nullptr || CFGetTypeID(value) != CFStringGetTypeID()) {
-    if (value != nullptr) {
-      CFRelease(value);
-    }
     return "";
   }
   char buffer[2048] = {};
@@ -261,7 +258,6 @@ std::string CfPropertyString(TISInputSourceRef source, CFStringRef key) {
                          sizeof buffer, kCFStringEncodingUTF8)) {
     result = buffer;
   }
-  CFRelease(value);
   return result;
 }
 
@@ -270,10 +266,15 @@ bool CfPropertyBoolean(TISInputSourceRef source, CFStringRef key) {
   bool result =
       value != nullptr && CFGetTypeID(value) == CFBooleanGetTypeID() &&
       CFBooleanGetValue(static_cast<CFBooleanRef>(value));
-  if (value != nullptr) {
-    CFRelease(value);
-  }
   return result;
+}
+
+bool CfPropertyEquals(TISInputSourceRef source, CFStringRef key,
+                      CFStringRef expected) {
+  CFTypeRef value = TISGetInputSourceProperty(source, key);
+  return value != nullptr && CFGetTypeID(value) == CFStringGetTypeID() &&
+         CFStringCompare(static_cast<CFStringRef>(value), expected,
+                         kCFCompareEqualTo) == kCFCompareEqualTo;
 }
 
 // Some TIS property keys (e.g. the parent input source of a keyboard input
@@ -343,7 +344,6 @@ SourceDescriptor ReadSource(TISInputSourceRef source) {
         }
       }
     }
-    CFRelease(languages);
   }
   std::sort(descriptor.languages.begin(), descriptor.languages.end());
   descriptor.enabled =
@@ -354,15 +354,13 @@ SourceDescriptor ReadSource(TISInputSourceRef source) {
       CfPropertyBoolean(source, kTISPropertyInputSourceIsASCIICapable);
   descriptor.selected =
       CfPropertyBoolean(source, kTISPropertyInputSourceIsSelected);
-  if (descriptor.sourceType == "keyboardInputMode" ||
-      descriptor.sourceType == "inputMethod") {
+  if (CfPropertyEquals(source, kTISPropertyInputSourceType,
+                       kTISTypeKeyboardInputMode)) {
     descriptor.hasModeId = true;
     descriptor.modeId = descriptor.sourceId;
   }
   descriptor.enableCapable =
-      descriptor.sourceType == "keyboardInputMode" ||
-      descriptor.sourceType == "keyboardLayout" ||
-      descriptor.sourceType == "inputMethod";
+      CfPropertyBoolean(source, kTISPropertyInputSourceIsEnableCapable);
   return descriptor;
 }
 
@@ -612,6 +610,8 @@ NSRange NSRangeFromJsonRange(JsonRange range);
 @property(nonatomic, assign) NSRange markedSelectedRange;
 // NSView already declares a readonly `inputContext`; the probe keeps its
 // own stored context so it can create, activate, deactivate, and clear it.
+// The overridden getter returns that context so interpretKeyEvents: uses the
+// probe's activated context rather than a separately auto-created AppKit one.
 @property(nonatomic, strong) NSTextInputContext* probeInputContext;
 @property(nonatomic, assign) uint64_t bridgeHandle;
 @property(nonatomic, assign) int32_t currentKeyIndex;
@@ -736,6 +736,10 @@ NSRange NSRangeFromJsonRange(JsonRange range);
 
 - (BOOL)acceptsFirstResponder {
   return YES;
+}
+
+- (NSTextInputContext*)inputContext {
+  return self.probeInputContext;
 }
 
 - (BOOL)isFlipped {
