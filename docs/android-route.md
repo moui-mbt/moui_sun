@@ -43,11 +43,21 @@ with `Failure calling service package: Broken pipe (32)` and `cmd: Can't find
 service: package`, leaving all proof fields null. The bounded pre-install
 stability gate added here rechecks PackageManager, `sys.boot_completed=1`, and
 `pidof system_server` liveness before install and can classify only concrete
-software-TCG post-readiness `system_server` death as an honest `SKIP:`. No
-booted Android runtime proof has passed; the route must not move to `supported`
-until a booted managed emulator (KVM or software TCG) or physical-device
-presentation/text run passes. The shared smoke scene is route evidence; it is
-not evidence for every parity capability.
+software-TCG post-readiness `system_server` death as an honest `SKIP:`. PR #129
+CI run `52796236387` attempt 1 (head
+`7c06dce61e7da353ecc61c9afcf10df957b22f17`, base
+`ba116e70fc29dee9cca3505f0fd8e3e2d1db9acc`, Android job `163421952277`,
+runner `1000005454`, success `16:53:09Z`-`17:12:23Z`) exercised the corrected
+gate and recorded a bounded software-TCG report: `device-proof.json` status
+`passed`, `bootDurationSeconds=730`, `packageServiceStatus=ready` after `2s`
+under a `60s` bound, matching baseline/presented/PixelCopy checksums, and
+`textStatus=0` with concrete metrics under
+`android-emulator-software-tcg-not-physical-device-L3`. The same run's iOS job
+`163421952208` failed repo-owned on the MoonBit installer post-check pipeline,
+so the overall run was not six-green. Android remains `partial` because this
+software-TCG emulator evidence is not physical-device L3, hardware-GPU,
+mobile parity, timing, gate-pass, or superiority evidence. The shared smoke
+scene is route evidence; it is not evidence for every parity capability.
 
 The NDK route now also compiles and links the internal GLES backend for
 `arm64-v8a` and `x86_64` against NDK system `libEGL`/`libGLESv2`, and the CI
@@ -339,6 +349,41 @@ concrete package-service death, `pidof system_server` absence, or Watchdog/
 `DeadSystemException` evidence may accept the boundary timeout and proceed to
 install; concrete software-TCG system_server death remains an honest `SKIP`.
 
+On PR #129 CI run `52796236387` attempt 1 (head
+`7c06dce61e7da353ecc61c9afcf10df957b22f17`, base
+`ba116e70fc29dee9cca3505f0fd8e3e2d1db9acc`, Android job `163421952277`,
+runner `1000005454`, success `16:53:09Z`-`17:12:23Z`), the corrected stability
+gate booted the TCG emulator in `730s` and observed PackageManager `ready` after
+`2s` under a `60s` bound. Its first stability cycle logged package probe
+status `0` at `4s`, boot probe status `0` at `6s` with `sysBootCompleted=1`, and
+`system_server` probe status `0` at `8s` with `pidof=2080`; the next package
+probe exhausted the `10s` budget at elapsed `10s` with status `124` and empty
+output while the emulator was alive and no `Watchdog` kill or
+`DeadSystemException` appeared. The gate accepted that boundary exhaustion
+after the completed successful cycle (`elapsed=12s` under a `10s` bound) and
+proceeded to install; install finished status `0` after `47s` under a `537s`
+bound, Activity report `passed`, baseline/presented/PixelCopy checksums all
+`2412021406753178770`, PixelCopy readback `96x64`,
+`surfacePresentationStatus=0`, `textStatus=0` with `width=18`,
+`ascent=12.9883`, `descent=3.418`, `height=18.5801`. Artifacts were
+`moui-sun-android-proof` id `18261138513`,
+`sha256:3438a7e37b06b201a883441e8ed27789af6c675e1a3c55404b77370c5c9a3717`,
+and `moui-sun-android-device-proof` id `18261138518`,
+`sha256:76e9e2b9454afe0de18b2716ae11b678dae3bc426611648107ab7a3b3dbaae1d`.
+The extracted `device-proof.json` (SHA-256
+`fcb772ddaec3190c832b12d513ca696184d006ac3f9f08aca9648289e05a42a3`) has status
+`passed` under `android-emulator-software-tcg-not-physical-device-L3` and was
+validated by `scripts/android/check-device-proof.mjs` with exit `0`. That run's
+iOS job `163421952208` failed repo-owned (runner `1000005473`, failure
+`17:06:16Z`-`17:06:36Z`) because the installer post-check
+`moon version --all | grep -Fq "$version"` closed the pipe and `moon` panicked
+with `failed printing to stdout: Broken pipe (os error 32)` under `set -o
+pipefail`; the installer now captures output instead of closing stdout early
+and has a deterministic regression test. The overall run was not six-green.
+Even this passed TCG report is CPU-rendered software-emulator evidence, not
+physical Android L3, physical GPU behavior, GLES runtime evidence,
+hardware-GPU timing, or per-capability parity.
+
 `device-proof.json` records `accelerationMode` (`kvm`, `tcg-software`, or
 `unknown`), `accelerationFlag`, `accelerationEnv` (`none` or
 `ANDROID_I_WANT_MY_TCG=yes`), `accelerationReason`, `packageServiceStatus`,
@@ -432,19 +477,26 @@ The following cells remain intentionally open:
   proof.
 - The managed-emulator harness and runner are checked in, but historical merged-main CI run
   `50534867927` emitted an explicit KVM-permission `SKIP` before boot. No
-  `ANativeWindow_lock`/`unlockAndPost`, PixelCopy readback, Java `Surface`
-  ownership, or `android.text` metrics/measurement result exists yet. The
-  current runner makes a bounded TCG attempt instead of skipping pre-launch on
-  KVM-inaccessible hosts; PR #123 CI run `52742746849` booted in `586s` and
-  reached PackageManager readiness in `6s`, but its TCG `system_server` was
-  killed by `Watchdog` before install and no runtime proof passed. PR #129 CI
-  run `52781432013` booted in `581s`, reached PackageManager readiness in `1s`,
-  and completed one pre-install stability cycle before the next package probe
+  managed-emulator presentation/readback/text result exists for that historical
+  run. The current runner makes a bounded TCG attempt instead of skipping
+  pre-launch on KVM-inaccessible hosts; PR #123 CI run `52742746849` booted in
+  `586s` and reached PackageManager readiness in `6s`, but its TCG
+  `system_server` was killed by `Watchdog` before install. PR #129 CI run
+  `52781432013` booted in `581s`, reached PackageManager readiness in `1s`, and
+  completed one pre-install stability cycle before the next package probe
   exhausted its `10s` deadline budget with status `124` and empty output; no
   Watchdog/`DeadSystemException` death evidence appeared, and the pre-fix gate
   misclassified that boundary timeout as instability. The corrected gate
   accepts only boundary exhaustion after a completed cycle with no concrete
-  death evidence and proceeds without claiming a runtime proof.
+  death evidence and proceeds to install. PR #129 CI run `52796236387` booted the
+  TCG emulator in `730s`, observed PackageManager ready after `2s` under a `60s`
+  bound, accepted the completed-cycle `10s` boundary exhaustion, and recorded
+  `device-proof.json` status `passed` with Activity `passed`, baseline/
+  presented/PixelCopy checksums all `2412021406753178770`, `PixelCopy` readback
+  `96x64`, `surfacePresentationStatus=0`, `textStatus=0`, and concrete text
+  metrics under `android-emulator-software-tcg-not-physical-device-L3`; its
+  Android job was success but the same run failed repo-owned on the iOS MoonBit
+  installer pipeline, so no six-green claim is made.
 - The 17 parity capability cells remain `unknown` with `gap-android`. The
   shared smoke scene is route evidence, not per-capability text, image,
   blending, filter, or native-swapchain evidence.
@@ -479,8 +531,26 @@ status `124` and empty output while the emulator was alive and no Watchdog
 kill/`DeadSystemException` appeared; the pre-fix gate misclassified it as
 failed, leaving `status=failed` with null proof fields and artifacts
 `moui-sun-android-proof` `18254003568` and `moui-sun-android-device-proof`
-`18255096159`. Android remains `partial` until a booted emulator passes
-presentation, readback, checksum, and text checks (TCG evidence remains
-software-emulation only), and GPU maturity remains `partial`; no Android
-runtime parity, physical-device L3, hardware GPU, timing, gate-pass, or
-superiority claim is made from SKIP evidence.
+`18255096159`. PR #129 CI run `52796236387` attempt 1 (Android job
+`163421952277`, runner `1000005454`, success `16:53:09Z`-`17:12:23Z`) then
+booted the TCG emulator in `730s`, observed PackageManager ready at `2s` under
+the `60s` bound, completed a first stability cycle with `sysBootCompleted=1`
+and `pidof system_server` `2080`, and accepted the next probe's `10s` boundary
+exhaustion after that completed cycle with no concrete death evidence; install
+finished status `0` after `47s` under a `537s` bound, Activity report
+`passed`, and baseline/presented/PixelCopy checksums matched
+`2412021406753178770` with PixelCopy readback `96x64`, `textStatus=0`, and text
+metrics `width=18`, `ascent=12.9883`, `descent=3.418`, `height=18.5801`.
+Artifacts were `moui-sun-android-proof` `18261138513`
+(`sha256:3438a7e37b06b201a883441e8ed27789af6c675e1a3c55404b77370c5c9a3717`) and
+`moui-sun-android-device-proof` `18261138518`
+(`sha256:76e9e2b9454afe0de18b2716ae11b678dae3bc426611648107ab7a3b3dbaae1d`);
+extracted `device-proof.json` SHA-256
+`fcb772ddaec3190c832b12d513ca696184d006ac3f9f08aca9648289e05a42a3` validated
+with exit `0` and status `passed` under
+`android-emulator-software-tcg-not-physical-device-L3`. The overall run failed
+on the iOS MoonBit installer post-check pipe panic, so it is not six-green.
+Android remains `partial`, not `supported`, because this is software-TCG
+emulator evidence only: no physical-device L3, hardware GPU, Android runtime
+parity, timing, gate-pass, or superiority claim follows. GPU maturity remains
+`partial`.
