@@ -1,0 +1,2868 @@
+{
+  "schemaVersion": 1,
+  "kind": "moui-sun-ime-linux-c-shim-composition",
+  "platform": "linux",
+  "route": "scripts/ime-linux-c-shim/c-shim-probe.mjs",
+  "helper": "scripts/ime-linux-c-shim/c-shim-compose-helper.py",
+  "command": "node scripts/ime-linux-c-shim/c-shim-probe.mjs --repeat 2 --out artifacts/ime-linux-c-shim/report.json",
+  "repeatCount": 2,
+  "generatedAt": "2026-12-30T08:32:16.186Z",
+  "evidenceBoundary": "xvfb-private-dbus-gtk-ibus-c-shim-runtime-composition-not-physical-desktop-not-candidate-ui-not-full-ime-parity",
+  "checksumAlgorithm": "sha256",
+  "checksumScope": "normalized deterministic observation fields; ephemeral session fields excluded",
+  "preflight": {
+    "status": "passed",
+    "stages": [
+      {
+        "stage": "c-compiler",
+        "status": "available",
+        "detail": "/usr/bin/cc (cc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0 Copyright (C) 2023 Free Software Foundation, Inc. This is free software; see the source for copying conditions. There is NO warranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.)"
+      },
+      {
+        "stage": "c-gtk-dev",
+        "status": "available",
+        "detail": "gtk+-3.0=3.24.41, glib-2.0=2.80.0, gio-2.0=2.80.0"
+      },
+      {
+        "stage": "c-shim-build",
+        "status": "available",
+        "detail": "/usr/bin/cc built artifacts/ime-linux-c-shim/build/c-shim-probe with -Wall -Wextra -Werror"
+      },
+      {
+        "stage": "python3",
+        "status": "available",
+        "detail": "/usr/bin/python3 (Python 3.12.3)"
+      },
+      {
+        "stage": "python-gi",
+        "status": "available",
+        "detail": "PyGObject: 3.48.2"
+      },
+      {
+        "stage": "gi-gio-2.0",
+        "status": "available",
+        "detail": "Gio 2.0 GI: Gio GI available"
+      },
+      {
+        "stage": "ibus-daemon",
+        "status": "available",
+        "detail": "/usr/bin/ibus-daemon (ibus-daemon - Version 1.5.29-rc2)"
+      },
+      {
+        "stage": "ibus-cli",
+        "status": "available",
+        "detail": "/usr/bin/ibus (IBus 1.5.29-rc2)"
+      },
+      {
+        "stage": "xvfb",
+        "status": "available",
+        "detail": "Xvfb executable at /usr/bin/Xvfb"
+      },
+      {
+        "stage": "dbus-run-session",
+        "status": "available",
+        "detail": "/usr/bin/dbus-run-session (dbus-run-session 1.14.10 Copyright (C) 2003-2006 Red Hat, Inc. Copyright (C) 2006 Thiago Macieira Copyright © 2011-2012 Nokia Corporation Copyright © 2018, 2021 Ralf Habacker This is free software; see the source for copying conditions. There is NO warranty; not even for MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.)"
+      },
+      {
+        "stage": "xdotool",
+        "status": "available",
+        "detail": "/usr/bin/xdotool (xdotool version 3.20160805.1)"
+      },
+      {
+        "stage": "ibus-engine-simple",
+        "status": "available",
+        "detail": "IBus simple engine binary at /usr/libexec/ibus-engine-simple"
+      },
+      {
+        "stage": "ibus-simple-component",
+        "status": "available",
+        "detail": "org.freedesktop.IBus.Simple version 1.5.29-rc2.20231109 declares xkb:us::eng (English (US), layout us, language en) with exec /usr/libexec/ibus-engine-simple"
+      },
+      {
+        "stage": "gtk-im-module",
+        "status": "available",
+        "detail": "GTK3 IBus IM module at /usr/lib/x86_64-linux-gnu/gtk-3.0/3.0.0/immodules/im-ibus.so"
+      }
+    ],
+    "skippedStage": null,
+    "reason": null
+  },
+  "nativeHelper": {
+    "kind": "moui-sun-ime-linux-c-shim-native-helper",
+    "schemaVersion": 1,
+    "source": "scripts/ime-linux-c-shim/c-shim-composition-probe.c",
+    "status": "passed",
+    "reportPath": "artifacts/ime-linux-c-shim/run-1-AzOixn/native.json",
+    "logPath": "artifacts/ime-linux-c-shim/run-1-AzOixn/native.log"
+  },
+  "status": "passed",
+  "reason": "Private Xvfb DBus GTK3 host drove the Sun C shim's own GtkIMContext through real X11 key events and IBus simple-engine preedit updates; commit changed Gtk.Entry to é and shim reset cancelled u0041 without changing the committed entry text.",
+  "observation": {
+    "platform": "linux",
+    "session": {
+      "xvfbDisplayConfigured": true,
+      "privateDbusSessionConfigured": true,
+      "ibusAddressFromIsolatedConfig": true,
+      "isolatedHome": true,
+      "isolatedXdgConfig": true,
+      "isolatedXdgData": true,
+      "isolatedXdgCache": true,
+      "isolatedXdgRuntime": true,
+      "gtkImModuleEnv": "ibus",
+      "gdkBackend": "x11",
+      "xmodifiers": "@im=ibus",
+      "qtImModule": "ibus",
+      "ibusEnableCtrlShiftU": "1",
+      "ibusEnableSyncMode": "1",
+      "noAtBridge": "1",
+      "locale": "C.UTF-8"
+    },
+    "versions": {
+      "platform": "linux",
+      "cCompiler": "cc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+      "gtkRuntime": "3.24.41",
+      "glibRuntime": "2.80.0",
+      "pkgConfigGtk": "3.24.41",
+      "pkgConfigGLib": "2.80.0",
+      "pkgConfigGio": "2.80.0",
+      "ibusCli": "IBus 1.5.29-rc2",
+      "ibusDaemon": "ibus-daemon - Version 1.5.29-rc2",
+      "gi": "3.48.2",
+      "python": "3.12.3"
+    },
+    "engine": {
+      "requestedName": "xkb:us::eng",
+      "activeName": "xkb:us::eng",
+      "engineListObserved": true,
+      "componentName": "org.freedesktop.IBus.Simple",
+      "componentDescription": "A table based simple engine",
+      "componentVersion": "1.5.29-rc2.20231109",
+      "componentFile": "/usr/share/ibus/component/simple.xml",
+      "componentExec": "/usr/libexec/ibus-engine-simple",
+      "engineBinary": "/usr/libexec/ibus-engine-simple",
+      "engineLongName": "English (US)",
+      "engineDescription": "English (US)",
+      "engineLayout": "us",
+      "engineLanguage": "en",
+      "engineProcessLaunched": true,
+      "engineProcessExe": "/usr/libexec/ibus-engine-simple",
+      "engineDbusObjectObserved": true,
+      "engineSignalInterface": "org.freedesktop.IBus.Engine",
+      "engineObjectPrefix": "/org/freedesktop/IBus/engine/simple/"
+    },
+    "gtk": {
+      "windowTitle": "MoUISunCShimProbeWindow",
+      "widget": "Gtk.Entry",
+      "imModuleEnv": "ibus",
+      "gdkBackend": "x11",
+      "imModuleProperty": "ibus",
+      "imModuleFile": "/usr/lib/x86_64-linux-gnu/gtk-3.0/3.0.0/immodules/im-ibus.so",
+      "windowX11IdObserved": true,
+      "windowGeometryObserved": true,
+      "windowGeometry": {
+        "x": 0,
+        "y": 0,
+        "width": 420,
+        "height": 100
+      },
+      "windowMapped": true,
+      "windowFocusExitCode": 0,
+      "shimContextFocusIn": true,
+      "entryCanFocus": false,
+      "entryFocus": false,
+      "captureWidget": "GtkDrawingArea",
+      "captureCanFocus": true,
+      "captureFocus": true,
+      "imContextEvidence": "sun-c-shim-gtk-im-context-client-window-focused-capture-widget-keypress-ibus-engine-preedit-commit-entry-text-and-reset-cancel"
+    },
+    "shim": {
+      "source": "moui_sun/input/ime/linux/native/linux_ime.c",
+      "contextHook": "moui_linux_ime_native_context",
+      "stateHook": "moui_linux_ime_native_probe_state",
+      "resetMethod": "moui_linux_ime_native_reset",
+      "handleReturned": 1,
+      "attachedContextObserved": true,
+      "attachedContextDistinctFromFreshContext": true,
+      "clientWindowSet": true,
+      "contextFocusedIn": true,
+      "initialState": {
+        "status": 0,
+        "eventKind": 0,
+        "eventKindName": "unknown",
+        "reason": "GTK IM context allocated; no input-method session or composition observed"
+      },
+      "commitState": {
+        "status": 0,
+        "eventKind": 3,
+        "eventKindName": "commit",
+        "reason": "GTK IM context signal mapped to a normalized event; no external input-method composition observation"
+      },
+      "cancelAfterEscapeState": {
+        "status": 0,
+        "eventKind": 2,
+        "eventKindName": "update",
+        "reason": "GTK IM context signal mapped to a normalized event; no external input-method composition observation"
+      },
+      "resetReturnStatus": 0,
+      "resetReturnOutput": "cancel",
+      "resetImmediateState": {
+        "status": 0,
+        "eventKind": 4,
+        "eventKindName": "cancel",
+        "reason": "gtk_im_context_reset() mapped to a bounded cancel event; no external composition observation"
+      },
+      "resetPostPumpState": {
+        "status": 0,
+        "eventKind": 4,
+        "eventKindName": "cancel",
+        "reason": "gtk_im_context_reset() mapped to a bounded cancel event; no external composition observation"
+      },
+      "commitMappedCallbacks": [
+        {
+          "callback": "preedit-start",
+          "status": 0,
+          "eventKind": 1,
+          "eventKindName": "start",
+          "reason": "GTK IM context signal mapped to a normalized event; no external input-method composition observation"
+        },
+        {
+          "callback": "preedit-changed",
+          "preedit": "u",
+          "cursor": 1,
+          "status": 0,
+          "eventKind": 2,
+          "eventKindName": "update",
+          "reason": "GTK IM context signal mapped to a normalized event; no external input-method composition observation"
+        },
+        {
+          "callback": "preedit-changed",
+          "preedit": "u0",
+          "cursor": 2,
+          "status": 0,
+          "eventKind": 2,
+          "eventKindName": "update",
+          "reason": "GTK IM context signal mapped to a normalized event; no external input-method composition observation"
+        },
+        {
+          "callback": "preedit-changed",
+          "preedit": "u00",
+          "cursor": 3,
+          "status": 0,
+          "eventKind": 2,
+          "eventKindName": "update",
+          "reason": "GTK IM context signal mapped to a normalized event; no external input-method composition observation"
+        },
+        {
+          "callback": "preedit-changed",
+          "preedit": "u00e",
+          "cursor": 4,
+          "status": 0,
+          "eventKind": 2,
+          "eventKindName": "update",
+          "reason": "GTK IM context signal mapped to a normalized event; no external input-method composition observation"
+        },
+        {
+          "callback": "preedit-changed",
+          "preedit": "u00e9",
+          "cursor": 5,
+          "status": 0,
+          "eventKind": 2,
+          "eventKindName": "update",
+          "reason": "GTK IM context signal mapped to a normalized event; no external input-method composition observation"
+        },
+        {
+          "callback": "commit",
+          "text": "é",
+          "status": 0,
+          "eventKind": 3,
+          "eventKindName": "commit",
+          "reason": "GTK IM context signal mapped to a normalized event; no external input-method composition observation"
+        }
+      ],
+      "cancelMappedCallbacks": [
+        {
+          "callback": "preedit-changed",
+          "preedit": "u",
+          "cursor": 1,
+          "status": 0,
+          "eventKind": 2,
+          "eventKindName": "update",
+          "reason": "GTK IM context signal mapped to a normalized event; no external input-method composition observation"
+        },
+        {
+          "callback": "preedit-changed",
+          "preedit": "u0",
+          "cursor": 2,
+          "status": 0,
+          "eventKind": 2,
+          "eventKindName": "update",
+          "reason": "GTK IM context signal mapped to a normalized event; no external input-method composition observation"
+        },
+        {
+          "callback": "preedit-changed",
+          "preedit": "u00",
+          "cursor": 3,
+          "status": 0,
+          "eventKind": 2,
+          "eventKindName": "update",
+          "reason": "GTK IM context signal mapped to a normalized event; no external input-method composition observation"
+        },
+        {
+          "callback": "preedit-changed",
+          "preedit": "u004",
+          "cursor": 4,
+          "status": 0,
+          "eventKind": 2,
+          "eventKindName": "update",
+          "reason": "GTK IM context signal mapped to a normalized event; no external input-method composition observation"
+        },
+        {
+          "callback": "preedit-changed",
+          "preedit": "u0041",
+          "cursor": 5,
+          "status": 0,
+          "eventKind": 2,
+          "eventKindName": "update",
+          "reason": "GTK IM context signal mapped to a normalized event; no external input-method composition observation"
+        }
+      ],
+      "resetMappedCallbacks": [
+        {
+          "callback": "preedit-changed",
+          "preedit": "",
+          "status": 0,
+          "eventKind": 2,
+          "eventKindName": "update",
+          "reason": "GTK IM context signal mapped to a normalized event; no external input-method composition observation"
+        },
+        {
+          "callback": "preedit-changed",
+          "preedit": "",
+          "status": 0,
+          "eventKind": 2,
+          "eventKindName": "update",
+          "reason": "GTK IM context signal mapped to a normalized event; no external input-method composition observation"
+        },
+        {
+          "callback": "preedit-changed",
+          "preedit": "",
+          "status": 0,
+          "eventKind": 2,
+          "eventKindName": "update",
+          "reason": "GTK IM context signal mapped to a normalized event; no external input-method composition observation"
+        },
+        {
+          "callback": "preedit-end",
+          "status": 0,
+          "eventKind": 5,
+          "eventKindName": "end-composition",
+          "reason": "GTK IM context signal mapped to a normalized event; no external input-method composition observation"
+        }
+      ],
+      "preeditEndEvents": 1,
+      "detachedContextNull": true,
+      "detachedStateReturn": 2,
+      "detachedReasonReturn": 2,
+      "detachedReason": "Linux GTK IM context bridge is not attached",
+      "invalidHandleContextNull": true,
+      "invalidHandleStateReturn": 2,
+      "disposed": true,
+      "mappingEvidence": "linux_ime.c-preedit-start-preedit-changed-preedit-end-commit-callbacks-and-gtk_im_context_reset-map-to-shim-status-zero-kinds-one-two-three-four-five",
+      "initialReason": "GTK IM context allocated; no input-method session or composition observed",
+      "genericCallbackReason": "GTK IM context signal mapped to a normalized event; no external input-method composition observation",
+      "resetReason": "gtk_im_context_reset() mapped to a bounded cancel event; no external composition observation",
+      "unphasedCallbacks": 0
+    },
+    "keyDelivery": {
+      "driver": "xdotool",
+      "eventSource": "focused-gtk-capture-widget-key-events-forwarded-to-shim-gtk-im-context",
+      "windowFocusExitCode": 0,
+      "widgetKeyPressEvents": 4,
+      "widgetKeyReleaseEvents": 12,
+      "directFilterCalls": 16,
+      "directFilterHandled": 0,
+      "observedPressKeyvals": [
+        "Control_L",
+        "Shift_L",
+        "Control_L",
+        "Shift_L"
+      ],
+      "observedReleaseKeyvals": [
+        "u",
+        "0",
+        "0",
+        "e",
+        "9",
+        "space",
+        "u",
+        "0",
+        "0",
+        "4",
+        "1",
+        "Escape"
+      ],
+      "allXdotoolCommandsExitedZero": true
+    },
+    "inputSequence": {
+      "commit": {
+        "chord": [
+          "ctrl+shift+u"
+        ],
+        "chordArguments": [
+          "key",
+          "--clearmodifiers",
+          "--delay",
+          "120",
+          "ctrl+shift+u"
+        ],
+        "hexDigits": [
+          "0",
+          "0",
+          "e",
+          "9"
+        ],
+        "commitKey": "space",
+        "expectedPreedit": [
+          "u",
+          "u0",
+          "u00",
+          "u00e",
+          "u00e9"
+        ],
+        "expectedCommitText": "é"
+      },
+      "cancel": {
+        "chord": [
+          "ctrl+shift+u"
+        ],
+        "chordArguments": [
+          "key",
+          "--clearmodifiers",
+          "--delay",
+          "120",
+          "ctrl+shift+u"
+        ],
+        "hexDigits": [
+          "0",
+          "0",
+          "4",
+          "1"
+        ],
+        "cancelKey": "Escape",
+        "resetMethod": "moui_linux_ime_native_reset",
+        "expectedPreedit": [
+          "u",
+          "u0",
+          "u00",
+          "u004",
+          "u0041"
+        ]
+      }
+    },
+    "commit": {
+      "preeditUpdates": [
+        {
+          "text": "u",
+          "cursor": 1,
+          "visible": true,
+          "segments": [
+            {
+              "typeCode": 1,
+              "valueCode": 1,
+              "start": 0,
+              "end": 1
+            }
+          ],
+          "mode": 0
+        },
+        {
+          "text": "u0",
+          "cursor": 2,
+          "visible": true,
+          "segments": [
+            {
+              "typeCode": 1,
+              "valueCode": 1,
+              "start": 0,
+              "end": 2
+            }
+          ],
+          "mode": 0
+        },
+        {
+          "text": "u00",
+          "cursor": 3,
+          "visible": true,
+          "segments": [
+            {
+              "typeCode": 1,
+              "valueCode": 1,
+              "start": 0,
+              "end": 3
+            }
+          ],
+          "mode": 0
+        },
+        {
+          "text": "u00e",
+          "cursor": 4,
+          "visible": true,
+          "segments": [
+            {
+              "typeCode": 1,
+              "valueCode": 1,
+              "start": 0,
+              "end": 4
+            }
+          ],
+          "mode": 0
+        },
+        {
+          "text": "u00e9",
+          "cursor": 5,
+          "visible": true,
+          "segments": [
+            {
+              "typeCode": 1,
+              "valueCode": 1,
+              "start": 0,
+              "end": 5
+            }
+          ],
+          "mode": 0
+        }
+      ],
+      "preeditVisibleBeforeCommit": true,
+      "commitEvents": [
+        {
+          "text": "é",
+          "segments": []
+        }
+      ],
+      "hidePreeditEvents": 1,
+      "preeditHiddenAfterCommit": true,
+      "entryBeforeCommit": {
+        "text": "",
+        "cursor": 0,
+        "selection": null
+      },
+      "entryAfterCommit": {
+        "text": "é",
+        "cursor": 1,
+        "selection": null
+      },
+      "entryTextChanged": true,
+      "committedText": "é",
+      "preeditAfterCommit": "u00e9",
+      "mappedCallbacks": [
+        {
+          "callback": "preedit-start",
+          "status": 0,
+          "eventKind": 1,
+          "eventKindName": "start",
+          "reason": "GTK IM context signal mapped to a normalized event; no external input-method composition observation"
+        },
+        {
+          "callback": "preedit-changed",
+          "preedit": "u",
+          "cursor": 1,
+          "status": 0,
+          "eventKind": 2,
+          "eventKindName": "update",
+          "reason": "GTK IM context signal mapped to a normalized event; no external input-method composition observation"
+        },
+        {
+          "callback": "preedit-changed",
+          "preedit": "u0",
+          "cursor": 2,
+          "status": 0,
+          "eventKind": 2,
+          "eventKindName": "update",
+          "reason": "GTK IM context signal mapped to a normalized event; no external input-method composition observation"
+        },
+        {
+          "callback": "preedit-changed",
+          "preedit": "u00",
+          "cursor": 3,
+          "status": 0,
+          "eventKind": 2,
+          "eventKindName": "update",
+          "reason": "GTK IM context signal mapped to a normalized event; no external input-method composition observation"
+        },
+        {
+          "callback": "preedit-changed",
+          "preedit": "u00e",
+          "cursor": 4,
+          "status": 0,
+          "eventKind": 2,
+          "eventKindName": "update",
+          "reason": "GTK IM context signal mapped to a normalized event; no external input-method composition observation"
+        },
+        {
+          "callback": "preedit-changed",
+          "preedit": "u00e9",
+          "cursor": 5,
+          "status": 0,
+          "eventKind": 2,
+          "eventKindName": "update",
+          "reason": "GTK IM context signal mapped to a normalized event; no external input-method composition observation"
+        },
+        {
+          "callback": "commit",
+          "text": "é",
+          "status": 0,
+          "eventKind": 3,
+          "eventKindName": "commit",
+          "reason": "GTK IM context signal mapped to a normalized event; no external input-method composition observation"
+        }
+      ]
+    },
+    "cancel": {
+      "preeditUpdates": [
+        {
+          "text": "u",
+          "cursor": 1,
+          "visible": true,
+          "segments": [
+            {
+              "typeCode": 1,
+              "valueCode": 1,
+              "start": 0,
+              "end": 1
+            }
+          ],
+          "mode": 0
+        },
+        {
+          "text": "u0",
+          "cursor": 2,
+          "visible": true,
+          "segments": [
+            {
+              "typeCode": 1,
+              "valueCode": 1,
+              "start": 0,
+              "end": 2
+            }
+          ],
+          "mode": 0
+        },
+        {
+          "text": "u00",
+          "cursor": 3,
+          "visible": true,
+          "segments": [
+            {
+              "typeCode": 1,
+              "valueCode": 1,
+              "start": 0,
+              "end": 3
+            }
+          ],
+          "mode": 0
+        },
+        {
+          "text": "u004",
+          "cursor": 4,
+          "visible": true,
+          "segments": [
+            {
+              "typeCode": 1,
+              "valueCode": 1,
+              "start": 0,
+              "end": 4
+            }
+          ],
+          "mode": 0
+        },
+        {
+          "text": "u0041",
+          "cursor": 5,
+          "visible": true,
+          "segments": [
+            {
+              "typeCode": 1,
+              "valueCode": 1,
+              "start": 0,
+              "end": 5
+            }
+          ],
+          "mode": 0
+        }
+      ],
+      "preeditVisibleBeforeCancel": true,
+      "escapeHidePreeditEvents": 1,
+      "resetHidePreeditEvents": 2,
+      "hidePreeditEvents": 3,
+      "commitEvents": [],
+      "noCommitOnCancel": true,
+      "entryBeforeCancel": {
+        "text": "é",
+        "cursor": 1,
+        "selection": null
+      },
+      "entryAfterEscape": {
+        "text": "é",
+        "cursor": 1,
+        "selection": null
+      },
+      "entryAfterCancel": {
+        "text": "é",
+        "cursor": 1,
+        "selection": null
+      },
+      "entryTextUnchanged": true,
+      "preeditAfterEscape": "u0041",
+      "preeditAfterResetImmediate": "",
+      "preeditAfterResetPump": "",
+      "preeditClearedAfterReset": true,
+      "mappedCallbacks": [
+        {
+          "callback": "preedit-changed",
+          "preedit": "u",
+          "cursor": 1,
+          "status": 0,
+          "eventKind": 2,
+          "eventKindName": "update",
+          "reason": "GTK IM context signal mapped to a normalized event; no external input-method composition observation"
+        },
+        {
+          "callback": "preedit-changed",
+          "preedit": "u0",
+          "cursor": 2,
+          "status": 0,
+          "eventKind": 2,
+          "eventKindName": "update",
+          "reason": "GTK IM context signal mapped to a normalized event; no external input-method composition observation"
+        },
+        {
+          "callback": "preedit-changed",
+          "preedit": "u00",
+          "cursor": 3,
+          "status": 0,
+          "eventKind": 2,
+          "eventKindName": "update",
+          "reason": "GTK IM context signal mapped to a normalized event; no external input-method composition observation"
+        },
+        {
+          "callback": "preedit-changed",
+          "preedit": "u004",
+          "cursor": 4,
+          "status": 0,
+          "eventKind": 2,
+          "eventKindName": "update",
+          "reason": "GTK IM context signal mapped to a normalized event; no external input-method composition observation"
+        },
+        {
+          "callback": "preedit-changed",
+          "preedit": "u0041",
+          "cursor": 5,
+          "status": 0,
+          "eventKind": 2,
+          "eventKindName": "update",
+          "reason": "GTK IM context signal mapped to a normalized event; no external input-method composition observation"
+        }
+      ],
+      "resetMappedCallbacks": [
+        {
+          "callback": "preedit-changed",
+          "preedit": "",
+          "status": 0,
+          "eventKind": 2,
+          "eventKindName": "update",
+          "reason": "GTK IM context signal mapped to a normalized event; no external input-method composition observation"
+        },
+        {
+          "callback": "preedit-changed",
+          "preedit": "",
+          "status": 0,
+          "eventKind": 2,
+          "eventKindName": "update",
+          "reason": "GTK IM context signal mapped to a normalized event; no external input-method composition observation"
+        },
+        {
+          "callback": "preedit-changed",
+          "preedit": "",
+          "status": 0,
+          "eventKind": 2,
+          "eventKindName": "update",
+          "reason": "GTK IM context signal mapped to a normalized event; no external input-method composition observation"
+        },
+        {
+          "callback": "preedit-end",
+          "status": 0,
+          "eventKind": 5,
+          "eventKindName": "end-composition",
+          "reason": "GTK IM context signal mapped to a normalized event; no external input-method composition observation"
+        }
+      ]
+    },
+    "entrySnapshots": {
+      "fixture": {
+        "text": "",
+        "cursor": 0,
+        "selection": null
+      },
+      "midCommitPreedit": {
+        "text": "",
+        "cursor": 0,
+        "selection": null
+      },
+      "beforeCommit": {
+        "text": "",
+        "cursor": 0,
+        "selection": null
+      },
+      "afterCommit": {
+        "text": "é",
+        "cursor": 1,
+        "selection": null
+      },
+      "midCancelPreedit": {
+        "text": "é",
+        "cursor": 1,
+        "selection": null
+      },
+      "beforeCancel": {
+        "text": "é",
+        "cursor": 1,
+        "selection": null
+      },
+      "afterEscape": {
+        "text": "é",
+        "cursor": 1,
+        "selection": null
+      },
+      "afterCancel": {
+        "text": "é",
+        "cursor": 1,
+        "selection": null
+      }
+    }
+  },
+  "observationChecksum": "c284351f32cd6dc8e5d25835cfa40f60ae578edd9b5fd02171936e6e4323abac",
+  "runs": [
+    {
+      "runIndex": 1,
+      "status": "passed",
+      "reason": "Private Xvfb DBus GTK3 host drove the Sun C shim's own GtkIMContext through real X11 key events and IBus simple-engine preedit updates; commit changed Gtk.Entry to é and shim reset cancelled u0041 without changing the committed entry text.",
+      "stage": "complete",
+      "observation": {
+        "platform": "linux",
+        "session": {
+          "xvfbDisplayConfigured": true,
+          "privateDbusSessionConfigured": true,
+          "ibusAddressFromIsolatedConfig": true,
+          "isolatedHome": true,
+          "isolatedXdgConfig": true,
+          "isolatedXdgData": true,
+          "isolatedXdgCache": true,
+          "isolatedXdgRuntime": true,
+          "gtkImModuleEnv": "ibus",
+          "gdkBackend": "x11",
+          "xmodifiers": "@im=ibus",
+          "qtImModule": "ibus",
+          "ibusEnableCtrlShiftU": "1",
+          "ibusEnableSyncMode": "1",
+          "noAtBridge": "1",
+          "locale": "C.UTF-8"
+        },
+        "versions": {
+          "platform": "linux",
+          "cCompiler": "cc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+          "gtkRuntime": "3.24.41",
+          "glibRuntime": "2.80.0",
+          "pkgConfigGtk": "3.24.41",
+          "pkgConfigGLib": "2.80.0",
+          "pkgConfigGio": "2.80.0",
+          "ibusCli": "IBus 1.5.29-rc2",
+          "ibusDaemon": "ibus-daemon - Version 1.5.29-rc2",
+          "gi": "3.48.2",
+          "python": "3.12.3"
+        },
+        "engine": {
+          "requestedName": "xkb:us::eng",
+          "activeName": "xkb:us::eng",
+          "engineListObserved": true,
+          "componentName": "org.freedesktop.IBus.Simple",
+          "componentDescription": "A table based simple engine",
+          "componentVersion": "1.5.29-rc2.20231109",
+          "componentFile": "/usr/share/ibus/component/simple.xml",
+          "componentExec": "/usr/libexec/ibus-engine-simple",
+          "engineBinary": "/usr/libexec/ibus-engine-simple",
+          "engineLongName": "English (US)",
+          "engineDescription": "English (US)",
+          "engineLayout": "us",
+          "engineLanguage": "en",
+          "engineProcessLaunched": true,
+          "engineProcessExe": "/usr/libexec/ibus-engine-simple",
+          "engineDbusObjectObserved": true,
+          "engineSignalInterface": "org.freedesktop.IBus.Engine",
+          "engineObjectPrefix": "/org/freedesktop/IBus/engine/simple/"
+        },
+        "gtk": {
+          "windowTitle": "MoUISunCShimProbeWindow",
+          "widget": "Gtk.Entry",
+          "imModuleEnv": "ibus",
+          "gdkBackend": "x11",
+          "imModuleProperty": "ibus",
+          "imModuleFile": "/usr/lib/x86_64-linux-gnu/gtk-3.0/3.0.0/immodules/im-ibus.so",
+          "windowX11IdObserved": true,
+          "windowGeometryObserved": true,
+          "windowGeometry": {
+            "x": 0,
+            "y": 0,
+            "width": 420,
+            "height": 100
+          },
+          "windowMapped": true,
+          "windowFocusExitCode": 0,
+          "shimContextFocusIn": true,
+          "entryCanFocus": false,
+          "entryFocus": false,
+          "captureWidget": "GtkDrawingArea",
+          "captureCanFocus": true,
+          "captureFocus": true,
+          "imContextEvidence": "sun-c-shim-gtk-im-context-client-window-focused-capture-widget-keypress-ibus-engine-preedit-commit-entry-text-and-reset-cancel"
+        },
+        "shim": {
+          "source": "moui_sun/input/ime/linux/native/linux_ime.c",
+          "contextHook": "moui_linux_ime_native_context",
+          "stateHook": "moui_linux_ime_native_probe_state",
+          "resetMethod": "moui_linux_ime_native_reset",
+          "handleReturned": 1,
+          "attachedContextObserved": true,
+          "attachedContextDistinctFromFreshContext": true,
+          "clientWindowSet": true,
+          "contextFocusedIn": true,
+          "initialState": {
+            "status": 0,
+            "eventKind": 0,
+            "eventKindName": "unknown",
+            "reason": "GTK IM context allocated; no input-method session or composition observed"
+          },
+          "commitState": {
+            "status": 0,
+            "eventKind": 3,
+            "eventKindName": "commit",
+            "reason": "GTK IM context signal mapped to a normalized event; no external input-method composition observation"
+          },
+          "cancelAfterEscapeState": {
+            "status": 0,
+            "eventKind": 2,
+            "eventKindName": "update",
+            "reason": "GTK IM context signal mapped to a normalized event; no external input-method composition observation"
+          },
+          "resetReturnStatus": 0,
+          "resetReturnOutput": "cancel",
+          "resetImmediateState": {
+            "status": 0,
+            "eventKind": 4,
+            "eventKindName": "cancel",
+            "reason": "gtk_im_context_reset() mapped to a bounded cancel event; no external composition observation"
+          },
+          "resetPostPumpState": {
+            "status": 0,
+            "eventKind": 4,
+            "eventKindName": "cancel",
+            "reason": "gtk_im_context_reset() mapped to a bounded cancel event; no external composition observation"
+          },
+          "commitMappedCallbacks": [
+            {
+              "callback": "preedit-start",
+              "status": 0,
+              "eventKind": 1,
+              "eventKindName": "start",
+              "reason": "GTK IM context signal mapped to a normalized event; no external input-method composition observation"
+            },
+            {
+              "callback": "preedit-changed",
+              "preedit": "u",
+              "cursor": 1,
+              "status": 0,
+              "eventKind": 2,
+              "eventKindName": "update",
+              "reason": "GTK IM context signal mapped to a normalized event; no external input-method composition observation"
+            },
+            {
+              "callback": "preedit-changed",
+              "preedit": "u0",
+              "cursor": 2,
+              "status": 0,
+              "eventKind": 2,
+              "eventKindName": "update",
+              "reason": "GTK IM context signal mapped to a normalized event; no external input-method composition observation"
+            },
+            {
+              "callback": "preedit-changed",
+              "preedit": "u00",
+              "cursor": 3,
+              "status": 0,
+              "eventKind": 2,
+              "eventKindName": "update",
+              "reason": "GTK IM context signal mapped to a normalized event; no external input-method composition observation"
+            },
+            {
+              "callback": "preedit-changed",
+              "preedit": "u00e",
+              "cursor": 4,
+              "status": 0,
+              "eventKind": 2,
+              "eventKindName": "update",
+              "reason": "GTK IM context signal mapped to a normalized event; no external input-method composition observation"
+            },
+            {
+              "callback": "preedit-changed",
+              "preedit": "u00e9",
+              "cursor": 5,
+              "status": 0,
+              "eventKind": 2,
+              "eventKindName": "update",
+              "reason": "GTK IM context signal mapped to a normalized event; no external input-method composition observation"
+            },
+            {
+              "callback": "commit",
+              "text": "é",
+              "status": 0,
+              "eventKind": 3,
+              "eventKindName": "commit",
+              "reason": "GTK IM context signal mapped to a normalized event; no external input-method composition observation"
+            }
+          ],
+          "cancelMappedCallbacks": [
+            {
+              "callback": "preedit-changed",
+              "preedit": "u",
+              "cursor": 1,
+              "status": 0,
+              "eventKind": 2,
+              "eventKindName": "update",
+              "reason": "GTK IM context signal mapped to a normalized event; no external input-method composition observation"
+            },
+            {
+              "callback": "preedit-changed",
+              "preedit": "u0",
+              "cursor": 2,
+              "status": 0,
+              "eventKind": 2,
+              "eventKindName": "update",
+              "reason": "GTK IM context signal mapped to a normalized event; no external input-method composition observation"
+            },
+            {
+              "callback": "preedit-changed",
+              "preedit": "u00",
+              "cursor": 3,
+              "status": 0,
+              "eventKind": 2,
+              "eventKindName": "update",
+              "reason": "GTK IM context signal mapped to a normalized event; no external input-method composition observation"
+            },
+            {
+              "callback": "preedit-changed",
+              "preedit": "u004",
+              "cursor": 4,
+              "status": 0,
+              "eventKind": 2,
+              "eventKindName": "update",
+              "reason": "GTK IM context signal mapped to a normalized event; no external input-method composition observation"
+            },
+            {
+              "callback": "preedit-changed",
+              "preedit": "u0041",
+              "cursor": 5,
+              "status": 0,
+              "eventKind": 2,
+              "eventKindName": "update",
+              "reason": "GTK IM context signal mapped to a normalized event; no external input-method composition observation"
+            }
+          ],
+          "resetMappedCallbacks": [
+            {
+              "callback": "preedit-changed",
+              "preedit": "",
+              "status": 0,
+              "eventKind": 2,
+              "eventKindName": "update",
+              "reason": "GTK IM context signal mapped to a normalized event; no external input-method composition observation"
+            },
+            {
+              "callback": "preedit-changed",
+              "preedit": "",
+              "status": 0,
+              "eventKind": 2,
+              "eventKindName": "update",
+              "reason": "GTK IM context signal mapped to a normalized event; no external input-method composition observation"
+            },
+            {
+              "callback": "preedit-changed",
+              "preedit": "",
+              "status": 0,
+              "eventKind": 2,
+              "eventKindName": "update",
+              "reason": "GTK IM context signal mapped to a normalized event; no external input-method composition observation"
+            },
+            {
+              "callback": "preedit-end",
+              "status": 0,
+              "eventKind": 5,
+              "eventKindName": "end-composition",
+              "reason": "GTK IM context signal mapped to a normalized event; no external input-method composition observation"
+            }
+          ],
+          "preeditEndEvents": 1,
+          "detachedContextNull": true,
+          "detachedStateReturn": 2,
+          "detachedReasonReturn": 2,
+          "detachedReason": "Linux GTK IM context bridge is not attached",
+          "invalidHandleContextNull": true,
+          "invalidHandleStateReturn": 2,
+          "disposed": true,
+          "mappingEvidence": "linux_ime.c-preedit-start-preedit-changed-preedit-end-commit-callbacks-and-gtk_im_context_reset-map-to-shim-status-zero-kinds-one-two-three-four-five",
+          "initialReason": "GTK IM context allocated; no input-method session or composition observed",
+          "genericCallbackReason": "GTK IM context signal mapped to a normalized event; no external input-method composition observation",
+          "resetReason": "gtk_im_context_reset() mapped to a bounded cancel event; no external composition observation",
+          "unphasedCallbacks": 0
+        },
+        "keyDelivery": {
+          "driver": "xdotool",
+          "eventSource": "focused-gtk-capture-widget-key-events-forwarded-to-shim-gtk-im-context",
+          "windowFocusExitCode": 0,
+          "widgetKeyPressEvents": 4,
+          "widgetKeyReleaseEvents": 12,
+          "directFilterCalls": 16,
+          "directFilterHandled": 0,
+          "observedPressKeyvals": [
+            "Control_L",
+            "Shift_L",
+            "Control_L",
+            "Shift_L"
+          ],
+          "observedReleaseKeyvals": [
+            "u",
+            "0",
+            "0",
+            "e",
+            "9",
+            "space",
+            "u",
+            "0",
+            "0",
+            "4",
+            "1",
+            "Escape"
+          ],
+          "allXdotoolCommandsExitedZero": true
+        },
+        "inputSequence": {
+          "commit": {
+            "chord": [
+              "ctrl+shift+u"
+            ],
+            "chordArguments": [
+              "key",
+              "--clearmodifiers",
+              "--delay",
+              "120",
+              "ctrl+shift+u"
+            ],
+            "hexDigits": [
+              "0",
+              "0",
+              "e",
+              "9"
+            ],
+            "commitKey": "space",
+            "expectedPreedit": [
+              "u",
+              "u0",
+              "u00",
+              "u00e",
+              "u00e9"
+            ],
+            "expectedCommitText": "é"
+          },
+          "cancel": {
+            "chord": [
+              "ctrl+shift+u"
+            ],
+            "chordArguments": [
+              "key",
+              "--clearmodifiers",
+              "--delay",
+              "120",
+              "ctrl+shift+u"
+            ],
+            "hexDigits": [
+              "0",
+              "0",
+              "4",
+              "1"
+            ],
+            "cancelKey": "Escape",
+            "resetMethod": "moui_linux_ime_native_reset",
+            "expectedPreedit": [
+              "u",
+              "u0",
+              "u00",
+              "u004",
+              "u0041"
+            ]
+          }
+        },
+        "commit": {
+          "preeditUpdates": [
+            {
+              "text": "u",
+              "cursor": 1,
+              "visible": true,
+              "segments": [
+                {
+                  "typeCode": 1,
+                  "valueCode": 1,
+                  "start": 0,
+                  "end": 1
+                }
+              ],
+              "mode": 0
+            },
+            {
+              "text": "u0",
+              "cursor": 2,
+              "visible": true,
+              "segments": [
+                {
+                  "typeCode": 1,
+                  "valueCode": 1,
+                  "start": 0,
+                  "end": 2
+                }
+              ],
+              "mode": 0
+            },
+            {
+              "text": "u00",
+              "cursor": 3,
+              "visible": true,
+              "segments": [
+                {
+                  "typeCode": 1,
+                  "valueCode": 1,
+                  "start": 0,
+                  "end": 3
+                }
+              ],
+              "mode": 0
+            },
+            {
+              "text": "u00e",
+              "cursor": 4,
+              "visible": true,
+              "segments": [
+                {
+                  "typeCode": 1,
+                  "valueCode": 1,
+                  "start": 0,
+                  "end": 4
+                }
+              ],
+              "mode": 0
+            },
+            {
+              "text": "u00e9",
+              "cursor": 5,
+              "visible": true,
+              "segments": [
+                {
+                  "typeCode": 1,
+                  "valueCode": 1,
+                  "start": 0,
+                  "end": 5
+                }
+              ],
+              "mode": 0
+            }
+          ],
+          "preeditVisibleBeforeCommit": true,
+          "commitEvents": [
+            {
+              "text": "é",
+              "segments": []
+            }
+          ],
+          "hidePreeditEvents": 1,
+          "preeditHiddenAfterCommit": true,
+          "entryBeforeCommit": {
+            "text": "",
+            "cursor": 0,
+            "selection": null
+          },
+          "entryAfterCommit": {
+            "text": "é",
+            "cursor": 1,
+            "selection": null
+          },
+          "entryTextChanged": true,
+          "committedText": "é",
+          "preeditAfterCommit": "u00e9",
+          "mappedCallbacks": [
+            {
+              "callback": "preedit-start",
+              "status": 0,
+              "eventKind": 1,
+              "eventKindName": "start",
+              "reason": "GTK IM context signal mapped to a normalized event; no external input-method composition observation"
+            },
+            {
+              "callback": "preedit-changed",
+              "preedit": "u",
+              "cursor": 1,
+              "status": 0,
+              "eventKind": 2,
+              "eventKindName": "update",
+              "reason": "GTK IM context signal mapped to a normalized event; no external input-method composition observation"
+            },
+            {
+              "callback": "preedit-changed",
+              "preedit": "u0",
+              "cursor": 2,
+              "status": 0,
+              "eventKind": 2,
+              "eventKindName": "update",
+              "reason": "GTK IM context signal mapped to a normalized event; no external input-method composition observation"
+            },
+            {
+              "callback": "preedit-changed",
+              "preedit": "u00",
+              "cursor": 3,
+              "status": 0,
+              "eventKind": 2,
+              "eventKindName": "update",
+              "reason": "GTK IM context signal mapped to a normalized event; no external input-method composition observation"
+            },
+            {
+              "callback": "preedit-changed",
+              "preedit": "u00e",
+              "cursor": 4,
+              "status": 0,
+              "eventKind": 2,
+              "eventKindName": "update",
+              "reason": "GTK IM context signal mapped to a normalized event; no external input-method composition observation"
+            },
+            {
+              "callback": "preedit-changed",
+              "preedit": "u00e9",
+              "cursor": 5,
+              "status": 0,
+              "eventKind": 2,
+              "eventKindName": "update",
+              "reason": "GTK IM context signal mapped to a normalized event; no external input-method composition observation"
+            },
+            {
+              "callback": "commit",
+              "text": "é",
+              "status": 0,
+              "eventKind": 3,
+              "eventKindName": "commit",
+              "reason": "GTK IM context signal mapped to a normalized event; no external input-method composition observation"
+            }
+          ]
+        },
+        "cancel": {
+          "preeditUpdates": [
+            {
+              "text": "u",
+              "cursor": 1,
+              "visible": true,
+              "segments": [
+                {
+                  "typeCode": 1,
+                  "valueCode": 1,
+                  "start": 0,
+                  "end": 1
+                }
+              ],
+              "mode": 0
+            },
+            {
+              "text": "u0",
+              "cursor": 2,
+              "visible": true,
+              "segments": [
+                {
+                  "typeCode": 1,
+                  "valueCode": 1,
+                  "start": 0,
+                  "end": 2
+                }
+              ],
+              "mode": 0
+            },
+            {
+              "text": "u00",
+              "cursor": 3,
+              "visible": true,
+              "segments": [
+                {
+                  "typeCode": 1,
+                  "valueCode": 1,
+                  "start": 0,
+                  "end": 3
+                }
+              ],
+              "mode": 0
+            },
+            {
+              "text": "u004",
+              "cursor": 4,
+              "visible": true,
+              "segments": [
+                {
+                  "typeCode": 1,
+                  "valueCode": 1,
+                  "start": 0,
+                  "end": 4
+                }
+              ],
+              "mode": 0
+            },
+            {
+              "text": "u0041",
+              "cursor": 5,
+              "visible": true,
+              "segments": [
+                {
+                  "typeCode": 1,
+                  "valueCode": 1,
+                  "start": 0,
+                  "end": 5
+                }
+              ],
+              "mode": 0
+            }
+          ],
+          "preeditVisibleBeforeCancel": true,
+          "escapeHidePreeditEvents": 1,
+          "resetHidePreeditEvents": 2,
+          "hidePreeditEvents": 3,
+          "commitEvents": [],
+          "noCommitOnCancel": true,
+          "entryBeforeCancel": {
+            "text": "é",
+            "cursor": 1,
+            "selection": null
+          },
+          "entryAfterEscape": {
+            "text": "é",
+            "cursor": 1,
+            "selection": null
+          },
+          "entryAfterCancel": {
+            "text": "é",
+            "cursor": 1,
+            "selection": null
+          },
+          "entryTextUnchanged": true,
+          "preeditAfterEscape": "u0041",
+          "preeditAfterResetImmediate": "",
+          "preeditAfterResetPump": "",
+          "preeditClearedAfterReset": true,
+          "mappedCallbacks": [
+            {
+              "callback": "preedit-changed",
+              "preedit": "u",
+              "cursor": 1,
+              "status": 0,
+              "eventKind": 2,
+              "eventKindName": "update",
+              "reason": "GTK IM context signal mapped to a normalized event; no external input-method composition observation"
+            },
+            {
+              "callback": "preedit-changed",
+              "preedit": "u0",
+              "cursor": 2,
+              "status": 0,
+              "eventKind": 2,
+              "eventKindName": "update",
+              "reason": "GTK IM context signal mapped to a normalized event; no external input-method composition observation"
+            },
+            {
+              "callback": "preedit-changed",
+              "preedit": "u00",
+              "cursor": 3,
+              "status": 0,
+              "eventKind": 2,
+              "eventKindName": "update",
+              "reason": "GTK IM context signal mapped to a normalized event; no external input-method composition observation"
+            },
+            {
+              "callback": "preedit-changed",
+              "preedit": "u004",
+              "cursor": 4,
+              "status": 0,
+              "eventKind": 2,
+              "eventKindName": "update",
+              "reason": "GTK IM context signal mapped to a normalized event; no external input-method composition observation"
+            },
+            {
+              "callback": "preedit-changed",
+              "preedit": "u0041",
+              "cursor": 5,
+              "status": 0,
+              "eventKind": 2,
+              "eventKindName": "update",
+              "reason": "GTK IM context signal mapped to a normalized event; no external input-method composition observation"
+            }
+          ],
+          "resetMappedCallbacks": [
+            {
+              "callback": "preedit-changed",
+              "preedit": "",
+              "status": 0,
+              "eventKind": 2,
+              "eventKindName": "update",
+              "reason": "GTK IM context signal mapped to a normalized event; no external input-method composition observation"
+            },
+            {
+              "callback": "preedit-changed",
+              "preedit": "",
+              "status": 0,
+              "eventKind": 2,
+              "eventKindName": "update",
+              "reason": "GTK IM context signal mapped to a normalized event; no external input-method composition observation"
+            },
+            {
+              "callback": "preedit-changed",
+              "preedit": "",
+              "status": 0,
+              "eventKind": 2,
+              "eventKindName": "update",
+              "reason": "GTK IM context signal mapped to a normalized event; no external input-method composition observation"
+            },
+            {
+              "callback": "preedit-end",
+              "status": 0,
+              "eventKind": 5,
+              "eventKindName": "end-composition",
+              "reason": "GTK IM context signal mapped to a normalized event; no external input-method composition observation"
+            }
+          ]
+        },
+        "entrySnapshots": {
+          "fixture": {
+            "text": "",
+            "cursor": 0,
+            "selection": null
+          },
+          "midCommitPreedit": {
+            "text": "",
+            "cursor": 0,
+            "selection": null
+          },
+          "beforeCommit": {
+            "text": "",
+            "cursor": 0,
+            "selection": null
+          },
+          "afterCommit": {
+            "text": "é",
+            "cursor": 1,
+            "selection": null
+          },
+          "midCancelPreedit": {
+            "text": "é",
+            "cursor": 1,
+            "selection": null
+          },
+          "beforeCancel": {
+            "text": "é",
+            "cursor": 1,
+            "selection": null
+          },
+          "afterEscape": {
+            "text": "é",
+            "cursor": 1,
+            "selection": null
+          },
+          "afterCancel": {
+            "text": "é",
+            "cursor": 1,
+            "selection": null
+          }
+        }
+      },
+      "observationChecksum": "c284351f32cd6dc8e5d25835cfa40f60ae578edd9b5fd02171936e6e4323abac",
+      "session": {
+        "display": ":160",
+        "xvfbPid": 14991,
+        "dbusRunSessionLaunched": true,
+        "dbusRunSessionCommand": [
+          "dbus-run-session",
+          "--",
+          "sh",
+          "-c",
+          "printf \"%s\\n\" \"$DBUS_SESSION_BUS_ADDRESS\" > \"$1\"; shift; exec \"$@\"",
+          "sh",
+          "artifacts/ime-linux-c-shim/run-1-AzOixn/dbus-session-address.txt",
+          "python3",
+          "scripts/ime-linux-c-shim/c-shim-compose-helper.py",
+          "--raw-out",
+          "artifacts/ime-linux-c-shim/run-1-AzOixn/raw-helper.json",
+          "--temp-root",
+          "/tmp/cshim-gtk-ibus-TGUcI6",
+          "--probe-display",
+          ":160",
+          "--native-binary",
+          "artifacts/ime-linux-c-shim/build/c-shim-probe",
+          "--native-log",
+          "artifacts/ime-linux-c-shim/run-1-AzOixn/native.log"
+        ],
+        "dbusSessionAddress": "unix:path=/tmp/dbus-NH6P4EXXNI,guid=443e9e7ac1911c53269b2ae66b34c191",
+        "dbusSessionExited": true,
+        "privateBusSocketRemoved": true,
+        "isolatedEnvironment": true,
+        "helperExitCode": 0,
+        "helperSignal": null,
+        "helperTimedOut": false
+      },
+      "runtime": {
+        "ibusAddress": "unix:path=/tmp/cshim-gtk-ibus-TGUcI6/cache/ibus/dbus-FpG53FYt,guid=73d55a61122a6562484029fe6b34c191",
+        "daemonPid": 15003,
+        "enginePids": [
+          15023
+        ],
+        "engineProcessExe": "/usr/libexec/ibus-engine-simple",
+        "engineSignalSender": ":1.4",
+        "x11WindowId": 2097155,
+        "cHelperBinaryPath": "artifacts/ime-linux-c-shim/build/c-shim-probe",
+        "helperStartedAt": "2026-12-30T08:32:17.233Z",
+        "helperFinishedAt": "2026-12-30T08:32:24.258Z",
+        "helperDurationMs": 7025,
+        "xvfbStartedAt": "2026-12-30T08:32:17.233Z",
+        "xvfbFinishedAt": "2026-12-30T08:32:24.264Z",
+        "tempRoot": "/tmp/cshim-gtk-ibus-TGUcI6",
+        "tempRootRemoved": true,
+        "rawHelperReportPath": "artifacts/ime-linux-c-shim/run-1-AzOixn/raw-helper.json",
+        "nativeRawReportPath": "artifacts/ime-linux-c-shim/run-1-AzOixn/native.json",
+        "logs": [
+          "artifacts/ime-linux-c-shim/run-1-AzOixn/helper.log",
+          "artifacts/ime-linux-c-shim/run-1-AzOixn/xvfb.log",
+          "artifacts/ime-linux-c-shim/run-1-AzOixn/native.log"
+        ]
+      },
+      "inputCommands": [
+        {
+          "phase": "focus-window",
+          "args": [
+            "windowfocus",
+            "--sync",
+            "2097155"
+          ],
+          "exitCode": 0
+        },
+        {
+          "phase": "commit-chord",
+          "args": [
+            "key",
+            "--clearmodifiers",
+            "--delay",
+            "120",
+            "ctrl+shift+u"
+          ],
+          "exitCode": 0
+        },
+        {
+          "phase": "commit-digit-0",
+          "args": [
+            "key",
+            "--delay",
+            "120",
+            "0"
+          ],
+          "exitCode": 0
+        },
+        {
+          "phase": "commit-digit-0",
+          "args": [
+            "key",
+            "--delay",
+            "120",
+            "0"
+          ],
+          "exitCode": 0
+        },
+        {
+          "phase": "commit-digit-e",
+          "args": [
+            "key",
+            "--delay",
+            "120",
+            "e"
+          ],
+          "exitCode": 0
+        },
+        {
+          "phase": "commit-digit-9",
+          "args": [
+            "key",
+            "--delay",
+            "120",
+            "9"
+          ],
+          "exitCode": 0
+        },
+        {
+          "phase": "commit-space",
+          "args": [
+            "key",
+            "--delay",
+            "120",
+            "space"
+          ],
+          "exitCode": 0
+        },
+        {
+          "phase": "cancel-chord",
+          "args": [
+            "key",
+            "--clearmodifiers",
+            "--delay",
+            "120",
+            "ctrl+shift+u"
+          ],
+          "exitCode": 0
+        },
+        {
+          "phase": "cancel-digit-0",
+          "args": [
+            "key",
+            "--delay",
+            "120",
+            "0"
+          ],
+          "exitCode": 0
+        },
+        {
+          "phase": "cancel-digit-0",
+          "args": [
+            "key",
+            "--delay",
+            "120",
+            "0"
+          ],
+          "exitCode": 0
+        },
+        {
+          "phase": "cancel-digit-4",
+          "args": [
+            "key",
+            "--delay",
+            "120",
+            "4"
+          ],
+          "exitCode": 0
+        },
+        {
+          "phase": "cancel-digit-1",
+          "args": [
+            "key",
+            "--delay",
+            "120",
+            "1"
+          ],
+          "exitCode": 0
+        },
+        {
+          "phase": "cancel-escape",
+          "args": [
+            "key",
+            "--delay",
+            "120",
+            "Escape"
+          ],
+          "exitCode": 0
+        }
+      ],
+      "cleanup": {
+        "helperExitCode": 0,
+        "helperSignal": null,
+        "helperTimedOut": false,
+        "xvfbStopped": true,
+        "displaySocketRemoved": true,
+        "dbusSessionExited": true,
+        "privateBusSocketRemoved": true,
+        "daemonStopped": true,
+        "engineStopped": true,
+        "windowDestroyed": true,
+        "shimDisposed": true,
+        "clientWindowCleared": true,
+        "contextFocusedOut": true,
+        "ibusObserverUnsubscribed": true,
+        "ibusObserverConnectionClosed": true,
+        "tempRootRemoved": true,
+        "leakedProcesses": []
+      },
+      "diagnostics": {
+        "gtkWarnings": [
+          {
+            "tool": "IBUS",
+            "level": "WARNING",
+            "message": "ibus_input_context_post_process_key_event: Type 'h' is not supported.",
+            "occurrences": 2
+          }
+        ],
+        "fatalLines": [],
+        "lineCount": 36
+      }
+    },
+    {
+      "runIndex": 2,
+      "status": "passed",
+      "reason": "Private Xvfb DBus GTK3 host drove the Sun C shim's own GtkIMContext through real X11 key events and IBus simple-engine preedit updates; commit changed Gtk.Entry to é and shim reset cancelled u0041 without changing the committed entry text.",
+      "stage": "complete",
+      "observation": {
+        "platform": "linux",
+        "session": {
+          "xvfbDisplayConfigured": true,
+          "privateDbusSessionConfigured": true,
+          "ibusAddressFromIsolatedConfig": true,
+          "isolatedHome": true,
+          "isolatedXdgConfig": true,
+          "isolatedXdgData": true,
+          "isolatedXdgCache": true,
+          "isolatedXdgRuntime": true,
+          "gtkImModuleEnv": "ibus",
+          "gdkBackend": "x11",
+          "xmodifiers": "@im=ibus",
+          "qtImModule": "ibus",
+          "ibusEnableCtrlShiftU": "1",
+          "ibusEnableSyncMode": "1",
+          "noAtBridge": "1",
+          "locale": "C.UTF-8"
+        },
+        "versions": {
+          "platform": "linux",
+          "cCompiler": "cc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+          "gtkRuntime": "3.24.41",
+          "glibRuntime": "2.80.0",
+          "pkgConfigGtk": "3.24.41",
+          "pkgConfigGLib": "2.80.0",
+          "pkgConfigGio": "2.80.0",
+          "ibusCli": "IBus 1.5.29-rc2",
+          "ibusDaemon": "ibus-daemon - Version 1.5.29-rc2",
+          "gi": "3.48.2",
+          "python": "3.12.3"
+        },
+        "engine": {
+          "requestedName": "xkb:us::eng",
+          "activeName": "xkb:us::eng",
+          "engineListObserved": true,
+          "componentName": "org.freedesktop.IBus.Simple",
+          "componentDescription": "A table based simple engine",
+          "componentVersion": "1.5.29-rc2.20231109",
+          "componentFile": "/usr/share/ibus/component/simple.xml",
+          "componentExec": "/usr/libexec/ibus-engine-simple",
+          "engineBinary": "/usr/libexec/ibus-engine-simple",
+          "engineLongName": "English (US)",
+          "engineDescription": "English (US)",
+          "engineLayout": "us",
+          "engineLanguage": "en",
+          "engineProcessLaunched": true,
+          "engineProcessExe": "/usr/libexec/ibus-engine-simple",
+          "engineDbusObjectObserved": true,
+          "engineSignalInterface": "org.freedesktop.IBus.Engine",
+          "engineObjectPrefix": "/org/freedesktop/IBus/engine/simple/"
+        },
+        "gtk": {
+          "windowTitle": "MoUISunCShimProbeWindow",
+          "widget": "Gtk.Entry",
+          "imModuleEnv": "ibus",
+          "gdkBackend": "x11",
+          "imModuleProperty": "ibus",
+          "imModuleFile": "/usr/lib/x86_64-linux-gnu/gtk-3.0/3.0.0/immodules/im-ibus.so",
+          "windowX11IdObserved": true,
+          "windowGeometryObserved": true,
+          "windowGeometry": {
+            "x": 0,
+            "y": 0,
+            "width": 420,
+            "height": 100
+          },
+          "windowMapped": true,
+          "windowFocusExitCode": 0,
+          "shimContextFocusIn": true,
+          "entryCanFocus": false,
+          "entryFocus": false,
+          "captureWidget": "GtkDrawingArea",
+          "captureCanFocus": true,
+          "captureFocus": true,
+          "imContextEvidence": "sun-c-shim-gtk-im-context-client-window-focused-capture-widget-keypress-ibus-engine-preedit-commit-entry-text-and-reset-cancel"
+        },
+        "shim": {
+          "source": "moui_sun/input/ime/linux/native/linux_ime.c",
+          "contextHook": "moui_linux_ime_native_context",
+          "stateHook": "moui_linux_ime_native_probe_state",
+          "resetMethod": "moui_linux_ime_native_reset",
+          "handleReturned": 1,
+          "attachedContextObserved": true,
+          "attachedContextDistinctFromFreshContext": true,
+          "clientWindowSet": true,
+          "contextFocusedIn": true,
+          "initialState": {
+            "status": 0,
+            "eventKind": 0,
+            "eventKindName": "unknown",
+            "reason": "GTK IM context allocated; no input-method session or composition observed"
+          },
+          "commitState": {
+            "status": 0,
+            "eventKind": 3,
+            "eventKindName": "commit",
+            "reason": "GTK IM context signal mapped to a normalized event; no external input-method composition observation"
+          },
+          "cancelAfterEscapeState": {
+            "status": 0,
+            "eventKind": 2,
+            "eventKindName": "update",
+            "reason": "GTK IM context signal mapped to a normalized event; no external input-method composition observation"
+          },
+          "resetReturnStatus": 0,
+          "resetReturnOutput": "cancel",
+          "resetImmediateState": {
+            "status": 0,
+            "eventKind": 4,
+            "eventKindName": "cancel",
+            "reason": "gtk_im_context_reset() mapped to a bounded cancel event; no external composition observation"
+          },
+          "resetPostPumpState": {
+            "status": 0,
+            "eventKind": 4,
+            "eventKindName": "cancel",
+            "reason": "gtk_im_context_reset() mapped to a bounded cancel event; no external composition observation"
+          },
+          "commitMappedCallbacks": [
+            {
+              "callback": "preedit-start",
+              "status": 0,
+              "eventKind": 1,
+              "eventKindName": "start",
+              "reason": "GTK IM context signal mapped to a normalized event; no external input-method composition observation"
+            },
+            {
+              "callback": "preedit-changed",
+              "preedit": "u",
+              "cursor": 1,
+              "status": 0,
+              "eventKind": 2,
+              "eventKindName": "update",
+              "reason": "GTK IM context signal mapped to a normalized event; no external input-method composition observation"
+            },
+            {
+              "callback": "preedit-changed",
+              "preedit": "u0",
+              "cursor": 2,
+              "status": 0,
+              "eventKind": 2,
+              "eventKindName": "update",
+              "reason": "GTK IM context signal mapped to a normalized event; no external input-method composition observation"
+            },
+            {
+              "callback": "preedit-changed",
+              "preedit": "u00",
+              "cursor": 3,
+              "status": 0,
+              "eventKind": 2,
+              "eventKindName": "update",
+              "reason": "GTK IM context signal mapped to a normalized event; no external input-method composition observation"
+            },
+            {
+              "callback": "preedit-changed",
+              "preedit": "u00e",
+              "cursor": 4,
+              "status": 0,
+              "eventKind": 2,
+              "eventKindName": "update",
+              "reason": "GTK IM context signal mapped to a normalized event; no external input-method composition observation"
+            },
+            {
+              "callback": "preedit-changed",
+              "preedit": "u00e9",
+              "cursor": 5,
+              "status": 0,
+              "eventKind": 2,
+              "eventKindName": "update",
+              "reason": "GTK IM context signal mapped to a normalized event; no external input-method composition observation"
+            },
+            {
+              "callback": "commit",
+              "text": "é",
+              "status": 0,
+              "eventKind": 3,
+              "eventKindName": "commit",
+              "reason": "GTK IM context signal mapped to a normalized event; no external input-method composition observation"
+            }
+          ],
+          "cancelMappedCallbacks": [
+            {
+              "callback": "preedit-changed",
+              "preedit": "u",
+              "cursor": 1,
+              "status": 0,
+              "eventKind": 2,
+              "eventKindName": "update",
+              "reason": "GTK IM context signal mapped to a normalized event; no external input-method composition observation"
+            },
+            {
+              "callback": "preedit-changed",
+              "preedit": "u0",
+              "cursor": 2,
+              "status": 0,
+              "eventKind": 2,
+              "eventKindName": "update",
+              "reason": "GTK IM context signal mapped to a normalized event; no external input-method composition observation"
+            },
+            {
+              "callback": "preedit-changed",
+              "preedit": "u00",
+              "cursor": 3,
+              "status": 0,
+              "eventKind": 2,
+              "eventKindName": "update",
+              "reason": "GTK IM context signal mapped to a normalized event; no external input-method composition observation"
+            },
+            {
+              "callback": "preedit-changed",
+              "preedit": "u004",
+              "cursor": 4,
+              "status": 0,
+              "eventKind": 2,
+              "eventKindName": "update",
+              "reason": "GTK IM context signal mapped to a normalized event; no external input-method composition observation"
+            },
+            {
+              "callback": "preedit-changed",
+              "preedit": "u0041",
+              "cursor": 5,
+              "status": 0,
+              "eventKind": 2,
+              "eventKindName": "update",
+              "reason": "GTK IM context signal mapped to a normalized event; no external input-method composition observation"
+            }
+          ],
+          "resetMappedCallbacks": [
+            {
+              "callback": "preedit-changed",
+              "preedit": "",
+              "status": 0,
+              "eventKind": 2,
+              "eventKindName": "update",
+              "reason": "GTK IM context signal mapped to a normalized event; no external input-method composition observation"
+            },
+            {
+              "callback": "preedit-changed",
+              "preedit": "",
+              "status": 0,
+              "eventKind": 2,
+              "eventKindName": "update",
+              "reason": "GTK IM context signal mapped to a normalized event; no external input-method composition observation"
+            },
+            {
+              "callback": "preedit-changed",
+              "preedit": "",
+              "status": 0,
+              "eventKind": 2,
+              "eventKindName": "update",
+              "reason": "GTK IM context signal mapped to a normalized event; no external input-method composition observation"
+            },
+            {
+              "callback": "preedit-end",
+              "status": 0,
+              "eventKind": 5,
+              "eventKindName": "end-composition",
+              "reason": "GTK IM context signal mapped to a normalized event; no external input-method composition observation"
+            }
+          ],
+          "preeditEndEvents": 1,
+          "detachedContextNull": true,
+          "detachedStateReturn": 2,
+          "detachedReasonReturn": 2,
+          "detachedReason": "Linux GTK IM context bridge is not attached",
+          "invalidHandleContextNull": true,
+          "invalidHandleStateReturn": 2,
+          "disposed": true,
+          "mappingEvidence": "linux_ime.c-preedit-start-preedit-changed-preedit-end-commit-callbacks-and-gtk_im_context_reset-map-to-shim-status-zero-kinds-one-two-three-four-five",
+          "initialReason": "GTK IM context allocated; no input-method session or composition observed",
+          "genericCallbackReason": "GTK IM context signal mapped to a normalized event; no external input-method composition observation",
+          "resetReason": "gtk_im_context_reset() mapped to a bounded cancel event; no external composition observation",
+          "unphasedCallbacks": 0
+        },
+        "keyDelivery": {
+          "driver": "xdotool",
+          "eventSource": "focused-gtk-capture-widget-key-events-forwarded-to-shim-gtk-im-context",
+          "windowFocusExitCode": 0,
+          "widgetKeyPressEvents": 4,
+          "widgetKeyReleaseEvents": 12,
+          "directFilterCalls": 16,
+          "directFilterHandled": 0,
+          "observedPressKeyvals": [
+            "Control_L",
+            "Shift_L",
+            "Control_L",
+            "Shift_L"
+          ],
+          "observedReleaseKeyvals": [
+            "u",
+            "0",
+            "0",
+            "e",
+            "9",
+            "space",
+            "u",
+            "0",
+            "0",
+            "4",
+            "1",
+            "Escape"
+          ],
+          "allXdotoolCommandsExitedZero": true
+        },
+        "inputSequence": {
+          "commit": {
+            "chord": [
+              "ctrl+shift+u"
+            ],
+            "chordArguments": [
+              "key",
+              "--clearmodifiers",
+              "--delay",
+              "120",
+              "ctrl+shift+u"
+            ],
+            "hexDigits": [
+              "0",
+              "0",
+              "e",
+              "9"
+            ],
+            "commitKey": "space",
+            "expectedPreedit": [
+              "u",
+              "u0",
+              "u00",
+              "u00e",
+              "u00e9"
+            ],
+            "expectedCommitText": "é"
+          },
+          "cancel": {
+            "chord": [
+              "ctrl+shift+u"
+            ],
+            "chordArguments": [
+              "key",
+              "--clearmodifiers",
+              "--delay",
+              "120",
+              "ctrl+shift+u"
+            ],
+            "hexDigits": [
+              "0",
+              "0",
+              "4",
+              "1"
+            ],
+            "cancelKey": "Escape",
+            "resetMethod": "moui_linux_ime_native_reset",
+            "expectedPreedit": [
+              "u",
+              "u0",
+              "u00",
+              "u004",
+              "u0041"
+            ]
+          }
+        },
+        "commit": {
+          "preeditUpdates": [
+            {
+              "text": "u",
+              "cursor": 1,
+              "visible": true,
+              "segments": [
+                {
+                  "typeCode": 1,
+                  "valueCode": 1,
+                  "start": 0,
+                  "end": 1
+                }
+              ],
+              "mode": 0
+            },
+            {
+              "text": "u0",
+              "cursor": 2,
+              "visible": true,
+              "segments": [
+                {
+                  "typeCode": 1,
+                  "valueCode": 1,
+                  "start": 0,
+                  "end": 2
+                }
+              ],
+              "mode": 0
+            },
+            {
+              "text": "u00",
+              "cursor": 3,
+              "visible": true,
+              "segments": [
+                {
+                  "typeCode": 1,
+                  "valueCode": 1,
+                  "start": 0,
+                  "end": 3
+                }
+              ],
+              "mode": 0
+            },
+            {
+              "text": "u00e",
+              "cursor": 4,
+              "visible": true,
+              "segments": [
+                {
+                  "typeCode": 1,
+                  "valueCode": 1,
+                  "start": 0,
+                  "end": 4
+                }
+              ],
+              "mode": 0
+            },
+            {
+              "text": "u00e9",
+              "cursor": 5,
+              "visible": true,
+              "segments": [
+                {
+                  "typeCode": 1,
+                  "valueCode": 1,
+                  "start": 0,
+                  "end": 5
+                }
+              ],
+              "mode": 0
+            }
+          ],
+          "preeditVisibleBeforeCommit": true,
+          "commitEvents": [
+            {
+              "text": "é",
+              "segments": []
+            }
+          ],
+          "hidePreeditEvents": 1,
+          "preeditHiddenAfterCommit": true,
+          "entryBeforeCommit": {
+            "text": "",
+            "cursor": 0,
+            "selection": null
+          },
+          "entryAfterCommit": {
+            "text": "é",
+            "cursor": 1,
+            "selection": null
+          },
+          "entryTextChanged": true,
+          "committedText": "é",
+          "preeditAfterCommit": "u00e9",
+          "mappedCallbacks": [
+            {
+              "callback": "preedit-start",
+              "status": 0,
+              "eventKind": 1,
+              "eventKindName": "start",
+              "reason": "GTK IM context signal mapped to a normalized event; no external input-method composition observation"
+            },
+            {
+              "callback": "preedit-changed",
+              "preedit": "u",
+              "cursor": 1,
+              "status": 0,
+              "eventKind": 2,
+              "eventKindName": "update",
+              "reason": "GTK IM context signal mapped to a normalized event; no external input-method composition observation"
+            },
+            {
+              "callback": "preedit-changed",
+              "preedit": "u0",
+              "cursor": 2,
+              "status": 0,
+              "eventKind": 2,
+              "eventKindName": "update",
+              "reason": "GTK IM context signal mapped to a normalized event; no external input-method composition observation"
+            },
+            {
+              "callback": "preedit-changed",
+              "preedit": "u00",
+              "cursor": 3,
+              "status": 0,
+              "eventKind": 2,
+              "eventKindName": "update",
+              "reason": "GTK IM context signal mapped to a normalized event; no external input-method composition observation"
+            },
+            {
+              "callback": "preedit-changed",
+              "preedit": "u00e",
+              "cursor": 4,
+              "status": 0,
+              "eventKind": 2,
+              "eventKindName": "update",
+              "reason": "GTK IM context signal mapped to a normalized event; no external input-method composition observation"
+            },
+            {
+              "callback": "preedit-changed",
+              "preedit": "u00e9",
+              "cursor": 5,
+              "status": 0,
+              "eventKind": 2,
+              "eventKindName": "update",
+              "reason": "GTK IM context signal mapped to a normalized event; no external input-method composition observation"
+            },
+            {
+              "callback": "commit",
+              "text": "é",
+              "status": 0,
+              "eventKind": 3,
+              "eventKindName": "commit",
+              "reason": "GTK IM context signal mapped to a normalized event; no external input-method composition observation"
+            }
+          ]
+        },
+        "cancel": {
+          "preeditUpdates": [
+            {
+              "text": "u",
+              "cursor": 1,
+              "visible": true,
+              "segments": [
+                {
+                  "typeCode": 1,
+                  "valueCode": 1,
+                  "start": 0,
+                  "end": 1
+                }
+              ],
+              "mode": 0
+            },
+            {
+              "text": "u0",
+              "cursor": 2,
+              "visible": true,
+              "segments": [
+                {
+                  "typeCode": 1,
+                  "valueCode": 1,
+                  "start": 0,
+                  "end": 2
+                }
+              ],
+              "mode": 0
+            },
+            {
+              "text": "u00",
+              "cursor": 3,
+              "visible": true,
+              "segments": [
+                {
+                  "typeCode": 1,
+                  "valueCode": 1,
+                  "start": 0,
+                  "end": 3
+                }
+              ],
+              "mode": 0
+            },
+            {
+              "text": "u004",
+              "cursor": 4,
+              "visible": true,
+              "segments": [
+                {
+                  "typeCode": 1,
+                  "valueCode": 1,
+                  "start": 0,
+                  "end": 4
+                }
+              ],
+              "mode": 0
+            },
+            {
+              "text": "u0041",
+              "cursor": 5,
+              "visible": true,
+              "segments": [
+                {
+                  "typeCode": 1,
+                  "valueCode": 1,
+                  "start": 0,
+                  "end": 5
+                }
+              ],
+              "mode": 0
+            }
+          ],
+          "preeditVisibleBeforeCancel": true,
+          "escapeHidePreeditEvents": 1,
+          "resetHidePreeditEvents": 2,
+          "hidePreeditEvents": 3,
+          "commitEvents": [],
+          "noCommitOnCancel": true,
+          "entryBeforeCancel": {
+            "text": "é",
+            "cursor": 1,
+            "selection": null
+          },
+          "entryAfterEscape": {
+            "text": "é",
+            "cursor": 1,
+            "selection": null
+          },
+          "entryAfterCancel": {
+            "text": "é",
+            "cursor": 1,
+            "selection": null
+          },
+          "entryTextUnchanged": true,
+          "preeditAfterEscape": "u0041",
+          "preeditAfterResetImmediate": "",
+          "preeditAfterResetPump": "",
+          "preeditClearedAfterReset": true,
+          "mappedCallbacks": [
+            {
+              "callback": "preedit-changed",
+              "preedit": "u",
+              "cursor": 1,
+              "status": 0,
+              "eventKind": 2,
+              "eventKindName": "update",
+              "reason": "GTK IM context signal mapped to a normalized event; no external input-method composition observation"
+            },
+            {
+              "callback": "preedit-changed",
+              "preedit": "u0",
+              "cursor": 2,
+              "status": 0,
+              "eventKind": 2,
+              "eventKindName": "update",
+              "reason": "GTK IM context signal mapped to a normalized event; no external input-method composition observation"
+            },
+            {
+              "callback": "preedit-changed",
+              "preedit": "u00",
+              "cursor": 3,
+              "status": 0,
+              "eventKind": 2,
+              "eventKindName": "update",
+              "reason": "GTK IM context signal mapped to a normalized event; no external input-method composition observation"
+            },
+            {
+              "callback": "preedit-changed",
+              "preedit": "u004",
+              "cursor": 4,
+              "status": 0,
+              "eventKind": 2,
+              "eventKindName": "update",
+              "reason": "GTK IM context signal mapped to a normalized event; no external input-method composition observation"
+            },
+            {
+              "callback": "preedit-changed",
+              "preedit": "u0041",
+              "cursor": 5,
+              "status": 0,
+              "eventKind": 2,
+              "eventKindName": "update",
+              "reason": "GTK IM context signal mapped to a normalized event; no external input-method composition observation"
+            }
+          ],
+          "resetMappedCallbacks": [
+            {
+              "callback": "preedit-changed",
+              "preedit": "",
+              "status": 0,
+              "eventKind": 2,
+              "eventKindName": "update",
+              "reason": "GTK IM context signal mapped to a normalized event; no external input-method composition observation"
+            },
+            {
+              "callback": "preedit-changed",
+              "preedit": "",
+              "status": 0,
+              "eventKind": 2,
+              "eventKindName": "update",
+              "reason": "GTK IM context signal mapped to a normalized event; no external input-method composition observation"
+            },
+            {
+              "callback": "preedit-changed",
+              "preedit": "",
+              "status": 0,
+              "eventKind": 2,
+              "eventKindName": "update",
+              "reason": "GTK IM context signal mapped to a normalized event; no external input-method composition observation"
+            },
+            {
+              "callback": "preedit-end",
+              "status": 0,
+              "eventKind": 5,
+              "eventKindName": "end-composition",
+              "reason": "GTK IM context signal mapped to a normalized event; no external input-method composition observation"
+            }
+          ]
+        },
+        "entrySnapshots": {
+          "fixture": {
+            "text": "",
+            "cursor": 0,
+            "selection": null
+          },
+          "midCommitPreedit": {
+            "text": "",
+            "cursor": 0,
+            "selection": null
+          },
+          "beforeCommit": {
+            "text": "",
+            "cursor": 0,
+            "selection": null
+          },
+          "afterCommit": {
+            "text": "é",
+            "cursor": 1,
+            "selection": null
+          },
+          "midCancelPreedit": {
+            "text": "é",
+            "cursor": 1,
+            "selection": null
+          },
+          "beforeCancel": {
+            "text": "é",
+            "cursor": 1,
+            "selection": null
+          },
+          "afterEscape": {
+            "text": "é",
+            "cursor": 1,
+            "selection": null
+          },
+          "afterCancel": {
+            "text": "é",
+            "cursor": 1,
+            "selection": null
+          }
+        }
+      },
+      "observationChecksum": "c284351f32cd6dc8e5d25835cfa40f60ae578edd9b5fd02171936e6e4323abac",
+      "session": {
+        "display": ":161",
+        "xvfbPid": 15064,
+        "dbusRunSessionLaunched": true,
+        "dbusRunSessionCommand": [
+          "dbus-run-session",
+          "--",
+          "sh",
+          "-c",
+          "printf \"%s\\n\" \"$DBUS_SESSION_BUS_ADDRESS\" > \"$1\"; shift; exec \"$@\"",
+          "sh",
+          "artifacts/ime-linux-c-shim/run-2-KWnDAo/dbus-session-address.txt",
+          "python3",
+          "scripts/ime-linux-c-shim/c-shim-compose-helper.py",
+          "--raw-out",
+          "artifacts/ime-linux-c-shim/run-2-KWnDAo/raw-helper.json",
+          "--temp-root",
+          "/tmp/cshim-gtk-ibus-QzjFij",
+          "--probe-display",
+          ":161",
+          "--native-binary",
+          "artifacts/ime-linux-c-shim/build/c-shim-probe",
+          "--native-log",
+          "artifacts/ime-linux-c-shim/run-2-KWnDAo/native.log"
+        ],
+        "dbusSessionAddress": "unix:path=/tmp/dbus-vGUAY4K1r9,guid=06733124ca30c1dfa03e71ff6b34c198",
+        "dbusSessionExited": true,
+        "privateBusSocketRemoved": true,
+        "isolatedEnvironment": true,
+        "helperExitCode": 0,
+        "helperSignal": null,
+        "helperTimedOut": false
+      },
+      "runtime": {
+        "ibusAddress": "unix:path=/tmp/cshim-gtk-ibus-QzjFij/cache/ibus/dbus-vARC5v5M,guid=891d10076622ea8053a42aaa6b34c198",
+        "daemonPid": 15076,
+        "enginePids": [
+          15096
+        ],
+        "engineProcessExe": "/usr/libexec/ibus-engine-simple",
+        "engineSignalSender": ":1.4",
+        "x11WindowId": 2097155,
+        "cHelperBinaryPath": "artifacts/ime-linux-c-shim/build/c-shim-probe",
+        "helperStartedAt": "2026-12-30T08:32:24.276Z",
+        "helperFinishedAt": "2026-12-30T08:32:31.307Z",
+        "helperDurationMs": 7031,
+        "xvfbStartedAt": "2026-12-30T08:32:24.276Z",
+        "xvfbFinishedAt": "2026-12-30T08:32:31.313Z",
+        "tempRoot": "/tmp/cshim-gtk-ibus-QzjFij",
+        "tempRootRemoved": true,
+        "rawHelperReportPath": "artifacts/ime-linux-c-shim/run-2-KWnDAo/raw-helper.json",
+        "nativeRawReportPath": "artifacts/ime-linux-c-shim/run-2-KWnDAo/native.json",
+        "logs": [
+          "artifacts/ime-linux-c-shim/run-2-KWnDAo/helper.log",
+          "artifacts/ime-linux-c-shim/run-2-KWnDAo/xvfb.log",
+          "artifacts/ime-linux-c-shim/run-2-KWnDAo/native.log"
+        ]
+      },
+      "inputCommands": [
+        {
+          "phase": "focus-window",
+          "args": [
+            "windowfocus",
+            "--sync",
+            "2097155"
+          ],
+          "exitCode": 0
+        },
+        {
+          "phase": "commit-chord",
+          "args": [
+            "key",
+            "--clearmodifiers",
+            "--delay",
+            "120",
+            "ctrl+shift+u"
+          ],
+          "exitCode": 0
+        },
+        {
+          "phase": "commit-digit-0",
+          "args": [
+            "key",
+            "--delay",
+            "120",
+            "0"
+          ],
+          "exitCode": 0
+        },
+        {
+          "phase": "commit-digit-0",
+          "args": [
+            "key",
+            "--delay",
+            "120",
+            "0"
+          ],
+          "exitCode": 0
+        },
+        {
+          "phase": "commit-digit-e",
+          "args": [
+            "key",
+            "--delay",
+            "120",
+            "e"
+          ],
+          "exitCode": 0
+        },
+        {
+          "phase": "commit-digit-9",
+          "args": [
+            "key",
+            "--delay",
+            "120",
+            "9"
+          ],
+          "exitCode": 0
+        },
+        {
+          "phase": "commit-space",
+          "args": [
+            "key",
+            "--delay",
+            "120",
+            "space"
+          ],
+          "exitCode": 0
+        },
+        {
+          "phase": "cancel-chord",
+          "args": [
+            "key",
+            "--clearmodifiers",
+            "--delay",
+            "120",
+            "ctrl+shift+u"
+          ],
+          "exitCode": 0
+        },
+        {
+          "phase": "cancel-digit-0",
+          "args": [
+            "key",
+            "--delay",
+            "120",
+            "0"
+          ],
+          "exitCode": 0
+        },
+        {
+          "phase": "cancel-digit-0",
+          "args": [
+            "key",
+            "--delay",
+            "120",
+            "0"
+          ],
+          "exitCode": 0
+        },
+        {
+          "phase": "cancel-digit-4",
+          "args": [
+            "key",
+            "--delay",
+            "120",
+            "4"
+          ],
+          "exitCode": 0
+        },
+        {
+          "phase": "cancel-digit-1",
+          "args": [
+            "key",
+            "--delay",
+            "120",
+            "1"
+          ],
+          "exitCode": 0
+        },
+        {
+          "phase": "cancel-escape",
+          "args": [
+            "key",
+            "--delay",
+            "120",
+            "Escape"
+          ],
+          "exitCode": 0
+        }
+      ],
+      "cleanup": {
+        "helperExitCode": 0,
+        "helperSignal": null,
+        "helperTimedOut": false,
+        "xvfbStopped": true,
+        "displaySocketRemoved": true,
+        "dbusSessionExited": true,
+        "privateBusSocketRemoved": true,
+        "daemonStopped": true,
+        "engineStopped": true,
+        "windowDestroyed": true,
+        "shimDisposed": true,
+        "clientWindowCleared": true,
+        "contextFocusedOut": true,
+        "ibusObserverUnsubscribed": true,
+        "ibusObserverConnectionClosed": true,
+        "tempRootRemoved": true,
+        "leakedProcesses": []
+      },
+      "diagnostics": {
+        "gtkWarnings": [
+          {
+            "tool": "IBUS",
+            "level": "WARNING",
+            "message": "ibus_input_context_post_process_key_event: Type 'h' is not supported.",
+            "occurrences": 2
+          }
+        ],
+        "fatalLines": [],
+        "lineCount": 36
+      }
+    }
+  ],
+  "repeat": {
+    "requestedCount": 2,
+    "attemptedRuns": 2,
+    "passedRuns": 2,
+    "identical": true,
+    "observationFieldsIdentical": true,
+    "checksumIdentical": true,
+    "comparedFields": [
+      "observation",
+      "observationChecksum"
+    ],
+    "ephemeralFieldsExcluded": [
+      "generatedAt",
+      "display",
+      "xvfbPid",
+      "dbusRunSessionCommand",
+      "dbusSessionAddress",
+      "ibusAddress",
+      "daemonPid",
+      "enginePids",
+      "engineSignalSender",
+      "x11WindowId",
+      "helperStartedAt",
+      "helperFinishedAt",
+      "helperDurationMs",
+      "xvfbStartedAt",
+      "xvfbFinishedAt",
+      "tempRoot",
+      "logs",
+      "rawHelperReportPath",
+      "nativeRawReportPath",
+      "cHelperBinaryPath"
+    ]
+  },
+  "claims": {
+    "imeCompositionObserved": true,
+    "realIbusEngineObserved": true,
+    "sunNativeCShimRuntimeObserved": true,
+    "shimGtkContextHookObserved": true,
+    "shimCallbacksObserved": true,
+    "preeditObserved": true,
+    "commitObserved": true,
+    "resetCancelObserved": true,
+    "candidateWindowUiObserved": false,
+    "physicalDesktopL3Observed": false,
+    "fullImeParityObserved": false,
+    "fullCrossPlatformParity": false,
+    "externalMacosSessionObserved": false,
+    "windowsImeSessionObserved": false,
+    "mobileInputParityObserved": false,
+    "timingClaimObserved": false,
+    "gatePassClaimed": false,
+    "superiorityClaimObserved": false
+  },
+  "cleanup": {
+    "sessionsAttempted": 2,
+    "allSessionsCleaned": true,
+    "leakedProcesses": [],
+    "stages": [
+      "xvfb",
+      "dbus-run-session",
+      "ibus-daemon",
+      "ibus-engine-simple",
+      "gtk-window",
+      "shim-bridge",
+      "temp-root"
+    ]
+  },
+  "logs": [
+    "artifacts/ime-linux-c-shim/run-1-AzOixn/helper.log",
+    "artifacts/ime-linux-c-shim/run-1-AzOixn/xvfb.log",
+    "artifacts/ime-linux-c-shim/run-1-AzOixn/native.log",
+    "artifacts/ime-linux-c-shim/run-2-KWnDAo/helper.log",
+    "artifacts/ime-linux-c-shim/run-2-KWnDAo/xvfb.log",
+    "artifacts/ime-linux-c-shim/run-2-KWnDAo/native.log"
+  ],
+  "skippedStage": null,
+  "failureStage": null
+}

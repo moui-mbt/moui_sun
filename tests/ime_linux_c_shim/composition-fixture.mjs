@@ -108,7 +108,7 @@ export function makeObservation() {
     session: makeSession(),
     versions: {
       platform: "linux",
-      cCompiler: "cc (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0",
+      cCompiler: "cc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
       gtkRuntime: "3.24.41",
       glibRuntime: "2.80.0",
       pkgConfigGtk: "3.24.41",
@@ -806,7 +806,7 @@ export function makeFailedRun({
 }
 
 export const fixturePinnedChecksum =
-  "4152c882000f6df7e3c79e2be19c30af856cc726878fd9c48b17cd93c7b0f229";
+  "c284351f32cd6dc8e5d25835cfa40f60ae578edd9b5fd02171936e6e4323abac";
 
 export const normalizedFixtureInputCommands = commands =>
   normalizeInputCommands(commands);

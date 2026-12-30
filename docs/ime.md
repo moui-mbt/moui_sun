@@ -424,11 +424,113 @@ markdown files alongside them.
 
 The bounded boundary is
 `xvfb-private-dbus-gtk-ibus-real-engine-composition-not-physical-desktop-not-candidate-ui-not-full-ime-parity`.
-This is real GTK IM-context and IBus engine composition evidence, not
+This Python GI GTK application evidence exercises a GTK IM context and the IBus
+engine, but not the Sun Linux C shim's own `GtkIMContext`; the bounded C-shim
+probe below closes that literal runtime route gap. Neither observation claims
 candidate-window UI rendering, physical-desktop L3, an external macOS or
-Windows composition session, mobile input parity, the Linux C shim's runtime
-composition route, or full IME/GTK parity. The host was shared and busy; no
-timing, gate-pass, or superiority claim is made.
+Windows composition session, mobile input parity, or full IME/GTK parity. The
+host was shared and busy; no timing, gate-pass, or superiority claim is made.
+
+## Bounded Sun Linux C-shim GTK3 IM-context composition probe
+
+On 2026-12-30, `MoUI-Sun CI` run `52712164667` Linux job `163136865138`
+observed the Sun Linux GTK3 IM-context C shim
+(`moui_sun/input/ime/linux/native/linux_ime.c`) executing a real IBus
+simple-engine composition transaction under private Xvfb and D-Bus sessions on
+a hosted Ubuntu 24.04 runner. The job ran the C-shim probe twice in independent
+artifact directories, validated both reports, required passed repeat identity
+and cleanup, and uploaded both directories as artifact
+`moui-sun-linux-c-shim-ime-evidence` ID `18223719921`. Checked-in evidence is
+the exact downloaded reports `tests/ime_linux_c_shim/evidence/2026-12-30-run1.json`
+and `2026-12-30-run2.json`, plus the run/repeat markdown records alongside them.
+
+The probe compiles `linux_ime.c` together with a small GTK3 helper against
+`gtk+-3.0`, `glib-2.0`, and `gio-2.0` using strict
+`-std=gnu11 -O2 -Wall -Wextra -Werror` flags. The CI build log records
+`pkg-config --cflags` and `--libs`, exit code `0`, and no build signal. It uses
+two minimal probe-only native exports: `moui_linux_ime_native_context` returns
+the bridge's own `GtkIMContext`, and `moui_linux_ime_native_probe_state`
+returns the shim's mapped callback status/kind without mutating bridge state.
+Existing native exports, validation, reason strings, and unavailable fallbacks
+are unchanged; no MoonBit package API is changed. A focused `GtkDrawingArea`
+capture widget forwards real X11 key-press/release events received from
+`xdotool` to `gtk_im_context_filter_keypress` on the shim's context and attaches
+that context to a `Gtk.Entry` client window.
+
+Observed versions were C compiler `cc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0`,
+GTK runtime/pkg `3.24.41`, GLib runtime/pkg `2.80.0`, Gio pkg `2.80.0`, IBus CLI
+and daemon `1.5.29-rc2`, PyGObject `3.48.2`, and Python `3.12.3`. Each of four
+private sessions isolated `HOME`/XDG directories and used `GTK_IM_MODULE=ibus`,
+`GDK_BACKEND=x11`, `XMODIFIERS=@im=ibus`, `QT_IM_MODULE=ibus`,
+`IBUS_ENABLE_SYNC_MODE=1`, `IBUS_ENABLE_CTRL_SHIFT_U=1`, and an `ibus-daemon`
+with `--single --panel=disable --config=disable --emoji-extension=disable
+--cache=none --desktop=xvfb`. The active engine was `xkb:us::eng`, backed by
+installed component `org.freedesktop.IBus.Simple` `1.5.29-rc2.20231109`
+(`/usr/share/ibus/component/simple.xml`, exec `/usr/libexec/ibus-engine-simple`).
+Engine D-Bus signals from sender `:1.4` on interface
+`org.freedesktop.IBus.Engine` and object prefix
+`/org/freedesktop/IBus/engine/simple/` were observed directly.
+
+Each invocation ran two sequential private sessions on displays `:160` and
+`:161` (`1024x768x24`; the displays were reused only after the prior Xvfb server
+exited). The GTK window `MoUISunCShimProbeWindow` mapped a `Gtk.Entry` using
+`im-ibus.so`, with X11 ID `2097155` and geometry `{x:0,y:0,width:420,height:100}`;
+`xdotool windowfocus --sync` exited `0`, the shim context focused in, and 13
+`xdotool` commands all exited `0`. The widget captured 4 press events
+(`Control_L`, `Shift_L`, `Control_L`, `Shift_L`) and 12 release keyvals (`u`,
+`0`, `0`, `e`, `9`, `space`, `u`, `0`, `0`, `4`, `1`, `Escape`), and forwarded
+16 key presses/releases to the shim's own `GtkIMContext`.
+
+In all four sessions, the commit sequence (`Ctrl+Shift+U`, `0 0 e 9`, `space`)
+produced visible preedit updates `u`, `u0`, `u00`, `u00e`, `u00e9`,
+`CommitText("é")`, and one `HidePreeditText`; the `Gtk.Entry` changed from
+`text=""`, cursor `0`, selection `null` to `text="é"`, cursor `1`, selection
+`null`. The shim mapped `preedit-start`, five `preedit-changed`, and `commit`
+callbacks (7 events) with `status=0`; its commit state was `eventKind=3 commit`.
+The cancel sequence (`Ctrl+Shift+U`, `0 0 4 1`, `Escape`) produced visible
+preedit updates `u`, `u0`, `u00`, `u004`, `u0041`, one Escape hide, and two
+explicit `moui_linux_ime_native_reset()` hides (three total), with zero
+`CommitText` events; the entry remained `text="é"`, cursor `1`, selection
+`null`, and preedit cleared. Shim reset returned `status=0`, output `cancel`,
+and immediate/post-pump `eventKind=4 cancel`; its cancel callbacks were five
+`preedit-changed`, reset emitted four callbacks ending with `preedit-end`
+(`preeditEndEvents=1`), and `unphasedCallbacks=0`. Detached and invalid handles
+returned a `NULL` context and `2` with
+`Linux GTK IM context bridge is not attached` or unavailable state, without
+changing existing validation behavior.
+
+Normalized observations repeated identically across all four sessions, and both
+CI invocations produced the same SHA-256 observation checksum
+`c284351f32cd6dc8e5d25835cfa40f60ae578edd9b5fd02171936e6e4323abac` under
+boundary
+`xvfb-private-dbus-gtk-ibus-c-shim-runtime-composition-not-physical-desktop-not-candidate-ui-not-full-ime-parity`.
+Ephemeral fields (timestamps, displays, PIDs, session addresses, runtime roots,
+log paths, binary path) were excluded. Every session stopped Xvfb, removed
+display/private bus sockets and its temp root, exited the D-Bus session, stopped
+the IBus daemon and engine, destroyed the window, disposed the shim bridge,
+cleared/focused-out the context, unsubscribed the observer, and observed
+`leakedProcesses=[]`. Helper logs recorded two
+`IBUS-WARNING: ibus_input_context_post_process_key_event: Type 'h' is not supported.`
+lines per session and no fatal lines; the C build log recorded exit `0`.
+
+Probe and strict validator commands:
+
+```sh
+node --test tests/ime_linux_c_shim/validate-c-shim-report.test.mjs \
+  tests/ime_linux_c_shim/c-shim-probe.test.mjs
+node scripts/ime-linux-c-shim/c-shim-probe.mjs --repeat 2 \
+  --out artifacts/ime-linux-c-shim/report.json \
+  --artifact-dir artifacts/ime-linux-c-shim
+node scripts/ime-linux-c-shim/validate-c-shim-report.mjs \
+  artifacts/ime-linux-c-shim/report.json
+```
+
+This closes only the literal "Linux C shim runtime composition route
+unobserved" gap, with a bounded Xvfb/private D-Bus GTK3 IM-context + IBus
+composition observation. It is not candidate-window UI rendering,
+physical-desktop L3, an external macOS or Windows IME session, mobile input parity, full
+IME/GTK parity, timing, gate-pass, or superiority evidence. `inputImage`
+remains **partial**.
 
 ## Bounded Windows hidden-window IMM32 composition probe attempt
 
@@ -534,26 +636,31 @@ The competitive matrix keeps `inputIme` **partial**, and the maturity scorecard
 keeps `inputImage` **partial**. This evidence covers the portable core, shared
 pure-C engine, checked-in desktop adapter packages and build routes,
 deterministic seam/proof reports, explicit SKIP handling, the bounded macOS
-fixture-hosted composition-visual markers, and the bounded 2026-12-30 Linux
-GTK3/IBus Xvfb/private-DBus composition observation, plus the bounded
-fail-closed Windows hidden-window IMM32 TSF-only prerequisite SKIP that
-observed a real HWND/HIMC, Sun shim dispatch/mapping/disposal and cleanup,
-external layout/TSF enumeration with explicit SKIP, while OS composition
-readback was empty on a TSF Microsoft IME with no legacy IMM32 IME module.
-It does not claim:
+fixture-hosted composition-visual markers, the bounded 2026-12-30 Python GI
+GTK3/IBus Xvfb/private-DBus composition observation, the bounded 2026-12-30
+Sun Linux C-shim GTK3 IM-context/IBus Xvfb/private D-Bus composition
+observation, plus the bounded fail-closed Windows hidden-window IMM32
+TSF-only prerequisite SKIP that observed a real HWND/HIMC, Sun shim
+dispatch/mapping/disposal and cleanup, external layout/TSF enumeration with
+explicit SKIP, while OS composition readback was empty on a TSF Microsoft IME
+with no legacy IMM32 IME module. It does not claim:
 
 - real Windows IMM32 or TSF input-method composition observed at runtime; the
   Windows hidden-window probe's OS composition readback returned empty (`0`
   UTF-16 units) on a TSF-only Microsoft IME with no legacy IMM32 IME module
   (`ImmGetIMEFileNameW` empty, `loadedImeLayoutCount=0`), so it emitted an
   explicit prerequisite SKIP at `windows-composition-ime` rather than a pass;
-- an external macOS input-method session, the Linux C shim's runtime
-  composition route, candidate-window UI rendering (including IBus candidate
-  UI);
+- an external macOS input-method session or candidate-window UI rendering
+  (including IBus candidate UI);
 - physical-desktop L3 presentation or composition evidence;
 - full IME/GTK parity, full cross-platform parity, or any promotion of the 17
   parity capability cells; or
 - mobile IME bridges for iOS, Android, or HarmonyOS.
+
+The bounded Linux C-shim observation covers only the Sun shim's own
+`GtkIMContext` under Xvfb and a private D-Bus session; it does not substitute
+for an external macOS/Windows IME session, candidate-window UI, or a
+physical-desktop L3 observation.
 
 Compile/link, mapping tables, deterministic seams, native API availability
 probes, and API-only HWND/HIMC/shim dispatch observations are never counted as
@@ -566,13 +673,13 @@ display-server sessions must emit an explicit `SKIP:` reason.
 | --- | --- | --- |
 | macOS | `NSTextInputClient` adapter, build route, existing fixture smoke, strict smoke wrapper | Partial; historical pre-final PR #36 CI run 50618941578 macOS job 156195088591 observed build/link and fixture smoke pass with required AppKit markers and composition visual marker under `behavior-evidence-not-physical-desktop-L3`; external input-method session, candidate UI rendering, and physical-desktop L3 remain unobserved |
 | Windows | IMM32/WndProc adapter, MSVC build route, deterministic seam, bounded hidden-window IMM32 probe | Partial; historical pre-final PR #36 CI run 50618941578 Windows job 156195089218 observed build/link and deterministic seams while the runtime API probe explicitly skipped (Win32 IMM32/User32 DLL unavailable to probe); PR #115 CI run 52706048665 Windows job 163116753110 at head 4b157a7e and artifact 18222721264 observed a real hidden HWND/HIMC, Sun shim attach/dispatch/mapping/disposal and zero-leak cleanup across two independent double-run invocations, with repeat-identical checksum `cb31e59a9122848c84ce17786a57e24c12146206f1047a3ae1e34137f392f6cd`; `ImmSetCompositionStringW` returned true for `é` but `ImmGetCompositionStringW(GCS_COMPSTR)` read back `""` (`0` UTF-16 units, cursor `0`) while external enumeration found current KLID `00000411` (`ImmIsIME=true`, `ImmGetIMEFileNameW=""`), `loadedImeLayoutCount=0`, and one active TSF `Microsoft IME` profile, so the run failed closed as an honest prerequisite SKIP at `windows-composition-ime`, with external present-but-no-deterministic-focus/key-injection SKIP; no Windows runtime composition, external IME/TSF session, candidate UI, physical-desktop L3, or full parity is claimed |
-| Linux | GTK3 IM context adapter, system GTK/GLib build route, deterministic seam, bounded Python GI GTK3/IBus private-session probe | Partial; historical pre-final PR #36 CI run 50618941578 Linux job 156195088929 observed build/link and deterministic seams while the runtime API probe explicitly skipped (GTK initialization failed: no display server or usable GTK IM context runtime available); the bounded 2026-12-30 probe observed a real GTK3 IM-context + IBus simple-engine preedit/commit/cancel transaction under Xvfb/private D-Bus (checksum `8d53c3246b76d6159c10d890b76b54c9c28cab923c41f6979949376ff9746ee7`), but the native C shim runtime route, candidate UI, physical-desktop L3, and full IME/GTK parity remain unobserved |
+| Linux | GTK3 IM context adapter, system GTK/GLib build route, deterministic seam, bounded Python GI GTK3/IBus private-session probe, bounded Sun C-shim GTK3 IM-context/IBus probe | Partial; historical pre-final PR #36 CI run 50618941578 Linux job 156195088929 observed build/link and deterministic seams while the runtime API probe explicitly skipped (GTK initialization failed: no display server or usable GTK IM context runtime available); the bounded 2026-12-30 Python GI probe observed a real GTK3 IM-context + IBus simple-engine preedit/commit/cancel transaction under Xvfb/private D-Bus (checksum `8d53c3246b76d6159c10d890b76b54c9c28cab923c41f6979949376ff9746ee7`); the bounded 2026-12-30 C-shim probe in PR CI run `52712164667` Linux job `163136865138` (artifact `18223719921`) drove the Sun C shim's own `GtkIMContext` via its probe-only context/state hooks and `moui_linux_ime_native_reset` through real X11 key events and IBus `Simple` engine in four private sessions with preedit/commit/entry changes, Escape/reset cancel without committing, mapped shim statuses, identical observations checksum `c284351f32cd6dc8e5d25835cfa40f60ae578edd9b5fd02171936e6e4323abac`, and complete cleanup; candidate UI, physical-desktop L3, external macOS/Windows sessions, mobile input parity, timing, gate pass, superiority, and full IME/GTK parity remain unobserved |
 | iOS | None | Mobile IME bridge absent |
 | Android | None | Mobile IME bridge absent |
 | HarmonyOS | None | Mobile IME bridge absent |
 
 The matrix, parity cells, and capability statuses remain unchanged; `inputIme`
-and scorecard `inputImage` stay `partial`. The bounded Linux observation and
+and scorecard `inputImage` stay `partial`. The bounded Linux observations and
 Windows prerequisite SKIP do not promote other platforms or a full parity
 cell. Promotion of `inputIme` or any capability cell requires observed real
 platform composition evidence with the corresponding host route, input method,

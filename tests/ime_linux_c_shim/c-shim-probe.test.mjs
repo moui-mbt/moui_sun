@@ -52,7 +52,7 @@ import {
 const FIXED_TIME = "2026-12-30T00:00:00.000Z";
 const SYNTHETIC_COMMAND = `node ${ROUTE} --repeat 2`;
 const PINNED_CHECKSUM =
-  "4152c882000f6df7e3c79e2be19c30af856cc726878fd9c48b17cd93c7b0f229";
+  "c284351f32cd6dc8e5d25835cfa40f60ae578edd9b5fd02171936e6e4323abac";
 const CLEANUP_FLAGS = [
   "xvfbStopped",
   "displaySocketRemoved",
@@ -199,7 +199,7 @@ function makePreflightDependencies({
       ) {
         checkFailed = true;
       } else {
-        stdout = "cc (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0";
+        stdout = "cc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0";
       }
     } else if (executable === "pkg-config" && args[0] === "--modversion") {
       const packageName = args[1];
