@@ -2067,8 +2067,15 @@ int main(int argc, const char* argv[]) {
                                   selection.enabledByProbe);
       WindowCleanup windowCleanup = CleanupWindow(window, client);
       moui_macos_ime_native_dispose(bridgeHandle);
+      char detachedBuffer[512] = {};
+      int32_t detachedStatus = moui_macos_ime_native_reason(
+          bridgeHandle, detachedBuffer, sizeof detachedBuffer);
+      bool bridgeDisposedVerified =
+          detachedStatus == MOUI_IME_UNAVAILABLE &&
+          std::string(detachedBuffer) == kBridgeDetachedReason;
       std::string cleanupJson =
-          CleanupJson(windowCleanup, finish, false, finish.restored.verified,
+          CleanupJson(windowCleanup, finish, bridgeDisposedVerified,
+                      finish.restored.verified,
                       finish.restored.verified);
       return EmitFailed(
           reportPath, "bridge",
@@ -2085,8 +2092,15 @@ int main(int argc, const char* argv[]) {
                                   selection.enabledByProbe);
       WindowCleanup windowCleanup = CleanupWindow(window, client);
       moui_macos_ime_native_dispose(bridgeHandle);
+      char detachedBuffer[512] = {};
+      int32_t detachedStatus = moui_macos_ime_native_reason(
+          bridgeHandle, detachedBuffer, sizeof detachedBuffer);
+      bool bridgeDisposedVerified =
+          detachedStatus == MOUI_IME_UNAVAILABLE &&
+          std::string(detachedBuffer) == kBridgeDetachedReason;
       std::string cleanupJson =
-          CleanupJson(windowCleanup, finish, false, finish.restored.verified,
+          CleanupJson(windowCleanup, finish, bridgeDisposedVerified,
+                      finish.restored.verified,
                       finish.restored.verified);
       std::string reasonDetail =
           "synthetic keyDown delivery through interpretKeyEvents: failed for "
@@ -2098,7 +2112,7 @@ int main(int argc, const char* argv[]) {
           haveCurrentBefore ? &currentBefore : nullptr, enumerated,
           candidates, selectionAttempts, finish.enableRestores, &selected,
           keyAttempts, CountCallbacks(client), cleanupJson);
-      if (!CleanupComplete(windowCleanup, finish, false,
+      if (!CleanupComplete(windowCleanup, finish, bridgeDisposedVerified,
                            finish.restored.verified,
                            finish.restored.verified)) {
         return EmitFailed(
@@ -2137,8 +2151,15 @@ int main(int argc, const char* argv[]) {
                                   selection.enabledByProbe);
       WindowCleanup windowCleanup = CleanupWindow(window, client);
       moui_macos_ime_native_dispose(bridgeHandle);
+      char detachedBuffer[512] = {};
+      int32_t detachedStatus = moui_macos_ime_native_reason(
+          bridgeHandle, detachedBuffer, sizeof detachedBuffer);
+      bool bridgeDisposedVerified =
+          detachedStatus == MOUI_IME_UNAVAILABLE &&
+          std::string(detachedBuffer) == kBridgeDetachedReason;
       std::string cleanupJson =
-          CleanupJson(windowCleanup, finish, false, finish.restored.verified,
+          CleanupJson(windowCleanup, finish, bridgeDisposedVerified,
+                      finish.restored.verified,
                       finish.restored.verified);
       std::string reasonDetail =
           "external input source accepted synthetic keyDown events but "
@@ -2149,7 +2170,7 @@ int main(int argc, const char* argv[]) {
           haveCurrentBefore ? &currentBefore : nullptr, enumerated,
           candidates, selectionAttempts, finish.enableRestores, &selected,
           keyAttempts, CountCallbacks(client), cleanupJson);
-      if (!CleanupComplete(windowCleanup, finish, false,
+      if (!CleanupComplete(windowCleanup, finish, bridgeDisposedVerified,
                            finish.restored.verified,
                            finish.restored.verified)) {
         return EmitFailed(
