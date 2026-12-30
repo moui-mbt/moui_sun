@@ -19,8 +19,8 @@ The public module names and release versions are pinned:
 | Module | Version | Role |
 |---|---|---|
 | `wzzc-dev/moui` | `0.11.3` | Mooncakes base dependency |
-| `wzzc-dev/moui_sun` | `0.12.0` | CPU raster stack (`0.12.0` released) |
-| `wzzc-dev/moui_sun_renderer` | `0.12.0` | MoUI renderer provider (`0.12.0` released) |
+| `wzzc-dev/moui_sun` | `0.12.1` | CPU raster stack (unreleased `0.12.1` candidate over released `0.12.0`) |
+| `wzzc-dev/moui_sun_renderer` | `0.12.1` | MoUI renderer provider (unreleased `0.12.1` candidate over released `0.12.0`) |
 | `wzzc-dev/moui_sun_renderer/backend` | internal subpackage | `SunBackend` contract and selection |
 | `wzzc-dev/moui_sun_renderer/metal` | internal subpackage | macOS `sun_metal` backend |
 | `wzzc-dev/moui_sun_renderer/gpu_presentation` | internal subpackage | backend-neutral native-window presentation contract, report serialization, and one-shot fallback controller |

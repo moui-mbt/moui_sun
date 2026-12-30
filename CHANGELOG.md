@@ -5,6 +5,82 @@ changes, not inferred publication dates. The current module versions and the
 release boundary are defined by `moui_sun/moon.mod`,
 `moui_sun_renderer/moon.mod`, and `checks/release-modules.json`.
 
+## Unreleased
+
+Unpublished candidate `0.12.1`, a patch over the released `0.12.0` baseline.
+Owner approval for `0.12.1` was recorded on 2026-12-30 (owner instruction on
+item 617). Both public modules and the renderer/core pin pair hold `0.12.1`,
+with the exact registry dependency `wzzc-dev/moui@0.11.3`. `0.12.1` remains
+unpublished, untagged, and not yet resolved from Mooncakes; its tag commit,
+release URL, publishedAt, and registry verification are pending and unknown
+until actually observed. See [the release index](docs/releases/README.md) and
+[the 0.12.1 checklist](docs/releases/0.12.1-checklist.md).
+
+### Added
+
+- Metal/CoreText multi-run layout anchored to the CTLine origin (PR #124):
+  glyph positions now add the run origin back instead of painting second and
+  later runs over the first run, and codepoints are decoded from the UTF-16
+  source string index rather than glyph order.
+- BD16 canonical brackets and Unicode 16 BN classes for text shaping (#127).
+- Linux GTK3 C-shim real IBus composition probe (#120), Windows hidden-window
+  IMM32 composition probe, bounded Linux GTK/IBus composition probe (#108).
+- macOS NSAccessibility runtime round-trip probe (#110), Linux AT-SPI2
+  round-trip probe (#106), Windows UIA in-process provider query/invoke
+  round-trip probe, iOS UIKit accessibility seam (#58).
+- Vulkan single-atlas DrawText glyph path (#56), GLES single-atlas DrawText
+  glyph path (#62), D3D12 single-atlas DrawText glyph path (#66), DrawShadow
+  in Vulkan/GLES/D3D12 proof gates (#69), DrawImage texture command for
+  Vulkan, GLES, D3D12 (#52), and GPU DrawText/PopFilter blur proof paths.
+- Bounded headless software WebGPU probe (#105) and GPUQueue.writeBuffer
+  transfer probe (#89); fail-closed WebGPU availability probe (#60).
+- Android bounded software TCG emulator proof; PackageManager readiness bound
+  with honest post-boot `SKIP:`.
+- Lab-only soak harness with bounded smoke (#43) and a bounded real-process
+  observation recorded 2026-12-30 (#122).
+- Paired Sun vs Rune benchmark (#71), NSGo raster-playback evidence (#74),
+  CPUI protocol (#75), GPUI llvmpipe timing (#95), and Sun vs Skia
+  re-measurements at merged tips.
+
+### Changed
+
+- The MoUI pin is the already-published registry release
+  `wzzc-dev/moui@0.11.3` (#41); manifests and `checks/release-modules.json`
+  agree on `0.11.3`. The released `0.12.0` state was verified with
+  `wzzc-dev/moui@0.11.2`; this pin upgrade does not change `0.12.0` facts.
+- CPU and GPU raster performance work: native SIMD gradient row kernel (#100),
+  layer opaque Multiply/Screen composite kernel (#111), transparent-destination
+  layer gradient kernel, dirty-bounds layer compositing, clip-collapsed
+  uniform-span pre-check for rounded fills, fringe-fusion and active-edge
+  gradient path hot paths, row-stepped rotated gradients, opaque-destination
+  LUT for solid rects, and solid draw_mask fast paths.
+
+### Fixed
+
+- macOS Metal: mixed-font text (Latin plus CJK fallback, emoji, symbols)
+  painted second and later CoreText runs over the first run because
+  `CTRunGetPositions` returns run-relative coordinates; run origins are now
+  recovered from the first glyph's string index via
+  `CTLineGetOffsetForStringIndex` (PR #124).
+- Text: complex-script marks stay atomic in the simplified shaping fallback
+  (#65); COLR v1 radial gradients render from both circles (#63).
+- iOS: AsyncImage scheduling/completion/readback discrimination fails closed
+  (#68); EmojiText COLR layer boundary discrimination fails closed (#67);
+  nested and transformed path clips are proved (#76); path clips are masked
+  by path interior, not bounds (#57); TextShaping glyph ink and exact caret
+  geometry are verified (#61).
+- Android: gradient native stub link in manual proof builds (#102).
+
+### Evidence
+
+- PR #124 CI evidence on the merge commit `158f5b1` (macOS/iOS compile
+  failure fixed by deriving the run origin without the undeclared
+  `CTRunGetPosition`; Android emulator proof failure was an install-stage
+  infrastructure `SKIP:`-equivalent, not a product failure).
+- Local release gates recorded in the 0.12.1 checklist once run on the
+  release branch; every explicit `SKIP:` reason is recorded separately and
+  is never treated as a pass.
+
 ## 0.12.0
 
 `0.12.0` was released and published to Mooncakes in the owner-approved order
