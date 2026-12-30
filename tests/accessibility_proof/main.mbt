@@ -68,15 +68,15 @@ fn proof_rect(
   y : Double,
   width : Double,
   height : Double,
-) -> @core.Rect {
-  @core.Rect::new(x~, y~, width~, height~)
+) -> @geometry.Rect {
+  @geometry.Rect::new(x~, y~, width~, height~)
 }
 
 ///|
 fn proof_spec(
   id : String,
   role : @a11y.AccessibilityRole,
-  bounds : @core.Rect,
+  bounds : @geometry.Rect,
   parent_id? : String,
   label~ : String = "",
   value~ : String = "",
@@ -678,7 +678,7 @@ fn main {
   let focus_order = tree.focus_order()
   let focus_next = tree.focus_next(Some("save"))
   let focus_previous = tree.focus_previous(Some("item-c"))
-  let hit_node = tree.hit_test(@core.Point::new(x=40.0, y=80.0))
+  let hit_node = tree.hit_test(@geometry.Point::new(x=40.0, y=80.0))
   let press_result = tree.dispatch_action_with_value("save", @a11y.Press, None)
   let set_value_result = tree.dispatch_action_with_value(
     "display-name",

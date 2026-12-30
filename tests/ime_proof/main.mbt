@@ -67,20 +67,20 @@ fn proof_rect(
   y : Double,
   width : Double,
   height : Double,
-) -> @core.Rect {
-  @core.Rect::new(x~, y~, width~, height~)
+) -> @geometry.Rect {
+  @geometry.Rect::new(x~, y~, width~, height~)
 }
 
 ///|
-fn proof_range(start : Int32, end : Int32) -> @core.TextRange {
-  @core.TextRange::new(start~, end~)
+fn proof_range(start : Int32, end : Int32) -> @geometry.TextRange {
+  @geometry.TextRange::new(start~, end~)
 }
 
 ///|
 fn proof_session(
   text~ : String,
   caret_offset~ : Int32,
-  selection~ : @core.TextRange,
+  selection~ : @geometry.TextRange,
 ) -> @ime.ImeSession {
   match @ime.ImeSession::with_document(text~, caret_offset~, selection~) {
     Ok(session) => session

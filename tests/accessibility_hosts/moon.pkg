@@ -1,7 +1,7 @@
 supported_targets = "+native"
 
 import {
-  "wzzc-dev/moui/core",
+  "wzzc-dev/moui_sun/geometry",
   "wzzc-dev/moui_sun/accessibility" @a11y,
   "wzzc-dev/moui_sun/accessibility/ios",
   "wzzc-dev/moui_sun/accessibility/linux",

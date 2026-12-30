@@ -143,8 +143,8 @@ fn[H : @ime.ImeCompositionHost] ime_hosts_test_scenarios(
 }
 
 ///|
-fn ime_hosts_test_range(start : Int32, end : Int32) -> @core.TextRange {
-  @core.TextRange::new(start~, end~)
+fn ime_hosts_test_range(start : Int32, end : Int32) -> @geometry.TextRange {
+  @geometry.TextRange::new(start~, end~)
 }
 
 ///|
@@ -371,7 +371,7 @@ fn[H : @ime.ImeCompositionHost] ime_hosts_test_raw_and_geometry_errors(
     ),
     "native-invalid-geometry",
   )
-  let rect = @core.Rect::new(x=10.0, y=20.0, width=40.0, height=18.0)
+  let rect = @geometry.Rect::new(x=10.0, y=20.0, width=40.0, height=18.0)
   assert_eq(
     ime_hosts_test_error_kind(
       @ime.ImeCompositionHost::ime_host_anchor_to_screen(host, rect),
@@ -389,7 +389,7 @@ fn[H : @ime.ImeCompositionHost] ime_hosts_test_raw_and_geometry_errors(
     ime_hosts_test_error_kind(
       @ime.ImeCompositionHost::ime_host_anchor_to_screen(
         host,
-        @core.Rect::new(x=10.0, y=20.0, width=0.0, height=18.0),
+        @geometry.Rect::new(x=10.0, y=20.0, width=0.0, height=18.0),
       ),
     ),
     "native-invalid-geometry",
@@ -461,7 +461,7 @@ fn[H : @ime.ImeCompositionHost] ime_hosts_test_dispose(
     ime_hosts_test_error_kind(
       @ime.ImeCompositionHost::ime_host_anchor_to_screen(
         host,
-        @core.Rect::new(x=0.0, y=0.0, width=1.0, height=1.0),
+        @geometry.Rect::new(x=0.0, y=0.0, width=1.0, height=1.0),
       ),
     ),
     "disposed",

@@ -69,8 +69,8 @@ fn proof_ensure_dir(path : String) -> Unit {
 }
 
 ///|
-fn proof_range(start : Int32, end : Int32) -> @core.TextRange {
-  @core.TextRange::new(start~, end~)
+fn proof_range(start : Int32, end : Int32) -> @geometry.TextRange {
+  @geometry.TextRange::new(start~, end~)
 }
 
 ///|
@@ -275,7 +275,7 @@ fn[H : @ime.ImeCompositionHost] proof_raw_geometry_check(
   let zero_surface_kind = proof_error_kind(
     @ime.ImeCompositionHost::ime_host_set_surface_geometry(host, 0.0, 0.0, 0.0),
   )
-  let rect = @core.Rect::new(x=10.0, y=20.0, width=40.0, height=18.0)
+  let rect = @geometry.Rect::new(x=10.0, y=20.0, width=40.0, height=18.0)
   let absent_surface_kind = proof_error_kind(
     @ime.ImeCompositionHost::ime_host_anchor_to_screen(host, rect),
   )
@@ -287,7 +287,7 @@ fn[H : @ime.ImeCompositionHost] proof_raw_geometry_check(
   let zero_rect_kind = proof_error_kind(
     @ime.ImeCompositionHost::ime_host_anchor_to_screen(
       host,
-      @core.Rect::new(x=10.0, y=20.0, width=0.0, height=18.0),
+      @geometry.Rect::new(x=10.0, y=20.0, width=0.0, height=18.0),
     ),
   )
   let nan_surface_kind = proof_error_kind(

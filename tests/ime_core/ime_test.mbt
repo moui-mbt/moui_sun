@@ -1,13 +1,13 @@
 ///|
-fn ime_test_range(start : Int32, end : Int32) -> @core.TextRange {
-  @core.TextRange::new(start~, end~)
+fn ime_test_range(start : Int32, end : Int32) -> @geometry.TextRange {
+  @geometry.TextRange::new(start~, end~)
 }
 
 ///|
 fn ime_test_session(
   text~ : String,
   caret_offset~ : Int32,
-  selection~ : @core.TextRange,
+  selection~ : @geometry.TextRange,
 ) -> @ime.ImeSession {
   match @ime.ImeSession::with_document(text~, caret_offset~, selection~) {
     Ok(session) => session
@@ -21,8 +21,8 @@ fn ime_test_rect(
   y : Double,
   width : Double,
   height : Double,
-) -> @core.Rect {
-  @core.Rect::new(x~, y~, width~, height~)
+) -> @geometry.Rect {
+  @geometry.Rect::new(x~, y~, width~, height~)
 }
 
 ///|
@@ -375,14 +375,14 @@ test "anchors are typed absent, invalid, caret, selection union, and layout-deri
   let layout_geometry = @ime.ImeGeometry::from_paragraph_layout(
     {
       text: "abcd",
-      size: @core.Size::new(width=100.0, height=20.0),
+      size: @geometry.Size::new(width=100.0, height=20.0),
       baseline: 16.0,
       lines: [
         {
           line_index: 0,
           text_range: ime_test_range(0, 4),
-          origin: @core.Point::new(x=0.0, y=0.0),
-          size: @core.Size::new(width=100.0, height=20.0),
+          origin: @geometry.Point::new(x=0.0, y=0.0),
+          size: @geometry.Size::new(width=100.0, height=20.0),
           baseline: 16.0,
         },
       ],
@@ -433,7 +433,7 @@ test "anchors are typed absent, invalid, caret, selection union, and layout-deri
   let fallback_geometry = @ime.ImeGeometry::from_paragraph_layout(
     {
       text: "abcd",
-      size: @core.Size::new(width=100.0, height=20.0),
+      size: @geometry.Size::new(width=100.0, height=20.0),
       baseline: 16.0,
       lines: [],
       caret_rects: [],

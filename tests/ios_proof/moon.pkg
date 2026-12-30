@@ -7,6 +7,7 @@ import {
   "wzzc-dev/moui_sun/host",
   "wzzc-dev/moui_sun/host/ios",
   "wzzc-dev/moui_sun/accessibility" @a11y,
+  "wzzc-dev/moui_sun/geometry",
   "wzzc-dev/moui_sun/accessibility/ios" @ios_a11y,
   "wzzc-dev/moui_sun/renderer",
   "wzzc-dev/moui_sun/text",

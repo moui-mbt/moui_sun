@@ -20,15 +20,15 @@ fn ios_a11y_rect(
   y : Double,
   width : Double,
   height : Double,
-) -> @core.Rect {
-  @core.Rect::new(x~, y~, width~, height~)
+) -> @geometry.Rect {
+  @geometry.Rect::new(x~, y~, width~, height~)
 }
 
 ///|
 fn ios_a11y_spec(
   id : String,
   role : @a11y.AccessibilityRole,
-  bounds : @core.Rect,
+  bounds : @geometry.Rect,
   parent_id? : String,
   label~ : String = "",
   value~ : String = "",

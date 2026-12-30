@@ -4,15 +4,15 @@ fn accessibility_test_rect(
   y : Double,
   width : Double,
   height : Double,
-) -> @core.Rect {
-  @core.Rect::new(x~, y~, width~, height~)
+) -> @geometry.Rect {
+  @geometry.Rect::new(x~, y~, width~, height~)
 }
 
 ///|
 fn accessibility_test_spec(
   id : String,
   role : @a11y.AccessibilityRole,
-  bounds : @core.Rect,
+  bounds : @geometry.Rect,
   parent_id? : String,
   label~ : String = "",
   description~ : String = "",
@@ -221,9 +221,9 @@ test "deterministic focus order wraps in both directions" {
 ///|
 test "hit testing returns the deepest node and breaks ties by paint order" {
   let tree = accessibility_test_root(accessibility_test_base_specs())
-  assert_eq(tree.hit_test(@core.Point::new(x=20.0, y=60.0)), Some("item-a"))
-  assert_eq(tree.hit_test(@core.Point::new(x=200.0, y=200.0)), Some("save"))
-  assert_eq(tree.hit_test(@core.Point::new(x=400.0, y=400.0)), None)
+  assert_eq(tree.hit_test(@geometry.Point::new(x=20.0, y=60.0)), Some("item-a"))
+  assert_eq(tree.hit_test(@geometry.Point::new(x=200.0, y=200.0)), Some("save"))
+  assert_eq(tree.hit_test(@geometry.Point::new(x=400.0, y=400.0)), None)
 
   let overlapping = accessibility_test_root([
     accessibility_test_spec(
@@ -245,7 +245,7 @@ test "hit testing returns the deepest node and breaks ties by paint order" {
     ),
   ])
   assert_eq(
-    overlapping.hit_test(@core.Point::new(x=5.0, y=5.0)),
+    overlapping.hit_test(@geometry.Point::new(x=5.0, y=5.0)),
     Some("second"),
   )
 }
@@ -490,7 +490,7 @@ test "builder enforces depth, children, text, bounds, and focus limits" {
       accessibility_test_spec(
         "root",
         @a11y.Group,
-        @core.Rect::new(x=0.0, y=0.0, width=0.0 / 0.0, height=10.0),
+        @geometry.Rect::new(x=0.0, y=0.0, width=0.0 / 0.0, height=10.0),
       ),
     ],
     @a11y.AccessibilityLimits::default(),
