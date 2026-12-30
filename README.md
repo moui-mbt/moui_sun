@@ -113,7 +113,7 @@ pass.
 |---|---|---|---|
 | Desktop host routes (macOS, Windows, Linux) | Supported | Native CPU host route, backend selection policy, core tests, golden scenes, and deterministic host seams on all three desktop CI jobs. | Physical-desktop L3, hardware-GPU capability, D3D12 hardware-adapter proof, and Metal physical-device claims are not established. |
 | iOS route | Supported | Simulator CPU/UIKit `CALayer`/CoreText route; 13 simulator capability cells supported and `Clip`, `TextShaping`, `EmojiText`, `AsyncImage` bounded partial. | Physical iPhone/iPad or App Store runtime, physical-device L3, iOS Metal/physical GPU, accessibility certification, and real host async I/O remain unproven. |
-| Android route | Partial | Host tests, JNI/JVM route, both NDK CPU ABIs, host-simulated GLES, compile/link GLES, and proof APK build/verify. | Runtime `ANativeWindow`/PixelCopy/`android.text`, emulator boot, Android runtime GLES presentation, physical-device L3, and all 17 capability cells remain unknown; `/dev/kvm` has been unavailable in CI. |
+| Android route | Partial | Host tests, JNI/JVM route, both NDK CPU ABIs, host-simulated GLES, compile/link GLES, and proof APK build/verify; managed-emulator runner attempts KVM or bounded software TCG. | Runtime `ANativeWindow`/PixelCopy/`android.text`, booted emulator proof, Android runtime GLES presentation, physical-device L3, and all 17 capability cells remain unknown; historical CI runs skipped before boot under the old KVM-only runner. |
 | HarmonyOS route | Partial | Source-only host tests, portable shim, RGBA/text/shared smoke checks, and typed ArkGraphics2D bridge source. | OHOS build/link, device/emulator runtime, `runtimeObserved=true`, and all HarmonyOS capability cells remain unknown because `OHOS_NDK_HOME` was unavailable in CI. |
 | Web/WASM route | Partial | Node fake-canvas path, headless Linux Chrome DOM Canvas2D `putImageData`/`getImageData` proof, and a bounded two-run headless software Chromium 161 WebGPU adapter/`writeBuffer`/shader/offscreen-readback probe. | Full Sun WebGPU rendering/presentation is not implemented; hardware GPU, physical/real-device browser presentation, mobile WASM hosts, and parity cells remain unknown. |
 | GPU backends (`sun_metal`, `sun_vulkan`, `sun_gles`, `sun_d3d12`) | Partial | Scoped offscreen subsets, shared fixtures, one-shot CPU fallback, and virtual X11/hidden-HWND presentation proofs. | Physical GPU hardware, physical-desktop L3, real-display present/resize timing, full cross-driver parity, and broad command coverage remain unproven. |
@@ -325,7 +325,9 @@ retains `real-browser-canvas2d-dom-not-webgpu`; the bounded headless software
 Chromium WebGPU probe retains
 `webgpu-headless-swiftshader-vulkan-software-adapter-not-hardware-gpu-not-physical-browser-L3`;
 and emulator route evidence retains
-`emulator-route-level-not-physical-device-L3`. Missing prerequisites must
+`emulator-route-level-not-physical-device-L3` for KVM runs or
+`android-emulator-software-tcg-not-physical-device-L3` for software TCG runs.
+Missing prerequisites must
 produce an explicit `SKIP:`, never a fabricated pass. Capability cells that
 lack matching evidence remain `unknown`, and maturity dimensions remain
 `partial` where their evidenced scope is limited.

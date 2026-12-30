@@ -53,12 +53,16 @@ public final class DeviceProofActivity extends Activity
   private SurfaceView surfaceView;
   private Handler mainHandler;
   private boolean surfaceCreated;
+  private String accelerationMode;
   private final AtomicBoolean proofStarted = new AtomicBoolean(false);
   private final AtomicBoolean reportEmitted = new AtomicBoolean(false);
 
   @Override
   protected void onCreate(Bundle savedInstanceState) {
     super.onCreate(savedInstanceState);
+    accelerationMode = getIntent() == null
+        ? null
+        : getIntent().getStringExtra("accelerationMode");
     mainHandler = new Handler(Looper.getMainLooper());
     getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
@@ -297,9 +301,10 @@ public final class DeviceProofActivity extends Activity
             ? "android.text bridge resolved metrics and measured text on Android runtime"
             : "android.text bridge check did not pass")).append(',');
     json.append("\"textMetrics\":").append(metricsJson).append(',');
-    json.append("\"evidenceBoundary\":")
-        .append(escapeJson("emulator-route-level-not-physical-device-L3"))
-        .append(',');
+    String boundary = "tcg-software".equals(accelerationMode)
+        ? "android-emulator-software-tcg-not-physical-device-L3"
+        : "emulator-route-level-not-physical-device-L3";
+    json.append("\"evidenceBoundary\":").append(escapeJson(boundary)).append(',');
     json.append("\"reason\":").append(escapeJson(reason));
     json.append('}');
     Log.i(TAG, json.toString());

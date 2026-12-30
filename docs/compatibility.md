@@ -527,12 +527,17 @@ artifacts, and the host JVM/JNI checksum proof (NDK 26.3.11579264, API 28).
 The same job built and verified a 233966-byte x86_64 API-35 proof APK
 (build-tools 35.0.0, SHA-256
 `51d859d4675bcabb0ab3d5ee6d9a7fb2e7734bec957f4a0dcacb5c0c9c32ca5f`) and ran
-the checked-in managed-emulator proof. The proof emitted an explicit `SKIP`
-before boot because `/dev/kvm` was not readable/writable by the runner, so no
-`ANativeWindow_lock`/`unlockAndPost`, PixelCopy readback, or `android.text`
-runtime result was observed. The route remains `partial`; a booted
-KVM-enabled managed emulator or physical-device pass is required before Android
-can become `supported`. See [android-route.md](android-route.md).
+the checked-in managed-emulator proof. The historical KVM-only run emitted an
+explicit `SKIP` before boot because `/dev/kvm` was not readable/writable by the
+runner, so no `ANativeWindow_lock`/`unlockAndPost`, PixelCopy readback, or
+`android.text` runtime result was observed on that run. The checked-in runner
+now selects KVM (`-accel auto`) when usable and otherwise makes a bounded
+software TCG attempt (`-accel off`, or `-no-accel` only when rejected) under
+boundary `android-emulator-software-tcg-not-physical-device-L3`, never skipping
+solely on KVM absence or permissions. The route remains `partial`; a booted
+managed emulator (KVM or software TCG) or physical-device pass is required
+before Android can become `supported`. See
+[android-route.md](android-route.md).
 
 Historical pre-rebase PR #37 CI run `50657952269` (Android job `156314067014`)
 observed

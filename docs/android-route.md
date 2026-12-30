@@ -16,12 +16,16 @@ host-simulated, GLES whitebox `7/7`, compiled both ABI artifacts with NDK
 26.3.11579264/API 28, passed the host JVM/JNI proof, and built and verified the
 233966-byte x86_64 API-35 proof APK with build-tools 35.0.0 (SHA-256
 `51d859d4675bcabb0ab3d5ee6d9a7fb2e7734bec957f4a0dcacb5c0c9c32ca5f`). The
-managed-emulator proof emitted an explicit `SKIP` before boot because `/dev/kvm`
-exists but is not readable/writable by the runner, so the AVD never booted. No
-Android runtime proof has been observed; the route must not move to `supported`
-until a KVM-enabled managed emulator or physical-device presentation/text run
-passes. The shared smoke scene is route evidence; it is not evidence for every
-parity capability.
+historical KVM-only managed-emulator run emitted an explicit `SKIP` before boot
+because `/dev/kvm` exists but is not readable/writable by the runner, so that
+AVD never booted. The checked-in runner no longer skips solely on KVM absence
+or permissions: it probes `/dev/kvm`, uses KVM acceleration (`-accel auto`) when
+usable, and otherwise makes a bounded software-emulation TCG attempt
+(`-accel off`, with one `-no-accel` retry only if the installed emulator rejects
+`-accel off`). No booted Android runtime proof has been observed; the route
+must not move to `supported` until a booted managed emulator (KVM or software
+TCG) or physical-device presentation/text run passes. The shared smoke scene is
+route evidence; it is not evidence for every parity capability.
 
 The NDK route now also compiles and links the internal GLES backend for
 `arm64-v8a` and `x86_64` against NDK system `libEGL`/`libGLESv2`, and the CI
@@ -188,7 +192,8 @@ checksums all `2412021406753178770`, `offscreenStatus` `0`,
 `device-proof.json` with status `skipped` because `/dev/kvm` exists but is not
 readable/writable by the runner; the AVD never booted, so `bootStatus` is
 `not-booted` and runtime checksums, `android.text` metrics, and PixelCopy
-evidence are `null`.
+evidence are `null`. That is historical KVM-only-runner behavior; the current
+runner instead attempts bounded software TCG emulation when KVM is unusable.
 
 ## Managed-emulator harness
 
@@ -210,8 +215,15 @@ The checked-in harness reuses the portable proof entry points and
   APK hash in `proof-apk-build.json`.
 - `scripts/android/run-emulator-proof.sh` installs
   `system-images;android-35;google_apis;x86_64` and the emulator package,
-  creates a headless AVD, waits for boot, installs/starts the Activity, and
-  captures one `MOUI_ANDROID_PROOF` logcat line into `device-proof.json`.
+  creates a headless AVD, selects KVM (`-accel auto`, default boot budget
+  `180s`) or software TCG (`-accel off`, default boot budget `900s`), waits for
+  `sys.boot_completed=1`, installs/starts the Activity with the selected
+  `accelerationMode`, and captures one `MOUI_ANDROID_PROOF` logcat line into
+  `device-proof.json`. Env overrides for boot time are allowed but capped by
+  mode; proof timeout defaults to `90s` and is capped at `90s`; an outer script
+  deadline defaults to boot + proof + `300s`, capped at `1740s`, and triggers
+  cleanup. The exit trap runs `adb emu kill` then `SIGTERM`/`SIGKILL` on the
+  emulator PID so cleanup runs even on timeout.
 
 On historical merged-main CI run `50534867927` the APK builder passed with build-tools
 35.0.0, `aapt2` 2.19-11948202, `d8` 8.6.2-dev, and `apksigner` 0.9; the signer
@@ -226,16 +238,24 @@ The uploaded `moui-sun-android-device-proof` artifact records both
 `moui-sun-android-proof` artifact records `build.json`, `jvm-proof.json`, and
 the host-simulated GLES report.
 
-`device-proof.json` must report an explicit `SKIP:` and exit zero when KVM or
-emulator/image installation/boot capability is unavailable; a booted emulator
-whose install, Activity, presentation, `android.text`, PixelCopy readback, or
-checksum check fails is recorded as `failed` and exits nonzero. A passing
-report requires all baseline/presented/PixelCopy checksums to equal
-`2412021406753178770`, `surfacePresentationStatus` `0`, `textStatus` `0`, and
-concrete positive text metrics. Its boundary is
-`emulator-route-level-not-physical-device-L3`: CPU-rendered emulator evidence,
-not physical Android L3, physical GPU behavior, GLES runtime evidence, or
-per-capability parity.
+`device-proof.json` records `accelerationMode` (`kvm`, `tcg-software`, or
+`unknown`), `accelerationFlag`, and `accelerationReason`. KVM-accelerated runs
+keep boundary `emulator-route-level-not-physical-device-L3`; software TCG runs
+use `android-emulator-software-tcg-not-physical-device-L3`. No KVM absence or
+permission failure is a pre-launch skip. The runner writes an explicit `SKIP:`
+with `accelerationMode=`, `accelerationFlag=`, exact `deadline=<seconds>s`, and
+`elapsed=<seconds>s` and exits zero only for concrete prerequisites or bounded
+timeouts (missing Node.js/SDK/`avdmanager`, uninstallable emulator/platform
+tools/image, AVD or APK creation failure, immediate emulator exit or unsupported
+acceleration, or expired boot/outer deadline). A booted emulator whose install,
+Activity, presentation, `android.text`, PixelCopy readback, or checksum check
+fails is recorded as `failed` and exits nonzero; it is never a skip. A passing
+report requires booted `sysBootCompleted` `"1"`, all
+baseline/presented/PixelCopy checksums to equal `2412021406753178770`,
+`surfacePresentationStatus` `0`, `textStatus` `0`, and concrete positive text
+metrics, plus emulator/adb versions. Even a passing TCG report is CPU-rendered
+software-emulator evidence, not physical Android L3, physical GPU behavior, GLES
+runtime evidence, hardware-GPU timing, or per-capability parity.
 
 ## Host-simulated GLES proof
 
@@ -284,7 +304,9 @@ The following cells remain intentionally open:
 - The managed-emulator harness and runner are checked in, but historical merged-main CI run
   `50534867927` emitted an explicit KVM-permission `SKIP` before boot. No
   `ANativeWindow_lock`/`unlockAndPost`, PixelCopy readback, Java `Surface`
-  ownership, or `android.text` metrics/measurement result exists yet.
+  ownership, or `android.text` metrics/measurement result exists yet; the
+  current runner makes a bounded TCG attempt instead of skipping pre-launch on
+  KVM-inaccessible hosts.
 - The 17 parity capability cells remain `unknown` with `gap-android`. The
   shared smoke scene is route evidence, not per-capability text, image,
   blending, filter, or native-swapchain evidence.
@@ -298,6 +320,9 @@ tests, the NDK build, the host-simulated GLES smoke with boundary
 and runs the managed-emulator proof with a bounded timeout. Historical merged-main CI run
 `50534867927` observed `1024/1024` host tests, GLES package `12/12`, whitebox
 `7/7`, built/verified the APK, and wrote an explicit device-proof `SKIP` report
-because `/dev/kvm` was inaccessible to the runner. Android remains `partial`;
-that is the intended honest status until a booted emulator passes presentation,
-readback, checksum, and text checks, and GPU maturity remains `partial`.
+because `/dev/kvm` was inaccessible to the runner under the old KVM-only logic.
+The Android job timeout is `75` minutes and the emulator proof step timeout is
+`30` minutes; the runner now makes a bounded TCG attempt when KVM is unusable.
+Android remains `partial` until a booted emulator passes presentation, readback,
+checksum, and text checks (TCG evidence remains software-emulation only), and
+GPU maturity remains `partial`.
