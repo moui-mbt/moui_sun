@@ -30,25 +30,54 @@ if ! xcrun --find clang++ >/dev/null 2>&1; then
   exit 0
 fi
 
-xcrun clang++ \
-  -x objective-c++ \
-  -std=c++17 \
-  -O2 \
-  -Wall \
-  -Wextra \
-  -fobjc-arc \
-  -I"$root" \
-  "$source" \
-  "$root/moui_sun/input/ime/macos/native/macos_ime.mm" \
-  "$root/moui_sun/input/ime/host_engine/native/ime_engine.cpp" \
+engine_src="$root/moui_sun/input/ime/host_engine/native/ime_engine.c"
+shim_src="$root/moui_sun/input/ime/macos/native/macos_ime.mm"
+probe_src="$source"
+engine_obj="$out_dir/ime-engine.o"
+shim_obj="$out_dir/macos-ime.o"
+probe_obj="$out_dir/macos-external-ime-probe.o"
+
+if ! xcrun clang -std=c11 -O2 -Wall -Wextra -Werror \
+  -I"$root/moui_sun/input/ime/host_engine/native" \
+  -c "$engine_src" -o "$engine_obj"; then
+  printf '%s\n' \
+    '{"status":"failed","stage":"tooling","reason":"macOS IME shared engine compile failed"}' \
+    > "$out_dir/build-status.json"
+  exit 1
+fi
+
+if ! xcrun clang++ -x objective-c++ -std=c++17 -O2 -Wall -Wextra -fobjc-arc \
+  -I"$root/moui_sun/input/ime/host_engine/native" \
+  -c "$shim_src" -o "$shim_obj"; then
+  printf '%s\n' \
+    '{"status":"failed","stage":"tooling","reason":"macOS NSTextInputClient Sun bridge compile failed"}' \
+    > "$out_dir/build-status.json"
+  exit 1
+fi
+
+if ! xcrun clang++ -x objective-c++ -std=c++17 -O2 -Wall -Wextra -fobjc-arc \
+  -I"$root/moui_sun/input/ime/host_engine/native" \
+  -c "$probe_src" -o "$probe_obj"; then
+  printf '%s\n' \
+    '{"status":"failed","stage":"tooling","reason":"macOS AppKit external IME probe harness compile failed"}' \
+    > "$out_dir/build-status.json"
+  exit 1
+fi
+
+if ! xcrun clang++ -o "$binary" \
+  "$engine_obj" "$shim_obj" "$probe_obj" \
   -framework AppKit \
   -framework Foundation \
   -framework Carbon \
   -lobjc \
   -lc++ \
-  -lc++abi \
-  -o "$binary"
+  -lc++abi; then
+  printf '%s\n' \
+    '{"status":"failed","stage":"tooling","reason":"macOS AppKit external IME probe link failed"}' \
+    > "$out_dir/build-status.json"
+  exit 1
+fi
 
 printf '%s\n' \
-  '{"status":"built","stage":"tooling","reason":"macOS AppKit external IME probe compiled","binary":"artifacts/ime-macos/macos-external-ime-probe-macos"}' \
+  "{\"status\":\"built\",\"stage\":\"tooling\",\"reason\":\"macOS AppKit external IME probe compiled\",\"binary\":\"$out_dir/macos-external-ime-probe-macos\"}" \
   > "$out_dir/build-status.json"
