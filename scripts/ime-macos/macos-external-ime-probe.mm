@@ -298,8 +298,7 @@ std::string CfPropertyStringByName(TISInputSourceRef source,
 // the constness for a TISInputSourceRef is safe; callers must not release
 // the result. The caller has already verified TISInputSourceGetTypeID().
 TISInputSourceRef BorrowedTisSource(CFTypeRef item) {
-  return const_cast<TISInputSourceRef>(
-      reinterpret_cast<const TISInputSourceRef>(item));
+  return static_cast<TISInputSourceRef>(const_cast<void*>(item));
 }
 
 struct SourceDescriptor {
