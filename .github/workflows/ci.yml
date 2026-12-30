@@ -234,6 +234,48 @@ jobs:
           node scripts/ime-linux/validate-report.mjs artifacts/ime-linux-repeat/report.json
           node -e 'const fs = require("node:fs"); const first = JSON.parse(fs.readFileSync("artifacts/ime-linux/report.json", "utf8")); const second = JSON.parse(fs.readFileSync("artifacts/ime-linux-repeat/report.json", "utf8")); if (first.status !== second.status) { console.error("Linux GTK/IBus probe statuses differ across runs: " + first.status + " vs " + second.status); process.exit(1); } if (first.status === "passed" && (!first.repeat.identical || !second.repeat.identical || first.observationChecksum !== second.observationChecksum)) { console.error("Linux GTK/IBus probe repeat mismatch: " + first.observationChecksum + " vs " + second.observationChecksum); process.exit(1); } if (first.status === "skipped" && (first.skippedStage !== second.skippedStage || first.reason !== second.reason)) { console.error("Linux GTK/IBus probe SKIP stages differ across runs"); process.exit(1); } console.log("Linux GTK/IBus probe cross-run status: " + first.status + "; checksum: " + (first.observationChecksum ?? "null"));'
 
+      - name: Test Linux C-shim GTK/IBus composition probe tooling
+        shell: bash
+        run: node --test tests/ime_linux_c_shim/validate-c-shim-report.test.mjs tests/ime_linux_c_shim/c-shim-probe.test.mjs
+
+      - name: Run Linux C-shim GTK/IBus composition probe twice
+        shell: bash
+        timeout-minutes: 15
+        run: |
+          node scripts/ime-linux-c-shim/c-shim-probe.mjs --repeat 2 \
+            --out artifacts/ime-linux-c-shim/report.json \
+            --artifact-dir artifacts/ime-linux-c-shim
+          node scripts/ime-linux-c-shim/validate-c-shim-report.mjs artifacts/ime-linux-c-shim/report.json
+          node scripts/ime-linux-c-shim/c-shim-probe.mjs --repeat 2 \
+            --out artifacts/ime-linux-c-shim-repeat/report.json \
+            --artifact-dir artifacts/ime-linux-c-shim-repeat
+          node scripts/ime-linux-c-shim/validate-c-shim-report.mjs artifacts/ime-linux-c-shim-repeat/report.json
+          node --input-type=commonjs - <<'NODE'
+          const fs = require("node:fs");
+          const first = JSON.parse(fs.readFileSync("artifacts/ime-linux-c-shim/report.json", "utf8"));
+          const second = JSON.parse(fs.readFileSync("artifacts/ime-linux-c-shim-repeat/report.json", "utf8"));
+          if (first.status !== "passed" || second.status !== "passed") {
+            console.error("Linux C-shim probe must pass in CI; SKIP is not promoted to PASS: " + first.status + " / " + second.status);
+            if (first.reason) console.error("run 1: " + first.reason);
+            if (second.reason) console.error("run 2: " + second.reason);
+            process.exit(1);
+          }
+          if (!first.repeat.identical || !second.repeat.identical ||
+              !first.repeat.observationFieldsIdentical || !second.repeat.observationFieldsIdentical ||
+              !first.repeat.checksumIdentical || !second.repeat.checksumIdentical ||
+              first.observationChecksum !== second.observationChecksum) {
+            console.error("Linux C-shim probe repeat mismatch: " + first.observationChecksum + " vs " + second.observationChecksum);
+            process.exit(1);
+          }
+          const cleanupOk = report => report.cleanup?.allSessionsCleaned === true &&
+            Array.isArray(report.cleanup.leakedProcesses) && report.cleanup.leakedProcesses.length === 0;
+          if (!cleanupOk(first) || !cleanupOk(second)) {
+            console.error("Linux C-shim probe cleanup failed or leaked processes");
+            process.exit(1);
+          }
+          console.log("Linux C-shim GTK/IBus probe cross-run status: " + first.status + "; checksum: " + first.observationChecksum + "; repeat: " + first.repeat.passedRuns + "/" + first.repeat.attemptedRuns + " identical=" + first.repeat.identical + "; cleanup: passed");
+          NODE
+
       - name: Run IME core proof twice and require byte-identical reports
         shell: bash
         timeout-minutes: 5
@@ -500,6 +542,16 @@ jobs:
             MoUI-Sun/artifacts/ime-hosts/
             MoUI-Sun/artifacts/ime-linux/
             MoUI-Sun/artifacts/ime-linux-repeat/
+          if-no-files-found: warn
+
+      - name: Upload Linux C-shim IME composition evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: moui-sun-linux-c-shim-ime-evidence
+          path: |
+            MoUI-Sun/artifacts/ime-linux-c-shim/
+            MoUI-Sun/artifacts/ime-linux-c-shim-repeat/
           if-no-files-found: warn
 
       - name: Upload Linux text shaping evidence
