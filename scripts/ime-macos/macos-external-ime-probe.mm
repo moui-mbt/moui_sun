@@ -276,6 +276,22 @@ bool CfPropertyBoolean(TISInputSourceRef source, CFStringRef key) {
   return result;
 }
 
+// Some TIS property keys (e.g. the parent input source of a keyboard input
+// mode) have no public constant in TextInputSources.h. Look them up by their
+// documented CFString name and treat a missing/unsupported key as absent
+// rather than failing the probe.
+std::string CfPropertyStringByName(TISInputSourceRef source,
+                                   const char* keyName) {
+  CFStringRef key = CFStringCreateWithCString(
+      kCFAllocatorDefault, keyName, kCFStringEncodingUTF8);
+  if (key == nullptr) {
+    return "";
+  }
+  std::string result = CfPropertyString(source, key);
+  CFRelease(key);
+  return result;
+}
+
 struct SourceDescriptor {
   std::string sourceId;
   bool hasModeId = false;
@@ -308,7 +324,7 @@ SourceDescriptor ReadSource(TISInputSourceRef source) {
   if (descriptor.bundleId.empty()) {
     descriptor.bundleId = descriptor.sourceId;
   }
-  descriptor.parentId = CfPropertyString(source, kTISPropertyParentID);
+  descriptor.parentId = CfPropertyStringByName(source, "TISPropertyParentID");
   descriptor.hasParentId = !descriptor.parentId.empty();
   CFTypeRef languages = TISGetInputSourceProperty(
       source, kTISPropertyInputSourceLanguages);
@@ -338,15 +354,15 @@ SourceDescriptor ReadSource(TISInputSourceRef source) {
       CfPropertyBoolean(source, kTISPropertyInputSourceIsASCIICapable);
   descriptor.selected =
       CfPropertyBoolean(source, kTISPropertyInputSourceIsSelected);
-  if (descriptor.sourceType == kTISInputSourceTypeKeyboardInputMode ||
-      descriptor.sourceType == kTISInputSourceTypeInputMethod) {
+  if (descriptor.sourceType == "keyboardInputMode" ||
+      descriptor.sourceType == "inputMethod") {
     descriptor.hasModeId = true;
     descriptor.modeId = descriptor.sourceId;
   }
   descriptor.enableCapable =
-      descriptor.sourceType == kTISInputSourceTypeKeyboardInputMode ||
-      descriptor.sourceType == kTISInputSourceTypeKeyboardLayout ||
-      descriptor.sourceType == kTISInputSourceTypeInputMethod;
+      descriptor.sourceType == "keyboardInputMode" ||
+      descriptor.sourceType == "keyboardLayout" ||
+      descriptor.sourceType == "inputMethod";
   return descriptor;
 }
 
@@ -594,6 +610,7 @@ NSRange NSRangeFromJsonRange(JsonRange range);
 @property(nonatomic, assign) NSRange entrySelectedRange;
 @property(nonatomic, copy) NSString* markedText;
 @property(nonatomic, assign) NSRange markedSelectedRange;
+@property(nonatomic, strong) NSTextInputContext* inputContext;
 @property(nonatomic, assign) uint64_t bridgeHandle;
 @property(nonatomic, assign) int32_t currentKeyIndex;
 @property(nonatomic, assign) BOOL bridgeMappingFailed;
@@ -683,7 +700,7 @@ NSRange NSRangeFromJsonRange(JsonRange range);
          caretPosition:(int32_t)caretPosition
              hasCaret:(int32_t)hasCaret
            isAnchor:(BOOL)isAnchor {
-  char buffer[512] = {};
+  uint8_t buffer[512] = {};
   int32_t status = 0;
   if (isAnchor) {
     status = moui_macos_ime_native_anchor(
@@ -698,7 +715,7 @@ NSRange NSRangeFromJsonRange(JsonRange range);
   if (status != MOUI_IME_OK) {
     _bridgeMappingFailed = YES;
   }
-  char reasonBuffer[512] = {};
+  uint8_t reasonBuffer[512] = {};
   int32_t reasonStatus =
       moui_macos_ime_native_reason(_bridgeHandle, reasonBuffer,
                                    sizeof reasonBuffer);
@@ -708,7 +725,9 @@ NSRange NSRangeFromJsonRange(JsonRange range);
   record.rawCode = rawCode;
   record.normalizedLabel = LabelForRawCode(rawCode);
   record.normalizedStatus = status;
-  record.reason = reasonStatus == MOUI_IME_OK ? reasonBuffer : buffer;
+  record.reason =
+      reinterpret_cast<const char*>(reasonStatus == MOUI_IME_OK ? reasonBuffer
+                                                                : buffer);
   _callbackRecords.push_back(record);
   return status == MOUI_IME_OK;
 }
@@ -1115,7 +1134,9 @@ TISInputSourceRef FindSourceRef(CFArrayRef list,
         CFGetTypeID(item) != TISInputSourceGetTypeID()) {
       continue;
     }
-    TISInputSourceRef candidate = static_cast<TISInputSourceRef>(item);
+    TISInputSourceRef candidate =
+        const_cast<TISInputSourceRef>(
+            static_cast<const TISInputSourceRef>(item));
     if (CfPropertyString(candidate, kTISPropertyInputSourceID) == sourceId) {
       return candidate;
     }
@@ -1286,7 +1307,8 @@ WindowCleanup CleanupWindow(NSWindow* window,
   WindowCleanup cleanup;
   if (client.inputContext != nil) {
     [client.inputContext deactivate];
-    cleanup.contextDeactivated = !client.inputContext.isActive;
+    cleanup.contextDeactivated =
+        [NSTextInputContext currentInputContext] != client.inputContext;
   } else {
     cleanup.contextDeactivated = true;
   }
@@ -1766,12 +1788,13 @@ int main(int argc, const char* argv[]) {
     }
     app.activationPolicy = NSApplicationActivationPolicyAccessory;
 
-    char bridgeProbeBuffer[512] = {};
+    uint8_t bridgeProbeBuffer[512] = {};
     int32_t bridgeProbeCode =
         moui_macos_ime_native_probe(bridgeProbeBuffer,
                                     sizeof bridgeProbeBuffer);
     if (bridgeProbeCode != 1 ||
-        std::string(bridgeProbeBuffer) != kBridgeApiReason) {
+        std::string(reinterpret_cast<const char*>(bridgeProbeBuffer)) !=
+            kBridgeApiReason) {
       return EmitFailed(
           reportPath, "bridge",
           "Sun macOS IME bridge API probe failed before window setup",
@@ -1828,7 +1851,8 @@ int main(int argc, const char* argv[]) {
     bool keyWindowMatches = [NSApp keyWindow] == window;
     bool firstResponderMatches = window.firstResponder == client;
     bool inputContextActivated =
-        client.inputContext != nil && client.inputContext.isActive;
+        client.inputContext != nil &&
+        [NSTextInputContext currentInputContext] == client.inputContext;
     bool inputContextCurrentMatches =
         client.inputContext != nil &&
         [NSTextInputContext currentInputContext] == client.inputContext;
@@ -1836,12 +1860,13 @@ int main(int argc, const char* argv[]) {
         !inputContextActivated || !inputContextCurrentMatches) {
       WindowCleanup windowCleanup = CleanupWindow(window, client);
       moui_macos_ime_native_dispose(bridgeHandle);
-      char detachedBuffer[512] = {};
+      uint8_t detachedBuffer[512] = {};
       int32_t detachedStatus = moui_macos_ime_native_reason(
           bridgeHandle, detachedBuffer, sizeof detachedBuffer);
       bool bridgeDisposedVerified =
           detachedStatus == MOUI_IME_UNAVAILABLE &&
-          std::string(detachedBuffer) == kBridgeDetachedReason;
+          std::string(reinterpret_cast<const char*>(detachedBuffer)) ==
+            kBridgeDetachedReason;
       std::string cleanupJson =
           CleanupJson(windowCleanup, TrivialFinish(SourceDescriptor{}),
                       bridgeDisposedVerified, true, true);
@@ -1869,7 +1894,8 @@ int main(int argc, const char* argv[]) {
         if (item != nullptr &&
             CFGetTypeID(item) == TISInputSourceGetTypeID()) {
           enumerated.push_back(
-              ReadSource(static_cast<TISInputSourceRef>(item)));
+              ReadSource(const_cast<TISInputSourceRef>(
+                        static_cast<const TISInputSourceRef>(item))));
         }
       }
       CFRelease(sourceListRef);
@@ -1886,12 +1912,13 @@ int main(int argc, const char* argv[]) {
     if (enumerated.empty()) {
       WindowCleanup windowCleanup = CleanupWindow(window, client);
       moui_macos_ime_native_dispose(bridgeHandle);
-      char detachedBuffer[512] = {};
+      uint8_t detachedBuffer[512] = {};
       int32_t detachedStatus = moui_macos_ime_native_reason(
           bridgeHandle, detachedBuffer, sizeof detachedBuffer);
       bool bridgeDisposedVerified =
           detachedStatus == MOUI_IME_UNAVAILABLE &&
-          std::string(detachedBuffer) == kBridgeDetachedReason;
+          std::string(reinterpret_cast<const char*>(detachedBuffer)) ==
+            kBridgeDetachedReason;
       std::string cleanupJson =
           CleanupJson(windowCleanup, TrivialFinish(SourceDescriptor{}),
                       bridgeDisposedVerified, true, true);
@@ -1917,12 +1944,13 @@ int main(int argc, const char* argv[]) {
     if (candidates.empty()) {
       WindowCleanup windowCleanup = CleanupWindow(window, client);
       moui_macos_ime_native_dispose(bridgeHandle);
-      char detachedBuffer[512] = {};
+      uint8_t detachedBuffer[512] = {};
       int32_t detachedStatus = moui_macos_ime_native_reason(
           bridgeHandle, detachedBuffer, sizeof detachedBuffer);
       bool bridgeDisposedVerified =
           detachedStatus == MOUI_IME_UNAVAILABLE &&
-          std::string(detachedBuffer) == kBridgeDetachedReason;
+          std::string(reinterpret_cast<const char*>(detachedBuffer)) ==
+            kBridgeDetachedReason;
       SourceFinish trivial = haveCurrentBefore
                                  ? TrivialFinish(currentBefore)
                                  : TrivialFinish(SourceDescriptor{});
@@ -1967,12 +1995,13 @@ int main(int argc, const char* argv[]) {
                                   selection.enabledByProbe);
       WindowCleanup windowCleanup = CleanupWindow(window, client);
       moui_macos_ime_native_dispose(bridgeHandle);
-      char detachedBuffer[512] = {};
+      uint8_t detachedBuffer[512] = {};
       int32_t detachedStatus = moui_macos_ime_native_reason(
           bridgeHandle, detachedBuffer, sizeof detachedBuffer);
       bool bridgeDisposedVerified =
           detachedStatus == MOUI_IME_UNAVAILABLE &&
-          std::string(detachedBuffer) == kBridgeDetachedReason;
+          std::string(reinterpret_cast<const char*>(detachedBuffer)) ==
+            kBridgeDetachedReason;
       bool sourceRestored = haveCurrentBefore && finish.restored.verified;
       bool sourceRestoreVerified = finish.restored.verified;
       std::string cleanupJson =
@@ -2067,12 +2096,13 @@ int main(int argc, const char* argv[]) {
                                   selection.enabledByProbe);
       WindowCleanup windowCleanup = CleanupWindow(window, client);
       moui_macos_ime_native_dispose(bridgeHandle);
-      char detachedBuffer[512] = {};
+      uint8_t detachedBuffer[512] = {};
       int32_t detachedStatus = moui_macos_ime_native_reason(
           bridgeHandle, detachedBuffer, sizeof detachedBuffer);
       bool bridgeDisposedVerified =
           detachedStatus == MOUI_IME_UNAVAILABLE &&
-          std::string(detachedBuffer) == kBridgeDetachedReason;
+          std::string(reinterpret_cast<const char*>(detachedBuffer)) ==
+            kBridgeDetachedReason;
       std::string cleanupJson =
           CleanupJson(windowCleanup, finish, bridgeDisposedVerified,
                       finish.restored.verified,
@@ -2092,12 +2122,13 @@ int main(int argc, const char* argv[]) {
                                   selection.enabledByProbe);
       WindowCleanup windowCleanup = CleanupWindow(window, client);
       moui_macos_ime_native_dispose(bridgeHandle);
-      char detachedBuffer[512] = {};
+      uint8_t detachedBuffer[512] = {};
       int32_t detachedStatus = moui_macos_ime_native_reason(
           bridgeHandle, detachedBuffer, sizeof detachedBuffer);
       bool bridgeDisposedVerified =
           detachedStatus == MOUI_IME_UNAVAILABLE &&
-          std::string(detachedBuffer) == kBridgeDetachedReason;
+          std::string(reinterpret_cast<const char*>(detachedBuffer)) ==
+            kBridgeDetachedReason;
       std::string cleanupJson =
           CleanupJson(windowCleanup, finish, bridgeDisposedVerified,
                       finish.restored.verified,
@@ -2151,12 +2182,13 @@ int main(int argc, const char* argv[]) {
                                   selection.enabledByProbe);
       WindowCleanup windowCleanup = CleanupWindow(window, client);
       moui_macos_ime_native_dispose(bridgeHandle);
-      char detachedBuffer[512] = {};
+      uint8_t detachedBuffer[512] = {};
       int32_t detachedStatus = moui_macos_ime_native_reason(
           bridgeHandle, detachedBuffer, sizeof detachedBuffer);
       bool bridgeDisposedVerified =
           detachedStatus == MOUI_IME_UNAVAILABLE &&
-          std::string(detachedBuffer) == kBridgeDetachedReason;
+          std::string(reinterpret_cast<const char*>(detachedBuffer)) ==
+            kBridgeDetachedReason;
       std::string cleanupJson =
           CleanupJson(windowCleanup, finish, bridgeDisposedVerified,
                       finish.restored.verified,
@@ -2190,12 +2222,13 @@ int main(int argc, const char* argv[]) {
                                 selection.enabledByProbe);
     WindowCleanup windowCleanup = CleanupWindow(window, client);
     moui_macos_ime_native_dispose(bridgeHandle);
-    char detachedBuffer[512] = {};
+    uint8_t detachedBuffer[512] = {};
     int32_t detachedStatus = moui_macos_ime_native_reason(
         bridgeHandle, detachedBuffer, sizeof detachedBuffer);
     bool bridgeDisposedVerified =
         detachedStatus == MOUI_IME_UNAVAILABLE &&
-        std::string(detachedBuffer) == kBridgeDetachedReason;
+        std::string(reinterpret_cast<const char*>(detachedBuffer)) ==
+            kBridgeDetachedReason;
     bool sourceRestored = haveCurrentBefore && finish.restored.verified;
     bool sourceRestoreVerified = finish.restored.verified;
     std::string cleanupJson =
