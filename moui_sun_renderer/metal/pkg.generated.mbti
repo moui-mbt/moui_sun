@@ -13,11 +13,15 @@ pub fn coretext_text_engine() -> @native_text.NativeTextEngine
 
 pub fn coretext_text_provider() -> @native_text.NativePlatformTextProvider
 
+pub fn metal_commands_supported(Array[@core.DrawCommand]) -> Bool
+
 pub fn metal_device_available() -> Bool
 
 pub fn metal_feature_capabilities() -> Array[@render.RendererBackendFeatureCapability]
 
 pub fn metal_frame_report(commands~ : Array[@core.DrawCommand], width~ : Double, height~ : Double, scale_factor? : Double, text_engine? : @native_text.NativeTextEngine) -> MetalFrameReport
+
+pub fn metal_frame_supported(@core.DrawFrame) -> Bool
 
 pub fn metal_proof_pixels(width~ : Int32, height~ : Int32, commands~ : Array[@core.DrawCommand], clear~ : @core.Color, text_engine? : @native_text.NativeTextEngine, image_source? : @render.HostImageSource, scale_factor? : Double) -> Bytes?
 
@@ -110,6 +114,7 @@ pub struct SunMetalBackend {
 }
 pub fn SunMetalBackend::bind(@render.HostSurface) -> Result[Self, String]
 pub fn SunMetalBackend::bind_with_text_engine(@render.HostSurface, text_engine~ : @native_text.NativeTextEngine) -> Result[Self, String]
+pub fn SunMetalBackend::native_surface(Self) -> @render.NativeSurface?
 pub fn SunMetalBackend::to_renderer_session(Self) -> @render.RendererSession
 pub impl @backend.SunBackend for SunMetalBackend
 
