@@ -88,9 +88,7 @@
         "tools/validate-wasm-webgpu-presentation-report.mjs",
         "tools/validate-wasm-webgpu-presentation-report.test.mjs",
         "tests/wasm_webgpu_presentation_probe/evidence/2026-12-31-run1.md",
-        "tests/wasm_webgpu_presentation_probe/evidence/2026-12-31-run1.log",
         "tests/wasm_webgpu_presentation_probe/evidence/2026-12-31-run2.md",
-        "tests/wasm_webgpu_presentation_probe/evidence/2026-12-31-run2.log",
         "tests/wasm_webgpu_presentation_probe/evidence/2026-12-31-repeat.md",
         "tests/wasm_webgpu_presentation_probe/evidence/2026-12-31-repeat.json"
       ],

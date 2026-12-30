@@ -1092,13 +1092,11 @@
       "reports": [
         {
           "summary": "tests/wasm_webgpu_presentation_probe/evidence/2026-12-31-run1.md",
-          "log": "tests/wasm_webgpu_presentation_probe/evidence/2026-12-31-run1.log",
           "generatedAt": "2026-12-30T17:41:37.708Z",
           "remoteDebuggingPort": 45359
         },
         {
           "summary": "tests/wasm_webgpu_presentation_probe/evidence/2026-12-31-run2.md",
-          "log": "tests/wasm_webgpu_presentation_probe/evidence/2026-12-31-run2.log",
           "generatedAt": "2026-12-30T17:42:03.872Z",
           "remoteDebuggingPort": 40503
         }
