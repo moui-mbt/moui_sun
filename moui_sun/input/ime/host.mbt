@@ -260,7 +260,7 @@ pub(open) trait ImeCompositionHost {
   fn ime_host_state(Self) -> ImeSessionState
   fn ime_host_revision(Self) -> Int32
   fn ime_host_report_json(Self) -> String
-  fn ime_host_reset_document(Self, String, Int32, @core.TextRange, ImeLimits) -> Result[
+  fn ime_host_reset_document(Self, String, Int32, @geometry.TextRange, ImeLimits) -> Result[
     ImeSessionState,
     ImeHostError,
   ]
@@ -268,8 +268,8 @@ pub(open) trait ImeCompositionHost {
     Unit,
     ImeHostError,
   ]
-  fn ime_host_anchor_to_screen(Self, @core.Rect) -> Result[
-    @core.Rect,
+  fn ime_host_anchor_to_screen(Self, @geometry.Rect) -> Result[
+    @geometry.Rect,
     ImeHostError,
   ]
   fn ime_host_ingest_native_event(Self, ImeNativeEvent) -> Result[

@@ -42,7 +42,7 @@ fn ime_visual_caret_index(
 fn ime_visual_selection_indices(
   text : String,
   plan : @text.BidiPlan,
-  selection : @core.TextRange,
+  selection : @geometry.TextRange,
 ) -> (Int32, Int32) {
   let normalized = selection.normalized()
   if normalized.is_collapsed() {
@@ -79,7 +79,7 @@ fn ime_visual_selection_indices(
 pub fn ime_visual_mapping(
   text : String,
   caret_offset : Int32,
-  selection : @core.TextRange,
+  selection : @geometry.TextRange,
 ) -> ImeVisualMapping {
   let plan = @text.plan_bidi_runs(text)
   let (selection_visual_start, selection_visual_end) = ime_visual_selection_indices(

@@ -38,7 +38,7 @@ pub fn ime_slice_text(text : String, start : Int32, end : Int32) -> String {
 /// committed buffer.
 pub fn ime_display_text(
   committed : String,
-  target : @core.TextRange,
+  target : @geometry.TextRange,
   preedit : String,
 ) -> String {
   let prefix = ime_slice_text(committed, 0, target.start)
@@ -47,14 +47,14 @@ pub fn ime_display_text(
 }
 
 ///|
-fn ime_snap_range(text : String, start : Int32, end : Int32) -> @core.TextRange {
-  let normalized = @core.TextRange::new(start~, end~).normalized()
+fn ime_snap_range(text : String, start : Int32, end : Int32) -> @geometry.TextRange {
+  let normalized = @geometry.TextRange::new(start~, end~).normalized()
   let snapped_start = @text.nearest_grapheme_index(text, normalized.start)
   let snapped_end = @text.nearest_grapheme_index(text, normalized.end)
   if snapped_start <= snapped_end {
-    @core.TextRange::new(start=snapped_start, end=snapped_end)
+    @geometry.TextRange::new(start=snapped_start, end=snapped_end)
   } else {
-    @core.TextRange::new(start=snapped_end, end=snapped_start)
+    @geometry.TextRange::new(start=snapped_end, end=snapped_start)
   }
 }
 

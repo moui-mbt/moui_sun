@@ -4,8 +4,8 @@ fn host_engine_test_rect(
   y : Double,
   width : Double,
   height : Double,
-) -> @core.Rect {
-  @core.Rect::new(x~, y~, width~, height~)
+) -> @geometry.Rect {
+  @geometry.Rect::new(x~, y~, width~, height~)
 }
 
 ///|
@@ -220,7 +220,7 @@ test "runtime handles anchor absence and typed invalid geometry" {
     runtime.reset_document(
       "abcd",
       1,
-      @core.TextRange::new(start=1, end=1),
+      @geometry.TextRange::new(start=1, end=1),
       @ime.ImeLimits::default(),
     ),
     "reset document",

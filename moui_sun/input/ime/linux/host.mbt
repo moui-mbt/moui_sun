@@ -621,8 +621,8 @@ pub impl @ime.ImeCompositionHost for LinuxImeHost with fn ime_host_anchor_to_scr
 }
 
 ///|
-fn linux_ime_rect_from_host_rect(rect : @engine.ImeHostRect) -> @core.Rect {
-  @core.Rect::new(x=rect.x, y=rect.y, width=rect.width, height=rect.height)
+fn linux_ime_rect_from_host_rect(rect : @engine.ImeHostRect) -> @geometry.Rect {
+  @geometry.Rect::new(x=rect.x, y=rect.y, width=rect.width, height=rect.height)
 }
 
 ///|

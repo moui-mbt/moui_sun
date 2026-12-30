@@ -23,8 +23,8 @@ fn scenario_optional_int(value : Int32?) -> String {
 }
 
 ///|
-pub fn ime_scenario_range(start : Int32, end : Int32) -> @core.TextRange {
-  @core.TextRange::new(start~, end~)
+pub fn ime_scenario_range(start : Int32, end : Int32) -> @geometry.TextRange {
+  @geometry.TextRange::new(start~, end~)
 }
 
 ///|
@@ -33,8 +33,8 @@ pub fn ime_scenario_rect(
   y : Double,
   width : Double,
   height : Double,
-) -> @core.Rect {
-  @core.Rect::new(x~, y~, width~, height~)
+) -> @geometry.Rect {
+  @geometry.Rect::new(x~, y~, width~, height~)
 }
 
 ///|

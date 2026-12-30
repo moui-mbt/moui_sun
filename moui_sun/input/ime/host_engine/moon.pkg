@@ -1,11 +1,11 @@
 import {
   "moonbitlang/core/encoding/utf8",
-  "wzzc-dev/moui/core",
+  "wzzc-dev/moui_sun/geometry" @geometry,
   "wzzc-dev/moui_sun/input/ime",
 }
 
 import {
-  "wzzc-dev/moui/core",
+  "wzzc-dev/moui_sun/geometry" @geometry,
 } for "test"
 
 supported_targets = "native"

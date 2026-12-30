@@ -5,7 +5,7 @@
 pub(all) struct ImeCompositionOrigin {
   committed_text : String
   caret_offset : Int32
-  selection : @core.TextRange
+  selection : @geometry.TextRange
 }
 
 ///|
@@ -35,7 +35,7 @@ fn ime_limits_invalid_reason(limits : ImeLimits) -> String {
 fn ime_empty_state(
   committed_text : String,
   caret_offset : Int32,
-  selection : @core.TextRange,
+  selection : @geometry.TextRange,
 ) -> ImeSessionState {
   let visual = ime_visual_mapping(committed_text, caret_offset, selection)
   {
@@ -46,7 +46,7 @@ fn ime_empty_state(
     selection,
     active: false,
     composition_target: selection,
-    composition_range: @core.TextRange::new(
+    composition_range: @geometry.TextRange::new(
       start=caret_offset,
       end=caret_offset,
     ),
@@ -64,7 +64,7 @@ fn ime_empty_state(
 pub fn ImeSession::with_limits(limits : ImeLimits) -> ImeSession {
   {
     limits,
-    state: ime_empty_state("", 0, @core.TextRange::new(start=0, end=0)),
+    state: ime_empty_state("", 0, @geometry.TextRange::new(start=0, end=0)),
     origin: None,
   }
 }
@@ -80,7 +80,7 @@ pub fn ImeSession::new() -> ImeSession {
 pub fn ImeSession::with_document(
   text~ : String,
   caret_offset~ : Int32,
-  selection~ : @core.TextRange,
+  selection~ : @geometry.TextRange,
   limits~ : ImeLimits = ImeLimits::default(),
 ) -> Result[ImeSession, ImeError] {
   let limit_reason = ime_limits_invalid_reason(limits)
@@ -167,8 +167,8 @@ fn ImeSession::active_state(
   self : ImeSession,
   display_text : String,
   caret_offset : Int32,
-  selection : @core.TextRange,
-  composition_range : @core.TextRange,
+  selection : @geometry.TextRange,
+  composition_range : @geometry.TextRange,
   preedit : String,
   segments : Array[ImeSegment],
   caret_in_preedit : Int32?,
@@ -196,8 +196,8 @@ fn ImeSession::inactive_state(
   self : ImeSession,
   committed_text : String,
   caret_offset : Int32,
-  selection : @core.TextRange,
-  composition_target : @core.TextRange,
+  selection : @geometry.TextRange,
+  composition_target : @geometry.TextRange,
 ) -> ImeSessionState {
   let visual = ime_visual_mapping(committed_text, caret_offset, selection)
   {
@@ -208,7 +208,7 @@ fn ImeSession::inactive_state(
     selection,
     active: false,
     composition_target,
-    composition_range: @core.TextRange::new(
+    composition_range: @geometry.TextRange::new(
       start=caret_offset,
       end=caret_offset,
     ),
@@ -275,8 +275,8 @@ pub fn ImeSession::start_composition(
   )
   let display_text = ime_display_text(committed, target, "")
   let caret = ime_snap_range(display_text, target.start, target.start)
-  let selection = @core.TextRange::new(start=caret.start, end=caret.start)
-  let composition_range = @core.TextRange::new(
+  let selection = @geometry.TextRange::new(start=caret.start, end=caret.start)
+  let composition_range = @geometry.TextRange::new(
     start=target.start,
     end=target.start,
   )
@@ -350,7 +350,7 @@ pub fn ImeSession::update_preedit(
   if display_length > self.limits.max_buffer_length {
     return Err(BufferTooLarge(display_length, self.limits.max_buffer_length))
   }
-  let composition_range = @core.TextRange::new(
+  let composition_range = @geometry.TextRange::new(
     start=target.start,
     end=target.start + preedit_length,
   )
@@ -382,7 +382,7 @@ pub fn ImeSession::update_preedit(
       (display_offset, None)
     }
   }
-  let selection = @core.TextRange::new(start=caret_offset, end=caret_offset)
+  let selection = @geometry.TextRange::new(start=caret_offset, end=caret_offset)
   let visual = ime_visual_mapping(display_text, caret_offset, selection)
   let next_state : ImeSessionState = {
     revision: self.state.revision + 1,
@@ -451,7 +451,7 @@ fn ImeSession::commit_text_state(
     return Err(BufferTooLarge(length, self.limits.max_buffer_length))
   }
   let caret = ime_snapped_caret(committed, target.start + text.length())
-  let selection = @core.TextRange::new(start=caret, end=caret)
+  let selection = @geometry.TextRange::new(start=caret, end=caret)
   let collapsed = selection
   let next_state = self.inactive_state(committed, caret, selection, collapsed)
   let _ = revision
@@ -508,7 +508,7 @@ pub fn ImeSession::request_caret(
     return Err(InvalidRange(offset, offset, length))
   }
   let snapped = ime_snapped_caret(self.state.display_text, offset)
-  let selection = @core.TextRange::new(start=snapped, end=snapped)
+  let selection = @geometry.TextRange::new(start=snapped, end=snapped)
   if self.state.active {
     let range = self.state.composition_range
     let careted = if snapped >= range.start && snapped <= range.end {
@@ -589,7 +589,7 @@ pub fn ImeSession::request_selection(
 }
 
 ///|
-fn ime_rect_is_valid(rect : @core.Rect) -> Bool {
+fn ime_rect_is_valid(rect : @geometry.Rect) -> Bool {
   rect.origin.x.is_finite() &&
   rect.origin.y.is_finite() &&
   rect.size.width.is_finite() &&
@@ -599,7 +599,7 @@ fn ime_rect_is_valid(rect : @core.Rect) -> Bool {
 }
 
 ///|
-fn ime_union_rects(rects : Array[@core.Rect]) -> @core.Rect {
+fn ime_union_rects(rects : Array[@geometry.Rect]) -> @geometry.Rect {
   let mut min_x = rects[0].origin.x
   let mut min_y = rects[0].origin.y
   let mut max_x = rects[0].origin.x + rects[0].size.width
@@ -623,7 +623,7 @@ fn ime_union_rects(rects : Array[@core.Rect]) -> @core.Rect {
     }
     index = index + 1
   }
-  @core.Rect::new(x=min_x, y=min_y, width=max_x - min_x, height=max_y - min_y)
+  @geometry.Rect::new(x=min_x, y=min_y, width=max_x - min_x, height=max_y - min_y)
 }
 
 ///|
@@ -652,7 +652,7 @@ pub fn ImeSession::request_anchor(
   } else {
     let use_selection = !self.state.selection.is_collapsed() &&
       geometry.selection_rects.length() > 0
-    let candidates : Array[@core.Rect] = if use_selection {
+    let candidates : Array[@geometry.Rect] = if use_selection {
       geometry.selection_rects.copy()
     } else {
       match geometry.caret_rect {

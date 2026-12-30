@@ -22,7 +22,7 @@ pub fn ImeAnchorStatus::label(self : ImeAnchorStatus) -> String {
 /// Logical and visual indices refer to the current display buffer.
 #derive(Eq, Debug)
 pub(all) struct ImeAnchorPresent {
-  rect : @core.Rect
+  rect : @geometry.Rect
   from_selection : Bool
   visual_caret_index : Int32
   visual_selection_start : Int32
@@ -67,7 +67,7 @@ pub fn ImeAnchor::reason(self : ImeAnchor) -> String {
 }
 
 ///|
-pub fn ImeAnchor::rect(self : ImeAnchor) -> @core.Rect? {
+pub fn ImeAnchor::rect(self : ImeAnchor) -> @geometry.Rect? {
   match self {
     Present(present) => Some(present.rect)
     Invalid(_) | Absent => None
@@ -81,8 +81,8 @@ pub fn ImeAnchor::rect(self : ImeAnchor) -> @core.Rect? {
 pub(all) struct ImeGeometry {
   available : Bool
   text : String
-  caret_rect : @core.Rect?
-  selection_rects : Array[@core.Rect]
+  caret_rect : @geometry.Rect?
+  selection_rects : Array[@geometry.Rect]
 }
 
 ///|
@@ -92,8 +92,8 @@ pub fn ImeGeometry::unavailable() -> ImeGeometry {
 
 ///|
 pub fn ImeGeometry::new(
-  caret_rect : @core.Rect?,
-  selection_rects~ : Array[@core.Rect] = [],
+  caret_rect : @geometry.Rect?,
+  selection_rects~ : Array[@geometry.Rect] = [],
   text~ : String,
 ) -> ImeGeometry {
   let available = match caret_rect {
@@ -108,8 +108,8 @@ pub fn ImeGeometry::new(
 /// selection geometry ready. Fallback layouts report unavailable instead of
 /// producing a synthetic one-pixel caret rectangle.
 pub fn ImeGeometry::from_paragraph_layout(
-  layout : @core.TextParagraphLayoutResult,
-  selection : @core.TextRange,
+  layout : TextParagraphLayoutResult,
+  selection : @geometry.TextRange,
 ) -> ImeGeometry {
   let ready = layout.metadata.paragraph_layout_available &&
     layout.metadata.line_metrics_available &&

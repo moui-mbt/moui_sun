@@ -318,7 +318,7 @@ pub fn ImeHostRuntime::reset_document(
   self : ImeHostRuntime,
   text : String,
   caret_offset : Int32,
-  selection : @core.TextRange,
+  selection : @geometry.TextRange,
   limits : @ime.ImeLimits,
 ) -> Result[@ime.ImeSessionState, @ime.ImeHostError] {
   match self.ensure_active() {

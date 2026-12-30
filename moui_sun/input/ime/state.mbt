@@ -6,10 +6,10 @@ pub(all) struct ImeSessionState {
   committed_text : String
   display_text : String
   caret_offset : Int32
-  selection : @core.TextRange
+  selection : @geometry.TextRange
   active : Bool
-  composition_target : @core.TextRange
-  composition_range : @core.TextRange
+  composition_target : @geometry.TextRange
+  composition_range : @geometry.TextRange
   preedit : String
   segments : Array[ImeSegment]
   caret_in_preedit : Int32?
@@ -182,7 +182,7 @@ fn ime_json_double(value : Double) -> String {
 }
 
 ///|
-fn ime_json_range(range : @core.TextRange) -> String {
+fn ime_json_range(range : @geometry.TextRange) -> String {
   "{\"start\":" +
   ime_json_int(range.start) +
   ",\"end\":" +
@@ -226,7 +226,7 @@ fn ime_json_segments(segments : Array[ImeSegment]) -> String {
 }
 
 ///|
-fn ime_json_rect(rect : @core.Rect) -> String {
+fn ime_json_rect(rect : @geometry.Rect) -> String {
   "{\"x\":" +
   ime_json_double(rect.origin.x) +
   ",\"y\":" +
