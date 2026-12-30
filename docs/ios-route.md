@@ -35,15 +35,15 @@ tests; this document records the simulator runtime named by the current
 artifact rather than assuming a fixed runtime across runner images.
 
 PR #137 adds a bounded in-process UIKit accessibility runtime query/action
-observation to the same simulator proof. PR CI run `52853693900` at head
-`a5581bb2cc2cfc8d5dbf70e58496e4b78fdd97b1` (base
-`0f56ba11962c3faf57d1b111357e48a001cc4249`, created
-`2026-12-30T22:32:00Z`) passed iOS job `163617612946` on runner `1000005666`
-from `22:32:21Z` to `22:39:21Z`; simulator proof step 13 ran
-`22:33:59Z`-`22:38:24Z`, and strict route/capability/accessibility validation
-steps 14 and 15 passed. Artifact `moui-sun-ios-proof` (`18283738198`, created
-`22:38:42Z`, 3012248 bytes, SHA-256
-`633dac24527c9bbec7b0b57fb041a96cada206db779155bf13d20f9f759eac0e`)
+observation to the same simulator proof. PR CI run `52857493344` at head
+`ec8d70718503a7325719175d4266c4bd37a06295` (base
+`a4d4b54b67596e12d1780b47b03153780e8ffaa6`, created
+`2026-12-30T22:57:20Z`) passed iOS job `163630514625` on runner `1000005690`
+from `22:57:44Z` to `23:05:56Z`; simulator proof step 13 ran
+`22:59:55Z`-`23:05:18Z`, and strict route/capability/accessibility validation
+steps 14 and 15 passed. Artifact `moui-sun-ios-proof` (`18285192136`, created
+`23:05:27Z`, 3012267 bytes, SHA-256
+`23ea217194e2fb1cea9e620793412e9ab8c03bb63722f0ddf9e9d06eea6774c2`)
 contains raw and finalized route, capability, and accessibility reports plus
 simulator metadata. This observation carries boundary
 `ios-simulator-uikit-runtime-query-action-not-voiceover-not-inspector-not-screen-reader-not-physical-device-L3`;
@@ -275,9 +275,9 @@ evidence only.
 
 ### PR #137 UIKit runtime observation
 
-PR CI run `52853693900`, head `a5581bb2cc2cfc8d5dbf70e58496e4b78fdd97b1`,
-base `0f56ba11962c3faf57d1b111357e48a001cc4249`, iOS job `163617612946`,
-runner `1000005666`, artifact `moui-sun-ios-proof` `18283738198`:
+PR CI run `52857493344`, head `ec8d70718503a7325719175d4266c4bd37a06295`,
+base `a4d4b54b67596e12d1780b47b03153780e8ffaa6`, iOS job `163630514625`,
+runner `1000005690`, artifact `moui-sun-ios-proof` `18285192136`:
 
 | Field | Observed value |
 |---|---|
@@ -291,7 +291,7 @@ runner `1000005666`, artifact `moui-sun-ios-proof` `18283738198`:
 | Focus and notification | `field` focused through `accessibilityElementIsFocused`; engine focus request count `1` for revision `1`/`field`; two announcement and one focus notification posts observed, delivery `false` and explicitly unobserved |
 | Activation and tree | real `save.accessibilityActivate` returned `YES`; queue `0 -> 1`, delta `1`, one `press` action for revision `1`/`save`; portable tree unchanged at revision `1`, six live nodes, hash before/after `4089891722668871522` |
 | Cleanup | bridge/container/registry disposed; container element count after dispose `0`; retained runtime/bridge/element objects all `0`; spawned processes `0`; no leaked process |
-| Artifact | 3012248 bytes; zip SHA-256 `633dac24527c9bbec7b0b57fb041a96cada206db779155bf13d20f9f759eac0e`; created `2026-12-30T22:38:42Z` |
+| Artifact | 3012267 bytes; zip SHA-256 `23ea217194e2fb1cea9e620793412e9ab8c03bb63722f0ddf9e9d06eea6774c2`; created `2026-12-30T23:05:27Z` |
 
 This is in-process simulator UIKit query/action evidence only. It does not
 observe VoiceOver delivery or presentation, Accessibility Inspector/XCTest UI
