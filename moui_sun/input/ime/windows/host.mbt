@@ -578,7 +578,9 @@ pub impl @ime.ImeCompositionHost for WindowsImeHost with fn ime_host_anchor_to_s
 }
 
 ///|
-fn windows_ime_rect_from_host_rect(rect : @engine.ImeHostRect) -> @geometry.Rect {
+fn windows_ime_rect_from_host_rect(
+  rect : @engine.ImeHostRect,
+) -> @geometry.Rect {
   @geometry.Rect::new(x=rect.x, y=rect.y, width=rect.width, height=rect.height)
 }
 
