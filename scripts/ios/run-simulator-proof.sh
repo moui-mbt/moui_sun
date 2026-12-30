@@ -16,6 +16,10 @@ INSTALL_TIMEOUT_SECONDS=60
 INSTALL_ATTEMPTS=3
 LAUNCH_TIMEOUT_SECONDS=120
 CONTAINER_TIMEOUT_SECONDS=30
+REPORT_TIMEOUT_SECONDS=20
+POLL_INTERVAL_MS=500
+LISTING_TIMEOUT_MS=5000
+EVIDENCE_TIMEOUT_SECONDS=60
 CLEANUP_TIMEOUT_SECONDS=30
 INSTALLED=0
 UDID=""
@@ -36,6 +40,9 @@ rm -f \
   "$ARTIFACT_DIR/proof-console.log" \
   "$ARTIFACT_DIR/proof-console-run1.log" \
   "$ARTIFACT_DIR/proof-console-run2.log" \
+  "$ARTIFACT_DIR/simulator-evidence-run1.json" \
+  "$ARTIFACT_DIR/simulator-evidence-run2.json" \
+  "$ARTIFACT_DIR/simulator-evidence.json" \
   "$DEVICE_JSON_PATH"
 
 run_bounded() {
@@ -116,16 +123,34 @@ fail_capability() {
 
 write_skip() {
   local reason="$1"
-  cat >"$ARTIFACT_DIR/proof.json" <<JSON
-{
-  "schemaVersion": 1,
-  "kind": "moui-sun-ios-simulator-proof",
-  "status": "skipped",
-  "reason": "${reason//\"/\\\"}",
-  "evidenceBoundary": "compile-and-simulator-route-not-physical-device-L3"
-}
-JSON
-  printf '%s\n' "$reason" >"$ARTIFACT_DIR/proof-console.log"
+  node - "$ARTIFACT_DIR/proof.json" "$reason" <<'NODE'
+const fs = require("node:fs");
+const [out, reason] = process.argv.slice(2);
+const report = {
+  schemaVersion: 1,
+  kind: "moui-sun-ios-simulator-proof",
+  status: "skipped",
+  reason: `SKIP: ${reason}`,
+  evidenceBoundary: "compile-and-simulator-route-not-physical-device-L3",
+};
+fs.writeFileSync(out, `${JSON.stringify(report, null, 2)}\n`);
+NODE
+  node "$ROOT/tools/validate-ios-route-report.mjs" "$ARTIFACT_DIR/proof.json" >/dev/null
+  node - "$ARTIFACT_DIR/a11y.json" "$reason" <<'NODE'
+const fs = require("node:fs");
+const [out, reason] = process.argv.slice(2);
+const report = {
+  schemaVersion: 1,
+  kind: "moui-sun-ios-a11y-proof",
+  status: "skipped",
+  reason: `SKIP: iOS UIKit runtime unavailable: ${reason}`,
+  evidenceBoundary:
+    "ios-simulator-uikit-runtime-query-action-not-voiceover-not-inspector-not-screen-reader-not-physical-device-L3",
+};
+fs.writeFileSync(out, JSON.stringify(report));
+NODE
+  node "$ROOT/tools/validate-ios-a11y-report.mjs" "$ARTIFACT_DIR/a11y.json" >/dev/null
+  printf 'SKIP: %s\n' "$reason" >"$ARTIFACT_DIR/proof-console.log"
   write_capability_skip "$reason"
   echo "SKIP: $reason" >&2
   exit 0
@@ -248,25 +273,38 @@ for RUN in 1 2; do
   cat "$ARTIFACT_DIR/proof-console-run${RUN}.log"
   if [[ "$RUN" == "1" ]]; then RUN_1_STATUS="$LAUNCH_STATUS"; else RUN_2_STATUS="$LAUNCH_STATUS"; fi
 
-  CONTAINER="$(run_bounded "$CONTAINER_TIMEOUT_SECONDS" \
-    xcrun simctl get_app_container "$UDID" "$BUNDLE_ID" data 2>/dev/null || true)"
-  PROOF_REPORT="$CONTAINER/Documents/ios-proof.json"
-  CAPABILITY_REPORT="$CONTAINER/Documents/ios-capabilities.json"
-  A11Y_REPORT="$CONTAINER/Documents/ios-a11y.json"
-  if [[ -z "$CONTAINER" || ! -f "$PROOF_REPORT" ]]; then
-    write_failure_proof "the proof app did not write Documents/ios-proof.json" \
+  RESULT_OUT="$ARTIFACT_DIR/simulator-evidence-run${RUN}.json"
+  set +e
+  INSPECTION_OUTPUT="$(run_bounded "$EVIDENCE_TIMEOUT_SECONDS" \
+    node "$ROOT/scripts/ios/collect-simulator-evidence.mjs" \
+      --udid "$UDID" \
+      --bundle-id "$BUNDLE_ID" \
+      --artifact-dir "$ARTIFACT_DIR" \
+      --run "$RUN" \
+      --launch-status "$LAUNCH_STATUS" \
+      --console-log "$ARTIFACT_DIR/proof-console-run${RUN}.log" \
+      --container-timeout-seconds "$CONTAINER_TIMEOUT_SECONDS" \
+      --report-timeout-seconds "$REPORT_TIMEOUT_SECONDS" \
+      --poll-interval-ms "$POLL_INTERVAL_MS" \
+      --listing-timeout-ms "$LISTING_TIMEOUT_MS" \
+      --result-out "$RESULT_OUT" 2>&1)"
+  INSPECTION_STATUS=$?
+  set -e
+  printf '%s\n' "$INSPECTION_OUTPUT"
+  if [[ "$INSPECTION_STATUS" != "0" ]]; then
+    COLLECTION_REASON="evidence collection result unavailable"
+    if [[ -f "$RESULT_OUT" ]]; then
+      COLLECTION_REASON="$(node - "$RESULT_OUT" <<'NODE'
+const fs = require("node:fs");
+const result = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+process.stdout.write(`${result.stage}: ${result.reason}`);
+NODE
+)"
+    fi
+    write_failure_proof "simulator launch ${RUN} evidence collection failed: ${COLLECTION_REASON}" \
       "$LAUNCH_STATUS" "launch-${RUN}"
-    fail_capability "simulator launch ${RUN} did not write Documents/ios-proof.json (launch status ${LAUNCH_STATUS})"
+    fail_capability "simulator launch ${RUN} evidence collection failed (${COLLECTION_REASON}); launch status ${LAUNCH_STATUS}"
   fi
-  cp "$PROOF_REPORT" "$ARTIFACT_DIR/proof-run${RUN}.json"
-  if [[ ! -f "$CAPABILITY_REPORT" ]]; then
-    fail_capability "simulator launch ${RUN} did not write Documents/ios-capabilities.json (launch status ${LAUNCH_STATUS})"
-  fi
-  cp "$CAPABILITY_REPORT" "$ARTIFACT_DIR/capabilities-run${RUN}.json"
-  if [[ ! -f "$A11Y_REPORT" ]]; then
-    fail_capability "simulator launch ${RUN} did not write Documents/ios-a11y.json (launch status ${LAUNCH_STATUS})"
-  fi
-  cp "$A11Y_REPORT" "$ARTIFACT_DIR/a11y-run${RUN}.json"
 done
 
 {
@@ -277,72 +315,55 @@ done
 } >"$ARTIFACT_DIR/proof-console.log"
 
 cp "$ARTIFACT_DIR/proof-run1.json" "$ARTIFACT_DIR/proof.json"
+cp "$ARTIFACT_DIR/a11y-run1.json" "$ARTIFACT_DIR/a11y.json"
 
 if [[ "$RUN_1_STATUS" != "0" || "$RUN_2_STATUS" != "0" ]]; then
   fail_capability "simulator launches exited with statuses ${RUN_1_STATUS} and ${RUN_2_STATUS}; capability evidence was not finalized"
 fi
 
-set +e
-PROOF_COMPARE="$(node - "$ARTIFACT_DIR/proof-run1.json" "$ARTIFACT_DIR/proof-run2.json" <<'NODE'
-const fs = require("node:fs");
-const left = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
-const right = JSON.parse(fs.readFileSync(process.argv[3], "utf8"));
-const canonical = value => {
-  if (Array.isArray(value)) return value.map(canonical);
-  if (value && typeof value === "object") {
-    return Object.fromEntries(
-      Object.keys(value)
-        .sort()
-        .map(key => [key, canonical(value[key])]),
-    );
-  }
-  return value;
-};
-const equal = JSON.stringify(canonical(left)) === JSON.stringify(canonical(right));
-console.log(`proofReportsEqual=${equal}`);
-console.log(`proofStatus=${left.status ?? "unknown"}`);
-console.log(`proofFailure=${left.failure ?? ""}`);
-process.exit(equal && left.status === "passed" && right.status === "passed" ? 0 : 1);
-NODE
-)"
-PROOF_COMPARE_STATUS=$?
-set -e
-printf '%s\n' "$PROOF_COMPARE"
-if [[ "$PROOF_COMPARE_STATUS" != "0" ||
-      "$PROOF_COMPARE" != $'proofReportsEqual=true\nproofStatus=passed\nproofFailure=' ]]; then
-  fail_capability "route proof reports differed between launches or did not pass; see proof-run1.json and proof-run2.json"
+if ! node "$ROOT/tools/validate-ios-route-report.mjs" \
+  "$ARTIFACT_DIR/proof-run1.json" \
+  --repeat "$ARTIFACT_DIR/proof-run2.json"; then
+  fail_capability "raw route proof reports failed strict validation or repeat comparison"
+fi
+if ! node "$ROOT/tools/validate-ios-route-report.mjs" \
+  "$ARTIFACT_DIR/proof.json"; then
+  fail_capability "finalized route proof report failed strict validation"
 fi
 
+if ! node "$ROOT/tools/validate-ios-capability-report.mjs" \
+  "$ARTIFACT_DIR/capabilities-run1.json" --allow-raw-runtime; then
+  fail_capability "raw capability report from launch 1 failed strict validation"
+fi
+if ! node "$ROOT/tools/validate-ios-capability-report.mjs" \
+  "$ARTIFACT_DIR/capabilities-run2.json" --allow-raw-runtime; then
+  fail_capability "raw capability report from launch 2 failed strict validation"
+fi
 if ! cmp -s "$ARTIFACT_DIR/capabilities-run1.json" "$ARTIFACT_DIR/capabilities-run2.json"; then
   fail_capability "capability report bytes differed between simulator launch runs"
 fi
 
-cp "$ARTIFACT_DIR/a11y-run1.json" "$ARTIFACT_DIR/a11y.json"
-if ! cmp -s "$ARTIFACT_DIR/a11y-run1.json" "$ARTIFACT_DIR/a11y-run2.json"; then
-  fail_capability "iOS accessibility proof bytes differed between simulator launch runs"
+if ! node "$ROOT/tools/validate-ios-a11y-report.mjs" \
+  "$ARTIFACT_DIR/a11y-run1.json" \
+  --repeat "$ARTIFACT_DIR/a11y-run2.json"; then
+  fail_capability "raw iOS accessibility runtime reports failed strict validation or byte-repeat comparison"
 fi
+if ! node "$ROOT/tools/validate-ios-a11y-report.mjs" \
+  "$ARTIFACT_DIR/a11y.json"; then
+  fail_capability "finalized iOS accessibility runtime report failed strict validation"
+fi
+
 node - "$ARTIFACT_DIR/a11y.json" <<'NODE'
 const fs = require("node:fs");
 const report = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
-if (report.schemaVersion !== 1 || report.kind !== "moui-sun-ios-a11y-proof") {
-  console.error(`iOS accessibility report has an unexpected schema/kind: ${JSON.stringify(report)}`);
-  process.exit(1);
-}
-if (!String(report.evidenceBoundary ?? "").includes("not-voiceover")) {
-  console.error("iOS accessibility report must declare its not-VoiceOver evidence boundary");
-  process.exit(1);
-}
+console.log(`iOS accessibility runtime proof status=${report.status}`);
+console.log(`  boundary=${report.evidenceBoundary}`);
 if (report.status === "passed") {
-  console.log("iOS accessibility proof: passed (UIKit seam observed; no VoiceOver/inspector claim)");
-} else if (report.status === "skipped") {
-  if (typeof report.reason !== "string" || !report.reason.startsWith("SKIP:")) {
-    console.error("skipped iOS accessibility report must carry an explicit SKIP: reason");
-    process.exit(1);
-  }
-  console.log(`iOS accessibility proof: SKIP: ${report.reason}`);
+  console.log(`  repeatDigest=${report.repeatDigest}`);
+  console.log(`  activationTreeUnchanged=${report.observation.activation.treeUnchanged}`);
+  console.log(`  queuedActionsAfterActivation=${report.observation.activation.queueAfterCount}`);
 } else {
-  console.error(`iOS accessibility proof status is ${report.status ?? "unknown"}; expected passed or skipped`);
-  process.exit(1);
+  console.log(`  reason=${report.reason}`);
 }
 NODE
 
@@ -362,7 +383,8 @@ if [[ "$FINALIZE_STATUS" != "0" ]]; then
 fi
 
 if ! node "$ROOT/tools/validate-ios-capability-report.mjs" \
-  "$ARTIFACT_DIR/capabilities.json"; then
+  "$ARTIFACT_DIR/capabilities.json" \
+  --matrix tests/parity/matrix.json; then
   fail_capability "finalized capability report failed schema and boundary validation"
 fi
 
@@ -378,7 +400,161 @@ if (report.failure) console.log(`  failure=${report.failure}`);
 process.exit(report.status === "passed" ? 0 : 1);
 NODE
 
+node - "$ARTIFACT_DIR" "$ARTIFACT_DIR/simulator-evidence.json" \
+  "$RUN_1_STATUS" "$RUN_2_STATUS" <<'NODE'
+const crypto = require("node:crypto");
+const fs = require("node:fs");
+const path = require("node:path");
+
+const [artifactDir, outputPath, launchStatus1, launchStatus2] = process.argv.slice(2);
+const read = name => fs.readFileSync(path.join(artifactDir, name));
+const readJson = name => JSON.parse(read(name).toString("utf8"));
+const sha256 = bytes => crypto.createHash("sha256").update(bytes).digest("hex");
+const canonicalValue = value => {
+  if (Array.isArray(value)) return value.map(canonicalValue);
+  if (value && typeof value === "object") {
+    return Object.fromEntries(
+      Object.keys(value)
+        .sort()
+        .map(key => [key, canonicalValue(value[key])]),
+    );
+  }
+  return value;
+};
+const canonicalSha256 = report =>
+  crypto.createHash("sha256")
+    .update(Buffer.from(JSON.stringify(canonicalValue(report)), "utf8"))
+    .digest("hex");
+
+const device = readJson("simulator-device.json");
+const routeRun1 = readJson("proof-run1.json");
+const routeRun2 = readJson("proof-run2.json");
+const routeFinal = readJson("proof.json");
+const capabilityRun1 = readJson("capabilities-run1.json");
+const capabilityRun2 = readJson("capabilities-run2.json");
+const capabilityFinal = readJson("capabilities.json");
+const accessibilityRun1 = readJson("a11y-run1.json");
+const accessibilityRun2 = readJson("a11y-run2.json");
+const accessibilityFinal = readJson("a11y.json");
+const collectionRun1 = readJson("simulator-evidence-run1.json");
+const collectionRun2 = readJson("simulator-evidence-run2.json");
+
+const selectedFiles = [
+  "build.json",
+  "simulator-device.json",
+  "proof-run1.json",
+  "proof-run2.json",
+  "proof.json",
+  "capabilities-run1.json",
+  "capabilities-run2.json",
+  "capabilities.json",
+  "a11y-run1.json",
+  "a11y-run2.json",
+  "a11y.json",
+  "proof-console-run1.log",
+  "proof-console-run2.log",
+  "proof-console.log",
+  "simulator-evidence-run1.json",
+  "simulator-evidence-run2.json",
+];
+const artifacts = selectedFiles.map(name => {
+  const bytes = read(name);
+  return { name, bytes: bytes.length, sha256: sha256(bytes) };
+});
+
+const launch = (run, status, collection) => ({
+  run,
+  launchStatus: Number(status),
+  consoleLog: `proof-console-run${run}.log`,
+  collectionResult: `simulator-evidence-run${run}.json`,
+  collectionStatus: collection.status,
+  collectionStage: collection.stage,
+  resolvedContainer: collection.resolvedContainerPath ?? null,
+  documentsPath: collection.documentsPath ?? null,
+  rawFiles: collection.files.map(file => ({
+    documentName: file.documentName,
+    artifact: path.basename(file.artifactPath),
+    state: file.state,
+    reportStatus: file.reportStatus ?? null,
+    bytes: file.bytes,
+  })),
+});
+
+const repeats = [
+  {
+    documentName: "ios-proof.json",
+    rawRun1: "proof-run1.json",
+    rawRun2: "proof-run2.json",
+    finalized: "proof.json",
+    status: routeFinal.status,
+    rawRun1Sha256: sha256(read("proof-run1.json")),
+    rawRun2Sha256: sha256(read("proof-run2.json")),
+    finalizedSha256: sha256(read("proof.json")),
+    bytesIdentical: read("proof-run1.json").equals(read("proof-run2.json")),
+    canonicalRun1Sha256: canonicalSha256(routeRun1),
+    canonicalRun2Sha256: canonicalSha256(routeRun2),
+    canonicalIdentical: canonicalSha256(routeRun1) === canonicalSha256(routeRun2),
+  },
+  {
+    documentName: "ios-capabilities.json",
+    rawRun1: "capabilities-run1.json",
+    rawRun2: "capabilities-run2.json",
+    finalized: "capabilities.json",
+    status: capabilityFinal.status,
+    rawRun1Sha256: sha256(read("capabilities-run1.json")),
+    rawRun2Sha256: sha256(read("capabilities-run2.json")),
+    finalizedSha256: sha256(read("capabilities.json")),
+    bytesIdentical: read("capabilities-run1.json").equals(read("capabilities-run2.json")),
+    canonicalRun1Sha256: canonicalSha256(capabilityRun1),
+    canonicalRun2Sha256: canonicalSha256(capabilityRun2),
+    canonicalIdentical: canonicalSha256(capabilityRun1) === canonicalSha256(capabilityRun2),
+  },
+  {
+    documentName: "ios-a11y.json",
+    rawRun1: "a11y-run1.json",
+    rawRun2: "a11y-run2.json",
+    finalized: "a11y.json",
+    status: accessibilityFinal.status,
+    repeatDigest: accessibilityFinal.repeatDigest ?? null,
+    evidenceBoundary: accessibilityFinal.evidenceBoundary,
+    rawRun1Sha256: sha256(read("a11y-run1.json")),
+    rawRun2Sha256: sha256(read("a11y-run2.json")),
+    finalizedSha256: sha256(read("a11y.json")),
+    bytesIdentical: read("a11y-run1.json").equals(read("a11y-run2.json")),
+    canonicalRun1Sha256: canonicalSha256(accessibilityRun1),
+    canonicalRun2Sha256: canonicalSha256(accessibilityRun2),
+    canonicalIdentical: canonicalSha256(accessibilityRun1) === canonicalSha256(accessibilityRun2),
+  },
+];
+
+const metadata = {
+  schemaVersion: 1,
+  kind: "moui-sun-ios-simulator-evidence-summary",
+  simulator: {
+    simulatorUdid: device.simulatorUdid,
+    runtimeIdentifier: device.runtimeIdentifier,
+    deviceName: device.deviceName,
+    deviceTypeIdentifier: device.deviceTypeIdentifier ?? "",
+  },
+  launches: [
+    launch(1, launchStatus1, collectionRun1),
+    launch(2, launchStatus2, collectionRun2),
+  ],
+  repeats,
+  artifacts,
+};
+fs.writeFileSync(outputPath, `${JSON.stringify(metadata, null, 2)}\n`);
+console.log(`MOUI_IOS_REPEAT_METADATA path=${outputPath}`);
+for (const repeat of repeats) {
+  console.log(
+    `MOUI_IOS_REPEAT_REPORT name=${repeat.documentName} status=${repeat.status} bytesIdentical=${repeat.bytesIdentical} canonicalIdentical=${repeat.canonicalIdentical}${repeat.repeatDigest ? ` repeatDigest=${repeat.repeatDigest}` : ""}`,
+  );
+}
+NODE
+
 echo "iOS simulator proof artifacts:"
 echo "  $ARTIFACT_DIR/proof.json"
 echo "  $ARTIFACT_DIR/capabilities.json"
+echo "  $ARTIFACT_DIR/a11y.json"
 echo "  $ARTIFACT_DIR/simulator-device.json"
+echo "  $ARTIFACT_DIR/simulator-evidence.json"

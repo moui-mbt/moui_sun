@@ -128,77 +128,172 @@ static uint64_t hash_cgimage(CGImageRef image,
   return top_down;
 }
 
-static NSString *documents_directory(void) {
+static BOOL resolve_documents_directory(NSString **out_directory,
+                                        NSString **out_error) {
   NSArray<NSString *> *paths = NSSearchPathForDirectoriesInDomains(
       NSDocumentDirectory, NSUserDomainMask, YES);
-  return paths.count > 0 ? paths[0] : NSTemporaryDirectory();
+  if (paths.count == 0 || paths[0].length == 0) {
+    *out_directory = nil;
+    *out_error = @"NSDocumentDirectory returned no sandbox Documents path; "
+                 @"no temporary-directory fallback is permitted";
+    return NO;
+  }
+  NSString *directory = paths[0];
+  BOOL is_directory = NO;
+  if (![[NSFileManager defaultManager] fileExistsAtPath:directory
+                                              isDirectory:&is_directory] ||
+      !is_directory) {
+    *out_directory = nil;
+    *out_error = [NSString stringWithFormat:
+                                  @"resolved sandbox Documents path is not "
+                                  @"an existing directory: %@",
+                                  directory];
+    return NO;
+  }
+  *out_directory = directory;
+  *out_error = nil;
+  return YES;
 }
 
-static void write_report(NSDictionary *report) {
-  NSString *directory = documents_directory();
-  NSString *path =
-      [directory stringByAppendingPathComponent:@"ios-proof.json"];
+static NSString *report_path(NSString *directory, NSString *filename) {
+  if (directory != nil) {
+    return [directory stringByAppendingPathComponent:filename];
+  }
+  return [@"Documents/" stringByAppendingPathComponent:filename];
+}
+
+static BOOL write_report_data(NSData *data,
+                              NSString *directory,
+                              NSString *directory_error,
+                              NSString *filename,
+                              const char *tag,
+                              NSString **out_path,
+                              NSUInteger *out_bytes,
+                              NSString **out_error) {
+  NSString *path = report_path(directory, filename);
+  const NSUInteger byte_count = data == nil ? 0u : data.length;
+  *out_path = path;
+  *out_bytes = byte_count;
+  if (directory_error != nil) {
+    *out_error = directory_error;
+    fprintf(stderr,
+            "MOUI_IOS_%s_REPORT path=%s bytes=%lu result=failed error=%s\n",
+            tag, path.UTF8String, (unsigned long)byte_count,
+            directory_error.UTF8String);
+    return NO;
+  }
   NSError *error = nil;
-  NSData *data = [NSJSONSerialization dataWithJSONObject:report
-                                                 options:NSJSONWritingPrettyPrinted
-                                                   error:&error];
-  if (data == nil) {
-    fprintf(stderr, "MOUI_IOS_PROOF report serialization failed: %s\n",
-            error.localizedDescription.UTF8String);
-    return;
+  const BOOL written = [data writeToFile:path
+                                 options:NSDataWritingAtomic
+                                   error:&error];
+  if (written) {
+    *out_error = nil;
+    printf("MOUI_IOS_%s_REPORT path=%s bytes=%lu result=written\n", tag,
+           path.UTF8String, (unsigned long)byte_count);
+    fflush(stdout);
+    return YES;
   }
-  if (![data writeToFile:path atomically:YES]) {
-    fprintf(stderr, "MOUI_IOS_PROOF report write failed: %s\n",
-            path.UTF8String);
-  }
+  *out_error = error == nil
+                   ? @"unknown atomic write failure"
+                   : error.localizedDescription;
+  fprintf(stderr,
+          "MOUI_IOS_%s_REPORT path=%s bytes=%lu result=failed error=%s\n",
+          tag, path.UTF8String, (unsigned long)byte_count,
+          out_error.UTF8String);
+  return NO;
 }
 
-static BOOL write_capability_report(void) {
-  NSString *directory = documents_directory();
-  NSString *path =
-      [directory stringByAppendingPathComponent:@"ios-capabilities.json"];
+static BOOL write_report(NSDictionary *report,
+                         NSString *directory,
+                         NSString *directory_error,
+                         NSString **out_path,
+                         NSUInteger *out_bytes,
+                         NSString **out_error) {
+  NSString *path = report_path(directory, @"ios-proof.json");
+  NSError *serialization_error = nil;
+  NSData *data =
+      [NSJSONSerialization dataWithJSONObject:report
+                                      options:NSJSONWritingPrettyPrinted
+                                        error:&serialization_error];
+  if (data == nil) {
+    *out_path = path;
+    *out_bytes = 0u;
+    *out_error = serialization_error == nil
+                     ? @"unknown report serialization failure"
+                     : serialization_error.localizedDescription;
+    fprintf(stderr,
+            "MOUI_IOS_PROOF_REPORT path=%s bytes=0 result=failed error=%s\n",
+            path.UTF8String, out_error.UTF8String);
+    return NO;
+  }
+  return write_report_data(data, directory, directory_error, @"ios-proof.json",
+                           "PROOF", out_path, out_bytes, out_error);
+}
+
+static BOOL write_capability_report(NSString *directory,
+                                    NSString *directory_error,
+                                    NSString **out_path,
+                                    NSUInteger *out_bytes,
+                                    NSString **out_error) {
   const moonbit_bytes_t bytes = moui_ios_capability_report();
   const int32_t length = moui_ios_capability_report_length();
   if (bytes == NULL || length <= 0) {
+    *out_path = report_path(directory, @"ios-capabilities.json");
+    *out_bytes = 0u;
+    *out_error =
+        [NSString stringWithFormat:@"report bytes are unavailable "
+                                   @"(length=%d)",
+                                   length];
     fprintf(stderr,
-            "MOUI_IOS_CAPABILITY report bytes are unavailable (length=%d)\n",
-            length);
+            "MOUI_IOS_CAPABILITY_REPORT path=%s bytes=0 result=failed error=%s\n",
+            out_path.UTF8String, out_error.UTF8String);
     return NO;
   }
   NSData *data = [NSData dataWithBytes:(const void *)bytes
                                 length:(NSUInteger)length];
-  if (data == nil || ![data writeToFile:path atomically:YES]) {
-    fprintf(stderr, "MOUI_IOS_CAPABILITY report write failed: %s\n",
-            path.UTF8String);
-    return NO;
-  }
-  return YES;
+  return write_report_data(data, directory, directory_error,
+                           @"ios-capabilities.json", "CAPABILITY", out_path,
+                           out_bytes, out_error);
 }
 
-static BOOL write_a11y_report(void) {
-  NSString *directory = documents_directory();
-  NSString *path =
-      [directory stringByAppendingPathComponent:@"ios-a11y.json"];
+static BOOL write_a11y_report(NSString *directory,
+                              NSString *directory_error,
+                              NSString **out_path,
+                              NSUInteger *out_bytes,
+                              NSString **out_error) {
   const moonbit_bytes_t bytes = moui_ios_a11y_report();
   const int32_t length = moui_ios_a11y_report_length();
   if (bytes == NULL || length <= 0) {
+    *out_path = report_path(directory, @"ios-a11y.json");
+    *out_bytes = 0u;
+    *out_error =
+        [NSString stringWithFormat:@"report bytes are unavailable "
+                                   @"(length=%d)",
+                                   length];
     fprintf(stderr,
-            "MOUI_IOS_A11Y report bytes are unavailable (length=%d)\n",
-            length);
+            "MOUI_IOS_A11Y_REPORT path=%s bytes=0 result=failed error=%s\n",
+            out_path.UTF8String, out_error.UTF8String);
     return NO;
   }
   NSData *data = [NSData dataWithBytes:(const void *)bytes
                                 length:(NSUInteger)length];
-  if (data == nil || ![data writeToFile:path atomically:YES]) {
-    fprintf(stderr, "MOUI_IOS_A11Y report write failed: %s\n",
-            path.UTF8String);
-    return NO;
-  }
-  return YES;
+  return write_report_data(data, directory, directory_error, @"ios-a11y.json",
+                           "A11Y", out_path, out_bytes, out_error);
 }
 
 static int run_proof(void) {
   moonbit_init();
+
+  NSString *documents_directory = nil;
+  NSString *documents_error = nil;
+  const BOOL documents_resolved = resolve_documents_directory(
+      &documents_directory, &documents_error);
+  if (!documents_resolved) {
+    fprintf(stderr,
+            "MOUI_IOS_DOCUMENTS_RESOLUTION_FAILED path=Documents result=failed "
+            "error=%s\n",
+            documents_error.UTF8String);
+  }
 
   const int32_t logical_width = moui_ios_proof_logical_width();
   const int32_t logical_height = moui_ios_proof_logical_height();
@@ -271,6 +366,82 @@ static int run_proof(void) {
                          coretext_status];
   }
 
+  // The route proof readback is complete. Run the 17 capability scenes now
+  // through the same CPU/CoreText host surface, then copy the raw report for
+  // the runner to finalize with the observed Xcode/runtime/device metadata.
+  const int32_t capability_status = moui_ios_capabilities_run(
+      (uint64_t)(__bridge void *)view,
+      (uint64_t)(__bridge void *)layer,
+      (double)scale);
+  NSString *capability_report_path = nil;
+  NSUInteger capability_report_bytes = 0u;
+  NSString *capability_report_error = nil;
+  const BOOL capability_report_written = write_capability_report(
+      documents_directory, documents_resolved ? nil : documents_error,
+      &capability_report_path, &capability_report_bytes,
+      &capability_report_error);
+  printf(
+      "MOUI_IOS_CAPABILITY status=%d report=%s length=%d path=%s bytes=%lu writeError=%s\n",
+      capability_status,
+      capability_report_written ? "written" : "missing",
+      moui_ios_capability_report_length(),
+      capability_report_path.UTF8String,
+      (unsigned long)capability_report_bytes,
+      capability_report_error == nil ? "" : capability_report_error.UTF8String);
+  fflush(stdout);
+  // The UIKit accessibility proof observes the real in-simulator UIKit
+  // objects. A non-NativeReady host still writes an explicit skipped report;
+  // failed or missing report evidence fails the proof app closed.
+  const int32_t a11y_status = moui_ios_a11y_run(
+      (uint64_t)(__bridge void *)view);
+  NSString *a11y_report_path = nil;
+  NSUInteger a11y_report_bytes = 0u;
+  NSString *a11y_report_error = nil;
+  const BOOL a11y_report_written = write_a11y_report(
+      documents_directory, documents_resolved ? nil : documents_error,
+      &a11y_report_path, &a11y_report_bytes, &a11y_report_error);
+  printf(
+      "MOUI_IOS_A11Y status=%d report=%s length=%d path=%s bytes=%lu writeError=%s\n",
+      a11y_status,
+      a11y_report_written ? "written" : "missing",
+      moui_ios_a11y_report_length(),
+      a11y_report_path.UTF8String,
+      (unsigned long)a11y_report_bytes,
+      a11y_report_error == nil ? "" : a11y_report_error.UTF8String);
+  fflush(stdout);
+
+  const BOOL route_proof_passed = [status isEqualToString:@"passed"];
+  if (route_proof_passed) {
+    if (!documents_resolved) {
+      status = @"failed";
+      failure = [NSString
+          stringWithFormat:@"Documents directory resolution failed: %@",
+                           documents_error];
+    } else if (capability_status != 0) {
+      status = @"failed";
+      failure = [NSString stringWithFormat:@"capability scenes returned "
+                                               @"status %d",
+                                           capability_status];
+    } else if (!capability_report_written) {
+      status = @"failed";
+      failure = [NSString stringWithFormat:@"ios-capabilities.json write "
+                                               @"failed at %@: %@",
+                                           capability_report_path,
+                                           capability_report_error];
+    } else if (a11y_status != 0) {
+      status = @"failed";
+      failure = [NSString stringWithFormat:@"UIKit accessibility proof "
+                                               @"returned status %d",
+                                           a11y_status];
+    } else if (!a11y_report_written) {
+      status = @"failed";
+      failure = [NSString stringWithFormat:@"ios-a11y.json write failed at "
+                                               @"%@: %@",
+                                           a11y_report_path,
+                                           a11y_report_error];
+    }
+  }
+
   NSMutableDictionary *report = [@{
     @"schemaVersion" : @1,
     @"kind" : @"moui-sun-ios-simulator-proof",
@@ -291,46 +462,54 @@ static int run_proof(void) {
   if (failure != nil) {
     report[@"failure"] = failure;
   }
-  write_report(report);
+
+  NSString *route_report_path = nil;
+  NSUInteger route_report_bytes = 0u;
+  NSString *route_report_error = nil;
+  BOOL route_report_written = write_report(
+      report, documents_directory, documents_resolved ? nil : documents_error,
+      &route_report_path, &route_report_bytes, &route_report_error);
+  if (!route_report_written) {
+    NSString *write_failure =
+        [NSString stringWithFormat:@"ios-proof.json write failed at %@: %@",
+                                   route_report_path, route_report_error];
+    if (failure != nil) {
+      write_failure = [NSString stringWithFormat:@"%@; %@", failure,
+                                                 write_failure];
+    }
+    status = @"failed";
+    failure = write_failure;
+    report[@"status"] = status;
+    report[@"failure"] = failure;
+    if (documents_resolved) {
+      route_report_written = write_report(
+          report, documents_directory, nil, &route_report_path,
+          &route_report_bytes, &route_report_error);
+    }
+  }
 
   printf(
-      "MOUI_IOS_PROOF status=%s expected=%llu presented=%llu readback=%llu coretext=%d runtime=%s\n",
+      "MOUI_IOS_PROOF status=%s expected=%llu presented=%llu readback=%llu "
+      "coretext=%d runtime=%s reportPath=%s reportBytes=%lu reportWrite=%s\n",
       status.UTF8String,
       (unsigned long long)baseline_checksum,
       (unsigned long long)presented_checksum,
       (unsigned long long)readback_checksum,
       coretext_status,
-      runtime.UTF8String);
+      runtime.UTF8String,
+      route_report_path.UTF8String,
+      (unsigned long)route_report_bytes,
+      route_report_written ? "written" : "failed");
+  if (failure != nil || route_report_error != nil) {
+    printf("MOUI_IOS_PROOF failure=%s reportError=%s\n",
+           failure == nil ? "" : failure.UTF8String,
+           route_report_error == nil ? "" : route_report_error.UTF8String);
+  }
   fflush(stdout);
 
-  // The route proof readback is complete. Run the 17 capability scenes now
-  // through the same CPU/CoreText host surface, then copy the raw report for
-  // the runner to finalize with the observed Xcode/runtime/device metadata.
-  const int32_t capability_status = moui_ios_capabilities_run(
-      (uint64_t)(__bridge void *)view,
-      (uint64_t)(__bridge void *)layer,
-      (double)scale);
-  const BOOL capability_report_written = write_capability_report();
-  printf(
-      "MOUI_IOS_CAPABILITY status=%d report=%s length=%d\n",
-      capability_status,
-      capability_report_written ? "written" : "missing",
-      moui_ios_capability_report_length());
-  fflush(stdout);
-  // The UIKit accessibility seam proof is additional evidence only. It runs
-  // after the CPU route proof and never gates the route proof exit status;
-  // a non-NativeReady host writes an explicit skipped report instead.
-  const int32_t a11y_status = moui_ios_a11y_run(
-      (uint64_t)(__bridge void *)view);
-  const BOOL a11y_report_written = write_a11y_report();
-  printf(
-      "MOUI_IOS_A11Y status=%d report=%s length=%d\n",
-      a11y_status,
-      a11y_report_written ? "written" : "missing",
-      moui_ios_a11y_report_length());
-  fflush(stdout);
-  return [status isEqualToString:@"passed"] && capability_status == 0 &&
-                 capability_report_written
+  return [status isEqualToString:@"passed"] && route_report_written &&
+                 capability_status == 0 && capability_report_written &&
+                 a11y_status == 0 && a11y_report_written
              ? 0
              : 1;
 }
