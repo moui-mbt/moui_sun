@@ -229,3 +229,179 @@ test "nested blur geometry keeps every owner inside its own slot range" {
   assert_eq(timing_wb_i32le(Bytes::from_array(tampered), 0 * 36 + 32), 3)
   assert_eq(timing_wb_i32le(items, 0 * 36 + 32), 1)
 }
+
+///|
+test "timing identity parses optional pipeline-statistics feature flags" {
+  let legacy = SunGpuTimingIdentity::parse(
+    "llvmpipe (LLVM 20.1.2, 256 bits)\n104865800\n1.4.318\ncpu\n1.000000\n64\n",
+  ).unwrap()
+  assert_eq(legacy.pipeline_statistics_feature_supported, false)
+  assert_eq(legacy.pipeline_statistics_extension_advertised, false)
+
+  let feature = SunGpuTimingIdentity::parse(
+    "llvmpipe (LLVM 20.1.2, 256 bits)\n104865800\n1.4.318\ncpu\n1.000000\n64\n1\n0\n",
+  ).unwrap()
+  assert_eq(feature.pipeline_statistics_feature_supported, true)
+  assert_eq(feature.pipeline_statistics_extension_advertised, false)
+
+  let extension = SunGpuTimingIdentity::parse(
+    "llvmpipe (LLVM 20.1.2, 256 bits)\n104865800\n1.4.318\ncpu\n1.000000\n64\n0\n1\n",
+  ).unwrap()
+  assert_eq(extension.pipeline_statistics_feature_supported, false)
+  assert_eq(extension.pipeline_statistics_extension_advertised, true)
+
+  let malformed_feature = SunGpuTimingIdentity::parse(
+    "llvmpipe (LLVM 20.1.2, 256 bits)\n104865800\n1.4.318\ncpu\n1.000000\n64\n2\n0\n",
+  )
+  match malformed_feature {
+    Err(SunGpuTimingIdentityMismatch) => ()
+    _ => fail("malformed feature flag must fail identity parse")
+  }
+
+  let malformed_extension = SunGpuTimingIdentity::parse(
+    "llvmpipe (LLVM 20.1.2, 256 bits)\n104865800\n1.4.318\ncpu\n1.000000\n64\n0\nx\n",
+  )
+  match malformed_extension {
+    Err(SunGpuTimingIdentityMismatch) => ()
+    _ => fail("malformed extension flag must fail identity parse")
+  }
+}
+
+///|
+fn timing_wb_set_u64(
+  bytes : Array[Byte],
+  offset : Int32,
+  value : UInt64,
+) -> Unit {
+  for index in 0..<8 {
+    bytes[offset + index] = ((value >> (index * 8)) & 0xFF).to_byte()
+  }
+}
+
+///|
+fn timing_wb_stats_record(
+  available : Int32,
+  reason_code : Int32,
+  query_flags : Int32,
+  reserved : Int32,
+  counts : Array[UInt64],
+) -> Bytes {
+  let bytes : Array[Byte] = Array::make(136, (0).to_byte())
+  timing_wb_set_u64(bytes, 0, 100UL)
+  timing_wb_set_u64(bytes, 8, 125UL)
+  timing_wb_set_u64(bytes, 16, 50UL)
+  timing_wb_set_i32(bytes, 24, 1)
+  timing_wb_set_i32(bytes, 28, 0)
+  timing_wb_set_i32(bytes, 32, available)
+  timing_wb_set_i32(bytes, 36, reason_code)
+  timing_wb_set_i32(bytes, 40, query_flags)
+  timing_wb_set_i32(bytes, 44, reserved)
+  for index in 0..<11 {
+    timing_wb_set_u64(bytes, 48 + index * 8, counts[index])
+  }
+  Bytes::from_array(bytes)
+}
+
+///|
+fn timing_wb_zero_stats() -> Array[UInt64] {
+  Array::make(11, 0UL)
+}
+
+///|
+fn timing_wb_reject_stats(record : Bytes, label : String) -> Unit raise {
+  match vulkan_timing_decode_pipeline_statistics(record) {
+    Err(SunGpuTimingPipelineStatisticsInvalid) => ()
+    _ => fail("pipeline-statistics decoder must reject: \{label}")
+  }
+}
+
+///|
+test "pipeline-statistics record decodes every observed counter" {
+  let counts : Array[UInt64] = [
+    384UL, 128UL, 384UL, 0UL, 0UL, 128UL, 0UL, 200704UL, 0UL, 0UL, 0UL,
+  ]
+  let record = timing_wb_stats_record(1, 0, 0x7FF, 0, counts)
+  let stats = vulkan_timing_decode_pipeline_statistics(record).unwrap()
+  assert_eq(stats.available, true)
+  assert_eq(stats.reason_code, 0)
+  assert_eq(stats.query_flags, 0x7FF)
+  assert_eq(stats.input_assembly_vertices, 384UL)
+  assert_eq(stats.input_assembly_primitives, 128UL)
+  assert_eq(stats.vertex_shader_invocations, 384UL)
+  assert_eq(stats.geometry_shader_invocations, 0UL)
+  assert_eq(stats.geometry_shader_primitives, 0UL)
+  assert_eq(stats.clipping_invocations, 128UL)
+  assert_eq(stats.clipping_primitives, 0UL)
+  assert_eq(stats.fragment_shader_invocations, 200704UL)
+  assert_eq(stats.tessellation_control_shader_patches, 0UL)
+  assert_eq(stats.tessellation_evaluation_shader_invocations, 0UL)
+  assert_eq(stats.compute_shader_invocations, 0UL)
+  match stats.unavailable_reason() {
+    None => ()
+    Some(_) => fail("available statistics must not carry an unavailable reason")
+  }
+}
+
+///|
+test "unavailable pipeline statistics carry an explicit SKIP reason and no observations" {
+  let record = timing_wb_stats_record(0, 1, 0, 0, timing_wb_zero_stats())
+  let stats = vulkan_timing_decode_pipeline_statistics(record).unwrap()
+  assert_eq(stats.available, false)
+  assert_eq(stats.reason_code, 1)
+  assert_eq(stats.query_flags, 0)
+  assert_eq(stats.input_assembly_vertices, 0UL)
+  assert_eq(stats.fragment_shader_invocations, 0UL)
+  assert_eq(
+    stats.unavailable_reason(),
+    Some(
+      "SKIP: pipeline statistics unavailable: " +
+      "VkPhysicalDeviceFeatures.pipelineStatisticsQuery is not advertised",
+    ),
+  )
+
+  let unknown = timing_wb_stats_record(0, 2, 0, 0, timing_wb_zero_stats())
+  let unknown_stats = vulkan_timing_decode_pipeline_statistics(unknown).unwrap()
+  assert_eq(
+    unknown_stats.unavailable_reason(),
+    Some("SKIP: pipeline statistics unavailable: native reason code 2"),
+  )
+}
+
+///|
+test "pipeline-statistics decoder fails closed on malformed records" {
+  let observed : Array[UInt64] = [
+    384UL, 128UL, 384UL, 0UL, 0UL, 128UL, 0UL, 200704UL, 0UL, 0UL, 0UL,
+  ]
+
+  timing_wb_reject_stats(Bytes::make(135, 0), "short record")
+  timing_wb_reject_stats(
+    timing_wb_stats_record(2, 0, 0x7FF, 0, observed),
+    "availability word 2",
+  )
+  timing_wb_reject_stats(
+    timing_wb_stats_record(1, 0, 0x7FF, 1, observed),
+    "nonzero reserved word",
+  )
+  timing_wb_reject_stats(
+    timing_wb_stats_record(1, 1, 0x7FF, 0, observed),
+    "available record with reason code",
+  )
+  timing_wb_reject_stats(
+    timing_wb_stats_record(1, 0, 0, 0, observed),
+    "available record without query flags",
+  )
+  timing_wb_reject_stats(
+    timing_wb_stats_record(0, 0, 0, 0, timing_wb_zero_stats()),
+    "unavailable record without reason code",
+  )
+  timing_wb_reject_stats(
+    timing_wb_stats_record(0, 1, 0x7FF, 0, timing_wb_zero_stats()),
+    "unavailable record with query flags",
+  )
+  let fabricated = timing_wb_zero_stats()
+  fabricated[7] = 200704UL
+  timing_wb_reject_stats(
+    timing_wb_stats_record(0, 1, 0, 0, fabricated),
+    "unavailable record with fabricated counter slot",
+  )
+}

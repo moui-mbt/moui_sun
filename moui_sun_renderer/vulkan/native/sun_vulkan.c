@@ -97,6 +97,9 @@ typedef VkResult (*SunPfnEnumeratePhysicalDevices)(VkInstance,
 typedef void (*SunPfnGetPhysicalDeviceProperties)(
   VkPhysicalDevice,
   VkPhysicalDevicePropertiesPrefix *);
+typedef void (*SunPfnGetPhysicalDeviceFeatures)(
+  VkPhysicalDevice,
+  VkPhysicalDeviceFeatures *);
 typedef void (*SunPfnGetPhysicalDeviceQueueFamilyProperties)(
   VkPhysicalDevice,
   uint32_t *,
@@ -108,6 +111,11 @@ typedef void (*SunPfnGetPhysicalDeviceFormatProperties)(
 typedef void (*SunPfnGetPhysicalDeviceMemoryProperties)(
   VkPhysicalDevice,
   VkPhysicalDeviceMemoryProperties *);
+typedef VkResult (*SunPfnEnumerateDeviceExtensionProperties)(
+  VkPhysicalDevice,
+  const char *,
+  uint32_t *,
+  VkExtensionProperties *);
 typedef VkResult (*SunPfnCreateDevice)(VkPhysicalDevice,
                                        const VkDeviceCreateInfo *,
                                        const void *,
@@ -165,6 +173,17 @@ typedef void (*SunPfnCmdDraw)(VkCommandBuffer,
 typedef void (*SunPfnCmdWriteTimestamp)(VkCommandBuffer,
                                         uint32_t,
                                         VkQueryPool,
+                                        uint32_t);
+typedef void (*SunPfnCmdBeginQuery)(VkCommandBuffer,
+                                    VkQueryPool,
+                                    uint32_t,
+                                    VkFlags);
+typedef void (*SunPfnCmdEndQuery)(VkCommandBuffer,
+                                  VkQueryPool,
+                                  uint32_t);
+typedef void (*SunPfnCmdResetQueryPool)(VkCommandBuffer,
+                                        VkQueryPool,
+                                        uint32_t,
                                         uint32_t);
 typedef VkResult (*SunPfnCreateQueryPool)(VkDevice,
                                           const VkQueryPoolCreateInfo *,
@@ -397,10 +416,13 @@ typedef struct {
   SunPfnDestroyInstance destroy_instance;
   SunPfnEnumeratePhysicalDevices enumerate_physical_devices;
   SunPfnGetPhysicalDeviceProperties get_physical_device_properties;
+  SunPfnGetPhysicalDeviceFeatures get_physical_device_features;
   SunPfnGetPhysicalDeviceQueueFamilyProperties
     get_physical_device_queue_family_properties;
   SunPfnGetPhysicalDeviceFormatProperties get_physical_device_format_properties;
   SunPfnGetPhysicalDeviceMemoryProperties get_physical_device_memory_properties;
+  SunPfnEnumerateDeviceExtensionProperties
+    enumerate_device_extension_properties;
   SunPfnCreateDevice create_device;
   SunPfnDestroyDevice destroy_device;
   SunPfnGetDeviceQueue get_device_queue;
@@ -419,6 +441,9 @@ typedef struct {
   SunPfnCmdPushConstants cmd_push_constants;
   SunPfnCmdDraw cmd_draw;
   SunPfnCmdWriteTimestamp cmd_write_timestamp;
+  SunPfnCmdBeginQuery cmd_begin_query;
+  SunPfnCmdEndQuery cmd_end_query;
+  SunPfnCmdResetQueryPool cmd_reset_query_pool;
   SunPfnCreateQueryPool create_query_pool;
   SunPfnDestroyQueryPool destroy_query_pool;
   SunPfnGetQueryPoolResults get_query_pool_results;
@@ -532,6 +557,8 @@ typedef struct {
   float timestamp_period;
   uint32_t timestamp_valid_bits;
   uint32_t device_type_value;
+  uint32_t pipeline_statistics_feature_supported;
+  uint32_t pipeline_statistics_extension_advertised;
   char info[SUN_VK_INFO_BYTES];
   uint32_t info_len;
 } SunVkContext;
@@ -598,12 +625,16 @@ static int sun_vk_load_instance_procs(SunVkContext *context) {
   SUN_VK_LOAD(context, enumerate_physical_devices, "vkEnumeratePhysicalDevices");
   SUN_VK_LOAD(context, get_physical_device_properties,
               "vkGetPhysicalDeviceProperties");
+  SUN_VK_LOAD_OPTIONAL(context, get_physical_device_features,
+                       "vkGetPhysicalDeviceFeatures");
   SUN_VK_LOAD(context, get_physical_device_queue_family_properties,
               "vkGetPhysicalDeviceQueueFamilyProperties");
   SUN_VK_LOAD(context, get_physical_device_format_properties,
               "vkGetPhysicalDeviceFormatProperties");
   SUN_VK_LOAD(context, get_physical_device_memory_properties,
               "vkGetPhysicalDeviceMemoryProperties");
+  SUN_VK_LOAD_OPTIONAL(context, enumerate_device_extension_properties,
+                       "vkEnumerateDeviceExtensionProperties");
   SUN_VK_LOAD(context, create_device, "vkCreateDevice");
   return 1;
 }
@@ -627,6 +658,35 @@ static int sun_vk_load_device_procs(SunVkContext *context) {
   SUN_VK_LOAD(context, cmd_push_constants, "vkCmdPushConstants");
   SUN_VK_LOAD(context, cmd_draw, "vkCmdDraw");
   SUN_VK_LOAD(context, cmd_write_timestamp, "vkCmdWriteTimestamp");
+  {
+    // Query commands must be resolved through vkGetDeviceProcAddr only; the
+    // instance trampolines fault on llvmpipe. These are optional so normal
+    // proof/presentation contexts never require pipeline-statistics support.
+    void *proc = NULL;
+    if (context->api.get_device_proc != NULL) {
+      proc = context->api.get_device_proc(context->device,
+                                          "vkCmdBeginQuery");
+    }
+    if (proc != NULL) {
+      memcpy(&context->api.cmd_begin_query, &proc, sizeof(proc));
+    }
+    proc = NULL;
+    if (context->api.get_device_proc != NULL) {
+      proc = context->api.get_device_proc(context->device,
+                                          "vkCmdEndQuery");
+    }
+    if (proc != NULL) {
+      memcpy(&context->api.cmd_end_query, &proc, sizeof(proc));
+    }
+    proc = NULL;
+    if (context->api.get_device_proc != NULL) {
+      proc = context->api.get_device_proc(context->device,
+                                          "vkCmdResetQueryPool");
+    }
+    if (proc != NULL) {
+      memcpy(&context->api.cmd_reset_query_pool, &proc, sizeof(proc));
+    }
+  }
   {
     void *proc = sun_vk_lookup_device(context, "vkCreateQueryPool");
     if (proc == NULL) {
@@ -1405,7 +1465,8 @@ static int sun_vk_create_context_ex(
   const char *const *instance_extensions,
   uint32_t instance_extension_count,
   const char *const *device_extensions,
-  uint32_t device_extension_count) {
+  uint32_t device_extension_count,
+  int enable_pipeline_statistics) {
   if (out == NULL || status == NULL) {
     return 0;
   }
@@ -1599,6 +1660,42 @@ static int sun_vk_create_context_ex(
     context->timestamp_period = period;
   }
   context->timestamp_valid_bits = selected_timestamp_valid_bits;
+  if (enable_pipeline_statistics) {
+    if (context->api.get_physical_device_features != NULL) {
+      VkPhysicalDeviceFeatures available_features;
+      memset(&available_features, 0, sizeof(available_features));
+      context->api.get_physical_device_features(selected,
+                                                &available_features);
+      context->pipeline_statistics_feature_supported =
+        available_features.pipelineStatisticsQuery != 0 ? 1u : 0u;
+    }
+    if (context->api.enumerate_device_extension_properties != NULL) {
+      uint32_t extension_count = 0;
+      if (context->api.enumerate_device_extension_properties(
+            selected, NULL, &extension_count, NULL) == VK_SUCCESS &&
+          extension_count > 0) {
+        VkExtensionProperties *extensions =
+          (VkExtensionProperties *) calloc(extension_count,
+                                           sizeof(*extensions));
+        if (extensions != NULL) {
+          uint32_t written = extension_count;
+          if (context->api.enumerate_device_extension_properties(
+                selected, NULL, &written, extensions) == VK_SUCCESS &&
+              written <= extension_count) {
+            for (uint32_t extension_index = 0;
+                 extension_index < written; extension_index++) {
+              if (strcmp(extensions[extension_index].extensionName,
+                         "VK_EXT_pipeline_statistics_query") == 0) {
+                context->pipeline_statistics_extension_advertised = 1u;
+                break;
+              }
+            }
+          }
+          free(extensions);
+        }
+      }
+    }
+  }
   float priority = 1.0f;
   VkDeviceQueueCreateInfo queue_info;
   memset(&queue_info, 0, sizeof(queue_info));
@@ -1611,14 +1708,62 @@ static int sun_vk_create_context_ex(
   device_info.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
   device_info.queueCreateInfoCount = 1;
   device_info.pQueueCreateInfos = &queue_info;
-  device_info.enabledExtensionCount = device_extension_count;
-  device_info.ppEnabledExtensionNames = device_extensions;
-  if (context->api.create_device(context->physical_device, &device_info, NULL,
-                                 &context->device) != VK_SUCCESS) {
+  const char *stats_extension_name[1] = {
+    "VK_EXT_pipeline_statistics_query",
+  };
+  const char *const *enabled_extensions = device_extensions;
+  uint32_t enabled_extension_count = device_extension_count;
+  const char **combined_extensions = NULL;
+  if (enable_pipeline_statistics &&
+      context->pipeline_statistics_extension_advertised != 0) {
+    if (device_extensions == NULL || device_extension_count == 0) {
+      enabled_extensions = stats_extension_name;
+      enabled_extension_count = 1;
+    } else {
+      combined_extensions =
+        (const char **) calloc(device_extension_count + 1,
+                               sizeof(*combined_extensions));
+      if (combined_extensions == NULL) {
+        sun_vk_copy_info(context, "Vulkan device extension list allocation failed");
+        *status = SUN_VK_INIT_FAILED;
+        *out = context;
+        return 0;
+      }
+      for (uint32_t extension_index = 0;
+           extension_index < device_extension_count; extension_index++) {
+        combined_extensions[extension_index] =
+          device_extensions[extension_index];
+      }
+      combined_extensions[device_extension_count] =
+        stats_extension_name[0];
+      enabled_extensions = (const char *const *) combined_extensions;
+      enabled_extension_count = device_extension_count + 1;
+    }
+  }
+  device_info.enabledExtensionCount = enabled_extension_count;
+  device_info.ppEnabledExtensionNames = enabled_extensions;
+  VkPhysicalDeviceFeatures enabled_features;
+  memset(&enabled_features, 0, sizeof(enabled_features));
+  if (enable_pipeline_statistics &&
+      context->pipeline_statistics_feature_supported) {
+    enabled_features.pipelineStatisticsQuery = 1u;
+    device_info.pEnabledFeatures = &enabled_features;
+  }
+  VkResult device_result =
+    context->api.create_device(context->physical_device, &device_info, NULL,
+                               &context->device);
+  free(combined_extensions);
+  if (device_result != VK_SUCCESS) {
     if (device_extension_count > 0) {
       sun_vk_copy_info(
         context,
         "Vulkan swapchain device extension unavailable (device creation failed)");
+      *status = SUN_VK_UNSUPPORTED;
+    } else if (enable_pipeline_statistics &&
+               context->pipeline_statistics_extension_advertised != 0) {
+      sun_vk_copy_info(
+        context,
+        "Vulkan pipeline-statistics device extension unavailable");
       *status = SUN_VK_UNSUPPORTED;
     } else {
       sun_vk_copy_info(context, "Vulkan device creation failed");
@@ -1733,7 +1878,7 @@ static int sun_vk_create_context_ex(
 }
 
 static int sun_vk_create_context(SunVkContext **out, int *status) {
-  return sun_vk_create_context_ex(out, status, NULL, 0, NULL, 0);
+  return sun_vk_create_context_ex(out, status, NULL, 0, NULL, 0, 0);
 }
 
 static void sun_vk_destroy_context(SunVkContext *context) {
@@ -3797,7 +3942,7 @@ static int sun_vk_pres_create_session(uint64_t display_handle,
   SunVkContext *context = NULL;
   int context_status = SUN_VK_INIT_FAILED;
   if (!sun_vk_create_context_ex(&context, &context_status, instance_extensions,
-                                2u, device_extensions, 1)) {
+                                2u, device_extensions, 1, 0)) {
     const char *detail = context == NULL ? "" : context->info;
     int32_t presentation_status = SUN_VK_PRES_INIT_FAILED;
     if (context_status == SUN_VK_LOADER_MISSING) {
@@ -5426,9 +5571,18 @@ SUN_VK_EXPORT
 // ---------------------------------------------------------------------------
 
 #define SUN_VK_TIMING_QUERY_COUNT 2
-// Timing record layout (little-endian, 40 bytes): start_tick u64, end_tick
-// u64, submit_ns u64, query_complete u32, reserved u32.
-#define SUN_VK_TIMING_RECORD_BYTES 40
+#define SUN_VK_TIMING_PIPELINE_STATS 11
+#define SUN_VK_TIMING_PIPELINE_STATS_FLAGS 0x000007FFu
+#define SUN_VK_TIMING_PIPELINE_STATS_REASON_UNSUPPORTED 1u
+// Timing record layout (little-endian, 136 bytes): the existing 32-byte
+// timestamp header is retained byte-for-byte (start_tick u64, end_tick u64,
+// submit_ns u64, query_complete u32, reserved u32), the former 32..39 padding
+// carries stats_available u32 and reason_code u32, query flags u32 at 40,
+// reserved u32 at 44, and eleven pipeline statistics u64 values from offset
+// 48 through 135. Statistics are only interpreted when stats_available is 1;
+// unavailable records carry zeroed count slots that consumers must not report
+// as observations.
+#define SUN_VK_TIMING_RECORD_BYTES 136
 
 typedef struct {
   SunVkContext *context;
@@ -5445,6 +5599,9 @@ typedef struct {
   float blue;
   float alpha;
   VkQueryPool query_pool;
+  VkQueryPool pipeline_stats_pool;
+  uint32_t pipeline_stats_available;
+  uint32_t pipeline_stats_reason_code;
   uint8_t *items_copy;
   int32_t items_bytes;
   uint8_t *shapes_copy;
@@ -5643,6 +5800,11 @@ static void sun_vk_timing_destroy_resources(SunVkTimingSession *session) {
         context->api.destroy_query_pool != NULL) {
       context->api.destroy_query_pool(context->device, session->query_pool,
                                       NULL);
+    }
+    if (session->pipeline_stats_pool != 0 &&
+        context->api.destroy_query_pool != NULL) {
+      context->api.destroy_query_pool(context->device,
+                                      session->pipeline_stats_pool, NULL);
     }
   }
   free(session->items_copy);
@@ -6228,7 +6390,7 @@ uint64_t moui_vulkan_timing_begin(int32_t width, int32_t height, double red,
   }
   SunVkContext *context = NULL;
   int status = SUN_VK_INIT_FAILED;
-  if (!sun_vk_create_context(&context, &status)) {
+  if (!sun_vk_create_context_ex(&context, &status, NULL, 0, NULL, 0, 1)) {
     sun_vk_destroy_context(context);
     return 0;
   }
@@ -6238,7 +6400,21 @@ uint64_t moui_vulkan_timing_begin(int32_t width, int32_t height, double red,
       context->api.cmd_write_timestamp == NULL ||
       context->api.create_query_pool == NULL ||
       context->api.get_query_pool_results == NULL) {
-      sun_vk_destroy_context(context);
+    sun_vk_destroy_context(context);
+    return 0;
+  }
+  int pipeline_statistics_supported =
+    context->pipeline_statistics_feature_supported != 0 ||
+    context->pipeline_statistics_extension_advertised != 0;
+  if (pipeline_statistics_supported &&
+      (context->api.cmd_begin_query == NULL ||
+       context->api.cmd_end_query == NULL ||
+       (context->api.reset_query_pool == NULL &&
+        context->api.cmd_reset_query_pool == NULL))) {
+    // The device advertises the feature or extension, so failing here is
+    // fail-closed
+    // rather than silently reporting unavailable statistics.
+    sun_vk_destroy_context(context);
     return 0;
   }
   const char *device_name = context->info;
@@ -6369,15 +6545,40 @@ uint64_t moui_vulkan_timing_begin(int32_t width, int32_t height, double red,
       sun_vk_timing_dispose(session);
     return 0;
   }
+  if (pipeline_statistics_supported) {
+    VkQueryPoolCreateInfo stats_pool_info;
+    memset(&stats_pool_info, 0, sizeof(stats_pool_info));
+    stats_pool_info.sType = VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO;
+    stats_pool_info.queryType = VK_QUERY_TYPE_PIPELINE_STATISTICS;
+    stats_pool_info.queryCount = 1;
+    stats_pool_info.pipelineStatistics =
+      SUN_VK_TIMING_PIPELINE_STATS_FLAGS;
+    if (context->api.create_query_pool(context->device, &stats_pool_info,
+                                       NULL,
+                                       &session->pipeline_stats_pool) !=
+        VK_SUCCESS) {
+      sun_vk_timing_dispose(session);
+      return 0;
+    }
+    session->pipeline_stats_available = 1;
+    session->pipeline_stats_reason_code = 0;
+  } else {
+    session->pipeline_stats_pool = 0;
+    session->pipeline_stats_available = 0;
+    session->pipeline_stats_reason_code =
+      SUN_VK_TIMING_PIPELINE_STATS_REASON_UNSUPPORTED;
+  }
   session->initialized = 1;
   // context->info already holds "device\ndriver\napi\ntype\n"; append
-  // the timestamp fields so the MoonBit side parses one report.
+  // timestamp and feature-status fields so the MoonBit side parses one report.
   {
     size_t used = strlen(context->info);
     char tail[64];
-    snprintf(tail, sizeof(tail), "%f\n%u\n",
+    snprintf(tail, sizeof(tail), "%f\n%u\n%u\n%u\n",
              (double) context->timestamp_period,
-             context->timestamp_valid_bits);
+             context->timestamp_valid_bits,
+             context->pipeline_statistics_feature_supported,
+             context->pipeline_statistics_extension_advertised);
     size_t tail_len = strlen(tail);
     size_t copy_len = tail_len;
     if (used + tail_len >= SUN_VK_INFO_BYTES) {
@@ -6465,6 +6666,68 @@ int32_t moui_vulkan_timing_draw(uint64_t handle, moonbit_bytes_t items,
   memcpy(record + 16, &submit_ns, sizeof(submit_ns));
   memcpy(record + 24, &complete_word, sizeof(complete_word));
   memcpy(record + 28, &complete_word, sizeof(complete_word));
+  uint64_t stats[SUN_VK_TIMING_PIPELINE_STATS] = {0};
+  int stats_collected = 0;
+  if (session->pipeline_stats_available) {
+    if (context->api.reset_query_pool != NULL) {
+      if (context->api.reset_query_pool(context->device,
+                                        session->pipeline_stats_pool, 0,
+                                        1) != VK_SUCCESS) {
+        return 0;
+      }
+    }
+    VkCommandBuffer stats_command_buffer = 0;
+    if (!sun_vk_timing_allocate_command_buffer(session,
+                                               &stats_command_buffer)) {
+      return 0;
+    }
+    if (context->api.reset_query_pool == NULL) {
+      context->api.cmd_reset_query_pool(stats_command_buffer,
+                                        session->pipeline_stats_pool, 0, 1);
+    }
+    context->api.cmd_begin_query(stats_command_buffer,
+                                 session->pipeline_stats_pool, 0, 0);
+    if (item_count > 0) {
+      // The statistics command buffer re-records the same frame outside the
+      // timestamp window. The timed command stream and its two timestamp
+      // writes are untouched; this pass only bookkeeps pipeline counters.
+      sun_vk_timing_record_draws(session, stats_command_buffer,
+                                 session->width, session->height, items,
+                                 item_count, shapes);
+    }
+    context->api.cmd_end_query(stats_command_buffer,
+                               session->pipeline_stats_pool, 0);
+    uint64_t stats_submit_ns = 0;
+    if (!sun_vk_timing_submit_and_wait(session, stats_command_buffer,
+                                       &stats_submit_ns)) {
+      sun_vk_timing_free_command_buffer(session, stats_command_buffer);
+      return 0;
+    }
+    (void) stats_submit_ns;
+    sun_vk_timing_free_command_buffer(session, stats_command_buffer);
+    if (context->api.get_query_pool_results(
+          context->device, session->pipeline_stats_pool, 0, 1,
+          sizeof(stats), stats,
+          VK_QUERY_RESULT_64_BIT | VK_QUERY_RESULT_WAIT_BIT) != VK_SUCCESS) {
+      return 0;
+    }
+    stats_collected = 1;
+  }
+  uint32_t stats_available_word = session->pipeline_stats_available ? 1u : 0u;
+  uint32_t stats_reason_code = session->pipeline_stats_reason_code;
+  uint32_t stats_query_flags = stats_collected
+                                 ? SUN_VK_TIMING_PIPELINE_STATS_FLAGS
+                                 : 0u;
+  uint32_t stats_reserved = 0;
+  memcpy(record + 32, &stats_available_word, sizeof(stats_available_word));
+  memcpy(record + 36, &stats_reason_code, sizeof(stats_reason_code));
+  memcpy(record + 40, &stats_query_flags, sizeof(stats_query_flags));
+  memcpy(record + 44, &stats_reserved, sizeof(stats_reserved));
+  if (stats_collected) {
+    memcpy(record + 48, stats, sizeof(stats));
+  } else {
+    memset(record + 48, 0, sizeof(stats));
+  }
   return 1;
 }
 

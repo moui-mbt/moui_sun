@@ -22,6 +22,49 @@ pub(all) struct SunGpuFrameTiming {
   timestamp_period_ns : Double
   /// True only when both query results were available and `end >= start`.
   query_complete : Bool
+  /// Per-frame pipeline-statistics attribution from the outside-window query
+  /// pass. When `available` is false this carries only the explicit reason
+  /// code; no count field is an observation.
+  pipeline_statistics : SunGpuPipelineStatistics
+}
+
+///|
+#derive(Eq, Debug)
+pub(all) struct SunGpuPipelineStatistics {
+  available : Bool
+  reason_code : Int32
+  query_flags : Int32
+  input_assembly_vertices : UInt64
+  input_assembly_primitives : UInt64
+  vertex_shader_invocations : UInt64
+  geometry_shader_invocations : UInt64
+  geometry_shader_primitives : UInt64
+  clipping_invocations : UInt64
+  clipping_primitives : UInt64
+  fragment_shader_invocations : UInt64
+  tessellation_control_shader_patches : UInt64
+  tessellation_evaluation_shader_invocations : UInt64
+  compute_shader_invocations : UInt64
+}
+
+///|
+/// Explicit unavailable reason suitable for a report's `SKIP:` marker.
+/// Returns `None` only when statistics were actually observed.
+pub fn SunGpuPipelineStatistics::unavailable_reason(
+  self : SunGpuPipelineStatistics,
+) -> String? {
+  if self.available {
+    return None
+  }
+  match self.reason_code {
+    1 =>
+      Some(
+        "SKIP: pipeline statistics unavailable: " +
+        "VkPhysicalDeviceFeatures.pipelineStatisticsQuery is not advertised",
+      )
+    code =>
+      Some("SKIP: pipeline statistics unavailable: native reason code \{code}")
+  }
 }
 
 ///|
@@ -34,6 +77,7 @@ pub(all) enum SunGpuTimingError {
   SunGpuTimingIdentityMismatch
   SunGpuTimingDrawFailed
   SunGpuTimingQueryIncomplete
+  SunGpuTimingPipelineStatisticsInvalid
 }
 
 ///|
@@ -48,6 +92,8 @@ pub fn SunGpuTimingError::label(self : SunGpuTimingError) -> String {
       "selected device is not a CPU llvmpipe device"
     SunGpuTimingDrawFailed => "timed draw failed"
     SunGpuTimingQueryIncomplete => "timestamp query result incomplete"
+    SunGpuTimingPipelineStatisticsInvalid =>
+      "pipeline-statistics record invalid"
   }
 }
 
@@ -60,6 +106,8 @@ pub(all) struct SunGpuTimingIdentity {
   device_type : String
   timestamp_period : Double
   timestamp_valid_bits : Int32
+  pipeline_statistics_feature_supported : Bool
+  pipeline_statistics_extension_advertised : Bool
 }
 
 ///|
@@ -79,6 +127,20 @@ pub fn SunGpuTimingIdentity::parse(
   guard period.is_finite() && period > 0.0 && bits > 0 else {
     return Err(SunGpuTimingNoTimestampSupport)
   }
+  let mut feature_supported = false
+  let mut extension_advertised = false
+  if fields.length() > 6 && !fields[6].is_empty() {
+    feature_supported = match vulkan_timing_parse_flag_bit(fields[6]) {
+      Some(value) => value
+      None => return Err(SunGpuTimingIdentityMismatch)
+    }
+  }
+  if fields.length() > 7 && !fields[7].is_empty() {
+    extension_advertised = match vulkan_timing_parse_flag_bit(fields[7]) {
+      Some(value) => value
+      None => return Err(SunGpuTimingIdentityMismatch)
+    }
+  }
   Ok({
     device_name: fields[0].to_owned(),
     driver_version: fields[1].to_owned(),
@@ -86,6 +148,8 @@ pub fn SunGpuTimingIdentity::parse(
     device_type: fields[3].to_owned(),
     timestamp_period: period,
     timestamp_valid_bits: bits,
+    pipeline_statistics_feature_supported: feature_supported,
+    pipeline_statistics_extension_advertised: extension_advertised,
   })
 }
 
@@ -106,6 +170,15 @@ fn vulkan_timing_parse_double(text : StringView) -> Double? {
 fn vulkan_timing_parse_int(text : StringView) -> Int32? {
   let parsed = @string.parse_int(text) catch { _ => return None }
   Some(parsed)
+}
+
+///|
+fn vulkan_timing_parse_flag_bit(text : StringView) -> Bool? {
+  match vulkan_timing_parse_int(text) {
+    Some(0) => Some(false)
+    Some(1) => Some(true)
+    _ => None
+  }
 }
 
 ///|
@@ -168,6 +241,79 @@ fn vulkan_timing_read_u32_le(bytes : Bytes, offset : Int32) -> Int32 {
     value = value | (bytes[offset + index].to_int() << (index * 8))
   }
   value
+}
+
+///|
+let vulkan_timing_record_bytes : Int32 = 136
+
+///|
+let vulkan_timing_pipeline_stats_flags : Int32 = 0x7FF
+
+///|
+fn vulkan_timing_decode_pipeline_statistics(
+  record : Bytes,
+) -> Result[SunGpuPipelineStatistics, SunGpuTimingError] {
+  guard record.length() >= vulkan_timing_record_bytes else {
+    return Err(SunGpuTimingPipelineStatisticsInvalid)
+  }
+  let raw_available = vulkan_timing_read_u32_le(record, 32)
+  let reason_code = vulkan_timing_read_u32_le(record, 36)
+  let query_flags = vulkan_timing_read_u32_le(record, 40)
+  let reserved = vulkan_timing_read_u32_le(record, 44)
+  guard raw_available == 0 || raw_available == 1 else {
+    return Err(SunGpuTimingPipelineStatisticsInvalid)
+  }
+  guard reserved == 0 else { return Err(SunGpuTimingPipelineStatisticsInvalid) }
+  if raw_available == 1 {
+    guard reason_code == 0 && query_flags == vulkan_timing_pipeline_stats_flags else {
+      return Err(SunGpuTimingPipelineStatisticsInvalid)
+    }
+    Ok({
+      available: true,
+      reason_code: 0,
+      query_flags,
+      input_assembly_vertices: vulkan_timing_read_u64_le(record, 48),
+      input_assembly_primitives: vulkan_timing_read_u64_le(record, 56),
+      vertex_shader_invocations: vulkan_timing_read_u64_le(record, 64),
+      geometry_shader_invocations: vulkan_timing_read_u64_le(record, 72),
+      geometry_shader_primitives: vulkan_timing_read_u64_le(record, 80),
+      clipping_invocations: vulkan_timing_read_u64_le(record, 88),
+      clipping_primitives: vulkan_timing_read_u64_le(record, 96),
+      fragment_shader_invocations: vulkan_timing_read_u64_le(record, 104),
+      tessellation_control_shader_patches: vulkan_timing_read_u64_le(
+        record, 112,
+      ),
+      tessellation_evaluation_shader_invocations: vulkan_timing_read_u64_le(
+        record, 120,
+      ),
+      compute_shader_invocations: vulkan_timing_read_u64_le(record, 128),
+    })
+  } else {
+    guard reason_code > 0 && query_flags == 0 else {
+      return Err(SunGpuTimingPipelineStatisticsInvalid)
+    }
+    for index in 0..<11 {
+      guard vulkan_timing_read_u64_le(record, 48 + index * 8) == 0UL else {
+        return Err(SunGpuTimingPipelineStatisticsInvalid)
+      }
+    }
+    Ok({
+      available: false,
+      reason_code,
+      query_flags: 0,
+      input_assembly_vertices: 0UL,
+      input_assembly_primitives: 0UL,
+      vertex_shader_invocations: 0UL,
+      geometry_shader_invocations: 0UL,
+      geometry_shader_primitives: 0UL,
+      clipping_invocations: 0UL,
+      clipping_primitives: 0UL,
+      fragment_shader_invocations: 0UL,
+      tessellation_control_shader_patches: 0UL,
+      tessellation_evaluation_shader_invocations: 0UL,
+      compute_shader_invocations: 0UL,
+    })
+  }
 }
 
 ///|
@@ -359,7 +505,7 @@ pub fn vulkan_timing_session(
 pub fn SunGpuTimingSession::draw(
   self : SunGpuTimingSession,
 ) -> Result[SunGpuFrameTiming, SunGpuTimingError] {
-  let record = Bytes::make(40, 0)
+  let record = Bytes::make(vulkan_timing_record_bytes, 0)
   let drawn = vulkan_timing_draw_raw(
     self.handle,
     self.items,
@@ -371,6 +517,11 @@ pub fn SunGpuTimingSession::draw(
   )
   if drawn != 1 {
     return Err(SunGpuTimingDrawFailed)
+  }
+  let pipeline_statistics = match
+    vulkan_timing_decode_pipeline_statistics(record) {
+    Ok(value) => value
+    Err(error) => return Err(error)
   }
   let start_tick = vulkan_timing_read_u64_le(record, 0)
   let end_tick = vulkan_timing_read_u64_le(record, 8)
@@ -392,6 +543,7 @@ pub fn SunGpuTimingSession::draw(
     cpu_submit_ns: submit_ns,
     timestamp_period_ns: self.identity.timestamp_period,
     query_complete: true,
+    pipeline_statistics,
   })
 }
 

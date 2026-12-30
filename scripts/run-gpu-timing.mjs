@@ -64,6 +64,16 @@ const passed = output.includes("MoUI Vulkan timing passed");
 const timedOut = run.error?.code === "ETIMEDOUT";
 const processFailed = Boolean(run.error) || run.status !== 0;
 
+function validateReportFile() {
+  try {
+    return validateTimingReport(
+      JSON.parse(readFileSync(join(outDir, "report.json"), "utf8")),
+    );
+  } catch (error) {
+    return { ok: false, errors: [`report unreadable: ${error.message}`] };
+  }
+}
+
 let status = "passed";
 let failureReason = failMatch?.[1] ?? null;
 let validation = null;
@@ -72,21 +82,44 @@ if (processFailed || failMatch) {
   failureReason =
     failureReason ?? run.error?.message ?? `gpu timing exited with ${run.status}`;
 } else if (skipMatch) {
-  status = "skipped";
+  if (skipMatch[1].startsWith("pipeline statistics unavailable:")) {
+    validation = validateReportFile();
+    const stats = validation.summary?.pipelineStatistics;
+    if (!validation.ok) {
+      status = "failed";
+      failureReason = validation.errors.join("; ");
+    } else if (
+      stats?.present !== true ||
+      stats.available !== false ||
+      typeof stats.reason !== "string" ||
+      !stats.reason.startsWith("SKIP: pipeline statistics unavailable:")
+    ) {
+      status = "failed";
+      failureReason =
+        "SKIP output must be backed by an explicit unavailable pipelineStatistics report";
+    } else if (stats.reason.trim() !== `SKIP: ${skipMatch[1].trim()}`) {
+      status = "failed";
+      failureReason =
+        "SKIP output reason does not match the report's explicit unavailable reason";
+    } else {
+      status = "skipped";
+    }
+  } else {
+    status = "skipped";
+  }
 } else if (!passed) {
   status = "failed";
   failureReason = "gpu timing produced neither a SKIP nor a passing run";
 } else {
-  try {
-    validation = validateTimingReport(
-      JSON.parse(readFileSync(join(outDir, "report.json"), "utf8")),
-    );
-  } catch (error) {
-    validation = { ok: false, errors: [`report unreadable: ${error.message}`] };
-  }
+  validation = validateReportFile();
+  const stats = validation.summary?.pipelineStatistics;
   if (!validation.ok) {
     status = "failed";
     failureReason = validation.errors.join("; ");
+  } else if (stats?.present !== true || stats.available !== true) {
+    status = "failed";
+    failureReason =
+      "passing timing output lacks observed pipeline-statistics attribution";
   }
 }
 
@@ -124,6 +157,7 @@ if (status === "skipped") {
 } else {
   console.log(
     `GPU timing: passed pooledMedianNs=${validation.summary.pooledMedianNs} ` +
-    `pooledP95Ns=${validation.summary.pooledP95Ns}`,
+    `pooledP95Ns=${validation.summary.pooledP95Ns} ` +
+    `pipelineStatistics=available`,
   );
 }
