@@ -318,13 +318,23 @@ fn coretext_layout_glyph_records_from_bytes(
   let scale = coretext_text_scale(scale_factor)
   let size_key = coretext_size_key(run.font.size)
   let scale_key = coretext_scale_key(scale)
-  let chars = run.text.to_array()
+  // UTF-16 unit offsets of each codepoint boundary, mirroring the native
+  // side's `boundaries` table. Glyphs carry their source string index, so a
+  // shaped run (ligatures, reordering, surrogate pairs) maps back to the
+  // codepoint it covers instead of assuming glyph order == character order.
+  let utf16_boundaries : Array[Int32] = [0]
+  let mut utf16_len = 0
+  for ch in run.text.to_array() {
+    utf16_len += if ch.to_int() > 0xFFFF { 2 } else { 1 }
+    utf16_boundaries.push(utf16_len)
+  }
   let mut offset = 32
-  for index in 0..<glyph_count {
+  for _index in 0..<glyph_count {
     if offset + 28 > bytes.length() {
       return None
     }
     let glyph_id = i32_le(bytes, offset)
+    let string_index = i32_le(bytes, offset + 4)
     let font_name_len = i32_le(bytes, offset + 24)
     if font_name_len <= 0 ||
       !coretext_payload_covers_records(
@@ -342,11 +352,11 @@ fn coretext_layout_glyph_records_from_bytes(
       records.push({
         key: {
           glyph_id,
-          codepoint: if index < chars.length() {
-            chars[index].to_int()
-          } else {
-            0
-          },
+          codepoint: coretext_codepoint_for_string_index(
+            run.text,
+            utf16_boundaries,
+            string_index,
+          ),
           font_name,
           size_key,
           weight: run.font.weight,
@@ -365,6 +375,31 @@ fn coretext_layout_glyph_records_from_bytes(
     return None
   }
   Some(records)
+}
+
+///|
+/// Resolve the codepoint a glyph covers from its UTF-16 string index. A
+/// negative or out-of-range index (a stale payload) yields 0, which the
+/// rasterizer treats as "no codepoint mapping" rather than a wrong character.
+fn coretext_codepoint_for_string_index(
+  text : String,
+  utf16_boundaries : Array[Int32],
+  string_index : Int32,
+) -> Int32 {
+  if string_index < 0 {
+    return 0
+  }
+  let chars = text.to_array()
+  let mut index = 0
+  while index < chars.length() {
+    let start = utf16_boundaries[index]
+    let end = utf16_boundaries[index + 1]
+    if string_index >= start && string_index < end {
+      return chars[index].to_int()
+    }
+    index += 1
+  }
+  0
 }
 
 ///|
