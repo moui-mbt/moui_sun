@@ -69,7 +69,7 @@ pub(all) struct AccessibilityNodeSpec {
   label : String
   description : String
   value : String
-  bounds : @core.Rect
+  bounds : @geometry.Rect
   parent_id : String?
   state : AccessibilityState
   actions : Array[AccessibilityAction]
@@ -79,7 +79,7 @@ pub(all) struct AccessibilityNodeSpec {
 pub fn AccessibilityNodeSpec::new(
   id~ : String,
   role~ : AccessibilityRole,
-  bounds~ : @core.Rect,
+  bounds~ : @geometry.Rect,
   parent_id? : String,
   label~ : String = "",
   description~ : String = "",
@@ -117,7 +117,7 @@ pub(all) struct AccessibilityNode {
   label : String
   description : String
   value : String
-  bounds : @core.Rect
+  bounds : @geometry.Rect
   parent_id : String?
   children : Array[String]
   state : AccessibilityState
@@ -150,7 +150,7 @@ pub fn AccessibilityNode::value(self : AccessibilityNode) -> String {
 }
 
 ///|
-pub fn AccessibilityNode::bounds(self : AccessibilityNode) -> @core.Rect {
+pub fn AccessibilityNode::bounds(self : AccessibilityNode) -> @geometry.Rect {
   self.bounds
 }
 

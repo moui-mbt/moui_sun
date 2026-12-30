@@ -23,7 +23,7 @@ fn accessibility_has_action(
 }
 
 ///|
-fn accessibility_valid_bounds(bounds : @core.Rect) -> Bool {
+fn accessibility_valid_bounds(bounds : @geometry.Rect) -> Bool {
   let width = bounds.size.width
   let height = bounds.size.height
   bounds.origin.x.is_finite() &&
@@ -36,8 +36,8 @@ fn accessibility_valid_bounds(bounds : @core.Rect) -> Bool {
 
 ///|
 fn accessibility_bounds_contains(
-  bounds : @core.Rect,
-  point : @core.Point,
+  bounds : @geometry.Rect,
+  point : @geometry.Point,
 ) -> Bool {
   point.x >= bounds.origin.x &&
   point.x < bounds.origin.x + bounds.size.width &&
@@ -424,7 +424,7 @@ pub fn AccessibilityTree::focus_previous(
 /// resolve to the later node in pre-order, matching paint order.
 pub fn AccessibilityTree::hit_test(
   self : AccessibilityTree,
-  point : @core.Point,
+  point : @geometry.Point,
 ) -> String? {
   let mut best_id : String? = None
   let mut best_depth = -1

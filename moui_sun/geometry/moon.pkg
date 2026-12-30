@@ -1,0 +1,3 @@
+// Local value types that used to be borrowed from `wzzc-dev/moui/core`.
+// Kept field-for-field and constructor-for-constructor identical to the
+// upstream types so call sites only change the package alias.

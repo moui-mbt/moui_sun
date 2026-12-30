@@ -1,6 +1,6 @@
 ///|
-fn accessibility_package_rect() -> @core.Rect {
-  @core.Rect::new(x=0.0, y=0.0, width=100.0, height=50.0)
+fn accessibility_package_rect() -> @geometry.Rect {
+  @geometry.Rect::new(x=0.0, y=0.0, width=100.0, height=50.0)
 }
 
 ///|
@@ -35,7 +35,7 @@ test "package tree traversal and action dispatch" {
   let tree = accessibility_package_tree("Save")
   assert_eq(tree.pre_order(), ["root", "save"])
   assert_eq(tree.focus_order(), ["save"])
-  assert_eq(tree.hit_test(@core.Point::new(x=10.0, y=10.0)), Some("save"))
+  assert_eq(tree.hit_test(@geometry.Point::new(x=10.0, y=10.0)), Some("save"))
   assert_eq(
     tree.dispatch_action_with_value("save", Press, None),
     Ok(Pressed("save")),
