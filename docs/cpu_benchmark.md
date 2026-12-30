@@ -4289,3 +4289,335 @@ the audit counters were expectations rather than fresh profiling,
 `rounded`'s PR #88 guardrail miss is not explainable from retained
 instrumentation, host contamination remains disclosed rather than
 corrected, and no hardware-GPU or competitor comparison was performed.
+
+## Round 18 C2: CPUI framework-overhead byte-exact slice (experiment-only, rejected, rolled back)
+
+This incremental CPU framework-overhead slice targeted the CPUI
+implementation audit's byte-exact candidates 2, 3 and 5-profiler:
+`DirtyRegion::add_rect` containment early return, skipping the duplicate
+first whole-surface `Clear` already performed by top-level preclear,
+and skipping unconditional profiler clock reads when profiling is
+disabled. It was not a CPUI-specific superiority claim and not a
+successor to the stale CPUI paired evidence. The audit baseline
+`4f3dab6` is not an ancestor of current main and predates Rounds 8 and
+11 R1.3, so its measured CPUI gap was not used as a target, threshold,
+or parity claim. Candidate 1 (`sun_clip_uniform_span_precheck`) was
+already present in current main and was not re-added. Pixel blend
+math, coverage formulas, `Paint` construction, scope-stack logic,
+`Pixmap` layout, rounded coverage sampling, candidate 4 packed kernels,
+and GPU/Vulkan code were untouched.
+
+Phase 2 was authorized only after Round 18 C1 settled and was rejected,
+with this worker confirmed as the sole live paired-timing worker.
+Fresh `origin/main` was
+`21325a21b7a64f1963dba8ef69b67e75c1827179` (PR #118, a docs-only
+Round 18 C1 record); the dispatch's initial base
+`7d32f1ed2a140d60c2c2221adbf47c9fd4ed0475` advanced only through
+`docs/cpu_benchmark.md`. The Phase 1 audit commit
+`aa8047e86ce6eb322d9f518396c013dd981fb018` was rebased onto fresh
+main as candidate
+`b8117bc21887d5d1c0d7408e2072881c6733a337`; the candidate patches had
+identical SHA-256
+`97b43633af03fb8fa6c5581e0a5d8fabcfef962e1f78c7d9a2a9806523fd8752`
+and changed no CPU-relevant base code. Four fresh pre reports used the
+exact fresh base and four post reports used the exact rebased candidate.
+
+Paired timing was collected with `--rounds 1` per report, alternating
+Sun/Skia ordering, 512x512 scenes, scale 1, warmup 1, samples 7,
+iterations 1, native `--release`, balanced power mode, host GPU label
+`none`, and pinned Skia label `dev-6d73578a36`
+(`6d73578a36506d10bc044e920cc71037982e481d`). That gives four paired
+Sun/Skia rounds per phase and 28 raw samples per scene per side. All
+eight reports were retained: reports, Markdown pairs, runner logs,
+validator logs, load snapshots, predeclaration, pool rule, candidate
+patch, and analysis remain under `/tmp/cpui-c2-phase2/pre/pre{1..4}.json`,
+`/tmp/cpui-c2-phase2/pre/pre{1..4}.md`,
+`/tmp/cpui-c2-phase2/pre/pre{1..4}.runner.log`,
+`/tmp/cpui-c2-phase2/post/post{1..4}.json`,
+`/tmp/cpui-c2-phase2/post/post{1..4}.md`,
+`/tmp/cpui-c2-phase2/post/post{1..4}.runner.log`,
+`/tmp/cpui-c2-phase2/load/`, `/tmp/cpui-c2-phase2/validate/`,
+`/tmp/cpui-c2-phase2/predeclaration.md`,
+`/tmp/cpui-c2-phase2/pool-rule.txt`,
+`/tmp/cpui-c2-phase2/candidate.patch`,
+`/tmp/cpui-c2-phase2/timing-analysis.json`, and
+`/tmp/cpui-c2-phase2/timing-analysis.txt` (not committed). All eight
+reports validated through `benchmarks/paired/lab/validate-paired.mjs`
+as `status: measured` with `gate.status: fail`; every report recorded
+`presentMs: null` for Sun and Skia. The Skia adapter SHA-256
+`86db112f1d041a7963530b62c93f6c9fce46d07308ddc086431b47c8cfe9c85e`
+matched all eight runs.
+
+The attempted candidate commit changed seven files with 1,054
+insertions and 14 deletions: `moui_sun/graphics/dirty_region.mbt`,
+`moui_sun/graphics/dirty_region_containment_wbtest.mbt` (269 lines),
+`moui_sun_renderer/renderer.mbt`,
+`moui_sun_renderer/renderer_cached_layer.mbt`,
+`moui_sun_renderer/renderer_commands.mbt`,
+`moui_sun_renderer/renderer_frame.mbt`, and
+`moui_sun_renderer/renderer_preclear_profile_wbtest.mbt` (682 lines).
+In `DirtyRegion::add_rect`, a half-open `PixelRect` containment helper
+checked whether an existing non-empty rect fully contained the new
+non-empty rect (`existing.x <= rect.x`, `existing.y <= rect.y`,
+`existing.right() >= rect.right()`,
+`existing.bottom() >= rect.bottom()`) and returned before allocating
+or rebuilding the list. Equal edges counted as containment; touching,
+partially overlapping, adjacent, and disjoint rects retained the
+unchanged union/merge path. The candidate tests covered equal,
+strictly interior, shared-edge, empty, empty-region, partial-overlap,
+touching, disjoint, multiple-rect, and reference union-fold equivalence
+cases. It did not alter `PixelRect::contains`, `union`, or
+`pixel_rects_can_merge`.
+
+The duplicate-clear skip was added only through
+`sun_should_skip_precleared_clear` and only on the two top-level
+whole-surface paths: `SunRasterRenderer::render` and
+`SunRasterRenderer::render_frame_command_stream` when its caller
+precleared the whole surface. Command traversal started at index 1 only
+when the command list was non-empty, command 0 was `Clear(color)`,
+`clear_with_clip=false`, `sun_profile_enabled()` was false (checked
+once per frame), and quantized
+`sun_color(color) == sun_color(preclear_color)` matched the top-level
+preclear (`@render.first_clear_color(commands)` for `render`,
+`frame.clear_color` for the frame stream). The caller's commands array
+was not mutated. Preclear, full-surface dirty registration, transform
+and scale setup, scope validation, unsupported-command accounting,
+cached-layer interception, completion state, frame stats, and present
+behavior were preserved. Profiling enabled kept the original behavior
+so profile tags and bucket hits stayed identical; the partial frame
+path passed `clear_with_clip=true` and never skipped; nested cached-layer
+commands were not skipped at the wrong level. Tests covered same-color
+Clear, differing frame clear color, `clear_with_clip=true`, non-Clear
+first command, empty commands, profiling enabled, nested cached layers,
+full-surface dirty contents, and byte-identical pixels.
+
+Profiler clock guards cached `sun_profile_enabled()` once per relevant
+call and skipped both clock endpoints and `sun_profile_add` when
+disabled for the three unconditional pairs in
+`renderer_cached_layer.mbt`: the per-command tag bucket, cached composite
+bucket 28, and cached miss bucket 29. The unconditional top-level
+platform-view pair feeding bucket 30 in `renderer_frame.mbt` was also
+guarded on the hot path; already-guarded profiler code and bucket
+semantics when enabled were unchanged. Tests covered zero hits and
+microseconds for all buckets when disabled, byte-identical rendering,
+and the same non-zero buckets as baseline when enabled.
+
+Phase 1 validation on `aa8047e` reported 1,042 combined native
+`moui_sun/graphics`, `moui_sun/text`, and `moui_sun/renderer` tests,
+226 `moui_sun_renderer` native tests, 4 golden tests, 864 `wasm-gc`
+tests, and a passing quick release gate. After rebasing onto fresh main,
+reruns passed 1,042/1,042, 226/226, and 4/4 with zero failures; native
+`moon check` reported zero errors, `moon fmt --check` passed, and
+`git diff --check` passed. The renderer suite explicitly skipped
+Metal, GLES, and the SVG text resolver because no Metal device, EGL
+display, or platform SVG font was available. Phase 2's eight reports
+all recorded `unsupportedCommands: 0` and `correctnessGate: passed` for
+every Sun and Skia scene.
+
+The clean-pool rule was predeclared before evidence collection at
+`2026-12-30T07:11:44Z`: exclude a Sun scene-run only when its scene
+median (the median of that run's raw frame samples) exceeds `1.3x` the
+combined eight-run batch median for that scene. Raw pooling used every
+run; clean pooling retained runs per scene and used the median of
+retained run medians for MoM and nearest-rank pooled retained raw
+samples for p95. Skia pools retained all runs. No Sun scene-run exceeded
+the threshold: the exclusion set was empty and raw pools equal clean
+pools for all nine scenes (4 runs / 28 samples per scene per side).
+
+Combined batch medians and clean-pool exclusion thresholds were:
+`rect 0.614199500/0.798459350`, `rounded 4.511888000/5.865454400`,
+`gradient 7.242979000/9.415872700`, `shadow 8.849889500/11.504856350`,
+`text 0.826775500/1.074808150`, `image 6.096280000/7.925164000`,
+`clip 1.378816500/1.792461450`, `transform 4.131575500/5.371048150`,
+and `layer 5.685212000/7.390775600` (batch median / exclusion
+threshold).
+
+**Per-run raw Sun scene medians (milliseconds; pre1–pre4 | post1–post4):**
+
+| Scene | Pre run medians | Post run medians |
+| --- | --- | --- |
+| `rect` | `0.662674, 0.677192, 0.657507, 0.706486` | `0.471837, 0.508138, 0.570892, 0.538806` |
+| `rounded` | `4.586268, 5.146010, 4.947699, 4.890085` | `3.974625, 4.365831, 4.437508, 4.362332` |
+| `gradient` | `6.690997, 7.344878, 6.471394, 7.621718` | `6.625111, 7.307686, 7.178272, 7.453620` |
+| `shadow` | `8.671383, 8.859143, 8.200411, 8.919141` | `7.964801, 8.943958, 8.840636, 9.095877` |
+| `text` | `0.835753, 0.927852, 0.997865, 0.831349` | `0.806780, 0.802579, 0.822202, 0.762948` |
+| `image` | `5.856502, 6.127954, 6.452805, 5.927012` | `6.094284, 6.170330, 6.098276, 5.825487` |
+| `clip` | `1.402772, 1.511258, 1.536913, 1.517059` | `1.337872, 1.335722, 1.354861, 1.255648` |
+| `transform` | `4.187785, 4.407123, 4.405440, 4.179563` | `3.908973, 4.083588, 4.012036, 3.771072` |
+| `layer` | `5.472178, 5.720760, 5.771158, 5.474361` | `5.649664, 5.922568, 5.796920, 5.471494` |
+
+**Raw and clean Sun pooled MoM / p95 (milliseconds, runs/samples):**
+
+| Scene | Pre raw = clean | Post raw = clean |
+| --- | --- | --- |
+| `rect` | `0.669933 / 0.731504` (4/28) | `0.523472 / 0.610425` (4/28) |
+| `rounded` | `4.918892 / 5.336969` (4/28) | `4.364082 / 4.590816` (4/28) |
+| `gradient` | `7.017938 / 7.758465` (4/28) | `7.242979 / 7.531474` (4/28) |
+| `shadow` | `8.765263 / 8.982063` (4/28) | `8.892297 / 9.254429` (4/28) |
+| `text` | `0.881803 / 1.042881` (4/28) | `0.804679 / 0.977620` (4/28) |
+| `image` | `6.027483 / 6.721898` (4/28) | `6.096280 / 6.198025` (4/28) |
+| `clip` | `1.514158 / 1.783301` (4/28) | `1.336797 / 1.398407` (4/28) |
+| `transform` | `4.296613 / 4.477432` (4/28) | `3.960504 / 4.167934` (4/28) |
+| `layer` | `5.597561 / 5.867889` (4/28) | `5.723292 / 5.928367` (4/28) |
+
+**Skia pooled MoM / p95 (milliseconds, runs/samples) and matched post-clean Sun/Skia p95 ratios:**
+
+| Scene | Pre Skia | Post Skia | Post Sun/Skia p95 | Gate |
+| --- | --- | --- | --- | --- |
+| `rect` | `0.555211 / 0.999126` (4/28) | `0.560744 / 0.996263` (4/28) | `0.612715x` | pass |
+| `rounded` | `2.030959 / 2.057920` (4/28) | `2.036818 / 2.249237` (4/28) | `2.041055x` | fail |
+| `gradient` | `5.945298 / 6.085476` (4/28) | `5.864940 / 6.311447` (4/28) | `1.193304x` | fail |
+| `shadow` | `29.187389 / 30.264831` (4/28) | `29.547822 / 30.908811` (4/28) | `0.299411x` | pass |
+| `text` | `1.075103 / 1.118120` (4/28) | `1.039979 / 1.089199` (4/28) | `0.897559x` | pass |
+| `image` | `6.291300 / 6.572989` (4/28) | `5.988148 / 6.653689` (4/28) | `0.931517x` | pass |
+| `clip` | `1.501278 / 1.559766` (4/28) | `1.437766 / 1.495358` (4/28) | `0.935165x` | pass |
+| `transform` | `1.553182 / 1.600308` (4/28) | `1.518927 / 1.587469` (4/28) | `2.625522x` | fail |
+| `layer` | `6.386735 / 6.724529` (4/28) | `6.179971 / 6.566919` (4/28) | `0.902762x` | pass |
+
+**Gate 1 passed.** All nine Sun and nine Skia scene checksums matched
+PR #88 and were repeat-identical across 72 Sun and 72 Skia observations
+(18 side-scene pairs, 0 checksum problems, 0 repeat problems), with
+zero unsupported commands and all correctness gates passed:
+
+| Scene | Sun checksum | Skia checksum |
+| --- | --- | --- |
+| `rect` | `fnv1a32:1441775045` | `skia-fnv1a32:1614474181` |
+| `rounded` | `fnv1a32:4159197229` | `skia-fnv1a32:3405860623` |
+| `gradient` | `fnv1a32:1248592228` | `skia-fnv1a32:2385483372` |
+| `shadow` | `fnv1a32:1010380470` | `skia-fnv1a32:3664301760` |
+| `text` | `fnv1a32:3370805912` | `skia-fnv1a32:2202395925` |
+| `image` | `fnv1a32:2153114261` | `skia-fnv1a32:3884442885` |
+| `clip` | `fnv1a32:753448133` | `skia-fnv1a32:1201394245` |
+| `transform` | `fnv1a32:1044765007` | `skia-fnv1a32:2190809700` |
+| `layer` | `fnv1a32:1582491690` | `skia-fnv1a32:2336061255` |
+
+**Gate 2 passed.** Clean `rect` MoM dropped from `0.669933` to
+`0.523472` (`0.781380x`, inside the `0.95x` incremental limit
+`0.636436` and the `0.693000` PR #88 ceiling), and clean p95 dropped
+from `0.731504` to `0.610425` (`0.834479x`, inside the `0.95x` limit
+`0.694929`). Clean `clip` MoM dropped from `1.514158` to `1.336797`
+(`0.882865x`, inside the `0.95x` limit `1.438451` and the `1.504650`
+ceiling), and clean p95 dropped from `1.783301` to `1.398407`
+(`0.784168x`, inside the `0.95x` limit `1.694136`). `rounded` did not
+regress: clean MoM `4.364082` was inside its own-pre `+5%` limit
+`5.164837` and its `4.912950` ceiling; clean p95 `4.590816` was inside
+the own-pre `+5%` limit `5.603817` and the `6.003` ceiling.
+
+**Gate 3 passed every own-pre MoM and p95 guardrail but failed the
+`shadow` MoM ceiling.** Every scene's clean MoM stayed within `1.05x` of
+its own fresh pre clean pool (`rect 0.523472 <= 0.703430`; `clip
+1.336797 <= 1.589866`; `rounded 4.364082 <= 5.164837`; `gradient
+7.242979 <= 7.368834`; `shadow 8.892297 <= 9.203526`; `text 0.804679
+<= 0.925893`; `image 6.096280 <= 6.328857`; `transform 3.960504 <=
+4.511443`; `layer 5.723292 <= 5.877439`) and every clean p95 stayed
+within `1.05x` of its own fresh pre p95 with no predeclared exception
+(`shadow 9.254429 <= 9.431166`). Absolute and special guardrails passed
+except `shadow`: `rect 0.523472 <= 0.693000`; `rounded 4.364082 <=
+4.912950` and p95 `4.590816 <= 6.003`; `gradient` MoM `7.242979 <=
+8.739` and p95 `7.531474 <= 9.009` (PR #88 `+5%` limit `9.658950`);
+`text 0.804679 <= 0.901950`; `image 6.096280 <= 6.468000`; `clip
+1.336797 <= 1.504650`; `transform 3.960504 <= 4.484550`; `layer` MoM
+`5.723292 <= 6.715865` and PR #88 `+5%` limit `9.044700`, p95
+`5.928367 <= 7.523453` and post-K2 ceiling `7.377316`. `shadow` clean
+MoM `8.892297` exceeded the PR #88 `+5%` / absolute ceiling `8.689800`
+(`+2.33%` over the ceiling, `+7.45%` versus PR #88 baseline) even
+though its `1.05x` own-pre MoM guardrail (`1.014493x`) passed. This was
+the sole Gate 3 failure, recorded as
+`shadow_MoM_pr88_plus5 failed` and `shadow_MoM_absolute failed`.
+
+**Gate 4 is reported honestly and does not pass.** ADR 0084 full gate
+failed in every one of the eight reports, and both the pooled pre and
+pooled post closure checks failed. Pooled post-clean Sun/Skia p95
+ratios failed for `rounded` (`2.041055x`), `gradient` (`1.193304x`),
+and `transform` (`2.625522x`); `rect`, `shadow`, `text`, `image`,
+`clip`, and `layer` passed. Per-run overall gate status was `fail` for
+every run; per-run scene ratios and statuses, in scene order `rect`,
+`rounded`, `gradient`, `shadow`, `text`, `image`, `clip`, `transform`,
+`layer`, were: pre1 `0.725878x/pass`, `2.334994x/fail`,
+`1.286843x/fail`, `0.293243x/pass`, `0.841630x/pass`,
+`0.901519x/pass`, `0.920923x/pass`, `2.623974x/fail`,
+`0.849697x/pass`; pre2 `0.680255x/pass`, `2.527759x/fail`,
+`1.224746x/fail`, `0.305493x/pass`, `0.866811x/pass`,
+`1.063789x/pass`, `1.166288x/fail`, `2.806998x/fail`,
+`0.859562x/pass`; pre3 `0.729688x/pass`, `2.869289x/fail`,
+`1.129285x/fail`, `0.286636x/pass`, `1.041901x/pass`,
+`1.042276x/pass`, `1.062419x/pass`, `2.839291x/fail`,
+`0.903409x/pass`; pre4 `0.750653x/pass`, `2.660377x/fail`,
+`1.325445x/fail`, `0.314382x/pass`, `0.879719x/pass`,
+`0.979437x/pass`, `1.198732x/fail`, `2.875195x/fail`,
+`0.823118x/pass`; post1 `0.546368x/pass`, `1.521394x/fail`,
+`1.006939x/pass`, `0.263898x/pass`, `0.932082x/pass`,
+`1.027863x/pass`, `0.899919x/pass`, `2.447933x/fail`,
+`0.918749x/pass`; post2 `0.609740x/pass`, `2.251483x/fail`,
+`1.206168x/fail`, `0.293362x/pass`, `0.818788x/pass`,
+`0.915922x/pass`, `1.003240x/pass`, `2.810139x/fail`,
+`0.952129x/pass`; post3 `0.701384x/pass`, `2.075089x/fail`,
+`1.234300x/fail`, `0.308734x/pass`, `0.968492x/pass`,
+`0.980529x/pass`, `0.923852x/pass`, `2.625522x/fail`,
+`0.888328x/pass`; post4 `0.646540x/pass`, `1.945963x/fail`,
+`1.288359x/fail`, `0.318021x/pass`, `0.864828x/pass`,
+`1.004217x/pass`, `0.886326x/pass`, `2.503400x/fail`,
+`0.846340x/pass`. No ADR 0084 full-gate pass, CPU/Skia superiority,
+or CPUI parity claim is made.
+
+The collection window was `2026-12-30T07:15:56Z` through
+`07:16:15Z` (`15:15:56`–`15:16:15` Asia/Shanghai) on Ubuntu 24.04.3,
+kernel `6.8.0-147-generic`, 32 vCPUs, Intel Xeon Gold 5218 at 2.30
+GHz, GPU `none`, balanced power mode, `moon 0.1.20261126`, `moonc
+v1.0.0-rc1+3c0520448`, Node `v26.13.0`, GCC `13.3.0`, git `2.43.0`,
+and gh `2.45.0`. The host was not quiet. Load snapshots were taken
+before, early during, late during, and after every run; their
+one/five/fifteen-minute load averages were: pre1 `1.42/1.64/1.66` at
+all four points; pre2 `1.42/1.64/1.66` before and early, then
+`1.46/1.65/1.66` late and after; pre3 `1.46/1.65/1.66` at all points;
+pre4 `1.46/1.65/1.66` before and early, then `1.59/1.67/1.67` late and
+after; post1 `1.59/1.67/1.67` at all points; post2 `1.59/1.67/1.67`
+before and early, then `1.62/1.67/1.67` late and after; post3
+`1.62/1.67/1.67` at all points; and post4 `1.62/1.67/1.67` before and
+early, then `1.65/1.68/1.67` late and after.
+
+Persistent unrelated contamination appeared throughout the snapshots:
+`census.exe` PID 3891905 ran at about `99.9%` of one core from
+`/tmp/builtin-test-489/jobs/builtin.test-merged`; defunct
+`qemu-system-x86` PID 3787195 accumulated about `41.3%` CPU; Orca
+main Node PID 301899 ran about `15.2%`; Magpie web PID 964211 ran about
+`6.7%`; Codex app-server processes ran about `0.8-2.9%`; esbuild
+services ran about `1.1-1.2%`; Claude, opencode, and other low-usage
+application processes were also present. Own measurement processes
+appeared as expected (`cpu_bench.exe` roughly `171-300%` of a core in
+snapshot samples, `moon` `57-79%`, `skia_bench` `110-113%` when sampled,
+and the paired driver around `15%`); no `moonc` process appeared during
+the paired runs. Contamination was disclosed, not corrected; unrelated
+processes were never killed, and no quiet-host or corrected-pollution
+claim is made.
+
+**Acceptance verdict: Round 18 C2 is rejected and rolled back.** Gates
+1 and 2 passed and all byte-exactness, repeat, correctness, build, and
+format checks passed, but Gate 3 failed on `shadow` clean MoM
+`8.892297 > 8.689800`, and ADR 0084 full gate failed in every report.
+Under the spec's rejection path, all candidate production code and
+tests were reverted to fresh base `21325a2`; only this honest docs-only
+record survives on the delivery branch. Candidate commit `b8117bc`
+remains only in the detached evidence worktree
+`/tmp/cpui-c2-phase2/headwt`, not on the branch or a released artifact.
+The PR carries only `docs/cpu_benchmark.md` against fresh main and is
+left open for coordinator review. No production change lands on a
+sub-gate result, no merge was performed by this worker, so no merge SHA
+exists. No ADR 0084 full-gate pass, CPU/Skia superiority, CPUI parity,
+hardware GPU/Metal, physical-desktop L3, `presentMs`, quiet-host, or
+unmeasured-gain claim is made.
+
+Explicit unknowns remain: the CPUI audit baseline `4f3dab6` is stale and
+cannot support a CPUI target or parity claim; `presentMs` was
+unmeasured (`null`) on both sides because this CPU lab has no
+window/swapchain; host contamination remains disclosed rather than
+corrected; no hardware GPU/Vulkan or competitor comparison was
+performed; native architectures other than this x86_64 host were never
+runtime-executed; Metal, GLES, and SVG font resolution were skipped by
+the renderer environment; portable `wasm-gc` execution and the 864-test
+count came from Phase 1 rather than Phase 2; JS/wasm and LLVM were not
+re-executed in Phase 2; and the `shadow` ceiling miss cannot be causally
+attributed from retained instrumentation. The paired numbers show the
+measured `rect` and `clip` reductions against fresh pre, but the audit
+was static and these values do not establish CPUI parity, CPU/Skia
+superiority, or gains beyond what was measured.
