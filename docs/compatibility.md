@@ -600,12 +600,34 @@ observed a fallback SwiftShader adapter, device, byte-identical
 shader and render pipeline, and 4x4 all-red offscreen readback with checksum
 `16824045258827521797` under boundary
 `webgpu-headless-swiftshader-vulkan-software-adapter-not-hardware-gpu-not-physical-browser-L3`;
-its checked-in evidence is under `tests/wasm_webgpu_probe/evidence/`. Full Sun
-WebGPU rendering and presentation remain unimplemented, and that probe does not
-claim hardware GPU, physical/real-device browser L3, `presentMs`, paired
+its checked-in evidence is under `tests/wasm_webgpu_probe/evidence/`. Production
+Sun WebGPU renderer/host surface and GPU geometry rasterization remain
+unimplemented, and that probe does not claim hardware GPU, physical/real-device
+browser L3, `presentMs`, paired
 performance, gate pass, or capability promotion on a shared, busy host.
 Physical/real-device browser presentation is not observed, mobile wasm hosts
 remain unknown, and the web dimension stays `partial`.
+
+A separate local bounded two-run headless software Chromium `161.0.8219.4`
+WebGPU presentation/readback probe on 2026-12-31 (verified base
+`e385c03806efa15ee46fa81dde50d554b3d20554`; reports generated
+`2026-12-30T17:41:37.708Z` and `2026-12-30T17:42:03.872Z`) executed the shared
+wasm-gc smoke scene through the real DOM Canvas2D host, retained the
+Sun CPU-rendered 96x64 frame (6144 pixels / 24576 unpadded bytes), uploaded it
+with 384-byte rows padded to 512-byte stride (128 padding bytes/row, 32768
+padded bytes), compiled a WGSL `textureLoad` fullscreen-quad pipeline, rendered
+into an offscreen `rgba8unorm` target, copied to a mapped 32768-byte readback
+buffer, stripped padding, and matched checksum `2412021406753178770`
+byte-identically. Both reports validate as `passed` and match except
+`generatedAt` and `browser.remoteDebuggingPort`, under boundary
+`webgpu-presentation-headless-swiftshader-vulkan-software-adapter-sun-wasm-cpu-frame-not-hardware-gpu-not-physical-browser-L3-not-full-webgpu-renderer`.
+Its checked-in summaries, runner logs, and repeat records are under
+`tests/wasm_webgpu_presentation_probe/evidence/`. This proves only bounded
+WebGPU presentation/readback of the Sun CPU frame on a shared, busy SwiftShader
+adapter; the production Sun WebGPU renderer/host surface and GPU geometry
+rasterization remain unimplemented, and that probe does not claim hardware GPU,
+physical/real-device browser L3, quiet-host timing, gate pass, parity, or
+superiority. The web dimension stays `partial`.
 
 ### IME composition boundary
 

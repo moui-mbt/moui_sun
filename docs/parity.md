@@ -162,6 +162,24 @@ that is browser-platform capability evidence only, not hardware GPU, physical
 browser L3, presentMs, performance, or Sun WebGPU rendering/presentation. The
 six native platform cells above remain the only parity cells.
 
+A separate bounded two-run headless software Chromium `161.0.8219.4` WebGPU
+presentation/readback probe on 2026-12-31 (verified base
+`e385c03806efa15ee46fa81dde50d554b3d20554`; reports generated
+`2026-12-30T17:41:37.708Z` and `2026-12-30T17:42:03.872Z`) executed the shared
+wasm-gc smoke scene through the real DOM Canvas2D host, retained the Sun
+CPU-rendered 96x64 frame (6144 pixels / 24576 unpadded bytes), uploaded it with
+384-byte rows padded to 512-byte stride (128 padding bytes/row, 32768 padded
+bytes), compiled a WGSL `textureLoad` fullscreen-quad pipeline, rendered into an
+offscreen `rgba8unorm` target, copied to a mapped readback buffer, stripped
+padding, and matched checksum `2412021406753178770` byte-identically under
+boundary
+`webgpu-presentation-headless-swiftshader-vulkan-software-adapter-sun-wasm-cpu-frame-not-hardware-gpu-not-physical-browser-L3-not-full-webgpu-renderer`.
+That proves only bounded WebGPU presentation/readback of the Sun CPU frame on a
+shared, busy SwiftShader host; the production Sun WebGPU renderer/host surface
+and GPU geometry rasterization remain unimplemented, and hardware GPU,
+physical-browser L3, quiet-host timing, gate pass, parity, or superiority is
+not claimed.
+
 ## Accessibility core evidence
 
 `moui_sun/accessibility` adds a portable accessibility core: bounded roles and

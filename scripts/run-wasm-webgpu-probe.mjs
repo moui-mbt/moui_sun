@@ -413,7 +413,7 @@ export const cleanupResources = async ({
   return warnings;
 };
 
-const launchChrome = async (browser, initialUrl = "about:blank") => {
+export const launchChrome = async (browser, initialUrl = "about:blank") => {
   const userDataDir = mkdtempSync(join(tmpdir(), "moui-sun-webgpu-probe-"));
   let stdout = "";
   let stderr = "";
@@ -515,7 +515,7 @@ if (typeof WebSocket !== "function") {
   );
 }
 
-class CdpClient {
+export class CdpClient {
   constructor(webSocketUrl) {
     this.webSocketUrl = webSocketUrl;
     this.webSocket = null;
@@ -620,15 +620,22 @@ class CdpClient {
   }
 }
 
-const waitForProbeResult = async cdp => {
+export const waitForProbeResult = async (
+  cdp,
+  {
+    resultKey = "__MOUI_SUN_WEBGPU_PROBE__",
+    timeoutMs = 30000,
+    label = "WebGPU probe",
+  } = {},
+) => {
   await cdp.send("Page.enable");
   await cdp.send("Runtime.enable");
-  const deadline = Date.now() + 30000;
+  const deadline = Date.now() + timeoutMs;
   let lastError = null;
   while (Date.now() < deadline) {
     try {
       const evaluation = await cdp.send("Runtime.evaluate", {
-        expression: "window.__MOUI_SUN_WEBGPU_PROBE__ ?? null",
+        expression: `window[${JSON.stringify(resultKey)}] ?? null`,
         returnByValue: true,
         awaitPromise: false,
       });
@@ -646,7 +653,7 @@ const waitForProbeResult = async cdp => {
     await delay(100);
   }
   throw new Error(
-    `WebGPU probe page did not publish its result in 30s${lastError ? ` (${lastError.message})` : ""}`,
+    `${label} page did not publish its result in ${Math.round(timeoutMs / 1000)}s${lastError ? ` (${lastError.message})` : ""}`,
   );
 };
 

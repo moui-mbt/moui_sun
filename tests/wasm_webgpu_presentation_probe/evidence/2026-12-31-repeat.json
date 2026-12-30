@@ -1,0 +1,161 @@
+{
+  "schemaVersion": 1,
+  "kind": "moui-sun-wasm-webgpu-presentation-probe-repeat-summary",
+  "note": "Compact stable-field repeat summary only. Canonical full reports with base64 bytes are generated under artifacts/wasm-webgpu-presentation-probe and validated by tools/validate-wasm-webgpu-presentation-report.mjs.",
+  "observedAt": "2026-12-31",
+  "verifiedBase": "e385c03806efa15ee46fa81dde50d554b3d20554",
+  "hostContext": "shared, busy host; software Swiftshader adapter only; no hardware GPU",
+  "status": "passed",
+  "evidenceBoundary": "webgpu-presentation-headless-swiftshader-vulkan-software-adapter-sun-wasm-cpu-frame-not-hardware-gpu-not-physical-browser-L3-not-full-webgpu-renderer",
+  "repeatRuns": 2,
+  "repeatStable": true,
+  "repeatExcludedFields": [
+    "generatedAt",
+    "browser.remoteDebuggingPort",
+    "browser.diagnostics",
+    "browser.stdout",
+    "browser.stderr"
+  ],
+  "scene": {
+    "width": 96,
+    "height": 64,
+    "pixelCount": 6144,
+    "rgbaByteCount": 24576,
+    "sourceRowBytes": 384,
+    "expectedChecksum": "2412021406753178770",
+    "wasmReportedChecksum": "2412021406753178770",
+    "presentedChecksum": "2412021406753178770",
+    "domReadbackChecksum": "2412021406753178770",
+    "presentedMatchesDomReadback": true,
+    "canvas2d": {
+      "putImageDataCalls": 1,
+      "putImageDataSmokeCanvasCalls": 1,
+      "getImageDataCalls": 1,
+      "domCanvas": true
+    }
+  },
+  "layout": {
+    "sourceRowBytes": 384,
+    "rowStrideBytes": 512,
+    "paddingBytesPerRow": 128,
+    "paddedByteCount": 32768,
+    "unpaddedByteCount": 24576
+  },
+  "browser": {
+    "binary": "chrome",
+    "binaryPath": "/tmp/moui-chrome-path/chrome",
+    "binaryVersion": "Google Chrome for Testing 161.0.8219.4",
+    "version": "Chrome/161.0.8219.4",
+    "headless": true,
+    "headlessFlag": "--headless=new",
+    "remoteDebugging": true,
+    "launchArgs": [
+      "--headless=new",
+      "--remote-debugging-port=0",
+      "--remote-debugging-address=127.0.0.1",
+      "--remote-allow-origins=*",
+      "--no-sandbox",
+      "--disable-dev-shm-usage",
+      "--no-first-run",
+      "--no-default-browser-check",
+      "--disable-extensions",
+      "--disable-background-networking",
+      "--disable-component-update",
+      "--disable-sync",
+      "--disable-default-apps",
+      "--mute-audio",
+      "--hide-scrollbars",
+      "--enable-unsafe-swiftshader",
+      "--enable-unsafe-webgpu",
+      "--use-angle=swiftshader",
+      "--use-vulkan=swiftshader",
+      "--enable-features=Vulkan,VulkanFromANGLE,DefaultANGLEVulkan,WebGPU",
+      "--disable-vulkan-surface"
+    ],
+    "searched": [
+      "google-chrome",
+      "google-chrome-stable",
+      "chromium",
+      "chromium-browser",
+      "chrome"
+    ]
+  },
+  "adapter": {
+    "vendor": "google",
+    "architecture": "swiftshader",
+    "device": "",
+    "description": "",
+    "subgroupMinSize": 4,
+    "subgroupMaxSize": 4,
+    "isFallbackAdapter": true,
+    "featuresCount": 21,
+    "limitsCount": 31,
+    "infoSource": "adapter.info"
+  },
+  "device": {
+    "present": true,
+    "queuePresent": true
+  },
+  "upload": {
+    "format": "rgba8unorm",
+    "usage": 6,
+    "bytesPerRow": 512,
+    "rowsPerImage": 64,
+    "paddedByteCount": 32768,
+    "unpaddedByteCount": 24576,
+    "writeTextureCalls": 1,
+    "paddingStripped": true,
+    "sourceBytesIdenticalToCpuFrame": true
+  },
+  "shader": {
+    "moduleCreated": true,
+    "compiled": true,
+    "compilationErrorCount": 0,
+    "entryPoints": [
+      "vertex_main",
+      "fragment_main"
+    ]
+  },
+  "pipeline": {
+    "created": true,
+    "layout": "auto",
+    "topology": "triangle-list",
+    "vertexEntryPoint": "vertex_main",
+    "fragmentEntryPoint": "fragment_main",
+    "format": "rgba8unorm"
+  },
+  "render": {
+    "executed": true,
+    "renderPasses": 1,
+    "drawCalls": 1,
+    "fullscreenQuad": true,
+    "texelSource": "textureLoad",
+    "vertexCount": 6,
+    "format": "rgba8unorm",
+    "usage": 17
+  },
+  "copy": {
+    "executed": true,
+    "copyOperations": 1,
+    "bytesPerRow": 512,
+    "rowsPerImage": 64,
+    "bufferSize": 32768,
+    "bufferUsage": 9
+  },
+  "readback": {
+    "byteCount": 24576,
+    "paddedByteCount": 32768,
+    "paddingStripped": true,
+    "checksum": "2412021406753178770",
+    "byteIdenticalToCpuFrame": true
+  },
+  "counters": {
+    "textureUploads": 1,
+    "shaderModulesCreated": 1,
+    "renderPipelinesCreated": 1,
+    "renderPasses": 1,
+    "drawCalls": 1,
+    "copyOperations": 1,
+    "submittedCommandBuffers": 1
+  }
+}
