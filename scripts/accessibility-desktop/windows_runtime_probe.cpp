@@ -2062,10 +2062,11 @@ static bool seedDeterministicEngine(MouiA11yEngine *engine,
     const int32_t idLen = static_cast<int32_t>(strlen(node.id));
     const uint8_t *label = reinterpret_cast<const uint8_t *>(node.label);
     const int32_t labelLen = static_cast<int32_t>(strlen(node.label));
+    const uint8_t *description = reinterpret_cast<const uint8_t *>("");
     const uint8_t *value = reinterpret_cast<const uint8_t *>(node.value);
     const int32_t valueLen = static_cast<int32_t>(strlen(node.value));
     status = moui_a11y_core_publish_add_node(
-        engine, id, idLen, node.roleCode, label, labelLen, NULL, 0, value,
+        engine, id, idLen, node.roleCode, label, labelLen, description, 0, value,
         valueLen, node.x, node.y, node.width, node.height, node.stateFlags,
         node.checked, node.expanded, MOUI_A11Y_LIVE_OFF, node.actionMask,
         node.parentIndex);
