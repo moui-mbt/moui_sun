@@ -32,6 +32,8 @@ APP_PACKAGE="com.moui.sun.proof"
 APP_ACTIVITY="$APP_PACKAGE/.DeviceProofActivity"
 
 AVD_NAME="${ANDROID_AVD_NAME:-moui-sun-proof-api35}"
+AVD_HOME="${ANDROID_AVD_HOME:-$HOME/.android/avd}"
+AVD_DIR="$AVD_HOME/$AVD_NAME.avd"
 EMULATOR_API="${ANDROID_EMULATOR_API:-35}"
 EMULATOR_ABI="${ANDROID_EMULATOR_ABI:-x86_64}"
 SYSTEM_IMAGE="${ANDROID_EMULATOR_SYSTEM_IMAGE:-system-images;android-$EMULATOR_API;google_apis;x86_64}"
@@ -412,18 +414,21 @@ process.stdout.write(String(report.reason ?? ""));
   skip_and_exit "the proof APK is missing (APK build status ${APK_BUILD_STATUS}${APK_BUILD_REASON:+: $APK_BUILD_REASON}); install SDK/JDK/NDK tooling and run scripts/android/build-proof-apk.sh"
 fi
 
-mkdir -p "$HOME/.android/avd"
-run_with_timeout "$(remaining_script_seconds)" "$AVDMANAGER" delete avd -n "$AVD_NAME" \
+mkdir -p "$AVD_HOME"
+export ANDROID_AVD_HOME="$AVD_HOME"
+run_with_timeout "$(remaining_script_seconds)" env -u XDG_CONFIG_HOME \
+  "$AVDMANAGER" delete avd -n "$AVD_NAME" \
   >>"$RUN_LOG" 2>&1 || true
-printf '+ printf no | %s create avd -n %s -k %s --force\n' \
-  "$AVDMANAGER" "$AVD_NAME" "$SYSTEM_IMAGE" >>"$RUN_LOG"
+printf '+ printf no | env -u XDG_CONFIG_HOME %s create avd -n %s -k %s --path %s --force\n' \
+  "$AVDMANAGER" "$AVD_NAME" "$SYSTEM_IMAGE" "$AVD_DIR" >>"$RUN_LOG"
 if ! printf 'no\n' | run_with_timeout "$(remaining_script_seconds)" \
-  "$AVDMANAGER" create avd -n "$AVD_NAME" -k "$SYSTEM_IMAGE" \
+  env -u XDG_CONFIG_HOME "$AVDMANAGER" create avd -n "$AVD_NAME" \
+  -k "$SYSTEM_IMAGE" --path "$AVD_DIR" \
   --force >>"$RUN_LOG" 2>&1; then
-  skip_and_exit "avdmanager could not create AVD $AVD_NAME from $SYSTEM_IMAGE; inspect $RUN_LOG"
+  skip_and_exit "avdmanager could not create AVD $AVD_NAME from $SYSTEM_IMAGE under $AVD_HOME; inspect $RUN_LOG"
 fi
-if [[ ! -d "$HOME/.android/avd/$AVD_NAME.avd" ]]; then
-  skip_and_exit "AVD $AVD_NAME was not created under $HOME/.android/avd; inspect $RUN_LOG"
+if [[ ! -d "$AVD_DIR" ]]; then
+  skip_and_exit "AVD $AVD_NAME directory $AVD_DIR was not created; inspect $RUN_LOG"
 fi
 
 EMULATOR_LOG_START_LINE=$(( $(wc -l <"$RUN_LOG") + 1 ))

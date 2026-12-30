@@ -125,6 +125,10 @@ test("emulator runner shell syntax and acceleration-aware bounded wiring are val
   assert.match(runner, /start_deadline_watchdog/);
   assert.match(runner, /MOUI_ACCELERATION_MODE="\$ACCELERATION_MODE"/);
   assert.match(runner, /MOUI_ACCELERATION_REASON="\$ACCELERATION_REASON"/);
+  assert.match(runner, /env -u XDG_CONFIG_HOME/);
+  assert.match(runner, /create avd -n "\$AVD_NAME" \\\n/);
+  assert.match(runner, /--path "\$AVD_DIR"/);
+  assert.match(runner, /export ANDROID_AVD_HOME="\$AVD_HOME"/);
   assert.match(runner, /android-emulator-software-tcg-not-physical-device-L3/);
   assert.doesNotMatch(runner, /\[\[ ! -r \/dev\/kvm/);
   assert.doesNotMatch(runner, /\[\[ ! -w \/dev\/kvm/);
