@@ -91,6 +91,10 @@ jobs:
         shell: bash
         run: node --test scripts/ime-desktop/validate-report.test.mjs scripts/ime-desktop/run-macos-smoke.test.mjs
 
+      - name: Run Windows IMM32 composition probe tooling tests
+        shell: bash
+        run: node --test tests/ime_windows_probe/validate-report.test.mjs tests/ime_windows_probe/composition-probe.test.mjs
+
       - name: Run macOS smoke runner tooling tests
         shell: bash
         run: node --test scripts/run-macos-smokes.test.mjs
@@ -1398,6 +1402,30 @@ jobs:
         shell: bash
         run: node scripts/ime-desktop/validate-report.mjs artifacts/ime-desktop/windows-build.json --platform windows
 
+      - name: Prepare Microsoft Japanese IME prerequisite for IMM32 composition probe
+        shell: powershell
+        timeout-minutes: 8
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File scripts/ime-windows/prepare-im32-composition-ime.ps1
+
+      - name: Build Windows hidden-window IMM32 composition probe
+        shell: pwsh
+        timeout-minutes: 5
+        run: pwsh -File scripts/ime-windows/build-windows-probe.ps1
+
+      - name: Validate Windows IMM32 composition build report
+        shell: bash
+        run: node scripts/ime-windows/validate-report.mjs --build artifacts/ime-windows/native/build-report.json
+
+      - name: Run Windows hidden-window IMM32 composition probe twice
+        shell: bash
+        timeout-minutes: 5
+        run: |
+          node scripts/ime-windows/windows-imm32-composition-probe.mjs --repeat 2 --artifact-dir artifacts/ime-windows/run-a --out artifacts/ime-windows/run-a/report.json
+          node scripts/ime-windows/validate-report.mjs artifacts/ime-windows/run-a/report.json
+          node scripts/ime-windows/windows-imm32-composition-probe.mjs --repeat 2 --artifact-dir artifacts/ime-windows/run-b --out artifacts/ime-windows/run-b/report.json
+          node scripts/ime-windows/validate-report.mjs artifacts/ime-windows/run-b/report.json
+          node -e 'const fs = require("node:fs"); const first = JSON.parse(fs.readFileSync("artifacts/ime-windows/run-a/report.json", "utf8")); const second = JSON.parse(fs.readFileSync("artifacts/ime-windows/run-b/report.json", "utf8")); const firstChecksum = first.observationChecksum ?? null; const secondChecksum = second.observationChecksum ?? null; if (first.status === "failed" || second.status === "failed") { console.error("Windows IMM32 composition probe failed: " + (first.reason || second.reason)); process.exit(1); } if (first.status !== second.status) { console.error("Windows IMM32 composition probe statuses differ across runs: " + first.status + " vs " + second.status); process.exit(1); } if (first.status === "skipped" && (first.skippedStage !== second.skippedStage || first.reason !== second.reason)) { console.error("Windows IMM32 composition probe SKIP stages or reasons differ across runs"); process.exit(1); } if (firstChecksum !== secondChecksum) { console.error("Windows IMM32 composition probe checksums differ across runs: " + firstChecksum + " vs " + secondChecksum); process.exit(1); } if (first.status === "skipped" && firstChecksum !== null && (!first.repeat.identical || !second.repeat.identical || first.repeat.attemptedRuns !== 2 || second.repeat.attemptedRuns !== 2 || first.repeat.passedRuns !== 0 || second.repeat.passedRuns !== 0)) { console.error("Windows IMM32 composition probe retained SKIP evidence is not repeat-identical"); process.exit(1); } if (first.status === "passed" && (!first.repeat.identical || !second.repeat.identical || firstChecksum === null)) { console.error("Windows IMM32 composition probe passed repeat evidence is not identical"); process.exit(1); } console.log("Windows IMM32 composition probe cross-run status: " + first.status + "; checksum: " + (firstChecksum ?? "null"));'
+
       - name: Run IME core proof twice and require byte-identical reports
         shell: bash
         timeout-minutes: 5
@@ -1433,6 +1461,15 @@ jobs:
             MoUI-Sun/artifacts/ime-desktop/
             MoUI-Sun/artifacts/ime/
             MoUI-Sun/artifacts/ime-hosts/
+            MoUI-Sun/artifacts/ime-windows/
+          if-no-files-found: warn
+
+      - name: Upload Windows IMM32 composition probe evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: moui-sun-windows-imm32-composition-evidence
+          path: MoUI-Sun/artifacts/ime-windows/
           if-no-files-found: warn
 
       - name: Test DirectWrite shaping wrapper and scripted contract
