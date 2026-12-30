@@ -54,8 +54,10 @@ public final class DeviceProofActivity extends Activity
   private Handler mainHandler;
   private boolean surfaceCreated;
   private String accelerationMode;
-  private final AtomicBoolean proofStarted = new AtomicBoolean(false);
-  private final AtomicBoolean reportEmitted = new AtomicBoolean(false);
+  private static final AtomicBoolean PROOF_STARTED =
+      new AtomicBoolean(false);
+  private static final AtomicBoolean REPORT_EMITTED =
+      new AtomicBoolean(false);
 
   @Override
   protected void onCreate(Bundle savedInstanceState) {
@@ -87,7 +89,7 @@ public final class DeviceProofActivity extends Activity
   @Override
   public void surfaceChanged(SurfaceHolder holder, int format, int width,
       int height) {
-    if (!surfaceCreated || !proofStarted.compareAndSet(false, true)) {
+    if (!surfaceCreated || !PROOF_STARTED.compareAndSet(false, true)) {
       return;
     }
     Surface surface = holder == null ? null : holder.getSurface();
@@ -269,7 +271,7 @@ public final class DeviceProofActivity extends Activity
       long baselineChecksum, long presentedChecksum, long readbackChecksum,
       int readbackWidth, int readbackHeight, int textStatus,
       double[] metrics) {
-    if (!reportEmitted.compareAndSet(false, true)) {
+    if (!REPORT_EMITTED.compareAndSet(false, true)) {
       return;
     }
     String reason = failure == null ? null : normalizeReason(failure);

@@ -250,8 +250,13 @@ The checked-in harness reuses the portable proof entry points and
 - `scripts/android/harness/DeviceProofActivity.java` creates a programmatic
   96x64 `SurfaceView`, waits for `surfaceCreated`/`surfaceChanged`, invokes the
   JNI proof on a background thread, and reads the presented surface back with
-  `PixelCopy.request`. It converts the Bitmap to canonical RGBA bytes and
-  computes FNV-1a64 with the native reference constants.
+  `PixelCopy.request`. Proof start and report emission are guarded by
+  process-wide static `AtomicBoolean` compare-and-set flags, so a recreated
+  Activity instance in the same process cannot start another proof or emit a
+  second `MOUI_ANDROID_PROOF` line; a failure or destroyed surface remains an
+  explicit failed report (or no report, which fails the runner). It converts the
+  Bitmap to canonical RGBA bytes and computes FNV-1a64 with the native reference
+  constants.
 - `scripts/android/native/device_proof_jni.c` passes the real Java `Surface`
   jobject as `source_handle` with surface kind `0`, delegates presentation to
   the existing `ANativeWindow_lock`/`unlockAndPost` bridge, and exposes the
