@@ -205,8 +205,10 @@ fn SunRasterRenderer::render_command(
           match self.canvas_stack.pop() {
             Some(parent_canvas) => {
               self.canvas = parent_canvas
-              self.composite_layer_pixmap(
-                layer_pixmap, layer_scope, opacity, layer_blend, layer_dirty_bounds,
+              ignore(
+                self.composite_layer_pixmap(
+                  layer_pixmap, layer_scope, opacity, layer_blend, layer_dirty_bounds,
+                ),
               )
             }
             None =>
