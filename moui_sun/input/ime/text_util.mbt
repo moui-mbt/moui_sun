@@ -47,7 +47,11 @@ pub fn ime_display_text(
 }
 
 ///|
-fn ime_snap_range(text : String, start : Int32, end : Int32) -> @geometry.TextRange {
+fn ime_snap_range(
+  text : String,
+  start : Int32,
+  end : Int32,
+) -> @geometry.TextRange {
   let normalized = @geometry.TextRange::new(start~, end~).normalized()
   let snapped_start = @text.nearest_grapheme_index(text, normalized.start)
   let snapped_end = @text.nearest_grapheme_index(text, normalized.end)

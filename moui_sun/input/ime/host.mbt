@@ -260,10 +260,13 @@ pub(open) trait ImeCompositionHost {
   fn ime_host_state(Self) -> ImeSessionState
   fn ime_host_revision(Self) -> Int32
   fn ime_host_report_json(Self) -> String
-  fn ime_host_reset_document(Self, String, Int32, @geometry.TextRange, ImeLimits) -> Result[
-    ImeSessionState,
-    ImeHostError,
-  ]
+  fn ime_host_reset_document(
+    Self,
+    String,
+    Int32,
+    @geometry.TextRange,
+    ImeLimits,
+  ) -> Result[ImeSessionState, ImeHostError]
   fn ime_host_set_surface_geometry(Self, Double, Double, Double) -> Result[
     Unit,
     ImeHostError,

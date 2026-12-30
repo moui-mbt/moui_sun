@@ -623,7 +623,12 @@ fn ime_union_rects(rects : Array[@geometry.Rect]) -> @geometry.Rect {
     }
     index = index + 1
   }
-  @geometry.Rect::new(x=min_x, y=min_y, width=max_x - min_x, height=max_y - min_y)
+  @geometry.Rect::new(
+    x=min_x,
+    y=min_y,
+    width=max_x - min_x,
+    height=max_y - min_y,
+  )
 }
 
 ///|
