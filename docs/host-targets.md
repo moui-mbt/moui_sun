@@ -419,12 +419,25 @@ builder and runner. Historical merged-main CI run `50534867927` (Android job
 baseline, presented, and readback checksums all `2412021406753178770`), then
 built/verified the 233966-byte x86_64 API-35 proof APK (build-tools 35.0.0;
 SHA-256 `51d859d4675bcabb0ab3d5ee6d9a7fb2e7734bec957f4a0dcacb5c0c9c32ca5f`).
-The managed-emulator proof emitted an explicit `SKIP` because `/dev/kvm` exists
-but is not readable/writable by the runner; the AVD never booted. The matrix
-keeps Android `partial` because `ANativeWindow_lock`/`unlockAndPost`, PixelCopy
-readback, and Android text context remain unobserved. The route claims neither
-a physical-device nor emulator runtime pass, and the shared smoke scene is not
-per-capability Android evidence. See [android-route.md](android-route.md).
+The historical KVM-only managed-emulator proof emitted an explicit `SKIP`
+because `/dev/kvm` exists but is not readable/writable by the runner; that AVD
+never booted. The checked-in runner now probes `/dev/kvm`, uses KVM
+acceleration (`-accel auto`) when usable, and otherwise makes a bounded
+software-emulation TCG attempt (`-accel off` with `ANDROID_I_WANT_MY_TCG=yes`,
+or one `-no-accel` retry only if the emulator rejects `-accel off`) with TCG boundary
+`android-emulator-software-tcg-not-physical-device-L3`. PR #116 CI run
+`52689959109` (Android job `163064107846`, head `83e0a53`) made that bounded TCG
+attempt with `ANDROID_I_WANT_MY_TCG=yes`, and timed out at `901s` under the
+`900s` boot deadline; `device-proof.json` remained `skipped` with
+`bootStatus=timeout`, null booted checksums/PixelCopy/text fields, and the exact
+reason `SKIP: the managed Android emulator did not reach sys.boot_completed=1
+within 900s; accelerationMode=tcg-software; accelerationFlag=-accel off;
+accelerationEnv=ANDROID_I_WANT_MY_TCG=yes; deadline=900s; elapsed=901s`. The
+matrix keeps
+Android `partial` because `ANativeWindow_lock`/`unlockAndPost`, PixelCopy
+readback, and Android text context remain unobserved; the route claims neither
+a physical-device nor physical-GPU runtime pass, and the shared smoke scene is
+not per-capability Android evidence. See [android-route.md](android-route.md).
 
 Historical pre-rebase PR #37 CI run `50657952269` (Android job
 `156314067014`, code commit `0c82cbd`)

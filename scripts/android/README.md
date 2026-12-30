@@ -13,7 +13,7 @@ renderer, its internal GLES compile/link path, and its proof entry points.
 | ABIs | `arm64-v8a` and `x86_64` by default |
 | MoonBit | the repository's `.moonbit-toolchain` |
 | JVM proof | JDK 17+ for `run-jvm-proof.sh`; Android text still requires an Android runtime |
-| Managed emulator proof | Android SDK build-tools/platforms, emulator package, x86_64 system image, JDK 17+, Node.js, and readable/writable `/dev/kvm` |
+| Managed emulator proof | Android SDK build-tools/platforms, emulator package, x86_64 system image, JDK 17+, Node.js; readable/writable `/dev/kvm` selects KVM acceleration, otherwise the runner attempts bounded software TCG CPU emulation with `ANDROID_I_WANT_MY_TCG=yes` |
 
 Set `ANDROID_NDK_HOME` to the NDK root. The build also searches
 `ANDROID_NDK_ROOT` and `$ANDROID_HOME/ndk/*`. `ANDROID_HOME` is only used for
@@ -93,8 +93,10 @@ an explicit `skipped` report.
 ## Managed Android emulator proof
 
 The checked-in emulator harness runs the shared Sun CPU proof on a real Android
-runtime and records an explicit evidence boundary of
-`emulator-route-level-not-physical-device-L3`.
+runtime, records the selected acceleration mode and flag, and labels evidence
+honestly. KVM-accelerated runs use boundary
+`emulator-route-level-not-physical-device-L3`; software-emulation TCG runs use
+`android-emulator-software-tcg-not-physical-device-L3`.
 
 ```sh
 bash scripts/android/build-proof-apk.sh
@@ -121,23 +123,45 @@ node scripts/android/check-device-proof.mjs artifacts/android/device-proof.json
   versions. Missing JDK, SDK, build-tools, or native library tooling writes an
   explicit `skipped` APK report; a present toolchain whose build fails is a
   failure.
-- `run-emulator-proof.sh` installs the emulator package and
+- `run-emulator-proof.sh` sources `scripts/android/acceleration.sh`, probes
+  `/dev/kvm` readability/writability, and selects `kvm` (`-accel auto`, boot
+  deadline `180s`) when usable or `tcg-software` (`-accel off`, boot deadline
+  `900s`, with `ANDROID_I_WANT_MY_TCG=yes` exported before emulator launch)
+  otherwise. `ANDROID_BOOT_TIMEOUT` overrides are capped by mode;
+  `ANDROID_PROOF_TIMEOUT` defaults to `90s` and is capped at `90s`; the outer
+  `ANDROID_SCRIPT_TIMEOUT` watchdog defaults to boot + proof + `300s` and is
+  capped at `1740s`. If the installed emulator rejects `-accel off`, the runner
+  retries once with `-no-accel` and records the exact flag used.
+- The runner installs the emulator package and
   `system-images;android-35;google_apis;x86_64` when missing, creates a fresh
   headless AVD, boots with
-  `-no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -accel auto`,
-  waits for `sys.boot_completed=1`, installs and starts the Activity, and
-  captures the single `MOUI_ANDROID_PROOF` logcat line into
-  `artifacts/android/device-proof.json`.
-- Missing or inaccessible `/dev/kvm`, uninstallable emulator/system-image
-  packages, or a boot timeout writes `status: "skipped"` with a concrete
-  `SKIP:` reason and exits 0. Once the emulator boots, a failed install,
-  Activity start, presentation, checksum mismatch, missing readback, or failed
-  `android.text` check writes `status: "failed"` and exits nonzero.
-- `device-proof.json` requires baseline, presented, and PixelCopy readback
-  checksums to equal `2412021406753178770`, `surfacePresentationStatus` to be
-  `0`, `textStatus` to be `0` with concrete positive width/ascent/descent/height
-  metrics, and records emulator API/image/ABI, AVD name, boot duration, and
-  reasons.
+  `-no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect`,
+  waits for `sys.boot_completed=1`, installs and starts the Activity, passes
+  `--es accelerationMode "$ACCELERATION_MODE"`, and captures the single
+  `MOUI_ANDROID_PROOF` logcat line into `artifacts/android/device-proof.json`.
+- The exit trap runs `adb emu kill`, polls, then `SIGTERM`/`SIGKILL`s the
+  emulator PID so timed-out runs leave no orphan; the outer-deadline watchdog
+  triggers the same cleanup.
+- Missing or inaccessible `/dev/kvm` is never a pre-launch skip. The runner
+  writes `status: "skipped"` with a concrete `SKIP:` reason and exits zero only
+  for concrete prerequisites or timeouts: unavailable Node.js or SDK tooling,
+  an emulator/package/system-image that cannot be installed, unavailable
+  `avdmanager`, AVD or proof-APK creation failure, an emulator that exits
+  immediately or reports acceleration unsupported, or an expired bounded
+  boot/outer deadline. Once the emulator boots, a failed install, Activity
+  start, presentation, checksum mismatch, missing readback, failed
+  `android.text` check, or expired proof deadline writes `status: "failed"`
+  and exits nonzero; it is never converted to `skipped`.
+- `device-proof.json` keeps emulator API/image/ABI, AVD name, boot status and
+  duration, `sysBootCompleted`, emulator/adb versions, and adds
+  `accelerationMode` (`kvm`, `tcg-software`, or `unknown`), `accelerationFlag`,
+  `accelerationEnv` (`none` or `ANDROID_I_WANT_MY_TCG=yes`), and
+  `accelerationReason`. Passing reports require booted
+  `sysBootCompleted` `"1"`, baseline/presented/PixelCopy readback checksums
+  equal to `2412021406753178770`, `surfacePresentationStatus` `0`,
+  `textStatus` `0`, and concrete positive width/ascent/descent/height metrics.
+  Skipped reasons record `accelerationMode=`, `accelerationFlag=`,
+  `accelerationEnv=`, exact `deadline=<seconds>s`, and `elapsed=<seconds>s`.
 
 This is a CPU-rendered emulator route-level proof. It does not claim a physical
 Android device, physical GPU behavior, GLES runtime evidence, or L3 maturity.
@@ -193,11 +217,26 @@ under boundary `emulator-route-level-not-physical-device-L3`. The uploaded
 and `device-proof.json`. No runtime presentation, PixelCopy readback, or
 `android.text` metrics result was observed.
 
+On PR #116 CI run `52689959109` (Android job `163064107846`, head
+`83e0a5344a7eb432d920da1da8b1327c1e1448b3`, artifact id `18215049892`,
+artifact name `moui-sun-android-device-proof`), the checked-in TCG branch
+launched with `ANDROID_I_WANT_MY_TCG=yes` and `-accel off` but timed out at
+`901s` under the `900s` boot deadline. `device-proof.json` was `skipped` with
+`bootStatus` `timeout`, `accelerationMode` `tcg-software`, `accelerationEnv`
+`ANDROID_I_WANT_MY_TCG=yes`, `sysBootCompleted` null, `bootDurationSeconds`
+`901`, null `activityReportStatus`, `textStatus`/`textMetrics`, and null
+baseline/presented/PixelCopy checksums under
+`android-emulator-software-tcg-not-physical-device-L3`; the cleanup trap killed
+the emulator. No booted runtime proof was observed.
+
 Android therefore remains `partial`, not `supported`. The checked-in managed
 emulator harness and APK gate replace the old configured-device assumption, but
-the route stays `partial` until a CI run observes `device-proof.json` status
-`passed` with matching checksums, `textStatus` 0, and concrete `android.text`
-metrics; an explicit SKIP never promotes the route.
+the route stays `partial` until a booted run (KVM or software TCG) observes
+`device-proof.json` status `passed` with matching checksums, `textStatus` 0,
+and concrete `android.text` metrics; an explicit SKIP never promotes the route.
+The Android CI job timeout is `75` minutes and the managed-emulator proof step
+timeout is `30` minutes, so the bounded 900s TCG boot and cleanup are not cut
+off by job-timeout-only cancellation.
 
 The same CI job validates the NDK GLES compile/link report for both
 `arm64-v8a` and `x86_64`, requires the `libEGL`/`libGLESv2` system libraries,
@@ -212,8 +251,9 @@ physical-device proof is claimed.
 - `arm64-v8a` uses the `aarch64-linux-android<API>` NDK clang target.
 - `x86_64` uses the `x86_64-linux-android<API>` NDK clang target. This is the
   usual emulator ABI on a Linux CI host. Historical merged-main CI run `50534867927` built
-  and verified that proof APK, but the emulator never booted because KVM was
-  inaccessible.
+  and verified that proof APK, but the old runner skipped before boot when KVM
+  was inaccessible; the acceleration-aware runner now makes a bounded TCG
+  software-emulation attempt on such hosts.
 
 Both ABI artifacts are observed in CI as compile evidence, and the x86_64 proof
 APK is observed as installable-artifact evidence. Each ABI also compiles and

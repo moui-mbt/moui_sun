@@ -260,9 +260,21 @@ readback all `2412021406753178770`), host-simulated GLES legacy checksum
 SHA-256 `51d859d4675bcabb0ab3d5ee6d9a7fb2e7734bec957f4a0dcacb5c0c9c32ca5f`)
 for the x86_64 managed-emulator harness. The GLES smoke runs on the Linux
 Android runner as a host simulation with boundary
-`offscreen-gles-android-host-sim`. The managed-emulator runner then emitted an
-explicit `SKIP` because `/dev/kvm` was not readable/writable by the runner, so
-the AVD never booted under boundary `emulator-route-level-not-physical-device-L3`.
+`offscreen-gles-android-host-sim`. The historical KVM-only managed-emulator
+runner then emitted an explicit `SKIP` because `/dev/kvm` was not
+readable/writable by the runner, so that AVD never booted under boundary
+`emulator-route-level-not-physical-device-L3`. The checked-in runner now probes
+`/dev/kvm` and, when it is absent or inaccessible, makes a bounded
+software-emulation TCG attempt with `-accel off` (or one `-no-accel` retry when
+rejected) and `ANDROID_I_WANT_MY_TCG=yes` set under boundary
+`android-emulator-software-tcg-not-physical-device-L3`
+instead of skipping before launch. PR #116 CI run `52689959109` Android job
+`163064107846` at head `83e0a53` launched the emulator with
+`ANDROID_I_WANT_MY_TCG=yes` and `-accel off`, then timed out at `901s` under the
+`900s` boot deadline without `sys.boot_completed=1`; `device-proof.json`
+remained `skipped` with `bootStatus=timeout`, null checksums/PixelCopy/text
+fields, and `accelerationMode=tcg-software`, `accelerationFlag=-accel off`,
+`accelerationEnv=ANDROID_I_WANT_MY_TCG=yes`.
 The host JVM proof does not call `ANativeWindow_lock`, PixelCopy, or
 `android.text`, and no emulator or physical-device runtime proof has been
 observed, so all Android capability cells remain `unknown` with `gap-android`,

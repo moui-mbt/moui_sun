@@ -527,12 +527,27 @@ artifacts, and the host JVM/JNI checksum proof (NDK 26.3.11579264, API 28).
 The same job built and verified a 233966-byte x86_64 API-35 proof APK
 (build-tools 35.0.0, SHA-256
 `51d859d4675bcabb0ab3d5ee6d9a7fb2e7734bec957f4a0dcacb5c0c9c32ca5f`) and ran
-the checked-in managed-emulator proof. The proof emitted an explicit `SKIP`
-before boot because `/dev/kvm` was not readable/writable by the runner, so no
-`ANativeWindow_lock`/`unlockAndPost`, PixelCopy readback, or `android.text`
-runtime result was observed. The route remains `partial`; a booted
-KVM-enabled managed emulator or physical-device pass is required before Android
-can become `supported`. See [android-route.md](android-route.md).
+the checked-in managed-emulator proof. The historical KVM-only run emitted an
+explicit `SKIP` before boot because `/dev/kvm` was not readable/writable by the
+runner, so no `ANativeWindow_lock`/`unlockAndPost`, PixelCopy readback, or
+`android.text` runtime result was observed on that run. The checked-in runner
+now selects KVM (`-accel auto`) when usable and otherwise makes a bounded
+software TCG attempt (`-accel off` with `ANDROID_I_WANT_MY_TCG=yes`, or
+`-no-accel` only when rejected) under
+boundary `android-emulator-software-tcg-not-physical-device-L3`, never skipping
+solely on KVM absence or permissions. The route remains `partial`; a booted
+managed emulator (KVM or software TCG) or physical-device pass is required
+before Android can become `supported`. PR #116 CI run `52689959109` Android job
+`163064107846` at head `83e0a53` exercised the bounded TCG branch with
+`ANDROID_I_WANT_MY_TCG=yes` and `-accel off`; the emulator ran for `901s` and
+timed out without `sys.boot_completed=1`, leaving `device-proof.json`
+`skipped` with `bootStatus=timeout`, null runtime checksums/PixelCopy/text
+fields, and the exact reason `SKIP: the managed Android emulator did not reach
+sys.boot_completed=1 within 900s; ... accelerationMode=tcg-software;
+accelerationFlag=-accel off; accelerationEnv=ANDROID_I_WANT_MY_TCG=yes;
+deadline=900s; elapsed=901s`. No booted Android runtime presentation, PixelCopy,
+or `android.text` evidence has been observed, and Android stays `partial`. See
+[android-route.md](android-route.md).
 
 Historical pre-rebase PR #37 CI run `50657952269` (Android job `156314067014`)
 observed

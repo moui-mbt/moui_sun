@@ -9,7 +9,44 @@ import { pathToFileURL } from "node:url";
 
 export const EXPECTED_CHECKSUM = "2412021406753178770";
 export const EVIDENCE_BOUNDARY = "emulator-route-level-not-physical-device-L3";
+export const KVM_EVIDENCE_BOUNDARY = EVIDENCE_BOUNDARY;
+export const TCG_EVIDENCE_BOUNDARY =
+  "android-emulator-software-tcg-not-physical-device-L3";
+export const ACCELERATION_MODES = ["kvm", "tcg-software", "unknown"];
+export const ACCELERATION_FLAGS = [
+  "none",
+  "-accel auto",
+  "-accel on",
+  "-accel off",
+  "-no-accel",
+];
+export const ACCELERATION_ENVS = ["none", "ANDROID_I_WANT_MY_TCG=yes"];
+export const BOOT_STATUSES = [
+  "not-booted",
+  "completed",
+  "timeout",
+  "emulator-exited",
+  "acceleration-unsupported",
+  "script-deadline",
+];
 export const DEVICE_PROOF_KIND = "moui-sun-android-device-proof";
+
+export function evidenceBoundaryForAccelerationMode(mode) {
+  if (mode === "tcg-software") {
+    return TCG_EVIDENCE_BOUNDARY;
+  }
+  return KVM_EVIDENCE_BOUNDARY;
+}
+
+function actualFlagForAccelerationMode(mode) {
+  if (mode === "kvm") {
+    return ["-accel auto", "-accel on"];
+  }
+  if (mode === "tcg-software") {
+    return ["-accel off", "-no-accel"];
+  }
+  return [];
+}
 
 function finiteNumber(value) {
   return typeof value === "number" && Number.isFinite(value);
@@ -55,7 +92,7 @@ function validateTextMetrics(metrics) {
   return errors;
 }
 
-export function validateActivityReport(report) {
+export function validateActivityReport(report, accelerationMode = null) {
   const errors = [];
   if (report === null || typeof report !== "object" || Array.isArray(report)) {
     return ["the Activity report is not a JSON object"];
@@ -66,9 +103,25 @@ export function validateActivityReport(report) {
   if (report.kind !== DEVICE_PROOF_KIND) {
     errors.push("the Activity report kind is not " + DEVICE_PROOF_KIND);
   }
-  if (report.evidenceBoundary !== EVIDENCE_BOUNDARY) {
+  const allowedBoundaries = [KVM_EVIDENCE_BOUNDARY, TCG_EVIDENCE_BOUNDARY];
+  if (!allowedBoundaries.includes(report.evidenceBoundary)) {
     errors.push(
-      "the Activity report evidenceBoundary is not " + EVIDENCE_BOUNDARY,
+      "the Activity report evidenceBoundary is not " +
+        KVM_EVIDENCE_BOUNDARY +
+        " or " +
+        TCG_EVIDENCE_BOUNDARY,
+    );
+  }
+  const requiredBoundary =
+    accelerationMode === "kvm" || accelerationMode === "tcg-software"
+      ? evidenceBoundaryForAccelerationMode(accelerationMode)
+      : null;
+  if (
+    requiredBoundary !== null &&
+    report.evidenceBoundary !== requiredBoundary
+  ) {
+    errors.push(
+      `the Activity report evidenceBoundary is ${String(report.evidenceBoundary)}, expected ${requiredBoundary} for accelerationMode=${accelerationMode}`,
     );
   }
   if (report.pixelWidth !== 96 || report.pixelHeight !== 64) {
@@ -184,6 +237,10 @@ export function metadataFromEnv() {
     sysBootCompleted: envStringOrNull("MOUI_SYS_BOOT_COMPLETED"),
     emulatorVersion: envStringOrNull("MOUI_EMULATOR_VERSION"),
     adbVersion: envStringOrNull("MOUI_ADB_VERSION"),
+    accelerationMode: envStringOrNull("MOUI_ACCELERATION_MODE"),
+    accelerationFlag: envStringOrNull("MOUI_ACCELERATION_FLAG"),
+    accelerationEnv: envStringOrNull("MOUI_ACCELERATION_ENV"),
+    accelerationReason: envStringOrNull("MOUI_ACCELERATION_REASON"),
   };
 }
 
@@ -198,6 +255,10 @@ function defaultMetadata() {
     sysBootCompleted: null,
     emulatorVersion: null,
     adbVersion: null,
+    accelerationMode: null,
+    accelerationFlag: null,
+    accelerationEnv: null,
+    accelerationReason: null,
   };
 }
 
@@ -252,7 +313,10 @@ export function assembleDeviceProofReport({
       }
     }
     if (report !== null && report !== undefined) {
-      const errors = validateActivityReport(report);
+      const errors = validateActivityReport(
+        report,
+        normalizedMetadata.accelerationMode,
+      );
       if (report.status !== "passed") {
         status = "failed";
         finalReason =
@@ -286,6 +350,10 @@ export function assembleDeviceProofReport({
     sysBootCompleted: normalizedMetadata.sysBootCompleted,
     emulatorVersion: normalizedMetadata.emulatorVersion,
     adbVersion: normalizedMetadata.adbVersion,
+    accelerationMode: normalizedMetadata.accelerationMode,
+    accelerationFlag: normalizedMetadata.accelerationFlag,
+    accelerationEnv: normalizedMetadata.accelerationEnv,
+    accelerationReason: normalizedMetadata.accelerationReason,
     activityReportStatus: proof?.status ?? null,
     pixelWidth: proof?.pixelWidth ?? 96,
     pixelHeight: proof?.pixelHeight ?? 64,
@@ -299,7 +367,9 @@ export function assembleDeviceProofReport({
     textStatus: proof?.textStatus ?? null,
     textStatusMeaning: proof?.textStatusMeaning ?? null,
     textMetrics: proof?.textMetrics ?? null,
-    evidenceBoundary: EVIDENCE_BOUNDARY,
+    evidenceBoundary: evidenceBoundaryForAccelerationMode(
+      normalizedMetadata.accelerationMode,
+    ),
     reason: status === "passed" ? null : finalReason,
   };
 }
@@ -315,27 +385,137 @@ export function validateDeviceProofReport(report) {
   if (report.kind !== DEVICE_PROOF_KIND) {
     errors.push("kind is not " + DEVICE_PROOF_KIND);
   }
-  if (report.evidenceBoundary !== EVIDENCE_BOUNDARY) {
-    errors.push("evidenceBoundary is not " + EVIDENCE_BOUNDARY);
-  }
   if (!["passed", "skipped", "failed"].includes(report.status)) {
     errors.push("status is not passed, skipped, or failed");
     return errors;
   }
+  if (!ACCELERATION_MODES.includes(report.accelerationMode)) {
+    errors.push(
+      `accelerationMode is ${String(report.accelerationMode)}, expected kvm, tcg-software, or unknown`,
+    );
+  }
+  if (!ACCELERATION_FLAGS.includes(report.accelerationFlag)) {
+    errors.push(
+      `accelerationFlag is ${String(report.accelerationFlag)}, expected one of ${ACCELERATION_FLAGS.join(", ")}`,
+    );
+  }
+  if (!ACCELERATION_ENVS.includes(report.accelerationEnv)) {
+    errors.push(
+      `accelerationEnv is ${String(report.accelerationEnv)}, expected none or ANDROID_I_WANT_MY_TCG=yes`,
+    );
+  } else if (
+    report.accelerationMode === "kvm" &&
+    report.accelerationEnv !== "none"
+  ) {
+    errors.push(
+      `accelerationEnv ${report.accelerationEnv} does not match accelerationMode=kvm; expected none`,
+    );
+  } else if (
+    report.accelerationMode === "tcg-software" &&
+    report.accelerationEnv !== "ANDROID_I_WANT_MY_TCG=yes"
+  ) {
+    errors.push(
+      `accelerationEnv ${report.accelerationEnv} does not match accelerationMode=tcg-software; expected ANDROID_I_WANT_MY_TCG=yes`,
+    );
+  } else if (
+    report.accelerationMode === "unknown" &&
+    report.accelerationEnv !== "none"
+  ) {
+    errors.push(
+      `accelerationEnv ${report.accelerationEnv} does not match accelerationMode=unknown; expected none`,
+    );
+  }
+  if (
+    typeof report.accelerationReason !== "string" ||
+    report.accelerationReason.trim().length === 0
+  ) {
+    errors.push("accelerationReason is missing or empty");
+  } else if (
+    report.accelerationMode === "kvm" &&
+    !/\bkvm\b/i.test(report.accelerationReason)
+  ) {
+    errors.push(
+      `accelerationReason does not describe KVM for accelerationMode=kvm: ${report.accelerationReason}`,
+    );
+  } else if (
+    report.accelerationMode === "tcg-software" &&
+    (!/\b(?:tcg|software)\b/i.test(report.accelerationReason) ||
+      !report.accelerationReason.includes("ANDROID_I_WANT_MY_TCG=yes"))
+  ) {
+    errors.push(
+      `accelerationReason must describe software TCG and ANDROID_I_WANT_MY_TCG=yes for accelerationMode=tcg-software: ${report.accelerationReason}`,
+    );
+  }
+  if (!BOOT_STATUSES.includes(report.bootStatus)) {
+    errors.push(
+      `bootStatus is ${String(report.bootStatus)}, expected one of ${BOOT_STATUSES.join(", ")}`,
+    );
+  }
+  if (!Number.isInteger(report.emulatorApi) || report.emulatorApi <= 0) {
+    errors.push("emulatorApi is missing or invalid");
+  }
+  for (const field of ["emulatorImage", "emulatorAbi", "avdName"]) {
+    if (
+      typeof report[field] !== "string" ||
+      report[field].trim().length === 0
+    ) {
+      errors.push(`${field} is missing`);
+    }
+  }
+  const allowedBoundaries = [KVM_EVIDENCE_BOUNDARY, TCG_EVIDENCE_BOUNDARY];
+  if (!allowedBoundaries.includes(report.evidenceBoundary)) {
+    errors.push(
+      `evidenceBoundary is ${String(report.evidenceBoundary)}, expected ${KVM_EVIDENCE_BOUNDARY} or ${TCG_EVIDENCE_BOUNDARY}`,
+    );
+  } else if (
+    ACCELERATION_MODES.includes(report.accelerationMode) &&
+    report.evidenceBoundary !==
+      evidenceBoundaryForAccelerationMode(report.accelerationMode)
+  ) {
+    errors.push(
+      `evidenceBoundary is ${report.evidenceBoundary}, expected ${evidenceBoundaryForAccelerationMode(report.accelerationMode)} for accelerationMode=${report.accelerationMode}`,
+    );
+  }
+  if (report.accelerationMode === "unknown" && report.accelerationFlag !== "none") {
+    errors.push("accelerationMode=unknown requires accelerationFlag=none");
+  }
+  const actualFlags = actualFlagForAccelerationMode(report.accelerationMode);
+  if (
+    actualFlags.length > 0 &&
+    report.accelerationFlag !== "none" &&
+    !actualFlags.includes(report.accelerationFlag)
+  ) {
+    errors.push(
+      `accelerationFlag ${report.accelerationFlag} does not match accelerationMode=${report.accelerationMode}`,
+    );
+  }
+  const launched = [
+    "completed",
+    "timeout",
+    "emulator-exited",
+    "acceleration-unsupported",
+    "script-deadline",
+  ].includes(report.bootStatus);
+  if (report.bootStatus === "not-booted" && report.accelerationFlag !== "none") {
+    errors.push(
+      `bootStatus=not-booted requires accelerationFlag=none, got ${String(report.accelerationFlag)}`,
+    );
+  }
+  if (
+    launched &&
+    (report.accelerationMode === "unknown" ||
+      !actualFlags.includes(report.accelerationFlag))
+  ) {
+    errors.push(
+      `a launched or booted run requires accelerationMode kvm/tcg-software and its actual accelerationFlag, got mode=${String(report.accelerationMode)} flag=${String(report.accelerationFlag)}`,
+    );
+  }
   if (report.status === "passed") {
+    if (report.accelerationMode === "unknown") {
+      errors.push("a passed report cannot have accelerationMode unknown");
+    }
     if (report.activityReportStatus !== "passed") {
       errors.push("activityReportStatus is not passed");
-    }
-    if (!Number.isInteger(report.emulatorApi) || report.emulatorApi <= 0) {
-      errors.push("emulatorApi is missing or invalid");
-    }
-    for (const field of ["emulatorImage", "emulatorAbi", "avdName"]) {
-      if (
-        typeof report[field] !== "string" ||
-        report[field].trim().length === 0
-      ) {
-        errors.push(`${field} is missing`);
-      }
     }
     if (report.bootStatus !== "completed") {
       errors.push(`bootStatus is ${String(report.bootStatus)}, expected completed`);
@@ -404,22 +584,84 @@ export function validateDeviceProofReport(report) {
     ) {
       errors.push("a skipped report must have a concrete reason starting with SKIP:");
     }
-    if (!Number.isInteger(report.emulatorApi) || report.emulatorApi <= 0) {
-      errors.push("emulatorApi is missing or invalid");
+    if (report.bootStatus === "completed") {
+      errors.push("a skipped report cannot have bootStatus=completed");
     }
-    for (const field of ["emulatorImage", "emulatorAbi", "avdName"]) {
-      if (
-        typeof report[field] !== "string" ||
-        report[field].trim().length === 0
+    if (typeof report.reason === "string") {
+      const modeToken = report.reason.match(
+        /accelerationMode=(kvm|tcg-software|unknown)\b/,
+      );
+      if (modeToken === null) {
+        errors.push(
+          "a skipped report reason must include accelerationMode=<kvm|tcg-software|unknown>",
+        );
+      } else if (
+        ACCELERATION_MODES.includes(report.accelerationMode) &&
+        modeToken[1] !== report.accelerationMode
       ) {
-        errors.push(`${field} is missing`);
+        errors.push(
+          `a skipped report reason says accelerationMode=${modeToken[1]}, but the report field is ${report.accelerationMode}`,
+        );
+      }
+      const flagToken = report.reason.match(
+        /accelerationFlag=(none|-accel auto|-accel on|-accel off|-no-accel)\b/,
+      );
+      if (flagToken === null) {
+        errors.push(
+          "a skipped report reason must include accelerationFlag=<none|-accel auto|-accel on|-accel off|-no-accel>",
+        );
+      } else if (
+        ACCELERATION_FLAGS.includes(report.accelerationFlag) &&
+        flagToken[1] !== report.accelerationFlag
+      ) {
+        errors.push(
+          `a skipped report reason says accelerationFlag=${flagToken[1]}, but the report field is ${report.accelerationFlag}`,
+        );
+      }
+      if (!/\bdeadline=\d+s\b/.test(report.reason)) {
+        errors.push(
+          "a skipped report reason must include the exact deadline=<seconds>s",
+        );
+      }
+      if (!/\belapsed=\d+s\b/.test(report.reason)) {
+        errors.push(
+          "a skipped report reason must include exact elapsed=<seconds>s",
+        );
+      }
+      const envToken = report.reason.match(
+        /accelerationEnv=(none|ANDROID_I_WANT_MY_TCG=yes)\b/,
+      );
+      if (envToken === null) {
+        errors.push(
+          "a skipped report reason must include accelerationEnv=<none|ANDROID_I_WANT_MY_TCG=yes>",
+        );
+      } else if (
+        ACCELERATION_ENVS.includes(report.accelerationEnv) &&
+        envToken[1] !== report.accelerationEnv
+      ) {
+        errors.push(
+          `a skipped report reason says accelerationEnv=${envToken[1]}, but the report field is ${report.accelerationEnv}`,
+        );
       }
     }
     if (
-      typeof report.bootStatus !== "string" ||
-      report.bootStatus.trim().length === 0
+      [
+        "timeout",
+        "emulator-exited",
+        "acceleration-unsupported",
+        "script-deadline",
+      ].includes(
+        report.bootStatus,
+      ) &&
+      (!finiteNumber(report.bootDurationSeconds) ||
+        report.bootDurationSeconds < 0)
     ) {
-      errors.push("bootStatus is missing");
+      errors.push(
+        "bootDurationSeconds must record elapsed seconds for a timed-out or exited boot",
+      );
+    }
+    if (report.sysBootCompleted !== null) {
+      errors.push("sysBootCompleted must be null in a skipped report");
     }
     for (const field of [
       "baselineChecksum",
@@ -437,12 +679,32 @@ export function validateDeviceProofReport(report) {
         errors.push(`${field} must be null in a skipped report`);
       }
     }
-  } else if (
-    typeof report.reason !== "string" ||
-    report.reason.trim().length === 0 ||
-    report.reason.trim().startsWith("SKIP:")
-  ) {
-    errors.push("a failed report must have a concrete non-SKIP reason");
+  } else {
+    if (report.accelerationMode === "unknown") {
+      errors.push("a failed report cannot have accelerationMode unknown");
+    }
+    if (
+      typeof report.reason !== "string" ||
+      report.reason.trim().length === 0 ||
+      report.reason.trim().startsWith("SKIP:")
+    ) {
+      errors.push("a failed report must have a concrete non-SKIP reason");
+    }
+    if (report.bootStatus === "completed") {
+      if (report.sysBootCompleted !== "1") {
+        errors.push(
+          `sysBootCompleted is ${String(report.sysBootCompleted)}, expected "1" for a booted failed report`,
+        );
+      }
+      if (
+        !finiteNumber(report.bootDurationSeconds) ||
+        report.bootDurationSeconds < 0
+      ) {
+        errors.push(
+          "bootDurationSeconds must record elapsed seconds for a booted failed report",
+        );
+      }
+    }
   }
   return errors;
 }
@@ -461,16 +723,27 @@ function main() {
   });
   writeFileSync(outputPath, JSON.stringify(report, null, 2) + "\n");
   console.log(JSON.stringify(report, null, 2));
-  if (report.status === "passed") {
+  const errors = validateDeviceProofReport(report);
+  if (errors.length > 0) {
+    console.error("Android device proof report is invalid:");
+    for (const error of errors) {
+      console.error(`  - ${error}`);
+    }
+  }
+  if (errors.length > 0) {
+    console.error(
+      `Android emulator proof report failed validation (status=${report.status})`,
+    );
+  } else if (report.status === "passed") {
     console.log(
-      `Android emulator proof passed: baseline=${report.baselineChecksum} presented=${report.presentedChecksum} pixelCopy=${report.pixelCopyReadbackChecksum} textStatus=${report.textStatus}`,
+      `Android emulator proof passed: accelerationMode=${report.accelerationMode} accelerationFlag=${report.accelerationFlag} accelerationEnv=${report.accelerationEnv} baseline=${report.baselineChecksum} presented=${report.presentedChecksum} pixelCopy=${report.pixelCopyReadbackChecksum} textStatus=${report.textStatus}`,
     );
   } else if (report.status === "skipped") {
     console.error(`SKIP: ${report.reason}`);
   } else {
     console.error(`Android emulator proof FAILED: ${report.reason}`);
   }
-  process.exit(report.status === "failed" ? 1 : 0);
+  process.exit(report.status === "failed" || errors.length > 0 ? 1 : 0);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

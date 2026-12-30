@@ -968,7 +968,7 @@ jobs:
   android:
     name: Android NDK, JVM, and managed-emulator Sun proof
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 75
     defaults:
       run:
         working-directory: MoUI-Sun
@@ -1157,7 +1157,9 @@ jobs:
 
       - name: Test the device-proof report gate
         shell: bash
-        run: node --test scripts/android/write-device-proof.test.mjs
+        run: |
+          bash -n scripts/android/acceleration.sh scripts/android/run-emulator-proof.sh
+          node --test scripts/android/write-device-proof.test.mjs scripts/android/acceleration.test.mjs
 
       - name: Build the installable x86_64 proof APK
         shell: bash
@@ -1196,7 +1198,7 @@ jobs:
 
       - name: Run the managed Android emulator proof
         shell: bash
-        timeout-minutes: 20
+        timeout-minutes: 30
         run: bash scripts/android/run-emulator-proof.sh
 
       - name: Require a passed emulator proof or explicit skip

@@ -1,14 +1,21 @@
 #!/usr/bin/env bash
 # Managed Android emulator proof runner.
 #
-# Installs the required emulator package and x86_64 system image when possible,
-# creates a fresh headless AVD, boots it with SwiftShader software GPU, installs
-# the proof APK, runs its Activity, captures the MOUI_ANDROID_PROOF logcat line,
-# and writes artifacts/android/device-proof.json.
+# Probes /dev/kvm and selects either KVM acceleration (-accel auto) or software
+# TCG CPU emulation (-accel off with ANDROID_I_WANT_MY_TCG=yes, with a
+# -no-accel fallback when the installed emulator rejects -accel off). It never
+# skips solely because KVM is absent or
+# inaccessible. It installs the emulator package and x86_64 system image when
+# possible, creates a fresh headless AVD, boots it with SwiftShader software GPU
+# within a bounded budget, installs the proof APK, runs its Activity, captures
+# the MOUI_ANDROID_PROOF logcat line, and writes
+# artifacts/android/device-proof.json.
 #
-# Missing KVM, missing/installable SDK packages, or a boot timeout produce an
-# explicit skipped report and exit 0. A booted emulator whose app, presentation,
-# checksum, PixelCopy readback, or android.text evidence fails produces a failed
+# Missing prerequisite SDK tooling, uninstallable packages, an emulator that
+# exits immediately or reports unsupported acceleration, or an expired bounded
+# boot/script deadline produce an explicit skipped report and exit 0. Once the
+# emulator boots, a failed install, Activity start, presentation, checksum
+# mismatch, missing readback, or failed android.text check produces a failed
 # report and a nonzero exit.
 
 set -u
@@ -26,30 +33,53 @@ APP_PACKAGE="com.moui.sun.proof"
 APP_ACTIVITY="$APP_PACKAGE/.DeviceProofActivity"
 
 AVD_NAME="${ANDROID_AVD_NAME:-moui-sun-proof-api35}"
+AVD_HOME="${ANDROID_AVD_HOME:-$HOME/.android/avd}"
+AVD_DIR="$AVD_HOME/$AVD_NAME.avd"
 EMULATOR_API="${ANDROID_EMULATOR_API:-35}"
 EMULATOR_ABI="${ANDROID_EMULATOR_ABI:-x86_64}"
 SYSTEM_IMAGE="${ANDROID_EMULATOR_SYSTEM_IMAGE:-system-images;android-$EMULATOR_API;google_apis;x86_64}"
 EMULATOR_PORT="${ANDROID_EMULATOR_PORT:-5554}"
 EMULATOR_SERIAL="emulator-$EMULATOR_PORT"
-BOOT_TIMEOUT="${ANDROID_BOOT_TIMEOUT:-180}"
-PROOF_TIMEOUT="${ANDROID_PROOF_TIMEOUT:-90}"
+
+SCRIPT_START=$(date +%s)
+RUNNER_PID="$$"
+REPORT_FINISHING=0
+OUTER_DEADLINE_HIT=0
+WATCHDOG_PID=""
 
 mkdir -p "$ARTIFACT_DIR"
 : >"$RUN_LOG"
 : >"$FILTERED_LOGCAT"
 : >"$FULL_LOGCAT"
 
+source "$ROOT/scripts/android/acceleration.sh"
+probe_kvm_device
+select_acceleration \
+  "$KVM_EXISTS" "$KVM_READABLE" "$KVM_WRITABLE" \
+  "$(id -un)" "${ANDROID_BOOT_TIMEOUT:-}"
+select_proof_timeout "${ANDROID_PROOF_TIMEOUT:-}"
+select_script_timeout \
+  "$BOOT_TIMEOUT" "$PROOF_TIMEOUT" "${ANDROID_SCRIPT_TIMEOUT:-}"
+
+ACCELERATION_FLAG="none"
+BOOT_STATUS="not-booted"
+BOOT_DURATION=""
+BOOT_START=""
+BOOTED=0
+SYS_BOOT=""
+EMULATOR_VERSION=""
+ADB_VERSION=""
+EMULATOR_PID=""
+EMULATOR_LAUNCHED=0
+FALLBACK_TRIED=0
+SKIP_DEADLINE=""
+SKIP_ELAPSED=""
+
 SDK_ROOT=""
 SDKMANAGER=""
 AVDMANAGER=""
 EMULATOR=""
 ADB=""
-EMULATOR_PID=""
-BOOT_STATUS="not-booted"
-BOOT_DURATION=""
-SYS_BOOT=""
-EMULATOR_VERSION=""
-ADB_VERSION=""
 
 json_string() {
   local value="$1"
@@ -60,9 +90,21 @@ json_string() {
   printf '"%s"' "$value"
 }
 
+evidence_boundary_for_mode() {
+  if [[ "$1" == "tcg-software" ]]; then
+    printf 'android-emulator-software-tcg-not-physical-device-L3'
+  else
+    printf 'emulator-route-level-not-physical-device-L3'
+  fi
+}
+
 write_minimal_report() {
   local status="$1"
   local reason="$2"
+  local boot_duration_json="null"
+  if [[ "$BOOT_DURATION" =~ ^[0-9]+$ ]]; then
+    boot_duration_json="$BOOT_DURATION"
+  fi
   {
     printf '{\n'
     printf '  "schemaVersion": 1,\n'
@@ -73,10 +115,14 @@ write_minimal_report() {
     printf '  "emulatorAbi": %s,\n' "$(json_string "$EMULATOR_ABI")"
     printf '  "avdName": %s,\n' "$(json_string "$AVD_NAME")"
     printf '  "bootStatus": %s,\n' "$(json_string "$BOOT_STATUS")"
-    printf '  "bootDurationSeconds": null,\n'
+    printf '  "bootDurationSeconds": %s,\n' "$boot_duration_json"
     printf '  "sysBootCompleted": null,\n'
     printf '  "emulatorVersion": null,\n'
     printf '  "adbVersion": null,\n'
+    printf '  "accelerationMode": %s,\n' "$(json_string "$ACCELERATION_MODE")"
+    printf '  "accelerationFlag": %s,\n' "$(json_string "$ACCELERATION_FLAG")"
+    printf '  "accelerationEnv": %s,\n' "$(json_string "$ACCELERATION_ENV")"
+    printf '  "accelerationReason": %s,\n' "$(json_string "$ACCELERATION_REASON")"
     printf '  "activityReportStatus": null,\n'
     printf '  "pixelWidth": 96,\n'
     printf '  "pixelHeight": 64,\n'
@@ -90,7 +136,7 @@ write_minimal_report() {
     printf '  "textStatus": null,\n'
     printf '  "textStatusMeaning": null,\n'
     printf '  "textMetrics": null,\n'
-    printf '  "evidenceBoundary": "emulator-route-level-not-physical-device-L3",\n'
+    printf '  "evidenceBoundary": %s,\n' "$(json_string "$(evidence_boundary_for_mode "$ACCELERATION_MODE")")"
     printf '  "reason": %s\n' "$(json_string "$reason")"
     printf '}\n'
   } >"$REPORT"
@@ -100,13 +146,33 @@ run_with_timeout() {
   local seconds="$1"
   shift
   if command -v timeout >/dev/null 2>&1; then
-    timeout "$seconds" "$@"
+    timeout --kill-after=5 "$seconds" "$@"
   else
     "$@"
   fi
 }
 
+remaining_script_seconds() {
+  local now elapsed remaining
+  now=$(date +%s)
+  elapsed=$((now - SCRIPT_START))
+  remaining=$((SCRIPT_TIMEOUT - elapsed))
+  if (( remaining < 1 )); then
+    remaining=1
+  fi
+  printf '%s\n' "$remaining"
+}
+
+stop_watchdog() {
+  if [[ -n "$WATCHDOG_PID" ]] && kill -0 "$WATCHDOG_PID" 2>/dev/null; then
+    kill "$WATCHDOG_PID" 2>/dev/null || true
+    wait "$WATCHDOG_PID" 2>/dev/null || true
+  fi
+  WATCHDOG_PID=""
+}
+
 cleanup() {
+  stop_watchdog
   if [[ -n "$EMULATOR_PID" ]] && kill -0 "$EMULATOR_PID" 2>/dev/null; then
     if [[ -n "$ADB" ]]; then
       run_with_timeout 10 "$ADB" -s "$EMULATOR_SERIAL" emu kill \
@@ -123,12 +189,23 @@ cleanup() {
     fi
     wait "$EMULATOR_PID" 2>/dev/null || true
   fi
+  EMULATOR_PID=""
 }
 trap cleanup EXIT
+
+build_skip_reason() {
+  local detail="$1"
+  printf 'SKIP: %s; accelerationMode=%s; accelerationFlag=%s; accelerationEnv=%s; deadline=%ss; elapsed=%ss' \
+    "$detail" "$ACCELERATION_MODE" "$ACCELERATION_FLAG" "$ACCELERATION_ENV" \
+    "$SKIP_DEADLINE" "$SKIP_ELAPSED"
+}
 
 finish_report() {
   local mode="$1"
   local reason="${2:-}"
+  REPORT_FINISHING=1
+  stop_watchdog
+  local status
   MOUI_DEVICE_MODE="$mode" \
   MOUI_DEVICE_REASON="$reason" \
   MOUI_EMULATOR_API="$EMULATOR_API" \
@@ -140,21 +217,91 @@ finish_report() {
   MOUI_SYS_BOOT_COMPLETED="$SYS_BOOT" \
   MOUI_EMULATOR_VERSION="$EMULATOR_VERSION" \
   MOUI_ADB_VERSION="$ADB_VERSION" \
+  MOUI_ACCELERATION_MODE="$ACCELERATION_MODE" \
+  MOUI_ACCELERATION_FLAG="$ACCELERATION_FLAG" \
+  MOUI_ACCELERATION_ENV="$ACCELERATION_ENV" \
+  MOUI_ACCELERATION_REASON="$ACCELERATION_REASON" \
   MOUI_ACTIVITY_LOG="$FILTERED_LOGCAT" \
   node "$REPORT_WRITER" "$REPORT"
-  local status=$?
+  status=$?
   exit "$status"
 }
 
 skip_and_exit() {
-  local reason="$1"
-  finish_report skipped "$reason"
+  local detail="$1"
+  if [[ -z "$SKIP_DEADLINE" ]]; then
+    SKIP_DEADLINE="$BOOT_TIMEOUT"
+  fi
+  if [[ -z "$SKIP_ELAPSED" ]]; then
+    SKIP_ELAPSED=$(( $(date +%s) - SCRIPT_START ))
+  fi
+  finish_report skipped "$(build_skip_reason "$detail")"
 }
 
 fail_and_exit() {
   local reason="$1"
   finish_report failed "$reason"
 }
+
+script_deadline_skip() {
+  local now elapsed
+  now=$(date +%s)
+  elapsed=$((now - SCRIPT_START))
+  if (( BOOTED == 1 )); then
+    fail_and_exit "outer script deadline of ${SCRIPT_TIMEOUT}s expired after the emulator booted before proof evidence was captured"
+  fi
+  if [[ -n "$EMULATOR_PID" ]]; then
+    BOOT_STATUS="script-deadline"
+    if [[ -n "$BOOT_START" ]]; then
+      BOOT_DURATION=$((now - BOOT_START))
+    else
+      BOOT_DURATION=0
+    fi
+  else
+    BOOT_STATUS="not-booted"
+  fi
+  SKIP_DEADLINE="$SCRIPT_TIMEOUT"
+  SKIP_ELAPSED=$elapsed
+  skip_and_exit "outer script deadline of ${SCRIPT_TIMEOUT}s expired before sys.boot_completed=1"
+}
+
+on_outer_deadline() {
+  if [[ "$REPORT_FINISHING" == "1" ]]; then
+    return 0
+  fi
+  OUTER_DEADLINE_HIT=1
+  script_deadline_skip
+}
+
+start_deadline_watchdog() {
+  (
+    trap - EXIT TERM
+    waited=0
+    while (( waited < SCRIPT_TIMEOUT )); do
+      sleep 1
+      waited=$((waited + 1))
+      kill -0 "$RUNNER_PID" 2>/dev/null || exit 0
+    done
+    printf 'outer script deadline of %ss reached\n' "$SCRIPT_TIMEOUT" >>"$RUN_LOG"
+    kill -TERM "$RUNNER_PID" 2>/dev/null || true
+  ) &
+  WATCHDOG_PID=$!
+}
+
+elapsed_since_script_start() {
+  printf '%s\n' "$(( $(date +%s) - SCRIPT_START ))"
+}
+
+if ! command -v node >/dev/null 2>&1; then
+  elapsed="$(elapsed_since_script_start)"
+  reason="SKIP: Node.js is unavailable; the device-proof report writer requires Node.js; accelerationMode=${ACCELERATION_MODE}; accelerationFlag=none; accelerationEnv=${ACCELERATION_ENV}; deadline=${BOOT_TIMEOUT}s; elapsed=${elapsed}s"
+  write_minimal_report "skipped" "$reason"
+  echo "SKIP: Node.js is unavailable; see artifacts/android/device-proof.json" >&2
+  exit 0
+fi
+
+trap on_outer_deadline TERM
+start_deadline_watchdog
 
 run_logged() {
   printf '+ %s\n' "$*" >>"$RUN_LOG"
@@ -174,12 +321,6 @@ find_sdk_tool() {
     -path "*/bin/$name" -print 2>/dev/null | sort -V | tail -1
 }
 
-if ! command -v node >/dev/null 2>&1; then
-  write_minimal_report "skipped" "SKIP: Node.js is unavailable; the device-proof report writer requires Node.js"
-  echo "SKIP: Node.js is unavailable; see artifacts/android/device-proof.json" >&2
-  exit 0
-fi
-
 SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
 if [[ -z "$SDK_ROOT" && -d /usr/local/lib/android/sdk ]]; then
   SDK_ROOT="/usr/local/lib/android/sdk"
@@ -189,13 +330,6 @@ if [[ -z "$SDK_ROOT" || ! -d "$SDK_ROOT" ]]; then
 fi
 export ANDROID_HOME="$SDK_ROOT"
 export ANDROID_SDK_ROOT="$SDK_ROOT"
-
-if [[ ! -e /dev/kvm ]]; then
-  skip_and_exit "/dev/kvm is absent; managed Android emulator hardware acceleration is unavailable on this host"
-fi
-if [[ ! -r /dev/kvm || ! -w /dev/kvm ]]; then
-  skip_and_exit "/dev/kvm exists but is not readable/writable by $(id -un); KVM acceleration is unavailable to this host user"
-fi
 
 SDKMANAGER="$(find_sdk_tool sdkmanager)"
 AVDMANAGER="$(find_sdk_tool avdmanager)"
@@ -207,9 +341,10 @@ install_sdk_package() {
     printf 'cannot install %s: sdkmanager is unavailable\n' "$label" >>"$RUN_LOG"
     return 1
   fi
-  yes | "$SDKMANAGER" --licenses >>"$RUN_LOG" 2>&1 || true
+  run_with_timeout "$(remaining_script_seconds)" \
+    bash -c 'yes | "$1" --licenses' _ "$SDKMANAGER" >>"$RUN_LOG" 2>&1 || true
   printf '+ %s --install %s\n' "$SDKMANAGER" "$package" >>"$RUN_LOG"
-  if ! run_with_timeout 900 "$SDKMANAGER" --install "$package" \
+  if ! run_with_timeout "$(remaining_script_seconds)" "$SDKMANAGER" --install "$package" \
     >>"$RUN_LOG" 2>&1; then
     printf 'sdkmanager --install %s failed\n' "$package" >>"$RUN_LOG"
     return 1
@@ -257,8 +392,8 @@ if [[ -z "$AVDMANAGER" || ! -x "$AVDMANAGER" ]]; then
   skip_and_exit "avdmanager is unavailable; install Android SDK command-line tools before creating the managed AVD"
 fi
 
-EMULATOR_VERSION="$("$EMULATOR" -version 2>&1 | head -1 || true)"
-ADB_VERSION="$("$ADB" version 2>&1 | head -1 || true)"
+EMULATOR_VERSION="$(run_with_timeout 20 "$EMULATOR" -version 2>&1 | head -1 || true)"
+ADB_VERSION="$(run_with_timeout 10 "$ADB" version 2>&1 | head -1 || true)"
 printf 'emulator: %s (%s)\nadb: %s (%s)\n' "$EMULATOR" "$EMULATOR_VERSION" "$ADB" "$ADB_VERSION" >>"$RUN_LOG"
 
 if [[ ! -f "$APK" ]]; then
@@ -282,98 +417,284 @@ process.stdout.write(String(report.reason ?? ""));
   skip_and_exit "the proof APK is missing (APK build status ${APK_BUILD_STATUS}${APK_BUILD_REASON:+: $APK_BUILD_REASON}); install SDK/JDK/NDK tooling and run scripts/android/build-proof-apk.sh"
 fi
 
-mkdir -p "$HOME/.android/avd"
-run_logged "$AVDMANAGER" delete avd -n "$AVD_NAME" || true
-printf '+ printf no | %s create avd -n %s -k %s --force\n' "$AVDMANAGER" "$AVD_NAME" "$SYSTEM_IMAGE" >>"$RUN_LOG"
-if ! printf 'no\n' | "$AVDMANAGER" create avd -n "$AVD_NAME" -k "$SYSTEM_IMAGE" \
+mkdir -p "$AVD_HOME"
+export ANDROID_AVD_HOME="$AVD_HOME"
+run_with_timeout "$(remaining_script_seconds)" env -u XDG_CONFIG_HOME \
+  "$AVDMANAGER" delete avd -n "$AVD_NAME" \
+  >>"$RUN_LOG" 2>&1 || true
+printf '+ printf no | env -u XDG_CONFIG_HOME %s create avd -n %s -k %s --path %s --force\n' \
+  "$AVDMANAGER" "$AVD_NAME" "$SYSTEM_IMAGE" "$AVD_DIR" >>"$RUN_LOG"
+if ! printf 'no\n' | run_with_timeout "$(remaining_script_seconds)" \
+  env -u XDG_CONFIG_HOME "$AVDMANAGER" create avd -n "$AVD_NAME" \
+  -k "$SYSTEM_IMAGE" --path "$AVD_DIR" \
   --force >>"$RUN_LOG" 2>&1; then
-  skip_and_exit "avdmanager could not create AVD $AVD_NAME from $SYSTEM_IMAGE; inspect $RUN_LOG"
+  skip_and_exit "avdmanager could not create AVD $AVD_NAME from $SYSTEM_IMAGE under $AVD_HOME; inspect $RUN_LOG"
 fi
-if [[ ! -d "$HOME/.android/avd/$AVD_NAME.avd" ]]; then
-  skip_and_exit "AVD $AVD_NAME was not created under $HOME/.android/avd; inspect $RUN_LOG"
-fi
-
-printf '+ %s -avd %s -port %s -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -accel auto\n' \
-  "$EMULATOR" "$AVD_NAME" "$EMULATOR_PORT" >>"$RUN_LOG"
-"$EMULATOR" -avd "$AVD_NAME" -port "$EMULATOR_PORT" \
-  -no-window -no-audio -no-boot-anim -no-snapshot \
-  -gpu swiftshader_indirect -accel auto >>"$RUN_LOG" 2>&1 &
-EMULATOR_PID=$!
-
-sleep 1
-if ! kill -0 "$EMULATOR_PID" 2>/dev/null; then
-  BOOT_STATUS="emulator-exited"
-  skip_and_exit "the Android emulator exited immediately after launch; inspect $RUN_LOG"
+if [[ ! -d "$AVD_DIR" ]]; then
+  skip_and_exit "AVD $AVD_NAME directory $AVD_DIR was not created; inspect $RUN_LOG"
 fi
 
-BOOT_START=$(date +%s)
-BOOTED=0
-DEADLINE=$((SECONDS + BOOT_TIMEOUT))
-while (( SECONDS < DEADLINE )); do
-  if ! kill -0 "$EMULATOR_PID" 2>/dev/null; then
+EMULATOR_LOG_START_LINE=$(( $(wc -l <"$RUN_LOG") + 1 ))
+
+emulator_launch_log() {
+  tail -n +"$EMULATOR_LOG_START_LINE" "$RUN_LOG"
+}
+
+emulator_reports_mode_unsupported() {
+  case "$ACCELERATION_MODE" in
+    tcg-software)
+      emulator_launch_log |
+        grep -Eiq '(tcg|software).*(unsupported|not supported|unavailable)|(unsupported|not supported|unavailable).*(tcg|software)' 2>/dev/null
+      ;;
+    kvm)
+      emulator_launch_log |
+        grep -Eiq '(kvm|hardware acceleration).*(unsupported|not supported|unavailable)|(unsupported|not supported|unavailable).*(kvm|hardware acceleration)' 2>/dev/null
+      ;;
+    *)
+      return 1
+      ;;
+  esac
+}
+
+emulator_rejects_accel_flag() {
+  emulator_launch_log |
+    grep -Eiq 'unknown option|unrecognized option|invalid option|no such option|invalid argument|invalid value.*accel|accel.*invalid' 2>/dev/null
+}
+
+launch_emulator_with_flag() {
+  local flag="$1"
+  local flag_args=()
+  local env_prefix=""
+  case "$flag" in
+    "-accel auto")
+      flag_args=(-accel auto)
+      ;;
+    "-accel off")
+      flag_args=(-accel off)
+      ;;
+    "-accel on")
+      flag_args=(-accel on)
+      ;;
+    "-no-accel")
+      flag_args=(-no-accel)
+      ;;
+    *)
+      return 1
+      ;;
+  esac
+  ACCELERATION_FLAG="$flag"
+  if [[ "$ACCELERATION_ENV" == "ANDROID_I_WANT_MY_TCG=yes" ]]; then
+    export ANDROID_I_WANT_MY_TCG=yes
+    env_prefix="ANDROID_I_WANT_MY_TCG=yes "
+  else
+    unset ANDROID_I_WANT_MY_TCG
+  fi
+  printf '+ %s%s -avd %s -port %s -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect %s\n' \
+    "$env_prefix" "$EMULATOR" "$AVD_NAME" "$EMULATOR_PORT" "$flag" >>"$RUN_LOG"
+  "$EMULATOR" -avd "$AVD_NAME" -port "$EMULATOR_PORT" \
+    -no-window -no-audio -no-boot-anim -no-snapshot \
+    -gpu swiftshader_indirect "${flag_args[@]}" >>"$RUN_LOG" 2>&1 &
+  EMULATOR_PID=$!
+  EMULATOR_LAUNCHED=1
+  BOOT_START=$(date +%s)
+}
+
+emulator_exited_detail() {
+  if emulator_reports_mode_unsupported; then
+    printf '%s acceleration is unsupported by the installed emulator' \
+      "${ACCELERATION_MODE}"
+  else
+    printf 'the Android emulator exited immediately after launch with %s' \
+      "$ACCELERATION_FLAG"
+  fi
+}
+
+skip_for_emulator_exit() {
+  local duration="$1"
+  local normal_detail="$2"
+  local detail
+  if emulator_reports_mode_unsupported; then
+    BOOT_STATUS="acceleration-unsupported"
+    detail="the installed emulator reported that ${ACCELERATION_MODE} acceleration is unsupported with ${ACCELERATION_FLAG}"
+  else
     BOOT_STATUS="emulator-exited"
+    detail="$normal_detail"
+  fi
+  BOOT_DURATION="$duration"
+  SKIP_DEADLINE="$BOOT_TIMEOUT"
+  SKIP_ELAPSED="$duration"
+  skip_and_exit "$detail; inspect $RUN_LOG"
+}
+
+skip_for_launch_exit() {
+  local duration
+  duration=$(( $(date +%s) - BOOT_START ))
+  if (( duration < 0 )); then duration=0; fi
+  skip_for_emulator_exit "$duration" \
+    "the Android emulator exited immediately after launch with ${ACCELERATION_FLAG}"
+}
+
+launch_emulator_with_flag "$ACCELERATION_PLANNED_FLAG"
+sleep 2
+if ! kill -0 "$EMULATOR_PID" 2>/dev/null; then
+  wait "$EMULATOR_PID" 2>/dev/null || true
+  EMULATOR_PID=""
+  if [[ "$ACCELERATION_MODE" == "tcg-software" &&
+        "$ACCELERATION_FLAG" == "-accel off" &&
+        "$FALLBACK_TRIED" == "0" ]] &&
+     emulator_rejects_accel_flag &&
+     ! emulator_reports_mode_unsupported; then
+    FALLBACK_TRIED=1
+    ACCELERATION_REASON="${ACCELERATION_REASON}; installed emulator rejected -accel off; retried with -no-accel"
+    launch_emulator_with_flag "-no-accel"
+    sleep 2
+    if ! kill -0 "$EMULATOR_PID" 2>/dev/null; then
+      wait "$EMULATOR_PID" 2>/dev/null || true
+      EMULATOR_PID=""
+      skip_for_launch_exit
+    fi
+  else
+    skip_for_launch_exit
+  fi
+fi
+
+if emulator_reports_mode_unsupported; then
+  BOOT_STATUS="acceleration-unsupported"
+  BOOT_DURATION=$(( $(date +%s) - BOOT_START ))
+  SKIP_DEADLINE="$BOOT_TIMEOUT"
+  SKIP_ELAPSED="$BOOT_DURATION"
+  skip_and_exit "the installed emulator reported that ${ACCELERATION_MODE} acceleration is unsupported with ${ACCELERATION_FLAG}; inspect $RUN_LOG"
+fi
+
+BOOT_DEADLINE=$((BOOT_START + BOOT_TIMEOUT))
+OUTER_DEADLINE=$((SCRIPT_START + SCRIPT_TIMEOUT))
+while true; do
+  now=$(date +%s)
+  if (( now >= OUTER_DEADLINE )); then
+    script_deadline_skip
+  fi
+  if (( now >= BOOT_DEADLINE )); then
     break
   fi
-  BOOT_PROP="$(run_with_timeout 10 "$ADB" -s "$EMULATOR_SERIAL" shell \
+  if ! kill -0 "$EMULATOR_PID" 2>/dev/null; then
+    wait "$EMULATOR_PID" 2>/dev/null || true
+    EMULATOR_PID=""
+    skip_for_emulator_exit $((now - BOOT_START)) \
+      "the Android emulator exited before sys.boot_completed=1 with ${ACCELERATION_FLAG}"
+  fi
+  if emulator_reports_mode_unsupported; then
+    BOOT_STATUS="acceleration-unsupported"
+    BOOT_DURATION=$((now - BOOT_START))
+    SKIP_DEADLINE="$BOOT_TIMEOUT"
+    SKIP_ELAPSED="$BOOT_DURATION"
+    skip_and_exit "the installed emulator reported that ${ACCELERATION_MODE} acceleration is unsupported with ${ACCELERATION_FLAG}; inspect $RUN_LOG"
+  fi
+  GETPROP_TIMEOUT_SECONDS=$(( BOOT_DEADLINE - now ))
+  if (( GETPROP_TIMEOUT_SECONDS > 10 )); then
+    GETPROP_TIMEOUT_SECONDS=10
+  fi
+  if (( GETPROP_TIMEOUT_SECONDS < 1 )); then
+    break
+  fi
+  BOOT_PROP="$(run_with_timeout "$GETPROP_TIMEOUT_SECONDS" "$ADB" -s "$EMULATOR_SERIAL" shell \
     getprop sys.boot_completed 2>/dev/null | tr -d '\r\n' || true)"
   if [[ "$BOOT_PROP" == "1" ]]; then
     BOOTED=1
     BOOT_STATUS="completed"
     SYS_BOOT="$BOOT_PROP"
+    BOOT_DURATION=$(( $(date +%s) - BOOT_START ))
     break
   fi
   sleep 1
 done
-BOOT_END=$(date +%s)
-BOOT_DURATION=$((BOOT_END - BOOT_START))
 
 if (( BOOTED == 0 )); then
-  if [[ "$BOOT_STATUS" != "emulator-exited" ]]; then
+  now=$(date +%s)
+  BOOT_DURATION=$((now - BOOT_START))
+  if [[ "$BOOT_STATUS" == "not-booted" ]]; then
     BOOT_STATUS="timeout"
   fi
   run_with_timeout 10 "$ADB" -s "$EMULATOR_SERIAL" logcat -d -t 500 \
     >"$FILTERED_LOGCAT" 2>/dev/null || true
   cp "$FILTERED_LOGCAT" "$FULL_LOGCAT"
-  skip_and_exit "the managed Android emulator did not reach sys.boot_completed=1 within ${BOOT_TIMEOUT}s (bootStatus=${BOOT_STATUS}); inspect $RUN_LOG"
+  SKIP_DEADLINE="$BOOT_TIMEOUT"
+  SKIP_ELAPSED="$BOOT_DURATION"
+  if [[ "$BOOT_STATUS" == "emulator-exited" ]]; then
+    skip_and_exit "$(emulator_exited_detail) before sys.boot_completed=1; inspect $RUN_LOG"
+  fi
+  if [[ "$BOOT_STATUS" == "acceleration-unsupported" ]]; then
+    skip_and_exit "the installed emulator reported that ${ACCELERATION_MODE} acceleration is unsupported with ${ACCELERATION_FLAG}; inspect $RUN_LOG"
+  fi
+  skip_and_exit "the managed Android emulator did not reach sys.boot_completed=1 within ${BOOT_TIMEOUT}s; inspect $RUN_LOG"
 fi
 
-echo "Emulator booted in ${BOOT_DURATION}s; installing $APK" >>"$RUN_LOG"
-run_logged "$ADB" -s "$EMULATOR_SERIAL" shell input keyevent KEYCODE_WAKEUP || true
-run_logged "$ADB" -s "$EMULATOR_SERIAL" shell wm dismiss-keyguard || true
-run_logged "$ADB" -s "$EMULATOR_SERIAL" uninstall "$APP_PACKAGE" || true
-if ! run_logged "$ADB" -s "$EMULATOR_SERIAL" install -r -t "$APK"; then
-  "$ADB" -s "$EMULATOR_SERIAL" logcat -d -t 2000 >"$FULL_LOGCAT" 2>/dev/null || true
+echo "Emulator booted in ${BOOT_DURATION}s with ${ACCELERATION_MODE} (${ACCELERATION_FLAG}, accelerationEnv=${ACCELERATION_ENV}); installing $APK" >>"$RUN_LOG"
+run_with_timeout 10 "$ADB" -s "$EMULATOR_SERIAL" shell input keyevent KEYCODE_WAKEUP \
+  >>"$RUN_LOG" 2>&1 || true
+run_with_timeout 10 "$ADB" -s "$EMULATOR_SERIAL" shell wm dismiss-keyguard \
+  >>"$RUN_LOG" 2>&1 || true
+run_with_timeout 10 "$ADB" -s "$EMULATOR_SERIAL" uninstall "$APP_PACKAGE" \
+  >>"$RUN_LOG" 2>&1 || true
+printf '+ %s -s %s install -r -t %s\n' "$ADB" "$EMULATOR_SERIAL" "$APK" >>"$RUN_LOG"
+if ! run_with_timeout "$(remaining_script_seconds)" \
+  "$ADB" -s "$EMULATOR_SERIAL" install -r -t "$APK" >>"$RUN_LOG" 2>&1; then
+  run_with_timeout 10 "$ADB" -s "$EMULATOR_SERIAL" logcat -d -t 2000 \
+    >"$FULL_LOGCAT" 2>/dev/null || true
   fail_and_exit "adb install failed for the booted emulator and proof APK; inspect $RUN_LOG"
 fi
 
-run_logged "$ADB" -s "$EMULATOR_SERIAL" logcat -c || true
-printf '+ %s -s %s shell am start -W -n %s\n' "$ADB" "$EMULATOR_SERIAL" "$APP_ACTIVITY" >>"$RUN_LOG"
-if ! "$ADB" -s "$EMULATOR_SERIAL" shell am start -W -n "$APP_ACTIVITY" \
-  >>"$RUN_LOG" 2>&1; then
-  "$ADB" -s "$EMULATOR_SERIAL" logcat -d -t 2000 >"$FULL_LOGCAT" 2>/dev/null || true
+run_with_timeout 10 "$ADB" -s "$EMULATOR_SERIAL" logcat -c \
+  >>"$RUN_LOG" 2>&1 || true
+printf '+ %s -s %s shell am start -W -n %s --es accelerationMode %s\n' \
+  "$ADB" "$EMULATOR_SERIAL" "$APP_ACTIVITY" "$ACCELERATION_MODE" >>"$RUN_LOG"
+if ! run_with_timeout "$(remaining_script_seconds)" \
+  "$ADB" -s "$EMULATOR_SERIAL" shell am start -W -n "$APP_ACTIVITY" \
+  --es accelerationMode "$ACCELERATION_MODE" >>"$RUN_LOG" 2>&1; then
+  run_with_timeout 10 "$ADB" -s "$EMULATOR_SERIAL" logcat -d -t 2000 \
+    >"$FULL_LOGCAT" 2>/dev/null || true
   fail_and_exit "the proof Activity could not be started on the booted emulator; inspect $RUN_LOG"
 fi
 
+PROOF_START=$(date +%s)
+PROOF_DEADLINE=$((PROOF_START + PROOF_TIMEOUT))
+if (( PROOF_DEADLINE > OUTER_DEADLINE )); then
+  PROOF_DEADLINE="$OUTER_DEADLINE"
+fi
 PROOF_FOUND=0
-PROOF_DEADLINE=$((SECONDS + PROOF_TIMEOUT))
-while (( SECONDS < PROOF_DEADLINE )); do
-  "$ADB" -s "$EMULATOR_SERIAL" logcat -d -s MOUI_ANDROID_PROOF:I \
+while true; do
+  now=$(date +%s)
+  if (( now >= OUTER_DEADLINE )); then
+    script_deadline_skip
+  fi
+  run_with_timeout 10 "$ADB" -s "$EMULATOR_SERIAL" logcat -d -s MOUI_ANDROID_PROOF:I \
     >"$FILTERED_LOGCAT" 2>/dev/null || true
   if grep -q 'MOUI_ANDROID_PROOF' "$FILTERED_LOGCAT"; then
     PROOF_FOUND=1
     break
   fi
+  if (( now >= PROOF_DEADLINE )); then
+    break
+  fi
+  if ! kill -0 "$EMULATOR_PID" 2>/dev/null; then
+    break
+  fi
   sleep 1
 done
 
-"$ADB" -s "$EMULATOR_SERIAL" logcat -d -t 2000 >"$FULL_LOGCAT" 2>/dev/null || true
-if ! grep -q 'MOUI_ANDROID_PROOF' "$FILTERED_LOGCAT" &&
-   grep -q 'MOUI_ANDROID_PROOF' "$FULL_LOGCAT"; then
+run_with_timeout 10 "$ADB" -s "$EMULATOR_SERIAL" logcat -d -t 2000 \
+  >"$FULL_LOGCAT" 2>/dev/null || true
+if (( PROOF_FOUND == 0 )) && grep -q 'MOUI_ANDROID_PROOF' "$FULL_LOGCAT"; then
   grep 'MOUI_ANDROID_PROOF' "$FULL_LOGCAT" >"$FILTERED_LOGCAT" || true
   PROOF_FOUND=1
 fi
 
 if (( PROOF_FOUND == 0 )); then
+  if ! kill -0 "$EMULATOR_PID" 2>/dev/null; then
+    fail_and_exit "the emulator booted but exited before the proof Activity emitted a MOUI_ANDROID_PROOF report; inspect artifacts/android/device-proof.logcat.txt"
+  fi
+  if (( PROOF_DEADLINE == OUTER_DEADLINE )); then
+    fail_and_exit "outer script deadline of ${SCRIPT_TIMEOUT}s expired after emulator boot before proof evidence was captured; inspect artifacts/android/device-proof.logcat.txt"
+  fi
   fail_and_exit "the Android emulator booted but the proof Activity emitted no MOUI_ANDROID_PROOF report within ${PROOF_TIMEOUT}s; inspect artifacts/android/device-proof.logcat.txt"
 fi
 

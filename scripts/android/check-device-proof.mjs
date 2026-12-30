@@ -28,7 +28,7 @@ if (errors.length > 0) {
 
 if (report.status === "passed") {
   console.log(
-    `Android emulator proof PASSED: image=${report.emulatorImage} api=${report.emulatorApi} abi=${report.emulatorAbi} baseline=${report.baselineChecksum} presented=${report.presentedChecksum} pixelCopy=${report.pixelCopyReadbackChecksum} textStatus=${report.textStatus}`,
+    `Android emulator proof PASSED: accelerationMode=${report.accelerationMode} accelerationFlag=${report.accelerationFlag} accelerationEnv=${report.accelerationEnv} image=${report.emulatorImage} api=${report.emulatorApi} abi=${report.emulatorAbi} baseline=${report.baselineChecksum} presented=${report.presentedChecksum} pixelCopy=${report.pixelCopyReadbackChecksum} textStatus=${report.textStatus}`,
   );
   process.exit(0);
 }
