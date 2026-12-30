@@ -20,6 +20,66 @@ export const sharedGpuProofFeatureIds = Object.freeze([
   "nested_opacity_transform",
   "shadow",
   "texture_composite",
+  "draw_image_stretch",
+  "draw_image_two_stretch",
+]);
+
+const imageFeatureExpectations = Object.freeze({
+  draw_image_stretch: Object.freeze({
+    imageCount: 1,
+    slotCount: 1,
+    probeCount: 5,
+  }),
+  draw_image_two_stretch: Object.freeze({
+    imageCount: 2,
+    slotCount: 2,
+    probeCount: 6,
+  }),
+});
+
+// The bounded multi-image proof is explicitly scoped. Reports must carry
+// these claims as false so a passed render cannot be promoted to full image
+// parity, hardware GPU, physical-desktop L3, timing, or superiority evidence.
+export const gpuSmokeClaimKeys = Object.freeze([
+  "fullImageParity",
+  "fullGpuParity",
+  "hardwareGpu",
+  "metalHardware",
+  "physicalDesktopL3",
+  "presentMsMeasured",
+  "adrGatePassed",
+  "competitorParity",
+  "superiority",
+  "atlasCacheLifecycle",
+  "asyncDelivery",
+  "transformedTextureDraws",
+]);
+
+export const gpuSmokeScopeClaims = Object.freeze(
+  Object.fromEntries(gpuSmokeClaimKeys.map(key => [key, false])),
+);
+
+const featureKeys = Object.freeze([
+  "id",
+  "status",
+  "nonClearPixelCount",
+  "fnv1a64",
+  "repeatFnv1a64",
+  "repeatStable",
+  "imageCount",
+  "slotCount",
+  "probeCount",
+]);
+
+const forbiddenClaimPatterns = Object.freeze([
+  /\bphysical[- ]desktop[- ]L3\b/i,
+  /\bphysical\s+(?:GPU\s+)?hardware\b/i,
+  /\bhardware[- ]GPU\b/i,
+  /\bfull\s+(?:image|GPU)\s+parity\b/i,
+  /\bpresentMs\b/i,
+  /\b(?:measured|observed)\s+(?:frame\s+)?timing\b/i,
+  /\b(?:beats?|outperforms?|superiority|faster\s+than|better\s+than|wins?\s+over)\b/i,
+  /\bcompetitor\s+parity\b/i,
 ]);
 
 const gateRejectedFeatures = Object.freeze({
@@ -77,7 +137,7 @@ export function expectedFeatureStatuses(backend) {
 export function parseGpuFeatureLines(output, backend) {
   const prefix = `MoUI ${backend} feature: `;
   const passedPattern =
-    /^id=([a-z0-9_]+) status=passed non_clear=(\d+) fnv1a64_a=(\d+) fnv1a64_b=(\d+) repeat_identical=(true|false)$/;
+    /^id=([a-z0-9_]+) status=passed non_clear=(\d+) fnv1a64_a=(\d+) fnv1a64_b=(\d+) repeat_identical=(true|false)(?: image_count=(\d+) slot_count=(\d+) probe_count=(\d+))?$/;
   const rejectedPattern =
     /^id=([a-z0-9_]+) status=gate-rejected-cpu-fallback$/;
   const features = [];
@@ -93,6 +153,7 @@ export function parseGpuFeatureLines(output, backend) {
     let feature = null;
     const passed = body.match(passedPattern);
     if (passed) {
+      const hasImageMetadata = passed[6] !== undefined;
       feature = {
         id: passed[1],
         status: "passed",
@@ -100,6 +161,9 @@ export function parseGpuFeatureLines(output, backend) {
         fnv1a64: passed[3],
         repeatFnv1a64: passed[4],
         repeatStable: passed[5] === "true",
+        imageCount: hasImageMetadata ? Number(passed[6]) : null,
+        slotCount: hasImageMetadata ? Number(passed[7]) : null,
+        probeCount: hasImageMetadata ? Number(passed[8]) : null,
       };
     } else {
       const rejected = body.match(rejectedPattern);
@@ -111,6 +175,9 @@ export function parseGpuFeatureLines(output, backend) {
           fnv1a64: null,
           repeatFnv1a64: null,
           repeatStable: null,
+          imageCount: null,
+          slotCount: null,
+          probeCount: null,
         };
       }
     }
@@ -133,6 +200,17 @@ export function validateFeatureEntry(backend, feature) {
   if (!feature || typeof feature !== "object" || Array.isArray(feature)) {
     return `${backend} feature entry is not an object`;
   }
+  const actualKeys = Object.keys(feature);
+  for (const key of featureKeys) {
+    if (!actualKeys.includes(key)) {
+      return `${backend} feature ${feature.id ?? "<unknown>"} is missing ${key}`;
+    }
+  }
+  for (const key of actualKeys) {
+    if (!featureKeys.includes(key)) {
+      return `${backend} feature ${feature.id ?? "<unknown>"} has unexpected field ${key}`;
+    }
+  }
   if (
     typeof feature.id !== "string" ||
     !/^[a-z0-9_]+$/.test(feature.id) ||
@@ -152,6 +230,9 @@ export function validateFeatureEntry(backend, feature) {
       "fnv1a64",
       "repeatFnv1a64",
       "repeatStable",
+      "imageCount",
+      "slotCount",
+      "probeCount",
     ]) {
       if (feature[key] !== null) {
         return `${backend} rejected feature ${feature.id} must not carry ${key}`;
@@ -175,6 +256,23 @@ export function validateFeatureEntry(backend, feature) {
   }
   if (feature.repeatStable !== true) {
     return `${backend} feature ${feature.id} repeat checksum was not stable`;
+  }
+  const expected = imageFeatureExpectations[feature.id] ?? null;
+  if (!expected) {
+    for (const key of ["imageCount", "slotCount", "probeCount"]) {
+      if (feature[key] !== null) {
+        return `${backend} non-image feature ${feature.id} must not carry ${key}`;
+      }
+    }
+    return null;
+  }
+  for (const key of ["imageCount", "slotCount", "probeCount"]) {
+    if (
+      !Number.isInteger(feature[key]) ||
+      feature[key] !== expected[key]
+    ) {
+      return `${backend} image feature ${feature.id} ${key} must be ${expected[key]}, got ${JSON.stringify(feature[key])}`;
+    }
   }
   return null;
 }
@@ -215,6 +313,69 @@ export function validateFeatureSet(backend, features) {
   for (const id of actual.keys()) {
     if (!expected.has(id)) {
       return `${backend} report contains unexpected feature ${id}`;
+    }
+  }
+  return null;
+}
+
+function collectStrings(value, path, found) {
+  if (typeof value === "string") {
+    found.push({ path, value });
+    return;
+  }
+  if (Array.isArray(value)) {
+    value.forEach((item, index) =>
+      collectStrings(item, `${path}[${index}]`, found),
+    );
+    return;
+  }
+  if (value && typeof value === "object") {
+    for (const [key, item] of Object.entries(value)) {
+      collectStrings(item, `${path}.${key}`, found);
+    }
+  }
+}
+
+export function hasForbiddenClaimText(value) {
+  if (typeof value !== "string") {
+    return false;
+  }
+  const normalized = value.replace(/not[- ]physical[- ]desktop[- ]L3/gi, "");
+  return forbiddenClaimPatterns.some(pattern => pattern.test(normalized));
+}
+
+export function validateSmokeClaims(report) {
+  if (!report || typeof report !== "object" || Array.isArray(report)) {
+    return "report is not a JSON object";
+  }
+  if (!Object.prototype.hasOwnProperty.call(report, "claims")) {
+    return "report is missing the false claims scope";
+  }
+  const claims = report.claims;
+  if (!claims || typeof claims !== "object" || Array.isArray(claims)) {
+    return "report claims scope must be a JSON object";
+  }
+  const actualKeys = Object.keys(claims);
+  for (const key of gpuSmokeClaimKeys) {
+    if (!actualKeys.includes(key)) {
+      return `report claims scope is missing ${key}`;
+    }
+  }
+  for (const key of actualKeys) {
+    if (!gpuSmokeClaimKeys.includes(key)) {
+      return `report claims scope has unexpected field ${key}`;
+    }
+  }
+  for (const key of gpuSmokeClaimKeys) {
+    if (claims[key] !== false) {
+      return `report claims scope must keep ${key} false`;
+    }
+  }
+  const strings = [];
+  collectStrings(report, "report", strings);
+  for (const { path, value } of strings) {
+    if (hasForbiddenClaimText(value)) {
+      return `${path} carries a forbidden parity, hardware, desktop-L3, timing, or superiority claim`;
     }
   }
   return null;

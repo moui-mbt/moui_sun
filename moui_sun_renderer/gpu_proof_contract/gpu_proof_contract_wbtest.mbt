@@ -138,6 +138,109 @@ test "single-image detection requires exactly one DrawImage run" {
 }
 
 ///|
+test "bounded image detection preserves one or two runs in command order" {
+  let one = [
+    @core.DrawImage(
+      @core.ImageRun::new(
+        "a.png",
+        @core.Rect::new(x=0.0, y=0.0, width=4.0, height=4.0),
+      ),
+    ),
+  ]
+  match sun_gpu_bounded_image_frame(one) {
+    Some(frame) => {
+      assert_eq(frame.runs().length(), 1)
+      assert_eq(frame.runs()[0].source, "a.png")
+    }
+    None => fail("one DrawImage run must be accepted")
+  }
+  let two = one +
+    [
+      @core.DrawImage(
+        @core.ImageRun::new(
+          "b.png",
+          @core.Rect::new(x=4.0, y=0.0, width=4.0, height=4.0),
+        ),
+      ),
+    ]
+  match sun_gpu_bounded_image_frame(two) {
+    Some(frame) => {
+      assert_eq(frame.runs().length(), 2)
+      assert_eq(frame.runs()[0].source, "a.png")
+      assert_eq(frame.runs()[1].source, "b.png")
+    }
+    None => fail("two DrawImage runs must be accepted in command order")
+  }
+  assert_eq(sun_gpu_bounded_image_frame([]), None)
+  let three = two +
+    [
+      @core.DrawImage(
+        @core.ImageRun::new(
+          "c.png",
+          @core.Rect::new(x=8.0, y=0.0, width=4.0, height=4.0),
+        ),
+      ),
+    ]
+  assert_eq(sun_gpu_bounded_image_frame(three), None)
+}
+
+///|
+test "second image proof PNG decodes to distinct red/blue columns" {
+  let data = @base64.decode(
+    sun_gpu_proof_second_png_base64(),
+    ignore_whitespace=true,
+  ) catch {
+    _ => fail("second DrawImage proof PNG base64 must decode")
+  }
+  match sun_gpu_decode_image_bytes(data) {
+    Some(decoded) => {
+      assert_eq(decoded.width, 4)
+      assert_eq(decoded.height, 4)
+      assert_eq(decoded.pixels.length(), 64)
+      for row in 0..<4 {
+        for column in 0..<4 {
+          let index = (row * 4 + column) * 4
+          let (red, green, blue, alpha) = (
+            decoded.pixels[index].to_int(),
+            decoded.pixels[index + 1].to_int(),
+            decoded.pixels[index + 2].to_int(),
+            decoded.pixels[index + 3].to_int(),
+          )
+          if column < 2 {
+            assert_eq((red, green, blue, alpha), (255, 0, 0, 255))
+          } else {
+            assert_eq((red, green, blue, alpha), (0, 0, 255, 255))
+          }
+        }
+      }
+    }
+    None => fail("second DrawImage proof PNG must decode to RGBA8")
+  }
+}
+
+///|
+test "two-image proof fixture carries ordered runs, probes, and slot counters" {
+  let fixture = sun_gpu_two_image_proof_fixture()
+  assert_eq(fixture.width, 64)
+  assert_eq(fixture.height, 64)
+  assert_eq(fixture.image_count, 2)
+  assert_eq(fixture.slot_count, 2)
+  assert_eq(fixture.probes.length(), 6)
+  let runs = match sun_gpu_bounded_image_frame(fixture.commands) {
+    Some(frame) => frame.runs()
+    None => fail("two-image fixture must yield a bounded image frame")
+  }
+  assert_eq(runs.length(), 2)
+  assert_eq(runs[0].source, "quadrants.png")
+  assert_eq(runs[1].source, "red_blue.png")
+  let labels = fixture.probes.map(probe => probe.label)
+  assert_true(labels.contains("second texture red over first yellow"))
+  assert_true(labels.contains("second texture blue over white"))
+  assert_true(labels.contains("clip hides lower second draw"))
+  assert_true(labels.contains("outside both images clear"))
+}
+
+///|
 test "undecodable image bytes stay off the GPU path" {
   assert_eq(sun_gpu_decode_image_bytes(Bytes::from_array([1, 2, 3, 4])), None)
   assert_eq(sun_gpu_decode_image_bytes(Bytes::make(0, 0)), None)

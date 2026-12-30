@@ -16,10 +16,13 @@ PR #37's rebase and is not evidence for the final tree; final PR #37 evidence is
 rebased head `915d744` CI run `50794680033` and merge commit `af2812d` with
 merged-main CI run `50950272739`. Those
 proofs use boundaries `xvfb-llvmpipe-virtual-window-not-physical-desktop-L3`
-and `hidden-hwnd-warp-not-physical-desktop-L3`; public image/atlas paths,
-rounded/path clips, D3D12 strokes, physical-desktop L3, real-display resize
-timing, hardware-adapter D3D12 evidence, and remaining GPU command families
-remain open.
+and `hidden-hwnd-warp-not-physical-desktop-L3`. Bounded one- or two-image
+public `DrawImage` frames are implemented on Vulkan, GLES, and D3D12 and
+locally proved on Vulkan/GLES llvmpipe; atlas/cache lifecycle, async delivery,
+transformed texture draws, images beyond two, D3D12 two-image Windows runtime
+evidence, rounded/path clips, D3D12 strokes, physical-desktop L3, real-display
+resize timing, hardware-adapter D3D12 evidence, and remaining GPU command
+families remain open.
 
 Sun keeps the existing CPU/softbuffer path on Linux and Windows. Production
 presentation comes from the MoUI host's `HostSurface.cpu_present` /
@@ -84,14 +87,22 @@ hardware and the existing MoUI native-surface capability.
   NDK system libraries; macOS and Windows link a portable typed-failure shim.
 - `moui_sun_renderer/gpu_proof_contract` is native-only and defines the shared
   command fixtures and representative pixel probes consumed by Vulkan, GLES,
-  and D3D12 proof entry points. It defines 15 visual command fixtures
+  and D3D12 proof entry points. It defines 19 shared fixtures: 15 visual
+  command fixtures
   (`fill_rect`, `fill_rounded_rect`, solid/linear/radial rounded fill brushes,
   `stroke_rect`, `stroke_rounded_rect`, solid/linear/radial rounded brush
   strokes, `rect_clip`, `clip_under_transform`, `affine_transform`,
-  `opacity_nested`, and `nested_opacity_transform`) plus
-  `texture_composite`. The texture fixture uploads a deterministic 4x4 RGBA8
-  quadrant pattern, composites it at 0.5 opacity over the offscreen target, and
-  exercises a rectangular-clipped draw.
+  `opacity_nested`, and `nested_opacity_transform`), `shadow`,
+  `draw_image_stretch`, `draw_image_two_stretch`, and `texture_composite`.
+  The single-image fixture decodes the four-quadrant PNG into one texture and
+  proves 256 non-clear pixels and repeat-identical FNV-1a64 checksum
+  `10335227934734836773`. The bounded two-image fixture decodes two distinct
+  PNG sources, draws them at overlapping bounds through independent slots 0
+  and 1 with clip and half-opacity probes, and proves 384 non-clear pixels,
+  counters `2/2/6`, and repeat-identical checksum `2217747097984697381`. The
+  texture fixture uploads a deterministic 4x4 RGBA8 quadrant pattern,
+  composites it at 0.5 opacity over the offscreen target, and exercises a
+  rectangular-clipped draw.
 - `moui_sun_renderer/gpu_presentation` defines the backend-neutral
   `GpuPresentationTarget`/`GpuPresenter` seam, native-window or host-surface
   descriptors, logical size and scale, acquire/render/present/readback/resize/
@@ -133,22 +144,31 @@ hardware and the existing MoUI native-surface capability.
   compile the portable shim and report an explicit loader-missing `SKIP:`.
 - D3D12 gates frames carrying platform views or overlays and rejects
   unsupported commands. The accepted subset is clear, axis-aligned rect,
-  rounded rect, two-stop gradient brush fills, and the rectangular
-  clip/transform/opacity scope stack; brush fills accept only solid or
-  two-stop linear/radial payloads, and strokes, `StopsGradient` multi-stop/conic
-  brushes, and the remaining commands route to the one-shot CPU companion.
-  Public `DrawImage` is rejected; RGBA8
-  upload/composite exists only in the internal proof path. The capability
+  rounded rect, two-stop gradient brush fills, bounded one- or two-image
+  public `DrawImage` frames, and the rectangular clip/transform/opacity scope
+  stack; brush fills accept only solid or two-stop linear/radial payloads,
+  and strokes, `StopsGradient` multi-stop/conic brushes, images beyond two,
+  duplicate/identical or missing/undecodable sources, malformed wire records,
+  and the remaining commands route to the one-shot CPU companion. The shared
+  `draw_image_stretch` fixture was observed repeat-identically on WARP in
+  Windows CI run `52182382860`, job `161362664626`; the two-image fixture
+  remains unobserved on Windows WARP. RGBA8 upload/composite also remains
+  available in the internal proof path. The capability
   catalog keeps only Rect, RoundedRect, and Gradient supported,
-  Clip/Transform/Opacity partial, Image and the rest gap.
+  Clip/Transform/Opacity/Image partial, and the rest gap.
 - GLES gates unsupported commands and frames carrying platform views or an
-  overlay. Public `DrawImage`, text, paths, shadows, layers, filters, shader effects,
-  rounded/path clips, platform-view pixels, and overlays take the one-shot CPU
-  fallback. Solid and two-stop linear/radial brush payloads, strokes,
-  rectangular clip/transform/opacity are accepted only with their shared
-  offscreen pixel fixtures; `StopsGradient` multi-stop/conic brushes are
-  rejected by the gate. RGBA8 upload/composite remains proof-only and does not
-  implement public image decoding or an atlas/cache lifecycle.
+  overlay. Bounded one- or two-image public `DrawImage` frames are accepted
+  with independent native textures; the single-image legacy path remains
+  byte-identical, and both image fixtures pass repeat-identically on local
+  llvmpipe. Images beyond two, duplicate/identical or missing/undecodable
+  sources, malformed wire records, text, paths, shadows, layers, filters,
+  shader effects, rounded/path clips, platform-view pixels, and overlays take
+  the one-shot CPU fallback. Solid and two-stop linear/radial brush payloads,
+  strokes, rectangular clip/transform/opacity are accepted only with their
+  shared offscreen pixel fixtures; `StopsGradient` multi-stop/conic brushes are
+  rejected by the gate. The internal `texture_composite` path remains
+  available separately; there is no atlas/cache lifecycle, async delivery,
+  transformed texture draw proof, or full image parity.
 - A probe failure maps to CPU. A successful Vulkan bind pairs the internal GPU
   backend with the pre-bound CPU backend; unsupported commands or a failed
   present activate that CPU fallback once and never retry Vulkan per frame.
@@ -188,15 +208,29 @@ hardware and the existing MoUI native-surface capability.
   `13094778244054615789`, and all 16 features repeat-identical. Linux Vulkan
   package `6/6` passed but its smoke emitted `SKIP` because no usable physical
   device was present (`VkResult -9`). Neither boundary is physical-desktop L3.
+- On 2026-12-31, current-tree local llvmpipe reruns under
+  `offscreen-vulkan-proof-not-physical-desktop-L3` and
+  `offscreen-gles-not-physical-desktop-L3` observed 20 Vulkan features (19
+  shared plus `push_filter_blur`) and 19 GLES shared features, all
+  repeat-identical. Both backends reported bounded image fixtures
+  `draw_image_stretch` (256 non-clear pixels, FNV-1a64
+  `10335227934734836773`, counters `1/1/5`) and `draw_image_two_stretch` (384
+  non-clear pixels, FNV-1a64 `2217747097984697381`, counters `2/2/6`) with
+  matching checksums across Vulkan and GLES. The Linux D3D12 portable shim
+  emitted `SKIP: D3D12 loader or shader compiler missing: D3D12 loader missing
+  (portable shim)` with boundary `offscreen-d3d12-not-run-on-host`; no WARP
+  two-image runtime evidence exists.
 - The Vulkan command gate accepts clear, rect/stroke, rounded rect/stroke, and
   solid and two-stop linear/radial brush commands; `StopsGradient` multi-stop
   and conic payloads are rejected to CPU once. The deterministic proof verifies
   clear, rect, rounded rect, and linear-gradient pixels, while the shared
   fixtures prove strokes, nested rectangular clips, clip under transform,
-  affine transform, nested opacity, nested opacity under transform, and the
-  proof-only RGBA8 texture/composite path. Public `DrawImage`, text, paths,
-  shadows, layers, filters, shader effects, rounded/path clips, platform-view
-  pixels, and overlays remain CPU-only.
+  affine transform, nested opacity, nested opacity under transform, bounded
+  one- and two-image public `DrawImage` frames, and the proof-only RGBA8
+  texture/composite path. Images beyond two, duplicate/identical or
+  missing/undecodable sources, malformed wire records, text, paths, layers,
+  non-blur filters, shader effects, rounded/path clips, platform-view pixels,
+  and overlays remain CPU-only.
 - Windows CI compiles and tests the native Vulkan package through the same
   loader path. Historical pre-rebase PR #37 CI run `50657952269` at code
   commit `0c82cbd` observed
@@ -318,32 +352,42 @@ hardware and the existing MoUI native-surface capability.
 
 The implementation, selection, fallback, provider-boundary, offscreen smoke,
 and native-window presentation criteria are represented by the checked-in
-tests, including shared backend-neutral fixture/texture proof,
-GLES/Android compile/link evidence, D3D12 Windows WARP offscreen evidence for
-the legacy proof plus the 11 accepted shared scenes, and virtual-window
-presentation proofs for Vulkan/X11, GLES/EGL X11, and D3D12 hidden HWND.
+tests, including the 19-fixture shared proof (15 visual fixtures, `shadow`,
+bounded one- and two-image public `DrawImage`, and internal texture/composite),
+GLES/Android compile/link evidence, D3D12 Windows WARP offscreen
+evidence for the legacy proof plus the historical 11 accepted shared scenes,
+and virtual-window presentation proofs for Vulkan/X11, GLES/EGL X11, and D3D12
+hidden HWND. The bounded 1-2 image subset is implemented on Vulkan, GLES, and
+D3D12 and locally proved on llvmpipe Vulkan/GLES; Windows WARP two-image
+runtime evidence remains unobserved.
 Golden/parity comparison against CPU, performance parity, a physical GPU
 budget, physical-desktop L3, real-display resize/present timing,
 hardware-adapter D3D12 evidence beyond WARP, Android runtime evidence, macOS
-Metal swapchain changes, public image/atlas paths, and remaining command
+Metal swapchain changes, atlas/cache lifecycle, async delivery, transformed
+texture draws, images beyond two, full image parity, and remaining command
 families remain open.
 
 ## Explicit non-goals
 
 - No physical-desktop L3, physical-GPU hardware, or hardware-adapter swapchain
   claim in this item. The D3D12 hidden-HWND WARP and Vulkan/GLES Xvfb proof
-  routes are virtual/headless behavior evidence only. No public image/atlas
-  path, image decoder, text atlas, path rasterizer, shadow blur, filter, layer
-  compositor, or platform-view/overlay pass. The internal proof-only RGBA8
-  upload/composite path is not public image support or a transformed texture
-  contract; remaining public commands route to CPU once.
-- No Vulkan public image decoder or atlas/cache lifecycle, rounded/path clips,
-  text atlas, or physical-desktop swapchain claim. The X11 swapchain route
-  proves the existing clear/rect/rounded/gradient subset under Xvfb; shared
-  RGBA8 upload/composite remains internal-only.
-- No GLES public image decoder or atlas/cache lifecycle, rounded/path clips,
-  text atlas, path rasterizer, shadow blur, filter, layer compositor, or
-  platform-view/overlay pass. The X11 EGL window-surface proof covers the
+  routes are virtual/headless behavior evidence only. The bounded public
+  `DrawImage` proof is limited to one or two distinct decoded RGBA8 images in
+  the existing visual subset; no atlas/cache lifecycle, async delivery,
+  transformed texture draw proof, full image parity, text atlas, path
+  rasterizer, non-blur filter, layer compositor, or platform-view/overlay
+  pass is claimed. Images beyond two and remaining public commands route to
+  CPU once.
+- No Vulkan atlas/cache lifecycle, async image delivery, transformed texture
+  draw proof, images beyond two, rounded/path clips, text atlas, or
+  physical-desktop swapchain claim. The X11 swapchain route proves the
+  existing clear/rect/rounded/gradient subset under Xvfb; bounded one-/two-image
+  `DrawImage` is locally proved offscreen and shared RGBA8 upload/composite
+  remains internal-only.
+- No GLES atlas/cache lifecycle, async image delivery, transformed texture draw
+  proof, images beyond two, rounded/path clips, text atlas, path rasterizer,
+  non-blur filter, layer compositor, or platform-view/overlay pass. The X11
+  EGL window-surface proof covers the
   existing visual subset under Xvfb; remaining public commands route to CPU.
 - No physical-desktop L3 proof from llvmpipe offscreen rendering and no physical
   Android device proof from NDK compile/link or host simulation.

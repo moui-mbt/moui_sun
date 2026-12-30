@@ -150,9 +150,17 @@ state the missing evidence rather than borrowing another platform's proof.
   internal Vulkan/GLES on Linux, internal D3D12 > Vulkan > GLES on Windows, and
   CPU fallback. Shared offscreen Vulkan/GLES/D3D12 proof fixtures cover five
   fills, solid/two-stop brush payloads, strokes, rectangular clip, affine
-  transform, nested opacity/transform, and a proof-only RGBA8 texture/composite
-  path; StopsGradient multi-stop/conic brushes gate-reject to one-shot CPU
-  fallback. Historical merged-main CI run `50534867927` at `f3d0b75` observed GPU
+  transform, nested opacity/transform, `shadow`, bounded one-/two-image public
+  `DrawImage`, and a proof-only RGBA8 texture/composite path; StopsGradient
+  multi-stop/conic brushes gate-reject to one-shot CPU fallback. A 2026-12-31
+  local llvmpipe rerun on the current tree observed repeat-identical Vulkan
+  (20 features) and GLES (19 shared features) image fixtures: single-image
+  checksum `10335227934734836773` at 256 non-clear pixels/counters `1/1/5`,
+  and two-image checksum `2217747097984697381` at 384 non-clear pixels/counters
+  `2/2/6`, matching across Vulkan and GLES. D3D12 implements the bounded
+  two-image gate, its single-image fixture was observed on WARP in Windows CI
+  run `52182382860` (job `161362664626`), and its two-image fixture remains
+  unobserved on Windows WARP. Historical merged-main CI run `50534867927` at `f3d0b75` observed GPU
   proof contract `4/4`, Linux GLES package `7/7` and smoke pass on Mesa
   `25.2.8-0ubuntu0.24.04.5` with legacy checksum `13094778244054615789` and all
   16 features repeat-identical, and Windows D3D12 package `12/12` plus WARP
@@ -193,10 +201,11 @@ state the missing evidence rather than borrowing another platform's proof.
   and merged-main CI run `50950272739`, and the final PR and merged-main
   presentation artifacts match the recorded checksums and report hashes. These are
   virtual/headless behavior proofs, not physical-desktop L3 or physical GPU
-  hardware. Hardware-adapter D3D12 proof, strokes on D3D12, public image/atlas,
-  rounded/path clips, text/path/shadows/filters/layers, Windows Vulkan/GLES
-  runtime, macOS Metal swapchain changes, real-display resize/present timing,
-  and full public GPU/CPU parity remain partial gaps.
+  hardware. Hardware-adapter D3D12 proof, strokes on D3D12, atlas/cache
+  lifecycle, async image delivery, transformed texture draws, images beyond
+  two per frame, rounded/path clips, text/paths/layers and non-blur filters,
+  Windows Vulkan/GLES runtime, macOS Metal swapchain changes, real-display
+  resize/present timing, and full public GPU/CPU parity remain partial gaps.
 - **CPUI mobile is partial:** iOS and Android are experimental and verified only
   in simulator or emulator. **CPUI Web/WASM is partial:** examples compile to
   WebAssembly, but the browser is explicitly not a supported target.
@@ -411,6 +420,7 @@ and release boundary.
 
 | Baseline capability | Evidence in this repository | Status |
 | --- | --- | --- |
+| GPU bounded multi-image frame | The shared `draw_image_two_stretch` fixture decodes two distinct PNG sources into explicit texture slots 0 and 1 and proves overlapping placement, clip, half-opacity probes, 384 non-clear pixels, counters `2/2/6`, and repeat-identical FNV-1a64 checksum `2217747097984697381`; `draw_image_stretch` remains byte-identical at 256 non-clear pixels, counters `1/1/5`, and checksum `10335227934734836773`. A 2026-12-31 local llvmpipe rerun observed the 19 shared fixtures on GLES and 20 features (including Vulkan-only `push_filter_blur`) on Vulkan with matching image checksums under offscreen boundaries; D3D12 implements the same bounded gate, its single-image fixture was observed on WARP in Windows CI run `52182382860` (job `161362664626`), and its two-image fixture remains unobserved on Windows WARP. | `partial` |
 | Desktop routes | `tests/parity/matrix.json` marks macOS, Windows, and Linux supported; historical merged-main CI run `50534867927` at `f3d0b75` observed native core `1030/1030` Linux and `1018/1018` macOS/Windows plus route behavior. Historical pre-rebase PR #37 CI run `50657952269` at code commit `0c82cbd` on old base `c576cfb` observed all six jobs pass and re-observed native core `1030/1030` on Linux (job `156314066959`), `1018/1018` on macOS (job `156314066970`) and Windows (job `156314066876`), plus bounded virtual X11 and hidden-HWND presentation proofs under `xvfb-llvmpipe-virtual-window-not-physical-desktop-L3` and `hidden-hwnd-warp-not-physical-desktop-L3`; that run predates PR #36 and is not physical-desktop L3. PR #37 later merged as `af2812dbe7091ba88bd418297c32b64d556a9c62` after final rebased head `915d74415722ac4daa990a36b8f1c1a3c9488df0` passed PR CI run `50794680033` and merged-main CI run `50950272739`, carrying final presentation evidence | `verified` for route and virtual-window evidence |
 | Mobile routes | Historical pre-final PR #34 head `04670be` CI run `50600083489` (overall cancelled; iOS job `156132794316` passed) observed route proof and repeat-identical 17-capability report on `iOS 26.2` / `iPhone 16e` with checksum `2412021406753178770`, CoreText 0, combined native `16/16`, mapping 13 iOS cells `supported` and `Clip`, `TextShaping`, `EmojiText`, `AsyncImage` bounded `partial`; PR #34 later merged as `363e609` after final head `9a1df22` passed PR CI run `50604487556` attempt 1 and merged-main CI run `50606046050` attempt 1. Historical merged-main CI run `50534867927` at `f3d0b75` observed HarmonyOS host 9/9 twice with OHOS build skipped (`OHOS_NDK_HOME` unset), Android host 1024/1024, GLES package 12/12 host-simulated, NDK compile/link, and verified 233966-byte APK SHA-256 `51d859d4675bcabb0ab3d5ee6d9a7fb2e7734bec957f4a0dcacb5c0c9c32ca5f` with emulator SKIP before boot on `/dev/kvm`. Historical pre-rebase PR #37 CI run `50657952269` at code commit `0c82cbd` on old base `c576cfb` observed iOS combined native `16/16` and capability validator `13/13` while emitting `SKIP: CoreSimulator has no available devices; install an iOS simulator runtime in Xcode`; Android host `1024/1024`, GLES package `12/12`, presentation white-box `11/11` host-simulated/compile-only, device-proof gate `9/9`, verified API-35 proof APK (SHA-256 `51d859d4675bcabb0ab3d5ee6d9a7fb2e7734bec957f4a0dcacb5c0c9c32ca5f`), and `SKIP: /dev/kvm exists but is not readable/writable by runner; KVM acceleration is unavailable to this host user` under `emulator-route-level-not-physical-device-L3`; HarmonyOS host `9/9` twice with `SKIP: OHOS_NDK_HOME is not set; the HarmonyOS NDK/DevEco toolchain is unavailable on this host (SKIP: no OHOS build observed)` on that pre-rebase tree only. PR #37 later merged as `af2812dbe7091ba88bd418297c32b64d556a9c62` after final rebased head `915d74415722ac4daa990a36b8f1c1a3c9488df0` passed PR CI run `50794680033` and merged-main CI run `50950272739`. Android/HarmonyOS capability cells remain unknown | `partial` |
 | Web/WASM | `tests/wasm_smoke/run.mjs` proves the Node fake-canvas path; historical merged-main CI run `50534867927` at `f3d0b75` observed wasm-gc core `813/813`, scene `2/2`, and `scripts/run-wasm-browser-smoke.mjs` headless Google Chrome `158.0.8127.88` real DOM Canvas2D presentation/readback with checksum `2412021406753178770`, 6144 pixels / 24576 bytes, and byte-identical repeats; historical pre-rebase PR #37 CI run `50657952269` Linux job `156314066959` at code commit `0c82cbd` on old base `c576cfb` re-observed wasm-gc core `813/813`, scene `2/2`, browser validator `11/11`, smoke runner `4/4`, and the same Chrome DOM readback checksum with two stable runs on that pre-rebase tree only. PR #37 later merged as `af2812dbe7091ba88bd418297c32b64d556a9c62` after final rebased head `915d74415722ac4daa990a36b8f1c1a3c9488df0` passed PR CI run `50794680033` and merged-main CI run `50950272739`. Canvas2D boundary `real-browser-canvas2d-dom-not-webgpu`; separately, two local headless software Chromium `161.0.8219.4` runs passed the bounded adapter/device/`queue.writeBuffer`/shader-pipeline/offscreen-readback probe under `webgpu-headless-swiftshader-vulkan-software-adapter-not-hardware-gpu-not-physical-browser-L3` (`tests/wasm_webgpu_probe/evidence/2026-12-30-run1.json`, `2026-12-30-run2.json`). A separate local bounded two-run headless software Chromium `161.0.8219.4` WebGPU presentation/readback probe on 2026-12-31 against verified `origin/main` `e385c03806efa15ee46fa81dde50d554b3d20554` passed with the Sun CPU-rendered 96x64 frame (6144 pixels / 24576 unpadded bytes), 384->512 padded upload, compiled `textureLoad` fullscreen-quad pipeline, offscreen `rgba8unorm` render/copy, and 24576-byte readback checksum `2412021406753178770` byte-identical to the CPU frame (`tests/wasm_webgpu_presentation_probe/evidence/2026-12-31-run1.md`, `2026-12-31-run2.md`, `2026-12-31-repeat.md`) under `webgpu-presentation-headless-swiftshader-vulkan-software-adapter-sun-wasm-cpu-frame-not-hardware-gpu-not-physical-browser-L3-not-full-webgpu-renderer`. Full Sun WebGPU renderer/host surface and GPU geometry rasterization remain unimplemented; hardware GPU, physical-browser L3, presentMs, and mobile hosts remain gaps/unknown, and the six-target parity contract excludes Web/WASM | `partial` |
@@ -840,9 +850,15 @@ command, and a test or case name.
   `xvfb-llvmpipe-virtual-window-not-physical-desktop-L3` and
   `hidden-hwnd-warp-not-physical-desktop-L3`. Those are virtual/headless
   behavior proofs, not physical-desktop L3 or physical GPU hardware evidence.
-  Windows Vulkan/GLES runtime, D3D12 hardware-adapter evidence, macOS Metal
-  swapchain changes, real-display resize/present timing, public image/atlas
-  paths, rounded/path clips, D3D12 strokes, text/path/shadows/filters/layers,
+  Bounded one-/two-image public `DrawImage` frames are implemented on Vulkan,
+  GLES, and D3D12 and locally proved on llvmpipe Vulkan/GLES with matching
+  repeat-identical checksums (`10335227934734836773` for the 256-pixel
+  single-image fixture and `2217747097984697381` for the 384-pixel two-image
+  fixture); Windows WARP two-image evidence remains unobserved. Windows
+  Vulkan/GLES runtime, D3D12 hardware-adapter evidence, macOS Metal swapchain
+  changes, real-display resize/present timing, atlas/cache lifecycle, async
+  delivery, transformed texture draws, images beyond two, full image parity,
+  rounded/path clips, D3D12 strokes, text/paths/layers and non-blur filters,
   and cross-driver CPU parity remain open gaps.
 - GPUI has both a semver crate release (`0.3.0`) and a later non-semver GitHub
   release tag; they are recorded separately and not merged into one release

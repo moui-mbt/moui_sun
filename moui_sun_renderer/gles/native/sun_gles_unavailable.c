@@ -72,6 +72,44 @@ int32_t moui_gles_draw_proof(
 }
 
 MOONBIT_FFI_EXPORT
+int32_t moui_gles_draw_proof_two(
+  uint64_t handle, int32_t width, int32_t height, double red, double green,
+  double blue, double alpha, moonbit_bytes_t vertices, int32_t vertex_bytes,
+  moonbit_bytes_t items, int32_t item_bytes, moonbit_bytes_t shapes,
+  int32_t shape_bytes, moonbit_bytes_t layers, int32_t layer_bytes,
+  moonbit_bytes_t texture0, int32_t texture0_bytes, int32_t texture0_width,
+  int32_t texture0_height, moonbit_bytes_t texture1, int32_t texture1_bytes,
+  int32_t texture1_width, int32_t texture1_height, moonbit_bytes_t output,
+  int32_t output_bytes) {
+  (void) handle;
+  (void) width;
+  (void) height;
+  (void) red;
+  (void) green;
+  (void) blue;
+  (void) alpha;
+  (void) vertices;
+  (void) vertex_bytes;
+  (void) items;
+  (void) item_bytes;
+  (void) shapes;
+  (void) shape_bytes;
+  (void) layers;
+  (void) layer_bytes;
+  (void) texture0;
+  (void) texture0_bytes;
+  (void) texture0_width;
+  (void) texture0_height;
+  (void) texture1;
+  (void) texture1_bytes;
+  (void) texture1_width;
+  (void) texture1_height;
+  (void) output;
+  (void) output_bytes;
+  return 0;
+}
+
+MOONBIT_FFI_EXPORT
 void moui_gles_context_release(uint64_t handle) { (void) handle; }
 
 static void sun_gles_unavailable_write(moonbit_bytes_t out_status,

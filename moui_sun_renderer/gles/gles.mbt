@@ -110,6 +110,36 @@ extern "C" fn gles_draw_proof_raw(
 ) -> Int32 = "moui_gles_draw_proof"
 
 ///|
+#borrow(vertices, items, shapes, layers, texture0, texture1, output)
+extern "C" fn gles_draw_proof_two_raw(
+  context : UInt64,
+  width : Int32,
+  height : Int32,
+  red : Double,
+  green : Double,
+  blue : Double,
+  alpha : Double,
+  vertices : Bytes,
+  vertex_bytes : Int32,
+  items : Bytes,
+  item_bytes : Int32,
+  shapes : Bytes,
+  shape_bytes : Int32,
+  layers : Bytes,
+  layer_bytes : Int32,
+  texture0 : Bytes,
+  texture0_bytes : Int32,
+  texture0_width : Int32,
+  texture0_height : Int32,
+  texture1 : Bytes,
+  texture1_bytes : Int32,
+  texture1_width : Int32,
+  texture1_height : Int32,
+  output : Bytes,
+  output_bytes : Int32,
+) -> Int32 = "moui_gles_draw_proof_two"
+
+///|
 extern "C" fn gles_context_release_raw(context : UInt64) -> Unit = "moui_gles_context_release"
 
 ///|
@@ -176,11 +206,13 @@ fn gles_brush_supported(brush : @core.Brush) -> Bool {
 /// linear/radial brushes. Strokes, rectangular clip, affine transform, and
 /// vertex opacity are proved by the shared fixtures, as is `DrawShadow`: the
 /// shared wire lowers it to one mode-2 quad and the visual shader evaluates
-/// the Gaussian tail over the inner rounded-rect distance field. Public
-/// images, text, paths, layers, filters, shader effects, stop/conic gradients
-/// and rounded/path clips stay rejected so the session takes the one-shot CPU
-/// fallback; RGBA8 texture upload/composite exists only as an internal proof
-/// path, not as support for public `DrawImage`.
+/// the Gaussian tail over the inner rounded-rect distance field. This visual
+/// gate rejects `DrawImage`; bounded public frames carrying one or two distinct
+/// decoded images pass the separate `gles_image_commands_supported` gate.
+/// Text, paths, layers, filters, shader effects, stop/conic gradients and
+/// rounded/path clips stay rejected so the session takes the one-shot CPU
+/// fallback. The internal `texture_composite` proof path remains available
+/// separately.
 pub fn gles_commands_supported(commands : Array[@core.DrawCommand]) -> Bool {
   for command in commands {
     match command {
@@ -295,6 +327,84 @@ fn gles_draw_geometry_with_context(
 }
 
 ///|
+fn gles_draw_geometry_two_with_context(
+  context : UInt64,
+  width : Int32,
+  height : Int32,
+  geometry : @metal.SunVisualWireGeometry,
+  clear : @core.Color,
+  scale_factor : Double,
+  first_texture : Bytes,
+  first_texture_width : Int32,
+  first_texture_height : Int32,
+  second_texture : Bytes,
+  second_texture_width : Int32,
+  second_texture_height : Int32,
+) -> Result[Bytes, SunGlesProofError] {
+  guard width > 0 && height > 0 && scale_factor > 0.0 else {
+    return Err(SunGlesProofInvalidSize)
+  }
+  let device_width = (width.to_double() * scale_factor).to_int()
+  let device_height = (height.to_double() * scale_factor).to_int()
+  guard device_width > 0 && device_height > 0 else {
+    return Err(SunGlesProofInvalidSize)
+  }
+  guard first_texture_width > 0 &&
+    first_texture_height > 0 &&
+    second_texture_width > 0 &&
+    second_texture_height > 0 else {
+    return Err(SunGlesProofInvalidSize)
+  }
+  let first_expected = first_texture_width.to_uint64() *
+    first_texture_height.to_uint64() *
+    4UL
+  let second_expected = second_texture_width.to_uint64() *
+    second_texture_height.to_uint64() *
+    4UL
+  guard first_texture.length().to_uint64() == first_expected &&
+    second_texture.length().to_uint64() == second_expected else {
+    return Err(SunGlesProofInvalidSize)
+  }
+  let vertices = geometry.vertices()
+  let items = geometry.items()
+  let shapes = geometry.shapes()
+  let layers = geometry.layers()
+  let output = Bytes::make(device_width * device_height * 4, 0)
+  let drawn = gles_draw_proof_two_raw(
+    context,
+    device_width,
+    device_height,
+    clear.r,
+    clear.g,
+    clear.b,
+    clear.a,
+    vertices,
+    vertices.length(),
+    items,
+    items.length(),
+    shapes,
+    shapes.length(),
+    layers,
+    layers.length(),
+    first_texture,
+    first_texture.length(),
+    first_texture_width,
+    first_texture_height,
+    second_texture,
+    second_texture.length(),
+    second_texture_width,
+    second_texture_height,
+    output,
+    output.length(),
+  )
+  if drawn == 1 {
+    Ok(output)
+  } else {
+    Err(SunGlesProofDrawFailed)
+  }
+}
+
+///|
 fn gles_draw_with_context(
   context : UInt64,
   width : Int32,
@@ -353,8 +463,10 @@ pub fn gles_proof_pixels(
 
 ///|
 /// Render the shared offscreen proof geometry with a backend-native RGBA8
-/// texture upload. The visual commands are gate-checked; the proof-only image
-/// and composite items use pipelines 2 and 3 over the same clear target.
+/// texture upload. The visual commands are gate-checked; the internal
+/// `texture_composite` proof items use pipelines 2 and 3 over the same clear
+/// target. Bounded public one- or two-image frames use `gles_image_proof_pixels`
+/// instead.
 pub fn gles_texture_proof_pixels(
   width~ : Int32,
   height~ : Int32,

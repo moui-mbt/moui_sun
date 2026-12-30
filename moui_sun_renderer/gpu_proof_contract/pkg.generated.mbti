@@ -9,6 +9,10 @@ import {
 // Values
 pub fn sun_gpu_blur_proof_fixture() -> SunGpuProofFeature
 
+pub fn sun_gpu_bounded_image_frame(Array[@core.DrawCommand]) -> SunGpuBoundedImageFrame?
+
+pub let sun_gpu_bounded_image_frame_limit : Int32
+
 pub fn sun_gpu_decode_image_bytes(Bytes) -> SunGpuDecodedImage?
 
 pub fn sun_gpu_image_proof_fixture() -> SunGpuProofFeature
@@ -20,6 +24,8 @@ pub fn sun_gpu_proof_features() -> Array[SunGpuProofFeature]
 pub fn sun_gpu_proof_non_clear_pixel_count(Bytes, @core.Color) -> Int32
 
 pub fn sun_gpu_proof_pixel_mismatches(Bytes, Int32, Int32, Array[SunGpuProofPixelProbe]) -> Array[String]
+
+pub fn sun_gpu_proof_second_png_base64() -> String
 
 pub fn sun_gpu_proof_texture_pattern() -> Bytes
 
@@ -33,15 +39,24 @@ pub fn sun_gpu_text_proof_fixture() -> SunGpuProofFeature
 
 pub fn sun_gpu_texture_proof_fixture() -> SunGpuTextureProofFixture
 
+pub fn sun_gpu_two_image_proof_fixture() -> SunGpuTwoImageProofFixture
+
 // Errors
 
 // Types and methods
+#derive(Eq, @debug.Debug)
+pub struct SunGpuBoundedImageFrame {
+  runs : Array[@core.ImageRun]
+}
+pub fn SunGpuBoundedImageFrame::runs(Self) -> Array[@core.ImageRun]
+
 #derive(Eq, @debug.Debug)
 pub struct SunGpuDecodedImage {
   width : Int32
   height : Int32
   pixels : Bytes
 }
+pub fn SunGpuDecodedImage::new(Int32, Int32, Bytes) -> Self
 
 pub struct SunGpuProofFeature {
   id : String
@@ -82,6 +97,17 @@ pub struct SunGpuTextureProofFixture {
   composite_opacity : Double
   proof_clip : Bool
   probes : Array[SunGpuProofPixelProbe]
+}
+
+pub struct SunGpuTwoImageProofFixture {
+  id : String
+  width : Int32
+  height : Int32
+  clear : @core.Color
+  commands : Array[@core.DrawCommand]
+  probes : Array[SunGpuProofPixelProbe]
+  image_count : Int32
+  slot_count : Int32
 }
 
 // Type aliases

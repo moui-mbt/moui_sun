@@ -1,12 +1,11 @@
 ///|
-/// Backend-neutral wire lowering for the single-texture `DrawImage` command.
-/// The Vulkan, GLES and D3D12 backends accept exactly one decoded image per
-/// frame; its RGBA8 pixels travel in the native draw call's single texture
-/// slot, and the quad for the `DrawImage` run is emitted here with the same
-/// vertex/item/shape layout the Metal route uses for its own image draws.
-/// The caller resolves the source to decoded RGBA8 before lowering and rejects
-/// any frame that is not exactly one image, so a second `DrawImage` in the
-/// stream is skipped rather than sampled from the first texture.
+/// Backend-neutral legacy wire lowering for a single `DrawImage` run. Its
+/// RGBA8 pixels travel in native texture slot 1, and the quad is emitted here
+/// with the same vertex/item/shape layout the Metal route uses for its own
+/// image draws. Bounded frames with two images use
+/// `sun_texture_wire_geometry_two` below, which binds each run to its own slot
+/// in command order (`0`, then `1`). The caller resolves every source to
+/// decoded RGBA8 before lowering.
 pub fn sun_texture_wire_geometry(
   commands~ : Array[@core.DrawCommand],
   width~ : Double,
@@ -158,16 +157,188 @@ pub fn sun_texture_wire_geometry(
 }
 
 ///|
-/// Emit one `DrawImage` run against the frame's single decoded texture.
+/// Bounded two-texture wire lowering. Each `DrawImage` receives its own native
+/// texture slot in command order (`0`, then `1`) with matching dimensions.
+/// Placement, fit, source crop, clip, transform, and opacity semantics are
+/// identical to the single-image helper; a backend must validate both slots
+/// and bind each item's own descriptor before drawing it.
+pub fn sun_texture_wire_geometry_two(
+  commands~ : Array[@core.DrawCommand],
+  width~ : Double,
+  height~ : Double,
+  scale_factor~ : Double = 1.0,
+  first_texture_width : Int32,
+  first_texture_height : Int32,
+  second_texture_width : Int32,
+  second_texture_height : Int32,
+) -> SunVisualWireGeometry {
+  let size = @core.Size::new(width~, height~)
+  let geometry = MetalFrameGeometry::new(size, scale_factor)
+  let mut state = new_metal_paint_state(size)
+  let transform_stack : Array[@core.Transform2D] = []
+  let opacity_stack : Array[Double] = []
+  let clip_stack : Array[@core.Rect] = []
+  let mut image_index = 0
+  let mut index = 0
+  while index < commands.length() {
+    let command = commands[index]
+    match command {
+      @core.Clear(_) => ()
+      @core.FillRect(rect, color) =>
+        append_metal_box(
+          geometry,
+          rect,
+          0.0,
+          @core.Brush::solid(color),
+          metal_mode_fill,
+          0.0,
+          state,
+        )
+      @core.StrokeRect(rect, color, width) =>
+        append_metal_box(
+          geometry,
+          rect,
+          0.0,
+          @core.Brush::solid(color),
+          metal_mode_stroke,
+          width,
+          state,
+        )
+      @core.FillRoundedRect(rounded, color) =>
+        append_metal_box(
+          geometry,
+          rounded.rect,
+          rounded.radius,
+          @core.Brush::solid(color),
+          metal_mode_fill,
+          0.0,
+          state,
+        )
+      @core.StrokeRoundedRect(rounded, color, width) =>
+        append_metal_box(
+          geometry,
+          rounded.rect,
+          rounded.radius,
+          @core.Brush::solid(color),
+          metal_mode_stroke,
+          width,
+          state,
+        )
+      @core.FillRoundedRectBrush(rounded, brush) =>
+        append_metal_box(
+          geometry,
+          rounded.rect,
+          rounded.radius,
+          brush,
+          metal_mode_fill,
+          0.0,
+          state,
+        )
+      @core.StrokeRoundedRectBrush(rounded, brush, width) =>
+        append_metal_box(
+          geometry,
+          rounded.rect,
+          rounded.radius,
+          brush,
+          metal_mode_stroke,
+          width,
+          state,
+        )
+      @core.DrawImage(run) => {
+        let slot = image_index
+        image_index = image_index + 1
+        if slot < 2 {
+          let (texture_width, texture_height) = if slot == 0 {
+            (first_texture_width, first_texture_height)
+          } else {
+            (second_texture_width, second_texture_height)
+          }
+          append_metal_wire_texture(
+            geometry,
+            run,
+            state,
+            texture_width,
+            texture_height,
+            texture_key=slot,
+          )
+        }
+      }
+      @core.PushClip(rect) => {
+        clip_stack.push(state.clip)
+        state = metal_state_with_clip(state, rect)
+      }
+      @core.PopClip => state = metal_state_pop_clip(state, clip_stack)
+      @core.PushTransform(transform) => {
+        transform_stack.push(state.transform)
+        state = MetalPaintState::{
+          transform: multiply_metal_transform(state.transform, transform),
+          opacity: state.opacity,
+          clip: state.clip,
+        }
+      }
+      @core.PopTransform =>
+        match transform_stack.pop() {
+          Some(previous) =>
+            state = MetalPaintState::{
+              transform: previous,
+              opacity: state.opacity,
+              clip: state.clip,
+            }
+          None =>
+            state = MetalPaintState::{
+              transform: @core.Transform2D::identity(),
+              opacity: state.opacity,
+              clip: state.clip,
+            }
+        }
+      @core.PushOpacity(value) => {
+        opacity_stack.push(state.opacity)
+        state = MetalPaintState::{
+          transform: state.transform,
+          opacity: state.opacity * clamp_metal_unit(value),
+          clip: state.clip,
+        }
+      }
+      @core.PopOpacity =>
+        match opacity_stack.pop() {
+          Some(previous) =>
+            state = MetalPaintState::{
+              transform: state.transform,
+              opacity: previous,
+              clip: state.clip,
+            }
+          None =>
+            state = MetalPaintState::{
+              transform: state.transform,
+              opacity: 1.0,
+              clip: state.clip,
+            }
+        }
+      _ => ()
+    }
+    index = index + 1
+  }
+  SunVisualWireGeometry::{
+    vertices: geometry.vertex_bytes(),
+    items: geometry.item_bytes(),
+    shapes: geometry.shape_bytes(),
+    layers: geometry.layer_bytes(),
+  }
+}
+
+///|
+/// Emit one `DrawImage` run against one decoded texture slot.
 /// Placement (`fit`, `src_rect` crop) and UV mapping reuse the same helpers
 /// the Metal route applies, so a given run resolves identically on every
-/// backend; only the native texture upload differs.
+/// backend; `texture_key` selects slot 0 or 1 in a bounded frame and only the
+/// native texture upload/binding differs.
 fn append_metal_wire_texture(
   geometry : MetalFrameGeometry,
   run : @core.ImageRun,
   state : MetalPaintState,
   texture_width : Int32,
   texture_height : Int32,
+  texture_key~ : Int32 = 1,
 ) -> Unit {
   if state.opacity <= 0.0 ||
     run.opacity <= 0.0 ||
@@ -250,7 +421,7 @@ fn append_metal_wire_texture(
         state.clip,
         metal_pipeline_image,
         metal_box_shape(box.size.width, box.size.height, 0.0, 0.0),
-        texture_key=1,
+        texture_key~,
       )
     }
   }

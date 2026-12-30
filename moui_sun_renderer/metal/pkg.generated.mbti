@@ -67,6 +67,8 @@ pub fn sun_text_wire_geometry(commands~ : Array[@core.DrawCommand], width~ : Dou
 
 pub fn sun_texture_wire_geometry(commands~ : Array[@core.DrawCommand], width~ : Double, height~ : Double, scale_factor? : Double, Int32, Int32) -> SunVisualWireGeometry
 
+pub fn sun_texture_wire_geometry_two(commands~ : Array[@core.DrawCommand], width~ : Double, height~ : Double, scale_factor? : Double, Int32, Int32, Int32, Int32) -> SunVisualWireGeometry
+
 pub fn sun_visual_wire_geometry(commands~ : Array[@core.DrawCommand], width~ : Double, height~ : Double, scale_factor? : Double) -> SunVisualWireGeometry
 
 // Errors

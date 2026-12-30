@@ -475,7 +475,7 @@ test "D3D12 gate-rejected multi-stop conic brush takes the CPU fallback once and
 }
 
 ///|
-test "D3D12 single DrawImage is GPU-accepted and a second image falls back once" {
+test "D3D12 bounded two-image DrawImage is GPU-accepted and bound+1 falls back once" {
   let cpu_presented = Ref(0)
   let device = D3d12GateHybridTestDevice::{ submit_calls: 0, dispose_calls: 0, }
   let cpu = d3d12_hybrid_test_cpu(cpu_presented)
@@ -505,13 +505,13 @@ test "D3D12 single DrawImage is GPU-accepted and a second image falls back once"
       Clear(@core.Color::white()),
       DrawImage(
         @core.ImageRun::new(
-          "missing.png",
+          "first.png",
           @core.Rect::new(x=4.0, y=4.0, width=8.0, height=8.0),
         ),
       ),
       DrawImage(
         @core.ImageRun::new(
-          "missing.png",
+          "second.png",
           @core.Rect::new(x=12.0, y=4.0, width=8.0, height=8.0),
         ),
       ),
@@ -519,10 +519,25 @@ test "D3D12 single DrawImage is GPU-accepted and a second image falls back once"
     damage=@core.DamageRegion::full("d3d12 two images"),
     clear_color=@core.Color::white(),
   )
+  assert_true(@d3d12.d3d12_image_frame_supported(two_images))
+  let three_images = @core.DrawFrame::new(
+    commands=two_images.commands +
+      [
+        DrawImage(
+          @core.ImageRun::new(
+            "third.png",
+            @core.Rect::new(x=20.0, y=4.0, width=8.0, height=8.0),
+          ),
+        ),
+      ],
+    damage=@core.DamageRegion::full("d3d12 three images"),
+    clear_color=@core.Color::white(),
+  )
+  assert_true(!@d3d12.d3d12_image_frame_supported(three_images))
   let first = session.render_frame(
     @render.RenderFrameSubmission::new(
       token=@render.FrameToken::new(surface_generation=0, sequence=0),
-      frame=two_images,
+      frame=three_images,
     ),
   )
   assert_true(first.presented)

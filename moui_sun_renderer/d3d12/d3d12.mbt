@@ -116,6 +116,36 @@ extern "C" fn d3d12_draw_proof_raw(
 ) -> Int32 = "moui_d3d12_draw_proof"
 
 ///|
+#borrow(vertices, items, shapes, layers, texture0, texture1, output)
+extern "C" fn d3d12_draw_proof_two_raw(
+  context : UInt64,
+  width : Int32,
+  height : Int32,
+  red : Double,
+  green : Double,
+  blue : Double,
+  alpha : Double,
+  vertices : Bytes,
+  vertex_bytes : Int32,
+  items : Bytes,
+  item_bytes : Int32,
+  shapes : Bytes,
+  shape_bytes : Int32,
+  layers : Bytes,
+  layer_bytes : Int32,
+  texture0 : Bytes,
+  texture0_bytes : Int32,
+  texture0_width : Int32,
+  texture0_height : Int32,
+  texture1 : Bytes,
+  texture1_bytes : Int32,
+  texture1_width : Int32,
+  texture1_height : Int32,
+  output : Bytes,
+  output_bytes : Int32,
+) -> Int32 = "moui_d3d12_draw_proof_two"
+
+///|
 extern "C" fn d3d12_context_release_raw(context : UInt64) -> Unit = "moui_d3d12_context_release"
 
 ///|
@@ -180,11 +210,13 @@ fn d3d12_brush_supported(brush : @core.Brush) -> Bool {
 /// rectangular clip/transform/opacity scope stack, including only solid and
 /// two-stop linear/radial fill brushes, plus `DrawShadow`: the shared wire
 /// lowers it to one mode-2 quad and the HLSL visual shader evaluates the
-/// Gaussian tail over the inner rounded-rect distance field. Strokes, public
-/// images, text, paths, layers, filters, shader effects, stop/conic gradients,
-/// and rounded/path clips are rejected and routed to the CPU companion once
-/// instead of being silently dropped. RGBA8 texture upload/composite exists
-/// only as an internal proof path, not as support for public `DrawImage`.
+/// Gaussian tail over the inner rounded-rect distance field. This visual gate
+/// rejects strokes and `DrawImage`; bounded public frames carrying one or two
+/// distinct decoded images pass the separate
+/// `d3d12_image_commands_supported` gate. Text, paths, layers, filters, shader
+/// effects, stop/conic gradients, and rounded/path clips are rejected and
+/// routed to the CPU companion once instead of being silently dropped. The
+/// internal `texture_composite` proof path remains available separately.
 pub fn d3d12_commands_supported(commands : Array[@core.DrawCommand]) -> Bool {
   for command in commands {
     match command {
@@ -304,6 +336,93 @@ fn d3d12_draw_geometry_with_context(
 }
 
 ///|
+fn d3d12_draw_geometry_two_with_context(
+  context : UInt64,
+  width : Int32,
+  height : Int32,
+  geometry : @metal.SunVisualWireGeometry,
+  clear : @core.Color,
+  scale_factor : Double,
+  first_texture : Bytes,
+  first_texture_width : Int32,
+  first_texture_height : Int32,
+  second_texture : Bytes,
+  second_texture_width : Int32,
+  second_texture_height : Int32,
+) -> Result[Bytes, SunD3D12ProofError] {
+  guard width > 0 && height > 0 && scale_factor > 0.0 else {
+    return Err(SunD3D12ProofInvalidSize)
+  }
+  let device_width = (width.to_double() * scale_factor).to_int()
+  let device_height = (height.to_double() * scale_factor).to_int()
+  guard device_width > 0 && device_height > 0 else {
+    return Err(SunD3D12ProofInvalidSize)
+  }
+  guard first_texture_width > 0 &&
+    first_texture_height > 0 &&
+    second_texture_width > 0 &&
+    second_texture_height > 0 else {
+    return Err(SunD3D12ProofInvalidSize)
+  }
+  let first_expected = first_texture_width.to_uint64() *
+    first_texture_height.to_uint64() *
+    4UL
+  let second_expected = second_texture_width.to_uint64() *
+    second_texture_height.to_uint64() *
+    4UL
+  guard first_texture.length().to_uint64() == first_expected &&
+    second_texture.length().to_uint64() == second_expected else {
+    return Err(SunD3D12ProofInvalidSize)
+  }
+  let vertices = geometry.vertices()
+  let items = geometry.items()
+  let shapes = geometry.shapes()
+  let layers = geometry.layers()
+  let output = Bytes::make(device_width * device_height * 4, 0)
+  let drawn = d3d12_draw_proof_two_raw(
+    context,
+    device_width,
+    device_height,
+    clear.r,
+    clear.g,
+    clear.b,
+    clear.a,
+    vertices,
+    vertices.length(),
+    items,
+    items.length(),
+    shapes,
+    shapes.length(),
+    layers,
+    layers.length(),
+    first_texture,
+    first_texture.length(),
+    first_texture_width,
+    first_texture_height,
+    second_texture,
+    second_texture.length(),
+    second_texture_width,
+    second_texture_height,
+    output,
+    output.length(),
+  )
+  if drawn == 1 {
+    Ok(output)
+  } else {
+    let diagnostic = d3d12_context_info(context)
+    Err(
+      SunD3D12ProofDrawFailed(
+        if diagnostic.is_empty() {
+          "offscreen D3D12 two-image draw failed"
+        } else {
+          diagnostic
+        },
+      ),
+    )
+  }
+}
+
+///|
 fn d3d12_draw_with_context(
   context : UInt64,
   width : Int32,
@@ -362,8 +481,10 @@ pub fn d3d12_proof_pixels(
 
 ///|
 /// Render the shared offscreen proof geometry with a backend-native RGBA8
-/// texture upload. The visual commands are gate-checked; the proof-only image
-/// and composite items use pipelines 2 and 3 over the same clear target.
+/// texture upload. The visual commands are gate-checked; the internal
+/// `texture_composite` proof items use pipelines 2 and 3 over the same clear
+/// target. Bounded public one- or two-image frames use
+/// `d3d12_image_proof_pixels` instead.
 pub fn d3d12_texture_proof_pixels(
   width~ : Int32,
   height~ : Int32,

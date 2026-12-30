@@ -33,31 +33,40 @@ scene. Its command gate accepts clear, rect, rounded-rect and brush fills plus
 the rectangular clip/transform/opacity scope stack and `DrawShadow` (one
 mode-2 quad with a Gaussian tail over the inner rounded-rect distance field),
 with brush fills limited to solid or two-stop linear/radial payloads. Its
-shared proof pass consumes 16 visual command fixtures plus the internal
-proof-only RGBA8 texture/composite case: the five stroke fixtures report CPU
-fallback, while the five fills, rectangular clip/transform/opacity, the
-`shadow` fixture, and texture fixtures are gate-accepted
-and historical merged-main CI run `50534867927` (Windows job `155929363640`, commit
-`f3d0b75`) observed `12/12` D3D12 package tests and their repeat-identical
-checksums, matching GLES. Strokes, StopsGradient multi-stop/conic brushes,
-text, public images, paths, layers, retained layers, filters, shader
-effects, rounded/path clips, platform views, overlays, and unsupported
-commands route to the CPU companion once. The capability catalog marks only
-Rect, RoundedRect, and Gradient supported; Clip, Transform, Opacity, Image,
-Text, and Shadow partial; the remainder gap.
+shared proof pass consumes 19 backend-neutral fixtures (15 visual command
+fixtures, `shadow`, the bounded one- and two-image public `DrawImage` fixtures,
+and the internal proof-only RGBA8 texture/composite case): the five stroke
+fixtures report CPU fallback, while the five fills, rectangular
+clip/transform/opacity, `shadow`, both image fixtures, and texture fixtures
+are gate-accepted. The current D3D12 implementation supports bounded frames
+of one or two distinct decoded RGBA8 images in slots 0/1; the single-image
+fixture was observed on WARP in Windows CI run `52182382860` (job
+`161362664626`, checksum `10335227934734836773`, 256 non-clear pixels), while
+the two-image fixture remains unobserved on Windows. Historical merged-main CI
+run `50534867927` (Windows job `155929363640`, commit `f3d0b75`) observed
+`12/12` D3D12 package tests and repeat-identical checksums for its 16-feature
+tree, matching GLES. More than two image runs, missing/undecodable sources,
+duplicate payloads, strokes, StopsGradient multi-stop/conic brushes, text,
+paths, layers, retained layers, filters, shader effects, rounded/path clips,
+platform views, overlays, and unsupported commands route to the CPU companion
+once. The capability catalog marks only Rect, RoundedRect, and Gradient
+supported; Clip, Transform, Opacity, Image, Text, and Shadow partial; the
+remainder gap.
 
 GLES uses only system EGL/GLES APIs, renders an offscreen RGBA8 PBuffer target
 from the shared 76-byte visual wire geometry, and reads back with
 `glReadPixels`; Linux resolves the loader dynamically, Android links NDK system
 libraries, and macOS/Windows use a typed loader-missing shim. The evidenced
 pixels cover clear, rect, rounded rect, and two-stop linear/radial gradients on
-the deterministic 64x32 legacy proof scene plus 16 shared visual command
-fixtures (fills, solid/two-stop brush strokes and fills, strokes, rectangular
-clip/transform, nested opacity, and a `DrawShadow` Gaussian-tail profile) and
-the proof-only RGBA8 texture/composite case. StopsGradient multi-stop/conic
-brushes, public images, text, paths, layers, filters, shader effects,
-rounded/path clips, platform views,
-and overlays route to the CPU companion.
+the deterministic 64x32 legacy proof scene plus 19 shared backend-neutral
+fixtures (15 visual command fixtures, `shadow`, both bounded public `DrawImage`
+fixtures, and the proof-only RGBA8 texture/composite case). Bounded frames of
+one or two distinct decoded RGBA8 images are implemented and pass
+repeat-identically on llvmpipe; the single-image scene remains byte-identical
+to its prior proof. StopsGradient multi-stop/conic brushes, frames beyond two
+images, missing/undecodable or duplicate sources, text, paths, layers, filters,
+shader effects, rounded/path clips, platform views, and overlays route to the
+CPU companion.
 
 The GLES smoke is run with `moon test tests/gles_smoke --target native`,
 `EGL_PLATFORM=surfaceless LIBGL_ALWAYS_SOFTWARE=1 moon run tests/gles_smoke
@@ -150,10 +159,12 @@ not physical-desktop L3, physical GPU hardware, real-display resize/present
 timing, or Android runtime evidence. That run is not evidence for the combined
 rebased tree; final PR #37 evidence is the rebased head `915d744` CI run
 `50794680033`, merged commit `af2812d`, and merged-main CI run `50950272739`.
-GPU maturity remains `partial`; public
-image/atlas, rounded/path clips, text/path/filters/layers, Windows
-Vulkan/GLES runtime, hardware D3D12 adapters, macOS Metal swapchain changes, and
-cross-driver CPU parity remain gaps.
+GPU maturity remains `partial`; atlas/cache lifecycle, async image delivery,
+transformed texture draws beyond the bounded placement/fit/clip/opacity
+subset, images beyond two per frame, full image parity, rounded/path clips,
+text/path/filters/layers, Windows Vulkan/GLES runtime, hardware D3D12
+adapters, macOS Metal swapchain changes, and cross-driver CPU parity remain
+gaps.
 
 The provider and its release catalog live in the external
 [MoUI-Sun lab](https://github.com/moui-mbt/moui_sun). The main MoUI repository

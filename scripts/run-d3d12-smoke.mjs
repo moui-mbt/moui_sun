@@ -9,9 +9,11 @@ import { dirname, join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import {
+  gpuSmokeScopeClaims,
   parseGpuFeatureLines,
   validateFeatureEntries,
   validateFeatureSet,
+  validateSmokeClaims,
 } from "./lib/gpu-smoke-features.mjs";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -29,6 +31,25 @@ const allowedBoundaries = new Set([
   notRunBoundary,
 ]);
 const u64Max = (1n << 64n) - 1n;
+
+const reportKeys = [
+  "schemaVersion",
+  "kind",
+  "evidenceBoundary",
+  "status",
+  "command",
+  "exitCode",
+  "signal",
+  "timedOut",
+  "skipReason",
+  "failureReason",
+  "adapter",
+  "probe",
+  "proof",
+  "features",
+  "logPath",
+  "claims",
+];
 
 function detail(error) {
   if (!error) {
@@ -66,9 +87,19 @@ function validateProbe(probe) {
   if (probe.adapter !== "warp" && probe.adapter !== "hardware") {
     return `D3D12 probe adapter must be warp or hardware, got ${JSON.stringify(probe.adapter)}`;
   }
-  for (const key of ["deviceName", "vendorDevice", "featureLevel"]) {
+  const keys = ["adapter", "deviceName", "vendorDevice", "featureLevel"];
+  const actualKeys = Object.keys(probe);
+  for (const key of keys) {
+    if (!actualKeys.includes(key)) {
+      return `D3D12 probe ${key} is missing`;
+    }
     if (!nonEmptyString(probe[key])) {
       return `D3D12 probe ${key} is missing`;
+    }
+  }
+  for (const key of actualKeys) {
+    if (!keys.includes(key)) {
+      return `D3D12 probe has unexpected field ${key}`;
     }
   }
   return null;
@@ -77,6 +108,24 @@ function validateProbe(probe) {
 function validateProof(proof) {
   if (!proof || typeof proof !== "object" || Array.isArray(proof)) {
     return "D3D12 proof report is missing";
+  }
+  const keys = [
+    "nonClearPixelCount",
+    "fnv1a64",
+    "repeatFnv1a64",
+    "repeatStable",
+    "pixelsIdentical",
+  ];
+  const actualKeys = Object.keys(proof);
+  for (const key of keys) {
+    if (!actualKeys.includes(key)) {
+      return `D3D12 proof ${key} is missing`;
+    }
+  }
+  for (const key of actualKeys) {
+    if (!keys.includes(key)) {
+      return `D3D12 proof has unexpected field ${key}`;
+    }
   }
   if (
     !Number.isInteger(proof.nonClearPixelCount) ||
@@ -104,6 +153,17 @@ function validateProof(proof) {
 function validateReport(report) {
   if (!report || typeof report !== "object" || Array.isArray(report)) {
     return "report is not a JSON object";
+  }
+  const actualKeys = Object.keys(report);
+  for (const key of reportKeys) {
+    if (!actualKeys.includes(key)) {
+      return `report is missing ${key}`;
+    }
+  }
+  for (const key of actualKeys) {
+    if (!reportKeys.includes(key)) {
+      return `report has unexpected field ${key}`;
+    }
   }
   if (report.schemaVersion !== 1) {
     return "schemaVersion must be 1";
@@ -150,6 +210,10 @@ function validateReport(report) {
     report.adapter !== "hardware"
   ) {
     return "adapter must be warp, hardware, or null";
+  }
+  const claimError = validateSmokeClaims(report);
+  if (claimError) {
+    return claimError;
   }
 
   if (report.status === "passed") {
@@ -207,6 +271,9 @@ function validateReport(report) {
   if (!nonEmptyString(report.failureReason)) {
     return "failed report must include a non-empty failureReason";
   }
+  if (report.skipReason !== null) {
+    return "failed report must not carry a skipReason field value";
+  }
   if (report.probe !== null) {
     const probeError = validateProbe(report.probe);
     if (probeError) {
@@ -233,6 +300,12 @@ function validateReport(report) {
     report.evidenceBoundary !== hardwareBoundary
   ) {
     return `failed hardware report must use evidenceBoundary ${hardwareBoundary}`;
+  }
+  if (
+    report.adapter === null &&
+    report.evidenceBoundary !== notRunBoundary
+  ) {
+    return `failed report without an observed adapter must use evidenceBoundary ${notRunBoundary}`;
   }
   return validateFeatureEntries("D3D12", report.features);
 }
@@ -459,6 +532,7 @@ function runSmoke(env = process.env) {
     proof: status === "skipped" ? null : proof,
     features: status === "skipped" ? [] : featureOutput.features,
     logPath,
+    claims: { ...gpuSmokeScopeClaims },
   };
 
   if (status === "failed" && report.skipReason !== null) {
@@ -487,6 +561,7 @@ function runSmoke(env = process.env) {
       proof: null,
       features: [],
       logPath,
+      claims: { ...gpuSmokeScopeClaims },
     };
     writeFileSync(reportPath, `${JSON.stringify(invalidReport, null, 2)}\n`);
     process.stderr.write(
@@ -518,7 +593,10 @@ export {
   allowedBoundaries,
   hardwareBoundary,
   notRunBoundary,
+  reportKeys,
   reportPath,
+  validateProof,
+  validateProbe,
   validateReport,
   warpBoundary,
 };

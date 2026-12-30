@@ -310,6 +310,7 @@ typedef struct {
   void *srv_heap;
   SunD3D12CpuDescriptorHandle srv_cpu;
   SunD3D12GpuDescriptorHandle srv_gpu;
+  SunD3D12Uint srv_increment;
 
   SunD3D12Uint64 fence_value;
   int adapter_is_warp;
@@ -1292,7 +1293,7 @@ static int sun_d3d12_create_context_objects(SunD3D12Context *context) {
   SunD3D12DescriptorHeapDesc srv_heap_desc;
   memset(&srv_heap_desc, 0, sizeof(srv_heap_desc));
   srv_heap_desc.type = SUN_D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV;
-  srv_heap_desc.num_descriptors = 1;
+  srv_heap_desc.num_descriptors = 2;
   srv_heap_desc.flags = SUN_D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE;
   srv_heap_desc.node_mask = 0;
   result = create_heap(context->device, &srv_heap_desc,
@@ -1301,7 +1302,7 @@ static int sun_d3d12_create_context_objects(SunD3D12Context *context) {
     sun_d3d12_set_failure(
       context,
       "CreateDescriptorHeap srvs hr=0x%08x heap=%d "
-      "heap_type=CBV_SRV_UAV descriptors=1 flags=SHADER_VISIBLE",
+      "heap_type=CBV_SRV_UAV descriptors=2 flags=SHADER_VISIBLE",
       (unsigned) result, context->srv_heap != NULL);
     return SUN_D3D12_INIT_FAILED;
   }
@@ -1321,9 +1322,21 @@ static int sun_d3d12_create_context_objects(SunD3D12Context *context) {
     sun_d3d12_set_failure(
       context,
       "DescriptorHeap SRV handles cpu=0x%llx gpu=0x%llx "
-      "heap_type=CBV_SRV_UAV descriptors=1 flags=SHADER_VISIBLE",
+      "heap_type=CBV_SRV_UAV descriptors=2 flags=SHADER_VISIBLE",
       (unsigned long long) context->srv_cpu.ptr,
       (unsigned long long) context->srv_gpu.ptr);
+    return SUN_D3D12_INIT_FAILED;
+  }
+  SunPfnD3D12GetDescriptorHandleIncrementSize get_srv_increment =
+    SUN_D3D12_METHOD(context->device,
+                     SUN_D3D12_INDEX_DEVICE_GET_DESCRIPTOR_INCREMENT,
+                     SunPfnD3D12GetDescriptorHandleIncrementSize);
+  context->srv_increment =
+    get_srv_increment(context->device,
+                      SUN_D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV);
+  if (context->srv_increment == 0) {
+    sun_d3d12_set_failure(
+      context, "GetDescriptorHandleIncrementSize(CBV_SRV_UAV) returned 0");
     return SUN_D3D12_INIT_FAILED;
   }
 
@@ -1425,6 +1438,20 @@ static void sun_d3d12_destroy_target(SunD3D12Context *context,
   sun_d3d12_release(readback);
   sun_d3d12_release(vertex_buffer);
   sun_d3d12_release(target);
+}
+
+static void sun_d3d12_destroy_target_two(SunD3D12Context *context,
+                                         void *target,
+                                         void *vertex_buffer,
+                                         void *readback,
+                                         void *texture0_resource,
+                                         void *texture0_upload,
+                                         void *texture1_resource,
+                                         void *texture1_upload) {
+  sun_d3d12_release(texture1_upload);
+  sun_d3d12_release(texture1_resource);
+  sun_d3d12_destroy_target(context, target, vertex_buffer, readback,
+                           texture0_resource, texture0_upload);
 }
 
 static int sun_d3d12_create_texture_target(SunD3D12Context *context,
@@ -1579,15 +1606,18 @@ static int sun_d3d12_create_texture_resource(SunD3D12Context *context,
 }
 
 static int sun_d3d12_create_texture_srv(SunD3D12Context *context,
-                                        void *texture_resource) {
+                                        void *texture_resource,
+                                        int32_t slot) {
   if (texture_resource == NULL || context->srv_heap == NULL ||
-      context->srv_cpu.ptr == 0 || context->srv_gpu.ptr == 0) {
+      context->srv_cpu.ptr == 0 || context->srv_gpu.ptr == 0 ||
+      context->srv_increment == 0 || slot < 0 || slot > 1) {
     sun_d3d12_set_failure(
       context,
-      "SRV binding unavailable resource=%d heap=%d cpu=0x%llx gpu=0x%llx",
+      "SRV binding unavailable resource=%d heap=%d cpu=0x%llx "
+      "gpu=0x%llx slot=%d",
       texture_resource != NULL, context->srv_heap != NULL,
       (unsigned long long) context->srv_cpu.ptr,
-      (unsigned long long) context->srv_gpu.ptr);
+      (unsigned long long) context->srv_gpu.ptr, (int) slot);
     return 0;
   }
   SunD3D12ShaderResourceViewDesc desc;
@@ -1604,7 +1634,10 @@ static int sun_d3d12_create_texture_srv(SunD3D12Context *context,
     SUN_D3D12_METHOD(context->device,
                      SUN_D3D12_INDEX_DEVICE_CREATE_SRV,
                      SunD3D12CreateSrvFn);
-  create_srv(context->device, texture_resource, &desc, context->srv_cpu);
+  SunD3D12CpuDescriptorHandle destination = context->srv_cpu;
+  destination.ptr +=
+    (SunD3D12Size) slot * (SunD3D12Size) context->srv_increment;
+  create_srv(context->device, texture_resource, &desc, destination);
   return 1;
 }
 
@@ -1715,6 +1748,85 @@ static int sun_d3d12_create_readback_buffer(SunD3D12Context *context,
       (unsigned long long) size);
   }
   return result == SUN_D3D12_S_OK && *out_resource != NULL;
+}
+
+static int sun_d3d12_validate_two_image_payload(
+  const uint8_t *vertices, int32_t vertex_bytes, const uint8_t *items,
+  int32_t item_bytes, const uint8_t *shapes, int32_t shape_bytes,
+  const uint8_t *layers, int32_t layer_bytes, const uint8_t *texture0,
+  int32_t texture0_bytes, int32_t texture0_width, int32_t texture0_height,
+  const uint8_t *texture1, int32_t texture1_bytes, int32_t texture1_width,
+  int32_t texture1_height) {
+  if (layer_bytes != 0) {
+    return 0;
+  }
+  if (vertices == NULL || items == NULL || shapes == NULL ||
+      vertex_bytes <= 0 || item_bytes <= 0 || shape_bytes <= 0 ||
+      vertex_bytes % SUN_D3D12_VERTEX_BYTES != 0 ||
+      item_bytes % SUN_D3D12_ITEM_BYTES != 0 ||
+      shape_bytes % SUN_D3D12_SHAPE_BYTES != 0) {
+    return 0;
+  }
+  int32_t vertex_count = vertex_bytes / SUN_D3D12_VERTEX_BYTES;
+  int32_t item_count = item_bytes / SUN_D3D12_ITEM_BYTES;
+  if (item_count < 2 ||
+      (uint64_t) shape_bytes !=
+        (uint64_t) item_count * (uint64_t) SUN_D3D12_SHAPE_BYTES) {
+    return 0;
+  }
+  if (texture0 == NULL || texture1 == NULL || texture0_width <= 0 ||
+      texture0_height <= 0 || texture1_width <= 0 ||
+      texture1_height <= 0 || texture0_bytes <= 0 || texture1_bytes <= 0) {
+    return 0;
+  }
+  uint64_t expected0 = (uint64_t) texture0_width *
+                       (uint64_t) texture0_height * 4u;
+  uint64_t expected1 = (uint64_t) texture1_width *
+                       (uint64_t) texture1_height * 4u;
+  if ((uint64_t) texture0_bytes != expected0 ||
+      (uint64_t) texture1_bytes != expected1) {
+    return 0;
+  }
+  int32_t image_count = 0;
+  uint32_t slot_seen = 0;
+  for (int32_t index = 0; index < item_count; index++) {
+    const uint8_t *item = items + index * SUN_D3D12_ITEM_BYTES;
+    int32_t pipeline = sun_d3d12_read_i32(item, 24);
+    int32_t texture_key = sun_d3d12_read_i32(item, 28);
+    int32_t owner = sun_d3d12_read_i32(item, 32);
+    int32_t first = sun_d3d12_read_i32(item, 0);
+    int32_t count = sun_d3d12_read_i32(item, 4);
+    if (owner != -1 || first < 0 || count <= 0 ||
+        (uint64_t) first + (uint64_t) count > (uint64_t) vertex_count) {
+      return 0;
+    }
+    if (pipeline == 0) {
+      if (texture_key != 0) {
+        return 0;
+      }
+      continue;
+    }
+    if (pipeline != 2) {
+      return 0;
+    }
+    if (image_count >= 2 || texture_key < 0 || texture_key > 1) {
+      return 0;
+    }
+    if ((image_count == 0 && texture_key != 0) ||
+        (image_count == 1 && texture_key != 1)) {
+      return 0;
+    }
+    uint32_t slot_bit = 1u << (uint32_t) texture_key;
+    if ((slot_seen & slot_bit) != 0) {
+      return 0;
+    }
+    slot_seen |= slot_bit;
+    image_count++;
+  }
+  if (image_count != 2 || slot_seen != 3u) {
+    return 0;
+  }
+  return 1;
 }
 
 static int sun_d3d12_draw_proof(SunD3D12Context *context,
@@ -1857,7 +1969,7 @@ static int sun_d3d12_draw_proof(SunD3D12Context *context,
                                texture_resource, texture_upload);
       return 0;
     }
-    if (!sun_d3d12_create_texture_srv(context, texture_resource)) {
+    if (!sun_d3d12_create_texture_srv(context, texture_resource, 0)) {
       sun_d3d12_destroy_target(context, target, vertex_buffer, readback,
                                texture_resource, texture_upload);
       return 0;
@@ -2220,6 +2332,458 @@ static int sun_d3d12_draw_proof(SunD3D12Context *context,
   unmap_fn(readback, 0, NULL);
   sun_d3d12_destroy_target(context, target, vertex_buffer, readback,
                            texture_resource, texture_upload);
+  return 1;
+}
+
+static int sun_d3d12_draw_proof_two(
+  SunD3D12Context *context, int32_t width, int32_t height, float red,
+  float green, float blue, float alpha, const uint8_t *vertices,
+  int32_t vertex_bytes, const uint8_t *items, int32_t item_bytes,
+  const uint8_t *shapes, int32_t shape_bytes, const uint8_t *layers,
+  int32_t layer_bytes, const uint8_t *texture0, int32_t texture0_bytes,
+  int32_t texture0_width, int32_t texture0_height, const uint8_t *texture1,
+  int32_t texture1_bytes, int32_t texture1_width, int32_t texture1_height,
+  uint8_t *output, int32_t output_bytes) {
+  (void) layers;
+  if (context == NULL || width <= 0 || height <= 0 || output == NULL ||
+      output_bytes <= 0) {
+    return 0;
+  }
+  uint64_t required_output = (uint64_t) width * (uint64_t) height * 4u;
+  if (required_output > (uint64_t) output_bytes) {
+    return 0;
+  }
+  if (!sun_d3d12_validate_two_image_payload(
+        vertices, vertex_bytes, items, item_bytes, shapes, shape_bytes,
+        layers, layer_bytes, texture0, texture0_bytes, texture0_width,
+        texture0_height, texture1, texture1_bytes, texture1_width,
+        texture1_height)) {
+    return 0;
+  }
+  int32_t item_count = item_bytes / SUN_D3D12_ITEM_BYTES;
+  SunD3D12Uint target_width = (SunD3D12Uint) width;
+  SunD3D12Uint target_height = (SunD3D12Uint) height;
+  SunD3D12Uint row_pitch =
+    ((SunD3D12Uint) width * 4u + 255u) & ~255u;
+  SunD3D12Uint64 readback_size =
+    (SunD3D12Uint64) row_pitch * (SunD3D12Uint64) target_height;
+  void *target = NULL;
+  void *vertex_buffer = NULL;
+  void *readback = NULL;
+  void *texture_resources[2] = { NULL, NULL };
+  void *texture_uploads[2] = { NULL, NULL };
+  const uint8_t *texture_sources[2] = { texture0, texture1 };
+  int32_t texture_widths[2] = { texture0_width, texture1_width };
+  int32_t texture_heights[2] = { texture0_height, texture1_height };
+  SunD3D12Uint texture_row_pitches[2] = { 0, 0 };
+  if (!sun_d3d12_create_texture_target(context, target_width, target_height,
+                                       &target)) {
+    sun_d3d12_destroy_target_two(
+      context, target, vertex_buffer, readback, texture_resources[0],
+      texture_uploads[0], texture_resources[1], texture_uploads[1]);
+    return 0;
+  }
+  if (vertex_bytes > 0 &&
+      !sun_d3d12_create_upload_buffer(context, (SunD3D12Size) vertex_bytes,
+                                      vertices, &vertex_buffer)) {
+    sun_d3d12_destroy_target_two(
+      context, target, vertex_buffer, readback, texture_resources[0],
+      texture_uploads[0], texture_resources[1], texture_uploads[1]);
+    return 0;
+  }
+  if (!sun_d3d12_create_readback_buffer(context, (SunD3D12Size) readback_size,
+                                        &readback)) {
+    sun_d3d12_destroy_target_two(
+      context, target, vertex_buffer, readback, texture_resources[0],
+      texture_uploads[0], texture_resources[1], texture_uploads[1]);
+    return 0;
+  }
+  for (int32_t slot = 0; slot < 2; slot++) {
+    int32_t texture_width = texture_widths[slot];
+    int32_t texture_height = texture_heights[slot];
+    SunD3D12Uint texture_row_pitch =
+      ((SunD3D12Uint) texture_width * 4u + 255u) & ~255u;
+    texture_row_pitches[slot] = texture_row_pitch;
+    SunD3D12Uint64 texture_upload_size =
+      (SunD3D12Uint64) texture_row_pitch * (SunD3D12Uint64) texture_height;
+    if (!sun_d3d12_create_texture_upload_buffer(
+          context, (SunD3D12Size) texture_upload_size,
+          (SunD3D12Size) texture_width * 4u, texture_row_pitch,
+          (SunD3D12Uint) texture_height, texture_sources[slot],
+          &texture_uploads[slot]) ||
+        !sun_d3d12_create_texture_resource(
+          context, (SunD3D12Uint) texture_width,
+          (SunD3D12Uint) texture_height, &texture_resources[slot]) ||
+        !sun_d3d12_create_texture_srv(context, texture_resources[slot], slot)) {
+      sun_d3d12_destroy_target_two(
+        context, target, vertex_buffer, readback, texture_resources[0],
+        texture_uploads[0], texture_resources[1], texture_uploads[1]);
+      return 0;
+    }
+  }
+  SunD3D12AllocatorResetFn reset_allocator =
+    SUN_D3D12_METHOD(context->allocator, SUN_D3D12_INDEX_ALLOCATOR_RESET,
+                     SunD3D12AllocatorResetFn);
+  SunD3D12CommandListResetFn reset_list =
+    SUN_D3D12_METHOD(context->command_list,
+                     SUN_D3D12_INDEX_COMMAND_LIST_RESET,
+                     SunD3D12CommandListResetFn);
+  SunD3D12Result allocator_result = reset_allocator(context->allocator);
+  if (allocator_result != SUN_D3D12_S_OK) {
+    sun_d3d12_set_failure(
+      context, "ID3D12CommandAllocator::Reset hr=0x%08x target=%ux%u",
+      (unsigned) allocator_result, (unsigned) target_width,
+      (unsigned) target_height);
+    sun_d3d12_destroy_target_two(
+      context, target, vertex_buffer, readback, texture_resources[0],
+      texture_uploads[0], texture_resources[1], texture_uploads[1]);
+    return 0;
+  }
+  SunD3D12Result list_result =
+    reset_list(context->command_list, context->allocator, context->pipeline);
+  if (list_result != SUN_D3D12_S_OK) {
+    sun_d3d12_set_failure(
+      context,
+      "ID3D12GraphicsCommandList::Reset hr=0x%08x pipeline=%d "
+      "target=%ux%u",
+      (unsigned) list_result, context->pipeline != NULL,
+      (unsigned) target_width, (unsigned) target_height);
+    sun_d3d12_destroy_target_two(
+      context, target, vertex_buffer, readback, texture_resources[0],
+      texture_uploads[0], texture_resources[1], texture_uploads[1]);
+    return 0;
+  }
+
+  SunD3D12BarrierFn barrier =
+    SUN_D3D12_METHOD(context->command_list,
+                     SUN_D3D12_INDEX_RESOURCE_BARRIER,
+                     SunD3D12BarrierFn);
+  SunD3D12CopyFn copy_texture =
+    SUN_D3D12_METHOD(context->command_list,
+                     SUN_D3D12_INDEX_COPY_TEXTURE_REGION,
+                     SunD3D12CopyFn);
+  for (int32_t slot = 0; slot < 2; slot++) {
+    SunD3D12TextureCopyLocation texture_destination;
+    memset(&texture_destination, 0, sizeof(texture_destination));
+    texture_destination.resource = texture_resources[slot];
+    texture_destination.type =
+      SUN_D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
+    texture_destination.u.subresource_index = 0;
+    SunD3D12TextureCopyLocation texture_source;
+    memset(&texture_source, 0, sizeof(texture_source));
+    texture_source.resource = texture_uploads[slot];
+    texture_source.type = SUN_D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT;
+    texture_source.u.placed_footprint.offset = 0;
+    texture_source.u.placed_footprint.footprint.format =
+      SUN_DXGI_FORMAT_R8G8B8A8_UNORM;
+    texture_source.u.placed_footprint.footprint.width =
+      (SunD3D12Uint) texture_widths[slot];
+    texture_source.u.placed_footprint.footprint.height =
+      (SunD3D12Uint) texture_heights[slot];
+    texture_source.u.placed_footprint.footprint.depth = 1;
+    texture_source.u.placed_footprint.footprint.row_pitch =
+      texture_row_pitches[slot];
+    copy_texture(context->command_list, &texture_destination, 0, 0, 0,
+                 &texture_source, NULL);
+    SunD3D12ResourceBarrier texture_transition;
+    memset(&texture_transition, 0, sizeof(texture_transition));
+    texture_transition.type = SUN_D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
+    texture_transition.flags = SUN_D3D12_RESOURCE_BARRIER_FLAG_NONE;
+    texture_transition.u.transition.resource = texture_resources[slot];
+    texture_transition.u.transition.subresource =
+      SUN_D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
+    texture_transition.u.transition.state_before =
+      SUN_D3D12_RESOURCE_STATE_COPY_DEST;
+    texture_transition.u.transition.state_after =
+      SUN_D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE;
+    barrier(context->command_list, 1, &texture_transition);
+  }
+
+  SunD3D12SetTargetsFn set_targets =
+    SUN_D3D12_METHOD(context->command_list,
+                     SUN_D3D12_INDEX_SET_RENDER_TARGETS,
+                     SunD3D12SetTargetsFn);
+  set_targets(context->command_list, 1, &context->rtv, 0, NULL);
+  SunD3D12ClearRtvFn clear_rtv =
+    SUN_D3D12_METHOD(context->command_list, SUN_D3D12_INDEX_CLEAR_RTV,
+                     SunD3D12ClearRtvFn);
+  const float clear_color[4] = { red, green, blue, alpha };
+  clear_rtv(context->command_list, context->rtv, clear_color, 0, NULL);
+
+  int32_t last_scissor_left = 0;
+  int32_t last_scissor_top = 0;
+  int32_t last_scissor_right = width;
+  int32_t last_scissor_bottom = height;
+  if (item_count > 0 && vertex_bytes > 0) {
+    SunD3D12SetPipelineFn set_pipeline =
+      SUN_D3D12_METHOD(context->command_list,
+                       SUN_D3D12_INDEX_SET_PIPELINE,
+                       SunD3D12SetPipelineFn);
+    SunD3D12SetRootSigFn set_root_signature =
+      SUN_D3D12_METHOD(context->command_list,
+                       SUN_D3D12_INDEX_SET_ROOT_SIGNATURE,
+                       SunD3D12SetRootSigFn);
+    SunD3D12TopologyFn set_topology =
+      SUN_D3D12_METHOD(context->command_list,
+                       SUN_D3D12_INDEX_SET_PRIMITIVE_TOPOLOGY,
+                       SunD3D12TopologyFn);
+    SunD3D12ViewportFn set_viewport =
+      SUN_D3D12_METHOD(context->command_list,
+                       SUN_D3D12_INDEX_SET_VIEWPORTS,
+                       SunD3D12ViewportFn);
+    SunD3D12ScissorFn set_scissor =
+      SUN_D3D12_METHOD(context->command_list,
+                       SUN_D3D12_INDEX_SET_SCISSORS,
+                       SunD3D12ScissorFn);
+    SunD3D12SetVertexBuffersFn set_vertex_buffers =
+      SUN_D3D12_METHOD(context->command_list,
+                       SUN_D3D12_INDEX_SET_VERTEX_BUFFERS,
+                       SunD3D12SetVertexBuffersFn);
+    SunD3D12SetConstantsFn set_constants =
+      SUN_D3D12_METHOD(context->command_list,
+                       SUN_D3D12_INDEX_SET_ROOT_CONSTANTS,
+                       SunD3D12SetConstantsFn);
+    SunD3D12SetDescriptorHeapsFn set_descriptor_heaps =
+      SUN_D3D12_METHOD(context->command_list,
+                       SUN_D3D12_INDEX_SET_DESCRIPTOR_HEAPS,
+                       SunD3D12SetDescriptorHeapsFn);
+    SunD3D12SetRootTableFn set_root_table =
+      SUN_D3D12_METHOD(context->command_list,
+                       SUN_D3D12_INDEX_SET_ROOT_TABLE,
+                       SunD3D12SetRootTableFn);
+    SunD3D12DrawFn draw =
+      SUN_D3D12_METHOD(context->command_list,
+                       SUN_D3D12_INDEX_DRAW_INSTANCED,
+                       SunD3D12DrawFn);
+    SunD3D12GpuVaFn get_gpu_va =
+      SUN_D3D12_METHOD(vertex_buffer, SUN_D3D12_INDEX_RESOURCE_GET_GPU_VA,
+                       SunD3D12GpuVaFn);
+
+    set_root_signature(context->command_list, context->root_signature);
+    void *descriptor_heaps[1] = { context->srv_heap };
+    set_descriptor_heaps(context->command_list, 1, descriptor_heaps);
+    set_root_table(context->command_list, 1, context->srv_gpu);
+    set_topology(context->command_list,
+                 SUN_D3D12_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+    SunD3D12Viewport viewport;
+    memset(&viewport, 0, sizeof(viewport));
+    viewport.width = (float) target_width;
+    viewport.height = (float) target_height;
+    viewport.min_depth = 0.0f;
+    viewport.max_depth = 1.0f;
+    set_viewport(context->command_list, 1, &viewport);
+    SunD3D12VertexBufferView vertex_view;
+    memset(&vertex_view, 0, sizeof(vertex_view));
+    vertex_view.buffer_location = get_gpu_va(vertex_buffer);
+    vertex_view.size_in_bytes = (SunD3D12Uint) vertex_bytes;
+    vertex_view.stride_in_bytes = SUN_D3D12_VERTEX_BYTES;
+    set_vertex_buffers(context->command_list, 0, 1, &vertex_view);
+
+    void *active_pipeline = NULL;
+    for (int32_t index = 0; index < item_count; index++) {
+      const uint8_t *item = items + index * SUN_D3D12_ITEM_BYTES;
+      int32_t pipeline = sun_d3d12_read_i32(item, 24);
+      int32_t x = sun_d3d12_read_i32(item, 8);
+      int32_t y = sun_d3d12_read_i32(item, 12);
+      int32_t item_width = sun_d3d12_read_i32(item, 16);
+      int32_t item_height = sun_d3d12_read_i32(item, 20);
+      if (x < 0) {
+        item_width += x;
+        x = 0;
+      }
+      if (y < 0) {
+        item_height += y;
+        y = 0;
+      }
+      if (x + item_width > width) {
+        item_width = width - x;
+      }
+      if (y + item_height > height) {
+        item_height = height - y;
+      }
+      if (item_width <= 0 || item_height <= 0) {
+        continue;
+      }
+      SunD3D12Rect scissor;
+      scissor.left = x;
+      scissor.top = y;
+      scissor.right = x + item_width;
+      scissor.bottom = y + item_height;
+      last_scissor_left = scissor.left;
+      last_scissor_top = scissor.top;
+      last_scissor_right = scissor.right;
+      last_scissor_bottom = scissor.bottom;
+      void *item_pipeline = context->pipeline;
+      if (pipeline == 2) {
+        int32_t texture_key = sun_d3d12_read_i32(item, 28);
+        SunD3D12GpuDescriptorHandle texture_handle = context->srv_gpu;
+        texture_handle.ptr +=
+          (SunD3D12Uint64) texture_key *
+          (SunD3D12Uint64) context->srv_increment;
+        set_root_table(context->command_list, 1, texture_handle);
+        item_pipeline = context->image_pipeline;
+      }
+      if (active_pipeline != item_pipeline) {
+        set_pipeline(context->command_list, item_pipeline);
+        active_pipeline = item_pipeline;
+      }
+      set_scissor(context->command_list, 1, &scissor);
+      float constants[SUN_D3D12_PUSH_FLOATS];
+      memset(constants, 0, sizeof(constants));
+      constants[0] = 1.0f;
+      constants[1] = 1.0f;
+      constants[2] = 0.0f;
+      constants[3] = 0.0f;
+      const uint8_t *shape = shapes + index * SUN_D3D12_SHAPE_BYTES;
+      for (int i = 0; i < 16; i++) {
+        constants[4 + i] = sun_d3d12_read_f32(shape, (size_t) i * 4u);
+      }
+      set_constants(context->command_list, 0, SUN_D3D12_PUSH_FLOATS,
+                    constants, 0);
+      draw(context->command_list, (SunD3D12Uint) sun_d3d12_read_i32(item, 4),
+           1, (SunD3D12Uint) sun_d3d12_read_i32(item, 0), 0);
+    }
+  }
+
+  SunD3D12ResourceBarrier transition;
+  memset(&transition, 0, sizeof(transition));
+  transition.type = SUN_D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
+  transition.flags = SUN_D3D12_RESOURCE_BARRIER_FLAG_NONE;
+  transition.u.transition.resource = target;
+  transition.u.transition.subresource =
+    SUN_D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
+  transition.u.transition.state_before = SUN_D3D12_RESOURCE_STATE_RENDER_TARGET;
+  transition.u.transition.state_after = SUN_D3D12_RESOURCE_STATE_COPY_SOURCE;
+  barrier(context->command_list, 1, &transition);
+
+  SunD3D12TextureCopyLocation source;
+  memset(&source, 0, sizeof(source));
+  source.resource = target;
+  source.type = SUN_D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
+  source.u.subresource_index = 0;
+  SunD3D12TextureCopyLocation destination;
+  memset(&destination, 0, sizeof(destination));
+  destination.resource = readback;
+  destination.type = SUN_D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT;
+  destination.u.placed_footprint.offset = 0;
+  destination.u.placed_footprint.footprint.format =
+    SUN_DXGI_FORMAT_R8G8B8A8_UNORM;
+  destination.u.placed_footprint.footprint.width = target_width;
+  destination.u.placed_footprint.footprint.height = target_height;
+  destination.u.placed_footprint.footprint.depth = 1;
+  destination.u.placed_footprint.footprint.row_pitch = row_pitch;
+  copy_texture(context->command_list, &destination, 0, 0, 0, &source, NULL);
+
+  SunD3D12CommandListCloseFn close_list =
+    SUN_D3D12_METHOD(context->command_list,
+                     SUN_D3D12_INDEX_COMMAND_LIST_CLOSE,
+                     SunD3D12CommandListCloseFn);
+  SunD3D12Result close_result = close_list(context->command_list);
+  if (close_result != SUN_D3D12_S_OK) {
+    sun_d3d12_set_failure(
+      context,
+      "ID3D12GraphicsCommandList::Close hr=0x%08x target_state="
+      "RENDER_TARGET->COPY_SOURCE rows=%ux%u",
+      (unsigned) close_result, (unsigned) target_width,
+      (unsigned) target_height);
+    sun_d3d12_destroy_target_two(
+      context, target, vertex_buffer, readback, texture_resources[0],
+      texture_uploads[0], texture_resources[1], texture_uploads[1]);
+    return 0;
+  }
+  SunD3D12ExecuteFn execute =
+    SUN_D3D12_METHOD(context->queue, SUN_D3D12_INDEX_EXECUTE_COMMAND_LISTS,
+                     SunD3D12ExecuteFn);
+  void *lists[1] = { context->command_list };
+  execute(context->queue, 1, lists);
+  context->fence_value = context->fence_value + 1;
+  SunD3D12SignalFn signal =
+    SUN_D3D12_METHOD(context->queue, SUN_D3D12_INDEX_QUEUE_SIGNAL,
+                     SunD3D12SignalFn);
+  SunD3D12Result signal_result =
+    signal(context->queue, context->fence, context->fence_value);
+  if (signal_result != SUN_D3D12_S_OK) {
+    sun_d3d12_set_failure(
+      context,
+      "ID3D12CommandQueue::Signal hr=0x%08x fence_value=%llu",
+      (unsigned) signal_result,
+      (unsigned long long) context->fence_value);
+    sun_d3d12_append_device_removed_reason(context);
+    sun_d3d12_destroy_target_two(
+      context, target, vertex_buffer, readback, texture_resources[0],
+      texture_uploads[0], texture_resources[1], texture_uploads[1]);
+    return 0;
+  }
+  SunD3D12Uint64 completed = 0;
+  if (!sun_d3d12_wait_for_fence(context, context->fence_value, &completed)) {
+    sun_d3d12_set_failure(
+      context,
+      "Fence wait timeout after 60000 polls target=%llu completed=%llu "
+      "row_pitch=%u output_row=%zu output_size=%u viewport=%ux%u "
+      "scissor=last(%d,%d,%d,%d) rtv=0x%llx",
+      (unsigned long long) context->fence_value,
+      (unsigned long long) completed, (unsigned) row_pitch,
+      (size_t) width * 4u, (unsigned) (target_width * target_height * 4u),
+      (unsigned) target_width, (unsigned) target_height,
+      last_scissor_left, last_scissor_top, last_scissor_right,
+      last_scissor_bottom,
+      (unsigned long long) context->rtv.ptr);
+    sun_d3d12_append_device_removed_reason(context);
+    sun_d3d12_destroy_target_two(
+      context, target, vertex_buffer, readback, texture_resources[0],
+      texture_uploads[0], texture_resources[1], texture_uploads[1]);
+    return 0;
+  }
+  SunD3D12Result removed = sun_d3d12_device_removed_reason(context);
+  if (removed != SUN_D3D12_S_OK) {
+    sun_d3d12_set_failure(
+      context,
+      "GetDeviceRemovedReason after submission hr=0x%08x stage=fence-wait "
+      "target=%llu completed=%llu row_pitch=%u rtv=0x%llx",
+      (unsigned) removed, (unsigned long long) context->fence_value,
+      (unsigned long long) completed, (unsigned) row_pitch,
+      (unsigned long long) context->rtv.ptr);
+    sun_d3d12_destroy_target_two(
+      context, target, vertex_buffer, readback, texture_resources[0],
+      texture_uploads[0], texture_resources[1], texture_uploads[1]);
+    return 0;
+  }
+
+  SunD3D12MapFn map_fn =
+    SUN_D3D12_METHOD(readback, SUN_D3D12_INDEX_RESOURCE_MAP, SunD3D12MapFn);
+  SunD3D12UnmapFn unmap_fn =
+    SUN_D3D12_METHOD(readback, SUN_D3D12_INDEX_RESOURCE_UNMAP,
+                     SunD3D12UnmapFn);
+  void *mapped = NULL;
+  SunD3D12Result map_result = map_fn(readback, 0, NULL, &mapped);
+  if (map_result != SUN_D3D12_S_OK || mapped == NULL) {
+    sun_d3d12_set_failure(
+      context,
+      "ID3D12Resource::Map readback hr=0x%08x mapped=%d size=%llu "
+      "row_pitch=%u output_row=%zu viewport=%ux%u "
+      "scissor=last(%d,%d,%d,%d) rtv=0x%llx",
+      (unsigned) map_result, mapped != NULL,
+      (unsigned long long) readback_size, (unsigned) row_pitch,
+      (size_t) width * 4u, (unsigned) target_width,
+      (unsigned) target_height, last_scissor_left, last_scissor_top,
+      last_scissor_right, last_scissor_bottom,
+      (unsigned long long) context->rtv.ptr);
+    sun_d3d12_append_device_removed_reason(context);
+    sun_d3d12_destroy_target_two(
+      context, target, vertex_buffer, readback, texture_resources[0],
+      texture_uploads[0], texture_resources[1], texture_uploads[1]);
+    return 0;
+  }
+  size_t output_row_bytes = (size_t) width * 4u;
+  for (SunD3D12Uint y = 0; y < target_height; y++) {
+    memcpy(output + (size_t) y * output_row_bytes,
+           (const uint8_t *) mapped + (size_t) y * row_pitch,
+           output_row_bytes);
+  }
+  unmap_fn(readback, 0, NULL);
+  sun_d3d12_destroy_target_two(
+    context, target, vertex_buffer, readback, texture_resources[0],
+    texture_uploads[0], texture_resources[1], texture_uploads[1]);
   return 1;
 }
 
@@ -3758,6 +4322,41 @@ int32_t moui_d3d12_draw_proof(uint64_t handle,
                               shapes, shape_bytes, layers, layer_bytes,
                               texture, texture_bytes, texture_width,
                               texture_height, output, output_bytes);
+}
+
+SUN_D3D12_EXPORT
+int32_t moui_d3d12_draw_proof_two(uint64_t handle,
+                                  int32_t width,
+                                  int32_t height,
+                                  double red,
+                                  double green,
+                                  double blue,
+                                  double alpha,
+                                  moonbit_bytes_t vertices,
+                                  int32_t vertex_bytes,
+                                  moonbit_bytes_t items,
+                                  int32_t item_bytes,
+                                  moonbit_bytes_t shapes,
+                                  int32_t shape_bytes,
+                                  moonbit_bytes_t layers,
+                                  int32_t layer_bytes,
+                                  moonbit_bytes_t texture0,
+                                  int32_t texture0_bytes,
+                                  int32_t texture0_width,
+                                  int32_t texture0_height,
+                                  moonbit_bytes_t texture1,
+                                  int32_t texture1_bytes,
+                                  int32_t texture1_width,
+                                  int32_t texture1_height,
+                                  moonbit_bytes_t output,
+                                  int32_t output_bytes) {
+  SunD3D12Context *context = (SunD3D12Context *) (uintptr_t) handle;
+  return sun_d3d12_draw_proof_two(
+    context, width, height, (float) red, (float) green, (float) blue,
+    (float) alpha, vertices, vertex_bytes, items, item_bytes, shapes,
+    shape_bytes, layers, layer_bytes, texture0, texture0_bytes,
+    texture0_width, texture0_height, texture1, texture1_bytes,
+    texture1_width, texture1_height, output, output_bytes);
 }
 
 SUN_D3D12_EXPORT

@@ -407,6 +407,10 @@ jobs:
         shell: bash
         run: node --test scripts/gpu-presentation-report.test.mjs
 
+      - name: Test GPU smoke report validators
+        shell: bash
+        run: node --test scripts/gpu-smoke-report.test.mjs
+
       - name: Test internal D3D12 portable shim and smoke source
         shell: bash
         run: moon test moui_sun_renderer/d3d12 tests/d3d12_smoke tests/d3d12_presentation --target native
@@ -1326,6 +1330,10 @@ jobs:
           }
           '
 
+      - name: Test GPU smoke report validators
+        shell: bash
+        run: node --test scripts/gpu-smoke-report.test.mjs
+
       - name: Run GLES host-simulated smoke on the Android runner
         shell: bash
         env:
@@ -1748,6 +1756,10 @@ jobs:
           if (-not $allPassed) {
             exit 1
           }
+
+      - name: Test GPU smoke report validators
+        shell: bash
+        run: node --test scripts/gpu-smoke-report.test.mjs
 
       - name: Run D3D12 proof smoke
         shell: pwsh

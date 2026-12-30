@@ -3061,6 +3061,413 @@ static int sun_vk_draw_proof(SunVkContext *context,
   return 1;
 }
 
+static int sun_vk_validate_two_image_payload(
+  const uint8_t *vertices, int32_t vertex_bytes, const uint8_t *items,
+  int32_t item_bytes, const uint8_t *shapes, int32_t shape_bytes,
+  const uint8_t *layers, int32_t layer_bytes, const uint8_t *texture0,
+  int32_t texture0_bytes, int32_t texture0_width, int32_t texture0_height,
+  const uint8_t *texture1, int32_t texture1_bytes, int32_t texture1_width,
+  int32_t texture1_height) {
+  if (layer_bytes != 0) {
+    return 0;
+  }
+  if (vertices == NULL || items == NULL || shapes == NULL ||
+      vertex_bytes <= 0 || item_bytes <= 0 || shape_bytes <= 0 ||
+      vertex_bytes % SUN_VK_VERTEX_BYTES != 0 ||
+      item_bytes % SUN_VK_ITEM_BYTES != 0 ||
+      shape_bytes % SUN_VK_SHAPE_BYTES != 0) {
+    return 0;
+  }
+  int32_t vertex_count = vertex_bytes / SUN_VK_VERTEX_BYTES;
+  int32_t item_count = item_bytes / SUN_VK_ITEM_BYTES;
+  if (item_count < 2 ||
+      (uint64_t) shape_bytes !=
+        (uint64_t) item_count * (uint64_t) SUN_VK_SHAPE_BYTES) {
+    return 0;
+  }
+  if (texture0 == NULL || texture1 == NULL || texture0_width <= 0 ||
+      texture0_height <= 0 || texture1_width <= 0 ||
+      texture1_height <= 0 || texture0_bytes <= 0 || texture1_bytes <= 0) {
+    return 0;
+  }
+  uint64_t expected0 = (uint64_t) texture0_width *
+                       (uint64_t) texture0_height * 4u;
+  uint64_t expected1 = (uint64_t) texture1_width *
+                       (uint64_t) texture1_height * 4u;
+  if ((uint64_t) texture0_bytes != expected0 ||
+      (uint64_t) texture1_bytes != expected1) {
+    return 0;
+  }
+  int32_t image_count = 0;
+  uint32_t slot_seen = 0;
+  for (int32_t index = 0; index < item_count; index++) {
+    const uint8_t *item = items + index * SUN_VK_ITEM_BYTES;
+    int32_t pipeline = sun_vk_read_i32(item, 24);
+    int32_t texture_key = sun_vk_read_i32(item, 28);
+    int32_t owner = sun_vk_read_i32(item, 32);
+    int32_t first = sun_vk_read_i32(item, 0);
+    int32_t count = sun_vk_read_i32(item, 4);
+    if (owner != -1 || first < 0 || count <= 0 ||
+        (uint64_t) first + (uint64_t) count > (uint64_t) vertex_count) {
+      return 0;
+    }
+    if (pipeline == 0) {
+      if (texture_key != 0) {
+        return 0;
+      }
+      continue;
+    }
+    if (pipeline != 2) {
+      return 0;
+    }
+    if (image_count >= 2 || texture_key < 0 || texture_key > 1) {
+      return 0;
+    }
+    if ((image_count == 0 && texture_key != 0) ||
+        (image_count == 1 && texture_key != 1)) {
+      return 0;
+    }
+    uint32_t slot_bit = 1u << (uint32_t) texture_key;
+    if ((slot_seen & slot_bit) != 0) {
+      return 0;
+    }
+    slot_seen |= slot_bit;
+    image_count++;
+  }
+  if (image_count != 2 || slot_seen != 3u) {
+    return 0;
+  }
+  return 1;
+}
+
+static void sun_vk_transition_proof_texture(SunVkContext *context,
+                                            VkCommandBuffer command_buffer,
+                                            SunVkTexture *texture,
+                                            int32_t texture_width,
+                                            int32_t texture_height) {
+  VkImageMemoryBarrier texture_to_copy;
+  memset(&texture_to_copy, 0, sizeof(texture_to_copy));
+  texture_to_copy.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
+  texture_to_copy.srcAccessMask = 0;
+  texture_to_copy.dstAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+  texture_to_copy.oldLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+  texture_to_copy.newLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
+  texture_to_copy.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+  texture_to_copy.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+  texture_to_copy.image = texture->image;
+  texture_to_copy.subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+  texture_to_copy.subresourceRange.baseMipLevel = 0;
+  texture_to_copy.subresourceRange.levelCount = 1;
+  texture_to_copy.subresourceRange.baseArrayLayer = 0;
+  texture_to_copy.subresourceRange.layerCount = 1;
+  context->api.cmd_pipeline_barrier(
+    command_buffer, VK_PIPELINE_STAGE_TRANSFER_BIT,
+    VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, NULL, 0, NULL, 1,
+    &texture_to_copy);
+  VkBufferImageCopy texture_copy;
+  memset(&texture_copy, 0, sizeof(texture_copy));
+  texture_copy.imageSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+  texture_copy.imageSubresource.mipLevel = 0;
+  texture_copy.imageSubresource.baseArrayLayer = 0;
+  texture_copy.imageSubresource.layerCount = 1;
+  texture_copy.imageExtent.width = (uint32_t) texture_width;
+  texture_copy.imageExtent.height = (uint32_t) texture_height;
+  texture_copy.imageExtent.depth = 1;
+  context->api.cmd_copy_buffer_to_image(
+    command_buffer, texture->staging, texture->image,
+    VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &texture_copy);
+  VkImageMemoryBarrier texture_to_sample;
+  memset(&texture_to_sample, 0, sizeof(texture_to_sample));
+  texture_to_sample.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
+  texture_to_sample.srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+  texture_to_sample.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
+  texture_to_sample.oldLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
+  texture_to_sample.newLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+  texture_to_sample.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+  texture_to_sample.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+  texture_to_sample.image = texture->image;
+  texture_to_sample.subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+  texture_to_sample.subresourceRange.baseMipLevel = 0;
+  texture_to_sample.subresourceRange.levelCount = 1;
+  texture_to_sample.subresourceRange.baseArrayLayer = 0;
+  texture_to_sample.subresourceRange.layerCount = 1;
+  context->api.cmd_pipeline_barrier(
+    command_buffer, VK_PIPELINE_STAGE_TRANSFER_BIT,
+    VK_PIPELINE_STAGE_FRAGMENT_SHADER_BIT, 0, 0, NULL, 0, NULL, 1,
+    &texture_to_sample);
+}
+
+static void sun_vk_cleanup_draw_proof_two(
+  SunVkContext *context, SunVkTarget *target, VkBuffer vertex_buffer,
+  VkDeviceMemory vertex_memory, VkBuffer readback_buffer,
+  VkDeviceMemory readback_memory, SunVkTexture *textures,
+  VkCommandBuffer *command_buffer) {
+  if (context != NULL && command_buffer != NULL && *command_buffer != 0 &&
+      context->api.free_command_buffers != NULL) {
+    context->api.free_command_buffers(context->device, context->command_pool, 1,
+                                      command_buffer);
+    *command_buffer = 0;
+  }
+  sun_vk_unmap_and_destroy_buffer(context, vertex_buffer, vertex_memory);
+  sun_vk_unmap_and_destroy_buffer(context, readback_buffer, readback_memory);
+  sun_vk_destroy_texture(context, &textures[0]);
+  sun_vk_destroy_texture(context, &textures[1]);
+  sun_vk_destroy_target(context, target);
+}
+
+static int sun_vk_draw_proof_two(
+  SunVkContext *context, int32_t width, int32_t height, float red, float green,
+  float blue, float alpha, const uint8_t *vertices, int32_t vertex_bytes,
+  const uint8_t *items, int32_t item_bytes, const uint8_t *shapes,
+  int32_t shape_bytes, const uint8_t *layers, int32_t layer_bytes,
+  const uint8_t *texture0, int32_t texture0_bytes, int32_t texture0_width,
+  int32_t texture0_height, const uint8_t *texture1, int32_t texture1_bytes,
+  int32_t texture1_width, int32_t texture1_height, uint8_t *output,
+  int32_t output_bytes) {
+  (void) layers;
+  if (context == NULL || width <= 0 || height <= 0 || output == NULL ||
+      output_bytes <= 0) {
+    return 0;
+  }
+  uint64_t required_output = (uint64_t) width * (uint64_t) height * 4u;
+  if ((uint64_t) output_bytes < required_output) {
+    return 0;
+  }
+  if (!sun_vk_validate_two_image_payload(
+        vertices, vertex_bytes, items, item_bytes, shapes, shape_bytes, layers,
+        layer_bytes, texture0, texture0_bytes, texture0_width, texture0_height,
+        texture1, texture1_bytes, texture1_width, texture1_height)) {
+    return 0;
+  }
+  int32_t item_count = item_bytes / SUN_VK_ITEM_BYTES;
+  SunVkTarget target;
+  memset(&target, 0, sizeof(target));
+  SunVkTexture textures[2];
+  memset(textures, 0, sizeof(textures));
+  VkBuffer vertex_buffer = 0;
+  VkDeviceMemory vertex_memory = 0;
+  void *vertex_mapped = NULL;
+  VkBuffer readback_buffer = 0;
+  VkDeviceMemory readback_memory = 0;
+  void *readback_mapped = NULL;
+  VkCommandBuffer command_buffer = 0;
+  if (!sun_vk_create_target(context, width, height, &target)) {
+    sun_vk_cleanup_draw_proof_two(
+      context, &target, vertex_buffer, vertex_memory, readback_buffer,
+      readback_memory, textures, &command_buffer);
+    return 0;
+  }
+  if (!sun_vk_create_pipeline(context, target.render_pass, width, height,
+                              context->visual_shader, &target.pipeline) ||
+      !sun_vk_create_pipeline(context, target.render_pass, width, height,
+                              context->image_shader, &target.image_pipeline)) {
+    sun_vk_cleanup_draw_proof_two(
+      context, &target, vertex_buffer, vertex_memory, readback_buffer,
+      readback_memory, textures, &command_buffer);
+    return 0;
+  }
+  if (!sun_vk_create_buffer(context, (VkDeviceSize) vertex_bytes,
+                            VK_BUFFER_USAGE_VERTEX_BUFFER_BIT,
+                            VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT |
+                              VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
+                            &vertex_buffer, &vertex_memory,
+                            &vertex_mapped)) {
+    sun_vk_cleanup_draw_proof_two(
+      context, &target, vertex_buffer, vertex_memory, readback_buffer,
+      readback_memory, textures, &command_buffer);
+    return 0;
+  }
+  memcpy(vertex_mapped, vertices, (size_t) vertex_bytes);
+  if (!sun_vk_create_buffer(context, (VkDeviceSize) required_output,
+                            VK_BUFFER_USAGE_TRANSFER_DST_BIT,
+                            VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT |
+                              VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
+                            &readback_buffer, &readback_memory,
+                            &readback_mapped)) {
+    sun_vk_cleanup_draw_proof_two(
+      context, &target, vertex_buffer, vertex_memory, readback_buffer,
+      readback_memory, textures, &command_buffer);
+    return 0;
+  }
+  if (!sun_vk_create_texture(context, texture0, texture0_width,
+                             texture0_height, &textures[0]) ||
+      !sun_vk_create_texture(context, texture1, texture1_width,
+                             texture1_height, &textures[1])) {
+    sun_vk_cleanup_draw_proof_two(
+      context, &target, vertex_buffer, vertex_memory, readback_buffer,
+      readback_memory, textures, &command_buffer);
+    return 0;
+  }
+  VkCommandBufferAllocateInfo allocate_info;
+  memset(&allocate_info, 0, sizeof(allocate_info));
+  allocate_info.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
+  allocate_info.commandPool = context->command_pool;
+  allocate_info.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
+  allocate_info.commandBufferCount = 1;
+  if (context->api.allocate_command_buffers(context->device, &allocate_info,
+                                            &command_buffer) != VK_SUCCESS) {
+    command_buffer = 0;
+    sun_vk_cleanup_draw_proof_two(
+      context, &target, vertex_buffer, vertex_memory, readback_buffer,
+      readback_memory, textures, &command_buffer);
+    return 0;
+  }
+  VkCommandBufferBeginInfo begin_info;
+  memset(&begin_info, 0, sizeof(begin_info));
+  begin_info.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
+  if (context->api.begin_command_buffer(command_buffer, &begin_info) !=
+      VK_SUCCESS) {
+    sun_vk_cleanup_draw_proof_two(
+      context, &target, vertex_buffer, vertex_memory, readback_buffer,
+      readback_memory, textures, &command_buffer);
+    return 0;
+  }
+  sun_vk_transition_proof_texture(context, command_buffer, &textures[0],
+                                  texture0_width, texture0_height);
+  sun_vk_transition_proof_texture(context, command_buffer, &textures[1],
+                                  texture1_width, texture1_height);
+  VkClearValue clear_value;
+  memset(&clear_value, 0, sizeof(clear_value));
+  clear_value.color.float32[0] = red;
+  clear_value.color.float32[1] = green;
+  clear_value.color.float32[2] = blue;
+  clear_value.color.float32[3] = alpha;
+  VkRenderPassBeginInfo pass_begin;
+  memset(&pass_begin, 0, sizeof(pass_begin));
+  pass_begin.sType = VK_STRUCTURE_TYPE_RENDER_PASS_BEGIN_INFO;
+  pass_begin.renderPass = target.render_pass;
+  pass_begin.framebuffer = target.framebuffer;
+  pass_begin.renderArea.extent.width = (uint32_t) width;
+  pass_begin.renderArea.extent.height = (uint32_t) height;
+  pass_begin.clearValueCount = 1;
+  pass_begin.pClearValues = &clear_value;
+  context->api.cmd_begin_render_pass(command_buffer, &pass_begin,
+                                      VK_COMMAND_BUFFER_LEVEL_PRIMARY);
+  VkViewport viewport;
+  memset(&viewport, 0, sizeof(viewport));
+  viewport.width = (float) width;
+  viewport.height = (float) height;
+  viewport.minDepth = 0.0f;
+  viewport.maxDepth = 1.0f;
+  context->api.cmd_set_viewport(command_buffer, 0, 1, &viewport);
+  VkDeviceSize vertex_offset = 0;
+  context->api.cmd_bind_vertex_buffers(command_buffer, 0, 1, &vertex_buffer,
+                                       &vertex_offset);
+  for (int32_t index = 0; index < item_count; index++) {
+    const uint8_t *item = items + index * SUN_VK_ITEM_BYTES;
+    int32_t x = sun_vk_read_i32(item, 8);
+    int32_t y = sun_vk_read_i32(item, 12);
+    int32_t item_width = sun_vk_read_i32(item, 16);
+    int32_t item_height = sun_vk_read_i32(item, 20);
+    if (x < 0) {
+      item_width += x;
+      x = 0;
+    }
+    if (y < 0) {
+      item_height += y;
+      y = 0;
+    }
+    if (x + item_width > width) {
+      item_width = width - x;
+    }
+    if (y + item_height > height) {
+      item_height = height - y;
+    }
+    if (item_width <= 0 || item_height <= 0) {
+      continue;
+    }
+    int32_t pipeline_mode = sun_vk_read_i32(item, 24);
+    VkPipeline item_pipeline = target.pipeline;
+    VkDescriptorSet descriptor_set = textures[0].set;
+    if (pipeline_mode == 2) {
+      int32_t texture_key = sun_vk_read_i32(item, 28);
+      item_pipeline = target.image_pipeline;
+      descriptor_set = textures[texture_key].set;
+    }
+    context->api.cmd_bind_pipeline(command_buffer,
+                                   VK_PIPELINE_BIND_POINT_GRAPHICS,
+                                   item_pipeline);
+    context->api.cmd_bind_descriptor_sets(
+      command_buffer, VK_PIPELINE_BIND_POINT_GRAPHICS, context->pipeline_layout,
+      0, 1, &descriptor_set, 0, NULL);
+    VkRect2D scissor;
+    memset(&scissor, 0, sizeof(scissor));
+    scissor.offset.x = x;
+    scissor.offset.y = y;
+    scissor.extent.width = (uint32_t) item_width;
+    scissor.extent.height = (uint32_t) item_height;
+    context->api.cmd_set_scissor(command_buffer, 0, 1, &scissor);
+    float push_constants[20];
+    memset(push_constants, 0, sizeof(push_constants));
+    push_constants[0] = 1.0f;
+    push_constants[1] = -1.0f;
+    push_constants[2] = 0.0f;
+    push_constants[3] = 0.0f;
+    const uint8_t *shape = shapes + index * SUN_VK_SHAPE_BYTES;
+    for (int i = 0; i < 16; i++) {
+      push_constants[4 + i] = sun_vk_read_f32(shape, (size_t) i * 4);
+    }
+    context->api.cmd_push_constants(command_buffer, context->pipeline_layout,
+                                    VK_SHADER_STAGE_ALL_GRAPHICS, 0,
+                                    SUN_VK_PUSH_BYTES, push_constants);
+    context->api.cmd_draw(command_buffer, (uint32_t) sun_vk_read_i32(item, 4),
+                          1, (uint32_t) sun_vk_read_i32(item, 0), 0);
+  }
+  context->api.cmd_end_render_pass(command_buffer);
+  VkImageMemoryBarrier barrier;
+  memset(&barrier, 0, sizeof(barrier));
+  barrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
+  barrier.srcAccessMask = VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT;
+  barrier.dstAccessMask = VK_ACCESS_TRANSFER_READ_BIT;
+  barrier.oldLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
+  barrier.newLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
+  barrier.srcQueueFamilyIndex = ~0u;
+  barrier.dstQueueFamilyIndex = ~0u;
+  barrier.image = target.image;
+  barrier.subresourceRange.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+  barrier.subresourceRange.baseMipLevel = 0;
+  barrier.subresourceRange.levelCount = 1;
+  barrier.subresourceRange.baseArrayLayer = 0;
+  barrier.subresourceRange.layerCount = 1;
+  context->api.cmd_pipeline_barrier(
+    command_buffer, VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT,
+    VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, NULL, 0, NULL, 1, &barrier);
+  VkBufferImageCopy copy;
+  memset(&copy, 0, sizeof(copy));
+  copy.imageSubresource.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT;
+  copy.imageSubresource.mipLevel = 0;
+  copy.imageSubresource.baseArrayLayer = 0;
+  copy.imageSubresource.layerCount = 1;
+  copy.imageExtent.width = (uint32_t) width;
+  copy.imageExtent.height = (uint32_t) height;
+  copy.imageExtent.depth = 1;
+  context->api.cmd_copy_image_to_buffer(
+    command_buffer, target.image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+    readback_buffer, 1, &copy);
+  VkSubmitInfo submit;
+  memset(&submit, 0, sizeof(submit));
+  submit.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
+  submit.commandBufferCount = 1;
+  submit.pCommandBuffers = &command_buffer;
+  if (context->api.end_command_buffer(command_buffer) != VK_SUCCESS ||
+      context->api.reset_fences(context->device, 1, &context->fence) !=
+        VK_SUCCESS ||
+      context->api.queue_submit(context->queue, 1, &submit, context->fence) !=
+        VK_SUCCESS ||
+      context->api.wait_for_fences(context->device, 1, &context->fence, 1,
+                                   ~(uint64_t) 0) != VK_SUCCESS) {
+    sun_vk_cleanup_draw_proof_two(
+      context, &target, vertex_buffer, vertex_memory, readback_buffer,
+      readback_memory, textures, &command_buffer);
+    return 0;
+  }
+  memcpy(output, readback_mapped, (size_t) required_output);
+  sun_vk_cleanup_draw_proof_two(context, &target, vertex_buffer, vertex_memory,
+                                readback_buffer, readback_memory, textures,
+                                &command_buffer);
+  return 1;
+}
+
 #if defined(SUN_VK_XLIB_WINDOW)
 typedef struct {
   Display *display;
@@ -5551,6 +5958,41 @@ int32_t moui_vulkan_draw_proof(uint64_t handle,
                            items, item_bytes, shapes, shape_bytes, layers,
                            layer_bytes, texture, texture_bytes, texture_width,
                            texture_height, output, output_bytes);
+}
+
+SUN_VK_EXPORT
+int32_t moui_vulkan_draw_proof_two(uint64_t handle,
+                                   int32_t width,
+                                   int32_t height,
+                                   double red,
+                                   double green,
+                                   double blue,
+                                   double alpha,
+                                   moonbit_bytes_t vertices,
+                                   int32_t vertex_bytes,
+                                   moonbit_bytes_t items,
+                                   int32_t item_bytes,
+                                   moonbit_bytes_t shapes,
+                                   int32_t shape_bytes,
+                                   moonbit_bytes_t layers,
+                                   int32_t layer_bytes,
+                                   moonbit_bytes_t texture0,
+                                   int32_t texture0_bytes,
+                                   int32_t texture0_width,
+                                   int32_t texture0_height,
+                                   moonbit_bytes_t texture1,
+                                   int32_t texture1_bytes,
+                                   int32_t texture1_width,
+                                   int32_t texture1_height,
+                                   moonbit_bytes_t output,
+                                   int32_t output_bytes) {
+  SunVkContext *context = (SunVkContext *) (uintptr_t) handle;
+  return sun_vk_draw_proof_two(
+    context, width, height, (float) red, (float) green, (float) blue,
+    (float) alpha, vertices, vertex_bytes, items, item_bytes, shapes,
+    shape_bytes, layers, layer_bytes, texture0, texture0_bytes, texture0_width,
+    texture0_height, texture1, texture1_bytes, texture1_width, texture1_height,
+    output, output_bytes);
 }
 
 SUN_VK_EXPORT

@@ -501,7 +501,8 @@ runtime evidence, hardware-GPU timing, or per-capability parity.
 
 The GLES proof is the deterministic 64x32 scene used by `tests/gles_smoke`:
 clear, filled rect, rounded rect, two-stop linear gradient, and two-stop radial
-gradient, plus the shared 16-feature pass (16 visual command fixtures and the
+gradient, plus the current 19-fixture shared pass (15 visual command fixtures,
+`shadow`, bounded `draw_image_stretch` and `draw_image_two_stretch`, and the
 proof-only RGBA8 texture/composite path), rendered twice through the system
 EGL/GLES route with byte-identical pixels and equal FNV-1a64 checksums when
 available.
@@ -518,13 +519,16 @@ It writes `artifacts/gles-smoke/report.json` and records the actual vendor,
 renderer, version, and API strings plus the checksum and non-clear pixel count.
 Historical merged-main CI run `50534867927` observed the GLES package `12/12`, whitebox
 `7/7`, legacy checksum `13094778244054615789` over 860 non-clear pixels, and
-all 16 features repeat-identical, under boundary
+all 16 features repeat-identical on the historical tree, under boundary
 `offscreen-gles-android-host-sim`. An absent EGL display/loader/context is an
 explicit `SKIP:`. Mesa llvmpipe offscreen output on the Linux runner is
 legitimate host-simulated runtime evidence, but it is not Android runtime,
 emulator, or physical-device proof and it does not promote Android capability
-cells. The NDK build validates the actual Android cross-compile/link route
-separately in `build.json`.
+cells. The bounded 1-2 image fixtures are shared-contract coverage only here;
+no Android two-image runtime observation is claimed. The 2026-12-31 local
+llvmpipe Vulkan/GLES proof is separate Linux host evidence and does not add
+Android runtime observation. The NDK build validates the actual Android
+cross-compile/link route separately in `build.json`.
 
 ## Evidence boundary and remaining work
 
