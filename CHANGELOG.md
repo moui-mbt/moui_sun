@@ -5,16 +5,26 @@ changes, not inferred publication dates. The current module versions and the
 release boundary are defined by `moui_sun/moon.mod`,
 `moui_sun_renderer/moon.mod`, and `checks/release-modules.json`.
 
-## Unreleased
+## 0.12.1
 
-Unpublished candidate `0.12.1`, a patch over the released `0.12.0` baseline.
-Owner approval for `0.12.1` was recorded on 2026-12-30 (owner instruction on
-item 617). Both public modules and the renderer/core pin pair hold `0.12.1`,
-with the exact registry dependency `wzzc-dev/moui@0.11.3`. `0.12.1` remains
-unpublished, untagged, and not yet resolved from Mooncakes; its tag commit,
-release URL, publishedAt, and registry verification are pending and unknown
-until actually observed. See [the release index](docs/releases/README.md) and
+`0.12.1` was released and published to Mooncakes in the owner-approved order
+`wzzc-dev/moui_sun` -> `wzzc-dev/moui_sun_renderer`. Owner approval for
+`0.12.1` was recorded on 2026-12-30 (owner instruction on item 617), and both
+public modules and the renderer/core pin pair are `0.12.1` over the released
+`0.12.0` baseline. The MoUI pin remains unchanged at the already-published
+registry release `wzzc-dev/moui@0.11.3`; no new MoUI publication was
+required. See [the release index](docs/releases/README.md) and
 [the 0.12.1 checklist](docs/releases/0.12.1-checklist.md).
+
+The annotated tag `0.12.1` points to commit
+`ba116e70fc29dee9cca3505f0fd8e3e2d1db9acc`. GitHub release `MoUI-Sun 0.12.1`
+is live at `https://github.com/moui-mbt/moui_sun/releases/tag/0.12.1`
+(non-draft, non-prerelease, Latest), published `2026-12-30T16:08:54Z`.
+Registry verification on 2026-12-30 via `moon search` reports
+`wzzc-dev/moui_sun@0.12.1` and `wzzc-dev/moui_sun_renderer@0.12.1`, with the
+exact dependency still `wzzc-dev/moui@0.11.3`. A clean temporary consumer
+resolved both exact modules from Mooncakes with no local path override and
+passed `moon check --target native` and `moon test --target native`.
 
 ### Added
 
@@ -77,9 +87,17 @@ until actually observed. See [the release index](docs/releases/README.md) and
   failure fixed by deriving the run origin without the undeclared
   `CTRunGetPosition`; Android emulator proof failure was an install-stage
   infrastructure `SKIP:`-equivalent, not a product failure).
-- Local release gates recorded in the 0.12.1 checklist once run on the
-  release branch; every explicit `SKIP:` reason is recorded separately and
-  is never treated as a pass.
+- PR #132 merged as `ba116e7` after CI run `52784317960` passed all six
+  jobs (Android `163380981353`, iOS `163380981453`, Windows `163380981536`,
+  HarmonyOS `163380981586`, Linux `163380981643`, macOS `163380981654`).
+- Local release gates on the release branch: `scripts/check-release.sh
+  --full` PASS (32 checks, 2 explicit SKIP), with core 1115/1115, renderer
+  216/216, golden 4/4, capabilities 4/4, IME focused 20/20, pure-C 127/127,
+  IME core 9/9 twice byte-identical, IME hosts 48/48 twice byte-identical,
+  text conformance 33/33, text-v2 19/19, text-v3 27/27, release closure
+  16/16, readiness 46/46, and Vulkan offscreen 16 features checksum
+  `6107042109939097997` repeat-identical; every explicit `SKIP:` reason is
+  recorded in the 0.12.1 checklist and is never treated as a pass.
 
 ## 0.12.0
 

@@ -19,8 +19,8 @@ The public module names and release versions are pinned:
 | Module | Version | Role |
 |---|---|---|
 | `wzzc-dev/moui` | `0.11.3` | Mooncakes base dependency |
-| `wzzc-dev/moui_sun` | `0.12.1` | CPU raster stack (unreleased `0.12.1` candidate over released `0.12.0`) |
-| `wzzc-dev/moui_sun_renderer` | `0.12.1` | MoUI renderer provider (unreleased `0.12.1` candidate over released `0.12.0`) |
+| `wzzc-dev/moui_sun` | `0.12.1` | CPU raster stack (released `0.12.1` over released `0.12.0`) |
+| `wzzc-dev/moui_sun_renderer` | `0.12.1` | MoUI renderer provider (released `0.12.1` over released `0.12.0`) |
 | `wzzc-dev/moui_sun_renderer/backend` | internal subpackage | `SunBackend` contract and selection |
 | `wzzc-dev/moui_sun_renderer/metal` | internal subpackage | macOS `sun_metal` backend |
 | `wzzc-dev/moui_sun_renderer/gpu_presentation` | internal subpackage | backend-neutral native-window presentation contract, report serialization, and one-shot fallback controller |
@@ -723,26 +723,36 @@ It records the Sun runtime closure, forbidden Skia runtime dependencies, and
 the optional Skia benchmark directory. The release gates and CI have no
 `moon publish`, `mooncake`, `git tag`, or GitHub release steps and add no release
 automation. Publication, annotated tag creation, GitHub release publication,
-and registry resolution for `0.12.0` were completed as owner-authorized actions
-in the recorded order outside the release gates.
+and registry resolution for `0.12.0` and `0.12.1` were completed as
+owner-authorized actions in the recorded order outside the release gates.
 
 The owner path is documented in [`CHANGELOG.md`](../CHANGELOG.md),
 [`docs/releases/README.md`](releases/README.md),
+[`docs/releases/0.12.1-checklist.md`](releases/0.12.1-checklist.md),
 [`docs/releases/0.12.0-checklist.md`](releases/0.12.0-checklist.md), and
-[`docs/api-stability.md`](api-stability.md). Owner approval for `0.12.0` was
-recorded on 2026-12-20. Both public modules and the renderer/core pin pair hold
-the released `0.12.0` over the previous `0.11.0` baseline; at the `0.12.0`
-release the MoUI pin was the already-published registry release
-`wzzc-dev/moui@0.11.2`, and the current lab manifests now pin the published
-`0.11.3` release. `0.12.0` was released and published in the
+[`docs/api-stability.md`](api-stability.md). Owner approval for `0.12.1` was
+recorded on 2026-12-30. Both public modules and the renderer/core pin pair
+hold the released `0.12.1` over the released `0.12.0` baseline; the MoUI pin
+remains unchanged at the already-published registry release
+`wzzc-dev/moui@0.11.3`. `0.12.1` was released and published in the
 owner-approved order `wzzc-dev/moui_sun` -> `wzzc-dev/moui_sun_renderer`; the
-annotated tag `0.12.0` points to commit
-`dc3d8e3a5200e1ab96607599363667cf4af9c671`, and GitHub release `MoUI-Sun 0.12.0`
-is live at `https://github.com/moui-mbt/moui_sun/releases/tag/0.12.0`, published
-`2026-12-22T02:53:08Z`. Registry verification on 2026-12-22 via `moon search`
-reports `wzzc-dev/moui_sun@0.12.0` and `wzzc-dev/moui_sun_renderer@0.12.0`; a
+annotated tag `0.12.1` points to commit
+`ba116e70fc29dee9cca3505f0fd8e3e2d1db9acc`, and GitHub release
+`MoUI-Sun 0.12.1` is live at
+`https://github.com/moui-mbt/moui_sun/releases/tag/0.12.1`, published
+`2026-12-30T16:08:54Z`. Registry verification on 2026-12-30 via `moon search`
+reports `wzzc-dev/moui_sun@0.12.1` and `wzzc-dev/moui_sun_renderer@0.12.1`; a
 clean temporary consumer resolved both exact modules with no local path
-override and passed `moon check --target native`.
+override and passed `moon check --target native`. The previous release
+`0.12.0` was released and published in the owner-approved order
+`wzzc-dev/moui_sun` -> `wzzc-dev/moui_sun_renderer` over the previous
+`0.11.0` baseline; at the `0.12.0` release the MoUI pin was the
+already-published registry release `wzzc-dev/moui@0.11.2`, and the annotated
+tag `0.12.0` points to commit
+`dc3d8e3a5200e1ab96607599363667cf4af9c671`, with GitHub release
+`MoUI-Sun 0.12.0` live at
+`https://github.com/moui-mbt/moui_sun/releases/tag/0.12.0`, published
+`2026-12-22T02:53:08Z`.
 The exact version, dependency, root workspace, and maturity claims are checked
 by [`tools/validate-release-readiness.mjs`](../tools/validate-release-readiness.mjs)
 and the local gate [`scripts/check-release.sh`](../scripts/check-release.sh).
