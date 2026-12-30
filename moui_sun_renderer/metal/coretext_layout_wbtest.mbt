@@ -4,7 +4,6 @@
 /// and a UTF-16 source string index per glyph; the decoder must use that
 /// index, not the glyph's ordinal, to recover the codepoint. These fixtures
 /// exercise the decoder on Linux, where the CoreText bridge itself is a stub.
-
 fn push_f64_le(out : Array[Byte], value : Double) -> Unit {
   let bits = value.reinterpret_as_uint64()
   for index in 0..<8 {
@@ -12,6 +11,7 @@ fn push_f64_le(out : Array[Byte], value : Double) -> Unit {
   }
 }
 
+///|
 fn push_coretext_glyph_record(
   out : Array[Byte],
   glyph_id : Int32,
@@ -31,6 +31,7 @@ fn push_coretext_glyph_record(
   }
 }
 
+///|
 fn coretext_two_run_payload() -> Bytes {
   let out : Array[Byte] = []
   push_i32_le(out, coretext_run_protocol_version)
@@ -48,6 +49,7 @@ fn coretext_two_run_payload() -> Bytes {
   Bytes::from_array(out)
 }
 
+///|
 fn coretext_layout_run(text : String) -> @core.TextRun {
   @core.TextRun::new(
     text~,
@@ -58,6 +60,7 @@ fn coretext_layout_run(text : String) -> @core.TextRun {
   )
 }
 
+///|
 test "coretext decode keeps second-run glyphs at their CTLine positions" {
   let run = coretext_layout_run("ab\u4e2d\u6587")
   let records = coretext_layout_glyph_records_from_bytes(
@@ -77,6 +80,7 @@ test "coretext decode keeps second-run glyphs at their CTLine positions" {
   assert_eq(records[3].key.glyph_id, 22)
 }
 
+///|
 test "coretext decode maps glyph codepoints by string index, not glyph order" {
   let run = coretext_layout_run("ab\u4e2d\u6587")
   let records = coretext_layout_glyph_records_from_bytes(
@@ -90,6 +94,7 @@ test "coretext decode maps glyph codepoints by string index, not glyph order" {
   assert_eq(records[3].key.codepoint, 0x6587) // \u6587
 }
 
+///|
 test "coretext decode handles a ligature-style glyph covering two characters" {
   // One glyph (string index 0) shaped from the two-character sequence "fi";
   // the decoder must report the first covered codepoint, not a glyph-ordinal
@@ -113,6 +118,7 @@ test "coretext decode handles a ligature-style glyph covering two characters" {
   assert_eq(records[1].key.codepoint, 0x78) // x
 }
 
+///|
 test "coretext decode resolves surrogate-pair codepoints by UTF-16 index" {
   let out : Array[Byte] = []
   push_i32_le(out, coretext_run_protocol_version)
@@ -134,6 +140,7 @@ test "coretext decode resolves surrogate-pair codepoints by UTF-16 index" {
   assert_eq(records[1].key.codepoint, 0x1f600)
 }
 
+///|
 test "coretext decode rejects an out-of-range string index as codepoint zero" {
   let out : Array[Byte] = []
   push_i32_le(out, coretext_run_protocol_version)
