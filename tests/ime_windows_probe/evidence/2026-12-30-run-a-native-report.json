@@ -1,0 +1,184 @@
+{
+  "schemaVersion": 1,
+  "kind": "moui-sun-ime-windows-imm32-composition-probe-native",
+  "platform": "windows",
+  "route": "scripts/ime-windows/windows-imm32-composition-probe.mjs",
+  "source": "scripts/ime-windows/windows-imm32-composition-probe.cpp",
+  "buildRoute": "scripts/ime-windows/build-windows-probe.ps1",
+  "evidenceBoundary": "windows-hidden-window-imm32-himc-composition-string-roundtrip-not-external-ime-not-tsf-session-not-candidate-ui-not-physical-desktop-L3",
+  "status": "failed",
+  "reason": "ImmGetCompositionStringW(GCS_COMPSTR) did not return the set UTF-16 composition string",
+  "observation": {
+    "platform": "windows",
+    "probe": {
+      "route": "scripts/ime-windows/windows-imm32-composition-probe.mjs",
+      "source": "scripts/ime-windows/windows-imm32-composition-probe.cpp",
+      "buildRoute": "scripts/ime-windows/build-windows-probe.ps1",
+      "deliveryRoute": "hidden-hwnd-real-himc-imm32-set-composition-string-sun-shim-direct-dispatch",
+      "evidenceClass": "api-only-imm32-himc-composition-string-roundtrip"
+    },
+    "window": {
+      "className": "MoUISunImm32CompositionProbeWindow",
+      "hiddenStyleObserved": true,
+      "classRegistered": true,
+      "realHwndObserved": true,
+      "messagePumpAttempted": true,
+      "messagePumpProcessed": true,
+      "messagePumpMessageCount": 2,
+      "destroyReturn": true,
+      "windowDestroyed": true,
+      "classUnregistered": true
+    },
+    "himc": {
+      "acquisitionApi": "ImmGetContext",
+      "realHimcObserved": true,
+      "immSetCompositionStringReturn": true,
+      "requestedCompositionString": "é",
+      "observedCompositionString": "",
+      "compositionStringEqual": false,
+      "observedUtf16UnitCount": 0,
+      "observedUtf16ByteCount": 0,
+      "osCursorReported": true,
+      "osCursorPosition": 0,
+      "cancelNotifyReturn": true,
+      "compositionAfterCancelEmpty": true,
+      "compositionAfterCancelUtf16UnitCount": 0,
+      "emptyCompositionSetReturn": true,
+      "compositionAfterEmptySetEmpty": true,
+      "himcReleased": true
+    },
+    "shim": {
+      "handleCreated": true,
+      "attachReturnCode": 0,
+      "attachReasonStatus": 0,
+      "attachReason": "Win32 IMM32 context attached to HWND; no composition observed",
+      "dispatchEvents": [
+        {
+          "message": "WM_IME_STARTCOMPOSITION",
+          "messageCode": 269,
+          "flags": [],
+          "flagBits": 0,
+          "returnCode": 0,
+          "normalizedLabel": "start"
+        },
+        {
+          "message": "WM_IME_COMPOSITION",
+          "messageCode": 271,
+          "flags": [
+            "GCS_COMPSTR",
+            "GCS_CURSORPOS"
+          ],
+          "flagBits": 136,
+          "returnCode": 0,
+          "normalizedLabel": "update"
+        },
+        {
+          "message": "WM_IME_ENDCOMPOSITION",
+          "messageCode": 270,
+          "flags": [],
+          "flagBits": 0,
+          "returnCode": 0,
+          "normalizedLabel": "end-composition"
+        }
+      ],
+      "normalizedEventLabels": [
+        "start",
+        "update",
+        "end-composition"
+      ],
+      "sharedEngineAccepted": true,
+      "lastReasonStatus": 0,
+      "lastReasonAfterDispatch": "Win32 WndProc message mapped to a normalized IME event; no external composition or candidate UI rendering observed",
+      "invalidDispatch": {
+        "messageName": "WM_KEYDOWN",
+        "messageCode": 256,
+        "returnCode": 3,
+        "reasonStatus": 0,
+        "reason": "Win32 WndProc message is not a bounded IME message"
+      },
+      "mapRaw": {
+        "validRawCode": "WM_IME_COMPOSITION",
+        "validFlags": [
+          "GCS_COMPSTR",
+          "GCS_CURSORPOS"
+        ],
+        "validReturnCode": 0,
+        "validNormalizedLabel": "update",
+        "validReasonStatus": 0,
+        "validReason": "Win32 IMM32 raw callback mapped to a normalized event; no external composition or candidate UI rendering observed",
+        "invalidRawCode": "WM_KEYDOWN",
+        "invalidReturnCode": 3,
+        "invalidReasonStatus": 0,
+        "invalidReason": "Win32 IMM32 raw callback was rejected"
+      },
+      "anchorMapping": {
+        "availableGeometrySupplied": false,
+        "returnCode": 0,
+        "reasonStatus": 0,
+        "reason": "Win32 candidate-window anchor has no renderer geometry; typed absent"
+      },
+      "dispose": {
+        "disposeCalled": true,
+        "dispatchAfterDisposeReturnCode": 2,
+        "attachAfterDisposeReturnCode": 2,
+        "reasonAfterDisposeReturnCode": 2
+      }
+    },
+    "externalSession": {
+      "status": "skipped",
+      "reason": "SKIP: external Windows IME/TSF input-method session is present but deterministic focus and key injection are unavailable on this runner",
+      "presenceCheckAttempted": true,
+      "presenceCheckMethod": "ITfInputProcessorProfiles.GetLanguageList+EnumLanguageProfiles+GetLanguageProfileDescription;GetKeyboardLayoutList+ImmIsIME+ImmGetIMEFileNameW+GetKeyboardLayoutNameW",
+      "loadedKeyboardLayoutCount": 2,
+      "loadedImeLayoutCount": 0,
+      "currentKeyboardLayoutKlid": "00000411",
+      "currentKeyboardLayoutIsIme": true,
+      "currentKeyboardLayoutImeFileName": "",
+      "loadedLayouts": [
+        {
+          "languageIdHex": "0409",
+          "isIme": true,
+          "imeFileName": "",
+          "isCurrent": false
+        },
+        {
+          "languageIdHex": "0411",
+          "isIme": true,
+          "imeFileName": "",
+          "isCurrent": true
+        }
+      ],
+      "tsfProfilesEnumerated": true,
+      "tsfProfileCount": 1,
+      "activeInputProcessorProfileCount": 1,
+      "tsfProfilesObserved": [
+        {
+          "profileType": "input-processor",
+          "langIdHex": "0411",
+          "clsid": "03B5835F-F03C-411B-9CE2-AA23E1171E36",
+          "profileGuid": "A76C93D9-5523-4E90-AAFA-4DB112F9AC76",
+          "categoryGuid": "34745C63-B2F0-4784-8B67-5E12C8701A31",
+          "active": true,
+          "description": "Microsoft IME"
+        }
+      ],
+      "tsfSessionObserved": false,
+      "externalCompositionObserved": false,
+      "keyInjectionAttempted": false,
+      "focusAttempted": false
+    },
+    "cleanup": {
+      "probeHimcReleased": true,
+      "shimDisposed": true,
+      "shimContextReleasedByDispose": true,
+      "windowDestroyed": true,
+      "windowClassUnregistered": true,
+      "bridgeHandleDetached": true,
+      "leakedBridgeHandleCount": 0,
+      "leakedWindowCount": 0,
+      "leakedWindowClassCount": 0,
+      "leakedHimcCount": 0,
+      "cleanupComplete": true
+    }
+  }
+}

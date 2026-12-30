@@ -1,0 +1,69 @@
+{
+  "schemaVersion": 1,
+  "kind": "moui-sun-ime-windows-imm32-composition-probe",
+  "platform": "windows",
+  "route": "scripts/ime-windows/windows-imm32-composition-probe.mjs",
+  "probeSource": "scripts/ime-windows/windows-imm32-composition-probe.cpp",
+  "shimSource": "moui_sun/input/ime/windows/native/windows_ime.cpp",
+  "engineSource": "moui_sun/input/ime/host_engine/native/ime_engine.c",
+  "buildRoute": "scripts/ime-windows/build-windows-probe.ps1",
+  "evidenceBoundary": "windows-hidden-window-imm32-himc-composition-string-roundtrip-not-external-ime-not-tsf-session-not-candidate-ui-not-physical-desktop-L3",
+  "checksumAlgorithm": "sha256",
+  "checksumScope": "normalized deterministic observation fields; ephemeral build, run, executable, log, path, timestamp, command, and CI environment fields excluded",
+  "artifactDir": "artifacts/ime-windows/run-a",
+  "environment": {
+    "runnerOs": "Windows",
+    "runnerArch": "X64",
+    "runnerName": "GitHub Actions 1000004915",
+    "imageOs": "win22",
+    "imageVersion": "20261213.394.1",
+    "osCaption": "Microsoft Windows Server 2022 Datacenter",
+    "osVersion": "10.0.20348",
+    "osBuildNumber": "20348"
+  },
+  "generatedAt": "2026-12-30T06:04:03.160Z",
+  "command": "node scripts/ime-windows/windows-imm32-composition-probe.mjs --repeat 2 --out artifacts/ime-windows/run-a/report.json",
+  "status": "failed",
+  "reason": "ImmGetCompositionStringW(GCS_COMPSTR) did not return the set UTF-16 composition string",
+  "observation": null,
+  "observationChecksum": null,
+  "repeat": {
+    "requestedCount": 2,
+    "attemptedRuns": 1,
+    "passedRuns": 0,
+    "identical": false,
+    "observationFieldsIdentical": false,
+    "checksumIdentical": false
+  },
+  "claims": {
+    "apiCompositionStringObserved": false,
+    "externalImeSessionObserved": false,
+    "externalTsfSessionObserved": false,
+    "tsfSessionObserved": false,
+    "candidateWindowUiObserved": false,
+    "physicalDesktopL3Observed": false,
+    "fullImeParityObserved": false,
+    "timingClaimObserved": false,
+    "gatePassClaimed": false,
+    "superiorityClaimObserved": false
+  },
+  "runs": [
+    {
+      "runIndex": 1,
+      "status": "failed",
+      "reason": "ImmGetCompositionStringW(GCS_COMPSTR) did not return the set UTF-16 composition string",
+      "observation": null,
+      "observationChecksum": null,
+      "exitCode": 1,
+      "signal": null,
+      "timedOut": false,
+      "executable": "artifacts/ime-windows/native/imm32-composition-probe.exe",
+      "artifactDir": "artifacts/ime-windows/run-a/run-1",
+      "nativeJsonPath": "artifacts/ime-windows/run-a/run-1/native-report.json",
+      "stdoutLog": "artifacts/ime-windows/run-a/run-1/stdout.log",
+      "stderrLog": "artifacts/ime-windows/run-a/run-1/stderr.log"
+    }
+  ],
+  "skippedStage": null,
+  "failureStage": "composition"
+}
