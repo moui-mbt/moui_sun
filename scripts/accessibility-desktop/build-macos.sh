@@ -11,13 +11,14 @@ engine_log="$out/macos-host-engine.log"
 
 write_skipped() {
   local reason="$1"
+  reason="${reason#SKIP: }"
   cat >"$report" <<JSON
 {
   "schemaVersion": 1,
   "kind": "moui-sun-accessibility-desktop-build",
   "platform": "macos",
   "status": "skipped",
-  "reason": "$reason",
+  "reason": "SKIP: $reason",
   "route": "scripts/accessibility-desktop/build-macos.sh",
   "compile": {
     "status": "skipped",
@@ -101,14 +102,15 @@ shim_src="moui_sun/accessibility/macos/native/macos_accessibility.mm"
 shim_hdr_dir="moui_sun/accessibility/macos/native"
 engine_obj="$out/macos-accessibility-engine.o"
 shim_obj="$out/macos-accessibility.o"
-probe_obj="$out/macos-native-probe.o"
+probe_obj="$out/macos-runtime-probe.o"
 engine_test_obj="$out/macos-host-engine-test.o"
 test_bin="$out/host-engine-test-macos"
-probe_bin="$out/native-probe-macos"
+probe_bin="$out/macos-runtime-probe-macos"
 archive="$out/libmoui_sun_macos_accessibility_bridge.a"
 engine_report="$out/host-engine-macos.json"
-runtime_report="$out/native-runtime-macos.json"
-runtime_log="$out/native-runtime-macos.log"
+runtime_dir="$out/macos-runtime"
+runtime_report="$runtime_dir/report.json"
+runtime_log="$runtime_dir/run-1.log"
 
 {
   echo "Compiling shared host engine"
@@ -119,12 +121,11 @@ runtime_log="$out/native-runtime-macos.log"
     -I"$shim_hdr_dir" -I"$engine_hdr_dir" -c "$shim_src" -o "$shim_obj"
   echo "Archiving macOS NSAccessibility shim"
   ar rcs "$archive" "$shim_obj"
-  echo "Compiling native runtime probe"
-  xcrun clang -std=c11 -O2 -Wall -Wextra -Werror \
-    -DMOUI_NATIVE_PROBE_PLATFORM='"macos"' \
-    -DMOUI_NATIVE_PROBE_SYMBOL=moui_macos_a11y_native_probe \
-    -c scripts/accessibility-desktop/native_probe.c -o "$probe_obj"
-  echo "Linking native runtime probe with AppKit, Foundation, and Objective-C runtime"
+  echo "Compiling macOS NSAccessibility runtime query/action harness"
+  xcrun clang++ -x objective-c++ -std=c++17 -O2 -Wall -fobjc-arc \
+    -I"$engine_hdr_dir" -I"scripts/accessibility-desktop" \
+    -c scripts/accessibility-desktop/macos_runtime_probe.mm -o "$probe_obj"
+  echo "Linking runtime query/action harness with AppKit, Foundation, and Objective-C runtime"
   xcrun clang++ -o "$probe_bin" "$engine_obj" "$shim_obj" "$probe_obj" \
     -framework AppKit -framework Foundation -lobjc -lc++ -lc++abi
   echo "Compiling deterministic host-engine test"
@@ -135,8 +136,30 @@ runtime_log="$out/native-runtime-macos.log"
 
 "$test_bin" macos "$engine_report" >"$engine_log" 2>&1 \
   || write_failed "deterministic macOS host-engine test failed; see artifacts/accessibility-hosts/macos-host-engine.log"
-"$probe_bin" >"$runtime_report" 2>"$runtime_log" \
-  || write_failed "macOS native runtime probe failed to run; see artifacts/accessibility-hosts/native-runtime-macos.json"
+
+runtime_rc=0
+node scripts/accessibility-desktop/macos-runtime-probe.mjs \
+  --out "$runtime_dir" --runs 1 --binary "$probe_bin" || runtime_rc=$?
+if [[ "$runtime_rc" -ne 0 ]]; then
+  write_failed "macOS NSAccessibility runtime round-trip probe failed; see artifacts/accessibility-hosts/macos-runtime/report.json and run-1.log"
+fi
+
+runtime_status="$(node -e '
+  const fs = require("node:fs");
+  const report = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+  process.stdout.write(String(report.status ?? ""));
+' "$runtime_report" 2>/dev/null || true)"
+if [[ "$runtime_status" == "passed" ]]; then
+  runtime_probe_status="recorded"
+  runtime_probe_reason=""
+  evidence_boundary="macos-nsaccessibility-in-process-query-action-not-external-inspector-not-screen-reader-not-physical-desktop-L3"
+elif [[ "$runtime_status" == "skipped" ]]; then
+  runtime_probe_status="skipped"
+  runtime_probe_reason="SKIP: macOS NSAccessibility runtime probe emitted an explicit skip; see artifacts/accessibility-hosts/macos-runtime/report.json"
+  evidence_boundary="macos-nsaccessibility-compile-link-and-host-engine-runtime-probe-explicit-skip-not-external-inspector-not-screen-reader-not-physical-desktop-L3"
+else
+  write_failed "macOS NSAccessibility runtime round-trip probe did not produce a passed or explicit SKIP report; see artifacts/accessibility-hosts/macos-runtime/report.json"
+fi
 
 cat >"$report" <<JSON
 {
@@ -168,14 +191,19 @@ cat >"$report" <<JSON
     "log": "$engine_log"
   },
   "runtimeProbe": {
-    "status": "recorded",
+    "status": "$runtime_probe_status",
     "report": "$runtime_report",
-    "log": "$runtime_log"
+    "log": "$runtime_log",
+    "reason": "$runtime_probe_reason"
   },
   "screenReaderObserved": false,
   "inspectorObserved": false,
-  "evidenceBoundary": "compile-link-and-deterministic-host-engine-not-native-runtime-inspector-or-screen-reader"
+  "evidenceBoundary": "$evidence_boundary"
 }
 JSON
 
-echo "macOS NSAccessibility bridge compiled/linked and deterministic host-engine test passed."
+if [[ "$runtime_status" == "passed" ]]; then
+  echo "macOS NSAccessibility bridge compiled/linked, deterministic host-engine test passed, and bounded runtime query/action round trip passed."
+else
+  echo "macOS NSAccessibility bridge compiled/linked, deterministic host-engine test passed, and bounded runtime probe emitted explicit SKIP."
+fi
