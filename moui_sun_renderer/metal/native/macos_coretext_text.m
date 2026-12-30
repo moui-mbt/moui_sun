@@ -739,13 +739,18 @@ moonbit_bytes_t moui_macos_coretext_layout_glyphs_utf32(moonbit_bytes_t utf32, m
       return moonbit_make_bytes(16, 0);
     }
     CTRunGetGlyphs(run, CFRangeMake(0, 0), glyphs);
-    // CTRunGetPositions reports coordinates relative to the run origin, not to
-    // the CTLine origin, so the second and later runs would otherwise paint on
-    // top of the first run. Add the run origin back to make every glyph's
-    // position absolute in CTLine space.
-    CGPoint run_origin = CTRunGetPosition(run);
     CTRunGetPositions(run, CFRangeMake(0, 0), positions);
     CTRunGetStringIndices(run, CFRangeMake(0, 0), string_indices);
+    // CTRunGetPositions reports coordinates relative to the run origin, not to
+    // the CTLine origin, so the second and later runs would otherwise paint on
+    // top of the first run. Recover the run origin from the first glyph's
+    // source string index: CTLineGetOffsetForStringIndex gives that character's
+    // absolute x in CTLine space, and the first glyph's relative position is
+    // the origin by definition (its y is already the run's baseline-relative
+    // offset, which is 0 for the first glyph). No CTRunGetPosition call is
+    // needed -- the header does not declare one.
+    double run_origin_x = CTLineGetOffsetForStringIndex(line, string_indices[0], NULL) - positions[0].x;
+    double run_origin_y = positions[0].y;
     for (CFIndex i = 0; i < count_in_run; i++) {
       uint8_t *record = dst + out_index;
       moui_write_i32_le(record, (int32_t)glyphs[i]);
@@ -753,8 +758,8 @@ moonbit_bytes_t moui_macos_coretext_layout_glyphs_utf32(moonbit_bytes_t utf32, m
       // decoder maps it back to a codepoint even when shaping merges, splits
       // or reorders characters instead of guessing by glyph order.
       moui_write_i32_le(record + 4, (int32_t)string_indices[i]);
-      moui_write_double_le(record + 8, positions[i].x + run_origin.x);
-      moui_write_double_le(record + 16, positions[i].y + run_origin.y);
+      moui_write_double_le(record + 8, positions[i].x + run_origin_x);
+      moui_write_double_le(record + 16, positions[i].y + run_origin_y);
       moui_write_i32_le(record + 24, font_name_len);
       memcpy(record + 28, (const uint8_t *)font_name, (size_t)font_name_len);
       out_index += 28 + font_name_len;
