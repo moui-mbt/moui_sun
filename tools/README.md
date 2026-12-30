@@ -15,7 +15,8 @@
   dependency, the exact
   root workspace, forbidden runtime dependencies, the gate/CI no-publish
   boundary, and the machine-readable released maturity scorecard with
-  `publicationClaimed: true`.
+  `publicationClaimed: true`; partial `stability` is allowed only when
+  checked-in bounded-soak report/config/log evidence validates fail-closed.
 - `validate-release-readiness.test.mjs` tests the readiness checks and
   checked-in status values.
 - `soak/` is a lab-only/reference-only long-running stability harness. It
@@ -24,10 +25,13 @@
   a deterministic bounded smoke (12 seconds, seed `20261227`), a lab-only
   bounded real-process soak mode (60–3600s window, checked-in JSONL stdout
   protocol, hard timeout + grace kill, host-load disclosure), and the
-  unchanged 72-hour gate. No real bounded observation or real 72-hour
-  observation has been recorded yet, so the scorecard keeps
-  `stability: unknown`; a validated bounded run can at most support `partial`
-  and never a 72h claim. See `docs/soak.md`.
+  unchanged 72-hour gate. One authorized bounded real-process CPU observation
+  was recorded on 2026-12-30 (1800s requested / 1804.104s actual, 40,858
+  frames, 1,766 RSS samples, exit 0) with normalized report/config/run.log
+  under `tools/soak/evidence/2026-12-30-bounded-soak/`; the scorecard records
+  `stability: partial` for that bounded CPU scope while 72h, real-window
+  presentation, physical GPU, and GPU device loss remain unknown. See
+  `docs/soak.md`.
 
 Run them from the repository root:
 
@@ -41,6 +45,7 @@ node tools/validate-release-readiness.mjs
 node --test tools/soak/run.test.mjs tools/soak/validate.test.mjs tools/soak/bounded-soak.test.mjs
 node tools/soak/run.mjs --config tools/soak/bounded-smoke.json --deterministic --out artifacts/soak
 node tools/soak/validate.mjs --expect-mode bounded-smoke artifacts/soak/report.json
+node tools/soak/validate.mjs --expect-mode bounded-soak tools/soak/evidence/2026-12-30-bounded-soak/report.json
 scripts/check-release.sh --quick
 ```
 

@@ -14,6 +14,7 @@ import {
   readFileSync,
   writeFileSync,
 } from "node:fs";
+import { hostname } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
@@ -218,7 +219,7 @@ export function buildDeterministicReport({
 
 export function collectHostMetadata() {
   const host = [
-    process.env.HOSTNAME || process.env.COMPUTERNAME || "unknown",
+    process.env.HOSTNAME || process.env.COMPUTERNAME || hostname(),
     process.platform,
     process.arch,
   ].filter(Boolean).join("/");

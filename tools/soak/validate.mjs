@@ -691,9 +691,9 @@ function validateBoundedSoakEvidence(report, errors, eventCounts, warnings) {
   }
   for (const key of ["host", "build", "revision"]) {
     if (isNonEmptyString(meta[key]) &&
-        ["unknown", "deterministic", "synthetic", "fake"].includes(
+        (["unknown", "deterministic", "synthetic", "fake"].includes(
           meta[key].trim().toLowerCase(),
-        )) {
+        ) || meta[key].trim().toLowerCase().startsWith("unknown/"))) {
       errors.push(
         `report.metadata.${key} must record the real host/build/revision, not "${meta[key]}"`,
       );

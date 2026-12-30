@@ -426,6 +426,16 @@ test("bounded-soak report rejects wrong mode, boundary, seeds, and synthetic met
   assert.match(metadataErrors, /metadata\.build must record the real host/);
   assert.match(metadataErrors, /metadata\.revision must record the real host/);
 
+  const unknownHost = cloneValidReport();
+  unknownHost.metadata.host = "unknown/linux/x64";
+  unknownHost.status = "failed";
+  unknownHost.summary.outcome = "failed";
+  unknownHost.summary.claims = [];
+  assert.match(
+    validateSoakReport(unknownHost).errors.join("\n"),
+    /metadata\.host must record the real host\/build\/revision, not "unknown\/linux\/x64"/,
+  );
+
   const wrongConfig = cloneValidReport();
   wrongConfig.metadata.config = JSON.stringify(
     boundedSoakDefaultConfig({ mode: "bounded-smoke" }),

@@ -5,6 +5,7 @@ tools/cpui-probe/probe/Cargo.lock
 /.moon/
 /.repos/
 *.log
+!tools/soak/evidence/**/run.log
 *.asan
 *.tmp
 .DS_Store

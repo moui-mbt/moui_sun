@@ -148,14 +148,17 @@ It writes `config.json`, `report.json`, `workload.stdout.jsonl`,
 records host, build, revision, window timestamps, protocol details, summary,
 and the before/during/after host-load snapshots.
 
-Host metadata uses `HOSTNAME`/`COMPUTERNAME`, platform, and architecture,
-`SOAK_BUILD` (default `moon-native-lab`), and `SOAK_REVISION` or git `HEAD`;
-`unknown`/synthetic values are rejected. Host-load disclosure records load
-average, CPU count, available/total memory, platform/arch, and top
-`unrelatedProcesses` via `ps` (status `observed` or `unavailable`, filtering
-only harness/workload PIDs). It is disclosure, not a quiet-host claim, and
-the validator requires ordered before ≤ during ≤ after snapshots anchored to
-the observation window.
+Host metadata uses `HOSTNAME`/`COMPUTERNAME` when set and falls back to the
+OS hostname, platform, and architecture, `SOAK_BUILD` (default
+`moon-native-lab`), and `SOAK_REVISION` or git `HEAD`; `unknown`,
+`unknown/...`, synthetic, and deterministic values are rejected. Host-load
+disclosure records load average, CPU count, available/total memory,
+platform/arch, and `unrelatedProcesses` via `ps` (status `observed` or
+`unavailable`, filtering harness and direct launcher PIDs); a descendant
+workload row may still be disclosed and is identified as the expected
+workload, as in the recorded observation. It is disclosure, not a quiet-host
+claim, and the validator requires ordered before ≤ during ≤ after snapshots
+anchored to the observation window.
 
 The validator documented window tolerances are 5 seconds: actual wall-clock
 duration must be at least requested − 5s and at most requested + grace +
@@ -182,6 +185,86 @@ bounded-soak report; only a complete, internally consistent real bounded
 observation prints `PASS`. Wrong mode/resultKind/boundary, synthetic
 metadata/sample source, non-RSS memory, wrong summary values, unsupported
 capabilities, or 72h claims are rejected.
+
+## Recorded bounded observation (2026-12-30)
+
+One authorized lab observation on the CPU `cpu-raster` workload ran once with
+the checked-in `tools/soak/bounded-soak.json` config; it was not rerun:
+
+```sh
+SOAK_REVISION=337a13b995d2fa665a9b7bebd2c353ce7acb0af3 \
+  SOAK_BUILD=moon-native-lab \
+  node tools/soak/run.mjs --config tools/soak/bounded-soak.json \
+  --out artifacts/soak-bounded -- \
+  moon run tools/soak/workload --target native -- --duration-seconds 1800
+```
+
+- Host/build/revision: `ubunutu2404/linux/x64` (Linux x64, 32 CPUs), build
+  `moon-native-lab`, revision `337a13b995d2fa665a9b7bebd2c353ce7acb0af3`;
+  backend `cpu`, scenario `cpu-raster`, rendererPath `cpu`, protocol
+  `moui-sun-soak-jsonl-v1`, boundary
+  `lab-only-real-process-bounded-soak-not-72h-observation`.
+- Window: `2026-12-30T08:45:00.536Z` to `2026-12-30T09:15:04.640Z`,
+  requested duration 1800s, actual wall-clock duration 1804.104s, 60s
+  timeout grace, 5s kill escalation.
+- Lifecycle: the `moon` launcher PID 4093390 spawned and the expected
+  `workload.exe` PID 4094269 was observed at 99.9% CPU in the during
+  host-load row; raw and reported exit code 0, no signal, timeout, kill
+  escalation, spawn error, stdout overflow, or stderr truncation.
+- Protocol: 42,624 lines, malformed `false`, errors `[]`, events `[]`; no
+  crash, non-zero-exit, cpu-fallback, dropped-present, failed-present, or
+  gpu-device-loss event was recorded.
+- Samples: 40,858 real frames with median 42.084 ms, p95 59.864 ms, min
+  37.88001800000001 ms, max 72.041161 ms; 1,766 real RSS memory samples
+  with first 5,234,688 bytes, last 5,488,640 bytes, and growth 253,952
+  bytes.
+
+Host-load disclosure (all snapshots observed with 32 CPUs, Linux x64,
+memory total 67,418,738,688 bytes):
+
+| Snapshot | observedAt | Load 1/5/15 min | Memory available | Process rows |
+| --- | --- | --- | --- | --- |
+| before | 2026-12-30T08:45:00.418Z | [36.07, 35.99, 32.79] | 49,615,474,688 | 1,488 |
+| during | 2026-12-30T09:00:00.544Z | [36.2, 36.49, 35.22] | 48,749,940,736 | 1,466 |
+| after | 2026-12-30T09:15:04.519Z | [36.51, 36.58, 36.13] | 42,997,096,448 | 1,483 |
+
+The host is a busy shared lab host, not a quiet host. `census.exe` PID
+4019285 at 99.2% CPU appeared before and during and was absent after; four
+`qemu-system-x86` rows labelled `<defunct>` appeared in all snapshots (PID
+3787195 reported 41.1% CPU, PIDs 3772834/3772836/3787193 reported 0%).
+Orca rows (including `MainThread` PID 301899 at 15.2% CPU / 2.8% memory),
+Magpie rows (PID 964211 at 6.7% CPU / 0.8% memory), Codex rows, and seven
+`esbuild` rows remained present throughout alongside high-CPU `clang++`,
+`rustc`, and `moonc` builds. No unrelated host process was killed.
+
+Capabilities: `crash-termination`, `frame-timing`, and `memory-growth` are
+observed; `dropped-present`, `failed-present`, `gpu-device-loss`,
+`cpu-fallback`, `real-window-presentation`, and `physical-gpu` are unknown.
+The 72-hour gate remains explicitly unknown.
+
+Evidence is checked in under `tools/soak/evidence/2026-12-30-bounded-soak/`
+as `report.json`, `config.json`, and `run.log`; raw generated logs remain
+under the ignored `artifacts/soak-bounded/` directory. The raw report
+originally emitted `metadata.host` as `unknown/linux/x64` because
+`HOSTNAME`/`COMPUTERNAME` were unset in the terminal environment. The
+normalized report and log use the verified hostname `ubunutu2404/linux/x64`;
+only `metadata.host` and the log `host=` line changed, with a normalization
+note in `run.log`, while all samples, timestamps, lifecycle fields,
+summaries, and host-load snapshots were left unchanged. The harness now
+falls back to `os.hostname()`, and the validator rejects `unknown/`
+metadata.
+
+```sh
+node tools/soak/validate.mjs --expect-mode bounded-soak \
+  tools/soak/evidence/2026-12-30-bounded-soak/report.json
+node tools/soak/validate.mjs --expect-mode bounded-soak --config \
+  tools/soak/evidence/2026-12-30-bounded-soak/config.json
+```
+
+This bounded CPU observation supports at most `stability: partial` with the
+bounded scope above; it is not a 72-hour observation and makes no
+real-window presentation, physical GPU, GPU device loss, quiet-host,
+timing/gate qualification, competitor parity, or superiority claim.
 
 ## Real soak (lab host, not CI)
 
@@ -221,14 +304,18 @@ refused for both `bounded-soak` and `soak` mode.
 ## Honest status
 
 - Bounded smoke: observed in CI, repeat-identical.
-- Bounded real-process soak: mode, protocol, workload, harness, validator,
-  tests, and docs are prepared, but **no real bounded observation has been
-  recorded yet** (it is deferred to an authorized lab observation window).
-  `stability` therefore stays `unknown` in
-  `checks/maturity-scorecard.json`.
+- Bounded real-process soak: one authorized lab observation was recorded on
+  2026-12-30 for 1800s requested / 1804.104s actual wall-clock coverage
+  (40,858 real frames, median 42.084 ms / p95 59.864 ms; 1,766 real RSS
+  samples, growth 253,952 bytes; exit 0; no recorded events). The normalized
+  report, config, and run log are checked in under
+  `tools/soak/evidence/2026-12-30-bounded-soak/` and accepted by the
+  fail-closed validator. `checks/maturity-scorecard.json` records
+  `stability: partial` with the bounded CPU scope, host-load/process
+  disclosure, and explicit unknowns.
 - Real 72-hour soak: **unknown** — no observation recorded. Do not claim
   72-hour pass from the bounded smoke or from a bounded real-process run.
-- A validated bounded real-process run can at most support `stability:
-  partial` with its bounded duration and observed CPU frame/RSS/exit scope
-  recorded; real-window presentation, physical GPU, GPU device loss, and
-  the 72-hour gate remain unknown.
+- Real-window presentation, physical GPU, GPU device loss, dropped/failed
+  presents, and CPU fallback remain unknown; this single bounded CPU run
+  cannot support any claim beyond bounded CPU frame/RSS/clean-exit
+  observation.
