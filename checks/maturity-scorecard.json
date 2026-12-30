@@ -368,20 +368,31 @@
     },
     "stability": {
       "status": "unknown",
-      "scope": "Long-running renderer stability is not observed. The lab-only soak harness in tools/soak/ records crashes, dropped/failed presents, GPU device loss, CPU fallback, memory growth, and frameMs median/p95 for configurable durations, and CI runs only a deterministic 12-second bounded smoke (seed 20261227, CPU cpu-raster, 24 frames). No real 72-hour observation exists, so 72h stability is explicitly unknown and the bounded smoke is never promoted to a 72h claim.",
+      "scope": "Long-running renderer stability is not observed. The lab-only soak harness in tools/soak/ records crashes, dropped/failed presents, GPU device loss, CPU fallback, memory growth, and frameMs median/p95 for configurable durations. It has three modes: deterministic CI bounded smoke (12 seconds, seed 20261227, CPU cpu-raster, 24 frames), a lab-only real-process bounded soak (60-3600s requested window, checked-in 1800s CPU config, strict JSONL v1 stdout protocol, hard timeout plus grace kill, before/during/after host-load disclosure, fail-closed validator, and a minimal real CPU raster/RSS workload), and the unchanged 72-hour gate requiring duration >= 259200s. No real bounded observation has been recorded yet (it is deferred to an authorized Phase 2 lab window), and no real 72-hour observation exists, so 72h stability is explicitly unknown. Bounded smoke and bounded-soak preparation are never promoted to a 72h claim; real-window presentation, physical GPU, and GPU device loss remain unknown.",
       "evidence": [
         "tools/soak/run.mjs",
         "tools/soak/validate.mjs",
         "tools/soak/run.test.mjs",
         "tools/soak/validate.test.mjs",
         "tools/soak/bounded-smoke.json",
+        "tools/soak/report_schema.mjs",
+        "tools/soak/protocol.mjs",
+        "tools/soak/bounded.mjs",
+        "tools/soak/bounded-soak.json",
+        "tools/soak/bounded-soak.test.mjs",
+        "tools/soak/workload/README.md",
+        "tools/soak/workload/main.mbt",
+        "tools/soak/workload/soak_host.c",
+        "tools/soak/workload/soak_host.mbt",
         "docs/soak.md",
         ".github/workflows/ci.yml"
       ],
       "remaining": [
+        "A real bounded real-process observation (>= 900 seconds, e.g. 1800s) on a lab host has not been recorded yet; it awaits authorization, and stability stays unknown until such a report passes the fail-closed validator.",
         "A real 72-hour soak observation on a lab host with a real workload command has not been recorded; the 72h gate remains unknown.",
-        "Bounded-smoke evidence covers deterministic synthetic samples only; it does not observe real-window presentation, physical GPU device loss, or real memory growth.",
-        "Dropped-present, failed-present, and real GPU device-loss capabilities remain unknown until a real workload reports them."
+        "Bounded-soak mode is implemented and tested on fixtures only: no real frame-timing, process RSS/growth, crash-termination, or host-load observation is claimed from this preparation.",
+        "Bounded-smoke evidence covers deterministic synthetic samples only; it does not observe real-window presentation, physical GPU device loss, or real memory growth. Dropped-present, failed-present, CPU fallback, and real GPU device-loss capabilities remain unknown.",
+        "Real-window presentation, physical GPU behaviour, GPU device loss, and the 72-hour gate remain unknown; a validated bounded real-process CPU run can at most support stability: partial with its bounded scope recorded."
       ]
     },
     "release": {

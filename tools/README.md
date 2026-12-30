@@ -20,11 +20,14 @@
   checked-in status values.
 - `soak/` is a lab-only/reference-only long-running stability harness. It
   records crashes, dropped/failed presents, GPU device loss, CPU fallback,
-  memory growth, and `frameMs` median/p95 for configurable durations, with a
-  deterministic bounded smoke (12 seconds, seed `20261227`) and a fail-closed
-  validator. It never claims a 72-hour observation from the bounded smoke;
-  the scorecard keeps `stability: unknown` until a real 72h run is recorded.
-  See `docs/soak.md`.
+  memory growth, and `frameMs` median/p95 for configurable durations. It has
+  a deterministic bounded smoke (12 seconds, seed `20261227`), a lab-only
+  bounded real-process soak mode (60–3600s window, checked-in JSONL stdout
+  protocol, hard timeout + grace kill, host-load disclosure), and the
+  unchanged 72-hour gate. No real bounded observation or real 72-hour
+  observation has been recorded yet, so the scorecard keeps
+  `stability: unknown`; a validated bounded run can at most support `partial`
+  and never a 72h claim. See `docs/soak.md`.
 
 Run them from the repository root:
 
@@ -35,7 +38,7 @@ node --test tools/validate-release-closure.test.mjs
 node tools/validate-release-closure.mjs
 node --test tools/validate-release-readiness.test.mjs
 node tools/validate-release-readiness.mjs
-node --test tools/soak/run.test.mjs tools/soak/validate.test.mjs
+node --test tools/soak/run.test.mjs tools/soak/validate.test.mjs tools/soak/bounded-soak.test.mjs
 node tools/soak/run.mjs --config tools/soak/bounded-smoke.json --deterministic --out artifacts/soak
 node tools/soak/validate.mjs --expect-mode bounded-smoke artifacts/soak/report.json
 scripts/check-release.sh --quick

@@ -8,7 +8,11 @@ export const SOAK_REPORT_KIND = "moui-sun-soak-report";
 export const SOAK_CONFIG_SCHEMA_VERSION = 1;
 export const SOAK_CONFIG_KIND = "moui-sun-soak-config";
 
-export const SOAK_MODES = Object.freeze(["bounded-smoke", "soak"]);
+export const SOAK_MODES = Object.freeze([
+  "bounded-smoke",
+  "bounded-soak",
+  "soak",
+]);
 export const SOAK_BACKENDS = Object.freeze([
   "cpu",
   "metal",
@@ -51,6 +55,7 @@ export const SOAK_STATUSES = Object.freeze([
 ]);
 export const SOAK_RESULT_KINDS = Object.freeze([
   "bounded-smoke",
+  "bounded-soak",
   "soak",
   "unknown",
 ]);
@@ -86,6 +91,36 @@ export const SOAK_CLAIMS = Object.freeze([
 ]);
 export const SOAK_EVIDENCE_BOUNDARY =
   "lab-only-reference-only-bounded-smoke-not-72h-observation";
+export const SOAK_BOUNDED_SOAK_BOUNDARY =
+  "lab-only-real-process-bounded-soak-not-72h-observation";
+
+// A bounded real-process soak is far shorter than the 72-hour gate and is
+// never promotable to it. The maximum is one hour; the lab observation uses
+// the 30-minute default.
+export const SOAK_BOUNDED_SOAK_MIN_SECONDS = 60;
+export const SOAK_BOUNDED_SOAK_MAX_SECONDS = 60 * 60;
+export const SOAK_BOUNDED_SOAK_DEFAULT_SECONDS = 30 * 60;
+export const SOAK_BOUNDED_SOAK_DEFAULT_GRACE_SECONDS = 60;
+export const SOAK_BOUNDED_SOAK_KILL_ESCALATION_SECONDS = 5;
+// Documented window tolerances: samples must begin within 5 seconds of the
+// workload-relative start and reach the requested end within 5 seconds.
+export const SOAK_BOUNDED_SOAK_START_TOLERANCE_SECONDS = 5;
+export const SOAK_BOUNDED_SOAK_END_TOLERANCE_SECONDS = 5;
+
+// Checked-in JSONL stdout protocol between a real workload and the harness.
+// Unknown or malformed lines are rejected, never guessed.
+export const SOAK_WORKLOAD_PROTOCOL = "moui-sun-soak-jsonl-v1";
+export const SOAK_BOUNDED_SOAK_SAMPLE_SOURCE = "real-process-stdout";
+export const SOAK_PROTOCOL_FRAME_TYPE = "frame";
+export const SOAK_PROTOCOL_MEMORY_TYPE = "memory";
+export const SOAK_PROTOCOL_EVENT_TYPES = Object.freeze([
+  "crash",
+  "non-zero-exit",
+  "cpu-fallback",
+  "dropped-present",
+  "failed-present",
+  "gpu-device-loss",
+]);
 
 // The 72-hour gate is a duration, not a duration that may be rounded down.
 // Bounded smoke is deliberately far below it and may never be promoted.

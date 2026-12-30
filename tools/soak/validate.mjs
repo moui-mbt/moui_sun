@@ -12,6 +12,15 @@ import { fileURLToPath } from "node:url";
 import {
   SOAK_BACKENDS,
   SOAK_BOUNDED_SMOKE_MAX_SECONDS,
+  SOAK_BOUNDED_SOAK_BOUNDARY,
+  SOAK_BOUNDED_SOAK_DEFAULT_GRACE_SECONDS,
+  SOAK_BOUNDED_SOAK_DEFAULT_SECONDS,
+  SOAK_BOUNDED_SOAK_END_TOLERANCE_SECONDS,
+  SOAK_BOUNDED_SOAK_KILL_ESCALATION_SECONDS,
+  SOAK_BOUNDED_SOAK_MAX_SECONDS,
+  SOAK_BOUNDED_SOAK_MIN_SECONDS,
+  SOAK_BOUNDED_SOAK_SAMPLE_SOURCE,
+  SOAK_BOUNDED_SOAK_START_TOLERANCE_SECONDS,
   SOAK_CAPABILITIES,
   SOAK_CLAIMS,
   SOAK_CONFIG_KIND,
@@ -28,16 +37,27 @@ import {
   SOAK_SCENARIOS,
   SOAK_SCHEMA_VERSION,
   SOAK_STATUSES,
+  SOAK_WORKLOAD_PROTOCOL,
   isSoakBackend,
   isSoakCapability,
   isSoakEventKind,
   isSoakMode,
   isSoakScenario,
 } from "./report_schema.mjs";
+import { assessBoundedSoakWindow } from "./protocol.mjs";
 
 export {
   SOAK_BACKENDS,
   SOAK_BOUNDED_SMOKE_MAX_SECONDS,
+  SOAK_BOUNDED_SOAK_BOUNDARY,
+  SOAK_BOUNDED_SOAK_DEFAULT_GRACE_SECONDS,
+  SOAK_BOUNDED_SOAK_DEFAULT_SECONDS,
+  SOAK_BOUNDED_SOAK_END_TOLERANCE_SECONDS,
+  SOAK_BOUNDED_SOAK_KILL_ESCALATION_SECONDS,
+  SOAK_BOUNDED_SOAK_MAX_SECONDS,
+  SOAK_BOUNDED_SOAK_MIN_SECONDS,
+  SOAK_BOUNDED_SOAK_SAMPLE_SOURCE,
+  SOAK_BOUNDED_SOAK_START_TOLERANCE_SECONDS,
   SOAK_CAPABILITIES,
   SOAK_CLAIMS,
   SOAK_CONFIG_KIND,
@@ -54,6 +74,7 @@ export {
   SOAK_SCENARIOS,
   SOAK_SCHEMA_VERSION,
   SOAK_STATUSES,
+  SOAK_WORKLOAD_PROTOCOL,
 };
 
 const isRecord = value =>
@@ -74,6 +95,7 @@ function percentileOf(sorted, fraction) {
   const index = Math.ceil(fraction * sorted.length) - 1;
   return sorted[Math.min(Math.max(index, 0), sorted.length - 1)];
 }
+const round3 = value => Math.round((value + Number.EPSILON) * 1000) / 1000;
 
 export function validateSoakConfig(config, options = {}) {
   const errors = [];
@@ -101,11 +123,20 @@ export function validateSoakConfig(config, options = {}) {
       `config.rendererPath must be one of ${SOAK_RENDERER_PATHS.join(", ")}`,
     );
   }
-  if (!isPositiveInteger(config.seed)) {
-    errors.push("config.seed must be a positive integer");
-  }
-  if (!isPositiveInteger(config.frames)) {
-    errors.push("config.frames must be a positive integer");
+  if (config.mode !== "bounded-soak") {
+    if (!isPositiveInteger(config.seed)) {
+      errors.push("config.seed must be a positive integer");
+    }
+    if (!isPositiveInteger(config.frames)) {
+      errors.push("config.frames must be a positive integer");
+    }
+  } else {
+    if (Object.hasOwn(config, "seed")) {
+      errors.push("config.seed must be omitted in bounded-soak mode");
+    }
+    if (Object.hasOwn(config, "frames")) {
+      errors.push("config.frames must be omitted in bounded-soak mode");
+    }
   }
   if (!isPositiveNumber(config.durationSeconds)) {
     errors.push("config.durationSeconds must be a positive number");
@@ -126,10 +157,44 @@ export function validateSoakConfig(config, options = {}) {
       );
     }
   }
+  if (config.mode === "bounded-soak") {
+    if (isPositiveNumber(config.durationSeconds)) {
+      if (config.durationSeconds < SOAK_BOUNDED_SOAK_MIN_SECONDS) {
+        errors.push(
+          `config.mode bounded-soak requires durationSeconds >= ${SOAK_BOUNDED_SOAK_MIN_SECONDS}, got ${config.durationSeconds}`,
+        );
+      }
+      if (config.durationSeconds > SOAK_BOUNDED_SOAK_MAX_SECONDS) {
+        errors.push(
+          `config.mode bounded-soak durationSeconds must be <= ${SOAK_BOUNDED_SOAK_MAX_SECONDS}, got ${config.durationSeconds}`,
+        );
+      }
+    }
+    if (!isNonEmptyString(config.workloadProtocol) ||
+        config.workloadProtocol !== SOAK_WORKLOAD_PROTOCOL) {
+      errors.push(
+        `config.workloadProtocol must be "${SOAK_WORKLOAD_PROTOCOL}"`,
+      );
+    }
+    if (!isPositiveNumber(config.timeoutGraceSeconds)) {
+      errors.push(
+        "config.timeoutGraceSeconds must be a positive number",
+      );
+    } else if (config.timeoutGraceSeconds > 300) {
+      errors.push(
+        "config.timeoutGraceSeconds must be <= 300 seconds",
+      );
+    }
+  }
   if (!isNonEmptyString(config.boundary)) {
     errors.push("config.boundary must be a non-empty string");
-  } else if (config.boundary !== SOAK_EVIDENCE_BOUNDARY) {
-    errors.push(`config.boundary must be "${SOAK_EVIDENCE_BOUNDARY}"`);
+  } else {
+    const expectedBoundary = config.mode === "bounded-soak"
+      ? SOAK_BOUNDED_SOAK_BOUNDARY
+      : SOAK_EVIDENCE_BOUNDARY;
+    if (config.boundary !== expectedBoundary) {
+      errors.push(`config.boundary must be "${expectedBoundary}"`);
+    }
   }
   if (!isRecord(config.capabilities)) {
     errors.push("config.capabilities must be an object");
@@ -144,6 +209,24 @@ export function validateSoakConfig(config, options = {}) {
     for (const key of Object.keys(config.capabilities)) {
       if (!isSoakCapability(key)) {
         errors.push(`config.capabilities has unknown capability ${key}`);
+      }
+    }
+    if (config.mode === "bounded-soak") {
+      for (const capability of ["real-window-presentation", "physical-gpu"]) {
+        if (config.capabilities[capability] !== false) {
+          errors.push(
+            `config.capabilities.${capability} must be false in bounded-soak mode`,
+          );
+        }
+      }
+      if (config.backend === "cpu") {
+        for (const capability of ["gpu-device-loss", "cpu-fallback"]) {
+          if (config.capabilities[capability] !== false) {
+            errors.push(
+              `config.capabilities.${capability} must be false for a CPU bounded-soak workload`,
+            );
+          }
+        }
       }
     }
   }
@@ -243,8 +326,7 @@ function validateMemorySamples(report, errors) {
     const first = report.memorySamples[0].value;
     const last = report.memorySamples[report.memorySamples.length - 1].value;
     if (isFiniteNumber(first) && isFiniteNumber(last)) {
-      const growth = Math.round((last - first + Number.EPSILON) * 1000) / 1000;
-      return { first, last, growth };
+      return { first, last, growth: round3(last - first) };
     }
   }
   return null;
@@ -290,7 +372,6 @@ function validateFrameSummary(report, errors) {
     } else if (samples.length > 0 && isNonNegativeInteger(summary.count) &&
                summary.count === samples.length) {
       const sorted = [...samples].sort((a, b) => a - b);
-      const round3 = value => Math.round((value + Number.EPSILON) * 1000) / 1000;
       const expected = {
         median: round3(medianOf(sorted)),
         p95: round3(percentileOf(sorted, 0.95)),
@@ -307,6 +388,813 @@ function validateFrameSummary(report, errors) {
       }
     }
   }
+}
+
+function validateHostLoadSnapshot(snapshot, phase, errors) {
+  const at = `report.metadata.hostLoad.${phase}`;
+  let valid = false;
+  if (!isRecord(snapshot)) {
+    errors.push(`${at} must be an object`);
+    return valid;
+  }
+  if (!isNonEmptyString(snapshot.observedAt) ||
+      !Number.isFinite(Date.parse(snapshot.observedAt))) {
+    errors.push(`${at}.observedAt must be an ISO-8601 timestamp`);
+  }
+  if (!Array.isArray(snapshot.loadAverage) ||
+      snapshot.loadAverage.length !== 3 ||
+      snapshot.loadAverage.some(value => !isNonNegativeNumber(value))) {
+    errors.push(`${at}.loadAverage must be three non-negative finite numbers`);
+  }
+  if (!isPositiveInteger(snapshot.cpuCount)) {
+    errors.push(`${at}.cpuCount must be a positive integer`);
+  }
+  if (!isNonNegativeNumber(snapshot.memoryAvailableBytes)) {
+    errors.push(`${at}.memoryAvailableBytes must be a non-negative finite number`);
+  }
+  if (snapshot.memoryTotalBytes !== undefined &&
+      !isPositiveNumber(snapshot.memoryTotalBytes)) {
+    errors.push(`${at}.memoryTotalBytes must be a positive finite number`);
+  }
+  if (snapshot.processListStatus !== "observed" &&
+      snapshot.processListStatus !== "unavailable") {
+    errors.push(`${at}.processListStatus must be "observed" or "unavailable"`);
+  }
+  if (snapshot.processListStatus === "unavailable") {
+    if (!isNonEmptyString(snapshot.processListNote)) {
+      errors.push(`${at}.processListNote must explain an unavailable process list`);
+    }
+  } else if (snapshot.processListNote !== null &&
+             snapshot.processListNote !== undefined &&
+             typeof snapshot.processListNote !== "string") {
+    errors.push(`${at}.processListNote must be null or a string`);
+  }
+  if (!Array.isArray(snapshot.unrelatedProcesses)) {
+    errors.push(`${at}.unrelatedProcesses must be an array`);
+  } else {
+    snapshot.unrelatedProcesses.forEach((row, index) => {
+      const rowAt = `${at}.unrelatedProcesses[${index}]`;
+      if (!isRecord(row)) {
+        errors.push(`${rowAt} must be an object`);
+        return;
+      }
+      if (!isPositiveInteger(row.pid)) {
+        errors.push(`${rowAt}.pid must be a positive integer`);
+      }
+      if (!isNonNegativeNumber(row.cpuPercent)) {
+        errors.push(`${rowAt}.cpuPercent must be a non-negative finite number`);
+      }
+      if (!isNonNegativeNumber(row.memoryPercent)) {
+        errors.push(`${rowAt}.memoryPercent must be a non-negative finite number`);
+      }
+      if (!isNonEmptyString(row.command)) {
+        errors.push(`${rowAt}.command must be a non-empty string`);
+      }
+      if (row.args !== undefined && typeof row.args !== "string") {
+        errors.push(`${rowAt}.args must be a string`);
+      }
+    });
+    if (snapshot.processListStatus === "unavailable" &&
+        snapshot.unrelatedProcesses.length > 0) {
+      errors.push(`${at}.unrelatedProcesses must be empty when unavailable`);
+    }
+  }
+  valid = true;
+  return valid;
+}
+
+function validateHostLoadDisclosure(report, errors) {
+  const meta = report.metadata;
+  if (!isRecord(meta.hostLoad)) {
+    errors.push("report.metadata.hostLoad must disclose before/during/after host load");
+    return;
+  }
+  validateHostLoadSnapshot(meta.hostLoad.before, "before", errors);
+  validateHostLoadSnapshot(meta.hostLoad.during, "during", errors);
+  validateHostLoadSnapshot(meta.hostLoad.after, "after", errors);
+  const window = meta.observationWindow;
+  if (!isRecord(window) ||
+      !isNonEmptyString(window.start) || !isNonEmptyString(window.end) ||
+      !Number.isFinite(Date.parse(window.start)) ||
+      !Number.isFinite(Date.parse(window.end))) {
+    return;
+  }
+  const startMs = Date.parse(window.start);
+  const endMs = Date.parse(window.end);
+  const beforeAt = Date.parse(meta.hostLoad.before?.observedAt);
+  const duringAt = Date.parse(meta.hostLoad.during?.observedAt);
+  const afterAt = Date.parse(meta.hostLoad.after?.observedAt);
+  if (Number.isFinite(beforeAt) && Number.isFinite(duringAt) &&
+      Number.isFinite(afterAt) &&
+      !(beforeAt <= duringAt && duringAt <= afterAt)) {
+    errors.push(
+      "report.metadata.hostLoad snapshots must be ordered before <= during <= after",
+    );
+  }
+  if (Number.isFinite(beforeAt) && beforeAt > startMs + 5000) {
+    errors.push(
+      "report.metadata.hostLoad.before snapshot must precede or be within 5s of observation start",
+    );
+  }
+  if (Number.isFinite(duringAt) &&
+      (duringAt < startMs - 5000 || duringAt > endMs + 5000)) {
+    errors.push(
+      "report.metadata.hostLoad.during snapshot must fall within the observation window",
+    );
+  }
+  if (Number.isFinite(afterAt) &&
+      (afterAt < endMs - 5000 || afterAt > endMs + 5000)) {
+    errors.push(
+      "report.metadata.hostLoad.after snapshot must fall within 5s of observation end",
+    );
+  }
+}
+
+function validateBoundedWorkloadMetadata(report, config, errors) {
+  const meta = report.metadata;
+  const workload = meta.workload;
+  let terminalFailure = false;
+  if (!isRecord(workload)) {
+    errors.push("report.metadata.workload lifecycle disclosure must be an object");
+    terminalFailure = true;
+    return { terminalFailure, protocolMalformed: false };
+  }
+  if (!isNonEmptyString(workload.command)) {
+    errors.push("report.metadata.workload.command must be a non-empty string");
+    terminalFailure = true;
+  }
+  if (!Array.isArray(workload.args) ||
+      workload.args.some(value => typeof value !== "string")) {
+    errors.push("report.metadata.workload.args must be an array of strings");
+  }
+  if (typeof workload.spawned !== "boolean") {
+    errors.push("report.metadata.workload.spawned must be a boolean");
+  }
+  if (workload.pid !== null && !isPositiveInteger(workload.pid)) {
+    errors.push("report.metadata.workload.pid must be a positive integer or null");
+  }
+  if (!isNonNegativeInteger(workload.exitCode) ||
+      workload.exitCode !== report.exitCode) {
+    errors.push(
+      "report.metadata.workload.exitCode must match report.exitCode",
+    );
+  }
+  if (workload.rawExitCode !== null &&
+      !isNonNegativeInteger(workload.rawExitCode)) {
+    errors.push(
+      "report.metadata.workload.rawExitCode must be a non-negative integer or null",
+    );
+  }
+  if (workload.signal !== null && !isNonEmptyString(workload.signal)) {
+    errors.push("report.metadata.workload.signal must be a non-empty string or null");
+  }
+  if (typeof workload.timedOut !== "boolean") {
+    errors.push("report.metadata.workload.timedOut must be a boolean");
+  }
+  if (typeof workload.killEscalated !== "boolean") {
+    errors.push("report.metadata.workload.killEscalated must be a boolean");
+  }
+  if (workload.terminationSignalRequested !== null &&
+      workload.terminationSignalRequested !== undefined &&
+      !isNonEmptyString(workload.terminationSignalRequested)) {
+    errors.push(
+      "report.metadata.workload.terminationSignalRequested must be a signal string or null",
+    );
+  }
+  if (workload.terminationRequestedAt !== null &&
+      workload.terminationRequestedAt !== undefined &&
+      (!isNonEmptyString(workload.terminationRequestedAt) ||
+       !Number.isFinite(Date.parse(workload.terminationRequestedAt)))) {
+    errors.push(
+      "report.metadata.workload.terminationRequestedAt must be an ISO-8601 timestamp or null",
+    );
+  }
+  if (workload.spawnError !== null &&
+      workload.spawnError !== undefined &&
+      !isNonEmptyString(workload.spawnError)) {
+    errors.push("report.metadata.workload.spawnError must be a string or null");
+  }
+  if (workload.stdoutOverflow !== undefined &&
+      typeof workload.stdoutOverflow !== "boolean") {
+    errors.push("report.metadata.workload.stdoutOverflow must be a boolean");
+  }
+  if (workload.stderrTruncated !== undefined &&
+      typeof workload.stderrTruncated !== "boolean") {
+    errors.push("report.metadata.workload.stderrTruncated must be a boolean");
+  }
+
+  if (workload.spawnError || workload.timedOut || workload.signal ||
+      workload.stdoutOverflow ||
+      report.exitCode !== 0 ||
+      (typeof workload.rawExitCode === "number" && workload.rawExitCode !== 0)) {
+    terminalFailure = true;
+  }
+  if (workload.spawnError) {
+    errors.push(`bounded-soak workload spawn error: ${workload.spawnError}`);
+  }
+  if (workload.timedOut) {
+    errors.push("bounded-soak workload exceeded its hard timeout");
+  }
+  if (workload.signal) {
+    errors.push(`bounded-soak workload terminated by signal ${workload.signal}`);
+  }
+  if (workload.stdoutOverflow) {
+    errors.push("bounded-soak workload stdout exceeded the documented capture cap");
+  }
+  if (report.exitCode !== 0) {
+    errors.push(`bounded-soak validator requires exitCode 0, got ${report.exitCode}`);
+  }
+  if (typeof workload.rawExitCode === "number" &&
+      workload.rawExitCode !== 0 &&
+      workload.rawExitCode !== report.exitCode) {
+    errors.push(
+      `bounded-soak workload.rawExitCode (${workload.rawExitCode}) must match report.exitCode (${report.exitCode})`,
+    );
+  }
+  if (report.status === "passed") {
+    if (!workload.spawned || workload.pid === null) {
+      errors.push("bounded-soak passed report requires a spawned real workload pid");
+    }
+    if (report.exitCode !== 0) {
+      errors.push("bounded-soak validator requires exitCode 0 for a passed observation");
+    }
+    if (workload.timedOut) {
+      errors.push("bounded-soak passed report must not be timed out");
+    }
+    if (workload.signal) {
+      errors.push("bounded-soak passed report must not record a terminating signal");
+    }
+    if (workload.spawnError) {
+      errors.push("bounded-soak passed report must not record a spawn error");
+    }
+    if (workload.stdoutOverflow) {
+      errors.push("bounded-soak passed report must not truncate stdout");
+    }
+  }
+
+  const protocolMeta = meta.protocol;
+  let protocolMalformed = false;
+  if (!isRecord(protocolMeta)) {
+    errors.push("report.metadata.protocol must be an object");
+    protocolMalformed = true;
+    terminalFailure = true;
+  } else {
+    if (protocolMeta.version !== SOAK_WORKLOAD_PROTOCOL) {
+      errors.push(
+        `report.metadata.protocol.version must be "${SOAK_WORKLOAD_PROTOCOL}"`,
+      );
+    }
+    if (!isNonNegativeInteger(protocolMeta.lineCount)) {
+      errors.push("report.metadata.protocol.lineCount must be a non-negative integer");
+    }
+    if (typeof protocolMeta.malformed !== "boolean") {
+      errors.push("report.metadata.protocol.malformed must be a boolean");
+    }
+    if (!Array.isArray(protocolMeta.errors)) {
+      errors.push("report.metadata.protocol.errors must be an array");
+      protocolMalformed = true;
+      terminalFailure = true;
+    } else if (protocolMeta.errors.some(error => typeof error !== "string")) {
+      errors.push("report.metadata.protocol.errors entries must be strings");
+      protocolMalformed = true;
+      terminalFailure = true;
+    } else {
+      protocolMalformed = protocolMeta.errors.length > 0 ||
+        protocolMeta.malformed === true;
+      if (protocolMeta.malformed !== (protocolMeta.errors.length > 0)) {
+        errors.push(
+          "report.metadata.protocol.malformed must match whether protocol errors are present",
+        );
+      }
+      for (const error of protocolMeta.errors) {
+        errors.push(`bounded-soak protocol rejected a malformed/unknown workload line: ${error}`);
+      }
+    }
+  }
+  if (protocolMalformed) terminalFailure = true;
+  return { terminalFailure, protocolMalformed };
+}
+
+function validateBoundedSoakEvidence(report, errors, eventCounts, warnings) {
+  const meta = report.metadata;
+  if (!isRecord(meta)) return "failed";
+
+  if (report.sampleSource !== SOAK_BOUNDED_SOAK_SAMPLE_SOURCE) {
+    errors.push(
+      `report.sampleSource must be "${SOAK_BOUNDED_SOAK_SAMPLE_SOURCE}"`,
+    );
+  }
+  if (meta.workloadProtocol !== SOAK_WORKLOAD_PROTOCOL) {
+    errors.push(
+      `report.metadata.workloadProtocol must be "${SOAK_WORKLOAD_PROTOCOL}"`,
+    );
+  }
+  for (const key of ["host", "build", "revision"]) {
+    if (isNonEmptyString(meta[key]) &&
+        ["unknown", "deterministic", "synthetic", "fake"].includes(
+          meta[key].trim().toLowerCase(),
+        )) {
+      errors.push(
+        `report.metadata.${key} must record the real host/build/revision, not "${meta[key]}"`,
+      );
+    }
+  }
+
+  let config = null;
+  if (isNonEmptyString(meta.config)) {
+    let parsedConfig;
+    try {
+      parsedConfig = JSON.parse(meta.config);
+    } catch (error) {
+      errors.push(`report.metadata.config is not valid JSON: ${error.message}`);
+    }
+    if (parsedConfig !== undefined) {
+      const configResult = validateSoakConfig(parsedConfig);
+      for (const error of configResult.errors) {
+        errors.push(`report.metadata.config: ${error}`);
+      }
+      if (isRecord(parsedConfig)) {
+        config = parsedConfig;
+        if (parsedConfig.mode !== "bounded-soak") {
+          errors.push('report.metadata.config.mode must be "bounded-soak"');
+        }
+        if (parsedConfig.backend !== meta.backend ||
+            parsedConfig.scenario !== meta.scenario ||
+            parsedConfig.rendererPath !== meta.rendererPath) {
+          errors.push(
+            "report.metadata backend/scenario/rendererPath must match metadata.config",
+          );
+        }
+      }
+    }
+  }
+  if (!isNonEmptyString(meta.rendererPath) ||
+      !SOAK_RENDERER_PATHS.includes(meta.rendererPath)) {
+    errors.push(
+      `report.metadata.rendererPath must be one of ${SOAK_RENDERER_PATHS.join(", ")}`,
+    );
+  }
+
+  validateHostLoadDisclosure(report, errors);
+  const workloadResult = validateBoundedWorkloadMetadata(report, config, errors);
+  let terminalFailure = workloadResult.terminalFailure;
+
+  // Observation window: requested/config consistency, exact wall-clock
+  // duration, and documented tolerance for workload-relative timestamps.
+  const window = meta.observationWindow;
+  let windowErrors = [];
+  if (isRecord(window)) {
+    if (config) {
+      if (window.requestedDurationSeconds !== config.durationSeconds) {
+        errors.push(
+          "report.metadata.observationWindow.requestedDurationSeconds must match metadata.config.durationSeconds",
+        );
+      }
+      if (window.timeoutGraceSeconds !== config.timeoutGraceSeconds) {
+        errors.push(
+          "report.metadata.observationWindow.timeoutGraceSeconds must match metadata.config.timeoutGraceSeconds",
+        );
+      }
+    }
+    if (!isPositiveNumber(window.requestedDurationSeconds)) {
+      errors.push(
+        "report.metadata.observationWindow.requestedDurationSeconds must be a positive number",
+      );
+    }
+    if (!isPositiveNumber(window.timeoutGraceSeconds)) {
+      errors.push(
+        "report.metadata.observationWindow.timeoutGraceSeconds must be a positive number",
+      );
+    }
+    if (window.killEscalationSeconds !==
+        SOAK_BOUNDED_SOAK_KILL_ESCALATION_SECONDS) {
+      errors.push(
+        `report.metadata.observationWindow.killEscalationSeconds must be ${SOAK_BOUNDED_SOAK_KILL_ESCALATION_SECONDS}`,
+      );
+    }
+    if (isPositiveNumber(window.durationSeconds)) {
+      if (isNonEmptyString(window.start) && isNonEmptyString(window.end) &&
+          Number.isFinite(Date.parse(window.start)) &&
+          Number.isFinite(Date.parse(window.end))) {
+        const computedDuration = round3(
+          (Date.parse(window.end) - Date.parse(window.start)) / 1000,
+        );
+        if (Math.abs(computedDuration - window.durationSeconds) > 0.01) {
+          errors.push(
+            `report.metadata.observationWindow.durationSeconds (${window.durationSeconds}) must match wall-clock start/end (${computedDuration}s)`,
+          );
+        }
+      }
+      if (window.durationSeconds > SOAK_BOUNDED_SOAK_MAX_SECONDS + 300) {
+        errors.push(
+          `bounded-soak actual duration ${window.durationSeconds}s exceeds bounded maximum plus grace tolerance`,
+        );
+      }
+      if (window.durationSeconds < SOAK_BOUNDED_SOAK_MIN_SECONDS) {
+        errors.push(
+          `bounded-soak actual duration ${window.durationSeconds}s must cover at least ${SOAK_BOUNDED_SOAK_MIN_SECONDS}s`,
+        );
+      }
+    }
+  }
+
+  // Frame samples with timestamps (the protocol's frame records).
+  let framesMissing = false;
+  let observationInvalid = false;
+  const frameSamples = report.frameSamples;
+  let frameValuesValid = true;
+  if (!Array.isArray(frameSamples)) {
+    errors.push(
+      "report.frameSamples must be an array of {timestampSeconds, frameMs} real protocol frames",
+    );
+    framesMissing = true;
+    observationInvalid = true;
+    frameValuesValid = false;
+  } else {
+    framesMissing = frameSamples.length === 0;
+    let lastTimestamp = -Infinity;
+    frameSamples.forEach((sample, index) => {
+      const at = `report.frameSamples[${index}]`;
+      if (!isRecord(sample)) {
+        errors.push(`${at} must be an object`);
+        observationInvalid = true;
+        frameValuesValid = false;
+        return;
+      }
+      const keys = Object.keys(sample);
+      if (!Object.hasOwn(sample, "timestampSeconds") ||
+          !Object.hasOwn(sample, "frameMs")) {
+        errors.push(`${at} must have timestampSeconds and frameMs`);
+        observationInvalid = true;
+        frameValuesValid = false;
+        return;
+      }
+      if (keys.some(key => !["timestampSeconds", "frameMs"].includes(key))) {
+        errors.push(`${at} has unknown keys`);
+        observationInvalid = true;
+        frameValuesValid = false;
+      }
+      if (!isNonNegativeNumber(sample.timestampSeconds)) {
+        errors.push(`${at}.timestampSeconds must be a non-negative finite number`);
+        observationInvalid = true;
+        frameValuesValid = false;
+      } else if (sample.timestampSeconds < lastTimestamp) {
+        errors.push(
+          `${at}.timestampSeconds (${sample.timestampSeconds}) must be monotonic; previous ${lastTimestamp}`,
+        );
+        observationInvalid = true;
+      } else {
+        lastTimestamp = sample.timestampSeconds;
+      }
+      if (!isPositiveNumber(sample.frameMs)) {
+        errors.push(`${at}.frameMs must be a positive finite number`);
+        observationInvalid = true;
+        frameValuesValid = false;
+      }
+    });
+  }
+  if (Array.isArray(report.frameMsSamples)) {
+    if (report.frameMsSamples.length !== (frameSamples?.length ?? 0)) {
+      errors.push(
+        "report.frameMsSamples length must match report.frameSamples length",
+      );
+      observationInvalid = true;
+    } else {
+      report.frameMsSamples.forEach((value, index) => {
+        if (!isPositiveNumber(value)) {
+          errors.push(
+            `report.frameMsSamples[${index}] must be a positive finite number`,
+          );
+          observationInvalid = true;
+          frameValuesValid = false;
+        } else if (frameSamples?.[index]?.frameMs !== value) {
+          errors.push(
+            `report.frameMsSamples[${index}] must match frameSamples[${index}].frameMs`,
+          );
+          observationInvalid = true;
+        }
+      });
+    }
+  }
+  if (isNonNegativeInteger(report.framesAttempted) &&
+      report.framesAttempted !== (frameSamples?.length ?? 0)) {
+    errors.push("report.framesAttempted must equal frameSamples length");
+    observationInvalid = true;
+  }
+  if (isNonNegativeInteger(report.framesPresented) &&
+      report.framesPresented !== (frameSamples?.length ?? 0)) {
+    errors.push("report.framesPresented must equal frameSamples length");
+    observationInvalid = true;
+  }
+  if (report.framesAttempted !== report.framesPresented) {
+    errors.push("report.framesAttempted must equal report.framesPresented");
+  }
+  if (isRecord(report.frameSummary) &&
+      report.frameSummary.count !== (frameSamples?.length ?? 0)) {
+    errors.push(
+      "report.frameSummary.count must equal the real frame sample count",
+    );
+    observationInvalid = true;
+  }
+  if (framesMissing) {
+    errors.push("bounded-soak report contains no real frame samples");
+  }
+
+  // Real process RSS memory samples.
+  let memoryMissing = false;
+  const memorySamples = report.memorySamples;
+  let memoryValuesValid = true;
+  if (!Array.isArray(memorySamples)) {
+    errors.push("report.memorySamples must be an array of real RSS samples");
+    memoryMissing = true;
+    observationInvalid = true;
+    memoryValuesValid = false;
+  } else {
+    memoryMissing = memorySamples.length === 0;
+    let lastTimestamp = -Infinity;
+    memorySamples.forEach((sample, index) => {
+      const at = `report.memorySamples[${index}]`;
+      if (!isRecord(sample)) {
+        errors.push(`${at} must be an object`);
+        observationInvalid = true;
+        memoryValuesValid = false;
+        return;
+      }
+      if (Object.keys(sample).some(key =>
+        !["timestampSeconds", "value", "source"].includes(key))) {
+        errors.push(`${at} has unknown keys`);
+        observationInvalid = true;
+      }
+      if (!Object.hasOwn(sample, "timestampSeconds") ||
+          !Object.hasOwn(sample, "value") ||
+          !Object.hasOwn(sample, "source")) {
+        errors.push(`${at} must have timestampSeconds, value, and source`);
+        observationInvalid = true;
+        memoryValuesValid = false;
+        return;
+      }
+      if (!isNonNegativeNumber(sample.timestampSeconds)) {
+        errors.push(`${at}.timestampSeconds must be a non-negative finite number`);
+        observationInvalid = true;
+        memoryValuesValid = false;
+      } else if (sample.timestampSeconds < lastTimestamp) {
+        errors.push(
+          `${at}.timestampSeconds (${sample.timestampSeconds}) must be monotonic; previous ${lastTimestamp}`,
+        );
+        observationInvalid = true;
+      } else {
+        lastTimestamp = sample.timestampSeconds;
+      }
+      if (!Number.isSafeInteger(sample.value) || sample.value <= 0) {
+        errors.push(`${at}.value must be a positive safe-integer RSS byte count`);
+        observationInvalid = true;
+        memoryValuesValid = false;
+      }
+      if (sample.source !== "rss") {
+        errors.push(`${at}.source must be "rss" for a real-process RSS sample`);
+        observationInvalid = true;
+        memoryValuesValid = false;
+      }
+    });
+    if (!memoryMissing && memorySamples.length < 2) {
+      errors.push("bounded-soak report requires at least two valid RSS memory samples");
+      observationInvalid = true;
+      memoryValuesValid = false;
+    }
+  }
+  if (memoryMissing) {
+    errors.push("bounded-soak report contains no real RSS memory samples");
+  }
+  if (isRecord(report.memorySummary)) {
+    if (report.memorySummary.source !== "rss") {
+      errors.push('report.memorySummary.source must be "rss" for bounded-soak');
+      observationInvalid = true;
+    }
+    if (memoryValuesValid && memorySamples.length >= 2) {
+      const first = memorySamples[0].value;
+      const last = memorySamples.at(-1).value;
+      const expectedGrowth = round3(last - first);
+      if (report.memorySummary.first !== first ||
+          report.memorySummary.last !== last ||
+          report.memorySummary.growth !== expectedGrowth) {
+        errors.push(
+          `report.memorySummary must match computed RSS first=${first}, last=${last}, growth=${expectedGrowth}`,
+        );
+        observationInvalid = true;
+      }
+    }
+  }
+
+  // Window coverage uses the real protocol frame/memory timestamps. Never
+  // infer coverage from requested duration alone.
+  if (config && isPositiveNumber(window?.requestedDurationSeconds) &&
+      isPositiveNumber(window?.timeoutGraceSeconds) &&
+      isPositiveNumber(window?.durationSeconds)) {
+    const frameTimes = Array.isArray(frameSamples)
+      ? frameSamples
+        .filter(sample => isRecord(sample) &&
+          isNonNegativeNumber(sample.timestampSeconds))
+        .map(sample => ({ timestampSeconds: sample.timestampSeconds }))
+      : [];
+    const memoryTimes = Array.isArray(memorySamples)
+      ? memorySamples
+        .filter(sample => isRecord(sample) &&
+          isNonNegativeNumber(sample.timestampSeconds))
+        .map(sample => ({ timestampSeconds: sample.timestampSeconds }))
+      : [];
+    const assessment = assessBoundedSoakWindow({
+      frames: frameTimes,
+      memorySamples: memoryTimes,
+      requestedDurationSeconds: config.durationSeconds,
+      actualDurationSeconds: window.durationSeconds,
+      graceSeconds: config.timeoutGraceSeconds,
+    });
+    windowErrors = assessment.errors;
+    for (const error of windowErrors) {
+      errors.push(`bounded-soak observation window: ${error}`);
+    }
+  }
+
+  // Bounded-soak events are protocol/harness observations. Every real event
+  // must carry node/reason and monotonic timestamps; crashes/terminations/
+  // non-zero exits can never be a passed observation.
+  let eventFailure = false;
+  const maximumEventTime =
+    (isPositiveNumber(window?.requestedDurationSeconds)
+      ? window.requestedDurationSeconds
+      : 0) +
+    (isPositiveNumber(window?.timeoutGraceSeconds)
+      ? window.timeoutGraceSeconds
+      : 0) +
+    SOAK_BOUNDED_SOAK_KILL_ESCALATION_SECONDS +
+    SOAK_BOUNDED_SOAK_END_TOLERANCE_SECONDS;
+  if (Array.isArray(report.events)) {
+    let lastTimestamp = -Infinity;
+    report.events.forEach((event, index) => {
+      const at = `report.events[${index}]`;
+      if (!isRecord(event)) return;
+      const allowedKeys = [
+        "kind", "timestampSeconds", "node", "reason", "frameIndex",
+        "exitCode", "rendererPath", "signal",
+      ];
+      for (const key of Object.keys(event)) {
+        if (!allowedKeys.includes(key)) {
+          errors.push(`${at} has unknown key "${key}"`);
+        }
+      }
+      if (!["crash", "non-zero-exit", "cpu-fallback", "dropped-present",
+            "failed-present", "gpu-device-lost", "termination"].includes(event.kind)) {
+        errors.push(
+          `${at}.kind must be a real bounded-soak lifecycle/presentation event`,
+        );
+      }
+      if (!isNonEmptyString(event.node)) {
+        errors.push(`${at}.node must be a non-empty protocol node`);
+      }
+      if (!isNonEmptyString(event.reason)) {
+        errors.push(`${at}.reason must be a non-empty observed reason`);
+      }
+      if (isNonNegativeNumber(event.timestampSeconds)) {
+        if (event.timestampSeconds > maximumEventTime) {
+          errors.push(
+            `${at}.timestampSeconds (${event.timestampSeconds}) exceeds the bounded observation tolerance (${maximumEventTime}s)`,
+          );
+        }
+        if (event.timestampSeconds < lastTimestamp) {
+          errors.push(
+            `${at}.timestampSeconds must be monotonic; previous ${lastTimestamp}`,
+          );
+        } else {
+          lastTimestamp = event.timestampSeconds;
+        }
+      }
+      if (event.kind === "crash" || event.kind === "non-zero-exit" ||
+          event.kind === "termination") {
+        eventFailure = true;
+        errors.push(
+          `${at}.kind "${event.kind}" cannot be part of a bounded-soak observation`,
+        );
+      }
+    });
+  }
+  if (eventCounts?.crashes > 0 || eventCounts?.terminations > 0 ||
+      eventCounts?.nonZeroExits > 0) {
+    eventFailure = true;
+  }
+  if (eventFailure) terminalFailure = true;
+  if (report.status === "passed" && terminalFailure) {
+    errors.push(
+      "bounded-soak passed observation must have exit 0, no crash, no termination, no non-zero exit, and an unmalformed protocol",
+    );
+  }
+  if (meta.backend === "cpu" &&
+      (eventCounts?.deviceLoss > 0 || eventCounts?.cpuFallbacks > 0)) {
+    errors.push(
+      "bounded-soak CPU workload cannot claim GPU device loss or CPU fallback events",
+    );
+  }
+
+  // Honest capability map. Real frame/RSS/exit observations may be observed;
+  // real-window presentation and physical GPU stay unknown in this protocol.
+  if (isRecord(report.capabilities)) {
+    const expectedCapabilities = {
+      "crash-termination":
+        meta.workload?.spawned === true && !meta.workload?.spawnError
+          ? "observed"
+          : "unknown",
+      "dropped-present": (eventCounts?.droppedPresents ?? 0) > 0
+        ? "observed" : "unknown",
+      "failed-present": (eventCounts?.failedPresents ?? 0) > 0
+        ? "observed" : "unknown",
+      "gpu-device-loss": (eventCounts?.deviceLoss ?? 0) > 0
+        ? "observed" : "unknown",
+      "cpu-fallback": (eventCounts?.cpuFallbacks ?? 0) > 0
+        ? "observed" : "unknown",
+      "memory-growth": (memorySamples?.length ?? 0) >= 2
+        ? "observed" : "unknown",
+      "frame-timing": (frameSamples?.length ?? 0) > 0
+        ? "observed" : "unknown",
+      "real-window-presentation": "unknown",
+      "physical-gpu": "unknown",
+    };
+    for (const capability of SOAK_CAPABILITIES) {
+      if (report.capabilities[capability] !== expectedCapabilities[capability]) {
+        errors.push(
+          `report.capabilities["${capability}"] must be "${expectedCapabilities[capability]}" for this bounded-soak observation`,
+        );
+      }
+    }
+  }
+
+  // Claims must follow observed capabilities and never imply 72h or window/GPU
+  // evidence this protocol did not observe.
+  if (isRecord(report.summary) && Array.isArray(report.summary.claims)) {
+    if (report.status !== "passed" && report.summary.claims.length > 0) {
+      errors.push(
+        "bounded-soak failed/unknown observation must not make stability claims",
+      );
+    }
+    const allowedClaims = new Set();
+    if (report.capabilities?.["frame-timing"] === "observed") {
+      allowedClaims.add("frame-timing");
+    }
+    if (report.capabilities?.["memory-growth"] === "observed") {
+      allowedClaims.add("bounded-memory-growth");
+    }
+    if (report.capabilities?.["crash-termination"] === "observed" &&
+        !terminalFailure) {
+      allowedClaims.add("crash-free");
+    }
+    if (report.capabilities?.["dropped-present"] === "observed" &&
+        eventCounts?.droppedPresents === 0) {
+      allowedClaims.add("no-dropped-presents");
+    }
+    if (report.capabilities?.["gpu-device-loss"] === "observed" &&
+        eventCounts?.deviceLoss === 0) {
+      allowedClaims.add("no-gpu-device-loss");
+    }
+    if (report.capabilities?.["cpu-fallback"] === "observed" &&
+        eventCounts?.cpuFallbacks === 0) {
+      allowedClaims.add("no-cpu-fallback");
+    }
+    for (const claim of report.summary.claims) {
+      if (!allowedClaims.has(claim)) {
+        errors.push(
+          `report.summary claim "${claim}" is not supported by the observed bounded-soak capabilities`,
+        );
+      }
+    }
+  }
+  if (report.status === "passed" && report.summary?.outcome !== "passed") {
+    errors.push('bounded-soak passed status requires summary.outcome "passed"');
+  }
+  if (report.status !== "passed" && report.summary?.outcome !== report.status) {
+    errors.push('bounded-soak summary.outcome must match report.status');
+  }
+
+  let outcome;
+  if (terminalFailure) {
+    outcome = "failed";
+  } else if (framesMissing || memoryMissing) {
+    outcome = "unknown";
+  } else if (observationInvalid || windowErrors.length > 0) {
+    outcome = "failed";
+  } else if (errors.length === 0) {
+    outcome = "passed";
+  } else {
+    outcome = "failed";
+  }
+  if (report.status !== outcome) {
+    errors.push(
+      `bounded-soak report.status must be "${outcome}" for the observed data, got "${report.status}"`,
+    );
+  }
+  if (report.summary?.outcome !== outcome) {
+    errors.push(
+      `bounded-soak summary.outcome must be "${outcome}" for the observed data, got "${report.summary?.outcome}"`,
+    );
+  }
+  return outcome;
 }
 
 export function validateSoakReport(report, options = {}) {
@@ -336,8 +1224,12 @@ export function validateSoakReport(report, options = {}) {
       `report.mode must be "${options.expectMode}", got "${report.mode}"`,
     );
   }
-  if (report.evidenceBoundary !== SOAK_EVIDENCE_BOUNDARY) {
-    errors.push(`report.evidenceBoundary must be "${SOAK_EVIDENCE_BOUNDARY}"`);
+  const boundedSoak = report.mode === "bounded-soak";
+  const expectedBoundary = boundedSoak
+    ? SOAK_BOUNDED_SOAK_BOUNDARY
+    : SOAK_EVIDENCE_BOUNDARY;
+  if (report.evidenceBoundary !== expectedBoundary) {
+    errors.push(`report.evidenceBoundary must be "${expectedBoundary}"`);
   }
 
   // Metadata: host, backend, scenario, build/revision, seed/config, window.
@@ -349,7 +1241,13 @@ export function validateSoakReport(report, options = {}) {
       "host", "backend", "scenario", "build", "revision", "seed", "config",
     ]) {
       if (key === "seed") {
-        if (!isPositiveInteger(meta.seed)) {
+        if (boundedSoak) {
+          if (Object.hasOwn(meta, "seed")) {
+            errors.push(
+              "report.metadata.seed must be omitted for bounded-soak evidence",
+            );
+          }
+        } else if (!isPositiveInteger(meta.seed)) {
           errors.push("report.metadata.seed must be a positive integer");
         }
       } else if (!isNonEmptyString(meta[key])) {
@@ -450,8 +1348,8 @@ export function validateSoakReport(report, options = {}) {
     }
     if (!isNonEmptyString(report.summary.boundary)) {
       errors.push("report.summary.boundary must be a non-empty string");
-    } else if (report.summary.boundary !== SOAK_EVIDENCE_BOUNDARY) {
-      errors.push(`report.summary.boundary must be "${SOAK_EVIDENCE_BOUNDARY}"`);
+    } else if (report.summary.boundary !== expectedBoundary) {
+      errors.push(`report.summary.boundary must be "${expectedBoundary}"`);
     }
     if (report.summary.longRunClaimed === true) {
       errors.push("report.summary.longRunClaimed must be false");
@@ -563,6 +1461,11 @@ export function validateSoakReport(report, options = {}) {
   if (report.mode === "bounded-smoke" && report.resultKind === "soak") {
     errors.push('bounded-smoke report must not use resultKind "soak"');
   }
+  if (report.mode === "bounded-soak" && report.resultKind !== "bounded-soak") {
+    errors.push(
+      `bounded-soak report.resultKind must be "bounded-soak", got "${report.resultKind}"`,
+    );
+  }
   if (report.resultKind === "unknown" && isRecord(report.summary) &&
       report.summary.outcome !== "unknown") {
     errors.push('resultKind "unknown" requires summary.outcome "unknown"');
@@ -589,8 +1492,12 @@ export function validateSoakReport(report, options = {}) {
     }
   }
 
+  if (report.mode === "bounded-soak") {
+    validateBoundedSoakEvidence(report, errors, eventCounts, warnings);
+  }
+
   if (errors.length === 0 && report.status === "passed" &&
-      report.resultKind !== "bounded-smoke") {
+      report.resultKind !== "bounded-smoke" && report.mode !== "bounded-soak") {
     warnings.push("passed soak status without bounded-smoke resultKind; treat as a real long-run claim and audit duration");
   }
 
@@ -648,7 +1555,7 @@ function parseArgs(argv) {
 }
 
 const USAGE =
-  "Usage: node tools/soak/validate.mjs [--expect-mode bounded-smoke|soak] [--config] <report.json> [...]\n" +
+  "Usage: node tools/soak/validate.mjs [--expect-mode bounded-smoke|bounded-soak|soak] [--config] <report.json> [...]\n" +
   "       node tools/soak/validate.mjs --config <config.json> [...]";
 
 if (

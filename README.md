@@ -173,7 +173,7 @@ node --test tools/validate-release-readiness.test.mjs
 node tools/validate-release-readiness.mjs
 node --test tests/parity/matrix.test.mjs
 node tools/validate-competitive-matrix.mjs
-node --test tools/soak/run.test.mjs tools/soak/validate.test.mjs
+node --test tools/soak/run.test.mjs tools/soak/validate.test.mjs tools/soak/bounded-soak.test.mjs
 node tools/soak/run.mjs --config tools/soak/bounded-smoke.json --deterministic --out artifacts/soak
 node tools/soak/validate.mjs --expect-mode bounded-smoke artifacts/soak/report.json
 node --test scripts/check-sibling-mo-ui.test.mjs
@@ -312,8 +312,10 @@ This repository does not claim:
 - full Sun WebGPU rendering/presentation, hardware-GPU support, mobile WASM
   host support, or physical/real-device browser behavior;
 - 72-hour soak stability: the lab harness runs a deterministic bounded smoke
-  in CI, but no real 72-hour observation exists, so `stability` stays
-  `unknown` in the maturity scorecard;
+  in CI and includes a lab-only bounded real-process soak mode, but no real
+  bounded or 72-hour observation has been recorded yet, so `stability` stays
+  `unknown` in the maturity scorecard; a validated bounded run can at most
+  support `partial` and never a 72h claim;
 - competitor superiority, paired performance, or hardware-GPU performance.
 
 Headless Xvfb, hosted CI runners, simulator, emulator, and browser proof
