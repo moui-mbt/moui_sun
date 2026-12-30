@@ -73,6 +73,16 @@ pub fn SunMetalBackend::bind_with_text_engine(
 }
 
 ///|
+/// The host surface this backend was bound against, so a hybrid wrapper can
+/// keep the session's native-surface ownership instead of dropping it when it
+/// hands text, images and recovery to the CPU companion.
+pub fn SunMetalBackend::native_surface(
+  self : SunMetalBackend,
+) -> @render.NativeSurface? {
+  self.native_surface
+}
+
+///|
 pub impl @backend.SunBackend for SunMetalBackend with fn sun_backend_kind(_self) {
   @backend.SunBackendKind::SunMetalBackend
 }

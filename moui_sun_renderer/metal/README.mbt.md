@@ -5,6 +5,12 @@ second MoUI renderer provider and is not registered in a composition root. It
 is selected behind `wzzc-dev/moui_sun_renderer::raster()` only when the host is
 macOS, the `HostSurface` has a compatible native surface, and the Metal device
 probe succeeds. A failed Metal bind falls back to the CPU backend once.
+Binding succeeds only with a CPU presenter on the same surface: the session
+is a Metal hybrid, and a frame carrying a `backdrop-blur` material is gated
+before submission to the pre-bound CPU companion once, after which the
+session stays on CPU. A surface without a CPU presenter cannot bind the
+hybrid, so the provider falls back to CPU exactly as a failed Metal bind
+does.
 
 The direct-Metal implementation, Objective-C++ bridge, embedded shaders, text
 cache integration, capabilities, and native smoke were imported from MoUI's

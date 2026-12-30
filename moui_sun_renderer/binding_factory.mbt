@@ -69,8 +69,21 @@ pub fn raster() -> @render.RendererProvider {
         facts,
         metal_bind=() => {
           match @metal.SunMetalBackend::bind(surface) {
-            Ok(backend) => Ok(backend.to_renderer_session())
             Err(message) => Err(message)
+            Ok(metal) =>
+              match bind_sun_cpu_backend(surface, image_decoder) {
+                Err(cpu_error) => {
+                  @backend.SunBackend::sun_backend_dispose(metal)
+                  Err(
+                    "Metal bound but its CPU text/fallback companion failed: " +
+                    cpu_error,
+                  )
+                }
+                Ok(cpu) =>
+                  Ok(
+                    SunMetalHybridBackend::new(metal, cpu).to_renderer_session(),
+                  )
+              }
           }
         },
         d3d12_bind=() => {

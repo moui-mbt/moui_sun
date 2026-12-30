@@ -277,6 +277,37 @@ fn metal_unknown_filter_payload() -> MetalFilterPayload {
 }
 
 ///|
+/// Frame gate for the hybrid Metal route. A frame is GPU-supported unless it
+/// carries a `DrawShaderEffect` named `backdrop-blur`: Metal has no backdrop
+/// read, so the effect could only be painted with its fallback tint, and the
+/// pre-bound CPU companion is the route that blurs the already-painted surface.
+/// The four builtins (`builtin_shader_names()`) stay on the GPU, and a name
+/// outside that list keeps the declared fallback-brush behaviour, counted in
+/// `shader_effects_fallback_painted` — only `backdrop-blur` is gated, by exact
+/// name, so a gate change cannot silently move other effects off the GPU.
+pub fn metal_commands_supported(commands : Array[@core.DrawCommand]) -> Bool {
+  for command in commands {
+    match command {
+      @core.DrawShaderEffect(spec) =>
+        if spec.name == "backdrop-blur" {
+          return false
+        }
+      _ => ()
+    }
+  }
+  true
+}
+
+///|
+/// Whole-frame form of `metal_commands_supported`. Unlike the GLES and D3D12
+/// gates this does not reject platform views or overlay bounds: Metal's
+/// geometry walk already handles those frames, and adding such a rejection
+/// here would move frames off the GPU that the route draws today.
+pub fn metal_frame_supported(frame : @core.DrawFrame) -> Bool {
+  metal_commands_supported(frame.commands)
+}
+
+///|
 /// The four names `builtin_shader_names()` declares, mapped to the codes the
 /// visual fragment reads. A name outside that list is `metal_effect_none`: the
 /// item then paints the brush the spec carries as its fallback, which is the
