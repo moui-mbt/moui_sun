@@ -16,9 +16,18 @@ query and action round trip was observed under Xvfb and a private D-Bus session
 with a Python GI GTK3 probe app and a separate Atspi client process. The
 observation carries the exact boundary
 `xvfb-private-dbus-atspi2-round-trip-not-physical-desktop-not-screen-reader-certification`;
-no dedicated accessibility-inspector app, screen-reader certification, or
-physical-desktop L3 observation exists. Those gaps are listed at the end of
-this document.
+also on 2026-12-30, the macOS CI job observed a bounded in-process
+NSAccessibilityElement runtime query and AXPress action round trip on macOS
+`26.7.3` (`Version 26.7.3 (Build 25G342)`) with AppKit `com.apple.AppKit`
+`2685.70.102` (`6.9`). That observation carries the exact boundary
+`macos-nsaccessibility-in-process-query-action-not-external-inspector-not-screen-reader-not-physical-desktop-L3`
+and FNV-1a64 checksum `7673848980333538187` with repeat identity; its
+announcement was posted only and its focus notification was not posted because
+no key window was available. It is not external-inspector, screen-reader,
+delivered-notification, OS-focus, or physical-desktop L3 evidence. Neither
+bounded observation promotes `accessibility` above **partial**; no dedicated
+accessibility-inspector app, screen-reader certification, or physical-desktop L3
+observation exists. Those gaps are listed at the end of this document.
 
 ## Core model
 
@@ -170,7 +179,7 @@ new root `moon.work` member is introduced.
 
 | Platform | Package | Native route | Portable fallback | Status |
 | --- | --- | --- | --- | --- |
-| macOS | `moui_sun/accessibility/macos` | Objective-C++ `NSAccessibilityElement`-style shim mapped to the bounded roles, states, bounds, labels/values, children, focus, and press-class actions | `native/sun_macos_accessibility_unavailable.c` reports typed `UnsupportedHost`/unavailable probes off macOS | Historical merged-main CI run `50534867927` observed compile/link and runtime probe available (`code 1`); no inspector/screen reader; **partial** |
+| macOS | `moui_sun/accessibility/macos` | Objective-C++ `NSAccessibilityElement`-style shim mapped to the bounded roles, states, bounds, labels/values, children, focus, and press-class actions | `native/sun_macos_accessibility_unavailable.c` reports typed `UnsupportedHost`/unavailable probes off macOS | Historical merged-main CI run `50534867927` observed compile/link and runtime probe available (`code 1`); PR CI run `52658097883` observed a bounded in-process NSAccessibilityElement query and AXPress action round trip on macOS `26.7.3` / AppKit `2685.70.102` (checksum `7673848980333538187`, repeat-stable, posted-only announcement, no inspector or screen reader, no physical-desktop L3); **partial** |
 | Windows | `moui_sun/accessibility/windows` | C++ COM `IRawElementProviderSimple`/`IRawElementProviderFragment`/`IRawElementProviderFragmentRoot` implementation with typed patterns and actions | `native/sun_windows_accessibility_unavailable.c` reports typed unavailable probes off Windows | Historical merged-main CI run `50534867927` observed compile/link and runtime probe available (`code 1`); no inspector/screen reader; **partial** |
 | Linux | `moui_sun/accessibility/linux` | System AT-SPI2 D-Bus object adapter through `libatspi`/GLib/D-Bus mapping roles, states, extents, actions, text/value, announcements, and focus | `native/sun_linux_accessibility_unavailable.c` reports typed unavailable probes when the AT-SPI runtime is absent | Historical merged-main CI run `50534867927` observed compile/link and runtime probe unavailable (`code 2`, `atspi_init returned 2`); local 2026-12-30 Xvfb/private-DBus GI GTK3/Atspi query and button-action round trip observed (checksum `8842732024795042871`); no dedicated inspector app, screen-reader certification, or physical-desktop L3; **partial** |
 | iOS | `moui_sun/accessibility/ios` | Objective-C++ `UIAccessibilityElement` subclass mapped to the bounded roles (16 traits), states, bounds, labels/values, children, focus, and press-class actions, linked into the simulator proof app | `native/sun_ios_accessibility_unavailable.c` reports typed `UnsupportedHost`/unavailable probes off the iPhone simulator SDK | Simulator build route checked in (`scripts/accessibility-ios/build-simulator.sh`); deterministic host proof 20/20 for iOS (80/80 across four platforms); compile/link observed only by the macOS CI iOS job; no inspector/screen reader; **partial** |
@@ -350,6 +359,83 @@ macOS CI iOS job; local Linux runs emit explicit `SKIP:` reports for both the
 accessibility build route and the simulator proof app build. No VoiceOver,
 inspector, or screen-reader behavior has been observed for iOS.
 
+### macOS NSAccessibility in-process query and action round trip
+
+The macOS build route compiles an Objective-C++ runtime harness
+(`scripts/accessibility-desktop/macos_runtime_probe.mm`) against the shared
+engine and the retained-element export in the macOS shim. The harness creates
+the shared engine with a deterministic three-node tree, publishes revision `1`
+through the bridge, and queries the retained `NSAccessibilityElement` objects
+directly through their AppKit accessibility attribute methods. The Node runner
+(`scripts/accessibility-desktop/macos-runtime-probe.mjs`) executes the compiled
+harness twice per invocation, validates each report against
+`scripts/accessibility-desktop/macos-runtime-schema.mjs`, and writes a summary
+with repeat identity. The strict validator
+(`scripts/accessibility-desktop/macos-runtime-validate.mjs`) accepts only a
+complete bounded observation or an explicit schema-valid `SKIP`, and always
+requires zero inspector/screen-reader/delivery/L3/gate/timing/superiority flags.
+
+The deterministic tree and observed NSAccessibilityElement attributes are:
+
+| Node | Role | AXLabel / description | AXFrame | AXChildren | AXEnabled | AXActions |
+| --- | --- | --- | --- | --- | --- | --- |
+| `window` | `AXWindow` | `MoUI Sun AX Probe` / empty | `[0, 0, 320, 240]` | `save`, `status` (object identity preserved) | `true` | none |
+| `save` | `AXButton` | `Save` / `Save changes` | `[10, 10, 80, 30]` | none | `true` | `AXPress`, `AXFocus` |
+| `status` | `AXStaticText` | `Status` / empty | `[10, 50, 180, 24]` | none | `true` | `AXFocus` |
+
+All three elements were retained `NSAccessibilityElement` instances with
+`isAccessibilityElement=true`, and the root children returned the exact
+retained button and label objects. The probe invoked
+`accessibilityPerformAction:@"AXPress"` on the retained button element. The
+shared engine action queue changed from `0` to `1` records (delta `1`), and the
+single queued record was revision `1`, node `save`, action code `0`, action
+name `press`, `hasValue=false`, value `null`. The portable tree stayed
+unchanged at revision `1` with `3` nodes before and after.
+
+Optional notification posting used `NSApplication` and a bounded window; the
+announcement notification was posted (`announcementPosted=true`) and the focus
+notification was not posted (`focusNotificationPosted=false`) because
+`NSApplication` had no key window. Delivery was not observed
+(`deliveryObserved=false`) under boundary
+`notification-posted-only-not-delivered-not-screen-reader-observed`.
+
+Two independent double-run invocations in PR CI run `52658097883` (macOS job
+attempt 1 `162959349523`, head
+`d71367d6659e34091f59012dcc783a5188f9ec2c`, base
+`22c4c3ef486182ad3ecf7b01fcb6294492bc8572`) produced four passed reports with
+identical normalized observations and checksum `7673848980333538187`; the
+probe step ran from `2026-12-30T01:53:39Z` to `2026-12-30T01:53:40Z`. The
+run's artifacts were `macos-runtime-ci` and `macos-runtime-ci-repeat`. Checked-in
+evidence is
+`tests/accessibility_desktop/evidence/2026-12-30-ci-run1.json` and
+`tests/accessibility_desktop/evidence/2026-12-30-ci-run2.json`, which validate
+as a repeat-stable pair with:
+
+```sh
+node scripts/accessibility-desktop/macos-runtime-validate.mjs \
+  tests/accessibility_desktop/evidence/2026-12-30-ci-run1.json \
+  --repeat tests/accessibility_desktop/evidence/2026-12-30-ci-run2.json
+```
+
+Job attempt 1's accessibility build, seam, probe, and artifact-upload steps all
+passed; the job later failed in the unrelated `Run macOS Sun host smokes` drag
+step (`exit=143`, timeout, missing recorded frames). This section records only
+the passed accessibility steps and artifact evidence; it does not claim the
+attempt-1 job or whole CI run was green.
+
+The CI macOS job runs the probe twice (two independent double-run pairs),
+validates each pair, requires repeat-identical normalized observations,
+checksums, and stable explicit `SKIP` values, and uploads the evidence under
+the `moui-sun-macos-accessibility-evidence` artifact. A host without the
+macOS/AppKit runtime emits an explicit concrete `SKIP` and never a fabricated
+pass; missing classes, publish rejection, missing attributes/actions, an
+unqueued action, or tree mutation fail closed with a real `FAILED` report.
+This evidence is bounded to in-process AppKit query/action behavior only; it
+does not claim an external accessibility inspector, screen-reader
+certification or interaction, delivered announcement/focus, OS focus delivery,
+physical-desktop L3, Windows runtime round trip, mobile bridges, timing, gate
+pass, or superiority.
+
 ### Linux AT-SPI2 query and action round trip
 
 The bounded Python GI probe adds live Linux AT-SPI2 evidence. The runner
@@ -430,21 +516,29 @@ accessibility seam package and simulator build route, the mock host contract,
 reproducible proof reports, bounded runtime availability probes, and a bounded
 live Linux AT-SPI2 query/action round trip under Xvfb and a private D-Bus
 session (a separate AT-SPI client inspected the live accessible tree and
-invoked a button action). The Linux observation carries the exact boundary
+invoked a button action), plus a bounded in-process macOS NSAccessibilityElement
+query and AXPress action round trip in PR CI. The Linux observation carries the
+exact boundary
 `xvfb-private-dbus-atspi2-round-trip-not-physical-desktop-not-screen-reader-certification`
-and does not promote `accessibility` above **partial**. It does not cover:
+and the macOS observation carries the exact boundary
+`macos-nsaccessibility-in-process-query-action-not-external-inspector-not-screen-reader-not-physical-desktop-L3`.
+Neither observation promotes `accessibility` above **partial**. Current
+evidence does not cover:
 
 - a dedicated accessibility-inspector application observation, screen-reader
   certification, or physical-desktop L3;
 - a real screen reader run, delivered announcement, OS focus event, or
   screen-reader-initiated action round trip;
-- a macOS or Windows runtime query/action round trip beyond their historical
-  availability probes;
+- a Windows runtime query/action round trip beyond its historical availability
+  probe, or an external-inspector/screen-reader/physical-desktop observation of
+  macOS NSAccessibility;
 - mobile accessibility bridges; or
 - screen-reader certification of any kind.
 
 Announcement and focus behavior is limited to what the desktop shims compiled
-and the deterministic engine seam tested. Do not promote an accessibility
+and the deterministic engine seam tested; on macOS the announcement notification
+was posted only, the focus notification was not posted without a key window,
+and delivery or OS focus was not observed. Do not promote an accessibility
 parity platform cell from this evidence.
 
 ## Remaining platform routes
@@ -454,7 +548,7 @@ are future work:
 
 | Platform | Expected bridge | Current status |
 | --- | --- | --- |
-| macOS | NSAccessibility | Adapter, compile/link, and availability probe observed in historical merged-main CI (`code 1` available); no inspector/screen-reader observation |
+| macOS | NSAccessibility | Adapter, compile/link, availability probe, and bounded in-process NSAccessibilityElement query/AXPress action round trip observed in PR CI run `52658097883` (macOS `26.7.3`, AppKit `2685.70.102`, checksum `7673848980333538187`, repeat-stable); announcement posted only, focus notification not posted without key window; no external inspector, screen-reader, delivered-notification, OS-focus, or physical-desktop L3 observation |
 | Windows | UI Automation (UIA) | COM provider, compile/link, and availability probe observed in historical merged-main CI (`code 1` available); no inspector/screen-reader observation |
 | Linux | AT-SPI2 | D-Bus adapter and compile/link observed in historical merged-main CI; runtime probe unavailable there (`code 2`, `atspi_init returned 2`); local bounded Xvfb/private-DBus GI GTK3/Atspi query and button-action round trip observed 2026-12-30; no dedicated inspector app, screen-reader certification, or physical-desktop L3 |
 | iOS | UIKit accessibility | `UIAccessibilityElement` seam checked in with simulator build route and deterministic host proof (20/20 iOS checks, 209/209 engine checks); simulator proof is non-gating and reports `skipped` with `SKIP:` when the UIKit host is not ready; no inspector/screen-reader observation |
@@ -469,4 +563,7 @@ observation covers live accessible-tree query and a client-initiated
 action/state-change round trip only; it does not satisfy the screen-reader or
 physical-desktop requirement. Mobile bridges remain future work, and
 announcement/focus behavior remains limited to the compiled and
-deterministically tested routes.
+deterministically tested routes. The macOS observation covers an in-process
+NSAccessibilityElement attribute query and an AXPress action queue round trip
+only; it does not satisfy external-inspector, screen-reader, delivered
+announcement/focus, OS focus, or physical-desktop requirements.
