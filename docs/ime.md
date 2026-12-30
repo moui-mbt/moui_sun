@@ -271,11 +271,38 @@ always remain false. Required markers cover commit/delete, cursor update,
 scroll anchor, scale/DPR anchor, and resize anchor; a missing required marker or
 forbidden failure marker fails instead of passing.
 
+## Bounded macOS AppKit external input-method probe
+
+The external-session probe is a separate, fail-closed attempt under boundary
+`macos-ci-appkit-nstextinputcontext-external-input-method-composition-not-candidate-ui-not-physical-desktop-L3`.
+`scripts/ime-macos/macos-external-ime-probe.mm` builds against the real Sun
+macOS shim (`moui_sun/input/ime/macos/native/macos_ime.mm`) and the shared
+`ime_engine.c`: it enumerates `TISCreateInputSourceList(NULL, true)`, selects
+only a composition-capable Japanese Kotoeri/RomajiTyping or Simplified Chinese
+Pinyin source, and feeds deterministic `NSEvent` keyDowns through
+`interpretKeyEvents:` to an `NSTextInputClient` whose callbacks are forwarded
+through `moui_macos_ime_native_map_raw` / `moui_macos_ime_native_anchor`.
+`scripts/ime-macos/macos-external-ime-probe.mjs` normalizes the raw report into
+the strict envelope validated by `scripts/ime-macos/validate-report.mjs`, which
+requires a real selected TIS source, nonzero marked/preedit and commit
+callbacks, normalized bridge events, repeat-identical checksums, verified
+source restoration, and bridge disposal. macOS CI builds the harness and runs
+it twice in independent `artifacts/ime-macos/run-a` and `run-b` directories
+under a five-minute timeout.
+
+This attempt is not evidence by itself: until a validated passed pair is
+recorded from the macOS CI job, external macOS input-method sessions remain
+unobserved and the probe emits an explicit prerequisite `SKIP:` (no
+composition-capable source, failed key delivery, or no marked/commit
+callbacks) instead of a pass. Candidate-window UI rendering, physical-desktop
+L3, full IME parity, and other languages are not claimed either way.
+
 The Node validator and runner tests are:
 
 ```sh
 node --test scripts/ime-desktop/validate-report.test.mjs
 node --test scripts/ime-desktop/run-macos-smoke.test.mjs
+node --test tests/ime_macos_probe/validate-report.test.mjs tests/ime_macos_probe/macos-external-ime-probe.test.mjs
 ```
 
 They reject malformed reports, fabricated passes from skipped hosts, missing
@@ -681,7 +708,7 @@ display-server sessions must emit an explicit `SKIP:` reason.
 
 | Platform | Route checked in | Current status |
 | --- | --- | --- |
-| macOS | `NSTextInputClient` adapter, build route, existing fixture smoke, strict smoke wrapper | Partial; historical pre-final PR #36 CI run 50618941578 macOS job 156195088591 observed build/link and fixture smoke pass with required AppKit markers and composition visual marker under `behavior-evidence-not-physical-desktop-L3`; external input-method session, candidate UI rendering, and physical-desktop L3 remain unobserved |
+| macOS | `NSTextInputClient` adapter, build route, existing fixture smoke, strict smoke wrapper, bounded AppKit external input-method probe attempt | Partial; historical pre-final PR #36 CI run 50618941578 macOS job 156195088591 observed build/link and fixture smoke pass with required AppKit markers and composition visual marker under `behavior-evidence-not-physical-desktop-L3`; the external probe (`scripts/ime-macos/macos-external-ime-probe.mm` + Node runner + strict validator, macOS CI double-run) attempts a real TIS-selected composition transaction through `interpretKeyEvents:` and emits an explicit prerequisite `SKIP:` when no composition-capable source or callback evidence exists, so no external input-method session, candidate UI rendering, or physical-desktop L3 is claimed until a validated passed pair is recorded from the macOS CI job |
 | Windows | IMM32/WndProc adapter, MSVC build route, deterministic seam, bounded hidden-window IMM32 probe | Partial; historical pre-final PR #36 CI run 50618941578 Windows job 156195089218 observed build/link and deterministic seams while the runtime API probe explicitly skipped (Win32 IMM32/User32 DLL unavailable to probe); PR #115 CI run 52706048665 Windows job 163116753110 at head 4b157a7e and artifact 18222721264 observed a real hidden HWND/HIMC, Sun shim attach/dispatch/mapping/disposal and zero-leak cleanup across two independent double-run invocations, with repeat-identical checksum `cb31e59a9122848c84ce17786a57e24c12146206f1047a3ae1e34137f392f6cd`; `ImmSetCompositionStringW` returned true for `é` but `ImmGetCompositionStringW(GCS_COMPSTR)` read back `""` (`0` UTF-16 units, cursor `0`) while external enumeration found current KLID `00000411` (`ImmIsIME=true`, `ImmGetIMEFileNameW=""`), `loadedImeLayoutCount=0`, and one active TSF `Microsoft IME` profile, so the run failed closed as an honest prerequisite SKIP at `windows-composition-ime`, with external present-but-no-deterministic-focus/key-injection SKIP; no Windows runtime composition, external IME/TSF session, candidate UI, physical-desktop L3, or full parity is claimed |
 | Linux | GTK3 IM context adapter, system GTK/GLib build route, deterministic seam, bounded Python GI GTK3/IBus private-session probe, bounded Sun C-shim GTK3 IM-context/IBus probe | Partial; historical pre-final PR #36 CI run 50618941578 Linux job 156195088929 observed build/link and deterministic seams while the runtime API probe explicitly skipped (GTK initialization failed: no display server or usable GTK IM context runtime available); the bounded 2026-12-30 Python GI probe observed a real GTK3 IM-context + IBus simple-engine preedit/commit/cancel transaction under Xvfb/private D-Bus (checksum `8d53c3246b76d6159c10d890b76b54c9c28cab923c41f6979949376ff9746ee7`); the bounded 2026-12-30 C-shim probe in PR CI run `52712164667` Linux job `163136865138` (artifact `18223719921`) drove the Sun C shim's own `GtkIMContext` via its probe-only context/state hooks and `moui_linux_ime_native_reset` through real X11 key events and IBus `Simple` engine in four private sessions with preedit/commit/entry changes, Escape/reset cancel without committing, mapped shim statuses, identical observations checksum `c284351f32cd6dc8e5d25835cfa40f60ae578edd9b5fd02171936e6e4323abac`, and complete cleanup; candidate UI, physical-desktop L3, external macOS/Windows sessions, mobile input parity, timing, gate pass, superiority, and full IME/GTK parity remain unobserved |
 | iOS | None | Mobile IME bridge absent |
