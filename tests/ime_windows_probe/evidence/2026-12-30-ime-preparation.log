@@ -1,10 +1,10 @@
-[2026-12-30T06:03:05.865Z] host: Microsoft Windows Server 2022 Datacenter 10.0.20348; UI language en-US; PowerShell 5.1.20348.6016 (Desktop)
-[2026-12-30T06:03:06.725Z] Windows Update service: Stopped, start type Disabled
-[2026-12-30T06:03:11.517Z] ja-JP capabilities before install: Language.Basic~~~ja-JP~0.0.1.0=NotPresent; Language.Handwriting~~~ja-JP~0.0.1.0=NotPresent; Language.OCR~~~ja-JP~0.0.1.0=NotPresent; Language.Speech~~~ja-JP~0.0.1.0=NotPresent; Language.TextToSpeech~~~ja-JP~0.0.1.0=NotPresent
-[2026-12-30T06:03:11.517Z] installing Language.Basic~~~ja-JP~0.0.1.0 with 120 s timeout
-[2026-12-30T06:03:58.148Z] Language.Basic~~~ja-JP~0.0.1.0 completed: Name : State : RestartNeeded : False RunspaceId : 1e2456b1-656c-4208-adb3-edab43f22fd4
-[2026-12-30T06:03:58.503Z] ja-JP capabilities after install: Language.Basic~~~ja-JP~0.0.1.0=Installed; Language.Handwriting~~~ja-JP~0.0.1.0=NotPresent; Language.OCR~~~ja-JP~0.0.1.0=NotPresent; Language.Speech~~~ja-JP~0.0.1.0=NotPresent; Language.TextToSpeech~~~ja-JP~0.0.1.0=NotPresent
-[2026-12-30T06:03:58.509Z] Microsoft Japanese IME TSF profile registry key present: True
-[2026-12-30T06:03:58.656Z] user languages before: en-US[0409:00000409]
-[2026-12-30T06:03:59.199Z] user languages after: en-US; ja; [; 0409:00000409, 0411:{03B5835F-F03C-411B-9CE2-AA23E1171E36}{A76C93D9-5523-4E90-AAFA-4DB112F9AC76}; ]
-[2026-12-30T06:03:59.201Z] preparation finished; the native probe still verifies layout 00000411, real IME presence, and composition capability before round trip
+[2026-12-30T07:51:21.919Z] host: Microsoft Windows Server 2022 Datacenter 10.0.20348; UI language en-US; PowerShell 5.1.20348.6016 (Desktop)
+[2026-12-30T07:51:22.641Z] Windows Update service: Stopped, start type Disabled
+[2026-12-30T07:51:25.611Z] ja-JP capabilities before install: Language.Basic~~~ja-JP~0.0.1.0=NotPresent; Language.Handwriting~~~ja-JP~0.0.1.0=NotPresent; Language.OCR~~~ja-JP~0.0.1.0=NotPresent; Language.Speech~~~ja-JP~0.0.1.0=NotPresent; Language.TextToSpeech~~~ja-JP~0.0.1.0=NotPresent
+[2026-12-30T07:51:25.611Z] installing Language.Basic~~~ja-JP~0.0.1.0 with 120 s timeout
+[2026-12-30T07:52:03.960Z] Language.Basic~~~ja-JP~0.0.1.0 completed: Name : State : RestartNeeded : False RunspaceId : 5e81c861-d64f-402c-bdbb-8a117032774f
+[2026-12-30T07:52:04.554Z] ja-JP capabilities after install: Language.Basic~~~ja-JP~0.0.1.0=Installed; Language.Handwriting~~~ja-JP~0.0.1.0=NotPresent; Language.OCR~~~ja-JP~0.0.1.0=NotPresent; Language.Speech~~~ja-JP~0.0.1.0=NotPresent; Language.TextToSpeech~~~ja-JP~0.0.1.0=NotPresent
+[2026-12-30T07:52:04.554Z] Microsoft Japanese IME TSF profile registry key present: True
+[2026-12-30T07:52:04.679Z] user languages before: en-US[0409:00000409]
+[2026-12-30T07:52:05.163Z] user languages after: en-US; ja; [; 0409:00000409, 0411:{03B5835F-F03C-411B-9CE2-AA23E1171E36}{A76C93D9-5523-4E90-AAFA-4DB112F9AC76}; ]
+[2026-12-30T07:52:05.174Z] preparation finished; the native probe still verifies layout 00000411, real IME presence, and composition capability before round trip

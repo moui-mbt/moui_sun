@@ -13,16 +13,19 @@ seams, and the macOS fixture smoke recorded the required AppKit
 composition probe observed a real GTK IM-context composition transaction on
 2026-12-30 under Xvfb and a private D-Bus session (see "Bounded Linux GTK3 +
 IBus composition probe" below). A bounded Windows hidden-window IMM32 API
-attempt also ran on 2026-12-30 under the fail-closed boundary
+probe also ran on 2026-12-30 under the fail-closed boundary
 `windows-hidden-window-imm32-himc-composition-string-roundtrip-not-external-ime-not-tsf-session-not-candidate-ui-not-physical-desktop-L3`:
-it obtained a real hidden HWND/HIMC and exercised the Sun shim, but
+it obtained a real hidden HWND/HIMC and exercised the Sun shim, but the runner
+exposed only a TSF Microsoft IME with no legacy IMM32 IME module
+(`ImmGetIMEFileNameW` empty, `loadedImeLayoutCount=0`) and
 `ImmGetCompositionStringW(GCS_COMPSTR)` returned the empty string (`0` UTF-16
-units) after `ImmSetCompositionStringW(SCS_SETSTR)` returned true, and the
-external IME/TSF session emitted an explicit SKIP, so the run failed closed
-and no Windows runtime composition is claimed. No external macOS
-input-method session, real Windows IMM32/TSF composition session,
-candidate-window UI rendering, or physical-desktop L3 presentation has been
-observed.
+units) after `ImmSetCompositionStringW(SCS_SETSTR)` returned true. The probe
+therefore emitted an explicit fail-closed prerequisite SKIP at
+`windows-composition-ime` (not a pass), while the external IME/TSF session
+also emitted an explicit SKIP; no Windows runtime composition is claimed. No
+external macOS input-method session, real Windows IMM32/TSF composition
+session, candidate-window UI rendering, or physical-desktop L3 presentation
+has been observed.
 
 PR #36 later merged in commit `4fe0a15f074b7308f4b3d7ba056313dbadefbf6d`; its
 final PR head `398a16fb770d030ac69cc8f6c9ccf85e25208ae3` passed CI run
@@ -429,21 +432,24 @@ timing, gate-pass, or superiority claim is made.
 
 ## Bounded Windows hidden-window IMM32 composition probe attempt
 
-On 2026-12-30, Windows PR CI run `52691132242` at head
-`265f632ceb2e26688a01ec1fe345e1f5be597052` (slice on base
-`9e10997406c239f476691787cac686ec0cceae25`; job `163067929566`, artifact
-`18215264781`, artifact digest
-`sha256:e10eb4d704a8a4646656d1de1cd02af827c11bcdd8b44b17527eee14dda07424`)
-exercised the bounded hidden-window probe fail-closed. The runner was
-`GitHub Actions 1000004915` on `win22` image `20261213.394.1`, Microsoft
-Windows Server 2022 Datacenter `10.0.20348` build `20348`, `X64`.
+On 2026-12-30, Windows PR CI run `52706048665` at head
+`4b157a7e646bf3f400e165936e73c151d6fdeac5` (slice on base
+`1586b7c4793a2e3c66ab61ca7036c4f29d9468f0`; `Windows Sun lab` job
+`163116753110` succeeded; artifact `18222721264`, size `403234` bytes,
+digest
+`sha256:fd52a37135c18fcf4c0e2d60db8cb40c96769a637847125d7b635c69b87cdb4f`,
+created `2026-12-30T07:52:18Z`, expires `2027-03-30T07:48:23Z`) exercised
+the bounded hidden-window probe fail-closed as an honest TSF-only IMM32
+composition prerequisite SKIP. The runner was `GitHub Actions 1000004977` on
+`win22` image `20261213.394.1`, Microsoft Windows Server 2022 Datacenter
+`10.0.20348` build `20348`, `X64`.
 
-The 8-minute preparation step completed in about 55 seconds and did not time
-out. PowerShell reported `5.1.20348.6016 (Desktop)`; Windows Update service
-was `Stopped` with start type `Disabled`; `Language.Basic~~~ja-JP~0.0.1.0`
-changed from `NotPresent` to `Installed`; the Microsoft Japanese IME TSF
-profile registry key was present; and the user language list gained
-`ja-JP` tip
+The 8-minute preparation step completed in about 43 seconds
+(`07:51:21Z`-`07:52:05Z`) and did not time out. PowerShell reported
+`5.1.20348.6016 (Desktop)`; Windows Update service was `Stopped` with start
+type `Disabled`; `Language.Basic~~~ja-JP~0.0.1.0` changed from `NotPresent` to
+`Installed`; the Microsoft Japanese IME TSF profile registry key was present;
+and the user language list gained `ja-JP` tip
 `0411:{03B5835F-F03C-411B-9CE2-AA23E1171E36}{A76C93D9-5523-4E90-AAFA-4DB112F9AC76}`.
 Handwriting, OCR, Speech, and TextToSpeech ja-JP capabilities remained
 `NotPresent`.
@@ -481,33 +487,46 @@ does not claim composition. The native probe then observed:
   unregistered the window, detached the bridge handle, and recorded zero
   leaked bridge handles, windows, window classes, and HIMC contexts.
 
-The top-level report is `status=failed` with reason
-`ImmGetCompositionStringW(GCS_COMPSTR) did not return the set UTF-16 composition string`,
-`failureStage=composition`, `observation=null`, and
-`observationChecksum=null`; repeat requested `2`, attempted `1`, passed `0`,
-`identical=false`. Because run-a failed closed, CI stopped before run-b and
-the artifact contains no repeat pass or checksum. The strict validator rejects
-the failed report by design and exits `1`; the build report validates as
-`passed`. Raw evidence is checked in under
-`tests/ime_windows_probe/evidence/` with raw SHA-256s for the top report
-`0ebc5973e4f7435cf0560456d226098e585475b11ca7991ec0f4c9f025e22df7`,
-native report
-`0573dbbcc5d7e2534aec56b47a62c3c6337c0bd16095a55ea86f9427c6903587`,
-build report
-`5b78067b1c3de4be5c4b5d18949292430fb1591f7da85aeb1c25be5aea8a8b5f`,
-environment
-`d5268cfec3bdea4b0d079476ce272366c90454d1cb6df21de9f9bbb27e5d4aac`,
-and preparation log
-`e559b364ba037f02ee6d0af018ae5d8ca59cd5b8ac031a97266bc507e26216fe`.
+The active `0411` profile is TSF `Microsoft IME` with no legacy IMM32 IME
+module (`ImmGetIMEFileNameW` empty, `loadedImeLayoutCount=0`), so it is not a
+composition-capable IMM32 prerequisite. Because `ImmSetCompositionStringW`
+returned true while `ImmGetCompositionStringW(GCS_COMPSTR)` read back empty
+(`0` UTF-16 units, cursor `0`), the native probe failed closed as an honest
+prerequisite SKIP at `windows-composition-ime` with reason
+`SKIP: Windows IMM32 composition prerequisite unavailable: active TSF Microsoft IME has no legacy IMM32 IME module (ImmGetIMEFileNameW empty, loadedImeLayoutCount 0); ImmSetCompositionStringW(SCS_SETSTR) returned true and ImmGetCompositionStringW(GCS_COMPSTR) read back empty (0 UTF-16 units) with current KLID 00000411 and ImmIsIME true; external focus and key injection unavailable on this runner`.
+It keeps normalized API-only HWND/HIMC/shim observations in the report but
+never promotes empty readback to passed; a legacy IMM32 module with a
+non-empty `ImmGetIMEFileNameW` and mismatched readback remains `failed`.
 
-This is a bounded API-only failed attempt under
+The top-level reports for both independent runner invocations (`run-a` and
+`run-b`, each with two native runs) are `status=skipped`,
+`skippedStage=windows-composition-ime`, `failureStage=null`, with retained
+normalized observation fields and
+`observationChecksum=cb31e59a9122848c84ce17786a57e24c12146206f1047a3ae1e34137f392f6cd`;
+repeat requested `2`, attempted `2`, passed `0`, `identical=true`,
+`observationFieldsIdentical=true`, `checksumIdentical=true`; all claim flags
+are `false`. Both strict validator runs accept the reports with exit `0`, and
+the build report validates as `passed`. All four native reports are
+byte-identical with SHA-256
+`ff74ba53b73fea150390116a33110bd76b7de336b1593e0428312786db5b5c9a`. Raw
+evidence is checked in under `tests/ime_windows_probe/evidence/`:
+`2026-12-30-run-a-report.json` (SHA-256
+`660ca1bdab0ee75cbedd7524bb115190e09da39b7e84924c517e10ea174557bf`),
+`2026-12-30-run-b-report.json` (`2776179d7ebdd9c56f02c0aa2f9251e926492cb5c8c64b96f12d6c2130f86f16`),
+`2026-12-30-run-a-native-report.json` (`ff74ba53b73fea150390116a33110bd76b7de336b1593e0428312786db5b5c9a`),
+`2026-12-30-build-report.json` (`2598915f42ab613b49c01fb1056c91ee61c0d4521919fcbd4c83a420e6361cba`),
+`2026-12-30-environment.json` (`47ab27ff8a82e64552703121960004b9b2c349931be6cc10a1540e7a69171e50`),
+`2026-12-30-ime-preparation.log` (`a88d848798647d7e0cf8052057df363f986eae3e1d6aca5918e2b95f628cb68f`),
+and `2026-12-30-repeat.md` (double-run repeat record).
+
+This is a bounded API-only fail-closed TSF-only prerequisite SKIP under
 `windows-hidden-window-imm32-himc-composition-string-roundtrip-not-external-ime-not-tsf-session-not-candidate-ui-not-physical-desktop-L3`.
 It observed real HWND/HIMC acquisition, shim dispatch/mapping/disposal,
 external layout/TSF enumeration with an explicit SKIP, and complete cleanup,
-but the OS composition readback was empty so the composition-string round trip
-failed closed. It does not claim runtime composition, an external Windows
-IME/TSF session, candidate-window UI rendering, physical-desktop L3, full IME
-parity, timing, gate pass, or superiority.
+but OS composition readback returned empty so the composition-string round
+trip is not observed. It does not claim runtime composition, an external
+Windows IME/TSF session, candidate-window UI rendering, physical-desktop L3,
+full IME parity, timing, gate pass, or superiority.
 
 ## Evidence boundary
 
@@ -517,13 +536,17 @@ pure-C engine, checked-in desktop adapter packages and build routes,
 deterministic seam/proof reports, explicit SKIP handling, the bounded macOS
 fixture-hosted composition-visual markers, and the bounded 2026-12-30 Linux
 GTK3/IBus Xvfb/private-DBus composition observation, plus the bounded
-fail-closed Windows hidden-window IMM32 attempt that observed a real
-HWND/HIMC, Sun shim dispatch and cleanup, and an explicit external IME/TSF
-SKIP while OS composition readback was empty. It does not claim:
+fail-closed Windows hidden-window IMM32 TSF-only prerequisite SKIP that
+observed a real HWND/HIMC, Sun shim dispatch/mapping/disposal and cleanup,
+external layout/TSF enumeration with explicit SKIP, while OS composition
+readback was empty on a TSF Microsoft IME with no legacy IMM32 IME module.
+It does not claim:
 
 - real Windows IMM32 or TSF input-method composition observed at runtime; the
-  Windows hidden-window composition-string set/readback equality failed closed
-  with an empty observed composition string;
+  Windows hidden-window probe's OS composition readback returned empty (`0`
+  UTF-16 units) on a TSF-only Microsoft IME with no legacy IMM32 IME module
+  (`ImmGetIMEFileNameW` empty, `loadedImeLayoutCount=0`), so it emitted an
+  explicit prerequisite SKIP at `windows-composition-ime` rather than a pass;
 - an external macOS input-method session, the Linux C shim's runtime
   composition route, candidate-window UI rendering (including IBus candidate
   UI);
@@ -532,24 +555,26 @@ SKIP while OS composition readback was empty. It does not claim:
   parity capability cells; or
 - mobile IME bridges for iOS, Android, or HarmonyOS.
 
-Compile/link, mapping tables, deterministic seams, and native API availability
-probes are never counted as platform IME runtime observations. Missing SDKs,
-input methods, or display-server sessions must emit an explicit `SKIP:` reason.
+Compile/link, mapping tables, deterministic seams, native API availability
+probes, and API-only HWND/HIMC/shim dispatch observations are never counted as
+platform IME runtime composition. Missing SDKs, input methods, or
+display-server sessions must emit an explicit `SKIP:` reason.
 
 ## Remaining platform routes
 
 | Platform | Route checked in | Current status |
 | --- | --- | --- |
 | macOS | `NSTextInputClient` adapter, build route, existing fixture smoke, strict smoke wrapper | Partial; historical pre-final PR #36 CI run 50618941578 macOS job 156195088591 observed build/link and fixture smoke pass with required AppKit markers and composition visual marker under `behavior-evidence-not-physical-desktop-L3`; external input-method session, candidate UI rendering, and physical-desktop L3 remain unobserved |
-| Windows | IMM32/WndProc adapter, MSVC build route, deterministic seam, bounded hidden-window IMM32 probe | Partial; historical pre-final PR #36 CI run 50618941578 Windows job 156195089218 observed build/link and deterministic seams while the runtime API probe explicitly skipped (Win32 IMM32/User32 DLL unavailable to probe); PR #115 CI run 52691132242 Windows job 163067929566 at head 265f632 and artifact 18215264781 observed the hidden HWND/HIMC acquire, shim dispatch/mapping/disposal, external layout/TSF enumeration with exact present-but-no-focus/key-injection SKIP, and zero-leak cleanup, while `ImmSetCompositionStringW` returned true but `ImmGetCompositionStringW(GCS_COMPSTR)` read back `""` (`0` UTF-16 units, cursor `0`), so the run failed closed at composition readback with no repeat checksum; no Windows runtime composition, external IME/TSF session, candidate UI, physical-desktop L3, or full parity is claimed |
+| Windows | IMM32/WndProc adapter, MSVC build route, deterministic seam, bounded hidden-window IMM32 probe | Partial; historical pre-final PR #36 CI run 50618941578 Windows job 156195089218 observed build/link and deterministic seams while the runtime API probe explicitly skipped (Win32 IMM32/User32 DLL unavailable to probe); PR #115 CI run 52706048665 Windows job 163116753110 at head 4b157a7e and artifact 18222721264 observed a real hidden HWND/HIMC, Sun shim attach/dispatch/mapping/disposal and zero-leak cleanup across two independent double-run invocations, with repeat-identical checksum `cb31e59a9122848c84ce17786a57e24c12146206f1047a3ae1e34137f392f6cd`; `ImmSetCompositionStringW` returned true for `é` but `ImmGetCompositionStringW(GCS_COMPSTR)` read back `""` (`0` UTF-16 units, cursor `0`) while external enumeration found current KLID `00000411` (`ImmIsIME=true`, `ImmGetIMEFileNameW=""`), `loadedImeLayoutCount=0`, and one active TSF `Microsoft IME` profile, so the run failed closed as an honest prerequisite SKIP at `windows-composition-ime`, with external present-but-no-deterministic-focus/key-injection SKIP; no Windows runtime composition, external IME/TSF session, candidate UI, physical-desktop L3, or full parity is claimed |
 | Linux | GTK3 IM context adapter, system GTK/GLib build route, deterministic seam, bounded Python GI GTK3/IBus private-session probe | Partial; historical pre-final PR #36 CI run 50618941578 Linux job 156195088929 observed build/link and deterministic seams while the runtime API probe explicitly skipped (GTK initialization failed: no display server or usable GTK IM context runtime available); the bounded 2026-12-30 probe observed a real GTK3 IM-context + IBus simple-engine preedit/commit/cancel transaction under Xvfb/private D-Bus (checksum `8d53c3246b76d6159c10d890b76b54c9c28cab923c41f6979949376ff9746ee7`), but the native C shim runtime route, candidate UI, physical-desktop L3, and full IME/GTK parity remain unobserved |
 | iOS | None | Mobile IME bridge absent |
 | Android | None | Mobile IME bridge absent |
 | HarmonyOS | None | Mobile IME bridge absent |
 
 The matrix, parity cells, and capability statuses remain unchanged; `inputIme`
-and scorecard `inputImage` stay `partial`. The bounded Linux observation does
-not promote other platforms or a full parity cell. Promotion of `inputIme` or
-any capability cell requires observed real platform composition evidence with
-the corresponding host route, input method, and anchor/commit behavior, not
-merely a compiled shim or deterministic report.
+and scorecard `inputImage` stay `partial`. The bounded Linux observation and
+Windows prerequisite SKIP do not promote other platforms or a full parity
+cell. Promotion of `inputIme` or any capability cell requires observed real
+platform composition evidence with the corresponding host route, input method,
+and anchor/commit behavior, not merely a compiled shim, API-only HWND/HIMC/shim
+observation, or deterministic report.

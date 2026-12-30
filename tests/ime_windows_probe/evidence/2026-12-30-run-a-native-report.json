@@ -6,8 +6,8 @@
   "source": "scripts/ime-windows/windows-imm32-composition-probe.cpp",
   "buildRoute": "scripts/ime-windows/build-windows-probe.ps1",
   "evidenceBoundary": "windows-hidden-window-imm32-himc-composition-string-roundtrip-not-external-ime-not-tsf-session-not-candidate-ui-not-physical-desktop-L3",
-  "status": "failed",
-  "reason": "ImmGetCompositionStringW(GCS_COMPSTR) did not return the set UTF-16 composition string",
+  "status": "skipped",
+  "reason": "SKIP: Windows IMM32 composition prerequisite unavailable: active TSF Microsoft IME has no legacy IMM32 IME module (ImmGetIMEFileNameW empty, loadedImeLayoutCount 0); ImmSetCompositionStringW(SCS_SETSTR) returned true and ImmGetCompositionStringW(GCS_COMPSTR) read back empty (0 UTF-16 units) with current KLID 00000411 and ImmIsIME true; external focus and key injection unavailable on this runner",
   "observation": {
     "platform": "windows",
     "probe": {
