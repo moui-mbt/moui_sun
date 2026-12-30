@@ -53,6 +53,10 @@ jobs:
         with:
           node-version: "22"
 
+      - name: Test MoonBit installer pipeline safety
+        shell: bash
+        run: node --test scripts/install-moonbit.test.mjs
+
       - name: Update MoonBit registry
         shell: bash
         run: sh scripts/ci-moon-update.sh
