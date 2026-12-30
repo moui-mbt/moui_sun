@@ -546,6 +546,16 @@ composition prerequisite SKIP. The runner was `GitHub Actions 1000004977` on
 `win22` image `20261213.394.1`, Microsoft Windows Server 2022 Datacenter
 `10.0.20348` build `20348`, `X64`.
 
+PR #115's final-head CI run `52711599106` at code head
+`5b41f830bb71aaf6bd43ef1ab78e7171d5ecfe62` completed successfully with
+`Windows Sun lab` job `163144893814`; artifact `18223344752` (`403234` bytes,
+digest
+`sha256:21ce193f9a71b26ab7b216ef5e8933c67e259c9f7ed7c76253111fd78fac8c8c`,
+created `2026-12-30T08:33:33Z`) carried run-a/run-b reports that validate as
+skipped and reproduce the same repeat-identical normalized observation
+checksum
+`cb31e59a9122848c84ce17786a57e24c12146206f1047a3ae1e34137f392f6cd`.
+
 The 8-minute preparation step completed in about 43 seconds
 (`07:51:21Z`-`07:52:05Z`) and did not time out. PowerShell reported
 `5.1.20348.6016 (Desktop)`; Windows Update service was `Stopped` with start
