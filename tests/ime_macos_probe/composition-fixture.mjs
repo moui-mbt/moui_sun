@@ -28,6 +28,9 @@ export const NO_SOURCE_SKIP_REASON = `SKIP: ${NO_SOURCE_REASON_DETAIL}`;
 export const PLATFORM_REASON_DETAIL =
   "macOS AppKit/TIS external input-method probe requires macOS; current host is linux";
 export const PLATFORM_SKIP_REASON = `SKIP: ${PLATFORM_REASON_DETAIL}`;
+export const APPKIT_INIT_REASON_DETAIL =
+  "AppKit window, key responder, or NSTextInputContext could not be activated in the macOS session";
+export const APPKIT_INIT_SKIP_REASON = `SKIP: ${APPKIT_INIT_REASON_DETAIL}`;
 export const FAILURE_DETAIL =
   "synthetic keyDown sequence produced no nonzero marked/preedit callback or commit text";
 
@@ -468,6 +471,37 @@ export function makeRawSkippedNoSource({ skipEvidence = makeNoSourceSkipEvidence
   };
 }
 
+export function makeAppkitInitSkipEvidence(overrides = {}) {
+  return {
+    enumerationAttempted: false,
+    enumerationMethod:
+      "not attempted: AppKit window/session prerequisite failed",
+    reasonDetail: APPKIT_INIT_REASON_DETAIL,
+    currentSource: null,
+    enumeratedSources: [],
+    compositionCandidates: [],
+    selectionAttempts: [],
+    enableRestores: [],
+    selectedCandidate: null,
+    keyEventsAttempted: [],
+    observedCallbackCounts: makeEmptyCallbackCounts(),
+    cleanup: makeCleanup(),
+    ...overrides,
+  };
+}
+
+export function makeRawSkippedAppkitInit({
+  skipEvidence = makeAppkitInitSkipEvidence(),
+  ...overrides
+} = {}) {
+  return makeRawSkippedNoSource({
+    skipEvidence,
+    stage: "appkit-init",
+    reason: APPKIT_INIT_SKIP_REASON,
+    ...overrides,
+  });
+}
+
 export function makeSkippedNoSourceReport({
   runId = "run-1",
   generatedAt = "2026-12-30T00:00:00.000Z",
@@ -493,6 +527,18 @@ export function makeSkippedNoSourceReport({
     failureEvidence: null,
     ...overrides,
   };
+}
+
+export function makeSkippedAppkitInitReport({
+  skipEvidence = makeAppkitInitSkipEvidence(),
+  ...overrides
+} = {}) {
+  return makeSkippedNoSourceReport({
+    skipEvidence,
+    stage: "appkit-init",
+    reason: APPKIT_INIT_SKIP_REASON,
+    ...overrides,
+  });
 }
 
 export function makePlatformSkipEvidence(overrides = {}) {

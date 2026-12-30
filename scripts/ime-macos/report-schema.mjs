@@ -352,6 +352,9 @@ export const RECT_KEYS = Object.freeze(["x", "y", "width", "height"]);
 export const CLEANUP_KEYS = Object.freeze([
   "contextDeactivated",
   "inputContextCleared",
+  // firstResponderCleared proves the probe client no longer owns the
+  // window's first-responder slot after active clearing. A nil or window
+  // responder is acceptable; requiring nil is not.
   "firstResponderCleared",
   "windowClosed",
   "clientDetached",

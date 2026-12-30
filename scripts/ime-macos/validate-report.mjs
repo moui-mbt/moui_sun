@@ -1023,6 +1023,8 @@ function validateFrameAnchor(frameAnchor, file) {
 
 function validateCleanup(cleanup, file, label, requireComplete = true) {
   requireKeys(cleanup, CLEANUP_KEYS, file, label);
+  // firstResponderCleared records the probe client identity proof
+  // (window.firstResponder !== client), not that the slot must equal nil.
   for (const key of [
     "contextDeactivated",
     "inputContextCleared",
