@@ -1,0 +1,455 @@
+{
+  "schemaVersion": 1,
+  "kind": "moui-sun-accessibility-windows-uia-roundtrip",
+  "status": "passed",
+  "evidenceBoundary": "windows-uia-provider-in-process-query-invoke-not-uia-client-not-inspector-not-screen-reader-not-physical-desktop-L3",
+  "generatedAt": "2026-12-30T04:36:23.592Z",
+  "runId": "run-2",
+  "stage": null,
+  "reason": "in-process Windows UIA provider properties, fragment navigation, typed Invoke/Toggle/Value patterns, and shared-engine action queue observed through COM providers; portable tree unchanged; no UIA client, inspector, screen reader, host HWND, OS focus, or physical-desktop L3 observation claimed",
+  "command": "artifacts/accessibility-hosts/windows-uia-roundtrip-probe.exe --run-id run-2",
+  "environment": {
+    "platform": "windows",
+    "probeProcess": "windows-uia-roundtrip-probe.exe",
+    "processId": 7248,
+    "providerInProcess": true,
+    "separateUiaClientProcess": false,
+    "separateInspectorProcess": false,
+    "separateScreenReaderProcess": false,
+    "cleanupComplete": true
+  },
+  "observation": {
+    "versions": {
+      "windows": {
+        "productName": "Windows Server 2022 Datacenter",
+        "displayVersion": "21H2",
+        "version": "10.0.20348",
+        "build": "20348.6019",
+        "architecture": "x64"
+      },
+      "com": {
+        "initialized": true,
+        "apartment": "STA",
+        "coInitializeExResult": "S_OK",
+        "oleaut32": {
+          "dllName": "OleAut32.dll",
+          "loadable": true,
+          "fileVersion": "6.2.20348.5866",
+          "modulePath": "C:\\Windows\\System32\\OLEAUT32.dll"
+        }
+      },
+      "uiautomationCore": {
+        "dllName": "UIAutomationCore.dll",
+        "loadable": true,
+        "fileVersion": "7.2.20348.3692",
+        "productVersion": "10.0.20348.3692",
+        "modulePath": "C:\\Windows\\SYSTEM32\\UIAutomationCore.dll"
+      }
+    },
+    "queryInterface": {
+      "rootFragmentRoot": "S_OK",
+      "rootFragment": "S_OK",
+      "rootSimple": "S_OK",
+      "buttonFragmentRoot": "E_NOINTERFACE",
+      "buttonFragment": "S_OK",
+      "buttonSimple": "S_OK",
+      "buttonInvoke": "S_OK",
+      "toggleToggle": "S_OK",
+      "valueValue": "S_OK"
+    },
+    "providerProperties": {
+      "root": {
+        "name": "MoUI Sun UIA Probe",
+        "automationId": "root",
+        "controlType": 50032,
+        "isEnabled": true,
+        "isKeyboardFocusable": true,
+        "bounds": {
+          "left": 0,
+          "top": 0,
+          "width": 360,
+          "height": 140
+        },
+        "propertyQueryHr": "S_OK",
+        "boundingRectangleHr": "S_OK"
+      },
+      "button": {
+        "name": "Activate probe",
+        "automationId": "button.invoke",
+        "controlType": 50000,
+        "isEnabled": true,
+        "isKeyboardFocusable": true,
+        "bounds": {
+          "left": 0,
+          "top": 0,
+          "width": 360,
+          "height": 34
+        },
+        "propertyQueryHr": "S_OK",
+        "boundingRectangleHr": "S_OK"
+      },
+      "toggle": {
+        "name": "Probe toggle",
+        "automationId": "node.toggle",
+        "controlType": 50000,
+        "isEnabled": true,
+        "isKeyboardFocusable": true,
+        "bounds": {
+          "left": 0,
+          "top": 40,
+          "width": 360,
+          "height": 28
+        },
+        "propertyQueryHr": "S_OK",
+        "boundingRectangleHr": "S_OK"
+      },
+      "value": {
+        "name": "Probe value",
+        "automationId": "node.value",
+        "controlType": 50004,
+        "isEnabled": true,
+        "isKeyboardFocusable": true,
+        "bounds": {
+          "left": 0,
+          "top": 72,
+          "width": 360,
+          "height": 28
+        },
+        "propertyQueryHr": "S_OK",
+        "boundingRectangleHr": "S_OK"
+      }
+    },
+    "fragmentNavigation": {
+      "rootFirstChild": {
+        "hr": "S_OK",
+        "automationId": "button.invoke"
+      },
+      "buttonNextSibling": {
+        "hr": "S_OK",
+        "automationId": "node.toggle"
+      },
+      "toggleNextSibling": {
+        "hr": "S_OK",
+        "automationId": "node.value"
+      },
+      "toggleParent": {
+        "hr": "S_OK",
+        "automationId": "root"
+      },
+      "buttonFragmentRoot": {
+        "hr": "S_OK",
+        "automationId": "root"
+      },
+      "valueFragmentRoot": {
+        "hr": "S_OK",
+        "automationId": "root"
+      },
+      "valueNextSibling": {
+        "hr": "S_OK",
+        "automationId": null
+      }
+    },
+    "patterns": {
+      "invoke": {
+        "patternId": 10000,
+        "available": true,
+        "providerReturned": true,
+        "getPatternProviderHr": "S_OK",
+        "invokeHr": "S_OK",
+        "invoked": true
+      },
+      "toggle": {
+        "patternId": 10015,
+        "available": true,
+        "providerReturned": true,
+        "getPatternProviderHr": "S_OK",
+        "toggleHr": "S_OK",
+        "toggled": true,
+        "toggleStateBefore": "Off",
+        "toggleStateAfter": "Off",
+        "getToggleStateBeforeHr": "S_OK",
+        "getToggleStateAfterHr": "S_OK"
+      },
+      "value": {
+        "patternId": 10002,
+        "available": true,
+        "providerReturned": true,
+        "getPatternProviderHr": "S_OK",
+        "setValueHr": "S_OK",
+        "setValueCalled": true,
+        "requestedValue": "updated",
+        "valueBefore": "initial",
+        "valueAfter": "initial",
+        "getValueBeforeHr": "S_OK",
+        "getValueAfterHr": "S_OK"
+      },
+      "rootInvokeUnavailable": {
+        "patternId": 10000,
+        "available": false,
+        "providerNull": true,
+        "getPatternProviderHr": "S_OK"
+      }
+    },
+    "actionQueue": {
+      "countBefore": 0,
+      "countAfterInvoke": 1,
+      "countAfterToggle": 2,
+      "countAfterValue": 3,
+      "countAfter": 3,
+      "delta": 3,
+      "focusRequestCountBefore": 0,
+      "focusRequestCountAfter": 0,
+      "focusRequestDelta": 0,
+      "records": [
+        {
+          "index": 0,
+          "revision": 1,
+          "nodeId": "button.invoke",
+          "action": 0,
+          "actionName": "invoke",
+          "hasValue": false,
+          "value": null
+        },
+        {
+          "index": 1,
+          "revision": 1,
+          "nodeId": "node.toggle",
+          "action": 2,
+          "actionName": "toggle",
+          "hasValue": false,
+          "value": null
+        },
+        {
+          "index": 2,
+          "revision": 1,
+          "nodeId": "node.value",
+          "action": 3,
+          "actionName": "setValue",
+          "hasValue": true,
+          "value": "updated"
+        }
+      ]
+    },
+    "engineTree": {
+      "revisionBefore": 1,
+      "revisionAfter": 1,
+      "publishCountBefore": 1,
+      "publishCountAfter": 1,
+      "nodeCountBefore": 4,
+      "nodeCountAfter": 4,
+      "unchanged": true,
+      "before": [
+        {
+          "index": 0,
+          "id": "root",
+          "roleCode": 9,
+          "role": "dialog",
+          "parentIndex": -1,
+          "childIndices": [
+            1,
+            2,
+            3
+          ],
+          "label": "MoUI Sun UIA Probe",
+          "value": "",
+          "bounds": [
+            0,
+            0,
+            360,
+            140
+          ],
+          "stateFlags": 3,
+          "checked": 0,
+          "expanded": 0,
+          "actionMask": 2
+        },
+        {
+          "index": 1,
+          "id": "button.invoke",
+          "roleCode": 0,
+          "role": "button",
+          "parentIndex": 0,
+          "childIndices": [],
+          "label": "Activate probe",
+          "value": "",
+          "bounds": [
+            0,
+            0,
+            360,
+            34
+          ],
+          "stateFlags": 3,
+          "checked": 0,
+          "expanded": 0,
+          "actionMask": 3
+        },
+        {
+          "index": 2,
+          "id": "node.toggle",
+          "roleCode": 3,
+          "role": "toggle",
+          "parentIndex": 0,
+          "childIndices": [],
+          "label": "Probe toggle",
+          "value": "",
+          "bounds": [
+            0,
+            40,
+            360,
+            28
+          ],
+          "stateFlags": 3,
+          "checked": 1,
+          "expanded": 0,
+          "actionMask": 6
+        },
+        {
+          "index": 3,
+          "id": "node.value",
+          "roleCode": 4,
+          "role": "text_field",
+          "parentIndex": 0,
+          "childIndices": [],
+          "label": "Probe value",
+          "value": "initial",
+          "bounds": [
+            0,
+            72,
+            360,
+            28
+          ],
+          "stateFlags": 3,
+          "checked": 0,
+          "expanded": 0,
+          "actionMask": 10
+        }
+      ],
+      "after": [
+        {
+          "index": 0,
+          "id": "root",
+          "roleCode": 9,
+          "role": "dialog",
+          "parentIndex": -1,
+          "childIndices": [
+            1,
+            2,
+            3
+          ],
+          "label": "MoUI Sun UIA Probe",
+          "value": "",
+          "bounds": [
+            0,
+            0,
+            360,
+            140
+          ],
+          "stateFlags": 3,
+          "checked": 0,
+          "expanded": 0,
+          "actionMask": 2
+        },
+        {
+          "index": 1,
+          "id": "button.invoke",
+          "roleCode": 0,
+          "role": "button",
+          "parentIndex": 0,
+          "childIndices": [],
+          "label": "Activate probe",
+          "value": "",
+          "bounds": [
+            0,
+            0,
+            360,
+            34
+          ],
+          "stateFlags": 3,
+          "checked": 0,
+          "expanded": 0,
+          "actionMask": 3
+        },
+        {
+          "index": 2,
+          "id": "node.toggle",
+          "roleCode": 3,
+          "role": "toggle",
+          "parentIndex": 0,
+          "childIndices": [],
+          "label": "Probe toggle",
+          "value": "",
+          "bounds": [
+            0,
+            40,
+            360,
+            28
+          ],
+          "stateFlags": 3,
+          "checked": 1,
+          "expanded": 0,
+          "actionMask": 6
+        },
+        {
+          "index": 3,
+          "id": "node.value",
+          "roleCode": 4,
+          "role": "text_field",
+          "parentIndex": 0,
+          "childIndices": [],
+          "label": "Probe value",
+          "value": "initial",
+          "bounds": [
+            0,
+            72,
+            360,
+            28
+          ],
+          "stateFlags": 3,
+          "checked": 0,
+          "expanded": 0,
+          "actionMask": 10
+        }
+      ]
+    },
+    "hostBoundary": {
+      "rootHostRawElementProviderNull": true,
+      "rootHostRawElementProviderHr": "S_OK",
+      "buttonHostRawElementProviderNull": true,
+      "buttonHostRawElementProviderHr": "S_OK",
+      "hostFocusRequestCode": 10,
+      "hostFocusRequestRejected": true,
+      "hostFocusRequestReason": "focus request was validated, but this bounded UIA provider has no attached host HWND and does not fabricate OS keyboard focus",
+      "focusRequestsEnqueued": 0,
+      "hostHwndAttached": false,
+      "osFocusDelivered": false
+    },
+    "flags": {
+      "platformAccessibilityRoundtripObserved": true,
+      "uiaClientObserved": false,
+      "screenReaderObserved": false,
+      "inspectorObserved": false,
+      "hostHwndAttached": false,
+      "osFocusDelivered": false,
+      "physicalDesktopL3Observed": false,
+      "timingClaimed": false,
+      "gatePassClaimed": false,
+      "superiorityClaimed": false
+    }
+  },
+  "checksumAlgorithm": "fnv1a64",
+  "checksum": "13073673111437357295",
+  "claims": {
+    "platformAccessibilityRoundtripObserved": true,
+    "uiaClientObserved": false,
+    "screenReaderObserved": false,
+    "inspectorObserved": false,
+    "hostHwndAttached": false,
+    "osFocusDelivered": false,
+    "physicalDesktopL3Observed": false,
+    "timingClaimed": false,
+    "gatePassClaimed": false,
+    "superiorityClaimed": false
+  },
+  "screenReaderObserved": false,
+  "inspectorObserved": false
+}
