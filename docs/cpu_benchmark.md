@@ -4621,3 +4621,225 @@ attributed from retained instrumentation. The paired numbers show the
 measured `rect` and `clip` reductions against fresh pre, but the audit
 was static and these values do not establish CPUI parity, CPU/Skia
 superiority, or gains beyond what was measured.
+
+## Round 17 B1: additive exact batch descriptor + Vulkan multi-item consumer (experiment-only, rejected, rolled back)
+
+This bounded GPU structural prototype tested whether per-item Vulkan
+draw state accounts for Sun's command-stream gap against GPUI. It added
+an exact additive batch descriptor, a per-vertex shape sidecar, and a
+multi-item Vulkan consumer while retaining byte-identical baseline
+arrays. Fragment work saving was zero by design; the static audit
+estimate was only 2-8% for `rect`, 2-6% for `rounded`, and 1-4% for
+`gradient` central. This was never a superiority candidate and cannot
+claim GPUI parity. The status remains `gpu: partial`, and the boundary
+is `llvmpipe-vulkan-b1-exact-batch-experiment-not-hardware-gpu-not-presentms-not-parity-not-superiority`.
+
+The Phase 1 candidate was
+`28c57fd0c9ab2a2c5b88231ca033c0c66b3e6e8d`, followed by the explicit
+Vulkan query-pool stride fix
+`2f15fbe666398b7b6201100aa3c2d7a17b2bbd00`. After fetching fresh
+`origin/main`, which had advanced past coordinator-cited `97cbf961` to
+`b72d9530c5f14fa38b06c5d3ab01b0715c8dfb01`, the candidate was rebased
+onto that base. The rejected candidate touched 16 files with 3,434
+insertions and 422 deletions after its fixes: six Metal wire files
+(`batch_wire.mbt`, `batch_wire_wbtest.mbt`, `pkg.generated.mbti`,
+`text_wire.mbt`, `visual_texture_wire.mbt`, `visual_wire.mbt`), nine
+Vulkan-related files (`sun_spirv.h`, `sun_vulkan.c`,
+`sun_vulkan_unavailable.c`, `pkg.generated.mbti`, `presentation.mbt`,
+`timing.mbt`, `vulkan.mbt`, and the `sun_batch.vert` and
+`sun_visual_batch.frag` shaders), and `tests/gpu_timing/main.mbt`.
+
+The additive wire keeps the existing baseline arrays byte-identical and
+adds a 48-byte batch record of 12 `i32` fields: `first_item`,
+`item_count`, `first_vertex`, `vertex_count`, exact clamped scissor
+`x/y/w/h`, pipeline role, texture key, owner, and fallback/safe-batch
+flag. Records cover all items in original order, including one-item
+fallback records, so any consumer can reconstruct the exact baseline
+sequence. The per-vertex sidecar duplicates the original first 16 `f32`
+shape values as four `vec4` values per vertex (64 bytes, or 384 bytes
+per batched item); the baseline 76-byte vertex stream and 144-byte
+shape stream remain intact. Metal, GLES, and D3D12 retain baseline item
+arrays and do not consume the additive records, so their
+proof/presentation paths remain unchanged. Their runtime proofs could
+not be executed on this host because no Metal device and no EGL display
+or D3D12 loader/shader compiler were available.
+
+The rejected Vulkan visual pipeline variant used binding 0 for the
+unchanged 76-byte vertex stream and binding 1 for the 64-byte shape
+attributes. Its vertex shader forwarded the four `vec4` values as flat
+outputs; its fragment shader computed the same box/edge arithmetic from
+those exact bits while preserving source-over blending, triangle lists,
+single sampling, culling, and the pass transform. An 80-byte pass push
+occurred once per batch. For each safe batch it issued one bind, one
+scissor, one binding 0/1 setup, one pass push, and
+`vkCmdDraw(vertex_count, 1, first_vertex, 0)`; fallback records used the
+current four-command per-item path. Eligibility came only from record
+fields and conservative transformed raster bounds, never scene IDs:
+contiguous items had to share owner/pass, pipeline role, texture key,
+blend state, exact pass transform, and exact clamped scissor, with six
+contiguous vertices per item and pairwise-disjoint clipped bounds.
+Static builder counts (not runtime command counters and excluding
+one-time per-pass viewport/vertex-binding setup) were: `rect` one safe
+batch for 64 items (256 baseline calls to 5 candidate calls); `rounded`
+nine safe batches covering 44 items plus one fallback (180 to 49);
+`gradient` two batches of four cards and eight bars, preserving
+cards-then-bars order (48 to 10); `shadow` one three-item batch plus ten
+fallbacks (52 to 45); `clip` four batches of 18 items (288 to 20); and
+`transform` batches of nine and two items (44 to 10).
+
+Static parity evidence compiled and compared the embedded SPIR-V:
+baseline visual SPIR-V remained 3,088 words; candidate batch vertex
+SPIR-V matched `sun_batch.vert` at 760 words; candidate batch fragment
+SPIR-V matched `sun_visual_batch.frag` at 3,122 words; and the other
+baseline shader modules were unchanged. The baseline
+`sun_visual.frag` SHA-256 was
+`57e46277e9375d466b0609b809c96df62bd66f92573d6ac7dbe9914153720bab`,
+and candidate shader SHA-256 values were
+`8311f9907027e3bc6424f569387fabb9edebdf7784633d6613b05b3a9973337e`
+for `sun_batch.vert` and
+`ffa6e96a7532211142cb72a90e7b7296be5df2fc73cbcbb40eb777b8f242f6e3`
+for `sun_visual_batch.frag`; `ALL_SPIRV_MATCH=yes`.
+
+Targeted candidate checks passed: Vulkan package 35/35,
+`tests/gpu_timing` 7/7, scene whitebox tests 7/7, Vulkan presentation
+2/2, Vulkan smoke 2/2, Metal package 95/95 (runtime device tests
+skipped with "no Metal device"), GLES package 19/19 (EGL proof tests
+skipped), D3D12 package 23/23 (loader/shader proof tests skipped), and
+Node validator 26/26. The `node scripts/run-vulkan-smoke.mjs` runner
+passed with `fnv1a64=6107042109939097997` and 18 repeat-identical
+features. `moon fmt --check`, `moon check --target native`, and
+`git diff --check` passed. Full native-release suites were deferred
+during the other workers' timing window and were not rerun in Phase 2.
+
+Activation disclosure: the original `28c57fd` consumer read the 12
+record fields as byte offsets `0..11` instead of the correct offsets
+`0, 4, 8, ..., 44`. It therefore saw `record_items=0` and
+`batch_status=0`, and every post draw fell into the baseline fallback
+path. The original `p2-*` paired reports are retained but are invalid
+as batch-state evidence and are not used in the verdict. Commit
+`f7256275abc695cf9d0801c11d9bcf385e533df1` corrected all 45 field
+reads to `i32` byte offsets and removed temporary debug prints before
+the reported paired run. A post-offset debug run confirmed
+`batch_status=3`, `has_safe=1`, and `session_use_batch=1` on all six
+scenes, and a separate 7-sample/2-run report passed the Node validator.
+The reported 14-sample/4-run `p3-*` reports were generated by the fixed
+`post-f725-binary.exe` (SHA-256
+`6da6d5a1983526242ca615b789d7fab7424f4e43a628cd9df4bad7870f83065a`,
+with no `DEBUG B1` strings), not by the broken original binary.
+Because the validator's fixed protocol is 7 samples/2 runs, the p3
+14/4 reports were pooled directly using the pinned median and p95
+definitions. The pre binary was exact fresh main `b72d953` (SHA-256
+`5c8b1e7e93f40a6b0108aaa5be10c3f2af29394b14df408f78f12eae1997f511`).
+
+Phase 2 used `--backend vulkan --warmup 1 --samples 14 --runs 4
+--iterations 1` on llvmpipe `(LLVM 20.1.2, 256 bits)`, driver
+`104865800`, API `1.4.318`, device type `cpu`, timestamp period 1, and
+64 valid timestamp bits. Pipeline-statistics queries were available
+outside the timestamp window with core feature true, extension false,
+flag mask 2047, one query per frame, and query type
+`VK_QUERY_TYPE_PIPELINE_STATISTICS`; boundaries were
+`llvmpipe-vulkan-timestamp-query-not-hardware` and
+`llvmpipe-vulkan-pipeline-statistics-outside-window-not-hardware`. Eight
+reports were collected in alternating blocks `p3-pre-b1`, `p3-post-b1`,
+`p3-post-b2`, `p3-pre-b2`, `p3-pre-b3`, `p3-post-b3`, `p3-post-b4`,
+and `p3-pre-b4`; each report contained four runs for each of six scenes
+and 14 samples, for 192 run-scene entries and 224 samples per scene per
+arm. All eight reports exited 0, recorded `pairedRatio:null` and
+`superiorityClaim:false`, and are retained with a SHA-256 manifest under
+`/tmp/b1-evidence/p3-report-sha256.txt`. Acceptance thresholds and the
+clean-pool rule were predeclared in
+`/tmp/b1-evidence/predeclared-thresholds-p3.md`: target clean median and
+p95 ratios must both be `<= 0.95`, post clean ceilings are
+`rect 2.3696/2.750 ms`, `rounded 2.0788/2.253 ms`, and
+`gradient 1.1795/1.252 ms`; non-target clean median and p95 must stay
+within +5% of pre.
+
+The host was contaminated throughout collection
+(`2026-12-30T13:17:47Z` to `13:20:14Z`) and is disclosed, not corrected.
+On 32 vCPUs, host snapshots ranged `35.87-43.92/36.04-38.74/36.44-37.38`
+(one/five/fifteen-minute load) before blocks and
+`38.90-43.92/36.69-38.74/36.64-37.38` after; persistent workloads were
+`clang++=34` and `census.exe=1`, with 1,481-1,511 tasks (36-40
+running), 3,575-3,617 threads, 549-550 zombies, 64,295.5 MiB total
+memory with 5,386.6-8,087.6 MiB free, and 8,191.9 of 8,192.0 MiB swap
+used. `cpupower frequency-info` exposed no frequency driver/governor,
+so balanced power mode was unavailable/unverified rather than
+normalized. No quiet-host GPUI re-pairing was performed; historical
+about-2 ms targets versus observed about-9-10 ms reflect the loaded
+host.
+
+The clean-pool rule retained every raw report and excluded a scene-run
+when its median exceeded `1.3x` that block/scene four-run median. Only
+two shadow runs were excluded: pre `p3-pre-b1#1` at 48.9908 ms and post
+`p3-post-b3#1` at 49.2301 ms. No target scene was excluded. Raw shadow
+pool pre/post was 38.7973/55.1964 ms (16 runs/224 samples) and
+38.5924/53.5812 ms (16/224); clean shadow was 38.7936/52.9531 ms
+(15/210) and 38.3899/49.7840 ms (15/210). For `rect`, `rounded`,
+`gradient`, `clip`, and `transform`, raw and clean pools were identical.
+
+| scene | clean pre MoM/p95 ms | clean post MoM/p95 ms | post/pre ratios | ceilings | gate |
+| --- | ---: | ---: | ---: | ---: | --- |
+| `rect` | 10.5710/17.2123 | 8.9197/14.9180 | 0.8438/0.8667 | 2.3696/2.750 | fail |
+| `rounded` | 9.4609/14.9424 | 9.7855/16.8486 | 1.0343/1.1276 | 2.0788/2.253 | fail |
+| `gradient` | 9.8958/16.7906 | 9.7097/16.5720 | 0.9812/0.9870 | 1.1795/1.252 | fail |
+| `shadow` | 38.7936/52.9531 | 38.3899/49.7840 | 0.9896/0.9402 | within +5% | pass |
+| `clip` | 10.1566/16.5578 | 10.0318/15.4292 | 0.9877/0.9318 | within +5% | pass |
+| `transform` | 10.1832/17.2504 | 9.5776/15.8631 | 0.9405/0.9196 | within +5% | pass |
+
+`rect` improved its clean ratios enough to clear the relative `<= 0.95`
+thresholds, but both absolute post ceilings failed (8.9197 > 2.3696 ms
+median and 14.9180 > 2.750 ms p95). `rounded` failed both relative
+ratios (1.0343/1.1276) and both ceilings, while `gradient` failed both
+relative ratios (0.9812/0.9870) and both ceilings. Shadow, clip, and
+transform passed the +5% non-target gate. The overall perf gate was
+therefore `false`, while the correctness gate was `true`.
+
+Correctness held across all 192 run-scene entries: every entry had
+`hashA == hashB == hashFinal`, `byteIdentical=true`, and
+`nonClearPixelCount=262144`. All pinned hashes matched: `rect`
+`15921560541601309477`, `rounded` `10928731965471346477`, `gradient`
+`936910569251625576`, `shadow` `16775552230607113713`, `clip`
+`11228695872846663205`, and `transform` `14480275062811796169`. All 11
+pipeline-statistics counters repeated identically within each arm and
+across blocks per scene; 10 stable counters matched across arms and
+`fragmentShaderInvocations` stayed unchanged at 200704 for `rect`,
+246420 for `rounded`, 306688 for `gradient`, 1035192 for `shadow`,
+180960 for `clip`, and 220670 for `transform`, confirming zero fragment
+work saving by design.
+
+A separate latent base ABI bug must be disclosed: base `b72d953`'s
+`SunPfnGetQueryPoolResults` omitted `VkDeviceSize stride` before flags,
+so lavapipe read stack garbage for the flags argument. The pre binary
+passed the fixed protocol by relying on that stack garbage supplying a
+64-bit flag; `2f15fbe` added the explicit `sizeof(element)` stride and
+made `clippingPrimitives` report actual values. That counter was
+differential: pre `0/0/0/0/0/4` versus post `128/88/24/6/144/22` for
+`rect`, `rounded`, `gradient`, `shadow`, `clip`, and `transform`. The
+fix is outside the timestamp window and was a candidate differential;
+it was reverted with the no-go candidate and should be considered as a
+separate follow-up rather than landed in this docs-only record.
+
+**Acceptance verdict: Round 17 B1 is rejected and rolled back.** The
+prototype met byte-exact hash/capture, shader parity, and correctness
+gates, but `rect` missed both absolute ceilings and `rounded`/`gradient`
+missed both relative thresholds and ceilings under a contaminated host.
+The measured reduction is below the experiment's acceptance thresholds
+and supplies no fragment-work gain by design; it cannot support GPUI
+parity or a superiority claim. Candidate commits remain in the evidence
+history and `/tmp/b1-evidence` snapshots only, not on the delivery
+branch; production and tests are rolled back to fresh base
+`b72d9530c5f14fa38b06c5d3ab01b0715c8dfb01`. The delivery branch carries
+only this docs-only no-go record. It is left open for coordinator
+review, no merge was performed, so no merge SHA exists, and the
+`gpu: partial` status and boundary
+`llvmpipe-vulkan-b1-exact-batch-experiment-not-hardware-gpu-not-presentms-not-parity-not-superiority`
+remain unchanged.
+
+Explicit unknowns remain: this lab has no hardware GPU and cannot run
+Metal runtime proofs; no physical-desktop `presentMs` was measured; no
+ADR 0084 full-gate pass, aggregate ratio, GPUI parity, or superiority
+was established; host contamination was disclosed rather than
+corrected; balanced power mode was unavailable/unverified; the query
+stride ABI fix was reverted and not landed; full native-release suites
+were deferred and non-Vulkan runtime proofs were skipped; and no merge
+SHA exists because this worker does not merge.
