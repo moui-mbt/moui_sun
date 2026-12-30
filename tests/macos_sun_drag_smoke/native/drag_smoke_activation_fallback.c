@@ -4,7 +4,7 @@
 // archive on macOS and links it into this package through `link_configs`.
 // Under __APPLE__ this translation unit is deliberately empty; Linux and
 // Windows compile the same C ABI symbol and return 0 without claiming AppKit
-// activation.
+// activation or emitting a macOS diagnostic.
 
 #if !defined(__APPLE__)
 
