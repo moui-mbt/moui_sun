@@ -978,6 +978,7 @@ jobs:
         working-directory: MoUI-Sun
     env:
       ANDROID_API: "28"
+      ANDROID_PACKAGE_READINESS_TIMEOUT: "60"
       MOUI_PDFIUM_DISABLE_PREBUILD_PDFIUM: "1"
     steps:
       - name: Checkout MoUI-Sun
@@ -1163,7 +1164,7 @@ jobs:
         shell: bash
         run: |
           bash -n scripts/android/acceleration.sh scripts/android/run-emulator-proof.sh
-          node --test scripts/android/write-device-proof.test.mjs scripts/android/acceleration.test.mjs
+          node --test scripts/android/write-device-proof.test.mjs scripts/android/acceleration.test.mjs scripts/android/check-device-proof.test.mjs
 
       - name: Build the installable x86_64 proof APK
         shell: bash
@@ -1205,7 +1206,7 @@ jobs:
         timeout-minutes: 30
         run: bash scripts/android/run-emulator-proof.sh
 
-      - name: Require a passed emulator proof or explicit skip
+      - name: Require an honest passed emulator proof or explicit SKIP
         shell: bash
         run: node scripts/android/check-device-proof.mjs artifacts/android/device-proof.json
 

@@ -235,14 +235,16 @@ The checked-in harness reuses the portable proof entry points and
   `system-images;android-35;google_apis;x86_64` and the emulator package,
   creates a headless AVD, selects KVM (`-accel auto`, default boot budget
   `180s`) or software TCG (`-accel off` with `ANDROID_I_WANT_MY_TCG=yes`,
-  default boot budget `900s`), waits for
-  `sys.boot_completed=1`, installs/starts the Activity with the selected
-  `accelerationMode`, and captures one `MOUI_ANDROID_PROOF` logcat line into
-  `device-proof.json`. Env overrides for boot time are allowed but capped by
-  mode; proof timeout defaults to `90s` and is capped at `90s`; an outer script
-  deadline defaults to boot + proof + `300s`, capped at `1740s`, and triggers
-  cleanup. The exit trap runs `adb emu kill` then `SIGTERM`/`SIGKILL` on the
-  emulator PID so cleanup runs even on timeout.
+  default boot budget `900s`), waits for `sys.boot_completed=1`, then polls
+  `cmd package list packages` up to `60s` (capped at `60s` and limited by the
+  outer deadline) for PackageManager readiness before installing/starting the
+  Activity with the selected `accelerationMode` and capturing one
+  `MOUI_ANDROID_PROOF` logcat line into `device-proof.json`. Env overrides for
+  boot time are allowed but capped by mode; proof timeout defaults to `90s` and
+  is capped at `90s`; package-readiness timeout defaults to `60s` and is capped
+  at `60s`; an outer script deadline defaults to boot + proof + `300s`, capped
+  at `1740s`, and triggers cleanup. The exit trap runs `adb emu kill` then
+  `SIGTERM`/`SIGKILL` on the emulator PID so cleanup runs even on timeout.
 
 On historical merged-main CI run `50534867927` the APK builder passed with build-tools
 35.0.0, `aapt2` 2.19-11948202, `d8` 8.6.2-dev, and `apksigner` 0.9; the signer
@@ -274,22 +276,32 @@ the host-simulated GLES report.
 
 `device-proof.json` records `accelerationMode` (`kvm`, `tcg-software`, or
 `unknown`), `accelerationFlag`, `accelerationEnv` (`none` or
-`ANDROID_I_WANT_MY_TCG=yes`), and `accelerationReason`. KVM-accelerated runs
-keep boundary `emulator-route-level-not-physical-device-L3`; software TCG runs
-use `android-emulator-software-tcg-not-physical-device-L3`. No KVM absence or
+`ANDROID_I_WANT_MY_TCG=yes`), `accelerationReason`, `packageServiceStatus`,
+`packageServiceWaitSeconds`, and `packageServiceWaitBoundSeconds`.
+KVM-accelerated runs keep boundary
+`emulator-route-level-not-physical-device-L3`; software TCG runs use
+`android-emulator-software-tcg-not-physical-device-L3`. No KVM absence or
 permission failure is a pre-launch skip. The runner writes an explicit `SKIP:`
 with `accelerationMode=`, `accelerationFlag=`, `accelerationEnv=`, exact
 `deadline=<seconds>s`, and `elapsed=<seconds>s` and exits zero only for
 concrete prerequisites or bounded
 timeouts (missing Node.js/SDK/`avdmanager`, uninstallable emulator/platform
 tools/image, AVD or APK creation failure, immediate emulator exit or unsupported
-acceleration, or expired boot/outer deadline). A booted emulator whose install,
-Activity, presentation, `android.text`, PixelCopy readback, or checksum check
-fails is recorded as `failed` and exits nonzero; it is never a skip. A passing
-report requires booted `sysBootCompleted` `"1"`, all
-baseline/presented/PixelCopy checksums to equal `2412021406753178770`,
-`surfacePresentationStatus` `0`, `textStatus` `0`, and concrete positive text
-metrics, plus emulator/adb versions. Even a passing TCG report is CPU-rendered
+acceleration, expired boot deadline, or packageService unavailable within the
+bounded interval after a completed boot). An expired outer deadline after boot
+remains a failure. The sole post-boot skip records `bootStatus: "completed"`,
+`sysBootCompleted: "1"`, `packageServiceStatus: "unavailable"`, measured
+`packageServiceWaitSeconds` and `packageServiceWaitBoundSeconds`, null
+checksums/readback/text fields, boot/package provenance tokens, and the existing
+software-TCG boundary. After package-service readiness, an install, Activity,
+presentation, `android.text`, PixelCopy readback, or checksum failure is
+recorded as `failed` and exits nonzero; it is never a skip. A passing report
+requires booted `sysBootCompleted` `"1"`, `packageServiceStatus: "ready"` with a
+bounded wait at most `60s`, all baseline/presented/PixelCopy checksums to equal
+`2412021406753178770`, `surfacePresentationStatus` `0`, `textStatus` `0`, and
+concrete positive text metrics, plus emulator/adb versions. The CI gate accepts
+only validator-clean passed reports or honest explicit `SKIP`s; failed reports
+and mismatches exit nonzero. Even a passing TCG report is CPU-rendered
 software-emulator evidence, not physical Android L3, physical GPU behavior, GLES
 runtime evidence, hardware-GPU timing, or per-capability parity.
 

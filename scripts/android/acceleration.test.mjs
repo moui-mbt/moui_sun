@@ -28,14 +28,24 @@ function runSelection(args) {
 }
 
 function runTimeoutSelection(functionName, args) {
+  const variableNames = {
+    select_proof_timeout: ["PROOF_TIMEOUT", "PROOF_TIMEOUT_CAP"],
+    select_script_timeout: ["SCRIPT_TIMEOUT", "SCRIPT_TIMEOUT_CAP"],
+    select_package_readiness_timeout: [
+      "PACKAGE_READINESS_TIMEOUT",
+      "PACKAGE_READINESS_TIMEOUT_CAP",
+    ],
+  };
+  const [timeoutVariable, capVariable] = variableNames[functionName] ?? [];
+  assert.ok(timeoutVariable, `unknown timeout selector: ${functionName}`);
   const script = [
     "set -euo pipefail",
     `source ${JSON.stringify(libraryPath)}`,
     `${functionName} ${args.map((arg) => JSON.stringify(arg)).join(" ")}`,
     'printf "timeout=%s\\ncap=%s\\n" "$' +
-      (functionName === "select_proof_timeout" ? "PROOF_TIMEOUT" : "SCRIPT_TIMEOUT") +
+      timeoutVariable +
       '" "$' +
-      (functionName === "select_proof_timeout" ? "PROOF_TIMEOUT_CAP" : "SCRIPT_TIMEOUT_CAP") +
+      capVariable +
       '"',
   ].join("\n");
   const result = spawnSync("bash", ["-c", script], { encoding: "utf8" });
@@ -109,6 +119,29 @@ test("proof and outer script deadlines stay bounded by their caps", () => {
   assert.equal(runTimeoutSelection("select_script_timeout", ["900", "90", "5000"]).timeout, "1740");
 });
 
+test("package-service readiness wait defaults to and is capped at 60s", () => {
+  assert.deepEqual(runTimeoutSelection("select_package_readiness_timeout", [""]), {
+    timeout: "60",
+    cap: "60",
+  });
+  assert.equal(
+    runTimeoutSelection("select_package_readiness_timeout", ["120"]).timeout,
+    "60",
+  );
+  assert.equal(
+    runTimeoutSelection("select_package_readiness_timeout", ["30"]).timeout,
+    "30",
+  );
+  assert.equal(
+    runTimeoutSelection("select_package_readiness_timeout", ["not-a-number"]).timeout,
+    "60",
+  );
+  assert.equal(
+    runTimeoutSelection("select_package_readiness_timeout", ["0"]).timeout,
+    "60",
+  );
+});
+
 test("emulator runner shell syntax and acceleration-aware bounded wiring are valid", () => {
   for (const script of ["acceleration.sh", "run-emulator-proof.sh"]) {
     const result = spawnSync("bash", ["-n", join(dir, script)], {
@@ -131,6 +164,35 @@ test("emulator runner shell syntax and acceleration-aware bounded wiring are val
   assert.match(runner, /MOUI_ACCELERATION_MODE="\$ACCELERATION_MODE"/);
   assert.match(runner, /MOUI_ACCELERATION_ENV="\$ACCELERATION_ENV"/);
   assert.match(runner, /MOUI_ACCELERATION_REASON="\$ACCELERATION_REASON"/);
+  assert.match(
+    runner,
+    /select_package_readiness_timeout "\$\{ANDROID_PACKAGE_READINESS_TIMEOUT:-\}"/,
+  );
+  assert.match(runner, /MOUI_PACKAGE_SERVICE_STATUS="\$PACKAGE_SERVICE_STATUS"/);
+  assert.match(
+    runner,
+    /MOUI_PACKAGE_SERVICE_WAIT_SECONDS="\$PACKAGE_WAIT_SECONDS"/,
+  );
+  assert.match(
+    runner,
+    /MOUI_PACKAGE_SERVICE_WAIT_BOUND_SECONDS="\$PACKAGE_WAIT_BOUND"/,
+  );
+  assert.match(runner, /PACKAGE_WAIT_BOUND="\$PACKAGE_READINESS_TIMEOUT"/);
+  assert.match(runner, /PACKAGE_DEADLINE > OUTER_DEADLINE/);
+  assert.match(runner, /shell cmd package list packages/);
+  assert.match(runner, /package_probe_output_is_ready/);
+  assert.match(runner, /packageService unavailable/);
+  assert.match(runner, /bootStatus=\$\{BOOT_STATUS\}/);
+  assert.match(runner, /sysBootCompleted=\$\{SYS_BOOT\}/);
+  assert.match(runner, /bootDurationSeconds=\$\{BOOT_DURATION\}/);
+  assert.match(runner, /packageServiceStatus=\$\{PACKAGE_SERVICE_STATUS\}/);
+  assert.match(runner, /packageWaitSeconds=\$\{PACKAGE_WAIT_SECONDS\}/);
+  assert.match(
+    runner,
+    /packageWaitBoundSeconds=\$\{PACKAGE_WAIT_BOUND\}/,
+  );
+  assert.match(runner, /SKIP_DEADLINE="\$PACKAGE_WAIT_BOUND"/);
+  assert.match(runner, /SKIP_ELAPSED="\$PACKAGE_WAIT_SECONDS"/);
   assert.match(runner, /env -u XDG_CONFIG_HOME/);
   assert.match(runner, /create avd -n "\$AVD_NAME" \\\n/);
   assert.match(runner, /--path "\$AVD_DIR"/);
@@ -139,6 +201,58 @@ test("emulator runner shell syntax and acceleration-aware bounded wiring are val
   assert.match(runner, /android-emulator-software-tcg-not-physical-device-L3/);
   assert.doesNotMatch(runner, /\[\[ ! -r \/dev\/kvm/);
   assert.doesNotMatch(runner, /\[\[ ! -w \/dev\/kvm/);
+});
+
+test("package readiness probe accepts package lines and rejects PR #118 service errors", () => {
+  const runner = readFileSync(runnerPath, "utf8");
+  const functionStart = runner.indexOf("package_probe_output_is_ready() {");
+  assert.notEqual(functionStart, -1);
+  const functionEnd = runner.indexOf("\n}\n", functionStart);
+  assert.notEqual(functionEnd, -1);
+  const functionText = runner.slice(functionStart, functionEnd + 3);
+  const script = `${functionText}\npackage_probe_output_is_ready "$1" "$2"\n`;
+
+  function runProbe(status, output) {
+    return spawnSync("bash", ["-c", script, "_", status, output], {
+      encoding: "utf8",
+    });
+  }
+
+  const readyOutput = "package:com.android.settings\npackage:com.moui.sun.proof\n";
+  assert.equal(runProbe("0", readyOutput).status, 0);
+  assert.equal(
+    runProbe("0", "cmd: Can not find service: package\n").status,
+    1,
+  );
+  assert.equal(
+    runProbe("0", "cmd: Can't find service: package\n").status,
+    1,
+  );
+  assert.equal(
+    runProbe(
+      "0",
+      "cmd: Failure calling service package: Broken pipe (32)\npackage:com.moui.sun.proof\n",
+    ).status,
+    1,
+  );
+  assert.equal(runProbe("1", readyOutput).status, 1);
+  assert.equal(runProbe("0", "").status, 1);
+});
+
+test("CI wires the 60s package-readiness bound and honest passed/SKIP gate", () => {
+  const workflow = readFileSync(
+    join(dir, "..", "..", ".github", "workflows", "ci.yml"),
+    "utf8",
+  );
+  assert.match(workflow, /ANDROID_PACKAGE_READINESS_TIMEOUT: "60"/);
+  assert.match(
+    workflow,
+    /node --test scripts\/android\/write-device-proof\.test\.mjs scripts\/android\/acceleration\.test\.mjs scripts\/android\/check-device-proof\.test\.mjs/,
+  );
+  assert.match(
+    workflow,
+    /node scripts\/android\/check-device-proof\.mjs artifacts\/android\/device-proof\.json/,
+  );
 });
 
 test("proof Activity accepts the selected acceleration mode and labels TCG honestly", () => {
