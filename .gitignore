@@ -22,5 +22,6 @@ artifacts/
 .sun-vulkan-cache/
 .sun-gles-cache/
 .sun-d3d12-cache/
+.sun-drag-smoke-activation-cache/
 .tools/
 dist/

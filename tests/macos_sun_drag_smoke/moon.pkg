@@ -9,7 +9,12 @@ supported_targets = "native"
 
 pkgtype(kind: "executable")
 
+// The Objective-C AppKit helper is compiled into a static archive by the
+// test-module prebuild hook on macOS and linked through `link_configs`. On
+// every other host this portable fallback defines the same C ABI as a no-op.
+
 options(
   link: { "native": { "cc-link-flags": "" } },
+  "native-stub": [ "native/drag_smoke_activation_fallback.c" ],
   targets: { "main.mbt": [ "native" ] },
 )
