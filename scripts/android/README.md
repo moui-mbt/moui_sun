@@ -107,7 +107,12 @@ node scripts/android/check-device-proof.mjs artifacts/android/device-proof.json
 - `harness/DeviceProofActivity.java` creates a programmatic 96x64
   `SurfaceView` with no XML or resource dependency, waits for
   `SurfaceHolder.surfaceCreated` and `surfaceChanged`, and invokes the native
-  proof on a background thread.
+  proof on a background thread. Proof start and report emission use process-wide
+  static `AtomicBoolean` compare-and-set guards, so a recreated Activity
+  instance in the same process cannot execute another proof or emit another
+  `MOUI_ANDROID_PROOF` line. A failed proof or destroyed surface remains an
+  explicit failed report (or no report, which fails the runner) rather than a
+  fabricated pass.
 - `native/device_proof_jni.c` is a thin wrapper over the existing
   `moui_android_proof_run_surface`, `moui_android_proof_checksum`,
   `moui_android_proof_baseline`, `moui_android_proof_text_check`, and

@@ -1,6 +1,9 @@
 #!/usr/bin/env node
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 import {
   EXPECTED_CHECKSUM,
   KVM_EVIDENCE_BOUNDARY,
@@ -15,6 +18,11 @@ import {
   validateDeviceProofReport,
 } from "./write-device-proof.mjs";
 
+const dir = dirname(fileURLToPath(import.meta.url));
+const activitySource = readFileSync(
+  join(dir, "harness", "DeviceProofActivity.java"),
+  "utf8",
+);
 const KVM_BOUNDARY = KVM_EVIDENCE_BOUNDARY;
 const TCG_BOUNDARY = TCG_EVIDENCE_BOUNDARY;
 
@@ -293,6 +301,87 @@ test("tagged logcat parser requires exactly one clean JSON report", () => {
   );
   assert.equal(malformed.parsed, null);
   assert.match(malformed.parseError, /JSON object|did not parse/);
+});
+
+test("DeviceProofActivity guards proof start and report emission process-wide and fail-closed", () => {
+  assert.match(
+    activitySource,
+    /\bprivate static final AtomicBoolean\s+PROOF_STARTED\s*=\s*new AtomicBoolean\(false\);/,
+    "proof start must use one process-wide static AtomicBoolean",
+  );
+  assert.match(
+    activitySource,
+    /\bprivate static final AtomicBoolean\s+REPORT_EMITTED\s*=\s*new AtomicBoolean\(false\);/,
+    "report emission must use one process-wide static AtomicBoolean",
+  );
+  assert.doesNotMatch(
+    activitySource,
+    /\bprivate final AtomicBoolean\b/,
+    "guards must not reset for each recreated Activity instance",
+  );
+  assert.equal(
+    (activitySource.match(/Log\.i\(TAG,/g) ?? []).length,
+    1,
+    "the Activity must have exactly one tagged emission call site",
+  );
+
+  const surfaceChangedStart = activitySource.indexOf(
+    "public void surfaceChanged(SurfaceHolder holder, int format, int width,",
+  );
+  const surfaceDestroyedStart = activitySource.indexOf(
+    "public void surfaceDestroyed(SurfaceHolder holder)",
+  );
+  assert.ok(
+    surfaceChangedStart >= 0 && surfaceChangedStart < surfaceDestroyedStart,
+  );
+  const surfaceChanged = activitySource.slice(
+    surfaceChangedStart,
+    surfaceDestroyedStart,
+  );
+  const surfaceStartGuard = surfaceChanged.indexOf(
+    "PROOF_STARTED.compareAndSet(false, true)",
+  );
+  const workerStart = surfaceChanged.indexOf("worker.start();");
+  assert.ok(
+    surfaceStartGuard >= 0,
+    "surfaceChanged must claim the process-wide start guard",
+  );
+  assert.ok(
+    surfaceStartGuard < workerStart,
+    "proof work must start only after the process-wide guard succeeds",
+  );
+  assert.match(
+    surfaceChanged,
+    /emitReport\("SurfaceHolder\.surfaceChanged supplied an invalid Surface",/,
+    "an invalid first surface must emit an explicit failed report",
+  );
+
+  const emitReportStart = activitySource.indexOf(
+    "private void emitReport(String failure, int surfacePresentationStatus,",
+  );
+  const metricsJsonStart = activitySource.indexOf(
+    "private static String metricsJson(double[] metrics)",
+  );
+  assert.ok(emitReportStart >= 0 && emitReportStart < metricsJsonStart);
+  const emitReport = activitySource.slice(emitReportStart, metricsJsonStart);
+  const emissionGuard = emitReport.indexOf(
+    "REPORT_EMITTED.compareAndSet(false, true)",
+  );
+  const taggedLogCall = emitReport.indexOf("Log.i(TAG, json.toString());");
+  assert.ok(
+    emissionGuard >= 0 && emissionGuard < taggedLogCall,
+    "the sole tagged emission must be guarded by the process-wide CAS",
+  );
+  assert.match(
+    emitReport,
+    /String reason = failure == null \? null : normalizeReason\(failure\);/,
+    "the report status must derive from the concrete failure result",
+  );
+  assert.match(
+    emitReport,
+    /String status = reason == null \? "passed" : "failed";/,
+    "failures must emit failed reports, never fabricated passes",
+  );
 });
 
 test("assembled KVM passed report keeps checksums, acceleration, and the KVM boundary", () => {
