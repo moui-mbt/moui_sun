@@ -1278,6 +1278,31 @@ extern "C" uint64_t moui_windows_a11y_native_create(uint64_t engine_handle) {
   return static_cast<uint64_t>(reinterpret_cast<uintptr_t>(bridge));
 }
 
+extern "C" uint64_t moui_windows_a11y_native_root_provider(uint64_t handle) {
+  MouiUiaBridge *bridge = moui_uia_find_bridge(handle);
+  if (bridge == NULL || bridge->root == NULL) {
+    return 0;
+  }
+  bridge->root->AddRef();
+  return static_cast<uint64_t>(reinterpret_cast<uintptr_t>(
+      static_cast<IRawElementProviderSimple *>(bridge->root)));
+}
+
+extern "C" uint64_t moui_windows_a11y_native_provider_for_node(
+    uint64_t handle, const uint8_t *node_id, int32_t node_id_len) {
+  MouiUiaBridge *bridge = moui_uia_find_bridge(handle);
+  if (bridge == NULL) {
+    return 0;
+  }
+  MouiUiaProvider *provider =
+      bridge->providerForId(node_id, node_id_len, true);
+  if (provider == NULL) {
+    return 0;
+  }
+  return static_cast<uint64_t>(reinterpret_cast<uintptr_t>(
+      static_cast<IRawElementProviderSimple *>(provider)));
+}
+
 extern "C" int32_t moui_windows_a11y_native_publish(uint64_t handle) {
   MouiUiaBridge *bridge = moui_uia_find_bridge(handle);
   if (bridge == NULL) {

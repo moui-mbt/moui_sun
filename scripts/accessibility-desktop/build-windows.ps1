@@ -67,7 +67,7 @@ function Write-FailedReport {
             archive = ""
             compiled = $false
             linked = $false
-            systemLibraries = @("UIAutomationCore.lib", "OleAut32.lib", "User32.lib")
+            systemLibraries = @("UIAutomationCore.lib", "OleAut32.lib", "User32.lib", "Kernel32.lib", "Version.lib", "Advapi32.lib")
         }
         hostEngineTest = [ordered]@{ status = "failed"; report = "" }
         runtimeProbe = [ordered]@{
@@ -120,9 +120,11 @@ $shimHdrDir = "moui_sun/accessibility/windows/native"
 $engineObj = Join-Path $out "windows-accessibility-engine.obj"
 $shimObj = Join-Path $out "windows-accessibility.obj"
 $probeObj = Join-Path $out "windows-native-probe.obj"
+$runtimeProbeObj = Join-Path $out "windows-runtime-probe.obj"
 $engineTestObj = Join-Path $out "windows-host-engine-test.obj"
 $testExe = Join-Path $out "host-engine-test-windows.exe"
 $probeExe = Join-Path $out "native-probe-windows.exe"
+$runtimeProbeExe = Join-Path $out "windows-uia-roundtrip-probe.exe"
 $archive = Join-Path $out "libmoui_sun_windows_accessibility_bridge.lib"
 
 # Clear inherited CL/LINK flags that target MoonBit's GUI subsystem; INCLUDE and
@@ -166,6 +168,19 @@ try {
         $engineObj, $shimObj, $probeObj,
         "UIAutomationCore.lib", "OleAut32.lib", "User32.lib", "Kernel32.lib"
     )
+    Invoke-Native "Compiling Windows UIA runtime round-trip probe" "cl.exe" @(
+        "/nologo", "/std:c++17", "/EHsc", "/O2", "/W4", "/utf-8",
+        "/DWIN32_LEAN_AND_MEAN", "/DNOMINMAX", "/D_CRT_SECURE_NO_WARNINGS",
+        "/I$shimHdrDir", "/I$engineHdrDir", "/I scripts\accessibility-desktop",
+        "/c", "scripts\accessibility-desktop\windows_runtime_probe.cpp",
+        "/Fo:$runtimeProbeObj"
+    )
+    Invoke-Native "Linking Windows UIA runtime round-trip probe against system libraries" "link.exe" @(
+        "/nologo", "/SUBSYSTEM:CONSOLE", "/OUT:$runtimeProbeExe",
+        $engineObj, $shimObj, $runtimeProbeObj,
+        "UIAutomationCore.lib", "OleAut32.lib", "User32.lib", "Kernel32.lib",
+        "Version.lib", "Advapi32.lib"
+    )
     Invoke-Native "Compiling deterministic host-engine test" "cl.exe" @(
         "/nologo", "/std:c11", "/O2", "/W4", "/DWIN32_LEAN_AND_MEAN", "/DNOMINMAX",
         "/I$engineHdrDir", "/c", "scripts\accessibility-desktop\host_engine_test.c",
@@ -201,7 +216,7 @@ $payload = [ordered]@{
         archive = "artifacts/accessibility-hosts/libmoui_sun_windows_accessibility_bridge.lib"
         compiled = $true
         linked = $true
-        systemLibraries = @("UIAutomationCore.lib", "OleAut32.lib", "User32.lib", "Kernel32.lib")
+        systemLibraries = @("UIAutomationCore.lib", "OleAut32.lib", "User32.lib", "Kernel32.lib", "Version.lib", "Advapi32.lib")
         log = "artifacts/accessibility-hosts/windows-build.log"
     }
     hostEngineTest = [ordered]@{

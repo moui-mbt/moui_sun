@@ -184,6 +184,10 @@ jobs:
         shell: bash
         run: node --test tests/accessibility_desktop/validate-report.test.mjs tests/accessibility_desktop/macos-runtime-probe.test.mjs
 
+      - name: Test Windows UIA runtime probe and validator tooling
+        shell: bash
+        run: node --test tests/accessibility_desktop/windows-validate.test.mjs tests/accessibility_desktop/windows-runtime-probe.test.mjs
+
       - name: Test accessibility AT-SPI2 round-trip probe tooling
         shell: bash
         run: node --test tests/accessibility_atspi/validate-report.test.mjs tests/accessibility_atspi/atspi-roundtrip-probe.test.mjs
@@ -1310,6 +1314,73 @@ jobs:
           moon run tests/accessibility_hosts_proof --target native -- --out artifacts/accessibility-hosts-repeat
           cmp artifacts/accessibility-hosts/report.json artifacts/accessibility-hosts-repeat/report.json
           node scripts/accessibility-desktop/validate-report.mjs artifacts/accessibility-hosts/report.json
+
+      - name: Run Windows UIA in-process provider query/invoke probe twice and require repeat identity
+        shell: bash
+        timeout-minutes: 10
+        run: |
+          for dir in artifacts/accessibility-hosts/windows-runtime-ci artifacts/accessibility-hosts/windows-runtime-ci-repeat; do
+            node scripts/accessibility-desktop/windows-uia-runtime-probe.mjs --out "$dir" --runs 2 --binary artifacts/accessibility-hosts/windows-uia-roundtrip-probe.exe
+            node scripts/accessibility-desktop/validate-windows-uia-report.mjs "$dir/report.json" --repeat "$dir/repeat-report.json"
+          done
+          node --input-type=module -e '
+          import fs from "node:fs";
+          import { canonicalJson } from "./scripts/accessibility-desktop/windows-uia-report-schema.mjs";
+          const dirs = [
+            "artifacts/accessibility-hosts/windows-runtime-ci",
+            "artifacts/accessibility-hosts/windows-runtime-ci-repeat",
+          ];
+          const load = dir => ({
+            summary: JSON.parse(fs.readFileSync(dir + "/summary.json", "utf8")),
+            report: JSON.parse(fs.readFileSync(dir + "/report.json", "utf8")),
+          });
+          const first = load(dirs[0]);
+          const second = load(dirs[1]);
+          if (first.summary.status !== second.summary.status) {
+            console.error("Windows UIA probe statuses differ across runs: " + first.summary.status + " vs " + second.summary.status);
+            process.exit(1);
+          }
+          if (first.summary.status === "passed") {
+            if (!first.summary.repeatStable || !second.summary.repeatStable ||
+                !first.summary.pairValidation?.valid || !second.summary.pairValidation?.valid) {
+              console.error("Windows UIA probe pair validation did not report repeatStable=true and valid=true in both runs");
+              process.exit(1);
+            }
+            if (first.summary.checksum !== second.summary.checksum ||
+                first.summary.repeatChecksum !== second.summary.repeatChecksum) {
+              console.error("Windows UIA probe checksums differ across runs: " + first.summary.checksum + "/" + first.summary.repeatChecksum + " vs " + second.summary.checksum + "/" + second.summary.repeatChecksum);
+              process.exit(1);
+            }
+            if (canonicalJson(first.report.observation) !== canonicalJson(second.report.observation)) {
+              console.error("Windows UIA probe normalized observations differ across runs");
+              process.exit(1);
+            }
+          } else if (first.summary.status === "skipped") {
+            if (!first.summary.pairValidation?.valid || !second.summary.pairValidation?.valid) {
+              console.error("Windows UIA probe explicit SKIP pairs did not validate in both runs");
+              process.exit(1);
+            }
+            if (first.summary.stage !== second.summary.stage ||
+                first.summary.reasons?.[0] !== second.summary.reasons?.[0]) {
+              console.error("Windows UIA probe explicit SKIP stage/reason differs across runs");
+              process.exit(1);
+            }
+          } else {
+            console.error("Windows UIA probe produced unsupported status: " + first.summary.status);
+            process.exit(1);
+          }
+          console.log("Windows UIA probe cross-run status: " + first.summary.status + "; checksum: " + (first.summary.checksum ?? "null") + "; repeatChecksum: " + (first.summary.repeatChecksum ?? "null") + "; repeatStable=" + first.summary.repeatStable);
+          '
+
+      - name: Upload Windows UIA round-trip evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: moui-sun-windows-uia-roundtrip-evidence
+          path: |
+            MoUI-Sun/artifacts/accessibility-hosts/windows-runtime-ci/
+            MoUI-Sun/artifacts/accessibility-hosts/windows-runtime-ci-repeat/
+          if-no-files-found: warn
 
       - name: Test portable IME core and desktop seams
         shell: bash
