@@ -349,3 +349,431 @@ test "bidi canonical bracket table and mirroring cover nested pairs" {
     "\u{05D1}\u{220B}\u{05D0}",
   )
 }
+
+///|
+fn bidi_test_codepoint_string(codepoint : Int32) -> String {
+  let out = StringBuilder(capacity=2)
+  out.write_char(codepoint.unsafe_to_char())
+  out.to_string()
+}
+
+///|
+fn bidi_test_bn_ranges() -> Array[(Int32, Int32)] {
+  let ranges : Array[(Int32, Int32)] = [
+    (0x0000, 0x0008),
+    (0x000E, 0x001B),
+    (0x007F, 0x0084),
+    (0x0086, 0x009F),
+    (0x00AD, 0x00AD),
+    (0x180E, 0x180E),
+    (0x200B, 0x200D),
+    (0x2060, 0x2064),
+    (0x2065, 0x2065),
+    (0x206A, 0x206F),
+    (0xFDD0, 0xFDEF),
+    (0xFEFF, 0xFEFF),
+    (0xFFF0, 0xFFF8),
+    (0xFFFE, 0xFFFF),
+    (0x1BCA0, 0x1BCA3),
+    (0x1D173, 0x1D17A),
+    (0x1FFFE, 0x1FFFF),
+    (0x2FFFE, 0x2FFFF),
+    (0x3FFFE, 0x3FFFF),
+    (0x4FFFE, 0x4FFFF),
+    (0x5FFFE, 0x5FFFF),
+    (0x6FFFE, 0x6FFFF),
+    (0x7FFFE, 0x7FFFF),
+    (0x8FFFE, 0x8FFFF),
+    (0x9FFFE, 0x9FFFF),
+    (0xAFFFE, 0xAFFFF),
+    (0xBFFFE, 0xBFFFF),
+    (0xCFFFE, 0xCFFFF),
+    (0xDFFFE, 0xE0000),
+    (0xE0001, 0xE0001),
+    (0xE0002, 0xE001F),
+    (0xE0020, 0xE007F),
+    (0xE0080, 0xE00FF),
+    (0xE01F0, 0xE0FFF),
+    (0xEFFFE, 0xEFFFF),
+    (0xFFFFE, 0xFFFFF),
+    (0x10FFFE, 0x10FFFF),
+  ]
+  ranges
+}
+
+///|
+test "bidi BD16 canonical-equivalent brackets pair and resolve N0 contexts" {
+  let direct_mixed = "A\u{05D1}\u{3008}He\u{05D2}\u{3009}\u{05D3}"
+  let cross_mixed = "A\u{05D1}\u{3008}He\u{05D2}\u{232A}\u{05D3}"
+  let direct_mixed_plan = @text.plan_bidi_runs(direct_mixed)
+  let cross_mixed_plan = @text.plan_bidi_runs(cross_mixed)
+  assert_eq(cross_mixed_plan, direct_mixed_plan)
+  assert_eq(cross_mixed_plan.get_level_for_source(6), 0)
+  assert_eq(
+    cross_mixed_plan.get_resolved_direction_for_source(6),
+    @text.TextDirection::left_to_right(),
+  )
+  assert_false(cross_mixed_plan.get_mirrored_for_source(6))
+
+  let direct_mixed_b = "A\u{05D1}\u{2329}He\u{05D2}\u{232A}\u{05D3}"
+  let cross_mixed_b = "A\u{05D1}\u{2329}He\u{05D2}\u{3009}\u{05D3}"
+  let direct_mixed_b_plan = @text.plan_bidi_runs(direct_mixed_b)
+  let cross_mixed_b_plan = @text.plan_bidi_runs(cross_mixed_b)
+  assert_eq(cross_mixed_b_plan, direct_mixed_b_plan)
+  assert_eq(cross_mixed_b_plan.get_level_for_source(6), 0)
+  assert_eq(
+    cross_mixed_b_plan.get_resolved_direction_for_source(6),
+    @text.TextDirection::left_to_right(),
+  )
+
+  let direct_embed = "A\u{3008}BC\u{3009}"
+  let cross_embed = "A\u{3008}BC\u{232A}"
+  assert_eq(
+    @text.plan_bidi_runs(cross_embed),
+    @text.plan_bidi_runs(direct_embed),
+  )
+  assert_eq(
+    @text.plan_bidi_runs("A\u{2329}BC\u{3009}"),
+    @text.plan_bidi_runs("A\u{2329}BC\u{232A}"),
+  )
+
+  let direct_opposite = "A\u{05D0}\u{3008}\u{05D1}\u{3009}\u{05D2}"
+  let cross_opposite = "A\u{05D0}\u{3008}\u{05D1}\u{232A}\u{05D2}"
+  let direct_opposite_plan = @text.plan_bidi_runs(direct_opposite)
+  let cross_opposite_plan = @text.plan_bidi_runs(cross_opposite)
+  assert_eq(cross_opposite_plan, direct_opposite_plan)
+  assert_eq(cross_opposite_plan.get_level_for_source(4), 1)
+  assert_eq(
+    cross_opposite_plan.get_resolved_direction_for_source(4),
+    @text.TextDirection::right_to_left(),
+  )
+  assert_true(cross_opposite_plan.get_mirrored_for_source(4))
+
+  let direct_opposite_b = "A\u{05D0}\u{2329}\u{05D1}\u{232A}\u{05D2}"
+  let cross_opposite_b = "A\u{05D0}\u{2329}\u{05D1}\u{3009}\u{05D2}"
+  let direct_opposite_b_plan = @text.plan_bidi_runs(direct_opposite_b)
+  let cross_opposite_b_plan = @text.plan_bidi_runs(cross_opposite_b)
+  assert_eq(cross_opposite_b_plan, direct_opposite_b_plan)
+  assert_eq(cross_opposite_b_plan.get_level_for_source(4), 1)
+  assert_true(cross_opposite_b_plan.get_mirrored_for_source(4))
+
+  let direct_preceding = "A\u{3008}\u{05D1}\u{3009}"
+  let cross_preceding = "A\u{3008}\u{05D1}\u{232A}"
+  let direct_preceding_plan = @text.plan_bidi_runs(direct_preceding)
+  let cross_preceding_plan = @text.plan_bidi_runs(cross_preceding)
+  assert_eq(cross_preceding_plan, direct_preceding_plan)
+  assert_eq(cross_preceding_plan.get_level_for_source(3), 0)
+  assert_eq(
+    cross_preceding_plan.get_resolved_direction_for_source(3),
+    @text.TextDirection::left_to_right(),
+  )
+  assert_false(cross_preceding_plan.get_mirrored_for_source(3))
+
+  let direct_isolate = "A\u{202B}\u{05D0}\u{3008}\u{05D1}\u{3009}\u{05D2}\u{202C}B"
+  let cross_isolate = "A\u{202B}\u{05D0}\u{3008}\u{05D1}\u{232A}\u{05D2}\u{202C}B"
+  let direct_isolate_plan = @text.plan_bidi_runs(direct_isolate)
+  let cross_isolate_plan = @text.plan_bidi_runs(cross_isolate)
+  assert_eq(cross_isolate_plan, direct_isolate_plan)
+  assert_eq(cross_isolate_plan.get_level_for_source(5), 1)
+  assert_true(cross_isolate_plan.get_mirrored_for_source(5))
+}
+
+///|
+test "bidi BD16 nested direct pairs keep top-of-stack order and mismatches stay unresolved" {
+  let nested = "AB\u{05D3}\u{3008}\u{05D1}\u{2329}A\u{232A}\u{3009}"
+  let nested_plan = @text.plan_bidi_runs(nested)
+  assert_eq(
+    nested_plan.get_resolved_direction_for_source(3),
+    @text.TextDirection::right_to_left(),
+  )
+  assert_eq(nested_plan.get_level_for_source(3), 1)
+  assert_eq(
+    nested_plan.get_resolved_direction_for_source(5),
+    @text.TextDirection::left_to_right(),
+  )
+  assert_eq(nested_plan.get_level_for_source(5), 0)
+  assert_eq(nested_plan.get_level_for_source(7), 0)
+  assert_eq(nested_plan.get_level_for_source(8), 1)
+  assert_true(nested_plan.get_mirrored_for_source(3))
+  assert_false(nested_plan.get_mirrored_for_source(5))
+  assert_false(nested_plan.get_mirrored_for_source(7))
+  assert_true(nested_plan.get_mirrored_for_source(8))
+  assert_eq(
+    @text.bidi_visual_text(nested, nested_plan),
+    "AB\u{05D1}\u{3009}\u{05D3}\u{2329}A\u{232A}\u{3008}",
+  )
+
+  let mismatch = "A\u{05D1}\u{3008}He\u{05D2}\u{0029}\u{05D3}"
+  let mismatch_plan = @text.plan_bidi_runs(mismatch)
+  assert_eq(mismatch_plan.get_level_for_source(2), 0)
+  assert_eq(mismatch_plan.get_level_for_source(6), 1)
+  assert_eq(
+    mismatch_plan.get_resolved_direction_for_source(6),
+    @text.TextDirection::right_to_left(),
+  )
+  assert_true(mismatch_plan.get_mirrored_for_source(6))
+  assert_true(
+    mismatch_plan !=
+    @text.plan_bidi_runs("A\u{05D1}\u{3008}He\u{05D2}\u{232A}\u{05D3}"),
+  )
+
+  let mismatch_inverse = "A\u{05D1}\u{0028}He\u{05D2}\u{3009}\u{05D3}"
+  let mismatch_inverse_plan = @text.plan_bidi_runs(mismatch_inverse)
+  assert_eq(mismatch_inverse_plan.get_level_for_source(6), 1)
+  assert_eq(
+    mismatch_inverse_plan.get_resolved_direction_for_source(6),
+    @text.TextDirection::right_to_left(),
+  )
+  assert_true(mismatch_inverse_plan.get_mirrored_for_source(6))
+
+  let malformed = "A\u{3008}B\u{232A}\u{3009}"
+  let malformed_plan = @text.plan_bidi_runs(malformed)
+  assert_eq(malformed_plan.get_level_for_source(4), 0)
+  assert_eq(
+    malformed_plan.get_resolved_direction_for_source(4),
+    @text.TextDirection::left_to_right(),
+  )
+  assert_false(malformed_plan.get_mirrored_for_source(4))
+  assert_eq(
+    @text.bidi_visual_text(malformed, malformed_plan),
+    "A\u{3008}B\u{232A}\u{3009}",
+  )
+}
+
+///|
+test "bidi BD16 canonical pairs use existing canonical mirror table" {
+  assert_eq(@text.bidi_mirror_codepoint(0x2329), 0x232A)
+  assert_eq(@text.bidi_mirror_codepoint(0x232A), 0x2329)
+  assert_eq(@text.bidi_mirror_codepoint(0x3008), 0x3009)
+  assert_eq(@text.bidi_mirror_codepoint(0x3009), 0x3008)
+
+  let rtl_cross = "\u{05D0}\u{3008}\u{05D1}\u{232A}"
+  let rtl_cross_plan = @text.plan_bidi_runs(rtl_cross)
+  for index in 0..<4 {
+    assert_eq(rtl_cross_plan.get_level_for_source(index), 1)
+  }
+  assert_false(rtl_cross_plan.get_mirrored_for_source(0))
+  assert_true(rtl_cross_plan.get_mirrored_for_source(1))
+  assert_false(rtl_cross_plan.get_mirrored_for_source(2))
+  assert_true(rtl_cross_plan.get_mirrored_for_source(3))
+  assert_eq(
+    @text.bidi_visual_text(rtl_cross, rtl_cross_plan),
+    "\u{2329}\u{05D1}\u{3009}\u{05D0}",
+  )
+  assert_eq(rtl_cross_plan.visual_index_for_source(0), 3)
+  assert_eq(rtl_cross_plan.visual_index_for_source(1), 2)
+  assert_eq(rtl_cross_plan.visual_index_for_source(2), 1)
+  assert_eq(rtl_cross_plan.visual_index_for_source(3), 0)
+
+  let rtl_cross_b = "\u{05D0}\u{2329}\u{05D1}\u{3009}"
+  let rtl_cross_b_plan = @text.plan_bidi_runs(rtl_cross_b)
+  assert_true(rtl_cross_b_plan.get_mirrored_for_source(1))
+  assert_true(rtl_cross_b_plan.get_mirrored_for_source(3))
+  assert_eq(
+    @text.bidi_visual_text(rtl_cross_b, rtl_cross_b_plan),
+    "\u{3008}\u{05D1}\u{232A}\u{05D0}",
+  )
+
+  let rtl_direct = "\u{05D0}\u{3008}\u{05D1}\u{3009}"
+  let rtl_direct_plan = @text.plan_bidi_runs(rtl_direct)
+  assert_eq(
+    @text.bidi_visual_text(rtl_direct, rtl_direct_plan),
+    "\u{3008}\u{05D1}\u{3009}\u{05D0}",
+  )
+}
+
+///|
+test "bidi Unicode 16 BN range table covers every expanded row" {
+  let ranges = bidi_test_bn_ranges()
+  let mut count = 0
+  let mut all_removed = true
+  let mut all_levels_zero = true
+  let mut all_visual_empty = true
+  for (start, end) in ranges {
+    for cp in start..<=end {
+      assert_eq(@text.bidi_class_label_for_codepoint(cp), "BN")
+      count = count + 1
+      let text = bidi_test_codepoint_string(cp)
+      let plan = @text.plan_bidi_runs(text)
+      let clusters = plan.get_logical_clusters()
+      if clusters.length() != 1 ||
+        !clusters[0].get_removed() ||
+        clusters[0].get_level() != 0 ||
+        plan.get_level_for_source(0) != 0 ||
+        @text.bidi_visual_text(text, plan) != "" {
+        all_removed = false
+        all_levels_zero = false
+        all_visual_empty = false
+      }
+    }
+  }
+  assert_eq(count, 4016)
+  assert_true(all_removed)
+  assert_true(all_levels_zero)
+  assert_true(all_visual_empty)
+
+  assert_eq(@text.bidi_class_label_for_codepoint(0x0009), "S")
+  assert_eq(@text.bidi_class_label_for_codepoint(0x000A), "B")
+  assert_eq(@text.bidi_class_label_for_codepoint(0x000D), "B")
+  assert_eq(@text.bidi_class_label_for_codepoint(0x001C), "B")
+  assert_eq(@text.bidi_class_label_for_codepoint(0x001F), "S")
+  assert_eq(@text.bidi_class_label_for_codepoint(0x0085), "B")
+  assert_eq(@text.bidi_class_label_for_codepoint(0x200E), "L")
+  assert_eq(@text.bidi_class_label_for_codepoint(0x200F), "R")
+  assert_eq(@text.bidi_class_label_for_codepoint(0x061C), "AL")
+  assert_eq(@text.bidi_class_label_for_codepoint(0x2066), "LRI")
+  assert_eq(@text.bidi_class_label_for_codepoint(0x2069), "PDI")
+}
+
+///|
+test "bidi Unicode 16 BN controls preserve X9 levels and post-X9 WNI sequence" {
+  let probes : Array[Int32] = [
+    0x0001, 0x000E, 0x007F, 0x0086, 0x00AD, 0x180E, 0x200B, 0x2060, 0x2061, 0x2062,
+    0x2063, 0x2064, 0x2065, 0x206A, 0x206F, 0xFDD0, 0xFDEF, 0xFEFF, 0xFFF0, 0xFFF8,
+    0xFFFE, 0xFFFF, 0x1BCA0, 0x1D173, 0x1FFFE, 0x2FFFE, 0x3FFFE, 0xDFFFE, 0xE0000,
+    0xE0001, 0xE0002, 0xE001F, 0xE0080, 0xE00FF, 0xE01F0, 0xE0FFF, 0xEFFFE, 0xFFFFE,
+    0x10FFFE, 0x10FFFF,
+  ]
+  for cp in probes {
+    let text = "A\u{202B}" + bidi_test_codepoint_string(cp) + "B\u{202C}"
+    let plan = @text.plan_bidi_runs(text)
+    let clusters = plan.get_logical_clusters()
+    assert_eq(clusters.length(), 5)
+    assert_true(clusters[2].get_removed())
+    assert_eq(clusters[2].get_level(), 1)
+    assert_eq(clusters[2].get_direction(), @text.TextDirection::right_to_left())
+    assert_eq(clusters[3].get_level(), 2)
+    assert_eq(clusters[3].get_direction(), @text.TextDirection::left_to_right())
+    assert_eq(@text.bidi_visual_text(text, plan), "AB")
+  }
+
+  let w1 = "\u{05D0}A\u{2060}\u{0301}\u{05D1}"
+  let w1_plan = @text.plan_bidi_runs(w1)
+  let w1_clusters = w1_plan.get_logical_clusters()
+  assert_eq(w1_clusters.length(), 4)
+  assert_eq(w1_clusters[2].get_level(), 2)
+  assert_eq(
+    w1_clusters[2].get_direction(),
+    @text.TextDirection::left_to_right(),
+  )
+  assert_false(w1_clusters[2].get_removed())
+
+  let n0_bn = "A\u{05D0}\u{3008}\u{05D1}\u{232A}\u{2060}\u{0301}"
+  let n0_bn_plan = @text.plan_bidi_runs(n0_bn)
+  let n0_bn_clusters = n0_bn_plan.get_logical_clusters()
+  assert_eq(n0_bn_clusters.length(), 6)
+  assert_eq(n0_bn_plan.get_level_for_source(2), 1)
+  assert_eq(n0_bn_plan.get_level_for_source(4), 1)
+  assert_eq(n0_bn_plan.get_level_for_source(6), 1)
+  assert_eq(
+    n0_bn_plan.get_resolved_direction_for_source(6),
+    @text.TextDirection::right_to_left(),
+  )
+  assert_eq(n0_bn_clusters[5].get_level(), 1)
+  assert_eq(
+    n0_bn_clusters[5].get_direction(),
+    @text.TextDirection::right_to_left(),
+  )
+
+  let w7 = "A\u{2060}1"
+  let w7_plan = @text.plan_bidi_runs(w7)
+  assert_eq(w7_plan.get_level_for_source(2), 0)
+  assert_eq(
+    w7_plan.get_resolved_direction_for_source(2),
+    @text.TextDirection::left_to_right(),
+  )
+}
+
+///|
+test "bidi corrected LRM RLM ALM classes drive base direction W1 W3 N rules" {
+  assert_eq(@text.bidi_class_label_for_codepoint(0x200E), "L")
+  assert_eq(@text.bidi_class_label_for_codepoint(0x200F), "R")
+  assert_eq(@text.bidi_class_label_for_codepoint(0x061C), "AL")
+
+  let lrm_plan = @text.plan_bidi_runs("\u{200E}")
+  assert_eq(lrm_plan.get_base_direction(), @text.TextDirection::left_to_right())
+  assert_false(lrm_plan.get_logical_clusters()[0].get_removed())
+  assert_eq(lrm_plan.get_level_for_source(0), 0)
+  assert_eq(
+    lrm_plan.get_resolved_direction_for_source(0),
+    @text.TextDirection::left_to_right(),
+  )
+  assert_eq(@text.bidi_visual_text("\u{200E}", lrm_plan), "\u{200E}")
+
+  let rlm_plan = @text.plan_bidi_runs("\u{200F}")
+  assert_eq(rlm_plan.get_base_direction(), @text.TextDirection::right_to_left())
+  assert_false(rlm_plan.get_logical_clusters()[0].get_removed())
+  assert_eq(rlm_plan.get_level_for_source(0), 1)
+  assert_eq(
+    rlm_plan.get_resolved_direction_for_source(0),
+    @text.TextDirection::right_to_left(),
+  )
+
+  let alm_plan = @text.plan_bidi_runs("\u{061C}")
+  assert_eq(alm_plan.get_base_direction(), @text.TextDirection::right_to_left())
+  assert_false(alm_plan.get_logical_clusters()[0].get_removed())
+  assert_eq(alm_plan.get_level_for_source(0), 1)
+  assert_eq(
+    alm_plan.get_resolved_direction_for_source(0),
+    @text.TextDirection::right_to_left(),
+  )
+
+  let lrm_w1 = "A\u{200E}\u{0301}"
+  let lrm_w1_plan = @text.plan_bidi_runs(lrm_w1)
+  assert_eq(lrm_w1_plan.get_level_for_source(2), 0)
+  assert_eq(
+    lrm_w1_plan.get_resolved_direction_for_source(2),
+    @text.TextDirection::left_to_right(),
+  )
+
+  let rlm_w1 = "A\u{200F}\u{0301}"
+  let rlm_w1_plan = @text.plan_bidi_runs(rlm_w1)
+  assert_eq(rlm_w1_plan.get_level_for_source(2), 1)
+  assert_eq(
+    rlm_w1_plan.get_resolved_direction_for_source(2),
+    @text.TextDirection::right_to_left(),
+  )
+
+  let alm_w1 = "A\u{061C}\u{0301}"
+  let alm_w1_plan = @text.plan_bidi_runs(alm_w1)
+  assert_eq(alm_w1_plan.get_level_for_source(2), 1)
+  assert_eq(
+    alm_w1_plan.get_resolved_direction_for_source(2),
+    @text.TextDirection::right_to_left(),
+  )
+
+  let rlm_n = "A\u{200F}! \u{05D0}"
+  let rlm_n_plan = @text.plan_bidi_runs(rlm_n)
+  assert_eq(rlm_n_plan.get_level_for_source(2), 1)
+  assert_eq(rlm_n_plan.get_level_for_source(3), 1)
+  assert_eq(
+    rlm_n_plan.get_resolved_direction_for_source(2),
+    @text.TextDirection::right_to_left(),
+  )
+  assert_eq(
+    rlm_n_plan.get_resolved_direction_for_source(3),
+    @text.TextDirection::right_to_left(),
+  )
+
+  let alm_n = "A\u{061C}! \u{05D0}"
+  let alm_n_plan = @text.plan_bidi_runs(alm_n)
+  assert_eq(alm_n_plan.get_level_for_source(2), 1)
+  assert_eq(alm_n_plan.get_level_for_source(3), 1)
+
+  let lrm_n = "\u{05D0}\u{200E}!ABC"
+  let lrm_n_plan = @text.plan_bidi_runs(lrm_n)
+  assert_eq(lrm_n_plan.get_level_for_source(2), 2)
+  assert_eq(
+    lrm_n_plan.get_resolved_direction_for_source(2),
+    @text.TextDirection::left_to_right(),
+  )
+
+  let fsi_lrm = "A\u{2068}\u{200E}\u{05D0}\u{2069}B"
+  let fsi_lrm_plan = @text.plan_bidi_runs(fsi_lrm)
+  assert_eq(fsi_lrm_plan.get_level_for_source(2), 2)
+  assert_eq(fsi_lrm_plan.get_level_for_source(3), 3)
+  assert_eq(
+    fsi_lrm_plan.get_resolved_direction_for_source(3),
+    @text.TextDirection::right_to_left(),
+  )
+}
