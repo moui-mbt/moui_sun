@@ -147,6 +147,8 @@ export const PROBE_SKIP_STAGES = Object.freeze({
     "SKIP: Windows IMM32 composition prerequisite is unavailable: Microsoft Japanese IME keyboard layout 00000411 or a real composition-capable IME input processor is unavailable",
 });
 export const PROBE_SKIP_STAGE_IDS = Object.freeze(Object.keys(PROBE_SKIP_STAGES));
+export const TSF_ONLY_COMPOSITION_SKIP_REASON =
+  "SKIP: Windows IMM32 composition prerequisite unavailable: active TSF Microsoft IME has no legacy IMM32 IME module (ImmGetIMEFileNameW empty, loadedImeLayoutCount 0); ImmSetCompositionStringW(SCS_SETSTR) returned true and ImmGetCompositionStringW(GCS_COMPSTR) read back empty (0 UTF-16 units) with current KLID 00000411 and ImmIsIME true; external focus and key injection unavailable on this runner";
 export const ALL_SKIP_STAGES = Object.freeze({
   ...BUILD_SKIP_STAGES,
   ...PROBE_SKIP_STAGES,

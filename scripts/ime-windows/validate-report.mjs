@@ -73,6 +73,7 @@ import {
   SHIM_MAPPED_REASON,
   SHIM_RAW_MAPPED_REASON,
   SHIM_SOURCE,
+  TSF_ONLY_COMPOSITION_SKIP_REASON,
   WINDOW_CLASS_NAME,
   ZERO_GUID,
   canonicalJson,
@@ -530,6 +531,42 @@ function validateHimc(himc, file) {
       himc.observedUtf16ByteCount === COMPOSITION_UTF16_BYTES,
     `${file}: observation.himc must record ${COMPOSITION_UTF16_UNITS} UTF-16 unit and ${COMPOSITION_UTF16_BYTES} bytes`,
   );
+  validateHimcCursorAndReset(himc, file);
+}
+
+function validateTsfOnlyHimc(himc, file) {
+  requireKeys(himc, HIMC_KEYS, file, "observation.himc");
+  require(
+    himc.acquisitionApi === "ImmGetContext",
+    `${file}: observation.himc.acquisitionApi must be ImmGetContext`,
+  );
+  require(
+    himc.requestedCompositionString === COMPOSITION_STRING &&
+      himc.observedCompositionString === "",
+    `${file}: TSF-only composition SKIP must request ${JSON.stringify(COMPOSITION_STRING)} and record an empty observed composition string`,
+  );
+  require(
+    himc.compositionStringEqual === false &&
+      himc.observedUtf16UnitCount === 0 &&
+      himc.observedUtf16ByteCount === 0,
+    `${file}: TSF-only composition SKIP must record unequal empty read-back with 0 UTF-16 units and 0 bytes`,
+  );
+  for (const key of [
+    "realHimcObserved",
+    "immSetCompositionStringReturn",
+    "emptyCompositionSetReturn",
+    "compositionAfterEmptySetEmpty",
+    "himcReleased",
+  ]) {
+    require(
+      himc[key] === true,
+      `${file}: observation.himc.${key} must be true`,
+    );
+  }
+  validateHimcCursorAndReset(himc, file);
+}
+
+function validateHimcCursorAndReset(himc, file) {
   require(
     typeof himc.osCursorReported === "boolean",
     `${file}: observation.himc.osCursorReported must be a boolean`,
@@ -658,9 +695,9 @@ function validateShim(shim, himc, file) {
     shim.invalidDispatch.messageName === INVALID_DISPATCH_MESSAGE_NAME &&
       shim.invalidDispatch.messageCode === INVALID_DISPATCH_MESSAGE_CODE &&
       shim.invalidDispatch.returnCode === MOUI_IME_INVALID_PLATFORM_EVENT &&
-      shim.invalidDispatch.reasonStatus === MOUI_IME_INVALID_PLATFORM_EVENT &&
+      shim.invalidDispatch.reasonStatus === MOUI_IME_OK &&
       shim.invalidDispatch.reason === SHIM_INVALID_DISPATCH_REASON,
-    `${file}: observation.shim.invalidDispatch must prove rejected non-IME WndProc message`,
+    `${file}: observation.shim.invalidDispatch must prove rejected non-IME WndProc message with an attached reason query`,
   );
   validateMapRaw(shim.mapRaw, himc, file);
   validateAnchorMapping(shim.anchorMapping, file);
@@ -701,9 +738,9 @@ function validateMapRaw(mapRaw, himc, file) {
   require(
     mapRaw.invalidRawCode === "WM_KEYDOWN" &&
       mapRaw.invalidReturnCode === MOUI_IME_INVALID_PLATFORM_EVENT &&
-      mapRaw.invalidReasonStatus === MOUI_IME_INVALID_PLATFORM_EVENT &&
+      mapRaw.invalidReasonStatus === MOUI_IME_OK &&
       mapRaw.invalidReason === SHIM_INVALID_RAW_REASON,
-    `${file}: observation.shim.map_raw must prove rejected invalid callback`,
+    `${file}: observation.shim.map_raw must prove rejected invalid callback with an attached reason query`,
   );
 }
 
@@ -915,6 +952,30 @@ function validateExternalSession(external, file) {
   );
 }
 
+function validateTsfOnlyCompositionPrerequisites(external, file) {
+  require(
+    external.currentKeyboardLayoutImeFileName === "" &&
+      external.loadedImeLayoutCount === 0,
+    `${file}: TSF-only composition SKIP requires an empty ImmGetIMEFileNameW and zero loaded legacy IMM32 IME layouts`,
+  );
+  const activeTargetMicrosoftIme = external.tsfProfilesObserved.some(
+    profile =>
+      profile.profileType === EXTERNAL_PROFILE_TYPE_INPUT_PROCESSOR &&
+      profile.langIdHex === COMPOSITION_INPUT_LAYOUT_KLID.slice(-4) &&
+      profile.active === true &&
+      /microsoft/i.test(profile.description) &&
+      /ime/i.test(profile.description),
+  );
+  require(
+    activeTargetMicrosoftIme && external.activeInputProcessorProfileCount >= 1,
+    `${file}: TSF-only composition SKIP requires an active TSF Microsoft IME input-processor profile for layout 00000411`,
+  );
+  require(
+    external.reason === EXTERNAL_PRESENT_SKIP_REASON,
+    `${file}: TSF-only composition SKIP must record the present-but-no-focus/key-injection external session SKIP`,
+  );
+}
+
 function validateCleanup(cleanup, file) {
   requireKeys(
     cleanup,
@@ -964,6 +1025,25 @@ export function validateObservation(observation, file = "<observation>") {
   return observation;
 }
 
+export function validateObservationForSkippedEvidence(
+  observation,
+  file = "<observation>",
+) {
+  requireKeys(observation, OBSERVATION_KEYS, file, "observation");
+  require(
+    observation.platform === "windows",
+    `${file}: observation.platform must be windows`,
+  );
+  validateProbe(observation.probe, file);
+  validateWindow(observation.window, file);
+  validateTsfOnlyHimc(observation.himc, file);
+  validateShim(observation.shim, observation.himc, file);
+  validateExternalSession(observation.externalSession, file);
+  validateTsfOnlyCompositionPrerequisites(observation.externalSession, file);
+  validateCleanup(observation.cleanup, file);
+  return observation;
+}
+
 export function validateNativeReportObject(nativeReport, file = "<native-report>") {
   requireKeys(nativeReport, NATIVE_REPORT_KEYS, file, "native report");
   require(
@@ -983,14 +1063,29 @@ export function validateNativeReportObject(nativeReport, file = "<native-report>
     `${file}: native report must pin the probe route, source, build route, and boundary`,
   );
   if (nativeReport.status === "skipped") {
+    const prerequisiteSkip =
+      nativeReport.reason === PROBE_SKIP_STAGES["windows-composition-ime"];
+    const tsfOnlySkip =
+      nativeReport.reason === TSF_ONLY_COMPOSITION_SKIP_REASON;
     require(
-      nativeReport.reason === PROBE_SKIP_STAGES["windows-composition-ime"],
-      `${file}: native prerequisite SKIP reason must exactly match the pinned prerequisite skip reason`,
+      prerequisiteSkip || tsfOnlySkip,
+      `${file}: native skipped report reason must exactly match the pinned prerequisite or TSF-only composition skip reason`,
     );
-    require(
-      nativeReport.observation === null,
-      `${file}: native prerequisite SKIP report must not carry an observation`,
-    );
+    if (prerequisiteSkip) {
+      require(
+        nativeReport.observation === null,
+        `${file}: native prerequisite SKIP report must not carry an observation`,
+      );
+    } else {
+      require(
+        isRecord(nativeReport.observation),
+        `${file}: native TSF-only composition SKIP must retain its normalized observation`,
+      );
+      validateObservationForSkippedEvidence(
+        nativeReport.observation,
+        `${file}: observation`,
+      );
+    }
     return nativeReport;
   }
   if (nativeReport.status !== "passed") {
@@ -1050,6 +1145,17 @@ function expectedRepeatForSkip() {
     identical: false,
     observationFieldsIdentical: false,
     checksumIdentical: false,
+  };
+}
+
+function expectedRepeatForTsfOnlySkip() {
+  return {
+    requestedCount: EXPECTED_REPEAT_RUN_COUNT,
+    attemptedRuns: EXPECTED_REPEAT_RUN_COUNT,
+    passedRuns: 0,
+    identical: true,
+    observationFieldsIdentical: true,
+    checksumIdentical: true,
   };
 }
 
@@ -1127,6 +1233,100 @@ function validatePassedReport(report, file) {
     report.observationChecksum === checksum &&
       report.runs.every(run => run.observationChecksum === checksum),
     `${file}: observationChecksum must match every normalized observation`,
+  );
+}
+
+function validateSkippedEvidenceRun(run, index, file) {
+  requireKeys(run, RUN_KEYS, file, `runs[${index}]`);
+  require(
+    run.runIndex === index + 1,
+    `${file}: runs[${index}].runIndex must be ${index + 1}`,
+  );
+  require(
+    run.status === "skipped",
+    `${file}: runs[${index}].status must be skipped`,
+  );
+  require(
+    run.reason === TSF_ONLY_COMPOSITION_SKIP_REASON,
+    `${file}: runs[${index}].reason must match the pinned TSF-only composition skip reason`,
+  );
+  require(
+    run.exitCode === 0 && run.signal === null && run.timedOut === false,
+    `${file}: runs[${index}] must record a bounded clean skip exit`,
+  );
+  for (const key of [
+    "executable",
+    "artifactDir",
+    "nativeJsonPath",
+    "stdoutLog",
+    "stderrLog",
+  ]) {
+    require(
+      nonEmpty(run[key]),
+      `${file}: runs[${index}].${key} must be a non-empty path`,
+    );
+  }
+  require(
+    run.artifactDir !== run.nativeJsonPath &&
+      run.nativeJsonPath !== run.stdoutLog &&
+      run.stdoutLog !== run.stderrLog,
+    `${file}: runs[${index}] must record distinct artifact and log paths`,
+  );
+  require(
+    isRecord(run.observation),
+    `${file}: runs[${index}].observation must retain the normalized observation`,
+  );
+  validateObservationForSkippedEvidence(
+    run.observation,
+    `${file}: runs[${index}].observation`,
+  );
+  require(
+    run.observationChecksum === observationChecksum(run.observation),
+    `${file}: runs[${index}].observationChecksum must match its normalized observation`,
+  );
+}
+
+function validateTsfOnlySkippedReport(report, file) {
+  require(
+    report.skippedStage === "windows-composition-ime",
+    `${file}: TSF-only composition SKIP must use skippedStage windows-composition-ime`,
+  );
+  require(
+    report.reason === TSF_ONLY_COMPOSITION_SKIP_REASON,
+    `${file}: TSF-only composition SKIP reason must match the pinned observed provenance`,
+  );
+  require(
+    report.failureStage === null,
+    `${file}: TSF-only composition SKIP must not record a failureStage`,
+  );
+  validateObservationForSkippedEvidence(
+    report.observation,
+    `${file}: observation`,
+  );
+  require(
+    Array.isArray(report.runs) &&
+      report.runs.length === EXPECTED_REPEAT_RUN_COUNT,
+    `${file}: TSF-only composition SKIP must contain exactly ${EXPECTED_REPEAT_RUN_COUNT} skipped evidence runs`,
+  );
+  for (let index = 0; index < report.runs.length; index += 1) {
+    validateSkippedEvidenceRun(report.runs[index], index, file);
+  }
+  validateRepeatMetadata(report.repeat, expectedRepeatForTsfOnlySkip(), file);
+  const firstCanonical = canonicalJson(report.runs[0].observation);
+  const secondCanonical = canonicalJson(report.runs[1].observation);
+  require(
+    firstCanonical === secondCanonical,
+    `${file}: TSF-only composition SKIP repeat observations must be identical`,
+  );
+  require(
+    firstCanonical === canonicalJson(report.observation),
+    `${file}: TSF-only composition SKIP top-level observation must equal both runs`,
+  );
+  const checksum = observationChecksum(report.observation);
+  require(
+    report.observationChecksum === checksum &&
+      report.runs.every(run => run.observationChecksum === checksum),
+    `${file}: TSF-only composition SKIP checksum must match both repeat observations`,
   );
 }
 
@@ -1281,15 +1481,22 @@ export function validateWindowsImm32CompositionReport(report, file = "<report>")
       `${file}: skipped report must identify a known prerequisite skip stage`,
     );
     require(
-      report.reason === ALL_SKIP_STAGES[report.skippedStage],
-      `${file}: skipped report reason must exactly match the prerequisite skip reason`,
-    );
-    require(
       report.failureStage === null,
       `${file}: skipped report must not record a failureStage`,
     );
     requireKeys(report.claims, Object.keys(ALL_FALSE_CLAIMS), file, "claims");
     requireExact(report.claims, ALL_FALSE_CLAIMS, file, "claims");
+    const tsfOnlyCompositionSkip =
+      report.skippedStage === "windows-composition-ime" &&
+      report.reason === TSF_ONLY_COMPOSITION_SKIP_REASON;
+    if (tsfOnlyCompositionSkip) {
+      validateTsfOnlySkippedReport(report, file);
+      return report;
+    }
+    require(
+      report.reason === ALL_SKIP_STAGES[report.skippedStage],
+      `${file}: skipped report reason must exactly match the prerequisite skip reason`,
+    );
     require(
       report.observation === null && report.observationChecksum === null,
       `${file}: skipped report must not carry an observation or checksum`,
@@ -1415,6 +1622,18 @@ function main() {
     if (report.status === "skipped") {
       console.log(`stage: ${report.skippedStage}`);
       console.log(report.reason);
+      if (report.observationChecksum !== null) {
+        console.log(`checksum: ${report.observationChecksum}`);
+        console.log(
+          `observed composition: ${JSON.stringify(report.observation.himc.observedCompositionString)} (units=${report.observation.himc.observedUtf16UnitCount}, bytes=${report.observation.himc.observedUtf16ByteCount}, equal=${report.observation.himc.compositionStringEqual})`,
+        );
+        console.log(
+          `external session: ${report.observation.externalSession.status} — ${report.observation.externalSession.reason}`,
+        );
+        console.log(
+          `repeats: ${report.repeat.passedRuns}/${report.repeat.attemptedRuns} identical=${report.repeat.identical}`,
+        );
+      }
       return;
     }
     console.log(`checksum: ${report.observationChecksum}`);

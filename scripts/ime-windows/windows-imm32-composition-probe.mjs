@@ -32,6 +32,7 @@ import {
   REPORT_SCHEMA_VERSION,
   ROUTE,
   SHIM_SOURCE,
+  TSF_ONLY_COMPOSITION_SKIP_REASON,
   canonicalJson,
   observationChecksum,
 } from "./report-schema.mjs";
@@ -175,6 +176,39 @@ function skippedRepeatMetadata(requestedCount) {
   };
 }
 
+function skippedEvidenceRepeatMetadata({ requestedCount, runs }) {
+  const skippedRuns = runs.filter(run => run.status === "skipped").length;
+  const countMatches =
+    requestedCount === EXPECTED_REPEAT_RUN_COUNT &&
+    runs.length === EXPECTED_REPEAT_RUN_COUNT &&
+    skippedRuns === EXPECTED_REPEAT_RUN_COUNT;
+  const observationsRetained =
+    countMatches &&
+    runs.every(
+      run =>
+        run.observation !== null &&
+        typeof run.observation === "object" &&
+        !Array.isArray(run.observation) &&
+        typeof run.observationChecksum === "string",
+    );
+  const observationFieldsIdentical =
+    observationsRetained &&
+    canonicalJson(runs[0].observation) === canonicalJson(runs[1].observation);
+  const checksumIdentical =
+    observationsRetained &&
+    runs[0].observationChecksum === runs[1].observationChecksum &&
+    runs[0].observationChecksum === observationChecksum(runs[0].observation) &&
+    runs[1].observationChecksum === observationChecksum(runs[1].observation);
+  return {
+    requestedCount,
+    attemptedRuns: runs.length,
+    passedRuns: 0,
+    identical: observationFieldsIdentical && checksumIdentical,
+    observationFieldsIdentical,
+    checksumIdentical,
+  };
+}
+
 function reportEnvelope({
   artifactDir,
   environment,
@@ -262,14 +296,15 @@ export function buildReportFromRuns({
 
   const skippedRuns = runs.filter(run => run.status === "skipped");
   if (skippedRuns.length > 0) {
-    const allRunsSkipped =
+    const allPrerequisiteSkipped =
       runs.length === requestedCount &&
       runs.every(
         run =>
           run.status === "skipped" &&
-          run.reason === PROBE_SKIP_STAGES["windows-composition-ime"],
+          run.reason === PROBE_SKIP_STAGES["windows-composition-ime"] &&
+          run.observation === null,
       );
-    if (allRunsSkipped) {
+    if (allPrerequisiteSkipped) {
       return {
         ...envelope,
         status: "skipped",
@@ -282,6 +317,47 @@ export function buildReportFromRuns({
         skippedStage: "windows-composition-ime",
         failureStage: null,
       };
+    }
+    const allTsfOnlySkipped =
+      runs.length === requestedCount &&
+      runs.every(
+        run =>
+          run.status === "skipped" &&
+          run.reason === TSF_ONLY_COMPOSITION_SKIP_REASON,
+      );
+    if (allTsfOnlySkipped) {
+      const repeat = skippedEvidenceRepeatMetadata({
+        requestedCount,
+        runs,
+      });
+      const cleanupComplete = runs.every(
+        run => run.observation?.cleanup?.cleanupComplete === true,
+      );
+      if (repeat.identical && repeat.checksumIdentical && cleanupComplete) {
+        return {
+          ...envelope,
+          status: "skipped",
+          reason: TSF_ONLY_COMPOSITION_SKIP_REASON,
+          observation: runs[0].observation,
+          observationChecksum: runs[0].observationChecksum,
+          repeat,
+          claims: { ...ALL_FALSE_CLAIMS },
+          runs,
+          skippedStage: "windows-composition-ime",
+          failureStage: null,
+        };
+      }
+      return buildFailedReport({
+        reason:
+          "two repeat TSF-only composition SKIP runs did not retain repeat-identical observation evidence and complete cleanup",
+        failureStage: "repeat",
+        environment,
+        requestedCount,
+        artifactDir,
+        generatedAt,
+        command,
+        runs,
+      });
     }
     return buildFailedReport({
       reason:
@@ -531,8 +607,23 @@ export function executeNativeRun(options = {}, dependencies = {}) {
     );
   }
   if (nativeReport.status === "skipped") {
+    let normalizedObservation = null;
     try {
-      validateNativeReportObject(nativeReport, paths.nativeJsonPath);
+      normalizedObservation =
+        nativeReport.observation === null
+          ? null
+          : normalizeObservation(nativeReport.observation);
+      const normalizedNative = {
+        ...nativeReport,
+        observation: normalizedObservation,
+      };
+      validateNativeReportObject(normalizedNative, paths.nativeJsonPath);
+      if (normalizedObservation !== null) {
+        writeTextFile(
+          paths.nativeJsonPath,
+          `${JSON.stringify(normalizedNative, null, 2)}\n`,
+        );
+      }
     } catch (error) {
       return fail(
         `strict native report validation failed: ${compact(error.message ?? error)}`,
@@ -545,13 +636,17 @@ export function executeNativeRun(options = {}, dependencies = {}) {
         "native-output",
       );
     }
+    const retainedChecksum =
+      normalizedObservation === null
+        ? null
+        : observationChecksum(normalizedObservation);
     return {
       run: {
         runIndex,
         status: "skipped",
         reason: nativeReport.reason,
-        observation: null,
-        observationChecksum: null,
+        observation: normalizedObservation,
+        observationChecksum: retainedChecksum,
         exitCode: 0,
         signal: null,
         timedOut: false,
@@ -874,6 +969,18 @@ function printReportSummary(report, outPath) {
   } else if (report.status === "skipped") {
     console.log(`stage: ${report.skippedStage}`);
     console.log(report.reason);
+    if (report.observationChecksum !== null) {
+      console.log(`checksum: ${report.observationChecksum}`);
+      console.log(
+        `observed composition: ${JSON.stringify(report.observation.himc.observedCompositionString)} (units=${report.observation.himc.observedUtf16UnitCount}, bytes=${report.observation.himc.observedUtf16ByteCount}, equal=${report.observation.himc.compositionStringEqual})`,
+      );
+      console.log(
+        `external session: ${report.observation.externalSession.status} — ${report.observation.externalSession.reason}`,
+      );
+      console.log(
+        `repeat: ${report.repeat.passedRuns}/${report.repeat.attemptedRuns} identical=${report.repeat.identical}`,
+      );
+    }
   } else {
     console.log(`stage: ${report.failureStage ?? "unknown"}`);
     console.log(report.reason);

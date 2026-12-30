@@ -7,7 +7,9 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 import {
+  ALL_FALSE_CLAIMS,
   ALL_SKIP_STAGES,
+  COMPOSITION_STRING,
   EXTERNAL_UNAVAILABLE_SKIP_REASON,
   MOUI_IME_ANCHOR_ABSENT,
   MOUI_IME_INVALID_PLATFORM_EVENT,
@@ -16,6 +18,7 @@ import {
   PROBE_SKIP_STAGES,
   SHIM_INVALID_DISPATCH_REASON,
   SHIM_INVALID_RAW_REASON,
+  TSF_ONLY_COMPOSITION_SKIP_REASON,
   observationChecksum,
 } from "../../scripts/ime-windows/report-schema.mjs";
 import {
@@ -33,7 +36,10 @@ import {
   makeNativeReport,
   makeObservation,
   makePassedReport,
+  makeSkippedEvidenceRun,
   makeSkippedReport,
+  makeTsfOnlyObservation,
+  makeTsfOnlySkippedReport,
 } from "./windows-probe-fixture.mjs";
 
 const validatorPath = path.resolve(
@@ -228,6 +234,274 @@ test("valid prerequisite SKIP report is accepted and never claims a pass", () =>
   assert.equal(
     probeSkip.reason,
     PROBE_SKIP_STAGES["windows-composition-ime"],
+  );
+});
+
+test("valid TSF-only composition SKIP retains evidence and never claims a pass", () => {
+  const report = makeTsfOnlySkippedReport();
+  const validated = validateReportObject(report);
+  assert.equal(validated.status, "skipped");
+  assert.equal(validated.skippedStage, "windows-composition-ime");
+  assert.equal(validated.reason, TSF_ONLY_COMPOSITION_SKIP_REASON);
+  assert.equal(validated.failureStage, null);
+  assert.equal(validated.observation.himc.requestedCompositionString, COMPOSITION_STRING);
+  assert.equal(validated.observation.himc.observedCompositionString, "");
+  assert.equal(validated.observation.himc.compositionStringEqual, false);
+  assert.equal(validated.observation.himc.observedUtf16UnitCount, 0);
+  assert.equal(validated.observation.himc.observedUtf16ByteCount, 0);
+  assert.equal(validated.observation.himc.osCursorReported, true);
+  assert.equal(validated.observation.himc.osCursorPosition, 0);
+  assert.equal(validated.observation.externalSession.currentKeyboardLayoutKlid, "00000411");
+  assert.equal(validated.observation.externalSession.currentKeyboardLayoutIsIme, true);
+  assert.equal(validated.observation.externalSession.currentKeyboardLayoutImeFileName, "");
+  assert.equal(validated.observation.externalSession.loadedImeLayoutCount, 0);
+  assert.equal(validated.observation.externalSession.tsfProfileCount, 1);
+  assert.equal(validated.observation.externalSession.activeInputProcessorProfileCount, 1);
+  assert.equal(
+    validated.observation.externalSession.tsfProfilesObserved[0].description,
+    "Microsoft IME",
+  );
+  assert.equal(validated.observation.externalSession.tsfSessionObserved, false);
+  assert.equal(validated.observation.externalSession.externalCompositionObserved, false);
+  assert.equal(validated.observation.shim.sharedEngineAccepted, true);
+  assert.deepEqual(
+    validated.observation.shim.normalizedEventLabels,
+    ["start", "update", "end-composition"],
+  );
+  assert.equal(validated.observation.cleanup.cleanupComplete, true);
+  assert.equal(validated.observationChecksum, observationChecksum(validated.observation));
+  assert.ok(validated.runs.every(run => run.observationChecksum === validated.observationChecksum));
+  assert.equal(validated.repeat.attemptedRuns, 2);
+  assert.equal(validated.repeat.passedRuns, 0);
+  assert.equal(validated.repeat.identical, true);
+  assert.equal(validated.repeat.observationFieldsIdentical, true);
+  assert.equal(validated.repeat.checksumIdentical, true);
+  assert.deepEqual(validated.claims, ALL_FALSE_CLAIMS);
+  assert.equal(exitCodeForReport(validated), 0);
+
+  const nativeSkip = makeNativeReport({
+    status: "skipped",
+    reason: TSF_ONLY_COMPOSITION_SKIP_REASON,
+    observation: makeTsfOnlyObservation(),
+  });
+  assert.equal(validateNativeReportObject(nativeSkip).status, "skipped");
+});
+
+test("TSF-only composition SKIP rejects missing retained evidence and fabricated claims", () => {
+  const nativeWithoutObservation = makeNativeReport({
+    status: "skipped",
+    reason: TSF_ONLY_COMPOSITION_SKIP_REASON,
+    observation: null,
+  });
+  assert.throws(
+    () => validateNativeReportObject(nativeWithoutObservation),
+    /native TSF-only composition SKIP must retain its normalized observation/,
+  );
+
+  const reportWithoutObservation = makeTsfOnlySkippedReport();
+  reportWithoutObservation.observation = null;
+  assert.throws(
+    () => validateReportObject(reportWithoutObservation),
+    /observation must be an object/,
+  );
+
+  const reportWithoutRuns = makeTsfOnlySkippedReport();
+  reportWithoutRuns.runs = [];
+  assert.throws(
+    () => validateReportObject(reportWithoutRuns),
+    /must contain exactly 2 skipped evidence runs/,
+  );
+
+  const fabricatedPass = makeTsfOnlySkippedReport();
+  fabricatedPass.claims.apiCompositionStringObserved = true;
+  assert.throws(
+    () => validateReportObject(fabricatedPass),
+    /claims must match the pinned observed value/,
+  );
+
+  const earlyPrerequisiteWithObservation = makeSkippedReport({
+    skippedStage: "windows-composition-ime",
+  });
+  earlyPrerequisiteWithObservation.observation = makeTsfOnlyObservation();
+  assert.throws(
+    () => validateReportObject(earlyPrerequisiteWithObservation),
+    /skipped report must not carry an observation or checksum/,
+  );
+
+  const wrongStage = makeTsfOnlySkippedReport();
+  wrongStage.skippedStage = "windows-host";
+  assert.throws(
+    () => validateReportObject(wrongStage),
+    /skipped report reason must exactly match the prerequisite skip reason/,
+  );
+});
+
+test("TSF-only composition SKIP rejects legacy IMM32 module or non-empty read-back", () => {
+  const legacyCurrent = makeTsfOnlyObservation({
+    apply: observation => {
+      const external = observation.externalSession;
+      external.loadedLayouts.find(layout => layout.isCurrent).imeFileName = "imjp32.dll";
+      external.loadedImeLayoutCount = 1;
+      external.currentKeyboardLayoutImeFileName = "imjp32.dll";
+    },
+  });
+  assert.throws(
+    () =>
+      validateNativeReportObject(
+        makeNativeReport({
+          status: "skipped",
+          reason: TSF_ONLY_COMPOSITION_SKIP_REASON,
+          observation: legacyCurrent,
+        }),
+      ),
+    /TSF-only composition SKIP requires an empty ImmGetIMEFileNameW and zero loaded legacy IMM32 IME layouts/,
+  );
+
+  const legacyOtherLayout = makeTsfOnlyObservation({
+    apply: observation => {
+      const external = observation.externalSession;
+      external.loadedLayouts.find(layout => !layout.isCurrent).imeFileName =
+        "imjp32.dll";
+      external.loadedImeLayoutCount = 1;
+    },
+  });
+  assert.equal(
+    legacyOtherLayout.externalSession.currentKeyboardLayoutImeFileName,
+    "",
+  );
+  assert.throws(
+    () =>
+      validateNativeReportObject(
+        makeNativeReport({
+          status: "skipped",
+          reason: TSF_ONLY_COMPOSITION_SKIP_REASON,
+          observation: legacyOtherLayout,
+        }),
+      ),
+    /TSF-only composition SKIP requires an empty ImmGetIMEFileNameW and zero loaded legacy IMM32 IME layouts/,
+  );
+
+  const nonEmptyMismatch = makeTsfOnlyObservation({
+    apply: observation => {
+      observation.himc.observedCompositionString = "n";
+      observation.himc.compositionStringEqual = false;
+      observation.himc.observedUtf16UnitCount = 1;
+      observation.himc.observedUtf16ByteCount = 2;
+    },
+  });
+  assert.throws(
+    () => validateReportObject(makeTsfOnlySkippedReport({ observation: nonEmptyMismatch })),
+    /TSF-only composition SKIP must request "é" and record an empty observed composition string/,
+  );
+
+  const nonEmptyEqual = makeTsfOnlyObservation({
+    apply: observation => {
+      observation.himc.observedCompositionString = COMPOSITION_STRING;
+      observation.himc.compositionStringEqual = true;
+      observation.himc.observedUtf16UnitCount = 1;
+      observation.himc.observedUtf16ByteCount = 2;
+      observation.himc.osCursorPosition = 1;
+    },
+  });
+  assert.throws(
+    () => validateReportObject(makeTsfOnlySkippedReport({ observation: nonEmptyEqual })),
+    /TSF-only composition SKIP must request "é" and record an empty observed composition string/,
+  );
+
+  const failedSet = makeTsfOnlyObservation({
+    apply: observation => {
+      observation.himc.immSetCompositionStringReturn = false;
+    },
+  });
+  assert.throws(
+    () => validateReportObject(makeTsfOnlySkippedReport({ observation: failedSet })),
+    /immSetCompositionStringReturn must be true/,
+  );
+});
+
+test("TSF-only composition SKIP requires active Microsoft TSF profile and external SKIP", () => {
+  const otherProcessor = makeTsfOnlyObservation({
+    apply: observation => {
+      observation.externalSession.tsfProfilesObserved[0].description =
+        "Other Input Processor";
+    },
+  });
+  assert.throws(
+    () => validateReportObject(makeTsfOnlySkippedReport({ observation: otherProcessor })),
+    /TSF-only composition SKIP requires an active TSF Microsoft IME input-processor profile for layout 00000411/,
+  );
+
+  const inactiveProcessor = makeTsfOnlyObservation({
+    apply: observation => {
+      const external = observation.externalSession;
+      external.tsfProfilesObserved[0].active = false;
+      external.activeInputProcessorProfileCount = 0;
+      external.reason = EXTERNAL_UNAVAILABLE_SKIP_REASON;
+    },
+  });
+  assert.throws(
+    () => validateReportObject(makeTsfOnlySkippedReport({ observation: inactiveProcessor })),
+    /requires a real IME file name or an active TSF input-processor profile for layout 00000411/,
+  );
+
+  const unavailableReason = makeTsfOnlyObservation({
+    apply: observation => {
+      observation.externalSession.reason = EXTERNAL_UNAVAILABLE_SKIP_REASON;
+    },
+  });
+  assert.throws(
+    () => validateReportObject(makeTsfOnlySkippedReport({ observation: unavailableReason })),
+    /externalSession.reason must match the enumerated presence state/,
+  );
+});
+
+test("TSF-only composition SKIP repeat identity, checksums, and cleanup are strict", () => {
+  const mismatch = makeTsfOnlySkippedReport();
+  mismatch.runs[1].observation = makeTsfOnlyObservation({ cursorReported: false });
+  mismatch.runs[1].observationChecksum = observationChecksum(
+    mismatch.runs[1].observation,
+  );
+  assert.throws(
+    () => validateReportObject(mismatch),
+    /TSF-only composition SKIP repeat observations must be identical/,
+  );
+
+  const wrongRunChecksum = makeTsfOnlySkippedReport();
+  wrongRunChecksum.runs[1].observationChecksum = "0".repeat(64);
+  assert.throws(
+    () => validateReportObject(wrongRunChecksum),
+    /runs\[1\]\.observationChecksum must match its normalized observation/,
+  );
+
+  const wrongChecksum = makeTsfOnlySkippedReport();
+  wrongChecksum.observationChecksum = "0".repeat(64);
+  assert.throws(
+    () => validateReportObject(wrongChecksum),
+    /TSF-only composition SKIP checksum must match both repeat observations/,
+  );
+
+  const wrongRepeat = makeTsfOnlySkippedReport();
+  wrongRepeat.repeat.passedRuns = 1;
+  assert.throws(
+    () => validateReportObject(wrongRepeat),
+    /repeat must match the pinned observed value/,
+  );
+
+  const wrongRunStatus = makeTsfOnlySkippedReport();
+  wrongRunStatus.runs[1].status = "passed";
+  assert.throws(
+    () => validateReportObject(wrongRunStatus),
+    /runs\[1\]\.status must be skipped/,
+  );
+
+  const leakedCleanup = makeTsfOnlyObservation({
+    apply: observation => {
+      observation.cleanup.leakedHimcCount = 1;
+    },
+  });
+  assert.throws(
+    () => validateReportObject(makeTsfOnlySkippedReport({ observation: leakedCleanup })),
+    /leakedHimcCount must prove zero leaks/,
   );
 });
 
@@ -431,9 +705,34 @@ test("dispatch evidence, labels, flags, reasons, map_raw, anchor, and dispose ar
   wrongInvalidDispatch.observation.shim.invalidDispatch.reason = SHIM_INVALID_DISPATCH_REASON + "?";
   assert.throws(() => validateReportObject(wrongInvalidDispatch), /invalidDispatch must prove/);
 
+  const wrongInvalidDispatchStatus = makePassedReport();
+  wrongInvalidDispatchStatus.observation.shim.invalidDispatch.reasonStatus =
+    MOUI_IME_INVALID_PLATFORM_EVENT;
+  assert.throws(
+    () => validateReportObject(wrongInvalidDispatchStatus),
+    /invalidDispatch must prove/,
+  );
+
   const wrongMapRaw = makePassedReport();
   wrongMapRaw.observation.shim.mapRaw.invalidReason = SHIM_INVALID_RAW_REASON + "?";
   assert.throws(() => validateReportObject(wrongMapRaw), /map_raw must prove rejected invalid callback/);
+
+  const wrongInvalidRawStatus = makePassedReport();
+  wrongInvalidRawStatus.observation.shim.mapRaw.invalidReasonStatus =
+    MOUI_IME_INVALID_PLATFORM_EVENT;
+  assert.throws(
+    () => validateReportObject(wrongInvalidRawStatus),
+    /map_raw must prove rejected invalid callback/,
+  );
+
+  const baseline = makePassedReport();
+  assert.equal(
+    baseline.observation.shim.invalidDispatch.returnCode,
+    MOUI_IME_INVALID_PLATFORM_EVENT,
+  );
+  assert.equal(baseline.observation.shim.invalidDispatch.reasonStatus, MOUI_IME_OK);
+  assert.equal(baseline.observation.shim.mapRaw.invalidReturnCode, MOUI_IME_INVALID_PLATFORM_EVENT);
+  assert.equal(baseline.observation.shim.mapRaw.invalidReasonStatus, MOUI_IME_OK);
 
   const anchorPresent = makePassedReport();
   anchorPresent.observation.shim.anchorMapping.availableGeometrySupplied = true;
@@ -589,7 +888,7 @@ test("native passed report requires pinned reason and strict observation", () =>
   });
   assert.throws(
     () => validateNativeReportObject(wrongSkipReason),
-    /native prerequisite SKIP reason must exactly match/,
+    /native skipped report reason must exactly match/,
   );
 
   const observationOnSkip = makeNativeReport({

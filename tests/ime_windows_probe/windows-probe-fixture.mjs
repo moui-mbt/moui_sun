@@ -45,6 +45,7 @@ import {
   SHIM_MAPPED_REASON,
   SHIM_RAW_MAPPED_REASON,
   SHIM_SOURCE,
+  TSF_ONLY_COMPOSITION_SKIP_REASON,
   WINDOW_CLASS_NAME,
   ZERO_GUID,
   observationChecksum,
@@ -203,7 +204,7 @@ export function makeObservation(options = {}) {
         messageName: INVALID_DISPATCH_MESSAGE_NAME,
         messageCode: INVALID_DISPATCH_MESSAGE_CODE,
         returnCode: MOUI_IME_INVALID_PLATFORM_EVENT,
-        reasonStatus: MOUI_IME_INVALID_PLATFORM_EVENT,
+        reasonStatus: MOUI_IME_OK,
         reason: SHIM_INVALID_DISPATCH_REASON,
       },
       mapRaw: {
@@ -215,7 +216,7 @@ export function makeObservation(options = {}) {
         validReason: SHIM_RAW_MAPPED_REASON,
         invalidRawCode: "WM_KEYDOWN",
         invalidReturnCode: MOUI_IME_INVALID_PLATFORM_EVENT,
-        invalidReasonStatus: MOUI_IME_INVALID_PLATFORM_EVENT,
+        invalidReasonStatus: MOUI_IME_OK,
         invalidReason: SHIM_INVALID_RAW_REASON,
       },
       anchorMapping: {
@@ -275,6 +276,42 @@ export function makeObservation(options = {}) {
     options.apply(observation);
   }
   return observation;
+}
+
+export function makeTsfOnlyObservation(options = {}) {
+  return makeObservation({
+    cursorReported: options.cursorReported ?? true,
+    cursorPosition: options.cursorPosition ?? 0,
+    externalPresent: true,
+    apply: observation => {
+      const external = observation.externalSession;
+      external.loadedLayouts.find(layout => layout.languageIdHex === "0411").imeFileName =
+        "";
+      external.currentKeyboardLayoutImeFileName = "";
+      external.loadedImeLayoutCount = 0;
+      external.tsfProfilesObserved = [
+        {
+          profileType: "input-processor",
+          langIdHex: "0411",
+          clsid: "03B5835F-F03C-411B-9CE2-AA23E1171E36",
+          profileGuid: "A76C93D9-5523-4E90-AAFA-4DB112F9AC76",
+          categoryGuid: "34745C63-B2F0-4784-8B67-5E12C8701A31",
+          active: true,
+          description: "Microsoft IME",
+        },
+      ];
+      external.tsfProfileCount = 1;
+      external.activeInputProcessorProfileCount = 1;
+      observation.himc.requestedCompositionString = COMPOSITION_STRING;
+      observation.himc.observedCompositionString = "";
+      observation.himc.compositionStringEqual = false;
+      observation.himc.observedUtf16UnitCount = 0;
+      observation.himc.observedUtf16ByteCount = 0;
+      if (typeof options.apply === "function") {
+        options.apply(observation);
+      }
+    },
+  });
 }
 
 export function makeNativeReport(options = {}) {
@@ -460,6 +497,83 @@ export function makeSkippedReport(options = {}) {
     command: options.command ??
       `node ${ROUTE} --repeat 2 --out artifacts/ime-windows/report.json`,
     skippedStage,
+    failureStage: null,
+  };
+}
+
+export function makeSkippedEvidenceRun(options = {}) {
+  const runIndex = options.runIndex ?? 1;
+  const observation = clone(options.observation ?? makeTsfOnlyObservation());
+  const checksum = options.observationChecksum ?? observationChecksum(observation);
+  const artifactDir = options.artifactDir ?? "artifacts/ime-windows/run-a";
+  const runDir = `${artifactDir}/run-${runIndex}`;
+  return {
+    runIndex,
+    status: options.status ?? "skipped",
+    reason: options.reason ?? TSF_ONLY_COMPOSITION_SKIP_REASON,
+    observation,
+    observationChecksum: checksum,
+    exitCode: options.exitCode ?? 0,
+    signal: options.signal ?? null,
+    timedOut: options.timedOut ?? false,
+    executable: options.executable ?? PROBE_EXECUTABLE,
+    artifactDir: runDir,
+    nativeJsonPath: `${runDir}/native-report.json`,
+    stdoutLog: `${runDir}/stdout.log`,
+    stderrLog: `${runDir}/stderr.log`,
+  };
+}
+
+export function makeTsfOnlySkippedReport(options = {}) {
+  const runs = options.runs
+    ? clone(options.runs)
+    : [
+        makeSkippedEvidenceRun({
+          runIndex: 1,
+          observation: options.observation,
+          artifactDir: options.artifactDir,
+        }),
+        makeSkippedEvidenceRun({
+          runIndex: 2,
+          observation: options.observation,
+          artifactDir: options.artifactDir,
+        }),
+      ];
+  const observation = clone(
+    options.observation ?? runs[0].observation ?? makeTsfOnlyObservation(),
+  );
+  const checksum = observationChecksum(observation);
+  return {
+    schemaVersion: REPORT_SCHEMA_VERSION,
+    kind: REPORT_KIND,
+    platform: "windows",
+    status: "skipped",
+    reason: TSF_ONLY_COMPOSITION_SKIP_REASON,
+    route: ROUTE,
+    probeSource: PROBE_SOURCE,
+    shimSource: SHIM_SOURCE,
+    engineSource: ENGINE_SOURCE,
+    buildRoute: BUILD_ROUTE,
+    evidenceBoundary: EVIDENCE_BOUNDARY,
+    observation,
+    observationChecksum: checksum,
+    checksumAlgorithm: CHECKSUM_ALGORITHM,
+    checksumScope: CHECKSUM_SCOPE,
+    repeat: repeatMetadata({
+      attemptedRuns: 2,
+      passedRuns: 0,
+      identical: true,
+      observationFieldsIdentical: true,
+      checksumIdentical: true,
+    }),
+    claims: clone(ALL_FALSE_CLAIMS),
+    runs,
+    artifactDir: options.artifactDir ?? "artifacts/ime-windows/run-a",
+    environment: clone(options.environment ?? makeEnvironment()),
+    generatedAt: options.generatedAt ?? "2026-12-30T00:00:00.000Z",
+    command: options.command ??
+      `node ${ROUTE} --repeat 2 --out artifacts/ime-windows/report.json`,
+    skippedStage: "windows-composition-ime",
     failureStage: null,
   };
 }

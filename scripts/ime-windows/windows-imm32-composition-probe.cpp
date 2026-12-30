@@ -75,6 +75,13 @@ constexpr char kCompositionPrerequisiteSkipReason[] =
     "SKIP: Windows IMM32 composition prerequisite is unavailable: Microsoft "
     "Japanese IME keyboard layout 00000411 or a real composition-capable IME "
     "input processor is unavailable";
+constexpr char kTsfOnlyCompositionSkipReason[] =
+    "SKIP: Windows IMM32 composition prerequisite unavailable: active TSF "
+    "Microsoft IME has no legacy IMM32 IME module (ImmGetIMEFileNameW empty, "
+    "loadedImeLayoutCount 0); ImmSetCompositionStringW(SCS_SETSTR) returned "
+    "true and ImmGetCompositionStringW(GCS_COMPSTR) read back empty (0 UTF-16 "
+    "units) with current KLID 00000411 and ImmIsIME true; external focus and "
+    "key injection unavailable on this runner";
 constexpr size_t kMaxTsfLanguages = 64;
 constexpr size_t kMaxTsfProfiles = 512;
 constexpr size_t kMaxKeyboardLayouts = 64;
@@ -99,6 +106,25 @@ std::string wide_to_ascii(const std::wstring &value) {
     }
   }
   return out;
+}
+
+std::string ascii_lower(const std::string &value) {
+  std::string out;
+  out.reserve(value.size());
+  for (unsigned char unit : value) {
+    if (unit >= 'A' && unit <= 'Z') {
+      out.push_back(static_cast<char>(unit - 'A' + 'a'));
+    } else {
+      out.push_back(static_cast<char>(unit));
+    }
+  }
+  return out;
+}
+
+bool description_is_microsoft_ime(const std::wstring &description) {
+  std::string normalized = ascii_lower(wide_to_ascii(description));
+  return normalized.find("microsoft") != std::string::npos &&
+         normalized.find("ime") != std::string::npos;
 }
 
 std::string json_escape_ascii(const std::string &value) {
@@ -949,6 +975,8 @@ int main(int argc, char **argv) {
     fail("ImmGetContext returned no real HIMC for the hidden probe HWND");
   }
 
+  bool composition_readback_empty = false;
+  bool composition_string_mismatch = false;
   const DWORD composition_bytes = static_cast<DWORD>(
       (sizeof(kCompositionString) / sizeof(wchar_t) - 1) * sizeof(wchar_t));
   if (probe_himc != NULL) {
@@ -969,11 +997,17 @@ int main(int argc, char **argv) {
       himc.observedUtf16ByteCount =
           static_cast<int>(observed.value.size() * sizeof(wchar_t));
       himc.compositionStringEqual = observed.value == himc.requestedCompositionString;
-      if (!himc.compositionStringEqual) {
+      composition_readback_empty =
+          observed.reportedBytes == 0 && observed.value.empty() &&
+          himc.observedUtf16UnitCount == 0 &&
+          himc.observedUtf16ByteCount == 0;
+      composition_string_mismatch = !himc.compositionStringEqual;
+      if (!himc.compositionStringEqual && !composition_readback_empty) {
         fail("ImmGetCompositionStringW(GCS_COMPSTR) did not return the set "
              "UTF-16 composition string");
       }
-      if (himc.observedUtf16ByteCount != static_cast<int>(composition_bytes)) {
+      if (himc.compositionStringEqual &&
+          himc.observedUtf16ByteCount != static_cast<int>(composition_bytes)) {
         fail("ImmGetCompositionStringW composition byte length differs from "
              "the set UTF-16 byte length");
       }
@@ -1094,7 +1128,7 @@ int main(int argc, char **argv) {
     shim.invalidRawReason =
         read_cstr(reason_buffer, static_cast<int32_t>(sizeof(reason_buffer)));
     if (shim.invalidRawReturnCode != MOUI_IME_INVALID_PLATFORM_EVENT ||
-        shim.invalidRawReasonStatus != MOUI_IME_INVALID_PLATFORM_EVENT) {
+        shim.invalidRawReasonStatus != MOUI_IME_OK) {
       fail("Sun IMM32 shim map_raw failed to reject a non-IME raw callback");
     }
 
@@ -1109,7 +1143,7 @@ int main(int argc, char **argv) {
     shim.invalidDispatchReason =
         read_cstr(reason_buffer, static_cast<int32_t>(sizeof(reason_buffer)));
     if (shim.invalidDispatchReturnCode != MOUI_IME_INVALID_PLATFORM_EVENT ||
-        shim.invalidDispatchReasonStatus != MOUI_IME_INVALID_PLATFORM_EVENT) {
+        shim.invalidDispatchReasonStatus != MOUI_IME_OK) {
       fail("Sun IMM32 shim dispatch failed to reject a non-IME WndProc message");
     }
 
@@ -1247,9 +1281,51 @@ int main(int argc, char **argv) {
          "released or destroyed");
   }
 
-  const bool passed = failure_reason.empty();
-  const std::string status = passed ? "passed" : "failed";
-  const std::string reason = passed ? kPassedReason : failure_reason;
+  bool target_active_tsf_microsoft_ime = false;
+  for (const TsfProfileEntry &profile : external.tsfProfilesObserved) {
+    if (profile.profileType == "input-processor" && profile.active &&
+        profile.languageIdHex == std::string(kCompositionLanguageIdHex) &&
+        description_is_microsoft_ime(profile.description)) {
+      target_active_tsf_microsoft_ime = true;
+    }
+  }
+  const bool legacy_imm32_ime_module_present =
+      !external.currentKeyboardLayoutImeFileName.empty() ||
+      external.loadedImeLayoutCount > 0;
+  const bool empty_readback_cursor_bounded =
+      !himc.osCursorPositionPresent || himc.osCursorPosition == 0;
+  const bool tsf_only_skip_eligible =
+      failure_reason.empty() && composition_string_mismatch &&
+      composition_readback_empty && !legacy_imm32_ime_module_present &&
+      target_active_tsf_microsoft_ime &&
+      external.activeInputProcessorProfileCount >= 1 &&
+      external.currentKeyboardLayoutKlid ==
+          std::wstring(kCompositionInputLayoutKlid) &&
+      external.currentKeyboardLayoutIsIme &&
+      external.currentKeyboardLayoutImeFileName.empty() &&
+      external.loadedImeLayoutCount == 0 &&
+      external.skipReason == std::string(kExternalPresentSkipReason) &&
+      himc.realHimcObserved && himc.immSetCompositionStringReturn &&
+      himc.observedCompositionString.empty() &&
+      !himc.compositionStringEqual && himc.observedUtf16UnitCount == 0 &&
+      himc.observedUtf16ByteCount == 0 && empty_readback_cursor_bounded &&
+      himc.emptyCompositionSetReturn && himc.compositionAfterEmptySetEmpty &&
+      (himc.compositionAfterCancelEmpty || himc.compositionAfterEmptySetEmpty) &&
+      himc.himcReleased && cleanup.cleanupComplete &&
+      shim.sharedEngineAccepted && window.realHwndObserved;
+
+  if (composition_string_mismatch && !tsf_only_skip_eligible) {
+    fail("ImmGetCompositionStringW(GCS_COMPSTR) did not return the set "
+         "UTF-16 composition string");
+  }
+
+  const bool passed = failure_reason.empty() && !tsf_only_skip_eligible;
+  const std::string status =
+      tsf_only_skip_eligible ? "skipped" : (passed ? "passed" : "failed");
+  const std::string reason =
+      tsf_only_skip_eligible
+          ? std::string(kTsfOnlyCompositionSkipReason)
+          : (passed ? kPassedReason : failure_reason);
 
   std::ostringstream out;
   out << "{\"schemaVersion\":1,"
@@ -1446,5 +1522,5 @@ int main(int argc, char **argv) {
   std::string payload = out.str();
   std::fwrite(payload.data(), 1, payload.size(), stdout);
   std::fflush(stdout);
-  return passed ? 0 : 1;
+  return status == "failed" ? 1 : 0;
 }

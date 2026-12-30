@@ -15,6 +15,7 @@ import {
   PASSED_CLAIMS,
   PROBE_SKIP_STAGES,
   ROUTE,
+  TSF_ONLY_COMPOSITION_SKIP_REASON,
   observationChecksum,
 } from "../../scripts/ime-windows/report-schema.mjs";
 import {
@@ -32,6 +33,7 @@ import {
   makeEnvironment,
   makeNativeReport,
   makeObservation,
+  makeTsfOnlyObservation,
 } from "./windows-probe-fixture.mjs";
 
 const repoRoot = path.resolve(
@@ -91,6 +93,21 @@ function skippedNativeResponse() {
   return {
     status: 0,
     stdout: JSON.stringify(makeNativeReport({ status: "skipped" })),
+    stderr: "",
+    signal: null,
+  };
+}
+
+function tsfOnlySkippedNativeResponse(observation = makeTsfOnlyObservation()) {
+  return {
+    status: 0,
+    stdout: JSON.stringify(
+      makeNativeReport({
+        status: "skipped",
+        reason: TSF_ONLY_COMPOSITION_SKIP_REASON,
+        observation,
+      }),
+    ),
     stderr: "",
     signal: null,
   };
@@ -473,6 +490,249 @@ test("runner records native composition prerequisite SKIP twice without promotin
     assert.equal(saved.reason, PROBE_SKIP_STAGES["windows-composition-ime"]);
     assert.equal(saved.observation, null);
   }
+});
+
+test("runner retains two TSF-only composition SKIP observations and never promotes to pass", async () => {
+  const rawRun1 = makeTsfOnlyObservation();
+  const rawRun2 = makeTsfOnlyObservation();
+  rawRun2.externalSession.loadedLayouts.reverse();
+
+  const { result, context, calls } = await runScenario({
+    responses: [
+      tsfOnlySkippedNativeResponse(rawRun1),
+      tsfOnlySkippedNativeResponse(rawRun2),
+    ],
+  });
+  assert.equal(calls.length, 2);
+  assert.equal(result.exitCode, 0);
+  assert.equal(result.report.status, "skipped");
+  assert.equal(result.report.skippedStage, "windows-composition-ime");
+  assert.equal(result.report.reason, TSF_ONLY_COMPOSITION_SKIP_REASON);
+  assert.equal(result.report.failureStage, null);
+  assert.equal(result.report.observation.himc.requestedCompositionString, "é");
+  assert.equal(result.report.observation.himc.observedCompositionString, "");
+  assert.equal(result.report.observation.himc.compositionStringEqual, false);
+  assert.equal(result.report.observation.himc.observedUtf16UnitCount, 0);
+  assert.equal(result.report.observation.himc.observedUtf16ByteCount, 0);
+  assert.equal(result.report.observation.himc.osCursorReported, true);
+  assert.equal(result.report.observation.himc.osCursorPosition, 0);
+  assert.equal(result.report.observation.externalSession.loadedImeLayoutCount, 0);
+  assert.equal(
+    result.report.observation.externalSession.currentKeyboardLayoutImeFileName,
+    "",
+  );
+  assert.equal(
+    result.report.observation.externalSession.currentKeyboardLayoutKlid,
+    "00000411",
+  );
+  assert.equal(
+    result.report.observation.externalSession.currentKeyboardLayoutIsIme,
+    true,
+  );
+  assert.equal(
+    result.report.observation.externalSession.tsfProfilesObserved[0].description,
+    "Microsoft IME",
+  );
+  assert.equal(result.report.observation.externalSession.tsfSessionObserved, false);
+  assert.equal(result.report.observation.shim.sharedEngineAccepted, true);
+  assert.equal(result.report.observation.cleanup.cleanupComplete, true);
+  assert.equal(result.report.repeat.requestedCount, 2);
+  assert.equal(result.report.repeat.attemptedRuns, 2);
+  assert.equal(result.report.repeat.passedRuns, 0);
+  assert.equal(result.report.repeat.identical, true);
+  assert.equal(result.report.repeat.observationFieldsIdentical, true);
+  assert.equal(result.report.repeat.checksumIdentical, true);
+  assert.deepEqual(result.report.claims, ALL_FALSE_CLAIMS);
+  assert.deepEqual(
+    result.report.observation.externalSession.loadedLayouts.map(
+      layout => layout.languageIdHex,
+    ),
+    ["0409", "0411"],
+  );
+  const expectedChecksum = observationChecksum(makeTsfOnlyObservation());
+  assert.equal(result.report.observationChecksum, expectedChecksum);
+  assert.ok(
+    result.report.runs.every(run => run.observationChecksum === expectedChecksum),
+  );
+  assert.equal(validateReportFile(context.outPath).status, "skipped");
+
+  for (const run of result.report.runs) {
+    assert.ok(fs.existsSync(run.stdoutLog));
+    assert.ok(fs.existsSync(run.stderrLog));
+    assert.ok(fs.existsSync(run.nativeJsonPath));
+    const savedNative = JSON.parse(fs.readFileSync(run.nativeJsonPath, "utf8"));
+    assert.equal(savedNative.status, "skipped");
+    assert.equal(savedNative.reason, TSF_ONLY_COMPOSITION_SKIP_REASON);
+    assert.equal(savedNative.observation.himc.observedCompositionString, "");
+    assert.equal(
+      savedNative.observation.externalSession.currentKeyboardLayoutImeFileName,
+      "",
+    );
+  }
+});
+
+test("runner fails closed on mismatched TSF-only composition SKIP repeat evidence", async () => {
+  const { result } = await runScenario({
+    responses: [
+      tsfOnlySkippedNativeResponse(
+        makeTsfOnlyObservation({ cursorReported: true }),
+      ),
+      tsfOnlySkippedNativeResponse(
+        makeTsfOnlyObservation({ cursorReported: false }),
+      ),
+    ],
+  });
+  assert.equal(result.exitCode, 1);
+  assert.equal(result.report.status, "failed");
+  assert.equal(result.report.failureStage, "repeat");
+  assert.match(
+    result.report.reason,
+    /repeat-identical observation evidence and complete cleanup/,
+  );
+  assert.equal(result.report.observation, null);
+  assert.equal(result.report.observationChecksum, null);
+  assert.deepEqual(
+    result.report.runs.map(run => run.status),
+    ["skipped", "skipped"],
+  );
+  assert.deepEqual(result.report.claims, ALL_FALSE_CLAIMS);
+});
+
+test("runner rejects legacy IMM32 IME or non-empty read-back in a claimed TSF-only composition SKIP", async () => {
+  const legacy = await runScenario({
+    responses: [
+      tsfOnlySkippedNativeResponse(
+        makeTsfOnlyObservation({
+          apply: observation => {
+            const external = observation.externalSession;
+            external.loadedLayouts.find(layout => layout.isCurrent).imeFileName =
+              "imjp32.dll";
+            external.loadedImeLayoutCount = 1;
+            external.currentKeyboardLayoutImeFileName = "imjp32.dll";
+          },
+        }),
+      ),
+    ],
+  });
+  assert.equal(legacy.result.exitCode, 1);
+  assert.equal(legacy.result.report.status, "failed");
+  assert.equal(legacy.result.report.failureStage, "validation");
+  assert.match(legacy.result.report.reason, /strict native report validation failed/);
+  assert.match(
+    legacy.result.report.reason,
+    /empty ImmGetIMEFileNameW and zero loaded legacy IMM32 IME layouts/,
+  );
+  assert.equal(legacy.result.report.observation, null);
+  assert.deepEqual(legacy.result.report.claims, ALL_FALSE_CLAIMS);
+  assert.equal(legacy.result.report.runs[0].status, "failed");
+
+  const nonEmptyReadback = await runScenario({
+    responses: [
+      tsfOnlySkippedNativeResponse(
+        makeTsfOnlyObservation({
+          apply: observation => {
+            observation.himc.observedCompositionString = "n";
+            observation.himc.compositionStringEqual = false;
+            observation.himc.observedUtf16UnitCount = 1;
+            observation.himc.observedUtf16ByteCount = 2;
+          },
+        }),
+      ),
+    ],
+  });
+  assert.equal(nonEmptyReadback.result.exitCode, 1);
+  assert.equal(nonEmptyReadback.result.report.status, "failed");
+  assert.equal(nonEmptyReadback.result.report.failureStage, "validation");
+  assert.match(
+    nonEmptyReadback.result.report.reason,
+    /record an empty observed composition string/,
+  );
+  assert.equal(nonEmptyReadback.result.report.observation, null);
+
+  const leaked = await runScenario({
+    responses: [
+      tsfOnlySkippedNativeResponse(
+        makeTsfOnlyObservation({
+          apply: observation => {
+            observation.cleanup.leakedHimcCount = 1;
+          },
+        }),
+      ),
+    ],
+  });
+  assert.equal(leaked.result.exitCode, 1);
+  assert.equal(leaked.result.report.status, "failed");
+  assert.equal(leaked.result.report.failureStage, "validation");
+  assert.match(leaked.result.report.reason, /leakedHimcCount must prove zero leaks/);
+  assert.equal(leaked.result.report.observation, null);
+});
+
+test("runner fails closed on malformed retained TSF-only composition SKIP reports", async () => {
+  const missingObservation = await runScenario({
+    responses: [
+      {
+        status: 0,
+        stdout: JSON.stringify(
+          makeNativeReport({
+            status: "skipped",
+            reason: TSF_ONLY_COMPOSITION_SKIP_REASON,
+            observation: null,
+          }),
+        ),
+        stderr: "",
+        signal: null,
+      },
+    ],
+  });
+  assert.equal(missingObservation.result.exitCode, 1);
+  assert.equal(missingObservation.result.report.status, "failed");
+  assert.equal(missingObservation.result.report.failureStage, "validation");
+  assert.match(
+    missingObservation.result.report.reason,
+    /native TSF-only composition SKIP must retain its normalized observation/,
+  );
+  assert.equal(missingObservation.result.report.runs[0].status, "failed");
+  assert.equal(missingObservation.result.report.observation, null);
+  assert.deepEqual(missingObservation.result.report.claims, ALL_FALSE_CLAIMS);
+});
+
+test("runner rejects mixed TSF-only SKIP and passed or failed repeat runs", async () => {
+  const mixedPassed = await runScenario({
+    responses: [tsfOnlySkippedNativeResponse(), passedResponse()],
+  });
+  assert.equal(mixedPassed.result.exitCode, 1);
+  assert.equal(mixedPassed.result.report.status, "failed");
+  assert.equal(mixedPassed.result.report.failureStage, "repeat");
+  assert.match(
+    mixedPassed.result.report.reason,
+    /disagreed on the composition IME prerequisite SKIP status/,
+  );
+  assert.deepEqual(
+    mixedPassed.result.report.runs.map(run => run.status),
+    ["skipped", "passed"],
+  );
+  assert.equal(mixedPassed.result.report.observation, null);
+  assert.deepEqual(mixedPassed.result.report.claims, ALL_FALSE_CLAIMS);
+
+  const mixedFailed = await runScenario({
+    responses: [
+      tsfOnlySkippedNativeResponse(),
+      failedNativeResponse("native probe failed"),
+    ],
+  });
+  assert.equal(mixedFailed.result.exitCode, 1);
+  assert.equal(mixedFailed.result.report.status, "failed");
+  assert.equal(mixedFailed.result.report.failureStage, "repeat");
+  assert.match(
+    mixedFailed.result.report.reason,
+    /disagreed on the composition IME prerequisite SKIP status/,
+  );
+  assert.deepEqual(
+    mixedFailed.result.report.runs.map(run => run.status),
+    ["skipped", "failed"],
+  );
+  assert.equal(mixedFailed.result.report.observation, null);
+  assert.deepEqual(mixedFailed.result.report.claims, ALL_FALSE_CLAIMS);
 });
 
 test("runner fails closed on malformed prerequisite SKIP reports", async () => {
