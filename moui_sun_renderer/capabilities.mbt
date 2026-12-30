@@ -55,7 +55,7 @@ pub fn sun_feature_note(feature : @render.RendererFeature) -> String {
     PathVector =>
       "Sun raster maps MoUI PathSpec verbs to moui_sun Path fill and stroke drawing."
     ShaderEffect =>
-      "Sun raster implements checker shader-effect builtin with canvas-level tile rendering; vignette builtin uses concentric fill_circle calls for circular falloff; backdrop-blur copies the already-painted pixmap, runs the three-pass box blur, redraws it through a rectangular clip and tones it with the fallback brush (rounded corners are Skia/host work). Unknown builtins fall back to the spec fallback brush with an unsupported-command diagnostic."
+      "Sun raster implements checker shader-effect builtin with canvas-level tile rendering; vignette builtin uses concentric fill_circle calls for circular falloff; backdrop-blur copies the already-painted pixmap, runs the three-pass box blur, redraws it through a rectangular clip and tones it with the fallback brush; with a nonzero corner_radius uniform the redrawn blurred backdrop is masked to the rounded frame via inverse-transform SDF coverage and the fallback tint is clipped to the same rounded frame, so neither spills square corners. Unknown builtins fall back to the spec fallback brush with an unsupported-command diagnostic."
     TextShaping =>
       "Sun raster text uses moui_sun/text FontFace, LayoutConfig, rasterize_text_face, and ShapingBuffer-backed layout metadata for font-metric baseline/height, direction/script-aware shaping inputs, paragraph metadata, and requested-family-first fallback chain resolution across registered faces; renderer-local tests cover mixed Latin-plus-emoji measurement, paragraph metadata, and frame-clipped text rendering."
     EmojiText =>
