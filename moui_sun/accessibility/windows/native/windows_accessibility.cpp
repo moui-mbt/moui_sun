@@ -27,6 +27,7 @@
 static const PROPERTYID kMouiUiaNamePropertyId = 30005;
 static const PROPERTYID kMouiUiaAutomationIdPropertyId = 30011;
 static const PROPERTYID kMouiUiaControlTypePropertyId = 30003;
+static const PROPERTYID kMouiUiaBoundingRectanglePropertyId = 30001;
 static const PROPERTYID kMouiUiaIsControlElementPropertyId = 30016;
 static const PROPERTYID kMouiUiaIsContentElementPropertyId = 30017;
 static const PROPERTYID kMouiUiaIsEnabledPropertyId = 30010;
@@ -726,6 +727,22 @@ class MouiUiaProvider : public IRawElementProviderFragmentRoot,
         pRetVal->lVal =
             moui_a11y_core_windows_control_type(view->role);
         return S_OK;
+      case kMouiUiaBoundingRectanglePropertyId: {
+        SAFEARRAY *rectangle = SafeArrayCreateVector(VT_R8, 0, 4);
+        if (rectangle == NULL) {
+          return E_OUTOFMEMORY;
+        }
+        double values[4] = {view->x, view->y, view->width, view->height};
+        for (LONG index = 0; index < 4; ++index) {
+          if (FAILED(SafeArrayPutElement(rectangle, &index, &values[index]))) {
+            SafeArrayDestroy(rectangle);
+            return E_FAIL;
+          }
+        }
+        pRetVal->vt = VT_R8 | VT_ARRAY;
+        pRetVal->parray = rectangle;
+        return S_OK;
+      }
       case kMouiUiaIsControlElementPropertyId:
       case kMouiUiaIsContentElementPropertyId:
         pRetVal->vt = VT_BOOL;

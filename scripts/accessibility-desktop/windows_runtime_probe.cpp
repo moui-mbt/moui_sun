@@ -47,6 +47,7 @@ static const char *kHostFocusRejectedReason =
 static const PROPERTYID kNamePropertyId = 30005;
 static const PROPERTYID kAutomationIdPropertyId = 30011;
 static const PROPERTYID kControlTypePropertyId = 30003;
+static const PROPERTYID kBoundingRectanglePropertyId = 30001;
 static const PROPERTYID kIsEnabledPropertyId = 30010;
 static const PROPERTYID kIsKeyboardFocusablePropertyId = 30009;
 
@@ -1660,25 +1661,60 @@ static bool queryProviderProperties(IRawElementProviderSimple *provider,
     properties.propertyQueryHr = "failed";
     return false;
   }
-  UiaRect rectangle;
-  rectangle.left = 0;
-  rectangle.top = 0;
-  rectangle.width = 0;
-  rectangle.height = 0;
-  HRESULT hr = provider->get_BoundingRectangle(&rectangle);
-  properties.boundingRectangleHr = hresultName(hr);
-  if (hr != S_OK) {
-    error = "get_BoundingRectangle returned " + properties.boundingRectangleHr;
+  VARIANT boundsVariant;
+  VariantInit(&boundsVariant);
+  HRESULT boundsHr = provider->GetPropertyValue(kBoundingRectanglePropertyId,
+                                               &boundsVariant);
+  properties.boundingRectangleHr = hresultName(boundsHr);
+  if (boundsHr != S_OK) {
+    properties.propertyQueryHr = "failed";
+    error = "GetPropertyValue(BoundingRectangle) returned " +
+            properties.boundingRectangleHr;
+    VariantClear(&boundsVariant);
     return false;
   }
-  properties.bounds.left = rectangle.left;
-  properties.bounds.top = rectangle.top;
-  properties.bounds.width = rectangle.width;
-  properties.bounds.height = rectangle.height;
-  if (!std::isfinite(rectangle.left) || !std::isfinite(rectangle.top) ||
-      !std::isfinite(rectangle.width) ||
-      !std::isfinite(rectangle.height)) {
-    error = "get_BoundingRectangle returned non-finite values";
+  if (boundsVariant.vt != (VT_R8 | VT_ARRAY) ||
+      boundsVariant.parray == NULL) {
+    properties.propertyQueryHr = "failed";
+    error = "GetPropertyValue(BoundingRectangle) returned unexpected VARIANT "
+            "type " +
+            std::to_string(static_cast<int>(boundsVariant.vt));
+    VariantClear(&boundsVariant);
+    return false;
+  }
+  LONG lowerBound = 0;
+  LONG upperBound = -1;
+  if (FAILED(SafeArrayGetLBound(boundsVariant.parray, 1, &lowerBound)) ||
+      FAILED(SafeArrayGetUBound(boundsVariant.parray, 1, &upperBound)) ||
+      lowerBound != 0 || upperBound != 3) {
+    properties.propertyQueryHr = "failed";
+    error = "GetPropertyValue(BoundingRectangle) did not return a four-element "
+            "one-dimensional SAFEARRAY";
+    VariantClear(&boundsVariant);
+    return false;
+  }
+  double rectangle[4] = {0.0, 0.0, 0.0, 0.0};
+  for (LONG index = 0; index < 4; ++index) {
+    HRESULT elementHr =
+        SafeArrayGetElement(boundsVariant.parray, &index, &rectangle[index]);
+    if (FAILED(elementHr)) {
+      properties.propertyQueryHr = "failed";
+      error = "GetPropertyValue(BoundingRectangle) SafeArrayGetElement failed "
+              "with " +
+              hresultName(elementHr);
+      VariantClear(&boundsVariant);
+      return false;
+    }
+  }
+  VariantClear(&boundsVariant);
+  properties.bounds.left = rectangle[0];
+  properties.bounds.top = rectangle[1];
+  properties.bounds.width = rectangle[2];
+  properties.bounds.height = rectangle[3];
+  if (!std::isfinite(rectangle[0]) || !std::isfinite(rectangle[1]) ||
+      !std::isfinite(rectangle[2]) || !std::isfinite(rectangle[3])) {
+    properties.propertyQueryHr = "failed";
+    error = "GetPropertyValue(BoundingRectangle) returned non-finite values";
     return false;
   }
   if (properties.name != expected.name ||
@@ -1780,15 +1816,15 @@ static bool fragmentRootNavigation(IRawElementProviderFragment *fragment,
   result.hasAutomationId = false;
   result.automationId.clear();
   ComRef<IRawElementProviderFragmentRoot> root;
-  HRESULT hr = fragment->GetFragmentRoot(root.put());
+  HRESULT hr = fragment->get_FragmentRoot(root.put());
   result.hr = hresultName(hr);
   if (hr != S_OK) {
-    error = std::string("GetFragmentRoot(") + directionName +
+    error = std::string("get_FragmentRoot(") + directionName +
             ") returned " + result.hr;
     return false;
   }
   if (root.get() == NULL) {
-    error = std::string("GetFragmentRoot(") + directionName +
+    error = std::string("get_FragmentRoot(") + directionName +
             ") returned a null root with S_OK";
     return false;
   }
@@ -1796,7 +1832,7 @@ static bool fragmentRootNavigation(IRawElementProviderFragment *fragment,
   HRESULT queryHr = queryInterfaceAs(root.get(), IID_IRawElementProviderSimple,
                                      simple);
   if (queryHr != S_OK || simple.get() == NULL) {
-    error = std::string("GetFragmentRoot(") + directionName +
+    error = std::string("get_FragmentRoot(") + directionName +
             ") QueryInterface(IRawElementProviderSimple) returned " +
             hresultName(queryHr);
     return false;
