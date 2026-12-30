@@ -962,6 +962,15 @@ jobs:
         with:
           node-version: "22"
 
+      - name: Test iOS evidence validators and collector
+        shell: bash
+        run: |
+          node --test \
+            scripts/ios/collect-simulator-evidence.test.mjs \
+            tools/validate-ios-a11y-report.test.mjs \
+            tools/validate-ios-route-report.test.mjs \
+            tools/validate-ios-capability-report.test.mjs
+
       - name: Cache MoonBit and dependencies
         uses: actions/cache@v5
         with:
@@ -1013,11 +1022,89 @@ jobs:
         timeout-minutes: 15
         run: bash scripts/ios/run-simulator-proof.sh
 
-      - name: Validate iOS capability evidence
+      - name: Validate iOS simulator route, capability, and accessibility evidence
+        if: ${{ always() }}
         shell: bash
         timeout-minutes: 5
         run: |
-          node --test tools/validate-ios-capability-report.test.mjs
+          set -euo pipefail
+          node tools/validate-ios-route-report.mjs artifacts/ios/proof.json
+          node tools/validate-ios-capability-report.mjs artifacts/ios/capabilities.json
+          node tools/validate-ios-a11y-report.mjs artifacts/ios/a11y.json
+
+          route_status="$(node -e 'const report=JSON.parse(require("node:fs").readFileSync(process.argv[1],"utf8")); process.stdout.write(String(report.status ?? "missing"));' artifacts/ios/proof.json)"
+          capability_status="$(node -e 'const report=JSON.parse(require("node:fs").readFileSync(process.argv[1],"utf8")); process.stdout.write(String(report.status ?? "missing"));' artifacts/ios/capabilities.json)"
+          accessibility_status="$(node -e 'const report=JSON.parse(require("node:fs").readFileSync(process.argv[1],"utf8")); process.stdout.write(String(report.status ?? "missing"));' artifacts/ios/a11y.json)"
+          echo "iOS simulator evidence statuses: route=${route_status} capability=${capability_status} accessibility=${accessibility_status}"
+
+          if [[ "$route_status" == "skipped" ]]; then
+            if [[ "$capability_status" != "skipped" || "$accessibility_status" != "skipped" ]]; then
+              echo "::error::honest prerequisite SKIP requires route, capability, and accessibility reports to all be skipped" >&2
+              exit 1
+            fi
+            for report in proof-run1 proof-run2 capabilities-run1 capabilities-run2 a11y-run1 a11y-run2; do
+              if [[ -e "artifacts/ios/${report}.json" ]]; then
+                echo "::error::prerequisite-skipped run must not contain fabricated raw launch report ${report}.json" >&2
+                exit 1
+              fi
+            done
+          else
+            for report in proof-run1 proof-run2 capabilities-run1 capabilities-run2 a11y-run1 a11y-run2; do
+              if [[ ! -f "artifacts/ios/${report}.json" ]]; then
+                echo "::error::missing two-launch raw report artifacts/ios/${report}.json" >&2
+                exit 1
+              fi
+            done
+            node tools/validate-ios-route-report.mjs \
+              artifacts/ios/proof-run1.json \
+              --repeat artifacts/ios/proof-run2.json
+            node tools/validate-ios-capability-report.mjs \
+              artifacts/ios/capabilities-run1.json --allow-raw-runtime
+            node tools/validate-ios-capability-report.mjs \
+              artifacts/ios/capabilities-run2.json --allow-raw-runtime
+            if ! cmp -s artifacts/ios/capabilities-run1.json artifacts/ios/capabilities-run2.json; then
+              echo "::error::raw capability report bytes differ between simulator launches" >&2
+              exit 1
+            fi
+            node tools/validate-ios-a11y-report.mjs \
+              artifacts/ios/a11y-run1.json \
+              --repeat artifacts/ios/a11y-run2.json
+            node -e '
+            const fs = require("node:fs");
+            const route = JSON.parse(fs.readFileSync("artifacts/ios/proof.json", "utf8"));
+            for (const name of ["proof-run1.json", "proof-run2.json"]) {
+              const raw = JSON.parse(fs.readFileSync(`artifacts/ios/${name}`, "utf8"));
+              if (raw.status !== route.status) {
+                console.error(`${name} status ${raw.status} contradicts finalized proof.json status ${route.status}`);
+                process.exit(1);
+              }
+            }
+            const finalized = JSON.parse(fs.readFileSync("artifacts/ios/a11y.json", "utf8"));
+            for (const name of ["a11y-run1.json", "a11y-run2.json"]) {
+              const raw = JSON.parse(fs.readFileSync(`artifacts/ios/${name}`, "utf8"));
+              if (raw.status !== finalized.status) {
+                console.error(`${name} status ${raw.status} contradicts finalized a11y.json status ${finalized.status}`);
+                process.exit(1);
+              }
+            }
+            const capability = JSON.parse(fs.readFileSync("artifacts/ios/capabilities.json", "utf8"));
+            if (capability.status === "skipped") {
+              console.error("route proof passed but finalized capability evidence is skipped");
+              process.exit(1);
+            }
+            const capabilityRun1 = JSON.parse(fs.readFileSync("artifacts/ios/capabilities-run1.json", "utf8"));
+            const capabilityRun2 = JSON.parse(fs.readFileSync("artifacts/ios/capabilities-run2.json", "utf8"));
+            if (capabilityRun1.status !== capability.status || capabilityRun2.status !== capability.status) {
+              console.error(`raw capability statuses ${capabilityRun1.status}/${capabilityRun2.status} contradict finalized capabilities.json status ${capability.status}`);
+              process.exit(1);
+            }
+            '
+          fi
+
+      - name: Validate iOS capability parity evidence
+        shell: bash
+        timeout-minutes: 5
+        run: |
           node tools/validate-ios-capability-report.mjs artifacts/ios/capabilities.json
           if node -e '
           const fs = require("node:fs");
@@ -1054,6 +1141,25 @@ jobs:
             ' artifacts/ios/capabilities.json
           else
             echo "::warning::artifacts/ios/capabilities.json was not written"
+          fi
+          if [[ -f artifacts/ios/a11y.json ]]; then
+            node -e '
+            const fs = require("node:fs");
+            const report = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+            console.log(`iOS accessibility evidence: status=${report.status} boundary=${report.evidenceBoundary}${report.repeatDigest ? ` digest=${report.repeatDigest}` : ""}${report.reason ? ` reason=${report.reason}` : ""}`);
+            ' artifacts/ios/a11y.json
+          else
+            echo "::warning::artifacts/ios/a11y.json was not written"
+          fi
+          if [[ -f artifacts/ios/simulator-evidence.json ]]; then
+            node -e '
+            const fs = require("node:fs");
+            const metadata = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+            console.log(`iOS simulator metadata: runtime=${metadata.simulator?.runtimeIdentifier} device=${metadata.simulator?.deviceName} udid=${metadata.simulator?.simulatorUdid}`);
+            for (const repeat of metadata.repeats ?? []) {
+              console.log(`  repeat ${repeat.documentName}: status=${repeat.status} bytesIdentical=${repeat.bytesIdentical} canonicalIdentical=${repeat.canonicalIdentical}${repeat.repeatDigest ? ` digest=${repeat.repeatDigest}` : ""}`);
+            }
+            ' artifacts/ios/simulator-evidence.json
           fi
 
       - name: Upload iOS build and proof evidence

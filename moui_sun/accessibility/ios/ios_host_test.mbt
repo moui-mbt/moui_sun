@@ -186,6 +186,44 @@ test "iOS host fails closed without a UIKit runtime" {
 }
 
 ///|
+test "iOS observation and cleanup wrappers report unavailable runtime fields" {
+  let host = @ios.IosAccessibilityHost::new()
+  let observation = host.observe_runtime(4096UL)
+  let cleanup = host.cleanup_state(4096UL)
+  match host.availability() {
+    @ios.IosAccessibilityAvailability::NativeReady =>
+      fail("UIKit runtime is not expected on a non-iOS test host")
+    _ => {
+      assert_eq(observation.code, 2)
+      assert_true(
+        observation.json.contains("runtime unavailable:") ||
+        observation.json.contains("UIKit observation unavailable"),
+      )
+      assert_eq(cleanup.code, 2)
+      assert_true(
+        cleanup.json.contains("runtime unavailable:") ||
+        cleanup.json.contains("UIKit cleanup state unavailable"),
+      )
+    }
+  }
+  host.dispose()
+  assert_eq(host.observe_runtime(4096UL).code, 2)
+  assert_eq(host.cleanup_state(4096UL).code, 2)
+}
+
+///|
+test "iOS deterministic seam never fabricates UIKit runtime observations" {
+  let host = @ios.IosAccessibilityHost::deterministic()
+  let observation = host.observe_runtime(4096UL)
+  let cleanup = host.cleanup_state(4096UL)
+  assert_eq(observation.code, 2)
+  assert_eq(cleanup.code, 2)
+  assert_true(observation.json.contains("runtime unavailable:"))
+  assert_true(cleanup.json.contains("runtime unavailable:"))
+  host.dispose()
+}
+
+///|
 test "iOS deterministic seam publishes, queues, and rejects through the bridge" {
   let host = @ios.IosAccessibilityHost::deterministic()
   assert_eq(

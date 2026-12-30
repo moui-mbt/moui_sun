@@ -62,7 +62,7 @@ write_failed() {
     "archive": "",
     "compiled": false,
     "linked": false,
-    "systemLibraries": ["UIKit", "Foundation", "objc", "c++", "c++abi"]
+    "systemLibraries": ["UIKit", "Foundation", "CoreFoundation", "objc", "c++", "c++abi"]
   },
   "hostEngineTest": {
     "status": "failed",
@@ -146,10 +146,11 @@ runtime_log="$out/native-runtime-ios.log"
     -DMOUI_NATIVE_PROBE_PLATFORM='"ios"' \
     -DMOUI_NATIVE_PROBE_SYMBOL=moui_ios_a11y_native_probe \
     -c scripts/accessibility-desktop/native_probe.c -o "$probe_obj"
-  echo "Linking native runtime probe with UIKit, Foundation, and Objective-C runtime"
+  echo "Linking native runtime probe with UIKit, Foundation, CoreFoundation, and Objective-C runtime"
   xcrun clang++ -target "$IOS_TRIPLE" -isysroot "$sdk_path" -o "$probe_bin" \
     "$engine_obj" "$shim_obj" "$probe_obj" \
-    -framework UIKit -framework Foundation -lobjc -lc++ -lc++abi
+    -framework UIKit -framework Foundation -framework CoreFoundation \
+    -lobjc -lc++ -lc++abi
   echo "Compiling deterministic host-engine test for the simulator triple"
   xcrun clang -target "$IOS_TRIPLE" -isysroot "$sdk_path" -std=c11 -O2 \
     -Wall -Wextra -Werror -I"$engine_hdr_dir" \
@@ -208,11 +209,12 @@ cat >"$report" <<JSON
     "linkFlags": [
       "-framework UIKit",
       "-framework Foundation",
+      "-framework CoreFoundation",
       "-lobjc",
       "-lc++",
       "-lc++abi"
     ],
-    "systemLibraries": ["UIKit", "Foundation", "objc", "c++", "c++abi"],
+    "systemLibraries": ["UIKit", "Foundation", "CoreFoundation", "objc", "c++", "c++abi"],
     "triple": "$IOS_TRIPLE",
     "sdk": "iphonesimulator $SDK_VERSION",
     "log": "$build_log"

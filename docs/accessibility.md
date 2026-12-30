@@ -10,8 +10,8 @@ and deterministic host tests. Historical merged-main CI run `50534867927` at com
 `f3d0b75` observed the host-engine checks, bridge seams, deterministic proofs,
 and bounded runtime availability probes. An iOS UIKit accessibility seam
 (`moui_sun/accessibility/ios`) now bridges the same shared engine to
-`UIAccessibilityElement` in the simulator proof app; it is compile/link and
-deterministic-seam evidence only. On 2026-12-30, a bounded local Linux AT-SPI2
+`UIAccessibilityElement` in the simulator proof app and carries a bounded
+in-process UIKit runtime query/action observation. On 2026-12-30, a bounded local Linux AT-SPI2
 query and action round trip was observed under Xvfb and a private D-Bus session
 with a Python GI GTK3 probe app and a separate Atspi client process. The
 observation carries the exact boundary
@@ -37,6 +37,19 @@ these bounded observations promotes `accessibility` above **partial**; no
 dedicated accessibility-inspector app, screen-reader certification, or
 physical-desktop L3 observation exists. Those gaps are listed at the end of
 this document.
+
+In PR CI run `52857493344` (head `ec8d70718503a7325719175d4266c4bd37a06295`,
+base `a4d4b54b67596e12d1780b47b03153780e8ffaa6`), the iOS job
+`163630514625` (runner `1000005690`) observed a bounded in-process UIKit runtime query and activation
+round trip on simulator runtime `iOS 26.2` with device `iPhone 16e`, Xcode
+`26.6`, and SDK `iphonesimulator 26.5`. The passed report carries the exact
+boundary
+`ios-simulator-uikit-runtime-query-action-not-voiceover-not-inspector-not-screen-reader-not-physical-device-L3`
+and repeat digest `fnv1a64:16308198662497086047`; the two raw launches and
+finalized report are byte-identical. The observation is limited to the in-process
+simulator UIKit element and action callback route, not VoiceOver delivery,
+Accessibility Inspector/XCTest UI automation, screen-reader behavior,
+physical-device L3, or mobile route parity.
 
 ## Core model
 
@@ -191,7 +204,7 @@ new root `moon.work` member is introduced.
 | macOS | `moui_sun/accessibility/macos` | Objective-C++ `NSAccessibilityElement`-style shim mapped to the bounded roles, states, bounds, labels/values, children, focus, and press-class actions | `native/sun_macos_accessibility_unavailable.c` reports typed `UnsupportedHost`/unavailable probes off macOS | Historical merged-main CI run `50534867927` observed compile/link and runtime probe available (`code 1`); PR CI run `52658097883` observed a bounded in-process NSAccessibilityElement query and AXPress action round trip on macOS `26.7.3` / AppKit `2685.70.102` (checksum `7673848980333538187`, repeat-stable, posted-only announcement, no inspector or screen reader, no physical-desktop L3); **partial** |
 | Windows | `moui_sun/accessibility/windows` | C++ COM `IRawElementProviderSimple`/`IRawElementProviderFragment`/`IRawElementProviderFragmentRoot` implementation with typed patterns and actions | `native/sun_windows_accessibility_unavailable.c` reports typed unavailable probes off Windows | Historical merged-main CI run `50534867927` observed compile/link and runtime probe available (`code 1`); PR CI run `52679872413` observed a bounded in-process UIA COM provider property, fragment-navigation, Invoke/Toggle/Value pattern, and shared-engine action-queue round trip on Windows Server 2022 Datacenter `10.0.20348` build `20348.6019` (checksum `13073673111437357295`, repeat-stable; host raw provider `null`, OS focus rejected; no UIA client, inspector, screen reader, host HWND, or physical-desktop L3); **partial** |
 | Linux | `moui_sun/accessibility/linux` | System AT-SPI2 D-Bus object adapter through `libatspi`/GLib/D-Bus mapping roles, states, extents, actions, text/value, announcements, and focus | `native/sun_linux_accessibility_unavailable.c` reports typed unavailable probes when the AT-SPI runtime is absent | Historical merged-main CI run `50534867927` observed compile/link and runtime probe unavailable (`code 2`, `atspi_init returned 2`); local 2026-12-30 Xvfb/private-DBus GI GTK3/Atspi query and button-action round trip observed (checksum `8842732024795042871`); no dedicated inspector app, screen-reader certification, or physical-desktop L3; **partial** |
-| iOS | `moui_sun/accessibility/ios` | Objective-C++ `UIAccessibilityElement` subclass mapped to the bounded roles (16 traits), states, bounds, labels/values, children, focus, and press-class actions, linked into the simulator proof app | `native/sun_ios_accessibility_unavailable.c` reports typed `UnsupportedHost`/unavailable probes off the iPhone simulator SDK | Simulator build route checked in (`scripts/accessibility-ios/build-simulator.sh`); deterministic host proof 20/20 for iOS (80/80 across four platforms); compile/link observed only by the macOS CI iOS job; no inspector/screen reader; **partial** |
+| iOS | `moui_sun/accessibility/ios` | Objective-C++ `UIAccessibilityElement` subclass mapped to the bounded roles (16 traits), states, bounds, labels/values, children, focus, and press-class actions, linked into the simulator proof app | `native/sun_ios_accessibility_unavailable.c` reports typed `UnsupportedHost`/unavailable probes off the iPhone simulator SDK | Simulator build route checked in (`scripts/accessibility-ios/build-simulator.sh`); deterministic host proof 20/20 for iOS (80/80 across four platforms); PR CI run `52857493344` observed bounded in-process UIKit runtime element query and activation round trip on simulator `iOS 26.2` / Xcode `26.6` / SDK `iphonesimulator 26.5` (repeat digest `fnv1a64:16308198662497086047`, repeat-stable; posted notifications only; no VoiceOver, inspector, screen reader, or physical-device L3); **partial** |
 
 The shared deterministic engine is
 `moui_sun/accessibility/host_engine/native/accessibility_engine.c`. It owns
@@ -304,16 +317,33 @@ Its report is schema-versioned JSON with
 The focused MoonBit host suite covers the shared bridge contract and
 per-adapter dispose/idempotence paths.
 
-The iOS UIKit seam adds a simulator-only proof inside the existing iOS proof
-app (`tests/ios_proof/ios_a11y_proof.mbt`, driven by
-`scripts/ios/run-simulator-proof.sh`). It publishes a fixed six-node tree,
-attaches a container view, exercises focus on an enabled and a disabled node,
-announcements and a live region, and a press action, then writes
-`Documents/ios-a11y.json` with boundary
-`ios-simulator-uikit-accessibility-seam-not-voiceover-inspector-or-screen-reader`.
-It never gates the route proof exit status: when the UIKit host is not
-`NativeReady`, the report is `skipped` with an explicit `SKIP:` reason. The
-standalone build route is:
+The iOS UIKit seam adds a gated simulator-only runtime proof inside the existing
+iOS proof app (`tests/ios_proof/ios_a11y_proof.mbt`, driven by
+`scripts/ios/run-simulator-proof.sh`). It publishes a fixed six-node tree and
+attaches the proof `UIView` as the accessibility container. After publish, it
+reads the container's `accessibilityElements` and queries the six retained
+`UIAccessibilityElement` objects through their UIKit properties:
+`accessibilityLabel`, `accessibilityTraits`, `accessibilityFrame`,
+`accessibilityValue`, `accessibilityContainer`, `accessibilityElements`, and
+`accessibilityElementIsFocused`. The proof verifies the root's five children and
+the bounded `save`, `status`, `field`, `checkbox`, and `disabled` values and
+traits. It invokes the real `save.accessibilityActivate` callback and requires
+`YES`, one queued `Press` action for `save` (queue `0 -> 1`), and an unchanged
+portable tree (revision `1`, six live nodes, identical FNV-1a64 snapshot hash
+`4089891722668871522`). It records two posted announcement notifications and
+one posted focus notification, with delivery explicitly unobserved. Disposing
+the bridge and detaching the container leaves zero retained runtime objects and
+no leaked process.
+
+The proof writes `Documents/ios-a11y.json` with the exact boundary
+`ios-simulator-uikit-runtime-query-action-not-voiceover-not-inspector-not-screen-reader-not-physical-device-L3`.
+The report carries deterministic UIKit query fields, focus state, activation
+result, queue delta, tree revision/hash, notification-posting boundary, cleanup,
+and repeat digest `fnv1a64:16308198662497086047`. If the UIKit runtime class or
+container is genuinely unavailable, the report is an explicit `skipped` report
+with an `SKIP:` reason and the same boundary; any expectation failure after the
+simulator is reached, or any missing/malformed/non-pass report, stays `failed`
+with a nonzero exit. The standalone build route is:
 
 ```sh
 bash scripts/accessibility-ios/build-simulator.sh
@@ -365,10 +395,11 @@ host-engine test reports `209/209` checks for each of macOS, Windows, Linux,
 and iOS (the iOS role-trait table, platform actions, and announcement
 notification names included), the deterministic host proof reports `80/80`
 checks on two byte-identical runs, and `moon check --target native` completes
-with 0 errors. The iOS UIKit shim itself is compiled and linked only by the
-macOS CI iOS job; local Linux runs emit explicit `SKIP:` reports for both the
-accessibility build route and the simulator proof app build. No VoiceOver,
-inspector, or screen-reader behavior has been observed for iOS.
+with 0 errors. The iOS UIKit shim is compiled and linked by the macOS CI iOS
+job; local Linux runs emit explicit `SKIP:` reports for both the accessibility
+build route and the simulator proof app build. The bounded simulator UIKit
+query/action observation is recorded above; no VoiceOver delivery, inspector, or
+screen-reader behavior has been observed for iOS.
 
 ### macOS NSAccessibility in-process query and action round trip
 
@@ -641,8 +672,9 @@ The matrix and scorecard record **partial**, not supported. Current evidence
 covers the portable core, the deterministic host-engine state/mapping engine,
 three checked-in desktop adapter packages and build routes, the iOS UIKit
 accessibility seam package and simulator build route, the mock host contract,
-reproducible proof reports, bounded runtime availability probes, and a bounded
-live Linux AT-SPI2 query/action round trip under Xvfb and a private D-Bus
+reproducible proof reports, bounded runtime availability probes, an in-process
+iOS simulator UIKit element query and activation round trip, and a bounded live
+Linux AT-SPI2 query/action round trip under Xvfb and a private D-Bus
 session (a separate AT-SPI client inspected the live accessible tree and
 invoked a button action), plus a bounded in-process macOS NSAccessibilityElement
 query and AXPress action round trip in PR CI, plus a bounded in-process Windows
@@ -653,7 +685,9 @@ carries the exact boundary
 and the macOS observation carries the exact boundary
 `macos-nsaccessibility-in-process-query-action-not-external-inspector-not-screen-reader-not-physical-desktop-L3`;
 the Windows observation carries the exact boundary
-`windows-uia-provider-in-process-query-invoke-not-uia-client-not-inspector-not-screen-reader-not-physical-desktop-L3`.
+`windows-uia-provider-in-process-query-invoke-not-uia-client-not-inspector-not-screen-reader-not-physical-desktop-L3`;
+the iOS observation carries the exact boundary
+`ios-simulator-uikit-runtime-query-action-not-voiceover-not-inspector-not-screen-reader-not-physical-device-L3`.
 None of these observations promotes `accessibility` above **partial**. Current
 evidence does not cover:
 
@@ -666,7 +700,11 @@ evidence does not cover:
   event, or physical-desktop L3 observation for Windows UIA, or an
   external-inspector/screen-reader/physical-desktop observation of macOS
   NSAccessibility;
-- mobile accessibility bridges; or
+- VoiceOver delivery or presentation, Accessibility Inspector/XCTest UI
+  automation observation, screen-reader interaction/certification, or physical
+  iOS/iPad L3 for iOS UIKit (the simulator observation is in-process UIKit
+  element query and activation only);
+- Android or HarmonyOS mobile accessibility bridges; or
 - screen-reader certification of any kind.
 
 Announcement and focus behavior is limited to what the desktop shims compiled
@@ -675,7 +713,12 @@ was posted only, the focus notification was not posted without a key window,
 and delivery or OS focus was not observed. On Windows the bounded provider had
 no attached host HWND, `get_HostRawElementProvider` returned `null`, and OS
 focus requests were rejected; announcement delivery was not observed. Do not
-promote an accessibility parity platform cell from this evidence.
+promote an accessibility parity platform cell from this evidence. On iOS the
+bounded simulator observation posted two announcement notifications and one
+focus notification in-process and observed the focused `field` element through
+`accessibilityElementIsFocused`, but VoiceOver delivery and screen-reader
+interaction remain unobserved. The bridge, container, and registry were
+disposed with zero retained runtime objects and no leaked process.
 
 ## Remaining platform routes
 
@@ -687,7 +730,7 @@ are future work:
 | macOS | NSAccessibility | Adapter, compile/link, availability probe, and bounded in-process NSAccessibilityElement query/AXPress action round trip observed in PR CI run `52658097883` (macOS `26.7.3`, AppKit `2685.70.102`, checksum `7673848980333538187`, repeat-stable); announcement posted only, focus notification not posted without key window; no external inspector, screen-reader, delivered-notification, OS-focus, or physical-desktop L3 observation |
 | Windows | UI Automation (UIA) | COM provider, compile/link, availability probe, and bounded in-process UIA provider property, fragment-navigation, Invoke/Toggle/Value pattern, and action-queue round trip observed in PR CI run `52679872413` (Windows Server 2022 Datacenter `10.0.20348` build `20348.6019`, `UIAutomationCore.dll` `7.2.20348.3692`, checksum `13073673111437357295`, repeat-stable); host raw provider `null`, OS focus rejected; no UIA client, inspector, screen reader, host HWND, or physical-desktop L3 observation |
 | Linux | AT-SPI2 | D-Bus adapter and compile/link observed in historical merged-main CI; runtime probe unavailable there (`code 2`, `atspi_init returned 2`); local bounded Xvfb/private-DBus GI GTK3/Atspi query and button-action round trip observed 2026-12-30; no dedicated inspector app, screen-reader certification, or physical-desktop L3 |
-| iOS | UIKit accessibility | `UIAccessibilityElement` seam checked in with simulator build route and deterministic host proof (20/20 iOS checks, 209/209 engine checks); simulator proof is non-gating and reports `skipped` with `SKIP:` when the UIKit host is not ready; no inspector/screen-reader observation |
+| iOS | UIKit accessibility | `UIAccessibilityElement` seam checked in with simulator build route and deterministic host proof (20/20 iOS checks, 209/209 engine checks); PR CI run `52857493344` (iOS job `163630514625`, artifact `18285192136`) observed bounded in-process UIKit element query, real `accessibilityActivate`, queue/tree invariance, focused-state query, posted-only notifications, and zero-retention cleanup on simulator `iOS 26.2` / `iPhone 16e` / Xcode `26.6` / SDK `iphonesimulator 26.5` (repeat digest `fnv1a64:16308198662497086047`, repeat-stable); no VoiceOver delivery, inspector, screen reader, or physical-device L3 observation |
 | Android | Android accessibility APIs | Not implemented or observed |
 | HarmonyOS | ArkUI accessibility | Not implemented or observed |
 
@@ -702,7 +745,12 @@ announcement/focus behavior remains limited to the compiled and
 deterministically tested routes. The macOS observation covers an in-process
 NSAccessibilityElement attribute query and an AXPress action queue round trip
 only; it does not satisfy external-inspector, screen-reader, delivered
-announcement/focus, OS focus, or physical-desktop requirements. The Windows
+announcement/focus, OS focus, or physical-desktop requirements. The iOS
+observation covers an in-process simulator `UIAccessibilityElement` property
+query, real activation callback, action-queue delta, focused-state query, and
+tree invariance only; it does not satisfy VoiceOver delivery, Accessibility
+Inspector/XCTest UI automation, screen-reader interaction/certification, or
+physical iOS/iPad requirements. The Windows
 observation covers an in-process UIA COM provider property/navigation query,
 typed Invoke/Toggle/Value calls, and an action-queue round trip only; it does
 not satisfy separate UIA-client, inspector, screen-reader, host-HWND, delivered

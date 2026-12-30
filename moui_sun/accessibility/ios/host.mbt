@@ -74,6 +74,24 @@ extern "C" fn ios_native_reason_raw(
 ) -> Int32 = "moui_ios_a11y_native_reason"
 
 ///|
+#borrow(out)
+extern "C" fn ios_native_observe_raw(
+  handle : UInt64,
+  view_handle : UInt64,
+  out : Bytes,
+  out_bytes : Int32,
+) -> Int32 = "moui_ios_a11y_native_observe"
+
+///|
+#borrow(out)
+extern "C" fn ios_native_cleanup_state_raw(
+  handle : UInt64,
+  view_handle : UInt64,
+  out : Bytes,
+  out_bytes : Int32,
+) -> Int32 = "moui_ios_a11y_native_cleanup_state"
+
+///|
 extern "C" fn ios_native_dispose_raw(handle : UInt64) -> Unit = "moui_ios_a11y_native_dispose"
 
 ///|
@@ -85,6 +103,20 @@ pub struct IosAccessibilityHost {
   mut disposed : Bool
   mut published_revision : Int32
   mut published_tree : @a11y.AccessibilityTree?
+}
+
+///|
+#derive(Eq, Debug)
+pub(all) struct IosAccessibilityRuntimeObservation {
+  code : Int32
+  json : String
+}
+
+///|
+#derive(Eq, Debug)
+pub(all) struct IosAccessibilityCleanupObservation {
+  code : Int32
+  json : String
 }
 
 ///|
@@ -177,6 +209,78 @@ pub fn IosAccessibilityHost::engine_handle(
   self : IosAccessibilityHost,
 ) -> UInt64 {
   self.engine
+}
+
+///|
+pub fn IosAccessibilityHost::runtime_unavailable_reason(
+  self : IosAccessibilityHost,
+  action : String,
+) -> String {
+  let detail = if self.disposed {
+    "iOS UIKit accessibility host is disposed"
+  } else if self.native_handle == 0UL {
+    "iOS UIKit accessibility native bridge is not attached"
+  } else if self.reason.length() > 0 {
+    self.reason
+  } else {
+    "iOS UIKit accessibility runtime is unavailable"
+  }
+  "runtime unavailable: \{action} unavailable: \{detail}"
+}
+
+///|
+/// Query the real UIKit objects retained by the attached container without
+/// disposing the bridge. A code of 0/1 carries a deterministic canonical JSON
+/// report; code 2 means the UIKit runtime is genuinely unavailable and code 3
+/// is an internal observation/serialization failure.
+pub fn IosAccessibilityHost::observe_runtime(
+  self : IosAccessibilityHost,
+  view_handle : UInt64,
+) -> IosAccessibilityRuntimeObservation {
+  if self.disposed ||
+    self.native_handle == 0UL ||
+    self.availability != NativeReady {
+    return {
+      code: 2,
+      json: self.runtime_unavailable_reason("UIKit observation"),
+    }
+  }
+  let out = Bytes::make(16384, 0)
+  let code = ios_native_observe_raw(
+    self.native_handle,
+    view_handle,
+    out,
+    out.length(),
+  )
+  { code, json: @engine.read_nul_buffer(out), }
+}
+
+///|
+/// Detach the container, remove the registry entry, and measure retained
+/// bridge/element objects. This releases the native bridge object; call
+/// `dispose` afterward to release the shared engine. A code of 0 reports a
+/// clean bounded cleanup JSON object, 1 reports retained objects, and 2 means
+/// cleanup state could not be observed.
+pub fn IosAccessibilityHost::cleanup_state(
+  self : IosAccessibilityHost,
+  view_handle : UInt64,
+) -> IosAccessibilityCleanupObservation {
+  if self.disposed ||
+    self.native_handle == 0UL ||
+    self.availability != NativeReady {
+    return {
+      code: 2,
+      json: self.runtime_unavailable_reason("UIKit cleanup state"),
+    }
+  }
+  let out = Bytes::make(4096, 0)
+  let code = ios_native_cleanup_state_raw(
+    self.native_handle,
+    view_handle,
+    out,
+    out.length(),
+  )
+  { code, json: @engine.read_nul_buffer(out), }
 }
 
 ///|

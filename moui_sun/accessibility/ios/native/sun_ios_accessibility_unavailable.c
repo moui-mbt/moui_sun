@@ -97,6 +97,32 @@ int32_t moui_ios_a11y_native_reason(uint64_t handle, uint8_t *out,
 }
 
 MOONBIT_FFI_EXPORT
+int32_t moui_ios_a11y_native_observe(uint64_t handle, uint64_t view_handle,
+                                     uint8_t *out, int32_t out_bytes) {
+  (void)handle;
+  (void)view_handle;
+  moui_ios_a11y_write_reason(
+      out, out_bytes,
+      "runtime unavailable: UIKit accessibility runtime observation is not "
+      "linked into this MoonBit package build");
+  return 2;
+}
+
+MOONBIT_FFI_EXPORT
+int32_t moui_ios_a11y_native_cleanup_state(uint64_t handle,
+                                           uint64_t view_handle,
+                                           uint8_t *out,
+                                           int32_t out_bytes) {
+  (void)handle;
+  (void)view_handle;
+  moui_ios_a11y_write_reason(
+      out, out_bytes,
+      "UIKit cleanup state unavailable: accessibility runtime shim is not "
+      "linked into this MoonBit package build");
+  return 2;
+}
+
+MOONBIT_FFI_EXPORT
 void moui_ios_a11y_native_dispose(uint64_t handle) {
   (void)handle;
 }
