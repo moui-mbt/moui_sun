@@ -25,18 +25,20 @@ select_acceleration() {
   if [[ "$kvm_exists" == "1" && "$kvm_readable" == "1" && "$kvm_writable" == "1" ]]; then
     ACCELERATION_MODE="kvm"
     ACCELERATION_PLANNED_FLAG="-accel auto"
+    ACCELERATION_ENV="none"
     ACCELERATION_REASON="/dev/kvm is readable/writable by ${user}; using KVM acceleration (-accel auto)"
     default_timeout=180
     cap=180
   else
     ACCELERATION_MODE="tcg-software"
     ACCELERATION_PLANNED_FLAG="-accel off"
+    ACCELERATION_ENV="ANDROID_I_WANT_MY_TCG=yes"
     if [[ "$kvm_exists" == "0" ]]; then
-      ACCELERATION_REASON="/dev/kvm is absent; using software-emulation TCG CPU (-accel off)"
+      ACCELERATION_REASON="/dev/kvm is absent; using software-emulation TCG CPU (-accel off with ANDROID_I_WANT_MY_TCG=yes)"
     elif [[ "$kvm_readable" == "0" || "$kvm_writable" == "0" ]]; then
-      ACCELERATION_REASON="/dev/kvm exists but is not readable/writable by ${user}; using software-emulation TCG CPU (-accel off)"
+      ACCELERATION_REASON="/dev/kvm exists but is not readable/writable by ${user}; using software-emulation TCG CPU (-accel off with ANDROID_I_WANT_MY_TCG=yes)"
     else
-      ACCELERATION_REASON="/dev/kvm is not usable by ${user}; using software-emulation TCG CPU (-accel off)"
+      ACCELERATION_REASON="/dev/kvm is not usable by ${user}; using software-emulation TCG CPU (-accel off with ANDROID_I_WANT_MY_TCG=yes)"
     fi
     default_timeout=900
     cap=900

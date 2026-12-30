@@ -532,7 +532,8 @@ explicit `SKIP` before boot because `/dev/kvm` was not readable/writable by the
 runner, so no `ANativeWindow_lock`/`unlockAndPost`, PixelCopy readback, or
 `android.text` runtime result was observed on that run. The checked-in runner
 now selects KVM (`-accel auto`) when usable and otherwise makes a bounded
-software TCG attempt (`-accel off`, or `-no-accel` only when rejected) under
+software TCG attempt (`-accel off` with `ANDROID_I_WANT_MY_TCG=yes`, or
+`-no-accel` only when rejected) under
 boundary `android-emulator-software-tcg-not-physical-device-L3`, never skipping
 solely on KVM absence or permissions. The route remains `partial`; a booted
 managed emulator (KVM or software TCG) or physical-device pass is required

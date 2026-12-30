@@ -423,8 +423,8 @@ The historical KVM-only managed-emulator proof emitted an explicit `SKIP`
 because `/dev/kvm` exists but is not readable/writable by the runner; that AVD
 never booted. The checked-in runner now probes `/dev/kvm`, uses KVM
 acceleration (`-accel auto`) when usable, and otherwise makes a bounded
-software-emulation TCG attempt (`-accel off`, or one `-no-accel` retry only if
-the emulator rejects `-accel off`) with TCG boundary
+software-emulation TCG attempt (`-accel off` with `ANDROID_I_WANT_MY_TCG=yes`,
+or one `-no-accel` retry only if the emulator rejects `-accel off`) with TCG boundary
 `android-emulator-software-tcg-not-physical-device-L3`. The matrix keeps
 Android `partial` because `ANativeWindow_lock`/`unlockAndPost`, PixelCopy
 readback, and Android text context remain unobserved; the route claims neither

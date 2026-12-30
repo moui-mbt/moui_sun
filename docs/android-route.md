@@ -21,8 +21,8 @@ because `/dev/kvm` exists but is not readable/writable by the runner, so that
 AVD never booted. The checked-in runner no longer skips solely on KVM absence
 or permissions: it probes `/dev/kvm`, uses KVM acceleration (`-accel auto`) when
 usable, and otherwise makes a bounded software-emulation TCG attempt
-(`-accel off`, with one `-no-accel` retry only if the installed emulator rejects
-`-accel off`). No booted Android runtime proof has been observed; the route
+(`-accel off` with `ANDROID_I_WANT_MY_TCG=yes` exported before launch, and one
+`-no-accel` retry only if the installed emulator rejects `-accel off`). No booted Android runtime proof has been observed; the route
 must not move to `supported` until a booted managed emulator (KVM or software
 TCG) or physical-device presentation/text run passes. The shared smoke scene is
 route evidence; it is not evidence for every parity capability.
@@ -216,7 +216,8 @@ The checked-in harness reuses the portable proof entry points and
 - `scripts/android/run-emulator-proof.sh` installs
   `system-images;android-35;google_apis;x86_64` and the emulator package,
   creates a headless AVD, selects KVM (`-accel auto`, default boot budget
-  `180s`) or software TCG (`-accel off`, default boot budget `900s`), waits for
+  `180s`) or software TCG (`-accel off` with `ANDROID_I_WANT_MY_TCG=yes`,
+  default boot budget `900s`), waits for
   `sys.boot_completed=1`, installs/starts the Activity with the selected
   `accelerationMode`, and captures one `MOUI_ANDROID_PROOF` logcat line into
   `device-proof.json`. Env overrides for boot time are allowed but capped by
@@ -239,12 +240,14 @@ The uploaded `moui-sun-android-device-proof` artifact records both
 the host-simulated GLES report.
 
 `device-proof.json` records `accelerationMode` (`kvm`, `tcg-software`, or
-`unknown`), `accelerationFlag`, and `accelerationReason`. KVM-accelerated runs
+`unknown`), `accelerationFlag`, `accelerationEnv` (`none` or
+`ANDROID_I_WANT_MY_TCG=yes`), and `accelerationReason`. KVM-accelerated runs
 keep boundary `emulator-route-level-not-physical-device-L3`; software TCG runs
 use `android-emulator-software-tcg-not-physical-device-L3`. No KVM absence or
 permission failure is a pre-launch skip. The runner writes an explicit `SKIP:`
-with `accelerationMode=`, `accelerationFlag=`, exact `deadline=<seconds>s`, and
-`elapsed=<seconds>s` and exits zero only for concrete prerequisites or bounded
+with `accelerationMode=`, `accelerationFlag=`, `accelerationEnv=`, exact
+`deadline=<seconds>s`, and `elapsed=<seconds>s` and exits zero only for
+concrete prerequisites or bounded
 timeouts (missing Node.js/SDK/`avdmanager`, uninstallable emulator/platform
 tools/image, AVD or APK creation failure, immediate emulator exit or unsupported
 acceleration, or expired boot/outer deadline). A booted emulator whose install,

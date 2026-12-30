@@ -326,7 +326,8 @@ Chromium WebGPU probe retains
 `webgpu-headless-swiftshader-vulkan-software-adapter-not-hardware-gpu-not-physical-browser-L3`;
 and emulator route evidence retains
 `emulator-route-level-not-physical-device-L3` for KVM runs or
-`android-emulator-software-tcg-not-physical-device-L3` for software TCG runs.
+`android-emulator-software-tcg-not-physical-device-L3` for software TCG runs
+forced with `ANDROID_I_WANT_MY_TCG=yes`.
 Missing prerequisites must
 produce an explicit `SKIP:`, never a fabricated pass. Capability cells that
 lack matching evidence remain `unknown`, and maturity dimensions remain

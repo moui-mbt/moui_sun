@@ -2,8 +2,9 @@
 # Managed Android emulator proof runner.
 #
 # Probes /dev/kvm and selects either KVM acceleration (-accel auto) or software
-# TCG CPU emulation (-accel off, with a -no-accel fallback when the installed
-# emulator rejects -accel off). It never skips solely because KVM is absent or
+# TCG CPU emulation (-accel off with ANDROID_I_WANT_MY_TCG=yes, with a
+# -no-accel fallback when the installed emulator rejects -accel off). It never
+# skips solely because KVM is absent or
 # inaccessible. It installs the emulator package and x86_64 system image when
 # possible, creates a fresh headless AVD, boots it with SwiftShader software GPU
 # within a bounded budget, installs the proof APK, runs its Activity, captures
@@ -120,6 +121,7 @@ write_minimal_report() {
     printf '  "adbVersion": null,\n'
     printf '  "accelerationMode": %s,\n' "$(json_string "$ACCELERATION_MODE")"
     printf '  "accelerationFlag": %s,\n' "$(json_string "$ACCELERATION_FLAG")"
+    printf '  "accelerationEnv": %s,\n' "$(json_string "$ACCELERATION_ENV")"
     printf '  "accelerationReason": %s,\n' "$(json_string "$ACCELERATION_REASON")"
     printf '  "activityReportStatus": null,\n'
     printf '  "pixelWidth": 96,\n'
@@ -193,8 +195,8 @@ trap cleanup EXIT
 
 build_skip_reason() {
   local detail="$1"
-  printf 'SKIP: %s; accelerationMode=%s; accelerationFlag=%s; deadline=%ss; elapsed=%ss' \
-    "$detail" "$ACCELERATION_MODE" "$ACCELERATION_FLAG" \
+  printf 'SKIP: %s; accelerationMode=%s; accelerationFlag=%s; accelerationEnv=%s; deadline=%ss; elapsed=%ss' \
+    "$detail" "$ACCELERATION_MODE" "$ACCELERATION_FLAG" "$ACCELERATION_ENV" \
     "$SKIP_DEADLINE" "$SKIP_ELAPSED"
 }
 
@@ -217,6 +219,7 @@ finish_report() {
   MOUI_ADB_VERSION="$ADB_VERSION" \
   MOUI_ACCELERATION_MODE="$ACCELERATION_MODE" \
   MOUI_ACCELERATION_FLAG="$ACCELERATION_FLAG" \
+  MOUI_ACCELERATION_ENV="$ACCELERATION_ENV" \
   MOUI_ACCELERATION_REASON="$ACCELERATION_REASON" \
   MOUI_ACTIVITY_LOG="$FILTERED_LOGCAT" \
   node "$REPORT_WRITER" "$REPORT"
@@ -291,7 +294,7 @@ elapsed_since_script_start() {
 
 if ! command -v node >/dev/null 2>&1; then
   elapsed="$(elapsed_since_script_start)"
-  reason="SKIP: Node.js is unavailable; the device-proof report writer requires Node.js; accelerationMode=${ACCELERATION_MODE}; accelerationFlag=none; deadline=${BOOT_TIMEOUT}s; elapsed=${elapsed}s"
+  reason="SKIP: Node.js is unavailable; the device-proof report writer requires Node.js; accelerationMode=${ACCELERATION_MODE}; accelerationFlag=none; accelerationEnv=${ACCELERATION_ENV}; deadline=${BOOT_TIMEOUT}s; elapsed=${elapsed}s"
   write_minimal_report "skipped" "$reason"
   echo "SKIP: Node.js is unavailable; see artifacts/android/device-proof.json" >&2
   exit 0
@@ -461,6 +464,7 @@ emulator_rejects_accel_flag() {
 launch_emulator_with_flag() {
   local flag="$1"
   local flag_args=()
+  local env_prefix=""
   case "$flag" in
     "-accel auto")
       flag_args=(-accel auto)
@@ -479,8 +483,14 @@ launch_emulator_with_flag() {
       ;;
   esac
   ACCELERATION_FLAG="$flag"
-  printf '+ %s -avd %s -port %s -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect %s\n' \
-    "$EMULATOR" "$AVD_NAME" "$EMULATOR_PORT" "$flag" >>"$RUN_LOG"
+  if [[ "$ACCELERATION_ENV" == "ANDROID_I_WANT_MY_TCG=yes" ]]; then
+    export ANDROID_I_WANT_MY_TCG=yes
+    env_prefix="ANDROID_I_WANT_MY_TCG=yes "
+  else
+    unset ANDROID_I_WANT_MY_TCG
+  fi
+  printf '+ %s%s -avd %s -port %s -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect %s\n' \
+    "$env_prefix" "$EMULATOR" "$AVD_NAME" "$EMULATOR_PORT" "$flag" >>"$RUN_LOG"
   "$EMULATOR" -avd "$AVD_NAME" -port "$EMULATOR_PORT" \
     -no-window -no-audio -no-boot-anim -no-snapshot \
     -gpu swiftshader_indirect "${flag_args[@]}" >>"$RUN_LOG" 2>&1 &
@@ -618,7 +628,7 @@ if (( BOOTED == 0 )); then
   skip_and_exit "the managed Android emulator did not reach sys.boot_completed=1 within ${BOOT_TIMEOUT}s; inspect $RUN_LOG"
 fi
 
-echo "Emulator booted in ${BOOT_DURATION}s with ${ACCELERATION_MODE} (${ACCELERATION_FLAG}); installing $APK" >>"$RUN_LOG"
+echo "Emulator booted in ${BOOT_DURATION}s with ${ACCELERATION_MODE} (${ACCELERATION_FLAG}, accelerationEnv=${ACCELERATION_ENV}); installing $APK" >>"$RUN_LOG"
 run_with_timeout 10 "$ADB" -s "$EMULATOR_SERIAL" shell input keyevent KEYCODE_WAKEUP \
   >>"$RUN_LOG" 2>&1 || true
 run_with_timeout 10 "$ADB" -s "$EMULATOR_SERIAL" shell wm dismiss-keyguard \

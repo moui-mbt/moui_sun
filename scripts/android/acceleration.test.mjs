@@ -15,7 +15,7 @@ function runSelection(args) {
     "set -euo pipefail",
     `source ${JSON.stringify(libraryPath)}`,
     `select_acceleration ${args.map((arg) => JSON.stringify(arg)).join(" ")}`,
-    'printf "mode=%s\\nflag=%s\\nreason=%s\\ntimeout=%s\\ncap=%s\\n" "$ACCELERATION_MODE" "$ACCELERATION_PLANNED_FLAG" "$ACCELERATION_REASON" "$BOOT_TIMEOUT" "$BOOT_TIMEOUT_CAP"',
+    'printf "mode=%s\\nflag=%s\\nenv=%s\\nreason=%s\\ntimeout=%s\\ncap=%s\\n" "$ACCELERATION_MODE" "$ACCELERATION_PLANNED_FLAG" "$ACCELERATION_ENV" "$ACCELERATION_REASON" "$BOOT_TIMEOUT" "$BOOT_TIMEOUT_CAP"',
   ].join("\n");
   const result = spawnSync("bash", ["-c", script], { encoding: "utf8" });
   assert.equal(result.status, 0, result.stderr);
@@ -52,6 +52,7 @@ test("usable KVM selects KVM acceleration with a 180s capped budget", () => {
   const selected = runSelection(["1", "1", "1", "runner", ""]);
   assert.equal(selected.mode, "kvm");
   assert.equal(selected.flag, "-accel auto");
+  assert.equal(selected.env, "none");
   assert.equal(selected.timeout, "180");
   assert.equal(selected.cap, "180");
   assert.match(selected.reason, /readable\/writable by runner/);
@@ -67,10 +68,12 @@ test("absent or inaccessible KVM selects software TCG with a 900s capped budget"
     const selected = runSelection([exists, readable, writable, "runner", ""]);
     assert.equal(selected.mode, "tcg-software");
     assert.equal(selected.flag, "-accel off");
+    assert.equal(selected.env, "ANDROID_I_WANT_MY_TCG=yes");
     assert.equal(selected.timeout, "900");
     assert.equal(selected.cap, "900");
     assert.match(selected.reason, pattern);
     assert.match(selected.reason, /software-emulation TCG CPU/);
+    assert.match(selected.reason, /ANDROID_I_WANT_MY_TCG=yes/);
   }
 });
 
@@ -119,16 +122,20 @@ test("emulator runner shell syntax and acceleration-aware bounded wiring are val
   assert.match(runner, /launch_emulator_with_flag "-no-accel"/);
   assert.match(runner, /flag_args=\(-accel off\)/);
   assert.match(runner, /flag_args=\(-accel auto\)/);
+  assert.match(runner, /export ANDROID_I_WANT_MY_TCG=yes/);
+  assert.match(runner, /unset ANDROID_I_WANT_MY_TCG/);
   assert.match(runner, /--es accelerationMode "\$ACCELERATION_MODE"/);
   assert.match(runner, /trap cleanup EXIT/);
   assert.match(runner, /trap on_outer_deadline TERM/);
   assert.match(runner, /start_deadline_watchdog/);
   assert.match(runner, /MOUI_ACCELERATION_MODE="\$ACCELERATION_MODE"/);
+  assert.match(runner, /MOUI_ACCELERATION_ENV="\$ACCELERATION_ENV"/);
   assert.match(runner, /MOUI_ACCELERATION_REASON="\$ACCELERATION_REASON"/);
   assert.match(runner, /env -u XDG_CONFIG_HOME/);
   assert.match(runner, /create avd -n "\$AVD_NAME" \\\n/);
   assert.match(runner, /--path "\$AVD_DIR"/);
   assert.match(runner, /export ANDROID_AVD_HOME="\$AVD_HOME"/);
+  assert.match(runner, /accelerationEnv=%s/);
   assert.match(runner, /android-emulator-software-tcg-not-physical-device-L3/);
   assert.doesNotMatch(runner, /\[\[ ! -r \/dev\/kvm/);
   assert.doesNotMatch(runner, /\[\[ ! -w \/dev\/kvm/);

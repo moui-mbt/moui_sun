@@ -13,7 +13,7 @@ renderer, its internal GLES compile/link path, and its proof entry points.
 | ABIs | `arm64-v8a` and `x86_64` by default |
 | MoonBit | the repository's `.moonbit-toolchain` |
 | JVM proof | JDK 17+ for `run-jvm-proof.sh`; Android text still requires an Android runtime |
-| Managed emulator proof | Android SDK build-tools/platforms, emulator package, x86_64 system image, JDK 17+, Node.js; readable/writable `/dev/kvm` selects KVM acceleration, otherwise the runner attempts bounded software TCG CPU emulation |
+| Managed emulator proof | Android SDK build-tools/platforms, emulator package, x86_64 system image, JDK 17+, Node.js; readable/writable `/dev/kvm` selects KVM acceleration, otherwise the runner attempts bounded software TCG CPU emulation with `ANDROID_I_WANT_MY_TCG=yes` |
 
 Set `ANDROID_NDK_HOME` to the NDK root. The build also searches
 `ANDROID_NDK_ROOT` and `$ANDROID_HOME/ndk/*`. `ANDROID_HOME` is only used for
@@ -126,7 +126,8 @@ node scripts/android/check-device-proof.mjs artifacts/android/device-proof.json
 - `run-emulator-proof.sh` sources `scripts/android/acceleration.sh`, probes
   `/dev/kvm` readability/writability, and selects `kvm` (`-accel auto`, boot
   deadline `180s`) when usable or `tcg-software` (`-accel off`, boot deadline
-  `900s`) otherwise. `ANDROID_BOOT_TIMEOUT` overrides are capped by mode;
+  `900s`, with `ANDROID_I_WANT_MY_TCG=yes` exported before emulator launch)
+  otherwise. `ANDROID_BOOT_TIMEOUT` overrides are capped by mode;
   `ANDROID_PROOF_TIMEOUT` defaults to `90s` and is capped at `90s`; the outer
   `ANDROID_SCRIPT_TIMEOUT` watchdog defaults to boot + proof + `300s` and is
   capped at `1740s`. If the installed emulator rejects `-accel off`, the runner
@@ -154,12 +155,13 @@ node scripts/android/check-device-proof.mjs artifacts/android/device-proof.json
 - `device-proof.json` keeps emulator API/image/ABI, AVD name, boot status and
   duration, `sysBootCompleted`, emulator/adb versions, and adds
   `accelerationMode` (`kvm`, `tcg-software`, or `unknown`), `accelerationFlag`,
-  and `accelerationReason`. Passing reports require booted
+  `accelerationEnv` (`none` or `ANDROID_I_WANT_MY_TCG=yes`), and
+  `accelerationReason`. Passing reports require booted
   `sysBootCompleted` `"1"`, baseline/presented/PixelCopy readback checksums
   equal to `2412021406753178770`, `surfacePresentationStatus` `0`,
   `textStatus` `0`, and concrete positive width/ascent/descent/height metrics.
-  Skipped reasons record `accelerationMode=`, `accelerationFlag=`, exact
-  `deadline=<seconds>s`, and `elapsed=<seconds>s`.
+  Skipped reasons record `accelerationMode=`, `accelerationFlag=`,
+  `accelerationEnv=`, exact `deadline=<seconds>s`, and `elapsed=<seconds>s`.
 
 This is a CPU-rendered emulator route-level proof. It does not claim a physical
 Android device, physical GPU behavior, GLES runtime evidence, or L3 maturity.

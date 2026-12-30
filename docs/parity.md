@@ -266,7 +266,8 @@ readable/writable by the runner, so that AVD never booted under boundary
 `emulator-route-level-not-physical-device-L3`. The checked-in runner now probes
 `/dev/kvm` and, when it is absent or inaccessible, makes a bounded
 software-emulation TCG attempt with `-accel off` (or one `-no-accel` retry when
-rejected) under boundary `android-emulator-software-tcg-not-physical-device-L3`
+rejected) and `ANDROID_I_WANT_MY_TCG=yes` set under boundary
+`android-emulator-software-tcg-not-physical-device-L3`
 instead of skipping before launch.
 The host JVM proof does not call `ANativeWindow_lock`, PixelCopy, or
 `android.text`, and no emulator or physical-device runtime proof has been

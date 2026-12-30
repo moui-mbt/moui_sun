@@ -71,6 +71,7 @@ function validMetadata(overrides = {}) {
     adbVersion: "Android Debug Bridge version 1.0.41",
     accelerationMode: "kvm",
     accelerationFlag: "-accel auto",
+    accelerationEnv: "none",
     accelerationReason:
       "/dev/kvm is readable/writable by runner; using KVM acceleration (-accel auto)",
     ...overrides,
@@ -81,8 +82,9 @@ function validTcgMetadata(overrides = {}) {
   return validMetadata({
     accelerationMode: "tcg-software",
     accelerationFlag: "-accel off",
+    accelerationEnv: "ANDROID_I_WANT_MY_TCG=yes",
     accelerationReason:
-      "/dev/kvm exists but is not readable/writable by runner; using software-emulation TCG CPU (-accel off)",
+      "/dev/kvm exists but is not readable/writable by runner; using software-emulation TCG CPU (-accel off with ANDROID_I_WANT_MY_TCG=yes)",
     bootDurationSeconds: 603,
     ...overrides,
   });
@@ -93,6 +95,7 @@ function validSkipReason(overrides = {}) {
     "SKIP: managed emulator boot deadline expired; " +
     `accelerationMode=${overrides.mode ?? "tcg-software"}; ` +
     `accelerationFlag=${overrides.flag ?? "-accel off"}; ` +
+    `accelerationEnv=${overrides.env ?? "ANDROID_I_WANT_MY_TCG=yes"}; ` +
     `deadline=${overrides.deadline ?? "900"}s; ` +
     `elapsed=${overrides.elapsed ?? "900"}s`
   );
@@ -246,10 +249,11 @@ test("explicit TCG skip keeps proof fields null and records mode, flag, deadline
   assert.equal(report.status, "skipped");
   assert.equal(
     report.reason,
-    "SKIP: managed emulator boot deadline expired; accelerationMode=tcg-software; accelerationFlag=-accel off; deadline=900s; elapsed=900s",
+    "SKIP: managed emulator boot deadline expired; accelerationMode=tcg-software; accelerationFlag=-accel off; accelerationEnv=ANDROID_I_WANT_MY_TCG=yes; deadline=900s; elapsed=900s",
   );
   assert.equal(report.accelerationMode, "tcg-software");
   assert.equal(report.accelerationFlag, "-accel off");
+  assert.equal(report.accelerationEnv, "ANDROID_I_WANT_MY_TCG=yes");
   assert.equal(report.evidenceBoundary, TCG_BOUNDARY);
   assert.equal(report.baselineChecksum, null);
   assert.equal(report.presentedChecksum, null);
@@ -281,7 +285,7 @@ test("skipped report reason must include acceleration mode and exact deadline/el
   const mismatchedMode = assembleDeviceProofReport({
     mode: "skipped",
     reason:
-      "SKIP: SDK unavailable; accelerationMode=kvm; accelerationFlag=none; deadline=900s; elapsed=0s",
+      "SKIP: SDK unavailable; accelerationMode=kvm; accelerationFlag=none; accelerationEnv=ANDROID_I_WANT_MY_TCG=yes; deadline=900s; elapsed=0s",
     metadata,
   });
   assert.ok(
@@ -292,12 +296,28 @@ test("skipped report reason must include acceleration mode and exact deadline/el
   const missingElapsed = assembleDeviceProofReport({
     mode: "skipped",
     reason:
-      "SKIP: SDK unavailable; accelerationMode=tcg-software; accelerationFlag=none; deadline=900s",
+      "SKIP: SDK unavailable; accelerationMode=tcg-software; accelerationFlag=none; accelerationEnv=ANDROID_I_WANT_MY_TCG=yes; deadline=900s",
     metadata,
   });
   assert.ok(
     validateDeviceProofReport(missingElapsed).some((error) =>
       error.includes("elapsed="),
+    ),
+  );
+  const missingEnvToken = assembleDeviceProofReport({
+    mode: "skipped",
+    reason:
+      "SKIP: SDK unavailable; accelerationMode=tcg-software; accelerationFlag=-accel off; deadline=900s; elapsed=0s",
+    metadata: validTcgMetadata({
+      accelerationFlag: "-accel off",
+      bootStatus: "timeout",
+      bootDurationSeconds: 900,
+      sysBootCompleted: null,
+    }),
+  });
+  assert.ok(
+    validateDeviceProofReport(missingEnvToken).some((error) =>
+      error.includes("accelerationEnv="),
     ),
   );
   const timeoutWithoutDuration = assembleDeviceProofReport({
@@ -365,6 +385,53 @@ test("acceleration mode, flag, reason, and boundary mismatches fail closed", () 
   assert.ok(
     validateDeviceProofReport(physicalBoundary).some((error) =>
       error.includes("evidenceBoundary"),
+    ),
+  );
+});
+
+test("TCG acceleration env and reason override are enforced fail-closed", () => {
+  const tcgPassed = assembleDeviceProofReport({
+    mode: "activity",
+    activity: validTcgActivityReport(),
+    metadata: validTcgMetadata(),
+  });
+  assert.equal(tcgPassed.accelerationEnv, "ANDROID_I_WANT_MY_TCG=yes");
+  assert.deepEqual(validateDeviceProofReport(tcgPassed), []);
+
+  const missingEnv = { ...tcgPassed, accelerationEnv: null };
+  assert.ok(
+    validateDeviceProofReport(missingEnv).some((error) =>
+      error.includes("accelerationEnv"),
+    ),
+  );
+  const wrongTcgEnv = { ...tcgPassed, accelerationEnv: "none" };
+  assert.ok(
+    validateDeviceProofReport(wrongTcgEnv).some((error) =>
+      error.includes("ANDROID_I_WANT_MY_TCG=yes"),
+    ),
+  );
+  const tcgReasonMissingEnv = {
+    ...tcgPassed,
+    accelerationReason: "software TCG (-accel off)",
+  };
+  assert.ok(
+    validateDeviceProofReport(tcgReasonMissingEnv).some((error) =>
+      error.includes("ANDROID_I_WANT_MY_TCG=yes"),
+    ),
+  );
+
+  const kvmPassed = assembleDeviceProofReport({
+    mode: "activity",
+    activity: validActivityReport(),
+    metadata: validMetadata(),
+  });
+  const wrongKvmEnv = {
+    ...kvmPassed,
+    accelerationEnv: "ANDROID_I_WANT_MY_TCG=yes",
+  };
+  assert.ok(
+    validateDeviceProofReport(wrongKvmEnv).some((error) =>
+      error.includes("accelerationEnv"),
     ),
   );
 });
@@ -486,7 +553,7 @@ test("unknown acceleration is accepted only as a skipped report with flag none",
   const report = assembleDeviceProofReport({
     mode: "skipped",
     reason:
-      "SKIP: Node.js unavailable; accelerationMode=unknown; accelerationFlag=none; deadline=900s; elapsed=0s",
+      "SKIP: Node.js unavailable; accelerationMode=unknown; accelerationFlag=none; accelerationEnv=none; deadline=900s; elapsed=0s",
     metadata: validMetadata({
       accelerationMode: "unknown",
       accelerationFlag: "none",
@@ -567,20 +634,27 @@ test("metadataFromEnv reads acceleration fields without fabricating defaults", (
   const previous = {
     mode: process.env.MOUI_ACCELERATION_MODE,
     flag: process.env.MOUI_ACCELERATION_FLAG,
+    env: process.env.MOUI_ACCELERATION_ENV,
     reason: process.env.MOUI_ACCELERATION_REASON,
   };
   process.env.MOUI_ACCELERATION_MODE = "tcg-software";
   process.env.MOUI_ACCELERATION_FLAG = "-accel off";
-  process.env.MOUI_ACCELERATION_REASON = "software TCG";
+  process.env.MOUI_ACCELERATION_ENV = "ANDROID_I_WANT_MY_TCG=yes";
+  process.env.MOUI_ACCELERATION_REASON = "software TCG with ANDROID_I_WANT_MY_TCG=yes";
   try {
     const metadata = metadataFromEnv();
     assert.equal(metadata.accelerationMode, "tcg-software");
     assert.equal(metadata.accelerationFlag, "-accel off");
-    assert.equal(metadata.accelerationReason, "software TCG");
+    assert.equal(metadata.accelerationEnv, "ANDROID_I_WANT_MY_TCG=yes");
+    assert.equal(
+      metadata.accelerationReason,
+      "software TCG with ANDROID_I_WANT_MY_TCG=yes",
+    );
   } finally {
     for (const [key, value] of [
       ["MOUI_ACCELERATION_MODE", previous.mode],
       ["MOUI_ACCELERATION_FLAG", previous.flag],
+      ["MOUI_ACCELERATION_ENV", previous.env],
       ["MOUI_ACCELERATION_REASON", previous.reason],
     ]) {
       if (value === undefined) {

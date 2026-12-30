@@ -20,6 +20,7 @@ export const ACCELERATION_FLAGS = [
   "-accel off",
   "-no-accel",
 ];
+export const ACCELERATION_ENVS = ["none", "ANDROID_I_WANT_MY_TCG=yes"];
 export const BOOT_STATUSES = [
   "not-booted",
   "completed",
@@ -238,6 +239,7 @@ export function metadataFromEnv() {
     adbVersion: envStringOrNull("MOUI_ADB_VERSION"),
     accelerationMode: envStringOrNull("MOUI_ACCELERATION_MODE"),
     accelerationFlag: envStringOrNull("MOUI_ACCELERATION_FLAG"),
+    accelerationEnv: envStringOrNull("MOUI_ACCELERATION_ENV"),
     accelerationReason: envStringOrNull("MOUI_ACCELERATION_REASON"),
   };
 }
@@ -255,6 +257,7 @@ function defaultMetadata() {
     adbVersion: null,
     accelerationMode: null,
     accelerationFlag: null,
+    accelerationEnv: null,
     accelerationReason: null,
   };
 }
@@ -349,6 +352,7 @@ export function assembleDeviceProofReport({
     adbVersion: normalizedMetadata.adbVersion,
     accelerationMode: normalizedMetadata.accelerationMode,
     accelerationFlag: normalizedMetadata.accelerationFlag,
+    accelerationEnv: normalizedMetadata.accelerationEnv,
     accelerationReason: normalizedMetadata.accelerationReason,
     activityReportStatus: proof?.status ?? null,
     pixelWidth: proof?.pixelWidth ?? 96,
@@ -395,6 +399,32 @@ export function validateDeviceProofReport(report) {
       `accelerationFlag is ${String(report.accelerationFlag)}, expected one of ${ACCELERATION_FLAGS.join(", ")}`,
     );
   }
+  if (!ACCELERATION_ENVS.includes(report.accelerationEnv)) {
+    errors.push(
+      `accelerationEnv is ${String(report.accelerationEnv)}, expected none or ANDROID_I_WANT_MY_TCG=yes`,
+    );
+  } else if (
+    report.accelerationMode === "kvm" &&
+    report.accelerationEnv !== "none"
+  ) {
+    errors.push(
+      `accelerationEnv ${report.accelerationEnv} does not match accelerationMode=kvm; expected none`,
+    );
+  } else if (
+    report.accelerationMode === "tcg-software" &&
+    report.accelerationEnv !== "ANDROID_I_WANT_MY_TCG=yes"
+  ) {
+    errors.push(
+      `accelerationEnv ${report.accelerationEnv} does not match accelerationMode=tcg-software; expected ANDROID_I_WANT_MY_TCG=yes`,
+    );
+  } else if (
+    report.accelerationMode === "unknown" &&
+    report.accelerationEnv !== "none"
+  ) {
+    errors.push(
+      `accelerationEnv ${report.accelerationEnv} does not match accelerationMode=unknown; expected none`,
+    );
+  }
   if (
     typeof report.accelerationReason !== "string" ||
     report.accelerationReason.trim().length === 0
@@ -409,10 +439,11 @@ export function validateDeviceProofReport(report) {
     );
   } else if (
     report.accelerationMode === "tcg-software" &&
-    !/\b(?:tcg|software)\b/i.test(report.accelerationReason)
+    (!/\b(?:tcg|software)\b/i.test(report.accelerationReason) ||
+      !report.accelerationReason.includes("ANDROID_I_WANT_MY_TCG=yes"))
   ) {
     errors.push(
-      `accelerationReason does not describe software TCG for accelerationMode=tcg-software: ${report.accelerationReason}`,
+      `accelerationReason must describe software TCG and ANDROID_I_WANT_MY_TCG=yes for accelerationMode=tcg-software: ${report.accelerationReason}`,
     );
   }
   if (!BOOT_STATUSES.includes(report.bootStatus)) {
@@ -597,6 +628,21 @@ export function validateDeviceProofReport(report) {
           "a skipped report reason must include exact elapsed=<seconds>s",
         );
       }
+      const envToken = report.reason.match(
+        /accelerationEnv=(none|ANDROID_I_WANT_MY_TCG=yes)\b/,
+      );
+      if (envToken === null) {
+        errors.push(
+          "a skipped report reason must include accelerationEnv=<none|ANDROID_I_WANT_MY_TCG=yes>",
+        );
+      } else if (
+        ACCELERATION_ENVS.includes(report.accelerationEnv) &&
+        envToken[1] !== report.accelerationEnv
+      ) {
+        errors.push(
+          `a skipped report reason says accelerationEnv=${envToken[1]}, but the report field is ${report.accelerationEnv}`,
+        );
+      }
     }
     if (
       [
@@ -690,7 +736,7 @@ function main() {
     );
   } else if (report.status === "passed") {
     console.log(
-      `Android emulator proof passed: accelerationMode=${report.accelerationMode} accelerationFlag=${report.accelerationFlag} baseline=${report.baselineChecksum} presented=${report.presentedChecksum} pixelCopy=${report.pixelCopyReadbackChecksum} textStatus=${report.textStatus}`,
+      `Android emulator proof passed: accelerationMode=${report.accelerationMode} accelerationFlag=${report.accelerationFlag} accelerationEnv=${report.accelerationEnv} baseline=${report.baselineChecksum} presented=${report.presentedChecksum} pixelCopy=${report.pixelCopyReadbackChecksum} textStatus=${report.textStatus}`,
     );
   } else if (report.status === "skipped") {
     console.error(`SKIP: ${report.reason}`);
