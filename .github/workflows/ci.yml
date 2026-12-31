@@ -446,6 +446,13 @@ jobs:
         shell: bash
         run: node --test scripts/gpu-timing/validate-report.test.mjs
 
+      - name: Test macOS Metal timing validator and runner policy
+        shell: bash
+        run: |
+          node --test scripts/gpu-timing/validate-metal-report.test.mjs
+          node --test scripts/run-macos-metal-timing.test.mjs
+          moon test tests/macos_metal_timing --target native
+
       - name: Test GPUI paired timing evidence validator
         shell: bash
         run: |
@@ -894,6 +901,10 @@ jobs:
         shell: bash
         run: moon test moui_sun_renderer/metal --target native
 
+      - name: Test macOS Metal timing model and shared scene wire
+        shell: bash
+        run: moon test tests/macos_metal_timing --target native
+
       - name: Test Sun golden scenes
         shell: bash
         run: moon test tests/golden --target native
@@ -903,12 +914,29 @@ jobs:
         timeout-minutes: 10
         run: node scripts/run-macos-smokes.mjs
 
+      - name: Build and run macOS Metal GPU timing probe twice or record honest SKIP
+        shell: bash
+        timeout-minutes: 12
+        run: node scripts/run-macos-metal-timing.mjs
+
+      - name: Validate macOS Metal timing reports and cross-run pair
+        shell: bash
+        run: node scripts/gpu-timing/validate-metal-report.mjs artifacts/macos-metal-timing/run-a/report.json --repeat artifacts/macos-metal-timing/run-b/report.json
+
       - name: Upload macOS smoke evidence
         if: ${{ always() }}
         uses: actions/upload-artifact@v6
         with:
           name: moui-sun-macos-behavior-evidence
           path: MoUI-Sun/artifacts/macos-smokes/
+          if-no-files-found: warn
+
+      - name: Upload macOS Metal timing evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: moui-sun-macos-metal-timing-evidence
+          path: MoUI-Sun/artifacts/macos-metal-timing/
           if-no-files-found: warn
 
       - name: Upload macOS accessibility host evidence

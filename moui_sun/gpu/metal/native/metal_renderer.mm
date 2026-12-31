@@ -10,8 +10,11 @@
 #include <moonbit.h>
 #include <stdint.h>
 #include "metal_present_smoke.h"
+#include <math.h>
+#include <mach/mach_time.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 #if defined(__APPLE__)
 
@@ -1017,6 +1020,148 @@ int32_t moui_metal_draw_proof(uint64_t context_handle,
     return 1;
   }
 }
+
+// Bounded offscreen timing pass. It mirrors `moui_metal_draw_proof` exactly:
+// RGBA8 texture, visual pipeline, slot passes, main pass, commit, wait. The
+// returned trace carries raw Metal timestamps and the Mach-clock submit window,
+// never synthesized fallbacks. Correctness captures stay on the proof pass, so
+// timing cannot run on mismatched or blank pixels. No drawable/layer exists in
+// this slice, so present latency is reported as unobserved by the caller.
+static void moui_metal_trace_u64(uint8_t *trace, int32_t offset, uint64_t value) {
+  for (int32_t index = 0; index < 8; index++) {
+    trace[offset + index] = (uint8_t)((value >> (index * 8)) & 0xFFu);
+  }
+}
+
+static void moui_metal_trace_f64(uint8_t *trace, int32_t offset, double value) {
+  uint64_t bits = 0;
+  memcpy(&bits, &value, sizeof(bits));
+  moui_metal_trace_u64(trace, offset, bits);
+}
+
+extern "C" MOONBIT_FFI_EXPORT
+int32_t moui_metal_timing_draw(uint64_t context_handle,
+                               int32_t width,
+                               int32_t height,
+                               double red,
+                               double green,
+                               double blue,
+                               double alpha,
+                               const uint8_t *vertices,
+                               int32_t vertex_bytes,
+                               const int32_t *items,
+                               int32_t item_bytes,
+                               const float *shapes,
+                               int32_t shape_bytes,
+                               const int32_t *layers,
+                               int32_t layer_bytes,
+                               uint8_t *trace,
+                               int32_t trace_bytes) {
+  @autoreleasepool {
+    MOUIMetalContext *context = moui_metal_context_from_handle(context_handle);
+    if (context == nil || context->queue == nil || trace == NULL ||
+        trace_bytes < 56 || width <= 0 || height <= 0) {
+      return 0;
+    }
+    mach_timebase_info_data_t timebase;
+    if (mach_timebase_info(&timebase) != KERN_SUCCESS ||
+        timebase.numerator == 0 || timebase.denominator == 0) {
+      return 3;
+    }
+    moui_metal_ensure_pipelines(context, MTLPixelFormatRGBA8Unorm);
+    if (moui_metal_pipeline(context, MTLPixelFormatRGBA8Unorm,
+                            kMouiMetalRoleVisual,
+                            kMouiMetalBlendSourceOver) == nil) {
+      return 4;
+    }
+    MTLTextureDescriptor *descriptor =
+        [MTLTextureDescriptor
+            texture2DDescriptorWithPixelFormat:MTLPixelFormatRGBA8Unorm
+                                         width:(NSUInteger)width
+                                        height:(NSUInteger)height
+                                     mipmapped:NO];
+    descriptor.usage = MTLTextureUsageRenderTarget;
+    id<MTLTexture> texture =
+        [context->device newTextureWithDescriptor:descriptor];
+    if (texture == nil) {
+      return 4;
+    }
+    // Start the submit window immediately before command-buffer creation and
+    // end it after waitUntilCompleted, so encoding, commit and the wait are one
+    // CPU-submit metric kept separate from GPU execution timestamps.
+    uint64_t cpu_start = mach_continuous_time();
+    id<MTLCommandBuffer> buffer = [[context->queue commandBuffer] retain];
+    if (buffer == nil) {
+      [texture release];
+      return 4;
+    }
+    MOUIMetalPayload payload = {
+        vertices,
+        vertex_bytes,
+        items,
+        moui_metal_count(item_bytes, kMouiMetalItemInts),
+        shapes,
+        shape_bytes,
+        layers,
+        moui_metal_count(layer_bytes, kMouiMetalLayerRecordInts)};
+    moui_metal_render_slots(context, buffer, payload);
+    MOUIMetalPass main = {
+        -1, 0, 0, width, height, 0, payload.item_count,
+        {1.0f, 1.0f, 0.0f, 0.0f}};
+    id<MTLRenderCommandEncoder> encoder = [buffer
+        renderCommandEncoderWithDescriptor:
+            moui_metal_pass(texture, red, green, blue, alpha)];
+    if (encoder == nil) {
+      [buffer release];
+      [texture release];
+      return 4;
+    }
+    moui_metal_encode(context, encoder, MTLPixelFormatRGBA8Unorm, main, payload);
+    [encoder endEncoding];
+    [buffer commit];
+    [buffer waitUntilCompleted];
+    uint64_t cpu_end = mach_continuous_time();
+    if (buffer.status != MTLCommandBufferStatusCompleted) {
+      [buffer release];
+      [texture release];
+      return 4;
+    }
+    // Metal reports gpuStartTime/gpuEndTime in host uptime seconds. The
+    // duration is the host-seconds delta times 1000; mach_timebase applies to
+    // the Mach-clock CPU submit ticks, not to these host-second timestamps.
+    double gpu_start = buffer.gpuStartTime;
+    double gpu_end = buffer.gpuEndTime;
+    double gpu_ms = (gpu_end - gpu_start) * 1000.0;
+    if (!isfinite(gpu_start) || !isfinite(gpu_end) || !isfinite(gpu_ms) ||
+        gpu_start <= 0.0 || gpu_end <= gpu_start || gpu_ms <= 0.0) {
+      [buffer release];
+      [texture release];
+      return 2;
+    }
+    double cpu_ms = (double)(cpu_end - cpu_start) *
+                    (double)timebase.numerator /
+                    (double)timebase.denominator / 1000000.0;
+    if (cpu_end < cpu_start || !isfinite(cpu_ms) || cpu_ms < 0.0) {
+      [buffer release];
+      [texture release];
+      return 3;
+    }
+    // Trace layout (little-endian):
+    // [0] gpuStartSeconds, [8] gpuEndSeconds, [16] cpuSubmitMs,
+    // [24] cpuStartMachTicks, [32] cpuEndMachTicks,
+    // [40] timebase.numerator, [48] timebase.denominator.
+    moui_metal_trace_f64(trace, 0, gpu_start);
+    moui_metal_trace_f64(trace, 8, gpu_end);
+    moui_metal_trace_f64(trace, 16, cpu_ms);
+    moui_metal_trace_u64(trace, 24, cpu_start);
+    moui_metal_trace_u64(trace, 32, cpu_end);
+    moui_metal_trace_u64(trace, 40, (uint64_t)timebase.numerator);
+    moui_metal_trace_u64(trace, 48, (uint64_t)timebase.denominator);
+    [buffer release];
+    [texture release];
+    return 1;
+  }
+}
 extern "C" MOONBIT_FFI_EXPORT
 void moui_metal_context_release(uint64_t context_handle) {
   MOUIMetalContext *context = moui_metal_context_from_handle(context_handle);
@@ -1157,6 +1302,44 @@ int32_t moui_metal_draw_proof(uint64_t context_handle,
   (void)layer_bytes;
   (void)output;
   (void)output_bytes;
+  return 0;
+}
+
+extern "C" MOONBIT_FFI_EXPORT
+int32_t moui_metal_timing_draw(uint64_t context_handle,
+                               int32_t width,
+                               int32_t height,
+                               double red,
+                               double green,
+                               double blue,
+                               double alpha,
+                               const uint8_t *vertices,
+                               int32_t vertex_bytes,
+                               const int32_t *items,
+                               int32_t item_bytes,
+                               const float *shapes,
+                               int32_t shape_bytes,
+                               const int32_t *layers,
+                               int32_t layer_bytes,
+                               uint8_t *trace,
+                               int32_t trace_bytes) {
+  (void)context_handle;
+  (void)width;
+  (void)height;
+  (void)red;
+  (void)green;
+  (void)blue;
+  (void)alpha;
+  (void)vertices;
+  (void)vertex_bytes;
+  (void)items;
+  (void)item_bytes;
+  (void)shapes;
+  (void)shape_bytes;
+  (void)layers;
+  (void)layer_bytes;
+  (void)trace;
+  (void)trace_bytes;
   return 0;
 }
 

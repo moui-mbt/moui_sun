@@ -631,6 +631,7 @@ async fn compile_metal_archive(module_root : String) -> String {
   let native_dir = path_join(module_root, "gpu/metal/native")
   let sources : Array[String] = [
     path_join(native_dir, "metal_renderer.mm"),
+    path_join(native_dir, "metal_timing.mm"),
     path_join(native_dir, "metal_present_smoke.mm"),
     path_join(native_dir, "macos_coretext_text.m"),
   ]
