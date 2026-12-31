@@ -13,6 +13,15 @@ import process from "node:process";
 import { fileURLToPath } from "node:url";
 
 import {
+  ACTIVATION_DIAGNOSTIC_CAP,
+  ACTIVATION_KEYS,
+  ACTIVATION_MAX_ATTEMPTS,
+  ACTIVATION_MAX_DIAGNOSTICS_TOTAL,
+  ACTIVATION_MAX_ELAPSED_MS,
+  ACTIVATION_MONITOR_BUDGET_MS,
+  ACTIVATION_MONITOR_INTERVAL_MS,
+  ACTIVATION_POLICIES,
+  ACTIVATION_RESULT_KEYS,
   ALL_FALSE_CLAIMS,
   ANCHOR_ABSENT_REASON,
   BRIDGE_API_AVAILABLE_REASON,
@@ -61,6 +70,7 @@ import {
   TIS_ENUMERATION_METHOD,
   UNMARK_EVENT_KEYS,
   canonicalJson,
+  deterministicRepeatProjection,
   observationChecksum,
 } from "./report-schema.mjs";
 
@@ -555,24 +565,14 @@ function validateInputDelivery(inputDelivery, selectedCandidate, file) {
     inputDelivery.clientClass === CLIENT_CLASS,
     `${file}: observation.inputDelivery.clientClass must be ${CLIENT_CLASS}`,
   );
-  for (const key of [
-    "windowConfigured",
-    "windowOffscreen",
-    "windowAlphaZero",
-    "windowVisible",
-    "firstResponderMatches",
-    "inputContextActivated",
-    "inputContextCurrentMatches",
-  ]) {
-    require(
-      inputDelivery[key] === true,
-      `${file}: observation.inputDelivery.${key} must be true`,
-    );
-  }
+  const activationResult = validateActivation(
+    inputDelivery.activation,
+    file,
+    "observation.inputDelivery.activation",
+  );
   require(
-    isBoolean(inputDelivery.windowKey) &&
-      isBoolean(inputDelivery.keyWindowMatches),
-    `${file}: observation.inputDelivery key-window flags must be boolean`,
+    activationReady(activationResult),
+    `${file}: observation.inputDelivery.activation.result must prove the visible on-screen key window, first responder, and current NSTextInputContext were active`,
   );
   require(
     typeof inputDelivery.method === "string" &&
@@ -627,6 +627,72 @@ function validateInputDelivery(inputDelivery, selectedCandidate, file) {
     totalCallbackDelta > 0,
     `${file}: observation.inputDelivery must record at least one NSTextInputClient callback during keyDown delivery`,
   );
+}
+
+function validateActivationResult(result, file, label) {
+  requireKeys(result, ACTIVATION_RESULT_KEYS, file, label);
+  for (const key of ACTIVATION_RESULT_KEYS) {
+    require(
+      isBoolean(result[key]),
+      `${file}: ${label}.${key} must be boolean`,
+    );
+  }
+  return result;
+}
+
+function activationReady(result) {
+  return ACTIVATION_RESULT_KEYS.every(key => result[key] === true);
+}
+
+function validateActivation(activation, file, label) {
+  requireKeys(activation, ACTIVATION_KEYS, file, label);
+  require(
+    ACTIVATION_POLICIES.includes(activation.activationPolicyOriginal),
+    `${file}: ${label}.activationPolicyOriginal must be one of prohibited, accessory, or regular`,
+  );
+  require(
+    activation.activationPolicyRegular === true,
+    `${file}: ${label}.activationPolicyRegular must prove the probe switched to the Regular activation policy`,
+  );
+  require(
+    activation.windowOnScreen === true && activation.windowAlphaOne === true,
+    `${file}: ${label} must prove a visible on-screen opaque window configuration`,
+  );
+  require(
+    activation.monitorIntervalMs === ACTIVATION_MONITOR_INTERVAL_MS &&
+      activation.monitorBudgetMs === ACTIVATION_MONITOR_BUDGET_MS &&
+      activation.diagnosticCap === ACTIVATION_DIAGNOSTIC_CAP,
+    `${file}: ${label} must pin the ${ACTIVATION_MONITOR_INTERVAL_MS}ms retry interval, ${ACTIVATION_MONITOR_BUDGET_MS}ms budget, and ${ACTIVATION_DIAGNOSTIC_CAP}-line diagnostic cap`,
+  );
+  validateActivationResult(
+    activation.result,
+    file,
+    `${label}.result`,
+  );
+  require(
+    isNonNegativeInteger(activation.attemptCount) &&
+      activation.attemptCount >= 1 &&
+      activation.attemptCount <= ACTIVATION_MAX_ATTEMPTS,
+    `${file}: ${label}.attemptCount must be an integer from 1 through ${ACTIVATION_MAX_ATTEMPTS}`,
+  );
+  require(
+    isNonNegativeInteger(activation.elapsedMs) &&
+      activation.elapsedMs <= ACTIVATION_MAX_ELAPSED_MS,
+    `${file}: ${label}.elapsedMs must be a non-negative integer within the bounded activation budget`,
+  );
+  require(
+    isNonNegativeInteger(activation.diagnosticsEmitted) &&
+      activation.diagnosticsEmitted >= 1 &&
+      activation.diagnosticsEmitted <= ACTIVATION_DIAGNOSTIC_CAP,
+    `${file}: ${label}.diagnosticsEmitted must be an integer from 1 through ${ACTIVATION_DIAGNOSTIC_CAP}`,
+  );
+  require(
+    isNonNegativeInteger(activation.diagnosticsSuppressed) &&
+      activation.diagnosticsEmitted + activation.diagnosticsSuppressed <=
+        ACTIVATION_MAX_DIAGNOSTICS_TOTAL,
+    `${file}: ${label}.diagnosticsSuppressed must keep emitted plus suppressed activation diagnostics bounded`,
+  );
+  return activation.result;
 }
 
 function validateCallbackRecords(records, file) {
@@ -1028,6 +1094,8 @@ function validateCleanup(cleanup, file, label, requireComplete = true) {
   for (const key of [
     "contextDeactivated",
     "inputContextCleared",
+    "activationPolicyRestored",
+    "activationMonitorInvalidated",
     "firstResponderCleared",
     "windowClosed",
     "clientDetached",
@@ -1051,6 +1119,8 @@ function validateCleanup(cleanup, file, label, requireComplete = true) {
     for (const key of [
       "contextDeactivated",
       "inputContextCleared",
+      "activationPolicyRestored",
+      "activationMonitorInvalidated",
       "firstResponderCleared",
       "windowClosed",
       "clientDetached",
@@ -1195,6 +1265,14 @@ function validateSkipEvidence(skipEvidence, stage, reason, file) {
     file,
     "skipEvidence.observedCallbackCounts",
   );
+  const activationResult =
+    skipEvidence.activation === null
+      ? null
+      : validateActivation(
+          skipEvidence.activation,
+          file,
+          "skipEvidence.activation",
+        );
   if (skipEvidence.cleanup !== null) {
     validateCleanup(
       skipEvidence.cleanup,
@@ -1225,30 +1303,61 @@ function validateSkipEvidence(skipEvidence, stage, reason, file) {
   if (stage === "platform" || stage === "tooling") {
     require(
       skipEvidence.enumerationAttempted === false &&
+        skipEvidence.activation === null &&
         skipEvidence.cleanup === null,
-      `${file}: ${stage} SKIP must not claim AppKit or TIS observations or cleanup`,
+      `${file}: ${stage} SKIP must not claim AppKit activation, TIS observations, or cleanup`,
     );
-  } else if (stage === "appkit-init" || stage === "window-session") {
+  } else if (stage === "window-session") {
+    require(
+      skipEvidence.enumerationAttempted === false &&
+        skipEvidence.selectedCandidate === null &&
+        skipEvidence.keyEventsAttempted.length === 0 &&
+        skipEvidence.activation === null &&
+        skipEvidence.cleanup !== null,
+      `${file}: window-session SKIP must stop before activation, enumeration, and key delivery, and record bridge/policy cleanup`,
+    );
+  } else if (stage === "appkit-init") {
     require(
       skipEvidence.enumerationAttempted === false &&
         skipEvidence.selectedCandidate === null &&
         skipEvidence.keyEventsAttempted.length === 0,
-      `${file}: ${stage} SKIP must stop before TIS source enumeration and key delivery`,
+      `${file}: appkit-init SKIP must stop before TIS source enumeration and key delivery`,
     );
+    if (skipEvidence.activation === null) {
+      require(
+        skipEvidence.cleanup === null &&
+          /NSApplication initialization failed/i.test(
+            skipEvidence.reasonDetail,
+          ),
+        `${file}: resource-free appkit-init SKIP must record NSApplication initialization failure with no activation or cleanup claim`,
+      );
+    } else {
+      require(
+        skipEvidence.cleanup !== null && !activationReady(activationResult),
+        `${file}: appkit-init SKIP with an activation record must record failed deterministic activation flags and complete cleanup`,
+      );
+    }
   } else if (stage === "input-source-enumeration") {
     require(
-      skipEvidence.selectedCandidate === null &&
+      skipEvidence.enumerationAttempted === true &&
+        skipEvidence.selectedCandidate === null &&
         skipEvidence.keyEventsAttempted.length === 0 &&
-        (skipEvidence.cleanup === null ||
-          skipEvidence.cleanup.cleanupComplete === true),
-      `${file}: input-source-enumeration SKIP must record cleanup and no selected source`,
+        skipEvidence.activation !== null &&
+        activationReady(activationResult) &&
+        skipEvidence.cleanup !== null,
+      `${file}: input-source-enumeration SKIP must record verified activation, attempted enumeration, and complete cleanup`,
     );
   } else {
     require(
       skipEvidence.enumerationAttempted === true &&
         skipEvidence.enumeratedSources.length > 0 &&
-        skipEvidence.cleanup !== null,
+        skipEvidence.cleanup !== null &&
+        skipEvidence.activation !== null,
       `${file}: ${stage} SKIP must record enumerated sources and complete cleanup`,
+    );
+    require(
+      activationReady(activationResult),
+      `${file}: ${stage} SKIP must record successful deterministic activation flags`,
     );
     require(
       skipEvidence.cleanup.cleanupComplete === true &&
@@ -1612,12 +1721,14 @@ export function validateReportPair(first, second, file = "<pair>") {
 
   const observationsIdentical =
     first.status === "passed" &&
-    canonicalJson(first.observation) === canonicalJson(second.observation);
+    canonicalJson(deterministicRepeatProjection(first.observation)) ===
+      canonicalJson(deterministicRepeatProjection(second.observation));
   const checksumsEqual =
     first.status === "passed" && first.checksum === second.checksum;
   const skipEvidenceIdentical =
     first.status === "skipped" &&
-    canonicalJson(first.skipEvidence) === canonicalJson(second.skipEvidence);
+    canonicalJson(deterministicRepeatProjection(first.skipEvidence)) ===
+      canonicalJson(deterministicRepeatProjection(second.skipEvidence));
   const stageIdentical = first.stage === second.stage;
   const reasonIdentical = first.reason === second.reason;
 

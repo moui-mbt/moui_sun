@@ -1,4 +1,7 @@
 import {
+  ACTIVATION_DIAGNOSTIC_CAP,
+  ACTIVATION_MONITOR_BUDGET_MS,
+  ACTIVATION_MONITOR_INTERVAL_MS,
   ALL_FALSE_CLAIMS,
   ANCHOR_ABSENT_REASON,
   BRIDGE_API_AVAILABLE_REASON,
@@ -28,13 +31,72 @@ export const NO_SOURCE_SKIP_REASON = `SKIP: ${NO_SOURCE_REASON_DETAIL}`;
 export const PLATFORM_REASON_DETAIL =
   "macOS AppKit/TIS external input-method probe requires macOS; current host is linux";
 export const PLATFORM_SKIP_REASON = `SKIP: ${PLATFORM_REASON_DETAIL}`;
+export const WINDOW_SESSION_REASON_DETAIL =
+  "NSWindow creation failed in the macOS session";
+export const WINDOW_SESSION_SKIP_REASON = `SKIP: ${WINDOW_SESSION_REASON_DETAIL}`;
 export const APPKIT_INIT_REASON_DETAIL =
   "AppKit window, key responder, or NSTextInputContext could not be activated in the macOS session";
 export const APPKIT_INIT_SKIP_REASON = `SKIP: ${APPKIT_INIT_REASON_DETAIL}`;
+export const APPKIT_RESOURCE_FREE_REASON_DETAIL =
+  "NSApplication initialization failed in the macOS session";
+export const APPKIT_RESOURCE_FREE_SKIP_REASON =
+  `SKIP: ${APPKIT_RESOURCE_FREE_REASON_DETAIL}`;
 export const FAILURE_DETAIL =
   "synthetic keyDown sequence produced no nonzero marked/preedit callback or commit text";
 
 const clone = value => structuredClone(value);
+
+export const DEFAULT_ACTIVATION_RESULT = Object.freeze({
+  active: true,
+  windowFound: true,
+  windowVisible: true,
+  windowKey: true,
+  keyWindowMatches: true,
+  firstResponderMatches: true,
+  inputContextActivated: true,
+  inputContextCurrentMatches: true,
+});
+
+export function makeActivation(overrides = {}) {
+  const { result: resultOverrides = {}, ...rest } = overrides;
+  return {
+    activationPolicyOriginal: "accessory",
+    activationPolicyRegular: true,
+    windowOnScreen: true,
+    windowAlphaOne: true,
+    monitorIntervalMs: ACTIVATION_MONITOR_INTERVAL_MS,
+    monitorBudgetMs: ACTIVATION_MONITOR_BUDGET_MS,
+    diagnosticCap: ACTIVATION_DIAGNOSTIC_CAP,
+    result: { ...DEFAULT_ACTIVATION_RESULT, ...resultOverrides },
+    attemptCount: 1,
+    elapsedMs: 0,
+    diagnosticsEmitted: 1,
+    diagnosticsSuppressed: 0,
+    ...rest,
+  };
+}
+
+export function makeFailedActivation(overrides = {}) {
+  const { result: resultOverrides = {}, ...rest } = overrides;
+  return makeActivation({
+    result: {
+      active: false,
+      windowFound: false,
+      windowVisible: false,
+      windowKey: false,
+      keyWindowMatches: false,
+      firstResponderMatches: false,
+      inputContextActivated: false,
+      inputContextCurrentMatches: false,
+      ...resultOverrides,
+    },
+    attemptCount: 33,
+    elapsedMs: 8250,
+    diagnosticsEmitted: 16,
+    diagnosticsSuppressed: 17,
+    ...rest,
+  });
+}
 
 export function makeSourceDescriptor(overrides = {}) {
   return {
@@ -123,6 +185,8 @@ export function makeCleanup(overrides = {}) {
   return {
     contextDeactivated: true,
     inputContextCleared: true,
+    activationPolicyRestored: true,
+    activationMonitorInvalidated: true,
     firstResponderCleared: true,
     windowClosed: true,
     clientDetached: true,
@@ -204,15 +268,7 @@ function makeInputSources() {
 function makeInputDelivery() {
   return {
     clientClass: CLIENT_CLASS,
-    windowConfigured: true,
-    windowOffscreen: true,
-    windowAlphaZero: true,
-    windowVisible: true,
-    windowKey: true,
-    keyWindowMatches: true,
-    firstResponderMatches: true,
-    inputContextActivated: true,
-    inputContextCurrentMatches: true,
+    activation: makeActivation(),
     method: DELIVERY_METHOD,
     events: [
       {
@@ -452,6 +508,7 @@ export function makeNoSourceSkipEvidence(overrides = {}) {
     selectedCandidate: null,
     keyEventsAttempted: [],
     observedCallbackCounts: makeEmptyCallbackCounts(),
+    activation: makeActivation(),
     cleanup: makeCleanup(),
     ...overrides,
   };
@@ -485,9 +542,74 @@ export function makeAppkitInitSkipEvidence(overrides = {}) {
     selectedCandidate: null,
     keyEventsAttempted: [],
     observedCallbackCounts: makeEmptyCallbackCounts(),
+    activation: makeFailedActivation(),
     cleanup: makeCleanup(),
     ...overrides,
   };
+}
+
+export function makeResourceFreeAppkitInitSkipEvidence(overrides = {}) {
+  return {
+    enumerationAttempted: false,
+    enumerationMethod:
+      "not attempted: macOS AppKit prerequisite unavailable",
+    reasonDetail: APPKIT_RESOURCE_FREE_REASON_DETAIL,
+    currentSource: null,
+    enumeratedSources: [],
+    compositionCandidates: [],
+    selectionAttempts: [],
+    enableRestores: [],
+    selectedCandidate: null,
+    keyEventsAttempted: [],
+    observedCallbackCounts: makeEmptyCallbackCounts(),
+    activation: null,
+    cleanup: null,
+    ...overrides,
+  };
+}
+
+export function makeWindowSessionSkipEvidence(overrides = {}) {
+  return {
+    enumerationAttempted: false,
+    enumerationMethod:
+      "not attempted: AppKit window prerequisite unavailable",
+    reasonDetail: WINDOW_SESSION_REASON_DETAIL,
+    currentSource: null,
+    enumeratedSources: [],
+    compositionCandidates: [],
+    selectionAttempts: [],
+    enableRestores: [],
+    selectedCandidate: null,
+    keyEventsAttempted: [],
+    observedCallbackCounts: makeEmptyCallbackCounts(),
+    activation: null,
+    cleanup: makeCleanup(),
+    ...overrides,
+  };
+}
+
+export function makeRawSkippedWindowSession({
+  skipEvidence = makeWindowSessionSkipEvidence(),
+  ...overrides
+} = {}) {
+  return makeRawSkippedNoSource({
+    skipEvidence,
+    stage: "window-session",
+    reason: WINDOW_SESSION_SKIP_REASON,
+    ...overrides,
+  });
+}
+
+export function makeSkippedWindowSessionReport({
+  skipEvidence = makeWindowSessionSkipEvidence(),
+  ...overrides
+} = {}) {
+  return makeSkippedNoSourceReport({
+    skipEvidence,
+    stage: "window-session",
+    reason: WINDOW_SESSION_SKIP_REASON,
+    ...overrides,
+  });
 }
 
 export function makeRawSkippedAppkitInit({
@@ -498,6 +620,18 @@ export function makeRawSkippedAppkitInit({
     skipEvidence,
     stage: "appkit-init",
     reason: APPKIT_INIT_SKIP_REASON,
+    ...overrides,
+  });
+}
+
+export function makeRawSkippedAppkitInitResourceFree({
+  skipEvidence = makeResourceFreeAppkitInitSkipEvidence(),
+  ...overrides
+} = {}) {
+  return makeRawSkippedNoSource({
+    skipEvidence,
+    stage: "appkit-init",
+    reason: APPKIT_RESOURCE_FREE_SKIP_REASON,
     ...overrides,
   });
 }
@@ -541,6 +675,18 @@ export function makeSkippedAppkitInitReport({
   });
 }
 
+export function makeSkippedAppkitInitResourceFreeReport({
+  skipEvidence = makeResourceFreeAppkitInitSkipEvidence(),
+  ...overrides
+} = {}) {
+  return makeSkippedNoSourceReport({
+    skipEvidence,
+    stage: "appkit-init",
+    reason: APPKIT_RESOURCE_FREE_SKIP_REASON,
+    ...overrides,
+  });
+}
+
 export function makePlatformSkipEvidence(overrides = {}) {
   return {
     enumerationAttempted: false,
@@ -554,6 +700,7 @@ export function makePlatformSkipEvidence(overrides = {}) {
     selectedCandidate: null,
     keyEventsAttempted: [],
     observedCallbackCounts: makeEmptyCallbackCounts(),
+    activation: null,
     cleanup: null,
     ...overrides,
   };

@@ -24,12 +24,22 @@ import {
   validateReportForRunner,
 } from "../../scripts/ime-macos/validate-report.mjs";
 import {
+  APPKIT_RESOURCE_FREE_SKIP_REASON,
+  WINDOW_SESSION_SKIP_REASON,
+  makeActivation,
   makeAppkitInitSkipEvidence,
+  makeCleanup,
+  makeFailedActivation,
+  makeNoSourceSkipEvidence,
   makeObservation,
   makeRawFailed,
   makeRawPassed,
   makeRawSkippedNoSource,
   makeRawSkippedAppkitInit,
+  makeRawSkippedAppkitInitResourceFree,
+  makeRawSkippedWindowSession,
+  makeResourceFreeAppkitInitSkipEvidence,
+  makeWindowSessionSkipEvidence,
 } from "./composition-fixture.mjs";
 
 const GENERATED_AT = "2026-12-30T00:00:00.000Z";
@@ -55,7 +65,9 @@ function rawWriteSpawn(raw, status = 0) {
       return { stdout: "", stderr: "", status: 0, signal: null };
     }
     const reportIndex = args.indexOf("--report");
-    fs.writeFileSync(args[reportIndex + 1], JSON.stringify(raw));
+    const payload =
+      typeof raw === "function" ? raw(args[reportIndex + 1]) : raw;
+    fs.writeFileSync(args[reportIndex + 1], JSON.stringify(payload));
     return { stdout: "", stderr: "", status, signal: null };
   };
   spawn.calls = calls;
@@ -178,6 +190,181 @@ test("appkit-init SKIP with incomplete first-responder cleanup fails closed", ()
   }
 });
 
+test("window-session SKIP normalizes cleanup and rejects activation or incomplete cleanup", () => {
+  const raw = makeRawSkippedWindowSession();
+  const normalized = buildNormalizedReport(raw, {
+    runId: "run-1",
+    generatedAt: GENERATED_AT,
+  });
+  assert.equal(normalized.status, "skipped");
+  assert.equal(normalized.stage, "window-session");
+  assert.equal(normalized.reason, WINDOW_SESSION_SKIP_REASON);
+  assert.equal(normalized.skipEvidence.activation, null);
+  assert.equal(normalized.skipEvidence.cleanup.cleanupComplete, true);
+  assert.equal(validateReportObject(normalized).status, "skipped");
+
+  const withActivation = makeRawSkippedWindowSession({
+    skipEvidence: makeWindowSessionSkipEvidence({
+      activation: makeActivation(),
+    }),
+  });
+  assert.throws(
+    () => buildNormalizedReport(withActivation, {
+      runId: "run-1",
+      generatedAt: GENERATED_AT,
+    }),
+    /window-session SKIP must not claim activation evidence/,
+  );
+
+  const incompleteCleanup = makeRawSkippedWindowSession({
+    skipEvidence: makeWindowSessionSkipEvidence({
+      cleanup: makeCleanup({
+        activationPolicyRestored: false,
+        cleanupComplete: false,
+      }),
+    }),
+  });
+  assert.throws(
+    () => buildNormalizedReport(incompleteCleanup, {
+      runId: "run-1",
+      generatedAt: GENERATED_AT,
+    }),
+    /skipEvidence\.cleanup\.activationPolicyRestored must be true/,
+  );
+});
+
+test("resource-free appkit-init SKIP normalizes null evidence and rejects cleanup claims", () => {
+  const raw = makeRawSkippedAppkitInitResourceFree();
+  const normalized = buildNormalizedReport(raw, {
+    runId: "run-1",
+    generatedAt: GENERATED_AT,
+  });
+  assert.equal(normalized.status, "skipped");
+  assert.equal(normalized.stage, "appkit-init");
+  assert.equal(normalized.reason, APPKIT_RESOURCE_FREE_SKIP_REASON);
+  assert.equal(normalized.skipEvidence.activation, null);
+  assert.equal(normalized.skipEvidence.cleanup, null);
+  assert.equal(validateReportObject(normalized).status, "skipped");
+
+  const withCleanup = makeRawSkippedAppkitInitResourceFree({
+    skipEvidence: makeResourceFreeAppkitInitSkipEvidence({
+      cleanup: makeCleanup(),
+    }),
+  });
+  assert.throws(
+    () => buildNormalizedReport(withCleanup, {
+      runId: "run-1",
+      generatedAt: GENERATED_AT,
+    }),
+    /resource-free appkit-init SKIP must not claim cleanup/,
+  );
+
+  const wrongReasonSkip = makeResourceFreeAppkitInitSkipEvidence({
+    reasonDetail: "AppKit prerequisite unavailable",
+  });
+  const wrongReasonRaw = makeRawSkippedAppkitInitResourceFree({
+    skipEvidence: wrongReasonSkip,
+    reason: "SKIP: AppKit prerequisite unavailable",
+  });
+  assert.throws(
+    () => buildNormalizedReport(wrongReasonRaw, {
+      runId: "run-1",
+      generatedAt: GENERATED_AT,
+    }),
+    /resource-free appkit-init SKIP must record NSApplication initialization failure/,
+  );
+});
+
+test("appkit-init SKIP rejects successful or malformed activation records", () => {
+  const activated = makeRawSkippedAppkitInit({
+    skipEvidence: makeAppkitInitSkipEvidence({
+      activation: makeActivation(),
+    }),
+  });
+  assert.throws(
+    () => buildNormalizedReport(activated, {
+      runId: "run-1",
+      generatedAt: GENERATED_AT,
+    }),
+    /appkit-init SKIP with an activation record must record failed deterministic activation flags/,
+  );
+
+  const malformedTelemetry = makeRawSkippedAppkitInit({
+    skipEvidence: makeAppkitInitSkipEvidence({
+      activation: makeFailedActivation({ attemptCount: 65 }),
+    }),
+  });
+  assert.throws(
+    () => buildNormalizedReport(malformedTelemetry, {
+      runId: "run-1",
+      generatedAt: GENERATED_AT,
+    }),
+    /attemptCount must be an integer from 1 through 64/,
+  );
+
+  const malformedResult = makeRawSkippedAppkitInit({
+    skipEvidence: makeAppkitInitSkipEvidence({
+      activation: makeFailedActivation({
+        result: { windowKey: "false" },
+      }),
+    }),
+  });
+  assert.throws(
+    () => buildNormalizedReport(malformedResult, {
+      runId: "run-1",
+      generatedAt: GENERATED_AT,
+    }),
+    /activation\.result\.windowKey must be boolean/,
+  );
+
+  const activationWithoutCleanup = makeRawSkippedAppkitInit({
+    skipEvidence: makeAppkitInitSkipEvidence({
+      cleanup: null,
+    }),
+  });
+  assert.throws(
+    () => buildNormalizedReport(activationWithoutCleanup, {
+      runId: "run-1",
+      generatedAt: GENERATED_AT,
+    }),
+    /appkit-init activation failure must record cleanup/,
+  );
+});
+
+test("raw cleanup failure normalizes as failed rather than skipped", () => {
+  const raw = makeRawFailed({
+    stage: "cleanup",
+    reason:
+      "window, input context, activation policy, monitor, or bridge cleanup could not be verified",
+    cleanup: makeCleanup({
+      activationPolicyRestored: false,
+      activationMonitorInvalidated: false,
+      cleanupComplete: false,
+    }),
+  });
+  const normalized = buildNormalizedReport(raw, {
+    runId: "run-1",
+    generatedAt: GENERATED_AT,
+  });
+  assert.equal(normalized.status, "failed");
+  assert.equal(normalized.stage, "cleanup");
+  assert.equal(normalized.skipEvidence, null);
+  assert.equal(
+    normalized.failureEvidence.cleanup.activationPolicyRestored,
+    false,
+  );
+  assert.equal(
+    normalized.failureEvidence.cleanup.activationMonitorInvalidated,
+    false,
+  );
+  assert.equal(normalized.failureEvidence.cleanup.cleanupComplete, false);
+  assert.equal(validateReportForRunner(normalized).failed, true);
+  assert.throws(
+    () => validateReportObject(normalized),
+    /probe failed/,
+  );
+});
+
 test("probe cleanup proves client identity, active clearing, and detachment", () => {
   const source = fs.readFileSync(PROBE_SOURCE, "utf8");
   assert.match(source, /\[window makeFirstResponder:nil\];/);
@@ -195,6 +382,44 @@ test("probe cleanup proves client identity, active clearing, and detachment", ()
     source,
     /cleanup\.firstResponderCleared = window\.firstResponder == nil/,
   );
+});
+
+test("probe activates a visible Regular window with bounded main-loop diagnostics", () => {
+  const source = fs.readFileSync(PROBE_SOURCE, "utf8");
+  assert.match(source, /NSRect visible = \[screen visibleFrame\];/);
+  assert.match(source, /ProbeWindowFrame\(screen, &probeFrame, &probeFrameOnScreen\)/);
+  assert.doesNotMatch(source, /NSMakeRect\(-10000/);
+  assert.doesNotMatch(source, /window\.alphaValue = 0\.0/);
+  assert.match(source, /window\.alphaValue = 1\.0;/);
+  assert.match(
+    source,
+    /setActivationPolicy:NSApplicationActivationPolicyRegular/,
+  );
+  assert.match(
+    source,
+    /activateWithOptions:\(NSApplicationActivateAllWindows \|/,
+  );
+  assert.match(source, /activateIgnoringOtherApps:YES/);
+  assert.match(source, /\[window orderFrontRegardless\];/);
+  assert.match(source, /\[window makeKeyAndOrderFront:nil\];/);
+  assert.match(source, /\[window makeFirstResponder:client\];/);
+  assert.match(source, /\[client\.probeInputContext activate\];/);
+  assert.match(source, /kActivationMonitorIntervalSeconds = 0\.25;/);
+  assert.match(source, /kActivationMonitorIntervalMs = 250;/);
+  assert.match(source, /kActivationMonitorBudgetMs = 8000;/);
+  assert.match(source, /kActivationDiagnosticCap = 16;/);
+  assert.match(source, /kActivationMaxAttempts = 64;/);
+  assert.match(source, /kActivationMaxDiagnosticsTotal = 64;/);
+  assert.match(source, /\[NSRunLoop mainRunLoop\] addTimer:timer/);
+  assert.match(source, /"moui-sun-macos-ime-activation-diagnostic "/);
+  assert.match(source, /ActivationMonitorInvalidated\(\)/);
+  assert.match(source, /RestoreActivationPolicy\(app, originalPolicy\)/);
+  assert.match(
+    source,
+    /counts\.setMarkedText =\s*static_cast<int32_t>\(client\.preeditUpdates\.size\(\)\);/,
+  );
+  assert.match(source, /CallbackRecordsJson\(client\.callbackRecords\)/);
+  assert.doesNotMatch(source, /frames=/);
 });
 
 test("normalization rejects a raw passed reason that is not pinned", () => {
@@ -300,6 +525,51 @@ test("darwin double run requires repeat-identical passed checksums", () => {
     const summary = JSON.parse(fs.readFileSync(path.join(dir, "summary.json"), "utf8"));
     assert.equal(summary.status, "passed");
     assert.equal(summary.repeatStable, true);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("darwin double run excludes activation retry telemetry from repeat identity", () => {
+  const dir = tempDir();
+  try {
+    fs.writeFileSync(path.join(dir, "probe"), "");
+    const spawn = rawWriteSpawn(reportPath => {
+      const runIndex = path.basename(reportPath).includes("run-1") ? 1 : 2;
+      const observation = makeObservation();
+      observation.inputDelivery.activation = makeActivation({
+        attemptCount: runIndex,
+        elapsedMs: runIndex === 1 ? 0 : 250,
+        diagnosticsEmitted: runIndex,
+        diagnosticsSuppressed: runIndex === 1 ? 0 : 2,
+      });
+      return makeRawPassed({ observation });
+    }, 0);
+    const result = runMacosExternalImeProbe({
+      repoRoot: dir,
+      outDir: dir,
+      hostPlatform: "darwin",
+      binary: path.join(dir, "probe"),
+      build: false,
+      runs: 2,
+      spawnSync: spawn,
+      generatedAt: GENERATED_AT,
+    });
+    assert.equal(result.status, "passed");
+    assert.equal(result.pair.valid, true);
+    assert.equal(result.pair.repeatStable, true);
+    assert.equal(result.pair.observationsIdentical, true);
+    assert.equal(result.pair.checksumsEqual, true);
+    assert.equal(result.reports.length, 2);
+    assert.equal(
+      result.reports[0].observation.inputDelivery.activation.attemptCount,
+      1,
+    );
+    assert.equal(
+      result.reports[1].observation.inputDelivery.activation.attemptCount,
+      2,
+    );
+    assert.equal(result.reports[0].checksum, result.reports[1].checksum);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

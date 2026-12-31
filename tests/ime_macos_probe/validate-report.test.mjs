@@ -2,6 +2,12 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  ACTIVATION_DIAGNOSTIC_CAP,
+  ACTIVATION_MAX_ATTEMPTS,
+  ACTIVATION_MAX_DIAGNOSTICS_TOTAL,
+  ACTIVATION_MAX_ELAPSED_MS,
+  ACTIVATION_MONITOR_BUDGET_MS,
+  ACTIVATION_MONITOR_INTERVAL_MS,
   ALL_FALSE_CLAIMS,
   ANCHOR_ABSENT_REASON,
   BRIDGE_MAP_REASON,
@@ -13,6 +19,8 @@ import {
   REPORT_KIND,
   REPORT_SCHEMA_VERSION,
   TIS_ENUMERATION_METHOD,
+  canonicalJson,
+  deterministicRepeatProjection,
   observationChecksum,
 } from "../../scripts/ime-macos/report-schema.mjs";
 import {
@@ -25,12 +33,18 @@ import {
 import {
   APPKIT_INIT_REASON_DETAIL,
   APPKIT_INIT_SKIP_REASON,
+  APPKIT_RESOURCE_FREE_REASON_DETAIL,
+  APPKIT_RESOURCE_FREE_SKIP_REASON,
   FAILURE_DETAIL,
   NO_SOURCE_REASON_DETAIL,
   NO_SOURCE_SKIP_REASON,
   PLATFORM_SKIP_REASON,
+  WINDOW_SESSION_SKIP_REASON,
   makeEmptyCallbackCounts,
+  makeActivation,
   makeAppkitInitSkipEvidence,
+  makeCleanup,
+  makeFailedActivation,
   makeFailedReport,
   makeJapaneseSourceDescriptor,
   makeNoSourceSkipEvidence,
@@ -40,10 +54,15 @@ import {
   makeRawPassed,
   makeRawSkippedNoSource,
   makeRawSkippedAppkitInit,
+  makeRawSkippedAppkitInitResourceFree,
+  makeRawSkippedWindowSession,
   makeSkippedAppkitInitReport,
+  makeSkippedAppkitInitResourceFreeReport,
   makeSkippedNoSourceReport,
   makeSkippedPlatformReport,
+  makeSkippedWindowSessionReport,
   makeSourceDescriptor,
+  makeWindowSessionSkipEvidence,
 } from "./composition-fixture.mjs";
 
 const clone = value => structuredClone(value);
@@ -53,6 +72,13 @@ function mutateObservationReport(mutator, options = {}) {
   mutator(report.observation);
   report.checksum = observationChecksum(report.observation);
   return report;
+}
+
+function mutateActivationReport(mutator, options = {}) {
+  return mutateObservationReport(
+    observation => mutator(observation.inputDelivery.activation),
+    options,
+  );
 }
 
 function expectValidationError(report, pattern) {
@@ -130,6 +156,11 @@ test("accepts appkit-init SKIP cleanup only when the probe client is cleared", (
   assert.equal(validated.reason, APPKIT_INIT_SKIP_REASON);
   assert.equal(validated.skipEvidence.reasonDetail, APPKIT_INIT_REASON_DETAIL);
   assert.equal(validated.skipEvidence.enumerationAttempted, false);
+  assert.equal(validated.skipEvidence.activation.attemptCount, 33);
+  assert.equal(
+    validated.skipEvidence.activation.result.windowVisible,
+    false,
+  );
   assert.equal(validated.skipEvidence.cleanup.firstResponderCleared, true);
   assert.equal(validated.skipEvidence.cleanup.cleanupComplete, true);
   assert.equal(validateRawReportObject(makeRawSkippedAppkitInit()).status, "skipped");
@@ -144,6 +175,93 @@ test("accepts appkit-init SKIP cleanup only when the probe client is cleared", (
     }),
   });
   expectValidationError(incomplete, /firstResponderCleared must be true/);
+
+  const completeButActivated = makeSkippedAppkitInitReport({
+    skipEvidence: makeAppkitInitSkipEvidence({
+      activation: makeActivation(),
+    }),
+  });
+  expectValidationError(
+    completeButActivated,
+    /appkit-init SKIP with an activation record must record failed deterministic activation flags/,
+  );
+});
+
+test("accepts resource-free appkit-init and window-session SKIP cleanup boundaries", () => {
+  const resourceFree = makeSkippedAppkitInitResourceFreeReport();
+  const validatedResourceFree = validateReportObject(resourceFree);
+  assert.equal(validatedResourceFree.status, "skipped");
+  assert.equal(validatedResourceFree.stage, "appkit-init");
+  assert.equal(validatedResourceFree.reason, APPKIT_RESOURCE_FREE_SKIP_REASON);
+  assert.equal(
+    validatedResourceFree.skipEvidence.reasonDetail,
+    APPKIT_RESOURCE_FREE_REASON_DETAIL,
+  );
+  assert.equal(validatedResourceFree.skipEvidence.activation, null);
+  assert.equal(validatedResourceFree.skipEvidence.cleanup, null);
+  assert.equal(
+    validateRawReportObject(makeRawSkippedAppkitInitResourceFree()).status,
+    "skipped",
+  );
+
+  const resourceFreeWithCleanup = makeSkippedAppkitInitResourceFreeReport({
+    skipEvidence: {
+      ...resourceFree.skipEvidence,
+      cleanup: makeCleanup(),
+    },
+  });
+  expectValidationError(
+    resourceFreeWithCleanup,
+    /resource-free appkit-init SKIP must record NSApplication initialization failure/,
+  );
+
+  const resourceFreeWrongReason = makeSkippedAppkitInitResourceFreeReport({
+    reason: "SKIP: AppKit prerequisite unavailable",
+    skipEvidence: {
+      ...resourceFree.skipEvidence,
+      reasonDetail: "AppKit prerequisite unavailable",
+    },
+  });
+  expectValidationError(
+    resourceFreeWrongReason,
+    /resource-free appkit-init SKIP must record NSApplication initialization failure/,
+  );
+
+  const windowSession = makeSkippedWindowSessionReport();
+  const validatedWindow = validateReportObject(windowSession);
+  assert.equal(validatedWindow.status, "skipped");
+  assert.equal(validatedWindow.stage, "window-session");
+  assert.equal(validatedWindow.reason, WINDOW_SESSION_SKIP_REASON);
+  assert.equal(validatedWindow.skipEvidence.enumerationAttempted, false);
+  assert.equal(validatedWindow.skipEvidence.activation, null);
+  assert.equal(validatedWindow.skipEvidence.cleanup.cleanupComplete, true);
+  assert.equal(
+    validateRawReportObject(makeRawSkippedWindowSession()).status,
+    "skipped",
+  );
+
+  const windowWithActivation = makeSkippedWindowSessionReport({
+    skipEvidence: makeWindowSessionSkipEvidence({
+      activation: makeActivation(),
+    }),
+  });
+  expectValidationError(
+    windowWithActivation,
+    /window-session SKIP must stop before activation/,
+  );
+
+  const windowIncompleteCleanup = makeSkippedWindowSessionReport({
+    skipEvidence: makeWindowSessionSkipEvidence({
+      cleanup: makeCleanup({
+        activationPolicyRestored: false,
+        cleanupComplete: false,
+      }),
+    }),
+  });
+  expectValidationError(
+    windowIncompleteCleanup,
+    /activationPolicyRestored must be true/,
+  );
 });
 
 test("rejects wrong boundary and promotion claims", () => {
@@ -322,6 +440,24 @@ test("rejects cleanup leaks and incomplete cleanup evidence", () => {
   });
   expectValidationError(unrestored, /sourceRestoreVerified must be true/);
 
+  const policyNotRestored = mutateObservationReport(observation => {
+    observation.cleanup.activationPolicyRestored = false;
+    observation.cleanup.cleanupComplete = false;
+  });
+  expectValidationError(
+    policyNotRestored,
+    /activationPolicyRestored must be true/,
+  );
+
+  const monitorStillActive = mutateObservationReport(observation => {
+    observation.cleanup.activationMonitorInvalidated = false;
+    observation.cleanup.cleanupComplete = false;
+  });
+  expectValidationError(
+    monitorStillActive,
+    /activationMonitorInvalidated must be true/,
+  );
+
   const bridgeNotDetached = mutateObservationReport(observation => {
     observation.bridge.disposeCalled = false;
     observation.bridge.disposeDetachedStatus = 0;
@@ -384,6 +520,7 @@ test("rejects mismatched repeat digests, observations, status, and SKIP evidence
     "not attempted: macOS host prerequisite unavailable";
   skipB.skipEvidence.enumeratedSources = [];
   skipB.skipEvidence.currentSource = null;
+  skipB.skipEvidence.activation = null;
   skipB.skipEvidence.cleanup = null;
   skipB.skipEvidence.observedCallbackCounts = makeEmptyCallbackCounts();
   skipB.stage = "platform";
@@ -391,6 +528,84 @@ test("rejects mismatched repeat digests, observations, status, and SKIP evidence
   assert.equal(skipPair.valid, false);
   assert.equal(skipPair.status, "failed");
   assert.match(skipPair.errors.join(" "), /SKIP evidence differs|SKIP stage or reason differs/);
+});
+
+test("excludes activation retry telemetry from repeat identity but keeps static and result evidence", () => {
+  const firstObservation = makeObservation();
+  const secondObservation = makeObservation();
+  secondObservation.inputDelivery.activation = makeActivation({
+    attemptCount: 7,
+    elapsedMs: 1750,
+    diagnosticsEmitted: 6,
+    diagnosticsSuppressed: 3,
+  });
+  const firstPassed = makePassedReport({
+    runId: "run-1",
+    observation: firstObservation,
+  });
+  const secondPassed = makePassedReport({
+    runId: "run-2",
+    observation: secondObservation,
+  });
+  assert.notEqual(
+    canonicalJson(firstObservation),
+    canonicalJson(secondObservation),
+  );
+  assert.equal(
+    canonicalJson(deterministicRepeatProjection(firstObservation)),
+    canonicalJson(deterministicRepeatProjection(secondObservation)),
+  );
+  const passedPair = validateReportPair(firstPassed, secondPassed);
+  assert.equal(passedPair.valid, true);
+  assert.equal(passedPair.repeatStable, true);
+  assert.equal(passedPair.observationsIdentical, true);
+  assert.equal(passedPair.checksumsEqual, true);
+  assert.equal(firstPassed.checksum, secondPassed.checksum);
+
+  const policyObservation = makeObservation();
+  policyObservation.inputDelivery.activation.activationPolicyOriginal =
+    "prohibited";
+  const policyPassed = makePassedReport({
+    runId: "run-2",
+    observation: policyObservation,
+  });
+  const policyPair = validateReportPair(firstPassed, policyPassed);
+  assert.equal(policyPair.valid, false);
+  assert.equal(policyPair.repeatStable, false);
+  assert.equal(policyPair.observationsIdentical, false);
+  assert.equal(policyPair.checksumsEqual, false);
+  assert.match(policyPair.errors.join(" "), /observations differ|checksums differ/);
+
+  const skipFirst = makeSkippedNoSourceReport({ runId: "run-1" });
+  const skipSecond = makeSkippedNoSourceReport({
+    runId: "run-2",
+    skipEvidence: makeNoSourceSkipEvidence({
+      activation: makeActivation({
+        attemptCount: 4,
+        elapsedMs: 750,
+        diagnosticsEmitted: 3,
+        diagnosticsSuppressed: 1,
+      }),
+    }),
+  });
+  const skipPair = validateReportPair(skipFirst, skipSecond);
+  assert.equal(skipPair.valid, true);
+  assert.equal(skipPair.status, "skipped");
+  assert.equal(skipPair.repeatStable, true);
+  assert.equal(skipPair.skipEvidenceIdentical, true);
+
+  const staticSkipSecond = makeSkippedNoSourceReport({
+    runId: "run-2",
+    skipEvidence: makeNoSourceSkipEvidence({
+      activation: makeActivation({ activationPolicyOriginal: "prohibited" }),
+    }),
+  });
+  const staticSkipPair = validateReportPair(skipFirst, staticSkipSecond);
+  assert.equal(staticSkipPair.valid, false);
+  assert.equal(staticSkipPair.status, "failed");
+  assert.equal(staticSkipPair.repeatStable, false);
+  assert.equal(staticSkipPair.skipEvidenceIdentical, false);
+  assert.match(staticSkipPair.errors.join(" "), /SKIP evidence differs/);
 });
 
 test("rejects wrong or unverified TIS source selection and restore state", () => {
@@ -461,14 +676,17 @@ test("rejects fabricated runtime identity and invalid delivery configuration", (
   expectValidationError(noWindowServer, /windowServerSession must be true/);
 
   const noFirstResponder = mutateObservationReport(observation => {
-    observation.inputDelivery.firstResponderMatches = false;
+    observation.inputDelivery.activation.result.firstResponderMatches = false;
   });
-  expectValidationError(noFirstResponder, /firstResponderMatches must be true/);
+  expectValidationError(
+    noFirstResponder,
+    /activation\.result must prove/,
+  );
 
   const noContext = mutateObservationReport(observation => {
-    observation.inputDelivery.inputContextCurrentMatches = false;
+    observation.inputDelivery.activation.result.inputContextCurrentMatches = false;
   });
-  expectValidationError(noContext, /inputContextCurrentMatches must be true/);
+  expectValidationError(noContext, /activation\.result must prove/);
 
   const wrongSequence = mutateObservationReport(observation => {
     observation.inputDelivery.events[0].character = "n";
@@ -480,6 +698,213 @@ test("rejects fabricated runtime identity and invalid delivery configuration", (
     observation.inputDelivery.method = "direct bridge fixture call";
   });
   expectValidationError(wrongMethod, /method must be/);
+});
+
+test("rejects malformed or unbounded activation configuration and retry telemetry", () => {
+  const invalidPolicy = mutateActivationReport(activation => {
+    activation.activationPolicyOriginal = "unknown";
+  });
+  expectValidationError(
+    invalidPolicy,
+    /activationPolicyOriginal must be one of prohibited, accessory, or regular/,
+  );
+
+  const notRegular = mutateActivationReport(activation => {
+    activation.activationPolicyRegular = false;
+  });
+  expectValidationError(
+    notRegular,
+    /activationPolicyRegular must prove the probe switched/,
+  );
+
+  for (const key of ["windowOnScreen", "windowAlphaOne"]) {
+    const report = mutateActivationReport(activation => {
+      activation[key] = false;
+    });
+    expectValidationError(report, /visible on-screen opaque window configuration/);
+  }
+
+  for (const key of [
+    "monitorIntervalMs",
+    "monitorBudgetMs",
+    "diagnosticCap",
+  ]) {
+    const report = mutateActivationReport(activation => {
+      activation[key] += 1;
+    });
+    expectValidationError(report, /250ms retry interval, 8000ms budget, and 16-line diagnostic cap/);
+  }
+
+  const resultKeys = Object.keys(makeObservation().inputDelivery.activation.result);
+  assert.equal(resultKeys.length, 8);
+  for (const key of resultKeys) {
+    const report = mutateActivationReport(activation => {
+      activation.result[key] = false;
+    });
+    expectValidationError(
+      report,
+      /observation\.inputDelivery\.activation\.result must prove/,
+    );
+  }
+
+  const nonBooleanResult = mutateActivationReport(activation => {
+    activation.result.windowFound = "true";
+  });
+  expectValidationError(
+    nonBooleanResult,
+    /observation\.inputDelivery\.activation\.result\.windowFound must be boolean/,
+  );
+
+  const missingResultField = mutateActivationReport(activation => {
+    delete activation.result.windowFound;
+  });
+  expectValidationError(
+    missingResultField,
+    /observation\.inputDelivery\.activation\.result is missing fields: windowFound/,
+  );
+
+  const extraResultField = mutateActivationReport(activation => {
+    activation.result.fabricated = true;
+  });
+  expectValidationError(
+    extraResultField,
+    /observation\.inputDelivery\.activation\.result has unexpected fields: fabricated/,
+  );
+
+  const nullResult = mutateActivationReport(activation => {
+    activation.result = null;
+  });
+  expectValidationError(
+    nullResult,
+    /observation\.inputDelivery\.activation\.result must be an object/,
+  );
+
+  const missingActivationField = mutateActivationReport(activation => {
+    delete activation.diagnosticsSuppressed;
+  });
+  expectValidationError(
+    missingActivationField,
+    /observation\.inputDelivery\.activation is missing fields: diagnosticsSuppressed/,
+  );
+
+  const extraActivationField = mutateActivationReport(activation => {
+    activation.fabricated = true;
+  });
+  expectValidationError(
+    extraActivationField,
+    /observation\.inputDelivery\.activation has unexpected fields: fabricated/,
+  );
+
+  const nullActivation = mutateObservationReport(observation => {
+    observation.inputDelivery.activation = null;
+  });
+  expectValidationError(
+    nullActivation,
+    /observation\.inputDelivery\.activation must be an object/,
+  );
+
+  const zeroAttempts = mutateActivationReport(activation => {
+    activation.attemptCount = 0;
+  });
+  expectValidationError(
+    zeroAttempts,
+    /attemptCount must be an integer from 1 through 64/,
+  );
+
+  const tooManyAttempts = mutateActivationReport(activation => {
+    activation.attemptCount = ACTIVATION_MAX_ATTEMPTS + 1;
+  });
+  expectValidationError(
+    tooManyAttempts,
+    /attemptCount must be an integer from 1 through 64/,
+  );
+
+  const fractionalAttempts = mutateActivationReport(activation => {
+    activation.attemptCount = 1.5;
+  });
+  expectValidationError(
+    fractionalAttempts,
+    /attemptCount must be an integer from 1 through 64/,
+  );
+
+  for (const elapsedMs of [-1, ACTIVATION_MAX_ELAPSED_MS + 1]) {
+    const report = mutateActivationReport(activation => {
+      activation.elapsedMs = elapsedMs;
+    });
+    expectValidationError(
+      report,
+      /elapsedMs must be a non-negative integer within the bounded activation budget/,
+    );
+  }
+
+  for (const emitted of [0, ACTIVATION_DIAGNOSTIC_CAP + 1]) {
+    const report = mutateActivationReport(activation => {
+      activation.diagnosticsEmitted = emitted;
+    });
+    expectValidationError(
+      report,
+      /diagnosticsEmitted must be an integer from 1 through 16/,
+    );
+  }
+
+  const negativeSuppressed = mutateActivationReport(activation => {
+    activation.diagnosticsSuppressed = -1;
+  });
+  expectValidationError(
+    negativeSuppressed,
+    /diagnosticsSuppressed must keep emitted plus suppressed activation diagnostics bounded/,
+  );
+
+  const overCapSuppressed = mutateActivationReport(activation => {
+    activation.diagnosticsEmitted = ACTIVATION_DIAGNOSTIC_CAP;
+    activation.diagnosticsSuppressed =
+      ACTIVATION_MAX_DIAGNOSTICS_TOTAL - ACTIVATION_DIAGNOSTIC_CAP + 1;
+  });
+  expectValidationError(
+    overCapSuppressed,
+    /diagnosticsSuppressed must keep emitted plus suppressed activation diagnostics bounded/,
+  );
+
+  const boundaryObservation = makeObservation();
+  boundaryObservation.inputDelivery.activation = makeActivation({
+    attemptCount: ACTIVATION_MAX_ATTEMPTS,
+    elapsedMs: ACTIVATION_MAX_ELAPSED_MS,
+    diagnosticsEmitted: ACTIVATION_DIAGNOSTIC_CAP,
+    diagnosticsSuppressed:
+      ACTIVATION_MAX_DIAGNOSTICS_TOTAL - ACTIVATION_DIAGNOSTIC_CAP,
+  });
+  assert.equal(
+    validateReportObject(
+      makePassedReport({ observation: boundaryObservation }),
+    ).status,
+    "passed",
+  );
+  const failedBoundary = makeSkippedAppkitInitReport({
+    skipEvidence: makeAppkitInitSkipEvidence({
+      activation: makeFailedActivation({
+        attemptCount: ACTIVATION_MAX_ATTEMPTS,
+        elapsedMs: ACTIVATION_MAX_ELAPSED_MS,
+        diagnosticsEmitted: ACTIVATION_DIAGNOSTIC_CAP,
+        diagnosticsSuppressed:
+          ACTIVATION_MAX_DIAGNOSTICS_TOTAL - ACTIVATION_DIAGNOSTIC_CAP,
+      }),
+    }),
+  });
+  assert.equal(validateReportObject(failedBoundary).status, "skipped");
+
+  const postActivationFailedSkip = makeSkippedNoSourceReport({
+    skipEvidence: makeNoSourceSkipEvidence({
+      activation: makeActivation({
+        result: { windowKey: false },
+      }),
+    }),
+  });
+  expectValidationError(
+    postActivationFailedSkip,
+    /input-source SKIP must record successful deterministic activation flags/,
+  );
+  assert.equal(ACTIVATION_MONITOR_INTERVAL_MS, 250);
+  assert.equal(ACTIVATION_MONITOR_BUDGET_MS, 8000);
 });
 
 test("accepts input-source SKIP after failed selection attempts and rejects inconsistent SKIP evidence", () => {
