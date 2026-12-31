@@ -1,7 +1,7 @@
 // Deterministic pure-C test for the shared IME host engine.
 // It requires no UI session, platform SDK, input method, or display server.
 
-#include "../../moui_sun/input/ime/host_engine/native/ime_engine.h"
+#include "../../moui_sun_renderer/input/ime/host_engine/native/ime_engine.h"
 
 #include <math.h>
 #include <stdint.h>

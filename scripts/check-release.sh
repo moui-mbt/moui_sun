@@ -56,10 +56,10 @@ run_quick() {
   run "$MOON_BIN" test tests/golden --target native
   run "$MOON_BIN" test tools/capabilities --target native
   run "$MOON_BIN" test \
-    moui_sun/input/ime/host_engine \
-    moui_sun/input/ime/macos \
-    moui_sun/input/ime/windows \
-    moui_sun/input/ime/linux \
+    moui_sun_renderer/input/ime/host_engine \
+    moui_sun_renderer/input/ime/macos \
+    moui_sun_renderer/input/ime/windows \
+    moui_sun_renderer/input/ime/linux \
     tests/ime_core \
     tests/ime_hosts \
     --target native
@@ -152,14 +152,14 @@ run_ime_pure_c_host_engine() {
   report="artifacts/ime-desktop/host-engine-pure-c.json"
   log="artifacts/ime-desktop/pure-c-host-engine.log"
   if ! "$compiler" -std=c11 -O2 -Wall -Wextra -Werror \
-    -I moui_sun/input/ime/host_engine/native \
-    -c moui_sun/input/ime/host_engine/native/ime_engine.c \
+    -I moui_sun_renderer/input/ime/host_engine/native \
+    -c moui_sun_renderer/input/ime/host_engine/native/ime_engine.c \
     -o "$engine_obj"; then
     printf 'FAIL: pure-C IME host-engine compile failed\n' >&2
     return 1
   fi
   if ! "$compiler" -std=c11 -O2 -Wall -Wextra -Werror \
-    -I moui_sun/input/ime/host_engine/native \
+    -I moui_sun_renderer/input/ime/host_engine/native \
     -c scripts/ime-desktop/host_engine_test.c -o "$test_obj"; then
     printf 'FAIL: pure-C IME host-engine test compile failed\n' >&2
     return 1

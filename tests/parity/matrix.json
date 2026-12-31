@@ -893,10 +893,10 @@
   "accessibilityEvidence": {
     "status": "partial",
     "packages": [
-      "moui_sun/accessibility/host_engine",
-      "moui_sun/accessibility/macos",
-      "moui_sun/accessibility/windows",
-      "moui_sun/accessibility/linux"
+      "moui_sun_renderer/accessibility/host_engine",
+      "moui_sun_renderer/accessibility/macos",
+      "moui_sun_renderer/accessibility/windows",
+      "moui_sun_renderer/accessibility/linux"
     ],
     "verified": [
       "sun-a11y-host-engine",
@@ -915,11 +915,11 @@
   "imeEvidence": {
     "status": "partial",
     "packages": [
-      "moui_sun/input/ime",
-      "moui_sun/input/ime/host_engine",
-      "moui_sun/input/ime/macos",
-      "moui_sun/input/ime/windows",
-      "moui_sun/input/ime/linux"
+      "moui_sun_renderer/input/ime",
+      "moui_sun_renderer/input/ime/host_engine",
+      "moui_sun_renderer/input/ime/macos",
+      "moui_sun_renderer/input/ime/windows",
+      "moui_sun_renderer/input/ime/linux"
     ],
     "tests": [
       "tests/ime_core",
@@ -2206,7 +2206,7 @@
         "id": "sun-accessibility-hosts",
         "purpose": "Run deterministic macOS, Windows, and Linux desktop accessibility adapter seam tests through AccessibilityBridge",
         "platforms": ["linux", "macos", "windows"],
-        "command": ["moon", "test", "moui_sun/accessibility/host_engine", "moui_sun/accessibility/macos", "moui_sun/accessibility/windows", "moui_sun/accessibility/linux", "tests/accessibility_hosts", "--target", "native"],
+        "command": ["moon", "test", "moui_sun_renderer/accessibility/host_engine", "moui_sun_renderer/accessibility/macos", "moui_sun_renderer/accessibility/windows", "moui_sun_renderer/accessibility/linux", "tests/accessibility_hosts", "--target", "native"],
         "default": false,
         "timeoutMs": 600000
       },
@@ -2222,7 +2222,7 @@
         "id": "sun-ime-core",
         "purpose": "Run focused portable IME core and desktop adapter seam tests; deterministic contract evidence, not platform runtime composition observation",
         "platforms": ["linux", "macos", "windows"],
-        "command": ["moon", "test", "moui_sun/input/ime/host_engine", "moui_sun/input/ime/macos", "moui_sun/input/ime/windows", "moui_sun/input/ime/linux", "tests/ime_core", "tests/ime_hosts", "--target", "native"],
+        "command": ["moon", "test", "moui_sun_renderer/input/ime/host_engine", "moui_sun_renderer/input/ime/macos", "moui_sun_renderer/input/ime/windows", "moui_sun_renderer/input/ime/linux", "tests/ime_core", "tests/ime_hosts", "--target", "native"],
         "default": false,
         "timeoutMs": 600000
       },

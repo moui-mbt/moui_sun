@@ -24,7 +24,7 @@ write_skipped() {
   "route": "scripts/ime-desktop/build-linux.sh",
   "compile": {
     "status": "skipped",
-    "source": "moui_sun/input/ime/linux/native/linux_ime.c",
+    "source": "moui_sun_renderer/input/ime/linux/native/linux_ime.c",
     "archive": "",
     "compiled": false,
     "linked": false,
@@ -61,7 +61,7 @@ write_failed() {
   "route": "scripts/ime-desktop/build-linux.sh",
   "compile": {
     "status": "failed",
-    "source": "moui_sun/input/ime/linux/native/linux_ime.c",
+    "source": "moui_sun_renderer/input/ime/linux/native/linux_ime.c",
     "archive": "",
     "compiled": false,
     "linked": false,
@@ -107,10 +107,10 @@ while IFS= read -r token; do
   [[ -n "$token" ]] && libs+=("$token")
 done < <(pkg-config --libs gtk+-3.0 glib-2.0 | tr ' ' '\n')
 
-engine_src="moui_sun/input/ime/host_engine/native/ime_engine.c"
-engine_hdr_dir="moui_sun/input/ime/host_engine/native"
-shim_src="moui_sun/input/ime/linux/native/linux_ime.c"
-shim_hdr_dir="moui_sun/input/ime/linux/native"
+engine_src="moui_sun_renderer/input/ime/host_engine/native/ime_engine.c"
+engine_hdr_dir="moui_sun_renderer/input/ime/host_engine/native"
+shim_src="moui_sun_renderer/input/ime/linux/native/linux_ime.c"
+shim_hdr_dir="moui_sun_renderer/input/ime/linux/native"
 engine_obj="$out/linux-ime-engine.o"
 shim_obj="$out/linux-ime.o"
 probe_obj="$out/linux-native-probe.o"

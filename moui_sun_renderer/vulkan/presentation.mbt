@@ -182,7 +182,7 @@ pub fn SunVulkanX11Window::create(
 ) -> Result[Self, @gpu_presentation.GpuPresentationError] {
   let status = Bytes::make(12, 0)
   let diag = Bytes::make(256, 0)
-  let handle = vulkan_x11_window_create_raw(
+  let handle = @vulkan_engine.vulkan_x11_window_create_raw(
     width,
     height,
     status,
@@ -202,7 +202,7 @@ pub fn SunVulkanX11Window::display(self : SunVulkanX11Window) -> UInt64 {
   if self.disposed {
     0UL
   } else {
-    vulkan_x11_window_display_raw(self.handle)
+    @vulkan_engine.vulkan_x11_window_display_raw(self.handle)
   }
 }
 
@@ -211,7 +211,7 @@ pub fn SunVulkanX11Window::window_id(self : SunVulkanX11Window) -> UInt64 {
   if self.disposed {
     0UL
   } else {
-    vulkan_x11_window_id_raw(self.handle)
+    @vulkan_engine.vulkan_x11_window_id_raw(self.handle)
   }
 }
 
@@ -226,7 +226,7 @@ pub fn SunVulkanX11Window::resize(
   }
   let status = Bytes::make(12, 0)
   let diag = Bytes::make(256, 0)
-  let ok = vulkan_x11_window_resize_raw(
+  let ok = @vulkan_engine.vulkan_x11_window_resize_raw(
     self.handle,
     width,
     height,
@@ -246,7 +246,7 @@ pub fn SunVulkanX11Window::resize(
 pub fn SunVulkanX11Window::dispose(self : SunVulkanX11Window) -> Unit {
   if !self.disposed {
     self.disposed = true
-    vulkan_x11_window_dispose_raw(self.handle)
+    @vulkan_engine.vulkan_x11_window_dispose_raw(self.handle)
   }
 }
 
@@ -266,7 +266,7 @@ pub fn SunVulkanXcbWindow::create(
 ) -> Result[Self, @gpu_presentation.GpuPresentationError] {
   let status = Bytes::make(12, 0)
   let diag = Bytes::make(256, 0)
-  let handle = vulkan_xcb_window_create_raw(
+  let handle = @vulkan_engine.vulkan_xcb_window_create_raw(
     width,
     height,
     status,
@@ -286,7 +286,7 @@ pub fn SunVulkanXcbWindow::connection(self : SunVulkanXcbWindow) -> UInt64 {
   if self.disposed {
     0UL
   } else {
-    vulkan_xcb_window_connection_raw(self.handle)
+    @vulkan_engine.vulkan_xcb_window_connection_raw(self.handle)
   }
 }
 
@@ -295,7 +295,7 @@ pub fn SunVulkanXcbWindow::window_id(self : SunVulkanXcbWindow) -> UInt64 {
   if self.disposed {
     0UL
   } else {
-    vulkan_xcb_window_id_raw(self.handle)
+    @vulkan_engine.vulkan_xcb_window_id_raw(self.handle)
   }
 }
 
@@ -310,7 +310,7 @@ pub fn SunVulkanXcbWindow::resize(
   }
   let status = Bytes::make(12, 0)
   let diag = Bytes::make(256, 0)
-  let ok = vulkan_xcb_window_resize_raw(
+  let ok = @vulkan_engine.vulkan_xcb_window_resize_raw(
     self.handle,
     width,
     height,
@@ -330,7 +330,7 @@ pub fn SunVulkanXcbWindow::resize(
 pub fn SunVulkanXcbWindow::dispose(self : SunVulkanXcbWindow) -> Unit {
   if !self.disposed {
     self.disposed = true
-    vulkan_xcb_window_dispose_raw(self.handle)
+    @vulkan_engine.vulkan_xcb_window_dispose_raw(self.handle)
   }
 }
 
@@ -357,7 +357,7 @@ pub fn SunVulkanWin32Window::create(
   }
   let status = Bytes::make(12, 0)
   let diag = Bytes::make(256, 0)
-  let handle = vulkan_win32_window_create_raw(
+  let handle = @vulkan_engine.vulkan_win32_window_create_raw(
     width,
     height,
     status,
@@ -377,7 +377,7 @@ pub fn SunVulkanWin32Window::hwnd(self : SunVulkanWin32Window) -> UInt64 {
   if self.disposed {
     0UL
   } else {
-    vulkan_win32_window_hwnd_raw(self.handle)
+    @vulkan_engine.vulkan_win32_window_hwnd_raw(self.handle)
   }
 }
 
@@ -401,7 +401,7 @@ pub fn SunVulkanWin32Window::resize(
   }
   let status = Bytes::make(12, 0)
   let diag = Bytes::make(256, 0)
-  let ok = vulkan_win32_window_resize_raw(
+  let ok = @vulkan_engine.vulkan_win32_window_resize_raw(
     self.handle,
     width,
     height,
@@ -421,7 +421,7 @@ pub fn SunVulkanWin32Window::resize(
 pub fn SunVulkanWin32Window::dispose(self : SunVulkanWin32Window) -> Unit {
   if !self.disposed {
     self.disposed = true
-    vulkan_win32_window_dispose_raw(self.handle)
+    @vulkan_engine.vulkan_win32_window_dispose_raw(self.handle)
   }
 }
 
@@ -530,7 +530,7 @@ fn SunVulkanPresenter::initialize_swapchain(
   let diag = Bytes::make(256, 0)
   let handle = match route {
     SurfaceXcb =>
-      vulkan_xcb_presentation_create_raw(
+      @vulkan_engine.vulkan_xcb_presentation_create_raw(
         display_handle,
         window_handle,
         physical_width,
@@ -540,7 +540,7 @@ fn SunVulkanPresenter::initialize_swapchain(
         diag.length(),
       )
     SurfaceXlib =>
-      vulkan_xlib_presentation_create_raw(
+      @vulkan_engine.vulkan_xlib_presentation_create_raw(
         display_handle,
         window_handle,
         physical_width,
@@ -550,7 +550,7 @@ fn SunVulkanPresenter::initialize_swapchain(
         diag.length(),
       )
     SurfaceWin32 =>
-      vulkan_win32_presentation_create_raw(
+      @vulkan_engine.vulkan_win32_presentation_create_raw(
         display_handle,
         window_handle,
         physical_width,
@@ -603,7 +603,7 @@ fn sun_vulkan_presenter_refresh_info(presenter : SunVulkanPresenter) -> Unit {
     return
   }
   let buffer = Bytes::make(768, 0)
-  let length = vulkan_presentation_info_raw(
+  let length = @vulkan_engine.vulkan_presentation_info_raw(
     presenter.session,
     buffer,
     buffer.length(),
@@ -772,7 +772,7 @@ pub impl @gpu_presentation.GpuPresenter for SunVulkanPresenter with fn acquire_f
   }
   let status = Bytes::make(12, 0)
   let diag = Bytes::make(256, 0)
-  let image_index = vulkan_presentation_acquire_raw(
+  let image_index = @vulkan_engine.vulkan_presentation_acquire_raw(
     self.session,
     status,
     diag,
@@ -837,7 +837,7 @@ pub impl @gpu_presentation.GpuPresenter for SunVulkanPresenter with fn render_fr
   let shapes = geometry.shapes()
   let status = Bytes::make(12, 0)
   let diag = Bytes::make(256, 0)
-  let ok = vulkan_presentation_render_raw(
+  let ok = @vulkan_engine.vulkan_presentation_render_raw(
     self.session,
     frame.width,
     frame.height,
@@ -888,7 +888,7 @@ pub impl @gpu_presentation.GpuPresenter for SunVulkanPresenter with fn readback_
   let output = Bytes::make(required_bytes, 0)
   let status = Bytes::make(12, 0)
   let diag = Bytes::make(256, 0)
-  let written = vulkan_presentation_readback_raw(
+  let written = @vulkan_engine.vulkan_presentation_readback_raw(
     self.session,
     output,
     output.length(),
@@ -940,7 +940,7 @@ pub impl @gpu_presentation.GpuPresenter for SunVulkanPresenter with fn present_f
   }
   let status = Bytes::make(12, 0)
   let diag = Bytes::make(256, 0)
-  let ok = vulkan_presentation_present_raw(
+  let ok = @vulkan_engine.vulkan_presentation_present_raw(
     self.session,
     status,
     diag,
@@ -991,7 +991,7 @@ pub impl @gpu_presentation.GpuPresenter for SunVulkanPresenter with fn resize(
   }
   let status = Bytes::make(12, 0)
   let diag = Bytes::make(256, 0)
-  let ok = vulkan_presentation_resize_raw(
+  let ok = @vulkan_engine.vulkan_presentation_resize_raw(
     self.session,
     updated.physical_width(),
     updated.physical_height(),
@@ -1045,7 +1045,7 @@ pub impl @gpu_presentation.GpuPresenter for SunVulkanPresenter with fn dispose(
     if self.session != 0UL {
       let session = self.session
       self.session = 0UL
-      vulkan_presentation_dispose_raw(session)
+      @vulkan_engine.vulkan_presentation_dispose_raw(session)
     }
   }
 }
@@ -1054,198 +1054,3 @@ pub impl @gpu_presentation.GpuPresenter for SunVulkanPresenter with fn dispose(
 pub fn SunVulkanPresenter::frames_presented(self : SunVulkanPresenter) -> Int32 {
   self.frames_presented
 }
-
-///|
-#borrow(out_status, out_diag)
-extern "C" fn vulkan_x11_window_create_raw(
-  width : Int32,
-  height : Int32,
-  out_status : Bytes,
-  out_diag : Bytes,
-  out_diag_bytes : Int32,
-) -> UInt64 = "moui_vulkan_x11_window_create"
-
-///|
-extern "C" fn vulkan_x11_window_display_raw(handle : UInt64) -> UInt64 = "moui_vulkan_x11_window_display"
-
-///|
-extern "C" fn vulkan_x11_window_id_raw(handle : UInt64) -> UInt64 = "moui_vulkan_x11_window_id"
-
-///|
-#borrow(out_status, out_diag)
-extern "C" fn vulkan_x11_window_resize_raw(
-  handle : UInt64,
-  width : Int32,
-  height : Int32,
-  out_status : Bytes,
-  out_diag : Bytes,
-  out_diag_bytes : Int32,
-) -> Int32 = "moui_vulkan_x11_window_resize"
-
-///|
-extern "C" fn vulkan_x11_window_dispose_raw(handle : UInt64) -> Unit = "moui_vulkan_x11_window_dispose"
-
-///|
-#borrow(out_status, out_diag)
-extern "C" fn vulkan_xcb_window_create_raw(
-  width : Int32,
-  height : Int32,
-  out_status : Bytes,
-  out_diag : Bytes,
-  out_diag_bytes : Int32,
-) -> UInt64 = "moui_vulkan_xcb_window_create"
-
-///|
-extern "C" fn vulkan_xcb_window_connection_raw(handle : UInt64) -> UInt64 = "moui_vulkan_xcb_window_display"
-
-///|
-extern "C" fn vulkan_xcb_window_id_raw(handle : UInt64) -> UInt64 = "moui_vulkan_xcb_window_id"
-
-///|
-#borrow(out_status, out_diag)
-extern "C" fn vulkan_xcb_window_resize_raw(
-  handle : UInt64,
-  width : Int32,
-  height : Int32,
-  out_status : Bytes,
-  out_diag : Bytes,
-  out_diag_bytes : Int32,
-) -> Int32 = "moui_vulkan_xcb_window_resize"
-
-///|
-extern "C" fn vulkan_xcb_window_dispose_raw(handle : UInt64) -> Unit = "moui_vulkan_xcb_window_dispose"
-
-///|
-#borrow(out_status, out_diag)
-extern "C" fn vulkan_win32_window_create_raw(
-  width : Int32,
-  height : Int32,
-  out_status : Bytes,
-  out_diag : Bytes,
-  out_diag_bytes : Int32,
-) -> UInt64 = "moui_vulkan_win32_window_create"
-
-///|
-extern "C" fn vulkan_win32_window_hwnd_raw(handle : UInt64) -> UInt64 = "moui_vulkan_win32_window_hwnd"
-
-///|
-#borrow(out_status, out_diag)
-extern "C" fn vulkan_win32_window_resize_raw(
-  handle : UInt64,
-  width : Int32,
-  height : Int32,
-  out_status : Bytes,
-  out_diag : Bytes,
-  out_diag_bytes : Int32,
-) -> Int32 = "moui_vulkan_win32_window_resize"
-
-///|
-extern "C" fn vulkan_win32_window_dispose_raw(handle : UInt64) -> Unit = "moui_vulkan_win32_window_dispose"
-
-///|
-#borrow(out_status, out_diag)
-extern "C" fn vulkan_xlib_presentation_create_raw(
-  display_handle : UInt64,
-  window_handle : UInt64,
-  width : Int32,
-  height : Int32,
-  out_status : Bytes,
-  out_diag : Bytes,
-  out_diag_bytes : Int32,
-) -> UInt64 = "moui_vulkan_xlib_presentation_create"
-
-///|
-#borrow(out_status, out_diag)
-extern "C" fn vulkan_xcb_presentation_create_raw(
-  connection_handle : UInt64,
-  window_handle : UInt64,
-  width : Int32,
-  height : Int32,
-  out_status : Bytes,
-  out_diag : Bytes,
-  out_diag_bytes : Int32,
-) -> UInt64 = "moui_vulkan_xcb_presentation_create"
-
-///|
-#borrow(out_status, out_diag)
-extern "C" fn vulkan_win32_presentation_create_raw(
-  display_handle : UInt64,
-  window_handle : UInt64,
-  width : Int32,
-  height : Int32,
-  out_status : Bytes,
-  out_diag : Bytes,
-  out_diag_bytes : Int32,
-) -> UInt64 = "moui_vulkan_win32_presentation_create"
-
-///|
-#borrow(out)
-extern "C" fn vulkan_presentation_info_raw(
-  handle : UInt64,
-  out : Bytes,
-  out_bytes : Int32,
-) -> Int32 = "moui_vulkan_presentation_info"
-
-///|
-#borrow(out_status, out_diag)
-extern "C" fn vulkan_presentation_acquire_raw(
-  handle : UInt64,
-  out_status : Bytes,
-  out_diag : Bytes,
-  out_diag_bytes : Int32,
-) -> Int32 = "moui_vulkan_presentation_acquire"
-
-///|
-#borrow(vertices, items, shapes, out_status, out_diag)
-extern "C" fn vulkan_presentation_render_raw(
-  handle : UInt64,
-  width : Int32,
-  height : Int32,
-  red : Double,
-  green : Double,
-  blue : Double,
-  alpha : Double,
-  vertices : Bytes,
-  vertex_bytes : Int32,
-  items : Bytes,
-  item_bytes : Int32,
-  shapes : Bytes,
-  shape_bytes : Int32,
-  out_status : Bytes,
-  out_diag : Bytes,
-  out_diag_bytes : Int32,
-) -> Int32 = "moui_vulkan_presentation_render"
-
-///|
-#borrow(output, out_status, out_diag)
-extern "C" fn vulkan_presentation_readback_raw(
-  handle : UInt64,
-  output : Bytes,
-  output_bytes : Int32,
-  out_status : Bytes,
-  out_diag : Bytes,
-  out_diag_bytes : Int32,
-) -> Int32 = "moui_vulkan_presentation_readback"
-
-///|
-#borrow(out_status, out_diag)
-extern "C" fn vulkan_presentation_present_raw(
-  handle : UInt64,
-  out_status : Bytes,
-  out_diag : Bytes,
-  out_diag_bytes : Int32,
-) -> Int32 = "moui_vulkan_presentation_present"
-
-///|
-#borrow(out_status, out_diag)
-extern "C" fn vulkan_presentation_resize_raw(
-  handle : UInt64,
-  width : Int32,
-  height : Int32,
-  out_status : Bytes,
-  out_diag : Bytes,
-  out_diag_bytes : Int32,
-) -> Int32 = "moui_vulkan_presentation_resize"
-
-///|
-extern "C" fn vulkan_presentation_dispose_raw(handle : UInt64) -> Unit = "moui_vulkan_presentation_dispose"

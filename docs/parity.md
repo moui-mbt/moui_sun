@@ -186,7 +186,7 @@ not claimed.
 
 ## Accessibility core evidence
 
-`moui_sun/accessibility` adds a portable accessibility core: bounded roles and
+`moui_sun_renderer/accessibility` adds a portable accessibility core: bounded roles and
 tree limits, stable node ids and parent/child structure, deterministic
 pre-order and focus traversal, deepest hit-testing, typed action dispatch,
 live-region announcements, an immutable structural diff, and a revisioned mock
@@ -197,7 +197,7 @@ announcement, and all five diff kinds.
 
 On top of that core, checked-in desktop adapter packages add macOS
 NSAccessibility, Windows UIA COM, and Linux AT-SPI2 D-Bus shims over a shared
-deterministic pure-C host engine. `moui_sun/accessibility/<platform>` packages
+deterministic pure-C host engine. `moui_sun_renderer/accessibility/<platform>` packages
 implement `AccessibilityHost` with typed availability probes, portable
 unavailable fallbacks, publish/prune state, announcement priorities, focus
 requests, and platform-action queues; `tests/accessibility_hosts` exercises
@@ -225,7 +225,7 @@ scorecard keep accessibility `partial`; the platform capability cells remain
 unchanged.
 
 ```sh
-moon test moui_sun/accessibility --target native
+moon test moui_sun_renderer/accessibility --target native
 moon test tests/accessibility --target native
 moon run tests/accessibility_proof --target native -- --out artifacts/accessibility
 moon run tests/accessibility_proof --target native -- --out artifacts/accessibility-repeat
@@ -326,7 +326,7 @@ and an observed presentation route.
 
 ## IME composition core evidence
 
-`moui_sun/input/ime` adds a portable IME composition core: immutable session
+`moui_sun_renderer/input/ime` adds a portable IME composition core: immutable session
 state with committed text, caret/selection offsets, active composition and
 marked range, preedit text, underline/segment spans, caret-inside-preedit,
 typed anchor absence/invalidity/presence, and a revision counter; typed
@@ -392,10 +392,10 @@ promote `inputIme` or any parity platform cell; the matrix and scorecard keep
 `inputIme` `partial` and all 17 parity capability cells unchanged.
 
 ```sh
-moon test moui_sun/input/ime/host_engine \
-  moui_sun/input/ime/macos \
-  moui_sun/input/ime/windows \
-  moui_sun/input/ime/linux \
+moon test moui_sun_renderer/input/ime/host_engine \
+  moui_sun_renderer/input/ime/macos \
+  moui_sun_renderer/input/ime/windows \
+  moui_sun_renderer/input/ime/linux \
   tests/ime_core tests/ime_hosts --target native
 moon run tests/ime_proof --target native -- --out artifacts/ime
 moon run tests/ime_proof --target native -- --out artifacts/ime-repeat

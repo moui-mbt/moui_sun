@@ -1,0 +1,59 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "wzzc-dev/moui_sun_renderer/accessibility/linux"
+
+import {
+  "moonbitlang/core/debug",
+  "wzzc-dev/moui_sun_renderer/accessibility",
+  "wzzc-dev/moui_sun_renderer/accessibility/host_engine",
+}
+
+// Values
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) enum LinuxAccessibilityAvailability {
+  NativeReady
+  DeterministicSeam
+  RuntimeUnavailable
+  PortableFallback
+  Disposed
+}
+pub fn LinuxAccessibilityAvailability::label(Self) -> String
+
+pub struct LinuxAccessibilityHost {
+  mut engine : UInt64
+  mut native_handle : UInt64
+  mut availability : LinuxAccessibilityAvailability
+  mut reason : String
+  mut disposed : Bool
+  mut published_revision : Int32
+  mut published_tree : @accessibility.AccessibilityTree?
+}
+pub fn LinuxAccessibilityHost::announcements(Self) -> Array[@accessibility.AccessibilityAnnouncement]
+pub fn LinuxAccessibilityHost::availability(Self) -> LinuxAccessibilityAvailability
+pub fn LinuxAccessibilityHost::deterministic() -> Self
+pub fn LinuxAccessibilityHost::dispose(Self) -> Unit
+pub fn LinuxAccessibilityHost::engine_handle(Self) -> UInt64
+pub fn LinuxAccessibilityHost::focus_requests(Self) -> Array[@accessibility.AccessibilityFocusRequest]
+pub fn LinuxAccessibilityHost::native_handle(Self) -> UInt64
+pub fn LinuxAccessibilityHost::new() -> Self
+pub fn LinuxAccessibilityHost::probe(Self) -> LinuxAccessibilityProbe
+pub fn LinuxAccessibilityHost::published_node_ids(Self) -> Array[String]
+pub fn LinuxAccessibilityHost::published_revision(Self) -> Int32
+pub fn LinuxAccessibilityHost::published_tree(Self) -> @accessibility.AccessibilityTree?
+pub fn LinuxAccessibilityHost::queued_actions(Self) -> Array[@accessibility.AccessibilityPlatformActionRequest]
+pub fn LinuxAccessibilityHost::reason(Self) -> String
+pub fn LinuxAccessibilityHost::stats(Self) -> @host_engine.AccessibilityEngineStats
+pub impl @accessibility.AccessibilityHost for LinuxAccessibilityHost
+
+#derive(Eq, @debug.Debug)
+pub(all) struct LinuxAccessibilityProbe {
+  availability : LinuxAccessibilityAvailability
+  reason : String
+}
+
+// Type aliases
+
+// Traits

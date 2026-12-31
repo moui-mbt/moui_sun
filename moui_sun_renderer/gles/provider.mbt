@@ -36,7 +36,7 @@ pub fn SunGlesBackend::bind_with_probe(
   if probe.status != SunGlesReady {
     return Err("Sun GLES unavailable: " + probe.status.label())
   }
-  let context = gles_context_create_raw()
+  let context = @gles_engine.gles_context_create_raw()
   guard context != 0UL else { return Err("Sun GLES context creation failed") }
   Ok({
     metrics: surface.metrics(),
@@ -173,7 +173,7 @@ pub impl @backend.SunBackend for SunGlesBackend with fn sun_backend_dispose(
   if self.context != 0UL {
     let context = self.context
     self.context = 0UL
-    gles_context_release_raw(context)
+    @gles_engine.gles_context_release_raw(context)
   }
 }
 

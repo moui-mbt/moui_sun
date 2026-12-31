@@ -101,13 +101,13 @@ pub fn gles_text_proof_pixels(
   if probe.status != SunGlesReady {
     return Err(SunGlesProofNotReady(probe.status))
   }
-  let context = gles_context_create_raw()
+  let context = @gles_engine.gles_context_create_raw()
   if context == 0UL {
     return Err(SunGlesProofNotReady(SunGlesInitFailed))
   }
   let result = gles_draw_text_with_context(
     context, width, height, clear, scale_factor, geometry,
   )
-  gles_context_release_raw(context)
+  @gles_engine.gles_context_release_raw(context)
   result
 }

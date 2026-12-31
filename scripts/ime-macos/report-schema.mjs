@@ -22,7 +22,7 @@ export const BUILD_ROUTE = "scripts/ime-macos/build-macos.sh";
 export const PROBE_SOURCE =
   "scripts/ime-macos/macos-external-ime-probe.mm";
 export const SHIM_SOURCE =
-  "moui_sun/input/ime/macos/native/macos_ime.mm";
+  "moui_sun_renderer/input/ime/macos/native/macos_ime.mm";
 export const TIS_ENUMERATION_METHOD = "TISCreateInputSourceList(NULL, true)";
 export const PASSED_REASON =
   "Observed a bounded external macOS AppKit composition transaction through the Sun NSTextInputClient bridge: a real composition-capable TIS source was selected, synthetic keyDown events produced nonempty marked/preedit and commit callbacks with normalized bridge events and entry state changes, and cleanup restored the input source and disposed the bridge.";

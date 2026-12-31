@@ -2,7 +2,7 @@
 //
 // The iOS build compiles the real UIKit/CoreText/QuartzCore implementation from
 // `native/ios_host.mm` and the accepted CoreText bridge in
-// `moui_sun_renderer/metal/native/macos_coretext_text.m`. This translation unit
+// `moui_sun/gpu/metal/native/macos_coretext_text.m`. This translation unit
 // is deliberately empty under an iOS SDK; on every other host it defines typed
 // fallbacks so the MoonBit package stays linkable without shipping a mobile
 // framework stub on desktop.

@@ -11,16 +11,18 @@ import {
 ///|
 /// Sun module prebuild hook (`--moonbit-unstable-prebuild`).
 ///
-/// The internal Metal backend keeps Objective-C++ sources under
-/// `metal/native/` and compiles them only on macOS into
-/// `.sun-metal-cache/libsun_metal.a`. Linux and Windows compile exactly one
-/// portable C fallback (`metal/native/sun_metal_unavailable.c`) through
-/// `native-stub`; this hook emits no link configuration there, so no Metal,
-/// QuartzCore, ImageIO, Objective-C++ or CoreText stub is ever compiled or
-/// linked. Apple framework and archive flags travel through `link_configs`
-/// because a package's own `cc-link-flags` do not reach an is-main link.
+/// The adapter module owns the macOS NSAccessibility and NSTextInputClient
+/// bridges under `accessibility/macos/native` and `input/ime/macos/native`.
+/// This hook compiles those Objective-C++ sources only on macOS and links the
+/// resulting archives through `link_configs` for the adapter packages
+/// `moui_sun_renderer/accessibility/macos` and
+/// `moui_sun_renderer/input/ime/macos`. GPU engine archives are compiled and
+/// linked by `moui_sun/build.mbtx` into `moui_sun/gpu/*`.
 
-let sun_metal_link_flags : String = "-framework Metal -framework QuartzCore -framework CoreGraphics -framework ImageIO -framework Foundation -framework CoreFoundation -framework CoreText -framework AppKit -lobjc -lz"
+let macos_accessibility_link_flags : String = "-framework AppKit -framework Foundation -lobjc -lc++ -lc++abi"
+
+///|
+let macos_ime_link_flags : String = "-framework AppKit -framework Foundation -lobjc -lc++ -lc++abi"
 
 ///|
 fn lower_trim(value : String) -> String {
@@ -191,267 +193,108 @@ fn emit(
 }
 
 ///|
-async fn compile_metal_archive(module_root : String) -> String {
-  let native_dir = path_join(module_root, "metal/native")
-  let sources : Array[String] = [
-    path_join(native_dir, "metal_renderer.mm"),
-    path_join(native_dir, "metal_present_smoke.mm"),
-    path_join(native_dir, "macos_coretext_text.m"),
-  ]
+async fn compile_macos_accessibility_archive(module_root : String) -> String {
+  let native_dir = path_join(module_root, "accessibility/macos/native")
+  let engine_header = path_join(
+    module_root, "accessibility/host_engine/native/accessibility_engine.h",
+  )
+  let source = path_join(native_dir, "macos_accessibility.mm")
   let include_dir = moon_include_dir()
-  let stamp = source_stamp(sources)
+  let stamp = source_stamp([source, engine_header])
   let cache_dir = path_join(
     module_root,
-    ".sun-metal-cache/sun-metal-\{stamp}",
+    ".sun-accessibility-macos-cache/macos-\{stamp}",
   )
-  let archive = path_join(cache_dir, "libsun_metal.a")
+  let archive = path_join(cache_dir, "libmoui_sun_macos_accessibility.a")
   if path_exists(archive) {
     return archive
   }
   ensure_dir(cache_dir)
-  let objects : Array[String] = []
-  let mut index = 0
-  for source in sources {
-    let object = path_join(cache_dir, "sun-metal-\{index}.o")
-    let compiler = if source.has_suffix(".mm") {
-      "clang++"
-    } else {
-      "clang"
-    }
-    let language = if source.has_suffix(".mm") {
-      "objective-c++"
-    } else {
-      "objective-c"
-    }
-    let args : Array[String] = [
-      "-x",
-      language,
-      "-O2",
-      "-fno-objc-arc",
-      "-I" + native_dir,
-      "-I" + include_dir,
-      "-c",
-      source,
-      "-o",
-      object,
-    ]
-    let (code, _, err) = capture(compiler, args, module_root)
-    if code != 0 {
-      abort(
-        "failed to compile Sun Metal source \{source} (\{compiler} exited with \{code}): \{err}",
-      )
-    }
-    objects.push(object)
-    index = index + 1
-  }
-  let archive_args : Array[String] = ["rcs", archive]
-  for object in objects {
-    archive_args.push(object)
-  }
-  let (code, _, err) = capture("ar", archive_args, module_root)
-  if code != 0 {
-    abort("failed to archive Sun Metal backend (ar exited with \{code}): \{err}")
-  }
-  archive
-}
-
-///|
-/// Compile the dependency-free Vulkan translation unit into a static archive.
-/// The system loader is resolved with `dlopen`/`LoadLibrary`, so no Vulkan SDK,
-/// import library, or third-party wrapper is needed. Windows links only the
-/// system user32/kernel32 import libraries for the hidden-HWND surface route.
-/// The archive is linked only into the internal Vulkan package through
-/// `link_configs`.
-async fn compile_vulkan_archive(
-  module_root : String,
-  platform : String,
-) -> String {
-  let native_dir = path_join(module_root, "vulkan/native")
-  let sources : Array[String] = [
-    path_join(native_dir, "sun_vulkan.c"),
-    path_join(native_dir, "sun_spirv.h"),
-    path_join(native_dir, "vulkan_abi.h"),
-  ]
-  let include_dir = moon_include_dir()
-  let stamp = source_stamp(sources)
-  let cache_dir = path_join(
-    module_root,
-    ".sun-vulkan-cache/sun-vulkan-\{platform}-\{stamp}",
-  )
-  let archive = if platform == "windows" {
-    path_join(cache_dir, "sun_vulkan.lib")
-  } else {
-    path_join(cache_dir, "libsun_vulkan.a")
-  }
-  if path_exists(archive) {
-    return archive
-  }
-  ensure_dir(cache_dir)
-  let source = path_join(native_dir, "sun_vulkan.c")
-  let object = if platform == "windows" {
-    path_join(cache_dir, "sun_vulkan.obj")
-  } else {
-    path_join(cache_dir, "sun_vulkan.o")
-  }
-  if platform == "windows" {
-    let args : Array[String] = [
-      "/nologo",
-      "/O2",
-      "/c",
-      "/D_CRT_SECURE_NO_WARNINGS",
-      "/I" + native_dir,
-      "/I" + include_dir,
-      source,
-      "/Fo" + object,
-    ]
-    let (code, _, err) = capture("cl.exe", args, module_root)
-    if code != 0 {
-      abort(
-        "failed to compile Sun Vulkan source with cl.exe (exit \{code}): \{err}",
-      )
-    }
-    let (lib_code, _, lib_err) = capture(
-      "lib.exe",
-      ["/nologo", "/OUT:" + archive, object],
-      module_root,
-    )
-    if lib_code != 0 {
-      abort(
-        "failed to archive Sun Vulkan backend with lib.exe (exit \{lib_code}): \{lib_err}",
-      )
-    }
-  } else {
-    let args : Array[String] = [
-      "-std=c11",
-      "-O2",
-      "-fPIC",
-      "-I" + native_dir,
-      "-I" + include_dir,
-      "-c",
-      source,
-      "-o",
-      object,
-    ]
-    let (code, _, err) = capture("cc", args, module_root)
-    if code != 0 {
-      abort(
-        "failed to compile Sun Vulkan source (cc exited with \{code}): \{err}",
-      )
-    }
-    let (ar_code, _, ar_err) = capture(
-      "ar",
-      ["rcs", archive, object],
-      module_root,
-    )
-    if ar_code != 0 {
-      abort(
-        "failed to archive Sun Vulkan backend (ar exited with \{ar_code}): \{ar_err}",
-      )
-    }
-  }
-  archive
-}
-
-///|
-/// Compile the system-loader GLES translation unit into a static archive.
-/// Linux resolves libEGL/libGLESv2 through dlopen so a host without a driver
-/// gets a typed probe failure instead of a link error. macOS and Windows keep
-/// the portable loader-missing shim from `native-stub`.
-async fn compile_gles_archive(module_root : String) -> String {
-  let native_dir = path_join(module_root, "gles/native")
-  let source = path_join(native_dir, "sun_gles.c")
-  let include_dir = moon_include_dir()
-  let stamp = source_stamp([source])
-  let cache_dir = path_join(
-    module_root,
-    ".sun-gles-cache/sun-gles-linux-\{stamp}",
-  )
-  let archive = path_join(cache_dir, "libsun_gles.a")
-  if path_exists(archive) {
-    return archive
-  }
-  ensure_dir(cache_dir)
-  let object = path_join(cache_dir, "sun_gles.o")
+  let object = path_join(cache_dir, "macos_accessibility.o")
   let args : Array[String] = [
-    "-std=c11",
+    "-x",
+    "objective-c++",
+    "-std=c++17",
     "-O2",
-    "-fPIC",
+    "-fobjc-arc",
     "-I" + native_dir,
-    "-I" + include_dir,
-    "-c",
-    source,
-    "-o",
-    object,
   ]
-  let (code, _, err) = capture("cc", args, module_root)
-  if code != 0 {
-    abort("failed to compile Sun GLES source (cc exited with \{code}): \{err}")
+  if include_dir != "" {
+    args.push("-I" + include_dir)
   }
-  let (ar_code, _, ar_err) = capture(
+  args.push("-c")
+  args.push(source)
+  args.push("-o")
+  args.push(object)
+  let (code, _, err) = capture("clang++", args, module_root)
+  if code != 0 {
+    abort(
+      "failed to compile macOS NSAccessibility source (\{err}) clang++ exited with \{code}",
+    )
+  }
+  let (archive_code, _, archive_err) = capture(
     "ar",
     ["rcs", archive, object],
     module_root,
   )
-  if ar_code != 0 {
-    abort("failed to archive Sun GLES backend (ar exited with \{ar_code}): \{ar_err}")
+  if archive_code != 0 {
+    abort(
+      "failed to archive macOS NSAccessibility shim (ar exited with \{archive_code}): \{archive_err}",
+    )
   }
   archive
 }
 
 ///|
-/// Compile the Windows-only D3D12 translation unit with the system MSVC
-/// compiler. The implementation resolves `d3d12.dll`, `dxgi.dll`, and
-/// `d3dcompiler_47.dll` at runtime and links only the system import libraries
-/// (`d3d12.lib`, `dxgi.lib`, `user32.lib`, `kernel32.lib`) without a DirectX
-/// SDK helper library or `d3dcompiler_47.lib`. The portable shim remains the
-/// only native source on Linux and macOS.
-async fn compile_d3d12_archive(module_root : String) -> String {
-  let native_dir = path_join(module_root, "d3d12/native")
-  let sources : Array[String] = [
-    path_join(native_dir, "sun_d3d12.c"),
-    path_join(native_dir, "d3d12_abi.h"),
-  ]
-  let include_dir = moon_include_dir()
-  let stamp = source_stamp(sources)
-  let cache_dir = path_join(
-    module_root,
-    ".sun-d3d12-cache/sun-d3d12-windows-\{stamp}",
+async fn compile_macos_ime_archive(module_root : String) -> String {
+  let native_dir = path_join(module_root, "input/ime/macos/native")
+  let engine_header = path_join(
+    module_root, "input/ime/host_engine/native/ime_engine.h",
   )
-  let archive = path_join(cache_dir, "sun_d3d12.lib")
+  let source = path_join(native_dir, "macos_ime.mm")
+  let include_dir = moon_include_dir()
+  let stamp = source_stamp([source, engine_header])
+  let cache_dir = path_join(module_root, ".sun-ime-macos-cache/macos-\{stamp}")
+  let archive = path_join(cache_dir, "libmoui_sun_macos_ime.a")
   if path_exists(archive) {
     return archive
   }
   ensure_dir(cache_dir)
-  let source = path_join(native_dir, "sun_d3d12.c")
-  let object = path_join(cache_dir, "sun_d3d12.obj")
+  let object = path_join(cache_dir, "macos_ime.o")
   let args : Array[String] = [
-    "/nologo",
-    "/O2",
-    "/c",
-    "/D_CRT_SECURE_NO_WARNINGS",
-    "/I" + native_dir,
-    "/I" + include_dir,
-    source,
-    "/Fo" + object,
+    "-x",
+    "objective-c++",
+    "-std=c++17",
+    "-O2",
+    "-fobjc-arc",
+    "-I" + native_dir,
   ]
-  let (code, _, err) = capture("cl.exe", args, module_root)
+  if include_dir != "" {
+    args.push("-I" + include_dir)
+  }
+  args.push("-c")
+  args.push(source)
+  args.push("-o")
+  args.push(object)
+  let (code, _, err) = capture("clang++", args, module_root)
   if code != 0 {
     abort(
-      "failed to compile Sun D3D12 source with cl.exe (exit \{code}): \{err}",
+      "failed to compile macOS NSTextInputClient source (\{err}) clang++ exited with \{code}",
     )
   }
-  let (lib_code, _, lib_err) = capture(
-    "lib.exe",
-    ["/nologo", "/OUT:" + archive, object],
+  let (archive_code, _, archive_err) = capture(
+    "ar",
+    ["rcs", archive, object],
     module_root,
   )
-  if lib_code != 0 {
+  if archive_code != 0 {
     abort(
-      "failed to archive Sun D3D12 backend with lib.exe (exit \{lib_code}): \{lib_err}",
+      "failed to archive macOS NSTextInputClient shim (ar exited with \{archive_code}): \{archive_err}",
     )
   }
   archive
 }
+
 
 ///|
 async fn main {
@@ -462,35 +305,20 @@ async fn main {
   }
   let link_configs : Array[(String, String)] = []
   if platform == "macos" {
-    let archive = compile_metal_archive(module_root)
-    link_configs.push((
-      "wzzc-dev/moui_sun_renderer/metal",
-      link_path(archive) + " " + sun_metal_link_flags,
-    ))
-  }
-  if platform == "linux" || platform == "windows" {
-    let archive = compile_vulkan_archive(module_root, platform)
-    let archive_link = link_path(archive)
-    let flags = if platform == "windows" {
-      archive_link + " user32.lib kernel32.lib"
-    } else {
-      archive_link + " -ldl -lX11 -lxcb"
-    }
-    link_configs.push(("wzzc-dev/moui_sun_renderer/vulkan", flags))
-  }
-  if platform == "linux" {
-    let archive = compile_gles_archive(module_root)
-    link_configs.push((
-      "wzzc-dev/moui_sun_renderer/gles",
-      link_path(archive) + " -ldl -lX11",
-    ))
-  }
-  if platform == "windows" {
-    let archive = compile_d3d12_archive(module_root)
-    link_configs.push((
-      "wzzc-dev/moui_sun_renderer/d3d12",
-      link_path(archive) + " d3d12.lib dxgi.lib user32.lib kernel32.lib",
-    ))
+    let a11y_archive = compile_macos_accessibility_archive(module_root)
+    link_configs.push(
+      (
+        "wzzc-dev/moui_sun_renderer/accessibility/macos",
+        link_path(a11y_archive) + " " + macos_accessibility_link_flags,
+      ),
+    )
+    let ime_archive = compile_macos_ime_archive(module_root)
+    link_configs.push(
+      (
+        "wzzc-dev/moui_sun_renderer/input/ime/macos",
+        link_path(ime_archive) + " " + macos_ime_link_flags,
+      ),
+    )
   }
   emit([], link_configs)
 }

@@ -1,0 +1,11 @@
+// Sun GPU engine package: native Direct3D 12 ABI exports only.
+//
+// Exports primitive handles and wire-buffer bytes. DrawCommand gates, geometry
+// lowering, provider lifecycle, and public adapter types stay in
+// `moui_sun_renderer/d3d12`, which performs the single lowering pass.
+supported_targets = "native"
+
+options(
+  "native-stub": [ "native/sun_d3d12_unavailable.c" ],
+  targets: { },
+)

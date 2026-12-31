@@ -1,0 +1,116 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "wzzc-dev/moui_sun_renderer/accessibility/host_engine"
+
+import {
+  "wzzc-dev/moui_sun_renderer/accessibility",
+}
+
+// Values
+pub fn action_bit(Int32) -> Int32
+
+pub fn action_code(@accessibility.AccessibilityAction) -> Int32
+
+pub fn action_label(Int32) -> String
+
+pub fn action_mask(Array[@accessibility.AccessibilityAction]) -> Int32
+
+pub fn action_name(Int32, Int32) -> String
+
+pub fn checked_code(Bool?) -> Int32
+
+pub fn create_engine(Int32) -> UInt64
+
+pub fn dispose_engine(UInt64) -> Unit
+
+pub fn engine_action_request_count(UInt64) -> Int32
+
+pub fn engine_action_requests(UInt64) -> Array[@accessibility.AccessibilityPlatformActionRequest]
+
+pub fn engine_announce(UInt64, String?, String, @accessibility.AnnouncementPriority) -> Int32
+
+pub fn engine_announcement_count(UInt64) -> Int32
+
+pub fn engine_announcements(UInt64) -> Array[@accessibility.AccessibilityAnnouncement]
+
+pub fn engine_discard_last_announcement(UInt64) -> Unit
+
+pub fn engine_discard_last_focus_request(UInt64) -> Unit
+
+pub fn engine_enqueue_action(UInt64, Int32, String, @accessibility.AccessibilityAction, String?) -> Int32
+
+pub fn engine_focus(UInt64, Int32, String) -> Int32
+
+pub fn engine_focus_request_count(UInt64) -> Int32
+
+pub fn engine_focus_requests(UInt64) -> Array[@accessibility.AccessibilityFocusRequest]
+
+pub fn engine_publish_rollback(UInt64) -> Unit
+
+pub fn engine_publish_tree(UInt64, Int32, @accessibility.AccessibilityTree) -> Int32
+
+pub fn engine_reason(UInt64) -> String
+
+pub fn engine_stats(UInt64) -> AccessibilityEngineStats
+
+pub fn expanded_code(Bool?) -> Int32
+
+pub fn ios_notification_name(Int32) -> String
+
+pub fn ios_platform_code() -> Int32
+
+pub fn ios_trait(Int32) -> String
+
+pub fn linux_live_priority(Int32) -> Int32
+
+pub fn linux_platform_code() -> Int32
+
+pub fn linux_role(Int32) -> Int32
+
+pub fn linux_state_bitset(Int32, Int32, Int32) -> Int32
+
+pub fn live_region_code(@accessibility.LiveRegion) -> Int32
+
+pub fn macos_platform_code() -> Int32
+
+pub fn macos_priority_name(Int32) -> String
+
+pub fn macos_role(Int32) -> String
+
+pub fn platform_fallback_reason(Int32) -> String
+
+pub fn priority_code(@accessibility.AnnouncementPriority) -> Int32
+
+pub fn read_nul_buffer(Bytes) -> String
+
+pub fn role_code(@accessibility.AccessibilityRole) -> Int32
+
+pub fn role_label(Int32) -> String
+
+pub fn state_flags(@accessibility.AccessibilityState) -> Int32
+
+pub fn status_name(Int32) -> String
+
+pub fn windows_control_type(Int32) -> Int32
+
+pub fn windows_notification_processing(Int32) -> Int32
+
+pub fn windows_pattern_for_action(Int32) -> Int32
+
+pub fn windows_platform_code() -> Int32
+
+// Errors
+
+// Types and methods
+pub(all) struct AccessibilityEngineStats {
+  live_revision : Int32
+  publish_count : Int32
+  live_node_count : Int32
+  last_created : Int32
+  last_retained : Int32
+  last_pruned : Int32
+  last_focus_count : Int32
+}
+
+// Type aliases
+
+// Traits

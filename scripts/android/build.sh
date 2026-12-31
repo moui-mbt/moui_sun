@@ -210,13 +210,13 @@ for spec in "${abi_specs[@]}"; do
     -o "$object_dir/device_proof_jni.o"
   echo "Compiling Sun GLES native backend for $abi against NDK system EGL/GLESv2"
   run "NDK compile Sun GLES backend for $abi" \
-    "$CC" "${CFLAGS[@]}" -I"$ROOT/moui_sun_renderer/gles/native" \
-    -c "$ROOT/moui_sun_renderer/gles/native/sun_gles.c" \
+    "$CC" "${CFLAGS[@]}" -I"$ROOT/moui_sun/gpu/gles/native" \
+    -c "$ROOT/moui_sun/gpu/gles/native/sun_gles.c" \
     -o "$object_dir/sun_gles.o"
   echo "Compiling Sun Metal portable stub for $abi (no Metal API on Android)"
   run "NDK compile Sun Metal portable stub for $abi" \
-    "$CC" "${CFLAGS[@]}" -I"$ROOT/moui_sun_renderer/metal/native" \
-    -c "$ROOT/moui_sun_renderer/metal/native/sun_metal_unavailable.c" \
+    "$CC" "${CFLAGS[@]}" -I"$ROOT/moui_sun/gpu/metal/native" \
+    -c "$ROOT/moui_sun/gpu/metal/native/sun_metal_unavailable.c" \
     -o "$object_dir/sun_metal_unavailable.o"
 
   shared_library="$ARTIFACT_DIR/libmoui_sun_android_proof-$abi.so"

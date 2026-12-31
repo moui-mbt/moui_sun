@@ -342,7 +342,7 @@ schemas, commands, and observed metadata.
 
 Accessibility is a partial route family, not a seventh host-target cell and
 not a claim that a live platform accessibility API has been certified.
-`moui_sun/accessibility` provides the bounded semantic tree, traversal,
+`moui_sun_renderer/accessibility` provides the bounded semantic tree, traversal,
 actions, announcements, structural diff, and revisioned `AccessibilityHost` /
 `AccessibilityBridge[H]` contract. On top of that core, checked-in desktop
 adapter packages add macOS NSAccessibility, Windows UIA COM, and Linux AT-SPI2
@@ -366,13 +366,13 @@ Do not use the portable core proof or desktop compile/seam evidence to promote
 any host-target or parity platform cell; accessibility stays `partial`.
 
 ```sh
-moon test moui_sun/accessibility --target native
+moon test moui_sun_renderer/accessibility --target native
 moon test tests/accessibility --target native
 moon run tests/accessibility_proof --target native -- --out artifacts/accessibility
-moon test moui_sun/accessibility/host_engine \
-  moui_sun/accessibility/macos \
-  moui_sun/accessibility/windows \
-  moui_sun/accessibility/linux \
+moon test moui_sun_renderer/accessibility/host_engine \
+  moui_sun_renderer/accessibility/macos \
+  moui_sun_renderer/accessibility/windows \
+  moui_sun_renderer/accessibility/linux \
   tests/accessibility_hosts --target native
 moon run tests/accessibility_hosts_proof --target native -- --out artifacts/accessibility-hosts
 bash scripts/accessibility-desktop/build-linux.sh
@@ -381,7 +381,7 @@ bash scripts/accessibility-desktop/build-linux.sh
 ## IME route
 
 IME composition is a partial route family, not a seventh host-target cell and
-not a promotion of `inputIme` or any parity capability cell. `moui_sun/input/ime`
+not a promotion of `inputIme` or any parity capability cell. `moui_sun_renderer/input/ime`
 provides the portable composition state, typed commands, grapheme-cluster and
 shared bidi snapping, typed anchor absence/invalidity/presence, limits, typed
 errors, deterministic JSON, and revisioned diff contract. Checked-in desktop
@@ -429,10 +429,10 @@ seams, compile/link routes, or fixture-hosted macOS smoke to promote any
 host-target or parity platform cell; `inputIme` stays `partial`.
 
 ```sh
-moon test moui_sun/input/ime/host_engine \
-  moui_sun/input/ime/macos \
-  moui_sun/input/ime/windows \
-  moui_sun/input/ime/linux \
+moon test moui_sun_renderer/input/ime/host_engine \
+  moui_sun_renderer/input/ime/macos \
+  moui_sun_renderer/input/ime/windows \
+  moui_sun_renderer/input/ime/linux \
   tests/ime_core tests/ime_hosts --target native
 moon run tests/ime_proof --target native -- --out artifacts/ime
 moon run tests/ime_hosts_proof --target native -- --out artifacts/ime-hosts
@@ -483,7 +483,7 @@ before emulator boot under `emulator-route-level-not-physical-device-L3`. No
 Android runtime, emulator, or physical-device presentation/text proof is claimed.
 
 The Android NDK route also compiles and links
-`moui_sun_renderer/gles/native/sun_gles.c` for `arm64-v8a` and `x86_64` against
+`moui_sun/gpu/gles/native/sun_gles.c` for `arm64-v8a` and `x86_64` against
 NDK system `libEGL` and
 `libGLESv2`, with per-ABI evidence in `artifacts/android/build.json`. The
 Android CI job runs the GLES smoke on the Linux runner with the

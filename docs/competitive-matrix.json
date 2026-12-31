@@ -1617,7 +1617,7 @@
     "sun-a11y-hosts": {
       "sourceKind": "local",
       "path": "tests/accessibility_hosts/accessibility_hosts_test.mbt",
-      "command": "moon test moui_sun/accessibility/host_engine moui_sun/accessibility/macos moui_sun/accessibility/windows moui_sun/accessibility/linux tests/accessibility_hosts --target native",
+      "command": "moon test moui_sun_renderer/accessibility/host_engine moui_sun_renderer/accessibility/macos moui_sun_renderer/accessibility/windows moui_sun_renderer/accessibility/linux tests/accessibility_hosts --target native",
       "test": "macOS, Windows, and Linux deterministic seams share the bridge contract; macOS deterministic seam disposes idempotently and rejects later bridge calls; Windows deterministic seam disposes idempotently and rejects later bridge calls; Linux deterministic seam disposes idempotently and rejects later bridge calls",
       "observedAt": "2026-12-20",
       "commit": "f3d0b7506622a66a8ea6f0bdf5d1a69954c45c7f",

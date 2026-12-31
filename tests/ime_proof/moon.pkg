@@ -5,7 +5,7 @@ import {
   "moonbitlang/x/fs",
   "moonbitlang/x/sys",
   "wzzc-dev/moui/core",
-  "wzzc-dev/moui_sun/input/ime",
+  "wzzc-dev/moui_sun_renderer/input/ime",
 }
 
 pkgtype(kind: "executable")

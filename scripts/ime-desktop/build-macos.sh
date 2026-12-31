@@ -24,7 +24,7 @@ write_skipped() {
   "route": "scripts/ime-desktop/build-macos.sh",
   "compile": {
     "status": "skipped",
-    "source": "moui_sun/input/ime/macos/native/macos_ime.mm",
+    "source": "moui_sun_renderer/input/ime/macos/native/macos_ime.mm",
     "archive": "",
     "compiled": false,
     "linked": false,
@@ -61,7 +61,7 @@ write_failed() {
   "route": "scripts/ime-desktop/build-macos.sh",
   "compile": {
     "status": "failed",
-    "source": "moui_sun/input/ime/macos/native/macos_ime.mm",
+    "source": "moui_sun_renderer/input/ime/macos/native/macos_ime.mm",
     "archive": "",
     "compiled": false,
     "linked": false,
@@ -100,10 +100,10 @@ if ! xcrun --find clang++ >/dev/null 2>&1; then
   write_skipped "SKIP: macOS Objective-C++ compiler is unavailable"
 fi
 
-engine_src="moui_sun/input/ime/host_engine/native/ime_engine.c"
-engine_hdr_dir="moui_sun/input/ime/host_engine/native"
-shim_src="moui_sun/input/ime/macos/native/macos_ime.mm"
-shim_hdr_dir="moui_sun/input/ime/macos/native"
+engine_src="moui_sun_renderer/input/ime/host_engine/native/ime_engine.c"
+engine_hdr_dir="moui_sun_renderer/input/ime/host_engine/native"
+shim_src="moui_sun_renderer/input/ime/macos/native/macos_ime.mm"
+shim_hdr_dir="moui_sun_renderer/input/ime/macos/native"
 engine_obj="$out/macos-ime-engine.o"
 shim_obj="$out/macos-ime.o"
 probe_obj="$out/macos-native-probe.o"

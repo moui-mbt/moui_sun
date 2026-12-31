@@ -69,80 +69,6 @@ pub(all) enum SunVulkanProofError {
 }
 
 ///|
-#borrow(out)
-extern "C" fn vulkan_probe_raw(out : Bytes, out_bytes : Int32) -> Int32 = "moui_vulkan_probe"
-
-///|
-extern "C" fn vulkan_context_create_raw() -> UInt64 = "moui_vulkan_context_create"
-
-///|
-#borrow(out)
-extern "C" fn vulkan_context_info_raw(
-  context : UInt64,
-  out : Bytes,
-  out_bytes : Int32,
-) -> Int32 = "moui_vulkan_context_info"
-
-///|
-#borrow(vertices, items, shapes, layers, texture, output)
-extern "C" fn vulkan_draw_proof_raw(
-  context : UInt64,
-  width : Int32,
-  height : Int32,
-  red : Double,
-  green : Double,
-  blue : Double,
-  alpha : Double,
-  vertices : Bytes,
-  vertex_bytes : Int32,
-  items : Bytes,
-  item_bytes : Int32,
-  shapes : Bytes,
-  shape_bytes : Int32,
-  layers : Bytes,
-  layer_bytes : Int32,
-  texture : Bytes,
-  texture_bytes : Int32,
-  texture_width : Int32,
-  texture_height : Int32,
-  output : Bytes,
-  output_bytes : Int32,
-) -> Int32 = "moui_vulkan_draw_proof"
-
-///|
-#borrow(vertices, items, shapes, layers, texture0, texture1, output)
-extern "C" fn vulkan_draw_proof_two_raw(
-  context : UInt64,
-  width : Int32,
-  height : Int32,
-  red : Double,
-  green : Double,
-  blue : Double,
-  alpha : Double,
-  vertices : Bytes,
-  vertex_bytes : Int32,
-  items : Bytes,
-  item_bytes : Int32,
-  shapes : Bytes,
-  shape_bytes : Int32,
-  layers : Bytes,
-  layer_bytes : Int32,
-  texture0 : Bytes,
-  texture0_bytes : Int32,
-  texture0_width : Int32,
-  texture0_height : Int32,
-  texture1 : Bytes,
-  texture1_bytes : Int32,
-  texture1_width : Int32,
-  texture1_height : Int32,
-  output : Bytes,
-  output_bytes : Int32,
-) -> Int32 = "moui_vulkan_draw_proof_two"
-
-///|
-extern "C" fn vulkan_context_release_raw(context : UInt64) -> Unit = "moui_vulkan_context_release"
-
-///|
 fn sun_vulkan_status(code : Int32) -> SunVulkanStatus {
   match code {
     1 => SunVulkanReady
@@ -165,7 +91,7 @@ fn nul_terminated_utf8(bytes : Bytes) -> String {
 ///|
 pub fn vulkan_probe() -> SunVulkanProbe {
   let info = Bytes::make(768, 0)
-  let code = vulkan_probe_raw(info, info.length())
+  let code = @vulkan_engine.vulkan_probe_raw(info, info.length())
   { status: sun_vulkan_status(code), info: nul_terminated_utf8(info), }
 }
 
@@ -180,7 +106,11 @@ pub fn vulkan_context_info(context : UInt64) -> String {
     return ""
   }
   let info = Bytes::make(768, 0)
-  let length = vulkan_context_info_raw(context, info, info.length())
+  let length = @vulkan_engine.vulkan_context_info_raw(
+    context,
+    info,
+    info.length(),
+  )
   if length <= 0 {
     ""
   } else {
@@ -350,7 +280,7 @@ fn vulkan_draw_geometry_with_context(
     return Err(SunVulkanProofInvalidSize)
   }
   let output = Bytes::make(device_width * device_height * 4, 0)
-  let drawn = vulkan_draw_proof_raw(
+  let drawn = @vulkan_engine.vulkan_draw_proof_raw(
     context,
     device_width,
     device_height,
@@ -424,7 +354,7 @@ fn vulkan_draw_geometry_two_with_context(
   let shapes = geometry.shapes()
   let layers = geometry.layers()
   let output = Bytes::make(device_width * device_height * 4, 0)
-  let drawn = vulkan_draw_proof_two_raw(
+  let drawn = @vulkan_engine.vulkan_draw_proof_two_raw(
     context,
     device_width,
     device_height,
@@ -504,14 +434,14 @@ pub fn vulkan_proof_pixels(
   if probe.status != SunVulkanReady {
     return Err(SunVulkanProofNotReady(probe.status))
   }
-  let context = vulkan_context_create_raw()
+  let context = @vulkan_engine.vulkan_context_create_raw()
   if context == 0UL {
     return Err(SunVulkanProofNotReady(SunVulkanInitFailed))
   }
   let result = vulkan_draw_with_context(
     context, width, height, commands, clear, scale_factor,
   )
-  vulkan_context_release_raw(context)
+  @vulkan_engine.vulkan_context_release_raw(context)
   result
 }
 
@@ -553,7 +483,7 @@ pub fn vulkan_texture_proof_pixels(
   if probe.status != SunVulkanReady {
     return Err(SunVulkanProofNotReady(probe.status))
   }
-  let context = vulkan_context_create_raw()
+  let context = @vulkan_engine.vulkan_context_create_raw()
   if context == 0UL {
     return Err(SunVulkanProofNotReady(SunVulkanInitFailed))
   }
@@ -577,7 +507,7 @@ pub fn vulkan_texture_proof_pixels(
     context, width, height, geometry, clear, scale_factor, texture, texture_width,
     texture_height,
   )
-  vulkan_context_release_raw(context)
+  @vulkan_engine.vulkan_context_release_raw(context)
   result
 }
 

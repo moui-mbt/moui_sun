@@ -3,15 +3,21 @@
 **语言：** [English](README.md)
 
 MoUI-Sun 是 Sun 渲染器实现的外部实验仓库。本仓库拥有 `moui_sun` CPU
-光栅核心、公开的 `moui_sun_renderer` provider、内部加速后端、示例、测试、
-基准、一致性工具以及 Sun 发布目录。
+光栅核心与不依赖 MoUI 的 GPU 引擎包、公开的 `moui_sun_renderer` provider
+与适配器包、示例、测试、基准、一致性工具以及 Sun 发布目录。
 
 ## 与 MoUI 的关系
 
 主仓库 [MoUI](https://github.com/wzzc-dev/MoUI) 拥有框架本体，并只保留公开的
 `RendererFamily::Sun` / `RendererBackendKind::SunRasterNative` 兼容接口以及 CLI
-模块映射。MoUI-Sun 通过 Mooncakes 的已发布依赖消费 MoUI，不附带、不复制，也
-不使用 submodule 引入 MoUI 源码。
+模块映射。MoUI-Sun 只在 `moui_sun_renderer` 中通过 Mooncakes 的已发布依赖消费
+MoUI；`moui_sun` 模块本身不引入 MoUI。本仓库不附带、不复制，也不使用 submodule
+引入 MoUI 源码。
+
+`moui_sun` 拥有 `moui_sun/gpu/{metal,vulkan,gles,d3d12}` 下的无 MoUI 依赖 GPU
+引擎包：它们只导出原生 ABI，接收句柄与 wire `Bytes`。`moui_sun_renderer` 拥有
+依赖 MoUI 的 GPU 适配器包，执行一次 DrawCommand 到 wire 的 lowering，并将结果
+原样交给引擎。macOS accessibility 与 IME 适配器也位于 `moui_sun_renderer`。
 
 ## 安装、使用与干净克隆流程
 

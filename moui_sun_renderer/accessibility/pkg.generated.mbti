@@ -1,0 +1,324 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "wzzc-dev/moui_sun_renderer/accessibility"
+
+import {
+  "moonbitlang/core/debug",
+  "wzzc-dev/moui/core",
+}
+
+// Values
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) enum AccessibilityAction {
+  Press
+  Focus
+  Toggle
+  SetValue
+  Increment
+  Decrement
+  Scroll
+  ShowMenu
+  Dismiss
+}
+pub fn AccessibilityAction::label(Self) -> String
+
+#derive(Eq, @debug.Debug)
+pub(all) enum AccessibilityActionError {
+  InvalidNode(String)
+  DisabledNode(String)
+  UnsupportedAction(String, AccessibilityAction)
+  MissingActionValue(String, AccessibilityAction)
+  NotCheckable(String)
+}
+pub fn AccessibilityActionError::message(Self) -> String
+
+#derive(Eq, @debug.Debug)
+pub(all) enum AccessibilityActionOutcome {
+  Pressed(String)
+  Focused(String)
+  Toggled(String, Bool)
+  ValueSet(String, String)
+  Incremented(String)
+  Decremented(String)
+  Scrolled(String)
+  MenuShown(String)
+  Dismissed(String)
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct AccessibilityAnnouncement {
+  node_id : String?
+  message : String
+  priority : AnnouncementPriority
+}
+pub fn AccessibilityAnnouncement::new(message~ : String, priority? : AnnouncementPriority, node_id? : String) -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) enum AccessibilityAnnouncementError {
+  InvalidNode(String)
+  SilentLiveRegion(String)
+  EmptyMessage(String)
+}
+pub fn AccessibilityAnnouncementError::message(Self) -> String
+
+pub struct AccessibilityBridge[H] {
+  host : H
+  mut revision : Int32
+  mut tree : AccessibilityTree?
+}
+pub fn[H : AccessibilityHost] AccessibilityBridge::announce(Self[H], String) -> Result[Unit, AccessibilityHostError]
+pub fn[H : AccessibilityHost] AccessibilityBridge::announce_live_region(Self[H], String, String) -> Result[Unit, AccessibilityHostError]
+pub fn[H : AccessibilityHost] AccessibilityBridge::announce_with_priority(Self[H], String, AnnouncementPriority) -> Result[Unit, AccessibilityHostError]
+pub fn[H : AccessibilityHost] AccessibilityBridge::dispatch_platform_action(Self[H], AccessibilityPlatformActionRequest) -> Result[AccessibilityActionOutcome, AccessibilityHostError]
+pub fn[H] AccessibilityBridge::host(Self[H]) -> H
+pub fn[H] AccessibilityBridge::new(H) -> Self[H]
+pub fn[H : AccessibilityHost] AccessibilityBridge::publish(Self[H], AccessibilityTree) -> Result[Int32, AccessibilityHostError]
+pub fn[H] AccessibilityBridge::published_tree(Self[H]) -> AccessibilityTree?
+pub fn[H : AccessibilityHost] AccessibilityBridge::request_focus(Self[H], String) -> Result[Unit, AccessibilityHostError]
+pub fn[H] AccessibilityBridge::revision(Self[H]) -> Int32
+
+#derive(Eq, @debug.Debug)
+pub(all) enum AccessibilityBuildError {
+  TooManyNodes(Int32, Int32)
+  EmptyNodeId
+  DuplicateNodeId(String)
+  MissingRoot(String)
+  RootHasParent(String)
+  MultipleRoots(Int32)
+  MissingParent(String, String)
+  SelfParent(String)
+  Cycle(String)
+  DepthExceeded(String, Int32, Int32)
+  TooManyChildren(String, Int32, Int32)
+  InvalidBounds(String)
+  LabelTooLong(String, Int32, Int32)
+  ValueTooLong(String, Int32, Int32)
+  DescriptionTooLong(String, Int32, Int32)
+  MultipleFocusedNodes(Int32)
+  UnreachableNode(String)
+}
+pub fn AccessibilityBuildError::message(Self) -> String
+
+#derive(@debug.Debug)
+pub(all) struct AccessibilityDiff {
+  previous_revision : Int32
+  next_revision : Int32
+  entries : Array[AccessibilityDiffEntry]
+}
+pub fn AccessibilityDiff::between(AccessibilityTree, AccessibilityTree, Int32, Int32) -> Self
+pub fn AccessibilityDiff::entries(Self) -> Array[AccessibilityDiffEntry]
+pub fn AccessibilityDiff::next_revision(Self) -> Int32
+pub fn AccessibilityDiff::previous_revision(Self) -> Int32
+
+#derive(@debug.Debug)
+pub(all) struct AccessibilityDiffEntry {
+  kind : AccessibilityDiffKind
+  node_id : String
+  previous_node_id : String?
+  changed_fields : Array[String]
+}
+pub fn AccessibilityDiffEntry::changed_fields(Self) -> Array[String]
+pub fn AccessibilityDiffEntry::kind(Self) -> AccessibilityDiffKind
+pub fn AccessibilityDiffEntry::node_id(Self) -> String
+pub fn AccessibilityDiffEntry::previous_node_id(Self) -> String?
+
+#derive(Eq, @debug.Debug)
+pub(all) enum AccessibilityDiffKind {
+  Added
+  Updated
+  Removed
+  Reordered
+  FocusChanged
+}
+pub fn AccessibilityDiffKind::label(Self) -> String
+
+#derive(Eq, @debug.Debug)
+pub(all) struct AccessibilityFocusRequest {
+  revision : Int32
+  node_id : String
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum AccessibilityHostError {
+  UnsupportedHost(String)
+  StaleRevision(Int32, Int32)
+  InvalidNode(String)
+  DisabledNode(String)
+  UnsupportedAction(String, AccessibilityAction)
+  MissingActionValue(String, AccessibilityAction)
+  NotCheckable(String)
+  SilentLiveRegion(String)
+  EmptyMessage(String)
+  HostRejected(String, String)
+}
+pub fn AccessibilityHostError::message(Self) -> String
+
+#derive(Eq, @debug.Debug)
+pub(all) struct AccessibilityLimits {
+  max_nodes : Int32
+  max_depth : Int32
+  max_children : Int32
+  max_label_length : Int32
+  max_value_length : Int32
+  max_description_length : Int32
+}
+pub fn AccessibilityLimits::default() -> Self
+pub fn AccessibilityLimits::new(max_nodes? : Int32, max_depth? : Int32, max_children? : Int32, max_label_length? : Int32, max_value_length? : Int32, max_description_length? : Int32) -> Self
+
+#derive(@debug.Debug)
+pub(all) struct AccessibilityNode {
+  id : String
+  role : AccessibilityRole
+  label : String
+  description : String
+  value : String
+  bounds : @core.Rect
+  parent_id : String?
+  children : Array[String]
+  state : AccessibilityState
+  actions : Array[AccessibilityAction]
+}
+pub fn AccessibilityNode::actions(Self) -> Array[AccessibilityAction]
+pub fn AccessibilityNode::bounds(Self) -> @core.Rect
+pub fn AccessibilityNode::children(Self) -> Array[String]
+pub fn AccessibilityNode::description(Self) -> String
+pub fn AccessibilityNode::has_action(Self, AccessibilityAction) -> Bool
+pub fn AccessibilityNode::id(Self) -> String
+pub fn AccessibilityNode::label(Self) -> String
+pub fn AccessibilityNode::parent_id(Self) -> String?
+pub fn AccessibilityNode::role(Self) -> AccessibilityRole
+pub fn AccessibilityNode::state(Self) -> AccessibilityState
+pub fn AccessibilityNode::value(Self) -> String
+
+#derive(@debug.Debug)
+pub(all) struct AccessibilityNodeSpec {
+  id : String
+  role : AccessibilityRole
+  label : String
+  description : String
+  value : String
+  bounds : @core.Rect
+  parent_id : String?
+  state : AccessibilityState
+  actions : Array[AccessibilityAction]
+}
+pub fn AccessibilityNodeSpec::new(id~ : String, role~ : AccessibilityRole, bounds~ : @core.Rect, parent_id? : String, label? : String, description? : String, value? : String, state? : AccessibilityState, actions? : Array[AccessibilityAction]) -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) struct AccessibilityPlatformActionRequest {
+  revision : Int32
+  node_id : String
+  action : AccessibilityAction
+  value : String?
+}
+pub fn AccessibilityPlatformActionRequest::new(revision~ : Int32, node_id~ : String, action~ : AccessibilityAction, value? : String) -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) enum AccessibilityRole {
+  Button
+  Checkbox
+  Radio
+  Toggle
+  TextField
+  StaticText
+  Slider
+  List
+  ListItem
+  Dialog
+  Image
+  Link
+  Progress
+  Group
+  ScrollArea
+  Custom
+}
+pub fn AccessibilityRole::default_actions(Self) -> Array[AccessibilityAction]
+pub fn AccessibilityRole::label(Self) -> String
+
+#derive(Eq, @debug.Debug)
+pub(all) struct AccessibilityState {
+  enabled : Bool
+  visible : Bool
+  focused : Bool
+  selected : Bool
+  checked : Bool?
+  expanded : Bool?
+  busy : Bool
+  live_region : LiveRegion
+}
+pub fn AccessibilityState::default() -> Self
+
+#derive(@debug.Debug)
+pub struct AccessibilityTree {
+  root_id : String
+  nodes : Array[AccessibilityNode]
+  focus_id : String?
+  limits : AccessibilityLimits
+}
+pub fn AccessibilityTree::build(String, Array[AccessibilityNodeSpec], AccessibilityLimits) -> Result[Self, AccessibilityBuildError]
+pub fn AccessibilityTree::contains(Self, String) -> Bool
+pub fn AccessibilityTree::dispatch_action(Self, String, AccessibilityAction, value? : String) -> Result[AccessibilityActionOutcome, AccessibilityActionError]
+pub fn AccessibilityTree::dispatch_action_with_value(Self, String, AccessibilityAction, String?) -> Result[AccessibilityActionOutcome, AccessibilityActionError]
+pub fn AccessibilityTree::focus_id(Self) -> String?
+pub fn AccessibilityTree::focus_next(Self, String?) -> String?
+pub fn AccessibilityTree::focus_order(Self) -> Array[String]
+pub fn AccessibilityTree::focus_previous(Self, String?) -> String?
+pub fn AccessibilityTree::hit_test(Self, @core.Point) -> String?
+pub fn AccessibilityTree::limits(Self) -> AccessibilityLimits
+pub fn AccessibilityTree::live_region_announcement(Self, String, String) -> Result[AccessibilityAnnouncement, AccessibilityAnnouncementError]
+pub fn AccessibilityTree::node(Self, String) -> AccessibilityNode?
+pub fn AccessibilityTree::node_count(Self) -> Int32
+pub fn AccessibilityTree::nodes(Self) -> Array[AccessibilityNode]
+pub fn AccessibilityTree::pre_order(Self) -> Array[String]
+pub fn AccessibilityTree::root_id(Self) -> String
+
+#derive(Eq, @debug.Debug)
+pub(all) enum AnnouncementPriority {
+  Polite
+  Assertive
+}
+pub fn AnnouncementPriority::label(Self) -> String
+
+#derive(Eq, @debug.Debug)
+pub(all) enum LiveRegion {
+  Off
+  Polite
+  Assertive
+}
+pub fn LiveRegion::label(Self) -> String
+
+pub struct MockAccessibilityHost {
+  name : String
+  mut supported : Bool
+  mut published_revision : Int32
+  mut published_tree : AccessibilityTree?
+  published_revisions : Array[Int32]
+  announcements : Array[AccessibilityAnnouncement]
+  focus_requests : Array[AccessibilityFocusRequest]
+  action_requests : Array[AccessibilityPlatformActionRequest]
+}
+pub fn MockAccessibilityHost::action_requests(Self) -> Array[AccessibilityPlatformActionRequest]
+pub fn MockAccessibilityHost::announcements(Self) -> Array[AccessibilityAnnouncement]
+pub fn MockAccessibilityHost::focus_requests(Self) -> Array[AccessibilityFocusRequest]
+pub fn MockAccessibilityHost::new() -> Self
+pub fn MockAccessibilityHost::new_unsupported() -> Self
+pub fn MockAccessibilityHost::published_revision(Self) -> Int32
+pub fn MockAccessibilityHost::published_revisions(Self) -> Array[Int32]
+pub fn MockAccessibilityHost::published_tree(Self) -> AccessibilityTree?
+pub fn MockAccessibilityHost::set_supported(Self, Bool) -> Unit
+pub impl AccessibilityHost for MockAccessibilityHost
+
+// Type aliases
+
+// Traits
+pub(open) trait AccessibilityHost {
+  fn accessibility_host_name(Self) -> String
+  fn accessibility_host_supported(Self) -> Bool
+  fn accessibility_host_publish(Self, Int32, AccessibilityTree) -> Result[Unit, AccessibilityHostError]
+  fn accessibility_host_announce(Self, AccessibilityAnnouncement) -> Result[Unit, AccessibilityHostError]
+  fn accessibility_host_focus(Self, Int32, String) -> Result[Unit, AccessibilityHostError]
+  fn accessibility_host_action(Self, AccessibilityPlatformActionRequest) -> Result[Unit, AccessibilityHostError]
+}

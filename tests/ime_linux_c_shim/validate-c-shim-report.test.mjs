@@ -50,6 +50,7 @@ import {
 } from "../../scripts/ime-linux-c-shim/validate-c-shim-report.mjs";
 import {
   fixturePinnedChecksum,
+  historicalEvidenceChecksum,
   makeFailedRun,
   makeInputCommands,
   makeNativeHelperMetadata,
@@ -505,7 +506,7 @@ test("rejects missing shim bridge hooks, attached context, mapped callbacks, det
     /reason\/mapping evidence mismatch/,
   );
 
-  assert.equal(SHIM_SOURCE, "moui_sun/input/ime/linux/native/linux_ime.c");
+  assert.equal(SHIM_SOURCE, "moui_sun_renderer/input/ime/linux/native/linux_ime.c");
   assert.equal(CONTEXT_HOOK, "moui_linux_ime_native_context");
   assert.equal(STATE_HOOK, "moui_linux_ime_native_probe_state");
   assert.equal(RESET_METHOD, "moui_linux_ime_native_reset");
@@ -1900,7 +1901,7 @@ test("validateReportFile reads JSON, rejects malformed or missing files, and val
     const evidence = JSON.parse(fs.readFileSync(evidencePath, "utf8"));
     const validated = validateCShimReport(evidence, name);
     assert.equal(validated.status, "passed");
-    assert.equal(validated.observationChecksum, fixturePinnedChecksum);
+    assert.equal(validated.observationChecksum, historicalEvidenceChecksum);
     assert.equal(validated.evidenceBoundary, EVIDENCE_BOUNDARY);
     assert.equal(validated.claims.sunNativeCShimRuntimeObserved, true);
     assert.equal(validated.claims.candidateWindowUiObserved, false);

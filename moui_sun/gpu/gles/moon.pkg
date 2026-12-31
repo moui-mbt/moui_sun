@@ -1,0 +1,13 @@
+// Sun GPU engine package: native GLES/EGL ABI wrappers only.
+//
+// This package accepts primitive handles and wire buffer bytes. It never sees
+// MoUI's DrawCommand/DrawFrame types, capability gates, geometry lowering, or
+// provider lifecycle; those stay in the adapter package
+// `moui_sun_renderer/gles`, which performs one lowering pass and passes the
+// resulting wire `Bytes` here unchanged.
+supported_targets = "native"
+
+options(
+  "native-stub": [ "native/sun_gles_unavailable.c" ],
+  targets: { },
+)

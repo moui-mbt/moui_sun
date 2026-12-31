@@ -248,7 +248,7 @@ fn metal_retained_run(
   height~ : Int32,
   frames~ : Array[Array[@core.DrawCommand]],
 ) -> (Array[MetalRetainedFrame], Array[Bytes]) {
-  let context = metal_context_create()
+  let context = @metal_engine.metal_context_create()
   if context == 0UL {
     abort("metal retained run needs a Metal device")
   }
@@ -286,7 +286,7 @@ fn metal_retained_run(
     let shapes = geometry.shape_bytes()
     let layers = geometry.layer_bytes()
     let output = Bytes::make(width * height * 4, 0)
-    let drawn = metal_draw_proof(
+    let drawn = @metal_engine.metal_draw_proof(
         context,
         width,
         height,
@@ -307,12 +307,12 @@ fn metal_retained_run(
       ) ==
       1
     if !drawn {
-      metal_context_release(context)
+      @metal_engine.metal_context_release(context)
       abort("metal retained run could not draw a frame")
     }
     painted.push(output)
   }
-  metal_context_release(context)
+  @metal_engine.metal_context_release(context)
   (outcomes, painted)
 }
 

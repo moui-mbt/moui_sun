@@ -37,7 +37,7 @@ pub fn SunD3D12Backend::bind_with_probe(
   if probe.status != SunD3D12Ready {
     return Err("Sun D3D12 unavailable: " + probe.status.label())
   }
-  let context = d3d12_context_create_raw()
+  let context = @d3d12_engine.d3d12_context_create_raw()
   guard context != 0UL else { return Err("Sun D3D12 context creation failed") }
   Ok({
     metrics: surface.metrics(),
@@ -174,7 +174,7 @@ pub impl @backend.SunBackend for SunD3D12Backend with fn sun_backend_dispose(
   if self.context != 0UL {
     let context = self.context
     self.context = 0UL
-    d3d12_context_release_raw(context)
+    @d3d12_engine.d3d12_context_release_raw(context)
   }
 }
 

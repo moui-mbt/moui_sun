@@ -75,80 +75,6 @@ pub(all) enum SunD3D12ProofError {
 }
 
 ///|
-#borrow(out)
-extern "C" fn d3d12_probe_raw(out : Bytes, out_bytes : Int32) -> Int32 = "moui_d3d12_probe"
-
-///|
-extern "C" fn d3d12_context_create_raw() -> UInt64 = "moui_d3d12_context_create"
-
-///|
-#borrow(out)
-extern "C" fn d3d12_context_info_raw(
-  context : UInt64,
-  out : Bytes,
-  out_bytes : Int32,
-) -> Int32 = "moui_d3d12_context_info"
-
-///|
-#borrow(vertices, items, shapes, layers, texture, output)
-extern "C" fn d3d12_draw_proof_raw(
-  context : UInt64,
-  width : Int32,
-  height : Int32,
-  red : Double,
-  green : Double,
-  blue : Double,
-  alpha : Double,
-  vertices : Bytes,
-  vertex_bytes : Int32,
-  items : Bytes,
-  item_bytes : Int32,
-  shapes : Bytes,
-  shape_bytes : Int32,
-  layers : Bytes,
-  layer_bytes : Int32,
-  texture : Bytes,
-  texture_bytes : Int32,
-  texture_width : Int32,
-  texture_height : Int32,
-  output : Bytes,
-  output_bytes : Int32,
-) -> Int32 = "moui_d3d12_draw_proof"
-
-///|
-#borrow(vertices, items, shapes, layers, texture0, texture1, output)
-extern "C" fn d3d12_draw_proof_two_raw(
-  context : UInt64,
-  width : Int32,
-  height : Int32,
-  red : Double,
-  green : Double,
-  blue : Double,
-  alpha : Double,
-  vertices : Bytes,
-  vertex_bytes : Int32,
-  items : Bytes,
-  item_bytes : Int32,
-  shapes : Bytes,
-  shape_bytes : Int32,
-  layers : Bytes,
-  layer_bytes : Int32,
-  texture0 : Bytes,
-  texture0_bytes : Int32,
-  texture0_width : Int32,
-  texture0_height : Int32,
-  texture1 : Bytes,
-  texture1_bytes : Int32,
-  texture1_width : Int32,
-  texture1_height : Int32,
-  output : Bytes,
-  output_bytes : Int32,
-) -> Int32 = "moui_d3d12_draw_proof_two"
-
-///|
-extern "C" fn d3d12_context_release_raw(context : UInt64) -> Unit = "moui_d3d12_context_release"
-
-///|
 fn sun_d3d12_status(code : Int32) -> SunD3D12Status {
   match code {
     1 => SunD3D12Ready
@@ -171,7 +97,7 @@ fn nul_terminated_utf8(bytes : Bytes) -> String {
 ///|
 pub fn d3d12_probe() -> SunD3D12Probe {
   let info = Bytes::make(768, 0)
-  let code = d3d12_probe_raw(info, info.length())
+  let code = @d3d12_engine.d3d12_probe_raw(info, info.length())
   { status: sun_d3d12_status(code), info: nul_terminated_utf8(info), }
 }
 
@@ -186,7 +112,11 @@ pub fn d3d12_context_info(context : UInt64) -> String {
     return ""
   }
   let info = Bytes::make(768, 0)
-  let length = d3d12_context_info_raw(context, info, info.length())
+  let length = @d3d12_engine.d3d12_context_info_raw(
+    context,
+    info,
+    info.length(),
+  )
   if length <= 0 {
     ""
   } else {
@@ -296,7 +226,7 @@ fn d3d12_draw_geometry_with_context(
     return Err(SunD3D12ProofInvalidSize)
   }
   let output = Bytes::make(device_width * device_height * 4, 0)
-  let drawn = d3d12_draw_proof_raw(
+  let drawn = @d3d12_engine.d3d12_draw_proof_raw(
     context,
     device_width,
     device_height,
@@ -379,7 +309,7 @@ fn d3d12_draw_geometry_two_with_context(
   let shapes = geometry.shapes()
   let layers = geometry.layers()
   let output = Bytes::make(device_width * device_height * 4, 0)
-  let drawn = d3d12_draw_proof_two_raw(
+  let drawn = @d3d12_engine.d3d12_draw_proof_two_raw(
     context,
     device_width,
     device_height,
@@ -468,14 +398,14 @@ pub fn d3d12_proof_pixels(
   if probe.status != SunD3D12Ready {
     return Err(SunD3D12ProofNotReady(probe.status))
   }
-  let context = d3d12_context_create_raw()
+  let context = @d3d12_engine.d3d12_context_create_raw()
   if context == 0UL {
     return Err(SunD3D12ProofNotReady(SunD3D12InitFailed))
   }
   let result = d3d12_draw_with_context(
     context, width, height, commands, clear, scale_factor,
   )
-  d3d12_context_release_raw(context)
+  @d3d12_engine.d3d12_context_release_raw(context)
   result
 }
 
@@ -517,7 +447,7 @@ pub fn d3d12_texture_proof_pixels(
   if probe.status != SunD3D12Ready {
     return Err(SunD3D12ProofNotReady(probe.status))
   }
-  let context = d3d12_context_create_raw()
+  let context = @d3d12_engine.d3d12_context_create_raw()
   if context == 0UL {
     return Err(SunD3D12ProofNotReady(SunD3D12InitFailed))
   }
@@ -541,7 +471,7 @@ pub fn d3d12_texture_proof_pixels(
     context, width, height, geometry, clear, scale_factor, texture, texture_width,
     texture_height,
   )
-  d3d12_context_release_raw(context)
+  @d3d12_engine.d3d12_context_release_raw(context)
   result
 }
 

@@ -179,7 +179,7 @@ pub fn SunD3D12HiddenWin32Hwnd::create(
 ) -> Result[Self, @gpu_presentation.GpuPresentationError] {
   let status = Bytes::make(12, 0)
   let diag = Bytes::make(256, 0)
-  let handle = d3d12_hidden_window_create_raw(
+  let handle = @d3d12_engine.d3d12_hidden_window_create_raw(
     width,
     height,
     status,
@@ -199,7 +199,7 @@ pub fn SunD3D12HiddenWin32Hwnd::hwnd(self : SunD3D12HiddenWin32Hwnd) -> UInt64 {
   if self.disposed {
     0UL
   } else {
-    d3d12_hidden_window_hwnd_raw(self.handle)
+    @d3d12_engine.d3d12_hidden_window_hwnd_raw(self.handle)
   }
 }
 
@@ -214,7 +214,7 @@ pub fn SunD3D12HiddenWin32Hwnd::resize(
   }
   let status = Bytes::make(12, 0)
   let diag = Bytes::make(256, 0)
-  let ok = d3d12_hidden_window_resize_raw(
+  let ok = @d3d12_engine.d3d12_hidden_window_resize_raw(
     self.handle,
     width,
     height,
@@ -234,7 +234,7 @@ pub fn SunD3D12HiddenWin32Hwnd::resize(
 pub fn SunD3D12HiddenWin32Hwnd::dispose(self : SunD3D12HiddenWin32Hwnd) -> Unit {
   if !self.disposed {
     self.disposed = true
-    d3d12_hidden_window_dispose_raw(self.handle)
+    @d3d12_engine.d3d12_hidden_window_dispose_raw(self.handle)
   }
 }
 
@@ -306,7 +306,7 @@ fn sun_d3d12_presenter_refresh_info(presenter : SunD3D12Presenter) -> Unit {
     return
   }
   let buffer = Bytes::make(768, 0)
-  let length = d3d12_presentation_info_raw(
+  let length = @d3d12_engine.d3d12_presentation_info_raw(
     presenter.session,
     buffer,
     buffer.length(),
@@ -464,7 +464,7 @@ pub impl @gpu_presentation.GpuPresenter for SunD3D12Presenter with fn create_swa
   let physical_height = target.physical_height()
   let status = Bytes::make(12, 0)
   let diag = Bytes::make(256, 0)
-  let handle = d3d12_presentation_create_raw(
+  let handle = @d3d12_engine.d3d12_presentation_create_raw(
     window_handle,
     physical_width,
     physical_height,
@@ -500,7 +500,7 @@ pub impl @gpu_presentation.GpuPresenter for SunD3D12Presenter with fn acquire_fr
   }
   let status = Bytes::make(12, 0)
   let diag = Bytes::make(256, 0)
-  let ok = d3d12_presentation_acquire_raw(
+  let ok = @d3d12_engine.d3d12_presentation_acquire_raw(
     self.session,
     status,
     diag,
@@ -565,7 +565,7 @@ pub impl @gpu_presentation.GpuPresenter for SunD3D12Presenter with fn render_fra
   let shapes = geometry.shapes()
   let status = Bytes::make(12, 0)
   let diag = Bytes::make(256, 0)
-  let ok = d3d12_presentation_render_raw(
+  let ok = @d3d12_engine.d3d12_presentation_render_raw(
     self.session,
     frame.width,
     frame.height,
@@ -616,7 +616,7 @@ pub impl @gpu_presentation.GpuPresenter for SunD3D12Presenter with fn readback_f
   let output = Bytes::make(required_bytes, 0)
   let status = Bytes::make(12, 0)
   let diag = Bytes::make(256, 0)
-  let written = d3d12_presentation_readback_raw(
+  let written = @d3d12_engine.d3d12_presentation_readback_raw(
     self.session,
     output,
     output.length(),
@@ -668,7 +668,7 @@ pub impl @gpu_presentation.GpuPresenter for SunD3D12Presenter with fn present_fr
   }
   let status = Bytes::make(12, 0)
   let diag = Bytes::make(256, 0)
-  let ok = d3d12_presentation_present_raw(
+  let ok = @d3d12_engine.d3d12_presentation_present_raw(
     self.session,
     status,
     diag,
@@ -719,7 +719,7 @@ pub impl @gpu_presentation.GpuPresenter for SunD3D12Presenter with fn resize(
   }
   let status = Bytes::make(12, 0)
   let diag = Bytes::make(256, 0)
-  let ok = d3d12_presentation_resize_raw(
+  let ok = @d3d12_engine.d3d12_presentation_resize_raw(
     self.session,
     updated.physical_width(),
     updated.physical_height(),
@@ -773,7 +773,7 @@ pub impl @gpu_presentation.GpuPresenter for SunD3D12Presenter with fn dispose(
     if self.session != 0UL {
       let session = self.session
       self.session = 0UL
-      d3d12_presentation_dispose_raw(session)
+      @d3d12_engine.d3d12_presentation_dispose_raw(session)
     }
   }
 }
@@ -782,113 +782,3 @@ pub impl @gpu_presentation.GpuPresenter for SunD3D12Presenter with fn dispose(
 pub fn SunD3D12Presenter::frames_presented(self : SunD3D12Presenter) -> Int32 {
   self.frames_presented
 }
-
-///|
-#borrow(out_status, out_diag)
-extern "C" fn d3d12_hidden_window_create_raw(
-  width : Int32,
-  height : Int32,
-  out_status : Bytes,
-  out_diag : Bytes,
-  out_diag_bytes : Int32,
-) -> UInt64 = "moui_d3d12_hidden_window_create"
-
-///|
-extern "C" fn d3d12_hidden_window_hwnd_raw(handle : UInt64) -> UInt64 = "moui_d3d12_hidden_window_hwnd"
-
-///|
-#borrow(out_status, out_diag)
-extern "C" fn d3d12_hidden_window_resize_raw(
-  handle : UInt64,
-  width : Int32,
-  height : Int32,
-  out_status : Bytes,
-  out_diag : Bytes,
-  out_diag_bytes : Int32,
-) -> Int32 = "moui_d3d12_hidden_window_resize"
-
-///|
-extern "C" fn d3d12_hidden_window_dispose_raw(handle : UInt64) -> Unit = "moui_d3d12_hidden_window_dispose"
-
-///|
-#borrow(out_status, out_diag)
-extern "C" fn d3d12_presentation_create_raw(
-  window_handle : UInt64,
-  width : Int32,
-  height : Int32,
-  out_status : Bytes,
-  out_diag : Bytes,
-  out_diag_bytes : Int32,
-) -> UInt64 = "moui_d3d12_presentation_create"
-
-///|
-#borrow(out)
-extern "C" fn d3d12_presentation_info_raw(
-  handle : UInt64,
-  out : Bytes,
-  out_bytes : Int32,
-) -> Int32 = "moui_d3d12_presentation_info"
-
-///|
-#borrow(out_status, out_diag)
-extern "C" fn d3d12_presentation_acquire_raw(
-  handle : UInt64,
-  out_status : Bytes,
-  out_diag : Bytes,
-  out_diag_bytes : Int32,
-) -> Int32 = "moui_d3d12_presentation_acquire"
-
-///|
-#borrow(vertices, items, shapes, out_status, out_diag)
-extern "C" fn d3d12_presentation_render_raw(
-  handle : UInt64,
-  width : Int32,
-  height : Int32,
-  red : Double,
-  green : Double,
-  blue : Double,
-  alpha : Double,
-  vertices : Bytes,
-  vertex_bytes : Int32,
-  items : Bytes,
-  item_bytes : Int32,
-  shapes : Bytes,
-  shape_bytes : Int32,
-  out_status : Bytes,
-  out_diag : Bytes,
-  out_diag_bytes : Int32,
-) -> Int32 = "moui_d3d12_presentation_render"
-
-///|
-#borrow(output, out_status, out_diag)
-extern "C" fn d3d12_presentation_readback_raw(
-  handle : UInt64,
-  output : Bytes,
-  output_bytes : Int32,
-  out_status : Bytes,
-  out_diag : Bytes,
-  out_diag_bytes : Int32,
-) -> Int32 = "moui_d3d12_presentation_readback"
-
-///|
-#borrow(out_status, out_diag)
-extern "C" fn d3d12_presentation_present_raw(
-  handle : UInt64,
-  out_status : Bytes,
-  out_diag : Bytes,
-  out_diag_bytes : Int32,
-) -> Int32 = "moui_d3d12_presentation_present"
-
-///|
-#borrow(out_status, out_diag)
-extern "C" fn d3d12_presentation_resize_raw(
-  handle : UInt64,
-  width : Int32,
-  height : Int32,
-  out_status : Bytes,
-  out_diag : Bytes,
-  out_diag_bytes : Int32,
-) -> Int32 = "moui_d3d12_presentation_resize"
-
-///|
-extern "C" fn d3d12_presentation_dispose_raw(handle : UInt64) -> Unit = "moui_d3d12_presentation_dispose"

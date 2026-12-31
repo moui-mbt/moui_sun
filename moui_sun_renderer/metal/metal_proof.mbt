@@ -15,7 +15,7 @@ pub fn metal_proof_pixels(
   image_source~ : @render.HostImageSource = @render.HostImageSource::unavailable(),
   scale_factor~ : Double = 1.0,
 ) -> Bytes? {
-  let context = metal_context_create()
+  let context = @metal_engine.metal_context_create()
   if context == 0UL {
     return None
   }
@@ -54,10 +54,17 @@ pub fn metal_proof_pixels(
   let pages = metal_glyph_atlas_page_count(atlas)
   for index in 0..<pages {
     let coverage = metal_glyph_atlas_page_bytes(atlas, index)
-    ignore(metal_texture_write(context, index, coverage, coverage.length()))
+    ignore(
+      @metal_engine.metal_texture_write(
+        context,
+        index,
+        coverage,
+        coverage.length(),
+      ),
+    )
   }
   let output = Bytes::make(device_width * device_height * 4, 0)
-  let drawn = metal_draw_proof(
+  let drawn = @metal_engine.metal_draw_proof(
       context,
       device_width,
       device_height,
@@ -77,7 +84,7 @@ pub fn metal_proof_pixels(
       output.length(),
     ) ==
     1
-  metal_context_release(context)
+  @metal_engine.metal_context_release(context)
   if drawn {
     Some(output)
   } else {

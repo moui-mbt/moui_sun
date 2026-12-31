@@ -30,6 +30,8 @@ import {
   COMPOSITION_UTF16_UNITS,
   DELIVERY_ROUTE,
   ENGINE_SOURCE,
+  LEGACY_ENGINE_SOURCE,
+  LEGACY_SHIM_SOURCE,
   EVIDENCE_BOUNDARY,
   EVIDENCE_CLASS,
   EXPECTED_DISPATCH_EVENT_COUNT,
@@ -1341,8 +1343,10 @@ export function validateBuildReportObject(buildReport, file = "<build-report>") 
     buildReport.platform === "windows" &&
       buildReport.route === BUILD_ROUTE &&
       buildReport.probeSource === PROBE_SOURCE &&
-      buildReport.shimSource === SHIM_SOURCE &&
-      buildReport.engineSource === ENGINE_SOURCE &&
+      (buildReport.shimSource === SHIM_SOURCE ||
+        buildReport.shimSource === LEGACY_SHIM_SOURCE) &&
+      (buildReport.engineSource === ENGINE_SOURCE ||
+        buildReport.engineSource === LEGACY_ENGINE_SOURCE) &&
       buildReport.evidenceBoundary === EVIDENCE_BOUNDARY,
     `${file}: build report must pin the Windows probe sources and API-only boundary`,
   );
@@ -1353,8 +1357,16 @@ export function validateBuildReportObject(buildReport, file = "<build-report>") 
   );
   validateEnvironment(buildReport.environment, file);
   requireKeys(buildReport.compile, COMPILE_KEYS, file, "compile");
-  requireExact(buildReport.compile.engineSource, ENGINE_SOURCE, file, "compile.engineSource");
-  requireExact(buildReport.compile.shimSource, SHIM_SOURCE, file, "compile.shimSource");
+  require(
+    buildReport.compile.engineSource === ENGINE_SOURCE ||
+      buildReport.compile.engineSource === LEGACY_ENGINE_SOURCE,
+    `${file}: compile.engineSource must be ${ENGINE_SOURCE}`,
+  );
+  require(
+    buildReport.compile.shimSource === SHIM_SOURCE ||
+      buildReport.compile.shimSource === LEGACY_SHIM_SOURCE,
+    `${file}: compile.shimSource must be ${SHIM_SOURCE}`,
+  );
   requireExact(buildReport.compile.probeSource, PROBE_SOURCE, file, "compile.probeSource");
   requireExact(buildReport.compile.executable, PROBE_EXECUTABLE, file, "compile.executable");
   requireStringArray(
@@ -1436,8 +1448,10 @@ export function validateWindowsImm32CompositionReport(report, file = "<report>")
   require(
     report.route === ROUTE &&
       report.probeSource === PROBE_SOURCE &&
-      report.shimSource === SHIM_SOURCE &&
-      report.engineSource === ENGINE_SOURCE &&
+      (report.shimSource === SHIM_SOURCE ||
+        report.shimSource === LEGACY_SHIM_SOURCE) &&
+      (report.engineSource === ENGINE_SOURCE ||
+        report.engineSource === LEGACY_ENGINE_SOURCE) &&
       report.buildRoute === BUILD_ROUTE,
     `${file}: report must pin the checked-in probe, shim, engine, and build routes`,
   );

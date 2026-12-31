@@ -3,7 +3,7 @@ import {
   "moonbitlang/x/fs",
   "moonbitlang/x/sys",
   "wzzc-dev/moui/core",
-  "wzzc-dev/moui_sun/accessibility" @a11y,
+  "wzzc-dev/moui_sun_renderer/accessibility" @a11y,
 }
 
 supported_targets = "+native"

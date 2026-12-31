@@ -198,13 +198,13 @@ pub fn vulkan_image_proof_pixels(
   if probe.status != SunVulkanReady {
     return Err(SunVulkanProofNotReady(probe.status))
   }
-  let context = vulkan_context_create_raw()
+  let context = @vulkan_engine.vulkan_context_create_raw()
   if context == 0UL {
     return Err(SunVulkanProofNotReady(SunVulkanInitFailed))
   }
   let result = vulkan_draw_image_with_context(
     context, width, height, commands, clear, scale_factor, decoded,
   )
-  vulkan_context_release_raw(context)
+  @vulkan_engine.vulkan_context_release_raw(context)
   result
 }

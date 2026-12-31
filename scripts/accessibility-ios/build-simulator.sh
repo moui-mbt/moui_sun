@@ -22,7 +22,7 @@ write_skipped() {
   "route": "scripts/accessibility-ios/build-simulator.sh",
   "compile": {
     "status": "skipped",
-    "source": "moui_sun/accessibility/ios/native/ios_uikit_accessibility.mm",
+    "source": "moui_sun_renderer/accessibility/ios/native/ios_uikit_accessibility.mm",
     "archive": "",
     "compiled": false,
     "linked": false,
@@ -58,7 +58,7 @@ write_failed() {
   "route": "scripts/accessibility-ios/build-simulator.sh",
   "compile": {
     "status": "failed",
-    "source": "moui_sun/accessibility/ios/native/ios_uikit_accessibility.mm",
+    "source": "moui_sun_renderer/accessibility/ios/native/ios_uikit_accessibility.mm",
     "archive": "",
     "compiled": false,
     "linked": false,
@@ -115,10 +115,10 @@ esac
 IOS_TRIPLE="${IOS_ARCH}-apple-ios${IPHONEOS_DEPLOYMENT_TARGET}-simulator"
 SDK_VERSION="$(xcrun --sdk iphonesimulator --show-sdk-version)"
 
-engine_src="moui_sun/accessibility/host_engine/native/accessibility_engine.c"
-engine_hdr_dir="moui_sun/accessibility/host_engine/native"
-shim_src="moui_sun/accessibility/ios/native/ios_uikit_accessibility.mm"
-shim_hdr_dir="moui_sun/accessibility/ios/native"
+engine_src="moui_sun_renderer/accessibility/host_engine/native/accessibility_engine.c"
+engine_hdr_dir="moui_sun_renderer/accessibility/host_engine/native"
+shim_src="moui_sun_renderer/accessibility/ios/native/ios_uikit_accessibility.mm"
+shim_hdr_dir="moui_sun_renderer/accessibility/ios/native"
 engine_obj="$out/ios-accessibility-engine.o"
 shim_obj="$out/ios-accessibility.o"
 probe_obj="$out/ios-native-probe.o"

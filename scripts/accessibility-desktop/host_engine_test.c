@@ -1,7 +1,7 @@
 // Deterministic pure-C test for the shared accessibility host engine.
 // It requires no UI session, platform SDK, accessibility bus, or screen reader.
 
-#include "../../moui_sun/accessibility/host_engine/native/accessibility_engine.h"
+#include "../../moui_sun_renderer/accessibility/host_engine/native/accessibility_engine.h"
 
 #include <math.h>
 #include <stdint.h>

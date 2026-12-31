@@ -4,6 +4,7 @@ import {
   "wzzc-dev/moui/render",
   "wzzc-dev/moui/render/common" @render_common,
   "wzzc-dev/moui/render/native_text",
+  "wzzc-dev/moui_sun/gpu/d3d12" @d3d12_engine,
   "wzzc-dev/moui_sun_renderer/backend",
   "wzzc-dev/moui_sun_renderer/gpu_presentation",
   "wzzc-dev/moui_sun_renderer/gpu_proof_contract" @proof,
@@ -22,15 +23,8 @@ import {
 
 supported_targets = "native"
 
-// `build.mbtx` compiles the Windows-only Direct3D 12 translation unit into
-// `.sun-d3d12-cache/sun_d3d12.lib` and links it only into this internal
-// package. Linux, macOS, and every other host compile this portable shim,
-// whose body is active only when `_WIN32` is not defined. The Windows route
-// links only system import libraries (d3d12, dxgi, user32, kernel32); the
-// compiler DLL is resolved at runtime, so no DirectX SDK helper library,
-// d3dcompiler_47 import library, or third-party wrapper is required.
-
-options(
-  "native-stub": [ "native/sun_d3d12_unavailable.c" ],
-  targets: { },
-)
+// This adapter package owns DrawCommand gates, geometry lowering, capability
+// and provider glue, and presentation traits. Raw Direct3D 12 ABI exports and
+// the native translation unit live in the MoUI-free engine package
+// `moui_sun/gpu/d3d12`; lowering happens once here and the resulting wire
+// bytes are handed to the engine unchanged.

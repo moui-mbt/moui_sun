@@ -135,7 +135,7 @@ fn metal_image_enforce_budget(
       None => ()
     }
     ignore(cache.sizes.remove(key))
-    ignore(metal_image_release(context, key))
+    ignore(@metal_engine.metal_image_release(context, key))
     resident = resident - freed
     released = released + 1
   }
@@ -159,7 +159,14 @@ fn install_metal_image_bytes(
   let size_out = Bytes::make(8, 0)
   // Capacity 0 is a size probe: the stub reports the decoded extent and asks
   // for room instead of writing pixels.
-  if metal_image_decode(bytes, bytes.length(), size_out, 0, size_out) != 2 {
+  if @metal_engine.metal_image_decode(
+      bytes,
+      bytes.length(),
+      size_out,
+      0,
+      size_out,
+    ) !=
+    2 {
     cache.failures = cache.failures + 1
     return None
   }
@@ -171,7 +178,14 @@ fn install_metal_image_bytes(
     return None
   }
   let pixels = Bytes::make(needed, 0)
-  if metal_image_decode(bytes, bytes.length(), pixels, needed, size_out) != 1 {
+  if @metal_engine.metal_image_decode(
+      bytes,
+      bytes.length(),
+      pixels,
+      needed,
+      size_out,
+    ) !=
+    1 {
     cache.failures = cache.failures + 1
     return None
   }
@@ -212,7 +226,7 @@ fn write_metal_image_rgba(
     return None
   }
   let key = metal_image_key(cache, source)
-  if metal_image_write_rgba(
+  if @metal_engine.metal_image_write_rgba(
       context,
       key,
       width,
@@ -331,7 +345,13 @@ fn decode_metal_image_payload(
   data : Bytes,
 ) -> @render.ImageResourceLoadCompletion {
   let size_out = Bytes::make(8, 0)
-  let probe = metal_image_decode(data, data.length(), size_out, 0, size_out)
+  let probe = @metal_engine.metal_image_decode(
+    data,
+    data.length(),
+    size_out,
+    0,
+    size_out,
+  )
   let width = metal_read_i32(size_out, 0)
   let height = metal_read_i32(size_out, 4)
   let needed = width * height * 4
@@ -343,7 +363,14 @@ fn decode_metal_image_payload(
     )
   }
   let pixels = Bytes::make(needed, 0)
-  if metal_image_decode(data, data.length(), pixels, needed, size_out) != 1 {
+  if @metal_engine.metal_image_decode(
+      data,
+      data.length(),
+      pixels,
+      needed,
+      size_out,
+    ) !=
+    1 {
     return @render.ImageResourceLoadCompletion::failed(
       source,
       diagnostic="metal image decode rejected the payload",

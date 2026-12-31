@@ -20,11 +20,13 @@ export const ROUTE = "scripts/ime-linux-c-shim/c-shim-probe.mjs";
 export const HELPER_PATH = "scripts/ime-linux-c-shim/c-shim-compose-helper.py";
 export const NATIVE_HELPER_PATH =
   "scripts/ime-linux-c-shim/c-shim-composition-probe.c";
-export const SHIM_SOURCE = "moui_sun/input/ime/linux/native/linux_ime.c";
+export const SHIM_SOURCE = "moui_sun_renderer/input/ime/linux/native/linux_ime.c";
+export const LEGACY_SHIM_SOURCE =
+  "moui_sun/input/ime/linux/native/linux_ime.c";
 export const ENGINE_SOURCE =
-  "moui_sun/input/ime/host_engine/native/ime_engine.c";
+  "moui_sun_renderer/input/ime/host_engine/native/ime_engine.c";
 export const HOST_ENGINE_HEADER =
-  "moui_sun/input/ime/host_engine/native/ime_engine.h";
+  "moui_sun_renderer/input/ime/host_engine/native/ime_engine.h";
 export const CONTEXT_HOOK = "moui_linux_ime_native_context";
 export const STATE_HOOK = "moui_linux_ime_native_probe_state";
 export const RESET_METHOD = "moui_linux_ime_native_reset";

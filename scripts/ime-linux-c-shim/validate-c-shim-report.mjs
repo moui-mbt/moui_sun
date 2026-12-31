@@ -80,6 +80,7 @@ import {
   RESET_REASON,
   ROUTE,
   RUNTIME_STAGE_IDS,
+  LEGACY_SHIM_SOURCE,
   SHIM_SOURCE,
   STATE_HOOK,
   WINDOW_TITLE,
@@ -437,7 +438,7 @@ function validateGtkProbe(gtk, file) {
 function validateShim(shim, file) {
   requireKeys(shim, REQUIRED_SHIM_FIELDS, file, "observation.shim");
   require(
-    shim.source === SHIM_SOURCE &&
+    (shim.source === SHIM_SOURCE || shim.source === LEGACY_SHIM_SOURCE) &&
       shim.contextHook === CONTEXT_HOOK &&
       shim.stateHook === STATE_HOOK &&
       shim.resetMethod === RESET_METHOD,

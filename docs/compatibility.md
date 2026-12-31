@@ -19,14 +19,25 @@ The public module names and release versions are pinned:
 | Module | Version | Role |
 |---|---|---|
 | `wzzc-dev/moui` | `0.11.3` | Mooncakes base dependency |
-| `wzzc-dev/moui_sun` | `0.12.1` | CPU raster stack (released `0.12.1` over released `0.12.0`) |
-| `wzzc-dev/moui_sun_renderer` | `0.12.1` | MoUI renderer provider (released `0.12.1` over released `0.12.0`) |
+| `wzzc-dev/moui_sun` | `0.12.1` | CPU raster stack and MoUI-free GPU engine packages (released `0.12.1` over released `0.12.0`) |
+| `wzzc-dev/moui_sun_renderer` | `0.12.1` | MoUI renderer provider and adapter packages (released `0.12.1` over released `0.12.0`) |
+| `wzzc-dev/moui_sun/gpu/metal` | internal subpackage | MoUI-free native Metal/CoreText engine ABI exports (handles and wire bytes only) |
+| `wzzc-dev/moui_sun/gpu/vulkan` | internal subpackage | MoUI-free native Vulkan engine ABI exports (handles and wire bytes only) |
+| `wzzc-dev/moui_sun/gpu/gles` | internal subpackage | MoUI-free native GLES/EGL engine ABI exports (handles and wire bytes only) |
+| `wzzc-dev/moui_sun/gpu/d3d12` | internal subpackage | MoUI-free native D3D12 engine ABI exports (handles and wire bytes only) |
 | `wzzc-dev/moui_sun_renderer/backend` | internal subpackage | `SunBackend` contract and selection |
-| `wzzc-dev/moui_sun_renderer/metal` | internal subpackage | macOS `sun_metal` backend |
+| `wzzc-dev/moui_sun_renderer/metal` | internal subpackage | macOS `sun_metal` adapter: DrawCommand gates, wire/geometry lowering, provider glue |
 | `wzzc-dev/moui_sun_renderer/gpu_presentation` | internal subpackage | backend-neutral native-window presentation contract, report serialization, and one-shot fallback controller |
-| `wzzc-dev/moui_sun_renderer/vulkan` | internal subpackage | Linux/Windows offscreen and internal X11/Win32 swapchain presentation backend |
-| `wzzc-dev/moui_sun_renderer/gles` | internal subpackage | Linux/Android offscreen GLES plus Linux EGL window-surface presentation backend; portable unavailable shim on macOS/Windows |
-| `wzzc-dev/moui_sun_renderer/d3d12` | internal subpackage | Windows offscreen and internal hidden-HWND DXGI swapchain backend with portable unavailable shim on Linux/macOS |
+| `wzzc-dev/moui_sun_renderer/vulkan` | internal subpackage | Linux/Windows Vulkan adapter and X11/Win32 swapchain presentation glue |
+| `wzzc-dev/moui_sun_renderer/gles` | internal subpackage | Linux/Android GLES adapter and Linux EGL window-surface presentation glue; portable unavailable shim on macOS/Windows |
+| `wzzc-dev/moui_sun_renderer/d3d12` | internal subpackage | Windows D3D12 adapter and hidden-HWND DXGI swapchain glue with portable unavailable shim on Linux/macOS |
+
+`wzzc-dev/moui_sun` does not import `wzzc-dev/moui`. Its `gpu/*` packages own
+only native engine ABI exports compiled into archives; the MoUI-dependent
+`moui_sun_renderer` adapter packages run one DrawCommand-to-wire lowering pass
+and pass the resulting handles and wire `Bytes` to the engine unchanged.
+Accessibility and IME adapters also live in `moui_sun_renderer`, so the MoUI
+dependency stays confined to that adapter module.
 
 The only MoUI provider is `sun-raster` from `moui_sun_renderer::raster()`.
 `sun_cpu` is the existing `moui_sun` raster renderer behind the internal
@@ -601,7 +612,7 @@ physical-device proof is claimed. Run `50657952269` is pre-rebase PR #37
 evidence only; final PR #37 evidence is rebased head `915d744` CI run
 `50794680033` and merged-main CI run `50950272739`.
 
-The Android NDK route also compiles `moui_sun_renderer/gles/native/sun_gles.c`
+The Android NDK route also compiles `moui_sun/gpu/gles/native/sun_gles.c`
 and links it for `arm64-v8a` and `x86_64` against NDK system `libEGL` and
 `libGLESv2`; `build.json` records per-ABI compile/link status. The Android CI
 job runs the GLES proof on the Linux runner as a host simulation labeled
@@ -671,7 +682,7 @@ superiority. The web dimension stays `partial`.
 
 ### IME composition boundary
 
-`moui_sun/input/ime` adds a portable composition contract with immutable
+`moui_sun_renderer/input/ime` adds a portable composition contract with immutable
 `ImeSession` state, typed start/update/commit/cancel/caret/selection/anchor
 commands, grapheme-cluster snapping, shared bidi visual mapping, typed anchor
 absence/invalidity, bounded preedit/segment/buffer limits, typed errors,
@@ -720,10 +731,10 @@ See [ime.md](ime.md) for the model, deterministic rules, typed errors, host
 contract, adapter routes, and exact evidence boundaries.
 
 ```sh
-moon test moui_sun/input/ime/host_engine \
-  moui_sun/input/ime/macos \
-  moui_sun/input/ime/windows \
-  moui_sun/input/ime/linux \
+moon test moui_sun_renderer/input/ime/host_engine \
+  moui_sun_renderer/input/ime/macos \
+  moui_sun_renderer/input/ime/windows \
+  moui_sun_renderer/input/ime/linux \
   tests/ime_core tests/ime_hosts --target native
 moon run tests/ime_proof --target native -- --out artifacts/ime
 moon run tests/ime_hosts_proof --target native -- --out artifacts/ime-hosts

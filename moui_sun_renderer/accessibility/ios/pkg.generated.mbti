@@ -1,0 +1,75 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "wzzc-dev/moui_sun_renderer/accessibility/ios"
+
+import {
+  "moonbitlang/core/debug",
+  "wzzc-dev/moui_sun_renderer/accessibility",
+  "wzzc-dev/moui_sun_renderer/accessibility/host_engine",
+}
+
+// Values
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) enum IosAccessibilityAvailability {
+  NativeReady
+  DeterministicSeam
+  RuntimeUnavailable
+  PortableFallback
+  Disposed
+}
+pub fn IosAccessibilityAvailability::label(Self) -> String
+
+#derive(Eq, @debug.Debug)
+pub(all) struct IosAccessibilityCleanupObservation {
+  code : Int32
+  json : String
+}
+
+pub struct IosAccessibilityHost {
+  mut engine : UInt64
+  mut native_handle : UInt64
+  mut availability : IosAccessibilityAvailability
+  mut reason : String
+  mut disposed : Bool
+  mut published_revision : Int32
+  mut published_tree : @accessibility.AccessibilityTree?
+}
+pub fn IosAccessibilityHost::announcements(Self) -> Array[@accessibility.AccessibilityAnnouncement]
+pub fn IosAccessibilityHost::attach_container(Self, UInt64) -> Result[Unit, @accessibility.AccessibilityHostError]
+pub fn IosAccessibilityHost::availability(Self) -> IosAccessibilityAvailability
+pub fn IosAccessibilityHost::cleanup_state(Self, UInt64) -> IosAccessibilityCleanupObservation
+pub fn IosAccessibilityHost::deterministic() -> Self
+pub fn IosAccessibilityHost::dispose(Self) -> Unit
+pub fn IosAccessibilityHost::engine_handle(Self) -> UInt64
+pub fn IosAccessibilityHost::focus_requests(Self) -> Array[@accessibility.AccessibilityFocusRequest]
+pub fn IosAccessibilityHost::native_handle(Self) -> UInt64
+pub fn IosAccessibilityHost::new() -> Self
+pub fn IosAccessibilityHost::observe_runtime(Self, UInt64) -> IosAccessibilityRuntimeObservation
+pub fn IosAccessibilityHost::probe(Self) -> IosAccessibilityProbe
+pub fn IosAccessibilityHost::published_node_ids(Self) -> Array[String]
+pub fn IosAccessibilityHost::published_revision(Self) -> Int32
+pub fn IosAccessibilityHost::published_tree(Self) -> @accessibility.AccessibilityTree?
+pub fn IosAccessibilityHost::queued_actions(Self) -> Array[@accessibility.AccessibilityPlatformActionRequest]
+pub fn IosAccessibilityHost::reason(Self) -> String
+pub fn IosAccessibilityHost::runtime_unavailable_reason(Self, String) -> String
+pub fn IosAccessibilityHost::stats(Self) -> @host_engine.AccessibilityEngineStats
+pub impl @accessibility.AccessibilityHost for IosAccessibilityHost
+
+#derive(Eq, @debug.Debug)
+pub(all) struct IosAccessibilityProbe {
+  availability : IosAccessibilityAvailability
+  reason : String
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct IosAccessibilityRuntimeObservation {
+  code : Int32
+  json : String
+}
+
+// Type aliases
+
+// Traits

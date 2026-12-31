@@ -22,7 +22,7 @@ write_skipped() {
   "route": "scripts/accessibility-desktop/build-macos.sh",
   "compile": {
     "status": "skipped",
-    "source": "moui_sun/accessibility/macos/native/macos_accessibility.mm",
+    "source": "moui_sun_renderer/accessibility/macos/native/macos_accessibility.mm",
     "archive": "",
     "compiled": false,
     "linked": false,
@@ -58,7 +58,7 @@ write_failed() {
   "route": "scripts/accessibility-desktop/build-macos.sh",
   "compile": {
     "status": "failed",
-    "source": "moui_sun/accessibility/macos/native/macos_accessibility.mm",
+    "source": "moui_sun_renderer/accessibility/macos/native/macos_accessibility.mm",
     "archive": "",
     "compiled": false,
     "linked": false,
@@ -96,10 +96,10 @@ if ! xcrun --find clang++ >/dev/null 2>&1; then
   write_skipped "SKIP: macOS Objective-C++ compiler is unavailable"
 fi
 
-engine_src="moui_sun/accessibility/host_engine/native/accessibility_engine.c"
-engine_hdr_dir="moui_sun/accessibility/host_engine/native"
-shim_src="moui_sun/accessibility/macos/native/macos_accessibility.mm"
-shim_hdr_dir="moui_sun/accessibility/macos/native"
+engine_src="moui_sun_renderer/accessibility/host_engine/native/accessibility_engine.c"
+engine_hdr_dir="moui_sun_renderer/accessibility/host_engine/native"
+shim_src="moui_sun_renderer/accessibility/macos/native/macos_accessibility.mm"
+shim_hdr_dir="moui_sun_renderer/accessibility/macos/native"
 engine_obj="$out/macos-accessibility-engine.o"
 shim_obj="$out/macos-accessibility.o"
 probe_obj="$out/macos-runtime-probe.o"

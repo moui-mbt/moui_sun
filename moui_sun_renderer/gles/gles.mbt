@@ -69,80 +69,6 @@ pub(all) enum SunGlesProofError {
 }
 
 ///|
-#borrow(out)
-extern "C" fn gles_probe_raw(out : Bytes, out_bytes : Int32) -> Int32 = "moui_gles_probe"
-
-///|
-extern "C" fn gles_context_create_raw() -> UInt64 = "moui_gles_context_create"
-
-///|
-#borrow(out)
-extern "C" fn gles_context_info_raw(
-  context : UInt64,
-  out : Bytes,
-  out_bytes : Int32,
-) -> Int32 = "moui_gles_context_info"
-
-///|
-#borrow(vertices, items, shapes, layers, texture, output)
-extern "C" fn gles_draw_proof_raw(
-  context : UInt64,
-  width : Int32,
-  height : Int32,
-  red : Double,
-  green : Double,
-  blue : Double,
-  alpha : Double,
-  vertices : Bytes,
-  vertex_bytes : Int32,
-  items : Bytes,
-  item_bytes : Int32,
-  shapes : Bytes,
-  shape_bytes : Int32,
-  layers : Bytes,
-  layer_bytes : Int32,
-  texture : Bytes,
-  texture_bytes : Int32,
-  texture_width : Int32,
-  texture_height : Int32,
-  output : Bytes,
-  output_bytes : Int32,
-) -> Int32 = "moui_gles_draw_proof"
-
-///|
-#borrow(vertices, items, shapes, layers, texture0, texture1, output)
-extern "C" fn gles_draw_proof_two_raw(
-  context : UInt64,
-  width : Int32,
-  height : Int32,
-  red : Double,
-  green : Double,
-  blue : Double,
-  alpha : Double,
-  vertices : Bytes,
-  vertex_bytes : Int32,
-  items : Bytes,
-  item_bytes : Int32,
-  shapes : Bytes,
-  shape_bytes : Int32,
-  layers : Bytes,
-  layer_bytes : Int32,
-  texture0 : Bytes,
-  texture0_bytes : Int32,
-  texture0_width : Int32,
-  texture0_height : Int32,
-  texture1 : Bytes,
-  texture1_bytes : Int32,
-  texture1_width : Int32,
-  texture1_height : Int32,
-  output : Bytes,
-  output_bytes : Int32,
-) -> Int32 = "moui_gles_draw_proof_two"
-
-///|
-extern "C" fn gles_context_release_raw(context : UInt64) -> Unit = "moui_gles_context_release"
-
-///|
 fn sun_gles_status(code : Int32) -> SunGlesStatus {
   match code {
     1 => SunGlesReady
@@ -166,7 +92,7 @@ fn nul_terminated_utf8(bytes : Bytes) -> String {
 ///|
 pub fn gles_probe() -> SunGlesProbe {
   let info = Bytes::make(768, 0)
-  let code = gles_probe_raw(info, info.length())
+  let code = @gles_engine.gles_probe_raw(info, info.length())
   { status: sun_gles_status(code), info: nul_terminated_utf8(info), }
 }
 
@@ -181,7 +107,7 @@ pub fn gles_context_info(context : UInt64) -> String {
     return ""
   }
   let info = Bytes::make(768, 0)
-  let length = gles_context_info_raw(context, info, info.length())
+  let length = @gles_engine.gles_context_info_raw(context, info, info.length())
   if length <= 0 {
     ""
   } else {
@@ -296,7 +222,7 @@ fn gles_draw_geometry_with_context(
     return Err(SunGlesProofInvalidSize)
   }
   let output = Bytes::make(device_width * device_height * 4, 0)
-  let drawn = gles_draw_proof_raw(
+  let drawn = @gles_engine.gles_draw_proof_raw(
     context,
     device_width,
     device_height,
@@ -370,7 +296,7 @@ fn gles_draw_geometry_two_with_context(
   let shapes = geometry.shapes()
   let layers = geometry.layers()
   let output = Bytes::make(device_width * device_height * 4, 0)
-  let drawn = gles_draw_proof_two_raw(
+  let drawn = @gles_engine.gles_draw_proof_two_raw(
     context,
     device_width,
     device_height,
@@ -450,14 +376,14 @@ pub fn gles_proof_pixels(
   if probe.status != SunGlesReady {
     return Err(SunGlesProofNotReady(probe.status))
   }
-  let context = gles_context_create_raw()
+  let context = @gles_engine.gles_context_create_raw()
   if context == 0UL {
     return Err(SunGlesProofNotReady(SunGlesInitFailed))
   }
   let result = gles_draw_with_context(
     context, width, height, commands, clear, scale_factor,
   )
-  gles_context_release_raw(context)
+  @gles_engine.gles_context_release_raw(context)
   result
 }
 
@@ -499,7 +425,7 @@ pub fn gles_texture_proof_pixels(
   if probe.status != SunGlesReady {
     return Err(SunGlesProofNotReady(probe.status))
   }
-  let context = gles_context_create_raw()
+  let context = @gles_engine.gles_context_create_raw()
   if context == 0UL {
     return Err(SunGlesProofNotReady(SunGlesInitFailed))
   }
@@ -523,7 +449,7 @@ pub fn gles_texture_proof_pixels(
     context, width, height, geometry, clear, scale_factor, texture, texture_width,
     texture_height,
   )
-  gles_context_release_raw(context)
+  @gles_engine.gles_context_release_raw(context)
   result
 }
 

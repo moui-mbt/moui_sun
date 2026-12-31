@@ -1,0 +1,333 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "wzzc-dev/moui_sun_renderer/input/ime"
+
+import {
+  "moonbitlang/core/debug",
+  "wzzc-dev/moui/core",
+  "wzzc-dev/moui_sun/text",
+}
+
+// Values
+pub fn ime_display_text(String, @core.TextRange, String) -> String
+
+pub fn ime_host_error_from_native(String, Int32, String) -> ImeHostError
+
+pub fn ime_json_string(String) -> String
+
+pub fn ime_native_error_kind(Int32) -> String
+
+pub fn ime_slice_text(String, Int32, Int32) -> String
+
+pub fn ime_visual_mapping(String, Int32, @core.TextRange) -> ImeVisualMapping
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) enum ImeAnchor {
+  Absent
+  Invalid(String)
+  Present(ImeAnchorPresent)
+}
+pub fn ImeAnchor::reason(Self) -> String
+pub fn ImeAnchor::rect(Self) -> @core.Rect?
+pub fn ImeAnchor::status(Self) -> ImeAnchorStatus
+pub fn ImeAnchor::status_label(Self) -> String
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ImeAnchorPresent {
+  rect : @core.Rect
+  from_selection : Bool
+  visual_caret_index : Int32
+  visual_selection_start : Int32
+  visual_selection_end : Int32
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ImeAnchorRequest {
+  revision : Int32
+  geometry : ImeGeometry
+}
+pub fn ImeAnchorRequest::new(revision~ : Int32, geometry~ : ImeGeometry) -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) enum ImeAnchorStatus {
+  Absent
+  Invalid(String)
+  Present
+}
+pub fn ImeAnchorStatus::label(Self) -> String
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ImeCaretRequest {
+  revision : Int32
+  offset : Int32
+}
+pub fn ImeCaretRequest::new(revision~ : Int32, offset~ : Int32) -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) enum ImeCommand {
+  Start(Int32)
+  Update(ImeUpdateCommand)
+  Commit(Int32)
+  CommitText(ImeCommitTextCommand)
+  Cancel(Int32)
+  CaretRequest(ImeCaretRequest)
+  SelectionRequest(ImeSelectionRequest)
+  AnchorRequest(ImeAnchorRequest)
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ImeCommitTextCommand {
+  revision : Int32
+  text : String
+}
+pub fn ImeCommitTextCommand::new(revision~ : Int32, text~ : String) -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ImeCompositionOrigin {
+  committed_text : String
+  caret_offset : Int32
+  selection : @core.TextRange
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum ImeError {
+  BufferTooLarge(Int32, Int32)
+  PreeditTooLong(Int32, Int32)
+  TooManySegments(Int32, Int32)
+  InvalidRange(Int32, Int32, Int32)
+  InvalidSegmentRange(Int32, Int32, Int32)
+  InactiveComposition
+  AlreadyActive
+  StaleRevision(Int32, Int32)
+  InvalidLimits(String)
+}
+pub fn ImeError::kind(Self) -> String
+pub fn ImeError::message(Self) -> String
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ImeGeometry {
+  available : Bool
+  text : String
+  caret_rect : @core.Rect?
+  selection_rects : Array[@core.Rect]
+}
+pub fn ImeGeometry::from_paragraph_layout(@core.TextParagraphLayoutResult, @core.TextRange) -> Self
+pub fn ImeGeometry::new(@core.Rect?, selection_rects? : Array[@core.Rect], text~ : String) -> Self
+pub fn ImeGeometry::unavailable() -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) enum ImeHostAvailability {
+  NativeReady
+  DeterministicSeam
+  RuntimeUnavailable
+  PortableFallback
+  Disposed
+}
+pub fn ImeHostAvailability::label(Self) -> String
+
+#derive(Eq, @debug.Debug)
+pub(all) enum ImeHostError {
+  UnsupportedHost(String)
+  Disposed(String)
+  Core(ImeError)
+  InvalidPlatformEvent(String, String)
+  NativeUnavailable(String, String)
+  NativeInvalidGeometry(String, String)
+  NativeLimit(String, String, String)
+  NativeRejected(String, String)
+}
+pub fn ImeHostError::kind(Self) -> String
+pub fn ImeHostError::message(Self) -> String
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ImeHostProbe {
+  availability : ImeHostAvailability
+  reason : String
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ImeLimits {
+  max_preedit_length : Int32
+  max_segment_count : Int32
+  max_buffer_length : Int32
+}
+pub fn ImeLimits::default() -> Self
+pub fn ImeLimits::new(max_preedit_length? : Int32, max_segment_count? : Int32, max_buffer_length? : Int32) -> Self
+pub fn ImeLimits::validate(Self) -> Bool
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ImeNativeEvent {
+  kind : ImePlatformEventKind
+  text : String
+  caret_position : Int32?
+  selected_start : Int32?
+  selected_end : Int32?
+  segments : Array[ImeSegment]
+  raw_code : Int32
+}
+pub fn ImeNativeEvent::new(kind~ : ImePlatformEventKind, raw_code~ : Int32, text? : String, caret_position? : Int32?, selected_start? : Int32?, selected_end? : Int32?, segments? : Array[ImeSegment]) -> Self
+pub fn ImeNativeEvent::to_json(Self) -> String
+
+#derive(Eq, @debug.Debug)
+pub(all) enum ImePlatformEventKind {
+  Start
+  Update
+  Commit
+  Cancel
+  EndComposition
+  SelectedRange
+  Anchor
+  Unknown
+}
+pub fn ImePlatformEventKind::code(Self) -> Int32
+pub fn ImePlatformEventKind::label(Self) -> String
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ImeSegment {
+  start : Int32
+  end : Int32
+  style : ImeSegmentStyle
+}
+pub fn ImeSegment::new(start~ : Int32, end~ : Int32, style? : ImeSegmentStyle) -> Self
+pub fn ImeSegment::normalized(Self) -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) enum ImeSegmentStyle {
+  Underline
+  WavyUnderline
+  Highlight
+}
+pub fn ImeSegmentStyle::label(Self) -> String
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ImeSelectionRequest {
+  revision : Int32
+  start : Int32
+  end : Int32
+}
+pub fn ImeSelectionRequest::new(revision~ : Int32, start~ : Int32, end~ : Int32) -> Self
+
+pub struct ImeSession {
+  limits : ImeLimits
+  mut state : ImeSessionState
+  mut origin : ImeCompositionOrigin?
+}
+pub fn ImeSession::apply(Self, ImeCommand) -> Result[ImeSessionState, ImeError]
+pub fn ImeSession::cancel_composition(Self, Int32) -> Result[ImeSessionState, ImeError]
+pub fn ImeSession::commit_composition(Self, Int32) -> Result[ImeSessionState, ImeError]
+pub fn ImeSession::commit_text(Self, Int32, String) -> Result[ImeSessionState, ImeError]
+pub fn ImeSession::limits(Self) -> ImeLimits
+pub fn ImeSession::new() -> Self
+pub fn ImeSession::origin(Self) -> ImeCompositionOrigin?
+pub fn ImeSession::report_json(Self) -> String
+pub fn ImeSession::request_anchor(Self, Int32, ImeGeometry) -> Result[ImeSessionState, ImeError]
+pub fn ImeSession::request_caret(Self, Int32, Int32) -> Result[ImeSessionState, ImeError]
+pub fn ImeSession::request_selection(Self, Int32, Int32, Int32) -> Result[ImeSessionState, ImeError]
+pub fn ImeSession::revision(Self) -> Int32
+pub fn ImeSession::start_composition(Self, Int32) -> Result[ImeSessionState, ImeError]
+pub fn ImeSession::state(Self) -> ImeSessionState
+pub fn ImeSession::summary(Self) -> ImeStateSummary
+pub fn ImeSession::update_preedit(Self, Int32, String, Array[ImeSegment], Int32?) -> Result[ImeSessionState, ImeError]
+pub fn ImeSession::with_document(text~ : String, caret_offset~ : Int32, selection~ : @core.TextRange, limits? : ImeLimits) -> Result[Self, ImeError]
+pub fn ImeSession::with_limits(ImeLimits) -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ImeSessionState {
+  revision : Int32
+  committed_text : String
+  display_text : String
+  caret_offset : Int32
+  selection : @core.TextRange
+  active : Bool
+  composition_target : @core.TextRange
+  composition_range : @core.TextRange
+  preedit : String
+  segments : Array[ImeSegment]
+  caret_in_preedit : Int32?
+  anchor : ImeAnchor
+  visual : ImeVisualMapping
+}
+pub fn ImeSessionState::summary(Self) -> ImeStateSummary
+pub fn ImeSessionState::to_json(Self) -> String
+pub fn ImeSessionState::to_report_json(Self) -> String
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ImeStateDiff {
+  from_revision : Int32
+  to_revision : Int32
+  changed : Bool
+  text_changed : Bool
+  caret_changed : Bool
+  selection_changed : Bool
+  composition_changed : Bool
+  preedit_changed : Bool
+  segments_changed : Bool
+  anchor_changed : Bool
+  visual_changed : Bool
+}
+pub fn ImeStateDiff::between(ImeSessionState, ImeSessionState) -> Self
+pub fn ImeStateDiff::to_json(Self) -> String
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ImeStateSummary {
+  revision : Int32
+  active : Bool
+  committed_length : Int32
+  display_length : Int32
+  caret_offset : Int32
+  selection_start : Int32
+  selection_end : Int32
+  composition_target_start : Int32
+  composition_target_end : Int32
+  composition_start : Int32
+  composition_end : Int32
+  preedit_length : Int32
+  segment_count : Int32
+  caret_in_preedit : Int32?
+  anchor_status : String
+  anchor_reason : String
+  visual_caret_index : Int32
+  visual_selection_start : Int32
+  visual_selection_end : Int32
+}
+pub fn ImeStateSummary::to_json(Self) -> String
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ImeUpdateCommand {
+  revision : Int32
+  preedit : String
+  segments : Array[ImeSegment]
+  caret_in_preedit : Int32?
+}
+pub fn ImeUpdateCommand::new(revision~ : Int32, preedit~ : String, segments? : Array[ImeSegment], caret_in_preedit? : Int32?) -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ImeVisualMapping {
+  visual_text : String
+  caret_visual_index : Int32
+  selection_visual_start : Int32
+  selection_visual_end : Int32
+  base_direction : @text.TextDirection
+  visual_order_differs : Bool
+}
+
+// Type aliases
+
+// Traits
+pub(open) trait ImeCompositionHost {
+  fn ime_host_name(Self) -> String
+  fn ime_host_supported(Self) -> Bool
+  fn ime_host_probe(Self) -> ImeHostProbe
+  fn ime_host_apply(Self, ImeCommand) -> Result[ImeSessionState, ImeHostError]
+  fn ime_host_state(Self) -> ImeSessionState
+  fn ime_host_revision(Self) -> Int32
+  fn ime_host_report_json(Self) -> String
+  fn ime_host_reset_document(Self, String, Int32, @core.TextRange, ImeLimits) -> Result[ImeSessionState, ImeHostError]
+  fn ime_host_set_surface_geometry(Self, Double, Double, Double) -> Result[Unit, ImeHostError]
+  fn ime_host_anchor_to_screen(Self, @core.Rect) -> Result[@core.Rect, ImeHostError]
+  fn ime_host_ingest_native_event(Self, ImeNativeEvent) -> Result[ImeSessionState, ImeHostError]
+  fn ime_host_ingest_raw_event(Self, Int32, Int32, String, Int32?, Int32?, Int32?, Array[ImeSegment]) -> Result[ImeSessionState, ImeHostError]
+  fn ime_host_dispose(Self) -> Unit
+}
