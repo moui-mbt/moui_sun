@@ -1082,9 +1082,12 @@ static bool queryHostProviderFacts(BridgeGuard &bridge,
                         &observation.valueHostRawElementProviderHr};
   for (size_t index = 0; index < 3; index++) {
     ComRef<IRawElementProviderSimple> child;
-    child.attach(moui_windows_a11y_native_provider_for_node(
-        rootHandle, reinterpret_cast<const uint8_t *>(nodeIds[index]),
-        static_cast<int32_t>(strlen(nodeIds[index]))));
+    IRawElementProviderSimple *childProvider =
+        reinterpret_cast<IRawElementProviderSimple *>(
+            static_cast<uintptr_t>(moui_windows_a11y_native_provider_for_node(
+                rootHandle, reinterpret_cast<const uint8_t *>(nodeIds[index]),
+                static_cast<int32_t>(strlen(nodeIds[index])))));
+    child.attach(childProvider);
     if (child.get() == NULL) {
       error = "moui_windows_a11y_native_provider_for_node(" +
               std::string(nodeIds[index]) + ") returned null";
@@ -1874,7 +1877,9 @@ static bool validateClientIpcBasics(
   return true;
 }
 
-class HostRootWrapper : public IRawElementProviderFragmentRoot {
+class HostRootWrapper : public IRawElementProviderFragmentRoot,
+                        public IRawElementProviderFragment,
+                        public IRawElementProviderSimple {
  public:
   explicit HostRootWrapper(IRawElementProviderSimple *ownedRootProvider)
       : refCount(1),
@@ -1926,7 +1931,7 @@ class HostRootWrapper : public IRawElementProviderFragmentRoot {
     *ppv = NULL;
     if (IsEqualIID(riid, IID_IUnknown)) {
       *ppv = static_cast<IUnknown *>(
-          static_cast<IRawElementProviderSimple *>(this));
+          static_cast<IRawElementProviderFragmentRoot *>(this));
     } else if (IsEqualIID(riid, IID_IRawElementProviderSimple)) {
       *ppv = static_cast<IRawElementProviderSimple *>(this);
     } else if (IsEqualIID(riid, IID_IRawElementProviderFragment)) {
@@ -2023,12 +2028,12 @@ class HostRootWrapper : public IRawElementProviderFragmentRoot {
     return S_OK;
   }
 
-  HRESULT STDMETHODCALLTYPE ElementFromPoint(
+  HRESULT STDMETHODCALLTYPE ElementProviderFromPoint(
       double x, double y, IRawElementProviderFragment **pRetVal) override {
     if (underlyingFragmentRoot.get() == NULL) {
       return E_FAIL;
     }
-    return underlyingFragmentRoot.get()->ElementFromPoint(x, y, pRetVal);
+    return underlyingFragmentRoot.get()->ElementProviderFromPoint(x, y, pRetVal);
   }
 
   HRESULT STDMETHODCALLTYPE GetFocus(
