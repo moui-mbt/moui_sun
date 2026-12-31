@@ -285,9 +285,35 @@ artifact `moui-sun-android-proof` `18346312315` (2504646 bytes, sha256
 `162db0679476380feb520c0a6393a4b1cb5fb496d342c15935e81cce8bf122aa`) captured
 that failed run. A boot-time configuration-change relaunch destroyed the first
 Activity's Surface and views while the process-wide guards kept proof work on
-them; the relaunch-safe route above corrects that lifecycle failure, and fresh
-CI at the corrected head is pending. No Android runtime pass, repeat identity,
-or promotion is claimed until a validator-clean fresh artifact exists.
+them; the relaunch-safe route above corrects that lifecycle failure.
+
+PR #151 CI run `53020865371` attempt 1 at the corrected head
+`176ca87f230b4daa1b0b2e795e5a2e6f8bc3c320` (base
+`acc9bb467b2064b569204d518ddd2aa26f5c18e0`) completed success
+2026-12-31T19:16:25Z with all six jobs green; Android job `164173490972`
+succeeded 18:55:33Z-19:16:24Z with all 30 steps success, including step 19 APK
+build 19:00:59Z-19:01:12Z and step 21 managed emulator proof 19:01:12Z-19:16:16Z.
+The emulator run timed out before boot after 901s (`sys.boot_completed=1` not
+reached within 900s, `accelerationMode=tcg-software`), so it is an honest
+boot-timeout SKIP, not a runtime pass. Artifact `moui-sun-android-device-proof`
+`18353661830` (383820 bytes, sha256
+`396346378bc4348421210f136c572d9c73662472c0398c75f825437acc57c689`, created
+19:16:20Z) contains `device-proof.json` (1642 bytes, sha256
+`78e45757db0e309c0d54c4217d9e2c9dbd48df00611bd7794c49b4458021c9ef`, status
+`skipped`, boot timeout, null checksum/readback/presentation/text fields) and
+`accessibility-proof.json` (1380 bytes, sha256
+`fb9d190a0d2272fd394bc0a69fb29954825b8efa50ff597eda66299df3012ab9`, status
+`skipped`, `passes: 0`, `rawReportCount: 0`, `runtimeObserved: false`,
+`repeatIdentity: null`, `observation: null`); `accessibility-proof.logcat-filtered.txt`
+is 0 bytes (sha256
+`e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855`) and both
+device logcat files are 66814 bytes (sha256
+`18efbb93009846d2a36db89cd60628c27f9c14a2020620b19bae274d723ea145`). Companion
+artifact `moui-sun-android-proof` `18353766703` (2514922 bytes, sha256
+`bb4f7054f97bfe3d7c7a4c319356ba25c294235b09b4304e408a0014a75e833b`, created
+19:16:18Z) records build/JVM/APK/GLES passes only, not emulator presentation or
+accessibility runtime evidence. No Android runtime pass, repeat identity,
+presentation, or promotion is claimed; accessibility remains `partial`.
 
 `write-accessibility-proof.mjs` requires exactly one raw tag per pass and one
 final tag, validates the provider observation, and accepts a pass or an honest

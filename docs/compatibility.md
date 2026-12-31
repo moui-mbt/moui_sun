@@ -645,9 +645,24 @@ both provider passes returned status `1` with null observation
 `162db0679476380feb520c0a6393a4b1cb5fb496d342c15935e81cce8bf122aa`). The
 checked-in fix declares the 18-flag manifest `configChanges` set and fails
 closed on stale/detached Surface or View with concrete provider-stage/raw-report
-diagnostics. Fresh exact-head CI is pending, so Android accessibility runtime
-observation remains failed/unobserved rather than passed; the route does not
-claim TalkBack,
+diagnostics. At the corrected head `176ca87f230b4daa1b0b2e795e5a2e6f8bc3c320`
+(base `acc9bb467b2064b569204d518ddd2aa26f5c18e0`), PR #151 CI run `53020865371`
+attempt 1 completed success 2026-12-31T19:16:25Z with all six jobs green;
+Android job `164173490972` succeeded 18:55:33Z-19:16:24Z with all 30 steps
+success, including APK build step 19 (19:00:59Z-19:01:12Z) and managed emulator
+proof step 21 (19:01:12Z-19:16:16Z). Step 21 was an honest boot-timeout SKIP,
+not a runtime pass: `sys.boot_completed=1` was not reached within 900s
+(`bootDurationSeconds=901`, `accelerationMode=tcg-software`), so
+`device-proof.json` and `accessibility-proof.json` are both `status: skipped`
+with accessibility `passes: 0`, `rawReportCount: 0`, `runtimeObserved: false`,
+`repeatIdentity: null`, `observation: null`, and device checksum/presentation/
+readback/text fields null. Artifact `moui-sun-android-device-proof` `18353661830`
+(383820 bytes, sha256
+`396346378bc4348421210f136c572d9c73662472c0398c75f825437acc57c689`) captures
+the SKIP, while companion `moui-sun-android-proof` `18353766703` (2514922 bytes,
+sha256 `bb4f7054f97bfe3d7c7a4c319356ba25c294235b09b4304e408a0014a75e833b`)
+records build/JVM/APK/GLES passes only. Android accessibility runtime
+observation remains honest boot-timeout unobserved rather than passed; the route does not claim TalkBack,
 AccessibilityService binding, Accessibility Inspector/XCTest UI automation,
 screen-reader delivery, physical-device L3, or full mobile accessibility
 parity. `accessibility` remains `partial` and Android/HarmonyOS capability

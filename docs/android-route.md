@@ -80,8 +80,25 @@ Activity's Surface/views while process-wide guards kept proof work on them.
 The checked-in lifecycle correction declares the 18-flag `android:configChanges`
 set, resets per-Activity surface state, fails closed on stale/detached
 Surface/views while preserving the primary failure stage, and surfaces concrete
-provider stages. Fresh exact-head CI is pending; no Android runtime pass or
-promotion is claimed from the failed run.
+provider stages. PR #151 CI run `53020865371` attempt 1 (base
+`acc9bb467b2064b569204d518ddd2aa26f5c18e0`, head
+`176ca87f230b4daa1b0b2e795e5a2e6f8bc3c320`, created 2026-12-31T18:55:30Z,
+completed success 19:16:25Z) then passed all six jobs; Android job
+`164173490972` succeeded 18:55:33Z-19:16:24Z with all 30 steps green, including
+step 19 APK build 19:00:59Z-19:01:12Z and step 21 managed emulator proof
+19:01:12Z-19:16:16Z. The emulator run was an honest boot-timeout SKIP, not a
+runtime pass: `sys.boot_completed=1` was not reached within 900s
+(`bootDurationSeconds=901`, `accelerationMode=tcg-software`), so
+`device-proof.json` and `accessibility-proof.json` are both `status: skipped`
+with package/activity/checksum/readback/presentation/text fields null and
+accessibility `passes: 0`, `rawReportCount: 0`, `runtimeObserved: false`,
+`repeatIdentity: null`, and `observation: null`. Artifact
+`moui-sun-android-device-proof` `18353661830` (383820 bytes, sha256
+`396346378bc4348421210f136c572d9c73662472c0398c75f825437acc57c689`) captures
+the SKIP reports; companion `moui-sun-android-proof` `18353766703` (2514922
+bytes, sha256 `bb4f7054f97bfe3d7c7a4c319356ba25c294235b09b4304e408a0014a75e833b`)
+records build/JVM/APK/GLES passes only. No Android runtime pass, checksum,
+presentation, or promotion is claimed.
 
 The NDK route now also compiles and links the internal GLES backend for
 `arm64-v8a` and `x86_64` against NDK system `libEGL`/`libGLESv2`, and the CI
@@ -565,10 +582,26 @@ the render proof and the two accessibility passes failed closed after the
 relaunch lifecycle fault described above. The resulting report had provider
 status `1`, `repeatIdentity=false`, `runtimeObserved=false`, and null
 observation; no passed pair, runtime checksum, or repeat identity exists yet.
-Fresh CI after the relaunch-safe correction is pending. It does not claim
-TalkBack, AccessibilityService binding, Accessibility Inspector/XCTest UI
-automation, screen-reader delivery, physical-device L3, or full mobile
-accessibility parity.
+At the relaunch-corrected head `176ca87f230b4daa1b0b2e795e5a2e6f8bc3c320`,
+PR #151 CI run `53020865371` attempt 1 passed all six jobs at 19:16:25Z; Android
+job `164173490972` succeeded at 19:16:24Z with all 30 steps green, including
+step 19 APK build and step 21 managed emulator proof. Step 21 was an honest
+boot-timeout SKIP (`sys.boot_completed=1` not reached within 900s, 901s
+elapsed, `tcg-software`), not runtime evidence: device `1642` bytes (sha256
+`78e45757db0e309c0d54c4217d9e2c9dbd48df00611bd7794c49b4458021c9ef`) and
+accessibility `1380` bytes (sha256
+`fb9d190a0d2272fd394bc0a69fb29954825b8efa50ff597eda66299df3012ab9`) are both
+`status: skipped`; accessibility has `passes: 0`, `rawReportCount: 0`,
+`runtimeObserved: false`, `repeatIdentity: null`, and `observation: null`, while
+device checksum/presentation/readback/text fields remain null. Artifact
+`moui-sun-android-device-proof` `18353661830` (sha256
+`396346378bc4348421210f136c572d9c73662472c0398c75f825437acc57c689`) captures
+those SKIP reports, and companion `moui-sun-android-proof` `18353766703`
+(sha256 `bb4f7054f97bfe3d7c7a4c319356ba25c294235b09b4304e408a0014a75e833b`)
+records build/JVM/APK/GLES passes only. It does not claim TalkBack,
+AccessibilityService binding, Accessibility Inspector/XCTest UI automation,
+screen-reader delivery, physical-device L3, or full mobile accessibility
+parity.
 
 ## Host-simulated GLES proof
 

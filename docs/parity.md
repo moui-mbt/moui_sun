@@ -212,9 +212,23 @@ but failed closed after a boot-time relaunch destroyed the first Activity's
 Surface/views: render status was `4` with 0x0 PixelCopy and both provider passes
 returned status `1` (Android job `164114818145`, artifacts
 `moui-sun-android-device-proof` `18345699071` and
-`moui-sun-android-proof` `18346312315`). The checked-in manifest
-`configChanges` and relaunch-safe surface/view/provider-stage correction awaits
-fresh CI; no Android runtime pass or repeat identity is recorded yet.
+`moui-sun-android-proof` `18346312315`). At the relaunch-corrected head
+`176ca87f230b4daa1b0b2e795e5a2e6f8bc3c320`, PR #151 CI run `53020865371`
+attempt 1 (base `acc9bb467b2064b569204d518ddd2aa26f5c18e0`) completed success
+2026-12-31T19:16:25Z with all six jobs green; Android job `164173490972`
+succeeded 18:55:33Z-19:16:24Z with all 30 steps green, including APK build and
+managed emulator proof steps. The emulator step was an honest boot-timeout SKIP,
+not a runtime pass: `sys.boot_completed=1` was not reached within 900s
+(`bootDurationSeconds=901`, `tcg-software`), so `device-proof.json` and
+`accessibility-proof.json` are both `status: skipped` with accessibility
+`passes: 0`, `rawReportCount: 0`, `runtimeObserved: false`, `repeatIdentity: null`,
+`observation: null`, and device checksum/presentation/readback/text fields null.
+Artifact `moui-sun-android-device-proof` `18353661830` (sha256
+`396346378bc4348421210f136c572d9c73662472c0398c75f825437acc57c689`) captures
+the SKIP reports, while companion `moui-sun-android-proof` `18353766703`
+(sha256 `bb4f7054f97bfe3d7c7a4c319356ba25c294235b09b4304e408a0014a75e833b`)
+records build/JVM/APK/GLES passes only; no Android runtime pass or repeat identity
+is recorded.
 
 This evidence covers portable semantics, checked-in desktop adapter routes,
 deterministic host-engine seams, and reproducible build/link reports. Historical
@@ -237,8 +251,11 @@ simulator UIKit query/activation round trip with repeat digest
 cleanup; it is not VoiceOver, inspector, screen reader, or physical-device L3
 evidence. The Android provider route is checked in and wired into the managed
 emulator proof with a distinct report/validator, but hosted CI provider
-runtime evidence is limited to failing-closed run `53003354331`; fresh CI after
-the relaunch correction is pending. TalkBack, AccessibilityService,
+runtime evidence consists of failing-closed run `53003354331` and an honest
+boot-timeout SKIP in corrected-head run `53020865371` (Android job
+`164173490972`, device artifact `18353661830`, reports `status: skipped`,
+`passes: 0`, `runtimeObserved: false`, `repeatIdentity: null`, `observation: null`);
+no runtime pass exists. TalkBack, AccessibilityService,
 inspector, screen-reader, physical-device L3, and full mobile accessibility
 parity are not claimed. HarmonyOS ArkUI remains future work. The matrix and
 scorecard keep accessibility `partial`; the platform capability cells remain
