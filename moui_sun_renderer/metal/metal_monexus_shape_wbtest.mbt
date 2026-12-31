@@ -100,6 +100,27 @@ test "monexus shape family builds every op as an item" {
 }
 
 ///|
+/// The same family at the HiDPI factor MoNexus runs on a Retina display:
+/// scissor rects and glyph quads must stay in logical coordinates until the
+/// scale is applied exactly once, or the clip scope and every rounded
+/// control shrink or vanish at 2.0.
+test "monexus shape family survives scale_factor 2.0" {
+  let report = metal_frame_report(
+    commands=monexus_shape_commands(),
+    width=1280.0,
+    height=800.0,
+    scale_factor=2.0,
+    text_engine=native_noop_text_engine(),
+  )
+  println(
+    "monexus shape report hidpi items=\{report.items} vertices=\{report.vertices} clipped=\{report.clipped_away} approximated=\{report.approximated_clips} dropped_runs=\{report.text_runs_dropped}",
+  )
+  assert_true(report.items >= 5, msg="HiDPI shape family built too few items")
+  assert_eq(report.clipped_away, 0)
+  assert_eq(report.text_runs_dropped, 2)
+}
+
+///|
 test "monexus shape family keeps text with the CoreText engine" {
   if !coretext_probe_available() {
     return
