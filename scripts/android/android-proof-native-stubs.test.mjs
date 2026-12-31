@@ -198,3 +198,32 @@ test("gradient and composite stubs are present in the proof native-stub declarat
     "moui_sun/graphics/moon.pkg must declare both kernels as native-stubs",
   );
 });
+
+test("Android provider Java sources avoid invalid C-style void casts", () => {
+  const provider = readFileSync(
+    join(dir, "harness", "SunAccessibilityNodeProvider.java"),
+    "utf8",
+  );
+  const activity = readFileSync(
+    join(dir, "harness", "DeviceProofActivity.java"),
+    "utf8",
+  );
+  for (const [name, source] of [
+    ["SunAccessibilityNodeProvider.java", provider],
+    ["DeviceProofActivity.java", activity],
+  ]) {
+    assert.ok(
+      !/\b\(\s*void\s*\)/.test(source),
+      `${name} must not contain C-style (void) casts rejected by javac`,
+    );
+  }
+  assert.ok(
+    provider.includes("extends AccessibilityNodeProvider"),
+    "the Android provider must be a real AccessibilityNodeProvider subclass",
+  );
+  assert.ok(
+    provider.includes("new View.AccessibilityDelegate()")
+      && provider.includes("setAccessibilityDelegate"),
+    "the Android provider must attach through a real View accessibility delegate",
+  );
+});

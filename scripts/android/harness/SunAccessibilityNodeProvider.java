@@ -543,8 +543,7 @@ public final class SunAccessibilityNodeProvider
   }
 
   private ActionObservation observeAction(int nodeIndex, int actionCode,
-      Bundle arguments, int revision, String label) {
-    int nodeCountBefore = nativeActionRequestCount(engineHandle);
+      Bundle arguments, int revision) {
     boolean returned;
     if (revision == snapshotRevision) {
       returned = performAction(nodeIndex + 1, actionCode, arguments);
@@ -561,8 +560,6 @@ public final class SunAccessibilityNodeProvider
     observation.engineReason = lastActionReason;
     observation.queueCountAfter = nativeActionRequestCount(engineHandle);
     observation.attemptedRevision = revision;
-    (void)nodeCountBefore;
-    (void)label;
     return observation;
   }
 
@@ -743,14 +740,13 @@ public final class SunAccessibilityNodeProvider
         AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,
         "Ada Lovelace");
     ActionObservation press = observeAction(
-        1, AccessibilityNodeInfo.ACTION_CLICK, null, snapshotRevision,
-        "save click");
+        1, AccessibilityNodeInfo.ACTION_CLICK, null, snapshotRevision);
     ActionObservation focus = observeAction(
         3, AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null,
-        snapshotRevision, "field focus");
+        snapshotRevision);
     ActionObservation setText = observeAction(
         3, AccessibilityNodeInfo.ACTION_SET_TEXT, setTextArguments,
-        snapshotRevision, "field set text");
+        snapshotRevision);
     expect(errors, "actions", press.providerReturned
         && press.engineStatus == 0 && press.queueCountAfter == 1,
         "save click expected provider true, engine status 0, queue 1");
@@ -764,17 +760,13 @@ public final class SunAccessibilityNodeProvider
     int queueAfterSupported = nativeActionRequestCount(engineHandle);
 
     ActionObservation unsupportedToggle = observeAction(
-        4, AccessibilityNodeInfo.ACTION_CHECK, null, snapshotRevision,
-        "checkbox unsupported check");
+        4, AccessibilityNodeInfo.ACTION_CHECK, null, snapshotRevision);
     ActionObservation disabledClick = observeAction(
-        5, AccessibilityNodeInfo.ACTION_CLICK, null, snapshotRevision,
-        "disabled click");
+        5, AccessibilityNodeInfo.ACTION_CLICK, null, snapshotRevision);
     ActionObservation missingValue = observeAction(
-        3, AccessibilityNodeInfo.ACTION_SET_TEXT, null, snapshotRevision,
-        "field missing set text value");
+        3, AccessibilityNodeInfo.ACTION_SET_TEXT, null, snapshotRevision);
     ActionObservation stale = observeAction(
-        1, AccessibilityNodeInfo.ACTION_CLICK, null, snapshotRevision - 1,
-        "stale save click");
+        1, AccessibilityNodeInfo.ACTION_CLICK, null, snapshotRevision - 1);
     expect(errors, "actions", !unsupportedToggle.providerReturned
         && unsupportedToggle.engineStatus == 5
         && unsupportedToggle.queueCountAfter == queueAfterSupported,
