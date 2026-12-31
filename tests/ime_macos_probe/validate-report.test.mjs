@@ -14,6 +14,7 @@ import {
   CHECKSUM_ALGORITHM,
   CHECKSUM_SCOPE,
   EVIDENCE_BOUNDARY,
+  MAX_SELECTION_ATTEMPTS,
   PASSED_CLAIMS,
   PASSED_REASON,
   REPORT_KIND,
@@ -50,6 +51,7 @@ import {
   makeNoSourceSkipEvidence,
   makeObservation,
   makePassedReport,
+  makePinyinSourceDescriptor,
   makeRawFailed,
   makeRawPassed,
   makeRawSkippedNoSource,
@@ -978,7 +980,9 @@ test("accepts input-source SKIP after failed selection attempts and rejects inco
   };
   const skipEvidence = makeNoSourceSkipEvidence({
     reasonDetail:
-      "no composition-capable macOS TIS input source could be selected; candidate selection failed with OSStatus 9",
+      "no composition-capable macOS TIS input source could be selected after a bounded attempt on " +
+      pinyin.sourceId +
+      " (OSStatus 9)",
     compositionCandidates: [pinyin],
     selectionAttempts: [failedAttempt],
     enableRestores: [
@@ -1070,6 +1074,269 @@ test("accepts input-source SKIP after failed selection attempts and rejects inco
   );
 });
 
+test("accepts a bounded multi-attempt selection SKIP with accumulated restore accounting", () => {
+  const kana = makeJapaneseSourceDescriptor({
+    sourceId: "com.apple.inputmethod.Kotoeri.KanaTyping.Japanese",
+    modeId: "com.apple.inputmethod.Kotoeri.KanaTyping.Japanese",
+    bundleId: "com.apple.inputmethod.Kotoeri.KanaTyping.Japanese",
+  });
+  const romaji = makeJapaneseSourceDescriptor();
+  const pinyin = makePinyinSourceDescriptor();
+  const failedAttempt = ({
+    sourceId,
+    modeId,
+    parentId,
+    parentWasEnabled,
+    parentEnableAttempted,
+    parentEnableStatus,
+    selectStatus,
+  }) => ({
+    sourceId,
+    modeId,
+    parentId,
+    parentWasEnabled,
+    parentEnableAttempted,
+    parentEnableStatus,
+    modeWasEnabled: false,
+    modeEnableAttempted: true,
+    modeEnableStatus: 0,
+    selectAttempted: true,
+    selectStatus,
+    selectedVerified: false,
+    currentRestoreAttempted: false,
+    currentRestoreStatus: null,
+    currentRestoreVerified: false,
+    detail: `TISSelectInputSource returned OSStatus ${selectStatus}; source not selected`,
+  });
+  const attempts = [
+    failedAttempt({
+      sourceId: romaji.sourceId,
+      modeId: romaji.modeId,
+      parentId: romaji.parentId,
+      parentWasEnabled: false,
+      parentEnableAttempted: true,
+      parentEnableStatus: 0,
+      selectStatus: -50,
+    }),
+    failedAttempt({
+      sourceId: pinyin.sourceId,
+      modeId: pinyin.modeId,
+      parentId: pinyin.parentId,
+      parentWasEnabled: false,
+      parentEnableAttempted: true,
+      parentEnableStatus: 0,
+      selectStatus: 9,
+    }),
+    failedAttempt({
+      sourceId: kana.sourceId,
+      modeId: kana.modeId,
+      parentId: kana.parentId,
+      parentWasEnabled: true,
+      parentEnableAttempted: false,
+      parentEnableStatus: null,
+      selectStatus: -50,
+    }),
+  ];
+  const enableRestores = [
+    kana.sourceId,
+    pinyin.sourceId,
+    pinyin.parentId,
+    romaji.sourceId,
+    romaji.parentId,
+  ].map(sourceId => ({
+    sourceId,
+    disableAttempted: true,
+    disableStatus: 0,
+    restoredEnabled: false,
+  }));
+  const reasonDetail =
+    "no composition-capable macOS TIS input source could be selected after 3 bounded candidate attempts: " +
+    attempts
+      .map(
+        attempt =>
+          `${attempt.sourceId} (OSStatus ${attempt.selectStatus}, selectedVerified=false)`,
+      )
+      .join("; ");
+  const skipEvidence = makeNoSourceSkipEvidence({
+    reasonDetail,
+    compositionCandidates: [kana, romaji, pinyin],
+    selectionAttempts: attempts,
+    enableRestores,
+  });
+  const report = makeSkippedNoSourceReport({
+    skipEvidence,
+    reason: `SKIP: ${reasonDetail}`,
+  });
+  const validated = validateReportObject(report);
+  assert.equal(validated.status, "skipped");
+  assert.equal(validated.stage, "input-source");
+  assert.equal(validated.skipEvidence.selectionAttempts.length, 3);
+  assert.equal(
+    validated.skipEvidence.selectionAttempts.every(
+      attempt => attempt.selectedVerified === false,
+    ),
+    true,
+  );
+  assert.equal(validated.skipEvidence.enableRestores.length, 5);
+  assert.deepEqual(
+    validated.skipEvidence.enableRestores.map(restore => restore.sourceId),
+    enableRestores.map(restore => restore.sourceId),
+  );
+
+  const incompleteSkipEvidence = clone(skipEvidence);
+  incompleteSkipEvidence.selectionAttempts = [clone(attempts[0])];
+  incompleteSkipEvidence.enableRestores = [
+    enableRestores[3],
+    enableRestores[4],
+  ].map(clone);
+  expectValidationError(
+    makeSkippedNoSourceReport({
+      skipEvidence: incompleteSkipEvidence,
+      reason: `SKIP: ${incompleteSkipEvidence.reasonDetail}`,
+    }),
+    /attempt every candidate in the bounded deterministic preferred plan/,
+  );
+});
+
+test("rejects a passed report claiming source success without a verified selection attempt", () => {
+  const report = mutateObservationReport(observation => {
+    const attempt = observation.inputSources.selectionAttempts[0];
+    attempt.selectStatus = -50;
+    attempt.selectedVerified = false;
+    observation.inputSources.selectedVerified = true;
+  });
+  expectValidationError(report, /successful verified TIS selection/);
+});
+
+test("enforces the preferred selection cap/order and accumulated restore accounting", () => {
+  const kana = makeJapaneseSourceDescriptor({
+    sourceId: "com.apple.inputmethod.Kotoeri.KanaTyping.Japanese",
+    modeId: "com.apple.inputmethod.Kotoeri.KanaTyping.Japanese",
+    bundleId: "com.apple.inputmethod.Kotoeri.KanaTyping.Japanese",
+  });
+  const reversedOrder = mutateObservationReport(observation => {
+    observation.inputSources.enumerated.unshift(clone(kana));
+    observation.inputSources.enumeratedCount =
+      observation.inputSources.enumerated.length;
+    observation.inputSources.candidates.unshift(clone(kana));
+    observation.inputSources.selectionAttempts.unshift({
+      sourceId: kana.sourceId,
+      modeId: kana.modeId,
+      parentId: kana.parentId,
+      parentWasEnabled: true,
+      parentEnableAttempted: false,
+      parentEnableStatus: null,
+      modeWasEnabled: true,
+      modeEnableAttempted: false,
+      modeEnableStatus: null,
+      selectAttempted: true,
+      selectStatus: -50,
+      selectedVerified: false,
+      currentRestoreAttempted: false,
+      currentRestoreStatus: null,
+      currentRestoreVerified: false,
+      detail: "TISSelectInputSource returned OSStatus -50; kana mode not selected",
+    });
+  });
+  expectValidationError(reversedOrder, /preferred candidate order/);
+
+  const omittedPreferredAttempt = mutateObservationReport(observation => {
+    observation.inputSources.enumerated.unshift(clone(kana));
+    observation.inputSources.enumeratedCount =
+      observation.inputSources.enumerated.length;
+    observation.inputSources.candidates.unshift(clone(kana));
+    const attempt = observation.inputSources.selectionAttempts[0];
+    attempt.sourceId = kana.sourceId;
+    attempt.modeId = kana.modeId;
+    attempt.parentId = kana.parentId;
+    attempt.parentWasEnabled = true;
+    attempt.detail =
+      "TISSelectInputSource returned 0 and TISCopyCurrentKeyboardInputSource matched KanaTyping.Japanese";
+    observation.inputSources.selected = clone({
+      ...kana,
+      selected: true,
+    });
+  });
+  expectValidationError(omittedPreferredAttempt, /preferred candidate order/);
+
+  const overCap = mutateObservationReport(observation => {
+    observation.inputSources.selectionAttempts = Array.from(
+      { length: MAX_SELECTION_ATTEMPTS + 1 },
+      () => clone(observation.inputSources.selectionAttempts[0]),
+    );
+  });
+  expectValidationError(
+    overCap,
+    new RegExp(`at most ${MAX_SELECTION_ATTEMPTS} candidates`),
+  );
+
+  const orphanRestore = mutateObservationReport(observation => {
+    observation.inputSources.enableRestores.push({
+      sourceId: "com.apple.inputmethod.NotEnabledByProbe",
+      disableAttempted: true,
+      disableStatus: 0,
+      restoredEnabled: false,
+    });
+  });
+  expectValidationError(orphanRestore, /source the probe did not enable/);
+
+  const enableBase = observation => {
+    const attempt = observation.inputSources.selectionAttempts[0];
+    attempt.parentWasEnabled = false;
+    attempt.parentEnableAttempted = true;
+    attempt.parentEnableStatus = 0;
+    attempt.modeWasEnabled = false;
+    attempt.modeEnableAttempted = true;
+    attempt.modeEnableStatus = 0;
+  };
+  const reversedRestores = mutateObservationReport(observation => {
+    enableBase(observation);
+    observation.inputSources.enableRestores = [
+      {
+        sourceId: observation.inputSources.selected.parentId,
+        disableAttempted: true,
+        disableStatus: 0,
+        restoredEnabled: false,
+      },
+      {
+        sourceId: observation.inputSources.selected.sourceId,
+        disableAttempted: true,
+        disableStatus: 0,
+        restoredEnabled: false,
+      },
+    ];
+  });
+  expectValidationError(
+    reversedRestores,
+    /reverse the accumulated probe-enable order/,
+  );
+
+  const duplicateRestore = mutateObservationReport(observation => {
+    enableBase(observation);
+    observation.inputSources.enableRestores = [
+      {
+        sourceId: observation.inputSources.selected.sourceId,
+        disableAttempted: true,
+        disableStatus: 0,
+        restoredEnabled: false,
+      },
+      {
+        sourceId: observation.inputSources.selected.parentId,
+        disableAttempted: true,
+        disableStatus: 0,
+        restoredEnabled: false,
+      },
+      {
+        sourceId: observation.inputSources.selected.sourceId,
+        disableAttempted: true,
+        disableStatus: 0,
+        restoredEnabled: false,
+      },
+    ];
+  });
+  expectValidationError(duplicateRestore, /must not duplicate a source/);
+});
+
 test("validates raw report envelopes fail-closed", () => {
   const rawSkip = makeRawSkippedNoSource();
   assert.equal(validateRawReportObject(rawSkip).status, "skipped");
@@ -1134,6 +1401,10 @@ test("pins report constants and rejects altered checksum scope or algorithm", ()
   assert.equal(report.kind, REPORT_KIND);
   assert.equal(report.checksumAlgorithm, CHECKSUM_ALGORITHM);
   assert.equal(report.checksumScope, CHECKSUM_SCOPE);
+  assert.equal(
+    EVIDENCE_BOUNDARY,
+    "macos-ci-appkit-nstextinputcontext-external-input-method-composition-not-candidate-ui-not-physical-desktop-L3",
+  );
   assert.deepEqual(report.claims, PASSED_CLAIMS);
 
   const wrongAlgorithm = makePassedReport({ checksumAlgorithm: "fnv1a64" });

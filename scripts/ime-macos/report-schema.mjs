@@ -15,6 +15,7 @@ export const CHECKSUM_ALGORITHM = "sha256";
 export const CHECKSUM_SCOPE =
   "normalized deterministic observation fields; ephemeral session fields and activation retry telemetry excluded";
 export const REQUIRED_RUNS = 2;
+export const MAX_SELECTION_ATTEMPTS = 8;
 export const ROUTE = "scripts/ime-macos/macos-external-ime-probe.mjs";
 export const BINARY_RELATIVE =
   "artifacts/ime-macos/macos-external-ime-probe-macos";

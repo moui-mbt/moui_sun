@@ -50,6 +50,7 @@ import {
   KEY_EVENT_ATTEMPT_KEYS,
   KNOWN_FAILURE_STAGES,
   KNOWN_SKIP_STAGES,
+  MAX_SELECTION_ATTEMPTS,
   OBSERVATION_KEYS,
   PASSED_CLAIMS,
   PINYIN_SEQUENCE,
@@ -286,6 +287,36 @@ function candidateKind(descriptor) {
   return null;
 }
 
+function selectionPriority(descriptor) {
+  const kind = candidateKind(descriptor);
+  if (kind === null) {
+    return null;
+  }
+  if (kind.kind === "simplified-chinese-pinyin") {
+    return 0;
+  }
+  const modeId = (descriptor.modeId ?? "").toLowerCase();
+  return modeId ===
+    "com.apple.inputmethod.kotoeri.romajityping.japanese"
+    ? 0
+    : 1;
+}
+
+function orderedSelectionPlan(candidates) {
+  return [...candidates]
+    .sort((left, right) => {
+      const leftPriority = selectionPriority(left);
+      const rightPriority = selectionPriority(right);
+      if (leftPriority !== rightPriority) {
+        return leftPriority - rightPriority;
+      }
+      const leftKey = sourceSortKey(left);
+      const rightKey = sourceSortKey(right);
+      return leftKey < rightKey ? -1 : leftKey > rightKey ? 1 : 0;
+    })
+    .slice(0, MAX_SELECTION_ATTEMPTS);
+}
+
 function validateSelectionAttempt(attempt, file, label) {
   requireKeys(attempt, RESTORE_ATTEMPT_KEYS, file, label);
   require(nonEmpty(attempt.sourceId), `${file}: ${label}.sourceId is empty`);
@@ -338,7 +369,49 @@ function validateSelectionAttempt(attempt, file, label) {
       `${file}: ${label}.selectAttempted requires selectStatus`,
     );
   }
+  if (!attempt.selectAttempted) {
+    require(
+      attempt.selectStatus === null && attempt.selectedVerified === false,
+      `${file}: ${label} without selectAttempted must record null selectStatus and selectedVerified false`,
+    );
+  }
+  if (attempt.selectedVerified) {
+    require(
+      attempt.selectAttempted === true &&
+        attempt.selectStatus === 0,
+      `${file}: ${label}.selectedVerified requires selectAttempted and selectStatus 0`,
+    );
+  }
   require(nonEmpty(attempt.detail), `${file}: ${label}.detail is empty`);
+}
+
+function validateSelectionAttemptPolicy(
+  attempts,
+  candidates,
+  file,
+  label,
+) {
+  require(
+    attempts.length <= MAX_SELECTION_ATTEMPTS,
+    `${file}: ${label}.selectionAttempts may attempt at most ${MAX_SELECTION_ATTEMPTS} candidates`,
+  );
+  if (candidates.length === 0) {
+    return;
+  }
+  const plan = orderedSelectionPlan(candidates);
+  require(
+    attempts.length <= plan.length,
+    `${file}: ${label}.selectionAttempts cannot exceed the deterministic preferred candidate plan`,
+  );
+  for (const [index, attempt] of attempts.entries()) {
+    const expected = plan[index];
+    require(
+      expected !== undefined &&
+        attempt.sourceId === expected.sourceId &&
+        attempt.modeId === expected.modeId,
+      `${file}: ${label}.selectionAttempts[${index}] must follow deterministic preferred candidate order`,
+    );
+  }
 }
 
 function validateEnableRestore(restore, file, label) {
@@ -361,22 +434,54 @@ function validateEnableRestoreConsistency(
   file,
   label,
 ) {
+  const probeEnabledSources = [];
   for (const [index, attempt] of attempts.entries()) {
     if (attempt.parentEnableAttempted && attempt.parentEnableStatus === 0) {
-      const found = restores.some(entry => entry.sourceId === attempt.parentId);
+      if (!probeEnabledSources.includes(attempt.parentId)) {
+        probeEnabledSources.push(attempt.parentId);
+      }
+    }
+    if (attempt.modeEnableAttempted && attempt.modeEnableStatus === 0) {
+      if (!probeEnabledSources.includes(attempt.sourceId)) {
+        probeEnabledSources.push(attempt.sourceId);
+      }
+    }
+  }
+  for (const [index, attempt] of attempts.entries()) {
+    if (attempt.parentEnableAttempted && attempt.parentEnableStatus === 0) {
       require(
-        found,
+        restores.some(entry => entry.sourceId === attempt.parentId),
         `${file}: ${label}.selectionAttempts[${index}] enabled parent ${attempt.parentId} without recording its disable restore`,
       );
     }
     if (attempt.modeEnableAttempted && attempt.modeEnableStatus === 0) {
-      const found = restores.some(entry => entry.sourceId === attempt.sourceId);
       require(
-        found,
+        restores.some(entry => entry.sourceId === attempt.sourceId),
         `${file}: ${label}.selectionAttempts[${index}] enabled source ${attempt.sourceId} without recording its disable restore`,
       );
     }
   }
+  const sortedRestoreIds = restores
+    .map(entry => entry.sourceId)
+    .sort();
+  require(
+    new Set(sortedRestoreIds).size === sortedRestoreIds.length,
+    `${file}: ${label}.enableRestores must not duplicate a source`,
+  );
+  for (const [index, restore] of restores.entries()) {
+    require(
+      probeEnabledSources.includes(restore.sourceId),
+      `${file}: ${label}.enableRestores[${index}] restores a source the probe did not enable`,
+    );
+  }
+  const expectedRestoreIds = [...probeEnabledSources].reverse();
+  require(
+    expectedRestoreIds.length === restores.length &&
+      expectedRestoreIds.every((sourceId, index) =>
+        restores[index].sourceId === sourceId,
+      ),
+    `${file}: ${label}.enableRestores must reverse the accumulated probe-enable order`,
+  );
 }
 
 function validateRuntime(runtime, file) {
@@ -504,6 +609,12 @@ function validateInputSources(inputSources, file) {
       `observation.inputSources.selectionAttempts[${index}]`,
     ),
   );
+  validateSelectionAttemptPolicy(
+    inputSources.selectionAttempts,
+    inputSources.candidates,
+    file,
+    "observation.inputSources",
+  );
   const verifiedAttempt = inputSources.selectionAttempts.find(
     attempt =>
       attempt.selectedVerified === true &&
@@ -515,6 +626,15 @@ function validateInputSources(inputSources, file) {
   require(
     verifiedAttempt !== undefined,
     `${file}: observation.inputSources.selectionAttempts must record a successful verified TIS selection`,
+  );
+  const verifiedAttemptIndex =
+    inputSources.selectionAttempts.indexOf(verifiedAttempt);
+  require(
+    verifiedAttemptIndex === inputSources.selectionAttempts.length - 1 &&
+      inputSources.selectionAttempts
+        .slice(0, verifiedAttemptIndex)
+        .every(attempt => attempt.selectedVerified === false),
+    `${file}: observation.inputSources.selectionAttempts must stop at the final verified selection and retain only failed preceding attempts`,
   );
   require(
     Array.isArray(inputSources.enableRestores),
@@ -1238,6 +1358,12 @@ function validateSkipEvidence(skipEvidence, stage, reason, file) {
       `skipEvidence.selectionAttempts[${index}]`,
     ),
   );
+  validateSelectionAttemptPolicy(
+    skipEvidence.selectionAttempts,
+    skipEvidence.compositionCandidates,
+    file,
+    "skipEvidence",
+  );
   require(
     Array.isArray(skipEvidence.enableRestores),
     `${file}: skipEvidence.enableRestores must be an array`,
@@ -1384,6 +1510,17 @@ function validateSkipEvidence(skipEvidence, stage, reason, file) {
             attempt => attempt.selectedVerified === false,
           ),
         `${file}: input-source SKIP with candidates must record attempted selections and no verified selection`,
+      );
+      require(
+        skipEvidence.selectionAttempts.length ===
+          orderedSelectionPlan(skipEvidence.compositionCandidates).length,
+        `${file}: input-source SKIP must attempt every candidate in the bounded deterministic preferred plan`,
+      );
+      skipEvidence.selectionAttempts.forEach((attempt, index) =>
+        require(
+          skipEvidence.reasonDetail.includes(attempt.sourceId),
+          `${file}: input-source SKIP must name failed selectionAttempts[${index}] source ${attempt.sourceId}`,
+        ),
       );
       require(
         /no composition-capable|none could be selected|could not select/i.test(

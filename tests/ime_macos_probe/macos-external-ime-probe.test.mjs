@@ -469,6 +469,109 @@ test("probe source sort key uses an explicit NUL separator matching the validato
   );
 });
 
+test("probe bounds and prioritizes composition selection while accumulating restores", () => {
+  const source = fs.readFileSync(PROBE_SOURCE, "utf8");
+  assert.match(source, /constexpr size_t kMaxSelectionAttempts = 8;/);
+  assert.match(
+    source,
+    /constexpr NSTimeInterval kSelectionVerificationPumpSeconds = 0\.1;/,
+  );
+
+  const priorityStart = source.indexOf(
+    "int32_t CandidateSelectionPriority(",
+  );
+  const orderStart = source.indexOf(
+    "std::vector<SourceDescriptor> OrderSelectionCandidates(",
+    priorityStart,
+  );
+  const orderEnd = source.indexOf("struct CallbackRecord {", orderStart);
+  assert.ok(priorityStart >= 0 && orderStart > priorityStart && orderEnd > orderStart);
+  const priorityBody = source.slice(priorityStart, orderStart);
+  assert.match(
+    priorityBody,
+    /if \(kind == CandidateKind::Pinyin\) \{\s*return 0;/,
+  );
+  assert.match(
+    priorityBody,
+    /modeId == kStandardJapaneseCompositionModeId \? 0 : 1;/,
+  );
+  const orderBody = source.slice(orderStart, orderEnd);
+  assert.match(orderBody, /std::stable_sort\(/);
+  assert.match(orderBody, /CandidateSelectionPriority\(left\)/);
+  assert.match(orderBody, /CandidateSelectionPriority\(right\)/);
+  assert.match(orderBody, /return SourceSortKey\(left\) < SourceSortKey\(right\);/);
+  assert.match(orderBody, /ordered\.size\(\) > kMaxSelectionAttempts/);
+  assert.match(orderBody, /ordered\.resize\(kMaxSelectionAttempts\);/);
+
+  const loopStart = source.indexOf(
+    "std::vector<SourceDescriptor> selectionPlan =",
+  );
+  const failureStart = source.indexOf("if (!selectionSucceeded) {", loopStart);
+  const successStart = source.indexOf(
+    "SourceDescriptor selected = successfulSelection.selected;",
+    failureStart,
+  );
+  assert.ok(loopStart >= 0 && failureStart > loopStart && successStart > failureStart);
+  const loopBody = source.slice(loopStart, failureStart);
+  assert.match(loopBody, /OrderSelectionCandidates\(candidates\)/);
+  assert.match(loopBody, /for \(const SourceDescriptor& candidate : selectionPlan\)/);
+  assert.match(
+    loopBody,
+    /SelectCandidate\(candidate, DetectCandidate\(candidate\)\)/,
+  );
+  assert.match(loopBody, /selectionAttempts\.push_back\(selection\.attempt\);/);
+  assert.match(
+    loopBody,
+    /AppendUniqueSource\(&probeEnabledSources, sourceId\);/,
+  );
+  assert.match(loopBody, /if \(selection\.ok\) \{[\s\S]*break;/);
+
+  const failureBody = source.slice(failureStart, successStart);
+  assert.match(failureBody, /SelectionFailureDetail\(selectionAttempts\)/);
+  assert.match(
+    failureBody,
+    /FinishSourceState\(currentBefore, probeEnabledSources\)/,
+  );
+  assert.match(
+    failureBody,
+    /candidates, selectionAttempts, finish\.enableRestores, nullptr/,
+  );
+  assert.doesNotMatch(source, /selectedDescriptor/);
+  assert.doesNotMatch(
+    source,
+    /FinishSourceState\(currentBefore, selection\.enabledByProbe\)/,
+  );
+  assert.equal(
+    (source.match(/selection\.enabledByProbe/g) || []).length,
+    1,
+    "per-attempt enabled sources may only feed the shared accumulator",
+  );
+  assert.equal(
+    (source.match(/FinishSourceState\(currentBefore, probeEnabledSources\)/g) || [])
+      .length,
+    5,
+  );
+
+  const selectStart = source.indexOf("SelectionResult SelectCandidate(");
+  const selectEnd = source.indexOf("void PumpRunLoop(NSTimeInterval seconds) {", selectStart);
+  assert.ok(selectStart >= 0 && selectEnd > selectStart);
+  const selectBody = source.slice(selectStart, selectEnd);
+  assert.match(selectBody, /result\.attempt\.selectStatus = TISSelectInputSource\(target\);/);
+  assert.match(selectBody, /PumpRunLoop\(kSelectionVerificationPumpSeconds\);/);
+  assert.equal((selectBody.match(/PumpRunLoop\(/g) || []).length, 1);
+  assert.doesNotMatch(selectBody, /\b(?:for|while)\s*\(/);
+
+  const detailStart = source.indexOf(
+    "std::string SelectionFailureDetail(",
+  );
+  const detailEnd = source.indexOf("NSScreen* ProbeScreen()", detailStart);
+  assert.ok(detailStart >= 0 && detailEnd > detailStart);
+  const detailBody = source.slice(detailStart, detailEnd);
+  assert.match(detailBody, /attempt\.sourceId/);
+  assert.match(detailBody, /attempt\.selectStatus/);
+  assert.match(detailBody, /attempt\.selectedVerified/);
+});
+
 test("normalization rejects a raw passed reason that is not pinned", () => {
   const raw = makeRawPassed({ reason: "observed something" });
   assert.equal(validateRawReportObject(raw).status, "passed");

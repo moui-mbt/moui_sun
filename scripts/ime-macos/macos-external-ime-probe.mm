@@ -13,6 +13,7 @@
 #include <algorithm>
 #include <array>
 #include <cctype>
+#include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -78,6 +79,10 @@ constexpr int32_t kActivationMonitorBudgetMs = 8000;
 constexpr int32_t kActivationDiagnosticCap = 16;
 constexpr int32_t kActivationMaxAttempts = 64;
 constexpr int32_t kActivationMaxDiagnosticsTotal = 64;
+constexpr size_t kMaxSelectionAttempts = 8;
+constexpr NSTimeInterval kSelectionVerificationPumpSeconds = 0.1;
+constexpr const char* kStandardJapaneseCompositionModeId =
+    "com.apple.inputmethod.kotoeri.romajityping.japanese";
 constexpr CGFloat kProbeWindowWidth = 320.0;
 constexpr CGFloat kProbeWindowHeight = 180.0;
 constexpr CGFloat kProbeWindowMargin = 40.0;
@@ -519,6 +524,38 @@ CandidateKind DetectCandidate(const SourceDescriptor& descriptor) {
     return CandidateKind::Pinyin;
   }
   return CandidateKind::None;
+}
+
+int32_t CandidateSelectionPriority(const SourceDescriptor& descriptor) {
+  CandidateKind kind = DetectCandidate(descriptor);
+  if (kind == CandidateKind::None) {
+    return 2;
+  }
+  if (kind == CandidateKind::Pinyin) {
+    return 0;
+  }
+  std::string modeId =
+      descriptor.hasModeId ? Lower(descriptor.modeId) : "";
+  return modeId == kStandardJapaneseCompositionModeId ? 0 : 1;
+}
+
+std::vector<SourceDescriptor> OrderSelectionCandidates(
+    const std::vector<SourceDescriptor>& candidates) {
+  std::vector<SourceDescriptor> ordered = candidates;
+  std::stable_sort(
+      ordered.begin(), ordered.end(),
+      [](const SourceDescriptor& left, const SourceDescriptor& right) {
+        int32_t leftPriority = CandidateSelectionPriority(left);
+        int32_t rightPriority = CandidateSelectionPriority(right);
+        if (leftPriority != rightPriority) {
+          return leftPriority < rightPriority;
+        }
+        return SourceSortKey(left) < SourceSortKey(right);
+      });
+  if (ordered.size() > kMaxSelectionAttempts) {
+    ordered.resize(kMaxSelectionAttempts);
+  }
+  return ordered;
 }
 
 struct CallbackRecord {
@@ -1241,6 +1278,15 @@ struct SelectionResult {
   std::vector<std::string> enabledByProbe;
 };
 
+void PumpRunLoop(NSTimeInterval seconds);
+
+void AppendUniqueSource(std::vector<std::string>* sources,
+                        const std::string& sourceId) {
+  if (std::find(sources->begin(), sources->end(), sourceId) == sources->end()) {
+    sources->push_back(sourceId);
+  }
+}
+
 SelectionResult SelectCandidate(const SourceDescriptor& candidate,
                                 CandidateKind kind) {
   SelectionResult result;
@@ -1294,20 +1340,29 @@ SelectionResult SelectCandidate(const SourceDescriptor& candidate,
   if (list != nullptr) {
     CFRelease(list);
   }
+  if (result.attempt.selectStatus == 0) {
+    PumpRunLoop(kSelectionVerificationPumpSeconds);
+  }
   SourceDescriptor current = CurrentDescriptor();
   result.attempt.selectedVerified =
       result.attempt.selectStatus == 0 &&
       current.sourceId == candidate.sourceId &&
       current.hasModeId == candidate.hasModeId &&
       (!candidate.hasModeId || current.modeId == candidate.modeId);
-  result.attempt.detail =
-      result.attempt.selectedVerified
-          ? "TISSelectInputSource returned 0 and TISCopyCurrentKeyboardInputSource matched " +
-                candidate.sourceId
-          : "TISSelectInputSource returned " +
-                std::to_string(result.attempt.selectStatus) +
-                " or current source verification failed for " +
-                candidate.sourceId;
+  if (result.attempt.selectedVerified) {
+    result.attempt.detail =
+        "TISSelectInputSource returned 0 and TISCopyCurrentKeyboardInputSource matched " +
+        candidate.sourceId;
+  } else if (result.attempt.selectStatus == 0) {
+    result.attempt.detail =
+        "TISSelectInputSource returned 0 but TISCopyCurrentKeyboardInputSource did not match " +
+        candidate.sourceId + " after bounded run-loop pump";
+  } else {
+    result.attempt.detail =
+        "TISSelectInputSource returned OSStatus " +
+        std::to_string(result.attempt.selectStatus) +
+        " and current source verification failed for " + candidate.sourceId;
+  }
   result.ok = result.attempt.selectedVerified;
   result.selected = candidate;
   return result;
@@ -1319,6 +1374,29 @@ void PumpRunLoop(NSTimeInterval seconds) {
 }
 
 const char* BoolWord(bool value) { return value ? "true" : "false"; }
+
+std::string SelectionFailureDetail(
+    const std::vector<SelectionAttempt>& attempts) {
+  std::string result =
+      "no composition-capable macOS TIS input source could be selected after " +
+      std::to_string(attempts.size()) + " bounded candidate attempt(s): ";
+  for (size_t index = 0; index < attempts.size(); ++index) {
+    if (index > 0) {
+      result += "; ";
+    }
+    const SelectionAttempt& attempt = attempts[index];
+    result += attempt.sourceId + " (";
+    if (attempt.selectAttempted && attempt.hasSelectStatus) {
+      result += "TISSelectInputSource OSStatus " +
+                std::to_string(attempt.selectStatus);
+    } else {
+      result += "TISSelectInputSource not called; source absent from fresh enumeration";
+    }
+    result += "; selectedVerified=" +
+              std::string(attempt.selectedVerified ? "true" : "false") + ")";
+  }
+  return result;
+}
 
 NSScreen* ProbeScreen() {
   NSScreen* screen = [NSScreen mainScreen];
@@ -2820,23 +2898,26 @@ int main(int argc, const char* argv[]) {
                          skipEvidence);
     }
 
-    const SourceDescriptor* selectedDescriptor = nullptr;
-    CandidateKind selectedKind = CandidateKind::None;
-    for (const SourceDescriptor& candidate : candidates) {
-      if (DetectCandidate(candidate) == CandidateKind::Japanese) {
-        selectedDescriptor = &candidate;
-        selectedKind = CandidateKind::Japanese;
+    std::vector<SourceDescriptor> selectionPlan =
+        OrderSelectionCandidates(candidates);
+    std::vector<SelectionAttempt> selectionAttempts;
+    std::vector<std::string> probeEnabledSources;
+    SelectionResult successfulSelection;
+    bool selectionSucceeded = false;
+    for (const SourceDescriptor& candidate : selectionPlan) {
+      SelectionResult selection =
+          SelectCandidate(candidate, DetectCandidate(candidate));
+      selectionAttempts.push_back(selection.attempt);
+      for (const std::string& sourceId : selection.enabledByProbe) {
+        AppendUniqueSource(&probeEnabledSources, sourceId);
+      }
+      if (selection.ok) {
+        successfulSelection = selection;
+        selectionSucceeded = true;
         break;
       }
     }
-    if (selectedDescriptor == nullptr) {
-      selectedDescriptor = &candidates.front();
-      selectedKind = DetectCandidate(*selectedDescriptor);
-    }
-
-    SelectionResult selection = SelectCandidate(*selectedDescriptor,
-                                                selectedKind);
-    if (!selection.ok) {
+    if (!selectionSucceeded) {
       ActivationSnapshot activationSnapshot =
           SnapshotActivationAfterRetry(app, window, client, originalPolicy,
                                        probeFrameOnScreen);
@@ -2851,9 +2932,9 @@ int main(int argc, const char* argv[]) {
               : "";
       SourceFinish finish =
           haveCurrentBefore
-              ? FinishSourceState(currentBefore, selection.enabledByProbe)
+              ? FinishSourceState(currentBefore, probeEnabledSources)
               : FinishSourceState(SourceDescriptor{},
-                                  selection.enabledByProbe);
+                                  probeEnabledSources);
       WindowCleanup windowCleanup =
           CleanupWindow(window, client, app, originalPolicy);
       moui_macos_ime_native_dispose(bridgeHandle);
@@ -2870,15 +2951,11 @@ int main(int argc, const char* argv[]) {
           CleanupJson(windowCleanup, finish, bridgeDisposedVerified,
                       sourceRestored, sourceRestoreVerified);
       std::string reasonDetail =
-          "none could be selected: composition-capable macOS TIS input "
-          "source " +
-          selectedDescriptor->sourceId +
-          " was present but selection or verification failed on this macOS "
-          "runner";
+          SelectionFailureDetail(selectionAttempts);
       std::string skipEvidence = SkipEvidenceJson(
           true, kEnumerationMethod, reasonDetail,
           haveCurrentBefore ? &currentBefore : nullptr, enumerated,
-          candidates, {selection.attempt}, finish.enableRestores, nullptr,
+          candidates, selectionAttempts, finish.enableRestores, nullptr,
           {}, CountCallbacks(client), activationSnapshot.json, cleanupJson);
       if (!CleanupComplete(windowCleanup, finish, bridgeDisposedVerified,
                            sourceRestored, sourceRestoreVerified) ||
@@ -2896,9 +2973,9 @@ int main(int argc, const char* argv[]) {
                          skipEvidence);
     }
 
-    SourceDescriptor selected = selection.selected;
+    SourceDescriptor selected = successfulSelection.selected;
+    CandidateKind selectedKind = successfulSelection.kind;
     selected.selected = true;
-    std::vector<SelectionAttempt> selectionAttempts{selection.attempt};
 
     std::vector<KeySpec> keys;
     if (selectedKind == CandidateKind::Japanese) {
@@ -2957,9 +3034,9 @@ int main(int argc, const char* argv[]) {
     if (client.bridgeMappingFailed) {
       SourceFinish finish =
           haveCurrentBefore
-              ? FinishSourceState(currentBefore, selection.enabledByProbe)
+              ? FinishSourceState(currentBefore, probeEnabledSources)
               : FinishSourceState(SourceDescriptor{},
-                                  selection.enabledByProbe);
+                                  probeEnabledSources);
       WindowCleanup windowCleanup =
           CleanupWindow(window, client, app, originalPolicy);
       moui_macos_ime_native_dispose(bridgeHandle);
@@ -2996,9 +3073,9 @@ int main(int argc, const char* argv[]) {
               : "";
       SourceFinish finish =
           haveCurrentBefore
-              ? FinishSourceState(currentBefore, selection.enabledByProbe)
+              ? FinishSourceState(currentBefore, probeEnabledSources)
               : FinishSourceState(SourceDescriptor{},
-                                  selection.enabledByProbe);
+                                  probeEnabledSources);
       WindowCleanup windowCleanup =
           CleanupWindow(window, client, app, originalPolicy);
       moui_macos_ime_native_dispose(bridgeHandle);
@@ -3073,9 +3150,9 @@ int main(int argc, const char* argv[]) {
               : "";
       SourceFinish finish =
           haveCurrentBefore
-              ? FinishSourceState(currentBefore, selection.enabledByProbe)
+              ? FinishSourceState(currentBefore, probeEnabledSources)
               : FinishSourceState(SourceDescriptor{},
-                                  selection.enabledByProbe);
+                                  probeEnabledSources);
       WindowCleanup windowCleanup =
           CleanupWindow(window, client, app, originalPolicy);
       moui_macos_ime_native_dispose(bridgeHandle);
@@ -3130,9 +3207,9 @@ int main(int argc, const char* argv[]) {
             : "";
     SourceFinish finish =
         haveCurrentBefore
-            ? FinishSourceState(currentBefore, selection.enabledByProbe)
+            ? FinishSourceState(currentBefore, probeEnabledSources)
             : FinishSourceState(SourceDescriptor{},
-                                selection.enabledByProbe);
+                                probeEnabledSources);
     WindowCleanup windowCleanup =
         CleanupWindow(window, client, app, originalPolicy);
     moui_macos_ime_native_dispose(bridgeHandle);
@@ -3180,7 +3257,9 @@ int main(int argc, const char* argv[]) {
         ",\"selectionAttempts\":" +
         SelectionAttemptsJson(selectionAttempts) +
         ",\"selected\":" + SourceDescriptorJson(selected) +
-        ",\"selectedVerified\":true,\"restored\":" +
+        ",\"selectedVerified\":" +
+        BoolJson(successfulSelection.attempt.selectedVerified) +
+        ",\"restored\":" +
         RestoreSummaryJson(finish.restored) +
         ",\"enableRestores\":" + EnableRestoresJson(finish.enableRestores) +
         "},\"inputDelivery\":{\"clientClass\":\"" +
