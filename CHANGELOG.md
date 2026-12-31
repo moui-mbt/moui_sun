@@ -5,16 +5,26 @@ changes, not inferred publication dates. The current module versions and the
 release boundary are defined by `moui_sun/moon.mod`,
 `moui_sun_renderer/moon.mod`, and `checks/release-modules.json`.
 
-## Unreleased
+## 0.12.2
 
-Unpublished candidate `0.12.2`, a patch over the released `0.12.1` baseline.
-Owner approval for `0.12.2` was recorded on 2026-12-31. Both public modules
-and the renderer/core pin pair hold `0.12.2`, with the exact registry
-dependency `wzzc-dev/moui@0.11.3`. `0.12.2` remains unpublished, untagged,
-and not yet resolved from Mooncakes; its tag commit, release URL,
-publishedAt, and registry verification are pending and unknown until
-actually observed. See [the release index](docs/releases/README.md) and
+`0.12.2` was released and published to Mooncakes in the owner-approved order
+`wzzc-dev/moui_sun` -> `wzzc-dev/moui_sun_renderer`. Owner approval for
+`0.12.2` was recorded on 2026-12-31 (owner instruction on item 617), and both
+public modules and the renderer/core pin pair are `0.12.2` over the released
+`0.12.1` baseline. The MoUI pin remains unchanged at the already-published
+registry release `wzzc-dev/moui@0.11.3`; no new MoUI publication was
+required. See [the release index](docs/releases/README.md) and
 [the 0.12.2 checklist](docs/releases/0.12.2-checklist.md).
+
+The annotated tag `0.12.2` points to commit
+`dd47a89af14a6ac5123a4709083880d0277a4650`. GitHub release `MoUI-Sun 0.12.2`
+is live at `https://github.com/moui-mbt/moui_sun/releases/tag/0.12.2`
+(non-draft, non-prerelease, Latest), published `2026-12-31T10:13:41Z`.
+Registry verification on 2026-12-31 via `moon search` reports
+`wzzc-dev/moui_sun@0.12.2` and `wzzc-dev/moui_sun_renderer@0.12.2`, with the
+exact dependency still `wzzc-dev/moui@0.11.3`. A clean temporary consumer
+resolved both exact modules from Mooncakes with no local path override and
+passed `moon check --target native` and `moon test --target native`.
 
 ### Added
 
@@ -54,10 +64,20 @@ actually observed. See [the release index](docs/releases/README.md) and
 
 ### Evidence
 
-- Local release gates recorded in the 0.12.2 checklist once run on the
-  release branch; every explicit `SKIP:` reason is recorded separately
-  and is never treated as a pass. macOS-only Metal runtime checks cannot
-  be verified on a Linux host and remain CI-only evidence.
+- PR #144 merged as `dd47a89` after CI run `52937688161` passed all six
+  jobs; main CI run `52941214890` on `dd47a89` passed all six jobs
+  (macOS `163918294129`, HarmonyOS `163918296203`, Linux `163918296773`,
+  Android `163918345310`, Windows `163918351273`, iOS `163918370139`).
+  The first attempt failed on a macOS drag-smoke flake and the macOS
+  rerun passed with frames=40.
+- Local release gates on the release branch: `scripts/check-release.sh
+  --full` PASS (32 checks, 2 explicit SKIP), with core 1115/1115, renderer
+  228/228, golden 4/4, capabilities 4/4, IME focused 20/20, pure-C 127/127,
+  IME core 9/9 twice byte-identical, IME hosts 48/48 twice byte-identical,
+  text conformance 33/33, text-v2 19/19, text-v3 27/27, release closure
+  17/17, readiness 46/46, and Vulkan offscreen 20 features checksum
+  `6107042109939097997` repeat-identical; every explicit `SKIP:` reason
+  is recorded in the 0.12.2 checklist and is never treated as a pass.
 
 ## 0.12.1
 
@@ -153,7 +173,7 @@ passed `moon check --target native` and `moon test --target native`.
   `6107042109939097997` repeat-identical; every explicit `SKIP:` reason is
   recorded in the 0.12.1 checklist and is never treated as a pass.
 
-## 0.12.0
+## 0.12.0 baseline
 
 `0.12.0` was released and published to Mooncakes in the owner-approved order
 `wzzc-dev/moui_sun` -> `wzzc-dev/moui_sun_renderer`. Owner approval for
@@ -165,14 +185,9 @@ MoUI pin remains unchanged at the already-published registry release
 [the 0.12.0 checklist](docs/releases/0.12.0-checklist.md).
 
 The annotated tag `0.12.0` points to commit
-`dc3d8e3a5200e1ab96607599363667cf4af9c671`. GitHub release `MoUI-Sun 0.12.0`
-is live at `https://github.com/moui-mbt/moui_sun/releases/tag/0.12.0`
-(non-draft, non-prerelease, Latest), published `2026-12-22T02:53:08Z`.
-Registry verification on 2026-12-22 via `moon search` reports
-`wzzc-dev/moui_sun@0.12.0` and `wzzc-dev/moui_sun_renderer@0.12.0`, with the
-exact dependency still `wzzc-dev/moui@0.11.2`. A clean temporary consumer
-resolved both exact modules from Mooncakes with no local path override and
-passed `moon check --target native`.
+`dc3d8e3a5200e1ab96607599363667cf4af9c671`. Full `0.12.0` release evidence
+(tag, release URL, publication timestamp, registry verification, and CI) is
+retained in the 0.12.0 checklist.
 
 ### Added
 
