@@ -157,6 +157,154 @@ optimizations, but the gate is still not met, `presentMs` remains
 null on both sides, and no superiority claim follows in either
 direction.
 
+**Fresh-main balanced 4+4 paired baseline re-pair (2027-01-01, `acc9bb4`):**
+this is measurement-only evidence collected by the sole paired-timing owner
+after the rect/clip Candidate 1 Phase 2 worker settled. Fresh `origin/main`
+fetched immediately before the predeclaration at `2026-12-31T21:31:28Z` was
+`acc9bb467b2064b569204d518ddd2aa26f5c18e0` (`fix(metal): apply scope
+transform once to glyph quads (#147)`), identical to the dispatch base, so
+there is no CPU scene delta relative to base and no advance to measure. All
+timing reports come from the detached measurement worktree
+`/tmp/cpu-fresh-main-repair/measurement-wt` at that exact commit; no
+production, test, benchmark scene, or checksum baseline changed.
+
+The predeclared batch used `benchmarks/paired/lab/run-paired.mjs` with native
+`--release`, 512x512 scenes at scale 1, warmup 1, samples 7, iterations 1,
+and `--rounds 1`, for eight fresh paired reports: `sunfirst1..4` with
+Sun-first order (`PAIRED_ORDER` unset) and `skiafirst1..4` with Skia-first
+order (`PAIRED_ORDER=skia-first`). The established timing-only toggle patch
+was retained at `/tmp/cpu-fresh-main-repair/paired/order-toggle.patch`
+(SHA-256 `3621664bbc78a40c57dbe3e6c6c7b8b4d869b8b84b883af67d9342af9470072f`);
+harness SHA-256 before/after toggle was
+`760e17e0c037aee3a1577371a5dfb50e640502ec88367ca0e762e62f07d0cd43` /
+`dc84befa5d2f9c193c26003d0cd0a78e7df5521927e567abd2ddc522b01c10ee`.
+The toggle was reverted in the measurement worktree before delivery; the
+post-revert harness SHA-256 is the original, `git status` is clean, and
+`git diff --check` returned 0.
+
+Verified host labels: Linux x86_64, Ubuntu 24.04.3 LTS, kernel
+`6.8.0-147-generic`, CPU model `Intel Xeon Gold 5218 at 2.30 GHz` (32 online
+CPUs, 2 sockets x 16 cores x 1 thread), gpu `none`, power mode `balanced`
+recorded as requested/observed (`/sys/firmware/acpi/platform_profile` absent
+and `pm_profile` reads `0`; no hardware power telemetry claim). The pinned
+Skia package was `dev-6d73578a36` at commit
+`6d73578a36506d10bc044e920cc71037982e481d`; the adapter was built fresh in
+the measurement worktree and its SHA-256
+`86db112f1d041a7963530b62c93f6c9fce46d07308ddc086431b47c8cfe9c85e` matched
+the pinned `linux-Release-x64-static` adapter in all eight reports.
+
+Validation totals: all eight reports passed
+`benchmarks/paired/lab/validate-paired.mjs` as `status: measured` with a
+computed gate (`gate: fail`) and non-unknown host metadata. All nine Sun and
+all nine Skia scene checksums matched the PR #88 baselines
+(`fnv1a32:1441775045/4159197229/1248592228/1010380470/3370805912/2153114261/
+753448133/1044765007/1582491690` for Sun `rect..layer`; Skia
+`skia-fnv1a32:1614474181/3405860623/2385483372/3664301760/2202395925/
+3884442885/1201394245/2190809700/2336061255`). Repeat identity held across
+all 72 Sun and 72 Skia observations (18 side-scene pairs; 0 checksum or
+repeat problems). Protocol, host, Sun commit `acc9bb4`, Skia identity, and
+adapter SHA metadata were identical across all eight reports; observed
+process order in every load log matched the declared order (Sun-first for
+`sunfirst1..4`, Skia-first for `skiafirst1..4`); `presentMs` was null on both
+sides in all eight reports; zero unsupported commands and `correctnessGate:
+passed` held on all 144 report-side-scene entries.
+
+Per scene, raw pools used all 56 samples per side across the eight reports;
+nearest-rank median/p95 were recomputed from those raw samples. The
+predeclared clean-pool rule excluded a Sun scene-run only when its scene
+median exceeded `1.3x` the combined eight-run Sun batch median for that
+scene; Skia pools retained all eight runs (raw = clean for Skia). The three
+predeclared exclusions were `rect/sunfirst4` (run median `0.966 ms`, batch
+median `0.543 ms`, ratio `1.778x`, threshold `0.706 ms`), `rounded/sunfirst1`
+(`8.616 ms` vs `4.883 ms`, `1.764x`, threshold `6.348 ms`), and
+`rounded/sunfirst4` (`8.954 ms` vs `4.883 ms`, `1.834x`, threshold
+`6.348 ms`). Retained clean Sun runs/samples were `rect` 7/49, `rounded`
+6/42, and 8/56 for the other seven scenes.
+
+**Pooled raw and clean median/p95 (milliseconds, nearest-rank; Skia all 8
+runs = raw/clean) and matched Sun/Skia p95 ratios:**
+
+| Scene | Raw Sun med / p95 | Skia med / p95 | Raw ratio / gate | Clean Sun runs/samples med / p95 | Clean ratio / gate |
+| --- | --- | --- | --- | --- | --- |
+| `rect` | `0.539 / 0.967` | `0.556 / 0.973` | `0.994x` pass | 7/49 `0.537 / 0.634` | `0.652x` pass |
+| `rounded` | `4.879 / 8.957` | `2.029 / 2.114` | `4.238x` fail | 6/42 `4.826 / 5.180` | `2.451x` fail |
+| `gradient` | `6.756 / 7.181` | `5.990 / 6.319` | `1.136x` fail | 8/56 `6.756 / 7.181` | `1.136x` fail |
+| `shadow` | `8.127 / 11.534` | `29.069 / 30.350` | `0.380x` pass | 8/56 `8.127 / 11.534` | `0.380x` pass |
+| `text` | `0.857 / 1.023` | `1.040 / 1.184` | `0.863x` pass | 8/56 `0.857 / 1.023` | `0.863x` pass |
+| `image` | `5.944 / 6.389` | `6.029 / 6.570` | `0.972x` pass | 8/56 `5.944 / 6.389` | `0.972x` pass |
+| `clip` | `1.484 / 1.574` | `1.452 / 1.525` | `1.032x` pass | 8/56 `1.484 / 1.574` | `1.032x` pass |
+| `transform` | `4.133 / 4.379` | `1.536 / 1.644` | `2.664x` fail | 8/56 `4.133 / 4.379` | `2.664x` fail |
+| `layer` | `5.537 / 6.092` | `6.388 / 6.690` | `0.911x` pass | 8/56 `5.537 / 6.092` | `0.911x` pass |
+
+**ADR 0084 pooled gate:** raw and clean pools both fail `6 pass / 3 fail`
+on `rounded`, `gradient`, and `transform`; all nine scenes pass only in a
+per-scene count of 6, so the full gate status is `fail` (no gate-pass claim).
+The fresh-main pooled failing set is narrower than the dated 2026-12-30
+`20741d0` baseline records (four failures: `rounded`, `gradient`,
+`transform`, `layer`): `layer` now measures `0.911x` (pass) here, but the
+gate still fails and no superiority or promotion follows.
+
+**Per-order pools (4 reports / 28 samples per side per scene):**
+
+| Scene | Sun-first Sun med/p95 | Skia med/p95 | Ratio / gate | Skia-first Sun med/p95 | Skia med/p95 | Ratio / gate |
+| --- | --- | --- | --- | --- | --- | --- |
+| `rect` | `0.558 / 0.967` | `0.557 / 0.986` | `0.980x` pass | `0.535 / 0.604` | `0.555 / 0.939` | `0.643x` pass |
+| `rounded` | `5.230 / 8.976` | `2.039 / 2.125` | `4.224x` fail | `4.661 / 4.977` | `2.027 / 2.099` | `2.370x` fail |
+| `gradient` | `6.811 / 10.376` | `6.076 / 6.465` | `1.605x` fail | `6.620 / 6.990` | `5.949 / 6.108` | `1.144x` fail |
+| `shadow` | `8.233 / 8.921` | `29.590 / 30.366` | `0.294x` pass | `8.042 / 11.653` | `28.816 / 29.621` | `0.393x` pass |
+| `text` | `0.861 / 1.018` | `1.059 / 1.171` | `0.869x` pass | `0.850 / 1.023` | `1.034 / 1.188` | `0.861x` pass |
+| `image` | `5.900 / 6.105` | `6.105 / 6.574` | `0.929x` pass | `6.069 / 6.570` | `5.948 / 6.383` | `1.029x` pass |
+| `clip` | `1.483 / 1.567` | `1.472 / 1.530` | `1.024x` pass | `1.497 / 1.575` | `1.437 / 1.516` | `1.039x` pass |
+| `transform` | `4.133 / 4.384` | `1.558 / 1.666` | `2.632x` fail | `4.138 / 4.326` | `1.514 / 1.614` | `2.680x` fail |
+| `layer` | `5.519 / 5.807` | `6.447 / 6.706` | `0.866x` pass | `5.739 / 6.177` | `6.330 / 6.504` | `0.950x` pass |
+
+Both order pools fail the gate on the same three scenes. Every individual
+paired report also fails (`gate: fail`): `sunfirst1..4` and
+`skiafirst1..2` each have 6 pass / 3 fail scenes; `skiafirst3` has 5 pass /
+4 fail (`text` adds a fail at `1.123x`) and `skiafirst4` has 5 pass / 4 fail
+(`image` adds a fail at `1.146x`). Exact per-report p95 ratios are retained
+in `/tmp/cpu-fresh-main-repair/analysis/analysis.json` and `analysis.txt`.
+
+Collection window was `2026-12-31T21:32:06Z` through `21:33:00Z`
+(`2027-01-01 05:32-05:33` Asia/Shanghai). The host was not quiet and no
+quiet-host claim is made: `/proc/loadavg` first-value snapshots were
+`1.89-2.96` before (`1.89, 2.55, 2.55, 2.59, 2.59, 2.70, 2.70, 2.96`),
+`1.98-2.96` early-during, `1.98-2.96` late-during, and `2.55-2.96` after,
+on 32 vCPUs; the 0.5 s load stream recorded 100 samples in `1.89-2.96`.
+Persistent unrelated load included `census.exe` at `99.9%` of one core in
+all snapshots, a defunct `qemu-system-x86` entry at `38.6%` cumulative CPU,
+Orca `MainThread` around `14.6%`, `magpie` around `6.8%`, several `codex`
+processes at `0.3-2.4%`, `esbuild` services around `1.1-1.2%`, and
+transient `gh` GraphQL work up to `250%` in seven snapshots plus one
+defunct `git` entry at `66.6%`. Own measurement processes appeared as
+expected (`moon`/`moonc`, `cpu_bench.exe`, `skia_bench`, paired `node`).
+Contamination is disclosed rather than corrected; no unrelated process was
+killed and no timed run was deleted.
+
+Retained artifacts (nothing committed except this docs section):
+`/tmp/cpu-fresh-main-repair/predeclaration/predeclaration.md` (SHA-256
+`32ad23365f08e8c769baa49ce3d8dfaef99164e00c706e4ea64038f4c1d72bba`,
+recorded before timing); `/tmp/cpu-fresh-main-repair/paired/` (order-toggle
+patch, `run-one.sh`, `run-results.txt`, eight `.json`/`.md`/`.runner.log`
+report artifacts, `post-revert-status.txt`); `/tmp/cpu-fresh-main-repair/load/`
+(eight load logs with before/early/late/after snapshots, 0.5 s stream, and
+observed-order markers); `/tmp/cpu-fresh-main-repair/analysis/`
+(`validator.log`, `analyze.mjs`, `analysis.json`, `analysis.txt`); and the
+detached measurement worktree `/tmp/cpu-fresh-main-repair/measurement-wt`.
+The delivery branch `wzzc-dev/cpu-fresh-main-baseline-acc9bb4` contains only
+this docs record; no production or test file, MoUI/version/pin/manifest,
+registry, tag, release, competitor, benchmark scene, or checksum baseline
+was touched, and item 610 remains `in_progress` with no maturity-scorecard
+status change or performance promotion.
+
+Boundary and claim flags: `competitor_parity=false`,
+`competitor_superiority=false`, `hardware_gpu=false`, `quiet_host=false`,
+`measured_present_ms=false`, `physical_desktop_or_device_l3=false`,
+`gate_pass=false`. `presentMs` was unmeasured (null) on both sides. No
+competitor parity/superiority, hardware-GPU, quiet-host, measured-`presentMs`,
+physical-desktop/device-L3, or gate-pass claim is made beyond these
+predeclared measurements; the failing ADR 0084 gate is reported honestly.
+
 Historical merged-main CI run `50534867927` (Linux job `155929363786`, commit `f3d0b75`)
 observed the bounded CPU smoke over all nine 512x512 scenes with one warmup,
 five samples, and one iteration per sample, with the report schema and frame
