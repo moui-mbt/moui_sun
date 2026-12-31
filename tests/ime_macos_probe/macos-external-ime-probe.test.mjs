@@ -412,6 +412,12 @@ test("probe activates a visible Regular window with bounded main-loop diagnostic
   assert.match(source, /kActivationMaxAttempts = 64;/);
   assert.match(source, /kActivationMaxDiagnosticsTotal = 64;/);
   assert.match(source, /\[NSRunLoop mainRunLoop\] addTimer:timer/);
+  assert.match(source, /RunBoundedActivationEventLoop\(gActivationMonitorApp\);/);
+  assert.match(source, /\[app run\];/);
+  assert.match(source, /\[app stop:nil\];/);
+  assert.match(source, /\[app postEvent:wakeEvent atStart:YES\];/);
+  assert.match(source, /gActivationRunDeadlineTimer/);
+  assert.match(source, /StopActivationEventLoopIfRunning\(/);
   assert.match(source, /"moui-sun-macos-ime-activation-diagnostic "/);
   assert.match(source, /ActivationMonitorInvalidated\(\)/);
   assert.match(source, /RestoreActivationPolicy\(app, originalPolicy\)/);

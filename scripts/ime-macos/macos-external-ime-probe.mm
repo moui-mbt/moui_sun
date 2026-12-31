@@ -1406,6 +1406,8 @@ static NSApplication* gActivationMonitorApp = nil;
 static NSWindow* gActivationMonitorWindow = nil;
 static MoUISunMacExternalIMEProbeClient* gActivationMonitorClient = nil;
 static NSTimer* gActivationMonitorTimer = nil;
+static NSTimer* gActivationRunDeadlineTimer = nil;
+static bool gActivationAppRunActive = false;
 static NSTimeInterval gActivationMonitorStartedAt = 0.0;
 static int32_t gActivationAttemptCount = 0;
 static int32_t gActivationDiagnosticsEmitted = 0;
@@ -1481,6 +1483,36 @@ ActivationResult ActivateOnce(
   return ObserveActivation(app, window, client);
 }
 
+void StopActivationEventLoopIfRunning(NSApplication* app) {
+  if (!gActivationAppRunActive || app == nil) {
+    return;
+  }
+  @try {
+    [app stop:nil];
+    NSEvent* wakeEvent =
+        [NSEvent otherEventWithType:NSEventTypeApplicationDefined
+                            location:NSZeroPoint
+                      modifierFlags:0
+                          timestamp:0.0
+                       windowNumber:0
+                            context:nil
+                        subtype:0
+                          data1:0
+                          data2:0];
+    if (wakeEvent != nil) {
+      [app postEvent:wakeEvent atStart:YES];
+    }
+  } @catch (NSException* exception) {
+    const char* reason =
+        exception.reason == nil ? nullptr : [exception.reason UTF8String];
+    gActivationMonitorFailed = true;
+    gActivationMonitorFailureDetail =
+        reason == nullptr
+            ? "stopping the bounded NSApplication run loop raised an exception"
+            : std::string(reason);
+  }
+}
+
 void EmitActivationDiagnostic(const ActivationResult& result,
                               const char* phase) {
   if (gActivationDiagnosticsEmitted >= kActivationDiagnosticCap) {
@@ -1513,6 +1545,11 @@ void EmitActivationDiagnostic(const ActivationResult& result,
 }
 
 void InvalidateActivationMonitor() {
+  if (gActivationRunDeadlineTimer != nil) {
+    [gActivationRunDeadlineTimer invalidate];
+    gActivationRunDeadlineTimer = nil;
+  }
+  gActivationAppRunActive = false;
   if (gActivationMonitorTimer != nil) {
     [gActivationMonitorTimer invalidate];
     gActivationMonitorTimer = nil;
@@ -1523,7 +1560,8 @@ void InvalidateActivationMonitor() {
 }
 
 bool ActivationMonitorInvalidated() {
-  return gActivationMonitorTimer == nil && gActivationMonitorApp == nil &&
+  return gActivationMonitorTimer == nil && gActivationRunDeadlineTimer == nil &&
+         !gActivationAppRunActive && gActivationMonitorApp == nil &&
          gActivationMonitorWindow == nil && gActivationMonitorClient == nil;
 }
 
@@ -1607,6 +1645,8 @@ bool ScheduleActivationMonitor() {
                                                      gActivationReadyElapsedMs =
                                                          ActivationElapsedMs();
                                                    }
+                                                   StopActivationEventLoopIfRunning(
+                                                       gActivationMonitorApp);
                                                    return;
                                                  }
                                                  if (gActivationAttemptCount >=
@@ -1614,10 +1654,17 @@ bool ScheduleActivationMonitor() {
                                                    [firedTimer invalidate];
                                                    gActivationMonitorTimer =
                                                        nil;
+                                                   StopActivationEventLoopIfRunning(
+                                                       gActivationMonitorApp);
                                                    return;
                                                  }
                                                  ActivationResult after =
                                                      PerformActivationAttempt();
+                                                 if (ActivationReady(after)) {
+                                                   StopActivationEventLoopIfRunning(
+                                                       gActivationMonitorApp);
+                                                   return;
+                                                 }
                                                  if (!ActivationReady(after) &&
                                                      ActivationElapsedMs() >=
                                                          kActivationMonitorBudgetMs) {
@@ -1626,6 +1673,8 @@ bool ScheduleActivationMonitor() {
                                                    [firedTimer invalidate];
                                                    gActivationMonitorTimer =
                                                        nil;
+                                                   StopActivationEventLoopIfRunning(
+                                                       gActivationMonitorApp);
                                                    return;
                                                  }
                                                  if (gActivationAttemptCount >=
@@ -1634,6 +1683,8 @@ bool ScheduleActivationMonitor() {
                                                    [firedTimer invalidate];
                                                    gActivationMonitorTimer =
                                                        nil;
+                                                   StopActivationEventLoopIfRunning(
+                                                       gActivationMonitorApp);
                                                  }
                                                } @catch (
                                                    NSException* exception) {
@@ -1651,6 +1702,8 @@ bool ScheduleActivationMonitor() {
                                                          : std::string(reason);
                                                  [firedTimer invalidate];
                                                  gActivationMonitorTimer = nil;
+                                                 StopActivationEventLoopIfRunning(
+                                                     gActivationMonitorApp);
                                                }
                                              }];
   if (timer == nil) {
@@ -1662,11 +1715,94 @@ bool ScheduleActivationMonitor() {
   return true;
 }
 
+void RunBoundedActivationEventLoop(NSApplication* app) {
+  if (app == nil || gActivationAppRunActive ||
+      gActivationMonitorTimer == nil || gActivationMonitorFailed ||
+      gActivationBudgetExhausted) {
+    return;
+  }
+  int32_t remainingMs =
+      kActivationMonitorBudgetMs - ActivationElapsedMs();
+  if (remainingMs <= 0) {
+    gActivationBudgetExhausted = true;
+    return;
+  }
+  NSTimer* deadline =
+      [NSTimer timerWithTimeInterval:
+                   static_cast<NSTimeInterval>(remainingMs) / 1000.0
+                              repeats:NO
+                                block:^(NSTimer* firedTimer) {
+                                  (void)firedTimer;
+                                  if (![NSThread isMainThread]) {
+                                    return;
+                                  }
+                                  if (gActivationRunDeadlineTimer !=
+                                      firedTimer) {
+                                    return;
+                                  }
+                                  gActivationRunDeadlineTimer = nil;
+                                  ActivationResult current =
+                                      ObserveActivation(
+                                          gActivationMonitorApp,
+                                          gActivationMonitorWindow,
+                                          gActivationMonitorClient);
+                                  if (!ActivationReady(current) &&
+                                      !gActivationMonitorFailed &&
+                                      !gActivationBudgetExhausted) {
+                                    gActivationBudgetExhausted = true;
+                                  }
+                                  StopActivationEventLoopIfRunning(app);
+                                }];
+  if (deadline == nil) {
+    gActivationMonitorFailed = true;
+    gActivationMonitorFailureDetail =
+        "bounded NSApplication run-loop deadline timer could not be "
+        "scheduled";
+    return;
+  }
+  gActivationRunDeadlineTimer = deadline;
+  [[NSRunLoop mainRunLoop] addTimer:deadline
+                              forMode:NSRunLoopCommonModes];
+  gActivationAppRunActive = true;
+  @try {
+    [app run];
+  } @catch (NSException* exception) {
+    const char* reason =
+        exception.reason == nil ? nullptr : [exception.reason UTF8String];
+    gActivationMonitorFailed = true;
+    gActivationMonitorFailureDetail =
+        reason == nullptr
+            ? "bounded NSApplication run loop raised an exception"
+            : std::string(reason);
+  }
+  gActivationAppRunActive = false;
+  if (gActivationRunDeadlineTimer != nil) {
+    [gActivationRunDeadlineTimer invalidate];
+    gActivationRunDeadlineTimer = nil;
+  }
+}
+
 ActivationResult PumpActivationUntilReadyOrBudget() {
+  ActivationResult current =
+      ObserveActivation(gActivationMonitorApp, gActivationMonitorWindow,
+                        gActivationMonitorClient);
+  if (!ActivationReady(current) && !gActivationMonitorFailed &&
+      !gActivationBudgetExhausted && gActivationMonitorTimer != nil &&
+      ActivationElapsedMs() < kActivationMonitorBudgetMs) {
+    RunBoundedActivationEventLoop(gActivationMonitorApp);
+    current = ObserveActivation(gActivationMonitorApp, gActivationMonitorWindow,
+                                gActivationMonitorClient);
+    if (ActivationReady(current)) {
+      if (!gActivationEverReady) {
+        gActivationEverReady = true;
+        gActivationReadyElapsedMs = ActivationElapsedMs();
+      }
+      return current;
+    }
+  }
   for (;;) {
-    ActivationResult current =
-        ObserveActivation(gActivationMonitorApp, gActivationMonitorWindow,
-                          gActivationMonitorClient);
+    current = ObserveActivation(gActivationMonitorApp, gActivationMonitorWindow,
+                                gActivationMonitorClient);
     if (ActivationReady(current)) {
       if (!gActivationEverReady) {
         gActivationEverReady = true;
