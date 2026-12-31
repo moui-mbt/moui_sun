@@ -378,6 +378,26 @@ test("probe cleanup proves client identity, active clearing, and detachment", ()
     source,
     /cleanup\.clientDetached =\s*window\.contentView != client &&\s*client\.superview == nil;/,
   );
+  assert.match(
+    source,
+    /cleanup\.contextDeactivated =\s*\[NSTextInputContext currentInputContext\] != probeContext;/,
+  );
+  const clearResponderIndex = source.indexOf(
+    "cleanup.firstResponderCleared = window.firstResponder != client;",
+  );
+  const detachIndex = source.indexOf(
+    "cleanup.clientDetached =\n      window.contentView != client && client.superview == nil;",
+  );
+  const deactivationCheckIndex = source.indexOf(
+    "[NSTextInputContext currentInputContext] != probeContext",
+  );
+  assert.ok(clearResponderIndex >= 0);
+  assert.ok(detachIndex >= 0);
+  assert.ok(detachIndex > clearResponderIndex);
+  assert.ok(
+    deactivationCheckIndex > detachIndex,
+    "probe context deactivation must be verified after clearing and detaching the client",
+  );
   assert.doesNotMatch(
     source,
     /cleanup\.firstResponderCleared = window\.firstResponder == nil/,

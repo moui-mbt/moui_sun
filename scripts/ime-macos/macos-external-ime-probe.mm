@@ -1987,12 +1987,11 @@ WindowCleanup CleanupWindow(NSWindow* window,
   WindowCleanup cleanup;
   InvalidateActivationMonitor();
   cleanup.activationMonitorInvalidated = ActivationMonitorInvalidated();
-  if (client.probeInputContext != nil) {
-    [client.probeInputContext deactivate];
-    cleanup.contextDeactivated =
-        [NSTextInputContext currentInputContext] != client.probeInputContext;
-  } else {
-    cleanup.contextDeactivated = true;
+  // Keep the stored context alive while clearing the probe state so the
+  // deactivation proof compares against the exact NSTextInputContext pointer.
+  NSTextInputContext* probeContext = client.probeInputContext;
+  if (probeContext != nil) {
+    [probeContext deactivate];
   }
   client.probeInputContext = nil;
   cleanup.inputContextCleared = client.probeInputContext == nil;
@@ -2010,6 +2009,17 @@ WindowCleanup CleanupWindow(NSWindow* window,
   window.contentView = nil;
   cleanup.clientDetached =
       window.contentView != client && client.superview == nil;
+  PumpRunLoop(0.1);
+  // NSTextInputContext.currentInputContext resolves through the current
+  // responder, so verify the probe context only after the client has been
+  // detached from the first-responder slot and the UI changes have settled.
+  if (probeContext != nil) {
+    [probeContext deactivate];
+    cleanup.contextDeactivated =
+        [NSTextInputContext currentInputContext] != probeContext;
+  } else {
+    cleanup.contextDeactivated = true;
+  }
   [window close];
   PumpRunLoop(0.1);
   cleanup.windowClosed = !window.isVisible;
