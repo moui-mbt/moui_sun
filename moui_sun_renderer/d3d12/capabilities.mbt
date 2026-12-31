@@ -42,7 +42,7 @@ fn sun_d3d12_feature_note(feature : @render.RendererFeature) -> String {
     Opacity =>
       "Opacity multiplies into the shared premultiplied vertex colour, and Windows CI observed the shared `opacity_nested` and `nested_opacity_transform` fixtures with repeat-identical checksums. Remaining: layer/group opacity, overlapping self-draw blending, and CPU parity."
     Image =>
-      "A single `DrawImage` run over the visual subset is decoded to tightly packed RGBA8 (PNG/BMP/JPEG) and lowered through the shared texture wire into one native texture upload; the shared `draw_image_stretch` fixture is gated for the D3D12 proof and checks repeat-identical FNV-1a64 checksums when a D3D12 adapter is present. The proof-only `texture_composite` path remains available. Remaining: multiple images per frame, atlas/cache lifecycle, async delivery, Windows runtime evidence for the new fixture, and CPU parity."
+      "Bounded public `DrawImage` frames carry one or two distinct decoded RGBA8 images (PNG/BMP/JPEG) ordered into explicit native texture slots 0 and 1; placement/fit/crop, clip, opacity, and existing scope-stack semantics are preserved, and no run reuses another image's texture. The shared `draw_image_stretch` (one image, 64x64, 256 non-clear pixels) and `draw_image_two_stretch` (two images under overlap/clip/half opacity, 64x64, 384 non-clear pixels) fixtures are gated for the D3D12 proof and observed repeat-identically on WARP in PR CI run 52866660871 (Windows job 163661522973, artifact 18289495653), with checksums 10335227934734836773 and 2217747097984697381. The single-image fixture was also observed on WARP in Windows CI run 52182382860 (job 161362664626). More than two image runs, missing/undecodable sources, duplicate payloads, unsupported commands, host-owned pixels/overlays, and malformed wire records take the one-shot CPU fallback. The internal proof-only `texture_composite` path remains available. Remaining: atlas/cache lifecycle, async delivery, transformed texture draws, paths/layers/filters over images, full image parity, and CPU parity."
     Text =>
       "A single `DrawText` run over the visual subset is laid out and rasterized by the injected text engine into one 1024x1024 RGBA8 coverage atlas page and lowered through the shared text wire into pipeline-1 glyph quads; the shared `draw_text_glyph_atlas` fixture proves ink placement, clip scissor and vertex opacity with repeat-identical FNV-1a64 checksums when a D3D12 adapter is present. Remaining: full shaping, emoji/colour glyphs, multiple runs and multiple atlas pages, atlas/cache lifecycle, Windows runtime evidence for the new fixture, and CPU parity."
     Shadow =>
@@ -50,7 +50,7 @@ fn sun_d3d12_feature_note(feature : @render.RendererFeature) -> String {
     _ => {
       let remaining = match feature {
         Image =>
-          "multiple images per frame, atlas/cache lifecycle, async delivery, Windows runtime evidence for the new fixture, and CPU parity"
+          "images beyond the bounded two-image limit, atlas/cache lifecycle, async delivery, transformed texture draws, paths/layers/filters over images, full image parity, and CPU parity"
         Text =>
           "full shaping, emoji/colour glyphs, multiple runs and multiple atlas pages, atlas/cache lifecycle, Windows runtime evidence for the new fixture, and CPU parity"
         _ => "full implementation, Windows runtime evidence, and CPU parity"

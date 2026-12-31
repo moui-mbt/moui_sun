@@ -30,6 +30,42 @@ fn proof_error_label(error : @d3d12.SunD3D12ProofError) -> String {
 }
 
 ///|
+fn image_proof_source() -> @render.HostImageSource {
+  let data = @base64.decode(
+    @proof.sun_gpu_proof_texture_png_base64(),
+    ignore_whitespace=true,
+  ) catch {
+    _ => abort("D3D12 smoke image proof PNG must decode")
+  }
+  @render.HostImageSource::new(read=_ => Some(data))
+}
+
+///|
+fn image_proof_source_two() -> @render.HostImageSource {
+  let first = @base64.decode(
+    @proof.sun_gpu_proof_texture_png_base64(),
+    ignore_whitespace=true,
+  ) catch {
+    _ => abort("D3D12 smoke two-image proof first PNG must decode")
+  }
+  let second = @base64.decode(
+    @proof.sun_gpu_proof_second_png_base64(),
+    ignore_whitespace=true,
+  ) catch {
+    _ => abort("D3D12 smoke two-image proof second PNG must decode")
+  }
+  @render.HostImageSource::new(read=source => {
+    if source == "quadrants.png" {
+      Some(first)
+    } else if source == "red_blue.png" {
+      Some(second)
+    } else {
+      None
+    }
+  })
+}
+
+///|
 fn pixel_at(
   pixels : Bytes,
   width : Int32,
@@ -329,6 +365,55 @@ fn run_texture_feature() -> Unit {
 }
 
 ///|
+fn run_image_feature(
+  id : String,
+  width : Int32,
+  height : Int32,
+  clear : @core.Color,
+  commands : Array[@core.DrawCommand],
+  probes : Array[@proof.SunGpuProofPixelProbe],
+  image_source : @render.HostImageSource,
+  image_count : Int32,
+  slot_count : Int32,
+) -> Unit {
+  if !@d3d12.d3d12_image_commands_supported(commands) {
+    println("MoUI D3D12 feature: id=\{id} status=gate-rejected-cpu-fallback")
+    return
+  }
+  let render = () => {
+    match
+      @d3d12.d3d12_image_proof_pixels(
+        width~,
+        height~,
+        commands~,
+        clear~,
+        image_source~,
+      ) {
+      Ok(pixels) => pixels
+      Err(error) => {
+        smoke_fail(
+          id + " image proof render failed: " + proof_error_label(error),
+        )
+        Bytes::make(0, 0)
+      }
+    }
+  }
+  let first = render()
+  let second = render()
+  check_feature_pixels(id, first, width, height, probes)
+  let first_hash = @d3d12.d3d12_fnv1a64(first)
+  let second_hash = @d3d12.d3d12_fnv1a64(second)
+  check_repeat_pixels(id, first, second, first_hash, second_hash)
+  let painted = @proof.sun_gpu_proof_non_clear_pixel_count(first, clear)
+  if painted <= 0 {
+    smoke_fail(id + " rendered no non-clear pixels")
+  }
+  println(
+    "MoUI D3D12 feature: id=\{id} status=passed non_clear=\{painted} fnv1a64_a=\{first_hash} fnv1a64_b=\{second_hash} repeat_identical=true image_count=\{image_count} slot_count=\{slot_count} probe_count=\{probes.length()}",
+  )
+}
+
+///|
 fn main {
   let probe = @d3d12.d3d12_probe()
   match probe.status {
@@ -418,6 +503,30 @@ fn main {
   for feature in @proof.sun_gpu_proof_features() {
     run_visual_feature(feature)
   }
+  let single_image = @proof.sun_gpu_image_proof_fixture()
+  run_image_feature(
+    single_image.id,
+    single_image.width,
+    single_image.height,
+    single_image.clear,
+    single_image.commands,
+    single_image.probes,
+    image_proof_source(),
+    1,
+    1,
+  )
+  let two_images = @proof.sun_gpu_two_image_proof_fixture()
+  run_image_feature(
+    two_images.id,
+    two_images.width,
+    two_images.height,
+    two_images.clear,
+    two_images.commands,
+    two_images.probes,
+    image_proof_source_two(),
+    two_images.image_count,
+    two_images.slot_count,
+  )
   run_texture_feature()
   println("MoUI D3D12 proof passed")
 }

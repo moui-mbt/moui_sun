@@ -1,11 +1,51 @@
 ///|
-/// One decoded image ready for a single native texture upload. `pixels` is
+/// One decoded image ready for a native texture upload. `pixels` is
 /// tightly packed top-down RGBA8, exactly `width * height * 4` bytes.
 #derive(Eq, Debug)
 pub struct SunGpuDecodedImage {
   width : Int32
   height : Int32
   pixels : Bytes
+}
+
+///|
+/// Construct a decoded image payload without re-running a codec. Callers such
+/// as native validation probes use this to supply intentionally malformed
+/// payloads that the backend must reject before any pixel write.
+pub fn SunGpuDecodedImage::new(
+  width : Int32,
+  height : Int32,
+  pixels : Bytes,
+) -> SunGpuDecodedImage {
+  SunGpuDecodedImage::{ width, height, pixels, }
+}
+
+///|
+/// The bounded `DrawImage` frame contract supports one or two distinct decoded
+/// textures. The array preserves command order: index zero is native texture
+/// slot 0 and index one is slot 1.
+#derive(Eq, Debug)
+pub struct SunGpuBoundedImageFrame {
+  runs : Array[@core.ImageRun]
+}
+
+///|
+pub fn SunGpuBoundedImageFrame::runs(
+  self : SunGpuBoundedImageFrame,
+) -> Array[@core.ImageRun] {
+  self.runs
+}
+
+///|
+pub let sun_gpu_bounded_image_frame_limit : Int32 = 2
+
+///|
+fn sun_gpu_decoded_image_valid(decoded : SunGpuDecodedImage) -> Bool {
+  if decoded.width <= 0 || decoded.height <= 0 {
+    return false
+  }
+  let expected = decoded.width.to_uint64() * decoded.height.to_uint64() * 4UL
+  decoded.pixels.length().to_uint64() == expected
 }
 
 ///|
@@ -44,12 +84,18 @@ pub fn sun_gpu_decode_image_bytes(data : Bytes) -> SunGpuDecodedImage? {
 ///|
 fn sun_gpu_decode_png(data : Bytes) -> SunGpuDecodedImage? {
   match @sun_graphics.Pixmap::from_png_bytes(data) {
-    Ok(pixmap) =>
-      Some({
+    Ok(pixmap) => {
+      let decoded = SunGpuDecodedImage::{
         width: pixmap.get_width(),
         height: pixmap.get_height(),
         pixels: pixmap.to_rgba_bytes(),
-      })
+      }
+      if sun_gpu_decoded_image_valid(decoded) {
+        Some(decoded)
+      } else {
+        None
+      }
+    }
     Err(_) => None
   }
 }
@@ -57,12 +103,18 @@ fn sun_gpu_decode_png(data : Bytes) -> SunGpuDecodedImage? {
 ///|
 fn sun_gpu_decode_bmp(data : Bytes) -> SunGpuDecodedImage? {
   match @sun_graphics.Pixmap::from_bmp_bytes(data) {
-    Ok(pixmap) =>
-      Some({
+    Ok(pixmap) => {
+      let decoded = SunGpuDecodedImage::{
         width: pixmap.get_width(),
         height: pixmap.get_height(),
         pixels: pixmap.to_rgba_bytes(),
-      })
+      }
+      if sun_gpu_decoded_image_valid(decoded) {
+        Some(decoded)
+      } else {
+        None
+      }
+    }
     Err(_) => None
   }
 }
@@ -70,19 +122,20 @@ fn sun_gpu_decode_bmp(data : Bytes) -> SunGpuDecodedImage? {
 ///|
 fn sun_gpu_decode_jpeg(data : Bytes) -> SunGpuDecodedImage? {
   let decoded = @image.decode_jpeg(data) catch { _ => return None }
-  if decoded.width <= 0 ||
-    decoded.height <= 0 ||
-    decoded.data.length() < decoded.width * decoded.height * 4 {
+  let image = SunGpuDecodedImage::{
+    width: decoded.width,
+    height: decoded.height,
+    pixels: decoded.data,
+  }
+  if !sun_gpu_decoded_image_valid(image) {
     return None
   }
-  Some({ width: decoded.width, height: decoded.height, pixels: decoded.data, })
+  Some(image)
 }
 
 ///|
-/// A frame takes the GPU image path only when it carries exactly one
-/// `DrawImage` run. Two images would need a second texture upload the native
-/// proof draw does not have, and a frame with none has no texture to upload.
-/// Every other command must already pass the backend's visual gate.
+/// Legacy single-image detection used by callers that still require exactly
+/// one `DrawImage` run. Bounded frames use `sun_gpu_bounded_image_frame`.
 pub fn sun_gpu_single_image_frame(
   commands : Array[@core.DrawCommand],
 ) -> @core.ImageRun? {
@@ -98,4 +151,31 @@ pub fn sun_gpu_single_image_frame(
     }
   }
   found
+}
+
+///|
+/// Extract one or two `DrawImage` runs in command order. Zero runs, three or
+/// more runs, or any malformed bounded frame returns `None`, which keeps the
+/// caller on the unchanged one-shot CPU fallback. The caller still resolves
+/// every source and validates the backend visual gate before device work.
+pub fn sun_gpu_bounded_image_frame(
+  commands : Array[@core.DrawCommand],
+) -> SunGpuBoundedImageFrame? {
+  let runs : Array[@core.ImageRun] = []
+  for command in commands {
+    match command {
+      @core.DrawImage(run) => {
+        if runs.length() >= sun_gpu_bounded_image_frame_limit {
+          return None
+        }
+        runs.push(run)
+      }
+      _ => ()
+    }
+  }
+  if runs.length() == 0 {
+    None
+  } else {
+    Some(SunGpuBoundedImageFrame::{ runs, })
+  }
 }

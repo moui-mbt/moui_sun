@@ -42,7 +42,7 @@ fn sun_gles_feature_note(feature : @render.RendererFeature) -> String {
     Opacity =>
       "Opacity multiplies into the shared premultiplied vertex colour; the offscreen fixtures `opacity_nested` and `nested_opacity_transform` prove nested opacity and nested opacity under transform with repeat-identical checksums. Remaining: layer/group opacity, overlapping self-draw blending, and CPU parity."
     Image =>
-      "A single `DrawImage` run over the visual subset is decoded to tightly packed RGBA8 (PNG/BMP/JPEG) and lowered through the shared texture wire into one native texture upload; the shared `draw_image_stretch` fixture proves the four-quadrant PNG at 64x64 with repeat-identical FNV-1a64 checksums. The internal proof-only `texture_composite` path remains available. Remaining: multiple images per frame, atlas/cache lifecycle, async delivery, and CPU parity."
+      "Bounded public `DrawImage` frames carry one or two distinct decoded RGBA8 images (PNG/BMP/JPEG) ordered into explicit native texture slots 0 and 1; placement/fit/crop, clip, opacity, and existing scope-stack semantics are preserved, and no run reuses another image's texture. The shared `draw_image_stretch` (one image, 64x64, 256 non-clear pixels) and `draw_image_two_stretch` (two images under overlap/clip/half opacity, 64x64, 384 non-clear pixels) fixtures pass repeat-identically on llvmpipe, with matching FNV-1a64 checksums 10335227934734836773 and 2217747097984697381. More than two image runs, missing/undecodable sources, duplicate payloads, unsupported commands, host-owned pixels/overlays, and malformed wire records take the one-shot CPU fallback. The internal proof-only `texture_composite` path remains available. Remaining: atlas/cache lifecycle, async delivery, transformed texture draws, paths/layers/filters over images, full image parity, and CPU parity."
     Text =>
       "A single `DrawText` run over the visual subset is laid out and rasterized by the injected text engine into one 1024x1024 RGBA8 coverage atlas page and lowered through the shared text wire into pipeline-1 glyph quads; the shared `draw_text_glyph_atlas` fixture proves ink placement, clip scissor and vertex opacity with repeat-identical FNV-1a64 checksums. Remaining: full shaping, emoji/colour glyphs, multiple runs and multiple atlas pages, atlas/cache lifecycle, and CPU parity."
     Shadow =>
@@ -50,7 +50,7 @@ fn sun_gles_feature_note(feature : @render.RendererFeature) -> String {
     _ => {
       let remaining = match feature {
         Image =>
-          "multiple images per frame, atlas/cache lifecycle, async delivery, and CPU parity"
+          "images beyond the bounded two-image limit, atlas/cache lifecycle, async delivery, transformed texture draws, paths/layers/filters over images, full image parity, and CPU parity"
         Text =>
           "full shaping, emoji/colour glyphs, multiple runs and multiple atlas pages, atlas/cache lifecycle, and CPU parity"
         Shadow =>

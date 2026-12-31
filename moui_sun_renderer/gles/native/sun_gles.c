@@ -1635,6 +1635,83 @@ static int sun_gles_validate_payload(
   return 1;
 }
 
+static int sun_gles_validate_two_image_payload(
+  int32_t width, int32_t height, moonbit_bytes_t vertices, int32_t vertex_bytes,
+  moonbit_bytes_t items, int32_t item_bytes, moonbit_bytes_t shapes,
+  int32_t shape_bytes, moonbit_bytes_t layers, int32_t layer_bytes,
+  moonbit_bytes_t texture0, int32_t texture0_bytes, int32_t texture0_width,
+  int32_t texture0_height, moonbit_bytes_t texture1, int32_t texture1_bytes,
+  int32_t texture1_width, int32_t texture1_height, int32_t *out_item_count) {
+  (void) layers;
+  if (width <= 0 || height <= 0 || layer_bytes != 0 || vertices == NULL ||
+      items == NULL || shapes == NULL || vertex_bytes <= 0 ||
+      item_bytes <= 0 || shape_bytes <= 0 ||
+      vertex_bytes % SUN_GLES_VERTEX_BYTES != 0 ||
+      item_bytes % SUN_GLES_ITEM_BYTES != 0 ||
+      shape_bytes % SUN_GLES_SHAPE_BYTES != 0) {
+    return 0;
+  }
+  int32_t vertex_count = vertex_bytes / SUN_GLES_VERTEX_BYTES;
+  int32_t item_count = item_bytes / SUN_GLES_ITEM_BYTES;
+  if (item_count < 2 ||
+      (uint64_t) shape_bytes !=
+        (uint64_t) item_count * (uint64_t) SUN_GLES_SHAPE_BYTES) {
+    return 0;
+  }
+  if (texture0 == NULL || texture1 == NULL || texture0_width <= 0 ||
+      texture0_height <= 0 || texture1_width <= 0 || texture1_height <= 0 ||
+      texture0_bytes <= 0 || texture1_bytes <= 0) {
+    return 0;
+  }
+  uint64_t expected0 = (uint64_t) texture0_width *
+                       (uint64_t) texture0_height * 4u;
+  uint64_t expected1 = (uint64_t) texture1_width *
+                       (uint64_t) texture1_height * 4u;
+  if ((uint64_t) texture0_bytes != expected0 ||
+      (uint64_t) texture1_bytes != expected1) {
+    return 0;
+  }
+  int32_t image_count = 0;
+  uint32_t slot_seen = 0;
+  for (int32_t index = 0; index < item_count; index++) {
+    const uint8_t *item = items + (size_t) index * SUN_GLES_ITEM_BYTES;
+    int32_t pipeline = sun_gles_read_i32_signed(item, 24);
+    int32_t texture_key = sun_gles_read_i32_signed(item, 28);
+    int32_t owner = sun_gles_read_i32_signed(item, 32);
+    int32_t first = sun_gles_read_i32_signed(item, 0);
+    int32_t count = sun_gles_read_i32_signed(item, 4);
+    if (owner != -1 || first < 0 || count <= 0 ||
+        (uint64_t) first + (uint64_t) count > (uint64_t) vertex_count) {
+      return 0;
+    }
+    if (pipeline == 0) {
+      if (texture_key != 0) {
+        return 0;
+      }
+      continue;
+    }
+    if (pipeline != 2 || image_count >= 2 || texture_key < 0 ||
+        texture_key > 1) {
+      return 0;
+    }
+    if ((image_count == 0 && texture_key != 0) ||
+        (image_count == 1 && texture_key != 1)) {
+      return 0;
+    }
+    uint32_t slot_bit = 1u << (uint32_t) texture_key;
+    if ((slot_seen & slot_bit) != 0) {
+      return 0;
+    }
+    slot_seen |= slot_bit;
+    image_count++;
+  }
+  if (image_count != 2 || slot_seen != 3u) {
+    return 0;
+  }
+  *out_item_count = item_count;
+  return 1;
+}
+
 static int sun_gles_paint_current_surface(
   SunGlesContext *context,
   int32_t width,
@@ -1829,6 +1906,204 @@ static int sun_gles_paint_current_surface(
     context->api.delete_textures(1, &texture_id);
   }
   return gl_error == SUN_GL_NO_ERROR ? 1 : 0;
+}
+
+SUN_GLES_EXPORT
+int32_t moui_gles_draw_proof_two(
+  uint64_t handle, int32_t width, int32_t height, double red, double green,
+  double blue, double alpha, moonbit_bytes_t vertices, int32_t vertex_bytes,
+  moonbit_bytes_t items, int32_t item_bytes, moonbit_bytes_t shapes,
+  int32_t shape_bytes, moonbit_bytes_t layers, int32_t layer_bytes,
+  moonbit_bytes_t texture0, int32_t texture0_bytes, int32_t texture0_width,
+  int32_t texture0_height, moonbit_bytes_t texture1, int32_t texture1_bytes,
+  int32_t texture1_width, int32_t texture1_height, moonbit_bytes_t output,
+  int32_t output_bytes) {
+  SunGlesContext *context = (SunGlesContext *) (uintptr_t) handle;
+  if (context == NULL || width <= 0 || height <= 0 || output == NULL ||
+      output_bytes <= 0) {
+    return 0;
+  }
+  uint64_t required_output = (uint64_t) width * (uint64_t) height * 4u;
+  if (required_output > (uint64_t) output_bytes) {
+    return 0;
+  }
+  int32_t item_count = 0;
+  if (!sun_gles_validate_two_image_payload(
+        width, height, vertices, vertex_bytes, items, item_bytes, shapes,
+        shape_bytes, layers, layer_bytes, texture0, texture0_bytes,
+        texture0_width, texture0_height, texture1, texture1_bytes,
+        texture1_width, texture1_height, &item_count)) {
+    return 0;
+  }
+  SunEglSurface surface = sun_gles_create_pbuffer(context, width, height);
+  if (surface == NULL) {
+    return 0;
+  }
+  if (!context->api.make_current(context->display, surface, surface,
+                                 context->context)) {
+    context->api.destroy_surface(context->display, surface);
+    return 0;
+  }
+  context->api.viewport(0, 0, width, height);
+  context->api.disable(SUN_GL_DITHER);
+  context->api.disable(SUN_GL_SCISSOR_TEST);
+  context->api.enable(SUN_GL_BLEND);
+  context->api.blend_func(SUN_GL_ONE, SUN_GL_ONE_MINUS_SRC_ALPHA);
+  context->api.clear_color((SunGlFloat) red, (SunGlFloat) green,
+                           (SunGlFloat) blue, (SunGlFloat) alpha);
+  context->api.clear(SUN_GL_COLOR_BUFFER_BIT);
+  SunGlUint texture_ids[2] = {0, 0};
+  context->api.gen_textures(1, &texture_ids[0]);
+  if (texture_ids[0] == 0) {
+    context->api.make_current(context->display, NULL, NULL, NULL);
+    context->api.destroy_surface(context->display, surface);
+    return 0;
+  }
+  context->api.gen_textures(1, &texture_ids[1]);
+  if (texture_ids[1] == 0) {
+    context->api.delete_textures(1, &texture_ids[0]);
+    context->api.make_current(context->display, NULL, NULL, NULL);
+    context->api.destroy_surface(context->display, surface);
+    return 0;
+  }
+  context->api.active_texture(SUN_GL_TEXTURE0);
+  context->api.bind_texture(SUN_GL_TEXTURE_2D, texture_ids[0]);
+  context->api.tex_image_2d(
+    SUN_GL_TEXTURE_2D, 0, SUN_GL_RGBA, texture0_width, texture0_height, 0,
+    SUN_GL_RGBA, SUN_GL_UNSIGNED_BYTE, (const void *) texture0);
+  context->api.tex_parameter_i(SUN_GL_TEXTURE_2D, SUN_GL_TEXTURE_MIN_FILTER,
+                               SUN_GL_NEAREST);
+  context->api.tex_parameter_i(SUN_GL_TEXTURE_2D, SUN_GL_TEXTURE_MAG_FILTER,
+                               SUN_GL_NEAREST);
+  context->api.tex_parameter_i(SUN_GL_TEXTURE_2D, SUN_GL_TEXTURE_WRAP_S,
+                               SUN_GL_CLAMP_TO_EDGE);
+  context->api.tex_parameter_i(SUN_GL_TEXTURE_2D, SUN_GL_TEXTURE_WRAP_T,
+                               SUN_GL_CLAMP_TO_EDGE);
+  context->api.bind_texture(SUN_GL_TEXTURE_2D, texture_ids[1]);
+  context->api.tex_image_2d(
+    SUN_GL_TEXTURE_2D, 0, SUN_GL_RGBA, texture1_width, texture1_height, 0,
+    SUN_GL_RGBA, SUN_GL_UNSIGNED_BYTE, (const void *) texture1);
+  context->api.tex_parameter_i(SUN_GL_TEXTURE_2D, SUN_GL_TEXTURE_MIN_FILTER,
+                               SUN_GL_NEAREST);
+  context->api.tex_parameter_i(SUN_GL_TEXTURE_2D, SUN_GL_TEXTURE_MAG_FILTER,
+                               SUN_GL_NEAREST);
+  context->api.tex_parameter_i(SUN_GL_TEXTURE_2D, SUN_GL_TEXTURE_WRAP_S,
+                               SUN_GL_CLAMP_TO_EDGE);
+  context->api.tex_parameter_i(SUN_GL_TEXTURE_2D, SUN_GL_TEXTURE_WRAP_T,
+                               SUN_GL_CLAMP_TO_EDGE);
+  SunGlUint vertex_buffer = 0;
+  context->api.gen_buffers(1, &vertex_buffer);
+  context->api.bind_buffer(SUN_GL_ARRAY_BUFFER, vertex_buffer);
+  context->api.buffer_data(SUN_GL_ARRAY_BUFFER, (SunGlSizeiptr) vertex_bytes,
+                           vertices, SUN_GL_STATIC_DRAW);
+  const SunGlUint stride = SUN_GLES_VERTEX_BYTES;
+  context->api.enable_vertex_attrib_array(0);
+  context->api.vertex_attrib_pointer(0, 2, SUN_GL_FLOAT, 0, stride,
+                                     (const void *) (uintptr_t) 0);
+  context->api.enable_vertex_attrib_array(1);
+  context->api.vertex_attrib_pointer(1, 2, SUN_GL_FLOAT, 0, stride,
+                                     (const void *) (uintptr_t) 8);
+  context->api.enable_vertex_attrib_array(2);
+  context->api.vertex_attrib_pointer(2, 2, SUN_GL_FLOAT, 0, stride,
+                                     (const void *) (uintptr_t) 16);
+  context->api.enable_vertex_attrib_array(3);
+  context->api.vertex_attrib_pointer(3, 2, SUN_GL_FLOAT, 0, stride,
+                                     (const void *) (uintptr_t) 24);
+  context->api.enable_vertex_attrib_array(4);
+  context->api.vertex_attrib_pointer(4, 2, SUN_GL_FLOAT, 0, stride,
+                                     (const void *) (uintptr_t) 32);
+  context->api.enable_vertex_attrib_array(5);
+  context->api.vertex_attrib_pointer(5, 4, SUN_GL_FLOAT, 0, stride,
+                                     (const void *) (uintptr_t) 40);
+  context->api.enable_vertex_attrib_array(6);
+  context->api.vertex_attrib_pointer(6, 4, SUN_GL_FLOAT, 0, stride,
+                                     (const void *) (uintptr_t) 56);
+  context->api.enable_vertex_attrib_array(7);
+  context->api.vertex_attrib_pointer(7, 1, SUN_GL_FLOAT, 0, stride,
+                                     (const void *) (uintptr_t) 72);
+  SunGlUint active_program = 0;
+  for (int32_t index = 0; index < item_count; index++) {
+    const uint8_t *item = items + (size_t) index * SUN_GLES_ITEM_BYTES;
+    int32_t pipeline = sun_gles_read_i32_signed(item, 24);
+    int32_t x = sun_gles_read_i32_signed(item, 8);
+    int32_t y = sun_gles_read_i32_signed(item, 12);
+    int32_t item_width = sun_gles_read_i32_signed(item, 16);
+    int32_t item_height = sun_gles_read_i32_signed(item, 20);
+    if (x < 0) {
+      item_width += x;
+      x = 0;
+    }
+    if (y < 0) {
+      item_height += y;
+      y = 0;
+    }
+    if (x + item_width > width) {
+      item_width = width - x;
+    }
+    if (y + item_height > height) {
+      item_height = height - y;
+    }
+    if (item_width <= 0 || item_height <= 0 || x < 0 || y < 0) {
+      continue;
+    }
+    const uint8_t *shape = shapes + (size_t) index * SUN_GLES_SHAPE_BYTES;
+    float box_width = sun_gles_read_f32(shape, 0);
+    float box_height = sun_gles_read_f32(shape, 4);
+    float box_radius = sun_gles_read_f32(shape, 8);
+    float box_mode = sun_gles_read_f32(shape, 12);
+    float stroke_width = sun_gles_read_f32(shape, 16);
+    if (pipeline == 2) {
+      int32_t texture_key = sun_gles_read_i32_signed(item, 28);
+      if (active_program != context->program_image) {
+        context->api.use_program(context->program_image);
+        active_program = context->program_image;
+      }
+      context->api.uniform4f(context->image_uniform_pass, 1.0f, -1.0f, 0.0f,
+                             0.0f);
+      context->api.uniform1i(context->image_uniform_sampler, 0);
+      context->api.bind_texture(SUN_GL_TEXTURE_2D, texture_ids[texture_key]);
+    } else {
+      if (active_program != context->program) {
+        context->api.use_program(context->program);
+        active_program = context->program;
+      }
+      context->api.uniform4f(context->uniform_pass, 1.0f, -1.0f, 0.0f, 0.0f);
+      context->api.uniform4f(context->uniform_box, box_width, box_height,
+                             box_radius, box_mode);
+      context->api.uniform4f(context->uniform_edge, stroke_width, 0.0f, 0.0f,
+                             0.0f);
+      context->api.bind_texture(SUN_GL_TEXTURE_2D, texture_ids[0]);
+    }
+    context->api.scissor(x, y, item_width, item_height);
+    context->api.enable(SUN_GL_SCISSOR_TEST);
+    int32_t first = sun_gles_read_i32_signed(item, 0);
+    int32_t count = sun_gles_read_i32_signed(item, 4);
+    context->api.draw_arrays(SUN_GL_TRIANGLES, first, count);
+  }
+  context->api.disable(SUN_GL_SCISSOR_TEST);
+  context->api.disable_vertex_attrib_array(0);
+  context->api.disable_vertex_attrib_array(1);
+  context->api.disable_vertex_attrib_array(2);
+  context->api.disable_vertex_attrib_array(3);
+  context->api.disable_vertex_attrib_array(4);
+  context->api.disable_vertex_attrib_array(5);
+  context->api.disable_vertex_attrib_array(6);
+  context->api.disable_vertex_attrib_array(7);
+  context->api.delete_buffers(1, &vertex_buffer);
+  context->api.finish();
+  SunGlEnum gl_error = context->api.get_gl_error();
+  int painted = 0;
+  if (gl_error == SUN_GL_NO_ERROR) {
+    context->api.read_pixels(0, 0, width, height, SUN_GL_RGBA,
+                             SUN_GL_UNSIGNED_BYTE, output);
+    gl_error = context->api.get_gl_error();
+    painted = gl_error == SUN_GL_NO_ERROR ? 1 : 0;
+  }
+  context->api.delete_textures(1, &texture_ids[0]);
+  context->api.delete_textures(1, &texture_ids[1]);
+  context->api.make_current(context->display, NULL, NULL, NULL);
+  context->api.destroy_surface(context->display, surface);
+  return painted;
 }
 
 SUN_GLES_EXPORT

@@ -104,8 +104,12 @@ Windows portable Vulkan probes emitted
 `SKIP: MoUI Vulkan hybrid conic test skipped: Vulkan loader not found`.
 Windows D3D12 has a separate historical merged-main WARP offscreen proof for 11
 accepted shared scenes and a hidden-HWND WARP presentation proof; Windows
-Vulkan itself has no runtime device proof. Text, public images, paths,
-layers, filters,
+Vulkan itself has no runtime device proof. Bounded public `DrawImage` frames
+of one or two distinct decoded RGBA8 images are implemented on Vulkan, GLES,
+and D3D12, locally proved on Vulkan/GLES llvmpipe, and observed repeat-identically
+on Windows WARP in PR CI run `52866660871` (Windows job `163661522973`, artifact
+`18289495653`, with checksums and counters recorded below). Text, atlas/cache
+lifecycle, async image delivery, transformed texture draws, paths, layers, filters,
 shader effects, rounded/path clips, platform views, overlays,
 rotated/skewed/non-uniform transforms, layer-group opacity, physical-desktop
 L3, real-display resize/present timing, and physical GPU hardware remain
@@ -506,27 +510,38 @@ node --test scripts/gpu-presentation-report.test.mjs
 context, paints a deterministic 32x32 scene with a clear, red rect, blue rounded
 rect, and red-to-blue gradient, then checks representative pixels. It also
 consumes the backend-neutral `moui_sun_renderer/gpu_proof_contract` fixtures:
-15 visual command fixtures (`fill_rect`, `fill_rounded_rect`,
-`fill_rounded_rect_brush_solid`/`_linear`/`_radial`, `stroke_rect`,
-`stroke_rounded_rect`, `stroke_rounded_rect_brush_solid`/`_linear`/`_radial`,
-`rect_clip`, `clip_under_transform`, `affine_transform`, `opacity_nested`, and
-`nested_opacity_transform`) plus `texture_composite`. The texture fixture uploads
-a deterministic 4x4 RGBA8 quadrant pattern, composites it at 0.5 opacity over
-the offscreen target, and exercises a rectangular-clipped draw. Every legacy and
-feature render repeats twice and requires byte-identical output and FNV-1a64
-checksums. The Node wrapper validates per-feature status and checksums, writes
-`artifacts/vulkan-smoke/report.json`, and prints a GitHub warning marker when no
-loader or compatible device exists.
+19 shared fixtures: the 15 visual command fixtures (`fill_rect`,
+`fill_rounded_rect`, `fill_rounded_rect_brush_solid`/`_linear`/`_radial`,
+`stroke_rect`, `stroke_rounded_rect`, `stroke_rounded_rect_brush_solid`/
+`_linear`/`_radial`, `rect_clip`, `clip_under_transform`, `affine_transform`,
+`opacity_nested`, and `nested_opacity_transform`), `shadow`, the bounded public
+`draw_image_stretch` and `draw_image_two_stretch` fixtures, and the internal
+`texture_composite` proof. The texture fixture uploads a deterministic 4x4 RGBA8
+quadrant pattern, composites it at 0.5 opacity over the offscreen target, and
+exercises a rectangular-clipped draw. The image fixtures prove one and two
+distinct decoded RGBA8 sources in explicit slots 0 and 1 with repeat-identical
+checksums and per-image slot/probe counters. Every legacy and feature render
+repeats twice and requires byte-identical output and FNV-1a64 checksums. The Node
+wrapper validates per-feature status, checksums, image counters, and false scope
+claims, writes `artifacts/vulkan-smoke/report.json`, and prints a GitHub warning
+marker when no loader or compatible device exists.
 
-On this Linux host, the local llvmpipe Vulkan probe observed
+On this Linux host, the historical local llvmpipe Vulkan probe observed
 `llvmpipe (LLVM 20.1.2, 256 bits)`, driver `104865800`, API `1.4.318`, and CPU
 device type under boundary `offscreen-vulkan-proof-not-physical-desktop-L3`.
 The legacy proof reported 460 non-clear pixels at FNV-1a64
-`6107042109939097997`; the shared feature checksums, all repeat-identical, are
-recorded in `matrix.json` `vulkanEvidence.localLlvmPipeRun`. These are
-offscreen-only runtime results, not physical-desktop L3, CPU pixel parity, or
-physical GPU hardware. The separate X11 native-window presentation route uses
-`VkSurfaceKHR`/`VkSwapchainKHR` and is recorded under
+`6107042109939097997`; the historical 16 shared feature checksums, all
+repeat-identical, are recorded in `matrix.json`
+`vulkanEvidence.localLlvmPipeRun`. On 2026-12-31, a current-tree rerun on the
+same host and boundary observed the same legacy proof, 20 repeat-identical
+features (the 19 shared fixtures plus the Vulkan-only `push_filter_blur`
+fixture), and the bounded image fixtures: `draw_image_stretch` at 256
+non-clear pixels / FNV-1a64 `10335227934734836773` with counters `1/1/5`, and
+`draw_image_two_stretch` at 384 non-clear pixels / FNV-1a64
+`2217747097984697381` with counters `2/2/6`; both checksums match the GLES
+run. These are offscreen-only runtime results, not physical-desktop L3, CPU
+pixel parity, or physical GPU hardware. The separate X11 native-window
+presentation route uses `VkSurfaceKHR`/`VkSwapchainKHR` and is recorded under
 `vulkanEvidence.presentationObservation`.
 
 Historical merged-main CI run `50534867927` observed Linux Vulkan package `6/6`
@@ -582,15 +597,23 @@ displayless timing-session capture of the same scene on this host.
 Multi-stop linear/radial and conic `StopsGradient` payloads are rejected by
 the gate, as are rounded/path clips, paths, layers, retained layers,
 non-blur filters, shader effects, platform views, and overlays; all take
-the one-shot CPU fallback. A frame
-carrying exactly one `DrawImage` run over the visual subset is decoded to
-tightly packed RGBA8 (PNG/BMP/JPEG) and lowered through the shared texture wire
-into one native texture upload; the shared `draw_image_stretch` fixture proves
-the four-quadrant PNG at 64x64 with repeat-identical FNV-1a64 checksums. A
-second `DrawImage`, a missing or undecodable source, or an image run outside
-the visual subset takes the one-shot CPU fallback. There is no atlas/cache
-lifecycle, async delivery, or full image parity; the internal
-`texture_composite` proof path remains available.
+the one-shot CPU fallback. A frame carrying one or two distinct `DrawImage`
+runs over the visual subset is decoded to tightly packed RGBA8
+(PNG/BMP/JPEG) and lowered through the shared texture wire into explicit
+native texture slots 0 and 1; the single-image legacy path remains
+byte-identical, and each bounded run binds its own texture rather than
+reusing the first. Placement/fit/crop, clip, opacity, and existing scope-stack
+semantics are preserved. The shared `draw_image_stretch` fixture proves the
+four-quadrant PNG at 64x64 with repeat-identical FNV-1a64 checksum
+`10335227934734836773`, and `draw_image_two_stretch` proves two distinct
+decoded sources drawn at overlapping bounds with clip and half-opacity probes
+at repeat-identical FNV-1a64 checksum `2217747097984697381`. More than two
+image runs, duplicate/identical sources, missing or undecodable sources, an
+unsupported command or brush/blend/transform/fit outside the visual subset,
+host-owned pixels/overlays, or a malformed wire payload takes the one-shot CPU
+fallback. There is no atlas/cache lifecycle, async delivery, transformed
+texture draw proof, or full image parity; the internal `texture_composite`
+proof path remains available.
 
 A frame carrying exactly one `DrawText` run over the visual subset takes a
 Vulkan, GLES or D3D12 glyph-atlas path: the injected text engine lays out
@@ -646,16 +669,21 @@ green-to-black two-stop radial gradient. It checks representative pixels,
 renders twice, and requires byte-identical pixels and equal FNV-1a64 checksums
 when D3D12 is available.
 
-The shared feature pass consumes the same backend-neutral fixtures as Vulkan
-and GLES: its 16 features cover the five fill fixtures, five stroke fixtures,
-two rectangular-clip fixtures, affine transform, two nested-opacity fixtures,
-and `texture_composite`. The gate rejects the five stroke fixtures and reports
+The historical merged-main shared feature pass covered 16 backend-neutral
+fixtures: the five fill fixtures, five stroke fixtures, two rectangular-clip
+fixtures, affine transform, two nested-opacity fixtures, and
+`texture_composite`. The gate rejected the five stroke fixtures and reported
 `gate-rejected-cpu-fallback` instead of a pixel pass, while the five fills,
 rectangular clip, affine transform, nested opacity, and internal proof-only
-RGBA8 texture/composite path are gate-accepted and ran on historical
-merged-main Windows CI run `50534867927` with repeat-identical checksums
-matching GLES. Pre-device tests
-validate the gate and invalid-size rejection.
+RGBA8 texture/composite path were gate-accepted and ran on Windows CI run
+`50534867927` with repeat-identical checksums matching GLES. The current tree
+extends the shared pass to 19 fixtures (the 15 visual fixtures, `shadow`,
+`draw_image_stretch`, `draw_image_two_stretch`, and `texture_composite`) and
+accepts bounded one- or two-image public `DrawImage` frames; the two-image
+fixture was observed repeat-identically on Windows WARP in PR CI run
+`52866660871`, job `163661522973`, artifact `18289495653`. Pre-device tests validate
+the gate, bounded image count, malformed wire records, and invalid-size
+rejection.
 
 `scripts/run-d3d12-smoke.mjs` writes `artifacts/d3d12-smoke/report.json` and
 requires an observed WARP boundary
@@ -718,18 +746,27 @@ final tree; PR #37 later merged as `af2812d` after final rebased head `915d744`
 passed PR CI run `50794680033` and merged-main CI run `50950272739`.
 
 The D3D12 command gate accepts `Clear`, `FillRect`, `FillRoundedRect`,
-`FillRoundedRectBrush` with solid or two-stop linear/radial payloads, and the
-rectangular clip/transform/opacity scope stack; it rejects strokes,
-`StopsGradient` multi-stop/conic brushes, and other unsupported commands, and
-rejects frames carrying platform views or overlays. The gate-audited fill/clip/
-transform/opacity and proof-only texture commands now have observed Windows
-runtime checksums. A frame carrying exactly one `DrawImage` run over the
-visual subset is decoded to tightly packed RGBA8 (PNG/BMP/JPEG) and lowered
-through the shared texture wire into one native texture upload; the shared
-`draw_image_stretch` fixture is gated for the D3D12 proof and checks
-repeat-identical FNV-1a64 checksums when a D3D12 adapter is present. A second
-`DrawImage`, a missing or undecodable source, or an image run outside the
-visual subset takes the one-shot CPU fallback. A frame carrying exactly one
+`FillRoundedRectBrush` with solid or two-stop linear/radial payloads, bounded
+one- or two-image `DrawImage` frames, and the rectangular
+clip/transform/opacity scope stack; it rejects strokes, `StopsGradient`
+multi-stop/conic brushes, and other unsupported commands, and rejects frames
+carrying platform views or overlays. Gate-audited fill/clip/transform/opacity
+and proof-only texture commands have observed Windows runtime checksums from
+the historical 16-feature tree. Bounded public `DrawImage` frames decode one
+or two distinct RGBA8 (PNG/BMP/JPEG) sources into explicit native texture
+slots 0 and 1 and bind each run's own texture; placement/fit/crop, clip,
+opacity, and existing scope-stack semantics are preserved. The shared
+`draw_image_stretch` fixture is gated for the D3D12 proof and observed
+repeat-identical FNV-1a64 checksum `10335227934734836773` with 256 non-clear
+pixels on WARP in Windows CI run `52182382860`, job `161362664626`; the shared
+`draw_image_two_stretch` fixture (384 non-clear pixels, checksum
+`2217747097984697381`, counters `2/2/6`) was observed repeat-identically on
+WARP in Windows CI run `52866660871`, job `163661522973`, artifact
+`18289495653`, matching Linux llvmpipe Vulkan/GLES. More than
+two image runs, duplicate/identical sources, missing or undecodable sources,
+unsupported commands or brush/blend/transform/fit outside the visual subset,
+host-owned pixels/overlays, or malformed wire records take the one-shot CPU
+fallback. A frame carrying exactly one
 `DrawText` run over the visual subset takes the bounded single-atlas glyph
 path described above: one 1024x1024 RGBA8 coverage atlas page lowered
 through the shared text wire into pipeline-1 quads via a `PSMainText`
@@ -778,8 +815,9 @@ than adding a second renderer. `tests/gles_smoke` renders a 64x32 scene with a
 white clear, red axis-aligned rect, blue rounded rect, red-to-blue two-stop
 linear gradient rounded rect, and green-to-black two-stop radial gradient
 rounded rect. It also consumes the same backend-neutral
-`moui_sun_renderer/gpu_proof_contract` fixtures as Vulkan, including the
-15 visual command fixtures and the deterministic RGBA8 upload/composite and
+`moui_sun_renderer/gpu_proof_contract` fixtures as Vulkan: the 15 visual
+command fixtures, `shadow`, bounded `draw_image_stretch` and
+`draw_image_two_stretch`, and the deterministic RGBA8 upload/composite and
 clipped-composite scene. It checks
 representative pixels, renders twice, and requires byte-identical pixels and
 equal FNV-1a64 checksums when GLES is available. `scripts/run-gles-smoke.mjs`
@@ -794,10 +832,16 @@ report or checksum mismatch, and accepts only
 Historical local Linux llvmpipe GLES evidence observed vendor `Mesa`, renderer
 `llvmpipe (LLVM 20.1.2, 256 bits)`, version
 `OpenGL ES 3.2 Mesa 25.2.8-0ubuntu0.24.04.4`, and API `GLES2`; the legacy proof
-reported 860 non-clear pixels at FNV-1a64 `13094778244054615789`, and all 16
-shared feature checksums were repeat-identical and matched the historical local
-Vulkan values recorded under `vulkanEvidence.localLlvmPipeRun` and
-`glesEvidence.localLlvmPipeRun`. Historical merged-main CI run `50534867927`
+reported 860 non-clear pixels at FNV-1a64 `13094778244054615789`, and its
+historical 16 shared feature checksums were repeat-identical and matched the
+historical local Vulkan values recorded under `vulkanEvidence.localLlvmPipeRun`
+and `glesEvidence.localLlvmPipeRun`. On 2026-12-31, a current-tree rerun on
+the same host under `offscreen-gles-not-physical-desktop-L3` observed the same
+legacy proof and 19 repeat-identical shared features, matching the current
+Vulkan image checksums: `draw_image_stretch` at 256 non-clear pixels /
+`10335227934734836773` with counters `1/1/5`, and `draw_image_two_stretch` at
+384 non-clear pixels / `2217747097984697381` with counters `2/2/6`. Historical
+merged-main CI run `50534867927`
 Linux job `155929363786` observed GLES pass on Mesa `25.2.8-0ubuntu0.24.04.5`
 with the same legacy checksum and 16 repeat-identical features, while Vulkan
 smoke skipped because no usable physical device was present. Historical
@@ -843,13 +887,20 @@ rectangular clip/transform/opacity scope stack and `DrawShadow` (one
 mode-2 quad with a Gaussian tail over the inner rounded-rect distance field,
 proved by the shared `shadow` fixture). It rejects `StopsGradient`
 multi-stop/conic brushes. Frames carrying platform views or runtime overlays
-are rejected. A frame carrying exactly one `DrawImage` run over the visual
-subset is decoded to tightly packed RGBA8 (PNG/BMP/JPEG) and lowered through
-the shared texture wire into one native texture upload; the shared
-`draw_image_stretch` fixture proves the four-quadrant PNG at 64x64 with
-repeat-identical FNV-1a64 checksums. A second `DrawImage`, a missing or
-undecodable source, or an image run outside the visual subset takes the
-one-shot CPU fallback. `DrawText`, `DrawPath`,
+are rejected. A frame carrying one or two distinct `DrawImage` runs over the
+visual subset is decoded to tightly packed RGBA8 (PNG/BMP/JPEG) and lowered
+through the shared texture wire into explicit native texture slots 0 and 1;
+the single-image legacy path remains byte-identical, and each run binds its
+own texture. Placement/fit/crop, clip, opacity, and existing scope-stack
+semantics are preserved. The shared `draw_image_stretch` fixture proves the
+four-quadrant PNG at 64x64 with repeat-identical FNV-1a64 checksum
+`10335227934734836773`; `draw_image_two_stretch` proves two distinct decoded
+sources under overlapping bounds with clip and half-opacity probes at
+repeat-identical checksum `2217747097984697381`. More than two image runs,
+duplicate/identical sources, missing or undecodable sources, unsupported
+commands or brush/blend/transform/fit outside the visual subset, host-owned
+pixels/overlays, or malformed wire records take the one-shot CPU fallback.
+`DrawText`, `DrawPath`,
 `DrawShaderEffect`, `PushRoundedClip`/`PopRoundedClip`,
 `PushPathClip`/`PopPathClip`, `PushLayer`/`PopLayer`,
 `BeginRetainedLayer`/`EndRetainedLayer`, and `PushFilter`/`PopFilter` take the

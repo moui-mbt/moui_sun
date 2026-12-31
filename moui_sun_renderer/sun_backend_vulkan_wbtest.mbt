@@ -186,7 +186,7 @@ test "Vulkan hybrid falls back to its pre-bound CPU session once on gate-rejecte
 }
 
 ///|
-test "Vulkan hybrid renders a single DrawImage on the GPU and keeps the CPU fallback for a second image" {
+test "Vulkan hybrid renders single and bounded two-image DrawImage on the GPU and falls back once at bound+1" {
   let probe = @vulkan.vulkan_probe()
   if probe.status != @vulkan.SunVulkanReady {
     println(
@@ -202,7 +202,19 @@ test "Vulkan hybrid renders a single DrawImage on the GPU and keeps the CPU fall
   ) catch {
     _ => fail("Vulkan hybrid image PNG must decode")
   }
-  let image_source = @render.HostImageSource::new(read=_ => Some(png))
+  let second_png = @base64.decode(
+    @proof.sun_gpu_proof_second_png_base64(),
+    ignore_whitespace=true,
+  ) catch {
+    _ => fail("Vulkan hybrid second image PNG must decode")
+  }
+  let image_source = @render.HostImageSource::new(read=source => {
+    if source == "second.png" {
+      Some(second_png)
+    } else {
+      Some(png)
+    }
+  })
   let vulkan = match
     @vulkan.SunVulkanBackend::bind_with_probe(surface, probe~, image_source~) {
     Ok(vulkan) => vulkan
@@ -243,12 +255,13 @@ test "Vulkan hybrid renders a single DrawImage on the GPU and keeps the CPU fall
   assert_true(first.presented)
   assert_true(!session.gpu_fallback_active())
   assert_eq(session.gpu_recovery_count(), 0)
+  assert_eq(session.present_count(), 1)
   let two_images = @core.DrawFrame::new(
     commands=image_frame.commands +
       [
         DrawImage(
           @core.ImageRun::new(
-            "texture.png",
+            "second.png",
             @core.Rect::new(x=20.0, y=4.0, width=8.0, height=8.0),
             fit=@core.Stretch,
           ),
@@ -257,7 +270,6 @@ test "Vulkan hybrid renders a single DrawImage on the GPU and keeps the CPU fall
     damage=@core.DamageRegion::full("vulkan hybrid two images"),
     clear_color=@core.Color::white(),
   )
-  assert_true(!@vulkan.vulkan_image_frame_supported(two_images))
   let second = session.render_frame(
     @render.RenderFrameSubmission::new(
       token=@render.FrameToken::new(surface_generation=0, sequence=1),
@@ -265,6 +277,32 @@ test "Vulkan hybrid renders a single DrawImage on the GPU and keeps the CPU fall
     ),
   )
   assert_true(second.presented)
+  assert_true(@vulkan.vulkan_image_frame_supported(two_images))
+  assert_true(!session.gpu_fallback_active())
+  assert_eq(session.gpu_recovery_count(), 0)
+  assert_eq(session.present_count(), 2)
+  let three_images = @core.DrawFrame::new(
+    commands=two_images.commands +
+      [
+        DrawImage(
+          @core.ImageRun::new(
+            "third.png",
+            @core.Rect::new(x=28.0, y=20.0, width=4.0, height=4.0),
+            fit=@core.Stretch,
+          ),
+        ),
+      ],
+    damage=@core.DamageRegion::full("vulkan hybrid three images"),
+    clear_color=@core.Color::white(),
+  )
+  assert_true(!@vulkan.vulkan_image_frame_supported(three_images))
+  let third = session.render_frame(
+    @render.RenderFrameSubmission::new(
+      token=@render.FrameToken::new(surface_generation=0, sequence=2),
+      frame=three_images,
+    ),
+  )
+  assert_true(third.presented)
   assert_true(session.gpu_fallback_active())
   assert_eq(session.gpu_recovery_count(), 1)
   session.dispose()

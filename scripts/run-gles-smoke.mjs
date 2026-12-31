@@ -9,9 +9,11 @@ import { dirname, join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import {
+  gpuSmokeScopeClaims,
   parseGpuFeatureLines,
   validateFeatureEntries,
   validateFeatureSet,
+  validateSmokeClaims,
 } from "./lib/gpu-smoke-features.mjs";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -22,11 +24,32 @@ const command = ["moon", "run", "tests/gles_smoke", "--target", "native"];
 const commandText = command.join(" ");
 const defaultBoundary = "offscreen-gles-not-physical-desktop-L3";
 const androidHostSimBoundary = "offscreen-gles-android-host-sim";
+const notRunBoundary = "offscreen-gles-not-run-on-host";
 const allowedBoundaries = new Set([
   defaultBoundary,
   androidHostSimBoundary,
+  notRunBoundary,
 ]);
+const passedBoundaries = new Set([defaultBoundary, androidHostSimBoundary]);
 const u64Max = (1n << 64n) - 1n;
+
+const reportKeys = [
+  "schemaVersion",
+  "kind",
+  "evidenceBoundary",
+  "status",
+  "command",
+  "exitCode",
+  "signal",
+  "timedOut",
+  "skipReason",
+  "failureReason",
+  "probe",
+  "proof",
+  "features",
+  "logPath",
+  "claims",
+];
 
 function detail(error) {
   if (!error) {
@@ -61,9 +84,19 @@ function validateProbe(probe) {
   if (!probe || typeof probe !== "object" || Array.isArray(probe)) {
     return "GLES probe report is missing";
   }
-  for (const key of ["vendor", "renderer", "version", "api"]) {
+  const keys = ["vendor", "renderer", "version", "api"];
+  const actualKeys = Object.keys(probe);
+  for (const key of keys) {
+    if (!actualKeys.includes(key)) {
+      return `GLES probe ${key} is missing`;
+    }
     if (!nonEmptyString(probe[key])) {
       return `GLES probe ${key} is missing`;
+    }
+  }
+  for (const key of actualKeys) {
+    if (!keys.includes(key)) {
+      return `GLES probe has unexpected field ${key}`;
     }
   }
   if (probe.api !== "GLES2") {
@@ -75,6 +108,24 @@ function validateProbe(probe) {
 function validateProof(proof) {
   if (!proof || typeof proof !== "object" || Array.isArray(proof)) {
     return "GLES proof report is missing";
+  }
+  const keys = [
+    "nonClearPixelCount",
+    "fnv1a64",
+    "repeatFnv1a64",
+    "repeatStable",
+    "pixelsIdentical",
+  ];
+  const actualKeys = Object.keys(proof);
+  for (const key of keys) {
+    if (!actualKeys.includes(key)) {
+      return `GLES proof ${key} is missing`;
+    }
+  }
+  for (const key of actualKeys) {
+    if (!keys.includes(key)) {
+      return `GLES proof has unexpected field ${key}`;
+    }
   }
   if (
     !Number.isInteger(proof.nonClearPixelCount) ||
@@ -102,6 +153,17 @@ function validateProof(proof) {
 function validateReport(report) {
   if (!report || typeof report !== "object" || Array.isArray(report)) {
     return "report is not a JSON object";
+  }
+  const actualKeys = Object.keys(report);
+  for (const key of reportKeys) {
+    if (!actualKeys.includes(key)) {
+      return `report is missing ${key}`;
+    }
+  }
+  for (const key of actualKeys) {
+    if (!reportKeys.includes(key)) {
+      return `report has unexpected field ${key}`;
+    }
   }
   if (report.schemaVersion !== 1) {
     return "schemaVersion must be 1";
@@ -145,12 +207,19 @@ function validateReport(report) {
   ) {
     return "failureReason must be string or null";
   }
+  const claimError = validateSmokeClaims(report);
+  if (claimError) {
+    return claimError;
+  }
   if (report.status === "passed") {
     if (report.exitCode !== 0 || report.timedOut) {
       return "passed report must have exitCode 0 and timedOut false";
     }
     if (report.skipReason !== null || report.failureReason !== null) {
       return "passed report cannot carry skip or failure reasons";
+    }
+    if (!passedBoundaries.has(report.evidenceBoundary)) {
+      return `passed report must use evidenceBoundary ${defaultBoundary} or ${androidHostSimBoundary}`;
     }
     const probeError = validateProbe(report.probe);
     if (probeError) {
@@ -178,10 +247,16 @@ function validateReport(report) {
     ) {
       return "skipped report must not carry failure, probe, proof, or feature fields";
     }
+    if (report.evidenceBoundary !== notRunBoundary) {
+      return `skipped report must use evidenceBoundary ${notRunBoundary}`;
+    }
     return null;
   }
   if (!nonEmptyString(report.failureReason)) {
     return "failed report must include a non-empty failureReason";
+  }
+  if (report.skipReason !== null) {
+    return "failed report must not carry a skipReason field value";
   }
   if (report.probe !== null) {
     const probeError = validateProbe(report.probe);
@@ -234,7 +309,7 @@ function runSmoke(env = process.env) {
   const skipReason = skipMarker?.[1]?.trim() || null;
   const failMarker = output.match(/^FAIL:\s*(.+)$/m);
   const failReason = failMarker?.[1]?.trim() ?? null;
-  const passMarker = /^MoUI GLES proof passed$/m.test(output);
+  const passCount = [...output.matchAll(/^MoUI GLES proof passed$/gm)].length;
   const timedOut = run.error?.code === "ETIMEDOUT";
   const processFailed = Boolean(run.error) || run.status !== 0;
   const probeMatches = [
@@ -265,14 +340,6 @@ function runSmoke(env = process.env) {
       version: match[3].trim(),
       api: match[4].trim(),
     };
-  } else if (probeMatches.length > 1) {
-    probe = {
-      vendor: probeMatches[0][1].trim(),
-      renderer: probeMatches[0][2].trim(),
-      version: probeMatches[0][3].trim(),
-      api: probeMatches[0][4].trim(),
-      duplicateProbeLines: probeMatches.length,
-    };
   }
 
   let proof = null;
@@ -300,28 +367,33 @@ function runSmoke(env = process.env) {
     status = "failed";
     failureReason =
       failReason ?? detail(run.error) ?? `GLES smoke exited with ${run.status}`;
-  } else if (skipMarker || passMarker) {
-    if (skipMarker && passMarker) {
+  } else if (skipMarker || passCount > 0) {
+    if (skipMarker && passCount > 0) {
       status = "failed";
       failureReason = "GLES smoke printed both SKIP and a passing proof marker";
     } else if (skipMarker) {
       if (!skipReason) {
         status = "failed";
         failureReason = "GLES smoke printed SKIP without a reason";
-        } else if (
-          probe !== null ||
-          proof !== null ||
-          pixelsIdenticalMarkers.length > 0 ||
-          featureOutput.features.length > 0 ||
-          featureOutput.errors.length > 0
-        ) {
+      } else if (
+        probe !== null ||
+        proof !== null ||
+        probeMatches.length > 0 ||
+        pixelsIdenticalMarkers.length > 0 ||
+        featureOutput.features.length > 0 ||
+        featureOutput.errors.length > 0
+      ) {
         status = "failed";
-          failureReason = "GLES smoke printed SKIP alongside probe, proof, or feature fields";
+        failureReason =
+          "GLES smoke printed SKIP alongside probe, proof, or feature fields";
       } else {
         status = "skipped";
       }
     } else {
       const malformedReasons = [];
+      if (passCount !== 1) {
+        malformedReasons.push("GLES smoke printed duplicate proof pass markers");
+      }
       if (probeMatches.length !== 1) {
         malformedReasons.push(
           probeMatches.length === 0
@@ -367,25 +439,21 @@ function runSmoke(env = process.env) {
   const report = {
     schemaVersion: 1,
     kind: "moui-sun-gles-smoke",
-    evidenceBoundary,
+    evidenceBoundary: status === "skipped" ? notRunBoundary : evidenceBoundary,
     status,
     command: commandText,
     exitCode: run.status,
     signal: run.signal,
     timedOut,
-    skipReason: status === "skipped" ? skipReason : skipReason ?? null,
+    skipReason: status === "skipped" ? skipReason : null,
     failureReason:
       status === "failed" ? failureReason ?? "GLES smoke failed" : null,
     probe: status === "skipped" ? null : probe,
     proof: status === "skipped" ? null : proof,
     features: status === "skipped" ? [] : featureOutput.features,
     logPath,
+    claims: { ...gpuSmokeScopeClaims },
   };
-
-  if (status === "failed" && report.skipReason !== null && report.failureReason !== null) {
-    // Preserve the observed skip line for diagnosis while keeping failure explicit.
-    report.skipReason = null;
-  }
 
   writeFileSync(reportPath, `${JSON.stringify(report, null, 2)}\n`);
   const serialized = JSON.parse(readFileSync(reportPath, "utf8"));
@@ -393,12 +461,22 @@ function runSmoke(env = process.env) {
   let exitCode = status === "failed" ? 1 : 0;
   if (validationError) {
     const invalidReport = {
-      ...serialized,
+      schemaVersion: 1,
+      kind: "moui-sun-gles-smoke",
+      evidenceBoundary: notRunBoundary,
       status: "failed",
+      command: commandText,
+      exitCode: run.status,
+      signal: run.signal,
+      timedOut,
       skipReason: null,
       failureReason: `GLES smoke report validation failed: ${validationError}`,
+      probe: null,
+      proof: null,
+      features: [],
+      logPath,
+      claims: { ...gpuSmokeScopeClaims },
     };
-    invalidReport.features = [];
     writeFileSync(reportPath, `${JSON.stringify(invalidReport, null, 2)}\n`);
     process.stderr.write(`GLES smoke: malformed report (${validationError})\n`);
     exitCode = 1;
@@ -425,7 +503,11 @@ export {
   allowedBoundaries,
   androidHostSimBoundary,
   defaultBoundary,
+  notRunBoundary,
+  reportKeys,
   reportPath,
+  validateProof,
+  validateProbe,
   validateReport,
 };
 

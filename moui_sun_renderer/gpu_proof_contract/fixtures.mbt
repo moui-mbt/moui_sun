@@ -105,6 +105,14 @@ pub fn sun_gpu_proof_texture_png_base64() -> String {
 }
 
 ///|
+/// A distinct 4x4 PNG whose left two columns are red and right two columns
+/// are blue. The two-image proof uses it for the second native texture slot so
+/// a backend that collapses both images onto one upload fails its probes.
+pub fn sun_gpu_proof_second_png_base64() -> String {
+  "iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAYAAACp8Z5+AAAAFElEQVR4nGP4z8DwH4Sh1H8G0gUALFAf4TOCTgoAAAAASUVORK5CYII="
+}
+
+///|
 /// The public `PushFilter(Blur)` proof: the `shadow` scene from
 /// `tests/cpu_bench/scenes.mbt` (duplicated byte-for-byte by
 /// `tests/gpu_timing/scenes.mbt`), rendered through the Vulkan public proof
@@ -238,6 +246,97 @@ pub fn sun_gpu_image_proof_fixture() -> SunGpuProofFeature {
       sun_gpu_probe("image yellow quadrant", 19, 19, 255, 255, 0, tolerance=8),
       sun_gpu_probe("outside image clear", 4, 4, 255, 255, 255, tolerance=8),
     ],
+  }
+}
+
+///|
+/// The bounded two-image public `DrawImage` proof. Two distinct decoded 4x4
+/// images are uploaded into explicit slots 0 and 1. The quadrant image paints
+/// first at (8, 8, 16x16); the red/blue image paints second at (16, 16, 16x16)
+/// under a rectangular clip and half opacity. Overlapping pixels therefore
+/// prove both independent texture bindings, command/composite order, clip, and
+/// opacity, while probes outside both images prove the clear color survives.
+pub struct SunGpuTwoImageProofFixture {
+  id : String
+  width : Int32
+  height : Int32
+  clear : @core.Color
+  commands : Array[@core.DrawCommand]
+  probes : Array[SunGpuProofPixelProbe]
+  image_count : Int32
+  slot_count : Int32
+}
+
+///|
+pub fn sun_gpu_two_image_proof_fixture() -> SunGpuTwoImageProofFixture {
+  SunGpuTwoImageProofFixture::{
+    id: "draw_image_two_stretch",
+    width: 64,
+    height: 64,
+    clear: @core.Color::white(),
+    commands: [
+      Clear(@core.Color::white()),
+      @core.DrawImage(
+        @core.ImageRun::new(
+          "quadrants.png",
+          @core.Rect::new(x=8.0, y=8.0, width=16.0, height=16.0),
+          fit=@core.Stretch,
+        ),
+      ),
+      PushClip(@core.Rect::new(x=16.0, y=16.0, width=16.0, height=12.0)),
+      PushOpacity(0.5),
+      @core.DrawImage(
+        @core.ImageRun::new(
+          "red_blue.png",
+          @core.Rect::new(x=16.0, y=16.0, width=16.0, height=16.0),
+          fit=@core.Stretch,
+        ),
+      ),
+      PopOpacity,
+      PopClip,
+    ],
+    probes: [
+      sun_gpu_probe("first texture red only", 11, 11, 255, 0, 0, tolerance=8),
+      sun_gpu_probe("first texture green only", 21, 11, 0, 255, 0, tolerance=8),
+      sun_gpu_probe(
+        "second texture red over first yellow",
+        20,
+        20,
+        255,
+        128,
+        0,
+        tolerance=12,
+      ),
+      sun_gpu_probe(
+        "second texture blue over white",
+        28,
+        20,
+        128,
+        128,
+        255,
+        tolerance=12,
+      ),
+      sun_gpu_probe(
+        "clip hides lower second draw",
+        28,
+        29,
+        255,
+        255,
+        255,
+        tolerance=8,
+      ),
+      sun_gpu_probe(
+        "outside both images clear",
+        4,
+        4,
+        255,
+        255,
+        255,
+        tolerance=8,
+      ),
+    ],
+    image_count: 2,
+    slot_count: 2,
   }
 }
 

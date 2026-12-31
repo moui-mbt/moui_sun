@@ -233,6 +233,7 @@ for spec in "${abi_specs[@]}"; do
                 Java_com_moui_sun_proof_DeviceProofActivity_textMetrics \
                 moui_gles_probe moui_gles_context_create \
                 moui_gles_context_info moui_gles_draw_proof \
+                moui_gles_draw_proof_two \
                 moui_gles_context_release moui_android_gles_probe_status \
                 moui_android_gles_run_proof \
                 moui_android_gles_proof_checksum \
@@ -244,7 +245,7 @@ for spec in "${abi_specs[@]}"; do
   checksum="$(sha256sum "$shared_library" | awk '{print $1}')"
   built_abis+=("$abi")
   artifact_entries+=(
-    "{\"abi\":\"$abi\",\"clangTriple\":\"$clang_triple\",\"artifact\":\"artifacts/android/$(basename "$shared_library")\",\"sha256\":\"$checksum\",\"gles\":{\"compiled\":true,\"linked\":true,\"libraries\":[\"libEGL\",\"libGLESv2\"],\"sunGlesObject\":\"artifacts/android/$abi/objects/sun_gles.o\",\"symbols\":[\"moui_gles_probe\",\"moui_gles_context_create\",\"moui_gles_context_info\",\"moui_gles_draw_proof\",\"moui_gles_context_release\",\"moui_android_gles_probe_status\",\"moui_android_gles_run_proof\",\"moui_android_gles_proof_checksum\",\"moui_android_gles_proof_non_clear\"]}}"
+    "{\"abi\":\"$abi\",\"clangTriple\":\"$clang_triple\",\"artifact\":\"artifacts/android/$(basename "$shared_library")\",\"sha256\":\"$checksum\",\"gles\":{\"compiled\":true,\"linked\":true,\"libraries\":[\"libEGL\",\"libGLESv2\"],\"sunGlesObject\":\"artifacts/android/$abi/objects/sun_gles.o\",\"symbols\":[\"moui_gles_probe\",\"moui_gles_context_create\",\"moui_gles_context_info\",\"moui_gles_draw_proof\",\"moui_gles_draw_proof_two\",\"moui_gles_context_release\",\"moui_android_gles_probe_status\",\"moui_android_gles_run_proof\",\"moui_android_gles_proof_checksum\",\"moui_android_gles_proof_non_clear\"]}}"
   )
 done
 

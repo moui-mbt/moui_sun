@@ -393,7 +393,7 @@ impl SunGlesHybridDevice for GlesGateHybridTestDevice with fn gles_dispose(self)
 }
 
 ///|
-test "GLES single DrawImage is GPU-accepted and a second image falls back once" {
+test "GLES bounded two-image DrawImage is GPU-accepted and bound+1 falls back once" {
   let cpu_presented = Ref(0)
   let device = GlesGateHybridTestDevice::{ submit_calls: 0, dispose_calls: 0, }
   let cpu = gles_hybrid_test_cpu(cpu_presented)
@@ -423,13 +423,13 @@ test "GLES single DrawImage is GPU-accepted and a second image falls back once" 
       Clear(@core.Color::white()),
       DrawImage(
         @core.ImageRun::new(
-          "missing.png",
+          "first.png",
           @core.Rect::new(x=4.0, y=4.0, width=8.0, height=8.0),
         ),
       ),
       DrawImage(
         @core.ImageRun::new(
-          "missing.png",
+          "second.png",
           @core.Rect::new(x=12.0, y=4.0, width=8.0, height=8.0),
         ),
       ),
@@ -437,10 +437,25 @@ test "GLES single DrawImage is GPU-accepted and a second image falls back once" 
     damage=@core.DamageRegion::full("gles two images"),
     clear_color=@core.Color::white(),
   )
+  assert_true(@gles.gles_image_frame_supported(two_images))
+  let three_images = @core.DrawFrame::new(
+    commands=two_images.commands +
+      [
+        DrawImage(
+          @core.ImageRun::new(
+            "third.png",
+            @core.Rect::new(x=20.0, y=4.0, width=8.0, height=8.0),
+          ),
+        ),
+      ],
+    damage=@core.DamageRegion::full("gles three images"),
+    clear_color=@core.Color::white(),
+  )
+  assert_true(!@gles.gles_image_frame_supported(three_images))
   let first = session.render_frame(
     @render.RenderFrameSubmission::new(
       token=@render.FrameToken::new(surface_generation=0, sequence=0),
-      frame=two_images,
+      frame=three_images,
     ),
   )
   assert_true(first.presented)
