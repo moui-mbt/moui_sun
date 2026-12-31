@@ -1429,6 +1429,377 @@ fn color_glyph_mask_paint(
 }
 
 ///|
+priv struct ColorGlyphCompositeBox {
+  left : Int32
+  top : Int32
+  width : Int32
+  height : Int32
+}
+
+///|
+fn graphics_color_to_composite_pixel(
+  color : @graphics.Color,
+) -> @text.ColorGlyphCompositePixel {
+  @text.ColorGlyphCompositePixel::new(
+    red=color.r,
+    green=color.g,
+    blue=color.b,
+    alpha=color.a,
+  )
+}
+
+///|
+fn composite_pixel_to_graphics_color(
+  pixel : @text.ColorGlyphCompositePixel,
+) -> @graphics.Color {
+  @graphics.Color::new(
+    r=pixel.get_red(),
+    g=pixel.get_green(),
+    b=pixel.get_blue(),
+    a=pixel.get_alpha(),
+  )
+}
+
+///|
+fn color_glyph_internal_base_paint(base : @graphics.Paint) -> @graphics.Paint {
+  @graphics.Paint::new()
+  .set_color(base.get_color())
+  .set_opacity(1.0)
+  .set_blend_mode(@graphics.BlendMode::SourceOver)
+  .set_style(@graphics.PaintStyle::Fill)
+}
+
+///|
+fn color_glyph_composite_box(
+  masks : Array[@text.ColorGlyphLayerMask],
+) -> ColorGlyphCompositeBox? {
+  let mut min_x = 0
+  let mut min_y = 0
+  let mut max_x = 0
+  let mut max_y = 0
+  let mut has_bounds = false
+  for layer_mask in masks {
+    let mask = layer_mask.get_mask()
+    let mask_left = mask.get_offset_x()
+    let mask_top = mask.get_offset_y()
+    let mask_right = mask_left + mask.get_width()
+    let mask_bottom = mask_top + mask.get_height()
+    if !has_bounds {
+      min_x = mask_left
+      min_y = mask_top
+      max_x = mask_right
+      max_y = mask_bottom
+      has_bounds = true
+    } else {
+      min_x = min_x.min(mask_left)
+      min_y = min_y.min(mask_top)
+      max_x = max_x.max(mask_right)
+      max_y = max_y.max(mask_bottom)
+    }
+  }
+  guard has_bounds else { return None }
+  let width = max_x - min_x
+  let height = max_y - min_y
+  guard width > 0 && height > 0 && width <= 16384 && height <= 4096 else {
+    return None
+  }
+  let box : ColorGlyphCompositeBox = { left: min_x, top: min_y, width, height, }
+  Some(box)
+}
+
+///|
+fn color_glyph_plan_draw_leaf(
+  target : @graphics.Pixmap,
+  mask : @text.CoverageMask,
+  paint_desc : @text.ColorGlyphPaint,
+  box : ColorGlyphCompositeBox,
+  face : @text.FontFace,
+  internal_base : @graphics.Paint,
+  origin_x : Double,
+  baseline_y : Double,
+  config : @text.LayoutConfig,
+) -> Result[Unit, @text.ColorGlyphError] {
+  let leaf_paint = color_glyph_mask_paint(
+    internal_base, paint_desc, face, origin_x, baseline_y, config,
+  )
+  let mask_pixels = mask.get_pixels()
+  let mask_width = mask.get_width()
+  let mask_height = mask.get_height()
+  let offset_x = mask.get_offset_x()
+  let offset_y = mask.get_offset_y()
+  for my in 0..<mask_height {
+    for mx in 0..<mask_width {
+      let coverage = mask_pixels[my * mask_width + mx].to_int()
+      if coverage > 0 {
+        let device_x = offset_x + mx
+        let device_y = offset_y + my
+        let local_x = device_x - box.left
+        let local_y = device_y - box.top
+        if local_x >= 0 &&
+          local_x < box.width &&
+          local_y >= 0 &&
+          local_y < box.height {
+          let sampled = leaf_paint.sample_color(
+            device_x.to_double() + 0.5,
+            device_y.to_double() + 0.5,
+          )
+          let weight = (sampled.a.to_int() * coverage + 127) / 255
+          if weight > 0 {
+            let source_pixel = @text.ColorGlyphCompositePixel::new(
+              red=sampled.r,
+              green=sampled.g,
+              blue=sampled.b,
+              alpha=weight.max(0).min(255).to_byte(),
+            )
+            let backdrop_color = target.get_pixel(local_x, local_y)
+            let backdrop_pixel = graphics_color_to_composite_pixel(
+              backdrop_color,
+            )
+            match
+              @text.composite_color_glyph_pixel(3, backdrop_pixel, source_pixel) {
+              Err(error) => return Err(error)
+              Ok(result) =>
+                target.set_pixel(
+                  local_x,
+                  local_y,
+                  composite_pixel_to_graphics_color(result),
+                )
+            }
+          }
+        }
+      }
+    }
+  }
+  Ok(())
+}
+
+///|
+fn color_glyph_plan_apply_pixmap_over(
+  target : @graphics.Pixmap,
+  source : @graphics.Pixmap,
+  width : Int32,
+  height : Int32,
+) -> Result[Unit, @text.ColorGlyphError] {
+  for y in 0..<height {
+    for x in 0..<width {
+      let source_color = source.get_pixel(x, y)
+      if source_color.a.to_int() > 0 {
+        let backdrop_color = target.get_pixel(x, y)
+        let backdrop_pixel = graphics_color_to_composite_pixel(backdrop_color)
+        let source_pixel = graphics_color_to_composite_pixel(source_color)
+        match
+          @text.composite_color_glyph_pixel(3, backdrop_pixel, source_pixel) {
+          Err(error) => return Err(error)
+          Ok(result) =>
+            target.set_pixel(x, y, composite_pixel_to_graphics_color(result))
+        }
+      }
+    }
+  }
+  Ok(())
+}
+
+///|
+fn color_glyph_plan_combine_pixmaps(
+  mode : Int32,
+  backdrop : @graphics.Pixmap,
+  source : @graphics.Pixmap,
+  width : Int32,
+  height : Int32,
+) -> Result[@graphics.Pixmap, @text.ColorGlyphError] {
+  let result = @graphics.Pixmap::new(width, height)
+  for y in 0..<height {
+    for x in 0..<width {
+      let backdrop_color = backdrop.get_pixel(x, y)
+      let source_color = source.get_pixel(x, y)
+      if backdrop_color.a.to_int() > 0 || source_color.a.to_int() > 0 {
+        let backdrop_pixel = graphics_color_to_composite_pixel(backdrop_color)
+        let source_pixel = graphics_color_to_composite_pixel(source_color)
+        match
+          @text.composite_color_glyph_pixel(mode, backdrop_pixel, source_pixel) {
+          Err(error) => return Err(error)
+          Ok(pixel) =>
+            if pixel.get_alpha().to_int() > 0 {
+              result.set_pixel(x, y, composite_pixel_to_graphics_color(pixel))
+            }
+        }
+      }
+    }
+  }
+  Ok(result)
+}
+
+///|
+fn color_glyph_plan_apply_nodes(
+  nodes : Array[@text.ColorGlyphPaintNode],
+  paints : Array[@text.ColorGlyphPaint],
+  masks : Array[@text.ColorGlyphLayerMask],
+  mask_indices : Array[Int32],
+  box : ColorGlyphCompositeBox,
+  face : @text.FontFace,
+  internal_base : @graphics.Paint,
+  origin_x : Double,
+  baseline_y : Double,
+  config : @text.LayoutConfig,
+) -> Result[@graphics.Pixmap, @text.ColorGlyphError] {
+  let accumulator = @graphics.Pixmap::new(box.width, box.height)
+  for node in nodes {
+    match node {
+      Draw(index) =>
+        if index >= 0 &&
+          index < paints.length() &&
+          index < mask_indices.length() {
+          let mask_index = mask_indices[index]
+          if mask_index >= 0 && mask_index < masks.length() {
+            match
+              color_glyph_plan_draw_leaf(
+                accumulator,
+                masks[mask_index].get_mask(),
+                paints[index],
+                box,
+                face,
+                internal_base,
+                origin_x,
+                baseline_y,
+                config,
+              ) {
+              Err(error) => return Err(error)
+              Ok(_) => ()
+            }
+          }
+        }
+      Layers(children) => {
+        let layer_pixmap = match
+          color_glyph_plan_apply_nodes(
+            children, paints, masks, mask_indices, box, face, internal_base, origin_x,
+            baseline_y, config,
+          ) {
+          Err(error) => return Err(error)
+          Ok(pixmap) => pixmap
+        }
+        match
+          color_glyph_plan_apply_pixmap_over(
+            accumulator,
+            layer_pixmap,
+            box.width,
+            box.height,
+          ) {
+          Err(error) => return Err(error)
+          Ok(_) => ()
+        }
+      }
+      Composite(composite) => {
+        let backdrop_pixmap = match
+          color_glyph_plan_apply_nodes(
+            composite.get_backdrop(),
+            paints,
+            masks,
+            mask_indices,
+            box,
+            face,
+            internal_base,
+            origin_x,
+            baseline_y,
+            config,
+          ) {
+          Err(error) => return Err(error)
+          Ok(pixmap) => pixmap
+        }
+        let source_pixmap = match
+          color_glyph_plan_apply_nodes(
+            composite.get_source(),
+            paints,
+            masks,
+            mask_indices,
+            box,
+            face,
+            internal_base,
+            origin_x,
+            baseline_y,
+            config,
+          ) {
+          Err(error) => return Err(error)
+          Ok(pixmap) => pixmap
+        }
+        let node_pixmap = match
+          color_glyph_plan_combine_pixmaps(
+            composite.get_mode(),
+            backdrop_pixmap,
+            source_pixmap,
+            box.width,
+            box.height,
+          ) {
+          Err(error) => return Err(error)
+          Ok(pixmap) => pixmap
+        }
+        match
+          color_glyph_plan_apply_pixmap_over(
+            accumulator,
+            node_pixmap,
+            box.width,
+            box.height,
+          ) {
+          Err(error) => return Err(error)
+          Ok(_) => ()
+        }
+      }
+    }
+  }
+  Ok(accumulator)
+}
+
+///|
+fn draw_color_glyph_plan(
+  canvas : @graphics.Canvas,
+  face : @text.FontFace,
+  glyph : @text.ColorGlyph,
+  origin_x : Double,
+  baseline_y : Double,
+  config : @text.LayoutConfig,
+  paint : @graphics.Paint,
+) -> Bool {
+  let paints = glyph.get_paints()
+  let nodes = glyph.get_paint_nodes()
+  let masks = match
+    @text.render_color_glyph_layer_masks(
+      face,
+      glyph.get_base_glyph_id(),
+      origin_x,
+      baseline_y,
+      config,
+    ) {
+    Err(_) => return false
+    Ok(value) => value
+  }
+  let mask_indices = []
+  let mut mask_cursor = 0
+  for paint_desc in paints {
+    if paint_desc.get_clips().length() > 0 {
+      mask_indices.push(mask_cursor)
+      mask_cursor = mask_cursor + 1
+    } else {
+      mask_indices.push(-1)
+    }
+  }
+  guard mask_cursor == masks.length() else { return false }
+  let box = match color_glyph_composite_box(masks) {
+    None => return true
+    Some(value) => value
+  }
+  let internal_base = color_glyph_internal_base_paint(paint)
+  let plan_pixmap = match
+    color_glyph_plan_apply_nodes(
+      nodes, paints, masks, mask_indices, box, face, internal_base, origin_x, baseline_y,
+      config,
+    ) {
+    Err(_) => return false
+    Ok(value) => value
+  }
+  canvas.draw_pixmap(plan_pixmap, box.left, box.top, paint)
+  true
+}
+
+///|
 /// Composite every COLR v0 layer of one glyph. Layers carry absolute device
 /// offsets, so the mask box is composited without an additional origin.
 /// Returns false when the glyph has no usable color path, letting the caller
@@ -1442,24 +1813,40 @@ fn draw_color_glyph_layers(
   config : @text.LayoutConfig,
   paint : @graphics.Paint,
 ) -> Bool {
-  match
-    @text.render_color_glyph_layer_masks(
-      face, glyph_id, origin_x, baseline_y, config,
-    ) {
-    Ok(layer_masks) => {
-      for layer_mask in layer_masks {
-        let mask_paint = match layer_mask.get_paint() {
-          Some(paint_desc) =>
-            color_glyph_mask_paint(
-              paint, paint_desc, face, origin_x, baseline_y, config,
-            )
-          None => color_glyph_layer_paint(paint, layer_mask.get_layer())
-        }
-        draw_coverage_mask_at(canvas, layer_mask.get_mask(), 0, 0, mask_paint)
-      }
-      true
-    }
+  match @text.FontFace::get_color_glyph(face, glyph_id) {
     Err(_) => false
+    Ok(glyph) =>
+      if glyph.has_color_composites() {
+        draw_color_glyph_plan(
+          canvas, face, glyph, origin_x, baseline_y, config, paint,
+        )
+      } else {
+        match
+          @text.render_color_glyph_layer_masks(
+            face, glyph_id, origin_x, baseline_y, config,
+          ) {
+          Ok(layer_masks) => {
+            for layer_mask in layer_masks {
+              let mask_paint = match layer_mask.get_paint() {
+                Some(paint_desc) =>
+                  color_glyph_mask_paint(
+                    paint, paint_desc, face, origin_x, baseline_y, config,
+                  )
+                None => color_glyph_layer_paint(paint, layer_mask.get_layer())
+              }
+              draw_coverage_mask_at(
+                canvas,
+                layer_mask.get_mask(),
+                0,
+                0,
+                mask_paint,
+              )
+            }
+            true
+          }
+          Err(_) => false
+        }
+      }
   }
 }
 
