@@ -943,6 +943,7 @@ export const EXPECTED_TREE_NODE_KEYS = NODE_SNAPSHOT_KEYS;
 export const CLEANUP_KEYS = Object.freeze([
   "wmDestroyDetachObserved",
   "wmDestroyDetachResultHex",
+  "uiaDisconnectProviderHr",
   "hostWindowDestroyed",
   "windowClassUnregistered",
   "clientProcessExited",
@@ -956,6 +957,7 @@ export const CLEANUP_KEYS = Object.freeze([
 export const CLEANUP_EXPECTED = Object.freeze({
   wmDestroyDetachObserved: true,
   wmDestroyDetachResultHex: "0x0000000000000000",
+  uiaDisconnectProviderHr: "S_OK",
   hostWindowDestroyed: true,
   windowClassUnregistered: true,
   clientProcessExited: true,

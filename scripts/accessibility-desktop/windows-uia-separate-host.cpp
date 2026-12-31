@@ -1877,6 +1877,12 @@ static bool validateClientIpcBasics(
   return true;
 }
 
+class HostRootWrapper;
+class HostChildWrapper;
+
+static IRawElementProviderFragment *wrapHostChildProvider(
+    IRawElementProviderFragment *ownedTarget, HostRootWrapper *hostRoot);
+
 class HostRootWrapper : public IRawElementProviderFragmentRoot,
                         public IRawElementProviderFragment,
                         public IRawElementProviderSimple {
@@ -1911,6 +1917,10 @@ class HostRootWrapper : public IRawElementProviderFragmentRoot,
   void SetHwnd(HWND value) { hwnd = value; }
   HWND GetHwnd() const { return hwnd; }
   bool WasSetFocusCalled() const { return setFocusCalled; }
+  void NoteSetFocusCalled() { setFocusCalled = true; }
+  ULONG CurrentRefCount() {
+    return static_cast<ULONG>(InterlockedCompareExchange(&refCount, 0, 0));
+  }
 
   ULONG STDMETHODCALLTYPE AddRef() override {
     return static_cast<ULONG>(InterlockedIncrement(&refCount));
@@ -1984,10 +1994,27 @@ class HostRootWrapper : public IRawElementProviderFragmentRoot,
   HRESULT STDMETHODCALLTYPE Navigate(
       NavigateDirection direction,
       IRawElementProviderFragment **pRetVal) override {
+    if (pRetVal == NULL) {
+      return E_POINTER;
+    }
+    *pRetVal = NULL;
     if (underlyingFragment.get() == NULL) {
       return E_FAIL;
     }
-    return underlyingFragment.get()->Navigate(direction, pRetVal);
+    ComRef<IRawElementProviderFragment> underlyingTarget;
+    HRESULT hr = underlyingFragment.get()->Navigate(
+        direction, underlyingTarget.put());
+    if (hr != S_OK || underlyingTarget.get() == NULL) {
+      return hr;
+    }
+    IRawElementProviderFragment *ownedTarget = underlyingTarget.detach();
+    IRawElementProviderFragment *wrapped =
+        wrapHostChildProvider(ownedTarget, this);
+    if (wrapped == NULL) {
+      return E_FAIL;
+    }
+    *pRetVal = wrapped;
+    return S_OK;
   }
 
   HRESULT STDMETHODCALLTYPE GetRuntimeId(SAFEARRAY **pRetVal) override {
@@ -2030,18 +2057,52 @@ class HostRootWrapper : public IRawElementProviderFragmentRoot,
 
   HRESULT STDMETHODCALLTYPE ElementProviderFromPoint(
       double x, double y, IRawElementProviderFragment **pRetVal) override {
+    if (pRetVal == NULL) {
+      return E_POINTER;
+    }
+    *pRetVal = NULL;
     if (underlyingFragmentRoot.get() == NULL) {
       return E_FAIL;
     }
-    return underlyingFragmentRoot.get()->ElementProviderFromPoint(x, y, pRetVal);
+    ComRef<IRawElementProviderFragment> underlyingTarget;
+    HRESULT hr = underlyingFragmentRoot.get()->ElementProviderFromPoint(
+        x, y, underlyingTarget.put());
+    if (hr != S_OK || underlyingTarget.get() == NULL) {
+      return hr;
+    }
+    IRawElementProviderFragment *ownedTarget = underlyingTarget.detach();
+    IRawElementProviderFragment *wrapped =
+        wrapHostChildProvider(ownedTarget, this);
+    if (wrapped == NULL) {
+      return E_FAIL;
+    }
+    *pRetVal = wrapped;
+    return S_OK;
   }
 
   HRESULT STDMETHODCALLTYPE GetFocus(
       IRawElementProviderFragment **pRetVal) override {
+    if (pRetVal == NULL) {
+      return E_POINTER;
+    }
+    *pRetVal = NULL;
     if (underlyingFragmentRoot.get() == NULL) {
       return E_FAIL;
     }
-    return underlyingFragmentRoot.get()->GetFocus(pRetVal);
+    ComRef<IRawElementProviderFragment> underlyingTarget;
+    HRESULT hr = underlyingFragmentRoot.get()->GetFocus(
+        underlyingTarget.put());
+    if (hr != S_OK || underlyingTarget.get() == NULL) {
+      return hr;
+    }
+    IRawElementProviderFragment *ownedTarget = underlyingTarget.detach();
+    IRawElementProviderFragment *wrapped =
+        wrapHostChildProvider(ownedTarget, this);
+    if (wrapped == NULL) {
+      return E_FAIL;
+    }
+    *pRetVal = wrapped;
+    return S_OK;
   }
 
  private:
@@ -2053,6 +2114,230 @@ class HostRootWrapper : public IRawElementProviderFragmentRoot,
   ComRef<IRawElementProviderFragment> underlyingFragment;
   ComRef<IRawElementProviderFragmentRoot> underlyingFragmentRoot;
 };
+
+class HostChildWrapper : public IRawElementProviderFragment,
+                         public IRawElementProviderSimple {
+ public:
+  HostChildWrapper(IRawElementProviderFragment *ownedFragment,
+                   HostRootWrapper *hostRootWrapper)
+      : refCount(1),
+        hostRoot(hostRootWrapper),
+        queryInterfaceOk(false) {
+    underlyingFragment.attach(ownedFragment);
+    if (hostRoot == NULL || underlyingFragment.get() == NULL) {
+      return;
+    }
+    hostRoot->AddRef();
+    HRESULT simpleHr = underlyingFragment.get()->QueryInterface(
+        IID_IRawElementProviderSimple,
+        reinterpret_cast<void **>(underlyingSimple.put()));
+    queryInterfaceOk =
+        simpleHr == S_OK && underlyingSimple.get() != NULL;
+  }
+
+  virtual ~HostChildWrapper() {
+    underlyingSimple.reset();
+    underlyingFragment.reset();
+    if (hostRoot != NULL) {
+      hostRoot->Release();
+      hostRoot = NULL;
+    }
+  }
+
+  bool valid() const { return queryInterfaceOk; }
+
+  ULONG STDMETHODCALLTYPE AddRef() override {
+    return static_cast<ULONG>(InterlockedIncrement(&refCount));
+  }
+
+  ULONG STDMETHODCALLTYPE Release() override {
+    ULONG remaining = static_cast<ULONG>(InterlockedDecrement(&refCount));
+    if (remaining == 0) {
+      delete this;
+    }
+    return remaining;
+  }
+
+  HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid, void **ppv) override {
+    if (ppv == NULL) {
+      return E_POINTER;
+    }
+    *ppv = NULL;
+    if (IsEqualIID(riid, IID_IUnknown)) {
+      *ppv = static_cast<IUnknown *>(
+          static_cast<IRawElementProviderFragment *>(this));
+    } else if (IsEqualIID(riid, IID_IRawElementProviderSimple)) {
+      *ppv = static_cast<IRawElementProviderSimple *>(this);
+    } else if (IsEqualIID(riid, IID_IRawElementProviderFragment)) {
+      *ppv = static_cast<IRawElementProviderFragment *>(this);
+    } else {
+      return E_NOINTERFACE;
+    }
+    AddRef();
+    return S_OK;
+  }
+
+  HRESULT STDMETHODCALLTYPE
+  get_ProviderOptions(ProviderOptions *pRetVal) override {
+    if (underlyingSimple.get() == NULL) {
+      return E_FAIL;
+    }
+    return underlyingSimple.get()->get_ProviderOptions(pRetVal);
+  }
+
+  HRESULT STDMETHODCALLTYPE GetPatternProvider(PATTERNID patternId,
+                                               IUnknown **pRetVal) override {
+    if (underlyingSimple.get() == NULL) {
+      return E_FAIL;
+    }
+    return underlyingSimple.get()->GetPatternProvider(patternId, pRetVal);
+  }
+
+  HRESULT STDMETHODCALLTYPE GetPropertyValue(PROPERTYID propertyId,
+                                             VARIANT *pRetVal) override {
+    if (underlyingSimple.get() == NULL) {
+      return E_FAIL;
+    }
+    return underlyingSimple.get()->GetPropertyValue(propertyId, pRetVal);
+  }
+
+  HRESULT STDMETHODCALLTYPE get_HostRawElementProvider(
+      IRawElementProviderSimple **pRetVal) override {
+    if (underlyingSimple.get() == NULL) {
+      return E_FAIL;
+    }
+    return underlyingSimple.get()->get_HostRawElementProvider(pRetVal);
+  }
+
+  HRESULT STDMETHODCALLTYPE Navigate(
+      NavigateDirection direction,
+      IRawElementProviderFragment **pRetVal) override {
+    if (pRetVal == NULL) {
+      return E_POINTER;
+    }
+    *pRetVal = NULL;
+    if (underlyingFragment.get() == NULL || hostRoot == NULL) {
+      return E_FAIL;
+    }
+    ComRef<IRawElementProviderFragment> underlyingTarget;
+    HRESULT hr = underlyingFragment.get()->Navigate(
+        direction, underlyingTarget.put());
+    if (hr != S_OK || underlyingTarget.get() == NULL) {
+      return hr;
+    }
+    if (direction == NavigateDirection_Parent) {
+      underlyingTarget.reset();
+      hostRoot->AddRef();
+      *pRetVal = static_cast<IRawElementProviderFragment *>(hostRoot);
+      return S_OK;
+    }
+    IRawElementProviderFragment *ownedTarget = underlyingTarget.detach();
+    IRawElementProviderFragment *wrapped =
+        wrapHostChildProvider(ownedTarget, hostRoot);
+    if (wrapped == NULL) {
+      return E_FAIL;
+    }
+    *pRetVal = wrapped;
+    return S_OK;
+  }
+
+  HRESULT STDMETHODCALLTYPE GetRuntimeId(SAFEARRAY **pRetVal) override {
+    if (underlyingFragment.get() == NULL) {
+      return E_FAIL;
+    }
+    return underlyingFragment.get()->GetRuntimeId(pRetVal);
+  }
+
+  HRESULT STDMETHODCALLTYPE
+  get_BoundingRectangle(UiaRect *pRetVal) override {
+    if (underlyingFragment.get() == NULL) {
+      return E_FAIL;
+    }
+    return underlyingFragment.get()->get_BoundingRectangle(pRetVal);
+  }
+
+  HRESULT STDMETHODCALLTYPE
+  GetEmbeddedFragmentRoots(SAFEARRAY **pRetVal) override {
+    if (underlyingFragment.get() == NULL) {
+      return E_FAIL;
+    }
+    return underlyingFragment.get()->GetEmbeddedFragmentRoots(pRetVal);
+  }
+
+  HRESULT STDMETHODCALLTYPE SetFocus() override {
+    if (hostRoot != NULL) {
+      hostRoot->NoteSetFocusCalled();
+    }
+    return E_NOTIMPL;
+  }
+
+  HRESULT STDMETHODCALLTYPE
+  get_FragmentRoot(IRawElementProviderFragmentRoot **pRetVal) override {
+    if (pRetVal == NULL) {
+      return E_POINTER;
+    }
+    *pRetVal = NULL;
+    if (hostRoot == NULL) {
+      return E_FAIL;
+    }
+    *pRetVal = static_cast<IRawElementProviderFragmentRoot *>(hostRoot);
+    hostRoot->AddRef();
+    return S_OK;
+  }
+
+ private:
+  LONG refCount;
+  HostRootWrapper *hostRoot;
+  bool queryInterfaceOk;
+  ComRef<IRawElementProviderSimple> underlyingSimple;
+  ComRef<IRawElementProviderFragment> underlyingFragment;
+};
+
+static IRawElementProviderFragment *wrapHostChildProvider(
+    IRawElementProviderFragment *ownedTarget, HostRootWrapper *hostRoot) {
+  if (ownedTarget == NULL) {
+    return NULL;
+  }
+  HostChildWrapper *wrapper =
+      new (std::nothrow) HostChildWrapper(ownedTarget, hostRoot);
+  if (wrapper == NULL) {
+    ownedTarget->Release();
+    return NULL;
+  }
+  if (!wrapper->valid()) {
+    wrapper->Release();
+    return NULL;
+  }
+  return static_cast<IRawElementProviderFragment *>(wrapper);
+}
+
+static const ULONGLONG kWrapperReleaseWaitBudgetMs = 5000ULL;
+
+static bool waitForWrapperProviderReferencesRelease(
+    HostRootWrapper *wrapper, bool &timedOut) {
+  timedOut = false;
+  const ULONGLONG deadline = GetTickCount64() + kWrapperReleaseWaitBudgetMs;
+  while (wrapper != NULL && wrapper->CurrentRefCount() > 1) {
+    if (GetTickCount64() >= deadline) {
+      timedOut = true;
+      return false;
+    }
+    MSG message;
+    while (PeekMessageW(&message, NULL, 0, 0, PM_REMOVE)) {
+      if (message.message == WM_QUIT) {
+        continue;
+      }
+      TranslateMessage(&message);
+      DispatchMessageW(&message);
+    }
+    if (GetTickCount64() >= deadline) {
+      timedOut = true;
+      return false;
+    }
+    Sleep(10);
+  }
+  return true;
+}
 
 struct HostWindowContext {
   HostRootWrapper *wrapper;
@@ -2521,6 +2806,7 @@ struct ClientPatternsObservation {
 struct CleanupObservation {
   bool wmDestroyDetachObserved;
   std::string wmDestroyDetachResultHex;
+  std::string uiaDisconnectProviderHr = "NOT_ATTEMPTED";
   bool hostWindowDestroyed;
   bool windowClassUnregistered;
   bool clientProcessExited;
@@ -2801,6 +3087,8 @@ static std::string cleanupJson(const CleanupObservation &cleanup) {
       << jsonBool(cleanup.wmDestroyDetachObserved)
       << ",\"wmDestroyDetachResultHex\":"
       << jsonQuote(cleanup.wmDestroyDetachResultHex)
+      << ",\"uiaDisconnectProviderHr\":"
+      << jsonQuote(cleanup.uiaDisconnectProviderHr)
       << ",\"hostWindowDestroyed\":" << jsonBool(cleanup.hostWindowDestroyed)
       << ",\"windowClassUnregistered\":"
       << jsonBool(cleanup.windowClassUnregistered)
@@ -3330,15 +3618,53 @@ static RawProbeResult runHost(const std::string &runId) {
       cleanup.clientOutputFileCleaned = true;
     }
 
+    bool providerDisconnectSucceeded = true;
     if (wrapper != NULL) {
-      ULONG remaining = wrapper->Release();
-      cleanup.providerWrappersReleased = remaining == 0;
-      if (!cleanup.providerWrappersReleased && cleanupError.empty()) {
-        cleanupError =
-            "host root provider wrapper retained provider-manager references after WM_DESTROY detach";
+      HRESULT disconnectHr = UiaDisconnectProvider(wrapper);
+      std::string disconnectHrName = hresultName(disconnectHr);
+      cleanup.uiaDisconnectProviderHr = disconnectHrName;
+      providerDisconnectSucceeded = disconnectHr == S_OK;
+      if (disconnectHr != S_OK) {
+        std::string disconnectError =
+            "UiaDisconnectProvider returned " + disconnectHrName;
+        cleanupError = cleanupError.empty()
+                           ? disconnectError
+                           : cleanupError + "; " + disconnectError;
       }
-      wrapper = NULL;
+      bool releaseWaitTimedOut = false;
+      waitForWrapperProviderReferencesRelease(wrapper, releaseWaitTimedOut);
+      ULONG refCountBeforeOwnerRelease = wrapper->CurrentRefCount();
+      if (refCountBeforeOwnerRelease == 0) {
+        cleanup.providerWrappersReleased = false;
+        if (cleanupError.empty()) {
+          cleanupError =
+              "host root provider wrapper reference counter reached zero before owner release";
+        }
+        wrapper = NULL;
+      } else {
+        ULONG remaining = wrapper->Release();
+        cleanup.providerWrappersReleased = remaining == 0;
+        if (!cleanup.providerWrappersReleased) {
+          std::ostringstream detail;
+          detail << "host root provider wrapper retained external provider-manager "
+                    "references after WM_DESTROY detach";
+          if (releaseWaitTimedOut) {
+            detail << " beyond the bounded "
+                   << kWrapperReleaseWaitBudgetMs << "ms release wait";
+          }
+          detail << " (totalRefCountBeforeOwnerRelease="
+                 << refCountBeforeOwnerRelease
+                 << ", externalReferencesRemaining=" << remaining
+                 << ", uiaDisconnectProviderHr=" << disconnectHrName << ")";
+          if (!cleanupError.empty()) {
+            cleanupError += "; ";
+          }
+          cleanupError += detail.str();
+        }
+        wrapper = NULL;
+      }
     } else {
+      cleanup.uiaDisconnectProviderHr = "NOT_ATTEMPTED";
       cleanup.providerWrappersReleased = true;
     }
 
@@ -3382,6 +3708,7 @@ static RawProbeResult runHost(const std::string &runId) {
         cleanup.clientProcessExited &&
         cleanup.clientOutputFileCleaned &&
         cleanup.providerWrappersReleased &&
+        providerDisconnectSucceeded &&
         cleanup.legacyBridgeDisposed &&
         cleanup.engineDisposed &&
         cleanup.comUninitialized;
@@ -3398,13 +3725,14 @@ static RawProbeResult runHost(const std::string &runId) {
     CleanupObservation cleanup;
     std::string cleanupError;
     bool cleanupComplete = cleanupResources(cleanup, cleanupError);
-    RawProbeResult result =
-        cleanupComplete
-            ? failedResult(stage, detail)
-            : failedResult(
-                  "cleanup",
-                  "cleanup incomplete after failure at stage " + stage + ": " +
-                      cleanupError);
+    RawProbeResult result = failedResult(stage, detail);
+    if (!cleanupComplete) {
+      std::string cleanupDetail =
+          cleanupError.rfind("cleanup incomplete", 0) == 0
+              ? cleanupError
+              : "cleanup incomplete: " + cleanupError;
+      result.reason += "; " + cleanupDetail;
+    }
     result.enumerationAttempted = enumerationAttempted;
     return result;
   };

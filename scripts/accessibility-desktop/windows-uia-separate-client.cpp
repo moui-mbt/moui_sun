@@ -601,7 +601,12 @@ static bool captureNavigationEdge(
         return true;
     }
     edge.automationIdNull = false;
-    return readElementAutomationId(target, edge.automationId, error);
+    if (!readElementAutomationId(target, edge.automationId, error)) {
+        error = std::string("IUIAutomationTreeWalker::") + operation +
+                " target " + error;
+        return false;
+    }
+    return true;
 }
 
 static bool validateNavigation(

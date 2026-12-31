@@ -14,6 +14,7 @@ import {
   runWindowsSeparateClientProbe,
 } from "../../scripts/accessibility-desktop/windows-separate-client-runtime-probe.mjs";
 import {
+  validateWindowsUiaSeparateClientRawReport,
   validateWindowsUiaSeparateClientReport,
 } from "../../scripts/accessibility-desktop/validate-windows-uia-separate-client-report.mjs";
 import {
@@ -99,7 +100,7 @@ test("passes stable repeats, preserves distinct identities, and writes strict ar
     assert.equal(result.summary.repeatStable, true);
     assert.equal(result.summary.observationsIdentical, true);
     assert.equal(result.summary.checksumsEqual, true);
-    assert.equal(result.summary.checksum, "10139228008232787831");
+    assert.equal(result.summary.checksum, "7232723219297503155");
     assert.equal(result.summary.checksum, result.summary.repeatChecksum);
     assert.equal(result.summary.pairValidation.valid, true);
     assert.equal(result.summary.pairValidation.status, "passed");
@@ -441,6 +442,67 @@ test("cleanup failures, raw failures, malformed output, crashes, and timeouts fa
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }
+  }
+});
+
+test("preserves primary client-navigation detail and refcount accounting when cleanup also fails", () => {
+  const primaryReason =
+    'FAIL: client navigation toggleParent automationId observed null, expected "root"';
+  const cleanupReason =
+    "cleanup incomplete: host root provider wrapper retained external provider-manager references after WM_DESTROY detach beyond the bounded 5000ms release wait (totalRefCountBeforeOwnerRelease=4, externalReferencesRemaining=3, uiaDisconnectProviderHr=S_OK)";
+  const raw = makeRawFailed({
+    stage: "client-navigation",
+    reason: `${primaryReason}; ${cleanupReason}`,
+    enumerationAttempted: true,
+  });
+  const dir = tempDir();
+  try {
+    const binary = prepareBinary(dir);
+    const spawn = mockSpawn(() => runOk(`${JSON.stringify(raw)}\n`, { status: 1 }));
+    const result = runWindowsSeparateClientProbe({
+      binary,
+      outDir: path.join(dir, "combined-failure"),
+      repoRoot: dir,
+      hostPlatform: "windows",
+      runs: 2,
+      now: nextTimestamp(),
+      spawnSync: spawn,
+    });
+
+    assert.deepEqual(validateWindowsUiaSeparateClientRawReport(raw), {
+      valid: true,
+      status: "failed",
+      errors: [],
+    });
+    assert.equal(result.status, "failed");
+    assert.equal(result.summary.status, "failed");
+    assert.equal(result.summary.stage, "client-navigation");
+    assert.equal(result.summary.repeatStage, "client-navigation");
+    assert.equal(result.summary.reasons[0], raw.reason);
+    assert.equal(result.summary.reasons[1], raw.reason);
+
+    const report = result.reports[0];
+    assert.equal(report.status, "failed");
+    assert.equal(report.stage, "client-navigation");
+    assert.equal(report.reason, raw.reason);
+    assert.match(report.reason, /toggleParent automationId observed null/);
+    assert.match(report.reason, /bounded 5000ms release wait/);
+    assert.match(report.reason, /totalRefCountBeforeOwnerRelease=4/);
+    assert.match(report.reason, /externalReferencesRemaining=3/);
+    assert.match(report.reason, /uiaDisconnectProviderHr=S_OK/);
+    assert.equal(report.enumerationAttempted, true);
+    assert.equal(report.environment, null);
+    assert.equal(report.observation, null);
+    assert.equal(report.checksum, null);
+    assert.deepEqual(report.claims, CLEAR_BOUNDARY_FLAGS);
+    assert.equal(validateWindowsUiaSeparateClientReport(report).valid, false);
+
+    const log = fs.readFileSync(result.logPaths[0], "utf8");
+    assert.match(log, /report: status=failed stage=client-navigation /);
+    assert.match(log, /externalReferencesRemaining=3/);
+    assert.match(log, /validation: failed-report-rejected:/);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
   }
 });
 

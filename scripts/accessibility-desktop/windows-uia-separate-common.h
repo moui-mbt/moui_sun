@@ -399,6 +399,10 @@ inline std::string hresultName(HRESULT hr) {
   if (value == static_cast<uint32_t>(RPC_E_CALL_FAILED))
     return "RPC_E_CALL_FAILED";
 #endif
+#ifdef RPC_E_CANTCALLOUT_ININPUTSYNCCALL
+  if (value == static_cast<uint32_t>(RPC_E_CANTCALLOUT_ININPUTSYNCCALL))
+    return "RPC_E_CANTCALLOUT_ININPUTSYNCCALL";
+#endif
   std::ostringstream out;
   out << "UNKNOWN_NAME(0x" << std::hex << std::uppercase << std::setw(8)
       << std::setfill('0') << value << ")";

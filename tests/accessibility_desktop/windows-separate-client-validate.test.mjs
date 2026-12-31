@@ -118,7 +118,7 @@ test("pins the separate-client boundary and excludes ephemeral identities from c
     first.environment.providerReturnResultHex,
     second.environment.providerReturnResultHex,
   );
-  assert.equal(first.checksum, "10139228008232787831");
+  assert.equal(first.checksum, "7232723219297503155");
   assert.equal(first.checksum, second.checksum);
   assert.equal(
     first.checksum,
@@ -325,6 +325,9 @@ test("fails closed when cleanup is incomplete or a SKIP lacks verified enumerati
       report.observation.cleanup.wmDestroyDetachResultHex =
         "0x0000000000001234";
     }, "wmDestroyDetachResultHex"],
+    [report => {
+      report.observation.cleanup.uiaDisconnectProviderHr = "E_FAIL";
+    }, "uiaDisconnectProviderHr"],
     [report => { report.observation.cleanup.comUninitialized = false; }, "cleanup.comUninitialized"],
   ];
   for (const [mutate, fragment] of cleanupMutations) {
