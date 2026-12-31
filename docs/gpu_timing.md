@@ -20,8 +20,8 @@ hardware GPU).
 `af7d14f67ccc0300d53912ca164a560574db23a5` (Round 16 K2, PR #103).
 `origin/main` did not advance during the work. The rejected implementation
 tree snapshot was `2f38bac8e904ee6a04d80db6b1f7378eea4fff59`, whose only
-changes were `moui_sun_renderer/vulkan/shaders/sun_visual.frag` and
-`moui_sun_renderer/vulkan/native/sun_spirv.h`.
+changes were `moui_sun/gpu/vulkan/shaders/sun_visual.frag` and
+`moui_sun/gpu/vulkan/native/sun_spirv.h`.
 
 ### Historical baseline context (not new measurements)
 

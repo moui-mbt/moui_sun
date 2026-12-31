@@ -52,7 +52,7 @@ import {
 const FIXED_TIME = "2026-12-30T00:00:00.000Z";
 const SYNTHETIC_COMMAND = `node ${ROUTE} --repeat 2`;
 const PINNED_CHECKSUM =
-  "c284351f32cd6dc8e5d25835cfa40f60ae578edd9b5fd02171936e6e4323abac";
+  "a3e0e3b9166c67fa3cc4fb677dca992b4318e81fad021786b70e18176d3f2371";
 const CLEANUP_FLAGS = [
   "xvfbStopped",
   "displaySocketRemoved",
@@ -1466,10 +1466,10 @@ test("build command pins GTK/GLib/Gio pkg-config and strict compiler flags", () 
     "-Wall",
     "-Wextra",
     "-Werror",
-    "moui_sun/input/ime/host_engine/native",
-    "moui_sun/input/ime/linux/native",
-    "moui_sun/input/ime/host_engine/native/ime_engine.c",
-    "moui_sun/input/ime/linux/native/linux_ime.c",
+    "moui_sun_renderer/input/ime/host_engine/native",
+    "moui_sun_renderer/input/ime/linux/native",
+    "moui_sun_renderer/input/ime/host_engine/native/ime_engine.c",
+    "moui_sun_renderer/input/ime/linux/native/linux_ime.c",
     NATIVE_HELPER_PATH,
     "-lm",
     "-pthread",
@@ -1565,8 +1565,8 @@ test("build command pins GTK/GLib/Gio pkg-config and strict compiler flags", () 
       "-lgtk-3",
       "-lgobject-2.0",
       "-lgio-2.0",
-      "moui_sun/input/ime/host_engine/native/ime_engine.c",
-      "moui_sun/input/ime/linux/native/linux_ime.c",
+      "moui_sun_renderer/input/ime/host_engine/native/ime_engine.c",
+      "moui_sun_renderer/input/ime/linux/native/linux_ime.c",
       NATIVE_HELPER_PATH,
       "-lm",
       "-pthread",

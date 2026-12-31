@@ -1,0 +1,41 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "wzzc-dev/moui_sun_renderer/input/ime/windows"
+
+import {
+  "wzzc-dev/moui/core",
+  "wzzc-dev/moui_sun_renderer/input/ime",
+  "wzzc-dev/moui_sun_renderer/input/ime/host_engine",
+}
+
+// Values
+
+// Errors
+
+// Types and methods
+pub(all) struct WindowsImeHost {
+  runtime : @host_engine.ImeHostRuntime
+  mut native_handle : UInt64
+  mut availability : @ime.ImeHostAvailability
+  mut probe_code : Int32
+  mut reason : String
+  mut disposed : Bool
+}
+pub fn WindowsImeHost::attach_window(Self, UInt64) -> Result[Unit, @ime.ImeHostError]
+pub fn WindowsImeHost::availability(Self) -> @ime.ImeHostAvailability
+pub fn WindowsImeHost::deterministic() -> Self
+pub fn WindowsImeHost::dispatch_message(Self, UInt64, UInt32, UInt64, Int64) -> Result[@ime.ImePlatformEventKind, @ime.ImeHostError]
+pub fn WindowsImeHost::dispose(Self) -> Unit
+pub fn WindowsImeHost::host_name(Self) -> String
+pub fn WindowsImeHost::native_handle(Self) -> UInt64
+pub fn WindowsImeHost::new() -> Self
+pub fn WindowsImeHost::probe(Self) -> @ime.ImeHostProbe
+pub fn WindowsImeHost::probe_code(Self) -> Int32
+pub fn WindowsImeHost::reason(Self) -> String
+pub fn WindowsImeHost::report_json(Self) -> String
+pub fn WindowsImeHost::revision(Self) -> Int32
+pub fn WindowsImeHost::state(Self) -> @ime.ImeSessionState
+pub impl @ime.ImeCompositionHost for WindowsImeHost
+
+// Type aliases
+
+// Traits

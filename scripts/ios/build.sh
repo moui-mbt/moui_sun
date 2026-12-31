@@ -137,14 +137,14 @@ echo "Compiling iOS adapter sources with the iPhone simulator SDK"
   -o "$OBJECT_DIR/ios_host.o"
 "${IOS_CXX[@]}" -std=c++17 -fobjc-arc -O2 -g \
   -I "$MOON_HOME/include" \
-  -I "$ROOT/moui_sun/accessibility/host_engine/native" \
-  -I "$ROOT/moui_sun/accessibility/ios/native" \
-  -c "$ROOT/moui_sun/accessibility/ios/native/ios_uikit_accessibility.mm" \
+  -I "$ROOT/moui_sun_renderer/accessibility/host_engine/native" \
+  -I "$ROOT/moui_sun_renderer/accessibility/ios/native" \
+  -c "$ROOT/moui_sun_renderer/accessibility/ios/native/ios_uikit_accessibility.mm" \
   -o "$OBJECT_DIR/ios_uikit_accessibility.o"
 "${IOS_CC[@]}" -std=gnu11 -fno-objc-arc -O2 -g \
   -I "$MOON_HOME/include" \
   -Wno-deprecated-declarations \
-  -c "$ROOT/moui_sun_renderer/metal/native/macos_coretext_text.m" \
+  -c "$ROOT/moui_sun/gpu/metal/native/macos_coretext_text.m" \
   -o "$OBJECT_DIR/macos_coretext_text.o"
 
 echo "Linking the simulator proof app"

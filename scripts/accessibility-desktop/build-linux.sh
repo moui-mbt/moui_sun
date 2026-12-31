@@ -21,7 +21,7 @@ write_skipped() {
   "route": "scripts/accessibility-desktop/build-linux.sh",
   "compile": {
     "status": "skipped",
-    "source": "moui_sun/accessibility/linux/native/linux_accessibility.c",
+    "source": "moui_sun_renderer/accessibility/linux/native/linux_accessibility.c",
     "archive": "",
     "compiled": false,
     "linked": false,
@@ -57,7 +57,7 @@ write_failed() {
   "route": "scripts/accessibility-desktop/build-linux.sh",
   "compile": {
     "status": "failed",
-    "source": "moui_sun/accessibility/linux/native/linux_accessibility.c",
+    "source": "moui_sun_renderer/accessibility/linux/native/linux_accessibility.c",
     "archive": "",
     "compiled": false,
     "linked": false,
@@ -102,10 +102,10 @@ while IFS= read -r token; do
   [[ -n "$token" ]] && libs+=("$token")
 done < <(pkg-config --libs atspi-2 glib-2.0 dbus-1 | tr ' ' '\n')
 
-engine_src="moui_sun/accessibility/host_engine/native/accessibility_engine.c"
-engine_hdr_dir="moui_sun/accessibility/host_engine/native"
-shim_src="moui_sun/accessibility/linux/native/linux_accessibility.c"
-shim_hdr_dir="moui_sun/accessibility/linux/native"
+engine_src="moui_sun_renderer/accessibility/host_engine/native/accessibility_engine.c"
+engine_hdr_dir="moui_sun_renderer/accessibility/host_engine/native"
+shim_src="moui_sun_renderer/accessibility/linux/native/linux_accessibility.c"
+shim_hdr_dir="moui_sun_renderer/accessibility/linux/native"
 engine_obj="$out/linux-accessibility-engine.o"
 shim_obj="$out/linux-accessibility.o"
 probe_obj="$out/linux-native-probe.o"

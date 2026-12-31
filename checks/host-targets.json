@@ -14,7 +14,7 @@
       "status": "supported",
       "routeArtifact": "scripts/ios/build.sh",
       "presentRoute": "moui_sun/host/ios/native/ios_host.mm",
-      "fontRoute": "moui_sun_renderer/metal/native/macos_coretext_text.m",
+      "fontRoute": "moui_sun/gpu/metal/native/macos_coretext_text.m",
       "ci": ".github/workflows/ci.yml#ios",
       "observedEvidence": {
         "run": "https://github.com/moui-mbt/moui_sun/actions/runs/50600083489",
@@ -484,11 +484,11 @@
     "description": "Portable IME composition contract plus checked-in desktop host adapters, build routes, deterministic seams, and explicit runtime-probe SKIPs. This is descriptive route evidence, not a seventh host-target cell, not platform runtime observation, and not a parity promotion.",
     "documentation": "docs/ime.md",
     "packages": [
-      "moui_sun/input/ime",
-      "moui_sun/input/ime/host_engine",
-      "moui_sun/input/ime/macos",
-      "moui_sun/input/ime/windows",
-      "moui_sun/input/ime/linux",
+      "moui_sun_renderer/input/ime",
+      "moui_sun_renderer/input/ime/host_engine",
+      "moui_sun_renderer/input/ime/macos",
+      "moui_sun_renderer/input/ime/windows",
+      "moui_sun_renderer/input/ime/linux",
       "tests/ime_core",
       "tests/ime_hosts",
       "tests/ime_proof",
@@ -497,8 +497,8 @@
     "routes": {
       "macos": {
         "status": "partial",
-        "nativeShim": "moui_sun/input/ime/macos/native/macos_ime.mm",
-        "unavailableShim": "moui_sun/input/ime/macos/native/sun_macos_ime_unavailable.c",
+        "nativeShim": "moui_sun_renderer/input/ime/macos/native/macos_ime.mm",
+        "unavailableShim": "moui_sun_renderer/input/ime/macos/native/sun_macos_ime_unavailable.c",
         "build": "scripts/ime-desktop/build-macos.sh",
         "smokeRunner": "scripts/ime-desktop/run-macos-smoke.mjs",
         "systemLibraries": ["AppKit", "Foundation", "objc", "c++", "c++abi"],
@@ -526,8 +526,8 @@
       },
       "windows": {
         "status": "partial",
-        "nativeShim": "moui_sun/input/ime/windows/native/windows_ime.cpp",
-        "unavailableShim": "moui_sun/input/ime/windows/native/sun_windows_ime_unavailable.c",
+        "nativeShim": "moui_sun_renderer/input/ime/windows/native/windows_ime.cpp",
+        "unavailableShim": "moui_sun_renderer/input/ime/windows/native/sun_windows_ime_unavailable.c",
         "build": "scripts/ime-desktop/build-windows.ps1",
         "systemLibraries": ["Imm32.lib", "User32.lib", "Kernel32.lib"],
         "observedBuildArtifact": "artifacts/ime-desktop/libmoui_sun_windows_ime_bridge.lib",
@@ -543,8 +543,8 @@
       },
       "linux": {
         "status": "partial",
-        "nativeShim": "moui_sun/input/ime/linux/native/linux_ime.c",
-        "unavailableShim": "moui_sun/input/ime/linux/native/sun_linux_ime_unavailable.c",
+        "nativeShim": "moui_sun_renderer/input/ime/linux/native/linux_ime.c",
+        "unavailableShim": "moui_sun_renderer/input/ime/linux/native/sun_linux_ime_unavailable.c",
         "build": "scripts/ime-desktop/build-linux.sh",
         "systemLibraries": ["gtk+-3.0", "glib-2.0", "m", "pthread"],
         "observedBuildArtifacts": [

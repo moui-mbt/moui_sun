@@ -1,7 +1,7 @@
 # Sun IME composition core
 
 Sun IME support is currently **partial**. The repository now contains a
-portable, platform-independent composition core under `moui_sun/input/ime`, a
+portable, platform-independent composition core under `moui_sun_renderer/input/ime`, a
 shared deterministic pure-C host engine, and checked-in desktop adapter
 packages for macOS `NSTextInputClient`, Windows IMM32/WndProc, and Linux GTK
 IM context. Each adapter has a native shim, a portable unavailable fallback,
@@ -178,15 +178,15 @@ the native route is unavailable.
 
 ## Desktop host adapters
 
-The adapters live under `moui_sun/input/ime/<platform>`. They use only system
+The adapters live under `moui_sun_renderer/input/ime/<platform>`. They use only system
 OS APIs and SDK headers; no vendored SDK, downloaded binary, or third-party IME
 or input wrapper is added.
 
 | Platform | Package | Native route | Portable fallback | Build/link route |
 | --- | --- | --- | --- | --- |
-| macOS | `moui_sun/input/ime/macos` | Objective-C++ `NSTextInputClient` bridge mapping `setMarkedText`, `unmarkText`, `insertText`, selected/marked ranges, and `firstRectForCharacterRange`; screen Y-flip maps layout geometry to screen coordinates | `native/sun_macos_ime_unavailable.c` reports typed portable fallback/unavailable off macOS | `scripts/ime-desktop/build-macos.sh` compiles the Objective-C++ shim and links AppKit/Foundation `-lobjc -lc++ -lc++abi`; `moui_sun/build.mbtx` adds the same archive/link flags for the macOS package |
-| Windows | `moui_sun/input/ime/windows` | C++ IMM32/WndProc shim mapping `WM_IME_STARTCOMPOSITION`, `WM_IME_COMPOSITION`, `WM_IME_ENDCOMPOSITION`, and `WM_IME_REQUEST`; reads composition string/cursor/result through `ImmGetCompositionStringW` and maps candidate anchors | `native/sun_windows_ime_unavailable.c` reports typed portable fallback/unavailable where the native bridge is not linked | `scripts/ime-desktop/build-windows.ps1` compiles with MSVC and links system `Imm32.lib`, `User32.lib`, `Kernel32.lib` |
-| Linux | `moui_sun/input/ime/linux` | C GTK3/GLib IM context shim mapping `preedit-start`, `preedit-changed`, `preedit-end`, commit, reset-as-cancel, and cursor-location/GTK candidate anchors with GLib UTF-8 to UTF-16 conversion | `native/sun_linux_ime_unavailable.c` reports typed portable fallback/unavailable when GTK is not linked | `scripts/ime-desktop/build-linux.sh` compiles against system `gtk+-3.0` and `glib-2.0` and links those plus `-lm -pthread` |
+| macOS | `moui_sun_renderer/input/ime/macos` | Objective-C++ `NSTextInputClient` bridge mapping `setMarkedText`, `unmarkText`, `insertText`, selected/marked ranges, and `firstRectForCharacterRange`; screen Y-flip maps layout geometry to screen coordinates | `native/sun_macos_ime_unavailable.c` reports typed portable fallback/unavailable off macOS | `scripts/ime-desktop/build-macos.sh` compiles the Objective-C++ shim and links AppKit/Foundation `-lobjc -lc++ -lc++abi`; `moui_sun/build.mbtx` adds the same archive/link flags for the macOS package |
+| Windows | `moui_sun_renderer/input/ime/windows` | C++ IMM32/WndProc shim mapping `WM_IME_STARTCOMPOSITION`, `WM_IME_COMPOSITION`, `WM_IME_ENDCOMPOSITION`, and `WM_IME_REQUEST`; reads composition string/cursor/result through `ImmGetCompositionStringW` and maps candidate anchors | `native/sun_windows_ime_unavailable.c` reports typed portable fallback/unavailable where the native bridge is not linked | `scripts/ime-desktop/build-windows.ps1` compiles with MSVC and links system `Imm32.lib`, `User32.lib`, `Kernel32.lib` |
+| Linux | `moui_sun_renderer/input/ime/linux` | C GTK3/GLib IM context shim mapping `preedit-start`, `preedit-changed`, `preedit-end`, commit, reset-as-cancel, and cursor-location/GTK candidate anchors with GLib UTF-8 to UTF-16 conversion | `native/sun_linux_ime_unavailable.c` reports typed portable fallback/unavailable when GTK is not linked | `scripts/ime-desktop/build-linux.sh` compiles against system `gtk+-3.0` and `glib-2.0` and links those plus `-lm -pthread` |
 
 The macOS adapter is linked into the MoonBit package on macOS via
 `moui_sun/build.mbtx`. The Windows and Linux native shims are compiled and
@@ -195,7 +195,7 @@ everywhere through the portable fallbacks and expose deterministic seams over
 the shared pure-C engine.
 
 The shared deterministic engine is
-`moui_sun/input/ime/host_engine/native/ime_engine.c`. It owns bounded platform
+`moui_sun_renderer/input/ime/host_engine/native/ime_engine.c`. It owns bounded platform
 raw-code mapping (macOS callbacks, Windows messages, Linux GTK signals),
 normalized event validation, limits, segment validation, and anchor geometry
 validation without requiring an OS session. All three MoonBit adapter packages
@@ -206,10 +206,10 @@ and `tests/ime_hosts_proof` exercise the same contract.
 Focused MoonBit tests:
 
 ```sh
-moon test moui_sun/input/ime/host_engine \
-  moui_sun/input/ime/macos \
-  moui_sun/input/ime/windows \
-  moui_sun/input/ime/linux \
+moon test moui_sun_renderer/input/ime/host_engine \
+  moui_sun_renderer/input/ime/macos \
+  moui_sun_renderer/input/ime/windows \
+  moui_sun_renderer/input/ime/linux \
   tests/ime_core tests/ime_hosts --target native
 ```
 
@@ -276,7 +276,7 @@ forbidden failure marker fails instead of passing.
 The external-session probe is a separate, fail-closed attempt under boundary
 `macos-ci-appkit-nstextinputcontext-external-input-method-composition-not-candidate-ui-not-physical-desktop-L3`.
 `scripts/ime-macos/macos-external-ime-probe.mm` builds against the real Sun
-macOS shim (`moui_sun/input/ime/macos/native/macos_ime.mm`) and the shared
+macOS shim (`moui_sun_renderer/input/ime/macos/native/macos_ime.mm`) and the shared
 `ime_engine.c`: it enumerates `TISCreateInputSourceList(NULL, true)`, selects
 only a composition-capable Japanese Kotoeri/RomajiTyping or Simplified Chinese
 Pinyin source, and feeds deterministic `NSEvent` keyDowns through
@@ -499,7 +499,7 @@ host was shared and busy; no timing, gate-pass, or superiority claim is made.
 
 On 2026-12-30, `MoUI-Sun CI` run `52712164667` Linux job `163136865138`
 observed the Sun Linux GTK3 IM-context C shim
-(`moui_sun/input/ime/linux/native/linux_ime.c`) executing a real IBus
+(`moui_sun_renderer/input/ime/linux/native/linux_ime.c`) executing a real IBus
 simple-engine composition transaction under private Xvfb and D-Bus sessions on
 a hosted Ubuntu 24.04 runner. The job ran the C-shim probe twice in independent
 artifact directories, validated both reports, required passed repeat identity

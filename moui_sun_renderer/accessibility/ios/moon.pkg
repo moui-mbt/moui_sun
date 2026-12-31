@@ -1,0 +1,21 @@
+import {
+  "moonbitlang/core/encoding/utf8",
+  "wzzc-dev/moui_sun_renderer/accessibility" @a11y,
+  "wzzc-dev/moui_sun_renderer/accessibility/host_engine" @engine,
+}
+
+import {
+  "wzzc-dev/moui/core",
+} for "test"
+
+supported_targets = "native"
+
+// The UIKit accessibility shim is compiled against the iPhone simulator SDK
+// by `scripts/accessibility-ios/build-simulator.sh` (and linked into the
+// simulator proof app by `scripts/ios/build.sh`). This portable fallback keeps
+// the MoonBit adapter package linkable on every host and reports a typed
+// fallback probe without pretending a UIKit accessibility runtime exists.
+
+options(
+  "native-stub": [ "native/sun_ios_accessibility_unavailable.c" ],
+)

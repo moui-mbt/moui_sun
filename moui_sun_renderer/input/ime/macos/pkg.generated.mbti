@@ -1,0 +1,39 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "wzzc-dev/moui_sun_renderer/input/ime/macos"
+
+import {
+  "wzzc-dev/moui/core",
+  "wzzc-dev/moui_sun_renderer/input/ime",
+  "wzzc-dev/moui_sun_renderer/input/ime/host_engine",
+}
+
+// Values
+
+// Errors
+
+// Types and methods
+pub(all) struct MacImeHost {
+  runtime : @host_engine.ImeHostRuntime
+  mut native_handle : UInt64
+  mut availability : @ime.ImeHostAvailability
+  mut probe_code : Int32
+  mut reason : String
+  mut disposed : Bool
+}
+pub fn MacImeHost::availability(Self) -> @ime.ImeHostAvailability
+pub fn MacImeHost::deterministic() -> Self
+pub fn MacImeHost::dispose(Self) -> Unit
+pub fn MacImeHost::host_name(Self) -> String
+pub fn MacImeHost::native_handle(Self) -> UInt64
+pub fn MacImeHost::new() -> Self
+pub fn MacImeHost::probe(Self) -> @ime.ImeHostProbe
+pub fn MacImeHost::probe_code(Self) -> Int32
+pub fn MacImeHost::reason(Self) -> String
+pub fn MacImeHost::report_json(Self) -> String
+pub fn MacImeHost::revision(Self) -> Int32
+pub fn MacImeHost::state(Self) -> @ime.ImeSessionState
+pub impl @ime.ImeCompositionHost for MacImeHost
+
+// Type aliases
+
+// Traits

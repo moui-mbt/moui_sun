@@ -43,7 +43,7 @@ fn d3d12_wb_raw_two(
   second : @proof.SunGpuDecodedImage,
   output : Bytes,
 ) -> Int32 {
-  d3d12_draw_proof_two_raw(
+  @d3d12_engine.d3d12_draw_proof_two_raw(
     context,
     64,
     64,
@@ -108,7 +108,7 @@ test "D3D12 native two-image validation rejects malformed slots, refs, pipeline,
     )
     return
   }
-  let context = d3d12_context_create_raw()
+  let context = @d3d12_engine.d3d12_context_create_raw()
   if context == 0UL {
     fail("D3D12 native validation context must initialize")
   }
@@ -296,5 +296,5 @@ test "D3D12 native two-image validation rejects malformed slots, refs, pipeline,
     Bytes::make(64 * 64 * 4, 0),
     msg="mismatched texture dimensions must not write pixels",
   )
-  d3d12_context_release_raw(context)
+  @d3d12_engine.d3d12_context_release_raw(context)
 }

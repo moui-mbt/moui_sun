@@ -1,0 +1,181 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "wzzc-dev/moui_sun_renderer/input/ime/host_engine"
+
+import {
+  "moonbitlang/core/debug",
+  "wzzc-dev/moui/core",
+  "wzzc-dev/moui_sun_renderer/input/ime",
+}
+
+// Values
+pub fn anchor_status_label(Int32) -> String
+
+pub fn anchor_to_screen(Int32, Double, Double, Double, ImeHostRect, String) -> Result[ImeHostRect, @ime.ImeHostError]
+
+pub fn create_runtime(Int32, String) -> ImeHostRuntime
+
+pub fn decode_screen_rect_le(Bytes) -> ImeHostRect
+
+pub fn error_code_for_kind(String) -> Int32
+
+pub fn event_kind_code(@ime.ImePlatformEventKind) -> Int32
+
+pub fn event_kind_for_raw(Int32, Int32, Int32) -> @ime.ImePlatformEventKind
+
+pub fn event_kind_from_code(Int32) -> @ime.ImePlatformEventKind
+
+pub fn host_error_from_status(String, Int32) -> @ime.ImeHostError
+
+pub fn[H : @ime.ImeCompositionHost] ime_scenario_anchor_geometry(H) -> String
+
+pub fn[H : @ime.ImeCompositionHost] ime_scenario_anchor_screen_mapping(H, Int32) -> String
+
+pub fn[H : @ime.ImeCompositionHost] ime_scenario_cancel_selection(H) -> String
+
+pub fn[H : @ime.ImeCompositionHost] ime_scenario_caret_around_preedit(H) -> String
+
+pub fn[H : @ime.ImeCompositionHost] ime_scenario_caret_selection_preedit(H) -> String
+
+pub fn[H : @ime.ImeCompositionHost] ime_scenario_consecutive_compositions(H) -> String
+
+pub fn[H : @ime.ImeCompositionHost] ime_scenario_empty_preedit(H) -> String
+
+pub fn[H : @ime.ImeCompositionHost] ime_scenario_errors_and_limits(H) -> String
+
+pub fn[H : @ime.ImeCompositionHost] ime_scenario_grapheme_bidi(H) -> String
+
+pub fn ime_scenario_range(Int32, Int32) -> @core.TextRange
+
+pub fn[H : @ime.ImeCompositionHost] ime_scenario_raw_trace(H, Int32) -> String
+
+pub fn ime_scenario_rect(Double, Double, Double, Double) -> @core.Rect
+
+pub fn[H : @ime.ImeCompositionHost] ime_scenario_serialization_and_diff(H) -> String
+
+pub fn[H : @ime.ImeCompositionHost] ime_scenario_start_update_commit(H) -> String
+
+pub fn ime_scenario_summary(@ime.ImeSessionState) -> String
+
+pub fn linux_platform_code() -> Int32
+
+pub fn linux_raw_anchor() -> Int32
+
+pub fn linux_raw_cancel() -> Int32
+
+pub fn linux_raw_commit() -> Int32
+
+pub fn linux_raw_preedit_changed() -> Int32
+
+pub fn linux_raw_preedit_end() -> Int32
+
+pub fn linux_raw_preedit_start() -> Int32
+
+pub fn linux_raw_selected_range() -> Int32
+
+pub fn macos_platform_code() -> Int32
+
+pub fn macos_raw_first_rect() -> Int32
+
+pub fn macos_raw_insert_text() -> Int32
+
+pub fn macos_raw_marked_range() -> Int32
+
+pub fn macos_raw_selected_range() -> Int32
+
+pub fn macos_raw_set_marked_text() -> Int32
+
+pub fn macos_raw_unmark_text() -> Int32
+
+pub fn native_error_kind(Int32) -> String
+
+pub fn native_status_ok() -> Int32
+
+pub fn native_status_unavailable() -> Int32
+
+pub fn platform_fallback_reason(Int32) -> String
+
+pub fn platform_name(Int32) -> String
+
+pub fn probe_code_available() -> Int32
+
+pub fn probe_code_portable_fallback() -> Int32
+
+pub fn probe_code_unavailable() -> Int32
+
+pub fn probe_status_label(Int32) -> String
+
+pub fn read_nul_buffer(Bytes) -> String
+
+pub fn segment_style_code(@ime.ImeSegmentStyle) -> Int32
+
+pub fn validate_limits(Int32, Int32, Int32) -> Int32
+
+pub fn validate_normalized_event(Int32, Int32, Int32, Int32, Int32) -> Int32
+
+pub fn validate_raw_event(Int32, Int32, Int32, Int32, Int32, Int32, Int32) -> Int32
+
+pub fn validate_segment(Int32, Int32, Int32) -> Int32
+
+pub fn validate_surface(Double, Double, Double) -> Int32
+
+pub fn windows_flag_cancel() -> Int32
+
+pub fn windows_gcs_compstr() -> Int32
+
+pub fn windows_gcs_cursorpos() -> Int32
+
+pub fn windows_gcs_resultstr() -> Int32
+
+pub fn windows_imr_candidatewindow() -> Int32
+
+pub fn windows_platform_code() -> Int32
+
+pub fn windows_wm_ime_composition() -> Int32
+
+pub fn windows_wm_ime_end_composition() -> Int32
+
+pub fn windows_wm_ime_request() -> Int32
+
+pub fn windows_wm_ime_start_composition() -> Int32
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) struct ImeHostRect {
+  x : Double
+  y : Double
+  width : Double
+  height : Double
+}
+pub fn ImeHostRect::new(x~ : Double, y~ : Double, width~ : Double, height~ : Double) -> Self
+
+pub struct ImeHostRuntime {
+  platform : Int32
+  host_name : String
+  mut session : @ime.ImeSession?
+  mut state : @ime.ImeSessionState
+  mut surface_x : Double
+  mut surface_y : Double
+  mut surface_height : Double
+  mut surface_set : Bool
+  mut disposed : Bool
+}
+pub fn ImeHostRuntime::anchor_to_screen(Self, ImeHostRect) -> Result[ImeHostRect, @ime.ImeHostError]
+pub fn ImeHostRuntime::apply(Self, @ime.ImeCommand) -> Result[@ime.ImeSessionState, @ime.ImeHostError]
+pub fn ImeHostRuntime::dispose(Self) -> Unit
+pub fn ImeHostRuntime::disposed(Self) -> Bool
+pub fn ImeHostRuntime::host_name(Self) -> String
+pub fn ImeHostRuntime::ingest_event(Self, @ime.ImeNativeEvent) -> Result[@ime.ImeSessionState, @ime.ImeHostError]
+pub fn ImeHostRuntime::ingest_raw_event(Self, Int32, Int32, Int32, String, Int32?, Int32?, Int32?, Array[@ime.ImeSegment]) -> Result[@ime.ImeSessionState, @ime.ImeHostError]
+pub fn ImeHostRuntime::platform(Self) -> Int32
+pub fn ImeHostRuntime::reset_document(Self, String, Int32, @core.TextRange, @ime.ImeLimits) -> Result[@ime.ImeSessionState, @ime.ImeHostError]
+pub fn ImeHostRuntime::revision(Self) -> Int32
+pub fn ImeHostRuntime::set_surface_geometry(Self, Double, Double, Double) -> Result[Unit, @ime.ImeHostError]
+pub fn ImeHostRuntime::state(Self) -> @ime.ImeSessionState
+pub fn ImeHostRuntime::state_json(Self) -> String
+pub fn ImeHostRuntime::surface_geometry(Self) -> (Double, Double, Double)?
+
+// Type aliases
+
+// Traits

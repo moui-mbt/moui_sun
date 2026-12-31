@@ -46,7 +46,7 @@ pub fn coretext_text_provider() -> @native_text.NativePlatformTextProvider {
 ///|
 fn coretext_register_font_data(family : @core.FontFamily, data : Bytes) -> Unit {
   ignore(
-    macos_coretext_register_font_data(
+    @metal_engine.macos_coretext_register_font_data(
       native_font_registration_bytes(
         family_name=@utf8.encode(family.css_name()[:], bom=false),
         data~,
@@ -161,7 +161,7 @@ fn coretext_measure_layout(
   match
     native_measure_layout_from_bytes(
       input,
-      macos_coretext_measure_utf32(
+      @metal_engine.macos_coretext_measure_utf32(
         native_utf32_bytes(input.text),
         native_font_spec_bytes(input.font),
       ),
@@ -265,7 +265,7 @@ fn coretext_layout_glyph_records_for_run(
   run : @core.TextRun,
   scale_factor : Double,
 ) -> Array[CoreTextGlyphRecord]? {
-  let bytes = macos_coretext_layout_glyphs_utf32(
+  let bytes = @metal_engine.macos_coretext_layout_glyphs_utf32(
     native_utf32_bytes(run.text),
     native_font_spec_bytes(run.font),
   )
@@ -407,7 +407,7 @@ fn coretext_raster_glyph(
   key : CoreTextGlyphKey,
 ) -> @native_text.NativeRasterGlyph? {
   native_raster_glyph_from_bytes(
-    macos_coretext_raster_glyph(
+    @metal_engine.macos_coretext_raster_glyph(
       key.glyph_id,
       key.codepoint,
       key.font_name,
@@ -431,33 +431,3 @@ fn coretext_payload_covers_records(
   }
   count <= (total_len - header) / record_size
 }
-
-///|
-#borrow(utf32, font_spec)
-extern "C" fn macos_coretext_measure_utf32(
-  utf32 : Bytes,
-  font_spec : Bytes,
-) -> Bytes = "moui_macos_coretext_measure_utf32"
-
-///|
-#borrow(utf32, font_spec)
-extern "C" fn macos_coretext_layout_glyphs_utf32(
-  utf32 : Bytes,
-  font_spec : Bytes,
-) -> Bytes = "moui_macos_coretext_layout_glyphs_utf32"
-
-///|
-#borrow(font_name)
-extern "C" fn macos_coretext_raster_glyph(
-  glyph_id : Int32,
-  codepoint : Int32,
-  font_name : Bytes,
-  size : Double,
-  weight : Int32,
-  style : Int32,
-  scale_factor : Double,
-) -> Bytes = "moui_macos_coretext_raster_glyph"
-
-///|
-#borrow(payload)
-extern "C" fn macos_coretext_register_font_data(payload : Bytes) -> Int32 = "moui_macos_coretext_register_font_data"

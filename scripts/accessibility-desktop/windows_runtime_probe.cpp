@@ -22,7 +22,7 @@
 #include <UIAutomation.h>
 #include <UIAutomationCore.h>
 
-#include "../../moui_sun/accessibility/host_engine/native/accessibility_engine.h"
+#include "../../moui_sun_renderer/accessibility/host_engine/native/accessibility_engine.h"
 #include "windows_probe_exports.h"
 
 #include <algorithm>

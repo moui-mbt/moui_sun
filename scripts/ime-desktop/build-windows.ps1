@@ -31,7 +31,7 @@ function Write-SkippedReport {
         route = "scripts/ime-desktop/build-windows.ps1"
         compile = [ordered]@{
             status = "skipped"
-            source = "moui_sun/input/ime/windows/native/windows_ime.cpp"
+            source = "moui_sun_renderer/input/ime/windows/native/windows_ime.cpp"
             archive = ""
             compiled = $false
             linked = $false
@@ -64,7 +64,7 @@ function Write-FailedReport {
         route = "scripts/ime-desktop/build-windows.ps1"
         compile = [ordered]@{
             status = "failed"
-            source = "moui_sun/input/ime/windows/native/windows_ime.cpp"
+            source = "moui_sun_renderer/input/ime/windows/native/windows_ime.cpp"
             archive = ""
             compiled = $false
             linked = $false
@@ -119,10 +119,10 @@ if ($includeDirs.Count -eq 0 -or $libDirs.Count -eq 0) {
     Write-SkippedReport "SKIP: Windows SDK IMM32/Win32 headers or import libraries are unavailable"
 }
 
-$engineSrc = "moui_sun/input/ime/host_engine/native/ime_engine.c"
-$engineHdrDir = "moui_sun/input/ime/host_engine/native"
-$shimSrc = "moui_sun/input/ime/windows/native/windows_ime.cpp"
-$shimHdrDir = "moui_sun/input/ime/windows/native"
+$engineSrc = "moui_sun_renderer/input/ime/host_engine/native/ime_engine.c"
+$engineHdrDir = "moui_sun_renderer/input/ime/host_engine/native"
+$shimSrc = "moui_sun_renderer/input/ime/windows/native/windows_ime.cpp"
+$shimHdrDir = "moui_sun_renderer/input/ime/windows/native"
 $engineObj = Join-Path $out "windows-ime-engine.obj"
 $shimObj = Join-Path $out "windows-ime.obj"
 $probeObj = Join-Path $out "windows-native-probe.obj"

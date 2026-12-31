@@ -30,15 +30,15 @@ if ! xcrun --find clang++ >/dev/null 2>&1; then
   exit 0
 fi
 
-engine_src="$root/moui_sun/input/ime/host_engine/native/ime_engine.c"
-shim_src="$root/moui_sun/input/ime/macos/native/macos_ime.mm"
+engine_src="$root/moui_sun_renderer/input/ime/host_engine/native/ime_engine.c"
+shim_src="$root/moui_sun_renderer/input/ime/macos/native/macos_ime.mm"
 probe_src="$source"
 engine_obj="$out_dir/ime-engine.o"
 shim_obj="$out_dir/macos-ime.o"
 probe_obj="$out_dir/macos-external-ime-probe.o"
 
 if ! xcrun clang -std=c11 -O2 -Wall -Wextra -Werror \
-  -I"$root/moui_sun/input/ime/host_engine/native" \
+  -I"$root/moui_sun_renderer/input/ime/host_engine/native" \
   -c "$engine_src" -o "$engine_obj"; then
   printf '%s\n' \
     '{"status":"failed","stage":"tooling","reason":"macOS IME shared engine compile failed"}' \
@@ -47,7 +47,7 @@ if ! xcrun clang -std=c11 -O2 -Wall -Wextra -Werror \
 fi
 
 if ! xcrun clang++ -x objective-c++ -std=c++17 -O2 -Wall -Wextra -fobjc-arc \
-  -I"$root/moui_sun/input/ime/host_engine/native" \
+  -I"$root/moui_sun_renderer/input/ime/host_engine/native" \
   -c "$shim_src" -o "$shim_obj"; then
   printf '%s\n' \
     '{"status":"failed","stage":"tooling","reason":"macOS NSTextInputClient Sun bridge compile failed"}' \
@@ -56,7 +56,7 @@ if ! xcrun clang++ -x objective-c++ -std=c++17 -O2 -Wall -Wextra -fobjc-arc \
 fi
 
 if ! xcrun clang++ -x objective-c++ -std=c++17 -O2 -Wall -Wextra -fobjc-arc \
-  -I"$root/moui_sun/input/ime/host_engine/native" \
+  -I"$root/moui_sun_renderer/input/ime/host_engine/native" \
   -c "$probe_src" -o "$probe_obj"; then
   printf '%s\n' \
     '{"status":"failed","stage":"tooling","reason":"macOS AppKit external IME probe harness compile failed"}' \

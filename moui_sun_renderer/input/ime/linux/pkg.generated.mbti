@@ -1,0 +1,49 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "wzzc-dev/moui_sun_renderer/input/ime/linux"
+
+import {
+  "moonbitlang/core/debug",
+  "wzzc-dev/moui/core",
+  "wzzc-dev/moui_sun_renderer/input/ime",
+  "wzzc-dev/moui_sun_renderer/input/ime/host_engine",
+}
+
+// Values
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) struct LinuxGtkCursorAnchor {
+  status_code : Int32
+  rect : @host_engine.ImeHostRect?
+  reason : String
+}
+
+pub(all) struct LinuxImeHost {
+  runtime : @host_engine.ImeHostRuntime
+  mut native_handle : UInt64
+  mut availability : @ime.ImeHostAvailability
+  mut probe_code : Int32
+  mut reason : String
+  mut disposed : Bool
+}
+pub fn LinuxImeHost::availability(Self) -> @ime.ImeHostAvailability
+pub fn LinuxImeHost::deterministic() -> Self
+pub fn LinuxImeHost::dispose(Self) -> Unit
+pub fn LinuxImeHost::gtk_cursor_anchor(Self, Double, Double, Double) -> Result[LinuxGtkCursorAnchor, @ime.ImeHostError]
+pub fn LinuxImeHost::gtk_set_cursor_location(Self, Double, Double, Double, Double) -> Result[Unit, @ime.ImeHostError]
+pub fn LinuxImeHost::host_name(Self) -> String
+pub fn LinuxImeHost::native_handle(Self) -> UInt64
+pub fn LinuxImeHost::new() -> Self
+pub fn LinuxImeHost::probe(Self) -> @ime.ImeHostProbe
+pub fn LinuxImeHost::probe_code(Self) -> Int32
+pub fn LinuxImeHost::reason(Self) -> String
+pub fn LinuxImeHost::report_json(Self) -> String
+pub fn LinuxImeHost::revision(Self) -> Int32
+pub fn LinuxImeHost::state(Self) -> @ime.ImeSessionState
+pub impl @ime.ImeCompositionHost for LinuxImeHost
+
+// Type aliases
+
+// Traits

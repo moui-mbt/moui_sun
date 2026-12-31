@@ -361,7 +361,7 @@ fn gles_wb_raw_two(
   second : @proof.SunGpuDecodedImage,
   output : Bytes,
 ) -> Int32 {
-  gles_draw_proof_two_raw(
+  @gles_engine.gles_draw_proof_two_raw(
     context,
     64,
     64,
@@ -426,7 +426,7 @@ test "GLES native two-image validation rejects malformed slots, refs, pipeline, 
     )
     return
   }
-  let context = gles_context_create_raw()
+  let context = @gles_engine.gles_context_create_raw()
   if context == 0UL {
     fail("GLES native validation context must initialize")
   }
@@ -611,5 +611,5 @@ test "GLES native two-image validation rejects malformed slots, refs, pipeline, 
     Bytes::make(64 * 64 * 4, 0),
     msg="mismatched texture dimensions must not write pixels",
   )
-  gles_context_release_raw(context)
+  @gles_engine.gles_context_release_raw(context)
 }

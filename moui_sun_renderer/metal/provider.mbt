@@ -12,11 +12,11 @@ pub struct SunMetalBackend {
 
 ///|
 pub fn metal_device_available() -> Bool {
-  let context = metal_context_create()
+  let context = @metal_engine.metal_context_create()
   if context == 0UL {
     return false
   }
-  metal_context_release(context)
+  @metal_engine.metal_context_release(context)
   true
 }
 
@@ -45,10 +45,14 @@ pub fn SunMetalBackend::bind_with_text_engine(
   guard surface.native_surface() is Some(native_surface) else {
     return Err("metal requires a native surface capability")
   }
-  let context = metal_context_create()
+  let context = @metal_engine.metal_context_create()
   guard context != 0UL else { return Err("metal device unavailable") }
-  guard metal_context_prepare(context, native_surface.surface_handle()) == 1 else {
-    metal_context_release(context)
+  guard @metal_engine.metal_context_prepare(
+      context,
+      native_surface.surface_handle(),
+    ) ==
+    1 else {
+    @metal_engine.metal_context_release(context)
     return Err(
       "metal could not prepare the host surface layer or its render pipelines",
     )

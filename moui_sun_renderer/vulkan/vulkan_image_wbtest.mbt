@@ -54,7 +54,7 @@ fn vulkan_wb_raw_two(
   second : @proof.SunGpuDecodedImage,
   output : Bytes,
 ) -> Int32 {
-  vulkan_draw_proof_two_raw(
+  @vulkan_engine.vulkan_draw_proof_two_raw(
     context,
     64,
     64,
@@ -427,7 +427,7 @@ test "Vulkan native two-image validation rejects malformed slots, refs, pipeline
     )
     return
   }
-  let context = vulkan_context_create_raw()
+  let context = @vulkan_engine.vulkan_context_create_raw()
   if context == 0UL {
     fail("Vulkan native validation context must initialize")
   }
@@ -615,5 +615,5 @@ test "Vulkan native two-image validation rejects malformed slots, refs, pipeline
     Bytes::make(64 * 64 * 4, 0),
     msg="mismatched texture dimensions must not write pixels",
   )
-  vulkan_context_release_raw(context)
+  @vulkan_engine.vulkan_context_release_raw(context)
 }

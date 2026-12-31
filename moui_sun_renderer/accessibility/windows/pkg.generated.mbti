@@ -1,0 +1,59 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "wzzc-dev/moui_sun_renderer/accessibility/windows"
+
+import {
+  "moonbitlang/core/debug",
+  "wzzc-dev/moui_sun_renderer/accessibility",
+  "wzzc-dev/moui_sun_renderer/accessibility/host_engine",
+}
+
+// Values
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) enum WindowsAccessibilityAvailability {
+  NativeReady
+  DeterministicSeam
+  RuntimeUnavailable
+  PortableFallback
+  Disposed
+}
+pub fn WindowsAccessibilityAvailability::label(Self) -> String
+
+pub struct WindowsAccessibilityHost {
+  mut engine : UInt64
+  mut native_handle : UInt64
+  mut availability : WindowsAccessibilityAvailability
+  mut reason : String
+  mut disposed : Bool
+  mut published_revision : Int32
+  mut published_tree : @accessibility.AccessibilityTree?
+}
+pub fn WindowsAccessibilityHost::announcements(Self) -> Array[@accessibility.AccessibilityAnnouncement]
+pub fn WindowsAccessibilityHost::availability(Self) -> WindowsAccessibilityAvailability
+pub fn WindowsAccessibilityHost::deterministic() -> Self
+pub fn WindowsAccessibilityHost::dispose(Self) -> Unit
+pub fn WindowsAccessibilityHost::engine_handle(Self) -> UInt64
+pub fn WindowsAccessibilityHost::focus_requests(Self) -> Array[@accessibility.AccessibilityFocusRequest]
+pub fn WindowsAccessibilityHost::native_handle(Self) -> UInt64
+pub fn WindowsAccessibilityHost::new() -> Self
+pub fn WindowsAccessibilityHost::probe(Self) -> WindowsAccessibilityProbe
+pub fn WindowsAccessibilityHost::published_node_ids(Self) -> Array[String]
+pub fn WindowsAccessibilityHost::published_revision(Self) -> Int32
+pub fn WindowsAccessibilityHost::published_tree(Self) -> @accessibility.AccessibilityTree?
+pub fn WindowsAccessibilityHost::queued_actions(Self) -> Array[@accessibility.AccessibilityPlatformActionRequest]
+pub fn WindowsAccessibilityHost::reason(Self) -> String
+pub fn WindowsAccessibilityHost::stats(Self) -> @host_engine.AccessibilityEngineStats
+pub impl @accessibility.AccessibilityHost for WindowsAccessibilityHost
+
+#derive(Eq, @debug.Debug)
+pub(all) struct WindowsAccessibilityProbe {
+  availability : WindowsAccessibilityAvailability
+  reason : String
+}
+
+// Type aliases
+
+// Traits

@@ -4,7 +4,7 @@
 #include <objbase.h>
 #include <oleauto.h>
 
-#include "../../moui_sun/input/ime/host_engine/native/ime_engine.h"
+#include "../../moui_sun_renderer/input/ime/host_engine/native/ime_engine.h"
 
 #include <algorithm>
 #include <cstdint>

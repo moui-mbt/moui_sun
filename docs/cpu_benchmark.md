@@ -3699,7 +3699,7 @@ paths, 4,966 insertions, and 32 deletions. No path or byte changed in
 `moui_sun/graphics`, `moui_sun_renderer`, `tests/cpu_bench`,
 `tests/golden`, `benchmarks`, `tools`, or `docs/cpu_benchmark.md`; the
 sole changed `moui_sun` path was
-`moui_sun/accessibility/macos/native/macos_accessibility.mm`. The
+`moui_sun_renderer/accessibility/macos/native/macos_accessibility.mm`. The
 remaining changes were accessibility documentation, scripts, tests,
 CI configuration, and the maturity scorecard. The implementation
 measured here was head

@@ -806,6 +806,12 @@ export function makeFailedRun({
 }
 
 export const fixturePinnedChecksum =
+  "a3e0e3b9166c67fa3cc4fb677dca992b4318e81fad021786b70e18176d3f2371";
+
+// Checked-in 2026-12-30 evidence was recorded before the IME sources moved
+// from moui_sun to moui_sun_renderer, so its observation still names the
+// legacy path and hashes to the historical observation checksum.
+export const historicalEvidenceChecksum =
   "c284351f32cd6dc8e5d25835cfa40f60ae578edd9b5fd02171936e6e4323abac";
 
 export const normalizedFixtureInputCommands = commands =>

@@ -150,7 +150,7 @@ test "a decoded completion installs the texture the next frame draws" {
   if metal_test_skip_without_device() {
     return
   }
-  let context = metal_context_create()
+  let context = @metal_engine.metal_context_create()
   if context == 0UL {
     abort("this test needs a Metal device to install a texture")
   }
@@ -176,7 +176,7 @@ test "a decoded completion installs the texture the next frame draws" {
       assert_eq(size.height, 4.0)
     }
   }
-  metal_context_release(context)
+  @metal_engine.metal_context_release(context)
 }
 
 ///|
@@ -191,7 +191,7 @@ test "the frame after an async completion paints the image pixels" {
   if metal_test_skip_without_device() {
     return
   }
-  let context = metal_context_create()
+  let context = @metal_engine.metal_context_create()
   if context == 0UL {
     abort("this test needs a Metal device")
   }
@@ -242,7 +242,7 @@ test "the frame after an async completion paints the image pixels" {
   let shapes = second.shape_bytes()
   let layers = second.layer_bytes()
   let output = Bytes::make(8 * 8 * 4, 0)
-  let drawn = metal_draw_proof(
+  let drawn = @metal_engine.metal_draw_proof(
     context,
     8,
     8,
@@ -264,7 +264,7 @@ test "the frame after an async completion paints the image pixels" {
   assert_eq(drawn, 1)
   assert_true(metal_pixel_is_red(output, 1, 4))
   assert_true(metal_pixel_is_blue(output, 6, 4))
-  metal_context_release(context)
+  @metal_engine.metal_context_release(context)
 }
 
 ///|
@@ -282,7 +282,7 @@ test "an evicted image is requested again while the resident one keeps painting"
   if metal_test_skip_without_device() {
     return
   }
-  let context = metal_context_create()
+  let context = @metal_engine.metal_context_create()
   if context == 0UL {
     abort("this test needs a Metal device")
   }
@@ -360,7 +360,7 @@ test "an evicted image is requested again while the resident one keeps painting"
   let shapes = back.shape_bytes()
   let layers = back.layer_bytes()
   let output = Bytes::make(8 * 8 * 4, 0)
-  let drawn = metal_draw_proof(
+  let drawn = @metal_engine.metal_draw_proof(
       context,
       8,
       8,
@@ -380,7 +380,7 @@ test "an evicted image is requested again while the resident one keeps painting"
       output.length(),
     ) ==
     1
-  metal_context_release(context)
+  @metal_engine.metal_context_release(context)
   assert_true(drawn, msg="the frame after the re-completion did not draw")
   let painted = metal_proof_pixel(output, 1, 4, 8)
   let mirrored = metal_proof_pixel(output, 6, 4, 8)

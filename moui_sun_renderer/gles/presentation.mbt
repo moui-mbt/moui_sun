@@ -178,7 +178,7 @@ pub fn SunGlesX11Window::create(
 ) -> Result[Self, @gpu_presentation.GpuPresentationError] {
   let status = Bytes::make(12, 0)
   let diag = Bytes::make(256, 0)
-  let handle = gles_x11_window_create_raw(
+  let handle = @gles_engine.gles_x11_window_create_raw(
     width,
     height,
     status,
@@ -198,7 +198,7 @@ pub fn SunGlesX11Window::display(self : SunGlesX11Window) -> UInt64 {
   if self.disposed {
     0UL
   } else {
-    gles_x11_window_display_raw(self.handle)
+    @gles_engine.gles_x11_window_display_raw(self.handle)
   }
 }
 
@@ -207,7 +207,7 @@ pub fn SunGlesX11Window::window_id(self : SunGlesX11Window) -> UInt64 {
   if self.disposed {
     0UL
   } else {
-    gles_x11_window_id_raw(self.handle)
+    @gles_engine.gles_x11_window_id_raw(self.handle)
   }
 }
 
@@ -222,7 +222,7 @@ pub fn SunGlesX11Window::resize(
   }
   let status = Bytes::make(12, 0)
   let diag = Bytes::make(256, 0)
-  let ok = gles_x11_window_resize_raw(
+  let ok = @gles_engine.gles_x11_window_resize_raw(
     self.handle,
     width,
     height,
@@ -242,7 +242,7 @@ pub fn SunGlesX11Window::resize(
 pub fn SunGlesX11Window::dispose(self : SunGlesX11Window) -> Unit {
   if !self.disposed {
     self.disposed = true
-    gles_x11_window_dispose_raw(self.handle)
+    @gles_engine.gles_x11_window_dispose_raw(self.handle)
   }
 }
 
@@ -316,7 +316,7 @@ fn sun_gles_presenter_refresh_info(presenter : SunGlesPresenter) -> Unit {
     return
   }
   let buffer = Bytes::make(768, 0)
-  let length = gles_presentation_info_raw(
+  let length = @gles_engine.gles_presentation_info_raw(
     presenter.session,
     buffer,
     buffer.length(),
@@ -476,7 +476,7 @@ pub impl @gpu_presentation.GpuPresenter for SunGlesPresenter with fn create_swap
   let physical_height = target.physical_height()
   let status = Bytes::make(12, 0)
   let diag = Bytes::make(256, 0)
-  let handle = gles_presentation_create_raw(
+  let handle = @gles_engine.gles_presentation_create_raw(
     display_handle,
     window_handle,
     physical_width,
@@ -513,7 +513,7 @@ pub impl @gpu_presentation.GpuPresenter for SunGlesPresenter with fn acquire_fra
   }
   let status = Bytes::make(12, 0)
   let diag = Bytes::make(256, 0)
-  let ok = gles_presentation_acquire_raw(
+  let ok = @gles_engine.gles_presentation_acquire_raw(
     self.session,
     status,
     diag,
@@ -578,7 +578,7 @@ pub impl @gpu_presentation.GpuPresenter for SunGlesPresenter with fn render_fram
   let shapes = geometry.shapes()
   let status = Bytes::make(12, 0)
   let diag = Bytes::make(256, 0)
-  let ok = gles_presentation_render_raw(
+  let ok = @gles_engine.gles_presentation_render_raw(
     self.session,
     frame.width,
     frame.height,
@@ -629,7 +629,7 @@ pub impl @gpu_presentation.GpuPresenter for SunGlesPresenter with fn readback_fr
   let output = Bytes::make(required_bytes, 0)
   let status = Bytes::make(12, 0)
   let diag = Bytes::make(256, 0)
-  let written = gles_presentation_readback_raw(
+  let written = @gles_engine.gles_presentation_readback_raw(
     self.session,
     output,
     output.length(),
@@ -681,7 +681,7 @@ pub impl @gpu_presentation.GpuPresenter for SunGlesPresenter with fn present_fra
   }
   let status = Bytes::make(12, 0)
   let diag = Bytes::make(256, 0)
-  let ok = gles_presentation_present_raw(
+  let ok = @gles_engine.gles_presentation_present_raw(
     self.session,
     status,
     diag,
@@ -732,7 +732,7 @@ pub impl @gpu_presentation.GpuPresenter for SunGlesPresenter with fn resize(
   }
   let status = Bytes::make(12, 0)
   let diag = Bytes::make(256, 0)
-  let ok = gles_presentation_resize_raw(
+  let ok = @gles_engine.gles_presentation_resize_raw(
     self.session,
     updated.physical_width(),
     updated.physical_height(),
@@ -786,7 +786,7 @@ pub impl @gpu_presentation.GpuPresenter for SunGlesPresenter with fn dispose(
     if self.session != 0UL {
       let session = self.session
       self.session = 0UL
-      gles_presentation_dispose_raw(session)
+      @gles_engine.gles_presentation_dispose_raw(session)
     }
   }
 }
@@ -795,117 +795,3 @@ pub impl @gpu_presentation.GpuPresenter for SunGlesPresenter with fn dispose(
 pub fn SunGlesPresenter::frames_presented(self : SunGlesPresenter) -> Int32 {
   self.frames_presented
 }
-
-///|
-#borrow(out_status, out_diag)
-extern "C" fn gles_x11_window_create_raw(
-  width : Int32,
-  height : Int32,
-  out_status : Bytes,
-  out_diag : Bytes,
-  out_diag_bytes : Int32,
-) -> UInt64 = "moui_gles_x11_window_create"
-
-///|
-extern "C" fn gles_x11_window_display_raw(handle : UInt64) -> UInt64 = "moui_gles_x11_window_display"
-
-///|
-extern "C" fn gles_x11_window_id_raw(handle : UInt64) -> UInt64 = "moui_gles_x11_window_id"
-
-///|
-#borrow(out_status, out_diag)
-extern "C" fn gles_x11_window_resize_raw(
-  handle : UInt64,
-  width : Int32,
-  height : Int32,
-  out_status : Bytes,
-  out_diag : Bytes,
-  out_diag_bytes : Int32,
-) -> Int32 = "moui_gles_x11_window_resize"
-
-///|
-extern "C" fn gles_x11_window_dispose_raw(handle : UInt64) -> Unit = "moui_gles_x11_window_dispose"
-
-///|
-#borrow(out_status, out_diag)
-extern "C" fn gles_presentation_create_raw(
-  display_handle : UInt64,
-  window_handle : UInt64,
-  width : Int32,
-  height : Int32,
-  out_status : Bytes,
-  out_diag : Bytes,
-  out_diag_bytes : Int32,
-) -> UInt64 = "moui_gles_presentation_create"
-
-///|
-#borrow(out)
-extern "C" fn gles_presentation_info_raw(
-  handle : UInt64,
-  out : Bytes,
-  out_bytes : Int32,
-) -> Int32 = "moui_gles_presentation_info"
-
-///|
-#borrow(out_status, out_diag)
-extern "C" fn gles_presentation_acquire_raw(
-  handle : UInt64,
-  out_status : Bytes,
-  out_diag : Bytes,
-  out_diag_bytes : Int32,
-) -> Int32 = "moui_gles_presentation_acquire"
-
-///|
-#borrow(vertices, items, shapes, out_status, out_diag)
-extern "C" fn gles_presentation_render_raw(
-  handle : UInt64,
-  width : Int32,
-  height : Int32,
-  red : Double,
-  green : Double,
-  blue : Double,
-  alpha : Double,
-  vertices : Bytes,
-  vertex_bytes : Int32,
-  items : Bytes,
-  item_bytes : Int32,
-  shapes : Bytes,
-  shape_bytes : Int32,
-  out_status : Bytes,
-  out_diag : Bytes,
-  out_diag_bytes : Int32,
-) -> Int32 = "moui_gles_presentation_render"
-
-///|
-#borrow(output, out_status, out_diag)
-extern "C" fn gles_presentation_readback_raw(
-  handle : UInt64,
-  output : Bytes,
-  output_bytes : Int32,
-  out_status : Bytes,
-  out_diag : Bytes,
-  out_diag_bytes : Int32,
-) -> Int32 = "moui_gles_presentation_readback"
-
-///|
-#borrow(out_status, out_diag)
-extern "C" fn gles_presentation_present_raw(
-  handle : UInt64,
-  out_status : Bytes,
-  out_diag : Bytes,
-  out_diag_bytes : Int32,
-) -> Int32 = "moui_gles_presentation_present"
-
-///|
-#borrow(out_status, out_diag)
-extern "C" fn gles_presentation_resize_raw(
-  handle : UInt64,
-  width : Int32,
-  height : Int32,
-  out_status : Bytes,
-  out_diag : Bytes,
-  out_diag_bytes : Int32,
-) -> Int32 = "moui_gles_presentation_resize"
-
-///|
-extern "C" fn gles_presentation_dispose_raw(handle : UInt64) -> Unit = "moui_gles_presentation_dispose"

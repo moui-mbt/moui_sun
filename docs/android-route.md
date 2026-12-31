@@ -105,7 +105,7 @@ presentation or ArkUI text runtime proof has been observed.
 - `native/sun_android_unavailable.c` is the portable shim used by desktop,
   wasm, and ordinary native links. It defines typed failures only; the NDK
   link excludes it and links `android_host.c` instead.
-- `moui_sun_renderer/gles/native/sun_gles.c` is compiled directly by the NDK
+- `moui_sun/gpu/gles/native/sun_gles.c` is compiled directly by the NDK
   route when `__ANDROID__` is defined. It uses the NDK system headers
   `<EGL/egl.h>` and `<GLES2/gl2.h>`, creates an offscreen RGBA8 PBuffer target,
   reads back with `glReadPixels`, and links against system `libEGL` and
@@ -153,7 +153,7 @@ supports `ANDROID_API` and `ANDROID_ABIS` overrides. See
 environment contract.
 
 In addition to the CPU proof JNI library, each ABI step compiles
-`moui_sun_renderer/gles/native/sun_gles.c` with NDK clang and links the shared
+`moui_sun/gpu/gles/native/sun_gles.c` with NDK clang and links the shared
 library with `-lEGL -lGLESv2`. The build verifies that the library exports the
 `moui_gles_probe`, `moui_gles_context_create`, `moui_gles_context_info`,
 `moui_gles_draw_proof`, `moui_gles_context_release`, and

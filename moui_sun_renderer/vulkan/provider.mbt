@@ -36,7 +36,7 @@ pub fn SunVulkanBackend::bind_with_probe(
   if probe.status != SunVulkanReady {
     return Err("Sun Vulkan unavailable: " + probe.status.label())
   }
-  let context = vulkan_context_create_raw()
+  let context = @vulkan_engine.vulkan_context_create_raw()
   guard context != 0UL else { return Err("Sun Vulkan context creation failed") }
   Ok({
     metrics: surface.metrics(),
@@ -169,7 +169,7 @@ pub impl @backend.SunBackend for SunVulkanBackend with fn sun_backend_dispose(
   if self.context != 0UL {
     let context = self.context
     self.context = 0UL
-    vulkan_context_release_raw(context)
+    @vulkan_engine.vulkan_context_release_raw(context)
   }
 }
 

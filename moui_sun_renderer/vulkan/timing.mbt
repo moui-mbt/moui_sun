@@ -182,50 +182,6 @@ fn vulkan_timing_parse_flag_bit(text : StringView) -> Bool? {
 }
 
 ///|
-#borrow(vertices, items, shapes, layers, info)
-extern "C" fn vulkan_timing_begin_raw(
-  width : Int32,
-  height : Int32,
-  red : Double,
-  green : Double,
-  blue : Double,
-  alpha : Double,
-  vertices : Bytes,
-  vertex_bytes : Int32,
-  items : Bytes,
-  item_bytes : Int32,
-  shapes : Bytes,
-  shape_bytes : Int32,
-  layers : Bytes,
-  layer_bytes : Int32,
-  info : Bytes,
-  info_bytes : Int32,
-) -> UInt64 = "moui_vulkan_timing_begin"
-
-///|
-#borrow(items, shapes, record)
-extern "C" fn vulkan_timing_draw_raw(
-  handle : UInt64,
-  items : Bytes,
-  item_bytes : Int32,
-  shapes : Bytes,
-  shape_bytes : Int32,
-  record : Bytes,
-  record_bytes : Int32,
-) -> Int32 = "moui_vulkan_timing_draw"
-
-///|
-#borrow(output)
-extern "C" fn vulkan_timing_capture_raw(
-  handle : UInt64,
-  output : Bytes,
-  output_bytes : Int32,
-) -> Int32 = "moui_vulkan_timing_capture"
-
-///|
-extern "C" fn vulkan_timing_release_raw(handle : UInt64) -> Unit = "moui_vulkan_timing_release"
-
-///|
 fn vulkan_timing_read_u64_le(bytes : Bytes, offset : Int32) -> UInt64 {
   let mut value : UInt64 = 0UL
   for index in 0..<8 {
@@ -455,7 +411,7 @@ pub fn vulkan_timing_session(
     return Err(SunGpuTimingUnsupportedCommands)
   }
   let info = Bytes::make(768, 0)
-  let handle = vulkan_timing_begin_raw(
+  let handle = @vulkan_engine.vulkan_timing_begin_raw(
     device_width,
     device_height,
     clear.r,
@@ -479,12 +435,12 @@ pub fn vulkan_timing_session(
   let identity = match SunGpuTimingIdentity::parse(nul_terminated_utf8(info)) {
     Ok(value) => value
     Err(error) => {
-      vulkan_timing_release_raw(handle)
+      @vulkan_engine.vulkan_timing_release_raw(handle)
       return Err(error)
     }
   }
   if !identity.is_llvmpipe_cpu() {
-    vulkan_timing_release_raw(handle)
+    @vulkan_engine.vulkan_timing_release_raw(handle)
     return Err(SunGpuTimingIdentityMismatch)
   }
   Ok({
@@ -506,7 +462,7 @@ pub fn SunGpuTimingSession::draw(
   self : SunGpuTimingSession,
 ) -> Result[SunGpuFrameTiming, SunGpuTimingError] {
   let record = Bytes::make(vulkan_timing_record_bytes, 0)
-  let drawn = vulkan_timing_draw_raw(
+  let drawn = @vulkan_engine.vulkan_timing_draw_raw(
     self.handle,
     self.items,
     self.items.length(),
@@ -554,7 +510,11 @@ pub fn SunGpuTimingSession::capture(
   self : SunGpuTimingSession,
 ) -> Result[Bytes, SunGpuTimingError] {
   let output = Bytes::make(self.device_width * self.device_height * 4, 0)
-  let drawn = vulkan_timing_capture_raw(self.handle, output, output.length())
+  let drawn = @vulkan_engine.vulkan_timing_capture_raw(
+    self.handle,
+    output,
+    output.length(),
+  )
   if drawn == 1 {
     Ok(output)
   } else {
@@ -566,6 +526,6 @@ pub fn SunGpuTimingSession::capture(
 /// Destroy the query pool, target, pipeline, vertex buffer and context.
 pub fn SunGpuTimingSession::close(self : SunGpuTimingSession) -> Unit {
   if self.handle != 0UL {
-    vulkan_timing_release_raw(self.handle)
+    @vulkan_engine.vulkan_timing_release_raw(self.handle)
   }
 }

@@ -4,6 +4,7 @@ import {
   "wzzc-dev/moui/render",
   "wzzc-dev/moui/render/common" @render_common,
   "wzzc-dev/moui/render/native_text",
+  "wzzc-dev/moui_sun/gpu/gles" @gles_engine,
   "wzzc-dev/moui_sun_renderer/backend",
   "wzzc-dev/moui_sun_renderer/gpu_presentation",
   "wzzc-dev/moui_sun_renderer/gpu_proof_contract" @proof,
@@ -17,12 +18,7 @@ import {
 
 supported_targets = "native"
 
-// The Linux implementation is compiled into an archive by `build.mbtx` when
-// the host has the system EGL/GLES loader. macOS and Windows link this portable
-// shim, which defines the same symbols and returns a typed loader-missing
-// failure. Android compiles the native source directly in the NDK route.
-
-options(
-  "native-stub": [ "native/sun_gles_unavailable.c" ],
-  targets: { },
-)
+// This adapter package owns DrawCommand gates and geometry lowering. The raw
+// GLES/EGL ABI and native translation unit live in the MoUI-free engine package
+// `moui_sun/gpu/gles`; lowering happens once here and the resulting wire bytes
+// are handed to the engine unchanged.

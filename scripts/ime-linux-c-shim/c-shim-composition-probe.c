@@ -846,7 +846,7 @@ static void write_native_report(const char *status, const char *stage,
   g_string_append(out, "\n  },\n");
 
   g_string_append(out, "  \"shim\": {\n");
-  g_string_append(out, "    \"source\": \"moui_sun/input/ime/linux/native/linux_ime.c\",\n");
+  g_string_append(out, "    \"source\": \"moui_sun_renderer/input/ime/linux/native/linux_ime.c\",\n");
   g_string_append(out, "    \"contextHook\": \"moui_linux_ime_native_context\",\n");
   g_string_append(out, "    \"stateHook\": \"moui_linux_ime_native_probe_state\",\n");
   g_string_append(out, "    \"resetMethod\": \"moui_linux_ime_native_reset\",\n");

@@ -187,9 +187,9 @@ function desktopBuildSkippedReport(platform) {
     linux: "scripts/ime-desktop/build-linux.sh",
   }[platform];
   const source = {
-    macos: "moui_sun/input/ime/macos/native/macos_ime.mm",
-    windows: "moui_sun/input/ime/windows/native/windows_ime.cpp",
-    linux: "moui_sun/input/ime/linux/native/linux_ime.c",
+    macos: "moui_sun_renderer/input/ime/macos/native/macos_ime.mm",
+    windows: "moui_sun_renderer/input/ime/windows/native/windows_ime.cpp",
+    linux: "moui_sun_renderer/input/ime/linux/native/linux_ime.c",
   }[platform];
   const systemLibraries = {
     macos: ["AppKit", "Foundation", "objc", "c++", "c++abi"],

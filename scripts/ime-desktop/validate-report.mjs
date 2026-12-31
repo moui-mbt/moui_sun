@@ -57,15 +57,15 @@ const EXPECTED_SYSTEM_LIBRARIES = {
 const EXPECTED_BUILD_ROUTES = {
   macos: {
     route: "scripts/ime-desktop/build-macos.sh",
-    source: "moui_sun/input/ime/macos/native/macos_ime.mm",
+    source: "moui_sun_renderer/input/ime/macos/native/macos_ime.mm",
   },
   windows: {
     route: "scripts/ime-desktop/build-windows.ps1",
-    source: "moui_sun/input/ime/windows/native/windows_ime.cpp",
+    source: "moui_sun_renderer/input/ime/windows/native/windows_ime.cpp",
   },
   linux: {
     route: "scripts/ime-desktop/build-linux.sh",
-    source: "moui_sun/input/ime/linux/native/linux_ime.c",
+    source: "moui_sun_renderer/input/ime/linux/native/linux_ime.c",
   },
 };
 

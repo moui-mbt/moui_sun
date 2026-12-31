@@ -31,7 +31,7 @@ function Write-SkippedReport {
         route = "scripts/accessibility-desktop/build-windows.ps1"
         compile = [ordered]@{
             status = "skipped"
-            source = "moui_sun/accessibility/windows/native/windows_accessibility.cpp"
+            source = "moui_sun_renderer/accessibility/windows/native/windows_accessibility.cpp"
             archive = ""
             compiled = $false
             linked = $false
@@ -63,7 +63,7 @@ function Write-FailedReport {
         route = "scripts/accessibility-desktop/build-windows.ps1"
         compile = [ordered]@{
             status = "failed"
-            source = "moui_sun/accessibility/windows/native/windows_accessibility.cpp"
+            source = "moui_sun_renderer/accessibility/windows/native/windows_accessibility.cpp"
             archive = ""
             compiled = $false
             linked = $false
@@ -113,10 +113,10 @@ if ($includeDirs.Count -eq 0 -or $libDirs.Count -eq 0) {
     Write-SkippedReport "SKIP: Windows SDK UIAutomationCore headers or import library are unavailable"
 }
 
-$engineSrc = "moui_sun/accessibility/host_engine/native/accessibility_engine.c"
-$engineHdrDir = "moui_sun/accessibility/host_engine/native"
-$shimSrc = "moui_sun/accessibility/windows/native/windows_accessibility.cpp"
-$shimHdrDir = "moui_sun/accessibility/windows/native"
+$engineSrc = "moui_sun_renderer/accessibility/host_engine/native/accessibility_engine.c"
+$engineHdrDir = "moui_sun_renderer/accessibility/host_engine/native"
+$shimSrc = "moui_sun_renderer/accessibility/windows/native/windows_accessibility.cpp"
+$shimHdrDir = "moui_sun_renderer/accessibility/windows/native"
 $engineObj = Join-Path $out "windows-accessibility-engine.obj"
 $shimObj = Join-Path $out "windows-accessibility.obj"
 $probeObj = Join-Path $out "windows-native-probe.obj"

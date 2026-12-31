@@ -24,8 +24,14 @@ export const PROBE_SOURCE =
   "scripts/ime-windows/windows-imm32-composition-probe.cpp";
 export const BUILD_ROUTE = "scripts/ime-windows/build-windows-probe.ps1";
 export const SHIM_SOURCE =
-  "moui_sun/input/ime/windows/native/windows_ime.cpp";
+  "moui_sun_renderer/input/ime/windows/native/windows_ime.cpp";
 export const ENGINE_SOURCE =
+  "moui_sun_renderer/input/ime/host_engine/native/ime_engine.c";
+// Historical checked-in evidence recorded the sources before the IME adapters
+// moved from moui_sun to moui_sun_renderer.
+export const LEGACY_SHIM_SOURCE =
+  "moui_sun/input/ime/windows/native/windows_ime.cpp";
+export const LEGACY_ENGINE_SOURCE =
   "moui_sun/input/ime/host_engine/native/ime_engine.c";
 export const PROBE_EXECUTABLE =
   "artifacts/ime-windows/native/imm32-composition-probe.exe";

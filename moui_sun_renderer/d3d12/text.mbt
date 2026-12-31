@@ -101,13 +101,13 @@ pub fn d3d12_text_proof_pixels(
   if probe.status != SunD3D12Ready {
     return Err(SunD3D12ProofNotReady(probe.status))
   }
-  let context = d3d12_context_create_raw()
+  let context = @d3d12_engine.d3d12_context_create_raw()
   if context == 0UL {
     return Err(SunD3D12ProofNotReady(SunD3D12InitFailed))
   }
   let result = d3d12_draw_text_with_context(
     context, width, height, clear, scale_factor, geometry,
   )
-  d3d12_context_release_raw(context)
+  @d3d12_engine.d3d12_context_release_raw(context)
   result
 }

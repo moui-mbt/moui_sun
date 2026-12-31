@@ -9,10 +9,9 @@ has a native shim, a portable unavailable fallback, typed availability probes,
 and deterministic host tests. Historical merged-main CI run `50534867927` at commit
 `f3d0b75` observed the host-engine checks, bridge seams, deterministic proofs,
 and bounded runtime availability probes. An iOS UIKit accessibility seam
-(`moui_sun/accessibility/ios`) now bridges the same shared engine to
+(`moui_sun_renderer/accessibility/ios`) now bridges the same shared engine to
 `UIAccessibilityElement` in the simulator proof app and carries a bounded
-in-process UIKit runtime query/action observation. On 2026-12-30, a bounded local Linux AT-SPI2
-query and action round trip was observed under Xvfb and a private D-Bus session
+in-process UIKit runtime query/action observation. On 2026-12-30, a bounded local Linux AT-SPI2query and action round trip was observed under Xvfb and a private D-Bus session
 with a Python GI GTK3 probe app and a separate Atspi client process. The
 observation carries the exact boundary
 `xvfb-private-dbus-atspi2-round-trip-not-physical-desktop-not-screen-reader-certification`;
@@ -53,7 +52,7 @@ physical-device L3, or mobile route parity.
 
 ## Core model
 
-The implementation lives in `moui_sun/accessibility`. It is part of the
+The implementation lives in `moui_sun_renderer/accessibility`. It is part of the
 existing `wzzc-dev/moui_sun` module, so no root `moon.work` member is needed.
 The package reuses MoUI's `@core.Rect`, `@core.Point`, and the exact registry
 dependency `wzzc-dev/moui@0.11.3` instead of introducing a parallel geometry or
@@ -191,7 +190,7 @@ accessibility API.
 
 ## Desktop host adapters
 
-The desktop adapters live under `moui_sun/accessibility/<platform>` and
+The desktop adapters live under `moui_sun_renderer/accessibility/<platform>` and
 implement `AccessibilityHost` on top of `AccessibilityBridge[H]`. They use only
 platform system APIs and SDK headers: AppKit/Foundation/Objective-C on macOS,
 the Windows SDK `UIAutomationCore.h`/`UIAutomationCore.dll` COM provider on
@@ -201,13 +200,12 @@ new root `moon.work` member is introduced.
 
 | Platform | Package | Native route | Portable fallback | Status |
 | --- | --- | --- | --- | --- |
-| macOS | `moui_sun/accessibility/macos` | Objective-C++ `NSAccessibilityElement`-style shim mapped to the bounded roles, states, bounds, labels/values, children, focus, and press-class actions | `native/sun_macos_accessibility_unavailable.c` reports typed `UnsupportedHost`/unavailable probes off macOS | Historical merged-main CI run `50534867927` observed compile/link and runtime probe available (`code 1`); PR CI run `52658097883` observed a bounded in-process NSAccessibilityElement query and AXPress action round trip on macOS `26.7.3` / AppKit `2685.70.102` (checksum `7673848980333538187`, repeat-stable, posted-only announcement, no inspector or screen reader, no physical-desktop L3); **partial** |
-| Windows | `moui_sun/accessibility/windows` | C++ COM `IRawElementProviderSimple`/`IRawElementProviderFragment`/`IRawElementProviderFragmentRoot` implementation with typed patterns and actions | `native/sun_windows_accessibility_unavailable.c` reports typed unavailable probes off Windows | Historical merged-main CI run `50534867927` observed compile/link and runtime probe available (`code 1`); PR CI run `52679872413` observed a bounded in-process UIA COM provider property, fragment-navigation, Invoke/Toggle/Value pattern, and shared-engine action-queue round trip on Windows Server 2022 Datacenter `10.0.20348` build `20348.6019` (checksum `13073673111437357295`, repeat-stable; host raw provider `null`, OS focus rejected; no UIA client, inspector, screen reader, host HWND, or physical-desktop L3); **partial** |
-| Linux | `moui_sun/accessibility/linux` | System AT-SPI2 D-Bus object adapter through `libatspi`/GLib/D-Bus mapping roles, states, extents, actions, text/value, announcements, and focus | `native/sun_linux_accessibility_unavailable.c` reports typed unavailable probes when the AT-SPI runtime is absent | Historical merged-main CI run `50534867927` observed compile/link and runtime probe unavailable (`code 2`, `atspi_init returned 2`); local 2026-12-30 Xvfb/private-DBus GI GTK3/Atspi query and button-action round trip observed (checksum `8842732024795042871`); no dedicated inspector app, screen-reader certification, or physical-desktop L3; **partial** |
-| iOS | `moui_sun/accessibility/ios` | Objective-C++ `UIAccessibilityElement` subclass mapped to the bounded roles (16 traits), states, bounds, labels/values, children, focus, and press-class actions, linked into the simulator proof app | `native/sun_ios_accessibility_unavailable.c` reports typed `UnsupportedHost`/unavailable probes off the iPhone simulator SDK | Simulator build route checked in (`scripts/accessibility-ios/build-simulator.sh`); deterministic host proof 20/20 for iOS (80/80 across four platforms); PR CI run `52857493344` observed bounded in-process UIKit runtime element query and activation round trip on simulator `iOS 26.2` / Xcode `26.6` / SDK `iphonesimulator 26.5` (repeat digest `fnv1a64:16308198662497086047`, repeat-stable; posted notifications only; no VoiceOver, inspector, screen reader, or physical-device L3); **partial** |
-
+| macOS | `moui_sun_renderer/accessibility/macos` | Objective-C++ `NSAccessibilityElement`-style shim mapped to the bounded roles, states, bounds, labels/values, children, focus, and press-class actions | `native/sun_macos_accessibility_unavailable.c` reports typed `UnsupportedHost`/unavailable probes off macOS | Historical merged-main CI run `50534867927` observed compile/link and runtime probe available (`code 1`); PR CI run `52658097883` observed a bounded in-process NSAccessibilityElement query and AXPress action round trip on macOS `26.7.3` / AppKit `2685.70.102` (checksum `7673848980333538187`, repeat-stable, posted-only announcement, no inspector or screen reader, no physical-desktop L3); **partial** |
+| Windows | `moui_sun_renderer/accessibility/windows` | C++ COM `IRawElementProviderSimple`/`IRawElementProviderFragment`/`IRawElementProviderFragmentRoot` implementation with typed patterns and actions | `native/sun_windows_accessibility_unavailable.c` reports typed unavailable probes off Windows | Historical merged-main CI run `50534867927` observed compile/link and runtime probe available (`code 1`); PR CI run `52679872413` observed a bounded in-process UIA COM provider property, fragment-navigation, Invoke/Toggle/Value pattern, and shared-engine action-queue round trip on Windows Server 2022 Datacenter `10.0.20348` build `20348.6019` (checksum `13073673111437357295`, repeat-stable; host raw provider `null`, OS focus rejected; no UIA client, inspector, screen reader, host HWND, or physical-desktop L3); **partial** |
+| Linux | `moui_sun_renderer/accessibility/linux` | System AT-SPI2 D-Bus object adapter through `libatspi`/GLib/D-Bus mapping roles, states, extents, actions, text/value, announcements, and focus | `native/sun_linux_accessibility_unavailable.c` reports typed unavailable probes when the AT-SPI runtime is absent | Historical merged-main CI run `50534867927` observed compile/link and runtime probe unavailable (`code 2`, `atspi_init returned 2`); local 2026-12-30 Xvfb/private-DBus GI GTK3/Atspi query and button-action round trip observed (checksum `8842732024795042871`); no dedicated inspector app, screen-reader certification, or physical-desktop L3; **partial** |
+| iOS | `moui_sun_renderer/accessibility/ios` | Objective-C++ `UIAccessibilityElement` subclass mapped to the bounded roles (16 traits), states, bounds, labels/values, children, focus, and press-class actions, linked into the simulator proof app | `native/sun_ios_accessibility_unavailable.c` reports typed `UnsupportedHost`/unavailable probes off the iPhone simulator SDK | Simulator build route checked in (`scripts/accessibility-ios/build-simulator.sh`); deterministic host proof 20/20 for iOS (80/80 across four platforms); PR CI run `52857493344` observed bounded in-process UIKit runtime element query and activation round trip on simulator `iOS 26.2` / Xcode `26.6` / SDK `iphonesimulator 26.5` (repeat digest `fnv1a64:16308198662497086047`, repeat-stable; posted notifications only; no VoiceOver, inspector, screen reader, or physical-device L3); **partial** |
 The shared deterministic engine is
-`moui_sun/accessibility/host_engine/native/accessibility_engine.c`. It owns
+`moui_sun_renderer/accessibility/host_engine/native/accessibility_engine.c`. It owns
 bounded role/state/action mapping, publish/create/retain/prune snapshots,
 announcement priorities, focus requests, and platform-action queues without
 requiring a UI session. The MoonBit wrapper exposes the same state to all
@@ -248,7 +246,7 @@ is absent.
 The focused unit suite is `tests/accessibility`:
 
 ```sh
-moon test moui_sun/accessibility --target native
+moon test moui_sun_renderer/accessibility --target native
 moon test tests/accessibility --target native
 ```
 
@@ -290,11 +288,11 @@ byte-identical.
 The desktop host seams add a second deterministic proof:
 
 ```sh
-moon test moui_sun/accessibility/host_engine \
-  moui_sun/accessibility/macos \
-  moui_sun/accessibility/windows \
-  moui_sun/accessibility/linux \
-  moui_sun/accessibility/ios \
+moon test moui_sun_renderer/accessibility/host_engine \
+  moui_sun_renderer/accessibility/macos \
+  moui_sun_renderer/accessibility/windows \
+  moui_sun_renderer/accessibility/linux \
+  moui_sun_renderer/accessibility/ios \
   tests/accessibility_hosts --target native
 moon run tests/accessibility_hosts_proof --target native -- \
   --out artifacts/accessibility-hosts

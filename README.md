@@ -3,17 +3,25 @@
 **Language:** [简体中文](README.zh-CN.md)
 
 MoUI-Sun is the external lab for the Sun renderer implementation. This
-repository owns the `moui_sun` CPU raster core, the public
-`moui_sun_renderer` provider, internal accelerator backends, examples, tests,
-benchmarks, parity tooling, and the Sun release catalog.
+repository owns the `moui_sun` CPU raster core and MoUI-free GPU engine
+packages, the public `moui_sun_renderer` provider and adapter packages,
+examples, tests, benchmarks, parity tooling, and the Sun release catalog.
 
 ## Relationship to MoUI
 
 The main [MoUI](https://github.com/wzzc-dev/MoUI) repository owns the
 framework and keeps only the public `RendererFamily::Sun` /
 `RendererBackendKind::SunRasterNative` compatibility surface plus the CLI
-module mapping. MoUI-Sun consumes MoUI as a published Mooncakes dependency; it
+module mapping. MoUI-Sun consumes MoUI as a published Mooncakes dependency only
+in `moui_sun_renderer`; the `moui_sun` module itself does not import MoUI. It
 does not vendor, copy, or submodule MoUI source.
+
+`moui_sun` owns the MoUI-free GPU engine packages under
+`moui_sun/gpu/{metal,vulkan,gles,d3d12}`: native ABI exports that accept handles
+and wire `Bytes`. `moui_sun_renderer` owns the MoUI-dependent GPU adapters,
+which run one DrawCommand-to-wire lowering pass and call those engines
+unchanged. The macOS accessibility and IME adapters also live in
+`moui_sun_renderer`.
 
 ## Install, use, and clean-clone workflow
 

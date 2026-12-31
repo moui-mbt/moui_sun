@@ -96,7 +96,7 @@ observed.
   under `TARGET_OS_IPHONE` its translation unit is empty.
 
 The CoreText implementation reuses the accepted native bridge in
-`moui_sun_renderer/metal/native/macos_coretext_text.m`. UIKit and AppKit
+`moui_sun/gpu/metal/native/macos_coretext_text.m`. UIKit and AppKit
 headers are selected by `TARGET_OS_IPHONE`, so iOS does not build a separate
 text stack. The `extern "C"` iOS symbols all use the `moui_ios_` prefix.
 

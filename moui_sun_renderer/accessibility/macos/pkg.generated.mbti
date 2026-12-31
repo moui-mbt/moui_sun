@@ -1,0 +1,59 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "wzzc-dev/moui_sun_renderer/accessibility/macos"
+
+import {
+  "moonbitlang/core/debug",
+  "wzzc-dev/moui_sun_renderer/accessibility",
+  "wzzc-dev/moui_sun_renderer/accessibility/host_engine",
+}
+
+// Values
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) enum MacAccessibilityAvailability {
+  NativeReady
+  DeterministicSeam
+  RuntimeUnavailable
+  PortableFallback
+  Disposed
+}
+pub fn MacAccessibilityAvailability::label(Self) -> String
+
+pub struct MacAccessibilityHost {
+  mut engine : UInt64
+  mut native_handle : UInt64
+  mut availability : MacAccessibilityAvailability
+  mut reason : String
+  mut disposed : Bool
+  mut published_revision : Int32
+  mut published_tree : @accessibility.AccessibilityTree?
+}
+pub fn MacAccessibilityHost::announcements(Self) -> Array[@accessibility.AccessibilityAnnouncement]
+pub fn MacAccessibilityHost::availability(Self) -> MacAccessibilityAvailability
+pub fn MacAccessibilityHost::deterministic() -> Self
+pub fn MacAccessibilityHost::dispose(Self) -> Unit
+pub fn MacAccessibilityHost::engine_handle(Self) -> UInt64
+pub fn MacAccessibilityHost::focus_requests(Self) -> Array[@accessibility.AccessibilityFocusRequest]
+pub fn MacAccessibilityHost::native_handle(Self) -> UInt64
+pub fn MacAccessibilityHost::new() -> Self
+pub fn MacAccessibilityHost::probe(Self) -> MacAccessibilityProbe
+pub fn MacAccessibilityHost::published_node_ids(Self) -> Array[String]
+pub fn MacAccessibilityHost::published_revision(Self) -> Int32
+pub fn MacAccessibilityHost::published_tree(Self) -> @accessibility.AccessibilityTree?
+pub fn MacAccessibilityHost::queued_actions(Self) -> Array[@accessibility.AccessibilityPlatformActionRequest]
+pub fn MacAccessibilityHost::reason(Self) -> String
+pub fn MacAccessibilityHost::stats(Self) -> @host_engine.AccessibilityEngineStats
+pub impl @accessibility.AccessibilityHost for MacAccessibilityHost
+
+#derive(Eq, @debug.Debug)
+pub(all) struct MacAccessibilityProbe {
+  availability : MacAccessibilityAvailability
+  reason : String
+}
+
+// Type aliases
+
+// Traits

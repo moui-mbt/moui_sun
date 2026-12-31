@@ -39,7 +39,7 @@ The script:
    driver;
 4. compiles `native/android_offscreen.c`, `native/android_host.c`, the
    portable font-discovery helper, `moonlang/x/fs`, and
-   `moui_sun_renderer/gles/native/sun_gles.c`;
+   `moui_sun/gpu/gles/native/sun_gles.c`;
 5. compiles the native-stub C sources required by the generated proof C
    (currently `moui_sun/graphics/gradient_kernel.c`, which defines
    `moui_sun_gradient_kernel_try`, and
@@ -232,7 +232,7 @@ Android device, physical GPU behavior, GLES runtime evidence, or L3 maturity.
 
 ## GLES compile/link and host-simulated smoke
 
-Each ABI step compiles `moui_sun_renderer/gles/native/sun_gles.c` with NDK
+Each ABI step compiles `moui_sun/gpu/gles/native/sun_gles.c` with NDK
 clang for `arm64-v8a` and `x86_64`, then links it against the NDK system
 `libEGL` and `libGLESv2`. This is compile/link route evidence only; it does not
 run on an Android device. The GLES backend remains internal behind

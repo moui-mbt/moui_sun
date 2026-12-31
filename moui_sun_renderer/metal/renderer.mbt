@@ -88,14 +88,19 @@ fn MetalRenderer::render_frame(
       if metal_glyph_atlas_page_dirty(self.atlas, index) {
         let coverage = metal_glyph_atlas_page_bytes(self.atlas, index)
         ignore(
-          metal_texture_write(self.context, index, coverage, coverage.length()),
+          @metal_engine.metal_texture_write(
+            self.context,
+            index,
+            coverage,
+            coverage.length(),
+          ),
         )
         metal_glyph_atlas_page_clean(self.atlas, index)
       }
     }
   }
   let presented = self.context != 0UL &&
-    metal_draw_frame(
+    @metal_engine.metal_draw_frame(
       self.context,
       self.layer,
       clear.r,
@@ -128,6 +133,6 @@ fn MetalRenderer::dispose(self : MetalRenderer) -> Unit {
   if self.context != 0UL {
     let context = self.context
     self.context = 0UL
-    metal_context_release(context)
+    @metal_engine.metal_context_release(context)
   }
 }
