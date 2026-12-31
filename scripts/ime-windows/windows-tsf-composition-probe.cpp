@@ -314,7 +314,7 @@ bool enumerate_and_activate_tsf(TsfObservation *tsf) {
     return fail_tsf(tsf, "profile-activation-unavailable",
                     kSkipProfileActivation);
   }
-  TF_PROFILE active_profile = {};
+  TF_SELECTED_PROFILE active_profile = {};
   HRESULT active_result = tsf->profile_mgr->GetActiveProfile(
       kKeyboardCategoryGuid, &active_profile);
   tsf->activeProfileVerifiedTarget =
@@ -344,6 +344,8 @@ bool enumerate_and_activate_tsf(TsfObservation *tsf) {
   return true;
 }
 
+HWND g_window = nullptr;
+HWND g_edit = nullptr;
 bool g_thread_input_attached = false;
 DWORD g_attached_thread_id = 0;
 bool g_himc_observed = false;
@@ -533,8 +535,6 @@ bool read_himc_cursor(HWND hwnd, int *cursor) {
 WNDPROC g_original_edit_proc = nullptr;
 bool g_class_registered = false;
 bool g_edit_subclass_installed = false;
-HWND g_window = nullptr;
-HWND g_edit = nullptr;
 
 struct CapturedMessage {
   std::string phase;
