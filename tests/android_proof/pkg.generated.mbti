@@ -2,6 +2,8 @@
 package "wzzc-dev/moui_sun_tests/android_proof"
 
 // Values
+pub fn android_a11y_failure_reason(String, String) -> String
+
 pub fn android_a11y_report_bytes_export() -> Bytes
 
 pub fn android_a11y_report_length_export() -> Int32

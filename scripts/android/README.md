@@ -126,9 +126,15 @@ node scripts/android/check-accessibility-proof.mjs artifacts/android/accessibili
   proof on a background thread. Proof start and report emission use process-wide
   static `AtomicBoolean` compare-and-set guards, so a recreated Activity
   instance in the same process cannot execute another proof or emit another
-  `MOUI_ANDROID_PROOF` line. A failed proof or destroyed surface remains an
-  explicit failed report (or no report, which fails the runner) rather than a
-  fabricated pass.
+  `MOUI_ANDROID_PROOF` line. The manifest declares
+  `keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode|density|fontScale|locale|layoutDirection|mcc|mnc|touchscreen|colorMode|fontWeightAdjustment|grammaticalGender`
+  in `android:configChanges`, so these configuration changes do not relaunch
+  `DeviceProofActivity`. Per-Activity `activeSurface` and
+  `surfaceDestroyedDuringProof` state resets on `onCreate`/`surfaceCreated`/
+  `surfaceChanged`; a destroyed/recreated/detached Surface or detached host View
+  fails closed while preserving the primary failure stage. A failed proof
+  remains an explicit failed report (or no report, which fails the runner)
+  rather than a fabricated pass.
 - `harness/SunAccessibilityNodeProvider.java` extends the real Android
   `AccessibilityNodeProvider`, attaches it through a real
   `View.AccessibilityDelegate`, and returns real `AccessibilityNodeInfo`
@@ -141,7 +147,11 @@ node scripts/android/check-accessibility-proof.mjs artifacts/android/accessibili
   fresh invisible Views emit `MOUI_ANDROID_A11Y_RAW_1`,
   `MOUI_ANDROID_A11Y_RAW_2`, and `MOUI_ANDROID_A11Y_PROOF`; process-wide guards
   prevent Activity recreation from duplicating them. The render proof remains
-  the separate exactly-one `MOUI_ANDROID_PROOF` line.
+  the separate exactly-one `MOUI_ANDROID_PROOF` line. Provider status `1`
+  failures preserve the first setup or post-observation stage (for example
+  `publish`, `attach_view`, `stats.*`, `action_queue`, or `portable_tree`) and
+  include the concrete rejection/observed value; Java failure reasons include
+  the raw provider report rather than collapsing to a generic provider status.
 - `native/device_proof_jni.c` is a thin wrapper over the existing
   `moui_android_proof_run_surface`, `moui_android_proof_checksum`,
   `moui_android_proof_baseline`, `moui_android_proof_text_check`, and
@@ -256,6 +266,28 @@ skip class. A timeout before the gate deadline, a timeout without a completed
 cycle, emulator exit, KVM instability, generic install/Activity/presentation/
 checksum/readback/`android.text` failure, or missing `MOUI_ANDROID_PROOF`
 report remains `status: "failed"` with a nonzero exit.
+
+PR #151 CI run `53003354331` attempt 1 (base
+`acc9bb467b2064b569204d518ddd2aa26f5c18e0`, head
+`8640e62aa6c2465bf5ee1b27de197c948d56e787`, Android job `164114818145`,
+failed 2026-12-31T17:09:53Z) booted software TCG in 509s, observed
+PackageManager ready after 6s, accepted the stability gate after 17s, ran the
+uninstall (`DELETE_FAILED_INTERNAL_ERROR`) and incremental install (`Success`
+in 126553ms), and launched Activity COLD in 16343ms. The render proof failed
+with `surfacePresentationStatus=4`, `presentedChecksum=0`,
+`pixelCopyReadbackChecksum=0` (expected `2412021406753178770`), 0x0 readback
+(expected 96x64), and `textStatus=0`; both accessibility passes failed with
+provider status 1, generic setup/engine text, `repeatIdentity=false`,
+`runtimeObserved=false`, and null observation. Artifact
+`moui-sun-android-device-proof` `18345699071` (413975 bytes, sha256
+`8b16b49d32ff3732d6c15944e24895f15be88f9640d640a7a1a3bd10a5671538`) and
+artifact `moui-sun-android-proof` `18346312315` (2504646 bytes, sha256
+`162db0679476380feb520c0a6393a4b1cb5fb496d342c15935e81cce8bf122aa`) captured
+that failed run. A boot-time configuration-change relaunch destroyed the first
+Activity's Surface and views while the process-wide guards kept proof work on
+them; the relaunch-safe route above corrects that lifecycle failure, and fresh
+CI at the corrected head is pending. No Android runtime pass, repeat identity,
+or promotion is claimed until a validator-clean fresh artifact exists.
 
 `write-accessibility-proof.mjs` requires exactly one raw tag per pass and one
 final tag, validates the provider observation, and accepts a pass or an honest

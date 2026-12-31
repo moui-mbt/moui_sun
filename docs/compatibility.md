@@ -633,10 +633,21 @@ in-process passes under process-wide guards and a distinct report tag, while
 the render proof keeps exactly one `MOUI_ANDROID_PROOF` line and its
 `2412021406753178770`/96x64/text contracts. On this checked-in branch, local
 checks cover portable fallback, deterministic five-seam proof (`100/100`),
-engine tests (`243/243`), Node writer/validator tests, and build wiring, but no
-hosted CI Android provider pass artifact, run/job identifier, runtime checksum,
-or repeat report is recorded yet. Android accessibility runtime observation is
-therefore pending/SKIP rather than passed; the route does not claim TalkBack,
+engine tests (`243/243`), Node writer/validator tests, and build wiring. PR #151
+CI run `53003354331` attempt 1 (Android job `164114818145`, head
+`8640e62aa6c2465bf5ee1b27de197c948d56e787`) built/launched the provider APK but
+failed closed after a boot-time configuration-change relaunch destroyed the
+first Activity's Surface/views: render status was `4` with 0x0 PixelCopy, and
+both provider passes returned status `1` with null observation
+(`moui-sun-android-device-proof` `18345699071` sha256
+`8b16b49d32ff3732d6c15944e24895f15be88f9640d640a7a1a3bd10a5671538`;
+`moui-sun-android-proof` `18346312315` sha256
+`162db0679476380feb520c0a6393a4b1cb5fb496d342c15935e81cce8bf122aa`). The
+checked-in fix declares the 18-flag manifest `configChanges` set and fails
+closed on stale/detached Surface or View with concrete provider-stage/raw-report
+diagnostics. Fresh exact-head CI is pending, so Android accessibility runtime
+observation remains failed/unobserved rather than passed; the route does not
+claim TalkBack,
 AccessibilityService binding, Accessibility Inspector/XCTest UI automation,
 screen-reader delivery, physical-device L3, or full mobile accessibility
 parity. `accessibility` remains `partial` and Android/HarmonyOS capability

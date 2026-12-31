@@ -66,7 +66,9 @@ public final class DeviceProofActivity extends Activity
 
   private SurfaceView surfaceView;
   private Handler mainHandler;
+  private Surface activeSurface;
   private boolean surfaceCreated;
+  private volatile boolean surfaceDestroyedDuringProof;
   private String accelerationMode;
   private static final AtomicBoolean PROOF_STARTED =
       new AtomicBoolean(false);
@@ -91,6 +93,9 @@ public final class DeviceProofActivity extends Activity
         ? null
         : getIntent().getStringExtra("accelerationMode");
     mainHandler = new Handler(Looper.getMainLooper());
+    activeSurface = null;
+    surfaceCreated = false;
+    surfaceDestroyedDuringProof = false;
     getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
     FrameLayout root = new FrameLayout(this);
@@ -118,6 +123,7 @@ public final class DeviceProofActivity extends Activity
   @Override
   public void surfaceCreated(SurfaceHolder holder) {
     surfaceCreated = true;
+    surfaceDestroyedDuringProof = false;
   }
 
   @Override
@@ -135,6 +141,8 @@ public final class DeviceProofActivity extends Activity
       finish();
       return;
     }
+    activeSurface = surface;
+    surfaceDestroyedDuringProof = false;
     Thread worker = new Thread(() -> runProof(surface), "moui-android-proof");
     worker.setDaemon(true);
     worker.start();
@@ -142,8 +150,19 @@ public final class DeviceProofActivity extends Activity
 
   @Override
   public void surfaceDestroyed(SurfaceHolder holder) {
-    // The worker owns the proof result; a destroyed surface makes PixelCopy fail
-    // and produces an explicit failed report instead of a false pass.
+    surfaceDestroyedDuringProof = true;
+    surfaceCreated = false;
+    activeSurface = null;
+  }
+
+  private boolean isLiveProofSurface(Surface surface) {
+    return !isDestroyed()
+        && !surfaceDestroyedDuringProof
+        && surface != null
+        && surface.isValid()
+        && activeSurface == surface
+        && surfaceView != null
+        && surfaceView.isAttachedToWindow();
   }
 
   private void runProof(Surface surface) {
@@ -158,36 +177,51 @@ public final class DeviceProofActivity extends Activity
     double[] metrics = null;
 
     try {
-      surfacePresentationStatus = runSurface(surface);
+      boolean surfaceLiveBeforePresentation = isLiveProofSurface(surface);
+      if (!surfaceLiveBeforePresentation) {
+        failure = "proof Activity Surface was destroyed, recreated, or detached before presentation";
+        surfacePresentationStatus = -1;
+      } else {
+        surfacePresentationStatus = runSurface(surface);
+      }
       baselineChecksum = baseline();
       presentedChecksum = checksum();
       textStatus = textCheck();
       metrics = textMetrics();
 
-      if (surfacePresentationStatus != 0) {
+      if (failure == null && surfacePresentationStatus != 0) {
         failure = "native ANativeWindow presentation returned status "
-            + surfacePresentationStatus;
-      } else if (baselineChecksum != EXPECTED_CHECKSUM) {
+            + surfacePresentationStatus
+            + (!isLiveProofSurface(surface)
+                ? "; proof Activity Surface was destroyed, recreated, or detached during presentation"
+                : "");
+      } else if (failure == null && !isLiveProofSurface(surface)) {
+        failure = "proof Activity Surface was destroyed, recreated, or detached during presentation";
+      } else if (failure == null && baselineChecksum != EXPECTED_CHECKSUM) {
         failure = "native baseline checksum "
             + Long.toUnsignedString(baselineChecksum)
             + " differs from expected " + EXPECTED;
-      } else if (presentedChecksum != EXPECTED_CHECKSUM) {
+      } else if (failure == null && presentedChecksum != EXPECTED_CHECKSUM) {
         failure = "presented checksum "
             + Long.toUnsignedString(presentedChecksum)
             + " differs from expected " + EXPECTED;
-      } else if (textStatus != 0) {
+      } else if (failure == null && textStatus != 0) {
         failure = "android.text bridge check returned status " + textStatus;
-      } else if (!validMetrics(metrics)) {
+      } else if (failure == null && !validMetrics(metrics)) {
         failure = "android.text bridge returned empty or non-finite metrics";
       }
 
       if (failure == null) {
         ReadbackOutcome readback = pixelCopyReadback();
+        boolean staleAfterReadback = !isLiveProofSurface(surface);
+        String staleContext = staleAfterReadback
+            ? "; proof Activity Surface was destroyed, recreated, or detached during PixelCopy readback"
+            : "";
         if (readback.error != null) {
-          failure = readback.error;
+          failure = readback.error + staleContext;
         } else if (readback.status != PixelCopy.SUCCESS) {
           failure = "PixelCopy readback returned "
-              + pixelCopyStatusName(readback.status);
+              + pixelCopyStatusName(readback.status) + staleContext;
         } else {
           Bitmap bitmap = readback.bitmap;
           readbackWidth = bitmap.getWidth();
@@ -196,13 +230,16 @@ public final class DeviceProofActivity extends Activity
               || readbackHeight != PIXEL_HEIGHT) {
             failure = "PixelCopy readback dimensions " + readbackWidth + "x"
                 + readbackHeight + " differ from " + PIXEL_WIDTH + "x"
-                + PIXEL_HEIGHT;
+                + PIXEL_HEIGHT + staleContext;
           } else {
             readbackChecksum = checksumFromBitmap(bitmap);
             if (readbackChecksum != EXPECTED_CHECKSUM) {
               failure = "PixelCopy readback checksum "
                   + Long.toUnsignedString(readbackChecksum)
-                  + " differs from native Sun baseline " + EXPECTED;
+                  + " differs from native Sun baseline " + EXPECTED
+                  + staleContext;
+            } else if (staleAfterReadback) {
+              failure = "proof Activity Surface was destroyed, recreated, or detached during PixelCopy readback";
             }
           }
         }
@@ -282,27 +319,36 @@ public final class DeviceProofActivity extends Activity
             "two unavailable provider passes produced different reports");
       }
     } else {
-      String detail = "";
-      if (first.error != null) {
-        detail = "pass1: " + first.error;
-      } else if (first.status != 0 && first.status != 2) {
-        detail = "pass1 returned provider status " + first.status;
-      }
-      if (second.error != null) {
-        detail = detail.isEmpty()
-            ? "pass2: " + second.error
-            : detail + "; pass2: " + second.error;
-      } else if (second.status != 0 && second.status != 2) {
-        detail = detail.isEmpty()
-            ? "pass2 returned provider status " + second.status
-            : detail + "; pass2 returned provider status " + second.status;
-      }
-      if (detail.isEmpty()) {
+      String firstDetail = accessibilityOutcomeDetail("pass1", first);
+      String secondDetail = accessibilityOutcomeDetail("pass2", second);
+      String detail;
+      if (firstDetail.isEmpty() && secondDetail.isEmpty()) {
         detail = "provider passes returned mismatched statuses "
             + first.status + " and " + second.status;
+      } else if (firstDetail.isEmpty()) {
+        detail = secondDetail;
+      } else if (secondDetail.isEmpty()) {
+        detail = firstDetail;
+      } else {
+        detail = firstDetail + "; " + secondDetail;
       }
       emitAccessibilityFailClosed(detail);
     }
+  }
+
+  private static String accessibilityOutcomeDetail(String passName,
+      AccessibilityPassOutcome outcome) {
+    if (outcome.error != null) {
+      return passName + ": " + outcome.error;
+    }
+    if (outcome.status != 0 && outcome.status != 2) {
+      String detail = passName + " returned provider status " + outcome.status;
+      if (outcome.json != null && !outcome.json.isEmpty()) {
+        detail += " rawReport " + outcome.json;
+      }
+      return detail;
+    }
+    return "";
   }
 
   private AccessibilityPassOutcome runAccessibilityPass(View view,
@@ -310,6 +356,11 @@ public final class DeviceProofActivity extends Activity
     if (view == null) {
       return new AccessibilityPassOutcome(
           -1, null, null, "pass" + passNumber + " host View is null");
+    }
+    if (!view.isAttachedToWindow()) {
+      return new AccessibilityPassOutcome(-1, null, null,
+          "pass" + passNumber
+              + " host View is detached (Activity relaunch or Surface/view recreation)");
     }
     try {
       int status = accessibilityRun(view);
@@ -393,6 +444,11 @@ public final class DeviceProofActivity extends Activity
   private ReadbackOutcome pixelCopyReadback() throws InterruptedException {
     Bitmap bitmap =
         Bitmap.createBitmap(PIXEL_WIDTH, PIXEL_HEIGHT, Bitmap.Config.ARGB_8888);
+    if (surfaceView == null || !surfaceView.isAttachedToWindow()
+        || isDestroyed()) {
+      return new ReadbackOutcome(bitmap, PixelCopy.ERROR_SOURCE_INVALID,
+          "proof Activity SurfaceView is detached or Activity destroyed before PixelCopy readback");
+    }
     int lastStatus = PixelCopy.ERROR_UNKNOWN;
     String lastError = null;
     for (int attempt = 1; attempt <= READBACK_ATTEMPTS; attempt++) {

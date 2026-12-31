@@ -9,6 +9,7 @@
       android:extractNativeLibs="true">
     <activity
         android:name=".DeviceProofActivity"
+        android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode|density|fontScale|locale|layoutDirection|mcc|mnc|touchscreen|colorMode|fontWeightAdjustment|grammaticalGender"
         android:exported="true">
       <intent-filter>
         <action android:name="android.intent.action.MAIN" />

@@ -15,9 +15,11 @@ in-process UIKit runtime query/action observation. An Android accessibility
 seam (`moui_sun_renderer/accessibility/android`) now provides shared-engine
 wrappers, a portable unavailable fallback, an Android NDK shim, and a real
 in-process `AccessibilityNodeProvider`/`AccessibilityNodeInfo` route wired into
-the proof APK. The Android provider route is checked in, but its hosted CI
-compile/link/runtime observation is not yet recorded, so no Android provider
-pass or delivery claim is made. On 2026-12-30, a bounded local Linux AT-SPI2 query and action round trip was observed under Xvfb and a private D-Bus session
+the proof APK. PR #151 CI run `53003354331` attempt 1 was the first hosted run
+that built and launched the provider-bearing proof APK, but it failed closed
+on lifecycle-relaunch render/provider evidence; the relaunch-safe correction
+is checked in and fresh exact-head CI evidence is pending, so no Android
+provider pass or delivery claim is made. On 2026-12-30, a bounded local Linux AT-SPI2 query and action round trip was observed under Xvfb and a private D-Bus session
 with a Python GI GTK3 probe app and a separate Atspi client process. The
 observation carries the exact boundary
 `xvfb-private-dbus-atspi2-round-trip-not-physical-desktop-not-screen-reader-certification`;
@@ -403,12 +405,33 @@ emulator/provider-unavailable `SKIP`, never a fabricated pass.
 
 The observation carries the exact boundary
 `android-emulator-accessibility-node-provider-in-process-query-action-not-talkback-not-accessibility-service-not-inspector-not-physical-device-L3`.
-At this checked-in point no hosted CI Android provider pass artifact, run/job
-identifier, or checksum is recorded; Android runtime observation remains
-unknown/skipped until hosted CI produces validator-clean evidence. The route
-does not claim TalkBack, AccessibilityService binding, Accessibility
-Inspector/XCTest UI automation, screen-reader delivery, physical-device L3, or
-full mobile accessibility parity.
+PR #151 CI run `53003354331` attempt 1 (base
+`acc9bb467b2064b569204d518ddd2aa26f5c18e0`, head
+`8640e62aa6c2465bf5ee1b27de197c948d56e787`, Android job `164114818145`,
+failed 2026-12-31T17:09:53Z) booted software TCG in 509s, observed
+PackageManager ready after 6s, accepted the stability gate after 17s, installed
+after `DELETE_FAILED_INTERNAL_ERROR` then incremental `Success` (126553ms), and
+launched Activity COLD (16343ms). Its render proof failed with
+`surfacePresentationStatus=4`, presented/PixelCopy checksums `0` (expected
+`2412021406753178770`), 0x0 readback (expected 96x64), and `textStatus=0`; both
+provider passes returned status `1`, generic setup/engine failure text,
+`repeatIdentity=false`, `runtimeObserved=false`, and null observation.
+Artifacts `moui-sun-android-device-proof` `18345699071` (sha256
+`8b16b49d32ff3732d6c15944e24895f15be88f9640d640a7a1a3bd10a5671538`) and
+`moui-sun-android-proof` `18346312315` (sha256
+`162db0679476380feb520c0a6393a4b1cb5fb496d342c15935e81cce8bf122aa`) record
+that failed run. The failure followed a boot-time configuration-change
+relaunch of `DeviceProofActivity` that destroyed its first Surface/views while
+process-wide guards kept proof work on them. The checked-in correction declares
+the bounded 18-flag `android:configChanges` set, resets per-Activity surface
+state, fails closed on a destroyed/recreated/detached Surface or detached View
+while preserving the primary failure stage, and reports concrete provider
+stage plus raw-report diagnostics. Fresh exact-head CI is pending; no Android
+runtime pass, repeat identity, artifact checksum, or promotion is claimed until
+CI produces validator-clean evidence. The route does not claim TalkBack,
+AccessibilityService binding, Accessibility Inspector/XCTest UI automation,
+screen-reader delivery, physical-device L3, or full mobile accessibility
+parity.
 
 Desktop build routes are checked in as:
 
@@ -736,7 +759,9 @@ covers the portable core, the deterministic host-engine state/mapping engine,
 three checked-in desktop adapter packages and build routes, the iOS UIKit
 accessibility seam package and simulator build route, the Android accessibility
 seam package with portable fallback, NDK shim, Java `AccessibilityNodeProvider`
-route, and report validator (hosted CI compile/link/runtime still pending), the
+route, and report validator (PR #151 run `53003354331` built/launched the route
+but failed closed on relaunch lifecycle evidence; fresh CI after correction is
+pending), the
 mock host contract, reproducible proof reports, bounded runtime availability
 probes, an in-process iOS simulator UIKit element query and activation round
 trip, and a bounded live
@@ -774,8 +799,9 @@ evidence does not cover:
   iOS/iPad L3 for iOS UIKit (the simulator observation is in-process UIKit
   element query and activation only);
 - an Android in-process provider runtime pass or artifact (the real provider
-  route is checked in, but hosted CI compile/link and runtime observation are
-  still pending), TalkBack or AccessibilityService binding, Accessibility
+  route is checked in and PR #151 run `53003354331` failed closed on relaunch
+  lifecycle evidence; fresh CI after the lifecycle correction is pending),
+  TalkBack or AccessibilityService binding, Accessibility
   Inspector/XCTest UI automation, screen-reader delivery, or physical-device
   L3 for Android; or
 - a HarmonyOS mobile accessibility bridge; or
@@ -809,7 +835,7 @@ unobserved:
 | Windows | UI Automation (UIA) | COM provider, compile/link, availability probe, and bounded in-process UIA provider property, fragment-navigation, Invoke/Toggle/Value pattern, and action-queue round trip observed in PR CI run `52679872413` (Windows Server 2022 Datacenter `10.0.20348` build `20348.6019`, `UIAutomationCore.dll` `7.2.20348.3692`, checksum `13073673111437357295`, repeat-stable); host raw provider `null`, OS focus rejected; no UIA client, inspector, screen reader, host HWND, or physical-desktop L3 observation |
 | Linux | AT-SPI2 | D-Bus adapter and compile/link observed in historical merged-main CI; runtime probe unavailable there (`code 2`, `atspi_init returned 2`); local bounded Xvfb/private-DBus GI GTK3/Atspi query and button-action round trip observed 2026-12-30; no dedicated inspector app, screen-reader certification, or physical-desktop L3 |
 | iOS | UIKit accessibility | `UIAccessibilityElement` seam checked in with simulator build route and deterministic host proof (20/20 iOS checks, 243/243 engine checks); PR CI run `52857493344` (iOS job `163630514625`, artifact `18285192136`) observed bounded in-process UIKit element query, real `accessibilityActivate`, queue/tree invariance, focused-state query, posted-only notifications, and zero-retention cleanup on simulator `iOS 26.2` / `iPhone 16e` / Xcode `26.6` / SDK `iphonesimulator 26.5` (repeat digest `fnv1a64:16308198662497086047`, repeat-stable); no VoiceOver delivery, inspector, screen reader, or physical-device L3 observation |
-| Android | `AccessibilityNodeProvider` backed by the shared engine | Package, portable fallback, NDK shim, real `AccessibilityNodeProvider`/`AccessibilityNodeInfo` in-process route, and strict report validator checked in; deterministic five-seam proof includes Android (20/20 checks); hosted CI compile/link and runtime provider observation are pending, with no pass artifact or checksum recorded yet; no TalkBack, AccessibilityService, inspector, screen reader, or physical-device L3 observation |
+| Android | `AccessibilityNodeProvider` backed by the shared engine | Package, portable fallback, NDK shim, real `AccessibilityNodeProvider`/`AccessibilityNodeInfo` in-process route, and strict report validator checked in; deterministic five-seam proof includes Android (20/20 checks); PR #151 CI run `53003354331` built/launched the proof APK but failed closed on relaunch lifecycle evidence (render status 4/PixelCopy 0x0 and provider status 1), and fresh CI after the relaunch-safe correction is pending with no passed artifact/checksum yet; no TalkBack, AccessibilityService, inspector, screen reader, or physical-device L3 observation |
 | HarmonyOS | ArkUI accessibility | Not implemented or observed |
 
 Before claiming supported accessibility, a platform route needs its real
@@ -819,7 +845,8 @@ covers focus, actions, announcements, and state changes. The Linux AT-SPI2
 observation covers live accessible-tree query and a client-initiated
 action/state-change round trip only; it does not satisfy the screen-reader or
 physical-desktop requirement. The Android provider route is checked in but
-lacks hosted CI compile/link and runtime observation, and must not claim
+has only a failed-closed relaunch lifecycle run (`53003354331`) and fresh CI
+after the correction is pending, so it must not claim a runtime pass or
 TalkBack, AccessibilityService, inspector, screen-reader, physical-device L3,
 or full mobile parity; HarmonyOS mobile accessibility remains future work.
 Announcement/focus behavior remains limited to the compiled and

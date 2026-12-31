@@ -67,6 +67,22 @@ neither software-TCG emulator report is physical-device L3, hardware-GPU,
 mobile parity, timing, gate-pass, or superiority evidence. The shared smoke
 scene is route evidence; it is not evidence for every parity capability.
 
+PR #151 CI run `53003354331` attempt 1 (base
+`acc9bb467b2064b569204d518ddd2aa26f5c18e0`, head
+`8640e62aa6c2465bf5ee1b27de197c948d56e787`, Android job `164114818145`,
+failed 2026-12-31T17:09:53Z) booted software TCG in 509s, observed
+PackageManager ready after 6s, accepted the stability gate after 17s, and
+launched Activity COLD in 16343ms after install. The render proof failed closed
+with `surfacePresentationStatus=4`, presented/PixelCopy checksums `0`, 0x0
+readback, and `textStatus=0`; both provider passes failed with status `1` and
+null observation. A boot-time configuration-change relaunch destroyed the first
+Activity's Surface/views while process-wide guards kept proof work on them.
+The checked-in lifecycle correction declares the 18-flag `android:configChanges`
+set, resets per-Activity surface state, fails closed on stale/detached
+Surface/views while preserving the primary failure stage, and surfaces concrete
+provider stages. Fresh exact-head CI is pending; no Android runtime pass or
+promotion is claimed from the failed run.
+
 The NDK route now also compiles and links the internal GLES backend for
 `arm64-v8a` and `x86_64` against NDK system `libEGL`/`libGLESv2`, and the CI
 job runs the GLES proof as a host simulation labeled
@@ -538,17 +554,21 @@ named `talkback`, `serviceBinding`, `inspector`, `screenReader`,
 The passed boundary is
 `android-emulator-accessibility-node-provider-in-process-query-action-not-talkback-not-accessibility-service-not-inspector-not-physical-device-L3`.
 
-No hosted CI Android accessibility provider pass artifact, run/job identifier,
-checksum, or repeat-identity report has been recorded on this branch yet.
-Local hosts without Android SDK/NDK/JDK exercise the portable fallback and
-emit typed unavailable/SKIP evidence. The CI Android job checks both ABI
-compile/link symbols and compiles the provider into the proof APK, then runs
-the distinct two-pass observation after boot; boot timeout, provider
-unavailability, malformed reports, or validation failure produce a non-pass
-result. This route remains runtime-unobserved until hosted CI supplies a
-validator-clean passed pair. It does not claim TalkBack, AccessibilityService
-binding, Accessibility Inspector/XCTest UI automation, screen-reader delivery,
-physical-device L3, or full mobile accessibility parity.
+PR #151 CI run `53003354331` attempt 1 (Android job `164114818145`, head
+`8640e62aa6c2465bf5ee1b27de197c948d56e787`) compiled the provider into the
+proof APK, launched the Activity, and produced artifacts
+`moui-sun-android-device-proof` `18345699071` (sha256
+`8b16b49d32ff3732d6c15944e24895f15be88f9640d640a7a1a3bd10a5671538`) and
+`moui-sun-android-proof` `18346312315` (sha256
+`162db0679476380feb520c0a6393a4b1cb5fb496d342c15935e81cce8bf122aa`), but both
+the render proof and the two accessibility passes failed closed after the
+relaunch lifecycle fault described above. The resulting report had provider
+status `1`, `repeatIdentity=false`, `runtimeObserved=false`, and null
+observation; no passed pair, runtime checksum, or repeat identity exists yet.
+Fresh CI after the relaunch-safe correction is pending. It does not claim
+TalkBack, AccessibilityService binding, Accessibility Inspector/XCTest UI
+automation, screen-reader delivery, physical-device L3, or full mobile
+accessibility parity.
 
 ## Host-simulated GLES proof
 

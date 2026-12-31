@@ -349,9 +349,13 @@ packages add macOS NSAccessibility, Windows UIA COM, Linux AT-SPI2 D-Bus, iOS
 UIKit, and Android `AccessibilityNodeProvider` routes over a shared
 deterministic pure-C host engine, each with a portable unavailable fallback and
 typed probe. The Android package, NDK shim, Java provider subclass, and strict
-in-process report validator are checked in; its hosted CI compile/link and
-runtime provider observation are pending and no Android runtime pass, artifact,
-or checksum is recorded yet. The route is documented in
+in-process report validator are checked in. PR #151 CI run `53003354331`
+attempt 1 (Android job `164114818145`) built/launched the proof APK but failed
+closed on relaunch lifecycle evidence, with render status `4`/0x0 PixelCopy and
+both provider passes status `1` (artifacts `moui-sun-android-device-proof`
+`18345699071` and `moui-sun-android-proof` `18346312315`). The checked-in
+18-flag `configChanges`/relaunch-safe surface/view correction is awaiting fresh
+CI; no Android runtime pass, passed artifact, or checksum is recorded yet. The route is documented in
 [accessibility.md](accessibility.md) and remains `partial`.
 
 Historical merged-main CI run `50534867927` at commit `f3d0b75` installs system
@@ -370,7 +374,8 @@ observed the bounded in-process iOS simulator UIKit element query/activation
 round trip with posted-only notifications and zero-retention cleanup; no
 VoiceOver, inspector, screen reader, or physical-device L3 was observed. The
 Android provider route is checked in, but hosted CI provider runtime evidence
-is still pending. No accessibility inspector or screen-reader result has been
+is limited to failing-closed run `53003354331`; fresh CI after the relaunch
+correction is pending. No accessibility inspector or screen-reader result has been
 observed, announcement/focus behavior remains limited to the compiled/tested
 routes and posted-only attempts, and the HarmonyOS ArkUI bridge remains future
 work.

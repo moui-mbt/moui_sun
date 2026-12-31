@@ -168,6 +168,27 @@ fn android_a11y_set_report(status : String, reason : String) -> Int32 {
 }
 
 ///|
+pub fn android_a11y_failure_reason(stage : String, detail : String) -> String {
+  if detail.length() == 0 {
+    "FAILED: " + stage
+  } else {
+    "FAILED: " + stage + ": " + detail
+  }
+}
+
+///|
+fn android_a11y_first_failure(
+  current : String?,
+  stage : String,
+  detail : String,
+) -> String? {
+  match current {
+    Some(reason) => Some(reason)
+    None => Some(android_a11y_failure_reason(stage, detail))
+  }
+}
+
+///|
 fn android_a11y_parse_json(text : String) -> @json.Json? {
   let parsed = @json.parse(text) catch { _ => return None }
   Some(parsed)
@@ -528,47 +549,121 @@ fn android_a11y_run(view_handle : UInt64) -> Int32 {
   }
   let bridge = @a11y.AccessibilityBridge::new(host)
   let tree = android_a11y_tree()
-  let mut failed = false
+  let mut first_failure : String? = None
   match bridge.publish(tree) {
-    Ok(revision) => if revision != 1 { failed = true }
-    Err(_) => failed = true
+    Ok(revision) =>
+      if revision != 1 {
+        first_failure = android_a11y_first_failure(
+          first_failure,
+          "publish",
+          "returned revision \{revision}, expected 1",
+        )
+      }
+    Err(error) =>
+      first_failure = android_a11y_first_failure(
+        first_failure,
+        "publish",
+        "rejected: \{error.message()}",
+      )
   }
   let seam = bridge.host()
   match seam.attach_view(view_handle) {
     Ok(_) => ()
-    Err(_) => failed = true
+    Err(error) =>
+      first_failure = android_a11y_first_failure(
+        first_failure,
+        "attach_view",
+        "rejected: \{error.message()}",
+      )
   }
   match bridge.request_focus("field") {
     Ok(_) => ()
-    Err(_) => failed = true
+    Err(error) =>
+      first_failure = android_a11y_first_failure(
+        first_failure,
+        "request_focus(field)",
+        "rejected: \{error.message()}",
+      )
   }
   match bridge.request_focus("disabled") {
     Err(@a11y.DisabledNode(_)) => ()
-    _ => failed = true
+    Err(error) =>
+      first_failure = android_a11y_first_failure(
+        first_failure,
+        "request_focus(disabled)",
+        "expected DisabledNode, got \{error.message()}",
+      )
+    Ok(_) =>
+      first_failure = android_a11y_first_failure(
+        first_failure, "request_focus(disabled)", "unexpectedly accepted a disabled node",
+      )
   }
   match bridge.announce("Saved") {
     Ok(_) => ()
-    Err(_) => failed = true
+    Err(error) =>
+      first_failure = android_a11y_first_failure(
+        first_failure,
+        "announce(Saved)",
+        "rejected: \{error.message()}",
+      )
   }
   match bridge.announce_live_region("status", "Ready") {
     Ok(_) => ()
-    Err(_) => failed = true
+    Err(error) =>
+      first_failure = android_a11y_first_failure(
+        first_failure,
+        "announce_live_region(status)",
+        "rejected: \{error.message()}",
+      )
   }
   match bridge.announce_live_region("checkbox", "Ignored") {
     Err(@a11y.SilentLiveRegion(_)) => ()
-    _ => failed = true
+    Err(error) =>
+      first_failure = android_a11y_first_failure(
+        first_failure,
+        "announce_live_region(checkbox)",
+        "expected SilentLiveRegion, got \{error.message()}",
+      )
+    Ok(_) =>
+      first_failure = android_a11y_first_failure(
+        first_failure, "announce_live_region(checkbox)", "unexpectedly accepted a silent live region",
+      )
   }
-  if seam.stats().live_node_count != 6 ||
-    seam.announcements().length() != 2 ||
-    seam.focus_requests().length() != 1 ||
-    seam.queued_actions().length() != 0 {
-    failed = true
-  }
-  if failed {
-    host.dispose()
-    return android_a11y_set_report(
-      "failed", "FAILED: Android accessibility seam setup or engine checks failed",
+  let setup_stats = seam.stats()
+  if setup_stats.live_node_count != 6 {
+    first_failure = android_a11y_first_failure(
+      first_failure,
+      "stats.live_node_count",
+      "observed \{setup_stats.live_node_count}, expected 6",
     )
+  }
+  if seam.announcements().length() != 2 {
+    first_failure = android_a11y_first_failure(
+      first_failure,
+      "stats.announcements",
+      "observed \{seam.announcements().length()}, expected 2",
+    )
+  }
+  if seam.focus_requests().length() != 1 {
+    first_failure = android_a11y_first_failure(
+      first_failure,
+      "stats.focus_requests",
+      "observed \{seam.focus_requests().length()}, expected 1",
+    )
+  }
+  if seam.queued_actions().length() != 0 {
+    first_failure = android_a11y_first_failure(
+      first_failure,
+      "stats.queued_actions",
+      "observed \{seam.queued_actions().length()}, expected 0",
+    )
+  }
+  match first_failure {
+    Some(reason) => {
+      host.dispose()
+      return android_a11y_set_report("failed", reason)
+    }
+    None => ()
   }
 
   let observation = seam.observe_runtime(view_handle)
@@ -601,9 +696,16 @@ fn android_a11y_run(view_handle : UInt64) -> Int32 {
       "FAILED: Android provider cleanup observation was not clean (code \{cleanup.code})",
     )
   }
-  if !android_a11y_validate_actions(raw_observation) ||
-    !android_a11y_validate_runtime_and_announcements(raw_observation) {
-    failed = true
+  let mut post_failure : String? = None
+  if !android_a11y_validate_actions(raw_observation) {
+    post_failure = android_a11y_first_failure(
+      post_failure, "observation", "provider observation action validation failed",
+    )
+  }
+  if !android_a11y_validate_runtime_and_announcements(raw_observation) {
+    post_failure = android_a11y_first_failure(
+      post_failure, "runtime_observation", "provider runtime, focus, or announcement validation failed",
+    )
   }
   let queued = seam.queued_actions()
   let mut set_value_ok = false
@@ -613,8 +715,13 @@ fn android_a11y_run(view_handle : UInt64) -> Int32 {
       None => ()
     }
   }
-  if queued.length() != 3 ||
-    queued[0].node_id != "save" ||
+  if queued.length() != 3 {
+    post_failure = android_a11y_first_failure(
+      post_failure,
+      "action_queue",
+      "observed \{queued.length()} actions, expected 3",
+    )
+  } else if queued[0].node_id != "save" ||
     queued[0].revision != 1 ||
     queued[0].action != @a11y.Press ||
     queued[1].node_id != "field" ||
@@ -622,19 +729,48 @@ fn android_a11y_run(view_handle : UInt64) -> Int32 {
     queued[1].action != @a11y.Focus ||
     queued[2].node_id != "field" ||
     queued[2].revision != 1 ||
-    queued[2].action != @a11y.SetValue ||
-    !set_value_ok ||
-    seam.published_revision() != 1 ||
-    seam.stats().live_node_count != 6 ||
-    seam.focus_requests().length() != 1 ||
-    seam.announcements().length() != 2 {
-    failed = true
+    queued[2].action != @a11y.SetValue {
+    post_failure = android_a11y_first_failure(
+      post_failure, "action_queue", "expected Press(save), Focus(field), and SetValue(field) at revision 1",
+    )
+  } else if !set_value_ok {
+    post_failure = android_a11y_first_failure(
+      post_failure, "action_queue", "SetValue payload was not \"Ada Lovelace\"",
+    )
+  }
+  if seam.published_revision() != 1 {
+    post_failure = android_a11y_first_failure(
+      post_failure,
+      "portable_tree",
+      "published revision \{seam.published_revision()}, expected 1",
+    )
+  }
+  let post_stats = seam.stats()
+  if post_stats.live_node_count != 6 {
+    post_failure = android_a11y_first_failure(
+      post_failure,
+      "portable_tree",
+      "live node count \{post_stats.live_node_count}, expected 6",
+    )
+  }
+  if seam.focus_requests().length() != 1 {
+    post_failure = android_a11y_first_failure(
+      post_failure,
+      "portable_tree",
+      "focus request count \{seam.focus_requests().length()}, expected 1",
+    )
+  }
+  if seam.announcements().length() != 2 {
+    post_failure = android_a11y_first_failure(
+      post_failure,
+      "portable_tree",
+      "announcement count \{seam.announcements().length()}, expected 2",
+    )
   }
   host.dispose()
-  if failed {
-    return android_a11y_set_report(
-      "failed", "FAILED: Android provider action queue, cleanup, or portable-tree invariants failed",
-    )
+  match post_failure {
+    Some(reason) => return android_a11y_set_report("failed", reason)
+    None => ()
   }
   android_a11y_report_bytes.val = @utf8.encode(
     android_a11y_format_passed_report(observation_raw, cleanup.json),

@@ -29,6 +29,16 @@ test "the Android proof uses the shared 96x64 scene at 2x logical scale" {
 }
 
 ///|
+test "Android accessibility provider failure diagnostics retain the concrete stage" {
+  assert_eq(
+    @android_proof.android_a11y_failure_reason(
+      "attach_view", "HostRejected(android-view): host View is not attached to a window",
+    ),
+    "FAILED: attach_view: HostRejected(android-view): host View is not attached to a window",
+  )
+}
+
+///|
 test "the portable Android text shim reports typed unavailability" {
   assert_true(@android_proof.android_proof_text_check() != 0)
 }

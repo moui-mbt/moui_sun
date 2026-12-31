@@ -207,7 +207,14 @@ bridge contract and dispose/idempotence, while
 the five deterministic seams. Android's portable fallback reports typed
 unavailability; its real NDK shim, real `AccessibilityNodeProvider`/
 `AccessibilityNodeInfo` route, and strict in-process report validator are
-checked in but hosted CI compile/link/runtime evidence is still pending.
+checked in. PR #151 CI run `53003354331` attempt 1 built/launched the proof APK
+but failed closed after a boot-time relaunch destroyed the first Activity's
+Surface/views: render status was `4` with 0x0 PixelCopy and both provider passes
+returned status `1` (Android job `164114818145`, artifacts
+`moui-sun-android-device-proof` `18345699071` and
+`moui-sun-android-proof` `18346312315`). The checked-in manifest
+`configChanges` and relaunch-safe surface/view/provider-stage correction awaits
+fresh CI; no Android runtime pass or repeat identity is recorded yet.
 
 This evidence covers portable semantics, checked-in desktop adapter routes,
 deterministic host-engine seams, and reproducible build/link reports. Historical
@@ -230,7 +237,8 @@ simulator UIKit query/activation round trip with repeat digest
 cleanup; it is not VoiceOver, inspector, screen reader, or physical-device L3
 evidence. The Android provider route is checked in and wired into the managed
 emulator proof with a distinct report/validator, but hosted CI provider
-runtime evidence is not yet recorded; TalkBack, AccessibilityService,
+runtime evidence is limited to failing-closed run `53003354331`; fresh CI after
+the relaunch correction is pending. TalkBack, AccessibilityService,
 inspector, screen-reader, physical-device L3, and full mobile accessibility
 parity are not claimed. HarmonyOS ArkUI remains future work. The matrix and
 scorecard keep accessibility `partial`; the platform capability cells remain
