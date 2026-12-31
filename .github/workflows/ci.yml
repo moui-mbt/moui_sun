@@ -222,7 +222,7 @@ jobs:
 
       - name: Test Windows UIA runtime probe and validator tooling
         shell: bash
-        run: node --test tests/accessibility_desktop/windows-validate.test.mjs tests/accessibility_desktop/windows-runtime-probe.test.mjs
+        run: node --test tests/accessibility_desktop/windows-validate.test.mjs tests/accessibility_desktop/windows-runtime-probe.test.mjs tests/accessibility_desktop/windows-separate-client-validate.test.mjs tests/accessibility_desktop/windows-separate-client-runtime-probe.test.mjs
 
       - name: Test accessibility AT-SPI2 round-trip probe tooling
         shell: bash
@@ -1596,6 +1596,84 @@ jobs:
           path: |
             MoUI-Sun/artifacts/accessibility-hosts/windows-runtime-ci/
             MoUI-Sun/artifacts/accessibility-hosts/windows-runtime-ci-repeat/
+          if-no-files-found: warn
+
+      - name: Run Windows UIA separate-client host/client probe twice per session and require repeat identity
+        shell: bash
+        timeout-minutes: 10
+        run: |
+          for dir in artifacts/accessibility-hosts/windows-separate-client-ci artifacts/accessibility-hosts/windows-separate-client-ci-repeat; do
+            node scripts/accessibility-desktop/windows-separate-client-runtime-probe.mjs --out "$dir" --runs 2 --binary artifacts/accessibility-hosts/windows-uia-separate-host.exe
+            node scripts/accessibility-desktop/validate-windows-uia-separate-client-report.mjs "$dir/report.json" --repeat "$dir/repeat-report.json" --summary "$dir/validation-summary.json"
+          done
+          node --input-type=module -e '
+          import fs from "node:fs";
+          import { canonicalJson } from "./scripts/accessibility-desktop/windows-uia-separate-client-report-schema.mjs";
+          const dirs = [
+            "artifacts/accessibility-hosts/windows-separate-client-ci",
+            "artifacts/accessibility-hosts/windows-separate-client-ci-repeat",
+          ];
+          const load = dir => ({
+            summary: JSON.parse(fs.readFileSync(dir + "/summary.json", "utf8")),
+            report: JSON.parse(fs.readFileSync(dir + "/report.json", "utf8")),
+          });
+          const first = load(dirs[0]);
+          const second = load(dirs[1]);
+          if (first.summary.status !== second.summary.status) {
+            console.error("Windows UIA separate-client probe statuses differ across sessions: " + first.summary.status + " vs " + second.summary.status);
+            process.exit(1);
+          }
+          if (first.summary.status === "passed") {
+            if (!first.summary.repeatStable || !second.summary.repeatStable ||
+                !first.summary.pairValidation?.valid || !second.summary.pairValidation?.valid) {
+              console.error("Windows UIA separate-client probe pair validation did not report repeatStable=true and valid=true in both sessions");
+              process.exit(1);
+            }
+            if (first.summary.checksum !== second.summary.checksum ||
+                first.summary.repeatChecksum !== second.summary.repeatChecksum) {
+              console.error("Windows UIA separate-client checksums differ across sessions: " + first.summary.checksum + "/" + first.summary.repeatChecksum + " vs " + second.summary.checksum + "/" + second.summary.repeatChecksum);
+              process.exit(1);
+            }
+            if (canonicalJson(first.report.observation) !== canonicalJson(second.report.observation)) {
+              console.error("Windows UIA separate-client normalized observations differ across sessions");
+              process.exit(1);
+            }
+            if (first.summary.hostExecutable !== second.summary.hostExecutable ||
+                first.summary.clientExecutable !== second.summary.clientExecutable ||
+                first.summary.hostExecutable === first.summary.clientExecutable) {
+              console.error("Windows UIA separate-client server/client executable names differ across sessions or are not distinct");
+              process.exit(1);
+            }
+          } else if (first.summary.status === "skipped") {
+            if (!first.summary.pairValidation?.valid || !second.summary.pairValidation?.valid) {
+              console.error("Windows UIA separate-client explicit SKIP pairs did not validate in both sessions");
+              process.exit(1);
+            }
+            if (first.summary.stage !== second.summary.stage ||
+                first.summary.reasons?.[0] !== second.summary.reasons?.[0]) {
+              console.error("Windows UIA separate-client explicit SKIP stage/reason differs across sessions");
+              process.exit(1);
+            }
+            if (first.summary.enumerationAttempted !== true ||
+                second.summary.enumerationAttempted !== true) {
+              console.error("Windows UIA separate-client explicit SKIP did not record enumerationAttempted=true");
+              process.exit(1);
+            }
+          } else {
+            console.error("Windows UIA separate-client probe produced unsupported status: " + first.summary.status);
+            process.exit(1);
+          }
+          console.log("Windows UIA separate-client cross-session status: " + first.summary.status + "; checksum: " + (first.summary.checksum ?? "null") + "; repeatChecksum: " + (first.summary.repeatChecksum ?? "null") + "; repeatStable=" + first.summary.repeatStable);
+          '
+
+      - name: Upload Windows UIA separate-client evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: moui-sun-windows-uia-separate-client-evidence
+          path: |
+            MoUI-Sun/artifacts/accessibility-hosts/windows-separate-client-ci/
+            MoUI-Sun/artifacts/accessibility-hosts/windows-separate-client-ci-repeat/
           if-no-files-found: warn
 
       - name: Test portable IME core and desktop seams

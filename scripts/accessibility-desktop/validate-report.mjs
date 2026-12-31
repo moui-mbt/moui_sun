@@ -4,6 +4,7 @@ import path from "node:path";
 import process from "node:process";
 import { validateMacosRoundtripReport } from "./macos-runtime-validate.mjs";
 import { validateWindowsUiaReport } from "./validate-windows-uia-report.mjs";
+import { validateWindowsUiaSeparateClientReport } from "./validate-windows-uia-separate-client-report.mjs";
 
 const args = process.argv.slice(2);
 if (args.length === 0) {
@@ -111,6 +112,21 @@ function validateRuntimeProbe(file, expectedPlatform) {
     require(
       expectedPlatform === "windows",
       `${file}: Windows UIA round-trip probe requires platform windows, observed ${expectedPlatform}`,
+    );
+    return report;
+  }
+  if (
+    report.kind ===
+    "moui-sun-accessibility-windows-uia-separate-client-roundtrip"
+  ) {
+    const result = validateWindowsUiaSeparateClientReport(report);
+    require(
+      result.valid,
+      `${file}: ${result.errors.length > 0 ? result.errors.join("; ") : "invalid Windows UIA separate-client round-trip report"}`,
+    );
+    require(
+      expectedPlatform === "windows",
+      `${file}: Windows UIA separate-client round-trip probe requires platform windows, observed ${expectedPlatform}`,
     );
     return report;
   }
@@ -346,6 +362,9 @@ function validateAny(file) {
       validateRuntimeProbe(file, "macos");
       break;
     case "moui-sun-accessibility-windows-uia-roundtrip":
+      validateRuntimeProbe(file, expectedPlatform ?? "windows");
+      break;
+    case "moui-sun-accessibility-windows-uia-separate-client-roundtrip":
       validateRuntimeProbe(file, expectedPlatform ?? "windows");
       break;
     default:
