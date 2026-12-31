@@ -325,6 +325,21 @@
       "ref": "tests/text_v3/main.mbt",
       "name": "byte-identical JSON and Markdown reports with schemaVersion, totals, and 27 pass cases"
     },
+    "text-v4-colr-glyph": {
+      "kind": "test",
+      "ref": "tests/text_v4/color_cases.mbt",
+      "name": "color.v4.colr_glyph.reuse, color.v4.composite_reuse"
+    },
+    "text-v4-composite": {
+      "kind": "test",
+      "ref": "tests/text_v4/color_cases.mbt",
+      "name": "color.v4.layers.src_out, color.v4.layers.src_in, color.v4.clip_transform, color.v4.porter_duff.mode00..mode12, color.v4.malformed.missing_record, color.v4.malformed.colr_glyph_cycle, color.v4.malformed.composite_cycle, color.v4.malformed.invalid_offset, color.v4.malformed.depth_overflow, color.v4.unsupported.mode13, color.v4.unsupported.mode27, color.v4.repeatability"
+    },
+    "text-v4-report": {
+      "kind": "test",
+      "ref": "tests/text_v4/main.mbt",
+      "name": "byte-identical JSON and Markdown reports with schemaVersion, totals, and 26 pass cases"
+    },
     "sun-text-shaping-contract": {
       "kind": "test",
       "ref": "tests/text_shaping/cases.mbt",
@@ -1965,12 +1980,12 @@
     {
       "id": "EmojiText",
       "cells": {
-        "macos": {"status": "partial", "evidence": ["emoji-measure", "emoji-diagnostic", "text-conformance-emoji", "text-v2-color-model", "text-v2-color-pixels", "text-v2-report", "text-v3-color", "text-v3-report"]},
+        "macos": {"status": "partial", "evidence": ["emoji-measure", "emoji-diagnostic", "text-conformance-emoji", "text-v2-color-model", "text-v2-color-pixels", "text-v2-report", "text-v3-color", "text-v3-report", "text-v4-colr-glyph", "text-v4-composite", "text-v4-report"]},
         "ios": {"status": "partial", "evidence": ["ios-emoji-text-proof", "ci-ios", "gap-ios"]},
-        "windows": {"status": "partial", "evidence": ["emoji-measure", "emoji-diagnostic", "text-conformance-emoji", "text-v2-color-model", "text-v2-color-pixels", "text-v2-report", "text-v3-color", "text-v3-report"]},
+        "windows": {"status": "partial", "evidence": ["emoji-measure", "emoji-diagnostic", "text-conformance-emoji", "text-v2-color-model", "text-v2-color-pixels", "text-v2-report", "text-v3-color", "text-v3-report", "text-v4-colr-glyph", "text-v4-composite", "text-v4-report"]},
         "android": {"status": "unknown", "evidence": ["gap-android"]},
         "harmonyos": {"status": "unknown", "evidence": ["gap-harmonyos"]},
-        "linux": {"status": "partial", "evidence": ["emoji-measure", "emoji-diagnostic", "text-conformance-emoji", "text-v2-color-model", "text-v2-color-pixels", "text-v2-report", "text-v3-color", "text-v3-report"]}
+        "linux": {"status": "partial", "evidence": ["emoji-measure", "emoji-diagnostic", "text-conformance-emoji", "text-v2-color-model", "text-v2-color-pixels", "text-v2-report", "text-v3-color", "text-v3-report", "text-v4-colr-glyph", "text-v4-composite", "text-v4-report"]}
       }
     },
     {
@@ -2049,6 +2064,15 @@
         "default": true,
         "timeoutMs": 300000,
         "covers": ["Text", "TextShaping", "EmojiText"]
+      },
+      {
+        "id": "sun-text-v4",
+        "purpose": "Run deterministic bounded COLR v1 PaintColrGlyph graph reuse and PaintComposite Porter-Duff/Plus modes 0..12 cases with typed malformed and unsupported-mode fallback and emit byte-stable JSON and Markdown reports",
+        "platforms": ["linux", "macos", "windows"],
+        "command": ["moon", "run", "tests/text_v4", "--target", "native", "--", "--out", "artifacts/text-v4"],
+        "default": true,
+        "timeoutMs": 300000,
+        "covers": ["Text", "EmojiText"]
       },
       {
         "id": "sun-text-shaping-contract",
