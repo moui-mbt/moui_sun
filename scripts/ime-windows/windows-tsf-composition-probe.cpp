@@ -108,17 +108,6 @@ const GUID kKeyboardCategoryGuid = {
     0x34745C63, 0xB2F0, 0x4784,
     {0x8B, 0x67, 0x5E, 0x12, 0xC8, 0x70, 0x1A, 0x31}};
 
-template <typename MemberPointer>
-struct ActiveProfileParam;
-
-template <typename Class, typename Category, typename Profile>
-struct ActiveProfileParam<HRESULT (STDMETHODCALLTYPE Class::*)(Category, Profile*)> {
-  using type = Profile;
-};
-
-using ActiveProfileType =
-    typename ActiveProfileParam<decltype(&ITfInputProcessorProfileMgr::GetActiveProfile)>::type;
-
 bool guid_equal(const GUID &left, const GUID &right) {
   return left.Data1 == right.Data1 && left.Data2 == right.Data2 &&
          left.Data3 == right.Data3 && left.Data4[0] == right.Data4[0] &&
@@ -325,7 +314,7 @@ bool enumerate_and_activate_tsf(TsfObservation *tsf) {
     return fail_tsf(tsf, "profile-activation-unavailable",
                     kSkipProfileActivation);
   }
-  ActiveProfileType active_profile = {};
+  TF_INPUTPROCESSORPROFILE active_profile = {};
   HRESULT active_result = tsf->profile_mgr->GetActiveProfile(
       kKeyboardCategoryGuid, &active_profile);
   tsf->activeProfileVerifiedTarget =
