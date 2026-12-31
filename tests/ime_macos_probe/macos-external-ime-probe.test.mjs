@@ -395,6 +395,7 @@ test("probe activates a visible Regular window with bounded main-loop diagnostic
     source,
     /setActivationPolicy:NSApplicationActivationPolicyRegular/,
   );
+  assert.match(source, /\[app finishLaunching\];/);
   assert.match(
     source,
     /activateWithOptions:\(NSApplicationActivateAllWindows \|/,

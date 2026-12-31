@@ -2353,6 +2353,19 @@ int main(int argc, const char* argv[]) {
                          "session",
                          skipEvidence);
     }
+    @try {
+      [app finishLaunching];
+    } @catch (NSException* exception) {
+      const char* reason =
+          exception.reason == nil ? nullptr : [exception.reason UTF8String];
+      std::string detail =
+          "NSApplication finishLaunching raised an exception in the macOS "
+          "session";
+      if (reason != nullptr && reason[0] != '\0') {
+        detail += ": " + std::string(reason);
+      }
+      return EmitFailed(reportPath, "runtime", detail, "null");
+    }
     NSApplicationActivationPolicy originalPolicy = [app activationPolicy];
 
     uint8_t bridgeProbeBuffer[512] = {};
