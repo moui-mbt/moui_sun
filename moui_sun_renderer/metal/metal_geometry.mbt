@@ -696,18 +696,19 @@ fn append_metal_text_run(
                 group_start = geometry.vertex_count
               }
               group_page = placement.page
-              let origin = transform_metal_point(
-                state.transform,
-                run.frame.origin.x +
+              // Keep the glyph origin in the frame's local space: the corner
+              // loop below applies `state.transform` once. Pre-transforming it
+              // here would apply the enclosing scope twice and move every
+              // glyph away from the shapes laid out under the same scope.
+              let origin_x = run.frame.origin.x +
                 start_extra +
                 glyph.x() +
-                placement.bearing_x / scale,
-                run.frame.origin.y +
+                placement.bearing_x / scale
+              let origin_y = run.frame.origin.y +
                 vertical_extra +
                 layout.baseline() +
                 glyph.y() +
-                placement.bearing_y / scale,
-              )
+                placement.bearing_y / scale
               let width = placement.width.to_double() / scale
               let height = placement.height.to_double() / scale
               let atlas = METAL_ATLAS_SIZE.to_double()
@@ -742,8 +743,8 @@ fn append_metal_text_run(
                 let (offset_x, offset_y, u, v) = corner
                 let point = transform_metal_point(
                   state.transform,
-                  origin.x + offset_x,
-                  origin.y + offset_y,
+                  origin_x + offset_x,
+                  origin_y + offset_y,
                 )
                 push_metal_brush_vertex_uv(
                   geometry,

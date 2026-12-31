@@ -48,16 +48,24 @@ fn metal_test_text_engine() -> NativeTextEngine {
 }
 
 ///|
-fn metal_test_text_run() -> @core.DrawCommand {
+fn metal_test_text_run_at(
+  frame_x : Double,
+  frame_y : Double,
+) -> @core.DrawCommand {
   @core.DrawText(
     @core.TextRun::new(
       text="i",
-      frame=@core.Rect::new(x=0.0, y=0.0, width=8.0, height=8.0),
+      frame=@core.Rect::new(x=frame_x, y=frame_y, width=8.0, height=8.0),
       font=@core.FontSpec::new(),
       color=@core.Color::white(),
       align=@core.TextStart,
     ),
   )
+}
+
+///|
+fn metal_test_text_run() -> @core.DrawCommand {
+  metal_test_text_run_at(0.0, 0.0)
 }
 
 ///|
@@ -77,6 +85,31 @@ test "metal draws one glyph run through the text pipeline" {
   assert_true(metal_is_white(metal_proof_pixel(pixels, 5, 3, 8)))
   assert_true(metal_is_black(metal_proof_pixel(pixels, 1, 6, 8)))
   assert_true(metal_is_black(metal_proof_pixel(pixels, 7, 1, 8)))
+}
+
+///|
+test "a pushed transform moves a glyph run once, not twice" {
+  if metal_test_skip_without_device() {
+    return
+  }
+  let pixels = metal_proof(
+    width=16,
+    height=16,
+    commands=[
+      @core.PushTransform(@core.Transform2D::translation(dx=4.0, dy=2.0)),
+      metal_test_text_run_at(1.0, 1.0),
+      @core.PopTransform,
+    ],
+    text_engine=metal_test_text_engine(),
+  )
+  // The run at local (1,1) lands on [5,11) x [3,11) after one transform,
+  // with the covered upper half of the fixture glyph on y in [3,7). Applying
+  // the scope twice would put the quad on [9,15) x [5,13), so (6,4) and (9,4)
+  // separate the correct ink from that displaced copy while (12,6) stays clear.
+  assert_true(metal_is_white(metal_proof_pixel(pixels, 6, 4, 16)))
+  assert_true(metal_is_white(metal_proof_pixel(pixels, 9, 4, 16)))
+  assert_true(metal_is_black(metal_proof_pixel(pixels, 12, 6, 16)))
+  assert_true(metal_is_black(metal_proof_pixel(pixels, 2, 2, 16)))
 }
 
 ///|
