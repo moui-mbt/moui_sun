@@ -11,6 +11,7 @@ priv trait SunMetalHybridDevice {
   fn metal_submit(Self, @core.DrawFrame) -> @render.RenderFrameResult
   fn metal_dispose(Self) -> Unit
   fn metal_native_surface(Self) -> @render.NativeSurface?
+  fn metal_text_system(Self) -> @core.TextSystem?
 }
 
 ///|
@@ -54,6 +55,13 @@ impl SunMetalHybridDevice for SunMetalHybridDeviceAdapter with fn metal_native_s
   self,
 ) {
   self.backend.native_surface()
+}
+
+///|
+impl SunMetalHybridDevice for SunMetalHybridDeviceAdapter with fn metal_text_system(
+  self,
+) {
+  Some(self.backend.text_system())
 }
 
 ///|
@@ -182,7 +190,21 @@ fn SunMetalHybridBackend::to_renderer_session(
       @backend.SunBackend::sun_backend_resize(self.cpu, metrics)
     },
     render_frame=submission => self.submit(submission.frame()),
-    text_system=() => self.cpu.renderer.text_system(),
+    text_system=() => {
+      // Layout must measure with the engine that paints while Metal is
+      // active; the CPU companion's advance table disagrees with CoreText
+      // (MoNexus at 16pt/700 measured 67.58 CPU vs 72.17 CoreText), so the
+      // host laid controls out for glyphs the GPU never painted. After a
+      // one-way fallback the CPU engine paints, so switch back with it.
+      match @backend.SunGpuFallback::active(self.fallback) {
+        true => self.cpu.renderer.text_system()
+        false =>
+          match self.metal.metal_text_system() {
+            Some(system) => system
+            None => self.cpu.renderer.text_system()
+          }
+      }
+    },
     present_count=() => self.present_count,
     recover=_reason => {
       if @backend.SunGpuFallback::active(self.fallback) {

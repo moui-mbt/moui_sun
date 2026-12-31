@@ -87,6 +87,15 @@ pub fn SunMetalBackend::native_surface(
 }
 
 ///|
+/// The text system the Metal geometry walk paints with: the CoreText-backed
+/// cache bound at bind time. A hybrid session must hand the host this system
+/// while Metal is active, or MoUI lays out controls against a different
+/// advance table than the one that paints the glyphs.
+pub fn SunMetalBackend::text_system(self : SunMetalBackend) -> @core.TextSystem {
+  @native_text.native_text_system_with_cache(self.renderer.cache)
+}
+
+///|
 pub impl @backend.SunBackend for SunMetalBackend with fn sun_backend_kind(_self) {
   @backend.SunBackendKind::SunMetalBackend
 }
