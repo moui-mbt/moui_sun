@@ -664,6 +664,50 @@ test("rejects wrong or unverified TIS source selection and restore state", () =>
   expectValidationError(languagesUnsorted, /languages must match|pinned|strictly|sorted/);
 });
 
+test("enforces strict source ordering by sourceId then modeId and rejects duplicates", () => {
+  const modeBase = {
+    bundleId: "com.apple.inputmethod.Kotoeri.KanaTyping.Japanese",
+    sourceType: "keyboardInputMode",
+    category: "keyboardInputSource",
+    parentId: "com.apple.inputmethod.Kotoeri",
+    languages: ["ja"],
+    selected: false,
+    selectable: true,
+    enableCapable: true,
+    asciiCapable: false,
+    enabled: true,
+  };
+  const parentMode = makeSourceDescriptor({
+    ...modeBase,
+    sourceId: "com.apple.inputmethod.Kotoeri.KanaTyping.Japanese",
+    modeId: "com.apple.inputmethod.Kotoeri.KanaTyping.Japanese",
+  });
+  const descendantMode = makeSourceDescriptor({
+    ...modeBase,
+    sourceId: "com.apple.inputmethod.Kotoeri.KanaTyping.Japanese.Katakana",
+    modeId: "com.apple.inputmethod.Kotoeri.KanaTyping.Japanese.Katakana",
+  });
+  const makeSkip = enumeratedSources =>
+    makeSkippedNoSourceReport({
+      skipEvidence: makeNoSourceSkipEvidence({ enumeratedSources }),
+    });
+
+  const sorted = makeSkip([parentMode, descendantMode]);
+  assert.equal(validateReportObject(sorted).status, "skipped");
+
+  const reversed = makeSkip([descendantMode, parentMode]);
+  expectValidationError(
+    reversed,
+    /enumeratedSources must be strictly sorted by sourceId then modeId/,
+  );
+
+  const duplicated = makeSkip([parentMode, structuredClone(parentMode)]);
+  expectValidationError(
+    duplicated,
+    /enumeratedSources must be strictly sorted by sourceId then modeId/,
+  );
+});
+
 test("rejects fabricated runtime identity and invalid delivery configuration", () => {
   const wrongCoreFoundation = mutateObservationReport(observation => {
     observation.runtime.coreFoundationBundleIdentifier = "com.example.CoreFoundation";

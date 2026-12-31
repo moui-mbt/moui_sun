@@ -449,6 +449,26 @@ test("probe activates a visible Regular window with bounded main-loop diagnostic
   assert.doesNotMatch(source, /frames=/);
 });
 
+test("probe source sort key uses an explicit NUL separator matching the validator", () => {
+  const source = fs.readFileSync(PROBE_SOURCE, "utf8");
+  const functionStart = source.indexOf("std::string SourceSortKey(");
+  const functionEnd = source.indexOf("void SortAndDedupeSources(", functionStart);
+  assert.ok(functionStart >= 0, "probe must define SourceSortKey");
+  assert.ok(functionEnd > functionStart, "probe must sort sources through SourceSortKey");
+  const sortKeyBody = source.slice(functionStart, functionEnd);
+  assert.match(sortKeyBody, /std::string key = descriptor\.sourceId;/);
+  assert.match(sortKeyBody, /key\.push_back\('\\0'\);/);
+  assert.match(
+    sortKeyBody,
+    /key \+= descriptor\.hasModeId \? descriptor\.modeId : "";/,
+  );
+  assert.doesNotMatch(
+    sortKeyBody,
+    /\+ "\\0"/,
+    "C-string concatenation treats \\0 as an empty terminator and loses the separator",
+  );
+});
+
 test("normalization rejects a raw passed reason that is not pinned", () => {
   const raw = makeRawPassed({ reason: "observed something" });
   assert.equal(validateRawReportObject(raw).status, "passed");

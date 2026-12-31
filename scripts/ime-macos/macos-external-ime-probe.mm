@@ -430,8 +430,10 @@ std::string SourceListJson(const std::vector<SourceDescriptor>& sources) {
 }
 
 std::string SourceSortKey(const SourceDescriptor& descriptor) {
-  return descriptor.sourceId + "\0" +
-         (descriptor.hasModeId ? descriptor.modeId : "");
+  std::string key = descriptor.sourceId;
+  key.push_back('\0');
+  key += descriptor.hasModeId ? descriptor.modeId : "";
+  return key;
 }
 
 void SortAndDedupeSources(std::vector<SourceDescriptor>* sources) {
