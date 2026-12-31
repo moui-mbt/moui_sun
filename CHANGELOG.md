@@ -44,7 +44,12 @@ actually observed. See [the release index](docs/releases/README.md) and
 - Android device proof emission is guarded process-wide so a recreated
   activity cannot emit a second report (PR #136), and the pre-install
   stability gate is bounded with an honest TCG `system_server` `SKIP:`
-  (PR #129).
+  (PR #129). The pre-install stability probe budget carried by PR #142
+  raises the single `cmd package list packages` probe cap from 5s to 10s
+  and the default `ANDROID_STABILITY_TIMEOUT` from 10s to 15s within the
+  existing 15s cap, keeping the deadline-budget exhaustion and
+  fail-closed contracts unchanged; local Android script tests pass
+  (68/68).
 - macOS IME probe client cleanup is proved by identity (PR #135).
 
 ### Evidence
