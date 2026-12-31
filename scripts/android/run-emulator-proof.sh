@@ -393,8 +393,8 @@ stability_probe_seconds() {
     printf '0\n'
     return 0
   fi
-  if (( remaining > 5 )); then
-    remaining=5
+  if (( remaining > 10 )); then
+    remaining=10
   fi
   script_remaining="$(remaining_script_seconds)"
   if (( script_remaining < remaining )); then

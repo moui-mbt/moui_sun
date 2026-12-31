@@ -45,6 +45,13 @@ impl SunMetalHybridDevice for MetalHybridTestDevice with fn metal_native_surface
 }
 
 ///|
+impl SunMetalHybridDevice for MetalHybridTestDevice with fn metal_text_system(
+  _self,
+) {
+  None
+}
+
+///|
 /// Device that defers the gate decision to the real `metal_frame_supported`,
 /// so the backdrop-blur routing is exercised through production code, not a
 /// stubbed flag.
@@ -87,6 +94,13 @@ impl SunMetalHybridDevice for MetalGateHybridTestDevice with fn metal_dispose(
 
 ///|
 impl SunMetalHybridDevice for MetalGateHybridTestDevice with fn metal_native_surface(
+  _self,
+) {
+  None
+}
+
+///|
+impl SunMetalHybridDevice for MetalGateHybridTestDevice with fn metal_text_system(
   _self,
 ) {
   None
@@ -219,6 +233,102 @@ test "Metal hybrid renders a supported GPU frame then gates a backdrop-blur fram
   assert_eq(cpu_presented.val, 2)
   assert_eq(session.gpu_recovery_count(), 1)
   assert_eq(session.present_count(), 3)
+  session.dispose()
+}
+
+///|
+/// A device that reports a distinct Metal-side text system, so the session's
+/// measure/draw pairing can be asserted without a real Metal device.
+priv struct MetalTextSystemHybridTestDevice {
+  mut frame_supported : Bool
+  mut submit_calls : Int32
+  mut dispose_calls : Int32
+}
+
+///|
+impl SunMetalHybridDevice for MetalTextSystemHybridTestDevice with fn metal_frame_supported(
+  self,
+  _frame,
+) {
+  self.frame_supported
+}
+
+///|
+impl SunMetalHybridDevice for MetalTextSystemHybridTestDevice with fn metal_resize(
+  _self,
+  _metrics,
+) {
+  ()
+}
+
+///|
+impl SunMetalHybridDevice for MetalTextSystemHybridTestDevice with fn metal_submit(
+  self,
+  _frame,
+) {
+  self.submit_calls = self.submit_calls + 1
+  @render.RenderFrameResult::new(presented=true)
+}
+
+///|
+impl SunMetalHybridDevice for MetalTextSystemHybridTestDevice with fn metal_dispose(
+  self,
+) {
+  self.dispose_calls = self.dispose_calls + 1
+}
+
+///|
+impl SunMetalHybridDevice for MetalTextSystemHybridTestDevice with fn metal_native_surface(
+  _self,
+) {
+  None
+}
+
+///|
+impl SunMetalHybridDevice for MetalTextSystemHybridTestDevice with fn metal_text_system(
+  _self,
+) {
+  Some(
+    @core.TextSystem::new(id="test-metal-text-system", measure=_input => {
+      size: @core.Size::new(width=42.0, height=10.0),
+      baseline: 8.0,
+      caret_positions: [],
+    }),
+  )
+}
+
+///|
+test "Metal hybrid session measures with the GPU text system until fallback, then the CPU one" {
+  let cpu_presented = Ref(0)
+  let device = MetalTextSystemHybridTestDevice::{
+    frame_supported: true,
+    submit_calls: 0,
+    dispose_calls: 0,
+  }
+  let cpu = metal_hybrid_test_cpu(cpu_presented)
+  let hybrid = SunMetalHybridBackend::new_with_device(
+    device as &SunMetalHybridDevice,
+    cpu,
+  )
+  let session = hybrid.to_renderer_session()
+  // While Metal paints, layout must use the same engine that draws.
+  assert_eq(session.text_system().id(), "test-metal-text-system")
+  let first = metal_hybrid_submit(session, metal_hybrid_supported_frame(), 0)
+  assert_true(first.presented)
+  assert_eq(device.submit_calls, 1)
+  assert_eq(session.text_system().id(), "test-metal-text-system")
+
+  // A gate rejection flips the session to the CPU companion, and layout must
+  // follow the engine that will paint from now on.
+  device.frame_supported = false
+  let gated = metal_hybrid_submit(
+    session,
+    metal_hybrid_backdrop_blur_frame(),
+    1,
+  )
+  assert_true(gated.presented)
+  assert_true(session.gpu_fallback_active())
+  assert_eq(session.text_system().id(), "sun-raster-text-system")
   session.dispose()
 }
 

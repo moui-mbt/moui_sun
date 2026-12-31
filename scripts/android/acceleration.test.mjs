@@ -165,9 +165,9 @@ test("package-service readiness wait defaults to and is capped at 60s", () => {
   );
 });
 
-test("pre-install stability wait defaults to 10s and is capped at 15s", () => {
+test("pre-install stability wait defaults to 15s and is capped at 15s", () => {
   assert.deepEqual(runTimeoutSelection("select_stability_timeout", [""]), {
-    timeout: "10",
+    timeout: "15",
     cap: "15",
   });
   assert.equal(
@@ -180,11 +180,11 @@ test("pre-install stability wait defaults to 10s and is capped at 15s", () => {
   );
   assert.equal(
     runTimeoutSelection("select_stability_timeout", ["not-a-number"]).timeout,
-    "10",
+    "15",
   );
   assert.equal(
     runTimeoutSelection("select_stability_timeout", ["0"]).timeout,
-    "10",
+    "15",
   );
 });
 
@@ -380,7 +380,7 @@ printf 'past_deadline=%s\\n' "$(STUB_REMAINING=100 stability_probe_seconds)"
     values.near_deadline === "0" || values.near_deadline === "1",
     `near-deadline probe must stay within the deadline, got ${values.near_deadline}`,
   );
-  assert.equal(values.far_deadline, "5");
+  assert.equal(values.far_deadline, "10");
   assert.equal(values.script_truncated, "3");
   assert.equal(values.past_deadline, "0");
 });
