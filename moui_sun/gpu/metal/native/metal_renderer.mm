@@ -1065,7 +1065,7 @@ int32_t moui_metal_timing_draw(uint64_t context_handle,
     }
     mach_timebase_info_data_t timebase;
     if (mach_timebase_info(&timebase) != KERN_SUCCESS ||
-        timebase.numerator == 0 || timebase.denominator == 0) {
+        timebase.numer == 0 || timebase.denom == 0) {
       return 3;
     }
     moui_metal_ensure_pipelines(context, MTLPixelFormatRGBA8Unorm);
@@ -1126,11 +1126,11 @@ int32_t moui_metal_timing_draw(uint64_t context_handle,
       [texture release];
       return 4;
     }
-    // Metal reports gpuStartTime/gpuEndTime in host uptime seconds. The
+    // Metal reports GPUStartTime/GPUEndTime in host uptime seconds. The
     // duration is the host-seconds delta times 1000; mach_timebase applies to
     // the Mach-clock CPU submit ticks, not to these host-second timestamps.
-    double gpu_start = buffer.gpuStartTime;
-    double gpu_end = buffer.gpuEndTime;
+    double gpu_start = buffer.GPUStartTime;
+    double gpu_end = buffer.GPUEndTime;
     double gpu_ms = (gpu_end - gpu_start) * 1000.0;
     if (!isfinite(gpu_start) || !isfinite(gpu_end) || !isfinite(gpu_ms) ||
         gpu_start <= 0.0 || gpu_end <= gpu_start || gpu_ms <= 0.0) {
@@ -1139,8 +1139,8 @@ int32_t moui_metal_timing_draw(uint64_t context_handle,
       return 2;
     }
     double cpu_ms = (double)(cpu_end - cpu_start) *
-                    (double)timebase.numerator /
-                    (double)timebase.denominator / 1000000.0;
+                    (double)timebase.numer /
+                    (double)timebase.denom / 1000000.0;
     if (cpu_end < cpu_start || !isfinite(cpu_ms) || cpu_ms < 0.0) {
       [buffer release];
       [texture release];
@@ -1149,14 +1149,14 @@ int32_t moui_metal_timing_draw(uint64_t context_handle,
     // Trace layout (little-endian):
     // [0] gpuStartSeconds, [8] gpuEndSeconds, [16] cpuSubmitMs,
     // [24] cpuStartMachTicks, [32] cpuEndMachTicks,
-    // [40] timebase.numerator, [48] timebase.denominator.
+    // [40] timebase.numer, [48] timebase.denom.
     moui_metal_trace_f64(trace, 0, gpu_start);
     moui_metal_trace_f64(trace, 8, gpu_end);
     moui_metal_trace_f64(trace, 16, cpu_ms);
     moui_metal_trace_u64(trace, 24, cpu_start);
     moui_metal_trace_u64(trace, 32, cpu_end);
-    moui_metal_trace_u64(trace, 40, (uint64_t)timebase.numerator);
-    moui_metal_trace_u64(trace, 48, (uint64_t)timebase.denominator);
+    moui_metal_trace_u64(trace, 40, (uint64_t)timebase.numer);
+    moui_metal_trace_u64(trace, 48, (uint64_t)timebase.denom);
     [buffer release];
     [texture release];
     return 1;
