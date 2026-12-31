@@ -19,8 +19,8 @@ The public module names and release versions are pinned:
 | Module | Version | Role |
 |---|---|---|
 | `wzzc-dev/moui` | `0.11.3` | Mooncakes base dependency |
-| `wzzc-dev/moui_sun` | `0.12.1` | CPU raster stack and MoUI-free GPU engine packages (released `0.12.1` over released `0.12.0`) |
-| `wzzc-dev/moui_sun_renderer` | `0.12.1` | MoUI renderer provider and adapter packages (released `0.12.1` over released `0.12.0`) |
+| `wzzc-dev/moui_sun` | `0.12.2` | CPU raster stack and MoUI-free GPU engine packages (unreleased `0.12.2` candidate over released `0.12.1`) |
+| `wzzc-dev/moui_sun_renderer` | `0.12.2` | MoUI renderer provider and adapter packages (unreleased `0.12.2` candidate over released `0.12.1`) |
 | `wzzc-dev/moui_sun/gpu/metal` | internal subpackage | MoUI-free native Metal/CoreText engine ABI exports (handles and wire bytes only) |
 | `wzzc-dev/moui_sun/gpu/vulkan` | internal subpackage | MoUI-free native Vulkan engine ABI exports (handles and wire bytes only) |
 | `wzzc-dev/moui_sun/gpu/gles` | internal subpackage | MoUI-free native GLES/EGL engine ABI exports (handles and wire bytes only) |
@@ -801,13 +801,18 @@ owner-authorized actions in the recorded order outside the release gates.
 
 The owner path is documented in [`CHANGELOG.md`](../CHANGELOG.md),
 [`docs/releases/README.md`](releases/README.md),
+[`docs/releases/0.12.2-checklist.md`](releases/0.12.2-checklist.md),
 [`docs/releases/0.12.1-checklist.md`](releases/0.12.1-checklist.md),
 [`docs/releases/0.12.0-checklist.md`](releases/0.12.0-checklist.md), and
-[`docs/api-stability.md`](api-stability.md). Owner approval for `0.12.1` was
-recorded on 2026-12-30. Both public modules and the renderer/core pin pair
-hold the released `0.12.1` over the released `0.12.0` baseline; the MoUI pin
-remains unchanged at the already-published registry release
-`wzzc-dev/moui@0.11.3`. `0.12.1` was released and published in the
+[`docs/api-stability.md`](api-stability.md). Owner approval for `0.12.2` was
+recorded on 2026-12-31. Both public modules and the renderer/core pin pair
+hold the unreleased `0.12.2` candidate over the released `0.12.1` baseline;
+the MoUI pin remains unchanged at the already-published registry release
+`wzzc-dev/moui@0.11.3`. `0.12.2` remains unpublished, untagged, and not yet
+resolved from Mooncakes. The released `0.12.1` state was verified with the
+exact dependency `wzzc-dev/moui@0.11.3`; the previous release `0.12.0` used
+the exact registry dependency `wzzc-dev/moui@0.11.2` unchanged at that
+release. Owner approval for `0.12.1` was recorded on 2026-12-30. `0.12.1` was released and published in the
 owner-approved order `wzzc-dev/moui_sun` -> `wzzc-dev/moui_sun_renderer`; the
 annotated tag `0.12.1` points to commit
 `ba116e70fc29dee9cca3505f0fd8e3e2d1db9acc`, and GitHub release

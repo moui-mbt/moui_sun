@@ -4,8 +4,16 @@ This directory is the release index for the external MoUI-Sun lab. It defines
 the version policy and the owner-approved release path. It does not publish,
 tag, or create registry releases.
 
-**Current status:** `0.12.1` was released and published to Mooncakes in
-the owner-approved publication order `wzzc-dev/moui_sun` ->
+**Current status:** `0.12.2` is an unreleased patch candidate over the
+released `0.12.1` baseline. Owner approval for `0.12.2` was recorded on
+2026-12-31. Both public modules and the renderer/core pin pair hold the
+unreleased `0.12.2` candidate. The current MoUI pin is the already-published
+registry release `wzzc-dev/moui@0.11.3`. `0.12.2` remains unpublished,
+untagged, and not yet resolved from Mooncakes; its tag commit, release URL,
+publishedAt, and registry verification are pending and unknown until actually
+observed.
+The released `0.12.1` was released and published to Mooncakes in the
+owner-approved publication order `wzzc-dev/moui_sun` ->
 `wzzc-dev/moui_sun_renderer`. Owner approval for `0.12.1` was recorded on
 2026-12-30 (owner instruction on item 617). Both public modules and the
 renderer/core pin pair are `0.12.1` over the released `0.12.0` baseline.
@@ -61,7 +69,11 @@ PR #132 (`34be58a`) merged as `ba116e7` after CI run `52784317960` passed
 all six jobs. The owner-approved patch `0.12.1`, recorded on 2026-12-30, covers the
 Metal CoreText multi-run layout fix (PR #124) and other changes since the
 `0.12.0` boundary; publication, annotated tag, GitHub release, and registry
-verification are observed and recorded in the 0.12.1 checklist.
+verification are observed and recorded in the 0.12.1 checklist. The
+owner-approved patch `0.12.2`, recorded on 2026-12-31, covers the Metal
+hybrid layout measure/draw text-system fix (PR #142) and other changes since
+the `0.12.1` boundary; publication, annotated tag, GitHub release, and
+registry verification remain pending and are recorded only once observed.
 
 ## MoUI-first dependency order
 
@@ -84,6 +96,7 @@ order.
 
 ## Release documents
 
+- [0.12.2 checklist](0.12.2-checklist.md)
 - [0.12.1 checklist](0.12.1-checklist.md)
 - [0.12.0 checklist](0.12.0-checklist.md)
 - [API stability policy](../api-stability.md)
@@ -110,12 +123,13 @@ cannot provide a side-effect-free packaging check.
 
 ## Evidence rule
 
-The released `0.12.1` evidence in
-[0.12.1-checklist.md](0.12.1-checklist.md) and the retained `0.12.0` evidence
-in [0.12.0-checklist.md](0.12.0-checklist.md) are attached to the owner
-release record: tag/commit and GitHub release facts, registry resolution,
-main CI run and job evidence, local gate counts, and every explicit `SKIP:`
-reason. A `SKIP:` is visible evidence of an unavailable check, never a pass. Missing or
+The unreleased `0.12.2` candidate is tracked in
+[0.12.2-checklist.md](0.12.2-checklist.md) and the released `0.12.1`
+evidence in [0.12.1-checklist.md](0.12.1-checklist.md) and the retained
+`0.12.0` evidence in [0.12.0-checklist.md](0.12.0-checklist.md) are
+attached to the owner release record: tag/commit and GitHub release facts,
+registry resolution, main CI run and job evidence, local gate counts, and
+every explicit `SKIP:` reason. A `SKIP:` is visible evidence of an unavailable check, never a pass. Missing or
 unsupported device evidence keeps the corresponding maturity status `partial`
 or `unknown`; no capability is promoted by the release. Post-release docs are
 updated only from verified registry, tag, release, and CI facts.
