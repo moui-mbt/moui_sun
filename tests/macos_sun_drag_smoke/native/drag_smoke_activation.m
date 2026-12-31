@@ -5,10 +5,13 @@
 // `drag_smoke_activation_fallback.c` defines the same C ABI on non-macOS hosts.
 //
 // Called from MoUI's `on_ready` callback on the AppKit main thread. It makes a
-// verified activation/key attempt and, when the primary window is not yet key,
-// installs a bounded main-thread retry timer. A no-focus result writes an
-// explicit desktop-unavailable diagnostic to stderr, flushes it, and stops the
-// AppKit run loop so the smoke exits cleanly without emitting a frames marker.
+// verified activation/key attempt and installs a bounded main-thread monitor.
+// The monitor keeps re-activating after an initial key grant whenever the app
+// is inactive or the primary window loses key/visibility, so MoUI receives a
+// fresh BecomeKey (`Focused(true)`) and the drag loop can resume. If no key is
+// ever granted, the original 30s desktop-unavailable path stops the app
+// cleanly. If key was granted but the smoke does not finish by the retention
+// budget, a distinct retention-failure diagnostic stops the app cleanly.
 
 #import <AppKit/AppKit.h>
 #include "moonbit.h"
@@ -17,12 +20,20 @@
 #include <stdio.h>
 
 static const NSTimeInterval moui_drag_smoke_activation_timeout_seconds = 30.0;
+static const NSTimeInterval moui_drag_smoke_retention_timeout_seconds = 95.0;
 static const NSTimeInterval moui_drag_smoke_activation_retry_interval_seconds = 0.25;
+static const unsigned int moui_drag_smoke_focus_diagnostic_limit = 20;
 static NSString *const moui_drag_smoke_window_title = @"MoUI Slider Drag Smoke";
 
 static NSTimer *g_moui_drag_smoke_activation_timer = nil;
 static NSTimeInterval g_moui_drag_smoke_activation_started_at = 0.0;
 static unsigned int g_moui_drag_smoke_activation_attempts = 0;
+static BOOL g_moui_drag_smoke_key_ever_granted = NO;
+static BOOL g_moui_drag_smoke_focus_lost = NO;
+static unsigned int g_moui_drag_smoke_focus_losses = 0;
+static unsigned int g_moui_drag_smoke_reacquisitions = 0;
+static unsigned int g_moui_drag_smoke_focus_diagnostics_emitted = 0;
+static unsigned int g_moui_drag_smoke_focus_diagnostics_suppressed = 0;
 
 static void moui_drag_smoke_write_stderr(const char *line) {
   if (line == nil) {
@@ -55,6 +66,47 @@ static NSWindow *moui_drag_smoke_find_primary_window(NSApplication *application)
     }
   }
   return fallback;
+}
+
+static void moui_drag_smoke_observe(
+  NSApplication *application,
+  NSWindow **primary_out,
+  BOOL *active_out,
+  BOOL *visible_out,
+  BOOL *keyed_out
+) {
+  if (primary_out != NULL) {
+    *primary_out = nil;
+  }
+  if (active_out != NULL) {
+    *active_out = NO;
+  }
+  if (visible_out != NULL) {
+    *visible_out = NO;
+  }
+  if (keyed_out != NULL) {
+    *keyed_out = NO;
+  }
+  if (application == nil) {
+    return;
+  }
+  NSWindow *primary = moui_drag_smoke_find_primary_window(application);
+  BOOL active = [application isActive];
+  BOOL visible = primary != nil && [primary isVisible];
+  BOOL keyed = primary != nil && [primary isKeyWindow] &&
+               [application keyWindow] == primary;
+  if (primary_out != NULL) {
+    *primary_out = primary;
+  }
+  if (active_out != NULL) {
+    *active_out = active;
+  }
+  if (visible_out != NULL) {
+    *visible_out = visible;
+  }
+  if (keyed_out != NULL) {
+    *keyed_out = keyed;
+  }
 }
 
 static BOOL moui_drag_smoke_activate_once(
@@ -100,12 +152,19 @@ static BOOL moui_drag_smoke_activate_once(
     [primary makeKeyAndOrderFront:nil];
   }
 
-  BOOL active = [application isActive];
-  BOOL visible = primary != nil && [primary isVisible];
-  BOOL keyed = primary != nil && [primary isKeyWindow] &&
-               [application keyWindow] == primary;
+  BOOL active = NO;
+  BOOL visible = NO;
+  BOOL keyed = NO;
+  NSWindow *observed_primary = nil;
+  moui_drag_smoke_observe(
+    application,
+    &observed_primary,
+    &active,
+    &visible,
+    &keyed
+  );
   if (primary_out != NULL) {
-    *primary_out = primary;
+    *primary_out = observed_primary;
   }
   if (active_out != NULL) {
     *active_out = active;
@@ -117,6 +176,111 @@ static BOOL moui_drag_smoke_activate_once(
     *key_out = keyed;
   }
   return keyed;
+}
+
+static void moui_drag_smoke_emit_focus_lost(
+  NSWindow *primary,
+  BOOL active,
+  BOOL visible,
+  BOOL keyed,
+  NSTimeInterval elapsed_seconds
+) {
+  if (g_moui_drag_smoke_focus_diagnostics_emitted >=
+      moui_drag_smoke_focus_diagnostic_limit) {
+    g_moui_drag_smoke_focus_diagnostics_suppressed += 1;
+    return;
+  }
+  char line[512];
+  snprintf(
+    line,
+    sizeof(line),
+    "MoUI macOS drag smoke focus retention: lost focus at %.0f ms "
+    "(attempts=%u active=%d primary_found=%d primary_visible=%d "
+    "primary_key=%d)\n",
+    elapsed_seconds * 1000.0,
+    g_moui_drag_smoke_activation_attempts,
+    active ? 1 : 0,
+    primary != nil ? 1 : 0,
+    visible ? 1 : 0,
+    keyed ? 1 : 0
+  );
+  g_moui_drag_smoke_focus_diagnostics_emitted += 1;
+  moui_drag_smoke_write_stderr(line);
+}
+
+static void moui_drag_smoke_emit_focus_reacquired(
+  NSWindow *primary,
+  BOOL active,
+  BOOL visible,
+  BOOL keyed,
+  NSTimeInterval elapsed_seconds
+) {
+  if (g_moui_drag_smoke_focus_diagnostics_emitted >=
+      moui_drag_smoke_focus_diagnostic_limit) {
+    g_moui_drag_smoke_focus_diagnostics_suppressed += 1;
+    return;
+  }
+  char line[512];
+  snprintf(
+    line,
+    sizeof(line),
+    "MoUI macOS drag smoke focus retention: reacquired focus at %.0f ms "
+    "(attempts=%u active=%d primary_found=%d primary_visible=%d "
+    "primary_key=%d)\n",
+    elapsed_seconds * 1000.0,
+    g_moui_drag_smoke_activation_attempts,
+    active ? 1 : 0,
+    primary != nil ? 1 : 0,
+    visible ? 1 : 0,
+    keyed ? 1 : 0
+  );
+  g_moui_drag_smoke_focus_diagnostics_emitted += 1;
+  moui_drag_smoke_write_stderr(line);
+}
+
+static void moui_drag_smoke_emit_retention_failure(
+  NSWindow *primary,
+  BOOL active,
+  BOOL visible,
+  BOOL keyed,
+  NSTimeInterval elapsed_seconds
+) {
+  char line[512];
+  snprintf(
+    line,
+    sizeof(line),
+    "MoUI macOS drag smoke focus retention failed: smoke did not complete "
+    "within %.0f ms (attempts=%u active=%d primary_found=%d "
+    "primary_visible=%d primary_key=%d key_granted=%d focus_losses=%u "
+    "reacquisitions=%u diagnostics_suppressed=%u)\n",
+    elapsed_seconds * 1000.0,
+    g_moui_drag_smoke_activation_attempts,
+    active ? 1 : 0,
+    primary != nil ? 1 : 0,
+    visible ? 1 : 0,
+    keyed ? 1 : 0,
+    g_moui_drag_smoke_key_ever_granted ? 1 : 0,
+    g_moui_drag_smoke_focus_losses,
+    g_moui_drag_smoke_reacquisitions,
+    g_moui_drag_smoke_focus_diagnostics_suppressed
+  );
+  moui_drag_smoke_write_stderr(line);
+}
+
+static void moui_drag_smoke_emit_retention_schedule_failure(
+  NSTimeInterval elapsed_seconds
+) {
+  char line[512];
+  snprintf(
+    line,
+    sizeof(line),
+    "MoUI macOS drag smoke focus retention failed: cannot schedule "
+    "key-window retention monitor after key grant within %.0f ms "
+    "(attempts=%u key_granted=1)\n",
+    elapsed_seconds * 1000.0,
+    g_moui_drag_smoke_activation_attempts
+  );
+  moui_drag_smoke_write_stderr(line);
 }
 
 static void moui_drag_smoke_emit_timeout(
@@ -149,6 +313,20 @@ static void moui_drag_smoke_emit_exception(
     exception != nil && exception.name != nil
       ? exception.name.UTF8String
       : "unknown";
+  if (g_moui_drag_smoke_key_ever_granted) {
+    char line[512];
+    snprintf(
+      line,
+      sizeof(line),
+      "MoUI macOS drag smoke focus retention failed: reactivation "
+      "exception after key grant within %.0f ms (attempts=%u exception=%s)\n",
+      elapsed_seconds * 1000.0,
+      g_moui_drag_smoke_activation_attempts,
+      exception_name
+    );
+    moui_drag_smoke_write_stderr(line);
+    return;
+  }
   fprintf(
     stderr,
     "MoUI macOS drag smoke desktop unavailable: NSApplication activation "
@@ -184,7 +362,7 @@ static void moui_drag_smoke_stop_application(NSApplication *application) {
   }
 }
 
-static BOOL moui_drag_smoke_schedule_retry(NSApplication *application) {
+static BOOL moui_drag_smoke_schedule_monitor(NSApplication *application) {
   if (g_moui_drag_smoke_activation_timer != nil) {
     [g_moui_drag_smoke_activation_timer invalidate];
     g_moui_drag_smoke_activation_timer = nil;
@@ -201,30 +379,107 @@ static BOOL moui_drag_smoke_schedule_retry(NSApplication *application) {
                          if (g_moui_drag_smoke_activation_timer == nil) {
                            return;
                          }
-                         g_moui_drag_smoke_activation_attempts += 1;
+                         NSTimeInterval elapsed =
+                           [[NSProcessInfo processInfo] systemUptime] -
+                           g_moui_drag_smoke_activation_started_at;
+                         if (!g_moui_drag_smoke_key_ever_granted) {
+                           g_moui_drag_smoke_activation_attempts += 1;
+                           NSWindow *primary = nil;
+                           BOOL active = NO;
+                           BOOL visible = NO;
+                           BOOL keyed = NO;
+                           BOOL keyed_now = moui_drag_smoke_activate_once(
+                             application,
+                             &primary,
+                             &active,
+                             &visible,
+                             &keyed
+                           );
+                           if (keyed_now) {
+                             g_moui_drag_smoke_key_ever_granted = YES;
+                             moui_drag_smoke_emit_activation_success();
+                             return;
+                           }
+                           if (elapsed >=
+                               moui_drag_smoke_activation_timeout_seconds) {
+                             moui_drag_smoke_emit_timeout(
+                               primary,
+                               active,
+                               visible,
+                               keyed,
+                               elapsed
+                             );
+                             [fired_timer invalidate];
+                             g_moui_drag_smoke_activation_timer = nil;
+                             moui_drag_smoke_stop_application(application);
+                           }
+                           return;
+                         }
                          NSWindow *primary = nil;
                          BOOL active = NO;
                          BOOL visible = NO;
                          BOOL keyed = NO;
-                         BOOL keyed_now = moui_drag_smoke_activate_once(
+                         moui_drag_smoke_observe(
                            application,
                            &primary,
                            &active,
                            &visible,
                            &keyed
                          );
-                         if (keyed_now) {
-                           [fired_timer invalidate];
-                           g_moui_drag_smoke_activation_timer = nil;
-                           moui_drag_smoke_emit_activation_success();
-                           return;
+                         if (active && visible && keyed) {
+                           if (g_moui_drag_smoke_focus_lost) {
+                             g_moui_drag_smoke_focus_lost = NO;
+                             g_moui_drag_smoke_reacquisitions += 1;
+                             moui_drag_smoke_emit_focus_reacquired(
+                               primary,
+                               active,
+                               visible,
+                               keyed,
+                               elapsed
+                             );
+                           }
+                         } else {
+                           if (!g_moui_drag_smoke_focus_lost) {
+                             g_moui_drag_smoke_focus_lost = YES;
+                             g_moui_drag_smoke_focus_losses += 1;
+                             moui_drag_smoke_emit_focus_lost(
+                               primary,
+                               active,
+                               visible,
+                               keyed,
+                               elapsed
+                             );
+                           }
+                           g_moui_drag_smoke_activation_attempts += 1;
+                           BOOL keyed_now = moui_drag_smoke_activate_once(
+                             application,
+                             &primary,
+                             &active,
+                             &visible,
+                             &keyed
+                           );
+                           if (keyed_now) {
+                             g_moui_drag_smoke_focus_lost = NO;
+                             g_moui_drag_smoke_reacquisitions += 1;
+                             moui_drag_smoke_emit_focus_reacquired(
+                               primary,
+                               active,
+                               visible,
+                               keyed,
+                               elapsed
+                             );
+                           }
                          }
-                         NSTimeInterval elapsed =
-                           [[NSProcessInfo processInfo] systemUptime] -
-                           g_moui_drag_smoke_activation_started_at;
                          if (elapsed >=
-                             moui_drag_smoke_activation_timeout_seconds) {
-                           moui_drag_smoke_emit_timeout(
+                             moui_drag_smoke_retention_timeout_seconds) {
+                           moui_drag_smoke_observe(
+                             application,
+                             &primary,
+                             &active,
+                             &visible,
+                             &keyed
+                           );
+                           moui_drag_smoke_emit_retention_failure(
                              primary,
                              active,
                              visible,
@@ -269,6 +524,12 @@ int32_t moui_macos_drag_smoke_activate_primary_window(void) {
     g_moui_drag_smoke_activation_timer = nil;
   }
   g_moui_drag_smoke_activation_attempts = 0;
+  g_moui_drag_smoke_key_ever_granted = NO;
+  g_moui_drag_smoke_focus_lost = NO;
+  g_moui_drag_smoke_focus_losses = 0;
+  g_moui_drag_smoke_reacquisitions = 0;
+  g_moui_drag_smoke_focus_diagnostics_emitted = 0;
+  g_moui_drag_smoke_focus_diagnostics_suppressed = 0;
   g_moui_drag_smoke_activation_started_at =
     [[NSProcessInfo processInfo] systemUptime];
   NSApplication *application = nil;
@@ -294,10 +555,19 @@ int32_t moui_macos_drag_smoke_activate_primary_window(void) {
       &keyed
     );
     if (keyed_now) {
+      g_moui_drag_smoke_key_ever_granted = YES;
       moui_drag_smoke_emit_activation_success();
+      if (!moui_drag_smoke_schedule_monitor(application)) {
+        NSTimeInterval elapsed =
+          [[NSProcessInfo processInfo] systemUptime] -
+          g_moui_drag_smoke_activation_started_at;
+        moui_drag_smoke_emit_retention_schedule_failure(elapsed);
+        moui_drag_smoke_stop_application(application);
+        return -1;
+      }
       return 1;
     }
-    if (!moui_drag_smoke_schedule_retry(application)) {
+    if (!moui_drag_smoke_schedule_monitor(application)) {
       NSTimeInterval elapsed =
         [[NSProcessInfo processInfo] systemUptime] -
         g_moui_drag_smoke_activation_started_at;
