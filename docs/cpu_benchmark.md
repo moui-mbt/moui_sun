@@ -5149,3 +5149,290 @@ contamination remains disclosed rather than corrected; balanced power mode
 was recorded as requested/observed; no hardware-GPU or competitor comparison
 was performed; and CI state at PR opening must be reported honestly rather
 than claimed as passed.
+
+## CPU rect/clip Candidate 1 Phase 2: per-Canvas `SunSolidLerp` cache (experiment-only, rejected, rolled back)
+
+This experiment-only slice was dispatched to item 610 as the sole paired-timing
+owner for rect/clip Candidate 1 after the Round 20 G1/L1 worker settled. Source
+audit: `/tmp/sun-cpu-rect-clip-attribution.md`. The candidate was the single
+byte-exact Candidate 1: cache the per-Canvas 768-entry `SunSolidLerp` table
+used by translucent `fill_span_shape`, keyed by the exact `(r, g, b, a)` paint
+bytes and rebuilt only on a key/length mismatch. Candidate 2 (translucent rect
+`opaque_table` reuse) was out of scope; `rect` is not a target. The only target
+scene was `clip`; the other eight scenes (`rect`, `rounded`, `gradient`,
+`shadow`, `text`, `image`, `transform`, `layer`) were non-target guardrails.
+No per-scene shortcut, approximation, fast-math, global table, benchmark
+checksum special case, or predicate weakening was applied. Fail-closed
+predicates, per-Canvas ownership, alpha-byte key distinction, and the separate
+`fill_path` `with_alpha` key space were preserved.
+
+Fresh `origin/main` fetched at timing was
+`acc9bb467b2064b569204d518ddd2aa26f5c18e0` (PR #147 Metal glyph quads), and
+remained unchanged through the pre-fetch check; no CPU scene delta was found
+and no rebase was needed. The candidate commit was
+`75c3769e9adfbebf73a4a7fde53b62602bb07838` (`perf(graphics): cache per-Canvas
+SunSolidLerp table in fill_span_shape`), descending from `acc9bb4`. Its
+verified diff changed exactly three files: `moui_sun/graphics/canvas.mbt`
+(+25), `moui_sun/graphics/canvas_shape_coverage.mbt` (+38/-1), and
+`moui_sun/graphics/canvas_shape_solid_lerp_cache_wbtest.mbt` (+181), total
+243 insertions and 1 deletion; exported diff SHA-256
+`9e5c4492522006d56229c1a8dcc17df6297ae43a82856ad30d292d18b86edc15`.
+Detached measurement worktrees were created in the unique directory
+`/tmp/solidlerp-phase2/`: `prewt` at exact base `acc9bb4` and `postwt` at exact
+candidate `75c3769`, without reusing another worker's active worktree.
+
+Correctness evidence was recorded before timing at
+`/tmp/solidlerp-phase2/checks/correctness-evidence.md` (SHA-256
+`ec7eb83f698d771c14bb960ad88e55f7c22af46abb03c233ccec8844e08cf20c`,
+recorded `2026-12-31T21:01:53Z`). All correctness gates passed on the
+candidate before any paired timing: native graphics debug and release
+`719/719` each; the six dedicated cache whitebox tests `6/6`; portable target
+checks native/wasm-gc/js/wasm/llvm `0` errors each (existing warnings
+`194/60/60/60/60`; plain `moon check` `0` errors); renderer suite `228/228`;
+golden suite `4/4`; Sun CPU smoke (debug and release, twice each) and Skia
+adapter smoke (twice) retained valid reports with zero unsupported commands
+and repeat-identical checksums; Node tests `85/85` (paired-lab stats/runner/
+validator, Android native-stub assertions, closure/readiness); release
+closure PASS; release readiness PASS; `moon fmt --check` PASS (567 tasks);
+and `git diff --check acc9bb4..75c3769` PASS (empty). The candidate preserved
+per-Canvas ownership, exact alpha-byte keys (`191`/`192`), reuse/rebuild/return
+behavior, the one-table repeated-shape case, `fill_path` key-space separation,
+and non-opaque-destination fail-closed behavior.
+
+All nine scene checksums were byte-identical to PR #88 on both sides in all
+eight paired reports and repeated identically across reports:
+
+| Scene | Sun checksum | Skia checksum |
+| --- | --- | --- |
+| `rect` | `fnv1a32:1441775045` | `skia-fnv1a32:1614474181` |
+| `rounded` | `fnv1a32:4159197229` | `skia-fnv1a32:3405860623` |
+| `gradient` | `fnv1a32:1248592228` | `skia-fnv1a32:2385483372` |
+| `shadow` | `fnv1a32:1010380470` | `skia-fnv1a32:3664301760` |
+| `text` | `fnv1a32:3370805912` | `skia-fnv1a32:2202395925` |
+| `image` | `fnv1a32:2153114261` | `skia-fnv1a32:3884442885` |
+| `clip` | `fnv1a32:753448133` | `skia-fnv1a32:1201394245` |
+| `transform` | `fnv1a32:1044765007` | `skia-fnv1a32:2190809700` |
+| `layer` | `fnv1a32:1582491690` | `skia-fnv1a32:2336061255` |
+
+Paired timing was predeclared before any report was collected at
+`2026-12-31T21:10:18Z` in
+`/tmp/solidlerp-phase2/paired/predeclaration.md` (SHA-256
+`98dc0d71fce78ab1340f55500a0710b5ae9cc562beaeb482664c5cef72d05bd8`). Four
+fresh pre reports ran at exact base
+`acc9bb467b2064b569204d518ddd2aa26f5c18e0` and four fresh post reports at
+exact candidate `75c3769e9adfbebf73a4a7fde53b62602bb07838`, with protocol
+warmup 1, samples 7, iterations 1, `--rounds 1`, 512x512 scenes at scale 1,
+native `--release`, four paired rounds per phase and 28 raw samples per scene
+per side. Sun/Skia order alternated (Sun-first for reports 1/3, Skia-first for
+2/4) via the established temporary `PAIRED_ORDER=skia-first` parity toggle;
+the retained patch is
+`/tmp/solidlerp-phase2/paired/order-toggle.patch` (SHA-256
+`3621664bbc78a40c57dbe3e6c6c7b8b4d869b8b84b883af67d9342af9470072f`) and was
+applied to the harness in both measurement worktrees only. Patched harness
+SHA-256 was `dc84befa5d2f9c193c26003d0cd0a78e7df5521927e567abd2ddc522b01c10ee`
+in both worktrees; the toggle was reverted before delivery, leaving harness
+SHA-256 `760e17e0c037aee3a1577371a5dfb50e640502ec88367ca0e762e62f07d0cd43`
+and clean status in both worktrees. Reports retained `interleaving:
+alternating` metadata, and each load log recorded the observed order matching
+the predeclared sequence.
+
+The Skia package label was `dev-6d73578a36` at commit
+`6d73578a36506d10bc044e920cc71037982e481d`; adapter SHA-256
+`86db112f1d041a7963530b62c93f6c9fce46d07308ddc086431b47c8cfe9c85e` matched
+all eight runs and was verified in both measurement worktrees. Host labels
+were verified fresh rather than copied: Linux x86_64, Ubuntu 24.04.3 LTS,
+kernel `6.8.0-147-generic`, CPU model `Intel(R) Xeon(R) Gold 5218 CPU @
+2.30GHz` (32 online CPUs, 2 sockets x 16 cores x 1 thread), supplied runner
+labels `Intel Xeon Gold 5218 at 2.30 GHz`, GPU `none`, and power mode
+`balanced`. Power-mode disclosure: `/sys/firmware/acpi/platform_profile` is
+absent and `pm_profile` reads `0`; `balanced` is a requested protocol label,
+not verified hardware power telemetry. `presentMs` was `null` and unmeasured
+on both Sun and Skia in every report; no measured-`presentMs` claim is made.
+
+All eight reports validated through the pinned lab validator
+`benchmarks/paired/lab/validate-paired.mjs` as `status: measured` and
+`gate: fail`, with logs retained under `/tmp/solidlerp-phase2/validate/`.
+The pinned validator's documented `--strict-json-schema` flag is not
+implemented, so only ordinary pinned-validator validation was run and no
+strict-schema pass is claimed. The predeclared analyzer
+`/tmp/solidlerp-phase2/analyze.mjs` (SHA-256
+`2a1f27853190340b869211c1eb4df57ce0b1ec0a20b63ef730e532c42cad5e8d`) reported
+zero validation, checksum, repeat, metadata, observed-order, `presentMs`,
+unsupported-command, correctness, or missing-evidence problems before
+evaluating performance gates: all 72 Sun and 72 Skia scene observations
+matched the PR #88 baselines and repeated byte-identically, every side had
+zero unsupported commands and `correctnessGate: passed`, every report had
+seven samples per scene, and all identities/hashes/order markers matched.
+
+The predeclared clean-pool rule fixed before outcomes excluded a Sun
+scene-run only when that run's scene median exceeded `1.3x` the combined
+eight-run batch median for that scene (median of the four pre and four post
+per-run Sun scene medians). Raw pools used all four runs per phase; clean
+pools retained runs per scene, using the median of retained run medians for
+MoM and nearest-rank pooled p95 over retained raw samples; matched Skia pools
+retained all runs. Combined batch median / exclusion threshold values were:
+`rect 0.549345 / 0.714148`, `rounded 4.900244 / 6.370318`, `gradient
+6.934738 / 9.015159`, `shadow 8.315797 / 10.810535`, `text 0.869022 /
+1.129728`, `image 6.028986 / 7.837682`, `clip 1.461602 / 1.900083`,
+`transform 4.170738 / 5.421959`, and `layer 5.747613 / 7.471898`.
+
+One exclusion was made by the predeclared rule: `shadow` pre3 had scene
+median `14.239779` ms, exceeding the batch median `8.315797` ms by
+`1.712377x` above the `10.810535` ms threshold. No other Sun scene-run
+exceeded its threshold, and no exclusion was chosen after seeing a favorable
+result. Accordingly, raw and clean pools are identical (`4/28` each) for every
+scene except `shadow` pre, whose raw pool is `4/28` (median `8.315797`,
+p95 `14.470616`) and clean pool is `3/21` (median `8.276423`, p95 `8.459037`).
+
+Raw and clean Sun pools (MoM / pooled p95 in ms; all counts are `4/28`
+unless shown):
+
+| Scene | Raw pre | Raw post | Clean pre | Clean post |
+| --- | --- | --- | --- | --- |
+| `rect` | `0.549345 / 0.656809` | `0.552007 / 0.862127` | `0.549345 / 0.656809` | `0.552007 / 0.862127` |
+| `rounded` | `4.886902 / 5.394208` | `4.900244 / 5.620635` | `4.886902 / 5.394208` | `4.900244 / 5.620635` |
+| `gradient` | `6.800757 / 7.041804` | `7.020805 / 7.461144` | `6.800757 / 7.041804` | `7.020805 / 7.461144` |
+| `shadow` | `8.315797 / 14.470616` | `8.282277 / 10.208877` | `8.276423 / 8.459037` (`3/21`) | `8.282277 / 10.208877` |
+| `text` | `0.863724 / 1.053091` | `0.869022 / 1.166306` | `0.863724 / 1.053091` | `0.869022 / 1.166306` |
+| `image` | `6.131379 / 6.551300` | `5.909068 / 6.355690` | `6.131379 / 6.551300` | `5.909068 / 6.355690` |
+| `clip` | `1.532696 / 1.777306` | `1.350667 / 1.555691` | `1.532696 / 1.777306` | `1.350667 / 1.555691` |
+| `transform` | `4.170738 / 4.423584` | `4.202790 / 4.649267` | `4.170738 / 4.423584` | `4.202790 / 4.649267` |
+| `layer` | `5.686810 / 5.890802` | `5.747613 / 6.544972` | `5.686810 / 5.890802` | `5.747613 / 6.544972` |
+
+Matched Skia pools retained all eight runs per phase (`4/28` pre and `4/28`
+post) and used the same nearest-rank pooled p95:
+
+| Scene | Pre Skia MoM / p95 | Post Skia MoM / p95 | Post clean-Sun / pooled-Skia p95 |
+| --- | --- | --- | --- |
+| `rect` | `0.573605 / 0.988418` | `0.554744 / 0.942665` | `0.914563x` |
+| `rounded` | `1.966017 / 2.127277` | `2.004840 / 2.152072` | `2.611732x` |
+| `gradient` | `5.784647 / 6.261586` | `5.835541 / 6.236960` | `1.196279x` |
+| `shadow` | `28.943759 / 31.084486` | `28.977317 / 30.540075` | `0.334278x` |
+| `text` | `1.030965 / 1.424562` | `1.075377 / 1.327356` | `0.878669x` |
+| `image` | `6.091794 / 8.372338` | `6.056814 / 6.512344` | `0.975945x` |
+| `clip` | `1.438150 / 1.574027` | `1.453738 / 1.494213` | `1.041144x` |
+| `transform` | `1.516771 / 1.621451` | `1.518660 / 1.551994` | `2.995673x` |
+| `layer` | `6.241102 / 6.634045` | `6.290893 / 6.574089` | `0.995571x` |
+
+Target `clip` gates used clean pools. Own-pre incremental gates passed: clean
+post MoM `1.350667` against clean pre `1.532696` was `0.881236x` (`-11.88%`),
+inside the `<= 0.95x` incremental ceiling `1.456061` and the `<= 1.05x`
+absolute ceiling `1.609331`; clean post pooled p95 `1.555691` against clean
+pre `1.777306` was `0.875308x` (`-12.47%`), inside `<= 0.95x` (`1.688441`)
+and `<= 1.05x` (`1.866171`). The PR #88-derived MoM ceiling passed: baseline
+`1.433` ms x 0.95 = `1.361350` ms, and post clean MoM `1.350667` met it.
+The matched post-clean-Sun / pooled-post-Skia p95 ratio was
+`1.555691 / 1.494213 = 1.041144x`, passing the `<= 1.1x` ADR 0084 target
+ratio.
+
+The sole failing gate was the PR #88-derived incremental pooled-p95 ceiling.
+The committed PR #88 evidence has clip run p95s `1.417396` and `1.555862` over
+seven samples each; the nearest-rank p95 over the 14 pooled Sun samples is
+`1.555862` ms (rounded docs label `1.556`). The predeclared `0.95x` ceiling is
+therefore `1.478069` ms (rounded `1.478`), explicitly correcting the stale
+Round 20 table value `1.640`, which committed PR #88 evidence does not support
+and which was not used. Post-clean clip pooled p95 `1.555691` exceeded
+`1.478069` (`1.052516x` the ceiling; `0.999890x` the PR #88 baseline, only
+`-0.01%` versus baseline and not the required 5% improvement). This is the
+only gate failure recorded by the analyzer, which exited `1` with
+`SPEC_GATES_PASS=false`.
+
+The eight non-target scenes each passed both their own fresh-pre `+5%` clean
+MoM guardrail and their PR #88 `+5%` clean MoM guardrail:
+
+| Scene | Clean post MoM | Own-pre `+5%` limit | Own-pre gate | PR #88 baseline | PR #88 `+5%` limit | PR #88 gate |
+| --- | ---: | ---: | --- | ---: | ---: | --- |
+| `rect` | `0.552007` | `0.576812` | pass | `0.660` | `0.693000` | pass |
+| `rounded` | `4.900244` | `5.131247` | pass | `4.679` | `4.912950` | pass |
+| `gradient` | `7.020805` | `7.140794` | pass | `9.199` | `9.658950` | pass |
+| `shadow` | `8.282277` | `8.690244` | pass | `8.276` | `8.689800` | pass |
+| `text` | `0.869022` | `0.906910` | pass | `0.859` | `0.901950` | pass |
+| `image` | `5.909068` | `6.437948` | pass | `6.160` | `6.468000` | pass |
+| `transform` | `4.202790` | `4.379275` | pass | `4.271` | `4.484550` | pass |
+| `layer` | `5.747613` | `5.971151` | pass | `8.614` | `9.044700` | pass |
+
+Incidental non-target clean MoM drifts versus own fresh pre were honestly
+recorded as: `rect` `1.004846x` (+0.48%), `rounded` `1.002730x` (+0.27%),
+`gradient` `1.032357x` (+3.24%), `shadow` `1.000707x` (+0.07%), `text`
+`1.006134x` (+0.61%), `image` `0.963742x` (-3.63%), `transform` `1.007685x`
+(+0.77%), and `layer` `1.010692x` (+1.07%). None was promoted as a target
+pass; `clip` was the only target.
+
+All eight reports had overall ADR gate status `fail`; per-run matched-Skia
+scene ratios and statuses were:
+
+| Run | Failing scene ratios (`> 1.1x`) | Passing scene ratios (`<= 1.1x`) |
+| --- | --- | --- |
+| pre1 | `rounded 2.744936x`, `gradient 1.211190x`, `transform 2.470827x` | `rect 0.547289x`, `shadow 0.289056x`, `text 0.911643x`, `image 0.929972x`, `clip 0.975523x`, `layer 0.952994x` |
+| pre2 | `rounded 2.559436x`, `gradient 1.164229x`, `text 1.146557x`, `clip 1.367762x`, `transform 2.905112x` | `rect 0.715113x`, `shadow 0.290834x`, `image 1.098848x`, `layer 0.834967x` |
+| pre3 | `rounded 2.508795x`, `gradient 1.205914x`, `transform 2.657674x` | `rect 0.576745x`, `shadow 0.451243x`, `text 0.987307x`, `image 0.759499x`, `clip 1.011773x`, `layer 0.865283x` |
+| pre4 | `rounded 2.170342x`, `clip 1.120600x`, `transform 2.697575x` | `rect 0.603627x`, `gradient 1.058964x`, `shadow 0.261473x`, `text 0.689724x`, `image 1.017357x`, `layer 0.887965x` |
+| post1 | `rounded 2.235421x`, `clip 1.342345x`, `transform 3.323718x`, `layer 1.172236x` | `rect 0.902318x`, `gradient 1.092124x`, `shadow 0.282784x`, `text 0.909841x`, `image 0.985943x` |
+| post2 | `rounded 2.180209x`, `gradient 1.268004x`, `text 1.149340x`, `transform 2.682417x` | `rect 0.761170x`, `shadow 0.286916x`, `image 0.966771x`, `clip 0.989624x`, `layer 0.896536x` |
+| post3 | `rounded 2.850238x`, `gradient 1.292688x`, `transform 2.937365x` | `rect 0.834225x`, `shadow 0.381045x`, `text 1.004485x`, `image 0.954661x`, `clip 0.989749x`, `layer 0.888130x` |
+| post4 | `rounded 2.476735x`, `gradient 1.205228x`, `transform 2.633562x` | `rect 0.643359x`, `shadow 0.289843x`, `text 0.702037x`, `image 0.964615x`, `clip 0.944015x`, `layer 0.990848x` |
+
+The collection window was `2026-12-31T21:12:15Z` through
+`2026-12-31T21:13:08Z` (`2027-01-01T05:12:15-05:13:08+08:00`
+Asia/Shanghai): pre1 ran `21:12:15-21:12:51Z` (first launch/build), pre2
+`21:12:51-21:12:53Z`, pre3 `21:12:53-21:12:56Z`, pre4 `21:12:56-21:12:58Z`;
+post1 `21:12:58-21:13:01Z`, post2 `21:13:01-21:13:03Z`, post3
+`21:13:03-21:13:05Z`, and post4 `21:13:05-21:13:08Z`. All eight runs exited
+`0` and no timed run was deleted. The host was not quiet (32 online CPUs);
+four-point `/proc/loadavg` snapshots (before, early during, late during,
+after) plus a 0.5-second stream were retained per run under
+`/tmp/solidlerp-phase2/load/`. Snapshot ranges were pre1 `1.34-1.39` before/
+early/late with `1.91` after; pre2-pre3 around `2.08`; pre4 `2.08` to `2.31`;
+post runs `2.26-2.31` throughout. Persistent unrelated load included
+`census.exe` around `99.9%` of one core, a defunct `qemu-system-x86` entry
+around `38.7%` cumulative CPU, Orca `MainThread` around `14.6%`, `magpie`
+around `6.8%`, and several Codex/Claude app servers. Own measurement
+processes appeared as expected (`moon`/`cpu_bench.exe` and `skia_bench`), and
+shared-host load rose during the batch; contamination was disclosed rather
+than corrected, no unrelated process was killed, and no quiet-host or
+corrected-pollution claim is made.
+
+**Acceptance verdict: CPU rect/clip Candidate 1 Phase 2 is rejected and
+rolled back.** Correctness, all checksum identities and repeats, validation,
+metadata, order, `presentMs` nullity, zero unsupported commands, own-pre clip
+incremental and absolute MoM/p95 gates, PR #88 clip MoM ceiling, matched-Skia
+clip p95 ratio, and all eight non-target own-pre and PR #88 guardrails passed.
+The sole failing gate was the PR #88-derived clip incremental pooled-p95
+ceiling (`1.555691` post clean versus `1.478069` ceiling). Under the
+fail-closed rule, production code and tests were completely reverted; branch
+`wzzc-dev/feat-sun-solidlerp-table` was reset hard to fresh base
+`acc9bb467b2064b569204d518ddd2aa26f5c18e0`, and `git diff` now contains only
+this docs-only rejection record. The rejected candidate remains detached at
+`/tmp/solidlerp-phase2/postwt` (commit
+`75c3769e9adfbebf73a4a7fde53b62602bb07838`) and as
+`/tmp/solidlerp-phase2/candidate.diff` (SHA-256
+`9e5c4492522006d56229c1a8dcc17df6297ae43a82856ad30d292d18b86edc15`), not on
+the branch and not pushed as a candidate.
+
+Retained paired reports and Markdown pairs are under `/tmp/solidlerp-phase2/pre`
+and `/tmp/solidlerp-phase2/post`; runner logs, load logs, validator logs,
+predeclaration, order-toggle patch, run helper/results, pre-batch snapshot,
+candidate diff, correctness evidence, and raw/clean analysis remain under
+`/tmp/solidlerp-phase2` (`paired`, `load`, `validate`, `checks`, `logs`).
+Analysis JSON and text are `/tmp/solidlerp-phase2/validate/analysis.json` and
+`/tmp/solidlerp-phase2/validate/analysis.txt`. None of these artifacts is
+committed. The docs-only rejection PR is left open and unmerged for
+coordinator review; no merge or merge SHA was created by this worker, and PR
+CI state is reported honestly rather than claimed as passed here. Item 610
+remains `in_progress`; no other item status was promoted and no performance
+promotion was made.
+
+Explicit unknowns and boundaries remain: host contamination and shared-host
+noise make timing drift unattributable between code-layout and noise effects;
+the alternating order required a disclosed timing-only runner toggle; the
+pinned validator did not implement its documented strict-schema flag, so no
+strict-schema pass is claimed; LLVM was check-only; `wasm-gc`/`js`/`wasm`
+checked the portable target but did not runtime-execute the native kernel;
+native architectures other than this x86_64 host were not runtime-executed;
+Android manual proof builds/device runs were not executed here (only link
+obligations and native-stub assertions were checked); no hardware-GPU,
+competitor parity/superiority, competitor comparison, quiet-host,
+physical-desktop/device-L3, measured-`presentMs`, or ADR 0084 full-gate-pass
+claim is made; no MoUI, version, pin, manifest, registry, tag, release,
+competitor pin/doc, benchmark scene, or checksum baseline was modified; and
+`docs/cpu_benchmark.md` received only this final measured outcome record.
