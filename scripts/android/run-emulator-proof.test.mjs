@@ -772,17 +772,22 @@ test("deadline-boundary package timeout after a completed stable cycle is accept
   }
 });
 
+// The probe budget is min(remaining gate time, 10, script remaining). A
+// bound at or above 10 lets the first package probe run long enough for a
+// freshly booted TCG emulator to answer instead of timing out on the old
+// 5s cap, while a pre-deadline timeout without death evidence still fails
+// closed instead of becoming an honest SKIP.
 test("package probe timeout before the stability deadline without death evidence remains failed", () => {
   const context = runScenario("stability-predeadline-timeout", {
-    stabilityTimeout: 7,
-    scriptTimeout: 30,
+    stabilityTimeout: 15,
+    scriptTimeout: 40,
     proofTimeout: 2,
   });
   try {
     assert.equal(context.result.status, 1, context.result.stderr);
     assert.equal(context.result.error, undefined);
     assert.ok(
-      context.wallMs < 20000,
+      context.wallMs < 30000,
       `pre-deadline timeout run must stay bounded, took ${context.wallMs}ms`,
     );
     assert.equal(context.report?.status, "failed");
@@ -790,16 +795,16 @@ test("package probe timeout before the stability deadline without death evidence
       context.report.reason,
       /bounded pre-install stability gate detected an unstable emulator/,
     );
-    assert.match(context.report.reason, /under a 7s bound/);
+    assert.match(context.report.reason, /under a 15s bound/);
     assert.match(context.report.reason, /packageProbeStatus=124/);
     assert.match(context.report.reason, /pidofStatus=0/);
     assert.match(context.report.reason, /pidofOutput=1234/);
     assert.doesNotMatch(context.report.reason, /^SKIP:/);
     assert.match(
       context.runnerLog,
-      /\+ stability package probe elapsed=\d+s bound=7s probeStatus=124 output=<empty>/,
+      /\+ stability package probe elapsed=\d+s bound=15s probeStatus=124 output=<empty>/,
     );
-    assert.doesNotMatch(context.runnerLog, /reached the 7s gate deadline budget/);
+    assert.doesNotMatch(context.runnerLog, /reached the 15s gate deadline budget/);
     assert.doesNotMatch(context.runnerLog, /deadline budget exhaustion accepted/);
     assert.doesNotMatch(context.adbInvocations, /\binstall\b/);
     assert.match(context.adbInvocations, /emu kill/);

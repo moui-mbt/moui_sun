@@ -119,13 +119,13 @@ select_stability_timeout() {
 
   STABILITY_TIMEOUT_CAP=15
   if [[ -z "$timeout_override" ]]; then
-    STABILITY_TIMEOUT=10
+    STABILITY_TIMEOUT=15
   elif [[ "$timeout_override" =~ ^[1-9][0-9]*$ ]]; then
     STABILITY_TIMEOUT="$timeout_override"
     if (( STABILITY_TIMEOUT > STABILITY_TIMEOUT_CAP )); then
       STABILITY_TIMEOUT="$STABILITY_TIMEOUT_CAP"
     fi
   else
-    STABILITY_TIMEOUT=10
+    STABILITY_TIMEOUT=15
   fi
 }

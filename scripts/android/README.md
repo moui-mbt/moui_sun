@@ -136,7 +136,7 @@ node scripts/android/check-device-proof.mjs artifacts/android/device-proof.json
   `ANDROID_PROOF_TIMEOUT` defaults to `90s` and is capped at `90s`; the outer
   `ANDROID_SCRIPT_TIMEOUT` watchdog defaults to boot + proof + `300s` and is
   capped at `1740s`; `ANDROID_PACKAGE_READINESS_TIMEOUT` defaults to `60s` and
-  is capped at `60s`; `ANDROID_STABILITY_TIMEOUT` defaults to `10s` and is
+  is capped at `60s`; `ANDROID_STABILITY_TIMEOUT` defaults to `15s` and is
   capped at `15s`. If the installed emulator rejects `-accel off`, the runner
   retries once with `-no-accel` and records the exact flag used.
 - The runner installs the emulator package and
