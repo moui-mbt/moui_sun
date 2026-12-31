@@ -299,8 +299,12 @@ rectangular clip/transform/opacity, `shadow`, bounded `draw_image_stretch` and
 path), while reporting the five stroke fixtures as gate-rejected CPU fallback.
 Historical Windows WARP run `50534867927` observed the earlier 16-feature
 subset; the single-image fixture was later observed on WARP in Windows CI run
-`52182382860`, job `161362664626`, while the two-image fixture remains
-unobserved on Windows WARP. A frame carrying platform views or runtime overlay
+`52182382860`, job `161362664626`. PR CI run `52866660871` (code head
+`d84dfb8`, Windows job `163661522973`, artifact `18289495653`) observed both
+`draw_image_stretch` and `draw_image_two_stretch` repeat-identically on
+`Microsoft Basic Render Driver` WARP with checksums `10335227934734836773`
+and `2217747097984697381` and counters `1/1/5` and `2/2/6`, matching Linux
+llvmpipe Vulkan and GLES. A frame carrying platform views or runtime overlay
 bounds is rejected by the frame gate. The capability catalog reports Rect,
 RoundedRect, and Gradient as supported for D3D12; Clip, Transform, Opacity, and
 Image are partial, and the remainder are explicit gaps.
@@ -317,9 +321,10 @@ repeat-identical checksums matching GLES, while the five strokes reported
 `gate-rejected-cpu-fallback`. In the current tree, `draw_image_stretch` was
 observed repeat-identically on WARP in Windows CI run `52182382860`, job
 `161362664626` (256 non-clear pixels, checksum `10335227934734836773`, counters
-`1/1/5`), while `draw_image_two_stretch` (384 non-clear pixels, checksum
-`2217747097984697381`, counters `2/2/6`) remains unobserved on Windows WARP
-and is locally proved on llvmpipe Vulkan/GLES. On this Linux host the D3D12
+`1/1/5`), and `draw_image_two_stretch` was observed repeat-identically in PR CI
+run `52866660871`, Windows job `163661522973`, artifact `18289495653` (384
+non-clear pixels, checksum `2217747097984697381`, counters `2/2/6`), matching
+Linux llvmpipe Vulkan/GLES. On this Linux host the D3D12
 portable shim reports `SKIP: D3D12 loader or shader compiler missing: D3D12
 loader missing (portable shim)`; no proof pixels are fabricated. Pre-device
 tests prove the gate, bounded image count, malformed wire records, and

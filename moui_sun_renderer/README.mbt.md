@@ -41,8 +41,10 @@ clip/transform/opacity, `shadow`, both image fixtures, and texture fixtures
 are gate-accepted. The current D3D12 implementation supports bounded frames
 of one or two distinct decoded RGBA8 images in slots 0/1; the single-image
 fixture was observed on WARP in Windows CI run `52182382860` (job
-`161362664626`, checksum `10335227934734836773`, 256 non-clear pixels), while
-the two-image fixture remains unobserved on Windows. Historical merged-main CI
+`161362664626`, checksum `10335227934734836773`, 256 non-clear pixels), and
+both fixtures were observed repeat-identically on WARP in PR CI run
+`52866660871` (Windows job `163661522973`, artifact `18289495653`). Historical
+merged-main CI
 run `50534867927` (Windows job `155929363640`, commit `f3d0b75`) observed
 `12/12` D3D12 package tests and repeat-identical checksums for its 16-feature
 tree, matching GLES. More than two image runs, missing/undecodable sources,

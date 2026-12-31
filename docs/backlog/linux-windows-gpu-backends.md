@@ -18,11 +18,12 @@ merged-main CI run `50950272739`. Those
 proofs use boundaries `xvfb-llvmpipe-virtual-window-not-physical-desktop-L3`
 and `hidden-hwnd-warp-not-physical-desktop-L3`. Bounded one- or two-image
 public `DrawImage` frames are implemented on Vulkan, GLES, and D3D12 and
-locally proved on Vulkan/GLES llvmpipe; atlas/cache lifecycle, async delivery,
-transformed texture draws, images beyond two, D3D12 two-image Windows runtime
-evidence, rounded/path clips, D3D12 strokes, physical-desktop L3, real-display
-resize timing, hardware-adapter D3D12 evidence, and remaining GPU command
-families remain open.
+locally proved on Vulkan/GLES llvmpipe; PR CI run `52866660871` (Windows job
+`163661522973`, artifact `18289495653`) observed both shared image fixtures
+repeat-identically on Windows WARP. Atlas/cache lifecycle, async delivery,
+transformed texture draws, images beyond two, rounded/path clips, D3D12
+strokes, physical-desktop L3, real-display resize timing, hardware-adapter
+D3D12 evidence, and remaining GPU command families remain open.
 
 Sun keeps the existing CPU/softbuffer path on Linux and Windows. Production
 presentation comes from the MoUI host's `HostSurface.cpu_present` /
@@ -151,8 +152,10 @@ hardware and the existing MoUI native-surface capability.
   duplicate/identical or missing/undecodable sources, malformed wire records,
   and the remaining commands route to the one-shot CPU companion. The shared
   `draw_image_stretch` fixture was observed repeat-identically on WARP in
-  Windows CI run `52182382860`, job `161362664626`; the two-image fixture
-  remains unobserved on Windows WARP. RGBA8 upload/composite also remains
+  Windows CI run `52182382860`, job `161362664626`. PR CI run `52866660871`
+  (Windows job `163661522973`, artifact `18289495653`) observed both image
+  fixtures repeat-identically on WARP with matching Linux Vulkan/GLES
+  checksums and counters. RGBA8 upload/composite also remains
   available in the internal proof path. The capability
   catalog keeps only Rect, RoundedRect, and Gradient supported,
   Clip/Transform/Opacity/Image partial, and the rest gap.
@@ -218,8 +221,9 @@ hardware and the existing MoUI native-surface capability.
   non-clear pixels, FNV-1a64 `2217747097984697381`, counters `2/2/6`) with
   matching checksums across Vulkan and GLES. The Linux D3D12 portable shim
   emitted `SKIP: D3D12 loader or shader compiler missing: D3D12 loader missing
-  (portable shim)` with boundary `offscreen-d3d12-not-run-on-host`; no WARP
-  two-image runtime evidence exists.
+  (portable shim)` with boundary `offscreen-d3d12-not-run-on-host`; PR CI run
+  `52866660871` (Windows job `163661522973`, artifact `18289495653`) separately
+  observed both image fixtures repeat-identically on Windows WARP.
 - The Vulkan command gate accepts clear, rect/stroke, rounded rect/stroke, and
   solid and two-stop linear/radial brush commands; `StopsGradient` multi-stop
   and conic payloads are rejected to CPU once. The deterministic proof verifies
@@ -358,8 +362,9 @@ GLES/Android compile/link evidence, D3D12 Windows WARP offscreen
 evidence for the legacy proof plus the historical 11 accepted shared scenes,
 and virtual-window presentation proofs for Vulkan/X11, GLES/EGL X11, and D3D12
 hidden HWND. The bounded 1-2 image subset is implemented on Vulkan, GLES, and
-D3D12 and locally proved on llvmpipe Vulkan/GLES; Windows WARP two-image
-runtime evidence remains unobserved.
+D3D12 and locally proved on llvmpipe Vulkan/GLES; both image fixtures were also
+observed repeat-identically on Windows WARP in PR CI run `52866660871` (Windows
+job `163661522973`, artifact `18289495653`).
 Golden/parity comparison against CPU, performance parity, a physical GPU
 budget, physical-desktop L3, real-display resize/present timing,
 hardware-adapter D3D12 evidence beyond WARP, Android runtime evidence, macOS

@@ -106,10 +106,10 @@ Windows D3D12 has a separate historical merged-main WARP offscreen proof for 11
 accepted shared scenes and a hidden-HWND WARP presentation proof; Windows
 Vulkan itself has no runtime device proof. Bounded public `DrawImage` frames
 of one or two distinct decoded RGBA8 images are implemented on Vulkan, GLES,
-and D3D12 and locally proved on Vulkan/GLES llvmpipe (the two-image checksums
-are recorded below); the two-image fixture remains unobserved on Windows
-WARP. Text, atlas/cache lifecycle, async image delivery, transformed texture
-draws, paths, layers, filters,
+and D3D12, locally proved on Vulkan/GLES llvmpipe, and observed repeat-identically
+on Windows WARP in PR CI run `52866660871` (Windows job `163661522973`, artifact
+`18289495653`, with checksums and counters recorded below). Text, atlas/cache
+lifecycle, async image delivery, transformed texture draws, paths, layers, filters,
 shader effects, rounded/path clips, platform views, overlays,
 rotated/skewed/non-uniform transforms, layer-group opacity, physical-desktop
 L3, real-display resize/present timing, and physical GPU hardware remain
@@ -680,7 +680,8 @@ RGBA8 texture/composite path were gate-accepted and ran on Windows CI run
 extends the shared pass to 19 fixtures (the 15 visual fixtures, `shadow`,
 `draw_image_stretch`, `draw_image_two_stretch`, and `texture_composite`) and
 accepts bounded one- or two-image public `DrawImage` frames; the two-image
-fixture has not yet been observed on Windows WARP. Pre-device tests validate
+fixture was observed repeat-identically on Windows WARP in PR CI run
+`52866660871`, job `163661522973`, artifact `18289495653`. Pre-device tests validate
 the gate, bounded image count, malformed wire records, and invalid-size
 rejection.
 
@@ -759,8 +760,9 @@ opacity, and existing scope-stack semantics are preserved. The shared
 repeat-identical FNV-1a64 checksum `10335227934734836773` with 256 non-clear
 pixels on WARP in Windows CI run `52182382860`, job `161362664626`; the shared
 `draw_image_two_stretch` fixture (384 non-clear pixels, checksum
-`2217747097984697381`, counters `2/2/6`) is implemented and locally proved on
-llvmpipe Vulkan/GLES but has not yet been observed on Windows WARP. More than
+`2217747097984697381`, counters `2/2/6`) was observed repeat-identically on
+WARP in Windows CI run `52866660871`, job `163661522973`, artifact
+`18289495653`, matching Linux llvmpipe Vulkan/GLES. More than
 two image runs, duplicate/identical sources, missing or undecodable sources,
 unsupported commands or brush/blend/transform/fit outside the visual subset,
 host-owned pixels/overlays, or malformed wire records take the one-shot CPU
