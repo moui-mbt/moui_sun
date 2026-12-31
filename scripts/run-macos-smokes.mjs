@@ -390,11 +390,17 @@ function evaluateCheck(check, command, run, logPath) {
   const timedOut = run.timedOut === true || run.error?.code === "ETIMEDOUT";
   const processFailed = timedOut || Boolean(run.error) || run.exitCode !== 0;
   const markerFailed = missing.length > 0 || forbidden.length > 0;
+  const cleanNonTimeoutExit =
+    !timedOut &&
+    !run.error &&
+    run.signal == null &&
+    run.exitCode !== null &&
+    run.exitCode !== undefined;
 
   let status = "passed";
   if (processFailed || markerFailed) {
     status =
-      !timedOut && DESKTOP_UNAVAILABLE_PATTERN.test(output)
+      cleanNonTimeoutExit && DESKTOP_UNAVAILABLE_PATTERN.test(output)
         ? "blocked"
         : "failed";
   }

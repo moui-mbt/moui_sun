@@ -8,6 +8,7 @@ import { PassThrough } from "node:stream";
 import { fileURLToPath } from "node:url";
 import {
   DEFAULT_CHECKS,
+  DESKTOP_UNAVAILABLE_PATTERN,
   EVIDENCE_BOUNDARY,
   reportExitCode,
   runMacosSmokes,
@@ -42,6 +43,20 @@ const NO_FOCUS_DIAGNOSTIC =
   "MoUI macOS drag smoke desktop unavailable: gui session did not grant " +
   "key window focus within 30000 ms (attempts=121 active=0 primary_found=1 " +
   "primary_visible=0 primary_key=0)\n";
+const RETENTION_DIAGNOSTICS =
+  "MoUI macOS drag smoke activation: keyed=1\n" +
+  "MoUI macOS drag smoke focus retention: lost focus at 4120 ms " +
+  "(attempts=1 active=1 primary_found=1 primary_visible=1 primary_key=0)\n" +
+  "MoUI macOS drag smoke focus retention: reacquired focus at 4170 ms " +
+  "(attempts=2 active=1 primary_found=1 primary_visible=1 primary_key=1)\n";
+const RETENTION_FAILURE_DIAGNOSTIC =
+  "MoUI macOS drag smoke focus retention failed: smoke did not complete " +
+  "within 95000 ms (attempts=2 active=1 primary_found=1 primary_visible=1 " +
+  "primary_key=1 key_granted=1 focus_losses=1 reacquisitions=1 " +
+  "diagnostics_suppressed=0)\n";
+const FRAMES_40_MARKER =
+  "MoUI macOS drag smoke: frames=40 p50_ms=1.0 p95_ms=2.0 max_ms=3.0 " +
+  "fps=4.0\n";
 
 function tempDir() {
   return mkdtempSync(path.join(os.tmpdir(), "moui-macos-smokes-"));
@@ -312,6 +327,121 @@ test("explicit no-focus diagnostic with clean exit is blocked and never passed",
     const log = readFileSync(report.checks[0].logPath, "utf8");
     assert.equal(log, NO_FOCUS_DIAGNOSTIC);
     assert.doesNotMatch(log, /MoUI macOS drag smoke: frames=/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("retention-failure diagnostics with clean exit are failed, never blocked", async () => {
+  const dir = tempDir();
+  try {
+    const fake = fakeProcess({
+      pid: 5705,
+      stdout: RETENTION_DIAGNOSTICS,
+      stderr: RETENTION_FAILURE_DIAGNOSTIC,
+      exitCode: 0,
+    });
+    const result = await runWithFake(dir, fake, DRAG_CHECK);
+    const report = validateWrittenReport(result);
+    assert.equal(report.status, "failed");
+    assert.equal(report.evidenceBoundary, EVIDENCE_BOUNDARY);
+    assert.equal(reportExitCode(report.status), 1);
+    assert.equal(report.checks[0].status, "failed");
+    assert.equal(report.checks[0].exitCode, 0);
+    assert.equal(report.checks[0].signal, null);
+    assert.equal(report.checks[0].timedOut, false);
+    assert.deepEqual(report.checks[0].missing, ["recorded frames"]);
+    assert.deepEqual(report.checks[0].forbidden, []);
+    const log = readFileSync(report.checks[0].logPath, "utf8");
+    assert.ok(log.includes(RETENTION_DIAGNOSTICS));
+    assert.ok(log.includes(RETENTION_FAILURE_DIAGNOSTIC));
+    assert.doesNotMatch(log, DESKTOP_UNAVAILABLE_PATTERN);
+    assert.doesNotMatch(log, /MoUI macOS drag smoke: frames=/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("clean exit with frames=40 marker passes the drag smoke", async () => {
+  const dir = tempDir();
+  try {
+    const fake = fakeProcess({
+      pid: 5706,
+      stdout: FRAMES_40_MARKER,
+      stderr: "MoUI macOS drag smoke activation: keyed=1\n",
+      exitCode: 0,
+    });
+    const result = await runWithFake(dir, fake, DRAG_CHECK);
+    const report = validateWrittenReport(result);
+    assert.equal(report.status, "passed");
+    assert.equal(report.evidenceBoundary, EVIDENCE_BOUNDARY);
+    assert.equal(reportExitCode(report.status), 0);
+    assert.equal(report.checks[0].status, "passed");
+    assert.equal(report.checks[0].exitCode, 0);
+    assert.equal(report.checks[0].signal, null);
+    assert.equal(report.checks[0].timedOut, false);
+    assert.deepEqual(report.checks[0].missing, []);
+    assert.deepEqual(report.checks[0].forbidden, []);
+    const log = readFileSync(report.checks[0].logPath, "utf8");
+    assert.ok(log.includes(FRAMES_40_MARKER));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("timeout without recorded frames remains failed for the drag smoke", async () => {
+  const dir = tempDir();
+  try {
+    const fake = fakeProcess({
+      pid: 5707,
+      stdout: "MoUI macOS drag smoke activation: keyed=1\n",
+      hang: true,
+      ignoreTerm: true,
+    });
+    const result = await runWithFake(dir, fake, DRAG_CHECK, {
+      timeoutMs: 40,
+      graceMs: 70,
+      killPollMs: 5,
+      killWaitMs: 200,
+      drainMs: 20,
+    });
+    const report = validateWrittenReport(result);
+    assert.equal(report.status, "failed");
+    assert.equal(reportExitCode(report.status), 1);
+    assert.equal(report.checks[0].status, "failed");
+    assert.equal(report.checks[0].exitCode, null);
+    assert.equal(report.checks[0].timedOut, true);
+    assert.equal(report.checks[0].signal, "SIGKILL");
+    assert.deepEqual(report.checks[0].missing, ["recorded frames"]);
+    assert.deepEqual(report.checks[0].forbidden, []);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("truncated desktop-unavailable output remains failed rather than blocked", async () => {
+  const dir = tempDir();
+  try {
+    const fake = fakeProcess({
+      pid: 5708,
+      stdout:
+        "CGWindowListCopyWindowInfo failed: no display server\n" +
+        "A".repeat(200),
+      exitCode: 0,
+    });
+    const result = await runWithFake(dir, fake, DRAG_CHECK, {
+      maxOutputBytes: 64,
+    });
+    const report = validateWrittenReport(result);
+    assert.equal(report.status, "failed");
+    assert.equal(reportExitCode(report.status), 1);
+    assert.equal(report.checks[0].status, "failed");
+    assert.equal(report.checks[0].exitCode, 0);
+    assert.equal(report.checks[0].timedOut, false);
+    assert.deepEqual(report.checks[0].missing, ["recorded frames"]);
+    const log = readFileSync(report.checks[0].logPath, "utf8");
+    assert.match(log, /no display server/);
+    assert.equal(Buffer.byteLength(log, "utf8"), 64);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
