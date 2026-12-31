@@ -24,14 +24,7 @@ fn coretext_probe_run(text : String, size : Double) -> @core.TextRun {
 
 ///|
 fn coretext_probe_available() -> Bool {
-  // The stub returns a 16-byte zero payload on non-Apple hosts; a real bridge
-  // answers with a versioned header and at least one caret.
-  let bytes = @metal_engine.macos_coretext_measure_utf32(
-    native_utf32_bytes("a"),
-    native_font_spec_bytes(@core.FontSpec::new(size=16.0)),
-  )
-  bytes.length() >= 24 &&
-  i32_le(bytes, 4) == native_measure_layout_protocol_version
+  coretext_bridge_available()
 }
 
 ///|

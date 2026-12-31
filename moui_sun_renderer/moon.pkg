@@ -7,6 +7,7 @@ import {
   "wzzc-dev/moui/core",
   "wzzc-dev/moui/core/diagnostics",
   "wzzc-dev/moui/render",
+  "wzzc-dev/moui/render/native_text",
   "wzzc-dev/moui/render/common" @render_common,
   "wzzc-dev/moui_sun/graphics" @sun_graphics,
   "wzzc-dev/moui_sun/host/font_query",

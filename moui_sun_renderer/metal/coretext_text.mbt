@@ -44,6 +44,19 @@ pub fn coretext_text_provider() -> @native_text.NativePlatformTextProvider {
 }
 
 ///|
+/// True when the native CoreText bridge answers with a versioned layout
+/// payload instead of the portable stub's 16-byte zero reply. Tests use it to
+/// distinguish a host that can exercise the real bridge from one that cannot.
+pub fn coretext_bridge_available() -> Bool {
+  let bytes = @metal_engine.macos_coretext_measure_utf32(
+    native_utf32_bytes("a"),
+    native_font_spec_bytes(@core.FontSpec::new(size=16.0)),
+  )
+  bytes.length() >= 24 &&
+  i32_le(bytes, 4) == native_measure_layout_protocol_version
+}
+
+///|
 fn coretext_register_font_data(family : @core.FontFamily, data : Bytes) -> Unit {
   ignore(
     @metal_engine.macos_coretext_register_font_data(
