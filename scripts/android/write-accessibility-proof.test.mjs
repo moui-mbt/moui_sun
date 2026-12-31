@@ -54,7 +54,8 @@ function node(
     checked: states.checked,
     clickable: states.clickable,
     scrollable: states.scrollable,
-    busy: false,
+    busyStateSupported: false,
+    busyState: null,
     childCount: children.length,
     childVirtualIds: children,
     actionCodes: actions,
@@ -221,7 +222,7 @@ function rawPassedReport() {
       rejected: [
         {
           nodeId: "checkbox",
-          androidActionCode: 1,
+          androidActionCode: 32,
           attemptedRevision: 1,
           providerReturned: false,
           engineStatus: 5,

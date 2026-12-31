@@ -16,7 +16,7 @@ import java.util.List;
  *
  * <p>The provider is attached to a real {@link View} through a real
  * {@link View.AccessibilityDelegate}. Every node returned by
- * {@link #createNodeInfo(int)} is a real {@link AccessibilityNodeInfo}
+ * {@link #createAccessibilityNodeInfo(int)} is a real {@link AccessibilityNodeInfo}
  * populated from the engine snapshot. Only Android action codes that carry
  * canonical engine actions are advertised: click (Press), accessibility focus
  * (Focus), and set text (SetValue). Unsupported actions fail closed and never
@@ -49,7 +49,6 @@ public final class SunAccessibilityNodeProvider
   private static final int STATE_VISIBLE = 0x2;
   private static final int STATE_FOCUSED = 0x4;
   private static final int STATE_SELECTED = 0x8;
-  private static final int STATE_BUSY = 0x10;
   private static final int ROLE_CHECKBOX = 1;
   private static final int ROLE_RADIO = 2;
   private static final int ROLE_TOGGLE = 3;
@@ -183,10 +182,6 @@ public final class SunAccessibilityNodeProvider
     return (flags & STATE_SELECTED) != 0;
   }
 
-  private static boolean stateBusy(int flags) {
-    return (flags & STATE_BUSY) != 0;
-  }
-
   private static int roundedInt(double value) {
     return (int)Math.round(value);
   }
@@ -223,7 +218,7 @@ public final class SunAccessibilityNodeProvider
   }
 
   @Override
-  public AccessibilityNodeInfo createNodeInfo(int virtualViewId) {
+  public AccessibilityNodeInfo createAccessibilityNodeInfo(int virtualViewId) {
     int nodeIndex = nodeIndexForVirtualViewId(virtualViewId);
     snapshotRevision = nativeLiveRevision(engineHandle);
     if (nodeIndex < 0) {
@@ -264,7 +259,6 @@ public final class SunAccessibilityNodeProvider
       int mask = nativeNodeInt(engineHandle, nodeIndex, INT_ACTION_MASK);
       info.setClickable((mask & (1 << 0)) != 0);
       info.setScrollable((mask & (1 << 6)) != 0);
-      info.setBusy(stateBusy(flags));
 
       int[] parent = boundsForIndex(engineHandle, nodeIndex);
       Rect parentRect = new Rect(parent[0], parent[1], parent[2], parent[3]);
@@ -312,7 +306,7 @@ public final class SunAccessibilityNodeProvider
               + (description == null ? "" : description) + " "
               + (value == null ? "" : value)).toLowerCase();
       if (haystack.contains(needle)) {
-        AccessibilityNodeInfo info = createNodeInfo(nodeIndex + 1);
+        AccessibilityNodeInfo info = createAccessibilityNodeInfo(nodeIndex + 1);
         if (info != null) {
           results.add(info);
         }
@@ -331,7 +325,7 @@ public final class SunAccessibilityNodeProvider
     for (int nodeIndex = 0; nodeIndex < count; nodeIndex++) {
       int flags = nativeNodeInt(engineHandle, nodeIndex, INT_STATE_FLAGS);
       if (stateFocused(flags)) {
-        return createNodeInfo(nodeIndex + 1);
+        return createAccessibilityNodeInfo(nodeIndex + 1);
       }
     }
     return null;
@@ -423,7 +417,6 @@ public final class SunAccessibilityNodeProvider
     boolean checked;
     boolean clickable;
     boolean scrollable;
-    boolean busy;
     int childCount;
     int[] childVirtualIds;
     int[] actionCodes;
@@ -451,7 +444,7 @@ public final class SunAccessibilityNodeProvider
     snapshot.isProviderSubclass =
         AccessibilityNodeProvider.class.isInstance(this);
 
-    AccessibilityNodeInfo info = createNodeInfo(snapshot.virtualViewId);
+    AccessibilityNodeInfo info = createAccessibilityNodeInfo(snapshot.virtualViewId);
     if (info == null) {
       snapshot.className = "NODE_INFO_NULL";
       return snapshot;
@@ -465,8 +458,12 @@ public final class SunAccessibilityNodeProvider
           ? null : info.getContentDescription().toString();
       snapshot.text =
           info.getText() == null ? null : info.getText().toString();
-      snapshot.parentBounds = rectArray(info.getBoundsInParent());
-      snapshot.screenBounds = rectArray(info.getBoundsInScreen());
+      Rect parentBounds = new Rect();
+      info.getBoundsInParent(parentBounds);
+      snapshot.parentBounds = rectArray(parentBounds);
+      Rect screenBounds = new Rect();
+      info.getBoundsInScreen(screenBounds);
+      snapshot.screenBounds = rectArray(screenBounds);
       snapshot.enabled = info.isEnabled();
       snapshot.visibleToUser = info.isVisibleToUser();
       snapshot.focused = info.isFocused();
@@ -475,11 +472,10 @@ public final class SunAccessibilityNodeProvider
       snapshot.checked = info.isChecked();
       snapshot.clickable = info.isClickable();
       snapshot.scrollable = info.isScrollable();
-      snapshot.busy = info.isBusy();
       snapshot.childCount = info.getChildCount();
       snapshot.childVirtualIds = childVirtualIds(nodeIndex);
       List<AccessibilityNodeInfo.AccessibilityAction> actions =
-          info.getActions();
+          info.getActionList();
       int[] codes = new int[actions == null ? 0 : actions.size()];
       if (actions != null) {
         for (int index = 0; index < actions.size(); index++) {
@@ -759,17 +755,17 @@ public final class SunAccessibilityNodeProvider
         "field set text expected provider true, engine status 0, queue 3");
     int queueAfterSupported = nativeActionRequestCount(engineHandle);
 
-    ActionObservation unsupportedToggle = observeAction(
-        4, AccessibilityNodeInfo.ACTION_CHECK, null, snapshotRevision);
+    ActionObservation unsupportedLongClick = observeAction(
+        4, AccessibilityNodeInfo.ACTION_LONG_CLICK, null, snapshotRevision);
     ActionObservation disabledClick = observeAction(
         5, AccessibilityNodeInfo.ACTION_CLICK, null, snapshotRevision);
     ActionObservation missingValue = observeAction(
         3, AccessibilityNodeInfo.ACTION_SET_TEXT, null, snapshotRevision);
     ActionObservation stale = observeAction(
         1, AccessibilityNodeInfo.ACTION_CLICK, null, snapshotRevision - 1);
-    expect(errors, "actions", !unsupportedToggle.providerReturned
-        && unsupportedToggle.engineStatus == 5
-        && unsupportedToggle.queueCountAfter == queueAfterSupported,
+    expect(errors, "actions", !unsupportedLongClick.providerReturned
+        && unsupportedLongClick.engineStatus == 5
+        && unsupportedLongClick.queueCountAfter == queueAfterSupported,
         "unsupported Android action must fail closed without queue growth");
     expect(errors, "actions", !disabledClick.providerReturned
         && disabledClick.engineStatus == 4
@@ -845,7 +841,7 @@ public final class SunAccessibilityNodeProvider
       json.append(",\"checked\":").append(node.checked);
       json.append(",\"clickable\":").append(node.clickable);
       json.append(",\"scrollable\":").append(node.scrollable);
-      json.append(",\"busy\":").append(node.busy);
+      json.append(",\"busyStateSupported\":false,\"busyState\":null");
       json.append(",\"childCount\":").append(node.childCount);
       json.append(",\"childVirtualIds\":");
       appendIntArray(json, node.childVirtualIds == null
@@ -862,7 +858,7 @@ public final class SunAccessibilityNodeProvider
     json.append(',');
     appendActionObservation(json, setText);
     json.append("],\"rejected\":[");
-    appendActionObservation(json, unsupportedToggle);
+    appendActionObservation(json, unsupportedLongClick);
     json.append(',');
     appendActionObservation(json, disabledClick);
     json.append(',');

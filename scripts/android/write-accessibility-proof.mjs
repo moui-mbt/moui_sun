@@ -83,7 +83,7 @@ const EXPECTED_ACTIONS = [
   [16, 64],
 ];
 const SUPPORTED_ACTION_CODES = [16, 64, 2097152];
-const REJECTED_ACTION_CODES = [1, 16, 2097152, 16];
+const REJECTED_ACTION_CODES = [32, 16, 2097152, 16];
 
 function finiteNumber(value) {
   return typeof value === "number" && Number.isFinite(value);
@@ -336,8 +336,11 @@ function validateNodes(nodes, errors) {
     if (node.scrollable !== EXPECTED_SCROLLABLE[index]) {
       errors.push(`${prefix}.scrollable mismatch`);
     }
-    if (node.busy !== false) {
-      errors.push(`${prefix}.busy must be false`);
+    if (node.busyStateSupported !== false) {
+      errors.push(`${prefix}.busyStateSupported must be false`);
+    }
+    if (node.busyState !== null) {
+      errors.push(`${prefix}.busyState must be null`);
     }
     if (node.childCount !== (index === 0 ? 5 : 0)) {
       errors.push(`${prefix}.childCount mismatch`);

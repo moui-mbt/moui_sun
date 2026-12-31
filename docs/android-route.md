@@ -507,13 +507,16 @@ compiled by `scripts/android/build.sh` for `arm64-v8a` and `x86_64`, while
 linkable with typed unavailable fields. The NDK shim exposes the shared-engine
 nodes to `scripts/android/harness/SunAccessibilityNodeProvider.java`, a real
 Android `AccessibilityNodeProvider` attached through a real
-`View.AccessibilityDelegate`. Its `createNodeInfo` returns real
+`View.AccessibilityDelegate`. Its `createAccessibilityNodeInfo` returns real
 `AccessibilityNodeInfo` objects for the engine snapshot (labels, bounds,
 enabled/visible/focused/selected/checked states, child ordering, focus, and
 values), and `performAction` routes only Press/Click (`16`),
 Focus/AccessibilityFocus (`64`), and SetValue/SetText (`2097152`) into the
 shared engine action queue. Unsupported, disabled, stale, or missing-value
 actions fail closed and never fabricate a provider success.
+Android API 35 `AccessibilityNodeInfo` exposes no busy-state getter or setter,
+so the shared engine's busy state is represented as unsupported
+(`busyStateSupported: false`, `busyState: null`) instead of fabricated state.
 
 `DeviceProofActivity` performs two independent fresh-View in-process passes
 under process-wide `AtomicBoolean` guards, emitting one raw line per pass

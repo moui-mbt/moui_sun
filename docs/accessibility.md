@@ -373,12 +373,15 @@ linkable on non-Android hosts with typed unavailable fields, and
 for both ABIs. The proof APK also compiles
 `scripts/android/harness/SunAccessibilityNodeProvider.java`, a real Android
 `AccessibilityNodeProvider` subclass attached to a `View` through a real
-`View.AccessibilityDelegate`. Its `createNodeInfo` returns real
+`View.AccessibilityDelegate`. Its `createAccessibilityNodeInfo` returns real
 `AccessibilityNodeInfo` objects for `root`, `save`, `status`, `field`,
 `checkbox`, and `disabled`, mapping engine labels to content descriptions,
 values to text, class names, parent/screen bounds, enabled/visible/focused/
-selected/checked/checkable/clickable/scrollable/busy state, ordered children,
-and only advertised Click/AccessibilityFocus/SetText actions. Supported
+selected/checked/checkable/clickable/scrollable state, ordered children,
+and only advertised Click/AccessibilityFocus/SetText actions. Android API 35
+`AccessibilityNodeInfo` has no busy-state getter or setter, so the shared
+engine's busy state is reported as unsupported (`busyStateSupported: false`,
+`busyState: null`) rather than fabricated in provider evidence. Supported
 `performAction` calls route back into the shared engine action queue; disabled
 nodes, stale revisions, missing SetText values, and unsupported codes fail
 closed. Announcement and focus calls attempt real View operations and record

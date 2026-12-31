@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
@@ -226,4 +228,108 @@ test("Android provider Java sources avoid invalid C-style void casts", () => {
       && provider.includes("setAccessibilityDelegate"),
     "the Android provider must attach through a real View accessibility delegate",
   );
+  assert.ok(
+    provider.includes(
+      "public AccessibilityNodeInfo createAccessibilityNodeInfo(int virtualViewId)",
+    ),
+    "the provider must override AccessibilityNodeProvider.createAccessibilityNodeInfo",
+  );
+  assert.ok(
+    !/\bcreateNodeInfo\s*\(/.test(provider),
+    "the provider must not call the nonexistent AccessibilityNodeProvider.createNodeInfo",
+  );
+  assert.ok(
+    provider.includes("info.getBoundsInParent(parentBounds)")
+      && provider.includes("info.getBoundsInScreen(screenBounds)"),
+    "bounds getters must pass out Rect arguments",
+  );
+  assert.ok(
+    !/\.getBoundsInParent\s*\(\s*\)/.test(provider)
+      && !/\.getBoundsInScreen\s*\(\s*\)/.test(provider),
+    "no-argument bounds getters do not compile against android-35",
+  );
+  assert.ok(
+    provider.includes("info.getActionList()"),
+    "provider snapshots must use AccessibilityNodeInfo.getActionList()",
+  );
+  assert.ok(
+    !/\.getActions\s*\(/.test(provider),
+    "AccessibilityNodeInfo.getActions() returns an int mask, not an action list",
+  );
+  assert.ok(
+    !/\.(?:setBusy|isBusy)\s*\(/.test(provider),
+    "AccessibilityNodeInfo has no busy-state getter or setter on android-35",
+  );
+  assert.ok(
+    provider.includes('busyStateSupported\\":false')
+      && provider.includes('busyState\\":null'),
+    "the provider must represent busy state as unsupported rather than fabricated",
+  );
+  assert.ok(
+    provider.includes("AccessibilityNodeInfo.ACTION_LONG_CLICK")
+      && !/ACTION_CHECK/.test(provider),
+    "unsupported-action probing must use a real unmapped Android action code",
+  );
+});
+
+test("Android provider Java compiles against android-35 android.jar", (t) => {
+  const sdkRoots = [
+    process.env.ANDROID_HOME,
+    process.env.ANDROID_SDK_ROOT,
+    "/usr/local/lib/android/sdk",
+  ].filter((value) => typeof value === "string" && value.length > 0);
+  const androidJar = sdkRoots
+    .map((root) => join(root, "platforms", "android-35", "android.jar"))
+    .find((path) => existsSync(path));
+  if (!androidJar) {
+    t.skip(
+      "SKIP: platforms/android-35/android.jar is unavailable; javac compile regression runs in Android CI",
+    );
+    return;
+  }
+  const javacCandidates = [
+    process.env.JAVA_HOME
+      ? join(process.env.JAVA_HOME, "bin", "javac")
+      : null,
+    "javac",
+  ].filter(Boolean);
+  const javac = javacCandidates.find((candidate) => {
+    if (candidate === "javac") {
+      return spawnSync("javac", ["-version"], { encoding: "utf8" }).status === 0;
+    }
+    return existsSync(candidate);
+  });
+  if (!javac) {
+    t.skip(
+      "SKIP: javac is unavailable; javac compile regression runs in Android CI",
+    );
+    return;
+  }
+  const outputDir = mkdtempSync(join(tmpdir(), "moui-a11y-javac-"));
+  try {
+    const compile = spawnSync(
+      javac,
+      [
+        "-source",
+        "8",
+        "-target",
+        "8",
+        "-Xlint:-options",
+        "-classpath",
+        androidJar,
+        "-d",
+        outputDir,
+        join(dir, "harness", "DeviceProofActivity.java"),
+        join(dir, "harness", "SunAccessibilityNodeProvider.java"),
+      ],
+      { encoding: "utf8", timeout: 30000 },
+    );
+    assert.equal(
+      compile.status,
+      0,
+      `javac failed against ${androidJar}:\n${compile.stdout}\n${compile.stderr}`,
+    );
+  } finally {
+    rmSync(outputDir, { recursive: true, force: true });
+  }
 });
