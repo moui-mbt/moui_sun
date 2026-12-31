@@ -6,17 +6,68 @@
 //
 // Called from MoUI's `on_ready` callback on the AppKit main thread. It makes a
 // verified activation/key attempt and installs a bounded main-thread monitor.
-// The monitor keeps re-activating after an initial key grant whenever the app
-// is inactive or the primary window loses key/visibility, so MoUI receives a
-// fresh BecomeKey (`Focused(true)`) and the drag loop can resume. If no key is
-// ever granted, the original 30s desktop-unavailable path stops the app
-// cleanly. If key was granted but the smoke does not finish by the retention
-// budget, a distinct retention-failure diagnostic stops the app cleanly.
+// The first monitor pass after `on_ready` returns performs one bounded forced
+// key transition with a cleanup-safe transient window, so the primary window
+// receives a fresh BecomeKey (`Focused(true)`) after MoUI's run loop and
+// dispatcher are ready. The monitor then keeps re-activating whenever the app
+// is inactive or the primary window loses key/visibility. If no key is ever
+// granted, the original 30s desktop-unavailable path stops the app cleanly. If
+// key was granted but the smoke does not finish by the retention budget, a
+// distinct retention-failure diagnostic stops the app cleanly.
+
+#include <stdint.h>
+
+typedef enum {
+  MOUI_DRAG_SMOKE_FORCED_ACTION_CREATE_TRANSIENT = 0,
+  MOUI_DRAG_SMOKE_FORCED_ACTION_MAKE_TRANSIENT_KEY = 1,
+  MOUI_DRAG_SMOKE_FORCED_ACTION_ORDER_OUT_TRANSIENT = 2,
+  MOUI_DRAG_SMOKE_FORCED_ACTION_RESTORE_PRIMARY = 3,
+  MOUI_DRAG_SMOKE_FORCED_ACTION_CLEANUP_TRANSIENT = 4,
+  MOUI_DRAG_SMOKE_FORCED_ACTION_DONE = 5
+} MouiDragSmokeForcedAction;
+
+static const unsigned int moui_drag_smoke_forced_transition_limit = 1u;
+
+// Pure-C sequencing helpers. The portability test harness compiles this
+// section with MOUI_DRAG_SMOKE_SEQUENCE_TEST to prove restore and cleanup for
+// every success/failure path without pretending to exercise AppKit on Linux.
+static MouiDragSmokeForcedAction moui_drag_smoke_forced_action_after(
+  MouiDragSmokeForcedAction action,
+  int succeeded
+) {
+  switch (action) {
+    case MOUI_DRAG_SMOKE_FORCED_ACTION_CREATE_TRANSIENT:
+      if (succeeded) {
+        return MOUI_DRAG_SMOKE_FORCED_ACTION_MAKE_TRANSIENT_KEY;
+      }
+      return MOUI_DRAG_SMOKE_FORCED_ACTION_RESTORE_PRIMARY;
+    case MOUI_DRAG_SMOKE_FORCED_ACTION_MAKE_TRANSIENT_KEY:
+      return MOUI_DRAG_SMOKE_FORCED_ACTION_ORDER_OUT_TRANSIENT;
+    case MOUI_DRAG_SMOKE_FORCED_ACTION_ORDER_OUT_TRANSIENT:
+      return MOUI_DRAG_SMOKE_FORCED_ACTION_RESTORE_PRIMARY;
+    case MOUI_DRAG_SMOKE_FORCED_ACTION_RESTORE_PRIMARY:
+      return MOUI_DRAG_SMOKE_FORCED_ACTION_CLEANUP_TRANSIENT;
+    case MOUI_DRAG_SMOKE_FORCED_ACTION_CLEANUP_TRANSIENT:
+      return MOUI_DRAG_SMOKE_FORCED_ACTION_DONE;
+    case MOUI_DRAG_SMOKE_FORCED_ACTION_DONE:
+    default:
+      return MOUI_DRAG_SMOKE_FORCED_ACTION_DONE;
+  }
+}
+
+static int moui_drag_smoke_should_force_key_transition(
+  int key_granted,
+  unsigned int forced_transitions
+) {
+  return key_granted != 0 &&
+         forced_transitions < moui_drag_smoke_forced_transition_limit;
+}
+
+#if !defined(MOUI_DRAG_SMOKE_SEQUENCE_TEST)
 
 #import <AppKit/AppKit.h>
 #include "moonbit.h"
 
-#include <stdint.h>
 #include <stdio.h>
 
 static const NSTimeInterval moui_drag_smoke_activation_timeout_seconds = 30.0;
@@ -26,6 +77,7 @@ static const unsigned int moui_drag_smoke_focus_diagnostic_limit = 20;
 static NSString *const moui_drag_smoke_window_title = @"MoUI Slider Drag Smoke";
 
 static NSTimer *g_moui_drag_smoke_activation_timer = nil;
+static NSWindow *g_moui_drag_smoke_transient_window = nil;
 static NSTimeInterval g_moui_drag_smoke_activation_started_at = 0.0;
 static unsigned int g_moui_drag_smoke_activation_attempts = 0;
 static BOOL g_moui_drag_smoke_key_ever_granted = NO;
@@ -34,6 +86,29 @@ static unsigned int g_moui_drag_smoke_focus_losses = 0;
 static unsigned int g_moui_drag_smoke_reacquisitions = 0;
 static unsigned int g_moui_drag_smoke_focus_diagnostics_emitted = 0;
 static unsigned int g_moui_drag_smoke_focus_diagnostics_suppressed = 0;
+static unsigned int g_moui_drag_smoke_forced_transitions = 0;
+static BOOL g_moui_drag_smoke_forced_transient_created = NO;
+static BOOL g_moui_drag_smoke_forced_transient_keyed = NO;
+static BOOL g_moui_drag_smoke_forced_primary_resigned = NO;
+static BOOL g_moui_drag_smoke_forced_primary_keyed = NO;
+static BOOL g_moui_drag_smoke_forced_transient_cleaned = NO;
+
+// A borderless NSWindow normally refuses key status. This test-only subclass
+// exists solely to take key status for the bounded resign/re-key transition.
+@interface MouiDragSmokeTransientWindow : NSWindow
+@end
+
+@implementation MouiDragSmokeTransientWindow
+
+- (BOOL)canBecomeKeyWindow {
+  return YES;
+}
+
+- (BOOL)canBecomeMainWindow {
+  return YES;
+}
+
+@end
 
 static void moui_drag_smoke_write_stderr(const char *line) {
   if (line == nil) {
@@ -178,6 +253,185 @@ static BOOL moui_drag_smoke_activate_once(
   return keyed;
 }
 
+static BOOL moui_drag_smoke_cleanup_transient_window(
+  NSApplication *application
+) {
+  NSWindow *transient = g_moui_drag_smoke_transient_window;
+  if (transient == nil) {
+    return YES;
+  }
+  @try {
+    [transient orderOut:nil];
+  } @catch (NSException *exception) {
+    (void)exception;
+  }
+  @try {
+    // `releasedWhenClosed` is set to NO before close, so ARC owns the window
+    // lifetime and close only removes it from AppKit's visible window list.
+    [transient close];
+  } @catch (NSException *exception) {
+    (void)exception;
+  }
+  BOOL visible = YES;
+  @try {
+    visible = [transient isVisible];
+  } @catch (NSException *exception) {
+    (void)exception;
+  }
+  (void)application;
+  BOOL cleaned = !visible;
+  if (cleaned && g_moui_drag_smoke_transient_window == transient) {
+    g_moui_drag_smoke_transient_window = nil;
+  }
+  transient = nil;
+  return cleaned;
+}
+
+static void moui_drag_smoke_emit_forced_transition(
+  NSApplication *application,
+  NSTimeInterval elapsed_seconds
+) {
+  NSWindow *primary = nil;
+  BOOL active = NO;
+  BOOL visible = NO;
+  BOOL keyed = NO;
+  moui_drag_smoke_observe(
+    application,
+    &primary,
+    &active,
+    &visible,
+    &keyed
+  );
+  char line[640];
+  snprintf(
+    line,
+    sizeof(line),
+    "MoUI macOS drag smoke forced key transition: attempt=%u/%u "
+    "transient_created=%d transient_keyed=%d primary_resigned=%d "
+    "primary_keyed=%d active=%d primary_found=%d primary_visible=%d "
+    "primary_key=%d transient_cleaned=%d elapsed_ms=%.0f\n",
+    g_moui_drag_smoke_forced_transitions,
+    moui_drag_smoke_forced_transition_limit,
+    g_moui_drag_smoke_forced_transient_created ? 1 : 0,
+    g_moui_drag_smoke_forced_transient_keyed ? 1 : 0,
+    g_moui_drag_smoke_forced_primary_resigned ? 1 : 0,
+    g_moui_drag_smoke_forced_primary_keyed ? 1 : 0,
+    active ? 1 : 0,
+    primary != nil ? 1 : 0,
+    visible ? 1 : 0,
+    keyed ? 1 : 0,
+    g_moui_drag_smoke_forced_transient_cleaned ? 1 : 0,
+    elapsed_seconds * 1000.0
+  );
+  moui_drag_smoke_write_stderr(line);
+}
+
+static void moui_drag_smoke_run_forced_key_transition(
+  NSApplication *application,
+  NSWindow *primary
+) {
+  NSWindow *transient = nil;
+  NSException *first_exception = nil;
+  MouiDragSmokeForcedAction action =
+    MOUI_DRAG_SMOKE_FORCED_ACTION_CREATE_TRANSIENT;
+  while (action != MOUI_DRAG_SMOKE_FORCED_ACTION_DONE) {
+    BOOL succeeded = NO;
+    @try {
+      switch (action) {
+        case MOUI_DRAG_SMOKE_FORCED_ACTION_CREATE_TRANSIENT:
+          // The 1x1 borderless window is transient, excluded from cycling and
+          // the window menu, and owned by ARC for one bounded transition.
+          transient = [[MouiDragSmokeTransientWindow alloc]
+            initWithContentRect:NSMakeRect(0.0, 0.0, 1.0, 1.0)
+                      styleMask:NSWindowStyleMaskBorderless
+                        backing:NSBackingStoreBuffered
+                          defer:YES];
+          if (transient != nil) {
+            g_moui_drag_smoke_transient_window = transient;
+            g_moui_drag_smoke_forced_transient_created = YES;
+            transient.releasedWhenClosed = NO;
+            transient.collectionBehavior =
+              NSWindowCollectionBehaviorTransient |
+              NSWindowCollectionBehaviorIgnoresCycle;
+            transient.excludedFromWindowsMenu = YES;
+            transient.hasShadow = NO;
+            succeeded = YES;
+          }
+          break;
+        case MOUI_DRAG_SMOKE_FORCED_ACTION_MAKE_TRANSIENT_KEY:
+          if (transient != nil && application != nil) {
+            [application activateIgnoringOtherApps:YES];
+            [transient makeKeyAndOrderFront:nil];
+            BOOL transient_keyed =
+              [transient isKeyWindow] &&
+              [application keyWindow] == transient;
+            BOOL primary_resigned =
+              primary != nil &&
+              [application keyWindow] != primary &&
+              ![primary isKeyWindow];
+            g_moui_drag_smoke_forced_transient_keyed = transient_keyed;
+            g_moui_drag_smoke_forced_primary_resigned = primary_resigned;
+            succeeded = transient_keyed && primary_resigned;
+          }
+          break;
+        case MOUI_DRAG_SMOKE_FORCED_ACTION_ORDER_OUT_TRANSIENT:
+          if (transient != nil) {
+            [transient orderOut:nil];
+            succeeded = ![transient isVisible];
+          }
+          break;
+        case MOUI_DRAG_SMOKE_FORCED_ACTION_RESTORE_PRIMARY:
+          if (application != nil && primary != nil) {
+            NSWindow *observed_primary = nil;
+            BOOL active = NO;
+            BOOL visible = NO;
+            BOOL keyed = NO;
+            BOOL restored = moui_drag_smoke_activate_once(
+              application,
+              &observed_primary,
+              &active,
+              &visible,
+              &keyed
+            );
+            BOOL restored_primary = restored && observed_primary == primary;
+            g_moui_drag_smoke_forced_primary_keyed = restored_primary;
+            succeeded = restored_primary;
+          }
+          break;
+        case MOUI_DRAG_SMOKE_FORCED_ACTION_CLEANUP_TRANSIENT:
+          g_moui_drag_smoke_forced_transient_cleaned =
+            moui_drag_smoke_cleanup_transient_window(application);
+          transient = nil;
+          succeeded = g_moui_drag_smoke_forced_transient_cleaned;
+          break;
+        case MOUI_DRAG_SMOKE_FORCED_ACTION_DONE:
+          break;
+      }
+    } @catch (NSException *exception) {
+      succeeded = NO;
+      if (first_exception == nil) {
+        first_exception = exception;
+      }
+    }
+    action = moui_drag_smoke_forced_action_after(
+      action,
+      succeeded ? 1 : 0
+    );
+  }
+  if (g_moui_drag_smoke_transient_window != nil ||
+      transient != nil) {
+    BOOL cleaned = moui_drag_smoke_cleanup_transient_window(application);
+    g_moui_drag_smoke_forced_transient_cleaned = cleaned;
+    transient = nil;
+  }
+  // Cleanup and primary restoration have run before the exception escapes, so
+  // the monitor can stop the app without leaking the transient or losing
+  // visibility/key state.
+  if (first_exception != nil) {
+    @throw first_exception;
+  }
+}
+
 static void moui_drag_smoke_emit_focus_lost(
   NSWindow *primary,
   BOOL active,
@@ -252,7 +506,9 @@ static void moui_drag_smoke_emit_retention_failure(
     "MoUI macOS drag smoke focus retention failed: smoke did not complete "
     "within %.0f ms (attempts=%u active=%d primary_found=%d "
     "primary_visible=%d primary_key=%d key_granted=%d focus_losses=%u "
-    "reacquisitions=%u diagnostics_suppressed=%u)\n",
+    "reacquisitions=%u forced_transitions=%u forced_transient_keyed=%d "
+    "forced_primary_resigned=%d forced_primary_keyed=%d "
+    "forced_transient_cleaned=%d diagnostics_suppressed=%u)\n",
     elapsed_seconds * 1000.0,
     g_moui_drag_smoke_activation_attempts,
     active ? 1 : 0,
@@ -262,9 +518,30 @@ static void moui_drag_smoke_emit_retention_failure(
     g_moui_drag_smoke_key_ever_granted ? 1 : 0,
     g_moui_drag_smoke_focus_losses,
     g_moui_drag_smoke_reacquisitions,
+    g_moui_drag_smoke_forced_transitions,
+    g_moui_drag_smoke_forced_transient_keyed ? 1 : 0,
+    g_moui_drag_smoke_forced_primary_resigned ? 1 : 0,
+    g_moui_drag_smoke_forced_primary_keyed ? 1 : 0,
+    g_moui_drag_smoke_forced_transient_cleaned ? 1 : 0,
     g_moui_drag_smoke_focus_diagnostics_suppressed
   );
   moui_drag_smoke_write_stderr(line);
+}
+
+static void moui_drag_smoke_emit_forced_cleanup_failure(
+  NSTimeInterval elapsed_seconds
+) {
+  fprintf(
+    stderr,
+    "MoUI macOS drag smoke focus retention failed: forced key transition "
+    "could not clean up its transient key window within %.0f ms "
+    "(attempts=%u forced_transitions=%u transient_cleaned=%d)\n",
+    elapsed_seconds * 1000.0,
+    g_moui_drag_smoke_activation_attempts,
+    g_moui_drag_smoke_forced_transitions,
+    g_moui_drag_smoke_forced_transient_cleaned ? 1 : 0
+  );
+  fflush(stderr);
 }
 
 static void moui_drag_smoke_emit_retention_schedule_failure(
@@ -318,7 +595,7 @@ static void moui_drag_smoke_emit_exception(
     snprintf(
       line,
       sizeof(line),
-      "MoUI macOS drag smoke focus retention failed: reactivation "
+      "MoUI macOS drag smoke focus retention failed: key-window retention "
       "exception after key grant within %.0f ms (attempts=%u exception=%s)\n",
       elapsed_seconds * 1000.0,
       g_moui_drag_smoke_activation_attempts,
@@ -339,6 +616,7 @@ static void moui_drag_smoke_emit_exception(
 }
 
 static void moui_drag_smoke_stop_application(NSApplication *application) {
+  moui_drag_smoke_cleanup_transient_window(application);
   if (application == nil) {
     return;
   }
@@ -438,6 +716,44 @@ static BOOL moui_drag_smoke_schedule_monitor(NSApplication *application) {
                                elapsed
                              );
                            }
+                          if (moui_drag_smoke_should_force_key_transition(
+                                g_moui_drag_smoke_key_ever_granted ? 1 : 0,
+                                g_moui_drag_smoke_forced_transitions
+                              )) {
+                            g_moui_drag_smoke_forced_transitions += 1;
+                            @try {
+                              moui_drag_smoke_run_forced_key_transition(
+                                application,
+                                primary
+                              );
+                            } @catch (NSException *exception) {
+                              moui_drag_smoke_emit_forced_transition(
+                                application,
+                                elapsed
+                              );
+                              moui_drag_smoke_emit_exception(
+                                exception,
+                                elapsed
+                              );
+                              [fired_timer invalidate];
+                              g_moui_drag_smoke_activation_timer = nil;
+                              moui_drag_smoke_stop_application(application);
+                              return;
+                            }
+                            moui_drag_smoke_emit_forced_transition(
+                              application,
+                              elapsed
+                            );
+                            if (!g_moui_drag_smoke_forced_transient_cleaned) {
+                              moui_drag_smoke_emit_forced_cleanup_failure(
+                                elapsed
+                              );
+                              [fired_timer invalidate];
+                              g_moui_drag_smoke_activation_timer = nil;
+                              moui_drag_smoke_stop_application(application);
+                              return;
+                            }
+                          }
                          } else {
                            if (!g_moui_drag_smoke_focus_lost) {
                              g_moui_drag_smoke_focus_lost = YES;
@@ -519,6 +835,7 @@ int32_t moui_macos_drag_smoke_activate_primary_window(void) {
     );
     return 0;
   }
+  moui_drag_smoke_cleanup_transient_window(nil);
   if (g_moui_drag_smoke_activation_timer != nil) {
     [g_moui_drag_smoke_activation_timer invalidate];
     g_moui_drag_smoke_activation_timer = nil;
@@ -530,6 +847,12 @@ int32_t moui_macos_drag_smoke_activate_primary_window(void) {
   g_moui_drag_smoke_reacquisitions = 0;
   g_moui_drag_smoke_focus_diagnostics_emitted = 0;
   g_moui_drag_smoke_focus_diagnostics_suppressed = 0;
+  g_moui_drag_smoke_forced_transitions = 0;
+  g_moui_drag_smoke_forced_transient_created = NO;
+  g_moui_drag_smoke_forced_transient_keyed = NO;
+  g_moui_drag_smoke_forced_primary_resigned = NO;
+  g_moui_drag_smoke_forced_primary_keyed = NO;
+  g_moui_drag_smoke_forced_transient_cleaned = NO;
   g_moui_drag_smoke_activation_started_at =
     [[NSProcessInfo processInfo] systemUptime];
   NSApplication *application = nil;
@@ -589,3 +912,5 @@ int32_t moui_macos_drag_smoke_activate_primary_window(void) {
     return -1;
   }
 }
+
+#endif
