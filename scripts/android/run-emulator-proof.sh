@@ -10,8 +10,11 @@
 # within a bounded budget, waits up to a bounded interval for the PackageManager
 # service after sys.boot_completed=1, runs a bounded pre-install stability gate
 # for sys.boot_completed, the package service, and system_server liveness,
-# installs the proof APK, runs its Activity, captures the MOUI_ANDROID_PROOF
-# logcat line, and writes artifacts/android/device-proof.json.
+# installs the proof APK, runs its Activity, captures the exactly-one
+# MOUI_ANDROID_PROOF render line plus the distinct MOUI_ANDROID_A11Y_RAW_1,
+# MOUI_ANDROID_A11Y_RAW_2, and MOUI_ANDROID_A11Y_PROOF accessibility lines,
+# and writes artifacts/android/device-proof.json and
+# artifacts/android/accessibility-proof.json.
 #
 # Missing prerequisite SDK tooling, uninstallable packages, an emulator that
 # exits immediately or reports unsupported acceleration, or an expired bounded
@@ -34,10 +37,13 @@ set -u
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 ARTIFACT_DIR="$ROOT/artifacts/android"
 REPORT="$ARTIFACT_DIR/device-proof.json"
+A11Y_REPORT="$ARTIFACT_DIR/accessibility-proof.json"
 RUN_LOG="$ARTIFACT_DIR/device-proof-runner.log"
 FILTERED_LOGCAT="$ARTIFACT_DIR/device-proof.logcat-filtered.txt"
+A11Y_FILTERED_LOGCAT="$ARTIFACT_DIR/accessibility-proof.logcat-filtered.txt"
 FULL_LOGCAT="$ARTIFACT_DIR/device-proof.logcat.txt"
 REPORT_WRITER="$ROOT/scripts/android/write-device-proof.mjs"
+A11Y_WRITER="$ROOT/scripts/android/write-accessibility-proof.mjs"
 APK="$ARTIFACT_DIR/proof-apk/MoUISunAndroidProof.apk"
 
 APP_PACKAGE="com.moui.sun.proof"
@@ -61,6 +67,7 @@ WATCHDOG_PID=""
 mkdir -p "$ARTIFACT_DIR"
 : >"$RUN_LOG"
 : >"$FILTERED_LOGCAT"
+: >"$A11Y_FILTERED_LOGCAT"
 : >"$FULL_LOGCAT"
 
 source "$ROOT/scripts/android/acceleration.sh"
@@ -185,6 +192,37 @@ write_minimal_report() {
     printf '  "reason": %s\n' "$(json_string "$reason")"
     printf '}\n'
   } >"$REPORT"
+  {
+    printf '{\n'
+    printf '  "schemaVersion": 1,\n'
+    printf '  "kind": "moui-sun-android-a11y-proof",\n'
+    printf '  "status": "%s",\n' "$status"
+    printf '  "activityReportStatus": null,\n'
+    printf '  "passes": 0,\n'
+    printf '  "rawReportCount": 0,\n'
+    printf '  "rawReportsByteIdentical": null,\n'
+    printf '  "repeatIdentity": null,\n'
+    printf '  "repeatMode": null,\n'
+    printf '  "rawReport": null,\n'
+    printf '  "observation": null,\n'
+    printf '  "repeatDigest": null,\n'
+    printf '  "rawReportSha256": null,\n'
+    printf '  "runtimeObserved": false,\n'
+    printf '  "emulatorApi": %s,\n' "$EMULATOR_API"
+    printf '  "emulatorImage": %s,\n' "$(json_string "$SYSTEM_IMAGE")"
+    printf '  "emulatorAbi": %s,\n' "$(json_string "$EMULATOR_ABI")"
+    printf '  "avdName": %s,\n' "$(json_string "$AVD_NAME")"
+    printf '  "bootStatus": %s,\n' "$(json_string "$BOOT_STATUS")"
+    printf '  "bootDurationSeconds": %s,\n' "$boot_duration_json"
+    printf '  "sysBootCompleted": null,\n'
+    printf '  "accelerationMode": %s,\n' "$(json_string "$ACCELERATION_MODE")"
+    printf '  "accelerationFlag": %s,\n' "$(json_string "$ACCELERATION_FLAG")"
+    printf '  "accelerationEnv": %s,\n' "$(json_string "$ACCELERATION_ENV")"
+    printf '  "accelerationReason": %s,\n' "$(json_string "$ACCELERATION_REASON")"
+    printf '  "evidenceBoundary": "android-emulator-accessibility-node-provider-in-process-query-action-not-talkback-not-accessibility-service-not-inspector-not-physical-device-L3",\n'
+    printf '  "reason": %s\n' "$(json_string "$reason")"
+    printf '}\n'
+  } >"$A11Y_REPORT"
 }
 
 run_with_timeout() {
@@ -250,7 +288,6 @@ finish_report() {
   local reason="${2:-}"
   REPORT_FINISHING=1
   stop_watchdog
-  local status
   MOUI_DEVICE_MODE="$mode" \
   MOUI_DEVICE_REASON="$reason" \
   MOUI_EMULATOR_API="$EMULATOR_API" \
@@ -271,8 +308,27 @@ finish_report() {
   MOUI_PACKAGE_SERVICE_WAIT_BOUND_SECONDS="$PACKAGE_WAIT_BOUND" \
   MOUI_ACTIVITY_LOG="$FILTERED_LOGCAT" \
   node "$REPORT_WRITER" "$REPORT"
-  status=$?
-  exit "$status"
+  local device_status=$?
+  MOUI_A11Y_MODE="$mode" \
+  MOUI_A11Y_REASON="$reason" \
+  MOUI_A11Y_ACTIVITY_LOG="$A11Y_FILTERED_LOGCAT" \
+  MOUI_EMULATOR_API="$EMULATOR_API" \
+  MOUI_EMULATOR_IMAGE="$SYSTEM_IMAGE" \
+  MOUI_EMULATOR_ABI="$EMULATOR_ABI" \
+  MOUI_AVD_NAME="$AVD_NAME" \
+  MOUI_BOOT_STATUS="$BOOT_STATUS" \
+  MOUI_BOOT_DURATION_SECONDS="$BOOT_DURATION" \
+  MOUI_SYS_BOOT_COMPLETED="$SYS_BOOT" \
+  MOUI_ACCELERATION_MODE="$ACCELERATION_MODE" \
+  MOUI_ACCELERATION_FLAG="$ACCELERATION_FLAG" \
+  MOUI_ACCELERATION_ENV="$ACCELERATION_ENV" \
+  MOUI_ACCELERATION_REASON="$ACCELERATION_REASON" \
+  node "$A11Y_WRITER" "$A11Y_REPORT"
+  local a11y_status=$?
+  if (( device_status != 0 )); then
+    exit "$device_status"
+  fi
+  exit "$a11y_status"
 }
 
 skip_and_exit() {
@@ -1289,6 +1345,8 @@ if (( PROOF_FOUND == 0 )) && grep -q 'MOUI_ANDROID_PROOF' "$FULL_LOGCAT"; then
   grep 'MOUI_ANDROID_PROOF' "$FULL_LOGCAT" >"$FILTERED_LOGCAT" || true
   PROOF_FOUND=1
 fi
+grep -E 'MOUI_ANDROID_A11Y_(RAW_1|RAW_2|PROOF)' "$FULL_LOGCAT" \
+  >"$A11Y_FILTERED_LOGCAT" || true
 
 if (( PROOF_FOUND == 0 )); then
   if ! kill -0 "$EMULATOR_PID" 2>/dev/null; then

@@ -497,6 +497,56 @@ and mismatches exit nonzero. Even a passing TCG report is CPU-rendered
 software-emulator evidence, not physical Android L3, physical GPU behavior, GLES
 runtime evidence, hardware-GPU timing, or per-capability parity.
 
+## Bounded Android accessibility provider observation
+
+`moui_sun_renderer/accessibility/android` wraps the shared accessibility host
+engine for the Android platform. Its `host.mbt` uses the same revisioned bridge
+contract as the desktop and iOS packages; `native/android_accessibility.c` is
+compiled by `scripts/android/build.sh` for `arm64-v8a` and `x86_64`, while
+`native/sun_android_accessibility_unavailable.c` keeps non-Android builds
+linkable with typed unavailable fields. The NDK shim exposes the shared-engine
+nodes to `scripts/android/harness/SunAccessibilityNodeProvider.java`, a real
+Android `AccessibilityNodeProvider` attached through a real
+`View.AccessibilityDelegate`. Its `createNodeInfo` returns real
+`AccessibilityNodeInfo` objects for the engine snapshot (labels, bounds,
+enabled/visible/focused/selected/checked states, child ordering, focus, and
+values), and `performAction` routes only Press/Click (`16`),
+Focus/AccessibilityFocus (`64`), and SetValue/SetText (`2097152`) into the
+shared engine action queue. Unsupported, disabled, stale, or missing-value
+actions fail closed and never fabricate a provider success.
+
+`DeviceProofActivity` performs two independent fresh-View in-process passes
+under process-wide `AtomicBoolean` guards, emitting one raw line per pass
+(`MOUI_ANDROID_A11Y_RAW_1`, `MOUI_ANDROID_A11Y_RAW_2`) and one final line
+(`MOUI_ANDROID_A11Y_PROOF`). The render tag `MOUI_ANDROID_PROOF` remains
+distinct, process-guarded, and exactly-one with unchanged
+`2412021406753178770` checksums, 96x64 readback, and status `0` text contract.
+Announcement and focus calls are recorded as posted/attempted with delivery
+explicitly false; cleanup detaches the delegated View and releases provider and
+node state with zero retained objects. `scripts/android/write-accessibility-proof.mjs`
+requires byte-identical normalized raw reports, repeat digest and SHA-256
+identity, unchanged portable tree, real provider node fields, action queue
+delta, posted-only notification attempts, and clean disposal.
+`scripts/android/check-accessibility-proof.mjs` accepts only a validator-clean
+passed report or an explicit honest emulator/provider-unavailable `SKIP`; it
+rejects validation/runtime failures, mismatched repeats, and recursive claims
+named `talkback`, `serviceBinding`, `inspector`, `screenReader`,
+`physicalDeviceL3`, `mobileAccessibilityParity`, or `accessibilitySupported`.
+The passed boundary is
+`android-emulator-accessibility-node-provider-in-process-query-action-not-talkback-not-accessibility-service-not-inspector-not-physical-device-L3`.
+
+No hosted CI Android accessibility provider pass artifact, run/job identifier,
+checksum, or repeat-identity report has been recorded on this branch yet.
+Local hosts without Android SDK/NDK/JDK exercise the portable fallback and
+emit typed unavailable/SKIP evidence. The CI Android job checks both ABI
+compile/link symbols and compiles the provider into the proof APK, then runs
+the distinct two-pass observation after boot; boot timeout, provider
+unavailability, malformed reports, or validation failure produce a non-pass
+result. This route remains runtime-unobserved until hosted CI supplies a
+validator-clean passed pair. It does not claim TalkBack, AccessibilityService
+binding, Accessibility Inspector/XCTest UI automation, screen-reader delivery,
+physical-device L3, or full mobile accessibility parity.
+
 ## Host-simulated GLES proof
 
 The GLES proof is the deterministic 64x32 scene used by `tests/gles_smoke`:

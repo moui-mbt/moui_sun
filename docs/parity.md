@@ -195,15 +195,19 @@ host bridge. `tests/accessibility` contains the focused unit suite, and
 traversal, focus order and wrap, hit-testing, `Press`, `SetValue`, a polite
 announcement, and all five diff kinds.
 
-On top of that core, checked-in desktop adapter packages add macOS
-NSAccessibility, Windows UIA COM, and Linux AT-SPI2 D-Bus shims over a shared
-deterministic pure-C host engine. `moui_sun_renderer/accessibility/<platform>` packages
-implement `AccessibilityHost` with typed availability probes, portable
-unavailable fallbacks, publish/prune state, announcement priorities, focus
-requests, and platform-action queues; `tests/accessibility_hosts` exercises
-the bridge contract and dispose/idempotence, while
-`tests/accessibility_hosts_proof` writes a byte-stable 60-check report across
-the three deterministic seams.
+On top of that core, checked-in adapter packages add macOS NSAccessibility,
+Windows UIA COM, Linux AT-SPI2 D-Bus, iOS UIKit, and Android
+`AccessibilityNodeProvider` routes over a shared deterministic pure-C host
+engine. `moui_sun_renderer/accessibility/<platform>` packages implement
+`AccessibilityHost` with typed availability probes, portable unavailable
+fallbacks, publish/prune state, announcement priorities, focus requests, and
+platform-action queues; `tests/accessibility_hosts` exercises the five-seam
+bridge contract and dispose/idempotence, while
+`tests/accessibility_hosts_proof` writes a byte-stable 100-check report across
+the five deterministic seams. Android's portable fallback reports typed
+unavailability; its real NDK shim, real `AccessibilityNodeProvider`/
+`AccessibilityNodeInfo` route, and strict in-process report validator are
+checked in but hosted CI compile/link/runtime evidence is still pending.
 
 This evidence covers portable semantics, checked-in desktop adapter routes,
 deterministic host-engine seams, and reproducible build/link reports. Historical
@@ -218,9 +222,17 @@ rebased head `915d74415722ac4daa990a36b8f1c1a3c9488df0` passed PR CI run
 `50794680033` and merged-main CI run `50950272739`. The evidence does not promote any parity platform
 cell. No accessibility inspector or screen-reader interaction has been
 observed; announcement and focus behavior remains limited to what the desktop
-shims compiled/tested; macOS/Windows compile/link results depend on their CI
-SDKs and emit explicit `SKIP:` reasons when unavailable; iOS UIKit, Android
-accessibility, and HarmonyOS ArkUI bridges remain future work. The matrix and
+shims compiled/tested plus posted-only attempts; macOS/Windows compile/link
+results depend on their CI SDKs and emit explicit `SKIP:` reasons when
+unavailable. PR CI run `52857493344` observed the bounded in-process iOS
+simulator UIKit query/activation round trip with repeat digest
+`fnv1a64:16308198662497086047`, posted-only notifications, and zero-retention
+cleanup; it is not VoiceOver, inspector, screen reader, or physical-device L3
+evidence. The Android provider route is checked in and wired into the managed
+emulator proof with a distinct report/validator, but hosted CI provider
+runtime evidence is not yet recorded; TalkBack, AccessibilityService,
+inspector, screen-reader, physical-device L3, and full mobile accessibility
+parity are not claimed. HarmonyOS ArkUI remains future work. The matrix and
 scorecard keep accessibility `partial`; the platform capability cells remain
 unchanged.
 
@@ -230,11 +242,19 @@ moon test tests/accessibility --target native
 moon run tests/accessibility_proof --target native -- --out artifacts/accessibility
 moon run tests/accessibility_proof --target native -- --out artifacts/accessibility-repeat
 cmp artifacts/accessibility/report.json artifacts/accessibility-repeat/report.json
-moon test tests/accessibility_hosts --target native
+moon test moui_sun_renderer/accessibility/host_engine \
+  moui_sun_renderer/accessibility/macos \
+  moui_sun_renderer/accessibility/windows \
+  moui_sun_renderer/accessibility/linux \
+  moui_sun_renderer/accessibility/ios \
+  moui_sun_renderer/accessibility/android \
+  tests/accessibility_hosts --target native
 moon run tests/accessibility_hosts_proof --target native -- --out artifacts/accessibility-hosts
 moon run tests/accessibility_hosts_proof --target native -- --out artifacts/accessibility-hosts-repeat
 cmp artifacts/accessibility-hosts/report.json artifacts/accessibility-hosts-repeat/report.json
 node scripts/accessibility-desktop/validate-report.mjs artifacts/accessibility-hosts/report.json
+moon test tests/android_proof --target native
+node --test scripts/android/write-accessibility-proof.test.mjs
 ```
 
 See [accessibility.md](accessibility.md) for the model, limits, host contract,
@@ -1175,16 +1195,23 @@ skeleton report with `--skip-suites`. It runs the Sun control matrix and gate
 self-test but not the optional Skia visual comparison, which remains an
 owner-managed run outside default CI. The report is uploaded with the Linux
 behavior evidence so reviewers can see the matrix coverage and the explicit
-gaps. The Linux job also installs system AT-SPI2/D-Bus headers,
-builds/links the Linux shim, runs the deterministic 183-check host-engine test
-and validates its report, runs the desktop seam tests, and requires two
-byte-identical 60-check host proofs; the macOS and Windows jobs compile/link
-their NSAccessibility/UIA shims where the SDK exists or emit explicit `SKIP:`
-reports, run their deterministic host-engine and seam tests, upload their
-reports, and include the portable accessibility package in their core test
-list. CI rejects malformed reports or claimed passes without evidence while
-accepting explicit SDK/runtime SKIPs. Compile/link and seam results are not
-inspector or screen-reader certification.
+  gaps. The Linux job also installs system AT-SPI2/D-Bus headers, builds/links
+the Linux shim, runs the deterministic 243-check host-engine test and validates
+its report, runs the five-seam tests across macOS, Windows, Linux, iOS, and
+Android packages plus `tests/accessibility_hosts`, and requires two
+byte-identical 100-check host proofs; the macOS, iOS, Android, and Windows jobs
+run the deterministic all-host accessibility package, seam, and proof checks
+where configured, while the macOS and Windows jobs compile/link their
+NSAccessibility/UIA shims where the SDK exists or emit explicit `SKIP:` reports,
+and all jobs include the portable accessibility package in their core test
+list. The Android job also compiles/links the NDK provider bridge for
+`arm64-v8a` and `x86_64`, compiles the real `AccessibilityNodeProvider` into the
+proof APK, and validates the distinct in-process accessibility report while
+preserving the render proof's exactly-one `MOUI_ANDROID_PROOF` contract. CI
+rejects malformed reports or claimed passes without evidence while accepting
+explicit SDK/runtime/provider `SKIP`s. Compile/link and deterministic seam
+results are not TalkBack, AccessibilityService, inspector, screen-reader,
+physical-desktop, or physical-device L3 certification.
 The Linux, macOS, and Windows jobs also run bounded IME steps: focused MoonBit
 core/seam tests, a pure-C host-engine test, two byte-identical core proof runs,
 two byte-identical desktop seam proof runs, native bridge compile/link steps,

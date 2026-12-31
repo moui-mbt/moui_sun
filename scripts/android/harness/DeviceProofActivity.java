@@ -13,8 +13,11 @@ import android.view.PixelCopy;
 import android.view.Surface;
 import android.view.SurfaceHolder;
 import android.view.SurfaceView;
+import android.view.View;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
+import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.Locale;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -33,12 +36,20 @@ import java.util.concurrent.atomic.AtomicBoolean;
 public final class DeviceProofActivity extends Activity
     implements SurfaceHolder.Callback {
   private static final String TAG = "MOUI_ANDROID_PROOF";
+  private static final String A11Y_TAG = "MOUI_ANDROID_A11Y_PROOF";
+  private static final String A11Y_RAW_1_TAG = "MOUI_ANDROID_A11Y_RAW_1";
+  private static final String A11Y_RAW_2_TAG = "MOUI_ANDROID_A11Y_RAW_2";
   private static final String EXPECTED = "2412021406753178770";
   private static final long EXPECTED_CHECKSUM = 2412021406753178770L;
   private static final int PIXEL_WIDTH = 96;
   private static final int PIXEL_HEIGHT = 64;
   private static final int READBACK_ATTEMPTS = 3;
   private static final long READBACK_TIMEOUT_MS = 15000L;
+  private static final long A11Y_TIMEOUT_MS = 30000L;
+  private static final String A11Y_BOUNDARY =
+      "android-emulator-accessibility-node-provider-in-process-query-action-"
+          + "not-talkback-not-accessibility-service-not-inspector-not-physical-"
+          + "device-L3";
 
   static {
     System.loadLibrary("moui_sun_device_proof");
@@ -49,6 +60,9 @@ public final class DeviceProofActivity extends Activity
   private static native long baseline();
   private static native int textCheck();
   private static native double[] textMetrics();
+  private static native int accessibilityRun(View view);
+  private static native int accessibilityReportLength();
+  private static native byte[] accessibilityReportBytes();
 
   private SurfaceView surfaceView;
   private Handler mainHandler;
@@ -58,6 +72,17 @@ public final class DeviceProofActivity extends Activity
       new AtomicBoolean(false);
   private static final AtomicBoolean REPORT_EMITTED =
       new AtomicBoolean(false);
+  private static final AtomicBoolean A11Y_STARTED =
+      new AtomicBoolean(false);
+  private static final AtomicBoolean A11Y_RAW_1_EMITTED =
+      new AtomicBoolean(false);
+  private static final AtomicBoolean A11Y_RAW_2_EMITTED =
+      new AtomicBoolean(false);
+  private static final AtomicBoolean A11Y_FINAL_EMITTED =
+      new AtomicBoolean(false);
+
+  private FrameLayout accessibilityViewOne;
+  private FrameLayout accessibilityViewTwo;
 
   @Override
   protected void onCreate(Bundle savedInstanceState) {
@@ -78,6 +103,15 @@ public final class DeviceProofActivity extends Activity
     FrameLayout.LayoutParams layout = new FrameLayout.LayoutParams(
         PIXEL_WIDTH, PIXEL_HEIGHT, Gravity.CENTER);
     root.addView(surfaceView, layout);
+    accessibilityViewOne = new FrameLayout(this);
+    accessibilityViewTwo = new FrameLayout(this);
+    accessibilityViewOne.setVisibility(View.INVISIBLE);
+    accessibilityViewTwo.setVisibility(View.INVISIBLE);
+    FrameLayout.LayoutParams a11yLayout = new FrameLayout.LayoutParams(
+        1, 1, Gravity.TOP | Gravity.START);
+    root.addView(accessibilityViewOne, a11yLayout);
+    root.addView(accessibilityViewTwo, new FrameLayout.LayoutParams(
+        1, 1, Gravity.TOP | Gravity.START));
     setContentView(root);
   }
 
@@ -94,6 +128,8 @@ public final class DeviceProofActivity extends Activity
     }
     Surface surface = holder == null ? null : holder.getSurface();
     if (surface == null || !surface.isValid()) {
+      emitAccessibilityFailClosed(
+          "host proof did not reach the provider pass because SurfaceHolder supplied an invalid Surface");
       emitReport("SurfaceHolder.surfaceChanged supplied an invalid Surface",
           -1, 0L, 0L, 0L, 0, 0, -1, null);
       finish();
@@ -175,10 +211,183 @@ public final class DeviceProofActivity extends Activity
       failure = describeThrowable(error);
     }
 
+    emitAccessibilityProofsOnMainThread();
     emitReport(failure, surfacePresentationStatus, baselineChecksum,
         presentedChecksum, readbackChecksum, readbackWidth, readbackHeight,
         textStatus, metrics);
     mainHandler.post(this::finish);
+  }
+
+  private void emitAccessibilityProofsOnMainThread() {
+    if (!A11Y_STARTED.compareAndSet(false, true)) {
+      return;
+    }
+    CountDownLatch latch = new CountDownLatch(1);
+    boolean posted = mainHandler.post(() -> {
+      try {
+        emitAccessibilityProofs();
+      } catch (Throwable error) {
+        emitAccessibilityFailClosed(
+            "Android provider passes threw on the main thread: "
+                + describeThrowable(error));
+      } finally {
+        latch.countDown();
+      }
+    });
+    if (!posted) {
+      emitAccessibilityFailClosed(
+          "could not post Android provider passes to the main looper");
+      return;
+    }
+    try {
+      if (!latch.await(A11Y_TIMEOUT_MS, TimeUnit.MILLISECONDS)) {
+        emitAccessibilityFailClosed(
+            "Android provider passes timed out after " + A11Y_TIMEOUT_MS
+                + " ms on the main looper");
+      }
+    } catch (InterruptedException error) {
+      Thread.currentThread().interrupt();
+      emitAccessibilityFailClosed(
+          "Android provider pass wait was interrupted before completion");
+    }
+  }
+
+  private void emitAccessibilityProofs() {
+    AccessibilityPassOutcome first =
+        runAccessibilityPass(accessibilityViewOne, 1);
+    AccessibilityPassOutcome second =
+        runAccessibilityPass(accessibilityViewTwo, 2);
+    if (first.json != null) {
+      emitAccessibilityRaw(
+          A11Y_RAW_1_TAG, A11Y_RAW_1_EMITTED, first.json);
+    }
+    if (second.json != null) {
+      emitAccessibilityRaw(
+          A11Y_RAW_2_TAG, A11Y_RAW_2_EMITTED, second.json);
+    }
+    if (first.error == null && second.error == null
+        && first.status == 0 && second.status == 0) {
+      if (Arrays.equals(first.bytes, second.bytes)) {
+        emitAccessibilityFinal(first.json);
+      } else {
+        emitAccessibilityFailClosed(
+            "two in-process provider passes produced different reports");
+      }
+    } else if (first.error == null && second.error == null
+        && first.status == 2 && second.status == 2) {
+      if (Arrays.equals(first.bytes, second.bytes)) {
+        emitAccessibilityFinal(first.json);
+      } else {
+        emitAccessibilityFailClosed(
+            "two unavailable provider passes produced different reports");
+      }
+    } else {
+      String detail = "";
+      if (first.error != null) {
+        detail = "pass1: " + first.error;
+      } else if (first.status != 0 && first.status != 2) {
+        detail = "pass1 returned provider status " + first.status;
+      }
+      if (second.error != null) {
+        detail = detail.isEmpty()
+            ? "pass2: " + second.error
+            : detail + "; pass2: " + second.error;
+      } else if (second.status != 0 && second.status != 2) {
+        detail = detail.isEmpty()
+            ? "pass2 returned provider status " + second.status
+            : detail + "; pass2 returned provider status " + second.status;
+      }
+      if (detail.isEmpty()) {
+        detail = "provider passes returned mismatched statuses "
+            + first.status + " and " + second.status;
+      }
+      emitAccessibilityFailClosed(detail);
+    }
+  }
+
+  private AccessibilityPassOutcome runAccessibilityPass(View view,
+      int passNumber) {
+    if (view == null) {
+      return new AccessibilityPassOutcome(
+          -1, null, null, "pass" + passNumber + " host View is null");
+    }
+    try {
+      int status = accessibilityRun(view);
+      int length = accessibilityReportLength();
+      byte[] bytes = accessibilityReportBytes();
+      if (bytes == null || bytes.length == 0 || bytes.length != length) {
+        return new AccessibilityPassOutcome(status, null, null,
+            "pass" + passNumber
+                + " provider report bytes are missing or length-mismatched");
+      }
+      String json = new String(bytes, StandardCharsets.UTF_8);
+      if (!json.startsWith("{") || !json.endsWith("}")) {
+        return new AccessibilityPassOutcome(status, null, null,
+            "pass" + passNumber
+                + " provider report is not one bounded JSON object");
+      }
+      return new AccessibilityPassOutcome(status, bytes, json, null);
+    } catch (Throwable error) {
+      return new AccessibilityPassOutcome(-1, null, null,
+          "pass" + passNumber + ": " + describeThrowable(error));
+    }
+  }
+
+  private static void emitAccessibilityRaw(String tag,
+      AtomicBoolean guard, String json) {
+    if (json == null || !guard.compareAndSet(false, true)) {
+      return;
+    }
+    Log.i(tag, json);
+  }
+
+  private static void emitAccessibilityFinal(String json) {
+    if (json == null || !A11Y_FINAL_EMITTED.compareAndSet(false, true)) {
+      return;
+    }
+    Log.i(A11Y_TAG, json);
+  }
+
+  private static void emitAccessibilityFailClosed(String detail) {
+    if (!A11Y_FINAL_EMITTED.compareAndSet(false, true)) {
+      return;
+    }
+    String normalized = normalizeReason(
+        detail == null || detail.isEmpty()
+            ? "Android provider observation failed without a concrete reason"
+            : detail);
+    String reason = normalized.startsWith("FAILED:")
+        ? normalized
+        : "FAILED: " + normalized;
+    StringBuilder json = new StringBuilder(512);
+    json.append('{');
+    json.append("\"schemaVersion\":1,");
+    json.append("\"kind\":\"moui-sun-android-a11y-proof\",");
+    json.append("\"status\":\"failed\",");
+    json.append("\"reason\":").append(escapeJson(reason)).append(',');
+    json.append("\"evidenceBoundary\":").append(escapeJson(A11Y_BOUNDARY))
+        .append(',');
+    json.append("\"repeatIdentity\":false,");
+    json.append("\"passes\":2,");
+    json.append("\"runtime\":{\"process\":\"same-app-process\",\"boundary\":")
+        .append(escapeJson(A11Y_BOUNDARY)).append('}');
+    json.append('}');
+    Log.i(A11Y_TAG, json.toString());
+  }
+
+  private static final class AccessibilityPassOutcome {
+    final int status;
+    final byte[] bytes;
+    final String json;
+    final String error;
+
+    AccessibilityPassOutcome(int status, byte[] bytes, String json,
+        String error) {
+      this.status = status;
+      this.bytes = bytes;
+      this.json = json;
+      this.error = error;
+    }
   }
 
   private ReadbackOutcome pixelCopyReadback() throws InterruptedException {

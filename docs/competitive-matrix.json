@@ -706,15 +706,16 @@
         },
         "accessibility": {
           "status": "partial",
-          "observedAt": "2026-12-21",
-          "evidenceCheckedAt": "2026-12-21",
-          "note": "At merged main f3d0b7506622a66a8ea6f0bdf5d1a69954c45c7f, the portable accessibility core sits beneath checked-in macOS NSAccessibility, Windows UIA COM, and Linux AT-SPI2 D-Bus adapter packages over a shared deterministic pure-C host engine. Historical merged-main CI run 50534867927 observed build/link pass for all three desktop adapters, host-engine 183/183, adapter/seam suites 14/14, and two byte-identical 60/60 host-proof runs (Linux job 155929363786, macOS job 155929363850, Windows job 155929363640), with runtime probes macOS/Windows code 1 available without inspector or screen reader and Linux code 2 unavailable because atspi_init returned 2. Historical pre-rebase PR #37 CI run 50657952269 at code commit 0c82cbd492edaf9e7bcb0fdbbcf0a4dbd75d01b3 on old base c576cfb9825f0cc7c89a1bb74370e77d465a2a3c observed all jobs pass on that pre-rebase tree only, desktop seam suites 14/14, host adapters 13/13, two byte-identical 60/60 host-proof runs on Linux, macOS, and Windows, and accessibility_proof 9/9 twice, with the same runtime probe outcomes. PR #37 merged as af2812dbe7091ba88bd418297c32b64d556a9c62 after final rebased head 915d74415722ac4daa990a36b8f1c1a3c9488df0 passed PR CI run 50794680033 and merged-main CI run 50950272739; the recorded accessibility counts remain the historical observations. Evidence remains partial: no accessibility inspector or screen-reader interaction has been observed, no physical-desktop L3 or screen-reader certification is claimed, announcement/focus behavior is limited to compiled/tested routes, and iOS UIKit, Android accessibility, and HarmonyOS ArkUI bridges remain future work.",
+          "observedAt": "2026-12-31",
+          "evidenceCheckedAt": "2026-12-31",
+          "note": "At merged main f3d0b7506622a66a8ea6f0bdf5d1a69954c45c7f, the portable accessibility core sat beneath checked-in macOS NSAccessibility, Windows UIA COM, and Linux AT-SPI2 D-Bus adapter packages over a shared deterministic pure-C host engine. Historical merged-main CI run 50534867927 observed build/link pass for all three desktop adapters, host-engine 183/183, adapter/seam suites 14/14, and two byte-identical 60/60 host-proof runs (Linux job 155929363786, macOS job 155929363850, Windows job 155929363640), with runtime probes macOS/Windows code 1 available without inspector or screen reader and Linux code 2 unavailable because atspi_init returned 2. Historical pre-rebase PR #37 CI run 50657952269 at code commit 0c82cbd492edaf9e7bcb0fdbbcf0a4dbd75d01b3 on old base c576cfb9825f0cc7c89a1bb74370e77d465a2a3c observed all jobs pass on that pre-rebase tree only, desktop seam suites 14/14, host adapters 13/13, two byte-identical 60/60 host-proof runs on Linux, macOS, and Windows, and accessibility_proof 9/9 twice, with the same runtime probe outcomes. PR #37 merged as af2812dbe7091ba88bd418297c32b64d556a9c62 after final rebased head 915d74415722ac4daa990a36b8f1c1a3c9488df0 passed PR CI run 50794680033 and merged-main CI run 50950272739; the recorded accessibility counts remain the historical observations. The checked-in branch now adds iOS UIKit and Android AccessibilityNodeProvider adapter packages over the same engine. Local deterministic evidence reports host-engine 243/243 and a byte-identical two-run 100/100 five-seam proof including macOS, Windows, Linux, iOS, and Android. PR CI run 52857493344 observed the bounded in-process iOS simulator UIKit query/action round trip. The Android portable fallback, NDK C/JNI shim, real AccessibilityNodeProvider/AccessibilityNodeInfo Java route, distinct two-pass report writer/validator, and fail-closed emulator wiring are checked in, but hosted CI Android compile/link/runtime provider evidence, a passed artifact, job/run identifier, and checksum remain pending. Evidence remains partial: no TalkBack or AccessibilityService binding, accessibility inspector or screen-reader interaction, physical-desktop L3, physical-device L3, delivered announcement/focus, or full mobile accessibility parity has been observed; the HarmonyOS ArkUI bridge remains future work.",
           "evidence": [
             "sun-a11y-core",
             "sun-a11y-proof",
             "sun-a11y-hosts",
             "sun-a11y-host-proof",
-            "sun-a11y-linux-route"
+            "sun-a11y-linux-route",
+            "sun-a11y-android-route"
           ]
         },
         "inputIme": {
@@ -1618,40 +1619,47 @@
     "sun-a11y-hosts": {
       "sourceKind": "local",
       "path": "tests/accessibility_hosts/accessibility_hosts_test.mbt",
-      "command": "moon test moui_sun_renderer/accessibility/host_engine moui_sun_renderer/accessibility/macos moui_sun_renderer/accessibility/windows moui_sun_renderer/accessibility/linux tests/accessibility_hosts --target native",
-      "test": "macOS, Windows, and Linux deterministic seams share the bridge contract; macOS deterministic seam disposes idempotently and rejects later bridge calls; Windows deterministic seam disposes idempotently and rejects later bridge calls; Linux deterministic seam disposes idempotently and rejects later bridge calls",
-      "observedAt": "2026-12-20",
-      "commit": "f3d0b7506622a66a8ea6f0bdf5d1a69954c45c7f",
-      "ciRun": 50534867927,
-      "ciJob": "Linux 155929363786; Windows 155929363640; macOS 155929363850",
-      "testCount": "14/14",
-      "supports": "Deterministic publish/prune, stale-revision rejection, announcement priorities, focus/action round trips, disabled/unsupported errors, and dispose/idempotence through AccessibilityBridge for all three desktop seams; it is not native runtime, inspector, or screen-reader evidence."
+      "command": "moon test moui_sun_renderer/accessibility/host_engine moui_sun_renderer/accessibility/macos moui_sun_renderer/accessibility/windows moui_sun_renderer/accessibility/linux moui_sun_renderer/accessibility/ios moui_sun_renderer/accessibility/android tests/accessibility_hosts --target native",
+      "test": "macOS, Windows, Linux, iOS, and Android deterministic seams share the bridge contract; macOS deterministic seam disposes idempotently and rejects later bridge calls; Windows deterministic seam disposes idempotently and rejects later bridge calls; Linux deterministic seam disposes idempotently and rejects later bridge calls; iOS deterministic seam disposes idempotently and rejects later bridge calls; Android deterministic seam disposes idempotently and rejects later bridge calls",
+      "observedAt": "2026-12-31",
+      "commit": "53499337eca5e5cece31c467545682654bc454b8",
+      "testCount": "tests/accessibility_hosts 6/6 plus Android package 5/5; historical merged-main CI 14/14 across desktop seams only",
+      "supports": "Checked-in deterministic publish/prune, stale-revision rejection, announcement priorities, focus/action round trips, disabled/unsupported errors, and dispose/idempotence through AccessibilityBridge for macOS, Windows, Linux, iOS, and Android; historical merged-main CI run 50534867927 observed 14/14 across desktop seams only; no native runtime, inspector, screen-reader, TalkBack, AccessibilityService, or physical-device L3 observation is implied."
     },
     "sun-a11y-host-proof": {
       "sourceKind": "local",
       "path": "tests/accessibility_hosts_proof/main.mbt",
       "command": "moon run tests/accessibility_hosts_proof --target native -- --out artifacts/accessibility-hosts",
-      "test": "macos, windows, and linux 20-check host-engine seams: publish revisions, stale revision, publish/prune stats, announcement priorities, enabled/disabled focus, action press/set-value/stale/queue, dispose idempotence",
-      "observedAt": "2026-12-20",
-      "commit": "f3d0b7506622a66a8ea6f0bdf5d1a69954c45c7f",
-      "ciRun": 50534867927,
-      "ciJob": "Linux 155929363786; Windows 155929363640; macOS 155929363850",
-      "testCount": "60/60 twice; engine 183/183",
+      "test": "macOS, Windows, Linux, iOS, and Android 20-check host-engine seams: publish revisions, stale revision, publish/prune stats, announcement priorities, enabled/disabled focus, action press/set-value/stale/queue, Android role/action/notification mappings, dispose idempotence",
+      "observedAt": "2026-12-31",
+      "commit": "53499337eca5e5cece31c467545682654bc454b8",
+      "testCount": "five-seam proof 100/100 twice; host-engine 243/243; historical merged-main CI 60/60 twice and 183/183 across three desktop seams only",
       "boundary": "deterministic-host-engine-seam-not-native-runtime-inspector-or-screen-reader",
-      "supports": "Historical merged-main CI run 50534867927 at f3d0b7506622a66a8ea6f0bdf5d1a69954c45c7f observed 60/60 checks twice across the three deterministic seams with byte-identical schema-versioned reports under artifacts/accessibility-hosts/report.json, and host-engine 183/183; historical pre-rebase PR #37 CI run 50657952269 re-observed 60/60 twice at pre-rebase head 0c82cbd492edaf9e7bcb0fdbbcf0a4dbd75d01b3 only, while the 183/183 host-engine count remains historical merged-main evidence. PR #37 later merged as af2812dbe7091ba88bd418297c32b64d556a9c62 after final rebased head 915d74415722ac4daa990a36b8f1c1a3c9488df0 passed PR CI run 50794680033 and merged-main CI run 50950272739. Boundary deterministic-host-engine-seam-not-native-runtime-inspector-or-screen-reader."
+      "supports": "Local checked-in runs observe 100/100 checks twice across macOS, Windows, Linux, iOS, and Android deterministic seams with byte-identical schema-versioned reports under artifacts/accessibility-hosts/report.json, and host-engine 243/243. Historical merged-main CI run 50534867927 observed 60/60 twice across the three desktop seams and 183/183 engine checks; historical pre-rebase PR #37 CI run 50657952269 re-observed 60/60 twice at pre-rebase head 0c82cbd only; PR #37 merged after final head 915d744. The five-seam proof includes Android deterministic fallback/mapping evidence only, not native Android runtime, TalkBack, AccessibilityService, inspector, screen-reader, or physical-device L3 evidence."
     },
     "sun-a11y-linux-route": {
       "sourceKind": "local",
       "path": "scripts/accessibility-desktop/build-linux.sh",
       "command": "bash scripts/accessibility-desktop/build-linux.sh",
-      "test": "Linux AT-SPI2 shim compiles and links against system atspi-2/glib-2.0/dbus-1; host_engine_test.c reports 183/183 checks; runtime probe reports code 2 unavailable because atspi_init returned 2",
+      "test": "Linux AT-SPI2 shim compiles and links against system atspi-2/glib-2.0/dbus-1; current host_engine_test.c reports 243/243 checks including Android mappings; historical runtime probe reports code 2 unavailable because atspi_init returned 2",
       "observedAt": "2026-12-20",
       "commit": "f3d0b7506622a66a8ea6f0bdf5d1a69954c45c7f",
       "ciRun": 50534867927,
       "ciJob": "Linux 155929363786; Windows 155929363640; macOS 155929363850",
-      "testCount": "183/183 engine checks",
+      "testCount": "historical 183/183 engine checks; current checked-in host_engine_test.c 243/243 local checks",
       "boundary": "compile-link-and-deterministic-engine-only-not-runtime-inspector-or-screen-reader",
-      "supports": "Historical merged-main CI run 50534867927 at f3d0b7506622a66a8ea6f0bdf5d1a69954c45c7f observed Linux compile/link and deterministic engine route evidence, with macOS/Windows build/link pass and historical runtime probes code 1 available without inspector or screen reader; Linux runtime probe is code 2 unavailable (atspi_init returned 2). Historical pre-rebase PR #37 CI run 50657952269 re-observed the probes at code head 0c82cbd492edaf9e7bcb0fdbbcf0a4dbd75d01b3 only; PR #37 later merged as af2812dbe7091ba88bd418297c32b64d556a9c62 after final rebased head 915d74415722ac4daa990a36b8f1c1a3c9488df0 passed PR CI run 50794680033 and merged-main CI run 50950272739. Desktop routes remain partial, and no inspector, screen-reader, physical-desktop L3, or mobile bridge has been observed."
+      "supports": "Historical merged-main CI run 50534867927 observed Linux compile/link and deterministic engine route evidence, with macOS/Windows build/link pass and historical runtime probes code 1 available without inspector or screen reader; Linux runtime probe is code 2 unavailable (atspi_init returned 2). Historical pre-rebase PR #37 CI run 50657952269 re-observed the probes at code head 0c82cbd only; PR #37 later merged after final rebased head 915d744. Current checked-in host_engine_test.c covers 243 checks including Android role/action mappings. Desktop and Android routes remain partial, and no inspector, screen-reader, physical-desktop L3, TalkBack, AccessibilityService, or mobile runtime accessibility interaction is claimed."
+    },
+    "sun-a11y-android-route": {
+      "sourceKind": "local",
+      "path": "moui_sun_renderer/accessibility/android/host.mbt",
+      "command": "moon test moui_sun_renderer/accessibility/android tests/accessibility_hosts --target native; moon run tests/accessibility_hosts_proof --target native -- --out artifacts/accessibility-hosts; node --test scripts/android/write-accessibility-proof.test.mjs scripts/android/run-emulator-proof.test.mjs scripts/android/android-proof-native-stubs.test.mjs",
+      "test": "Android deterministic seam publishes, queues, and rejects through the bridge; Android deterministic seam never fabricates provider runtime observations; Android deterministic seam disposes idempotently and rejects later bridge calls; passed two-pass raw provider report is byte-identical and validates; honest managed-emulator TCG timeout SKIP is accepted without promotion",
+      "observedAt": "2026-12-31",
+      "commit": "53499337eca5e5cece31c467545682654bc454b8",
+      "testCount": "Android package 5/5; tests/accessibility_hosts 6/6; five-seam proof 100/100 twice; Node writer/runner/stub checks pass; no hosted Android provider runtime pass",
+      "boundary": "android-emulator-accessibility-node-provider-in-process-query-action-not-talkback-not-accessibility-service-not-inspector-not-physical-device-L3",
+      "supports": "Checked-in Android accessibility package wraps the shared engine and exposes typed unavailable fallback fields off Android; the NDK C/JNI shim, real AccessibilityNodeProvider/AccessibilityNodeInfo Java route attached through View.AccessibilityDelegate, two-pass raw/final report writer, strict validator, process-wide guards, and fail-closed emulator wiring are present. Local deterministic tests include Android role/action/notification mapping and provider-report rejection of talkback/serviceBinding/inspector/screenReader/physicalDeviceL3/mobileAccessibilityParity/accessibilitySupported claims. Hosted CI Android NDK compile/link and in-process provider runtime observation remain pending; no pass artifact, run/job identifier, checksum, or repeat-identity report is recorded, and no TalkBack, AccessibilityService, inspector, screen-reader delivery, physical-device L3, or full mobile parity is claimed."
     },
     "gpui-paired-timing": {
       "sourceKind": "local",

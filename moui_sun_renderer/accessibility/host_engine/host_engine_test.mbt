@@ -206,6 +206,14 @@ test "mapping tables cover the bounded role and action catalogs" {
     "button", "selected", "selected", "adjustable", "textField", "staticText", "adjustable",
     "none", "none", "none", "image", "link", "none", "none", "scrollable", "none",
   ]
+  let android_roles : Array[String] = [
+    "android.widget.Button", "android.widget.CheckBox", "android.widget.RadioButton",
+    "android.widget.Switch", "android.widget.EditText", "android.widget.TextView",
+    "android.widget.SeekBar", "android.widget.ListView", "android.widget.ListView",
+    "android.app.Dialog", "android.widget.ImageView", "android.widget.TextView",
+    "android.widget.ProgressBar", "android.view.ViewGroup", "android.widget.ScrollView",
+    "android.view.View",
+  ]
   let roles : Array[@a11y.AccessibilityRole] = [
     @a11y.Button,
     @a11y.Checkbox,
@@ -233,12 +241,14 @@ test "mapping tables cover the bounded role and action catalogs" {
     assert_eq(windows_control_type(code), windows_types[index])
     assert_eq(linux_role(code), linux_roles[index])
     assert_eq(ios_trait(code), ios_traits[index])
+    assert_eq(android_role(code), android_roles[index])
   }
   assert_eq(role_label(99), "invalid")
   assert_eq(macos_role(99), "AXUnknown")
   assert_eq(windows_control_type(99), 0)
   assert_eq(linux_role(99), 67)
   assert_eq(ios_trait(99), "none")
+  assert_eq(android_role(99), "android.view.View")
 
   let action_labels : Array[String] = [
     "press", "focus", "toggle", "set_value", "increment", "decrement", "scroll",
@@ -260,6 +270,11 @@ test "mapping tables cover the bounded role and action catalogs" {
     "press", "focus", "toggle", "setValue", "increment", "decrement", "scroll", "showMenu",
     "dismiss",
   ]
+  let android_actions : Array[String] = [
+    "ACTION_CLICK", "ACTION_ACCESSIBILITY_FOCUS", "", "ACTION_SET_TEXT", "", "",
+    "", "", "",
+  ]
+  let android_codes : Array[Int32] = [16, 64, 0, 2097152, 0, 0, 0, 0, 0]
   let windows_patterns : Array[Int32] = [
     10000, 0, 10015, 10002, 10003, 10003, 10004, 0, 10009,
   ]
@@ -286,12 +301,23 @@ test "mapping tables cover the bounded role and action catalogs" {
     )
     assert_eq(action_name(linux_platform_code(), code), linux_actions[index])
     assert_eq(action_name(ios_platform_code(), code), ios_actions[index])
+    assert_eq(
+      action_name(android_platform_code(), code),
+      android_actions[index],
+    )
+    assert_eq(android_action_code(code), android_codes[index])
     assert_eq(action_bit(code), 1 << index)
     assert_eq(windows_pattern_for_action(code), windows_patterns[index])
   }
   assert_eq(action_label(99), "invalid")
   assert_eq(action_name(linux_platform_code(), 99), "")
   assert_eq(action_name(ios_platform_code(), 99), "")
+  assert_eq(action_name(android_platform_code(), 99), "")
+  assert_eq(android_action_code(99), 0)
+  assert_eq(android_action_for_code(16), action_code(@a11y.Press))
+  assert_eq(android_action_for_code(64), action_code(@a11y.Focus))
+  assert_eq(android_action_for_code(2097152), action_code(@a11y.SetValue))
+  assert_eq(android_action_for_code(99), -1)
   assert_eq(action_bit(99), 0)
   assert_eq(windows_pattern_for_action(99), 0)
 }
@@ -337,6 +363,7 @@ test "priority and state mappings preserve bounded platform encodings" {
   )
   assert_eq(ios_notification_name(99), "")
   assert_eq(ios_platform_code(), 4)
+  assert_eq(android_platform_code(), 5)
 
   let state = {
     ..@a11y.AccessibilityState::default(),

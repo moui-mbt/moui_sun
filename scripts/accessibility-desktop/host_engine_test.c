@@ -211,6 +211,15 @@ static void check_mappings(TestReport *report) {
       "button", "selected", "selected", "adjustable", "textField",
       "staticText", "adjustable", "none", "none", "none", "image", "link",
       "none", "none", "scrollable", "none"};
+  static const char *const android_roles[MOUI_A11Y_ROLE_COUNT] = {
+      "android.widget.Button", "android.widget.CheckBox",
+      "android.widget.RadioButton", "android.widget.Switch",
+      "android.widget.EditText", "android.widget.TextView",
+      "android.widget.SeekBar", "android.widget.ListView",
+      "android.widget.ListView", "android.app.Dialog",
+      "android.widget.ImageView", "android.widget.TextView",
+      "android.widget.ProgressBar", "android.view.ViewGroup",
+      "android.widget.ScrollView", "android.view.View"};
   for (int32_t role = 0; role < MOUI_A11Y_ROLE_COUNT; role++) {
     char id[64];
     snprintf(id, sizeof(id), "role-label-%d", role);
@@ -224,6 +233,8 @@ static void check_mappings(TestReport *report) {
           moui_a11y_core_linux_role(role) == linux_roles[role]);
     check(report, "ios-trait-table",
           strcmp(moui_a11y_core_ios_trait(role), ios_traits[role]) == 0);
+    check(report, "android-role-table",
+          strcmp(moui_a11y_core_android_role(role), android_roles[role]) == 0);
   }
   static const char *const action_labels[MOUI_A11Y_ACTION_COUNT] = {
       "press", "focus", "toggle", "set_value", "increment",
@@ -240,6 +251,11 @@ static void check_mappings(TestReport *report) {
   static const char *const ios_actions[MOUI_A11Y_ACTION_COUNT] = {
       "press", "focus", "toggle", "setValue", "increment",
       "decrement", "scroll", "showMenu", "dismiss"};
+  static const char *const android_actions[MOUI_A11Y_ACTION_COUNT] = {
+      "ACTION_CLICK", "ACTION_ACCESSIBILITY_FOCUS", "", "ACTION_SET_TEXT",
+      "", "", "", "", ""};
+  static const int32_t android_codes[MOUI_A11Y_ACTION_COUNT] = {
+      16, 64, 0, 2097152, 0, 0, 0, 0, 0};
   static const int32_t win_patterns[MOUI_A11Y_ACTION_COUNT] = {
       10000, 0, 10015, 10002, 10003, 10003, 10004, 0, 10009};
   for (int32_t action = 0; action < MOUI_A11Y_ACTION_COUNT; action++) {
@@ -258,6 +274,12 @@ static void check_mappings(TestReport *report) {
     check(report, "ios-action-name-table",
           strcmp(moui_a11y_core_action_name(MOUI_A11Y_PLATFORM_IOS, action),
                  ios_actions[action]) == 0);
+    check(report, "android-action-name-table",
+          strcmp(moui_a11y_core_action_name(MOUI_A11Y_PLATFORM_ANDROID, action),
+                 android_actions[action]) == 0);
+    check(report, "android-action-code-table",
+          moui_a11y_core_android_action_code(action) ==
+              android_codes[action]);
     check(report, "action-bit-table",
           moui_a11y_core_action_bit(action) == (1 << action));
     check(report, "windows-pattern-table",

@@ -401,6 +401,11 @@ MOONBIT_FFI_EXPORT moonbit_bytes_t moui_a11y_host_engine_ios_trait(
   return string_to_bytes(moui_a11y_core_ios_trait(role));
 }
 
+MOONBIT_FFI_EXPORT moonbit_bytes_t moui_a11y_host_engine_android_role(
+    int32_t role) {
+  return string_to_bytes(moui_a11y_core_android_role(role));
+}
+
 MOONBIT_FFI_EXPORT moonbit_bytes_t moui_a11y_host_engine_action_label(
     int32_t action) {
   return string_to_bytes(moui_a11y_core_action_label(action));
@@ -409,6 +414,16 @@ MOONBIT_FFI_EXPORT moonbit_bytes_t moui_a11y_host_engine_action_label(
 MOONBIT_FFI_EXPORT moonbit_bytes_t moui_a11y_host_engine_action_name(
     int32_t platform, int32_t action) {
   return string_to_bytes(moui_a11y_core_action_name(platform, action));
+}
+
+MOONBIT_FFI_EXPORT int32_t moui_a11y_host_engine_android_action_code(
+    int32_t action) {
+  return moui_a11y_core_android_action_code(action);
+}
+
+MOONBIT_FFI_EXPORT int32_t moui_a11y_host_engine_android_action_for_code(
+    int32_t code) {
+  return moui_a11y_core_android_action_for_code(code);
 }
 
 MOONBIT_FFI_EXPORT int32_t moui_a11y_host_engine_action_bit(int32_t action) {
@@ -462,6 +477,10 @@ MOONBIT_FFI_EXPORT moonbit_bytes_t moui_a11y_host_engine_platform_fallback_reaso
   if (platform == MOUI_A11Y_PLATFORM_IOS) {
     return string_to_bytes("portable fallback: iOS UIKit accessibility shim "
                            "is not compiled on this host");
+  }
+  if (platform == MOUI_A11Y_PLATFORM_ANDROID) {
+    return string_to_bytes("portable fallback: Android accessibility provider "
+                           "shim is not compiled on this host");
   }
   return string_to_bytes("portable fallback: unknown platform");
 }

@@ -140,10 +140,19 @@ extern "C" fn engine_linux_role_raw(role : Int32) -> Int32 = "moui_a11y_host_eng
 extern "C" fn engine_ios_trait_raw(role : Int32) -> Bytes = "moui_a11y_host_engine_ios_trait"
 
 ///|
+extern "C" fn engine_android_role_raw(role : Int32) -> Bytes = "moui_a11y_host_engine_android_role"
+
+///|
 extern "C" fn engine_action_label_raw(action : Int32) -> Bytes = "moui_a11y_host_engine_action_label"
 
 ///|
 extern "C" fn engine_action_name_raw(platform : Int32, action : Int32) -> Bytes = "moui_a11y_host_engine_action_name"
+
+///|
+extern "C" fn engine_android_action_code_raw(action : Int32) -> Int32 = "moui_a11y_host_engine_android_action_code"
+
+///|
+extern "C" fn engine_android_action_for_code_raw(code : Int32) -> Int32 = "moui_a11y_host_engine_android_action_for_code"
 
 ///|
 extern "C" fn engine_action_bit_raw(action : Int32) -> Int32 = "moui_a11y_host_engine_action_bit"

@@ -2,8 +2,8 @@
 /// Deterministic desktop accessibility host proof.
 ///
 /// This exercises the shared pure-C host engine through the macOS,
-/// Windows, Linux, and iOS adapters and AccessibilityBridge. It does not
-/// load a platform accessibility runtime, inspect a live accessibility
+/// Windows, Linux, iOS, and Android adapters and AccessibilityBridge. It does
+/// not load a platform accessibility runtime, inspect a live accessibility
 /// tree, or observe a screen reader.
 
 ///|
@@ -646,6 +646,43 @@ fn proof_ios_checks() -> Array[ProofCheck] {
 }
 
 ///|
+fn proof_android_checks() -> Array[ProofCheck] {
+  let host = @android.AndroidAccessibilityHost::deterministic()
+  let (checks, bridge, seam) = proof_bridge_checks(host, "android")
+  proof_check_announcements(checks, "android", seam.announcements())
+  proof_check_focus_queue(checks, "android", seam.focus_requests())
+  proof_check_action_queue(checks, "android", seam.queued_actions())
+  proof_check(
+    checks,
+    "android.availability",
+    "deterministic-seam",
+    seam.availability().label(),
+  )
+  let stats = seam.stats()
+  proof_check_stats(
+    checks,
+    "android",
+    stats.last_created,
+    stats.last_retained,
+    stats.last_pruned,
+    stats.live_node_count,
+  )
+  seam.dispose()
+  seam.dispose()
+  proof_post_dispose_checks(checks, "android", bridge)
+  proof_check_disposed(
+    checks,
+    "android",
+    seam.availability().label(),
+    seam.published_revision(),
+    seam.announcements().length(),
+    seam.focus_requests().length(),
+    seam.queued_actions().length(),
+  )
+  checks
+}
+
+///|
 fn proof_json_escape(value : String) -> String {
   let builder = StringBuilder(capacity=value.length())
   for ch in value {
@@ -763,6 +800,7 @@ fn main {
     ("windows", proof_windows_checks()),
     ("linux", proof_linux_checks()),
     ("ios", proof_ios_checks()),
+    ("android", proof_android_checks()),
   ]
   let report = proof_report_json(checks)
   @fs.write_string_to_file(out_dir + "/report.json", report)

@@ -621,6 +621,27 @@ and host-simulated offscreen pixels only; it is not an Android runtime,
 emulator, or physical-device proof, and Android capability cells remain
 unknown.
 
+The Android accessibility route is separate and bounded.
+`moui_sun_renderer/accessibility/android` wraps the shared accessibility host
+engine, provides a typed unavailable fallback for non-Android builds, and ships
+an NDK C/JNI shim for a real `AccessibilityNodeProvider` subclass compiled into
+the proof APK. The provider maps the shared engine's 16 roles, canonical states,
+labels/values, bounds, children, focus, and only honest Android action codes
+(Press to Click, Focus to AccessibilityFocus, SetValue to SetText), with
+unsupported or stale actions failing closed. The harness runs two fresh-View
+in-process passes under process-wide guards and a distinct report tag, while
+the render proof keeps exactly one `MOUI_ANDROID_PROOF` line and its
+`2412021406753178770`/96x64/text contracts. On this checked-in branch, local
+checks cover portable fallback, deterministic five-seam proof (`100/100`),
+engine tests (`243/243`), Node writer/validator tests, and build wiring, but no
+hosted CI Android provider pass artifact, run/job identifier, runtime checksum,
+or repeat report is recorded yet. Android accessibility runtime observation is
+therefore pending/SKIP rather than passed; the route does not claim TalkBack,
+AccessibilityService binding, Accessibility Inspector/XCTest UI automation,
+screen-reader delivery, physical-device L3, or full mobile accessibility
+parity. `accessibility` remains `partial` and Android/HarmonyOS capability
+cells remain unknown.
+
 ### Wasm-gc presentation boundary
 
 `moui_sun_renderer/moon.mod` includes `wasm-gc` while the native provider

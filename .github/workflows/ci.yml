@@ -187,7 +187,7 @@ jobs:
 
       - name: Test Sun core packages
         shell: bash
-        run: moon test moui_sun/graphics moui_sun/text moui_sun/renderer moui_sun/softbuffer moui_sun_renderer/accessibility tests/accessibility --target native
+        run: moon test moui_sun/graphics moui_sun/text moui_sun/renderer moui_sun/softbuffer moui_sun_renderer/accessibility moui_sun_renderer/accessibility/android tests/accessibility --target native
 
       - name: Build Linux AT-SPI bridge and run deterministic host-engine test
         shell: bash
@@ -202,7 +202,7 @@ jobs:
         shell: bash
         timeout-minutes: 5
         run: |
-          moon test moui_sun_renderer/accessibility/host_engine moui_sun_renderer/accessibility/macos moui_sun_renderer/accessibility/windows moui_sun_renderer/accessibility/linux moui_sun_renderer/accessibility/ios tests/accessibility_hosts --target native
+          moon test moui_sun_renderer/accessibility/host_engine moui_sun_renderer/accessibility/macos moui_sun_renderer/accessibility/windows moui_sun_renderer/accessibility/linux moui_sun_renderer/accessibility/ios moui_sun_renderer/accessibility/android tests/accessibility_hosts --target native
           moon run tests/accessibility_hosts_proof --target native -- --out artifacts/accessibility-hosts
           moon run tests/accessibility_hosts_proof --target native -- --out artifacts/accessibility-hosts-repeat
           cmp artifacts/accessibility-hosts/report.json artifacts/accessibility-hosts-repeat/report.json
@@ -736,7 +736,7 @@ jobs:
 
       - name: Test Sun core packages
         shell: bash
-        run: moon test moui_sun/graphics moui_sun/text moui_sun/renderer moui_sun/softbuffer moui_sun_renderer/accessibility --target native
+        run: moon test moui_sun/graphics moui_sun/text moui_sun/renderer moui_sun/softbuffer moui_sun_renderer/accessibility moui_sun_renderer/accessibility/android --target native
 
       - name: Test CoreText shaping wrapper and scripted contract
         shell: bash
@@ -774,7 +774,7 @@ jobs:
         shell: bash
         timeout-minutes: 5
         run: |
-          moon test moui_sun_renderer/accessibility/host_engine moui_sun_renderer/accessibility/macos moui_sun_renderer/accessibility/windows moui_sun_renderer/accessibility/linux moui_sun_renderer/accessibility/ios tests/accessibility_hosts --target native
+          moon test moui_sun_renderer/accessibility/host_engine moui_sun_renderer/accessibility/macos moui_sun_renderer/accessibility/windows moui_sun_renderer/accessibility/linux moui_sun_renderer/accessibility/ios moui_sun_renderer/accessibility/android tests/accessibility_hosts --target native
           moon run tests/accessibility_hosts_proof --target native -- --out artifacts/accessibility-hosts
           moon run tests/accessibility_hosts_proof --target native -- --out artifacts/accessibility-hosts-repeat
           cmp artifacts/accessibility-hosts/report.json artifacts/accessibility-hosts-repeat/report.json
@@ -994,6 +994,17 @@ jobs:
         run: |
           moon fmt --check
           moon test moui_sun/host/ios tests/ios_proof --target native
+
+      - name: Run all-host accessibility seam tests and proof twice
+        shell: bash
+        timeout-minutes: 5
+        run: |
+          moon test moui_sun_renderer/accessibility moui_sun_renderer/accessibility/android tests/accessibility --target native
+          moon test moui_sun_renderer/accessibility/host_engine moui_sun_renderer/accessibility/macos moui_sun_renderer/accessibility/windows moui_sun_renderer/accessibility/linux moui_sun_renderer/accessibility/ios moui_sun_renderer/accessibility/android tests/accessibility_hosts --target native
+          moon run tests/accessibility_hosts_proof --target native -- --out artifacts/accessibility-hosts
+          moon run tests/accessibility_hosts_proof --target native -- --out artifacts/accessibility-hosts-repeat
+          cmp artifacts/accessibility-hosts/report.json artifacts/accessibility-hosts-repeat/report.json
+          node scripts/accessibility-desktop/validate-report.mjs artifacts/accessibility-hosts/report.json
 
       - name: Build the iOS adapter and proof app
         shell: bash
@@ -1271,8 +1282,19 @@ jobs:
           moon fmt --check
           moon check --target native
           moon test moui_sun/graphics moui_sun/text moui_sun/renderer moui_sun/softbuffer moui_sun/host --target native
+          moon test moui_sun_renderer/accessibility moui_sun_renderer/accessibility/android tests/accessibility --target native
           moon test moui_sun/host/android tests/android_proof --target native
           moon test moui_sun_renderer/gles --target native
+
+      - name: Run all-host accessibility seam tests and proof twice
+        shell: bash
+        timeout-minutes: 5
+        run: |
+          moon test moui_sun_renderer/accessibility/host_engine moui_sun_renderer/accessibility/macos moui_sun_renderer/accessibility/windows moui_sun_renderer/accessibility/linux moui_sun_renderer/accessibility/ios moui_sun_renderer/accessibility/android tests/accessibility_hosts --target native
+          moon run tests/accessibility_hosts_proof --target native -- --out artifacts/accessibility-hosts
+          moon run tests/accessibility_hosts_proof --target native -- --out artifacts/accessibility-hosts-repeat
+          cmp artifacts/accessibility-hosts/report.json artifacts/accessibility-hosts-repeat/report.json
+          node scripts/accessibility-desktop/validate-report.mjs artifacts/accessibility-hosts/report.json
 
       - name: Build the Android NDK proof libraries
         shell: bash
@@ -1321,11 +1343,64 @@ jobs:
               console.error(`Android GLES object was not produced for ${artifact.abi}: ${gles.sunGlesObject}`);
               process.exit(1);
             }
+            const accessibility = artifact.accessibility;
+            const requiredAccessibilitySymbols = [
+              "moui_android_a11y_run",
+              "moui_android_a11y_report",
+              "moui_android_a11y_report_length",
+              "Java_com_moui_sun_proof_DeviceProofActivity_accessibilityRun",
+              "Java_com_moui_sun_proof_SunAccessibilityNodeProvider_nativePerformAction",
+            ];
+            if (!accessibility || accessibility.compiled !== true || accessibility.linked !== true) {
+              console.error(`Android AccessibilityNodeProvider bridge was not compiled and linked for ${artifact.abi}`);
+              process.exit(1);
+            }
+            if (!Array.isArray(accessibility.engineObjects) ||
+                !accessibility.engineObjects.includes("accessibility_engine.o") ||
+                !accessibility.engineObjects.includes("accessibility_engine_ffi.o")) {
+              console.error(`Android accessibility engine objects are incomplete for ${artifact.abi}: ${accessibility.engineObjects}`);
+              process.exit(1);
+            }
+            if (accessibility.shimObject !== "android_accessibility.o") {
+              console.error(`Android accessibility shim object is unexpected for ${artifact.abi}: ${accessibility.shimObject}`);
+              process.exit(1);
+            }
+            if (!Array.isArray(accessibility.symbols) ||
+                !requiredAccessibilitySymbols.every((symbol) => accessibility.symbols.includes(symbol))) {
+              console.error(`Android accessibility symbol evidence is incomplete for ${artifact.abi}: ${accessibility.symbols}`);
+              process.exit(1);
+            }
+            for (const objectName of [...accessibility.engineObjects, accessibility.shimObject]) {
+              const objectPath = `artifacts/android/${artifact.abi}/objects/${objectName}`;
+              if (!fs.existsSync(objectPath)) {
+                console.error(`Android accessibility object was not produced for ${artifact.abi}: ${objectPath}`);
+                process.exit(1);
+              }
+            }
           }
           if (!Array.isArray(report.gles.abis) ||
               !report.gles.abis.includes("arm64-v8a") ||
               !report.gles.abis.includes("x86_64")) {
             console.error("Android GLES compile/link report did not name both ABIs");
+            process.exit(1);
+          }
+          const accessibility = report.accessibility;
+          if (!accessibility || accessibility.status !== "passed" ||
+              accessibility.compiled !== true || accessibility.linked !== true) {
+            console.error("Android accessibility bridge route did not pass compile/link");
+            process.exit(1);
+          }
+          if (!Array.isArray(accessibility.engineSources) ||
+              !accessibility.engineSources.includes("moui_sun_renderer/accessibility/host_engine/native/accessibility_engine.c") ||
+              !accessibility.engineSources.includes("moui_sun_renderer/accessibility/host_engine/native/accessibility_engine_ffi.c") ||
+              accessibility.shimSource !== "moui_sun_renderer/accessibility/android/native/android_accessibility.c") {
+            console.error("Android accessibility compile/link source list is incomplete");
+            process.exit(1);
+          }
+          if (!Array.isArray(accessibility.abis) ||
+              !accessibility.abis.includes("arm64-v8a") ||
+              !accessibility.abis.includes("x86_64")) {
+            console.error("Android accessibility compile/link report did not name both ABIs");
             process.exit(1);
           }
           '
@@ -1372,8 +1447,8 @@ jobs:
       - name: Test the device-proof report gate
         shell: bash
         run: |
-          bash -n scripts/android/acceleration.sh scripts/android/run-emulator-proof.sh
-          node --test scripts/android/write-device-proof.test.mjs scripts/android/acceleration.test.mjs scripts/android/check-device-proof.test.mjs scripts/android/run-emulator-proof.test.mjs
+          bash -n scripts/android/acceleration.sh scripts/android/build.sh scripts/android/build-proof-apk.sh scripts/android/run-emulator-proof.sh scripts/android/run-jvm-proof.sh
+          node --test scripts/android/write-device-proof.test.mjs scripts/android/acceleration.test.mjs scripts/android/check-device-proof.test.mjs scripts/android/run-emulator-proof.test.mjs scripts/android/android-proof-native-stubs.test.mjs scripts/android/write-accessibility-proof.test.mjs
 
       - name: Build the installable x86_64 proof APK
         shell: bash
@@ -1398,6 +1473,11 @@ jobs:
               console.error("Android proof APK build report named unexpected package, activity, or ABI");
               process.exit(1);
             }
+            if (report.accessibilityProvider !== "com.moui.sun.proof.SunAccessibilityNodeProvider" ||
+                report.accessibilityProviderSource !== "scripts/android/harness/SunAccessibilityNodeProvider.java") {
+              console.error("Android proof APK build did not compile the bounded AccessibilityNodeProvider source");
+              process.exit(1);
+            }
           } else if (report.status === "skipped") {
             if (typeof report.reason !== "string" || !report.reason.startsWith("SKIP:")) {
               console.error("Android proof APK build skip did not include an explicit SKIP reason");
@@ -1417,13 +1497,15 @@ jobs:
 
       - name: Require an honest passed emulator proof or explicit SKIP
         shell: bash
-        run: node scripts/android/check-device-proof.mjs artifacts/android/device-proof.json
+        run: |
+          node scripts/android/check-device-proof.mjs artifacts/android/device-proof.json
+          node scripts/android/check-accessibility-proof.mjs artifacts/android/accessibility-proof.json
 
       - name: Report Android proof status
         if: ${{ always() }}
         shell: bash
         run: |
-          for report in artifacts/android/build.json artifacts/android/jvm-proof.json artifacts/android/proof-apk-build.json artifacts/android/device-proof.json artifacts/gles-smoke/report.json; do
+          for report in artifacts/android/build.json artifacts/android/jvm-proof.json artifacts/android/proof-apk-build.json artifacts/android/device-proof.json artifacts/android/accessibility-proof.json artifacts/gles-smoke/report.json; do
             if [[ -f "$report" ]]; then
               echo "--- $report"
               cat "$report"
@@ -1431,7 +1513,7 @@ jobs:
               echo "::warning::$report was not written"
             fi
           done
-          for log in artifacts/android/proof-apk-build.log artifacts/android/device-proof-runner.log artifacts/android/device-proof.logcat-filtered.txt; do
+          for log in artifacts/android/proof-apk-build.log artifacts/android/device-proof-runner.log artifacts/android/device-proof.logcat-filtered.txt artifacts/android/accessibility-proof.logcat-filtered.txt; do
             if [[ -f "$log" ]]; then
               echo "--- $log (tail)"
               tail -n 80 "$log"
@@ -1457,8 +1539,10 @@ jobs:
           name: moui-sun-android-device-proof
           path: |
             MoUI-Sun/artifacts/android/device-proof.json
+            MoUI-Sun/artifacts/android/accessibility-proof.json
             MoUI-Sun/artifacts/android/device-proof-runner.log
             MoUI-Sun/artifacts/android/device-proof.logcat-filtered.txt
+            MoUI-Sun/artifacts/android/accessibility-proof.logcat-filtered.txt
             MoUI-Sun/artifacts/android/device-proof.logcat.txt
             MoUI-Sun/artifacts/android/proof-apk-build.json
             MoUI-Sun/artifacts/android/proof-apk-build.log
@@ -1525,7 +1609,7 @@ jobs:
         shell: bash
         timeout-minutes: 5
         run: |
-          moon test moui_sun_renderer/accessibility/host_engine moui_sun_renderer/accessibility/macos moui_sun_renderer/accessibility/windows moui_sun_renderer/accessibility/linux moui_sun_renderer/accessibility/ios tests/accessibility_hosts --target native
+          moon test moui_sun_renderer/accessibility/host_engine moui_sun_renderer/accessibility/macos moui_sun_renderer/accessibility/windows moui_sun_renderer/accessibility/linux moui_sun_renderer/accessibility/ios moui_sun_renderer/accessibility/android tests/accessibility_hosts --target native
           moon run tests/accessibility_hosts_proof --target native -- --out artifacts/accessibility-hosts
           moon run tests/accessibility_hosts_proof --target native -- --out artifacts/accessibility-hosts-repeat
           cmp artifacts/accessibility-hosts/report.json artifacts/accessibility-hosts-repeat/report.json
@@ -1714,7 +1798,7 @@ jobs:
           $ErrorActionPreference = "Stop"
           New-Item -ItemType Directory -Path artifacts\windows-smoke -Force | Out-Null
           $checks = @(
-            @{ Name = "sun-core"; Args = @("test", "moui_sun/graphics", "moui_sun/text", "moui_sun/renderer", "moui_sun/softbuffer", "moui_sun_renderer/accessibility", "--target", "native") },
+            @{ Name = "sun-core"; Args = @("test", "moui_sun/graphics", "moui_sun/text", "moui_sun/renderer", "moui_sun/softbuffer", "moui_sun_renderer/accessibility", "moui_sun_renderer/accessibility/android", "--target", "native") },
             @{ Name = "sun-host-adapter"; Args = @("test", "moui_sun/host", "tests/host_adapter", "--target", "native") },
             @{ Name = "sun-provider"; Args = @("test", "moui_sun_renderer", "--target", "native") },
             @{ Name = "sun-gpu-proof-contract"; Args = @("test", "moui_sun_renderer/gpu_proof_contract", "--target", "native") },

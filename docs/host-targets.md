@@ -344,10 +344,14 @@ Accessibility is a partial route family, not a seventh host-target cell and
 not a claim that a live platform accessibility API has been certified.
 `moui_sun_renderer/accessibility` provides the bounded semantic tree, traversal,
 actions, announcements, structural diff, and revisioned `AccessibilityHost` /
-`AccessibilityBridge[H]` contract. On top of that core, checked-in desktop
-adapter packages add macOS NSAccessibility, Windows UIA COM, and Linux AT-SPI2
-D-Bus shims over a shared deterministic pure-C host engine, each with a
-portable unavailable fallback and typed probe. The route is documented in
+`AccessibilityBridge[H]` contract. On top of that core, checked-in adapter
+packages add macOS NSAccessibility, Windows UIA COM, Linux AT-SPI2 D-Bus, iOS
+UIKit, and Android `AccessibilityNodeProvider` routes over a shared
+deterministic pure-C host engine, each with a portable unavailable fallback and
+typed probe. The Android package, NDK shim, Java provider subclass, and strict
+in-process report validator are checked in; its hosted CI compile/link and
+runtime provider observation are pending and no Android runtime pass, artifact,
+or checksum is recorded yet. The route is documented in
 [accessibility.md](accessibility.md) and remains `partial`.
 
 Historical merged-main CI run `50534867927` at commit `f3d0b75` installs system
@@ -357,10 +361,19 @@ jobs run the deterministic host-engine test (`183/183`), the
 `tests/accessibility_hosts` bridge seams (`14/14`), and two byte-identical
 `tests/accessibility_hosts_proof` runs (`60/60` each). Historical runtime probes
 observed Linux unavailable (`code 2`, `atspi_init returned 2`) and macOS/Windows
-available (`code 1`); no inspector or screen reader was run. No accessibility
-inspector or screen-reader result has been observed, announcement/focus
-behavior remains limited to the compiled/tested desktop routes, and iOS UIKit,
-Android accessibility, and HarmonyOS ArkUI bridges remain future work.
+available (`code 1`); no inspector or screen reader was run. The current
+checked-in deterministic test adds Android role/action mappings and reports
+`243/243` checks for each platform; the five-seam host proof reports `100/100`
+checks on two byte-identical runs including Android, iOS, macOS, Windows, and
+Linux. PR CI run `52857493344` (iOS job `163630514625`, artifact `18285192136`)
+observed the bounded in-process iOS simulator UIKit element query/activation
+round trip with posted-only notifications and zero-retention cleanup; no
+VoiceOver, inspector, screen reader, or physical-device L3 was observed. The
+Android provider route is checked in, but hosted CI provider runtime evidence
+is still pending. No accessibility inspector or screen-reader result has been
+observed, announcement/focus behavior remains limited to the compiled/tested
+routes and posted-only attempts, and the HarmonyOS ArkUI bridge remains future
+work.
 
 Do not use the portable core proof or desktop compile/seam evidence to promote
 any host-target or parity platform cell; accessibility stays `partial`.
@@ -373,9 +386,13 @@ moon test moui_sun_renderer/accessibility/host_engine \
   moui_sun_renderer/accessibility/macos \
   moui_sun_renderer/accessibility/windows \
   moui_sun_renderer/accessibility/linux \
+  moui_sun_renderer/accessibility/ios \
+  moui_sun_renderer/accessibility/android \
   tests/accessibility_hosts --target native
 moon run tests/accessibility_hosts_proof --target native -- --out artifacts/accessibility-hosts
+moon test tests/android_proof --target native
 bash scripts/accessibility-desktop/build-linux.sh
+bash scripts/android/build.sh
 ```
 
 ## IME route

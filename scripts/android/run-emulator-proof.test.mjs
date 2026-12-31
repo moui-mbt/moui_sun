@@ -80,6 +80,9 @@ case "$command_name" in
         ;;
       checksum-mismatch|stability-boundary-timeout)
         printf '%s\\n' "$FAKE_TAGGED_PROOF_LINE"
+        if [[ -n "\${FAKE_TAGGED_A11Y_LINES:-}" ]]; then
+          printf '%s\\n' "$FAKE_TAGGED_A11Y_LINES"
+        fi
         ;;
       *)
         echo "12-30 11:55:20.000  613  613 I ActivityManager: Startup"
@@ -229,6 +232,26 @@ function taggedProofLine(report) {
   return `12-30 11:56:30.000  1234  1234 I MOUI_ANDROID_PROOF: ${JSON.stringify(report)}`;
 }
 
+function taggedAccessibilityLines(report) {
+  const raw = JSON.stringify(report);
+  return [
+    `12-30 11:56:30.100  1234  1234 I MOUI_ANDROID_A11Y_RAW_1: ${raw}`,
+    `12-30 11:56:30.200  1234  1234 I MOUI_ANDROID_A11Y_RAW_2: ${raw}`,
+    `12-30 11:56:30.300  1234  1234 I MOUI_ANDROID_A11Y_PROOF: ${raw}`,
+  ].join("\n");
+}
+
+function accessibilitySkippedReport(reason = "SKIP: provider unavailable in deterministic runner fixture") {
+  return {
+    schemaVersion: 1,
+    kind: "moui-sun-android-a11y-proof",
+    status: "skipped",
+    reason,
+    evidenceBoundary:
+      "android-emulator-accessibility-node-provider-in-process-query-action-not-talkback-not-accessibility-service-not-inspector-not-physical-device-L3",
+  };
+}
+
 function activityReport(overrides = {}) {
   return {
     schemaVersion: 1,
@@ -331,6 +354,10 @@ function runScenario(scenario, options = {}) {
     readFileSync(join(dir, "write-device-proof.mjs"), "utf8"),
   );
   writeFileSync(
+    join(root, "scripts/android/write-accessibility-proof.mjs"),
+    readFileSync(join(dir, "write-accessibility-proof.mjs"), "utf8"),
+  );
+  writeFileSync(
     gatePath,
     readFileSync(join(dir, "check-device-proof.mjs"), "utf8"),
   );
@@ -366,6 +393,9 @@ function runScenario(scenario, options = {}) {
   };
   if (options.taggedProofLine) {
     env.FAKE_TAGGED_PROOF_LINE = options.taggedProofLine;
+  }
+  if (options.taggedA11yLines) {
+    env.FAKE_TAGGED_A11Y_LINES = options.taggedA11yLines;
   }
 
   const startedAt = Date.now();
@@ -660,6 +690,7 @@ test("checksum mismatch remains failed exit 1", () => {
     taggedProofLine: taggedProofLine(
       activityReport({ presentedChecksum: "2412021406753178771" }),
     ),
+    taggedA11yLines: taggedAccessibilityLines(accessibilitySkippedReport()),
   });
   try {
     assert.equal(context.result.status, 1, context.result.stderr);
@@ -729,6 +760,7 @@ test("deadline-boundary package timeout after a completed stable cycle is accept
     scriptTimeout: 30,
     proofTimeout: 2,
     taggedProofLine: taggedProofLine(activityReport()),
+    taggedA11yLines: taggedAccessibilityLines(accessibilitySkippedReport()),
   });
   try {
     assert.equal(context.result.status, 0, context.result.stderr);

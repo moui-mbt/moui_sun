@@ -153,19 +153,24 @@ APKSIGNER="$BUILD_TOOLS_DIR/apksigner"
 NATIVE_LIB="$ARTIFACT_DIR/libmoui_sun_android_proof-x86_64.so"
 manifest="$ROOT/scripts/android/harness/AndroidManifest.xml"
 activity_source="$ROOT/scripts/android/harness/DeviceProofActivity.java"
-if [[ ! -f "$activity_source" || ! -f "$manifest" ]]; then
-  write_failed "the checked-in proof Activity source or AndroidManifest.xml is missing"
+provider_source="$ROOT/scripts/android/harness/SunAccessibilityNodeProvider.java"
+if [[ ! -f "$activity_source" || ! -f "$provider_source" || ! -f "$manifest" ]]; then
+  write_failed "the checked-in proof Activity, AccessibilityNodeProvider source, or AndroidManifest.xml is missing"
 fi
 
-native_has_wrapper() {
+native_has_wrappers() {
   [[ -f "$NATIVE_LIB" ]] || return 1
   command -v nm >/dev/null 2>&1 || return 0
   nm -D --defined-only "$NATIVE_LIB" 2>/dev/null |
-    grep -q ' Java_com_moui_sun_proof_DeviceProofActivity_runSurface$'
+    grep -q ' Java_com_moui_sun_proof_DeviceProofActivity_runSurface$' &&
+    nm -D --defined-only "$NATIVE_LIB" 2>/dev/null |
+    grep -q ' Java_com_moui_sun_proof_DeviceProofActivity_accessibilityRun$' &&
+    nm -D --defined-only "$NATIVE_LIB" 2>/dev/null |
+    grep -q ' Java_com_moui_sun_proof_SunAccessibilityNodeProvider_nativePerformAction$'
 }
 
-if ! native_has_wrapper; then
-  printf 'native x86_64 proof library is missing or lacks the device-proof JNI wrapper; running scripts/android/build.sh\n' >>"$LOG"
+if ! native_has_wrappers; then
+  printf 'native x86_64 proof library is missing or lacks the render/provider JNI wrappers; running scripts/android/build.sh\n' >>"$LOG"
   if ! bash "$ROOT/scripts/android/build.sh" >>"$LOG" 2>&1; then
     write_failed "scripts/android/build.sh failed while preparing the native proof library; see artifacts/android/proof-apk-build.log"
   fi
@@ -193,9 +198,10 @@ mkdir -p "$CLASS_DIR" "$DEX_DIR" "$STAGE_DIR/lib/x86_64"
 
 echo "Building MoUI Sun Android proof APK (SDK $SDK_ROOT, platform $PLATFORM_VERSION, build-tools $BUILD_TOOLS_VERSION)" | tee -a "$LOG"
 
-run "javac compile of DeviceProofActivity.java" \
+run "javac compile of DeviceProofActivity.java and SunAccessibilityNodeProvider.java" \
   "$JAVAC" -source 8 -target 8 -Xlint:-options \
-  -classpath "$ANDROID_JAR" -d "$CLASS_DIR" "$activity_source"
+  -classpath "$ANDROID_JAR" -d "$CLASS_DIR" \
+  "$activity_source" "$provider_source"
 
 mapfile -t class_files < <(find "$CLASS_DIR" -type f -name '*.class' -print | sort)
 if [[ ${#class_files[@]} -eq 0 ]]; then
@@ -266,6 +272,8 @@ ZIPALIGN_VERSION="build-tools $BUILD_TOOLS_VERSION"
   printf '  "apkSha256": "%s",\n' "$APK_SHA256"
   printf '  "package": "%s",\n' "$APP_PACKAGE"
   printf '  "activity": "%s",\n' "$APP_ACTIVITY"
+  printf '  "accessibilityProvider": "com.moui.sun.proof.SunAccessibilityNodeProvider",\n'
+  printf '  "accessibilityProviderSource": "scripts/android/harness/SunAccessibilityNodeProvider.java",\n'
   printf '  "abi": "x86_64",\n'
   printf '  "minSdk": %s,\n' "$ANDROID_MIN_API"
   printf '  "platform": %s,\n' "$(json_string "$PLATFORM_VERSION")"

@@ -11,7 +11,13 @@ and deterministic host tests. Historical merged-main CI run `50534867927` at com
 and bounded runtime availability probes. An iOS UIKit accessibility seam
 (`moui_sun_renderer/accessibility/ios`) now bridges the same shared engine to
 `UIAccessibilityElement` in the simulator proof app and carries a bounded
-in-process UIKit runtime query/action observation. On 2026-12-30, a bounded local Linux AT-SPI2query and action round trip was observed under Xvfb and a private D-Bus session
+in-process UIKit runtime query/action observation. An Android accessibility
+seam (`moui_sun_renderer/accessibility/android`) now provides shared-engine
+wrappers, a portable unavailable fallback, an Android NDK shim, and a real
+in-process `AccessibilityNodeProvider`/`AccessibilityNodeInfo` route wired into
+the proof APK. The Android provider route is checked in, but its hosted CI
+compile/link/runtime observation is not yet recorded, so no Android provider
+pass or delivery claim is made. On 2026-12-30, a bounded local Linux AT-SPI2 query and action round trip was observed under Xvfb and a private D-Bus session
 with a Python GI GTK3 probe app and a separate Atspi client process. The
 observation carries the exact boundary
 `xvfb-private-dbus-atspi2-round-trip-not-physical-desktop-not-screen-reader-certification`;
@@ -203,15 +209,16 @@ new root `moon.work` member is introduced.
 | macOS | `moui_sun_renderer/accessibility/macos` | Objective-C++ `NSAccessibilityElement`-style shim mapped to the bounded roles, states, bounds, labels/values, children, focus, and press-class actions | `native/sun_macos_accessibility_unavailable.c` reports typed `UnsupportedHost`/unavailable probes off macOS | Historical merged-main CI run `50534867927` observed compile/link and runtime probe available (`code 1`); PR CI run `52658097883` observed a bounded in-process NSAccessibilityElement query and AXPress action round trip on macOS `26.7.3` / AppKit `2685.70.102` (checksum `7673848980333538187`, repeat-stable, posted-only announcement, no inspector or screen reader, no physical-desktop L3); **partial** |
 | Windows | `moui_sun_renderer/accessibility/windows` | C++ COM `IRawElementProviderSimple`/`IRawElementProviderFragment`/`IRawElementProviderFragmentRoot` implementation with typed patterns and actions | `native/sun_windows_accessibility_unavailable.c` reports typed unavailable probes off Windows | Historical merged-main CI run `50534867927` observed compile/link and runtime probe available (`code 1`); PR CI run `52679872413` observed a bounded in-process UIA COM provider property, fragment-navigation, Invoke/Toggle/Value pattern, and shared-engine action-queue round trip on Windows Server 2022 Datacenter `10.0.20348` build `20348.6019` (checksum `13073673111437357295`, repeat-stable; host raw provider `null`, OS focus rejected; no UIA client, inspector, screen reader, host HWND, or physical-desktop L3); **partial** |
 | Linux | `moui_sun_renderer/accessibility/linux` | System AT-SPI2 D-Bus object adapter through `libatspi`/GLib/D-Bus mapping roles, states, extents, actions, text/value, announcements, and focus | `native/sun_linux_accessibility_unavailable.c` reports typed unavailable probes when the AT-SPI runtime is absent | Historical merged-main CI run `50534867927` observed compile/link and runtime probe unavailable (`code 2`, `atspi_init returned 2`); local 2026-12-30 Xvfb/private-DBus GI GTK3/Atspi query and button-action round trip observed (checksum `8842732024795042871`); no dedicated inspector app, screen-reader certification, or physical-desktop L3; **partial** |
-| iOS | `moui_sun_renderer/accessibility/ios` | Objective-C++ `UIAccessibilityElement` subclass mapped to the bounded roles (16 traits), states, bounds, labels/values, children, focus, and press-class actions, linked into the simulator proof app | `native/sun_ios_accessibility_unavailable.c` reports typed `UnsupportedHost`/unavailable probes off the iPhone simulator SDK | Simulator build route checked in (`scripts/accessibility-ios/build-simulator.sh`); deterministic host proof 20/20 for iOS (80/80 across four platforms); PR CI run `52857493344` observed bounded in-process UIKit runtime element query and activation round trip on simulator `iOS 26.2` / Xcode `26.6` / SDK `iphonesimulator 26.5` (repeat digest `fnv1a64:16308198662497086047`, repeat-stable; posted notifications only; no VoiceOver, inspector, screen reader, or physical-device L3); **partial** |
+| iOS | `moui_sun_renderer/accessibility/ios` | Objective-C++ `UIAccessibilityElement` subclass mapped to the bounded roles (16 traits), states, bounds, labels/values, children, focus, and press-class actions, linked into the simulator proof app | `native/sun_ios_accessibility_unavailable.c` reports typed `UnsupportedHost`/unavailable probes off the iPhone simulator SDK | Simulator build route checked in (`scripts/accessibility-ios/build-simulator.sh`); deterministic host proof 20/20 for iOS (100/100 across five platforms); PR CI run `52857493344` observed bounded in-process UIKit runtime element query and activation round trip on simulator `iOS 26.2` / Xcode `26.6` / SDK `iphonesimulator 26.5` (repeat digest `fnv1a64:16308198662497086047`, repeat-stable; posted notifications only; no VoiceOver, inspector, screen reader, or physical-device L3); **partial** |
+| Android | `moui_sun_renderer/accessibility/android` | Android NDK C/JNI shim backing a real `AccessibilityNodeProvider` subclass attached through `View.AccessibilityDelegate`, returning real `AccessibilityNodeInfo` objects mapped from the shared engine snapshot | `native/sun_android_accessibility_unavailable.c` reports typed unavailable probes when the NDK/JNI provider shim is not linked into the MoonBit package build | NDK proof-library route checked in (`scripts/android/build.sh`); Java provider compiled into the proof APK and observed in-process through two sequential fresh-View passes with process-wide guards against duplication; hosted CI compile/link/provider observation pending and not yet recorded; no TalkBack, AccessibilityService, inspector, screen-reader, or physical-device L3 claim; **runtime unobserved / partial** |
 The shared deterministic engine is
 `moui_sun_renderer/accessibility/host_engine/native/accessibility_engine.c`. It owns
 bounded role/state/action mapping, publish/create/retain/prune snapshots,
 announcement priorities, focus requests, and platform-action queues without
 requiring a UI session. The MoonBit wrapper exposes the same state to all
-four adapter packages (platform code 4 is iOS). The native shims call this
-engine for semantic state and mapping while their platform callbacks attempt
-the corresponding native route:
+five adapter packages (platform code 4 is iOS and 5 is Android). The native
+shims call this engine for semantic state and mapping while their platform
+callbacks attempt the corresponding native route:
 
 - `publish(revision, tree)` validates through `AccessibilityBridge`, updates
   the deterministic node registry, and lets the native shim create/retain
@@ -233,13 +240,18 @@ the corresponding native route:
   none of these is a fabricated OS-focus success claim.
 - `action(request)` validates the revisioned platform action through the
   bridge and surfaces it into the application callback/queue without mutating
-  the portable tree.
+  the portable tree. Android maps only canonical actions that real Android
+  action codes can carry: Press to Click (`16`), Focus to
+  AccessibilityFocus (`64`), and SetValue to SetText (`2097152`). Other
+  engine actions fail closed through typed rejection or provider false rather
+  than fabricating an Android success.
 
 No adapter has a portable-fallback pass masquerading as native support. The
-fallbacks exist so all four packages compile and run deterministic seams on
-Linux, macOS, Windows, and non-iOS hosts; the build scripts emit an explicit
-`SKIP:` JSON reason when the required SDK, headers, compiler, or runtime probe
-is absent.
+fallbacks exist so all five packages compile and run deterministic seams on
+non-matching hosts; Android's portable fallback reports a typed unavailable
+provider seam while the real NDK provider shim is linked only into the Android
+proof library. The build scripts emit an explicit `SKIP:` JSON reason when the
+required SDK, headers, compiler, or runtime probe is absent.
 
 ## Executable evidence
 
@@ -293,6 +305,7 @@ moon test moui_sun_renderer/accessibility/host_engine \
   moui_sun_renderer/accessibility/windows \
   moui_sun_renderer/accessibility/linux \
   moui_sun_renderer/accessibility/ios \
+  moui_sun_renderer/accessibility/android \
   tests/accessibility_hosts --target native
 moon run tests/accessibility_hosts_proof --target native -- \
   --out artifacts/accessibility-hosts
@@ -304,8 +317,8 @@ node scripts/accessibility-desktop/validate-report.mjs \
   artifacts/accessibility-hosts/report.json
 ```
 
-That proof performs 20 checks per platform (80 total: macOS, Windows, Linux,
-iOS) through
+That proof performs 20 checks per platform (100 total: macOS, Windows, Linux,
+iOS, Android) through
 `AccessibilityBridge`: publish revision increments, stale-revision rejection,
 create/retain/prune stats, polite/assertive/live-region announcements, enabled
 and disabled focus, press and SetValue action round trips with platform queues,
@@ -352,6 +365,48 @@ node scripts/accessibility-ios/validate-report.mjs \
 On non-macOS hosts the build script emits an explicit `SKIP:` JSON report and
 exits 0; the Objective-C++ shim compiles and links only on the macOS CI iOS job.
 
+An Android provider seam mirrors the iOS pattern inside
+`moui_sun_renderer/accessibility/android`: `host.mbt` wraps shared-engine
+functions, `native/sun_android_accessibility_unavailable.c` keeps the package
+linkable on non-Android hosts with typed unavailable fields, and
+`native/android_accessibility.c` is compiled by `scripts/android/build.sh`
+for both ABIs. The proof APK also compiles
+`scripts/android/harness/SunAccessibilityNodeProvider.java`, a real Android
+`AccessibilityNodeProvider` subclass attached to a `View` through a real
+`View.AccessibilityDelegate`. Its `createNodeInfo` returns real
+`AccessibilityNodeInfo` objects for `root`, `save`, `status`, `field`,
+`checkbox`, and `disabled`, mapping engine labels to content descriptions,
+values to text, class names, parent/screen bounds, enabled/visible/focused/
+selected/checked/checkable/clickable/scrollable/busy state, ordered children,
+and only advertised Click/AccessibilityFocus/SetText actions. Supported
+`performAction` calls route back into the shared engine action queue; disabled
+nodes, stale revisions, missing SetText values, and unsupported codes fail
+closed. Announcement and focus calls attempt real View operations and record
+attempts with delivery explicitly unclaimed. Cleanup detaches the view and
+releases the provider/node state, requiring zero retained runtime objects and
+no leaked process.
+
+The proof runs two sequential in-process passes on distinct fresh attached
+invisible Views and emits `MOUI_ANDROID_A11Y_RAW_1`,
+`MOUI_ANDROID_A11Y_RAW_2`, and `MOUI_ANDROID_A11Y_PROOF`. Process-wide static
+guards prevent Activity recreation from duplicating any tag. The render proof
+keeps its separate exactly-one `MOUI_ANDROID_PROOF` line regardless of this
+observation. `scripts/android/write-accessibility-proof.mjs` requires
+byte-identical raw reports, a matching repeat digest and raw SHA-256, an
+unchanged portable tree, real provider fields, supported action routing,
+posted-only announcements/focus attempts, and clean disposal; its runner
+accepts only a validator-clean passed report or an explicit honest
+emulator/provider-unavailable `SKIP`, never a fabricated pass.
+
+The observation carries the exact boundary
+`android-emulator-accessibility-node-provider-in-process-query-action-not-talkback-not-accessibility-service-not-inspector-not-physical-device-L3`.
+At this checked-in point no hosted CI Android provider pass artifact, run/job
+identifier, or checksum is recorded; Android runtime observation remains
+unknown/skipped until hosted CI produces validator-clean evidence. The route
+does not claim TalkBack, AccessibilityService binding, Accessibility
+Inspector/XCTest UI automation, screen-reader delivery, physical-device L3, or
+full mobile accessibility parity.
+
 Desktop build routes are checked in as:
 
 ```sh
@@ -371,9 +426,10 @@ compiles the C++ UIA COM shim and the bounded
 `windows-uia-roundtrip-probe.exe` runtime harness against the Windows SDK and
 links `UIAutomationCore.lib`, `OleAut32.lib`, `Ole32.lib`, `User32.lib`,
 `Kernel32.lib`, `Version.lib`, and `Advapi32.lib`. Each script also
-compiles and runs `scripts/accessibility-desktop/host_engine_test.c` (209
-deterministic checks) and writes build, host-engine, and native runtime-probe
-reports under `artifacts/accessibility-hosts/`.
+compiles and runs `scripts/accessibility-desktop/host_engine_test.c` (243
+deterministic checks, including Android role and action mappings) and writes
+build, host-engine, and native runtime-probe reports under
+`artifacts/accessibility-hosts/`.
 
 Historical merged-main CI run `50534867927` at commit `f3d0b75` observed compile/link and
 runtime-probe reports for all three desktop routes: Linux unavailable (`code 2`,
@@ -389,15 +445,21 @@ result or runtime probe availability is not inspector or screen-reader
 evidence.
 
 Current checked-in evidence (this branch, verified on Linux): the pure-C
-host-engine test reports `209/209` checks for each of macOS, Windows, Linux,
-and iOS (the iOS role-trait table, platform actions, and announcement
-notification names included), the deterministic host proof reports `80/80`
-checks on two byte-identical runs, and `moon check --target native` completes
-with 0 errors. The iOS UIKit shim is compiled and linked by the macOS CI iOS
-job; local Linux runs emit explicit `SKIP:` reports for both the accessibility
-build route and the simulator proof app build. The bounded simulator UIKit
-query/action observation is recorded above; no VoiceOver delivery, inspector, or
-screen-reader behavior has been observed for iOS.
+host-engine test reports `243/243` checks for each of macOS, Windows, Linux,
+iOS, and Android (the iOS role-trait and Android role/action/announcement
+mappings included), the deterministic host proof reports `100/100` checks on
+two byte-identical runs, and `moon check --target native` completes with 0
+errors. The iOS UIKit shim is compiled and linked by the macOS CI iOS job;
+local Linux runs emit explicit `SKIP:` reports for both the accessibility
+build route and the simulator proof app build. The Android package, portable
+fallback, NDK provider shim, Java provider, and strict accessibility report
+validator are checked in; local hosts without the Android SDK/NDK emit the
+typed portable fallback seam. Android NDK compile/link and the in-process
+provider observation require hosted CI, and no Android runtime pass artifact,
+run/job identifier, or checksum is recorded until such CI evidence exists. The
+bounded simulator UIKit query/action observation is recorded above; no
+VoiceOver delivery, inspector, or screen-reader behavior has been observed for
+iOS.
 
 ### macOS NSAccessibility in-process query and action round trip
 
@@ -669,9 +731,12 @@ bridge, timing, gate-pass, or superiority evidence. `accessibility` remains
 The matrix and scorecard record **partial**, not supported. Current evidence
 covers the portable core, the deterministic host-engine state/mapping engine,
 three checked-in desktop adapter packages and build routes, the iOS UIKit
-accessibility seam package and simulator build route, the mock host contract,
-reproducible proof reports, bounded runtime availability probes, an in-process
-iOS simulator UIKit element query and activation round trip, and a bounded live
+accessibility seam package and simulator build route, the Android accessibility
+seam package with portable fallback, NDK shim, Java `AccessibilityNodeProvider`
+route, and report validator (hosted CI compile/link/runtime still pending), the
+mock host contract, reproducible proof reports, bounded runtime availability
+probes, an in-process iOS simulator UIKit element query and activation round
+trip, and a bounded live
 Linux AT-SPI2 query/action round trip under Xvfb and a private D-Bus
 session (a separate AT-SPI client inspected the live accessible tree and
 invoked a button action), plus a bounded in-process macOS NSAccessibilityElement
@@ -686,6 +751,9 @@ the Windows observation carries the exact boundary
 `windows-uia-provider-in-process-query-invoke-not-uia-client-not-inspector-not-screen-reader-not-physical-desktop-L3`;
 the iOS observation carries the exact boundary
 `ios-simulator-uikit-runtime-query-action-not-voiceover-not-inspector-not-screen-reader-not-physical-device-L3`.
+The Android route's report writer carries the configured boundary
+`android-emulator-accessibility-node-provider-in-process-query-action-not-talkback-not-accessibility-service-not-inspector-not-physical-device-L3`;
+no passed Android report or checksum exists yet.
 None of these observations promotes `accessibility` above **partial**. Current
 evidence does not cover:
 
@@ -702,7 +770,12 @@ evidence does not cover:
   automation observation, screen-reader interaction/certification, or physical
   iOS/iPad L3 for iOS UIKit (the simulator observation is in-process UIKit
   element query and activation only);
-- Android or HarmonyOS mobile accessibility bridges; or
+- an Android in-process provider runtime pass or artifact (the real provider
+  route is checked in, but hosted CI compile/link and runtime observation are
+  still pending), TalkBack or AccessibilityService binding, Accessibility
+  Inspector/XCTest UI automation, screen-reader delivery, or physical-device
+  L3 for Android; or
+- a HarmonyOS mobile accessibility bridge; or
 - screen-reader certification of any kind.
 
 Announcement and focus behavior is limited to what the desktop shims compiled
@@ -716,20 +789,24 @@ bounded simulator observation posted two announcement notifications and one
 focus notification in-process and observed the focused `field` element through
 `accessibilityElementIsFocused`, but VoiceOver delivery and screen-reader
 interaction remain unobserved. The bridge, container, and registry were
-disposed with zero retained runtime objects and no leaked process.
+disposed with zero retained runtime objects and no leaked process. The Android
+provider route records announcement and focus attempts with
+`deliveryClaimed=false`; until hosted CI observes that in-process route no
+Android runtime, delivery, or screen-reader behavior is claimed.
 
 ## Remaining platform routes
 
-The desktop adapter routes are checked in but remain partial; mobile bridges
-are future work:
+The desktop adapter routes and the Android provider seam are checked in but
+remain partial; Android runtime observation and the HarmonyOS bridge are still
+unobserved:
 
 | Platform | Expected bridge | Current status |
 | --- | --- | --- |
 | macOS | NSAccessibility | Adapter, compile/link, availability probe, and bounded in-process NSAccessibilityElement query/AXPress action round trip observed in PR CI run `52658097883` (macOS `26.7.3`, AppKit `2685.70.102`, checksum `7673848980333538187`, repeat-stable); announcement posted only, focus notification not posted without key window; no external inspector, screen-reader, delivered-notification, OS-focus, or physical-desktop L3 observation |
 | Windows | UI Automation (UIA) | COM provider, compile/link, availability probe, and bounded in-process UIA provider property, fragment-navigation, Invoke/Toggle/Value pattern, and action-queue round trip observed in PR CI run `52679872413` (Windows Server 2022 Datacenter `10.0.20348` build `20348.6019`, `UIAutomationCore.dll` `7.2.20348.3692`, checksum `13073673111437357295`, repeat-stable); host raw provider `null`, OS focus rejected; no UIA client, inspector, screen reader, host HWND, or physical-desktop L3 observation |
 | Linux | AT-SPI2 | D-Bus adapter and compile/link observed in historical merged-main CI; runtime probe unavailable there (`code 2`, `atspi_init returned 2`); local bounded Xvfb/private-DBus GI GTK3/Atspi query and button-action round trip observed 2026-12-30; no dedicated inspector app, screen-reader certification, or physical-desktop L3 |
-| iOS | UIKit accessibility | `UIAccessibilityElement` seam checked in with simulator build route and deterministic host proof (20/20 iOS checks, 209/209 engine checks); PR CI run `52857493344` (iOS job `163630514625`, artifact `18285192136`) observed bounded in-process UIKit element query, real `accessibilityActivate`, queue/tree invariance, focused-state query, posted-only notifications, and zero-retention cleanup on simulator `iOS 26.2` / `iPhone 16e` / Xcode `26.6` / SDK `iphonesimulator 26.5` (repeat digest `fnv1a64:16308198662497086047`, repeat-stable); no VoiceOver delivery, inspector, screen reader, or physical-device L3 observation |
-| Android | Android accessibility APIs | Not implemented or observed |
+| iOS | UIKit accessibility | `UIAccessibilityElement` seam checked in with simulator build route and deterministic host proof (20/20 iOS checks, 243/243 engine checks); PR CI run `52857493344` (iOS job `163630514625`, artifact `18285192136`) observed bounded in-process UIKit element query, real `accessibilityActivate`, queue/tree invariance, focused-state query, posted-only notifications, and zero-retention cleanup on simulator `iOS 26.2` / `iPhone 16e` / Xcode `26.6` / SDK `iphonesimulator 26.5` (repeat digest `fnv1a64:16308198662497086047`, repeat-stable); no VoiceOver delivery, inspector, screen reader, or physical-device L3 observation |
+| Android | `AccessibilityNodeProvider` backed by the shared engine | Package, portable fallback, NDK shim, real `AccessibilityNodeProvider`/`AccessibilityNodeInfo` in-process route, and strict report validator checked in; deterministic five-seam proof includes Android (20/20 checks); hosted CI compile/link and runtime provider observation are pending, with no pass artifact or checksum recorded yet; no TalkBack, AccessibilityService, inspector, screen reader, or physical-device L3 observation |
 | HarmonyOS | ArkUI accessibility | Not implemented or observed |
 
 Before claiming supported accessibility, a platform route needs its real
@@ -738,9 +815,13 @@ accessibility-tree inspection, and an observed screen-reader interaction that
 covers focus, actions, announcements, and state changes. The Linux AT-SPI2
 observation covers live accessible-tree query and a client-initiated
 action/state-change round trip only; it does not satisfy the screen-reader or
-physical-desktop requirement. Mobile bridges remain future work, and
-announcement/focus behavior remains limited to the compiled and
-deterministically tested routes. The macOS observation covers an in-process
+physical-desktop requirement. The Android provider route is checked in but
+lacks hosted CI compile/link and runtime observation, and must not claim
+TalkBack, AccessibilityService, inspector, screen-reader, physical-device L3,
+or full mobile parity; HarmonyOS mobile accessibility remains future work.
+Announcement/focus behavior remains limited to the compiled and
+deterministically tested routes plus posted-only attempts already observed.
+The macOS observation covers an in-process
 NSAccessibilityElement attribute query and an AXPress action queue round trip
 only; it does not satisfy external-inspector, screen-reader, delivered
 announcement/focus, OS focus, or physical-desktop requirements. The iOS

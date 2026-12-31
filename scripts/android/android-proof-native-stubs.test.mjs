@@ -12,6 +12,16 @@ const gradientStub = "$ROOT/moui_sun/graphics/gradient_kernel.c";
 const gradientObject = "gradient_kernel.o";
 const compositeStub = "$ROOT/moui_sun/graphics/composite_kernel.c";
 const compositeObject = "composite_kernel.o";
+const engineCore = "$ROOT/moui_sun_renderer/accessibility/host_engine/native/accessibility_engine.c";
+const engineCoreObject = "accessibility_engine.o";
+const engineFfi = "$ROOT/moui_sun_renderer/accessibility/host_engine/native/accessibility_engine_ffi.c";
+const engineFfiObject = "accessibility_engine_ffi.o";
+const androidShim =
+  "$ROOT/moui_sun_renderer/accessibility/android/native/android_accessibility.c";
+const androidShimObject = "android_accessibility.o";
+const androidFallback =
+  "$ROOT/moui_sun_renderer/accessibility/android/native/sun_android_accessibility_unavailable.c";
+const androidFallbackObject = "android_accessibility_unavailable.o";
 
 test("Android NDK build compiles the gradient native stub for every ABI", () => {
   assert.ok(
@@ -102,6 +112,79 @@ test("host JVM proof compiles the composite native stub", () => {
   assert.ok(
     jvmSh.includes('"$OBJECT_DIR"/*.o'),
     "run-jvm-proof.sh link must consume the wildcard object set including both stubs",
+  );
+});
+
+test("Android NDK build compiles the shared engine and real provider shim", () => {
+  assert.ok(
+    buildSh.includes(engineCore),
+    "build.sh must compile the shared accessibility engine core",
+  );
+  assert.ok(
+    buildSh.includes(`-o "$object_dir/${engineCoreObject}"`),
+    "build.sh must emit the shared engine core into the per-ABI object dir",
+  );
+  assert.ok(
+    buildSh.includes(engineFfi),
+    "build.sh must compile the shared accessibility engine FFI bridge",
+  );
+  assert.ok(
+    buildSh.includes(`-o "$object_dir/${engineFfiObject}"`),
+    "build.sh must emit the shared engine FFI into the per-ABI object dir",
+  );
+  assert.ok(
+    buildSh.includes(androidShim),
+    "build.sh must compile the Android AccessibilityNodeProvider shim",
+  );
+  assert.ok(
+    buildSh.includes(`-o "$object_dir/${androidShimObject}"`),
+    "build.sh must emit the provider shim into the per-ABI object dir",
+  );
+  assert.ok(
+    buildSh.includes('-I"$ROOT/moui_sun_renderer/accessibility/host_engine/native"'),
+    "build.sh must expose the shared accessibility engine header to the shim",
+  );
+});
+
+test("host JVM proof compiles the engine and portable Android fallback", () => {
+  assert.ok(
+    jvmSh.includes(engineCore),
+    "run-jvm-proof.sh must compile the shared accessibility engine core",
+  );
+  assert.ok(
+    jvmSh.includes(`-o "$OBJECT_DIR/${engineCoreObject}"`),
+    "run-jvm-proof.sh must emit the shared engine core into the host object dir",
+  );
+  assert.ok(
+    jvmSh.includes(engineFfi),
+    "run-jvm-proof.sh must compile the shared accessibility engine FFI bridge",
+  );
+  assert.ok(
+    jvmSh.includes(`-o "$OBJECT_DIR/${engineFfiObject}"`),
+    "run-jvm-proof.sh must emit the shared engine FFI into the host object dir",
+  );
+  assert.ok(
+    jvmSh.includes(androidFallback),
+    "run-jvm-proof.sh must compile the portable Android accessibility fallback",
+  );
+  assert.ok(
+    jvmSh.includes(`-o "$OBJECT_DIR/${androidFallbackObject}"`),
+    "run-jvm-proof.sh must emit the portable fallback into the host object dir",
+  );
+  assert.ok(
+    !jvmSh.includes(androidShim),
+    "the host JVM proof must not claim to compile the Android-only provider shim",
+  );
+});
+
+test("Android accessibility fallback is declared as a native stub", () => {
+  const moonPkg = readFileSync(
+    join(dir, "..", "..", "moui_sun_renderer", "accessibility", "android", "moon.pkg"),
+    "utf8",
+  );
+  assert.ok(
+    moonPkg.includes('"native-stub": [ "native/sun_android_accessibility_unavailable.c" ]'),
+    "moui_sun_renderer/accessibility/android/moon.pkg must declare the portable fallback",
   );
 });
 
