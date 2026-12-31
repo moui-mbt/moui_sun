@@ -1,0 +1,75 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "wzzc-dev/moui_sun_renderer/accessibility/harmonyos"
+
+import {
+  "moonbitlang/core/debug",
+  "wzzc-dev/moui_sun_renderer/accessibility",
+  "wzzc-dev/moui_sun_renderer/accessibility/host_engine",
+}
+
+// Values
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) enum HarmonyOsAccessibilityAvailability {
+  NativeReady
+  DeterministicSeam
+  RuntimeUnavailable
+  PortableFallback
+  Disposed
+}
+pub fn HarmonyOsAccessibilityAvailability::label(Self) -> String
+
+#derive(Eq, @debug.Debug)
+pub(all) struct HarmonyOsAccessibilityCleanupObservation {
+  code : Int32
+  json : String
+}
+
+pub struct HarmonyOsAccessibilityHost {
+  mut engine : UInt64
+  mut native_handle : UInt64
+  mut availability : HarmonyOsAccessibilityAvailability
+  mut reason : String
+  mut disposed : Bool
+  mut published_revision : Int32
+  mut published_tree : @accessibility.AccessibilityTree?
+}
+pub fn HarmonyOsAccessibilityHost::announcements(Self) -> Array[@accessibility.AccessibilityAnnouncement]
+pub fn HarmonyOsAccessibilityHost::attach_container(Self, UInt64) -> Result[Unit, @accessibility.AccessibilityHostError]
+pub fn HarmonyOsAccessibilityHost::availability(Self) -> HarmonyOsAccessibilityAvailability
+pub fn HarmonyOsAccessibilityHost::cleanup_state(Self, UInt64) -> HarmonyOsAccessibilityCleanupObservation
+pub fn HarmonyOsAccessibilityHost::deterministic() -> Self
+pub fn HarmonyOsAccessibilityHost::dispose(Self) -> Unit
+pub fn HarmonyOsAccessibilityHost::engine_handle(Self) -> UInt64
+pub fn HarmonyOsAccessibilityHost::focus_requests(Self) -> Array[@accessibility.AccessibilityFocusRequest]
+pub fn HarmonyOsAccessibilityHost::native_handle(Self) -> UInt64
+pub fn HarmonyOsAccessibilityHost::new() -> Self
+pub fn HarmonyOsAccessibilityHost::observe_runtime(Self, UInt64) -> HarmonyOsAccessibilityRuntimeObservation
+pub fn HarmonyOsAccessibilityHost::probe(Self) -> HarmonyOsAccessibilityProbe
+pub fn HarmonyOsAccessibilityHost::published_node_ids(Self) -> Array[String]
+pub fn HarmonyOsAccessibilityHost::published_revision(Self) -> Int32
+pub fn HarmonyOsAccessibilityHost::published_tree(Self) -> @accessibility.AccessibilityTree?
+pub fn HarmonyOsAccessibilityHost::queued_actions(Self) -> Array[@accessibility.AccessibilityPlatformActionRequest]
+pub fn HarmonyOsAccessibilityHost::reason(Self) -> String
+pub fn HarmonyOsAccessibilityHost::runtime_unavailable_reason(Self, String) -> String
+pub fn HarmonyOsAccessibilityHost::stats(Self) -> @host_engine.AccessibilityEngineStats
+pub impl @accessibility.AccessibilityHost for HarmonyOsAccessibilityHost
+
+#derive(Eq, @debug.Debug)
+pub(all) struct HarmonyOsAccessibilityProbe {
+  availability : HarmonyOsAccessibilityAvailability
+  reason : String
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct HarmonyOsAccessibilityRuntimeObservation {
+  code : Int32
+  json : String
+}
+
+// Type aliases
+
+// Traits

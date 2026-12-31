@@ -173,6 +173,11 @@ MOONBIT_FFI_EXPORT int32_t moui_a11y_host_engine_discard_last_focus_request(
   return moui_a11y_core_discard_last_focus_request(engine_from_handle(handle));
 }
 
+MOONBIT_FFI_EXPORT int32_t moui_a11y_host_engine_discard_last_action_request(
+    uint64_t handle) {
+  return moui_a11y_core_discard_last_action_request(engine_from_handle(handle));
+}
+
 MOONBIT_FFI_EXPORT int32_t moui_a11y_host_engine_live_revision(uint64_t handle) {
   return moui_a11y_core_live_revision(engine_from_handle(handle));
 }
@@ -183,6 +188,11 @@ MOONBIT_FFI_EXPORT int32_t moui_a11y_host_engine_publish_count(uint64_t handle) 
 
 MOONBIT_FFI_EXPORT int32_t moui_a11y_host_engine_live_node_count(uint64_t handle) {
   return moui_a11y_core_live_node_count(engine_from_handle(handle));
+}
+
+MOONBIT_FFI_EXPORT const MouiA11yNodeView *
+moui_a11y_host_engine_live_node_view(uint64_t handle, int32_t index) {
+  return moui_a11y_core_live_node(engine_from_handle(handle), index);
 }
 
 MOONBIT_FFI_EXPORT int32_t moui_a11y_host_engine_last_created(uint64_t handle) {
@@ -401,6 +411,11 @@ MOONBIT_FFI_EXPORT moonbit_bytes_t moui_a11y_host_engine_ios_trait(
   return string_to_bytes(moui_a11y_core_ios_trait(role));
 }
 
+MOONBIT_FFI_EXPORT moonbit_bytes_t
+moui_a11y_host_engine_harmonyos_component_type(int32_t role) {
+  return string_to_bytes(moui_a11y_core_harmonyos_component_type(role));
+}
+
 MOONBIT_FFI_EXPORT moonbit_bytes_t moui_a11y_host_engine_action_label(
     int32_t action) {
   return string_to_bytes(moui_a11y_core_action_label(action));
@@ -418,6 +433,11 @@ MOONBIT_FFI_EXPORT int32_t moui_a11y_host_engine_action_bit(int32_t action) {
 MOONBIT_FFI_EXPORT int32_t moui_a11y_host_engine_windows_pattern_for_action(
     int32_t action) {
   return moui_a11y_core_windows_pattern_for_action(action);
+}
+
+MOONBIT_FFI_EXPORT int32_t moui_a11y_host_engine_harmonyos_action_type(
+    int32_t action) {
+  return moui_a11y_core_harmonyos_action_type(action);
 }
 
 MOONBIT_FFI_EXPORT moonbit_bytes_t moui_a11y_host_engine_macos_priority(
@@ -462,6 +482,11 @@ MOONBIT_FFI_EXPORT moonbit_bytes_t moui_a11y_host_engine_platform_fallback_reaso
   if (platform == MOUI_A11Y_PLATFORM_IOS) {
     return string_to_bytes("portable fallback: iOS UIKit accessibility shim "
                            "is not compiled on this host");
+  }
+  if (platform == MOUI_A11Y_PLATFORM_HARMONYOS) {
+    return string_to_bytes(
+        "portable fallback: HarmonyOS ArkUI accessibility shim is not "
+        "compiled on this host");
   }
   return string_to_bytes("portable fallback: unknown platform");
 }

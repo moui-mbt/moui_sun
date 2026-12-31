@@ -457,3 +457,108 @@ test "Linux deterministic seam disposes idempotently and rejects later bridge ca
     Err(@a11y.UnsupportedHost("linux-atspi")),
   )
 }
+
+///|
+test "HarmonyOS deterministic seam shares the bridge contract with provider action limits" {
+  let host = @harmonyos.HarmonyOsAccessibilityHost::deterministic()
+  let bridge = @a11y.AccessibilityBridge::new(host)
+  let first = accessibility_hosts_test_first_tree()
+  let second = accessibility_hosts_test_second_tree()
+  assert_eq(bridge.revision(), 0)
+  assert_eq(bridge.publish(first), Ok(1))
+  assert_eq(bridge.publish(second), Ok(2))
+  assert_eq(bridge.revision(), 2)
+  match bridge.published_tree() {
+    Some(tree) => {
+      assert_eq(tree.node_count(), 7)
+      assert_eq(tree.pre_order(), [
+        "root", "save", "status", "field", "checkbox", "disabled", "toggle-bad",
+      ])
+    }
+    None => fail("HarmonyOS bridge must retain the second published tree")
+  }
+  assert_eq(bridge.announce("Saved"), Ok(()))
+  assert_eq(bridge.announce_live_region("status", "Ready"), Ok(()))
+  assert_eq(
+    bridge.announce_live_region("checkbox", "Ignored"),
+    Err(@a11y.SilentLiveRegion("checkbox")),
+  )
+  assert_eq(bridge.request_focus("field"), Ok(()))
+  assert_eq(
+    bridge.request_focus("disabled"),
+    Err(@a11y.DisabledNode("disabled")),
+  )
+  assert_eq(
+    bridge.dispatch_platform_action(
+      @a11y.AccessibilityPlatformActionRequest::new(
+        revision=2,
+        node_id="save",
+        action=@a11y.Press,
+      ),
+    ),
+    Ok(@a11y.Pressed("save")),
+  )
+  assert_eq(
+    bridge.dispatch_platform_action(
+      @a11y.AccessibilityPlatformActionRequest::new(
+        revision=2,
+        node_id="field",
+        action=@a11y.SetValue,
+        value="Ada Lovelace",
+      ),
+    ),
+    Err(@a11y.UnsupportedAction("field", @a11y.SetValue)),
+  )
+  assert_eq(
+    bridge.dispatch_platform_action(
+      @a11y.AccessibilityPlatformActionRequest::new(
+        revision=2,
+        node_id="checkbox",
+        action=@a11y.Toggle,
+      ),
+    ),
+    Err(@a11y.UnsupportedAction("checkbox", @a11y.Toggle)),
+  )
+  assert_eq(
+    bridge.dispatch_platform_action(
+      @a11y.AccessibilityPlatformActionRequest::new(
+        revision=1,
+        node_id="save",
+        action=@a11y.Press,
+      ),
+    ),
+    Err(@a11y.StaleRevision(2, 1)),
+  )
+  assert_eq(
+    @a11y.AccessibilityHost::accessibility_host_publish(bridge.host(), 2, first),
+    Err(@a11y.StaleRevision(2, 2)),
+  )
+  let seam = bridge.host()
+  assert_eq(seam.queued_actions().length(), 1)
+  assert_eq(seam.published_node_ids().length(), 7)
+  seam.dispose()
+  seam.dispose()
+  assert_eq(
+    seam.availability(),
+    @harmonyos.HarmonyOsAccessibilityAvailability::Disposed,
+  )
+  assert_eq(seam.native_handle(), 0UL)
+  assert_eq(seam.engine_handle(), 0UL)
+  assert_eq(seam.published_revision(), 0)
+  assert_eq(seam.stats().live_revision, 0)
+  assert_eq(seam.announcements(), [])
+  assert_eq(seam.focus_requests(), [])
+  assert_eq(seam.queued_actions(), [])
+  assert_eq(
+    bridge.publish(first),
+    Err(@a11y.UnsupportedHost("harmonyos-arkui")),
+  )
+  assert_eq(
+    bridge.announce("After dispose"),
+    Err(@a11y.UnsupportedHost("harmonyos-arkui")),
+  )
+  assert_eq(
+    bridge.request_focus("save"),
+    Err(@a11y.UnsupportedHost("harmonyos-arkui")),
+  )
+}

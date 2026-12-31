@@ -49,6 +49,9 @@ extern "C" fn engine_discard_last_announcement_raw(handle : UInt64) -> Int32 = "
 extern "C" fn engine_discard_last_focus_request_raw(handle : UInt64) -> Int32 = "moui_a11y_host_engine_discard_last_focus_request"
 
 ///|
+extern "C" fn engine_discard_last_action_request_raw(handle : UInt64) -> Int32 = "moui_a11y_host_engine_discard_last_action_request"
+
+///|
 extern "C" fn engine_live_revision_raw(handle : UInt64) -> Int32 = "moui_a11y_host_engine_live_revision"
 
 ///|
@@ -140,6 +143,9 @@ extern "C" fn engine_linux_role_raw(role : Int32) -> Int32 = "moui_a11y_host_eng
 extern "C" fn engine_ios_trait_raw(role : Int32) -> Bytes = "moui_a11y_host_engine_ios_trait"
 
 ///|
+extern "C" fn engine_harmonyos_component_type_raw(role : Int32) -> Bytes = "moui_a11y_host_engine_harmonyos_component_type"
+
+///|
 extern "C" fn engine_action_label_raw(action : Int32) -> Bytes = "moui_a11y_host_engine_action_label"
 
 ///|
@@ -150,6 +156,9 @@ extern "C" fn engine_action_bit_raw(action : Int32) -> Int32 = "moui_a11y_host_e
 
 ///|
 extern "C" fn engine_windows_pattern_for_action_raw(action : Int32) -> Int32 = "moui_a11y_host_engine_windows_pattern_for_action"
+
+///|
+extern "C" fn engine_harmonyos_action_type_raw(action : Int32) -> Int32 = "moui_a11y_host_engine_harmonyos_action_type"
 
 ///|
 extern "C" fn engine_macos_priority_raw(priority : Int32) -> Bytes = "moui_a11y_host_engine_macos_priority"
