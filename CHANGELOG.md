@@ -5,6 +5,60 @@ changes, not inferred publication dates. The current module versions and the
 release boundary are defined by `moui_sun/moon.mod`,
 `moui_sun_renderer/moon.mod`, and `checks/release-modules.json`.
 
+## Unreleased
+
+Unpublished candidate `0.12.2`, a patch over the released `0.12.1` baseline.
+Owner approval for `0.12.2` was recorded on 2026-12-31. Both public modules
+and the renderer/core pin pair hold `0.12.2`, with the exact registry
+dependency `wzzc-dev/moui@0.11.3`. `0.12.2` remains unpublished, untagged,
+and not yet resolved from Mooncakes; its tag commit, release URL,
+publishedAt, and registry verification are pending and unknown until
+actually observed. See [the release index](docs/releases/README.md) and
+[the 0.12.2 checklist](docs/releases/0.12.2-checklist.md).
+
+### Added
+
+- Metal hybrid text measurement and drawing now share the engine that
+  paints: layout is measured with the engine used for drawing instead of
+  mixing CoreText and CPU measurements (PR #142).
+- Bounded two-image public `DrawImage` frames proved on GPU paths (PR
+  #139), including Windows WARP CI evidence.
+- iOS UIKit accessibility runtime query/action round-trip proof (PR
+  #137).
+- Bounded macOS AppKit external input-method probe attempt with strict
+  report validation (PR #131), and a bounded Sun wasm-gc WebGPU
+  presentation probe (PR #134).
+
+### Changed
+
+- GPU native engines are split into MoUI-free packages under
+  `moui_sun/gpu/*`; the renderer keeps DrawCommand gates, wire/geometry
+  lowering, presentation glue, and public APIs, and the accessibility and
+  IME adapters now live in `moui_sun_renderer` so the core module no
+  longer depends on MoUI (PR #140).
+
+### Fixed
+
+- macOS drag-smoke activation is bounded and fails closed; focus retention
+  after bounded activation is preserved in CI (PR #141, PR #123).
+- Android device proof emission is guarded process-wide so a recreated
+  activity cannot emit a second report (PR #136), and the pre-install
+  stability gate is bounded with an honest TCG `system_server` `SKIP:`
+  (PR #129). The pre-install stability probe budget carried by PR #142
+  raises the single `cmd package list packages` probe cap from 5s to 10s
+  and the default `ANDROID_STABILITY_TIMEOUT` from 10s to 15s within the
+  existing 15s cap, keeping the deadline-budget exhaustion and
+  fail-closed contracts unchanged; local Android script tests pass
+  (68/68).
+- macOS IME probe client cleanup is proved by identity (PR #135).
+
+### Evidence
+
+- Local release gates recorded in the 0.12.2 checklist once run on the
+  release branch; every explicit `SKIP:` reason is recorded separately
+  and is never treated as a pass. macOS-only Metal runtime checks cannot
+  be verified on a Linux host and remain CI-only evidence.
+
 ## 0.12.1
 
 `0.12.1` was released and published to Mooncakes in the owner-approved order

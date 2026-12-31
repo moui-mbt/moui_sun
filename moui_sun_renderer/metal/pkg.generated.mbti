@@ -9,6 +9,8 @@ import {
 }
 
 // Values
+pub fn coretext_bridge_available() -> Bool
+
 pub fn coretext_text_engine() -> @native_text.NativeTextEngine
 
 pub fn coretext_text_provider() -> @native_text.NativePlatformTextProvider
@@ -117,6 +119,7 @@ pub struct SunMetalBackend {
 pub fn SunMetalBackend::bind(@render.HostSurface) -> Result[Self, String]
 pub fn SunMetalBackend::bind_with_text_engine(@render.HostSurface, text_engine~ : @native_text.NativeTextEngine) -> Result[Self, String]
 pub fn SunMetalBackend::native_surface(Self) -> @render.NativeSurface?
+pub fn SunMetalBackend::text_system(Self) -> @core.TextSystem
 pub fn SunMetalBackend::to_renderer_session(Self) -> @render.RendererSession
 pub impl @backend.SunBackend for SunMetalBackend
 

@@ -1,6 +1,6 @@
 name = "wzzc-dev/moui_sun_renderer"
 
-version = "0.12.1"
+version = "0.12.2"
 
 preferred_target = "native"
 
@@ -8,7 +8,7 @@ supported_targets = "+native+wasm-gc"
 
 import {
   "wzzc-dev/moui@0.11.3",
-  "wzzc-dev/moui_sun@0.12.1",
+  "wzzc-dev/moui_sun@0.12.2",
   "mizchi/image@0.5.0",
   "moonbitlang/x@0.5.6",
 }

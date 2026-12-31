@@ -44,6 +44,18 @@
       "baseDependency": "wzzc-dev/moui@0.11.2"
     }
   },
+  "candidate": {
+    "version": "0.12.2",
+    "status": "unreleased",
+    "publicationClaimed": false,
+    "ownerApproval": "2026-12-31",
+    "tag": null,
+    "tagCommit": null,
+    "releaseUrl": null,
+    "publishedAt": null,
+    "registryVerifiedAt": null,
+    "baseDependency": "wzzc-dev/moui@0.11.3"
+  },
   "releaseStages": [
     "core-modules",
     "lab-entrypoints",
@@ -72,7 +84,7 @@
     {
       "name": "wzzc-dev/moui_sun",
       "directory": "moui_sun",
-      "version": "0.12.1",
+      "version": "0.12.2",
       "publication": "public",
       "role": "renderer-core",
       "releaseStage": "core-modules"
@@ -80,7 +92,7 @@
     {
       "name": "wzzc-dev/moui_sun_renderer",
       "directory": "moui_sun_renderer",
-      "version": "0.12.1",
+      "version": "0.12.2",
       "publication": "public",
       "role": "renderer-provider",
       "releaseStage": "core-modules"

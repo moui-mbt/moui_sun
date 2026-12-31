@@ -33,6 +33,13 @@ export const PREVIOUS_RELEASE_REGISTRY_VERIFIED_AT = "2026-12-22";
 export const PREVIOUS_RELEASE_MOUI_PIN_VERSION = "0.11.2";
 export const PREVIOUS_RELEASE_OWNER_APPROVAL = "2026-12-20";
 
+export const CANDIDATE_VERSION = "0.12.2";
+export const CANDIDATE_OWNER_APPROVAL = "2026-12-31";
+export const CANDIDATE_MODULES = [
+  ["wzzc-dev/moui_sun", CANDIDATE_VERSION],
+  ["wzzc-dev/moui_sun_renderer", CANDIDATE_VERSION],
+];
+
 export const FORBIDDEN_RELEASE_COMMAND_PATTERN =
   /\b(?:moon\s+publish|mooncake|git\s+tag|gh\s+release)\b/;
 
@@ -159,6 +166,47 @@ export function validatePreviousReleaseMetadata(release) {
   ) {
     fail(
       `release catalog previousRelease.registryResolution.modules must record ${expectedModules.join(", ")}`,
+    );
+  }
+  return errors;
+}
+
+export function validateCandidateMetadata(release) {
+  const errors = [];
+  const fail = message => errors.push(message);
+  const entry = release?.candidate;
+  if (!entry || typeof entry !== "object" || Array.isArray(entry)) {
+    fail("release catalog is missing candidate metadata");
+    return errors;
+  }
+  if (entry.version !== CANDIDATE_VERSION) {
+    fail(
+      `release catalog candidate.version is ${entry.version}, expected ${CANDIDATE_VERSION}`,
+    );
+  }
+  if (entry.status !== "unreleased") {
+    fail(
+      `release catalog candidate.status is ${entry.status}, expected unreleased`,
+    );
+  }
+  if (entry.publicationClaimed !== false) {
+    fail("release catalog candidate.publicationClaimed must be false");
+  }
+  if (entry.ownerApproval !== CANDIDATE_OWNER_APPROVAL) {
+    fail(
+      `release catalog candidate.ownerApproval is ${entry.ownerApproval}, expected ${CANDIDATE_OWNER_APPROVAL}`,
+    );
+  }
+  for (const field of ["tag", "tagCommit", "releaseUrl", "publishedAt", "registryVerifiedAt"]) {
+    if (entry[field] !== null) {
+      fail(
+        `release catalog candidate.${field} must be null until actually observed, got ${entry[field]}`,
+      );
+    }
+  }
+  if (entry.baseDependency !== `wzzc-dev/moui@${MOUI_REGISTRY_VERSION}`) {
+    fail(
+      `release catalog candidate.baseDependency is ${entry.baseDependency}, expected wzzc-dev/moui@${MOUI_REGISTRY_VERSION}`,
     );
   }
   return errors;
@@ -665,6 +713,7 @@ export function validateRepo(root = repoRoot) {
     }
     for (const error of validateReleaseMetadata(release)) fail(error);
     for (const error of validatePreviousReleaseMetadata(release)) fail(error);
+    for (const error of validateCandidateMetadata(release)) fail(error);
     if (!Array.isArray(release.modules) || release.modules.length === 0) {
       fail("release catalog has no modules");
     } else {
@@ -755,7 +804,7 @@ export function validateRepo(root = repoRoot) {
     }
   }
 
-  for (const [expectedName, expectedVersion] of CORE_MODULES) {
+  for (const [expectedName, expectedVersion] of CANDIDATE_MODULES) {
     const entry = release?.modules?.find(module => module.name === expectedName);
     if (!entry) {
       fail(`release catalog is missing core module ${expectedName}`);
@@ -782,7 +831,7 @@ export function validateRepo(root = repoRoot) {
       if (!manifest.text.includes(baseImport)) {
         fail(`moui_sun_renderer must keep ${baseImport}`);
       }
-      const expectedCoreVersion = CORE_MODULES.find(
+      const expectedCoreVersion = CANDIDATE_MODULES.find(
         ([name]) => name === "wzzc-dev/moui_sun",
       )?.[1];
       const corePins = findSunCorePins(manifest.text);

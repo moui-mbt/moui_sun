@@ -12,6 +12,9 @@ import { dirname, join, resolve } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import {
+  CANDIDATE_MODULES,
+  CANDIDATE_OWNER_APPROVAL,
+  CANDIDATE_VERSION,
   CORE_MODULES,
   findForbiddenRuntimeClosure,
   findForbiddenProductionDependencies,
@@ -35,6 +38,7 @@ import {
   RELEASE_TAG_COMMIT,
   RELEASE_URL,
   RELEASE_VERSION,
+  validateCandidateMetadata,
   validatePreviousReleaseMetadata,
   validateHostTargets,
   validateRepo,
@@ -112,13 +116,32 @@ test("the checked-in lab satisfies the release closure", () => {
     "utf8",
   );
   assert.deepEqual(findSunCorePins(renderer), [
-    ["wzzc-dev/moui_sun", "0.12.1"],
+    ["wzzc-dev/moui_sun", "0.12.2"],
   ]);
+  assert.deepEqual(CANDIDATE_MODULES, [
+    ["wzzc-dev/moui_sun", CANDIDATE_VERSION],
+    ["wzzc-dev/moui_sun_renderer", CANDIDATE_VERSION],
+  ]);
+  assert.equal(CANDIDATE_VERSION, "0.12.2");
+  assert.equal(CANDIDATE_OWNER_APPROVAL, "2026-12-31");
   assert.deepEqual(
     result.release.modules
       .filter(module => module.publication === "public")
       .map(module => [module.name, module.version]),
-    CORE_MODULES,
+    CANDIDATE_MODULES,
+  );
+  assert.equal(result.release.candidate.version, CANDIDATE_VERSION);
+  assert.equal(result.release.candidate.status, "unreleased");
+  assert.equal(result.release.candidate.publicationClaimed, false);
+  assert.equal(result.release.candidate.ownerApproval, CANDIDATE_OWNER_APPROVAL);
+  assert.equal(result.release.candidate.tag, null);
+  assert.equal(result.release.candidate.tagCommit, null);
+  assert.equal(result.release.candidate.releaseUrl, null);
+  assert.equal(result.release.candidate.publishedAt, null);
+  assert.equal(result.release.candidate.registryVerifiedAt, null);
+  assert.equal(
+    result.release.candidate.baseDependency,
+    `wzzc-dev/moui@${MOUI_REGISTRY_VERSION}`,
   );
   assert.equal(result.release.previousRelease.version, PREVIOUS_RELEASE_VERSION);
   assert.equal(result.release.previousRelease.status, "released");
@@ -159,26 +182,26 @@ test("closure rejects stale core versions and fabricated or stale release claims
       writeFileSync(
         path,
         readFileSync(path, "utf8")
-          .replace('version = "0.12.1"', 'version = "0.11.0"')
-          .replace('"wzzc-dev/moui_sun@0.12.1"', '"wzzc-dev/moui_sun@0.11.0"'),
+          .replace('version = "0.12.2"', 'version = "0.11.0"')
+          .replace('"wzzc-dev/moui_sun@0.12.2"', '"wzzc-dev/moui_sun@0.11.0"'),
       );
     }
     const result = validateRepo(root);
     assert.match(
       result.errors.join("\n"),
-      /wzzc-dev\/moui_sun version is 0\.11\.0, expected 0\.12\.1/,
+      /wzzc-dev\/moui_sun version is 0\.11\.0, expected 0\.12\.2/,
     );
     assert.match(
       result.errors.join("\n"),
-      /wzzc-dev\/moui_sun_renderer version is 0\.11\.0, expected 0\.12\.1/,
+      /wzzc-dev\/moui_sun_renderer version is 0\.11\.0, expected 0\.12\.2/,
     );
     assert.match(
       result.errors.join("\n"),
-      /moui_sun_renderer must pin exactly wzzc-dev\/moui_sun@0\.12\.1/,
+      /moui_sun_renderer must pin exactly wzzc-dev\/moui_sun@0\.12\.2/,
     );
     assert.match(
       result.errors.join("\n"),
-      /release catalog entry wzzc-dev\/moui_sun version 0\.12\.1 does not match moui_sun\/moon\.mod \(0\.11\.0\)/,
+      /release catalog entry wzzc-dev\/moui_sun version 0\.12\.2 does not match moui_sun\/moon\.mod \(0\.11\.0\)/,
     );
 
     const releasePath = join(root, "checks/release-modules.json");
@@ -230,14 +253,14 @@ test("closure rejects a renderer core import without an exact core pin", () => {
     writeFileSync(
       path,
       readFileSync(path, "utf8").replace(
-        '"wzzc-dev/moui_sun@0.12.1"',
+        '"wzzc-dev/moui_sun@0.12.2"',
         '"wzzc-dev/moui_sun"',
       ),
     );
     const result = validateRepo(root);
     assert.match(
       result.errors.join("\n"),
-      /moui_sun_renderer must pin exactly wzzc-dev\/moui_sun@0\.12\.1/,
+      /moui_sun_renderer must pin exactly wzzc-dev\/moui_sun@0\.12\.2/,
     );
   } finally {
     rmSync(root, { recursive: true, force: true });
@@ -572,5 +595,41 @@ test("closure rejects a previous release with fabricated facts", () => {
   assert.match(
     validatePreviousReleaseMetadata(missing).join("\n"),
     /release catalog is missing previousRelease metadata/,
+  );
+});
+
+test("closure rejects a candidate claimed as published or with fabricated facts", () => {
+  const catalog = JSON.parse(
+    readFileSync(join(repoRoot, "checks/release-modules.json"), "utf8"),
+  );
+  assert.deepEqual(validateCandidateMetadata(catalog), []);
+
+  const claimed = JSON.parse(JSON.stringify(catalog));
+  claimed.candidate.status = "released";
+  claimed.candidate.publicationClaimed = true;
+  claimed.candidate.tag = "0.12.2";
+  claimed.candidate.tagCommit = "dc3d8e3a5200e1ab96607599363667cf4af9c671";
+  claimed.candidate.releaseUrl =
+    "https://github.com/moui-mbt/moui_sun/releases/tag/0.12.2";
+  claimed.candidate.publishedAt = "2026-12-31T00:00:00Z";
+  claimed.candidate.registryVerifiedAt = "2026-12-31";
+  claimed.candidate.ownerApproval = "2026-12-30";
+  claimed.candidate.baseDependency = "wzzc-dev/moui@0.11.2";
+  const errors = validateCandidateMetadata(claimed).join("\n");
+  assert.match(errors, /candidate\.status is released, expected unreleased/);
+  assert.match(errors, /candidate\.publicationClaimed must be false/);
+  assert.match(errors, /candidate\.tag must be null until actually observed, got 0\.12\.2/);
+  assert.match(errors, /candidate\.tagCommit must be null until actually observed/);
+  assert.match(errors, /candidate\.releaseUrl must be null until actually observed/);
+  assert.match(errors, /candidate\.publishedAt must be null until actually observed/);
+  assert.match(errors, /candidate\.registryVerifiedAt must be null until actually observed/);
+  assert.match(errors, /candidate\.ownerApproval is 2026-12-30, expected 2026-12-31/);
+  assert.match(errors, /candidate\.baseDependency is wzzc-dev\/moui@0\.11\.2, expected wzzc-dev\/moui@0\.11\.3/);
+
+  const missing = JSON.parse(JSON.stringify(catalog));
+  delete missing.candidate;
+  assert.match(
+    validateCandidateMetadata(missing).join("\n"),
+    /release catalog is missing candidate metadata/,
   );
 });
