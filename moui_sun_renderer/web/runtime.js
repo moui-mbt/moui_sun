@@ -9,6 +9,10 @@
 
 const encodeString = value => `${value ?? ""}`;
 
+const FALLBACK_PRESENT_FAILURE = 15;
+const presentationError = error =>
+  String(error?.message ?? error ?? "unknown canvas2d present error");
+
 export function createSunWebImports(options = {}) {
   const canvasById = new Map();
   const stringHandles = new Map();
@@ -74,6 +78,34 @@ export function createSunWebImports(options = {}) {
     return canvas;
   };
 
+  const commitFrame = frame => {
+    const canvas = frame?.canvas;
+    if (!canvas) throw new Error("canvas2d frame canvas is absent");
+    if (typeof document !== "undefined") {
+      if (typeof ImageData === "undefined") {
+        throw new Error("DOM ImageData is unavailable for canvas2d presentation");
+      }
+      canvas.width = frame.width;
+      canvas.height = frame.height;
+      const context =
+        typeof canvas.getContext === "function" ? canvas.getContext("2d") : null;
+      if (!context || typeof context.putImageData !== "function") {
+        throw new Error("canvas does not expose Canvas2D putImageData");
+      }
+      context.putImageData(
+        new ImageData(
+          new Uint8ClampedArray(frame.data),
+          frame.width,
+          frame.height,
+        ),
+        0,
+        0,
+      );
+    }
+    canvas.lastFrame = frame.data;
+    canvas.frameCount = (canvas.frameCount ?? 0) + 1;
+  };
+
   const api = {
     begin_string() {
       return createStringHandle("");
@@ -89,7 +121,11 @@ export function createSunWebImports(options = {}) {
     },
 
     create_canvas(idHandle, width, height) {
-      return createCanvas(stringValue(idHandle), width | 0, height | 0);
+      try {
+        return createCanvas(stringValue(idHandle), width | 0, height | 0);
+      } catch (error) {
+        return null;
+      }
     },
     canvas_is_valid(canvas) {
       return Boolean(canvas);
@@ -125,15 +161,35 @@ export function createSunWebImports(options = {}) {
       if (typeof document !== "undefined" && typeof ImageData !== "undefined") {
         canvas.width = frame.width;
         canvas.height = frame.height;
-        const context = canvas.getContext("2d");
+        const context =
+          typeof canvas.getContext === "function"
+            ? canvas.getContext("2d")
+            : null;
+        if (!context || typeof context.putImageData !== "function") {
+          throw new Error("canvas does not expose Canvas2D putImageData");
+        }
         context.putImageData(
-          new ImageData(new Uint8ClampedArray(frame.data), frame.width, frame.height),
+          new ImageData(
+            new Uint8ClampedArray(frame.data),
+            frame.width,
+            frame.height,
+          ),
           0,
           0,
         );
       }
       canvas.lastFrame = frame.data;
       canvas.frameCount = (canvas.frameCount ?? 0) + 1;
+    },
+    present_frame_status(frame) {
+      try {
+        commitFrame(frame);
+        return 0;
+      } catch (error) {
+        const canvas = frame?.canvas;
+        if (canvas) canvas.presentationError = presentationError(error);
+        return FALLBACK_PRESENT_FAILURE;
+      }
     },
 
     asset_bridge_available() {

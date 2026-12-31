@@ -38,4 +38,4 @@ extern "wasm" fn web_frame_write_word(
 ) -> Unit = "sun_web" "frame_write_word"
 
 ///|
-extern "wasm" fn web_present_frame(frame : WebFrame) -> Unit = "sun_web" "present_frame"
+extern "wasm" fn web_present_frame_status(frame : WebFrame) -> Int32 = "sun_web" "present_frame_status"

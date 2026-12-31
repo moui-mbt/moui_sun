@@ -179,10 +179,41 @@ padding, and matched checksum `2412021406753178770` byte-identically under
 boundary
 `webgpu-presentation-headless-swiftshader-vulkan-software-adapter-sun-wasm-cpu-frame-not-hardware-gpu-not-physical-browser-L3-not-full-webgpu-renderer`.
 That proves only bounded WebGPU presentation/readback of the Sun CPU frame on a
-shared, busy SwiftShader host; the production Sun WebGPU renderer/host surface
-and GPU geometry rasterization remain unimplemented, and hardware GPU,
-physical-browser L3, quiet-host timing, gate pass, parity, or superiority is
-not claimed.
+shared, busy SwiftShader host; the full Sun WebGPU renderer/host surface and
+GPU geometry rasterization beyond the bounded geometry slice below remain
+unimplemented, and hardware GPU, physical-browser L3, quiet-host timing,
+gate pass, parity beyond the recorded subset, or superiority is not claimed.
+
+A separate bounded two-run local headless software Chromium `161.0.8219.4`
+Sun-owned WebGPU geometry probe evidence dated 2027-01-01 (verified base
+`acc9bb467b2064b569204d518ddd2aa26f5c18e0`; reports generated
+`2026-12-31T19:49:33.670Z` and `2026-12-31T19:50:14.959Z`) executed
+`moui_sun_renderer/web/webgpu` on a fallback SwiftShader adapter (`vendor:
+google`, `architecture: swiftshader`, 21 features, 31 limits). MoonBit validated
+and encoded the bounded 64x48 scene (3072 pixels / 12288 bytes) of an opaque
+solid rectangle and a horizontal two-stop linear-gradient rectangle over a
+fixed background, JavaScript built vertex/index buffers (512 bytes stride 64;
+48 bytes `uint32`) and one WGSL geometry pipeline, two indexed draws rasterized
+the geometry into an offscreen `rgba8unorm` target without any CPU-frame
+texture upload or fullscreen `textureLoad` copy, one copy used 256-byte rows /
+48 rows, and a mapped 12288-byte readback matched the Sun CPU reference
+checksum `11816418221334217621` byte-identically (1048 non-clear / 280 opaque /
+768 gradient pixels, all seven probes match, gradient parity exact with max
+channel delta 0). The mapped GPU geometry pixels then presented through a real
+DOM Canvas2D `putImageData`/`getImageData` path with the same checksum; counters
+record 3 buffers, 2 writes, 1 texture, 1 pipeline, 1 render pass, 2 draw calls,
+1 copy, 1 map, 1 present, 0 texture uploads, and full cleanup. Both reports
+validate as `passed`, match except `generatedAt` and
+`browser.remoteDebuggingPort`, and use boundary
+`webgpu-swiftshader-software-adapter-sun-geometry-rect-linear-gradient-not-hardware-gpu-not-physical-browser-L3-not-full-renderer-not-timing`.
+This closes the first bounded Sun-owned GPU geometry slice for rectangles and
+linear gradients and observes exact parity only for that recorded subset.
+Full Sun WebGPU renderer/host surface, swapchain, rounded rectangles, paths,
+text, images, layers, transforms, filters, clips, and strokes remain open, as
+do hardware GPU, physical-browser L3, presentMs/timing, performance, gate pass,
+parity beyond the recorded subset, competitor parity, and superiority. The web
+dimension remains `partial` and Canvas2D remains the production default and
+fallback.
 
 ## Accessibility core evidence
 

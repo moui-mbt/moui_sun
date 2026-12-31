@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>MoUI-Sun bounded WebGPU geometry probe</title>
+  </head>
+  <body>
+    <h1>MoUI-Sun bounded WebGPU geometry probe</h1>
+    <p>
+      Bounded first-slice probe: MoonBit validates and encodes a 64x48 scene
+      containing one opaque rectangle and one two-stop linear-gradient rectangle,
+      then the checked-in WebGPU platform builds vertex/index buffers and a WGSL
+      geometry pipeline, reads back the offscreen texture, and presents the
+      mapped pixels through the real DOM Canvas2D context.
+    </p>
+    <canvas id="sun-wasm-webgpu-geometry" width="64" height="48"></canvas>
+    <p id="status" role="status">Running...</p>
+    <script type="module" src="./probe.mjs"></script>
+  </body>
+</html>
