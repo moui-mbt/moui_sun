@@ -1021,6 +1021,8 @@ static bool seedDeterministicEngine(MouiA11yEngine *engine,
 }
 
 struct HostProviderObservation {
+  bool rootRuntimeIdNull;
+  std::string rootRuntimeIdHr;
   bool rootHostRawElementProviderNull;
   std::string rootHostRawElementProviderHr;
   bool buttonHostRawElementProviderNull;
@@ -1038,6 +1040,39 @@ struct HostProviderObservation {
   bool setFocusCalled;
   bool osFocusDelivered;
 };
+
+static bool queryRootRuntimeId(IRawElementProviderSimple *provider,
+                               bool &isNull, std::string &hrName,
+                               std::string &error) {
+  ComRef<IRawElementProviderFragment> fragment;
+  if (provider == NULL) {
+    error = "provider pointer is null while querying root runtime ID";
+    return false;
+  }
+  HRESULT queryHr = provider->QueryInterface(
+      IID_IRawElementProviderFragment,
+      reinterpret_cast<void **>(fragment.put()));
+  if (queryHr != S_OK || fragment.get() == NULL) {
+    hrName = hresultName(queryHr);
+    error = "root provider QueryInterface(IRawElementProviderFragment) returned " +
+            hrName;
+    return false;
+  }
+  SAFEARRAY *runtimeId = NULL;
+  HRESULT hr = fragment.get()->GetRuntimeId(&runtimeId);
+  hrName = hresultName(hr);
+  isNull = runtimeId == NULL;
+  if (runtimeId != NULL) {
+    SafeArrayDestroy(runtimeId);
+  }
+  if (hr != S_OK || !isNull) {
+    error = "host root fragment GetRuntimeId returned " + hrName +
+            " with runtimeIdNull=" + jsonBool(isNull) +
+            "; a top-level hosted root provider must return S_OK with a null runtime ID";
+    return false;
+  }
+  return true;
+}
 
 static bool queryHostRawElementProvider(
     IRawElementProviderSimple *provider, bool &isNull, std::string &hrName,
@@ -1063,6 +1098,10 @@ static bool queryHostProviderFacts(BridgeGuard &bridge,
                                    std::string &error) {
   if (rootWrapper == NULL) {
     error = "moui_windows_a11y_native_root_provider returned null";
+    return false;
+  }
+  if (!queryRootRuntimeId(rootWrapper, observation.rootRuntimeIdNull,
+                          observation.rootRuntimeIdHr, error)) {
     return false;
   }
   uint64_t rootHandle = bridge.get();
@@ -1657,6 +1696,13 @@ static bool validateClientIpcPassed(const FlatJsonObject &object,
       {"elementFromHandleHr", IpcScalarKind::String, "S_OK", 0, false},
       {"elementReturned", IpcScalarKind::Boolean, NULL, 0, true},
       {"enumerationAttempted", IpcScalarKind::Boolean, NULL, 0, true},
+      {"autoSetFocusQueryHr", IpcScalarKind::String, "S_OK", 0, false},
+      {"autoSetFocusBeforeHr", IpcScalarKind::String, "S_OK", 0, false},
+      {"autoSetFocusBeforeEnabled", IpcScalarKind::Boolean, NULL, 0, true},
+      {"autoSetFocusDisableHr", IpcScalarKind::String, "S_OK", 0, false},
+      {"autoSetFocusAfterHr", IpcScalarKind::String, "S_OK", 0, false},
+      {"autoSetFocusAfterEnabled", IpcScalarKind::Boolean, NULL, 0, false},
+      {"explicitSetFocusCalled", IpcScalarKind::Boolean, NULL, 0, false},
       {"rootName", IpcScalarKind::String, kRootName, 0, false},
       {"rootAutomationId", IpcScalarKind::String, kRootAutomationId, 0,
        false},
@@ -1819,7 +1865,14 @@ static bool validateClientIpcBasics(
       !expectIpcString(object, "comApartment", "STA", error) ||
       !expectIpcString(object, "coInitializeExResult", "S_OK", error) ||
       !expectIpcString(object, "coCreateUiaResult", "S_OK", error) ||
-      !expectIpcBool(object, "enumerationAttempted", true, error)) {
+      !expectIpcBool(object, "enumerationAttempted", true, error) ||
+      !expectIpcString(object, "autoSetFocusQueryHr", "S_OK", error) ||
+      !expectIpcString(object, "autoSetFocusBeforeHr", "S_OK", error) ||
+      !expectIpcBool(object, "autoSetFocusBeforeEnabled", true, error) ||
+      !expectIpcString(object, "autoSetFocusDisableHr", "S_OK", error) ||
+      !expectIpcString(object, "autoSetFocusAfterHr", "S_OK", error) ||
+      !expectIpcBool(object, "autoSetFocusAfterEnabled", false, error) ||
+      !expectIpcBool(object, "explicitSetFocusCalled", false, error)) {
     return false;
   }
 
@@ -2018,10 +2071,14 @@ class HostRootWrapper : public IRawElementProviderFragmentRoot,
   }
 
   HRESULT STDMETHODCALLTYPE GetRuntimeId(SAFEARRAY **pRetVal) override {
+    if (pRetVal == NULL) {
+      return E_POINTER;
+    }
+    *pRetVal = NULL;
     if (underlyingFragment.get() == NULL) {
       return E_FAIL;
     }
-    return underlyingFragment.get()->GetRuntimeId(pRetVal);
+    return S_OK;
   }
 
   HRESULT STDMETHODCALLTYPE
@@ -2401,9 +2458,6 @@ static LRESULT CALLBACK hostWindowProc(HWND hwnd, UINT message, WPARAM wParam,
     context->wmDestroyDetachObserved = true;
     context->wmDestroyDetachResultHex =
         uint64ToCanonicalHex16(static_cast<uint64_t>(detach));
-    if (context->wrapper != NULL) {
-      context->wrapper->SetHwnd(NULL);
-    }
     return detach;
   }
   return DefWindowProcW(hwnd, message, wParam, lParam);
@@ -2538,7 +2592,9 @@ static std::string versionsJson(const VersionsObservation &versions) {
 static std::string hostProviderJson(
     const HostProviderObservation &observation) {
   std::ostringstream out;
-  out << "{\"hostWindowCreateObserved\":"
+  out << "{\"rootRuntimeIdNull\":" << jsonBool(observation.rootRuntimeIdNull)
+      << ",\"rootRuntimeIdHr\":" << jsonQuote(observation.rootRuntimeIdHr)
+      << ",\"hostWindowCreateObserved\":"
       << jsonBool(observation.hostWindowCreateObserved)
       << ",\"wmGetObjectObserved\":"
       << jsonBool(observation.wmGetObjectObserved)
@@ -2706,6 +2762,13 @@ static std::string engineTreeJson(const EngineTreeObservation &tree) {
 
 struct ClientAttachmentObservation {
   std::string api;
+  std::string autoSetFocusQueryHr;
+  std::string autoSetFocusBeforeHr;
+  bool autoSetFocusBeforeEnabled;
+  std::string autoSetFocusDisableHr;
+  std::string autoSetFocusAfterHr;
+  bool autoSetFocusAfterEnabled;
+  bool explicitSetFocusCalled;
   bool enumerationAttempted;
   std::string elementFromHandleHr;
   bool elementReturned;
@@ -2807,6 +2870,10 @@ struct CleanupObservation {
   bool wmDestroyDetachObserved;
   std::string wmDestroyDetachResultHex;
   std::string uiaDisconnectProviderHr = "NOT_ATTEMPTED";
+  bool uiaDisconnectProviderBeforeDestroy;
+  bool providerReleaseWaitTimedOut;
+  int64_t totalRefCountBeforeOwnerRelease;
+  int64_t externalReferencesRemaining;
   bool hostWindowDestroyed;
   bool windowClassUnregistered;
   bool clientProcessExited;
@@ -2822,6 +2889,20 @@ static std::string clientAttachmentJson(
     const ClientAttachmentObservation &attachment) {
   std::ostringstream out;
   out << "{\"api\":" << jsonQuote(attachment.api)
+      << ",\"autoSetFocusQueryHr\":"
+      << jsonQuote(attachment.autoSetFocusQueryHr)
+      << ",\"autoSetFocusBeforeHr\":"
+      << jsonQuote(attachment.autoSetFocusBeforeHr)
+      << ",\"autoSetFocusBeforeEnabled\":"
+      << jsonBool(attachment.autoSetFocusBeforeEnabled)
+      << ",\"autoSetFocusDisableHr\":"
+      << jsonQuote(attachment.autoSetFocusDisableHr)
+      << ",\"autoSetFocusAfterHr\":"
+      << jsonQuote(attachment.autoSetFocusAfterHr)
+      << ",\"autoSetFocusAfterEnabled\":"
+      << jsonBool(attachment.autoSetFocusAfterEnabled)
+      << ",\"explicitSetFocusCalled\":"
+      << jsonBool(attachment.explicitSetFocusCalled)
       << ",\"enumerationAttempted\":"
       << jsonBool(attachment.enumerationAttempted)
       << ",\"elementFromHandleHr\":"
@@ -3089,6 +3170,14 @@ static std::string cleanupJson(const CleanupObservation &cleanup) {
       << jsonQuote(cleanup.wmDestroyDetachResultHex)
       << ",\"uiaDisconnectProviderHr\":"
       << jsonQuote(cleanup.uiaDisconnectProviderHr)
+      << ",\"uiaDisconnectProviderBeforeDestroy\":"
+      << jsonBool(cleanup.uiaDisconnectProviderBeforeDestroy)
+      << ",\"providerReleaseWaitTimedOut\":"
+      << jsonBool(cleanup.providerReleaseWaitTimedOut)
+      << ",\"totalRefCountBeforeOwnerRelease\":"
+      << cleanup.totalRefCountBeforeOwnerRelease
+      << ",\"externalReferencesRemaining\":"
+      << cleanup.externalReferencesRemaining
       << ",\"hostWindowDestroyed\":" << jsonBool(cleanup.hostWindowDestroyed)
       << ",\"windowClassUnregistered\":"
       << jsonBool(cleanup.windowClassUnregistered)
@@ -3537,6 +3626,88 @@ static RawProbeResult runHost(const std::string &runId) {
     cleanupDone = true;
     cleanup = CleanupObservation{};
     cleanup.wmDestroyDetachResultHex = "0x0000000000000000";
+    cleanup.uiaDisconnectProviderHr = "NOT_ATTEMPTED";
+    cleanup.uiaDisconnectProviderBeforeDestroy = false;
+    cleanup.providerReleaseWaitTimedOut = false;
+    cleanup.totalRefCountBeforeOwnerRelease = 0;
+    cleanup.externalReferencesRemaining = 0;
+
+    auto appendCleanupError = [&](const std::string &detail) {
+      if (detail.empty()) {
+        return;
+      }
+      if (cleanupError.empty()) {
+        cleanupError = detail;
+      } else {
+        cleanupError += "; " + detail;
+      }
+    };
+
+    const bool providerAttachedToWindow =
+        windowContext != NULL && windowContext->wmGetObjectObserved &&
+        windowContext->providerReturnObserved;
+    const bool providerWrapperWasPresent = wrapper != NULL;
+    bool providerDisconnectSucceeded = true;
+
+    // UiaDisconnectProvider must run while the provider and its HWND are still
+    // valid, and WM_GETOBJECT must not return this wrapper during disconnect.
+    if (windowContext != NULL && wrapper != NULL) {
+      windowContext->wrapper = NULL;
+    }
+    if (wrapper != NULL) {
+      if (providerAttachedToWindow) {
+        HRESULT disconnectHr = UiaDisconnectProvider(wrapper);
+        cleanup.uiaDisconnectProviderHr = hresultName(disconnectHr);
+        cleanup.uiaDisconnectProviderBeforeDestroy = true;
+        providerDisconnectSucceeded = disconnectHr == S_OK;
+        if (disconnectHr != S_OK) {
+          appendCleanupError("UiaDisconnectProvider returned " +
+                             cleanup.uiaDisconnectProviderHr);
+        }
+      }
+      bool releaseWaitTimedOut = false;
+      waitForWrapperProviderReferencesRelease(wrapper, releaseWaitTimedOut);
+      cleanup.providerReleaseWaitTimedOut = releaseWaitTimedOut;
+      ULONG refCountBeforeOwnerRelease = wrapper->CurrentRefCount();
+      cleanup.totalRefCountBeforeOwnerRelease =
+          static_cast<int64_t>(refCountBeforeOwnerRelease);
+      if (refCountBeforeOwnerRelease == 0) {
+        cleanup.providerWrappersReleased = false;
+        appendCleanupError(
+            "host root provider wrapper reference counter reached zero before owner release");
+        wrapper = NULL;
+      } else {
+        ULONG remaining = wrapper->Release();
+        cleanup.externalReferencesRemaining =
+            static_cast<int64_t>(remaining);
+        cleanup.providerWrappersReleased = remaining == 0;
+        if (!cleanup.providerWrappersReleased) {
+          std::ostringstream detail;
+          detail << "host root provider wrapper retained external provider-manager "
+                    "references after UiaDisconnectProvider before WM_DESTROY detach";
+          if (releaseWaitTimedOut) {
+            detail << " beyond the bounded "
+                   << kWrapperReleaseWaitBudgetMs << "ms release wait";
+          }
+          detail << " (totalRefCountBeforeOwnerRelease="
+                 << refCountBeforeOwnerRelease
+                 << ", externalReferencesRemaining=" << remaining
+                 << ", providerReleaseWaitTimedOut="
+                 << jsonBool(releaseWaitTimedOut)
+                 << ", uiaDisconnectProviderBeforeDestroy="
+                 << jsonBool(cleanup.uiaDisconnectProviderBeforeDestroy)
+                 << ", uiaDisconnectProviderHr="
+                 << cleanup.uiaDisconnectProviderHr << ")";
+          appendCleanupError(detail.str());
+        } else if (releaseWaitTimedOut) {
+          appendCleanupError(
+              "host root provider wrapper provider-reference release wait timed out beyond the bounded 5000ms release wait even though owner release left no external references");
+        }
+        wrapper = NULL;
+      }
+    } else {
+      cleanup.providerWrappersReleased = true;
+    }
 
     bool windowWasCreated = hostHwnd != NULL;
     if (windowWasCreated) {
@@ -3544,7 +3715,7 @@ static RawProbeResult runHost(const std::string &runId) {
       BOOL destroyed = DestroyWindow(hostHwnd);
       cleanup.hostWindowDestroyed = destroyed != FALSE;
       if (!cleanup.hostWindowDestroyed) {
-        cleanupError = win32ErrorDetail("DestroyWindow", GetLastError());
+        appendCleanupError(win32ErrorDetail("DestroyWindow", GetLastError()));
       }
       cleanup.wmDestroyDetachObserved =
           windowContext != NULL && windowContext->wmDestroyDetachObserved;
@@ -3565,8 +3736,8 @@ static RawProbeResult runHost(const std::string &runId) {
       SetLastError(0);
       cleanup.windowClassUnregistered =
           UnregisterClassW(kHostWindowClass, hostInstance) != 0;
-      if (!cleanup.windowClassUnregistered && cleanupError.empty()) {
-        cleanupError = win32ErrorDetail("UnregisterClassW", GetLastError());
+      if (!cleanup.windowClassUnregistered) {
+        appendCleanupError(win32ErrorDetail("UnregisterClassW", GetLastError()));
       }
       classRegistered = false;
     } else {
@@ -3578,22 +3749,22 @@ static RawProbeResult runHost(const std::string &runId) {
         DWORD initialWait = WaitForSingleObject(clientProcessHandle, 1000);
         if (initialWait == WAIT_TIMEOUT) {
           if (!TerminateProcess(clientProcessHandle, 1)) {
-            cleanupError = win32ErrorDetail("TerminateProcess(client cleanup)",
-                                            GetLastError());
+            appendCleanupError(
+                win32ErrorDetail("TerminateProcess(client cleanup)",
+                                 GetLastError()));
           } else if (WaitForSingleObject(clientProcessHandle, 5000) !=
                      WAIT_OBJECT_0) {
-            cleanupError =
-                "client process did not exit within 5000ms during cleanup";
+            appendCleanupError(
+                "client process did not exit within 5000ms during cleanup");
           }
         }
       }
       DWORD exitCode = STILL_ACTIVE;
       if (GetExitCodeProcess(clientProcessHandle, &exitCode) == FALSE) {
         cleanup.clientProcessExited = false;
-        if (cleanupError.empty()) {
-          cleanupError = win32ErrorDetail("GetExitCodeProcess(client cleanup)",
-                                          GetLastError());
-        }
+        appendCleanupError(
+            win32ErrorDetail("GetExitCodeProcess(client cleanup)",
+                             GetLastError()));
       } else {
         clientExitCode = exitCode;
         cleanup.clientProcessExited = exitCode != STILL_ACTIVE;
@@ -3611,61 +3782,12 @@ static RawProbeResult runHost(const std::string &runId) {
       cleanup.clientOutputFileCleaned =
           deleted != FALSE || deleteError == ERROR_FILE_NOT_FOUND ||
           deleteError == ERROR_PATH_NOT_FOUND;
-      if (!cleanup.clientOutputFileCleaned && cleanupError.empty()) {
-        cleanupError = win32ErrorDetail("DeleteFileW(client IPC)", deleteError);
+      if (!cleanup.clientOutputFileCleaned) {
+        appendCleanupError(
+            win32ErrorDetail("DeleteFileW(client IPC)", deleteError));
       }
     } else {
       cleanup.clientOutputFileCleaned = true;
-    }
-
-    bool providerDisconnectSucceeded = true;
-    if (wrapper != NULL) {
-      HRESULT disconnectHr = UiaDisconnectProvider(wrapper);
-      std::string disconnectHrName = hresultName(disconnectHr);
-      cleanup.uiaDisconnectProviderHr = disconnectHrName;
-      providerDisconnectSucceeded = disconnectHr == S_OK;
-      if (disconnectHr != S_OK) {
-        std::string disconnectError =
-            "UiaDisconnectProvider returned " + disconnectHrName;
-        cleanupError = cleanupError.empty()
-                           ? disconnectError
-                           : cleanupError + "; " + disconnectError;
-      }
-      bool releaseWaitTimedOut = false;
-      waitForWrapperProviderReferencesRelease(wrapper, releaseWaitTimedOut);
-      ULONG refCountBeforeOwnerRelease = wrapper->CurrentRefCount();
-      if (refCountBeforeOwnerRelease == 0) {
-        cleanup.providerWrappersReleased = false;
-        if (cleanupError.empty()) {
-          cleanupError =
-              "host root provider wrapper reference counter reached zero before owner release";
-        }
-        wrapper = NULL;
-      } else {
-        ULONG remaining = wrapper->Release();
-        cleanup.providerWrappersReleased = remaining == 0;
-        if (!cleanup.providerWrappersReleased) {
-          std::ostringstream detail;
-          detail << "host root provider wrapper retained external provider-manager "
-                    "references after WM_DESTROY detach";
-          if (releaseWaitTimedOut) {
-            detail << " beyond the bounded "
-                   << kWrapperReleaseWaitBudgetMs << "ms release wait";
-          }
-          detail << " (totalRefCountBeforeOwnerRelease="
-                 << refCountBeforeOwnerRelease
-                 << ", externalReferencesRemaining=" << remaining
-                 << ", uiaDisconnectProviderHr=" << disconnectHrName << ")";
-          if (!cleanupError.empty()) {
-            cleanupError += "; ";
-          }
-          cleanupError += detail.str();
-        }
-        wrapper = NULL;
-      }
-    } else {
-      cleanup.uiaDisconnectProviderHr = "NOT_ATTEMPTED";
-      cleanup.providerWrappersReleased = true;
     }
 
     if (bridge.get() != 0) {
@@ -3673,9 +3795,9 @@ static RawProbeResult runHost(const std::string &runId) {
       cleanup.legacyBridgeDisposed =
           bridgeReasonText(disposedHandle) ==
           "Windows UIA bridge handle is not attached";
-      if (!cleanup.legacyBridgeDisposed && cleanupError.empty()) {
-        cleanupError =
-            "moui_windows_a11y_native_dispose did not detach the bridge handle";
+      if (!cleanup.legacyBridgeDisposed) {
+        appendCleanupError(
+            "moui_windows_a11y_native_dispose did not detach the bridge handle");
       }
     } else {
       cleanup.legacyBridgeDisposed = true;
@@ -3685,8 +3807,8 @@ static RawProbeResult runHost(const std::string &runId) {
     if (rawEngine != NULL) {
       engineGuard.dispose();
       cleanup.engineDisposed = engineGuard.get() == NULL;
-      if (!cleanup.engineDisposed && cleanupError.empty()) {
-        cleanupError = "engine guard did not clear ownership after dispose";
+      if (!cleanup.engineDisposed) {
+        appendCleanupError("engine guard did not clear ownership after dispose");
       }
     } else {
       cleanup.engineDisposed = true;
@@ -3696,13 +3818,29 @@ static RawProbeResult runHost(const std::string &runId) {
     uiaModule.reset();
     com.uninitialize();
     cleanup.comUninitialized = !com.isInitialized();
-    if (!cleanup.comUninitialized && cleanupError.empty()) {
-      cleanupError = "COM apartment remained initialized after cleanup";
+    if (!cleanup.comUninitialized) {
+      appendCleanupError("COM apartment remained initialized after cleanup");
     }
+
+    const bool totalRefCountValid =
+        !providerWrapperWasPresent ||
+        cleanup.totalRefCountBeforeOwnerRelease >= 1;
+    const bool providerDisconnectVerified =
+        !providerWrapperWasPresent
+            ? cleanup.uiaDisconnectProviderHr == "NOT_ATTEMPTED"
+            : providerAttachedToWindow
+                  ? cleanup.uiaDisconnectProviderBeforeDestroy &&
+                        cleanup.uiaDisconnectProviderHr == "S_OK"
+                  : cleanup.uiaDisconnectProviderHr == "NOT_ATTEMPTED" &&
+                        !cleanup.uiaDisconnectProviderBeforeDestroy;
 
     cleanup.cleanupComplete =
         cleanup.wmDestroyDetachObserved &&
         cleanup.wmDestroyDetachResultHex == "0x0000000000000000" &&
+        !cleanup.providerReleaseWaitTimedOut &&
+        cleanup.externalReferencesRemaining == 0 &&
+        totalRefCountValid &&
+        providerDisconnectVerified &&
         cleanup.hostWindowDestroyed &&
         cleanup.windowClassUnregistered &&
         cleanup.clientProcessExited &&
@@ -3714,7 +3852,7 @@ static RawProbeResult runHost(const std::string &runId) {
         cleanup.comUninitialized;
     if (!cleanup.cleanupComplete && cleanupError.empty()) {
       cleanupError =
-          "cleanup incomplete: WM_DESTROY/provider-map detach, window/class teardown, client exit, IPC cleanup, provider release, bridge dispose, engine dispose, or COM uninitialization was not verified";
+          "cleanup incomplete: WM_DESTROY/provider-map detach, window/class teardown, client exit, IPC cleanup, provider disconnect before destroy and release accounting, bridge dispose, engine dispose, or COM uninitialization was not verified";
     }
     return cleanup.cleanupComplete;
   };
@@ -3836,7 +3974,9 @@ static RawProbeResult runHost(const std::string &runId) {
       hostProvider.wmGetObjectObserved &&
       hostProvider.providerReturnObserved &&
       !hostProvider.rootHostRawElementProviderNull;
-  if (!hostProvider.hostHwndAttached ||
+  if (!hostProvider.rootRuntimeIdNull ||
+      hostProvider.rootRuntimeIdHr != "S_OK" ||
+      !hostProvider.hostHwndAttached ||
       hostProvider.rootHostRawElementProviderNull ||
       hostProvider.rootHostRawElementProviderHr != "S_OK" ||
       !hostProvider.buttonHostRawElementProviderNull ||
@@ -3995,6 +4135,24 @@ static RawProbeResult runHost(const std::string &runId) {
     return failureAfterResources(
         "client-process",
         "client IPC attachment enumeration fields have invalid types", true);
+  }
+  if (!ipcString(clientIpc, "autoSetFocusQueryHr",
+                 clientAttachment.autoSetFocusQueryHr) ||
+      !ipcString(clientIpc, "autoSetFocusBeforeHr",
+                 clientAttachment.autoSetFocusBeforeHr) ||
+      !ipcBool(clientIpc, "autoSetFocusBeforeEnabled",
+               clientAttachment.autoSetFocusBeforeEnabled) ||
+      !ipcString(clientIpc, "autoSetFocusDisableHr",
+                 clientAttachment.autoSetFocusDisableHr) ||
+      !ipcString(clientIpc, "autoSetFocusAfterHr",
+                 clientAttachment.autoSetFocusAfterHr) ||
+      !ipcBool(clientIpc, "autoSetFocusAfterEnabled",
+               clientAttachment.autoSetFocusAfterEnabled) ||
+      !ipcBool(clientIpc, "explicitSetFocusCalled",
+               clientAttachment.explicitSetFocusCalled)) {
+    return failureAfterResources(
+        "client-process",
+        "client IPC AutoSetFocus policy fields have invalid types", true);
   }
   std::string skipElementFromHandleHr;
   bool clientPassed = clientStatus == kClientIpcStatusPassed;

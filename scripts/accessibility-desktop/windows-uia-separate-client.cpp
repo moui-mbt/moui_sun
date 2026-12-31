@@ -285,7 +285,14 @@ static bool emitClientFailure(
     bool enumerationAttempted,
     bool elementReturned,
     const std::string &stage,
-    const std::string &detail) {
+    const std::string &detail,
+    const std::string &autoSetFocusQueryHr,
+    const std::string &autoSetFocusBeforeHr,
+    bool autoSetFocusBeforeEnabled,
+    const std::string &autoSetFocusDisableHr,
+    const std::string &autoSetFocusAfterHr,
+    bool autoSetFocusAfterEnabled,
+    bool explicitSetFocusCalled) {
     ClientIpcFields fields;
     fields.applyIdentity(arguments, clientPid);
     fields.setString("coInitializeExResult", coInitializeResult);
@@ -298,6 +305,16 @@ static bool emitClientFailure(
                                                  : elementFromHandleHr);
     fields.setBoolean("enumerationAttempted", enumerationAttempted);
     fields.setBoolean("elementReturned", elementReturned);
+    fields.setString("autoSetFocusQueryHr", autoSetFocusQueryHr);
+    fields.setString("autoSetFocusBeforeHr", autoSetFocusBeforeHr);
+    fields.setBoolean("autoSetFocusBeforeEnabled",
+                      autoSetFocusBeforeEnabled);
+    fields.setString("autoSetFocusDisableHr", autoSetFocusDisableHr);
+    fields.setString("autoSetFocusAfterHr", autoSetFocusAfterHr);
+    fields.setBoolean("autoSetFocusAfterEnabled",
+                      autoSetFocusAfterEnabled);
+    fields.setBoolean("explicitSetFocusCalled",
+                      explicitSetFocusCalled);
     std::string writeError;
     if (!writeClientIpc(arguments, fields, writeError)) {
         std::cerr << "client IPC write failed: " << writeError << "\n";
@@ -1004,6 +1021,13 @@ int clientMain(int argc, wchar_t **argv) {
     std::string coInitializeResult = "NOT_ATTEMPTED";
     std::string coCreateResult = "NOT_ATTEMPTED";
     std::string elementFromHandleHr = "NOT_ATTEMPTED";
+    std::string autoSetFocusQueryHr = "NOT_ATTEMPTED";
+    std::string autoSetFocusBeforeHr = "NOT_ATTEMPTED";
+    std::string autoSetFocusDisableHr = "NOT_ATTEMPTED";
+    std::string autoSetFocusAfterHr = "NOT_ATTEMPTED";
+    bool autoSetFocusBeforeEnabled = false;
+    bool autoSetFocusAfterEnabled = false;
+    bool explicitSetFocusCalled = false;
 
     bool executableOk = false;
     std::string pathError;
@@ -1017,12 +1041,17 @@ int clientMain(int argc, wchar_t **argv) {
             : pathError;
         emitClientFailure(arguments, clientPid, coInitializeResult,
                           coCreateResult, elementFromHandleHr, false, false,
-                          "client-identity", detail);
+                          "client-identity", detail,
+                          autoSetFocusQueryHr, autoSetFocusBeforeHr,
+                          autoSetFocusBeforeEnabled, autoSetFocusDisableHr,
+                          autoSetFocusAfterHr, autoSetFocusAfterEnabled,
+                          explicitSetFocusCalled);
         return 1;
     }
 
     ComGuard com;
     ComRef<IUIAutomation> automation;
+    ComRef<IUIAutomation2> automation2;
     ComRef<IUIAutomationElement> rootElement;
     ComRef<IUIAutomationElement> buttonElement;
     ComRef<IUIAutomationElement> toggleElement;
@@ -1041,6 +1070,7 @@ int clientMain(int argc, wchar_t **argv) {
         toggleElement.reset();
         buttonElement.reset();
         rootElement.reset();
+        automation2.reset();
         automation.reset();
         com.uninitialize();
     };
@@ -1051,7 +1081,12 @@ int clientMain(int argc, wchar_t **argv) {
         emitClientFailure(arguments, clientPid, coInitializeResult,
                           coCreateResult, elementFromHandleHr,
                           enumerationAttempted, elementReturned, stage,
-                          detail);
+                          detail, autoSetFocusQueryHr,
+                          autoSetFocusBeforeHr,
+                          autoSetFocusBeforeEnabled,
+                          autoSetFocusDisableHr, autoSetFocusAfterHr,
+                          autoSetFocusAfterEnabled,
+                          explicitSetFocusCalled);
         return 1;
     };
 
@@ -1066,15 +1101,67 @@ int clientMain(int argc, wchar_t **argv) {
     }
 
     HRESULT createHr = CoCreateInstance(
-        CLSID_CUIAutomation, NULL, CLSCTX_INPROC_SERVER, IID_IUIAutomation,
+        CLSID_CUIAutomation8, NULL, CLSCTX_INPROC_SERVER, IID_IUIAutomation,
         reinterpret_cast<void **>(automation.put()));
     coCreateResult = hresultName(createHr);
     if (createHr != S_OK || automation.get() == NULL) {
         return failClient(
             "client-com",
-            "CoCreateInstance(CLSID_CUIAutomation, IID_IUIAutomation) returned " +
+            "CoCreateInstance(CLSID_CUIAutomation8, IID_IUIAutomation) returned " +
                 coCreateResult + " with automationObjectReturned=" +
                 jsonBool(automation.get() != NULL));
+    }
+
+    HRESULT autoSetFocusQueryHrRaw = automation.get()->QueryInterface(
+        IID_IUIAutomation2,
+        reinterpret_cast<void **>(automation2.put()));
+    autoSetFocusQueryHr = hresultName(autoSetFocusQueryHrRaw);
+    if (autoSetFocusQueryHrRaw != S_OK || automation2.get() == NULL) {
+        return failClient(
+            "client-automation-policy",
+            "IUIAutomation::QueryInterface(IID_IUIAutomation2) returned " +
+                autoSetFocusQueryHr +
+                " with automation2ObjectReturned=" +
+                jsonBool(automation2.get() != NULL) +
+                "; the bounded client must disable AutoSetFocus before ElementFromHandle");
+    }
+
+    BOOL autoSetFocusBefore = TRUE;
+    HRESULT autoSetFocusBeforeHrRaw =
+        automation2.get()->get_AutoSetFocus(&autoSetFocusBefore);
+    autoSetFocusBeforeHr = hresultName(autoSetFocusBeforeHrRaw);
+    autoSetFocusBeforeEnabled = autoSetFocusBefore != FALSE;
+    if (autoSetFocusBeforeHrRaw != S_OK) {
+        return failClient(
+            "client-automation-policy",
+            "IUIAutomation2::get_AutoSetFocus(before) returned " +
+                autoSetFocusBeforeHr);
+    }
+
+    HRESULT autoSetFocusDisableHrRaw =
+        automation2.get()->put_AutoSetFocus(FALSE);
+    autoSetFocusDisableHr = hresultName(autoSetFocusDisableHrRaw);
+    if (autoSetFocusDisableHrRaw != S_OK) {
+        return failClient(
+            "client-automation-policy",
+            "IUIAutomation2::put_AutoSetFocus(FALSE) returned " +
+                autoSetFocusDisableHr);
+    }
+
+    BOOL autoSetFocusAfter = TRUE;
+    HRESULT autoSetFocusAfterHrRaw =
+        automation2.get()->get_AutoSetFocus(&autoSetFocusAfter);
+    autoSetFocusAfterHr = hresultName(autoSetFocusAfterHrRaw);
+    autoSetFocusAfterEnabled = autoSetFocusAfter != FALSE;
+    if (autoSetFocusAfterHrRaw != S_OK ||
+        autoSetFocusAfterEnabled) {
+        return failClient(
+            "client-automation-policy",
+            "IUIAutomation2::get_AutoSetFocus(after) returned " +
+                autoSetFocusAfterHr +
+                " with autoSetFocusAfterEnabled=" +
+                jsonBool(autoSetFocusAfterEnabled) +
+                "; expected S_OK with disabled false");
     }
 
     enumerationAttempted = true;
@@ -1102,6 +1189,16 @@ int clientMain(int argc, wchar_t **argv) {
         skipFields.setString("elementFromHandleHr", elementFromHandleHr);
         skipFields.setBoolean("elementReturned", false);
         skipFields.setBoolean("enumerationAttempted", true);
+        skipFields.setString("autoSetFocusQueryHr", autoSetFocusQueryHr);
+        skipFields.setString("autoSetFocusBeforeHr", autoSetFocusBeforeHr);
+        skipFields.setBoolean("autoSetFocusBeforeEnabled",
+                              autoSetFocusBeforeEnabled);
+        skipFields.setString("autoSetFocusDisableHr", autoSetFocusDisableHr);
+        skipFields.setString("autoSetFocusAfterHr", autoSetFocusAfterHr);
+        skipFields.setBoolean("autoSetFocusAfterEnabled",
+                              autoSetFocusAfterEnabled);
+        skipFields.setBoolean("explicitSetFocusCalled",
+                              explicitSetFocusCalled);
         resetClientComState();
         if (!writeClientIpc(arguments, skipFields, error)) {
             std::cerr << "client skip IPC write failed: " << error << "\n";
@@ -1235,6 +1332,16 @@ int clientMain(int argc, wchar_t **argv) {
     passedFields.setString("elementFromHandleHr", elementFromHandleHr);
     passedFields.setBoolean("elementReturned", true);
     passedFields.setBoolean("enumerationAttempted", true);
+    passedFields.setString("autoSetFocusQueryHr", autoSetFocusQueryHr);
+    passedFields.setString("autoSetFocusBeforeHr", autoSetFocusBeforeHr);
+    passedFields.setBoolean("autoSetFocusBeforeEnabled",
+                            autoSetFocusBeforeEnabled);
+    passedFields.setString("autoSetFocusDisableHr", autoSetFocusDisableHr);
+    passedFields.setString("autoSetFocusAfterHr", autoSetFocusAfterHr);
+    passedFields.setBoolean("autoSetFocusAfterEnabled",
+                            autoSetFocusAfterEnabled);
+    passedFields.setBoolean("explicitSetFocusCalled",
+                            explicitSetFocusCalled);
     populateNodeIpcFields(passedFields, "root", rootProperties);
     populateNodeIpcFields(passedFields, "button", buttonProperties);
     populateNodeIpcFields(passedFields, "toggle", toggleProperties);

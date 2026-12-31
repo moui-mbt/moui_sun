@@ -118,7 +118,7 @@ test("pins the separate-client boundary and excludes ephemeral identities from c
     first.environment.providerReturnResultHex,
     second.environment.providerReturnResultHex,
   );
-  assert.equal(first.checksum, "7232723219297503155");
+  assert.equal(first.checksum, "10687693381233364112");
   assert.equal(first.checksum, second.checksum);
   assert.equal(
     first.checksum,
@@ -314,6 +314,120 @@ test("requires a real host HWND, distinct client process, and retained-pointer p
   }
 });
 
+test("rejects fabricated AutoSetFocus policy and explicit SetFocus claims", () => {
+  const policyMutations = [
+    [object => { object.autoSetFocusQueryHr = "E_FAIL"; }, "autoSetFocusQueryHr"],
+    [object => { object.autoSetFocusBeforeHr = "E_FAIL"; }, "autoSetFocusBeforeHr"],
+    [object => { object.autoSetFocusBeforeEnabled = false; }, "autoSetFocusBeforeEnabled"],
+    [object => { object.autoSetFocusDisableHr = "E_FAIL"; }, "autoSetFocusDisableHr"],
+    [object => { object.autoSetFocusAfterHr = "E_FAIL"; }, "autoSetFocusAfterHr"],
+    [object => { object.autoSetFocusAfterEnabled = true; }, "autoSetFocusAfterEnabled"],
+    [object => { object.explicitSetFocusCalled = true; }, "explicitSetFocusCalled"],
+  ];
+
+  const builders = [
+    {
+      make: () => makePassedReport(),
+      mutate: (report, mutate) => {
+        mutate(report.observation.clientAttachment);
+        recomputeChecksum(report);
+      },
+      validate: report => validateWindowsUiaSeparateClientReport(report),
+    },
+    {
+      make: () => makePassedReport(),
+      mutate: (report, mutate) => mutate(report.environment.clientIpc),
+      validate: report => validateWindowsUiaSeparateClientReport(report),
+    },
+    {
+      make: () => makeAttachmentSkipReport(),
+      mutate: (report, mutate) => mutate(report.observation.clientAttachment),
+      validate: report => validateWindowsUiaSeparateClientReport(report),
+    },
+    {
+      make: () => makeAttachmentSkipReport(),
+      mutate: (report, mutate) => mutate(report.environment.clientIpc),
+      validate: report => validateWindowsUiaSeparateClientReport(report),
+    },
+    {
+      make: () => makeRawPassed(),
+      mutate: (raw, mutate) => mutate(raw.observation.clientAttachment),
+      validate: raw => validateWindowsUiaSeparateClientRawReport(raw),
+    },
+    {
+      make: () => makeRawPassed(),
+      mutate: (raw, mutate) => mutate(raw.environment.clientIpc),
+      validate: raw => validateWindowsUiaSeparateClientRawReport(raw),
+    },
+    {
+      make: () => makeRawAttachmentSkip(),
+      mutate: (raw, mutate) => mutate(raw.observation.clientAttachment),
+      validate: raw => validateWindowsUiaSeparateClientRawReport(raw),
+    },
+    {
+      make: () => makeRawAttachmentSkip(),
+      mutate: (raw, mutate) => mutate(raw.environment.clientIpc),
+      validate: raw => validateWindowsUiaSeparateClientRawReport(raw),
+    },
+  ];
+
+  for (const [mutate, field] of policyMutations) {
+    for (const builder of builders) {
+      const report = builder.make();
+      builder.mutate(report, mutate);
+      const result = builder.validate(report);
+      assert.equal(result.valid, false, `${builder.make().status}:${field}`);
+      assert.ok(
+        result.errors.some(error => error.includes(field)),
+        `${field}: expected an error mentioning ${field}; got ${JSON.stringify(result.errors)}`,
+      );
+    }
+  }
+});
+
+test("rejects fabricated host root RuntimeId facts and cleanup accounting", () => {
+  const cases = [
+    [host => { host.rootRuntimeIdNull = false; }, "rootRuntimeIdNull"],
+    [host => { host.rootRuntimeIdHr = "E_FAIL"; }, "rootRuntimeIdHr"],
+  ];
+  for (const [mutate, field] of cases) {
+    for (const builder of [
+      {
+        make: () => makePassedReport(),
+        mutate: report => {
+          mutate(report.observation.hostProvider);
+          recomputeChecksum(report);
+        },
+        validate: report => validateWindowsUiaSeparateClientReport(report),
+      },
+      {
+        make: () => makeAttachmentSkipReport(),
+        mutate: report => mutate(report.observation.hostProvider),
+        validate: report => validateWindowsUiaSeparateClientReport(report),
+      },
+      {
+        make: () => makeRawPassed(),
+        mutate: raw => mutate(raw.observation.hostProvider),
+        validate: raw => validateWindowsUiaSeparateClientRawReport(raw),
+      },
+      {
+        make: () => makeRawAttachmentSkip(),
+        mutate: raw => mutate(raw.observation.hostProvider),
+        validate: raw => validateWindowsUiaSeparateClientRawReport(raw),
+      },
+    ]) {
+      const report = builder.make();
+      builder.mutate(report);
+      const result = builder.validate(report);
+      assert.equal(result.valid, false, field);
+      assert.ok(
+        result.errors.some(error => error.includes(field)),
+        `${field}: expected an error mentioning ${field}; got ${JSON.stringify(result.errors)}`,
+      );
+    }
+  }
+});
+
 test("fails closed when cleanup is incomplete or a SKIP lacks verified enumeration facts", () => {
   const cleanupMutations = [
     [report => { report.environment.cleanupComplete = false; }, "cleanupComplete"],
@@ -328,6 +442,18 @@ test("fails closed when cleanup is incomplete or a SKIP lacks verified enumerati
     [report => {
       report.observation.cleanup.uiaDisconnectProviderHr = "E_FAIL";
     }, "uiaDisconnectProviderHr"],
+    [report => {
+      report.observation.cleanup.uiaDisconnectProviderBeforeDestroy = false;
+    }, "uiaDisconnectProviderBeforeDestroy"],
+    [report => {
+      report.observation.cleanup.providerReleaseWaitTimedOut = true;
+    }, "providerReleaseWaitTimedOut"],
+    [report => {
+      report.observation.cleanup.totalRefCountBeforeOwnerRelease = 2;
+    }, "totalRefCountBeforeOwnerRelease"],
+    [report => {
+      report.observation.cleanup.externalReferencesRemaining = 1;
+    }, "externalReferencesRemaining"],
     [report => { report.observation.cleanup.comUninitialized = false; }, "cleanup.comUninitialized"],
   ];
   for (const [mutate, fragment] of cleanupMutations) {
@@ -463,6 +589,40 @@ test("repeat comparison normalizes ephemeral values while rejecting identity reu
   const rootHrResult = compareWindowsUiaSeparateClientReports(first, rootHrDiffer);
   assert.equal(rootHrResult.valid, false);
   assert.ok(rootHrResult.errors.some(error => error.includes("repeat normalized observations differ")));
+
+  for (const [name, mutate] of [
+    ["AutoSetFocus policy", observation => {
+      observation.clientAttachment.autoSetFocusAfterEnabled = true;
+    }],
+    ["cleanup accounting", observation => {
+      observation.cleanup.providerReleaseWaitTimedOut = true;
+    }],
+    ["root runtime ID", observation => {
+      observation.hostProvider.rootRuntimeIdNull = false;
+    }],
+  ]) {
+    const changedObservation = makeObservation();
+    mutate(changedObservation);
+    const changed = makePassedReport({
+      runId: "run-2",
+      observation: changedObservation,
+    });
+    assert.notEqual(
+      changed.checksum,
+      first.checksum,
+      `${name} must participate in the normalized observation checksum`,
+    );
+    const result = compareWindowsUiaSeparateClientReports(first, changed);
+    assert.equal(result.valid, false, name);
+    assert.ok(
+      result.errors.some(error => error.includes("repeat normalized observations differ")),
+      `${name}: ${JSON.stringify(result.errors)}`,
+    );
+    assert.ok(
+      result.errors.some(error => error.includes("repeat checksums differ")),
+      `${name}: ${JSON.stringify(result.errors)}`,
+    );
+  }
 });
 
 test("attachment-SKIP repeats require stable normalized facts and distinct ephemeral identities", () => {

@@ -3,6 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 
 import {
   CLEAR_BOUNDARY_FLAGS,
@@ -100,7 +101,7 @@ test("passes stable repeats, preserves distinct identities, and writes strict ar
     assert.equal(result.summary.repeatStable, true);
     assert.equal(result.summary.observationsIdentical, true);
     assert.equal(result.summary.checksumsEqual, true);
-    assert.equal(result.summary.checksum, "7232723219297503155");
+    assert.equal(result.summary.checksum, "10687693381233364112");
     assert.equal(result.summary.checksum, result.summary.repeatChecksum);
     assert.equal(result.summary.pairValidation.valid, true);
     assert.equal(result.summary.pairValidation.status, "passed");
@@ -449,7 +450,7 @@ test("preserves primary client-navigation detail and refcount accounting when cl
   const primaryReason =
     'FAIL: client navigation toggleParent automationId observed null, expected "root"';
   const cleanupReason =
-    "cleanup incomplete: host root provider wrapper retained external provider-manager references after WM_DESTROY detach beyond the bounded 5000ms release wait (totalRefCountBeforeOwnerRelease=4, externalReferencesRemaining=3, uiaDisconnectProviderHr=S_OK)";
+    "cleanup incomplete: host root provider wrapper retained external provider-manager references after UiaDisconnectProvider before WM_DESTROY detach beyond the bounded 5000ms release wait (totalRefCountBeforeOwnerRelease=4, externalReferencesRemaining=3, providerReleaseWaitTimedOut=true, uiaDisconnectProviderBeforeDestroy=true, uiaDisconnectProviderHr=S_OK)";
   const raw = makeRawFailed({
     stage: "client-navigation",
     reason: `${primaryReason}; ${cleanupReason}`,
@@ -486,9 +487,13 @@ test("preserves primary client-navigation detail and refcount accounting when cl
     assert.equal(report.stage, "client-navigation");
     assert.equal(report.reason, raw.reason);
     assert.match(report.reason, /toggleParent automationId observed null/);
+    assert.match(report.reason, /after UiaDisconnectProvider before WM_DESTROY detach/);
     assert.match(report.reason, /bounded 5000ms release wait/);
     assert.match(report.reason, /totalRefCountBeforeOwnerRelease=4/);
     assert.match(report.reason, /externalReferencesRemaining=3/);
+    assert.match(report.reason, /providerReleaseWaitTimedOut=true/);
+    assert.match(report.reason, /uiaDisconnectProviderBeforeDestroy=true/);
+    assert.match(report.reason, /uiaDisconnectProviderHr=S_OK/);
     assert.match(report.reason, /uiaDisconnectProviderHr=S_OK/);
     assert.equal(report.enumerationAttempted, true);
     assert.equal(report.environment, null);
@@ -504,6 +509,72 @@ test("preserves primary client-navigation detail and refcount accounting when cl
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("native sources enforce AutoSetFocus policy and disconnect-before-destroy cleanup", () => {
+  const hostPath = fileURLToPath(
+    new URL(
+      "../../scripts/accessibility-desktop/windows-uia-separate-host.cpp",
+      import.meta.url,
+    ),
+  );
+  const clientPath = fileURLToPath(
+    new URL(
+      "../../scripts/accessibility-desktop/windows-uia-separate-client.cpp",
+      import.meta.url,
+    ),
+  );
+  const hostSource = fs.readFileSync(hostPath, "utf8");
+  const clientSource = fs.readFileSync(clientPath, "utf8");
+
+  const cleanupStart = hostSource.indexOf("auto cleanupResources =");
+  const cleanupEnd = hostSource.indexOf("auto failureAfterResources =", cleanupStart);
+  assert.ok(cleanupStart >= 0 && cleanupEnd > cleanupStart);
+  const cleanupSection = hostSource.slice(cleanupStart, cleanupEnd);
+  const disconnectIndex = cleanupSection.indexOf(
+    "HRESULT disconnectHr = UiaDisconnectProvider(wrapper)",
+  );
+  const destroyIndex = cleanupSection.indexOf(
+    "BOOL destroyed = DestroyWindow(hostHwnd)",
+  );
+  assert.ok(disconnectIndex >= 0, "cleanup must call UiaDisconnectProvider");
+  assert.ok(
+    destroyIndex > disconnectIndex,
+    "UiaDisconnectProvider must run before DestroyWindow/WM_DESTROY",
+  );
+  assert.match(cleanupSection, /windowContext->wrapper = NULL;/);
+  assert.match(cleanupSection, /providerReleaseWaitTimedOut/);
+  assert.match(cleanupSection, /totalRefCountBeforeOwnerRelease/);
+  assert.match(cleanupSection, /externalReferencesRemaining/);
+  assert.match(cleanupSection, /appendCleanupError\(detail\.str\(\)\)/);
+  assert.match(hostSource, /providerReleaseWaitTimedOut/);
+  assert.match(hostSource, /uiaDisconnectProviderBeforeDestroy/);
+  assert.match(hostSource, /rootRuntimeIdNull/);
+  assert.match(hostSource, /provider SetFocus path was invoked; OS focus must not be claimed/);
+  assert.match(hostSource, /hostProvider\.setFocusCalled/);
+  assert.match(hostSource, /setFocusCalled = true;\s*return E_NOTIMPL;/);
+  assert.match(hostSource, /failureAfterResources[\s\S]*result\.reason \+= "; " \+ cleanupDetail/);
+
+  const policyStart = clientSource.indexOf(
+    "IUIAutomation::QueryInterface(IID_IUIAutomation2)",
+  );
+  const beforeIndex = clientSource.indexOf("get_AutoSetFocus(&autoSetFocusBefore)");
+  const disableIndex = clientSource.indexOf("put_AutoSetFocus(FALSE)");
+  const afterIndex = clientSource.indexOf("get_AutoSetFocus(&autoSetFocusAfter)");
+  const attachIndex = clientSource.indexOf("automation.get()->ElementFromHandle(");
+  assert.ok(policyStart >= 0, "client must query IUIAutomation2");
+  assert.ok(beforeIndex > policyStart, "client must read AutoSetFocus before disabling");
+  assert.ok(disableIndex > beforeIndex, "client must disable AutoSetFocus");
+  assert.ok(afterIndex > disableIndex, "client must verify AutoSetFocus was disabled");
+  assert.ok(
+    attachIndex > afterIndex,
+    "ElementFromHandle must run after AutoSetFocus is disabled and verified",
+  );
+  assert.match(clientSource, /CLSID_CUIAutomation8/);
+  assert.match(clientSource, /BOOL autoSetFocusBefore/);
+  assert.match(clientSource, /BOOL autoSetFocusAfter/);
+  assert.doesNotMatch(clientSource, /VARIANT_BOOL autoSetFocus/);
+  assert.doesNotMatch(clientSource, /\.SetFocus\s*\(/);
 });
 
 test("incomplete cleanup in otherwise valid pass or attachment-SKIP raw evidence downgrades to FAILURE", () => {
