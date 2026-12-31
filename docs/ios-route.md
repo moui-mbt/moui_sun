@@ -414,10 +414,8 @@ on an iOS simulator, and it does not prove:
 report and keeps `Clip`, `TextShaping`, `EmojiText`, and `AsyncImage` as
 `partial` with both their proof evidence and `gap-ios`. Android and HarmonyOS
 stay `unknown` with their gap audits. Owner approval for `0.12.2` was recorded on 2026-12-31, and both Sun modules
-hold the unreleased `0.12.2` candidate over the released `0.12.1` baseline, with the MoUI
+are released at `0.12.2` over the released `0.12.1` baseline, with the MoUI
 pin unchanged at the already-published `wzzc-dev/moui@0.11.3`; the previous
 `0.12.0` release used the MoUI pin at `wzzc-dev/moui@0.11.2`. The `0.12.2`
-publication, annotated tag, GitHub release, and registry resolution remain
-pending; the `0.12.1` publication, annotated tag, GitHub release, and
-registry resolution are verified separately; no physical-device claim is
-made from this simulator evidence.
+publication, annotated tag, GitHub release, and registry resolution are
+verified; no physical-device claim is made from this simulator evidence.

@@ -7,13 +7,13 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-export const RELEASE_VERSION = "0.12.1";
-export const RELEASE_TAG = "0.12.1";
-export const RELEASE_TAG_COMMIT = "ba116e70fc29dee9cca3505f0fd8e3e2d1db9acc";
+export const RELEASE_VERSION = "0.12.2";
+export const RELEASE_TAG = "0.12.2";
+export const RELEASE_TAG_COMMIT = "dd47a89af14a6ac5123a4709083880d0277a4650";
 export const RELEASE_URL =
-  "https://github.com/moui-mbt/moui_sun/releases/tag/0.12.1";
-export const RELEASE_PUBLISHED_AT = "2026-12-30T16:08:54Z";
-export const RELEASE_REGISTRY_VERIFIED_AT = "2026-12-30";
+  "https://github.com/moui-mbt/moui_sun/releases/tag/0.12.2";
+export const RELEASE_PUBLISHED_AT = "2026-12-31T10:13:41Z";
+export const RELEASE_REGISTRY_VERIFIED_AT = "2026-12-31";
 
 export const CORE_MODULES = [
   ["wzzc-dev/moui_sun", RELEASE_VERSION],
@@ -23,22 +23,15 @@ export const CORE_MODULES = [
 export const MOUI_REGISTRY_VERSION = "0.11.3";
 export const RELEASE_MOUI_PIN_VERSION = "0.11.3";
 
-export const PREVIOUS_RELEASE_VERSION = "0.12.0";
+export const PREVIOUS_RELEASE_VERSION = "0.12.1";
 export const PREVIOUS_RELEASE_TAG_COMMIT =
-  "dc3d8e3a5200e1ab96607599363667cf4af9c671";
+  "ba116e70fc29dee9cca3505f0fd8e3e2d1db9acc";
 export const PREVIOUS_RELEASE_URL =
-  "https://github.com/moui-mbt/moui_sun/releases/tag/0.12.0";
-export const PREVIOUS_RELEASE_PUBLISHED_AT = "2026-12-22T02:53:08Z";
-export const PREVIOUS_RELEASE_REGISTRY_VERIFIED_AT = "2026-12-22";
-export const PREVIOUS_RELEASE_MOUI_PIN_VERSION = "0.11.2";
-export const PREVIOUS_RELEASE_OWNER_APPROVAL = "2026-12-20";
-
-export const CANDIDATE_VERSION = "0.12.2";
-export const CANDIDATE_OWNER_APPROVAL = "2026-12-31";
-export const CANDIDATE_MODULES = [
-  ["wzzc-dev/moui_sun", CANDIDATE_VERSION],
-  ["wzzc-dev/moui_sun_renderer", CANDIDATE_VERSION],
-];
+  "https://github.com/moui-mbt/moui_sun/releases/tag/0.12.1";
+export const PREVIOUS_RELEASE_PUBLISHED_AT = "2026-12-30T16:08:54Z";
+export const PREVIOUS_RELEASE_REGISTRY_VERIFIED_AT = "2026-12-30";
+export const PREVIOUS_RELEASE_MOUI_PIN_VERSION = "0.11.3";
+export const PREVIOUS_RELEASE_OWNER_APPROVAL = "2026-12-30";
 
 export const FORBIDDEN_RELEASE_COMMAND_PATTERN =
   /\b(?:moon\s+publish|mooncake|git\s+tag|gh\s+release)\b/;
@@ -166,47 +159,6 @@ export function validatePreviousReleaseMetadata(release) {
   ) {
     fail(
       `release catalog previousRelease.registryResolution.modules must record ${expectedModules.join(", ")}`,
-    );
-  }
-  return errors;
-}
-
-export function validateCandidateMetadata(release) {
-  const errors = [];
-  const fail = message => errors.push(message);
-  const entry = release?.candidate;
-  if (!entry || typeof entry !== "object" || Array.isArray(entry)) {
-    fail("release catalog is missing candidate metadata");
-    return errors;
-  }
-  if (entry.version !== CANDIDATE_VERSION) {
-    fail(
-      `release catalog candidate.version is ${entry.version}, expected ${CANDIDATE_VERSION}`,
-    );
-  }
-  if (entry.status !== "unreleased") {
-    fail(
-      `release catalog candidate.status is ${entry.status}, expected unreleased`,
-    );
-  }
-  if (entry.publicationClaimed !== false) {
-    fail("release catalog candidate.publicationClaimed must be false");
-  }
-  if (entry.ownerApproval !== CANDIDATE_OWNER_APPROVAL) {
-    fail(
-      `release catalog candidate.ownerApproval is ${entry.ownerApproval}, expected ${CANDIDATE_OWNER_APPROVAL}`,
-    );
-  }
-  for (const field of ["tag", "tagCommit", "releaseUrl", "publishedAt", "registryVerifiedAt"]) {
-    if (entry[field] !== null) {
-      fail(
-        `release catalog candidate.${field} must be null until actually observed, got ${entry[field]}`,
-      );
-    }
-  }
-  if (entry.baseDependency !== `wzzc-dev/moui@${MOUI_REGISTRY_VERSION}`) {
-    fail(
-      `release catalog candidate.baseDependency is ${entry.baseDependency}, expected wzzc-dev/moui@${MOUI_REGISTRY_VERSION}`,
     );
   }
   return errors;
@@ -713,7 +665,6 @@ export function validateRepo(root = repoRoot) {
     }
     for (const error of validateReleaseMetadata(release)) fail(error);
     for (const error of validatePreviousReleaseMetadata(release)) fail(error);
-    for (const error of validateCandidateMetadata(release)) fail(error);
     if (!Array.isArray(release.modules) || release.modules.length === 0) {
       fail("release catalog has no modules");
     } else {
@@ -804,7 +755,7 @@ export function validateRepo(root = repoRoot) {
     }
   }
 
-  for (const [expectedName, expectedVersion] of CANDIDATE_MODULES) {
+  for (const [expectedName, expectedVersion] of CORE_MODULES) {
     const entry = release?.modules?.find(module => module.name === expectedName);
     if (!entry) {
       fail(`release catalog is missing core module ${expectedName}`);
@@ -831,7 +782,7 @@ export function validateRepo(root = repoRoot) {
       if (!manifest.text.includes(baseImport)) {
         fail(`moui_sun_renderer must keep ${baseImport}`);
       }
-      const expectedCoreVersion = CANDIDATE_MODULES.find(
+      const expectedCoreVersion = CORE_MODULES.find(
         ([name]) => name === "wzzc-dev/moui_sun",
       )?.[1];
       const corePins = findSunCorePins(manifest.text);

@@ -2,6 +2,29 @@
   "schemaVersion": 1,
   "description": "MoUI-Sun release ownership catalog. The external lab owns the Sun renderer implementation and its lab packages; MoUI main no longer owns their release closure.",
   "release": {
+    "version": "0.12.2",
+    "status": "released",
+    "publicationClaimed": true,
+    "tag": "0.12.2",
+    "tagCommit": "dd47a89af14a6ac5123a4709083880d0277a4650",
+    "releaseUrl": "https://github.com/moui-mbt/moui_sun/releases/tag/0.12.2",
+    "publishedAt": "2026-12-31T10:13:41Z",
+    "registryVerifiedAt": "2026-12-31",
+    "ownerApproval": "2026-12-31",
+    "registryResolution": {
+      "verified": true,
+      "command": "moon search",
+      "localPathOverride": false,
+      "consumerCheck": "moon check --target native",
+      "consumerTest": "moon test --target native",
+      "modules": [
+        "wzzc-dev/moui_sun@0.12.2",
+        "wzzc-dev/moui_sun_renderer@0.12.2"
+      ],
+      "baseDependency": "wzzc-dev/moui@0.11.3"
+    }
+  },
+  "previousRelease": {
     "version": "0.12.1",
     "status": "released",
     "publicationClaimed": true,
@@ -10,6 +33,7 @@
     "releaseUrl": "https://github.com/moui-mbt/moui_sun/releases/tag/0.12.1",
     "publishedAt": "2026-12-30T16:08:54Z",
     "registryVerifiedAt": "2026-12-30",
+    "ownerApproval": "2026-12-30",
     "registryResolution": {
       "verified": true,
       "command": "moon search",
@@ -21,40 +45,6 @@
       ],
       "baseDependency": "wzzc-dev/moui@0.11.3"
     }
-  },
-  "previousRelease": {
-    "version": "0.12.0",
-    "status": "released",
-    "publicationClaimed": true,
-    "tag": "0.12.0",
-    "tagCommit": "dc3d8e3a5200e1ab96607599363667cf4af9c671",
-    "releaseUrl": "https://github.com/moui-mbt/moui_sun/releases/tag/0.12.0",
-    "publishedAt": "2026-12-22T02:53:08Z",
-    "registryVerifiedAt": "2026-12-22",
-    "ownerApproval": "2026-12-20",
-    "registryResolution": {
-      "verified": true,
-      "command": "moon search",
-      "localPathOverride": false,
-      "consumerCheck": "moon check --target native",
-      "modules": [
-        "wzzc-dev/moui_sun@0.12.0",
-        "wzzc-dev/moui_sun_renderer@0.12.0"
-      ],
-      "baseDependency": "wzzc-dev/moui@0.11.2"
-    }
-  },
-  "candidate": {
-    "version": "0.12.2",
-    "status": "unreleased",
-    "publicationClaimed": false,
-    "ownerApproval": "2026-12-31",
-    "tag": null,
-    "tagCommit": null,
-    "releaseUrl": null,
-    "publishedAt": null,
-    "registryVerifiedAt": null,
-    "baseDependency": "wzzc-dev/moui@0.11.3"
   },
   "releaseStages": [
     "core-modules",
