@@ -312,25 +312,6 @@ jobs:
           console.log("Linux C-shim GTK/IBus probe cross-run status: " + first.status + "; checksum: " + first.observationChecksum + "; repeat: " + first.repeat.passedRuns + "/" + first.repeat.attemptedRuns + " identical=" + first.repeat.identical + "; cleanup: passed");
           NODE
 
-      - name: Build Windows visible-window TSF composition probe
-        shell: pwsh
-        timeout-minutes: 5
-        run: pwsh -File scripts/ime-windows/build-windows-tsf-probe.ps1
-
-      - name: Validate Windows TSF composition build report
-        shell: bash
-        run: node scripts/ime-windows/validate-report-tsf.mjs --build artifacts/ime-windows-tsf/native/build-report.json
-
-      - name: Run Windows visible-window TSF composition probe twice
-        shell: bash
-        timeout-minutes: 5
-        run: |
-          node scripts/ime-windows/windows-tsf-composition-probe.mjs --repeat 2 --artifact-dir artifacts/ime-windows-tsf/run-a --out artifacts/ime-windows-tsf/run-a/report.json --build-report artifacts/ime-windows-tsf/native/build-report.json --environment artifacts/ime-windows-tsf/native/environment.json --exe artifacts/ime-windows-tsf/native/windows-tsf-composition-probe.exe
-          node scripts/ime-windows/validate-report-tsf.mjs artifacts/ime-windows-tsf/run-a/report.json
-          node scripts/ime-windows/windows-tsf-composition-probe.mjs --repeat 2 --artifact-dir artifacts/ime-windows-tsf/run-b --out artifacts/ime-windows-tsf/run-b/report.json --build-report artifacts/ime-windows-tsf/native/build-report.json --environment artifacts/ime-windows-tsf/native/environment.json --exe artifacts/ime-windows-tsf/native/windows-tsf-composition-probe.exe
-          node scripts/ime-windows/validate-report-tsf.mjs artifacts/ime-windows-tsf/run-b/report.json
-          node -e 'const fs = require("node:fs"); const first = JSON.parse(fs.readFileSync("artifacts/ime-windows-tsf/run-a/report.json", "utf8")); const second = JSON.parse(fs.readFileSync("artifacts/ime-windows-tsf/run-b/report.json", "utf8")); const firstChecksum = first.observationChecksum ?? null; const secondChecksum = second.observationChecksum ?? null; if (first.status === "failed" || second.status === "failed") { console.error("Windows TSF composition probe failed: " + (first.failureStage || second.failureStage || "unknown") + ": " + (first.reason || second.reason)); process.exit(1); } if (first.status !== second.status) { console.error("Windows TSF composition probe statuses differ across runs: " + first.status + " vs " + second.status); process.exit(1); } if (first.status === "skipped") { if (first.skippedStage !== second.skippedStage || first.reason !== second.reason) { console.error("Windows TSF composition probe SKIP stages or reasons differ across runs"); process.exit(1); } if (firstChecksum !== null || secondChecksum !== null || first.repeat.identical || second.repeat.identical || first.repeat.attemptedRuns !== 0 || second.repeat.attemptedRuns !== 0 || first.repeat.passedRuns !== 0 || second.repeat.passedRuns !== 0) { console.error("Windows TSF composition probe SKIP reports must have zero attempted runs and no checksum"); process.exit(1); } } if (first.status === "passed") { if (!first.repeat.identical || !second.repeat.identical || first.repeat.attemptedRuns !== 2 || second.repeat.attemptedRuns !== 2 || first.repeat.passedRuns !== 2 || second.repeat.passedRuns !== 2 || firstChecksum === null) { console.error("Windows TSF composition probe passed repeat evidence is not identical"); process.exit(1); } if (firstChecksum !== secondChecksum) { console.error("Windows TSF composition probe checksums differ across runs: " + firstChecksum + " vs " + secondChecksum); process.exit(1); } } console.log("Windows TSF composition probe cross-run status: " + first.status + "; checksum: " + (firstChecksum ?? "null"));'
-
       - name: Run IME core proof twice and require byte-identical reports
         shell: bash
         timeout-minutes: 5
@@ -1658,6 +1639,25 @@ jobs:
           node scripts/ime-windows/windows-imm32-composition-probe.mjs --repeat 2 --artifact-dir artifacts/ime-windows/run-b --out artifacts/ime-windows/run-b/report.json
           node scripts/ime-windows/validate-report.mjs artifacts/ime-windows/run-b/report.json
           node -e 'const fs = require("node:fs"); const first = JSON.parse(fs.readFileSync("artifacts/ime-windows/run-a/report.json", "utf8")); const second = JSON.parse(fs.readFileSync("artifacts/ime-windows/run-b/report.json", "utf8")); const firstChecksum = first.observationChecksum ?? null; const secondChecksum = second.observationChecksum ?? null; if (first.status === "failed" || second.status === "failed") { console.error("Windows IMM32 composition probe failed: " + (first.reason || second.reason)); process.exit(1); } if (first.status !== second.status) { console.error("Windows IMM32 composition probe statuses differ across runs: " + first.status + " vs " + second.status); process.exit(1); } if (first.status === "skipped" && (first.skippedStage !== second.skippedStage || first.reason !== second.reason)) { console.error("Windows IMM32 composition probe SKIP stages or reasons differ across runs"); process.exit(1); } if (firstChecksum !== secondChecksum) { console.error("Windows IMM32 composition probe checksums differ across runs: " + firstChecksum + " vs " + secondChecksum); process.exit(1); } if (first.status === "skipped" && firstChecksum !== null && (!first.repeat.identical || !second.repeat.identical || first.repeat.attemptedRuns !== 2 || second.repeat.attemptedRuns !== 2 || first.repeat.passedRuns !== 0 || second.repeat.passedRuns !== 0)) { console.error("Windows IMM32 composition probe retained SKIP evidence is not repeat-identical"); process.exit(1); } if (first.status === "passed" && (!first.repeat.identical || !second.repeat.identical || firstChecksum === null)) { console.error("Windows IMM32 composition probe passed repeat evidence is not identical"); process.exit(1); } console.log("Windows IMM32 composition probe cross-run status: " + first.status + "; checksum: " + (firstChecksum ?? "null"));'
+
+      - name: Build Windows visible-window TSF composition probe
+        shell: pwsh
+        timeout-minutes: 5
+        run: pwsh -File scripts/ime-windows/build-windows-tsf-probe.ps1
+
+      - name: Validate Windows TSF composition build report
+        shell: bash
+        run: node scripts/ime-windows/validate-report-tsf.mjs --build artifacts/ime-windows-tsf/native/build-report.json
+
+      - name: Run Windows visible-window TSF composition probe twice
+        shell: bash
+        timeout-minutes: 5
+        run: |
+          node scripts/ime-windows/windows-tsf-composition-probe.mjs --repeat 2 --artifact-dir artifacts/ime-windows-tsf/run-a --out artifacts/ime-windows-tsf/run-a/report.json --build-report artifacts/ime-windows-tsf/native/build-report.json --environment artifacts/ime-windows-tsf/native/environment.json --exe artifacts/ime-windows-tsf/native/windows-tsf-composition-probe.exe
+          node scripts/ime-windows/validate-report-tsf.mjs artifacts/ime-windows-tsf/run-a/report.json
+          node scripts/ime-windows/windows-tsf-composition-probe.mjs --repeat 2 --artifact-dir artifacts/ime-windows-tsf/run-b --out artifacts/ime-windows-tsf/run-b/report.json --build-report artifacts/ime-windows-tsf/native/build-report.json --environment artifacts/ime-windows-tsf/native/environment.json --exe artifacts/ime-windows-tsf/native/windows-tsf-composition-probe.exe
+          node scripts/ime-windows/validate-report-tsf.mjs artifacts/ime-windows-tsf/run-b/report.json
+          node -e 'const fs = require("node:fs"); const first = JSON.parse(fs.readFileSync("artifacts/ime-windows-tsf/run-a/report.json", "utf8")); const second = JSON.parse(fs.readFileSync("artifacts/ime-windows-tsf/run-b/report.json", "utf8")); const firstChecksum = first.observationChecksum ?? null; const secondChecksum = second.observationChecksum ?? null; if (first.status === "failed" || second.status === "failed") { console.error("Windows TSF composition probe failed: " + (first.failureStage || second.failureStage || "unknown") + ": " + (first.reason || second.reason)); process.exit(1); } if (first.status !== second.status) { console.error("Windows TSF composition probe statuses differ across runs: " + first.status + " vs " + second.status); process.exit(1); } if (first.status === "skipped") { if (first.skippedStage !== second.skippedStage || first.reason !== second.reason) { console.error("Windows TSF composition probe SKIP stages or reasons differ across runs"); process.exit(1); } if (firstChecksum !== null || secondChecksum !== null || first.repeat.identical || second.repeat.identical || first.repeat.attemptedRuns !== 0 || second.repeat.attemptedRuns !== 0 || first.repeat.passedRuns !== 0 || second.repeat.passedRuns !== 0) { console.error("Windows TSF composition probe SKIP reports must have zero attempted runs and no checksum"); process.exit(1); } } if (first.status === "passed") { if (!first.repeat.identical || !second.repeat.identical || first.repeat.attemptedRuns !== 2 || second.repeat.attemptedRuns !== 2 || first.repeat.passedRuns !== 2 || second.repeat.passedRuns !== 2 || firstChecksum === null) { console.error("Windows TSF composition probe passed repeat evidence is not identical"); process.exit(1); } if (firstChecksum !== secondChecksum) { console.error("Windows TSF composition probe checksums differ across runs: " + firstChecksum + " vs " + secondChecksum); process.exit(1); } } console.log("Windows TSF composition probe cross-run status: " + first.status + "; checksum: " + (firstChecksum ?? "null"));'
 
       - name: Run IME core proof twice and require byte-identical reports
         shell: bash
