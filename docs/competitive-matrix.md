@@ -120,7 +120,7 @@ state the missing evidence rather than borrowing another platform's proof.
 | Mobile targets | **verified** [mygo-mobile] | **verified** [nsgo-platforms] | **partial** [cpui-platforms] | **partial** [gpui-platforms] | **verified** [rune-readme], [rune-ios], [rune-android], [rune-architecture] | **partial** [sun-mobile-gap], [sun-ios-capabilities] |
 | Web/WASM | **verified** [mygo-web] | **verified** [nsgo-platforms] | **partial** [cpui-browser] | **verified** [gpui-platforms] | **partial** [rune-web], [rune-architecture], [rune-readme] | **partial** [sun-browser-smoke], [sun-web-scope], [sun-webgpu-probe], [sun-webgpu-presentation-probe] |
 | Custom renderer/GPU backend policy | **verified** [mygo-renderer] | **partial** [nsgo-gpu], [nsgo-native-layers] | **verified** [cpui-renderer], [cpui-design] | **verified** [gpui-platforms] | **verified** [rune-architecture], [rune-gpu-source] | **verified** [sun-backend], [sun-gpu-presentation-contract], [sun-gpu-presentation-linux-proof], [sun-gpu-presentation-windows-proof], [sun-gpu-presentation-validator] |
-| Text shaping | **verified** [mygo-text] | **verified** [nsgo-text] | **verified** [cpui-text] | **verified** [gpui-text] | **verified** [rune-architecture], [rune-docs], [rune-text-source] | **partial** [sun-text-catalog], [sun-text-conformance], [sun-text-v2], [sun-text-v3], [sun-text-shaping-contract], [sun-text-shaping-scripted], [sun-text-shaping-linux], [sun-text-shaping-macos], [sun-text-shaping-windows] |
+| Text shaping | **verified** [mygo-text] | **verified** [nsgo-text] | **verified** [cpui-text] | **verified** [gpui-text] | **verified** [rune-architecture], [rune-docs], [rune-text-source] | **partial** [sun-text-catalog], [sun-text-conformance], [sun-text-v2], [sun-text-v3], [sun-text-v4], [sun-text-shaping-contract], [sun-text-shaping-scripted], [sun-text-shaping-linux], [sun-text-shaping-macos], [sun-text-shaping-windows] |
 | Accessibility | **verified** [mygo-a11y] | **partial** [nsgo-a11y], [nsgo-a11y-yaml] | **verified** [cpui-a11y], [cpui-design] | **verified** [gpui-a11y], [gpui-a11y-example] | **verified** [rune-docs], [rune-architecture], [rune-ios], [rune-android], [rune-web], [rune-cargo] | **partial** [sun-a11y-core], [sun-a11y-proof], [sun-a11y-hosts], [sun-a11y-host-proof], [sun-a11y-linux-route] |
 | Input/IME | **verified** [mygo-ime] | **verified** [nsgo-ime] | **verified** [cpui-ime] | **verified** [gpui-input] | **verified** [rune-docs], [rune-ios], [rune-android], [rune-architecture] | **partial** [sun-ime-core], [sun-ime-hosts], [sun-ime-desktop-routes], [sun-ime-macos-smoke], [sun-ime-smoke] |
 | Image loading | **verified** [mygo-images] | **verified** [nsgo-images] | **verified** [cpui-images] | **verified** [gpui-images], [gpui-image-example] | **verified** [rune-architecture], [rune-image-source], [rune-cargo] | **verified** [sun-images] |
@@ -399,13 +399,25 @@ state the missing evidence rather than borrowing another platform's proof.
   canonical Unicode paired-bracket and glyph mirroring, BD16
   canonical-equivalent angle-bracket pairing, Unicode 16 BN removal and
   LRM/RLM/ALM classes, and bounded COLR v1 solids, gradients, layer lists,
-  glyph clips, transforms, and malformed fallback. Local double runs on
+  glyph clips, transforms, and malformed fallback; `tests/text_v4` covers
+  bounded COLR v1 `PaintColrGlyph` format 11 reuse and `PaintComposite` format
+  32 Porter-Duff modes 0..12 including Plus, ordered backdrop/source
+  evaluation, inherited clips/transforms, nested layer z-order, typed
+  malformed/unsupported failures, and monochrome fallback. Local double runs on
   2026-12-30 at base `b72d9530` additionally observed `tests/text_conformance`
   33/33, `tests/text_v2` 19/19, and `tests/text_v3` 27/27 with byte-identical
-  reports and summaries. Full non-BN UCD/UBA property tables, multi-paragraph
-  base direction, full shaping/paragraph layout, COLR v1
-  variation/compositing/clip-list behavior, cross-platform glyph-id identity,
-  physical-desktop L3, and the full color-emoji contract remain unproved;
+  reports and summaries. Fresh-base local runs on 2027-01-01 at
+  `acc9bb467b2064b569204d518ddd2aa26f5c18e0`, with implementation/test commit
+  `f24351c` and CI wiring `5913e2f`, observed `tests/text_v4` 26/26 and the
+  unchanged `tests/text_conformance` 33/33, `tests/text_v2` 19/19, and
+  `tests/text_v3` 27/27 counts and report hashes; exact-head Linux CI run
+  `53052471398` (Linux job `164277911476`) completed `success` with the v4
+  repeat byte compare and artifact `moui-sun-text-v4-evidence`. Full non-BN
+  UCD/UBA property tables, multi-paragraph base direction, full
+  shaping/paragraph layout, COLR v1 variation/store, ClipList/ClipBox,
+  composite-glyph clips, composite color blend modes 13..27, GPU color text,
+  real-font ink parity, cross-platform glyph-id identity, physical-desktop L3,
+  and the full color-emoji contract remain unproved;
   `TextShaping` stays `partial`.
 - **Accessibility `verified` scope:** where used, it means first-party
   documentation or source establishes an accessibility integration. It is not a
@@ -442,6 +454,7 @@ moon test tests/golden --target native
 moon run tests/text_conformance --target native -- --out artifacts/text-conformance
 moon run tests/text_v2 --target native -- --out artifacts/text-v2
 moon run tests/text_v3 --target native -- --out artifacts/text-v3
+moon run tests/text_v4 --target native -- --out artifacts/text-v4
 moon test moui_sun/text/shaping moui_sun/text/shaping/linux moui_sun/text/shaping/macos moui_sun/text/shaping/windows tests/text_shaping --target native
 moon run tests/text_shaping --target native -- --out artifacts/text-shaping-scripted
 node scripts/text-shaping/validate-scripted-report.mjs artifacts/text-shaping-scripted/report.json
@@ -545,12 +558,13 @@ gates first.
    1.0, warmup count, sample count, and iterations per sample.
 2. **Text correctness.** Use the case families in
    `tests/text_conformance/cases.mbt`, `tests/text_v2/cases.mbt`, and
-   `tests/text_v3/cases.mbt`: CJK clusters and fallback, combining marks, emoji
+   `tests/text_v3/cases.mbt`, plus `tests/text_v4/cases.mbt`: CJK clusters and fallback, combining marks, emoji
    ZWJ sequences, shared bidi plans, bounded UBA embedding/override/isolate
    levels, level-based reordering, canonical bracket mirroring, BD16
    canonical-equivalent bracket pairing, Unicode 16 BN/LRM/RLM/ALM classes,
    line breaking, font fallback, COLR/CPAL layer masks, and bounded COLR v1
-   gradient/transform paint. Compare cluster boundaries, caret positions,
+   gradient/transform paint, PaintColrGlyph reuse, and PaintComposite
+   Porter-Duff modes 0..12. Compare cluster boundaries, caret positions,
    selection ranges, glyph runs, and rendered output.
 3. **Input and IME.** Run the same text field, multiline field, and custom
    canvas editor through platform input methods on macOS, Windows, and Linux.
@@ -737,6 +751,7 @@ command, and a test or case name.
 - `sun-text-conformance` — `local` — `tests/text_conformance/cases.mbt`; `moon run tests/text_conformance --target native -- --out artifacts/text-conformance`; cases `cjk.clusters.mixed_scripts`, `bidi.visual.latin_hebrew`, `emoji.zwj.cluster`; historical merged-main CI run `50534867927` Linux job `155929363786` observed `30/30` with report and summary byte-identical across two runs; historical pre-rebase PR #37 CI run `50657952269` Linux job `156314066959` at code commit `0c82cbd` re-observed `30/30` with byte-identical reports and summaries across two runs on that pre-rebase tree only; PR #37 later merged as `af2812dbe7091ba88bd418297c32b64d556a9c62` after final rebased head `915d74415722ac4daa990a36b8f1c1a3c9488df0` passed PR CI run `50794680033` and merged-main CI run `50950272739`
 - `sun-text-v2` — `local` — `tests/text_v2/cases.mbt`; `moon run tests/text_v2 --target native -- --out artifacts/text-v2`; cases `bidi.rtl_base.multiple_runs`, `bidi.brackets.display_mirroring`, `color.model.colr_v0_cpal_v1`, `renderer.color.pixels_alpha`, `renderer.pixels.byte_stable`; historical merged-main CI run `50534867927` Linux job `155929363786` observed `19/19` with byte-identical reports across two runs; historical pre-rebase PR #37 CI run `50657952269` Linux job `156314066959` at code commit `0c82cbd` re-observed `19/19` with byte-identical reports and summaries on that pre-rebase tree only; PR #37 later merged as `af2812dbe7091ba88bd418297c32b64d556a9c62` after final rebased head `915d74415722ac4daa990a36b8f1c1a3c9488df0` passed PR CI run `50794680033` and merged-main CI run `50950272739`
 - `sun-text-v3` — `local` — `tests/text_v3/cases.mbt`; `moon run tests/text_v3 --target native -- --out artifacts/text-v3`; cases `uba.isolate.nested`, `uba.reorder.level_sample`, `bidi.brackets.nested_canonical`, `color.v1.linear_gradient`, `color.v1.malformed_fallback`; historical merged-main CI run `50534867927` Linux job `155929363786` observed `23/23` with byte-identical reports across two runs; historical pre-rebase PR #37 CI run `50657952269` Linux job `156314066959` at code commit `0c82cbd` re-observed `23/23` with byte-identical reports and summaries on that pre-rebase tree only; PR #37 later merged as `af2812dbe7091ba88bd418297c32b64d556a9c62` after final rebased head `915d74415722ac4daa990a36b8f1c1a3c9488df0` passed PR CI run `50794680033` and merged-main CI run `50950272739`
+- `sun-text-v4` — `local` — `tests/text_v4/cases.mbt`; `moon run tests/text_v4 --target native -- --out artifacts/text-v4`; cases `color.v4.colr_glyph.reuse`, `color.v4.porter_duff.mode00`, `color.v4.porter_duff.mode01`, `color.v4.porter_duff.mode02`, `color.v4.porter_duff.mode03`, `color.v4.porter_duff.mode04`, `color.v4.porter_duff.mode05`, `color.v4.porter_duff.mode06`, `color.v4.porter_duff.mode07`, `color.v4.porter_duff.mode08`, `color.v4.porter_duff.mode09`, `color.v4.porter_duff.mode10`, `color.v4.porter_duff.mode11`, `color.v4.porter_duff.mode12`, `color.v4.layers.src_out`, `color.v4.composite.clip_transform`, `color.v4.colr_glyph.composite_component`, `color.v4.unsupported.mode13`, `color.v4.unsupported.mode27`, `color.v4.repeatability`; fresh-base local double runs on 2027-01-01 at base `acc9bb467b2064b569204d518ddd2aa26f5c18e0` with implementation/test commit `f24351c` and CI wiring `5913e2f` observed `26/26` with byte-identical report and summary (report SHA-256 `01f491635eba719be55a2427981a2a0bbd3ac9e68b67ba4a738dd250cf2272fd`, summary `e6898af734672f904ee4c35744b642007bcb26351c43a93e331492aede739594`); exact-head Linux CI run `53052471398` Linux job `164277911476` completed `success` with artifact `moui-sun-text-v4-evidence`; bounded generated-fixture CPU evidence only, no full COLR v1, modes 13..27 color blend, GPU color text, real-font ink, or full color-emoji claim
 - `sun-ime-core` — `local` — `tests/ime_proof/main.mbt`; `moon run tests/ime_proof --target native -- --out artifacts/ime`; checks `start-update-commit`, `cancel-selection`, `consecutive-compositions`, `empty-preedit`, `caret-around-preedit`, `grapheme-and-bidi`, `anchor`, `errors-and-limits`, `serialization-and-diff`; historical pre-final PR #36 CI run `50618941578` attempt 2 at code head `3103bddf81aaa43a01165f49c6d053bf245d4fc3` observed `9/9` checks twice per desktop job with byte-identical reports (SHA-256 `324dc6ee6ab287d040f0cba69c0ed3a4b0644f84c6895cce3696d583de447d12`) under boundary `portable-ime-core-deterministic-not-platform-runtime-observation`; PR #36 later merged as `4fe0a15f074b7308f4b3d7ba056313dbadefbf6d` after final head `398a16fb770d030ac69cc8f6c9ccf85e25208ae3` passed PR CI run `50629631975`, with merged-main CI run `50790605648` attempt 1 cancelled in macOS job `156739603226` while the other five jobs passed; this run records the historical pre-final tree only
 - `sun-ime-hosts` — `local` — `tests/ime_hosts_proof/main.mbt`; `moon run tests/ime_hosts_proof --target native -- --out artifacts/ime-hosts`; test `macOS, Windows, and Linux deterministic host seams share the bridge contract`; historical pre-final PR #36 CI run `50618941578` attempt 2 at code head `3103bddf81aaa43a01165f49c6d053bf245d4fc3` observed focused MoonBit tests `20/20`, pure-C host-engine checks `127/127`, and `48/48` seam checks twice across 3 platforms with byte-identical reports (SHA-256 `d78b611b18b5eff8e8a67e0321255a7f61de1525d8487bfe57825433d9b3d760`) under boundary `deterministic-host-engine-seam-not-native-ime-runtime-or-physical-desktop-L3` on that pre-final tree only; PR #36 later merged as `4fe0a15f074b7308f4b3d7ba056313dbadefbf6d` after final head `398a16fb770d030ac69cc8f6c9ccf85e25208ae3` passed PR CI run `50629631975` (merged-main CI run `50790605648` attempt 1 cancelled in macOS job `156739603226`, other five jobs passed)
 - `sun-ime-desktop-routes` — `local` — `scripts/ime-desktop/build.sh`; `bash scripts/ime-desktop/build.sh`; test `desktop IME bridge build/link routes emit explicit SKIP when OS SDKs or runtime prerequisites are unavailable`; historical pre-final PR #36 CI run `50618941578` attempt 2 at code head `3103bddf81aaa43a01165f49c6d053bf245d4fc3` observed all three desktop bridge build/link routes passing (macOS AppKit `NSTextInputClient`, Windows IMM32/WndProc, Linux GTK IM context), pure-C host-engine `127/127`, and Node IME validator/runner tests `18/18` on that pre-final tree only; runtime probes explicitly skipped under `native-api-probe-only-not-input-method-session-composition-or-candidate-ui-rendering-or-physical-desktop-L3`, and compile/link plus seams are not runtime composition observations; PR #36 later merged as `4fe0a15f074b7308f4b3d7ba056313dbadefbf6d` after final head `398a16fb770d030ac69cc8f6c9ccf85e25208ae3` passed PR CI run `50629631975` (merged-main CI run `50790605648` attempt 1 cancelled in macOS job `156739603226`, other five jobs passed)
