@@ -5149,3 +5149,349 @@ contamination remains disclosed rather than corrected; balanced power mode
 was recorded as requested/observed; no hardware-GPU or competitor comparison
 was performed; and CI state at PR opening must be reported honestly rather
 than claimed as passed.
+
+## Round 23 R1: clean-window retime of retained Round 22 R1 exact SSE2 solid-blend kernel (rejected, rolled back)
+
+Round 23 R1 retimed exactly the retained Round 22 R1 candidate on fresh
+`origin/main` in a cleaner-window trial, with no new production optimization
+and no protocol drift. Correctness, checksums, repeat identity, report
+validation, pinned Skia adapter facts, observed alternating order, and zero
+unsupported commands passed. Timing still fails closed: the predeclared clean
+rule left the fresh-pre `rect` clean pool empty (so the own-pre incremental
+target gate was unavailable/failed), and the non-target `text` guardrail
+failed. The outcome is a docs-only rejection/no-accept record; production and
+tests were reverted completely to fresh `origin/main`, and the candidate
+remains detached in the local object store and `/tmp/r22-r1/candidate.diff`,
+not on the delivery branch.
+
+### Fresh base, candidate identity, and delivery hygiene
+
+Fresh `origin/main` was fetched and verified exactly
+`acc9bb467b2064b569204d518ddd2aa26f5c18e0`. Retained
+`/tmp/r22-r1/candidate.diff` is `56,427` bytes with SHA-256
+`afeeb029265d562a5e92c43bb395906f7ec973852bd987f9162e31711808ac9c`.
+Local object `5a50e8ea71fc183ce64022d09176a5298ba629bb`
+(`perf(cpu): exact SSE2 solid blend kernel for full-covered opaque destinations`)
+exists, and its tree diff against `acc9bb467b...` equals the retained diff
+byte-for-byte. The diff passed `git apply --check` and applied cleanly to the
+fresh base; a candidate commit
+`03cb84e540ab110ca0ee297a6faa7024b738ef9a` (parent `acc9bb467b...`, 12 files,
+`+1851/-41`) was then built with no additional production or test edits.
+The candidate changed those 12 retained files: `moui_sun/graphics/canvas_shape_coverage.mbt`,
+`moui_sun/graphics/moon.pkg`, `moui_sun/graphics/pixmap.mbt`, new
+`moui_sun/graphics/solid_kernel.c`, `solid_kernel.mbt`,
+`solid_kernel_fallback.mbt`, `solid_kernel_native.mbt`,
+`solid_kernel_wbtest.mbt`, and Android proof obligations in
+`scripts/android/README.md`, `android-proof-native-stubs.test.mjs`,
+`build.sh`, and `run-jvm-proof.sh`.
+
+This retime added no design: the candidate is the same baseline-SSE2 leaf
+blend kernel (four pixels per vector iteration plus scalar tail; exact byte
+clamp lerp and proven div255), with operation-based eligibility for translucent
+solid SourceOver full-covered ranges and unchanged fallback, geometry,
+coverage, dirty-bounds, and table construction outside proven whole-operation
+eligibility. The deterministic audit counters remain unchanged-source counts,
+not fresh candidate profiling: `rect` has 21 translucent `FillRect` calls over
+65,856 opaque-destination pixels, 16,128 table-build divisions, and
+65,856 x 3 lookups (43 opaque rects bulk-blit 134,848 pixels); `clip` has 72
+rounded shapes, 1,560 collapsed-uniform rows, 180,960 fringe-0 interior
+pixels, 55,296 table-build divisions, and 180,960 x 3 lookups.
+
+Before timing, the delivery branch was reset completely to
+`acc9bb467b2064b569204d518ddd2aa26f5c18e0`, removing the candidate production
+and tests; the retained object is off-branch and the temporary harness order
+patch never entered repository commits. The final branch carries only this new
+`docs/cpu_benchmark.md` section.
+
+### Pre-timing correctness, build, and checksum gates
+
+All correctness gates were run at candidate head `03cb84e...` before any timed
+launch and passed:
+
+- `moon fmt --check` passed.
+- `moon check --target native` finished with 0 errors and the recorded
+  pre-existing 194 warnings; portable `wasm-gc`, `js`, and `wasm` checks
+  finished with 0 errors and 60 pre-existing warnings each; LLVM was check-only
+  (60 warnings, 0 errors).
+- Focused native `moui_sun/graphics` suites passed `725/725` debug and
+  `725/725` release, including `solid_kernel_wbtest.mbt` exhaustive lane/table
+  differentials, tails, unaligned/clip/failure preconditions, dirty-region
+  equality, and fallback paths.
+- `moui_sun/graphics/canvas_shape_source_over_wbtest.mbt` passed `20/20`
+  debug and `20/20` release.
+- Broad native suites passed `1135/1135` debug and release; individual release
+  counts were renderer `228/228`, text `178/178`, golden `4/4`, host `9/9`,
+  `tests/host_adapter` `4/4`, softbuffer `61/61`, accessibility `12/12`, and
+  renderer/accessibility `3/3`.
+- Portable graphics fallback suites passed `676/676` each for `wasm-gc`, `js`,
+  and `wasm` (all available portable targets).
+- Android native host JVM proof stub assertions passed `7/7` in Node.
+- Strict scalar C builds passed `gcc -std=c11 -pedantic -Wall -Wextra -Werror
+  -fno-fast-math` at `-O0`, `-O2`, and `-D__ANDROID__`; object/disassembly checks
+  found baseline SSE2 operations and the scalar integer tail with no unintended
+  wider SIMD, floating-point, FMA, or conversion instructions, including the
+  MoonBit native release object.
+- Two standalone Sun `cpu_bench` checksum runs (`--warmup 1 --samples 7
+  --iterations 1`, native `--release`) validated nine scenes at 512x512 with
+  seven samples, repeated identically, and had zero unsupported commands.
+  Paired reports repeated the same Sun and Skia checksums identically (eight
+  reports x nine scenes per side), with zero unsupported commands.
+
+Logs and raw outputs are retained under `/tmp/r23-r1/` (`fmt-check.log`,
+`check-*.log`, `focused-debug.log`, `focused-release.log`, `broad-native.log`,
+`broad-native-release.log`, `source-over-*.log`, `graphics-*.log`,
+`android-stubs.log`, `compiler/`, `sun-checksum-1/2.*`, and
+`sun-checksum-validate-*.log`).
+
+The repeated checksums were:
+
+| scene | Sun checksum | Skia checksum |
+| --- | --- | --- |
+| `rect` | `fnv1a32:1441775045` | `skia-fnv1a32:1614474181` |
+| `rounded` | `fnv1a32:4159197229` | `skia-fnv1a32:3405860623` |
+| `gradient` | `fnv1a32:1248592228` | `skia-fnv1a32:2385483372` |
+| `shadow` | `fnv1a32:1010380470` | `skia-fnv1a32:3664301760` |
+| `text` | `fnv1a32:3370805912` | `skia-fnv1a32:2202395925` |
+| `image` | `fnv1a32:2153114261` | `skia-fnv1a32:3884442885` |
+| `clip` | `fnv1a32:753448133` | `skia-fnv1a32:1201394245` |
+| `transform` | `fnv1a32:1044765007` | `skia-fnv1a32:2190809700` |
+| `layer` | `fnv1a32:1582491690` | `skia-fnv1a32:2336061255` |
+
+### Fresh paired timing protocol and facts
+
+`/tmp/r23-r1/timing-predeclaration.md` was written before the first timed launch
+(declared `2027-01-01T10:37:01Z`; file output `2027-01-01T18:38:39+08:00`) and
+froze fresh base `acc9bb467b...`, candidate `03cb84e...`, both measurement
+worktrees, harness/validator/pinned-Skia hashes, protocol, alternating order,
+host facts, exclusion rule, and retention paths. Measurement worktrees were
+detached fresh-base `/tmp/r23-r1/pre-wt` at `acc9bb467b...` and candidate
+`/tmp/r23-r1/post-wt` at `03cb84e...`; neither is the delivery branch.
+
+Base `benchmarks/paired/lab/run-paired.mjs` SHA-256 was
+`760e17e0c037aee3a1577371a5dfb50e640502ec88367ca0e762e62f07d0cd43`. The exact
+retained `/tmp/r22-r1/order-toggle.patch` SHA-256
+`b0431055ad49c627acaefd54dc812cd3628b9bb703ea2e57af71a0e835999d0c` was applied
+only in both temporary measurement worktrees; patched harness SHA-256 in both
+was `dc84befa5d2f9c193c26003d0cd0a78e7df5521927e567abd2ddc522b01c10ee`,
+matching the R22 predeclaration. The toggle patch is reverted/absent from the
+delivery tree and does not enter a repository commit. Validator
+`benchmarks/paired/lab/validate-paired.mjs` SHA-256
+`cc13d772ca414e878cfbe9ef83697661c2b7e90b5394d8bb187426c953a44608` ran on every
+report. Pinned Skia package `dev-6d73578a36` at commit
+`6d73578a36506d10bc044e920cc71037982e481d`; adapter binary SHA-256
+`86db112f1d041a7963530b62c93f6c9fce46d07308ddc086431b47c8cfe9c85e` was
+verified in both measurement worktrees.
+
+Protocol was frozen as warmup 1, samples 7, iterations 1, rounds 1 per report,
+512x512, scale 1, native `--release`. Four fresh pre reports (`pre/1..4`) and
+four fresh post reports (`post/1..4`) each contributed one paired Sun/Skia
+round, giving 28 raw samples per scene per side per phase. Declared and
+observed order matched exactly: `pre/1` Sun-first, `pre/2` Skia-first,
+`pre/3` Sun-first, `pre/4` Skia-first, `post/1` Sun-first, `post/2`
+Skia-first, `post/3` Sun-first, `post/4` Skia-first. Every report passed the
+pinned validator with `status=measured gate=fail`, and `presentMs` was
+null/unmeasured on both Sun and Skia in all eight reports. Reports, paired
+Markdown, runner/validator logs, raw samples, load snapshots/streams, analyzer,
+and predeclaration are retained under `/tmp/r23-r1/` (`paired/pre/1..4.*`,
+`paired/post/1..4.*`, `validate/`, `load/`, `analysis.json`, `analysis.txt`).
+
+### Clean-pool rule, exclusions, and Sun pools
+
+The frozen R22 exclusion rule excludes a Sun scene-run from the clean pool only
+if that run's scene median exceeds `1.3x` the combined eight-run batch median
+(median of eight per-run medians across pre+post); raw pools keep every run and
+sample, Skia keeps all runs, and no post-hoc exclusion, report deletion, or
+rule relaxation was permitted. Combined batch medians and `1.3x` thresholds
+were:
+
+| scene | batch median | threshold |
+| --- | ---: | ---: |
+| `rect` | `0.4126795` | `0.53648335` |
+| `rounded` | `4.7262105` | `6.14407365` |
+| `gradient` | `6.7599285` | `8.78790705` |
+| `shadow` | `7.9619855` | `10.35058115` |
+| `text` | `0.8528925` | `1.10876025` |
+| `image` | `5.7531265` | `7.47906445` |
+| `clip` | `1.1542855` | `1.50057115` |
+| `transform` | `4.072173` | `5.2938249` |
+| `layer` | `5.4998405` | `7.14979265` |
+
+All four fresh-pre `rect` runs were excluded (pre1 median `0.612433`, ratio
+`1.484040x`; pre2 `0.968358`, `2.346513x`; pre3 `0.538686`, `1.305337x`;
+pre4 `0.614835`, `1.489861x`); no other scene-run was excluded. Pre clean
+`rect` is 0 runs / 0 samples, while raw pre `rect` remains 4 runs / 28 samples
+and is disclosed.
+
+Raw and clean Sun pooled MoM / p95 (ms, runs / samples):
+
+| Scene | Pre raw | Pre clean | Post raw = post clean |
+| --- | ---: | ---: | ---: |
+| `rect` | `0.613634 / 0.975406` (4/28) | `n/a / n/a` (0/0) | `0.284253 / 0.309832` (4/28) |
+| `rounded` | `5.000792 / 5.570443` (4/28) | same | `4.337981 / 4.763470` (4/28) |
+| `gradient` | `6.853235 / 7.171729` (4/28) | same | `6.708808 / 7.071684` (4/28) |
+| `shadow` | `7.967487 / 8.551446` (4/28) | same | `7.947620 / 8.907449` (4/28) |
+| `text` | `0.832810 / 1.011499` (4/28) | same | `0.892816 / 1.091011` (4/28) |
+| `image` | `5.777455 / 6.357842` (4/28) | same | `5.722683 / 6.244802` (4/28) |
+| `clip` | `1.463942 / 1.530170` (4/28) | same | `0.850208 / 0.886616` (4/28) |
+| `transform` | `4.141723 / 4.601172` (4/28) | same | `3.859166 / 4.125594` (4/28) |
+| `layer` | `5.523663 / 5.859424` (4/28) | same | `5.472031 / 5.983334` (4/28) |
+
+Skia pooled MoM / p95 (ms, 4 runs / 28 samples) and matched post clean
+Sun/Skia p95:
+
+| Scene | Pre Skia | Post Skia | Post Sun/Skia p95 | ADR scene |
+| --- | ---: | ---: | ---: | --- |
+| `rect` | `0.559964 / 0.910456` | `0.555624 / 0.927943` | `0.333891x` | pass |
+| `rounded` | `2.001864 / 2.052543` | `1.996490 / 2.073898` | `2.296868x` | fail |
+| `gradient` | `6.035014 / 6.179863` | `5.889250 / 6.621114` | `1.068050x` | pass |
+| `shadow` | `29.003793 / 29.428477` | `28.877164 / 31.301251` | `0.284572x` | pass |
+| `text` | `1.044471 / 1.094702` | `1.047077 / 1.087021` | `1.003671x` | pass |
+| `image` | `6.132993 / 6.326390` | `6.211826 / 6.470568` | `0.965109x` | pass |
+| `clip` | `1.454591 / 1.548593` | `1.469119 / 1.579333` | `0.561386x` | pass |
+| `transform` | `1.524791 / 1.550756` | `1.519796 / 1.774670` | `2.324711x` | fail |
+| `layer` | `6.281556 / 6.699580` | `6.454347 / 6.892853` | `0.868049x` | pass |
+
+### Gate verdict
+
+Analyzer report, scene, repeat, order, and validator checks were all true; the
+overall verdict was `fail` with `targets=false` and `nonTargets=false`.
+
+`rect` target gates: post clean `0.284253 / 0.309832` passed absolute fresh
+ceilings (`<=0.510165` MoM, `<=0.602383` p95), PR #88 ceilings
+(`<=0.627252 / <=0.717668`), ADR ratio `0.333891x <=1.1x`, and absolute ADR
+ceiling `0.309832 <=1.070372`. The own-pre clean incremental gate failed closed:
+fresh-pre clean `rect` is empty, so `post <=0.95x pre` has no pre clean value
+(`NaN` ratios); raw pre or another phase was not substituted. `rect` target
+pass is false.
+
+`clip` target gates: post clean `0.850208 / 0.886616` versus fresh pre clean
+`1.463942 / 1.530170`, own-pre ratios `0.580766x / 0.579423x` within ceilings
+`1.390744 / 1.453661`; absolute fresh ceilings passed
+(`<=1.409742 / <=1.495726`), PR #88 ceilings passed
+(`<=1.361317 / <=1.478069`), ADR ratio `0.561386x <=1.1x`, and absolute ADR
+ceiling `0.886616 <=1.677705`. All clip target checks pass, but the overall
+target gate fails on `rect`.
+
+Non-target own-pre `+5%` MoM/p95, PR #88 MoM, and PR #88 descriptive p95
+comparisons:
+
+| Scene | Post MoM | Own-pre MoM ceiling | Post p95 | Own-pre p95 ceiling | PR #88 MoM ceiling | Gate |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| `rounded` | `4.337981` | `5.250832` | `4.763470` | `5.848965` | `4.912950` | pass |
+| `gradient` | `6.708808` | `7.195897` | `7.071684` | `7.530315` | `9.658950` | pass |
+| `shadow` | `7.947620` | `8.365861` | `8.907449` | `8.979018` | `8.689800` | pass |
+| `text` | `0.892816` | `0.874451` | `1.091011` | `1.062074` | `0.901950` | **fail** |
+| `image` | `5.722683` | `6.066328` | `6.244802` | `6.675734` | `6.468000` | pass |
+| `transform` | `3.859166` | `4.348809` | `4.125594` | `4.831231` | `4.484550` | pass |
+| `layer` | `5.472031` | `5.799846` | `5.983334` | `6.152395` | `9.044700` | pass |
+
+`text` failed own-pre MoM `0.892816 > 0.874451` (`1.072052x`) and own-pre p95
+`1.091011 > 1.062074` (`1.078608x`); it also exceeded its PR #88 descriptive
+p95 ceiling `1.073037` (`1.091011 > 1.073037`, baseline `1.021940`), while
+PR #88 MoM `0.892816 <= 0.901950` passed. All other non-target own-pre and
+PR #88 MoM guardrails passed; improvements count as pass. ADR 0084 full gate
+failed in every report because matched post ratios `rounded 2.296868x` and
+`transform 2.324711x` exceeded `1.1x`; no ADR full-gate pass is claimed.
+
+Untouched scenes did not regress uniformly: rounded p95 was `0.855133x` own-pre,
+transform `0.896640x`, layer `1.021147x`, shadow `1.041631x`, gradient
+`0.986050x`, image `0.982220x`, while text regressed to `1.078608x`. The
+uniform-contamination clause is therefore not invoked; the timing result is
+fail-closed rejection/no-accept, not a contamination-only claim.
+
+### Host load and noise disclosure
+
+Collection window was `2027-01-01T10:40:19Z` through `10:42:04Z`
+(`18:40:19-18:42:04` Asia/Shanghai). Fresh-pre report 1 and post report 1 each
+spent about 36 seconds preparing/building before samples; remaining reports
+took about 2-3 seconds once cached. Host facts were Linux x86_64,
+`6.8.0-147-generic`, 32 vCPUs, CPU `Intel Xeon Gold 5218 at 2.30 GHz`, GPU
+`none`, balanced power recorded as requested/observed.
+
+Before, during-early, during-late, and after snapshots plus a 0.5 s load
+stream were retained for every run under `/tmp/r23-r1/load/`. Snapshot load1
+values and stream load1 ranges were:
+
+| Report | Snapshot load1 before / early-late / after | Stream load1 range |
+| --- | --- | ---: |
+| `pre/1` | `1.07 / 1.07-1.07 / 1.85` | `1.07-1.92` |
+| `pre/2` | `1.85 / 1.85-1.78 / 1.78` | `1.78-1.85` |
+| `pre/3` | `1.64 / 1.64-1.64 / 1.64` | `1.64` |
+| `pre/4` | `1.64 / 1.67-1.67 / 1.67` | `1.64-1.67` |
+| `post/1` | `1.67 / 1.69-1.69 / 1.90` | `1.69-1.90` |
+| `post/2` | `1.75 / 1.75-1.75 / 1.75` | `1.75` |
+| `post/3` | `1.75 / 1.75-1.69 / 1.69` | `1.69-1.75` |
+| `post/4` | `1.69 / 1.69-1.69 / 1.69` | `1.69` |
+
+Full load triples stayed around `1.07-1.90 / 1.53-1.72 / 1.75-1.80`.
+The host was not quiet. Predeclaration text recorded load
+`1.68/1.96/1.92` at `10:37:01Z`, unrelated `census.exe` near `99.9%` of one
+core (pid 3767731), `gh` around `22.2%`, `MainThread` around `14.3%`,
+`magpie` around `6.7%`, defunct `qemu-system-x86` cumulative `37.8%`, and
+several codex/esbuild/orca processes around `1-2%`. A pre-run host snapshot at
+`10:40:14Z`, still before the first timed report, observed load
+`1.07/1.54/1.76` with `census.exe` near `99.9%`. However, every timed
+before/early/late/after snapshot and stream for all eight reports contained
+zero `census.exe` process lines; no sustained census contention during the
+timed window is claimed.
+
+Timed snapshots still showed persistent unrelated load: `MainThread` up to
+`17.6%`, `magpie` `6.7%`, and defunct `qemu-system-x86` cumulative `37.8%`,
+plus transient `gh`/`zsh` query bursts (including one post4 snapshot up to
+`160%` for a short-lived query); own first-report build processes (`cc1`,
+`moonc`) were also visible. No unrelated process was killed, load was disclosed
+rather than corrected, and no quiet-host or candidate-only attribution claim is
+made. The collection window had phase load drift (pre1/post1 builds pushed
+load after samples), so timing remains fail-closed with host noise disclosed.
+
+### Rejected-ledger comparison and non-claim boundaries
+
+- PR #172 is the docs-only rejection record for Round 22 R1, the exact retained
+  candidate retimed here. This Round 23 R1 trial introduced no new production
+  design; retiming the same kernel again still rejects because fresh-pre
+  `rect` clean is empty and `text` fails non-target guardrails on this host
+  window.
+- PR #146 R1 scalar rounded solid-LUT kernel `ea546c93...` is distinct: this
+  kernel is 4-pixel SSE2 exact integer lanes without scalar per-pixel lookups,
+  targeting rect/clip whole-operation and eligible straight runs.
+- PR #160 R2 analytic rounded coverage planner `f04ba718...` is distinct: this
+  retime changes no coverage planner, geometry, sqrt, or normalization.
+- PR #167 R21 R1 rounded full native sampled-coverage+solid-LUT kernel
+  `37539cb4...` is materially different: this retime is the retained R22 leaf
+  blend kernel with no sampled coverage or rounded coverage change.
+- PR #163 T2 rotated-linear row kernel and T1/T3/T4/G1/L1/G2/clip cache phases
+  are distinct; PR #157 clip Phase 2 cache failed PR #88 pooled-p95
+  `1.555691 > 1.478069`. Here `clip` passed its own gates, but the overall
+  experiment still fails closed and is rejected.
+
+**Acceptance verdict: Round 23 R1 is rejected / no-accept and rolled back.**
+All correctness, checksum, repeat, validator, adapter, and order checks passed,
+`clip` passed every target gate, and `rect` passed absolute/PR #88/ADR checks,
+but `rect` own-pre incremental failed because the frozen clean rule left the
+fresh-pre pool empty, `text` failed own-pre MoM/p95 and PR #88 p95 descriptive
+bound, and ADR full gate failed `rounded` and `transform` in every report. Per
+spec, any target or non-target gate failure reverts production/tests completely
+to fresh `origin/main` and lands only a docs-only rejection record. The branch
+contains only this section; candidate commit `03cb84e...` is off-branch,
+candidate commit `5a50e8e...` remains in the local object store, and no merge
+is performed by this worker.
+
+No hardware-GPU, competitor-parity/superiority, quiet-host, measured-`presentMs`,
+physical-desktop/device L3, ADR-0084 gate-pass, performance-promotion, or
+CPUI-beating claim is made. No CPUI rerun, pin change, or CPUI claim occurred;
+PR #168 descriptive CPUI context is only: rect Sun `0.567378/0.766182` vs CPUI
+`0.124197/0.153202`; rounded Sun `4.853615/5.159823` vs CPUI
+`1.169793/1.265489`; clip Sun `1.435097/1.556912` vs CPUI
+`0.193520/0.274119`, on a non-quiet host. Any correct bounded result would be
+matched rect/clip incremental Sun/Skia evidence only, never parity or
+superiority; here no timing acceptance exists.
+
+Explicit unknowns remain: host noise versus code-layout attribution; audit
+counters are unchanged-source deterministic counts rather than fresh profiling;
+native architectures other than this x86_64 host were not runtime-executed;
+LLVM was check-only; `wasm-gc`/`js`/`wasm` compiled and ran only the
+pure-MoonBit fallback, not the native kernel; Android manual proof builds/device
+runs were not executed here (only link obligations and native-stub assertions);
+balanced power mode was recorded as requested/observed; CI state is reported
+honestly in the PR body rather than claimed passed; item 610 remains
+`in_progress`.
