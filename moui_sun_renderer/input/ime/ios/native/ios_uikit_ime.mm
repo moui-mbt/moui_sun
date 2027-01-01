@@ -571,8 +571,8 @@ static CGRect moui_ios_ime_first_rect_for_character_range(
                                               actualRange:)];
   if (has_macos_style_selector) {
     NSRange actual = NSMakeRange(NSNotFound, 0);
-    CGRect rect = [responder firstRectForCharacterRange:range
-                                            actualRange:&actual];
+    CGRect rect = [(id)responder firstRectForCharacterRange:range
+                                                actualRange:&actual];
     if (actual_range != NULL) {
       *actual_range = actual;
     }
@@ -621,7 +621,7 @@ static CGRect moui_ios_ime_first_rect_for_character_range(
           selectedStart:(int32_t)selectedStart
              selectedEnd:(int32_t)selectedEnd;
 - (NSDictionary *)queryObservation;
- (CGRect)firstRectForCharacterRange:(NSRange)range
+- (CGRect)firstRectForCharacterRange:(NSRange)range
                          actualRange:(NSRangePointer)actualRange;
 @end
 
