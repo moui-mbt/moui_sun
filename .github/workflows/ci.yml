@@ -65,6 +65,7 @@ jobs:
         shell: bash
         run: |
           node --test tools/validate-release-closure.test.mjs
+          node --test scripts/run-macos-metal-shared-features-proof.test.mjs
           node --test tools/validate-wasm-browser-report.test.mjs
           node --test scripts/run-wasm-browser-smoke.test.mjs
           node --test tools/validate-wasm-webgpu-probe-report.test.mjs
@@ -903,12 +904,25 @@ jobs:
         timeout-minutes: 10
         run: node scripts/run-macos-smokes.mjs
 
+      - name: Run macOS Metal shared-features proof twice (fail-closed)
+        shell: bash
+        timeout-minutes: 10
+        run: node scripts/run-macos-metal-shared-features-proof.mjs
+
       - name: Upload macOS smoke evidence
         if: ${{ always() }}
         uses: actions/upload-artifact@v6
         with:
           name: moui-sun-macos-behavior-evidence
           path: MoUI-Sun/artifacts/macos-smokes/
+          if-no-files-found: warn
+
+      - name: Upload macOS Metal shared-features proof evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: moui-sun-macos-metal-shared-features-evidence
+          path: MoUI-Sun/artifacts/macos-metal-shared-features/
           if-no-files-found: warn
 
       - name: Upload macOS accessibility host evidence
