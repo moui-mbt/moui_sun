@@ -98,9 +98,17 @@ function Write-FailedReport {
 if ($env:OS -ne "Windows_NT") {
     Write-SkippedReport "SKIP: Windows UIA delivered-events build route requires Windows"
 }
-foreach ($tool in @("cl.exe", "link.exe", "lib.exe")) {
-    if (-not (Get-Command $tool -ErrorAction SilentlyContinue)) {
-        Write-SkippedReport "SKIP: MSVC build tools ($tool) are unavailable"
+$clCommand = Get-Command cl.exe -ErrorAction SilentlyContinue
+if (-not $clCommand) {
+    Write-SkippedReport "SKIP: MSVC build tools (cl.exe) are unavailable"
+}
+$msvcBinDir = Split-Path -Parent $clCommand.Source
+$clExe = Join-Path $msvcBinDir "cl.exe"
+$linkExe = Join-Path $msvcBinDir "link.exe"
+$libExe = Join-Path $msvcBinDir "lib.exe"
+foreach ($tool in @($clExe, $linkExe, $libExe)) {
+    if (-not (Test-Path -LiteralPath $tool)) {
+        Write-SkippedReport "SKIP: MSVC build tool is unavailable at $tool"
     }
 }
 
@@ -159,46 +167,46 @@ function Invoke-Native {
 }
 
 try {
-    Invoke-Native "Compiling shared pure-C host engine" "cl.exe" @(
+    Invoke-Native "Compiling shared pure-C host engine" $clExe @(
         "/nologo", "/std:c11", "/O2", "/W4", "/DWIN32_LEAN_AND_MEAN", "/DNOMINMAX",
         "/I$engineHdrDir", "/c", $engineSrc, "/Fo:$engineObj"
     )
-    Invoke-Native "Compiling Sun Windows UIA adapter" "cl.exe" @(
+    Invoke-Native "Compiling Sun Windows UIA adapter" $clExe @(
         "/nologo", "/std:c++17", "/EHsc", "/O2", "/W4", "/utf-8",
         "/DWIN32_LEAN_AND_MEAN", "/DNOMINMAX", "/D_CRT_SECURE_NO_WARNINGS",
         "/I$adapterHdrDir", "/I$engineHdrDir", "/I$eventsDir",
         "/c", $adapterSrc, "/Fo:$adapterObj"
     )
-    Invoke-Native "Compiling delivered-events host" "cl.exe" @(
+    Invoke-Native "Compiling delivered-events host" $clExe @(
         "/nologo", "/std:c++17", "/EHsc", "/O2", "/W4", "/utf-8",
         "/DWIN32_LEAN_AND_MEAN", "/DNOMINMAX", "/D_CRT_SECURE_NO_WARNINGS",
         "/I$eventsDir", "/I$engineHdrDir", "/I$adapterHdrDir",
         "/c", $hostSrc, "/Fo:$hostObj"
     )
-    Invoke-Native "Compiling separate UIA event client" "cl.exe" @(
+    Invoke-Native "Compiling separate UIA event client" $clExe @(
         "/nologo", "/std:c++17", "/EHsc", "/O2", "/W4", "/utf-8",
         "/DWIN32_LEAN_AND_MEAN", "/DNOMINMAX", "/D_CRT_SECURE_NO_WARNINGS",
         "/I$eventsDir", "/c", $clientSrc, "/Fo:$clientObj"
     )
-    Invoke-Native "Linking delivered-events host" "link.exe" @(
+    Invoke-Native "Linking delivered-events host" $linkExe @(
         "/nologo", "/SUBSYSTEM:CONSOLE", "/OUT:$hostExe",
         $engineObj, $adapterObj, $hostObj,
         "UIAutomationCore.lib", "OleAut32.lib", "Ole32.lib", "User32.lib",
         "Kernel32.lib", "Version.lib", "Advapi32.lib"
     )
-    Invoke-Native "Linking separate UIA event client" "link.exe" @(
+    Invoke-Native "Linking separate UIA event client" $linkExe @(
         "/nologo", "/SUBSYSTEM:CONSOLE", "/OUT:$clientExe",
         $clientObj,
         "UIAutomationCore.lib", "OleAut32.lib",
         "Ole32.lib", "User32.lib", "Kernel32.lib"
     )
-    Invoke-Native "Compiling adapter HWND regression" "cl.exe" @(
+    Invoke-Native "Compiling adapter HWND regression" $clExe @(
         "/nologo", "/std:c++17", "/EHsc", "/O2", "/W4", "/utf-8",
         "/DWIN32_LEAN_AND_MEAN", "/DNOMINMAX", "/D_CRT_SECURE_NO_WARNINGS",
         "/I$eventsDir", "/I$engineHdrDir", "/I$adapterHdrDir",
         "/c", $regressionSrc, "/Fo:$regressionObj"
     )
-    Invoke-Native "Linking adapter HWND regression" "link.exe" @(
+    Invoke-Native "Linking adapter HWND regression" $linkExe @(
         "/nologo", "/SUBSYSTEM:CONSOLE", "/OUT:$regressionExe",
         $engineObj, $adapterObj, $regressionObj,
         "UIAutomationCore.lib", "OleAut32.lib", "Ole32.lib", "User32.lib",
