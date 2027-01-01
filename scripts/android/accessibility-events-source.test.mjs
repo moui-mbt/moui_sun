@@ -43,8 +43,10 @@ test("harness AccessibilityService records real callback payloads with bounded s
   assert.ok(service.includes("public final class SunAccessibilityEventsService extends AccessibilityService"));
   assert.ok(service.includes("@Override\n  public void onServiceConnected()"));
   assert.ok(service.includes("super.onServiceConnected()"));
-  assert.ok(service.includes("info.setEventTypes(TARGET_EVENT_TYPES)"));
-  assert.ok(service.includes("info.setFlags(CONFIGURED_FLAGS)"));
+  assert.ok(service.includes("info.eventTypes = TARGET_EVENT_TYPES"));
+  assert.ok(service.includes("info.feedbackType = FEEDBACK_TYPE"));
+  assert.ok(service.includes("info.notificationTimeout = NOTIFICATION_TIMEOUT_MS"));
+  assert.ok(service.includes("info.flags = CONFIGURED_FLAGS"));
   assert.ok(service.includes("setServiceInfo(info)"));
   assert.ok(service.includes("MAX_RETAINED_RECORDS = 64"));
   assert.ok(
@@ -79,7 +81,7 @@ test("service metadata names only announcement and accessibility-focus event del
   );
   assert.ok(metadata.includes('android:accessibilityEventTypes="typeAnnouncement|typeViewAccessibilityFocused"'));
   assert.ok(metadata.includes('android:accessibilityFeedbackType="feedbackGeneric"'));
-  assert.ok(metadata.includes('android:accessibilityFlags="flagReportViewIds|flagRequestAccessibilityFocus"'));
+  assert.ok(metadata.includes('android:accessibilityFlags="flagReportViewIds"'));
   assert.ok(metadata.includes('android:canRetrieveWindowContent="false"'));
   assert.ok(metadata.includes('android:notificationTimeout="100"'));
 });
@@ -103,7 +105,9 @@ test("proof Activity posts real Android announcement/focus events and emits one 
   assert.ok(activity.includes("PUMP_TIMEOUT_MS = 10000L"));
   assert.ok(activity.includes("DELIVERY_TIMEOUT_MS = 10000L"));
   assert.ok(activity.includes("root.removeAllViews()"));
-  assert.ok(activity.includes("setContentView(null)"));
+  assert.ok(activity.includes("root.getParent()"));
+  assert.ok(activity.includes("removeView(root)"));
+  assert.ok(!activity.includes("setContentView(null)"));
   assert.ok(activity.includes("SunAccessibilityEventsService.clearObservation()"));
   assert.ok(activity.includes("retainedCallbackRecordCountAfterCleanup"));
   assert.ok(activity.includes("Log.i(rawTag(), report)"));

@@ -46,7 +46,7 @@ export const FORBIDDEN_CLAIM_FIELDS = [
 const EXPECTED_EVENT_TYPES = 49152;
 const EXPECTED_FEEDBACK_TYPE = 16;
 const EXPECTED_NOTIFICATION_TIMEOUT = 100;
-const EXPECTED_FLAGS = 272;
+const EXPECTED_FLAGS = 16;
 const EXPECTED_MAX_RETAINED_RECORDS = 64;
 const EXPECTED_BOUNDED_PUMP_TIMEOUT_MS = 10000;
 const EXPECTED_DELIVERY_TIMEOUT_MS = 10000;
@@ -363,7 +363,7 @@ function validateService(service, errors) {
     errors.push(`${prefix}.notificationTimeout is not 100`);
   }
   if (service.flags !== EXPECTED_FLAGS) {
-    errors.push(`${prefix}.flags is not reportViewIds|requestAccessibilityFocus`);
+    errors.push(`${prefix}.flags is not FLAG_REPORT_VIEW_IDS`);
   }
 }
 

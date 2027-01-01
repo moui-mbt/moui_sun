@@ -12,6 +12,8 @@ import android.os.Looper;
 import android.util.Log;
 import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
+import android.view.ViewParent;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityManager;
 import android.widget.Button;
@@ -388,7 +390,10 @@ public final class SunAccessibilityEventsProofActivity extends Activity {
     boolean uiCleared = runOnMainAndWait(() -> {
       try {
         root.removeAllViews();
-        setContentView(null);
+        ViewParent parent = root.getParent();
+        if (parent instanceof ViewGroup) {
+          ((ViewGroup) parent).removeView(root);
+        }
       } catch (Throwable error) {
         // Recorded through the detached-view facts below.
       }

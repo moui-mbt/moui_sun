@@ -159,7 +159,7 @@ node scripts/android/check-accessibility-events-proof.mjs artifacts/android/acce
   `android.accessibilityservice.AccessibilityService`, and
   `res/xml/accessibility_service_config.xml` (announcement plus
   accessibility-focus event types, `feedbackGeneric`,
-  `reportViewIds|requestAccessibilityFocus`, timeout `100` ms). It records
+  `flagReportViewIds`, timeout `100` ms). It records
   real `onAccessibilityEvent` callbacks (event type/name, text, content
   description, package name, class name, event time, ordering, callback
   errors) in bounded synchronized state capped at 64 retained records; it

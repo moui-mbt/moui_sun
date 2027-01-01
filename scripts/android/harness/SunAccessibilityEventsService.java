@@ -27,8 +27,7 @@ public final class SunAccessibilityEventsService extends AccessibilityService {
   public static final int FEEDBACK_TYPE =
       AccessibilityServiceInfo.FEEDBACK_GENERIC;
   public static final int CONFIGURED_FLAGS =
-      AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS
-          | AccessibilityServiceInfo.FLAG_REQUEST_ACCESSIBILITY_FOCUS;
+      AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS;
   public static final int NOTIFICATION_TIMEOUT_MS = 100;
   public static final int MAX_RETAINED_RECORDS = 64;
 
@@ -137,10 +136,10 @@ public final class SunAccessibilityEventsService extends AccessibilityService {
     try {
       AccessibilityServiceInfo info = getServiceInfo();
       if (info != null) {
-        info.setEventTypes(TARGET_EVENT_TYPES);
-        info.setFeedbackType(FEEDBACK_TYPE);
-        info.setNotificationTimeout(NOTIFICATION_TIMEOUT_MS);
-        info.setFlags(CONFIGURED_FLAGS);
+        info.eventTypes = TARGET_EVENT_TYPES;
+        info.feedbackType = FEEDBACK_TYPE;
+        info.notificationTimeout = NOTIFICATION_TIMEOUT_MS;
+        info.flags = CONFIGURED_FLAGS;
         setServiceInfo(info);
         applied = true;
       }

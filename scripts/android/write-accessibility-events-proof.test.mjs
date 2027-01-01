@@ -70,7 +70,7 @@ function passedObservation(announcementTime, focusTime) {
       eventTypes: 49152,
       feedbackType: 16,
       notificationTimeout: 100,
-      flags: 272,
+      flags: 16,
     },
     posting: {
       announcementRoute: "android.view.View.announceForAccessibility",
