@@ -5,7 +5,11 @@ and GLES backends, offscreen visual proofs for Vulkan, GLES, and D3D12, and a
 shared backend-neutral proof contract covering strokes, rectangular clip,
 affine transform, nested opacity, and proof-only RGBA8 texture upload/composite
 are checked in; historical merged-main CI run `50534867927` observed repeat-identical
-checksums for the 11 accepted shared D3D12 scenes on Windows. A backend-neutral
+checksums for the 11 accepted shared D3D12 scenes on Windows, and PR CI run
+`53075719699` (Windows job `164353507489`, head `60653ca`) observed all 19 shared
+D3D12 fixtures repeat-identically on WARP, including the five shared stroke
+fixtures, whose checksums and non-clear counts exactly match the recorded Vulkan
+and GLES values. A backend-neutral
 native-window presentation contract (`GpuPresentationTarget` / `GpuPresenter`,
 deterministic report validator, and one-shot CPU fallback) plus internal
 virtual-window swapchain routes for Vulkan/X11, GLES/EGL X11, and D3D12
@@ -21,9 +25,12 @@ public `DrawImage` frames are implemented on Vulkan, GLES, and D3D12 and
 locally proved on Vulkan/GLES llvmpipe; PR CI run `52866660871` (Windows job
 `163661522973`, artifact `18289495653`) observed both shared image fixtures
 repeat-identically on Windows WARP. Atlas/cache lifecycle, async delivery,
-transformed texture draws, images beyond two, rounded/path clips, D3D12
-strokes, physical-desktop L3, real-display resize timing, hardware-adapter
-D3D12 evidence, and remaining GPU command families remain open.
+transformed texture draws, images beyond two, rounded/path clips, physical-desktop
+L3, real-display resize timing, hardware-adapter D3D12 evidence, and remaining
+public GPU command families remain open; GPU remains partial. The overall
+conclusion of run `53075719699` was `failure` because its Android emulator job
+failed presentation, not because of a D3D12 regression, and that Android failure
+is recorded honestly rather than as a pass or SKIP-as-pass.
 
 Sun keeps the existing CPU/softbuffer path on Linux and Windows. Production
 presentation comes from the MoUI host's `HostSurface.cpu_present` /
@@ -135,30 +142,46 @@ hardware and the existing MoUI native-surface capability.
   available.
 - The D3D12 proof uses the same shared 76-byte visual wire geometry and renders
   a deterministic 32x32 clear, rect, rounded rect, two-stop linear gradient,
-  and two-stop radial gradient scene. Its shared feature pass gate-audits all 16
-  backend-neutral fixtures: the five stroke fixtures report
-  `gate-rejected-cpu-fallback`, while the five fill fixtures, rectangular
-  clip/transform/opacity fixtures, and proof-only texture path render and
-  repeat-check when the Windows runtime device is ready. Historical merged-main CI run
-  `50534867927` observed `12/12` D3D12 package tests and repeat-identical
-  checksums for all 11 accepted shared scenes, matching GLES; local Linux runs
-  compile the portable shim and report an explicit loader-missing `SKIP:`.
+  and two-stop radial gradient scene. Its shared feature pass gate-audits all 19
+  backend-neutral shared fixtures, including the five stroke fixtures accepted
+  through the existing mode-1 visual wire geometry. PR CI run `53075719699`
+  (Windows job `164353507489`, head `60653ca`) observed all 19 fixtures `passed`
+  and repeat-identical on WARP under boundary
+  `offscreen-warp-not-physical-desktop-L3`; the five stroke results were
+  `stroke_rect` 816 non-clear pixels/FNV-1a64 `2479298538802297477`,
+  `stroke_rounded_rect` 664/`17467140342602808685`,
+  `stroke_rounded_rect_brush_solid` 832/`9000933066968507829`,
+  `stroke_rounded_rect_brush_linear` 832/`587507862511133733`, and
+  `stroke_rounded_rect_brush_radial` 520/`60727741960030949`, each with four
+  representative pixel probes and byte-identical repeat frames. Historical
+  merged-main CI run `50534867927` observed `12/12` D3D12 package tests and
+  repeat-identical checksums for all 11 accepted shared scenes, matching GLES;
+  local Linux runs compile the portable shim and report an explicit
+  loader-missing `SKIP:` with boundary `offscreen-d3d12-not-run-on-host`, so the
+  local D3D12 runtime is unobserved.
 - D3D12 gates frames carrying platform views or overlays and rejects
-  unsupported commands. The accepted subset is clear, axis-aligned rect,
-  rounded rect, two-stop gradient brush fills, bounded one- or two-image
-  public `DrawImage` frames, and the rectangular clip/transform/opacity scope
-  stack; brush fills accept only solid or two-stop linear/radial payloads,
-  and strokes, `StopsGradient` multi-stop/conic brushes, images beyond two,
-  duplicate/identical or missing/undecodable sources, malformed wire records,
-  and the remaining commands route to the one-shot CPU companion. The shared
-  `draw_image_stretch` fixture was observed repeat-identically on WARP in
-  Windows CI run `52182382860`, job `161362664626`. PR CI run `52866660871`
+  unsupported commands. The accepted subset is clear, axis-aligned
+  `FillRect`/`StrokeRect`, rounded-rect `FillRoundedRect`/`StrokeRoundedRect`,
+  brush fills and strokes with solid or two-stop linear/radial payloads,
+  `DrawShadow`, bounded one- or two-image public `DrawImage` frames, and the
+  rectangular clip/transform/opacity scope stack. `StrokeRect`,
+  `StrokeRoundedRect`, and `StrokeRoundedRectBrush` with solid or two-stop
+  linear/radial brushes are accepted exactly; `StopsGradient` multi-stop/conic
+  brush payloads (including stroke brushes), images beyond two,
+  duplicate/identical or missing/undecodable sources, text beyond the bounded
+  single run on one atlas page, paths, layers, retained layers, filters, shader
+  effects, rounded/path clips, malformed wire records, platform views, overlays,
+  and the remaining commands route to the one-shot CPU companion. PR CI run
+  `53075719699` observed all 19 shared fixtures repeat-identically on WARP with
+  matching recorded Vulkan/GLES checksums for the five stroke fixtures. The
+  shared `draw_image_stretch` fixture was observed repeat-identically on WARP
+  in Windows CI run `52182382860`, job `161362664626`; PR CI run `52866660871`
   (Windows job `163661522973`, artifact `18289495653`) observed both image
   fixtures repeat-identically on WARP with matching Linux Vulkan/GLES
-  checksums and counters. RGBA8 upload/composite also remains
-  available in the internal proof path. The capability
-  catalog keeps only Rect, RoundedRect, and Gradient supported,
-  Clip/Transform/Opacity/Image partial, and the rest gap.
+  checksums and counters. RGBA8 upload/composite also remains available in the
+  internal proof path. The capability catalog keeps only Rect, RoundedRect, and
+  Gradient supported, Clip/Transform/Opacity/Image/Text/Shadow partial, and the
+  rest gap.
 - GLES gates unsupported commands and frames carrying platform views or an
   overlay. Bounded one- or two-image public `DrawImage` frames are accepted
   with independent native textures; the single-image legacy path remains
@@ -267,6 +290,24 @@ hardware and the existing MoUI native-surface capability.
   swapchain produces compile-only route evidence with
   `compile-only-no-runtime-evidence` and an explicit
   `SKIP: swapchain-unsupported: ...` rather than a runtime observation.
+- Current-tree PR CI run `53075719699` (head `60653ca`, Windows job
+  `164353507489`, steps 32 `Run D3D12 proof smoke` and 34 `Upload Windows
+  behavior evidence` succeeded; artifact `moui-sun-windows-behavior-evidence`
+  id `18375187807`, 17004 bytes, created `2027-01-01T02:30:53Z`) observed
+  26/26 D3D12 package tests and 2/2 D3D12 smoke tests. Its report recorded
+  adapter `warp`, device `Microsoft Basic Render Driver` (vendor `0x1414`,
+  device `0x008c`, feature level `11.0`) under boundary
+  `offscreen-warp-not-physical-desktop-L3`: legacy proof 436 non-clear pixels
+  and repeat-identical FNV-1a64 `17774717492367158877`; all 19 shared fixtures
+  `passed` with repeat-identical checksums, including the five stroke fixtures
+  whose checksums and non-clear counts exactly match the recorded Vulkan/GLES
+  shared fixture values. The PR run's overall conclusion was `failure` because
+  Android job `164353507503` step 20 failed after booting software-TCG in 474s
+  and reaching PackageManager ready: `native ANativeWindow presentation
+  returned status 4`, presented/PixelCopy checksums were `0` versus expected
+  `2412021406753178770`, readback dimensions were `0x0` versus `96x64`, and
+  boundary was `android-emulator-software-tcg-not-physical-device-L3`. This is
+  an honest Android runtime failure, not a pass or SKIP-as-pass.
 - Historical merged-main CI run `50534867927` (Windows job `155929363640` at commit
   `f3d0b75`) observed `12/12` D3D12 package tests and a passing D3D12 WARP run
   on `Microsoft Basic Render Driver`
@@ -359,12 +400,14 @@ and native-window presentation criteria are represented by the checked-in
 tests, including the 19-fixture shared proof (15 visual fixtures, `shadow`,
 bounded one- and two-image public `DrawImage`, and internal texture/composite),
 GLES/Android compile/link evidence, D3D12 Windows WARP offscreen
-evidence for the legacy proof plus the historical 11 accepted shared scenes,
-and virtual-window presentation proofs for Vulkan/X11, GLES/EGL X11, and D3D12
-hidden HWND. The bounded 1-2 image subset is implemented on Vulkan, GLES, and
-D3D12 and locally proved on llvmpipe Vulkan/GLES; both image fixtures were also
-observed repeat-identically on Windows WARP in PR CI run `52866660871` (Windows
-job `163661522973`, artifact `18289495653`).
+evidence for the legacy proof plus all 19 shared fixtures on the current tree
+(including the five shared stroke fixtures observed in PR CI run `53075719699`),
+historical 11 accepted shared scenes, and virtual-window presentation proofs
+for Vulkan/X11, GLES/EGL X11, and D3D12 hidden HWND. The bounded 1-2 image
+subset is implemented on Vulkan, GLES, and D3D12 and locally proved on
+llvmpipe Vulkan/GLES; both image fixtures were also observed repeat-identically
+on Windows WARP in PR CI run `52866660871` (Windows job `163661522973`,
+artifact `18289495653`).
 Golden/parity comparison against CPU, performance parity, a physical GPU
 budget, physical-desktop L3, real-display resize/present timing,
 hardware-adapter D3D12 evidence beyond WARP, Android runtime evidence, macOS

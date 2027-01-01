@@ -72,6 +72,143 @@ test("the checked-in matrix is valid and covers the catalog exactly", () => {
   );
 });
 
+test("D3D12 proof gate accepts exactly the shared stroke set and rejects unsupported strokes and commands", () => {
+  const d3d12 = matrix.d3d12Evidence;
+  assert.deepEqual(d3d12.gateRejectedProofFeatures, []);
+  assert.deepEqual(d3d12.gateAcceptedProofFeatures, [
+    "fill_rect",
+    "fill_rounded_rect",
+    "fill_rounded_rect_brush_solid",
+    "fill_rounded_rect_brush_linear",
+    "fill_rounded_rect_brush_radial",
+    "stroke_rect",
+    "stroke_rounded_rect",
+    "stroke_rounded_rect_brush_solid",
+    "stroke_rounded_rect_brush_linear",
+    "stroke_rounded_rect_brush_radial",
+    "rect_clip",
+    "clip_under_transform",
+    "affine_transform",
+    "opacity_nested",
+    "nested_opacity_transform",
+    "shadow",
+    "texture_composite",
+    "draw_image_stretch",
+    "draw_image_two_stretch",
+  ]);
+  assert.ok(d3d12.provenCommands.includes("StrokeRect"));
+  assert.ok(d3d12.provenCommands.includes("StrokeRoundedRect"));
+  assert.ok(d3d12.provenCommands.includes("StrokeRoundedRectBrush"));
+  assert.ok(
+    d3d12.gateRejectedCommands.some(command =>
+      command.includes("StopsGradient multi-stop/conic brushes (FillRoundedRectBrush/StrokeRoundedRectBrush)"),
+    ),
+  );
+  assert.ok(d3d12.gateRejectedCommands.some(command => command === "DrawPath"));
+  assert.ok(d3d12.gateRejectedCommands.some(command => command === "DrawShaderEffect"));
+  assert.ok(d3d12.gateRejectedCommands.some(command => command.includes("PushRoundedClip/PopRoundedClip")));
+  assert.ok(d3d12.gateRejectedCommands.some(command => command.includes("PushLayer/PopLayer")));
+  assert.ok(d3d12.gateRejectedCommands.some(command => command.includes("PushFilter/PopFilter")));
+  assert.ok(d3d12.gateRejectedCommands.some(command => command.includes("platform views and overlays")));
+});
+
+test("D3D12 current-tree proof records observed WARP stroke values matching Vulkan and GLES baselines", () => {
+  const d3d12 = matrix.d3d12Evidence;
+  const run = d3d12.observedWindowsRun;
+  const strokeFixtures = [
+    "stroke_rect",
+    "stroke_rounded_rect",
+    "stroke_rounded_rect_brush_solid",
+    "stroke_rounded_rect_brush_linear",
+    "stroke_rounded_rect_brush_radial",
+  ];
+  assert.equal(run.status, "passed");
+  assert.equal(run.headSha, "60653ca328815d0311c0c5449e091a26b7d8303f");
+  assert.equal(run.runId, 53075719699);
+  assert.equal(run.jobId, 164353507489);
+  assert.equal(run.runConclusion, "failure");
+  assert.equal(run.jobConclusion, "success");
+  assert.deepEqual(run.artifact, {
+    id: 18375187807,
+    name: "moui-sun-windows-behavior-evidence",
+    sizeBytes: 17004,
+    createdAt: "2027-01-01T02:30:53Z",
+  });
+  assert.deepEqual(run.steps.smoke, {
+    number: 32,
+    name: "Run D3D12 proof smoke",
+    conclusion: "success",
+  });
+  assert.deepEqual(run.steps.upload, {
+    number: 34,
+    name: "Upload Windows behavior evidence",
+    conclusion: "success",
+  });
+  assert.deepEqual(run.packageTests, { passed: 26, total: 26 });
+  assert.deepEqual(run.d3d12SmokeTests, { passed: 2, total: 2 });
+  assert.deepEqual(run.windowsSmokeChecks, { passed: 13, total: 13 });
+  assert.equal(run.adapter, "warp");
+  assert.equal(run.device, "Microsoft Basic Render Driver");
+  assert.equal(run.vendor, "0x1414");
+  assert.equal(run.deviceId, "0x008c");
+  assert.equal(run.featureLevel, "11.0");
+  assert.equal(run.evidenceBoundary, "offscreen-warp-not-physical-desktop-L3");
+  assert.equal(run.nonClearPixelCount, 436);
+  assert.equal(run.fnv1a64, "17774717492367158877");
+  assert.equal(run.repeatFnv1a64, run.fnv1a64);
+  assert.equal(run.repeatBytesIdentical, true);
+  for (const fixture of strokeFixtures) {
+    const observed = run.sharedFeatureChecksums[fixture];
+    const vulkan = matrix.vulkanEvidence.localLlvmPipeRun.sharedFeatureChecksums[fixture];
+    const gles = matrix.glesEvidence.localLlvmPipeRun.sharedFeatureChecksums[fixture];
+    assert.ok(observed, `${fixture} must be recorded in the current Windows run`);
+    assert.equal(observed.repeatIdentical, true, `${fixture} must repeat identically`);
+    assert.equal(observed.repeatStable, true, `${fixture} must have stable repeat flags`);
+    assert.equal(observed.probeCount, 4, `${fixture} must record four probes`);
+    assert.ok(observed.nonClearPixelCount > 0, `${fixture} must have non-clear pixels`);
+    assert.equal(observed.fnv1a64, vulkan.fnv1a64, `${fixture} checksum must match Vulkan`);
+    assert.equal(observed.nonClearPixelCount, vulkan.nonClearPixelCount, `${fixture} non-clear count must match Vulkan`);
+    assert.equal(observed.fnv1a64, gles.fnv1a64, `${fixture} checksum must match GLES`);
+    assert.equal(observed.nonClearPixelCount, gles.nonClearPixelCount, `${fixture} non-clear count must match GLES`);
+    assert.equal(vulkan.repeatIdentical, true);
+    assert.equal(gles.repeatIdentical, true);
+  }
+  assert.equal(run.sharedFeatureChecksums.draw_image_stretch.imageCount, 1);
+  assert.equal(run.sharedFeatureChecksums.draw_image_stretch.slotCount, 1);
+  assert.equal(run.sharedFeatureChecksums.draw_image_stretch.probeCount, 5);
+  assert.equal(run.sharedFeatureChecksums.draw_image_two_stretch.imageCount, 2);
+  assert.equal(run.sharedFeatureChecksums.draw_image_two_stretch.slotCount, 2);
+  assert.equal(run.sharedFeatureChecksums.draw_image_two_stretch.probeCount, 6);
+  assert.equal(run.sharedFeatureChecksums.draw_image_stretch.fnv1a64, "10335227934734836773");
+  assert.equal(run.sharedFeatureChecksums.draw_image_two_stretch.fnv1a64, "2217747097984697381");
+});
+
+test("D3D12 historical merged-main rejection is preserved separately from the current-tree acceptance", () => {
+  const historical = matrix.d3d12Evidence.historicalObservedWindowsRun;
+  assert.equal(historical.scope, "historical-merged-main-not-current-tree");
+  assert.equal(historical.headSha, "f3d0b7506622a66a8ea6f0bdf5d1a69954c45c7f");
+  assert.equal(historical.runId, 50534867927);
+  assert.equal(historical.jobId, 155929363640);
+  assert.equal(historical.status, "passed");
+  assert.equal(historical.adapter, "warp");
+  assert.equal(historical.evidenceBoundary, "offscreen-warp-not-physical-desktop-L3");
+  assert.equal(historical.nonClearPixelCount, 436);
+  assert.equal(historical.fnv1a64, "17774717492367158877");
+  assert.equal(historical.repeatBytesIdentical, true);
+  for (const fixture of [
+    "stroke_rect",
+    "stroke_rounded_rect",
+    "stroke_rounded_rect_brush_solid",
+    "stroke_rounded_rect_brush_linear",
+    "stroke_rounded_rect_brush_radial",
+  ]) {
+    assert.equal(historical.sharedFeatureChecksums[fixture], undefined);
+  }
+  assert.equal(matrix.d3d12Evidence.proofScene.includes("five strokes gate-rejected-cpu-fallback"), true);
+  assert.ok(matrix.platforms.find(platform => platform.id === "windows").route.includes("all 19 shared fixtures passed repeat-identically"));
+  assert.ok(matrix.platforms.find(platform => platform.id === "android").route.includes("native ANativeWindow presentation returned status 4"));
+});
+
 test("the matrix is 17 capabilities across the six target platforms", () => {
   assert.equal(matrix.capabilities.length, 17);
   assert.deepEqual(matrix.platforms.map(platform => platform.id), PLATFORM_IDS);
