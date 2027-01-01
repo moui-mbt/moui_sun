@@ -793,8 +793,24 @@ command, and a test or case name.
   exist, with explicit SKIPs otherwise. Historical runtime probes from merged-main CI run
   `50534867927` and pre-rebase PR #37 CI run `50657952269` report macOS and
   Windows code `1` available without an inspector or screen reader, and Linux
-  code `2` unavailable because `atspi_init` returned 2. No accessibility inspector or screen-reader
-  interaction has been observed, announcement/focus behavior is limited to
+  code `2` unavailable because `atspi_init` returned 2. A bounded local Linux
+  AT-SPI2 query, action, and live delivered-event observation was recorded on
+  2027-01-01 under Xvfb and a private D-Bus session across two independent
+  double-run probe invocations (four sessions): a separate Atspi client
+  registered a listener on the verified private accessibility bus before action,
+  observed the deterministic probe tree, invoked button `click` (`Clicks the
+  button`), and received normalized probe-label
+  `object:property-change:accessible-name` and Text delete/insert events
+  matching `Probe status: idle` -> `Probe status: activated` (gate count `2`,
+  unrelated `0`, polling inference false); no `object:state-changed` or focus
+  event was delivered. Normalized observations repeated identically with
+  FNV-1a64 checksum `8419143321331506454` under boundary
+  `xvfb-private-dbus-atspi2-round-trip-and-event-delivery-not-physical-desktop-not-screen-reader-certification`;
+  legacy 2026-12-30 query/action-only evidence remains at checksum
+  `8842732024795042871`. No accessibility inspector, screen-reader interaction
+  or certification, delivered screen-reader announcement, OS focus delivery,
+  or physical-desktop L3 has been observed, announcement/focus behavior is
+  limited to
   compiled/tested routes, and iOS UIKit, Android accessibility, and HarmonyOS
   ArkUI bridges remain future work.
 - MoUI/Sun IME is `partial`: the portable composition core, shared pure-C host

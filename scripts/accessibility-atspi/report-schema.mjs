@@ -2,6 +2,8 @@ export const REPORT_SCHEMA_VERSION = 1;
 export const REPORT_KIND = "moui-sun-accessibility-atspi-roundtrip";
 export const RUN_KIND = "moui-sun-accessibility-atspi-roundtrip-run";
 export const EVIDENCE_BOUNDARY =
+  "xvfb-private-dbus-atspi2-round-trip-and-event-delivery-not-physical-desktop-not-screen-reader-certification";
+export const LEGACY_EVIDENCE_BOUNDARY =
   "xvfb-private-dbus-atspi2-round-trip-not-physical-desktop-not-screen-reader-certification";
 export const CHECKSUM_ALGORITHM = "fnv1a64";
 export const WINDOW_TITLE = "MoUI Sun AT-SPI Probe";
@@ -25,10 +27,37 @@ export const OBSERVATION_KEYS = Object.freeze([
   "buttonAction",
   "stateChange",
   "events",
+  "unrelatedEvents",
+  "eventListener",
+  "eventObservationUsed",
+  "flags",
+]);
+export const LEGACY_OBSERVATION_KEYS = Object.freeze([
+  "versions",
+  "environment",
+  "processSeparation",
+  "discovery",
+  "tree",
+  "buttonAction",
+  "stateChange",
+  "events",
   "eventObservationUsed",
   "flags",
 ]);
 export const CLAIM_KEYS = Object.freeze([
+  "platformAccessibilityRoundtripObserved",
+  "deliveredAccessibilityEventsObserved",
+  "screenReaderCertified",
+  "screenReaderInteractionObserved",
+  "dedicatedAccessibilityInspectorAppObserved",
+  "physicalDesktopL3Observed",
+  "mobileBridgeObserved",
+  "macosWindowsRuntimeRoundTripObserved",
+  "timingClaimed",
+  "gatePassClaimed",
+  "superiorityClaimed",
+]);
+export const LEGACY_CLAIM_KEYS = Object.freeze([
   "platformAccessibilityRoundtripObserved",
   "screenReaderCertified",
   "screenReaderInteractionObserved",
@@ -66,6 +95,7 @@ export const SKIP_STAGES = Object.freeze([
   "bridge",
   "app-discovery",
   "action-invocation",
+  "event-delivery",
 ]);
 export const NODE_KEYS = Object.freeze([
   "path",
@@ -230,6 +260,19 @@ export const STATE_CHANGE_KEYS = Object.freeze([
 export const FLAG_KEYS = CLAIM_KEYS;
 export const REQUIRED_BOUNDARY_FLAGS = Object.freeze({
   platformAccessibilityRoundtripObserved: true,
+  deliveredAccessibilityEventsObserved: true,
+  screenReaderCertified: false,
+  screenReaderInteractionObserved: false,
+  dedicatedAccessibilityInspectorAppObserved: false,
+  physicalDesktopL3Observed: false,
+  mobileBridgeObserved: false,
+  macosWindowsRuntimeRoundTripObserved: false,
+  timingClaimed: false,
+  gatePassClaimed: false,
+  superiorityClaimed: false,
+});
+export const LEGACY_REQUIRED_BOUNDARY_FLAGS = Object.freeze({
+  platformAccessibilityRoundtripObserved: true,
   screenReaderCertified: false,
   screenReaderInteractionObserved: false,
   dedicatedAccessibilityInspectorAppObserved: false,
@@ -243,6 +286,83 @@ export const REQUIRED_BOUNDARY_FLAGS = Object.freeze({
 export const CLEAR_BOUNDARY_FLAGS = Object.freeze(
   Object.fromEntries(CLAIM_KEYS.map(key => [key, false])),
 );
+export const LEGACY_CLEAR_BOUNDARY_FLAGS = Object.freeze(
+  Object.fromEntries(LEGACY_CLAIM_KEYS.map(key => [key, false])),
+);
+export const EVENT_TYPES = Object.freeze([
+  "object:property-change",
+  "object:state-changed",
+  "object:text-changed",
+]);
+export const EVENT_REGISTRATION_TYPES = Object.freeze([
+  "object:property-change:accessible-name",
+  "object:state-changed",
+  "object:text-changed",
+]);
+export const REQUIRED_EVENT_REGISTRATIONS = Object.freeze([
+  "object:property-change:accessible-name",
+  "object:text-changed",
+]);
+export const EVENT_TEXT_CHANGE_DETAILS = Object.freeze(["delete", "insert"]);
+export const EVENT_PROPERTY_NAMES = Object.freeze(["accessible-name"]);
+export const EVENT_STATE_DETAILS = Object.freeze(STATE_ORDER);
+export const EVENT_SOURCE_SCOPES = Object.freeze([
+  "probe-label",
+  "probe-app-unrelated",
+  "outside-probe-app",
+  "unattributed",
+]);
+export const EVENT_LISTENER_IMPLEMENTATION =
+  "Atspi.EventListener.new(callback)+register(eventType)";
+export const EVENT_LISTENER_BUS =
+  "atspi2-accessibility-bus-from-org.a11y.Bus.GetAddress";
+export const EVENT_KEY_KEYS = Object.freeze([
+  "type",
+  "eventType",
+  "detail",
+  "propertyName",
+  "source",
+  "payload",
+]);
+export const EVENT_SOURCE_KEYS = Object.freeze([
+  "scope",
+  "accessibleRoot",
+  "treePath",
+  "roleId",
+]);
+export const EVENT_PAYLOAD_KEYS = Object.freeze([
+  "value",
+  "accessibleName",
+  "accessibleText",
+  "changeKind",
+  "offset",
+  "length",
+]);
+export const EVENT_LISTENER_KEYS = Object.freeze([
+  "implementation",
+  "registeredBeforeAction",
+  "registrationStatus",
+  "requiredEventTypes",
+  "allRequiredRegistrationsAccepted",
+  "listenerBus",
+  "listenerBusVerified",
+  "pollingInferenceUsed",
+  "rawEventCount",
+  "scopedEventCount",
+  "unrelatedEventCount",
+  "callbackErrorCount",
+  "gateSatisfied",
+  "gateEventCount",
+  "matchingEventTypes",
+]);
+export const EVENT_REGISTRATION_KEYS = Object.freeze([
+  "eventType",
+  "registered",
+]);
+export const EVENT_GATE_TYPES = Object.freeze([
+  "object:property-change:accessible-name",
+  "object:text-changed:insert",
+]);
 
 export function canonicalJson(value) {
   if (value === null) {

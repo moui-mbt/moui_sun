@@ -4,18 +4,111 @@ import {
   COMMAND,
   DBUS_WRAPPER,
   EVIDENCE_BOUNDARY,
+  EVENT_LISTENER_BUS,
+  EVENT_LISTENER_IMPLEMENTATION,
   GET_ADDRESS_METHOD,
   LABEL_TEXT_AFTER,
   LABEL_TEXT_BEFORE,
+  LEGACY_CLEAR_BOUNDARY_FLAGS,
+  LEGACY_EVIDENCE_BOUNDARY,
+  LEGACY_REQUIRED_BOUNDARY_FLAGS,
   REPORT_KIND,
   REPORT_SCHEMA_VERSION,
   REQUIRED_BOUNDARY_FLAGS,
+  REQUIRED_EVENT_REGISTRATIONS,
   XVFB_SCREEN,
   XVFB_WRAPPER,
   observationChecksum,
 } from "../../scripts/accessibility-atspi/report-schema.mjs";
 
 const clone = value => structuredClone(value);
+
+const labelSource = {
+  scope: "probe-label",
+  accessibleRoot: "0",
+  treePath: "0/0/1",
+  roleId: "label",
+};
+
+function deliveredEvents() {
+  return [
+    {
+      type: "object:property-change",
+      eventType: "object:property-change:accessible-name",
+      detail: "accessible-name",
+      propertyName: "accessible-name",
+      source: clone(labelSource),
+      payload: {
+        value: LABEL_TEXT_AFTER,
+        accessibleName: LABEL_TEXT_AFTER,
+        accessibleText: LABEL_TEXT_AFTER,
+        changeKind: "accessible-name",
+        offset: null,
+        length: null,
+      },
+    },
+    {
+      type: "object:text-changed",
+      eventType: "object:text-changed:delete",
+      detail: "delete",
+      propertyName: null,
+      source: clone(labelSource),
+      payload: {
+        value: LABEL_TEXT_BEFORE,
+        accessibleName: LABEL_TEXT_AFTER,
+        accessibleText: LABEL_TEXT_AFTER,
+        changeKind: "delete",
+        offset: 0,
+        length: LABEL_TEXT_BEFORE.length,
+      },
+    },
+    {
+      type: "object:text-changed",
+      eventType: "object:text-changed:insert",
+      detail: "insert",
+      propertyName: null,
+      source: clone(labelSource),
+      payload: {
+        value: LABEL_TEXT_AFTER,
+        accessibleName: LABEL_TEXT_AFTER,
+        accessibleText: LABEL_TEXT_AFTER,
+        changeKind: "insert",
+        offset: 0,
+        length: LABEL_TEXT_AFTER.length,
+      },
+    },
+  ];
+}
+
+function eventListenerObservation() {
+  return {
+    implementation: EVENT_LISTENER_IMPLEMENTATION,
+    registeredBeforeAction: true,
+    registrationStatus: [
+      {
+        eventType: "object:property-change:accessible-name",
+        registered: true,
+      },
+      { eventType: "object:state-changed", registered: true },
+      { eventType: "object:text-changed", registered: true },
+    ],
+    requiredEventTypes: [...REQUIRED_EVENT_REGISTRATIONS],
+    allRequiredRegistrationsAccepted: true,
+    listenerBus: EVENT_LISTENER_BUS,
+    listenerBusVerified: true,
+    pollingInferenceUsed: false,
+    rawEventCount: 3,
+    scopedEventCount: 3,
+    unrelatedEventCount: 0,
+    callbackErrorCount: 0,
+    gateSatisfied: true,
+    gateEventCount: 2,
+    matchingEventTypes: [
+      "object:property-change:accessible-name",
+      "object:text-changed:insert",
+    ],
+  };
+}
 
 export function makeObservation() {
   const node = overrides => ({
@@ -182,11 +275,23 @@ export function makeObservation() {
         "focusable",
       ],
     },
-    events: [],
-    eventObservationUsed: false,
+    events: deliveredEvents(),
+    unrelatedEvents: [],
+    eventListener: eventListenerObservation(),
+    eventObservationUsed: true,
     flags: clone(REQUIRED_BOUNDARY_FLAGS),
   };
   return observations;
+}
+
+export function makeLegacyObservation() {
+  const observation = makeObservation();
+  delete observation.unrelatedEvents;
+  delete observation.eventListener;
+  observation.events = [];
+  observation.eventObservationUsed = false;
+  observation.flags = clone(LEGACY_REQUIRED_BOUNDARY_FLAGS);
+  return observation;
 }
 
 export function makeSessionResult({
@@ -198,7 +303,7 @@ export function makeSessionResult({
   cleanupComplete = true,
   status = "passed",
   stage = null,
-  reason = "observed AT-SPI2 query, button click action, and label accessible name/text change from a separate client process",
+  reason = "observed AT-SPI2 query, button click action, label accessible name/text change, and live delivered accessibility events from a separate client process",
 } = {}) {
   const sessionBusAddress = `unix:path=/tmp/dbus-fixture-${display.slice(1)}`;
   return {
@@ -208,7 +313,11 @@ export function makeSessionResult({
     reason,
     display,
     runtimeDir,
-    observation: status === "passed" ? clone(observation) : null,
+    observation:
+      status === "passed" ||
+      (status === "skipped" && stage === "event-delivery")
+        ? clone(observation)
+        : null,
     sessionEnvironment: {
       display,
       sessionBusAddress,
@@ -272,7 +381,7 @@ export function makePassedReport({
     runId,
     stage: null,
     reason:
-      "observed AT-SPI2 query, button click action, and label accessible name/text change from a separate client process",
+      "observed AT-SPI2 query, button click action, label accessible name/text change, and live delivered accessibility events from a separate client process",
     command: COMMAND,
     environment: {
       platform: "linux",
@@ -319,6 +428,28 @@ export function makePassedReport({
   };
 }
 
+export function makeLegacyPassedReport(options = {}) {
+  const report = makePassedReport({
+    ...options,
+    observation: options.observation ?? makeLegacyObservation(),
+  });
+  report.observation.flags = clone(LEGACY_REQUIRED_BOUNDARY_FLAGS);
+  report.evidenceBoundary = LEGACY_EVIDENCE_BOUNDARY;
+  report.claims = clone(LEGACY_REQUIRED_BOUNDARY_FLAGS);
+  report.checksum = observationChecksum(report.observation);
+  return report;
+}
+
+export function makePartialEventSkippedReport(options = {}) {
+  const report = makeLegacyPassedReport(options);
+  report.status = "skipped";
+  report.stage = "event-delivery";
+  report.reason =
+    options.reason ??
+    "SKIP: live AT-SPI2 event delivery blocked: no delivered probe-label event causally matched the idle-to-activated accessible name/text change";
+  return report;
+}
+
 export function makeSkippedReport({
   stage = "display",
   reason = "SKIP: Xvfb display could not be started or opened under xvfb-run",
@@ -329,7 +460,7 @@ export function makeSkippedReport({
     schemaVersion: REPORT_SCHEMA_VERSION,
     kind: REPORT_KIND,
     status: "skipped",
-    evidenceBoundary: EVIDENCE_BOUNDARY,
+    evidenceBoundary: LEGACY_EVIDENCE_BOUNDARY,
     generatedAt,
     runId,
     stage,
@@ -339,8 +470,6 @@ export function makeSkippedReport({
     observation: null,
     checksumAlgorithm: CHECKSUM_ALGORITHM,
     checksum: null,
-    claims: Object.fromEntries(
-      Object.keys(REQUIRED_BOUNDARY_FLAGS).map(key => [key, false]),
-    ),
+    claims: clone(LEGACY_CLEAR_BOUNDARY_FLAGS),
   };
 }

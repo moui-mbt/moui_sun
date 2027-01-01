@@ -17,13 +17,15 @@ import { spawnSync as nodeSpawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import {
   CHECKSUM_ALGORITHM,
-  CLEAR_BOUNDARY_FLAGS,
   COMMAND,
   DBUS_ENVIRONMENT_KEYS,
   DBUS_WRAPPER,
   ENVIRONMENT_KEYS,
   EVIDENCE_BOUNDARY,
   GET_ADDRESS_METHOD,
+  LEGACY_CLEAR_BOUNDARY_FLAGS,
+  LEGACY_EVIDENCE_BOUNDARY,
+  LEGACY_REQUIRED_BOUNDARY_FLAGS,
   OBSERVATION_ENVIRONMENT_KEYS,
   OBSERVATION_KEYS,
   OBSERVATION_XVFB_KEYS,
@@ -432,10 +434,8 @@ function classifyUnavailableOutput(output) {
   return null;
 }
 
-function buildPassedReport({
+function buildReportEnvironment({
   sessionResult,
-  runId,
-  generatedAt,
   xvfbVersion,
   dbusVersion,
   parentSessionBusAddress,
@@ -466,7 +466,7 @@ function buildPassedReport({
   const registryActive = sessionEnvironment.registryActive === true;
   const getAddressMethod = GET_ADDRESS_METHOD;
 
-  const environment = {
+  return {
     platform: "linux",
     xvfb: {
       wrapper: XVFB_WRAPPER,
@@ -506,6 +506,27 @@ function buildPassedReport({
       killedPids: cleanup.killedPids,
     },
   };
+}
+
+function buildPassedReport({
+  sessionResult,
+  runId,
+  generatedAt,
+  xvfbVersion,
+  dbusVersion,
+  parentSessionBusAddress,
+  runtimeDir,
+  cleanup,
+}) {
+  const environment = buildReportEnvironment({
+    sessionResult,
+    xvfbVersion,
+    dbusVersion,
+    parentSessionBusAddress,
+    runtimeDir,
+    cleanup,
+  });
+  const observationEnvironment = environment.dbus;
 
   const inputObservation = isRecord(sessionResult.observation)
     ? sessionResult.observation
@@ -522,12 +543,13 @@ function buildPassedReport({
       dbus: {
         wrapper: DBUS_WRAPPER,
         version: dbusVersion,
-        sessionBusPrivate,
-        accessibilityBusAddressKind,
+        sessionBusPrivate: observationEnvironment.sessionBusPrivate,
+        accessibilityBusAddressKind:
+          observationEnvironment.accessibilityBusAddressKind,
         accessibilityBusAddressUnderPrivateRuntimeDir:
-          accessibilityBusUnderPrivateRuntimeDir,
-        getAddressMethod,
-        registryActive,
+          observationEnvironment.accessibilityBusAddressUnderPrivateRuntimeDir,
+        getAddressMethod: observationEnvironment.getAddressMethod,
+        registryActive: observationEnvironment.registryActive,
       },
       cleanupComplete: cleanup.cleanupComplete,
     },
@@ -537,6 +559,8 @@ function buildPassedReport({
     buttonAction: inputObservation.buttonAction,
     stateChange: inputObservation.stateChange,
     events: inputObservation.events,
+    unrelatedEvents: inputObservation.unrelatedEvents,
+    eventListener: inputObservation.eventListener,
     eventObservationUsed: inputObservation.eventObservationUsed,
     flags: REQUIRED_BOUNDARY_FLAGS,
   };
@@ -572,7 +596,7 @@ function buildSkippedReport({ runId, generatedAt, stage, reason }) {
     schemaVersion: REPORT_SCHEMA_VERSION,
     kind: REPORT_KIND,
     status: "skipped",
-    evidenceBoundary: EVIDENCE_BOUNDARY,
+    evidenceBoundary: LEGACY_EVIDENCE_BOUNDARY,
     generatedAt,
     runId,
     stage,
@@ -582,7 +606,83 @@ function buildSkippedReport({ runId, generatedAt, stage, reason }) {
     observation: null,
     checksumAlgorithm: CHECKSUM_ALGORITHM,
     checksum: null,
-    claims: CLEAR_BOUNDARY_FLAGS,
+    claims: LEGACY_CLEAR_BOUNDARY_FLAGS,
+  };
+}
+
+function buildPartialEventSkippedReport({
+  sessionResult,
+  runId,
+  generatedAt,
+  xvfbVersion,
+  dbusVersion,
+  parentSessionBusAddress,
+  runtimeDir,
+  cleanup,
+}) {
+  const environment = buildReportEnvironment({
+    sessionResult,
+    xvfbVersion,
+    dbusVersion,
+    parentSessionBusAddress,
+    runtimeDir,
+    cleanup,
+  });
+  const observationEnvironment = environment.dbus;
+  const inputObservation = sessionResult.observation;
+  const observation = {
+    versions: inputObservation.versions,
+    environment: {
+      xvfb: {
+        wrapper: XVFB_WRAPPER,
+        version: xvfbVersion,
+        screen: XVFB_SCREEN,
+        private: true,
+      },
+      dbus: {
+        wrapper: DBUS_WRAPPER,
+        version: dbusVersion,
+        sessionBusPrivate: observationEnvironment.sessionBusPrivate,
+        accessibilityBusAddressKind:
+          observationEnvironment.accessibilityBusAddressKind,
+        accessibilityBusAddressUnderPrivateRuntimeDir:
+          observationEnvironment.accessibilityBusAddressUnderPrivateRuntimeDir,
+        getAddressMethod: observationEnvironment.getAddressMethod,
+        registryActive: observationEnvironment.registryActive,
+      },
+      cleanupComplete: cleanup.cleanupComplete,
+    },
+    processSeparation: inputObservation.processSeparation,
+    discovery: inputObservation.discovery,
+    tree: inputObservation.tree,
+    buttonAction: inputObservation.buttonAction,
+    stateChange: inputObservation.stateChange,
+    events: inputObservation.events,
+    eventObservationUsed: inputObservation.eventObservationUsed,
+    flags: LEGACY_REQUIRED_BOUNDARY_FLAGS,
+  };
+
+  let checksum;
+  try {
+    checksum = observationChecksum(observation);
+  } catch {
+    checksum = null;
+  }
+  return {
+    schemaVersion: REPORT_SCHEMA_VERSION,
+    kind: REPORT_KIND,
+    status: "skipped",
+    evidenceBoundary: LEGACY_EVIDENCE_BOUNDARY,
+    generatedAt,
+    runId,
+    stage: "event-delivery",
+    reason: sessionResult.reason,
+    command: COMMAND,
+    environment,
+    observation,
+    checksumAlgorithm: CHECKSUM_ALGORITHM,
+    checksum,
+    claims: LEGACY_REQUIRED_BOUNDARY_FLAGS,
   };
 }
 
@@ -591,7 +691,7 @@ function buildFailedReport({ runId, generatedAt, reason, stage = null }) {
     schemaVersion: REPORT_SCHEMA_VERSION,
     kind: REPORT_KIND,
     status: "failed",
-    evidenceBoundary: EVIDENCE_BOUNDARY,
+    evidenceBoundary: LEGACY_EVIDENCE_BOUNDARY,
     generatedAt,
     runId,
     stage,
@@ -601,7 +701,7 @@ function buildFailedReport({ runId, generatedAt, reason, stage = null }) {
     observation: null,
     checksumAlgorithm: CHECKSUM_ALGORITHM,
     checksum: null,
-    claims: CLEAR_BOUNDARY_FLAGS,
+    claims: LEGACY_CLEAR_BOUNDARY_FLAGS,
   };
 }
 
@@ -778,6 +878,20 @@ function runSingleRun({
             sessionResult.stage,
           )}, reason=${JSON.stringify(sessionResult.reason)})`,
         });
+      } else if (
+        sessionResult.stage === "event-delivery" &&
+        isRecord(sessionResult.observation)
+      ) {
+        rawReport = buildPartialEventSkippedReport({
+          sessionResult,
+          runId,
+          generatedAt,
+          xvfbVersion,
+          dbusVersion,
+          parentSessionBusAddress,
+          runtimeDir,
+          cleanup,
+        });
       } else {
         rawReport = buildSkippedReport({
           runId,
@@ -873,6 +987,7 @@ function writeSkipPair({
   const status = pair.valid ? pair.status : "failed";
   const summary = {
     ...summaryBase,
+    evidenceBoundary: LEGACY_EVIDENCE_BOUNDARY,
     generatedAt: generatedAt1,
     status,
     repeatStable: pair.repeatStable,
@@ -969,6 +1084,10 @@ export function runAtspiRoundtripProbe(options = {}) {
   const status = pair.valid ? pair.status : "failed";
   const summary = {
     ...summaryBase,
+    evidenceBoundary:
+      pair.status === "skipped"
+        ? LEGACY_EVIDENCE_BOUNDARY
+        : EVIDENCE_BOUNDARY,
     generatedAt: generatedAt1,
     status,
     repeatStable: pair.repeatStable,
