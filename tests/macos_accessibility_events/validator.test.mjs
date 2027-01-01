@@ -392,11 +392,30 @@ test("unobserved payload keys are rejected when claimed announced payload differ
 });
 
 test("focus payload and element provenance mismatches fail closed", () => {
+  const missingPayload = mutateObservation(observation => {
+    observation.deliveredEvents.events[1].payload.infoDictionaryPresent = false;
+  });
+  assert.equal(invalid(validateMacosAccessibilityEventsRawReport(rawWithObservation(missingPayload))), true);
+
   const payload = mutateObservation(observation => {
     observation.deliveredEvents.events[1].payload.infoDictionaryPresent = true;
     observation.deliveredEvents.events[1].payload.rawKeys = ["AXAnnouncementKey"];
   });
   assert.equal(invalid(validateMacosAccessibilityEventsRawReport(rawWithObservation(payload))), true);
+
+  const message = mutateObservation(observation => {
+    observation.deliveredEvents.events[1].payload.messageObserved = true;
+    observation.deliveredEvents.events[1].payload.message = "Status ready";
+  });
+  assert.equal(invalid(validateMacosAccessibilityEventsRawReport(rawWithObservation(message))), true);
+
+  const priority = mutateObservation(observation => {
+    observation.deliveredEvents.events[1].payload.priorityObserved = true;
+    observation.deliveredEvents.events[1].payload.priorityValue = 50;
+    observation.deliveredEvents.events[1].payload.priorityType = "number";
+    observation.deliveredEvents.events[1].payload.priorityLevel = "medium";
+  });
+  assert.equal(invalid(validateMacosAccessibilityEventsRawReport(rawWithObservation(priority))), true);
 
   const role = mutateObservation(observation => {
     observation.deliveredEvents.events[1].affectedElement.role = "AXApplication";

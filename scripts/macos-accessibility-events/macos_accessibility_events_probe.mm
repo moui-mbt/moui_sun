@@ -856,7 +856,7 @@ static bool payloadMatchesAnnounce(const PayloadFacts &payload) {
 }
 
 static bool payloadMatchesFocus(const PayloadFacts &payload) {
-  return !payload.infoDictionaryPresent && payload.rawKeys.empty() &&
+  return payload.infoDictionaryPresent && payload.rawKeys.empty() &&
          !payload.messageObserved && !payload.priorityObserved &&
          payload.priorityType.empty() && payload.priorityLevel.empty();
 }

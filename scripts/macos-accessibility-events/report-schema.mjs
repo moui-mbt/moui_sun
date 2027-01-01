@@ -560,7 +560,7 @@ export const EXPECTED_ANNOUNCE_PAYLOAD = Object.freeze({
 });
 
 export const EXPECTED_FOCUS_PAYLOAD = Object.freeze({
-  infoDictionaryPresent: false,
+  infoDictionaryPresent: true,
   rawKeys: Object.freeze([]),
   messageObserved: false,
   message: null,

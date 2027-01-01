@@ -182,3 +182,17 @@ test("announcement and focus registration targets match AppKit posting semantics
     /NSAccessibilityPostNotification\(\s*element, NSAccessibilityFocusedUIElementChangedNotification\)/,
   );
 });
+
+test("focus payload matcher requires a present empty info dictionary", () => {
+  const start = source.indexOf("static bool payloadMatchesFocus(");
+  const end = source.indexOf("\nstatic bool affectedMatchesAnnounce(", start);
+  assert.ok(start >= 0 && end > start);
+  const matcher = source.slice(start, end);
+  assert.match(matcher, /payload\.infoDictionaryPresent &&/);
+  assert.doesNotMatch(matcher, /!payload\.infoDictionaryPresent/);
+  assert.match(matcher, /payload\.rawKeys\.empty\(\)/);
+  assert.match(matcher, /!payload\.messageObserved/);
+  assert.match(matcher, /!payload\.priorityObserved/);
+  assert.match(matcher, /payload\.priorityType\.empty\(\)/);
+  assert.match(matcher, /payload\.priorityLevel\.empty\(\)/);
+});
