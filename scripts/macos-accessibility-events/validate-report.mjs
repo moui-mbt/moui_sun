@@ -5,6 +5,12 @@ import process from "node:process";
 
 import {
   ADAPTER_KEYS,
+  ACTIVATION_DIAGNOSTIC_CAP,
+  ACTIVATION_EVIDENCE_KEYS,
+  ACTIVATION_MAX_ATTEMPTS,
+  ACTIVATION_MAX_DIAGNOSTICS_TOTAL,
+  ACTIVATION_MONITOR_INTERVAL_MS,
+  ACTIVATION_PUMP_MAX_MS,
   ALL_FALSE_CLAIMS,
   AFFECTED_ELEMENT_KEYS,
   ANNOUNCE_CORRELATION_KEYS,
@@ -34,6 +40,7 @@ import {
   FAILURE_EVIDENCE_KEYS,
   FOCUS_CORRELATION_KEYS,
   HOST_SETUP_KEYS,
+  KEY_WINDOW_RECHECK_MAX_MS,
   KNOWN_FAILURE_STAGES,
   KNOWN_SKIP_STAGES,
   OBSERVATION_KEYS,
@@ -64,6 +71,7 @@ import {
   TREE_KEYS,
   TREE_NODE_KEYS,
   canonicalJson,
+  canonicalActivationFacts,
   canonicalObservation,
   canonicalSkipFacts,
   canonicalFailureFacts,
@@ -169,10 +177,14 @@ const validateHostSetup = (hostSetup, errors) => {
     return;
   }
   requireBoolean(hostSetup.nsApplicationAvailable, true, `${path}.nsApplicationAvailable`, errors);
-  if (!["accessory", "regular"].includes(hostSetup.activationPolicy)) {
-    errors.push(`${path}.activationPolicy must be "accessory" or "regular"`);
+  if (!["prohibited", "accessory", "regular"].includes(hostSetup.activationPolicyOriginal)) {
+    errors.push(`${path}.activationPolicyOriginal must be "prohibited", "accessory", or "regular"`);
   }
+  requireString(hostSetup.activationPolicy, "regular", `${path}.activationPolicy`, errors);
+  requireString(hostSetup.activationPolicyAfter, "regular", `${path}.activationPolicyAfter`, errors);
   requireBoolean(hostSetup.windowCreated, true, `${path}.windowCreated`, errors);
+  requireBoolean(hostSetup.windowOnScreen, true, `${path}.windowOnScreen`, errors);
+  requireBoolean(hostSetup.windowAlphaOne, true, `${path}.windowAlphaOne`, errors);
   requireBoolean(hostSetup.windowVisible, true, `${path}.windowVisible`, errors);
   requireBoolean(hostSetup.windowKey, true, `${path}.windowKey`, errors);
   requireBoolean(hostSetup.keyWindowMatches, true, `${path}.keyWindowMatches`, errors);
@@ -182,6 +194,301 @@ const validateHostSetup = (hostSetup, errors) => {
     `${path}.windowServerSessionAvailable`,
     errors,
   );
+  requireBoolean(hostSetup.activationBudgetExhausted, false, `${path}.activationBudgetExhausted`, errors);
+  requireBoolean(hostSetup.activationFailed, false, `${path}.activationFailed`, errors);
+  requireBoolean(hostSetup.keyWindowReadyObserved, true, `${path}.keyWindowReadyObserved`, errors);
+  requireBoolean(hostSetup.keyWindowRecheckReady, true, `${path}.keyWindowRecheckReady`, errors);
+};
+
+const validateActivationEvidenceShape = (evidence, path, errors) => {
+  if (!exactKeys(evidence, ACTIVATION_EVIDENCE_KEYS, path, errors)) {
+    return false;
+  }
+  if (!["prohibited", "accessory", "regular"].includes(evidence.activationPolicyOriginal)) {
+    errors.push(`${path}.activationPolicyOriginal must be "prohibited", "accessory", or "regular"`);
+  }
+  if (!["prohibited", "accessory", "regular"].includes(evidence.activationPolicyAfter)) {
+    errors.push(`${path}.activationPolicyAfter must be "prohibited", "accessory", or "regular"`);
+  }
+  requireBoolean(evidence.windowOnScreen, undefined, `${path}.windowOnScreen`, errors);
+  requireBoolean(evidence.windowAlphaOne, undefined, `${path}.windowAlphaOne`, errors);
+  if (evidence.pumpMaxMs !== ACTIVATION_PUMP_MAX_MS) {
+    errors.push(`${path}.pumpMaxMs must be ${ACTIVATION_PUMP_MAX_MS}`);
+  }
+  if (evidence.monitorIntervalMs !== ACTIVATION_MONITOR_INTERVAL_MS) {
+    errors.push(`${path}.monitorIntervalMs must be ${ACTIVATION_MONITOR_INTERVAL_MS}`);
+  }
+  if (evidence.maxAttempts !== ACTIVATION_MAX_ATTEMPTS) {
+    errors.push(`${path}.maxAttempts must be ${ACTIVATION_MAX_ATTEMPTS}`);
+  }
+  if (evidence.diagnosticsCap !== ACTIVATION_DIAGNOSTIC_CAP) {
+    errors.push(`${path}.diagnosticsCap must be ${ACTIVATION_DIAGNOSTIC_CAP}`);
+  }
+  if (!isNonNegativeInteger(evidence.attemptCount) || evidence.attemptCount > evidence.maxAttempts) {
+    errors.push(`${path}.attemptCount must be an integer from 0 to maxAttempts`);
+  }
+  if (
+    !isNonNegativeInteger(evidence.elapsedMs) ||
+    evidence.elapsedMs > evidence.pumpMaxMs + 1000
+  ) {
+    errors.push(`${path}.elapsedMs must be an integer within the bounded pump budget allowance`);
+  }
+  if (!isNonNegativeInteger(evidence.diagnosticsEmitted)) {
+    errors.push(`${path}.diagnosticsEmitted must be a non-negative integer`);
+  } else if (evidence.diagnosticsEmitted > evidence.diagnosticsCap) {
+    errors.push(`${path}.diagnosticsEmitted must not exceed diagnosticsCap`);
+  }
+  if (
+    !isNonNegativeInteger(evidence.diagnosticsSuppressed) ||
+    evidence.diagnosticsSuppressed > ACTIVATION_MAX_DIAGNOSTICS_TOTAL
+  ) {
+    errors.push(`${path}.diagnosticsSuppressed must be bounded by ${ACTIVATION_MAX_DIAGNOSTICS_TOTAL}`);
+  }
+  requireBoolean(evidence.budgetExhausted, undefined, `${path}.budgetExhausted`, errors);
+  requireBoolean(evidence.activationFailed, undefined, `${path}.activationFailed`, errors);
+  requireBoolean(
+    evidence.timerMonitorScheduled,
+    undefined,
+    `${path}.timerMonitorScheduled`,
+    errors,
+  );
+  requireBoolean(
+    evidence.deadlineTimerScheduled,
+    undefined,
+    `${path}.deadlineTimerScheduled`,
+    errors,
+  );
+  requireBoolean(evidence.appRunExecuted, undefined, `${path}.appRunExecuted`, errors);
+  requireBoolean(
+    evidence.keyWindowReadyObserved,
+    undefined,
+    `${path}.keyWindowReadyObserved`,
+    errors,
+  );
+  if (
+    !isNonNegativeInteger(evidence.keyWindowRecheckAttemptCount) ||
+    evidence.keyWindowRecheckAttemptCount > evidence.maxAttempts
+  ) {
+    errors.push(`${path}.keyWindowRecheckAttemptCount must be an integer from 0 to maxAttempts`);
+  }
+  if (
+    !isNonNegativeInteger(evidence.keyWindowRecheckElapsedMs) ||
+    evidence.keyWindowRecheckElapsedMs > KEY_WINDOW_RECHECK_MAX_MS + 1000
+  ) {
+    errors.push(`${path}.keyWindowRecheckElapsedMs must be within the bounded recheck allowance`);
+  }
+  requireBoolean(
+    evidence.keyWindowRecheckBudgetExhausted,
+    undefined,
+    `${path}.keyWindowRecheckBudgetExhausted`,
+    errors,
+  );
+  requireBoolean(
+    evidence.keyWindowRecheckReady,
+    undefined,
+    `${path}.keyWindowRecheckReady`,
+    errors,
+  );
+  if (evidence.appRunExecuted && !evidence.deadlineTimerScheduled) {
+    errors.push(`${path}.deadlineTimerScheduled must be true when appRunExecuted is true`);
+  }
+  return true;
+};
+
+const validatePassedActivationEvidence = (evidence, hostSetup, path, errors) => {
+  if (evidence === null) {
+    errors.push(`${path} must be present for passed`);
+    return;
+  }
+  if (!validateActivationEvidenceShape(evidence, path, errors)) {
+    return;
+  }
+  requireString(evidence.activationPolicyAfter, "regular", `${path}.activationPolicyAfter`, errors);
+  requireBoolean(evidence.windowOnScreen, true, `${path}.windowOnScreen`, errors);
+  requireBoolean(evidence.windowAlphaOne, true, `${path}.windowAlphaOne`, errors);
+  requireBoolean(evidence.budgetExhausted, false, `${path}.budgetExhausted`, errors);
+  requireBoolean(evidence.activationFailed, false, `${path}.activationFailed`, errors);
+  requireBoolean(
+    evidence.timerMonitorScheduled,
+    true,
+    `${path}.timerMonitorScheduled`,
+    errors,
+  );
+  requireBoolean(
+    evidence.keyWindowReadyObserved,
+    true,
+    `${path}.keyWindowReadyObserved`,
+    errors,
+  );
+  requireBoolean(
+    evidence.keyWindowRecheckBudgetExhausted,
+    false,
+    `${path}.keyWindowRecheckBudgetExhausted`,
+    errors,
+  );
+  requireBoolean(
+    evidence.keyWindowRecheckReady,
+    true,
+    `${path}.keyWindowRecheckReady`,
+    errors,
+  );
+  if (evidence.attemptCount < 1) {
+    errors.push(`${path}.attemptCount must be at least 1 for passed`);
+  }
+  if (evidence.keyWindowRecheckAttemptCount < 1) {
+    errors.push(`${path}.keyWindowRecheckAttemptCount must be at least 1 for passed`);
+  }
+  requireString(
+    evidence.activationPolicyOriginal,
+    hostSetup.activationPolicyOriginal,
+    `${path}.activationPolicyOriginal`,
+    errors,
+  );
+  requireString(
+    evidence.activationPolicyAfter,
+    hostSetup.activationPolicyAfter,
+    `${path}.activationPolicyAfter`,
+    errors,
+  );
+  requireBoolean(
+    evidence.windowOnScreen,
+    hostSetup.windowOnScreen,
+    `${path}.windowOnScreen`,
+    errors,
+  );
+  requireBoolean(
+    evidence.windowAlphaOne,
+    hostSetup.windowAlphaOne,
+    `${path}.windowAlphaOne`,
+    errors,
+  );
+  requireBoolean(
+    evidence.budgetExhausted,
+    hostSetup.activationBudgetExhausted,
+    `${path}.budgetExhausted`,
+    errors,
+  );
+  requireBoolean(
+    evidence.activationFailed,
+    hostSetup.activationFailed,
+    `${path}.activationFailed`,
+    errors,
+  );
+  requireBoolean(
+    evidence.keyWindowReadyObserved,
+    hostSetup.keyWindowReadyObserved,
+    `${path}.keyWindowReadyObserved`,
+    errors,
+  );
+  requireBoolean(
+    evidence.keyWindowRecheckReady,
+    hostSetup.keyWindowRecheckReady,
+    `${path}.keyWindowRecheckReady`,
+    errors,
+  );
+};
+
+const validateSkippedActivationEvidence = (
+  evidence,
+  stage,
+  cleanup,
+  path,
+  errors,
+) => {
+  const windowCreated = isRecord(cleanup) && cleanup.windowCreated === true;
+  if (evidence === null) {
+    if (stage === "window-session" && windowCreated) {
+      errors.push(
+        `${path} must be present for window-session skip after window creation`,
+      );
+    }
+    return;
+  }
+  if (!validateActivationEvidenceShape(evidence, path, errors)) {
+    return;
+  }
+  requireBoolean(evidence.activationFailed, false, `${path}.activationFailed`, errors);
+  if (stage !== "window-session") {
+    return;
+  }
+  if (windowCreated) {
+    requireString(
+      evidence.activationPolicyAfter,
+      "regular",
+      `${path}.activationPolicyAfter`,
+      errors,
+    );
+    requireBoolean(evidence.windowOnScreen, true, `${path}.windowOnScreen`, errors);
+    requireBoolean(evidence.windowAlphaOne, true, `${path}.windowAlphaOne`, errors);
+    if (evidence.attemptCount < 1) {
+      errors.push(`${path}.attemptCount must be at least 1 when a window was created`);
+    }
+    if (
+      !evidence.budgetExhausted &&
+      !evidence.keyWindowRecheckBudgetExhausted
+    ) {
+      errors.push(`${path} must report initial or pre-action budget exhaustion`);
+    }
+    requireBoolean(
+      evidence.keyWindowReadyObserved,
+      false,
+      `${path}.keyWindowReadyObserved`,
+      errors,
+    );
+    requireBoolean(
+      evidence.keyWindowRecheckReady,
+      false,
+      `${path}.keyWindowRecheckReady`,
+      errors,
+    );
+    if (evidence.budgetExhausted) {
+      requireBoolean(
+        evidence.timerMonitorScheduled,
+        true,
+        `${path}.timerMonitorScheduled`,
+        errors,
+      );
+      requireBoolean(
+        evidence.deadlineTimerScheduled,
+        true,
+        `${path}.deadlineTimerScheduled`,
+        errors,
+      );
+      requireBoolean(
+        evidence.appRunExecuted,
+        true,
+        `${path}.appRunExecuted`,
+        errors,
+      );
+    }
+    if (evidence.keyWindowRecheckBudgetExhausted) {
+      if (evidence.keyWindowRecheckAttemptCount < 1) {
+        errors.push(
+          `${path}.keyWindowRecheckAttemptCount must be at least 1 when the pre-action recheck expires`,
+        );
+      }
+    }
+  } else {
+    if (evidence.budgetExhausted) {
+      errors.push(`${path}.budgetExhausted must be false when no window was created`);
+    }
+  }
+};
+
+const validateFailedActivationEvidence = (evidence, stage, path, errors) => {
+  if (evidence === null) {
+    return;
+  }
+  if (!validateActivationEvidenceShape(evidence, path, errors)) {
+    return;
+  }
+  if (evidence.activationFailed) {
+    if (stage !== "runtime") {
+      errors.push(`${path}.activationFailed must be paired with failure stage "runtime"`);
+    }
+  } else if (stage === "runtime") {
+    errors.push(`${path}.activationFailed must be true for activation-runtime failure evidence`);
+  }
 };
 
 const validateRetainedHandles = (handles, expected, path, errors) => {
@@ -481,6 +788,18 @@ const validateCleanup = (cleanup, path, errors, mode = "any") => {
   requireBoolean(cleanup.observerReleased, undefined, `${path}.observerReleased`, errors);
   requireBoolean(cleanup.windowCreated, undefined, `${path}.windowCreated`, errors);
   requireBoolean(cleanup.windowClosed, undefined, `${path}.windowClosed`, errors);
+  requireBoolean(
+    cleanup.activationPolicyRestored,
+    true,
+    `${path}.activationPolicyRestored`,
+    errors,
+  );
+  requireBoolean(
+    cleanup.activationMonitorInvalidated,
+    true,
+    `${path}.activationMonitorInvalidated`,
+    errors,
+  );
 
   const adapterCreated = cleanup.adapterCreated === true;
   const engineCreated = cleanup.engineCreated === true;
@@ -663,6 +982,14 @@ export function validateMacosAccessibilityEventsRawReport(raw) {
     } else {
       validateObservation(raw.observation, errors);
     }
+    if (raw.observation !== null) {
+      validatePassedActivationEvidence(
+        raw.activationEvidence,
+        raw.observation.hostSetup,
+        "raw.activationEvidence",
+        errors,
+      );
+    }
     if (raw.skipEvidence !== null) {
       errors.push("raw.skipEvidence must be null for passed");
     }
@@ -714,6 +1041,13 @@ export function validateMacosAccessibilityEventsRawReport(raw) {
         errors.push(`raw.skipEvidence.reasonDetail contradicts macOS probe stage ${raw.stage}`);
       }
     }
+    validateSkippedActivationEvidence(
+      raw.activationEvidence,
+      raw.stage,
+      raw.skipEvidence?.cleanup ?? null,
+      "raw.activationEvidence",
+      errors,
+    );
   } else {
     if (raw.observation !== null) {
       errors.push("raw.observation must be null for failed");
@@ -739,6 +1073,12 @@ export function validateMacosAccessibilityEventsRawReport(raw) {
         validateCleanup(raw.failureEvidence.cleanup, "raw.failureEvidence.cleanup", errors, "fail");
       }
     }
+    validateFailedActivationEvidence(
+      raw.activationEvidence,
+      raw.stage,
+      "raw.activationEvidence",
+      errors,
+    );
   }
   return { valid: errors.length === 0, errors };
 }
@@ -795,6 +1135,12 @@ export function validateMacosAccessibilityEventsReport(report) {
       if (errors.length === before) {
         validateChecksum(report, report.observation, errors);
       }
+      validatePassedActivationEvidence(
+        report.activationEvidence,
+        report.observation.hostSetup,
+        "report.activationEvidence",
+        errors,
+      );
     }
     if (report.skipEvidence !== null) {
       errors.push("report.skipEvidence must be null for passed");
@@ -862,6 +1208,13 @@ export function validateMacosAccessibilityEventsReport(report) {
         validateCleanup(cleanup, "report.skipEvidence.cleanup", errors, "skip");
       }
     }
+    validateSkippedActivationEvidence(
+      report.activationEvidence,
+      report.stage,
+      report.skipEvidence?.cleanup ?? null,
+      "report.activationEvidence",
+      errors,
+    );
     validateClaims(report.claims, ALL_FALSE_CLAIMS, errors);
   } else {
     if (report.evidenceBoundary !== null) {
@@ -903,6 +1256,12 @@ export function validateMacosAccessibilityEventsReport(report) {
         validateCleanup(cleanup, "report.failureEvidence.cleanup", errors, "fail");
       }
     }
+    validateFailedActivationEvidence(
+      report.activationEvidence,
+      report.stage,
+      "report.activationEvidence",
+      errors,
+    );
     validateClaims(report.claims, ALL_FALSE_CLAIMS, errors);
   }
   return { valid: errors.length === 0, errors };
@@ -1074,7 +1433,10 @@ export function compareMacosAccessibilityEventsReports(first, second) {
     const sameObservation =
       canonicalJson(canonicalObservation(first.observation)) ===
       canonicalJson(canonicalObservation(second.observation));
-    if (!sameObservation) {
+    const sameActivation =
+      canonicalJson(canonicalActivationFacts(first.activationEvidence)) ===
+      canonicalJson(canonicalActivationFacts(second.activationEvidence));
+    if (!sameObservation || !sameActivation) {
       const mismatch = "canonical normalized observations differ across repeating runs";
       errors.push(mismatch);
       return {
@@ -1106,6 +1468,14 @@ export function compareMacosAccessibilityEventsReports(first, second) {
     if (!equalJson(firstFacts, secondFacts)) {
       mismatches.push("skip evidence/cleanup facts differ across repeating runs");
     }
+    if (
+      !equalJson(
+        canonicalActivationFacts(first.activationEvidence),
+        canonicalActivationFacts(second.activationEvidence),
+      )
+    ) {
+      mismatches.push("activation evidence facts differ across repeating runs");
+    }
     if (mismatches.length > 0) {
       const mismatch = mismatches.join(" | ");
       return {
@@ -1128,7 +1498,11 @@ export function compareMacosAccessibilityEventsReports(first, second) {
     canonicalFailureFacts(first.failureEvidence),
     canonicalFailureFacts(second.failureEvidence),
   );
-  if (!sameFailureFacts) {
+  const sameActivationFacts = equalJson(
+    canonicalActivationFacts(first.activationEvidence),
+    canonicalActivationFacts(second.activationEvidence),
+  );
+  if (!sameFailureFacts || !sameActivationFacts) {
     const mismatch = "failure evidence differs across repeating failed runs";
     return {
       status: "failed",

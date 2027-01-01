@@ -1,4 +1,8 @@
 import {
+  ACTIVATION_DIAGNOSTIC_CAP,
+  ACTIVATION_MAX_ATTEMPTS,
+  ACTIVATION_MONITOR_INTERVAL_MS,
+  ACTIVATION_PUMP_MAX_MS,
   ALL_FALSE_CLAIMS,
   ANNOUNCE_NOTIFICATION_NAME,
   ANNOUNCE_PRIORITY_CODE,
@@ -15,6 +19,7 @@ import {
   EXPECTED_RETAINED_HANDLES_BEFORE,
   EXPECTED_TREE_NODES,
   FOCUS_NOTIFICATION_NAME,
+  KEY_WINDOW_RECHECK_MAX_MS,
   OBSERVER_METHOD,
   OBSERVER_PROCESS_RELATION,
   OBSERVER_PUMP_MAX_MS,
@@ -52,11 +57,19 @@ export function validObservation() {
     hostSetup: {
       nsApplicationAvailable: true,
       activationPolicy: "regular",
+      activationPolicyOriginal: "accessory",
+      activationPolicyAfter: "regular",
       windowCreated: true,
+      windowOnScreen: true,
+      windowAlphaOne: true,
       windowVisible: true,
       windowKey: true,
       keyWindowMatches: true,
       windowServerSessionAvailable: true,
+      activationBudgetExhausted: false,
+      activationFailed: false,
+      keyWindowReadyObserved: true,
+      keyWindowRecheckReady: true,
     },
     adapter: {
       apiProbeCode: 1,
@@ -98,6 +111,74 @@ export function validObservation() {
   };
 }
 
+export function validActivationEvidence(overrides = {}) {
+  return {
+    activationPolicyOriginal: "accessory",
+    activationPolicyAfter: "regular",
+    windowOnScreen: true,
+    windowAlphaOne: true,
+    pumpMaxMs: ACTIVATION_PUMP_MAX_MS,
+    monitorIntervalMs: ACTIVATION_MONITOR_INTERVAL_MS,
+    maxAttempts: ACTIVATION_MAX_ATTEMPTS,
+    attemptCount: 1,
+    elapsedMs: 120,
+    diagnosticsEmitted: 1,
+    diagnosticsSuppressed: 0,
+    diagnosticsCap: ACTIVATION_DIAGNOSTIC_CAP,
+    budgetExhausted: false,
+    activationFailed: false,
+    timerMonitorScheduled: true,
+    deadlineTimerScheduled: false,
+    appRunExecuted: false,
+    keyWindowReadyObserved: true,
+    keyWindowRecheckAttemptCount: 1,
+    keyWindowRecheckElapsedMs: 120,
+    keyWindowRecheckBudgetExhausted: false,
+    keyWindowRecheckReady: true,
+    ...overrides,
+  };
+}
+
+export function windowSessionActivationEvidence(overrides = {}) {
+  return validActivationEvidence({
+    attemptCount: 68,
+    elapsedMs: 10050,
+    diagnosticsEmitted: 12,
+    diagnosticsSuppressed: 12,
+    budgetExhausted: true,
+    timerMonitorScheduled: true,
+    deadlineTimerScheduled: true,
+    appRunExecuted: true,
+    keyWindowReadyObserved: false,
+    keyWindowRecheckAttemptCount: 0,
+    keyWindowRecheckElapsedMs: 0,
+    keyWindowRecheckBudgetExhausted: false,
+    keyWindowRecheckReady: false,
+    ...overrides,
+  });
+}
+
+export function activationRuntimeFailureEvidence(overrides = {}) {
+  return validActivationEvidence({
+    attemptCount: 1,
+    elapsedMs: 150,
+    diagnosticsEmitted: 1,
+    budgetExhausted: false,
+    activationFailed: true,
+    timerMonitorScheduled: false,
+    deadlineTimerScheduled: false,
+    appRunExecuted: false,
+    keyWindowReadyObserved: false,
+    keyWindowRecheckAttemptCount: 0,
+    keyWindowRecheckElapsedMs: 0,
+    keyWindowRecheckBudgetExhausted: false,
+    keyWindowRecheckReady: false,
+    ...overrides,
+  });
+}
+
+export const ACTIVATION_RECHECK_MAX_MS = KEY_WINDOW_RECHECK_MAX_MS;
+
 export function validRawPassed() {
   const observation = validObservation();
   return {
@@ -110,6 +191,7 @@ export function validRawPassed() {
     observation,
     skipEvidence: null,
     failureEvidence: null,
+    activationEvidence: clone(validActivationEvidence()),
   };
 }
 
@@ -134,6 +216,8 @@ export function windowOnlyCleanup() {
     observerReleased: false,
     windowCreated: true,
     windowClosed: true,
+    activationPolicyRestored: true,
+    activationMonitorInvalidated: true,
   };
 }
 
@@ -154,6 +238,8 @@ export function nothingCleanup() {
     observerReleased: false,
     windowCreated: false,
     windowClosed: false,
+    activationPolicyRestored: true,
+    activationMonitorInvalidated: true,
   };
 }
 
@@ -186,12 +272,32 @@ export function cleanupForSkipStage(stage) {
   return validCleanup();
 }
 
+export function activationEvidenceForSkipStage(stage, cleanup) {
+  if (["platform", "tooling", "appkit-init"].includes(stage) || cleanup === null) {
+    return null;
+  }
+  if (stage === "window-session" && cleanup.windowCreated === true) {
+    return windowSessionActivationEvidence();
+  }
+  return validActivationEvidence({
+    keyWindowReadyObserved: true,
+    keyWindowRecheckAttemptCount: 0,
+    keyWindowRecheckElapsedMs: 0,
+    keyWindowRecheckBudgetExhausted: false,
+    keyWindowRecheckReady: false,
+  });
+}
+
 export function validRawSkipped(stage = "window-session", overrides = {}) {
   const reasonDetail = overrides.reasonDetail ?? SKIP_DETAIL_BY_STAGE[stage];
   const cleanup =
     overrides.cleanup !== undefined
       ? overrides.cleanup
       : cleanupForSkipStage(stage);
+  const activationEvidence =
+    overrides.activationEvidence !== undefined
+      ? overrides.activationEvidence
+      : activationEvidenceForSkipStage(stage, cleanup);
   return {
     schemaVersion: REPORT_SCHEMA_VERSION,
     kind: RAW_REPORT_KIND,
@@ -206,29 +312,42 @@ export function validRawSkipped(stage = "window-session", overrides = {}) {
       cleanup,
     },
     failureEvidence: null,
+    activationEvidence,
   };
 }
 
-export function validRawFailed() {
+export function validRawFailed(overrides = {}) {
   const detail =
+    overrides.detail ??
     "Observer callbacks did not match the requested Sun announcement/focus delivery: callbackCount=1";
+  const stage = overrides.stage ?? "delivered-events-mismatch";
+  const cleanup =
+    overrides.cleanup !== undefined ? overrides.cleanup : nothingCleanup();
+  const activationEvidence =
+    overrides.activationEvidence !== undefined
+      ? overrides.activationEvidence
+      : null;
   return {
     schemaVersion: REPORT_SCHEMA_VERSION,
     kind: RAW_REPORT_KIND,
     probeCode: RAW_PROBE_CODES.failed,
     status: "failed",
-    stage: "delivered-events-mismatch",
+    stage,
     reason: `FAIL: ${detail}`,
     observation: null,
     skipEvidence: null,
     failureEvidence: {
       detail,
-      cleanup: nothingCleanup(),
+      cleanup,
     },
+    activationEvidence,
   };
 }
 
-export function passedReport(observation = validObservation()) {
+export function passedReport(
+  observation = validObservation(),
+  activationEvidence = validActivationEvidence(),
+) {
   const canonical = canonicalObservation(observation);
   const checksum = observationChecksum(canonical);
   return {
@@ -248,6 +367,7 @@ export function passedReport(observation = validObservation()) {
     claims: clone(PASSED_CLAIMS),
     skipEvidence: null,
     failureEvidence: null,
+    activationEvidence: clone(activationEvidence),
   };
 }
 
@@ -256,7 +376,14 @@ export function skippedReport({
   reasonDetail = SKIP_DETAIL_BY_STAGE.tooling,
   cleanup = null,
   platform = "macos",
+  activationEvidence,
 } = {}) {
+  const resolvedActivationEvidence =
+    activationEvidence === undefined
+      ? activationEvidenceForSkipStage(stage, cleanup)
+      : activationEvidence === null
+        ? null
+        : clone(activationEvidence);
   return {
     schemaVersion: REPORT_SCHEMA_VERSION,
     kind: REPORT_KIND,
@@ -278,6 +405,7 @@ export function skippedReport({
       cleanup,
     },
     failureEvidence: null,
+    activationEvidence: resolvedActivationEvidence,
   };
 }
 
@@ -285,6 +413,7 @@ export function failedReport({
   stage = "validation",
   detail = "probe output failed strict validation",
   cleanup = null,
+  activationEvidence = null,
 } = {}) {
   return {
     schemaVersion: REPORT_SCHEMA_VERSION,
@@ -303,6 +432,7 @@ export function failedReport({
     claims: clone(ALL_FALSE_CLAIMS),
     skipEvidence: null,
     failureEvidence: { detail, cleanup },
+    activationEvidence: clone(activationEvidence),
   };
 }
 

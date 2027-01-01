@@ -116,6 +116,7 @@ function buildPassedReport({ runId, generatedAt, raw }) {
     claims: { ...PASSED_CLAIMS },
     skipEvidence: null,
     failureEvidence: null,
+    activationEvidence: raw.activationEvidence,
   };
 }
 
@@ -126,6 +127,7 @@ function buildSkippedReport({
   stage,
   reasonDetail,
   cleanup = null,
+  activationEvidence = null,
 }) {
   return {
     schemaVersion: REPORT_SCHEMA_VERSION,
@@ -148,6 +150,7 @@ function buildSkippedReport({
       cleanup,
     },
     failureEvidence: null,
+    activationEvidence,
   };
 }
 
@@ -158,6 +161,7 @@ function buildFailedReport({
   stage,
   detail,
   cleanup = null,
+  activationEvidence = null,
 }) {
   return {
     schemaVersion: REPORT_SCHEMA_VERSION,
@@ -176,6 +180,7 @@ function buildFailedReport({
     claims: { ...ALL_FALSE_CLAIMS },
     skipEvidence: null,
     failureEvidence: { detail, cleanup },
+    activationEvidence,
   };
 }
 
@@ -320,6 +325,7 @@ function normalizeRun({ run, runId, generatedAt, timeoutMs, platform }) {
         stage: raw.stage,
         detail: raw.reason,
         cleanup: raw.failureEvidence.cleanup,
+        activationEvidence: raw.activationEvidence,
       }),
       raw.failureEvidence.cleanup,
     );
@@ -332,6 +338,7 @@ function normalizeRun({ run, runId, generatedAt, timeoutMs, platform }) {
       stage: raw.stage,
       reasonDetail: raw.skipEvidence.reasonDetail,
       cleanup: raw.skipEvidence.cleanup,
+      activationEvidence: raw.activationEvidence,
     });
     return ensureValidated(skipped, raw.skipEvidence.cleanup);
   }

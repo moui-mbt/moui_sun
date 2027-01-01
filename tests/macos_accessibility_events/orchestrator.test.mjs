@@ -25,12 +25,14 @@ import {
   validateMacosAccessibilityEventsSummary,
 } from "../../scripts/macos-accessibility-events/validate-report.mjs";
 import {
+  activationRuntimeFailureEvidence,
   clone,
   passedReport,
   validObservation,
   validRawFailed,
   validRawPassed,
   validRawSkipped,
+  windowOnlyCleanup,
 } from "./fixtures.mjs";
 
 const testDir = fileURLToPath(new URL(".", import.meta.url));
@@ -154,6 +156,26 @@ test("two identical passed raw probes produce repeat-stable passed evidence", ()
   assert.match(artifact.log2, /runId: run-2/);
 });
 
+test("passed normalization preserves activation telemetry and canonicalizes volatile counts", () => {
+  const first = validRawPassed();
+  const second = validRawPassed();
+  second.activationEvidence.attemptCount = 7;
+  second.activationEvidence.elapsedMs = 900;
+  second.activationEvidence.diagnosticsEmitted = 3;
+  second.activationEvidence.diagnosticsSuppressed = 4;
+  second.activationEvidence.keyWindowRecheckAttemptCount = 5;
+  second.activationEvidence.keyWindowRecheckElapsedMs = 500;
+  const artifact = runWithResponses({
+    responses: [probeResponse(first), probeResponse(second)],
+  });
+  assert.equal(artifact.result.status, "passed");
+  assertArtifactValid(artifact);
+  assert.equal(artifact.report.activationEvidence.attemptCount, 1);
+  assert.equal(artifact.repeat.activationEvidence.attemptCount, 7);
+  assert.equal(artifact.report.activationEvidence.elapsedMs, 120);
+  assert.equal(artifact.repeat.activationEvidence.elapsedMs, 900);
+});
+
 test("explicit environment SKIP exits 0 with null event fields and skip boundary", () => {
   const artifact = runWithResponses({
     responses: [
@@ -171,6 +193,9 @@ test("explicit environment SKIP exits 0 with null event fields and skip boundary
     assert.equal(report.checksum, null);
     assert.equal(report.failureEvidence, null);
     assert.equal(report.skipEvidence.cleanup.windowCreated, true);
+    assert.equal(report.activationEvidence.budgetExhausted, true);
+    assert.equal(report.activationEvidence.activationFailed, false);
+    assert.equal(report.activationEvidence.keyWindowReadyObserved, false);
   }
   assert.equal(artifact.summary.status, "skipped");
   assert.equal(artifact.summary.checksum, null);
@@ -193,6 +218,7 @@ test("explicit skips with null cleanup for tooling or appkit-init stay honest SK
     assertArtifactValid(artifact);
     assert.equal(artifact.report.skipEvidence.cleanup, null);
     assert.equal(artifact.report.observation, null);
+    assert.equal(artifact.report.activationEvidence, null);
   }
 });
 
@@ -218,6 +244,44 @@ test("probe-reported FAIL exits non-zero and never reports passed evidence", () 
   assert.equal(artifact.summary.status, "failed");
   assert.equal(artifact.summary.exitCode, 1);
   assert.equal(artifact.summary.reason.startsWith("SKIP:"), false);
+});
+
+test("raw activation runtime failure keeps fail-closed evidence without pass fields", () => {
+  const raw = validRawFailed({
+    stage: "runtime",
+    detail:
+      "NSApplication setActivationPolicy:Regular returned false during bounded key-window activation",
+    cleanup: windowOnlyCleanup(),
+    activationEvidence: activationRuntimeFailureEvidence(),
+  });
+  const artifact = runWithResponses({
+    responses: [probeResponse(raw, 3), probeResponse(raw, 3)],
+  });
+  assert.equal(artifact.result.status, "failed");
+  assert.equal(artifact.result.exitCode, 1);
+  assertArtifactValid(artifact);
+  for (const report of [artifact.report, artifact.repeat]) {
+    assert.equal(report.stage, "runtime");
+    assert.equal(report.observation, null);
+    assert.equal(report.checksum, null);
+    assert.equal(report.activationEvidence.activationFailed, true);
+    assert.equal(report.activationEvidence.attemptCount, 1);
+  }
+});
+
+test("validation downgrade does not carry untrusted activation evidence", () => {
+  const raw = validRawPassed();
+  raw.activationEvidence.activationFailed = true;
+  const artifact = runWithResponses({
+    responses: [probeResponse(raw), probeResponse(raw)],
+  });
+  assert.equal(artifact.result.status, "failed");
+  assert.equal(artifact.report.stage, "output");
+  assert.equal(artifact.report.activationEvidence, null);
+  assert.match(
+    artifact.report.failureEvidence.detail,
+    /activationFailed must be false|activationFailed/,
+  );
 });
 
 test("malformed probe stdout fails closed", () => {
@@ -348,7 +412,8 @@ test("timeout and launch errors fail closed", () => {
 test("repeat mismatch in normalized delivered-event facts fails closed with exit 1", () => {
   const first = validRawPassed();
   const secondRaw = validRawPassed();
-  secondRaw.observation.hostSetup.activationPolicy = "accessory";
+  secondRaw.observation.hostSetup.activationPolicyOriginal = "regular";
+  secondRaw.activationEvidence.activationPolicyOriginal = "regular";
   const artifact = runWithResponses({
     responses: [probeResponse(first), probeResponse(secondRaw)],
   });

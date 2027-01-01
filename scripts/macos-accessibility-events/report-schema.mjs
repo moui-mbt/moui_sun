@@ -69,6 +69,12 @@ export const OBSERVER_PROCESS_RELATION = "in-process-self-observer";
 export const OBSERVER_PUMP_MAX_MS = 6000;
 export const OBSERVER_SETTLE_AFTER_REQUIRED_MS = 1000;
 export const BRIDGE_DETACHED_REASON = "macOS bridge handle is not attached";
+export const ACTIVATION_PUMP_MAX_MS = 10000;
+export const ACTIVATION_MONITOR_INTERVAL_MS = 150;
+export const ACTIVATION_MAX_ATTEMPTS = 128;
+export const ACTIVATION_DIAGNOSTIC_CAP = 12;
+export const ACTIVATION_MAX_DIAGNOSTICS_TOTAL = 24;
+export const KEY_WINDOW_RECHECK_MAX_MS = 3000;
 
 export const PASSED_REASON =
   "In-process self-pid AXObserver callbacks on the macOS host runner received Sun's posted NSAccessibility AXAnnouncementRequested and AXFocusedUIElementChanged notifications for the live-region announcement and revision-1 focus request, with the exact message/priority payload, retained button-element provenance, zero callback errors, and adapter/engine cleanup reporting zero retained element handles; not VoiceOver or another screen reader, not Accessibility Inspector/XCTest, not OS keyboard focus, not physical-desktop L3.";
@@ -147,6 +153,7 @@ export const REPORT_KEYS = Object.freeze([
   "claims",
   "skipEvidence",
   "failureEvidence",
+  "activationEvidence",
 ]);
 
 export const RAW_REPORT_KEYS = Object.freeze([
@@ -159,6 +166,7 @@ export const RAW_REPORT_KEYS = Object.freeze([
   "observation",
   "skipEvidence",
   "failureEvidence",
+  "activationEvidence",
 ]);
 
 export const SUMMARY_KEYS = Object.freeze([
@@ -214,11 +222,44 @@ export const RUNTIME_KEYS = Object.freeze([
 export const HOST_SETUP_KEYS = Object.freeze([
   "nsApplicationAvailable",
   "activationPolicy",
+  "activationPolicyOriginal",
+  "activationPolicyAfter",
   "windowCreated",
+  "windowOnScreen",
+  "windowAlphaOne",
   "windowVisible",
   "windowKey",
   "keyWindowMatches",
   "windowServerSessionAvailable",
+  "activationBudgetExhausted",
+  "activationFailed",
+  "keyWindowReadyObserved",
+  "keyWindowRecheckReady",
+]);
+
+export const ACTIVATION_EVIDENCE_KEYS = Object.freeze([
+  "activationPolicyOriginal",
+  "activationPolicyAfter",
+  "windowOnScreen",
+  "windowAlphaOne",
+  "pumpMaxMs",
+  "monitorIntervalMs",
+  "maxAttempts",
+  "attemptCount",
+  "elapsedMs",
+  "diagnosticsEmitted",
+  "diagnosticsSuppressed",
+  "diagnosticsCap",
+  "budgetExhausted",
+  "activationFailed",
+  "timerMonitorScheduled",
+  "deadlineTimerScheduled",
+  "appRunExecuted",
+  "keyWindowReadyObserved",
+  "keyWindowRecheckAttemptCount",
+  "keyWindowRecheckElapsedMs",
+  "keyWindowRecheckBudgetExhausted",
+  "keyWindowRecheckReady",
 ]);
 
 export const ADAPTER_KEYS = Object.freeze([
@@ -390,6 +431,8 @@ export const CLEANUP_KEYS = Object.freeze([
   "observerReleased",
   "windowCreated",
   "windowClosed",
+  "activationPolicyRestored",
+  "activationMonitorInvalidated",
 ]);
 
 export const EXPECTED_RUNTIME_IDENTITIES = Object.freeze({
@@ -635,6 +678,8 @@ export const EXPECTED_PASS_CLEANUP = Object.freeze({
   observerReleased: true,
   windowCreated: true,
   windowClosed: true,
+  activationPolicyRestored: true,
+  activationMonitorInvalidated: true,
 });
 
 export function canonicalJson(value) {
@@ -720,6 +765,36 @@ export function canonicalSkipFacts(skipEvidence) {
     reasonDetail: skipEvidence.reasonDetail,
     environmentUnavailable: skipEvidence.environmentUnavailable,
     cleanup: skipEvidence.cleanup ?? null,
+  };
+}
+
+export function canonicalActivationFacts(activationEvidence) {
+  if (
+    activationEvidence === null ||
+    activationEvidence === undefined ||
+    typeof activationEvidence !== "object" ||
+    Array.isArray(activationEvidence)
+  ) {
+    return activationEvidence ?? null;
+  }
+  return {
+    activationPolicyOriginal: activationEvidence.activationPolicyOriginal,
+    activationPolicyAfter: activationEvidence.activationPolicyAfter,
+    windowOnScreen: activationEvidence.windowOnScreen,
+    windowAlphaOne: activationEvidence.windowAlphaOne,
+    pumpMaxMs: activationEvidence.pumpMaxMs,
+    monitorIntervalMs: activationEvidence.monitorIntervalMs,
+    maxAttempts: activationEvidence.maxAttempts,
+    diagnosticsCap: activationEvidence.diagnosticsCap,
+    budgetExhausted: activationEvidence.budgetExhausted,
+    activationFailed: activationEvidence.activationFailed,
+    timerMonitorScheduled: activationEvidence.timerMonitorScheduled,
+    deadlineTimerScheduled: activationEvidence.deadlineTimerScheduled,
+    appRunExecuted: activationEvidence.appRunExecuted,
+    keyWindowReadyObserved: activationEvidence.keyWindowReadyObserved,
+    keyWindowRecheckBudgetExhausted:
+      activationEvidence.keyWindowRecheckBudgetExhausted,
+    keyWindowRecheckReady: activationEvidence.keyWindowRecheckReady,
   };
 }
 

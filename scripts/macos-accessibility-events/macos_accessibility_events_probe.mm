@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <cstdio>
 #include <cstdint>
 #include <cstring>
 #include <iomanip>
@@ -42,6 +43,12 @@ static const char *kBridgeDetachedReason =
 static const int32_t kAnnouncePriorityCode = MOUI_A11Y_PRIORITY_POLITE;
 static const int32_t kObserverPumpMaxMs = 6000;
 static const int32_t kObserverSettleMs = 1000;
+static const int32_t kActivationPumpMaxMs = 10000;
+static const int32_t kActivationMonitorIntervalMs = 150;
+static const int32_t kActivationMaxAttempts = 128;
+static const int32_t kActivationDiagnosticCap = 12;
+static const int32_t kActivationMaxDiagnosticsTotal = 24;
+static const int32_t kKeyWindowRecheckMaxMs = 3000;
 static const int32_t kProbeCodePassed = 1;
 static const int32_t kProbeCodeSkipped = 2;
 static const int32_t kProbeCodeFailed = 3;
@@ -54,6 +61,9 @@ static const char *kRootLabel = "MoUI Sun macOS Accessibility Events Probe";
 static const char *kButtonLabel = "Save";
 static const char *kButtonDescription = "Save changes";
 static const char *kStatusLabel = "Status";
+static const CGFloat kProbeWindowWidth = 320.0;
+static const CGFloat kProbeWindowHeight = 180.0;
+static const CGFloat kProbeWindowMargin = 40.0;
 
 static std::string jsonQuote(const std::string &text) {
   std::ostringstream out;
@@ -332,11 +342,44 @@ struct RuntimeFacts {
 struct HostSetupFacts {
   bool nsApplicationAvailable = false;
   std::string activationPolicy;
+  std::string activationPolicyOriginal;
+  std::string activationPolicyAfter;
   bool windowCreated = false;
+  bool windowOnScreen = false;
+  bool windowAlphaOne = false;
   bool windowVisible = false;
   bool windowKey = false;
   bool keyWindowMatches = false;
   bool windowServerSessionAvailable = false;
+  bool activationBudgetExhausted = false;
+  bool activationFailed = false;
+  bool keyWindowReadyObserved = false;
+  bool keyWindowRecheckReady = false;
+};
+
+struct ActivationEvidenceFacts {
+  std::string activationPolicyOriginal;
+  std::string activationPolicyAfter;
+  bool windowOnScreen = false;
+  bool windowAlphaOne = false;
+  int32_t pumpMaxMs = kActivationPumpMaxMs;
+  int32_t monitorIntervalMs = kActivationMonitorIntervalMs;
+  int32_t maxAttempts = kActivationMaxAttempts;
+  int32_t attemptCount = 0;
+  int32_t elapsedMs = 0;
+  int32_t diagnosticsEmitted = 0;
+  int32_t diagnosticsSuppressed = 0;
+  int32_t diagnosticsCap = kActivationDiagnosticCap;
+  bool budgetExhausted = false;
+  bool activationFailed = false;
+  bool timerMonitorScheduled = false;
+  bool deadlineTimerScheduled = false;
+  bool appRunExecuted = false;
+  bool keyWindowReadyObserved = false;
+  int32_t keyWindowRecheckAttemptCount = 0;
+  int32_t keyWindowRecheckElapsedMs = 0;
+  bool keyWindowRecheckBudgetExhausted = false;
+  bool keyWindowRecheckReady = false;
 };
 
 struct AdapterFacts {
@@ -950,6 +993,8 @@ struct CleanupFacts {
   bool observerReleased = false;
   bool windowCreated = false;
   bool windowClosed = false;
+  bool activationPolicyRestored = false;
+  bool activationMonitorInvalidated = false;
 };
 
 static std::string retainedHandleJson(const char *nodeId, bool retained) {
@@ -987,7 +1032,11 @@ static std::string cleanupJson(const CleanupFacts &cleanup) {
       << jsonBool(cleanup.runLoopSourceRemoved)
       << ",\"observerReleased\":" << jsonBool(cleanup.observerReleased)
       << ",\"windowCreated\":" << jsonBool(cleanup.windowCreated)
-      << ",\"windowClosed\":" << jsonBool(cleanup.windowClosed) << "}";
+      << ",\"windowClosed\":" << jsonBool(cleanup.windowClosed)
+      << ",\"activationPolicyRestored\":"
+      << jsonBool(cleanup.activationPolicyRestored)
+      << ",\"activationMonitorInvalidated\":"
+      << jsonBool(cleanup.activationMonitorInvalidated) << "}";
   return out.str();
 }
 
@@ -1014,12 +1063,63 @@ static std::string hostSetupJson(const HostSetupFacts &host) {
   out << "{\"nsApplicationAvailable\":"
       << jsonBool(host.nsApplicationAvailable)
       << ",\"activationPolicy\":" << jsonQuote(host.activationPolicy)
+      << ",\"activationPolicyOriginal\":"
+      << jsonQuote(host.activationPolicyOriginal)
+      << ",\"activationPolicyAfter\":"
+      << jsonQuote(host.activationPolicyAfter)
       << ",\"windowCreated\":" << jsonBool(host.windowCreated)
+      << ",\"windowOnScreen\":" << jsonBool(host.windowOnScreen)
+      << ",\"windowAlphaOne\":" << jsonBool(host.windowAlphaOne)
       << ",\"windowVisible\":" << jsonBool(host.windowVisible)
       << ",\"windowKey\":" << jsonBool(host.windowKey)
       << ",\"keyWindowMatches\":" << jsonBool(host.keyWindowMatches)
       << ",\"windowServerSessionAvailable\":"
-      << jsonBool(host.windowServerSessionAvailable) << "}";
+      << jsonBool(host.windowServerSessionAvailable)
+      << ",\"activationBudgetExhausted\":"
+      << jsonBool(host.activationBudgetExhausted)
+      << ",\"activationFailed\":" << jsonBool(host.activationFailed)
+      << ",\"keyWindowReadyObserved\":"
+      << jsonBool(host.keyWindowReadyObserved)
+      << ",\"keyWindowRecheckReady\":"
+      << jsonBool(host.keyWindowRecheckReady) << "}";
+  return out.str();
+}
+
+static std::string activationEvidenceJson(
+    const ActivationEvidenceFacts &evidence) {
+  std::ostringstream out;
+  out << "{\"activationPolicyOriginal\":"
+      << jsonQuote(evidence.activationPolicyOriginal)
+      << ",\"activationPolicyAfter\":"
+      << jsonQuote(evidence.activationPolicyAfter)
+      << ",\"windowOnScreen\":" << jsonBool(evidence.windowOnScreen)
+      << ",\"windowAlphaOne\":" << jsonBool(evidence.windowAlphaOne)
+      << ",\"pumpMaxMs\":" << evidence.pumpMaxMs
+      << ",\"monitorIntervalMs\":" << evidence.monitorIntervalMs
+      << ",\"maxAttempts\":" << evidence.maxAttempts
+      << ",\"attemptCount\":" << evidence.attemptCount
+      << ",\"elapsedMs\":" << evidence.elapsedMs
+      << ",\"diagnosticsEmitted\":" << evidence.diagnosticsEmitted
+      << ",\"diagnosticsSuppressed\":"
+      << evidence.diagnosticsSuppressed
+      << ",\"diagnosticsCap\":" << evidence.diagnosticsCap
+      << ",\"budgetExhausted\":" << jsonBool(evidence.budgetExhausted)
+      << ",\"activationFailed\":" << jsonBool(evidence.activationFailed)
+      << ",\"timerMonitorScheduled\":"
+      << jsonBool(evidence.timerMonitorScheduled)
+      << ",\"deadlineTimerScheduled\":"
+      << jsonBool(evidence.deadlineTimerScheduled)
+      << ",\"appRunExecuted\":" << jsonBool(evidence.appRunExecuted)
+      << ",\"keyWindowReadyObserved\":"
+      << jsonBool(evidence.keyWindowReadyObserved)
+      << ",\"keyWindowRecheckAttemptCount\":"
+      << evidence.keyWindowRecheckAttemptCount
+      << ",\"keyWindowRecheckElapsedMs\":"
+      << evidence.keyWindowRecheckElapsedMs
+      << ",\"keyWindowRecheckBudgetExhausted\":"
+      << jsonBool(evidence.keyWindowRecheckBudgetExhausted)
+      << ",\"keyWindowRecheckReady\":"
+      << jsonBool(evidence.keyWindowRecheckReady) << "}";
   return out.str();
 }
 
@@ -1195,7 +1295,8 @@ static std::string rawReportJson(
     const std::string &status, int32_t probeCode,
     const std::string &stage, const std::string &reason,
     const std::string &observation, const std::string &skipEvidence,
-    const std::string &failureEvidence) {
+    const std::string &failureEvidence,
+    const std::string &activationEvidence) {
   std::ostringstream out;
   out << "{\"schemaVersion\":1,\"kind\":"
       << jsonQuote(kRawReportKind)
@@ -1209,7 +1310,9 @@ static std::string rawReportJson(
       << ",\"skipEvidence\":"
       << (skipEvidence.empty() ? "null" : skipEvidence)
       << ",\"failureEvidence\":"
-      << (failureEvidence.empty() ? "null" : failureEvidence) << "}";
+      << (failureEvidence.empty() ? "null" : failureEvidence)
+      << ",\"activationEvidence\":"
+      << (activationEvidence.empty() ? "null" : activationEvidence) << "}";
   return out.str();
 }
 
@@ -1283,40 +1386,597 @@ static std::string activationPolicyName(
   if (policy == NSApplicationActivationPolicyAccessory) {
     return "accessory";
   }
+  if (policy == NSApplicationActivationPolicyProhibited) {
+    return "prohibited";
+  }
   return "other";
 }
 
-static void activateWindowOnce(NSApplication *app, NSWindow *window) {
-  if (app == nil || window == nil) {
-    return;
-  }
-  if (app.activationPolicy != NSApplicationActivationPolicyAccessory) {
-    [app setActivationPolicy:NSApplicationActivationPolicyAccessory];
-  }
-  [window makeKeyAndOrderFront:nil];
-  [app activateIgnoringOtherApps:YES];
+typedef std::chrono::steady_clock ActivationClock;
+
+static const char *boolWord(bool value) {
+  return value ? "true" : "false";
 }
 
-static bool ensureKeyWindow(NSApplication *app, NSWindow *window,
-                            int timeoutMs) {
-  typedef std::chrono::steady_clock Clock;
-  Clock::time_point deadline =
-      Clock::now() + std::chrono::milliseconds(timeoutMs);
-  while (Clock::now() < deadline) {
-    activateWindowOnce(app, window);
-    [[NSRunLoop currentRunLoop]
-      runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.12]];
-    if (window != nil && app != nil && window.isVisible &&
-        window.isKeyWindow && app.keyWindow == window) {
-      return true;
-    }
-    [NSThread sleepForTimeInterval:0.08];
+static int32_t activationElapsedMs(ActivationClock::time_point start) {
+  auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
+                     ActivationClock::now() - start)
+                     .count();
+  if (elapsed <= 0) {
+    return 0;
   }
-  activateWindowOnce(app, window);
-  [[NSRunLoop currentRunLoop]
-    runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.12]];
+  return static_cast<int32_t>(
+      std::min<int64_t>(elapsed, static_cast<int64_t>(INT32_MAX)));
+}
+
+static NSScreen *probeScreen() {
+  NSScreen *screen = [NSScreen mainScreen];
+  if (screen != nil) {
+    return screen;
+  }
+  NSArray *screens = [NSScreen screens];
+  if (screens != nil && [screens count] > 0) {
+    return [screens objectAtIndex:0];
+  }
+  return nil;
+}
+
+static bool probeWindowFrame(NSScreen *screen, NSRect *frame,
+                             bool *onScreen) {
+  if (frame == nullptr || onScreen == nullptr) {
+    return false;
+  }
+  *frame = NSMakeRect(0.0, 0.0, 0.0, 0.0);
+  *onScreen = false;
+  if (screen == nil) {
+    return false;
+  }
+  NSRect visible = [screen visibleFrame];
+  if (visible.size.width <= 2.0 * kProbeWindowMargin ||
+      visible.size.height <= 2.0 * kProbeWindowMargin) {
+    return false;
+  }
+  CGFloat width =
+      std::min(kProbeWindowWidth,
+               visible.size.width - 2.0 * kProbeWindowMargin);
+  CGFloat height =
+      std::min(kProbeWindowHeight,
+               visible.size.height - 2.0 * kProbeWindowMargin);
+  if (width < 160.0 || height < 90.0) {
+    return false;
+  }
+  CGFloat x =
+      visible.origin.x + (visible.size.width - width) / 2.0;
+  CGFloat y =
+      visible.origin.y + (visible.size.height - height) / 2.0;
+  *frame = NSMakeRect(x, y, width, height);
+  *onScreen =
+      x >= visible.origin.x && y >= visible.origin.y &&
+      x + width <= visible.origin.x + visible.size.width &&
+      y + height <= visible.origin.y + visible.size.height;
+  return *onScreen;
+}
+
+static NSApplication *gActivationMonitorApp = nil;
+static NSWindow *gActivationMonitorWindow = nil;
+static NSTimer *gActivationMonitorTimer = nil;
+static NSTimer *gActivationDeadlineTimer = nil;
+static bool gActivationAppRunActive = false;
+static ActivationClock::time_point gActivationStartedAt =
+    ActivationClock::now();
+static int32_t gActivationAttemptCount = 0;
+static int32_t gActivationReadyElapsedMs = 0;
+static bool gActivationEverReady = false;
+static bool gActivationBudgetExhausted = false;
+static bool gActivationFailed = false;
+static std::string gActivationFailureDetail;
+static int32_t gActivationDiagnosticsEmitted = 0;
+static int32_t gActivationDiagnosticsSuppressed = 0;
+static bool gActivationTimerMonitorScheduled = false;
+static bool gActivationDeadlineTimerScheduled = false;
+static bool gActivationAppRunExecuted = false;
+
+static bool observedKeyWindowReady(NSApplication *app, NSWindow *window) {
   return window != nil && app != nil && window.isVisible &&
          window.isKeyWindow && app.keyWindow == window;
+}
+
+static int32_t activationMonitorElapsedMs() {
+  return activationElapsedMs(gActivationStartedAt);
+}
+
+static void recordActivationFailure(const std::string &detail) {
+  gActivationFailed = true;
+  if (gActivationFailureDetail.empty()) {
+    gActivationFailureDetail = detail;
+  }
+}
+
+static void pumpCurrentRunLoop(NSTimeInterval seconds) {
+  if (seconds <= 0.0) {
+    return;
+  }
+  [[NSRunLoop currentRunLoop]
+    runUntilDate:[NSDate dateWithTimeIntervalSinceNow:seconds]];
+}
+
+static void stopActivationRunLoopIfRunning(NSApplication *app) {
+  if (!gActivationAppRunActive || app == nil) {
+    return;
+  }
+  @try {
+    [app stop:nil];
+    NSEvent *wakeEvent =
+        [NSEvent otherEventWithType:NSEventTypeApplicationDefined
+                            location:NSZeroPoint
+                      modifierFlags:0
+                          timestamp:0.0
+                       windowNumber:0
+                            context:nil
+                        subtype:0
+                          data1:0
+                          data2:0];
+    if (wakeEvent != nil) {
+      [app postEvent:wakeEvent atStart:YES];
+    }
+  } @catch (NSException *exception) {
+    const char *reason =
+        exception.reason == nil ? nullptr : [exception.reason UTF8String];
+    recordActivationFailure(
+        reason == nullptr
+            ? "stopping the bounded NSApplication run loop raised an "
+              "exception"
+            : std::string(reason));
+  }
+}
+
+static bool activationMonitorInvalidated() {
+  return gActivationMonitorTimer == nil &&
+         gActivationDeadlineTimer == nil && !gActivationAppRunActive &&
+         gActivationMonitorApp == nil && gActivationMonitorWindow == nil;
+}
+
+static bool invalidateActivationMonitor(NSApplication *app) {
+  stopActivationRunLoopIfRunning(app);
+  if (gActivationDeadlineTimer != nil) {
+    [gActivationDeadlineTimer invalidate];
+    gActivationDeadlineTimer = nil;
+  }
+  if (gActivationMonitorTimer != nil) {
+    [gActivationMonitorTimer invalidate];
+    gActivationMonitorTimer = nil;
+  }
+  gActivationAppRunActive = false;
+  gActivationMonitorApp = nil;
+  gActivationMonitorWindow = nil;
+  return activationMonitorInvalidated();
+}
+
+static void resetActivationMonitorState(NSApplication *app,
+                                        NSWindow *window) {
+  invalidateActivationMonitor(app);
+  gActivationMonitorApp = app;
+  gActivationMonitorWindow = window;
+  gActivationStartedAt = ActivationClock::now();
+  gActivationAttemptCount = 0;
+  gActivationReadyElapsedMs = 0;
+  gActivationEverReady = false;
+  gActivationBudgetExhausted = false;
+  gActivationFailed = false;
+  gActivationFailureDetail.clear();
+  gActivationDiagnosticsEmitted = 0;
+  gActivationDiagnosticsSuppressed = 0;
+  gActivationTimerMonitorScheduled = false;
+  gActivationDeadlineTimerScheduled = false;
+  gActivationAppRunExecuted = false;
+}
+
+static void emitActivationDiagnostic(const char *phase) {
+  if (gActivationDiagnosticsEmitted >= kActivationDiagnosticCap) {
+    if (gActivationDiagnosticsEmitted + gActivationDiagnosticsSuppressed <
+        kActivationMaxDiagnosticsTotal) {
+      gActivationDiagnosticsSuppressed += 1;
+    }
+    return;
+  }
+  char line[512];
+  const bool ready = observedKeyWindowReady(
+      gActivationMonitorApp, gActivationMonitorWindow);
+  std::snprintf(
+      line, sizeof line,
+      "moui-sun-macos-a11y-events-activation-diagnostic "
+      "{\"phase\":\"%s\",\"attemptCount\":%d,\"elapsedMs\":%d,"
+      "\"windowVisible\":%s,\"windowKey\":%s,"
+      "\"keyWindowMatches\":%s,\"ready\":%s}",
+      phase, gActivationAttemptCount, activationMonitorElapsedMs(),
+      boolWord(gActivationMonitorWindow != nil &&
+               gActivationMonitorWindow.isVisible),
+      boolWord(gActivationMonitorWindow != nil &&
+               gActivationMonitorWindow.isKeyWindow),
+      boolWord(gActivationMonitorApp != nil &&
+               gActivationMonitorWindow != nil &&
+               gActivationMonitorApp.keyWindow ==
+                   gActivationMonitorWindow),
+      boolWord(ready));
+  std::fprintf(stderr, "%s\n", line);
+  std::fflush(stderr);
+  gActivationDiagnosticsEmitted += 1;
+}
+
+static bool ensureRegularActivationPolicy(NSApplication *app) {
+  if (app == nil) {
+    recordActivationFailure(
+        "NSApplication was unavailable while establishing Regular "
+        "activation policy");
+    return false;
+  }
+  @try {
+    if ([app activationPolicy] != NSApplicationActivationPolicyRegular) {
+      BOOL changed =
+          [app setActivationPolicy:NSApplicationActivationPolicyRegular];
+      if (!changed) {
+        recordActivationFailure(
+            "NSApplication setActivationPolicy:Regular returned false");
+        return false;
+      }
+      pumpCurrentRunLoop(0.05);
+    }
+  } @catch (NSException *exception) {
+    const char *reason =
+        exception.reason == nil ? nullptr : [exception.reason UTF8String];
+    recordActivationFailure(
+        reason == nullptr
+            ? "setting Regular NSApplication activation policy raised an "
+              "exception"
+            : std::string(reason));
+    return false;
+  }
+  if ([app activationPolicy] != NSApplicationActivationPolicyRegular) {
+    recordActivationFailure(
+        "NSApplication activation policy was not observed as Regular after "
+        "setActivationPolicy");
+    return false;
+  }
+  return true;
+}
+
+static bool activateWindowOnce(NSApplication *app, NSWindow *window) {
+  if (app == nil || window == nil) {
+    recordActivationFailure(
+        "NSApplication or NSWindow was unavailable during bounded "
+        "activation");
+    return false;
+  }
+  if (!ensureRegularActivationPolicy(app)) {
+    return observedKeyWindowReady(app, window);
+  }
+  @try {
+    NSRunningApplication *running =
+        [NSRunningApplication currentApplication];
+    if (running == nil) {
+      recordActivationFailure(
+          "NSRunningApplication currentApplication was unavailable during "
+          "bounded activation");
+      return observedKeyWindowReady(app, window);
+    }
+    [running
+      activateWithOptions:(NSApplicationActivateAllWindows |
+                          NSApplicationActivateIgnoringOtherApps)];
+    [app activateIgnoringOtherApps:YES];
+    [window orderFrontRegardless];
+    [window makeKeyAndOrderFront:nil];
+  } @catch (NSException *exception) {
+    const char *reason =
+        exception.reason == nil ? nullptr : [exception.reason UTF8String];
+    recordActivationFailure(
+        reason == nullptr
+            ? "explicit NSApplication/NSWindow activation sequence raised "
+              "an exception"
+            : std::string(reason));
+  }
+  return observedKeyWindowReady(app, window);
+}
+
+static bool performActivationAttempt() {
+  if (gActivationAttemptCount >= kActivationMaxAttempts) {
+    return observedKeyWindowReady(gActivationMonitorApp,
+                                  gActivationMonitorWindow);
+  }
+  const bool retentionAttempt = gActivationEverReady;
+  gActivationAttemptCount += 1;
+  const bool ready = activateWindowOnce(
+      gActivationMonitorApp, gActivationMonitorWindow);
+  emitActivationDiagnostic(
+      gActivationAttemptCount == 1
+          ? "initial"
+          : (retentionAttempt ? "retention-retry" : "activation-retry"));
+  if (ready && !gActivationEverReady) {
+    gActivationEverReady = true;
+    gActivationReadyElapsedMs = activationMonitorElapsedMs();
+  }
+  return ready;
+}
+
+static bool scheduleActivationMonitor() {
+  if (gActivationMonitorTimer != nil) {
+    [gActivationMonitorTimer invalidate];
+    gActivationMonitorTimer = nil;
+  }
+  NSTimer *timer =
+      [NSTimer timerWithTimeInterval:
+                   static_cast<NSTimeInterval>(
+                       kActivationMonitorIntervalMs) / 1000.0
+                               repeats:YES
+                                 block:^(NSTimer *firedTimer) {
+                                   if (![NSThread isMainThread]) {
+                                     return;
+                                   }
+                                   @try {
+                                     if (gActivationMonitorTimer !=
+                                         firedTimer) {
+                                       return;
+                                     }
+                                     if (observedKeyWindowReady(
+                                             gActivationMonitorApp,
+                                             gActivationMonitorWindow)) {
+                                       if (!gActivationEverReady) {
+                                         gActivationEverReady = true;
+                                         gActivationReadyElapsedMs =
+                                             activationMonitorElapsedMs();
+                                       }
+                                       [firedTimer invalidate];
+                                       gActivationMonitorTimer = nil;
+                                       stopActivationRunLoopIfRunning(
+                                           gActivationMonitorApp);
+                                       return;
+                                     }
+                                     if (activationMonitorElapsedMs() >=
+                                             kActivationPumpMaxMs ||
+                                         gActivationAttemptCount >=
+                                             kActivationMaxAttempts) {
+                                       gActivationBudgetExhausted = true;
+                                       [firedTimer invalidate];
+                                       gActivationMonitorTimer = nil;
+                                       stopActivationRunLoopIfRunning(
+                                           gActivationMonitorApp);
+                                       return;
+                                     }
+                                     const bool ready =
+                                         performActivationAttempt();
+                                     if (ready) {
+                                       [firedTimer invalidate];
+                                       gActivationMonitorTimer = nil;
+                                       stopActivationRunLoopIfRunning(
+                                           gActivationMonitorApp);
+                                     }
+                                   } @catch (
+                                       NSException *exception) {
+                                     const char *reason =
+                                         exception.reason == nil
+                                             ? nullptr
+                                             : [exception.reason
+                                                   UTF8String];
+                                     recordActivationFailure(
+                                         reason == nullptr
+                                             ? "activation monitor timer "
+                                               "callback raised an exception"
+                                             : std::string(reason));
+                                     [firedTimer invalidate];
+                                     gActivationMonitorTimer = nil;
+                                     stopActivationRunLoopIfRunning(
+                                         gActivationMonitorApp);
+                                   }
+                                 }];
+  if (timer == nil) {
+    gActivationTimerMonitorScheduled = false;
+    return false;
+  }
+  gActivationMonitorTimer = timer;
+  gActivationTimerMonitorScheduled = true;
+  [[NSRunLoop mainRunLoop] addTimer:timer
+                              forMode:NSRunLoopCommonModes];
+  return true;
+}
+
+static void runBoundedActivationEventLoop(NSApplication *app) {
+  if (app == nil || gActivationAppRunActive ||
+      gActivationMonitorTimer == nil || gActivationFailed ||
+      gActivationBudgetExhausted) {
+    return;
+  }
+  int32_t remainingMs =
+      kActivationPumpMaxMs - activationMonitorElapsedMs();
+  if (remainingMs <= 0) {
+    gActivationBudgetExhausted = true;
+    return;
+  }
+  NSTimer *deadline =
+      [NSTimer timerWithTimeInterval:
+                   static_cast<NSTimeInterval>(remainingMs) / 1000.0
+                               repeats:NO
+                                 block:^(NSTimer *firedTimer) {
+                                   if (![NSThread isMainThread]) {
+                                     return;
+                                   }
+                                   if (gActivationDeadlineTimer !=
+                                       firedTimer) {
+                                     return;
+                                   }
+                                   gActivationDeadlineTimer = nil;
+                                   if (!observedKeyWindowReady(
+                                           gActivationMonitorApp,
+                                           gActivationMonitorWindow) &&
+                                       !gActivationFailed &&
+                                       !gActivationBudgetExhausted) {
+                                     gActivationBudgetExhausted = true;
+                                   }
+                                   stopActivationRunLoopIfRunning(app);
+                                 }];
+  if (deadline == nil) {
+    recordActivationFailure(
+        "bounded NSApplication run-loop deadline timer could not be "
+        "scheduled");
+    return;
+  }
+  gActivationDeadlineTimer = deadline;
+  gActivationDeadlineTimerScheduled = true;
+  [[NSRunLoop mainRunLoop] addTimer:deadline
+                              forMode:NSRunLoopCommonModes];
+  gActivationAppRunActive = true;
+  gActivationAppRunExecuted = true;
+  @try {
+    [app run];
+  } @catch (NSException *exception) {
+    const char *reason =
+        exception.reason == nil ? nullptr : [exception.reason UTF8String];
+    recordActivationFailure(
+        reason == nullptr
+            ? "bounded NSApplication run loop raised an exception"
+            : std::string(reason));
+  }
+  gActivationAppRunActive = false;
+  if (gActivationDeadlineTimer != nil) {
+    [gActivationDeadlineTimer invalidate];
+    gActivationDeadlineTimer = nil;
+  }
+}
+
+static bool pumpActivationUntilReadyOrBudget() {
+  bool ready = observedKeyWindowReady(gActivationMonitorApp,
+                                      gActivationMonitorWindow);
+  if (!ready && !gActivationFailed && !gActivationBudgetExhausted &&
+      gActivationMonitorTimer != nil &&
+      activationMonitorElapsedMs() < kActivationPumpMaxMs) {
+    runBoundedActivationEventLoop(gActivationMonitorApp);
+    ready = observedKeyWindowReady(gActivationMonitorApp,
+                                   gActivationMonitorWindow);
+  }
+  while (!ready && !gActivationFailed && !gActivationBudgetExhausted) {
+    int32_t elapsedMs = activationMonitorElapsedMs();
+    if (elapsedMs >= kActivationPumpMaxMs ||
+        gActivationAttemptCount >= kActivationMaxAttempts) {
+      gActivationBudgetExhausted = true;
+      break;
+    }
+    if (gActivationMonitorTimer == nil) {
+      recordActivationFailure(
+          "activation monitor stopped without a ready key window or "
+          "budget exhaustion");
+      break;
+    }
+    int32_t remainingMs = kActivationPumpMaxMs - elapsedMs;
+    NSTimeInterval seconds = std::min(
+        static_cast<NSTimeInterval>(kActivationMonitorIntervalMs) / 1000.0,
+        static_cast<NSTimeInterval>(remainingMs) / 1000.0);
+    pumpCurrentRunLoop(seconds);
+    ready = observedKeyWindowReady(gActivationMonitorApp,
+                                   gActivationMonitorWindow);
+  }
+  if (ready && !gActivationEverReady) {
+    gActivationEverReady = true;
+    gActivationReadyElapsedMs = activationMonitorElapsedMs();
+  }
+  return ready;
+}
+
+static ActivationEvidenceFacts captureActivationEvidence(
+    NSApplication *app, NSApplicationActivationPolicy originalPolicy,
+    bool windowOnScreen, NSWindow *window) {
+  ActivationEvidenceFacts evidence;
+  evidence.activationPolicyOriginal =
+      activationPolicyName(originalPolicy);
+  evidence.activationPolicyAfter =
+      activationPolicyName(app == nil ? originalPolicy
+                                      : [app activationPolicy]);
+  evidence.windowOnScreen = windowOnScreen;
+  evidence.windowAlphaOne =
+      window != nil && window.alphaValue == 1.0;
+  evidence.attemptCount = gActivationAttemptCount;
+  evidence.elapsedMs = gActivationEverReady
+                           ? gActivationReadyElapsedMs
+                           : activationMonitorElapsedMs();
+  evidence.diagnosticsEmitted = gActivationDiagnosticsEmitted;
+  evidence.diagnosticsSuppressed =
+      gActivationDiagnosticsSuppressed;
+  evidence.budgetExhausted = gActivationBudgetExhausted;
+  evidence.activationFailed = gActivationFailed;
+  evidence.timerMonitorScheduled =
+      gActivationTimerMonitorScheduled;
+  evidence.deadlineTimerScheduled =
+      gActivationDeadlineTimerScheduled;
+  evidence.appRunExecuted = gActivationAppRunExecuted;
+  evidence.keyWindowReadyObserved =
+      observedKeyWindowReady(app, window);
+  return evidence;
+}
+
+static void ensureKeyWindowBeforeActions(
+    NSApplication *app, NSWindow *window,
+    ActivationEvidenceFacts &evidence) {
+  ActivationClock::time_point started = ActivationClock::now();
+  bool ready = false;
+  int32_t elapsedMs = 0;
+  while (true) {
+    if (gActivationFailed) {
+      break;
+    }
+    evidence.keyWindowRecheckAttemptCount += 1;
+    ready = activateWindowOnce(app, window);
+    elapsedMs = activationElapsedMs(started);
+    if (ready) {
+      break;
+    }
+    if (gActivationFailed || elapsedMs >= kKeyWindowRecheckMaxMs ||
+        evidence.keyWindowRecheckAttemptCount >=
+            kActivationMaxAttempts) {
+      evidence.keyWindowRecheckBudgetExhausted =
+          !gActivationFailed;
+      break;
+    }
+    emitActivationDiagnostic("pre-action-recheck");
+    int32_t remainingMs = kKeyWindowRecheckMaxMs - elapsedMs;
+    NSTimeInterval seconds = std::min(
+        static_cast<NSTimeInterval>(kActivationMonitorIntervalMs) / 1000.0,
+        static_cast<NSTimeInterval>(remainingMs) / 1000.0);
+    pumpCurrentRunLoop(seconds);
+    elapsedMs = activationElapsedMs(started);
+  }
+  evidence.keyWindowRecheckElapsedMs = elapsedMs;
+  evidence.keyWindowRecheckReady = ready;
+  evidence.keyWindowReadyObserved =
+      observedKeyWindowReady(app, window);
+  evidence.activationPolicyAfter =
+      activationPolicyName(app == nil
+                               ? NSApplicationActivationPolicyProhibited
+                               : [app activationPolicy]);
+  evidence.elapsedMs =
+      gActivationEverReady ? gActivationReadyElapsedMs
+                           : activationMonitorElapsedMs();
+  evidence.diagnosticsEmitted = gActivationDiagnosticsEmitted;
+  evidence.diagnosticsSuppressed =
+      gActivationDiagnosticsSuppressed;
+  evidence.activationFailed = gActivationFailed;
+}
+
+static bool restoreOriginalActivationPolicy(
+    NSApplication *app, NSApplicationActivationPolicy originalPolicy,
+    bool originalPolicyKnown) {
+  if (app == nil || !originalPolicyKnown) {
+    return true;
+  }
+  @try {
+    if ([app activationPolicy] != originalPolicy) {
+      (void)[app setActivationPolicy:originalPolicy];
+      pumpCurrentRunLoop(0.1);
+      if ([app activationPolicy] != originalPolicy) {
+        (void)[app setActivationPolicy:originalPolicy];
+        pumpCurrentRunLoop(0.25);
+      }
+    }
+  } @catch (NSException *exception) {
+    return false;
+  }
+  return [app activationPolicy] == originalPolicy;
 }
 
 static bool queryAppElementPid(AXUIElementRef appElement,
@@ -1343,6 +2003,12 @@ int main() {
   std::string skipDetail;
   std::string failDetail;
   bool skipCleanupNull = false;
+  NSApplicationActivationPolicy originalPolicy =
+      NSApplicationActivationPolicyProhibited;
+  bool originalPolicyKnown = false;
+  bool probeWindowOnScreen = false;
+  ActivationEvidenceFacts activationEvidence;
+  bool activationEvidenceAvailable = false;
 
   RuntimeFacts runtime;
   HostSetupFacts host;
@@ -1422,6 +2088,10 @@ int main() {
           break;
         }
         host.nsApplicationAvailable = true;
+        originalPolicy = [app activationPolicy];
+        originalPolicyKnown = true;
+        host.activationPolicyOriginal =
+            activationPolicyName(originalPolicy);
 
         NSBundle *appKitBundle =
             [NSBundle bundleForClass:[NSApplication class]];
@@ -1497,60 +2167,122 @@ int main() {
           break;
         }
 
-        window = [[NSWindow alloc]
-            initWithContentRect:NSMakeRect(
-                -10000.0, -10000.0, 320.0, 180.0)
+        NSScreen *screen = probeScreen();
+        NSRect windowFrame = NSMakeRect(0.0, 0.0, 0.0, 0.0);
+        probeWindowOnScreen =
+            probeWindowFrame(screen, &windowFrame, &probeWindowOnScreen);
+        if (probeWindowOnScreen) {
+          window = [[NSWindow alloc]
+              initWithContentRect:windowFrame
                       styleMask:(NSWindowStyleMaskTitled |
                                  NSWindowStyleMaskClosable)
                         backing:NSBackingStoreBuffered
                           defer:NO];
+        }
         if (window == nil) {
           outcome = kOutcomeSkipped;
           skipStage = "window-session";
           skipDetail =
-              "NSWindow creation failed in the macOS GUI "
-              "session/WindowServer context; no key window is available "
-              "for the adapter focus precondition";
+              probeWindowOnScreen
+                  ? "NSWindow creation failed in the macOS GUI "
+                    "session/WindowServer context; no key window is "
+                    "available for the adapter focus precondition"
+                  : "NSWindow creation failed in the macOS GUI "
+                    "session/WindowServer context because no bounded "
+                    "on-screen NSScreen visibleFrame was available; no "
+                    "key window is available for the adapter focus "
+                    "precondition";
           break;
         }
         cleanup.windowCreated = true;
         host.windowCreated = true;
-        window.alphaValue = 0.0;
-        window.level = NSFloatingWindowLevel;
+        host.windowOnScreen = probeWindowOnScreen;
+        window.alphaValue = 1.0;
+        host.windowAlphaOne = window.alphaValue == 1.0;
+        window.level = NSNormalWindowLevel;
         window.releasedWhenClosed = NO;
         window.title = [NSString stringWithUTF8String:kRootLabel];
         window.collectionBehavior =
             NSWindowCollectionBehaviorCanJoinAllSpaces |
             NSWindowCollectionBehaviorStationary;
-        if (!ensureKeyWindow(app, window, 15000)) {
-          outcome = kOutcomeSkipped;
-          skipStage = "window-session";
-          skipDetail =
-              "NSApplication could not establish a visible key NSWindow "
-              "(app.keyWindow match=" +
-              jsonBool(app.keyWindow == window) +
-              ", window.isKeyWindow=" +
-              jsonBool(window.isKeyWindow) +
-              ", window.isVisible=" +
-              jsonBool(window.isVisible) +
-              ") in the macOS GUI session/WindowServer context within "
-              "the bounded activation budget";
-          break;
+        window.backgroundColor = [NSColor windowBackgroundColor];
+        host.activationPolicyAfter =
+            activationPolicyName([app activationPolicy]);
+        host.windowServerSessionAvailable =
+            runtime.windowServerSessionAvailable;
+
+        resetActivationMonitorState(app, window);
+        (void)performActivationAttempt();
+        if (!scheduleActivationMonitor()) {
+          recordActivationFailure(
+              "bounded activation monitor timer could not be "
+              "scheduled");
         }
+        bool keyWindowReady =
+            pumpActivationUntilReadyOrBudget();
         host.activationPolicy =
-            activationPolicyName(app.activationPolicy);
+            activationPolicyName([app activationPolicy]);
+        host.activationPolicyAfter = host.activationPolicy;
         host.windowVisible = window.isVisible;
         host.windowKey = window.isKeyWindow;
         host.keyWindowMatches = app.keyWindow == window;
-        host.windowServerSessionAvailable =
-            runtime.windowServerSessionAvailable;
-        if (host.activationPolicy != "regular" &&
-            host.activationPolicy != "accessory") {
+        host.activationBudgetExhausted =
+            gActivationBudgetExhausted;
+        host.activationFailed = gActivationFailed;
+        host.keyWindowReadyObserved = keyWindowReady;
+        host.keyWindowRecheckReady = false;
+        activationEvidence = captureActivationEvidence(
+            app, originalPolicy, probeWindowOnScreen, window);
+        activationEvidenceAvailable = true;
+
+        if (host.activationPolicy != "regular") {
+          recordActivationFailure(
+              "NSApplication activation policy was not observed as "
+              "Regular after bounded key-window setup (observed=" +
+              host.activationPolicy + ")");
+          activationEvidence.activationFailed = true;
           outcome = kOutcomeFailed;
           failureStage = "runtime";
           failDetail =
-              "NSApplication activation policy was observed outside "
-              "regular/accessory after bounded key-window setup";
+              "NSApplication activation policy was not observed as "
+              "Regular after bounded key-window setup (observed=" +
+              host.activationPolicy + ")";
+          break;
+        }
+        if (gActivationFailed) {
+          outcome = kOutcomeFailed;
+          failureStage = "runtime";
+          failDetail =
+              gActivationFailureDetail.empty()
+                  ? "NSApplication bounded activation failed with a "
+                    "real runtime error before establishing the "
+                    "key-window precondition"
+                  : gActivationFailureDetail;
+          break;
+        }
+        if (!keyWindowReady) {
+          outcome = kOutcomeSkipped;
+          skipStage = "window-session";
+          skipDetail =
+              gActivationBudgetExhausted
+                  ? "NSApplication could not establish a visible key "
+                    "NSWindow (app.keyWindow match=" +
+                    jsonBool(app.keyWindow == window) +
+                    ", window.isKeyWindow=" +
+                    jsonBool(window.isKeyWindow) +
+                    ", window.isVisible=" +
+                    jsonBool(window.isVisible) +
+                    ") in the macOS GUI session/WindowServer context "
+                    "within the bounded activation budget"
+                  : "NSApplication bounded activation ended without "
+                    "observing a visible key NSWindow and without a "
+                    "recorded runtime activation failure (app.keyWindow "
+                    "match=" +
+                    jsonBool(app.keyWindow == window) +
+                    ", window.isKeyWindow=" +
+                    jsonBool(window.isKeyWindow) +
+                    ", window.isVisible=" +
+                    jsonBool(window.isVisible) + ")";
           break;
         }
 
@@ -1853,7 +2585,26 @@ int main() {
           break;
         }
 
-        if (!ensureKeyWindow(app, window, 3000)) {
+        ensureKeyWindowBeforeActions(
+            app, window, activationEvidence);
+        host.keyWindowRecheckReady =
+            activationEvidence.keyWindowRecheckReady;
+        host.keyWindowReadyObserved =
+            activationEvidence.keyWindowReadyObserved;
+        host.activationFailed =
+            activationEvidence.activationFailed;
+        if (activationEvidence.activationFailed) {
+          outcome = kOutcomeFailed;
+          failureStage = "runtime";
+          failDetail =
+              gActivationFailureDetail.empty()
+                  ? "NSApplication lost or failed to re-establish the "
+                    "visible key NSWindow precondition with a real "
+                    "runtime activation error before announce/focus"
+                  : gActivationFailureDetail;
+          break;
+        }
+        if (!activationEvidence.keyWindowRecheckReady) {
           outcome = kOutcomeSkipped;
           skipStage = "window-session";
           skipDetail =
@@ -1864,8 +2615,8 @@ int main() {
               jsonBool(window.isKeyWindow) +
               ", window.isVisible=" +
               jsonBool(window.isVisible) +
-              "); no key window is available for the adapter focus "
-              "request";
+              ") and the bounded pre-action recheck expired; no key "
+              "window is available for the adapter focus request";
           break;
         }
         host.windowVisible = window.isVisible;
@@ -2033,6 +2784,8 @@ int main() {
       }
     } while (false);
 
+    cleanup.activationMonitorInvalidated =
+        invalidateActivationMonitor(app);
     if (window != nil) {
       [window orderOut:nil];
       [window close];
@@ -2041,6 +2794,9 @@ int main() {
       cleanup.windowClosed = !window.isVisible;
       window = nil;
     }
+    cleanup.activationPolicyRestored =
+        restoreOriginalActivationPolicy(
+            app, originalPolicy, originalPolicyKnown);
 
     if (observer != NULL) {
       cleanup.observerCreated = true;
@@ -2143,7 +2899,9 @@ int main() {
         cleanup.observerNotificationsRemoved &&
         cleanup.runLoopSourceRemoved &&
         cleanup.observerReleased &&
-        cleanup.windowCreated && cleanup.windowClosed;
+        cleanup.windowCreated && cleanup.windowClosed &&
+        cleanup.activationPolicyRestored &&
+        cleanup.activationMonitorInvalidated;
     if (outcome == kOutcomePassed &&
         !cleanupCompleteForPass) {
       outcome = kOutcomeFailed;
@@ -2160,6 +2918,10 @@ int main() {
           ", runLoopSourceRemoved=" +
           jsonBool(cleanup.runLoopSourceRemoved) +
           ", windowClosed=" + jsonBool(cleanup.windowClosed) +
+          ", activationPolicyRestored=" +
+          jsonBool(cleanup.activationPolicyRestored) +
+          ", activationMonitorInvalidated=" +
+          jsonBool(cleanup.activationMonitorInvalidated) +
           ")";
     }
 
@@ -2171,6 +2933,7 @@ int main() {
     std::string observation;
     std::string skipEvidence;
     std::string failureEvidence;
+    std::string serializedActivationEvidence;
 
     if (outcome == kOutcomePassed) {
       std::vector<EventRecord> orderedEvents =
@@ -2229,9 +2992,14 @@ int main() {
       stage = failureStage;
       reason = "FAIL: " + failDetail;
     }
+    if (activationEvidenceAvailable) {
+      serializedActivationEvidence =
+          activationEvidenceJson(activationEvidence);
+    }
     std::cout << rawReportJson(
                      status, probeCode, stage, reason, observation,
-                     skipEvidence, failureEvidence)
+                     skipEvidence, failureEvidence,
+                     serializedActivationEvidence)
               << "\n";
     return exitCode;
   }

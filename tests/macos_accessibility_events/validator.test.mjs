@@ -15,15 +15,20 @@ import {
   validateMacosAccessibilityEventsSummary,
 } from "../../scripts/macos-accessibility-events/validate-report.mjs";
 import {
+  SKIP_DETAIL_BY_STAGE,
+  activationRuntimeFailureEvidence,
   clone,
   failedReport,
   passedReport,
   skippedReport,
   summaryFor,
+  validActivationEvidence,
   validObservation,
   validRawFailed,
   validRawPassed,
   validRawSkipped,
+  windowOnlyCleanup,
+  windowSessionActivationEvidence,
 } from "./fixtures.mjs";
 
 const invalid = result => !result.valid && result.errors.length > 0;
@@ -68,6 +73,176 @@ test("raw skip fixtures validate for every declared environment stage", () => {
 test("raw failed fixture validates with cleanup and no event fields", () => {
   const result = validateMacosAccessibilityEventsRawReport(validRawFailed());
   assert.equal(result.valid, true, result.errors.join("; "));
+});
+
+test("passed activation evidence requires Regular on-screen alpha-one observed readiness", () => {
+  assert.equal(
+    validateMacosAccessibilityEventsRawReport(validRawPassed()).valid,
+    true,
+  );
+
+  const accessoryPolicy = validRawPassed();
+  accessoryPolicy.observation.hostSetup.activationPolicyAfter = "accessory";
+  accessoryPolicy.activationEvidence.activationPolicyAfter = "accessory";
+  const policyResult =
+    validateMacosAccessibilityEventsRawReport(accessoryPolicy);
+  assert.equal(invalid(policyResult), true);
+  assert.equal(
+    hasError(policyResult, "activationPolicyAfter must be \"regular\""),
+    true,
+  );
+
+  const offscreenAlphaZero = validRawPassed();
+  offscreenAlphaZero.observation.hostSetup.windowOnScreen = false;
+  offscreenAlphaZero.observation.hostSetup.windowAlphaOne = false;
+  offscreenAlphaZero.activationEvidence.windowOnScreen = false;
+  offscreenAlphaZero.activationEvidence.windowAlphaOne = false;
+  assert.equal(
+    invalid(validateMacosAccessibilityEventsRawReport(offscreenAlphaZero)),
+    true,
+  );
+
+  const unobservedReady = validRawPassed();
+  unobservedReady.observation.hostSetup.keyWindowReadyObserved = false;
+  unobservedReady.activationEvidence.keyWindowReadyObserved = false;
+  assert.equal(
+    hasError(
+      validateMacosAccessibilityEventsRawReport(unobservedReady),
+      "keyWindowReadyObserved must be true",
+    ),
+    true,
+  );
+
+  const missingRecheck = validRawPassed();
+  missingRecheck.observation.hostSetup.keyWindowRecheckReady = false;
+  missingRecheck.activationEvidence.keyWindowRecheckReady = false;
+  missingRecheck.activationEvidence.keyWindowRecheckAttemptCount = 0;
+  assert.equal(
+    invalid(validateMacosAccessibilityEventsRawReport(missingRecheck)),
+    true,
+  );
+});
+
+test("window-session skip telemetry stays honest and requires bounded exhaustion", () => {
+  assert.equal(
+    validateMacosAccessibilityEventsRawReport(
+      validRawSkipped("window-session"),
+    ).valid,
+    true,
+  );
+
+  const missing = validRawSkipped("window-session");
+  missing.activationEvidence = null;
+  assert.equal(
+    hasError(
+      validateMacosAccessibilityEventsRawReport(missing),
+      "must be present for window-session skip after window creation",
+    ),
+    true,
+  );
+
+  const missingBudget = validRawSkipped("window-session");
+  missingBudget.activationEvidence.budgetExhausted = false;
+  missingBudget.activationEvidence.keyWindowRecheckBudgetExhausted = false;
+  assert.equal(
+    hasError(
+      validateMacosAccessibilityEventsRawReport(missingBudget),
+      "must report initial or pre-action budget exhaustion",
+    ),
+    true,
+  );
+
+  const fabricatedReady = validRawSkipped("window-session");
+  fabricatedReady.activationEvidence.keyWindowReadyObserved = true;
+  assert.equal(
+    hasError(
+      validateMacosAccessibilityEventsRawReport(fabricatedReady),
+      "keyWindowReadyObserved must be false",
+    ),
+    true,
+  );
+
+  const earlySessionSkip = validRawSkipped("window-session", {
+    cleanup: windowOnlyCleanup(),
+    activationEvidence: null,
+  });
+  earlySessionSkip.skipEvidence.cleanup = windowOnlyCleanup();
+  earlySessionSkip.skipEvidence.cleanup.windowCreated = false;
+  earlySessionSkip.skipEvidence.cleanup.windowClosed = false;
+  assert.equal(
+    validateMacosAccessibilityEventsRawReport(earlySessionSkip).valid,
+    true,
+    validateMacosAccessibilityEventsRawReport(earlySessionSkip).errors.join(
+      "; ",
+    ),
+  );
+});
+
+test("activation runtime failures fail closed while unrelated failures may omit activation", () => {
+  const runtime = validRawFailed({
+    stage: "runtime",
+    detail:
+      "NSApplication setActivationPolicy:Regular returned false during bounded key-window activation",
+    cleanup: windowOnlyCleanup(),
+    activationEvidence: activationRuntimeFailureEvidence(),
+  });
+  assert.equal(
+    validateMacosAccessibilityEventsRawReport(runtime).valid,
+    true,
+    validateMacosAccessibilityEventsRawReport(runtime).errors.join("; "),
+  );
+
+  const notFailed = clone(runtime);
+  notFailed.activationEvidence.activationFailed = false;
+  assert.equal(
+    hasError(
+      validateMacosAccessibilityEventsRawReport(notFailed),
+      "activationFailed must be true for activation-runtime failure evidence",
+    ),
+    true,
+  );
+
+  const wrongStage = clone(runtime);
+  wrongStage.stage = "announce";
+  assert.equal(
+    hasError(
+      validateMacosAccessibilityEventsRawReport(wrongStage),
+      "activationFailed must be paired with failure stage \"runtime\"",
+    ),
+    true,
+  );
+
+  const unrelatedRuntime = validRawFailed({
+    stage: "runtime",
+    detail: "NSProcessInfo operatingSystemVersionString was empty",
+    cleanup: windowOnlyCleanup(),
+    activationEvidence: null,
+  });
+  assert.equal(
+    validateMacosAccessibilityEventsRawReport(unrelatedRuntime).valid,
+    true,
+  );
+});
+
+test("cleanup requires activation policy restoration and monitor invalidation", () => {
+  const raw = validRawSkipped("observer-registration");
+  raw.skipEvidence.cleanup.activationPolicyRestored = false;
+  assert.equal(
+    hasError(
+      validateMacosAccessibilityEventsRawReport(raw),
+      "activationPolicyRestored must be true",
+    ),
+    true,
+  );
+  raw.skipEvidence.cleanup.activationPolicyRestored = true;
+  raw.skipEvidence.cleanup.activationMonitorInvalidated = false;
+  assert.equal(
+    hasError(
+      validateMacosAccessibilityEventsRawReport(raw),
+      "activationMonitorInvalidated must be true",
+    ),
+    true,
+  );
 });
 
 test("raw passed without observation is rejected", () => {
@@ -570,10 +745,13 @@ test("repeat mismatch for checksum, canonical observation, status or skip facts 
   assert.match(checksumPair.repeatMismatch, /checksum/);
 
   const changedObservation = validObservation();
-  changedObservation.hostSetup.activationPolicy = "accessory";
+  changedObservation.hostSetup.activationPolicyOriginal = "regular";
   const observationPair = validateMacosAccessibilityEventsReportPair(
     passedReport(),
-    passedReport(changedObservation),
+    passedReport(
+      changedObservation,
+      validActivationEvidence({ activationPolicyOriginal: "regular" }),
+    ),
   );
   assert.equal(observationPair.valid, false);
   assert.match(observationPair.repeatMismatch, /checksum mismatch/);
@@ -601,6 +779,65 @@ test("repeat mismatch for checksum, canonical observation, status or skip facts 
   assert.equal(validateMacosAccessibilityEventsReportPair(firstSkip, secondSkip).valid, true);
   firstSkip.skipEvidence.cleanup.retainedElementsAfterDispose = 1;
   assert.equal(validateMacosAccessibilityEventsReportPair(firstSkip, secondSkip).valid, false);
+});
+
+test("repeat comparison ignores volatile activation telemetry but rejects deterministic changes", () => {
+  const secondPassed = passedReport(
+    validObservation(),
+    validActivationEvidence({
+      attemptCount: 7,
+      elapsedMs: 900,
+      diagnosticsEmitted: 3,
+      diagnosticsSuppressed: 4,
+      keyWindowRecheckAttemptCount: 5,
+      keyWindowRecheckElapsedMs: 500,
+    }),
+  );
+  const passedPair = validateMacosAccessibilityEventsReportPair(
+    passedReport(),
+    secondPassed,
+  );
+  assert.equal(passedPair.valid, true, passedPair.errors.join("; "));
+
+  const changedPolicyObservation = validObservation();
+  changedPolicyObservation.hostSetup.activationPolicyOriginal = "regular";
+  const policyPair = validateMacosAccessibilityEventsReportPair(
+    passedReport(),
+    passedReport(
+      changedPolicyObservation,
+      validActivationEvidence({ activationPolicyOriginal: "regular" }),
+    ),
+  );
+  assert.equal(policyPair.valid, false);
+  assert.match(policyPair.repeatMismatch, /checksum mismatch/);
+
+  const firstSkip = skippedReport({
+    stage: "window-session",
+    reasonDetail: SKIP_DETAIL_BY_STAGE["window-session"],
+    cleanup: windowOnlyCleanup(),
+    activationEvidence: windowSessionActivationEvidence(),
+  });
+  const secondSkip = clone(firstSkip);
+  secondSkip.activationEvidence.attemptCount = 100;
+  secondSkip.activationEvidence.elapsedMs = 8000;
+  secondSkip.activationEvidence.diagnosticsEmitted = 6;
+  secondSkip.activationEvidence.diagnosticsSuppressed = 9;
+  assert.equal(
+    validateMacosAccessibilityEventsReportPair(firstSkip, secondSkip).valid,
+    true,
+  );
+
+  const changedSkipPolicy = clone(secondSkip);
+  changedSkipPolicy.activationEvidence.activationPolicyOriginal = "regular";
+  const skipPolicyPair = validateMacosAccessibilityEventsReportPair(
+    firstSkip,
+    changedSkipPolicy,
+  );
+  assert.equal(skipPolicyPair.valid, false);
+  assert.match(
+    skipPolicyPair.repeatMismatch,
+    /activation evidence facts differ across repeating runs/,
+  );
 });
 
 test("failed reports pair only when failure facts are identical", () => {
