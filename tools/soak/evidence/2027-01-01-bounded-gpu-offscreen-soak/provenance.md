@@ -55,8 +55,6 @@ node tools/soak/validate.mjs --expect-mode bounded-soak \
   tools/soak/evidence/2027-01-01-bounded-gpu-offscreen-soak/report.json
 node tools/soak/validate.mjs --expect-mode bounded-soak \
   tools/soak/evidence/2027-01-01-bounded-gpu-offscreen-soak/config.json --config
-node tools/soak/validate.mjs --expect-mode bounded-soak \
-  tools/soak/evidence/2027-01-01-bounded-gpu-offscreen-soak/config.json
 ```
 
 Committed evidence SHA-256:

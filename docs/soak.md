@@ -373,8 +373,6 @@ node tools/soak/validate.mjs --expect-mode bounded-soak \
   tools/soak/evidence/2027-01-01-bounded-gpu-offscreen-soak/report.json
 node tools/soak/validate.mjs --expect-mode bounded-soak --config \
   tools/soak/evidence/2027-01-01-bounded-gpu-offscreen-soak/config.json
-node tools/soak/validate.mjs --expect-mode bounded-soak \
-  tools/soak/evidence/2027-01-01-bounded-gpu-offscreen-soak/config.json
 ```
 
 Two independent 2-second correctness runs exited `0`, each emitting `24` JSONL
