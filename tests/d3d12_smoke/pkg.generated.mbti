@@ -6,6 +6,7 @@ package "wzzc-dev/moui_sun_tests/d3d12_smoke"
 // Errors
 
 // Types and methods
+type D3D12ImageTransformProofFixture
 
 // Type aliases
 

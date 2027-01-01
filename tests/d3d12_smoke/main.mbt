@@ -66,6 +66,108 @@ fn image_proof_source_two() -> @render.HostImageSource {
 }
 
 ///|
+/// The bounded D3D12-local affine-transformed public `DrawImage` proof. The
+/// decoded 4x4 quadrant PNG is drawn into the local 16x16 image quad at
+/// (8, 8) under an active quarter-turn rotation plus non-uniform scale and
+/// translation. The repo `Transform2D` convention maps local `(x, y)` to
+/// destination `(a*x + c*y + tx, b*x + d*y + ty)`, which for the fixture is
+/// `(48 - 2*y, 8 + x)`; the image parallelogram spans destination x 0..32 and
+/// y 16..32. The probes are interior pixels whose inverse-mapped local points
+/// fall inside solid quadrants, plus a clear pixel outside the transformed
+/// image.
+struct D3D12ImageTransformProofFixture {
+  id : String
+  width : Int32
+  height : Int32
+  clear : @core.Color
+  commands : Array[@core.DrawCommand]
+  probes : Array[@proof.SunGpuProofPixelProbe]
+  image_count : Int32
+  slot_count : Int32
+  probe_count : Int32
+}
+
+///|
+fn d3d12_image_transform_fixture() -> D3D12ImageTransformProofFixture {
+  let probes = [
+    @proof.sun_gpu_probe(
+      "transformed red quadrant",
+      28,
+      18,
+      255,
+      0,
+      0,
+      tolerance=8,
+    ),
+    @proof.sun_gpu_probe(
+      "transformed green quadrant",
+      28,
+      26,
+      0,
+      255,
+      0,
+      tolerance=8,
+    ),
+    @proof.sun_gpu_probe(
+      "transformed blue quadrant",
+      12,
+      18,
+      0,
+      0,
+      255,
+      tolerance=8,
+    ),
+    @proof.sun_gpu_probe(
+      "transformed yellow quadrant",
+      12,
+      26,
+      255,
+      255,
+      0,
+      tolerance=8,
+    ),
+    @proof.sun_gpu_probe(
+      "outside transformed image clear",
+      40,
+      18,
+      255,
+      255,
+      255,
+      tolerance=8,
+    ),
+  ]
+  D3D12ImageTransformProofFixture::{
+    id: "draw_image_transform",
+    width: 64,
+    height: 64,
+    clear: @core.Color::white(),
+    commands: [
+      Clear(@core.Color::white()),
+      PushTransform(@core.Transform2D::{
+        a: 0.0,
+        b: 1.0,
+        c: -2.0,
+        d: 0.0,
+        tx: 48.0,
+        ty: 8.0,
+      }),
+      @core.DrawImage(
+        @core.ImageRun::new(
+          "transform.png",
+          @core.Rect::new(x=8.0, y=8.0, width=16.0, height=16.0),
+          fit=@core.Stretch,
+        ),
+      ),
+      PopTransform,
+    ],
+    probes,
+    image_count: 1,
+    slot_count: 1,
+    probe_count: 5,
+  }
+}
+
+///|
 fn pixel_at(
   pixels : Bytes,
   width : Int32,
@@ -526,6 +628,21 @@ fn main {
     image_proof_source_two(),
     two_images.image_count,
     two_images.slot_count,
+  )
+  let transformed_image = d3d12_image_transform_fixture()
+  if transformed_image.probes.length() != transformed_image.probe_count {
+    smoke_fail("draw_image_transform probe count does not match its probes")
+  }
+  run_image_feature(
+    transformed_image.id,
+    transformed_image.width,
+    transformed_image.height,
+    transformed_image.clear,
+    transformed_image.commands,
+    transformed_image.probes,
+    image_proof_source(),
+    transformed_image.image_count,
+    transformed_image.slot_count,
   )
   run_texture_feature()
   println("MoUI D3D12 proof passed")

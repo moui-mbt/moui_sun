@@ -30,6 +30,11 @@ const imageFeatureExpectations = Object.freeze({
     slotCount: 1,
     probeCount: 5,
   }),
+  draw_image_transform: Object.freeze({
+    imageCount: 1,
+    slotCount: 1,
+    probeCount: 5,
+  }),
   draw_image_two_stretch: Object.freeze({
     imageCount: 2,
     slotCount: 2,
@@ -113,11 +118,13 @@ function parseU64(value) {
 // Backend-only features, on top of the shared set. Vulkan's public proof
 // path renders balanced PushFilter(Blur) scopes (push_filter_blur); GLES and
 // D3D12 still reject PushFilter, so the id must not leak into their
-// expectations.
+// expectations. D3D12's bounded local affine-transformed public DrawImage
+// fixture (draw_image_transform) is backend-only here so Vulkan/GLES
+// expectations remain unchanged.
 const backendOnlyFeatureIds = Object.freeze({
   Vulkan: Object.freeze(["push_filter_blur"]),
   GLES: Object.freeze([]),
-  D3D12: Object.freeze([]),
+  D3D12: Object.freeze(["draw_image_transform"]),
 });
 
 export function expectedFeatureStatuses(backend) {
