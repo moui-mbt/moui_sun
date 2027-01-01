@@ -86,14 +86,19 @@ over the inner rounded-rect distance field), and the rectangular
 clip/transform/opacity scope stack, but only when brush payloads are
 solid or two-stop linear/radial. Multi-stop linear/radial and conic
 `StopsGradient` payloads are rejected by the gate. The current proof verifies
-clear, rect, rounded rect, and gradient pixels, plus 19 shared backend-neutral
-fixtures (15 visual command fixtures, `shadow`, bounded public
+clear, rect, rounded rect, and gradient pixels, plus 20 shared backend-neutral
+fixtures (15 visual command fixtures, `shadow`,
+`affine_rotation_skew_rounded_stroke_shadow`, bounded public
 `draw_image_stretch` and `draw_image_two_stretch`, and an internal proof-only
-RGBA8 texture upload/composite fixture with a clipped case).
+RGBA8 texture upload/composite fixture with a clipped case). The affine
+fixture is 128x128 with 14 probes and covers a 3-4-5 rigid rotation over
+`FillRoundedRect`, skew over solid `StrokeRoundedRect`, non-uniform scale over
+`DrawShadow`, and a popped untransformed `FillRect` restore.
 Every fixture checks representative pixels and repeats twice for byte-identical
 pixels and equal FNV-1a64 checksums. Clip, transform, and opacity stay partial
-because rounded/path clips and rotated/skewed/non-uniform transforms,
-layer-group opacity, and CPU parity remain gaps. Geometry comes from the same
+because brush strokes under affine transforms, length-valued rounded clips,
+layer/filter/path/text/image interactions under transforms, layer-group
+opacity, and CPU parity remain gaps. Geometry comes from the same
 visual wire format as the Metal backend.
 
 Bounded public `DrawImage` frames carry one or two distinct decoded RGBA8
@@ -126,7 +131,14 @@ pixels, counters `2/2/6`), matching GLES. The probe is honest: a missing loader,
 physical device, no RGBA8 offscreen-capable device, or initialization failure
 returns a typed status and selects CPU. Linux/Windows CI runs the proof; a host
 without a loader or device reports an explicit `SKIP` and never a fabricated
-pass. Historical main CI run `50534867927` observed Linux Vulkan package `6/6`
+pass. A 2027-01-02 fresh local llvmpipe rerun under
+`offscreen-vulkan-proof-not-physical-desktop-L3` observed all 20 shared
+fixtures repeat-identically (21 Vulkan features including `push_filter_blur`)
+with legacy checksum `6107042109939097997` unchanged. The new affine fixture
+reported 2959 non-clear pixels, 14 probes, and repeat-identical checksum
+`10781674608994911326`; the GLES run reported `18292238825052761006` for the
+same fixture, so cross-backend fixture checksum equality is not claimed.
+Historical main CI run `50534867927` observed Linux Vulkan package `6/6`
 but skipped the offscreen smoke because no usable physical device was present.
 Historical pre-rebase PR #37 CI run `50657952269` Linux job `156314066959` at
 code commit `0c82cbd` (old base `c576cfb`) observed the Vulkan offscreen smoke
@@ -190,13 +202,15 @@ The internal `texture_composite` proof path remains available separately.
 
 The deterministic proof reuses the shared 76-byte visual wire geometry and
 verifies clear, axis-aligned rect, rounded rect, two-stop linear gradient, and
-two-stop radial gradient pixels on a 64x32 scene, then consumes the 19 shared
-backend-neutral fixtures (15 visual command fixtures, `shadow`, bounded
+two-stop radial gradient pixels on a 64x32 scene, then consumes the 20 shared
+backend-neutral fixtures (15 visual command fixtures, `shadow`,
+`affine_rotation_skew_rounded_stroke_shadow`, bounded
 `draw_image_stretch` and `draw_image_two_stretch`, and the proof-only RGBA8
 upload/composite with a clipped case). Every fixture
 checks representative pixels and repeats twice for byte-identical pixels and
 equal FNV-1a64 checksums. Clip/Transform/Opacity stay partial because
-rounded/path clips, rotated/skewed/non-uniform transforms, layer-group opacity,
+brush strokes under affine transforms, length-valued rounded clips,
+layer/filter/path/text/image interactions under transforms, layer-group opacity,
 and CPU parity remain gaps. The capability catalog reports Rect, RoundedRect,
 and Gradient as supported for GLES, Clip/Transform/Opacity/Image as partial,
 and the remainder as explicit gaps. It does not promote Vulkan, D3D12, Windows,
@@ -297,17 +311,23 @@ evidence is rebased head `915d744` CI run `50794680033`, merge commit
 `af2812d`, and merged-main CI run `50950272739`.
 
 The command gate accepts `Clear`, `FillRect`, `FillRoundedRect`,
-`FillRoundedRectBrush` with solid or two-stop linear/radial payloads,
-`DrawShadow`, bounded one- or two-image public `DrawImage` frames, and the
-rectangular clip/transform/opacity scope stack; it rejects strokes and
-`StopsGradient` multi-stop/conic brushes, and routes images beyond two,
+`FillRoundedRectBrush` with solid or two-stop linear/radial payloads, solid
+`StrokeRoundedRect`, `DrawShadow`, bounded one- or two-image public
+`DrawImage` frames, and the rectangular clip/transform/opacity scope stack; it
+rejects `StrokeRect`, brush stroke variants, and `StopsGradient`
+multi-stop/conic brushes, and routes images beyond two,
 duplicate/identical or missing/undecodable sources, text, paths, layers,
 retained layers, filters, shader effects, rounded/path clips, malformed wire
 records, and other unsupported commands to the one-shot CPU companion. The
-current gate audits 19 shared fixtures (the five fills,
-rectangular clip/transform/opacity, `shadow`, bounded `draw_image_stretch` and
-`draw_image_two_stretch`, and the internal proof-only RGBA8 texture/composite
-path), while reporting the five stroke fixtures as gate-rejected CPU fallback.
+current gate audits 20 shared fixtures and accepts 16 (the five fills, solid
+`StrokeRoundedRect`, two rectangular clips, affine transform, two nested
+opacity/transform fixtures, `shadow`, `affine_rotation_skew_rounded_stroke_shadow`,
+bounded `draw_image_stretch` and `draw_image_two_stretch`, and internal
+proof-only RGBA8 texture/composite); `stroke_rect` and the three brush stroke
+fixtures remain gate-rejected CPU fallback. Solid `StrokeRoundedRect` gate
+widening and the new affine fixture have gate/whitebox coverage only until
+fresh WARP CI observes them; this Linux host reports the portable loader-missing
+SKIP.
 Historical Windows WARP run `50534867927` observed the earlier 16-feature
 subset; the single-image fixture was later observed on WARP in Windows CI run
 `52182382860`, job `161362664626`. PR CI run `52866660871` (code head
@@ -323,7 +343,8 @@ Image are partial, and the remainder are explicit gaps.
 The deterministic proof reuses the shared 76-byte visual wire geometry and
 verifies clear, axis-aligned rect, rounded rect, two-stop linear gradient, and
 two-stop radial gradient pixels on a 32x32 scene. It also consumes the shared
-19 backend-neutral fixtures (15 visual fixtures, `shadow`, bounded
+20 backend-neutral fixtures (15 visual fixtures, `shadow`,
+`affine_rotation_skew_rounded_stroke_shadow`, bounded
 `draw_image_stretch` and `draw_image_two_stretch`, and proof-only texture/
 composite). On the historical 16-feature tree, the five fills, rectangular
 clip/transform/opacity, and proof-only texture scenes passed on merged-main CI

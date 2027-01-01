@@ -104,16 +104,20 @@ Windows portable Vulkan probes emitted
 `SKIP: MoUI Vulkan hybrid conic test skipped: Vulkan loader not found`.
 Windows D3D12 has a separate historical merged-main WARP offscreen proof for 11
 accepted shared scenes and a hidden-HWND WARP presentation proof; Windows
-Vulkan itself has no runtime device proof. Bounded public `DrawImage` frames
+Vulkan itself has no runtime device proof. The current shared contract has 20
+fixtures, including `affine_rotation_skew_rounded_stroke_shadow`; the bounded
+D3D12 gate also accepts solid `StrokeRoundedRect` but still rejects `StrokeRect`
+and brush strokes, with fresh WARP observation pending. Bounded public `DrawImage` frames
 of one or two distinct decoded RGBA8 images are implemented on Vulkan, GLES,
 and D3D12, locally proved on Vulkan/GLES llvmpipe, and observed repeat-identically
 on Windows WARP in PR CI run `52866660871` (Windows job `163661522973`, artifact
 `18289495653`, with checksums and counters recorded below). Text, atlas/cache
 lifecycle, async image delivery, transformed texture draws, paths, layers, filters,
 shader effects, rounded/path clips, platform views, overlays,
-rotated/skewed/non-uniform transforms, layer-group opacity, physical-desktop
-L3, real-display resize/present timing, and physical GPU hardware remain
-explicit Vulkan gaps.
+brush strokes under affine transforms, length-valued rounded clips,
+layer/filter/path/text/image interactions under transforms, layer-group opacity,
+physical-desktop L3, real-display resize/present timing, and physical GPU
+hardware remain explicit Vulkan gaps.
 
 GLES is likewise recorded separately under `glesEvidence` with the shared
 `gpu-proof-contract` and `gles-proof` evidence. It cites `gles-proof` only on
@@ -140,8 +144,11 @@ D3D12 is recorded separately under `d3d12Evidence` with `gpu-proof-contract`
 and `d3d12-proof`. It cites `d3d12-proof` only on Windows Rect, RoundedRect, and
 Gradient cells, where it supplements the CPU route evidence without claiming
 the remaining capabilities. The shared fixtures are gate-audited before device
-work: the five fills, rectangular clip/transform/opacity, and the proof-only
-texture path are accepted, while the five strokes report CPU fallback.
+work: 16 of the current 20 fixtures gate-accept, including the five fills,
+`StrokeRoundedRect`, two rectangular clips, affine transform, two nested
+opacity/transform fixtures, `DrawShadow`, the new affine rounded/stroke/shadow
+fixture, both image fixtures, and proof-only texture/composite; `stroke_rect`
+and the three brush stroke fixtures remain gate-rejected CPU fallback.
 Historical merged-main Windows CI run `50534867927` observed repeat-identical
 checksums for all 11
 accepted shared feature/texture scenes, matching GLES values. D3D12 does not
@@ -510,13 +517,17 @@ node --test scripts/gpu-presentation-report.test.mjs
 context, paints a deterministic 32x32 scene with a clear, red rect, blue rounded
 rect, and red-to-blue gradient, then checks representative pixels. It also
 consumes the backend-neutral `moui_sun_renderer/gpu_proof_contract` fixtures:
-19 shared fixtures: the 15 visual command fixtures (`fill_rect`,
+20 shared fixtures: the 15 visual command fixtures (`fill_rect`,
 `fill_rounded_rect`, `fill_rounded_rect_brush_solid`/`_linear`/`_radial`,
 `stroke_rect`, `stroke_rounded_rect`, `stroke_rounded_rect_brush_solid`/
 `_linear`/`_radial`, `rect_clip`, `clip_under_transform`, `affine_transform`,
 `opacity_nested`, and `nested_opacity_transform`), `shadow`, the bounded public
-`draw_image_stretch` and `draw_image_two_stretch` fixtures, and the internal
-`texture_composite` proof. The texture fixture uploads a deterministic 4x4 RGBA8
+`draw_image_stretch` and `draw_image_two_stretch` fixtures,
+`affine_rotation_skew_rounded_stroke_shadow`, and the internal
+`texture_composite` proof. The affine fixture is 128x128 with 14 probes and
+covers a 3-4-5 rigid rotation over `FillRoundedRect`, skew over solid
+`StrokeRoundedRect`, non-uniform scale over `DrawShadow`, and a popped
+untransformed `FillRect` restore. The texture fixture uploads a deterministic 4x4 RGBA8
 quadrant pattern, composites it at 0.5 opacity over the offscreen target, and
 exercises a rectangular-clipped draw. The image fixtures prove one and two
 distinct decoded RGBA8 sources in explicit slots 0 and 1 with repeat-identical
@@ -539,7 +550,13 @@ fixture), and the bounded image fixtures: `draw_image_stretch` at 256
 non-clear pixels / FNV-1a64 `10335227934734836773` with counters `1/1/5`, and
 `draw_image_two_stretch` at 384 non-clear pixels / FNV-1a64
 `2217747097984697381` with counters `2/2/6`; both checksums match the GLES
-run. These are offscreen-only runtime results, not physical-desktop L3, CPU
+run. On 2027-01-02, a fresh local llvmpipe rerun observed all 20 shared
+fixtures repeat-identically on Vulkan (21 features including the Vulkan-only
+`push_filter_blur`) and GLES (20 features), with legacy checksums unchanged.
+The new affine fixture reported 2959 non-clear pixels, 14 probes, and
+repeat-identical FNV-1a64 checksum `10781674608994911326` on Vulkan; the GLES
+checksum was `18292238825052761006`, so no cross-backend equality is claimed
+for this fixture. These are offscreen-only runtime results, not physical-desktop L3, CPU
 pixel parity, or physical GPU hardware. The separate X11 native-window
 presentation route uses `VkSurfaceKHR`/`VkSwapchainKHR` and is recorded under
 `vulkanEvidence.presentationObservation`.
@@ -677,11 +694,18 @@ fixtures, affine transform, two nested-opacity fixtures, and
 rectangular clip, affine transform, nested opacity, and internal proof-only
 RGBA8 texture/composite path were gate-accepted and ran on Windows CI run
 `50534867927` with repeat-identical checksums matching GLES. The current tree
-extends the shared pass to 19 fixtures (the 15 visual fixtures, `shadow`,
-`draw_image_stretch`, `draw_image_two_stretch`, and `texture_composite`) and
-accepts bounded one- or two-image public `DrawImage` frames; the two-image
-fixture was observed repeat-identically on Windows WARP in PR CI run
-`52866660871`, job `163661522973`, artifact `18289495653`. Pre-device tests validate
+extends the shared pass to 20 fixtures: the 15 visual fixtures, `shadow`,
+`affine_rotation_skew_rounded_stroke_shadow`, bounded public
+`draw_image_stretch` and `draw_image_two_stretch`, and `texture_composite`.
+The bounded gate accepts 16 fixtures, including solid `StrokeRoundedRect`,
+`DrawShadow`, the new affine rounded/stroke/shadow fixture, and bounded
+one- or two-image public `DrawImage` frames; it rejects `stroke_rect` and the
+three brush stroke fixtures. The two image fixtures were observed
+repeat-identically on Windows WARP in PR CI run `52866660871`, job
+`163661522973`, artifact `18289495653`; fresh WARP observation for
+`affine_rotation_skew_rounded_stroke_shadow` and the previously rejected solid
+`stroke_rounded_rect` is pending, and this Linux host reports the portable
+loader-missing SKIP. Pre-device tests validate
 the gate, bounded image count, malformed wire records, and invalid-size
 rejection.
 
@@ -746,11 +770,12 @@ final tree; PR #37 later merged as `af2812d` after final rebased head `915d744`
 passed PR CI run `50794680033` and merged-main CI run `50950272739`.
 
 The D3D12 command gate accepts `Clear`, `FillRect`, `FillRoundedRect`,
-`FillRoundedRectBrush` with solid or two-stop linear/radial payloads, bounded
-one- or two-image `DrawImage` frames, and the rectangular
-clip/transform/opacity scope stack; it rejects strokes, `StopsGradient`
-multi-stop/conic brushes, and other unsupported commands, and rejects frames
-carrying platform views or overlays. Gate-audited fill/clip/transform/opacity
+`FillRoundedRectBrush` with solid or two-stop linear/radial payloads, solid
+`StrokeRoundedRect`, `DrawShadow`, bounded one- or two-image `DrawImage`
+frames, and the rectangular clip/transform/opacity scope stack; it rejects
+`StrokeRect`, brush strokes, `StopsGradient` multi-stop/conic brushes, and
+other unsupported commands, and rejects frames carrying platform views or
+overlays. Gate-audited fill/clip/transform/opacity
 and proof-only texture commands have observed Windows runtime checksums from
 the historical 16-feature tree. Bounded public `DrawImage` frames decode one
 or two distinct RGBA8 (PNG/BMP/JPEG) sources into explicit native texture
@@ -910,6 +935,15 @@ the remaining rows gap. Strokes, rectangular clip, affine transform, and vertex 
 accepted only with their shared offscreen pixel fixtures; the internal
 `texture_composite` proof path remains available, and there is no atlas/cache
 lifecycle or async delivery.
+
+The 2027-01-02 fresh local llvmpipe GLES run observed the 20 shared fixtures,
+including `affine_rotation_skew_rounded_stroke_shadow`, repeat-identically at
+2959 non-clear pixels, 14 probes, and checksum `18292238825052761006`, with the
+legacy checksum unchanged at `13094778244054615789`. This bounded fixture is
+not the same result as Vulkan's fixture checksum and does not prove brush
+strokes under transforms, length-valued rounded clips, layer/filter/path/
+text/image interactions under transforms, CPU parity, or hardware GPU
+evidence.
 
 A bound GLES session pairs a pre-bound CPU companion. Unsupported commands,
 failed submission, or injected context loss activate CPU once with a full

@@ -88,13 +88,14 @@ hardware and the existing MoUI native-surface capability.
   NDK system libraries; macOS and Windows link a portable typed-failure shim.
 - `moui_sun_renderer/gpu_proof_contract` is native-only and defines the shared
   command fixtures and representative pixel probes consumed by Vulkan, GLES,
-  and D3D12 proof entry points. It defines 19 shared fixtures: 15 visual
+  and D3D12 proof entry points. It defines 20 shared fixtures: 15 visual
   command fixtures
   (`fill_rect`, `fill_rounded_rect`, solid/linear/radial rounded fill brushes,
   `stroke_rect`, `stroke_rounded_rect`, solid/linear/radial rounded brush
   strokes, `rect_clip`, `clip_under_transform`, `affine_transform`,
   `opacity_nested`, and `nested_opacity_transform`), `shadow`,
-  `draw_image_stretch`, `draw_image_two_stretch`, and `texture_composite`.
+  `affine_rotation_skew_rounded_stroke_shadow`, `draw_image_stretch`,
+  `draw_image_two_stretch`, and `texture_composite`.
   The single-image fixture decodes the four-quadrant PNG into one texture and
   proves 256 non-clear pixels and repeat-identical FNV-1a64 checksum
   `10335227934734836773`. The bounded two-image fixture decodes two distinct
@@ -103,7 +104,14 @@ hardware and the existing MoUI native-surface capability.
   counters `2/2/6`, and repeat-identical checksum `2217747097984697381`. The
   texture fixture uploads a deterministic 4x4 RGBA8 quadrant pattern,
   composites it at 0.5 opacity over the offscreen target, and exercises a
-  rectangular-clipped draw.
+  rectangular-clipped draw. The affine fixture is 128x128 with 14 probes and
+  covers a 3-4-5 rigid rotation over `FillRoundedRect`, skew over solid
+  `StrokeRoundedRect`, non-uniform scale over `DrawShadow`, and a popped
+  untransformed `FillRect` restore. On 2027-01-02 a fresh local llvmpipe run
+  observed it repeat-identically at 2959 non-clear pixels, 14 probes, and
+  checksum `10781674608994911326` on Vulkan / `18292238825052761006` on GLES
+  under their offscreen software-adapter boundaries; legacy fixture checksums
+  stayed unchanged.
 - `moui_sun_renderer/gpu_presentation` defines the backend-neutral
   `GpuPresentationTarget`/`GpuPresenter` seam, native-window or host-surface
   descriptors, logical size and scale, acquire/render/present/readback/resize/
@@ -135,20 +143,25 @@ hardware and the existing MoUI native-surface capability.
   available.
 - The D3D12 proof uses the same shared 76-byte visual wire geometry and renders
   a deterministic 32x32 clear, rect, rounded rect, two-stop linear gradient,
-  and two-stop radial gradient scene. Its shared feature pass gate-audits all 16
-  backend-neutral fixtures: the five stroke fixtures report
-  `gate-rejected-cpu-fallback`, while the five fill fixtures, rectangular
-  clip/transform/opacity fixtures, and proof-only texture path render and
-  repeat-check when the Windows runtime device is ready. Historical merged-main CI run
+  and two-stop radial gradient scene. Its shared feature pass gate-audits all 20
+  backend-neutral fixtures: 16 gate-accept (five fills, solid
+  `StrokeRoundedRect`, rectangular clip/transform/opacity fixtures,
+  `DrawShadow`, `affine_rotation_skew_rounded_stroke_shadow`, both bounded image
+  fixtures, and proof-only texture/composite) while `stroke_rect` and three
+  brush stroke fixtures report `gate-rejected-cpu-fallback`. Fresh exact-head
+  WARP observation of the new affine fixture and solid `StrokeRoundedRect` is
+  pending. Historical merged-main CI run
   `50534867927` observed `12/12` D3D12 package tests and repeat-identical
   checksums for all 11 accepted shared scenes, matching GLES; local Linux runs
   compile the portable shim and report an explicit loader-missing `SKIP:`.
 - D3D12 gates frames carrying platform views or overlays and rejects
   unsupported commands. The accepted subset is clear, axis-aligned rect,
-  rounded rect, two-stop gradient brush fills, bounded one- or two-image
-  public `DrawImage` frames, and the rectangular clip/transform/opacity scope
-  stack; brush fills accept only solid or two-stop linear/radial payloads,
-  and strokes, `StopsGradient` multi-stop/conic brushes, images beyond two,
+  rounded rect, two-stop gradient brush fills, solid `StrokeRoundedRect`,
+  `DrawShadow`, `affine_rotation_skew_rounded_stroke_shadow`, bounded one- or
+  two-image public `DrawImage` frames, and the rectangular clip/transform/
+  opacity scope stack; brush fills accept only solid or two-stop linear/radial
+  payloads, and `StrokeRect`, brush strokes, `StopsGradient` multi-stop/conic
+  brushes, images beyond two,
   duplicate/identical or missing/undecodable sources, malformed wire records,
   and the remaining commands route to the one-shot CPU companion. The shared
   `draw_image_stretch` fixture was observed repeat-identically on WARP in
@@ -229,9 +242,12 @@ hardware and the existing MoUI native-surface capability.
   and conic payloads are rejected to CPU once. The deterministic proof verifies
   clear, rect, rounded rect, and linear-gradient pixels, while the shared
   fixtures prove strokes, nested rectangular clips, clip under transform,
-  affine transform, nested opacity, nested opacity under transform, bounded
-  one- and two-image public `DrawImage` frames, and the proof-only RGBA8
-  texture/composite path. Images beyond two, duplicate/identical or
+  axis-aligned affine transform, nested opacity, nested opacity under
+  transform, a 3-4-5 rigid rotation over `FillRoundedRect`, skew over solid
+  `StrokeRoundedRect`, non-uniform scale over `DrawShadow`, a popped
+  untransformed `FillRect` restore, bounded one- and two-image public
+  `DrawImage` frames, and the proof-only RGBA8 texture/composite path. Images
+  beyond two, duplicate/identical or
   missing/undecodable sources, malformed wire records, text, paths, layers,
   non-blur filters, shader effects, rounded/path clips, platform-view pixels,
   and overlays remain CPU-only.
@@ -356,15 +372,22 @@ hardware and the existing MoUI native-surface capability.
 
 The implementation, selection, fallback, provider-boundary, offscreen smoke,
 and native-window presentation criteria are represented by the checked-in
-tests, including the 19-fixture shared proof (15 visual fixtures, `shadow`,
-bounded one- and two-image public `DrawImage`, and internal texture/composite),
+tests, including the 20-fixture shared proof (15 visual fixtures, `shadow`,
+`affine_rotation_skew_rounded_stroke_shadow`, bounded one- and two-image public
+`DrawImage`, and internal texture/composite),
 GLES/Android compile/link evidence, D3D12 Windows WARP offscreen
 evidence for the legacy proof plus the historical 11 accepted shared scenes,
 and virtual-window presentation proofs for Vulkan/X11, GLES/EGL X11, and D3D12
 hidden HWND. The bounded 1-2 image subset is implemented on Vulkan, GLES, and
 D3D12 and locally proved on llvmpipe Vulkan/GLES; both image fixtures were also
 observed repeat-identically on Windows WARP in PR CI run `52866660871` (Windows
-job `163661522973`, artifact `18289495653`).
+job `163661522973`, artifact `18289495653`). A 2027-01-02 fresh local llvmpipe
+run observed all 20 shared fixtures repeat-identically on Vulkan (21 features)
+and GLES (20 features), including the new affine fixture at 2959 non-clear
+pixels, 14 probes, checksum `10781674608994911326` on Vulkan and
+`18292238825052761006` on GLES; no cross-backend equality is claimed for that
+fixture. Fresh WARP observation of the new fixture and the newly gate-accepted
+solid `StrokeRoundedRect` remains pending.
 Golden/parity comparison against CPU, performance parity, a physical GPU
 budget, physical-desktop L3, real-display resize/present timing,
 hardware-adapter D3D12 evidence beyond WARP, Android runtime evidence, macOS

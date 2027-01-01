@@ -117,6 +117,9 @@ function featureMetadata(id) {
   if (id === "draw_image_two_stretch") {
     return { imageCount: 2, slotCount: 2, probeCount: 6 };
   }
+  if (id === "affine_rotation_skew_rounded_stroke_shadow") {
+    return { imageCount: null, slotCount: null, probeCount: 14 };
+  }
   return { imageCount: null, slotCount: null, probeCount: null };
 }
 
@@ -239,7 +242,7 @@ for (const backend of ["Vulkan", "GLES", "D3D12"]) {
     assert.equal(config.reportKeys.length, backend === "D3D12" ? 16 : 15);
     assert.equal(
       expectedFeatureStatuses(backend).size,
-      backend === "Vulkan" ? 20 : 19,
+      backend === "Vulkan" ? 21 : 20,
     );
   });
 
@@ -271,6 +274,25 @@ for (const backend of ["Vulkan", "GLES", "D3D12"]) {
     assert.match(
       config.validateReport(nonImageMetadata),
       /non-image feature fill_rect must not carry imageCount/,
+    );
+
+    const affineMetadata = clone(passedReport(backend));
+    const affine = affineMetadata.features.find(
+      feature => feature.id === "affine_rotation_skew_rounded_stroke_shadow",
+    );
+    affine.probeCount = 13;
+    assert.match(
+      config.validateReport(affineMetadata),
+      /non-image feature affine_rotation_skew_rounded_stroke_shadow probeCount must be 14, got 13/,
+    );
+
+    const affineImageCount = clone(passedReport(backend));
+    affineImageCount.features.find(
+      feature => feature.id === "affine_rotation_skew_rounded_stroke_shadow",
+    ).imageCount = 1;
+    assert.match(
+      config.validateReport(affineImageCount),
+      /non-image feature affine_rotation_skew_rounded_stroke_shadow must not carry imageCount/,
     );
 
     const checksumMismatch = clone(passedReport(backend));
@@ -575,6 +597,100 @@ test("feature parser extracts bounded image metadata and rejects malformed dupli
   assert.equal(malformed.features.length, 1);
   assert.match(malformed.errors[0], /malformed Vulkan feature line/);
   assert.match(malformed.errors[1], /duplicate Vulkan feature id/);
+});
+
+test("affine rounded stroke shadow report pins probe_count and rejects missing, malformed, duplicate, or promoted evidence", () => {
+  const id = "affine_rotation_skew_rounded_stroke_shadow";
+  for (const backend of ["Vulkan", "GLES", "D3D12"]) {
+    assert.equal(expectedFeatureStatuses(backend).get(id), "passed");
+  }
+
+  const canonical =
+    `MoUI Vulkan feature: id=${id} status=passed non_clear=384 fnv1a64_a=123456789 fnv1a64_b=123456789 repeat_identical=true probe_count=14`;
+  const parsed = parseGpuFeatureLines(canonical, "Vulkan");
+  assert.deepEqual(parsed.errors, []);
+  assert.equal(parsed.features.length, 1);
+  const feature = parsed.features[0];
+  assert.equal(feature.imageCount, null);
+  assert.equal(feature.slotCount, null);
+  assert.equal(feature.probeCount, 14);
+  assert.equal(validateFeatureEntry("Vulkan", feature), null);
+
+  const missingProbe = parseGpuFeatureLines(
+    canonical.replace(" probe_count=14", ""),
+    "Vulkan",
+  );
+  assert.deepEqual(missingProbe.errors, []);
+  assert.equal(missingProbe.features[0].probeCount, null);
+  assert.match(
+    validateFeatureEntry("Vulkan", missingProbe.features[0]),
+    /non-image feature affine_rotation_skew_rounded_stroke_shadow probeCount must be 14, got null/,
+  );
+
+  const duplicate = parseGpuFeatureLines(
+    [canonical, canonical].join("\n"),
+    "Vulkan",
+  );
+  assert.equal(duplicate.features.length, 1);
+  assert.match(duplicate.errors[0], /duplicate Vulkan feature id/);
+
+  const malformed = parseGpuFeatureLines(
+    canonical.replace("repeat_identical=true", "repeat_identical=maybe"),
+    "Vulkan",
+  );
+  assert.equal(malformed.features.length, 0);
+  assert.match(malformed.errors[0], /malformed Vulkan feature line/);
+
+  const wrongCounter = parseGpuFeatureLines(
+    canonical.replace("probe_count=14", "probe_count=13"),
+    "Vulkan",
+  );
+  assert.match(
+    validateFeatureEntry("Vulkan", wrongCounter.features[0]),
+    /probeCount must be 14, got 13/,
+  );
+
+  const wrongImageCount = clone(feature);
+  wrongImageCount.imageCount = 1;
+  assert.match(
+    validateFeatureEntry("Vulkan", wrongImageCount),
+    /non-image feature affine_rotation_skew_rounded_stroke_shadow must not carry imageCount/,
+  );
+
+  const missingFeatureReport = clone(passedReport("Vulkan"));
+  missingFeatureReport.features = missingFeatureReport.features.filter(
+    entry => entry.id !== id,
+  );
+  assert.match(
+    validateVulkanReport(missingFeatureReport),
+    /missing feature affine_rotation_skew_rounded_stroke_shadow/,
+  );
+
+  const zeroNonClear = clone(passedReport("GLES"));
+  zeroNonClear.features.find(entry => entry.id === id).nonClearPixelCount = 0;
+  assert.match(
+    validateGlesReport(zeroNonClear),
+    /non_clear pixel count must be a positive integer/,
+  );
+
+  const promotedClaims = clone(passedReport("D3D12"));
+  promotedClaims.claims.fullGpuParity = true;
+  assert.match(
+    validateD3d12Report(promotedClaims),
+    /must keep fullGpuParity false/,
+  );
+
+  for (const backend of ["Vulkan", "GLES", "D3D12"]) {
+    const config = backendConfig[backend];
+    assert.equal(config.validateReport(skippedReport(backend)), null);
+    const fakeFeatureSkip = skippedReport(backend, {
+      features: [clone(feature)],
+    });
+    assert.match(
+      config.validateReport(fakeFeatureSkip),
+      /skipped report must not carry failure, (?:adapter, )?probe, proof, or feature fields/,
+    );
+  }
 });
 
 test("feature validation enforces image metadata only on image fixtures", () => {

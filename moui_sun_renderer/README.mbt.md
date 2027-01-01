@@ -30,15 +30,19 @@ resize.
 The D3D12 proof reuses the shared 76-byte visual wire geometry and evidences
 clear, rect, rounded rect, and two-stop linear/radial gradients on a 32x32
 scene. Its command gate accepts clear, rect, rounded-rect and brush fills plus
-the rectangular clip/transform/opacity scope stack and `DrawShadow` (one
+the rectangular clip/transform/opacity scope stack, solid `StrokeRoundedRect`,
+and `DrawShadow` (one
 mode-2 quad with a Gaussian tail over the inner rounded-rect distance field),
 with brush fills limited to solid or two-stop linear/radial payloads. Its
-shared proof pass consumes 19 backend-neutral fixtures (15 visual command
-fixtures, `shadow`, the bounded one- and two-image public `DrawImage` fixtures,
-and the internal proof-only RGBA8 texture/composite case): the five stroke
-fixtures report CPU fallback, while the five fills, rectangular
-clip/transform/opacity, `shadow`, both image fixtures, and texture fixtures
-are gate-accepted. The current D3D12 implementation supports bounded frames
+shared proof pass consumes 20 backend-neutral fixtures (15 visual command
+fixtures, `shadow`, `affine_rotation_skew_rounded_stroke_shadow`, the bounded
+one- and two-image public `DrawImage` fixtures, and the internal proof-only
+RGBA8 texture/composite case): `stroke_rect` and the three brush stroke
+fixtures remain gate-rejected CPU fallback, while 16 fixtures gate-accept,
+including solid `StrokeRoundedRect`, the new affine rounded/stroke/shadow
+fixture, the five fills, rectangular clip/transform/opacity, `shadow`, both
+image fixtures, and texture fixtures. Fresh exact-head WARP observation for
+the new affine fixture and newly accepted solid stroke is pending. The current D3D12 implementation supports bounded frames
 of one or two distinct decoded RGBA8 images in slots 0/1; the single-image
 fixture was observed on WARP in Windows CI run `52182382860` (job
 `161362664626`, checksum `10335227934734836773`, 256 non-clear pixels), and
@@ -48,7 +52,7 @@ merged-main CI
 run `50534867927` (Windows job `155929363640`, commit `f3d0b75`) observed
 `12/12` D3D12 package tests and repeat-identical checksums for its 16-feature
 tree, matching GLES. More than two image runs, missing/undecodable sources,
-duplicate payloads, strokes, StopsGradient multi-stop/conic brushes, text,
+duplicate payloads, brush strokes, StopsGradient multi-stop/conic brushes, text,
 paths, layers, retained layers, filters, shader effects, rounded/path clips,
 platform views, overlays, and unsupported commands route to the CPU companion
 once. The capability catalog marks only Rect, RoundedRect, and Gradient
@@ -60,15 +64,27 @@ from the shared 76-byte visual wire geometry, and reads back with
 `glReadPixels`; Linux resolves the loader dynamically, Android links NDK system
 libraries, and macOS/Windows use a typed loader-missing shim. The evidenced
 pixels cover clear, rect, rounded rect, and two-stop linear/radial gradients on
-the deterministic 64x32 legacy proof scene plus 19 shared backend-neutral
-fixtures (15 visual command fixtures, `shadow`, both bounded public `DrawImage`
-fixtures, and the proof-only RGBA8 texture/composite case). Bounded frames of
+the deterministic 64x32 legacy proof scene plus 20 shared backend-neutral
+fixtures (15 visual command fixtures, `shadow`,
+`affine_rotation_skew_rounded_stroke_shadow`, both bounded public `DrawImage`
+fixtures, and the proof-only RGBA8 texture/composite case). The affine fixture
+is 128x128 with 14 probes and covers rigid rounded-rect rotation, skewed solid
+rounded stroke, non-uniform shadow scaling, and a popped untransformed
+`FillRect` restore. A fresh 2027-01-02 local llvmpipe run observed it
+repeat-identically at 2959 non-clear pixels with checksum
+`18292238825052761006` on GLES and `10781674608994911326` on Vulkan, without
+claiming equality between those checksums. Bounded frames of
 one or two distinct decoded RGBA8 images are implemented and pass
 repeat-identically on llvmpipe; the single-image scene remains byte-identical
 to its prior proof. StopsGradient multi-stop/conic brushes, frames beyond two
 images, missing/undecodable or duplicate sources, text, paths, layers, filters,
 shader effects, rounded/path clips, platform views, and overlays route to the
 CPU companion.
+
+Remaining length-valued transform gaps are brush strokes under affine
+transforms, length-valued rounded clips, and layer/filter/path/text/image
+interactions under transforms; these results do not claim CPU parity,
+physical-desktop L3, or hardware GPU evidence.
 
 The GLES smoke is run with `moon test tests/gles_smoke --target native`,
 `EGL_PLATFORM=surfaceless LIBGL_ALWAYS_SOFTWARE=1 moon run tests/gles_smoke

@@ -19,6 +19,7 @@ export const sharedGpuProofFeatureIds = Object.freeze([
   "opacity_nested",
   "nested_opacity_transform",
   "shadow",
+  "affine_rotation_skew_rounded_stroke_shadow",
   "texture_composite",
   "draw_image_stretch",
   "draw_image_two_stretch",
@@ -34,6 +35,12 @@ const imageFeatureExpectations = Object.freeze({
     imageCount: 2,
     slotCount: 2,
     probeCount: 6,
+  }),
+});
+
+const probeFeatureExpectations = Object.freeze({
+  affine_rotation_skew_rounded_stroke_shadow: Object.freeze({
+    probeCount: 14,
   }),
 });
 
@@ -87,7 +94,6 @@ const gateRejectedFeatures = Object.freeze({
   GLES: new Set(),
   D3D12: new Set([
     "stroke_rect",
-    "stroke_rounded_rect",
     "stroke_rounded_rect_brush_solid",
     "stroke_rounded_rect_brush_linear",
     "stroke_rounded_rect_brush_radial",
@@ -137,7 +143,7 @@ export function expectedFeatureStatuses(backend) {
 export function parseGpuFeatureLines(output, backend) {
   const prefix = `MoUI ${backend} feature: `;
   const passedPattern =
-    /^id=([a-z0-9_]+) status=passed non_clear=(\d+) fnv1a64_a=(\d+) fnv1a64_b=(\d+) repeat_identical=(true|false)(?: image_count=(\d+) slot_count=(\d+) probe_count=(\d+))?$/;
+    /^id=([a-z0-9_]+) status=passed non_clear=(\d+) fnv1a64_a=(\d+) fnv1a64_b=(\d+) repeat_identical=(true|false)(?: image_count=(\d+) slot_count=(\d+) probe_count=(\d+)|\s+probe_count=(\d+))?$/;
   const rejectedPattern =
     /^id=([a-z0-9_]+) status=gate-rejected-cpu-fallback$/;
   const features = [];
@@ -163,7 +169,11 @@ export function parseGpuFeatureLines(output, backend) {
         repeatStable: passed[5] === "true",
         imageCount: hasImageMetadata ? Number(passed[6]) : null,
         slotCount: hasImageMetadata ? Number(passed[7]) : null,
-        probeCount: hasImageMetadata ? Number(passed[8]) : null,
+        probeCount: hasImageMetadata
+          ? Number(passed[8])
+          : passed[9] !== undefined
+            ? Number(passed[9])
+            : null,
       };
     } else {
       const rejected = body.match(rejectedPattern);
@@ -258,20 +268,35 @@ export function validateFeatureEntry(backend, feature) {
     return `${backend} feature ${feature.id} repeat checksum was not stable`;
   }
   const expected = imageFeatureExpectations[feature.id] ?? null;
-  if (!expected) {
+  if (expected) {
     for (const key of ["imageCount", "slotCount", "probeCount"]) {
-      if (feature[key] !== null) {
-        return `${backend} non-image feature ${feature.id} must not carry ${key}`;
+      if (
+        !Number.isInteger(feature[key]) ||
+        feature[key] !== expected[key]
+      ) {
+        return `${backend} image feature ${feature.id} ${key} must be ${expected[key]}, got ${JSON.stringify(feature[key])}`;
       }
     }
     return null;
   }
-  for (const key of ["imageCount", "slotCount", "probeCount"]) {
+  const expectedProbe = probeFeatureExpectations[feature.id] ?? null;
+  if (expectedProbe) {
+    for (const key of ["imageCount", "slotCount"]) {
+      if (feature[key] !== null) {
+        return `${backend} non-image feature ${feature.id} must not carry ${key}`;
+      }
+    }
     if (
-      !Number.isInteger(feature[key]) ||
-      feature[key] !== expected[key]
+      !Number.isInteger(feature.probeCount) ||
+      feature.probeCount !== expectedProbe.probeCount
     ) {
-      return `${backend} image feature ${feature.id} ${key} must be ${expected[key]}, got ${JSON.stringify(feature[key])}`;
+      return `${backend} non-image feature ${feature.id} probeCount must be ${expectedProbe.probeCount}, got ${JSON.stringify(feature.probeCount)}`;
+    }
+    return null;
+  }
+  for (const key of ["imageCount", "slotCount", "probeCount"]) {
+    if (feature[key] !== null) {
+      return `${backend} non-image feature ${feature.id} must not carry ${key}`;
     }
   }
   return null;

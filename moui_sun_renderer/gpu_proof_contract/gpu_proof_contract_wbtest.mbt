@@ -1,7 +1,7 @@
 ///|
 test "shared GPU proof contract covers every supported visual command family" {
   let features = sun_gpu_proof_features()
-  assert_eq(features.length(), 16)
+  assert_eq(features.length(), 17)
   let ids = features.map(feature => feature.id)
   assert_true(ids.contains("fill_rect"))
   assert_true(ids.contains("fill_rounded_rect"))
@@ -19,12 +19,143 @@ test "shared GPU proof contract covers every supported visual command family" {
   assert_true(ids.contains("opacity_nested"))
   assert_true(ids.contains("nested_opacity_transform"))
   assert_true(ids.contains("shadow"))
+  assert_true(ids.contains("affine_rotation_skew_rounded_stroke_shadow"))
   for feature in features {
     assert_true(feature.commands.length() > 0)
     assert_true(feature.probes.length() > 0)
-    assert_eq(feature.width, 64)
-    assert_eq(feature.height, 64)
+    if feature.id == "affine_rotation_skew_rounded_stroke_shadow" {
+      assert_eq(feature.width, 128)
+      assert_eq(feature.height, 128)
+    } else {
+      assert_eq(feature.width, 64)
+      assert_eq(feature.height, 64)
+    }
   }
+}
+
+///|
+test "affine rounded stroke shadow fixture pins matrices and derived probes" {
+  let features = sun_gpu_proof_features()
+  let mut found : SunGpuProofFeature? = None
+  for feature in features {
+    if feature.id == "affine_rotation_skew_rounded_stroke_shadow" {
+      found = Some(feature)
+    }
+  }
+  let fixture = match found {
+    Some(feature) => feature
+    None => fail("affine rounded/stroke/shadow fixture must be present")
+  }
+  assert_eq(fixture.width, 128)
+  assert_eq(fixture.height, 128)
+  assert_eq(fixture.commands.length(), 11)
+  assert_eq(fixture.probes.length(), 14)
+  match fixture.commands[0] {
+    @core.Clear(_) => ()
+    _ => fail("fixture must clear before transformed cases")
+  }
+  match fixture.commands[1] {
+    @core.PushTransform(transform) => {
+      assert_eq(transform.a, 3.0 / 5.0)
+      assert_eq(transform.b, 4.0 / 5.0)
+      assert_eq(transform.c, -4.0 / 5.0)
+      assert_eq(transform.d, 3.0 / 5.0)
+      assert_eq(transform.tx, 40.0)
+      assert_eq(transform.ty, 8.0)
+    }
+    _ => fail("rotation case must start with PushTransform")
+  }
+  match fixture.commands[2] {
+    @core.FillRoundedRect(rounded, _) => {
+      assert_eq(rounded.rect.size.width, 40.0)
+      assert_eq(rounded.rect.size.height, 40.0)
+      assert_eq(rounded.radius, 10.0)
+    }
+    _ => fail("rotation case must paint FillRoundedRect")
+  }
+  match fixture.commands[3] {
+    @core.PopTransform => ()
+    _ => fail("rotation case must end with PopTransform")
+  }
+  match fixture.commands[4] {
+    @core.PushTransform(transform) => {
+      assert_eq(transform.a, 1.0)
+      assert_eq(transform.b, 0.0)
+      assert_eq(transform.c, 1.0 / 2.0)
+      assert_eq(transform.d, 1.0)
+      assert_eq(transform.tx, 63.5)
+      assert_eq(transform.ty, 59.5)
+    }
+    _ => fail("skew case must start with PushTransform")
+  }
+  match fixture.commands[5] {
+    @core.StrokeRoundedRect(stroked, _, width) => {
+      assert_eq(stroked.rect.size.width, 24.0)
+      assert_eq(stroked.rect.size.height, 36.0)
+      assert_eq(stroked.radius, 6.0)
+      assert_eq(width, 4.0)
+    }
+    _ => fail("skew case must paint StrokeRoundedRect")
+  }
+  match fixture.commands[6] {
+    @core.PopTransform => ()
+    _ => fail("skew case must end with PopTransform")
+  }
+  match fixture.commands[7] {
+    @core.PushTransform(transform) => {
+      assert_eq(transform.a, 2.0)
+      assert_eq(transform.b, 0.0)
+      assert_eq(transform.c, 0.0)
+      assert_eq(transform.d, 1.0 / 2.0)
+      assert_eq(transform.tx, 8.5)
+      assert_eq(transform.ty, 94.25)
+    }
+    _ => fail("non-uniform scale case must start with PushTransform")
+  }
+  match fixture.commands[8] {
+    @core.DrawShadow(shadow) => {
+      assert_eq(shadow.rect.rect.size.width, 16.0)
+      assert_eq(shadow.rect.rect.size.height, 24.0)
+      assert_eq(shadow.rect.radius, 4.0)
+      assert_eq(shadow.blur_radius, 2.0)
+      assert_eq(shadow.spread, 1.0)
+    }
+    _ => fail("scale case must paint DrawShadow")
+  }
+  match fixture.commands[9] {
+    @core.PopTransform => ()
+    _ => fail("scale case must end with PopTransform")
+  }
+  match fixture.commands[10] {
+    @core.FillRect(rect, _) => {
+      assert_eq((rect.origin.x, rect.origin.y), (104.0, 4.0))
+      assert_eq((rect.size.width, rect.size.height), (16.0, 12.0))
+    }
+    _ => fail("fixture must finish with untransformed FillRect restore")
+  }
+  let positions = fixture.probes.map(probe => (probe.x, probe.y))
+  assert_eq(positions, [
+    (36, 32),
+    (39, 11),
+    (62, 10),
+    (4, 20),
+    (76, 61),
+    (84, 77),
+    (64, 94),
+    (120, 52),
+    (25, 100),
+    (41, 100),
+    (44, 100),
+    (52, 100),
+    (60, 100),
+    (108, 8),
+  ])
+  assert_eq((fixture.probes[0].red, fixture.probes[0].green), (255, 0))
+  assert_eq((fixture.probes[4].green, fixture.probes[4].red), (255, 0))
+  assert_eq(fixture.probes[8].red, 140)
+  assert_eq(fixture.probes[9].red, 220)
+  assert_eq(fixture.probes[10].red, 241)
+  assert_eq((fixture.probes[13].blue, fixture.probes[13].red), (255, 0))
 }
 
 ///|

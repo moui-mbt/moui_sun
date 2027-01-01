@@ -140,9 +140,11 @@ fn d3d12_brush_supported(brush : @core.Brush) -> Bool {
 /// rectangular clip/transform/opacity scope stack, including only solid and
 /// two-stop linear/radial fill brushes, plus `DrawShadow`: the shared wire
 /// lowers it to one mode-2 quad and the HLSL visual shader evaluates the
-/// Gaussian tail over the inner rounded-rect distance field. This visual gate
-/// rejects strokes and `DrawImage`; bounded public frames carrying one or two
-/// distinct decoded images pass the separate
+/// Gaussian tail over the inner rounded-rect distance field. It also accepts
+/// solid `StrokeRoundedRect`: the shared wire lowers it to mode 1 and the HLSL
+/// visual shader subtracts the rounded inner SDF from the outer SDF. `StrokeRect`
+/// and brush strokes remain rejected, as does `DrawImage`; bounded public
+/// frames carrying one or two distinct decoded images pass the separate
 /// `d3d12_image_commands_supported` gate. Text, paths, layers, filters, shader
 /// effects, stop/conic gradients, and rounded/path clips are rejected and
 /// routed to the CPU companion once instead of being silently dropped. The
@@ -153,6 +155,7 @@ pub fn d3d12_commands_supported(commands : Array[@core.DrawCommand]) -> Bool {
       Clear(_)
       | FillRect(_, _)
       | FillRoundedRect(_, _)
+      | StrokeRoundedRect(_, _, _)
       | DrawShadow(_)
       | PushClip(_)
       | PopClip
@@ -165,7 +168,6 @@ pub fn d3d12_commands_supported(commands : Array[@core.DrawCommand]) -> Bool {
           return false
         }
       StrokeRect(_, _, _)
-      | StrokeRoundedRect(_, _, _)
       | StrokeRoundedRectBrush(_, _, _)
       | DrawText(_)
       | DrawImage(_)

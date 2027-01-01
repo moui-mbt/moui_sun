@@ -116,7 +116,7 @@ test "D3D12 rejects texture, path, layer, filter, and platform overlays" {
 }
 
 ///|
-test "D3D12 rejects strokes because only the fills are in the proven subset" {
+test "D3D12 accepts solid rounded strokes and rejects StrokeRect and brush strokes" {
   let rect = @core.Rect::new(x=0.0, y=0.0, width=8.0, height=8.0)
   let rounded = @core.RoundedRect::new(rect~, radius=2.0)
   let brush = @core.Brush::linear_gradient(
@@ -131,7 +131,7 @@ test "D3D12 rejects strokes because only the fills are in the proven subset" {
     ]),
   )
   assert_true(
-    !@d3d12.d3d12_commands_supported([
+    @d3d12.d3d12_commands_supported([
       StrokeRoundedRect(rounded, @core.Color::rgba(r=1.0, g=0.0, b=0.0), 2.0),
     ]),
   )
@@ -251,9 +251,9 @@ fn d3d12_wb_texture_proof(
 }
 
 ///|
-test "D3D12 gate audit accepts shared fills, clip, transform, opacity, and texture fixtures while rejecting strokes" {
+test "D3D12 gate audit accepts solid rounded strokes and rejects unsupported stroke fixtures" {
   let stroke_ids = [
-    "stroke_rect", "stroke_rounded_rect", "stroke_rounded_rect_brush_solid", "stroke_rounded_rect_brush_linear",
+    "stroke_rect", "stroke_rounded_rect_brush_solid", "stroke_rounded_rect_brush_linear",
     "stroke_rounded_rect_brush_radial",
   ]
   for feature in @proof.sun_gpu_proof_features() {
@@ -263,6 +263,18 @@ test "D3D12 gate audit accepts shared fills, clip, transform, opacity, and textu
   }
   let texture = @proof.sun_gpu_texture_proof_fixture()
   assert_true(@d3d12.d3d12_commands_supported(texture.commands))
+  assert_true(
+    @d3d12.d3d12_commands_supported([
+      StrokeRoundedRect(
+        @core.RoundedRect::new(
+          rect=@core.Rect::new(x=0.0, y=0.0, width=16.0, height=16.0),
+          radius=4.0,
+        ),
+        @core.Color::rgba(r=0.0, g=0.0, b=1.0, a=1.0),
+        2.0,
+      ),
+    ]),
+  )
   let image : Array[@core.DrawCommand] = [
     DrawImage(
       @core.ImageRun::new(
