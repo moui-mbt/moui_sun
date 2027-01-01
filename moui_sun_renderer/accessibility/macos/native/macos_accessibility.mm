@@ -260,8 +260,8 @@ static void moui_mac_write_cstr(uint8_t *out, int32_t out_bytes,
     return NO;
   }
   NSNumber *priorityValue = priority == MOUI_A11Y_PRIORITY_ASSERTIVE
-                                ? @(1.0)
-                                : @(0.5);
+                                ? @((NSInteger)NSAccessibilityPriorityHigh)
+                                : @((NSInteger)NSAccessibilityPriorityMedium);
   NSDictionary *userInfo = @{
     NSAccessibilityAnnouncementKey : message == nil ? @"" : message,
     NSAccessibilityPriorityKey : priorityValue,

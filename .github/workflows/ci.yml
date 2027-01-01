@@ -228,6 +228,10 @@ jobs:
         shell: bash
         run: node --test tests/accessibility_atspi/validate-report.test.mjs tests/accessibility_atspi/atspi-roundtrip-probe.test.mjs
 
+      - name: Test macOS NSAccessibility delivered-events probe tooling
+        shell: bash
+        run: node --test tests/macos_accessibility_events/validator.test.mjs tests/macos_accessibility_events/orchestrator.test.mjs
+
       - name: Run Linux AT-SPI2 accessibility round-trip probe twice
         shell: bash
         timeout-minutes: 5
@@ -833,6 +837,20 @@ jobs:
           console.log("macOS NSAccessibility probe cross-run status: " + first.summary.status + "; checksum: " + (first.summary.checksum ?? "null") + "; repeatStable=" + first.summary.repeatStable);
           '
 
+      - name: Build and run macOS NSAccessibility delivered-events probe twice
+        shell: bash
+        timeout-minutes: 15
+        run: |
+          bash scripts/macos-accessibility-events/build-macos.sh
+          node scripts/macos-accessibility-events/macos-accessibility-events-probe.mjs \
+            --out artifacts/macos-accessibility-events \
+            --runs 2 \
+            --binary artifacts/macos-accessibility-events/build/macos-accessibility-events-probe-macos
+          node scripts/macos-accessibility-events/validate-report.mjs \
+            artifacts/macos-accessibility-events/report.json \
+            --repeat artifacts/macos-accessibility-events/repeat-report.json \
+            --summary artifacts/macos-accessibility-events/summary.json
+
       - name: Test portable IME core and desktop seams
         shell: bash
         timeout-minutes: 5
@@ -917,6 +935,14 @@ jobs:
         with:
           name: moui-sun-macos-accessibility-evidence
           path: MoUI-Sun/artifacts/accessibility-hosts/
+          if-no-files-found: warn
+
+      - name: Upload macOS NSAccessibility delivered-events evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: moui-sun-macos-accessibility-events-evidence
+          path: MoUI-Sun/artifacts/macos-accessibility-events/
           if-no-files-found: warn
 
       - name: Upload macOS IME evidence
