@@ -684,6 +684,7 @@
             "sun-gpu-presentation-contract",
             "sun-gpu-presentation-linux-proof",
             "sun-gpu-presentation-windows-proof",
+            "sun-metal-shared-features-proof",
             "sun-gpu-presentation-validator"
           ]
         },
@@ -1360,6 +1361,19 @@
       "testCount": "D3D12 package 16/16; D3D12 smoke 2/2; D3D12 presentation 3/3; 4 presented frames; resize 40x24 checksum 16119681303077079437; two byte-identical report runs",
       "boundary": "hidden-hwnd-warp-not-physical-desktop-L3",
       "supports": "Historical pre-rebase PR #37 CI run 50657952269 Windows job 156314066876 at code commit 0c82cbd492edaf9e7bcb0fdbbcf0a4dbd75d01b3 on old base c576cfb9825f0cc7c89a1bb74370e77d465a2a3c created a hidden Win32 HWND and DXGI swapchain through CreateSwapChainForHwnd on WARP, rendered the clear/rect/rounded/gradient proof subset through descriptor heaps/root/simple PSO, fence-synchronized Present, verified swapchain-buffer readback, and rebuilt on resize, not on the final tree. PR #37 later merged as af2812dbe7091ba88bd418297c32b64d556a9c62 after final rebased head 915d74415722ac4daa990a36b8f1c1a3c9488df0 passed PR CI run 50794680033 and merged-main CI run 50950272739, carrying final presentation artifacts that match the recorded checksums and hashes. Observed driver warp, driver version DXGI adapter vendor=0x1414 device=0x008c; feature level 11_0, adapter Microsoft Basic Render Driver, adapter kind warp, API Direct3D 12 feature level 11_0, window backend hidden-win32-hwnd, format dxgi-bgra8-unorm, 4 presented frames, readback/repeat checksum 6107042109939097997, resize 40x24 checksum 16119681303077079437, zero fallback events, canonical report SHA-256 00c4dd84a4a322ed2790d530cb222bf1501bbcc7c95752f92c91d0eafde1bd7b, repeat report byte-identical. Boundary remains hidden-HWND WARP virtual/headless behavior evidence only, not physical-desktop L3 or physical GPU hardware; unavailable WARP swapchain/Present is required to emit explicit compile-only or unavailable SKIP rather than a pass."
+    },
+    "sun-metal-shared-features-proof": {
+      "sourceKind": "local",
+      "path": "tests/macos_metal_shared_features_smoke/main.mbt",
+      "command": "node scripts/run-macos-metal-shared-features-proof.mjs",
+      "test": "MoUI Metal shared-features proof: status=passed boundary=macos-hosted-runner-metal-offscreen-shared-features-proof-not-physical-hardware-not-physical-desktop-L3",
+      "observedAt": "2027-01-01",
+      "commit": "62ee63bc0b0ff50b2c77df242fa57609e18191d8",
+      "ciRun": 53114361436,
+      "ciJob": 164475157492,
+      "testCount": "11/11 canonical feature lines per fresh run across two fresh runs; unsupported commands 0; fresh-run identical; all 12 claim flags false",
+      "boundary": "macos-hosted-runner-metal-offscreen-shared-features-proof-not-physical-hardware-not-physical-desktop-L3",
+      "supports": "Bounded hosted/virtualized macOS Metal offscreen pixel proof for the ten shared geometric fixtures plus texture_composite, covering fill_rect, fill_rounded_rect, solid/linear/radial fill_rounded_rect brushes, rect_clip, clip_under_transform, affine_transform, opacity_nested, nested_opacity_transform, and texture_composite with representative probes, positive non-clear pixels, byte-identical repeats, and equal observed FNV-1a64 checksums across two fresh invocations. The texture mechanism is proof-rgba-upload through a bounded proof-only engine branch; production frames carrying layer records remain unchanged. Per-feature observed non-clear, FNV-1a64, probe-count, and repeat facts are recorded in docs/parity.md#metal-proof and checks/maturity-scorecard.json. PR #173 code head 62ee63bc0b0ff50b2c77df242fa57609e18191d8 CI run 53114361436 (macOS job 164475157492) uploaded artifact moui-sun-macos-metal-shared-features-evidence (artifact 18390703777, 2981 bytes, SHA-256 84097bdf812b4599e339da9f9c0b292c6c6e17ba3470eb8d7cecf42bd78b9035) whose report and logs agree. This proves only offscreen pixel probes for the named eleven fixtures on a hosted/virtualized runner device; it is not physical GPU hardware, physical-desktop L3, window presentation, presentMs/timing, a quiet host, full GPU/backend parity, cross-driver byte equality, competitor parity/superiority, ADR 0084 gate pass, or release approval. Strokes (PR #170) and shadow are excluded; GPU maturity remains partial, and this evidence does not promote desktop status or claim physical-desktop L3."
     },
     "sun-text-catalog": {
       "sourceKind": "local",

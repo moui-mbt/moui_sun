@@ -23,7 +23,7 @@
       "target": "native",
       "routeStatus": "supported",
       "route": "sun_cpu is the all-platform fallback; internal sun_metal is preferred when a compatible native surface and Metal probe succeed, then internal sun_vulkan when its probe succeeds",
-      "evidence": ["ci-macos", "backend-boundary"]
+      "evidence": ["ci-macos", "backend-boundary", "metal-proof"]
     },
     {
       "id": "ios",
@@ -739,6 +739,12 @@
       "ref": "scripts/android/run-emulator-proof.sh",
       "name": "managed Android emulator proof harness, APK build, PixelCopy readback, and android.text metrics",
       "note": "Historical merged-main CI run 50534867927 Android job 155929363730 built and verified the 233966-byte x86_64 API-35 proof APK (SHA-256 51d859d4675bcabb0ab3d5ee6d9a7fb2e7734bec957f4a0dcacb5c0c9c32ca5f), but skipped before emulator boot because /dev/kvm was not readable/writable by the runner under emulator-route-level-not-physical-device-L3. It is route-level preparation only until a booted run passes all checks; it never promotes capability cells or claims physical-device L3."
+    },
+    "metal-proof": {
+      "kind": "test",
+      "ref": "tests/macos_metal_shared_features_smoke/main.mbt",
+      "name": "bounded macOS Metal offscreen pixel proof for ten shared geometric fixtures plus proof-only RGBA8 texture_composite with representative probes, positive non-clear pixels, byte-identical repeats, equal FNV-1a64 checksums, and fail-closed fresh-run validation",
+      "note": "PR #173 code head 62ee63bc0b0ff50b2c77df242fa57609e18191d8 exact-head CI run 53114361436 (macOS job 164475157492) observed two fresh runs pass on the hosted runner Metal device under boundary macos-hosted-runner-metal-offscreen-shared-features-proof-not-physical-hardware-not-physical-desktop-L3 with unsupportedCommands=0, freshRunIdentical=true, all 12 claim flags false, and matching per-feature non-clear/FNV-1a64/probe-count facts for the ten geometric fixtures plus texture_composite (recorded in metalEvidence and docs/parity.md#metal-proof). The texture mechanism is proof-rgba-upload through a bounded proof-only engine branch; production frames carrying layer records remain unchanged. Artifact moui-sun-macos-metal-shared-features-evidence (18390703777) is 2981 bytes with matching API/downloaded-zip SHA-256 84097bdf812b4599e339da9f9c0b292c6c6e17ba3470eb8d7cecf42bd78b9035. A device-less host prints exactly SKIP: MoUI Metal shared-features proof skipped: no Metal device and emits skipped under macos-metal-offscreen-shared-features-proof-not-run-on-host with null feature/checksum fields, never a pass. Strokes (PR #170) and shadow are excluded; this is not physical GPU hardware, physical-desktop L3, presentMs/timing, full GPU/image parity, cross-driver byte equality, competitor parity/superiority, ADR 0084 gate pass, or release approval."
     },
     "vulkan-proof": {
       "kind": "test",
@@ -1796,11 +1802,85 @@
     "singleText": "A single DrawText run over the visual subset is laid out and rasterized by the injected text engine into one 1024x1024 RGBA8 coverage atlas page and lowered through the shared text wire into pipeline-1 glyph quads; the shared draw_text_glyph_atlas fixture proves ink placement, clip scissor and vertex opacity with repeat-identical FNV-1a64 checksums when a D3D12 adapter is present. A second run, an image run, layers, filters, or a run the engine cannot lay out or rasterize onto page 0 takes the one-shot CPU fallback. There is no full shaping, emoji/colour glyph support, multi-run or multi-page text, atlas/cache lifecycle, CPU parity, physical-desktop L3, or physical GPU hardware evidence; Windows WARP runtime evidence for this fixture was observed in CI run 52182382860, job 161362664626, with repeat-identical FNV-1a64 checksum 6611460756659092933, 24 non-clear pixels, the clip/opacity proof, and 23/23 D3D12 tests.",
     "singleShadow": "A single `DrawShadow` over the visual subset is lowered by the shared wire to one mode-2 quad grown by 3*sigma + spread, and the HLSL visual shader evaluates the Gaussian tail over the inner rounded-rect distance field; the shared `shadow` fixture proves the profile (near-saturated inside, about half-covered at the shape edge, a faint one-sigma tail, nearly clear three sigma out) at 64x64 with repeat-identical FNV-1a64 checksums when a D3D12 adapter is present. Remaining: offset/spread sweep, rotated/skewed/non-uniform-scale shadows, CPU parity, and hardware GPU evidence."
   },
+  "metalEvidence": {
+    "status": "partial",
+    "platforms": ["macos"],
+    "implementedPlatforms": ["macos"],
+    "verified": ["gpu-proof-contract", "metal-proof"],
+    "documentation": "docs/parity.md",
+    "proofContract": "moui_sun_renderer/gpu_proof_contract",
+    "proofFeatures": [
+      "fill_rect",
+      "fill_rounded_rect",
+      "fill_rounded_rect_brush_solid",
+      "fill_rounded_rect_brush_linear",
+      "fill_rounded_rect_brush_radial",
+      "rect_clip",
+      "clip_under_transform",
+      "affine_transform",
+      "opacity_nested",
+      "nested_opacity_transform",
+      "texture_composite"
+    ],
+    "proofScene": "The ten selected geometric fixtures render at 64x64 through metal_proof_pixels with each fixture's clear color and representative probes; texture_composite uses sun_gpu_texture_proof_fixture's 64x64 four-quadrant RGBA texture geometry and its 12 unchanged probes through metal_texture_proof_pixels.",
+    "mechanism": "proof-rgba-upload",
+    "checksumPolicy": "Observed Metal FNV-1a64 values only; checksums are not expected to match Vulkan, GLES, or D3D12, are never hard-coded as expected cross-driver values, and are recorded only after two fresh runs agree.",
+    "boundary": "macos-hosted-runner-metal-offscreen-shared-features-proof-not-physical-hardware-not-physical-desktop-L3",
+    "skipBoundary": "macos-metal-offscreen-shared-features-proof-not-run-on-host",
+    "observedRun": {
+      "pr": 173,
+      "codeHead": "62ee63bc0b0ff50b2c77df242fa57609e18191d8",
+      "ciRun": 53114361436,
+      "ciJob": 164475157492,
+      "artifact": 18390703777,
+      "artifactName": "moui-sun-macos-metal-shared-features-evidence",
+      "artifactBytes": 2981,
+      "artifactZipSha256": "84097bdf812b4599e339da9f9c0b292c6c6e17ba3470eb8d7cecf42bd78b9035",
+      "status": "passed",
+      "unsupportedCommands": 0,
+      "freshRunIdentical": true,
+      "mechanism": "proof-rgba-upload",
+      "claimFlags": {
+        "fullImageParity": false,
+        "fullGpuParity": false,
+        "hardwareGpu": false,
+        "metalHardware": false,
+        "physicalDesktopL3": false,
+        "presentMsMeasured": false,
+        "adrGatePassed": false,
+        "competitorParity": false,
+        "superiority": false,
+        "atlasCacheLifecycle": false,
+        "asyncDelivery": false,
+        "transformedTextureDraws": false
+      },
+      "features": [
+        {"id": "fill_rect", "non_clear": 768, "fnv1a64_a": "12978895037403401509", "fnv1a64_b": "12978895037403401509", "repeat_identical": true, "probe_count": 4},
+        {"id": "fill_rounded_rect", "non_clear": 1508, "fnv1a64_a": "13652858489054673205", "fnv1a64_b": "13652858489054673205", "repeat_identical": true, "probe_count": 4},
+        {"id": "fill_rounded_rect_brush_solid", "non_clear": 1532, "fnv1a64_a": "15691854328800413045", "fnv1a64_b": "15691854328800413045", "repeat_identical": true, "probe_count": 3},
+        {"id": "fill_rounded_rect_brush_linear", "non_clear": 1532, "fnv1a64_a": "7935497477447779013", "fnv1a64_b": "7935497477447779013", "repeat_identical": true, "probe_count": 4},
+        {"id": "fill_rounded_rect_brush_radial", "non_clear": 2212, "fnv1a64_a": "14464875307411799413", "fnv1a64_b": "14464875307411799413", "repeat_identical": true, "probe_count": 5},
+        {"id": "rect_clip", "non_clear": 464, "fnv1a64_a": "8862070000121828677", "fnv1a64_b": "8862070000121828677", "repeat_identical": true, "probe_count": 4},
+        {"id": "clip_under_transform", "non_clear": 256, "fnv1a64_a": "1585335430420306213", "fnv1a64_b": "1585335430420306213", "repeat_identical": true, "probe_count": 3},
+        {"id": "affine_transform", "non_clear": 356, "fnv1a64_a": "5184763998884319957", "fnv1a64_b": "5184763998884319957", "repeat_identical": true, "probe_count": 5},
+        {"id": "opacity_nested", "non_clear": 320, "fnv1a64_a": "2144255168924884389", "fnv1a64_b": "2144255168924884389", "repeat_identical": true, "probe_count": 2},
+        {"id": "nested_opacity_transform", "non_clear": 384, "fnv1a64_a": "11231559444091368085", "fnv1a64_b": "11231559444091368085", "repeat_identical": true, "probe_count": 3},
+        {"id": "texture_composite", "non_clear": 576, "fnv1a64_a": "11077440227416936798", "fnv1a64_b": "11077440227416936798", "repeat_identical": true, "probe_count": 12}
+      ]
+    },
+    "unknown": [
+      "physical GPU hardware and physical-desktop L3",
+      "window presentation, presentMs/timing, and quiet-host measurement",
+      "full GPU/backend or image parity and cross-driver byte equality",
+      "competitor parity/superiority, ADR 0084 gate pass, and release approval",
+      "strokes owned by PR #170 and Metal shadow"
+    ]
+  },
   "capabilities": [
     {
       "id": "Rect",
       "cells": {
-        "macos": {"status": "supported", "evidence": ["rect-pixels", "rect-golden"]},
+        "macos": {"status": "supported", "evidence": ["rect-pixels", "rect-golden", "metal-proof"]},
         "ios": {"status": "supported", "evidence": ["ios-rect-proof", "ci-ios"]},
         "windows": {"status": "supported", "evidence": ["rect-pixels", "rect-golden", "d3d12-proof"]},
         "android": {"status": "unknown", "evidence": ["gap-android"]},
@@ -1811,7 +1891,7 @@
     {
       "id": "RoundedRect",
       "cells": {
-        "macos": {"status": "supported", "evidence": ["rounded-path", "rect-golden"]},
+        "macos": {"status": "supported", "evidence": ["rounded-path", "rect-golden", "metal-proof"]},
         "ios": {"status": "supported", "evidence": ["ios-rounded-rect-proof", "ci-ios"]},
         "windows": {"status": "supported", "evidence": ["rounded-path", "rect-golden", "d3d12-proof"]},
         "android": {"status": "unknown", "evidence": ["gap-android"]},
@@ -1822,7 +1902,7 @@
     {
       "id": "Gradient",
       "cells": {
-        "macos": {"status": "supported", "evidence": ["gradient-multistop", "gradient-golden"]},
+        "macos": {"status": "supported", "evidence": ["gradient-multistop", "gradient-golden", "metal-proof"]},
         "ios": {"status": "supported", "evidence": ["ios-gradient-proof", "ci-ios"]},
         "windows": {"status": "supported", "evidence": ["gradient-multistop", "gradient-golden", "d3d12-proof"]},
         "android": {"status": "unknown", "evidence": ["gap-android"]},
@@ -1866,7 +1946,7 @@
     {
       "id": "Clip",
       "cells": {
-        "macos": {"status": "supported", "evidence": ["clip-rect", "clip-rounded"]},
+        "macos": {"status": "supported", "evidence": ["clip-rect", "clip-rounded", "metal-proof"]},
         "ios": {"status": "partial", "evidence": ["ios-clip-proof", "ci-ios", "gap-ios"]},
         "windows": {"status": "supported", "evidence": ["clip-rect", "clip-rounded"]},
         "android": {"status": "unknown", "evidence": ["gap-android"]},
@@ -1877,7 +1957,7 @@
     {
       "id": "Transform",
       "cells": {
-        "macos": {"status": "supported", "evidence": ["transform-scope", "transform-golden"]},
+        "macos": {"status": "supported", "evidence": ["transform-scope", "transform-golden", "metal-proof"]},
         "ios": {"status": "supported", "evidence": ["ios-transform-proof", "ci-ios"]},
         "windows": {"status": "supported", "evidence": ["transform-scope", "transform-golden"]},
         "android": {"status": "unknown", "evidence": ["gap-android"]},
@@ -1888,7 +1968,7 @@
     {
       "id": "Opacity",
       "cells": {
-        "macos": {"status": "supported", "evidence": ["opacity-nested", "opacity-layer"]},
+        "macos": {"status": "supported", "evidence": ["opacity-nested", "opacity-layer", "metal-proof"]},
         "ios": {"status": "supported", "evidence": ["ios-opacity-proof", "ci-ios"]},
         "windows": {"status": "supported", "evidence": ["opacity-nested", "opacity-layer"]},
         "android": {"status": "unknown", "evidence": ["gap-android"]},
@@ -2130,6 +2210,15 @@
         "default": false,
         "timeoutMs": 600000,
         "covers": ["Rect", "RoundedRect", "Gradient", "Shadow", "Text", "Image", "Clip", "Transform", "Opacity", "LayerCompositing", "BlendMode", "FilterEffect", "PathVector", "ShaderEffect", "TextShaping", "EmojiText", "AsyncImage"]
+      },
+      {
+        "id": "sun-metal-shared-features-proof",
+        "purpose": "Run the bounded macOS Metal shared non-stroke offscreen pixel proof twice and emit a deterministic fail-closed report; a host without a Metal device reports an explicit SKIP",
+        "platforms": ["macos"],
+        "command": ["node", "scripts/run-macos-metal-shared-features-proof.mjs"],
+        "default": false,
+        "timeoutMs": 300000,
+        "covers": ["Rect", "RoundedRect", "Gradient", "Clip", "Transform", "Opacity"]
       },
       {
         "id": "sun-vulkan-proof",
