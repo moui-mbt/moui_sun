@@ -723,6 +723,22 @@ hardware. The pre-rebase observation is not final-tree evidence; PR #37 later
 merged as `af2812d` after final rebased head `915d744` passed PR CI run
 `50794680033` and merged-main CI run `50950272739`.
 
+## Unicode 16 UAX #14 line-break conformance
+
+The `textShaping` capability remains `partial` after the line-break slice. The
+line-break opportunity path now uses generated Unicode 16.0.0 property tables
+and implements LB1-LB31 over all 16672 official `LineBreakTest.txt` cases
+(16672/16672, checksum `aedee57cad35ae3d`); the normalized fixture and table
+outputs reproduce byte-identically. This closes the literal UAX #14 opportunity
+gap for the official fixture only under boundary
+`unicode-16-uax14-line-break-opportunity-conformance-official-fixture-only-not-full-shaping-not-physical-desktop-L3`.
+The Linux CI job adds focused native tests, two executable runs, two
+fail-closed Node runner runs, validator tests, and artifact upload. Full
+shaping, paragraph layout, ICU/HarfBuzz parity, grapheme conformance from this
+slice, physical-desktop L3, hardware GPU, timing/`presentMs`, quiet-host
+behavior, competitor parity/superiority, ADR 0084 gate pass, promotion, and
+release claims remain out of scope; `text`/`TextShaping` stay `partial`.
+
 Historical merged-main Windows CI evidence is recorded in `matrix.json`
 `d3d12Evidence.observedWindowsRun`: MoUI-Sun CI run `50534867927` (Windows job
 `155929363640`, commit `f3d0b75`) passed with `adapter: "warp"`, device

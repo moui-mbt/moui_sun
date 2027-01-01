@@ -596,3 +596,101 @@ separately.
   and host-wrapper tests, the twice-run scripted proof, and their matching
   system bridge proof or an explicit `SKIP:`/`compile-only` status. The text
   v1/v2/v3 suite repeat steps remain Linux-only.
+
+## Unicode 16.0.0 UAX #14 line-break opportunities
+
+The earlier pairwise line-break helper in `unicode_linebreak.mbt` was a
+simplified, hand-written subset, not UAX #14 conformance. The text stack now
+carries generated Unicode 16.0.0 property tables and a stateful boundary
+scanner that implements LB1-LB31, including LB8a, LB9/LB10, LB15a-LB15d,
+LB19/LB19a, LB20a, LB21a, complex LB25 numeric sequences, LB28a, LB30
+EastAsianWidth bracket handling, LB30a regional-indicator parity, and LB30b
+`EB x EM`. The legacy pairwise `is_line_break_allowed(prev_class, curr_class)`
+helper remains available for compatibility only and is not full UAX #14.
+`layout.mbt` intersects scanner opportunities with grapheme-cluster boundaries
+so wrapping remains atomic while explicit space/newline token behavior is
+preserved.
+
+Unicode sources were fetched and SHA-256 verified by the deterministic
+generator:
+
+- `https://www.unicode.org/Public/16.0.0/ucd/auxiliary/LineBreakTest.txt`,
+  SHA-256
+  `910759a611a479f37df4f535d2e64d7589be3c5ac5f7491cf1fb4fa4cdb211e9`,
+  16700 lines, 2024-07-05, 16672 non-comment conformance cases.
+- `https://www.unicode.org/Public/16.0.0/ucd/LineBreak.txt`, SHA-256
+  `e97e4259d0d20fab150b9c7b4b28abfae5cd78ca97e7f4ac6ed20d685d5f4a7c`,
+  3670 lines, 3615 property range lines, 2024-07-29, 48 `Line_Break` values.
+- `https://www.unicode.org/Public/16.0.0/ucd/EastAsianWidth.txt`, SHA-256
+  `43adc76c0686a42cb370764eb8cfe2b2a45b10b855e5572a2db4a0eecce15d5b`,
+  2686 lines, 2024-04-30.
+- `https://www.unicode.org/Public/16.0.0/ucd/extracted/DerivedGeneralCategory.txt`,
+  SHA-256
+  `7676ab755a41ef82108460238569e60ad65c191ddafe61b36c6765ec1353f293`,
+  4323 lines, 2024-04-30.
+- `https://www.unicode.org/Public/16.0.0/ucd/emoji/emoji-data.txt`, SHA-256
+  `f1365a5173eee18e1f98b240cdc492e84a25f1ce7e0c9d1094eb29c41a22696a`,
+  1340 lines, 2024-05-01, for LB30b `Extended_Pictographic` ranges.
+
+The generator command is `node scripts/text-linebreak/generate.mjs`. Two
+consecutive runs reproduced byte-identical generated files:
+`moui_sun/text/linebreak_tables.mbt` SHA-256
+`23412beccae8d029aec51f81db629c9ce46d46e1cc19d0d6fe7988c3d4245913`
+(2898 merged `Line_Break` ranges, 128 EAW F/W/H ranges, 324 Mn/Mc, 11 Pi, 10
+Pf, and 35 Extended_Pictographic-minus-Cn ranges);
+`tests/text_linebreak/linebreak_cases.txt` SHA-256
+`54bb4e564e51ea4a18f5fce74bbc2d697011f413df0f94d57716b0d325a184a4`;
+`tests/text_linebreak/linebreak_cases.mbt` SHA-256
+`7cce8f1e5d1a1778a365c9634f0c3f0903069c06b87179b57867af5abcfea138`;
+and `scripts/text-linebreak/unicode-provenance.json` SHA-256
+`bcdc1ba884a3d6508b2439fc87fbde1330a57b9d97ba9c780a340490507f098e`.
+Raw Unicode files are not committed, and the normalized fixture contains only
+the source/case header and canonical case lines, with no comments or license
+headers.
+
+`tests/text_linebreak` is native-only and walks all 16672 official cases
+through `line_break_opportunities` with UTF-16 offset mapping. The canonical
+executable reports `moui-sun-text-linebreak-conformance`,
+`unicode-16.0.0-uax14`, cases 16672, passed 16672, failed 0, checksum
+`aedee57cad35ae3d`, source provenance, and canonical case facts. Two local
+executable runs were byte-identical with stdout SHA-256
+`af41f258bab5e719a5af63f1bca7a9c142c54c2489e218ae97c8464131030b09`.
+Two fail-closed Node runner runs emitted identical reports SHA-256
+`ccf4e5099566d4af0241629be240a51619c5efb2b6e7ee1a1bca8ceeb94b97d8`.
+The runner independently validates the normalized fixture, all 16672 case
+facts, canonical line schema, provenance pin, and repeat identity; it refuses
+wrong counts, checksum mismatches, malformed lines, fabricated claims, and
+missing provenance. Its boundary is
+`unicode-16-uax14-line-break-opportunity-conformance-official-fixture-only-not-full-shaping-not-physical-desktop-L3`.
+
+Focused tests in `unicode_linebreak_test.mbt` cover all 48 official classes,
+representative ranges, LB1 resolution including SA Mn/Mc handling and CJ to NS,
+LB9/LB10, LB21a HL context, LB25 complex numeric sequences, LB30
+EastAsianWidth-sensitive brackets, LB30a parity, LB30b `EB x EM`, and grapheme
+extender/flag attachment. `tests/text_conformance` is unchanged and still
+asserts every wrapped line ends on a grapheme boundary.
+
+Fresh-base `acc9bb4` comparison did not change serialized reports or summaries
+for `tests/text_conformance`, `tests/text_v2`, `tests/text_v3`, or
+`tests/text_shaping`, and all four suites passed on both trees. Current report
+and summary SHA-256 values are unchanged:
+
+- `text_conformance` report
+  `78e86319aa7f589b3d267c636d3cdb4e50a3bcfcfea7d48acc041f5dd63f1e51`,
+  summary `369eab5017ad20a9c16a0aff8749278c27b15457c8bb297f27fe048be7f8e47d`
+- `text_v2` report
+  `3abbe892852dbb6e6ff0ed1117000c05b861f3d604aaa32ad1774be408f0ea0e`,
+  summary `f5a5e605101aa729952b14246a01601d85eafb8749a0b95a8cffe707c8cb4c75`
+- `text_v3` report
+  `7efd53d0b2361ee55b069880d8c7c03c08ddcdc9c75c2a3822e070634ea0bdb6`,
+  summary `a7b771bbdc0cea008e667160ce6e73c73b7f153700092ae272f6e5038ab44c37`
+- `text_shaping` scripted report
+  `77122e0b475c6be4ef0df32a382834ce7f75773318c0a2db7a7b8b6540a36fe5`,
+  summary `5447db6df74fc15da5c58512c67659852758feffc3eaf0c7199a5b7553e25b95`
+
+This evidence establishes Unicode 16.0.0 UAX #14 line-break opportunity
+conformance under the official test file only. It does not claim full shaping
+or paragraph layout, ICU/HarfBuzz parity, grapheme conformance from this slice,
+physical-desktop L3, hardware GPU, timing or `presentMs`, quiet-host behavior,
+competitor parity/superiority, ADR 0084 gate pass, promotion, or release; text
+remains `partial`.

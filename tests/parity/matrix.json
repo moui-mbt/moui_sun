@@ -325,6 +325,15 @@
       "ref": "tests/text_v3/main.mbt",
       "name": "byte-identical JSON and Markdown reports with schemaVersion, totals, and 27 pass cases"
     },
+    "sun-text-linebreak": {
+      "kind": "test",
+      "ref": "tests/text_linebreak/conformance.mbt",
+      "name": "Unicode 16.0.0 UAX #14 LB1-LB31 scanner passes all 16672 official LineBreakTest.txt cases",
+      "capability": "TextShaping",
+      "boundary": "unicode-16-uax14-line-break-opportunity-conformance-official-fixture-only-not-full-shaping-not-physical-desktop-L3",
+      "observedAt": "2027-01-01",
+      "note": "Generated Unicode 16.0.0 Line_Break, EastAsianWidth, General_Category Mn/Mc, and Extended_Pictographic tables drive the stateful LB1-LB31 boundary scanner; tests/text_linebreak reports cases 16672, passed 16672, failed 0, and FNV-1a64 checksum aedee57cad35ae3d. The normalized fixture and generated tables reproduce byte-identically, and direct executable plus fail-closed Node runner repeats match. layout.mbt intersects scanner opportunities with grapheme boundaries while preserving explicit space/newline tokens. This proves official-fixture line-break opportunity conformance only, not full shaping, paragraph layout, ICU/HarfBuzz parity, grapheme conformance, physical-desktop L3, hardware GPU, timing, quiet-host behavior, competitor parity, ADR 0084 gate pass, promotion, or release; TextShaping remains partial."
+    },
     "sun-text-shaping-contract": {
       "kind": "test",
       "ref": "tests/text_shaping/cases.mbt",
@@ -1954,12 +1963,12 @@
     {
       "id": "TextShaping",
       "cells": {
-        "macos": {"status": "partial", "evidence": ["shaping-paragraph", "shaping-rtl", "shaping-wrap", "text-conformance-bidi", "text-conformance-combining", "text-conformance-linebreak", "text-conformance-fallback", "text-grapheme-unit", "text-bidi-unit", "text-v2-bidi", "text-v2-bracket", "text-v2-caret", "text-v2-report", "text-v3-bidi", "text-v3-report", "sun-text-shaping-contract", "sun-text-shaping-scripted", "sun-text-shaping-macos"]},
+        "macos": {"status": "partial", "evidence": ["shaping-paragraph", "shaping-rtl", "shaping-wrap", "text-conformance-bidi", "text-conformance-combining", "text-conformance-linebreak", "text-conformance-fallback", "text-grapheme-unit", "text-bidi-unit", "text-v2-bidi", "text-v2-bracket", "text-v2-caret", "text-v2-report", "text-v3-bidi", "text-v3-report", "sun-text-linebreak", "sun-text-shaping-contract", "sun-text-shaping-scripted", "sun-text-shaping-macos"]},
         "ios": {"status": "partial", "evidence": ["ios-text-shaping-proof", "ci-ios", "gap-ios"]},
-        "windows": {"status": "partial", "evidence": ["shaping-paragraph", "shaping-rtl", "shaping-wrap", "text-conformance-bidi", "text-conformance-combining", "text-conformance-linebreak", "text-conformance-fallback", "text-grapheme-unit", "text-bidi-unit", "text-v2-bidi", "text-v2-bracket", "text-v2-caret", "text-v2-report", "text-v3-bidi", "text-v3-report", "sun-text-shaping-contract", "sun-text-shaping-scripted", "sun-text-shaping-windows"]},
+        "windows": {"status": "partial", "evidence": ["shaping-paragraph", "shaping-rtl", "shaping-wrap", "text-conformance-bidi", "text-conformance-combining", "text-conformance-linebreak", "text-conformance-fallback", "text-grapheme-unit", "text-bidi-unit", "text-v2-bidi", "text-v2-bracket", "text-v2-caret", "text-v2-report", "text-v3-bidi", "text-v3-report", "sun-text-linebreak", "sun-text-shaping-contract", "sun-text-shaping-scripted", "sun-text-shaping-windows"]},
         "android": {"status": "unknown", "evidence": ["gap-android"]},
         "harmonyos": {"status": "unknown", "evidence": ["gap-harmonyos"]},
-        "linux": {"status": "partial", "evidence": ["shaping-paragraph", "shaping-rtl", "shaping-wrap", "text-conformance-bidi", "text-conformance-combining", "text-conformance-linebreak", "text-conformance-fallback", "text-grapheme-unit", "text-bidi-unit", "text-v2-bidi", "text-v2-bracket", "text-v2-caret", "text-v2-report", "text-v3-bidi", "text-v3-report", "sun-text-shaping-contract", "sun-text-shaping-scripted", "sun-text-shaping-linux"]}
+        "linux": {"status": "partial", "evidence": ["shaping-paragraph", "shaping-rtl", "shaping-wrap", "text-conformance-bidi", "text-conformance-combining", "text-conformance-linebreak", "text-conformance-fallback", "text-grapheme-unit", "text-bidi-unit", "text-v2-bidi", "text-v2-bracket", "text-v2-caret", "text-v2-report", "text-v3-bidi", "text-v3-report", "sun-text-linebreak", "sun-text-shaping-contract", "sun-text-shaping-scripted", "sun-text-shaping-linux"]}
       }
     },
     {
