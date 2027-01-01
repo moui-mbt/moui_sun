@@ -1,0 +1,103 @@
+{
+  "generator": "node scripts/text-normalization/generate.mjs",
+  "unicodeVersion": "16.0.0",
+  "uax15Revision": "tr15-53",
+  "specificationUrl": "https://www.unicode.org/reports/tr15/tr15-53.html",
+  "sources": [
+    {
+      "name": "UnicodeData.txt",
+      "url": "https://www.unicode.org/Public/16.0.0/ucd/UnicodeData.txt",
+      "sha256": "ff58e5823bd095166564a006e47d111130813dcf8bf234ef79fa51a870edb48f",
+      "lines": 40116,
+      "date": null,
+      "purpose": "official Canonical_Combining_Class and decomposition mappings"
+    },
+    {
+      "name": "DerivedNormalizationProps.txt",
+      "url": "https://www.unicode.org/Public/16.0.0/ucd/DerivedNormalizationProps.txt",
+      "sha256": "4d4c03892dea9146d674b686e495df2d55a28d071ac474041d73518f887abddc",
+      "lines": 16305,
+      "date": "2024-04-30",
+      "purpose": "official Full_Composition_Exclusion ranges"
+    },
+    {
+      "name": "NormalizationTest.txt",
+      "url": "https://www.unicode.org/Public/16.0.0/ucd/NormalizationTest.txt",
+      "sha256": "d811971453e7075e1ad56fb1b301eece5aa80757b81f6156e74a1bfb3ae5ceb1",
+      "lines": 20026,
+      "date": "2024-04-30",
+      "purpose": "official Unicode 16.0.0 UAX #15 conformance cases"
+    }
+  ],
+  "officialCases": 19965,
+  "outputs": [
+    {
+      "path": "moui_sun/text/normalization_tables.mbt",
+      "sha256": "4650914d8e9c53ea7a178b12f8a86c5aed79dac30f0e26970eafe1331d26ed1b"
+    },
+    {
+      "path": "tests/text_normalization/normalization_cases.txt",
+      "sha256": "dc82cb5c1f915e266726d9051393fa31d6307165d8c8e69326bbab81ef39286b"
+    },
+    {
+      "path": "tests/text_normalization/normalization_cases.mbt",
+      "sha256": "9ac4fc87f742e201437a54b9601ba180eba705378344fa5ae1de53a3f5a0afa6"
+    }
+  ],
+  "tableStats": {
+    "cccEntries": 934,
+    "canonicalDecompositions": 2081,
+    "canonicalSingletons": 1035,
+    "canonicalPairs": 1046,
+    "compatibilityDecompositions": 3832,
+    "compatibilityTags": 16,
+    "compositionPairs": 961,
+    "excludedCanonicalPairs": 85,
+    "fullCompositionExclusionOfficialRanges": 74,
+    "fullCompositionExclusionMergedRanges": 73,
+    "fullCompositionExclusionCodepoints": 1120
+  },
+  "compatibilityTagCounts": {
+    "circle": 240,
+    "compat": 720,
+    "final": 240,
+    "font": 1230,
+    "fraction": 20,
+    "initial": 171,
+    "isolated": 238,
+    "medial": 82,
+    "narrow": 122,
+    "noBreak": 5,
+    "small": 26,
+    "square": 286,
+    "sub": 64,
+    "super": 249,
+    "vertical": 35,
+    "wide": 104
+  },
+  "canonicalPairStats": {
+    "secondCccZero": 59,
+    "firstCccNonzero": 0
+  },
+  "fixtureParts": {
+    "part0": 45,
+    "part1": 17085,
+    "part2": 1868,
+    "part3": 194,
+    "part4": 735,
+    "part5": 38
+  },
+  "canonicalOrderCases": 1868,
+  "fixtureMaxColumnCodepoints": 18,
+  "hangul": {
+    "sBase": "0xAC00",
+    "lBase": "0x1100",
+    "vBase": "0x1161",
+    "tBase": "0x11A7",
+    "lCount": 19,
+    "vCount": 21,
+    "tCount": 28,
+    "nCount": 588,
+    "sCount": 11172
+  }
+}

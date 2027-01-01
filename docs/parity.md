@@ -723,6 +723,52 @@ hardware. The pre-rebase observation is not final-tree evidence; PR #37 later
 merged as `af2812d` after final rebased head `915d744` passed PR CI run
 `50794680033` and merged-main CI run `50950272739`.
 
+## Unicode 16 UAX #15 normalization conformance
+
+The `textShaping` capability remains `partial` after the normalization slice.
+The `moui_sun/text` package now exposes `normalize_nfc`, `normalize_nfd`,
+`normalize_nfkc`, and `normalize_nfkd` over Unicode scalar values, with
+valid surrogate-pair decoding and unpaired surrogate units preserved as CCC=0
+barriers. Generated Unicode 16.0.0 tables follow the official
+`UnicodeData.txt`, `DerivedNormalizationProps.txt`, and `NormalizationTest.txt`
+sources recorded in `scripts/text-normalization/unicode-provenance.json`
+(SHA-256s `ff58e5823bd095166564a006e47d111130813dcf8bf234ef79fa51a870edb48f`,
+`4d4c03892dea9146d674b686e495df2d55a28d071ac474041d73518f887abddc`, and
+`d811971453e7075e1ad56fb1b301eece5aa80757b81f6156e74a1bfb3ae5ceb1`).
+The generator reproduces the tables, normalized fixture, generated MoonBit
+cases, and provenance byte-identically across two runs.
+
+All 19965 official Unicode 16.0.0 `NormalizationTest.txt` cases pass under the
+full UAX #15 invariant set (NFC/NFD/NFKC/NFKD over all five columns) with
+`passed=19965`, `failed=0`, and FNV-1a64 checksum `eac82221a052bdb6`. Parts are
+`45/45`, `17085/17085`, `1868/1868`, `194/194`, `735/735`, and `38/38`, with
+`1868/1868` canonical-order cases. Two executable runs and two fail-closed Node
+runner runs are byte-identical; the runner manifest pins report (5494 bytes,
+SHA-256 `c563b519efe8a65a54fdd5c645a49c8c3517a653aef7a1da9484c8de7bfea0bf`),
+stdout (835 bytes each, SHA-256
+`8a16a1ef6b570553124a6fffbd011beb78c6d0ae2ae2d48b74d61bdbf1640d73`),
+runner log (262 bytes, SHA-256
+`a20b2ea3fa145d5755dae70fc58b49a49edfe71dafbffbb685728af9bac1603a`), and
+manifest SHA-256 `0e51e2c269086f00a7f3b0096b235415695f76674d5a835b35cd7a0096db04ff`.
+Local `moui_sun/text` tests report 189/189 (including 11 normalization tests),
+the focused Node suite reports 15/15, and unchanged existing suites report
+`text_conformance` 33/33, `text_v2` 19/19, `text_v3` 27/27, shaping wrappers
+41/41, scripted shaping 17/17, golden 4/4, and renderer 228/228.
+
+The Linux CI job adds one bounded normalization step and uploads
+`moui-sun-linux-text-normalization-evidence`; other host jobs remain unchanged
+and conformance was not run on them under skip boundary
+`unicode-16-uax15-normalization-conformance-not-run-on-host`. This closes the
+literal official-fixture NFC/NFD/NFKC/NFKD gap only under boundary
+`unicode-16-uax15-normalization-conformance-official-fixture-only-not-full-text-shaping-not-physical-desktop-L3`.
+It does not claim full UAX #9/UAX #29/UAX #14 coverage beyond existing slices,
+HarfBuzz/ICU/CoreText/DirectWrite shaping parity, paragraph layout parity,
+Emoji/COLR parity, cross-platform glyph identity, keyboard/IME input,
+accessibility, physical-desktop L3 or physical devices, hardware GPU, quiet-host
+behavior, measured `presentMs`/timing, ADR 0084 gate pass, competitor
+parity/superiority/ranking, promotion, or release approval; `text` and
+`TextShaping` remain `partial`.
+
 Historical merged-main Windows CI evidence is recorded in `matrix.json`
 `d3d12Evidence.observedWindowsRun`: MoUI-Sun CI run `50534867927` (Windows job
 `155929363640`, commit `f3d0b75`) passed with `adapter: "warp"`, device

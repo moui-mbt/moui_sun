@@ -353,6 +353,28 @@ jobs:
           cmp artifacts/text-v3/report.json artifacts/text-v3-repeat/report.json
           cmp artifacts/text-v3/summary.md artifacts/text-v3-repeat/summary.md
 
+      - name: Test Unicode 16 UAX #15 normalization conformance
+        shell: bash
+        timeout-minutes: 5
+        run: |
+          moon test tests/text_normalization --target native
+          mkdir -p artifacts
+          moon run tests/text_normalization --target native > artifacts/text-normalization-direct-1.stdout.txt
+          moon run tests/text_normalization --target native > artifacts/text-normalization-direct-2.stdout.txt
+          cmp artifacts/text-normalization-direct-1.stdout.txt artifacts/text-normalization-direct-2.stdout.txt
+          node --check scripts/text-normalization/generate.mjs
+          node --check scripts/text-normalization/run-conformance.mjs
+          node --check scripts/text-normalization/validate-artifact.mjs
+          node --check scripts/text-normalization/run-conformance.test.mjs
+          node --test scripts/text-normalization/run-conformance.test.mjs
+          node scripts/text-normalization/run-conformance.mjs --out artifacts/text-normalization-conformance
+          node scripts/text-normalization/run-conformance.mjs --out artifacts/text-normalization-conformance-repeat
+          cmp artifacts/text-normalization-conformance/report.json artifacts/text-normalization-conformance-repeat/report.json
+          cmp artifacts/text-normalization-conformance/runner.log artifacts/text-normalization-conformance-repeat/runner.log
+          cmp artifacts/text-normalization-conformance/run-1.stdout.txt artifacts/text-normalization-conformance-repeat/run-1.stdout.txt
+          cmp artifacts/text-normalization-conformance/run-2.stdout.txt artifacts/text-normalization-conformance-repeat/run-2.stdout.txt
+          node scripts/text-normalization/validate-artifact.mjs artifacts/text-normalization-conformance artifacts/text-normalization-conformance-repeat
+
       - name: Test text shaping contracts and host wrappers
         shell: bash
         run: moon test moui_sun/text/shaping moui_sun/text/shaping/linux moui_sun/text/shaping/macos moui_sun/text/shaping/windows tests/text_shaping --target native
@@ -599,6 +621,18 @@ jobs:
             MoUI-Sun/artifacts/text-shaping/linux/
             MoUI-Sun/artifacts/text-shaping-scripted/
             MoUI-Sun/artifacts/text-shaping-scripted-repeat/
+          if-no-files-found: warn
+
+      - name: Upload Linux UAX #15 normalization conformance evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: moui-sun-linux-text-normalization-evidence
+          path: |
+            MoUI-Sun/artifacts/text-normalization-conformance/
+            MoUI-Sun/artifacts/text-normalization-conformance-repeat/
+            MoUI-Sun/artifacts/text-normalization-direct-1.stdout.txt
+            MoUI-Sun/artifacts/text-normalization-direct-2.stdout.txt
           if-no-files-found: warn
 
   harmonyos:

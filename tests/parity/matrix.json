@@ -325,6 +325,12 @@
       "ref": "tests/text_v3/main.mbt",
       "name": "byte-identical JSON and Markdown reports with schemaVersion, totals, and 27 pass cases"
     },
+    "sun-text-normalization": {
+      "kind": "test",
+      "ref": "tests/text_normalization/conformance.mbt",
+      "name": "19965 official Unicode 16.0.0 UAX #15 NormalizationTest.txt cases pass NFC/NFD/NFKC/NFKD invariants across c1..c5",
+      "note": "Part 1 17085, Part 2 1868 canonical-order, Part 3 194, Part 4 735, Part 5 38; failed 0; canonical-order 1868/1868; FNV-1a64 checksum eac82221a052bdb6; two executable runs and two Node runner reports byte-identical under boundary unicode-16-uax15-normalization-conformance-official-fixture-only-not-full-text-shaping-not-physical-desktop-L3; no other host was run (unicode-16-uax15-normalization-conformance-not-run-on-host); TextShaping and EmojiText remain partial."
+    },
     "sun-text-shaping-contract": {
       "kind": "test",
       "ref": "tests/text_shaping/cases.mbt",
@@ -1959,7 +1965,7 @@
         "windows": {"status": "partial", "evidence": ["shaping-paragraph", "shaping-rtl", "shaping-wrap", "text-conformance-bidi", "text-conformance-combining", "text-conformance-linebreak", "text-conformance-fallback", "text-grapheme-unit", "text-bidi-unit", "text-v2-bidi", "text-v2-bracket", "text-v2-caret", "text-v2-report", "text-v3-bidi", "text-v3-report", "sun-text-shaping-contract", "sun-text-shaping-scripted", "sun-text-shaping-windows"]},
         "android": {"status": "unknown", "evidence": ["gap-android"]},
         "harmonyos": {"status": "unknown", "evidence": ["gap-harmonyos"]},
-        "linux": {"status": "partial", "evidence": ["shaping-paragraph", "shaping-rtl", "shaping-wrap", "text-conformance-bidi", "text-conformance-combining", "text-conformance-linebreak", "text-conformance-fallback", "text-grapheme-unit", "text-bidi-unit", "text-v2-bidi", "text-v2-bracket", "text-v2-caret", "text-v2-report", "text-v3-bidi", "text-v3-report", "sun-text-shaping-contract", "sun-text-shaping-scripted", "sun-text-shaping-linux"]}
+        "linux": {"status": "partial", "evidence": ["shaping-paragraph", "shaping-rtl", "shaping-wrap", "text-conformance-bidi", "text-conformance-combining", "text-conformance-linebreak", "text-conformance-fallback", "text-grapheme-unit", "text-bidi-unit", "text-v2-bidi", "text-v2-bracket", "text-v2-caret", "text-v2-report", "text-v3-bidi", "text-v3-report", "sun-text-normalization", "sun-text-shaping-contract", "sun-text-shaping-scripted", "sun-text-shaping-linux"]}
       }
     },
     {
