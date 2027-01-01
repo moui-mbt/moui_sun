@@ -71,7 +71,6 @@ function Write-FailedReport {
             linked = $false
             systemLibraries = @(
                 "UIAutomationCore.lib",
-                "UIAutomationClient.lib",
                 "OleAut32.lib",
                 "Ole32.lib",
                 "User32.lib",
@@ -109,22 +108,20 @@ $includeDirs = @()
 $libDirs = @()
 foreach ($dir in ($env:INCLUDE -split ";")) {
     if (-not [string]::IsNullOrWhiteSpace($dir)) {
-        if ((Test-Path -LiteralPath (Join-Path $dir "UIAutomationCore.h")) -and
-            (Test-Path -LiteralPath (Join-Path $dir "UIAutomationClient.h"))) {
+        if (Test-Path -LiteralPath (Join-Path $dir "UIAutomationCore.h")) {
             $includeDirs += $dir
         }
     }
 }
 foreach ($dir in ($env:LIB -split ";")) {
     if (-not [string]::IsNullOrWhiteSpace($dir)) {
-        if ((Test-Path -LiteralPath (Join-Path $dir "UIAutomationCore.lib")) -and
-            (Test-Path -LiteralPath (Join-Path $dir "UIAutomationClient.lib"))) {
+        if (Test-Path -LiteralPath (Join-Path $dir "UIAutomationCore.lib")) {
             $libDirs += $dir
         }
     }
 }
 if ($includeDirs.Count -eq 0 -or $libDirs.Count -eq 0) {
-    Write-SkippedReport "SKIP: Windows SDK UIAutomationCore/UIAutomationClient headers or import libraries are unavailable"
+    Write-SkippedReport "SKIP: Windows SDK UIAutomationCore header or import library is unavailable"
 }
 
 $engineSrc = "moui_sun_renderer/accessibility/host_engine/native/accessibility_engine.c"
@@ -192,7 +189,7 @@ try {
     Invoke-Native "Linking separate UIA event client" "link.exe" @(
         "/nologo", "/SUBSYSTEM:CONSOLE", "/OUT:$clientExe",
         $clientObj,
-        "UIAutomationCore.lib", "UIAutomationClient.lib", "OleAut32.lib",
+        "UIAutomationCore.lib", "OleAut32.lib",
         "Ole32.lib", "User32.lib", "Kernel32.lib"
     )
     Invoke-Native "Compiling adapter HWND regression" "cl.exe" @(
@@ -234,7 +231,6 @@ $payload = [ordered]@{
         linked = $true
         systemLibraries = @(
             "UIAutomationCore.lib",
-            "UIAutomationClient.lib",
             "OleAut32.lib",
             "Ole32.lib",
             "User32.lib",
