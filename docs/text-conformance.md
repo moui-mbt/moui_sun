@@ -613,8 +613,85 @@ The new text-v3 cases observed:
 These are bounded CPU deterministic UAX #9 slice observations on the first
 paragraph only, not full UBA, full UCD property tables, BN completeness,
 multi-paragraph base direction, full shaping parity, physical-desktop L3, or
-capability promotion. CI evidence for the submitted head is recorded
-separately below.
+capability promotion.
+
+### CI evidence for implementation commit `be09840` (2027-01-01)
+
+GitHub Actions PR CI run `53094246514` (attempt 1, event `pull_request`,
+head `be098404c31f84399d6af0249d6f920fa3fa7c21`) completed with conclusion
+`success` from `05:25:14Z` to `05:45:23Z` (`20m09s`). All six jobs completed
+success:
+
+- Linux Sun lab, job `164412545071`: `4m36s` (`05:25:17Z`–`05:29:53Z`).
+- HarmonyOS source-only host checks, job `164412544888`: `1m43s`
+  (`05:25:17Z`–`05:27:00Z`).
+- macOS Sun lab, job `164412545110`: `2m14s` (`05:25:17Z`–`05:27:31Z`).
+- iOS simulator Sun proof, job `164412545161`: `2m07s`
+  (`05:25:17Z`–`05:27:24Z`).
+- Windows Sun lab, job `164412545092`: `4m45s` (`05:25:16Z`–`05:30:01Z`).
+- Android NDK, JVM, and managed-emulator Sun proof, job `164412545135`:
+  `20m06s` (`05:25:16Z`–`05:45:22Z`).
+
+The Linux job ran the text-v3 suite twice into `artifacts/text-v3` and
+`artifacts/text-v3-repeat`, observed `30 cases, 30 passed, 0 failed` in both
+directories, and completed both `cmp` checks for byte-identical `report.json`
+and `summary.md`. The uploaded Linux behavior artifact
+`moui-sun-linux-behavior-evidence` (`18383154420`, `58546` bytes, digest
+`sha256:e8b6ce8293a4dc23c00043c8f535c0ff311552e40bb51d40d41d6dfb4c67f41d`)
+contains the same text-v3 report hash
+`0882024643f205d578acff3cf813ab74772d7bd2648b519872a17b3ea52189f8`
+(`14008` bytes) and summary hash
+`3418e2d70185423336e6b6ecb353261c8b904ef22104cdb098a87df314a52b0b`
+(`12337` bytes) observed locally, plus unchanged text-conformance `33/33`
+(bidi 7) and text-v2 `19/19` report hashes matching the local observations
+above.
+
+Android completed its NDK build for `arm64-v8a` and `x86_64`, host JVM/JNI
+proof (with `textStatus=2`, explicitly skipped because Android text requires
+an Android runtime rather than a host JVM pass), installable x86_64 proof APK
+build, and host-simulated GLES smoke with pass statuses. The managed-emulator
+`device-proof.json` was an explicit honest SKIP, not a pass: `status=skipped`,
+`bootStatus=timeout`, `bootDurationSeconds=901`, `accelerationMode=tcg-software`,
+with reason `SKIP: the managed Android emulator did not reach
+sys.boot_completed=1 within 900s`. The job succeeds because the workflow
+accepts an explicit SKIP; this is not Android runtime text proof, device L3,
+or physical-device evidence.
+
+The run exposed 23 artifacts. Their IDs, sizes, and digests were:
+
+| Artifact | ID | Bytes | Digest |
+| --- | ---: | ---: | --- |
+| `moui-sun-windows-behavior-evidence` | `18384290468` | `16830` | `sha256:2f58ab3cff6be63f93da09fb3d9dd597f32f2740f8222be5caa3dd25f40d8e75` |
+| `moui-sun-wasm-browser-evidence` | `18384205061` | `3979` | `sha256:f661fd5f36085a7a19ef93c95999af287f4fefb4d8985e93ac50d19b168d17b4` |
+| `moui-sun-linux-accessibility-evidence` | `18383901628` | `96553` | `sha256:0921d577192104e79d58fcd64c408d4947bf44a5a0fdb6ee264582e3d8276bef` |
+| `moui-sun-macos-text-shaping-evidence` | `18383800789` | `98862` | `sha256:01037c8cd1b64945a0938ebc728e4bd2d6869b2488a1bf3de8b19c89ef18d366` |
+| `moui-sun-wasm-webgpu-presentation-evidence` | `18383781598` | `37624` | `sha256:e17e4d6287eb264826ce8a2e844230c7373d6a12d71b77d1aee411795de228b6` |
+| `moui-sun-windows-uia-roundtrip-evidence` | `18383761963` | `19824` | `sha256:c227f68757a2890e9b46de35e890e2d0a72347de5c8c3fe3d30d5b164c051a17` |
+| `moui-sun-wasm-webgpu-probe-evidence` | `18383711172` | `3967` | `sha256:a434d448c9b40676f68bb19d2e66a9d5b73059c838f959f50cf034da30cd61e5` |
+| `moui-sun-macos-accessibility-evidence` | `18383591246` | `187936` | `sha256:80bdca34a62a743b90495f7338e7d8cb0fa45f2f1561a53d095ec2e2ecb38355` |
+| `moui-sun-macos-ime-evidence` | `18383586326` | `280731` | `sha256:96d25e3682a085dd9ca3a9975325bf44990c3e00f83931fef1519103594b6ec6` |
+| `moui-sun-windows-accessibility-evidence` | `18383561958` | `813328` | `sha256:e2d227ff4e5cc606c98738513d28d33950106bbe26a16fd48fb41f0544d0f9ee` |
+| `moui-sun-linux-atspi-roundtrip-evidence` | `18383453517` | `14587` | `sha256:715f255bb22f7d4aef6a4c9e00ad7d9adbbf19939ea3e8c147c35ee6d3ef04ac` |
+| `moui-sun-windows-imm32-composition-evidence` | `18383329150` | `403270` | `sha256:551a8cab942aefb46fafb4bc673676cea0e0b13ecc54a410199ad87c4c3a1c7f` |
+| `moui-sun-android-device-proof` | `18383314486` | `285917` | `sha256:1b5d8a8a9d96b84cf9553eb76f89841350edca5cdab476638be1ea861c4119ed` |
+| `moui-sun-linux-c-shim-ime-evidence` | `18383263007` | `116088` | `sha256:c9ca4b502ef08c654d5db2cc21361cda0f57477015687c60d0ccd8e582630a59` |
+| `moui-sun-linux-text-shaping-evidence` | `18383203174` | `103483` | `sha256:e9bb64008bb404ee23d920163da57505e04091ac68b86ffa47ce37402369383f` |
+| `moui-sun-android-proof` | `18383174771` | `1845119` | `sha256:a9ee81ca0734d2b315a257b8a7252f60e75b15df8198bcb8a939837f3d4086bc` |
+| `moui-sun-windows-text-shaping-evidence` | `18383154448` | `327874` | `sha256:cab316df7c39a8c00e7a34be112ccd0ef1b27891292320246053aea3916dba06` |
+| `moui-sun-linux-behavior-evidence` | `18383154420` | `58546` | `sha256:e8b6ce8293a4dc23c00043c8f535c0ff311552e40bb51d40d41d6dfb4c67f41d` |
+| `moui-sun-linux-ime-evidence` | `18383104576` | `91801` | `sha256:8d4700959dec650293ab62321a9cea17d05b06fd53ff2b1d2c594737a9b47b41` |
+| `moui-sun-windows-ime-evidence` | `18382819091` | `668613` | `sha256:e70603c6ec3a8b9b55de99f28c04b6cd54902a6c502749ff7eb7cdba92eb4286` |
+| `moui-sun-harmonyos-host-evidence` | `18382334801` | `2706` | `sha256:8d08caa0adcb41e953eb4c226fbb200926b85ceb0b4d95555262b7bdb445475a` |
+| `moui-sun-ios-proof` | `18382209863` | `2993381` | `sha256:cc5d5a121129d3e9ed316653c21601ca6fc878837663bc09970a4da53d646ac9` |
+| `moui-sun-macos-behavior-evidence` | `18382194930` | `2358` | `sha256:ef59cf0a8cd974ea5b6b8f7312cabb9fd92cc583729c1e6ccf266469f45dd2cd` |
+
+Recording these facts in this document requires a docs-only follow-up commit,
+which changes the head and therefore requires its own fresh exact-head CI run;
+that follow-up run's facts are recorded only in remote PR #169 to avoid a
+docs-commit cycle. These CI observations remain bounded behavior evidence for
+the CPU deterministic fixtures and the honest Android SKIP above; they are not
+a full UBA, shaping/ICU/HarfBuzz parity, physical GPU, device/desktop L3,
+timing, gate-pass, competitor parity, quiet-host, promotion, or release claim.
 
 ## Remaining known gaps
 
