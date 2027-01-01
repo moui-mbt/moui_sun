@@ -323,7 +323,7 @@
     "text-v3-report": {
       "kind": "test",
       "ref": "tests/text_v3/main.mbt",
-      "name": "byte-identical JSON and Markdown reports with schemaVersion and totals; current branch reports 26/27 because PR #169-owned bidi.bd16.bn_classes retains a stale BN-control cluster expectation"
+      "name": "byte-identical JSON and Markdown reports with schemaVersion, totals, and 27 pass cases"
     },
     "sun-text-shaping-contract": {
       "kind": "test",
@@ -2330,5 +2330,11 @@
     "kind": "digest-only",
     "path": "tests/golden/baselines.mbt",
     "note": "The checked-in goldens are FNV-1a RGBA hashes. They prove deterministic scene output but cannot produce avg/worst visual percentages; paired pixel artifacts are required for that."
-  }
+  },
+  "reconciliation": [
+    "Reconciliation appended 2027-01-02 for evidence text-v3-report: the stale base BN-control expectation was corrected in tests/text_v3/cases.mbt; tests/text_v3 now passes 27/27 with report SHA-256 7efd53d0b2361ee55b069880d8c7c03c08ddcdc9c75c2a3822e070634ea0bdb6 on #181-only, and the full #181+#169 combined tree passes 30/30 with report SHA-256 0882024643f205d578acff3cf813ab74772d7bd2648b519872a17b3ea52189f8.",
+    "Reconciliation appended 2027-01-02 for evidence text-grapheme-unit: the stale BN-control expectations in moui_sun/text/bidi_test.mbt and tests/text_v3/cases.mbt were corrected without weakening assertions; moui_sun/text now passes 185/185 on #181-only and 187/187 on the full #181+#169 combined tree, whose additive fixture regions remain byte-intact.",
+    "Reconciliation appended 2027-01-02 for evidence sun-text-v3-stale-bidi: the stale base BN-control expectations were corrected in tests/text_v3/cases.mbt while preserving PR #169's additive fixture regions. The #181-only result is 27/27 with report SHA-256 7efd53d0b2361ee55b069880d8c7c03c08ddcdc9c75c2a3822e070634ea0bdb6; the full #181+#169 combined result is 30/30 with report SHA-256 0882024643f205d578acff3cf813ab74772d7bd2648b519872a17b3ea52189f8.",
+    "Reconciliation appended 2027-01-02 for evidence sun-text-bidi-stale-controls: the stale base expectations now assert exact Unicode 16 cluster structure and preserve every BN removal, level, direction, and visual check. The #181-only tree passes moui_sun/text 185/185; the full #181+#169 combined tree preserves #169's additive fixtures byte-intact and passes 187/187."
+  ]
 }

@@ -774,6 +774,20 @@ control boundaries produce 6; both are stale expectations in files owned by
 open PR #169 and were not edited by this slice. Golden and renderer suites stay
 green (4/4 and 228/228).
 
+Reconciliation appended 2027-01-02: the stale BN-control failure statements
+above are superseded by corrected base expectations in
+`moui_sun/text/bidi_test.mbt` and `tests/text_v3/cases.mbt`, while the exact
+Unicode 16 cluster structure, all BN removal/level/direction checks, and every
+aggregate boolean remain asserted. The #181-only tree now passes
+`moui_sun/text` 185/185 and `tests/text_v3` 27/27 with report SHA-256
+`7efd53d0b2361ee55b069880d8c7c03c08ddcdc9c75c2a3822e070634ea0bdb6`; the
+full #181+#169 combined tree preserves #169's additive fixtures byte-intact and
+passes `moui_sun/text` 187/187 and `tests/text_v3` 30/30 with report SHA-256
+`0882024643f205d578acff3cf813ab74772d7bd2648b519872a17b3ea52189f8`. The
+official grapheme 1093-case evidence, checksum `163423ceabdfb015`, repeat
+identity, generated tables, and all non-claims remain unchanged; `TextShaping`
+stays `partial`.
+
 The verified scope is Unicode 16.0.0 UAX #29 grapheme boundary conformance
 under the official `GraphemeBreakTest.txt` file only. Text remains `partial`;
 no full shaping, paragraph layout, ICU/HarfBuzz parity, full line-breaking

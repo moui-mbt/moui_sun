@@ -121,7 +121,7 @@ state the missing evidence rather than borrowing another platform's proof.
 | Mobile targets | **verified** [mygo-mobile] | **verified** [nsgo-platforms] | **partial** [cpui-platforms] | **partial** [gpui-platforms] | **verified** [rune-readme], [rune-ios], [rune-android], [rune-architecture] | **partial** [sun-mobile-gap], [sun-ios-capabilities] |
 | Web/WASM | **verified** [mygo-web] | **verified** [nsgo-platforms] | **partial** [cpui-browser] | **verified** [gpui-platforms] | **partial** [rune-web], [rune-architecture], [rune-readme] | **partial** [sun-browser-smoke], [sun-web-scope], [sun-webgpu-probe], [sun-webgpu-presentation-probe] |
 | Custom renderer/GPU backend policy | **verified** [mygo-renderer] | **partial** [nsgo-gpu], [nsgo-native-layers] | **verified** [cpui-renderer], [cpui-design] | **verified** [gpui-platforms] | **verified** [rune-architecture], [rune-gpu-source] | **verified** [sun-backend], [sun-gpu-presentation-contract], [sun-gpu-presentation-linux-proof], [sun-gpu-presentation-windows-proof], [sun-gpu-presentation-validator] |
-| Text shaping | **verified** [mygo-text] | **verified** [nsgo-text] | **verified** [cpui-text] | **verified** [gpui-text] | **verified** [rune-architecture], [rune-docs], [rune-text-source] | **partial** [sun-text-catalog], [sun-text-conformance], [sun-text-v2], [sun-text-v3], [sun-text-grapheme], [sun-text-grapheme-generator], [sun-text-grapheme-unit], [sun-text-v3-stale-bidi], [sun-text-shaping-contract], [sun-text-shaping-scripted], [sun-text-shaping-linux], [sun-text-shaping-macos], [sun-text-shaping-windows] |
+| Text shaping | **verified** [mygo-text] | **verified** [nsgo-text] | **verified** [cpui-text] | **verified** [gpui-text] | **verified** [rune-architecture], [rune-docs], [rune-text-source] | **partial** [sun-text-catalog], [sun-text-conformance], [sun-text-v2], [sun-text-v3], [sun-text-shaping-contract], [sun-text-shaping-scripted], [sun-text-shaping-linux], [sun-text-shaping-macos], [sun-text-shaping-windows] |
 | Accessibility | **verified** [mygo-a11y] | **partial** [nsgo-a11y], [nsgo-a11y-yaml] | **verified** [cpui-a11y], [cpui-design] | **verified** [gpui-a11y], [gpui-a11y-example] | **verified** [rune-docs], [rune-architecture], [rune-ios], [rune-android], [rune-web], [rune-cargo] | **partial** [sun-a11y-core], [sun-a11y-proof], [sun-a11y-hosts], [sun-a11y-host-proof], [sun-a11y-linux-route] |
 | Input/IME | **verified** [mygo-ime] | **verified** [nsgo-ime] | **verified** [cpui-ime] | **verified** [gpui-input] | **verified** [rune-docs], [rune-ios], [rune-android], [rune-architecture] | **partial** [sun-ime-core], [sun-ime-hosts], [sun-ime-desktop-routes], [sun-ime-macos-smoke], [sun-ime-smoke] |
 | Image loading | **verified** [mygo-images] | **verified** [nsgo-images] | **verified** [cpui-images] | **verified** [gpui-images], [gpui-image-example] | **verified** [rune-architecture], [rune-image-source], [rune-cargo] | **verified** [sun-images] |
@@ -408,35 +408,6 @@ state the missing evidence rather than borrowing another platform's proof.
   variation/compositing/clip-list behavior, cross-platform glyph-id identity,
   physical-desktop L3, and the full color-emoji contract remain unproved;
   `TextShaping` stays `partial`.
-  Separately, 2027-01-01 local runs at base `acc9bb4` generated Unicode 16.0.0
-  GCB, InCB, and Extended_Pictographic tables from the official sources and
-  passed all 1093 official `GraphemeBreakTest.txt` cases with zero failures and
-  FNV-1a64 checksum `163423ceabdfb015`; the two canonical stdout runs were
-  byte-identical with SHA-256
-  `c2bd46212086bb79bcc37ff58b36741e57b74f8ca1781a651d5b0dfa28aeb58e`, and the
-  report JSON SHA-256 was
-  `7f60f3aad5e063eef71297f23a50fa8a8e493501bfb47e64314b911adaf4b2a9`.
-  Generator outputs reproduced byte-identically, targeted unit tests cover
-  GB9a/GB9b/GB9c/GB11/GB12-GB13 and control precedence, and Node validator tests
-  passed 9/9. Fresh-base comparisons kept `tests/text_conformance` 33/33 with
-  report SHA-256
-  `78e86319aa7f589b3d267c636d3cdb4e50a3bcfcfea7d48acc041f5dd63f1e51`,
-  `tests/text_v2` 19/19 with SHA-256
-  `3abbe892852dbb6e6ff0ed1117000c05b861f3d604aaa32ad1774be408f0ea0e`, and
-  scripted `tests/text_shaping` with SHA-256
-  `77122e0b475c6be4ef0df32a382834ce7f75773318c0a2db7a7b8b6540a36fe5`
-  unchanged. This slice reports `tests/text_v3` 26/27 with SHA-256
-  `11e3b28afc3bed9a198fda8714641454a1b9a9778842c3358a1abc2148fdaf92` versus
-  fresh-base 27/27 with SHA-256
-  `7efd53d0b2361ee55b069880d8c7c03c08ddcdc9c75c2a3822e070634ea0bdb6`, and
-  `moui_sun/text` 184/185, because PR #169-owned `tests/text_v3/cases.mbt` and
-  `moui_sun/text/bidi_test.mbt` retain stale BN-control cluster expectations
-  that corrected GB4/GB5 boundaries alter; those owned files were not edited.
-  This verifies official Unicode 16 UAX #29 grapheme boundary conformance only;
-  it does not prove full shaping, paragraph layout, ICU/HarfBuzz parity, full
-  line breaking, COLR/bidi completeness, physical-desktop L3, hardware GPU,
-  timing, competitor parity, ADR 0084 gate pass, promotion, or release
-  readiness, and `TextShaping` remains `partial`.
 - **Accessibility `verified` scope:** where used, it means first-party
   documentation or source establishes an accessibility integration. It is not a
   blanket claim of independent screen-reader certification. MyGo's official
@@ -915,3 +886,26 @@ command, and a test or case name.
   reports `NOASSERTION`. The primary repository texts were used.
 - CPUI compiles WebAssembly examples but explicitly does not support the
   browser as a target, so Web/WASM is `partial`, not `verified`.
+
+## Reconciliation appended 2027-01-02
+
+The stale BN-control failure statements recorded above are historical and now
+superseded. PR #181 updated only the base expectation regions in
+`moui_sun/text/bidi_test.mbt` and `tests/text_v3/cases.mbt` with exact Unicode
+16 cluster structure and bidi checks; all prior BN removal, level, direction,
+mirroring, aggregate-boolean, and visual assertions were retained, and PR
+#169's additive fixture regions remain byte-intact.
+
+The #181-only tree passes `moui_sun/text` 185/185 and `tests/text_v3` 27/27
+with report SHA-256
+`7efd53d0b2361ee55b069880d8c7c03c08ddcdc9c75c2a3822e070634ea0bdb6`. The full
+#181+#169 combined tree passes `moui_sun/text` 187/187 and `tests/text_v3`
+30/30 with report SHA-256
+`0882024643f205d578acff3cf813ab74772d7bd2648b519872a17b3ea52189f8`.
+
+Official grapheme conformance remains 1093/1093 with checksum
+`163423ceabdfb015` and byte-identical repeats; generated tables and grapheme
+rules are unchanged. `TextShaping` remains `partial`, and all shaping,
+paragraph, ICU/HarfBuzz, line-break, physical-desktop L3, hardware GPU,
+timing, competitor parity, ADR 0084 gate, promotion, and release non-claims
+recorded above remain in force.

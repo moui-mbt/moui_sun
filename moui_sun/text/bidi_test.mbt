@@ -626,6 +626,33 @@ test "bidi Unicode 16 BN range table covers every expanded row" {
 }
 
 ///|
+fn bidi_test_assert_cluster(
+  cluster : @text.BidiCluster,
+  source_start : Int32,
+  source_end : Int32,
+  removed : Bool,
+  level : Int32,
+  direction : @text.TextDirection,
+) -> Unit raise {
+  assert_eq(cluster.get_source_start(), source_start)
+  assert_eq(cluster.get_source_end(), source_end)
+  assert_eq(cluster.get_removed(), removed)
+  assert_eq(cluster.get_level(), level)
+  assert_eq(cluster.get_direction(), direction)
+}
+
+///|
+fn bidi_test_assert_source(
+  plan : @text.BidiPlan,
+  index : Int32,
+  level : Int32,
+  direction : @text.TextDirection,
+) -> Unit raise {
+  assert_eq(plan.get_level_for_source(index), level)
+  assert_eq(plan.get_resolved_direction_for_source(index), direction)
+}
+
+///|
 test "bidi Unicode 16 BN controls preserve X9 levels and post-X9 WNI sequence" {
   let probes : Array[Int32] = [
     0x0001, 0x000E, 0x007F, 0x0086, 0x00AD, 0x180E, 0x200B, 0x200C, 0x2060, 0x2061,
@@ -638,35 +665,173 @@ test "bidi Unicode 16 BN controls preserve X9 levels and post-X9 WNI sequence" {
     let text = "A\u{202B}" + bidi_test_codepoint_string(cp) + "B\u{202C}"
     let plan = @text.plan_bidi_runs(text)
     let clusters = plan.get_logical_clusters()
+    let probe_end = if cp <= 0xFFFF { 3 } else { 4 }
     assert_eq(clusters.length(), 5)
-    assert_true(clusters[2].get_removed())
-    assert_eq(clusters[2].get_level(), 1)
-    assert_eq(clusters[2].get_direction(), @text.TextDirection::right_to_left())
-    assert_eq(clusters[3].get_level(), 2)
-    assert_eq(clusters[3].get_direction(), @text.TextDirection::left_to_right())
+    bidi_test_assert_cluster(
+      clusters[0],
+      0,
+      1,
+      false,
+      0,
+      @text.TextDirection::left_to_right(),
+    )
+    bidi_test_assert_cluster(
+      clusters[1],
+      1,
+      2,
+      true,
+      0,
+      @text.TextDirection::left_to_right(),
+    )
+    bidi_test_assert_cluster(
+      clusters[2],
+      2,
+      probe_end,
+      true,
+      1,
+      @text.TextDirection::right_to_left(),
+    )
+    bidi_test_assert_cluster(
+      clusters[3],
+      probe_end,
+      probe_end + 1,
+      false,
+      2,
+      @text.TextDirection::left_to_right(),
+    )
+    bidi_test_assert_cluster(
+      clusters[4],
+      probe_end + 1,
+      probe_end + 2,
+      true,
+      0,
+      @text.TextDirection::left_to_right(),
+    )
+    assert_eq(plan.get_base_direction(), @text.TextDirection::left_to_right())
+    bidi_test_assert_source(plan, 0, 0, @text.TextDirection::left_to_right())
+    bidi_test_assert_source(plan, 1, 0, @text.TextDirection::left_to_right())
+    if cp <= 0xFFFF {
+      bidi_test_assert_source(plan, 2, 1, @text.TextDirection::right_to_left())
+      bidi_test_assert_source(plan, 3, 2, @text.TextDirection::left_to_right())
+      bidi_test_assert_source(plan, 4, 0, @text.TextDirection::left_to_right())
+    } else {
+      bidi_test_assert_source(plan, 2, 1, @text.TextDirection::right_to_left())
+      bidi_test_assert_source(plan, 3, 1, @text.TextDirection::right_to_left())
+      bidi_test_assert_source(plan, 4, 2, @text.TextDirection::left_to_right())
+      bidi_test_assert_source(plan, 5, 0, @text.TextDirection::left_to_right())
+    }
     assert_eq(@text.bidi_visual_text(text, plan), "AB")
   }
 
   let zwj_probe = "A\u{202B}\u{200D}\u{200B}B\u{202C}"
   let zwj_plan = @text.plan_bidi_runs(zwj_probe)
   let zwj_clusters = zwj_plan.get_logical_clusters()
-  assert_eq(zwj_clusters.length(), 4)
-  assert_true(zwj_clusters[1].get_removed())
-  assert_eq(zwj_clusters[2].get_level(), 2)
-  assert_eq(
-    zwj_clusters[2].get_direction(),
+  assert_eq(zwj_clusters.length(), 6)
+  assert_eq(zwj_plan.get_base_direction(), @text.TextDirection::left_to_right())
+  bidi_test_assert_cluster(
+    zwj_clusters[0],
+    0,
+    1,
+    false,
+    0,
     @text.TextDirection::left_to_right(),
   )
+  bidi_test_assert_cluster(
+    zwj_clusters[1],
+    1,
+    2,
+    true,
+    0,
+    @text.TextDirection::left_to_right(),
+  )
+  bidi_test_assert_cluster(
+    zwj_clusters[2],
+    2,
+    3,
+    true,
+    1,
+    @text.TextDirection::right_to_left(),
+  )
+  bidi_test_assert_cluster(
+    zwj_clusters[3],
+    3,
+    4,
+    true,
+    1,
+    @text.TextDirection::right_to_left(),
+  )
+  bidi_test_assert_cluster(
+    zwj_clusters[4],
+    4,
+    5,
+    false,
+    2,
+    @text.TextDirection::left_to_right(),
+  )
+  bidi_test_assert_cluster(
+    zwj_clusters[5],
+    5,
+    6,
+    true,
+    0,
+    @text.TextDirection::left_to_right(),
+  )
+  bidi_test_assert_source(zwj_plan, 0, 0, @text.TextDirection::left_to_right())
+  bidi_test_assert_source(zwj_plan, 1, 0, @text.TextDirection::left_to_right())
+  bidi_test_assert_source(zwj_plan, 2, 1, @text.TextDirection::right_to_left())
+  bidi_test_assert_source(zwj_plan, 3, 1, @text.TextDirection::right_to_left())
+  bidi_test_assert_source(zwj_plan, 4, 2, @text.TextDirection::left_to_right())
+  bidi_test_assert_source(zwj_plan, 5, 0, @text.TextDirection::left_to_right())
   assert_eq(@text.bidi_visual_text(zwj_probe, zwj_plan), "AB")
 
   let zwj_base_text = "\u{200D}\u{200B}\u{05D0}"
   let zwj_base_plan = @text.plan_bidi_runs(zwj_base_text)
   let zwj_base_clusters = zwj_base_plan.get_logical_clusters()
-  assert_eq(zwj_base_clusters.length(), 2)
-  assert_true(zwj_base_clusters[0].get_removed())
-  assert_eq(zwj_base_clusters[0].get_level(), 1)
+  assert_eq(zwj_base_clusters.length(), 3)
   assert_eq(
-    zwj_base_clusters[0].get_direction(),
+    zwj_base_plan.get_base_direction(),
+    @text.TextDirection::right_to_left(),
+  )
+  bidi_test_assert_cluster(
+    zwj_base_clusters[0],
+    0,
+    1,
+    true,
+    1,
+    @text.TextDirection::right_to_left(),
+  )
+  bidi_test_assert_cluster(
+    zwj_base_clusters[1],
+    1,
+    2,
+    true,
+    1,
+    @text.TextDirection::right_to_left(),
+  )
+  bidi_test_assert_cluster(
+    zwj_base_clusters[2],
+    2,
+    3,
+    false,
+    1,
+    @text.TextDirection::right_to_left(),
+  )
+  bidi_test_assert_source(
+    zwj_base_plan,
+    0,
+    1,
+    @text.TextDirection::right_to_left(),
+  )
+  bidi_test_assert_source(
+    zwj_base_plan,
+    1,
+    1,
+    @text.TextDirection::right_to_left(),
+  )
+  bidi_test_assert_source(
+    zwj_base_plan,
+    2,
+    1,
     @text.TextDirection::right_to_left(),
   )
   assert_eq(@text.bidi_visual_text(zwj_base_text, zwj_base_plan), "\u{05D0}")
@@ -677,20 +842,143 @@ test "bidi Unicode 16 BN controls preserve X9 levels and post-X9 WNI sequence" {
       "\u{200B}B\u{202C}"
     let tag_embedded_plan = @text.plan_bidi_runs(tag_embedded)
     let tag_embedded_clusters = tag_embedded_plan.get_logical_clusters()
-    assert_eq(tag_embedded_clusters.length(), 5)
-    assert_true(tag_embedded_clusters[1].get_removed())
-    assert_true(tag_embedded_clusters[2].get_removed())
-    assert_eq(tag_embedded_clusters[3].get_level(), 2)
+    assert_eq(tag_embedded_clusters.length(), 6)
+    assert_eq(
+      tag_embedded_plan.get_base_direction(),
+      @text.TextDirection::left_to_right(),
+    )
+    bidi_test_assert_cluster(
+      tag_embedded_clusters[0],
+      0,
+      1,
+      false,
+      0,
+      @text.TextDirection::left_to_right(),
+    )
+    bidi_test_assert_cluster(
+      tag_embedded_clusters[1],
+      1,
+      2,
+      true,
+      0,
+      @text.TextDirection::left_to_right(),
+    )
+    bidi_test_assert_cluster(
+      tag_embedded_clusters[2],
+      2,
+      4,
+      true,
+      1,
+      @text.TextDirection::right_to_left(),
+    )
+    bidi_test_assert_cluster(
+      tag_embedded_clusters[3],
+      4,
+      5,
+      true,
+      1,
+      @text.TextDirection::right_to_left(),
+    )
+    bidi_test_assert_cluster(
+      tag_embedded_clusters[4],
+      5,
+      6,
+      false,
+      2,
+      @text.TextDirection::left_to_right(),
+    )
+    bidi_test_assert_cluster(
+      tag_embedded_clusters[5],
+      6,
+      7,
+      true,
+      0,
+      @text.TextDirection::left_to_right(),
+    )
+    bidi_test_assert_source(
+      tag_embedded_plan,
+      0,
+      0,
+      @text.TextDirection::left_to_right(),
+    )
+    bidi_test_assert_source(
+      tag_embedded_plan,
+      1,
+      0,
+      @text.TextDirection::left_to_right(),
+    )
+    bidi_test_assert_source(
+      tag_embedded_plan,
+      2,
+      1,
+      @text.TextDirection::right_to_left(),
+    )
+    bidi_test_assert_source(
+      tag_embedded_plan,
+      3,
+      1,
+      @text.TextDirection::right_to_left(),
+    )
+    bidi_test_assert_source(
+      tag_embedded_plan,
+      4,
+      1,
+      @text.TextDirection::right_to_left(),
+    )
+    bidi_test_assert_source(
+      tag_embedded_plan,
+      5,
+      2,
+      @text.TextDirection::left_to_right(),
+    )
+    bidi_test_assert_source(
+      tag_embedded_plan,
+      6,
+      0,
+      @text.TextDirection::left_to_right(),
+    )
     assert_eq(@text.bidi_visual_text(tag_embedded, tag_embedded_plan), "AB")
 
     let tag_base_text = bidi_test_codepoint_string(cp) + "\u{05D0}"
     let tag_base_plan = @text.plan_bidi_runs(tag_base_text)
     let tag_base_clusters = tag_base_plan.get_logical_clusters()
     assert_eq(tag_base_clusters.length(), 2)
-    assert_true(tag_base_clusters[0].get_removed())
-    assert_eq(tag_base_clusters[0].get_level(), 1)
     assert_eq(
-      tag_base_clusters[0].get_direction(),
+      tag_base_plan.get_base_direction(),
+      @text.TextDirection::right_to_left(),
+    )
+    bidi_test_assert_cluster(
+      tag_base_clusters[0],
+      0,
+      2,
+      true,
+      1,
+      @text.TextDirection::right_to_left(),
+    )
+    bidi_test_assert_cluster(
+      tag_base_clusters[1],
+      2,
+      3,
+      false,
+      1,
+      @text.TextDirection::right_to_left(),
+    )
+    bidi_test_assert_source(
+      tag_base_plan,
+      0,
+      1,
+      @text.TextDirection::right_to_left(),
+    )
+    bidi_test_assert_source(
+      tag_base_plan,
+      1,
+      1,
+      @text.TextDirection::right_to_left(),
+    )
+    bidi_test_assert_source(
+      tag_base_plan,
+      2,
+      1,
       @text.TextDirection::right_to_left(),
     )
     assert_eq(@text.bidi_visual_text(tag_base_text, tag_base_plan), "\u{05D0}")
@@ -699,29 +987,166 @@ test "bidi Unicode 16 BN controls preserve X9 levels and post-X9 WNI sequence" {
   let w1 = "\u{05D0}A\u{2060}\u{0301}\u{05D1}"
   let w1_plan = @text.plan_bidi_runs(w1)
   let w1_clusters = w1_plan.get_logical_clusters()
-  assert_eq(w1_clusters.length(), 4)
-  assert_eq(w1_clusters[2].get_level(), 2)
-  assert_eq(
-    w1_clusters[2].get_direction(),
+  assert_eq(w1_clusters.length(), 5)
+  assert_eq(w1_plan.get_base_direction(), @text.TextDirection::right_to_left())
+  bidi_test_assert_cluster(
+    w1_clusters[0],
+    0,
+    1,
+    false,
+    1,
+    @text.TextDirection::right_to_left(),
+  )
+  bidi_test_assert_cluster(
+    w1_clusters[1],
+    1,
+    2,
+    false,
+    2,
     @text.TextDirection::left_to_right(),
   )
-  assert_false(w1_clusters[2].get_removed())
+  bidi_test_assert_cluster(
+    w1_clusters[2],
+    2,
+    3,
+    true,
+    1,
+    @text.TextDirection::right_to_left(),
+  )
+  bidi_test_assert_cluster(
+    w1_clusters[3],
+    3,
+    4,
+    false,
+    2,
+    @text.TextDirection::left_to_right(),
+  )
+  bidi_test_assert_cluster(
+    w1_clusters[4],
+    4,
+    5,
+    false,
+    1,
+    @text.TextDirection::right_to_left(),
+  )
+  bidi_test_assert_source(w1_plan, 0, 1, @text.TextDirection::right_to_left())
+  bidi_test_assert_source(w1_plan, 1, 2, @text.TextDirection::left_to_right())
+  bidi_test_assert_source(w1_plan, 2, 1, @text.TextDirection::right_to_left())
+  bidi_test_assert_source(w1_plan, 3, 2, @text.TextDirection::left_to_right())
+  bidi_test_assert_source(w1_plan, 4, 1, @text.TextDirection::right_to_left())
+  assert_eq(@text.bidi_visual_text(w1, w1_plan), "\u{05D1}\u{0301}A\u{05D0}")
 
   let n0_bn = "A\u{05D0}\u{3008}\u{05D1}\u{232A}\u{2060}\u{0301}"
   let n0_bn_plan = @text.plan_bidi_runs(n0_bn)
   let n0_bn_clusters = n0_bn_plan.get_logical_clusters()
-  assert_eq(n0_bn_clusters.length(), 6)
-  assert_eq(n0_bn_plan.get_level_for_source(2), 1)
-  assert_eq(n0_bn_plan.get_level_for_source(4), 1)
-  assert_eq(n0_bn_plan.get_level_for_source(6), 1)
+  assert_eq(n0_bn_clusters.length(), 7)
   assert_eq(
-    n0_bn_plan.get_resolved_direction_for_source(6),
+    n0_bn_plan.get_base_direction(),
+    @text.TextDirection::left_to_right(),
+  )
+  bidi_test_assert_cluster(
+    n0_bn_clusters[0],
+    0,
+    1,
+    false,
+    0,
+    @text.TextDirection::left_to_right(),
+  )
+  bidi_test_assert_cluster(
+    n0_bn_clusters[1],
+    1,
+    2,
+    false,
+    1,
     @text.TextDirection::right_to_left(),
   )
-  assert_eq(n0_bn_clusters[5].get_level(), 1)
-  assert_eq(
-    n0_bn_clusters[5].get_direction(),
+  bidi_test_assert_cluster(
+    n0_bn_clusters[2],
+    2,
+    3,
+    false,
+    1,
     @text.TextDirection::right_to_left(),
+  )
+  bidi_test_assert_cluster(
+    n0_bn_clusters[3],
+    3,
+    4,
+    false,
+    1,
+    @text.TextDirection::right_to_left(),
+  )
+  bidi_test_assert_cluster(
+    n0_bn_clusters[4],
+    4,
+    5,
+    false,
+    1,
+    @text.TextDirection::right_to_left(),
+  )
+  bidi_test_assert_cluster(
+    n0_bn_clusters[5],
+    5,
+    6,
+    true,
+    0,
+    @text.TextDirection::left_to_right(),
+  )
+  bidi_test_assert_cluster(
+    n0_bn_clusters[6],
+    6,
+    7,
+    false,
+    1,
+    @text.TextDirection::right_to_left(),
+  )
+  bidi_test_assert_source(
+    n0_bn_plan,
+    0,
+    0,
+    @text.TextDirection::left_to_right(),
+  )
+  bidi_test_assert_source(
+    n0_bn_plan,
+    1,
+    1,
+    @text.TextDirection::right_to_left(),
+  )
+  bidi_test_assert_source(
+    n0_bn_plan,
+    2,
+    1,
+    @text.TextDirection::right_to_left(),
+  )
+  bidi_test_assert_source(
+    n0_bn_plan,
+    3,
+    1,
+    @text.TextDirection::right_to_left(),
+  )
+  bidi_test_assert_source(
+    n0_bn_plan,
+    4,
+    1,
+    @text.TextDirection::right_to_left(),
+  )
+  bidi_test_assert_source(
+    n0_bn_plan,
+    5,
+    0,
+    @text.TextDirection::left_to_right(),
+  )
+  bidi_test_assert_source(
+    n0_bn_plan,
+    6,
+    1,
+    @text.TextDirection::right_to_left(),
+  )
+  assert_true(n0_bn_clusters[2].get_mirrored())
+  assert_true(n0_bn_clusters[4].get_mirrored())
+  assert_eq(
+    @text.bidi_visual_text(n0_bn, n0_bn_plan),
+    "A\u{2329}\u{05D1}\u{3009}\u{05D0}\u{0301}",
   )
 
   let w7 = "A\u{2060}1"
@@ -731,6 +1156,9 @@ test "bidi Unicode 16 BN controls preserve X9 levels and post-X9 WNI sequence" {
     w7_plan.get_resolved_direction_for_source(2),
     @text.TextDirection::left_to_right(),
   )
+  bidi_test_assert_source(w7_plan, 0, 0, @text.TextDirection::left_to_right())
+  bidi_test_assert_source(w7_plan, 1, 0, @text.TextDirection::left_to_right())
+  assert_eq(@text.bidi_visual_text(w7, w7_plan), "A1")
 }
 
 ///|

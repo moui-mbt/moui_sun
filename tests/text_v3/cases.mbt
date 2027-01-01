@@ -560,6 +560,51 @@ fn text_v3_codepoint_string(codepoint : Int32) -> String {
 }
 
 ///|
+fn text_v3_source_levels(
+  text : String,
+  plan : @sun_text.BidiPlan,
+) -> Array[Int32] {
+  let values = []
+  for index in 0..<text.length() {
+    values.push(plan.get_level_for_source(index))
+  }
+  values
+}
+
+///|
+fn text_v3_source_directions(
+  text : String,
+  plan : @sun_text.BidiPlan,
+) -> Array[Int32] {
+  let values = []
+  for index in 0..<text.length() {
+    if plan.get_resolved_direction_for_source(index) ==
+      @sun_text.TextDirection::right_to_left() {
+      values.push(1)
+    } else {
+      values.push(0)
+    }
+  }
+  values
+}
+
+///|
+fn text_v3_cluster_ok(
+  cluster : @sun_text.BidiCluster,
+  source_start : Int32,
+  source_end : Int32,
+  removed : Bool,
+  level : Int32,
+  direction : @sun_text.TextDirection,
+) -> Bool {
+  cluster.get_source_start() == source_start &&
+  cluster.get_source_end() == source_end &&
+  cluster.get_removed() == removed &&
+  cluster.get_level() == level &&
+  cluster.get_direction() == direction
+}
+
+///|
 fn text_v3_bn_ranges() -> Array[(Int32, Int32)] {
   let ranges : Array[(Int32, Int32)] = [
     (0x0000, 0x0008),
@@ -761,20 +806,70 @@ fn text_v3_add_bd16_bn_cases(cases : Array[TextV3Case]) -> Unit {
       "\u{200B}B\u{202C}"
     let embedded_plan = @sun_text.plan_bidi_runs(embedded)
     let embedded_clusters = embedded_plan.get_logical_clusters()
-    if cp == 0x200D {
-      if embedded_clusters.length() != 4 ||
-        !embedded_clusters[1].get_removed() ||
-        embedded_clusters[2].get_level() != 2 ||
-        embedded_clusters[2].get_direction() !=
-        @sun_text.TextDirection::left_to_right() ||
-        @sun_text.bidi_visual_text(embedded, embedded_plan) != "AB" {
-        extend_sequence_ok = false
-      }
-    } else if embedded_clusters.length() != 5 ||
-      !embedded_clusters[1].get_removed() ||
-      !embedded_clusters[2].get_removed() ||
-      embedded_clusters[3].get_level() != 2 ||
-      embedded_clusters[3].get_direction() !=
+    let embedded_probe_end = if cp == 0x200D { 3 } else { 4 }
+    let embedded_clusters_ok = embedded_clusters.length() == 6 &&
+      text_v3_cluster_ok(
+        embedded_clusters[0],
+        0,
+        1,
+        false,
+        0,
+        @sun_text.TextDirection::left_to_right(),
+      ) &&
+      text_v3_cluster_ok(
+        embedded_clusters[1],
+        1,
+        2,
+        true,
+        0,
+        @sun_text.TextDirection::left_to_right(),
+      ) &&
+      text_v3_cluster_ok(
+        embedded_clusters[2],
+        2,
+        embedded_probe_end,
+        true,
+        1,
+        @sun_text.TextDirection::right_to_left(),
+      ) &&
+      text_v3_cluster_ok(
+        embedded_clusters[3],
+        embedded_probe_end,
+        embedded_probe_end + 1,
+        true,
+        1,
+        @sun_text.TextDirection::right_to_left(),
+      ) &&
+      text_v3_cluster_ok(
+        embedded_clusters[4],
+        embedded_probe_end + 1,
+        embedded_probe_end + 2,
+        false,
+        2,
+        @sun_text.TextDirection::left_to_right(),
+      ) &&
+      text_v3_cluster_ok(
+        embedded_clusters[5],
+        embedded_probe_end + 2,
+        embedded_probe_end + 3,
+        true,
+        0,
+        @sun_text.TextDirection::left_to_right(),
+      )
+    let embedded_source_levels = text_v3_source_levels(embedded, embedded_plan)
+    let embedded_source_directions = text_v3_source_directions(
+      embedded, embedded_plan,
+    )
+    let embedded_sources_ok = if cp == 0x200D {
+      text_v3_int_arrays_equal(embedded_source_levels, [0, 0, 1, 1, 2, 0]) &&
+      text_v3_int_arrays_equal(embedded_source_directions, [0, 0, 1, 1, 0, 0])
+    } else {
+      text_v3_int_arrays_equal(embedded_source_levels, [0, 0, 1, 1, 1, 2, 0]) &&
+      text_v3_int_arrays_equal(embedded_source_directions, [0, 0, 1, 1, 1, 0, 0])
+    }
+    if !embedded_clusters_ok ||
+      !embedded_sources_ok ||
+      embedded_plan.get_base_direction() !=
       @sun_text.TextDirection::left_to_right() ||
       @sun_text.bidi_visual_text(embedded, embedded_plan) != "AB" {
       extend_sequence_ok = false
@@ -785,11 +880,57 @@ fn text_v3_add_bd16_bn_cases(cases : Array[TextV3Case]) -> Unit {
       "\u{05D0}"
     let base_plan = @sun_text.plan_bidi_runs(base_text)
     let base_clusters = base_plan.get_logical_clusters()
-    if base_clusters.length() != 2 ||
-      !base_clusters[0].get_removed() ||
-      base_clusters[0].get_level() != 1 ||
-      base_clusters[0].get_direction() !=
-      @sun_text.TextDirection::right_to_left() ||
+    let base_clusters_ok = if cp == 0x200D {
+      base_clusters.length() == 3 &&
+      text_v3_cluster_ok(
+        base_clusters[0],
+        0,
+        1,
+        true,
+        1,
+        @sun_text.TextDirection::right_to_left(),
+      ) &&
+      text_v3_cluster_ok(
+        base_clusters[1],
+        1,
+        2,
+        true,
+        1,
+        @sun_text.TextDirection::right_to_left(),
+      ) &&
+      text_v3_cluster_ok(
+        base_clusters[2],
+        2,
+        3,
+        false,
+        1,
+        @sun_text.TextDirection::right_to_left(),
+      )
+    } else {
+      base_clusters.length() == 2 &&
+      text_v3_cluster_ok(
+        base_clusters[0],
+        0,
+        2,
+        true,
+        1,
+        @sun_text.TextDirection::right_to_left(),
+      ) &&
+      text_v3_cluster_ok(
+        base_clusters[1],
+        2,
+        3,
+        false,
+        1,
+        @sun_text.TextDirection::right_to_left(),
+      )
+    }
+    let base_source_levels = text_v3_source_levels(base_text, base_plan)
+    let base_source_directions = text_v3_source_directions(base_text, base_plan)
+    let base_sources_ok = text_v3_int_arrays_equal(base_source_levels, [1, 1, 1]) &&
+      text_v3_int_arrays_equal(base_source_directions, [1, 1, 1])
+    if !base_clusters_ok ||
+      !base_sources_ok ||
       base_plan.get_base_direction() != @sun_text.TextDirection::right_to_left() ||
       @sun_text.bidi_visual_text(base_text, base_plan) != "\u{05D0}" {
       extend_base_ok = false
@@ -799,38 +940,212 @@ fn text_v3_add_bd16_bn_cases(cases : Array[TextV3Case]) -> Unit {
   let w1 = "\u{05D0}A\u{2060}\u{0301}\u{05D1}"
   let w1_plan = @sun_text.plan_bidi_runs(w1)
   let w1_clusters = w1_plan.get_logical_clusters()
-  let w1_ok = w1_clusters.length() == 4 &&
-    !w1_clusters[2].get_removed() &&
-    w1_clusters[2].get_level() == 2 &&
-    w1_clusters[2].get_direction() == @sun_text.TextDirection::left_to_right()
+  let w1_clusters_ok = w1_clusters.length() == 5 &&
+    text_v3_cluster_ok(
+      w1_clusters[0],
+      0,
+      1,
+      false,
+      1,
+      @sun_text.TextDirection::right_to_left(),
+    ) &&
+    text_v3_cluster_ok(
+      w1_clusters[1],
+      1,
+      2,
+      false,
+      2,
+      @sun_text.TextDirection::left_to_right(),
+    ) &&
+    text_v3_cluster_ok(
+      w1_clusters[2],
+      2,
+      3,
+      true,
+      1,
+      @sun_text.TextDirection::right_to_left(),
+    ) &&
+    text_v3_cluster_ok(
+      w1_clusters[3],
+      3,
+      4,
+      false,
+      2,
+      @sun_text.TextDirection::left_to_right(),
+    ) &&
+    text_v3_cluster_ok(
+      w1_clusters[4],
+      4,
+      5,
+      false,
+      1,
+      @sun_text.TextDirection::right_to_left(),
+    )
+  let w1_ok = w1_clusters_ok &&
+    text_v3_int_arrays_equal(text_v3_source_levels(w1, w1_plan), [1, 2, 1, 2, 1]) &&
+    text_v3_int_arrays_equal(text_v3_source_directions(w1, w1_plan), [
+      1, 0, 1, 0, 1,
+    ]) &&
+    w1_plan.get_base_direction() == @sun_text.TextDirection::right_to_left() &&
+    @sun_text.bidi_visual_text(w1, w1_plan) == "\u{05D1}\u{0301}A\u{05D0}"
 
   let w7 = "A\u{2060}1"
   let w7_plan = @sun_text.plan_bidi_runs(w7)
-  let w7_ok = w7_plan.get_level_for_source(2) == 0 &&
-    w7_plan.get_resolved_direction_for_source(2) ==
-    @sun_text.TextDirection::left_to_right()
+  let w7_clusters = w7_plan.get_logical_clusters()
+  let w7_ok = w7_clusters.length() == 3 &&
+    text_v3_cluster_ok(
+      w7_clusters[0],
+      0,
+      1,
+      false,
+      0,
+      @sun_text.TextDirection::left_to_right(),
+    ) &&
+    text_v3_cluster_ok(
+      w7_clusters[1],
+      1,
+      2,
+      true,
+      0,
+      @sun_text.TextDirection::left_to_right(),
+    ) &&
+    text_v3_cluster_ok(
+      w7_clusters[2],
+      2,
+      3,
+      false,
+      0,
+      @sun_text.TextDirection::left_to_right(),
+    ) &&
+    text_v3_int_arrays_equal(text_v3_source_levels(w7, w7_plan), [0, 0, 0]) &&
+    text_v3_int_arrays_equal(text_v3_source_directions(w7, w7_plan), [0, 0, 0]) &&
+    w7_plan.get_base_direction() == @sun_text.TextDirection::left_to_right() &&
+    @sun_text.bidi_visual_text(w7, w7_plan) == "A1"
 
   let n0_bn = "A\u{05D0}\u{3008}\u{05D1}\u{232A}\u{2060}\u{0301}"
   let n0_bn_plan = @sun_text.plan_bidi_runs(n0_bn)
   let n0_bn_clusters = n0_bn_plan.get_logical_clusters()
-  let n0_ok = n0_bn_clusters.length() == 6 &&
-    n0_bn_plan.get_level_for_source(2) == 1 &&
-    n0_bn_plan.get_level_for_source(4) == 1 &&
-    n0_bn_plan.get_level_for_source(6) == 1 &&
-    n0_bn_plan.get_resolved_direction_for_source(6) ==
-    @sun_text.TextDirection::right_to_left() &&
-    n0_bn_clusters[5].get_level() == 1 &&
-    n0_bn_clusters[5].get_direction() ==
-    @sun_text.TextDirection::right_to_left()
+  let n0_clusters_ok = n0_bn_clusters.length() == 7 &&
+    text_v3_cluster_ok(
+      n0_bn_clusters[0],
+      0,
+      1,
+      false,
+      0,
+      @sun_text.TextDirection::left_to_right(),
+    ) &&
+    text_v3_cluster_ok(
+      n0_bn_clusters[1],
+      1,
+      2,
+      false,
+      1,
+      @sun_text.TextDirection::right_to_left(),
+    ) &&
+    text_v3_cluster_ok(
+      n0_bn_clusters[2],
+      2,
+      3,
+      false,
+      1,
+      @sun_text.TextDirection::right_to_left(),
+    ) &&
+    text_v3_cluster_ok(
+      n0_bn_clusters[3],
+      3,
+      4,
+      false,
+      1,
+      @sun_text.TextDirection::right_to_left(),
+    ) &&
+    text_v3_cluster_ok(
+      n0_bn_clusters[4],
+      4,
+      5,
+      false,
+      1,
+      @sun_text.TextDirection::right_to_left(),
+    ) &&
+    text_v3_cluster_ok(
+      n0_bn_clusters[5],
+      5,
+      6,
+      true,
+      0,
+      @sun_text.TextDirection::left_to_right(),
+    ) &&
+    text_v3_cluster_ok(
+      n0_bn_clusters[6],
+      6,
+      7,
+      false,
+      1,
+      @sun_text.TextDirection::right_to_left(),
+    )
+  let n0_ok = n0_clusters_ok &&
+    text_v3_int_arrays_equal(text_v3_source_levels(n0_bn, n0_bn_plan), [
+      0, 1, 1, 1, 1, 0, 1,
+    ]) &&
+    text_v3_int_arrays_equal(text_v3_source_directions(n0_bn, n0_bn_plan), [
+      0, 1, 1, 1, 1, 0, 1,
+    ]) &&
+    n0_bn_plan.get_base_direction() == @sun_text.TextDirection::left_to_right() &&
+    n0_bn_plan.get_mirrored_for_source(2) &&
+    n0_bn_plan.get_mirrored_for_source(4) &&
+    !n0_bn_plan.get_mirrored_for_source(0) &&
+    !n0_bn_plan.get_mirrored_for_source(1) &&
+    !n0_bn_plan.get_mirrored_for_source(3) &&
+    !n0_bn_plan.get_mirrored_for_source(5) &&
+    !n0_bn_plan.get_mirrored_for_source(6) &&
+    @sun_text.bidi_visual_text(n0_bn, n0_bn_plan) ==
+    "A\u{2329}\u{05D1}\u{3009}\u{05D0}\u{0301}"
 
   let implicit = "A\u{2060}\u{0627}B"
   let implicit_plan = @sun_text.plan_bidi_runs(implicit)
-  let implicit_ok = implicit_plan.get_level_for_source(2) == 1 &&
-    implicit_plan.get_resolved_direction_for_source(2) ==
-    @sun_text.TextDirection::right_to_left() &&
-    implicit_plan.get_level_for_source(3) == 0 &&
-    implicit_plan.get_resolved_direction_for_source(3) ==
-    @sun_text.TextDirection::left_to_right()
+  let implicit_clusters = implicit_plan.get_logical_clusters()
+  let implicit_ok = implicit_clusters.length() == 4 &&
+    text_v3_cluster_ok(
+      implicit_clusters[0],
+      0,
+      1,
+      false,
+      0,
+      @sun_text.TextDirection::left_to_right(),
+    ) &&
+    text_v3_cluster_ok(
+      implicit_clusters[1],
+      1,
+      2,
+      true,
+      0,
+      @sun_text.TextDirection::left_to_right(),
+    ) &&
+    text_v3_cluster_ok(
+      implicit_clusters[2],
+      2,
+      3,
+      false,
+      1,
+      @sun_text.TextDirection::right_to_left(),
+    ) &&
+    text_v3_cluster_ok(
+      implicit_clusters[3],
+      3,
+      4,
+      false,
+      0,
+      @sun_text.TextDirection::left_to_right(),
+    ) &&
+    text_v3_int_arrays_equal(text_v3_source_levels(implicit, implicit_plan), [
+      0, 0, 1, 0,
+    ]) &&
+    text_v3_int_arrays_equal(
+      text_v3_source_directions(implicit, implicit_plan),
+      [0, 0, 1, 0],
+    ) &&
+    implicit_plan.get_base_direction() ==
+    @sun_text.TextDirection::left_to_right() &&
+    @sun_text.bidi_visual_text(implicit, implicit_plan) == "A\u{0627}B"
 
   let bn_ok = codepoint_count == 4016 &&
     all_bn &&

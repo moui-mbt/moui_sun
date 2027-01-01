@@ -689,19 +689,14 @@
         },
         "textShaping": {
           "status": "partial",
-          "observedAt": "2027-01-01",
-          "evidenceCheckedAt": "2027-01-01",
-          "detail": "On 2027-01-01 local runs at base acc9bb4 with generated Unicode 16.0.0 GCB, InCB, and Extended_Pictographic tables, the official GraphemeBreakTest.txt executable passed all 1093 cases with zero failures and FNV-1a64 checksum 163423ceabdfb015; canonical stdout was repeat byte-identical with SHA-256 c2bd46212086bb79bcc37ff58b36741e57b74f8ca1781a651d5b0dfa28aeb58e, and the report JSON SHA-256 was 7f60f3aad5e063eef71297f23a50fa8a8e493501bfb47e64314b911adaf4b2a9; targeted tests cover GB9a/GB9b/GB9c/GB11/GB12-GB13 and control precedence, generator outputs reproduced byte-identically, and Node validator tests passed 9/9. Fresh-base comparisons kept text_conformance 33/33 with report SHA-256 78e86319aa7f589b3d267c636d3cdb4e50a3bcfcfea7d48acc041f5dd63f1e51, text_v2 19/19 with SHA-256 3abbe892852dbb6e6ff0ed1117000c05b861f3d604aaa32ad1774be408f0ea0e, and scripted text_shaping with SHA-256 77122e0b475c6be4ef0df32a382834ce7f75773318c0a2db7a7b8b6540a36fe5 unchanged; tests/text_v3 now reports 26/27 with SHA-256 11e3b28afc3bed9a198fda8714641454a1b9a9778842c3358a1abc2148fdaf92 versus base 27/27 with SHA-256 7efd53d0b2361ee55b069880d8c7c03c08ddcdc9c75c2a3822e070634ea0bdb6, and moui_sun/text is 184/185, because PR #169-owned tests/text_v3/cases.mbt and moui_sun/text/bidi_test.mbt retain stale BN-control cluster expectations that corrected GB4/GB5 boundaries alter; those files were not edited. Text remains partial and verified scope is official grapheme boundary conformance only; no full shaping, paragraph layout, ICU/HarfBuzz parity, full line breaking, COLR/bidi completeness, physical-desktop L3, hardware GPU, timing, competitor parity, ranking, ADR 0084 gate pass, promotion, or release claim.",
+          "observedAt": "2026-12-21",
+          "evidenceCheckedAt": "2026-12-21",
           "note": "At merged main f3d0b7506622a66a8ea6f0bdf5d1a69954c45c7f, the capability catalog deliberately marks TextShaping partial. Historical merged-main CI run 50534867927 Linux job 155929363786 observed tests/text_conformance 30/30, tests/text_v2 19/19, and tests/text_v3 23/23, with each suite's report and summary byte-identical across two runs. Historical pre-rebase PR #37 CI run 50657952269 Linux job 156314066959 at code commit 0c82cbd492edaf9e7bcb0fdbbcf0a4dbd75d01b3 on old base c576cfb9825f0cc7c89a1bb74370e77d465a2a3c re-observed the same suites at 30/30, 19/19, and 23/23 with byte-identical reports and summaries across two runs on that pre-rebase tree only. Historical pre-final PR #38 head 706b1c8d03971a711bc0c6ec5921010fc9442170 CI run 50768363811 then observed the scripted shaping contract at 16/16 on all desktop jobs (runtimeObserved=false, backend=scripted-fixture) plus passing host-local system-font bridge reports: Linux HarfBuzz 8.3.0 (7 cases, 13 glyphs, 11 advances, checksum 1063fa411b757055439089104db0d6eb30db2e0046dc59df515df702f8a8802b), macOS CoreText (7 cases, 13 glyphs, 12 advances, checksum 7f184861903a016291028d22b1f0f33cc799de7c7d9d604dfdbd3dc04205f6f9), and Windows DirectWrite DLL 6.2.20348.6016 (7 cases, 15 glyphs, 13 advances, checksum 717556c58bb115422a893b9792a936d895d62c7990778b7eb6334a737a0fa1aa), each repeat byte-identical with observed host-local font SHA-256 metadata. PR #38 merged as dc3d8e3a5200e1ab96607599363667cf4af9c671 after final head fc58d11fc6843e375f74b5feadb236fa3c50ce56 passed PR CI run 50951682866 attempt 2 and merged-main CI run 50953386546 attempt 2, carrying final text/shaping artifacts whose downloaded hashes match these recorded checksums. The suites cover CJK, emoji clusters, combining marks, line breaks, fallback, shared bidi plans, grapheme-cluster and caret mapping, renderer visual order, COLR v0/CPAL masks, bounded UAX #9 embedding/override/isolate levels and reordering, canonical Unicode bracket/glyph mirroring, bounded COLR v1 gradients/transforms with malformed fallback, and host-local HarfBuzz/CoreText/DirectWrite fixture subsets. Missing SDKs/runtime/fonts emit explicit SKIP or compile-only status. Local double runs on 2026-12-30 at base b72d9530 with slice commits 06bd0d6/f6767e9 additionally cover BD16 canonical-equivalent bracket pairing, all 37 Unicode 16 DerivedBidiClass BN ranges (4016 codepoints), and corrected LRM=L/RLM=R/ALM=AL classes, with text_conformance 33/33, text_v2 19/19, and text_v3 27/27 byte-identical reports. Full non-BN UBA property tables, multi-paragraph base direction, full paragraph shaping, cross-platform glyph-id identity, physical-desktop L3, COLR v1 variation paints/compositing/clip lists, and the full color-emoji contract remain unproved.",
           "evidence": [
             "sun-text-catalog",
             "sun-text-conformance",
             "sun-text-v2",
             "sun-text-v3",
-            "sun-text-grapheme",
-            "sun-text-grapheme-generator",
-            "sun-text-grapheme-unit",
-            "sun-text-v3-stale-bidi",
             "sun-text-shaping-contract",
             "sun-text-shaping-scripted",
             "sun-text-shaping-linux",
@@ -1366,46 +1361,6 @@
       "boundary": "hidden-hwnd-warp-not-physical-desktop-L3",
       "supports": "Historical pre-rebase PR #37 CI run 50657952269 Windows job 156314066876 at code commit 0c82cbd492edaf9e7bcb0fdbbcf0a4dbd75d01b3 on old base c576cfb9825f0cc7c89a1bb74370e77d465a2a3c created a hidden Win32 HWND and DXGI swapchain through CreateSwapChainForHwnd on WARP, rendered the clear/rect/rounded/gradient proof subset through descriptor heaps/root/simple PSO, fence-synchronized Present, verified swapchain-buffer readback, and rebuilt on resize, not on the final tree. PR #37 later merged as af2812dbe7091ba88bd418297c32b64d556a9c62 after final rebased head 915d74415722ac4daa990a36b8f1c1a3c9488df0 passed PR CI run 50794680033 and merged-main CI run 50950272739, carrying final presentation artifacts that match the recorded checksums and hashes. Observed driver warp, driver version DXGI adapter vendor=0x1414 device=0x008c; feature level 11_0, adapter Microsoft Basic Render Driver, adapter kind warp, API Direct3D 12 feature level 11_0, window backend hidden-win32-hwnd, format dxgi-bgra8-unorm, 4 presented frames, readback/repeat checksum 6107042109939097997, resize 40x24 checksum 16119681303077079437, zero fallback events, canonical report SHA-256 00c4dd84a4a322ed2790d530cb222bf1501bbcc7c95752f92c91d0eafde1bd7b, repeat report byte-identical. Boundary remains hidden-HWND WARP virtual/headless behavior evidence only, not physical-desktop L3 or physical GPU hardware; unavailable WARP swapchain/Present is required to emit explicit compile-only or unavailable SKIP rather than a pass."
     },
-    "sun-text-grapheme": {
-      "sourceKind": "local",
-      "path": "tests/text_grapheme/main.mbt",
-      "command": "node scripts/text-grapheme/run.mjs --out artifacts/text-grapheme-conformance",
-      "test": "official GraphemeBreakTest.txt 16.0.0 1093-case executable, fail-closed Node validator, and canonical repeat facts",
-      "observedAt": "2027-01-01",
-      "testCount": "1093/1093 official cases; 4/4 executable tests; 9/9 Node validator tests; two byte-identical runs",
-      "boundary": "unicode-16.0.0-uax29 grapheme boundary conformance under official GraphemeBreakTest.txt only; text remains partial",
-      "supports": "Generated Unicode 16.0.0 GCB, InCB Consonant/Linker/Extend, and Extended_Pictographic tables drive full UAX #29 boundary rules including GB9a SpacingMark, GB9b Prepend, GB9c Indic conjunct context, GB11 emoji Extend*ZWJ context, GB12/GB13 regional-indicator parity, Hangul rules, and control precedence at UTF-16 indices. Local two-run evidence observed caseCount 1093, passed 1093, failed 0, FNV-1a64 checksum 163423ceabdfb015, byte-identical canonical stdout SHA-256 c2bd46212086bb79bcc37ff58b36741e57b74f8ca1781a651d5b0dfa28aeb58e, and report JSON SHA-256 7f60f3aad5e063eef71297f23a50fa8a8e493501bfb47e64314b911adaf4b2a9."
-    },
-    "sun-text-grapheme-generator": {
-      "sourceKind": "local",
-      "path": "scripts/text-grapheme/generate.mjs",
-      "command": "node scripts/text-grapheme/generate.mjs",
-      "test": "official Unicode 16.0.0 source SHA-256 verification and byte-identical generated table/fixture/provenance outputs",
-      "observedAt": "2027-01-01",
-      "testCount": "4 official sources verified; outputs reproduced byte-identically across two generator runs",
-      "boundary": "generated-property-table-provenance-only; raw Unicode files are not committed and the normalized fixture excludes comment/license headers",
-      "supports": "The deterministic generator verifies official Unicode 16.0.0 source SHA-256 values, header versions, dates, and line counts, and emits moui_sun/text/grapheme_tables.mbt (SHA-256 3b1b0997c21def7b2287b497e2344bfc5d6c375886e20ad54aec3e2d065be007), tests/text_grapheme/cases_generated.mbt (SHA-256 052917e7778c37d0ec11420249d2d91bbbf9edc61a9bb65861d6ff0b2f6167e5), tests/text_grapheme/provenance_generated.mbt (SHA-256 5f81e4899b4533c43f9207bdd3f8b5b1658783822072a18fb213d39ac822bb04), and scripts/text-grapheme/provenance.json."
-    },
-    "sun-text-grapheme-unit": {
-      "sourceKind": "local",
-      "path": "moui_sun/text/grapheme_test.mbt",
-      "command": "moon test moui_sun/text --target native",
-      "test": "GB9a/GB9b/GB9c/GB11/GB12-GB13, control precedence, ZWJ-not-Extended_Pictographic context, and boundary/snap helpers",
-      "observedAt": "2027-01-01",
-      "testCount": "grapheme tests pass; moui_sun/text 184/185 because one PR #169-owned bidi_test expectation is stale for corrected control boundaries",
-      "boundary": "targeted-unit-evidence-with-owned-bidi-test-fixture-failure-disclosed",
-      "supports": "The grapheme tests exercise full Unicode 16 UAX #29 rule contexts and preserve existing combining-mark, emoji, flag, Hangul, and caret tests; is_combining_mark_codepoint keeps the legacy broad combining-mark contract while segmentation uses generated GCB tables. Fresh base acc9bb4 observed moui_sun/text 178/178; the task branch observed 184/185 because bidi_test.mbt:653 expects four clusters where corrected controls produce six, and that PR #169-owned file was not edited."
-    },
-    "sun-text-v3-stale-bidi": {
-      "sourceKind": "local",
-      "path": "tests/text_v3/cases.mbt",
-      "command": "moon run tests/text_v3 --target native -- --out artifacts/text-v3",
-      "test": "bidi.bd16.bn_classes stale BN-control cluster expectation after corrected GB4/GB5 boundaries",
-      "observedAt": "2027-01-01",
-      "testCount": "26/27 on task branch; fresh base acc9bb4 observed 27/27",
-      "boundary": "PR #169-owned fixture not edited by this slice; failure disclosed honestly",
-      "supports": "Fresh base acc9bb4 produced report SHA-256 7efd53d0b2361ee55b069880d8c7c03c08ddcdc9c75c2a3822e070634ea0bdb6 for 27/27; the task branch produces SHA-256 11e3b28afc3bed9a198fda8714641454a1b9a9778842c3358a1abc2148fdaf92 for 26/27. The failing case reports extend_sequence_ok=false, extend_base_ok=false, w1=false, and n0_nsm=false because the old fixture joined BN-control sequences that full UAX #29 control boundaries split."
-    },
     "sun-text-catalog": {
       "sourceKind": "local",
       "path": "tools/capabilities/capabilities_test.mbt",
@@ -1707,5 +1662,12 @@
       "supports": "First paired Sun vs GPUI llvmpipe Vulkan timestamp-query timing on the shared rect/rounded/gradient subset only (Sun slower on rect 2.0059x and rounded 1.7176x median, faster on gradient 0.8097x; no aggregate, no superiority gate). Base 502f0763f337bf118c7af9cbe84bd4c6397ea7ec (PR #90), GPUI pinned dae5f99965b8da7f845223060411f6ad9058de72. Hardware GPU and presentMs remain unmeasured; capability cells unchanged.",
       "commit": "502f0763f337bf118c7af9cbe84bd4c6397ea7ec"
     }
-  }
+  },
+  "reconciliation": [
+    "Reconciliation appended 2027-01-02: PR #181 updated only the stale base BN-control expectations in tests/text_v3/cases.mbt and moui_sun/text/bidi_test.mbt with exact Unicode 16 cluster, level, direction, removal, mirroring, and visual assertions. The #181-only tree now passes moui_sun/text 185/185 and tests/text_v3 27/27 with report SHA-256 7efd53d0b2361ee55b069880d8c7c03c08ddcdc9c75c2a3822e070634ea0bdb6; the full #181+#169 combined tree preserves #169's additive fixture regions byte-intact and passes moui_sun/text 187/187 and tests/text_v3 30/30 with report SHA-256 0882024643f205d578acff3cf813ab74772d7bd2648b519872a17b3ea52189f8. Official grapheme conformance remains 1093/1093, checksum 163423ceabdfb015, repeat byte-identical, with generated tables and rules unchanged. TextShaping remains partial and no claim expands beyond official grapheme boundary conformance.",
+    "Reconciliation appended 2027-01-02 for evidence sun-text-grapheme-unit: the stale BN-control expectations in moui_sun/text/bidi_test.mbt and tests/text_v3/cases.mbt were corrected with exact Unicode 16 cluster and bidi assertions. The #181-only tree passes moui_sun/text 185/185 and tests/text_v3 27/27 with report SHA-256 7efd53d0b2361ee55b069880d8c7c03c08ddcdc9c75c2a3822e070634ea0bdb6; the full #181+#169 combined tree preserves #169's additive fixtures byte-intact and passes moui_sun/text 187/187 and tests/text_v3 30/30 with report SHA-256 0882024643f205d578acff3cf813ab74772d7bd2648b519872a17b3ea52189f8.",
+    "Reconciliation appended 2027-01-02 for evidence sun-text-v3-stale-bidi: bidi.bd16.bn_classes now passes with recomputed Unicode 16 cluster counts/indices and exact source levels, directions, mirroring, and visual strings, while codepoint_count 4016 and every aggregate boolean remain asserted. The #181-only tests/text_v3 result is 27/27 with report SHA-256 7efd53d0b2361ee55b069880d8c7c03c08ddcdc9c75c2a3822e070634ea0bdb6; the full #181+#169 combined result is 30/30 with report SHA-256 0882024643f205d578acff3cf813ab74772d7bd2648b519872a17b3ea52189f8.",
+    "Reconciliation appended 2027-01-02 for official grapheme evidence: generated Unicode 16.0.0 GCB, InCB Consonant/Linker/Extend, and Extended_Pictographic tables drive full UAX #29 boundary rules including GB9a SpacingMark, GB9b Prepend, GB9c Indic conjunct context, GB11 emoji Extend*ZWJ context, GB12/GB13 regional-indicator parity, Hangul rules, and control precedence. Local two-run evidence observed 1093 official cases, 1093 passed, 0 failed, FNV-1a64 checksum 163423ceabdfb015, byte-identical canonical stdout SHA-256 c2bd46212086bb79bcc37ff58b36741e57b74f8ca1781a651d5b0dfa28aeb58e, and report JSON SHA-256 7f60f3aad5e063eef71297f23a50fa8a8e493501bfb47e64314b911adaf4b2a9; targeted grapheme tests passed 4/4 and Node validator tests passed 9/9. Scope remains official grapheme boundary conformance only and text remains partial.",
+    "Reconciliation appended 2027-01-02 for generator provenance evidence: the deterministic generator verified four official Unicode 16.0.0 sources and reproduced outputs byte-identically across two runs, including moui_sun/text/grapheme_tables.mbt SHA-256 3b1b0997c21def7b2287b497e2344bfc5d6c375886e20ad54aec3e2d065be007, tests/text_grapheme/cases_generated.mbt SHA-256 052917e7778c37d0ec11420249d2d91bbbf9edc61a9bb65861d6ff0b2f6167e5, tests/text_grapheme/provenance_generated.mbt SHA-256 5f81e4899b4533c43f9207bdd3f8b5b1658783822072a18fb213d39ac822bb04, and scripts/text-grapheme/provenance.json. Generated property tables and grapheme rules were not changed during reconciliation."
+  ]
 }

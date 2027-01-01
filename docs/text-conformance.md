@@ -735,3 +735,24 @@ paragraph layout, ICU/HarfBuzz parity, full line breaking, COLR/bidi
 completeness, physical-desktop L3, hardware GPU, timing, competitor parity,
 superiority, ADR 0084 gate pass, promotion, or release readiness is not claimed
 here; text remains `partial`.
+
+### Reconciliation appended 2027-01-02
+
+The stale BN-control paragraphs above are retained as the historical
+#181-only observation. PR #181 now updates only those base expectations in
+`moui_sun/text/bidi_test.mbt` and `tests/text_v3/cases.mbt`, asserting the exact
+Unicode 16 cluster spans, boundaries, levels, directions, removal state, and
+visual results while retaining every aggregate boolean. The #181-only tree now
+passes `moui_sun/text` 185/185 and `tests/text_v3` 27/27 with report SHA-256
+`7efd53d0b2361ee55b069880d8c7c03c08ddcdc9c75c2a3822e070634ea0bdb6`, so the
+text-v3 report matches fresh base. PR #169's additive fixture regions remain
+byte-intact; the full #181+#169 combined tree passes `moui_sun/text` 187/187
+and `tests/text_v3` 30/30 (27 base cases plus #169's 3 added cases) with report
+SHA-256 `0882024643f205d578acff3cf813ab74772d7bd2648b519872a17b3ea52189f8`.
+Official Unicode 16 grapheme conformance remains 1093/1093, checksum
+`163423ceabdfb015`, byte-identical on repeat, with the generated tables and
+grapheme rules unchanged. The verified scope remains official grapheme
+boundary conformance only; every shaping, paragraph, ICU/HarfBuzz, line-break,
+COLR/bidi completeness, physical-desktop L3, hardware GPU, timing, competitor
+parity, superiority, ADR 0084 gate, promotion, and release non-claim above
+remains in force and `TextShaping` remains `partial`.
