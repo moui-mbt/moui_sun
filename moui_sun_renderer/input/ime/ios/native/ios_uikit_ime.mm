@@ -167,9 +167,9 @@ static MouiSunIosImeTextRange *moui_ios_ime_range(NSInteger location,
 - (instancetype)initWithInitialText:(NSString *)text;
 @end
 
-@interface NSObject (MouiSunIosImeOffsetProbe)
-- (NSInteger)offsetOfPosition:(UITextPosition *)position
-            relativeToPosition:(UITextPosition *)other;
+@interface NSObject (MouiSunIosImeCharacterRectProbe)
+- (CGRect)firstRectForCharacterRange:(NSRange)range
+                         actualRange:(NSRangePointer)actualRange;
 @end
 
 @implementation MouiSunIosImeProofResponder
@@ -285,6 +285,16 @@ static MouiSunIosImeTextRange *moui_ios_ime_range(NSInteger location,
   if (actualRange != NULL) {
     *actualRange = range;
   }
+  return _sunFirstRect;
+}
+
+- (CGRect)firstRectForRange:(UITextRange *)range {
+  (void)range;
+  return _sunFirstRect;
+}
+
+- (CGRect)caretRectForPosition:(UITextPosition *)position {
+  (void)position;
   return _sunFirstRect;
 }
 
@@ -535,18 +545,45 @@ static NSRange moui_ios_ime_range_offsets(id<UITextInput> responder,
     endOffset = [(MouiSunIosImeTextPosition *)end offset];
   } else if ([responder respondsToSelector:@selector(beginningOfDocument)] &&
              [responder
-             respondsToSelector:@selector(offsetOfPosition:
-                                          relativeToPosition:)]) {
+             respondsToSelector:@selector(offsetFromPosition:toPosition:)]) {
     UITextPosition *base = responder.beginningOfDocument;
     if (base != nil) {
-      location = [responder offsetOfPosition:start relativeToPosition:base];
-      endOffset = [responder offsetOfPosition:end relativeToPosition:base];
+      location = [responder offsetFromPosition:base toPosition:start];
+      endOffset = [responder offsetFromPosition:base toPosition:end];
     }
   }
   if (location < 0 || endOffset < location) {
     return NSMakeRange(NSNotFound, 0);
   }
   return NSMakeRange(location, endOffset - location);
+}
+
+static CGRect moui_ios_ime_first_rect_for_character_range(
+    id<UITextInput> responder, NSRange range, NSRange *actual_range) {
+  if (actual_range != NULL) {
+    *actual_range = NSMakeRange(NSNotFound, 0);
+  }
+  if (responder == nil || range.location == NSNotFound) {
+    return CGRectZero;
+  }
+  BOOL has_macos_style_selector =
+      [responder respondsToSelector:@selector(firstRectForCharacterRange:
+                                              actualRange:)];
+  if (has_macos_style_selector) {
+    NSRange actual = NSMakeRange(NSNotFound, 0);
+    CGRect rect = [responder firstRectForCharacterRange:range
+                                            actualRange:&actual];
+    if (actual_range != NULL) {
+      *actual_range = actual;
+    }
+    return rect;
+  }
+  UITextRange *text_range = moui_ios_ime_range(range.location, range.length);
+  CGRect rect = [responder firstRectForRange:text_range];
+  if (actual_range != NULL) {
+    *actual_range = range;
+  }
+  return rect;
 }
 
 @interface MouiSunIosImeBridge : NSObject {
@@ -584,6 +621,8 @@ static NSRange moui_ios_ime_range_offsets(id<UITextInput> responder,
           selectedStart:(int32_t)selectedStart
              selectedEnd:(int32_t)selectedEnd;
 - (NSDictionary *)queryObservation;
+ (CGRect)firstRectForCharacterRange:(NSRange)range
+                         actualRange:(NSRangePointer)actualRange;
 @end
 
 @implementation MouiSunIosImeBridge
@@ -627,13 +666,25 @@ static NSRange moui_ios_ime_range_offsets(id<UITextInput> responder,
   responder = (id<UITextInput>)responderHandle;
   attached = YES;
   NSRange actual = NSMakeRange(NSNotFound, 0);
-  lastFirstRect =
-      [responder firstRectForCharacterRange:NSMakeRange(0, 1)
-                                actualRange:&actual];
+  lastFirstRect = moui_ios_ime_first_rect_for_character_range(
+      responder, NSMakeRange(0, 1), &actual);
   lastActualRange = actual;
   [self recordReason:@"UIKit UITextInput responder attached; bridge allocation "
                     @"and protocol calls are in-process only"];
   return YES;
+}
+
+- (CGRect)firstRectForCharacterRange:(NSRange)range
+                         actualRange:(NSRangePointer)actualRange {
+  NSRange actual = NSMakeRange(NSNotFound, 0);
+  CGRect rect = moui_ios_ime_first_rect_for_character_range(
+      responder, range, &actual);
+  if (actualRange != NULL) {
+    *actualRange = actual;
+  }
+  lastFirstRect = rect;
+  lastActualRange = actual;
+  return rect;
 }
 
 - (BOOL)detachResponder {
@@ -772,9 +823,8 @@ static NSRange moui_ios_ime_range_offsets(id<UITextInput> responder,
     case MOUI_IME_IOS_RAW_FIRST_RECT: {
       NSRange actual = NSMakeRange(NSNotFound, 0);
       lastFirstRect =
-          [responder firstRectForCharacterRange:NSMakeRange(0, 1)
-                                    actualRange:&actual];
-      lastActualRange = actual;
+          [self firstRectForCharacterRange:NSMakeRange(0, 1)
+                               actualRange:&actual];
       mappedFirstRectCount += 1;
       break;
     }
@@ -793,11 +843,8 @@ static NSRange moui_ios_ime_range_offsets(id<UITextInput> responder,
 
 - (NSDictionary *)queryObservation {
   NSRange actual = NSMakeRange(NSNotFound, 0);
-  lastFirstRect =
-      responder == nil
-          ? CGRectZero
-          : [responder firstRectForCharacterRange:NSMakeRange(0, 1)
-                                     actualRange:&actual];
+  lastFirstRect = [self firstRectForCharacterRange:NSMakeRange(0, 1)
+                                       actualRange:&actual];
   if (responder != nil) {
     lastActualRange = actual;
   }
@@ -947,7 +994,7 @@ extern "C" int32_t moui_ios_ime_native_attach(uint64_t handle,
     if (bridge == nil) {
       return MOUI_IME_UNAVAILABLE;
     }
-    id responder = (id)(__bridge void *)(uintptr_t)responder_handle;
+    id responder = (__bridge id)(void *)(uintptr_t)responder_handle;
     return [bridge attachResponder:responder] ? MOUI_IME_OK
                                               : MOUI_IME_UNAVAILABLE;
   }
