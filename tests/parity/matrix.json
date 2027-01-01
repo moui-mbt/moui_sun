@@ -824,6 +824,12 @@
       "name": "checked-in macOS NSAccessibility, Windows UIA, and Linux AT-SPI2 build/link scripts with explicit SKIP on unavailable SDK or runtime",
       "note": "Compile/link and deterministic-engine route evidence only; native runtime probes, accessibility inspectors, and screen readers remain unobserved."
     },
+    "sun-a11y-macos-delivered-events": {
+      "kind": "ci",
+      "ref": "scripts/macos-accessibility-events/macos-accessibility-events-probe.mjs",
+      "name": "standalone macOS NSAccessibility delivered announcement/focus probe against the shared pure-C engine and checked-in adapter shim",
+      "note": "PR #178 first-head CI run 53137350639 macOS job 164547108800 observed build/link pass and two exit-0 runtime runs at stage window-session with explicit SKIP because NSApplication could not establish a visible key NSWindow; normalized reports carry skip boundary macos-nsaccessibility-adapter-delivered-events-not-observed-on-host with null observation/checksum/event fields and false claims. No observer registration, callback event, payload, provenance, callback error, delivered notification, screen-reader delivery, inspector observation, OS focus, physical-desktop L3, parity, timing, gate pass, or superiority is claimed."
+    },
     "sun-ime-core": {
       "kind": "test",
       "ref": "tests/ime_proof/main.mbt",
@@ -902,14 +908,16 @@
       "sun-a11y-host-engine",
       "sun-a11y-hosts",
       "sun-a11y-host-proof",
-      "sun-a11y-desktop-routes"
+      "sun-a11y-desktop-routes",
+      "sun-a11y-macos-delivered-events"
     ],
     "documentation": "docs/accessibility.md",
     "evidenceBoundary": "compile-link-and-deterministic-host-engine-not-native-runtime-inspector-or-screen-reader",
     "gaps": [
       "No platform accessibility-inspector or screen-reader interaction has been observed.",
       "No mobile accessibility bridges exist yet (iOS UIKit, Android accessibility APIs, HarmonyOS ArkUI).",
-      "Announcement and focus behavior is limited to what the desktop shims compiled/tested."
+      "Announcement and focus behavior is limited to what the desktop shims compiled/tested.",
+      "The standalone macOS delivered-events probe compiled/linked on hosted macOS PR CI, but both runs emitted explicit window-session SKIPs with null observer/event fields; observer-delivered announcement/focus callbacks, payload, element provenance, callback errors, and observer registration remain unobserved."
     ]
   },
   "imeEvidence": {

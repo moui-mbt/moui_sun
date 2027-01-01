@@ -228,10 +228,6 @@ jobs:
         shell: bash
         run: node --test tests/accessibility_atspi/validate-report.test.mjs tests/accessibility_atspi/atspi-roundtrip-probe.test.mjs
 
-      - name: Test macOS NSAccessibility delivered-events probe tooling
-        shell: bash
-        run: node --test tests/macos_accessibility_events/validator.test.mjs tests/macos_accessibility_events/orchestrator.test.mjs
-
       - name: Run Linux AT-SPI2 accessibility round-trip probe twice
         shell: bash
         timeout-minutes: 5

@@ -1,7 +1,9 @@
 # Sun Competitive Evidence Matrix
 
 Observed **2026-12-22** in Asia/Shanghai (Rune and paired Sun/Skia updates
-2026-12-27; GPUI paired llvmpipe timing update 2026-12-30). This document records what can be
+2026-12-27; GPUI paired llvmpipe timing update 2026-12-30; standalone macOS
+NSAccessibility delivered-events probe compile/link and honest SKIP update
+2027-01-01). This document records what can be
 proved from official repositories, pinned documentation, release metadata, and
 checked-in local commands. It is not a leaderboard, and a matrix cell is not a
 claim that one framework is better than another. It separates source-pinned
@@ -121,7 +123,7 @@ state the missing evidence rather than borrowing another platform's proof.
 | Web/WASM | **verified** [mygo-web] | **verified** [nsgo-platforms] | **partial** [cpui-browser] | **verified** [gpui-platforms] | **partial** [rune-web], [rune-architecture], [rune-readme] | **partial** [sun-browser-smoke], [sun-web-scope], [sun-webgpu-probe], [sun-webgpu-presentation-probe] |
 | Custom renderer/GPU backend policy | **verified** [mygo-renderer] | **partial** [nsgo-gpu], [nsgo-native-layers] | **verified** [cpui-renderer], [cpui-design] | **verified** [gpui-platforms] | **verified** [rune-architecture], [rune-gpu-source] | **verified** [sun-backend], [sun-gpu-presentation-contract], [sun-gpu-presentation-linux-proof], [sun-gpu-presentation-windows-proof], [sun-gpu-presentation-validator] |
 | Text shaping | **verified** [mygo-text] | **verified** [nsgo-text] | **verified** [cpui-text] | **verified** [gpui-text] | **verified** [rune-architecture], [rune-docs], [rune-text-source] | **partial** [sun-text-catalog], [sun-text-conformance], [sun-text-v2], [sun-text-v3], [sun-text-shaping-contract], [sun-text-shaping-scripted], [sun-text-shaping-linux], [sun-text-shaping-macos], [sun-text-shaping-windows] |
-| Accessibility | **verified** [mygo-a11y] | **partial** [nsgo-a11y], [nsgo-a11y-yaml] | **verified** [cpui-a11y], [cpui-design] | **verified** [gpui-a11y], [gpui-a11y-example] | **verified** [rune-docs], [rune-architecture], [rune-ios], [rune-android], [rune-web], [rune-cargo] | **partial** [sun-a11y-core], [sun-a11y-proof], [sun-a11y-hosts], [sun-a11y-host-proof], [sun-a11y-linux-route] |
+| Accessibility | **verified** [mygo-a11y] | **partial** [nsgo-a11y], [nsgo-a11y-yaml] | **verified** [cpui-a11y], [cpui-design] | **verified** [gpui-a11y], [gpui-a11y-example] | **verified** [rune-docs], [rune-architecture], [rune-ios], [rune-android], [rune-web], [rune-cargo] | **partial** [sun-a11y-core], [sun-a11y-proof], [sun-a11y-hosts], [sun-a11y-host-proof], [sun-a11y-linux-route], [sun-a11y-macos-delivered-events] |
 | Input/IME | **verified** [mygo-ime] | **verified** [nsgo-ime] | **verified** [cpui-ime] | **verified** [gpui-input] | **verified** [rune-docs], [rune-ios], [rune-android], [rune-architecture] | **partial** [sun-ime-core], [sun-ime-hosts], [sun-ime-desktop-routes], [sun-ime-macos-smoke], [sun-ime-smoke] |
 | Image loading | **verified** [mygo-images] | **verified** [nsgo-images] | **verified** [cpui-images] | **verified** [gpui-images], [gpui-image-example] | **verified** [rune-architecture], [rune-image-source], [rune-cargo] | **verified** [sun-images] |
 | Layer/compositing | **verified** [mygo-layers] | **partial** [nsgo-native-layers] | **partial** [cpui-offscreen], [cpui-layer-source] | **verified** [gpui-scene] | **verified** [rune-architecture], [rune-docs], [rune-paint-source], [rune-compose-source] | **verified** [sun-layers], [sun-golden] |
@@ -432,6 +434,19 @@ and release boundary.
 | Image loading | `moui_sun_renderer/renderer_image_codec_test.mbt` and `renderer_image_retry_test.mbt`; historical merged-main CI run `50534867927` at `f3d0b75` observed provider tests 186/186 pass for CPU codec/retry/lifecycle coverage; historical pre-rebase PR #37 CI run `50657952269` at code commit `0c82cbd` on old base `c576cfb` re-observed provider tests 186/186 on Linux (job `156314066959`), Windows (job `156314066876`), and macOS (job `156314066970`) on that pre-rebase tree only. PR #37 later merged as `af2812dbe7091ba88bd418297c32b64d556a9c62` after final rebased head `915d74415722ac4daa990a36b8f1c1a3c9488df0` passed PR CI run `50794680033` and merged-main CI run `50950272739`. CPU image-loading evidence only, not GPU image parity | `verified` |
 | Layer/compositing | `checks/capabilities.json` marks `LayerCompositing` supported; renderer tests and `tests/golden` (historical merged-main CI run `50534867927` at `f3d0b75` observed 4/4 on Linux, Windows, and macOS) cover layers, masks, blends, filters, caching, and deterministic pixels. Historical pre-rebase PR #37 CI run `50657952269` at code commit `0c82cbd` on old base `c576cfb` re-observed native core 1030/1030 on Linux, 1018/1018 on macOS and Windows, and golden 4/4 across all three desktop jobs on that pre-rebase tree only; PR #37 later merged as `af2812dbe7091ba88bd418297c32b64d556a9c62` after final rebased head `915d74415722ac4daa990a36b8f1c1a3c9488df0` passed PR CI run `50794680033` and merged-main CI run `50950272739`. | `verified` |
 | API/release status | Released tag `0.12.2` points to commit `dd47a89`; GitHub release `MoUI-Sun 0.12.2` is live at `https://github.com/moui-mbt/moui_sun/releases/tag/0.12.2`, published `2026-12-31T10:13:41Z`. Both public modules and the renderer/core pin pair are released at `0.12.2` over the released `0.12.1` baseline with the MoUI pin unchanged at the already-published registry release `wzzc-dev/moui@0.11.3`; the previous `0.12.1` release used the exact registry dependency `wzzc-dev/moui@0.11.3` unchanged at that release; owner approval for `0.12.2` was recorded 2026-12-31. Registry verification on 2026-12-31 via `moon search` reports `wzzc-dev/moui_sun@0.12.2` and `wzzc-dev/moui_sun_renderer@0.12.2`; a clean temporary consumer resolved both exact modules with no local path override and passed `moon check --target native` and `moon test --target native`. `checks/release-modules.json`, the maturity scorecard, release closure `17/17`, and readiness `46/46` validate the released state with `publicationClaimed: true`. Main CI run `52941214890` at commit `dd47a89` passed all six jobs; local `scripts/check-release.sh --full` passed 32 checks with 2 explicit SKIP. API stability remains `partial` because the release is pre-1.0 and makes no stable-API claim; no partial or unknown capability is promoted | `partial` |
+
+The accessibility cell also cites `[sun-a11y-macos-delivered-events]`.
+On 2027-01-01, PR #178 first-head CI run `53137350639` macOS job
+`164547108800` compiled and linked the standalone macOS NSAccessibility
+delivered-events probe against the shared pure-C engine and checked-in
+adapter shim; the adapter announcement priority mapping was corrected to
+public AppKit constants. Both runtime runs exited 0 at stage `window-session`
+with an explicit SKIP because `NSApplication` could not establish a visible
+key `NSWindow`, and normalized reports carried null observer/event fields with
+all claims false; no delivered announcement/focus callback, observer
+registration, payload, provenance, callback error, screen-reader delivery,
+inspector observation, OS focus, physical-desktop L3, parity, timing, gate
+pass, or superiority is claimed. Accessibility remains `partial`.
 
 The local baseline commands are:
 
@@ -757,6 +772,8 @@ command, and a test or case name.
 - `sun-a11y-linux-route` — `local` — `scripts/accessibility-desktop/build-linux.sh`; `bash scripts/accessibility-desktop/build-linux.sh`; historical merged-main CI run `50534867927` observed build/link pass for all three desktop adapters, Linux AT-SPI2 shim compile/link, `183/183` host-engine checks, and runtime probes: macOS/Windows code `1` available without inspector or screen reader, Linux code `2` unavailable because `atspi_init` returned 2; historical pre-rebase PR #37 CI run `50657952269` at code commit `0c82cbd` on old base `c576cfb` re-observed runtime probes macOS/Windows code `1` available without inspector or screen reader and Linux code `2` unavailable because `atspi_init` returned 2 on that pre-rebase tree only; PR #37 later merged as `af2812dbe7091ba88bd418297c32b64d556a9c62` after final head `915d74415722ac4daa990a36b8f1c1a3c9488df0` passed PR CI run `50794680033` and merged-main CI run `50950272739`; compile/link and deterministic-route evidence only, not inspector, screen-reader, or physical-desktop L3 proof
 - `sun-release` — `local` — `checks/release-modules.json`; `node --test tools/validate-release-closure.test.mjs`; test `the checked-in lab satisfies the release closure`; released tag `0.12.1` at commit `ba116e7`, GitHub release `MoUI-Sun 0.12.1` live at `https://github.com/moui-mbt/moui_sun/releases/tag/0.12.1` published `2026-12-30T16:08:54Z`, both modules `wzzc-dev/moui_sun` and `wzzc-dev/moui_sun_renderer` at `0.12.1` over the released `0.12.0` baseline, renderer core pin `0.12.1`, unchanged registry dependency `wzzc-dev/moui@0.11.3`, release status `released`, and `publicationClaimed: true`; owner approval recorded 2026-12-30; registry verification on 2026-12-30 via `moon search` with clean consumer resolution and native check; main CI run `52784317960` passed all six jobs; local full gate 32 checks with 2 explicit SKIP, closure `16/16`, readiness `46/46`; historical main CI run `50534867927` Linux job `155929363786` observed the prior `0.11.0` tree's release closure `13/13` and release readiness `11/11` pass
 
+- `sun-a11y-macos-delivered-events` — `local` — `scripts/macos-accessibility-events/macos-accessibility-events-probe.mjs`; `bash scripts/macos-accessibility-events/build-macos.sh && node scripts/macos-accessibility-events/macos-accessibility-events-probe.mjs --out artifacts/macos-accessibility-events --runs 2 --binary artifacts/macos-accessibility-events/build/macos-accessibility-events-probe-macos && node scripts/macos-accessibility-events/validate-report.mjs artifacts/macos-accessibility-events/report.json --repeat artifacts/macos-accessibility-events/repeat-report.json --summary artifacts/macos-accessibility-events/summary.json`; tests include macOS adapter announcement priority constants mapping to public AppKit priority values and strict delivered-event validator/runner positive and negative fixtures; PR #178 first-head CI run `53137350639` macOS job `164547108800` at head `4bf772618c51f02566fe9cfae7fa0852a11473ba` base `acc9bb467b2064b569204d518ddd2aa26f5c18e0` observed build/link pass for the shared engine, checked-in macOS shim, and observer harness, and both probe runs exited 0 at stage `window-session` with explicit reason `SKIP: NSApplication could not establish a visible key NSWindow (app.keyWindow match=false, window.isKeyWindow=false, window.isVisible=true) in the macOS GUI session/WindowServer context within the bounded activation budget`; normalized reports and summary carry skip boundary `macos-nsaccessibility-adapter-delivered-events-not-observed-on-host`, null observation/checksum/event fields, repeat stability over identical skip facts, false claims, window created/closed, adapter/engine/observer not created, and zero retained elements; not delivered announcement/focus, not VoiceOver or another screen reader, not Accessibility Inspector/XCTest, not OS keyboard focus, not physical-desktop L3, not parity, timing, gate pass, or superiority
+
 ## Remaining Unknowns
 
 - Competitor performance evidence is now merged, but only in bounded,
@@ -796,7 +813,14 @@ command, and a test or case name.
   code `2` unavailable because `atspi_init` returned 2. No accessibility inspector or screen-reader
   interaction has been observed, announcement/focus behavior is limited to
   compiled/tested routes, and iOS UIKit, Android accessibility, and HarmonyOS
-  ArkUI bridges remain future work.
+  ArkUI bridges remain future work. On 2027-01-01, the standalone macOS
+  NSAccessibility delivered-events probe compiled and linked against the shared
+  engine and checked-in shim in PR #178 CI run `53137350639`; both runs emitted
+  the explicit `window-session` SKIP with null observer/event fields, so
+  observer-delivered announcement/focus notifications, payload,
+  retained-element provenance, observer registration facts, and callback
+  errors remain unobserved until a repeat-identical passed macOS CI pair is
+  recorded.
 - MoUI/Sun IME is `partial`: the portable composition core, shared pure-C host
   engine, and checked-in macOS AppKit `NSTextInputClient`, Windows IMM32/WndProc,
   and Linux GTK IM context adapter routes build and test in CI with explicit

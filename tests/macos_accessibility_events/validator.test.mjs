@@ -192,6 +192,15 @@ test("announcement message and priority mismatches fail closed", () => {
   });
   assert.equal(invalid(validateMacosAccessibilityEventsRawReport(rawWithObservation(priority))), true);
 
+  const legacyFloatPriority = mutateObservation(observation => {
+    observation.deliveredEvents.events[0].payload.priorityValue = 0.5;
+    observation.deliveredEvents.events[0].payload.priorityLevel = "medium";
+  });
+  assert.equal(
+    invalid(validateMacosAccessibilityEventsRawReport(rawWithObservation(legacyFloatPriority))),
+    true,
+  );
+
   const badLevel = mutateObservation(observation => {
     observation.deliveredEvents.events[0].payload.priorityLevel = "low";
   });

@@ -706,15 +706,16 @@
         },
         "accessibility": {
           "status": "partial",
-          "observedAt": "2026-12-21",
-          "evidenceCheckedAt": "2026-12-21",
-          "note": "At merged main f3d0b7506622a66a8ea6f0bdf5d1a69954c45c7f, the portable accessibility core sits beneath checked-in macOS NSAccessibility, Windows UIA COM, and Linux AT-SPI2 D-Bus adapter packages over a shared deterministic pure-C host engine. Historical merged-main CI run 50534867927 observed build/link pass for all three desktop adapters, host-engine 183/183, adapter/seam suites 14/14, and two byte-identical 60/60 host-proof runs (Linux job 155929363786, macOS job 155929363850, Windows job 155929363640), with runtime probes macOS/Windows code 1 available without inspector or screen reader and Linux code 2 unavailable because atspi_init returned 2. Historical pre-rebase PR #37 CI run 50657952269 at code commit 0c82cbd492edaf9e7bcb0fdbbcf0a4dbd75d01b3 on old base c576cfb9825f0cc7c89a1bb74370e77d465a2a3c observed all jobs pass on that pre-rebase tree only, desktop seam suites 14/14, host adapters 13/13, two byte-identical 60/60 host-proof runs on Linux, macOS, and Windows, and accessibility_proof 9/9 twice, with the same runtime probe outcomes. PR #37 merged as af2812dbe7091ba88bd418297c32b64d556a9c62 after final rebased head 915d74415722ac4daa990a36b8f1c1a3c9488df0 passed PR CI run 50794680033 and merged-main CI run 50950272739; the recorded accessibility counts remain the historical observations. Evidence remains partial: no accessibility inspector or screen-reader interaction has been observed, no physical-desktop L3 or screen-reader certification is claimed, announcement/focus behavior is limited to compiled/tested routes, and iOS UIKit, Android accessibility, and HarmonyOS ArkUI bridges remain future work.",
+          "observedAt": "2027-01-01",
+          "evidenceCheckedAt": "2027-01-01",
+          "note": "At merged main f3d0b7506622a66a8ea6f0bdf5d1a69954c45c7f, the portable accessibility core sits beneath checked-in macOS NSAccessibility, Windows UIA COM, and Linux AT-SPI2 D-Bus adapter packages over a shared deterministic pure-C host engine. Historical merged-main CI run 50534867927 observed build/link pass for all three desktop adapters, host-engine 183/183, adapter/seam suites 14/14, and two byte-identical 60/60 host-proof runs (Linux job 155929363786, macOS job 155929363850, Windows job 155929363640), with runtime probes macOS/Windows code 1 available without inspector or screen reader and Linux code 2 unavailable because atspi_init returned 2. Historical pre-rebase PR #37 CI run 50657952269 at code commit 0c82cbd492edaf9e7bcb0fdbbcf0a4dbd75d01b3 on old base c576cfb9825f0cc7c89a1bb74370e77d465a2a3c observed all jobs pass on that pre-rebase tree only, desktop seam suites 14/14, host adapters 13/13, two byte-identical 60/60 host-proof runs on Linux, macOS, and Windows, and accessibility_proof 9/9 twice, with the same runtime probe outcomes. PR #37 merged as af2812dbe7091ba88bd418297c32b64d556a9c62 after final rebased head 915d74415722ac4daa990a36b8f1c1a3c9488df0 passed PR CI run 50794680033 and merged-main CI run 50950272739; the recorded accessibility counts remain the historical observations. Evidence remains partial: no accessibility inspector or screen-reader interaction has been observed, no physical-desktop L3 or screen-reader certification is claimed, announcement/focus behavior is limited to compiled/tested routes, and iOS UIKit, Android accessibility, and HarmonyOS ArkUI bridges remain future work. On 2027-01-01, PR #178 first-head CI run 53137350639 (macOS job 164547108800, head 4bf772618c51f02566fe9cfae7fa0852a11473ba, base acc9bb467b2064b569204d518ddd2aa26f5c18e0) compiled and linked the standalone macOS NSAccessibility delivered-events probe against the shared engine and checked-in adapter shim, and the adapter announcement priority mapping was corrected to public AppKit constants; both runtime runs exited 0 at stage window-session with explicit SKIP because NSApplication could not establish a visible key NSWindow, with null observer/event fields. No observer registration, delivered announcement/focus callback, payload, provenance, callback error, screen-reader delivery, inspector observation, OS focus, physical-desktop L3, parity, timing, gate pass, or ranking is claimed by this skip.",
           "evidence": [
             "sun-a11y-core",
             "sun-a11y-proof",
             "sun-a11y-hosts",
             "sun-a11y-host-proof",
-            "sun-a11y-linux-route"
+            "sun-a11y-linux-route",
+            "sun-a11y-macos-delivered-events"
           ]
         },
         "inputIme": {
@@ -1652,6 +1653,19 @@
       "testCount": "183/183 engine checks",
       "boundary": "compile-link-and-deterministic-engine-only-not-runtime-inspector-or-screen-reader",
       "supports": "Historical merged-main CI run 50534867927 at f3d0b7506622a66a8ea6f0bdf5d1a69954c45c7f observed Linux compile/link and deterministic engine route evidence, with macOS/Windows build/link pass and historical runtime probes code 1 available without inspector or screen reader; Linux runtime probe is code 2 unavailable (atspi_init returned 2). Historical pre-rebase PR #37 CI run 50657952269 re-observed the probes at code head 0c82cbd492edaf9e7bcb0fdbbcf0a4dbd75d01b3 only; PR #37 later merged as af2812dbe7091ba88bd418297c32b64d556a9c62 after final rebased head 915d74415722ac4daa990a36b8f1c1a3c9488df0 passed PR CI run 50794680033 and merged-main CI run 50950272739. Desktop routes remain partial, and no inspector, screen-reader, physical-desktop L3, or mobile bridge has been observed."
+    },
+    "sun-a11y-macos-delivered-events": {
+      "sourceKind": "local",
+      "path": "scripts/macos-accessibility-events/macos-accessibility-events-probe.mjs",
+      "command": "bash scripts/macos-accessibility-events/build-macos.sh && node scripts/macos-accessibility-events/macos-accessibility-events-probe.mjs --out artifacts/macos-accessibility-events --runs 2 --binary artifacts/macos-accessibility-events/build/macos-accessibility-events-probe-macos && node scripts/macos-accessibility-events/validate-report.mjs artifacts/macos-accessibility-events/report.json --repeat artifacts/macos-accessibility-events/repeat-report.json --summary artifacts/macos-accessibility-events/summary.json",
+      "test": "macOS adapter announcement priority constants map to public AppKit priority values; strict delivered-event validator and runner fixtures reject malformed, missing, duplicate, unexpected, mismatched, callback-error, unsupported-pass, and non-stable report pairs",
+      "observedAt": "2027-01-01",
+      "commit": "4bf772618c51f02566fe9cfae7fa0852a11473ba",
+      "ciRun": 53137350639,
+      "ciJob": 164547108800,
+      "testCount": "Node tooling 52/52 locally; macOS probe build/link passed and both runs exited 0 with explicit window-session SKIP and null event fields",
+      "boundary": "macos-nsaccessibility-adapter-delivered-events-not-observed-on-host",
+      "supports": "PR #178 first-head PR CI run 53137350639 macOS job 164547108800 compiled/linked the shared pure-C engine, checked-in macOS NSAccessibility shim, and observer harness against AppKit/Foundation/ApplicationServices/CoreGraphics. The build report passed. Both probe runs emitted the explicit window-session SKIP because NSApplication could not establish a visible key NSWindow (app.keyWindow match=false, window.isKeyWindow=false, window.isVisible=true); normalized reports had null observation/checksum/event fields, all claims false, adapter/engine/observer not created, window created/closed, and zero retained elements. No delivered announcement/focus observer event, observer registration, payload, element provenance, callback error, screen-reader delivery, inspector observation, OS focus, physical-desktop L3, parity, timing, gate pass, or superiority is claimed."
     },
     "gpui-paired-timing": {
       "sourceKind": "local",
