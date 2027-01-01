@@ -556,9 +556,12 @@ test("probe bounds and prioritizes composition selection while accumulating rest
   const selectEnd = source.indexOf("void PumpRunLoop(NSTimeInterval seconds) {", selectStart);
   assert.ok(selectStart >= 0 && selectEnd > selectStart);
   const selectBody = source.slice(selectStart, selectEnd);
-  assert.match(selectBody, /result\.attempt\.selectStatus = TISSelectInputSource\(target\);/);
+  assert.match(
+    selectBody,
+    /result\.attempt\.selectStatus = TISSelectInputSource\(selectableTarget\);/,
+  );
   assert.match(selectBody, /PumpRunLoop\(kSelectionVerificationPumpSeconds\);/);
-  assert.equal((selectBody.match(/PumpRunLoop\(/g) || []).length, 1);
+  assert.equal((selectBody.match(/PumpRunLoop\(/g) || []).length, 2);
   assert.doesNotMatch(selectBody, /\b(?:for|while)\s*\(/);
 
   const detailStart = source.indexOf(
@@ -570,6 +573,77 @@ test("probe bounds and prioritizes composition selection while accumulating rest
   assert.match(detailBody, /attempt\.sourceId/);
   assert.match(detailBody, /attempt\.selectStatus/);
   assert.match(detailBody, /attempt\.selectedVerified/);
+});
+
+test("probe selects and restores through the enabled selectable TIS list", () => {
+  const source = fs.readFileSync(PROBE_SOURCE, "utf8");
+
+  const finishStart = source.indexOf("SourceFinish FinishSourceState(");
+  const finishEnd = source.indexOf("struct SelectionResult {", finishStart);
+  assert.ok(finishStart >= 0, "probe must define FinishSourceState");
+  assert.ok(finishEnd > finishStart, "FinishSourceState must precede SelectionResult");
+  const finishBody = source.slice(finishStart, finishEnd);
+  assert.match(
+    finishBody,
+    /CFArrayRef list = TISCreateInputSourceList\(nullptr, false\);/,
+    "restoring the original source must select from the enabled list",
+  );
+  assert.match(
+    finishBody,
+    /CFArrayRef disableList = TISCreateInputSourceList\(nullptr, true\);/,
+    "disabling probe-enabled sources must still use the all-installed list",
+  );
+  assert.match(
+    finishBody,
+    /TISSelectInputSource\(target\)/,
+  );
+
+  const selectStart = source.indexOf("SelectionResult SelectCandidate(");
+  const selectEnd = source.indexOf(
+    "void PumpRunLoop(NSTimeInterval seconds) {",
+    selectStart,
+  );
+  assert.ok(selectStart >= 0, "probe must define SelectCandidate");
+  assert.ok(selectEnd > selectStart, "SelectCandidate must precede PumpRunLoop definition");
+  const selectBody = source.slice(selectStart, selectEnd);
+  assert.match(
+    selectBody,
+    /CFArrayRef installedList = TISCreateInputSourceList\(nullptr, true\);/,
+    "enable telemetry must enumerate installed sources including disabled modes",
+  );
+  assert.match(
+    selectBody,
+    /CFArrayRef enabledBeforeList =\s*TISCreateInputSourceList\(nullptr, false\);/,
+    "pre-enable enabled state must use the selectable list",
+  );
+  assert.match(
+    selectBody,
+    /CFArrayRef selectableList =\s*TISCreateInputSourceList\(nullptr, false\);/,
+    "selection must re-enumerate enabled selectable sources",
+  );
+  assert.match(
+    selectBody,
+    /result\.attempt\.selectStatus = TISSelectInputSource\(selectableTarget\);/,
+    "TISSelectInputSource must receive the enabled-list handle",
+  );
+  assert.doesNotMatch(
+    selectBody,
+    /TISSelectInputSource\(target\)/,
+    "the all-installed handle must not be passed to TISSelectInputSource",
+  );
+  assert.match(
+    selectBody,
+    /absent from fresh enabled\/selectable TIS enumeration after/,
+  );
+  assert.match(
+    selectBody,
+    /result\.attempt\.selectedVerified =\s*result\.attempt\.selectStatus == 0/,
+  );
+  assert.doesNotMatch(
+    selectBody,
+    /\b(?:for|while)\s*\(/,
+    "selection retries are bounded by the outer deterministic candidate loop",
+  );
 });
 
 test("normalization rejects a raw passed reason that is not pinned", () => {

@@ -1222,7 +1222,7 @@ SourceFinish FinishSourceState(
   finish.restored.previousSourceId = original.sourceId;
   finish.restored.hasPreviousModeId = original.hasModeId;
   finish.restored.previousModeId = original.modeId;
-  CFArrayRef list = TISCreateInputSourceList(nullptr, true);
+  CFArrayRef list = TISCreateInputSourceList(nullptr, false);
   if (list != nullptr) {
     TISInputSourceRef target = FindSourceRef(list, original.sourceId);
     if (target != nullptr) {
@@ -1296,24 +1296,35 @@ SelectionResult SelectCandidate(const SourceDescriptor& candidate,
   result.attempt.modeId = candidate.modeId;
   result.attempt.hasParentId = candidate.hasParentId;
   result.attempt.parentId = candidate.parentId;
-  CFArrayRef list = TISCreateInputSourceList(nullptr, true);
-  TISInputSourceRef target =
-      list == nullptr ? nullptr : FindSourceRef(list, candidate.sourceId);
+  CFArrayRef installedList = TISCreateInputSourceList(nullptr, true);
+  TISInputSourceRef target = installedList == nullptr
+                                 ? nullptr
+                                 : FindSourceRef(installedList,
+                                                 candidate.sourceId);
   if (target == nullptr) {
     result.attempt.detail =
         "TISSelectInputSource not attempted: selected source " +
         candidate.sourceId +
-        " absent from fresh TIS enumeration";
-    if (list != nullptr) {
-      CFRelease(list);
+        " absent from fresh all-installed TIS enumeration";
+    if (installedList != nullptr) {
+      CFRelease(installedList);
     }
     return result;
   }
+  CFArrayRef enabledBeforeList =
+      TISCreateInputSourceList(nullptr, false);
+  bool targetEnabledBefore =
+      FindSourceRef(enabledBeforeList, candidate.sourceId) != nullptr;
+  bool parentEnabledBefore =
+      candidate.hasParentId &&
+      FindSourceRef(enabledBeforeList, candidate.parentId) != nullptr;
   if (candidate.hasParentId) {
-    TISInputSourceRef parent = FindSourceRef(list, candidate.parentId);
+    TISInputSourceRef parent =
+        FindSourceRef(installedList, candidate.parentId);
     if (parent != nullptr) {
       result.attempt.parentWasEnabled =
-          CfPropertyBoolean(parent, kTISPropertyInputSourceIsEnabled);
+          CfPropertyBoolean(parent, kTISPropertyInputSourceIsEnabled) ||
+          parentEnabledBefore;
       if (!result.attempt.parentWasEnabled) {
         result.attempt.parentEnableAttempted = true;
         result.attempt.hasParentEnableStatus = true;
@@ -1325,7 +1336,8 @@ SelectionResult SelectCandidate(const SourceDescriptor& candidate,
     }
   }
   result.attempt.modeWasEnabled =
-      CfPropertyBoolean(target, kTISPropertyInputSourceIsEnabled);
+      CfPropertyBoolean(target, kTISPropertyInputSourceIsEnabled) ||
+      targetEnabledBefore;
   if (!result.attempt.modeWasEnabled) {
     result.attempt.modeEnableAttempted = true;
     result.attempt.hasModeEnableStatus = true;
@@ -1334,11 +1346,38 @@ SelectionResult SelectCandidate(const SourceDescriptor& candidate,
       result.enabledByProbe.push_back(candidate.sourceId);
     }
   }
+  if (enabledBeforeList != nullptr) {
+    CFRelease(enabledBeforeList);
+  }
+  PumpRunLoop(kSelectionVerificationPumpSeconds);
+  CFArrayRef selectableList =
+      TISCreateInputSourceList(nullptr, false);
+  TISInputSourceRef selectableTarget =
+      selectableList == nullptr
+          ? nullptr
+          : FindSourceRef(selectableList, candidate.sourceId);
+  if (selectableTarget == nullptr) {
+    result.attempt.detail =
+        "TISSelectInputSource not attempted: selected source " +
+        candidate.sourceId +
+        " absent from fresh enabled/selectable TIS enumeration after "
+        "bounded enable pump";
+    if (installedList != nullptr) {
+      CFRelease(installedList);
+    }
+    if (selectableList != nullptr) {
+      CFRelease(selectableList);
+    }
+    return result;
+  }
   result.attempt.selectAttempted = true;
   result.attempt.hasSelectStatus = true;
-  result.attempt.selectStatus = TISSelectInputSource(target);
-  if (list != nullptr) {
-    CFRelease(list);
+  result.attempt.selectStatus = TISSelectInputSource(selectableTarget);
+  if (installedList != nullptr) {
+    CFRelease(installedList);
+  }
+  if (selectableList != nullptr) {
+    CFRelease(selectableList);
   }
   if (result.attempt.selectStatus == 0) {
     PumpRunLoop(kSelectionVerificationPumpSeconds);
@@ -1390,7 +1429,9 @@ std::string SelectionFailureDetail(
       result += "TISSelectInputSource OSStatus " +
                 std::to_string(attempt.selectStatus);
     } else {
-      result += "TISSelectInputSource not called; source absent from fresh enumeration";
+      result +=
+          "TISSelectInputSource not called; source absent from fresh "
+          "enabled/selectable enumeration";
     }
     result += "; selectedVerified=" +
               std::string(attempt.selectedVerified ? "true" : "false") + ")";
