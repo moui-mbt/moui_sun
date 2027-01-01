@@ -921,7 +921,8 @@ static std::vector<std::string> eventMismatches(
       if (!payloadMatchesFocus(event.payload)) {
         mismatches.push_back(
             "AXFocusedUIElementChanged payload unexpectedly carried "
-            "message/priority/userInfo facts");
+            "message/priority/userInfo facts; observedPayload=" +
+            payloadJson(event.payload));
       }
       if (!affectedMatchesFocus(event.affectedElement)) {
         mismatches.push_back(
