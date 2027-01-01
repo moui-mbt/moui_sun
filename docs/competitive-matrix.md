@@ -1,7 +1,8 @@
 # Sun Competitive Evidence Matrix
 
 Observed **2026-12-22** in Asia/Shanghai (Rune and paired Sun/Skia updates
-2026-12-27; GPUI paired llvmpipe timing update 2026-12-30). This document records what can be
+2026-12-27; GPUI paired llvmpipe timing update 2026-12-30; Linux native
+adapter event update 2027-01-01). This document records what can be
 proved from official repositories, pinned documentation, release metadata, and
 checked-in local commands. It is not a leaderboard, and a matrix cell is not a
 claim that one framework is better than another. It separates source-pinned
@@ -121,7 +122,7 @@ state the missing evidence rather than borrowing another platform's proof.
 | Web/WASM | **verified** [mygo-web] | **verified** [nsgo-platforms] | **partial** [cpui-browser] | **verified** [gpui-platforms] | **partial** [rune-web], [rune-architecture], [rune-readme] | **partial** [sun-browser-smoke], [sun-web-scope], [sun-webgpu-probe], [sun-webgpu-presentation-probe] |
 | Custom renderer/GPU backend policy | **verified** [mygo-renderer] | **partial** [nsgo-gpu], [nsgo-native-layers] | **verified** [cpui-renderer], [cpui-design] | **verified** [gpui-platforms] | **verified** [rune-architecture], [rune-gpu-source] | **verified** [sun-backend], [sun-gpu-presentation-contract], [sun-gpu-presentation-linux-proof], [sun-gpu-presentation-windows-proof], [sun-gpu-presentation-validator] |
 | Text shaping | **verified** [mygo-text] | **verified** [nsgo-text] | **verified** [cpui-text] | **verified** [gpui-text] | **verified** [rune-architecture], [rune-docs], [rune-text-source] | **partial** [sun-text-catalog], [sun-text-conformance], [sun-text-v2], [sun-text-v3], [sun-text-shaping-contract], [sun-text-shaping-scripted], [sun-text-shaping-linux], [sun-text-shaping-macos], [sun-text-shaping-windows] |
-| Accessibility | **verified** [mygo-a11y] | **partial** [nsgo-a11y], [nsgo-a11y-yaml] | **verified** [cpui-a11y], [cpui-design] | **verified** [gpui-a11y], [gpui-a11y-example] | **verified** [rune-docs], [rune-architecture], [rune-ios], [rune-android], [rune-web], [rune-cargo] | **partial** [sun-a11y-core], [sun-a11y-proof], [sun-a11y-hosts], [sun-a11y-host-proof], [sun-a11y-linux-route] |
+| Accessibility | **verified** [mygo-a11y] | **partial** [nsgo-a11y], [nsgo-a11y-yaml] | **verified** [cpui-a11y], [cpui-design] | **verified** [gpui-a11y], [gpui-a11y-example] | **verified** [rune-docs], [rune-architecture], [rune-ios], [rune-android], [rune-web], [rune-cargo] | **partial** [sun-a11y-core], [sun-a11y-proof], [sun-a11y-hosts], [sun-a11y-host-proof], [sun-a11y-linux-route], [sun-a11y-linux-native-events] |
 | Input/IME | **verified** [mygo-ime] | **verified** [nsgo-ime] | **verified** [cpui-ime] | **verified** [gpui-input] | **verified** [rune-docs], [rune-ios], [rune-android], [rune-architecture] | **partial** [sun-ime-core], [sun-ime-hosts], [sun-ime-desktop-routes], [sun-ime-macos-smoke], [sun-ime-smoke] |
 | Image loading | **verified** [mygo-images] | **verified** [nsgo-images] | **verified** [cpui-images] | **verified** [gpui-images], [gpui-image-example] | **verified** [rune-architecture], [rune-image-source], [rune-cargo] | **verified** [sun-images] |
 | Layer/compositing | **verified** [mygo-layers] | **partial** [nsgo-native-layers] | **partial** [cpui-offscreen], [cpui-layer-source] | **verified** [gpui-scene] | **verified** [rune-architecture], [rune-docs], [rune-paint-source], [rune-compose-source] | **verified** [sun-layers], [sun-golden] |
@@ -325,10 +326,24 @@ state the missing evidence rather than borrowing another platform's proof.
   and Linux code `2` unavailable because `atspi_init` returned 2. PR #37 later
   merged as `af2812dbe7091ba88bd418297c32b64d556a9c62` after final rebased head
   `915d74415722ac4daa990a36b8f1c1a3c9488df0` passed PR CI run `50794680033`
-  and merged-main CI run `50950272739`. No
-  accessibility-inspector, screen-reader, or physical-desktop L3 observation
-  exists; announcement/focus behavior is limited to what compiled/tested, and
-  iOS UIKit, Android accessibility, and HarmonyOS ArkUI remain future routes.
+  and merged-main CI run `50950272739`. A bounded local observation on
+  2027-01-01 attached Sun's checked-in Linux adapter through
+  `LinuxAccessibilityHost::new()` to the shared pure-C host engine under
+  `xvfb-run` and a private `dbus-run-session` and delivered two
+  `org.a11y.atspi.Event.Object` events to a separate listener subscribed
+  before the probe actions: `StateChanged` detail `focused` with state bitset
+  `1124079872` including focused state on
+  `/org/a11y/atspi/accessible/moui/2f46ec8fbd3e27d8`, and `Announcement` detail
+  `Sun native announcement ready` with polite `live=1` on
+  `/org/a11y/atspi/accessible/moui/63407abb871381a1`, both from sender `:1.3`
+  matching the probe-reported sender. The canonical facts repeated identically
+  across two private sessions with checksum `dd4d2c56adca8d4a`; callback errors
+  and unexpected Sun events were empty, and three unrelated bus/registry
+  signals were recorded as provenance only. The exact boundary is
+  `xvfb-private-dbus-sun-linux-atspi-native-adapter-delivered-focus-state-and-announcement-events-not-screen-reader-not-inspector-not-physical-desktop-L3`.
+  No accessibility-inspector, screen-reader, OS keyboard focus, or
+  physical-desktop L3 observation exists; this bounded adapter-event delivery
+  does not promote the cell or establish accessibility parity.
 - **Sun IME is partial:** historical pre-final PR #36 CI run `50618941578`
   attempt 2 at code head
   `3103bdd` observed focused MoonBit IME tests `20/20`, pure-C host-engine checks
@@ -720,6 +735,7 @@ command, and a test or case name.
 
 ### MoUI/Sun
 
+- `sun-a11y-linux-native-events` — `local` — `scripts/linux-atspi-native-events/linux-native-events-probe.mjs`; `node --test tests/linux_atspi_native_events_runner/validate-report.test.mjs` and `node scripts/linux-atspi-native-events/linux-native-events-probe.mjs --out artifacts/linux-atspi-native-events`, validated with `node scripts/linux-atspi-native-events/validate-report.mjs --report artifacts/linux-atspi-native-events/report.json --repeat artifacts/linux-atspi-native-events/repeat-report.json --summary artifacts/linux-atspi-native-events/summary.json`; focused tests `11/11`; local observation on 2027-01-01 attached Sun's checked-in Linux adapter through `LinuxAccessibilityHost::new()` to the shared pure-C host engine, published root/native-focus-button/native-status at revision 1, focused the enabled focusable button, announced `Sun native announcement ready` on the polite live-region status node, and disposed with zero retained nodes; a separate listener subscribed before probe actions received delivered `StateChanged` detail `focused` with state bitset `1124079872` including focused state at `/org/a11y/atspi/accessible/moui/2f46ec8fbd3e27d8` and `Announcement` with exact message `Sun native announcement ready` and polite `live=1` at `/org/a11y/atspi/accessible/moui/63407abb871381a1`, both `org.a11y.atspi.Event.Object` with signature `(siiva{sv})` and sender `:1.3` matching the probe-reported sender; callback errors and unexpected Sun events were empty, three unrelated signals (two `org.freedesktop.DBus` `NameOwnerChanged` at `/org/freedesktop/DBus`, one `org.a11y.atspi.Registry` `EventListenerDeregistered` from `:1.1` at `/org/a11y/atspi/registry`) were recorded only as provenance, cleanup removed the private runtime with zero leftover PIDs, and repeat identity held with canonical checksum `dd4d2c56adca8d4a`; boundary `xvfb-private-dbus-sun-linux-atspi-native-adapter-delivered-focus-state-and-announcement-events-not-screen-reader-not-inspector-not-physical-desktop-L3`; not OS keyboard focus, screen-reader delivery or certification, Accessibility Inspector/XCTest observation, physical-desktop L3, accessibility parity, accessibility promotion, timing, gate pass, superiority, release approval, or quiet-host evidence
 - `sun-pr37-prerebase-head` — `repository` — <https://github.com/moui-mbt/moui_sun/commit/0c82cbd492edaf9e7bcb0fdbbcf0a4dbd75d01b3>; supports observed pre-rebase PR #37 code commit `0c82cbd492edaf9e7bcb0fdbbcf0a4dbd75d01b3`, based on then-`origin/main` `c576cfb9825f0cc7c89a1bb74370e77d465a2a3c` before PR #36 merged; CI run `50657952269` observed that pre-rebase head and the original evidence-docs commit followed it, but the run is not CI evidence for the combined rebased tree. PR #37 later merged as `af2812dbe7091ba88bd418297c32b64d556a9c62` after final rebased head `915d74415722ac4daa990a36b8f1c1a3c9488df0` passed PR CI run `50794680033` and merged-main CI run `50950272739`, carrying final combined-tree evidence without overwriting merged PR #32/#34 evidence; historical merged baseline `f3d0b7506622a66a8ea6f0bdf5d1a69954c45c7f` remains recorded separately
 - `sun-desktop-route` — `local` — `tests/parity/matrix.json`; `node --test tests/parity/matrix.test.mjs`; test `the checked-in matrix is valid and covers the catalog exactly`; historical merged-main CI run `50534867927` at commit `f3d0b75` observed native core `1030/1030` on Linux (job `155929363786`), `1018/1018` on macOS (job `155929363850`), and `1018/1018` on Windows (job `155929363640`); historical pre-rebase PR #37 CI run `50657952269` at code commit `0c82cbd` on old base `c576cfb` observed all six jobs pass, with native core `1030/1030` Linux (job `156314066959`) and `1018/1018` macOS (job `156314066970`) and Windows (job `156314066876`), plus bounded virtual-window proofs recorded separately on that pre-rebase tree only; PR #37 later merged as `af2812dbe7091ba88bd418297c32b64d556a9c62` after final rebased head `915d74415722ac4daa990a36b8f1c1a3c9488df0` passed PR CI run `50794680033` and merged-main CI run `50950272739`; native CI route evidence only, not physical-desktop L3
 - `sun-mobile-gap` — `local` — `tests/parity/matrix.json`; `node --test tests/parity/matrix.test.mjs`; test `the six target platforms exclude WASM/web, map observed iOS cells, and keep Android/HarmonyOS capability cells unknown`; historical merged-main CI run `50534867927` at commit `f3d0b75` observed iOS job `155929363469` pass simulator proof (`6/6` host tests, checksum `2412021406753178770`, CoreText status `0`), Android job `155929363730` pass host `1024/1024`, GLES package `12/12` host-simulated, whitebox `7/7`, NDK compile/link both ABIs, and a verified `233966`-byte API-35 APK (SHA-256 `51d859d4675bcabb0ab3d5ee6d9a7fb2e7734bec957f4a0dcacb5c0c9c32ca5f`) while skipping emulator boot on inaccessible `/dev/kvm`, and HarmonyOS job `155929363667` pass host `9/9` twice while skipping OHOS build because `OHOS_NDK_HOME` is unset; historical pre-rebase PR #37 CI run `50657952269` at code commit `0c82cbd` on old base `c576cfb` observed iOS combined native `16/16` and capability validator `13/13` plus `SKIP: CoreSimulator has no available devices; install an iOS simulator runtime in Xcode`; Android host `1024/1024`, GLES package `12/12`, presentation white-box `11/11` host-simulated/compile-only, device-proof gate `9/9`, verified proof APK SHA-256 `51d859d4675bcabb0ab3d5ee6d9a7fb2e7734bec957f4a0dcacb5c0c9c32ca5f`, and `SKIP: /dev/kvm exists but is not readable/writable by runner; KVM acceleration is unavailable to this host user`; HarmonyOS host `9/9` twice plus `SKIP: OHOS_NDK_HOME is not set; the HarmonyOS NDK/DevEco toolchain is unavailable on this host (SKIP: no OHOS build observed)` on that pre-rebase tree only; PR #34 later merged as `363e6096d1412bf27e5889ae21bd4c1f6c88aacc` with final head `9a1df22e1ed1faa12677483b875ac92adae90c87` passing PR CI run `50604487556` and merged-main CI run `50606046050`, PR #36 merged as `4fe0a15f074b7308f4b3d7ba056313dbadefbf6d` with final head `398a16fb770d030ac69cc8f6c9ccf85e25208ae3` passing PR CI run `50629631975` while merged-main CI run `50790605648` attempt 1 cancelled in macOS job `156739603226` and passed the other five jobs, PR #37 merged as `af2812dbe7091ba88bd418297c32b64d556a9c62` with final head `915d74415722ac4daa990a36b8f1c1a3c9488df0` passing PR CI run `50794680033` and merged-main CI run `50950272739`, and PR #38 merged as `dc3d8e3a5200e1ab96607599363667cf4af9c671` with final head `fc58d11fc6843e375f74b5feadb236fa3c50ce56` passing PR CI run `50951682866` attempt 2 and merged-main CI run `50953386546` attempt 2; Android/HarmonyOS capability cells remain `unknown`, and the bounded iOS simulator mapping is recorded in `sun-ios-capabilities`
@@ -790,13 +806,23 @@ command, and a test or case name.
 - MoUI/Sun accessibility is `partial`: the portable core, deterministic host
   engine, and checked-in macOS NSAccessibility, Windows UIA, and Linux AT-SPI2
   desktop adapter routes build and test in CI where platform prerequisites
-  exist, with explicit SKIPs otherwise. Historical runtime probes from merged-main CI run
-  `50534867927` and pre-rebase PR #37 CI run `50657952269` report macOS and
-  Windows code `1` available without an inspector or screen reader, and Linux
-  code `2` unavailable because `atspi_init` returned 2. No accessibility inspector or screen-reader
-  interaction has been observed, announcement/focus behavior is limited to
-  compiled/tested routes, and iOS UIKit, Android accessibility, and HarmonyOS
-  ArkUI bridges remain future work.
+  exist, with explicit SKIPs otherwise. Historical runtime probes from
+  merged-main CI run `50534867927` and pre-rebase PR #37 CI run `50657952269`
+  report macOS and Windows code `1` available without an inspector or screen
+  reader, and Linux code `2` unavailable because `atspi_init` returned 2. A
+  bounded local Linux observation on 2027-01-01 attached Sun's checked-in
+  adapter through `LinuxAccessibilityHost::new()` to the shared pure-C host
+  engine and observed a separate pre-subscribed listener receive delivered
+  `StateChanged` focused-state and polite `Announcement` object events with
+  sender `:1.3`, matching the probe-reported sender, repeat-identical
+  canonical facts, and canonical checksum `dd4d2c56adca8d4a`; callback errors
+  and unexpected Sun events were empty, three unrelated bus/registry events
+  were recorded as provenance, and cleanup left zero retained nodes or PIDs.
+  No accessibility inspector or screen-reader interaction has been observed,
+  OS keyboard focus and screen-reader announcement delivery remain unobserved,
+  macOS/Windows announcement/focus behavior remains limited to compiled/tested
+  routes beyond the bounded Linux adapter-event delivery, and iOS UIKit,
+  Android accessibility, and HarmonyOS ArkUI bridges remain future work.
 - MoUI/Sun IME is `partial`: the portable composition core, shared pure-C host
   engine, and checked-in macOS AppKit `NSTextInputClient`, Windows IMM32/WndProc,
   and Linux GTK IM context adapter routes build and test in CI with explicit

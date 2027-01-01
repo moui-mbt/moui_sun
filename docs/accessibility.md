@@ -11,7 +11,7 @@ and deterministic host tests. Historical merged-main CI run `50534867927` at com
 and bounded runtime availability probes. An iOS UIKit accessibility seam
 (`moui_sun_renderer/accessibility/ios`) now bridges the same shared engine to
 `UIAccessibilityElement` in the simulator proof app and carries a bounded
-in-process UIKit runtime query/action observation. On 2026-12-30, a bounded local Linux AT-SPI2query and action round trip was observed under Xvfb and a private D-Bus session
+in-process UIKit runtime query/action observation. On 2026-12-30, a bounded local Linux AT-SPI2 query and action round trip was observed under Xvfb and a private D-Bus session
 with a Python GI GTK3 probe app and a separate Atspi client process. The
 observation carries the exact boundary
 `xvfb-private-dbus-atspi2-round-trip-not-physical-desktop-not-screen-reader-certification`;
@@ -36,6 +36,18 @@ these bounded observations promotes `accessibility` above **partial**; no
 dedicated accessibility-inspector app, screen-reader certification, or
 physical-desktop L3 observation exists. Those gaps are listed at the end of
 this document.
+
+On 2027-01-01, a bounded local Linux observation attached Sun's checked-in
+`moui_sun_renderer/accessibility/linux` native adapter to the shared pure-C
+host engine under `xvfb-run` and a private `dbus-run-session`, with a separate
+listener subscribed before the Sun probe actions. It observed delivered
+`org.a11y.atspi.Event.Object` `StateChanged` and `Announcement` events with the
+exact adapter sender/path/payload contract described below. The observation
+carries the exact boundary
+`xvfb-private-dbus-sun-linux-atspi-native-adapter-delivered-focus-state-and-announcement-events-not-screen-reader-not-inspector-not-physical-desktop-L3`.
+It is not OS keyboard focus, screen-reader announcement delivery or
+screen-reader certification, Accessibility Inspector/XCTest observation,
+physical-desktop L3, or accessibility parity.
 
 In PR CI run `52857493344` (head `ec8d70718503a7325719175d4266c4bd37a06295`,
 base `a4d4b54b67596e12d1780b47b03153780e8ffaa6`), the iOS job
@@ -202,7 +214,7 @@ new root `moon.work` member is introduced.
 | --- | --- | --- | --- | --- |
 | macOS | `moui_sun_renderer/accessibility/macos` | Objective-C++ `NSAccessibilityElement`-style shim mapped to the bounded roles, states, bounds, labels/values, children, focus, and press-class actions | `native/sun_macos_accessibility_unavailable.c` reports typed `UnsupportedHost`/unavailable probes off macOS | Historical merged-main CI run `50534867927` observed compile/link and runtime probe available (`code 1`); PR CI run `52658097883` observed a bounded in-process NSAccessibilityElement query and AXPress action round trip on macOS `26.7.3` / AppKit `2685.70.102` (checksum `7673848980333538187`, repeat-stable, posted-only announcement, no inspector or screen reader, no physical-desktop L3); **partial** |
 | Windows | `moui_sun_renderer/accessibility/windows` | C++ COM `IRawElementProviderSimple`/`IRawElementProviderFragment`/`IRawElementProviderFragmentRoot` implementation with typed patterns and actions | `native/sun_windows_accessibility_unavailable.c` reports typed unavailable probes off Windows | Historical merged-main CI run `50534867927` observed compile/link and runtime probe available (`code 1`); PR CI run `52679872413` observed a bounded in-process UIA COM provider property, fragment-navigation, Invoke/Toggle/Value pattern, and shared-engine action-queue round trip on Windows Server 2022 Datacenter `10.0.20348` build `20348.6019` (checksum `13073673111437357295`, repeat-stable; host raw provider `null`, OS focus rejected; no UIA client, inspector, screen reader, host HWND, or physical-desktop L3); **partial** |
-| Linux | `moui_sun_renderer/accessibility/linux` | System AT-SPI2 D-Bus object adapter through `libatspi`/GLib/D-Bus mapping roles, states, extents, actions, text/value, announcements, and focus | `native/sun_linux_accessibility_unavailable.c` reports typed unavailable probes when the AT-SPI runtime is absent | Historical merged-main CI run `50534867927` observed compile/link and runtime probe unavailable (`code 2`, `atspi_init returned 2`); local 2026-12-30 Xvfb/private-DBus GI GTK3/Atspi query and button-action round trip observed (checksum `8842732024795042871`); no dedicated inspector app, screen-reader certification, or physical-desktop L3; **partial** |
+| Linux | `moui_sun_renderer/accessibility/linux` | System AT-SPI2 D-Bus object adapter through `libatspi`/GLib/D-Bus mapping roles, states, extents, actions, text/value, announcements, and focus | `native/sun_linux_accessibility_unavailable.c` reports typed unavailable probes when the AT-SPI runtime is absent | Historical merged-main CI run `50534867927` observed compile/link and runtime probe unavailable (`code 2`, `atspi_init returned 2`); local 2026-12-30 Xvfb/private-DBus GI GTK3/Atspi query and button-action round trip observed (checksum `8842732024795042871`); local 2027-01-01 Xvfb/private-DBus separate-listener observation of Sun native adapter delivered focus/state and announcement events (canonical repeat checksum `dd4d2c56adca8d4a`); no dedicated inspector app, screen-reader certification, OS focus, physical-desktop L3, or accessibility parity; **partial** |
 | iOS | `moui_sun_renderer/accessibility/ios` | Objective-C++ `UIAccessibilityElement` subclass mapped to the bounded roles (16 traits), states, bounds, labels/values, children, focus, and press-class actions, linked into the simulator proof app | `native/sun_ios_accessibility_unavailable.c` reports typed `UnsupportedHost`/unavailable probes off the iPhone simulator SDK | Simulator build route checked in (`scripts/accessibility-ios/build-simulator.sh`); deterministic host proof 20/20 for iOS (80/80 across four platforms); PR CI run `52857493344` observed bounded in-process UIKit runtime element query and activation round trip on simulator `iOS 26.2` / Xcode `26.6` / SDK `iphonesimulator 26.5` (repeat digest `fnv1a64:16308198662497086047`, repeat-stable; posted notifications only; no VoiceOver, inspector, screen reader, or physical-device L3); **partial** |
 The shared deterministic engine is
 `moui_sun_renderer/accessibility/host_engine/native/accessibility_engine.c`. It owns
@@ -664,6 +676,91 @@ physical-desktop L3, not a macOS or Windows runtime round trip, and not mobile
 bridge, timing, gate-pass, or superiority evidence. `accessibility` remains
 **partial**.
 
+### Linux native adapter focus/state and announcement event delivery
+
+On 2027-01-01, the bounded local Linux runner attached Sun's checked-in Linux
+adapter through `LinuxAccessibilityHost::new()` in the new
+`tests/linux_atspi_native_events` executable to the shared pure-C host engine.
+Under `xvfb-run` and a private `dbus-run-session`, a minimal GTK3 helper
+activated the AT-SPI accessibility bus, the runner obtained the private
+accessibility bus address, and a separate Python listener subscribed before
+the Sun probe actions began. The probe built a three-node tree (root, enabled
+focusable `native-focus-button`, and polite live-region `native-status`),
+published revision 1, requested focus, announced
+`Sun native announcement ready`, verified its postconditions, disposed
+cleanly, and exited zero. The helper, listener, and probe were separate
+processes; the listener reported `subscribed=true` and
+`readyBeforeProbeStart=true`.
+
+```sh
+node --test tests/linux_atspi_native_events_runner/*.test.mjs
+node scripts/linux-atspi-native-events/linux-native-events-probe.mjs \
+  --out artifacts/linux-atspi-native-events
+node scripts/linux-atspi-native-events/validate-report.mjs \
+  --report artifacts/linux-atspi-native-events/report.json \
+  --repeat artifacts/linux-atspi-native-events/repeat-report.json \
+  --summary artifacts/linux-atspi-native-events/summary.json
+```
+
+The runner executes two private sessions per invocation and validates both
+reports, their canonical normalized facts, the summary, cleanup, and runtime
+removal. The focused Node runner/validator tests passed `11/11`.
+Observed versions were GTK `3.24.41`, Atspi `2.52.0`, PyGObject `3.48.2`,
+Python `3.12.3`, Xvfb `2:21.1.12-1ubuntu1.9` on screen `640x480x24`, and
+`dbus-run-session` `1.14.10`.
+
+The canonical probe lines were:
+
+```text
+NATIVE_PROBE availability=native-ready senderClass=unique-dbus-bus-name
+NATIVE_PATH node=root path=/org/a11y/atspi/accessible/moui/7deb83379609c65f
+NATIVE_PATH node=native-focus-button path=/org/a11y/atspi/accessible/moui/2f46ec8fbd3e27d8
+NATIVE_PATH node=native-status path=/org/a11y/atspi/accessible/moui/63407abb871381a1
+NATIVE_PUBLISH revision=1 nodes=3 result=ok
+NATIVE_FOCUS revision=1 node=native-focus-button result=ok
+NATIVE_ANNOUNCE revision=1 node=native-status priority=polite message=Sun native announcement ready result=ok
+NATIVE_POST published_revision=1 live_nodes=3 publish_count=1 focus_requests=1 announcements=1 queued_actions=0 retained=0
+NATIVE_DISPOSE disposed=true retained=0 reason=disposed
+NATIVE_PROBE_DONE
+```
+
+The separate listener observed these delivered events:
+
+| Event | Unique sender | Object path | Interface / member / signature | Payload |
+| --- | --- | --- | --- | --- |
+| Focused state | `:1.3` (`unique-dbus-bus-name`, matching the probe-reported sender) | `/org/a11y/atspi/accessible/moui/2f46ec8fbd3e27d8` (focus button) | `org.a11y.atspi.Event.Object` / `StateChanged` / `(siiva{sv})` | Detail `focused`, detail1 `1`, detail2 `0`; value variant `u` `1124079872`; properties `state` variant `u` `1124079872`, which includes the focused state |
+| Polite announcement | `:1.3` (`unique-dbus-bus-name`, matching the probe-reported sender) | `/org/a11y/atspi/accessible/moui/63407abb871381a1` (status) | `org.a11y.atspi.Event.Object` / `Announcement` / `(siiva{sv})` | Detail `Sun native announcement ready`, detail1 `1`, detail2 `0`; value variant `s` with the exact message; properties `live` variant `u` `1` (polite) |
+
+The listener recorded five raw signals: the two required delivered Sun events
+and three unrelated events. `callbackErrors=[]` and
+`unexpectedSunEvents=[]`; the unrelated events were two
+`org.freedesktop.DBus` `NameOwnerChanged` signals at
+`/org/freedesktop/DBus`, and one `org.a11y.atspi.Registry`
+`EventListenerDeregistered` signal from `:1.1` at
+`/org/a11y/atspi/registry`. They were recorded as unrelated provenance, not
+accepted as Sun evidence. Cleanup killed the helper/listener processes,
+reported `cleanupComplete=true`, removed the private runtime directory, and
+left `sessionLeftoverPids=[]` and `leftoverPidsAfterExit=[]`.
+
+The two sessions repeated their canonical normalized facts identically
+(`repeatIdentity=true`, canonical FNV-1a64 checksum
+`dd4d2c56adca8d4a`). Raw report checksums were
+`8d1a449cb7837b58` for the first session and
+`56d1371c08ccd4e4` for the repeat because timestamps and environment metadata
+differed. The probe reported `disposed=true`, `retained=0`; postconditions
+were `published_revision=1`, `live_nodes=3`, `publish_count=1`,
+`focus_requests=1`, `announcements=1`, `queued_actions=0`, and `retained=0`.
+
+This observation carries the exact boundary
+`xvfb-private-dbus-sun-linux-atspi-native-adapter-delivered-focus-state-and-announcement-events-not-screen-reader-not-inspector-not-physical-desktop-L3`.
+It proves only that a separate process on the private accessibility bus
+received Sun adapter focus/state and announcement object events with those
+payloads. It is not OS keyboard focus, a screen-reader announcement
+delivery, screen-reader certification, Accessibility Inspector/XCTest
+observation, physical-desktop L3, accessibility parity, or permission to
+promote `accessibility` from **partial**. It is not timing, gate-pass,
+superiority, release-approval, mobile-bridge, or a quiet-host claim.
+
 ## Evidence boundary
 
 The matrix and scorecard record **partial**, not supported. Current evidence
@@ -674,12 +771,17 @@ reproducible proof reports, bounded runtime availability probes, an in-process
 iOS simulator UIKit element query and activation round trip, and a bounded live
 Linux AT-SPI2 query/action round trip under Xvfb and a private D-Bus
 session (a separate AT-SPI client inspected the live accessible tree and
-invoked a button action), plus a bounded in-process macOS NSAccessibilityElement
-query and AXPress action round trip in PR CI, plus a bounded in-process Windows
-UIA COM provider property, fragment-navigation, Invoke/Toggle/Value pattern,
-and shared-engine action-queue round trip in PR CI. The Linux observation
+invoked a button action), plus a bounded 2027-01-01 local Linux separate-listener
+observation of Sun native adapter delivered focus/state and announcement
+events under Xvfb and a private D-Bus session, plus a bounded in-process
+macOS NSAccessibilityElement query and AXPress action round trip in PR CI,
+plus a bounded in-process Windows UIA COM provider property,
+fragment-navigation, Invoke/Toggle/Value pattern, and shared-engine
+action-queue round trip in PR CI. The Linux query/action observation
 carries the exact boundary
 `xvfb-private-dbus-atspi2-round-trip-not-physical-desktop-not-screen-reader-certification`
+and the Linux native adapter event observation carries the exact boundary
+`xvfb-private-dbus-sun-linux-atspi-native-adapter-delivered-focus-state-and-announcement-events-not-screen-reader-not-inspector-not-physical-desktop-L3`
 and the macOS observation carries the exact boundary
 `macos-nsaccessibility-in-process-query-action-not-external-inspector-not-screen-reader-not-physical-desktop-L3`;
 the Windows observation carries the exact boundary
@@ -691,7 +793,8 @@ evidence does not cover:
 
 - a dedicated accessibility-inspector application observation, screen-reader
   certification, or physical-desktop L3;
-- a real screen reader run, delivered announcement, OS focus event, or
+- a real screen reader run, screen-reader-delivered announcement, OS
+  keyboard focus event, screen-reader certification, or
   screen-reader-initiated action round trip;
 - a separate UIA client, accessibility-inspector app, screen-reader
   certification or interaction, host HWND, delivered announcement or OS focus
@@ -705,18 +808,21 @@ evidence does not cover:
 - Android or HarmonyOS mobile accessibility bridges; or
 - screen-reader certification of any kind.
 
-Announcement and focus behavior is limited to what the desktop shims compiled
-and the deterministic engine seam tested; on macOS the announcement notification
-was posted only, the focus notification was not posted without a key window,
-and delivery or OS focus was not observed. On Windows the bounded provider had
-no attached host HWND, `get_HostRawElementProvider` returned `null`, and OS
-focus requests were rejected; announcement delivery was not observed. Do not
-promote an accessibility parity platform cell from this evidence. On iOS the
-bounded simulator observation posted two announcement notifications and one
-focus notification in-process and observed the focused `field` element through
+Beyond the bounded Linux adapter-event observation, announcement and focus
+behavior is limited to what the desktop shims compiled and the deterministic
+engine seam tested; on macOS the announcement notification was posted only,
+the focus notification was not posted without a key window, and delivery or
+OS focus was not observed. On Windows the bounded provider had no attached
+host HWND, `get_HostRawElementProvider` returned `null`, and OS focus requests
+were rejected; announcement delivery was not observed. Do not promote an
+accessibility parity platform cell from this evidence. On iOS the bounded
+simulator observation posted two announcement notifications and one focus
+notification in-process and observed the focused `field` element through
 `accessibilityElementIsFocused`, but VoiceOver delivery and screen-reader
 interaction remain unobserved. The bridge, container, and registry were
-disposed with zero retained runtime objects and no leaked process.
+disposed with zero retained runtime objects and no leaked process. The Linux
+native adapter delivered focus/state and announcement object events to the
+separate listener; that is not screen-reader delivery or OS keyboard focus.
 
 ## Remaining platform routes
 
@@ -727,7 +833,7 @@ are future work:
 | --- | --- | --- |
 | macOS | NSAccessibility | Adapter, compile/link, availability probe, and bounded in-process NSAccessibilityElement query/AXPress action round trip observed in PR CI run `52658097883` (macOS `26.7.3`, AppKit `2685.70.102`, checksum `7673848980333538187`, repeat-stable); announcement posted only, focus notification not posted without key window; no external inspector, screen-reader, delivered-notification, OS-focus, or physical-desktop L3 observation |
 | Windows | UI Automation (UIA) | COM provider, compile/link, availability probe, and bounded in-process UIA provider property, fragment-navigation, Invoke/Toggle/Value pattern, and action-queue round trip observed in PR CI run `52679872413` (Windows Server 2022 Datacenter `10.0.20348` build `20348.6019`, `UIAutomationCore.dll` `7.2.20348.3692`, checksum `13073673111437357295`, repeat-stable); host raw provider `null`, OS focus rejected; no UIA client, inspector, screen reader, host HWND, or physical-desktop L3 observation |
-| Linux | AT-SPI2 | D-Bus adapter and compile/link observed in historical merged-main CI; runtime probe unavailable there (`code 2`, `atspi_init returned 2`); local bounded Xvfb/private-DBus GI GTK3/Atspi query and button-action round trip observed 2026-12-30; no dedicated inspector app, screen-reader certification, or physical-desktop L3 |
+| Linux | AT-SPI2 | D-Bus adapter and compile/link observed in historical merged-main CI; runtime probe unavailable there (`code 2`, `atspi_init returned 2`); local bounded Xvfb/private-DBus GI GTK3/Atspi query and button-action round trip observed 2026-12-30; local bounded Xvfb/private-DBus separate-listener observation of Sun native adapter delivered focus/state and announcement events observed 2027-01-01 (canonical repeat checksum `dd4d2c56adca8d4a`); no dedicated inspector app, screen-reader certification, OS focus, or physical-desktop L3 |
 | iOS | UIKit accessibility | `UIAccessibilityElement` seam checked in with simulator build route and deterministic host proof (20/20 iOS checks, 209/209 engine checks); PR CI run `52857493344` (iOS job `163630514625`, artifact `18285192136`) observed bounded in-process UIKit element query, real `accessibilityActivate`, queue/tree invariance, focused-state query, posted-only notifications, and zero-retention cleanup on simulator `iOS 26.2` / `iPhone 16e` / Xcode `26.6` / SDK `iphonesimulator 26.5` (repeat digest `fnv1a64:16308198662497086047`, repeat-stable); no VoiceOver delivery, inspector, screen reader, or physical-device L3 observation |
 | Android | Android accessibility APIs | Not implemented or observed |
 | HarmonyOS | ArkUI accessibility | Not implemented or observed |
@@ -737,9 +843,11 @@ adapter, a compiled/linked and runtime-observed route, an observed
 accessibility-tree inspection, and an observed screen-reader interaction that
 covers focus, actions, announcements, and state changes. The Linux AT-SPI2
 observation covers live accessible-tree query and a client-initiated
-action/state-change round trip only; it does not satisfy the screen-reader or
-physical-desktop requirement. Mobile bridges remain future work, and
-announcement/focus behavior remains limited to the compiled and
+action/state-change round trip, and the separate-listener observation covers
+delivered Sun adapter focus/state and announcement object events only; they
+do not satisfy the screen-reader or physical-desktop requirement. Mobile
+bridges remain future work, and announcement/focus behavior beyond the bounded
+Linux adapter-delivery observation remains limited to the compiled and
 deterministically tested routes. The macOS observation covers an in-process
 NSAccessibilityElement attribute query and an AXPress action queue round trip
 only; it does not satisfy external-inspector, screen-reader, delivered

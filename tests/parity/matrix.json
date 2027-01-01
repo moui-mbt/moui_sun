@@ -66,7 +66,7 @@
       "target": "native",
       "routeStatus": "supported",
       "route": "sun_cpu through the MoUI host CPU-present target; internal sun_vulkan and sun_gles render offscreen visual subsets when their bind-time probes succeed, in order Vulkan > GLES > CPU, with one-shot CPU fallback for the rest. The current shared backend-neutral proof contract covers 15 visual command fixtures (five fills, five strokes, and five rectangular clip/affine-transform/nested-opacity fixtures) plus DrawShadow, proof-only RGBA8 texture/composite, and bounded one-/two-image public DrawImage fixtures; multi-stop/conic StopsGradient brushes are gate-rejected. A 2026-12-31 local Linux llvmpipe rerun observed all 19 shared fixtures repeat-identically under offscreen-vulkan-proof-not-physical-desktop-L3 (20 features including Vulkan-only push_filter_blur) and offscreen-gles-not-physical-desktop-L3 (19 features), with matching draw_image_stretch (256 non-clear pixels, checksum 10335227934734836773, counters 1/1/5) and draw_image_two_stretch (384 non-clear pixels, checksum 2217747097984697381, counters 2/2/6) values across the two software adapters; neither boundary is physical-desktop L3. Historical local Linux llvmpipe records cover the earlier 16-feature tree. Historical merged-main CI run 50534867927 Linux job 155929363786 at commit f3d0b7506622a66a8ea6f0bdf5d1a69954c45c7f observed the GLES smoke pass on Mesa 25.2.8-0ubuntu0.24.04.5 (legacy checksum 13094778244054615789, 16 features repeat-identical) while the Vulkan smoke skipped because no usable physical device was present. Historical pre-rebase PR #37 CI run 50657952269 Linux job 156314066959 at code commit 0c82cbd492edaf9e7bcb0fdbbcf0a4dbd75d01b3 (old base c576cfb9825f0cc7c89a1bb74370e77d465a2a3c) observed Xvfb :99 320x240x24 presentation twice byte-identically under xvfb-llvmpipe-virtual-window-not-physical-desktop-L3, not physical-desktop L3: Vulkan X11 swapchain with driver llvmpipe, driver version 104865800, adapter llvmpipe (LLVM 20.1.2, 256 bits), API Vulkan 1.4.318, window x11-window, format bgra8-unorm-swizzle-rgba8, 4 presented frames, readback/repeat checksum 6107042109939097997, resize 40x24 checksum 16119681303077079437, zero fallback events, and report SHA-256 10f8d99a6f8c1a36219f099ebac66a7fc6cd2f0e83a54fd29ed1b0b623106381; GLES EGL X11 window-surface route with driver llvmpipe, driver version OpenGL ES 3.2 Mesa 25.2.8-0ubuntu0.24.04.5, adapter llvmpipe (LLVM 20.1.2, 256 bits), API GLES 2.0 / EGL 1.5, window x11-egl-window, format egl-window-rgba8, 4 presented frames, same checksums, resize, zero fallback events, and report SHA-256 b73a2fcbe2e7835340174f1d31582e895a94e7df2e9c0ec66ece9d8b521253e8. The same historical pre-rebase Linux job observed Vulkan package 13/13, GLES package 11/11, GPU presentation contract 11/11, and report validator 8/8; unavailable loader/ICD/EGL/X11 surface paths emit explicit SKIP under unavailable-no-runtime-evidence. That run observed the pre-rebase tree only; PR #37 later merged as af2812dbe7091ba88bd418297c32b64d556a9c62 after final rebased head 915d74415722ac4daa990a36b8f1c1a3c9488df0 passed PR CI run 50794680033 and merged-main CI run 50950272739, carrying the final GPU presentation evidence.",
-      "evidence": ["ci-linux", "backend-boundary", "gpu-proof-contract", "vulkan-proof", "gles-proof", "vulkan-presentation-proof", "gles-presentation-proof", "gpu-presentation-contract", "gpu-presentation-report-validator"]
+      "evidence": ["ci-linux", "backend-boundary", "gpu-proof-contract", "vulkan-proof", "gles-proof", "vulkan-presentation-proof", "gles-presentation-proof", "gpu-presentation-contract", "gpu-presentation-report-validator", "sun-a11y-linux-native-events"]
     }
   ],
   "platformScope": {
@@ -824,6 +824,12 @@
       "name": "checked-in macOS NSAccessibility, Windows UIA, and Linux AT-SPI2 build/link scripts with explicit SKIP on unavailable SDK or runtime",
       "note": "Compile/link and deterministic-engine route evidence only; native runtime probes, accessibility inspectors, and screen readers remain unobserved."
     },
+    "sun-a11y-linux-native-events": {
+      "kind": "test",
+      "ref": "scripts/linux-atspi-native-events/linux-native-events-probe.mjs",
+      "name": "separate pre-subscribed private accessibility-bus listener observes delivered Sun Linux adapter focus StateChanged and polite Announcement object events under Xvfb and a private D-Bus session",
+      "note": "2027-01-01 local double-session observation: sender :1.3 matching probe-reported sender; StateChanged focused detail with state bitset 1124079872 on /org/a11y/atspi/accessible/moui/2f46ec8fbd3e27d8, and Announcement with exact message Sun native announcement ready and polite live=1 on /org/a11y/atspi/accessible/moui/63407abb871381a1; interface org.a11y.atspi.Event.Object and signature (siiva{sv}); callback errors and unexpected Sun events empty; three unrelated bus/registry events recorded as provenance only; repeat-identical canonical facts checksum dd4d2c56adca8d4a; exact boundary xvfb-private-dbus-sun-linux-atspi-native-adapter-delivered-focus-state-and-announcement-events-not-screen-reader-not-inspector-not-physical-desktop-L3. Not OS keyboard focus, screen-reader delivery or certification, Accessibility Inspector/XCTest observation, physical-desktop L3, accessibility parity, promotion, timing, gate pass, superiority, release approval, or quiet-host evidence."
+    },
     "sun-ime-core": {
       "kind": "test",
       "ref": "tests/ime_proof/main.mbt",
@@ -902,14 +908,42 @@
       "sun-a11y-host-engine",
       "sun-a11y-hosts",
       "sun-a11y-host-proof",
-      "sun-a11y-desktop-routes"
+      "sun-a11y-desktop-routes",
+      "sun-a11y-linux-native-events"
     ],
     "documentation": "docs/accessibility.md",
-    "evidenceBoundary": "compile-link-and-deterministic-host-engine-not-native-runtime-inspector-or-screen-reader",
+    "evidenceBoundary": "compile-link-and-deterministic-host-engine-plus-bounded-linux-native-adapter-event-delivery-not-native-runtime-inspector-or-screen-reader-not-physical-desktop-L3",
+    "boundedLinuxNativeEvents": {
+      "observedAt": "2027-01-01",
+      "evidenceBoundary": "xvfb-private-dbus-sun-linux-atspi-native-adapter-delivered-focus-state-and-announcement-events-not-screen-reader-not-inspector-not-physical-desktop-L3",
+      "sender": ":1.3",
+      "senderKind": "unique-dbus-bus-name, matching probe-reported sender",
+      "focusStatePath": "/org/a11y/atspi/accessible/moui/2f46ec8fbd3e27d8",
+      "focusDetail": "focused",
+      "focusStateBitset": 1124079872,
+      "announcementPath": "/org/a11y/atspi/accessible/moui/63407abb871381a1",
+      "announcementMessage": "Sun native announcement ready",
+      "announcementLive": 1,
+      "priority": "polite",
+      "repeatIdentity": true,
+      "canonicalChecksum": "dd4d2c56adca8d4a",
+      "callbackErrors": [],
+      "unexpectedSunEvents": [],
+      "rawEventCount": 5,
+      "unrelatedEventCount": 3,
+      "cleanupComplete": true,
+      "leftoverPids": [],
+      "screenReaderDeliveryObserved": false,
+      "osKeyboardFocusObserved": false,
+      "dedicatedAccessibilityInspectorObserved": false,
+      "physicalDesktopL3Observed": false,
+      "accessibilityParityObserved": false,
+      "accessibilityPromotionClaimed": false
+    },
     "gaps": [
       "No platform accessibility-inspector or screen-reader interaction has been observed.",
       "No mobile accessibility bridges exist yet (iOS UIKit, Android accessibility APIs, HarmonyOS ArkUI).",
-      "Announcement and focus behavior is limited to what the desktop shims compiled/tested."
+      "Announcement and focus behavior beyond the bounded Linux native-adapter event delivery remains limited to what the desktop shims compiled/tested; screen-reader delivery, OS keyboard focus, inspector, physical-desktop L3, and accessibility parity remain unobserved."
     ]
   },
   "imeEvidence": {

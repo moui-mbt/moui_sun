@@ -3,7 +3,7 @@
   "kind": "moui-sun-competitive-evidence-matrix",
   "title": "Sun Competitive Evidence Matrix",
   "description": "Source-backed capability and policy evidence for MyGo, NSGo, CPUI, GPUI, Rune, and the MoUI/Sun baseline. Statuses describe evidence scope, not marketing quality.",
-  "observedAt": "2026-12-27",
+  "observedAt": "2027-01-01",
   "timezone": "Asia/Shanghai",
   "statusVocabulary": {
     "verified": "A current official repository, official documentation, release page, or reproducible local test establishes the claim at the stated scope.",
@@ -706,15 +706,45 @@
         },
         "accessibility": {
           "status": "partial",
-          "observedAt": "2026-12-21",
-          "evidenceCheckedAt": "2026-12-21",
-          "note": "At merged main f3d0b7506622a66a8ea6f0bdf5d1a69954c45c7f, the portable accessibility core sits beneath checked-in macOS NSAccessibility, Windows UIA COM, and Linux AT-SPI2 D-Bus adapter packages over a shared deterministic pure-C host engine. Historical merged-main CI run 50534867927 observed build/link pass for all three desktop adapters, host-engine 183/183, adapter/seam suites 14/14, and two byte-identical 60/60 host-proof runs (Linux job 155929363786, macOS job 155929363850, Windows job 155929363640), with runtime probes macOS/Windows code 1 available without inspector or screen reader and Linux code 2 unavailable because atspi_init returned 2. Historical pre-rebase PR #37 CI run 50657952269 at code commit 0c82cbd492edaf9e7bcb0fdbbcf0a4dbd75d01b3 on old base c576cfb9825f0cc7c89a1bb74370e77d465a2a3c observed all jobs pass on that pre-rebase tree only, desktop seam suites 14/14, host adapters 13/13, two byte-identical 60/60 host-proof runs on Linux, macOS, and Windows, and accessibility_proof 9/9 twice, with the same runtime probe outcomes. PR #37 merged as af2812dbe7091ba88bd418297c32b64d556a9c62 after final rebased head 915d74415722ac4daa990a36b8f1c1a3c9488df0 passed PR CI run 50794680033 and merged-main CI run 50950272739; the recorded accessibility counts remain the historical observations. Evidence remains partial: no accessibility inspector or screen-reader interaction has been observed, no physical-desktop L3 or screen-reader certification is claimed, announcement/focus behavior is limited to compiled/tested routes, and iOS UIKit, Android accessibility, and HarmonyOS ArkUI bridges remain future work.",
+          "observedAt": "2027-01-01",
+          "evidenceCheckedAt": "2027-01-01",
+          "note": "At merged main f3d0b7506622a66a8ea6f0bdf5d1a69954c45c7f, the portable accessibility core sits beneath checked-in macOS NSAccessibility, Windows UIA COM, and Linux AT-SPI2 D-Bus adapter packages over a shared deterministic pure-C host engine. Historical merged-main CI run 50534867927 observed build/link pass for all three desktop adapters, host-engine 183/183, adapter/seam suites 14/14, and two byte-identical 60/60 host-proof runs (Linux job 155929363786, macOS job 155929363850, Windows job 155929363640), with runtime probes macOS/Windows code 1 available without inspector or screen reader and Linux code 2 unavailable because atspi_init returned 2. Historical pre-rebase PR #37 CI run 50657952269 at code commit 0c82cbd492edaf9e7bcb0fdbbcf0a4dbd75d01b3 on old base c576cfb9825f0cc7c89a1bb74370e77d465a2a3c observed all jobs pass on that pre-rebase tree only, desktop seam suites 14/14, host adapters 13/13, two byte-identical 60/60 host-proof runs on Linux, macOS, and Windows, and accessibility_proof 9/9 twice, with the same runtime probe outcomes. PR #37 merged as af2812dbe7091ba88bd418297c32b64d556a9c62 after final rebased head 915d74415722ac4daa990a36b8f1c1a3c9488df0 passed PR CI run 50794680033 and merged-main CI run 50950272739; the recorded accessibility counts remain the historical observations. Separately, a bounded 2027-01-01 Linux native-adapter observation delivered focus/state and polite announcement object events to a separate listener on the private accessibility bus; that is adapter-event delivery only, not screen-reader delivery or OS keyboard focus. Evidence remains partial: no accessibility inspector or screen-reader interaction has been observed, no physical-desktop L3 or screen-reader certification is claimed, announcement/focus behavior beyond the bounded Linux adapter-event observation is limited to compiled/tested routes, and iOS UIKit, Android accessibility, and HarmonyOS ArkUI bridges remain future work.",
+          "boundedLinuxNativeEvents": {
+            "status": "passed",
+            "observedAt": "2027-01-01",
+            "evidenceBoundary": "xvfb-private-dbus-sun-linux-atspi-native-adapter-delivered-focus-state-and-announcement-events-not-screen-reader-not-inspector-not-physical-desktop-L3",
+            "sender": ":1.3",
+            "senderKind": "unique-dbus-bus-name, matching probe-reported sender",
+            "focusStatePath": "/org/a11y/atspi/accessible/moui/2f46ec8fbd3e27d8",
+            "announcementPath": "/org/a11y/atspi/accessible/moui/63407abb871381a1",
+            "interface": "org.a11y.atspi.Event.Object",
+            "members": ["StateChanged", "Announcement"],
+            "signature": "(siiva{sv})",
+            "focusDetail": "focused",
+            "focusStateBitset": 1124079872,
+            "announcementMessage": "Sun native announcement ready",
+            "announcementLive": 1,
+            "priority": "polite",
+            "callbackErrors": [],
+            "unexpectedSunEvents": [],
+            "rawEventCount": 5,
+            "unrelatedEventCount": 3,
+            "repeatIdentity": true,
+            "canonicalChecksum": "dd4d2c56adca8d4a",
+            "screenReaderDeliveryObserved": false,
+            "osKeyboardFocusObserved": false,
+            "dedicatedAccessibilityInspectorObserved": false,
+            "physicalDesktopL3Observed": false,
+            "accessibilityParityObserved": false,
+            "accessibilityPromotionClaimed": false
+          },
           "evidence": [
             "sun-a11y-core",
             "sun-a11y-proof",
             "sun-a11y-hosts",
             "sun-a11y-host-proof",
-            "sun-a11y-linux-route"
+            "sun-a11y-linux-route",
+            "sun-a11y-linux-native-events"
           ]
         },
         "inputIme": {
@@ -1652,6 +1682,16 @@
       "testCount": "183/183 engine checks",
       "boundary": "compile-link-and-deterministic-engine-only-not-runtime-inspector-or-screen-reader",
       "supports": "Historical merged-main CI run 50534867927 at f3d0b7506622a66a8ea6f0bdf5d1a69954c45c7f observed Linux compile/link and deterministic engine route evidence, with macOS/Windows build/link pass and historical runtime probes code 1 available without inspector or screen reader; Linux runtime probe is code 2 unavailable (atspi_init returned 2). Historical pre-rebase PR #37 CI run 50657952269 re-observed the probes at code head 0c82cbd492edaf9e7bcb0fdbbcf0a4dbd75d01b3 only; PR #37 later merged as af2812dbe7091ba88bd418297c32b64d556a9c62 after final rebased head 915d74415722ac4daa990a36b8f1c1a3c9488df0 passed PR CI run 50794680033 and merged-main CI run 50950272739. Desktop routes remain partial, and no inspector, screen-reader, physical-desktop L3, or mobile bridge has been observed."
+    },
+    "sun-a11y-linux-native-events": {
+      "sourceKind": "local",
+      "path": "scripts/linux-atspi-native-events/linux-native-events-probe.mjs",
+      "command": "node scripts/linux-atspi-native-events/linux-native-events-probe.mjs --out artifacts/linux-atspi-native-events && node scripts/linux-atspi-native-events/validate-report.mjs --report artifacts/linux-atspi-native-events/report.json --repeat artifacts/linux-atspi-native-events/repeat-report.json --summary artifacts/linux-atspi-native-events/summary.json",
+      "test": "node --test tests/linux_atspi_native_events_runner/validate-report.test.mjs; two private Xvfb/D-Bus sessions with GTK3 helper, separate pre-subscribed listener, and Sun Linux native adapter probe",
+      "observedAt": "2027-01-01",
+      "testCount": "11/11 focused tests; canonical repeat checksum dd4d2c56adca8d4a",
+      "boundary": "xvfb-private-dbus-sun-linux-atspi-native-adapter-delivered-focus-state-and-announcement-events-not-screen-reader-not-inspector-not-physical-desktop-L3",
+      "supports": "Local observation on 2027-01-01 attached Sun's checked-in Linux adapter through LinuxAccessibilityHost::new() to the shared pure-C host engine, built root/native-focus-button/native-status at revision 1, focused the enabled focusable button, announced Sun native announcement ready on the polite live-region status node, disposed with zero retained nodes, and observed a separate listener subscribed before probe actions receive two delivered org.a11y.atspi.Event.Object events on the private accessibility bus. Both delivered events came from unique sender :1.3 matching the probe-reported sender: StateChanged on path /org/a11y/atspi/accessible/moui/2f46ec8fbd3e27d8 with signature (siiva{sv}), detail focused, detail1 1, detail2 0, value variant u 1124079872, and properties state variant u 1124079872 including the focused state; Announcement on path /org/a11y/atspi/accessible/moui/63407abb871381a1 with signature (siiva{sv}), detail Sun native announcement ready, detail1 1, detail2 0, value variant s with the exact message, and properties live variant u 1 (polite). callbackErrors and unexpectedSunEvents were empty; five raw signals included three unrelated events (two org.freedesktop.DBus NameOwnerChanged at /org/freedesktop/DBus and one org.a11y.atspi.Registry EventListenerDeregistered from :1.1 at /org/a11y/atspi/registry) recorded only as unrelated provenance. Both sessions had identical canonical normalized facts (repeatIdentity true, checksum dd4d2c56adca8d4a), cleanupComplete true, and zero leftover PIDs. This is not OS keyboard focus, screen-reader announcement delivery or certification, Accessibility Inspector/XCTest observation, physical-desktop L3, accessibility parity, accessibility promotion, timing, gate pass, superiority, release approval, or quiet-host evidence."
     },
     "gpui-paired-timing": {
       "sourceKind": "local",

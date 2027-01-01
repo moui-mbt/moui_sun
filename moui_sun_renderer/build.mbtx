@@ -18,11 +18,13 @@ import {
 /// `moui_sun_renderer/accessibility/macos` and
 /// `moui_sun_renderer/input/ime/macos`. GPU engine archives are compiled and
 /// linked by `moui_sun/build.mbtx` into `moui_sun/gpu/*`.
-
 let macos_accessibility_link_flags : String = "-framework AppKit -framework Foundation -lobjc -lc++ -lc++abi"
 
 ///|
 let macos_ime_link_flags : String = "-framework AppKit -framework Foundation -lobjc -lc++ -lc++abi"
+
+///|
+let linux_accessibility_link_flags : String = "-lm -pthread"
 
 ///|
 fn lower_trim(value : String) -> String {
@@ -105,14 +107,10 @@ async fn capture(
     args,
     stdout=@process.Collect,
     stderr=@process.Collect,
-    cwd=cwd,
+    cwd~,
   )
-  let out = result.stdout_text() catch {
-    _ => ""
-  }
-  let err = result.stderr_text() catch {
-    _ => ""
-  }
+  let out = result.stdout_text() catch { _ => "" }
+  let err = result.stderr_text() catch { _ => "" }
   (result.exit_code, out, err)
 }
 
@@ -160,9 +158,7 @@ fn moon_include_dir() -> String {
 fn source_stamp(paths : Array[String]) -> String {
   let mut total : UInt64 = 0
   for path in paths {
-    let bytes = @fs.read_file_to_bytes(path) catch {
-      _ => b""
-    }
+    let bytes = @fs.read_file_to_bytes(path) catch { _ => b"" }
     total = total + bytes.length().to_uint64()
   }
   "\{total}"
@@ -295,6 +291,92 @@ async fn compile_macos_ime_archive(module_root : String) -> String {
   archive
 }
 
+///|
+fn non_empty_tokens(text : String) -> Array[String] {
+  let tokens : Array[String] = []
+  for part in text.split(" ") {
+    let token = part.trim().to_owned()
+    if token != "" {
+      tokens.push(token)
+    }
+  }
+  tokens
+}
+
+///|
+async fn compile_linux_accessibility_archive(
+  module_root : String,
+) -> (String, String) {
+  let native_dir = path_join(module_root, "accessibility/linux/native")
+  let engine_header_dir = path_join(
+    module_root, "accessibility/host_engine/native",
+  )
+  let source = path_join(native_dir, "linux_accessibility.c")
+  let engine_header = path_join(engine_header_dir, "accessibility_engine.h")
+  let stamp = source_stamp([source, engine_header])
+  let cache_dir = path_join(
+    module_root,
+    ".sun-accessibility-linux-cache/linux-\{stamp}",
+  )
+  let archive = path_join(cache_dir, "libmoui_sun_linux_accessibility.a")
+  let (cflags_code, cflags_out, cflags_err) = capture(
+    "pkg-config",
+    ["--cflags", "atspi-2", "glib-2.0", "dbus-1"],
+    module_root,
+  )
+  if cflags_code != 0 {
+    abort(
+      "Linux AT-SPI2 development headers are unavailable (pkg-config exited with \{cflags_code}): \{cflags_err}",
+    )
+  }
+  let (libs_code, libs_out, libs_err) = capture(
+    "pkg-config",
+    ["--libs", "atspi-2", "glib-2.0", "dbus-1"],
+    module_root,
+  )
+  if libs_code != 0 {
+    abort(
+      "Linux AT-SPI2 link libraries are unavailable (pkg-config exited with \{libs_code}): \{libs_err}",
+    )
+  }
+  if !path_exists(archive) {
+    ensure_dir(cache_dir)
+    let object = path_join(cache_dir, "linux_accessibility.o")
+    let args : Array[String] = [
+      "-std=gnu11",
+      "-Wall",
+      "-Wextra",
+      "-Werror",
+      "-O2",
+      "-I" + native_dir,
+      "-I" + engine_header_dir,
+    ]
+    for token in non_empty_tokens(cflags_out) {
+      args.push(token)
+    }
+    args.push("-c")
+    args.push(source)
+    args.push("-o")
+    args.push(object)
+    let (code, _, err) = capture("cc", args, module_root)
+    if code != 0 {
+      abort(
+        "failed to compile Linux AT-SPI2 shim (\{err}) cc exited with \{code}",
+      )
+    }
+    let (archive_code, _, archive_err) = capture(
+      "ar",
+      ["rcs", archive, object],
+      module_root,
+    )
+    if archive_code != 0 {
+      abort(
+        "failed to archive Linux AT-SPI2 shim (ar exited with \{archive_code}): \{archive_err}",
+      )
+    }
+  }
+  (archive, libs_out.trim().to_owned() + " " + linux_accessibility_link_flags)
+}
 
 ///|
 async fn main {
@@ -304,7 +386,17 @@ async fn main {
     None => "."
   }
   let link_configs : Array[(String, String)] = []
-  if platform == "macos" {
+  if platform == "linux" {
+    let (a11y_archive, a11y_link_flags) = compile_linux_accessibility_archive(
+      module_root,
+    )
+    link_configs.push(
+      (
+        "wzzc-dev/moui_sun_renderer/accessibility/linux",
+        link_path(a11y_archive) + " " + a11y_link_flags,
+      ),
+    )
+  } else if platform == "macos" {
     let a11y_archive = compile_macos_accessibility_archive(module_root)
     link_configs.push(
       (
