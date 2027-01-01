@@ -341,4 +341,3 @@ if (
 ) {
   process.exitCode = runCli();
 }
-

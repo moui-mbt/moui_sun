@@ -65,4 +65,3 @@ export function skippedReportText(
     repeatDigest: null,
   });
 }
-

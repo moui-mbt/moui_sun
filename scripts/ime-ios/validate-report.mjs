@@ -804,4 +804,3 @@ if (
 ) {
   process.exitCode = runCli();
 }
-

@@ -236,4 +236,3 @@ test("CLI returns nonzero and writes nothing when the pair is not valid", () => 
     fixture.cleanup();
   }
 });
-

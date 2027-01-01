@@ -437,4 +437,3 @@ test("rejects observation schema permutations and mismatched bridge/query facts"
     "observation.current does not exactly match",
   );
 });
-
