@@ -348,7 +348,9 @@ static CleanupFacts cleanup_host(HostWindowContext &context,
   }
   if (windowClass != 0) {
     facts.windowClassUnregistered =
-        UnregisterClassW(MAKEINTATOM(windowClass), instance) != FALSE;
+        UnregisterClassW(
+            reinterpret_cast<LPCWSTR>(MAKEINTATOM(windowClass)),
+            instance) != FALSE;
     if (!facts.windowClassUnregistered) {
       facts.errors.push_back("UnregisterClassW failed (Win32 error " +
                              std::to_string(GetLastError()) + ")");
@@ -1197,17 +1199,17 @@ int main(int argc, char **argv) {
 
   CleanupFacts cleanup = cleanup_host(
       context, hwnd, rootProvider, bridge, engine, instance, windowClass);
-  if (cleanup.cleanupErrors.size() > 0) {
+  if (cleanup.errors.size() > 0) {
     if (hostStatus == "skipped") {
       hostOk = false;
       hostStatus = "failed";
       stage = "host-cleanup";
       reason = "FAIL: host cleanup incomplete after runtime SKIP: " +
-               cleanup.cleanupErrors[0];
+               cleanup.errors[0];
     } else if (hostOk) {
       fail_host("host-cleanup",
                 "FAIL: host cleanup incomplete: " +
-                    cleanup.cleanupErrors[0]);
+                    cleanup.errors[0]);
     }
   }
 
