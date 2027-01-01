@@ -1598,6 +1598,87 @@ jobs:
             MoUI-Sun/artifacts/accessibility-hosts/windows-runtime-ci-repeat/
           if-no-files-found: warn
 
+      - name: Build and run Windows UIA delivered notification/focus events probe twice
+        shell: bash
+        timeout-minutes: 15
+        run: |
+          pwsh -File scripts/windows-accessibility-events/build-windows-events.ps1
+          node --test tests/windows_accessibility_events/windows-uia-delivery-validator.test.mjs tests/windows_accessibility_events/windows-uia-delivery-probe.test.mjs
+          for dir in artifacts/windows-accessibility-events/probe-ci artifacts/windows-accessibility-events/probe-ci-repeat; do
+            node scripts/windows-accessibility-events/windows-uia-delivery-probe.mjs \
+              --out "$dir" \
+              --runs 2 \
+              --host-binary artifacts/windows-accessibility-events/build/windows-uia-delivered-events-host.exe \
+              --client-binary artifacts/windows-accessibility-events/build/windows-uia-delivered-events-client.exe \
+              --run-id "windows-ci-${dir##*/}"
+            node scripts/windows-accessibility-events/validate-windows-uia-delivery-report.mjs \
+              "$dir/report.json" --repeat "$dir/repeat-report.json"
+          done
+          node --input-type=module -e '
+          import fs from "node:fs";
+          const dirs = [
+            "artifacts/windows-accessibility-events/probe-ci",
+            "artifacts/windows-accessibility-events/probe-ci-repeat",
+          ];
+          const load = dir => JSON.parse(fs.readFileSync(dir + "/summary.json", "utf8"));
+          const first = load(dirs[0]);
+          const second = load(dirs[1]);
+          const acceptedStatuses = new Set(["passed", "partial", "skipped"]);
+          if (!acceptedStatuses.has(first.status) ||
+              !acceptedStatuses.has(second.status)) {
+            console.error("Windows UIA delivered-events probe status must be passed/partial/skipped, got " + first.status + " vs " + second.status);
+            process.exit(1);
+          }
+          if (first.status !== second.status) {
+            console.error("Windows UIA delivered-events probe statuses differ across runs: " + first.status + " vs " + second.status);
+            process.exit(1);
+          }
+          if (first.evidenceBoundary !== second.evidenceBoundary) {
+            console.error("Windows UIA delivered-events probe boundaries differ across runs: " + first.evidenceBoundary + " vs " + second.evidenceBoundary);
+            process.exit(1);
+          }
+          if (first.repeatStable !== true || second.repeatStable !== true ||
+              first.normalizedStable !== true || second.normalizedStable !== true) {
+            console.error("Windows UIA delivered-events probe did not report repeatStable=true and normalizedStable=true in both runs");
+            process.exit(1);
+          }
+          if ((first.validationErrors ?? []).length > 0 ||
+              (second.validationErrors ?? []).length > 0 ||
+              (first.pairValidationErrors ?? []).length > 0 ||
+              (second.pairValidationErrors ?? []).length > 0) {
+            console.error("Windows UIA delivered-events probe carried validation errors in a non-failed summary");
+            process.exit(1);
+          }
+          if (first.normalizedSha256 === null || second.normalizedSha256 === null ||
+              first.normalizedSha256 !== second.normalizedSha256 ||
+              first.normalizedBytesLength !== second.normalizedBytesLength) {
+            console.error("Windows UIA delivered-events normalized report differs across runs: " + first.normalizedSha256 + "/" + first.normalizedBytesLength + " vs " + second.normalizedSha256 + "/" + second.normalizedBytesLength);
+            process.exit(1);
+          }
+          if (first.status === "passed") {
+            const firstReport = JSON.parse(fs.readFileSync(dirs[0] + "/report.json", "utf8"));
+            const secondReport = JSON.parse(fs.readFileSync(dirs[1] + "/report.json", "utf8"));
+            if (firstReport.status !== "passed" || secondReport.status !== "passed" ||
+                firstReport.evidenceBoundary !== first.evidenceBoundary ||
+                secondReport.evidenceBoundary !== second.evidenceBoundary) {
+              console.error("Windows UIA delivered-events passed summary does not match its validator-accepted passed report");
+              process.exit(1);
+            }
+          } else if (first.evidenceBoundary !== "windows-uia-adapter-delivered-events-not-observed-on-host") {
+            console.error("Windows UIA delivered-events non-pass summary used the full pass boundary: " + first.evidenceBoundary);
+            process.exit(1);
+          }
+          console.log("Windows UIA delivered-events cross-run status: " + first.status + "; boundary: " + first.evidenceBoundary + "; normalizedSha256: " + first.normalizedSha256 + "; normalizedBytesLength: " + first.normalizedBytesLength + "; repeatStable=" + first.repeatStable);
+          '
+
+      - name: Upload Windows UIA delivered notification/focus events evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: moui-sun-windows-accessibility-events-evidence
+          path: MoUI-Sun/artifacts/windows-accessibility-events/
+          if-no-files-found: warn
+
       - name: Test portable IME core and desktop seams
         shell: bash
         timeout-minutes: 5
