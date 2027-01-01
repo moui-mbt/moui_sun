@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "kind": "moui-sun-soak-config",
+  "mode": "bounded-soak",
+  "backend": "vulkan",
+  "scenario": "gpu-offscreen",
+  "rendererPath": "vulkan",
+  "durationSeconds": 1800,
+  "workloadProtocol": "moui-sun-soak-jsonl-v1",
+  "timeoutGraceSeconds": 60,
+  "boundary": "lab-only-real-process-bounded-gpu-offscreen-soak-not-72h-not-hardware-GPU-not-physical-desktop-L3",
+  "capabilities": {
+    "crash-termination": true,
+    "dropped-present": false,
+    "failed-present": false,
+    "gpu-device-loss": false,
+    "cpu-fallback": false,
+    "memory-growth": true,
+    "frame-timing": true,
+    "real-window-presentation": false,
+    "physical-gpu": false
+  }
+}

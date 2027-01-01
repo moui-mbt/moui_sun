@@ -266,6 +266,139 @@ bounded scope above; it is not a 72-hour observation and makes no
 real-window presentation, physical GPU, GPU device loss, quiet-host,
 timing/gate qualification, competitor parity, or superiority claim.
 
+## Bounded GPU offscreen soak (lab-only, not CI)
+
+`tools/soak/gpu-workload/` is a native-only MoonBit workload for real-process
+Vulkan offscreen stability observation. It builds one fixed deterministic
+512x512 scene from gate-accepted commands (`Clear`, `FillRect`, solid and
+two-stop linear/radial `FillRoundedRectBrush`, exact `PushTransform`/
+`PopTransform`, and nested `PushOpacity`/`PopOpacity`). Every frame calls the
+public offscreen entry `@vulkan.vulkan_proof_pixels(width=512, height=512,
+commands~, clear~, scale_factor=1.0)`, which creates and releases an offscreen
+context per call. `frameMs` therefore includes offscreen context creation,
+render, readback, and release. The workload emits real monotonic timestamps,
+real render durations, current-process RSS from the native stub, and crash
+events on failure; it never sleeps, seeds, or fills protocol values.
+
+Checksum verification uses `@vulkan.vulkan_fnv1a64`: the first frame checksum
+is recorded and every later frame must match, or the workload emits a crash
+event and exits non-zero. Unavailable Vulkan (`SunVulkanProofNotReady*`),
+unsupported commands, empty or wrong-size pixels, an invalid/zero RSS probe,
+invalid arguments, and checksum mismatches fail closed with explicit stderr,
+non-zero exit, and no fabricated frames. The existing JSONL protocol is
+unchanged: `frame`, `memory` at start/about once per second/end, and `crash`
+events.
+
+The checked-in config
+`tools/soak/evidence/2027-01-01-bounded-gpu-offscreen-soak/config.json`
+selects backend `vulkan`, scenario `gpu-offscreen`, renderer path `vulkan`,
+requested duration 1800 seconds, timeout grace 60 seconds, protocol
+`moui-sun-soak-jsonl-v1`, and boundary
+`lab-only-real-process-bounded-gpu-offscreen-soak-not-72h-not-hardware-GPU-not-physical-desktop-L3`.
+The GPU scenario is valid only in bounded-soak mode with Vulkan backend and
+renderer path. Reports distinguish offscreen renders with `framesRendered`,
+keep `framesPresented` null or 0 with `presentationObserved=false`, and never
+count offscreen renders as presented frames. The CPU bounded-soak contract and
+CPU evidence are unchanged.
+
+One authorized lab observation ran on the shared host `ubunutu2404/linux/x64`
+(Linux x64, 32 CPUs, build `moon-native-lab`, revision
+`7695f50860a5a2d1efc6fbba4b71767d993defb7`) with the exact command:
+
+```sh
+SOAK_REVISION=7695f50860a5a2d1efc6fbba4b71767d993defb7 SOAK_BUILD=moon-native-lab \
+  node tools/soak/run.mjs \
+    --config tools/soak/evidence/2027-01-01-bounded-gpu-offscreen-soak/config.json \
+    --out artifacts/soak-gpu-offscreen -- \
+    moon run tools/soak/gpu-workload --target native -- --duration-seconds 1800
+```
+
+The software Vulkan adapter was `llvmpipe (LLVM 20.1.2, 256 bits)`, driver
+version `104865800`, API version `1.4.318`, device type `cpu`; this is not
+hardware-GPU evidence. The exact window was
+`2027-01-01T17:12:49.811Z` to `2027-01-01T17:42:50.393Z` (`1800.582` seconds
+actual / `1800` seconds requested). The workload exited `0` with no signal,
+timeout, kill escalation, spawn error, malformed protocol, excluded sample, or
+hidden failure. The `20572` protocol lines contained `18851` real offscreen
+frames, `1721` real RSS samples, and no events. `windowAssessment.verdict` is
+`covered`, `covered=true`, and `errors=[]`.
+
+- All `18851` frames rendered the deterministic scene; every later frame
+  matched the first FNV-1a64 checksum `2802790257287744407`.
+- Recomputed `frameMs` stability observation only: median `89.973` ms, p95
+  `98.861` ms, min `79.69630599999999` ms, max `158.248272` ms, under
+  `offscreen-context-create-render-readback-release` scope. These are not
+  window-present timings or measured `presentMs`.
+- RSS: first `71323648` bytes, last `360534016` bytes, growth `289210368`
+  bytes across `1721` samples. This is observed bounded-run memory growth, not
+  a leak-free or 72-hour stability claim.
+- `framesRendered=18851`, `framesPresented=0`, `droppedPresents=0`,
+  `failedPresents=0`, `presentationObserved=false`.
+
+Host-load/noise disclosure before (`2027-01-01T17:12:49.725Z`): load
+`[1.37, 1.34, 1.33]`, memory available `53234601984` of `67418738688` bytes,
+`1416` unrelated process rows, `census.exe` PID `67395` at `99.9%` CPU, four
+defunct `qemu-system-x86` rows, and Orca/Magpie/Codex/esbuild present.
+During (`2027-01-01T17:27:49.819Z`): load `[3.96, 3.94, 2.98]`, memory
+available `51450122240` bytes, `1411` unrelated process rows; expected
+`gpu-workload.exe` PID `105070` at `134%` CPU, five sibling-worktree `moonc`
+link-core processes at `100%`–`102%` CPU, `census.exe` PID `67395` still at
+`99.9%` CPU, four defunct qemu rows, and Orca/Magpie/Codex/esbuild present.
+After (`2027-01-01T17:42:50.302Z`): load `[3.03, 3.17, 3]`, memory available
+`52909821952` bytes, `1411` unrelated process rows; `census.exe` PID `67395`
+still at `99.9%` CPU, four defunct qemu rows, and Orca/Magpie/Codex/esbuild
+present. This discloses a busy shared host, is not a quiet-host claim, and
+no process was killed or hidden.
+
+Observed capabilities are only `crash-termination`, `frame-timing`, and
+`memory-growth`; `dropped-present`, `failed-present`, `gpu-device-loss`,
+`cpu-fallback`, `real-window-presentation`, and `physical-gpu` remain
+`unknown`. The evidence makes no 72-hour stability, hardware-GPU,
+physical-desktop L3, real-window presentation, `presentMs`, quiet-host timing,
+gate-pass, competitor parity/superiority, performance-promotion, or release
+approval claim.
+
+The committed evidence is under
+`tools/soak/evidence/2027-01-01-bounded-gpu-offscreen-soak/` as `config.json`,
+`report.json`, `run.log`, and `provenance.md`. Its SHA-256 hashes are:
+
+- `config.json`: `e4f1aaea7e927454e705d27a5dfd3524248377dbf77fca7914cce143e5d60a81`
+- `report.json`: `57e1463685ce22f1c7106caa79bba31c05d12418cf724b767b65535f2434b4da`
+- `run.log`: `31df4f79f0b9eebba2dfc4fc6c50c64a9a1e895c33f275789b5e806fa70ea2cf`
+
+The report and config pass fail-closed validation:
+
+```sh
+node tools/soak/validate.mjs --expect-mode bounded-soak \
+  tools/soak/evidence/2027-01-01-bounded-gpu-offscreen-soak/report.json
+node tools/soak/validate.mjs --expect-mode bounded-soak --config \
+  tools/soak/evidence/2027-01-01-bounded-gpu-offscreen-soak/config.json
+node tools/soak/validate.mjs --expect-mode bounded-soak \
+  tools/soak/evidence/2027-01-01-bounded-gpu-offscreen-soak/config.json
+```
+
+Two independent 2-second correctness runs exited `0`, each emitting `24` JSONL
+lines (`20` frames, `4` RSS samples, `0` events), checksum
+`2802790257287744407`, the same llvmpipe adapter facts, and byte-identical
+5-line stderr (SHA-256
+`14eece82c13bd76b175becf22f383a0d85fc1c27d59f5642abf23d03be2427ec`).
+Run A stdout SHA-256 is
+`7ff5fec26132e08126c828ff5f7db85cec8d7d69f3a9676c8821d650d8206208` (RSS first
+`71393280`, last `108650496`); Run B stdout SHA-256 is
+`47e5a21b52dd4b767c0b6d4a5b85c57588569ae4319daf3a055708cc0bd1306c` (RSS first
+`71409664`, last `107741184`). The frame/checksum identity repeats, while real
+monotonic timestamps and RSS keep stdout from being byte-identical. Both pass
+`node tools/soak/gpu-correctness.mjs` under
+`correctness-check-not-soak-evidence`; they are correctness checks, not soak
+evidence.
+
+Linux CI runs the focused workload tests and short 2-second correctness check
+in the existing llvmpipe Vulkan job, and may upload only the short workload log
+under artifact name
+`moui-sun-linux-gpu-offscreen-correctness-only-not-soak-evidence` with a
+`correctness-check-not-soak-evidence` boundary. The deterministic CI soak
+smoke and existing CPU soak evidence remain untouched.
+
 ## Real soak (lab host, not CI)
 
 ```sh

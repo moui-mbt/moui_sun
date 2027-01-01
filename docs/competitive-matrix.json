@@ -684,8 +684,54 @@
             "sun-gpu-presentation-contract",
             "sun-gpu-presentation-linux-proof",
             "sun-gpu-presentation-windows-proof",
-            "sun-gpu-presentation-validator"
-          ]
+            "sun-gpu-presentation-validator",
+            "sun-gpu-offscreen-soak"
+          ],
+          "offscreenStabilityObservation": {
+            "observedAt": "2027-01-01",
+            "status": "passed",
+            "evidence": "tools/soak/evidence/2027-01-01-bounded-gpu-offscreen-soak/report.json",
+            "boundary": "lab-only-real-process-bounded-gpu-offscreen-soak-not-72h-not-hardware-GPU-not-physical-desktop-L3",
+            "adapter": "llvmpipe (LLVM 20.1.2, 256 bits)",
+            "deviceType": "cpu",
+            "durationSeconds": 1800.582,
+            "framesRendered": 18851,
+            "framesPresented": 0,
+            "presentationObserved": false,
+            "checksum": "2802790257287744407",
+            "frameTimingScope": "offscreen-context-create-render-readback-release",
+            "frameMsMedian": 89.973,
+            "frameMsP95": 98.861,
+            "rssFirstBytes": 71323648,
+            "rssLastBytes": 360534016,
+            "rssGrowthBytes": 289210368,
+            "events": 0,
+            "exitCode": 0,
+            "observedCapabilities": [
+              "crash-termination",
+              "frame-timing",
+              "memory-growth"
+            ],
+            "unknownCapabilities": [
+              "dropped-present",
+              "failed-present",
+              "gpu-device-loss",
+              "cpu-fallback",
+              "real-window-presentation",
+              "physical-gpu"
+            ],
+            "hostContext": "busy shared host: census.exe at 99.9% CPU before/during/after, four defunct qemu-system-x86 rows throughout, five sibling-worktree moonc link-core processes at 100-102% CPU during; not a quiet-host claim",
+            "nonClaims": [
+              "not hardware GPU",
+              "not physical-desktop L3",
+              "not real-window presentation",
+              "not measured presentMs",
+              "not 72-hour stability",
+              "not dropped/failed-present or GPU-device-loss observation",
+              "not CPU-fallback observation",
+              "not paired timing, competitor parity, superiority, ADR 0084 gate pass, performance promotion, capability promotion, or release approval"
+            ]
+          }
         },
         "textShaping": {
           "status": "partial",
@@ -1652,6 +1698,18 @@
       "testCount": "183/183 engine checks",
       "boundary": "compile-link-and-deterministic-engine-only-not-runtime-inspector-or-screen-reader",
       "supports": "Historical merged-main CI run 50534867927 at f3d0b7506622a66a8ea6f0bdf5d1a69954c45c7f observed Linux compile/link and deterministic engine route evidence, with macOS/Windows build/link pass and historical runtime probes code 1 available without inspector or screen reader; Linux runtime probe is code 2 unavailable (atspi_init returned 2). Historical pre-rebase PR #37 CI run 50657952269 re-observed the probes at code head 0c82cbd492edaf9e7bcb0fdbbcf0a4dbd75d01b3 only; PR #37 later merged as af2812dbe7091ba88bd418297c32b64d556a9c62 after final rebased head 915d74415722ac4daa990a36b8f1c1a3c9488df0 passed PR CI run 50794680033 and merged-main CI run 50950272739. Desktop routes remain partial, and no inspector, screen-reader, physical-desktop L3, or mobile bridge has been observed."
+    },
+    "sun-gpu-offscreen-soak": {
+      "sourceKind": "local",
+      "path": "tools/soak/evidence/2027-01-01-bounded-gpu-offscreen-soak/report.json",
+      "command": "SOAK_REVISION=7695f50860a5a2d1efc6fbba4b71767d993defb7 SOAK_BUILD=moon-native-lab node tools/soak/run.mjs --config tools/soak/evidence/2027-01-01-bounded-gpu-offscreen-soak/config.json --out artifacts/soak-gpu-offscreen -- moon run tools/soak/gpu-workload --target native -- --duration-seconds 1800; node tools/soak/validate.mjs --expect-mode bounded-soak tools/soak/evidence/2027-01-01-bounded-gpu-offscreen-soak/report.json",
+      "test": "node --test tools/soak/gpu-offscreen.test.mjs tools/soak/run.test.mjs tools/soak/validate.test.mjs tools/soak/bounded-soak.test.mjs; moon test tools/soak/gpu-workload --target native",
+      "observedAt": "2027-01-01",
+      "commit": "7695f50860a5a2d1efc6fbba4b71767d993defb7",
+      "checksum": "2802790257287744407",
+      "testCount": "focused workload 4/4; focused soak Node tests 69/69",
+      "boundary": "lab-only-real-process-bounded-gpu-offscreen-soak-not-72h-not-hardware-GPU-not-physical-desktop-L3",
+      "supports": "One bounded real-process lab observation on software Vulkan llvmpipe (LLVM 20.1.2, 256 bits), driver 104865800, API 1.4.318, device type cpu, host ubunutu2404/linux/x64, revision 7695f50860a5a2d1efc6fbba4b71767d993defb7. The fixed 512x512 gate-accepted scene rendered through @vulkan.vulkan_proof_pixels for 1800.582 seconds (1800 requested), exiting 0 with 18851 rendered frames, 1721 RSS samples, zero crash events, every later frame matching FNV-1a64 checksum 2802790257287744407, framesPresented 0, presentationObserved false, frameMs median 89.973 ms and p95 98.861 ms under offscreen-context-create-render-readback-release scope, RSS first 71323648 to last 360534016 bytes, and windowAssessment verdict covered. Host-load disclosure records census.exe at 99.9% CPU before/during/after, four defunct qemu-system-x86 rows throughout, five sibling-worktree moonc link-core processes at 100-102% CPU during, expected workload at 134% during, and Orca/Magpie/Codex/esbuild throughout; this is a busy shared-host stability observation only. Only crash-termination, frame-timing, and memory-growth are observed; dropped-present, failed-present, gpu-device-loss, cpu-fallback, real-window-presentation, and physical-gpu remain unknown. No hardware GPU, physical-desktop L3, real-window presentation, presentMs, quiet-host timing, 72-hour stability, dropped/failed-present, GPU device loss, CPU fallback, paired timing, ADR 0084 gate pass, competitor parity or superiority, performance promotion, capability promotion, or release approval is claimed."
     },
     "gpui-paired-timing": {
       "sourceKind": "local",

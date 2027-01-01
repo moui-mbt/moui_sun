@@ -935,6 +935,128 @@
       "sun-ime-smoke"
     ],
     "documentation": "docs/ime.md",
+    "offscreenStabilityObservation": {
+      "status": "passed",
+      "observedAt": "2027-01-01",
+      "host": "ubunutu2404/linux/x64",
+      "hostPlatform": "linux/x64",
+      "cpuCount": 32,
+      "revision": "7695f50860a5a2d1efc6fbba4b71767d993defb7",
+      "build": "moon-native-lab",
+      "backend": "vulkan",
+      "scenario": "gpu-offscreen",
+      "rendererPath": "vulkan",
+      "evidence": "tools/soak/evidence/2027-01-01-bounded-gpu-offscreen-soak/report.json",
+      "evidenceBoundary": "lab-only-real-process-bounded-gpu-offscreen-soak-not-72h-not-hardware-GPU-not-physical-desktop-L3",
+      "driver": {
+        "driverName": "llvmpipe",
+        "driverVersion": "104865800",
+        "adapterName": "llvmpipe (LLVM 20.1.2, 256 bits)",
+        "adapterKind": "cpu-software-rasterizer",
+        "apiVersion": "Vulkan 1.4.318",
+        "deviceType": "cpu"
+      },
+      "observationWindow": {
+        "start": "2027-01-01T17:12:49.811Z",
+        "end": "2027-01-01T17:42:50.393Z",
+        "requestedDurationSeconds": 1800,
+        "durationSeconds": 1800.582
+      },
+      "scene": {
+        "width": 512,
+        "height": 512,
+        "scaleFactor": 1,
+        "commandSet": "Clear, FillRect, solid/two-stop linear/radial FillRoundedRectBrush, exact PushTransform/PopTransform, nested PushOpacity/PopOpacity"
+      },
+      "framesAttempted": 18851,
+      "framesRendered": 18851,
+      "framesPresented": 0,
+      "droppedPresents": 0,
+      "failedPresents": 0,
+      "presentationObserved": false,
+      "checksumAlgorithm": "FNV-1a64",
+      "checksum": "2802790257287744407",
+      "allLaterFramesMatchFirstChecksum": true,
+      "frameMsScope": "offscreen-context-create-render-readback-release",
+      "frameMsSummary": {
+        "median": 89.973,
+        "p95": 98.861,
+        "min": 79.69630599999999,
+        "max": 158.248272
+      },
+      "rssSummary": {
+        "sampleCount": 1721,
+        "firstBytes": 71323648,
+        "lastBytes": 360534016,
+        "growthBytes": 289210368
+      },
+      "protocol": {
+        "name": "moui-sun-soak-jsonl-v1",
+        "lines": 20572,
+        "malformed": false,
+        "errors": []
+      },
+      "events": [],
+      "exitCode": 0,
+      "windowAssessment": {
+        "verdict": "covered",
+        "covered": true,
+        "errors": []
+      },
+      "observedCapabilities": [
+        "crash-termination",
+        "frame-timing",
+        "memory-growth"
+      ],
+      "unknownCapabilities": [
+        "dropped-present",
+        "failed-present",
+        "gpu-device-loss",
+        "cpu-fallback",
+        "real-window-presentation",
+        "physical-gpu"
+      ],
+      "hostLoadDisclosure": {
+        "before": {
+          "sampledAt": "2027-01-01T17:12:49.725Z",
+          "load": [1.37, 1.34, 1.33],
+          "memoryAvailableBytes": 53234601984,
+          "unrelatedProcessRows": 1416,
+          "noise": "census.exe PID 67395 at 99.9% CPU; four defunct qemu-system-x86 rows; Orca/Magpie/Codex/esbuild present"
+        },
+        "during": {
+          "sampledAt": "2027-01-01T17:27:49.819Z",
+          "load": [3.96, 3.94, 2.98],
+          "memoryAvailableBytes": 51450122240,
+          "unrelatedProcessRows": 1411,
+          "noise": "expected gpu-workload.exe PID 105070 at 134% CPU; five sibling-worktree moonc link-core processes at 100-102% CPU; census.exe PID 67395 at 99.9% CPU; four defunct qemu-system-x86 rows; Orca/Magpie/Codex/esbuild present"
+        },
+        "after": {
+          "sampledAt": "2027-01-01T17:42:50.302Z",
+          "load": [3.03, 3.17, 3],
+          "memoryAvailableBytes": 52909821952,
+          "unrelatedProcessRows": 1411,
+          "noise": "census.exe PID 67395 at 99.9% CPU; four defunct qemu-system-x86 rows; Orca/Magpie/Codex/esbuild present"
+        },
+        "quietHostClaimed": false
+      },
+      "artifactHashes": {
+        "config.json": "e4f1aaea7e927454e705d27a5dfd3524248377dbf77fca7914cce143e5d60a81",
+        "report.json": "57e1463685ce22f1c7106caa79bba31c05d12418cf724b767b65535f2434b4da",
+        "run.log": "31df4f79f0b9eebba2dfc4fc6c50c64a9a1e895c33f275789b5e806fa70ea2cf"
+      },
+      "nonClaims": [
+        "not hardware-GPU evidence",
+        "not physical-desktop L3",
+        "not real-window presentation",
+        "not measured presentMs",
+        "not 72-hour stability",
+        "not quiet-host timing",
+        "not dropped/failed-present or GPU-device-loss observation",
+        "not CPU-fallback observation",
+        "not paired timing, competitor parity, superiority, ADR 0084 gate pass, performance promotion, capability promotion, or release approval"
+      ]
+    },
     "ciObservation": {
       "run": "https://github.com/moui-mbt/moui_sun/actions/runs/50618941578",
       "attempt": 2,
@@ -1391,7 +1513,8 @@
       "offscreen-vulkan-proof-not-physical-desktop-L3",
       "xvfb-llvmpipe-virtual-window-not-physical-desktop-L3",
       "unavailable-no-runtime-evidence",
-      "compile-only-no-runtime-evidence"
+      "compile-only-no-runtime-evidence",
+      "lab-only-real-process-bounded-gpu-offscreen-soak-not-72h-not-hardware-GPU-not-physical-desktop-L3"
     ],
     "checksumPolicy": "The smoke asserts two renders are pixel-identical and reports their FNV-1a64 checksum; no device-specific checksum is treated as a cross-driver golden.",
     "fallback": "A missing loader/device probes to CPU. A bound Vulkan session uses its pre-bound CPU companion once for gate-rejected commands or a failed present, then stays on CPU.",
@@ -1401,6 +1524,7 @@
       "Vulkan rotated/skewed/non-uniform transforms, layer-group opacity, and self-overlap opacity",
       "Vulkan images beyond the bounded two-image public DrawImage frame, atlas/cache lifecycle, async delivery, transformed texture draws, paths/layers/filters over images, and full image parity",
       "Physical-desktop or hardware Vulkan swapchain presentation; Windows/Android Vulkan runtime proof (Linux virtual Xvfb proof is recorded separately in presentationObservation)",
+      "72-hour GPU offscreen stability, real-window presentation, hardware GPU, dropped/failed present, GPU device loss, and CPU fallback; the bounded real-process llvmpipe observation is recorded separately in offscreenStabilityObservation",
       "cross-driver pixel parity against the CPU renderer"
     ],
     "singleImage": "A bounded public DrawImage frame carries one or two distinct decoded RGBA8 images (PNG/BMP/JPEG) over the visual subset. One run decodes to tightly packed RGBA8 and lowers through the unchanged single-texture wire to one native upload, keeping the single-image scene byte-identical; the shared draw_image_stretch four-quadrant PNG fixture at 64x64 reports 256 non-clear pixels, repeat-identical FNV-1a64 checksum 10335227934734836773, and counters 1/1/5. Two distinct runs resolve in command order into explicit texture slots 0 and 1, with placement/fit/crop, clip, opacity, and transform scope semantics preserved and each run bound to its own texture; the shared draw_image_two_stretch fixture reports 384 non-clear pixels, repeat-identical checksum 2217747097984697381, and counters 2/2/6, with probes covering overlapping placement, clip, half opacity, and clear pixels. A 2026-12-31 local llvmpipe rerun observed both fixtures repeat-identically on Vulkan (20 features) and GLES (19 shared features) under offscreen-vulkan-proof-not-physical-desktop-L3 and offscreen-gles-not-physical-desktop-L3, matching across the two software adapters. More than two image runs, duplicate/identical or missing/undecodable sources, invalid dimensions/strides/decoded bytes, mismatched slot/record ordering, unsupported commands or brush/blend/transform/fit outside the visual subset, host-owned pixels or overlays, and malformed wire payloads take the unchanged one-shot CPU fallback. Native validation rejects invalid slot indices, overlapping slot ownership, out-of-range vertex/texture references, and unknown pipelines before pixel write. Remaining absence: atlas/cache lifecycle, async delivery, transformed texture draws, paths/layers/filters over images, more than two images, full image parity, hardware GPU, physical-desktop L3, and measured presentMs; the internal texture_composite proof path remains available.",

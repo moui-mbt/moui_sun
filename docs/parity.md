@@ -554,6 +554,36 @@ checksum `6107042109939097997`, and all 16 features repeat-identical under
 pre-rebase tree only; PR #37 later merged as `af2812d` after final rebased head
 `915d744` passed PR CI run `50794680033` and merged-main CI run `50950272739`.
 
+A separate bounded real-process GPU offscreen soak on 2027-01-01 used the
+native-only `tools/soak/gpu-workload/` package and
+`tools/soak/evidence/2027-01-01-bounded-gpu-offscreen-soak/` under boundary
+`lab-only-real-process-bounded-gpu-offscreen-soak-not-72h-not-hardware-GPU-not-physical-desktop-L3`.
+On the shared host `ubunutu2404/linux/x64`, revision
+`7695f50860a5a2d1efc6fbba4b71767d993defb7` rendered the fixed deterministic
+512x512 gate-accepted scene for `1800.582` observed seconds (1800 requested)
+through real offscreen `@vulkan.vulkan_proof_pixels` calls on software adapter
+`llvmpipe (LLVM 20.1.2, 256 bits)` (driver `104865800`, API `1.4.318`, device
+type `cpu`). The workload exited 0 with `18851` rendered frames, `1721` RSS
+samples, zero crash/termination events, and every later frame matching FNV-1a64
+checksum `2802790257287744407`; `framesPresented=0` and
+`presentationObserved=false` keep offscreen renders separate from window
+presentation. Recomputed `frameMs` median/p95 were `89.973`/`98.861` ms under
+`offscreen-context-create-render-readback-release` scope (stability
+observation only, not `presentMs` or performance), and RSS grew from
+`71323648` to `360534016` bytes. Host-load disclosure recorded
+`census.exe` PID `67395` at `99.9%` CPU before/during/after, four defunct
+`qemu-system-x86` rows throughout, five sibling-worktree `moonc` processes at
+`100%`–`102%` CPU during, the expected workload at `134%` CPU during, and
+Orca/Magpie/Codex/esbuild throughout; this is a busy shared-host observation,
+not a quiet-host claim. The bounded observation supports only
+`crash-termination`, `frame-timing`, and `memory-growth` under its boundary;
+hardware GPU, physical-desktop L3, real-window presentation, `presentMs`,
+`dropped-present`, `failed-present`, `gpu-device-loss`, `cpu-fallback`, 72-hour
+stability, performance promotion, competitor parity/superiority, and gate
+qualification remain unknown or unclaimed. It does not promote any Vulkan or
+platform parity cell. The narrow facts are recorded under
+`tests/parity/matrix.json` `vulkanEvidence.offscreenStabilityObservation`.
+
 `tests/vulkan_presentation` consumes the backend-neutral
 `moui_sun_renderer/gpu_presentation` contract and creates a real X11 window and
 swapchain when the system Vulkan loader, lavapipe ICD, and Xvfb display exist.

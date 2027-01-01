@@ -153,7 +153,16 @@
         "tests/gpu_timing/main.mbt",
         "tests/parity/matrix.json",
         "tests/vulkan_presentation/main.mbt",
-        "tests/vulkan_smoke/main.mbt"
+        "tests/vulkan_smoke/main.mbt",
+        "tools/soak/gpu-workload/main.mbt",
+        "tools/soak/gpu-workload/gpu_workload_host.c",
+        "tools/soak/gpu-workload/gpu_workload_wbtest.mbt",
+        "tools/soak/gpu-correctness.mjs",
+        "tools/soak/gpu-offscreen.test.mjs",
+        "tools/soak/evidence/2027-01-01-bounded-gpu-offscreen-soak/report.json",
+        "tools/soak/evidence/2027-01-01-bounded-gpu-offscreen-soak/config.json",
+        "tools/soak/evidence/2027-01-01-bounded-gpu-offscreen-soak/run.log",
+        "tools/soak/evidence/2027-01-01-bounded-gpu-offscreen-soak/provenance.md"
       ],
       "remaining": [
         "Linux GLES and Windows D3D12 prove scoped offscreen subsets, and historical pre-rebase PR #37 CI run 50657952269 at code head 0c82cbd492edaf9e7bcb0fdbbcf0a4dbd75d01b3 (old base c576cfb9825f0cc7c89a1bb74370e77d465a2a3c) re-observed the Linux Vulkan offscreen smoke pass on llvmpipe (legacy checksum 6107042109939097997, 16 features repeat-identical), Linux GLES offscreen smoke (legacy checksum 13094778244054615789, 16 features repeat-identical), and Windows D3D12 WARP offscreen smoke (legacy checksum 17774717492367158877, 11 accepted shared scenes repeat-identical matching GLES, five strokes gate-rejected-cpu-fallback); final rebased PR #37 head 915d74415722ac4daa990a36b8f1c1a3c9488df0 and merged commit af2812dbe7091ba88bd418297c32b64d556a9c62 carry the final PR CI run 50794680033 and merged-main CI run 50950272739. Windows Vulkan and Windows GLES runtime proof remain unobserved, and historical merged-main CI run 50534867927's Linux Vulkan offscreen SKIP (no usable physical device) remains recorded.",
@@ -164,7 +173,54 @@
         "Physical-desktop GPU presentation L3 is not claimed; Mesa llvmpipe offscreen proof uses boundaries offscreen-vulkan-proof-not-physical-desktop-L3 and offscreen-gles-not-physical-desktop-L3, hardware-adapter D3D12 offscreen proof uses offscreen-d3d12-proof-not-physical-desktop-L3, and skipped hosts use offscreen-d3d12-not-run-on-host. Virtual-window presentation evidence uses xvfb-llvmpipe-virtual-window-not-physical-desktop-L3 and hidden-hwnd-warp-not-physical-desktop-L3 and cannot be promoted to physical-desktop L3 or physical GPU hardware; real-display resize/present timing, macOS Metal swapchain changes, and cross-driver CPU parity remain unobserved.",
         "GPU maturity remains partial: the first paired Sun vs GPUI llvmpipe Vulkan timestamp-query timing (2026-12-30, base 502f076 / PR #90) covers only the shared rect/rounded/gradient subset with mixed per-scene results (Sun slower on rect and rounded, faster on gradient; no aggregate, no superiority gate). shadow/clip/transform/layer/path/text/image are fenced out, and hardware-GPU and presentMs measurement remain unobserved.",
         "Vulkan pipeline-statistics attribution counters are bounded llvmpipe software evidence only: local fixed-protocol runs (2026-12-30, base 1ac30fd) observed repeat-identical vertex/fragment invocations (rect 384/200704, rounded 270/246420, gradient 72/306688, shadow 78/1035192, clip 432/180960, transform 66/220670) and preserved PR #95 hashes. They do not demonstrate timing improvement, hardware GPU, presentMs, ADR 0084 gate pass, competitor parity, aggregate ratio, or superiority, and runtime unavailable/extension-only/hardware-adapter paths remain unobserved."
-      ]
+      ],
+      "offscreenStabilityObservation": {
+        "observedAt": "2027-01-01",
+        "status": "passed",
+        "evidence": "tools/soak/evidence/2027-01-01-bounded-gpu-offscreen-soak/report.json",
+        "boundary": "lab-only-real-process-bounded-gpu-offscreen-soak-not-72h-not-hardware-GPU-not-physical-desktop-L3",
+        "adapter": "llvmpipe (LLVM 20.1.2, 256 bits)",
+        "driverVersion": "104865800",
+        "apiVersion": "1.4.318",
+        "deviceType": "cpu",
+        "durationSeconds": 1800.582,
+        "framesRendered": 18851,
+        "framesPresented": 0,
+        "presentationObserved": false,
+        "checksum": "2802790257287744407",
+        "frameTimingScope": "offscreen-context-create-render-readback-release",
+        "frameMsMedian": 89.973,
+        "frameMsP95": 98.861,
+        "rssFirstBytes": 71323648,
+        "rssLastBytes": 360534016,
+        "rssGrowthBytes": 289210368,
+        "memorySamples": 1721,
+        "events": 0,
+        "exitCode": 0,
+        "windowAssessmentVerdict": "covered",
+        "observedCapabilities": [
+          "crash-termination",
+          "frame-timing",
+          "memory-growth"
+        ],
+        "unknownCapabilities": [
+          "dropped-present",
+          "failed-present",
+          "gpu-device-loss",
+          "cpu-fallback",
+          "real-window-presentation",
+          "physical-gpu"
+        ],
+        "nonClaims": [
+          "not hardware-GPU evidence",
+          "not physical-desktop L3",
+          "not real-window presentation",
+          "not measured presentMs",
+          "not 72-hour stability",
+          "not a quiet-host observation",
+          "not performance promotion, gate qualification, competitor parity, or superiority evidence"
+        ]
+      }
     },
     "text": {
       "status": "partial",
@@ -455,6 +511,15 @@
         "tools/soak/workload/main.mbt",
         "tools/soak/workload/soak_host.c",
         "tools/soak/workload/soak_host.mbt",
+        "tools/soak/gpu-workload/main.mbt",
+        "tools/soak/gpu-workload/gpu_workload_host.c",
+        "tools/soak/gpu-workload/gpu_workload_wbtest.mbt",
+        "tools/soak/gpu-correctness.mjs",
+        "tools/soak/gpu-offscreen.test.mjs",
+        "tools/soak/evidence/2027-01-01-bounded-gpu-offscreen-soak/report.json",
+        "tools/soak/evidence/2027-01-01-bounded-gpu-offscreen-soak/config.json",
+        "tools/soak/evidence/2027-01-01-bounded-gpu-offscreen-soak/run.log",
+        "tools/soak/evidence/2027-01-01-bounded-gpu-offscreen-soak/provenance.md",
         "docs/soak.md",
         ".github/workflows/ci.yml"
       ],
@@ -464,7 +529,60 @@
         "Observed capabilities are limited to crash-termination, frame-timing, and bounded memory-growth for CPU raster; host load was disclosed before/during/after with census.exe before and during, defunct qemu rows, and Orca/Magpie/Codex/esbuild throughout, so no quiet-host or performance claim is made.",
         "Bounded-smoke evidence covers deterministic synthetic samples only; dropped-present, failed-present, cpu-fallback, gpu-device-loss, real-window-presentation, and physical-gpu remain unknown, and bounded-soak mode is not claimed to exercise GPU or real-window paths.",
         "Real 72-hour stability, real-window presentation, physical GPU behaviour, GPU device loss, paired timing, gate qualification, competitor parity, and superiority remain unknown or unclaimed; this single bounded run does not justify further promotion."
-      ]
+      ],
+      "gpuOffscreenObservation": {
+        "observedAt": "2027-01-01",
+        "status": "passed",
+        "report": "tools/soak/evidence/2027-01-01-bounded-gpu-offscreen-soak/report.json",
+        "boundary": "lab-only-real-process-bounded-gpu-offscreen-soak-not-72h-not-hardware-GPU-not-physical-desktop-L3",
+        "host": "ubunutu2404/linux/x64",
+        "revision": "7695f50860a5a2d1efc6fbba4b71767d993defb7",
+        "backend": "vulkan",
+        "scenario": "gpu-offscreen",
+        "rendererPath": "vulkan",
+        "adapter": "llvmpipe (LLVM 20.1.2, 256 bits)",
+        "deviceType": "cpu",
+        "durationSeconds": 1800.582,
+        "framesRendered": 18851,
+        "framesPresented": 0,
+        "droppedPresents": 0,
+        "failedPresents": 0,
+        "presentationObserved": false,
+        "checksum": "2802790257287744407",
+        "frameTimingScope": "offscreen-context-create-render-readback-release",
+        "frameMsMedian": 89.973,
+        "frameMsP95": 98.861,
+        "rssFirstBytes": 71323648,
+        "rssLastBytes": 360534016,
+        "rssGrowthBytes": 289210368,
+        "crashEvents": 0,
+        "exitCode": 0,
+        "observedCapabilities": [
+          "crash-termination",
+          "frame-timing",
+          "memory-growth"
+        ],
+        "unknownCapabilities": [
+          "dropped-present",
+          "failed-present",
+          "gpu-device-loss",
+          "cpu-fallback",
+          "real-window-presentation",
+          "physical-gpu"
+        ],
+        "hostNoise": "busy shared host: census.exe at 99.9% CPU before/during/after, four defunct qemu-system-x86 rows throughout, five sibling-worktree moonc renderers at 100-102% during, expected workload at 134% during",
+        "nonClaims": [
+          "not hardware GPU",
+          "not physical-desktop L3",
+          "not real-window presentation",
+          "not measured presentMs",
+          "not quiet-host timing",
+          "not 72-hour stability",
+          "not ADR 0084 gate pass or performance promotion",
+          "not competitor parity or superiority",
+          "not release approval"
+        ]
+      }
     },
     "release": {
       "status": "released",
