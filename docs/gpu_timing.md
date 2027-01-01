@@ -493,14 +493,17 @@ or timing neutrality beyond preserving the existing timed timestamp stream.
 
 A bounded macOS Metal timing probe observed real `MTLCommandBuffer` GPU command
 timestamps and separate CPU-submit durations on the hosted `macos-latest`
-runner for the shared six GPU timing scenes. This section records PR #150 CI
-run `52990492873`, macOS job `164071675887`, artifact `18340047825`
-(`moui-sun-macos-metal-timing-evidence`, 24592 bytes, digest
-`04305dbc4af2c3d4592c89c0010618ece0f6cd177c0fe9e00a811de0a6553eb5`) at
-implementation head `81c76ac3f4c29a418acf8bbae54698c26e934121` on base
-`53499337eca5e5cece31c467545682654bc454b8`; the docs/scorecard follow-up does
-not change probe code. Both independent invocations validated as `passed`
-under boundary
+runner for the shared six GPU timing scenes. This section records fresh PR #150
+CI run `53067211883` (terminal `success`, created `2027-01-01T01:10:38Z` and
+completed `2027-01-01T01:30:30Z`), macOS job `164326019810` (success
+`2027-01-01T01:10:41Z`–`2027-01-01T01:13:37Z`, runner
+`GitHub Actions 1000006192`), artifact `18372098646`
+(`moui-sun-macos-metal-timing-evidence`, 24621 bytes, digest
+`sha256:a11b999d3ef0703ac51e4a46201bf263226b426d220585810f4107fa0148eb0b`)
+at probe head `b2d3613def4f6b48e5b2b2dc7082f618813fb73f` on fresh base
+`acc9bb467b2064b569204d518ddd2aa26f5c18e0`; the docs/scorecard follow-up does
+not change probe code. Both independent invocations validated as `passed` under
+boundary
 `macos-hosted-runner-metal-gpu-timestamp-present-latency-not-physical-hardware-not-physical-desktop-L3`.
 
 ### Scope, scene mapping, and correctness before timing
@@ -539,7 +542,7 @@ this slice does not claim cross-backend pixel parity.
 ### Device identity, environment, and honest boundary
 
 `MTLCreateSystemDefaultDevice()` returned `Apple Paravirtual device`
-(`registryID=4294967677`), `unifiedMemory=true`, `lowPower=false`,
+(`registryID=4294967697`), `unifiedMemory=true`, `lowPower=false`,
 `removable=false`, `headless=false`. Advertised support was
 `familyMask=1951` (`Apple1`, `Apple2`, `Apple3`, `Apple4`, `Apple5`,
 `Common1`, `Common2`, `Common3`, `Mac2`) and `featureSetMask=31`
@@ -579,12 +582,12 @@ invocations and are not required to match.
 
 | scene | run A GPU median / p95 ms | run A CPU median / p95 ms | run B GPU median / p95 ms | run B CPU median / p95 ms |
 | --- | ---: | ---: | ---: | ---: |
-| `rect` | 1.404 / 2.002 | 1.838 / 2.704 | 1.572 / 1.733 | 1.994 / 2.373 |
-| `rounded` | 1.069 / 1.834 | 1.730 / 17.525 | 1.450 / 5.446 | 1.990 / 5.722 |
-| `gradient` | 1.474 / 1.858 | 1.871 / 2.279 | 1.589 / 2.409 | 1.933 / 2.837 |
-| `shadow` | 2.233 / 4.163 | 2.936 / 4.999 | 1.922 / 7.265 | 2.316 / 7.823 |
-| `clip` | 1.369 / 2.271 | 2.026 / 2.872 | 1.393 / 2.432 | 1.825 / 3.096 |
-| `transform` | 1.683 / 10.551 | 2.111 / 10.946 | 1.042 / 1.605 | 1.379 / 2.045 |
+| `rect` | 1.480 / 3.136 | 1.945 / 3.832 | 1.370 / 2.149 | 1.740 / 2.660 |
+| `rounded` | 1.311 / 32.923 | 1.872 / 33.560 | 1.583 / 2.827 | 2.062 / 3.253 |
+| `gradient` | 1.501 / 42.202 | 2.033 / 42.769 | 1.570 / 9.270 | 1.953 / 9.617 |
+| `shadow` | 1.797 / 21.709 | 2.363 / 22.137 | 2.642 / 3.001 | 3.087 / 3.627 |
+| `clip` | 1.354 / 2.965 | 1.722 / 3.508 | 1.444 / 1.801 | 1.860 / 2.573 |
+| `transform` | 1.154 / 2.313 | 1.572 / 2.601 | 1.530 / 1.797 | 1.971 / 2.396 |
 
 ### Present latency, cleanup, and repeat facts
 
@@ -604,12 +607,14 @@ counts; timing values need not match and are not compared as equal.
 All six claim flags remain `false`: `hardwareGpu`, `physicalDesktopL3`,
 `competitorParity`, `superiority`, `adrGatePass`, and `timingGatePass`.
 
-Raw report SHA-256s are `cc6027e3f57114d82fe634c60f4f0f2ba1da00e3429720c5b821977f4484f023`
+Raw report SHA-256s are `47fc5cce2bcd9ac7d851f6b6bae0e19721ae41f7dd72729c7bb7f25e86af2522`
 (`run-a/report.json`) and
-`d04f1ae9779cb7c257eb699419f5054d69b1f957175535dfcdbb452c8045497c`
-(`run-b/report.json`); the downloaded pair validates with
-`deviceIdentityEqual=true`, `sceneSetEqual=true`, `correctnessHashesEqual=true`,
-and `timingNeedNotMatch=true`.
+`1d9355fc5d9d93d30a829a728e6c9f2356636ea7f87090c8e2903ae718042250`
+(`run-b/report.json`). The downloaded artifact archive SHA-256 matched the
+recorded digest, and pair validation reported `status=passed` with
+`deviceIdentityEqual=true`, `environmentEqual=true`, `protocolEqual=true`,
+`sceneSetEqual=true`, `correctnessHashesEqual=true`, `nonClearCountsEqual=true`,
+`stageEqual=true`, `reasonEqual=true`, and `timingNeedNotMatch=true`.
 
 ### Tests, validator, and remaining unknowns
 
