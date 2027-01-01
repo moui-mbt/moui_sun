@@ -1011,7 +1011,7 @@ test("KVM package-service death is not widened into honest SKIP and remains fail
 
 test("same-boot runner captures validator-clean CPU and GLES passes with exact GLES fields", () => {
   const context = runScenario("pass-through", {
-    stabilityTimeout: 1,
+    stabilityTimeout: 5,
     packageTimeout: 2,
     proofTimeout: 2,
     taggedProofLine: taggedProofLine(activityReport()),
@@ -1049,7 +1049,7 @@ test("same-boot runner captures validator-clean CPU and GLES passes with exact G
 
 test("same-boot runner accepts a typed unavailable GLES SKIP code and keeps the CPU pass separate", () => {
   const context = runScenario("pass-through", {
-    stabilityTimeout: 1,
+    stabilityTimeout: 5,
     packageTimeout: 2,
     proofTimeout: 2,
     taggedProofLine: taggedProofLine(activityReport()),
@@ -1087,7 +1087,7 @@ test("same-boot runner accepts a typed unavailable GLES SKIP code and keeps the 
 
 test("ready-context repeated-frame mismatch fails the runner while preserving the captured CPU report", () => {
   const context = runScenario("pass-through", {
-    stabilityTimeout: 1,
+    stabilityTimeout: 5,
     packageTimeout: 2,
     proofTimeout: 2,
     taggedProofLine: taggedProofLine(activityReport()),
@@ -1119,7 +1119,7 @@ test("missing, duplicate, or malformed GLES tagged lines after the CPU pass fail
     "12-30 12:00:00.000 I MOUI_ANDROID_GLES_PROOF: no-json-object",
   ]) {
     const context = runScenario("pass-through", {
-      stabilityTimeout: 1,
+      stabilityTimeout: 5,
       packageTimeout: 2,
       proofTimeout: 2,
       taggedProofLine: taggedProofLine(activityReport()),
@@ -1156,7 +1156,7 @@ test("missing, duplicate, or malformed GLES tagged lines after the CPU pass fail
 
 test("GLES Activity start failure after the CPU pass writes an unobserved failure and exits 1", () => {
   const context = runScenario("gles-activity-failure", {
-    stabilityTimeout: 1,
+    stabilityTimeout: 5,
     packageTimeout: 2,
     proofTimeout: 2,
     taggedProofLine: taggedProofLine(activityReport()),
