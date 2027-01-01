@@ -307,7 +307,8 @@ records, and other unsupported commands to the one-shot CPU companion. The
 current gate audits 19 shared fixtures (the five fills,
 rectangular clip/transform/opacity, `shadow`, bounded `draw_image_stretch` and
 `draw_image_two_stretch`, and the internal proof-only RGBA8 texture/composite
-path), while reporting the five stroke fixtures as gate-rejected CPU fallback.
+path), plus the D3D12-local `draw_image_transform` fixture, while reporting
+the five stroke fixtures as gate-rejected CPU fallback.
 Historical Windows WARP run `50534867927` observed the earlier 16-feature
 subset; the single-image fixture was later observed on WARP in Windows CI run
 `52182382860`, job `161362664626`. PR CI run `52866660871` (code head
@@ -315,18 +316,25 @@ subset; the single-image fixture was later observed on WARP in Windows CI run
 `draw_image_stretch` and `draw_image_two_stretch` repeat-identically on
 `Microsoft Basic Render Driver` WARP with checksums `10335227934734836773`
 and `2217747097984697381` and counters `1/1/5` and `2/2/6`, matching Linux
-llvmpipe Vulkan and GLES. A frame carrying platform views or runtime overlay
-bounds is rejected by the frame gate. The capability catalog reports Rect,
-RoundedRect, and Gradient as supported for D3D12; Clip, Transform, Opacity, and
-Image are partial, and the remainder are explicit gaps.
+llvmpipe Vulkan and GLES. The D3D12-local bounded `draw_image_transform`
+fixture was observed repeat-identically on WARP in PR CI run `53134774232`
+(Windows job `164539053064`, artifact `18400595009`) with 512 non-clear
+pixels, FNV-1a64 checksum `17444585789374368037`, and counters `1/1/5`;
+that proves only one bounded affine-transformed public image fixture. A frame
+carrying platform views or runtime overlay bounds is rejected by the frame
+gate. The capability catalog reports Rect, RoundedRect, and Gradient as
+supported for D3D12; Clip, Transform, Opacity, and Image are partial, and the
+remainder are explicit gaps; the bounded fixture does not set
+`transformedTextureDraws` or claim full transformed-texture parity.
 
 The deterministic proof reuses the shared 76-byte visual wire geometry and
 verifies clear, axis-aligned rect, rounded rect, two-stop linear gradient, and
 two-stop radial gradient pixels on a 32x32 scene. It also consumes the shared
 19 backend-neutral fixtures (15 visual fixtures, `shadow`, bounded
 `draw_image_stretch` and `draw_image_two_stretch`, and proof-only texture/
-composite). On the historical 16-feature tree, the five fills, rectangular
-clip/transform/opacity, and proof-only texture scenes passed on merged-main CI
+composite) plus the D3D12-local `draw_image_transform` fixture. On the
+historical 16-feature tree, the five fills, rectangular clip/transform/opacity,
+and proof-only texture scenes passed on merged-main CI
 run `50534867927` (job `155929363640`, commit `f3d0b75`) with
 repeat-identical checksums matching GLES, while the five strokes reported
 `gate-rejected-cpu-fallback`. In the current tree, `draw_image_stretch` was
@@ -335,11 +343,15 @@ observed repeat-identically on WARP in Windows CI run `52182382860`, job
 `1/1/5`), and `draw_image_two_stretch` was observed repeat-identically in PR CI
 run `52866660871`, Windows job `163661522973`, artifact `18289495653` (384
 non-clear pixels, checksum `2217747097984697381`, counters `2/2/6`), matching
-Linux llvmpipe Vulkan/GLES. On this Linux host the D3D12
+Linux llvmpipe Vulkan/GLES. The D3D12-local `draw_image_transform` fixture was
+observed repeat-identically in PR CI run `53134774232`, Windows job
+`164539053064`, artifact `18400595009` (512 non-clear pixels, checksum
+`17444585789374368037`, counters `1/1/5`). On this Linux host the D3D12
 portable shim reports `SKIP: D3D12 loader or shader compiler missing: D3D12
 loader missing (portable shim)`; no proof pixels are fabricated. Pre-device
-tests prove the gate, bounded image count, malformed wire records, and
-invalid-size rejection. The Windows smoke renders twice and
+tests prove the gate, bounded image count, transformed public image frame
+acceptance and rejection cases, malformed wire records, and invalid-size
+rejection. The Windows smoke renders twice and
 requires byte-identical pixels and equal FNV-1a64 checksums when D3D12 is
 available. `scripts/run-d3d12-smoke.mjs` writes
 `artifacts/d3d12-smoke/report.json`; an observed WARP run uses boundary
@@ -380,6 +392,19 @@ runtime evidence, not physical-desktop L3 or hardware-adapter runtime
 evidence; that offscreen observation does not prove native-window
 presentation. Hosts without a loader/compiler/adapter remain explicit `SKIP`
 with stage diagnostics rather than passing evidence.
+In PR CI run `53134774232` (Windows job `164539053064`, artifact
+`18400595009`), the Windows D3D12 job observed `adapter: "warp"`, device
+`Microsoft Basic Render Driver` (vendor `0x1414`, device `0x008c`), feature
+level `11.0`, and boundary `offscreen-warp-not-physical-desktop-L3`. The
+legacy proof repeated at 436 non-clear pixels and FNV-1a64 checksum
+`17774717492367158877`; `draw_image_stretch`, `draw_image_two_stretch`,
+`draw_image_transform`, and `texture_composite` passed repeat-identically.
+The bounded transformed fixture reported 512 non-clear pixels, checksum
+`17444585789374368037`, counters `1/1/5`, and the canonical line
+`MoUI D3D12 feature: id=draw_image_transform status=passed non_clear=512 fnv1a64_a=17444585789374368037 fnv1a64_b=17444585789374368037 repeat_identical=true image_count=1 slot_count=1 probe_count=5`.
+All report claim flags, including `transformedTextureDraws`, were false; this
+is bounded one-image affine evidence on WARP, not full transformed-texture,
+image, or GPU parity.
 Historical pre-rebase PR #37 CI run `50657952269` Windows job `156314066876`
 at code commit `0c82cbd` observed D3D12 package `16/16`, D3D12 smoke `2/2`, and D3D12
 presentation `3/3`; the offscreen WARP smoke re-observed legacy checksum

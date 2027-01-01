@@ -761,8 +761,14 @@
     "d3d12-proof": {
       "kind": "test",
       "ref": "tests/d3d12_smoke/main.mbt",
-      "name": "deterministic offscreen D3D12 legacy visual proof plus the shared 19-fixture pass, where five strokes gate-reject to CPU fallback and 14 fixtures gate-accept (five fills, two rectangular clips, affine transform, two nested opacity/transform fixtures, DrawShadow, both bounded public DrawImage fixtures, and proof-only texture/composite); both image fixtures were observed repeat-identically on WARP in PR CI run 52866660871 (Windows job 163661522973, artifact 18289495653). Historical merged-main Windows CI run 50534867927 observed the earlier 16-feature subset",
+      "name": "deterministic offscreen D3D12 legacy visual proof plus the shared 19-fixture pass and the D3D12-local bounded affine draw_image_transform fixture; five strokes gate-reject to CPU fallback and the five fills, two rectangular clips, affine transform, two nested opacity/transform fixtures, DrawShadow, draw_image_stretch, draw_image_two_stretch, draw_image_transform, and proof-only texture/composite gate-accept and repeat-check. PR CI run 53134774232 (Windows job 164539053064, artifact 18400595009) observed draw_image_transform repeat-identically on WARP at 512 non-clear pixels, FNV-1a64 17444585789374368037, and counters 1/1/5; the legacy and existing image fixtures also passed. Historical merged-main Windows CI run 50534867927 observed the earlier 16-feature subset",
       "note": "Runs on Windows when the system d3d12/dxgi/d3dcompiler loader and adapter exist; otherwise prints an explicit SKIP plus its observed stage diagnostic. Observed WARP evidence records adapter \"warp\" and boundary offscreen-warp-not-physical-desktop-L3; observed hardware-adapter evidence uses offscreen-d3d12-proof-not-physical-desktop-L3; skipped runs use offscreen-d3d12-not-run-on-host. It is not physical-desktop L3, hardware-GPU evidence, full image parity, or per-capability parity evidence; hidden-HWND WARP presentation is recorded separately in d3d12-presentation-proof."
+    },
+    "d3d12-transform-image-proof": {
+      "kind": "test",
+      "ref": "tests/d3d12_smoke/main.mbt",
+      "name": "D3D12-local bounded affine-transformed public DrawImage fixture draw_image_transform",
+      "note": "Draws one decoded 4x4 RGBA8 quadrant PNG through public DrawImage at 64x64 under a non-identity affine PushTransform, checks five red/green/blue/yellow/outside-clear probes at tolerance 8, renders twice, and requires byte-identical pixels and equal FNV-1a64 checksums with image/slot/probe counters 1/1/5. PR CI run 53134774232 Windows job 164539053064 artifact 18400595009 observed it repeat-identically on WARP Microsoft Basic Render Driver with 512 non-clear pixels and checksum 17444585789374368037 under offscreen-warp-not-physical-desktop-L3. This bounded one-image affine fixture is not general rotated/skewed/non-uniform transform parity, multi-image transformed frames, atlas/cache lifecycle, async delivery, full transformed-texture parity, full image parity, hardware GPU, physical-desktop L3, presentMs evidence, ADR 0084 gate pass, competitor parity, superiority, promotion, or release approval, and transformedTextureDraws remains false."
     },
     "gpu-presentation-contract": {
       "kind": "test",
@@ -1600,10 +1606,10 @@
     "platforms": ["windows"],
     "implementedPlatforms": ["windows"],
     "shimPlatforms": ["linux", "macos"],
-    "verified": ["gpu-proof-contract", "d3d12-proof"],
+    "verified": ["gpu-proof-contract", "d3d12-proof", "d3d12-transform-image-proof"],
     "documentation": "backend-boundary",
     "proofContract": "moui_sun_renderer/gpu_proof_contract",
-    "proofScene": "legacy 32x32 RGBA8 clear + red rect + blue rounded rect + red-to-blue linear gradient + green-to-black radial gradient; the current shared 19-fixture pass gate-rejects the five stroke fixtures to CPU fallback and gate-accepts 14 fixtures (five fills, two rectangular clips, affine transform, two nested opacity/transform fixtures, DrawShadow, bounded draw_image_stretch and draw_image_two_stretch, and proof-only texture/composite), plus backend-only draw_text_glyph_atlas. Both image fixtures were observed repeat-identically on WARP in PR CI run 52866660871 (Windows job 163661522973, artifact 18289495653); the single-image fixture was also observed in Windows CI run 52182382860 (job 161362664626). Historical merged-main Windows CI run 50534867927 observed the earlier 16-feature tree's accepted fill/clip/transform/opacity/texture fixtures with five strokes gate-rejected-cpu-fallback.",
+    "proofScene": "legacy 32x32 RGBA8 clear + red rect + blue rounded rect + red-to-blue linear gradient + green-to-black radial gradient; the current shared 19-fixture pass gate-rejects the five stroke fixtures to CPU fallback and gate-accepts five fills, two rectangular clips, affine transform, two nested opacity/transform fixtures, DrawShadow, bounded draw_image_stretch and draw_image_two_stretch, and proof-only texture/composite; the D3D12-local bounded affine draw_image_transform fixture adds one decoded 4x4 RGBA8 quadrant PNG through public DrawImage under PushTransform with five probes. Both shared image fixtures were observed repeat-identically on WARP in PR CI run 52866660871 (Windows job 163661522973, artifact 18289495653); draw_image_transform was observed repeat-identically on WARP in PR CI run 53134774232 (Windows job 164539053064, artifact 18400595009) at 512 non-clear pixels, checksum 17444585789374368037, and counters 1/1/5. Historical merged-main Windows CI run 50534867927 observed the earlier 16-feature tree's accepted fill/clip/transform/opacity/texture fixtures with five strokes gate-rejected-cpu-fallback.",
     "provenCommands": [
       "Clear",
       "FillRect",
@@ -1636,6 +1642,7 @@
       "texture_composite",
       "draw_image_stretch",
       "draw_image_two_stretch",
+      "draw_image_transform",
       "draw_text_glyph_atlas"
     ],
     "gateRejectedProofFeatures": [
@@ -1659,7 +1666,8 @@
       "shadow",
       "texture_composite",
       "draw_image_stretch",
-      "draw_image_two_stretch"
+      "draw_image_two_stretch",
+      "draw_image_transform"
     ],
     "gateAuditedCommands": [
       "PushClip/PopClip",
@@ -1682,7 +1690,7 @@
       "more than two DrawImage runs per frame, duplicate/identical or missing/undecodable sources, and malformed image wire records",
       "platform views and overlays"
     ],
-    "textureComposite": "Backend-native RGBA8 upload and alpha composite plus a rectangular-clipped proof case are implemented behind the internal proof API and share the backend-neutral fixture. Historical merged-main Windows CI run 50534867927 observed `texture_composite` at 576 non-clear pixels with repeat-identical FNV-1a64 checksum 3401767597111936805, matching GLES. Bounded public DrawImage is now implemented over the visual subset: one run decodes to tightly packed RGBA8 and uploads one texture through the unchanged single-image path (shared draw_image_stretch, observed on WARP in Windows CI run 52182382860, job 161362664626, at 256 non-clear pixels, checksum 10335227934734836773, counters 1/1/5), while two distinct runs lower into explicit texture slots 0 and 1 and draw each with its own binding (shared draw_image_two_stretch, 384 non-clear pixels, checksum 2217747097984697381, counters 2/2/6, observed on local llvmpipe Vulkan and GLES and repeat-identically on Windows WARP in PR CI run 52866660871, Windows job 163661522973, artifact 18289495653). There is no atlas/cache lifecycle, async delivery, or transformed texture proof; more than two images, duplicate/identical or missing/undecodable sources, unsupported commands, host-owned pixels/overlays, and malformed wire payloads fail closed to the one-shot CPU fallback.",
+    "textureComposite": "Backend-native RGBA8 upload and alpha composite plus a rectangular-clipped proof case are implemented behind the internal proof API and share the backend-neutral fixture. Historical merged-main Windows CI run 50534867927 observed `texture_composite` at 576 non-clear pixels with repeat-identical FNV-1a64 checksum 3401767597111936805, matching GLES. Bounded public DrawImage is now implemented over the visual subset: one run decodes to tightly packed RGBA8 and uploads one texture through the unchanged single-image path (shared draw_image_stretch, observed on WARP in Windows CI run 52182382860, job 161362664626, at 256 non-clear pixels, checksum 10335227934734836773, counters 1/1/5), while two distinct runs lower into explicit texture slots 0 and 1 and draw each with its own binding (shared draw_image_two_stretch, 384 non-clear pixels, checksum 2217747097984697381, counters 2/2/6, observed on local llvmpipe Vulkan and GLES and repeat-identically on Windows WARP in PR CI run 52866660871, Windows job 163661522973, artifact 18289495653). The D3D12-local draw_image_transform fixture adds one bounded affine-transformed public DrawImage case (observed repeat-identically on WARP in PR CI run 53134774232, Windows job 164539053064, artifact 18400595009, at 512 non-clear pixels, checksum 17444585789374368037, counters 1/1/5), limited to one decoded quadrant image under an active affine transform. Broader transformed texture draws, atlas/cache lifecycle, and async delivery remain absent; more than two images, duplicate/identical or missing/undecodable sources, unsupported commands, host-owned pixels/overlays, and malformed wire payloads fail closed to the one-shot CPU fallback.",
     "localHostStageDiagnostic": "On this Linux host D3D12 compiles the portable shim and reports SKIP: D3D12 loader or shader compiler missing: D3D12 loader missing (portable shim), with boundary offscreen-d3d12-not-run-on-host.",
     "evidenceBoundaries": [
       "offscreen-warp-not-physical-desktop-L3",
@@ -1783,16 +1791,61 @@
       "repeatReportSha256": "00c4dd84a4a322ed2790d530cb222bf1501bbcc7c95752f92c91d0eafde1bd7b",
       "repeatJsonIdentical": true
     },
+    "boundedTransformImageObservation": {
+      "status": "passed",
+      "observedAt": "2027-01-01",
+      "workflow": "MoUI-Sun CI",
+      "runId": 53134774232,
+      "jobId": 164539053064,
+      "runUrl": "https://github.com/moui-mbt/moui_sun/actions/runs/53134774232",
+      "jobUrl": "https://github.com/moui-mbt/moui_sun/actions/runs/53134774232/job/164539053064",
+      "headSha": "001995738cdc0f6374b2a0731541e10899130882",
+      "artifactName": "moui-sun-windows-behavior-evidence",
+      "artifactId": 18400595009,
+      "artifactSizeBytes": 16907,
+      "artifactDigest": "sha256:0c4eef90567e31422cffcf658a6afc01c56170cc55f7675aff2febe7a873200b",
+      "downloadedZipSha256": "0c4eef90567e31422cffcf658a6afc01c56170cc55f7675aff2febe7a873200b",
+      "evidenceBoundary": "offscreen-warp-not-physical-desktop-L3",
+      "adapter": "warp",
+      "device": "Microsoft Basic Render Driver",
+      "vendor": "0x1414",
+      "deviceId": "0x008c",
+      "featureLevel": "11.0",
+      "fixture": "draw_image_transform",
+      "fixtureScope": "one decoded 4x4 RGBA8 quadrant image through public DrawImage at 64x64 under a non-identity affine PushTransform with five probes",
+      "nonClearPixelCount": 512,
+      "fnv1a64": "17444585789374368037",
+      "repeatFnv1a64": "17444585789374368037",
+      "repeatBytesIdentical": true,
+      "imageCount": 1,
+      "slotCount": 1,
+      "probeCount": 5,
+      "claims": {
+        "fullImageParity": false,
+        "fullGpuParity": false,
+        "hardwareGpu": false,
+        "metalHardware": false,
+        "physicalDesktopL3": false,
+        "presentMsMeasured": false,
+        "adrGatePassed": false,
+        "competitorParity": false,
+        "superiority": false,
+        "atlasCacheLifecycle": false,
+        "asyncDelivery": false,
+        "transformedTextureDraws": false
+      },
+      "remaining": "Broader rotated/skewed/non-uniform and transformed texture draws, multi-image transformed frames, layer/path/filter interactions, atlas/cache lifecycle, async delivery, full image parity, hardware GPU, physical-desktop L3, presentMs, ADR 0084 gate pass, competitor parity, superiority, promotion, and release approval remain partial or unknown."
+    },
     "unknown": [
       "Windows Vulkan runtime proof",
       "Windows GLES runtime proof",
       "Windows D3D12 physical-desktop L3 or real-display presentation (hidden-HWND WARP virtual-window proof is recorded separately in presentationObservation)",
       "Windows D3D12 hardware-adapter runtime proof beyond WARP",
-      "D3D12 rotated/skewed/non-uniform transforms, layer-group opacity, self-overlap opacity, and transformed texture draws",
-      "D3D12 text beyond the bounded single-DrawText single-atlas-page proof (full shaping, emoji/colour glyphs, multi-run, multi-page), images beyond the bounded two-image public DrawImage frame, atlas/cache lifecycle, async delivery, transformed texture draws, paths/layers/filters over images, path, layer, filter, shader-effect, rounded/path-clip, platform-view, and overlay passes; strokes and multi-stop/conic StopsGradient brushes are gate-rejected to CPU",
+      "D3D12 general rotated/skewed/non-uniform transforms, layer-group opacity, self-overlap opacity, multi-image transformed frames, and broader transformed texture draws beyond the bounded one-image affine fixture",
+      "D3D12 text beyond the bounded single-DrawText single-atlas-page proof (full shaping, emoji/colour glyphs, multi-run, multi-page), images beyond the bounded two-image public DrawImage frame, atlas/cache lifecycle, async delivery, broader transformed texture draws beyond the bounded affine fixture, paths/layers/filters over images, path, layer, filter, shader-effect, rounded/path-clip, platform-view, and overlay passes; strokes and multi-stop/conic StopsGradient brushes are gate-rejected to CPU",
       "cross-driver pixel parity against the CPU renderer"
     ],
-    "singleImage": "A bounded public DrawImage frame carries one or two distinct decoded RGBA8 images (PNG/BMP/JPEG) over the visual subset. One run decodes to tightly packed RGBA8 and lowers through the unchanged single-texture wire to one native upload, keeping the single-image scene byte-identical; D3D12 gates the shared draw_image_stretch fixture, which was observed repeat-identically on WARP in Windows CI run 52182382860 (job 161362664626) at 256 non-clear pixels, FNV-1a64 checksum 10335227934734836773, and counters 1/1/5. Two distinct runs resolve in command order into explicit texture slots 0 and 1, with placement/fit/crop, clip, opacity, and transform scope semantics preserved and each run bound to its own texture; D3D12 gates the shared draw_image_two_stretch fixture (384 non-clear pixels, checksum 2217747097984697381, counters 2/2/6, with probes covering overlapping placement, clip, half opacity, and clear pixels), which was observed repeat-identically on Windows WARP in PR CI run 52866660871, Windows job 163661522973, artifact 18289495653, matching Linux llvmpipe Vulkan and GLES. This Linux host's portable shim reports SKIP: D3D12 loader or shader compiler missing: D3D12 loader missing (portable shim). More than two image runs, duplicate/identical or missing/undecodable sources, invalid dimensions/strides/decoded bytes, mismatched slot/record ordering, unsupported commands or brush/blend/transform/fit outside the visual subset, host-owned pixels or overlays, and malformed wire payloads take the unchanged one-shot CPU fallback. Native validation rejects invalid slot indices, overlapping slot ownership, out-of-range vertex/texture references, and unknown pipelines before pixel write. Remaining absence: atlas/cache lifecycle, async delivery, transformed texture draws, paths/layers/filters over images, more than two images, full image parity, hardware GPU, physical-desktop L3, and measured presentMs; the internal texture_composite proof path remains available.",
+    "singleImage": "A bounded public DrawImage frame carries one or two distinct decoded RGBA8 images (PNG/BMP/JPEG) over the visual subset. One run decodes to tightly packed RGBA8 and lowers through the unchanged single-texture wire to one native upload, keeping the single-image scene byte-identical; D3D12 gates the shared draw_image_stretch fixture, which was observed repeat-identically on WARP in Windows CI run 52182382860 (job 161362664626) at 256 non-clear pixels, FNV-1a64 checksum 10335227934734836773, and counters 1/1/5. Two distinct runs resolve in command order into explicit texture slots 0 and 1, with placement/fit/crop, clip, opacity, and transform scope semantics preserved and each run bound to its own texture; D3D12 gates the shared draw_image_two_stretch fixture (384 non-clear pixels, checksum 2217747097984697381, counters 2/2/6, with probes covering overlapping placement, clip, half opacity, and clear pixels), which was observed repeat-identically on Windows WARP in PR CI run 52866660871, Windows job 163661522973, artifact 18289495653, matching Linux llvmpipe Vulkan and GLES. The D3D12-local draw_image_transform fixture draws one decoded 4x4 RGBA8 quadrant PNG through public DrawImage at 64x64 under a non-identity affine PushTransform with five red/green/blue/yellow/outside-clear probes; PR CI run 53134774232 Windows job 164539053064 artifact 18400595009 observed it repeat-identically on WARP with 512 non-clear pixels, checksum 17444585789374368037, counters 1/1/5, and transformedTextureDraws false. This Linux host's portable shim reports SKIP: D3D12 loader or shader compiler missing: D3D12 loader missing (portable shim). More than two image runs, duplicate/identical or missing/undecodable sources, invalid dimensions/strides/decoded bytes, mismatched slot/record ordering, unsupported commands or brush/blend/transform/fit outside the visual subset, host-owned pixels or overlays, and malformed wire payloads take the unchanged one-shot CPU fallback. Native validation rejects invalid slot indices, overlapping slot ownership, out-of-range vertex/texture references, and unknown pipelines before pixel write. Remaining absence: broader rotated/skewed/non-uniform and transformed texture draws beyond the bounded one-image affine fixture, multi-image transformed frames, layer/path/filter interactions, atlas/cache lifecycle, async delivery, paths/layers/filters over images, more than two images, full image parity, hardware GPU, physical-desktop L3, and measured presentMs; the internal texture_composite proof path remains available.",
     "singleText": "A single DrawText run over the visual subset is laid out and rasterized by the injected text engine into one 1024x1024 RGBA8 coverage atlas page and lowered through the shared text wire into pipeline-1 glyph quads; the shared draw_text_glyph_atlas fixture proves ink placement, clip scissor and vertex opacity with repeat-identical FNV-1a64 checksums when a D3D12 adapter is present. A second run, an image run, layers, filters, or a run the engine cannot lay out or rasterize onto page 0 takes the one-shot CPU fallback. There is no full shaping, emoji/colour glyph support, multi-run or multi-page text, atlas/cache lifecycle, CPU parity, physical-desktop L3, or physical GPU hardware evidence; Windows WARP runtime evidence for this fixture was observed in CI run 52182382860, job 161362664626, with repeat-identical FNV-1a64 checksum 6611460756659092933, 24 non-clear pixels, the clip/opacity proof, and 23/23 D3D12 tests.",
     "singleShadow": "A single `DrawShadow` over the visual subset is lowered by the shared wire to one mode-2 quad grown by 3*sigma + spread, and the HLSL visual shader evaluates the Gaussian tail over the inner rounded-rect distance field; the shared `shadow` fixture proves the profile (near-saturated inside, about half-covered at the shape edge, a faint one-sigma tail, nearly clear three sigma out) at 64x64 with repeat-identical FNV-1a64 checksums when a D3D12 adapter is present. Remaining: offset/spread sweep, rotated/skewed/non-uniform-scale shadows, CPU parity, and hardware GPU evidence."
   },
