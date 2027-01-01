@@ -23,7 +23,7 @@
       "target": "native",
       "routeStatus": "supported",
       "route": "sun_cpu is the all-platform fallback; internal sun_metal is preferred when a compatible native surface and Metal probe succeed, then internal sun_vulkan when its probe succeeds",
-      "evidence": ["ci-macos", "backend-boundary"]
+      "evidence": ["ci-macos", "backend-boundary", "metal-macos-stroke-proof"]
     },
     {
       "id": "ios",
@@ -763,6 +763,15 @@
       "ref": "tests/d3d12_smoke/main.mbt",
       "name": "deterministic offscreen D3D12 legacy visual proof plus the shared 19-fixture pass, where five strokes gate-reject to CPU fallback and 14 fixtures gate-accept (five fills, two rectangular clips, affine transform, two nested opacity/transform fixtures, DrawShadow, both bounded public DrawImage fixtures, and proof-only texture/composite); both image fixtures were observed repeat-identically on WARP in PR CI run 52866660871 (Windows job 163661522973, artifact 18289495653). Historical merged-main Windows CI run 50534867927 observed the earlier 16-feature subset",
       "note": "Runs on Windows when the system d3d12/dxgi/d3dcompiler loader and adapter exist; otherwise prints an explicit SKIP plus its observed stage diagnostic. Observed WARP evidence records adapter \"warp\" and boundary offscreen-warp-not-physical-desktop-L3; observed hardware-adapter evidence uses offscreen-d3d12-proof-not-physical-desktop-L3; skipped runs use offscreen-d3d12-not-run-on-host. It is not physical-desktop L3, hardware-GPU evidence, full image parity, or per-capability parity evidence; hidden-HWND WARP presentation is recorded separately in d3d12-presentation-proof."
+    },
+    "metal-macos-stroke-proof": {
+      "kind": "test",
+      "ref": "scripts/run-macos-metal-stroke-proof.mjs",
+      "name": "macOS hosted-runner Metal offscreen proof renders all five shared stroke fixtures twice with representative probes and repeat-identical FNV-1a64 checksums",
+      "ciRun": "53096454506",
+      "ciJob": "164419431992",
+      "ciArtifact": "moui-sun-macos-metal-stroke-evidence",
+      "note": "PR #170 CI run 53096454506 macOS job 164419431992 at implementation head a59535fef7e52e6f6053ff89eecba12d914f117b observed report status passed and all five shared stroke fixtures passed twice with zero probe mismatches, positive non-clear pixels, probe_count=4, byte-identical repeat pixels, equal repeat checksums, and identical fresh-run feature lines under boundary macos-hosted-runner-metal-offscreen-stroke-proof-not-physical-hardware-not-physical-desktop-L3. Observed non_clear/FNV-1a64 values: stroke_rect 816/2479298538802297477, stroke_rounded_rect 664/17467140342602808685, stroke_rounded_rect_brush_solid 832/9000933066968507829, stroke_rounded_rect_brush_linear 832/11052276977107967181, stroke_rounded_rect_brush_radial 520/8584552081798433317. Metal stroke lowering is an inside-only SDF ring, so checksums are recorded only and never compared with Vulkan/GLES/D3D12 tessellation checksums. Virtualized hosted-runner offscreen evidence only, not physical GPU hardware, physical-desktop L3, presentation, timing/presentMs, full stroke parity, cross-driver byte equality, or capability promotion. Without a Metal device the smoke emits the exact SKIP line, uses boundary macos-metal-offscreen-stroke-proof-not-run-on-host, and reports null proof fields."
     },
     "gpu-presentation-contract": {
       "kind": "test",
@@ -1800,7 +1809,7 @@
     {
       "id": "Rect",
       "cells": {
-        "macos": {"status": "supported", "evidence": ["rect-pixels", "rect-golden"]},
+        "macos": {"status": "supported", "evidence": ["rect-pixels", "rect-golden", "metal-macos-stroke-proof"]},
         "ios": {"status": "supported", "evidence": ["ios-rect-proof", "ci-ios"]},
         "windows": {"status": "supported", "evidence": ["rect-pixels", "rect-golden", "d3d12-proof"]},
         "android": {"status": "unknown", "evidence": ["gap-android"]},
@@ -1811,7 +1820,7 @@
     {
       "id": "RoundedRect",
       "cells": {
-        "macos": {"status": "supported", "evidence": ["rounded-path", "rect-golden"]},
+        "macos": {"status": "supported", "evidence": ["rounded-path", "rect-golden", "metal-macos-stroke-proof"]},
         "ios": {"status": "supported", "evidence": ["ios-rounded-rect-proof", "ci-ios"]},
         "windows": {"status": "supported", "evidence": ["rounded-path", "rect-golden", "d3d12-proof"]},
         "android": {"status": "unknown", "evidence": ["gap-android"]},
@@ -1822,7 +1831,7 @@
     {
       "id": "Gradient",
       "cells": {
-        "macos": {"status": "supported", "evidence": ["gradient-multistop", "gradient-golden"]},
+        "macos": {"status": "supported", "evidence": ["gradient-multistop", "gradient-golden", "metal-macos-stroke-proof"]},
         "ios": {"status": "supported", "evidence": ["ios-gradient-proof", "ci-ios"]},
         "windows": {"status": "supported", "evidence": ["gradient-multistop", "gradient-golden", "d3d12-proof"]},
         "android": {"status": "unknown", "evidence": ["gap-android"]},

@@ -633,6 +633,79 @@ gate unchanged. This is a partial, offscreen-proven text subset — not
 full GPU text parity, not a physical L3 result, and not hardware-GPU
 evidence.
 
+## Metal offscreen stroke proof
+
+Run the proof from the repository root:
+
+```sh
+moon test tests/macos_metal_stroke_smoke --target native
+moon run tests/macos_metal_stroke_smoke --target native
+node --test scripts/run-macos-metal-stroke-proof.test.mjs
+node scripts/run-macos-metal-stroke-proof.mjs
+```
+
+`tests/macos_metal_stroke_smoke` selects the five backend-neutral shared
+stroke fixtures from the unchanged shared contract: `stroke_rect`,
+`stroke_rounded_rect`, `stroke_rounded_rect_brush_solid`,
+`stroke_rounded_rect_brush_linear`, and
+`stroke_rounded_rect_brush_radial`. On a Metal device it renders each 64x64
+fixture twice through `metal_proof_pixels`, requires both renders `Some`, zero
+probe mismatches from `sun_gpu_proof_pixel_mismatches`, positive non-clear
+pixels from `sun_gpu_proof_non_clear_pixel_count`, `probe_count=4`,
+byte-identical repeat pixels, and equal local FNV-1a64 checksums. Metal's
+stroke lowering is an inside-only SDF ring, so its observed checksums are
+recorded only and are not expected to match Vulkan/GLES/D3D12 tessellation
+checksums; no cross-driver byte equality is claimed. Without a Metal device the
+smoke prints `SKIP: MoUI Metal shared-stroke proof skipped: no Metal device`
+and exits 0; that device-less result uses boundary
+`macos-metal-offscreen-stroke-proof-not-run-on-host`, carries null proof
+fields, and never claims a pass.
+
+PR #170 CI run `53096454506` at implementation head
+`a59535fef7e52e6f6053ff89eecba12d914f117b` over fresh base
+`acc9bb467b2064b569204d518ddd2aa26f5c18e0` reached terminal `success` for all
+six jobs: macOS `2m19s`, Linux `4m35s`, Windows `4m48s`, iOS `5m19s`,
+HarmonyOS `1m29s`, and Android `20m00s`. In macOS job `164419431992`, the
+existing Metal backend tests and host smokes passed, the new
+`Run macOS Metal shared-stroke offscreen proof` step passed in 3s, and
+`Upload macOS Metal shared-stroke evidence` passed in 1s. The Linux job
+`164419432038` passed the Node validator tests 16/16.
+
+The macOS smoke recorded report status `passed` under boundary
+`macos-hosted-runner-metal-offscreen-stroke-proof-not-physical-hardware-not-physical-desktop-L3`,
+with both fresh runs exit 0, signal null, timed out false, all five features
+status `passed`, zero probe mismatches, positive non-clear pixels,
+`probe_count=4`, byte-identical repeat pixels, equal checksums, and identical
+fresh-run feature lines. The five canonical lines observed in both
+`run1.log` and `run2.log` were:
+
+```text
+MoUI Metal stroke: id=stroke_rect status=passed non_clear=816 fnv1a64_a=2479298538802297477 fnv1a64_b=2479298538802297477 repeat_identical=true probe_count=4
+MoUI Metal stroke: id=stroke_rounded_rect status=passed non_clear=664 fnv1a64_a=17467140342602808685 fnv1a64_b=17467140342602808685 repeat_identical=true probe_count=4
+MoUI Metal stroke: id=stroke_rounded_rect_brush_solid status=passed non_clear=832 fnv1a64_a=9000933066968507829 fnv1a64_b=9000933066968507829 repeat_identical=true probe_count=4
+MoUI Metal stroke: id=stroke_rounded_rect_brush_linear status=passed non_clear=832 fnv1a64_a=11052276977107967181 fnv1a64_b=11052276977107967181 repeat_identical=true probe_count=4
+MoUI Metal stroke: id=stroke_rounded_rect_brush_radial status=passed non_clear=520 fnv1a64_a=8584552081798433317 fnv1a64_b=8584552081798433317 repeat_identical=true probe_count=4
+MoUI Metal shared-stroke proof passed
+```
+
+Artifact `moui-sun-macos-metal-stroke-evidence` ID `18384247376` was created
+2027-01-01T05:49:14Z with API size 2359 bytes and digest
+`sha256:0cfd2a74c90b158f651e03917c9244ca35a5d5c8f07131d613b1672d9562b2cf`;
+the downloaded zip bytes matched that SHA-256 and contained `report.json`
+(10495 bytes), `run1.log` (1559 bytes), and `run2.log` (1559 bytes). The
+Android job succeeded, but its managed-emulator device proof was an honest
+`SKIP` after the software-TCG (`-accel off`) emulator did not reach
+`sys.boot_completed=1` within 900s; the JVM/JNI proof, NDK compile/link, and
+proof APK build passed. The Android result is not a runtime device proof.
+
+This evidence is hosted-runner virtualized Metal offscreen behavior only. It is
+not physical GPU hardware, physical-desktop L3, window presentation,
+`presentMs`/timing, physical hardware device identity, full stroke parity,
+cross-driver byte equality, quiet-host evidence, competitor parity or
+superiority, ADR 0084 gate pass, or promotion; GPU and desktop remain partial.
+Local Linux runs can exercise only the device-less `SKIP:` path and cannot
+claim macOS Metal pixels.
+
 ## D3D12 proof
 
 Run the proof from the repository root:
