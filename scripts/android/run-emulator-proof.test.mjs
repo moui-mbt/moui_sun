@@ -72,17 +72,23 @@ case "$command_name" in
     if [[ "\${1:-}" == "-c" ]]; then
       exit 0
     fi
+    if [[ -n "\${FAKE_TAGGED_PROOF_LINE:-}" ]]; then
+      printf '%s\\n' "$FAKE_TAGGED_PROOF_LINE"
+    fi
+    if [[ -n "\${FAKE_TAGGED_GLES_PROOF_LINE:-}" ]]; then
+      printf '%s\\n' "$FAKE_TAGGED_GLES_PROOF_LINE"
+    fi
     case "$scenario" in
       stability-service-death|stability-pidof-empty|install-service-death|install-unrelated-failure|kvm-service-death|stability-boundary-death)
         echo "12-30 11:56:02.879  613  650 W Watchdog: *** WATCHDOG KILLING SYSTEM PROCESS: Blocked in handler on main thread (main)"
         echo "12-30 11:56:03.369  613  650 W Watchdog: *** GOODBYE!"
         echo "12-30 11:56:11.760  613  613 E AndroidRuntime: DeadSystemException: The system died"
         ;;
-      checksum-mismatch|stability-boundary-timeout)
-        printf '%s\\n' "$FAKE_TAGGED_PROOF_LINE"
-        ;;
       *)
-        echo "12-30 11:55:20.000  613  613 I ActivityManager: Startup"
+        if [[ -z "\${FAKE_TAGGED_PROOF_LINE:-}" &&
+              -z "\${FAKE_TAGGED_GLES_PROOF_LINE:-}" ]]; then
+          echo "12-30 11:55:20.000  613  613 I ActivityManager: Startup"
+        fi
         ;;
     esac
     exit 0
@@ -164,6 +170,14 @@ case "$command_name" in
         ;;
       am)
         if [[ "\${1:-}" == "start" ]]; then
+          if [[ "$*" == *"GlesProofActivity"* ]]; then
+            if [[ "$scenario" == "gles-activity-failure" ]]; then
+              echo "Error: Activity class {com.moui.sun.proof/.GlesProofActivity} not started"
+              exit 1
+            fi
+            echo "Starting: Intent { cmp=com.moui.sun.proof/.GlesProofActivity }"
+            exit 0
+          fi
           if [[ "$scenario" == "activity-failure" ]]; then
             echo "Error: Activity class {com.moui.sun.proof/.DeviceProofActivity} not started"
             exit 1
@@ -265,6 +279,89 @@ function activityReport(overrides = {}) {
   };
 }
 
+const GLES_BOUNDARY =
+  "android-emulator-software-gles-offscreen-not-physical-device-not-hardware-gpu-L3";
+const GLES_CHECKSUM = "12594935763632078293";
+
+function glesPassedReport(overrides = {}) {
+  return {
+    schemaVersion: 1,
+    kind: "moui-sun-android-gles-proof",
+    status: "passed",
+    reason: null,
+    probeStatus: 1,
+    runStatus: 0,
+    glesChecksum: GLES_CHECKSUM,
+    nonClearPixels: 1376,
+    repeatCount: 2,
+    repeatEqual: true,
+    driverInfo: {
+      vendor: "Google Inc. (Google)",
+      renderer: "Android Emulator OpenGL ES Translator (Google SwiftShader)",
+      version: "OpenGL ES 3.2 (Google SwiftShader)",
+    },
+    accelerationMode: "tcg-software",
+    evidenceBoundary: GLES_BOUNDARY,
+    ...overrides,
+  };
+}
+
+function glesSkippedReport(probeStatus, overrides = {}) {
+  const reasons = {
+    2: "GLES unavailable: loader missing (probeStatus=2)",
+    3: "GLES unavailable: no EGL display (probeStatus=3)",
+    4: "GLES unavailable: no EGL device/config (probeStatus=4)",
+    5: "GLES unavailable: unsupported RGBA8 PBuffer GLES2 EGL config (probeStatus=5)",
+    6: "GLES unavailable: GLES initialization failed (probeStatus=6)",
+  };
+  return {
+    ...glesPassedReport(),
+    status: "skipped",
+    reason: reasons[probeStatus],
+    probeStatus,
+    runStatus: null,
+    glesChecksum: null,
+    nonClearPixels: null,
+    repeatCount: null,
+    repeatEqual: null,
+    driverInfo: null,
+    ...overrides,
+  };
+}
+
+function glesFailedReport(runStatus, overrides = {}) {
+  const reasons = {
+    7: "GLES proof failed: first render error (runStatus=7)",
+    8: "GLES proof failed: second render error (runStatus=8)",
+    9: "GLES proof failed: pixel scene validation (runStatus=9)",
+    10: "GLES proof failed: repeated frame checksum mismatch (runStatus=10)",
+    11: "GLES proof failed: repeated frame length mismatch (runStatus=11)",
+    12: "GLES proof failed: repeated frame byte mismatch (runStatus=12)",
+    13: "GLES proof failed: zero non-clear pixels (runStatus=13)",
+  };
+  const repeatEqual =
+    runStatus >= 10 && runStatus <= 12
+      ? false
+      : runStatus === 13
+        ? true
+        : null;
+  return {
+    ...glesPassedReport(),
+    status: "failed",
+    reason: reasons[runStatus],
+    runStatus,
+    glesChecksum: null,
+    nonClearPixels: null,
+    repeatCount: 2,
+    repeatEqual,
+    ...overrides,
+  };
+}
+
+function taggedGlesReportLine(report) {
+  return `12-30 12:00:00.000  1234  1234 I MOUI_ANDROID_GLES_PROOF: ${JSON.stringify(report)}`;
+}
+
 function emulatorAlive(stateDir) {
   const pidPath = join(stateDir, "emulator.pid");
   if (!existsSync(pidPath)) {
@@ -315,7 +412,9 @@ function runScenario(scenario, options = {}) {
 
   const runnerPath = join(root, "scripts/android/run-emulator-proof.sh");
   const gatePath = join(root, "scripts/android/check-device-proof.mjs");
+  const glesGatePath = join(root, "scripts/android/check-gles-proof.mjs");
   const reportPath = join(root, "artifacts/android/device-proof.json");
+  const glesReportPath = join(root, "artifacts/android/gles-proof.json");
   const runnerLogPath = join(root, "artifacts/android/device-proof-runner.log");
   const adbPath = join(root, "fake-adb.sh");
   const emulatorPath = join(root, "fake-emulator.sh");
@@ -333,6 +432,14 @@ function runScenario(scenario, options = {}) {
   writeFileSync(
     gatePath,
     readFileSync(join(dir, "check-device-proof.mjs"), "utf8"),
+  );
+  writeFileSync(
+    join(root, "scripts/android/write-gles-proof.mjs"),
+    readFileSync(join(dir, "write-gles-proof.mjs"), "utf8"),
+  );
+  writeFileSync(
+    glesGatePath,
+    readFileSync(join(dir, "check-gles-proof.mjs"), "utf8"),
   );
   writeFileSync(
     join(root, "artifacts/android/proof-apk/MoUISunAndroidProof.apk"),
@@ -367,6 +474,13 @@ function runScenario(scenario, options = {}) {
   if (options.taggedProofLine) {
     env.FAKE_TAGGED_PROOF_LINE = options.taggedProofLine;
   }
+  if (Object.prototype.hasOwnProperty.call(options, "taggedGlesProofLine")) {
+    if (options.taggedGlesProofLine !== null) {
+      env.FAKE_TAGGED_GLES_PROOF_LINE = options.taggedGlesProofLine;
+    }
+  } else if (options.taggedProofLine) {
+    env.FAKE_TAGGED_GLES_PROOF_LINE = taggedGlesReportLine(glesPassedReport());
+  }
 
   const startedAt = Date.now();
   const result = spawnSync("bash", [runnerPath], {
@@ -380,10 +494,20 @@ function runScenario(scenario, options = {}) {
   const report = existsSync(reportPath)
     ? JSON.parse(readFileSync(reportPath, "utf8"))
     : null;
+  const glesReport = existsSync(glesReportPath)
+    ? JSON.parse(readFileSync(glesReportPath, "utf8"))
+    : null;
   const gate =
     report === null
       ? null
       : spawnSync(process.execPath, [gatePath, reportPath], {
+          encoding: "utf8",
+          timeout: 10000,
+        });
+  const glesGate =
+    glesReport === null
+      ? null
+      : spawnSync(process.execPath, [glesGatePath, glesReportPath], {
           encoding: "utf8",
           timeout: 10000,
         });
@@ -409,6 +533,9 @@ function runScenario(scenario, options = {}) {
     report,
     gate,
     reportPath,
+    glesReport,
+    glesGate,
+    glesReportPath,
     adbInvocations,
     emulatorLaunches,
     runnerLog,
@@ -449,6 +576,8 @@ test("bounded pre-install stability gate classifies TCG package-service death as
     assert.equal(context.report.pixelCopyReadbackChecksum, null);
     assert.equal(context.report.textStatus, null);
     assert.equal(context.report.textMetrics, null);
+    assert.equal(context.glesReport, null);
+    assert.equal(context.glesGate, null);
     assert.match(context.report.reason, /^SKIP:/);
     assert.match(context.report.reason, /packageService unavailable/);
     assert.match(context.report.reason, /system_server died/);
@@ -763,6 +892,26 @@ test("deadline-boundary package timeout after a completed stable cycle is accept
     assert.doesNotMatch(context.runnerLog, /Watchdog|DeadSystemException/);
     assert.match(context.adbInvocations, /\binstall\b/);
     assert.match(context.adbInvocations, /emu kill/);
+    assert.match(context.adbInvocations, /DeviceProofActivity/);
+    assert.match(context.adbInvocations, /GlesProofActivity/);
+    assert.equal(
+      context.emulatorLaunches.trim().split(/\r?\n/).length,
+      1,
+      "CPU and GLES proofs must share one emulator boot",
+    );
+    assert.equal(context.glesReport?.status, "passed");
+    assert.equal(context.glesReport.reason, null);
+    assert.equal(context.glesReport.probeStatus, 1);
+    assert.equal(context.glesReport.runStatus, 0);
+    assert.equal(context.glesReport.glesChecksum, GLES_CHECKSUM);
+    assert.equal(context.glesReport.nonClearPixels, 1376);
+    assert.equal(context.glesReport.repeatCount, 2);
+    assert.equal(context.glesReport.repeatEqual, true);
+    assert.equal(context.glesReport.accelerationMode, "tcg-software");
+    assert.equal(context.glesReport.evidenceBoundary, GLES_BOUNDARY);
+    assert.equal(context.glesGate?.status, 0, context.glesGate?.stderr);
+    assert.match(context.glesGate.stdout, /software-GLES proof PASSED/);
+    assert.match(context.runnerLog, /launching GLES proof on the same booted emulator/);
     assert.equal(emulatorAlive(context.stateDir), false);
     assert.equal(context.gate?.status, 0, context.gate?.stderr);
     assert.match(context.gate.stdout, /Android emulator proof PASSED/);
@@ -855,6 +1004,197 @@ test("KVM package-service death is not widened into honest SKIP and remains fail
     assert.equal(emulatorAlive(context.stateDir), false);
     assert.equal(context.gate?.status, 1);
     assert.match(context.gate.stderr, /Android device proof FAILED/);
+  } finally {
+    removeFixture(context);
+  }
+});
+
+test("same-boot runner captures validator-clean CPU and GLES passes with exact GLES fields", () => {
+  const context = runScenario("pass-through", {
+    stabilityTimeout: 1,
+    packageTimeout: 2,
+    proofTimeout: 2,
+    taggedProofLine: taggedProofLine(activityReport()),
+    taggedGlesProofLine: taggedGlesReportLine(glesPassedReport()),
+  });
+  try {
+    assert.equal(context.result.status, 0, context.result.stderr);
+    assert.equal(context.result.error, undefined);
+    assert.equal(context.report?.status, "passed");
+    assert.equal(context.report.baselineChecksum, EXPECTED_CHECKSUM);
+    assert.equal(context.report.presentedChecksum, EXPECTED_CHECKSUM);
+    assert.equal(context.report.pixelCopyReadbackChecksum, EXPECTED_CHECKSUM);
+    assert.equal(context.gate?.status, 0, context.gate?.stderr);
+    assert.equal(context.glesReport?.status, "passed");
+    assert.equal(context.glesReport?.glesChecksum, GLES_CHECKSUM);
+    assert.equal(context.glesReport?.nonClearPixels, 1376);
+    assert.equal(context.glesReport?.repeatCount, 2);
+    assert.equal(context.glesReport?.repeatEqual, true);
+    assert.deepEqual(context.glesReport?.driverInfo, glesPassedReport().driverInfo);
+    assert.equal(context.glesReport?.evidenceBoundary, GLES_BOUNDARY);
+    assert.equal(context.glesGate?.status, 0, context.glesGate?.stderr);
+    assert.match(context.glesGate.stdout, /software-GLES proof PASSED/);
+    assert.match(context.adbInvocations, /start -W -n com\.moui\.sun\.proof\/\.DeviceProofActivity/);
+    assert.match(context.adbInvocations, /start -W -n com\.moui\.sun\.proof\/\.GlesProofActivity/);
+    assert.doesNotMatch(context.runnerLog, /SKIP:/);
+    assert.equal(
+      context.emulatorLaunches.trim().split(/\r?\n/).length,
+      1,
+    );
+    assert.equal(emulatorAlive(context.stateDir), false);
+  } finally {
+    removeFixture(context);
+  }
+});
+
+test("same-boot runner accepts a typed unavailable GLES SKIP code and keeps the CPU pass separate", () => {
+  const context = runScenario("pass-through", {
+    stabilityTimeout: 1,
+    packageTimeout: 2,
+    proofTimeout: 2,
+    taggedProofLine: taggedProofLine(activityReport()),
+    taggedGlesProofLine: taggedGlesReportLine(glesSkippedReport(5)),
+  });
+  try {
+    assert.equal(context.result.status, 0, context.result.stderr);
+    assert.equal(context.result.error, undefined);
+    assert.equal(context.report?.status, "passed");
+    assert.equal(context.gate?.status, 0, context.gate?.stderr);
+    assert.equal(context.glesReport?.status, "skipped");
+    assert.equal(context.glesReport?.probeStatus, 5);
+    assert.equal(
+      context.glesReport?.reason,
+      "GLES unavailable: unsupported RGBA8 PBuffer GLES2 EGL config (probeStatus=5)",
+    );
+    assert.equal(context.glesReport?.runStatus, null);
+    assert.equal(context.glesReport?.glesChecksum, null);
+    assert.equal(context.glesReport?.nonClearPixels, null);
+    assert.equal(context.glesReport?.repeatCount, null);
+    assert.equal(context.glesReport?.repeatEqual, null);
+    assert.equal(context.glesReport?.driverInfo, null);
+    assert.equal(context.glesGate?.status, 0, context.glesGate?.stderr);
+    assert.match(context.glesGate.stdout, /software-GLES proof honest SKIP/);
+    assert.doesNotMatch(context.glesGate.stdout, /PASSED/);
+    assert.equal(
+      context.emulatorLaunches.trim().split(/\r?\n/).length,
+      1,
+    );
+    assert.equal(emulatorAlive(context.stateDir), false);
+  } finally {
+    removeFixture(context);
+  }
+});
+
+test("ready-context repeated-frame mismatch fails the runner while preserving the captured CPU report", () => {
+  const context = runScenario("pass-through", {
+    stabilityTimeout: 1,
+    packageTimeout: 2,
+    proofTimeout: 2,
+    taggedProofLine: taggedProofLine(activityReport()),
+    taggedGlesProofLine: taggedGlesReportLine(glesFailedReport(10)),
+  });
+  try {
+    assert.equal(context.result.status, 1, context.result.stderr);
+    assert.equal(context.report?.status, "passed");
+    assert.equal(context.gate?.status, 0, context.gate?.stderr);
+    assert.equal(context.glesReport?.status, "failed");
+    assert.equal(context.glesReport?.probeStatus, 1);
+    assert.equal(context.glesReport?.runStatus, 10);
+    assert.equal(context.glesReport?.repeatCount, 2);
+    assert.equal(context.glesReport?.repeatEqual, false);
+    assert.match(context.glesReport?.reason, /repeated frame checksum mismatch/);
+    assert.equal(context.glesGate?.status, 1);
+    assert.match(context.glesGate.stderr, /software-GLES proof FAILED/);
+    assert.equal(emulatorAlive(context.stateDir), false);
+  } finally {
+    removeFixture(context);
+  }
+});
+
+test("missing, duplicate, or malformed GLES tagged lines after the CPU pass fail closed", () => {
+  for (const taggedGles of [
+    null,
+    `${taggedGlesReportLine(glesPassedReport())}\n${taggedGlesReportLine(glesPassedReport())}`,
+    "12-30 12:00:00.000 I MOUI_ANDROID_GLES_PROOF: {not-json}",
+    "12-30 12:00:00.000 I MOUI_ANDROID_GLES_PROOF: no-json-object",
+  ]) {
+    const context = runScenario("pass-through", {
+      stabilityTimeout: 1,
+      packageTimeout: 2,
+      proofTimeout: 2,
+      taggedProofLine: taggedProofLine(activityReport()),
+      taggedGlesProofLine: taggedGles,
+    });
+    try {
+      assert.equal(context.result.status, 1, String(taggedGles));
+      assert.equal(
+        context.report?.status,
+        "passed",
+        `${String(taggedGles)}: CPU report=${JSON.stringify(context.report)}`,
+      );
+      assert.equal(context.gate?.status, 0, context.gate?.stderr);
+      assert.equal(context.glesReport?.status, "failed");
+      assert.equal(context.glesGate?.status, 1);
+      assert.match(context.glesGate.stderr, /invalid/);
+      if (taggedGles === null) {
+        assert.match(
+          context.glesReport?.reason,
+          /emitted no MOUI_ANDROID_GLES_PROOF report within 2s/,
+        );
+        assert.equal(context.glesReport?.probeStatus, null);
+      } else if (taggedGles.includes("\n")) {
+        assert.match(context.glesReport?.reason, /expected exactly one/);
+      } else {
+        assert.match(context.glesReport?.reason, /JSON object|parse|valid JSON/);
+      }
+      assert.equal(emulatorAlive(context.stateDir), false);
+    } finally {
+      removeFixture(context);
+    }
+  }
+});
+
+test("GLES Activity start failure after the CPU pass writes an unobserved failure and exits 1", () => {
+  const context = runScenario("gles-activity-failure", {
+    stabilityTimeout: 1,
+    packageTimeout: 2,
+    proofTimeout: 2,
+    taggedProofLine: taggedProofLine(activityReport()),
+  });
+  try {
+    assert.equal(context.result.status, 1, context.result.stderr);
+    assert.equal(context.report?.status, "passed");
+    assert.equal(context.gate?.status, 0, context.gate?.stderr);
+    assert.equal(context.glesReport?.status, "failed");
+    assert.equal(context.glesReport?.probeStatus, null);
+    assert.equal(context.glesReport?.runStatus, null);
+    assert.match(context.glesReport?.reason, /GLES proof Activity could not be started/);
+    assert.equal(context.glesGate?.status, 1);
+    assert.match(context.adbInvocations, /GlesProofActivity/);
+    assert.equal(
+      context.emulatorLaunches.trim().split(/\r?\n/).length,
+      1,
+    );
+    assert.equal(emulatorAlive(context.stateDir), false);
+  } finally {
+    removeFixture(context);
+  }
+});
+
+test("CPU failure before GLES launch leaves GLES unobserved and never writes a GLES report", () => {
+  const context = runScenario("checksum-mismatch", {
+    taggedProofLine: taggedProofLine(
+      activityReport({ presentedChecksum: "2412021406753178771" }),
+    ),
+  });
+  try {
+    assert.equal(context.result.status, 1, context.result.stderr);
+    assert.equal(context.report?.status, "failed");
+    assert.equal(context.gate?.status, 1);
+    assert.equal(context.glesReport, null);
+    assert.equal(context.glesGate, null);
+    assert.doesNotMatch(context.adbInvocations, /GlesProofActivity/);
+    assert.equal(emulatorAlive(context.stateDir), false);
   } finally {
     removeFixture(context);
   }

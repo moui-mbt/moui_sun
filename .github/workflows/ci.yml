@@ -1372,8 +1372,8 @@ jobs:
       - name: Test the device-proof report gate
         shell: bash
         run: |
-          bash -n scripts/android/acceleration.sh scripts/android/run-emulator-proof.sh
-          node --test scripts/android/write-device-proof.test.mjs scripts/android/acceleration.test.mjs scripts/android/check-device-proof.test.mjs scripts/android/run-emulator-proof.test.mjs
+          bash -n scripts/android/acceleration.sh scripts/android/run-emulator-proof.sh scripts/android/build-proof-apk.sh scripts/android/build.sh
+          node --test scripts/android/write-device-proof.test.mjs scripts/android/acceleration.test.mjs scripts/android/check-device-proof.test.mjs scripts/android/run-emulator-proof.test.mjs scripts/android/write-gles-proof.test.mjs scripts/android/check-gles-proof.test.mjs
 
       - name: Build the installable x86_64 proof APK
         shell: bash
@@ -1398,6 +1398,16 @@ jobs:
               console.error("Android proof APK build report named unexpected package, activity, or ABI");
               process.exit(1);
             }
+            const expectedActivities = [
+              "com.moui.sun.proof.DeviceProofActivity",
+              "com.moui.sun.proof.GlesProofActivity"
+            ];
+            if (!Array.isArray(report.activities) ||
+                report.activities.length !== expectedActivities.length ||
+                expectedActivities.some((activity, index) => report.activities[index] !== activity)) {
+              console.error("Android proof APK build report did not name the exact CPU and GLES Activity list");
+              process.exit(1);
+            }
           } else if (report.status === "skipped") {
             if (typeof report.reason !== "string" || !report.reason.startsWith("SKIP:")) {
               console.error("Android proof APK build skip did not include an explicit SKIP reason");
@@ -1419,11 +1429,32 @@ jobs:
         shell: bash
         run: node scripts/android/check-device-proof.mjs artifacts/android/device-proof.json
 
+      - name: Require validator-clean GLES pass or unavailable SKIP, or explicit CPU-unobserved SKIP
+        shell: bash
+        run: |
+          cpu_status="$(node -e '
+            const fs = require("node:fs");
+            const report = JSON.parse(fs.readFileSync("artifacts/android/device-proof.json", "utf8"));
+            process.stdout.write(String(report.status ?? "unknown"));
+          ')"
+          if [[ "$cpu_status" == "passed" ]]; then
+            node scripts/android/check-gles-proof.mjs artifacts/android/gles-proof.json
+          elif [[ "$cpu_status" == "skipped" ]]; then
+            if [[ -e artifacts/android/gles-proof.json ]]; then
+              echo "Android GLES proof report exists while the CPU proof skipped before runtime observation; refusing a runtime claim" >&2
+              exit 1
+            fi
+            echo "::notice::Android emulator software-GLES offscreen proof UNOBSERVED: the CPU proof is an explicit SKIP before GLES launch; boundary=android-emulator-software-gles-offscreen-not-physical-device-not-hardware-gpu-L3"
+          else
+            echo "Android GLES runtime proof cannot be classified because CPU proof status is $cpu_status" >&2
+            exit 1
+          fi
+
       - name: Report Android proof status
         if: ${{ always() }}
         shell: bash
         run: |
-          for report in artifacts/android/build.json artifacts/android/jvm-proof.json artifacts/android/proof-apk-build.json artifacts/android/device-proof.json artifacts/gles-smoke/report.json; do
+          for report in artifacts/android/build.json artifacts/android/jvm-proof.json artifacts/android/proof-apk-build.json artifacts/android/device-proof.json artifacts/android/gles-proof.json artifacts/gles-smoke/report.json; do
             if [[ -f "$report" ]]; then
               echo "--- $report"
               cat "$report"
@@ -1431,7 +1462,7 @@ jobs:
               echo "::warning::$report was not written"
             fi
           done
-          for log in artifacts/android/proof-apk-build.log artifacts/android/device-proof-runner.log artifacts/android/device-proof.logcat-filtered.txt; do
+          for log in artifacts/android/proof-apk-build.log artifacts/android/device-proof-runner.log artifacts/android/device-proof.logcat-filtered.txt artifacts/android/gles-proof.logcat-filtered.txt artifacts/android/gles-proof.logcat.txt; do
             if [[ -f "$log" ]]; then
               echo "--- $log (tail)"
               tail -n 80 "$log"
@@ -1460,9 +1491,23 @@ jobs:
             MoUI-Sun/artifacts/android/device-proof-runner.log
             MoUI-Sun/artifacts/android/device-proof.logcat-filtered.txt
             MoUI-Sun/artifacts/android/device-proof.logcat.txt
+            MoUI-Sun/artifacts/android/gles-proof.json
+            MoUI-Sun/artifacts/android/gles-proof.logcat-filtered.txt
+            MoUI-Sun/artifacts/android/gles-proof.logcat.txt
             MoUI-Sun/artifacts/android/proof-apk-build.json
             MoUI-Sun/artifacts/android/proof-apk-build.log
             MoUI-Sun/artifacts/android/proof-apk/MoUISunAndroidProof.apk
+          if-no-files-found: warn
+
+      - name: Upload bounded emulator software-GLES proof evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: moui-sun-android-emulator-software-gles-offscreen-proof
+          path: |
+            MoUI-Sun/artifacts/android/gles-proof.json
+            MoUI-Sun/artifacts/android/gles-proof.logcat-filtered.txt
+            MoUI-Sun/artifacts/android/gles-proof.logcat.txt
           if-no-files-found: warn
 
   windows:

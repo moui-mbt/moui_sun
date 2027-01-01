@@ -231,6 +231,11 @@ for spec in "${abi_specs[@]}"; do
                 moui_android_surface_attach moui_android_text_face_metrics \
                 Java_com_moui_sun_proof_DeviceProofActivity_runSurface \
                 Java_com_moui_sun_proof_DeviceProofActivity_textMetrics \
+                Java_com_moui_sun_proof_GlesProofActivity_probeStatus \
+                Java_com_moui_sun_proof_GlesProofActivity_driverInfo \
+                Java_com_moui_sun_proof_GlesProofActivity_runProof \
+                Java_com_moui_sun_proof_GlesProofActivity_checksum \
+                Java_com_moui_sun_proof_GlesProofActivity_nonClearPixels \
                 moui_gles_probe moui_gles_context_create \
                 moui_gles_context_info moui_gles_draw_proof \
                 moui_gles_draw_proof_two \

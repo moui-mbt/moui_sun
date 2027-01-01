@@ -830,11 +830,19 @@ test("CI wires the 60s package-readiness bound and honest passed/SKIP gate", () 
   assert.match(workflow, /ANDROID_PACKAGE_READINESS_TIMEOUT: "60"/);
   assert.match(
     workflow,
-    /node --test scripts\/android\/write-device-proof\.test\.mjs scripts\/android\/acceleration\.test\.mjs scripts\/android\/check-device-proof\.test\.mjs scripts\/android\/run-emulator-proof\.test\.mjs/,
+    /node --test scripts\/android\/write-device-proof\.test\.mjs scripts\/android\/acceleration\.test\.mjs scripts\/android\/check-device-proof\.test\.mjs scripts\/android\/run-emulator-proof\.test\.mjs scripts\/android\/write-gles-proof\.test\.mjs scripts\/android\/check-gles-proof\.test\.mjs/,
   );
   assert.match(
     workflow,
     /node scripts\/android\/check-device-proof\.mjs artifacts\/android\/device-proof\.json/,
+  );
+  assert.match(
+    workflow,
+    /node scripts\/android\/check-gles-proof\.mjs artifacts\/android\/gles-proof\.json/,
+  );
+  assert.match(
+    workflow,
+    /bash -n scripts\/android\/acceleration\.sh scripts\/android\/run-emulator-proof\.sh scripts\/android\/build-proof-apk\.sh scripts\/android\/build\.sh/,
   );
 });
 

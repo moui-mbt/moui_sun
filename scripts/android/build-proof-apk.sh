@@ -20,6 +20,7 @@ LOG="$ARTIFACT_DIR/proof-apk-build.log"
 MOON_HOME="${MOON_HOME:-$HOME/.moon}"
 APP_PACKAGE="com.moui.sun.proof"
 APP_ACTIVITY="com.moui.sun.proof.DeviceProofActivity"
+APP_GLES_ACTIVITY="com.moui.sun.proof.GlesProofActivity"
 ANDROID_MIN_API="${ANDROID_MIN_API:-28}"
 ANDROID_COMPILE_API="${ANDROID_COMPILE_API:-35}"
 ANDROID_BUILD_TOOLS_VERSION="${ANDROID_BUILD_TOOLS_VERSION:-35.0.0}"
@@ -153,7 +154,8 @@ APKSIGNER="$BUILD_TOOLS_DIR/apksigner"
 NATIVE_LIB="$ARTIFACT_DIR/libmoui_sun_android_proof-x86_64.so"
 manifest="$ROOT/scripts/android/harness/AndroidManifest.xml"
 activity_source="$ROOT/scripts/android/harness/DeviceProofActivity.java"
-if [[ ! -f "$activity_source" || ! -f "$manifest" ]]; then
+gles_activity_source="$ROOT/scripts/android/harness/GlesProofActivity.java"
+if [[ ! -f "$activity_source" || ! -f "$gles_activity_source" || ! -f "$manifest" ]]; then
   write_failed "the checked-in proof Activity source or AndroidManifest.xml is missing"
 fi
 
@@ -193,9 +195,10 @@ mkdir -p "$CLASS_DIR" "$DEX_DIR" "$STAGE_DIR/lib/x86_64"
 
 echo "Building MoUI Sun Android proof APK (SDK $SDK_ROOT, platform $PLATFORM_VERSION, build-tools $BUILD_TOOLS_VERSION)" | tee -a "$LOG"
 
-run "javac compile of DeviceProofActivity.java" \
+run "javac compile of DeviceProofActivity.java and GlesProofActivity.java" \
   "$JAVAC" -source 8 -target 8 -Xlint:-options \
-  -classpath "$ANDROID_JAR" -d "$CLASS_DIR" "$activity_source"
+  -classpath "$ANDROID_JAR" -d "$CLASS_DIR" \
+  "$activity_source" "$gles_activity_source"
 
 mapfile -t class_files < <(find "$CLASS_DIR" -type f -name '*.class' -print | sort)
 if [[ ${#class_files[@]} -eq 0 ]]; then
@@ -266,6 +269,7 @@ ZIPALIGN_VERSION="build-tools $BUILD_TOOLS_VERSION"
   printf '  "apkSha256": "%s",\n' "$APK_SHA256"
   printf '  "package": "%s",\n' "$APP_PACKAGE"
   printf '  "activity": "%s",\n' "$APP_ACTIVITY"
+  printf '  "activities": ["%s", "%s"],\n' "$APP_ACTIVITY" "$APP_GLES_ACTIVITY"
   printf '  "abi": "x86_64",\n'
   printf '  "minSdk": %s,\n' "$ANDROID_MIN_API"
   printf '  "platform": %s,\n' "$(json_string "$PLATFORM_VERSION")"
