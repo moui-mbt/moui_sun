@@ -1,6 +1,6 @@
 # Sun text conformance
 
-`tests/text_conformance`, `tests/text_v2`, and `tests/text_v3` are
+`tests/text_conformance`, `tests/text_v2`, `tests/text_v3`, and `tests/text_v5` are
 deterministic, native-only executable suites for the text contracts that the
 Sun CPU text stack exposes. They are executable evidence, not golden-image
 fixtures, and they never depend on fonts installed on the host.
@@ -23,6 +23,18 @@ consumption of isolate levels, and bounded COLR v1 paint consumption for solids,
 linear/radial/sweep gradients, layer lists, glyph clips, transforms,
 foreground paint, alpha, and malformed fallback.
 
+`tests/text_v5` covers bounded COLR v1 `ClipList` format 1 and static
+`ClipBox` format 1 clipping in font design units: inclusive glyph ranges,
+matched clip boxes applied to the whole COLR v1 paint subtree, intersection
+with `PaintGlyph` outline clips, `PaintTransform` movement, and outer frame
+clips, exact integer and partial-pixel boundaries, unchanged glyphs outside
+all ranges, and typed fail-closed errors for malformed ClipList/ClipBox
+tables. ClipBox format 2 variable bounds fail closed as
+`UnsupportedColorClipBoxVariation`; variation store/variable paints,
+`PaintComposite`, `PaintColrGlyph` reuse, composite-glyph clips, linear `p2`,
+exact two-circle radial interpolation, GPU color text, real-font color-glyph
+ink, full color-emoji shaping, or full COLR v1 parity are not covered.
+
 ## Commands
 
 From the repository root:
@@ -31,6 +43,7 @@ From the repository root:
 moon run tests/text_conformance --target native -- --out artifacts/text-conformance
 moon run tests/text_v2 --target native -- --out artifacts/text-v2
 moon run tests/text_v3 --target native -- --out artifacts/text-v3
+moon run tests/text_v5 --target native -- --out artifacts/text-v5
 ```
 
 Each runner writes two artifacts:
@@ -41,11 +54,14 @@ Each runner writes two artifacts:
 - `artifacts/text-v2/summary.md` — the readable Markdown summary
 - `artifacts/text-v3/report.json` — the machine-readable report
 - `artifacts/text-v3/summary.md` — the readable Markdown summary
+- `artifacts/text-v5/report.json` — the machine-readable report
+- `artifacts/text-v5/summary.md` — the readable Markdown summary
 
 `artifacts/` is gitignored, matching the existing golden, visual-matrix, and
-parity pattern. CI uploads all three text report directories as behavior
-evidence;
-generated reports are not checked in. Each runner exits with status 1 when any
+parity pattern. CI uploads the text report directories as behavior evidence;
+the Linux job also uploads `artifacts/text-v5` and `artifacts/text-v5-repeat`
+as `moui-sun-text-v5-evidence` after running the suite twice. Generated
+reports are not checked in. Each runner exits with status 1 when any
 case fails, so a conformance regression fails CI rather than only changing a
 report value.
 
@@ -127,6 +143,27 @@ without host encoding differences.
 }
 ```
 
+`tests/text_v5` emits the same per-case shape with its own identity:
+
+```json
+{
+  "schemaVersion": 1,
+  "kind": "moui-sun-text-v5",
+  "suite": "tests/text_v5",
+  "totals": { "cases": 18, "passed": 18, "failed": 0 },
+  "cases": [
+    {
+      "id": "color.v5.cliplist.format1_inside",
+      "category": "color",
+      "input": "COLR v1 ClipList format 1 record [1..1] ClipBox format 1 xMin=2 yMin=0 xMax=7 yMax=10 with unbounded PaintSolid",
+      "expectedInvariant": "matched glyph paint is bounded by the design-unit clip box, inside pixels match an unclipped PaintGlyph reference, and outside pixels are the white backdrop",
+      "observed": "model=format=2 clipBox=xMin=2,yMin=0,xMax=7,yMax=10 insideLeft=255,0,0,255 insideRight=255,0,0,255 outsideLeft=255,255,255,255 outsideRight=255,255,255,255 unsupported=0/0",
+      "status": "pass"
+    }
+  ]
+}
+```
+
 ## Fixture policy
 
 Every pass/fail decision that needs a font uses generated in-memory TrueType
@@ -149,10 +186,16 @@ paint deterministic left/right regions. `tests/text_v3/fixtures.mbt` adds
 10-unit rectangular glyph outlines plus generated COLR v1 BaseGlyphList,
 LayerList, ColorLine, PaintSolid, PaintLinearGradient, PaintRadialGradient,
 PaintSweepGradient, PaintColrLayers, PaintGlyph, PaintTransform, and malformed
-paint graphs, with CPAL v1 palettes. Those fixtures prove level/mirroring
-invariants, mask geometry, gradient probes, transform clipping, alpha blending,
-and fallback behavior without host fonts, but not real color-glyph ink or
-variation. These generated fixture suites contain no checked-in binary font
+paint graphs, with CPAL v1 palettes. `tests/text_v5/fixtures.mbt` adds
+generated COLR v1 tables carrying ClipList format 1 (uint8 format, uint32
+numClips, then 7-byte ClipRecords sorted by startGlyphID: uint16 startGlyphID,
+uint16 endGlyphID, Offset24 clipBoxOffset counted from the ClipList table
+start), static ClipBox format 1 (9 bytes: uint8 format plus four FWORDs
+xMin/yMin/xMax/yMax), ClipBox format 2 (13 bytes with varIndexBase),
+unknown-format/truncated ClipBox fixtures, malformed ranges/offsets, and
+PaintGlyph/PaintTransform graphs. Those fixtures prove bounded clip geometry
+without host fonts, but not real color-glyph ink, variation, compositing, or
+shaping. These generated fixture suites contain no checked-in binary font
 files and no HarfBuzz, CoreText, DirectWrite, ICU, Skia, or MoUI source
 snapshot. The separate desktop bridge proofs described below link only system
 text libraries on their matching hosts. MoUI remains the registry dependency
@@ -232,6 +275,26 @@ The `tests/text_v3` suite runs 27 cases across two categories:
   bottom-up PaintColrLayers alpha compositing, foreground PaintSolid, typed
   unsupported/cycle diagnostics, and monochrome rendering fallback.
 
+The `tests/text_v5` suite runs 18 cases in the `color` category:
+`color.v5.cliplist.format1_inside`, `color.v5.cliplist.outside_range`,
+`color.v5.cliplist.multiple_ranges`, `color.v5.cliplist.paintglyph_intersection`,
+`color.v5.cliplist.transform_intersection`,
+`color.v5.cliplist.partial_pixel_boundary`,
+`color.v5.cliplist.ancestor_frame_intersection`,
+`color.v5.malformed.cliplist_format`, `color.v5.malformed.record_count`,
+`color.v5.malformed.clipbox_offset`, `color.v5.malformed.unsorted_ranges`,
+`color.v5.malformed.overlapping_ranges`, `color.v5.malformed.reversed_range`,
+`color.v5.malformed.var_clipbox_format2`,
+`color.v5.malformed.truncated_clipbox`,
+`color.v5.malformed.unknown_clipbox_format`,
+`color.v5.malformed.invalid_clipbox_bounds`, and
+`color.v5.malformed.cliplist_without_base`. The cases assert the parsed clip
+box model, inclusive endGlyphID range matching, exact box-clipped pixels
+against an unclipped reference, untouched glyphs outside all ranges, distinct
+records, intersection with PaintGlyph outlines and transformed paint content,
+integer and fractional boundary coverage, outer frame clipping, typed
+malformed/unsupported errors, and no partial painted output.
+
 ## Fixed gaps and evidence
 
 This change makes the following gaps executable and fixes them:
@@ -294,15 +357,44 @@ This change makes the following gaps executable and fixes them:
   shaders with run opacity, blend, filter, frame clipping, and monochrome
   fallback when parsing fails or traversal is unsupported. Focused cases are in
   `tests/text_v3/color_cases.mbt`.
+- **COLR v1 static ClipList/ClipBox clipping**: `moui_sun/text/color.mbt`
+  reads the COLR v1 `clipListOffset` at header byte 22 (base + 22) and only
+  accepts a non-zero offset when BaseGlyphList is present. ClipList format 1
+  is parsed as a 1-byte format, big-endian uint32 `numClips`, and 7-byte
+  ClipRecords (uint16 `startGlyphID`, uint16 inclusive `endGlyphID`, and an
+  Offset24 `clipBoxOffset` counted from the ClipList table start). Records
+  must be sorted by `startGlyphID` and non-overlapping; reversed ranges,
+  unsorted or overlapping records, out-of-table counts/offsets, wrong
+  ClipList format, and ClipList without BaseGlyphList return typed
+  `InvalidColorClipListFormat`, `InvalidColorClipListRecordCount`,
+  `InvalidColorClipListWithoutBaseGlyphList`, `InvalidColorClipRange`,
+  `UnsortedColorClipRecords`, `OverlappingColorClipRecords`,
+  `InvalidColorClipBoxOffset`, or `ColorTableTooShort` errors. Static ClipBox
+  format 1 is 9 bytes (`uint8 format` plus FWORDs `xMin`, `yMin`, `xMax`,
+  `yMax`); format 2 is 13 bytes including `uint32 varIndexBase` and fails
+  closed as `UnsupportedColorClipBoxVariation` without reading a variation
+  store, while other formats or invalid bounds fail closed as
+  `InvalidColorClipBoxFormat`/`InvalidColorClipBoxBounds`. A glyph whose ID
+  falls in a record's inclusive range stores the ClipBox on the `ColorGlyph`
+  model; glyphs outside all ranges carry no ClipBox and keep the existing
+  behavior. `moui_sun/text/rasterizer.mbt` rasterizes the clip rectangle in
+  device space, and `moui_sun/text/color.mbt` intersects the transformed
+  design-unit box with every `PaintGlyph` outline clip and accumulated paint
+  transform instead of replacing them; the renderer then applies the mask
+  beneath run/frame outer clipping and keeps monochrome fallback on parse
+  failure. Focused cases are in `tests/text_v5`.
 
 The suite evidence is registered in `tests/parity/matrix.json` for the desktop
 `Text`, `TextShaping`, and `EmojiText` cells and as the
-`sun-text-conformance`, `sun-text-v2`, and `sun-text-v3` automation suites, and
+`sun-text-conformance`, `sun-text-v2`, `sun-text-v3`, and `sun-text-v5`
+automation suites, and
 in `docs/competitive-matrix.json` as `sun-text-conformance`, `sun-text-v2`,
-and `sun-text-v3`. `TextShaping` and `EmojiText` remain `partial`: the suites
+`sun-text-v3`, and `sun-text-v5`. `TextShaping` and `EmojiText` remain
+`partial`: the suites
 prove cluster, caret, fallback, wrapping, bounded UBA levels/mirroring, and
 BD16 canonical-equivalent bracket pairing, Unicode 16 BN removal, corrected
-LRM/RLM/ALM classes, COLR v0/CPAL, and bounded COLR v1 paint behavior in the
+LRM/RLM/ALM classes, COLR v0/CPAL, bounded COLR v1 paint behavior, and bounded
+static ClipList/ClipBox format 1 clipping in the
 CPU text stack, while
 the separate scripted contract and desktop system-font bridge proofs cover the
 portable shaped-run protocol and host-local HarfBuzz/CoreText/DirectWrite

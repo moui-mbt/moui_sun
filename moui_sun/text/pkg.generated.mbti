@@ -7,6 +7,14 @@ import {
 }
 
 // Values
+pub fn bidi_bracket_entries() -> Array[(Int32, Int32, Int32)]
+
+pub fn bidi_class_label_for_codepoint(Int32) -> String
+
+pub fn bidi_mirror_codepoint(Int32) -> Int32
+
+pub fn bidi_mirror_entries() -> Array[(Int32, Int32)]
+
 pub fn bidi_visual_text(String, BidiPlan) -> String
 
 pub fn ceil_grapheme_index(String, Int32) -> Int32
@@ -16,6 +24,8 @@ pub fn get_line_break_class(Int32) -> LineBreakClass
 pub fn grapheme_cluster_count(String) -> Int32
 
 pub fn grayscale_to_rgba(FixedArray[Byte], Int32, Int32) -> FixedArray[Byte]
+
+pub fn is_combining_mark_codepoint(Int32) -> Bool
 
 pub fn is_grapheme_boundary(String, Int32) -> Bool
 
@@ -37,6 +47,10 @@ pub fn plan_font_fallback(Array[FontFace], String) -> FontFallbackPlan
 
 pub fn previous_grapheme_boundary(String, Int32) -> Int32
 
+pub fn render_color_glyph_layer_masks(FontFace, Int32, Double, Double, LayoutConfig) -> Result[Array[ColorGlyphLayerMask], ColorGlyphError]
+
+pub fn render_glyph_mask_face_at(FontFace, Int32, Double, Double, LayoutConfig) -> CoverageMask
+
 pub fn render_text_mask_face(FontFace, String, Int32, Int32, Double, Double, LayoutConfig) -> CoverageMask
 
 pub fn render_text_mask_face_tight(FontFace, String, Double, Double, LayoutConfig) -> CoverageMask
@@ -51,18 +65,48 @@ pub fn snap_grapheme_index(String, Int32) -> Int32
 
 // Types and methods
 #derive(Eq, @debug.Debug)
+pub struct BidiCluster {
+  source_start : Int32
+  source_end : Int32
+  logical_index : Int32
+  direction : TextDirection
+  level : Int32
+  removed : Bool
+  mirrored : Bool
+}
+pub fn BidiCluster::equal(Self, Self) -> Bool
+pub fn BidiCluster::get_direction(Self) -> TextDirection
+pub fn BidiCluster::get_level(Self) -> Int32
+pub fn BidiCluster::get_logical_index(Self) -> Int32
+pub fn BidiCluster::get_mirrored(Self) -> Bool
+pub fn BidiCluster::get_removed(Self) -> Bool
+pub fn BidiCluster::get_source_end(Self) -> Int32
+pub fn BidiCluster::get_source_start(Self) -> Int32
+pub fn BidiCluster::not_equal(Self, Self) -> Bool
+pub fn BidiCluster::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
 pub struct BidiPlan {
   base_direction : TextDirection
   runs : Array[BidiRun]
   visual_runs : Array[BidiRun]
+  logical_clusters : Array[BidiCluster]
+  visual_clusters : Array[BidiVisualCluster]
 }
 pub fn BidiPlan::equal(Self, Self) -> Bool
 pub fn BidiPlan::get_base_direction(Self) -> TextDirection
+pub fn BidiPlan::get_level_for_source(Self, Int32) -> Int32
+pub fn BidiPlan::get_logical_clusters(Self) -> Array[BidiCluster]
+pub fn BidiPlan::get_mirrored_for_source(Self, Int32) -> Bool
+pub fn BidiPlan::get_resolved_direction_for_source(Self, Int32) -> TextDirection
 pub fn BidiPlan::get_runs(Self) -> Array[BidiRun]
+pub fn BidiPlan::get_visual_clusters(Self) -> Array[BidiVisualCluster]
 pub fn BidiPlan::get_visual_runs(Self) -> Array[BidiRun]
 pub fn BidiPlan::not_equal(Self, Self) -> Bool
 pub fn BidiPlan::run_count(Self) -> Int32
+pub fn BidiPlan::source_range_for_visual_index(Self, Int32) -> BidiVisualCluster?
 pub fn BidiPlan::to_repr(Self) -> @debug.Repr
+pub fn BidiPlan::visual_index_for_source(Self, Int32) -> Int32
 pub fn BidiPlan::visual_order_differs(Self) -> Bool
 
 #derive(Eq, @debug.Debug)
@@ -71,14 +115,277 @@ pub struct BidiRun {
   end_index : Int32
   direction : TextDirection
   visual_index : Int32
+  level : Int32
 }
 pub fn BidiRun::equal(Self, Self) -> Bool
 pub fn BidiRun::get_direction(Self) -> TextDirection
 pub fn BidiRun::get_end_index(Self) -> Int32
+pub fn BidiRun::get_level(Self) -> Int32
 pub fn BidiRun::get_start_index(Self) -> Int32
 pub fn BidiRun::get_visual_index(Self) -> Int32
 pub fn BidiRun::not_equal(Self, Self) -> Bool
 pub fn BidiRun::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub struct BidiVisualCluster {
+  source_start : Int32
+  source_end : Int32
+  logical_index : Int32
+  visual_index : Int32
+  run_index : Int32
+  direction : TextDirection
+  level : Int32
+  removed : Bool
+  mirrored : Bool
+}
+pub fn BidiVisualCluster::equal(Self, Self) -> Bool
+pub fn BidiVisualCluster::get_direction(Self) -> TextDirection
+pub fn BidiVisualCluster::get_level(Self) -> Int32
+pub fn BidiVisualCluster::get_logical_index(Self) -> Int32
+pub fn BidiVisualCluster::get_mirrored(Self) -> Bool
+pub fn BidiVisualCluster::get_removed(Self) -> Bool
+pub fn BidiVisualCluster::get_run_index(Self) -> Int32
+pub fn BidiVisualCluster::get_source_end(Self) -> Int32
+pub fn BidiVisualCluster::get_source_start(Self) -> Int32
+pub fn BidiVisualCluster::get_visual_index(Self) -> Int32
+pub fn BidiVisualCluster::not_equal(Self, Self) -> Bool
+pub fn BidiVisualCluster::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub struct ColorGlyph {
+  base_glyph_id : Int32
+  layers : Array[ColorGlyphLayer]
+  paints : Array[ColorGlyphPaint]
+  is_v1 : Bool
+  clip_box : ColorGlyphClipBox?
+}
+pub fn ColorGlyph::equal(Self, Self) -> Bool
+pub fn ColorGlyph::get_base_glyph_id(Self) -> Int32
+pub fn ColorGlyph::get_clip_box(Self) -> ColorGlyphClipBox?
+pub fn ColorGlyph::get_layers(Self) -> Array[ColorGlyphLayer]
+pub fn ColorGlyph::get_paints(Self) -> Array[ColorGlyphPaint]
+pub fn ColorGlyph::is_paint_glyph(Self) -> Bool
+pub fn ColorGlyph::not_equal(Self, Self) -> Bool
+pub fn ColorGlyph::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub struct ColorGlyphAffine {
+  xx : Double
+  yx : Double
+  xy : Double
+  yy : Double
+  dx : Double
+  dy : Double
+}
+pub fn ColorGlyphAffine::equal(Self, Self) -> Bool
+pub fn ColorGlyphAffine::get_dx(Self) -> Double
+pub fn ColorGlyphAffine::get_dy(Self) -> Double
+pub fn ColorGlyphAffine::get_xx(Self) -> Double
+pub fn ColorGlyphAffine::get_xy(Self) -> Double
+pub fn ColorGlyphAffine::get_yx(Self) -> Double
+pub fn ColorGlyphAffine::get_yy(Self) -> Double
+pub fn ColorGlyphAffine::not_equal(Self, Self) -> Bool
+pub fn ColorGlyphAffine::to_repr(Self) -> @debug.Repr
+
+#derive(@debug.Debug)
+type ColorGlyphCache
+
+#derive(Eq, @debug.Debug)
+pub struct ColorGlyphClip {
+  glyph_id : Int32
+  transform : ColorGlyphAffine
+}
+pub fn ColorGlyphClip::equal(Self, Self) -> Bool
+pub fn ColorGlyphClip::get_glyph_id(Self) -> Int32
+pub fn ColorGlyphClip::get_transform(Self) -> ColorGlyphAffine
+pub fn ColorGlyphClip::not_equal(Self, Self) -> Bool
+pub fn ColorGlyphClip::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub struct ColorGlyphClipBox {
+  x_min : Int32
+  y_min : Int32
+  x_max : Int32
+  y_max : Int32
+}
+pub fn ColorGlyphClipBox::equal(Self, Self) -> Bool
+pub fn ColorGlyphClipBox::get_x_max(Self) -> Int32
+pub fn ColorGlyphClipBox::get_x_min(Self) -> Int32
+pub fn ColorGlyphClipBox::get_y_max(Self) -> Int32
+pub fn ColorGlyphClipBox::get_y_min(Self) -> Int32
+pub fn ColorGlyphClipBox::not_equal(Self, Self) -> Bool
+pub fn ColorGlyphClipBox::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub(all) enum ColorGlyphError {
+  ColorTableMissing(String)
+  UnsupportedColorTableVersion(String, Int32)
+  ColorTableTooShort(String, Int32, Int32)
+  ColorTableOutOfBounds(String, Int32, Int32, Int32)
+  UnsortedColorBaseGlyphRecords
+  InvalidColorLayerRange(Int32, Int32, Int32)
+  InvalidColorPaletteIndex(Int32, Int32)
+  InvalidColorPaletteRange(Int32, Int32, Int32)
+  MissingColorPalette
+  ColorGlyphMissing(Int32)
+  InvalidColorGlyphId(Int32)
+  InvalidColorPaintOffset(Int32, Int32)
+  UnsupportedColorPaintFormat(Int32)
+  InvalidColorPaintGlyphId(Int32)
+  ColorPaintCycle(Int32)
+  ColorPaintDepthExceeded(Int32)
+  InvalidColorClipListFormat(Int32)
+  InvalidColorClipListRecordCount(Int32, Int32)
+  InvalidColorClipListWithoutBaseGlyphList
+  InvalidColorClipRange(Int32, Int32)
+  UnsortedColorClipRecords
+  OverlappingColorClipRecords(Int32, Int32)
+  InvalidColorClipBoxOffset(Int32, Int32)
+  InvalidColorClipBoxFormat(Int32)
+  UnsupportedColorClipBoxVariation(Int32)
+  InvalidColorClipBoxBounds(Int32, Int32, Int32, Int32)
+}
+pub fn ColorGlyphError::equal(Self, Self) -> Bool
+pub fn ColorGlyphError::not_equal(Self, Self) -> Bool
+pub fn ColorGlyphError::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub struct ColorGlyphLayer {
+  glyph_id : Int32
+  palette_index : Int32
+  alpha : Byte
+  color : FontPaletteColor
+  uses_foreground : Bool
+}
+pub fn ColorGlyphLayer::equal(Self, Self) -> Bool
+pub fn ColorGlyphLayer::get_alpha(Self) -> Byte
+pub fn ColorGlyphLayer::get_color(Self) -> FontPaletteColor
+pub fn ColorGlyphLayer::get_glyph_id(Self) -> Int32
+pub fn ColorGlyphLayer::get_palette_index(Self) -> Int32
+pub fn ColorGlyphLayer::get_uses_foreground(Self) -> Bool
+pub fn ColorGlyphLayer::not_equal(Self, Self) -> Bool
+pub fn ColorGlyphLayer::to_repr(Self) -> @debug.Repr
+
+#derive(@debug.Debug)
+pub struct ColorGlyphLayerMask {
+  layer : ColorGlyphLayer
+  paint : ColorGlyphPaint?
+  mask : CoverageMask
+}
+pub fn ColorGlyphLayerMask::get_layer(Self) -> ColorGlyphLayer
+pub fn ColorGlyphLayerMask::get_mask(Self) -> CoverageMask
+pub fn ColorGlyphLayerMask::get_paint(Self) -> ColorGlyphPaint?
+pub fn ColorGlyphLayerMask::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub struct ColorGlyphLinearGradient {
+  x0 : Double
+  y0 : Double
+  x1 : Double
+  y1 : Double
+  x2 : Double
+  y2 : Double
+}
+pub fn ColorGlyphLinearGradient::equal(Self, Self) -> Bool
+pub fn ColorGlyphLinearGradient::get_x0(Self) -> Double
+pub fn ColorGlyphLinearGradient::get_x1(Self) -> Double
+pub fn ColorGlyphLinearGradient::get_x2(Self) -> Double
+pub fn ColorGlyphLinearGradient::get_y0(Self) -> Double
+pub fn ColorGlyphLinearGradient::get_y1(Self) -> Double
+pub fn ColorGlyphLinearGradient::get_y2(Self) -> Double
+pub fn ColorGlyphLinearGradient::not_equal(Self, Self) -> Bool
+pub fn ColorGlyphLinearGradient::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub struct ColorGlyphPaint {
+  geometry : ColorGlyphPaintGeometry
+  stops : Array[ColorGlyphPaintStop]
+  clips : Array[ColorGlyphClip]
+  transform : ColorGlyphAffine
+  paint_extend : ColorGlyphPaintExtend
+  paint_format : Int32
+}
+pub fn ColorGlyphPaint::equal(Self, Self) -> Bool
+pub fn ColorGlyphPaint::get_clips(Self) -> Array[ColorGlyphClip]
+pub fn ColorGlyphPaint::get_extend(Self) -> ColorGlyphPaintExtend
+pub fn ColorGlyphPaint::get_geometry(Self) -> ColorGlyphPaintGeometry
+pub fn ColorGlyphPaint::get_paint_format(Self) -> Int32
+pub fn ColorGlyphPaint::get_stops(Self) -> Array[ColorGlyphPaintStop]
+pub fn ColorGlyphPaint::get_transform(Self) -> ColorGlyphAffine
+pub fn ColorGlyphPaint::not_equal(Self, Self) -> Bool
+pub fn ColorGlyphPaint::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub(all) enum ColorGlyphPaintExtend {
+  Pad
+  Repeat
+  Reflect
+}
+pub fn ColorGlyphPaintExtend::equal(Self, Self) -> Bool
+pub fn ColorGlyphPaintExtend::not_equal(Self, Self) -> Bool
+pub fn ColorGlyphPaintExtend::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub(all) enum ColorGlyphPaintGeometry {
+  Solid
+  LinearGradient(ColorGlyphLinearGradient)
+  RadialGradient(ColorGlyphRadialGradient)
+  SweepGradient(ColorGlyphSweepGradient)
+}
+pub fn ColorGlyphPaintGeometry::equal(Self, Self) -> Bool
+pub fn ColorGlyphPaintGeometry::not_equal(Self, Self) -> Bool
+pub fn ColorGlyphPaintGeometry::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub struct ColorGlyphPaintStop {
+  offset : Double
+  palette_index : Int32
+  alpha : Byte
+  color : FontPaletteColor
+  uses_foreground : Bool
+}
+pub fn ColorGlyphPaintStop::equal(Self, Self) -> Bool
+pub fn ColorGlyphPaintStop::get_alpha(Self) -> Byte
+pub fn ColorGlyphPaintStop::get_color(Self) -> FontPaletteColor
+pub fn ColorGlyphPaintStop::get_offset(Self) -> Double
+pub fn ColorGlyphPaintStop::get_palette_index(Self) -> Int32
+pub fn ColorGlyphPaintStop::get_uses_foreground(Self) -> Bool
+pub fn ColorGlyphPaintStop::not_equal(Self, Self) -> Bool
+pub fn ColorGlyphPaintStop::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub struct ColorGlyphRadialGradient {
+  x0 : Double
+  y0 : Double
+  radius0 : Double
+  x1 : Double
+  y1 : Double
+  radius1 : Double
+}
+pub fn ColorGlyphRadialGradient::equal(Self, Self) -> Bool
+pub fn ColorGlyphRadialGradient::get_radius0(Self) -> Double
+pub fn ColorGlyphRadialGradient::get_radius1(Self) -> Double
+pub fn ColorGlyphRadialGradient::get_x0(Self) -> Double
+pub fn ColorGlyphRadialGradient::get_x1(Self) -> Double
+pub fn ColorGlyphRadialGradient::get_y0(Self) -> Double
+pub fn ColorGlyphRadialGradient::get_y1(Self) -> Double
+pub fn ColorGlyphRadialGradient::not_equal(Self, Self) -> Bool
+pub fn ColorGlyphRadialGradient::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub struct ColorGlyphSweepGradient {
+  center_x : Double
+  center_y : Double
+  start_angle : Double
+  end_angle : Double
+}
+pub fn ColorGlyphSweepGradient::equal(Self, Self) -> Bool
+pub fn ColorGlyphSweepGradient::get_center_x(Self) -> Double
+pub fn ColorGlyphSweepGradient::get_center_y(Self) -> Double
+pub fn ColorGlyphSweepGradient::get_end_angle(Self) -> Double
+pub fn ColorGlyphSweepGradient::get_start_angle(Self) -> Double
+pub fn ColorGlyphSweepGradient::not_equal(Self, Self) -> Bool
+pub fn ColorGlyphSweepGradient::to_repr(Self) -> @debug.Repr
 
 #derive(@debug.Debug)
 type CoverageMask
@@ -124,11 +431,18 @@ pub fn FontData::to_repr(Self) -> @debug.Repr
 #derive(@debug.Debug)
 type FontFace
 pub fn FontFace::char_to_glyph(Self, Int32) -> Int32
+pub fn FontFace::color_glyph_count(Self) -> Int32
+pub fn FontFace::color_palette_count(Self) -> Int32
 pub fn FontFace::from_bytes(Bytes) -> Result[Self, FontParseError]
 pub fn FontFace::from_data(FontData) -> Result[Self, FontParseError]
+pub fn FontFace::get_color_glyph(Self, Int32) -> Result[ColorGlyph, ColorGlyphError]
+pub fn FontFace::get_color_palette(Self, Int32) -> Result[Array[FontPaletteColor], ColorGlyphError]
 pub fn FontFace::get_metrics(Self) -> FontMetrics
 pub fn FontFace::get_units_per_em(Self) -> Int32
+pub fn FontFace::has_color_glyph(Self, Int32) -> Bool
+pub fn FontFace::has_color_glyphs(Self) -> Bool
 pub fn FontFace::has_glyph_for_char(Self, Int32) -> Bool
+pub fn FontFace::has_valid_color_glyph(Self) -> Bool
 pub fn FontFace::text_run_outline(Self, String, Double, Double, Double, target_length? : Double) -> TextRunOutline
 pub fn FontFace::to_repr(Self) -> @debug.Repr
 
@@ -205,11 +519,30 @@ pub struct FontMetrics {
   descent : Int32
   line_gap : Int32
 }
+pub fn FontMetrics::ascent(Self) -> Int32
+pub fn FontMetrics::descent(Self) -> Int32
 pub fn FontMetrics::equal(Self, Self) -> Bool
+pub fn FontMetrics::line_gap(Self) -> Int32
 pub fn FontMetrics::line_height(Self) -> Int32
 pub fn FontMetrics::new(units_per_em~ : Int32, ascent~ : Int32, descent~ : Int32, line_gap? : Int32) -> Self
 pub fn FontMetrics::not_equal(Self, Self) -> Bool
 pub fn FontMetrics::to_repr(Self) -> @debug.Repr
+pub fn FontMetrics::units_per_em(Self) -> Int32
+
+#derive(Eq, @debug.Debug)
+pub struct FontPaletteColor {
+  red : Byte
+  green : Byte
+  blue : Byte
+  alpha : Byte
+}
+pub fn FontPaletteColor::equal(Self, Self) -> Bool
+pub fn FontPaletteColor::get_alpha(Self) -> Byte
+pub fn FontPaletteColor::get_blue(Self) -> Byte
+pub fn FontPaletteColor::get_green(Self) -> Byte
+pub fn FontPaletteColor::get_red(Self) -> Byte
+pub fn FontPaletteColor::not_equal(Self, Self) -> Bool
+pub fn FontPaletteColor::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, @debug.Debug)
 pub(all) enum FontParseError {

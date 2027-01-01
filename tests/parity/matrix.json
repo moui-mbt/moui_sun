@@ -325,6 +325,21 @@
       "ref": "tests/text_v3/main.mbt",
       "name": "byte-identical JSON and Markdown reports with schemaVersion, totals, and 27 pass cases"
     },
+    "text-v5-cliplist": {
+      "kind": "test",
+      "ref": "tests/text_v5/cases.mbt",
+      "name": "color.v5.cliplist.format1_inside, color.v5.cliplist.outside_range, color.v5.cliplist.multiple_ranges, color.v5.cliplist.paintglyph_intersection, color.v5.cliplist.transform_intersection, color.v5.cliplist.partial_pixel_boundary, color.v5.cliplist.ancestor_frame_intersection"
+    },
+    "text-v5-malformed": {
+      "kind": "test",
+      "ref": "tests/text_v5/cases.mbt",
+      "name": "color.v5.malformed.cliplist_format, color.v5.malformed.record_count, color.v5.malformed.clipbox_offset, color.v5.malformed.unsorted_ranges, color.v5.malformed.overlapping_ranges, color.v5.malformed.reversed_range, color.v5.malformed.var_clipbox_format2, color.v5.malformed.truncated_clipbox, color.v5.malformed.unknown_clipbox_format, color.v5.malformed.invalid_clipbox_bounds, color.v5.malformed.cliplist_without_base"
+    },
+    "text-v5-report": {
+      "kind": "test",
+      "ref": "tests/text_v5/main.mbt",
+      "name": "byte-identical JSON and Markdown reports with schemaVersion, totals, and 18 pass cases"
+    },
     "sun-text-shaping-contract": {
       "kind": "test",
       "ref": "tests/text_shaping/cases.mbt",
@@ -1844,12 +1859,12 @@
     {
       "id": "Text",
       "cells": {
-        "macos": {"status": "supported", "evidence": ["text-draw", "text-clip", "text-conformance-cjk", "text-conformance-linebreak", "text-conformance-report", "text-v2-bidi", "text-v2-bracket", "text-v2-caret", "text-v2-color-pixels", "text-v2-report", "text-v3-bidi", "text-v3-color", "text-v3-report"]},
+        "macos": {"status": "supported", "evidence": ["text-draw", "text-clip", "text-conformance-cjk", "text-conformance-linebreak", "text-conformance-report", "text-v2-bidi", "text-v2-bracket", "text-v2-caret", "text-v2-color-pixels", "text-v2-report", "text-v3-bidi", "text-v3-color", "text-v3-report", "text-v5-cliplist", "text-v5-malformed", "text-v5-report"]},
         "ios": {"status": "supported", "evidence": ["ios-text-proof", "ci-ios"]},
-        "windows": {"status": "supported", "evidence": ["text-draw", "text-clip", "text-conformance-cjk", "text-conformance-linebreak", "text-conformance-report", "text-v2-bidi", "text-v2-bracket", "text-v2-caret", "text-v2-color-pixels", "text-v2-report", "text-v3-bidi", "text-v3-color", "text-v3-report"]},
+        "windows": {"status": "supported", "evidence": ["text-draw", "text-clip", "text-conformance-cjk", "text-conformance-linebreak", "text-conformance-report", "text-v2-bidi", "text-v2-bracket", "text-v2-caret", "text-v2-color-pixels", "text-v2-report", "text-v3-bidi", "text-v3-color", "text-v3-report", "text-v5-cliplist", "text-v5-malformed", "text-v5-report"]},
         "android": {"status": "unknown", "evidence": ["gap-android"]},
         "harmonyos": {"status": "unknown", "evidence": ["gap-harmonyos"]},
-        "linux": {"status": "supported", "evidence": ["text-draw", "text-clip", "text-conformance-cjk", "text-conformance-linebreak", "text-conformance-report", "text-v2-bidi", "text-v2-bracket", "text-v2-caret", "text-v2-color-pixels", "text-v2-report", "text-v3-bidi", "text-v3-color", "text-v3-report"]}
+        "linux": {"status": "supported", "evidence": ["text-draw", "text-clip", "text-conformance-cjk", "text-conformance-linebreak", "text-conformance-report", "text-v2-bidi", "text-v2-bracket", "text-v2-caret", "text-v2-color-pixels", "text-v2-report", "text-v3-bidi", "text-v3-color", "text-v3-report", "text-v5-cliplist", "text-v5-malformed", "text-v5-report"]}
       }
     },
     {
@@ -1965,12 +1980,12 @@
     {
       "id": "EmojiText",
       "cells": {
-        "macos": {"status": "partial", "evidence": ["emoji-measure", "emoji-diagnostic", "text-conformance-emoji", "text-v2-color-model", "text-v2-color-pixels", "text-v2-report", "text-v3-color", "text-v3-report"]},
+        "macos": {"status": "partial", "evidence": ["emoji-measure", "emoji-diagnostic", "text-conformance-emoji", "text-v2-color-model", "text-v2-color-pixels", "text-v2-report", "text-v3-color", "text-v3-report", "text-v5-cliplist", "text-v5-malformed", "text-v5-report"]},
         "ios": {"status": "partial", "evidence": ["ios-emoji-text-proof", "ci-ios", "gap-ios"]},
-        "windows": {"status": "partial", "evidence": ["emoji-measure", "emoji-diagnostic", "text-conformance-emoji", "text-v2-color-model", "text-v2-color-pixels", "text-v2-report", "text-v3-color", "text-v3-report"]},
+        "windows": {"status": "partial", "evidence": ["emoji-measure", "emoji-diagnostic", "text-conformance-emoji", "text-v2-color-model", "text-v2-color-pixels", "text-v2-report", "text-v3-color", "text-v3-report", "text-v5-cliplist", "text-v5-malformed", "text-v5-report"]},
         "android": {"status": "unknown", "evidence": ["gap-android"]},
         "harmonyos": {"status": "unknown", "evidence": ["gap-harmonyos"]},
-        "linux": {"status": "partial", "evidence": ["emoji-measure", "emoji-diagnostic", "text-conformance-emoji", "text-v2-color-model", "text-v2-color-pixels", "text-v2-report", "text-v3-color", "text-v3-report"]}
+        "linux": {"status": "partial", "evidence": ["emoji-measure", "emoji-diagnostic", "text-conformance-emoji", "text-v2-color-model", "text-v2-color-pixels", "text-v2-report", "text-v3-color", "text-v3-report", "text-v5-cliplist", "text-v5-malformed", "text-v5-report"]}
       }
     },
     {
@@ -2049,6 +2064,15 @@
         "default": true,
         "timeoutMs": 300000,
         "covers": ["Text", "TextShaping", "EmojiText"]
+      },
+      {
+        "id": "sun-text-v5",
+        "purpose": "Run deterministic bounded COLR v1 ClipList format 1 and static ClipBox format 1 clipping cases with clip-box intersection, transform, boundary, outer-clip, typed malformed fallback, and format 2 variation unsupported cases, and emit byte-stable JSON and Markdown reports",
+        "platforms": ["linux", "macos", "windows"],
+        "command": ["moon", "run", "tests/text_v5", "--target", "native", "--", "--out", "artifacts/text-v5"],
+        "default": true,
+        "timeoutMs": 300000,
+        "covers": ["Text", "EmojiText"]
       },
       {
         "id": "sun-text-shaping-contract",
