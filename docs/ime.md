@@ -2,10 +2,11 @@
 
 Sun IME support is currently **partial**. The repository now contains a
 portable, platform-independent composition core under `moui_sun_renderer/input/ime`, a
-shared deterministic pure-C host engine, and checked-in desktop adapter
-packages for macOS `NSTextInputClient`, Windows IMM32/WndProc, and Linux GTK
-IM context. Each adapter has a native shim, a portable unavailable fallback,
-a typed availability probe, and deterministic seam tests. Historical pre-final
+shared deterministic pure-C host engine, checked-in desktop adapter packages
+for macOS `NSTextInputClient`, Windows IMM32/WndProc, and Linux GTK IM context,
+and a bounded iOS UIKit `UITextInput` adapter package. Each adapter has a
+native shim, a portable unavailable fallback, a typed availability probe, and
+deterministic seam tests. Historical pre-final
 PR #36 CI run `50618941578` observed all three desktop build/link routes and deterministic
 seams, and the macOS fixture smoke recorded the required AppKit
 `NSTextInputClient` markers plus its composition visual marker under
@@ -24,8 +25,13 @@ therefore emitted an explicit fail-closed prerequisite SKIP at
 `windows-composition-ime` (not a pass), while the external IME/TSF session
 also emitted an explicit SKIP; no Windows runtime composition is claimed. No
 external macOS input-method session, real Windows IMM32/TSF composition
-session, candidate-window UI rendering, or physical-desktop L3 presentation
-has been observed.
+session, system keyboard/external input-method delivery, VoiceOver, candidate-
+window UI rendering, physical-device L3, or physical-desktop L3 presentation
+has been observed. On 2027-01-01, a bounded iOS UIKit `UITextInput` simulator
+proof observed in-process composition through the Sun bridge and shared
+host engine (see "Bounded iOS UIKit UITextInput simulator proof" below); this
+does not claim a system keyboard, external IME session, candidate-window UI,
+VoiceOver, OS keyboard focus, or physical-device L3.
 
 PR #36 later merged in commit `4fe0a15f074b7308f4b3d7ba056313dbadefbf6d`; its
 final PR head `398a16fb770d030ac69cc8f6c9ccf85e25208ae3` passed CI run
@@ -176,7 +182,7 @@ stable kinds including `queue-full`; unknown codes become `native-rejected`
 with the platform detail. Adapters never invent counters or coordinates when
 the native route is unavailable.
 
-## Desktop host adapters
+## Native host adapters
 
 The adapters live under `moui_sun_renderer/input/ime/<platform>`. They use only system
 OS APIs and SDK headers; no vendored SDK, downloaded binary, or third-party IME
@@ -187,19 +193,24 @@ or input wrapper is added.
 | macOS | `moui_sun_renderer/input/ime/macos` | Objective-C++ `NSTextInputClient` bridge mapping `setMarkedText`, `unmarkText`, `insertText`, selected/marked ranges, and `firstRectForCharacterRange`; screen Y-flip maps layout geometry to screen coordinates | `native/sun_macos_ime_unavailable.c` reports typed portable fallback/unavailable off macOS | `scripts/ime-desktop/build-macos.sh` compiles the Objective-C++ shim and links AppKit/Foundation `-lobjc -lc++ -lc++abi`; `moui_sun/build.mbtx` adds the same archive/link flags for the macOS package |
 | Windows | `moui_sun_renderer/input/ime/windows` | C++ IMM32/WndProc shim mapping `WM_IME_STARTCOMPOSITION`, `WM_IME_COMPOSITION`, `WM_IME_ENDCOMPOSITION`, and `WM_IME_REQUEST`; reads composition string/cursor/result through `ImmGetCompositionStringW` and maps candidate anchors | `native/sun_windows_ime_unavailable.c` reports typed portable fallback/unavailable where the native bridge is not linked | `scripts/ime-desktop/build-windows.ps1` compiles with MSVC and links system `Imm32.lib`, `User32.lib`, `Kernel32.lib` |
 | Linux | `moui_sun_renderer/input/ime/linux` | C GTK3/GLib IM context shim mapping `preedit-start`, `preedit-changed`, `preedit-end`, commit, reset-as-cancel, and cursor-location/GTK candidate anchors with GLib UTF-8 to UTF-16 conversion | `native/sun_linux_ime_unavailable.c` reports typed portable fallback/unavailable when GTK is not linked | `scripts/ime-desktop/build-linux.sh` compiles against system `gtk+-3.0` and `glib-2.0` and links those plus `-lm -pthread` |
+| iOS | `moui_sun_renderer/input/ime/ios` | Objective-C++ UIKit `UITextInput` bridge mapping `setMarkedText:selectedRange:`, `unmarkText`, `insertText:`, marked/selected range and text queries, selection/caret geometry, and `firstRectForCharacterRange:actualRange:` candidate/caret anchors over the shared host engine platform code `4` | `native/sun_ios_ime_unavailable.c` reports typed portable fallback/unavailable off iOS and never claims UIKit runtime | `scripts/ios/build.sh` compiles `native/ios_uikit_ime.mm` with the iPhone simulator SDK, includes its object in the simulator archive, and excludes the portable-stub object; the MoonBit package remains linkable off iOS through the fallback |
 
 The macOS adapter is linked into the MoonBit package on macOS via
 `moui_sun/build.mbtx`. The Windows and Linux native shims are compiled and
-linked standalone by their build scripts; the MoonBit packages remain linkable
-everywhere through the portable fallbacks and expose deterministic seams over
-the shared pure-C engine.
+linked standalone by their build scripts. The iOS UIKit bridge is compiled and
+linked only by the simulator build route, excluding the portable stub object. All
+four MoonBit adapter packages remain linkable off their native hosts through
+the portable fallbacks and expose deterministic seams over the shared pure-C
+engine.
 
 The shared deterministic engine is
 `moui_sun_renderer/input/ime/host_engine/native/ime_engine.c`. It owns bounded platform
-raw-code mapping (macOS callbacks, Windows messages, Linux GTK signals),
+raw-code mapping (macOS callbacks, Windows messages, Linux GTK signals, iOS
+UIKit bridge callbacks, platform code `4`),
 normalized event validation, limits, segment validation, and anchor geometry
-validation without requiring an OS session. All three MoonBit adapter packages
-and `tests/ime_hosts_proof` exercise the same contract.
+validation without requiring an OS session. All four MoonBit adapter packages
+and `tests/ime_hosts` exercise the shared bridge contract; `tests/ime_hosts_proof`
+remains the desktop seam proof.
 
 ## Executable evidence
 
@@ -210,6 +221,7 @@ moon test moui_sun_renderer/input/ime/host_engine \
   moui_sun_renderer/input/ime/macos \
   moui_sun_renderer/input/ime/windows \
   moui_sun_renderer/input/ime/linux \
+  moui_sun_renderer/input/ime/ios \
   tests/ime_core tests/ime_hosts --target native
 ```
 
@@ -704,6 +716,90 @@ trip is not observed. It does not claim runtime composition, an external
 Windows IME/TSF session, candidate-window UI rendering, physical-desktop L3,
 full IME parity, timing, gate pass, or superiority.
 
+## Bounded iOS UIKit UITextInput simulator proof
+
+`moui_sun_renderer/input/ime/ios` provides a MoonBit host adapter, portable C
+native ABI probe, Objective-C++ UIKit bridge (`native/ios_uikit_ime.mm`), and
+portable unavailable fallback (`native/sun_ios_ime_unavailable.c`). The bridge
+attaches a real `UITextInput` responder, maps `setMarkedText:selectedRange:`,
+`unmarkText`, `insertText:`, marked and selected range/text queries,
+selection/caret geometry, and `firstRectForCharacterRange:actualRange:` anchors
+to the shared pure-C host engine platform code `4`, and exposes the bounded
+attach/detach, probe, map/anchor, reason, and dispose ABI used by the MoonBit
+adapter. `NativeReady` means only that the UIKit class/protocol probe succeeded
+and bridge allocation completed; it does not claim composition, system-keyboard
+delivery, or external input-method observation by itself.
+
+On 2027-01-01, PR #188 code-head CI run `53208989464` iOS job `164773307114`
+(artifact `moui-sun-ios-ime-evidence` ID `18429497990`, size `5362` bytes,
+API digest and downloaded-zip SHA-256
+`b1096f0d7816b9ca5b4b85e6e52c6536e31f9ac6cdc0e64c074b403764debbfc`)
+observed the bounded route at head
+`0629b3e886f60a9d073a2ff1ee96a6db98083f90`. Xcode `26.6` with
+iPhoneSimulator `26.5` SDK compiled the bridge for
+`arm64-apple-ios15.0-simulator`, recorded
+`imeBridgeObject: artifacts/ios/objects/ios_uikit_ime.o` in the simulator
+archive and
+`imePortableStubExcluded: artifacts/ios/excluded/sun_ios_ime_unavailable.o`,
+then ran the existing simulator proof twice (`run=1 status=0`,
+`run=2 status=0`) on runtime
+`com.apple.CoreSimulator.SimRuntime.iOS-26-2`, device `iPhone 16e` (UDID
+`9BCEBB3C-0C28-41F3-AB47-A863C2F4A483`, model `iPhone`, iOS `26.2`). The
+existing CPU/CoreText route (`2412021406753178770`, CoreText status `0`), the
+17-capability report (`partial`, 13 observed / 4 partial / 0 unsupported / 0
+skipped), and the UIKit accessibility report (`passed`, repeat digest
+`fnv1a64:16308198662497086047`, retained counts `0`) remained passing and
+unchanged.
+
+The in-process proof created and disposed `MouiSunIosImeProofResponder`
+(`UITextInput` conformance `true`) and attached/detached the Sun bridge. It
+started composition from initial document `hello `, updated preedit `ni` and
+`nihao`, queried selection/marked text and `firstRectForCharacterRange`
+candidate anchors, committed `hello nihao` through `insertText:`, started a
+second composition with preedit `yo`, canceled/unmarked it through the shared
+host engine, and queried selected-range state. Observed composition facts were
+final revision `9`, caret `11`, selection `[11,11]`, final preedit `""`,
+composition inactive, cancel cancelled the second preedit, and unmark/select
+queries observed. Caret/selection geometry and the candidate anchor used
+`UITextInput.firstRectForCharacterRange`: local rect `[10,20,40,18]`, screen
+rect `[110,70,40,18]`, surface `[100,50,720]`, and first-rect-local match
+`true`; candidate UI was not rendered. All nine mapped steps reported callback
+status `0`; mapped callbacks were `setMarkedText` `3`, `unmarkText` `1`,
+`insertText` `1`, `markedRange` `2`, `selectedRange` `1`, and `firstRect` `1`,
+with `callbackErrorCount` `0`. `adapterCreated`/`adapterDisposed` and
+`bridgeAttached`/`bridgeDetached` were `true`; bridge disposed/detach observed,
+registry removed, retained/disposed handle counts, retained bridge/responder
+object counts, and callback error count were all `0`; process cleanup boundary
+was `simulator-runner-validates-launch-exit-status-and-terminates-uninstalls-bundle`.
+The final report records adapter lifecycle, bridge lifecycle, zero retained
+handles, and zero callback/cleanup errors; the excluded system-keyboard,
+external-IME, candidate-UI, physical-device, VoiceOver, timing, gate,
+parity/superiority, hardware-GPU, quiet-host, and release claims are not
+observations of this proof.
+
+Two independent simulator launches were validated repeat-identically with
+observation checksum `fnv1a64:404225164164305194` and repeat digest
+`fnv1a64:15118638128340577010`. Raw `ios-ime-run1.json`, `ios-ime-run2.json`,
+and finalized `ios-ime.json` were byte-identical at SHA-256
+`765e9697508b9a62a01941c5534ee746117bdda922e555f17f785f60f9b02e36`;
+canonicalized bytes matched at SHA-256
+`67d3842e7d5391597dbda05fde19268be1aca2ae43c0461afe73094818720818`, with
+`rawBytesIdentical` and `canonicalIdentical` both `true`. The validated pass
+boundary is
+`ios-hosted-simulator-sun-uikit-text-input-ime-bridge-in-process-composition-not-system-keyboard-not-external-ime-not-physical-device-L3`.
+The fail-closed honest-skip branch records `status: skipped` with a bounded
+reason and null observation/checksum under
+`ios-uikit-text-input-ime-runtime-not-observed-on-host`; missing UIKit runtime
+or bridge prerequisites never yield a fabricated pass.
+
+This observation covers only an in-process UIKit `UITextInput` responder and
+Sun bridge composition transaction in a booted hosted simulator. It does not
+claim system-keyboard or external input-method delivery, VoiceOver, OS keyboard
+focus, candidate-window UI rendering, physical-device L3, timing, ADR 0084
+gate pass, full mobile input parity, competitor parity/superiority, hardware
+GPU, quiet host, or release approval. Android and HarmonyOS mobile IME bridges
+remain absent.
+
 ## Evidence boundary
 
 The competitive matrix keeps `inputIme` **partial**, and the maturity scorecard
@@ -717,7 +813,8 @@ observation, plus the bounded fail-closed Windows hidden-window IMM32
 TSF-only prerequisite SKIP that observed a real HWND/HIMC, Sun shim
 dispatch/mapping/disposal and cleanup, external layout/TSF enumeration with
 explicit SKIP, while OS composition readback was empty on a TSF Microsoft IME
-with no legacy IMM32 IME module. It does not claim:
+with no legacy IMM32 IME module, and the bounded 2027-01-01 iOS UIKit
+`UITextInput` in-process simulator bridge composition proof. It does not claim:
 
 - real Windows IMM32 or TSF input-method composition observed at runtime; the
   Windows hidden-window probe's OS composition readback returned empty (`0`
@@ -727,9 +824,12 @@ with no legacy IMM32 IME module. It does not claim:
 - an external macOS input-method session or candidate-window UI rendering
   (including IBus candidate UI);
 - physical-desktop L3 presentation or composition evidence;
+- system-keyboard or external input-method delivery, VoiceOver, OS keyboard
+  focus, candidate-window UI rendering, physical-device L3, timing, ADR 0084
+  gate pass, or full mobile input parity for iOS;
 - full IME/GTK parity, full cross-platform parity, or any promotion of the 17
   parity capability cells; or
-- mobile IME bridges for iOS, Android, or HarmonyOS.
+- Android or HarmonyOS mobile IME bridges.
 
 The bounded Linux C-shim observation covers only the Sun shim's own
 `GtkIMContext` under Xvfb and a private D-Bus session; it does not substitute
@@ -748,14 +848,16 @@ display-server sessions must emit an explicit `SKIP:` reason.
 | macOS | `NSTextInputClient` adapter, build route, existing fixture smoke, strict smoke wrapper, bounded AppKit external input-method probe attempt | Partial; historical pre-final PR #36 CI run 50618941578 macOS job 156195088591 observed build/link and fixture smoke pass with required AppKit markers and composition visual marker under `behavior-evidence-not-physical-desktop-L3`; the external probe (`scripts/ime-macos/macos-external-ime-probe.mm` + Node runner + strict validator, macOS CI double-run) attempts a real TIS-selected composition transaction through `interpretKeyEvents:` and emits an explicit prerequisite `SKIP:` when no composition-capable source or callback evidence exists, so no external input-method session, candidate UI rendering, or physical-desktop L3 is claimed until a validated passed pair is recorded from the macOS CI job |
 | Windows | IMM32/WndProc adapter, MSVC build route, deterministic seam, bounded hidden-window IMM32 probe | Partial; historical pre-final PR #36 CI run 50618941578 Windows job 156195089218 observed build/link and deterministic seams while the runtime API probe explicitly skipped (Win32 IMM32/User32 DLL unavailable to probe); PR #115 CI run 52706048665 Windows job 163116753110 at head 4b157a7e and artifact 18222721264 observed a real hidden HWND/HIMC, Sun shim attach/dispatch/mapping/disposal and zero-leak cleanup across two independent double-run invocations, with repeat-identical checksum `cb31e59a9122848c84ce17786a57e24c12146206f1047a3ae1e34137f392f6cd`; `ImmSetCompositionStringW` returned true for `é` but `ImmGetCompositionStringW(GCS_COMPSTR)` read back `""` (`0` UTF-16 units, cursor `0`) while external enumeration found current KLID `00000411` (`ImmIsIME=true`, `ImmGetIMEFileNameW=""`), `loadedImeLayoutCount=0`, and one active TSF `Microsoft IME` profile, so the run failed closed as an honest prerequisite SKIP at `windows-composition-ime`, with external present-but-no-deterministic-focus/key-injection SKIP; no Windows runtime composition, external IME/TSF session, candidate UI, physical-desktop L3, or full parity is claimed |
 | Linux | GTK3 IM context adapter, system GTK/GLib build route, deterministic seam, bounded Python GI GTK3/IBus private-session probe, bounded Sun C-shim GTK3 IM-context/IBus probe | Partial; historical pre-final PR #36 CI run 50618941578 Linux job 156195088929 observed build/link and deterministic seams while the runtime API probe explicitly skipped (GTK initialization failed: no display server or usable GTK IM context runtime available); the bounded 2026-12-30 Python GI probe observed a real GTK3 IM-context + IBus simple-engine preedit/commit/cancel transaction under Xvfb/private D-Bus (checksum `8d53c3246b76d6159c10d890b76b54c9c28cab923c41f6979949376ff9746ee7`); the bounded 2026-12-30 C-shim probe in PR CI run `52712164667` Linux job `163136865138` (artifact `18223719921`) drove the Sun C shim's own `GtkIMContext` via its probe-only context/state hooks and `moui_linux_ime_native_reset` through real X11 key events and IBus `Simple` engine in four private sessions with preedit/commit/entry changes, Escape/reset cancel without committing, mapped shim statuses, identical observations checksum `c284351f32cd6dc8e5d25835cfa40f60ae578edd9b5fd02171936e6e4323abac`, and complete cleanup; candidate UI, physical-desktop L3, external macOS/Windows sessions, mobile input parity, timing, gate pass, superiority, and full IME/GTK parity remain unobserved |
-| iOS | None | Mobile IME bridge absent |
+| iOS | `UITextInput` adapter, Objective-C++ UIKit bridge, portable unavailable stub, iOS simulator build/proof route, Node runner/validator/schema | Partial; PR #188 code-head CI run `53208989464` iOS job `164773307114` at head `0629b3e886f60a9d073a2ff1ee96a6db98083f90` compiled `imeBridgeObject` with Xcode `26.6`/iPhoneSimulator `26.5` for `arm64-apple-ios15.0-simulator`, excluded `sun_ios_ime_unavailable.o` from the simulator archive, and validated two repeat-identical in-process proof runs on `com.apple.CoreSimulator.SimRuntime.iOS-26-2` / `iPhone 16e` with observation checksum `fnv1a64:404225164164305194`, repeat digest `fnv1a64:15118638128340577010`, zero retained/disposed handles and objects, zero callback/cleanup errors, adapter/bridge create-dispose-attach-detach lifecycle, shared engine platform code `4`, `UITextInput` responder conformance `true`, marked/preedit/commit/cancel/insertText/unmark facts, selection/marked queries, geometry/anchor queries, candidate UI not rendered, and artifact `moui-sun-ios-ime-evidence` ID `18429497990` with matching API/downloaded-zip SHA-256 `b1096f0d7816b9ca5b4b85e6e52c6536e31f9ac6cdc0e64c074b403764debbfc`; pass boundary `ios-hosted-simulator-sun-uikit-text-input-ime-bridge-in-process-composition-not-system-keyboard-not-external-ime-not-physical-device-L3`, honest-skip boundary `ios-uikit-text-input-ime-runtime-not-observed-on-host`; this is in-process simulator protocol composition only, not system keyboard/external IME delivery, VoiceOver, candidate-window UI, OS keyboard focus, physical-device L3, timing, gate pass, full mobile parity, or superiority |
 | Android | None | Mobile IME bridge absent |
 | HarmonyOS | None | Mobile IME bridge absent |
 
 The matrix, parity cells, and capability statuses remain unchanged; `inputIme`
-and scorecard `inputImage` stay `partial`. The bounded Linux observations and
-Windows prerequisite SKIP do not promote other platforms or a full parity
-cell. Promotion of `inputIme` or any capability cell requires observed real
-platform composition evidence with the corresponding host route, input method,
-and anchor/commit behavior, not merely a compiled shim, API-only HWND/HIMC/shim
-observation, or deterministic report.
+and scorecard `inputImage` stay `partial`. The bounded Linux observations, the
+Windows prerequisite SKIP, and the bounded iOS in-process UIKit `UITextInput`
+simulator observation do not promote a full parity cell. Promotion of
+`inputIme` or any capability cell requires broader observed platform
+composition evidence with the corresponding host route, input method, and
+anchor/commit behavior; a compiled shim, API-only HWND/HIMC/shim observation,
+deterministic report, or in-process simulator protocol responder is not a
+system-keyboard, external-IME, candidate-UI, or physical-device claim.

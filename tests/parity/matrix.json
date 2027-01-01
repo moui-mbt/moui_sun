@@ -30,9 +30,9 @@
       "label": "iOS",
       "target": "native",
       "routeStatus": "supported",
-      "route": "IosHostSurface presents the shared CPU scene through CALayer.contents; CoreText supplies the platform text bridge. scripts/ios/build.sh compiles the adapter and scripts/ios/run-simulator-proof.sh runs the route proof plus 17 deterministic CPU/CoreText capability scenes twice in the simulator, writing artifacts/ios/proof.json and artifacts/ios/capabilities.json under boundary ios-simulator-cpu-coretext-not-physical-device-L3.",
+      "route": "IosHostSurface presents the shared CPU scene through CALayer.contents; CoreText supplies the platform text bridge. scripts/ios/build.sh compiles the Objective-C++ UIKit UITextInput IME bridge against the iPhone simulator SDK, excludes the portable stub, and links UIKit/Foundation/CoreFoundation/Objective-C runtime; scripts/ios/run-simulator-proof.sh runs the preserved route proof plus 17 deterministic CPU/CoreText capability scenes twice together with the bounded in-process UITextInput composition proof, writing artifacts/ios/proof.json and artifacts/ios/capabilities.json under boundary ios-simulator-cpu-coretext-not-physical-device-L3 and writing the IME report under ios-hosted-simulator-sun-uikit-text-input-ime-bridge-in-process-composition-not-system-keyboard-not-external-ime-not-physical-device-L3 (honest skip boundary ios-uikit-text-input-ime-runtime-not-observed-on-host).",
       "gap": "Historical pre-final PR #34 head 04670be17987e01455f2096e612402967f05bcf1 CI run 50600083489 iOS job 156132794316 observed Xcode 26.6 and iphonesimulator 26.5 compiling arm64-apple-ios15.0-simulator, then the route proof and two byte-identical capability reports on iOS 26.2 runtime with iPhone 16e (UDID 9BCEBB3C-0C28-41F3-AB47-A863C2F4A483): 13 observed capabilities and 4 bounded partials (Clip path-shape bounds, TextShaping Latin CoreText only, EmojiText bounded COLR v0/CPAL only, AsyncImage in-memory state transitions only), 0 unsupported, 0 skipped, CoreText status 0, and route checksums 2412021406753178770. Historical pre-rebase PR #37 CI run 50657952269 iOS job 156314066661 at code commit 0c82cbd492edaf9e7bcb0fdbbcf0a4dbd75d01b3 on old base c576cfb9825f0cc7c89a1bb74370e77d465a2a3c observed combined native tests 16/16 and capability validator 13/13, but the simulator proof emitted SKIP: CoreSimulator has no available devices; install an iOS simulator runtime in Xcode, so that pre-rebase run provides no new simulator observation and PR #34 remains the historical route capability result. PR #34 merged in commit 363e6096d1412bf27e5889ae21bd4c1f6c88aacc after final PR head 9a1df22e1ed1faa12677483b875ac92adae90c87 passed PR CI run 50604487556 attempt 1 and merged-main CI run 50606046050 attempt 1; PR #37 merged as af2812dbe7091ba88bd418297c32b64d556a9c62 after final rebased head 915d74415722ac4daa990a36b8f1c1a3c9488df0 passed PR CI run 50794680033 and merged-main CI run 50950272739. Cells are mapped only from that simulator artifact; physical-device L3, physical iPhone/iPad/App Store runtime, iOS Metal/physical GPU backend, screen-reader/accessibility certification, and real host async I/O remain unobserved. Android and HarmonyOS capability cells remain unknown.",
-      "evidence": ["ci-ios", "ios-route-doc"]
+      "evidence": ["ci-ios", "ios-route-doc", "sun-ime-ios-bridge"]
     },
     {
       "id": "windows",
@@ -848,6 +848,17 @@
       "name": "macOS Sun native IME fixture smoke (native_ime_runtime_smoke=true) through the strict report wrapper",
       "note": "Historical pre-final PR #36 CI run 50618941578 attempt 2 macOS job 156195088591 at code head 3103bddf81aaa43a01165f49c6d053bf245d4fc3 observed required AppKit NSTextInputClient markers, optional candidate-anchor/surrounding-text markers, and the composition visual marker; report records exit 0, compositionVisualObserved/nativeImeSmokeObserved/imeCompositionObserved true, candidateUiRenderingObserved and physicalDesktopL3Observed false, boundary behavior-evidence-not-physical-desktop-L3. Fixture-hosted behavior only; external input-method session, candidate UI rendering, and L3 remain unobserved. PR #36 later merged in commit 4fe0a15f074b7308f4b3d7ba056313dbadefbf6d after final PR head 398a16fb770d030ac69cc8f6c9ccf85e25208ae3 passed PR CI run 50629631975; merged-main CI run 50790605648 was cancelled in macOS job 156739603226 while five other jobs passed, and the run above is pre-final evidence only."
     },
+    "sun-ime-ios-bridge": {
+      "kind": "artifact",
+      "ref": "scripts/ime-ios/validate-report.mjs",
+      "name": "iOS simulator Sun UIKit UITextInput IME bridge evidence and strict report validation",
+      "ciRun": 53208989464,
+      "ciJob": 164773307114,
+      "ciArtifact": "moui-sun-ios-ime-evidence",
+      "pullRequest": 188,
+      "headSha": "0629b3e886f60a9d073a2ff1ee96a6db98083f90",
+      "note": "Fresh-base exact-head CI run 53208989464 at head 0629b3e886f60a9d073a2ff1ee96a6db98083f90 observed the iOS job compile ios_uikit_ime.mm for arm64-apple-ios15.0-simulator, exclude sun_ios_ime_unavailable.c, preserve CPU/CoreText and accessibility proofs, and validate two repeat-identical launch reports on CoreSimulator iOS 26.2 runtime com.apple.CoreSimulator.SimRuntime.iOS-26-2 / iPhone 16e UDID 9BCEBB3C-0C28-41F3-AB47-A863C2F4A483. Artifact moui-sun-ios-ime-evidence ID 18429497990 recorded a real UITextInput responder and Sun bridge in-process: preedit ni/nihao and yo cancel through unmarkText, commit hello nihao through insertText:, marked/selected-range queries, final revision 9, caret/selection 11/[11,11], empty inactive final preedit, shared host engine ios-4, mapped callback counts, and UITextInput.firstRectForCharacterRange anchor geometry local [10,20,40,18], screen [110,70,40,18], surface [100,50,720]. Cleanup recorded zero callback errors, zero retained/disposed handles, adapter created/disposed, bridge attached/detached, registry removed, bridge disposed, and candidate UI rendered false. Reports repeat identically with observation checksum fnv1a64:404225164164305194, repeat digest fnv1a64:15118638128340577010, raw/finalized SHA-256 765e9697508b9a62a01941c5534ee746117bdda922e555f17f785f60f9b02e36, and canonical SHA-256 67d3842e7d5391597dbda05fde19268be1aca2ae43c0461afe73094818720818. Declared boundary ios-hosted-simulator-sun-uikit-text-input-ime-bridge-in-process-composition-not-system-keyboard-not-external-ime-not-physical-device-L3; honest skip boundary ios-uikit-text-input-ime-runtime-not-observed-on-host. Bounded hosted-simulator in-process protocol composition only, not system keyboard/external IME delivery, candidate-window UI, VoiceOver, OS keyboard focus, physical-device L3, timing, ADR 0084 gate pass, competitor parity/superiority, hardware GPU, quiet host, full mobile input parity, or release approval."
+    },
     "sun-ime-smoke": {
       "kind": "test",
       "ref": "tests/macos_sun_ime_smoke/main.mbt",
@@ -919,20 +930,23 @@
       "moui_sun_renderer/input/ime/host_engine",
       "moui_sun_renderer/input/ime/macos",
       "moui_sun_renderer/input/ime/windows",
-      "moui_sun_renderer/input/ime/linux"
+      "moui_sun_renderer/input/ime/linux",
+      "moui_sun_renderer/input/ime/ios"
     ],
     "tests": [
       "tests/ime_core",
       "tests/ime_hosts",
       "tests/ime_proof",
-      "tests/ime_hosts_proof"
+      "tests/ime_hosts_proof",
+      "tests/ios_proof"
     ],
     "verified": [
       "sun-ime-core",
       "sun-ime-hosts",
       "sun-ime-desktop-routes",
       "sun-ime-macos-smoke",
-      "sun-ime-smoke"
+      "sun-ime-smoke",
+      "sun-ime-ios-bridge"
     ],
     "documentation": "docs/ime.md",
     "ciObservation": {
@@ -952,12 +966,44 @@
       "macosSmoke": "passed exit 0; required AppKit NSTextInputClient markers plus composition visual marker observed under behavior-evidence-not-physical-desktop-L3; candidate UI rendering and physical-desktop L3 false",
       "historicalSmoke": "main CI run 50534867927 macOS job 155929363850 at f3d0b7506622a66a8ea6f0bdf5d1a69954c45c7f observed the earlier macOS-only fixture smoke pass"
     },
+    "iosSimulatorObservation": {
+      "run": "https://github.com/moui-mbt/moui_sun/actions/runs/53208989464",
+      "commit": "0629b3e886f60a9d073a2ff1ee96a6db98083f90",
+      "base": "acc9bb467b2064b569204d518ddd2aa26f5c18e0",
+      "observedAt": "2027-01-01",
+      "iosJob": 164773307114,
+      "artifact": "moui-sun-ios-ime-evidence",
+      "artifactId": 18429497990,
+      "artifactDigest": "sha256:b1096f0d7816b9ca5b4b85e6e52c6536e31f9ac6cdc0e64c074b403764debbfc",
+      "downloadedZipSha256Matched": true,
+      "xcode": "26.6",
+      "iphonesimulator": "26.5",
+      "triple": "arm64-apple-ios15.0-simulator",
+      "runtime": "com.apple.CoreSimulator.SimRuntime.iOS-26-2",
+      "device": "iPhone 16e",
+      "udid": "9BCEBB3C-0C28-41F3-AB47-A863C2F4A483",
+      "launches": "run=1 status=0; run=2 status=0",
+      "passed": 2,
+      "status": "passed",
+      "observationChecksum": "fnv1a64:404225164164305194",
+      "repeatDigest": "fnv1a64:15118638128340577010",
+      "rawFinalizedSha256": "765e9697508b9a62a01941c5534ee746117bdda922e555f17f785f60f9b02e36",
+      "canonicalSha256": "67d3842e7d5391597dbda05fde19268be1aca2ae43c0461afe73094818720818",
+      "composition": "real UITextInput-conforming responder; preedit ni/nihao then yo cancel through unmarkText; commit hello nihao through insertText:; three setMarkedText calls; marked/selected-range queries; final revision 9; caret/selection 11/[11,11]; final preedit empty and inactive; shared host engine ios-4",
+      "anchor": "UITextInput.firstRectForCharacterRange matched local [10,20,40,18], screen [110,70,40,18], surface [100,50,720]; candidate UI rendered false",
+      "lifecycle": "adapter created/disposed; bridge attached/detached; registry removed; bridge disposed; callback errors 0; retained/disposed handles 0",
+      "preservedProofs": "CPU/CoreText checksum 2412021406753178770, CoreText status 0, readback 96x64, logical 48x32, scale 2; capability report partial 13 observed/4 partial/0 unsupported/0 skipped; accessibility repeat digest fnv1a64:16308198662497086047 with zero retained",
+      "tests": "Node iOS validator/runner 44/44; preserved MoonBit proof 29/29; iOS/host-engine/IME-host 17/17",
+      "declaredBoundary": "ios-hosted-simulator-sun-uikit-text-input-ime-bridge-in-process-composition-not-system-keyboard-not-external-ime-not-physical-device-L3",
+      "skipBoundary": "ios-uikit-text-input-ime-runtime-not-observed-on-host"
+    },
     "evidenceBoundary": "portable-core-proof-deterministic-host-engine-seam-and-compile-link-not-native-ime-runtime-or-physical-desktop-L3",
+    "iosEvidenceBoundary": "hosted-simulator-in-process-uikit-textinput-composition-not-system-keyboard-not-external-ime-not-physical-device-L3",
     "gaps": [
       "No external macOS input-method session, Windows/Linux real composition session, TSF composition path, IBus/Gtk runtime session, or candidate-window UI rendering has been observed.",
       "Linux/Windows runtime API probes explicitly skipped in historical pre-final PR #36 CI run 50618941578 at code head 3103bddf81aaa43a01165f49c6d053bf245d4fc3; compile/link and deterministic seams are not runtime composition observations. PR #36 later merged in commit 4fe0a15f074b7308f4b3d7ba056313dbadefbf6d after final PR head 398a16fb770d030ac69cc8f6c9ccf85e25208ae3 passed PR CI run 50629631975; merged-main CI run 50790605648 was cancelled in macOS job 156739603226 while five other jobs passed.",
       "Physical-desktop L3 presentation or composition evidence is not claimed.",
-      "No mobile IME bridges exist for iOS, Android, or HarmonyOS.",
+      "iOS has only the bounded hosted-simulator in-process UIKit UITextInput bridge; Android and HarmonyOS mobile IME bridges remain absent, and system keyboard/external IME delivery, candidate-window UI, VoiceOver, OS keyboard focus, physical-device L3, and full mobile input parity remain unobserved.",
       "inputIme remains partial and all 17 parity capability cells remain unchanged."
     ]
   },
