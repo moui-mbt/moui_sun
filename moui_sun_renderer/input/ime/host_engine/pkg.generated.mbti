@@ -56,6 +56,20 @@ pub fn[H : @ime.ImeCompositionHost] ime_scenario_start_update_commit(H) -> Strin
 
 pub fn ime_scenario_summary(@ime.ImeSessionState) -> String
 
+pub fn ios_platform_code() -> Int32
+
+pub fn ios_raw_first_rect() -> Int32
+
+pub fn ios_raw_insert_text() -> Int32
+
+pub fn ios_raw_marked_range() -> Int32
+
+pub fn ios_raw_selected_range() -> Int32
+
+pub fn ios_raw_set_marked_text() -> Int32
+
+pub fn ios_raw_unmark_text() -> Int32
+
 pub fn linux_platform_code() -> Int32
 
 pub fn linux_raw_anchor() -> Int32

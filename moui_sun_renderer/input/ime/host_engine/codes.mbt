@@ -14,6 +14,11 @@ pub fn linux_platform_code() -> Int32 {
 }
 
 ///|
+pub fn ios_platform_code() -> Int32 {
+  4
+}
+
+///|
 pub fn probe_code_available() -> Int32 {
   1
 }
@@ -56,6 +61,36 @@ pub fn macos_raw_marked_range() -> Int32 {
 ///|
 pub fn macos_raw_first_rect() -> Int32 {
   206
+}
+
+///|
+pub fn ios_raw_set_marked_text() -> Int32 {
+  301
+}
+
+///|
+pub fn ios_raw_unmark_text() -> Int32 {
+  302
+}
+
+///|
+pub fn ios_raw_insert_text() -> Int32 {
+  303
+}
+
+///|
+pub fn ios_raw_selected_range() -> Int32 {
+  304
+}
+
+///|
+pub fn ios_raw_marked_range() -> Int32 {
+  305
+}
+
+///|
+pub fn ios_raw_first_rect() -> Int32 {
+  306
 }
 
 ///|

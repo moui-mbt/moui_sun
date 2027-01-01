@@ -32,6 +32,11 @@ extern int32_t moui_ios_capability_report_length(void);
 extern int32_t moui_ios_a11y_run(uint64_t view_handle);
 extern moonbit_bytes_t moui_ios_a11y_report(void);
 extern int32_t moui_ios_a11y_report_length(void);
+extern int32_t moui_ios_ime_run(uint64_t responder_handle);
+extern moonbit_bytes_t moui_ios_ime_report(void);
+extern int32_t moui_ios_ime_report_length(void);
+extern uint64_t moui_ios_ime_native_proof_responder_create(void);
+extern void moui_ios_ime_native_proof_responder_release(uint64_t responder_handle);
 
 static uint64_t fnv1a_rgba(const uint8_t *pixels, size_t length) {
   uint64_t hash = 14695981039346656037ULL;
@@ -288,6 +293,33 @@ static BOOL write_a11y_report(NSString *directory,
                            "A11Y", out_path, out_bytes, out_error);
 }
 
+static BOOL write_ime_report(NSString *directory,
+                             NSString *directory_error,
+                             NSString **out_path,
+                             NSUInteger *out_bytes,
+                             NSString **out_error) {
+  const moonbit_bytes_t bytes = moui_ios_ime_report();
+  const int32_t length = moui_ios_ime_report_length();
+  if (bytes == NULL || length <= 0) {
+    NSString *path = report_path(directory, @"ios-ime.json");
+    NSString *error_message =
+        [NSString stringWithFormat:@"report bytes are unavailable "
+                                   @"(length=%d)",
+                                   length];
+    *out_path = path;
+    *out_bytes = 0u;
+    *out_error = error_message;
+    fprintf(stderr,
+            "MOUI_IOS_IME_REPORT path=%s bytes=0 result=failed error=%s\n",
+            path.UTF8String, error_message.UTF8String);
+    return NO;
+  }
+  NSData *data = [NSData dataWithBytes:(const void *)bytes
+                                length:(NSUInteger)length];
+  return write_report_data(data, directory, directory_error, @"ios-ime.json",
+                           "IME", out_path, out_bytes, out_error);
+}
+
 static int run_proof(void) {
   moonbit_init();
 
@@ -416,6 +448,28 @@ static int run_proof(void) {
       (unsigned long)a11y_report_bytes,
       a11y_report_error == nil ? "" : a11y_report_error.UTF8String);
   fflush(stdout);
+  // Exercise a real in-process UIKit UITextInput responder through the Sun
+  // bridge and shared host engine. An unavailable runtime emits an explicit
+  // skipped report with null observation/checksum facts rather than a pass.
+  const uint64_t ime_responder_handle =
+      moui_ios_ime_native_proof_responder_create();
+  const int32_t ime_status = moui_ios_ime_run(ime_responder_handle);
+  NSString *ime_report_path = nil;
+  NSUInteger ime_report_bytes = 0u;
+  NSString *ime_report_error = nil;
+  const BOOL ime_report_written = write_ime_report(
+      documents_directory, documents_resolved ? nil : documents_error,
+      &ime_report_path, &ime_report_bytes, &ime_report_error);
+  moui_ios_ime_native_proof_responder_release(ime_responder_handle);
+  printf(
+      "MOUI_IOS_IME status=%d report=%s length=%d path=%s bytes=%lu writeError=%s\n",
+      ime_status,
+      ime_report_written ? "written" : "missing",
+      moui_ios_ime_report_length(),
+      ime_report_path.UTF8String,
+      (unsigned long)ime_report_bytes,
+      ime_report_error == nil ? "" : ime_report_error.UTF8String);
+  fflush(stdout);
 
   const BOOL route_proof_passed = [status isEqualToString:@"passed"];
   if (route_proof_passed) {
@@ -446,6 +500,17 @@ static int run_proof(void) {
                                                @"%@: %@",
                                            a11y_report_path,
                                            a11y_report_error];
+    } else if (ime_status != 0) {
+      status = @"failed";
+      failure = [NSString stringWithFormat:@"UIKit UITextInput IME proof "
+                                               @"returned status %d",
+                                           ime_status];
+    } else if (!ime_report_written) {
+      status = @"failed";
+      failure = [NSString stringWithFormat:@"ios-ime.json write failed at "
+                                               @"%@: %@",
+                                           ime_report_path,
+                                           ime_report_error];
     }
   }
 
@@ -516,7 +581,8 @@ static int run_proof(void) {
 
   return [status isEqualToString:@"passed"] && route_report_written &&
                  capability_status == 0 && capability_report_written &&
-                 a11y_status == 0 && a11y_report_written
+                 a11y_status == 0 && a11y_report_written &&
+                 ime_status == 0 && ime_report_written
              ? 0
              : 1;
 }

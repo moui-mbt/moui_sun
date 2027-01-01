@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# Boot an available iPhone simulator, install the proof app, run the route proof
-# and the 17 capability scenes twice, preserve raw reports, and finalize the
-# capability evidence artifact. Missing Xcode/simulator/runtime or any proof
-# mismatch emits an explicit SKIP or failed report and never fabricates a pass.
+# Boot an available iPhone simulator, install the proof app, run the route proof,
+# UIKit accessibility proof, UIKit UITextInput IME bridge proof, and the 17
+# capability scenes twice, preserve raw reports, and finalize bounded evidence.
+# Missing Xcode/simulator/runtime or any proof mismatch emits an explicit SKIP
+# or failed report and never fabricates a pass.
 
 set -euo pipefail
 
@@ -37,6 +38,10 @@ rm -f \
   "$ARTIFACT_DIR/a11y.json" \
   "$ARTIFACT_DIR/a11y-run1.json" \
   "$ARTIFACT_DIR/a11y-run2.json" \
+  "$ARTIFACT_DIR/ios-ime.json" \
+  "$ARTIFACT_DIR/ios-ime-run1.json" \
+  "$ARTIFACT_DIR/ios-ime-run2.json" \
+  "$ARTIFACT_DIR/ios-ime-summary.json" \
   "$ARTIFACT_DIR/proof-console.log" \
   "$ARTIFACT_DIR/proof-console-run1.log" \
   "$ARTIFACT_DIR/proof-console-run2.log" \
@@ -150,6 +155,23 @@ const report = {
 fs.writeFileSync(out, JSON.stringify(report));
 NODE
   node "$ROOT/tools/validate-ios-a11y-report.mjs" "$ARTIFACT_DIR/a11y.json" >/dev/null
+  node - "$ARTIFACT_DIR/ios-ime.json" "$reason" <<'NODE'
+const fs = require("node:fs");
+const [out, reason] = process.argv.slice(2);
+const detail = String(reason).replace(/\s+/g, " ").trim().slice(0, 360);
+const report = {
+  schemaVersion: 1,
+  kind: "moui-sun-ios-ime-proof",
+  status: "skipped",
+  reason: `SKIP: iOS UIKit UITextInput runtime is unavailable on this host: ${detail}`,
+  evidenceBoundary: "ios-uikit-text-input-ime-runtime-not-observed-on-host",
+  observation: null,
+  observationChecksum: null,
+  repeatDigest: null,
+};
+fs.writeFileSync(out, JSON.stringify(report));
+NODE
+  node "$ROOT/scripts/ime-ios/validate-report.mjs" "$ARTIFACT_DIR/ios-ime.json" >/dev/null
   printf 'SKIP: %s\n' "$reason" >"$ARTIFACT_DIR/proof-console.log"
   write_capability_skip "$reason"
   echo "SKIP: $reason" >&2
@@ -262,7 +284,9 @@ RUN_1_STATUS=0
 RUN_2_STATUS=0
 for RUN in 1 2; do
   set +e
-  LAUNCH_LOG="$(run_bounded "$LAUNCH_TIMEOUT_SECONDS" \
+  LAUNCH_LOG="$(SIMCTL_CHILD_MOUI_IOS_SIMULATOR_DEVICE_NAME="$DEVICE_NAME" \
+    SIMCTL_CHILD_MOUI_IOS_SIMULATOR_RUNTIME_IDENTIFIER="$RUNTIME_IDENTIFIER" \
+    run_bounded "$LAUNCH_TIMEOUT_SECONDS" \
     xcrun simctl launch --console-pty --terminate-running-process \
     "$UDID" "$BUNDLE_ID" 2>&1)"
   LAUNCH_STATUS=$?
@@ -317,6 +341,18 @@ done
 cp "$ARTIFACT_DIR/proof-run1.json" "$ARTIFACT_DIR/proof.json"
 cp "$ARTIFACT_DIR/a11y-run1.json" "$ARTIFACT_DIR/a11y.json"
 
+if ! node "$ROOT/scripts/ime-ios/run-simulator-evidence.mjs" \
+  --run1 "$ARTIFACT_DIR/ios-ime-run1.json" \
+  --run2 "$ARTIFACT_DIR/ios-ime-run2.json" \
+  --out "$ARTIFACT_DIR/ios-ime.json" \
+  --summary "$ARTIFACT_DIR/ios-ime-summary.json"; then
+  fail_capability "raw iOS UIKit UITextInput IME reports failed strict validation, repeat identity, or finalization"
+fi
+if ! node "$ROOT/scripts/ime-ios/validate-report.mjs" \
+  "$ARTIFACT_DIR/ios-ime.json"; then
+  fail_capability "finalized iOS UIKit UITextInput IME report failed strict validation"
+fi
+
 if [[ "$RUN_1_STATUS" != "0" || "$RUN_2_STATUS" != "0" ]]; then
   fail_capability "simulator launches exited with statuses ${RUN_1_STATUS} and ${RUN_2_STATUS}; capability evidence was not finalized"
 fi
@@ -362,6 +398,25 @@ if (report.status === "passed") {
   console.log(`  repeatDigest=${report.repeatDigest}`);
   console.log(`  activationTreeUnchanged=${report.observation.activation.treeUnchanged}`);
   console.log(`  queuedActionsAfterActivation=${report.observation.activation.queueAfterCount}`);
+} else {
+  console.log(`  reason=${report.reason}`);
+}
+NODE
+
+node - "$ARTIFACT_DIR/ios-ime.json" <<'NODE'
+const fs = require("node:fs");
+const report = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+console.log(`iOS UIKit UITextInput IME bridge proof status=${report.status}`);
+console.log(`  boundary=${report.evidenceBoundary}`);
+if (report.status === "passed") {
+  console.log(`  observationChecksum=${report.observationChecksum}`);
+  console.log(`  repeatDigest=${report.repeatDigest}`);
+  console.log(`  runtime=${report.observation.runtime.simulatorRuntimeIdentifier}`);
+  console.log(`  device=${report.observation.runtime.simulatorDeviceName}`);
+  console.log(`  composition=${report.observation.composition.finalRevision}/${report.observation.composition.commitText}`);
+  console.log(`  retainedHandleCount=${report.observation.cleanup.retainedHandleCount}`);
+  console.log(`  retainedResponderObjectCount=${report.observation.cleanup.retainedResponderObjectCount}`);
+  console.log(`  callbackErrorCount=${report.observation.cleanup.callbackErrorCount}`);
 } else {
   console.log(`  reason=${report.reason}`);
 }
@@ -436,6 +491,10 @@ const capabilityFinal = readJson("capabilities.json");
 const accessibilityRun1 = readJson("a11y-run1.json");
 const accessibilityRun2 = readJson("a11y-run2.json");
 const accessibilityFinal = readJson("a11y.json");
+const imeRun1 = readJson("ios-ime-run1.json");
+const imeRun2 = readJson("ios-ime-run2.json");
+const imeFinal = readJson("ios-ime.json");
+const imeSummary = readJson("ios-ime-summary.json");
 const collectionRun1 = readJson("simulator-evidence-run1.json");
 const collectionRun2 = readJson("simulator-evidence-run2.json");
 
@@ -451,6 +510,10 @@ const selectedFiles = [
   "a11y-run1.json",
   "a11y-run2.json",
   "a11y.json",
+  "ios-ime-run1.json",
+  "ios-ime-run2.json",
+  "ios-ime.json",
+  "ios-ime-summary.json",
   "proof-console-run1.log",
   "proof-console-run2.log",
   "proof-console.log",
@@ -525,6 +588,23 @@ const repeats = [
     canonicalRun2Sha256: canonicalSha256(accessibilityRun2),
     canonicalIdentical: canonicalSha256(accessibilityRun1) === canonicalSha256(accessibilityRun2),
   },
+  {
+    documentName: "ios-ime.json",
+    rawRun1: "ios-ime-run1.json",
+    rawRun2: "ios-ime-run2.json",
+    finalized: "ios-ime.json",
+    status: imeFinal.status,
+    repeatDigest: imeFinal.repeatDigest ?? null,
+    observationChecksum: imeFinal.observationChecksum ?? null,
+    evidenceBoundary: imeFinal.evidenceBoundary,
+    rawRun1Sha256: sha256(read("ios-ime-run1.json")),
+    rawRun2Sha256: sha256(read("ios-ime-run2.json")),
+    finalizedSha256: sha256(read("ios-ime.json")),
+    bytesIdentical: read("ios-ime-run1.json").equals(read("ios-ime-run2.json")),
+    canonicalRun1Sha256: canonicalSha256(imeRun1),
+    canonicalRun2Sha256: canonicalSha256(imeRun2),
+    canonicalIdentical: canonicalSha256(imeRun1) === canonicalSha256(imeRun2),
+  },
 ];
 
 const metadata = {
@@ -541,6 +621,7 @@ const metadata = {
     launch(2, launchStatus2, collectionRun2),
   ],
   repeats,
+  imeEvidence: imeSummary,
   artifacts,
 };
 fs.writeFileSync(outputPath, `${JSON.stringify(metadata, null, 2)}\n`);
@@ -556,5 +637,7 @@ echo "iOS simulator proof artifacts:"
 echo "  $ARTIFACT_DIR/proof.json"
 echo "  $ARTIFACT_DIR/capabilities.json"
 echo "  $ARTIFACT_DIR/a11y.json"
+echo "  $ARTIFACT_DIR/ios-ime.json"
+echo "  $ARTIFACT_DIR/ios-ime-summary.json"
 echo "  $ARTIFACT_DIR/simulator-device.json"
 echo "  $ARTIFACT_DIR/simulator-evidence.json"

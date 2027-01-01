@@ -4,6 +4,7 @@ import {
   "wzzc-dev/moui/core",
   "wzzc-dev/moui_sun_renderer/input/ime",
   "wzzc-dev/moui_sun_renderer/input/ime/host_engine",
+  "wzzc-dev/moui_sun_renderer/input/ime/ios",
   "wzzc-dev/moui_sun_renderer/input/ime/linux",
   "wzzc-dev/moui_sun_renderer/input/ime/macos",
   "wzzc-dev/moui_sun_renderer/input/ime/windows",

@@ -1,0 +1,60 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "wzzc-dev/moui_sun_renderer/input/ime/ios"
+
+import {
+  "moonbitlang/core/debug",
+  "wzzc-dev/moui/core",
+  "wzzc-dev/moui_sun_renderer/input/ime",
+  "wzzc-dev/moui_sun_renderer/input/ime/host_engine",
+}
+
+// Values
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) struct IosImeCleanupObservation {
+  code : Int32
+  json : String
+}
+
+pub(all) struct IosImeHost {
+  runtime : @host_engine.ImeHostRuntime
+  mut native_handle : UInt64
+  mut availability : @ime.ImeHostAvailability
+  mut probe_code : Int32
+  mut reason : String
+  mut disposed : Bool
+  mut attached : Bool
+}
+pub fn IosImeHost::attach_responder(Self, UInt64) -> Result[Unit, @ime.ImeHostError]
+pub fn IosImeHost::attached(Self) -> Bool
+pub fn IosImeHost::availability(Self) -> @ime.ImeHostAvailability
+pub fn IosImeHost::cleanup_state(Self, UInt64) -> IosImeCleanupObservation
+pub fn IosImeHost::create_proof_responder(Self) -> UInt64
+pub fn IosImeHost::detach_responder(Self) -> Result[Unit, @ime.ImeHostError]
+pub fn IosImeHost::deterministic() -> Self
+pub fn IosImeHost::dispose(Self) -> Unit
+pub fn IosImeHost::host_name(Self) -> String
+pub fn IosImeHost::native_handle(Self) -> UInt64
+pub fn IosImeHost::new() -> Self
+pub fn IosImeHost::probe(Self) -> @ime.ImeHostProbe
+pub fn IosImeHost::probe_code(Self) -> Int32
+pub fn IosImeHost::query_observation(Self) -> IosImeRuntimeObservation
+pub fn IosImeHost::reason(Self) -> String
+pub fn IosImeHost::release_proof_responder(Self, UInt64) -> Unit
+pub fn IosImeHost::report_json(Self) -> String
+pub fn IosImeHost::revision(Self) -> Int32
+pub fn IosImeHost::state(Self) -> @ime.ImeSessionState
+pub impl @ime.ImeCompositionHost for IosImeHost
+
+#derive(Eq, @debug.Debug)
+pub(all) struct IosImeRuntimeObservation {
+  code : Int32
+  json : String
+}
+
+// Type aliases
+
+// Traits

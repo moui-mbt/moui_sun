@@ -56,6 +56,30 @@ test "raw callbacks map to normalized event kinds on all platforms" {
     @ime.Anchor,
   )
   assert_eq(
+    @host_engine.event_kind_for_raw(@host_engine.ios_platform_code(), 301, 0),
+    @ime.Update,
+  )
+  assert_eq(
+    @host_engine.event_kind_for_raw(@host_engine.ios_platform_code(), 302, 0),
+    @ime.Cancel,
+  )
+  assert_eq(
+    @host_engine.event_kind_for_raw(@host_engine.ios_platform_code(), 303, 0),
+    @ime.Commit,
+  )
+  assert_eq(
+    @host_engine.event_kind_for_raw(@host_engine.ios_platform_code(), 304, 0),
+    @ime.SelectedRange,
+  )
+  assert_eq(
+    @host_engine.event_kind_for_raw(@host_engine.ios_platform_code(), 305, 0),
+    @ime.Start,
+  )
+  assert_eq(
+    @host_engine.event_kind_for_raw(@host_engine.ios_platform_code(), 306, 0),
+    @ime.Anchor,
+  )
+  assert_eq(
     @host_engine.event_kind_for_raw(
       @host_engine.windows_platform_code(),
       0x010D,
@@ -371,6 +395,7 @@ test "engine labels and normalized errors are deterministic" {
   assert_eq(@host_engine.platform_name(1), "macos")
   assert_eq(@host_engine.platform_name(2), "windows")
   assert_eq(@host_engine.platform_name(3), "linux")
+  assert_eq(@host_engine.platform_name(4), "ios")
   assert_eq(@host_engine.anchor_status_label(0), "absent")
   assert_eq(@host_engine.anchor_status_label(1), "present")
   assert_eq(@host_engine.anchor_status_label(2), "invalid")
