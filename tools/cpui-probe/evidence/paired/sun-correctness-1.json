@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "kind": "sun-paired-correctness",
-  "git_sha": "4f3dab6b43ad057f3df0017ce67a1bced16e405d",
+  "git_sha": "acc9bb467b2064b569204d518ddd2aa26f5c18e0",
   "host_os": "linux",
   "host_arch": "x86_64",
   "build_mode": "release",
