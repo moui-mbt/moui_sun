@@ -5149,3 +5149,448 @@ contamination remains disclosed rather than corrected; balanced power mode
 was recorded as requested/observed; no hardware-GPU or competitor comparison
 was performed; and CI state at PR opening must be reported honestly rather
 than claimed as passed.
+
+## Round 25 R1: retime of retained R22 R1 exact SSE2 solid-blend kernel with symmetric per-phase outlier exclusion (rejected, rolled back)
+
+Round 25 R1 retimed exactly the retained Round 22 R1 exact SSE2
+full-covered opaque-destination solid-blend candidate on fresh
+`origin/main`, with no new production optimization. The only protocol
+change from R22/R23/R24 was the predeclared symmetric per-phase outlier
+rule described below. All correctness, checksum, validator, pinned-adapter,
+and observed-order gates passed. Both target scenes (`rect` and `clip`)
+passed every own-pre, absolute-fresh, PR #88-incremental, and matched-Skia
+ADR target gate. The trial nevertheless failed closed because five
+non-target scenes failed guardrails and the ADR nine-scene gate failed four
+scenes. Production and tests were reverted completely; only this docs-only
+rejection record remains. Item 610 remains `in_progress`.
+
+### Scope and candidate hygiene
+
+- Task `task_0efd77946558`, dispatch `ctx_7d36795b6ae4`, item `610`, worker
+  session `orca_session_id:c9727f14-5bc2-44cd-bf1b-5536fe5f5419`; sole paired
+  timing owner while active. No CPUI rerun, pin change, CPUI claim, or
+  competitor timing beyond the pinned Skia paired baseline was performed.
+- Fresh base: `origin/main` fetched and verified before editing and before
+  delivery as `acc9bb467b2064b569204d518ddd2aa26f5c18e0`.
+- Retained diff: `/tmp/r22-r1/candidate.diff`, 56,427 bytes, 12 files,
+  SHA-256 `afeeb029265d562a5e92c43bb395906f7ec973852bd987f9162e31711808ac9c`.
+  Retained candidate commit `5a50e8ea71fc183ce64022d09176a5298ba629bb` exists
+  in the object store and its tree diff against `acc9bb467b...` is
+  byte-identical to that retained diff.
+- The diff passed `git apply --check` and `git apply` cleanly on fresh
+  `origin/main`; the applied diff was byte-identical to the retained diff.
+  A candidate commit `c172c21f1cbd44451871c901d76b0518f6bd2d84` was built on
+  the delivery branch, parent `acc9bb467b...`, with no additional
+  production/test edits beyond the retained candidate. Its 12 files were:
+  `moui_sun/graphics/canvas_shape_coverage.mbt` (129 lines changed),
+  `moui_sun/graphics/moon.pkg` (5), `moui_sun/graphics/pixmap.mbt` (9),
+  new `solid_kernel.c` (327), `solid_kernel.mbt` (101),
+  `solid_kernel_fallback.mbt` (50), `solid_kernel_native.mbt` (85),
+  `solid_kernel_wbtest.mbt` (1129), and Android proof obligations in
+  `scripts/android/README.md` (7),
+  `scripts/android/android-proof-native-stubs.test.mjs` (44),
+  `scripts/android/build.sh` (3), and
+  `scripts/android/run-jvm-proof.sh` (3); `1851` insertions and `41`
+  deletions total.
+- After timing, the delivery branch was reset to fresh `origin/main`
+  `acc9bb467b...`, removing the candidate commit from branch history. The
+  candidate diff was exported to `/tmp/r25-r1/candidate.diff` with the same
+  SHA-256 `afeeb029...`; `/tmp/r25-r1/post-wt` remains detached at the
+  candidate commit for retained evidence. The production/test tree is clean
+  at the base.
+- No MoUI, version/pin/manifest/registry/tag/release, competitor pin/evidence,
+  CPU scene, baseline checksum, historical benchmark section, other PR body,
+  CI rerun/cancel, or merge was touched.
+
+### Retained candidate summary (unchanged from R22/R23)
+
+The candidate is a native SSE2 leaf blend kernel operating on four pixels per
+vector iteration with a scalar tail. It computes the exact byte lerp
+`clamp_byte((src_channel * weight + dst_channel * inverse + 127) / 255)` with
+`weight = src_a`, `inverse = 255 - weight`, integer floor division, RGB order,
+and untouched alpha bytes. Its 16-bit lane arithmetic was checked for
+wraplessness (`<=65152 < 65535`), and `div255` `(x + 1 + (x >> 8)) >> 8` was
+exhaustively compared over `0..65152`. Eligibility is operation-based, not
+scene/dimension/color/benchmark-keyed: translucent solid SourceOver
+full-covered rows with coverage 255 and opaque destination alpha 255, no row
+pattern, finite bounds/clips, LUT-free weight/inverse/dimensions, no alias,
+and a supported target. Failure returns false untouched and falls back to the
+unchanged MoonBit path. Opaque `sa == 255` bulk blits, Source, nonopaque or
+mixed destination alpha, partial coverage, patterns/gradients, and
+general/fractional/rounded paths retain existing paths. Whole-operation
+read-only preflight skips the identical table build only for proven eligible
+rect or collapsed-uniform shapes with no fallback pixels; otherwise tables
+are built byte-identically, and a defensive row decline uses the unchanged
+scalar formula. Non-SSE2 native targets, wasm-gc/js/wasm, and Android stubs
+stay on the pure-MoonBit fallback; LLVM was check-only.
+
+Deterministic audit anchors (unchanged-source counts, not fresh candidate
+profiling): `rect` has 21 translucent `FillRect` calls over `65,856`
+opaque-destination pixels, `16,128` table-build divisions, `65,856 x 3`
+lookups, and 43 opaque rects bulk-blitting `134,848` pixels; `clip` has 72
+rounded shapes, `1,560` collapsed-uniform rows, `180,960` fringe-0 interior
+pixels, `55,296` table-build divisions, and `180,960 x 3` lookups.
+
+### Pre-timing correctness gates
+
+All correctness gates were executed at the candidate head before any timed
+paired launch, and all passed:
+
+- `moon fmt --check`: passed.
+- `moon check --target native`: 319 tasks, `0` errors, `194` pre-existing
+  warnings. `wasm-gc`, `js`, `wasm`, and LLVM check targets each had `0`
+  errors and `60` warnings (`wasm-gc` 65 tasks, `js` 12, `wasm` 17, LLVM 142);
+  LLVM remained check-only.
+- Focused native graphics suites: `725/725` debug and `725/725` release.
+- `canvas_shape_source_over_wbtest`: `20/20` debug and `20/20` release.
+- Broad native suite: `1135/1135` debug and `1135/1135` release. Renderer:
+  `228/228`; text: `178/178`; golden: `4/4`; Sun renderer debug/release
+  `150/150` each (additional suite). Platform-unavailable skips were recorded
+  honestly (`platform font unavailable for svg text resolver`, no Metal
+  device, no EGL display).
+- Portable graphics suites on `wasm-gc`, `js`, and `wasm`: `676/676` each,
+  exercising the pure-MoonBit fallback rather than the native kernel.
+- Android proof native stubs (Node): `7/7` assertions, including every ABI's
+  solid native stub compilation and host/Android stub declarations.
+- Strict scalar C builds of `solid_kernel.c` at `-O0`, `-O2`, and Android with
+  `-std=c11 -pedantic -Wall -Wextra -Werror -fno-fast-math -fwrapv
+  -fno-strict-aliasing -ffp-contract=off` compiled successfully. Object and
+  disassembly checks confirmed the SSE2 integer x86_64 path, no wider SIMD
+  (`ymm`/`zmm`), no FMA, no floating conversions, and no fast-math; the
+  Android compile contained no SSE2 operations and stayed on the scalar/stub
+  route. Native release disassembly was checked as well.
+- Two standalone Sun `tests/cpu_bench` runs (`512x512`, warmup 1, samples 7,
+  iterations 1, native release, baseline compare) were validated by
+  `tests/cpu_bench/validate_report.mjs` (`9 scenes, 512x512, 7 samples`).
+  Both runs produced the exact required Sun checksums below with zero
+  unsupported commands.
+- Logs are retained under `/tmp/r25-r1/`: `fmt-check.log`,
+  `check-native.log`, `check-wasm-gc.log`, `check-js.log`, `check-wasm.log`,
+  `check-llvm.log`, `focused-debug.log`, `focused-release.log`,
+  `broad-native.log`, `broad-native-release.log`, `renderer.log`,
+  `golden.log`, `text.log`, `source-over-debug.log`,
+  `source-over-release.log`, `sun-renderer-debug.log`,
+  `sun-renderer-release.log`, `graphics-wasm-gc.log`, `graphics-js.log`,
+  `graphics-wasm.log`, `android-stubs.log`, `compiler/`, and
+  `sun-checksum-1/2.*`.
+
+### Fresh paired timing protocol
+
+- Predeclaration was written before the first timed launch at
+  `2027-01-01T15:24:31Z` (`2027-01-01T23:24:31+08:00`) to
+  `/tmp/r25-r1/timing-predeclaration.md` (SHA-256
+  `679043ca1f8db44f06b7e88b511a4254368f35cf85500f64e175db003c599ff9`).
+  It named the fresh base/candidate SHAs, measurement worktrees, harness and
+  validator hashes, pinned Skia adapter hash, protocol, alternating order,
+  host facts, PR #88 pooling derivation, revised exclusion rule, ceilings,
+  gates, retention paths, and non-claims.
+- Measurement worktrees: `/tmp/r25-r1/pre-wt` detached at exact
+  `acc9bb467b...`; `/tmp/r25-r1/post-wt` detached at exact candidate
+  `c172c21f...`. Both are temporary worktrees outside the delivery branch.
+- Harness base SHA-256:
+  `760e17e0c037aee3a1577371a5dfb50e640502ec88367ca0e762e62f07d0cd43`; the
+  exact retained out-of-history order-toggle patch
+  `/tmp/r22-r1/order-toggle.patch` SHA-256
+  `b0431055ad49c627acaefd54dc812cd3628b9bb703ea2e57af71a0e835999d0c` was
+  applied only in the two measurement worktrees and never committed. The
+  patched harness SHA-256 was
+  `dc84befa5d2f9c193c26003d0cd0a78e7df5521927e567abd2ddc522b01c10ee` in
+  both worktrees. Validator SHA-256 was
+  `cc13d772ca414e878cfbe9ef83697661c2b7e90b5394d8bb187426c953a44608` in
+  both. Pinned Skia package `dev-6d73578a36` (commit
+  `6d73578a36506d10bc044e920cc71037982e481d`) built adapter
+  SHA-256 `86db112f1d041a7963530b62c93f6c9fce46d07308ddc086431b47c8cfe9c85e`
+  in both worktrees and matched every report.
+- Frozen protocol: warmup `1`, samples `7`, iterations `1`, rounds `1` per
+  report, fixed `512x512`, scale `1`, native `--release`. Four fresh pre
+  reports (`pre/1..4`) and four fresh post reports (`post/1..4`), each one
+  paired Sun/Skia round; 28 raw samples per scene per side per phase. All
+  eight reports, raw logs, raw sample pools, load records, and validator
+  logs were retained; none was deleted.
+- Declared order, starting Sun-first and strictly alternating: `pre/1`
+  Sun-first, `pre/2` Skia-first, `pre/3` Sun-first, `pre/4` Skia-first,
+  `post/1` Sun-first, `post/2` Skia-first, `post/3` Sun-first, `post/4`
+  Skia-first. The 0.02 s load/order watcher observed the declared first
+  process/report in all eight runs (`pre/1` Sun, `pre/2` Skia, `pre/3` Sun,
+  `pre/4` Skia, `post/1` Sun, `post/2` Skia, `post/3` Sun, `post/4` Skia);
+  analyzer order checks passed all eight entries.
+- Every report validated (`paired report valid`, `status=measured`,
+  `gate=fail`) with the pinned validator; pinned adapter SHA and
+  `presentMs` null/unmeasured on both Sun and Skia were verified in every
+  report. Sun pre identity was `acc9bb467b...`, post identity was
+  `c172c21f...`; Skia identity stayed pinned `6d73578a36...`.
+- Nine Sun checksums and nine paired Skia checksums were repeat-identical
+  across all eight reports (72 observations per side; one unique checksum
+  per side-scene, zero unsupported commands in every scene/report). Both
+  standalone Sun repeat runs matched the required nine checksums and
+  baseline comparison validation. No new expected checksum was hard-coded.
+
+| Scene | Sun checksum (required; repeated) | Skia checksum (`skia-fnv1a32`; repeated, unchanged) |
+| --- | --- | --- |
+| `rect` | `fnv1a32:1441775045` | `skia-fnv1a32:1614474181` |
+| `rounded` | `fnv1a32:4159197229` | `skia-fnv1a32:3405860623` |
+| `gradient` | `fnv1a32:1248592228` | `skia-fnv1a32:2385483372` |
+| `shadow` | `fnv1a32:1010380470` | `skia-fnv1a32:3664301760` |
+| `text` | `fnv1a32:3370805912` | `skia-fnv1a32:2202395925` |
+| `image` | `fnv1a32:2153114261` | `skia-fnv1a32:3884442885` |
+| `clip` | `fnv1a32:753448133` | `skia-fnv1a32:1201394245` |
+| `transform` | `fnv1a32:1044765007` | `skia-fnv1a32:2190809700` |
+| `layer` | `fnv1a32:1582491690` | `skia-fnv1a32:2336061255` |
+
+### Revised symmetric per-phase exclusion (only protocol change)
+
+For each phase (`pre` or `post`) and scene independently, the phase-local
+batch median is the median of that phase's four Sun run medians (each run
+median is the median of its seven raw samples for that scene). If the unique
+highest run median exceeds `1.3x` that phase-local median, only that single
+unique highest run is excluded from that phase's clean pool; a tied highest
+or no run above the threshold excludes none. Raw pools always retain all
+four runs/28 samples, Skia retains every run, and at most one run per
+phase/scene is excluded, so every clean pool retains at least three runs.
+Clean Sun MoM is the median of retained run medians; clean pooled p95 is
+nearest-rank over retained raw samples. No combined-batch rule, post-hoc
+exclusion, favorable-result selection, report deletion, or rule relaxation
+was used. No clean pool emptied.
+
+All phase-local medians, thresholds, highest ratios, and exclusion decisions
+(six-decimal display; exact floating values are in
+`/tmp/r25-r1/analysis.json`):
+
+| Phase | Scene | Phase-local batch median | Threshold (`1.3x`) | Unique highest run median | Highest / median | Highest count | Excluded run |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | --- |
+| `pre` | `rect` | 0.573371 | 0.745383 | 0.968760 | 1.689585x | 1 | `pre/3` |
+| `pre` | `rounded` | 4.966668 | 6.456668 | 8.941762 | 1.800354x | 1 | `pre/3` |
+| `pre` | `gradient` | 6.870980 | 8.932273 | 7.076804 | 1.029956x | 1 | none |
+| `pre` | `shadow` | 8.233313 | 10.703306 | 8.750390 | 1.062803x | 1 | none |
+| `pre` | `text` | 0.881915 | 1.146489 | 0.938164 | 1.063781x | 1 | none |
+| `pre` | `image` | 6.250011 | 8.125014 | 6.361166 | 1.017785x | 1 | none |
+| `pre` | `clip` | 1.569345 | 2.040148 | 1.630711 | 1.039103x | 1 | none |
+| `pre` | `transform` | 4.289297 | 5.576087 | 4.487702 | 1.046256x | 1 | none |
+| `pre` | `layer` | 5.831127 | 7.580465 | 5.911802 | 1.013835x | 1 | none |
+| `post` | `rect` | 0.286343 | 0.372247 | 0.334852 | 1.169407x | 1 | none |
+| `post` | `rounded` | 4.667877 | 6.068239 | 4.808309 | 1.030085x | 1 | none |
+| `post` | `gradient` | 6.963818 | 9.052963 | 7.198338 | 1.033677x | 1 | none |
+| `post` | `shadow` | 8.466347 | 11.006252 | 13.750043 | 1.624082x | 1 | `post/3` |
+| `post` | `text` | 0.927320 | 1.205516 | 0.971031 | 1.047137x | 1 | none |
+| `post` | `image` | 6.163661 | 8.012759 | 6.418324 | 1.041317x | 1 | none |
+| `post` | `clip` | 0.942162 | 1.224811 | 0.970062 | 1.029613x | 1 | none |
+| `post` | `transform` | 4.043610 | 5.256692 | 4.168862 | 1.030975x | 1 | none |
+| `post` | `layer` | 5.770656 | 7.501853 | 6.353432 | 1.100990x | 1 | none |
+
+Excluded runs were exactly: `pre/3 rect` (run median 0.968760, ratio
+1.689585x), `pre/3 rounded` (8.941762, 1.800354x), and `post/3 shadow`
+(13.750043, 1.624082x); every exclusion was a single unique highest above
+`1.3x`. Consequently clean pools retain 3 runs/21 samples for `pre rect`,
+`pre rounded`, and `post shadow`; all other clean pools retain 4 runs/28
+samples.
+
+### Raw and clean pools (ms, Sun MoM/p95 with runs/samples; Skia retains all)
+
+| Phase | Scene | Sun raw MoM/p95 (runs/samples) | Sun clean MoM/p95 (runs/samples) | Skia raw = clean MoM/p95 (4/28) |
+| --- | --- | --- | --- | --- |
+| `pre` | `rect` | 0.573371/0.971610 (4/28) | 0.569660/0.647755 (3/21) | 0.551986/0.951273 |
+| `pre` | `rounded` | 4.966668/8.959112 (4/28) | 4.917759/5.078380 (3/21) | 2.073910/2.151442 |
+| `pre` | `gradient` | 6.870980/7.357833 (4/28) | 6.870980/7.357833 (4/28) | 6.028400/6.303069 |
+| `pre` | `shadow` | 8.233313/8.868547 (4/28) | 8.233313/8.868547 (4/28) | 29.120095/29.725839 |
+| `pre` | `text` | 0.881915/1.083924 (4/28) | 0.881915/1.083924 (4/28) | 1.051694/1.099168 |
+| `pre` | `image` | 6.250011/6.644439 (4/28) | 6.250011/6.644439 (4/28) | 6.152832/6.311814 |
+| `pre` | `clip` | 1.569345/1.711276 (4/28) | 1.569345/1.711276 (4/28) | 1.439128/1.500374 |
+| `pre` | `transform` | 4.289297/4.678340 (4/28) | 4.289297/4.678340 (4/28) | 1.505362/1.563178 |
+| `pre` | `layer` | 5.831127/6.354539 (4/28) | 5.831127/6.354539 (4/28) | 6.405116/6.542416 |
+| `post` | `rect` | 0.286343/0.361775 (4/28) | 0.286343/0.361775 (4/28) | 0.575058/1.041648 |
+| `post` | `rounded` | 4.667877/5.460837 (4/28) | 4.667877/5.460837 (4/28) | 2.073485/3.533824 |
+| `post` | `gradient` | 6.963818/8.481232 (4/28) | 6.963818/8.481232 (4/28) | 5.938658/6.139686 |
+| `post` | `shadow` | 8.466347/14.573711 (4/28) | 8.463256/8.600101 (3/21) | 29.500304/30.231372 |
+| `post` | `text` | 0.927320/1.103941 (4/28) | 0.927320/1.103941 (4/28) | 1.061230/1.121180 |
+| `post` | `image` | 6.163661/9.003554 (4/28) | 6.163661/9.003554 (4/28) | 6.198553/6.355545 |
+| `post` | `clip` | 0.942162/1.000763 (4/28) | 0.942162/1.000763 (4/28) | 1.494268/1.544605 |
+| `post` | `transform` | 4.043610/4.197843 (4/28) | 4.043610/4.197843 (4/28) | 1.557297/1.656672 |
+| `post` | `layer` | 5.770656/7.069380 (4/28) | 5.770656/7.069380 (4/28) | 6.421385/7.150509 |
+
+### Target gates
+
+PR #88 committed-evidence pooling derivation was verified from
+`benchmarks/paired/evidence/2026-12-30-paired.json` SHA-256
+`92294d29351c2535a6db74ffc5283dd996a3f64e20143111b32cda85b41fd02d` and
+`benchmarks/paired/evidence/2026-12-30-paired-run2.json` SHA-256
+`f275dd23af042771f6004d1a919e2b48232be18f8e889b03ffb256ee37cbcfdd`.
+Rendered PR #88 ceilings were `rect` MoM `0.627252` / p95 `0.717668`
+(`0.95x` pooled baseline `0.660265`/`0.755440`) and `clip` MoM `1.361317` /
+p95 `1.478069` (`0.95x` pooled baseline `1.432965`/`1.555862`). Frozen
+absolute fresh ceilings were `rect` MoM `0.510165`/p95 `0.602383` and
+`clip` MoM `1.409742`/p95 `1.495726`; ADR absolute ceilings were `rect`
+post Sun p95 `<=1.070372` and `clip` `<=1.677705`.
+
+Both targets passed all eight checks:
+
+| Target | Pre clean Sun MoM/p95 | Post clean Sun MoM/p95 | Own-pre ceilings (`0.95x` pre) | Own-pre ratios | Absolute fresh ceilings | PR #88 ceilings | Post Skia p95 | ADR Sun/Skia ratio (`<=1.1x`) | ADR absolute (`<=` ceiling) | Result |
+| --- | --- | --- | --- | --- | --- | --- | ---: | ---: | --- | --- |
+| `rect` | 0.569660/0.647755 | 0.286343/0.361775 | 0.541177/0.615367 | 0.502657x/0.558506x | 0.510165/0.602383 | 0.627252/0.717668 | 1.041648 | 0.347310x | 0.361775 <= 1.070372 | **pass** |
+| `clip` | 1.569345/1.711276 | 0.942162/1.000763 | 1.490877/1.625712 | 0.600354x/0.584805x | 1.409742/1.495726 | 1.361317/1.478069 | 1.544605 | 0.647909x | 1.000763 <= 1.677705 | **pass** |
+
+`rect`'s own-pre gate was available in this trial because the symmetric
+rule retained three fresh-pre `rect` runs (21 samples). Its clean post
+improves by `0.502657x` MoM and `0.558506x` p95 against clean pre. `clip`
+improves by `0.600354x`/`0.584805x`. These are measured target-scene
+improvements on the disclosed noisy host; they do not rescue the failed
+non-target and ADR gates, and no acceptance or superiority claim follows.
+
+### Non-target guardrails (fail closed)
+
+Each non-target gate requires clean post MoM and clean pooled p95 to be
+`<=1.05x` its own fresh-pre clean value and within the exact PR #88 `+5%`
+ceilings. Improvements pass; failures below are strict `>` comparisons.
+
+| Scene | Pre clean Sun MoM/p95 | Post clean Sun MoM/p95 | Own-pre `+5%` ceilings | Own-pre ratios (MoM/p95) | PR #88 MoM ceiling | PR #88 p95 ceiling | Failed checks | Result |
+| --- | --- | --- | --- | --- | ---: | ---: | --- | --- |
+| `rounded` | 4.917759/5.078380 | 4.667877/5.460837 | 5.163647/5.332299 | 0.949188x/1.075311x | 4.91262135 | 6.63460245 | own-pre p95 | **fail** |
+| `gradient` | 6.870980/7.357833 | 6.963818/8.481232 | 7.214528/7.725725 | 1.013512x/1.152681x | 9.658543125 | 9.9568329 | own-pre p95 | **fail** |
+| `shadow` | 8.233313/8.868547 | 8.463256/8.600101 | 8.644978/9.311974 | 1.027928x/0.969731x | 8.689891875 | 9.0414702 | none | **pass** |
+| `text` | 0.881915/1.083924 | 0.927320/1.103941 | 0.926010/1.138120 | 1.051485x/1.018467x | 0.90235635 | 1.073037 | own-pre MoM; PR #88 MoM and p95 | **fail** |
+| `image` | 6.250011/6.644439 | 6.163661/9.003554 | 6.562512/6.976661 | 0.986184x/1.355051x | 6.467725425 | 6.79744065 | own-pre p95; PR #88 p95 | **fail** |
+| `transform` | 4.289297/4.678340 | 4.043610/4.197843 | 4.503762/4.912257 | 0.942721x/0.897293x | 4.484695425 | 4.86991155 | none | **pass** |
+| `layer` | 5.831127/6.354539 | 5.770656/7.069380 | 6.122683/6.672266 | 0.989630x/1.112493x | 9.0450822 | 10.02560055 | own-pre p95 | **fail** |
+
+Five non-target scenes failed: `rounded`, `gradient`, `text`, `image`, and
+`layer`. `shadow` and `transform` passed all four non-target checks.
+Improvements (ratios below `1.0x`) passed; the strict failures are not
+rounded to passes.
+
+### Matched-Skia ratios and ADR full-gate status
+
+Matched-Skia ratios are reported descriptively for every scene below
+(clean pooled Sun p95 / Skia p95; Skia retains all runs). ADR absolute
+ceilings apply only to the two target scenes; the full nine-scene ADR gate
+requires every post clean Sun/Skia ratio `<=1.1x` and is reported honestly
+instead of being replaced by the target-only gate.
+
+| Scene | Clean Sun/Skia p95 ratio, pre | Clean Sun/Skia p95 ratio, post | ADR post scene status |
+| --- | ---: | ---: | --- |
+| `rect` | 0.680935x | 0.347310x | pass |
+| `rounded` | 2.360454x | 1.545305x | **fail** |
+| `gradient` | 1.167341x | 1.381379x | **fail** |
+| `shadow` | 0.298345x | 0.284476x | pass |
+| `text` | 0.986131x | 0.984624x | pass |
+| `image` | 1.052699x | 1.416645x | **fail** |
+| `clip` | 1.140566x | 0.647909x | pass |
+| `transform` | 2.992839x | 2.533901x | **fail** |
+| `layer` | 0.971283x | 0.988654x | pass |
+
+The ADR full nine-scene gate status is **fail** (`adrFullGatePass=false`);
+`rounded`, `gradient`, `image`, and `transform` exceed `1.1x` on clean post
+Sun/Skia p95. No ADR 0084 full-gate pass is claimed.
+
+### Host facts and contamination disclosure
+
+Timing collection ran from `2027-01-01T15:25:08Z` through
+`2027-01-01T15:26:36Z` (`23:25:08`-`23:26:36` Asia/Shanghai). Fresh pre/1
+and post/1 spent about 37s each preparing/building before their samples;
+remaining reports were ~2s once cached. Host: Linux
+`6.8.0-147-generic` x86_64, 32 vCPUs, CPU recorded as `Intel Xeon Gold
+5218 at 2.30 GHz`, GPU `none`, power mode requested/recorded `balanced`,
+uptime 64 days 1h32-1h35m. Predeclaration load average was
+`2.15/2.35/1.99` at `15:22:42Z` (`23:22:42+08:00`).
+
+The host was not quiet. Persistent unrelated `census.exe` (PID 4049330)
+consumed near `99.9%` of one core and was present in every before, early-
+during, late-during, and after snapshot and watcher for all eight runs;
+defunct `qemu-system-x86` showed cumulative `37.5%`, `MainThread` ~`14.2%`,
+`magpie` ~`6.7%`, and several `codex`/`esbuild`/`orca-agents` processes
+around `1-1.6%`. A 0.5 s load stream and UTC/Shanghai, load-average, uptime,
+and top-process snapshots were retained for each run under
+`/tmp/r25-r1/load/`. No unrelated process was killed or altered.
+
+Load snapshots/streams were:
+
+- `pre/1`: before `1.40/1.98/1.91`, stream `1.40-2.36`, after `2.36/2.16/1.97`.
+- `pre/2`: `2.33/2.15/1.97` snapshots, stream `2.33`.
+- `pre/3`: `2.33/2.15/1.97` snapshots, stream `2.33`.
+- `pre/4`: before `2.33/2.15/1.97`, stream `2.31`, after `2.31/2.15/1.97`.
+- `post/1`: before `2.31/2.15/1.97`, stream `2.31-2.82`, after `2.75/2.29/2.02`.
+- `post/2`: before `2.75/2.29/2.02`, stream `2.75-2.77`, after `2.77/2.30/2.03`.
+- `post/3`: `2.77/2.30/2.03` snapshots, stream `2.77`.
+- `post/4`: before `2.77/2.30/2.03`, stream `2.77-2.87`, after `2.87/2.33/2.04`.
+
+Phase load rose from pre (`~2.31-2.36`) to post (`~2.75-2.87`) while
+`census.exe` ran throughout. Noise and phase asymmetry are disclosed, not
+corrected; no quiet-host or corrected-pollution claim is made. Untouched
+scenes did not regress uniformly: `rect`/`clip` targets improved strongly and
+`shadow`/`transform` passed non-target own-pre gates, while `rounded`,
+`gradient`, `text`, `image`, and `layer` failed at least one own-pre p95 or
+MoM guardrail. The uniform-regression contamination clause therefore was not
+invoked; this is a fail-closed rejection with host noise disclosed, not a
+contamination-only excuse and not a candidate-only attribution claim.
+
+### Gate result and protocol comparison
+
+Analyzer facts (`/tmp/r25-r1/analysis.json` SHA-256
+`5cd32bf5e766c5de2d31f6bbc1b8d8dc25f213b8ad8937d030c46812df74a11f`,
+text `/tmp/r25-r1/analysis.txt` SHA-256
+`3ed5d66bbd418109f6d8267b666f88375a42c4844f57b96b5bb97a71580472c5`):
+`verdict=fail`, `overallPass=false`, `reportChecksPass=true`,
+`sceneChecksPass=true`, `repeatChecksPass=true`, `orderChecksPass=true`,
+`validatorChecksPass=true`, `targetsPass=true`, `nonTargetsPass=false`,
+`adrFullGatePass=false`, `adrFullGateFailingScenes=[rounded, gradient,
+image, transform]`. All correctness/checksum/unsupported/repeat/protocol/
+validator/adapter/order gates passed; target gates passed; non-target gates
+failed five scenes; ADR full nine-scene gate failed four scenes. There was
+no exclusion defect or empty pool: all clean pools retained at least three
+runs. Fail-closed outcome: **rejected/no-accept, production and tests rolled
+back, docs-only record**.
+
+Protocol-change comparison to R22/R23/R24: R22 R1 and R23 R1 used the frozen
+combined eight-run batch-median rule across pre+post. When post improved,
+that combined median/threshold dropped and all four fresh-pre `rect` runs
+were excluded; the rect own-pre target gate became unavailable/empty and
+both trials rejected fail-closed. Round 25 R1 changed only that rule to the
+symmetric per-phase rule: it excludes at most the single unique highest run
+per phase/scene above `1.3x` the phase-local median. Only three runs were
+excluded here (`pre/3 rect`, `pre/3 rounded`, `post/3 shadow`); pre `rect`
+retained 3 runs/21 samples and its own-pre gate could be evaluated and
+passed. The candidate diff, correctness gates, protocol parameters, pinned
+Skia baseline, ceiling derivations, alternating order, load monitoring, and
+all other R22/R23/R24 details were unchanged. PR #88 committed-evidence
+baselines/ceilings (two evidence file SHA-256s above) were cloned from
+`/tmp/r24-r1/timing-predeclaration.md`, not stale docs labels.
+
+Rejected-ledger comparison:
+
+- R22 R1 (`5a50e8ea...`, PR #172 docs-only rejection) is the exact retained
+  candidate retimed here. Its rejection rested on the combined-rule empty
+  fresh-pre `rect` clean pool plus non-target failures (`gradient`, `text`,
+  and `image` pooled p95, and ADR full fail on `rounded`, `gradient`,
+  `transform`). Round 25's protocol repair restores the rect own-pre gate
+  and still rejects on five non-target failures and ADR full fail on four
+  scenes; no design change was attempted.
+- R23 R1 retimed the same retained candidate with the same combined rule,
+  again excluding all four fresh-pre `rect` runs and failing on non-target
+  guardrails; it did not repair the protocol. Round 25 is the paired
+  retime with the one predeclared symmetric per-phase rule; it does not
+  alter or erase R22/R23/R24 evidence.
+- R24 R1 (`e823de47f0007f0108d99322dfc220471e8dd472`) was a different
+  candidate (`reuse translucent rect opaque-destination table`), rejected
+  on target `rect` own-pre/absolute/PR #88 p95 ceilings, target `clip` PR #88
+  p95, and non-target `rounded`/`text`/`clip` guardrails. Round 25 did not
+  retime that candidate; it retimed R22 R1's exact SSE2 leaf kernel. R24's
+  PR #88 pooling derivation was reused only for committed baseline ceilings.
+- PR #168 CPUI facts are descriptive context only, with no CPUI rerun, pin
+  change, parity, or superiority claim: pooled 28-sample medians/p95s ms
+  `rect` Sun `0.567378/0.766182` vs CPUI `0.124197/0.153202`; `clip` Sun
+  `1.435097/1.556912` vs CPUI `0.193520/0.274119`; CPUI host non-quiet.
+
+No hardware-GPU, competitor-parity/superiority, quiet-host, measured-
+`presentMs`, physical-desktop/device L3, ADR-0084 full-gate-pass,
+performance-promotion, or CPUI-beating claim is made. Any hypothetical
+accepted result would be bounded matched `rect`/`clip` incremental Sun/Skia
+evidence only; here the trial is rejected and nothing is promoted.
+
+Explicit unknowns remain: host noise vs candidate/code-layout attribution on
+the shared noisy host; deterministic audit counters are unchanged-source
+counts rather than fresh candidate profiling; native architectures other
+than x86_64 were not runtime-executed; LLVM was check-only;
+`wasm-gc`/`js`/`wasm` compiled and ran only the pure-MoonBit fallback, not
+the native kernel; Android manual proof builds/device runs were not executed
+locally (only link obligations, native stub assertions, and strict compile/
+disassembly checks); balanced power mode was recorded as requested/observed;
+and CI state/artifact facts are reported in the PR only from the
+exact-head terminal run rather than assumed passed.
