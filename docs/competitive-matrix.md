@@ -448,6 +448,79 @@ registration, payload, provenance, callback error, screen-reader delivery,
 inspector observation, OS focus, physical-desktop L3, parity, timing, gate
 pass, or superiority is claimed. Accessibility remains `partial`.
 
+Continuation head `2e8025d7a41c705a4d84ca826498bef33ff72a22` (PR #178, task
+`task_4b0b0faac182`, dispatch `ctx_5017c8f8b0c1`, base
+`acc9bb467b2064b569204d518ddd2aa26f5c18e0`) ported the hosted-runner
+activation pattern: Regular policy with original/after capture and cleanup
+restore, centered on-screen `320x180` frame from the main/available `NSScreen
+visibleFrame` with 40 px margin, `alphaValue = 1.0`,
+`NSRunningApplication activateWithOptions:(AllWindows | IgnoringOtherApps)`,
+`[app activateIgnoringOtherApps:YES]`, `[window orderFrontRegardless]`,
+`[window makeKeyAndOrderFront:nil]`, and a bounded `[app run]` monitor/deadline
+pump (`pumpMaxMs=10000`, `monitorIntervalMs=150`, `maxAttempts=128`,
+`diagnosticsCap=12`) reporting readiness only when `window.isVisible &&
+window.isKeyWindow && app.keyWindow == window` is observed, with a bounded
+pre-action recheck of the same predicate. PR CI run `53179760009` (run 557,
+attempt 1, `pull_request`, created `2027-01-01T18:21:13Z`, completed
+`2027-01-01T18:41:07Z`) passed all six jobs: macOS Sun lab `164680543081`
+`18:21:15Z–18:24:21Z`, HarmonyOS `164680543388` `18:21:15Z–18:22:33Z`,
+Windows `164680543404` `18:21:15Z–18:24:45Z`, Linux `164680543408`
+`18:21:15Z–18:25:56Z`, iOS simulator `164680543432`
+`18:31:16Z–18:34:12Z`, and Android `164680543449`
+`18:21:15Z–18:41:06Z`; macOS step 18 build/run was
+`18:22:48Z–18:23:07Z` and step 33 upload was `18:24:12Z–18:24:13Z`.
+Artifact `moui-sun-macos-accessibility-events-evidence` (`18418270512`,
+234656 bytes, API digest
+`sha256:e058d93ebb44c3e12c2b13cb7f70299bffb2cf5bcad7a37658adffc3bc2bd238`)
+matched size and SHA-256 on download; build status was `passed` for the
+engine, checked-in shim, and probe with AppKit, Foundation,
+ApplicationServices, CoreGraphics, objc, c++, and c++abi, with the macOS 14
+`NSApplicationActivateIgnoringOtherApps` deprecation warning at probe line 1664
+and duplicate `-lc++` linker warning. Extracted SHA-256 values were
+`report.json` `a236361a15f67fb3cd34b91b001de1143a6bc26cd3911fbbaa3706c7fe3ea916`,
+`repeat-report.json`
+`2f858b9f9d416b7db7682929209c50787c3b38023a7f5e0d6253daf7e4ca4a50`,
+`summary.json`
+`d557adccaff644d163f2a08a8136d8aa1cf6aebc4ababf8b30b5a51e55fc56c8`,
+`build/build-status.json`
+`3c2a359cafed91ecbefe10ca57a887a4301dff0a885b74b1c2996e557cd3a691`,
+`build/build.log`
+`7e0f946e1012b8abd554c98ac2158841b24124233f1d1163f009070910934879`,
+`run-1.log`
+`14fbd7910376ae28ea39e22c1b5bbb58aa5f594e8aec57dee7aab80f81e264f5`, and
+`run-2.log`
+`64d180bbe9761ede0ef8b3d07d069e20682b7480943abb08f335fe5675d14a99`.
+Both runs exited 0 with raw probe code `2` and normalized `skipped` at stage
+`delivered-events-unobserved` with exact reason `SKIP: In-process self-pid
+AXObserver callbacks did not observe any delivered Sun announcement/focus
+notification within the bounded CFRunLoop pump; posted notifications were not
+delivered to the registered observer on this runner`. Activation telemetry
+observed `activationPolicyOriginal=prohibited`,
+`activationPolicyAfter=regular`, `windowOnScreen=true`, `windowAlphaOne=true`,
+`attemptCount=1`, `elapsedMs=400/349`, `diagnosticsEmitted=1`,
+`diagnosticsSuppressed=0`, `budgetExhausted=false`, `activationFailed=false`,
+`timerMonitorScheduled=true`, `deadlineTimerScheduled=true`,
+`appRunExecuted=true`, `keyWindowReadyObserved=true`, and pre-action
+`keyWindowRecheckAttemptCount=1`, `keyWindowRecheckElapsedMs=2/4`,
+`keyWindowRecheckBudgetExhausted=false`, `keyWindowRecheckReady=true`; initial
+diagnostics recorded `windowVisible=true`, `windowKey=false`,
+`keyWindowMatches=false`, `ready=false` at `elapsedMs=153/127` before the pump
+observed readiness. Reports carry observed skip boundary
+`macos-nsaccessibility-adapter-delivered-events-not-observed-on-host`,
+`observation=null`, `checksum=null`, `failureEvidence=null`, and all claims
+false. Cleanup reached observer setup: adapter/engine/observer created and
+disposed, observer notifications and run-loop source removed, observer
+released, bridge detach verified, window created/closed, activation policy
+restored, activation monitor invalidated, retained elements before/after
+dispose `3` and `0`. Summary records `repeatStable=true`, `repeatChecksum=null`,
+`repeatMismatch=null`, and `exitCode=0`; canonical activation/skip facts repeat
+identically while run-local `runId`, `generatedAt`, and elapsed telemetry
+differ. The declared pass boundary was not achieved; no delivered
+announcement/focus callback, observer notification name, callback-error count,
+payload, provenance, screen-reader delivery, inspector observation, OS focus,
+physical-desktop L3, parity, timing, gate pass, or superiority is claimed.
+Accessibility remains `partial`.
+
 The local baseline commands are:
 
 ```sh
@@ -772,7 +845,7 @@ command, and a test or case name.
 - `sun-a11y-linux-route` — `local` — `scripts/accessibility-desktop/build-linux.sh`; `bash scripts/accessibility-desktop/build-linux.sh`; historical merged-main CI run `50534867927` observed build/link pass for all three desktop adapters, Linux AT-SPI2 shim compile/link, `183/183` host-engine checks, and runtime probes: macOS/Windows code `1` available without inspector or screen reader, Linux code `2` unavailable because `atspi_init` returned 2; historical pre-rebase PR #37 CI run `50657952269` at code commit `0c82cbd` on old base `c576cfb` re-observed runtime probes macOS/Windows code `1` available without inspector or screen reader and Linux code `2` unavailable because `atspi_init` returned 2 on that pre-rebase tree only; PR #37 later merged as `af2812dbe7091ba88bd418297c32b64d556a9c62` after final head `915d74415722ac4daa990a36b8f1c1a3c9488df0` passed PR CI run `50794680033` and merged-main CI run `50950272739`; compile/link and deterministic-route evidence only, not inspector, screen-reader, or physical-desktop L3 proof
 - `sun-release` — `local` — `checks/release-modules.json`; `node --test tools/validate-release-closure.test.mjs`; test `the checked-in lab satisfies the release closure`; released tag `0.12.1` at commit `ba116e7`, GitHub release `MoUI-Sun 0.12.1` live at `https://github.com/moui-mbt/moui_sun/releases/tag/0.12.1` published `2026-12-30T16:08:54Z`, both modules `wzzc-dev/moui_sun` and `wzzc-dev/moui_sun_renderer` at `0.12.1` over the released `0.12.0` baseline, renderer core pin `0.12.1`, unchanged registry dependency `wzzc-dev/moui@0.11.3`, release status `released`, and `publicationClaimed: true`; owner approval recorded 2026-12-30; registry verification on 2026-12-30 via `moon search` with clean consumer resolution and native check; main CI run `52784317960` passed all six jobs; local full gate 32 checks with 2 explicit SKIP, closure `16/16`, readiness `46/46`; historical main CI run `50534867927` Linux job `155929363786` observed the prior `0.11.0` tree's release closure `13/13` and release readiness `11/11` pass
 
-- `sun-a11y-macos-delivered-events` — `local` — `scripts/macos-accessibility-events/macos-accessibility-events-probe.mjs`; `bash scripts/macos-accessibility-events/build-macos.sh && node scripts/macos-accessibility-events/macos-accessibility-events-probe.mjs --out artifacts/macos-accessibility-events --runs 2 --binary artifacts/macos-accessibility-events/build/macos-accessibility-events-probe-macos && node scripts/macos-accessibility-events/validate-report.mjs artifacts/macos-accessibility-events/report.json --repeat artifacts/macos-accessibility-events/repeat-report.json --summary artifacts/macos-accessibility-events/summary.json`; tests include macOS adapter announcement priority constants mapping to public AppKit priority values and strict delivered-event validator/runner positive and negative fixtures; PR #178 first-head CI run `53137350639` macOS job `164547108800` at head `4bf772618c51f02566fe9cfae7fa0852a11473ba` base `acc9bb467b2064b569204d518ddd2aa26f5c18e0` observed build/link pass for the shared engine, checked-in macOS shim, and observer harness, and both probe runs exited 0 at stage `window-session` with explicit reason `SKIP: NSApplication could not establish a visible key NSWindow (app.keyWindow match=false, window.isKeyWindow=false, window.isVisible=true) in the macOS GUI session/WindowServer context within the bounded activation budget`; normalized reports and summary carry skip boundary `macos-nsaccessibility-adapter-delivered-events-not-observed-on-host`, null observation/checksum/event fields, repeat stability over identical skip facts, false claims, window created/closed, adapter/engine/observer not created, and zero retained elements; not delivered announcement/focus, not VoiceOver or another screen reader, not Accessibility Inspector/XCTest, not OS keyboard focus, not physical-desktop L3, not parity, timing, gate pass, or superiority
+- `sun-a11y-macos-delivered-events` — `local` — `scripts/macos-accessibility-events/macos-accessibility-events-probe.mjs`; `bash scripts/macos-accessibility-events/build-macos.sh && node scripts/macos-accessibility-events/macos-accessibility-events-probe.mjs --out artifacts/macos-accessibility-events --runs 2 --binary artifacts/macos-accessibility-events/build/macos-accessibility-events-probe-macos && node scripts/macos-accessibility-events/validate-report.mjs artifacts/macos-accessibility-events/report.json --repeat artifacts/macos-accessibility-events/repeat-report.json --summary artifacts/macos-accessibility-events/summary.json`; tests include macOS adapter announcement priority constants mapping to public AppKit priority values, strict delivered-event validator/runner positive and negative fixtures, and deterministic probe-source shape tests for Regular policy, on-screen visible-frame setup, alpha 1.0, explicit order/raise/activate sequence, bounded activation pump, and null observation on skip/failure; PR #178 first-head CI run `53137350639` macOS job `164547108800` at head `4bf772618c51f02566fe9cfae7fa0852a11473ba` base `acc9bb467b2064b569204d518ddd2aa26f5c18e0` observed build/link pass for the shared engine, checked-in macOS shim, and observer harness, and both probe runs exited 0 at stage `window-session` with explicit reason `SKIP: NSApplication could not establish a visible key NSWindow (app.keyWindow match=false, window.isKeyWindow=false, window.isVisible=true) in the macOS GUI session/WindowServer context within the bounded activation budget`; normalized reports and summary carry skip boundary `macos-nsaccessibility-adapter-delivered-events-not-observed-on-host`, null observation/checksum/event fields, repeat stability over identical skip facts, false claims, window created/closed, adapter/engine/observer not created, and zero retained elements; continuation head `2e8025d7a41c705a4d84ca826498bef33ff72a22` CI run `53179760009` (run 557 attempt 1, all six jobs success) observed artifact `moui-sun-macos-accessibility-events-evidence` `18418270512` (234656 bytes, API/download SHA-256 match `e058d93ebb44c3e12c2b13cb7f70299bffb2cf5bcad7a37658adffc3bc2bd238`) and build/link pass, with `activationPolicyOriginal=prohibited`, `activationPolicyAfter=regular`, `windowOnScreen=true`, `windowAlphaOne=true`, `attemptCount=1`, `elapsedMs=400/349`, `diagnosticsCap=12`, `budgetExhausted=false`, `activationFailed=false`, `keyWindowReadyObserved=true`, and pre-action `keyWindowRecheckElapsedMs=2/4`, `keyWindowRecheckReady=true`; both runs still exited 0 at `delivered-events-unobserved` with `observation=null`, `checksum=null`, `failureEvidence=null`, false claims, and cleanup completed after reaching observer setup (adapter/engine/observer created and disposed, notifications/run-loop source removed, observer released, bridge detach verified, window created/closed, activation policy restored, activation monitor invalidated, retained elements `3` and `0`), with `repeatStable=true`, `repeatChecksum=null`, `repeatMismatch=null`, and `exitCode=0`; no delivered announcement/focus callback, observer notification name, callback-error count, payload, or provenance is observed; not delivered announcement/focus, not VoiceOver or another screen reader, not Accessibility Inspector/XCTest, not OS keyboard focus, not physical-desktop L3, not parity, timing, gate pass, or superiority
 
 ## Remaining Unknowns
 
@@ -821,6 +894,23 @@ command, and a test or case name.
   retained-element provenance, observer registration facts, and callback
   errors remain unobserved until a repeat-identical passed macOS CI pair is
   recorded.
+  Continuation at head `2e8025d7a41c705a4d84ca826498bef33ff72a22` (task
+  `task_4b0b0faac182`, dispatch `ctx_5017c8f8b0c1`) ported the hosted-runner
+  activation pattern to the macOS delivered-events probe; PR CI run
+  `53179760009` passed all six jobs and observed `activationPolicyOriginal=prohibited`,
+  `activationPolicyAfter=regular`, `windowOnScreen=true`, `windowAlphaOne=true`,
+  `keyWindowReadyObserved=true`, and pre-action `keyWindowRecheckReady=true`
+  with `attemptCount=1`, `elapsedMs=400/349`, `diagnosticsCap=12`,
+  `budgetExhausted=false`, and `activationFailed=false`. Both runs still exited
+  0 at the `delivered-events-unobserved` SKIP with `observation=null`,
+  `checksum=null`, `failureEvidence=null`, all claims false, and cleanup
+  completed after reaching observer setup (adapter/engine/observer created and
+  disposed, notifications/run-loop source removed, observer released, bridge
+  detach verified, window created/closed, activation policy restored, activation
+  monitor invalidated, retained elements `3` and `0`). No delivered
+  announcement/focus callback, observer notification name, callback-error
+  count, payload, or provenance is observed; `accessibility` remains `partial`
+  and the declared pass boundary was not achieved.
 - MoUI/Sun IME is `partial`: the portable composition core, shared pure-C host
   engine, and checked-in macOS AppKit `NSTextInputClient`, Windows IMM32/WndProc,
   and Linux GTK IM context adapter routes build and test in CI with explicit
