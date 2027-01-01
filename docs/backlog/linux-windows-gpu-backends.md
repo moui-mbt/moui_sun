@@ -20,8 +20,11 @@ and `hidden-hwnd-warp-not-physical-desktop-L3`. Bounded one- or two-image
 public `DrawImage` frames are implemented on Vulkan, GLES, and D3D12 and
 locally proved on Vulkan/GLES llvmpipe; PR CI run `52866660871` (Windows job
 `163661522973`, artifact `18289495653`) observed both shared image fixtures
-repeat-identically on Windows WARP. Atlas/cache lifecycle, async delivery,
-transformed texture draws, images beyond two, rounded/path clips, D3D12
+repeat-identically on Windows WARP. The bounded one-image affine-transformed
+public image fixture `draw_image_transform` is proved on llvmpipe Vulkan and
+GLES and is not wired into D3D12 smoke expectations. Atlas/cache lifecycle,
+async delivery, broader transformed texture draws, multi-image transformed
+frames, images beyond two, rounded/path clips, D3D12
 strokes, physical-desktop L3, real-display resize timing, hardware-adapter
 D3D12 evidence, and remaining GPU command families remain open.
 
@@ -94,13 +97,22 @@ hardware and the existing MoUI native-surface capability.
   `stroke_rect`, `stroke_rounded_rect`, solid/linear/radial rounded brush
   strokes, `rect_clip`, `clip_under_transform`, `affine_transform`,
   `opacity_nested`, and `nested_opacity_transform`), `shadow`,
-  `draw_image_stretch`, `draw_image_two_stretch`, and `texture_composite`.
+  `draw_image_stretch`, `draw_image_two_stretch`, and `texture_composite`,
+  plus the bounded affine-transformed public image fixture
+  `draw_image_transform`. The first 19 are shared smoke fixtures; Vulkan and
+  GLES wire `draw_image_transform`, while D3D12 does not claim it.
   The single-image fixture decodes the four-quadrant PNG into one texture and
   proves 256 non-clear pixels and repeat-identical FNV-1a64 checksum
   `10335227934734836773`. The bounded two-image fixture decodes two distinct
   PNG sources, draws them at overlapping bounds through independent slots 0
   and 1 with clip and half-opacity probes, and proves 384 non-clear pixels,
   counters `2/2/6`, and repeat-identical checksum `2217747097984697381`. The
+  transformed fixture maps a 4x4 four-quadrant RGBA8 source through local
+  `(x, y)` to destination `(48 - 2*y, 8 + x)` for the local `(8, 8, 16x16)`
+  quad and probes red `(28,18)`, green `(28,26)`, blue `(12,18)`, yellow
+  `(12,26)`, and clear `(40,18)`; fresh 2027-01-01 llvmpipe Vulkan and GLES
+  runs observed 512 non-clear pixels, counters `1/1/5`, and repeat-identical
+  FNV-1a64 checksum `17444585789374368037`. The
   texture fixture uploads a deterministic 4x4 RGBA8 quadrant pattern,
   composites it at 0.5 opacity over the offscreen target, and exercises a
   rectangular-clipped draw.
@@ -171,7 +183,8 @@ hardware and the existing MoUI native-surface capability.
   shared offscreen pixel fixtures; `StopsGradient` multi-stop/conic brushes are
   rejected by the gate. The internal `texture_composite` path remains
   available separately; there is no atlas/cache lifecycle, async delivery,
-  transformed texture draw proof, or full image parity.
+  broader transformed texture draws, multi-image transformed frames, or full
+  image parity.
 - A probe failure maps to CPU. A successful Vulkan bind pairs the internal GPU
   backend with the pre-bound CPU backend; unsupported commands or a failed
   present activate that CPU fallback once and never retry Vulkan per frame.
@@ -211,15 +224,22 @@ hardware and the existing MoUI native-surface capability.
   `13094778244054615789`, and all 16 features repeat-identical. Linux Vulkan
   package `6/6` passed but its smoke emitted `SKIP` because no usable physical
   device was present (`VkResult -9`). Neither boundary is physical-desktop L3.
-- On 2026-12-31, current-tree local llvmpipe reruns under
+- On 2027-01-01, fresh local llvmpipe reruns under
   `offscreen-vulkan-proof-not-physical-desktop-L3` and
-  `offscreen-gles-not-physical-desktop-L3` observed 20 Vulkan features (19
-  shared plus `push_filter_blur`) and 19 GLES shared features, all
-  repeat-identical. Both backends reported bounded image fixtures
+  `offscreen-gles-not-physical-desktop-L3` observed 21 Vulkan features (19
+  shared plus `push_filter_blur` and `draw_image_transform`) and 20 GLES
+  features (19 shared plus `draw_image_transform`), all repeat-identical.
+  Both backends reported bounded image fixtures
   `draw_image_stretch` (256 non-clear pixels, FNV-1a64
   `10335227934734836773`, counters `1/1/5`) and `draw_image_two_stretch` (384
-  non-clear pixels, FNV-1a64 `2217747097984697381`, counters `2/2/6`) with
-  matching checksums across Vulkan and GLES. The Linux D3D12 portable shim
+  non-clear pixels, FNV-1a64 `2217747097984697381`, counters `2/2/6`), plus
+  `draw_image_transform` (512 non-clear pixels, FNV-1a64
+  `17444585789374368037`, counters `1/1/5`), with matching checksums across
+  Vulkan and GLES. Fresh wrapper reports repeated byte-identically with
+  SHA-256 `4c2a66cbdf251f40dafdf253a70581f71b6ff9ce65087e14eaec7784cd1276d3`
+  for Vulkan and
+  `48de7138dee4692ac177475a55f32d7a20b57a13cc3b135a7f5590f588a6fb1e`
+  for GLES. The Linux D3D12 portable shim
   emitted `SKIP: D3D12 loader or shader compiler missing: D3D12 loader missing
   (portable shim)` with boundary `offscreen-d3d12-not-run-on-host`; PR CI run
   `52866660871` (Windows job `163661522973`, artifact `18289495653`) separately
@@ -230,8 +250,10 @@ hardware and the existing MoUI native-surface capability.
   clear, rect, rounded rect, and linear-gradient pixels, while the shared
   fixtures prove strokes, nested rectangular clips, clip under transform,
   affine transform, nested opacity, nested opacity under transform, bounded
-  one- and two-image public `DrawImage` frames, and the proof-only RGBA8
-  texture/composite path. Images beyond two, duplicate/identical or
+  one- and two-image public `DrawImage` frames, the bounded affine-transformed
+  one-image `draw_image_transform` fixture, and the proof-only RGBA8
+  texture/composite path. Broader transformed texture draws, multi-image
+  transformed frames, images beyond two, duplicate/identical or
   missing/undecodable sources, malformed wire records, text, paths, layers,
   non-blur filters, shader effects, rounded/path clips, platform-view pixels,
   and overlays remain CPU-only.
@@ -358,18 +380,20 @@ The implementation, selection, fallback, provider-boundary, offscreen smoke,
 and native-window presentation criteria are represented by the checked-in
 tests, including the 19-fixture shared proof (15 visual fixtures, `shadow`,
 bounded one- and two-image public `DrawImage`, and internal texture/composite),
+plus the Vulkan/GLES bounded affine-transformed image proof,
 GLES/Android compile/link evidence, D3D12 Windows WARP offscreen
 evidence for the legacy proof plus the historical 11 accepted shared scenes,
 and virtual-window presentation proofs for Vulkan/X11, GLES/EGL X11, and D3D12
 hidden HWND. The bounded 1-2 image subset is implemented on Vulkan, GLES, and
-D3D12 and locally proved on llvmpipe Vulkan/GLES; both image fixtures were also
+D3D12 and locally proved on llvmpipe Vulkan/GLES; both shared image fixtures were also
 observed repeat-identically on Windows WARP in PR CI run `52866660871` (Windows
-job `163661522973`, artifact `18289495653`).
+job `163661522973`, artifact `18289495653`). The one-image affine-transformed
+fixture is proved only on Vulkan and GLES and is not wired into D3D12.
 Golden/parity comparison against CPU, performance parity, a physical GPU
 budget, physical-desktop L3, real-display resize/present timing,
 hardware-adapter D3D12 evidence beyond WARP, Android runtime evidence, macOS
-Metal swapchain changes, atlas/cache lifecycle, async delivery, transformed
-texture draws, images beyond two, full image parity, and remaining command
+Metal swapchain changes, atlas/cache lifecycle, async delivery, broader
+transformed texture draws, multi-image transformed frames, images beyond two, full image parity, and remaining command
 families remain open.
 
 ## Explicit non-goals
@@ -378,19 +402,22 @@ families remain open.
   claim in this item. The D3D12 hidden-HWND WARP and Vulkan/GLES Xvfb proof
   routes are virtual/headless behavior evidence only. The bounded public
   `DrawImage` proof is limited to one or two distinct decoded RGBA8 images in
-  the existing visual subset; no atlas/cache lifecycle, async delivery,
-  transformed texture draw proof, full image parity, text atlas, path
+  the existing visual subset plus the bounded one-image affine-transformed
+  fixture on Vulkan and GLES; no atlas/cache lifecycle, async delivery,
+  broader transformed texture draws, multi-image transformed frames, full image parity, text atlas, path
   rasterizer, non-blur filter, layer compositor, or platform-view/overlay
   pass is claimed. Images beyond two and remaining public commands route to
   CPU once.
-- No Vulkan atlas/cache lifecycle, async image delivery, transformed texture
-  draw proof, images beyond two, rounded/path clips, text atlas, or
+- No Vulkan atlas/cache lifecycle, async image delivery, broader transformed
+  texture draws beyond `draw_image_transform`, multi-image transformed frames,
+  images beyond two, rounded/path clips, text atlas, or
   physical-desktop swapchain claim. The X11 swapchain route proves the
   existing clear/rect/rounded/gradient subset under Xvfb; bounded one-/two-image
   `DrawImage` is locally proved offscreen and shared RGBA8 upload/composite
   remains internal-only.
-- No GLES atlas/cache lifecycle, async image delivery, transformed texture draw
-  proof, images beyond two, rounded/path clips, text atlas, path rasterizer,
+- No GLES atlas/cache lifecycle, async image delivery, broader transformed
+  texture draws beyond `draw_image_transform`, multi-image transformed frames,
+  images beyond two, rounded/path clips, text atlas, path rasterizer,
   non-blur filter, layer compositor, or platform-view/overlay pass. The X11
   EGL window-surface proof covers the
   existing visual subset under Xvfb; remaining public commands route to CPU.

@@ -250,6 +250,83 @@ pub fn sun_gpu_image_proof_fixture() -> SunGpuProofFeature {
 }
 
 ///|
+/// The bounded one-image affine-transformed public `DrawImage` proof. The
+/// decoded 4x4 quadrant PNG is drawn into the local 16x16 image quad at
+/// (8, 8) under an active quarter-turn rotation plus non-uniform scale and
+/// translation. The transform maps local `(x, y)` to destination
+/// `(48 - 2*y, 8 + x)`, so the image parallelogram spans destination x 0..32
+/// and y 16..32. The probes are exact interior pixels whose inverse-mapped
+/// local points fall inside the four solid quadrants, plus a clear pixel
+/// outside the transformed image.
+pub struct SunGpuImageTransformProofFixture {
+  id : String
+  width : Int32
+  height : Int32
+  clear : @core.Color
+  commands : Array[@core.DrawCommand]
+  probes : Array[SunGpuProofPixelProbe]
+  image_count : Int32
+  slot_count : Int32
+  probe_count : Int32
+}
+
+///|
+pub fn sun_gpu_image_transform_proof_fixture() -> SunGpuImageTransformProofFixture {
+  let probes = [
+    sun_gpu_probe("transformed red quadrant", 28, 18, 255, 0, 0, tolerance=8),
+    sun_gpu_probe("transformed green quadrant", 28, 26, 0, 255, 0, tolerance=8),
+    sun_gpu_probe("transformed blue quadrant", 12, 18, 0, 0, 255, tolerance=8),
+    sun_gpu_probe(
+      "transformed yellow quadrant",
+      12,
+      26,
+      255,
+      255,
+      0,
+      tolerance=8,
+    ),
+    sun_gpu_probe(
+      "outside transformed image clear",
+      40,
+      18,
+      255,
+      255,
+      255,
+      tolerance=8,
+    ),
+  ]
+  SunGpuImageTransformProofFixture::{
+    id: "draw_image_transform",
+    width: 64,
+    height: 64,
+    clear: @core.Color::white(),
+    commands: [
+      Clear(@core.Color::white()),
+      PushTransform(@core.Transform2D::{
+        a: 0.0,
+        b: 1.0,
+        c: -2.0,
+        d: 0.0,
+        tx: 48.0,
+        ty: 8.0,
+      }),
+      @core.DrawImage(
+        @core.ImageRun::new(
+          "transform.png",
+          @core.Rect::new(x=8.0, y=8.0, width=16.0, height=16.0),
+          fit=@core.Stretch,
+        ),
+      ),
+      PopTransform,
+    ],
+    probes,
+    image_count: 1,
+    slot_count: 1,
+    probe_count: 5,
+  }
+}
+
+///|
 /// The bounded two-image public `DrawImage` proof. Two distinct decoded 4x4
 /// images are uploaded into explicit slots 0 and 1. The quadrant image paints
 /// first at (8, 8, 16x16); the red/blue image paints second at (16, 16, 16x16)

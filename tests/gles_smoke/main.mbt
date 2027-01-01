@@ -576,6 +576,18 @@ fn main {
     1,
     1,
   )
+  let transformed_image = @proof.sun_gpu_image_transform_proof_fixture()
+  run_image_feature(
+    transformed_image.id,
+    transformed_image.width,
+    transformed_image.height,
+    transformed_image.clear,
+    transformed_image.commands,
+    transformed_image.probes,
+    image_proof_source(),
+    transformed_image.image_count,
+    transformed_image.slot_count,
+  )
   let two_images = @proof.sun_gpu_two_image_proof_fixture()
   run_image_feature(
     two_images.id,

@@ -259,6 +259,120 @@ test "Vulkan bounded two-image DrawImage proof samples both slots twice identica
 }
 
 ///|
+test "Vulkan affine-transformed DrawImage gate accepts the public image and renders exact probes" {
+  let feature = @proof.sun_gpu_image_transform_proof_fixture()
+  assert_eq(feature.id, "draw_image_transform")
+  assert_eq(feature.image_count, 1)
+  assert_eq(feature.slot_count, 1)
+  assert_eq(feature.probe_count, 5)
+  assert_true(vulkan_image_commands_supported(feature.commands))
+  assert_true(!vulkan_commands_supported(feature.commands))
+  let frame = @core.DrawFrame::new(
+    commands=feature.commands,
+    damage=@core.DamageRegion::full("vulkan transformed draw image proof"),
+    clear_color=feature.clear,
+  )
+  assert_true(vulkan_image_frame_supported(frame))
+  let unsupported_scope = feature.commands +
+    [@core.PushFilter(@core.FilterEffect::Blur(4.0)), @core.PopFilter]
+  assert_true(!vulkan_image_commands_supported(unsupported_scope))
+  assert_true(
+    !vulkan_image_frame_supported(
+      @core.DrawFrame::new(
+        commands=unsupported_scope,
+        damage=@core.DamageRegion::full("vulkan unsupported mixed scope"),
+        clear_color=feature.clear,
+      ),
+    ),
+  )
+  let three_images = feature.commands +
+    [
+      @core.DrawImage(
+        @core.ImageRun::new(
+          "second.png",
+          @core.Rect::new(x=0.0, y=0.0, width=4.0, height=4.0),
+        ),
+      ),
+      @core.DrawImage(
+        @core.ImageRun::new(
+          "third.png",
+          @core.Rect::new(x=0.0, y=0.0, width=4.0, height=4.0),
+        ),
+      ),
+    ]
+  assert_true(!vulkan_image_commands_supported(three_images))
+
+  let probe = vulkan_probe()
+  if probe.status != SunVulkanReady {
+    println(
+      "SKIP: MoUI Vulkan transformed DrawImage proof skipped: " +
+      probe.status.label(),
+    )
+    return
+  }
+  let first = match
+    vulkan_image_proof_pixels(
+      width=feature.width,
+      height=feature.height,
+      commands=feature.commands,
+      clear=feature.clear,
+      image_source=vulkan_image_proof_source(),
+    ) {
+    Ok(pixels) => pixels
+    Err(error) =>
+      fail(
+        "Vulkan transformed DrawImage proof failed: " +
+        wb_proof_error_label(error),
+      )
+  }
+  let second = match
+    vulkan_image_proof_pixels(
+      width=feature.width,
+      height=feature.height,
+      commands=feature.commands,
+      clear=feature.clear,
+      image_source=vulkan_image_proof_source(),
+    ) {
+    Ok(pixels) => pixels
+    Err(error) =>
+      fail(
+        "Vulkan transformed DrawImage repeat proof failed: " +
+        wb_proof_error_label(error),
+      )
+  }
+  let mismatches = @proof.sun_gpu_proof_pixel_mismatches(
+    first,
+    feature.width,
+    feature.height,
+    feature.probes,
+  )
+  if mismatches.length() > 0 {
+    fail("Vulkan transformed DrawImage pixel probe failed: " + mismatches[0])
+  }
+  assert_eq(first.length(), feature.width * feature.height * 4)
+  assert_eq(first.length(), second.length())
+  for index in 0..<first.length() {
+    assert_eq(first[index], second[index])
+  }
+  let first_hash = vulkan_fnv1a64(first)
+  assert_eq(first_hash, vulkan_fnv1a64(second))
+  let painted = @proof.sun_gpu_proof_non_clear_pixel_count(first, feature.clear)
+  assert_true(painted > 0)
+  println(
+    "MoUI Vulkan whitebox transformed DrawImage proof passed: fnv1a64=" +
+    first_hash.to_string() +
+    " non_clear=" +
+    painted.to_string() +
+    " image_count=" +
+    feature.image_count.to_string() +
+    " slot_count=" +
+    feature.slot_count.to_string() +
+    " probe_count=" +
+    feature.probe_count.to_string(),
+  )
+}
+
+///|
 test "Vulkan image gate accepts two images and rejects bound+1, mixed, malformed, and missing sources" {
   let feature = @proof.sun_gpu_image_proof_fixture()
   let two_images = feature.commands +
