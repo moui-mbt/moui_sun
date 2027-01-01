@@ -391,6 +391,11 @@
       "observedAt": "2026-12-21",
       "note": "Historical pre-final PR #38 head 706b1c8 CI run 50768363811 Windows job 156671946802 observed status=passed, runtimeObserved=true, backend=directwrite (DirectWrite DLL 6.2.20348.6016) on Microsoft Windows NT 10.0.20348.0 with MSVC 19.44.35230.0; 7 cases, 15 glyphs, 13 advances, 0 skipped; calibri.ttf SHA-256 618e82f1703bcdbfbfe1e9c85b92178afe51ccaab95a990807da1118f5ed860d, segoeui.ttf SHA-256 ba32a222b23d727267cf1aba4e5296fe84ce99b9d910915103fc085d7931bc88, Nirmala.ttf SHA-256 290ab4239acf6145d080713cb79cf13be95f320d1ae47afea1f5dee4ad20ecc5; repeat byte-identical; report JSON SHA-256 34743494de9aa2a850e2ebb13296a17ca5b89f37e78a59b9f22475023a823b05; fallback probe availability=0 backendCode=4. Host-local runtime evidence only, not cross-platform glyph-id identity or physical-desktop L3. That observation applies to pre-final head 706b1c8 only; PR #38 later merged as dc3d8e3a5200e1ab96607599363667cf4af9c671 after final head fc58d11fc6843e375f74b5feadb236fa3c50ce56 passed PR CI run 50951682866 attempt 2 and merged-main CI run 50953386546 attempt 2, which carry final-tree evidence."
     },
+    "sun-text-real-font-ink": {
+      "kind": "test",
+      "ref": "tests/text_real_font_ink/probe.mbt",
+      "name": "host-local real-font glyph coverage mask ink and repeat identity for bounded Sun fixture"
+    },
     "text-grapheme-unit": {
       "kind": "test",
       "ref": "moui_sun/text/grapheme_test.mbt",
@@ -1954,12 +1959,12 @@
     {
       "id": "TextShaping",
       "cells": {
-        "macos": {"status": "partial", "evidence": ["shaping-paragraph", "shaping-rtl", "shaping-wrap", "text-conformance-bidi", "text-conformance-combining", "text-conformance-linebreak", "text-conformance-fallback", "text-grapheme-unit", "text-bidi-unit", "text-v2-bidi", "text-v2-bracket", "text-v2-caret", "text-v2-report", "text-v3-bidi", "text-v3-report", "sun-text-shaping-contract", "sun-text-shaping-scripted", "sun-text-shaping-macos"]},
+        "macos": {"status": "partial", "evidence": ["shaping-paragraph", "shaping-rtl", "shaping-wrap", "text-conformance-bidi", "text-conformance-combining", "text-conformance-linebreak", "text-conformance-fallback", "text-grapheme-unit", "text-bidi-unit", "text-v2-bidi", "text-v2-bracket", "text-v2-caret", "text-v2-report", "text-v3-bidi", "text-v3-report", "sun-text-shaping-contract", "sun-text-shaping-scripted", "sun-text-shaping-macos", "sun-text-real-font-ink"]},
         "ios": {"status": "partial", "evidence": ["ios-text-shaping-proof", "ci-ios", "gap-ios"]},
-        "windows": {"status": "partial", "evidence": ["shaping-paragraph", "shaping-rtl", "shaping-wrap", "text-conformance-bidi", "text-conformance-combining", "text-conformance-linebreak", "text-conformance-fallback", "text-grapheme-unit", "text-bidi-unit", "text-v2-bidi", "text-v2-bracket", "text-v2-caret", "text-v2-report", "text-v3-bidi", "text-v3-report", "sun-text-shaping-contract", "sun-text-shaping-scripted", "sun-text-shaping-windows"]},
+        "windows": {"status": "partial", "evidence": ["shaping-paragraph", "shaping-rtl", "shaping-wrap", "text-conformance-bidi", "text-conformance-combining", "text-conformance-linebreak", "text-conformance-fallback", "text-grapheme-unit", "text-bidi-unit", "text-v2-bidi", "text-v2-bracket", "text-v2-caret", "text-v2-report", "text-v3-bidi", "text-v3-report", "sun-text-shaping-contract", "sun-text-shaping-scripted", "sun-text-shaping-windows", "sun-text-real-font-ink"]},
         "android": {"status": "unknown", "evidence": ["gap-android"]},
         "harmonyos": {"status": "unknown", "evidence": ["gap-harmonyos"]},
-        "linux": {"status": "partial", "evidence": ["shaping-paragraph", "shaping-rtl", "shaping-wrap", "text-conformance-bidi", "text-conformance-combining", "text-conformance-linebreak", "text-conformance-fallback", "text-grapheme-unit", "text-bidi-unit", "text-v2-bidi", "text-v2-bracket", "text-v2-caret", "text-v2-report", "text-v3-bidi", "text-v3-report", "sun-text-shaping-contract", "sun-text-shaping-scripted", "sun-text-shaping-linux"]}
+        "linux": {"status": "partial", "evidence": ["shaping-paragraph", "shaping-rtl", "shaping-wrap", "text-conformance-bidi", "text-conformance-combining", "text-conformance-linebreak", "text-conformance-fallback", "text-grapheme-unit", "text-bidi-unit", "text-v2-bidi", "text-v2-bracket", "text-v2-caret", "text-v2-report", "text-v3-bidi", "text-v3-report", "sun-text-shaping-contract", "sun-text-shaping-scripted", "sun-text-shaping-linux", "sun-text-real-font-ink"]}
       }
     },
     {
@@ -2093,6 +2098,15 @@
         "command": ["pwsh", "-NoProfile", "-Command", "pwsh -NoProfile -File scripts/text-shaping/build-windows.ps1; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }; node scripts/text-shaping/validate-report.mjs artifacts/text-shaping/windows/report.json --platform windows --backend directwrite; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }"],
         "default": false,
         "timeoutMs": 900000,
+        "covers": ["TextShaping"]
+      },
+      {
+        "id": "sun-text-real-font-ink",
+        "purpose": "Parse a host-local TrueType font with Sun FontFace, rasterize the bounded Sun coverage mask through the CPU text renderer entry, require repeat-identical ink facts, and emit explicit SKIP or FAILED when font prerequisites or ink facts fail",
+        "platforms": ["linux", "macos", "windows"],
+        "command": ["node", "scripts/text-real-font-ink/run.mjs", "--out", "artifacts/text-real-font-ink"],
+        "default": false,
+        "timeoutMs": 300000,
         "covers": ["TextShaping"]
       },
       {

@@ -596,3 +596,56 @@ separately.
   and host-wrapper tests, the twice-run scripted proof, and their matching
   system bridge proof or an explicit `SKIP:`/`compile-only` status. The text
   v1/v2/v3 suite repeat steps remain Linux-only.
+
+## Bounded host-local real-font glyph-mask ink observation
+
+The bounded real-font ink proof lives only in the new native package
+`tests/text_real_font_ink/`; it does not change production text or rasterizer
+behavior. It selects a short documented host-local TrueType candidate list:
+Linux `/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf`, macOS
+`/System/Library/Fonts/Supplemental/Arial.ttf`, and Windows
+`C:\Windows\Fonts\arial.ttf`. The native package reads host-local font bytes
+with `@fs`, parses them with Sun's `@text.FontFace`, and rasterizes the exact
+fixture `"Sun"`, point size `16.0`, phase `0.0/0.0`, and default
+`LayoutConfig::new()` through
+`@text.render_text_mask_face_tight`, the coverage-mask entry called by the CPU
+text renderer. The Node runner executes two fresh probe invocations, requires
+repeat identity, validates canonical facts fail-closed, and writes
+`artifacts/text-real-font-ink/report.json` plus logs and invocation probes.
+
+A local Linux x86_64 run on 2027-01-01 in the worktree based on fresh base
+`acc9bb467b2064b569204d518ddd2aa26f5c18e0` selected
+`/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf` (`759720` bytes, SHA-256
+`ae7b7855e115a5966d8b1b3f80f254ccc117ec86f9965e202ee2940453837280`) and
+parsed face metrics `unitsPerEm=2048`, `ascent=1901`, and `descent=-483`.
+Host-local glyph ids were `S=54 (U+83)`, `u=88 (U+117)`, and `n=81 (U+110)`.
+The observed coverage mask was `31x16` at offset `(0,1)` with `496` pixels,
+`158` pixels whose coverage exceeded zero, `338` zero-coverage background
+pixels, `116` partial-coverage pixels with coverage strictly between zero and
+full, and max coverage `255`. Deterministic probes recorded the maximum ink
+pixel `(4,2)=255` and zero-coverage background pixel `(0,0)=0`. FNV-1a-64 over
+mask dimensions, offset, and coverage bytes was
+`17772363669674973341`; two independent invocations matched font SHA-256,
+glyph ids, mask facts, probes, checksum, and probe bytes exactly. The assembly
+report was `31199` bytes with SHA-256
+`943d911056086c6b4ff98dc01949c2199efc366e2b3b6309c1ec74ce7159cbea`.
+
+Missing candidate font bytes emit an explicit `skipped` report with null
+observation facts, the boundary
+`host-local-real-font-glyph-mask-ink-not-run-on-host`, and exit 0. A malformed
+font fails closed with explicit `failed` status, null observation facts, and
+nonzero exit. Unreadable bytes, parse failure including unsupported outlines,
+missing glyphs, empty masks, zero ink, zero partial coverage, no background
+pixel, or inconsistent repeat facts likewise emit typed SKIP/FAILED outcomes
+or fail the runner/validator rather than fabricating a pass. Pass reports use
+boundary
+`host-local-real-font-glyph-mask-ink-not-cross-platform-glyph-identity-not-full-shaping-not-physical-desktop-L3`.
+
+This observation is host-local glyph-mask ink evidence only. The selected font
+SHA-256, glyph ids, metrics, probe coordinates, and checksum are host-local
+repeat facts and are never pinned as cross-host or cross-font expectations.
+`TextShaping` and `EmojiText` remain `partial`; no cross-platform glyph-id
+identity, full shaping or paragraph parity, HarfBuzz/CoreText/DirectWrite
+equivalence, complex-script shaping, kerning/ligatures, COLR v1 or color-emoji
+ink parity, full font coverage, physical-desktop L3, hardware GPU, timing,
+gate pass, promotion, superiority, or release claim is made.
