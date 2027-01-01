@@ -40,6 +40,7 @@ export const NOTIFICATION_PROCESSING_ALL = 2;
 export const NOTIFICATION_CHANNEL = "notification";
 export const FOCUS_CHANGED_CHANNEL = "focusChanged";
 export const FOCUS_STATE_PROPERTY_CHANNEL = "focusStateProperty";
+export const UNRELATED_FOCUS_CLASSIFICATION = "unrelated-global-focus";
 
 export const NOTIFICATION_REGISTRATION_API =
   "IUIAutomation5::AddNotificationEventHandler";
@@ -98,6 +99,17 @@ export const FOCUS_STATE_CALLBACK_KEYS = Object.freeze([
   "propertyName",
   "newValueType",
   "newValue",
+  "callbackHr",
+  "senderAutomationIdHr",
+  "senderNameHr",
+]);
+export const UNRELATED_FOCUS_CHANGED_CALLBACK_KEYS = Object.freeze([
+  "classification",
+  "eventId",
+  "callbackApi",
+  "registrationApi",
+  "senderAutomationId",
+  "senderName",
   "callbackHr",
   "senderAutomationIdHr",
   "senderNameHr",

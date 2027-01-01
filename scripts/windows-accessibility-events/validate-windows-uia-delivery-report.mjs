@@ -28,6 +28,8 @@ import {
   REPORT_KIND,
   REPORT_SCHEMA_VERSION,
   SKIP_BOUNDARY,
+  UNRELATED_FOCUS_CHANGED_CALLBACK_KEYS,
+  UNRELATED_FOCUS_CLASSIFICATION,
   canonicalCallbackJson,
   canonicalJson,
   normalizedReportBytes,
@@ -239,6 +241,42 @@ function validateCallbackSet(callbacks, path, errors) {
   return { counts };
 }
 
+function validateUnrelatedFocusChangedCallbacks(callbacks, path, errors) {
+  if (!Array.isArray(callbacks)) {
+    errors.push(`${path} must be an array`);
+    return;
+  }
+  callbacks.forEach((callback, index) => {
+    const itemPath = `${path}[${index}]`;
+    if (!exactKeys(callback, UNRELATED_FOCUS_CHANGED_CALLBACK_KEYS, itemPath, errors)) {
+      return;
+    }
+    expect(callback.classification === UNRELATED_FOCUS_CLASSIFICATION,
+      `${itemPath}.classification`, `must be ${UNRELATED_FOCUS_CLASSIFICATION}`, errors);
+    expect(callback.eventId === AUTOMATION_FOCUS_CHANGED_EVENT_ID,
+      `${itemPath}.eventId`, `must be ${AUTOMATION_FOCUS_CHANGED_EVENT_ID}`, errors);
+    expect(callback.callbackApi === EXPECTED_FOCUS_CHANGED_PAYLOAD.callbackApi,
+      `${itemPath}.callbackApi`, "must identify the public focus callback API", errors);
+    expect(callback.registrationApi === EXPECTED_FOCUS_CHANGED_PAYLOAD.registrationApi,
+      `${itemPath}.registrationApi`, "must identify the public focus registration API", errors);
+    expect(callback.callbackHr === "S_OK",
+      `${itemPath}.callbackHr`, "must record the handler return HRESULT S_OK", errors);
+    for (const key of ["senderAutomationId", "senderName"]) {
+      expect(callback[key] === null || typeof callback[key] === "string",
+        `${itemPath}.${key}`, "must be string or null", errors);
+    }
+    for (const key of ["senderAutomationIdHr", "senderNameHr"]) {
+      expect(typeof callback[key] === "string" && callback[key].length > 0,
+        `${itemPath}.${key}`, "must be a non-empty HRESULT string", errors);
+    }
+    const isSunFocusTarget =
+      callback.senderAutomationId === EXPECTED_FOCUS_CHANGED_PAYLOAD.senderAutomationId &&
+      callback.senderName === EXPECTED_FOCUS_CHANGED_PAYLOAD.senderName;
+    expect(isSunFocusTarget === false,
+      `${itemPath}.sender`, "must not classify the Sun focus target as unrelated", errors);
+  });
+}
+
 const HOST_RESULT_KEYS = [
   "schemaVersion", "kind", "runId", "platform", "hostExecutableName",
   "hostProcessId", "hostStatus", "stage", "reason", "hostHwndHex",
@@ -445,7 +483,8 @@ const CLIENT_RESULT_KEYS = [
   "notificationUnavailableReason", "focusUnavailableReason",
   "registrationMarkerWritten", "registrationMarkerContent",
   "actionMarkerObserved", "actionMarkerContent", "callbackWaitMs",
-  "callbackCounts", "callbackWrites", "callbackErrors", "clientStatus",
+  "callbackCounts", "callbackWrites", "callbackErrors",
+  "unrelatedFocusChangedCallbacks", "clientStatus",
   "stage", "reason", "cleanup",
 ];
 const REGISTRATION_KEYS = [
@@ -562,6 +601,11 @@ export function validateClientResult(result) {
     "clientResult.callbackWrites", "all writes must be non-negative integers", errors);
   expect(exactKeys(result.callbackWrites, CALLBACK_COUNT_KEYS, "clientResult.callbackWrites", errors));
   expect(isStringArray(result.callbackErrors), "clientResult.callbackErrors", "must be an array of strings", errors);
+  validateUnrelatedFocusChangedCallbacks(
+    result.unrelatedFocusChangedCallbacks,
+    "clientResult.unrelatedFocusChangedCallbacks",
+    errors,
+  );
   expect(isInteger(result.callbackWaitMs) && result.callbackWaitMs > 0, "clientResult.callbackWaitMs", "must be a positive integer", errors);
   validateClientHandlerSet(result.registration, "clientResult.registration", errors);
   validateUnavailableReason(result.notificationUnavailableReason, "clientResult.notificationUnavailableReason", errors);
@@ -735,8 +779,9 @@ const DELIVERED_FOCUS_KEYS = [
   "delivered", "focusChanged", "focusStateProperty", "unavailableReason",
 ];
 const REPORT_CALLBACK_KEYS = [
-  "notification", "focusChanged", "focusStateProperty", "callbackCounts",
-  "callbackWrites", "callbackErrors",
+  "notification", "focusChanged", "focusStateProperty",
+  "unrelatedFocusChangedCallbacks", "callbackCounts", "callbackWrites",
+  "callbackErrors",
 ];
 const REPEAT_KEYS = ["attemptedRuns", "normalizedStable"];
 const REPORT_KEYS = [
@@ -914,6 +959,11 @@ function validateCallbacks(callbacks, deliveredEvents, errors) {
   expectEqual(callbacks.callbackCounts, counts, "report.callbacks.callbackCounts", errors);
   expectEqual(callbacks.callbackWrites, counts, "report.callbacks.callbackWrites", errors);
   expect(isStringArray(callbacks.callbackErrors), "report.callbacks.callbackErrors", "must be an array of strings", errors);
+  validateUnrelatedFocusChangedCallbacks(
+    callbacks.unrelatedFocusChangedCallbacks,
+    "report.callbacks.unrelatedFocusChangedCallbacks",
+    errors,
+  );
   if (deliveredEvents) {
     expectEqual(deliveredEvents.notification.callbacks, callbacks.notification,
       "report.deliveredEvents.notification.callbacks", errors);

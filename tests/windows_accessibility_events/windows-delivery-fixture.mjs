@@ -32,6 +32,23 @@ export function callbackLines(channels = ["notification", "focusChanged", "focus
   return lines.length === 0 ? "" : lines.join("\n") + "\n";
 }
 
+export function unrelatedFocusCallback({
+  senderAutomationId = "Text Area",
+  senderName = "Text Area",
+} = {}) {
+  return {
+    classification: "unrelated-global-focus",
+    eventId: 20005,
+    callbackApi: "IUIAutomationFocusChangedEventHandler::HandleFocusChangedEvent",
+    registrationApi: "IUIAutomation::AddFocusChangedEventHandler",
+    senderAutomationId,
+    senderName,
+    callbackHr: "S_OK",
+    senderAutomationIdHr: "S_OK",
+    senderNameHr: "S_OK",
+  };
+}
+
 export function makeHostResult({
   runId = "fixture-run",
   hostProcessId = 4100,
@@ -150,6 +167,7 @@ export function makeClientResult({
   markerContent = "REGISTERED",
   stage = null,
   reason = PASS_CLIENT_REASON,
+  unrelatedFocusChangedCallbacks = [],
 } = {}) {
   const notificationDelivered = channels.includes("notification");
   const focusChangedDelivered = channels.includes("focusChanged");
@@ -261,6 +279,9 @@ export function makeClientResult({
       focusStateProperty: focusStateDelivered ? 1 : 0,
     },
     callbackErrors: [],
+    unrelatedFocusChangedCallbacks: unrelatedFocusChangedCallbacks.map(
+      callback => ({ ...callback }),
+    ),
     clientStatus,
     stage: skipped
       ? "registration-unavailable"

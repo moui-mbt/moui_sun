@@ -391,6 +391,15 @@ struct CallbackRecorder {
   int32_t notificationWrites;
   int32_t focusChangedWrites;
   int32_t focusStatePropertyWrites;
+  struct UnrelatedFocusChangedCallback {
+    std::string senderAutomationId;
+    bool senderAutomationIdPresent;
+    std::string senderName;
+    bool senderNamePresent;
+    std::string senderAutomationIdHr;
+    std::string senderNameHr;
+  };
+  std::vector<UnrelatedFocusChangedCallback> unrelatedFocusChangedCallbacks;
   std::vector<std::string> errors;
 
   CallbackRecorder()
@@ -545,7 +554,6 @@ class FocusChangedHandler : public IUIAutomationFocusChangedEventHandler {
 
   HRESULT STDMETHODCALLTYPE HandleFocusChangedEvent(
       IUIAutomationElement *sender) override {
-    ++recorder->focusChangedCount;
     SenderIdentity identity = query_sender_identity(sender);
     if (identity.automationIdHr != "S_OK") {
       recorder->record_error(
@@ -556,6 +564,24 @@ class FocusChangedHandler : public IUIAutomationFocusChangedEventHandler {
       recorder->record_error("focusChanged sender Name query returned " +
                              identity.nameHr);
     }
+    bool sunFocusTarget =
+        identity.automationIdPresent &&
+        identity.automationId == kFocusTargetNodeIdentity &&
+        identity.namePresent && identity.name == kFocusTargetNodeLabel;
+    if (!sunFocusTarget) {
+      CallbackRecorder::UnrelatedFocusChangedCallback diagnostic;
+      diagnostic.senderAutomationId = identity.automationId;
+      diagnostic.senderAutomationIdPresent =
+          identity.automationIdPresent;
+      diagnostic.senderName = identity.name;
+      diagnostic.senderNamePresent = identity.namePresent;
+      diagnostic.senderAutomationIdHr =
+          identity.automationIdHr;
+      diagnostic.senderNameHr = identity.nameHr;
+      recorder->unrelatedFocusChangedCallbacks.push_back(diagnostic);
+      return S_OK;
+    }
+    ++recorder->focusChangedCount;
     std::ostringstream line;
     line << "{\"channel\":" << json_quote(kFocusChangedChannel)
          << ",\"eventId\":" << kAutomationFocusChangedEventId
@@ -681,20 +707,20 @@ class FocusStatePropertyHandler
 struct RegistrationFacts {
   std::string notificationQueryInterfaceHr;
   std::string notificationHandlerRegistrationHr;
-  bool notificationRegistered;
+  bool notificationRegistered = false;
   std::string notificationScope;
   std::string focusChangedHandlerRegistrationHr;
-  bool focusChangedRegistered;
+  bool focusChangedRegistered = false;
   std::string focusScope;
   std::string propertyHandlerRegistrationHr;
-  bool propertyRegistered;
+  bool propertyRegistered = false;
   std::string propertyScope;
-  bool notificationUnavailablePresent;
+  bool notificationUnavailablePresent = false;
   std::string notificationUnavailableKind;
   std::string notificationUnavailableApi;
   std::string notificationUnavailableHr;
   std::string notificationUnavailableDetail;
-  bool focusUnavailablePresent;
+  bool focusUnavailablePresent = false;
   std::string focusUnavailableKind;
   std::string focusUnavailableApi;
   std::string focusUnavailableHr;
@@ -811,6 +837,8 @@ struct ClientState {
   int32_t focusChangedWrites;
   int32_t focusStatePropertyWrites;
   std::vector<std::string> callbackErrors;
+  std::vector<CallbackRecorder::UnrelatedFocusChangedCallback>
+      unrelatedFocusChangedCallbacks;
   std::string clientStatus;
   std::string stage;
   bool stagePresent;
@@ -995,6 +1023,31 @@ static std::string client_result_json(const ClientState &state) {
       out << ", ";
     }
     out << json_quote(state.callbackErrors[index]);
+  }
+  out << "],\n"
+      << "  \"unrelatedFocusChangedCallbacks\": [";
+  for (size_t index = 0;
+       index < state.unrelatedFocusChangedCallbacks.size(); ++index) {
+    if (index > 0) {
+      out << ", ";
+    }
+    const CallbackRecorder::UnrelatedFocusChangedCallback &callback =
+        state.unrelatedFocusChangedCallbacks[index];
+    out << "{\"classification\":" << json_quote("unrelated-global-focus")
+        << ",\"eventId\":" << kAutomationFocusChangedEventId
+        << ",\"callbackApi\":" << json_quote(kFocusCallback)
+        << ",\"registrationApi\":" << json_quote(kFocusApi)
+        << ",\"senderAutomationId\":"
+        << json_string_or_null(callback.senderAutomationIdPresent,
+                               callback.senderAutomationId)
+        << ",\"senderName\":"
+        << json_string_or_null(callback.senderNamePresent,
+                               callback.senderName)
+        << ",\"callbackHr\":" << json_quote("S_OK")
+        << ",\"senderAutomationIdHr\":"
+        << json_quote(callback.senderAutomationIdHr)
+        << ",\"senderNameHr\":" << json_quote(callback.senderNameHr)
+        << "}";
   }
   out << "],\n"
       << "  \"clientStatus\":" << json_quote(state.clientStatus) << ",\n"
@@ -1194,6 +1247,8 @@ int main(int argc, char **argv) {
     state.focusChangedWrites = recorder.focusChangedWrites;
     state.focusStatePropertyWrites = recorder.focusStatePropertyWrites;
     state.callbackErrors = recorder.errors;
+    state.unrelatedFocusChangedCallbacks =
+        recorder.unrelatedFocusChangedCallbacks;
   };
   auto fail_before_registration = [&](const std::string &stage,
                                       const std::string &reason) -> int {

@@ -29,6 +29,7 @@ import {
   callbackLines,
   makeClientResult,
   makeHostResult,
+  unrelatedFocusCallback,
 } from "./windows-delivery-fixture.mjs";
 
 const validatorScript = resolve(
@@ -81,6 +82,37 @@ test("positive passed report with only focus-changed and notification callbacks 
   assert.equal(assembled.report.observation.focusStatePropertyDeliveredObserved, false);
   assert.equal(assembled.report.claims.providerRaisedFocusStateObserved, false);
   assert.equal(assembled.report.deliveredEvents.focus.focusStateProperty.count, 0);
+});
+
+test("passed report accepts delivered focus-state with an unrelated global focus callback", () => {
+  const channels = ["notification", FOCUS_STATE_PROPERTY_CHANNEL];
+  const unrelated = unrelatedFocusCallback();
+  const assembled = buildFixtureReport({
+    clientResult: makeClientResult({
+      channels,
+      registeredChannels: ["notification", "focusChanged", FOCUS_STATE_PROPERTY_CHANNEL],
+      unrelatedFocusChangedCallbacks: [unrelated],
+    }),
+    callbacksContent: callbackLines(channels),
+  });
+  assert.equal(assembled.valid, true, assembled.errors.join("; "));
+  const validation = validateDeliveryReport(assembled.report);
+  assert.equal(validation.valid, true, validation.errors.join("; "));
+  assert.equal(assembled.report.status, "passed");
+  assert.deepEqual(assembled.report.callbacks.callbackCounts, {
+    notification: 1,
+    focusChanged: 0,
+    focusStateProperty: 1,
+  });
+  assert.deepEqual(
+    assembled.report.callbacks.unrelatedFocusChangedCallbacks,
+    [unrelated],
+  );
+  assert.equal(assembled.report.observation.focusChangedDeliveredObserved, false);
+  assert.equal(assembled.report.observation.focusStatePropertyDeliveredObserved, true);
+  assert.equal(assembled.report.observation.focusDeliveredObserved, true);
+  assert.equal(assembled.report.claims.focusDeliveredObserved, true);
+  assert.equal(assembled.report.claims.providerRaisedFocusStateObserved, true);
 });
 
 test("positive partial notification-only report keeps all claims false and skip boundary", () => {
@@ -213,6 +245,40 @@ test("missing, duplicate, malformed, wrong payload, and extra callback fields fa
   assert.equal(duplicateAssembled.valid, false);
   assert.equal(duplicateAssembled.report.status, "failed");
   assert.match(duplicateAssembled.errors.join("; "), /duplicate/);
+});
+
+test("unrelated focus diagnostics cannot misclassify Sun focus callbacks or wrong event ids", () => {
+  const channels = ["notification", FOCUS_STATE_PROPERTY_CHANNEL];
+  const misclassified = buildFixtureReport({
+    clientResult: makeClientResult({
+      channels,
+      registeredChannels: ["notification", "focusChanged", FOCUS_STATE_PROPERTY_CHANNEL],
+      unrelatedFocusChangedCallbacks: [
+        unrelatedFocusCallback({
+          senderAutomationId: "focus-target",
+          senderName: "Focus target",
+        }),
+      ],
+    }),
+    callbacksContent: callbackLines(channels),
+  });
+  assert.equal(misclassified.valid, false);
+  assert.equal(misclassified.report.status, "failed");
+  assert.match(misclassified.errors.join("; "), /must not classify the Sun focus target as unrelated/);
+
+  const wrongEventId = buildFixtureReport({
+    clientResult: makeClientResult({
+      channels,
+      registeredChannels: ["notification", "focusChanged", FOCUS_STATE_PROPERTY_CHANNEL],
+      unrelatedFocusChangedCallbacks: [
+        { ...unrelatedFocusCallback(), eventId: 20010 },
+      ],
+    }),
+    callbacksContent: callbackLines(channels),
+  });
+  assert.equal(wrongEventId.valid, false);
+  assert.equal(wrongEventId.report.status, "failed");
+  assert.match(wrongEventId.errors.join("; "), /eventId.*must be 20005/);
 });
 
 function sanitizeCallback(callback) {

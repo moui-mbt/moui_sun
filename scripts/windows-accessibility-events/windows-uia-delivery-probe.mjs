@@ -323,6 +323,13 @@ function buildCallbacks(parsedCallbacks, clientResult) {
     notification,
     focusChanged,
     focusStateProperty,
+    unrelatedFocusChangedCallbacks: Array.isArray(
+      client.unrelatedFocusChangedCallbacks,
+    )
+      ? client.unrelatedFocusChangedCallbacks.map(callback => ({
+          ...callback,
+        }))
+      : [],
     callbackCounts: counts,
     callbackWrites: { ...counts },
     callbackErrors: Array.isArray(client.callbackErrors)
@@ -498,6 +505,9 @@ function collectCrossCheckErrors({
       clientResult.callbackErrors.length !== 0 ||
       callbackErrors.length !== 0) {
     add("callback errors were recorded by the separate client");
+  }
+  if (!Array.isArray(clientResult.unrelatedFocusChangedCallbacks)) {
+    add("client unrelated focus callback diagnostics are missing");
   }
   for (const channel of ["notification", "focusChanged", "focusStateProperty"]) {
     if (clientResult.callbackCounts?.[channel] !== callbackCounts[channel] ||

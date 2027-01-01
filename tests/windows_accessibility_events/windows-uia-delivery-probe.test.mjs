@@ -10,6 +10,7 @@ import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { test } from "node:test";
 import {
+  FOCUS_STATE_PROPERTY_CHANNEL,
   HOST_READY_KIND,
 } from "../../scripts/windows-accessibility-events/windows-uia-delivery-report-schema.mjs";
 import {
@@ -25,6 +26,7 @@ import {
   callbackLines,
   makeClientResult,
   makeHostResult,
+  unrelatedFocusCallback,
 } from "./windows-delivery-fixture.mjs";
 
 function argValue(args, key) {
@@ -59,6 +61,7 @@ function makeMockSpawn({
   hostTimeout = false,
   treeRevisionBySession = [7, 7],
   hostResultMarker = "REGISTERED",
+  clientResultOptions = {},
 } = {}) {
   let hostIndex = 0;
   let clientIndex = 0;
@@ -154,6 +157,7 @@ function makeMockSpawn({
         hostHwndHex: hwndHex,
         hostHwndDecimal: hwndDecimal,
         markerContent: "REGISTERED",
+        ...clientResultOptions,
       }));
       setTimeout(() => child.emit("exit", clientExitCode, null), 5);
     };
@@ -245,6 +249,51 @@ test("runner orchestrates host and separate client, waits registration, and acce
   assert.ok(existsSync(join(outDir, "repeat-report.json")));
   assert.ok(existsSync(join(outDir, "summary.json")));
   assert.equal(validateDeliveryReport(result.reports[0]).valid, true);
+});
+
+test("runner accepts delivered notification and focus-state with unrelated global focus diagnostics", async () => {
+  const outDir = mkdtempSync(join(tmpdir(), "windows-uia-runner-focus-state-"));
+  const { hostBinary, clientBinary } = makeFakeBinaries();
+  const channels = ["notification", FOCUS_STATE_PROPERTY_CHANNEL];
+  const unrelated = unrelatedFocusCallback();
+  const result = await runWindowsDeliveryProbe({
+    outDir,
+    hostPlatform: "windows",
+    hostBinary,
+    clientBinary,
+    baseRunId: "focus-state-run",
+    now: () => "2026-01-01T00:00:00.000Z",
+    spawnChild: makeMockSpawn({
+      callbackContent: callbackLines(channels),
+      clientResultOptions: {
+        channels,
+        registeredChannels: [
+          "notification",
+          "focusChanged",
+          FOCUS_STATE_PROPERTY_CHANNEL,
+        ],
+        unrelatedFocusChangedCallbacks: [unrelated],
+      },
+    }),
+  });
+  assert.equal(result.status, "passed", result.summary.validationErrors.join("; "));
+  assert.equal(result.exitCode, 0);
+  assert.equal(result.summary.repeatStable, true);
+  for (const report of result.reports) {
+    assert.equal(report.status, "passed");
+    assert.deepEqual(report.callbacks.callbackCounts, {
+      notification: 1,
+      focusChanged: 0,
+      focusStateProperty: 1,
+    });
+    assert.deepEqual(report.callbacks.unrelatedFocusChangedCallbacks, [unrelated]);
+    assert.equal(report.observation.focusChangedDeliveredObserved, false);
+    assert.equal(report.observation.focusStatePropertyDeliveredObserved, true);
+  }
+  assert.equal(
+    normalizedReportBytes(result.reports[0]),
+    normalizedReportBytes(result.reports[1]),
+  );
 });
 
 test("runner fails closed on nonzero client exit and malformed host result", async () => {
