@@ -1,7 +1,7 @@
 ///|
 test "shared GPU proof contract covers every supported visual command family" {
   let features = sun_gpu_proof_features()
-  assert_eq(features.length(), 16)
+  assert_eq(features.length(), 17)
   let ids = features.map(feature => feature.id)
   assert_true(ids.contains("fill_rect"))
   assert_true(ids.contains("fill_rounded_rect"))
@@ -16,6 +16,7 @@ test "shared GPU proof contract covers every supported visual command family" {
   assert_true(ids.contains("rect_clip"))
   assert_true(ids.contains("clip_under_transform"))
   assert_true(ids.contains("affine_transform"))
+  assert_true(ids.contains("affine_rotation_skew_rect"))
   assert_true(ids.contains("opacity_nested"))
   assert_true(ids.contains("nested_opacity_transform"))
   assert_true(ids.contains("shadow"))
@@ -24,6 +25,144 @@ test "shared GPU proof contract covers every supported visual command family" {
     assert_true(feature.probes.length() > 0)
     assert_eq(feature.width, 64)
     assert_eq(feature.height, 64)
+  }
+}
+
+///|
+test "affine rotation skew proof pins exact axis-aligned FillRect geometry" {
+  let fixtures = sun_gpu_proof_features().filter(feature => {
+    feature.id == "affine_rotation_skew_rect"
+  })
+  assert_eq(fixtures.length(), 1)
+  let feature = fixtures[0]
+  assert_eq(feature.width, 64)
+  assert_eq(feature.height, 64)
+  assert_eq(feature.clear, @core.Color::white())
+  assert_eq(feature.commands.length(), 11)
+  assert_eq(feature.probes.length(), 11)
+
+  match feature.commands[1] {
+    PushTransform(transform) => {
+      assert_eq(transform.a, 0.8)
+      assert_eq(transform.b, 0.6)
+      assert_eq(transform.c, -0.6)
+      assert_eq(transform.d, 0.8)
+      assert_eq(transform.tx, 20.0)
+      assert_eq(transform.ty, 8.0)
+    }
+    _ => fail("second command must push the rigid rotation")
+  }
+  match feature.commands[2] {
+    FillRect(rect, color) => {
+      assert_eq(rect.origin.x, 0.0)
+      assert_eq(rect.origin.y, 0.0)
+      assert_eq(rect.size.width, 20.0)
+      assert_eq(rect.size.height, 10.0)
+      assert_eq(color, @core.Color::rgba(r=1.0, g=0.0, b=0.0, a=1.0))
+    }
+    _ => fail("third command must fill the rotated red rect")
+  }
+  match feature.commands[4] {
+    PushTransform(transform) => {
+      assert_eq(transform.a, 1.0)
+      assert_eq(transform.b, 0.5)
+      assert_eq(transform.c, 0.0)
+      assert_eq(transform.d, 1.0)
+      assert_eq(transform.tx, 4.0)
+      assert_eq(transform.ty, 40.0)
+    }
+    _ => fail("fifth command must push the skew")
+  }
+  match feature.commands[5] {
+    FillRect(rect, color) => {
+      assert_eq(rect.origin.x, 0.0)
+      assert_eq(rect.origin.y, 0.0)
+      assert_eq(rect.size.width, 16.0)
+      assert_eq(rect.size.height, 6.0)
+      assert_eq(color, @core.Color::rgba(r=0.0, g=1.0, b=0.0, a=1.0))
+    }
+    _ => fail("sixth command must fill the skewed green rect")
+  }
+  match feature.commands[7] {
+    PushTransform(transform) => {
+      assert_eq(transform.a, 2.0)
+      assert_eq(transform.b, 0.0)
+      assert_eq(transform.c, 0.0)
+      assert_eq(transform.d, 3.0)
+      assert_eq(transform.tx, 40.0)
+      assert_eq(transform.ty, 4.0)
+    }
+    _ => fail("eighth command must push the non-uniform scale")
+  }
+  match feature.commands[8] {
+    FillRect(rect, color) => {
+      assert_eq(rect.origin.x, 0.0)
+      assert_eq(rect.origin.y, 0.0)
+      assert_eq(rect.size.width, 6.0)
+      assert_eq(rect.size.height, 4.0)
+      assert_eq(color, @core.Color::rgba(r=0.0, g=0.0, b=1.0, a=1.0))
+    }
+    _ => fail("ninth command must fill the scaled blue rect")
+  }
+  match feature.commands[10] {
+    FillRect(rect, color) => {
+      assert_eq(rect.origin.x, 56.0)
+      assert_eq(rect.origin.y, 40.0)
+      assert_eq(rect.size.width, 4.0)
+      assert_eq(rect.size.height, 4.0)
+      assert_eq(color, @core.Color::rgba(r=0.0, g=1.0, b=0.0, a=1.0))
+    }
+    _ => fail("final command must fill the restored green rect")
+  }
+
+  let transform_count = feature.commands
+    .filter(command => command is PushTransform(_))
+    .length()
+  let pop_count = feature.commands
+    .filter(command => command is PopTransform)
+    .length()
+  let fill_rect_count = feature.commands
+    .filter(command => command is FillRect(_, _))
+    .length()
+  assert_eq(transform_count, 3)
+  assert_eq(pop_count, 3)
+  assert_eq(fill_rect_count, 4)
+
+  let labels = feature.probes.map(probe => probe.label)
+  for
+    label in [
+      "rotation centre red", "rotation second red", "rotation bounding-box corner clear",
+      "rotation outside clear", "skew centre green", "skew untransformed corner clear",
+      "skew outside clear", "nonuniform scale blue discriminator", "nonuniform scale blue",
+      "nonuniform scale outside clear", "popped transform restore green",
+    ] {
+    assert_true(labels.contains(label))
+  }
+
+  let probes = feature.probes
+  let expected = [
+    (25, 18, 255, 0, 0),
+    (29, 21, 255, 0, 0),
+    (15, 9, 255, 255, 255),
+    (30, 10, 255, 255, 255),
+    (12, 47, 0, 255, 0),
+    (18, 41, 255, 255, 255),
+    (24, 48, 255, 255, 255),
+    (46, 14, 0, 0, 255),
+    (43, 6, 0, 0, 255),
+    (54, 10, 255, 255, 255),
+    (58, 42, 0, 255, 0),
+  ]
+  assert_eq(probes.length(), expected.length())
+  for index, (x, y, red, green, blue) in expected {
+    let probe = probes[index]
+    assert_eq(probe.x, x)
+    assert_eq(probe.y, y)
+    assert_eq(probe.red, red)
+    assert_eq(probe.green, green)
+    assert_eq(probe.blue, blue)
+    assert_eq(probe.alpha, 255)
+    assert_eq(probe.tolerance, 8)
   }
 }
 

@@ -143,6 +143,16 @@ test "D3D12 rejects strokes because only the fills are in the proven subset" {
 }
 
 ///|
+test "D3D12 gate accepts the shared rotated, skewed, and non-uniform FillRect fixture" {
+  let fixtures = @proof.sun_gpu_proof_features().filter(feature => {
+    feature.id == "affine_rotation_skew_rect"
+  })
+  assert_eq(fixtures.length(), 1)
+  assert_eq(fixtures[0].probes.length(), 11)
+  assert_true(@d3d12.d3d12_commands_supported(fixtures[0].commands))
+}
+
+///|
 test "D3D12 capability rows keep the public sun-raster identity" {
   let capabilities = @d3d12.sun_d3d12_feature_capabilities()
   assert_true(capabilities.length() > 0)

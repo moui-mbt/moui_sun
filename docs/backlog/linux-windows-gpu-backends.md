@@ -88,13 +88,18 @@ hardware and the existing MoUI native-surface capability.
   NDK system libraries; macOS and Windows link a portable typed-failure shim.
 - `moui_sun_renderer/gpu_proof_contract` is native-only and defines the shared
   command fixtures and representative pixel probes consumed by Vulkan, GLES,
-  and D3D12 proof entry points. It defines 19 shared fixtures: 15 visual
+  and D3D12 proof entry points. It defines 20 shared fixtures: 16 visual
   command fixtures
   (`fill_rect`, `fill_rounded_rect`, solid/linear/radial rounded fill brushes,
   `stroke_rect`, `stroke_rounded_rect`, solid/linear/radial rounded brush
   strokes, `rect_clip`, `clip_under_transform`, `affine_transform`,
-  `opacity_nested`, and `nested_opacity_transform`), `shadow`,
+  `affine_rotation_skew_rect`, `opacity_nested`, and
+  `nested_opacity_transform`), `shadow`,
   `draw_image_stretch`, `draw_image_two_stretch`, and `texture_composite`.
+  The new 64x64 fixture proves axis-aligned `FillRect` geometry under rigid
+  rotation, skew, and non-uniform scale plus a popped untransformed restore;
+  its 11 exact-coordinate probes distinguish the affine quads from an
+  axis-aligned bounding box, an untransformed rect, and a uniform 2x scale.
   The single-image fixture decodes the four-quadrant PNG into one texture and
   proves 256 non-clear pixels and repeat-identical FNV-1a64 checksum
   `10335227934734836773`. The bounded two-image fixture decodes two distinct
@@ -224,14 +229,27 @@ hardware and the existing MoUI native-surface capability.
   (portable shim)` with boundary `offscreen-d3d12-not-run-on-host`; PR CI run
   `52866660871` (Windows job `163661522973`, artifact `18289495653`) separately
   observed both image fixtures repeat-identically on Windows WARP.
+- On 2027-01-02, local llvmpipe reruns on the same host and boundaries observed
+  21 Vulkan features (20 shared plus `push_filter_blur`) and 20 GLES shared
+  features, all repeat-identical. `affine_rotation_skew_rect` passed all 11
+  probes with 456 non-clear pixels and FNV-1a64 `9167687498005020349` on both
+  software adapters, matching across the two simultaneous observations. The
+  legacy proof checksum and existing feature checksums remained unchanged.
+  D3D12 gate-accepts the fixture and runs the same two-render, probe, counter,
+  and checksum assertions when an adapter exists; Windows runtime observation
+  of the new fixture remains pending, and the Linux portable shim emitted
+  `SKIP: D3D12 loader or shader compiler missing: D3D12 loader missing (portable shim)`.
 - The Vulkan command gate accepts clear, rect/stroke, rounded rect/stroke, and
   solid and two-stop linear/radial brush commands; `StopsGradient` multi-stop
   and conic payloads are rejected to CPU once. The deterministic proof verifies
   clear, rect, rounded rect, and linear-gradient pixels, while the shared
   fixtures prove strokes, nested rectangular clips, clip under transform,
-  affine transform, nested opacity, nested opacity under transform, bounded
+  affine transform, rigid rotation/skew/non-uniform-scale rectangle geometry
+  and popped restore, nested opacity, nested opacity under transform, bounded
   one- and two-image public `DrawImage` frames, and the proof-only RGBA8
-  texture/composite path. Images beyond two, duplicate/identical or
+  texture/composite path. Length-valued rounded-rect/stroke/shadow geometry
+  under rotated/skewed/non-uniform transforms and layer/filter/path
+  interactions remain unproven. Images beyond two, duplicate/identical or
   missing/undecodable sources, malformed wire records, text, paths, layers,
   non-blur filters, shader effects, rounded/path clips, platform-view pixels,
   and overlays remain CPU-only.
@@ -356,7 +374,7 @@ hardware and the existing MoUI native-surface capability.
 
 The implementation, selection, fallback, provider-boundary, offscreen smoke,
 and native-window presentation criteria are represented by the checked-in
-tests, including the 19-fixture shared proof (15 visual fixtures, `shadow`,
+tests, including the 20-fixture shared proof (16 visual fixtures, `shadow`,
 bounded one- and two-image public `DrawImage`, and internal texture/composite),
 GLES/Android compile/link evidence, D3D12 Windows WARP offscreen
 evidence for the legacy proof plus the historical 11 accepted shared scenes,

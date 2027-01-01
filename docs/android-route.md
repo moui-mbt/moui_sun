@@ -501,9 +501,10 @@ runtime evidence, hardware-GPU timing, or per-capability parity.
 
 The GLES proof is the deterministic 64x32 scene used by `tests/gles_smoke`:
 clear, filled rect, rounded rect, two-stop linear gradient, and two-stop radial
-gradient, plus the current 19-fixture shared pass (15 visual command fixtures,
+gradient, plus the current 20-fixture shared pass (16 visual command fixtures,
 `shadow`, bounded `draw_image_stretch` and `draw_image_two_stretch`, and the
-proof-only RGBA8 texture/composite path), rendered twice through the system
+proof-only RGBA8 texture/composite path, including the shared-contract-only
+`affine_rotation_skew_rect` fixture), rendered twice through the system
 EGL/GLES route with byte-identical pixels and equal FNV-1a64 checksums when
 available.
 

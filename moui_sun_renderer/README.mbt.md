@@ -33,12 +33,16 @@ scene. Its command gate accepts clear, rect, rounded-rect and brush fills plus
 the rectangular clip/transform/opacity scope stack and `DrawShadow` (one
 mode-2 quad with a Gaussian tail over the inner rounded-rect distance field),
 with brush fills limited to solid or two-stop linear/radial payloads. Its
-shared proof pass consumes 19 backend-neutral fixtures (15 visual command
+shared proof pass consumes 20 backend-neutral fixtures (16 visual command
 fixtures, `shadow`, the bounded one- and two-image public `DrawImage` fixtures,
 and the internal proof-only RGBA8 texture/composite case): the five stroke
 fixtures report CPU fallback, while the five fills, rectangular
 clip/transform/opacity, `shadow`, both image fixtures, and texture fixtures
-are gate-accepted. The current D3D12 implementation supports bounded frames
+are gate-accepted. The new `affine_rotation_skew_rect` fixture is gate-accepted
+and exercises rigid rotation, skew, non-uniform scale, outside-clear
+discriminators, and a popped untransformed restore; its Windows runtime
+observation remains pending, while this Linux host emits an explicit D3D12
+loader SKIP. The current D3D12 implementation supports bounded frames
 of one or two distinct decoded RGBA8 images in slots 0/1; the single-image
 fixture was observed on WARP in Windows CI run `52182382860` (job
 `161362664626`, checksum `10335227934734836773`, 256 non-clear pixels), and
@@ -60,12 +64,17 @@ from the shared 76-byte visual wire geometry, and reads back with
 `glReadPixels`; Linux resolves the loader dynamically, Android links NDK system
 libraries, and macOS/Windows use a typed loader-missing shim. The evidenced
 pixels cover clear, rect, rounded rect, and two-stop linear/radial gradients on
-the deterministic 64x32 legacy proof scene plus 19 shared backend-neutral
-fixtures (15 visual command fixtures, `shadow`, both bounded public `DrawImage`
+the deterministic 64x32 legacy proof scene plus 20 shared backend-neutral
+fixtures (16 visual command fixtures, `shadow`, both bounded public `DrawImage`
 fixtures, and the proof-only RGBA8 texture/composite case). Bounded frames of
 one or two distinct decoded RGBA8 images are implemented and pass
 repeat-identically on llvmpipe; the single-image scene remains byte-identical
-to its prior proof. StopsGradient multi-stop/conic brushes, frames beyond two
+to its prior proof. The new `affine_rotation_skew_rect` fixture proves
+axis-aligned `FillRect` geometry under rigid rotation, skew, and non-uniform
+scale, with 11 probes and repeat-identical FNV-1a64 `9167687498005020349`
+(456 non-clear pixels) on local llvmpipe under
+`offscreen-gles-not-physical-desktop-L3`. StopsGradient multi-stop/conic
+brushes, frames beyond two
 images, missing/undecodable or duplicate sources, text, paths, layers, filters,
 shader effects, rounded/path clips, platform views, and overlays route to the
 CPU companion.

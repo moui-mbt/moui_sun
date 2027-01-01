@@ -16,6 +16,7 @@ export const sharedGpuProofFeatureIds = Object.freeze([
   "rect_clip",
   "clip_under_transform",
   "affine_transform",
+  "affine_rotation_skew_rect",
   "opacity_nested",
   "nested_opacity_transform",
   "shadow",
@@ -34,6 +35,12 @@ const imageFeatureExpectations = Object.freeze({
     imageCount: 2,
     slotCount: 2,
     probeCount: 6,
+  }),
+});
+
+const probeFeatureExpectations = Object.freeze({
+  affine_rotation_skew_rect: Object.freeze({
+    probeCount: 11,
   }),
 });
 
@@ -137,7 +144,7 @@ export function expectedFeatureStatuses(backend) {
 export function parseGpuFeatureLines(output, backend) {
   const prefix = `MoUI ${backend} feature: `;
   const passedPattern =
-    /^id=([a-z0-9_]+) status=passed non_clear=(\d+) fnv1a64_a=(\d+) fnv1a64_b=(\d+) repeat_identical=(true|false)(?: image_count=(\d+) slot_count=(\d+) probe_count=(\d+))?$/;
+    /^id=([a-z0-9_]+) status=passed non_clear=(\d+) fnv1a64_a=(\d+) fnv1a64_b=(\d+) repeat_identical=(true|false)(?: probe_count=(\d+)| image_count=(\d+) slot_count=(\d+) probe_count=(\d+))?$/;
   const rejectedPattern =
     /^id=([a-z0-9_]+) status=gate-rejected-cpu-fallback$/;
   const features = [];
@@ -153,7 +160,8 @@ export function parseGpuFeatureLines(output, backend) {
     let feature = null;
     const passed = body.match(passedPattern);
     if (passed) {
-      const hasImageMetadata = passed[6] !== undefined;
+      const hasStandaloneProbeCount = passed[6] !== undefined;
+      const hasImageMetadata = passed[7] !== undefined;
       feature = {
         id: passed[1],
         status: "passed",
@@ -161,9 +169,13 @@ export function parseGpuFeatureLines(output, backend) {
         fnv1a64: passed[3],
         repeatFnv1a64: passed[4],
         repeatStable: passed[5] === "true",
-        imageCount: hasImageMetadata ? Number(passed[6]) : null,
-        slotCount: hasImageMetadata ? Number(passed[7]) : null,
-        probeCount: hasImageMetadata ? Number(passed[8]) : null,
+        imageCount: hasImageMetadata ? Number(passed[7]) : null,
+        slotCount: hasImageMetadata ? Number(passed[8]) : null,
+        probeCount: hasStandaloneProbeCount
+          ? Number(passed[6])
+          : hasImageMetadata
+            ? Number(passed[9])
+            : null,
       };
     } else {
       const rejected = body.match(rejectedPattern);
@@ -257,21 +269,34 @@ export function validateFeatureEntry(backend, feature) {
   if (feature.repeatStable !== true) {
     return `${backend} feature ${feature.id} repeat checksum was not stable`;
   }
-  const expected = imageFeatureExpectations[feature.id] ?? null;
-  if (!expected) {
+  const imageExpected = imageFeatureExpectations[feature.id] ?? null;
+  const probeExpected = probeFeatureExpectations[feature.id] ?? null;
+  if (imageExpected) {
     for (const key of ["imageCount", "slotCount", "probeCount"]) {
-      if (feature[key] !== null) {
-        return `${backend} non-image feature ${feature.id} must not carry ${key}`;
+      if (
+        !Number.isInteger(feature[key]) ||
+        feature[key] !== imageExpected[key]
+      ) {
+        return `${backend} image feature ${feature.id} ${key} must be ${imageExpected[key]}, got ${JSON.stringify(feature[key])}`;
       }
     }
     return null;
   }
-  for (const key of ["imageCount", "slotCount", "probeCount"]) {
+  if (probeExpected) {
+    if (feature.imageCount !== null || feature.slotCount !== null) {
+      return `${backend} probe-only feature ${feature.id} must not carry imageCount or slotCount`;
+    }
     if (
-      !Number.isInteger(feature[key]) ||
-      feature[key] !== expected[key]
+      !Number.isInteger(feature.probeCount) ||
+      feature.probeCount !== probeExpected.probeCount
     ) {
-      return `${backend} image feature ${feature.id} ${key} must be ${expected[key]}, got ${JSON.stringify(feature[key])}`;
+      return `${backend} feature ${feature.id} probeCount must be ${probeExpected.probeCount}, got ${JSON.stringify(feature.probeCount)}`;
+    }
+    return null;
+  }
+  for (const key of ["imageCount", "slotCount", "probeCount"]) {
+    if (feature[key] !== null) {
+      return `${backend} non-image feature ${feature.id} must not carry ${key}`;
     }
   }
   return null;

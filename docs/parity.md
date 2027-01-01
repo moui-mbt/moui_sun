@@ -111,9 +111,10 @@ on Windows WARP in PR CI run `52866660871` (Windows job `163661522973`, artifact
 `18289495653`, with checksums and counters recorded below). Text, atlas/cache
 lifecycle, async image delivery, transformed texture draws, paths, layers, filters,
 shader effects, rounded/path clips, platform views, overlays,
-rotated/skewed/non-uniform transforms, layer-group opacity, physical-desktop
-L3, real-display resize/present timing, and physical GPU hardware remain
-explicit Vulkan gaps.
+length-valued rotated/skewed/non-uniform rounded-rect/stroke/shadow semantics,
+layer/filter/path interactions, layer-group opacity, physical-desktop L3,
+real-display resize/present timing, and physical GPU hardware remain explicit
+Vulkan gaps.
 
 GLES is likewise recorded separately under `glesEvidence` with the shared
 `gpu-proof-contract` and `gles-proof` evidence. It cites `gles-proof` only on
@@ -510,11 +511,12 @@ node --test scripts/gpu-presentation-report.test.mjs
 context, paints a deterministic 32x32 scene with a clear, red rect, blue rounded
 rect, and red-to-blue gradient, then checks representative pixels. It also
 consumes the backend-neutral `moui_sun_renderer/gpu_proof_contract` fixtures:
-19 shared fixtures: the 15 visual command fixtures (`fill_rect`,
+20 shared fixtures: the 16 visual command fixtures (`fill_rect`,
 `fill_rounded_rect`, `fill_rounded_rect_brush_solid`/`_linear`/`_radial`,
 `stroke_rect`, `stroke_rounded_rect`, `stroke_rounded_rect_brush_solid`/
 `_linear`/`_radial`, `rect_clip`, `clip_under_transform`, `affine_transform`,
-`opacity_nested`, and `nested_opacity_transform`), `shadow`, the bounded public
+`affine_rotation_skew_rect`, `opacity_nested`, and
+`nested_opacity_transform`), `shadow`, the bounded public
 `draw_image_stretch` and `draw_image_two_stretch` fixtures, and the internal
 `texture_composite` proof. The texture fixture uploads a deterministic 4x4 RGBA8
 quadrant pattern, composites it at 0.5 opacity over the offscreen target, and
@@ -539,10 +541,15 @@ fixture), and the bounded image fixtures: `draw_image_stretch` at 256
 non-clear pixels / FNV-1a64 `10335227934734836773` with counters `1/1/5`, and
 `draw_image_two_stretch` at 384 non-clear pixels / FNV-1a64
 `2217747097984697381` with counters `2/2/6`; both checksums match the GLES
-run. These are offscreen-only runtime results, not physical-desktop L3, CPU
-pixel parity, or physical GPU hardware. The separate X11 native-window
-presentation route uses `VkSurfaceKHR`/`VkSwapchainKHR` and is recorded under
-`vulkanEvidence.presentationObservation`.
+run. On 2027-01-02, a local llvmpipe rerun observed 21 repeat-identical
+features (the 20 shared fixtures plus the Vulkan-only `push_filter_blur`)
+under the same boundary. The new `affine_rotation_skew_rect` fixture passed
+all 11 probes with 456 non-clear pixels and repeat-identical FNV-1a64
+`9167687498005020349`; the legacy proof checksum and existing feature
+checksums remained unchanged. These are offscreen-only runtime results, not
+physical-desktop L3, CPU pixel parity, or physical GPU hardware. The separate
+X11 native-window presentation route uses `VkSurfaceKHR`/`VkSwapchainKHR` and
+is recorded under `vulkanEvidence.presentationObservation`.
 
 Historical merged-main CI run `50534867927` observed Linux Vulkan package `6/6`
 while the offscreen smoke skipped because no usable physical device was present.
@@ -677,13 +684,18 @@ fixtures, affine transform, two nested-opacity fixtures, and
 rectangular clip, affine transform, nested opacity, and internal proof-only
 RGBA8 texture/composite path were gate-accepted and ran on Windows CI run
 `50534867927` with repeat-identical checksums matching GLES. The current tree
-extends the shared pass to 19 fixtures (the 15 visual fixtures, `shadow`,
+extends the shared pass to 20 fixtures (the 16 visual fixtures, `shadow`,
 `draw_image_stretch`, `draw_image_two_stretch`, and `texture_composite`) and
 accepts bounded one- or two-image public `DrawImage` frames; the two-image
 fixture was observed repeat-identically on Windows WARP in PR CI run
-`52866660871`, job `163661522973`, artifact `18289495653`. Pre-device tests validate
-the gate, bounded image count, malformed wire records, and invalid-size
-rejection.
+`52866660871`, job `163661522973`, artifact `18289495653`. The D3D12 gate also
+accepts the new `affine_rotation_skew_rect` fixture, which renders twice with
+11 probes, outside-clear and restored-pop checks, non-clear pixels, and
+repeat-identical FNV-1a64 output when an adapter is present; Windows runtime
+observation of that fixture remains pending, while this Linux host emits
+`SKIP: D3D12 loader or shader compiler missing: D3D12 loader missing (portable shim)`.
+Pre-device tests validate the gate, bounded image count, malformed wire
+records, and invalid-size rejection.
 
 `scripts/run-d3d12-smoke.mjs` writes `artifacts/d3d12-smoke/report.json` and
 requires an observed WARP boundary
@@ -815,10 +827,10 @@ than adding a second renderer. `tests/gles_smoke` renders a 64x32 scene with a
 white clear, red axis-aligned rect, blue rounded rect, red-to-blue two-stop
 linear gradient rounded rect, and green-to-black two-stop radial gradient
 rounded rect. It also consumes the same backend-neutral
-`moui_sun_renderer/gpu_proof_contract` fixtures as Vulkan: the 15 visual
-command fixtures, `shadow`, bounded `draw_image_stretch` and
-`draw_image_two_stretch`, and the deterministic RGBA8 upload/composite and
-clipped-composite scene. It checks
+`moui_sun_renderer/gpu_proof_contract` fixtures as Vulkan: 16 visual command
+fixtures, `shadow`, bounded `draw_image_stretch` and `draw_image_two_stretch`,
+and the deterministic RGBA8 upload/composite and clipped-composite scene. The
+new visual fixture is `affine_rotation_skew_rect`. It checks
 representative pixels, renders twice, and requires byte-identical pixels and
 equal FNV-1a64 checksums when GLES is available. `scripts/run-gles-smoke.mjs`
 writes `artifacts/gles-smoke/report.json` with the driver/renderer/version/API
@@ -828,6 +840,14 @@ evidence boundary. The wrapper defaults to
 report or checksum mismatch, and accepts only
 `offscreen-gles-not-physical-desktop-L3` or
 `offscreen-gles-android-host-sim` as boundaries.
+
+On 2027-01-02, a local llvmpipe GLES offscreen run under
+`offscreen-gles-not-physical-desktop-L3` observed 20 repeat-identical shared
+features. `affine_rotation_skew_rect` passed all 11 probes with 456 non-clear
+pixels and repeat-identical FNV-1a64 `9167687498005020349`, matching the
+simultaneous local Vulkan observation across the two software adapters; the
+legacy proof checksum and existing feature checksums remained unchanged. This
+is not physical-desktop L3, physical GPU hardware, or CPU pixel parity.
 
 Historical local Linux llvmpipe GLES evidence observed vendor `Mesa`, renderer
 `llvmpipe (LLVM 20.1.2, 256 bits)`, version

@@ -86,15 +86,18 @@ over the inner rounded-rect distance field), and the rectangular
 clip/transform/opacity scope stack, but only when brush payloads are
 solid or two-stop linear/radial. Multi-stop linear/radial and conic
 `StopsGradient` payloads are rejected by the gate. The current proof verifies
-clear, rect, rounded rect, and gradient pixels, plus 19 shared backend-neutral
-fixtures (15 visual command fixtures, `shadow`, bounded public
+clear, rect, rounded rect, and gradient pixels, plus 20 shared backend-neutral
+fixtures (16 visual command fixtures, `shadow`, bounded public
 `draw_image_stretch` and `draw_image_two_stretch`, and an internal proof-only
 RGBA8 texture upload/composite fixture with a clipped case).
 Every fixture checks representative pixels and repeats twice for byte-identical
 pixels and equal FNV-1a64 checksums. Clip, transform, and opacity stay partial
-because rounded/path clips and rotated/skewed/non-uniform transforms,
-layer-group opacity, and CPU parity remain gaps. Geometry comes from the same
-visual wire format as the Metal backend.
+because rounded/path clips, length-valued rotated/skewed/non-uniform
+rounded-rect/stroke/shadow semantics, layer/filter/path interactions,
+layer-group opacity, and CPU parity remain gaps; the shared
+`affine_rotation_skew_rect` fixture proves axis-aligned `FillRect` geometry
+under rigid rotation, skew, and non-uniform scale plus a popped untransformed
+restore. Geometry comes from the same visual wire format as the Metal backend.
 
 Bounded public `DrawImage` frames carry one or two distinct decoded RGBA8
 images ordered into explicit native texture slots 0 and 1; each run binds its
@@ -117,12 +120,16 @@ llvmpipe (`LLVM 20.1.2, 256 bits`) with driver `104865800` and API `1.4.318`
 reported 460 non-clear legacy pixels at FNV-1a64 `6107042109939097997`; the
 repeat-identical shared checksums are recorded in `matrix.json`
 `vulkanEvidence.localLlvmPipeRun` (historical 16-feature tree). A 2026-12-31
-current-tree local rerun under `offscreen-vulkan-proof-not-physical-desktop-L3`
+local rerun under `offscreen-vulkan-proof-not-physical-desktop-L3`
 observed 20 repeat-identical features (the 19 shared fixtures plus the
 Vulkan-only `push_filter_blur`) and bounded image checksums
 `10335227934734836773` (`draw_image_stretch`, 256 non-clear pixels, counters
 `1/1/5`) and `2217747097984697381` (`draw_image_two_stretch`, 384 non-clear
-pixels, counters `2/2/6`), matching GLES. The probe is honest: a missing loader, no
+pixels, counters `2/2/6`), matching GLES. On 2027-01-02, a local llvmpipe
+rerun observed 21 repeat-identical features (the 20 shared fixtures plus
+`push_filter_blur`), with `affine_rotation_skew_rect` at 456 non-clear pixels,
+FNV-1a64 `9167687498005020349`, 11 probes, and repeat-identical pixels while
+the legacy and existing feature checksums remained unchanged. The probe is honest: a missing loader, no
 physical device, no RGBA8 offscreen-capable device, or initialization failure
 returns a typed status and selects CPU. Linux/Windows CI runs the proof; a host
 without a loader or device reports an explicit `SKIP` and never a fabricated
@@ -190,14 +197,18 @@ The internal `texture_composite` proof path remains available separately.
 
 The deterministic proof reuses the shared 76-byte visual wire geometry and
 verifies clear, axis-aligned rect, rounded rect, two-stop linear gradient, and
-two-stop radial gradient pixels on a 64x32 scene, then consumes the 19 shared
-backend-neutral fixtures (15 visual command fixtures, `shadow`, bounded
+two-stop radial gradient pixels on a 64x32 scene, then consumes the 20 shared
+backend-neutral fixtures (16 visual command fixtures, `shadow`, bounded
 `draw_image_stretch` and `draw_image_two_stretch`, and the proof-only RGBA8
 upload/composite with a clipped case). Every fixture
 checks representative pixels and repeats twice for byte-identical pixels and
 equal FNV-1a64 checksums. Clip/Transform/Opacity stay partial because
-rounded/path clips, rotated/skewed/non-uniform transforms, layer-group opacity,
-and CPU parity remain gaps. The capability catalog reports Rect, RoundedRect,
+rounded/path clips, length-valued rotated/skewed/non-uniform
+rounded-rect/stroke/shadow semantics, layer/filter/path interactions,
+layer-group opacity, and CPU parity remain gaps; the shared
+`affine_rotation_skew_rect` fixture proves axis-aligned `FillRect` geometry
+under rigid rotation, skew, and non-uniform scale plus a popped untransformed
+restore. The capability catalog reports Rect, RoundedRect,
 and Gradient as supported for GLES, Clip/Transform/Opacity/Image as partial,
 and the remainder as explicit gaps. It does not promote Vulkan, D3D12, Windows,
 Android, or mobile parity cells from GLES evidence.
@@ -219,7 +230,11 @@ local rerun on the same host under `offscreen-gles-not-physical-desktop-L3`
 observed 19 repeat-identical shared features and bounded image checksums
 `10335227934734836773` (`draw_image_stretch`, 256 non-clear pixels, counters
 `1/1/5`) and `2217747097984697381` (`draw_image_two_stretch`, 384 non-clear
-pixels, counters `2/2/6`), matching the local Vulkan run.
+pixels, counters `2/2/6`), matching the local Vulkan run. On 2027-01-02, a
+local llvmpipe rerun observed 20 repeat-identical shared features, with
+`affine_rotation_skew_rect` at 456 non-clear pixels, FNV-1a64
+`9167687498005020349`, 11 probes, and repeat-identical pixels while the legacy
+and existing feature checksums remained unchanged.
 `scripts/run-gles-smoke.mjs`
 writes `artifacts/gles-smoke/report.json` with evidence boundary
 `offscreen-gles-not-physical-desktop-L3`; the Android host-simulated run uses
@@ -304,10 +319,16 @@ rectangular clip/transform/opacity scope stack; it rejects strokes and
 duplicate/identical or missing/undecodable sources, text, paths, layers,
 retained layers, filters, shader effects, rounded/path clips, malformed wire
 records, and other unsupported commands to the one-shot CPU companion. The
-current gate audits 19 shared fixtures (the five fills,
-rectangular clip/transform/opacity, `shadow`, bounded `draw_image_stretch` and
+current gate audits 20 shared fixtures (the five fills,
+rectangular clip/transform/opacity including `affine_rotation_skew_rect`,
+`shadow`, bounded `draw_image_stretch` and
 `draw_image_two_stretch`, and the internal proof-only RGBA8 texture/composite
-path), while reporting the five stroke fixtures as gate-rejected CPU fallback.
+path); it gate-accepts 15 fixtures and reports the five stroke fixtures as
+gate-rejected CPU fallback. The new fixture proves rigid rotation, skew,
+non-uniform scale, outside-clear discriminators, and a popped untransformed
+restore with 11 probes, non-clear pixels, repeat identity, and matching
+FNV-1a64 checksums; Windows runtime observation remains pending while this
+Linux host emits an explicit D3D12 loader SKIP.
 Historical Windows WARP run `50534867927` observed the earlier 16-feature
 subset; the single-image fixture was later observed on WARP in Windows CI run
 `52182382860`, job `161362664626`. PR CI run `52866660871` (code head
@@ -323,7 +344,7 @@ Image are partial, and the remainder are explicit gaps.
 The deterministic proof reuses the shared 76-byte visual wire geometry and
 verifies clear, axis-aligned rect, rounded rect, two-stop linear gradient, and
 two-stop radial gradient pixels on a 32x32 scene. It also consumes the shared
-19 backend-neutral fixtures (15 visual fixtures, `shadow`, bounded
+20 backend-neutral fixtures (16 visual fixtures, `shadow`, bounded
 `draw_image_stretch` and `draw_image_two_stretch`, and proof-only texture/
 composite). On the historical 16-feature tree, the five fills, rectangular
 clip/transform/opacity, and proof-only texture scenes passed on merged-main CI
