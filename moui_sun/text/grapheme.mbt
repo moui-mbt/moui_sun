@@ -59,7 +59,7 @@ pub fn GraphemeCluster::get_text(
 ///|
 priv struct GraphemeCodepoint {
   index : Int32
-  ch : Char
+  codepoint : Int32
 }
 
 ///|
@@ -70,7 +70,7 @@ fn grapheme_codepoints(text : String) -> Array[GraphemeCodepoint] {
   while cursor < length {
     match text.get_char(cursor) {
       Some(ch) => {
-        points.push({ index: cursor, ch, })
+        points.push({ index: cursor, codepoint: ch.to_int(), })
         cursor = next_text_char_index(text, cursor)
       }
       None => cursor = cursor + 1
@@ -80,32 +80,104 @@ fn grapheme_codepoints(text : String) -> Array[GraphemeCodepoint] {
 }
 
 ///|
-/// Segment text into grapheme clusters with a deterministic UAX #29 subset.
-///
-/// Covered: CR/LF, combining marks, emoji modifiers, variation selectors,
-/// emoji tag sequences, ZWJ sequences, regional-indicator flag pairs, and
-/// Hangul conjoining jamo/syllable rules. Other scripts fall back to one
-/// cluster per Unicode scalar, which is conservative for caret movement.
+priv enum GraphemeIncbState {
+  IncbStateNone
+  IncbStateConsonant
+  IncbStateLinker
+}
+
+///|
+priv enum GraphemeEmojiState {
+  EmojiNone
+  EmojiExtend
+  EmojiReady
+}
+
+///|
+/// Segment text into grapheme clusters with the Unicode 16.0.0 UAX #29
+/// extended grapheme cluster boundary rules. Property classes come from
+/// generated Unicode 16 tables, and GB9c/GB11/GB12-GB13 context is tracked
+/// across each scalar boundary.
 pub fn segment_graphemes(text : String) -> Array[GraphemeCluster] {
   let clusters = []
   let points = grapheme_codepoints(text)
   guard points.length() > 0 else { return clusters }
 
   let mut start = points[0].index
-  let mut ri_run = if is_regional_indicator(points[0].ch) { 1 } else { 0 }
+  let mut previous_class = grapheme_gcb_class_of(points[0].codepoint)
+  let mut incb_state = match grapheme_incb_class_of(points[0].codepoint) {
+    IncbConsonant => IncbStateConsonant
+    _ => IncbStateNone
+  }
+  let mut emoji_state = if grapheme_is_extended_pictographic(
+      points[0].codepoint,
+    ) {
+    EmojiExtend
+  } else {
+    EmojiNone
+  }
+  let mut ri_run = if grapheme_class_is_regional_indicator(previous_class) {
+    1
+  } else {
+    0
+  }
   let mut index = 1
   while index < points.length() {
-    let previous = points[index - 1].ch
-    let current = points[index].ch
-    if !grapheme_join(previous, current, ri_run) {
+    let current_codepoint = points[index].codepoint
+    let current_class = grapheme_gcb_class_of(current_codepoint)
+    let current_incb = grapheme_incb_class_of(current_codepoint)
+    let current_is_ep = grapheme_is_extended_pictographic(current_codepoint)
+    if !grapheme_join(
+        previous_class, current_class, current_incb, current_is_ep, incb_state, emoji_state,
+        ri_run,
+      ) {
       clusters.push({ start_index: start, end_index: points[index].index, })
       start = points[index].index
     }
-    if is_regional_indicator(current) {
-      ri_run = ri_run + 1
+
+    incb_state = match current_incb {
+      IncbConsonant => IncbStateConsonant
+      IncbLinker =>
+        if grapheme_incb_state_is_active(incb_state) {
+          IncbStateLinker
+        } else {
+          IncbStateNone
+        }
+      IncbExtend =>
+        if grapheme_incb_state_is_active(incb_state) {
+          incb_state
+        } else {
+          IncbStateNone
+        }
+      IncbNone => IncbStateNone
+    }
+    emoji_state = if current_is_ep {
+      EmojiExtend
+    } else {
+      match current_class {
+        GcbExtend =>
+          match emoji_state {
+            EmojiExtend => EmojiExtend
+            _ => EmojiNone
+          }
+        GcbZWJ =>
+          match emoji_state {
+            EmojiExtend => EmojiReady
+            _ => EmojiNone
+          }
+        _ => EmojiNone
+      }
+    }
+    if grapheme_class_is_regional_indicator(current_class) {
+      ri_run = if grapheme_class_is_regional_indicator(previous_class) {
+        ri_run + 1
+      } else {
+        1
+      }
     } else {
       ri_run = 0
     }
+    previous_class = current_class
     index = index + 1
   }
   clusters.push({ start_index: start, end_index: text.length(), })
@@ -133,7 +205,9 @@ pub fn is_grapheme_boundary(text : String, index : Int32) -> Bool {
 
 ///|
 /// Return whether a Unicode scalar is covered by the grapheme engine's
-/// combining-mark table.
+/// legacy broad combining-mark table. This compatibility helper is not the
+/// generated Unicode 16 Grapheme_Cluster_Break=Extend predicate; grapheme
+/// segmentation uses the generated property tables.
 pub fn is_combining_mark_codepoint(codepoint : Int32) -> Bool {
   is_combining_mark(codepoint)
 }
@@ -221,33 +295,153 @@ pub fn previous_grapheme_boundary(text : String, index : Int32) -> Int32 {
 }
 
 ///|
-fn grapheme_join(previous : Char, current : Char, ri_run : Int32) -> Bool {
-  let prev = previous.to_int()
-  let curr = current.to_int()
-  if prev == 0x000D && curr == 0x000A {
-    return true
+fn grapheme_class_is_control(class : GraphemeClass) -> Bool {
+  match class {
+    GcbControl => true
+    GcbCR => true
+    GcbLF => true
+    _ => false
   }
-  if prev == 0x200D || curr == 0x200D {
-    return true
-  }
-  if is_grapheme_extend(current) {
-    return true
-  }
-  if is_regional_indicator(previous) &&
-    is_regional_indicator(current) &&
-    ri_run % 2 == 1 {
-    return true
-  }
-  hangul_joins(prev, curr)
 }
 
 ///|
-fn is_grapheme_extend(ch : Char) -> Bool {
-  let cp = ch.to_int()
-  is_combining_mark(cp) ||
-  is_emoji_modifier(cp) ||
-  is_variation_selector(cp) ||
-  is_emoji_tag(cp)
+fn grapheme_class_is_regional_indicator(class : GraphemeClass) -> Bool {
+  match class {
+    GcbRegionalIndicator => true
+    _ => false
+  }
+}
+
+///|
+fn grapheme_class_is_hangul_l(class : GraphemeClass) -> Bool {
+  match class {
+    GcbHangulL => true
+    _ => false
+  }
+}
+
+///|
+fn grapheme_class_is_hangul_v(class : GraphemeClass) -> Bool {
+  match class {
+    GcbHangulV => true
+    _ => false
+  }
+}
+
+///|
+fn grapheme_class_is_hangul_t(class : GraphemeClass) -> Bool {
+  match class {
+    GcbHangulT => true
+    _ => false
+  }
+}
+
+///|
+fn grapheme_class_is_hangul_lv(class : GraphemeClass) -> Bool {
+  match class {
+    GcbHangulLV => true
+    _ => false
+  }
+}
+
+///|
+fn grapheme_class_is_hangul_lvt(class : GraphemeClass) -> Bool {
+  match class {
+    GcbHangulLVT => true
+    _ => false
+  }
+}
+
+///|
+fn grapheme_incb_state_is_active(state : GraphemeIncbState) -> Bool {
+  match state {
+    IncbStateNone => false
+    _ => true
+  }
+}
+
+///|
+fn grapheme_emoji_state_is_ready(state : GraphemeEmojiState) -> Bool {
+  match state {
+    EmojiReady => true
+    _ => false
+  }
+}
+
+///|
+fn grapheme_hangul_joins(
+  previous : GraphemeClass,
+  current : GraphemeClass,
+) -> Bool {
+  if grapheme_class_is_hangul_l(previous) &&
+    (
+      grapheme_class_is_hangul_l(current) ||
+      grapheme_class_is_hangul_v(current) ||
+      grapheme_class_is_hangul_lv(current) ||
+      grapheme_class_is_hangul_lvt(current)
+    ) {
+    return true
+  }
+  if (
+      grapheme_class_is_hangul_lv(previous) ||
+      grapheme_class_is_hangul_v(previous)
+    ) &&
+    (grapheme_class_is_hangul_v(current) || grapheme_class_is_hangul_t(current)) {
+    return true
+  }
+  if (
+      grapheme_class_is_hangul_lvt(previous) ||
+      grapheme_class_is_hangul_t(previous)
+    ) &&
+    grapheme_class_is_hangul_t(current) {
+    return true
+  }
+  false
+}
+
+///|
+fn grapheme_join(
+  previous : GraphemeClass,
+  current : GraphemeClass,
+  current_incb : IndicConjunctBreak,
+  current_is_ep : Bool,
+  incb_state : GraphemeIncbState,
+  emoji_state : GraphemeEmojiState,
+  ri_run : Int32,
+) -> Bool {
+  match (previous, current) {
+    (GcbCR, GcbLF) => return true
+    _ => ()
+  }
+  if grapheme_class_is_control(previous) || grapheme_class_is_control(current) {
+    return false
+  }
+  if grapheme_hangul_joins(previous, current) {
+    return true
+  }
+  match current {
+    GcbExtend => return true
+    GcbZWJ => return true
+    GcbSpacingMark => return true
+    _ => ()
+  }
+  match previous {
+    GcbPrepend => return true
+    _ => ()
+  }
+  match (incb_state, current_incb) {
+    (IncbStateLinker, IncbConsonant) => return true
+    _ => ()
+  }
+  if grapheme_emoji_state_is_ready(emoji_state) && current_is_ep {
+    return true
+  }
+  if grapheme_class_is_regional_indicator(previous) &&
+    grapheme_class_is_regional_indicator(current) &&
+    ri_run % 2 == 1 {
+    return true
+  }
+  false
 }
 
 ///|
@@ -492,54 +686,4 @@ fn is_combining_mark(cp : Int32) -> Bool {
     0x1E944..<=0x1E94A => true
     _ => false
   }
-}
-
-///|
-fn is_emoji_modifier(cp : Int32) -> Bool {
-  cp >= 0x1F3FB && cp <= 0x1F3FF
-}
-
-///|
-fn is_variation_selector(cp : Int32) -> Bool {
-  (cp >= 0xFE00 && cp <= 0xFE0F) || (cp >= 0xE0100 && cp <= 0xE01EF)
-}
-
-///|
-fn is_emoji_tag(cp : Int32) -> Bool {
-  cp >= 0xE0020 && cp <= 0xE007F
-}
-
-///|
-fn is_regional_indicator(ch : Char) -> Bool {
-  let cp = ch.to_int()
-  cp >= 0x1F1E6 && cp <= 0x1F1FF
-}
-
-///|
-fn hangul_joins(previous : Int32, current : Int32) -> Bool {
-  let prev_l = previous >= 0x1100 && previous <= 0x115F
-  let prev_v = previous >= 0x1160 && previous <= 0x11A7
-  let prev_t = previous >= 0x11A8 && previous <= 0x11FF
-  let prev_lv = previous >= 0xAC00 &&
-    previous <= 0xD7A3 &&
-    (previous - 0xAC00) % 28 == 0
-  let prev_lvt = previous >= 0xAC00 &&
-    previous <= 0xD7A3 &&
-    (previous - 0xAC00) % 28 != 0
-  let curr_l = current >= 0x1100 && current <= 0x115F
-  let curr_v = current >= 0x1160 && current <= 0x11A7
-  let curr_t = current >= 0x11A8 && current <= 0x11FF
-  if prev_l && (curr_l || curr_v) {
-    return true
-  }
-  if prev_lv && (curr_v || curr_t) {
-    return true
-  }
-  if prev_v && (curr_v || curr_t) {
-    return true
-  }
-  if (prev_lvt || prev_t) && curr_t {
-    return true
-  }
-  false
 }

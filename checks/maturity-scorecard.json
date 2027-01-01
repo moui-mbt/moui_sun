@@ -174,6 +174,16 @@
         "moui_sun/text/bidi.mbt",
         "moui_sun/text/bidi_tables.mbt",
         "moui_sun/text/bidi_test.mbt",
+        "moui_sun/text/grapheme.mbt",
+        "moui_sun/text/grapheme_tables.mbt",
+        "moui_sun/text/grapheme_test.mbt",
+        "scripts/text-grapheme/generate.mjs",
+        "scripts/text-grapheme/provenance.json",
+        "scripts/text-grapheme/contract.mjs",
+        "scripts/text-grapheme/run.mjs",
+        "scripts/text-grapheme/run.test.mjs",
+        "tests/text_grapheme/main.mbt",
+        "tests/text_grapheme/cases_generated.mbt",
         "moui_sun/text/shaping/shaping_contract_test.mbt",
         "moui_sun/text/shaping/linux/native/harfbuzz_shaping.c",
         "moui_sun/text/shaping/macos/native/coretext_shaping.mm",
@@ -204,7 +214,8 @@
         "The bounded slice implements the two canonical Unicode 16 BD16 angle-bracket equivalences (U+2329/U+3008 and U+232A/U+3009), all 37 DerivedBidiClass BN ranges (4016 codepoints), and corrected LRM=L, RLM=R, and ALM=AL classes; full non-BN UCD/UBA property tables, complete class assignment, multi-paragraph base direction, and full UBA resolution remain unproved.",
         "COLR v1 variation paints/store, PaintComposite, PaintClipList, PaintColrGlyph, composite-glyph clips, exact two-circle radial interpolation, linear p2 behavior, and full color-emoji shaping remain unproved.",
         "No full shaping/ICU/HarfBuzz-grade paragraph parity, COLR v1 variation/compositing parity, real-font color-glyph ink proof, cross-platform glyph-id identity, or physical-desktop L3 is claimed.",
-        "GPU text is bounded on Vulkan, GLES, and D3D12: one DrawText run on a single 1024x1024 atlas page with the injected engine; Metal text stays gate-rejected and no full shaping, emoji/colour glyphs, multi-run or multi-page GPU text is claimed."
+        "GPU text is bounded on Vulkan, GLES, and D3D12: one DrawText run on a single 1024x1024 atlas page with the injected engine; Metal text stays gate-rejected and no full shaping, emoji/colour glyphs, multi-run or multi-page GPU text is claimed.",
+        "Unicode 16.0.0 UAX #29 grapheme boundary rules are implemented with generated GCB, InCB, and Extended_Pictographic property tables and verified against all 1093 official GraphemeBreakTest.txt 16.0.0 cases (1093 passed, 0 failed, FNV-1a64 checksum 163423ceabdfb015, byte-identical repeats, report SHA-256 7f60f3aad5e063eef71297f23a50fa8a8e493501bfb47e64314b911adaf4b2a9); this covers GB9a/GB9b/GB9c/GB11/GB12-GB13 and control precedence with targeted tests. Fresh-base acc9bb4 comparisons kept text_conformance 33/33, text_v2 19/19, and scripted text_shaping hashes unchanged, but stale expectations in PR #169-owned files now fail: tests/text_v3 report changes from 7efd53d0b2361ee55b069880d8c7c03c08ddcdc9c75c2a3822e070634ea0bdb6 (27/27) to 11e3b28afc3bed9a198fda8714641454a1b9a9778842c3358a1abc2148fdaf92 (26/27), and moui_sun/text is 184/185 because bidi_test.mbt:653 expects 4 clusters while corrected control boundaries produce 6; those files were not edited by this slice. Text remains partial and the verified scope is the official grapheme boundary file only; no full shaping, paragraph layout, ICU/HarfBuzz parity, full line breaking, COLR/bidi completeness, physical-desktop L3, hardware GPU, timing, competitor parity, superiority, ADR 0084 gate pass, promotion, or release claim."
       ]
     },
     "accessibility": {

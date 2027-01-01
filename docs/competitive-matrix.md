@@ -1,7 +1,8 @@
 # Sun Competitive Evidence Matrix
 
 Observed **2026-12-22** in Asia/Shanghai (Rune and paired Sun/Skia updates
-2026-12-27; GPUI paired llvmpipe timing update 2026-12-30). This document records what can be
+2026-12-27; GPUI paired llvmpipe timing update 2026-12-30; Unicode 16 grapheme
+boundary evidence added 2027-01-01). This document records what can be
 proved from official repositories, pinned documentation, release metadata, and
 checked-in local commands. It is not a leaderboard, and a matrix cell is not a
 claim that one framework is better than another. It separates source-pinned
@@ -120,7 +121,7 @@ state the missing evidence rather than borrowing another platform's proof.
 | Mobile targets | **verified** [mygo-mobile] | **verified** [nsgo-platforms] | **partial** [cpui-platforms] | **partial** [gpui-platforms] | **verified** [rune-readme], [rune-ios], [rune-android], [rune-architecture] | **partial** [sun-mobile-gap], [sun-ios-capabilities] |
 | Web/WASM | **verified** [mygo-web] | **verified** [nsgo-platforms] | **partial** [cpui-browser] | **verified** [gpui-platforms] | **partial** [rune-web], [rune-architecture], [rune-readme] | **partial** [sun-browser-smoke], [sun-web-scope], [sun-webgpu-probe], [sun-webgpu-presentation-probe] |
 | Custom renderer/GPU backend policy | **verified** [mygo-renderer] | **partial** [nsgo-gpu], [nsgo-native-layers] | **verified** [cpui-renderer], [cpui-design] | **verified** [gpui-platforms] | **verified** [rune-architecture], [rune-gpu-source] | **verified** [sun-backend], [sun-gpu-presentation-contract], [sun-gpu-presentation-linux-proof], [sun-gpu-presentation-windows-proof], [sun-gpu-presentation-validator] |
-| Text shaping | **verified** [mygo-text] | **verified** [nsgo-text] | **verified** [cpui-text] | **verified** [gpui-text] | **verified** [rune-architecture], [rune-docs], [rune-text-source] | **partial** [sun-text-catalog], [sun-text-conformance], [sun-text-v2], [sun-text-v3], [sun-text-shaping-contract], [sun-text-shaping-scripted], [sun-text-shaping-linux], [sun-text-shaping-macos], [sun-text-shaping-windows] |
+| Text shaping | **verified** [mygo-text] | **verified** [nsgo-text] | **verified** [cpui-text] | **verified** [gpui-text] | **verified** [rune-architecture], [rune-docs], [rune-text-source] | **partial** [sun-text-catalog], [sun-text-conformance], [sun-text-v2], [sun-text-v3], [sun-text-grapheme], [sun-text-grapheme-generator], [sun-text-grapheme-unit], [sun-text-v3-stale-bidi], [sun-text-shaping-contract], [sun-text-shaping-scripted], [sun-text-shaping-linux], [sun-text-shaping-macos], [sun-text-shaping-windows] |
 | Accessibility | **verified** [mygo-a11y] | **partial** [nsgo-a11y], [nsgo-a11y-yaml] | **verified** [cpui-a11y], [cpui-design] | **verified** [gpui-a11y], [gpui-a11y-example] | **verified** [rune-docs], [rune-architecture], [rune-ios], [rune-android], [rune-web], [rune-cargo] | **partial** [sun-a11y-core], [sun-a11y-proof], [sun-a11y-hosts], [sun-a11y-host-proof], [sun-a11y-linux-route] |
 | Input/IME | **verified** [mygo-ime] | **verified** [nsgo-ime] | **verified** [cpui-ime] | **verified** [gpui-input] | **verified** [rune-docs], [rune-ios], [rune-android], [rune-architecture] | **partial** [sun-ime-core], [sun-ime-hosts], [sun-ime-desktop-routes], [sun-ime-macos-smoke], [sun-ime-smoke] |
 | Image loading | **verified** [mygo-images] | **verified** [nsgo-images] | **verified** [cpui-images] | **verified** [gpui-images], [gpui-image-example] | **verified** [rune-architecture], [rune-image-source], [rune-cargo] | **verified** [sun-images] |
@@ -407,6 +408,35 @@ state the missing evidence rather than borrowing another platform's proof.
   variation/compositing/clip-list behavior, cross-platform glyph-id identity,
   physical-desktop L3, and the full color-emoji contract remain unproved;
   `TextShaping` stays `partial`.
+  Separately, 2027-01-01 local runs at base `acc9bb4` generated Unicode 16.0.0
+  GCB, InCB, and Extended_Pictographic tables from the official sources and
+  passed all 1093 official `GraphemeBreakTest.txt` cases with zero failures and
+  FNV-1a64 checksum `163423ceabdfb015`; the two canonical stdout runs were
+  byte-identical with SHA-256
+  `c2bd46212086bb79bcc37ff58b36741e57b74f8ca1781a651d5b0dfa28aeb58e`, and the
+  report JSON SHA-256 was
+  `7f60f3aad5e063eef71297f23a50fa8a8e493501bfb47e64314b911adaf4b2a9`.
+  Generator outputs reproduced byte-identically, targeted unit tests cover
+  GB9a/GB9b/GB9c/GB11/GB12-GB13 and control precedence, and Node validator tests
+  passed 9/9. Fresh-base comparisons kept `tests/text_conformance` 33/33 with
+  report SHA-256
+  `78e86319aa7f589b3d267c636d3cdb4e50a3bcfcfea7d48acc041f5dd63f1e51`,
+  `tests/text_v2` 19/19 with SHA-256
+  `3abbe892852dbb6e6ff0ed1117000c05b861f3d604aaa32ad1774be408f0ea0e`, and
+  scripted `tests/text_shaping` with SHA-256
+  `77122e0b475c6be4ef0df32a382834ce7f75773318c0a2db7a7b8b6540a36fe5`
+  unchanged. This slice reports `tests/text_v3` 26/27 with SHA-256
+  `11e3b28afc3bed9a198fda8714641454a1b9a9778842c3358a1abc2148fdaf92` versus
+  fresh-base 27/27 with SHA-256
+  `7efd53d0b2361ee55b069880d8c7c03c08ddcdc9c75c2a3822e070634ea0bdb6`, and
+  `moui_sun/text` 184/185, because PR #169-owned `tests/text_v3/cases.mbt` and
+  `moui_sun/text/bidi_test.mbt` retain stale BN-control cluster expectations
+  that corrected GB4/GB5 boundaries alter; those owned files were not edited.
+  This verifies official Unicode 16 UAX #29 grapheme boundary conformance only;
+  it does not prove full shaping, paragraph layout, ICU/HarfBuzz parity, full
+  line breaking, COLR/bidi completeness, physical-desktop L3, hardware GPU,
+  timing, competitor parity, ADR 0084 gate pass, promotion, or release
+  readiness, and `TextShaping` remains `partial`.
 - **Accessibility `verified` scope:** where used, it means first-party
   documentation or source establishes an accessibility integration. It is not a
   blanket claim of independent screen-reader certification. MyGo's official
@@ -432,6 +462,7 @@ and release boundary.
 | Image loading | `moui_sun_renderer/renderer_image_codec_test.mbt` and `renderer_image_retry_test.mbt`; historical merged-main CI run `50534867927` at `f3d0b75` observed provider tests 186/186 pass for CPU codec/retry/lifecycle coverage; historical pre-rebase PR #37 CI run `50657952269` at code commit `0c82cbd` on old base `c576cfb` re-observed provider tests 186/186 on Linux (job `156314066959`), Windows (job `156314066876`), and macOS (job `156314066970`) on that pre-rebase tree only. PR #37 later merged as `af2812dbe7091ba88bd418297c32b64d556a9c62` after final rebased head `915d74415722ac4daa990a36b8f1c1a3c9488df0` passed PR CI run `50794680033` and merged-main CI run `50950272739`. CPU image-loading evidence only, not GPU image parity | `verified` |
 | Layer/compositing | `checks/capabilities.json` marks `LayerCompositing` supported; renderer tests and `tests/golden` (historical merged-main CI run `50534867927` at `f3d0b75` observed 4/4 on Linux, Windows, and macOS) cover layers, masks, blends, filters, caching, and deterministic pixels. Historical pre-rebase PR #37 CI run `50657952269` at code commit `0c82cbd` on old base `c576cfb` re-observed native core 1030/1030 on Linux, 1018/1018 on macOS and Windows, and golden 4/4 across all three desktop jobs on that pre-rebase tree only; PR #37 later merged as `af2812dbe7091ba88bd418297c32b64d556a9c62` after final rebased head `915d74415722ac4daa990a36b8f1c1a3c9488df0` passed PR CI run `50794680033` and merged-main CI run `50950272739`. | `verified` |
 | API/release status | Released tag `0.12.2` points to commit `dd47a89`; GitHub release `MoUI-Sun 0.12.2` is live at `https://github.com/moui-mbt/moui_sun/releases/tag/0.12.2`, published `2026-12-31T10:13:41Z`. Both public modules and the renderer/core pin pair are released at `0.12.2` over the released `0.12.1` baseline with the MoUI pin unchanged at the already-published registry release `wzzc-dev/moui@0.11.3`; the previous `0.12.1` release used the exact registry dependency `wzzc-dev/moui@0.11.3` unchanged at that release; owner approval for `0.12.2` was recorded 2026-12-31. Registry verification on 2026-12-31 via `moon search` reports `wzzc-dev/moui_sun@0.12.2` and `wzzc-dev/moui_sun_renderer@0.12.2`; a clean temporary consumer resolved both exact modules with no local path override and passed `moon check --target native` and `moon test --target native`. `checks/release-modules.json`, the maturity scorecard, release closure `17/17`, and readiness `46/46` validate the released state with `publicationClaimed: true`. Main CI run `52941214890` at commit `dd47a89` passed all six jobs; local `scripts/check-release.sh --full` passed 32 checks with 2 explicit SKIP. API stability remains `partial` because the release is pre-1.0 and makes no stable-API claim; no partial or unknown capability is promoted | `partial` |
+| Grapheme boundary conformance | `tests/text_grapheme` and `scripts/text-grapheme/`; 2027-01-01 local runs at base `acc9bb4` used generated Unicode 16.0.0 GCB/InCB/Extended_Pictographic tables from the official sources and passed all 1093 official `GraphemeBreakTest.txt` cases with failed `0`, FNV-1a64 checksum `163423ceabdfb015`, byte-identical canonical stdout SHA-256 `c2bd46212086bb79bcc37ff58b36741e57b74f8ca1781a651d5b0dfa28aeb58e`, and report SHA-256 `7f60f3aad5e063eef71297f23a50fa8a8e493501bfb47e64314b911adaf4b2a9`. Generator outputs reproduced byte-identically, targeted grapheme tests cover GB9a/GB9b/GB9c/GB11/GB12-GB13 and controls, and Node validator tests passed 9/9. Fresh-base comparisons kept `tests/text_conformance` 33/33, `tests/text_v2` 19/19, and scripted `tests/text_shaping` unchanged; `tests/text_v3` reports 26/27 and `moui_sun/text` 184/185 because PR #169-owned fixtures retain stale BN-control cluster expectations, and those files were not edited. This verifies official grapheme boundary conformance only; `TextShaping` remains `partial`, with no full shaping, paragraph, ICU/HarfBuzz, full line-breaking, physical-desktop L3, hardware GPU, timing, competitor parity, ADR 0084 gate, promotion, or release claim | `partial` |
 
 The local baseline commands are:
 
@@ -756,6 +787,10 @@ command, and a test or case name.
 - `sun-a11y-host-proof` — `local` — `tests/accessibility_hosts_proof/main.mbt`; `moon run tests/accessibility_hosts_proof --target native -- --out artifacts/accessibility-hosts`; historical merged-main CI run `50534867927` observed `60/60` checks twice across macOS, Windows, and Linux seams with byte-identical reports and `183/183` host-engine checks; historical pre-rebase PR #37 CI run `50657952269` at code commit `0c82cbd` on old base `c576cfb` re-observed `60/60` twice with byte-identical reports across Linux, macOS, and Windows (the `183/183` host-engine count remains historical main evidence only) on that pre-rebase tree only; boundary `deterministic-host-engine-seam-not-native-runtime-inspector-or-screen-reader`; PR #37 later merged as `af2812dbe7091ba88bd418297c32b64d556a9c62` after final head `915d74415722ac4daa990a36b8f1c1a3c9488df0` passed PR CI run `50794680033` and merged-main CI run `50950272739`
 - `sun-a11y-linux-route` — `local` — `scripts/accessibility-desktop/build-linux.sh`; `bash scripts/accessibility-desktop/build-linux.sh`; historical merged-main CI run `50534867927` observed build/link pass for all three desktop adapters, Linux AT-SPI2 shim compile/link, `183/183` host-engine checks, and runtime probes: macOS/Windows code `1` available without inspector or screen reader, Linux code `2` unavailable because `atspi_init` returned 2; historical pre-rebase PR #37 CI run `50657952269` at code commit `0c82cbd` on old base `c576cfb` re-observed runtime probes macOS/Windows code `1` available without inspector or screen reader and Linux code `2` unavailable because `atspi_init` returned 2 on that pre-rebase tree only; PR #37 later merged as `af2812dbe7091ba88bd418297c32b64d556a9c62` after final head `915d74415722ac4daa990a36b8f1c1a3c9488df0` passed PR CI run `50794680033` and merged-main CI run `50950272739`; compile/link and deterministic-route evidence only, not inspector, screen-reader, or physical-desktop L3 proof
 - `sun-release` — `local` — `checks/release-modules.json`; `node --test tools/validate-release-closure.test.mjs`; test `the checked-in lab satisfies the release closure`; released tag `0.12.1` at commit `ba116e7`, GitHub release `MoUI-Sun 0.12.1` live at `https://github.com/moui-mbt/moui_sun/releases/tag/0.12.1` published `2026-12-30T16:08:54Z`, both modules `wzzc-dev/moui_sun` and `wzzc-dev/moui_sun_renderer` at `0.12.1` over the released `0.12.0` baseline, renderer core pin `0.12.1`, unchanged registry dependency `wzzc-dev/moui@0.11.3`, release status `released`, and `publicationClaimed: true`; owner approval recorded 2026-12-30; registry verification on 2026-12-30 via `moon search` with clean consumer resolution and native check; main CI run `52784317960` passed all six jobs; local full gate 32 checks with 2 explicit SKIP, closure `16/16`, readiness `46/46`; historical main CI run `50534867927` Linux job `155929363786` observed the prior `0.11.0` tree's release closure `13/13` and release readiness `11/11` pass
+- `sun-text-grapheme` — `local` — `tests/text_grapheme/main.mbt`; `node scripts/text-grapheme/run.mjs --out artifacts/text-grapheme-conformance`; two 2027-01-01 local runs at base `acc9bb4` walked all 1093 official Unicode 16.0.0 `GraphemeBreakTest.txt` cases, observed `passed=1093`, `failed=0`, FNV-1a64 checksum `163423ceabdfb015`, repeat byte-identical canonical stdout SHA-256 `c2bd46212086bb79bcc37ff58b36741e57b74f8ca1781a651d5b0dfa28aeb58e`, and report SHA-256 `7f60f3aad5e063eef71297f23a50fa8a8e493501bfb47e64314b911adaf4b2a9`; source identity `unicode-16.0.0-uax29`; boundary `unicode-16.0.0-uax29 grapheme boundary conformance under official GraphemeBreakTest.txt only; text remains partial`
+- `sun-text-grapheme-generator` — `local` — `scripts/text-grapheme/generate.mjs`; `node scripts/text-grapheme/generate.mjs`; verifies the four official Unicode 16.0.0 source URLs, dates, line counts, and SHA-256 values recorded in `scripts/text-grapheme/provenance.json`, excludes Unicode comment/license headers from the normalized fixture, and reproduced byte-identical outputs across two runs: `moui_sun/text/grapheme_tables.mbt` SHA-256 `3b1b0997c21def7b2287b497e2344bfc5d6c375886e20ad54aec3e2d065be007`, `tests/text_grapheme/cases_generated.mbt` SHA-256 `052917e7778c37d0ec11420249d2d91bbbf9edc61a9bb65861d6ff0b2f6167e5`, `tests/text_grapheme/provenance_generated.mbt` SHA-256 `5f81e4899b4533c43f9207bdd3f8b5b1658783822072a18fb213d39ac822bb04`, and `scripts/text-grapheme/provenance.json` SHA-256 `e8bc5824e8ac782b908e16b28a15d0989aa6bd59da2b18c62ac24f88e9ad520e`; boundary `generated-property-table-provenance-only; raw Unicode files are not committed`
+- `sun-text-grapheme-unit` — `local` — `moui_sun/text/grapheme_test.mbt`; `moon test moui_sun/text --target native`; targeted tests cover GB9a SpacingMark, GB9b Prepend, GB9c Indic conjunct context, GB11 Extended_Pictographic context, GB12/GB13 regional-indicator parity, control precedence, ZWJ-not-Extended_Pictographic context, and boundary/snap helpers; fresh base `acc9bb4` observed `moui_sun/text` 178/178, while this slice reports 184/185 because PR #169-owned `moui_sun/text/bidi_test.mbt` retains a stale BN-control cluster expectation and was not edited; `is_combining_mark_codepoint` retains its legacy broad combining-mark contract while segmentation uses generated GCB tables
+- `sun-text-v3-stale-bidi` — `local` — `tests/text_v3/cases.mbt`; `moon run tests/text_v3 --target native -- --out artifacts/text-v3`; fresh base `acc9bb4` reports 27/27 with report SHA-256 `7efd53d0b2361ee55b069880d8c7c03c08ddcdc9c75c2a3822e070634ea0bdb6`, while this slice reports 26/27 with SHA-256 `11e3b28afc3bed9a198fda8714641454a1b9a9778842c3358a1abc2148fdaf92`; the failing PR #169-owned `bidi.bd16.bn_classes` expectation reports `extend_sequence_ok=false`, `extend_base_ok=false`, `w1=false`, and `n0_nsm=false` because full UAX #29 control boundaries split sequences that the stale fixture joined; the owned file was not edited
 
 ## Remaining Unknowns
 
@@ -827,6 +862,16 @@ command, and a test or case name.
   shaping, cross-platform glyph-id identity, COLR v1
   variation/compositing/clip-list paints, physical-desktop L3, and the full
   color-emoji contract remain unproved.
+  Separately, the checked-in generated Unicode 16.0.0 GCB/InCB/
+  Extended_Pictographic tables and full UAX #29 boundary implementation passed
+  all 1093 official `GraphemeBreakTest.txt` cases on 2027-01-01 local double
+  runs at base `acc9bb4`, with checksum `163423ceabdfb015`, repeat byte-identical
+  canonical stdout SHA-256
+  `c2bd46212086bb79bcc37ff58b36741e57b74f8ca1781a651d5b0dfa28aeb58e`, and
+  report SHA-256 `7f60f3aad5e063eef71297f23a50fa8a8e493501bfb47e64314b911adaf4b2a9`.
+  This verifies official grapheme boundary conformance only and leaves
+  `TextShaping` `partial`; PR #169-owned stale BN-control expectations remain
+  disclosed rather than edited.
 - MoUI/Sun Web/WASM is `partial`: real-browser evidence covers headless Linux
   Chrome DOM Canvas2D `putImageData`/`getImageData` for the shared 96x64 smoke
   scene and a separate bounded two-run headless software Chromium

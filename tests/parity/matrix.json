@@ -323,7 +323,7 @@
     "text-v3-report": {
       "kind": "test",
       "ref": "tests/text_v3/main.mbt",
-      "name": "byte-identical JSON and Markdown reports with schemaVersion, totals, and 27 pass cases"
+      "name": "byte-identical JSON and Markdown reports with schemaVersion and totals; current branch reports 26/27 because PR #169-owned bidi.bd16.bn_classes retains a stale BN-control cluster expectation"
     },
     "sun-text-shaping-contract": {
       "kind": "test",
@@ -394,7 +394,48 @@
     "text-grapheme-unit": {
       "kind": "test",
       "ref": "moui_sun/text/grapheme_test.mbt",
-      "name": "deterministic UAX #29 grapheme segmentation subset"
+      "name": "Unicode 16.0.0 UAX #29 grapheme rules, GB9a/GB9b/GB9c/GB11/GB12-GB13 context, control precedence, ZWJ-not-Extended_Pictographic, and boundary/snap helpers",
+      "note": "The targeted grapheme tests pass and preserve existing combining-mark, emoji, flag, Hangul, and caret tests. On this slice moui_sun/text reports 184/185 because PR #169-owned bidi_test.mbt retains a stale BN-control cluster expectation; that file was not edited."
+    },
+    "sun-text-grapheme-executable": {
+      "kind": "test",
+      "ref": "tests/text_grapheme/main.mbt",
+      "name": "official Unicode 16.0.0 GraphemeBreakTest.txt executable walks all 1093 cases and emits canonical repeat facts",
+      "note": "Local double runs passed 1093/1093 with failed 0, FNV-1a64 checksum 163423ceabdfb015, byte-identical canonical stdout SHA-256 c2bd46212086bb79bcc37ff58b36741e57b74f8ca1781a651d5b0dfa28aeb58e, and report JSON SHA-256 7f60f3aad5e063eef71297f23a50fa8a8e493501bfb47e64314b911adaf4b2a9; source identity unicode-16.0.0-uax29."
+    },
+    "sun-text-grapheme-generator": {
+      "kind": "test",
+      "ref": "scripts/text-grapheme/generate.mjs",
+      "name": "deterministic Unicode 16.0.0 generator verifies official source SHA-256 values and reproduces byte-identical table, fixture, and provenance outputs",
+      "note": "The generator command node scripts/text-grapheme/generate.mjs reproduced outputs across two runs: moui_sun/text/grapheme_tables.mbt SHA-256 3b1b0997c21def7b2287b497e2344bfc5d6c375886e20ad54aec3e2d065be007, tests/text_grapheme/cases_generated.mbt SHA-256 052917e7778c37d0ec11420249d2d91bbbf9edc61a9bb65861d6ff0b2f6167e5, tests/text_grapheme/provenance_generated.mbt SHA-256 5f81e4899b4533c43f9207bdd3f8b5b1658783822072a18fb213d39ac822bb04, and scripts/text-grapheme/provenance.json SHA-256 e8bc5824e8ac782b908e16b28a15d0989aa6bd59da2b18c62ac24f88e9ad520e."
+    },
+    "sun-text-grapheme-validator": {
+      "kind": "test",
+      "ref": "scripts/text-grapheme/run.test.mjs",
+      "name": "fail-closed Node grapheme runner and schema validator tests require canonical repeat facts and reject malformed or fabricated reports",
+      "note": "Focused Node tests passed 9/9. The runner executes the official executable twice, requires byte-identical facts, validates case count, checksum, provenance, status, and claim fields, and writes artifacts/text-grapheme-conformance/report.json with status passed only after complete agreement."
+    },
+    "sun-text-grapheme-report": {
+      "kind": "artifact",
+      "ref": "artifacts/text-grapheme-conformance/report.json",
+      "name": "passed official Unicode 16.0.0 UAX #29 grapheme boundary report with 1093 cases and two byte-identical repeats",
+      "capability": "TextShaping",
+      "checksum": "163423ceabdfb015",
+      "boundary": "unicode-16.0.0-uax29 grapheme boundary conformance under official GraphemeBreakTest.txt only; text remains partial",
+      "observedAt": "2027-01-01",
+      "note": "Report kind moui-sun-text-grapheme-conformance-report, schemaVersion 1, status passed, caseCount 1093, passed 1093, failed 0, checksum algorithm fnv1a64, repeat attempted/completed 2/2, byteIdentical true, and report SHA-256 7f60f3aad5e063eef71297f23a50fa8a8e493501bfb47e64314b911adaf4b2a9. This proves the official boundary cases only, not shaping, paragraph layout, ICU/HarfBuzz parity, full line breaking, physical-desktop L3, promotion, or release readiness."
+    },
+    "sun-text-v3-stale-bidi": {
+      "kind": "test",
+      "ref": "tests/text_v3/cases.mbt",
+      "name": "PR #169-owned bidi.bd16.bn_classes retains a stale BN-control cluster expectation after corrected GB4/GB5 boundaries",
+      "note": "Fresh base acc9bb4 reports 27/27 with report SHA-256 7efd53d0b2361ee55b069880d8c7c03c08ddcdc9c75c2a3822e070634ea0bdb6; this slice reports 26/27 with report SHA-256 11e3b28afc3bed9a198fda8714641454a1b9a9778842c3358a1abc2148fdaf92. The failing case reports extend_sequence_ok=false, extend_base_ok=false, w1=false, and n0_nsm=false. The owned file was not edited."
+    },
+    "sun-text-bidi-stale-controls": {
+      "kind": "test",
+      "ref": "moui_sun/text/bidi_test.mbt",
+      "name": "PR #169-owned bidi_test retains a stale BN-control cluster expectation after corrected GB4/GB5 boundaries",
+      "note": "Fresh base acc9bb4 moui_sun/text reports 178/178; this slice reports 184/185 because the owned bidi_test expects four clusters for its BN-control sequence while corrected boundaries produce six. The owned file was not edited."
     },
     "text-bidi-unit": {
       "kind": "test",
@@ -1844,12 +1885,12 @@
     {
       "id": "Text",
       "cells": {
-        "macos": {"status": "supported", "evidence": ["text-draw", "text-clip", "text-conformance-cjk", "text-conformance-linebreak", "text-conformance-report", "text-v2-bidi", "text-v2-bracket", "text-v2-caret", "text-v2-color-pixels", "text-v2-report", "text-v3-bidi", "text-v3-color", "text-v3-report"]},
+        "macos": {"status": "supported", "evidence": ["text-draw", "text-clip", "text-conformance-cjk", "text-conformance-linebreak", "text-conformance-report", "sun-text-grapheme-executable", "sun-text-grapheme-report", "text-grapheme-unit", "sun-text-v3-stale-bidi", "sun-text-bidi-stale-controls", "text-v2-bidi", "text-v2-bracket", "text-v2-caret", "text-v2-color-pixels", "text-v2-report", "text-v3-bidi", "text-v3-color", "text-v3-report"]},
         "ios": {"status": "supported", "evidence": ["ios-text-proof", "ci-ios"]},
-        "windows": {"status": "supported", "evidence": ["text-draw", "text-clip", "text-conformance-cjk", "text-conformance-linebreak", "text-conformance-report", "text-v2-bidi", "text-v2-bracket", "text-v2-caret", "text-v2-color-pixels", "text-v2-report", "text-v3-bidi", "text-v3-color", "text-v3-report"]},
+        "windows": {"status": "supported", "evidence": ["text-draw", "text-clip", "text-conformance-cjk", "text-conformance-linebreak", "text-conformance-report", "sun-text-grapheme-executable", "sun-text-grapheme-report", "text-grapheme-unit", "sun-text-v3-stale-bidi", "sun-text-bidi-stale-controls", "text-v2-bidi", "text-v2-bracket", "text-v2-caret", "text-v2-color-pixels", "text-v2-report", "text-v3-bidi", "text-v3-color", "text-v3-report"]},
         "android": {"status": "unknown", "evidence": ["gap-android"]},
         "harmonyos": {"status": "unknown", "evidence": ["gap-harmonyos"]},
-        "linux": {"status": "supported", "evidence": ["text-draw", "text-clip", "text-conformance-cjk", "text-conformance-linebreak", "text-conformance-report", "text-v2-bidi", "text-v2-bracket", "text-v2-caret", "text-v2-color-pixels", "text-v2-report", "text-v3-bidi", "text-v3-color", "text-v3-report"]}
+        "linux": {"status": "supported", "evidence": ["text-draw", "text-clip", "text-conformance-cjk", "text-conformance-linebreak", "text-conformance-report", "sun-text-grapheme-executable", "sun-text-grapheme-report", "text-grapheme-unit", "sun-text-v3-stale-bidi", "sun-text-bidi-stale-controls", "text-v2-bidi", "text-v2-bracket", "text-v2-caret", "text-v2-color-pixels", "text-v2-report", "text-v3-bidi", "text-v3-color", "text-v3-report"]}
       }
     },
     {
@@ -1954,12 +1995,12 @@
     {
       "id": "TextShaping",
       "cells": {
-        "macos": {"status": "partial", "evidence": ["shaping-paragraph", "shaping-rtl", "shaping-wrap", "text-conformance-bidi", "text-conformance-combining", "text-conformance-linebreak", "text-conformance-fallback", "text-grapheme-unit", "text-bidi-unit", "text-v2-bidi", "text-v2-bracket", "text-v2-caret", "text-v2-report", "text-v3-bidi", "text-v3-report", "sun-text-shaping-contract", "sun-text-shaping-scripted", "sun-text-shaping-macos"]},
+        "macos": {"status": "partial", "evidence": ["shaping-paragraph", "shaping-rtl", "shaping-wrap", "text-conformance-bidi", "text-conformance-combining", "text-conformance-linebreak", "text-conformance-fallback", "text-grapheme-unit", "sun-text-grapheme-executable", "sun-text-grapheme-generator", "sun-text-grapheme-validator", "sun-text-grapheme-report", "sun-text-v3-stale-bidi", "sun-text-bidi-stale-controls", "text-bidi-unit", "text-v2-bidi", "text-v2-bracket", "text-v2-caret", "text-v2-report", "text-v3-bidi", "text-v3-report", "sun-text-shaping-contract", "sun-text-shaping-scripted", "sun-text-shaping-macos"]},
         "ios": {"status": "partial", "evidence": ["ios-text-shaping-proof", "ci-ios", "gap-ios"]},
-        "windows": {"status": "partial", "evidence": ["shaping-paragraph", "shaping-rtl", "shaping-wrap", "text-conformance-bidi", "text-conformance-combining", "text-conformance-linebreak", "text-conformance-fallback", "text-grapheme-unit", "text-bidi-unit", "text-v2-bidi", "text-v2-bracket", "text-v2-caret", "text-v2-report", "text-v3-bidi", "text-v3-report", "sun-text-shaping-contract", "sun-text-shaping-scripted", "sun-text-shaping-windows"]},
+        "windows": {"status": "partial", "evidence": ["shaping-paragraph", "shaping-rtl", "shaping-wrap", "text-conformance-bidi", "text-conformance-combining", "text-conformance-linebreak", "text-conformance-fallback", "text-grapheme-unit", "sun-text-grapheme-executable", "sun-text-grapheme-generator", "sun-text-grapheme-validator", "sun-text-grapheme-report", "sun-text-v3-stale-bidi", "sun-text-bidi-stale-controls", "text-bidi-unit", "text-v2-bidi", "text-v2-bracket", "text-v2-caret", "text-v2-report", "text-v3-bidi", "text-v3-report", "sun-text-shaping-contract", "sun-text-shaping-scripted", "sun-text-shaping-windows"]},
         "android": {"status": "unknown", "evidence": ["gap-android"]},
         "harmonyos": {"status": "unknown", "evidence": ["gap-harmonyos"]},
-        "linux": {"status": "partial", "evidence": ["shaping-paragraph", "shaping-rtl", "shaping-wrap", "text-conformance-bidi", "text-conformance-combining", "text-conformance-linebreak", "text-conformance-fallback", "text-grapheme-unit", "text-bidi-unit", "text-v2-bidi", "text-v2-bracket", "text-v2-caret", "text-v2-report", "text-v3-bidi", "text-v3-report", "sun-text-shaping-contract", "sun-text-shaping-scripted", "sun-text-shaping-linux"]}
+        "linux": {"status": "partial", "evidence": ["shaping-paragraph", "shaping-rtl", "shaping-wrap", "text-conformance-bidi", "text-conformance-combining", "text-conformance-linebreak", "text-conformance-fallback", "text-grapheme-unit", "sun-text-grapheme-executable", "sun-text-grapheme-generator", "sun-text-grapheme-validator", "sun-text-grapheme-report", "sun-text-v3-stale-bidi", "sun-text-bidi-stale-controls", "text-bidi-unit", "text-v2-bidi", "text-v2-bracket", "text-v2-caret", "text-v2-report", "text-v3-bidi", "text-v3-report", "sun-text-shaping-contract", "sun-text-shaping-scripted", "sun-text-shaping-linux"]}
       }
     },
     {
@@ -2022,6 +2063,24 @@
         "default": false,
         "timeoutMs": 600000,
         "covers": ["Text", "TextShaping", "EmojiText"]
+      },
+      {
+        "id": "sun-text-grapheme",
+        "purpose": "Run the official Unicode 16.0.0 UAX #29 GraphemeBreakTest.txt executable twice, require byte-identical canonical repeat facts, validate counts/checksum/provenance/claims, and emit a fail-closed report",
+        "platforms": ["linux", "macos", "windows"],
+        "command": ["node", "scripts/text-grapheme/run.mjs", "--out", "artifacts/text-grapheme-conformance"],
+        "default": true,
+        "timeoutMs": 300000,
+        "covers": ["TextShaping"]
+      },
+      {
+        "id": "sun-text-grapheme-validator",
+        "purpose": "Exercise fail-closed grapheme runner and schema contracts for repeat identity, case counts, checksums, malformed lines, failure exits, claim fields, and provenance",
+        "platforms": ["linux"],
+        "command": ["node", "--test", "scripts/text-grapheme/run.test.mjs"],
+        "default": true,
+        "timeoutMs": 300000,
+        "covers": ["TextShaping"]
       },
       {
         "id": "sun-text-conformance",
