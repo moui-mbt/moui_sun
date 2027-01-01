@@ -442,6 +442,25 @@ jobs:
         shell: bash
         run: node scripts/run-vulkan-smoke.mjs
 
+      - name: Test and run short GPU offscreen workload correctness check
+        shell: bash
+        timeout-minutes: 5
+        run: |
+          moon test tools/soak/gpu-workload --target native
+          node --test tools/soak/gpu-offscreen.test.mjs
+          mkdir -p artifacts/soak-gpu-correctness
+          printf 'boundary=correctness-check-not-soak-evidence\n' > artifacts/soak-gpu-correctness/boundary.txt
+          moon run tools/soak/gpu-workload --target native -- --duration-seconds 2 > artifacts/soak-gpu-correctness/workload.stdout.jsonl 2> artifacts/soak-gpu-correctness/workload.stderr.log
+          node tools/soak/gpu-correctness.mjs artifacts/soak-gpu-correctness/workload.stdout.jsonl artifacts/soak-gpu-correctness/workload.stderr.log > artifacts/soak-gpu-correctness/summary.txt
+
+      - name: Upload GPU offscreen correctness-only workload log (not soak evidence)
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: moui-sun-linux-gpu-offscreen-correctness-only-not-soak-evidence
+          path: MoUI-Sun/artifacts/soak-gpu-correctness/
+          if-no-files-found: warn
+
       - name: Test GPU timing report validator
         shell: bash
         run: node --test scripts/gpu-timing/validate-report.test.mjs

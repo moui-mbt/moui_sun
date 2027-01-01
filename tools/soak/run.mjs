@@ -45,10 +45,12 @@ import {
   SOAK_BOUNDED_SOAK_DEFAULT_SECONDS,
   SOAK_BOUNDED_SOAK_MAX_SECONDS,
   SOAK_BOUNDED_SOAK_MIN_SECONDS,
+  SOAK_BOUNDED_GPU_OFFSCREEN_BOUNDARY,
   SOAK_CAPABILITIES,
   SOAK_CONFIG_KIND,
   SOAK_CONFIG_SCHEMA_VERSION,
   SOAK_EVIDENCE_BOUNDARY,
+  SOAK_GPU_OFFSCREEN_SCENARIO,
   SOAK_GATE_DURATION_SECONDS,
   SOAK_MODES,
   SOAK_REPORT_KIND,
@@ -104,6 +106,27 @@ export function boundedSoakDefaultConfig(overrides = {}) {
     },
     ...overrides,
   };
+}
+
+export function gpuOffscreenSoakDefaultConfig(overrides = {}) {
+  return boundedSoakDefaultConfig({
+    backend: "vulkan",
+    scenario: SOAK_GPU_OFFSCREEN_SCENARIO,
+    rendererPath: "vulkan",
+    boundary: SOAK_BOUNDED_GPU_OFFSCREEN_BOUNDARY,
+    capabilities: {
+      "crash-termination": true,
+      "dropped-present": false,
+      "failed-present": false,
+      "gpu-device-loss": false,
+      "cpu-fallback": false,
+      "memory-growth": true,
+      "frame-timing": true,
+      "real-window-presentation": false,
+      "physical-gpu": false,
+    },
+    ...overrides,
+  });
 }
 
 export function buildDeterministicReport({
@@ -430,7 +453,9 @@ export function parseArgs(argv) {
 
 export function resolveConfig(args, readFile = readFileSync) {
   let base = args.mode === "bounded-soak"
-    ? boundedSoakDefaultConfig()
+    ? args.scenario === SOAK_GPU_OFFSCREEN_SCENARIO
+      ? gpuOffscreenSoakDefaultConfig()
+      : boundedSoakDefaultConfig()
     : defaultSoakConfig();
   if (args.configPath) {
     let parsed;
@@ -623,7 +648,12 @@ const USAGE =
   "       node tools/soak/run.mjs [options] -- <workload-command> [args...]\n" +
   "       bounded-soak (lab-only, real process, 60..3600s):\n" +
   "         node tools/soak/run.mjs --config tools/soak/bounded-soak.json \\\n" +
-  "           --out artifacts/soak-bounded -- <workload-command> [args...]";
+  "           --out artifacts/soak-bounded -- <workload-command> [args...]\n" +
+  "       GPU offscreen bounded-soak (lab-only, real process, Vulkan offscreen, 60..3600s):\n" +
+  "         node tools/soak/run.mjs --mode bounded-soak --scenario gpu-offscreen \\\n" +
+  "           --backend vulkan --renderer-path vulkan --duration-seconds 1800 \\\n" +
+  "           --out artifacts/soak-gpu-offscreen -- \\\n" +
+  "           moon run tools/soak/gpu-workload --target native -- --duration-seconds 1800";
 
 if (
   process.argv[1] &&

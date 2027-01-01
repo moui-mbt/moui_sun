@@ -1,0 +1,14 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "wzzc-dev/moui_sun_tools/soak/gpu-workload"
+
+// Values
+
+// Errors
+type GpuSoakError
+
+// Types and methods
+type GpuSoakOptions
+
+// Type aliases
+
+// Traits
