@@ -106,6 +106,46 @@ pass boundary was not achieved, and no delivered announcement/focus callback,
 observer notification name, callback-error count, payload, or provenance is
 claimed.
 
+A bounded repair continuation at head `f89ad7064af5c6ffa879396715a36e3d860063ab`
+(task item 610, base `acc9bb467b2064b569204d518ddd2aa26f5c18e0`) fixes the
+observer callback-context defect: both `AXObserverAddNotification`
+registrations now pass the stable `&callbackContext` pointer declared before
+observer creation and held through registration, the `CFRunLoop` pump, and
+cleanup instead of `NULL`; the callback's null-refcon guard therefore cannot
+reach a delivered-event success path. The focus payload contract also requires
+a present empty info dictionary (no raw keys, message, or priority). PR CI run
+`53201889242` (attempt 3, `pull_request`, all six jobs success; macOS job
+`164765572278`, step 18 delivered-events build/run twice
+`22:10:22Z–22:10:29Z`, step 33 upload `22:11:07Z–22:11:08Z`) produced artifact
+`moui-sun-macos-accessibility-events-evidence` (`18427789265`, 241111 bytes,
+GitHub digest
+`sha256:029f58934c2746b6b94190dc7d489d8db35ab2938dd9b624e9d62babe49fb9bf`,
+created `2027-01-01T22:11:08Z`), whose downloaded ZIP SHA-256 matched exactly.
+On macOS `26.7.3` build `25G342` arm64 with AppKit `com.apple.AppKit`
+`2685.70.102` (`6.9`) and an available WindowServer session, both runs passed
+with observer registrations `AXAnnouncementRequested` and
+`AXFocusedUIElementChanged` succeeding on the application element,
+`callbackCount=2`, `callbackErrorCount=0`, order `AXAnnouncementRequested`
+then `AXFocusedUIElementChanged`, and the exact boundary
+`macos-hosted-runner-sun-nsaccessibility-adapter-delivered-announcement-focus-notifications-not-voiceover-not-inspector-not-os-focus-not-physical-desktop-L3`.
+The announcement callback carried message `Status ready`, priority `50`
+(medium), raw keys `AXAnnouncementKey`/`AXPriorityKey`, and self-pid
+`AXApplication` provenance; the focus callback carried a present empty info
+dictionary, no message/priority, and retained self-pid `AXButton` provenance
+`Save`/`Save changes`/`AXFocused=true`. Cleanup removed notifications and the
+run-loop source, released the observer, verified bridge detach, restored
+activation policy, invalidated the monitor, and retained elements went `3` to
+`0` with `root`/`button`/`status` handles all not retained. Summary observation
+checksum and repeat checksum are the same SHA-256
+`8f550d4bd90ecde9cd555fd372c83e15ba6c6a9490f359e060cc2266a905b6db`,
+`repeatStable=true`, `repeatMismatch=null`, `exitCode=0`; no explicit SKIP
+appears in the reports or logs. The earlier skip and null-evidence paragraphs
+remain historical facts for preceding heads and do not describe this observed
+head. `accessibility` remains **partial**; no VoiceOver or screen-reader
+delivery, Accessibility Inspector/XCTest observation, OS keyboard focus,
+physical-desktop L3, accessibility parity, timing, hardware GPU, quiet host,
+gate pass, competitor superiority, promotion, or release approval is claimed.
+
 In PR CI run `52857493344` (head `ec8d70718503a7325719175d4266c4bd37a06295`,
 base `a4d4b54b67596e12d1780b47b03153780e8ffaa6`), the iOS job
 `163630514625` (runner `1000005690`) observed a bounded in-process UIKit runtime query and activation
@@ -692,6 +732,102 @@ telemetry differ. The declared pass boundary was not achieved, this remains an
 honest environment skip rather than delivery evidence, and `accessibility`
 remains `partial`.
 
+A bounded repair continuation at head `f89ad7064af5c6ffa879396715a36e3d860063ab`
+(task item 610, base `acc9bb467b2064b569204d518ddd2aa26f5c18e0`) fixes the
+concrete registration defect and records delivered observer evidence without
+changing notification names, payload expectations, ordering, provenance, or
+validator fields. `observerCallback` already rejects null `refcon`; the two
+`AXObserverAddNotification` calls now pass the stable
+`&callbackContext` pointer rather than `NULL`. `callbackContext` is declared
+before observer creation and remains alive through registration, the bounded
+`CFRunLoop` pump, validation, and cleanup, so the callback context can be
+reached while AppKit delivers notifications. The announcement adapter still
+posts on the application element, the focus adapter still posts on the
+retained focused button element, and the self observer registers both
+notification names on the application element. Source-shape regressions prove
+non-null refcon registration, null guard ordering, context lifetime, and
+those posting/registration semantics; validator regressions cover the focused
+present-empty info dictionary contract. No callback or event record is
+fabricated.
+
+PR CI run `53201889242` (attempt 3, `pull_request`, conclusion success) at
+head `f89ad7064af5c6ffa879396715a36e3d860063ab` passed all six jobs; macOS Sun
+lab job `164765572278` (runner `GitHub Actions 1000006572`) ran
+`2027-01-01T22:09:40Z–22:11:14Z`. Steps 8 formatting
+`22:09:56Z–22:09:58Z`, 9 core tests `22:09:58Z–22:10:11Z`, 14 macOS
+NSAccessibility bridge build `22:10:16Z–22:10:18Z`, 15 build report
+`22:10:18Z`, 16 seam tests/proof twice `22:10:18Z–22:10:21Z`, 17 runtime
+query/action twice `22:10:21Z–22:10:22Z`, 18 delivered-events build/run twice
+`22:10:22Z–22:10:29Z`, and 33 upload `22:11:07Z–22:11:08Z` all succeeded.
+Artifact `moui-sun-macos-accessibility-events-evidence` (`18427789265`, 241111
+bytes, GitHub digest
+`sha256:029f58934c2746b6b94190dc7d489d8db35ab2938dd9b624e9d62babe49fb9bf`)
+matched on downloaded ZIP SHA-256 and extracted `report.json`
+`4aecd071db2e995d9361af4cf526c518b0e89e43eb83771108ac5b1f20fa5f35`,
+`repeat-report.json`
+`347a714f6d022ff4c7d9894b17a5c9e21349c377127d07fe08b9dc4854214941`,
+`summary.json`
+`408bdfd93f4e26c872fd99e5d8dfee1330cc3e4232e48e02ed6a1b932e3f620e`,
+`build/build-status.json`
+`3c2a359cafed91ecbefe10ca57a887a4301dff0a885b74b1c2996e557cd3a691`,
+`run-1.log`
+`10cc04f7836184c979eca767bb121d7f5133f4c3445aeb1f60b8cbc3106f301c`,
+and `run-2.log`
+`ae8c6867df8499430fd9c78c6f903c758b17a8e5b80df73f62590759ddf50760`.
+
+The runtime host was macOS `26.7.3` build `25G342` arm64, AppKit
+`com.apple.AppKit` `2685.70.102` (`6.9`), with WindowServer session available
+and `AXIsProcessTrusted=true`. Activation telemetry repeated
+`activationPolicyOriginal=prohibited`, `activationPolicyAfter=regular`,
+`windowOnScreen=true`, `windowAlphaOne=true`, `windowVisible=true`,
+`windowKey=true`, `windowKeyMatches=true`, `keyWindowReadyObserved=true`,
+`keyWindowRecheckReady=true`, `attemptCount=1`, `elapsedMs=343`/`340`,
+`diagnosticsEmitted=1`, `diagnosticsSuppressed=0`,
+`budgetExhausted=false`, and `activationFailed=false`. The self observer was
+created with `AXObserverCreateWithInfoCallback`, its target pid matched the
+process, the observer and application element were created, and the run-loop
+source was added before the bounded pump (`pumpMaxMs=6000`, settle `1000`,
+`settleCompleted=true`, `timedOut=false`, `overflowed=false`). Both
+registrations on the application element succeeded (`kAXErrorSuccess`) for
+`AXAnnouncementRequested` and `AXFocusedUIElementChanged`. Both runs passed
+with `callbackCount=2`, `callbackErrorCount=0`, and event order announcement
+then focus. The announcement payload had a present info dictionary with raw
+keys `AXAnnouncementKey` and `AXPriorityKey`, message `Status ready`, priority
+`50` as a number (medium), affected element self pid, and observed
+`AXUIElementGetPid`/`AXRole` queries reporting `AXApplication`. The focus
+payload had a present info dictionary with empty raw keys, no message or
+priority (both null), affected element self pid, and observed
+`AXUIElementGetPid`, `AXRole`, `AXTitle`, `AXDescription`, and `AXFocused`
+queries reporting `AXButton`, `Save`, `Save changes`, and `AXFocused=true`.
+Cleanup records adapter/engine/observer created and disposed, notification and
+run-loop removal, observer release, bridge detach verified with reason
+`macOS bridge handle not attached`, window closed, activation policy restored,
+monitor invalidated, retained elements `3` to `0`, and all retained handles
+`root`/`button`/`status` false; adapter published revision-1
+root/button/status with publish, announce, and focus statuses `0` accepted.
+
+Build status was `passed` with compile+link, the shared engine, checked-in
+macOS shim, and probe, linking AppKit, Foundation, ApplicationServices,
+CoreGraphics, objc, c++, and c++abi. The build log records the macOS 14
+`NSApplicationActivateIgnoringOtherApps` deprecation warning at probe line
+1665 and the duplicate `-lc++` linker warning. The build report carries
+`deliveredEventsObserved=false` as its build-only boundary and probe status
+`not-run-by-build-script`; it is not a runtime observation or runtime SKIP.
+Both runtime reports validate as `valid` with status `passed`; neither reports
+or logs contain an explicit SKIP. Summary records `runs=2`,
+`checksumAlgorithm=sha256`, checksum and repeat checksum
+`8f550d4bd90ecde9cd555fd372c83e15ba6c6a9490f359e060cc2266a905b6db`,
+`repeatStable=true`, `repeatMismatch=null`, and `exitCode=0`. The bounded pass
+boundary was achieved: delivered announcement and focus callbacks were
+observed with correct payload/provenance, repeat-identical checksums,
+zero-retention cleanup, and validator success, under
+`macos-hosted-runner-sun-nsaccessibility-adapter-delivered-announcement-focus-notifications-not-voiceover-not-inspector-not-os-focus-not-physical-desktop-L3`.
+This is not VoiceOver or another screen reader, not Accessibility
+Inspector/XCTest observation, not OS keyboard focus, not physical-desktop L3,
+not accessibility parity, not timing, hardware GPU, quiet-host, ADR 0084 gate
+pass, competitor superiority, promotion, or release approval. `accessibility`
+remains `partial`.
+
 ### Windows UI Automation in-process provider query/invoke round trip
 
 The Windows build route compiles a C++ runtime harness
@@ -918,6 +1054,20 @@ provenance, or callback-error facts; the observed skip boundary remains
 `macos-nsaccessibility-adapter-delivered-events-not-observed-on-host` and
 `accessibility` remains **partial**.
 
+A later bounded repair continuation at head
+`f89ad7064af5c6ffa879396715a36e3d860063ab` (PR CI run `53201889242`, macOS job
+`164765572278`, artifact `18427789265`, digest
+`sha256:029f58934c2746b6b94190dc7d489d8db35ab2938dd9b624e9d62babe49fb9bf`)
+supersedes those unobserved statements for that exact head: both runs passed
+at the bounded delivered-announcement/focus boundary with two callbacks in
+announcement-then-focus order, exact message/priority and retained-button
+payload/provenance, zero callback errors, repeat-identical SHA-256 observation
+checksums, validator success, and cleanup retained elements `3` to `0`. This
+does not remove the remaining gaps below for VoiceOver/screen-reader delivery,
+Accessibility Inspector/XCTest observation, physical-desktop L3, accessibility
+parity, timing, hardware GPU, quiet host, ADR 0084 gate pass, competitor
+superiority, promotion, or release approval.
+
 None of these observations promotes `accessibility` above **partial**. Current
 evidence does not cover:
 
@@ -929,8 +1079,11 @@ evidence does not cover:
   certification or interaction, host HWND, delivered announcement or OS focus
   event, or physical-desktop L3 observation for Windows UIA, or an
   external-inspector/screen-reader/physical-desktop observation of macOS
-  NSAccessibility, nor observer-delivered announcement/focus callbacks from
-  the standalone macOS delivered-events probe;
+  NSAccessibility; the standalone macOS delivered-events probe at head
+  `f89ad706` did observe bounded observer-delivered announcement/focus
+  callbacks, payload/provenance, and cleanup, but that bounded slice is not
+  screen-reader delivery, Accessibility Inspector/XCTest observation, OS
+  keyboard focus, or physical-desktop L3;
 - VoiceOver delivery or presentation, Accessibility Inspector/XCTest UI
   automation observation, screen-reader interaction/certification, or physical
   iOS/iPad L3 for iOS UIKit (the simulator observation is in-process UIKit
@@ -953,8 +1106,12 @@ disposed with zero retained runtime objects and no leaked process.
 The standalone macOS delivered-events probe reached only the bounded window
 session gate on its first hosted-runner CI head and emitted an explicit SKIP
 before adapter/observer setup, so its observer-delivered announcement/focus
-facts remain unobserved; that run does not replace the in-process macOS
-query/action observation or establish notification delivery.
+facts were unobserved at those earlier heads; the later code head
+`f89ad7064af5c6ffa879396715a36e3d860063ab` observed delivered announcement and
+focus callbacks with the payload/provenance/cleanup facts above, but that
+bounded slice does not replace the in-process macOS query/action observation,
+does not establish VoiceOver/screen-reader delivery or OS keyboard focus, and
+does not remove the no-inspector/no-physical-L3/no-parity gaps.
 
 ## Remaining platform routes
 
@@ -963,7 +1120,7 @@ are future work:
 
 | Platform | Expected bridge | Current status |
 | --- | --- | --- |
-| macOS | NSAccessibility | Adapter, compile/link, availability probe, and bounded in-process NSAccessibilityElement query/AXPress action round trip observed in PR CI run `52658097883` (macOS `26.7.3`, AppKit `2685.70.102`, checksum `7673848980333538187`, repeat-stable); announcement posted only, focus notification not posted without key window. PR CI run `53137350639` compiled/linked the standalone delivered-events probe and emitted an explicit `window-session` SKIP in both runs because no visible key `NSWindow` was established, with null observer/event fields; no external inspector, screen-reader, delivered-notification, observer callback, OS-focus, or physical-desktop L3 observation exists. Continuation PR CI run `53179760009` at head `2e8025d7a41c705a4d84ca826498bef33ff72a22` activated a Regular-policy on-screen alpha-1.0 window and observed `keyWindowReadyObserved=true` plus pre-action recheck ready, reaching observer setup, but both runs still emitted the explicit `delivered-events-unobserved` SKIP with `observation=null`, `checksum=null`, and no delivered callback, payload, or provenance; the no-external-inspector, screen-reader, delivered-notification, observer-callback, OS-focus, and physical-desktop-L3 observation gaps remain |
+| macOS | NSAccessibility | Adapter, compile/link, availability probe, and bounded in-process NSAccessibilityElement query/AXPress action round trip observed in PR CI run `52658097883` (macOS `26.7.3`, AppKit `2685.70.102`, checksum `7673848980333538187`, repeat-stable); announcement posted only, focus notification not posted without key window. PR CI run `53137350639` compiled/linked the standalone delivered-events probe and emitted an explicit `window-session` SKIP in both runs because no visible key `NSWindow` was established, with null observer/event fields. Continuation PR CI run `53179760009` at head `2e8025d7a41c705a4d84ca826498bef33ff72a22` reached observer setup after observing key-window readiness, but both runs emitted the explicit `delivered-events-unobserved` SKIP with null observation/checksum. Later bounded repair continuation at head `f89ad7064af5c6ffa879396715a36e3d860063ab` (PR CI run `53201889242`, macOS job `164765572278`, artifact `18427789265`, digest `sha256:029f58934c2746b6b94190dc7d489d8db35ab2938dd9b624e9d62babe49fb9bf`) fixed non-null observer refcon registration and the focus present-empty-dictionary contract: both runs passed under `macos-hosted-runner-sun-nsaccessibility-adapter-delivered-announcement-focus-notifications-not-voiceover-not-inspector-not-os-focus-not-physical-desktop-L3` with announced message/priority and retained-button payload/provenance, `callbackCount=2`, `callbackErrorCount=0`, repeat-identical SHA-256 checksum `8f550d4bd90ecde9cd555fd372c83e15ba6c6a9490f359e060cc2266a905b6db`, and cleanup retained elements `3` to `0`. The no-external-inspector, screen-reader, OS-focus, and physical-desktop-L3 observation gaps remain; accessibility remains partial |
 | Windows | UI Automation (UIA) | COM provider, compile/link, availability probe, and bounded in-process UIA provider property, fragment-navigation, Invoke/Toggle/Value pattern, and action-queue round trip observed in PR CI run `52679872413` (Windows Server 2022 Datacenter `10.0.20348` build `20348.6019`, `UIAutomationCore.dll` `7.2.20348.3692`, checksum `13073673111437357295`, repeat-stable); host raw provider `null`, OS focus rejected; no UIA client, inspector, screen reader, host HWND, or physical-desktop L3 observation |
 | Linux | AT-SPI2 | D-Bus adapter and compile/link observed in historical merged-main CI; runtime probe unavailable there (`code 2`, `atspi_init returned 2`); local bounded Xvfb/private-DBus GI GTK3/Atspi query and button-action round trip observed 2026-12-30; no dedicated inspector app, screen-reader certification, or physical-desktop L3 |
 | iOS | UIKit accessibility | `UIAccessibilityElement` seam checked in with simulator build route and deterministic host proof (20/20 iOS checks, 209/209 engine checks); PR CI run `52857493344` (iOS job `163630514625`, artifact `18285192136`) observed bounded in-process UIKit element query, real `accessibilityActivate`, queue/tree invariance, focused-state query, posted-only notifications, and zero-retention cleanup on simulator `iOS 26.2` / `iPhone 16e` / Xcode `26.6` / SDK `iphonesimulator 26.5` (repeat digest `fnv1a64:16308198662497086047`, repeat-stable); no VoiceOver delivery, inspector, screen reader, or physical-device L3 observation |
