@@ -28,8 +28,15 @@ static std::string adapter_reason(uint64_t bridge) {
   return std::string(buffer);
 }
 
+static IRawElementProviderSimple *regression_root_provider = NULL;
+
 static LRESULT CALLBACK regression_window_proc(HWND hwnd, UINT message,
                                                 WPARAM wParam, LPARAM lParam) {
+  if (message == WM_GETOBJECT && lParam == UiaRootObjectId &&
+      regression_root_provider != NULL) {
+    return UiaReturnRawElementProvider(hwnd, wParam, lParam,
+                                       regression_root_provider);
+  }
   return DefWindowProcW(hwnd, message, wParam, lParam);
 }
 
@@ -47,7 +54,9 @@ static bool publish_tree(MouiA11yEngine *engine) {
           engine, reinterpret_cast<const uint8_t *>(rootId),
           static_cast<int32_t>(std::strlen(rootId)), MOUI_A11Y_ROLE_GROUP,
           reinterpret_cast<const uint8_t *>(rootLabel),
-          static_cast<int32_t>(std::strlen(rootLabel)), nullptr, 0, nullptr, 0,
+          static_cast<int32_t>(std::strlen(rootLabel)),
+          reinterpret_cast<const uint8_t *>(""), 0,
+          reinterpret_cast<const uint8_t *>(""), 0,
           0.0, 0.0, 360.0, 140.0,
           MOUI_A11Y_STATE_ENABLED | MOUI_A11Y_STATE_VISIBLE,
           MOUI_A11Y_TRISTATE_NONE, MOUI_A11Y_TRISTATE_NONE, MOUI_A11Y_LIVE_OFF,
@@ -59,7 +68,9 @@ static bool publish_tree(MouiA11yEngine *engine) {
           static_cast<int32_t>(std::strlen(statusId)),
           MOUI_A11Y_ROLE_STATIC_TEXT,
           reinterpret_cast<const uint8_t *>(statusLabel),
-          static_cast<int32_t>(std::strlen(statusLabel)), nullptr, 0, nullptr, 0,
+          static_cast<int32_t>(std::strlen(statusLabel)),
+          reinterpret_cast<const uint8_t *>(""), 0,
+          reinterpret_cast<const uint8_t *>(""), 0,
           10.0, 36.0, 220.0, 24.0,
           MOUI_A11Y_STATE_ENABLED | MOUI_A11Y_STATE_VISIBLE,
           MOUI_A11Y_TRISTATE_NONE, MOUI_A11Y_TRISTATE_NONE, MOUI_A11Y_LIVE_POLITE,
@@ -70,7 +81,9 @@ static bool publish_tree(MouiA11yEngine *engine) {
           engine, reinterpret_cast<const uint8_t *>(targetId),
           static_cast<int32_t>(std::strlen(targetId)), MOUI_A11Y_ROLE_BUTTON,
           reinterpret_cast<const uint8_t *>(targetLabel),
-          static_cast<int32_t>(std::strlen(targetLabel)), nullptr, 0, nullptr, 0,
+          static_cast<int32_t>(std::strlen(targetLabel)),
+          reinterpret_cast<const uint8_t *>(""), 0,
+          reinterpret_cast<const uint8_t *>(""), 0,
           10.0, 72.0, 140.0, 30.0,
           MOUI_A11Y_STATE_ENABLED | MOUI_A11Y_STATE_VISIBLE,
           MOUI_A11Y_TRISTATE_NONE, MOUI_A11Y_TRISTATE_NONE, MOUI_A11Y_LIVE_OFF,
@@ -226,6 +239,18 @@ int main() {
     }
   }
 
+  bool providerConnected = false;
+  if (hwnd != NULL && rootProvider != NULL) {
+    regression_root_provider = rootProvider;
+    LRESULT connectionKey =
+        SendMessageW(hwnd, WM_GETOBJECT, 0, UiaRootObjectId);
+    regression_root_provider = NULL;
+    providerConnected = connectionKey != 0;
+    ok &= expect(providerConnected,
+                 "root provider attachment must return a nonzero "
+                 "UiaReturnRawElementProvider connection key");
+  }
+
   if (bridge != 0 && engine != NULL) {
     int32_t queueCode = moui_a11y_core_focus(
         engine, 1, reinterpret_cast<const uint8_t *>(targetId),
@@ -254,6 +279,11 @@ int main() {
   if (targetProvider != NULL) {
     targetProvider->Release();
     targetProvider = NULL;
+  }
+  if (providerConnected && rootProvider != NULL) {
+    HRESULT disconnectHr = UiaDisconnectProvider(rootProvider);
+    ok &= expect(SUCCEEDED(disconnectHr),
+                 "UiaDisconnectProvider must disconnect the root provider");
   }
   if (rootProvider != NULL) {
     rootProvider->Release();
