@@ -118,6 +118,7 @@ bash scripts/android/build-proof-apk.sh
 bash scripts/android/run-emulator-proof.sh
 node scripts/android/check-device-proof.mjs artifacts/android/device-proof.json
 node scripts/android/check-accessibility-proof.mjs artifacts/android/accessibility-proof.json
+node scripts/android/check-accessibility-events-proof.mjs artifacts/android/accessibility-events-proof.json
 ```
 
 - `harness/DeviceProofActivity.java` creates a programmatic 96x64
@@ -152,6 +153,49 @@ node scripts/android/check-accessibility-proof.mjs artifacts/android/accessibili
   `publish`, `attach_view`, `stats.*`, `action_queue`, or `portable_tree`) and
   include the concrete rejection/observed value; Java failure reasons include
   the raw provider report rather than collapsing to a generic provider status.
+- `harness/SunAccessibilityEventsService.java` extends the real Android
+  `AccessibilityService` and is declared exported with
+  `android.permission.BIND_ACCESSIBILITY_SERVICE`,
+  `android.accessibilityservice.AccessibilityService`, and
+  `res/xml/accessibility_service_config.xml` (announcement plus
+  accessibility-focus event types, `feedbackGeneric`,
+  `reportViewIds|requestAccessibilityFocus`, timeout `100` ms). It records
+  real `onAccessibilityEvent` callbacks (event type/name, text, content
+  description, package name, class name, event time, ordering, callback
+  errors) in bounded synchronized state capped at 64 retained records; it
+  does not implement TalkBack or claim screen-reader delivery.
+- `harness/SunAccessibilityEventsProofActivity.java` posts one announcement
+  through `View.announceForAccessibility` and one focus event through
+  `View.sendAccessibilityEvent(TYPE_VIEW_ACCESSIBILITY_FOCUSED)` on visible
+  source Views, waits with explicit bounded registration/pump/delivery
+  timeouts (`10s` each), checks `AccessibilityManager` installed/enabled
+  service facts and the service snapshot, then emits exactly one tagged raw
+  report (`MOUI_ANDROID_A11Y_EVENTS_RAW_1` or `RAW_2`) before detaching the
+  posted Views and clearing retained records. Missing service registration
+  or absent callbacks emit an honest SKIP with null observation/checksum/event
+  facts; wrong payload/provenance/order/counts, callback errors, overflow, or
+  retained cleanup fail closed.
+- The delivered-events phase of `run-emulator-proof.sh` enables the harness
+  service through the emulator's real secure settings
+  (`enabled_accessibility_services`, `accessibility_enabled=1`), verifies
+  the settings and `dumpsys accessibility` registration within five bounded
+  checks, runs two independent observation launches, then restores settings,
+  checks service removal and force-stops the app. Unreadable/rejected secure
+  settings, unverifiable enablement, launch failure, absent callbacks, or a
+  timeout produce an explicit honest SKIP with null runtime facts; retained
+  settings or cleanup state fail the run with exit `1`.
+- `write-accessibility-events-proof.mjs` assembles
+  `artifacts/android/accessibility-events-proof.json` from runner metadata and
+  the two raw reports; `check-accessibility-events-proof.mjs` rejects
+  malformed, null, missing, wrong-count, callback-error, overflow,
+  non-repeat-identical, unexpected-provenance, forbidden-claim, and cleanup
+  evidence. The pass boundary is
+  `android-emulator-accessibility-service-delivered-announcement-focus-events-not-talkback-not-inspector-not-physical-device-L3`;
+  the honest SKIP boundary is
+  `android-emulator-accessibility-service-delivered-events-not-observed-on-host`.
+  Accessibility remains `partial`; a pass does not claim TalkBack, an
+  inspector, physical-device L3, hardware GPU, timing/`presentMs`, quiet-host,
+  gate pass, competitor parity/superiority, promotion, or release approval.
 - `native/device_proof_jni.c` is a thin wrapper over the existing
   `moui_android_proof_run_surface`, `moui_android_proof_checksum`,
   `moui_android_proof_baseline`, `moui_android_proof_text_check`, and

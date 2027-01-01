@@ -1448,7 +1448,7 @@ jobs:
         shell: bash
         run: |
           bash -n scripts/android/acceleration.sh scripts/android/build.sh scripts/android/build-proof-apk.sh scripts/android/run-emulator-proof.sh scripts/android/run-jvm-proof.sh
-          node --test scripts/android/write-device-proof.test.mjs scripts/android/acceleration.test.mjs scripts/android/check-device-proof.test.mjs scripts/android/run-emulator-proof.test.mjs scripts/android/android-proof-native-stubs.test.mjs scripts/android/write-accessibility-proof.test.mjs
+          node --test scripts/android/write-device-proof.test.mjs scripts/android/acceleration.test.mjs scripts/android/check-device-proof.test.mjs scripts/android/run-emulator-proof.test.mjs scripts/android/android-proof-native-stubs.test.mjs scripts/android/write-accessibility-proof.test.mjs scripts/android/write-accessibility-events-proof.test.mjs scripts/android/accessibility-events-source.test.mjs
 
       - name: Build the installable x86_64 proof APK
         shell: bash
@@ -1478,6 +1478,22 @@ jobs:
               console.error("Android proof APK build did not compile the bounded AccessibilityNodeProvider source");
               process.exit(1);
             }
+            if (report.accessibilityEventsService !== "com.moui.sun.proof.SunAccessibilityEventsService" ||
+                report.accessibilityEventsServiceSource !== "scripts/android/harness/SunAccessibilityEventsService.java") {
+              console.error("Android proof APK build did not compile the bounded AccessibilityService source");
+              process.exit(1);
+            }
+            if (report.accessibilityEventsProofActivity !== "com.moui.sun.proof.SunAccessibilityEventsProofActivity" ||
+                report.accessibilityEventsProofActivitySource !== "scripts/android/harness/SunAccessibilityEventsProofActivity.java") {
+              console.error("Android proof APK build did not compile the delivered-events proof Activity source");
+              process.exit(1);
+            }
+            if (report.accessibilityEventsServiceMetadata !== "scripts/android/harness/res/xml/accessibility_service_config.xml" ||
+                report.accessibilityEventsServicePermission !== "android.permission.BIND_ACCESSIBILITY_SERVICE" ||
+                report.accessibilityEventsServiceIntentAction !== "android.accessibilityservice.AccessibilityService") {
+              console.error("Android proof APK build did not link the AccessibilityService metadata, bind permission, or intent action");
+              process.exit(1);
+            }
           } else if (report.status === "skipped") {
             if (typeof report.reason !== "string" || !report.reason.startsWith("SKIP:")) {
               console.error("Android proof APK build skip did not include an explicit SKIP reason");
@@ -1500,12 +1516,13 @@ jobs:
         run: |
           node scripts/android/check-device-proof.mjs artifacts/android/device-proof.json
           node scripts/android/check-accessibility-proof.mjs artifacts/android/accessibility-proof.json
+          node scripts/android/check-accessibility-events-proof.mjs artifacts/android/accessibility-events-proof.json
 
       - name: Report Android proof status
         if: ${{ always() }}
         shell: bash
         run: |
-          for report in artifacts/android/build.json artifacts/android/jvm-proof.json artifacts/android/proof-apk-build.json artifacts/android/device-proof.json artifacts/android/accessibility-proof.json artifacts/gles-smoke/report.json; do
+          for report in artifacts/android/build.json artifacts/android/jvm-proof.json artifacts/android/proof-apk-build.json artifacts/android/device-proof.json artifacts/android/accessibility-proof.json artifacts/android/accessibility-events-proof.json artifacts/gles-smoke/report.json; do
             if [[ -f "$report" ]]; then
               echo "--- $report"
               cat "$report"
@@ -1513,7 +1530,7 @@ jobs:
               echo "::warning::$report was not written"
             fi
           done
-          for log in artifacts/android/proof-apk-build.log artifacts/android/device-proof-runner.log artifacts/android/device-proof.logcat-filtered.txt artifacts/android/accessibility-proof.logcat-filtered.txt; do
+          for log in artifacts/android/proof-apk-build.log artifacts/android/device-proof-runner.log artifacts/android/device-proof.logcat-filtered.txt artifacts/android/accessibility-proof.logcat-filtered.txt artifacts/android/accessibility-events-proof.logcat-filtered.txt artifacts/android/accessibility-events-proof.logcat.txt; do
             if [[ -f "$log" ]]; then
               echo "--- $log (tail)"
               tail -n 80 "$log"
@@ -1544,6 +1561,21 @@ jobs:
             MoUI-Sun/artifacts/android/device-proof.logcat-filtered.txt
             MoUI-Sun/artifacts/android/accessibility-proof.logcat-filtered.txt
             MoUI-Sun/artifacts/android/device-proof.logcat.txt
+            MoUI-Sun/artifacts/android/proof-apk-build.json
+            MoUI-Sun/artifacts/android/proof-apk-build.log
+            MoUI-Sun/artifacts/android/proof-apk/MoUISunAndroidProof.apk
+          if-no-files-found: warn
+
+      - name: Upload managed-emulator accessibility delivered-events evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: moui-sun-android-accessibility-events-evidence
+          path: |
+            MoUI-Sun/artifacts/android/accessibility-events-proof.json
+            MoUI-Sun/artifacts/android/accessibility-events-proof.logcat-filtered.txt
+            MoUI-Sun/artifacts/android/accessibility-events-proof.logcat.txt
+            MoUI-Sun/artifacts/android/device-proof-runner.log
             MoUI-Sun/artifacts/android/proof-apk-build.json
             MoUI-Sun/artifacts/android/proof-apk-build.log
             MoUI-Sun/artifacts/android/proof-apk/MoUISunAndroidProof.apk

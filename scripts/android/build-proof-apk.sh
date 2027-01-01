@@ -154,8 +154,19 @@ NATIVE_LIB="$ARTIFACT_DIR/libmoui_sun_android_proof-x86_64.so"
 manifest="$ROOT/scripts/android/harness/AndroidManifest.xml"
 activity_source="$ROOT/scripts/android/harness/DeviceProofActivity.java"
 provider_source="$ROOT/scripts/android/harness/SunAccessibilityNodeProvider.java"
-if [[ ! -f "$activity_source" || ! -f "$provider_source" || ! -f "$manifest" ]]; then
-  write_failed "the checked-in proof Activity, AccessibilityNodeProvider source, or AndroidManifest.xml is missing"
+events_activity_source="$ROOT/scripts/android/harness/SunAccessibilityEventsProofActivity.java"
+events_service_source="$ROOT/scripts/android/harness/SunAccessibilityEventsService.java"
+events_metadata_source="$ROOT/scripts/android/harness/res/xml/accessibility_service_config.xml"
+if [[ ! -f "$activity_source" || ! -f "$provider_source" || ! -f "$manifest" ||
+      ! -f "$events_activity_source" || ! -f "$events_service_source" ||
+      ! -f "$events_metadata_source" ]]; then
+  write_failed "the checked-in proof Activity, provider/service sources, accessibility metadata, or AndroidManifest.xml is missing"
+fi
+if ! grep -q 'android:name=".SunAccessibilityEventsService"' "$manifest" ||
+   ! grep -q 'android.permission.BIND_ACCESSIBILITY_SERVICE' "$manifest" ||
+   ! grep -q 'android.accessibilityservice.AccessibilityService' "$manifest" ||
+   ! grep -q '@xml/accessibility_service_config' "$manifest"; then
+  write_failed "AndroidManifest.xml is missing the exported harness AccessibilityService declaration, bind permission, intent action, or metadata resource"
 fi
 
 native_has_wrappers() {
@@ -198,10 +209,11 @@ mkdir -p "$CLASS_DIR" "$DEX_DIR" "$STAGE_DIR/lib/x86_64"
 
 echo "Building MoUI Sun Android proof APK (SDK $SDK_ROOT, platform $PLATFORM_VERSION, build-tools $BUILD_TOOLS_VERSION)" | tee -a "$LOG"
 
-run "javac compile of DeviceProofActivity.java and SunAccessibilityNodeProvider.java" \
+run "javac compile of DeviceProofActivity.java, SunAccessibilityNodeProvider.java, SunAccessibilityEventsProofActivity.java, and SunAccessibilityEventsService.java" \
   "$JAVAC" -source 8 -target 8 -Xlint:-options \
   -classpath "$ANDROID_JAR" -d "$CLASS_DIR" \
-  "$activity_source" "$provider_source"
+  "$activity_source" "$provider_source" \
+  "$events_activity_source" "$events_service_source"
 
 mapfile -t class_files < <(find "$CLASS_DIR" -type f -name '*.class' -print | sort)
 if [[ ${#class_files[@]} -eq 0 ]]; then
@@ -209,8 +221,12 @@ if [[ ${#class_files[@]} -eq 0 ]]; then
 fi
 
 BASE_APK="$WORK_DIR/base.apk"
+run "aapt2 compile of accessibility service metadata resource" \
+  "$AAPT2" compile -o "$WORK_DIR/accessibility-service-resources.zip" \
+  "$events_metadata_source"
 run "aapt2 manifest link" \
   "$AAPT2" link -o "$BASE_APK" -I "$ANDROID_JAR" --manifest "$manifest" \
+  -R "$WORK_DIR/accessibility-service-resources.zip" \
   --min-sdk-version "$ANDROID_MIN_API" \
   --target-sdk-version "${PLATFORM_VERSION#android-}" \
   --rename-manifest-package "$APP_PACKAGE"
@@ -274,6 +290,13 @@ ZIPALIGN_VERSION="build-tools $BUILD_TOOLS_VERSION"
   printf '  "activity": "%s",\n' "$APP_ACTIVITY"
   printf '  "accessibilityProvider": "com.moui.sun.proof.SunAccessibilityNodeProvider",\n'
   printf '  "accessibilityProviderSource": "scripts/android/harness/SunAccessibilityNodeProvider.java",\n'
+  printf '  "accessibilityEventsService": "com.moui.sun.proof.SunAccessibilityEventsService",\n'
+  printf '  "accessibilityEventsServiceSource": "scripts/android/harness/SunAccessibilityEventsService.java",\n'
+  printf '  "accessibilityEventsProofActivity": "com.moui.sun.proof.SunAccessibilityEventsProofActivity",\n'
+  printf '  "accessibilityEventsProofActivitySource": "scripts/android/harness/SunAccessibilityEventsProofActivity.java",\n'
+  printf '  "accessibilityEventsServiceMetadata": "scripts/android/harness/res/xml/accessibility_service_config.xml",\n'
+  printf '  "accessibilityEventsServicePermission": "android.permission.BIND_ACCESSIBILITY_SERVICE",\n'
+  printf '  "accessibilityEventsServiceIntentAction": "android.accessibilityservice.AccessibilityService",\n'
   printf '  "abi": "x86_64",\n'
   printf '  "minSdk": %s,\n' "$ANDROID_MIN_API"
   printf '  "platform": %s,\n' "$(json_string "$PLATFORM_VERSION")"

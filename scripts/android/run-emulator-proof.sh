@@ -38,16 +38,30 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 ARTIFACT_DIR="$ROOT/artifacts/android"
 REPORT="$ARTIFACT_DIR/device-proof.json"
 A11Y_REPORT="$ARTIFACT_DIR/accessibility-proof.json"
+A11Y_EVENTS_REPORT="$ARTIFACT_DIR/accessibility-events-proof.json"
 RUN_LOG="$ARTIFACT_DIR/device-proof-runner.log"
 FILTERED_LOGCAT="$ARTIFACT_DIR/device-proof.logcat-filtered.txt"
 A11Y_FILTERED_LOGCAT="$ARTIFACT_DIR/accessibility-proof.logcat-filtered.txt"
+A11Y_EVENTS_FILTERED_LOGCAT="$ARTIFACT_DIR/accessibility-events-proof.logcat-filtered.txt"
+A11Y_EVENTS_FULL_LOGCAT="$ARTIFACT_DIR/accessibility-events-proof.logcat.txt"
+A11Y_EVENTS_RAW1_TMP="$ARTIFACT_DIR/accessibility-events-proof.raw1.logcat.tmp"
+A11Y_EVENTS_RAW2_TMP="$ARTIFACT_DIR/accessibility-events-proof.raw2.logcat.tmp"
 FULL_LOGCAT="$ARTIFACT_DIR/device-proof.logcat.txt"
 REPORT_WRITER="$ROOT/scripts/android/write-device-proof.mjs"
 A11Y_WRITER="$ROOT/scripts/android/write-accessibility-proof.mjs"
+A11Y_EVENTS_WRITER="$ROOT/scripts/android/write-accessibility-events-proof.mjs"
 APK="$ARTIFACT_DIR/proof-apk/MoUISunAndroidProof.apk"
 
 APP_PACKAGE="com.moui.sun.proof"
 APP_ACTIVITY="$APP_PACKAGE/.DeviceProofActivity"
+A11Y_EVENTS_ACTIVITY="$APP_PACKAGE/.SunAccessibilityEventsProofActivity"
+A11Y_EVENTS_SERVICE_COMPONENT="$APP_PACKAGE/$APP_PACKAGE.SunAccessibilityEventsService"
+EVENTS_SERVICE_CLASS="$APP_PACKAGE.SunAccessibilityEventsService"
+EVENTS_TIMEOUT="${ANDROID_EVENTS_TIMEOUT:-30}"
+if ! [[ "$EVENTS_TIMEOUT" =~ ^[0-9]+$ ]] || (( EVENTS_TIMEOUT < 1 )); then
+  EVENTS_TIMEOUT=30
+fi
+EVENTS_SETTINGS_COMMAND_TIMEOUT=10
 
 AVD_NAME="${ANDROID_AVD_NAME:-moui-sun-proof-api35}"
 AVD_HOME="${ANDROID_AVD_HOME:-$HOME/.android/avd}"
@@ -68,6 +82,10 @@ mkdir -p "$ARTIFACT_DIR"
 : >"$RUN_LOG"
 : >"$FILTERED_LOGCAT"
 : >"$A11Y_FILTERED_LOGCAT"
+: >"$A11Y_EVENTS_FILTERED_LOGCAT"
+: >"$A11Y_EVENTS_FULL_LOGCAT"
+: >"$A11Y_EVENTS_RAW1_TMP"
+: >"$A11Y_EVENTS_RAW2_TMP"
 : >"$FULL_LOGCAT"
 
 source "$ROOT/scripts/android/acceleration.sh"
@@ -92,6 +110,29 @@ ADB_VERSION=""
 EMULATOR_PID=""
 EMULATOR_LAUNCHED=0
 FALLBACK_TRIED=0
+PROVIDER_EVIDENCE_CAPTURED=0
+EVENTS_MODE=""
+EVENTS_REASON=""
+EVENTS_SKIPPED_STAGE=""
+EVENTS_FAILURE_STAGE=""
+EVENTS_SERVICE_ACTIVE=0
+EVENTS_SETTINGS_RESTORED=0
+EVENTS_ENABLED_BEFORE=""
+EVENTS_ACCESSIBILITY_BEFORE=""
+EVENTS_ENABLED_AFTER_ENABLE=""
+EVENTS_ACCESSIBILITY_AFTER_ENABLE=""
+EVENTS_ENABLE_ATTEMPTS=""
+EVENTS_SERVICE_SETTINGS_VERIFIED=""
+EVENTS_DUMPSYS_SERVICE_OBSERVED=""
+EVENTS_OBSERVATION_LAUNCHES=""
+EVENTS_LAUNCH_ATTEMPTS=""
+EVENTS_CLEANUP_ATTEMPTS=""
+EVENTS_ENABLED_AFTER_CLEANUP=""
+EVENTS_ACCESSIBILITY_AFTER_CLEANUP=""
+EVENTS_CLEANUP_SETTINGS_RESTORED=""
+EVENTS_CLEANUP_ACCESSIBILITY_RESTORED=""
+EVENTS_CLEANUP_SERVICE_REMOVED=""
+EVENTS_CLEANUP_APP_FORCE_STOPPED=""
 SKIP_DEADLINE=""
 SKIP_ELAPSED=""
 PACKAGE_SERVICE_STATUS=""
@@ -246,6 +287,118 @@ remaining_script_seconds() {
   printf '%s\n' "$remaining"
 }
 
+events_read_setting() {
+  local key="$1"
+  local output status
+  output="$(run_with_timeout "$EVENTS_SETTINGS_COMMAND_TIMEOUT" \
+    "$ADB" -s "$EMULATOR_SERIAL" shell settings get secure "$key" 2>&1)"
+  status=$?
+  printf '%s' "$output" | tr -d '\r\n'
+  return "$status"
+}
+
+events_setting_matches() {
+  local before="$1"
+  local after="$2"
+  [[ "$before" == "$after" ]] && return 0
+  [[ ( "$before" == "null" || -z "$before" ) &&
+     ( "$after" == "null" || -z "$after" ) ]]
+}
+
+events_restore_settings() {
+  if [[ "$EVENTS_SERVICE_ACTIVE" != "1" ]]; then
+    return 0
+  fi
+  EVENTS_CLEANUP_ATTEMPTS=$(( ${EVENTS_CLEANUP_ATTEMPTS:-0} + 1 ))
+  local command_status enabled_after="null" accessibility_after="null"
+  local enabled_status accessibility_status dumpsys_status dumpsys_output
+  local attempt
+  if [[ "$EVENTS_ENABLED_BEFORE" == "null" || -z "$EVENTS_ENABLED_BEFORE" ]]; then
+    run_with_timeout "$EVENTS_SETTINGS_COMMAND_TIMEOUT" \
+      "$ADB" -s "$EMULATOR_SERIAL" shell settings delete secure \
+      enabled_accessibility_services >>"$RUN_LOG" 2>&1
+    command_status=$?
+  else
+    run_with_timeout "$EVENTS_SETTINGS_COMMAND_TIMEOUT" \
+      "$ADB" -s "$EMULATOR_SERIAL" shell settings put secure \
+      enabled_accessibility_services "$EVENTS_ENABLED_BEFORE" \
+      >>"$RUN_LOG" 2>&1
+    command_status=$?
+  fi
+  printf '+ events cleanup restore enabled_accessibility_services status=%s\n' \
+    "$command_status" >>"$RUN_LOG"
+  if [[ "$EVENTS_ACCESSIBILITY_BEFORE" == "null" ||
+        -z "$EVENTS_ACCESSIBILITY_BEFORE" ]]; then
+    run_with_timeout "$EVENTS_SETTINGS_COMMAND_TIMEOUT" \
+      "$ADB" -s "$EMULATOR_SERIAL" shell settings delete secure \
+      accessibility_enabled >>"$RUN_LOG" 2>&1
+    command_status=$?
+  else
+    run_with_timeout "$EVENTS_SETTINGS_COMMAND_TIMEOUT" \
+      "$ADB" -s "$EMULATOR_SERIAL" shell settings put secure \
+      accessibility_enabled "$EVENTS_ACCESSIBILITY_BEFORE" \
+      >>"$RUN_LOG" 2>&1
+    command_status=$?
+  fi
+  printf '+ events cleanup restore accessibility_enabled status=%s\n' \
+    "$command_status" >>"$RUN_LOG"
+  if run_with_timeout "$EVENTS_SETTINGS_COMMAND_TIMEOUT" \
+    "$ADB" -s "$EMULATOR_SERIAL" shell am force-stop "$APP_PACKAGE" \
+    >>"$RUN_LOG" 2>&1; then
+    EVENTS_CLEANUP_APP_FORCE_STOPPED=1
+  else
+    EVENTS_CLEANUP_APP_FORCE_STOPPED=0
+  fi
+
+  for attempt in 1 2 3; do
+    enabled_after="$(events_read_setting enabled_accessibility_services)"
+    enabled_status=$?
+    accessibility_after="$(events_read_setting accessibility_enabled)"
+    accessibility_status=$?
+    dumpsys_output="$(run_with_timeout "$EVENTS_SETTINGS_COMMAND_TIMEOUT" \
+      "$ADB" -s "$EMULATOR_SERIAL" shell dumpsys accessibility 2>&1)"
+    dumpsys_status=$?
+    EVENTS_ENABLED_AFTER_CLEANUP="$enabled_after"
+    EVENTS_ACCESSIBILITY_AFTER_CLEANUP="$accessibility_after"
+    printf '+ events cleanup verify attempt=%s enabledStatus=%s enabledAfter=%s accessibilityStatus=%s accessibilityAfter=%s dumpsysStatus=%s harnessListed=%s\n' \
+      "$attempt" "$enabled_status" "${enabled_after:-<empty>}" \
+      "$accessibility_status" "${accessibility_after:-<empty>}" \
+      "$dumpsys_status" \
+      "$(printf '%s' "$dumpsys_output" |
+         grep -Eq "$EVENTS_SERVICE_CLASS|SunAccessibilityEventsService" &&
+         printf yes || printf no)" >>"$RUN_LOG"
+    if [[ "$enabled_status" == "0" && "$accessibility_status" == "0" &&
+          "$dumpsys_status" == "0" ]] &&
+       ! printf '%s' "$dumpsys_output" |
+         grep -Eq "$EVENTS_SERVICE_CLASS|SunAccessibilityEventsService"; then
+      break
+    fi
+    sleep 0.5
+  done
+  if [[ "$enabled_status" == "0" ]] &&
+     events_setting_matches "$EVENTS_ENABLED_BEFORE" "$enabled_after"; then
+    EVENTS_CLEANUP_SETTINGS_RESTORED=1
+  else
+    EVENTS_CLEANUP_SETTINGS_RESTORED=0
+  fi
+  if [[ "$accessibility_status" == "0" ]] &&
+     events_setting_matches \
+       "$EVENTS_ACCESSIBILITY_BEFORE" "$accessibility_after"; then
+    EVENTS_CLEANUP_ACCESSIBILITY_RESTORED=1
+  else
+    EVENTS_CLEANUP_ACCESSIBILITY_RESTORED=0
+  fi
+  if [[ "$dumpsys_status" == "0" ]] &&
+     ! printf '%s' "$dumpsys_output" |
+       grep -Eq "$EVENTS_SERVICE_CLASS|SunAccessibilityEventsService"; then
+    EVENTS_CLEANUP_SERVICE_REMOVED=1
+  else
+    EVENTS_CLEANUP_SERVICE_REMOVED=0
+  fi
+  EVENTS_SERVICE_ACTIVE=0
+  EVENTS_SETTINGS_RESTORED=1
+}
+
 stop_watchdog() {
   if [[ -n "$WATCHDOG_PID" ]] && kill -0 "$WATCHDOG_PID" 2>/dev/null; then
     kill "$WATCHDOG_PID" 2>/dev/null || true
@@ -256,6 +409,10 @@ stop_watchdog() {
 
 cleanup() {
   stop_watchdog
+  if [[ "$EVENTS_SERVICE_ACTIVE" == "1" && "$EVENTS_SETTINGS_RESTORED" != "1" &&
+        -n "$ADB" ]]; then
+    events_restore_settings >>"$RUN_LOG" 2>&1 || true
+  fi
   if [[ -n "$EMULATOR_PID" ]] && kill -0 "$EMULATOR_PID" 2>/dev/null; then
     if [[ -n "$ADB" ]]; then
       run_with_timeout 10 "$ADB" -s "$EMULATOR_SERIAL" emu kill \
@@ -325,10 +482,55 @@ finish_report() {
   MOUI_ACCELERATION_REASON="$ACCELERATION_REASON" \
   node "$A11Y_WRITER" "$A11Y_REPORT"
   local a11y_status=$?
+  local events_mode="${EVENTS_MODE:-$mode}"
+  local events_reason="$reason"
+  if [[ -n "$EVENTS_REASON" ]]; then
+    events_reason="$EVENTS_REASON"
+  fi
+  MOUI_A11Y_EVENTS_MODE="$events_mode" \
+  MOUI_A11Y_EVENTS_REASON="$events_reason" \
+  MOUI_A11Y_EVENTS_ACTIVITY_LOG="$A11Y_EVENTS_FILTERED_LOGCAT" \
+  MOUI_EVENTS_SERVICE_COMPONENT="$A11Y_EVENTS_SERVICE_COMPONENT" \
+  MOUI_EVENTS_ENABLE_ATTEMPTS="$EVENTS_ENABLE_ATTEMPTS" \
+  MOUI_EVENTS_OBSERVATION_LAUNCHES="$EVENTS_OBSERVATION_LAUNCHES" \
+  MOUI_EVENTS_LAUNCH_ATTEMPTS="$EVENTS_LAUNCH_ATTEMPTS" \
+  MOUI_EVENTS_SETTINGS_COMMAND_TIMEOUT_SECONDS="$EVENTS_SETTINGS_COMMAND_TIMEOUT" \
+  MOUI_EVENTS_OBSERVATION_TIMEOUT_SECONDS="$EVENTS_TIMEOUT" \
+  MOUI_EVENTS_ENABLED_SERVICES_BEFORE="$EVENTS_ENABLED_BEFORE" \
+  MOUI_EVENTS_ENABLED_SERVICES_AFTER_ENABLE="$EVENTS_ENABLED_AFTER_ENABLE" \
+  MOUI_EVENTS_ACCESSIBILITY_ENABLED_BEFORE="$EVENTS_ACCESSIBILITY_BEFORE" \
+  MOUI_EVENTS_ACCESSIBILITY_ENABLED_AFTER_ENABLE="$EVENTS_ACCESSIBILITY_AFTER_ENABLE" \
+  MOUI_EVENTS_SERVICE_SETTINGS_VERIFIED="$EVENTS_SERVICE_SETTINGS_VERIFIED" \
+  MOUI_EVENTS_DUMPSYS_SERVICE_OBSERVED="$EVENTS_DUMPSYS_SERVICE_OBSERVED" \
+  MOUI_EVENTS_CLEANUP_ATTEMPTS="$EVENTS_CLEANUP_ATTEMPTS" \
+  MOUI_EVENTS_ENABLED_SERVICES_AFTER_CLEANUP="$EVENTS_ENABLED_AFTER_CLEANUP" \
+  MOUI_EVENTS_ACCESSIBILITY_ENABLED_AFTER_CLEANUP="$EVENTS_ACCESSIBILITY_AFTER_CLEANUP" \
+  MOUI_EVENTS_CLEANUP_SETTINGS_RESTORED="$EVENTS_CLEANUP_SETTINGS_RESTORED" \
+  MOUI_EVENTS_CLEANUP_ACCESSIBILITY_RESTORED="$EVENTS_CLEANUP_ACCESSIBILITY_RESTORED" \
+  MOUI_EVENTS_CLEANUP_SERVICE_REMOVED="$EVENTS_CLEANUP_SERVICE_REMOVED" \
+  MOUI_EVENTS_CLEANUP_APP_FORCE_STOPPED="$EVENTS_CLEANUP_APP_FORCE_STOPPED" \
+  MOUI_EVENTS_SKIPPED_STAGE="${EVENTS_SKIPPED_STAGE:-runner}" \
+  MOUI_EVENTS_FAILURE_STAGE="${EVENTS_FAILURE_STAGE:-runner}" \
+  MOUI_EMULATOR_API="$EMULATOR_API" \
+  MOUI_EMULATOR_IMAGE="$SYSTEM_IMAGE" \
+  MOUI_EMULATOR_ABI="$EMULATOR_ABI" \
+  MOUI_AVD_NAME="$AVD_NAME" \
+  MOUI_BOOT_STATUS="$BOOT_STATUS" \
+  MOUI_BOOT_DURATION_SECONDS="$BOOT_DURATION" \
+  MOUI_SYS_BOOT_COMPLETED="$SYS_BOOT" \
+  MOUI_ACCELERATION_MODE="$ACCELERATION_MODE" \
+  MOUI_ACCELERATION_FLAG="$ACCELERATION_FLAG" \
+  MOUI_ACCELERATION_ENV="$ACCELERATION_ENV" \
+  MOUI_ACCELERATION_REASON="$ACCELERATION_REASON" \
+  node "$A11Y_EVENTS_WRITER" "$A11Y_EVENTS_REPORT"
+  local events_status=$?
   if (( device_status != 0 )); then
     exit "$device_status"
   fi
-  exit "$a11y_status"
+  if (( a11y_status != 0 )); then
+    exit "$a11y_status"
+  fi
+  exit "$events_status"
 }
 
 skip_and_exit() {
@@ -380,11 +582,236 @@ script_deadline_skip() {
   skip_and_exit "outer script deadline of ${SCRIPT_TIMEOUT}s expired before sys.boot_completed=1"
 }
 
+events_capture_log() {
+  run_with_timeout 10 "$ADB" -s "$EMULATOR_SERIAL" logcat -d -t 4000 \
+    >"$A11Y_EVENTS_FULL_LOGCAT" 2>/dev/null || true
+  if [[ -s "$A11Y_EVENTS_RAW1_TMP" && -s "$A11Y_EVENTS_RAW2_TMP" ]]; then
+    cat "$A11Y_EVENTS_RAW1_TMP" "$A11Y_EVENTS_RAW2_TMP" \
+      >"$A11Y_EVENTS_FILTERED_LOGCAT"
+  else
+    grep -E 'MOUI_ANDROID_A11Y_EVENTS_(RAW_1|RAW_2)' \
+      "$A11Y_EVENTS_FULL_LOGCAT" >"$A11Y_EVENTS_FILTERED_LOGCAT" || true
+  fi
+  printf '+ events logcat captured full=%s filtered=%s\n' \
+    "$A11Y_EVENTS_FULL_LOGCAT" "$A11Y_EVENTS_FILTERED_LOGCAT" >>"$RUN_LOG"
+}
+
+events_finish_skipped() {
+  local stage="$1"
+  local detail="$2"
+  EVENTS_MODE="skipped"
+  EVENTS_REASON="SKIP: ${detail}"
+  EVENTS_SKIPPED_STAGE="$stage"
+  events_capture_log
+  events_restore_settings >>"$RUN_LOG" 2>&1 || true
+  finish_report activity ""
+}
+
+events_finish_failed() {
+  local stage="$1"
+  local detail="$2"
+  EVENTS_MODE="failed"
+  EVENTS_REASON="FAILED: ${detail}"
+  EVENTS_FAILURE_STAGE="$stage"
+  events_capture_log
+  events_restore_settings >>"$RUN_LOG" 2>&1 || true
+  finish_report activity ""
+}
+
+events_enable_service() {
+  local enabled_status accessibility_status
+  EVENTS_ENABLED_BEFORE="$(events_read_setting enabled_accessibility_services)"
+  enabled_status=$?
+  EVENTS_ACCESSIBILITY_BEFORE="$(events_read_setting accessibility_enabled)"
+  accessibility_status=$?
+  printf '+ events enable read before enabledStatus=%s enabled=%s accessibilityStatus=%s accessibility=%s\n' \
+    "$enabled_status" "${EVENTS_ENABLED_BEFORE:-<empty>}" \
+    "$accessibility_status" "${EVENTS_ACCESSIBILITY_BEFORE:-<empty>}" >>"$RUN_LOG"
+  if [[ "$enabled_status" != "0" || "$accessibility_status" != "0" ]]; then
+    events_finish_skipped "service-enable-read" \
+      "the emulator did not expose secure accessibility settings before enabling the harness service; enabledStatus=${enabled_status}; accessibilityStatus=${accessibility_status}; enabledServices=$(compact_probe_output "$EVENTS_ENABLED_BEFORE"); accessibilityEnabled=$(compact_probe_output "$EVENTS_ACCESSIBILITY_BEFORE")"
+  fi
+
+  EVENTS_SERVICE_ACTIVE=1
+  local combined="$EVENTS_ENABLED_BEFORE"
+  if [[ "$combined" == "null" || -z "$combined" ]]; then
+    combined="$A11Y_EVENTS_SERVICE_COMPONENT"
+  elif [[ "$combined" != *"$A11Y_EVENTS_SERVICE_COMPONENT"* ]]; then
+    combined="${combined}:${A11Y_EVENTS_SERVICE_COMPONENT}"
+  fi
+
+  if ! run_with_timeout "$EVENTS_SETTINGS_COMMAND_TIMEOUT" \
+    "$ADB" -s "$EMULATOR_SERIAL" shell settings put secure \
+    enabled_accessibility_services "$combined" >>"$RUN_LOG" 2>&1; then
+    events_finish_skipped "service-enable-settings" \
+      "the emulator rejected secure enabled_accessibility_services update for ${A11Y_EVENTS_SERVICE_COMPONENT}; requestedServices=$(compact_probe_output "$combined")"
+  fi
+  if ! run_with_timeout "$EVENTS_SETTINGS_COMMAND_TIMEOUT" \
+    "$ADB" -s "$EMULATOR_SERIAL" shell settings put secure \
+    accessibility_enabled 1 >>"$RUN_LOG" 2>&1; then
+    events_finish_skipped "service-enable-settings" \
+      "the emulator rejected secure accessibility_enabled update for ${A11Y_EVENTS_SERVICE_COMPONENT}"
+  fi
+
+  EVENTS_ENABLE_ATTEMPTS=0
+  EVENTS_SERVICE_SETTINGS_VERIFIED=0
+  EVENTS_DUMPSYS_SERVICE_OBSERVED=0
+  local attempt dumpsys_status dumpsys_output
+  for attempt in 1 2 3 4 5; do
+    EVENTS_ENABLE_ATTEMPTS=$attempt
+    EVENTS_ENABLED_AFTER_ENABLE="$(events_read_setting enabled_accessibility_services)"
+    enabled_status=$?
+    EVENTS_ACCESSIBILITY_AFTER_ENABLE="$(events_read_setting accessibility_enabled)"
+    accessibility_status=$?
+    dumpsys_output="$(run_with_timeout "$EVENTS_SETTINGS_COMMAND_TIMEOUT" \
+      "$ADB" -s "$EMULATOR_SERIAL" shell dumpsys accessibility 2>&1)"
+    dumpsys_status=$?
+    if [[ "$enabled_status" == "0" &&
+          "$EVENTS_ENABLED_AFTER_ENABLE" == *"$A11Y_EVENTS_SERVICE_COMPONENT"* ]];
+    then
+      EVENTS_SERVICE_SETTINGS_VERIFIED=1
+    else
+      EVENTS_SERVICE_SETTINGS_VERIFIED=0
+    fi
+    if [[ "$dumpsys_status" == "0" ]] &&
+       printf '%s' "$dumpsys_output" |
+         grep -Eq "$EVENTS_SERVICE_CLASS|SunAccessibilityEventsService"; then
+      EVENTS_DUMPSYS_SERVICE_OBSERVED=1
+    else
+      EVENTS_DUMPSYS_SERVICE_OBSERVED=0
+    fi
+    printf '+ events enable verify attempt=%s enabledStatus=%s enabled=%s accessibilityStatus=%s accessibility=%s dumpsysStatus=%s settingsVerified=%s dumpsysObserved=%s\n' \
+      "$attempt" "$enabled_status" "${EVENTS_ENABLED_AFTER_ENABLE:-<empty>}" \
+      "$accessibility_status" "${EVENTS_ACCESSIBILITY_AFTER_ENABLE:-<empty>}" \
+      "$dumpsys_status" "$EVENTS_SERVICE_SETTINGS_VERIFIED" \
+      "$EVENTS_DUMPSYS_SERVICE_OBSERVED" >>"$RUN_LOG"
+    if [[ "$EVENTS_SERVICE_SETTINGS_VERIFIED" == "1" &&
+          "$EVENTS_ACCESSIBILITY_AFTER_ENABLE" == "1" &&
+          "$EVENTS_DUMPSYS_SERVICE_OBSERVED" == "1" ]]; then
+      break
+    fi
+    sleep 0.5
+  done
+  if [[ "$EVENTS_SERVICE_SETTINGS_VERIFIED" != "1" ||
+        "$accessibility_status" != "0" ||
+        "$EVENTS_ACCESSIBILITY_AFTER_ENABLE" != "1" ||
+        "$EVENTS_DUMPSYS_SERVICE_OBSERVED" != "1" ]]; then
+    events_finish_skipped "service-enable-verification" \
+      "the harness AccessibilityService was not observable as enabled on the managed emulator after ${EVENTS_ENABLE_ATTEMPTS} bounded checks; enabledServices=$(compact_probe_output "$EVENTS_ENABLED_AFTER_ENABLE"); accessibilityEnabled=$(compact_probe_output "$EVENTS_ACCESSIBILITY_AFTER_ENABLE"); settingsVerified=${EVENTS_SERVICE_SETTINGS_VERIFIED}; dumpsysObserved=${EVENTS_DUMPSYS_SERVICE_OBSERVED}"
+  fi
+  printf '+ events service enabled component=%s attempts=%s\n' \
+    "$A11Y_EVENTS_SERVICE_COMPONENT" "$EVENTS_ENABLE_ATTEMPTS" >>"$RUN_LOG"
+}
+
+events_wait_observation_raw() {
+  local index="$1"
+  local tag="MOUI_ANDROID_A11Y_EVENTS_RAW_${index}"
+  local start deadline now
+  start=$(date +%s)
+  deadline=$((start + EVENTS_TIMEOUT))
+  if (( deadline > OUTER_DEADLINE )); then
+    deadline="$OUTER_DEADLINE"
+  fi
+  while true; do
+    now=$(date +%s)
+    if (( now >= OUTER_DEADLINE )); then
+      return 2
+    fi
+    if ! kill -0 "$EMULATOR_PID" 2>/dev/null; then
+      return 3
+    fi
+    run_with_timeout 10 "$ADB" -s "$EMULATOR_SERIAL" logcat -d -s "$tag:I" \
+      >"$A11Y_EVENTS_FILTERED_LOGCAT" 2>/dev/null || true
+    if grep -q "$tag" "$A11Y_EVENTS_FILTERED_LOGCAT"; then
+      return 0
+    fi
+    if (( now >= deadline )); then
+      return 1
+    fi
+    sleep 0.25
+  done
+}
+
+events_launch_observation() {
+  local index="$1"
+  local tag="MOUI_ANDROID_A11Y_EVENTS_RAW_${index}"
+  local launch_bound wait_status
+  EVENTS_LAUNCH_ATTEMPTS=$(( ${EVENTS_LAUNCH_ATTEMPTS:-0} + 1 ))
+  run_with_timeout 10 "$ADB" -s "$EMULATOR_SERIAL" logcat -c \
+    >>"$RUN_LOG" 2>&1 || true
+  printf '+ events observation launch index=%s attempt=%s activity=%s\n' \
+    "$index" "$EVENTS_LAUNCH_ATTEMPTS" "$A11Y_EVENTS_ACTIVITY" >>"$RUN_LOG"
+  launch_bound="$(remaining_script_seconds)"
+  if (( launch_bound > EVENTS_TIMEOUT )); then
+    launch_bound="$EVENTS_TIMEOUT"
+  fi
+  if ! run_with_timeout "$launch_bound" \
+    "$ADB" -s "$EMULATOR_SERIAL" shell am start -W -n \
+    "$A11Y_EVENTS_ACTIVITY" --ei observationIndex "$index" \
+    >>"$RUN_LOG" 2>&1; then
+    events_finish_skipped "activity-launch" \
+      "the delivered-events proof Activity for observation ${index} could not be started within ${launch_bound}s"
+  fi
+  wait_status=0
+  events_wait_observation_raw "$index" || wait_status=$?
+  if [[ "$wait_status" == "0" ]]; then
+    EVENTS_OBSERVATION_LAUNCHES=$(( ${EVENTS_OBSERVATION_LAUNCHES:-0} + 1 ))
+    if [[ "$index" == "1" ]]; then
+      cp "$A11Y_EVENTS_FILTERED_LOGCAT" "$A11Y_EVENTS_RAW1_TMP"
+    else
+      cp "$A11Y_EVENTS_FILTERED_LOGCAT" "$A11Y_EVENTS_RAW2_TMP"
+    fi
+    printf '+ events observation raw tag observed index=%s tag=%s launches=%s\n' \
+      "$index" "$tag" "$EVENTS_OBSERVATION_LAUNCHES" >>"$RUN_LOG"
+    return 0
+  fi
+  if [[ "$wait_status" == "2" ]]; then
+    events_finish_skipped "script-deadline" \
+      "outer script deadline of ${SCRIPT_TIMEOUT}s expired while waiting for delivered-events observation ${index}"
+  fi
+  if [[ "$wait_status" == "3" ]]; then
+    wait "$EMULATOR_PID" 2>/dev/null || true
+    EMULATOR_PID=""
+    events_finish_skipped "emulator-exit" \
+      "the managed emulator exited while waiting for delivered-events observation ${index}"
+  fi
+  events_finish_skipped "observation-timeout" \
+    "no delivered-events raw report tag ${tag} was observed within ${EVENTS_TIMEOUT}s for observation ${index}"
+}
+
+events_phase() {
+  PROVIDER_EVIDENCE_CAPTURED=1
+  events_enable_service
+  events_launch_observation 1
+  events_launch_observation 2
+  events_capture_log
+  events_restore_settings >>"$RUN_LOG" 2>&1 || true
+  if [[ "$EVENTS_CLEANUP_SETTINGS_RESTORED" == "1" &&
+        "$EVENTS_CLEANUP_ACCESSIBILITY_RESTORED" == "1" &&
+        "$EVENTS_CLEANUP_SERVICE_REMOVED" == "1" &&
+        "$EVENTS_CLEANUP_APP_FORCE_STOPPED" == "1" ]]; then
+    EVENTS_MODE="activity"
+    EVENTS_REASON=""
+    finish_report activity ""
+  fi
+  events_finish_failed "cleanup" \
+    "delivered-events bounded cleanup did not verify restoration and retained-zero state; settingsRestored=${EVENTS_CLEANUP_SETTINGS_RESTORED}; accessibilityRestored=${EVENTS_CLEANUP_ACCESSIBILITY_RESTORED}; serviceRemoved=${EVENTS_CLEANUP_SERVICE_REMOVED}; appForceStopped=${EVENTS_CLEANUP_APP_FORCE_STOPPED}"
+}
+
 on_outer_deadline() {
   if [[ "$REPORT_FINISHING" == "1" ]]; then
     return 0
   fi
   OUTER_DEADLINE_HIT=1
+  if [[ "$PROVIDER_EVIDENCE_CAPTURED" == "1" ]]; then
+    EVENTS_MODE="skipped"
+    EVENTS_REASON="SKIP: outer script deadline of ${SCRIPT_TIMEOUT}s expired during delivered-events observation"
+    EVENTS_SKIPPED_STAGE="script-deadline"
+    events_capture_log
+    events_restore_settings >>"$RUN_LOG" 2>&1 || true
+    finish_report activity ""
+    return 0
+  fi
   script_deadline_skip
 }
 
@@ -1358,4 +1785,4 @@ if (( PROOF_FOUND == 0 )); then
   fail_and_exit "the Android emulator booted but the proof Activity emitted no MOUI_ANDROID_PROOF report within ${PROOF_TIMEOUT}s; inspect artifacts/android/device-proof.logcat.txt"
 fi
 
-finish_report activity ""
+events_phase
