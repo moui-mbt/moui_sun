@@ -37,6 +37,16 @@ const imageFeatureExpectations = Object.freeze({
   }),
 });
 
+// The five D3D12 stroke fixtures must record the representative pixel probes
+// they checked in addition to their non-clear count and repeat checksum.
+const strokeProbeExpectations = Object.freeze({
+  stroke_rect: 4,
+  stroke_rounded_rect: 4,
+  stroke_rounded_rect_brush_solid: 4,
+  stroke_rounded_rect_brush_linear: 4,
+  stroke_rounded_rect_brush_radial: 4,
+});
+
 // The bounded multi-image proof is explicitly scoped. Reports must carry
 // these claims as false so a passed render cannot be promoted to full image
 // parity, hardware GPU, physical-desktop L3, timing, or superiority evidence.
@@ -85,13 +95,7 @@ const forbiddenClaimPatterns = Object.freeze([
 const gateRejectedFeatures = Object.freeze({
   Vulkan: new Set(),
   GLES: new Set(),
-  D3D12: new Set([
-    "stroke_rect",
-    "stroke_rounded_rect",
-    "stroke_rounded_rect_brush_solid",
-    "stroke_rounded_rect_brush_linear",
-    "stroke_rounded_rect_brush_radial",
-  ]),
+  D3D12: new Set(),
 });
 
 function parseU64(value) {
@@ -137,7 +141,7 @@ export function expectedFeatureStatuses(backend) {
 export function parseGpuFeatureLines(output, backend) {
   const prefix = `MoUI ${backend} feature: `;
   const passedPattern =
-    /^id=([a-z0-9_]+) status=passed non_clear=(\d+) fnv1a64_a=(\d+) fnv1a64_b=(\d+) repeat_identical=(true|false)(?: image_count=(\d+) slot_count=(\d+) probe_count=(\d+))?$/;
+    /^id=([a-z0-9_]+) status=passed non_clear=(\d+) fnv1a64_a=(\d+) fnv1a64_b=(\d+) repeat_identical=(true|false)(?: image_count=(\d+) slot_count=(\d+))?(?: probe_count=(\d+))?$/;
   const rejectedPattern =
     /^id=([a-z0-9_]+) status=gate-rejected-cpu-fallback$/;
   const features = [];
@@ -153,7 +157,6 @@ export function parseGpuFeatureLines(output, backend) {
     let feature = null;
     const passed = body.match(passedPattern);
     if (passed) {
-      const hasImageMetadata = passed[6] !== undefined;
       feature = {
         id: passed[1],
         status: "passed",
@@ -161,9 +164,9 @@ export function parseGpuFeatureLines(output, backend) {
         fnv1a64: passed[3],
         repeatFnv1a64: passed[4],
         repeatStable: passed[5] === "true",
-        imageCount: hasImageMetadata ? Number(passed[6]) : null,
-        slotCount: hasImageMetadata ? Number(passed[7]) : null,
-        probeCount: hasImageMetadata ? Number(passed[8]) : null,
+        imageCount: passed[6] !== undefined ? Number(passed[6]) : null,
+        slotCount: passed[7] !== undefined ? Number(passed[7]) : null,
+        probeCount: passed[8] !== undefined ? Number(passed[8]) : null,
       };
     } else {
       const rejected = body.match(rejectedPattern);
@@ -259,6 +262,22 @@ export function validateFeatureEntry(backend, feature) {
   }
   const expected = imageFeatureExpectations[feature.id] ?? null;
   if (!expected) {
+    const strokeProbeCount =
+      backend === "D3D12" ? strokeProbeExpectations[feature.id] ?? null : null;
+    if (strokeProbeCount !== null) {
+      for (const key of ["imageCount", "slotCount"]) {
+        if (feature[key] !== null) {
+          return `${backend} non-image feature ${feature.id} must not carry ${key}`;
+        }
+      }
+      if (
+        !Number.isInteger(feature.probeCount) ||
+        feature.probeCount !== strokeProbeCount
+      ) {
+        return `${backend} stroke feature ${feature.id} probeCount must be ${strokeProbeCount}, got ${JSON.stringify(feature.probeCount)}`;
+      }
+      return null;
+    }
     for (const key of ["imageCount", "slotCount", "probeCount"]) {
       if (feature[key] !== null) {
         return `${backend} non-image feature ${feature.id} must not carry ${key}`;

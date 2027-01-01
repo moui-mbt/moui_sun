@@ -110,12 +110,15 @@ function clone(value) {
   return structuredClone(value);
 }
 
-function featureMetadata(id) {
+function featureMetadata(id, backend) {
   if (id === "draw_image_stretch") {
     return { imageCount: 1, slotCount: 1, probeCount: 5 };
   }
   if (id === "draw_image_two_stretch") {
     return { imageCount: 2, slotCount: 2, probeCount: 6 };
+  }
+  if (backend === "D3D12" && id.startsWith("stroke_")) {
+    return { imageCount: null, slotCount: null, probeCount: 4 };
   }
   return { imageCount: null, slotCount: null, probeCount: null };
 }
@@ -146,7 +149,7 @@ function featuresFor(backend) {
       fnv1a64: checksum,
       repeatFnv1a64: checksum,
       repeatStable: true,
-      ...featureMetadata(id),
+      ...featureMetadata(id, backend),
     };
   });
 }
@@ -497,6 +500,108 @@ test("D3D12 report distinguishes WARP, hardware, and unavailable boundaries", ()
   );
 });
 
+test("D3D12 reports require all five strokes passed with probes and stable repeats", () => {
+  const strokeIds = [
+    "stroke_rect",
+    "stroke_rounded_rect",
+    "stroke_rounded_rect_brush_solid",
+    "stroke_rounded_rect_brush_linear",
+    "stroke_rounded_rect_brush_radial",
+  ];
+  for (const id of strokeIds) {
+    assert.equal(expectedFeatureStatuses("D3D12").get(id), "passed");
+  }
+  const report = passedReport("D3D12");
+  assert.equal(validateD3d12Report(report), null);
+
+  const missingStroke = clone(report);
+  missingStroke.features = missingStroke.features.filter(
+    feature => feature.id !== "stroke_rect",
+  );
+  assert.match(
+    validateD3d12Report(missingStroke),
+    /report is missing feature stroke_rect/,
+  );
+
+  const missingProbe = clone(report);
+  missingProbe.features.find(
+    feature => feature.id === "stroke_rect",
+  ).probeCount = null;
+  assert.match(
+    validateD3d12Report(missingProbe),
+    /stroke feature stroke_rect probeCount must be 4, got null/,
+  );
+
+  const wrongProbe = clone(report);
+  wrongProbe.features.find(
+    feature => feature.id === "stroke_rounded_rect_brush_linear",
+  ).probeCount = 3;
+  assert.match(
+    validateD3d12Report(wrongProbe),
+    /stroke feature stroke_rounded_rect_brush_linear probeCount must be 4, got 3/,
+  );
+
+  const gateRejectedStroke = clone(report);
+  Object.assign(
+    gateRejectedStroke.features.find(feature => feature.id === "stroke_rect"),
+    {
+      status: "gate-rejected-cpu-fallback",
+      nonClearPixelCount: null,
+      fnv1a64: null,
+      repeatFnv1a64: null,
+      repeatStable: null,
+      probeCount: null,
+    },
+  );
+  assert.match(
+    validateD3d12Report(gateRejectedStroke),
+    /feature stroke_rect status must be passed, got gate-rejected-cpu-fallback/,
+  );
+
+  const mismatchedRepeat = clone(report);
+  mismatchedRepeat.features.find(
+    feature => feature.id === "stroke_rounded_rect_brush_radial",
+  ).repeatFnv1a64 = "1";
+  assert.match(
+    validateD3d12Report(mismatchedRepeat),
+    /stroke_rounded_rect_brush_radial checksum mismatch/,
+  );
+
+  const unstableRepeat = clone(report);
+  unstableRepeat.features.find(
+    feature => feature.id === "stroke_rounded_rect_brush_solid",
+  ).repeatStable = false;
+  assert.match(
+    validateD3d12Report(unstableRepeat),
+    /stroke_rounded_rect_brush_solid repeat checksum was not stable/,
+  );
+
+  const emptyPixels = clone(report);
+  emptyPixels.features.find(
+    feature => feature.id === "stroke_rounded_rect",
+  ).nonClearPixelCount = 0;
+  assert.match(
+    validateD3d12Report(emptyPixels),
+    /stroke_rounded_rect non_clear pixel count must be a positive integer/,
+  );
+
+  const malformedEntry = clone(report);
+  delete malformedEntry.features.find(
+    feature => feature.id === "stroke_rect",
+  ).fnv1a64;
+  assert.match(
+    validateD3d12Report(malformedEntry),
+    /stroke_rect is missing fnv1a64/,
+  );
+
+  const contradictoryClaims = clone(report);
+  contradictoryClaims.claims.hardwareGpu = true;
+  assert.match(
+    validateD3d12Report(contradictoryClaims),
+    /must keep hardwareGpu false/,
+  );
+});
+
 test("GLES passed report accepts Android host-sim boundary but not not-run boundary", () => {
   const androidHostSim = passedReport("GLES", {
     evidenceBoundary: "offscreen-gles-android-host-sim",
@@ -575,6 +680,31 @@ test("feature parser extracts bounded image metadata and rejects malformed dupli
   assert.equal(malformed.features.length, 1);
   assert.match(malformed.errors[0], /malformed Vulkan feature line/);
   assert.match(malformed.errors[1], /duplicate Vulkan feature id/);
+});
+
+test("feature parser extracts D3D12 stroke probe counts and rejects malformed stroke lines", () => {
+  const output = [
+    "MoUI D3D12 feature: id=stroke_rect status=passed non_clear=816 fnv1a64_a=2479298538802297477 fnv1a64_b=2479298538802297477 repeat_identical=true probe_count=4",
+    "MoUI D3D12 feature: id=stroke_rounded_rect_brush_radial status=gate-rejected-cpu-fallback",
+  ].join("\n");
+  const parsed = parseGpuFeatureLines(output, "D3D12");
+  assert.deepEqual(parsed.errors, []);
+  assert.equal(parsed.features[0].status, "passed");
+  assert.equal(parsed.features[0].probeCount, 4);
+  assert.equal(parsed.features[0].imageCount, null);
+  assert.equal(parsed.features[1].status, "gate-rejected-cpu-fallback");
+
+  const malformed = parseGpuFeatureLines(
+    [
+      "MoUI D3D12 feature: id=stroke_rect status=passed non_clear=816 fnv1a64_a=2479298538802297477 fnv1a64_b=2479298538802297477 repeat_identical=true",
+      "MoUI D3D12 feature: id=stroke_rect status=passed non_clear=816 fnv1a64_a=2479298538802297477 repeat_identical=true probe_count=4",
+    ].join("\n"),
+    "D3D12",
+  );
+  assert.equal(malformed.features.length, 1);
+  assert.equal(malformed.features[0].probeCount, null);
+  assert.equal(malformed.errors.length, 1);
+  assert.match(malformed.errors[0], /malformed D3D12 feature line/);
 });
 
 test("feature validation enforces image metadata only on image fixtures", () => {

@@ -116,30 +116,144 @@ test "D3D12 rejects texture, path, layer, filter, and platform overlays" {
 }
 
 ///|
-test "D3D12 rejects strokes because only the fills are in the proven subset" {
+test "D3D12 gate accepts strokes with solid and two-stop linear/radial brushes" {
   let rect = @core.Rect::new(x=0.0, y=0.0, width=8.0, height=8.0)
   let rounded = @core.RoundedRect::new(rect~, radius=2.0)
-  let brush = @core.Brush::linear_gradient(
+  let red = @core.Color::rgba(r=1.0, g=0.0, b=0.0, a=1.0)
+  let linear = @core.Brush::linear_gradient(
     start=@core.Point::new(x=0.0, y=0.0),
     end=@core.Point::new(x=8.0, y=0.0),
-    start_color=@core.Color::rgba(r=1.0, g=0.0, b=0.0, a=1.0),
+    start_color=red,
     end_color=@core.Color::rgba(r=0.0, g=0.0, b=1.0, a=1.0),
   )
+  let radial = @core.Brush::radial_gradient(
+    center=@core.Point::new(x=4.0, y=4.0),
+    radius=4.0,
+    center_color=red,
+    edge_color=@core.Color::rgba(r=0.0, g=0.0, b=1.0, a=1.0),
+  )
+  assert_true(@d3d12.d3d12_commands_supported([StrokeRect(rect, red, 2.0)]))
   assert_true(
-    !@d3d12.d3d12_commands_supported([
-      StrokeRect(rect, @core.Color::rgba(r=1.0, g=0.0, b=0.0), 2.0),
+    @d3d12.d3d12_commands_supported([StrokeRoundedRect(rounded, red, 2.0)]),
+  )
+  assert_true(
+    @d3d12.d3d12_commands_supported([
+      StrokeRoundedRectBrush(rounded, @core.Brush::solid(red), 2.0),
     ]),
   )
   assert_true(
-    !@d3d12.d3d12_commands_supported([
-      StrokeRoundedRect(rounded, @core.Color::rgba(r=1.0, g=0.0, b=0.0), 2.0),
+    @d3d12.d3d12_commands_supported([
+      StrokeRoundedRectBrush(rounded, linear, 2.0),
     ]),
   )
   assert_true(
-    !@d3d12.d3d12_commands_supported([
-      StrokeRoundedRectBrush(rounded, brush, 2.0),
+    @d3d12.d3d12_commands_supported([
+      StrokeRoundedRectBrush(rounded, radial, 2.0),
     ]),
   )
+}
+
+///|
+test "D3D12 gate rejects unsupported stroke brushes and unsupported commands" {
+  let rect = @core.Rect::new(x=0.0, y=0.0, width=8.0, height=8.0)
+  let rounded = @core.RoundedRect::new(rect~, radius=2.0)
+  let stops = [
+    @core.GradientStop::new(
+      color=@core.Color::rgba(r=1.0, g=0.0, b=0.0),
+      at=0.0,
+    ),
+    @core.GradientStop::new(
+      color=@core.Color::rgba(r=0.0, g=0.0, b=1.0),
+      at=0.5,
+    ),
+    @core.GradientStop::new(
+      color=@core.Color::rgba(r=0.0, g=1.0, b=0.0),
+      at=1.0,
+    ),
+  ]
+  let stop_brushes = [
+    @core.Brush::linear_stops(
+      start=@core.Point::new(x=0.0, y=0.0),
+      end=@core.Point::new(x=8.0, y=0.0),
+      stops~,
+    ),
+    @core.Brush::radial_stops(
+      center=@core.Point::new(x=4.0, y=4.0),
+      radius=4.0,
+      stops~,
+    ),
+    @core.Brush::conic(center=@core.Point::new(x=4.0, y=4.0), stops~),
+  ]
+  for brush in stop_brushes {
+    assert_true(
+      !@d3d12.d3d12_commands_supported([
+        StrokeRoundedRectBrush(rounded, brush, 2.0),
+      ]),
+    )
+  }
+  let unsupported_commands : Array[Array[@core.DrawCommand]] = [
+    [
+      DrawText(
+        @core.TextRun::new(
+          text="x",
+          frame=rect,
+          font=@core.FontSpec::new(size=12.0),
+          color=@core.Color::black(),
+        ),
+      ),
+    ],
+    [DrawImage(@core.ImageRun::new("missing.png", rect))],
+    [PushRoundedClip(rounded), PopRoundedClip],
+    [
+      PushPathClip(
+        @core.PathSpec::new(verbs=[
+          @core.MoveTo(@core.Point::new(x=0.0, y=0.0)),
+          @core.LineTo(@core.Point::new(x=4.0, y=0.0)),
+          @core.LineTo(@core.Point::new(x=4.0, y=4.0)),
+          @core.Close,
+        ]),
+      ),
+      PopPathClip,
+    ],
+    [PushLayer(@core.LayerSpec::new()), PopLayer],
+    [
+      BeginRetainedLayer(
+        @core.RetainedLayerSpec::new(
+          key="d3d12-gate-layer",
+          frame=rect,
+          content_revision=1,
+        ),
+      ),
+      EndRetainedLayer("d3d12-gate-layer"),
+    ],
+    [PushFilter(@core.FilterEffect::Blur(4.0)), PopFilter],
+    [
+      DrawPath(
+        @core.PathSpec::new(
+          verbs=[
+            @core.MoveTo(@core.Point::new(x=0.0, y=0.0)),
+            @core.LineTo(@core.Point::new(x=4.0, y=0.0)),
+            @core.LineTo(@core.Point::new(x=4.0, y=4.0)),
+            @core.Close,
+          ],
+          fill=Some(@core.Brush::solid(@core.Color::black())),
+        ),
+      ),
+    ],
+    [
+      DrawShaderEffect(
+        @core.ShaderEffectSpec::new(
+          name="d3d12-gate-effect",
+          frame=rect,
+          uniforms=[1.0],
+          fallback=@core.Brush::solid(@core.Color::transparent()),
+        ),
+      ),
+    ],
+  ]
+  for commands in unsupported_commands {
+    assert_true(!@d3d12.d3d12_commands_supported(commands))
+  }
 }
 
 ///|
@@ -251,15 +365,10 @@ fn d3d12_wb_texture_proof(
 }
 
 ///|
-test "D3D12 gate audit accepts shared fills, clip, transform, opacity, and texture fixtures while rejecting strokes" {
-  let stroke_ids = [
-    "stroke_rect", "stroke_rounded_rect", "stroke_rounded_rect_brush_solid", "stroke_rounded_rect_brush_linear",
-    "stroke_rounded_rect_brush_radial",
-  ]
+test "D3D12 gate audit accepts shared fills, strokes, clip, transform, opacity, and texture fixtures" {
   for feature in @proof.sun_gpu_proof_features() {
-    let rejected = stroke_ids.contains(feature.id)
     let supported = @d3d12.d3d12_commands_supported(feature.commands)
-    assert_true(supported == !rejected, msg=feature.id)
+    assert_true(supported, msg=feature.id)
   }
   let texture = @proof.sun_gpu_texture_proof_fixture()
   assert_true(@d3d12.d3d12_commands_supported(texture.commands))
@@ -423,26 +532,29 @@ test "D3D12 shared fixtures render clip, transform, opacity, and texture determi
 ///|
 test "D3D12 texture proof rejects unsupported commands and invalid texture sizes before device work" {
   let fixture = @proof.sun_gpu_texture_proof_fixture()
-  let stroke : Array[@core.DrawCommand] = [
-    StrokeRect(
-      @core.Rect::new(x=0.0, y=0.0, width=4.0, height=4.0),
-      @core.Color::rgba(r=1.0, g=0.0, b=0.0, a=1.0),
-      2.0,
+  let unsupported : Array[@core.DrawCommand] = [
+    DrawText(
+      @core.TextRun::new(
+        text="x",
+        frame=@core.Rect::new(x=0.0, y=0.0, width=4.0, height=4.0),
+        font=@core.FontSpec::new(size=12.0),
+        color=@core.Color::black(),
+      ),
     ),
   ]
   match
     @d3d12.d3d12_texture_proof_pixels(
       width=fixture.width,
       height=fixture.height,
-      commands=stroke,
+      commands=unsupported,
       clear=fixture.clear,
       texture=fixture.texture,
       texture_width=fixture.texture_width,
       texture_height=fixture.texture_height,
     ) {
     Err(@d3d12.SunD3D12ProofUnsupportedCommands) => ()
-    Err(_) => fail("stroke command must fail the D3D12 gate before draw")
-    Ok(_) => fail("stroke command must not be accepted by D3D12")
+    Err(_) => fail("text command must fail the D3D12 visual gate before draw")
+    Ok(_) => fail("DrawText must not be accepted by the visual gate")
   }
   match
     @d3d12.d3d12_texture_proof_pixels(
