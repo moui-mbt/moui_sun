@@ -2539,7 +2539,8 @@ int main() {
               notification == NULL
                   ? kAXErrorIllegalArgument
                   : AXObserverAddNotification(
-                        observer, appElement, notification, NULL);
+                        observer, appElement, notification,
+                        &callbackContext);
           if (notification != NULL) {
             CFRelease(notification);
           }
