@@ -506,9 +506,15 @@ logical `48x32` at scale `2`, `96x64` top-down readback, all route checksums at
 The repeat-identical finalized `artifacts/ios/capabilities.json` report records
 `13` observed capabilities mapped to `supported` iOS parity cells and `4`
 bounded partials (`Clip`, `TextShaping`, `EmojiText`, `AsyncImage`) under
-boundary `ios-simulator-cpu-coretext-not-physical-device-L3`, so the host matrix
-records iOS as `supported` at the build/present-route level and the parity
-matrix maps iOS only from this simulator artifact. Android and HarmonyOS
+boundary `ios-simulator-cpu-coretext-not-physical-device-L3` on that
+historical head. The current checked-in capability gate promotes only the
+bounded simulator CPU/CoreText `AsyncImage` cell from partial to observed,
+changing the expected mapping to `14` supported and `3` partial (`Clip`,
+`TextShaping`, `EmojiText`) cells; that promotion is verified by the fresh
+exact-head CI run recorded in the change PR body and does not rewrite the
+historical PR #34 artifact. The host matrix records iOS as `supported` at the
+build/present-route level and the parity matrix maps iOS only from bounded
+simulator evidence. Android and HarmonyOS
 capability cells remain `unknown`; the route does not claim an iOS Metal
 backend, physical-device L3, a physical iPhone/iPad or App Store runtime, or
 screen-reader/accessibility certification. PR #34 merged in

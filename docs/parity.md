@@ -950,10 +950,11 @@ Every cell must have one of these statuses:
 
 The desktop cells are `supported` or `partial` because the native CI jobs run
 the renderer tests, golden scenes, provider tests, and host presentation
-regressions. The iOS capability cells are mapped only from the bounded
-simulator capability report: 13 cells are `supported`, while `Clip`,
-`TextShaping`, `EmojiText`, and `AsyncImage` are `partial` and cite both their
-proof artifact and `gap-ios`. The Android cells remain `unknown` because the
+regressions. The iOS capability cells are mapped from the checked-in bounded
+simulator capability gate: 14 cells are `supported`, including `AsyncImage`
+only for deterministic in-memory lifecycle checks, while `Clip`, `TextShaping`,
+and `EmojiText` are `partial` and cite both their proof artifact and `gap-ios`.
+The Android cells remain `unknown` because the
 CI-observed host proof is not an Android runtime capability test. The
 HarmonyOS cells are `unknown` because only host-side adapter evidence exists
 and no OHOS build/link or device/emulator proof has been observed. Android and

@@ -103,7 +103,7 @@ swapchain 证明位于内部 `moui_sun_renderer/gpu_presentation` contract 中�
 | 范围 | 状态 | 已证明范围 | 仍未证明或未知 |
 |---|---|---|---|
 | 桌面 host route（macOS、Windows、Linux） | Supported | 三个桌面 CI job 上的原生 CPU host route、后端选择策略、核心测试、golden 场景和确定性 host seam。 | 未证明 physical-desktop L3、硬件 GPU 能力、D3D12 硬件适配器证明或 Metal 物理设备声明。 |
-| iOS route | Supported | 模拟器上的 CPU/UIKit `CALayer`/CoreText route；13 个模拟器能力 cell 为 supported，`Clip`、`TextShaping`、`EmojiText`、`AsyncImage` 为有边界的 partial。 | 物理 iPhone/iPad 或 App Store 运行时、physical-device L3、iOS Metal/物理 GPU、无障碍认证以及真实主机 async I/O 仍未证明。 |
+| iOS route | Supported | 模拟器上的 CPU/UIKit `CALayer`/CoreText route；14 个模拟器能力 cell 为 supported（`AsyncImage` 仅覆盖有边界的确定性内存生命周期检查），`Clip`、`TextShaping`、`EmojiText` 为有边界的 partial。 | 物理 iPhone/iPad 或 App Store 运行时、physical-device L3、iOS Metal/物理 GPU、无障碍认证以及真实主机 async I/O 调度、retry/cancel 或线程交付仍未证明。 |
 | Android route | Partial | host 测试、JNI/JVM route、两个 NDK CPU ABI、host-simulated GLES、GLES 编译/链接以及 proof APK 构建/校验。 | 运行时 `ANativeWindow`/PixelCopy/`android.text`、emulator 启动、Android 运行时 GLES 呈现、physical-device L3 以及全部 17 个能力 cell 仍未知；CI 中 `/dev/kvm` 不可用。 |
 | HarmonyOS route | Partial | 仅源码的 host 测试、portable shim、RGBA/text/shared smoke 检查以及带类型的 ArkGraphics2D bridge 源码。 | OHOS 构建/链接、设备/emulator 运行时、`runtimeObserved=true` 以及全部 HarmonyOS 能力 cell 仍未知，因为 CI 中 `OHOS_NDK_HOME` 不可用。 |
 | Web/WASM route | Partial | Node fake-canvas 路径以及无头 Linux Chrome DOM Canvas2D `putImageData`/`getImageData` 证明。 | WebGPU 未实现；物理/真实设备浏览器呈现、移动 WASM host 和 parity cell 仍未知。 |

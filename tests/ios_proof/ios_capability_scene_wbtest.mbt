@@ -62,21 +62,86 @@ test "capability scenes record bounded LayerCompositing, text, emoji, and async 
   let async_image = ios_capability_test_execute("AsyncImage")
   assert_true(async_image.async_initial_frame is Some(_))
   assert_true(async_image.async_initial_non_clear_pixels > 0)
+  assert_eq(async_image.async_initial_probes.length(), 4)
+  assert_eq(async_image.async_placeholder_probes.length(), 4)
+  assert_true(
+    ios_capability_probe_equal_arrays(
+      async_image.async_initial_probes,
+      async_image.async_placeholder_probes,
+    ),
+  )
+  assert_true(async_image.async_placeholder_checksum != 0UL)
+  assert_true(
+    async_image.async_placeholder_checksum == async_image.async_initial_checksum,
+  )
+  assert_true(
+    !ios_capability_probe_equal_arrays(
+      async_image.async_initial_probes,
+      async_image.probes,
+    ),
+  )
   assert_true(async_image.async_loading_observed)
+  assert_true(async_image.async_loading_request_observed)
   assert_true(async_image.async_ready_observed)
   assert_true(async_image.async_completion_observed)
   assert_true(async_image.async_placeholder_stable_observed)
   assert_true(async_image.async_stale_completion_rejected_observed)
+  assert_true(async_image.async_stale_wrong_source_rejected_observed)
+  assert_true(async_image.async_stale_replay_rejected_observed)
+  assert_true(async_image.async_token_replay_rejected_observed)
   assert_true(async_image.async_failed_completion_rejected_observed)
   assert_true(async_image.async_failed_before_load_rejected_observed)
   assert_true(async_image.async_initial_differs_from_final)
   assert_true(async_image.async_initial_checksum != 0UL)
   assert_true(async_image.async_final_checksum != 0UL)
+  assert_true(async_image.async_ready_checksum != 0UL)
+  assert_true(
+    async_image.async_ready_checksum == async_image.async_final_checksum,
+  )
   assert_true(
     async_image.async_initial_checksum != async_image.async_final_checksum,
   )
   assert_true(async_image.async_initial_repeat_equal)
+  assert_eq(async_image.checksum, 3638273489132959429UL)
   assert_eq(async_image.probes.length(), 4)
+  assert_eq(async_image.probes[0].x, 4)
+  assert_eq(async_image.probes[0].y, 4)
+  assert_eq(async_image.probes[1].x, 14)
+  assert_eq(async_image.probes[1].y, 14)
+  assert_eq(async_image.probes[2].x, 20)
+  assert_eq(async_image.probes[2].y, 14)
+  assert_eq(async_image.probes[3].x, 24)
+  assert_eq(async_image.probes[3].y, 14)
+  assert_eq(async_image.async_loading_records.length(), 1)
+  assert_eq(async_image.async_loading_records[0].status, ImageLoading)
+  assert_eq(
+    async_image.async_loading_records[0].source,
+    ios_capability_scene_png_source(),
+  )
+  assert_eq(async_image.async_loading_records[0].width, 0)
+  assert_eq(async_image.async_loading_records[0].height, 0)
+  assert_eq(async_image.async_loading_records[0].diagnostic, "")
+  assert_true(
+    ios_capability_scene_image_records_equal(
+      async_image.async_loading_records,
+      async_image.async_placeholder_records,
+    ),
+  )
+  assert_eq(async_image.async_ready_records.length(), 1)
+  assert_eq(async_image.async_ready_records[0].status, ImageReady)
+  assert_eq(
+    async_image.async_ready_records[0].source,
+    ios_capability_scene_png_source(),
+  )
+  assert_eq(async_image.async_ready_records[0].width, 4)
+  assert_eq(async_image.async_ready_records[0].height, 4)
+  assert_eq(async_image.async_ready_records[0].diagnostic, "")
+  assert_true(
+    ios_capability_scene_image_records_equal(
+      async_image.async_ready_records,
+      async_image.async_final_records,
+    ),
+  )
   let clip = ios_capability_test_execute("Clip")
   assert_eq(clip.probes.length(), 12)
   match ios_capability_partial_reason_for_id("Clip") {
@@ -86,7 +151,7 @@ test "capability scenes record bounded LayerCompositing, text, emoji, and async 
 }
 
 ///|
-test "runtime observation builder emits 13 observed and 4 bounded partial capabilities" {
+test "runtime observation builder emits 14 observed and 3 bounded partial capabilities" {
   let observations = ios_capability_test_runtime_observations(0, 0)
   assert_eq(observations.length(), 17)
   for index in 0..<17 {
@@ -127,8 +192,8 @@ test "runtime observation builder emits 13 observed and 4 bounded partial capabi
     core_text_status=0,
   )
   assert_true(report.contains("\"status\":\"partial\""))
-  assert_true(report.contains("\"summary\":{\"total\":17,\"observed\":13"))
-  assert_true(report.contains("\"partial\":4,\"unsupported\":0,\"skipped\":0"))
+  assert_true(report.contains("\"summary\":{\"total\":17,\"observed\":14"))
+  assert_true(report.contains("\"partial\":3,\"unsupported\":0,\"skipped\":0"))
   assert_true(report.contains("\"coreTextStatus\":0"))
   assert_true(
     report.contains(
@@ -180,7 +245,7 @@ test "CoreText failure bounds text capabilities to explicit unsupported entries"
     core_text_status=1,
   )
   assert_true(report.contains("\"coreTextStatus\":1"))
-  assert_true(report.contains("\"observed\":12,\"partial\":3"))
+  assert_true(report.contains("\"observed\":13,\"partial\":2"))
   assert_true(report.contains("\"unsupported\":2,\"skipped\":0"))
   assert_true(
     report.contains(
@@ -535,4 +600,72 @@ test "AsyncImage completion requires a decoded RGBA payload" {
   assert_eq(completion.decoded_pixels.length(), 64)
   assert_true(completion.has_decoded_rgba_payload())
   assert_eq(completion.diagnostic, "")
+}
+
+///|
+test "AsyncImage gate rejects shifted, truncated, stale, and failed observations" {
+  let execution = ios_capability_test_execute("AsyncImage")
+  let shifted_placeholder_probe = {
+    ..execution.async_placeholder_probes[1],
+    x: 15,
+  }
+  let shifted_placeholder = [
+    execution.async_placeholder_probes[0],
+    shifted_placeholder_probe,
+    execution.async_placeholder_probes[2],
+    execution.async_placeholder_probes[3],
+  ]
+  let truncated_initial = [
+    execution.async_initial_probes[0],
+    execution.async_initial_probes[1],
+    execution.async_initial_probes[2],
+  ]
+  let shifted_final_probe = { ..execution.probes[1], x: 15, }
+  let shifted_final = [
+    execution.probes[0],
+    shifted_final_probe,
+    execution.probes[2],
+    execution.probes[3],
+  ]
+  let failed_record = {
+    ..execution.async_ready_records[0],
+    status: ImageFailed,
+    width: 0,
+    height: 0,
+    diagnostic: "late failed completion replaced ready",
+  }
+  let mutations = [
+    Ok({ ..execution, async_placeholder_probes: shifted_placeholder, }),
+    Ok({ ..execution, async_initial_probes: truncated_initial, }),
+    Ok({ ..execution, probes: shifted_final, }),
+    Ok({ ..execution, async_initial_probes: execution.probes, }),
+    Ok({
+      ..execution,
+      async_placeholder_checksum: execution.async_ready_checksum,
+    }),
+    Ok({ ..execution, async_loading_records: [failed_record], }),
+    Ok({ ..execution, async_final_records: [failed_record], }),
+    Ok({ ..execution, async_stale_wrong_source_rejected_observed: false, }),
+    Ok({ ..execution, async_stale_replay_rejected_observed: false, }),
+    Ok({ ..execution, async_token_replay_rejected_observed: false, }),
+    Ok({ ..execution, async_loading_request_observed: false, }),
+    Ok({ ..execution, async_stale_completion_rejected_observed: false, }),
+    Ok({ ..execution, async_failed_completion_rejected_observed: false, }),
+    Ok({ ..execution, async_failed_before_load_rejected_observed: false, }),
+  ]
+  for mutation in mutations {
+    let failure = ios_capability_runtime_observation(
+      "AsyncImage",
+      mutation,
+      None,
+      0,
+      0,
+    )
+    assert_eq(failure.status, Unsupported)
+    assert_true(failure.reason.has_prefix("UNSUPPORTED: AsyncImage"))
+    assert_eq(failure.checksum, 0UL)
+    assert_eq(failure.non_clear_pixels, 0)
+    assert_eq(failure.probes.length(), 0)
+    assert_true(!failure.repeat_equal)
+  }
 }

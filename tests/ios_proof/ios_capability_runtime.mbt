@@ -92,6 +92,21 @@ fn ios_capability_probe_mixed_red_blue(probe : IosCapabilityProbe) -> Bool {
 }
 
 ///|
+fn ios_capability_async_probe_coords_exact(
+  probes : Array[IosCapabilityProbe],
+) -> Bool {
+  guard probes.length() == 4 else { return false }
+  probes[0].x == 4 &&
+  probes[0].y == 4 &&
+  probes[1].x == 14 &&
+  probes[1].y == 14 &&
+  probes[2].x == 20 &&
+  probes[2].y == 14 &&
+  probes[3].x == 24 &&
+  probes[3].y == 14
+}
+
+///|
 fn ios_capability_scene_semantics_observed(
   id : String,
   execution : IosCapabilitySceneExecution,
@@ -283,11 +298,48 @@ fn ios_capability_scene_semantics_observed(
     "AsyncImage" => {
       guard execution.probes.length() == 4 &&
         execution.async_initial_non_clear_pixels > 0 &&
+        ios_capability_async_probe_coords_exact(execution.probes) &&
+        ios_capability_async_probe_coords_exact(execution.async_initial_probes) &&
+        ios_capability_async_probe_coords_exact(
+          execution.async_placeholder_probes,
+        ) &&
+        ios_capability_probe_equal_arrays(
+          execution.async_initial_probes,
+          execution.async_placeholder_probes,
+        ) &&
+        !ios_capability_probe_equal_arrays(
+          execution.async_initial_probes,
+          execution.probes,
+        ) &&
+        execution.async_placeholder_checksum != 0UL &&
+        execution.async_placeholder_checksum == execution.async_initial_checksum &&
+        execution.async_ready_checksum != 0UL &&
+        execution.async_final_checksum == execution.async_ready_checksum &&
+        ios_capability_scene_image_records_equal(
+          execution.async_loading_records,
+          execution.async_placeholder_records,
+        ) &&
+        ios_capability_scene_async_loading_records_exact(
+          execution.async_loading_records,
+          ios_capability_scene_png_source(),
+        ) &&
+        ios_capability_scene_async_ready_records_exact(
+          execution.async_ready_records,
+          ios_capability_scene_png_source(),
+        ) &&
+        ios_capability_scene_image_records_equal(
+          execution.async_ready_records,
+          execution.async_final_records,
+        ) &&
         execution.async_loading_observed &&
+        execution.async_loading_request_observed &&
         execution.async_completion_observed &&
         execution.async_ready_observed &&
         execution.async_placeholder_stable_observed &&
         execution.async_stale_completion_rejected_observed &&
+        execution.async_stale_wrong_source_rejected_observed &&
+        execution.async_stale_replay_rejected_observed &&
+        execution.async_token_replay_rejected_observed &&
         execution.async_failed_completion_rejected_observed &&
         execution.async_failed_before_load_rejected_observed &&
         execution.async_initial_differs_from_final &&
@@ -424,14 +476,28 @@ fn ios_capability_runtime_observation(
     if execution.async_initial_frame is None ||
       execution.async_initial_non_clear_pixels <= 0 ||
       !execution.async_loading_observed ||
+      !execution.async_loading_request_observed ||
       !execution.async_completion_observed ||
       !execution.async_ready_observed ||
       !execution.async_placeholder_stable_observed ||
       !execution.async_stale_completion_rejected_observed ||
+      !execution.async_stale_wrong_source_rejected_observed ||
+      !execution.async_stale_replay_rejected_observed ||
+      !execution.async_token_replay_rejected_observed ||
       !execution.async_failed_completion_rejected_observed ||
       !execution.async_failed_before_load_rejected_observed ||
       !execution.async_initial_differs_from_final ||
-      !execution.async_initial_repeat_equal {
+      !execution.async_initial_repeat_equal ||
+      execution.async_placeholder_checksum == 0UL ||
+      execution.async_ready_checksum == 0UL ||
+      !ios_capability_scene_image_records_equal(
+        execution.async_ready_records,
+        execution.async_final_records,
+      ) ||
+      ios_capability_probe_equal_arrays(
+        execution.async_initial_probes,
+        execution.probes,
+      ) {
       return ios_capability_unsupported_observation(
         id, "UNSUPPORTED: AsyncImage exact Loading/Ready records, stable placeholder, initial-vs-ready checksum discrimination, decoded-payload background_io completion, or stale/failed completion rejection was not observed on the CPU/CoreText path.",
       )
