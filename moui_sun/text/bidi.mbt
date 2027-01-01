@@ -193,8 +193,9 @@ pub fn BidiVisualCluster::get_mirrored(self : BidiVisualCluster) -> Bool {
 /// and isolate levels (X1-X8), isolating run sequences (BD13), weak/numeric
 /// rules W1-W7, paired-bracket/neutral rules N0-N2 using the canonical Unicode
 /// BidiBrackets table with the two Unicode 16 canonical bracket equivalences
-/// (U+2329/U+3008 and U+232A/U+3009), Unicode 16 BN ranges, corrected
-/// LRM/RLM/ALM classes, implicit levels I1-I2, line resets L1, level
+/// (U+2329/U+3008 and U+232A/U+3009) and the BD16 63-element bracket stack
+/// limit with fail-closed empty pairing on overflow, Unicode 16 BN ranges,
+/// corrected LRM/RLM/ALM classes, implicit levels I1-I2, line resets L1, level
 /// reordering L2, and full BidiMirroring glyph mapping L4. Grapheme clusters
 /// stay atomic during reordering. Bounded gaps: non-BN class assignment uses
 /// script ranges rather than the full UCD table and multi-paragraph base
@@ -1267,6 +1268,9 @@ fn bidi_types_match(a : BidiType, b : BidiType) -> Bool {
 }
 
 ///|
+let bidi_bd16_stack_limit = 63
+
+///|
 fn bidi_set_bracket_and_following_nsm(
   scalars : BidiScalarData,
   sequence : Array[Int32],
@@ -1307,6 +1311,10 @@ fn bidi_apply_bracket_and_neutral_rules(
     match bidi_bracket_lookup(scalars.codepoints[index]) {
       Some((paired, kind)) =>
         if kind == 0 {
+          if stack_positions.length() >= bidi_bd16_stack_limit {
+            raw_pairs.clear()
+            break
+          }
           stack_positions.push(position)
           stack_expected.push(paired)
         } else {
@@ -1716,7 +1724,7 @@ fn bidi_mirror_lookup(codepoint : Int32) -> Int32 {
 
 ///|
 /// Map the two Unicode 16 canonical-equivalent bracket codepoints to their
-/// NFD form, leaving every other codepoint unchanged.
+/// NFC canonical equivalents, leaving every other codepoint unchanged.
 fn bidi_canonical_bracket_codepoint(codepoint : Int32) -> Int32 {
   if codepoint == 0x2329 {
     0x3008

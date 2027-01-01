@@ -18,7 +18,9 @@ determinism.
 `tests/text_v3` covers a bounded UAX #9 embedding/override/isolate subset with
 per-character levels and resolved directions, level-aware visual reordering,
 canonical paired-bracket and glyph mirroring, BD16 canonical-equivalent angle
-bracket pairing, Unicode 16 BN removal and LRM/RLM/ALM classes, renderer caret
+bracket pairing and canonical-equivalence regression fixtures, the BD16
+63-element stack limit with fail-closed empty pairing on overflow, Unicode 16
+BN removal and LRM/RLM/ALM classes, renderer caret
 consumption of isolate levels, and bounded COLR v1 paint consumption for solids,
 linear/radial/sweep gradients, layer lists, glyph clips, transforms,
 foreground paint, alpha, and malformed fallback.
@@ -113,7 +115,7 @@ without host encoding differences.
   "schemaVersion": 1,
   "kind": "moui-sun-text-v3",
   "suite": "tests/text_v3",
-  "totals": { "cases": 27, "passed": 27, "failed": 0 },
+  "totals": { "cases": 30, "passed": 30, "failed": 0 },
   "cases": [
     {
       "id": "uba.isolate.nested",
@@ -205,9 +207,9 @@ The `tests/text_v2` suite runs 19 cases across three categories:
   `0xFFFF`; two layer masks sharing one offset box; typed errors
   `UnsupportedColorTableVersion(COLR,1)` and `ColorTableMissing(COLR)`.
 
-The `tests/text_v3` suite runs 27 cases across two categories:
+The `tests/text_v3` suite runs 30 cases across two categories:
 
-- `bidi` (19 cases): `uba.nested.embeddings`, `uba.override.lro`,
+- `bidi` (22 cases): `uba.nested.embeddings`, `uba.override.lro`,
   `uba.override.rlo`, `uba.isolate.rli`, `uba.isolate.nested`,
   `uba.fsi.ltr`, `uba.fsi.rtl`, `uba.lri.rtl_content`,
   `uba.reorder.level_sample`, `bidi.canonical.table`, `bidi.brackets.ornate`,
@@ -222,7 +224,17 @@ The `tests/text_v3` suite runs 27 cases across two categories:
   with preserved top-of-stack order, non-bracket mirroring (`U+2208` to
   `U+220B`), the canonical exclusion of `U+FD3E`/`U+FD3F` from bracket
   pairing, all 37 Unicode 16 DerivedBidiClass BN ranges (4016 codepoints),
-  and LRM/RLM/ALM behavior under the applicable W/N/I rules.
+  LRM/RLM/ALM behavior under the applicable W/N/I rules, and the three new
+  fixtures: `bidi.brackets.canonical_equiv_open_2329_close_3009`,
+  `bidi.brackets.canonical_equiv_open_3008_close_232a`, and
+  `bidi.brackets.bd16_stack_limit_63`. The two canonical cross-pair fixtures
+  are explicit regression coverage for the equivalence mapping and comparison
+  already present at base `acc9bb4`; each resolves brackets through N0 in an RTL
+  paragraph with preceding/inside L strong types and a following R strong. The
+  stack fixture proves that 63 stacked openings pair and resolve, while a 64th
+  opening aborts BD16, clears pairs collected earlier in that isolating run
+  sequence, lets neutral rules resolve the brackets, and differs from
+  unlimited-stack behavior.
 - `color` (8 cases): `color.v1.transform_solid`,
   `color.v1.linear_gradient`, `color.v1.radial_gradient`,
   `color.v1.radial_gradient_two_circle`,
@@ -259,9 +271,15 @@ This change makes the following gaps executable and fixes them:
   canonical-normalized bracket codepoints, implementing only the two
   single-code-point Unicode 16 canonical equivalences verified from
   `UnicodeData.txt` (`U+2329` -> `U+3008`, `U+232A` -> `U+3009`); both direct
-  pairs remain in BidiBrackets/BidiMirroring, nested direct pairs preserve
-  top-of-stack pairing order, malformed/unpaired sequences stay unresolved,
-  and L4 continues to use the existing canonical mirror table. X9 removes BN
+  pairs remain in BidiBrackets/BidiMirroring. This normalization and
+  normalized close comparison already exist at base `acc9bb4` (merged
+  historically at `f62c58e`); the new tests make the cross-pair behavior
+  explicit regression coverage rather than claim it as a new fix. The BD16
+  stack now holds at most 63 openings: the 64th opening clears all pairs
+  collected for the isolating run sequence and stops BD16 processing, so N0
+  cannot use those pairs. Nested direct pairs preserve top-of-stack pairing
+  order, malformed/unpaired sequences stay unresolved, and L4 continues to use
+  the existing canonical mirror table. X9 removes BN
   codepoints and retains their explicit stack-top levels, with post-X9 W/N/I
   behavior tested separately. The corrected classes map `U+200E` to L,
   `U+200F` to R, and `U+061C` to AL rather than BN. The legacy ASCII bracket
@@ -506,7 +524,7 @@ branch head `fc58d11fc6843e375f74b5feadb236fa3c50ce56` passed PR CI run
 shaping reports and artifacts. Historical pre-final run `50768363811` is not
 evidence for the merged or final tree.
 
-### Current local bounded-slice evidence
+### Historical local b72d9530 bounded-slice evidence (2026-12-30)
 
 Two local runs on 2026-12-30 over base
 `b72d9530c5f14fa38b06c5d3ab01b0715c8dfb01` with implementation commit
@@ -518,7 +536,7 @@ scripted shaping runner 17/17 (`runtimeObserved=false`,
 `tests/text_v3` unit tests passed 2/2, and the shaping contract/wrapper package
 run passed 41/41.
 
-Current SHA-256 values are:
+Those observations recorded SHA-256 values:
 
 - `text_conformance` report
   `78e86319aa7f589b3d267c636d3cdb4e50a3bcfcfea7d48acc041f5dd63f1e51`, summary
@@ -543,12 +561,68 @@ text-v2 and scripted shaping reports remained byte-identical. These are local
 CPU text evidence only; CI evidence for the submitted head is tracked
 separately.
 
+### Current local bounded-slice evidence (2027-01-01, acc9bb4)
+
+Two local runs on 2027-01-01 over base
+`acc9bb467b2064b569204d518ddd2aa26f5c18e0` with this branch's slice produced
+byte-identical report and summary pairs: `tests/text_conformance` 33/33
+(`bidi` 7), `tests/text_v2` 19/19, and `tests/text_v3` 30/30 (`bidi` 22,
+`color` 8). The conformance and text-v2 report hashes remain unchanged from the
+historical observations above. The two canonical cross-pair cases pass on
+pre-change base and are explicit regression coverage for normalization and
+cross-pair matching already present there; the stack-limit case is newly
+discriminating and fails on pre-change base because 64 openings previously
+kept pairing instead of returning an empty pair list for the isolating run
+sequence.
+
+Current SHA-256 values and lengths are:
+
+- `text_conformance` report
+  `78e86319aa7f589b3d267c636d3cdb4e50a3bcfcfea7d48acc041f5dd63f1e51`
+  (`8821` bytes), summary
+  `369eab5017ad20a9c16a0aff8749278c27b15457c8bb297f27fe048be7f8e47d`
+  (`6947` bytes)
+- `text_v2` report
+  `3abbe892852dbb6e6ff0ed1117000c05b861f3d604aaa32ad1774be408f0ea0e`
+  (`5903` bytes), summary
+  `f5a5e605101aa729952b14246a01601d85eafb8749a0b95a8cffe707c8cb4c75`
+  (`4910` bytes)
+- `text_v3` report
+  `0882024643f205d578acff3cf813ab74772d7bd2648b519872a17b3ea52189f8`
+  (`14008` bytes), summary
+  `3418e2d70185423336e6b6ecb353261c8b904ef22104cdb098a87df314a52b0b`
+  (`12337` bytes)
+
+The new text-v3 cases observed:
+
+- `bidi.brackets.canonical_equiv_open_2329_close_3009`:
+  `levels=[1,2,2,2,2,1]`, `directions=[1,0,0,0,0,1]`, all six mirroring
+  flags false, and visual `בA〈B〉א`. The preceding and inside L strong types
+  resolve both brackets to L through N0.
+- `bidi.brackets.canonical_equiv_open_3008_close_232a`: the same levels,
+  directions, and mirror flags, with visual `בA〈B〉א`; its plan equals the
+  exact `U+3008`/`U+3009` pair.
+- `bidi.brackets.bd16_stack_limit_63`: with 63 openings the accepted sequence
+  has 130 entries, endpoints level 1/RTL, and all interior entries level
+  2/LTR/unmirrored, followed by the deterministic reverse order. With 64
+  openings, the prefix closing bracket becomes level 1/RTL/mirrored, the 64th
+  opening stays level 2/LTR/unmirrored, and the 64 closing brackets become
+  level 1/RTL/mirrored; `unlimitedDiffers=true`. The fixture also checks that
+  an earlier valid canonical pair is cleared by the overflow.
+
+These are bounded CPU deterministic UAX #9 slice observations on the first
+paragraph only, not full UBA, full UCD property tables, BN completeness,
+multi-paragraph base direction, full shaping parity, physical-desktop L3, or
+capability promotion. CI evidence for the submitted head is recorded
+separately below.
+
 ## Remaining known gaps
 
-- The bounded slice implements the canonical Unicode 16 BD16 angle-bracket
-  equivalences, DerivedBidiClass BN ranges, and corrected LRM/RLM/ALM classes,
-  but full non-BN UCD/UBA property tables, complete class assignment,
-  multi-paragraph base direction, and full UBA resolution remain open.
+- The bounded slice retains the canonical Unicode 16 BD16 angle-bracket
+  equivalences, implements the 63-element BD16 stack with fail-closed empty
+  pairing on overflow, and covers DerivedBidiClass BN ranges and corrected
+  LRM/RLM/ALM classes, but full non-BN UCD/UBA property tables, complete class
+  assignment, multi-paragraph base direction, and full UBA resolution remain open.
 - Full shaping and paragraph layout, COLR v1 variation/compositing/clip-list
   behavior, cross-platform glyph-id identity, real-font ink parity, and
   physical-desktop L3 remain open; no full UBA/HarfBuzz/ICU, full
@@ -562,8 +636,8 @@ separately.
   base direction covers the first paragraph only, and full UBA resolution is
   not claimed. The implemented slice covers all Unicode 16 BN ranges, corrected
   LRM/RLM/ALM classes, and BD16 canonical-equivalent bracket pairing; the
-  canonical BidiBrackets/BidiMirroring tables and
-  X1-X8/W1-W7/N0-N2/I1-I2/L1-L2/L4 subset are tested.
+  canonical BidiBrackets/BidiMirroring tables, the bounded BD16 stack limit,
+  and X1-X8/W1-W7/N0-N2/I1-I2/L1-L2/L4 subset are tested.
 - COLR v1 support is bounded to static BaseGlyphList/LayerList paint graphs
   with PaintSolid, PaintLinearGradient, PaintRadialGradient,
   PaintSweepGradient, PaintColrLayers, PaintGlyph, and PaintTransform.

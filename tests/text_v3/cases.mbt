@@ -40,6 +40,15 @@ fn text_v3_bool_list(values : Array[Bool]) -> String {
 }
 
 ///|
+fn text_v3_repeat_char(codepoint : Int32, count : Int32) -> String {
+  let out = StringBuilder(capacity=count)
+  for _ in 0..<count {
+    out.write_char(codepoint.unsafe_to_char())
+  }
+  out.to_string()
+}
+
+///|
 fn text_v3_levels(text : String, plan : @sun_text.BidiPlan) -> Array[Int32] {
   let values = []
   for index in 0..<text.to_array().length() {
@@ -553,6 +562,194 @@ fn text_v3_add_bracket_cases(cases : Array[TextV3Case]) -> Unit {
 }
 
 ///|
+fn text_v3_add_bd16_bracket_edge_cases(cases : Array[TextV3Case]) -> Unit {
+  let expected_levels : Array[Int32] = [1, 2, 2, 2, 2, 1]
+  let expected_directions : Array[Int32] = [1, 0, 0, 0, 0, 1]
+  let expected_mirrors : Array[Bool] = [
+    false, false, false, false, false, false,
+  ]
+
+  let open_2329_close_3009 = "\u{05D0}A\u{2329}B\u{3009}\u{05D1}"
+  let plan_2329 = @sun_text.plan_bidi_runs(open_2329_close_3009)
+  let levels_2329 = text_v3_levels(open_2329_close_3009, plan_2329)
+  let directions_2329 = text_v3_directions(open_2329_close_3009, plan_2329)
+  let mirrors_2329 = text_v3_mirrored(open_2329_close_3009, plan_2329)
+  let visual_2329 = @sun_text.bidi_visual_text(open_2329_close_3009, plan_2329)
+  let ok_2329 = text_v3_int_arrays_equal(levels_2329, expected_levels) &&
+    text_v3_int_arrays_equal(directions_2329, expected_directions) &&
+    text_v3_bool_list(mirrors_2329) == text_v3_bool_list(expected_mirrors) &&
+    visual_2329 == "\u{05D1}A\u{2329}B\u{3009}\u{05D0}"
+  text_v3_add_case(
+    cases,
+    "bidi.brackets.canonical_equiv_open_2329_close_3009",
+    "bidi",
+    open_2329_close_3009,
+    "RTL N0 fixture pairs canonical-equivalent U+2329/U+3009; preceding L and inside L resolve both brackets to L, changing levels, mirroring, and visual order",
+    "levels=" +
+    text_v3_int_list(levels_2329) +
+    " directions=" +
+    text_v3_int_list(directions_2329) +
+    " mirrored=" +
+    text_v3_bool_list(mirrors_2329) +
+    " visual=" +
+    visual_2329,
+    ok_2329,
+  )
+
+  let open_3008_close_232A = "\u{05D0}A\u{3008}B\u{232A}\u{05D1}"
+  let plan_3008 = @sun_text.plan_bidi_runs(open_3008_close_232A)
+  let levels_3008 = text_v3_levels(open_3008_close_232A, plan_3008)
+  let directions_3008 = text_v3_directions(open_3008_close_232A, plan_3008)
+  let mirrors_3008 = text_v3_mirrored(open_3008_close_232A, plan_3008)
+  let visual_3008 = @sun_text.bidi_visual_text(open_3008_close_232A, plan_3008)
+  let ok_3008 = text_v3_int_arrays_equal(levels_3008, expected_levels) &&
+    text_v3_int_arrays_equal(directions_3008, expected_directions) &&
+    text_v3_bool_list(mirrors_3008) == text_v3_bool_list(expected_mirrors) &&
+    visual_3008 == "\u{05D1}A\u{3008}B\u{232A}\u{05D0}"
+  text_v3_add_case(
+    cases,
+    "bidi.brackets.canonical_equiv_open_3008_close_232a",
+    "bidi",
+    open_3008_close_232A,
+    "RTL N0 fixture pairs canonical-equivalent U+3008/U+232A; preceding L and inside L resolve both brackets to L, changing levels, mirroring, and visual order",
+    "levels=" +
+    text_v3_int_list(levels_3008) +
+    " directions=" +
+    text_v3_int_list(directions_3008) +
+    " mirrored=" +
+    text_v3_bool_list(mirrors_3008) +
+    " visual=" +
+    visual_3008,
+    ok_3008,
+  )
+
+  let accepted = "\u{05D0}A" +
+    text_v3_repeat_char(0x3008, 63) +
+    "B" +
+    text_v3_repeat_char(0x3009, 63) +
+    "\u{05D1}"
+  let accepted_plan = @sun_text.plan_bidi_runs(accepted)
+  let accepted_levels = text_v3_levels(accepted, accepted_plan)
+  let accepted_directions = text_v3_directions(accepted, accepted_plan)
+  let accepted_mirrors = text_v3_mirrored(accepted, accepted_plan)
+  let accepted_visual = @sun_text.bidi_visual_text(accepted, accepted_plan)
+  let accepted_expected_visual = "\u{05D1}A" +
+    text_v3_repeat_char(0x3008, 63) +
+    "B" +
+    text_v3_repeat_char(0x3009, 63) +
+    "\u{05D0}"
+  let mut accepted_interior_levels_two = true
+  let mut accepted_interior_ltr = true
+  let mut accepted_no_mirrors = true
+  for index in 1..<129 {
+    if accepted_levels[index] != 2 {
+      accepted_interior_levels_two = false
+    }
+    if accepted_directions[index] != 0 {
+      accepted_interior_ltr = false
+    }
+    if accepted_mirrors[index] {
+      accepted_no_mirrors = false
+    }
+  }
+  let accepted_ok = accepted_plan.get_base_direction() ==
+    @sun_text.TextDirection::right_to_left() &&
+    accepted_levels.length() == 130 &&
+    accepted_levels[0] == 1 &&
+    accepted_levels[129] == 1 &&
+    accepted_interior_levels_two &&
+    accepted_interior_ltr &&
+    accepted_no_mirrors &&
+    accepted_visual == accepted_expected_visual
+
+  let overflow = "\u{05D0}A\u{2329}B\u{3009}\u{05D1}A" +
+    text_v3_repeat_char(0x3008, 64) +
+    "B" +
+    text_v3_repeat_char(0x3009, 64) +
+    "\u{05D2}"
+  let overflow_plan = @sun_text.plan_bidi_runs(overflow)
+  let overflow_levels = text_v3_levels(overflow, overflow_plan)
+  let overflow_directions = text_v3_directions(overflow, overflow_plan)
+  let overflow_mirrors = text_v3_mirrored(overflow, overflow_plan)
+  let overflow_visual = @sun_text.bidi_visual_text(overflow, overflow_plan)
+  let overflow_expected_visual = "\u{05D2}" +
+    text_v3_repeat_char(0x3008, 64) +
+    "A" +
+    text_v3_repeat_char(0x3008, 64) +
+    "B\u{05D1}\u{3008}A\u{2329}B\u{05D0}"
+  let unbounded_expected_visual = "\u{05D2}A" +
+    text_v3_repeat_char(0x3008, 64) +
+    "B" +
+    text_v3_repeat_char(0x3009, 64) +
+    "\u{05D1}A\u{2329}B\u{3009}\u{05D0}"
+  let mut overflow_open_ok = true
+  for index in 7..<71 {
+    if overflow_levels[index] != 2 ||
+      overflow_directions[index] != 0 ||
+      overflow_mirrors[index] {
+      overflow_open_ok = false
+    }
+  }
+  let mut overflow_close_ok = true
+  for index in 72..<136 {
+    if overflow_levels[index] != 1 ||
+      overflow_directions[index] != 1 ||
+      !overflow_mirrors[index] {
+      overflow_close_ok = false
+    }
+  }
+  let overflow_prefix_close_ok = overflow_levels[4] == 1 &&
+    overflow_directions[4] == 1 &&
+    overflow_mirrors[4]
+  let overflow_ok = overflow_plan.get_base_direction() ==
+    @sun_text.TextDirection::right_to_left() &&
+    overflow_prefix_close_ok &&
+    overflow_open_ok &&
+    overflow_close_ok &&
+    overflow_visual == overflow_expected_visual &&
+    overflow_visual != unbounded_expected_visual
+  let stack_ok = accepted_ok && overflow_ok
+  text_v3_add_case(
+    cases,
+    "bidi.brackets.bd16_stack_limit_63",
+    "bidi",
+    accepted + " | " + overflow,
+    "63 stacked openings pair and resolve under N0; the 64th opening aborts BD16 for the isolating run, clears the earlier pair, leaves all brackets to neutral rules, and differs from unlimited-stack pairing",
+    "acceptedLevels=" +
+    text_v3_int_list(accepted_levels) +
+    " acceptedDirections=" +
+    text_v3_int_list(accepted_directions) +
+    " acceptedMirrored=" +
+    text_v3_bool_list(accepted_mirrors) +
+    " acceptedVisual=" +
+    accepted_visual +
+    " overflowPrefixCloseLevel=" +
+    overflow_levels[4].to_string() +
+    " overflowPrefixCloseDirection=" +
+    overflow_directions[4].to_string() +
+    " overflowPrefixCloseMirrored=" +
+    (if overflow_mirrors[4] { "true" } else { "false" }) +
+    " overflowOpen64Level=" +
+    overflow_levels[7].to_string() +
+    " overflowClosingLevels=" +
+    (if overflow_close_ok { "1" } else { "mixed" }) +
+    " overflowClosingDirections=" +
+    (if overflow_close_ok { "1" } else { "mixed" }) +
+    " overflowClosingMirroring=" +
+    (if overflow_close_ok { "true" } else { "false" }) +
+    " overflowVisual=" +
+    overflow_visual +
+    " unlimitedDiffers=" +
+    (if overflow_visual != unbounded_expected_visual {
+      "true"
+    } else {
+      "false"
+    }),
+    stack_ok,
+  )
+}
+
+///|
 fn text_v3_codepoint_string(codepoint : Int32) -> String {
   let out = StringBuilder(capacity=2)
   out.write_char(codepoint.unsafe_to_char())
@@ -979,6 +1176,7 @@ pub fn run_text_v3_cases() -> Array[TextV3Case] raise {
   text_v3_add_isolate_cases(cases)
   text_v3_add_reorder_case(cases)
   text_v3_add_bracket_cases(cases)
+  text_v3_add_bd16_bracket_edge_cases(cases)
   text_v3_add_bd16_bn_cases(cases)
   text_v3_add_color_cases(cases)
   cases

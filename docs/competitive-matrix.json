@@ -689,14 +689,16 @@
         },
         "textShaping": {
           "status": "partial",
-          "observedAt": "2026-12-21",
-          "evidenceCheckedAt": "2026-12-21",
+          "observedAt": "2027-01-01",
+          "evidenceCheckedAt": "2027-01-01",
+          "detail": "Fresh local double runs on 2027-01-01 over base acc9bb467b2064b569204d518ddd2aa26f5c18e0 observed text_conformance 33/33, text_v2 19/19, and text_v3 30/30 (22 bidi, 8 color) with byte-identical reports and summaries; report SHA-256 values are 78e86319aa7f589b3d267c636d3cdb4e50a3bcfcfea7d48acc041f5dd63f1e51, 3abbe892852dbb6e6ff0ed1117000c05b861f3d604aaa32ad1774be408f0ea0e, and 0882024643f205d578acff3cf813ab74772d7bd2648b519872a17b3ea52189f8. Canonical bracket normalization and normalized cross-pair comparison already existed at acc9bb4; the two canonical cross-pair cases are explicit regression coverage and pass on pre-change base. The newly implemented BD16 stack limit accepts 63 stacked openings and aborts on the 64th by clearing earlier pairs for that isolating run sequence, leaving neutral-rule resolution; the overflow fixture is newly discriminating and fails on pre-change base. Full non-BN UCD/UBA property tables, BN completeness, multi-paragraph base direction, full UBA resolution, full shaping/paragraph layout, physical-desktop L3, and full color-emoji parity remain unproved; TextShaping and EmojiText remain partial.",
           "note": "At merged main f3d0b7506622a66a8ea6f0bdf5d1a69954c45c7f, the capability catalog deliberately marks TextShaping partial. Historical merged-main CI run 50534867927 Linux job 155929363786 observed tests/text_conformance 30/30, tests/text_v2 19/19, and tests/text_v3 23/23, with each suite's report and summary byte-identical across two runs. Historical pre-rebase PR #37 CI run 50657952269 Linux job 156314066959 at code commit 0c82cbd492edaf9e7bcb0fdbbcf0a4dbd75d01b3 on old base c576cfb9825f0cc7c89a1bb74370e77d465a2a3c re-observed the same suites at 30/30, 19/19, and 23/23 with byte-identical reports and summaries across two runs on that pre-rebase tree only. Historical pre-final PR #38 head 706b1c8d03971a711bc0c6ec5921010fc9442170 CI run 50768363811 then observed the scripted shaping contract at 16/16 on all desktop jobs (runtimeObserved=false, backend=scripted-fixture) plus passing host-local system-font bridge reports: Linux HarfBuzz 8.3.0 (7 cases, 13 glyphs, 11 advances, checksum 1063fa411b757055439089104db0d6eb30db2e0046dc59df515df702f8a8802b), macOS CoreText (7 cases, 13 glyphs, 12 advances, checksum 7f184861903a016291028d22b1f0f33cc799de7c7d9d604dfdbd3dc04205f6f9), and Windows DirectWrite DLL 6.2.20348.6016 (7 cases, 15 glyphs, 13 advances, checksum 717556c58bb115422a893b9792a936d895d62c7990778b7eb6334a737a0fa1aa), each repeat byte-identical with observed host-local font SHA-256 metadata. PR #38 merged as dc3d8e3a5200e1ab96607599363667cf4af9c671 after final head fc58d11fc6843e375f74b5feadb236fa3c50ce56 passed PR CI run 50951682866 attempt 2 and merged-main CI run 50953386546 attempt 2, carrying final text/shaping artifacts whose downloaded hashes match these recorded checksums. The suites cover CJK, emoji clusters, combining marks, line breaks, fallback, shared bidi plans, grapheme-cluster and caret mapping, renderer visual order, COLR v0/CPAL masks, bounded UAX #9 embedding/override/isolate levels and reordering, canonical Unicode bracket/glyph mirroring, bounded COLR v1 gradients/transforms with malformed fallback, and host-local HarfBuzz/CoreText/DirectWrite fixture subsets. Missing SDKs/runtime/fonts emit explicit SKIP or compile-only status. Local double runs on 2026-12-30 at base b72d9530 with slice commits 06bd0d6/f6767e9 additionally cover BD16 canonical-equivalent bracket pairing, all 37 Unicode 16 DerivedBidiClass BN ranges (4016 codepoints), and corrected LRM=L/RLM=R/ALM=AL classes, with text_conformance 33/33, text_v2 19/19, and text_v3 27/27 byte-identical reports. Full non-BN UBA property tables, multi-paragraph base direction, full paragraph shaping, cross-platform glyph-id identity, physical-desktop L3, COLR v1 variation paints/compositing/clip lists, and the full color-emoji contract remain unproved.",
           "evidence": [
             "sun-text-catalog",
             "sun-text-conformance",
             "sun-text-v2",
             "sun-text-v3",
+            "sun-text-v3-bd16",
             "sun-text-shaping-contract",
             "sun-text-shaping-scripted",
             "sun-text-shaping-linux",
@@ -1409,6 +1411,16 @@
       "ciJob": 155929363786,
       "testCount": "23/23; report and summary byte-identical across two runs",
       "supports": "Executable evidence for bounded UAX #9 embedding/override/isolate levels, level-based reordering, canonical Unicode paired-bracket and glyph mirroring, renderer caret consumption, and bounded COLR v1 PaintSolid/Linear/Radial/Sweep/Transform/layer/glyph paint consumption with malformed monochrome fallback."
+    },
+    "sun-text-v3-bd16": {
+      "sourceKind": "local",
+      "path": "tests/text_v3/cases.mbt",
+      "command": "moon run tests/text_v3 --target native -- --out artifacts/text-v3",
+      "test": "bidi.brackets.canonical_equiv_open_2329_close_3009, bidi.brackets.canonical_equiv_open_3008_close_232a, bidi.brackets.bd16_stack_limit_63",
+      "observedAt": "2027-01-01",
+      "testCount": "30/30 (22 bidi, 8 color); byte-identical reports and summaries across two local runs; report 14008 bytes, summary 12337 bytes",
+      "boundary": "bounded-uax9-cpu-deterministic-fixtures-not-full-uba-not-shaping-parity",
+      "supports": "Fresh local double runs on 2027-01-01 over base acc9bb467b2064b569204d518ddd2aa26f5c18e0 observed tests/text_conformance 33/33 with report SHA-256 78e86319aa7f589b3d267c636d3cdb4e50a3bcfcfea7d48acc041f5dd63f1e51, tests/text_v2 19/19 with report SHA-256 3abbe892852dbb6e6ff0ed1117000c05b861f3d604aaa32ad1774be408f0ea0e, and tests/text_v3 30/30 (22 bidi, 8 color) with report SHA-256 0882024643f205d578acff3cf813ab74772d7bd2648b519872a17b3ea52189f8 (14008 bytes) and summary SHA-256 3418e2d70185423336e6b6ecb353261c8b904ef22104cdb098a87df314a52b0b (12337 bytes). The two canonical cross-pair cases observe levels [1,2,2,2,2,1], directions [1,0,0,0,0,1], six false mirror flags, and visuals בA〈B〉א and בA〈B〉א; normalization and normalized close matching already existed at acc9bb4, so these cases are explicit regression coverage and pass on pre-change base. The stack-limit case accepts 63 openings and pair/resolve coverage, while 64 openings abort BD16, clear an earlier canonical pair, and leave brackets to neutral rules (prefix closing level 1/RTL/mirrored, 64th opening level 2/LTR/unmirrored, closing level 1/RTL/mirrored, unlimitedDiffers=true); it is newly discriminating and fails on pre-change base. This is bounded CPU deterministic UAX #9 evidence on the first paragraph only, not full UBA, full non-BN UCD property tables, complete BN handling, multi-paragraph base direction, shaping parity, physical-desktop L3, gate pass, or capability promotion."
     },
     "sun-text-shaping-contract": {
       "sourceKind": "local",

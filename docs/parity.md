@@ -33,11 +33,14 @@ not change the existing release or visual gate.
   compositing, malformed/absent monochrome fallback, color diagnostics, and
   pixel determinism. `tests/text_v3` covers a bounded UAX #9 embedding,
   override, and isolate level subset, level-aware reordering, canonical
-  paired-bracket and glyph mirroring, renderer caret consumption, and bounded
-  COLR v1 solids, gradients, layer lists, glyph clips, transforms, foreground
-  paint, alpha, and malformed fallback. Each suite writes byte-stable JSON and
-  Markdown reports; Linux CI runs all three suites twice and byte-compares the
-  reports. The separate `tests/text_shaping` suite writes 16 deterministic
+  paired-bracket and glyph mirroring, BD16 canonical-equivalence regression
+  fixtures and the 63-element stack limit with fail-closed empty pairing on
+  overflow, Unicode 16 BN/LRM/RLM/ALM classes, renderer caret consumption, and
+  bounded COLR v1 solids, gradients, layer lists, glyph clips, transforms,
+  foreground paint, alpha, and malformed fallback. Each suite writes byte-stable
+  JSON and Markdown reports; the current `tests/text_v3` total is 30 cases
+  (22 bidi and 8 color); Linux CI runs all three suites twice and
+  byte-compares the reports. The separate `tests/text_shaping` suite writes 16 deterministic
   scripted shaping-contract cases, while matching-host proof scripts link only
   system HarfBuzz, CoreText, or DirectWrite and validate native report
   structure and observed metadata. See `docs/text-conformance.md` for the

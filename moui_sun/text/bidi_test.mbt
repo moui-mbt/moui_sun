@@ -358,6 +358,15 @@ fn bidi_test_codepoint_string(codepoint : Int32) -> String {
 }
 
 ///|
+fn bidi_test_repeat_char(codepoint : Int32, count : Int32) -> String {
+  let out = StringBuilder(capacity=count)
+  for _ in 0..<count {
+    out.write_char(codepoint.unsafe_to_char())
+  }
+  out.to_string()
+}
+
+///|
 fn bidi_test_bn_ranges() -> Array[(Int32, Int32)] {
   let ranges : Array[(Int32, Int32)] = [
     (0x0000, 0x0008),
@@ -476,6 +485,176 @@ test "bidi BD16 canonical-equivalent brackets pair and resolve N0 contexts" {
   assert_eq(cross_isolate_plan, direct_isolate_plan)
   assert_eq(cross_isolate_plan.get_level_for_source(5), 1)
   assert_true(cross_isolate_plan.get_mirrored_for_source(5))
+}
+
+///|
+test "bidi BD16 canonical cross pairs resolve discriminating N0 fixtures" {
+  let open_2329_close_3009 = "\u{05D0}A\u{2329}B\u{3009}\u{05D1}"
+  let open_2329_close_3009_plan = @text.plan_bidi_runs(open_2329_close_3009)
+  assert_eq(
+    open_2329_close_3009_plan.get_base_direction(),
+    @text.TextDirection::right_to_left(),
+  )
+  let expected_levels : Array[Int32] = [1, 2, 2, 2, 2, 1]
+  for index in 0..<expected_levels.length() {
+    assert_eq(
+      open_2329_close_3009_plan.get_level_for_source(index),
+      expected_levels[index],
+    )
+  }
+  assert_eq(
+    open_2329_close_3009_plan.get_resolved_direction_for_source(2),
+    @text.TextDirection::left_to_right(),
+  )
+  assert_eq(
+    open_2329_close_3009_plan.get_resolved_direction_for_source(4),
+    @text.TextDirection::left_to_right(),
+  )
+  assert_false(open_2329_close_3009_plan.get_mirrored_for_source(2))
+  assert_false(open_2329_close_3009_plan.get_mirrored_for_source(4))
+  assert_eq(
+    @text.bidi_visual_text(open_2329_close_3009, open_2329_close_3009_plan),
+    "\u{05D1}A\u{2329}B\u{3009}\u{05D0}",
+  )
+
+  let open_3008_close_232A = "\u{05D0}A\u{3008}B\u{232A}\u{05D1}"
+  let open_3008_close_232A_plan = @text.plan_bidi_runs(open_3008_close_232A)
+  assert_eq(
+    open_3008_close_232A_plan.get_base_direction(),
+    @text.TextDirection::right_to_left(),
+  )
+  for index in 0..<expected_levels.length() {
+    assert_eq(
+      open_3008_close_232A_plan.get_level_for_source(index),
+      expected_levels[index],
+    )
+  }
+  assert_eq(
+    open_3008_close_232A_plan.get_resolved_direction_for_source(2),
+    @text.TextDirection::left_to_right(),
+  )
+  assert_eq(
+    open_3008_close_232A_plan.get_resolved_direction_for_source(4),
+    @text.TextDirection::left_to_right(),
+  )
+  assert_false(open_3008_close_232A_plan.get_mirrored_for_source(2))
+  assert_false(open_3008_close_232A_plan.get_mirrored_for_source(4))
+  assert_eq(
+    @text.bidi_visual_text(open_3008_close_232A, open_3008_close_232A_plan),
+    "\u{05D1}A\u{3008}B\u{232A}\u{05D0}",
+  )
+
+  let exact = "\u{05D0}A\u{3008}B\u{3009}\u{05D1}"
+  let exact_plan = @text.plan_bidi_runs(exact)
+  assert_eq(open_3008_close_232A_plan, exact_plan)
+
+  let nested_exact = "AB\u{05D3}\u{3008}\u{05D1}\u{2329}A\u{232A}\u{3009}"
+  let nested_canonical = "AB\u{05D3}\u{2329}\u{05D1}\u{3008}A\u{3009}\u{232A}"
+  assert_eq(
+    @text.bidi_visual_text(nested_exact, @text.plan_bidi_runs(nested_exact)),
+    "AB\u{05D1}\u{3009}\u{05D3}\u{2329}A\u{232A}\u{3008}",
+  )
+  assert_eq(
+    @text.plan_bidi_runs(nested_canonical),
+    @text.plan_bidi_runs(nested_exact),
+  )
+
+  assert_eq(@text.bidi_bracket_entries().length(), 130)
+  assert_eq(@text.bidi_mirror_entries().length(), 438)
+  assert_eq(@text.bidi_mirror_codepoint(0x2329), 0x232A)
+  assert_eq(@text.bidi_mirror_codepoint(0x232A), 0x2329)
+  assert_eq(@text.bidi_mirror_codepoint(0x3008), 0x3009)
+  assert_eq(@text.bidi_mirror_codepoint(0x3009), 0x3008)
+}
+
+///|
+test "bidi BD16 stack accepts 63 entries and aborts overflow after discarding pairs" {
+  let accepted = "\u{05D0}A" +
+    bidi_test_repeat_char(0x3008, 63) +
+    "B" +
+    bidi_test_repeat_char(0x3009, 63) +
+    "\u{05D1}"
+  let accepted_plan = @text.plan_bidi_runs(accepted)
+  assert_eq(
+    accepted_plan.get_base_direction(),
+    @text.TextDirection::right_to_left(),
+  )
+  assert_eq(accepted_plan.get_level_for_source(0), 1)
+  assert_eq(accepted_plan.get_level_for_source(129), 1)
+  for index in 1..<129 {
+    assert_eq(accepted_plan.get_level_for_source(index), 2)
+    assert_eq(
+      accepted_plan.get_resolved_direction_for_source(index),
+      @text.TextDirection::left_to_right(),
+    )
+    assert_false(accepted_plan.get_mirrored_for_source(index))
+  }
+  assert_eq(
+    @text.bidi_visual_text(accepted, accepted_plan),
+    "\u{05D1}A" +
+    bidi_test_repeat_char(0x3008, 63) +
+    "B" +
+    bidi_test_repeat_char(0x3009, 63) +
+    "\u{05D0}",
+  )
+
+  let overflow = "\u{05D0}A" +
+    bidi_test_repeat_char(0x3008, 64) +
+    "B" +
+    bidi_test_repeat_char(0x3009, 64) +
+    "\u{05D1}"
+  let overflow_plan = @text.plan_bidi_runs(overflow)
+  assert_eq(overflow_plan.get_level_for_source(65), 2)
+  assert_eq(
+    overflow_plan.get_resolved_direction_for_source(65),
+    @text.TextDirection::left_to_right(),
+  )
+  assert_false(overflow_plan.get_mirrored_for_source(65))
+  for index in 67..<131 {
+    assert_eq(overflow_plan.get_level_for_source(index), 1)
+    assert_eq(
+      overflow_plan.get_resolved_direction_for_source(index),
+      @text.TextDirection::right_to_left(),
+    )
+    assert_true(overflow_plan.get_mirrored_for_source(index))
+  }
+  assert_eq(
+    @text.bidi_visual_text(overflow, overflow_plan),
+    "\u{05D1}" +
+    bidi_test_repeat_char(0x3008, 64) +
+    "A" +
+    bidi_test_repeat_char(0x3008, 64) +
+    "B\u{05D0}",
+  )
+  assert_false(
+    @text.bidi_visual_text(overflow, overflow_plan) ==
+    "\u{05D1}A" +
+    bidi_test_repeat_char(0x3008, 64) +
+    "B" +
+    bidi_test_repeat_char(0x3009, 64) +
+    "\u{05D0}",
+  )
+
+  let discard = "\u{05D0}A\u{2329}B\u{3009}\u{05D1}A" +
+    bidi_test_repeat_char(0x3008, 64) +
+    "B" +
+    bidi_test_repeat_char(0x3009, 64) +
+    "\u{05D2}"
+  let discard_plan = @text.plan_bidi_runs(discard)
+  assert_eq(discard_plan.get_level_for_source(4), 1)
+  assert_eq(
+    discard_plan.get_resolved_direction_for_source(4),
+    @text.TextDirection::right_to_left(),
+  )
+  assert_true(discard_plan.get_mirrored_for_source(4))
+  assert_eq(
+    @text.bidi_visual_text(discard, discard_plan),
+    "\u{05D2}" +
+    bidi_test_repeat_char(0x3008, 64) +
+    "A" +
+    bidi_test_repeat_char(0x3008, 64) +
+    "B\u{05D1}\u{3008}A\u{2329}B\u{05D0}",
+  )
 }
 
 ///|
