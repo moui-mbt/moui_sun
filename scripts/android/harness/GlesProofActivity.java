@@ -53,12 +53,12 @@ public final class GlesProofActivity extends Activity {
       finish();
       return;
     }
-    Thread worker = new Thread(this::runProof, "moui-android-gles-proof");
+    Thread worker = new Thread(this::executeProof, "moui-android-gles-proof");
     worker.setDaemon(true);
     worker.start();
   }
 
-  private void runProof() {
+  private void executeProof() {
     int observedProbeStatus = -1;
     Integer runStatus = null;
     String glesChecksum = null;

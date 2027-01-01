@@ -359,6 +359,8 @@ test("GlesProofActivity emits one tagged offscreen report with process-wide guar
   assert.match(activitySource, /private static native int probeStatus\(\);/);
   assert.match(activitySource, /private static native byte\[\] driverInfo\(\);/);
   assert.match(activitySource, /private static native int runProof\(\);/);
+  assert.doesNotMatch(activitySource, /private void runProof\(\)/);
+  assert.match(activitySource, /private void executeProof\(\)/);
   assert.match(activitySource, /private static native long checksum\(\);/);
   assert.match(activitySource, /private static native int nonClearPixels\(\);/);
   for (const field of [
