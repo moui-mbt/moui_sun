@@ -635,14 +635,34 @@ text-v2 and scripted shaping reports remained byte-identical. These are local
 CPU text evidence only; CI evidence for the submitted head is tracked
 separately.
 
+Fresh local bounded-slice evidence on 2027-01-01 over base
+`acc9bb467b2064b569204d518ddd2aa26f5c18e0` with implementation commit
+`9e48e65b009de5c1b7c60f165297dd6add161a4b` observed `tests/text_v5` 18/18
+with byte-identical report and summary repeats (report SHA-256
+`a98407eb257ac5cac00d43a33e57b984d457dd5322e30c1ebf753ef1760154f6`,
+summary SHA-256
+`87b4a5d9780e50a0fa378ef57c2b811618dd67d0454115c33b75fd4f495908cd`).
+`tests/text_conformance` 33/33, `tests/text_v2` 19/19, and `tests/text_v3`
+27/27 stayed byte-identical to their pre-existing reports and summaries.
+`moui_sun/text` plus `tests/text_v5` passed 180/180, `moui_sun/renderer`
+150/150, and `tests/golden` 4/4. The nine CPU scene checksum values remained
+unchanged: rect `1441775045`, rounded `4159197229`, gradient `1248592228`,
+shadow `1010380470`, text `3370805912`, image `2153114261`, clip `753448133`,
+transform `1044765007`, and layer `1582491690`. Local `moon fmt --check`,
+`moon check --target native`, release closure/readiness, scorecard,
+competitive-matrix and parity validators, and `git diff --check` passed.
+These are local CPU text evidence only; fresh exact-head CI facts are recorded
+in PR #164, not inferred here.
+
 ## Remaining known gaps
 
 - The bounded slice implements the canonical Unicode 16 BD16 angle-bracket
   equivalences, DerivedBidiClass BN ranges, and corrected LRM/RLM/ALM classes,
   but full non-BN UCD/UBA property tables, complete class assignment,
   multi-paragraph base direction, and full UBA resolution remain open.
-- Full shaping and paragraph layout, COLR v1 variation/compositing/clip-list
-  behavior, cross-platform glyph-id identity, real-font ink parity, and
+- Full shaping and paragraph layout, COLR v1 variation/compositing behavior,
+  variable ClipBox format 2 bounds, cross-platform glyph-id
+  identity, real-font ink parity, and
   physical-desktop L3 remain open; no full UBA/HarfBuzz/ICU, full
   shaping/color-emoji, physical GPU, timing, or competitor parity claim is
   made.
@@ -658,17 +678,22 @@ separately.
   X1-X8/W1-W7/N0-N2/I1-I2/L1-L2/L4 subset are tested.
 - COLR v1 support is bounded to static BaseGlyphList/LayerList paint graphs
   with PaintSolid, PaintLinearGradient, PaintRadialGradient,
-  PaintSweepGradient, PaintColrLayers, PaintGlyph, and PaintTransform.
-  Variable paints/variation store, PaintComposite, PaintClipList,
-  PaintColrGlyph, composite-glyph clips, and full color-emoji shaping/fallback
+  PaintSweepGradient, PaintColrLayers, PaintGlyph, and PaintTransform, plus
+  bounded static ClipList format 1 and static ClipBox format 1 clipping
+  applied to the whole color-glyph paint subtree in font design units.
+  ClipBox format 2 variable bounds fail closed as
+  `UnsupportedColorClipBoxVariation`; variation store/variable paints,
+  `PaintComposite`, `PaintColrGlyph` reuse, composite-glyph clips, linear
+  gradient `p2` rendering, exact two-circle radial interpolation, GPU color
+  text, real-font color-glyph ink, and full color-emoji shaping/fallback
   remain gaps. Linear gradient `p2` is retained as metadata but ignored by
-  rendering; COLR v1 radial gradients now render through a two-circle
-  `PaintShader` family that interpolates inner/outer circle centers and radii,
-  including coincident-circle reduction to the single-circle ramp, instead of
-  collapsing to the outer circle; sweep/transformed gradient sampling follows
-  the existing graphics shader approximations; stop offsets are
-  clamped/normalized, and unsupported or
-  malformed paints fall back to monochrome.
+  rendering; COLR v1 radial gradients render through a bounded two-circle
+  `PaintShader` approximation with coincident-circle reduction to the
+  single-circle ramp, instead of collapsing to the outer circle; exact
+  two-circle radial interpolation is not claimed. Sweep/transformed gradient
+  sampling follows the existing graphics shader approximations; stop offsets
+  are clamped/normalized, and unsupported or malformed paints fall back to
+  monochrome.
 - The simplified fallback remains the CPU fallback with simplified metrics
   and synthetic glyph ids. It is grapheme-cluster atomic (one advancing
   base glyph per cluster, zero-advance marks sharing the base cluster
@@ -679,12 +704,16 @@ separately.
   real-font glyph-ink proof, cross-platform glyph-id identity, and
   physical-desktop L3 remain unproved.
 - V2 fixtures have empty outlines and geometric color masks; v3 fixtures add
-  rectangular outlines and generated paint tables. Together they prove
-  metrics, clusters, fallback, line geometry, mask compositing, transform
-  clipping, gradient probes, and fallback behavior, not real-font shading
-  quality, variation, or host fallback.
-- Linux CI runs the three host-font-independent text suites twice and requires
+  rectangular outlines and generated paint tables; v5 fixtures add generated
+  ClipList format 1 records, static ClipBox format 1 bounds, format 2/unknown/
+  truncated ClipBox cases, and PaintGlyph/PaintTransform graphs. Together they
+  prove metrics, clusters, fallback, line geometry, mask compositing,
+  transform clipping, gradient probes, bounded static clip-box intersections,
+  and fallback behavior, not real-font ink, variation, compositing, or host
+  fallback.
+- Linux CI runs the four host-font-independent text suites twice and requires
   byte-identical reports; all three desktop CI jobs run the shaping contract
   and host-wrapper tests, the twice-run scripted proof, and their matching
-  system bridge proof or an explicit `SKIP:`/`compile-only` status. The text
-  v1/v2/v3 suite repeat steps remain Linux-only.
+  system bridge proof or an explicit `SKIP:`/`compile-only` status. Linux also
+  uploads the text-v5 evidence artifact. The `text_conformance`/`text_v2`/
+  `text_v3`/`text_v5` suite repeat steps remain Linux-only.

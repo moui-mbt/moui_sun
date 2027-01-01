@@ -24,8 +24,9 @@ not change the existing release or visual gate.
   `--renderer skia`.
 - The `tests/parity/lib/` modules contain the matrix parser, report aggregator,
   runner, and baseline helpers exercised by the Node unit tests.
-- `tests/text_conformance`, `tests/text_v2`, and `tests/text_v3` are the three
-  executable text evidence suites. `tests/text_conformance` covers CJK, emoji
+- `tests/text_conformance`, `tests/text_v2`, `tests/text_v3`, and
+  `tests/text_v5` are the four executable text evidence suites.
+  `tests/text_conformance` covers CJK, emoji
   clusters, bidi runs, combining marks, line breaking, and font fallback with
   generated in-memory faces. `tests/text_v2` covers the shared bidi plan and
   grapheme-cluster mapping, paired ASCII bracket mirroring, renderer visual
@@ -35,8 +36,12 @@ not change the existing release or visual gate.
   override, and isolate level subset, level-aware reordering, canonical
   paired-bracket and glyph mirroring, renderer caret consumption, and bounded
   COLR v1 solids, gradients, layer lists, glyph clips, transforms, foreground
-  paint, alpha, and malformed fallback. Each suite writes byte-stable JSON and
-  Markdown reports; Linux CI runs all three suites twice and byte-compares the
+  paint, alpha, and malformed fallback. `tests/text_v5` covers bounded COLR v1
+  ClipList format 1 and static ClipBox format 1 clipping, inclusive glyph
+  ranges, intersection with PaintGlyph outlines, PaintTransform movement, and
+  outer frame clips, boundary pixels, outside-range behavior, and typed
+  fail-closed malformed/format-2 cases. Each suite writes byte-stable JSON and
+  Markdown reports; Linux CI runs all four suites twice and byte-compares the
   reports. The separate `tests/text_shaping` suite writes 16 deterministic
   scripted shaping-contract cases, while matching-host proof scripts link only
   system HarfBuzz, CoreText, or DirectWrite and validate native report
@@ -937,9 +942,10 @@ Every cell must have one of these statuses:
   the capability on that platform route.
 - `partial`: the capability is implemented and tested only for part of its
   contract, matching the provider catalog status. `TextShaping` and `EmojiText`
-  are deliberately partial: the three text suites prove the exercised cluster,
+  are deliberately partial: the four text suites prove the exercised cluster,
   caret, fallback, wrapping, bounded UBA levels/mirroring, and COLR v0/CPAL plus
-  bounded COLR v1 paint paths; the separate shaping contract and desktop
+  bounded COLR v1 paint paths and static ClipBox format 1 clipped paths; the
+  separate shaping contract and desktop
   system-font bridges prove only the portable shaped-run protocol and
   host-local HarfBuzz/CoreText/DirectWrite fixture subsets, not full shaping,
   cross-platform glyph-id identity, or the color-emoji contract.
@@ -1246,10 +1252,11 @@ adds only the bounded simulator capability proof, strict parity validation for
 an executed report, and an explicit `SKIP:` report when simulator
 prerequisites are unavailable; the macOS and HarmonyOS jobs keep their existing
 routes and none of those jobs is changed by the GLES or D3D12 backends.
-The Linux job runs `tests/text_conformance`, `tests/text_v2`, and
-`tests/text_v3` twice and requires each suite's `report.json` and `summary.md`
-to be byte-identical across the two runs; all three artifact directories are
-uploaded with the Linux behavior evidence.
+The Linux job runs `tests/text_conformance`, `tests/text_v2`, `tests/text_v3`,
+and `tests/text_v5` twice and requires each suite's `report.json` and
+`summary.md` to be byte-identical across the two runs; the v5 primary and
+repeat artifact directories are also uploaded as dedicated
+`moui-sun-text-v5-evidence`.
 The Linux, macOS, and Windows jobs also run the shaping contract and
 checked-in desktop host-wrapper tests, execute the scripted shaping report
 twice, and run their matching native bridge proof (Linux installs system
