@@ -1803,6 +1803,7 @@ jobs:
           moon test moui_sun/graphics moui_sun/text moui_sun/renderer moui_sun/softbuffer moui_sun/host --target native
           moon test moui_sun_renderer/accessibility moui_sun_renderer/accessibility/android tests/accessibility --target native
           moon test moui_sun/host/android tests/android_proof --target native
+          moon test moui_sun_renderer/input/ime/host_engine moui_sun_renderer/input/ime/android tests/ime_hosts --target native
           moon test moui_sun_renderer/gles --target native
 
       - name: Run all-host accessibility seam tests and proof twice
@@ -1922,6 +1923,53 @@ jobs:
             console.error("Android accessibility compile/link report did not name both ABIs");
             process.exit(1);
           }
+          if (!report.ime || report.ime.status !== "passed" ||
+              report.ime.compiled !== true || report.ime.linked !== true ||
+              report.ime.portableStubLinked !== false) {
+            console.error("Android NDK IME bridge report did not pass shared-engine and bridge compile/link");
+            process.exit(1);
+          }
+          if (!Array.isArray(report.ime.abis) ||
+              !report.ime.abis.includes("arm64-v8a") ||
+              !report.ime.abis.includes("x86_64")) {
+            console.error("Android NDK IME bridge report did not name both ABIs");
+            process.exit(1);
+          }
+          const requiredImeSymbols = [
+            "Java_com_moui_sun_proof_SunInputConnectionBridge_nativeProbeCode",
+            "Java_com_moui_sun_proof_SunInputConnectionBridge_nativeCreate",
+            "Java_com_moui_sun_proof_SunInputConnectionBridge_nativeAttach",
+            "Java_com_moui_sun_proof_SunInputConnectionBridge_nativeApply",
+            "Java_com_moui_sun_proof_SunInputConnectionBridge_nativeQuery",
+            "Java_com_moui_sun_proof_SunInputConnectionBridge_nativeDispose",
+            "moui_android_proof_ime_adapter_probe",
+            "moui_android_ime_native_attach",
+            "moui_ime_engine_event_kind_for_raw",
+          ];
+          for (const artifact of report.artifacts) {
+            const ime = artifact.ime;
+            if (!ime || ime.compiled !== true || ime.linked !== true ||
+                ime.portableStubLinked !== false) {
+              console.error(`Android IME bridge compile/link facts missing for ${artifact.abi}`);
+              process.exit(1);
+            }
+            for (const field of [
+              "sharedHostEngineObject",
+              "sharedHostEngineFfiObject",
+              "androidBridgeObject",
+              "jniWrapperObject",
+            ]) {
+              if (typeof ime[field] !== "string" || !fs.existsSync(ime[field])) {
+                console.error(`Android IME object ${field} was not produced for ${artifact.abi}: ${ime[field]}`);
+                process.exit(1);
+              }
+            }
+            if (!Array.isArray(ime.symbols) ||
+                !requiredImeSymbols.every(symbol => ime.symbols.includes(symbol))) {
+              console.error(`Android IME shared library is missing required JNI/native symbols for ${artifact.abi}`);
+              process.exit(1);
+            }
+          }
           '
 
       - name: Test GPU smoke report validators
@@ -1968,6 +2016,7 @@ jobs:
         run: |
           bash -n scripts/android/acceleration.sh scripts/android/run-emulator-proof.sh scripts/android/build-proof-apk.sh scripts/android/build.sh scripts/android/run-jvm-proof.sh
           node --test scripts/android/write-device-proof.test.mjs scripts/android/acceleration.test.mjs scripts/android/check-device-proof.test.mjs scripts/android/run-emulator-proof.test.mjs scripts/android/write-gles-proof.test.mjs scripts/android/check-gles-proof.test.mjs scripts/android/android-proof-native-stubs.test.mjs scripts/android/write-accessibility-proof.test.mjs scripts/android/write-accessibility-events-proof.test.mjs scripts/android/accessibility-events-source.test.mjs scripts/android/reassemble-accessibility-logcat.test.mjs
+          node --test scripts/android/write-device-proof.test.mjs scripts/android/acceleration.test.mjs scripts/android/check-device-proof.test.mjs scripts/android/run-emulator-proof.test.mjs scripts/android/write-gles-proof.test.mjs scripts/android/check-gles-proof.test.mjs scripts/android/android-proof-native-stubs.test.mjs scripts/android/write-accessibility-proof.test.mjs scripts/android/write-accessibility-events-proof.test.mjs scripts/android/accessibility-events-source.test.mjs scripts/android/reassemble-accessibility-logcat.test.mjs scripts/ime-android/ime-proof.test.mjs
 
       - name: Build the installable x86_64 proof APK
         shell: bash
@@ -2023,6 +2072,16 @@ jobs:
               console.error("Android proof APK build report did not name the exact CPU and GLES Activity list");
               process.exit(1);
             }
+            if (report.imeProofActivity !== "com.moui.sun.proof.ImeProofActivity" ||
+                report.imeBridgeClass !== "com.moui.sun.proof.SunInputConnectionBridge" ||
+                !Array.isArray(report.imeClassesCompiled) ||
+                !["DeviceProofActivity", "SunInputConnectionBridge", "ImeProofActivity"].every(
+                  name => report.imeClassesCompiled.includes(name)) ||
+                report.moonbitImeAdapterLinked !== true ||
+                report.imeRuntimeEvidence !== "absent-from-compile-only-apk-report") {
+              console.error("Android proof APK build report lacks bounded IME Java/native compile facts or overclaims runtime evidence");
+              process.exit(1);
+            }
           } else if (report.status === "skipped") {
             if (typeof report.reason !== "string" || !report.reason.startsWith("SKIP:")) {
               console.error("Android proof APK build skip did not include an explicit SKIP reason");
@@ -2046,6 +2105,7 @@ jobs:
           node scripts/android/check-device-proof.mjs artifacts/android/device-proof.json
           node scripts/android/check-accessibility-proof.mjs artifacts/android/accessibility-proof.json
           node scripts/android/check-accessibility-events-proof.mjs artifacts/android/accessibility-events-proof.json
+          node scripts/ime-android/validate-report.mjs artifacts/android/ime-proof.json
 
       - name: Require validator-clean GLES pass or unavailable SKIP, or explicit CPU-unobserved SKIP
         shell: bash
@@ -2072,7 +2132,7 @@ jobs:
         if: ${{ always() }}
         shell: bash
         run: |
-          for report in artifacts/android/build.json artifacts/android/jvm-proof.json artifacts/android/proof-apk-build.json artifacts/android/device-proof.json artifacts/android/accessibility-proof.json artifacts/android/accessibility-events-proof.json artifacts/android/gles-proof.json artifacts/gles-smoke/report.json; do
+          for report in artifacts/android/build.json artifacts/android/jvm-proof.json artifacts/android/proof-apk-build.json artifacts/android/device-proof.json artifacts/android/accessibility-proof.json artifacts/android/accessibility-events-proof.json artifacts/android/gles-proof.json artifacts/android/ime-proof.json artifacts/android/ime-runs/ime-run-1.json artifacts/android/ime-runs/ime-run-2.json artifacts/gles-smoke/report.json; do
             if [[ -f "$report" ]]; then
               echo "--- $report"
               cat "$report"
@@ -2080,7 +2140,7 @@ jobs:
               echo "::warning::$report was not written"
             fi
           done
-          for log in artifacts/android/proof-apk-build.log artifacts/android/device-proof-runner.log artifacts/android/device-proof.logcat-filtered.txt artifacts/android/accessibility-proof.logcat-filtered.txt artifacts/android/accessibility-events-proof.logcat-filtered.txt artifacts/android/accessibility-events-proof.logcat.txt artifacts/android/gles-proof.logcat-filtered.txt artifacts/android/gles-proof.logcat.txt; do
+          for log in artifacts/android/proof-apk-build.log artifacts/android/device-proof-runner.log artifacts/android/device-proof.logcat-filtered.txt artifacts/android/accessibility-proof.logcat-filtered.txt artifacts/android/accessibility-events-proof.logcat-filtered.txt artifacts/android/accessibility-events-proof.logcat.txt artifacts/android/gles-proof.logcat-filtered.txt artifacts/android/gles-proof.logcat.txt artifacts/android/ime-proof.logcat.txt artifacts/android/ime-run-1.logcat.txt artifacts/android/ime-run-2.logcat.txt; do
             if [[ -f "$log" ]]; then
               echo "--- $log (tail)"
               tail -n 80 "$log"
@@ -2088,6 +2148,7 @@ jobs:
               echo "::warning::$log was not written"
             fi
           done
+          echo "Boundary: NDK compile/link, APK Java compile, and host JVM/JNI checks are not Android InputConnection runtime evidence; only a validated two-run artifacts/android/ime-proof.json from real ImeProofActivity runs can support the bounded emulator composition boundary."
 
       - name: Upload Android build and proof evidence
         if: ${{ always() }}
@@ -2143,6 +2204,21 @@ jobs:
             MoUI-Sun/artifacts/android/gles-proof.json
             MoUI-Sun/artifacts/android/gles-proof.logcat-filtered.txt
             MoUI-Sun/artifacts/android/gles-proof.logcat.txt
+          if-no-files-found: warn
+
+      - name: Upload Android InputConnection IME runtime evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: moui-sun-android-ime-evidence
+          path: |
+            MoUI-Sun/artifacts/android/ime-proof.json
+            MoUI-Sun/artifacts/android/ime-proof.logcat.txt
+            MoUI-Sun/artifacts/android/ime-run-1.logcat.txt
+            MoUI-Sun/artifacts/android/ime-run-2.logcat.txt
+            MoUI-Sun/artifacts/android/ime-runs/
+            MoUI-Sun/artifacts/android/build.json
+            MoUI-Sun/artifacts/android/proof-apk-build.json
           if-no-files-found: warn
 
   windows:

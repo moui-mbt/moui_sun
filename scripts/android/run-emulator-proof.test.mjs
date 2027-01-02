@@ -27,6 +27,20 @@ import {
   observationChecksumFor,
 } from "./write-accessibility-events-proof.mjs";
 import { transportFramesForText } from "./reassemble-accessibility-logcat.mjs";
+import {
+  ALL_FALSE_CLAIMS,
+  EMPTY_SKIP_CLEANUP,
+  EXACT_OBSERVATION_FIELDS,
+  PASSED_BOUNDARY,
+  PASSED_CLAIMS,
+  PASSED_CLEANUP,
+  PASSED_STAGE,
+  SKIPPED_BOUNDARY,
+  STATE_PREFIXES,
+  canonicalJson,
+  fnv1a64,
+  repeatIdentityFor,
+} from "../ime-android/report-schema.mjs";
 
 const dir = dirname(fileURLToPath(import.meta.url));
 const EXPECTED_CHECKSUM = "2412021406753178770";
@@ -89,6 +103,13 @@ case "$command_name" in
     ;;
   logcat)
     if [[ "\${1:-}" == "-c" ]]; then
+      : > "$FAKE_STATE_DIR/ime-active-log"
+      exit 0
+    fi
+    if [[ "$*" == *"MOUI_ANDROID_IME_PROOF:I"* ]]; then
+      if [[ -f "$FAKE_STATE_DIR/ime-active-log" ]]; then
+        cat "$FAKE_STATE_DIR/ime-active-log"
+      fi
       exit 0
     fi
     filtered_event_index=""
@@ -126,7 +147,7 @@ case "$command_name" in
         echo "12-30 11:56:03.369  613  650 W Watchdog: *** GOODBYE!"
         echo "12-30 11:56:11.760  613  613 E AndroidRuntime: DeadSystemException: The system died"
         ;;
-      checksum-mismatch|stability-boundary-timeout|events-*)
+      checksum-mismatch|stability-boundary-timeout|events-*|ime-pass|ime-delayed-chunks|ime-bridge-probe-skip|ime-failed-run|ime-cleanup-error|ime-report-missing|kvm-ime-skip)
         if [[ -n "$FAKE_TAGGED_PROOF_LINE" ]]; then
           printf '%s\\n' "$FAKE_TAGGED_PROOF_LINE"
         fi
@@ -386,6 +407,25 @@ case "$command_name" in
               exit 1
             fi
             echo "Starting: Intent { cmp=$activity_name }"
+          exit 0
+          fi
+          if [[ "$*" == *".ImeProofActivity"* ]]; then
+            if [[ "$scenario" == "ime-report-missing" ]]; then
+              : > "$FAKE_STATE_DIR/ime-active-log"
+            elif [[ "$scenario" == "ime-delayed-chunks" && "$*" == *"--es runId ime-run-1"* ]]; then
+              printf '%s' "\${FAKE_IME_RUN1_LOG:-}" | head -n 1 \
+                > "$FAKE_STATE_DIR/ime-active-log"
+              (
+                sleep 0.5
+                printf '%s' "\${FAKE_IME_RUN1_LOG:-}" \
+                  > "$FAKE_STATE_DIR/ime-active-log"
+              ) &
+            elif [[ "$*" == *"--es runId ime-run-1"* ]]; then
+              printf '%s' "\${FAKE_IME_RUN1_LOG:-}" > "$FAKE_STATE_DIR/ime-active-log"
+            elif [[ "$*" == *"--es runId ime-run-2"* ]]; then
+              printf '%s' "\${FAKE_IME_RUN2_LOG:-}" > "$FAKE_STATE_DIR/ime-active-log"
+            fi
+            echo "Starting: Intent { cmp=com.moui.sun.proof/.ImeProofActivity }"
             exit 0
           fi
           if [[ "$scenario" == "activity-failure" ]]; then
@@ -470,6 +510,158 @@ function accessibilitySkippedReport(reason = "SKIP: provider unavailable in dete
     reason,
     evidenceBoundary:
       "android-emulator-accessibility-node-provider-in-process-query-action-not-talkback-not-accessibility-service-not-inspector-not-physical-device-L3",
+  };
+}
+
+function imeObservationFixture() {
+  const observation = {
+    ...EXACT_OBSERVATION_FIELDS,
+    androidApi: 35,
+    androidCodename: "REL",
+    androidRelease: "15",
+    bridgeProbeReason:
+      "Android EditText/Editable/InputConnection/EditorInfo classes and JNI runtime available; bridge allocation only, no composition or system IME observed",
+    cursorCapsModeRequested: 4096,
+    cursorCapsModeResult: 0,
+    editableClassName: "android.widget.TextView$Editable",
+    frameworkInputConnectionClassName:
+      "android.widget.TextView$TextViewInputConnection",
+  };
+  for (const state of STATE_PREFIXES) {
+    observation[`${state.prefix}Text`] = state.text;
+    observation[`${state.prefix}ComposingStart`] = state.composingStart;
+    observation[`${state.prefix}ComposingEnd`] = state.composingEnd;
+    observation[`${state.prefix}SelectionStart`] = state.selectionStart;
+    observation[`${state.prefix}SelectionEnd`] = state.selectionEnd;
+  }
+  return observation;
+}
+
+function imeRunReportFixture({
+  runId,
+  status = "passed",
+  stage = status === "passed" ? PASSED_STAGE : "bridge-probe",
+  reason = status === "passed" ? null : "bounded Android InputConnection prerequisite unavailable",
+  cleanup = status === "passed" ? PASSED_CLEANUP : EMPTY_SKIP_CLEANUP,
+  claims = status === "passed" ? PASSED_CLAIMS : ALL_FALSE_CLAIMS,
+} = {}) {
+  const observation = status === "passed" ? imeObservationFixture() : null;
+  const checksum =
+    observation === null ? null : fnv1a64(canonicalJson(observation));
+  return {
+    schemaVersion: 1,
+    kind: "moui-sun-android-ime-proof-run",
+    platform: "android",
+    status,
+    evidenceBoundary:
+      status === "passed" ? PASSED_BOUNDARY : SKIPPED_BOUNDARY,
+    runId,
+    stage,
+    reason,
+    observation,
+    checksumAlgorithm: "fnv1a64",
+    checksumScope:
+      "sorted canonical JSON of normalized in-process Android bridge and composition observation fields; runId, timestamps, paths, and managed-emulator identifiers excluded",
+    checksum,
+    repeatIdentity: checksum === null ? null : repeatIdentityFor(checksum),
+    claims: { ...claims },
+    cleanup: { ...cleanup },
+  };
+}
+
+function taggedImeLine(payload) {
+  return `01-02 12:00:00.000  1000  1000 I MOUI_ANDROID_IME_PROOF: ${payload}`;
+}
+
+function imeLogcatFor(report, chunkSize = 700) {
+  const payload = JSON.stringify(report);
+  const count = Math.ceil(payload.length / chunkSize);
+  const lines = [];
+  for (let index = 0; index < count; index++) {
+    lines.push(
+      taggedImeLine(
+        `CHUNKS|${count}|${index + 1}|${payload.slice(
+          index * chunkSize,
+          (index + 1) * chunkSize,
+        )}`,
+      ),
+    );
+  }
+  return `${lines.join("\n")}\n`;
+}
+
+function imeLogsForScenario(scenario, accelerationMode) {
+  if (scenario === "ime-report-missing") {
+    return { run1: "", run2: "" };
+  }
+  if (scenario === "ime-bridge-probe-skip") {
+    return {
+      run1: imeLogcatFor(
+        imeRunReportFixture({
+          runId: "ime-run-1",
+          status: "skipped",
+          stage: "bridge-probe",
+          reason: "native bridge probe failed in the real Android process",
+        }),
+      ),
+      run2: imeLogcatFor(
+        imeRunReportFixture({
+          runId: "ime-run-2",
+          status: "skipped",
+          stage: "bridge-probe",
+          reason: "native bridge probe failed in the real Android process",
+        }),
+      ),
+    };
+  }
+  if (accelerationMode !== "tcg-software") {
+    return {
+      run1: imeLogcatFor(
+        imeRunReportFixture({
+          runId: "ime-run-1",
+          status: "skipped",
+          stage: "acceleration-mode",
+          reason: "software-TCG acceleration is required for this bounded proof",
+        }),
+      ),
+      run2: imeLogcatFor(
+        imeRunReportFixture({
+          runId: "ime-run-2",
+          status: "skipped",
+          stage: "acceleration-mode",
+          reason: "software-TCG acceleration is required for this bounded proof",
+        }),
+      ),
+    };
+  }
+  if (scenario === "ime-failed-run") {
+    return {
+      run1: imeLogcatFor(imeRunReportFixture({ runId: "ime-run-1" })),
+      run2: imeLogcatFor(
+        imeRunReportFixture({
+          runId: "ime-run-2",
+          status: "failed",
+          stage: "runtime",
+          reason: "real Android text state did not match the expected composition transaction",
+          cleanup: EMPTY_SKIP_CLEANUP,
+        }),
+      ),
+    };
+  }
+  if (scenario === "ime-cleanup-error") {
+    const badCleanup = { ...PASSED_CLEANUP, cleanupErrors: 1 };
+    return {
+      run1: imeLogcatFor(
+        imeRunReportFixture({ runId: "ime-run-1", cleanup: badCleanup }),
+      ),
+      run2: imeLogcatFor(
+        imeRunReportFixture({ runId: "ime-run-2", cleanup: badCleanup }),
+      ),
+    };
+  }
+  return {
+    run1: imeLogcatFor(imeRunReportFixture({ runId: "ime-run-1" })),
+    run2: imeLogcatFor(imeRunReportFixture({ runId: "ime-run-2" })),
   };
 }
 
@@ -814,6 +1006,7 @@ function runScenario(scenario, options = {}) {
   const avdHome = join(root, "avd");
   mkdirSync(stateDir, { recursive: true });
   mkdirSync(join(root, "scripts/android"), { recursive: true });
+  mkdirSync(join(root, "scripts/ime-android"), { recursive: true });
   mkdirSync(join(root, "artifacts/android/proof-apk"), { recursive: true });
   mkdirSync(join(sdkRoot, "system-images/android-35/google_apis/x86_64"), {
     recursive: true,
@@ -884,10 +1077,22 @@ function runScenario(scenario, options = {}) {
     gatePath,
     readFileSync(join(dir, "check-device-proof.mjs"), "utf8"),
   );
-  writeFileSync(
-    join(root, "artifacts/android/proof-apk/MoUISunAndroidProof.apk"),
-    "fake proof APK for deterministic runner tests\n",
-  );
+  for (const name of [
+    "report-schema.mjs",
+    "validate-report.mjs",
+    "write-ime-proof.mjs",
+  ]) {
+    writeFileSync(
+      join(root, "scripts/ime-android", name),
+      readFileSync(join(dir, "..", "ime-android", name), "utf8"),
+    );
+  }
+  if (!options.missingApk) {
+    writeFileSync(
+      join(root, "artifacts/android/proof-apk/MoUISunAndroidProof.apk"),
+      "fake proof APK for deterministic runner tests\n",
+    );
+  }
   executable(emulatorPath, fakeEmulator);
   executable(adbPath, fakeAdb);
   executable(avdmanagerPath, fakeAvdmanager);
@@ -895,8 +1100,8 @@ function runScenario(scenario, options = {}) {
   const env = {
     ...process.env,
     PATH: `${fakeBin}:${process.env.PATH ?? ""}`,
-    ANDROID_HOME: sdkRoot,
-    ANDROID_SDK_ROOT: sdkRoot,
+    ANDROID_HOME: options.missingSdk ? join(root, "missing-sdk") : sdkRoot,
+    ANDROID_SDK_ROOT: options.missingSdk ? join(root, "missing-sdk") : sdkRoot,
     ANDROID_EMULATOR: emulatorPath,
     ANDROID_ADB: adbPath,
     ANDROID_AVD_HOME: avdHome,
@@ -919,6 +1124,8 @@ function runScenario(scenario, options = {}) {
     FAKE_EVENTS_INITIAL_ACCESSIBILITY_ENABLED:
       options.initialAccessibilityEnabled ?? "0",
   };
+  const imeFixtureScenario =
+    scenario.startsWith("ime-") || scenario === "kvm-ime-skip";
   if (options.taggedProofLine) {
     env.FAKE_TAGGED_PROOF_LINE = options.taggedProofLine;
   }
@@ -929,7 +1136,7 @@ function runScenario(scenario, options = {}) {
     env.FAKE_TAGGED_A11Y_TRANSPORT_LINES = options.taggedA11yTransportLines;
   }
   if (
-    options.taggedProofLine &&
+    (options.taggedProofLine || imeFixtureScenario) &&
     !options.taggedA11yLines &&
     !options.taggedA11yTransportLines
   ) {
@@ -941,7 +1148,10 @@ function runScenario(scenario, options = {}) {
     if (options.taggedGlesProofLine !== null) {
       env.FAKE_TAGGED_GLES_PROOF_LINE = options.taggedGlesProofLine;
     }
-  } else if (options.taggedProofLine) {
+  } else if (
+    imeFixtureScenario ||
+    options.taggedProofLine
+  ) {
     env.FAKE_TAGGED_GLES_PROOF_LINE = taggedGlesReportLine(glesPassedReport());
   }
   const raw1Line = Object.prototype.hasOwnProperty.call(
@@ -964,6 +1174,12 @@ function runScenario(scenario, options = {}) {
   if (options.eventsRaw2TransportLines) {
     env.FAKE_EVENTS_RAW2_TRANSPORT_LINES = options.eventsRaw2TransportLines;
   }
+  const accelerationMode = options.kvm ? "kvm" : "tcg-software";
+  const imeLogs = imeLogsForScenario(scenario, accelerationMode);
+  env.FAKE_IME_RUN1_LOG = imeLogs.run1;
+  env.FAKE_IME_RUN2_LOG = imeLogs.run2;
+  env.FAKE_TAGGED_PROOF_LINE =
+    options.taggedProofLine ?? taggedProofLine(activityReport());
 
   const startedAt = Date.now();
   const result = spawnSync("bash", [runnerPath], {
@@ -976,6 +1192,10 @@ function runScenario(scenario, options = {}) {
   const wallMs = Date.now() - startedAt;
   const report = existsSync(reportPath)
     ? JSON.parse(readFileSync(reportPath, "utf8"))
+    : null;
+  const imeReportPath = join(root, "artifacts/android/ime-proof.json");
+  const imeReport = existsSync(imeReportPath)
+    ? JSON.parse(readFileSync(imeReportPath, "utf8"))
     : null;
   const gate =
     report === null
@@ -1059,6 +1279,16 @@ function runScenario(scenario, options = {}) {
         "utf8",
       )
     : "";
+  const imeValidator = existsSync(imeReportPath)
+    ? spawnSync(
+        process.execPath,
+        [
+          join(root, "scripts/ime-android/validate-report.mjs"),
+          imeReportPath,
+        ],
+        { encoding: "utf8", timeout: 10000 },
+      )
+    : null;
 
   return {
     root,
@@ -1066,6 +1296,8 @@ function runScenario(scenario, options = {}) {
     result,
     wallMs,
     report,
+    imeReport,
+    imeValidator,
     gate,
     reportPath,
     glesReport,
@@ -1149,6 +1381,11 @@ test("bounded pre-install stability gate classifies TCG package-service death as
     assert.match(context.gate.stdout, /Android device proof honest SKIP/);
     assert.match(context.gate.stdout, /bootStatus=completed/);
     assert.match(context.gate.stdout, /packageServiceStatus=unavailable/);
+    assert.equal(context.imeReport?.status, "skipped");
+    assert.equal(context.imeReport?.stage, "emulator-boot");
+    assert.equal(context.imeReport?.observation, null);
+    assert.equal(context.imeReport?.checksum, null);
+    assert.equal(context.imeValidator?.status, 0, context.imeValidator?.stderr);
   } finally {
     removeFixture(context);
   }
@@ -1363,6 +1600,10 @@ test("bounded pre-install stability gate accepts pidof-empty system_server evide
     assert.equal(emulatorAlive(context.stateDir), false);
     assert.equal(context.gate?.status, 0, context.gate?.stderr);
     assert.match(context.gate.stdout, /Android device proof honest SKIP/);
+    assert.equal(context.imeReport?.status, "skipped");
+    assert.equal(context.imeReport?.stage, "emulator-boot");
+    assert.equal(context.imeReport?.observation, null);
+    assert.equal(context.imeValidator?.status, 0, context.imeValidator?.stderr);
   } finally {
     removeFixture(context);
   }
@@ -1505,6 +1746,10 @@ test("genuine install failure unrelated to system_server death remains failed ex
     assert.match(context.gate.stderr, /Android device proof FAILED/);
     assert.match(context.adbInvocations, /emu kill/);
     assert.equal(emulatorAlive(context.stateDir), false);
+    assert.equal(context.imeReport?.status, "skipped");
+    assert.equal(context.imeReport?.stage, "install");
+    assert.match(context.imeReport?.reason ?? "", /deviceProofStatus=failed/);
+    assert.equal(context.imeValidator?.status, 0, context.imeValidator?.stderr);
   } finally {
     removeFixture(context);
   }
@@ -1521,6 +1766,10 @@ test("Activity start failure remains failed exit 1", () => {
     assert.match(context.gate.stderr, /Android device proof FAILED/);
     assert.match(context.adbInvocations, /emu kill/);
     assert.equal(emulatorAlive(context.stateDir), false);
+    assert.equal(context.imeReport?.status, "skipped");
+    assert.equal(context.imeReport?.stage, "device-proof");
+    assert.match(context.imeReport?.reason ?? "", /deviceProofStatus=failed/);
+    assert.equal(context.imeValidator?.status, 0, context.imeValidator?.stderr);
   } finally {
     removeFixture(context);
   }
@@ -1542,6 +1791,10 @@ test("checksum mismatch remains failed exit 1", () => {
     assert.match(context.gate.stderr, /Android device proof FAILED/);
     assert.match(context.adbInvocations, /emu kill/);
     assert.equal(emulatorAlive(context.stateDir), false);
+    assert.equal(context.imeReport?.status, "skipped");
+    assert.equal(context.imeReport?.stage, "device-proof");
+    assert.equal(context.imeReport?.observation, null);
+    assert.equal(context.imeValidator?.status, 0, context.imeValidator?.stderr);
   } finally {
     removeFixture(context);
   }
@@ -1874,6 +2127,52 @@ test("delivered accessibility events pass requires enabled service, two repeat-i
   }
 });
 
+test("two independent in-process IME proof runs pass repeat-identically and validate", () => {
+  const context = runScenario("ime-pass");
+  try {
+    assert.equal(context.result.status, 0, context.result.stderr);
+    assert.equal(context.report?.status, "passed");
+    assert.equal(context.imeReport?.status, "passed");
+    assert.equal(context.imeReport?.runCount, 2);
+    assert.deepEqual(context.imeReport?.runIds, ["ime-run-1", "ime-run-2"]);
+    assert.equal(context.imeReport?.accelerationMode, "tcg-software");
+    assert.equal(context.imeReport?.emulatorApi, 35);
+    assert.equal(
+      context.imeReport?.evidenceBoundary,
+      "android-emulator-software-tcg-sun-inputconnection-ime-bridge-in-process-composition-not-system-keyboard-not-external-ime-not-physical-device-L3",
+    );
+    assert.equal(context.imeReport?.checksum, context.imeReport?.runs[0].checksum);
+    assert.equal(context.imeReport?.checksum, context.imeReport?.runs[1].checksum);
+    assert.equal(
+      context.imeReport?.repeatIdentity,
+      context.imeReport?.runs[0].repeatIdentity,
+    );
+    assert.equal(
+      canonicalJson(context.imeReport?.observation),
+      canonicalJson(context.imeReport?.runs[0].observation),
+    );
+    assert.equal(context.imeReport?.cleanup?.retainedHandles, 0);
+    assert.equal(context.imeReport?.cleanup?.callbackErrors, 0);
+    assert.equal(context.imeReport?.cleanup?.cleanupErrors, 0);
+    assert.equal(context.imeReport?.cleanup?.adapterCreated, true);
+    assert.equal(context.imeReport?.cleanup?.adapterDisposed, true);
+    assert.equal(context.imeReport?.cleanup?.bridgeAttached, true);
+    assert.equal(context.imeReport?.cleanup?.bridgeDetached, true);
+    assert.match(
+      context.adbInvocations,
+      /am start -W -n com\.moui\.sun\.proof\/\.ImeProofActivity --es runId ime-run-1/,
+    );
+    assert.match(
+      context.adbInvocations,
+      /am start -W -n com\.moui\.sun\.proof\/\.ImeProofActivity --es runId ime-run-2/,
+    );
+    assert.match(context.runnerLog, /IME report writer status=0 validator status=0/);
+    assert.equal(context.imeValidator?.status, 0, context.imeValidator?.stderr);
+  } finally {
+    removeFixture(context);
+  }
+});
+
 test("chunked provider and delivered-events raw reports reassemble intact through runner transport", () => {
   const providerRaw = accessibilitySkippedReport(
     "SKIP: provider unavailable in deterministic runner fixture; " +
@@ -1959,6 +2258,45 @@ test("chunked provider and delivered-events raw reports reassemble intact throug
   }
 });
 
+test("runner waits for the complete chunk sequence before accepting an IME run", () => {
+  const context = runScenario("ime-delayed-chunks");
+  try {
+    assert.equal(context.result.status, 0, context.result.stderr);
+    assert.equal(context.imeReport?.status, "passed");
+    assert.equal(context.imeReport?.runCount, 2);
+    assert.equal(context.imeValidator?.status, 0, context.imeValidator?.stderr);
+    assert.match(context.runnerLog, /IME report writer status=0 validator status=0/);
+  } finally {
+    removeFixture(context);
+  }
+});
+
+test("two bridge-probe SKIP runs produce an honest skipped aggregate with null observations", () => {
+  const context = runScenario("ime-bridge-probe-skip");
+  try {
+    assert.equal(context.result.status, 0, context.result.stderr);
+    assert.equal(context.report?.status, "passed");
+    assert.equal(context.imeReport?.status, "skipped");
+    assert.equal(context.imeReport?.stage, "bridge-probe");
+    assert.equal(
+      context.imeReport?.evidenceBoundary,
+      "android-inputconnection-ime-runtime-not-observed-on-host",
+    );
+    assert.equal(context.imeReport?.observation, null);
+    assert.equal(context.imeReport?.checksum, null);
+    assert.equal(context.imeReport?.repeatIdentity, null);
+    assert.equal(context.imeReport?.runCount, 2);
+    assert.deepEqual(context.imeReport?.runIds, ["ime-run-1", "ime-run-2"]);
+    assert.equal(context.imeReport?.claims?.systemKeyboardDeliveryObserved, false);
+    assert.equal(context.imeReport?.claims?.inProcessAndroidCompositionObserved, false);
+    assert.equal(context.imeReport?.cleanup?.adapterCreated, false);
+    assert.equal(context.imeReport?.cleanup?.bridgeAttached, false);
+    assert.equal(context.imeValidator?.status, 0, context.imeValidator?.stderr);
+  } finally {
+    removeFixture(context);
+  }
+});
+
 test("delivered accessibility events produce honest SKIP when secure settings are unreadable", () => {
   const context = runScenario(
     "events-settings-read-fail",
@@ -1988,6 +2326,28 @@ test("delivered accessibility events produce honest SKIP when secure settings ar
       /shell settings put secure enabled_accessibility_services/,
     );
     assert.equal(context.report?.status, "passed");
+  } finally {
+    removeFixture(context);
+  }
+});
+
+test("KVM acceleration records an honest acceleration-mode SKIP instead of software-TCG pass claims", () => {
+  const context = runScenario("kvm-ime-skip", {
+    kvm: true,
+    taggedProofLine: taggedProofLine(
+      activityReport({ evidenceBoundary: KVM_BOUNDARY }),
+    ),
+  });
+  try {
+    assert.equal(context.result.status, 0, context.result.stderr);
+    assert.equal(context.report?.status, "passed");
+    assert.equal(context.report?.accelerationMode, "kvm");
+    assert.equal(context.imeReport?.status, "skipped");
+    assert.equal(context.imeReport?.stage, "acceleration-mode");
+    assert.equal(context.imeReport?.accelerationMode, "kvm");
+    assert.equal(context.imeReport?.observation, null);
+    assert.equal(context.imeReport?.claims?.emulatorSoftwareTcgAccelerationObserved, false);
+    assert.equal(context.imeValidator?.status, 0, context.imeValidator?.stderr);
   } finally {
     removeFixture(context);
   }
@@ -2408,6 +2768,83 @@ test("outer script deadline during delivered-events observation is an honest SKI
     assert.match(context.eventsGate.stdout, /honest SKIP/);
     assert.match(context.eventsGate.stdout, /stage=script-deadline/);
     assert.equal(context.report?.status, "passed");
+  } finally {
+    removeFixture(context);
+  }
+});
+
+test("missing IME report from both runs fails closed while preserving device proof", () => {
+  const context = runScenario("ime-report-missing", { proofTimeout: 1 });
+  try {
+    assert.equal(context.result.status, 1, context.result.stderr);
+    assert.equal(context.report?.status, "passed");
+    assert.equal(context.imeReport?.status, "failed");
+    assert.equal(context.imeReport?.observation, null);
+    assert.match(context.imeReport?.reason ?? "", /missing or empty/);
+    assert.equal(context.imeValidator?.status, 1);
+    assert.match(context.imeValidator?.stderr ?? "", /failed runs are rejected/);
+    assert.match(context.adbInvocations, /ImeProofActivity --es runId ime-run-1/);
+    assert.match(context.adbInvocations, /ImeProofActivity --es runId ime-run-2/);
+  } finally {
+    removeFixture(context);
+  }
+});
+
+test("one failed independent IME run invalidates the aggregate", () => {
+  const context = runScenario("ime-failed-run");
+  try {
+    assert.equal(context.result.status, 1, context.result.stderr);
+    assert.equal(context.report?.status, "passed");
+    assert.equal(context.imeReport?.status, "failed");
+    assert.equal(context.imeReport?.runs[0]?.status, "passed");
+    assert.equal(context.imeReport?.runs[1]?.status, "failed");
+    assert.equal(context.imeValidator?.status, 1);
+  } finally {
+    removeFixture(context);
+  }
+});
+
+test("cleanup errors in repeat-identical pass runs fail validation instead of passing", () => {
+  const context = runScenario("ime-cleanup-error");
+  try {
+    assert.equal(context.result.status, 1, context.result.stderr);
+    assert.equal(context.report?.status, "passed");
+    assert.equal(context.imeReport?.status, "passed");
+    assert.equal(context.imeReport?.cleanup?.cleanupErrors, 1);
+    assert.equal(context.imeValidator?.status, 1);
+    assert.match(context.imeValidator?.stderr ?? "", /cleanupErrors must be zero/);
+  } finally {
+    removeFixture(context);
+  }
+});
+
+test("missing SDK tooling writes a validator-clean runner-level skipped IME artifact", () => {
+  const context = runScenario("pass-through", { missingSdk: true });
+  try {
+    assert.equal(context.result.status, 0, context.result.stderr);
+    assert.equal(context.report?.status, "skipped");
+    assert.equal(context.imeReport?.status, "skipped");
+    assert.equal(context.imeReport?.stage, "tooling");
+    assert.equal(context.imeReport?.runCount, 0);
+    assert.equal(context.imeReport?.observation, null);
+    assert.equal(context.imeReport?.checksum, null);
+    assert.equal(context.imeReport?.repeatIdentity, null);
+    assert.equal(context.imeValidator?.status, 0, context.imeValidator?.stderr);
+  } finally {
+    removeFixture(context);
+  }
+});
+
+test("missing APK records apk-build IME skip and never claims runtime evidence", () => {
+  const context = runScenario("pass-through", { missingApk: true });
+  try {
+    assert.equal(context.result.status, 0, context.result.stderr);
+    assert.equal(context.report?.status, "skipped");
+    assert.equal(context.imeReport?.status, "skipped");
+    assert.equal(context.imeReport?.stage, "apk-build");
+    assert.equal(context.imeReport?.runCount, 0);
+    assert.equal(context.imeReport?.observation, null);
+    assert.equal(context.imeValidator?.status, 0, context.imeValidator?.stderr);
   } finally {
     removeFixture(context);
   }

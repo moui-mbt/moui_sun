@@ -43,7 +43,8 @@ run_quick() {
   run node tools/validate-release-readiness.mjs
   run node --test \
     scripts/ime-desktop/validate-report.test.mjs \
-    scripts/ime-desktop/run-macos-smoke.test.mjs
+    scripts/ime-desktop/run-macos-smoke.test.mjs \
+    scripts/ime-android/ime-proof.test.mjs
   run "$MOON_BIN" test \
     moui_sun/graphics \
     moui_sun/text \
@@ -57,6 +58,7 @@ run_quick() {
   run "$MOON_BIN" test tools/capabilities --target native
   run "$MOON_BIN" test \
     moui_sun_renderer/input/ime/host_engine \
+    moui_sun_renderer/input/ime/android \
     moui_sun_renderer/input/ime/macos \
     moui_sun_renderer/input/ime/windows \
     moui_sun_renderer/input/ime/linux \
@@ -81,6 +83,7 @@ run_quick() {
   run_ime_pure_c_host_engine
   run_ime_desktop_build
   run_ime_macos_smoke
+  run_ime_android_route
 }
 
 run_vulkan_smoke() {
@@ -271,6 +274,57 @@ run_ime_macos_smoke() {
       return 1
       ;;
   esac
+}
+
+run_ime_android_route() {
+  local report status reason
+  report="artifacts/android/build.json"
+  printf '\n[check] bash scripts/android/build.sh\n'
+  if ! bash scripts/android/build.sh; then
+    printf 'FAIL: Android IME bridge build route failed\n' >&2
+    return 1
+  fi
+  if [[ ! -f "$report" ]]; then
+    printf 'FAIL: Android IME bridge build route did not write %s\n' "$report" >&2
+    return 1
+  fi
+  status="$(node -p "require('./${report}').status")"
+  case "$status" in
+    passed)
+      node --input-type=module -e '
+const fs = await import("node:fs");
+const report = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+if (report.ime?.status !== "passed" ||
+    report.ime?.compiled !== true ||
+    report.ime?.linked !== true ||
+    report.ime?.portableStubLinked !== false) {
+  console.error("Android NDK build report lacks passed shared-engine/bridge compile-link facts");
+  process.exit(1);
+}
+if (!Array.isArray(report.artifacts) || report.artifacts.length === 0) {
+  console.error("Android NDK build report has no ABI artifacts");
+  process.exit(1);
+}
+for (const artifact of report.artifacts) {
+  if (!artifact.ime || artifact.ime.compiled !== true ||
+      artifact.ime.linked !== true || artifact.ime.portableStubLinked !== false) {
+    console.error(`Android IME bridge compile-link facts missing for ${artifact.abi}`);
+    process.exit(1);
+  }
+}
+' "$report" || return 1
+      checks=$((checks + 1))
+      ;;
+    skipped)
+      reason="$(node -p "require('./${report}').reason ?? 'Android NDK unavailable'")"
+      skip "Android NDK InputConnection IME bridge compile/link: ${reason}"
+      ;;
+    *)
+      printf 'FAIL: Android IME bridge build route reported status %s\n' "$status" >&2
+      return 1
+      ;;
+  esac
+  skip "Android InputConnection IME emulator runtime proof requires managed-emulator CI; local host reports no Android runtime evidence"
 }
 
 run_full() {

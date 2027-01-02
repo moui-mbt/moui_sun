@@ -19,6 +19,11 @@ pub fn ios_platform_code() -> Int32 {
 }
 
 ///|
+pub fn android_platform_code() -> Int32 {
+  5
+}
+
+///|
 pub fn probe_code_available() -> Int32 {
   1
 }
@@ -171,6 +176,77 @@ pub fn linux_raw_anchor() -> Int32 {
 ///|
 pub fn linux_raw_selected_range() -> Int32 {
   107
+}
+
+///|
+/// Android `InputConnection` raw callback codes occupy the bounded 400 range.
+/// They map the real Android input surface into the shared normalized events
+/// without changing the macOS, Windows, or Linux raw tables.
+pub fn android_raw_set_composing_text() -> Int32 {
+  400
+}
+
+///|
+pub fn android_raw_commit_text() -> Int32 {
+  401
+}
+
+///|
+pub fn android_raw_finish_composing_text() -> Int32 {
+  402
+}
+
+///|
+pub fn android_raw_set_composing_region() -> Int32 {
+  403
+}
+
+///|
+pub fn android_raw_set_selection() -> Int32 {
+  404
+}
+
+///|
+pub fn android_raw_delete_surrounding_text() -> Int32 {
+  405
+}
+
+///|
+pub fn android_raw_get_text_before_cursor() -> Int32 {
+  406
+}
+
+///|
+pub fn android_raw_get_text_after_cursor() -> Int32 {
+  407
+}
+
+///|
+pub fn android_raw_get_selected_text() -> Int32 {
+  408
+}
+
+///|
+pub fn android_raw_get_cursor_caps_mode() -> Int32 {
+  409
+}
+
+///|
+pub fn android_raw_cancel_composition() -> Int32 {
+  410
+}
+
+///|
+/// Android raw callback flag: mark a `setComposingText` call as the normalized
+/// start event instead of an update.
+pub fn android_flag_composition_start() -> Int32 {
+  1
+}
+
+///|
+/// Android raw callback flag: mark `finishComposingText` as a cancel event.
+pub fn android_flag_cancel() -> Int32 {
+  2
 }
 
 ///|

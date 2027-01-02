@@ -22,6 +22,8 @@ pub fn android_proof_baseline() -> UInt64
 
 pub fn android_proof_checksum() -> UInt64
 
+pub fn android_proof_ime_adapter_probe() -> Int32
+
 pub fn android_proof_logical_height_export() -> Int32
 
 pub fn android_proof_logical_width_export() -> Int32

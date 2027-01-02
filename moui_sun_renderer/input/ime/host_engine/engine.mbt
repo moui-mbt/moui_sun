@@ -442,7 +442,15 @@ pub fn ImeHostRuntime::ingest_event(
     Cancel => self.apply(@ime.Cancel(revision))
     EndComposition =>
       if self.state.active {
-        self.apply(@ime.Cancel(revision))
+        if self.platform == android_platform_code() {
+          self.apply(
+            @ime.CommitText(
+              @ime.ImeCommitTextCommand::new(revision~, text=self.state.preedit),
+            ),
+          )
+        } else {
+          self.apply(@ime.Cancel(revision))
+        }
       } else {
         Ok(self.state)
       }

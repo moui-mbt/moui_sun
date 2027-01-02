@@ -223,6 +223,24 @@ pub fn android_proof_text_check() -> Int32 {
 }
 
 ///|
+#export_name("moui_android_proof_ime_adapter_probe")
+pub fn android_proof_ime_adapter_probe() -> Int32 {
+  let host = @android_ime.AndroidImeHost::new()
+  let availability = host.availability()
+  host.dispose()
+  if host.retained_handles() != 0 {
+    return 5
+  }
+  match availability {
+    @ime.NativeReady => 1
+    @ime.RuntimeUnavailable => 2
+    @ime.PortableFallback => 3
+    @ime.DeterministicSeam => 4
+    @ime.Disposed => 6
+  }
+}
+
+///|
 let android_gles_proof_checksum_value : Ref[UInt64] = Ref(0UL)
 
 ///|

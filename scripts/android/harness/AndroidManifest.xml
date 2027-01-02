@@ -34,5 +34,8 @@
     <activity
         android:name=".GlesProofActivity"
         android:exported="true" />
+    <activity
+        android:name=".ImeProofActivity"
+        android:exported="true" />
   </application>
 </manifest>

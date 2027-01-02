@@ -145,6 +145,10 @@ run "host JNI portable shim compile" \
   "$CC" "${CFLAGS[@]}" -c \
   "$ROOT/moui_sun/host/android/native/sun_android_unavailable.c" \
   -o "$OBJECT_DIR/unavailable.o"
+run "host JNI Android IME portable fallback compile" \
+  "$CC" "${CFLAGS[@]}" -c \
+  "$ROOT/moui_sun_renderer/input/ime/android/native/sun_android_ime_unavailable.c" \
+  -o "$OBJECT_DIR/sun_android_ime_unavailable.o"
 run "host JNI wrapper compile" \
   "$CC" "${CFLAGS[@]}" -c "$ROOT/scripts/android/native/jvm_proof_jni.c" \
   -o "$OBJECT_DIR/jvm_proof_jni.o"

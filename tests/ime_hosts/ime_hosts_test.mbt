@@ -474,6 +474,8 @@ fn[H : @ime.ImeCompositionHost] ime_hosts_test_dispose(
           @host_engine.macos_raw_marked_range()
         } else if host_name_expected == "windows-imm32" {
           @host_engine.windows_wm_ime_start_composition()
+        } else if host_name_expected == "android-inputconnection" {
+          @host_engine.android_raw_set_selection()
         } else {
           @host_engine.linux_raw_preedit_start()
         },
@@ -607,6 +609,23 @@ test "iOS deterministic adapter matches the shared scripted traces" {
 }
 
 ///|
+test "Android deterministic adapter matches the shared scripted traces" {
+  let host = @android_ime.AndroidImeHost::deterministic()
+  ime_hosts_test_deterministic_probe(host, "android-inputconnection")
+  assert_eq(host.probe_code(), 0)
+  ime_hosts_test_invalid_transitions(host)
+  ime_hosts_test_raw_and_geometry_errors(
+    host,
+    @host_engine.android_platform_code(),
+  )
+  ime_hosts_test_scenarios(host, @host_engine.android_platform_code())
+  assert_eq(ime_hosts_test_error_kind(host.composition_start()), "ok")
+  assert_true(@ime.ImeCompositionHost::ime_host_supported(host))
+  host.dispose()
+  assert_eq(ime_hosts_test_error_kind(host.composition_start()), "disposed")
+}
+
+///|
 test "availability probes map to honest labels and never invent readiness" {
   let mac = @macos.MacImeHost::new()
   ime_hosts_test_probe_invariant(
@@ -637,6 +656,14 @@ test "availability probes map to honest labels and never invent readiness" {
     ios.reason(),
   )
   ios.dispose()
+
+  let android = @android_ime.AndroidImeHost::new()
+  ime_hosts_test_probe_invariant(
+    android.probe_code(),
+    android.availability(),
+    android.reason(),
+  )
+  android.dispose()
 }
 
 ///|
