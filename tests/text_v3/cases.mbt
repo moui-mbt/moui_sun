@@ -187,23 +187,28 @@ fn text_v3_add_isolate_cases(cases : Array[TextV3Case]) -> Unit {
   let rli_text = "A\u{2067}\u{0627}\u{0645}\u{2069}B"
   let rli_levels : Array[Int32] = [0, 0, 1, 1, 0, 0]
   let rli_directions : Array[Int32] = [0, 0, 1, 1, 0, 0]
+  let rli_removed : Array[Bool] = [false, false, false, false, false, false]
   let rli_plan = @sun_text.plan_bidi_runs(rli_text)
   let rli_observed_levels = text_v3_levels(rli_text, rli_plan)
   let rli_observed_directions = text_v3_directions(rli_text, rli_plan)
+  let rli_observed_removed = text_v3_removed(rli_text, rli_plan)
   let rli_visual = @sun_text.bidi_visual_text(rli_text, rli_plan)
   let rli_ok = text_v3_int_arrays_equal(rli_observed_levels, rli_levels) &&
     text_v3_int_arrays_equal(rli_observed_directions, rli_directions) &&
+    text_v3_bool_list(rli_observed_removed) == text_v3_bool_list(rli_removed) &&
     rli_visual == "A\u{0645}\u{0627}B"
   text_v3_add_case(
     cases,
     "uba.isolate.rli",
     "bidi",
     rli_text,
-    "RLI raises Arabic to odd level 1, removes controls, and reverses Arabic visual order",
+    "RLI raises Arabic to odd level 1, retains isolate controls with numeric levels, and reverses Arabic visual order",
     "levels=" +
     text_v3_int_list(rli_observed_levels) +
     " directions=" +
     text_v3_int_list(rli_observed_directions) +
+    " removed=" +
+    text_v3_bool_list(rli_observed_removed) +
     " visual=" +
     rli_visual,
     rli_ok,
@@ -212,25 +217,33 @@ fn text_v3_add_isolate_cases(cases : Array[TextV3Case]) -> Unit {
   let nested_text = "A\u{2067}\u{0627}\u{2066}BC\u{2069}\u{0645}\u{2069}D"
   let nested_levels : Array[Int32] = [0, 0, 1, 1, 2, 2, 1, 1, 0, 0]
   let nested_directions : Array[Int32] = [0, 0, 1, 1, 0, 0, 1, 1, 0, 0]
+  let nested_removed : Array[Bool] = [
+    false, false, false, false, false, false, false, false, false, false,
+  ]
   let nested_plan = @sun_text.plan_bidi_runs(nested_text)
   let nested_observed_levels = text_v3_levels(nested_text, nested_plan)
   let nested_observed_directions = text_v3_directions(nested_text, nested_plan)
+  let nested_observed_removed = text_v3_removed(nested_text, nested_plan)
   let nested_visual = @sun_text.bidi_visual_text(nested_text, nested_plan)
   let nested_ok = text_v3_int_arrays_equal(
       nested_observed_levels, nested_levels,
     ) &&
     text_v3_int_arrays_equal(nested_observed_directions, nested_directions) &&
+    text_v3_bool_list(nested_observed_removed) ==
+    text_v3_bool_list(nested_removed) &&
     nested_visual == "A\u{0645}BC\u{0627}D"
   text_v3_add_case(
     cases,
     "uba.isolate.nested",
     "bidi",
     nested_text,
-    "nested RLI/LRI isolates compute levels 1 and 2 and reorder each isolating sequence",
+    "nested RLI/LRI isolates compute numeric levels 1 and 2, retain controls, and reorder each isolating sequence",
     "levels=" +
     text_v3_int_list(nested_observed_levels) +
     " directions=" +
     text_v3_int_list(nested_observed_directions) +
+    " removed=" +
+    text_v3_bool_list(nested_observed_removed) +
     " visual=" +
     nested_visual,
     nested_ok,
@@ -238,18 +251,27 @@ fn text_v3_add_isolate_cases(cases : Array[TextV3Case]) -> Unit {
 
   let fsi_ltr_text = "A\u{2068}BC\u{2069}D"
   let fsi_ltr_levels : Array[Int32] = [0, 0, 2, 2, 0, 0]
+  let fsi_ltr_removed : Array[Bool] = [false, false, false, false, false, false]
   let fsi_ltr_plan = @sun_text.plan_bidi_runs(fsi_ltr_text)
   let fsi_ltr_observed = text_v3_levels(fsi_ltr_text, fsi_ltr_plan)
+  let fsi_ltr_observed_removed = text_v3_removed(fsi_ltr_text, fsi_ltr_plan)
   let fsi_ltr_visual = @sun_text.bidi_visual_text(fsi_ltr_text, fsi_ltr_plan)
   let fsi_ltr_ok = text_v3_int_arrays_equal(fsi_ltr_observed, fsi_ltr_levels) &&
+    text_v3_bool_list(fsi_ltr_observed_removed) ==
+    text_v3_bool_list(fsi_ltr_removed) &&
     fsi_ltr_visual == "ABCD"
   text_v3_add_case(
     cases,
     "uba.fsi.ltr",
     "bidi",
     fsi_ltr_text,
-    "FSI scans an LTR isolate and assigns even level 2",
-    "levels=" + text_v3_int_list(fsi_ltr_observed) + " visual=" + fsi_ltr_visual,
+    "FSI scans an LTR isolate, retains controls, and assigns even level 2",
+    "levels=" +
+    text_v3_int_list(fsi_ltr_observed) +
+    " removed=" +
+    text_v3_bool_list(fsi_ltr_observed_removed) +
+    " visual=" +
+    fsi_ltr_visual,
     fsi_ltr_ok,
   )
 
@@ -358,8 +380,8 @@ fn text_v3_add_bracket_cases(cases : Array[TextV3Case]) -> Unit {
     }
     previous_mirror = codepoint
   }
-  let table_ok = brackets.length() == 130 &&
-    mirrors.length() == 438 &&
+  let table_ok = brackets.length() == 128 &&
+    mirrors.length() == 428 &&
     bracket_sorted &&
     mirror_sorted &&
     bracket_pairs_mapped
@@ -368,7 +390,7 @@ fn text_v3_add_bracket_cases(cases : Array[TextV3Case]) -> Unit {
     "bidi.canonical.table",
     "bidi",
     "Unicode 16.0 canonical BidiBrackets and BidiMirroring",
-    "130 sorted bracket entries all map through the 438-entry sorted canonical mirror table",
+    "128 sorted Unicode 16.0 bracket entries all map through the 428-entry sorted canonical mirror table",
     "brackets=" +
     brackets.length().to_string() +
     " mirrors=" +
@@ -766,8 +788,7 @@ fn text_v3_bn_ranges() -> Array[(Int32, Int32)] {
     (0x00AD, 0x00AD),
     (0x180E, 0x180E),
     (0x200B, 0x200D),
-    (0x2060, 0x2064),
-    (0x2065, 0x2065),
+    (0x2060, 0x2065),
     (0x206A, 0x206F),
     (0xFDD0, 0xFDEF),
     (0xFEFF, 0xFEFF),
@@ -787,11 +808,7 @@ fn text_v3_bn_ranges() -> Array[(Int32, Int32)] {
     (0xAFFFE, 0xAFFFF),
     (0xBFFFE, 0xBFFFF),
     (0xCFFFE, 0xCFFFF),
-    (0xDFFFE, 0xE0000),
-    (0xE0001, 0xE0001),
-    (0xE0002, 0xE001F),
-    (0xE0020, 0xE007F),
-    (0xE0080, 0xE00FF),
+    (0xDFFFE, 0xE00FF),
     (0xE01F0, 0xE0FFF),
     (0xEFFFE, 0xEFFFF),
     (0xFFFFE, 0xFFFFF),
@@ -809,10 +826,10 @@ fn text_v3_add_bd16_bn_cases(cases : Array[TextV3Case]) -> Unit {
   let direct_opposite = "A\u{05D0}\u{3008}\u{05D1}\u{3009}\u{05D2}"
   let cross_opposite = "A\u{05D0}\u{3008}\u{05D1}\u{232A}\u{05D2}"
   let nested = "AB\u{05D3}\u{3008}\u{05D1}\u{2329}A\u{232A}\u{3009}"
-  let nested_levels : Array[Int32] = [0, 0, 1, 1, 1, 0, 0, 0, 1]
-  let nested_directions : Array[Int32] = [0, 0, 1, 1, 1, 0, 0, 0, 1]
+  let nested_levels : Array[Int32] = [0, 0, 1, 0, 1, 0, 0, 0, 0]
+  let nested_directions : Array[Int32] = [0, 0, 1, 0, 1, 0, 0, 0, 0]
   let nested_mirrors : Array[Bool] = [
-    false, false, false, true, false, false, false, false, true,
+    false, false, false, false, false, false, false, false, false,
   ]
   let mismatch = "A\u{05D1}\u{3008}He\u{05D2}\u{0029}\u{05D3}"
   let valid_cross = "A\u{05D1}\u{3008}He\u{05D2}\u{232A}\u{05D3}"
@@ -831,7 +848,7 @@ fn text_v3_add_bd16_bn_cases(cases : Array[TextV3Case]) -> Unit {
   let nested_observed_directions = text_v3_directions(nested, nested_plan)
   let nested_observed_mirrors = text_v3_mirrored(nested, nested_plan)
   let nested_visual = @sun_text.bidi_visual_text(nested, nested_plan)
-  let nested_expected_visual = "AB\u{05D1}\u{3009}\u{05D3}\u{2329}A\u{232A}\u{3008}"
+  let nested_expected_visual = "AB\u{05D3}\u{3008}\u{05D1}\u{2329}A\u{232A}\u{3009}"
   let mismatch_visual = @sun_text.bidi_visual_text(mismatch, mismatch_plan)
   let cross_mixed_visual = @sun_text.bidi_visual_text(
     cross_mixed, cross_mixed_plan,
@@ -1029,7 +1046,8 @@ fn text_v3_add_bd16_bn_cases(cases : Array[TextV3Case]) -> Unit {
     implicit_plan.get_resolved_direction_for_source(3) ==
     @sun_text.TextDirection::left_to_right()
 
-  let bn_ok = codepoint_count == 4016 &&
+  let bn_ok = ranges.length() == 32 &&
+    codepoint_count == 4016 &&
     all_bn &&
     all_removed &&
     all_levels_zero &&

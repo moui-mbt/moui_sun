@@ -195,11 +195,11 @@ pub fn BidiVisualCluster::get_mirrored(self : BidiVisualCluster) -> Bool {
 /// BidiBrackets table with the two Unicode 16 canonical bracket equivalences
 /// (U+2329/U+3008 and U+232A/U+3009) and the BD16 63-element bracket stack
 /// limit with fail-closed empty pairing on overflow, Unicode 16 BN ranges,
-/// corrected LRM/RLM/ALM classes, implicit levels I1-I2, line resets L1, level
-/// reordering L2, and full BidiMirroring glyph mapping L4. Grapheme clusters
-/// stay atomic during reordering. Bounded gaps: non-BN class assignment uses
-/// script ranges rather than the full UCD table and multi-paragraph base
-/// direction stays at the first paragraph.
+/// corrected Unicode 16 DerivedBidiClass assignment, explicit isolate rules,
+/// weak and neutral rules, implicit levels I1-I2, line resets L1, level
+/// reordering L2, and Unicode 16 BidiMirroring glyph mapping L4 from generated
+/// tables. Grapheme clusters stay atomic during visual reordering. Bounded
+/// gaps: multi-paragraph base direction stays at the first paragraph.
 #derive(Eq, Debug)
 pub struct BidiPlan {
   base_direction : TextDirection
@@ -294,6 +294,26 @@ pub fn BidiPlan::get_mirrored_for_source(
 }
 
 ///|
+/// Resolve one paragraph with an optional forced base direction and return
+/// scalar UAX #9 levels and X9-removal flags. This narrow helper exists for
+/// official conformance executables; `None` selects P2/P3 auto direction.
+/// Production display APIs continue to use grapheme-cluster facts.
+pub fn bidi_conformance_scalar_resolution(
+  text : String,
+  base_direction : TextDirection?,
+) -> (TextDirection, Array[Int32], Array[Bool]) {
+  let scalars = bidi_collect_scalars(text)
+  let base = match base_direction {
+    Some(direction) => direction
+    None => bidi_paragraph_direction(scalars)
+  }
+  bidi_resolve_explicit_levels(scalars, base)
+  bidi_resolve_implicit_levels(scalars, base)
+  bidi_reset_line_levels(scalars, base)
+  (base, scalars.levels, scalars.removed)
+}
+
+///|
 /// Return the visual cluster index containing a source position, or -1.
 pub fn BidiPlan::visual_index_for_source(
   self : BidiPlan,
@@ -365,25 +385,32 @@ pub fn BidiPlan::visual_order_differs(self : BidiPlan) -> Bool {
 
 ///|
 /// Return display text ordered by resolved UAX #9 levels. Removed directional
-/// controls are skipped, clusters stay atomic, and L4 mirroring is applied to
-/// odd-level characters with canonical Unicode mirror mappings.
+/// controls and explicit formatting controls are skipped, clusters stay
+/// atomic, and L4 mirroring is applied to odd-level display characters with
+/// canonical Unicode mirror mappings.
 pub fn bidi_visual_text(text : String, plan : BidiPlan) -> String {
   let builder = StringBuilder(capacity=text.length())
   for cluster in plan.visual_clusters {
     if cluster.removed {
       continue
     }
-    let cluster_text = bidi_source_text(
-      text,
-      cluster.source_start,
-      cluster.source_end,
-    )
-    if cluster.level % 2 == 1 {
-      for ch in cluster_text {
-        builder.write_char(bidi_mirror_lookup(ch.to_int()).unsafe_to_char())
+    let mut cursor = cluster.source_start
+    let stop = cluster.source_end.min(text.length())
+    while cursor < stop {
+      match text.get_char(cursor) {
+        Some(ch) => {
+          let codepoint = ch.to_int()
+          if !bidi_is_display_control(codepoint) {
+            if cluster.level % 2 == 1 {
+              builder.write_char(bidi_mirror_lookup(codepoint).unsafe_to_char())
+            } else {
+              builder.write_char(ch)
+            }
+          }
+          cursor = bidi_next_cursor(text, cursor)
+        }
+        None => cursor = cursor + 1
       }
-    } else {
-      builder.write_string(cluster_text)
     }
   }
   builder.to_string()
@@ -399,37 +426,45 @@ pub fn plan_bidi_runs(text : String) -> BidiPlan {
   bidi_reset_line_levels(scalars, base)
   let clusters = segment_graphemes(text)
   let logical_clusters : Array[BidiCluster] = []
+  let cluster_has_display : Array[Bool] = []
   for index in 0..<clusters.length() {
     let cluster = clusters[index]
     let mut cluster_level : Int32 = if base is RightToLeft { 1 } else { 0 }
-    let mut have_point = false
+    let mut have_scalar = false
     let mut have_displayed = false
     let mut all_removed = true
+    let mut has_display = false
     let mut mirrored = false
     for point in 0..<scalars.codepoints.length() {
       let position = scalars.positions[point]
       if position < cluster.start_index || position >= cluster.end_index {
         continue
       }
-      if !have_point {
+      if !have_scalar {
         cluster_level = scalars.levels[point]
-        have_point = true
+        have_scalar = true
       }
       if scalars.removed[point] {
         continue
       }
       all_removed = false
-      if !have_displayed {
+      if !bidi_is_display_control(scalars.codepoints[point]) {
+        has_display = true
+        if !have_displayed {
+          cluster_level = scalars.levels[point]
+          have_displayed = true
+        }
+        if scalars.levels[point] % 2 == 1 &&
+          bidi_mirror_lookup(scalars.codepoints[point]) !=
+          scalars.codepoints[point] {
+          mirrored = true
+        }
+      } else if !have_displayed {
         cluster_level = scalars.levels[point]
-        have_displayed = true
-      }
-      if scalars.levels[point] % 2 == 1 &&
-        bidi_mirror_lookup(scalars.codepoints[point]) !=
-        scalars.codepoints[point] {
-        mirrored = true
       }
     }
-    let removed = have_point && all_removed
+    let removed = have_scalar && all_removed
+    cluster_has_display.push(has_display)
     let direction = if cluster_level % 2 == 1 {
       RightToLeft
     } else {
@@ -445,7 +480,9 @@ pub fn plan_bidi_runs(text : String) -> BidiPlan {
       mirrored,
     })
   }
-  let (runs, cluster_run_indices) = bidi_runs_from_clusters(logical_clusters)
+  let (runs, cluster_run_indices) = bidi_runs_from_clusters(
+    logical_clusters, cluster_has_display,
+  )
   let order = bidi_reorder_clusters_by_level(logical_clusters, base)
   let visual_clusters : Array[BidiVisualCluster] = []
   for visual_index in 0..<order.length() {
@@ -778,7 +815,6 @@ fn bidi_resolve_explicit_levels(
       LRI => {
         let top = stack_levels[stack_levels.length() - 1]
         scalars.levels[index] = top
-        scalars.removed[index] = true
         bidi_apply_override(
           scalars,
           index,
@@ -800,7 +836,6 @@ fn bidi_resolve_explicit_levels(
       RLI => {
         let top = stack_levels[stack_levels.length() - 1]
         scalars.levels[index] = top
-        scalars.removed[index] = true
         bidi_apply_override(
           scalars,
           index,
@@ -822,7 +857,6 @@ fn bidi_resolve_explicit_levels(
       FSI => {
         let top = stack_levels[stack_levels.length() - 1]
         scalars.levels[index] = top
-        scalars.removed[index] = true
         bidi_apply_override(
           scalars,
           index,
@@ -862,7 +896,6 @@ fn bidi_resolve_explicit_levels(
           valid_isolate = valid_isolate - 1
         }
         scalars.levels[index] = stack_levels[stack_levels.length() - 1]
-        scalars.removed[index] = true
         bidi_apply_override(
           scalars,
           index,
@@ -912,6 +945,10 @@ fn bidi_resolve_implicit_levels(
   let effective_position = Array::make(scalars.codepoints.length(), -1)
   for position in 0..<effective.length() {
     effective_position[effective[position]] = position
+  }
+  let embedding_levels = Array::make(scalars.levels.length(), 0)
+  for index in 0..<scalars.levels.length() {
+    embedding_levels[index] = scalars.levels[index]
   }
   let level_runs : Array[BidiLevelRun] = []
   let run_of_position = Array::make(effective.length(), 0)
@@ -984,19 +1021,19 @@ fn bidi_resolve_implicit_levels(
     let first_point = sequence_points[0]
     let last_point = sequence_points[sequence_points.length() - 1]
     let first_eff_pos = effective_position[first_point]
+    let last_eff_pos = effective_position[last_point]
     let preceding_level = if first_eff_pos > 0 {
-      scalars.levels[effective[first_eff_pos - 1]]
+      embedding_levels[effective[first_eff_pos - 1]]
     } else {
       base_level
     }
-    let sos_level = scalars.levels[first_point].max(preceding_level)
+    let sos_level = embedding_levels[first_point].max(preceding_level)
     let sos = if sos_level % 2 == 1 { R } else { L }
-    let last_eff_pos = effective_position[last_point]
     let trailing_level = if bidi_is_isolate_initiator(scalars, last_point) &&
       scalars.matching_pdi[last_point] < 0 {
       base_level
     } else if last_eff_pos + 1 < effective.length() {
-      scalars.levels[effective[last_eff_pos + 1]]
+      embedding_levels[effective[last_eff_pos + 1]]
     } else {
       base_level
     }
@@ -1110,9 +1147,16 @@ fn bidi_apply_weak_rules(
     match scalars.classes[index] {
       NSM =>
         if position == 0 {
-          scalars.classes[index] = ON
+          scalars.classes[index] = sos
         } else {
-          scalars.classes[index] = scalars.classes[sequence[position - 1]]
+          let previous = sequence[position - 1]
+          match scalars.originals[previous] {
+            LRI => scalars.classes[index] = ON
+            RLI => scalars.classes[index] = ON
+            FSI => scalars.classes[index] = ON
+            PDI => scalars.classes[index] = ON
+            _ => scalars.classes[index] = scalars.classes[previous]
+          }
         }
       _ => ()
     }
@@ -1238,6 +1282,8 @@ fn bidi_strong_for_neutral(kind : BidiType) -> BidiType? {
     L => Some(L)
     R => Some(R)
     AL => Some(R)
+    EN => Some(R)
+    AN => Some(R)
     _ => None
   }
 }
@@ -1363,9 +1409,6 @@ fn bidi_apply_bracket_and_neutral_rules(
     let mut found_embedding = false
     let mut found_opposite = false
     for position in (pair.open_position + 1)..<pair.close_position {
-      if found_embedding || found_opposite {
-        break
-      }
       match bidi_strong_for_neutral(scalars.classes[sequence[position]]) {
         Some(kind) =>
           if bidi_types_match(kind, embedding) {
@@ -1482,16 +1525,28 @@ fn bidi_reset_line_levels(
     if bidi_is_separator(scalars.originals[index]) {
       scalars.levels[index] = base_level
       let mut probe = index - 1
-      while probe >= 0 && bidi_is_l1_reset_type(scalars.originals[probe]) {
-        scalars.levels[probe] = base_level
-        probe = probe - 1
+      while probe >= 0 {
+        if scalars.removed[probe] {
+          probe = probe - 1
+        } else if bidi_is_l1_reset_type(scalars.originals[probe]) {
+          scalars.levels[probe] = base_level
+          probe = probe - 1
+        } else {
+          break
+        }
       }
     }
   }
   let mut probe = count - 1
-  while probe >= 0 && bidi_is_l1_reset_type(scalars.originals[probe]) {
-    scalars.levels[probe] = base_level
-    probe = probe - 1
+  while probe >= 0 {
+    if scalars.removed[probe] {
+      probe = probe - 1
+    } else if bidi_is_l1_reset_type(scalars.originals[probe]) {
+      scalars.levels[probe] = base_level
+      probe = probe - 1
+    } else {
+      break
+    }
   }
 }
 
@@ -1521,10 +1576,11 @@ fn bidi_reorder_clusters_by_level(
   clusters : Array[BidiCluster],
   base : TextDirection,
 ) -> Array[Int32] {
-  let order = Array::make(clusters.length(), 0)
+  let order : Array[Int32] = []
   let mut max_level = if base is RightToLeft { 1 } else { 0 }
   for index in 0..<clusters.length() {
-    order[index] = index
+    guard !clusters[index].removed else { continue }
+    order.push(index)
     max_level = max_level.max(clusters[index].level)
   }
   let mut threshold = max_level
@@ -1552,12 +1608,18 @@ fn bidi_reorder_clusters_by_level(
     }
     threshold = threshold - 1
   }
+  for index in 0..<clusters.length() {
+    if clusters[index].removed {
+      order.push(index)
+    }
+  }
   order
 }
 
 ///|
 fn bidi_runs_from_clusters(
   clusters : Array[BidiCluster],
+  cluster_has_display : Array[Bool],
 ) -> (Array[BidiRun], Array[Int32]) {
   let runs : Array[BidiRun] = []
   let cluster_run_indices = Array::make(clusters.length(), -1)
@@ -1568,7 +1630,9 @@ fn bidi_runs_from_clusters(
   let mut run_level = 0
   for index in 0..<clusters.length() {
     let cluster = clusters[index]
-    if cluster.removed {
+    if cluster.removed ||
+      index >= cluster_has_display.length() ||
+      !cluster_has_display[index] {
       continue
     }
     if !run_open {
@@ -1618,7 +1682,7 @@ fn bidi_visual_runs_from_order(
   let visual : Array[BidiRun] = []
   let mut active_run = -1
   for cluster in visual_clusters {
-    if cluster.removed {
+    if cluster.removed || cluster.run_index < 0 {
       continue
     }
     let run_index = cluster_run_indices[cluster.logical_index]
@@ -1769,116 +1833,48 @@ fn bidi_is_mirrored_codepoint(codepoint : Int32) -> Bool {
 
 ///|
 fn bidi_class_for_codepoint(cp : Int32) -> BidiType {
-  if cp == 0x202A {
-    return LRE
-  }
-  if cp == 0x202B {
-    return RLE
-  }
-  if cp == 0x202C {
-    return PDF
-  }
-  if cp == 0x202D {
-    return LRO
-  }
-  if cp == 0x202E {
-    return RLO
-  }
-  if cp == 0x2066 {
-    return LRI
-  }
-  if cp == 0x2067 {
-    return RLI
-  }
-  if cp == 0x2068 {
-    return FSI
-  }
-  if cp == 0x2069 {
-    return PDI
-  }
-  if cp == 0x000A ||
-    cp == 0x000D ||
-    cp == 0x001C ||
-    cp == 0x001D ||
-    cp == 0x001E ||
-    cp == 0x0085 ||
-    cp == 0x2029 {
-    return B
-  }
-  if cp == 0x0009 || cp == 0x001F || cp == 0x2028 {
-    return S
-  }
-  if cp == 0x200E {
-    return L
-  }
-  if cp == 0x200F {
-    return R
-  }
-  if cp == 0x061C {
-    return AL
-  }
-  if bidi_is_bn_codepoint(cp) {
-    return BN
-  }
-  if cp == 0x20 ||
-    cp == 0x00A0 ||
-    cp == 0x1680 ||
-    (cp >= 0x2000 && cp <= 0x200A) ||
-    cp == 0x202F ||
-    cp == 0x205F ||
-    cp == 0x3000 {
-    return WS
-  }
-  if bidi_is_nsm(cp) {
-    return NSM
-  }
-  if bidi_is_bracket_codepoint(cp) ||
-    bidi_is_mirrored_codepoint(cp) ||
-    cp == 0xFD3E ||
-    cp == 0xFD3F {
+  if cp < 0 || cp > 0x10FFFF {
     return ON
   }
-  if cp >= 0x0030 && cp <= 0x0039 {
-    return EN
-  }
-  if cp >= 0x0660 && cp <= 0x0669 {
-    return AN
-  }
-  if cp == 0x002B || cp == 0x002D || cp == 0x2212 {
-    return ES
-  }
-  if cp == 0x0023 ||
-    cp == 0x0024 ||
-    cp == 0x0025 ||
-    (cp >= 0x00A2 && cp <= 0x00A5) ||
-    (cp >= 0x20A0 && cp <= 0x20BF) {
-    return ET
-  }
-  if cp == 0x002C ||
-    cp == 0x002E ||
-    cp == 0x002F ||
-    cp == 0x003A ||
-    cp == 0x003B {
-    return CS
-  }
-  if cp >= 0x0590 && cp <= 0x05FF {
-    return R
-  }
-  if bidi_is_arabic_letter(cp) {
-    return AL
-  }
-  if bidi_is_other_rtl(cp) {
-    return R
-  }
-  if bidi_is_ltr_strong(cp) {
-    return L
+  let mut low = 0
+  let mut high = bidi_class_ranges.length() - 1
+  while low <= high {
+    let mid = (low + high) >> 1
+    let (start, end, kind) = bidi_class_ranges[mid]
+    if cp < start {
+      high = mid - 1
+    } else if cp > end {
+      low = mid + 1
+    } else {
+      return kind
+    }
   }
   ON
 }
 
 ///|
-/// Return the bidi class code for a codepoint under this bounded implementation:
-/// Unicode 16 BN ranges plus script-range classes for the remaining codepoints.
+/// Return whether a codepoint is an explicit bidi control whose character
+/// must not be emitted by visual display consumers. X9 removes six classes
+/// from scalar processing; isolate controls remain numeric in UAX #9 and are
+/// filtered separately from rendered text.
+fn bidi_is_display_control(codepoint : Int32) -> Bool {
+  match bidi_class_for_codepoint(codepoint) {
+    LRE => true
+    RLE => true
+    LRO => true
+    RLO => true
+    PDF => true
+    BN => true
+    LRI => true
+    RLI => true
+    FSI => true
+    PDI => true
+    _ => false
+  }
+}
+
+///|
+/// Return the official Unicode 16.0 DerivedBidiClass code for a codepoint.
 pub fn bidi_class_label_for_codepoint(codepoint : Int32) -> String {
   match bidi_class_for_codepoint(codepoint) {
     L => "L"
@@ -1905,69 +1901,4 @@ pub fn bidi_class_label_for_codepoint(codepoint : Int32) -> String {
     FSI => "FSI"
     PDI => "PDI"
   }
-}
-
-///|
-fn bidi_is_nsm(cp : Int32) -> Bool {
-  (cp >= 0x0300 && cp <= 0x036F) ||
-  (cp >= 0x0483 && cp <= 0x0489) ||
-  (cp >= 0x0591 && cp <= 0x05BD) ||
-  cp == 0x05BF ||
-  cp == 0x05C1 ||
-  cp == 0x05C2 ||
-  cp == 0x05C4 ||
-  cp == 0x05C5 ||
-  cp == 0x05C7 ||
-  (cp >= 0x0610 && cp <= 0x061A) ||
-  (cp >= 0x064B && cp <= 0x065F) ||
-  cp == 0x0670 ||
-  (cp >= 0x06D6 && cp <= 0x06ED) ||
-  cp == 0x0711 ||
-  (cp >= 0x0730 && cp <= 0x074A) ||
-  (cp >= 0x07A6 && cp <= 0x07B0) ||
-  (cp >= 0x07EB && cp <= 0x07F3) ||
-  (cp >= 0x0816 && cp <= 0x082D) ||
-  (cp >= 0x0859 && cp <= 0x085D) ||
-  (cp >= 0x08D3 && cp <= 0x08FF) ||
-  (cp >= 0x1AB0 && cp <= 0x1AFF) ||
-  (cp >= 0x1DC0 && cp <= 0x1DFF) ||
-  (cp >= 0x20D0 && cp <= 0x20FF) ||
-  (cp >= 0xFE20 && cp <= 0xFE2F)
-}
-
-///|
-fn bidi_is_arabic_letter(cp : Int32) -> Bool {
-  (cp >= 0x0600 && cp <= 0x06FF) ||
-  (cp >= 0x0750 && cp <= 0x077F) ||
-  (cp >= 0x08A0 && cp <= 0x08FF) ||
-  (cp >= 0xFB50 && cp <= 0xFDFF) ||
-  (cp >= 0xFE70 && cp <= 0xFEFF)
-}
-
-///|
-fn bidi_is_other_rtl(cp : Int32) -> Bool {
-  (cp >= 0x0700 && cp <= 0x074F) ||
-  (cp >= 0x0780 && cp <= 0x07BF) ||
-  (cp >= 0x07C0 && cp <= 0x07FF) ||
-  (cp >= 0x0800 && cp <= 0x08FF) ||
-  (cp >= 0xFB1D && cp <= 0xFBFF) ||
-  (cp >= 0xFC00 && cp <= 0xFDFF) ||
-  (cp >= 0xFE70 && cp <= 0xFEFF) ||
-  (cp >= 0x10800 && cp <= 0x10FFF) ||
-  (cp >= 0x1E800 && cp <= 0x1EFFF)
-}
-
-///|
-fn bidi_is_ltr_strong(cp : Int32) -> Bool {
-  (cp >= 0x0041 && cp <= 0x005A) ||
-  (cp >= 0x0061 && cp <= 0x007A) ||
-  (cp >= 0x00C0 && cp <= 0x02AF) ||
-  (cp >= 0x0370 && cp <= 0x058F) ||
-  (cp >= 0x0900 && cp <= 0x1FFF) ||
-  (cp >= 0x2C00 && cp <= 0xD7FF) ||
-  (cp >= 0xF900 && cp <= 0xFB1C) ||
-  (cp >= 0xFF00 && cp <= 0xFFEF) ||
-  (cp >= 0x10000 && cp <= 0x107FF) ||
-  (cp >= 0x1F000 && cp <= 0x1F1FF) ||
-  (cp >= 0x20000 && cp <= 0x3FFFF)
 }

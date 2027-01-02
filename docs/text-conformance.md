@@ -5,6 +5,11 @@ deterministic, native-only executable suites for the text contracts that the
 Sun CPU text stack exposes. They are executable evidence, not golden-image
 fixtures, and they never depend on fonts installed on the host.
 
+`tests/text_bidi_conformance` is the official Unicode 16.0.0 UAX #9 fixture
+executable for `BidiTest.txt` and `BidiCharacterTest.txt`. It is bounded to
+single-paragraph, single-line fixture cases through level reordering L2; it
+does not claim full UAX #9 or full text parity.
+
 `tests/text_conformance` covers grapheme clusters, caret and selection
 geometry, font fallback spans, bidi run ordering, Unicode 16 BN removal and
 LRM/RLM/ALM classes, and line breaking.
@@ -33,6 +38,13 @@ From the repository root:
 moon run tests/text_conformance --target native -- --out artifacts/text-conformance
 moon run tests/text_v2 --target native -- --out artifacts/text-v2
 moon run tests/text_v3 --target native -- --out artifacts/text-v3
+
+node scripts/text-bidi/generate.mjs
+moon test tests/text_bidi_conformance --target native
+moon run tests/text_bidi_conformance --target native
+node scripts/text-bidi/run-conformance.mjs --out-dir artifacts/text-bidi-conformance
+node scripts/text-bidi/run-conformance.mjs --out-dir artifacts/text-bidi-conformance-repeat
+node scripts/text-bidi/validate-artifact.mjs artifacts/text-bidi-conformance artifacts/text-bidi-conformance-repeat
 ```
 
 Each runner writes two artifacts:
@@ -43,17 +55,29 @@ Each runner writes two artifacts:
 - `artifacts/text-v2/summary.md` — the readable Markdown summary
 - `artifacts/text-v3/report.json` — the machine-readable report
 - `artifacts/text-v3/summary.md` — the readable Markdown summary
+- `artifacts/text-bidi-conformance/report.json` — the official fixture report
+- `artifacts/text-bidi-conformance/manifest.json` — evidence file SHA-256 and byte manifest
+- `artifacts/text-bidi-conformance/run-1.stdout.txt` and `run-2.stdout.txt` — two native outputs
+- `artifacts/text-bidi-conformance/runner.log` — runner status and repeat facts
+- `artifacts/text-bidi-conformance/summary.txt` — the readable official fixture summary
 
 `artifacts/` is gitignored, matching the existing golden, visual-matrix, and
 parity pattern. CI uploads all three text report directories as behavior
-evidence;
-generated reports are not checked in. Each runner exits with status 1 when any
+evidence and uploads the official bidi conformance directory and repeat output
+as a separate evidence artifact; generated reports are not checked in. Each
+runner exits with status 1 when any
 case fails, so a conformance regression fails CI rather than only changing a
 report value.
 
 The JSON reports have no timestamp, absolute path, host name, or duration
 field. The Linux CI job runs each suite twice into its normal directory and a
 `-repeat` directory, and byte-compares both `report.json` and `summary.md`.
+It also runs the native official bidi executable twice, byte-compares both
+stdout files, runs `scripts/text-bidi/run-conformance.mjs` twice, compares the
+report, runner log, and stdout files, and validates both artifact directories
+with `scripts/text-bidi/validate-artifact.mjs`. The runner independently
+validates the derived fixtures and pinned provenance before executing the
+native package.
 Historical merged-main CI run `50534867927` (Linux job `155929363786`, commit `f3d0b75`)
 observed `30/30` conformance cases, `19/19` text-v2 cases, and `23/23`
 text-v3 cases, with repeat-identical report and summary pairs for all three.
@@ -218,12 +242,14 @@ The `tests/text_v3` suite runs 30 cases across two categories:
   `bidi.mirror.fd3e_exception`, `bidi.bd16.canonical.cross`,
   `bidi.bd16.bn_classes`, and `bidi.lrm_rlm_alm.classes`. The cases assert
   nested explicit levels, overrides, isolate scanning, implicit I1 levels,
-  level-based reordering, the sorted 130-entry Unicode 16.0 BidiBrackets table
-  mapped through the sorted 438-entry BidiMirroring table,
+  level-based reordering, the sorted 128-entry Unicode 16.0 BidiBrackets table
+  mapped through the sorted 428-entry BidiMirroring table,
   nested/opposite/isolate N0 pairs, cross-pair canonical-equivalent brackets
   with preserved top-of-stack order, non-bracket mirroring (`U+2208` to
   `U+220B`), the canonical exclusion of `U+FD3E`/`U+FD3F` from bracket
-  pairing, all 37 Unicode 16 DerivedBidiClass BN ranges (4016 codepoints),
+  pairing, all 32 merged Unicode 16 DerivedBidiClass BN ranges (4016
+  codepoints), the generated 1,239-range DerivedBidiClass table covering all
+  1,114,112 codepoints,
   LRM/RLM/ALM behavior under the applicable W/N/I rules, and the three new
   fixtures: `bidi.brackets.canonical_equiv_open_2329_close_3009`,
   `bidi.brackets.canonical_equiv_open_3008_close_232a`, and
@@ -261,13 +287,28 @@ This change makes the following gaps executable and fixes them:
   combining marks, emoji modifiers, ZWJ, and flag pairs. Hyphenated Latin words
   split after the hyphen, not before it.
 - **Bidi levels and mirroring**: `moui_sun/text/bidi.mbt` exposes a shared
-  deterministic `BidiPlan` with a bounded UAX #9 subset covering explicit
-  embedding, override, and isolate levels (X1-X8), isolating run sequences
-  (BD13), weak/numeric rules W1-W7, bracket and neutral rules N0-N2, implicit
-  levels I1-I2, line resets L1, level reordering L2, and glyph mirroring L4.
-  `moui_sun/text/bidi_tables.mbt` carries the canonical Unicode 16.0
-  BidiBrackets table (130 entries), BidiMirroring table (438 entries), and the
-  37-row DerivedBidiClass BN range table (4016 codepoints). N0 compares
+  deterministic `BidiPlan` with canonical explicit-level, weak/numeric,
+  bracket/neutral, implicit, line-reset, and level-reordering behavior,
+  covering explicit embedding, override, and isolate controls, isolating run
+  sequences (BD13), weak/numeric rules W1-W7, bracket and neutral rules N0-N2,
+  implicit levels I1-I2, line resets L1, level reordering L2, and glyph
+  mirroring L4. X9 removes only RLE/LRE/RLO/LRO/PDF/BN controls and retains
+  LRI/RLI/FSI/PDI with numeric levels; W1 uses sequence-start `sos` and ON
+  after isolate initiators or PDI; N0/N1 treat EN and AN as R for bracket
+  pairing scope and neutral influence; L1 resets canonical trailing
+  whitespace/separators and isolate controls while skipping X9-removed
+  controls; grapheme-cluster aggregation retains numeric levels for removed
+  controls next to non-removed scalars while public visual/caret consumption
+  skips X9-removed controls and other invisible directional formatting
+  controls, including isolate initiators and PDI. The implementation follows
+  official Unicode 16
+  fixture behavior for L1 despite the bounded task anchor mentioning isolate
+  exclusion; the official fixtures exercise isolate L1 reset.
+  `moui_sun/text/bidi_tables.mbt` is generated by
+  `scripts/text-bidi/generate.mjs` from pinned official Unicode 16.0.0 files
+  and carries the canonical BidiBrackets table (128 rows), BidiMirroring table
+  (428 rows), 32 merged BN ranges covering 4,016 codepoints, and a contiguous
+  DerivedBidiClass range table covering 1,114,112 codepoints. N0 compares
   canonical-normalized bracket codepoints, implementing only the two
   single-code-point Unicode 16 canonical equivalences verified from
   `UnicodeData.txt` (`U+2329` -> `U+3008`, `U+232A` -> `U+3009`); both direct
@@ -279,11 +320,16 @@ This change makes the following gaps executable and fixes them:
   collected for the isolating run sequence and stops BD16 processing, so N0
   cannot use those pairs. Nested direct pairs preserve top-of-stack pairing
   order, malformed/unpaired sequences stay unresolved, and L4 continues to use
-  the existing canonical mirror table. X9 removes BN
-  codepoints and retains their explicit stack-top levels, with post-X9 W/N/I
-  behavior tested separately. The corrected classes map `U+200E` to L,
+  the existing canonical mirror table. The corrected classes map `U+200E` to L,
   `U+200F` to R, and `U+061C` to AL rather than BN. The legacy ASCII bracket
   case in `tests/text_v2` remains passing.
+  The official `tests/text_bidi_conformance` executable passes every
+  expanded `BidiTest.txt` case (770,241/770,241), every
+  `BidiCharacterTest.txt` case (91,707/91,707), and every per-codepoint class
+  check (1,114,112/1,114,112, zero mismatches). A narrow documented helper,
+  `bidi_conformance_scalar_resolution(text, base_direction?)`, allows the
+  executable to force the fixture paragraph base direction and read scalar
+  levels/removed flags without changing public display/caret semantics.
   `BidiPlan` exposes per-source level, resolved-direction, mirroring, and
   logical/visual mapping queries, and `moui_sun_renderer/renderer_text_layout.mbt`
   plus `renderer_text_draw.mbt` consume the plan for visual order, mirroring,
@@ -561,7 +607,7 @@ text-v2 and scripted shaping reports remained byte-identical. These are local
 CPU text evidence only; CI evidence for the submitted head is tracked
 separately.
 
-### Current local bounded-slice evidence (2027-01-01, acc9bb4)
+### Prior local bounded-slice evidence (2027-01-01, acc9bb4)
 
 Two local runs on 2027-01-01 over base
 `acc9bb467b2064b569204d518ddd2aa26f5c18e0` with this branch's slice produced
@@ -614,6 +660,74 @@ These are bounded CPU deterministic UAX #9 slice observations on the first
 paragraph only, not full UBA, full UCD property tables, BN completeness,
 multi-paragraph base direction, full shaping parity, physical-desktop L3, or
 capability promotion.
+
+### Current official Unicode 16 fixture conformance evidence (2027-01-02)
+
+The generated data pipeline is deterministic: running
+`node scripts/text-bidi/generate.mjs` twice produced byte-identical tables,
+derived fixtures, and provenance JSON from the pinned official Unicode
+16.0.0 sources. `BidiTest.txt`, `BidiCharacterTest.txt`, `DerivedBidiClass.txt`,
+`BidiBrackets.txt`, `BidiMirroring.txt`, and `UnicodeData.txt` are downloaded to
+a temporary directory and verified by header, SHA-256, line count, and date;
+the raw official files are not committed. The compact derived fixture is
+streamed line by line at runtime via `moonbitlang/x/fs` and holds only the needed
+parser/report state.
+
+Local counts and hashes on 2027-01-02 over base
+`acc9bb467b2064b569204d518ddd2aa26f5c18e0`:
+
+- `BidiTest.txt` expanded cases: `770241/770241` passed, zero failures.
+- `BidiCharacterTest.txt` cases: `91707/91707` passed, zero failures.
+- DerivedBidiClass coverage: `1114112/1114112` codepoints matched, zero
+  mismatches, 1,239 contiguous ranges; `U+06F1` is official EN.
+- Tables: 128 brackets, 428 mirrors, 32 merged BN ranges, 4,016 BN codepoints.
+- FNV-1a64 result checksum: `62a9f7d6d67bd39e`; first failures `none`.
+- Native stdout SHA-256 (both runs):
+  `66b9086c8602841149ee497a786cd1c5b6c77db8d58b13addb2ba3c03857ac3e`
+  (1,422 bytes).
+- Runner artifact report SHA-256:
+  `e188fd5110ef3bbbeeb8180cca9ccbe476cb7e58bd3f45c49df089dee68f377d`
+  (3,018 bytes), summary SHA-256:
+  `0bd7544b292f58c4d53c544a81342e195d3803d2f7991d1727296e91e9c9cb75`
+  (462 bytes), runner log SHA-256:
+  `059ba6f25772b9341b351d39fccc4af27634a11e8c4450f7ee8a3dd79dfdd1bb`
+  (301 bytes), manifest SHA-256:
+  `3b9dda1b49fc88c547ce4edaa5000ea24a11ee15307edbed8068044d7242d9ac`
+  (810 bytes).
+- Pinned provenance JSON SHA-256:
+  `5d61f70f8b45144d398f41df0be2ab4b9c975a3422f733540da15c65d29ca190`.
+- Generated `moui_sun/text/bidi_tables.mbt` SHA-256:
+  `00d717bb8d20b5a473daf427b019ea64c8b19f985c22e306b2a03c086be9cdbf`.
+- Derived fixtures: `bt_cases.txt` SHA-256
+  `f876901d08ed395f8aff5bbe97dee734d1416b15d1b78ad13f7d6f003abb89af`
+  (7,938,060 bytes), `bc_cases.txt` SHA-256
+  `3520cd5b5bcaf7e0e81e1872e364b28d7691437bf71f2617279efc4e00387827`
+  (6,824,587 bytes), and `class_ranges.txt` SHA-256
+  `d765dee37a52c5e066696b2e8c1e61f5ea44e9cbcdfb1eb351126b41d7eba22d`
+  (16,885 bytes).
+- Focused suite repeat-identical local reports: `tests/text_conformance`
+  33/33 report SHA-256
+  `dabfba32875ecdee533005d372293fcaaa996a1e4cfcd8df255d8feaf05d3914`
+  (8,861 bytes), summary
+  `f042e08cdc3eb02d7deb0c165a9f6eef78ff824060318a080a5ee14cb2bf119a`
+  (6,987 bytes); `tests/text_v2` 19/19 report SHA-256
+  `1a94ab35a0a86aabc46d9cdf4f11f4279b6c90452630efc1bc56088b6cf65887`
+  (5,903 bytes), summary
+  `3e7c3a97f053929892296b0393af161c9fe9f371338bde80a3314cb141c57fda`
+  (4,910 bytes); `tests/text_v3` 30/30 (22 bidi, 8 color) report SHA-256
+  `be75ef112ebb55bf344941209410ee927d9d844891ab4fcaa57ee1a849e759e6`
+  (14,258 bytes), summary
+  `4b28de2e5ad1b78b2505f07f65411c383252fef303ac193b3b2f4affb48ea54a`
+  (12,587 bytes).
+
+The fail-closed Node runner and validator pass for both artifact directories;
+negative tests cover truncated/malformed fixtures, wrong version/hash, wrong
+counts, injected failure lines, checksum mismatch, non-repeat output, and
+missing/corrupt artifacts. This is official fixture conformance for
+single-paragraph, single-line levels/reordering/base/class through L2 only.
+It is not a full UBA, multi-paragraph P1-P3, overflow-edge, L3/L4 glyph
+rendering, shaping/paragraph-layout, COLR/emoji, host-glyph-identity,
+ICU/HarfBuzz parity, physical-desktop L3, timing, or competitor-parity claim.
 
 ### CI evidence for implementation commit `be09840` (2027-01-01)
 
@@ -697,9 +811,11 @@ timing, gate-pass, competitor parity, quiet-host, promotion, or release claim.
 
 - The bounded slice retains the canonical Unicode 16 BD16 angle-bracket
   equivalences, implements the 63-element BD16 stack with fail-closed empty
-  pairing on overflow, and covers DerivedBidiClass BN ranges and corrected
-  LRM/RLM/ALM classes, but full non-BN UCD/UBA property tables, complete class
-  assignment, multi-paragraph base direction, and full UBA resolution remain open.
+  pairing on overflow, and now passes official Unicode 16 `BidiTest.txt` and
+  `BidiCharacterTest.txt` single-paragraph fixture cases plus the generated
+  class table. Multi-paragraph P1-P3 base direction, X5a-X5c/X6a-X6b overflow
+  edge semantics not exercised by the official fixtures, and any claim beyond
+  fixture levels/reordering/base/class through L2 remain open.
 - Full shaping and paragraph layout, COLR v1 variation/compositing/clip-list
   behavior, cross-platform glyph-id identity, real-font ink parity, and
   physical-desktop L3 remain open; no full UBA/HarfBuzz/ICU, full
@@ -708,13 +824,12 @@ timing, gate-pass, competitor parity, quiet-host, promotion, or release claim.
 - Grapheme segmentation is a documented UAX #29 subset, not a generated full
   property table. It covers the scripts exercised here and falls back to one
   cluster per scalar for unknown scripts.
-- Bidi remains a bounded UAX #9 subset, not full UAX #9: class assignment uses
-  deterministic script ranges rather than the full non-BN UCD property tables,
-  base direction covers the first paragraph only, and full UBA resolution is
-  not claimed. The implemented slice covers all Unicode 16 BN ranges, corrected
-  LRM/RLM/ALM classes, and BD16 canonical-equivalent bracket pairing; the
-  canonical BidiBrackets/BidiMirroring tables, the bounded BD16 stack limit,
-  and X1-X8/W1-W7/N0-N2/I1-I2/L1-L2/L4 subset are tested.
+- Bidi class assignment is no longer script-range-only: the generated
+  DerivedBidiClass table covers all 1,114,112 codepoints, the exact Unicode 16
+  BidiBrackets/BidiMirroring/BN tables are pinned, and official BT/BC fixture
+  levels/reorder/base/class pass through L2. Remaining limits are P1-P3
+  multi-paragraph base direction, unexercised X5a-X5c/X6a-X6b overflow edges,
+  L3/L4 glyph rendering and mirroring display, and full UBA/shaping parity.
 - COLR v1 support is bounded to static BaseGlyphList/LayerList paint graphs
   with PaintSolid, PaintLinearGradient, PaintRadialGradient,
   PaintSweepGradient, PaintColrLayers, PaintGlyph, and PaintTransform.

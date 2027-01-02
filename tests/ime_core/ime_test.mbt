@@ -262,12 +262,12 @@ test "grapheme clusters and bidi edges snap deterministically" {
   let bidi_state = bidi.state()
   assert_eq(
     bidi_state.visual.visual_text,
-    "ABC \u{05D0}e\u{0301}\u{0645}\u{0627} 123",
+    "ABC \u{05D0}e\u{0301}123 \u{0645}\u{0627}",
   )
-  assert_false(bidi_state.visual.visual_order_differs)
-  assert_eq(bidi_state.visual.caret_visual_index, 6)
-  assert_eq(bidi_state.visual.selection_visual_start, 6)
-  assert_eq(bidi_state.visual.selection_visual_end, 7)
+  assert_true(bidi_state.visual.visual_order_differs)
+  assert_eq(bidi_state.visual.caret_visual_index, 10)
+  assert_eq(bidi_state.visual.selection_visual_start, 10)
+  assert_eq(bidi_state.visual.selection_visual_end, 11)
 }
 
 ///|

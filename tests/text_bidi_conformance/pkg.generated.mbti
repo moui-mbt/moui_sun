@@ -1,0 +1,52 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "wzzc-dev/moui_sun_tests/text_bidi_conformance"
+
+// Values
+pub fn bidi_conformance_fnv1a64_string(UInt64, String) -> UInt64
+
+pub fn bidi_conformance_fnv_hex(UInt64) -> String
+
+pub fn bidi_conformance_parse_hex_token(String) -> Int32
+
+pub fn bidi_conformance_representative_token(String) -> Int32
+
+pub fn bidi_conformance_run() -> BidiConformanceResult
+
+// Errors
+
+// Types and methods
+pub struct BidiConformanceResult {
+  mut bt_cases : Int32
+  mut bt_passed : Int32
+  mut bt_failed : Int32
+  mut bt_level_mismatch : Int32
+  mut bt_removed_mismatch : Int32
+  mut bt_value_mismatch : Int32
+  mut bt_reorder_mismatch : Int32
+  mut bt_base_mismatch : Int32
+  mut bt_class_mismatch : Int32
+  mut bc_cases : Int32
+  mut bc_passed : Int32
+  mut bc_failed : Int32
+  mut bc_level_mismatch : Int32
+  mut bc_removed_mismatch : Int32
+  mut bc_value_mismatch : Int32
+  mut bc_reorder_mismatch : Int32
+  mut bc_base_mismatch : Int32
+  mut bc_class_mismatch : Int32
+  mut class_codepoints : Int32
+  mut class_matched : Int32
+  mut class_mismatched : Int32
+  mut class_ranges : Int32
+  mut brackets : Int32
+  mut mirrors : Int32
+  mut bn_ranges : Int32
+  mut bn_codepoints : Int32
+  mut table_mismatch : Int32
+  mut checksum : UInt64
+  first_failures : Array[String]
+}
+
+// Type aliases
+
+// Traits

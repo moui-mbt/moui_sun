@@ -325,6 +325,12 @@
       "ref": "tests/text_v3/main.mbt",
       "name": "byte-identical JSON and Markdown reports with schemaVersion, totals, and 30 pass cases"
     },
+    "text-bidi-official-conformance": {
+      "kind": "test",
+      "ref": "tests/text_bidi_conformance/main.mbt",
+      "name": "official Unicode 16 BidiTest.txt 770241/770241 and BidiCharacterTest.txt 91707/91707 fixture conformance plus 1114112/1114112 class matches",
+      "boundary": "unicode-16-uax9-biditest-bidicharactertest-official-fixture-conformance-levels-reorder-base-class-not-multi-paragraph-not-l3-l4-graphics-not-full-text-parity"
+    },
     "sun-text-shaping-contract": {
       "kind": "test",
       "ref": "tests/text_shaping/cases.mbt",
@@ -1844,12 +1850,12 @@
     {
       "id": "Text",
       "cells": {
-        "macos": {"status": "supported", "evidence": ["text-draw", "text-clip", "text-conformance-cjk", "text-conformance-linebreak", "text-conformance-report", "text-v2-bidi", "text-v2-bracket", "text-v2-caret", "text-v2-color-pixels", "text-v2-report", "text-v3-bidi", "text-v3-color", "text-v3-report"]},
+        "macos": {"status": "supported", "evidence": ["text-draw", "text-clip", "text-conformance-cjk", "text-conformance-linebreak", "text-conformance-report", "text-v2-bidi", "text-v2-bracket", "text-v2-caret", "text-v2-color-pixels", "text-v2-report", "text-v3-bidi", "text-v3-color", "text-v3-report", "text-bidi-official-conformance"]},
         "ios": {"status": "supported", "evidence": ["ios-text-proof", "ci-ios"]},
-        "windows": {"status": "supported", "evidence": ["text-draw", "text-clip", "text-conformance-cjk", "text-conformance-linebreak", "text-conformance-report", "text-v2-bidi", "text-v2-bracket", "text-v2-caret", "text-v2-color-pixels", "text-v2-report", "text-v3-bidi", "text-v3-color", "text-v3-report"]},
+        "windows": {"status": "supported", "evidence": ["text-draw", "text-clip", "text-conformance-cjk", "text-conformance-linebreak", "text-conformance-report", "text-v2-bidi", "text-v2-bracket", "text-v2-caret", "text-v2-color-pixels", "text-v2-report", "text-v3-bidi", "text-v3-color", "text-v3-report", "text-bidi-official-conformance"]},
         "android": {"status": "unknown", "evidence": ["gap-android"]},
         "harmonyos": {"status": "unknown", "evidence": ["gap-harmonyos"]},
-        "linux": {"status": "supported", "evidence": ["text-draw", "text-clip", "text-conformance-cjk", "text-conformance-linebreak", "text-conformance-report", "text-v2-bidi", "text-v2-bracket", "text-v2-caret", "text-v2-color-pixels", "text-v2-report", "text-v3-bidi", "text-v3-color", "text-v3-report"]}
+        "linux": {"status": "supported", "evidence": ["text-draw", "text-clip", "text-conformance-cjk", "text-conformance-linebreak", "text-conformance-report", "text-v2-bidi", "text-v2-bracket", "text-v2-caret", "text-v2-color-pixels", "text-v2-report", "text-v3-bidi", "text-v3-color", "text-v3-report", "text-bidi-official-conformance"]}
       }
     },
     {
@@ -1954,12 +1960,12 @@
     {
       "id": "TextShaping",
       "cells": {
-        "macos": {"status": "partial", "evidence": ["shaping-paragraph", "shaping-rtl", "shaping-wrap", "text-conformance-bidi", "text-conformance-combining", "text-conformance-linebreak", "text-conformance-fallback", "text-grapheme-unit", "text-bidi-unit", "text-v2-bidi", "text-v2-bracket", "text-v2-caret", "text-v2-report", "text-v3-bidi", "text-v3-report", "sun-text-shaping-contract", "sun-text-shaping-scripted", "sun-text-shaping-macos"]},
+        "macos": {"status": "partial", "evidence": ["shaping-paragraph", "shaping-rtl", "shaping-wrap", "text-conformance-bidi", "text-conformance-combining", "text-conformance-linebreak", "text-conformance-fallback", "text-grapheme-unit", "text-bidi-unit", "text-v2-bidi", "text-v2-bracket", "text-v2-caret", "text-v2-report", "text-v3-bidi", "text-v3-report", "text-bidi-official-conformance", "sun-text-shaping-contract", "sun-text-shaping-scripted", "sun-text-shaping-macos"]},
         "ios": {"status": "partial", "evidence": ["ios-text-shaping-proof", "ci-ios", "gap-ios"]},
-        "windows": {"status": "partial", "evidence": ["shaping-paragraph", "shaping-rtl", "shaping-wrap", "text-conformance-bidi", "text-conformance-combining", "text-conformance-linebreak", "text-conformance-fallback", "text-grapheme-unit", "text-bidi-unit", "text-v2-bidi", "text-v2-bracket", "text-v2-caret", "text-v2-report", "text-v3-bidi", "text-v3-report", "sun-text-shaping-contract", "sun-text-shaping-scripted", "sun-text-shaping-windows"]},
+        "windows": {"status": "partial", "evidence": ["shaping-paragraph", "shaping-rtl", "shaping-wrap", "text-conformance-bidi", "text-conformance-combining", "text-conformance-linebreak", "text-conformance-fallback", "text-grapheme-unit", "text-bidi-unit", "text-v2-bidi", "text-v2-bracket", "text-v2-caret", "text-v2-report", "text-v3-bidi", "text-v3-report", "text-bidi-official-conformance", "sun-text-shaping-contract", "sun-text-shaping-scripted", "sun-text-shaping-windows"]},
         "android": {"status": "unknown", "evidence": ["gap-android"]},
         "harmonyos": {"status": "unknown", "evidence": ["gap-harmonyos"]},
-        "linux": {"status": "partial", "evidence": ["shaping-paragraph", "shaping-rtl", "shaping-wrap", "text-conformance-bidi", "text-conformance-combining", "text-conformance-linebreak", "text-conformance-fallback", "text-grapheme-unit", "text-bidi-unit", "text-v2-bidi", "text-v2-bracket", "text-v2-caret", "text-v2-report", "text-v3-bidi", "text-v3-report", "sun-text-shaping-contract", "sun-text-shaping-scripted", "sun-text-shaping-linux"]}
+        "linux": {"status": "partial", "evidence": ["shaping-paragraph", "shaping-rtl", "shaping-wrap", "text-conformance-bidi", "text-conformance-combining", "text-conformance-linebreak", "text-conformance-fallback", "text-grapheme-unit", "text-bidi-unit", "text-v2-bidi", "text-v2-bracket", "text-v2-caret", "text-v2-report", "text-v3-bidi", "text-v3-report", "text-bidi-official-conformance", "sun-text-shaping-contract", "sun-text-shaping-scripted", "sun-text-shaping-linux"]}
       }
     },
     {
@@ -2049,6 +2055,15 @@
         "default": true,
         "timeoutMs": 300000,
         "covers": ["Text", "TextShaping", "EmojiText"]
+      },
+      {
+        "id": "sun-text-bidi-official-conformance",
+        "purpose": "Run the native official Unicode 16 BidiTest.txt and BidiCharacterTest.txt fixture executable twice through the fail-closed Node runner, validate fixture/provenance/table hashes and exact totals, and emit repeat-identical report/log/stdout evidence",
+        "platforms": ["linux", "macos", "windows"],
+        "command": ["node", "scripts/text-bidi/run-conformance.mjs", "--out-dir", "artifacts/text-bidi-conformance"],
+        "default": false,
+        "timeoutMs": 900000,
+        "covers": ["Text", "TextShaping"]
       },
       {
         "id": "sun-text-shaping-contract",
