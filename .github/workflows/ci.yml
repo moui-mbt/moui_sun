@@ -658,6 +658,33 @@ jobs:
         shell: bash
         run: moon test moui_sun/host/harmonyos tests/harmonyos_proof --target native
 
+      - name: Test HarmonyOS accessibility package and shared host suite
+        shell: bash
+        run: moon test moui_sun_renderer/accessibility/harmonyos tests/accessibility_hosts --target native
+
+      - name: Run repeat-identical accessibility host proof
+        shell: bash
+        run: |
+          moon run tests/accessibility_hosts_proof --target native -- --out artifacts/accessibility-hosts
+          moon run tests/accessibility_hosts_proof --target native -- --out artifacts/accessibility-hosts-repeat
+          cmp artifacts/accessibility-hosts/report.json artifacts/accessibility-hosts-repeat/report.json
+          node scripts/accessibility-desktop/validate-report.mjs artifacts/accessibility-hosts/report.json
+
+      - name: Compile-check portable fallback and adapter syntax
+        shell: bash
+        run: bash scripts/harmonyos/check-accessibility-shim.sh
+
+      - name: Test HarmonyOS accessibility build validator
+        shell: bash
+        run: node --test tests/accessibility_harmonyos/validate-accessibility-build.test.mjs
+
+      - name: Run source-only HarmonyOS accessibility build route
+        shell: bash
+        run: |
+          unset OHOS_NDK_HOME
+          bash scripts/harmonyos/build-accessibility.sh
+          node scripts/harmonyos/validate-accessibility-build.mjs artifacts/harmonyos/accessibility-build.json
+
       - name: Run host-side HarmonyOS evidence
         shell: bash
         run: |
@@ -692,6 +719,17 @@ jobs:
         with:
           name: moui-sun-harmonyos-host-evidence
           path: MoUI-Sun/artifacts/harmonyos/
+          if-no-files-found: warn
+
+      - name: Upload HarmonyOS accessibility evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: moui-sun-harmonyos-accessibility-evidence
+          path: |
+            MoUI-Sun/artifacts/harmonyos/accessibility-build.json
+            MoUI-Sun/artifacts/accessibility-hosts/report.json
+            MoUI-Sun/artifacts/accessibility-hosts-repeat/report.json
           if-no-files-found: warn
 
   macos:

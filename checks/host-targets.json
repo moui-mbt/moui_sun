@@ -143,10 +143,11 @@
         "runtimeObserved": false,
         "evidenceBoundary": "host-side-deterministic-checks-only-no-ohos-runtime-observed"
       },
-      "evidenceBoundary": "A source-only OHOS/ArkUI NAPI adapter, typed ArkUI text bridge, portable C shim, host tests, and a documented NDK build route are checked in. Historical merged-main CI run 50534867927 HarmonyOS job 155929363667 observed host tests 9/9 twice and portable shim/RGBA/text/shared smoke checks pass, but the OHOS build skipped because OHOS_NDK_HOME is not set ('SKIP: no OHOS build observed') and runtimeObserved remained false. No HarmonyOS SDK, device, or emulator runtime proof has been observed. HarmonyOS stays partial and every parity capability cell stays unknown until an OHOS build and device/emulator proof are observed.",
+      "evidenceBoundary": "A source-only OHOS/ArkUI NAPI adapter, typed ArkUI text bridge, portable C shim, host tests, and a documented NDK build route are checked in. Historical merged-main CI run 50534867927 HarmonyOS job 155929363667 observed host tests 9/9 twice and portable shim/RGBA/text/shared smoke checks pass, but the OHOS build skipped because OHOS_NDK_HOME is not set ('SKIP: no OHOS build observed') and runtimeObserved remained false. No HarmonyOS SDK, device, or emulator runtime proof has been observed. The current tree adds the source-only HarmonyOS ArkUI accessibility adapter package, portable unavailable fallback, platform code 6 mapping for all 16 canonical roles, Press/Focus/Scroll-only action mapping with unsupported actions failing closed, direct engine publish/action-queue rollback coverage and a source-only adapter publish-rollback path, posted/queued-only announcements, attempted-only focus, deterministic disposal clearing bridge/shared-engine handles and state while native adapter cleanup reports remain source-only and runtime-unobserved, deterministic host tests (11/11 package, 7/7 shared host suite), and two byte-identical six-platform host-proof runs (120/120, 20 checks per platform) under boundary harmonyos-portable-host-engine-seam-not-runtime-arkui-not-physical-device-L3. The source-only OHOS accessibility build route emitted an explicit SKIP locally with runtimeObserved=false and status skipped because OHOS_NDK_HOME is absent; its validator accepts source-compiled/source-linked/SKIP and never passed. No OHOS compile/link, ArkUI runtime, TalkBack/screen-reader delivery, accessibility-tree inspection, physical-device L3, HarmonyOS parity, timing, gate-pass, or superiority is observed, and all 17 HarmonyOS capability cells remain unknown. HarmonyOS stays partial and every parity capability cell stays unknown until an OHOS build and device/emulator proof are observed.",
       "remaining": [
         "Compile and link the adapter against a real HarmonyOS NDK and a MoonBit OHOS archive.",
         "Run the NAPI proof on a device or emulator and record the presented checksum and ArkUI text status.",
+        "Compile/link the source-only ArkUI accessibility adapter with a real OHOS NDK and MoonBit OHOS archive, then run provider/device proof that observes ArkUI runtime, announcement/focus behavior, accessibility-tree inspection, screen-reader interaction, physical-device L3, and HarmonyOS parity.",
         "Map per-capability HarmonyOS parity evidence instead of inferring it from the shared smoke scene."
       ]
     },
@@ -269,7 +270,10 @@
       ],
       "repeatRecord": "tests/wasm_webgpu_probe/evidence/2026-12-30-repeat.md",
       "repeatEvidenceIdentical": true,
-      "repeatExcludedFields": ["generatedAt", "browser.remoteDebuggingPort"],
+      "repeatExcludedFields": [
+        "generatedAt",
+        "browser.remoteDebuggingPort"
+      ],
       "chromiumBinary": "/home/chuang/.cache/ms-playwright/chromium-1260/chrome-linux64/chrome",
       "pathSymlink": "/tmp/moui-chrome-path/chrome",
       "browser": "chrome",
@@ -501,7 +505,13 @@
         "unavailableShim": "moui_sun_renderer/input/ime/macos/native/sun_macos_ime_unavailable.c",
         "build": "scripts/ime-desktop/build-macos.sh",
         "smokeRunner": "scripts/ime-desktop/run-macos-smoke.mjs",
-        "systemLibraries": ["AppKit", "Foundation", "objc", "c++", "c++abi"],
+        "systemLibraries": [
+          "AppKit",
+          "Foundation",
+          "objc",
+          "c++",
+          "c++abi"
+        ],
         "observedBuildArtifact": "artifacts/ime-desktop/libmoui_sun_macos_ime_bridge.a",
         "hostEngineReport": "artifacts/ime-desktop/host-engine-macos.json",
         "runtimeProbe": {
@@ -529,7 +539,11 @@
         "nativeShim": "moui_sun_renderer/input/ime/windows/native/windows_ime.cpp",
         "unavailableShim": "moui_sun_renderer/input/ime/windows/native/sun_windows_ime_unavailable.c",
         "build": "scripts/ime-desktop/build-windows.ps1",
-        "systemLibraries": ["Imm32.lib", "User32.lib", "Kernel32.lib"],
+        "systemLibraries": [
+          "Imm32.lib",
+          "User32.lib",
+          "Kernel32.lib"
+        ],
         "observedBuildArtifact": "artifacts/ime-desktop/libmoui_sun_windows_ime_bridge.lib",
         "hostEngineReport": "artifacts/ime-desktop/host-engine-windows.json",
         "runtimeProbe": {
@@ -546,7 +560,12 @@
         "nativeShim": "moui_sun_renderer/input/ime/linux/native/linux_ime.c",
         "unavailableShim": "moui_sun_renderer/input/ime/linux/native/sun_linux_ime_unavailable.c",
         "build": "scripts/ime-desktop/build-linux.sh",
-        "systemLibraries": ["gtk+-3.0", "glib-2.0", "m", "pthread"],
+        "systemLibraries": [
+          "gtk+-3.0",
+          "glib-2.0",
+          "m",
+          "pthread"
+        ],
         "observedBuildArtifacts": [
           "artifacts/ime-desktop/libmoui_sun_linux_ime_bridge.a",
           "artifacts/ime-desktop/libmoui_sun_linux_ime_bridge.so"

@@ -184,6 +184,13 @@ pub fn engine_discard_last_focus_request(handle : UInt64) -> Unit {
 }
 
 ///|
+pub fn engine_discard_last_action_request(handle : UInt64) -> Unit {
+  if handle != 0UL {
+    let _ = engine_discard_last_action_request_raw(handle)
+  }
+}
+
+///|
 pub fn engine_announce(
   handle : UInt64,
   node_id : String?,
@@ -473,6 +480,11 @@ pub fn android_role(role : Int32) -> String {
 }
 
 ///|
+pub fn harmonyos_component_type(role : Int32) -> String {
+  decode_bytes(engine_harmonyos_component_type_raw(role))
+}
+
+///|
 pub fn action_label(action : Int32) -> String {
   decode_bytes(engine_action_label_raw(action))
 }
@@ -500,6 +512,11 @@ pub fn action_bit(action : Int32) -> Int32 {
 ///|
 pub fn windows_pattern_for_action(action : Int32) -> Int32 {
   engine_windows_pattern_for_action_raw(action)
+}
+
+///|
+pub fn harmonyos_action_type(action : Int32) -> Int32 {
+  engine_harmonyos_action_type_raw(action)
 }
 
 ///|

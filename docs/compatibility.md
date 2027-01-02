@@ -632,8 +632,10 @@ unsupported or stale actions failing closed. The harness runs two fresh-View
 in-process passes under process-wide guards and a distinct report tag, while
 the render proof keeps exactly one `MOUI_ANDROID_PROOF` line and its
 `2412021406753178770`/96x64/text contracts. On this checked-in branch, local
-checks cover portable fallback, deterministic five-seam proof (`100/100`),
-engine tests (`243/243`), Node writer/validator tests, and build wiring. PR #151
+checks cover portable fallback, deterministic six-platform proof (`120/120`,
+20 per platform, including Android), shared host suite (`7/7`), HarmonyOS
+package (`11/11`), engine tests (`243/243`), Node writer/validator tests, and
+build wiring. PR #151
 CI run `53003354331` attempt 1 (Android job `164114818145`, head
 `8640e62aa6c2465bf5ee1b27de197c948d56e787`) built/launched the provider APK but
 failed closed after a boot-time configuration-change relaunch destroyed the

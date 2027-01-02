@@ -158,6 +158,27 @@ static const char *const kAndroidActions[MOUI_A11Y_ACTION_COUNT] = {
     "ACTION_CLICK", "ACTION_ACCESSIBILITY_FOCUS", "",
     "ACTION_SET_TEXT", "", "", "", "", ""};
 
+/* Canonical HarmonyOS ArkUI adapter mapping tokens. These strings and the
+ * advertised action subset are source-only declarations checked by the
+ * portable host seam; ArkUI runtime acceptance remains unobserved until an
+ * OHOS build and device/emulator proof exist. */
+static const char *const kHarmonyComponentTypes[MOUI_A11Y_ROLE_COUNT] = {
+    "Button",          "Checkbox",   "Radio",     "Toggle",
+    "TextInput",       "Text",       "Slider",    "List",
+    "ListItem",        "Dialog",     "Image",     "Link",
+    "Progress",        "Group",      "ScrollArea", "Custom"};
+
+static const char *const kHarmonyActions[MOUI_A11Y_ACTION_COUNT] = {
+    "ARKUI_ACCESSIBILITY_ACTION_CLICK",
+    "ARKUI_ACCESSIBILITY_ACTION_GAIN_ACCESSIBILITY_FOCUS",
+    "",
+    "",
+    "",
+    "",
+    "ARKUI_ACCESSIBILITY_ACTION_SCROLL_FORWARD",
+    "",
+    ""};
+
 static void set_reason(MouiA11yEngine *engine, const char *message) {
   if (engine == NULL) {
     return;
@@ -241,7 +262,7 @@ static int32_t string_equals(const uint8_t *left,
 
 MouiA11yEngine *moui_a11y_core_create(int32_t platform) {
   if (platform < MOUI_A11Y_PLATFORM_MACOS ||
-      platform > MOUI_A11Y_PLATFORM_ANDROID) {
+      platform > MOUI_A11Y_PLATFORM_HARMONYOS) {
     return NULL;
   }
   MouiA11yEngine *engine = (MouiA11yEngine *)calloc(1, sizeof(MouiA11yEngine));
@@ -541,6 +562,15 @@ int32_t moui_a11y_core_discard_last_focus_request(MouiA11yEngine *engine) {
   }
   engine->focus_request_count -= 1;
   set_reason(engine, "last focus request discarded after native rejection");
+  return MOUI_A11Y_OK;
+}
+
+int32_t moui_a11y_core_discard_last_action_request(MouiA11yEngine *engine) {
+  if (engine == NULL || engine->action_request_count <= 0) {
+    return MOUI_A11Y_HOST_REJECTED;
+  }
+  engine->action_request_count -= 1;
+  set_reason(engine, "last action request discarded after native rejection");
   return MOUI_A11Y_OK;
 }
 
@@ -1044,6 +1074,13 @@ const char *moui_a11y_core_android_role(int32_t role) {
   return kAndroidRoles[role];
 }
 
+const char *moui_a11y_core_harmonyos_component_type(int32_t role) {
+  if (!valid_role(role)) {
+    return "Custom";
+  }
+  return kHarmonyComponentTypes[role];
+}
+
 const char *moui_a11y_core_action_label(int32_t action) {
   if (!valid_action(action)) {
     return "invalid";
@@ -1069,6 +1106,9 @@ const char *moui_a11y_core_action_name(int32_t platform, int32_t action) {
   }
   if (platform == MOUI_A11Y_PLATFORM_ANDROID) {
     return kAndroidActions[action];
+  }
+  if (platform == MOUI_A11Y_PLATFORM_HARMONYOS) {
+    return kHarmonyActions[action];
   }
   return kActionLabels[action];
 }
@@ -1127,6 +1167,19 @@ int32_t moui_a11y_core_windows_pattern_for_action(int32_t action) {
       return 0; /* No bounded UIA pattern for ShowMenu. */
     default:
       return 0;
+  }
+}
+
+int32_t moui_a11y_core_harmonyos_action_type(int32_t action) {
+  switch (action) {
+    case MOUI_A11Y_ACTION_PRESS:
+      return 0x10; /* ARKUI_ACCESSIBILITY_ACTION_CLICK */
+    case MOUI_A11Y_ACTION_FOCUS:
+      return 0x40; /* ARKUI_ACCESSIBILITY_ACTION_GAIN_ACCESSIBILITY_FOCUS */
+    case MOUI_A11Y_ACTION_SCROLL:
+      return 0x100; /* ARKUI_ACCESSIBILITY_ACTION_SCROLL_FORWARD */
+    default:
+      return 0; /* Unsupported provider action; must fail closed. */
   }
 }
 

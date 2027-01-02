@@ -346,7 +346,7 @@ not a claim that a live platform accessibility API has been certified.
 actions, announcements, structural diff, and revisioned `AccessibilityHost` /
 `AccessibilityBridge[H]` contract. On top of that core, checked-in adapter
 packages add macOS NSAccessibility, Windows UIA COM, Linux AT-SPI2 D-Bus, iOS
-UIKit, and Android `AccessibilityNodeProvider` routes over a shared
+UIKit simulator, Android `AccessibilityNodeProvider`, and source-only HarmonyOS ArkUI adapters over a shared
 deterministic pure-C host engine, each with a portable unavailable fallback and
 typed probe. The Android package, NDK shim, Java provider subclass, and strict
 in-process report validator are checked in. PR #151 CI run `53003354331`
@@ -369,7 +369,7 @@ Artifact `moui-sun-android-device-proof` `18353661830` (sha256
 the SKIP; no Android runtime pass, passed runtime checksum, presentation, or
 promotion is recorded. Companion `moui-sun-android-proof` `18353766703` records
 build/JVM/APK/GLES passes only. The route is documented in
-[accessibility.md](accessibility.md) and remains `partial`.
+[accessibility.md](accessibility.md), remains `partial`, and records a later bounded Android node-provider runtime pass below while the separate AccessibilityService delivered-events probe remains an honest SKIP.
 
 Historical merged-main CI run `50534867927` at commit `f3d0b75` installs system
 AT-SPI2/GLib/D-Bus headers and compiles/links the Linux shim; the macOS and
@@ -378,11 +378,7 @@ jobs run the deterministic host-engine test (`183/183`), the
 `tests/accessibility_hosts` bridge seams (`14/14`), and two byte-identical
 `tests/accessibility_hosts_proof` runs (`60/60` each). Historical runtime probes
 observed Linux unavailable (`code 2`, `atspi_init returned 2`) and macOS/Windows
-available (`code 1`); no inspector or screen reader was run. The current
-checked-in deterministic test adds Android role/action mappings and reports
-`243/243` checks for each platform; the five-seam host proof reports `100/100`
-checks on two byte-identical runs including Android, iOS, macOS, Windows, and
-Linux. PR CI run `52857493344` (iOS job `163630514625`, artifact `18285192136`)
+available (`code 1`); no inspector or screen reader was run. The current checked-in deterministic host-engine test reports `243/243` checks for each of macOS, Windows, Linux, iOS, and Android (including Android role/action mappings); the HarmonyOS package reports `11/11` package tests and covers the platform-code-6 role/action mappings, the shared host suite reports `7/7`, and two byte-identical six-platform host-proof runs report `120/120` checks (20 per platform) across macOS, Windows, Linux, iOS, Android, and HarmonyOS under `deterministic-host-engine-seam-not-native-runtime-inspector-or-screen-reader` and `harmonyos-portable-host-engine-seam-not-runtime-arkui-not-physical-device-L3`. PR CI run `52857493344` (iOS job `163630514625`, artifact `18285192136`)
 observed the bounded in-process iOS simulator UIKit element query/activation
 round trip with posted-only notifications and zero-retention cleanup; no
 VoiceOver, inspector, screen reader, or physical-device L3 was observed. The
@@ -394,8 +390,7 @@ in corrected-head run `53020865371` (Android job `164173490972`, artifact
 `repeatIdentity: null`, `observation: null`, null checksum/presentation/readback/
 text fields); no runtime pass exists. No accessibility inspector or screen-reader result has been
 observed, announcement/focus behavior remains limited to the compiled/tested
-routes and posted-only attempts, and the HarmonyOS ArkUI bridge remains future
-work.
+routes and posted-only attempts, and HarmonyOS ArkUI runtime remains unobserved (the checked-in source-only adapter package is described below).
 
 Fresh transport-corrected PR #151 CI run `53223094436` attempt 1 at head
 `0bf4e1ad4ac2c8adf28aa605f7337a57589b9f63` (base
@@ -421,6 +416,17 @@ delivered announcement/focus events remain unobserved, TalkBack/inspector/
 screen-reader/physical-device L3 remain unclaimed, and accessibility stays
 `partial` with no host-target or parity platform cell promoted.
 
+The source-only HarmonyOS ArkUI accessibility adapter is checked in
+at platform code `6`; all 16 canonical role mappings, Press/Focus/Scroll-only
+provider actions, unsupported-action fail-closed handling, publish/action-queue
+rollback, posted/queued-only announcements, attempted-only focus, portable
+unavailable fallback, and deterministic disposal are covered by the package
+tests and seam proofs. Its source-only OHOS build route emits an explicit
+`SKIP:` with `runtimeObserved=false` when `OHOS_NDK_HOME` or headers are absent
+and never emits `passed`; no OHOS compile/link, ArkUI provider runtime,
+accessibility-tree inspection, physical-device L3, or HarmonyOS parity is
+observed. All 17 HarmonyOS capability cells remain unknown.
+
 Do not use the portable core proof or desktop compile/seam evidence to promote
 any host-target or parity platform cell; accessibility stays `partial`.
 
@@ -434,9 +440,17 @@ moon test moui_sun_renderer/accessibility/host_engine \
   moui_sun_renderer/accessibility/linux \
   moui_sun_renderer/accessibility/ios \
   moui_sun_renderer/accessibility/android \
+  moui_sun_renderer/accessibility/harmonyos \
   tests/accessibility_hosts --target native
 moon run tests/accessibility_hosts_proof --target native -- --out artifacts/accessibility-hosts
+moon run tests/accessibility_hosts_proof --target native -- --out artifacts/accessibility-hosts-repeat
+cmp artifacts/accessibility-hosts/report.json artifacts/accessibility-hosts-repeat/report.json
+node scripts/accessibility-desktop/validate-report.mjs artifacts/accessibility-hosts/report.json
 moon test tests/android_proof --target native
+node --test scripts/android/write-accessibility-proof.test.mjs
+bash scripts/harmonyos/check-accessibility-shim.sh
+bash scripts/harmonyos/build-accessibility.sh
+node scripts/harmonyos/validate-accessibility-build.mjs artifacts/harmonyos/accessibility-build.json
 bash scripts/accessibility-desktop/build-linux.sh
 bash scripts/android/build.sh
 ```
@@ -573,9 +587,12 @@ therefore `supported`, and the 17 capability cells are mapped only from this
 simulator artifact. This is CPU/CoreText/UIKit `CALayer` behavior evidence only;
 it is not physical-device L3, not a physical iPhone/iPad or App Store runtime
 claim, not an iOS Metal/physical GPU backend, and not screen-reader or
-accessibility certification. Android and HarmonyOS capability cells remain
-unknown. See [ios-route.md](ios-route.md) for the exact per-capability scenes,
-partial reasons, and evidence boundary. PR #34 merged in
+accessibility certification. HarmonyOS has a source-only ArkUI accessibility
+adapter package and deterministic host seam without ArkUI runtime evidence;
+Android has a bounded node-provider runtime pass with an honest
+AccessibilityService delivered-events SKIP, and Android and HarmonyOS
+capability cells remain unknown. See [ios-route.md](ios-route.md) for the exact
+per-capability scenes, partial reasons, and evidence boundary. PR #34 merged in
 `363e6096d1412bf27e5889ae21bd4c1f6c88aacc`; final PR head
 `9a1df22e1ed1faa12677483b875ac92adae90c87` passed PR CI run `50604487556`
 attempt 1 and merged-main CI run `50606046050` attempt 1, carrying the final
@@ -599,6 +616,26 @@ presentation, ArkUI text runtime behavior, and all 17 capability cells remain
 unobserved. Physical-device L3 remains unobserved. See
 [harmonyos-route.md](harmonyos-route.md) for the exact environment variables,
 ABI/API choice, and evidence boundary.
+
+A sibling source-only accessibility route lives in
+`moui_sun_renderer/accessibility/harmonyos`: it wraps the shared engine at
+platform code 6, covers all 16 canonical roles, admits only Press/Focus/Scroll
+provider actions, fails closed on unsupported actions, queues announcements,
+attempts focus without claiming delivery, and ships a portable unavailable
+fallback plus source-only OHOS ArkUI adapter. Its package tests report `11/11`,
+covering direct engine publish/action-queue rollback invariants and deterministic
+disposal clearing bridge/shared-engine handles and state, while native adapter
+provider/container cleanup reports remain source-only and runtime-unobserved.
+The shared bridge suite reports `7/7`, and two byte-identical six-platform host
+proof runs report `120/120` under
+`harmonyos-portable-host-engine-seam-not-runtime-arkui-not-physical-device-L3`.
+`scripts/harmonyos/build-accessibility.sh` emits `source-compiled` or
+`source-linked` only when the OHOS NDK/headers/archive are supplied, and an
+explicit `SKIP:` with `runtimeObserved=false` when absent; it never emits
+`passed`. No OHOS compile/link, ArkUI provider runtime, TalkBack/screen-reader
+delivery, accessibility-tree inspection, physical-device L3, or HarmonyOS
+parity has been observed; HarmonyOS stays `partial` and all 17 capability cells
+stay unknown.
 
 Historical pre-rebase PR #37 CI run `50657952269` (HarmonyOS job
 `156314066976`, code commit

@@ -1,0 +1,21 @@
+import {
+  "moonbitlang/core/encoding/utf8",
+  "wzzc-dev/moui_sun_renderer/accessibility" @a11y,
+  "wzzc-dev/moui_sun_renderer/accessibility/host_engine" @engine,
+}
+
+import {
+  "wzzc-dev/moui/core",
+} for "test"
+
+supported_targets = "native"
+
+// The source-only ArkUI adapter (`native/harmonyos_arkui_accessibility.cpp`)
+// is compiled against the OHOS NDK, NAPI, and ArkUI accessibility headers by
+// `scripts/harmonyos/build-accessibility.sh`. This portable fallback keeps
+// the MoonBit package linkable on every host and reports typed unavailable
+// results without pretending an ArkUI runtime exists.
+
+options(
+  "native-stub": [ "native/sun_harmonyos_accessibility_unavailable.c" ],
+)

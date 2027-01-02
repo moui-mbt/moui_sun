@@ -1,10 +1,11 @@
 ///|
-/// Deterministic desktop accessibility host proof.
+/// Deterministic accessibility host proof across six platform seams.
 ///
 /// This exercises the shared pure-C host engine through the macOS,
-/// Windows, Linux, iOS, and Android adapters and AccessibilityBridge. It does
-/// not load a platform accessibility runtime, inspect a live accessibility
-/// tree, or observe a screen reader.
+/// Windows, Linux, iOS, Android, and source-only HarmonyOS ArkUI adapters and
+/// AccessibilityBridge. It does not load a platform accessibility runtime,
+/// inspect a live accessibility tree, observe ArkUI, or observe a screen
+/// reader.
 
 ///|
 struct ProofCheck {
@@ -234,6 +235,7 @@ fn proof_check(
 fn[H : @a11y.AccessibilityHost] proof_bridge_checks(
   host : H,
   platform : String,
+  provider_action_subset : Bool,
 ) -> (Array[ProofCheck], @a11y.AccessibilityBridge[H], H) {
   let checks : Array[ProofCheck] = []
   let bridge = @a11y.AccessibilityBridge::new(host)
@@ -343,7 +345,11 @@ fn[H : @a11y.AccessibilityHost] proof_bridge_checks(
   proof_check(
     checks,
     "\{platform}.action-set-value",
-    "value_set(field,Ada Lovelace)",
+    if provider_action_subset {
+      "unsupported-action-field-set_value"
+    } else {
+      "value_set(field,Ada Lovelace)"
+    },
     match
       bridge.dispatch_platform_action(
         @a11y.AccessibilityPlatformActionRequest::new(
@@ -453,11 +459,12 @@ fn proof_check_action_queue(
   checks : Array[ProofCheck],
   platform : String,
   actions : Array[@a11y.AccessibilityPlatformActionRequest],
+  expected : String,
 ) -> Unit {
   proof_check(
     checks,
     "\{platform}.action-queue",
-    "2",
+    expected,
     actions.length().to_string(),
   )
 }
@@ -500,10 +507,10 @@ fn proof_check_disposed(
 ///|
 fn proof_macos_checks() -> Array[ProofCheck] {
   let host = @macos.MacAccessibilityHost::deterministic()
-  let (checks, bridge, seam) = proof_bridge_checks(host, "macos")
+  let (checks, bridge, seam) = proof_bridge_checks(host, "macos", false)
   proof_check_announcements(checks, "macos", seam.announcements())
   proof_check_focus_queue(checks, "macos", seam.focus_requests())
-  proof_check_action_queue(checks, "macos", seam.queued_actions())
+  proof_check_action_queue(checks, "macos", seam.queued_actions(), "2")
   proof_check(
     checks,
     "macos.availability",
@@ -537,10 +544,10 @@ fn proof_macos_checks() -> Array[ProofCheck] {
 ///|
 fn proof_windows_checks() -> Array[ProofCheck] {
   let host = @windows.WindowsAccessibilityHost::deterministic()
-  let (checks, bridge, seam) = proof_bridge_checks(host, "windows")
+  let (checks, bridge, seam) = proof_bridge_checks(host, "windows", false)
   proof_check_announcements(checks, "windows", seam.announcements())
   proof_check_focus_queue(checks, "windows", seam.focus_requests())
-  proof_check_action_queue(checks, "windows", seam.queued_actions())
+  proof_check_action_queue(checks, "windows", seam.queued_actions(), "2")
   proof_check(
     checks,
     "windows.availability",
@@ -574,10 +581,10 @@ fn proof_windows_checks() -> Array[ProofCheck] {
 ///|
 fn proof_linux_checks() -> Array[ProofCheck] {
   let host = @linux.LinuxAccessibilityHost::deterministic()
-  let (checks, bridge, seam) = proof_bridge_checks(host, "linux")
+  let (checks, bridge, seam) = proof_bridge_checks(host, "linux", false)
   proof_check_announcements(checks, "linux", seam.announcements())
   proof_check_focus_queue(checks, "linux", seam.focus_requests())
-  proof_check_action_queue(checks, "linux", seam.queued_actions())
+  proof_check_action_queue(checks, "linux", seam.queued_actions(), "2")
   proof_check(
     checks,
     "linux.availability",
@@ -611,10 +618,10 @@ fn proof_linux_checks() -> Array[ProofCheck] {
 ///|
 fn proof_ios_checks() -> Array[ProofCheck] {
   let host = @ios.IosAccessibilityHost::deterministic()
-  let (checks, bridge, seam) = proof_bridge_checks(host, "ios")
+  let (checks, bridge, seam) = proof_bridge_checks(host, "ios", false)
   proof_check_announcements(checks, "ios", seam.announcements())
   proof_check_focus_queue(checks, "ios", seam.focus_requests())
-  proof_check_action_queue(checks, "ios", seam.queued_actions())
+  proof_check_action_queue(checks, "ios", seam.queued_actions(), "2")
   proof_check(
     checks,
     "ios.availability",
@@ -648,10 +655,10 @@ fn proof_ios_checks() -> Array[ProofCheck] {
 ///|
 fn proof_android_checks() -> Array[ProofCheck] {
   let host = @android.AndroidAccessibilityHost::deterministic()
-  let (checks, bridge, seam) = proof_bridge_checks(host, "android")
+  let (checks, bridge, seam) = proof_bridge_checks(host, "android", false)
   proof_check_announcements(checks, "android", seam.announcements())
   proof_check_focus_queue(checks, "android", seam.focus_requests())
-  proof_check_action_queue(checks, "android", seam.queued_actions())
+  proof_check_action_queue(checks, "android", seam.queued_actions(), "2")
   proof_check(
     checks,
     "android.availability",
@@ -673,6 +680,43 @@ fn proof_android_checks() -> Array[ProofCheck] {
   proof_check_disposed(
     checks,
     "android",
+    seam.availability().label(),
+    seam.published_revision(),
+    seam.announcements().length(),
+    seam.focus_requests().length(),
+    seam.queued_actions().length(),
+  )
+  checks
+}
+
+///|
+fn proof_harmonyos_checks() -> Array[ProofCheck] {
+  let host = @harmonyos.HarmonyOsAccessibilityHost::deterministic()
+  let (checks, bridge, seam) = proof_bridge_checks(host, "harmonyos", true)
+  proof_check_announcements(checks, "harmonyos", seam.announcements())
+  proof_check_focus_queue(checks, "harmonyos", seam.focus_requests())
+  proof_check_action_queue(checks, "harmonyos", seam.queued_actions(), "1")
+  proof_check(
+    checks,
+    "harmonyos.availability",
+    "deterministic-seam",
+    seam.availability().label(),
+  )
+  let stats = seam.stats()
+  proof_check_stats(
+    checks,
+    "harmonyos",
+    stats.last_created,
+    stats.last_retained,
+    stats.last_pruned,
+    stats.live_node_count,
+  )
+  seam.dispose()
+  seam.dispose()
+  proof_post_dispose_checks(checks, "harmonyos", bridge)
+  proof_check_disposed(
+    checks,
+    "harmonyos",
     seam.availability().label(),
     seam.published_revision(),
     seam.announcements().length(),
@@ -768,7 +812,7 @@ fn proof_report_json(
     "{\"schemaVersion\":1,\"kind\":\"moui-sun-accessibility-host-proof\"",
   )
   builder.write_string(
-    ",\"evidenceBoundary\":\"deterministic-host-engine-seam-not-native-runtime-inspector-or-screen-reader\"",
+    ",\"evidenceBoundary\":\"deterministic-host-engine-seam-not-native-runtime-inspector-or-screen-reader;harmonyos-portable-host-engine-seam-not-runtime-arkui-not-physical-device-L3\"",
   )
   builder.write_string(",\"status\":\"")
   builder.write_string(if passed == total { "passed" } else { "failed" })
@@ -801,6 +845,7 @@ fn main {
     ("linux", proof_linux_checks()),
     ("ios", proof_ios_checks()),
     ("android", proof_android_checks()),
+    ("harmonyos", proof_harmonyos_checks()),
   ]
   let report = proof_report_json(checks)
   @fs.write_string_to_file(out_dir + "/report.json", report)

@@ -26,6 +26,7 @@ extern "C" {
 #define MOUI_A11Y_PLATFORM_LINUX 3
 #define MOUI_A11Y_PLATFORM_IOS 4
 #define MOUI_A11Y_PLATFORM_ANDROID 5
+#define MOUI_A11Y_PLATFORM_HARMONYOS 6
 
 /* Android action codes that honestly carry the bounded engine actions. */
 #define MOUI_A11Y_ANDROID_ACTION_CLICK 16
@@ -151,6 +152,7 @@ int32_t moui_a11y_core_publish_commit(MouiA11yEngine *engine);
 int32_t moui_a11y_core_publish_rollback(MouiA11yEngine *engine);
 int32_t moui_a11y_core_discard_last_announcement(MouiA11yEngine *engine);
 int32_t moui_a11y_core_discard_last_focus_request(MouiA11yEngine *engine);
+int32_t moui_a11y_core_discard_last_action_request(MouiA11yEngine *engine);
 
 int32_t moui_a11y_core_live_revision(const MouiA11yEngine *engine);
 int32_t moui_a11y_core_publish_count(const MouiA11yEngine *engine);
@@ -235,12 +237,14 @@ int32_t moui_a11y_core_windows_control_type(int32_t role);
 int32_t moui_a11y_core_linux_role(int32_t role);
 const char *moui_a11y_core_ios_trait(int32_t role);
 const char *moui_a11y_core_android_role(int32_t role);
+const char *moui_a11y_core_harmonyos_component_type(int32_t role);
 const char *moui_a11y_core_action_label(int32_t action);
 const char *moui_a11y_core_action_name(int32_t platform, int32_t action);
 int32_t moui_a11y_core_android_action_code(int32_t action);
 int32_t moui_a11y_core_android_action_for_code(int32_t code);
 int32_t moui_a11y_core_action_bit(int32_t action);
 int32_t moui_a11y_core_windows_pattern_for_action(int32_t action);
+int32_t moui_a11y_core_harmonyos_action_type(int32_t action);
 const char *moui_a11y_core_macos_priority(int32_t priority);
 const char *moui_a11y_core_ios_notification(int32_t priority);
 int32_t moui_a11y_core_windows_notification_processing(int32_t priority);
