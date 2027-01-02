@@ -352,7 +352,7 @@ impl SunD3D12HybridDevice for D3d12GateHybridTestDevice with fn d3d12_dispose(
 }
 
 ///|
-test "D3D12 gate-rejected strokes take the CPU fallback once and never retry the GPU" {
+test "D3D12 gate-rejected unsupported commands take the CPU fallback once and never retry the GPU" {
   let cpu_presented = Ref(0)
   let device = D3d12GateHybridTestDevice::{ submit_calls: 0, dispose_calls: 0, }
   let cpu = d3d12_hybrid_test_cpu(cpu_presented)
@@ -361,23 +361,12 @@ test "D3D12 gate-rejected strokes take the CPU fallback once and never retry the
     cpu,
   )
   let session = hybrid.to_renderer_session()
-  let stroke_frame = @core.DrawFrame::new(
-    commands=[
-      Clear(@core.Color::white()),
-      StrokeRect(
-        @core.Rect::new(x=4.0, y=4.0, width=8.0, height=8.0),
-        @core.Color::rgba(r=1.0, g=0.0, b=0.0, a=1.0),
-        2.0,
-      ),
-    ],
-    damage=@core.DamageRegion::full("d3d12 gate-rejected stroke"),
-    clear_color=@core.Color::white(),
-  )
-  assert_true(!@d3d12.d3d12_frame_supported(stroke_frame))
+  let unsupported_frame = d3d12_hybrid_unsupported_frame()
+  assert_true(!@d3d12.d3d12_frame_supported(unsupported_frame))
   let first = session.render_frame(
     @render.RenderFrameSubmission::new(
       token=@render.FrameToken::new(surface_generation=0, sequence=0),
-      frame=stroke_frame,
+      frame=unsupported_frame,
     ),
   )
   assert_true(first.presented)
@@ -391,7 +380,7 @@ test "D3D12 gate-rejected strokes take the CPU fallback once and never retry the
   let second = session.render_frame(
     @render.RenderFrameSubmission::new(
       token=@render.FrameToken::new(surface_generation=0, sequence=1),
-      frame=stroke_frame,
+      frame=unsupported_frame,
     ),
   )
   assert_true(second.presented)

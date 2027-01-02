@@ -45,7 +45,7 @@
       "label": "Windows",
       "target": "native",
       "routeStatus": "supported",
-      "route": "sun_cpu through the MoUI host CPU-present target; internal sun_d3d12 is selected first when its bind-time probe succeeds, then sun_vulkan, then sun_gles, in order D3D12 > Vulkan > GLES > CPU. The D3D12 offscreen proof records adapter \"warp\" with boundary offscreen-warp-not-physical-desktop-L3 or a hardware adapter with offscreen-d3d12-proof-not-physical-desktop-L3, and an explicit SKIP with stage diagnostics when unavailable. The current shared 19-fixture proof contract covers 15 visual command fixtures (five fills, five strokes, and five rectangular clip/affine-transform/nested-opacity fixtures) plus DrawShadow, proof-only texture/composite, and bounded one-/two-image public DrawImage fixtures. D3D12 gate-accepts 14 fixtures (five fills, two rectangular clips, affine transform, two nested opacity/transform fixtures, DrawShadow, both bounded image fixtures, and proof-only texture/composite), while gate-rejecting the five strokes, multi-stop/conic StopsGradient brushes, and unsupported commands to one-shot CPU fallback. Historical Windows CI run 52182382860 (job 161362664626, workflow_dispatch at head 63f4a9f83f97da5c3b2875274978c7e36214e036) observed the single-image draw_image_stretch fixture on Microsoft Basic Render Driver WARP with repeat-identical checksum 10335227934734836773 and counters 1/1/5; PR CI run 52866660871 (code head d84dfb8, Windows job 163661522973, artifact 18289495653) observed both draw_image_stretch and draw_image_two_stretch repeat-identically on Microsoft Basic Render Driver WARP with checksums 10335227934734836773 and 2217747097984697381 and counters 1/1/5 and 2/2/6, matching Linux Vulkan/GLES. Historical merged-main CI run 50534867927 Windows job 155929363640 at commit f3d0b7506622a66a8ea6f0bdf5d1a69954c45c7f observed D3D12 package 12/12 and the earlier 16-feature tree's five fills, rectangular clip/transform/opacity, and proof-only texture/composite fixtures on Microsoft Basic Render Driver with repeat-identical checksums matching GLES; five stroke fixtures reported gate-rejected-cpu-fallback. Windows Vulkan package 6/6 and GLES package 7/7 compile/test passed, while their runtime smoke probes emitted loader SKIPs; Windows Vulkan and GLES runtime device evidence remains unobserved. Historical pre-rebase PR #37 CI run 50657952269 Windows job 156314066876 at code commit 0c82cbd492edaf9e7bcb0fdbbcf0a4dbd75d01b3 on old base c576cfb9825f0cc7c89a1bb74370e77d465a2a3c observed Vulkan package 13/13, GLES shim package 11/11, GPU presentation contract 11/11, D3D12 package 16/16, D3D12 smoke 2/2, and D3D12 presentation 3/3; Windows portable Vulkan/GLES runtime probes emitted exact loader SKIPs (SKIP: MoUI Vulkan whitebox skipped: Vulkan loader missing, SKIP: MoUI Vulkan proof skipped: Vulkan loader not found, SKIP: MoUI GLES whitebox skipped: GLES loader missing: system EGL/GLES backend is not compiled for this host, SKIP: MoUI GLES proof skipped: GLES loader not found), while the hidden-HWND WARP DXGI swapchain proof passed twice byte-identically under hidden-hwnd-warp-not-physical-desktop-L3 with driver warp, adapter Microsoft Basic Render Driver (vendor 0x1414, device 0x008c, feature level 11_0), API Direct3D 12 feature level 11_0, window hidden-win32-hwnd, format dxgi-bgra8-unorm, 4 presented frames, readback/repeat checksum 6107042109939097997, resize 40x24 checksum 16119681303077079437, zero fallback events, and report SHA-256 00c4dd84a4a322ed2790d530cb222bf1501bbcc7c95752f92c91d0eafde1bd7b. This virtual hidden-HWND evidence is not physical-desktop L3, hardware-adapter D3D12 evidence, or physical GPU hardware; Windows Vulkan/GLES runtime probes remained loader SKIPs with no Windows runtime device evidence and unavailable hosts report explicit SKIP. That run observed the pre-rebase tree only; PR #37 later merged as af2812dbe7091ba88bd418297c32b64d556a9c62 after final rebased head 915d74415722ac4daa990a36b8f1c1a3c9488df0 passed PR CI run 50794680033 and merged-main CI run 50950272739, carrying the final GPU presentation evidence.",
+      "route": "sun_cpu through the MoUI host CPU-present target; internal sun_d3d12 is selected first when its bind-time probe succeeds, then sun_vulkan, then sun_gles, in order D3D12 > Vulkan > GLES > CPU. The D3D12 offscreen proof records adapter \"warp\" with boundary offscreen-warp-not-physical-desktop-L3 or a hardware adapter with offscreen-d3d12-proof-not-physical-desktop-L3, and an explicit SKIP with stage diagnostics when unavailable. The current shared 19-fixture proof contract covers 15 visual command fixtures (five fills, five strokes, and five rectangular clip/affine-transform/nested-opacity fixtures) plus DrawShadow, proof-only texture/composite, and bounded one-/two-image public DrawImage fixtures. D3D12 gate-accepts all 19 shared fixtures, including exactly StrokeRect, StrokeRoundedRect, and StrokeRoundedRectBrush when the brush is solid or a two-stop linear/radial payload; multi-stop/conic StopsGradient stroke brushes and unsupported commands remain gate-rejected to one-shot CPU fallback. Fresh PR CI run 53075719699 at implementation head 60653ca328815d0311c0c5449e091a26b7d8303f (Windows job 164353507489, artifact moui-sun-windows-behavior-evidence id 18375187807, 17004 bytes) observed D3D12 package 26/26 and smoke 2/2, with all 19 shared fixtures passed repeat-identically on WARP Microsoft Basic Render Driver (vendor 0x1414, device 0x008c, feature level 11.0) under offscreen-warp-not-physical-desktop-L3. The legacy proof had 436 non-clear pixels and repeat-identical checksum 17774717492367158877; the five stroke fixtures passed with 4 probes each and exact checksum/non-clear equality to recorded Vulkan and GLES values. Historical Windows CI run 52182382860 (job 161362664626, workflow_dispatch at head 63f4a9f83f97da5c3b2875274978c7e36214e036) observed the single-image draw_image_stretch fixture on Microsoft Basic Render Driver WARP with repeat-identical checksum 10335227934734836773 and counters 1/1/5; PR CI run 52866660871 (code head d84dfb8, Windows job 163661522973, artifact 18289495653) observed both draw_image_stretch and draw_image_two_stretch repeat-identically on Microsoft Basic Render Driver WARP with checksums 10335227934734836773 and 2217747097984697381 and counters 1/1/5 and 2/2/6, matching Linux Vulkan/GLES, and run 53075719699 re-observed them with the same values. Historical merged-main CI run 50534867927 Windows job 155929363640 at commit f3d0b7506622a66a8ea6f0bdf5d1a69954c45c7f observed D3D12 package 12/12 and the earlier 16-feature tree's five fills, rectangular clip/transform/opacity, and proof-only texture/composite fixtures on Microsoft Basic Render Driver with repeat-identical checksums matching GLES; five stroke fixtures reported gate-rejected-cpu-fallback. Windows Vulkan package 6/6 and GLES package 7/7 compile/test passed, while their runtime smoke probes emitted loader SKIPs; Windows Vulkan and GLES runtime device evidence remains unobserved. Historical pre-rebase PR #37 CI run 50657952269 Windows job 156314066876 at code commit 0c82cbd492edaf9e7bcb0fdbbcf0a4dbd75d01b3 on old base c576cfb9825f0cc7c89a1bb74370e77d465a2a3c observed Vulkan package 13/13, GLES shim package 11/11, GPU presentation contract 11/11, D3D12 package 16/16, D3D12 smoke 2/2, and D3D12 presentation 3/3; Windows portable Vulkan/GLES runtime probes emitted exact loader SKIPs (SKIP: MoUI Vulkan whitebox skipped: Vulkan loader missing, SKIP: MoUI Vulkan proof skipped: Vulkan loader not found, SKIP: MoUI GLES whitebox skipped: GLES loader missing: system EGL/GLES backend is not compiled for this host, SKIP: MoUI GLES proof skipped: GLES loader not found), while the hidden-HWND WARP DXGI swapchain proof passed twice byte-identically under hidden-hwnd-warp-not-physical-desktop-L3 with driver warp, adapter Microsoft Basic Render Driver (vendor 0x1414, device 0x008c, feature level 11_0), API Direct3D 12 feature level 11_0, window hidden-win32-hwnd, format dxgi-bgra8-unorm, 4 presented frames, readback/repeat checksum 6107042109939097997, resize 40x24 checksum 16119681303077079437, zero fallback events, and report SHA-256 00c4dd84a4a322ed2790d530cb222bf1501bbcc7c95752f92c91d0eafde1bd7b. This virtual hidden-HWND evidence is not physical-desktop L3, hardware-adapter D3D12 evidence, or physical GPU hardware; Windows Vulkan/GLES runtime probes remained loader SKIPs with no Windows runtime device evidence and unavailable hosts report explicit SKIP. That run observed the pre-rebase tree only; PR #37 later merged as af2812dbe7091ba88bd418297c32b64d556a9c62 after final rebased head 915d74415722ac4daa990a36b8f1c1a3c9488df0 passed PR CI run 50794680033 and merged-main CI run 50950272739, carrying the final GPU presentation evidence. The same run's Android managed-emulator job 164353507503 failed at step 20 with ANativeWindow presentation status 4, zero presented/PixelCopy checksums, and 0x0 PixelCopy dimensions; Android runtime is an observed failure, not a pass or accepted SKIP.",
       "evidence": [
         "ci-windows",
         "backend-boundary",
@@ -60,7 +60,7 @@
       "label": "Android",
       "target": "native",
       "routeStatus": "partial",
-      "route": "AndroidHostSurface presents the shared CPU scene through a JNI ANativeWindow bridge; AndroidFontSource uses the android.text platform bridge. scripts/android/build.sh and the Android CI job compile arm64-v8a and x86_64 CPU proof artifacts and compile/link the internal GLES native object against system libEGL/libGLESv2, and the host JVM/JNI proof exercises the offscreen path. scripts/android/build-proof-apk.sh builds an installable x86_64 proof APK, and scripts/android/run-emulator-proof.sh runs the checked-in SurfaceView/JNI harness and checks ANativeWindow presentation, PixelCopy readback, checksums, and android.text metrics when an emulator boots. The GLES smoke runs host-simulated with boundary offscreen-gles-android-host-sim. Historical merged-main CI run 50534867927 Android job 155929363730 at commit f3d0b7506622a66a8ea6f0bdf5d1a69954c45c7f observed 1024/1024 host tests, GLES package 12/12 host-simulated, whitebox 7/7, both CPU ABI artifacts, host JVM/JNI checksum 2412021406753178770, host-simulated GLES legacy checksum 13094778244054615789, and APK build/verify (233966 bytes, SHA-256 51d859d4675bcabb0ab3d5ee6d9a7fb2e7734bec957f4a0dcacb5c0c9c32ca5f), then emitted an explicit KVM-permission SKIP before emulator boot; no Android runtime GPU presentation or physical-device proof is claimed. Historical pre-rebase PR #37 CI run 50657952269 Android job 156314067014 at code commit 0c82cbd492edaf9e7bcb0fdbbcf0a4dbd75d01b3 on old base c576cfb9825f0cc7c89a1bb74370e77d465a2a3c observed host tests 1024/1024, GLES package 12/12, presentation whitebox 11/11 on the host-simulated/compile-only route, device-proof gate 9/9, and a verified API-35 proof APK (SHA-256 51d859d4675bcabb0ab3d5ee6d9a7fb2e7734bec957f4a0dcacb5c0c9c32ca5f), then emitted SKIP: /dev/kvm exists but is not readable/writable by runner; KVM acceleration is unavailable to this host user before emulator boot under boundary emulator-route-level-not-physical-device-L3. That pre-rebase observation is not final-tree evidence; PR #37 later merged as af2812dbe7091ba88bd418297c32b64d556a9c62 after final rebased head 915d74415722ac4daa990a36b8f1c1a3c9488df0 passed PR CI run 50794680033 and merged-main CI run 50950272739.",
+      "route": "AndroidHostSurface presents the shared CPU scene through a JNI ANativeWindow bridge; AndroidFontSource uses the android.text platform bridge. scripts/android/build.sh and the Android CI job compile arm64-v8a and x86_64 CPU proof artifacts and compile/link the internal GLES native object against system libEGL/libGLESv2, and the host JVM/JNI proof exercises the offscreen path. scripts/android/build-proof-apk.sh builds an installable x86_64 proof APK, and scripts/android/run-emulator-proof.sh runs the checked-in SurfaceView/JNI harness and checks ANativeWindow presentation, PixelCopy readback, checksums, and android.text metrics when an emulator boots. The GLES smoke runs host-simulated with boundary offscreen-gles-android-host-sim. Fresh PR CI run 53075719699 Android job 164353507503 booted the API-35 x86_64 AVD moui-sun-proof-api35 in software TCG (-accel off, boundary android-emulator-software-tcg-not-physical-device-L3) in 474 seconds with sys.boot_completed=1 and PackageManager ready, then failed at step 20 Run the managed Android emulator proof with native ANativeWindow presentation returned status 4, presentedChecksum and pixelCopyReadbackChecksum 0 instead of expected 2412021406753178770, surfacePresentationStatus 4 instead of expected 0, and PixelCopy readback 0x0 instead of 96x64; that runtime failure is honest failure evidence, never a pass or SKIP-as-pass. Historical merged-main CI run 50534867927 Android job 155929363730 at commit f3d0b7506622a66a8ea6f0bdf5d1a69954c45c7f observed 1024/1024 host tests, GLES package 12/12 host-simulated, whitebox 7/7, both CPU ABI artifacts, host JVM/JNI checksum 2412021406753178770, host-simulated GLES legacy checksum 13094778244054615789, and APK build/verify (233966 bytes, SHA-256 51d859d4675bcabb0ab3d5ee6d9a7fb2e7734bec957f4a0dcacb5c0c9c32ca5f), then emitted an explicit KVM-permission SKIP before emulator boot; no Android runtime GPU presentation or physical-device proof is claimed. Historical pre-rebase PR #37 CI run 50657952269 Android job 156314067014 at code commit 0c82cbd492edaf9e7bcb0fdbbcf0a4dbd75d01b3 on old base c576cfb9825f0cc7c89a1bb74370e77d465a2a3c observed host tests 1024/1024, GLES package 12/12, presentation whitebox 11/11 on the host-simulated/compile-only route, device-proof gate 9/9, and a verified API-35 proof APK (SHA-256 51d859d4675bcabb0ab3d5ee6d9a7fb2e7734bec957f4a0dcacb5c0c9c32ca5f), then emitted SKIP: /dev/kvm exists but is not readable/writable by runner; KVM acceleration is unavailable to this host user before emulator boot under boundary emulator-route-level-not-physical-device-L3. That pre-rebase observation is not final-tree evidence; PR #37 later merged as af2812dbe7091ba88bd418297c32b64d556a9c62 after final rebased head 915d74415722ac4daa990a36b8f1c1a3c9488df0 passed PR CI run 50794680033 and merged-main CI run 50950272739.",
       "gap": "Historical merged-main Android CI run 50534867927 job 155929363730 built and verified the 233966-byte x86_64 API-35 proof APK, and historical pre-rebase PR #37 CI run 50657952269 job 156314067014 at code commit 0c82cbd492edaf9e7bcb0fdbbcf0a4dbd75d01b3 (old base c576cfb9825f0cc7c89a1bb74370e77d465a2a3c) re-verified APK SHA-256 51d859d4675bcabb0ab3d5ee6d9a7fb2e7734bec957f4a0dcacb5c0c9c32ca5f; both managed-emulator proofs skipped before boot because /dev/kvm exists but is not readable/writable by the runner, under boundary emulator-route-level-not-physical-device-L3. The historical pre-rebase GLES presentation whitebox 11/11 ran host-simulated/compile-only and is not Android runtime EGL window presentation. PR #37 later merged as af2812dbe7091ba88bd418297c32b64d556a9c62 after final rebased head 915d74415722ac4daa990a36b8f1c1a3c9488df0 passed PR CI run 50794680033 and merged-main CI run 50950272739; the pre-rebase run is not final-tree evidence. No ANativeWindow_lock/unlockAndPost, PixelCopy readback, baseline/presented/readback checksum match, or android.text metrics have been observed, and the 17 capability cells have not been mapped to Android-specific evidence. NDK GLES compile/link, APK build, host JVM/JNI proof, and host-simulated GLES smoke are route evidence only, not Android runtime capability evidence; the shared smoke scene is not a blanket capability claim.",
       "evidence": [
         "ci-android",
@@ -814,7 +814,7 @@
     "d3d12-proof": {
       "kind": "test",
       "ref": "tests/d3d12_smoke/main.mbt",
-      "name": "deterministic offscreen D3D12 legacy visual proof plus the shared 19-fixture pass, where five strokes gate-reject to CPU fallback and 14 fixtures gate-accept (five fills, two rectangular clips, affine transform, two nested opacity/transform fixtures, DrawShadow, both bounded public DrawImage fixtures, and proof-only texture/composite); both image fixtures were observed repeat-identically on WARP in PR CI run 52866660871 (Windows job 163661522973, artifact 18289495653). Historical merged-main Windows CI run 50534867927 observed the earlier 16-feature subset",
+      "name": "deterministic offscreen D3D12 legacy visual proof plus the shared 19-fixture pass, where all 19 shared fixtures gate-accept, including the five stroke fixtures with representative pixel probes; fresh PR CI run 53075719699 at implementation head 60653ca328815d0311c0c5449e091a26b7d8303f (Windows job 164353507489, artifact 18375187807, 17004 bytes) observed package 26/26, smoke 2/2, and all 19 shared fixtures repeat-identically on WARP under offscreen-warp-not-physical-desktop-L3, with the five stroke checksums and non-clear counts matching recorded Vulkan/GLES values; both bounded image fixtures were also observed repeat-identically in that run and PR CI run 52866660871 (Windows job 163661522973, artifact 18289495653). Historical merged-main Windows CI run 50534867927 observed the earlier 16-feature subset where five strokes gate-rejected to CPU fallback.",
       "note": "Runs on Windows when the system d3d12/dxgi/d3dcompiler loader and adapter exist; otherwise prints an explicit SKIP plus its observed stage diagnostic. Observed WARP evidence records adapter \"warp\" and boundary offscreen-warp-not-physical-desktop-L3; observed hardware-adapter evidence uses offscreen-d3d12-proof-not-physical-desktop-L3; skipped runs use offscreen-d3d12-not-run-on-host. It is not physical-desktop L3, hardware-GPU evidence, full image parity, or per-capability parity evidence; hidden-HWND WARP presentation is recorded separately in d3d12-presentation-proof."
     },
     "gpu-presentation-contract": {
@@ -1849,12 +1849,15 @@
     ],
     "documentation": "backend-boundary",
     "proofContract": "moui_sun_renderer/gpu_proof_contract",
-    "proofScene": "legacy 32x32 RGBA8 clear + red rect + blue rounded rect + red-to-blue linear gradient + green-to-black radial gradient; the current shared 19-fixture pass gate-rejects the five stroke fixtures to CPU fallback and gate-accepts 14 fixtures (five fills, two rectangular clips, affine transform, two nested opacity/transform fixtures, DrawShadow, bounded draw_image_stretch and draw_image_two_stretch, and proof-only texture/composite), plus backend-only draw_text_glyph_atlas. Both image fixtures were observed repeat-identically on WARP in PR CI run 52866660871 (Windows job 163661522973, artifact 18289495653); the single-image fixture was also observed in Windows CI run 52182382860 (job 161362664626). Historical merged-main Windows CI run 50534867927 observed the earlier 16-feature tree's accepted fill/clip/transform/opacity/texture fixtures with five strokes gate-rejected-cpu-fallback.",
+    "proofScene": "legacy 32x32 RGBA8 clear + red rect + blue rounded rect + red-to-blue linear gradient + green-to-black radial gradient; the current shared 19-fixture pass gate-accepts all 19 shared fixtures, including the five stroke fixtures with four representative probes each, plus backend-only draw_text_glyph_atlas. Fresh PR CI run 53075719699 at implementation head 60653ca328815d0311c0c5449e091a26b7d8303f (Windows job 164353507489, artifact 18375187807, 17004 bytes) observed D3D12 package 26/26 and smoke 2/2, with all 19 shared fixtures passed repeat-identically on WARP and the five stroke checksums and non-clear counts exactly matching recorded Vulkan and GLES values. Both bounded image fixtures were re-observed repeat-identically in run 53075719699 and earlier PR CI run 52866660871 (Windows job 163661522973, artifact 18289495653); the single-image fixture was also observed in Windows CI run 52182382860 (job 161362664626). Historical merged-main Windows CI run 50534867927 observed the earlier 16-feature tree's accepted fill/clip/transform/opacity/texture fixtures with five strokes gate-rejected-cpu-fallback.",
     "provenCommands": [
       "Clear",
       "FillRect",
+      "StrokeRect",
       "FillRoundedRect",
+      "StrokeRoundedRect",
       "FillRoundedRectBrush",
+      "StrokeRoundedRectBrush",
       "PushClip/PopClip",
       "PushTransform/PopTransform",
       "PushOpacity/PopOpacity",
@@ -1884,19 +1887,18 @@
       "draw_image_two_stretch",
       "draw_text_glyph_atlas"
     ],
-    "gateRejectedProofFeatures": [
-      "stroke_rect",
-      "stroke_rounded_rect",
-      "stroke_rounded_rect_brush_solid",
-      "stroke_rounded_rect_brush_linear",
-      "stroke_rounded_rect_brush_radial"
-    ],
+    "gateRejectedProofFeatures": [],
     "gateAcceptedProofFeatures": [
       "fill_rect",
       "fill_rounded_rect",
       "fill_rounded_rect_brush_solid",
       "fill_rounded_rect_brush_linear",
       "fill_rounded_rect_brush_radial",
+      "stroke_rect",
+      "stroke_rounded_rect",
+      "stroke_rounded_rect_brush_solid",
+      "stroke_rounded_rect_brush_linear",
+      "stroke_rounded_rect_brush_radial",
       "rect_clip",
       "clip_under_transform",
       "affine_transform",
@@ -1914,9 +1916,6 @@
     ],
     "gateRejectedCommands": [
       "StopsGradient multi-stop/conic brushes (FillRoundedRectBrush/StrokeRoundedRectBrush)",
-      "StrokeRect",
-      "StrokeRoundedRect",
-      "StrokeRoundedRectBrush",
       "DrawText beyond a single run on one atlas page (multiple runs/pages, shaping, emoji/colour glyphs)",
       "DrawPath",
       "DrawShaderEffect",
@@ -1928,7 +1927,7 @@
       "more than two DrawImage runs per frame, duplicate/identical or missing/undecodable sources, and malformed image wire records",
       "platform views and overlays"
     ],
-    "textureComposite": "Backend-native RGBA8 upload and alpha composite plus a rectangular-clipped proof case are implemented behind the internal proof API and share the backend-neutral fixture. Historical merged-main Windows CI run 50534867927 observed `texture_composite` at 576 non-clear pixels with repeat-identical FNV-1a64 checksum 3401767597111936805, matching GLES. Bounded public DrawImage is now implemented over the visual subset: one run decodes to tightly packed RGBA8 and uploads one texture through the unchanged single-image path (shared draw_image_stretch, observed on WARP in Windows CI run 52182382860, job 161362664626, at 256 non-clear pixels, checksum 10335227934734836773, counters 1/1/5), while two distinct runs lower into explicit texture slots 0 and 1 and draw each with its own binding (shared draw_image_two_stretch, 384 non-clear pixels, checksum 2217747097984697381, counters 2/2/6, observed on local llvmpipe Vulkan and GLES and repeat-identically on Windows WARP in PR CI run 52866660871, Windows job 163661522973, artifact 18289495653). There is no atlas/cache lifecycle, async delivery, or transformed texture proof; more than two images, duplicate/identical or missing/undecodable sources, unsupported commands, host-owned pixels/overlays, and malformed wire payloads fail closed to the one-shot CPU fallback.",
+    "textureComposite": "Backend-native RGBA8 upload and alpha composite plus a rectangular-clipped proof case are implemented behind the internal proof API and share the backend-neutral fixture. Historical merged-main Windows CI run 50534867927 observed `texture_composite` at 576 non-clear pixels with repeat-identical FNV-1a64 checksum 3401767597111936805, matching GLES; fresh PR CI run 53075719699 re-observed the same 576 non-clear pixels and checksum repeat-identically on WARP. Bounded public DrawImage is now implemented over the visual subset: one run decodes to tightly packed RGBA8 and uploads one texture through the unchanged single-image path (shared draw_image_stretch, observed on WARP in Windows CI run 52182382860, job 161362664626, at 256 non-clear pixels, checksum 10335227934734836773, counters 1/1/5), while two distinct runs lower into explicit texture slots 0 and 1 and draw each with its own binding (shared draw_image_two_stretch, 384 non-clear pixels, checksum 2217747097984697381, counters 2/2/6, observed on local llvmpipe Vulkan and GLES and repeat-identically on Windows WARP in PR CI run 52866660871, Windows job 163661522973, artifact 18289495653, and again in run 53075719699). There is no atlas/cache lifecycle, async delivery, or transformed texture proof; more than two images, duplicate/identical or missing/undecodable sources, unsupported commands, host-owned pixels/overlays, and malformed wire payloads fail closed to the one-shot CPU fallback.",
     "localHostStageDiagnostic": "On this Linux host D3D12 compiles the portable shim and reports SKIP: D3D12 loader or shader compiler missing: D3D12 loader missing (portable shim), with boundary offscreen-d3d12-not-run-on-host.",
     "evidenceBoundaries": [
       "offscreen-warp-not-physical-desktop-L3",
@@ -1942,6 +1941,189 @@
     "checksumPolicy": "The wrapper requires two byte-identical renders and equal FNV-1a64 checksums when D3D12 is available; no adapter-specific checksum is treated as a cross-driver golden, malformed output fails, and an unavailable loader/compiler/adapter is an explicit SKIP.",
     "fallback": "A missing loader/compiler/adapter probes to CPU with a distinct D3D12 loader-missing or probe-failed reason. A bound D3D12 session pairs a pre-bound CPU companion; unsupported commands, failed submission, or injected context loss activate CPU once with a full repaint and never retry D3D12 per frame.",
     "observedWindowsRun": {
+      "status": "passed",
+      "observedAt": "2027-01-01T02:30:53Z",
+      "runCreatedAt": "2027-01-01T02:26:20Z",
+      "runCompletedAt": "2027-01-01T02:41:36Z",
+      "headSha": "60653ca328815d0311c0c5449e091a26b7d8303f",
+      "workflow": "MoUI-Sun CI",
+      "runId": 53075719699,
+      "jobId": 164353507489,
+      "runUrl": "https://github.com/moui-mbt/moui_sun/actions/runs/53075719699",
+      "jobUrl": "https://github.com/moui-mbt/moui_sun/actions/runs/53075719699/job/164353507489",
+      "pullRequest": "https://github.com/moui-mbt/moui_sun/pull/165",
+      "runConclusion": "failure",
+      "jobConclusion": "success",
+      "artifact": {
+        "id": 18375187807,
+        "name": "moui-sun-windows-behavior-evidence",
+        "sizeBytes": 17004,
+        "createdAt": "2027-01-01T02:30:53Z"
+      },
+      "steps": {
+        "smoke": {
+          "number": 32,
+          "name": "Run D3D12 proof smoke",
+          "conclusion": "success"
+        },
+        "upload": {
+          "number": 34,
+          "name": "Upload Windows behavior evidence",
+          "conclusion": "success"
+        }
+      },
+      "packageTests": {
+        "passed": 26,
+        "total": 26
+      },
+      "d3d12SmokeTests": {
+        "passed": 2,
+        "total": 2
+      },
+      "windowsSmokeChecks": {
+        "passed": 13,
+        "total": 13
+      },
+      "adapter": "warp",
+      "device": "Microsoft Basic Render Driver",
+      "vendor": "0x1414",
+      "deviceId": "0x008c",
+      "featureLevel": "11.0",
+      "evidenceBoundary": "offscreen-warp-not-physical-desktop-L3",
+      "nonClearPixelCount": 436,
+      "fnv1a64": "17774717492367158877",
+      "repeatFnv1a64": "17774717492367158877",
+      "repeatBytesIdentical": true,
+      "sharedFeatureChecksums": {
+        "fill_rect": {
+          "nonClearPixelCount": 768,
+          "fnv1a64": "12978895037403401509",
+          "repeatIdentical": true,
+          "repeatStable": true
+        },
+        "fill_rounded_rect": {
+          "nonClearPixelCount": 1508,
+          "fnv1a64": "13652858489054673205",
+          "repeatIdentical": true,
+          "repeatStable": true
+        },
+        "fill_rounded_rect_brush_solid": {
+          "nonClearPixelCount": 1532,
+          "fnv1a64": "15691854328800413045",
+          "repeatIdentical": true,
+          "repeatStable": true
+        },
+        "fill_rounded_rect_brush_linear": {
+          "nonClearPixelCount": 1532,
+          "fnv1a64": "1682456214642459525",
+          "repeatIdentical": true,
+          "repeatStable": true
+        },
+        "fill_rounded_rect_brush_radial": {
+          "nonClearPixelCount": 2212,
+          "fnv1a64": "14464875307411799413",
+          "repeatIdentical": true,
+          "repeatStable": true
+        },
+        "stroke_rect": {
+          "nonClearPixelCount": 816,
+          "fnv1a64": "2479298538802297477",
+          "repeatIdentical": true,
+          "repeatStable": true,
+          "probeCount": 4
+        },
+        "stroke_rounded_rect": {
+          "nonClearPixelCount": 664,
+          "fnv1a64": "17467140342602808685",
+          "repeatIdentical": true,
+          "repeatStable": true,
+          "probeCount": 4
+        },
+        "stroke_rounded_rect_brush_solid": {
+          "nonClearPixelCount": 832,
+          "fnv1a64": "9000933066968507829",
+          "repeatIdentical": true,
+          "repeatStable": true,
+          "probeCount": 4
+        },
+        "stroke_rounded_rect_brush_linear": {
+          "nonClearPixelCount": 832,
+          "fnv1a64": "587507862511133733",
+          "repeatIdentical": true,
+          "repeatStable": true,
+          "probeCount": 4
+        },
+        "stroke_rounded_rect_brush_radial": {
+          "nonClearPixelCount": 520,
+          "fnv1a64": "60727741960030949",
+          "repeatIdentical": true,
+          "repeatStable": true,
+          "probeCount": 4
+        },
+        "rect_clip": {
+          "nonClearPixelCount": 464,
+          "fnv1a64": "8862070000121828677",
+          "repeatIdentical": true,
+          "repeatStable": true
+        },
+        "clip_under_transform": {
+          "nonClearPixelCount": 256,
+          "fnv1a64": "1585335430420306213",
+          "repeatIdentical": true,
+          "repeatStable": true
+        },
+        "affine_transform": {
+          "nonClearPixelCount": 356,
+          "fnv1a64": "5184763998884319957",
+          "repeatIdentical": true,
+          "repeatStable": true
+        },
+        "opacity_nested": {
+          "nonClearPixelCount": 320,
+          "fnv1a64": "2144255168924884389",
+          "repeatIdentical": true,
+          "repeatStable": true
+        },
+        "nested_opacity_transform": {
+          "nonClearPixelCount": 384,
+          "fnv1a64": "11231559444091368085",
+          "repeatIdentical": true,
+          "repeatStable": true
+        },
+        "shadow": {
+          "nonClearPixelCount": 2552,
+          "fnv1a64": "6308079139726771413",
+          "repeatIdentical": true,
+          "repeatStable": true
+        },
+        "draw_image_stretch": {
+          "nonClearPixelCount": 256,
+          "fnv1a64": "10335227934734836773",
+          "repeatIdentical": true,
+          "repeatStable": true,
+          "imageCount": 1,
+          "slotCount": 1,
+          "probeCount": 5
+        },
+        "draw_image_two_stretch": {
+          "nonClearPixelCount": 384,
+          "fnv1a64": "2217747097984697381",
+          "repeatIdentical": true,
+          "repeatStable": true,
+          "imageCount": 2,
+          "slotCount": 2,
+          "probeCount": 6
+        },
+        "texture_composite": {
+          "nonClearPixelCount": 576,
+          "fnv1a64": "3401767597111936805",
+          "repeatIdentical": true,
+          "repeatStable": true
+        }
+      }
+    },
+    "historicalObservedWindowsRun": {
+      "scope": "historical-merged-main-not-current-tree",
       "status": "passed",
       "observedAt": "2026-12-19T20:22:49Z",
       "headSha": "f3d0b7506622a66a8ea6f0bdf5d1a69954c45c7f",
@@ -2083,10 +2265,10 @@
       "Windows D3D12 physical-desktop L3 or real-display presentation (hidden-HWND WARP virtual-window proof is recorded separately in presentationObservation)",
       "Windows D3D12 hardware-adapter runtime proof beyond WARP",
       "D3D12 rotated/skewed/non-uniform transforms, layer-group opacity, self-overlap opacity, and transformed texture draws",
-      "D3D12 text beyond the bounded single-DrawText single-atlas-page proof (full shaping, emoji/colour glyphs, multi-run, multi-page), images beyond the bounded two-image public DrawImage frame, atlas/cache lifecycle, async delivery, transformed texture draws, paths/layers/filters over images, path, layer, filter, shader-effect, rounded/path-clip, platform-view, and overlay passes; strokes and multi-stop/conic StopsGradient brushes are gate-rejected to CPU",
+      "D3D12 text beyond the bounded single-DrawText single-atlas-page proof (full shaping, emoji/colour glyphs, multi-run, multi-page), images beyond the bounded two-image public DrawImage frame, atlas/cache lifecycle, async delivery, transformed texture draws, paths/layers/filters over images, path, layer, filter, shader-effect, rounded/path-clip, platform-view, and overlay passes remain unproven; multi-stop/conic StopsGradient fill/stroke brushes, and stroke coverage beyond the five shared fixtures, are gate-rejected to CPU",
       "cross-driver pixel parity against the CPU renderer"
     ],
-    "singleImage": "A bounded public DrawImage frame carries one or two distinct decoded RGBA8 images (PNG/BMP/JPEG) over the visual subset. One run decodes to tightly packed RGBA8 and lowers through the unchanged single-texture wire to one native upload, keeping the single-image scene byte-identical; D3D12 gates the shared draw_image_stretch fixture, which was observed repeat-identically on WARP in Windows CI run 52182382860 (job 161362664626) at 256 non-clear pixels, FNV-1a64 checksum 10335227934734836773, and counters 1/1/5. Two distinct runs resolve in command order into explicit texture slots 0 and 1, with placement/fit/crop, clip, opacity, and transform scope semantics preserved and each run bound to its own texture; D3D12 gates the shared draw_image_two_stretch fixture (384 non-clear pixels, checksum 2217747097984697381, counters 2/2/6, with probes covering overlapping placement, clip, half opacity, and clear pixels), which was observed repeat-identically on Windows WARP in PR CI run 52866660871, Windows job 163661522973, artifact 18289495653, matching Linux llvmpipe Vulkan and GLES. This Linux host's portable shim reports SKIP: D3D12 loader or shader compiler missing: D3D12 loader missing (portable shim). More than two image runs, duplicate/identical or missing/undecodable sources, invalid dimensions/strides/decoded bytes, mismatched slot/record ordering, unsupported commands or brush/blend/transform/fit outside the visual subset, host-owned pixels or overlays, and malformed wire payloads take the unchanged one-shot CPU fallback. Native validation rejects invalid slot indices, overlapping slot ownership, out-of-range vertex/texture references, and unknown pipelines before pixel write. Remaining absence: atlas/cache lifecycle, async delivery, transformed texture draws, paths/layers/filters over images, more than two images, full image parity, hardware GPU, physical-desktop L3, and measured presentMs; the internal texture_composite proof path remains available.",
+    "singleImage": "A bounded public DrawImage frame carries one or two distinct decoded RGBA8 images (PNG/BMP/JPEG) over the visual subset. One run decodes to tightly packed RGBA8 and lowers through the unchanged single-texture wire to one native upload, keeping the single-image scene byte-identical; D3D12 gates the shared draw_image_stretch fixture, which was observed repeat-identically on WARP in Windows CI run 52182382860 (job 161362664626) at 256 non-clear pixels, FNV-1a64 checksum 10335227934734836773, and counters 1/1/5. Two distinct runs resolve in command order into explicit texture slots 0 and 1, with placement/fit/crop, clip, opacity, and transform scope semantics preserved and each run bound to its own texture; D3D12 gates the shared draw_image_two_stretch fixture (384 non-clear pixels, checksum 2217747097984697381, counters 2/2/6, with probes covering overlapping placement, clip, half opacity, and clear pixels), which was observed repeat-identically on Windows WARP in PR CI run 52866660871, Windows job 163661522973, artifact 18289495653, matching Linux llvmpipe Vulkan and GLES; fresh PR CI run 53075719699 (Windows job 164353507489, artifact 18375187807) re-observed both fixtures with the same values. This Linux host's portable shim reports SKIP: D3D12 loader or shader compiler missing: D3D12 loader missing (portable shim). More than two image runs, duplicate/identical or missing/undecodable sources, invalid dimensions/strides/decoded bytes, mismatched slot/record ordering, unsupported commands or brush/blend/transform/fit outside the visual subset, host-owned pixels or overlays, and malformed wire payloads take the unchanged one-shot CPU fallback. Native validation rejects invalid slot indices, overlapping slot ownership, out-of-range vertex/texture references, and unknown pipelines before pixel write. Remaining absence: atlas/cache lifecycle, async delivery, transformed texture draws, paths/layers/filters over images, more than two images, full image parity, hardware GPU, physical-desktop L3, and measured presentMs; the internal texture_composite proof path remains available.",
     "singleText": "A single DrawText run over the visual subset is laid out and rasterized by the injected text engine into one 1024x1024 RGBA8 coverage atlas page and lowered through the shared text wire into pipeline-1 glyph quads; the shared draw_text_glyph_atlas fixture proves ink placement, clip scissor and vertex opacity with repeat-identical FNV-1a64 checksums when a D3D12 adapter is present. A second run, an image run, layers, filters, or a run the engine cannot lay out or rasterize onto page 0 takes the one-shot CPU fallback. There is no full shaping, emoji/colour glyph support, multi-run or multi-page text, atlas/cache lifecycle, CPU parity, physical-desktop L3, or physical GPU hardware evidence; Windows WARP runtime evidence for this fixture was observed in CI run 52182382860, job 161362664626, with repeat-identical FNV-1a64 checksum 6611460756659092933, 24 non-clear pixels, the clip/opacity proof, and 23/23 D3D12 tests.",
     "singleShadow": "A single `DrawShadow` over the visual subset is lowered by the shared wire to one mode-2 quad grown by 3*sigma + spread, and the HLSL visual shader evaluates the Gaussian tail over the inner rounded-rect distance field; the shared `shadow` fixture proves the profile (near-saturated inside, about half-covered at the shape edge, a faint one-sigma tail, nearly clear three sigma out) at 64x64 with repeat-identical FNV-1a64 checksums when a D3D12 adapter is present. Remaining: offset/spread sweep, rotated/skewed/non-uniform-scale shadows, CPU parity, and hardware GPU evidence."
   },

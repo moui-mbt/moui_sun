@@ -243,23 +243,31 @@ CI flow neither requires nor uses a sibling checkout. Run
 `node scripts/check-sibling-mo-ui.mjs --require-pinned` before any
 sibling-based blocking comparison.
 
-Fresh main CI run `50534867927` (Windows job `155929363640` at commit
-`f3d0b75`) observed `12/12` D3D12 package tests and a passing offscreen D3D12
-WARP run on `Microsoft Basic Render Driver` (vendor `0x1414`, device
-`0x008c`), feature level `11.0`. The legacy proof had 436 non-clear pixels and
-repeat renders at FNV-1a64 checksum `17774717492367158877`; all 11 accepted
-shared fill/clip/transform/opacity/proof-only texture scenes were
-repeat-identical and matched GLES checksums, while five stroke fixtures
-reported `gate-rejected-cpu-fallback`. Windows Vulkan and Windows GLES runtime
-probes reported `SKIP` because loaders were missing; the exact observed lines
-include `SKIP: MoUI Vulkan proof skipped: Vulkan loader not found` and
+Fresh main CI run `53075719699` at implementation head `60653ca` (Windows job
+`164353507489`, artifact `moui-sun-windows-behavior-evidence` id `18375187807`,
+17004 bytes) observed `26/26` D3D12 package tests, `2/2` D3D12 smoke tests,
+and `13/13` Windows smoke checks on `Microsoft Basic Render Driver` (vendor
+`0x1414`, device `0x008c`), feature level `11.0`. The legacy proof had 436
+non-clear pixels and repeat renders at FNV-1a64 checksum
+`17774717492367158877`; all 19 shared fixtures passed repeat-identically,
+including the five stroke fixtures with four pixel probes each, whose
+checksums and non-clear counts exactly matched recorded Vulkan and GLES
+values. Historical merged-main CI run `50534867927` (Windows job
+`155929363640` at commit `f3d0b75`) observed `12/12` D3D12 package tests and
+the earlier 16-feature tree's 11 accepted shared scenes repeat-identical,
+while its five stroke fixtures reported `gate-rejected-cpu-fallback`. Windows
+Vulkan and Windows GLES runtime probes reported `SKIP` because loaders were
+missing; the exact observed lines include
+`SKIP: MoUI Vulkan proof skipped: Vulkan loader not found` and
 `SKIP: MoUI GLES whitebox skipped: GLES loader missing: system EGL/GLES backend is not compiled for this host`,
 alongside whitebox, shared-proof, and provider-hybrid loader-not-found `SKIP:`
-lines. Its boundary is
-`offscreen-warp-not-physical-desktop-L3`: this is offscreen runtime evidence,
-not physical-desktop L3, hardware-adapter runtime evidence, or presentation
-evidence; unavailable hosts remain explicit `SKIP`. The historical offscreen
-boundary remains separate from the candidate presentation observation and does
+lines. The fresh run's overall conclusion was `failure` because Android job
+`164353507503` step 20 returned `ANativeWindow` status `4` with zero
+presented/PixelCopy checksums and `0x0` readback; that Android runtime failure
+is recorded honestly and is not a pass or SKIP-as-pass. The offscreen boundary
+is `offscreen-warp-not-physical-desktop-L3`: this is software-adapter offscreen
+runtime evidence, not physical-desktop L3, hardware-adapter runtime evidence,
+or presentation evidence; unavailable hosts remain explicit `SKIP`. It does
 not promote GPU capability.
 
 A separate bounded WebGPU capability probe (`scripts/run-wasm-webgpu-probe.mjs`

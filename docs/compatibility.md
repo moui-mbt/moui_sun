@@ -296,52 +296,60 @@ hardware. That observation belongs to the pre-rebase tree; final PR #37
 evidence is rebased head `915d744` CI run `50794680033`, merge commit
 `af2812d`, and merged-main CI run `50950272739`.
 
-The command gate accepts `Clear`, `FillRect`, `FillRoundedRect`,
-`FillRoundedRectBrush` with solid or two-stop linear/radial payloads,
-`DrawShadow`, bounded one- or two-image public `DrawImage` frames, and the
-rectangular clip/transform/opacity scope stack; it rejects strokes and
-`StopsGradient` multi-stop/conic brushes, and routes images beyond two,
-duplicate/identical or missing/undecodable sources, text, paths, layers,
-retained layers, filters, shader effects, rounded/path clips, malformed wire
-records, and other unsupported commands to the one-shot CPU companion. The
-current gate audits 19 shared fixtures (the five fills,
-rectangular clip/transform/opacity, `shadow`, bounded `draw_image_stretch` and
-`draw_image_two_stretch`, and the internal proof-only RGBA8 texture/composite
-path), while reporting the five stroke fixtures as gate-rejected CPU fallback.
-Historical Windows WARP run `50534867927` observed the earlier 16-feature
-subset; the single-image fixture was later observed on WARP in Windows CI run
-`52182382860`, job `161362664626`. PR CI run `52866660871` (code head
-`d84dfb8`, Windows job `163661522973`, artifact `18289495653`) observed both
-`draw_image_stretch` and `draw_image_two_stretch` repeat-identically on
-`Microsoft Basic Render Driver` WARP with checksums `10335227934734836773`
-and `2217747097984697381` and counters `1/1/5` and `2/2/6`, matching Linux
-llvmpipe Vulkan and GLES. A frame carrying platform views or runtime overlay
-bounds is rejected by the frame gate. The capability catalog reports Rect,
-RoundedRect, and Gradient as supported for D3D12; Clip, Transform, Opacity, and
-Image are partial, and the remainder are explicit gaps.
+The command gate accepts `Clear`, `FillRect`, `StrokeRect`, `FillRoundedRect`,
+`StrokeRoundedRect`, `FillRoundedRectBrush`, and `StrokeRoundedRectBrush` with
+solid or two-stop linear/radial brush payloads only, `DrawShadow`, bounded one-
+or two-image public `DrawImage` frames, bounded single-run/one-atlas-page
+`DrawText`, and the rectangular clip/transform/opacity scope stack. It rejects
+`StopsGradient` multi-stop/conic fill and stroke brushes; images beyond two,
+duplicate/identical or missing/undecodable sources, multiple text runs/pages or
+broader shaping/emoji, paths, layers, retained layers, filters, shader effects,
+rounded/path clips, malformed wire records, and other unsupported commands
+route to the one-shot CPU companion. A frame carrying platform views or runtime
+overlay bounds is rejected by the frame gate. The current gate audits 19 shared
+fixtures, including all five stroke fixtures, and accepts them exactly under
+the solid/two-stop brush rule. Current-tree PR CI run `53075719699` observed
+all 19 fixtures `passed` and repeat-identical on WARP; historical Windows WARP
+run `50534867927` observed the earlier 16-feature subset, where five strokes
+were `gate-rejected-cpu-fallback`. The capability catalog reports Rect,
+RoundedRect, and Gradient as supported for D3D12; Clip, Transform, Opacity,
+Image, Text, and Shadow are partial, and the remainder are explicit gaps.
 
 The deterministic proof reuses the shared 76-byte visual wire geometry and
 verifies clear, axis-aligned rect, rounded rect, two-stop linear gradient, and
 two-stop radial gradient pixels on a 32x32 scene. It also consumes the shared
-19 backend-neutral fixtures (15 visual fixtures, `shadow`, bounded
+19 backend-neutral fixtures (15 visual fixtures, including five fills and five
+strokes, rectangular clip/transform/opacity, `shadow`, bounded
 `draw_image_stretch` and `draw_image_two_stretch`, and proof-only texture/
-composite). On the historical 16-feature tree, the five fills, rectangular
-clip/transform/opacity, and proof-only texture scenes passed on merged-main CI
-run `50534867927` (job `155929363640`, commit `f3d0b75`) with
-repeat-identical checksums matching GLES, while the five strokes reported
-`gate-rejected-cpu-fallback`. In the current tree, `draw_image_stretch` was
-observed repeat-identically on WARP in Windows CI run `52182382860`, job
-`161362664626` (256 non-clear pixels, checksum `10335227934734836773`, counters
-`1/1/5`), and `draw_image_two_stretch` was observed repeat-identically in PR CI
-run `52866660871`, Windows job `163661522973`, artifact `18289495653` (384
-non-clear pixels, checksum `2217747097984697381`, counters `2/2/6`), matching
-Linux llvmpipe Vulkan/GLES. On this Linux host the D3D12
-portable shim reports `SKIP: D3D12 loader or shader compiler missing: D3D12
-loader missing (portable shim)`; no proof pixels are fabricated. Pre-device
-tests prove the gate, bounded image count, malformed wire records, and
-invalid-size rejection. The Windows smoke renders twice and
-requires byte-identical pixels and equal FNV-1a64 checksums when D3D12 is
-available. `scripts/run-d3d12-smoke.mjs` writes
+composite) plus backend-only bounded single-run text. Shared stroke lowering
+uses `metal_mode_stroke = 1.0` with the mode in `box.w`, rounded-rect radius in
+`box.z`, and stroke width in `edge.x`; the D3D12 cbuffer and HLSL `mode > 0.5`
+path consume those fields and subtract the inner rounded-box distance field
+from the outer field, matching the Vulkan stroke path. No native wire/HLSL
+change was required.
+
+Current-tree PR CI run `53075719699` observed the legacy proof (436 non-clear
+pixels, checksum `17774717492367158877`) and all 19 shared fixtures
+repeat-identically on WARP. Each stroke recorded four representative pixel
+probes, repeat-stable flags, and byte-identical checksums:
+`stroke_rect` 816 / `2479298538802297477`, `stroke_rounded_rect` 664 /
+`17467140342602808685`, `stroke_rounded_rect_brush_solid` 832 /
+`9000933066968507829`, `stroke_rounded_rect_brush_linear` 832 /
+`587507862511133733`, and `stroke_rounded_rect_brush_radial` 520 /
+`60727741960030949`. Those five checksums and non-clear counts exactly match
+the recorded Vulkan and GLES shared fixture values. The historical 16-feature
+tree passed its five fills, rectangular clip/transform/opacity, and proof-only
+texture scenes on merged-main CI run `50534867927`, while its five strokes
+reported `gate-rejected-cpu-fallback`.
+
+On this Linux host the D3D12 portable shim reports
+`SKIP: D3D12 loader or shader compiler missing: D3D12 loader missing (portable shim)`
+with boundary `offscreen-d3d12-not-run-on-host`; no proof pixels are fabricated.
+Pre-device tests prove the gate, positive stroke acceptance, unsupported brush
+and command rejection, bounded image/text counts, malformed wire records, and
+invalid-size rejection. The Windows smoke renders twice and requires
+byte-identical pixels, equal FNV-1a64 checksums, repeat-stable flags, and pixel
+probes when D3D12 is available. `scripts/run-d3d12-smoke.mjs` writes
 `artifacts/d3d12-smoke/report.json`; an observed WARP run uses boundary
 `offscreen-warp-not-physical-desktop-L3`, a hardware-adapter run uses
 `offscreen-d3d12-proof-not-physical-desktop-L3`, and a skipped run uses
@@ -349,23 +357,31 @@ available. `scripts/run-d3d12-smoke.mjs` writes
 runtime evidence for this subset and must say so; that offscreen run does not
 prove physical-desktop L3 or native-window presentation. The hidden-HWND
 swapchain route is separately evidenced under
-`hidden-hwnd-warp-not-physical-desktop-L3`. A host
-without a system loader/compiler/adapter prints an explicit `SKIP:` and never
-reports a pass; malformed output or a checksum mismatch fails. On this Linux
-host the portable shim reports
-`SKIP: D3D12 loader or shader compiler missing: D3D12 loader missing (portable shim)`.
+`hidden-hwnd-warp-not-physical-desktop-L3`. Malformed or contradictory output
+or a checksum mismatch fails.
 
-Observed Windows CI evidence: historical merged-main CI run `50534867927` (Windows job
-`155929363640`, commit `f3d0b75`) passed `12/12` D3D12 package tests and the
-D3D12 proof with
-`adapter: "warp"`, device `Microsoft Basic Render Driver` (vendor `0x1414`,
-device `0x008c`), feature level `11.0`. The legacy proof had 436 non-clear
-pixels and repeat renders at FNV-1a64 checksum `17774717492367158877`; all 11
-accepted shared fill/clip/transform/opacity/proof-only texture scenes were
-repeat-identical and matched GLES checksums, while five stroke
-fixtures reported `gate-rejected-cpu-fallback`. An earlier run `50485046515`
-observed the legacy proof only. Windows Vulkan and Windows GLES runtime probes
-emitted explicit loader `SKIP:` lines:
+Observed Windows CI evidence: current-tree PR CI run `53075719699` (Windows job
+`164353507489`, head `60653ca328815d0311c0c5449e091a26b7d8303f`, artifact
+`moui-sun-windows-behavior-evidence` id `18375187807`, 17004 bytes, created
+`2027-01-01T02:30:53Z`) passed `26/26` D3D12 package tests, `2/2` D3D12 smoke
+tests, and `13/13` Windows smoke checks with `adapter: "warp"`, device
+`Microsoft Basic Render Driver` (vendor `0x1414`, device `0x008c`), feature
+level `11.0`. The legacy proof had 436 non-clear pixels and repeat renders at
+FNV-1a64 checksum `17774717492367158877`; all 19 shared fixtures, including
+the five strokes, passed repeat-identically and the five stroke checksums/non-
+clear counts exactly matched Vulkan/GLES. The overall run failed because
+Android job `164353507503` step 20 booted software-TCG (`474` seconds) and then
+failed managed presentation with status `4`, checksums `0` versus expected
+`2412021406753178770`, and PixelCopy dimensions `0x0` versus `96x64` under
+`android-emulator-software-tcg-not-physical-device-L3`; this Android runtime
+failure is recorded honestly, never as a pass or SKIP-as-pass.
+
+Historical merged-main CI run `50534867927` (Windows job `155929363640`,
+commit `f3d0b75`) passed `12/12` D3D12 package tests, legacy checksum
+`17774717492367158877`, and 11 accepted shared scenes repeat-identical matching
+GLES, while five stroke fixtures reported `gate-rejected-cpu-fallback`. An
+earlier run `50485046515` observed the legacy proof only. Windows Vulkan and
+Windows GLES runtime probes emitted explicit loader `SKIP:` lines:
 `SKIP: MoUI Vulkan whitebox skipped: Vulkan loader missing`,
 `SKIP: MoUI Vulkan proof skipped: Vulkan loader not found`,
 `SKIP: MoUI Vulkan whitebox shared proof skipped: Vulkan loader not found`,
