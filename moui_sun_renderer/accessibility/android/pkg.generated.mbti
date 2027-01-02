@@ -1,0 +1,75 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "wzzc-dev/moui_sun_renderer/accessibility/android"
+
+import {
+  "moonbitlang/core/debug",
+  "wzzc-dev/moui_sun_renderer/accessibility",
+  "wzzc-dev/moui_sun_renderer/accessibility/host_engine",
+}
+
+// Values
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) enum AndroidAccessibilityAvailability {
+  NativeReady
+  DeterministicSeam
+  RuntimeUnavailable
+  PortableFallback
+  Disposed
+}
+pub fn AndroidAccessibilityAvailability::label(Self) -> String
+
+#derive(Eq, @debug.Debug)
+pub(all) struct AndroidAccessibilityCleanupObservation {
+  code : Int32
+  json : String
+}
+
+pub struct AndroidAccessibilityHost {
+  mut engine : UInt64
+  mut native_handle : UInt64
+  mut availability : AndroidAccessibilityAvailability
+  mut reason : String
+  mut disposed : Bool
+  mut published_revision : Int32
+  mut published_tree : @accessibility.AccessibilityTree?
+}
+pub fn AndroidAccessibilityHost::announcements(Self) -> Array[@accessibility.AccessibilityAnnouncement]
+pub fn AndroidAccessibilityHost::attach_view(Self, UInt64) -> Result[Unit, @accessibility.AccessibilityHostError]
+pub fn AndroidAccessibilityHost::availability(Self) -> AndroidAccessibilityAvailability
+pub fn AndroidAccessibilityHost::cleanup_state(Self, UInt64) -> AndroidAccessibilityCleanupObservation
+pub fn AndroidAccessibilityHost::deterministic() -> Self
+pub fn AndroidAccessibilityHost::dispose(Self) -> Unit
+pub fn AndroidAccessibilityHost::engine_handle(Self) -> UInt64
+pub fn AndroidAccessibilityHost::focus_requests(Self) -> Array[@accessibility.AccessibilityFocusRequest]
+pub fn AndroidAccessibilityHost::native_handle(Self) -> UInt64
+pub fn AndroidAccessibilityHost::new() -> Self
+pub fn AndroidAccessibilityHost::observe_runtime(Self, UInt64) -> AndroidAccessibilityRuntimeObservation
+pub fn AndroidAccessibilityHost::probe(Self) -> AndroidAccessibilityProbe
+pub fn AndroidAccessibilityHost::published_node_ids(Self) -> Array[String]
+pub fn AndroidAccessibilityHost::published_revision(Self) -> Int32
+pub fn AndroidAccessibilityHost::published_tree(Self) -> @accessibility.AccessibilityTree?
+pub fn AndroidAccessibilityHost::queued_actions(Self) -> Array[@accessibility.AccessibilityPlatformActionRequest]
+pub fn AndroidAccessibilityHost::reason(Self) -> String
+pub fn AndroidAccessibilityHost::runtime_unavailable_reason(Self, String) -> String
+pub fn AndroidAccessibilityHost::stats(Self) -> @host_engine.AccessibilityEngineStats
+pub impl @accessibility.AccessibilityHost for AndroidAccessibilityHost
+
+#derive(Eq, @debug.Debug)
+pub(all) struct AndroidAccessibilityProbe {
+  availability : AndroidAccessibilityAvailability
+  reason : String
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct AndroidAccessibilityRuntimeObservation {
+  code : Int32
+  json : String
+}
+
+// Type aliases
+
+// Traits

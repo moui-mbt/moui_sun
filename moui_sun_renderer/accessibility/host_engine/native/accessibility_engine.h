@@ -25,6 +25,12 @@ extern "C" {
 #define MOUI_A11Y_PLATFORM_WINDOWS 2
 #define MOUI_A11Y_PLATFORM_LINUX 3
 #define MOUI_A11Y_PLATFORM_IOS 4
+#define MOUI_A11Y_PLATFORM_ANDROID 5
+
+/* Android action codes that honestly carry the bounded engine actions. */
+#define MOUI_A11Y_ANDROID_ACTION_CLICK 16
+#define MOUI_A11Y_ANDROID_ACTION_ACCESSIBILITY_FOCUS 64
+#define MOUI_A11Y_ANDROID_ACTION_SET_TEXT 2097152
 
 /* Canonical role codes, matching AccessibilityRole in pre-order of role.mbt. */
 #define MOUI_A11Y_ROLE_BUTTON 0
@@ -228,8 +234,11 @@ const char *moui_a11y_core_macos_role(int32_t role);
 int32_t moui_a11y_core_windows_control_type(int32_t role);
 int32_t moui_a11y_core_linux_role(int32_t role);
 const char *moui_a11y_core_ios_trait(int32_t role);
+const char *moui_a11y_core_android_role(int32_t role);
 const char *moui_a11y_core_action_label(int32_t action);
 const char *moui_a11y_core_action_name(int32_t platform, int32_t action);
+int32_t moui_a11y_core_android_action_code(int32_t action);
+int32_t moui_a11y_core_android_action_for_code(int32_t code);
 int32_t moui_a11y_core_action_bit(int32_t action);
 int32_t moui_a11y_core_windows_pattern_for_action(int32_t action);
 const char *moui_a11y_core_macos_priority(int32_t priority);

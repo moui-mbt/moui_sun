@@ -309,7 +309,7 @@ fn[H : @a11y.AccessibilityHost] accessibility_hosts_test_bridge_contract(
 }
 
 ///|
-test "macOS, Windows, Linux, and iOS deterministic seams share the bridge contract" {
+test "macOS, Windows, Linux, iOS, and Android deterministic seams share the bridge contract" {
   accessibility_hosts_test_bridge_contract(
     @macos.MacAccessibilityHost::deterministic(),
   )
@@ -321,6 +321,9 @@ test "macOS, Windows, Linux, and iOS deterministic seams share the bridge contra
   )
   accessibility_hosts_test_bridge_contract(
     @ios.IosAccessibilityHost::deterministic(),
+  )
+  accessibility_hosts_test_bridge_contract(
+    @android.AndroidAccessibilityHost::deterministic(),
   )
 }
 
@@ -455,5 +458,40 @@ test "Linux deterministic seam disposes idempotently and rejects later bridge ca
   assert_eq(
     bridge.request_focus("save"),
     Err(@a11y.UnsupportedHost("linux-atspi")),
+  )
+}
+
+///|
+test "Android deterministic seam disposes idempotently and rejects later bridge calls" {
+  let host = @android.AndroidAccessibilityHost::deterministic()
+  let bridge = @a11y.AccessibilityBridge::new(host)
+  assert_eq(bridge.publish(accessibility_hosts_test_first_tree()), Ok(1))
+  let seam = bridge.host()
+  seam.dispose()
+  seam.dispose()
+  assert_eq(
+    seam.availability(),
+    @android.AndroidAccessibilityAvailability::Disposed,
+  )
+  assert_eq(seam.published_revision(), 0)
+  match seam.published_tree() {
+    None => ()
+    Some(_) => fail("disposed Android host must drop its published tree")
+  }
+  assert_eq(seam.stats().live_revision, 0)
+  assert_eq(seam.announcements(), [])
+  assert_eq(seam.focus_requests(), [])
+  assert_eq(seam.queued_actions(), [])
+  assert_eq(
+    bridge.publish(accessibility_hosts_test_first_tree()),
+    Err(@a11y.UnsupportedHost("android-accessibility-node-provider")),
+  )
+  assert_eq(
+    bridge.announce("After dispose"),
+    Err(@a11y.UnsupportedHost("android-accessibility-node-provider")),
+  )
+  assert_eq(
+    bridge.request_focus("save"),
+    Err(@a11y.UnsupportedHost("android-accessibility-node-provider")),
   )
 }

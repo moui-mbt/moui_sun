@@ -468,6 +468,11 @@ pub fn ios_trait(role : Int32) -> String {
 }
 
 ///|
+pub fn android_role(role : Int32) -> String {
+  decode_bytes(engine_android_role_raw(role))
+}
+
+///|
 pub fn action_label(action : Int32) -> String {
   decode_bytes(engine_action_label_raw(action))
 }
@@ -475,6 +480,16 @@ pub fn action_label(action : Int32) -> String {
 ///|
 pub fn action_name(platform : Int32, action : Int32) -> String {
   decode_bytes(engine_action_name_raw(platform, action))
+}
+
+///|
+pub fn android_action_code(action : Int32) -> Int32 {
+  engine_android_action_code_raw(action)
+}
+
+///|
+pub fn android_action_for_code(code : Int32) -> Int32 {
+  engine_android_action_for_code_raw(code)
 }
 
 ///|

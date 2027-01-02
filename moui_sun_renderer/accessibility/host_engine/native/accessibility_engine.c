@@ -139,6 +139,25 @@ static const char *const kIosActions[MOUI_A11Y_ACTION_COUNT] = {
     "press", "focus", "toggle", "setValue", "increment",
     "decrement", "scroll", "showMenu", "dismiss"};
 
+/* Android widget class names compose the bounded engine roles without
+ * claiming that a platform accessibility service or inspector is attached. */
+static const char *const kAndroidRoles[MOUI_A11Y_ROLE_COUNT] = {
+    "android.widget.Button",     "android.widget.CheckBox",
+    "android.widget.RadioButton", "android.widget.Switch",
+    "android.widget.EditText",   "android.widget.TextView",
+    "android.widget.SeekBar",    "android.widget.ListView",
+    "android.widget.ListView",   "android.app.Dialog",
+    "android.widget.ImageView",  "android.widget.TextView",
+    "android.widget.ProgressBar", "android.view.ViewGroup",
+    "android.widget.ScrollView", "android.view.View"};
+
+/* Only codes with an honest Android AccessibilityNodeInfo action are named.
+ * Toggle, Increment, Decrement, Scroll, ShowMenu, and Dismiss stay
+ * unsupported until a real bounded code exists for them. */
+static const char *const kAndroidActions[MOUI_A11Y_ACTION_COUNT] = {
+    "ACTION_CLICK", "ACTION_ACCESSIBILITY_FOCUS", "",
+    "ACTION_SET_TEXT", "", "", "", "", ""};
+
 static void set_reason(MouiA11yEngine *engine, const char *message) {
   if (engine == NULL) {
     return;
@@ -222,7 +241,7 @@ static int32_t string_equals(const uint8_t *left,
 
 MouiA11yEngine *moui_a11y_core_create(int32_t platform) {
   if (platform < MOUI_A11Y_PLATFORM_MACOS ||
-      platform > MOUI_A11Y_PLATFORM_IOS) {
+      platform > MOUI_A11Y_PLATFORM_ANDROID) {
     return NULL;
   }
   MouiA11yEngine *engine = (MouiA11yEngine *)calloc(1, sizeof(MouiA11yEngine));
@@ -1018,6 +1037,13 @@ const char *moui_a11y_core_ios_trait(int32_t role) {
   return kIosTraits[role];
 }
 
+const char *moui_a11y_core_android_role(int32_t role) {
+  if (!valid_role(role)) {
+    return "android.view.View";
+  }
+  return kAndroidRoles[role];
+}
+
 const char *moui_a11y_core_action_label(int32_t action) {
   if (!valid_action(action)) {
     return "invalid";
@@ -1041,7 +1067,36 @@ const char *moui_a11y_core_action_name(int32_t platform, int32_t action) {
   if (platform == MOUI_A11Y_PLATFORM_IOS) {
     return kIosActions[action];
   }
+  if (platform == MOUI_A11Y_PLATFORM_ANDROID) {
+    return kAndroidActions[action];
+  }
   return kActionLabels[action];
+}
+
+int32_t moui_a11y_core_android_action_code(int32_t action) {
+  switch (action) {
+    case MOUI_A11Y_ACTION_PRESS:
+      return MOUI_A11Y_ANDROID_ACTION_CLICK;
+    case MOUI_A11Y_ACTION_FOCUS:
+      return MOUI_A11Y_ANDROID_ACTION_ACCESSIBILITY_FOCUS;
+    case MOUI_A11Y_ACTION_SET_VALUE:
+      return MOUI_A11Y_ANDROID_ACTION_SET_TEXT;
+    default:
+      return 0;
+  }
+}
+
+int32_t moui_a11y_core_android_action_for_code(int32_t code) {
+  switch (code) {
+    case MOUI_A11Y_ANDROID_ACTION_CLICK:
+      return MOUI_A11Y_ACTION_PRESS;
+    case MOUI_A11Y_ANDROID_ACTION_ACCESSIBILITY_FOCUS:
+      return MOUI_A11Y_ACTION_FOCUS;
+    case MOUI_A11Y_ANDROID_ACTION_SET_TEXT:
+      return MOUI_A11Y_ACTION_SET_VALUE;
+    default:
+      return -1;
+  }
 }
 
 int32_t moui_a11y_core_action_bit(int32_t action) {

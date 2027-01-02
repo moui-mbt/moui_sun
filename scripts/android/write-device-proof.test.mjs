@@ -23,6 +23,14 @@ const activitySource = readFileSync(
   join(dir, "harness", "DeviceProofActivity.java"),
   "utf8",
 );
+const manifestSource = readFileSync(
+  join(dir, "harness", "AndroidManifest.xml"),
+  "utf8",
+);
+const androidAccessibilityProofSource = readFileSync(
+  join(dir, "..", "..", "tests", "android_proof", "android_a11y_proof.mbt"),
+  "utf8",
+);
 const KVM_BOUNDARY = KVM_EVIDENCE_BOUNDARY;
 const TCG_BOUNDARY = TCG_EVIDENCE_BOUNDARY;
 
@@ -382,6 +390,103 @@ test("DeviceProofActivity guards proof start and report emission process-wide an
     /String status = reason == null \? "passed" : "failed";/,
     "failures must emit failed reports, never fabricated passes",
   );
+});
+
+test("DeviceProofActivity manifest declares the bounded configChanges relaunch guard", () => {
+  const expectedConfigChanges = [
+    "keyboard",
+    "keyboardHidden",
+    "navigation",
+    "orientation",
+    "screenLayout",
+    "screenSize",
+    "smallestScreenSize",
+    "uiMode",
+    "density",
+    "fontScale",
+    "locale",
+    "layoutDirection",
+    "mcc",
+    "mnc",
+    "touchscreen",
+    "colorMode",
+    "fontWeightAdjustment",
+    "grammaticalGender",
+  ];
+  const match = manifestSource.match(
+    /<activity\b[\s\S]*?android:name="\.DeviceProofActivity"[\s\S]*?android:configChanges="([^"]+)"/,
+  );
+  assert.ok(match, "DeviceProofActivity must declare android:configChanges");
+  assert.deepEqual(match[1].split("|"), expectedConfigChanges);
+});
+
+test("DeviceProofActivity fails closed on destroyed, recreated, or detached proof surfaces and views", () => {
+  assert.match(activitySource, /\bprivate Surface activeSurface;/);
+  assert.match(
+    activitySource,
+    /\bprivate volatile boolean surfaceDestroyedDuringProof;/,
+  );
+  assert.match(
+    activitySource,
+    /private boolean isLiveProofSurface\(Surface surface\)/,
+  );
+  for (const marker of [
+    "activeSurface = null;",
+    "surfaceCreated = false;",
+    "surfaceDestroyedDuringProof = false;",
+    "surfaceDestroyedDuringProof = true;",
+    "activeSurface = surface;",
+    "!isDestroyed()",
+    "!surfaceDestroyedDuringProof",
+    "activeSurface == surface",
+    "surfaceView.isAttachedToWindow()",
+    "proof Activity Surface was destroyed, recreated, or detached before presentation",
+    "proof Activity Surface was destroyed, recreated, or detached during presentation",
+    "proof Activity Surface was destroyed, recreated, or detached during PixelCopy readback",
+    "host View is detached (Activity relaunch or Surface/view recreation)",
+    "proof Activity SurfaceView is detached or Activity destroyed before PixelCopy readback",
+    "if (failure == null && surfacePresentationStatus != 0)",
+    "String staleContext = staleAfterReadback",
+    "boolean staleAfterReadback = !isLiveProofSurface(surface)",
+  ]) {
+    assert.ok(activitySource.includes(marker), `missing relaunch guard: ${marker}`);
+  }
+});
+
+test("Android provider status 1 failures report the specific stage and raw provider report", () => {
+  for (const marker of [
+    "pub fn android_a11y_failure_reason",
+    "fn android_a11y_first_failure",
+    "android_a11y_first_failure(",
+    "\"publish\"",
+    "\"attach_view\"",
+    "\"request_focus(field)\"",
+    "\"request_focus(disabled)\"",
+    "\"announce_live_region(status)\"",
+    "\"stats.live_node_count\"",
+    "\"action_queue\"",
+    "\"portable_tree\"",
+    "error.message()",
+    "android_a11y_set_report(\"failed\", reason)",
+  ]) {
+    assert.ok(
+      androidAccessibilityProofSource.includes(marker),
+      `missing provider stage diagnostic: ${marker}`,
+    );
+  }
+  assert.doesNotMatch(
+    androidAccessibilityProofSource,
+    /FAILED: Android accessibility seam setup or engine checks failed/,
+    "provider setup failures must not collapse to a generic status-1 reason",
+  );
+  assert.doesNotMatch(
+    androidAccessibilityProofSource,
+    /FAILED: Android provider action queue, cleanup, or portable-tree invariants failed/,
+    "provider post-observation failures must name the failing invariant stage",
+  );
+  assert.match(activitySource, /private static String accessibilityOutcomeDetail/);
+  assert.match(activitySource, /rawReport /);
+  assert.match(activitySource, /outcome\.json/);
 });
 
 test("assembled KVM passed report keeps checksums, acceleration, and the KVM boundary", () => {

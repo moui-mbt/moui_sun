@@ -621,6 +621,74 @@ and host-simulated offscreen pixels only; it is not an Android runtime,
 emulator, or physical-device proof, and Android capability cells remain
 unknown.
 
+The Android accessibility route is separate and bounded.
+`moui_sun_renderer/accessibility/android` wraps the shared accessibility host
+engine, provides a typed unavailable fallback for non-Android builds, and ships
+an NDK C/JNI shim for a real `AccessibilityNodeProvider` subclass compiled into
+the proof APK. The provider maps the shared engine's 16 roles, canonical states,
+labels/values, bounds, children, focus, and only honest Android action codes
+(Press to Click, Focus to AccessibilityFocus, SetValue to SetText), with
+unsupported or stale actions failing closed. The harness runs two fresh-View
+in-process passes under process-wide guards and a distinct report tag, while
+the render proof keeps exactly one `MOUI_ANDROID_PROOF` line and its
+`2412021406753178770`/96x64/text contracts. On this checked-in branch, local
+checks cover portable fallback, deterministic five-seam proof (`100/100`),
+engine tests (`243/243`), Node writer/validator tests, and build wiring. PR #151
+CI run `53003354331` attempt 1 (Android job `164114818145`, head
+`8640e62aa6c2465bf5ee1b27de197c948d56e787`) built/launched the provider APK but
+failed closed after a boot-time configuration-change relaunch destroyed the
+first Activity's Surface/views: render status was `4` with 0x0 PixelCopy, and
+both provider passes returned status `1` with null observation
+(`moui-sun-android-device-proof` `18345699071` sha256
+`8b16b49d32ff3732d6c15944e24895f15be88f9640d640a7a1a3bd10a5671538`;
+`moui-sun-android-proof` `18346312315` sha256
+`162db0679476380feb520c0a6393a4b1cb5fb496d342c15935e81cce8bf122aa`). The
+checked-in fix declares the 18-flag manifest `configChanges` set and fails
+closed on stale/detached Surface or View with concrete provider-stage/raw-report
+diagnostics. At the corrected head `176ca87f230b4daa1b0b2e795e5a2e6f8bc3c320`
+(base `acc9bb467b2064b569204d518ddd2aa26f5c18e0`), PR #151 CI run `53020865371`
+attempt 1 completed success 2026-12-31T19:16:25Z with all six jobs green;
+Android job `164173490972` succeeded 18:55:33Z-19:16:24Z with all 30 steps
+success, including APK build step 19 (19:00:59Z-19:01:12Z) and managed emulator
+proof step 21 (19:01:12Z-19:16:16Z). Step 21 was an honest boot-timeout SKIP,
+not a runtime pass: `sys.boot_completed=1` was not reached within 900s
+(`bootDurationSeconds=901`, `accelerationMode=tcg-software`), so
+`device-proof.json` and `accessibility-proof.json` are both `status: skipped`
+with accessibility `passes: 0`, `rawReportCount: 0`, `runtimeObserved: false`,
+`repeatIdentity: null`, `observation: null`, and device checksum/presentation/
+readback/text fields null. Artifact `moui-sun-android-device-proof` `18353661830`
+(383820 bytes, sha256
+`396346378bc4348421210f136c572d9c73662472c0398c75f825437acc57c689`) captures
+the SKIP, while companion `moui-sun-android-proof` `18353766703` (2514922 bytes,
+sha256 `bb4f7054f97bfe3d7c7a4c319356ba25c294235b09b4304e408a0014a75e833b`)
+records build/JVM/APK/GLES passes only. Android accessibility runtime
+observation remains honest boot-timeout unobserved rather than passed; the route does not claim TalkBack,
+AccessibilityService binding, Accessibility Inspector/XCTest UI automation,
+screen-reader delivery, physical-device L3, or full mobile accessibility
+parity. `accessibility` remains `partial` and Android/HarmonyOS capability
+cells remain unknown.
+
+Fresh transport-corrected PR #151 CI run `53223094436` attempt 1 at head
+`0bf4e1ad4ac2c8adf28aa605f7337a57589b9f63` (base
+`acc9bb467b2064b569204d518ddd2aa26f5c18e0`) recorded the first bounded Android
+provider runtime pass: Android job `164818225282` succeeded 00:29:31Z-00:45:03Z
+with all 31 steps success, booted software-TCG in 432s (`sysBootCompleted=1`),
+and produced `status: passed` device and accessibility reports with checksums
+`2412021406753178770`, `passes: 2`, byte-identical 5924-byte raw reports (sha256
+`7ecd02340059f9738edecf7663e87890d8f38dbed727983b467ccac0f33be8ed`),
+`repeatDigest: fnv1a64:10227736361887306560`, `repeatIdentity: true`, and
+`runtimeObserved: true` under the unchanged provider boundary. The separate
+harness `AccessibilityService` delivered-events probe emitted honest `status: skipped` under
+`android-emulator-accessibility-service-delivered-events-not-observed-on-host`
+at `skippedStage: service-enable-verification` after 5 bounded enable checks
+left `enabledServices: null`, `accessibilityEnabled: 0`, `settingsVerified: 0`,
+and `dumpsysObserved: 0`, with `AccessibilitySecurityPolicy` logging the
+service as disallowed by AppOps; event facts, observation, raw reports, repeat
+digest, and repeat identity are null and `runtimeObserved: false`. No AppOps
+bypass or fabricated callback exists; delivered announcement/focus remains
+unobserved, accessibility stays `partial`, and no Android/HarmonyOS capability
+cell is promoted.
+
 ### Wasm-gc presentation boundary
 
 `moui_sun_renderer/moon.mod` includes `wasm-gc` while the native provider

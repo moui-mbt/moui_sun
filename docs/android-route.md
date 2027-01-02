@@ -67,6 +67,39 @@ neither software-TCG emulator report is physical-device L3, hardware-GPU,
 mobile parity, timing, gate-pass, or superiority evidence. The shared smoke
 scene is route evidence; it is not evidence for every parity capability.
 
+PR #151 CI run `53003354331` attempt 1 (base
+`acc9bb467b2064b569204d518ddd2aa26f5c18e0`, head
+`8640e62aa6c2465bf5ee1b27de197c948d56e787`, Android job `164114818145`,
+failed 2026-12-31T17:09:53Z) booted software TCG in 509s, observed
+PackageManager ready after 6s, accepted the stability gate after 17s, and
+launched Activity COLD in 16343ms after install. The render proof failed closed
+with `surfacePresentationStatus=4`, presented/PixelCopy checksums `0`, 0x0
+readback, and `textStatus=0`; both provider passes failed with status `1` and
+null observation. A boot-time configuration-change relaunch destroyed the first
+Activity's Surface/views while process-wide guards kept proof work on them.
+The checked-in lifecycle correction declares the 18-flag `android:configChanges`
+set, resets per-Activity surface state, fails closed on stale/detached
+Surface/views while preserving the primary failure stage, and surfaces concrete
+provider stages. PR #151 CI run `53020865371` attempt 1 (base
+`acc9bb467b2064b569204d518ddd2aa26f5c18e0`, head
+`176ca87f230b4daa1b0b2e795e5a2e6f8bc3c320`, created 2026-12-31T18:55:30Z,
+completed success 19:16:25Z) then passed all six jobs; Android job
+`164173490972` succeeded 18:55:33Z-19:16:24Z with all 30 steps green, including
+step 19 APK build 19:00:59Z-19:01:12Z and step 21 managed emulator proof
+19:01:12Z-19:16:16Z. The emulator run was an honest boot-timeout SKIP, not a
+runtime pass: `sys.boot_completed=1` was not reached within 900s
+(`bootDurationSeconds=901`, `accelerationMode=tcg-software`), so
+`device-proof.json` and `accessibility-proof.json` are both `status: skipped`
+with package/activity/checksum/readback/presentation/text fields null and
+accessibility `passes: 0`, `rawReportCount: 0`, `runtimeObserved: false`,
+`repeatIdentity: null`, and `observation: null`. Artifact
+`moui-sun-android-device-proof` `18353661830` (383820 bytes, sha256
+`396346378bc4348421210f136c572d9c73662472c0398c75f825437acc57c689`) captures
+the SKIP reports; companion `moui-sun-android-proof` `18353766703` (2514922
+bytes, sha256 `bb4f7054f97bfe3d7c7a4c319356ba25c294235b09b4304e408a0014a75e833b`)
+records build/JVM/APK/GLES passes only. No Android runtime pass, checksum,
+presentation, or promotion is claimed.
+
 The NDK route now also compiles and links the internal GLES backend for
 `arm64-v8a` and `x86_64` against NDK system `libEGL`/`libGLESv2`, and the CI
 job runs the GLES proof as a host simulation labeled
@@ -496,6 +529,140 @@ only validator-clean passed reports or honest explicit `SKIP`s; failed reports
 and mismatches exit nonzero. Even a passing TCG report is CPU-rendered
 software-emulator evidence, not physical Android L3, physical GPU behavior, GLES
 runtime evidence, hardware-GPU timing, or per-capability parity.
+
+## Bounded Android accessibility provider observation
+
+`moui_sun_renderer/accessibility/android` wraps the shared accessibility host
+engine for the Android platform. Its `host.mbt` uses the same revisioned bridge
+contract as the desktop and iOS packages; `native/android_accessibility.c` is
+compiled by `scripts/android/build.sh` for `arm64-v8a` and `x86_64`, while
+`native/sun_android_accessibility_unavailable.c` keeps non-Android builds
+linkable with typed unavailable fields. The NDK shim exposes the shared-engine
+nodes to `scripts/android/harness/SunAccessibilityNodeProvider.java`, a real
+Android `AccessibilityNodeProvider` attached through a real
+`View.AccessibilityDelegate`. Its `createAccessibilityNodeInfo` returns real
+`AccessibilityNodeInfo` objects for the engine snapshot (labels, bounds,
+enabled/visible/focused/selected/checked states, child ordering, focus, and
+values), and `performAction` routes only Press/Click (`16`),
+Focus/AccessibilityFocus (`64`), and SetValue/SetText (`2097152`) into the
+shared engine action queue. Unsupported, disabled, stale, or missing-value
+actions fail closed and never fabricate a provider success.
+Android API 35 `AccessibilityNodeInfo` exposes no busy-state getter or setter,
+so the shared engine's busy state is represented as unsupported
+(`busyStateSupported: false`, `busyState: null`) instead of fabricated state.
+
+`DeviceProofActivity` performs two independent fresh-View in-process passes
+under process-wide `AtomicBoolean` guards, emitting one raw line per pass
+(`MOUI_ANDROID_A11Y_RAW_1`, `MOUI_ANDROID_A11Y_RAW_2`) and one final line
+(`MOUI_ANDROID_A11Y_PROOF`) in the filtered log artifacts. The render tag `MOUI_ANDROID_PROOF` remains
+distinct, process-guarded, and exactly-one with unchanged
+`2412021406753178770` checksums, 96x64 readback, and status `0` text contract.
+Announcement and focus calls are recorded as posted/attempted with delivery
+explicitly false; cleanup detaches the delegated View and releases provider and
+node state with zero retained objects. `scripts/android/write-accessibility-proof.mjs`
+requires byte-identical normalized raw reports, repeat digest and SHA-256
+identity, unchanged portable tree, real provider node fields, action queue
+delta, posted-only notification attempts, and clean disposal.
+`scripts/android/check-accessibility-proof.mjs` accepts only a validator-clean
+passed report or an explicit honest emulator/provider-unavailable `SKIP`; it
+rejects validation/runtime failures, mismatched repeats, and recursive claims
+named `talkback`, `serviceBinding`, `inspector`, `screenReader`,
+`physicalDeviceL3`, `mobileAccessibilityParity`, or `accessibilitySupported`.
+The passed boundary is
+`android-emulator-accessibility-node-provider-in-process-query-action-not-talkback-not-accessibility-service-not-inspector-not-physical-device-L3`.
+
+Raw provider and delivered-events report JSON is transported as bounded
+base64 chunks under the same `MOUI_ANDROID_A11Y_*` tag because Android logcat
+truncates single log lines near 4 KiB. Each `MOUI_A11Y_XPORT_V1|` frame carries
+declared UTF-8 byte length, SHA-256, 1-based chunk index, chunk count, and at
+most 1024 base64 characters, bounded to 64 KiB and 128 chunks.
+`scripts/android/reassemble-accessibility-logcat.mjs` rebuilds the exact legacy
+`TAG: {json}` filtered-log line only after fail-closed validation of chunk
+completeness, duplicate/out-of-range indices, canonical base64, declared
+length, SHA-256, UTF-8, and JSON-object shape. Missing or malformed transport
+drops the report and leaves the writers' failure/SKIP boundaries unchanged;
+raw report fields, checksums, provider semantics, and honest SKIP behavior are
+not altered by this transport fix.
+
+PR #151 CI run `53003354331` attempt 1 (Android job `164114818145`, head
+`8640e62aa6c2465bf5ee1b27de197c948d56e787`) compiled the provider into the
+proof APK, launched the Activity, and produced artifacts
+`moui-sun-android-device-proof` `18345699071` (sha256
+`8b16b49d32ff3732d6c15944e24895f15be88f9640d640a7a1a3bd10a5671538`) and
+`moui-sun-android-proof` `18346312315` (sha256
+`162db0679476380feb520c0a6393a4b1cb5fb496d342c15935e81cce8bf122aa`), but both
+the render proof and the two accessibility passes failed closed after the
+relaunch lifecycle fault described above. The resulting report had provider
+status `1`, `repeatIdentity=false`, `runtimeObserved=false`, and null
+observation; no passed pair, runtime checksum, or repeat identity exists yet.
+At the relaunch-corrected head `176ca87f230b4daa1b0b2e795e5a2e6f8bc3c320`,
+PR #151 CI run `53020865371` attempt 1 passed all six jobs at 19:16:25Z; Android
+job `164173490972` succeeded at 19:16:24Z with all 30 steps green, including
+step 19 APK build and step 21 managed emulator proof. Step 21 was an honest
+boot-timeout SKIP (`sys.boot_completed=1` not reached within 900s, 901s
+elapsed, `tcg-software`), not runtime evidence: device `1642` bytes (sha256
+`78e45757db0e309c0d54c4217d9e2c9dbd48df00611bd7794c49b4458021c9ef`) and
+accessibility `1380` bytes (sha256
+`fb9d190a0d2272fd394bc0a69fb29954825b8efa50ff597eda66299df3012ab9`) are both
+`status: skipped`; accessibility has `passes: 0`, `rawReportCount: 0`,
+`runtimeObserved: false`, `repeatIdentity: null`, and `observation: null`, while
+device checksum/presentation/readback/text fields remain null. Artifact
+`moui-sun-android-device-proof` `18353661830` (sha256
+`396346378bc4348421210f136c572d9c73662472c0398c75f825437acc57c689`) captures
+those SKIP reports, and companion `moui-sun-android-proof` `18353766703`
+(sha256 `bb4f7054f97bfe3d7c7a4c319356ba25c294235b09b4304e408a0014a75e833b`)
+records build/JVM/APK/GLES passes only. It does not claim TalkBack,
+AccessibilityService binding, Accessibility Inspector/XCTest UI automation,
+screen-reader delivery, physical-device L3, or full mobile accessibility
+parity.
+
+Fresh transport-corrected PR #151 CI run `53223094436` attempt 1 (base
+`acc9bb467b2064b569204d518ddd2aa26f5c18e0`, head
+`0bf4e1ad4ac2c8adf28aa605f7337a57589b9f63`, pull_request, created
+2027-01-02T00:29:28Z, completed `failure` at 00:45:04Z) exercised bounded
+base64-chunk raw-report reassembly end to end. The overall run failed only in
+macOS job `164818225460`, whose step 29 `Run macOS Sun host smokes` timed out
+after 95092 ms in an unrelated drag-smoke step; Linux, Windows, iOS, HarmonyOS,
+and Android jobs succeeded. Android job `164818225282` succeeded
+00:29:31Z-00:45:03Z with all 31 steps success, including step 19 APK build
+(00:35:30Z-00:35:38Z), step 21 managed emulator proof (00:35:38Z-00:44:53Z),
+step 22 device gate, step 23 report, and steps 24-26 artifact uploads. The
+software-TCG emulator booted in 432s (`sysBootCompleted=1`); `device-proof.json`
+(1678 bytes, sha256
+`e2bb00fa31a952d1237835307d9813f9df617d319b256e081022c7d9ce2358f1`) passed
+with baseline/presented/expected/pixelCopy checksums all `2412021406753178770`,
+96x64 readback, `surfacePresentationStatus: 0`, and `textStatus: 0`. The 24
+`MOUI_A11Y_XPORT_V1` frames reassembled the 5924-byte raw provider report
+intact: both raw reports are byte-identical and parse cleanly (sha256
+`7ecd02340059f9738edecf7663e87890d8f38dbed727983b467ccac0f33be8ed`), and the
+filtered log is 17850 bytes (sha256
+`949addad8fd3f47e1553333942b27b987f3ebec5a6274369a01a1461c61e77d8`).
+`accessibility-proof.json` (20708 bytes, sha256
+`8db4792fb81566fa44fc9939dd5d7bb0c69c2293fe9872e9cf2ad3ce8f9d4b08`) is
+`status: passed` with `passes: 2`, `rawReportCount: 2`,
+`rawReportsByteIdentical: true`, `repeatDigest: fnv1a64:10227736361887306560`,
+`repeatIdentity: true`, `runtimeObserved: true`, non-null observation, and the
+unchanged provider boundary. Artifacts: `moui-sun-android-proof` `18436175670`
+(2672369 bytes, sha256
+`0935d3e63b51eb7a5e8200ec63f6dd806c5ef747a1ad9082cc8f4f46cb289d64`),
+`moui-sun-android-device-proof` `18435906585` (429483 bytes, sha256
+`36409524e8e5834864e00039426f9c0758ed1aced8503cdc36d7a4da1a12f9df`), and
+`moui-sun-android-accessibility-events-evidence` `18436310125` (485585 bytes,
+sha256 `452d3cebdf60a563763b4d15ba8c44f59d334f59bb516bfbbd3ffa906bc1a167`);
+downloaded ZIP SHA-256 hashes match the API digests. The separate
+delivered-events report (2613 bytes, sha256
+`2acf6de57681c8e733852933359f5dedee02ce7d7b262da2c96c959740565a83`) is
+honest `status: skipped` under
+`android-emulator-accessibility-service-delivered-events-not-observed-on-host`
+at `skippedStage: service-enable-verification`: 5 bounded enable attempts left
+`enabledServices: null`, `accessibilityEnabled: 0`, `settingsVerified: 0`, and
+`dumpsysObserved: 0`, while the full log records `AccessibilitySecurityPolicy: Skipping accessibility service com.moui.sun.proof/.SunAccessibilityEventsService: disallowed by AppOps` twice. `eventFacts`, `eventFactsChecksum`, `observation`,
+`observationChecksum`, `rawReportCount` (0), `rawReportSha256s`,
+`rawReportsByteIdentical`, `repeatDigest`, and `repeatIdentity` are null;
+`runtimeObserved: false`; cleanup restored settings/accessibility, removed the
+service from dumpsys, and force-stopped the app. No AppOps or permission policy
+was bypassed and no callbacks were fabricated; delivered announcement/focus
+events remain unobserved and accessibility remains `partial`.
 
 ## Host-simulated GLES proof
 

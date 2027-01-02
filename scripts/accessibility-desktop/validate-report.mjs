@@ -284,14 +284,16 @@ function validateHostProof(file) {
   require(report.totals.passed === report.totals.checks, `${file}: totals.passed mismatch`);
   require(report.totals.failed === 0, `${file}: totals.failed must be 0`);
   require(
-    Array.isArray(report.platforms) && report.platforms.length === 4,
-    `${file}: expected four platform entries`,
+    Array.isArray(report.platforms) && report.platforms.length === 5,
+    `${file}: expected five platform entries`,
   );
   const platforms = new Set();
   let sumChecks = 0;
   for (const entry of report.platforms) {
     require(
-      ["linux", "macos", "windows", "ios"].includes(entry.platform),
+      ["linux", "macos", "windows", "ios", "android"].includes(
+        entry.platform,
+      ),
       `${file}: unknown proof platform ${entry.platform}`,
     );
     platforms.add(entry.platform);
@@ -317,12 +319,13 @@ function validateHostProof(file) {
     sumChecks += entry.totals.checks;
   }
   require(
-    platforms.size === 4 &&
+    platforms.size === 5 &&
       platforms.has("linux") &&
       platforms.has("macos") &&
       platforms.has("windows") &&
-      platforms.has("ios"),
-    `${file}: proof must cover linux, macos, windows, and ios`,
+      platforms.has("ios") &&
+      platforms.has("android"),
+    `${file}: proof must cover linux, macos, windows, ios, and android`,
   );
   require(sumChecks === report.totals.checks, `${file}: platform totals do not sum`);
 }
