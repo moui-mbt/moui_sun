@@ -752,6 +752,7 @@
             "sun-text-v4",
             "sun-text-v5",
             "sun-text-linebreak",
+            "sun-text-normalization",
             "sun-text-shaping-contract",
             "sun-text-shaping-scripted",
             "sun-text-shaping-linux",
@@ -1547,6 +1548,16 @@
       "testCount": "16672/16672 cases; passed 16672, failed 0; FNV-1a64 checksum aedee57cad35ae3d; two executable runs and two Node runner reports byte-identical",
       "boundary": "unicode-16-uax14-line-break-opportunity-conformance-official-fixture-only-not-full-shaping-not-physical-desktop-L3",
       "supports": "Generated Unicode 16.0.0 Line_Break, EastAsianWidth, General_Category Mn/Mc, and Extended_Pictographic tables plus a stateful LB1-LB31 scanner pass every official LineBreakTest.txt 16.0.0 case. layout.mbt intersects these opportunities with grapheme boundaries while preserving explicit space/newline tokens. This proves official-fixture line-break opportunity conformance only, not full shaping, paragraph layout, ICU/HarfBuzz parity, grapheme conformance, physical-desktop L3, hardware GPU, timing, quiet-host behavior, competitor parity, ADR 0084 gate pass, promotion, or release; TextShaping remains partial."
+    },
+    "sun-text-normalization": {
+      "sourceKind": "local",
+      "path": "tests/text_normalization/conformance.mbt",
+      "command": "moon run tests/text_normalization --target native; node scripts/text-normalization/run-conformance.mjs --out artifacts/text-normalization-conformance",
+      "test": "all 19965 official Unicode 16.0.0 UAX #15 NormalizationTest.txt cases satisfy NFC/NFD/NFKC/NFKD invariants across c1..c5",
+      "observedAt": "2027-01-02",
+      "testCount": "19965/19965 cases passed; failed 0; Part 1 17085, Part 2 1868 canonical-order, Part 3 194, Part 4 735, Part 5 38; canonical-order 1868/1868; FNV-1a64 checksum eac82221a052bdb6; two executable runs and two Node runner reports byte-identical",
+      "boundary": "unicode-16-uax15-normalization-conformance-official-fixture-only-not-full-text-shaping-not-physical-desktop-L3",
+      "supports": "Generated Unicode 16.0.0 tables derive from official UnicodeData.txt and DerivedNormalizationProps.txt, and every official NormalizationTest.txt line passes NFC/NFD/NFKC/NFKD invariants across all five columns. This proves official-fixture normalization conformance only, not full UAX #9/#29/#14 coverage beyond existing slices, full shaping/ICU/HarfBuzz/CoreText/DirectWrite paragraph parity, paragraph layout parity, Emoji/COLR parity, cross-platform glyph identity, keyboard/IME, accessibility, physical-desktop L3 or devices, hardware GPU, quiet host, timing/presentMs, competitor parity/superiority/ranking, ADR 0084 gate pass, promotion, or release approval; text/TextShaping remain partial."
     },
     "sun-text-shaping-contract": {
       "sourceKind": "local",

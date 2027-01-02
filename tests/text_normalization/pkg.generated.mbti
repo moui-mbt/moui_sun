@@ -1,0 +1,35 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "wzzc-dev/moui_sun_tests/text_normalization"
+
+// Values
+pub fn normalization_canonical_pass_lines(Array[NormalizationCase]) -> Array[String]
+
+pub fn normalization_case_text(Array[Int32]) -> String
+
+pub fn normalization_cases_data() -> Array[(String, Int32, String, String, String, String, String)]
+
+pub fn normalization_counts(Array[NormalizationCase]) -> (Int32, Int32, Int32)
+
+pub fn normalization_failure_lines(Array[NormalizationCase]) -> Array[String]
+
+pub fn normalization_first_failure_ids(Array[NormalizationCase]) -> String
+
+pub fn normalization_load_cases() -> Array[NormalizationCase]
+
+pub fn normalization_part_counts(Array[NormalizationCase], Int32) -> (Int32, Int32, Int32)
+
+// Errors
+
+// Types and methods
+pub struct NormalizationCase {
+  id : String
+  part : Int32
+  columns : Array[String]
+  results : Array[String]
+  failures : Array[String]
+  passed : Bool
+}
+
+// Type aliases
+
+// Traits
