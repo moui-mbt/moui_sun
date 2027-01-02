@@ -296,6 +296,17 @@ jobs:
           node scripts/accessibility-atspi/validate-report.mjs artifacts/accessibility-atspi-repeat/report.json --repeat artifacts/accessibility-atspi-repeat/repeat-report.json
           node -e 'const fs = require("node:fs"); const first = JSON.parse(fs.readFileSync("artifacts/accessibility-atspi/summary.json", "utf8")); const second = JSON.parse(fs.readFileSync("artifacts/accessibility-atspi-repeat/summary.json", "utf8")); if (first.status !== second.status) { console.error("AT-SPI2 probe statuses differ across runs: " + first.status + " vs " + second.status); process.exit(1); } if (first.status === "passed" && (!first.repeatStable || !second.repeatStable || first.checksum !== second.checksum)) { console.error("AT-SPI2 probe repeat mismatch: " + first.checksum + " vs " + second.checksum); process.exit(1); } console.log("AT-SPI2 probe cross-run status: " + first.status + "; checksum: " + (first.checksum ?? "null"));'
 
+      - name: Run Linux AT-SPI2 native adapter event probe twice
+        shell: bash
+        timeout-minutes: 8
+        run: |
+          node --test tests/linux_atspi_native_events_runner/*.test.mjs
+          node scripts/linux-atspi-native-events/linux-native-events-probe.mjs --out artifacts/linux-atspi-native-events
+          node scripts/linux-atspi-native-events/validate-report.mjs --report artifacts/linux-atspi-native-events/report.json --repeat artifacts/linux-atspi-native-events/repeat-report.json --summary artifacts/linux-atspi-native-events/summary.json
+          node scripts/linux-atspi-native-events/linux-native-events-probe.mjs --out artifacts/linux-atspi-native-events-repeat
+          node scripts/linux-atspi-native-events/validate-report.mjs --report artifacts/linux-atspi-native-events-repeat/report.json --repeat artifacts/linux-atspi-native-events-repeat/repeat-report.json --summary artifacts/linux-atspi-native-events-repeat/summary.json
+          node -e 'const fs = require("node:fs"); const read = path => JSON.parse(fs.readFileSync(path, "utf8")); const first = read("artifacts/linux-atspi-native-events/summary.json"); const second = read("artifacts/linux-atspi-native-events-repeat/summary.json"); const reports = [read("artifacts/linux-atspi-native-events/report.json"), read("artifacts/linux-atspi-native-events/repeat-report.json"), read("artifacts/linux-atspi-native-events-repeat/report.json"), read("artifacts/linux-atspi-native-events-repeat/repeat-report.json")]; const fail = message => { console.error(message); process.exit(1); }; if (!(first.status === "passed" || first.status === "skipped")) fail("native adapter event probe summary status is not passed or skipped: " + first.status); if (first.status !== second.status) fail("native adapter event probe statuses differ across runs: " + first.status + " vs " + second.status); if (reports.some(report => report.status !== first.status)) fail("native adapter event probe report statuses differ from the summaries"); if (first.status === "passed") { if (!first.repeatIdentity || !second.repeatIdentity || first.checksum !== second.checksum) fail("native adapter event probe repeat mismatch: " + first.checksum + " vs " + second.checksum); console.log("native adapter event probe cross-run status: passed; checksum: " + first.checksum); } else { const skipBoundary = "linux-atspi-native-adapter-events-not-run-on-host"; if (first.evidenceBoundary !== skipBoundary || second.evidenceBoundary !== skipBoundary) fail("native adapter event probe skipped summaries must carry the exact skip boundary"); if (!first.repeatIdentity || !second.repeatIdentity) fail("native adapter event probe skipped summaries must be repeat-consistent"); if ((first.checksum ?? null) !== null || (second.checksum ?? null) !== null) fail("native adapter event probe skipped summaries must have null checksums"); const firstReport = reports[0]; if (reports.some(report => report.evidenceBoundary !== skipBoundary || report.observation !== null || report.checksum !== null || report.stage !== firstReport.stage || report.reason !== firstReport.reason)) fail("native adapter event probe skipped reports must keep null event fields and consistent explicit SKIP reasons"); if (!/^SKIP: \S/.test(firstReport.reason) || /(?:NATIVE_|StateChanged|Announcement|delivered event|observed delivery|passed)/i.test(firstReport.reason)) fail("native adapter event probe skipped reason must be explicit and must not claim observed events or pass"); console.log("native adapter event probe cross-run status: skipped; reason: " + firstReport.reason); }'
+
       - name: Test portable IME core and desktop seams
         shell: bash
         timeout-minutes: 5
@@ -697,6 +708,16 @@ jobs:
           path: |
             MoUI-Sun/artifacts/accessibility-atspi/
             MoUI-Sun/artifacts/accessibility-atspi-repeat/
+          if-no-files-found: warn
+
+      - name: Upload Linux AT-SPI2 native adapter event evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: moui-sun-linux-atspi-native-events-evidence
+          path: |
+            MoUI-Sun/artifacts/linux-atspi-native-events/
+            MoUI-Sun/artifacts/linux-atspi-native-events-repeat/
           if-no-files-found: warn
 
       - name: Upload Linux IME evidence

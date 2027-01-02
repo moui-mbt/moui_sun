@@ -10,6 +10,8 @@
 #include <stdint.h>
 #include <string.h>
 
+#if !defined(__linux__)
+
 static void moui_linux_a11y_write_reason(uint8_t *out, int32_t out_bytes,
                                          const char *message) {
   if (out == NULL || out_bytes <= 0) {
@@ -83,3 +85,25 @@ MOONBIT_FFI_EXPORT
 void moui_linux_a11y_native_dispose(uint64_t handle) {
   (void)handle;
 }
+
+MOONBIT_FFI_EXPORT
+int32_t moui_linux_a11y_native_sender(uint64_t handle, uint8_t *out,
+                                      int32_t out_bytes) {
+  (void)handle;
+  moui_linux_a11y_write_reason(out, out_bytes, "");
+  return 0;
+}
+
+MOONBIT_FFI_EXPORT
+int32_t moui_linux_a11y_native_node_path(uint64_t handle,
+                                         const uint8_t *node_id,
+                                         int32_t node_id_len, uint8_t *out,
+                                         int32_t out_bytes) {
+  (void)handle;
+  (void)node_id;
+  (void)node_id_len;
+  moui_linux_a11y_write_reason(out, out_bytes, "");
+  return 0;
+}
+
+#endif

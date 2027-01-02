@@ -928,6 +928,36 @@ int32_t moui_linux_a11y_native_reason(uint64_t handle, uint8_t *out,
   return 0;
 }
 
+int32_t moui_linux_a11y_native_sender(uint64_t handle, uint8_t *out,
+                                      int32_t out_bytes) {
+  MouiLinuxBridge *bridge = (MouiLinuxBridge *)(uintptr_t)handle;
+  if (bridge == NULL) {
+    moui_linux_write_cstr(out, out_bytes, "");
+    return 1;
+  }
+  moui_linux_write_cstr(out, out_bytes, bridge->service_name);
+  return 0;
+}
+
+int32_t moui_linux_a11y_native_node_path(uint64_t handle,
+                                         const uint8_t *node_id,
+                                         int32_t node_id_len, uint8_t *out,
+                                         int32_t out_bytes) {
+  MouiLinuxBridge *bridge = (MouiLinuxBridge *)(uintptr_t)handle;
+  if (bridge == NULL) {
+    moui_linux_write_cstr(out, out_bytes, "");
+    return 1;
+  }
+  MouiLinuxNode *descriptor =
+      moui_linux_descriptor_for_id(bridge, node_id, node_id_len);
+  if (descriptor == NULL || !descriptor->registered) {
+    moui_linux_write_cstr(out, out_bytes, "");
+    return 1;
+  }
+  moui_linux_write_cstr(out, out_bytes, descriptor->path);
+  return 0;
+}
+
 void moui_linux_a11y_native_dispose(uint64_t handle) {
   MouiLinuxBridge *bridge = (MouiLinuxBridge *)(uintptr_t)handle;
   if (bridge == NULL) {

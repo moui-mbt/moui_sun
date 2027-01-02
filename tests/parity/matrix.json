@@ -97,7 +97,8 @@
         "vulkan-presentation-proof",
         "gles-presentation-proof",
         "gpu-presentation-contract",
-        "gpu-presentation-report-validator"
+        "gpu-presentation-report-validator",
+        "sun-a11y-linux-native-events"
       ]
     }
   ],
@@ -972,6 +973,12 @@
       "ciJob": "164419431992",
       "ciArtifact": "moui-sun-macos-metal-stroke-evidence",
       "note": "PR #170 CI run 53096454506 macOS job 164419431992 at implementation head a59535fef7e52e6f6053ff89eecba12d914f117b observed report status passed and all five shared stroke fixtures passed twice with zero probe mismatches, positive non-clear pixels, probe_count=4, byte-identical repeat pixels, equal repeat checksums, and identical fresh-run feature lines under boundary macos-hosted-runner-metal-offscreen-stroke-proof-not-physical-hardware-not-physical-desktop-L3. Observed non_clear/FNV-1a64 values: stroke_rect 816/2479298538802297477, stroke_rounded_rect 664/17467140342602808685, stroke_rounded_rect_brush_solid 832/9000933066968507829, stroke_rounded_rect_brush_linear 832/11052276977107967181, stroke_rounded_rect_brush_radial 520/8584552081798433317. Metal stroke lowering is an inside-only SDF ring, so checksums are recorded only and never compared with Vulkan/GLES/D3D12 tessellation checksums. Virtualized hosted-runner offscreen evidence only, not physical GPU hardware, physical-desktop L3, presentation, timing/presentMs, full stroke parity, cross-driver byte equality, or capability promotion. Without a Metal device the smoke emits the exact SKIP line, uses boundary macos-metal-offscreen-stroke-proof-not-run-on-host, and reports null proof fields."
+    },
+    "sun-a11y-linux-native-events": {
+      "kind": "test",
+      "ref": "scripts/linux-atspi-native-events/linux-native-events-probe.mjs",
+      "name": "separate pre-subscribed private accessibility-bus listener observes delivered Sun Linux adapter focus StateChanged and polite Announcement object events under Xvfb and a private D-Bus session",
+      "note": "2027-01-01 local double-session observation: sender :1.3 matching probe-reported sender; StateChanged focused detail with state bitset 1124079872 on /org/a11y/atspi/accessible/moui/2f46ec8fbd3e27d8, and Announcement with exact message Sun native announcement ready and polite live=1 on /org/a11y/atspi/accessible/moui/63407abb871381a1; interface org.a11y.atspi.Event.Object and signature (siiva{sv}); callback errors and unexpected Sun events empty; three unrelated bus/registry events recorded as provenance only; repeat-identical canonical facts checksum dd4d2c56adca8d4a; exact boundary xvfb-private-dbus-sun-linux-atspi-native-adapter-delivered-focus-state-and-announcement-events-not-screen-reader-not-inspector-not-physical-desktop-L3. Not OS keyboard focus, screen-reader delivery or certification, Accessibility Inspector/XCTest observation, physical-desktop L3, accessibility parity, promotion, timing, gate pass, superiority, release approval, or quiet-host evidence."
     }
   },
   "accessibilityEvidence": {
@@ -986,14 +993,42 @@
       "sun-a11y-host-engine",
       "sun-a11y-hosts",
       "sun-a11y-host-proof",
-      "sun-a11y-desktop-routes"
+      "sun-a11y-desktop-routes",
+      "sun-a11y-linux-native-events"
     ],
     "documentation": "docs/accessibility.md",
-    "evidenceBoundary": "compile-link-and-deterministic-host-engine-not-native-runtime-inspector-or-screen-reader",
+    "evidenceBoundary": "compile-link-and-deterministic-host-engine-plus-bounded-linux-native-adapter-event-delivery-not-native-runtime-inspector-or-screen-reader-not-physical-desktop-L3",
+    "boundedLinuxNativeEvents": {
+      "observedAt": "2027-01-01",
+      "evidenceBoundary": "xvfb-private-dbus-sun-linux-atspi-native-adapter-delivered-focus-state-and-announcement-events-not-screen-reader-not-inspector-not-physical-desktop-L3",
+      "sender": ":1.3",
+      "senderKind": "unique-dbus-bus-name, matching probe-reported sender",
+      "focusStatePath": "/org/a11y/atspi/accessible/moui/2f46ec8fbd3e27d8",
+      "focusDetail": "focused",
+      "focusStateBitset": 1124079872,
+      "announcementPath": "/org/a11y/atspi/accessible/moui/63407abb871381a1",
+      "announcementMessage": "Sun native announcement ready",
+      "announcementLive": 1,
+      "priority": "polite",
+      "repeatIdentity": true,
+      "canonicalChecksum": "dd4d2c56adca8d4a",
+      "callbackErrors": [],
+      "unexpectedSunEvents": [],
+      "rawEventCount": 5,
+      "unrelatedEventCount": 3,
+      "cleanupComplete": true,
+      "leftoverPids": [],
+      "screenReaderDeliveryObserved": false,
+      "osKeyboardFocusObserved": false,
+      "dedicatedAccessibilityInspectorObserved": false,
+      "physicalDesktopL3Observed": false,
+      "accessibilityParityObserved": false,
+      "accessibilityPromotionClaimed": false
+    },
     "gaps": [
       "No platform accessibility-inspector or screen-reader interaction has been observed.",
       "No mobile accessibility bridges exist yet (iOS UIKit, Android accessibility APIs, HarmonyOS ArkUI).",
-      "Announcement and focus behavior is limited to what the desktop shims compiled/tested."
+      "Announcement and focus behavior beyond the bounded Linux native-adapter event delivery remains limited to what the desktop shims compiled/tested; screen-reader delivery, OS keyboard focus, inspector, physical-desktop L3, and accessibility parity remain unobserved."
     ]
   },
   "imeEvidence": {

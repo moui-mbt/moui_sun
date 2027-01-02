@@ -16,6 +16,7 @@ __pycache__/
 artifacts/
 .sun-metal-cache/
 .sun-accessibility-macos-cache/
+.sun-accessibility-linux-cache/
 .sun-ime-macos-cache/
 .sun-shaping-linux-cache/
 .sun-shaping-macos-cache/
