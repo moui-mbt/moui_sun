@@ -410,6 +410,15 @@ jobs:
           cmp artifacts/text-v3/report.json artifacts/text-v3-repeat/report.json
           cmp artifacts/text-v3/summary.md artifacts/text-v3-repeat/summary.md
 
+      - name: Run text v4 conformance twice and require byte-identical reports
+        shell: bash
+        timeout-minutes: 5
+        run: |
+          moon run tests/text_v4 --target native -- --out artifacts/text-v4
+          moon run tests/text_v4 --target native -- --out artifacts/text-v4-repeat
+          cmp artifacts/text-v4/report.json artifacts/text-v4-repeat/report.json
+          cmp artifacts/text-v4/summary.md artifacts/text-v4-repeat/summary.md
+
       - name: Test text shaping contracts and host wrappers
         shell: bash
         run: moon test moui_sun/text/shaping moui_sun/text/shaping/linux moui_sun/text/shaping/macos moui_sun/text/shaping/windows tests/text_shaping --target native
@@ -603,6 +612,8 @@ jobs:
             MoUI-Sun/artifacts/text-conformance/
             MoUI-Sun/artifacts/text-v2/
             MoUI-Sun/artifacts/text-v3/
+            MoUI-Sun/artifacts/text-v4/
+            MoUI-Sun/artifacts/text-v4-repeat/
             MoUI-Sun/artifacts/accessibility/
             MoUI-Sun/artifacts/cpu-bench/
             MoUI-Sun/artifacts/wasm-smoke/
@@ -663,6 +674,16 @@ jobs:
             MoUI-Sun/artifacts/text-shaping/linux/
             MoUI-Sun/artifacts/text-shaping-scripted/
             MoUI-Sun/artifacts/text-shaping-scripted-repeat/
+          if-no-files-found: warn
+
+      - name: Upload Linux text v4 evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: moui-sun-text-v4-evidence
+          path: |
+            MoUI-Sun/artifacts/text-v4/
+            MoUI-Sun/artifacts/text-v4-repeat/
           if-no-files-found: warn
 
   harmonyos:

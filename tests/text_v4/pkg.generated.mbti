@@ -1,0 +1,35 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "wzzc-dev/moui_sun_tests/text_v4"
+
+// Values
+pub fn run_text_v4_cases() -> Array[TextV4Case] raise
+
+pub fn text_v4_case_status(TextV4Case) -> String
+
+pub fn text_v4_counts(Array[TextV4Case]) -> (Int32, Int32, Int32)
+
+pub fn text_v4_int_arrays_equal(Array[Int32], Array[Int32]) -> Bool
+
+pub fn text_v4_report_json(Array[TextV4Case]) -> String
+
+pub fn text_v4_report_markdown(Array[TextV4Case]) -> String
+
+pub fn text_v4_test_cases() -> Array[TextV4Case] raise
+
+pub fn v4_add_color_cases(Array[TextV4Case]) -> Unit raise
+
+// Errors
+
+// Types and methods
+pub struct TextV4Case {
+  id : String
+  category : String
+  input : String
+  expected_invariant : String
+  observed : String
+  passed : Bool
+}
+
+// Type aliases
+
+// Traits

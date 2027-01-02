@@ -1,6 +1,6 @@
 # Sun text conformance
 
-`tests/text_conformance`, `tests/text_v2`, and `tests/text_v3` are
+`tests/text_conformance`, `tests/text_v2`, `tests/text_v3`, and `tests/text_v4` are
 deterministic, native-only executable suites for the text contracts that the
 Sun CPU text stack exposes. They are executable evidence, not golden-image
 fixtures, and they never depend on fonts installed on the host.
@@ -23,6 +23,15 @@ consumption of isolate levels, and bounded COLR v1 paint consumption for solids,
 linear/radial/sweep gradients, layer lists, glyph clips, transforms,
 foreground paint, alpha, and malformed fallback.
 
+`tests/text_v4` covers bounded COLR v1 `PaintColrGlyph` format 11 reuse and
+`PaintComposite` format 32 Porter-Duff modes 0..12 including `COMPOSITE_PLUS`,
+ordered backdrop/source evaluation, inherited clips and transforms, nested
+layer z-order, malformed/cycle/depth/invalid-offset failures, unsupported
+modes 13..27 fail-closed monochrome fallback, and repeat-identical pixels and
+reports. It does not cover variation paints/store, ClipList/ClipBox,
+composite-glyph clips, modes 13..27 color blending, GPU color text, or
+real-font ink parity.
+
 ## Commands
 
 From the repository root:
@@ -31,6 +40,7 @@ From the repository root:
 moon run tests/text_conformance --target native -- --out artifacts/text-conformance
 moon run tests/text_v2 --target native -- --out artifacts/text-v2
 moon run tests/text_v3 --target native -- --out artifacts/text-v3
+moon run tests/text_v4 --target native -- --out artifacts/text-v4
 ```
 
 Each runner writes two artifacts:
@@ -41,11 +51,14 @@ Each runner writes two artifacts:
 - `artifacts/text-v2/summary.md` — the readable Markdown summary
 - `artifacts/text-v3/report.json` — the machine-readable report
 - `artifacts/text-v3/summary.md` — the readable Markdown summary
+- `artifacts/text-v4/report.json` — the machine-readable report
+- `artifacts/text-v4/summary.md` — the readable Markdown summary
 
 `artifacts/` is gitignored, matching the existing golden, visual-matrix, and
-parity pattern. CI uploads all three text report directories as behavior
-evidence;
-generated reports are not checked in. Each runner exits with status 1 when any
+parity pattern. CI uploads the text report directories as behavior evidence;
+the Linux job also uploads `artifacts/text-v4` and `artifacts/text-v4-repeat`
+separately as `moui-sun-text-v4-evidence`. Generated reports are not checked in.
+Each runner exits with status 1 when any
 case fails, so a conformance regression fails CI rather than only changing a
 report value.
 
@@ -127,11 +140,32 @@ without host encoding differences.
 }
 ```
 
+`tests/text_v4` emits the same per-case shape with its own identity:
+
+```json
+{
+  "schemaVersion": 1,
+  "kind": "moui-sun-text-v4",
+  "suite": "tests/text_v4",
+  "totals": { "cases": 26, "passed": 26, "failed": 0 },
+  "cases": [
+    {
+      "id": "color.v4.colr_glyph.reuse",
+      "category": "color",
+      "input": "PaintColrGlyph shared component glyph 6 referenced by outer glyphs 1 and 2",
+      "expectedInvariant": "shared reuse resolves the BaseGlyphPaintRecord and preserves active clips and transforms",
+      "observed": "resolved glyph ids, grouped paint nodes, inherited clips/transforms, and exact pixels",
+      "status": "pass"
+    }
+  ]
+}
+```
+
 ## Fixture policy
 
 Every pass/fail decision that needs a font uses generated in-memory TrueType
 faces from `tests/text_conformance/fixtures.mbt`, `tests/text_v2/fixtures.mbt`,
-and `tests/text_v3/fixtures.mbt`. `tests/text_v3/cases.mbt` bidi probes call the
+`tests/text_v3/fixtures.mbt`, and `tests/text_v4/fixtures.mbt`. `tests/text_v3/cases.mbt` bidi probes call the
 shared `BidiPlan` directly; its color probes use generated fonts. A fixture is
 built from an explicit code-point list plus fixed metrics:
 
@@ -149,7 +183,11 @@ paint deterministic left/right regions. `tests/text_v3/fixtures.mbt` adds
 10-unit rectangular glyph outlines plus generated COLR v1 BaseGlyphList,
 LayerList, ColorLine, PaintSolid, PaintLinearGradient, PaintRadialGradient,
 PaintSweepGradient, PaintColrLayers, PaintGlyph, PaintTransform, and malformed
-paint graphs, with CPAL v1 palettes. Those fixtures prove level/mirroring
+paint graphs, with CPAL v1 palettes. `tests/text_v4/fixtures.mbt` adds
+left/right/two-region rectangular outlines plus `BaseGlyphPaintRecord`
+format 11 references, format 32 composites, nested layers, clips, transforms,
+cycles, invalid offsets, depth overflow, and modes 13/27; deterministic
+overlap and non-overlap probes use exact RGBa assertions. Those fixtures prove level/mirroring
 invariants, mask geometry, gradient probes, transform clipping, alpha blending,
 and fallback behavior without host fonts, but not real color-glyph ink or
 variation. These generated fixture suites contain no checked-in binary font
@@ -232,6 +270,22 @@ The `tests/text_v3` suite runs 27 cases across two categories:
   bottom-up PaintColrLayers alpha compositing, foreground PaintSolid, typed
   unsupported/cycle diagnostics, and monochrome rendering fallback.
 
+The `tests/text_v4` suite runs 26 cases in the `color` category:
+`color.v4.colr_glyph.reuse`, `color.v4.layers.src_out`,
+`color.v4.layers.src_in`, `color.v4.composite.clip_transform`,
+`color.v4.colr_glyph.composite_component`,
+`color.v4.porter_duff.mode00` through `color.v4.porter_duff.mode12`,
+`color.v4.malformed.missing_record`,
+`color.v4.malformed.colr_glyph_cycle`,
+`color.v4.malformed.composite_cycle`,
+`color.v4.malformed.invalid_offset`,
+`color.v4.malformed.depth_overflow`,
+`color.v4.unsupported.mode13`,
+`color.v4.unsupported.mode27`, and `color.v4.repeatability`. The mode cases
+assert deterministic overlap and non-overlap probes with transparent and
+partial-alpha inputs, computed by an independent test reference; Plus clamps
+the premultiplied sum, and modes 13 and 27 fail closed to monochrome.
+
 ## Fixed gaps and evidence
 
 This change makes the following gaps executable and fixes them:
@@ -294,15 +348,33 @@ This change makes the following gaps executable and fixes them:
   shaders with run opacity, blend, filter, frame clipping, and monochrome
   fallback when parsing fails or traversal is unsupported. Focused cases are in
   `tests/text_v3/color_cases.mbt`.
+- **COLR v1 bounded reuse and Porter-Duff composites**:
+  `moui_sun/text/color.mbt` parses `PaintColrGlyph` format 11 (format byte plus
+  uint16 glyph ID) by resolving the referenced glyph through the same font's
+  `BaseGlyphPaintRecord` map, preserving the active transform and clip stack
+  and rejecting missing records, direct or indirect cycles, and depth
+  overflow. It parses `PaintComposite` format 32 (format, `Offset24
+  sourcePaintOffset`, mode, `Offset24 backdropPaintOffset`), evaluates
+  backdrop before source under inherited context, and composes modes 0..12
+  with scalar arithmetic after sRGB-to-linear-light conversion and back to
+  sRGB output, with premultiplied Porter-Duff contributions, channel clamping,
+  deterministic rounding, and NaN guards. Modes 13..27 return typed
+  `UnsupportedColorCompositeMode`; unrecognized numeric modes follow the
+  OpenType Clear rule. `moui_sun/renderer/renderer_text.mbt` validates before
+  canvas mutation and executes an ordered composite-aware pixmap plan, then
+  falls back to the unchanged monochrome coverage path on failure. Focused
+  cases are in `tests/text_v4`.
 
 The suite evidence is registered in `tests/parity/matrix.json` for the desktop
 `Text`, `TextShaping`, and `EmojiText` cells and as the
-`sun-text-conformance`, `sun-text-v2`, and `sun-text-v3` automation suites, and
+`sun-text-conformance`, `sun-text-v2`, `sun-text-v3`, and `sun-text-v4`
+automation suites, and
 in `docs/competitive-matrix.json` as `sun-text-conformance`, `sun-text-v2`,
-and `sun-text-v3`. `TextShaping` and `EmojiText` remain `partial`: the suites
+`sun-text-v3`, and `sun-text-v4`. `TextShaping` and `EmojiText` remain `partial`: the suites
 prove cluster, caret, fallback, wrapping, bounded UBA levels/mirroring, and
 BD16 canonical-equivalent bracket pairing, Unicode 16 BN removal, corrected
-LRM/RLM/ALM classes, COLR v0/CPAL, and bounded COLR v1 paint behavior in the
+LRM/RLM/ALM classes, COLR v0/CPAL, bounded COLR v1 paint behavior, and bounded
+COLR v1 reuse/composite behavior in the
 CPU text stack, while
 the separate scripted contract and desktop system-font bridge proofs cover the
 portable shaped-run protocol and host-local HarfBuzz/CoreText/DirectWrite
@@ -543,6 +615,40 @@ text-v2 and scripted shaping reports remained byte-identical. These are local
 CPU text evidence only; CI evidence for the submitted head is tracked
 separately.
 
+### Current bounded COLR v4 slice evidence
+
+The fresh base for this slice is
+`acc9bb467b2064b569204d518ddd2aa26f5c18e0`. The implementation/test commit is
+`f24351c`, the CI wiring commit is `5913e2f`, and PR #159 carries the docs and
+scorecard evidence commit. On 2027-01-01 local native runs observed
+`moui_sun/text` 178/178, `moui_sun/graphics` 713/713,
+`moui_sun/renderer` 150/150, `tests/text_v4` unit 2/2, golden 4/4, and
+`tests/text_v4` executable 26/26 with repeat-identical report and summary.
+The v4 report SHA-256 is
+`01f491635eba719be55a2427981a2a0bbd3ac9e68b67ba4a738dd250cf2272fd`
+and summary SHA-256 is
+`e6898af734672f904ee4c35744b642007bcb26351c43a93e331492aede739594`.
+
+The unchanged existing suites re-observed the prior counts and hashes:
+`tests/text_conformance` 33/33 report
+`78e86319aa7f589b3d267c636d3cdb4e50a3bcfcfea7d48acc041f5dd63f1e51`,
+`tests/text_v2` 19/19 report
+`3abbe892852dbb6e6ff0ed1117000c05b861f3d604aaa32ad1774be408f0ea0e`, and
+`tests/text_v3` 27/27 report
+`7efd53d0b2361ee55b069880d8c7c03c08ddcdc9c75c2a3822e070634ea0bdb6`.
+All nine CPU smoke checksums matched their baselines and `git diff --check`
+was clean.
+
+Exact-head Linux Sun lab CI run `53052471398` (attempt 1) completed with
+conclusion `success` on head `5913e2fa` at `2026-12-31T23:02:13Z` through
+`23:20:33Z`. Linux job `164277911476` passed in 4m18s, including both
+`tests/text_v4` runs and their report/summary byte compare; artifact
+`moui-sun-text-v4-evidence` (`18366620279`) was uploaded with digest
+`sha256:3ff8fe6a1efb767d272af085b4337b53a8dfa0279aa5b887ad219e8f3567f422`.
+This bounded CPU evidence does not promote `TextShaping` or `EmojiText`, and it
+is not a full COLR v1, full emoji, GPU color text, real-font ink, timing, or
+competitor-parity claim.
+
 ## Remaining known gaps
 
 - The bounded slice implements the canonical Unicode 16 BD16 angle-bracket
@@ -566,10 +672,11 @@ separately.
   X1-X8/W1-W7/N0-N2/I1-I2/L1-L2/L4 subset are tested.
 - COLR v1 support is bounded to static BaseGlyphList/LayerList paint graphs
   with PaintSolid, PaintLinearGradient, PaintRadialGradient,
-  PaintSweepGradient, PaintColrLayers, PaintGlyph, and PaintTransform.
-  Variable paints/variation store, PaintComposite, PaintClipList,
-  PaintColrGlyph, composite-glyph clips, and full color-emoji shaping/fallback
-  remain gaps. Linear gradient `p2` is retained as metadata but ignored by
+  PaintSweepGradient, PaintColrLayers, PaintGlyph, PaintTransform,
+  PaintColrGlyph format 11 reuse, and PaintComposite format 32 modes 0..12
+  including Plus. Variable paints/variation store, PaintClipList,
+  composite-glyph clips, composite color blend modes 13..27, GPU color text,
+  and full color-emoji shaping/fallback remain gaps. Linear gradient `p2` is retained as metadata but ignored by
   rendering; COLR v1 radial gradients now render through a two-circle
   `PaintShader` family that interpolates inner/outer circle centers and radii,
   including coincident-circle reduction to the single-circle ramp, instead of
@@ -586,13 +693,13 @@ separately.
   paragraph shaping parity, variation/compositing, color-emoji shaping,
   real-font glyph-ink proof, cross-platform glyph-id identity, and
   physical-desktop L3 remain unproved.
-- V2 fixtures have empty outlines and geometric color masks; v3 fixtures add
-  rectangular outlines and generated paint tables. Together they prove
+- V2 fixtures have empty outlines and geometric color masks; v3 and v4 fixtures
+  add rectangular outlines and generated paint tables. Together they prove
   metrics, clusters, fallback, line geometry, mask compositing, transform
   clipping, gradient probes, and fallback behavior, not real-font shading
   quality, variation, or host fallback.
-- Linux CI runs the three host-font-independent text suites twice and requires
+- Linux CI runs the four host-font-independent text suites twice and requires
   byte-identical reports; all three desktop CI jobs run the shaping contract
   and host-wrapper tests, the twice-run scripted proof, and their matching
   system bridge proof or an explicit `SKIP:`/`compile-only` status. The text
-  v1/v2/v3 suite repeat steps remain Linux-only.
+  v1/v2/v3/v4 suite repeat steps remain Linux-only.
