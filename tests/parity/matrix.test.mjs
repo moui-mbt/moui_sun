@@ -95,6 +95,7 @@ test("D3D12 proof gate accepts exactly the shared stroke set and rejects unsuppo
     "texture_composite",
     "draw_image_stretch",
     "draw_image_two_stretch",
+    "draw_image_transform",
   ]);
   assert.ok(d3d12.provenCommands.includes("StrokeRect"));
   assert.ok(d3d12.provenCommands.includes("StrokeRoundedRect"));
@@ -207,6 +208,38 @@ test("D3D12 historical merged-main rejection is preserved separately from the cu
   assert.equal(matrix.d3d12Evidence.proofScene.includes("five strokes gate-rejected-cpu-fallback"), true);
   assert.ok(matrix.platforms.find(platform => platform.id === "windows").route.includes("all 19 shared fixtures passed repeat-identically"));
   assert.ok(matrix.platforms.find(platform => platform.id === "android").route.includes("native ANativeWindow presentation returned status 4"));
+});
+
+test("D3D12 bounded affine DrawImage observation records the local fixture with bounded claims", () => {
+  const d3d12 = matrix.d3d12Evidence;
+  assert.ok(d3d12.proofFeatures.includes("draw_image_transform"));
+  assert.ok(d3d12.gateAcceptedProofFeatures.includes("draw_image_transform"));
+  assert.ok(d3d12.verified.includes("d3d12-transform-image-proof"));
+  assert.ok(matrix.evidenceCatalog["d3d12-transform-image-proof"]);
+  const observation = d3d12.boundedTransformImageObservation;
+  assert.equal(observation.status, "passed");
+  assert.equal(observation.workflow, "MoUI-Sun CI");
+  assert.equal(observation.runId, 53134774232);
+  assert.equal(observation.jobId, 164539053064);
+  assert.equal(observation.artifactId, 18400595009);
+  assert.equal(observation.evidenceBoundary, "offscreen-warp-not-physical-desktop-L3");
+  assert.equal(observation.fixture, "draw_image_transform");
+  assert.equal(observation.nonClearPixelCount, 512);
+  assert.equal(observation.fnv1a64, "17444585789374368037");
+  assert.equal(observation.repeatFnv1a64, "17444585789374368037");
+  assert.equal(observation.repeatBytesIdentical, true);
+  assert.equal(observation.imageCount, 1);
+  assert.equal(observation.slotCount, 1);
+  assert.equal(observation.probeCount, 5);
+  assert.equal(observation.claims.fullImageParity, false);
+  assert.equal(observation.claims.fullGpuParity, false);
+  assert.equal(observation.claims.hardwareGpu, false);
+  assert.equal(observation.claims.physicalDesktopL3, false);
+  assert.equal(observation.claims.presentMsMeasured, false);
+  assert.equal(observation.claims.adrGatePassed, false);
+  assert.equal(observation.claims.competitorParity, false);
+  assert.equal(observation.claims.superiority, false);
+  assert.equal(observation.claims.transformedTextureDraws, false);
 });
 
 test("the matrix is 17 capabilities across the six target platforms", () => {

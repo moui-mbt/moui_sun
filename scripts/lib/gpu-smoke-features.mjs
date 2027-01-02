@@ -123,12 +123,12 @@ function parseU64(value) {
 // path renders balanced PushFilter(Blur) scopes (push_filter_blur); GLES and
 // D3D12 still reject PushFilter, so the id must not leak into their
 // expectations. The bounded affine-transformed public DrawImage fixture
-// (draw_image_transform) is proved on Vulkan and GLES only; D3D12 does not
-// carry acceptance or pixel evidence for it.
+// (draw_image_transform) is accepted on Vulkan and GLES (shared fixture) and
+// on D3D12 (local fixture observed on WARP); push_filter_blur stays Vulkan-only.
 const backendOnlyFeatureIds = Object.freeze({
   Vulkan: Object.freeze(["push_filter_blur", "draw_image_transform"]),
   GLES: Object.freeze(["draw_image_transform"]),
-  D3D12: Object.freeze([]),
+  D3D12: Object.freeze(["draw_image_transform"]),
 });
 
 export function expectedFeatureStatuses(backend) {

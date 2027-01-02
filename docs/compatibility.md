@@ -327,9 +327,14 @@ fixtures, including all five stroke fixtures, and accepts them exactly under
 the solid/two-stop brush rule. Current-tree PR CI run `53075719699` observed
 all 19 fixtures `passed` and repeat-identical on WARP; historical Windows WARP
 run `50534867927` observed the earlier 16-feature subset, where five strokes
-were `gate-rejected-cpu-fallback`. It does not wire or claim `draw_image_transform`; that bounded affine-transformed
-one-image fixture is proved only on Vulkan and GLES, while broader transformed
-texture draws and multi-image transformed frames remain gaps. The capability
+were `gate-rejected-cpu-fallback`. It also accepts the bounded affine-transformed
+one-image `draw_image_transform` fixture, observed repeat-identically as a
+D3D12-local fixture on WARP in PR CI run `53134774232` (Windows job
+`164539053064`, artifact `18400595009`) with 512 non-clear pixels, checksum
+`17444585789374368037`, counters `1/1/5`, and
+`transformedTextureDraws: false`; this proves only that bounded D3D12-local
+fixture, while broader transformed texture draws and multi-image transformed
+frames remain gaps. The capability
 catalog reports Rect,
 RoundedRect, and Gradient as supported for D3D12; Clip, Transform, Opacity,
 Image, Text, and Shadow are partial, and the remainder are explicit gaps.
@@ -361,12 +366,22 @@ tree passed its five fills, rectangular clip/transform/opacity, and proof-only
 texture scenes on merged-main CI run `50534867927`, while its five strokes
 reported `gate-rejected-cpu-fallback`.
 
+A D3D12-local 64x64 `draw_image_transform` fixture draws the quadrant PNG
+through public `DrawImage` under a non-identity affine `PushTransform`, checks
+five red/green/blue/yellow/clear probes, and was observed repeat-identically on
+WARP in PR CI run `53134774232` (Windows job `164539053064`, artifact
+`18400595009`): 512 non-clear pixels, FNV-1a64 checksum
+`17444585789374368037`, counters `1/1/5`, and `transformedTextureDraws: false`.
+This is bounded one-image affine evidence only, not general
+transformed-texture parity.
+
 On this Linux host the D3D12 portable shim reports
 `SKIP: D3D12 loader or shader compiler missing: D3D12 loader missing (portable shim)`
 with boundary `offscreen-d3d12-not-run-on-host`; no proof pixels are fabricated.
 Pre-device tests prove the gate, positive stroke acceptance, unsupported brush
-and command rejection, bounded image/text counts, malformed wire records, and
-invalid-size rejection. The Windows smoke renders twice and requires
+and command rejection, bounded image/text counts, transformed public image
+frame acceptance and rejection cases, malformed wire records, and invalid-size
+rejection. The Windows smoke renders twice and requires
 byte-identical pixels, equal FNV-1a64 checksums, repeat-stable flags, and pixel
 probes when D3D12 is available. `scripts/run-d3d12-smoke.mjs` writes
 `artifacts/d3d12-smoke/report.json`; an observed WARP run uses boundary
@@ -415,6 +430,19 @@ runtime evidence, not physical-desktop L3 or hardware-adapter runtime
 evidence; that offscreen observation does not prove native-window
 presentation. Hosts without a loader/compiler/adapter remain explicit `SKIP`
 with stage diagnostics rather than passing evidence.
+In PR CI run `53134774232` (Windows job `164539053064`, artifact
+`18400595009`), the Windows D3D12 job observed `adapter: "warp"`, device
+`Microsoft Basic Render Driver` (vendor `0x1414`, device `0x008c`), feature
+level `11.0`, and boundary `offscreen-warp-not-physical-desktop-L3`. The
+legacy proof repeated at 436 non-clear pixels and FNV-1a64 checksum
+`17774717492367158877`; `draw_image_stretch`, `draw_image_two_stretch`,
+`draw_image_transform`, and `texture_composite` passed repeat-identically.
+The bounded transformed fixture reported 512 non-clear pixels, checksum
+`17444585789374368037`, counters `1/1/5`, and the canonical line
+`MoUI D3D12 feature: id=draw_image_transform status=passed non_clear=512 fnv1a64_a=17444585789374368037 fnv1a64_b=17444585789374368037 repeat_identical=true image_count=1 slot_count=1 probe_count=5`.
+All report claim flags, including `transformedTextureDraws`, were false; this
+is bounded one-image affine evidence on WARP, not full transformed-texture,
+image, or GPU parity.
 Historical pre-rebase PR #37 CI run `50657952269` Windows job `156314066876`
 at code commit `0c82cbd` observed D3D12 package `16/16`, D3D12 smoke `2/2`, and D3D12
 presentation `3/3`; the offscreen WARP smoke re-observed legacy checksum

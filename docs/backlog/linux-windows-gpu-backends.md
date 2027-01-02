@@ -26,7 +26,11 @@ locally proved on Vulkan/GLES llvmpipe; PR CI run `52866660871` (Windows job
 `163661522973`, artifact `18289495653`) observed both shared image fixtures
 repeat-identically on Windows WARP, and the bounded one-image affine-transformed
 public image fixture `draw_image_transform` is proved on llvmpipe Vulkan and
-GLES and is not wired into D3D12. Atlas/cache lifecycle, async delivery,
+GLES and was observed as a D3D12-local bounded affine fixture on WARP in PR CI
+run `53134774232` (Windows job `164539053064`, artifact `18400595009`) with
+512 non-clear pixels, FNV-1a64 checksum `17444585789374368037`, and counters
+`1/1/5`, with `transformedTextureDraws` false; this proves only the bounded
+D3D12-local fixture. Atlas/cache lifecycle, async delivery,
 broader transformed texture draws, multi-image transformed frames, images beyond two,
 rounded/path clips, D3D12 stroke coverage beyond the five shared fixtures and
 multi-stop/conic stroke brushes, physical-desktop
@@ -108,7 +112,8 @@ hardware and the existing MoUI native-surface capability.
   `draw_image_stretch`, `draw_image_two_stretch`, and `texture_composite`,
   plus the bounded affine-transformed public image fixture
   `draw_image_transform`. The first 19 are shared smoke fixtures; Vulkan and
-  GLES wire `draw_image_transform`, while D3D12 does not claim it.
+  GLES wire `draw_image_transform`, and D3D12 has a D3D12-local bounded affine
+  observation of it on WARP.
   The single-image fixture decodes the four-quadrant PNG into one texture and
   proves 256 non-clear pixels and repeat-identical FNV-1a64 checksum
   `10335227934734836773`. The bounded two-image fixture decodes two distinct
@@ -172,6 +177,14 @@ hardware and the existing MoUI native-surface capability.
   local Linux runs compile the portable shim and report an explicit
   loader-missing `SKIP:` with boundary `offscreen-d3d12-not-run-on-host`, so the
   local D3D12 runtime is unobserved.
+  The current D3D12 smoke also runs the D3D12-local 64x64
+  `draw_image_transform` fixture. It draws the existing quadrant PNG
+  through public `DrawImage` under a non-identity affine `PushTransform`,
+  checks five red/green/blue/yellow/clear probes, and was observed
+  repeat-identically on WARP in PR CI run `53134774232` (Windows job
+  `164539053064`, artifact `18400595009`): 512 non-clear pixels, FNV-1a64
+  checksum `17444585789374368037`, counters `1/1/5`. This is bounded
+  one-image affine evidence only, not general transformed-texture parity.
 - D3D12 gates frames carrying platform views or overlays and rejects
   unsupported commands. The accepted subset is clear, axis-aligned
   `FillRect`/`StrokeRect`, rounded-rect `FillRoundedRect`/`StrokeRoundedRect`,
@@ -191,10 +204,14 @@ hardware and the existing MoUI native-surface capability.
   in Windows CI run `52182382860`, job `161362664626`; PR CI run `52866660871`
   (Windows job `163661522973`, artifact `18289495653`) observed both image
   fixtures repeat-identically on WARP with matching Linux Vulkan/GLES
-  checksums and counters. RGBA8 upload/composite also remains available in the
-  internal proof path. The capability catalog keeps only Rect, RoundedRect, and
-  Gradient supported, Clip/Transform/Opacity/Image/Text/Shadow partial, and the
-  rest gap.
+  checksums and counters. The D3D12-local `draw_image_transform` fixture
+  was observed repeat-identically on WARP in PR CI run `53134774232`
+  (Windows job `164539053064`, artifact `18400595009`) with 512 non-clear
+  pixels, checksum `17444585789374368037`, and counters `1/1/5`; this
+  bounded affine image fixture does not set `transformedTextureDraws`.
+  RGBA8 upload/composite also remains available in the internal proof path.
+  The capability catalog keeps only Rect, RoundedRect, and Gradient supported,
+  Clip/Transform/Opacity/Image/Text/Shadow partial, and the rest gap.
 - GLES gates unsupported commands and frames carrying platform views or an
   overlay. Bounded one- or two-image public `DrawImage` frames are accepted
   with independent native textures; the single-image legacy path remains
@@ -432,7 +449,11 @@ subset is implemented on Vulkan, GLES, and D3D12 and locally proved on
 llvmpipe Vulkan/GLES; both image fixtures were also observed repeat-identically
 on Windows WARP in PR CI run `52866660871` (Windows job `163661522973`,
 artifact `18289495653`). The bounded one-image affine-transformed fixture
-`draw_image_transform` is proved only on Vulkan and GLES and is not wired into D3D12.
+`draw_image_transform` is proved on Vulkan and GLES and was also observed as a
+D3D12-local bounded affine fixture on WARP in PR CI run `53134774232` (Windows
+job `164539053064`, artifact `18400595009`) with 512 non-clear pixels,
+checksum `17444585789374368037`, counters `1/1/5`, and
+`transformedTextureDraws: false`.
 Golden/parity comparison against CPU, performance parity, a physical GPU
 budget, physical-desktop L3, real-display resize/present timing,
 hardware-adapter D3D12 evidence beyond WARP, Android runtime evidence, macOS
@@ -447,7 +468,8 @@ families remain open.
   routes are virtual/headless behavior evidence only. The bounded public
   `DrawImage` proof is limited to one or two distinct decoded RGBA8 images in
   the existing visual subset plus the bounded one-image affine-transformed
-  fixture on Vulkan and GLES; no atlas/cache lifecycle, async delivery,
+  fixture proved on Vulkan and GLES and the bounded D3D12-local affine fixture
+  observed on WARP; no atlas/cache lifecycle, async delivery,
   broader transformed texture draws, multi-image transformed frames, full image parity, text atlas, path
   rasterizer, non-blur filter, layer compositor, or platform-view/overlay
   pass is claimed. Images beyond two and remaining public commands route to

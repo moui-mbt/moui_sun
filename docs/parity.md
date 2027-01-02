@@ -172,7 +172,11 @@ and D3D12, locally proved on Vulkan/GLES llvmpipe, and observed repeat-identical
 on Windows WARP in PR CI run `52866660871` (Windows job `163661522973`, artifact
 `18289495653`, with checksums and counters recorded below). The bounded
 one-image affine-transformed public `DrawImage` fixture `draw_image_transform`
-is locally proved on Vulkan/GLES llvmpipe; D3D12 does not wire or claim it.
+is locally proved on Vulkan/GLES llvmpipe and observed as a D3D12-local bounded
+affine fixture on WARP in PR CI run `53134774232` (Windows job `164539053064`,
+artifact `18400595009`) with 512 non-clear pixels, counters `1/1/5`, FNV-1a64
+checksum `17444585789374368037`, and `transformedTextureDraws: false`; that
+proves only the bounded D3D12-local fixture.
 Text, atlas/cache
 lifecycle, async image delivery, broader transformed texture draws, paths, layers, filters,
 shader effects, rounded/path clips, platform views, overlays,
@@ -221,7 +225,10 @@ swapchain route on WARP, not the offscreen proof: 4 frames, checksum
 reports, zero fallback events, and boundary
 `hidden-hwnd-warp-not-physical-desktop-L3`. Linux and macOS compile only the
 portable loader-missing shim, so D3D12 evidence is Windows-only and covers
-offscreen plus hidden-HWND virtual-window behavior.
+offscreen plus hidden-HWND virtual-window behavior. The D3D12-local bounded
+`draw_image_transform` fixture adds one observed affine-transformed public
+`DrawImage` case on WARP without promoting Image, Transform, or the broader
+transformed-texture capability.
 
 The wasm-gc route is behavior evidence for the browser bridge in Node and
 headless Linux Chrome real DOM Canvas2D, with boundary
@@ -1043,8 +1050,17 @@ cross-driver equal for these fixtures only; no broader parity claim follows.
 The historical merged-main 16-feature tree rejected the five strokes as
 `gate-rejected-cpu-fallback` on Windows CI run `50534867927`, while its fills,
 clip/transform/opacity, and proof-only texture scenes passed repeat-identically.
+A D3D12-local bounded `draw_image_transform` fixture adds one decoded 4x4
+RGBA8 quadrant PNG under a non-identity affine `PushTransform`, with five
+red/green/blue/yellow/outside-clear probes; it was observed repeat-identically
+on WARP in PR CI run `53134774232` (Windows job `164539053064`, artifact
+`18400595009`) at 512 non-clear pixels, FNV-1a64 checksum
+`17444585789374368037`, and counters `1/1/5`, with
+`transformedTextureDraws: false`. This fixture remains D3D12-local and does not
+alter the shared 19-fixture contract or Vulkan/GLES expectations.
 Pre-device tests validate the gate, unsupported brush/command rejection,
-bounded image count, malformed wire records, and invalid-size rejection.
+bounded image count, transformed image acceptance/rejection cases, malformed
+wire records, and invalid-size rejection.
 
 `scripts/run-d3d12-smoke.mjs` writes `artifacts/d3d12-smoke/report.json` and
 requires an observed WARP boundary
@@ -1138,7 +1154,13 @@ run's own texture; placement/fit/crop, clip, opacity, and existing scope-stack
 semantics are preserved. `draw_image_stretch` recorded 256 non-clear pixels,
 checksum `10335227934734836773`, counters `1/1/5`; `draw_image_two_stretch`
 recorded 384 non-clear pixels, checksum `2217747097984697381`, counters `2/2/6`
-on current WARP run `53075719699`, matching Linux llvmpipe Vulkan/GLES. A frame
+on current WARP run `53075719699`, matching Linux llvmpipe Vulkan/GLES. The
+D3D12-local bounded one-image affine `draw_image_transform` fixture was
+observed repeat-identically on WARP in PR CI run `53134774232`, Windows job
+`164539053064`, artifact `18400595009`: 512 non-clear pixels, checksum
+`17444585789374368037`, counters `1/1/5`, and `transformedTextureDraws: false`.
+That does not establish general rotated/skewed/non-uniform or multi-image
+transformed texture parity and remains D3D12-local evidence. A frame
 carrying exactly one `DrawText` run over the visual subset takes the bounded
 single-atlas glyph path: one 1024x1024 RGBA8 coverage atlas page lowered through
 the shared text wire into pipeline-1 quads via a `PSMainText` pipeline state;
