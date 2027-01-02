@@ -241,6 +241,82 @@ test "two-image proof fixture carries ordered runs, probes, and slot counters" {
 }
 
 ///|
+test "image transform fixture verifies its exact affine map and quadrant probes" {
+  let fixture = sun_gpu_image_transform_proof_fixture()
+  assert_eq(fixture.id, "draw_image_transform")
+  assert_eq(fixture.width, 64)
+  assert_eq(fixture.height, 64)
+  assert_eq(fixture.image_count, 1)
+  assert_eq(fixture.slot_count, 1)
+  assert_eq(fixture.probe_count, 5)
+  assert_eq(fixture.probes.length(), fixture.probe_count)
+  match fixture.commands {
+    [Clear(clear), PushTransform(transform), @core.DrawImage(run), PopTransform] => {
+      assert_eq(clear, @core.Color::white())
+      assert_eq(
+        (
+          transform.a,
+          transform.b,
+          transform.c,
+          transform.d,
+          transform.tx,
+          transform.ty,
+        ),
+        (0.0, 1.0, -2.0, 0.0, 48.0, 8.0),
+      )
+      assert_eq(run.source, "transform.png")
+      assert_eq(run.frame.origin.x, 8.0)
+      assert_eq(run.frame.origin.y, 8.0)
+      assert_eq(run.frame.size.width, 16.0)
+      assert_eq(run.frame.size.height, 16.0)
+      assert_eq(run.fit, @core.Stretch)
+    }
+    _ => fail("transform fixture commands must be Clear/Transform/Image/Pop")
+  }
+  let map = fn(x : Double, y : Double) -> (Double, Double) {
+    (48.0 - 2.0 * y, 8.0 + x)
+  }
+  assert_eq(map(8.0, 8.0), (32.0, 16.0))
+  assert_eq(map(24.0, 8.0), (32.0, 32.0))
+  assert_eq(map(24.0, 24.0), (0.0, 32.0))
+  assert_eq(map(8.0, 24.0), (0.0, 16.0))
+  let expected_labels = [
+    ("transformed red quadrant", 28, 18),
+    ("transformed green quadrant", 28, 26),
+    ("transformed blue quadrant", 12, 18),
+    ("transformed yellow quadrant", 12, 26),
+    ("outside transformed image clear", 40, 18),
+  ]
+  assert_eq(fixture.probes.length(), expected_labels.length())
+  for index in 0..<fixture.probes.length() {
+    let probe = fixture.probes[index]
+    let (label, x, y) = expected_labels[index]
+    assert_eq((probe.label, probe.x, probe.y), (label, x, y))
+    let local_x = probe.y.to_double() + 0.5 - 8.0
+    let local_y = (48.0 - (probe.x.to_double() + 0.5)) / 2.0
+    if probe.label.contains("clear") {
+      assert_true(local_x >= 8.0 && local_x <= 24.0)
+      assert_true(local_y < 8.0)
+    } else {
+      assert_true(local_x > 8.0 && local_x < 24.0)
+      assert_true(local_y > 8.0 && local_y < 24.0)
+      let in_left_half = local_x < 16.0
+      let in_top_half = local_y < 16.0
+      let expected = if in_left_half && in_top_half {
+        (255, 0, 0)
+      } else if !in_left_half && in_top_half {
+        (0, 255, 0)
+      } else if in_left_half && !in_top_half {
+        (0, 0, 255)
+      } else {
+        (255, 255, 0)
+      }
+      assert_eq((probe.red, probe.green, probe.blue), expected)
+    }
+  }
+}
+
+///|
 test "undecodable image bytes stay off the GPU path" {
   assert_eq(sun_gpu_decode_image_bytes(Bytes::from_array([1, 2, 3, 4])), None)
   assert_eq(sun_gpu_decode_image_bytes(Bytes::make(0, 0)), None)

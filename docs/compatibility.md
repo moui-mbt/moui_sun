@@ -89,10 +89,12 @@ solid or two-stop linear/radial. Multi-stop linear/radial and conic
 clear, rect, rounded rect, and gradient pixels, plus 19 shared backend-neutral
 fixtures (15 visual command fixtures, `shadow`, bounded public
 `draw_image_stretch` and `draw_image_two_stretch`, and an internal proof-only
-RGBA8 texture upload/composite fixture with a clipped case).
+RGBA8 texture upload/composite fixture with a clipped case). Vulkan additionally
+proves its backend-only `push_filter_blur` and the bounded affine-transformed
+public image fixture `draw_image_transform` for 21 features total.
 Every fixture checks representative pixels and repeats twice for byte-identical
 pixels and equal FNV-1a64 checksums. Clip, transform, and opacity stay partial
-because rounded/path clips and rotated/skewed/non-uniform transforms,
+because rounded/path clips and broader rotated/skewed/non-uniform transforms,
 layer-group opacity, and CPU parity remain gaps. Geometry comes from the same
 visual wire format as the Metal backend.
 
@@ -104,9 +106,14 @@ preserved. Images beyond two, duplicate/identical or missing/undecodable
 sources, text, `StopsGradient` multi-stop/conic brushes, paths, layers,
 filters, shader effects, rounded/path clips, platform-view pixels, runtime
 overlays, and malformed wire payloads take the one-shot CPU fallback. The
-internal proof-only RGBA8 upload/composite path remains available; there is no
-atlas/cache lifecycle, async delivery, transformed texture draw proof, or full
-image parity. The capability catalog reports only rect, rounded rect, and
+bounded `draw_image_transform` fixture draws one 4x4 RGBA8 image through public
+`DrawImage` under an active affine transform mapping local `(x, y)` to
+destination `(48 - 2*y, 8 + x)` for the local `(8, 8, 16x16)` quad, with exact
+red `(28,18)`, green `(28,26)`, blue `(12,18)`, yellow `(12,26)`, and clear
+outside `(40,18)` probes. The internal proof-only RGBA8 upload/composite path
+remains available; broader transformed texture draws, multi-image transformed
+frames, atlas/cache lifecycle, async delivery, and full image parity remain
+unproved. The capability catalog reports only rect, rounded rect, and
 gradient as supported for Vulkan; clip/transform/opacity, image, text, and
 shadow are partial, and the remainder are explicit gaps.
 
@@ -116,13 +123,17 @@ and copies RGBA8 pixels back through a host-visible buffer. On this Linux host,
 llvmpipe (`LLVM 20.1.2, 256 bits`) with driver `104865800` and API `1.4.318`
 reported 460 non-clear legacy pixels at FNV-1a64 `6107042109939097997`; the
 repeat-identical shared checksums are recorded in `matrix.json`
-`vulkanEvidence.localLlvmPipeRun` (historical 16-feature tree). A 2026-12-31
-current-tree local rerun under `offscreen-vulkan-proof-not-physical-desktop-L3`
-observed 20 repeat-identical features (the 19 shared fixtures plus the
-Vulkan-only `push_filter_blur`) and bounded image checksums
+`vulkanEvidence.localLlvmPipeRun` (historical 16-feature tree). A 2027-01-01
+fresh local rerun under `offscreen-vulkan-proof-not-physical-desktop-L3`
+observed 21 repeat-identical features (the 19 shared fixtures plus
+`push_filter_blur` and `draw_image_transform`), the bounded image checksums
 `10335227934734836773` (`draw_image_stretch`, 256 non-clear pixels, counters
 `1/1/5`) and `2217747097984697381` (`draw_image_two_stretch`, 384 non-clear
-pixels, counters `2/2/6`), matching GLES. The probe is honest: a missing loader, no
+pixels, counters `2/2/6`), and `draw_image_transform` at 512 non-clear pixels,
+counters `1/1/5`, and checksum `17444585789374368037`, matching GLES. Its fresh
+wrapper report repeated byte-identically with SHA-256
+`4c2a66cbdf251f40dafdf253a70581f71b6ff9ce65087e14eaec7784cd1276d3`. The probe
+is honest: a missing loader, no
 physical device, no RGBA8 offscreen-capable device, or initialization failure
 returns a typed status and selects CPU. Linux/Windows CI runs the proof; a host
 without a loader or device reports an explicit `SKIP` and never a fabricated
@@ -193,10 +204,11 @@ verifies clear, axis-aligned rect, rounded rect, two-stop linear gradient, and
 two-stop radial gradient pixels on a 64x32 scene, then consumes the 19 shared
 backend-neutral fixtures (15 visual command fixtures, `shadow`, bounded
 `draw_image_stretch` and `draw_image_two_stretch`, and the proof-only RGBA8
-upload/composite with a clipped case). Every fixture
+upload/composite with a clipped case) plus the bounded affine-transformed
+public image fixture `draw_image_transform` for 20 features total. Every fixture
 checks representative pixels and repeats twice for byte-identical pixels and
 equal FNV-1a64 checksums. Clip/Transform/Opacity stay partial because
-rounded/path clips, rotated/skewed/non-uniform transforms, layer-group opacity,
+rounded/path clips, broader rotated/skewed/non-uniform transforms, layer-group opacity,
 and CPU parity remain gaps. The capability catalog reports Rect, RoundedRect,
 and Gradient as supported for GLES, Clip/Transform/Opacity/Image as partial,
 and the remainder as explicit gaps. It does not promote Vulkan, D3D12, Windows,
@@ -214,12 +226,16 @@ run on Mesa `25.2.8-0ubuntu0.24.04.4` observed the same legacy proof and
 historical 16 shared checksums; it is recorded in `matrix.json`
 `glesEvidence.localLlvmPipeRun` with boundary
 `historical-local-run-not-current-ci`, while the historical merged-main CI
-observation is `glesEvidence.ciObservation`. On 2026-12-31 a current-tree
-local rerun on the same host under `offscreen-gles-not-physical-desktop-L3`
-observed 19 repeat-identical shared features and bounded image checksums
+observation is `glesEvidence.ciObservation`. On 2027-01-01 a fresh local rerun
+on the same host under `offscreen-gles-not-physical-desktop-L3` observed 20
+repeat-identical features (the 19 shared fixtures plus `draw_image_transform`)
+and bounded image checksums
 `10335227934734836773` (`draw_image_stretch`, 256 non-clear pixels, counters
 `1/1/5`) and `2217747097984697381` (`draw_image_two_stretch`, 384 non-clear
-pixels, counters `2/2/6`), matching the local Vulkan run.
+pixels, counters `2/2/6`), plus `draw_image_transform` at 512 non-clear pixels,
+counters `1/1/5`, and checksum `17444585789374368037`, matching the local
+Vulkan run. Its fresh wrapper report repeated byte-identically with SHA-256
+`48de7138dee4692ac177475a55f32d7a20b57a13cc3b135a7f5590f588a6fb1e`.
 `scripts/run-gles-smoke.mjs`
 writes `artifacts/gles-smoke/report.json` with evidence boundary
 `offscreen-gles-not-physical-desktop-L3`; the Android host-simulated run uses
@@ -311,7 +327,10 @@ fixtures, including all five stroke fixtures, and accepts them exactly under
 the solid/two-stop brush rule. Current-tree PR CI run `53075719699` observed
 all 19 fixtures `passed` and repeat-identical on WARP; historical Windows WARP
 run `50534867927` observed the earlier 16-feature subset, where five strokes
-were `gate-rejected-cpu-fallback`. The capability catalog reports Rect,
+were `gate-rejected-cpu-fallback`. It does not wire or claim `draw_image_transform`; that bounded affine-transformed
+one-image fixture is proved only on Vulkan and GLES, while broader transformed
+texture draws and multi-image transformed frames remain gaps. The capability
+catalog reports Rect,
 RoundedRect, and Gradient as supported for D3D12; Clip, Transform, Opacity,
 Image, Text, and Shadow are partial, and the remainder are explicit gaps.
 

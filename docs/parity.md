@@ -170,10 +170,13 @@ device proof. Bounded public `DrawImage` frames
 of one or two distinct decoded RGBA8 images are implemented on Vulkan, GLES,
 and D3D12, locally proved on Vulkan/GLES llvmpipe, and observed repeat-identically
 on Windows WARP in PR CI run `52866660871` (Windows job `163661522973`, artifact
-`18289495653`, with checksums and counters recorded below). Text, atlas/cache
-lifecycle, async image delivery, transformed texture draws, paths, layers, filters,
+`18289495653`, with checksums and counters recorded below). The bounded
+one-image affine-transformed public `DrawImage` fixture `draw_image_transform`
+is locally proved on Vulkan/GLES llvmpipe; D3D12 does not wire or claim it.
+Text, atlas/cache
+lifecycle, async image delivery, broader transformed texture draws, paths, layers, filters,
 shader effects, rounded/path clips, platform views, overlays,
-rotated/skewed/non-uniform transforms, layer-group opacity, physical-desktop
+broader rotated/skewed/non-uniform transforms beyond the bounded fixture, layer-group opacity, physical-desktop
 L3, real-display resize/present timing, and physical GPU hardware remain
 explicit Vulkan gaps.
 
@@ -765,11 +768,18 @@ consumes the backend-neutral `moui_sun_renderer/gpu_proof_contract` fixtures:
 `_linear`/`_radial`, `rect_clip`, `clip_under_transform`, `affine_transform`,
 `opacity_nested`, and `nested_opacity_transform`), `shadow`, the bounded public
 `draw_image_stretch` and `draw_image_two_stretch` fixtures, and the internal
-`texture_composite` proof. The texture fixture uploads a deterministic 4x4 RGBA8
+`texture_composite` proof. Vulkan additionally runs backend-only
+`push_filter_blur` and the bounded affine-transformed image fixture
+`draw_image_transform` for 21 features total. The texture fixture uploads a deterministic 4x4 RGBA8
 quadrant pattern, composites it at 0.5 opacity over the offscreen target, and
 exercises a rectangular-clipped draw. The image fixtures prove one and two
 distinct decoded RGBA8 sources in explicit slots 0 and 1 with repeat-identical
-checksums and per-image slot/probe counters. Every legacy and feature render
+checksums and per-image slot/probe counters. `draw_image_transform` draws a
+4x4 four-quadrant RGBA8 source as a public `DrawImage` with a non-identity
+affine transform mapping local `(x, y)` to destination `(48 - 2*y, 8 + x)` for
+the local `(8, 8, 16x16)` quad; exact probes read red `(28,18)`, green
+`(28,26)`, blue `(12,18)`, yellow `(12,26)`, and clear outside `(40,18)`, and
+the observed render has 512 non-clear pixels with counters `1/1/5`. Every legacy and feature render
 repeats twice and requires byte-identical output and FNV-1a64 checksums. The Node
 wrapper validates per-feature status, checksums, image counters, and false scope
 claims, writes `artifacts/vulkan-smoke/report.json`, and prints a GitHub warning
@@ -781,14 +791,19 @@ device type under boundary `offscreen-vulkan-proof-not-physical-desktop-L3`.
 The legacy proof reported 460 non-clear pixels at FNV-1a64
 `6107042109939097997`; the historical 16 shared feature checksums, all
 repeat-identical, are recorded in `matrix.json`
-`vulkanEvidence.localLlvmPipeRun`. On 2026-12-31, a current-tree rerun on the
-same host and boundary observed the same legacy proof, 20 repeat-identical
-features (the 19 shared fixtures plus the Vulkan-only `push_filter_blur`
-fixture), and the bounded image fixtures: `draw_image_stretch` at 256
+`vulkanEvidence.localLlvmPipeRun`. On 2027-01-01, a fresh local rerun on the
+same host and boundary observed the same legacy proof, 21 repeat-identical
+features (the 19 shared fixtures plus `push_filter_blur` and
+`draw_image_transform`), and the bounded image fixtures: `draw_image_stretch` at 256
 non-clear pixels / FNV-1a64 `10335227934734836773` with counters `1/1/5`, and
 `draw_image_two_stretch` at 384 non-clear pixels / FNV-1a64
 `2217747097984697381` with counters `2/2/6`; both checksums match the GLES
-run. These are offscreen-only runtime results, not physical-desktop L3, CPU
+run. The transformed fixture observed `draw_image_transform` at 512 non-clear
+pixels / FNV-1a64 `17444585789374368037` with counters `1/1/5`, matching the
+fresh GLES observation. Both wrapper reports were byte-identical across fresh
+runs. The fresh Vulkan wrapper report SHA-256 was
+`4c2a66cbdf251f40dafdf253a70581f71b6ff9ce65087e14eaec7784cd1276d3`.
+These are offscreen-only runtime results, not physical-desktop L3, CPU
 pixel parity, or physical GPU hardware. The separate X11 native-window
 presentation route uses `VkSurfaceKHR`/`VkSwapchainKHR` and is recorded under
 `vulkanEvidence.presentationObservation`.
@@ -856,13 +871,19 @@ semantics are preserved. The shared `draw_image_stretch` fixture proves the
 four-quadrant PNG at 64x64 with repeat-identical FNV-1a64 checksum
 `10335227934734836773`, and `draw_image_two_stretch` proves two distinct
 decoded sources drawn at overlapping bounds with clip and half-opacity probes
-at repeat-identical FNV-1a64 checksum `2217747097984697381`. More than two
-image runs, duplicate/identical sources, missing or undecodable sources, an
-unsupported command or brush/blend/transform/fit outside the visual subset,
-host-owned pixels/overlays, or a malformed wire payload takes the one-shot CPU
-fallback. There is no atlas/cache lifecycle, async delivery, transformed
-texture draw proof, or full image parity; the internal `texture_composite`
-proof path remains available.
+at repeat-identical FNV-1a64 checksum `2217747097984697381`. The bounded
+`draw_image_transform` fixture proves one public `DrawImage` while an active
+quarter-turn rotation plus non-uniform scale and translation is applied,
+observing red `(28,18)`, green `(28,26)`, blue `(12,18)`, yellow `(12,26)`,
+clear outside `(40,18)`, 512 non-clear pixels, and counters `1/1/5` at
+repeat-identical FNV-1a64 checksum `17444585789374368037` on Vulkan and GLES.
+More than two image runs, duplicate/identical sources, missing or undecodable
+sources, an unsupported command or brush/blend/fit outside the visual subset,
+host-owned pixels/overlays, or a malformed wire payload take the one-shot CPU
+fallback. Broader rotated/skewed/non-uniform transformed texture draws,
+multi-image transformed frames, layer/path/filter interactions over images,
+atlas/cache lifecycle, async delivery, and full image parity remain absent;
+the internal `texture_composite` proof path remains available.
 
 A frame carrying exactly one `DrawText` run over the visual subset takes a
 Vulkan, GLES or D3D12 glyph-atlas path: the injected text engine lays out
@@ -1161,8 +1182,9 @@ linear gradient rounded rect, and green-to-black two-stop radial gradient
 rounded rect. It also consumes the same backend-neutral
 `moui_sun_renderer/gpu_proof_contract` fixtures as Vulkan: the 15 visual
 command fixtures, `shadow`, bounded `draw_image_stretch` and
-`draw_image_two_stretch`, and the deterministic RGBA8 upload/composite and
-clipped-composite scene. It checks
+`draw_image_two_stretch`, the deterministic RGBA8 upload/composite and
+clipped-composite scene, and the bounded affine-transformed image fixture
+`draw_image_transform` for 20 features total. It checks
 representative pixels, renders twice, and requires byte-identical pixels and
 equal FNV-1a64 checksums when GLES is available. `scripts/run-gles-smoke.mjs`
 writes `artifacts/gles-smoke/report.json` with the driver/renderer/version/API
@@ -1179,12 +1201,17 @@ Historical local Linux llvmpipe GLES evidence observed vendor `Mesa`, renderer
 reported 860 non-clear pixels at FNV-1a64 `13094778244054615789`, and its
 historical 16 shared feature checksums were repeat-identical and matched the
 historical local Vulkan values recorded under `vulkanEvidence.localLlvmPipeRun`
-and `glesEvidence.localLlvmPipeRun`. On 2026-12-31, a current-tree rerun on
+and `glesEvidence.localLlvmPipeRun`. On 2027-01-01, a fresh local rerun on
 the same host under `offscreen-gles-not-physical-desktop-L3` observed the same
-legacy proof and 19 repeat-identical shared features, matching the current
-Vulkan image checksums: `draw_image_stretch` at 256 non-clear pixels /
+legacy proof and 20 repeat-identical features, matching the current Vulkan
+image checksums: `draw_image_stretch` at 256 non-clear pixels /
 `10335227934734836773` with counters `1/1/5`, and `draw_image_two_stretch` at
-384 non-clear pixels / `2217747097984697381` with counters `2/2/6`. Historical
+384 non-clear pixels / `2217747097984697381` with counters `2/2/6`;
+`draw_image_transform` at 512 non-clear pixels /
+`17444585789374368037` with counters `1/1/5`. Both wrapper reports repeated
+byte-identically with SHA-256
+`48de7138dee4692ac177475a55f32d7a20b57a13cc3b135a7f5590f588a6fb1e`.
+Historical
 merged-main CI run `50534867927`
 Linux job `155929363786` observed GLES pass on Mesa `25.2.8-0ubuntu0.24.04.5`
 with the same legacy checksum and 16 repeat-identical features, while Vulkan
@@ -1240,10 +1267,14 @@ semantics are preserved. The shared `draw_image_stretch` fixture proves the
 four-quadrant PNG at 64x64 with repeat-identical FNV-1a64 checksum
 `10335227934734836773`; `draw_image_two_stretch` proves two distinct decoded
 sources under overlapping bounds with clip and half-opacity probes at
-repeat-identical checksum `2217747097984697381`. More than two image runs,
-duplicate/identical sources, missing or undecodable sources, unsupported
-commands or brush/blend/transform/fit outside the visual subset, host-owned
-pixels/overlays, or malformed wire records take the one-shot CPU fallback.
+repeat-identical checksum `2217747097984697381`. The bounded
+`draw_image_transform` fixture proves one public `DrawImage` under the active
+affine transform with exact quadrant probes and clear outside pixel (512
+non-clear pixels, counters `1/1/5`, FNV-1a64 `17444585789374368037` observed on
+GLES and Vulkan). More than two image runs, duplicate/identical sources,
+missing or undecodable sources, unsupported commands or brush/blend/fit
+outside the visual subset, host-owned pixels/overlays, or malformed wire
+records take the one-shot CPU fallback.
 `DrawText`, `DrawPath`,
 `DrawShaderEffect`, `PushRoundedClip`/`PopRoundedClip`,
 `PushPathClip`/`PopPathClip`, `PushLayer`/`PopLayer`,
@@ -1253,7 +1284,8 @@ Gradient supported; Clip, Transform, Opacity, Image, Text, and Shadow partial;
 the remaining rows gap. Strokes, rectangular clip, affine transform, and vertex opacity are
 accepted only with their shared offscreen pixel fixtures; the internal
 `texture_composite` proof path remains available, and there is no atlas/cache
-lifecycle or async delivery.
+lifecycle, async delivery, broader transformed texture draws, multi-image
+transformed frames, or full image parity.
 
 A bound GLES session pairs a pre-bound CPU companion. Unsupported commands,
 failed submission, or injected context loss activate CPU once with a full
