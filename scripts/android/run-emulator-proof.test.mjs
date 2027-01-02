@@ -1126,9 +1126,6 @@ function runScenario(scenario, options = {}) {
   };
   const imeFixtureScenario =
     scenario.startsWith("ime-") || scenario === "kvm-ime-skip";
-  if (options.taggedProofLine) {
-    env.FAKE_TAGGED_PROOF_LINE = options.taggedProofLine;
-  }
   if (options.taggedA11yLines) {
     env.FAKE_TAGGED_A11Y_LINES = options.taggedA11yLines;
   }
@@ -1178,8 +1175,11 @@ function runScenario(scenario, options = {}) {
   const imeLogs = imeLogsForScenario(scenario, accelerationMode);
   env.FAKE_IME_RUN1_LOG = imeLogs.run1;
   env.FAKE_IME_RUN2_LOG = imeLogs.run2;
-  env.FAKE_TAGGED_PROOF_LINE =
-    options.taggedProofLine ?? taggedProofLine(activityReport());
+  if (options.taggedProofLine) {
+    env.FAKE_TAGGED_PROOF_LINE = options.taggedProofLine;
+  } else if (imeFixtureScenario) {
+    env.FAKE_TAGGED_PROOF_LINE = taggedProofLine(activityReport());
+  }
 
   const startedAt = Date.now();
   const result = spawnSync("bash", [runnerPath], {
