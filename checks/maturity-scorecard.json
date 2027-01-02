@@ -252,7 +252,16 @@
         "tests/macos_metal_shared_features_smoke/main.mbt",
         "tests/macos_metal_shared_features_smoke/macos_metal_shared_features_smoke_wbtest.mbt",
         "moui_sun_renderer/vulkan/vulkan_image_wbtest.mbt",
-        "moui_sun_renderer/gles/gles_image_wbtest.mbt"
+        "moui_sun_renderer/gles/gles_image_wbtest.mbt",
+        "tools/soak/gpu-workload/main.mbt",
+        "tools/soak/gpu-workload/gpu_workload_host.c",
+        "tools/soak/gpu-workload/gpu_workload_wbtest.mbt",
+        "tools/soak/gpu-correctness.mjs",
+        "tools/soak/gpu-offscreen.test.mjs",
+        "tools/soak/evidence/2027-01-01-bounded-gpu-offscreen-soak/report.json",
+        "tools/soak/evidence/2027-01-01-bounded-gpu-offscreen-soak/config.json",
+        "tools/soak/evidence/2027-01-01-bounded-gpu-offscreen-soak/run.log",
+        "tools/soak/evidence/2027-01-01-bounded-gpu-offscreen-soak/provenance.md"
       ],
       "remaining": [
         "Fresh PR CI run 53075719699 at implementation head 60653ca328815d0311c0c5449e091a26b7d8303f (Windows job 164353507489, artifact moui-sun-windows-behavior-evidence id 18375187807, 17004 bytes, created 2027-01-01T02:30:53Z) observed D3D12 package 26/26, D3D12 smoke 2/2, and Windows smoke checks 13/13 on WARP Microsoft Basic Render Driver (vendor 0x1414, device 0x008c, feature level 11.0) under offscreen-warp-not-physical-desktop-L3. All 19 shared fixtures passed repeat-identically, with the five shared stroke fixtures each reporting four representative pixel probes and byte-identical repeats: stroke_rect 816 non-clear pixels / checksum 2479298538802297477, stroke_rounded_rect 664 / 17467140342602808685, stroke_rounded_rect_brush_solid 832 / 9000933066968507829, stroke_rounded_rect_brush_linear 832 / 587507862511133733, and stroke_rounded_rect_brush_radial 520 / 60727741960030949. Those checksums and non-clear counts exactly match the recorded Vulkan and GLES shared-fixture baselines. The current D3D12 gate accepts StrokeRect, StrokeRoundedRect, and StrokeRoundedRectBrush only with solid or two-stop linear/radial brush payloads; multi-stop/conic StopsGradient brushes and broader stroke coverage remain gate-rejected to one-shot CPU fallback. The overall run conclusion was failure because Android job 164353507503 failed at step 20 after booting software TCG in 474 seconds: ANativeWindow presentation returned status 4, presented and PixelCopy checksums were 0 versus expected 2412021406753178770, and PixelCopy readback was 0x0 versus 96x64 under android-emulator-software-tcg-not-physical-device-L3. That Android runtime failure is honest failure evidence, never a pass or accepted SKIP, and GPU remains partial.",
@@ -268,6 +277,53 @@
         "Android GLES evidence is NDK compile/link and host-simulated only; historical merged-main CI run 50534867927 and historical pre-rebase PR #37 CI run 50657952269 skipped the managed emulator before boot under the old KVM-only runner because /dev/kvm was inaccessible to the runner user. PR #116 CI run 52689959109 Android job 163064107846 at head 83e0a5344a7eb432d920da1da8b1327c1e1448b3 exercised bounded software TCG (-accel off with ANDROID_I_WANT_MY_TCG=yes exported, TCG boundary android-emulator-software-tcg-not-physical-device-L3) when KVM was unusable, but the emulator timed out at 901s under the 900s boot deadline and produced a skipped device-proof report without booted checksums; no Android runtime, booted emulator, or physical-device GLES proof is claimed.",
         "GPU maturity remains partial: the first paired Sun vs GPUI llvmpipe Vulkan timestamp-query timing (2026-12-30, base 502f076 / PR #90) covers only the shared rect/rounded/gradient subset with mixed per-scene results (Sun slower on rect and rounded, faster on gradient; no aggregate, no superiority gate). shadow/clip/transform/layer/path/text/image are fenced out, and hardware-GPU and presentMs measurement remain unobserved."
       ],
+      "offscreenStabilityObservation": {
+        "observedAt": "2027-01-01",
+        "status": "passed",
+        "evidence": "tools/soak/evidence/2027-01-01-bounded-gpu-offscreen-soak/report.json",
+        "boundary": "lab-only-real-process-bounded-gpu-offscreen-soak-not-72h-not-hardware-GPU-not-physical-desktop-L3",
+        "adapter": "llvmpipe (LLVM 20.1.2, 256 bits)",
+        "driverVersion": "104865800",
+        "apiVersion": "1.4.318",
+        "deviceType": "cpu",
+        "durationSeconds": 1800.582,
+        "framesRendered": 18851,
+        "framesPresented": 0,
+        "presentationObserved": false,
+        "checksum": "2802790257287744407",
+        "frameTimingScope": "offscreen-context-create-render-readback-release",
+        "frameMsMedian": 89.973,
+        "frameMsP95": 98.861,
+        "rssFirstBytes": 71323648,
+        "rssLastBytes": 360534016,
+        "rssGrowthBytes": 289210368,
+        "memorySamples": 1721,
+        "events": 0,
+        "exitCode": 0,
+        "windowAssessmentVerdict": "covered",
+        "observedCapabilities": [
+          "crash-termination",
+          "frame-timing",
+          "memory-growth"
+        ],
+        "unknownCapabilities": [
+          "dropped-present",
+          "failed-present",
+          "gpu-device-loss",
+          "cpu-fallback",
+          "real-window-presentation",
+          "physical-gpu"
+        ],
+        "nonClaims": [
+          "not hardware-GPU evidence",
+          "not physical-desktop L3",
+          "not real-window presentation",
+          "not measured presentMs",
+          "not 72-hour stability",
+          "not a quiet-host observation",
+          "not performance promotion, gate qualification, competitor parity, or superiority evidence"
+        ]
+      },
       "details": {
         "metalSharedFeaturesProof": {
           "status": "passed",
@@ -903,6 +959,15 @@
         "tools/soak/workload/main.mbt",
         "tools/soak/workload/soak_host.c",
         "tools/soak/workload/soak_host.mbt",
+        "tools/soak/gpu-workload/main.mbt",
+        "tools/soak/gpu-workload/gpu_workload_host.c",
+        "tools/soak/gpu-workload/gpu_workload_wbtest.mbt",
+        "tools/soak/gpu-correctness.mjs",
+        "tools/soak/gpu-offscreen.test.mjs",
+        "tools/soak/evidence/2027-01-01-bounded-gpu-offscreen-soak/report.json",
+        "tools/soak/evidence/2027-01-01-bounded-gpu-offscreen-soak/config.json",
+        "tools/soak/evidence/2027-01-01-bounded-gpu-offscreen-soak/run.log",
+        "tools/soak/evidence/2027-01-01-bounded-gpu-offscreen-soak/provenance.md",
         "docs/soak.md",
         ".github/workflows/ci.yml"
       ],
@@ -912,7 +977,60 @@
         "Observed capabilities are limited to crash-termination, frame-timing, and bounded memory-growth for CPU raster; host load was disclosed before/during/after with census.exe before and during, defunct qemu rows, and Orca/Magpie/Codex/esbuild throughout, so no quiet-host or performance claim is made.",
         "Bounded-smoke evidence covers deterministic synthetic samples only; dropped-present, failed-present, cpu-fallback, gpu-device-loss, real-window-presentation, and physical-gpu remain unknown, and bounded-soak mode is not claimed to exercise GPU or real-window paths.",
         "Real 72-hour stability, real-window presentation, physical GPU behaviour, GPU device loss, paired timing, gate qualification, competitor parity, and superiority remain unknown or unclaimed; this single bounded run does not justify further promotion."
-      ]
+      ],
+      "gpuOffscreenObservation": {
+        "observedAt": "2027-01-01",
+        "status": "passed",
+        "report": "tools/soak/evidence/2027-01-01-bounded-gpu-offscreen-soak/report.json",
+        "boundary": "lab-only-real-process-bounded-gpu-offscreen-soak-not-72h-not-hardware-GPU-not-physical-desktop-L3",
+        "host": "ubunutu2404/linux/x64",
+        "revision": "7695f50860a5a2d1efc6fbba4b71767d993defb7",
+        "backend": "vulkan",
+        "scenario": "gpu-offscreen",
+        "rendererPath": "vulkan",
+        "adapter": "llvmpipe (LLVM 20.1.2, 256 bits)",
+        "deviceType": "cpu",
+        "durationSeconds": 1800.582,
+        "framesRendered": 18851,
+        "framesPresented": 0,
+        "droppedPresents": 0,
+        "failedPresents": 0,
+        "presentationObserved": false,
+        "checksum": "2802790257287744407",
+        "frameTimingScope": "offscreen-context-create-render-readback-release",
+        "frameMsMedian": 89.973,
+        "frameMsP95": 98.861,
+        "rssFirstBytes": 71323648,
+        "rssLastBytes": 360534016,
+        "rssGrowthBytes": 289210368,
+        "crashEvents": 0,
+        "exitCode": 0,
+        "observedCapabilities": [
+          "crash-termination",
+          "frame-timing",
+          "memory-growth"
+        ],
+        "unknownCapabilities": [
+          "dropped-present",
+          "failed-present",
+          "gpu-device-loss",
+          "cpu-fallback",
+          "real-window-presentation",
+          "physical-gpu"
+        ],
+        "hostNoise": "busy shared host: census.exe at 99.9% CPU before/during/after, four defunct qemu-system-x86 rows throughout, five sibling-worktree moonc renderers at 100-102% during, expected workload at 134% during",
+        "nonClaims": [
+          "not hardware GPU",
+          "not physical-desktop L3",
+          "not real-window presentation",
+          "not measured presentMs",
+          "not quiet-host timing",
+          "not 72-hour stability",
+          "not ADR 0084 gate pass or performance promotion",
+          "not competitor parity or superiority",
+          "not release approval"
+        ]
+      }
     },
     "release": {
       "status": "released",

@@ -24,6 +24,7 @@ export const SOAK_BACKENDS = Object.freeze([
 export const SOAK_SCENARIOS = Object.freeze([
   "cpu-raster",
   "gpu-presentation",
+  "gpu-offscreen",
   "idle",
   "mixed",
 ]);
@@ -93,6 +94,28 @@ export const SOAK_EVIDENCE_BOUNDARY =
   "lab-only-reference-only-bounded-smoke-not-72h-observation";
 export const SOAK_BOUNDED_SOAK_BOUNDARY =
   "lab-only-real-process-bounded-soak-not-72h-observation";
+export const SOAK_GPU_OFFSCREEN_SCENARIO = "gpu-offscreen";
+export const SOAK_BOUNDED_GPU_OFFSCREEN_BOUNDARY =
+  "lab-only-real-process-bounded-gpu-offscreen-soak-not-72h-not-hardware-GPU-not-physical-desktop-L3";
+export const SOAK_GPU_OFFSCREEN_FRAME_TIMING_SCOPE =
+  "offscreen-context-create-render-readback-release";
+export const SOAK_GPU_CORRECTNESS_CHECK_BOUNDARY =
+  "correctness-check-not-soak-evidence";
+export const SOAK_GPU_OFFSCREEN_SCENE_WIDTH = 512;
+export const SOAK_GPU_OFFSCREEN_SCENE_HEIGHT = 512;
+export const SOAK_GPU_OFFSCREEN_SCALE_FACTOR = 1.0;
+export const SOAK_GPU_OFFSCREEN_FORBIDDEN_CLAIMS = Object.freeze([
+  "no-dropped-presents",
+  "no-gpu-device-loss",
+  "no-cpu-fallback",
+  "72h-stable",
+  "presentMs",
+  "hardware-gpu",
+  "physical-desktop-l3",
+  "gate-pass",
+  "superiority",
+  "performance-promotion",
+]);
 
 // A bounded real-process soak is far shorter than the 72-hour gate and is
 // never promotable to it. The maximum is one hour; the lab observation uses

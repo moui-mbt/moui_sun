@@ -19,6 +19,12 @@ import {
   SOAK_BOUNDED_SOAK_BOUNDARY,
   SOAK_BOUNDED_SOAK_KILL_ESCALATION_SECONDS,
   SOAK_BOUNDED_SOAK_SAMPLE_SOURCE,
+  SOAK_BOUNDED_GPU_OFFSCREEN_BOUNDARY,
+  SOAK_GPU_OFFSCREEN_FRAME_TIMING_SCOPE,
+  SOAK_GPU_OFFSCREEN_SCALE_FACTOR,
+  SOAK_GPU_OFFSCREEN_SCENE_HEIGHT,
+  SOAK_GPU_OFFSCREEN_SCENE_WIDTH,
+  SOAK_GPU_OFFSCREEN_SCENARIO,
   SOAK_REPORT_KIND,
   SOAK_SCHEMA_VERSION,
   SOAK_WORKLOAD_PROTOCOL,
@@ -368,6 +374,49 @@ function mapProtocolEvent(event, config) {
   return mapped;
 }
 
+export function parseGpuOffscreenWorkloadDisclosure(stderr) {
+  if (typeof stderr !== "string") return null;
+  const lines = stderr.split("\n");
+  const adapter = lines
+    .map(line => line.match(
+      /^MoUI Vulkan GPU offscreen workload adapter: device=(.+?) driver=(\S+) api=(\S+) type=(\S+)$/,
+    ))
+    .find(Boolean);
+  const summary = lines
+    .map(line => line.match(
+      /^MoUI Vulkan GPU offscreen workload summary: frames=(\d+) fnv1a64=(\d+) frameMsScope=(\S+) scene=(\d+)x(\d+) scale=(\S+)$/,
+    ))
+    .find(Boolean);
+  if (!adapter || !summary) return null;
+  const frameCount = Number(summary[1]);
+  const sceneWidth = Number(summary[4]);
+  const sceneHeight = Number(summary[5]);
+  const scaleFactor = Number(summary[6]);
+  if (!Number.isSafeInteger(frameCount) || frameCount < 0 ||
+      sceneWidth !== SOAK_GPU_OFFSCREEN_SCENE_WIDTH ||
+      sceneHeight !== SOAK_GPU_OFFSCREEN_SCENE_HEIGHT ||
+      !Number.isFinite(scaleFactor) ||
+      scaleFactor !== SOAK_GPU_OFFSCREEN_SCALE_FACTOR) {
+    return null;
+  }
+  return {
+    adapter: {
+      deviceName: adapter[1].trim(),
+      driverVersion: adapter[2],
+      apiVersion: adapter[3],
+      deviceType: adapter[4],
+    },
+    frameCount,
+    checksum: summary[2],
+    frameTimingScope: summary[3],
+    scene: {
+      width: sceneWidth,
+      height: sceneHeight,
+    },
+    scaleFactor,
+  };
+}
+
 function buildHarnessEvents(raw, protocolEvents, actualDurationSeconds) {
   const events = [];
   const hasProtocolNonZeroExit = protocolEvents.some(
@@ -444,7 +493,7 @@ export function classifyBoundedSoakObservation({
   return "passed";
 }
 
-function computeClaims({ status, capabilities, eventCounts }) {
+function computeClaims({ status, capabilities, eventCounts, gpuOffscreen }) {
   if (status !== "passed") return [];
   const claims = [];
   if (capabilities["crash-termination"] === "observed" &&
@@ -458,15 +507,15 @@ function computeClaims({ status, capabilities, eventCounts }) {
   if (capabilities["memory-growth"] === "observed") {
     claims.push("bounded-memory-growth");
   }
-  if (capabilities["dropped-present"] === "observed" &&
+  if (!gpuOffscreen && capabilities["dropped-present"] === "observed" &&
       eventCounts.droppedPresents === 0) {
     claims.push("no-dropped-presents");
   }
-  if (capabilities["gpu-device-loss"] === "observed" &&
+  if (!gpuOffscreen && capabilities["gpu-device-loss"] === "observed" &&
       eventCounts.deviceLoss === 0) {
     claims.push("no-gpu-device-loss");
   }
-  if (capabilities["cpu-fallback"] === "observed" &&
+  if (!gpuOffscreen && capabilities["cpu-fallback"] === "observed" &&
       eventCounts.cpuFallbacks === 0) {
     claims.push("no-cpu-fallback");
   }
@@ -481,6 +530,7 @@ export function buildBoundedSoakReport({
   build,
   revision,
 }) {
+  const gpuOffscreen = config.scenario === SOAK_GPU_OFFSCREEN_SCENARIO;
   const parsed = protocol ?? parseWorkloadProtocol(raw.stdout);
   const protocolErrors = [...parsed.errors];
   if (raw.stdoutOverflow) {
@@ -559,15 +609,31 @@ export function buildBoundedSoakReport({
     "real-window-presentation": "unknown",
     "physical-gpu": "unknown",
   };
-  const claims = computeClaims({ status, capabilities, eventCounts });
+  const claims = computeClaims({
+    status,
+    capabilities,
+    eventCounts,
+    gpuOffscreen,
+  });
+  const boundary = gpuOffscreen
+    ? SOAK_BOUNDED_GPU_OFFSCREEN_BOUNDARY
+    : SOAK_BOUNDED_SOAK_BOUNDARY;
+  const offscreenObservation = gpuOffscreen
+    ? parseGpuOffscreenWorkloadDisclosure(raw.stderr)
+    : null;
+  const windowAssessmentVerdict = {
+    verdict: windowAssessment.covered ? "covered" : "not-covered",
+    covered: windowAssessment.covered,
+    errors: [...windowAssessment.errors],
+  };
 
-  return {
+  const report = {
     schemaVersion: SOAK_SCHEMA_VERSION,
     kind: SOAK_REPORT_KIND,
     mode: "bounded-soak",
     resultKind: "bounded-soak",
     status,
-    evidenceBoundary: SOAK_BOUNDED_SOAK_BOUNDARY,
+    evidenceBoundary: boundary,
     sampleSource: SOAK_BOUNDED_SOAK_SAMPLE_SOURCE,
     metadata: {
       host,
@@ -634,15 +700,29 @@ export function buildBoundedSoakReport({
       claims,
       longRunClaimed: false,
       claims72h: false,
-      boundary: SOAK_BOUNDED_SOAK_BOUNDARY,
+      boundary,
     },
   };
+  if (gpuOffscreen) {
+    report.metadata.offscreenObservation = offscreenObservation;
+    report.framesRendered = frameSamples.length;
+    report.framesAttempted = frameSamples.length;
+    report.framesPresented = 0;
+    report.droppedPresents = 0;
+    report.failedPresents = 0;
+    report.presentationObserved = false;
+    report.windowAssessment = windowAssessmentVerdict;
+  }
+  return report;
 }
 
 export function formatBoundedSoakRunLog(report, raw) {
   const metadata = report.metadata;
+  const gpuOffscreen = metadata.scenario === SOAK_GPU_OFFSCREEN_SCENARIO;
   const lines = [
-    "Sun bounded real-process soak run log (lab-only; not a 72h observation)",
+    gpuOffscreen
+      ? "Sun bounded real-process GPU offscreen soak run log (lab-only; not a 72h observation, hardware GPU, or physical-desktop L3)"
+      : "Sun bounded real-process soak run log (lab-only; not a 72h observation)",
     `schemaVersion=${report.schemaVersion}`,
     `mode=${report.mode}`,
     `resultKind=${report.resultKind}`,
@@ -680,6 +760,26 @@ export function formatBoundedSoakRunLog(report, raw) {
     `stdoutChars=${raw.stdout.length}`,
     `stderrChars=${raw.stderr.length}`,
   ];
+  if (gpuOffscreen) {
+    const observation = metadata.offscreenObservation;
+    lines.push(
+      `framesRendered=${report.framesRendered}`,
+      `framesPresented=${report.framesPresented}`,
+      `presentationObserved=${report.presentationObserved}`,
+      `droppedPresents=${report.droppedPresents}`,
+      `failedPresents=${report.failedPresents}`,
+      `windowAssessment=${JSON.stringify(report.windowAssessment)}`,
+      `offscreen.adapter.deviceName=${observation?.adapter?.deviceName ?? "missing"}`,
+      `offscreen.adapter.driverVersion=${observation?.adapter?.driverVersion ?? "missing"}`,
+      `offscreen.adapter.apiVersion=${observation?.adapter?.apiVersion ?? "missing"}`,
+      `offscreen.adapter.deviceType=${observation?.adapter?.deviceType ?? "missing"}`,
+      `offscreen.frameCount=${observation?.frameCount ?? "missing"}`,
+      `offscreen.checksum=${observation?.checksum ?? "missing"}`,
+      `offscreen.frameTimingScope=${observation?.frameTimingScope ?? "missing"}`,
+      `offscreen.scene=${observation?.scene ? `${observation.scene.width}x${observation.scene.height}` : "missing"}`,
+      `offscreen.scaleFactor=${observation?.scaleFactor ?? "missing"}`,
+    );
+  }
   for (const phase of ["before", "during", "after"]) {
     const snapshot = metadata.hostLoad?.[phase];
     lines.push(
