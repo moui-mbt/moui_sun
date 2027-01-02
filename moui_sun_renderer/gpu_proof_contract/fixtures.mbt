@@ -1251,10 +1251,23 @@ pub fn sun_gpu_proof_features() -> Array[SunGpuProofFeature] {
     ],
   )
   [
-    fill_rect, fill_rounded, fill_brush_solid, fill_brush_linear, fill_brush_radial,
-    stroke_rect, stroke_rounded, stroke_brush_solid, stroke_brush, stroke_brush_radial,
-    rect_clip, clip_under_transform, affine_transform, affine_rotation_skew_rect,
-    opacity, nested_opacity_transform, shadow,
+    fill_rect,
+    fill_rounded,
+    fill_brush_solid,
+    fill_brush_linear,
+    fill_brush_radial,
+    stroke_rect,
+    stroke_rounded,
+    stroke_brush_solid,
+    stroke_brush,
+    stroke_brush_radial,
+    rect_clip,
+    clip_under_transform,
+    affine_transform,
+    affine_rotation_skew_rect,
+    opacity,
+    nested_opacity_transform,
+    shadow,
     affine_rotation_skew_rounded_stroke_shadow_feature(),
   ]
 }

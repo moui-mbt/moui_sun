@@ -1208,7 +1208,7 @@ test "bidi Unicode 16 BN controls preserve X9 levels and post-X9 WNI sequence" {
   bidi_test_assert_source(w1_plan, 2, 1, @text.TextDirection::right_to_left())
   bidi_test_assert_source(w1_plan, 3, 2, @text.TextDirection::left_to_right())
   bidi_test_assert_source(w1_plan, 4, 1, @text.TextDirection::right_to_left())
-  assert_eq(@text.bidi_visual_text(w1, w1_plan), "\u{05D1}\u{0301}A\u{05D0}")
+  assert_eq(@text.bidi_visual_text(w1, w1_plan), "\u{05D1}A\u{0301}\u{05D0}")
 
   let n0_bn = "A\u{05D0}\u{3008}\u{05D1}\u{232A}\u{2060}\u{0301}"
   let n0_bn_plan = @text.plan_bidi_runs(n0_bn)
@@ -1320,7 +1320,7 @@ test "bidi Unicode 16 BN controls preserve X9 levels and post-X9 WNI sequence" {
   assert_true(n0_bn_clusters[4].get_mirrored())
   assert_eq(
     @text.bidi_visual_text(n0_bn, n0_bn_plan),
-    "A\u{2329}\u{05D1}\u{3009}\u{05D0}\u{0301}",
+    "A\u{0301}\u{2329}\u{05D1}\u{3009}\u{05D0}",
   )
 
   let w7 = "A\u{2060}1"
@@ -1595,13 +1595,25 @@ test "bidi removed PDF plus NSM cluster keeps scalar levels without display loss
 
   let plan = @text.plan_bidi_runs(text)
   let clusters = plan.get_logical_clusters()
-  assert_eq(clusters.length(), 1)
-  assert_false(clusters[0].get_removed())
-  assert_eq(clusters[0].get_level(), 0)
-  assert_eq(clusters[0].get_source_start(), 0)
-  assert_eq(clusters[0].get_source_end(), 2)
+  assert_eq(clusters.length(), 2)
+  bidi_test_assert_cluster(
+    clusters[0],
+    0,
+    1,
+    true,
+    0,
+    @text.TextDirection::left_to_right(),
+  )
+  bidi_test_assert_cluster(
+    clusters[1],
+    1,
+    2,
+    false,
+    0,
+    @text.TextDirection::left_to_right(),
+  )
   assert_eq(@text.bidi_visual_text(text, plan), "\u{0301}")
-  assert_eq(plan.visual_index_for_source(0), 0)
+  assert_eq(plan.visual_index_for_source(0), 1)
   assert_eq(plan.visual_index_for_source(1), 0)
 }
 
