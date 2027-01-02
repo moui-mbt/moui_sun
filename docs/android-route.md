@@ -697,6 +697,89 @@ llvmpipe Vulkan/GLES proof is separate Linux host evidence and does not add
 Android runtime observation. The NDK build validates the actual Android
 cross-compile/link route separately in `build.json`.
 
+## Managed-emulator software-GLES offscreen proof (observed in fresh CI under explicit boundary)
+
+PR #166 adds a bounded Android emulator GLES proof without changing the
+existing CPU `DeviceProofActivity`/`device-proof.json` contract or the GLES
+algorithm/proof scene/thresholds. `scripts/android/harness/GlesProofActivity.java`
+is registered in `AndroidManifest.xml` and launched on the same booted emulator
+only after the CPU `device-proof.json` is captured and validated as passed.
+`scripts/android/native/device_proof_jni.c` is a thin JNI adapter for the
+existing `moui_android_gles_probe_status`, `moui_gles_probe`, and
+`moui_android_gles_run_proof`/checksum/non-clear symbols, initializing the
+MoonBit runtime once with a shared `pthread_once` guard and deterministic
+cleanup. The Activity emits exactly one `MOUI_ANDROID_GLES_PROOF` JSON line with
+the canonical schema (`kind: moui-sun-android-gles-proof`, `schemaVersion: 1`,
+`status`, `reason`, `probeStatus`, `runStatus`, `glesChecksum`, `nonClearPixels`,
+`repeatCount`, `repeatEqual`, `driverInfo`, `accelerationMode`,
+`evidenceBoundary`) and the exact boundary
+`android-emulator-software-gles-offscreen-not-physical-device-not-hardware-gpu-L3`.
+`scripts/android/write-gles-proof.mjs` assembles and validates the tagged line,
+and `scripts/android/check-gles-proof.mjs` is the CI fail-closed gate: it accepts
+only a validator-clean passed report (`probeStatus=1`, `runStatus=0`, nonzero
+checksum, `nonClearPixels>0`, `repeatCount=2`, `repeatEqual=true`, complete
+vendor/renderer/version `driverInfo`, exact boundary) or a typed unavailable
+`SKIP` (`probeStatus` 2..6 with mapped reason and null proof fields). Ready-context
+proof failures 7..13, zero checksum/non-clear, repeat mismatch, missing driver,
+unknown status, contradictory reason, duplicate/missing/malformed tagged lines,
+and false claim fields fail closed; no expected GLES checksum is hard-coded.
+
+The same-boot runner preserves CPU skip/failure semantics and cleanup: if the
+CPU proof skips or fails before boot/launch, GLES is unobserved and no GLES
+report is written. Local host validation observed the bounded Node validator/
+runner tests (31/31 write/check/acceleration, 19/19 full emulator runner,
+55/55 CPU device-proof/check/acceleration), `bash -n`, `moon fmt --check`,
+`moon check --target native`, Android host `android_proof` 12/12 with honest
+host `SKIP` probe status 3 (no EGL display), GLES `gles_smoke` 23/23 with honest
+host `SKIP` (no EGL display), and the Linux host-simulated GLES smoke under its
+own non-Android boundary. Local Android SDK/NDK/emulator/JVM tooling is absent,
+so no local Android runtime evidence is claimed; fresh CI is the runtime gate.
+
+Fresh PR #166 CI run `53082692185` on head
+`bb626a64fe26c300be865d8688691154c46eb82b` (base
+`acc9bb467b2064b569204d518ddd2aa26f5c18e0`) completed successfully with all
+six jobs green. Android job `164375896521` ran
+`2027-01-01T03:32:13Z`-`2027-01-01T03:47:44Z`: the software-TCG emulator booted
+in `460s` with `sys.boot_completed=1`, PackageManager was ready after `5s`
+under a `60s` bound, and the CPU proof passed with `accelerationMode=tcg-software`
+(`-accel off`, `ANDROID_I_WANT_MY_TCG=yes`). The CPU report preserved baseline,
+presented, and PixelCopy checksums `2412021406753178770`, PixelCopy readback
+`96x64`, `surfacePresentationStatus=0`, `textStatus=0`, and concrete
+`android.text` metrics under `android-emulator-software-tcg-not-physical-device-L3`
+(`device-proof.json` SHA-256
+`ab0dc7747016657343627909aceda7f5d2087f957145df73baa40d09fdaddf82`,
+validated `check-device-proof.mjs` exit `0`).
+
+After that validated CPU pass, `GlesProofActivity` was launched on the same
+booted emulator (`emulator-5554`) and the single tagged
+`MOUI_ANDROID_GLES_PROOF` line was observed at `01-01 03:47:27.570`. The GLES
+report is a validator-clean **pass**: `probeStatus=1`, `runStatus=0`,
+`glesChecksum="15544606566162315565"`, `nonClearPixels=860`, `repeatCount=2`,
+`repeatEqual=true`, and driver info vendor `"Google (Google Inc.)"`, renderer
+`"Android Emulator OpenGL ES Translator (Google SwiftShader)"`, version
+`"OpenGL ES 3.0 (OpenGL ES 3.0 SwiftShader 4.0.0.1)"` under
+`android-emulator-software-gles-offscreen-not-physical-device-not-hardware-gpu-L3`.
+The CI gate step accepted that report (`check-gles-proof.mjs` exit `0`).
+Artifacts: `moui-sun-android-device-proof` `18379252178`
+(`sha256:1cbe55ee354b6db8f104f0ed180c32ddc3dd4827706275b69945e2612dea2671`),
+`moui-sun-android-emulator-software-gles-offscreen-proof` `18379566248`
+(`sha256:f546de2833bf2a2719994433e1f289fb6486a5d560b545da606e2535be0eb5aa`;
+extracted `gles-proof.json` SHA-256
+`622229e01b90d13f35d530c1395e730a3a027bb14b05f80dac3a9598164a9807`), and
+`moui-sun-android-proof` `18378634166`
+(`sha256:18866ca464ca8d3d5ff7ec2841e77c107b6df52d2e2174c657fa7bd73f5c752a`).
+Current CI Node checks passed `24/24` GPU smoke validators and `88/88`
+device/GLES proof report-gate tests. An earlier run `53080003497` at head
+`978493b2` timed out at `900s` before boot and left GLES unobserved; the final
+head above observed the bounded emulator software-GLES offscreen pass.
+
+This observation establishes Android emulator software-GLES offscreen proof
+only under the exact boundary above. It is not a physical-device L3 result,
+not hardware GPU evidence, not Surface/window presentation, not full backend
+parity, not timing/presentMs, not a gate pass, and not competitor
+parity/superiority or promotion; Android mobile and GPU maturity remain
+`partial`.
+
 ## Evidence boundary and remaining work
 
 The following cells remain intentionally open:
@@ -743,6 +826,16 @@ The following cells remain intentionally open:
 - The 17 parity capability cells remain `unknown` with `gap-android`. The
   shared smoke scene is route evidence, not per-capability text, image,
   blending, filter, or native-swapchain evidence.
+- The bounded managed-emulator software-GLES offscreen proof path is checked in
+  (`GlesProofActivity`, JNI adapter, same-boot runner, writer/validator/gate,
+  Node tests) under
+  `android-emulator-software-gles-offscreen-not-physical-device-not-hardware-gpu-L3`.
+  Fresh PR #166 CI run `53082692185` observed the Android emulator
+  software-GLES offscreen pass with SwiftShader driver data, checksum
+  `15544606566162315565`, `860` non-clear pixels, and repeat-identical rendering
+  after the CPU proof passed; physical-device L3, hardware GPU, Surface/window
+  presentation, full parity, timing/presentMs, gate-pass, or superiority
+  remain unclaimed.
 - HarmonyOS remains a source-only `partial` route: historical merged-main CI observed host checks
   `9/9` twice, but the OHOS build skipped (`OHOS_NDK_HOME` unset); its OHOS
   presentation and ArkUI text behavior are still unobserved.
@@ -821,7 +914,19 @@ validated with exit `0` and status `passed` under
 `163494230682` was cancelled in the Apple queue (`18:52:35Z`-`19:07:36Z`,
 runner ID `0`, zero steps); all five repo-owned jobs passed, so the run had no
 repo-owned failure but was not six-green.
-Android remains `partial`, not `supported`, because this is software-TCG
-emulator evidence only: no physical-device L3, hardware GPU, Android runtime
-parity, timing, gate-pass, or superiority claim follows. GPU maturity remains
-`partial`.
+Fresh PR #166 CI run `53082692185` on head
+`bb626a64fe26c300be865d8688691154c46eb82b` (base
+`acc9bb467b2064b569204d518ddd2aa26f5c18e0`) completed successfully with all six
+jobs green. Its Android job `164375896521`
+(`2027-01-01T03:32:13Z`-`2027-01-01T03:47:44Z`) booted the software-TCG
+emulator in `460s`, passed the CPU proof with checksum `2412021406753178770`
+and PixelCopy/text checks, then observed the `MOUI_ANDROID_GLES_PROOF` line on
+the same booted instance. The validated GLES report is a bounded emulator
+software-GLES offscreen pass with `probeStatus=1`, `runStatus=0`, checksum
+`15544606566162315565`, `860` non-clear pixels, repeat count `2`/equal `true`,
+and SwiftShader driver info; fresh artifacts `moui-sun-android-device-proof`
+`18379252178`, `moui-sun-android-emulator-software-gles-offscreen-proof`
+`18379566248`, and `moui-sun-android-proof` `18378634166` are recorded above.
+This observation does not claim physical-device L3, hardware GPU, Surface/window
+presentation, full Android parity, timing/presentMs, gate-pass, competitor
+parity/superiority, or promotion. Android and GPU maturity remain `partial`.

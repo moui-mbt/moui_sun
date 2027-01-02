@@ -49,6 +49,10 @@ A11Y_EVENTS_RAW2_TMP="$ARTIFACT_DIR/accessibility-events-proof.raw2.logcat.tmp"
 A11Y_EVENTS_TRANSPORT_CHECK_TMP="$ARTIFACT_DIR/accessibility-events-proof.transport-check.tmp"
 FULL_LOGCAT="$ARTIFACT_DIR/device-proof.logcat.txt"
 REPORT_WRITER="$ROOT/scripts/android/write-device-proof.mjs"
+GLES_REPORT="$ARTIFACT_DIR/gles-proof.json"
+GLES_FILTERED_LOGCAT="$ARTIFACT_DIR/gles-proof.logcat-filtered.txt"
+GLES_FULL_LOGCAT="$ARTIFACT_DIR/gles-proof.logcat.txt"
+GLES_REPORT_WRITER="$ROOT/scripts/android/write-gles-proof.mjs"
 A11Y_WRITER="$ROOT/scripts/android/write-accessibility-proof.mjs"
 A11Y_EVENTS_WRITER="$ROOT/scripts/android/write-accessibility-events-proof.mjs"
 A11Y_TRANSPORT="$ROOT/scripts/android/reassemble-accessibility-logcat.mjs"
@@ -56,6 +60,7 @@ APK="$ARTIFACT_DIR/proof-apk/MoUISunAndroidProof.apk"
 
 APP_PACKAGE="com.moui.sun.proof"
 APP_ACTIVITY="$APP_PACKAGE/.DeviceProofActivity"
+APP_GLES_ACTIVITY="$APP_PACKAGE/.GlesProofActivity"
 A11Y_EVENTS_ACTIVITY="$APP_PACKAGE/.SunAccessibilityEventsProofActivity"
 A11Y_EVENTS_SERVICE_COMPONENT="$APP_PACKAGE/$APP_PACKAGE.SunAccessibilityEventsService"
 EVENTS_SERVICE_CLASS="$APP_PACKAGE.SunAccessibilityEventsService"
@@ -79,6 +84,10 @@ RUNNER_PID="$$"
 REPORT_FINISHING=0
 OUTER_DEADLINE_HIT=0
 WATCHDOG_PID=""
+CPU_PROOF_CAPTURED=0
+GLES_PROOF_FOUND=0
+GLES_FINISHED=0
+GLES_REPORT_STATUS=0
 
 mkdir -p "$ARTIFACT_DIR"
 : >"$RUN_LOG"
@@ -89,6 +98,9 @@ mkdir -p "$ARTIFACT_DIR"
 : >"$A11Y_EVENTS_RAW1_TMP"
 : >"$A11Y_EVENTS_RAW2_TMP"
 : >"$FULL_LOGCAT"
+: >"$GLES_FILTERED_LOGCAT"
+: >"$GLES_FULL_LOGCAT"
+rm -f "$GLES_REPORT"
 
 source "$ROOT/scripts/android/acceleration.sh"
 probe_kvm_device
@@ -443,11 +455,9 @@ build_skip_reason() {
     "$SKIP_DEADLINE" "$SKIP_ELAPSED"
 }
 
-finish_report() {
+run_device_report_writer() {
   local mode="$1"
   local reason="${2:-}"
-  REPORT_FINISHING=1
-  stop_watchdog
   MOUI_DEVICE_MODE="$mode" \
   MOUI_DEVICE_REASON="$reason" \
   MOUI_EMULATOR_API="$EMULATOR_API" \
@@ -468,7 +478,12 @@ finish_report() {
   MOUI_PACKAGE_SERVICE_WAIT_BOUND_SECONDS="$PACKAGE_WAIT_BOUND" \
   MOUI_ACTIVITY_LOG="$FILTERED_LOGCAT" \
   node "$REPORT_WRITER" "$REPORT"
-  local device_status=$?
+  return $?
+}
+
+run_accessibility_report_writer() {
+  local mode="$1"
+  local reason="${2:-}"
   MOUI_A11Y_MODE="$mode" \
   MOUI_A11Y_REASON="$reason" \
   MOUI_A11Y_ACTIVITY_LOG="$A11Y_FILTERED_LOGCAT" \
@@ -484,7 +499,12 @@ finish_report() {
   MOUI_ACCELERATION_ENV="$ACCELERATION_ENV" \
   MOUI_ACCELERATION_REASON="$ACCELERATION_REASON" \
   node "$A11Y_WRITER" "$A11Y_REPORT"
-  local a11y_status=$?
+  return $?
+}
+
+run_accessibility_events_report_writer() {
+  local mode="$1"
+  local reason="${2:-}"
   local events_mode="${EVENTS_MODE:-$mode}"
   local events_reason="$reason"
   if [[ -n "$EVENTS_REASON" ]]; then
@@ -526,14 +546,58 @@ finish_report() {
   MOUI_ACCELERATION_ENV="$ACCELERATION_ENV" \
   MOUI_ACCELERATION_REASON="$ACCELERATION_REASON" \
   node "$A11Y_EVENTS_WRITER" "$A11Y_EVENTS_REPORT"
-  local events_status=$?
+  return $?
+}
+
+finish_report() {
+  local mode="$1"
+  local reason="${2:-}"
+  REPORT_FINISHING=1
+  stop_watchdog
+  local device_status a11y_status events_status status
+  run_device_report_writer "$mode" "$reason"
+  device_status=$?
+  run_accessibility_report_writer "$mode" "$reason"
+  a11y_status=$?
+  run_accessibility_events_report_writer "$mode" "$reason"
+  events_status=$?
   if (( device_status != 0 )); then
-    exit "$device_status"
+    status="$device_status"
+  elif (( a11y_status != 0 )); then
+    status="$a11y_status"
+  elif (( events_status != 0 )); then
+    status="$events_status"
+  else
+    status="${GLES_REPORT_STATUS:-0}"
   fi
-  if (( a11y_status != 0 )); then
-    exit "$a11y_status"
-  fi
-  exit "$events_status"
+  exit "$status"
+}
+
+write_gles_unobserved_failure() {
+  local reason="$1"
+  REPORT_FINISHING=1
+  stop_watchdog
+  printf '+ GLES proof unobserved: %s\n' "$reason" >>"$RUN_LOG"
+  MOUI_GLES_MODE=failed \
+  MOUI_GLES_REASON="$reason" \
+  MOUI_ACCELERATION_MODE="$ACCELERATION_MODE" \
+  node "$GLES_REPORT_WRITER" "$GLES_REPORT"
+  exit 1
+}
+
+finish_gles_report() {
+  REPORT_FINISHING=1
+  stop_watchdog
+  local status
+  MOUI_GLES_MODE=activity \
+  MOUI_GLES_LOG="$GLES_FILTERED_LOGCAT" \
+  MOUI_ACCELERATION_MODE="$ACCELERATION_MODE" \
+  node "$GLES_REPORT_WRITER" "$GLES_REPORT"
+  status=$?
+  GLES_FINISHED=1
+  GLES_REPORT_STATUS="$status"
+  REPORT_FINISHING=0
+  return "$status"
 }
 
 skip_and_exit() {
@@ -556,6 +620,11 @@ script_deadline_skip() {
   local now elapsed
   now=$(date +%s)
   elapsed=$((now - SCRIPT_START))
+  if (( CPU_PROOF_CAPTURED == 1 && GLES_FINISHED == 0 )); then
+    capture_gles_logcat_bounded 5
+    write_gles_unobserved_failure \
+      "outer script deadline of ${SCRIPT_TIMEOUT}s expired after the CPU proof was captured before GLES proof evidence was captured"
+  fi
   if (( BOOTED == 1 )); then
     if [[ -n "$PACKAGE_WAIT_START" ]]; then
       if [[ -z "$PACKAGE_SERVICE_STATUS" ]]; then
@@ -933,6 +1002,15 @@ capture_logcat_bounded() {
   run_with_timeout "$budget" "$ADB" -s "$EMULATOR_SERIAL" logcat -d -t 2000 \
     >"$FULL_LOGCAT" 2>/dev/null || true
   cp "$FULL_LOGCAT" "$FILTERED_LOGCAT"
+}
+
+capture_gles_logcat_bounded() {
+  local max_seconds="$1"
+  local budget
+  budget="$(bounded_remaining_seconds "$max_seconds")"
+  run_with_timeout "$budget" "$ADB" -s "$EMULATOR_SERIAL" logcat -d -t 2000 \
+    >"$GLES_FULL_LOGCAT" 2>/dev/null || true
+  cp "$GLES_FULL_LOGCAT" "$GLES_FILTERED_LOGCAT"
 }
 
 package_probe_output_shows_death() {
@@ -1803,4 +1881,82 @@ if (( PROOF_FOUND == 0 )); then
   fail_and_exit "the Android emulator booted but the proof Activity emitted no MOUI_ANDROID_PROOF report within ${PROOF_TIMEOUT}s; inspect artifacts/android/device-proof.logcat.txt"
 fi
 
+REPORT_FINISHING=1
+run_device_report_writer activity ""
+CPU_REPORT_STATUS=$?
+if (( CPU_REPORT_STATUS != 0 )); then
+  exit "$CPU_REPORT_STATUS"
+fi
+CPU_PROOF_CAPTURED=1
+REPORT_FINISHING=0
+printf '+ CPU proof report captured as passed; launching GLES proof on the same booted emulator\n' >>"$RUN_LOG"
+
+if (( $(date +%s) >= OUTER_DEADLINE )); then
+  script_deadline_skip
+fi
+run_with_timeout 10 "$ADB" -s "$EMULATOR_SERIAL" logcat -c \
+  >>"$RUN_LOG" 2>&1 || true
+AM_START_TIMEOUT="$(bounded_remaining_seconds 10)"
+printf '+ %s -s %s shell am start -W -n %s --es accelerationMode %s\n' \
+  "$ADB" "$EMULATOR_SERIAL" "$APP_GLES_ACTIVITY" "$ACCELERATION_MODE" >>"$RUN_LOG"
+if ! run_with_timeout "$AM_START_TIMEOUT" \
+  "$ADB" -s "$EMULATOR_SERIAL" shell am start -W -n "$APP_GLES_ACTIVITY" \
+  --es accelerationMode "$ACCELERATION_MODE" >>"$RUN_LOG" 2>&1; then
+  capture_gles_logcat_bounded 10
+  write_gles_unobserved_failure \
+    "the GLES proof Activity could not be started on the booted emulator"
+fi
+
+GLES_PROOF_START=$(date +%s)
+GLES_PROOF_DEADLINE=$((GLES_PROOF_START + PROOF_TIMEOUT))
+if (( GLES_PROOF_DEADLINE > OUTER_DEADLINE )); then
+  GLES_PROOF_DEADLINE="$OUTER_DEADLINE"
+fi
+GLES_PROOF_FOUND=0
+while true; do
+  now=$(date +%s)
+  if (( now >= OUTER_DEADLINE )); then
+    script_deadline_skip
+  fi
+  run_with_timeout 10 "$ADB" -s "$EMULATOR_SERIAL" \
+    logcat -d -s MOUI_ANDROID_GLES_PROOF:I \
+    >"$GLES_FILTERED_LOGCAT" 2>/dev/null || true
+  if grep -q 'MOUI_ANDROID_GLES_PROOF' "$GLES_FILTERED_LOGCAT"; then
+    GLES_PROOF_FOUND=1
+    break
+  fi
+  if (( now >= GLES_PROOF_DEADLINE )); then
+    break
+  fi
+  if ! kill -0 "$EMULATOR_PID" 2>/dev/null; then
+    break
+  fi
+  sleep 1
+done
+
+run_with_timeout 10 "$ADB" -s "$EMULATOR_SERIAL" logcat -d -t 2000 \
+  >"$GLES_FULL_LOGCAT" 2>/dev/null || true
+if (( GLES_PROOF_FOUND == 0 )) &&
+   grep -q 'MOUI_ANDROID_GLES_PROOF' "$GLES_FULL_LOGCAT"; then
+  grep 'MOUI_ANDROID_GLES_PROOF' "$GLES_FULL_LOGCAT" \
+    >"$GLES_FILTERED_LOGCAT" || true
+  GLES_PROOF_FOUND=1
+fi
+
+if (( GLES_PROOF_FOUND == 0 )); then
+  if ! kill -0 "$EMULATOR_PID" 2>/dev/null; then
+    write_gles_unobserved_failure \
+      "the emulator booted and captured the CPU proof, then exited before the GLES proof Activity emitted a MOUI_ANDROID_GLES_PROOF report"
+  fi
+  if (( GLES_PROOF_DEADLINE == OUTER_DEADLINE )); then
+    write_gles_unobserved_failure \
+      "outer script deadline of ${SCRIPT_TIMEOUT}s expired after the CPU proof was captured while waiting for GLES proof evidence"
+  fi
+  write_gles_unobserved_failure \
+    "the Android emulator booted and captured the CPU proof, but the GLES proof Activity emitted no MOUI_ANDROID_GLES_PROOF report within ${PROOF_TIMEOUT}s"
+fi
+
+finish_gles_report
+GLES_REPORT_STATUS=$?
+REPORT_FINISHING=0
 events_phase

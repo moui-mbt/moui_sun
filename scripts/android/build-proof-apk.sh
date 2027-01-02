@@ -20,6 +20,7 @@ LOG="$ARTIFACT_DIR/proof-apk-build.log"
 MOON_HOME="${MOON_HOME:-$HOME/.moon}"
 APP_PACKAGE="com.moui.sun.proof"
 APP_ACTIVITY="com.moui.sun.proof.DeviceProofActivity"
+APP_GLES_ACTIVITY="com.moui.sun.proof.GlesProofActivity"
 ANDROID_MIN_API="${ANDROID_MIN_API:-28}"
 ANDROID_COMPILE_API="${ANDROID_COMPILE_API:-35}"
 ANDROID_BUILD_TOOLS_VERSION="${ANDROID_BUILD_TOOLS_VERSION:-35.0.0}"
@@ -157,10 +158,11 @@ provider_source="$ROOT/scripts/android/harness/SunAccessibilityNodeProvider.java
 events_activity_source="$ROOT/scripts/android/harness/SunAccessibilityEventsProofActivity.java"
 events_service_source="$ROOT/scripts/android/harness/SunAccessibilityEventsService.java"
 events_metadata_source="$ROOT/scripts/android/harness/res/xml/accessibility_service_config.xml"
+gles_activity_source="$ROOT/scripts/android/harness/GlesProofActivity.java"
 if [[ ! -f "$activity_source" || ! -f "$provider_source" || ! -f "$manifest" ||
       ! -f "$events_activity_source" || ! -f "$events_service_source" ||
-      ! -f "$events_metadata_source" ]]; then
-  write_failed "the checked-in proof Activity, provider/service sources, accessibility metadata, or AndroidManifest.xml is missing"
+      ! -f "$events_metadata_source" || ! -f "$gles_activity_source" ]]; then
+  write_failed "the checked-in proof Activity, GlesProofActivity, provider/service sources, accessibility metadata, or AndroidManifest.xml is missing"
 fi
 if ! grep -q 'android:name=".SunAccessibilityEventsService"' "$manifest" ||
    ! grep -q 'android.permission.BIND_ACCESSIBILITY_SERVICE' "$manifest" ||
@@ -209,10 +211,10 @@ mkdir -p "$CLASS_DIR" "$DEX_DIR" "$STAGE_DIR/lib/x86_64"
 
 echo "Building MoUI Sun Android proof APK (SDK $SDK_ROOT, platform $PLATFORM_VERSION, build-tools $BUILD_TOOLS_VERSION)" | tee -a "$LOG"
 
-run "javac compile of DeviceProofActivity.java, SunAccessibilityNodeProvider.java, SunAccessibilityEventsProofActivity.java, and SunAccessibilityEventsService.java" \
+run "javac compile of DeviceProofActivity.java, GlesProofActivity.java, SunAccessibilityNodeProvider.java, SunAccessibilityEventsProofActivity.java, and SunAccessibilityEventsService.java" \
   "$JAVAC" -source 8 -target 8 -Xlint:-options \
   -classpath "$ANDROID_JAR" -d "$CLASS_DIR" \
-  "$activity_source" "$provider_source" \
+  "$activity_source" "$gles_activity_source" "$provider_source" \
   "$events_activity_source" "$events_service_source"
 
 mapfile -t class_files < <(find "$CLASS_DIR" -type f -name '*.class' -print | sort)
@@ -288,6 +290,7 @@ ZIPALIGN_VERSION="build-tools $BUILD_TOOLS_VERSION"
   printf '  "apkSha256": "%s",\n' "$APK_SHA256"
   printf '  "package": "%s",\n' "$APP_PACKAGE"
   printf '  "activity": "%s",\n' "$APP_ACTIVITY"
+  printf '  "activities": ["%s", "%s"],\n' "$APP_ACTIVITY" "$APP_GLES_ACTIVITY"
   printf '  "accessibilityProvider": "com.moui.sun.proof.SunAccessibilityNodeProvider",\n'
   printf '  "accessibilityProviderSource": "scripts/android/harness/SunAccessibilityNodeProvider.java",\n'
   printf '  "accessibilityEventsService": "com.moui.sun.proof.SunAccessibilityEventsService",\n'
