@@ -261,6 +261,32 @@ parity are not claimed. HarmonyOS ArkUI remains future work. The matrix and
 scorecard keep accessibility `partial`; the platform capability cells remain
 unchanged.
 
+Fresh transport-corrected PR #151 CI run `53223094436` attempt 1 at head
+`0bf4e1ad4ac2c8adf28aa605f7337a57589b9f63` (base
+`acc9bb467b2064b569204d518ddd2aa26f5c18e0`, Android job `164818225282`,
+success 00:29:31Z-00:45:03Z, all 31 steps, software-TCG boot 432s,
+`sysBootCompleted=1`) supersedes that earlier no-runtime-pass statement for
+the Android node-provider route only: `accessibility-proof.json` passed with
+`passes: 2`, byte-identical 5924-byte raw reports (sha256
+`7ecd02340059f9738edecf7663e87890d8f38dbed727983b467ccac0f33be8ed`),
+`repeatDigest: fnv1a64:10227736361887306560`, `repeatIdentity: true`,
+`runtimeObserved: true`, and non-null observation under the unchanged provider
+boundary, while `device-proof.json` passed with checksums
+`2412021406753178770`. The separate harness `AccessibilityService`
+delivered-events probe emitted honest `status: skipped` under
+`android-emulator-accessibility-service-delivered-events-not-observed-on-host`
+(`skippedStage: service-enable-verification`) because 5 bounded enable checks
+left `enabledServices: null` and `AccessibilitySecurityPolicy` logged the
+service as disallowed by AppOps; event facts, observation, raw reports, repeat
+digest, and repeat identity are null and `runtimeObserved: false`, with
+cleanup restoring settings/accessibility, removing the service from dumpsys,
+and force-stopping the app. The overall run failed only in unrelated macOS
+drag-smoke job `164818225460`; Linux, Windows, iOS, HarmonyOS, and Android jobs
+succeeded. Delivered announcement/focus events remain unobserved, TalkBack,
+inspector, screen-reader, physical-device L3, and full mobile accessibility
+parity remain unclaimed, accessibility stays `partial`, and the platform
+capability cells remain unchanged.
+
 ```sh
 moon test moui_sun_renderer/accessibility --target native
 moon test tests/accessibility --target native

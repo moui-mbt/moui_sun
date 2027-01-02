@@ -397,6 +397,30 @@ observed, announcement/focus behavior remains limited to the compiled/tested
 routes and posted-only attempts, and the HarmonyOS ArkUI bridge remains future
 work.
 
+Fresh transport-corrected PR #151 CI run `53223094436` attempt 1 at head
+`0bf4e1ad4ac2c8adf28aa605f7337a57589b9f63` (base
+`acc9bb467b2064b569204d518ddd2aa26f5c18e0`) observed the bounded
+node-provider runtime pass on Android job `164818225282` (success
+00:29:31Z-00:45:03Z, all 31 steps, software-TCG boot 432s,
+`sysBootCompleted=1`): `device-proof.json` and `accessibility-proof.json` both
+passed, with checksums `2412021406753178770`, accessibility `passes: 2`,
+byte-identical raw reports (sha256
+`7ecd02340059f9738edecf7663e87890d8f38dbed727983b467ccac0f33be8ed`),
+`repeatDigest: fnv1a64:10227736361887306560`, `repeatIdentity: true`, and
+`runtimeObserved: true`, while the provider boundary remains
+`android-emulator-accessibility-node-provider-in-process-query-action-not-talkback-not-accessibility-service-not-inspector-not-physical-device-L3`.
+The separate harness `AccessibilityService` delivered-events probe emitted
+honest `status: skipped` under
+`android-emulator-accessibility-service-delivered-events-not-observed-on-host`
+(`skippedStage: service-enable-verification`) because the real secure-settings
+route left `enabledServices: null` after 5 bounded checks and
+`AccessibilitySecurityPolicy` logged the service as disallowed by AppOps; event
+facts, observation, raw reports, repeat digest, and repeat identity are null
+and `runtimeObserved: false`. No AppOps bypass or fabricated callbacks exist;
+delivered announcement/focus events remain unobserved, TalkBack/inspector/
+screen-reader/physical-device L3 remain unclaimed, and accessibility stays
+`partial` with no host-target or parity platform cell promoted.
+
 Do not use the portable core proof or desktop compile/seam evidence to promote
 any host-target or parity platform cell; accessibility stays `partial`.
 

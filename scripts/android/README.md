@@ -371,6 +371,53 @@ artifact `moui-sun-android-proof` `18353766703` (2514922 bytes, sha256
 accessibility runtime evidence. No Android runtime pass, repeat identity,
 presentation, or promotion is claimed; accessibility remains `partial`.
 
+Fresh transport-corrected PR #151 CI run `53223094436` attempt 1 at head
+`0bf4e1ad4ac2c8adf28aa605f7337a57589b9f63` (base
+`acc9bb467b2064b569204d518ddd2aa26f5c18e0`, created 2027-01-02T00:29:28Z,
+completed `failure` at 00:45:04Z) exercised the bounded base64-chunk raw
+report transport end to end. The overall run failed only in macOS job
+`164818225460` (step 29 `Run macOS Sun host smokes` timed out after 95092 ms
+in an unrelated drag-smoke step); Linux, Windows, iOS, HarmonyOS, and Android
+jobs succeeded. Android job `164818225282` succeeded 00:29:31Z-00:45:03Z with
+all 31 steps success, including step 19 APK build (00:35:30Z-00:35:38Z),
+step 21 managed emulator proof (00:35:38Z-00:44:53Z), step 22 device gate,
+step 23 report, and steps 24-26 artifact uploads. The software-TCG emulator
+booted in 432s (`sysBootCompleted=1`); `device-proof.json` (1678 bytes, sha256
+`e2bb00fa31a952d1237835307d9813f9df617d319b256e081022c7d9ce2358f1`) passed
+with baseline/presented/expected/pixelCopy checksums all `2412021406753178770`,
+96x64 readback, `surfacePresentationStatus: 0`, and `textStatus: 0`. The 24
+`MOUI_A11Y_XPORT_V1` frames reassembled the 5924-byte raw provider report
+intact: both raw reports are byte-identical and parse cleanly (sha256
+`7ecd02340059f9738edecf7663e87890d8f38dbed727983b467ccac0f33be8ed`); the
+filtered log is 17850 bytes (sha256
+`949addad8fd3f47e1553333942b27b987f3ebec5a6274369a01a1461c61e77d8`).
+`accessibility-proof.json` (20708 bytes, sha256
+`8db4792fb81566fa44fc9939dd5d7bb0c69c2293fe9872e9cf2ad3ce8f9d4b08`) is
+`status: passed` with `passes: 2`, `rawReportCount: 2`,
+`rawReportsByteIdentical: true`, `repeatDigest: fnv1a64:10227736361887306560`,
+`repeatIdentity: true`, `runtimeObserved: true`, non-null observation, and the
+unchanged provider boundary. Artifacts: `moui-sun-android-proof` `18436175670`
+(2672369 bytes, sha256
+`0935d3e63b51eb7a5e8200ec63f6dd806c5ef747a1ad9082cc8f4f46cb289d64`),
+`moui-sun-android-device-proof` `18435906585` (429483 bytes, sha256
+`36409524e8e5834864e00039426f9c0758ed1aced8503cdc36d7a4da1a12f9df`), and
+`moui-sun-android-accessibility-events-evidence` `18436310125` (485585 bytes,
+sha256 `452d3cebdf60a563763b4d15ba8c44f59d334f59bb516bfbbd3ffa906bc1a167`);
+downloaded ZIP SHA-256 hashes match the API digests. The separate
+delivered-events report (2613 bytes, sha256
+`2acf6de57681c8e733852933359f5dedee02ce7d7b262da2c96c959740565a83`) is
+honest `status: skipped` under
+`android-emulator-accessibility-service-delivered-events-not-observed-on-host`
+at `skippedStage: service-enable-verification`: 5 bounded enable checks left
+`enabledServices: null`, `accessibilityEnabled: 0`, `settingsVerified: 0`, and
+`dumpsysObserved: 0`, while `AccessibilitySecurityPolicy` logged the service
+as disallowed by AppOps; event facts, observation, raw reports, repeat digest,
+and repeat identity are null and `runtimeObserved: false`; cleanup restored
+settings/accessibility, removed the service from dumpsys, and force-stopped
+the app. No AppOps bypass or fabricated callbacks exist; delivered
+announcement/focus events remain unobserved and accessibility remains
+`partial`.
+
 `write-accessibility-proof.mjs` requires exactly one raw tag per pass and one
 final tag, validates the provider observation, and accepts a pass or an honest
 skip only when both passes are byte-identical. Provider-unavailable runs are

@@ -352,6 +352,27 @@ state the missing evidence rather than borrowing another platform's proof.
   physical-device L3 observation exists; announcement/focus behavior is limited
   to compiled/tested routes and posted-only attempts, and HarmonyOS ArkUI
   remains a future route.
+- **Sun Android provider runtime update:** PR #151 CI run `53223094436` attempt 1
+  at head `0bf4e1ad4ac2c8adf28aa605f7337a57589b9f63` (base
+  `acc9bb467b2064b569204d518ddd2aa26f5c18e0`, Android job `164818225282`,
+  success 00:29:31Z-00:45:03Z, all 31 steps, software-TCG boot 432s,
+  `sysBootCompleted=1`) observed the bounded node-provider runtime pass:
+  `accessibility-proof.json` was `status: passed` with `passes: 2`,
+  byte-identical 5924-byte raw reports (sha256
+  `7ecd02340059f9738edecf7663e87890d8f38dbed727983b467ccac0f33be8ed`),
+  `repeatDigest: fnv1a64:10227736361887306560`, `repeatIdentity: true`,
+  `runtimeObserved: true`, non-null observation, and the unchanged provider
+  boundary, while `device-proof.json` passed with checksums
+  `2412021406753178770`. The separate harness `AccessibilityService`
+  delivered-events probe emitted honest `status: skipped` under
+  `android-emulator-accessibility-service-delivered-events-not-observed-on-host`
+  (`skippedStage: service-enable-verification`) because 5 bounded enable checks
+  left `enabledServices: null` and `AccessibilitySecurityPolicy` logged the
+  service as disallowed by AppOps; event facts, observation, raw reports,
+  repeat digest, and repeat identity are null and `runtimeObserved: false`.
+  No AppOps bypass or fabricated callbacks exist; delivered announcement/focus
+  events remain unobserved, TalkBack/inspector/screen-reader/physical-device
+  L3 remain unclaimed, and accessibility stays `partial`.
 - **Sun IME is partial:** historical pre-final PR #36 CI run `50618941578`
   attempt 2 at code head
   `3103bdd` observed focused MoonBit IME tests `20/20`, pure-C host-engine checks
@@ -455,6 +476,28 @@ and release boundary.
 | Image loading | `moui_sun_renderer/renderer_image_codec_test.mbt` and `renderer_image_retry_test.mbt`; historical merged-main CI run `50534867927` at `f3d0b75` observed provider tests 186/186 pass for CPU codec/retry/lifecycle coverage; historical pre-rebase PR #37 CI run `50657952269` at code commit `0c82cbd` on old base `c576cfb` re-observed provider tests 186/186 on Linux (job `156314066959`), Windows (job `156314066876`), and macOS (job `156314066970`) on that pre-rebase tree only. PR #37 later merged as `af2812dbe7091ba88bd418297c32b64d556a9c62` after final rebased head `915d74415722ac4daa990a36b8f1c1a3c9488df0` passed PR CI run `50794680033` and merged-main CI run `50950272739`. CPU image-loading evidence only, not GPU image parity | `verified` |
 | Layer/compositing | `checks/capabilities.json` marks `LayerCompositing` supported; renderer tests and `tests/golden` (historical merged-main CI run `50534867927` at `f3d0b75` observed 4/4 on Linux, Windows, and macOS) cover layers, masks, blends, filters, caching, and deterministic pixels. Historical pre-rebase PR #37 CI run `50657952269` at code commit `0c82cbd` on old base `c576cfb` re-observed native core 1030/1030 on Linux, 1018/1018 on macOS and Windows, and golden 4/4 across all three desktop jobs on that pre-rebase tree only; PR #37 later merged as `af2812dbe7091ba88bd418297c32b64d556a9c62` after final rebased head `915d74415722ac4daa990a36b8f1c1a3c9488df0` passed PR CI run `50794680033` and merged-main CI run `50950272739`. | `verified` |
 | API/release status | Released tag `0.12.2` points to commit `dd47a89`; GitHub release `MoUI-Sun 0.12.2` is live at `https://github.com/moui-mbt/moui_sun/releases/tag/0.12.2`, published `2026-12-31T10:13:41Z`. Both public modules and the renderer/core pin pair are released at `0.12.2` over the released `0.12.1` baseline with the MoUI pin unchanged at the already-published registry release `wzzc-dev/moui@0.11.3`; the previous `0.12.1` release used the exact registry dependency `wzzc-dev/moui@0.11.3` unchanged at that release; owner approval for `0.12.2` was recorded 2026-12-31. Registry verification on 2026-12-31 via `moon search` reports `wzzc-dev/moui_sun@0.12.2` and `wzzc-dev/moui_sun_renderer@0.12.2`; a clean temporary consumer resolved both exact modules with no local path override and passed `moon check --target native` and `moon test --target native`. `checks/release-modules.json`, the maturity scorecard, release closure `17/17`, and readiness `46/46` validate the released state with `publicationClaimed: true`. Main CI run `52941214890` at commit `dd47a89` passed all six jobs; local `scripts/check-release.sh --full` passed 32 checks with 2 explicit SKIP. API stability remains `partial` because the release is pre-1.0 and makes no stable-API claim; no partial or unknown capability is promoted | `partial` |
+
+Fresh Android accessibility runtime update: PR #151 CI run `53223094436`
+attempt 1 at head `0bf4e1ad4ac2c8adf28aa605f7337a57589b9f63` (Android job
+`164818225282`, success 00:29:31Z-00:45:03Z, all 31 steps, software-TCG boot
+432s, `sysBootCompleted=1`) observed the bounded node-provider pass with
+`passes: 2`, byte-identical 5924-byte raw reports (sha256
+`7ecd02340059f9738edecf7663e87890d8f38dbed727983b467ccac0f33be8ed`),
+`repeatDigest: fnv1a64:10227736361887306560`, `repeatIdentity: true`,
+`runtimeObserved: true`, non-null observation, and unchanged provider
+boundary, alongside device proof checksums `2412021406753178770`. The separate
+harness `AccessibilityService` delivered-events probe emitted honest `status: skipped` under
+`android-emulator-accessibility-service-delivered-events-not-observed-on-host`
+(`skippedStage: service-enable-verification`) because 5 bounded enable checks
+left `enabledServices: null` and `AccessibilitySecurityPolicy` logged the
+service as disallowed by AppOps; event facts, observation, raw reports, repeat
+digest, and repeat identity are null and `runtimeObserved: false`. This
+supersedes the earlier "no passed provider artifact/checksum exists" wording
+for the bounded provider route only; delivered announcement/focus remains
+unobserved, TalkBack/inspector/screen-reader/physical-device L3 remain
+unclaimed, accessibility stays `partial`, and no platform capability cell is
+promoted. The overall run failed only in unrelated macOS drag-smoke job
+`164818225460`.
 
 The local baseline commands are:
 

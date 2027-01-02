@@ -715,7 +715,9 @@
             "sun-a11y-hosts",
             "sun-a11y-host-proof",
             "sun-a11y-linux-route",
-            "sun-a11y-android-route"
+            "sun-a11y-android-route",
+            "sun-a11y-android-provider-runtime",
+            "sun-a11y-android-delivered-events"
           ]
         },
         "inputIme": {
@@ -1660,6 +1662,33 @@
       "testCount": "Android package 5/5; tests/accessibility_hosts 6/6; five-seam proof 100/100 twice; Node writer/runner/stub checks pass; no hosted Android provider runtime pass",
       "boundary": "android-emulator-accessibility-node-provider-in-process-query-action-not-talkback-not-accessibility-service-not-inspector-not-physical-device-L3",
       "supports": "Checked-in Android accessibility package wraps the shared engine and exposes typed unavailable fallback fields off Android; the NDK C/JNI shim, real AccessibilityNodeProvider/AccessibilityNodeInfo Java route attached through View.AccessibilityDelegate, two-pass raw/final report writer, strict validator, process-wide guards, and fail-closed emulator wiring are present. Local deterministic tests include Android role/action/notification mapping and provider-report rejection of talkback/serviceBinding/inspector/screenReader/physicalDeviceL3/mobileAccessibilityParity/accessibilitySupported claims. PR #151 CI run 53003354331 attempt 1 built/launched the provider APK but failed closed on relaunch lifecycle evidence (Android job 164114818145, artifacts 18345699071 sha256 8b16b49d32ff3732d6c15944e24895f15be88f9640d640a7a1a3bd10a5671538 and 18346312315 sha256 162db0679476380feb520c0a6393a4b1cb5fb496d342c15935e81cce8bf122aa, provider status 1, null observation); corrected-head PR #151 CI run 53020865371 passed all six jobs and all 30 Android steps including APK build (Android job 164173490972), but its managed emulator step timed out before boot after 901s tcg-software, so device-proof.json (sha256 78e45757db0e309c0d54c4217d9e2c9dbd48df00611bd7794c49b4458021c9ef) and accessibility-proof.json (sha256 fb9d190a0d2272fd394bc0a69fb29954825b8efa50ff597eda66299df3012ab9, artifact 18353661830) are honest status skipped reports with passes 0, runtimeObserved false, repeatIdentity null, observation null, and null checksums/presentation/readback/text; no passed runtime report, checksum, or repeat identity exists. No TalkBack, AccessibilityService, inspector, screen-reader delivery, physical-device L3, or full mobile parity is claimed."
+    },
+    "sun-a11y-android-provider-runtime": {
+      "sourceKind": "local",
+      "path": "scripts/android/write-accessibility-proof.mjs",
+      "command": "node scripts/android/check-accessibility-proof.mjs artifacts/android/accessibility-proof.json",
+      "test": "Android provider two-pass raw/final report validation, byte-identical raw reports, repeat identity, and unchanged provider boundary",
+      "observedAt": "2027-01-02",
+      "commit": "0bf4e1ad4ac2c8adf28aa605f7337a57589b9f63",
+      "ciRun": 53223094436,
+      "ciJob": 164818225282,
+      "checksum": "2412021406753178770",
+      "testCount": "fresh exact-head CI Android job 164818225282 passed with passes 2, rawReportCount 2, rawReportSha256 7ecd02340059f9738edecf7663e87890d8f38dbed727983b467ccac0f33be8ed, repeatDigest fnv1a64:10227736361887306560, repeatIdentity true, runtimeObserved true; local five-seam proof 100/100 twice",
+      "boundary": "android-emulator-accessibility-node-provider-in-process-query-action-not-talkback-not-accessibility-service-not-inspector-not-physical-device-L3",
+      "supports": "PR #151 CI run 53223094436 attempt 1 at head 0bf4e1ad4ac2c8adf28aa605f7337a57589b9f63 (base acc9bb467b2064b569204d518ddd2aa26f5c18e0, Android job 164818225282) succeeded 00:29:31Z-00:45:03Z with all 31 steps success and booted software-TCG in 432s (sysBootCompleted=1). Device proof passed with baseline/presented/expected/pixelCopy checksums all 2412021406753178770 and 96x64 readback; the 24 MOUI_A11Y_XPORT_V1 frames reassembled the 5924-byte raw provider report intact, both raw reports byte-identical and parsing cleanly (sha256 7ecd02340059f9738edecf7663e87890d8f38dbed727983b467ccac0f33be8ed). accessibility-proof.json (20708 bytes, sha256 8db4792fb81566fa44fc9939dd5d7bb0c69c2293fe9872e9cf2ad3ce8f9d4b08) is status passed with passes 2, rawReportCount 2, rawReportsByteIdentical true, repeatDigest fnv1a64:10227736361887306560, repeatIdentity true, runtimeObserved true, non-null observation, and the unchanged provider boundary. Artifacts moui-sun-android-proof 18436175670 (2672369 bytes, sha256 0935d3e63b51eb7a5e8200ec63f6dd806c5ef747a1ad9082cc8f4f46cb289d64), moui-sun-android-device-proof 18435906585 (429483 bytes, sha256 36409524e8e5834864e00039426f9c0758ed1aced8503cdc36d7a4da1a12f9df), and moui-sun-android-accessibility-events-evidence 18436310125 (485585 bytes, sha256 452d3cebdf60a563763b4d15ba8c44f59d334f59bb516bfbbd3ffa906bc1a167) were downloaded and ZIP sha256 hashes match API digests. The overall run failure was confined to unrelated macOS drag-smoke job 164818225460, while Linux, Windows, iOS, and HarmonyOS jobs succeeded. This supersedes the earlier no-runtime-pass statement for the bounded provider route only; delivered announcement/focus, TalkBack, AccessibilityService, inspector, screen-reader, physical-device L3, hardware GPU, timing/presentMs, quiet-host, gate pass, parity/superiority, promotion, or release approval remains unclaimed."
+    },
+    "sun-a11y-android-delivered-events": {
+      "sourceKind": "local",
+      "path": "scripts/android/check-accessibility-events-proof.mjs",
+      "command": "node --test scripts/android/reassemble-accessibility-logcat.test.mjs scripts/android/accessibility-events-source.test.mjs scripts/android/write-accessibility-events-proof.test.mjs; node scripts/android/check-accessibility-events-proof.mjs artifacts/android/accessibility-events-proof.json",
+      "test": "bounded base64 chunk reassembly; delivered-events source shape, writer/validator, honest service-enable SKIP, and fail-closed negative cases",
+      "observedAt": "2027-01-02",
+      "commit": "0bf4e1ad4ac2c8adf28aa605f7337a57589b9f63",
+      "ciRun": 53223094436,
+      "ciJob": 164818225282,
+      "testCount": "reassembler 13/13; events source 9/9; Android Node suite 137 tests (136 pass, 0 fail, 1 expected SDK/javac SKIP)",
+      "boundary": "android-emulator-accessibility-service-delivered-events-not-observed-on-host",
+      "supports": "PR #151 CI run 53223094436 attempt 1 at head 0bf4e1ad4ac2c8adf28aa605f7337a57589b9f63 (base acc9bb467b2064b569204d518ddd2aa26f5c18e0, Android job 164818225282) produced a separate delivered-events report (2613 bytes, sha256 2acf6de57681c8e733852933359f5dedee02ce7d7b262da2c96c959740565a83) that is an honest status skipped under android-emulator-accessibility-service-delivered-events-not-observed-on-host at skippedStage service-enable-verification. After 5 bounded enable attempts the runner recorded enabledServices null, accessibilityEnabled 0, settingsVerified 0, and dumpsysObserved 0, while the full log records AccessibilitySecurityPolicy: Skipping accessibility service com.moui.sun.proof/.SunAccessibilityEventsService: disallowed by AppOps twice. eventFacts, eventFactsChecksum, observation, observationChecksum, rawReportCount 0, rawReportSha256s, rawReportsByteIdentical, repeatDigest, and repeatIdentity are null and runtimeObserved false; cleanup restored settings/accessibility, removed the service from dumpsys, and force-stopped the app. No AppOps or permission policy was bypassed and no callbacks were fabricated; delivered announcement/focus events remain unobserved, accessibility stays partial, and no TalkBack, inspector, screen-reader, physical-device L3, hardware GPU, timing/presentMs, quiet-host, gate pass, parity/superiority, promotion, or release approval claim is made."
     },
     "gpui-paired-timing": {
       "sourceKind": "local",

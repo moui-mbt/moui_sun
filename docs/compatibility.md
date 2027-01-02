@@ -668,6 +668,27 @@ screen-reader delivery, physical-device L3, or full mobile accessibility
 parity. `accessibility` remains `partial` and Android/HarmonyOS capability
 cells remain unknown.
 
+Fresh transport-corrected PR #151 CI run `53223094436` attempt 1 at head
+`0bf4e1ad4ac2c8adf28aa605f7337a57589b9f63` (base
+`acc9bb467b2064b569204d518ddd2aa26f5c18e0`) recorded the first bounded Android
+provider runtime pass: Android job `164818225282` succeeded 00:29:31Z-00:45:03Z
+with all 31 steps success, booted software-TCG in 432s (`sysBootCompleted=1`),
+and produced `status: passed` device and accessibility reports with checksums
+`2412021406753178770`, `passes: 2`, byte-identical 5924-byte raw reports (sha256
+`7ecd02340059f9738edecf7663e87890d8f38dbed727983b467ccac0f33be8ed`),
+`repeatDigest: fnv1a64:10227736361887306560`, `repeatIdentity: true`, and
+`runtimeObserved: true` under the unchanged provider boundary. The separate
+harness `AccessibilityService` delivered-events probe emitted honest `status: skipped` under
+`android-emulator-accessibility-service-delivered-events-not-observed-on-host`
+at `skippedStage: service-enable-verification` after 5 bounded enable checks
+left `enabledServices: null`, `accessibilityEnabled: 0`, `settingsVerified: 0`,
+and `dumpsysObserved: 0`, with `AccessibilitySecurityPolicy` logging the
+service as disallowed by AppOps; event facts, observation, raw reports, repeat
+digest, and repeat identity are null and `runtimeObserved: false`. No AppOps
+bypass or fabricated callback exists; delivered announcement/focus remains
+unobserved, accessibility stays `partial`, and no Android/HarmonyOS capability
+cell is promoted.
+
 ### Wasm-gc presentation boundary
 
 `moui_sun_renderer/moon.mod` includes `wasm-gc` while the native provider
