@@ -730,7 +730,8 @@
             "sun-a11y-android-provider-runtime",
             "sun-a11y-android-delivered-events",
             "sun-a11y-linux-native-events",
-            "sun-a11y-windows-delivered-events"
+            "sun-a11y-windows-delivered-events",
+            "sun-a11y-macos-delivered-events"
           ],
           "boundedLinuxNativeEvents": {
             "status": "passed",
@@ -1866,6 +1867,20 @@
       "boundary": "windows-hosted-runner-sun-uia-adapter-delivered-notification-focus-events-not-screen-reader-not-inspector-not-physical-desktop-L3",
       "artifact": "moui-sun-windows-accessibility-events-evidence 18402202000 size 973478 bytes SHA-256 3cdeb719763d5e91d9bab055f822842ad369ecf4e5450d4b94fd8c6a9482fcb9",
       "supports": "PR CI run 53141347713 (head 329f4503df231e621c77041ceaa758c46259f4f4, base acc9bb467b2064b569204d518ddd2aa26f5c18e0) observed a separate client attach via IUIAutomation::ElementFromHandle S_OK to a hidden host HWND, host/provider return key 0x0000000000010000 decimal 65536 with WM_GETOBJECT observed, client REGISTERED before actions, and delivered notification event 20035 via IUIAutomationNotificationEventHandler::HandleNotificationEvent (sender root / MoUI Sun bounded UIA event host, notificationKind 2 ActionCompleted, notificationProcessing 2 All, displayString MoUI Sun polite live-region announcement: Saved, activityId moui.sun.accessibility.Announcement, callback/sender S_OK) plus focus-state property event 20004 via IUIAutomationPropertyChangedEventHandler::HandlePropertyChangedEvent (focus-target / Focus target, property 30008 HasKeyboardFocus, boolean true, callback/sender S_OK). Notification/focus-changed/focus-state callback counts were 1/0/1 with no callback or cleanup errors; one unrelated global focus 20005 callback was a typed diagnostic excluded from Sun counts. Both independent double-run invocations repeated identically at 8909 normalized bytes with SHA-256 46efc3c969396491fe6cdec8a82c35d9f4c2011e6e35b1e82fb5d1a70d89f098. Focus is provider-raised automation focus/focus-state notification rather than OS keyboard focus, and this evidence is not screen-reader delivery/certification, inspector observation, window presentation, physical-desktop L3, hardware GPU, accessibility parity, or promotion. The separate skip boundary is windows-uia-adapter-delivered-events-not-observed-on-host."
+    },
+    "sun-a11y-macos-delivered-events": {
+      "sourceKind": "local",
+      "path": "scripts/macos-accessibility-events/macos-accessibility-events-probe.mjs",
+      "command": "bash scripts/macos-accessibility-events/build-macos.sh && node scripts/macos-accessibility-events/macos-accessibility-events-probe.mjs --out artifacts/macos-accessibility-events --runs 2 --binary artifacts/macos-accessibility-events/build/macos-accessibility-events-probe-macos && node scripts/macos-accessibility-events/validate-report.mjs artifacts/macos-accessibility-events/report.json --repeat artifacts/macos-accessibility-events/repeat-report.json --summary artifacts/macos-accessibility-events/summary.json",
+      "test": "macOS adapter announcement priority constants map to public AppKit priority values; strict delivered-event validator and runner fixtures reject malformed, missing, duplicate, unexpected, mismatched, callback-error, unsupported-pass, and non-stable report pairs; repair continuation adds refcon, null-guard ordering, context lifetime, posting/registration semantics, and present-empty focus payload regression coverage",
+      "observedAt": "2027-01-01",
+      "commit": "f89ad7064af5c6ffa879396715a36e3d860063ab",
+      "ciRun": 53201889242,
+      "ciJob": "macOS 164765572278",
+      "testCount": "repair continuation Node tooling 67/67 locally; fresh exact-head macOS job passed both delivered-events runs and validator checks",
+      "boundary": "macos-hosted-runner-sun-nsaccessibility-adapter-delivered-announcement-focus-notifications-not-voiceover-not-inspector-not-os-focus-not-physical-desktop-L3",
+      "artifact": "moui-sun-macos-accessibility-events-evidence 18427789265 size 241111 bytes SHA-256 029f58934c2746b6b94190dc7d489d8db35ab2938dd9b624e9d62babe49fb9bf",
+      "supports": "PR CI run 53201889242 attempt 3 at head f89ad7064af5c6ffa879396715a36e3d860063ab (base acc9bb467b2064b569204d518ddd2aa26f5c18e0) passed all six jobs; macOS job 164765572278 ran 2027-01-01T22:09:40Z-22:11:14Z and uploaded artifact moui-sun-macos-accessibility-events-evidence 18427789265 (241111 bytes, GitHub digest sha256:029f58934c2746b6b94190dc7d489d8db35ab2938dd9b624e9d62babe49fb9bf) after both delivered-events runs. On macOS 26.7.3 build 25G342 arm64 with AppKit com.apple.AppKit 2685.70.102 (6.9), WindowServer available, and AXIsProcessTrusted=true, both runs passed with AXObserver registrations AXAnnouncementRequested and AXFocusedUIElementChanged succeeding, callbackCount=2/callbackErrorCount=0, announcement-then-focus order, announcement payload message Status ready/priority 50 medium/self-pid AXApplication provenance, focus payload present-empty dictionary/retained self-pid AXButton Save/Save changes/AXFocused=true provenance, cleanup retained elements 3 to 0, repeatStable=true, exitCode=0, and repeat-identical SHA-256 checksum 8f550d4bd90ecde9cd555fd372c83e15ba6c6a9490f359e060cc2266a905b6db. Both reports validated valid/passed without explicit SKIP; build status passed only as the build-only boundary. Earlier PR #178 heads 53137350639 (window-session SKIP) and 53179760009/head 2e8025d7a41c705a4d84ca826498bef33ff72a22 (delivered-events-unobserved SKIP) remain historical unobserved slices. This bounded sliced delivery does not establish VoiceOver or screen-reader delivery/certification, Accessibility Inspector/XCTest observation, OS keyboard focus, physical-desktop L3, accessibility parity, timing, hardware GPU, quiet host, ADR 0084 gate pass, competitor superiority, promotion, or release approval; accessibility remains partial."
     },
     "sun-d3d12-transform-image-proof": {
       "sourceKind": "local",

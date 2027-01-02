@@ -1022,7 +1022,8 @@
       "sun-a11y-host-proof",
       "sun-a11y-desktop-routes",
       "sun-a11y-linux-native-events",
-      "sun-a11y-windows-delivered-events"
+      "sun-a11y-windows-delivered-events",
+      "sun-a11y-macos-delivered-events"
     ],
     "documentation": "docs/accessibility.md",
     "evidenceBoundary": "compile-link-and-deterministic-host-engine-plus-bounded-linux-native-adapter-event-delivery-not-native-runtime-inspector-or-screen-reader-not-physical-desktop-L3",
@@ -1055,7 +1056,8 @@
     },
     "gaps": [
       "No platform accessibility-inspector or screen-reader interaction has been observed.",
-      "No mobile accessibility bridges exist yet (iOS UIKit, Android accessibility APIs, HarmonyOS ArkUI).",
+      "The bounded macOS NSAccessibility delivered-events repair continuation at head f89ad7064af5c6ffa879396715a36e3d860063ab (PR CI run 53201889242, macOS job 164765572278, artifact 18427789265, digest 029f58934c2746b6b94190dc7d489d8db35ab2938dd9b624e9d62babe49fb9bf) passed both runs with announcement/focus observer registrations, callbackCount=2/callbackErrorCount=0, announcement-then-focus order, exact payload/provenance, repeat-identical SHA-256 checksum 8f550d4bd90ecde9cd555fd372c83e15ba6c6a9490f359e060cc2266a905b6db, validator success, and cleanup retained elements 3 to 0 under macos-hosted-runner-sun-nsaccessibility-adapter-delivered-announcement-focus-notifications-not-voiceover-not-inspector-not-os-focus-not-physical-desktop-L3. Earlier PR #178 heads 53137350639 and 53179760009 remain historical window-session and delivered-events-unobserved SKIPs. This bounded slice does not establish VoiceOver/screen-reader delivery, Accessibility Inspector/XCTest observation, OS keyboard focus, physical-desktop L3, accessibility parity, timing, hardware GPU, quiet host, ADR 0084 gate pass, competitor superiority, promotion, or release approval; accessibility remains partial.",
+      "iOS UIKit, Android AccessibilityNodeProvider, and HarmonyOS ArkUI accessibility packages exist; Android has a bounded node-provider runtime pass, but no TalkBack or AccessibilityService binding, inspector/XCTest observation, screen-reader delivery, physical-device L3, or full mobile accessibility parity has been observed.",
       "Announcement and focus behavior beyond the bounded Linux native-adapter event delivery remains limited to what the desktop shims compiled/tested; screen-reader delivery, OS keyboard focus, inspector, physical-desktop L3, and accessibility parity remain unobserved.",
       "Windows delivered notification event 20035 and focus-state property event 20004 are bounded-observed from Sun's adapter to a separate UIA client on a hidden host HWND in PR CI run 53141347713, but OS keyboard focus, screen-reader delivery or certification, inspector observation, window presentation, physical-desktop L3, and other platform delivered announcement/focus behavior remain unobserved."
     ]
