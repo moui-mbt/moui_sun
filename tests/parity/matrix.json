@@ -26,7 +26,8 @@
       "evidence": [
         "ci-macos",
         "backend-boundary",
-        "metal-macos-stroke-proof"
+        "metal-macos-stroke-proof",
+        "metal-proof"
       ]
     },
     {
@@ -979,6 +980,12 @@
       "ref": "scripts/linux-atspi-native-events/linux-native-events-probe.mjs",
       "name": "separate pre-subscribed private accessibility-bus listener observes delivered Sun Linux adapter focus StateChanged and polite Announcement object events under Xvfb and a private D-Bus session",
       "note": "2027-01-01 local double-session observation: sender :1.3 matching probe-reported sender; StateChanged focused detail with state bitset 1124079872 on /org/a11y/atspi/accessible/moui/2f46ec8fbd3e27d8, and Announcement with exact message Sun native announcement ready and polite live=1 on /org/a11y/atspi/accessible/moui/63407abb871381a1; interface org.a11y.atspi.Event.Object and signature (siiva{sv}); callback errors and unexpected Sun events empty; three unrelated bus/registry events recorded as provenance only; repeat-identical canonical facts checksum dd4d2c56adca8d4a; exact boundary xvfb-private-dbus-sun-linux-atspi-native-adapter-delivered-focus-state-and-announcement-events-not-screen-reader-not-inspector-not-physical-desktop-L3. Not OS keyboard focus, screen-reader delivery or certification, Accessibility Inspector/XCTest observation, physical-desktop L3, accessibility parity, promotion, timing, gate pass, superiority, release approval, or quiet-host evidence."
+    },
+    "metal-proof": {
+      "kind": "test",
+      "ref": "tests/macos_metal_shared_features_smoke/main.mbt",
+      "name": "bounded macOS Metal offscreen pixel proof for ten shared geometric fixtures plus proof-only RGBA8 texture_composite with representative probes, positive non-clear pixels, byte-identical repeats, equal FNV-1a64 checksums, and fail-closed fresh-run validation",
+      "note": "PR #173 code head 62ee63bc0b0ff50b2c77df242fa57609e18191d8 exact-head CI run 53114361436 (macOS job 164475157492) observed two fresh runs pass on the hosted runner Metal device under boundary macos-hosted-runner-metal-offscreen-shared-features-proof-not-physical-hardware-not-physical-desktop-L3 with unsupportedCommands=0, freshRunIdentical=true, all 12 claim flags false, and matching per-feature non-clear/FNV-1a64/probe-count facts for the ten geometric fixtures plus texture_composite (recorded in metalEvidence and docs/parity.md#metal-proof). The texture mechanism is proof-rgba-upload through a bounded proof-only engine branch; production frames carrying layer records remain unchanged. Artifact moui-sun-macos-metal-shared-features-evidence (18390703777) is 2981 bytes with matching API/downloaded-zip SHA-256 84097bdf812b4599e339da9f9c0b292c6c6e17ba3470eb8d7cecf42bd78b9035. A device-less host prints exactly SKIP: MoUI Metal shared-features proof skipped: no Metal device and emits skipped under macos-metal-offscreen-shared-features-proof-not-run-on-host with null feature/checksum fields, never a pass. Strokes (PR #170) and shadow are excluded; this is not physical GPU hardware, physical-desktop L3, presentMs/timing, full GPU/image parity, cross-driver byte equality, competitor parity/superiority, ADR 0084 gate pass, or release approval."
     }
   },
   "accessibilityEvidence": {
@@ -2332,7 +2339,8 @@
           "evidence": [
             "rect-pixels",
             "rect-golden",
-            "metal-macos-stroke-proof"
+            "metal-macos-stroke-proof",
+            "metal-proof"
           ]
         },
         "ios": {
@@ -2381,7 +2389,8 @@
           "evidence": [
             "rounded-path",
             "rect-golden",
-            "metal-macos-stroke-proof"
+            "metal-macos-stroke-proof",
+            "metal-proof"
           ]
         },
         "ios": {
@@ -2430,7 +2439,8 @@
           "evidence": [
             "gradient-multistop",
             "gradient-golden",
-            "metal-macos-stroke-proof"
+            "metal-macos-stroke-proof",
+            "metal-proof"
           ]
         },
         "ios": {
@@ -2658,7 +2668,8 @@
           "status": "supported",
           "evidence": [
             "clip-rect",
-            "clip-rounded"
+            "clip-rounded",
+            "metal-proof"
           ]
         },
         "ios": {
@@ -2704,7 +2715,8 @@
           "status": "supported",
           "evidence": [
             "transform-scope",
-            "transform-golden"
+            "transform-golden",
+            "metal-proof"
           ]
         },
         "ios": {
@@ -2749,7 +2761,8 @@
           "status": "supported",
           "evidence": [
             "opacity-nested",
-            "opacity-layer"
+            "opacity-layer",
+            "metal-proof"
           ]
         },
         "ios": {
@@ -4042,6 +4055,27 @@
           "Text",
           "TextShaping"
         ]
+      },
+      {
+        "id": "sun-metal-shared-features-proof",
+        "purpose": "Run the bounded macOS Metal shared non-stroke offscreen pixel proof twice and emit a deterministic fail-closed report; a host without a Metal device reports an explicit SKIP",
+        "platforms": [
+          "macos"
+        ],
+        "command": [
+          "node",
+          "scripts/run-macos-metal-shared-features-proof.mjs"
+        ],
+        "default": false,
+        "timeoutMs": 300000,
+        "covers": [
+          "Rect",
+          "RoundedRect",
+          "Gradient",
+          "Clip",
+          "Transform",
+          "Opacity"
+        ]
       }
     ],
     "visual": {
@@ -4056,5 +4090,163 @@
     "kind": "digest-only",
     "path": "tests/golden/baselines.mbt",
     "note": "The checked-in goldens are FNV-1a RGBA hashes. They prove deterministic scene output but cannot produce avg/worst visual percentages; paired pixel artifacts are required for that."
+  },
+  "metalEvidence": {
+    "status": "partial",
+    "platforms": [
+      "macos"
+    ],
+    "implementedPlatforms": [
+      "macos"
+    ],
+    "verified": [
+      "gpu-proof-contract",
+      "metal-proof"
+    ],
+    "documentation": "docs/parity.md",
+    "proofContract": "moui_sun_renderer/gpu_proof_contract",
+    "proofFeatures": [
+      "fill_rect",
+      "fill_rounded_rect",
+      "fill_rounded_rect_brush_solid",
+      "fill_rounded_rect_brush_linear",
+      "fill_rounded_rect_brush_radial",
+      "rect_clip",
+      "clip_under_transform",
+      "affine_transform",
+      "opacity_nested",
+      "nested_opacity_transform",
+      "texture_composite"
+    ],
+    "proofScene": "The ten selected geometric fixtures render at 64x64 through metal_proof_pixels with each fixture's clear color and representative probes; texture_composite uses sun_gpu_texture_proof_fixture's 64x64 four-quadrant RGBA texture geometry and its 12 unchanged probes through metal_texture_proof_pixels.",
+    "mechanism": "proof-rgba-upload",
+    "checksumPolicy": "Observed Metal FNV-1a64 values only; checksums are not expected to match Vulkan, GLES, or D3D12, are never hard-coded as expected cross-driver values, and are recorded only after two fresh runs agree.",
+    "boundary": "macos-hosted-runner-metal-offscreen-shared-features-proof-not-physical-hardware-not-physical-desktop-L3",
+    "skipBoundary": "macos-metal-offscreen-shared-features-proof-not-run-on-host",
+    "observedRun": {
+      "pr": 173,
+      "codeHead": "62ee63bc0b0ff50b2c77df242fa57609e18191d8",
+      "ciRun": 53114361436,
+      "ciJob": 164475157492,
+      "artifact": 18390703777,
+      "artifactName": "moui-sun-macos-metal-shared-features-evidence",
+      "artifactBytes": 2981,
+      "artifactZipSha256": "84097bdf812b4599e339da9f9c0b292c6c6e17ba3470eb8d7cecf42bd78b9035",
+      "status": "passed",
+      "unsupportedCommands": 0,
+      "freshRunIdentical": true,
+      "mechanism": "proof-rgba-upload",
+      "claimFlags": {
+        "fullImageParity": false,
+        "fullGpuParity": false,
+        "hardwareGpu": false,
+        "metalHardware": false,
+        "physicalDesktopL3": false,
+        "presentMsMeasured": false,
+        "adrGatePassed": false,
+        "competitorParity": false,
+        "superiority": false,
+        "atlasCacheLifecycle": false,
+        "asyncDelivery": false,
+        "transformedTextureDraws": false
+      },
+      "features": [
+        {
+          "id": "fill_rect",
+          "non_clear": 768,
+          "fnv1a64_a": "12978895037403401509",
+          "fnv1a64_b": "12978895037403401509",
+          "repeat_identical": true,
+          "probe_count": 4
+        },
+        {
+          "id": "fill_rounded_rect",
+          "non_clear": 1508,
+          "fnv1a64_a": "13652858489054673205",
+          "fnv1a64_b": "13652858489054673205",
+          "repeat_identical": true,
+          "probe_count": 4
+        },
+        {
+          "id": "fill_rounded_rect_brush_solid",
+          "non_clear": 1532,
+          "fnv1a64_a": "15691854328800413045",
+          "fnv1a64_b": "15691854328800413045",
+          "repeat_identical": true,
+          "probe_count": 3
+        },
+        {
+          "id": "fill_rounded_rect_brush_linear",
+          "non_clear": 1532,
+          "fnv1a64_a": "7935497477447779013",
+          "fnv1a64_b": "7935497477447779013",
+          "repeat_identical": true,
+          "probe_count": 4
+        },
+        {
+          "id": "fill_rounded_rect_brush_radial",
+          "non_clear": 2212,
+          "fnv1a64_a": "14464875307411799413",
+          "fnv1a64_b": "14464875307411799413",
+          "repeat_identical": true,
+          "probe_count": 5
+        },
+        {
+          "id": "rect_clip",
+          "non_clear": 464,
+          "fnv1a64_a": "8862070000121828677",
+          "fnv1a64_b": "8862070000121828677",
+          "repeat_identical": true,
+          "probe_count": 4
+        },
+        {
+          "id": "clip_under_transform",
+          "non_clear": 256,
+          "fnv1a64_a": "1585335430420306213",
+          "fnv1a64_b": "1585335430420306213",
+          "repeat_identical": true,
+          "probe_count": 3
+        },
+        {
+          "id": "affine_transform",
+          "non_clear": 356,
+          "fnv1a64_a": "5184763998884319957",
+          "fnv1a64_b": "5184763998884319957",
+          "repeat_identical": true,
+          "probe_count": 5
+        },
+        {
+          "id": "opacity_nested",
+          "non_clear": 320,
+          "fnv1a64_a": "2144255168924884389",
+          "fnv1a64_b": "2144255168924884389",
+          "repeat_identical": true,
+          "probe_count": 2
+        },
+        {
+          "id": "nested_opacity_transform",
+          "non_clear": 384,
+          "fnv1a64_a": "11231559444091368085",
+          "fnv1a64_b": "11231559444091368085",
+          "repeat_identical": true,
+          "probe_count": 3
+        },
+        {
+          "id": "texture_composite",
+          "non_clear": 576,
+          "fnv1a64_a": "11077440227416936798",
+          "fnv1a64_b": "11077440227416936798",
+          "repeat_identical": true,
+          "probe_count": 12
+        }
+      ]
+    },
+    "unknown": [
+      "physical GPU hardware and physical-desktop L3",
+      "window presentation, presentMs/timing, and quiet-host measurement",
+      "full GPU/backend or image parity and cross-driver byte equality",
+      "competitor parity/superiority, ADR 0084 gate pass, and release approval",
+      "strokes owned by PR #170 and Metal shadow"
+    ]
   }
 }

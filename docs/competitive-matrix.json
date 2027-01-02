@@ -686,7 +686,8 @@
             "sun-gpu-presentation-linux-proof",
             "sun-gpu-presentation-windows-proof",
             "sun-gpu-presentation-validator",
-            "sun-macos-metal-stroke-proof"
+            "sun-macos-metal-stroke-proof",
+            "sun-metal-shared-features-proof"
           ]
         },
         "textShaping": {
@@ -1819,6 +1820,19 @@
       "testCount": "11/11 focused tests; canonical repeat checksum dd4d2c56adca8d4a",
       "boundary": "xvfb-private-dbus-sun-linux-atspi-native-adapter-delivered-focus-state-and-announcement-events-not-screen-reader-not-inspector-not-physical-desktop-L3",
       "supports": "Local observation on 2027-01-01 attached Sun's checked-in Linux adapter through LinuxAccessibilityHost::new() to the shared pure-C host engine, built root/native-focus-button/native-status at revision 1, focused the enabled focusable button, announced Sun native announcement ready on the polite live-region status node, disposed with zero retained nodes, and observed a separate listener subscribed before probe actions receive two delivered org.a11y.atspi.Event.Object events on the private accessibility bus. Both delivered events came from unique sender :1.3 matching the probe-reported sender: StateChanged on path /org/a11y/atspi/accessible/moui/2f46ec8fbd3e27d8 with signature (siiva{sv}), detail focused, detail1 1, detail2 0, value variant u 1124079872, and properties state variant u 1124079872 including the focused state; Announcement on path /org/a11y/atspi/accessible/moui/63407abb871381a1 with signature (siiva{sv}), detail Sun native announcement ready, detail1 1, detail2 0, value variant s with the exact message, and properties live variant u 1 (polite). callbackErrors and unexpectedSunEvents were empty; five raw signals included three unrelated events (two org.freedesktop.DBus NameOwnerChanged at /org/freedesktop/DBus and one org.a11y.atspi.Registry EventListenerDeregistered from :1.1 at /org/a11y/atspi/registry) recorded only as unrelated provenance. Both sessions had identical canonical normalized facts (repeatIdentity true, checksum dd4d2c56adca8d4a), cleanupComplete true, and zero leftover PIDs. This is not OS keyboard focus, screen-reader announcement delivery or certification, Accessibility Inspector/XCTest observation, physical-desktop L3, accessibility parity, accessibility promotion, timing, gate pass, superiority, release approval, or quiet-host evidence."
+    },
+    "sun-metal-shared-features-proof": {
+      "sourceKind": "local",
+      "path": "tests/macos_metal_shared_features_smoke/main.mbt",
+      "command": "node scripts/run-macos-metal-shared-features-proof.mjs",
+      "test": "MoUI Metal shared-features proof: status=passed boundary=macos-hosted-runner-metal-offscreen-shared-features-proof-not-physical-hardware-not-physical-desktop-L3",
+      "observedAt": "2027-01-01",
+      "commit": "62ee63bc0b0ff50b2c77df242fa57609e18191d8",
+      "ciRun": 53114361436,
+      "ciJob": 164475157492,
+      "testCount": "11/11 canonical feature lines per fresh run across two fresh runs; unsupported commands 0; fresh-run identical; all 12 claim flags false",
+      "boundary": "macos-hosted-runner-metal-offscreen-shared-features-proof-not-physical-hardware-not-physical-desktop-L3",
+      "supports": "Bounded hosted/virtualized macOS Metal offscreen pixel proof for the ten shared geometric fixtures plus texture_composite, covering fill_rect, fill_rounded_rect, solid/linear/radial fill_rounded_rect brushes, rect_clip, clip_under_transform, affine_transform, opacity_nested, nested_opacity_transform, and texture_composite with representative probes, positive non-clear pixels, byte-identical repeats, and equal observed FNV-1a64 checksums across two fresh invocations. The texture mechanism is proof-rgba-upload through a bounded proof-only engine branch; production frames carrying layer records remain unchanged. Per-feature observed non-clear, FNV-1a64, probe-count, and repeat facts are recorded in docs/parity.md#metal-proof and checks/maturity-scorecard.json. PR #173 code head 62ee63bc0b0ff50b2c77df242fa57609e18191d8 CI run 53114361436 (macOS job 164475157492) uploaded artifact moui-sun-macos-metal-shared-features-evidence (artifact 18390703777, 2981 bytes, SHA-256 84097bdf812b4599e339da9f9c0b292c6c6e17ba3470eb8d7cecf42bd78b9035) whose report and logs agree. This proves only offscreen pixel probes for the named eleven fixtures on a hosted/virtualized runner device; it is not physical GPU hardware, physical-desktop L3, window presentation, presentMs/timing, a quiet host, full GPU/backend parity, cross-driver byte equality, competitor parity/superiority, ADR 0084 gate pass, or release approval. Strokes (PR #170) and shadow are excluded; GPU maturity remains partial, and this evidence does not promote desktop status or claim physical-desktop L3."
     }
   }
 }

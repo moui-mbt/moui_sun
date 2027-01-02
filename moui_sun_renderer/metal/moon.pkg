@@ -10,6 +10,7 @@ import {
 
 import {
   "moonbitlang/core/encoding/base64",
+  "wzzc-dev/moui_sun_renderer/gpu_proof_contract" @proof,
 } for "wbtest"
 
 supported_targets = "native"

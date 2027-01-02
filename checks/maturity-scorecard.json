@@ -243,7 +243,14 @@
         "scripts/run-macos-metal-stroke-proof.mjs",
         "scripts/run-macos-metal-stroke-proof.test.mjs",
         "tests/macos_metal_stroke_smoke/main.mbt",
-        "tests/macos_metal_stroke_smoke/macos_metal_stroke_smoke_wbtest.mbt"
+        "tests/macos_metal_stroke_smoke/macos_metal_stroke_smoke_wbtest.mbt",
+        "moui_sun_renderer/metal/metal_proof.mbt",
+        "moui_sun_renderer/metal/metal_proof_wbtest.mbt",
+        "scripts/lib/macos-metal-shared-features-proof.mjs",
+        "scripts/run-macos-metal-shared-features-proof.mjs",
+        "scripts/run-macos-metal-shared-features-proof.test.mjs",
+        "tests/macos_metal_shared_features_smoke/main.mbt",
+        "tests/macos_metal_shared_features_smoke/macos_metal_shared_features_smoke_wbtest.mbt"
       ],
       "remaining": [
         "Fresh PR CI run 53075719699 at implementation head 60653ca328815d0311c0c5449e091a26b7d8303f (Windows job 164353507489, artifact moui-sun-windows-behavior-evidence id 18375187807, 17004 bytes, created 2027-01-01T02:30:53Z) observed D3D12 package 26/26, D3D12 smoke 2/2, and Windows smoke checks 13/13 on WARP Microsoft Basic Render Driver (vendor 0x1414, device 0x008c, feature level 11.0) under offscreen-warp-not-physical-desktop-L3. All 19 shared fixtures passed repeat-identically, with the five shared stroke fixtures each reporting four representative pixel probes and byte-identical repeats: stroke_rect 816 non-clear pixels / checksum 2479298538802297477, stroke_rounded_rect 664 / 17467140342602808685, stroke_rounded_rect_brush_solid 832 / 9000933066968507829, stroke_rounded_rect_brush_linear 832 / 587507862511133733, and stroke_rounded_rect_brush_radial 520 / 60727741960030949. Those checksums and non-clear counts exactly match the recorded Vulkan and GLES shared-fixture baselines. The current D3D12 gate accepts StrokeRect, StrokeRoundedRect, and StrokeRoundedRectBrush only with solid or two-stop linear/radial brush payloads; multi-stop/conic StopsGradient brushes and broader stroke coverage remain gate-rejected to one-shot CPU fallback. The overall run conclusion was failure because Android job 164353507503 failed at step 20 after booting software TCG in 474 seconds: ANativeWindow presentation returned status 4, presented and PixelCopy checksums were 0 versus expected 2412021406753178770, and PixelCopy readback was 0x0 versus 96x64 under android-emulator-software-tcg-not-physical-device-L3. That Android runtime failure is honest failure evidence, never a pass or accepted SKIP, and GPU remains partial.",
@@ -255,7 +262,130 @@
         "Physical-desktop GPU presentation L3 is not claimed; Mesa llvmpipe offscreen proof uses boundaries offscreen-vulkan-proof-not-physical-desktop-L3 and offscreen-gles-not-physical-desktop-L3, hardware-adapter D3D12 offscreen proof uses offscreen-d3d12-proof-not-physical-desktop-L3, and skipped hosts use offscreen-d3d12-not-run-on-host. Virtual-window presentation evidence uses xvfb-llvmpipe-virtual-window-not-physical-desktop-L3 and hidden-hwnd-warp-not-physical-desktop-L3 and cannot be promoted to physical-desktop L3 or physical GPU hardware; real-display resize/present timing, macOS Metal swapchain changes, and cross-driver CPU parity remain unobserved.",
         "GPU maturity remains partial: the first paired Sun vs GPUI llvmpipe Vulkan timestamp-query timing (2026-12-30, base 502f076 / PR #90) covers only the shared rect/rounded/gradient subset with mixed per-scene results (Sun slower on rect and rounded, faster on gradient; no aggregate, no superiority gate). shadow/clip/transform/layer/path/text/image are fenced out, and hardware-GPU and presentMs measurement remain unobserved. A separate bounded macOS hosted-runner Metal observation (fresh PR #150 CI run 53067211883, macOS job 164326019810, artifact 18372098646, probe head b2d3613, fresh base acc9bb4) measured real MTLCommandBuffer GPU command durations and separate CPU-submit durations for all six shared scenes on Apple Paravirtual device with repeat-identical correctness hashes, complete cleanup, and explicit present-latency-unobserved fields; it does not establish physical GPU hardware, physical-desktop L3, presentMs, competitor parity, superiority, ADR gate pass, or timing gate pass.",
         "Vulkan pipeline-statistics attribution counters are bounded llvmpipe software evidence only: local fixed-protocol runs (2026-12-30, base 1ac30fd) observed repeat-identical vertex/fragment invocations (rect 384/200704, rounded 270/246420, gradient 72/306688, shadow 78/1035192, clip 432/180960, transform 66/220670) and preserved PR #95 hashes. They do not demonstrate timing improvement, hardware GPU, presentMs, ADR 0084 gate pass, competitor parity, aggregate ratio, or superiority, and runtime unavailable/extension-only/hardware-adapter paths remain unobserved."
-      ]
+      ],
+      "details": {
+        "metalSharedFeaturesProof": {
+          "status": "passed",
+          "observedAt": "2027-01-01",
+          "pr": 173,
+          "codeHead": "62ee63bc0b0ff50b2c77df242fa57609e18191d8",
+          "ciRun": 53114361436,
+          "ciJob": 164475157492,
+          "artifactName": "moui-sun-macos-metal-shared-features-evidence",
+          "artifact": 18390703777,
+          "artifactBytes": 2981,
+          "artifactZipSha256": "84097bdf812b4599e339da9f9c0b292c6c6e17ba3470eb8d7cecf42bd78b9035",
+          "boundary": "macos-hosted-runner-metal-offscreen-shared-features-proof-not-physical-hardware-not-physical-desktop-L3",
+          "mechanism": "proof-rgba-upload",
+          "unsupportedCommands": 0,
+          "freshRunIdentical": true,
+          "features": [
+            {
+              "id": "fill_rect",
+              "nonClear": 768,
+              "fnv1a64A": "12978895037403401509",
+              "fnv1a64B": "12978895037403401509",
+              "probeCount": 4,
+              "repeatIdentical": true
+            },
+            {
+              "id": "fill_rounded_rect",
+              "nonClear": 1508,
+              "fnv1a64A": "13652858489054673205",
+              "fnv1a64B": "13652858489054673205",
+              "probeCount": 4,
+              "repeatIdentical": true
+            },
+            {
+              "id": "fill_rounded_rect_brush_solid",
+              "nonClear": 1532,
+              "fnv1a64A": "15691854328800413045",
+              "fnv1a64B": "15691854328800413045",
+              "probeCount": 3,
+              "repeatIdentical": true
+            },
+            {
+              "id": "fill_rounded_rect_brush_linear",
+              "nonClear": 1532,
+              "fnv1a64A": "7935497477447779013",
+              "fnv1a64B": "7935497477447779013",
+              "probeCount": 4,
+              "repeatIdentical": true
+            },
+            {
+              "id": "fill_rounded_rect_brush_radial",
+              "nonClear": 2212,
+              "fnv1a64A": "14464875307411799413",
+              "fnv1a64B": "14464875307411799413",
+              "probeCount": 5,
+              "repeatIdentical": true
+            },
+            {
+              "id": "rect_clip",
+              "nonClear": 464,
+              "fnv1a64A": "8862070000121828677",
+              "fnv1a64B": "8862070000121828677",
+              "probeCount": 4,
+              "repeatIdentical": true
+            },
+            {
+              "id": "clip_under_transform",
+              "nonClear": 256,
+              "fnv1a64A": "1585335430420306213",
+              "fnv1a64B": "1585335430420306213",
+              "probeCount": 3,
+              "repeatIdentical": true
+            },
+            {
+              "id": "affine_transform",
+              "nonClear": 356,
+              "fnv1a64A": "5184763998884319957",
+              "fnv1a64B": "5184763998884319957",
+              "probeCount": 5,
+              "repeatIdentical": true
+            },
+            {
+              "id": "opacity_nested",
+              "nonClear": 320,
+              "fnv1a64A": "2144255168924884389",
+              "fnv1a64B": "2144255168924884389",
+              "probeCount": 2,
+              "repeatIdentical": true
+            },
+            {
+              "id": "nested_opacity_transform",
+              "nonClear": 384,
+              "fnv1a64A": "11231559444091368085",
+              "fnv1a64B": "11231559444091368085",
+              "probeCount": 3,
+              "repeatIdentical": true
+            },
+            {
+              "id": "texture_composite",
+              "nonClear": 576,
+              "fnv1a64A": "11077440227416936798",
+              "fnv1a64B": "11077440227416936798",
+              "probeCount": 12,
+              "repeatIdentical": true
+            }
+          ],
+          "claimsFalse": [
+            "fullImageParity",
+            "fullGpuParity",
+            "hardwareGpu",
+            "metalHardware",
+            "physicalDesktopL3",
+            "presentMsMeasured",
+            "adrGatePassed",
+            "competitorParity",
+            "superiority",
+            "atlasCacheLifecycle",
+            "asyncDelivery",
+            "transformedTextureDraws"
+          ],
+          "nonClaims": "Offscreen pixel probes for the named eleven shared non-stroke fixtures on a hosted/virtualized macOS Metal device only; not physical GPU hardware, physical-desktop L3, presentMs/timing, full GPU parity, cross-driver byte equality, competitor parity/superiority, ADR 0084 gate pass, or release approval. Strokes (PR #170) and shadow are excluded."
+        }
+      }
     },
     "text": {
       "status": "partial",

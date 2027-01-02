@@ -1273,6 +1273,90 @@ the offscreen GLES frames still present through the host CPU route after
 readback; the separate Linux EGL window-surface presentation route presents
 through `eglSwapBuffers` under Xvfb, not Android runtime evidence.
 
+## Metal proof
+
+Run the bounded macOS Metal proof from the repository root:
+
+```sh
+moon test tests/macos_metal_shared_features_smoke --target native
+moon run tests/macos_metal_shared_features_smoke --target native
+node --test scripts/run-macos-metal-shared-features-proof.test.mjs
+node scripts/run-macos-metal-shared-features-proof.mjs
+```
+
+`tests/macos_metal_shared_features_smoke` selects ten geometric fixtures by
+name from the backend-neutral `sun_gpu_proof_features()` contract:
+`fill_rect`, `fill_rounded_rect`,
+`fill_rounded_rect_brush_solid`/`_linear`/`_radial`, `rect_clip`,
+`clip_under_transform`, `affine_transform`, `opacity_nested`, and
+`nested_opacity_transform`. It deliberately excludes the five stroke fixtures
+owned by PR #170 and `shadow`; no shared fixture is edited. Each fixture is
+rendered twice through `metal_proof_pixels` at its own 64x64 size and clear
+color, requiring `Some` on both renders, zero mismatches from the shared
+representative probes, positive non-clear pixels, byte-identical pixels, and
+equal local FNV-1a64 checksums. Any unsupported command, draw failure, probe
+mismatch, or repeat instability prints `FAIL:` and exits non-zero.
+
+`texture_composite` uses `sun_gpu_texture_proof_fixture()` and the bounded
+proof-only `metal_texture_proof_pixels` helper, which uploads the fixture's raw
+RGBA bytes through `metal_image_write_rgba` at texture key 1 and draws the
+shared wire geometry through `metal_draw_proof`. The minimal engine branch
+accepts a composite item in a payload with zero layer records and retains the
+existing composite fragment's `layer_opacity`; production frames carrying
+layer records remain unchanged. This is the
+`MoUI Metal texture mechanism: texture_composite=proof-rgba-upload` mechanism,
+not the public `DrawImage` path and not cross-driver role semantics.
+
+PR #173 at code head `62ee63bc0b0ff50b2c77df242fa57609e18191d8` passed its
+exact-head CI run `53114361436` (macOS job `164475157492`) on the hosted
+runner's Metal device. The Node runner executed the smoke twice as fresh
+invocations and wrote `artifacts/macos-metal-shared-features/report.json` with
+`status=passed`, `unsupportedCommands=0`, `freshRunIdentical=true`, all 12
+claim flags false, and evidence boundary
+`macos-hosted-runner-metal-offscreen-shared-features-proof-not-physical-hardware-not-physical-desktop-L3`.
+The uploaded artifact `moui-sun-macos-metal-shared-features-evidence`
+(artifact `18390703777`) was `2981` bytes on both the GitHub API and the
+downloaded zip, with matching SHA-256
+`84097bdf812b4599e339da9f9c0b292c6c6e17ba3470eb8d7cecf42bd78b9035`; its
+extracted `logs/run-1.log` and `logs/run-2.log` agree. Both runs reported
+`unsupported_commands=0` and the same canonical facts:
+
+| Feature | Non-clear | FNV-1a64 (a = b) | Probe count |
+| --- | ---: | ---: | ---: |
+| `fill_rect` | 768 | `12978895037403401509` | 4 |
+| `fill_rounded_rect` | 1508 | `13652858489054673205` | 4 |
+| `fill_rounded_rect_brush_solid` | 1532 | `15691854328800413045` | 3 |
+| `fill_rounded_rect_brush_linear` | 1532 | `7935497477447779013` | 4 |
+| `fill_rounded_rect_brush_radial` | 2212 | `14464875307411799413` | 5 |
+| `rect_clip` | 464 | `8862070000121828677` | 4 |
+| `clip_under_transform` | 256 | `1585335430420306213` | 3 |
+| `affine_transform` | 356 | `5184763998884319957` | 5 |
+| `opacity_nested` | 320 | `2144255168924884389` | 2 |
+| `nested_opacity_transform` | 384 | `11231559444091368085` | 3 |
+| `texture_composite` | 576 | `11077440227416936798` | 12 |
+
+Every canonical line reports `status=passed` and `repeat_identical=true`; the
+two fresh runs match. These checksums are observed Metal values only and are
+not expected Vulkan, GLES, or D3D12 byte equality. On a host without a Metal
+device, the executable prints exactly
+`SKIP: MoUI Metal shared-features proof skipped: no Metal device` and exits 0,
+and the Node runner emits `skipped` under
+`macos-metal-offscreen-shared-features-proof-not-run-on-host` with null
+feature/checksum fields. That skip is not a pass.
+
+The same CI run's Android job succeeded, but its managed emulator emitted an
+honest software-TCG `SKIP:` after `system_server` died following PackageManager
+readiness (`packageService unavailable`, `cmd: Can't find service: package`,
+Watchdog/GOODBYE/DeadSystemException); it provides no Android runtime pass.
+This Metal proof covers only offscreen pixel probes for the named eleven
+fixtures on a virtualized hosted-runner Metal device. It is not physical GPU
+hardware, physical-desktop L3, window presentation, presentMs/timing, a quiet
+host, full GPU/backend parity, cross-driver byte equality, a nine-scene/nine-
+feature parity claim, an ADR 0084 gate pass, competitor parity/superiority, or
+release approval. Strokes and shadow remain outside this proof. GPU maturity
+remains partial, while this offscreen evidence does not promote desktop status
+or claim physical-desktop L3.
+
 ## Status vocabulary
 
 Every cell must have one of these statuses:

@@ -546,14 +546,23 @@ static void moui_metal_encode(MOUIMetalContext *context,
       texture = [context->images objectForKey:[NSNumber numberWithInt:item[7]]];
       sampler = context->image_sampler;
     } else if (role == kMouiMetalRoleComposite) {
-      MOUIMetalPassTarget *target =
-          moui_metal_layer_target(context, item[7], payload);
-      if (target == nil) {
-        continue;
+      // A proof-only composite in a payload with zero layer records samples an
+      // uploaded image texture directly. Production frames always carry layer
+      // records for their composites and keep the offscreen-target path.
+      if (payload.layers == NULL || payload.layer_count == 0) {
+        texture = [context->images objectForKey:[NSNumber numberWithInt:item[7]]];
+        sampler = context->image_sampler;
+      } else {
+        MOUIMetalPassTarget *target =
+            moui_metal_layer_target(context, item[7], payload);
+        if (target == nil) {
+          continue;
+        }
+        texture = target->texture;
+        sampler = context->image_sampler;
+        blend =
+            payload.layers[item[7] * (int32_t)kMouiMetalLayerRecordInts + 6];
       }
-      texture = target->texture;
-      sampler = context->image_sampler;
-      blend = payload.layers[item[7] * (int32_t)kMouiMetalLayerRecordInts + 6];
     }
     if (role != kMouiMetalRoleVisual && texture == nil) {
       continue;
