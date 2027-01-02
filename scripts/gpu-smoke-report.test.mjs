@@ -120,6 +120,9 @@ function featureMetadata(id, backend) {
   if (id === "draw_image_two_stretch") {
     return { imageCount: 2, slotCount: 2, probeCount: 6 };
   }
+  if (id === "affine_rotation_skew_rect") {
+    return { imageCount: null, slotCount: null, probeCount: 11 };
+  }
   if (backend === "D3D12" && id.startsWith("stroke_")) {
     return { imageCount: null, slotCount: null, probeCount: 4 };
   }
@@ -250,7 +253,7 @@ for (const backend of ["Vulkan", "GLES", "D3D12"]) {
     assert.equal(config.reportKeys.length, backend === "D3D12" ? 16 : 15);
     assert.equal(
       expectedFeatureStatuses(backend).size,
-      backend === "Vulkan" ? 21 : 20,
+      backend === "Vulkan" ? 22 : 21,
     );
     assert.equal(
       expectedFeatureStatuses(backend).has("draw_image_transform"),
@@ -286,6 +289,33 @@ for (const backend of ["Vulkan", "GLES", "D3D12"]) {
     assert.match(
       config.validateReport(nonImageMetadata),
       /non-image feature fill_rect must not carry imageCount/,
+    );
+
+    const probeOnlyImageMetadata = clone(passedReport(backend));
+    probeOnlyImageMetadata.features.find(
+      feature => feature.id === "affine_rotation_skew_rect",
+    ).imageCount = 1;
+    assert.match(
+      config.validateReport(probeOnlyImageMetadata),
+      /probe-only feature affine_rotation_skew_rect must not carry imageCount or slotCount/,
+    );
+
+    const wrongProbeCount = clone(passedReport(backend));
+    wrongProbeCount.features.find(
+      feature => feature.id === "affine_rotation_skew_rect",
+    ).probeCount = 9;
+    assert.match(
+      config.validateReport(wrongProbeCount),
+      /affine_rotation_skew_rect probeCount must be 11, got 9/,
+    );
+
+    const missingProbeCount = clone(passedReport(backend));
+    missingProbeCount.features.find(
+      feature => feature.id === "affine_rotation_skew_rect",
+    ).probeCount = null;
+    assert.match(
+      config.validateReport(missingProbeCount),
+      /affine_rotation_skew_rect probeCount must be 11, got null/,
     );
 
     const checksumMismatch = clone(passedReport(backend));
@@ -840,27 +870,33 @@ test("feature parser extracts bounded image metadata and rejects malformed dupli
   const output = [
     "MoUI Vulkan feature: id=fill_rect status=passed non_clear=768 fnv1a64_a=12978895037403401509 fnv1a64_b=12978895037403401509 repeat_identical=true",
     "MoUI Vulkan feature: id=draw_image_transform status=passed non_clear=512 fnv1a64_a=17444585789374368037 fnv1a64_b=17444585789374368037 repeat_identical=true image_count=1 slot_count=1 probe_count=5",
+    "MoUI Vulkan feature: id=affine_rotation_skew_rect status=passed non_clear=384 fnv1a64_a=123 fnv1a64_b=123 repeat_identical=true probe_count=11",
     "MoUI Vulkan feature: id=draw_image_stretch status=passed non_clear=256 fnv1a64_a=10335227934734836773 fnv1a64_b=10335227934734836773 repeat_identical=true image_count=1 slot_count=1 probe_count=5",
     "MoUI Vulkan feature: id=draw_image_two_stretch status=passed non_clear=384 fnv1a64_a=2217747097984697381 fnv1a64_b=2217747097984697381 repeat_identical=true image_count=2 slot_count=2 probe_count=6",
     "MoUI Vulkan feature: id=stroke_rect status=gate-rejected-cpu-fallback",
   ].join("\n");
   const parsed = parseGpuFeatureLines(output, "Vulkan");
   assert.deepEqual(parsed.errors, []);
-  assert.equal(parsed.features.length, 5);
+  assert.equal(parsed.features.length, 6);
   assert.equal(parsed.features[0].imageCount, null);
+  assert.equal(parsed.features[0].probeCount, null);
   assert.equal(parsed.features[1].id, "draw_image_transform");
   assert.equal(parsed.features[1].nonClearPixelCount, 512);
   assert.equal(parsed.features[1].imageCount, 1);
   assert.equal(parsed.features[1].slotCount, 1);
   assert.equal(parsed.features[1].probeCount, 5);
-  assert.equal(parsed.features[2].imageCount, 1);
-  assert.equal(parsed.features[2].slotCount, 1);
-  assert.equal(parsed.features[2].probeCount, 5);
-  assert.equal(parsed.features[3].imageCount, 2);
-  assert.equal(parsed.features[3].slotCount, 2);
-  assert.equal(parsed.features[3].probeCount, 6);
-  assert.equal(parsed.features[4].status, "gate-rejected-cpu-fallback");
-  assert.equal(parsed.features[4].nonClearPixelCount, null);
+  assert.equal(parsed.features[2].id, "affine_rotation_skew_rect");
+  assert.equal(parsed.features[2].imageCount, null);
+  assert.equal(parsed.features[2].slotCount, null);
+  assert.equal(parsed.features[2].probeCount, 11);
+  assert.equal(parsed.features[3].imageCount, 1);
+  assert.equal(parsed.features[3].slotCount, 1);
+  assert.equal(parsed.features[3].probeCount, 5);
+  assert.equal(parsed.features[4].imageCount, 2);
+  assert.equal(parsed.features[4].slotCount, 2);
+  assert.equal(parsed.features[4].probeCount, 6);
+  assert.equal(parsed.features[5].status, "gate-rejected-cpu-fallback");
+  assert.equal(parsed.features[5].nonClearPixelCount, null);
 
   const malformed = parseGpuFeatureLines(
     [
@@ -869,6 +905,8 @@ test("feature parser extracts bounded image metadata and rejects malformed dupli
       "MoUI Vulkan feature: id=draw_image_transform status=passed non_clear=512 fnv1a64_a=1 fnv1a64_b=1 repeat_identical=true image_count=1 slot_count=1 probe_count=5",
       "MoUI Vulkan feature: id=draw_image_two_stretch status=passed non_clear=384 fnv1a64_a=1 fnv1a64_b=1 repeat_identical=true image_count=2 slot_count=2 probe_count=6",
       "MoUI Vulkan feature: id=draw_image_two_stretch status=passed non_clear=384 fnv1a64_a=1 fnv1a64_b=1 repeat_identical=true image_count=2 slot_count=2 probe_count=6",
+      "MoUI Vulkan feature: id=affine_rotation_skew_rect status=passed non_clear=384 fnv1a64_a=1 fnv1a64_b=1 repeat_identical=true probe_count=eleven",
+      "MoUI Vulkan feature: id=affine_rotation_skew_rect status=passed non_clear=384 fnv1a64_a=1 fnv1a64_b=1 repeat_identical=true probe_count=11 image_count=1 slot_count=1 probe_count=5",
       "MoUI GLES feature: id=fill_rect status=passed",
     ].join("\n"),
     "Vulkan",
@@ -877,6 +915,8 @@ test("feature parser extracts bounded image metadata and rejects malformed dupli
   assert.match(malformed.errors[0], /malformed Vulkan feature line/);
   assert.match(malformed.errors[1], /malformed Vulkan feature line/);
   assert.match(malformed.errors[2], /duplicate Vulkan feature id/);
+  assert.match(malformed.errors[3], /malformed Vulkan feature line/);
+  assert.match(malformed.errors[4], /malformed Vulkan feature line/);
 });
 
 test("feature parser extracts D3D12 stroke probe counts and rejects malformed stroke lines", () => {
@@ -996,6 +1036,27 @@ test("feature validation enforces image metadata only on image fixtures", () => 
   assert.match(
     validateFeatureEntry("GLES", wrongProbeCount),
     /probeCount must be 6, got 5/,
+  );
+
+  const probeFeature = clone(
+    featuresFor("GLES").find(
+      feature => feature.id === "affine_rotation_skew_rect",
+    ),
+  );
+  assert.equal(validateFeatureEntry("GLES", probeFeature), null);
+
+  const probeFeatureWrongCount = clone(probeFeature);
+  probeFeatureWrongCount.probeCount = 10;
+  assert.match(
+    validateFeatureEntry("GLES", probeFeatureWrongCount),
+    /probeCount must be 11, got 10/,
+  );
+
+  const probeFeatureImageMetadata = clone(probeFeature);
+  probeFeatureImageMetadata.slotCount = 1;
+  assert.match(
+    validateFeatureEntry("GLES", probeFeatureImageMetadata),
+    /probe-only feature affine_rotation_skew_rect must not carry imageCount or slotCount/,
   );
 
   const nonImage = clone(

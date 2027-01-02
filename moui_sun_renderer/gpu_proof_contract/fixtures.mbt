@@ -717,6 +717,110 @@ pub fn sun_gpu_proof_features() -> Array[SunGpuProofFeature] {
       sun_gpu_probe("popped transform restored", 52, 52, 0, 255, 0, tolerance=8),
     ],
   )
+  // Axis-aligned FillRect geometry under three distinct affine matrices. The
+  // rotation is rigid (determinant 1), and its bounding-box-corner probes keep
+  // an axis-aligned fill from passing as a rotated quad. The skew and
+  // non-uniform scale probes likewise distinguish the affine result from an
+  // untransformed or uniformly scaled rect. The final draw proves that popping
+  // the transform restores the untransformed geometry space.
+  let affine_rotation_skew_rect = sun_gpu_feature(
+    "affine_rotation_skew_rect",
+    [
+      Clear(@core.Color::white()),
+      PushTransform(@core.Transform2D::{
+        a: 0.8,
+        b: 0.6,
+        c: -0.6,
+        d: 0.8,
+        tx: 20.0,
+        ty: 8.0,
+      }),
+      FillRect(@core.Rect::new(x=0.0, y=0.0, width=20.0, height=10.0), red),
+      PopTransform,
+      PushTransform(@core.Transform2D::{
+        a: 1.0,
+        b: 0.5,
+        c: 0.0,
+        d: 1.0,
+        tx: 4.0,
+        ty: 40.0,
+      }),
+      FillRect(@core.Rect::new(x=0.0, y=0.0, width=16.0, height=6.0), green),
+      PopTransform,
+      PushTransform(@core.Transform2D::{
+        a: 2.0,
+        b: 0.0,
+        c: 0.0,
+        d: 3.0,
+        tx: 40.0,
+        ty: 4.0,
+      }),
+      FillRect(@core.Rect::new(x=0.0, y=0.0, width=6.0, height=4.0), blue),
+      PopTransform,
+      FillRect(@core.Rect::new(x=56.0, y=40.0, width=4.0, height=4.0), green),
+    ],
+    [
+      sun_gpu_probe("rotation centre red", 25, 18, 255, 0, 0, tolerance=8),
+      sun_gpu_probe("rotation second red", 29, 21, 255, 0, 0, tolerance=8),
+      sun_gpu_probe(
+        "rotation bounding-box corner clear",
+        15,
+        9,
+        255,
+        255,
+        255,
+        tolerance=8,
+      ),
+      sun_gpu_probe(
+        "rotation outside clear",
+        30,
+        10,
+        255,
+        255,
+        255,
+        tolerance=8,
+      ),
+      sun_gpu_probe("skew centre green", 12, 47, 0, 255, 0, tolerance=8),
+      sun_gpu_probe(
+        "skew untransformed corner clear",
+        18,
+        41,
+        255,
+        255,
+        255,
+        tolerance=8,
+      ),
+      sun_gpu_probe("skew outside clear", 24, 48, 255, 255, 255, tolerance=8),
+      sun_gpu_probe(
+        "nonuniform scale blue discriminator",
+        46,
+        14,
+        0,
+        0,
+        255,
+        tolerance=8,
+      ),
+      sun_gpu_probe("nonuniform scale blue", 43, 6, 0, 0, 255, tolerance=8),
+      sun_gpu_probe(
+        "nonuniform scale outside clear",
+        54,
+        10,
+        255,
+        255,
+        255,
+        tolerance=8,
+      ),
+      sun_gpu_probe(
+        "popped transform restore green",
+        58,
+        42,
+        0,
+        255,
+        0,
+        tolerance=8,
+      ),
+    ],
+  )
   let opacity = sun_gpu_feature(
     "opacity_nested",
     [
@@ -870,8 +974,8 @@ pub fn sun_gpu_proof_features() -> Array[SunGpuProofFeature] {
   [
     fill_rect, fill_rounded, fill_brush_solid, fill_brush_linear, fill_brush_radial,
     stroke_rect, stroke_rounded, stroke_brush_solid, stroke_brush, stroke_brush_radial,
-    rect_clip, clip_under_transform, affine_transform, opacity, nested_opacity_transform,
-    shadow,
+    rect_clip, clip_under_transform, affine_transform, affine_rotation_skew_rect,
+    opacity, nested_opacity_transform, shadow,
   ]
 }
 

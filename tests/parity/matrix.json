@@ -52,6 +52,7 @@
         "ci-windows",
         "backend-boundary",
         "gpu-proof-contract",
+        "gpu-transform-proof",
         "d3d12-proof",
         "d3d12-presentation-proof",
         "gpu-presentation-contract",
@@ -94,6 +95,7 @@
         "ci-linux",
         "backend-boundary",
         "gpu-proof-contract",
+        "gpu-transform-proof",
         "vulkan-proof",
         "gles-proof",
         "vulkan-presentation-proof",
@@ -853,6 +855,12 @@
       "name": "backend-neutral shared GPU proof fixtures and expected representative pixels for per-command gate auditing, bounded one-/two-image RGBA8 DrawImage frames, the bounded affine-transformed draw_image_transform fixture, and internal proof-only RGBA8 texture/composite",
       "note": "Consumed by Vulkan, GLES, and D3D12 proof tests and smoke entries. Shared image fixtures carry explicit image/slot/probe counters and expected probe pixels for distinct, overlapping, clipped, half-opacity, clear, and transformed quadrant regions. draw_image_transform is wired into the shared Vulkan/GLES smoke (Vulkan 21 features, GLES 20 features) and by the D3D12-local smoke (20 features); D3D12 expectations include the bounded affine fixture. A command rejected by a backend gate reports gate-rejected-cpu-fallback instead of a fabricated pass."
     },
+    "gpu-transform-proof": {
+      "kind": "test",
+      "ref": "moui_sun_renderer/gpu_proof_contract/fixtures.mbt",
+      "name": "shared affine_rotation_skew_rect fixture for rigid rotation, skew, and non-uniform FillRect geometry with outside-clear and popped-restore probes",
+      "note": "The 64x64 fixture renders a rigidly rotated red rectangle, a skewed green parallelogram, a non-uniformly scaled blue rectangle, then pops the transform and draws an untransformed green restore rectangle. Eleven probes discriminate transformed geometry from an axis-aligned bounding-box fill, uniform scaling, and missing pop restoration. Vulkan and GLES smoke entries passed all probes twice with repeat-identical pixels and checksums on llvmpipe under offscreen boundaries on 2027-01-02; D3D12 gate-accepts the fixture while Windows runtime observation remains pending. This covers axis-aligned FillRect geometry only, not length-valued rounded/stroke/shadow semantics, layer/filter/path interactions, CPU parity, physical-desktop L3, or hardware GPU."
+    },
     "gles-proof": {
       "kind": "test",
       "ref": "tests/gles_smoke/main.mbt",
@@ -1473,6 +1481,7 @@
       "rect_clip",
       "clip_under_transform",
       "affine_transform",
+      "affine_rotation_skew_rect",
       "opacity_nested",
       "nested_opacity_transform",
       "shadow",
@@ -1677,10 +1686,29 @@
     ],
     "checksumPolicy": "The smoke asserts two renders are pixel-identical and reports their FNV-1a64 checksum; no device-specific checksum is treated as a cross-driver golden.",
     "fallback": "A missing loader/device probes to CPU. A bound Vulkan session uses its pre-bound CPU companion once for gate-rejected commands or a failed present, then stays on CPU.",
+    "rotationSkewTransform": {
+      "fixture": "affine_rotation_skew_rect",
+      "scope": "64x64 white clear plus axis-aligned FillRect geometry only: rigid 3-4-5 rotation of a 20x10 red rectangle, a skewed 16x6 green rectangle, a non-uniformly scaled 6x4 blue rectangle, then a popped untransformed 4x4 green restore rectangle. Eleven probes cover transformed centers, bounding-box and uniform-scale discriminators, outside-clear pixels, and popped restoration.",
+      "observedAt": "2027-01-02",
+      "evidenceBoundary": "offscreen-vulkan-proof-not-physical-desktop-L3",
+      "device": "llvmpipe (LLVM 20.1.2, 256 bits)",
+      "driverVersion": "104865800",
+      "apiVersion": "1.4.318",
+      "deviceType": "cpu",
+      "nonClearPixelCount": 456,
+      "fnv1a64": "9167687498005020349",
+      "repeatFnv1a64": "9167687498005020349",
+      "repeatIdentical": true,
+      "probeCount": 11,
+      "probesPassed": 11,
+      "legacyProofUnchanged": true,
+      "existingFeatureChecksumsUnchanged": true,
+      "remaining": "length-valued rounded/stroke/shadow semantics under rotated/skewed/non-uniform transforms, layer/filter/path interactions, CPU parity, physical-desktop L3, and hardware GPU remain unproven"
+    },
     "unknown": [
       "Windows physical Vulkan device proof",
       "Vulkan path, layer, filter, shader-effect, rounded/path-clip, platform-view, and overlay passes; general text beyond the bounded single-DrawText single-atlas-page Vulkan proof (full shaping, emoji/colour glyphs, multi-run, multi-page)",
-      "Vulkan rotated/skewed/non-uniform transforms, layer-group opacity, and self-overlap opacity",
+      "Vulkan axis-aligned FillRect rotation/skew/non-uniform proof does not extend to length-valued rounded/stroke/shadow semantics, layer/filter/path interactions, layer-group opacity, self-overlap opacity, or non-rectangular geometry",
       "Vulkan images beyond the bounded two-image public DrawImage frame and bounded draw_image_transform fixture, atlas/cache lifecycle, async delivery, broader transformed texture draws, multi-image transformed frames, paths/layers/filters over images, and full image parity",
       "Physical-desktop or hardware Vulkan swapchain presentation; Windows/Android Vulkan runtime proof (Linux virtual Xvfb proof is recorded separately in presentationObservation)",
       "cross-driver pixel parity against the CPU renderer"
@@ -1740,6 +1768,7 @@
       "rect_clip",
       "clip_under_transform",
       "affine_transform",
+      "affine_rotation_skew_rect",
       "opacity_nested",
       "nested_opacity_transform",
       "shadow",
@@ -1948,11 +1977,31 @@
     ],
     "checksumPolicy": "The smoke asserts two renders are pixel-identical and reports equal FNV-1a64 checksums when GLES is available; no driver-specific checksum is treated as a cross-driver golden, and no display/context is an explicit SKIP.",
     "fallback": "A missing loader/display/device probes to CPU with a distinct loader-missing or probe-failed reason. A bound GLES session pairs a pre-bound CPU companion; unsupported commands, failed submission, or injected context loss activate CPU once with a full repaint and never retry GLES per frame.",
+    "rotationSkewTransform": {
+      "fixture": "affine_rotation_skew_rect",
+      "scope": "64x64 white clear plus axis-aligned FillRect geometry only: rigid 3-4-5 rotation of a 20x10 red rectangle, a skewed 16x6 green rectangle, a non-uniformly scaled 6x4 blue rectangle, then a popped untransformed 4x4 green restore rectangle. Eleven probes cover transformed centers, bounding-box and uniform-scale discriminators, outside-clear pixels, and popped restoration.",
+      "observedAt": "2027-01-02",
+      "evidenceBoundary": "offscreen-gles-not-physical-desktop-L3",
+      "vendor": "Mesa",
+      "renderer": "llvmpipe (LLVM 20.1.2, 256 bits)",
+      "version": "OpenGL ES 3.2 Mesa 25.2.8-0ubuntu0.24.04.4",
+      "api": "GLES2",
+      "nonClearPixelCount": 456,
+      "fnv1a64": "9167687498005020349",
+      "repeatFnv1a64": "9167687498005020349",
+      "repeatIdentical": true,
+      "probeCount": 11,
+      "probesPassed": 11,
+      "legacyProofUnchanged": true,
+      "existingFeatureChecksumsUnchanged": true,
+      "matchesSimultaneousVulkanObservation": true,
+      "remaining": "length-valued rounded/stroke/shadow semantics under rotated/skewed/non-uniform transforms, layer/filter/path interactions, CPU parity, physical-desktop L3, and hardware GPU remain unproven"
+    },
     "unknown": [
       "Windows runtime GLES proof",
       "Android runtime, emulator, or physical-device GLES proof",
       "GLES text beyond the bounded single-DrawText single-atlas-page proof (full shaping, emoji/colour glyphs, multi-run, multi-page), images beyond the bounded two-image public DrawImage frame and bounded draw_image_transform fixture, atlas/cache lifecycle, async delivery, broader transformed texture draws, multi-image transformed frames, paths/layers/filters over images, path, layer, filter, shader-effect, rounded/path-clip, platform-view, and overlay passes",
-      "GLES rotated/skewed/non-uniform transforms, layer-group opacity, and self-overlap opacity",
+      "GLES axis-aligned FillRect rotation/skew/non-uniform proof does not extend to length-valued rounded/stroke/shadow semantics, layer/filter/path interactions, layer-group opacity, self-overlap opacity, or non-rectangular geometry",
       "Windows/Android runtime GLES presentation; physical-desktop or hardware GLES window-surface presentation beyond the Linux Xvfb virtual proof recorded separately in presentationObservation",
       "cross-driver pixel parity against the CPU renderer"
     ],
@@ -2009,6 +2058,7 @@
       "rect_clip",
       "clip_under_transform",
       "affine_transform",
+      "affine_rotation_skew_rect",
       "opacity_nested",
       "nested_opacity_transform",
       "shadow",
@@ -2033,6 +2083,7 @@
       "rect_clip",
       "clip_under_transform",
       "affine_transform",
+      "affine_rotation_skew_rect",
       "opacity_nested",
       "nested_opacity_transform",
       "shadow",
@@ -2391,12 +2442,22 @@
       "repeatReportSha256": "00c4dd84a4a322ed2790d530cb222bf1501bbcc7c95752f92c91d0eafde1bd7b",
       "repeatJsonIdentical": true
     },
+    "rotationSkewTransform": {
+      "fixture": "affine_rotation_skew_rect",
+      "scope": "64x64 white clear plus axis-aligned FillRect geometry only: rigid 3-4-5 rotation of a 20x10 red rectangle, a skewed 16x6 green rectangle, a non-uniformly scaled 6x4 blue rectangle, then a popped untransformed 4x4 green restore rectangle. Eleven probes cover transformed centers, bounding-box and uniform-scale discriminators, outside-clear pixels, and popped restoration.",
+      "gateAccepted": true,
+      "runtimeObserved": false,
+      "windowsRuntimeObservation": "pending",
+      "localHostStageDiagnostic": "SKIP: D3D12 loader or shader compiler missing: D3D12 loader missing (portable shim)",
+      "evidenceBoundary": "offscreen-d3d12-not-run-on-host",
+      "remaining": "Windows runtime observation of affine_rotation_skew_rect, length-valued rounded/stroke/shadow semantics under rotated/skewed/non-uniform transforms, layer/filter/path interactions, CPU parity, physical-desktop L3, hardware GPU, and full GPU parity remain unproven"
+    },
     "unknown": [
       "Windows Vulkan runtime proof",
       "Windows GLES runtime proof",
       "Windows D3D12 physical-desktop L3 or real-display presentation (hidden-HWND WARP virtual-window proof is recorded separately in presentationObservation)",
       "Windows D3D12 hardware-adapter runtime proof beyond WARP",
-      "D3D12 general rotated/skewed/non-uniform transforms, layer-group opacity, self-overlap opacity, multi-image transformed frames, and broader transformed texture draws beyond the bounded one-image affine fixture",
+      "D3D12 axis-aligned FillRect rotation/skew/non-uniform proof does not extend to length-valued rounded/stroke/shadow semantics, layer/filter/path interactions, layer-group opacity, self-overlap opacity, multi-image transformed frames, non-rectangular geometry, or broader transformed texture draws beyond the bounded one-image affine fixture; Windows runtime observation of affine_rotation_skew_rect remains pending",
       "D3D12 text beyond the bounded single-DrawText single-atlas-page proof (full shaping, emoji/colour glyphs, multi-run, multi-page), images beyond the bounded two-image public DrawImage frame, atlas/cache lifecycle, async delivery, broader transformed texture draws beyond the bounded affine fixture, paths/layers/filters over images, path, layer, filter, shader-effect, rounded/path-clip, platform-view, and overlay passes remain unproven; multi-stop/conic StopsGradient fill/stroke brushes, and stroke coverage beyond the five shared fixtures, are gate-rejected to CPU",
       "cross-driver pixel parity against the CPU renderer"
     ],
@@ -2860,7 +2921,8 @@
           "status": "supported",
           "evidence": [
             "transform-scope",
-            "transform-golden"
+            "transform-golden",
+            "gpu-transform-proof"
           ]
         },
         "android": {
@@ -2880,6 +2942,7 @@
           "evidence": [
             "transform-scope",
             "transform-golden",
+            "gpu-transform-proof",
             "gpu-transformed-image-proof"
           ]
         }

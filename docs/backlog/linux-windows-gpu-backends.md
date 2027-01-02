@@ -3,13 +3,18 @@
 Status: partially implemented. The backend-selection axis, the internal D3D12
 and GLES backends, offscreen visual proofs for Vulkan, GLES, and D3D12, and a
 shared backend-neutral proof contract covering strokes, rectangular clip,
-affine transform, nested opacity, and proof-only RGBA8 texture upload/composite
+affine transform, rigid rotation/skew/non-uniform-scale FillRect geometry,
+nested opacity, and proof-only RGBA8 texture upload/composite
 are checked in; historical merged-main CI run `50534867927` observed repeat-identical
 checksums for the 11 accepted shared D3D12 scenes on Windows, and PR CI run
 `53075719699` (Windows job `164353507489`, head `60653ca`) observed all 19 shared
-D3D12 fixtures repeat-identically on WARP, including the five shared stroke
-fixtures, whose checksums and non-clear counts exactly match the recorded Vulkan
-and GLES values. A backend-neutral
+D3D12 fixtures on that tree repeat-identically on WARP, including the five
+shared stroke fixtures, whose checksums and non-clear counts exactly match the
+recorded Vulkan and GLES values. The current 20-fixture shared contract adds
+`affine_rotation_skew_rect`; local 2027-01-02 llvmpipe Vulkan and GLES runs
+observed all 20 shared fixtures repeat-identically with 456 non-clear pixels and
+FNV-1a64 `9167687498005020349` for the new fixture, while D3D12 gate-accepts it
+and Windows runtime observation remains pending. A backend-neutral
 native-window presentation contract (`GpuPresentationTarget` / `GpuPresenter`,
 deterministic report validator, and one-shot CPU fallback) plus internal
 virtual-window swapchain routes for Vulkan/X11, GLES/EGL X11, and D3D12
@@ -103,17 +108,25 @@ hardware and the existing MoUI native-surface capability.
   NDK system libraries; macOS and Windows link a portable typed-failure shim.
 - `moui_sun_renderer/gpu_proof_contract` is native-only and defines the shared
   command fixtures and representative pixel probes consumed by Vulkan, GLES,
-  and D3D12 proof entry points. It defines 19 shared fixtures: 15 visual
+  and D3D12 proof entry points. It defines 20 shared fixtures: 16 visual
   command fixtures
   (`fill_rect`, `fill_rounded_rect`, solid/linear/radial rounded fill brushes,
   `stroke_rect`, `stroke_rounded_rect`, solid/linear/radial rounded brush
   strokes, `rect_clip`, `clip_under_transform`, `affine_transform`,
-  `opacity_nested`, and `nested_opacity_transform`), `shadow`,
-  `draw_image_stretch`, `draw_image_two_stretch`, and `texture_composite`,
-  plus the bounded affine-transformed public image fixture
-  `draw_image_transform`. The first 19 are shared smoke fixtures; Vulkan and
-  GLES wire `draw_image_transform`, and D3D12 has a D3D12-local bounded affine
-  observation of it on WARP.
+  `affine_rotation_skew_rect`, `opacity_nested`, and
+  `nested_opacity_transform`), `shadow`, `draw_image_stretch`,
+  `draw_image_two_stretch`, and `texture_composite`, plus the bounded
+  affine-transformed public image fixture `draw_image_transform`. The first 20
+  are shared smoke fixtures; Vulkan and GLES wire `draw_image_transform`, and
+  D3D12 has a D3D12-local bounded affine observation of it on WARP.
+  The 64x64 `affine_rotation_skew_rect` fixture proves axis-aligned `FillRect`
+  geometry under rigid 3-4-5 rotation, skew, and non-uniform scale plus a popped
+  untransformed restore; its 11 exact-coordinate probes distinguish the affine
+  quads from an axis-aligned bounding box, an untransformed rect, and a uniform
+  2x scale. Local 2027-01-02 llvmpipe Vulkan and GLES runs observed 456
+  non-clear pixels, repeat-identical FNV-1a64 `9167687498005020349`, and all 11
+  probes passing on both software adapters. Length-valued rounded-rect/stroke/
+  shadow semantics under rotated/skewed/non-uniform transforms remain unproven.
   The single-image fixture decodes the four-quadrant PNG into one texture and
   proves 256 non-clear pixels and repeat-identical FNV-1a64 checksum
   `10335227934734836773`. The bounded two-image fixture decodes two distinct
@@ -160,9 +173,10 @@ hardware and the existing MoUI native-surface capability.
   available.
 - The D3D12 proof uses the same shared 76-byte visual wire geometry and renders
   a deterministic 32x32 clear, rect, rounded rect, two-stop linear gradient,
-  and two-stop radial gradient scene. Its shared feature pass gate-audits all 19
+  and two-stop radial gradient scene. Its shared feature pass gate-audits all 20
   backend-neutral shared fixtures, including the five stroke fixtures accepted
-  through the existing mode-1 visual wire geometry. PR CI run `53075719699`
+  through the existing mode-1 visual wire geometry and the new
+  `affine_rotation_skew_rect` fixture with its 11 probes. PR CI run `53075719699`
   (Windows job `164353507489`, head `60653ca`) observed all 19 fixtures `passed`
   and repeat-identical on WARP under boundary
   `offscreen-warp-not-physical-desktop-L3`; the five stroke results were
@@ -184,7 +198,13 @@ hardware and the existing MoUI native-surface capability.
   repeat-identically on WARP in PR CI run `53134774232` (Windows job
   `164539053064`, artifact `18400595009`): 512 non-clear pixels, FNV-1a64
   checksum `17444585789374368037`, counters `1/1/5`. This is bounded
-  one-image affine evidence only, not general transformed-texture parity.
+  one-image affine evidence only, not general transformed-texture parity. The
+  current D3D12 gate accepts `affine_rotation_skew_rect`, and its smoke requires
+  two repeat renders, all 11 probes, matching checksums, and probe counters when
+  an adapter exists; Windows runtime observation of that fixture remains
+  pending, and this Linux host emits `SKIP: D3D12 loader or shader compiler
+  missing: D3D12 loader missing (portable shim)` with boundary
+  `offscreen-d3d12-not-run-on-host`.
 - D3D12 gates frames carrying platform views or overlays and rejects
   unsupported commands. The accepted subset is clear, axis-aligned
   `FillRect`/`StrokeRect`, rounded-rect `FillRoundedRect`/`StrokeRoundedRect`,
@@ -210,6 +230,10 @@ hardware and the existing MoUI native-surface capability.
   pixels, checksum `17444585789374368037`, and counters `1/1/5`; this
   bounded affine image fixture does not set `transformedTextureDraws`.
   RGBA8 upload/composite also remains available in the internal proof path.
+  The current D3D12 gate also accepts `affine_rotation_skew_rect`, a bounded
+  axis-aligned FillRect geometry fixture; PR CI run `53075719699` observed the
+  earlier 19-fixture set, so Windows runtime observation of the new affine
+  fixture remains pending rather than claimed.
   The capability catalog keeps only Rect, RoundedRect, and Gradient supported,
   Clip/Transform/Opacity/Image/Text/Shadow partial, and the rest gap.
 - GLES gates unsupported commands and frames carrying platform views or an
@@ -285,15 +309,29 @@ hardware and the existing MoUI native-surface capability.
   (portable shim)` with boundary `offscreen-d3d12-not-run-on-host`; PR CI run
   `52866660871` (Windows job `163661522973`, artifact `18289495653`) separately
   observed both image fixtures repeat-identically on Windows WARP.
+- On 2027-01-02, fresh local llvmpipe reruns on the same host and boundaries
+  observed 22 Vulkan features (20 shared plus `push_filter_blur` and
+  `draw_image_transform`) and 21 GLES features (20 shared plus
+  `draw_image_transform`), all repeat-identical. `affine_rotation_skew_rect`
+  passed all 11 probes with 456 non-clear pixels and FNV-1a64
+  `9167687498005020349` on both software adapters, matching across the two
+  simultaneous observations; the legacy proof and existing feature checksums
+  remained unchanged. Length-valued rounded-rect/stroke/shadow semantics under
+  rotated/skewed/non-uniform transforms, layer/filter/path interactions, CPU
+  parity, D3D12 Windows runtime observation of this fixture, physical-desktop
+  L3, and hardware GPU evidence remain unproven.
 - The Vulkan command gate accepts clear, rect/stroke, rounded rect/stroke, and
   solid and two-stop linear/radial brush commands; `StopsGradient` multi-stop
   and conic payloads are rejected to CPU once. The deterministic proof verifies
   clear, rect, rounded rect, and linear-gradient pixels, while the shared
   fixtures prove strokes, nested rectangular clips, clip under transform,
-  affine transform, nested opacity, nested opacity under transform, bounded
+  affine transform, rigid rotation/skew/non-uniform-scale rectangle geometry and
+  popped restore, nested opacity, nested opacity under transform, bounded
   one- and two-image public `DrawImage` frames, the bounded affine-transformed
   one-image `draw_image_transform` fixture, and the proof-only RGBA8
-  texture/composite path. Broader transformed texture draws, multi-image
+  texture/composite path. Length-valued rounded-rect/stroke/shadow geometry
+  under rotated/skewed/non-uniform transforms and layer/filter/path interactions
+  remain unproven. Broader transformed texture draws, multi-image
   transformed frames, images beyond two, duplicate/identical or
   missing/undecodable sources, malformed wire records, text, paths, layers,
   non-blur filters, shader effects, rounded/path clips, platform-view pixels,
@@ -437,12 +475,14 @@ hardware and the existing MoUI native-surface capability.
 
 The implementation, selection, fallback, provider-boundary, offscreen smoke,
 and native-window presentation criteria are represented by the checked-in
-tests, including the 19-fixture shared proof (15 visual fixtures, `shadow`,
+tests, including the 20-fixture shared proof (16 visual fixtures, `shadow`,
 bounded one- and two-image public `DrawImage`, and internal texture/composite),
 plus the Vulkan/GLES bounded affine-transformed image proof,
 GLES/Android compile/link evidence, D3D12 Windows WARP offscreen
-evidence for the legacy proof plus all 19 shared fixtures on the current tree
-(including the five shared stroke fixtures observed in PR CI run `53075719699`),
+evidence for the legacy proof plus all 19 shared fixtures observed in PR CI run
+`53075719699` on that run's tree (including the five shared stroke fixtures),
+while the current D3D12 gate accepts the new 20th
+`affine_rotation_skew_rect` fixture with Windows runtime observation pending,
 historical 11 accepted shared scenes, and virtual-window presentation proofs
 for Vulkan/X11, GLES/EGL X11, and D3D12 hidden HWND. The bounded 1-2 image
 subset is implemented on Vulkan, GLES, and D3D12 and locally proved on

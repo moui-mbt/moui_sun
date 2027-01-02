@@ -399,14 +399,16 @@ fn run_visual_feature(feature : @proof.SunGpuProofFeature) -> Unit {
   if painted <= 0 {
     smoke_fail(feature.id + " rendered no non-clear pixels")
   }
-  let stroke_metadata = if feature.id.has_prefix("stroke_") {
+  let needs_probe_count = feature.id.has_prefix("stroke_") ||
+    feature.id == "affine_rotation_skew_rect"
+  let probe_suffix = if needs_probe_count {
     " probe_count=\{feature.probes.length()}"
   } else {
     ""
   }
   println(
     "MoUI D3D12 feature: id=\{feature.id} status=passed non_clear=\{painted} fnv1a64_a=\{first_hash} fnv1a64_b=\{second_hash} repeat_identical=true" +
-    stroke_metadata,
+    probe_suffix,
   )
 }
 

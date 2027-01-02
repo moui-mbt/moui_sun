@@ -89,6 +89,7 @@ test("D3D12 proof gate accepts exactly the shared stroke set and rejects unsuppo
     "rect_clip",
     "clip_under_transform",
     "affine_transform",
+    "affine_rotation_skew_rect",
     "opacity_nested",
     "nested_opacity_transform",
     "shadow",

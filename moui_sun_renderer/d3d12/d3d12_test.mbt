@@ -154,6 +154,16 @@ test "D3D12 gate accepts strokes with solid and two-stop linear/radial brushes" 
 }
 
 ///|
+test "D3D12 gate accepts the shared rotated, skewed, and non-uniform FillRect fixture" {
+  let fixtures = @proof.sun_gpu_proof_features().filter(feature => {
+    feature.id == "affine_rotation_skew_rect"
+  })
+  assert_eq(fixtures.length(), 1)
+  assert_eq(fixtures[0].probes.length(), 11)
+  assert_true(@d3d12.d3d12_commands_supported(fixtures[0].commands))
+}
+
+///|
 test "D3D12 gate rejects unsupported stroke brushes and unsupported commands" {
   let rect = @core.Rect::new(x=0.0, y=0.0, width=8.0, height=8.0)
   let rounded = @core.RoundedRect::new(rect~, radius=2.0)

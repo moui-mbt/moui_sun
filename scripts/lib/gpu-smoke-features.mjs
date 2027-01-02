@@ -16,6 +16,7 @@ export const sharedGpuProofFeatureIds = Object.freeze([
   "rect_clip",
   "clip_under_transform",
   "affine_transform",
+  "affine_rotation_skew_rect",
   "opacity_nested",
   "nested_opacity_transform",
   "shadow",
@@ -50,6 +51,14 @@ const strokeProbeExpectations = Object.freeze({
   stroke_rounded_rect_brush_solid: 4,
   stroke_rounded_rect_brush_linear: 4,
   stroke_rounded_rect_brush_radial: 4,
+});
+
+// The shared affine rotation/skew/non-uniform FillRect fixture reports the
+// eleven probes it checked through the standalone probe_count field.
+const probeFeatureExpectations = Object.freeze({
+  affine_rotation_skew_rect: Object.freeze({
+    probeCount: 11,
+  }),
 });
 
 // The bounded multi-image proof is explicitly scoped. Reports must carry
@@ -267,37 +276,50 @@ export function validateFeatureEntry(backend, feature) {
   if (feature.repeatStable !== true) {
     return `${backend} feature ${feature.id} repeat checksum was not stable`;
   }
-  const expected = imageFeatureExpectations[feature.id] ?? null;
-  if (!expected) {
-    const strokeProbeCount =
-      backend === "D3D12" ? strokeProbeExpectations[feature.id] ?? null : null;
-    if (strokeProbeCount !== null) {
-      for (const key of ["imageCount", "slotCount"]) {
-        if (feature[key] !== null) {
-          return `${backend} non-image feature ${feature.id} must not carry ${key}`;
-        }
-      }
-      if (
-        !Number.isInteger(feature.probeCount) ||
-        feature.probeCount !== strokeProbeCount
-      ) {
-        return `${backend} stroke feature ${feature.id} probeCount must be ${strokeProbeCount}, got ${JSON.stringify(feature.probeCount)}`;
-      }
-      return null;
-    }
+  const imageExpected = imageFeatureExpectations[feature.id] ?? null;
+  if (imageExpected) {
     for (const key of ["imageCount", "slotCount", "probeCount"]) {
-      if (feature[key] !== null) {
-        return `${backend} non-image feature ${feature.id} must not carry ${key}`;
+      if (
+        !Number.isInteger(feature[key]) ||
+        feature[key] !== imageExpected[key]
+      ) {
+        return `${backend} image feature ${feature.id} ${key} must be ${imageExpected[key]}, got ${JSON.stringify(feature[key])}`;
       }
     }
     return null;
   }
-  for (const key of ["imageCount", "slotCount", "probeCount"]) {
+  const probeExpected = probeFeatureExpectations[feature.id] ?? null;
+  if (probeExpected) {
+    if (feature.imageCount !== null || feature.slotCount !== null) {
+      return `${backend} probe-only feature ${feature.id} must not carry imageCount or slotCount`;
+    }
     if (
-      !Number.isInteger(feature[key]) ||
-      feature[key] !== expected[key]
+      !Number.isInteger(feature.probeCount) ||
+      feature.probeCount !== probeExpected.probeCount
     ) {
-      return `${backend} image feature ${feature.id} ${key} must be ${expected[key]}, got ${JSON.stringify(feature[key])}`;
+      return `${backend} feature ${feature.id} probeCount must be ${probeExpected.probeCount}, got ${JSON.stringify(feature.probeCount)}`;
+    }
+    return null;
+  }
+  const strokeProbeCount =
+    backend === "D3D12" ? strokeProbeExpectations[feature.id] ?? null : null;
+  if (strokeProbeCount !== null) {
+    for (const key of ["imageCount", "slotCount"]) {
+      if (feature[key] !== null) {
+        return `${backend} non-image feature ${feature.id} must not carry ${key}`;
+      }
+    }
+    if (
+      !Number.isInteger(feature.probeCount) ||
+      feature.probeCount !== strokeProbeCount
+    ) {
+      return `${backend} stroke feature ${feature.id} probeCount must be ${strokeProbeCount}, got ${JSON.stringify(feature.probeCount)}`;
+    }
+    return null;
+  }
+  for (const key of ["imageCount", "slotCount", "probeCount"]) {
+    if (feature[key] !== null) {
+      return `${backend} non-image feature ${feature.id} must not carry ${key}`;
     }
   }
   return null;
