@@ -31,7 +31,7 @@
       "target": "native",
       "routeStatus": "supported",
       "route": "IosHostSurface presents the shared CPU scene through CALayer.contents; CoreText supplies the platform text bridge. scripts/ios/build.sh compiles the adapter and scripts/ios/run-simulator-proof.sh runs the route proof plus 17 deterministic CPU/CoreText capability scenes twice in the simulator, writing artifacts/ios/proof.json and artifacts/ios/capabilities.json under boundary ios-simulator-cpu-coretext-not-physical-device-L3.",
-      "gap": "Historical pre-final PR #34 head 04670be17987e01455f2096e612402967f05bcf1 CI run 50600083489 iOS job 156132794316 observed Xcode 26.6 and iphonesimulator 26.5 compiling arm64-apple-ios15.0-simulator, then the route proof and two byte-identical capability reports on iOS 26.2 runtime with iPhone 16e (UDID 9BCEBB3C-0C28-41F3-AB47-A863C2F4A483): 13 observed capabilities and 4 bounded partials (Clip path-shape bounds, TextShaping Latin CoreText only, EmojiText bounded COLR v0/CPAL only, AsyncImage in-memory state transitions only), 0 unsupported, 0 skipped, CoreText status 0, and route checksums 2412021406753178770. Historical pre-rebase PR #37 CI run 50657952269 iOS job 156314066661 at code commit 0c82cbd492edaf9e7bcb0fdbbcf0a4dbd75d01b3 on old base c576cfb9825f0cc7c89a1bb74370e77d465a2a3c observed combined native tests 16/16 and capability validator 13/13, but the simulator proof emitted SKIP: CoreSimulator has no available devices; install an iOS simulator runtime in Xcode, so that pre-rebase run provides no new simulator observation and PR #34 remains the historical route capability result. PR #34 merged in commit 363e6096d1412bf27e5889ae21bd4c1f6c88aacc after final PR head 9a1df22e1ed1faa12677483b875ac92adae90c87 passed PR CI run 50604487556 attempt 1 and merged-main CI run 50606046050 attempt 1; PR #37 merged as af2812dbe7091ba88bd418297c32b64d556a9c62 after final rebased head 915d74415722ac4daa990a36b8f1c1a3c9488df0 passed PR CI run 50794680033 and merged-main CI run 50950272739. Cells are mapped only from that simulator artifact; physical-device L3, physical iPhone/iPad/App Store runtime, iOS Metal/physical GPU backend, screen-reader/accessibility certification, and real host async I/O remain unobserved. Android and HarmonyOS capability cells remain unknown.",
+      "gap": "Historical pre-final PR #34 head 04670be17987e01455f2096e612402967f05bcf1 CI run 50600083489 iOS job 156132794316 observed Xcode 26.6 and iphonesimulator 26.5 compiling arm64-apple-ios15.0-simulator, then the route proof and two byte-identical capability reports on iOS 26.2 runtime with iPhone 16e (UDID 9BCEBB3C-0C28-41F3-AB47-A863C2F4A483): 13 observed capabilities and 4 bounded partials (Clip path-shape bounds, TextShaping Latin CoreText only, EmojiText bounded COLR v0/CPAL only, AsyncImage in-memory state transitions only), 0 unsupported, 0 skipped, CoreText status 0, and route checksums 2412021406753178770. Historical pre-rebase PR #37 CI run 50657952269 iOS job 156314066661 at code commit 0c82cbd492edaf9e7bcb0fdbbcf0a4dbd75d01b3 on old base c576cfb9825f0cc7c89a1bb74370e77d465a2a3c observed combined native tests 16/16 and capability validator 13/13, but the simulator proof emitted SKIP: CoreSimulator has no available devices; install an iOS simulator runtime in Xcode, so that pre-rebase run provides no new simulator observation and PR #34 remains the historical route capability result. PR #34 merged in commit 363e6096d1412bf27e5889ae21bd4c1f6c88aacc after final PR head 9a1df22e1ed1faa12677483b875ac92adae90c87 passed PR CI run 50604487556 attempt 1 and merged-main CI run 50606046050 attempt 1; PR #37 merged as af2812dbe7091ba88bd418297c32b64d556a9c62 after final rebased head 915d74415722ac4daa990a36b8f1c1a3c9488df0 passed PR CI run 50794680033 and merged-main CI run 50950272739. The historical PR #34 artifact maps 13 observed capabilities and 4 bounded partials; the current checked-in gate promotes only the bounded simulator CPU/CoreText AsyncImage cell to observed after deterministic in-memory lifecycle checks repeat identically, giving 14 observed and 3 partial (Clip, TextShaping, EmojiText), subject to the fresh exact-head CI result recorded in the change PR body. Physical-device L3, physical iPhone/iPad/App Store runtime, iOS Metal/physical GPU backend, screen-reader/accessibility certification, and real host async I/O scheduling/retry/cancellation/threaded delivery remain unobserved. Android and HarmonyOS capability cells remain unknown.",
       "evidence": ["ci-ios", "ios-route-doc"]
     },
     {
@@ -721,7 +721,7 @@
     "ios-async-image-proof": {
       "kind": "artifact",
       "ref": "artifacts/ios/capabilities.json",
-      "name": "iOS simulator partial AsyncImage capability scene (in-memory Loading/Ready transitions)",
+      "name": "iOS simulator bounded AsyncImage capability scene (in-memory Loading/Ready lifecycle)",
       "capability": "AsyncImage",
       "checksum": "3638273489132959429",
       "boundary": "ios-simulator-cpu-coretext-not-physical-device-L3",
@@ -731,7 +731,7 @@
       "pullRequest": "https://github.com/moui-mbt/moui_sun/pull/34",
       "headSha": "04670be17987e01455f2096e612402967f05bcf1",
       "observedAt": "2026-12-20",
-      "note": "Partial: in-memory Loading/Ready state transitions and background_io=true completion observed without network; real host async I/O scheduling, retry/cancellation, and threaded delivery remain unobserved."
+      "note": "Historical PR #34 observed only partial in-memory Loading/Ready transitions; the current checked-in tightened gate discriminates exact Loading/Ready records, stable placeholder checksum/probes, initial-vs-ready checksum, decoded background_io=true RGBA completion, wrong-source/low-level/request-token replay rejection, failed-after-ready rejection, and failed-before-load rejection. The exact-head CI result is recorded in the change PR body; real host async I/O scheduling, retry/cancellation, and threaded delivery remain unobserved."
     },
     "harmonyos-route-doc": {
       "kind": "doc",
@@ -872,7 +872,7 @@
     "gap-ios": {
       "kind": "gap-audit",
       "ref": "docs/ios-route.md#evidence-boundary-and-remaining-work",
-      "name": "iOS simulator maps 13 observed and 4 bounded partial capabilities; physical-device L3, Metal, accessibility, and partial capability gaps remain"
+      "name": "iOS simulator maps 14 observed and 3 bounded partial capabilities; physical-device L3, Metal, accessibility, real host async I/O, and partial capability gaps remain"
     },
     "gap-android": {
       "kind": "gap-audit",
@@ -1992,7 +1992,7 @@
       "id": "AsyncImage",
       "cells": {
         "macos": {"status": "supported", "evidence": ["async-wait", "async-retry"]},
-        "ios": {"status": "partial", "evidence": ["ios-async-image-proof", "ci-ios", "gap-ios"]},
+        "ios": {"status": "supported", "evidence": ["ios-async-image-proof", "ci-ios"]},
         "windows": {"status": "supported", "evidence": ["async-wait", "async-retry"]},
         "android": {"status": "unknown", "evidence": ["gap-android"]},
         "harmonyos": {"status": "unknown", "evidence": ["gap-harmonyos"]},

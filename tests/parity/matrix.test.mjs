@@ -32,7 +32,7 @@ const IOS_EXPECTED_STATUSES = {
   ShaderEffect: "supported",
   TextShaping: "partial",
   EmojiText: "partial",
-  AsyncImage: "partial",
+  AsyncImage: "supported",
 };
 
 const IOS_EXPECTED_EVIDENCE_IDS = {

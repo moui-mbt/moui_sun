@@ -203,8 +203,8 @@ function rawCapabilityReport() {
   };
   report.summary = {
     total: 17,
-    observed: 13,
-    partial: 4,
+    observed: 14,
+    partial: 3,
     unsupported: 0,
     skipped: 0,
   };

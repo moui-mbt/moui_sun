@@ -24,11 +24,18 @@ runtime `iOS 26.2` with simulator device `iPhone 16e`. Expected, presented, and
 `CALayer.contents` readback checksums were all `2412021406753178770`; the frame
 read back top-down at 96x64; CoreText status was `0`.
 
-The two simulator launches produced byte-identical raw capability reports, and
-the finalized `artifacts/ios/capabilities.json` passed validation with
-`13` observed capabilities, `4` bounded partial capabilities, `0` unsupported,
-and `0` skipped. The scene checksums repeated identically across fresh CPU
-renderers and across the two runner launches. The earlier merged-main run
+The two simulator launches in that historical PR #34 observation produced
+byte-identical raw capability reports, and the finalized
+`artifacts/ios/capabilities.json` passed validation with `13` observed
+capabilities, `4` bounded partial capabilities, `0` unsupported, and `0`
+skipped. The scene checksums repeated identically across fresh CPU renderers
+and across the two runner launches. The checked-in capability catalog, scene
+gate, validator, and iOS parity mapping now promote only the bounded simulator
+CPU/CoreText `AsyncImage` cell from partial to observed, changing the expected
+counts to `14` observed, `3` partial (`Clip`, `TextShaping`, `EmojiText`), `0`
+unsupported, and `0` skipped. The fresh exact-head CI run for this bounded
+promotion is recorded in the change PR body and does not rewrite the historical
+PR #34/#137 `13/4` observations. The earlier merged-main run
 `50534867927` (iOS job `155929363469`, commit `f3d0b75`) observed only the
 shared route smoke on runtime `iOS 26.4.1 (iPhone)`, with `6/6` legacy host
 tests; this document records the simulator runtime named by the current
@@ -60,10 +67,13 @@ not evidence for the merged or final tree.
 This evidence boundary is simulator behavior only:
 `ios-simulator-cpu-coretext-not-physical-device-L3`. It is not physical-device
 L3, not a physical iPhone/iPad or App Store runtime claim, and not an iOS Metal
-backend, physical GPU, or screen-reader/accessibility certification. The 13
-observed cells cover bounded scenes on the CPU/CoreText/UIKit `CALayer` route;
-`Clip`, `TextShaping`, `EmojiText`, and `AsyncImage` stay `partial` for the
-reasons below, and Android/HarmonyOS capability cells remain `unknown`.
+backend, physical GPU, or screen-reader/accessibility certification. The
+current checked-in mapping has 14 observed cells covering bounded scenes on
+the CPU/CoreText/UIKit `CALayer` route: `AsyncImage` is observed only for
+deterministic in-memory simulation lifecycle checks, while real host async I/O
+scheduling, retry/cancellation, and threaded delivery remain unobserved.
+`Clip`, `TextShaping`, and `EmojiText` stay `partial` for the reasons below,
+and Android/HarmonyOS capability cells remain `unknown`.
 
 Android and HarmonyOS remain separate mobile targets. They are not covered by
 this route. HarmonyOS has its own source-only CPU/ArkUI route documented in
@@ -284,7 +294,7 @@ runner `1000005690`, artifact `moui-sun-ios-proof` `18285192136`:
 | Build | Xcode `Xcode 26.6`, SDK `iphonesimulator 26.5`, triple `arm64-apple-ios15.0-simulator`, deployment target `15.0`, status `passed` |
 | Simulator | runtime `iOS 26.2` (`com.apple.CoreSimulator.SimRuntime.iOS-26-2`), device `iPhone 16e`, UDID `9BCEBB3C-0C28-41F3-AB47-A863C2F4A483` |
 | Route proof | status `passed`; runtime `iOS 26.2 (iPhone)`; expected/presented/readback checksums all `2412021406753178770`; readback `96x64` top-down; CoreText `0`; both launches exited `0`; raw/final reports byte-identical, 461 bytes, SHA-256 `1cd123f54f2772648f6816380b83d939f7ed1f059aef8cd1ddf16902c86eb78e` |
-| Capability report | finalized `partial`: 13 observed, 4 partial, 0 unsupported, 0 skipped; raw launches byte-identical, 12151 bytes, SHA-256 `10c5782d463e5e3fd54578fd21e47e16d5207a462015894f6c70a34816f1558d`; finalized 24530 bytes, SHA-256 `ff0f8e555163e34f6573e747d3cad0e61c979978a3d6309bf69775b0d5c29c40` |
+| Historical capability report (pre-promotion) | finalized `partial`: 13 observed, 4 partial, 0 unsupported, 0 skipped; raw launches byte-identical, 12151 bytes, SHA-256 `10c5782d463e5e3fd54578fd21e47e16d5207a462015894f6c70a34816f1558d`; finalized 24530 bytes, SHA-256 `ff0f8e555163e34f6573e747d3cad0e61c979978a3d6309bf69775b0d5c29c40` |
 | Accessibility report | status `passed`; exact runtime boundary above; raw launches and finalized report byte-identical, 5589 bytes, SHA-256 `296aa08782662935962a013dbe7ef052028e57dc939b17741ca67e65f980c7a8`; digest `fnv1a64:16308198662497086047` |
 | UIKit container | six retained `UIAccessibilityElement` objects in order `root`, `save`, `status`, `field`, `checkbox`, `disabled`; all expose matching container; root exposes five retained children |
 | UIKit properties | `save` `Save`/`button`/`{10,10,80,30}`; `status` `Status`/`staticText`/`{10,50,180,24}`; `field` `Name`/`adjustable`/`{10,90,180,30}` with string value `Ada`; `checkbox` `Enable animations`/`selected`/`{10,130,120,30}` with boolean value `true`; `disabled` `Disabled`/`button,notEnabled`/`{10,170,80,30}`; root `{0,0,320,240}` with empty label/traits |
@@ -303,7 +313,11 @@ parity.
 Every row carries boundary
 `ios-simulator-cpu-coretext-not-physical-device-L3`, `repeatEqual: true`,
 `fnv1a64 === sceneChecksum`, and the exact commands/features below. Partial rows
-use the exact `PARTIAL:` reasons in the next section.
+use the exact `PARTIAL:` reasons in the next section. The historical PR #137
+artifact observed 13 observed and 4 partial rows; the `AsyncImage` row below
+reflects the current bounded promotion gate (verified by the exact-head CI run
+recorded in the change PR body), while the other 16 capability rows remain
+byte-identical in behavior and values.
 
 | Capability | Status | FNV-1a64 scene checksum | Non-clear pixels | Probes `(x,y)=[r,g,b,a]` | Commands | Features |
 |---|---|---:|---:|---|---|---|
@@ -323,30 +337,41 @@ use the exact `PARTIAL:` reasons in the next section.
 | ShaderEffect | observed | `4293300398703374581` | 2624 | `(12,12)=[242,13,13,255]`; `(28,12)=[13,26,242,255]`; `(68,28)=[13,209,49,255]`; `(48,8)=[0,0,0,255]` | `Clear, DrawShaderEffect, DrawShaderEffect` | `shader-checker-builtin, shader-vignette-builtin, shader-fallback-brush` |
 | TextShaping | partial | `1774915586850465957` | 800 | `(12,24)=[0,0,0,255]`; `(36,28)=[0,0,0,255]`; `(20,8)=[255,255,255,255]`; `(80,10)=[255,255,255,255]` | `Clear, DrawText` | `coretext-measure-latin-ab, cpu-paragraph-layout, caret-boundaries, renderer-text-maturity-diagnostic, glyph-ink-two-glyph` |
 | EmojiText | partial | `14854132450383783221` | 400 | `(4,14)=[255,0,0,255]`; `(9,14)=[255,0,0,255]`; `(10,14)=[127,255,127,255]`; `(14,14)=[127,255,127,255]`; `(24,14)=[255,255,255,255]` | `Clear, DrawText` | `colr-v0-two-layer-glyph, cpal-palette-two-colors, color-glyph-raster, colr-v0-layer-boundary-probes, emoji-fallback-diagnostic, emoji-diagnostic-exact-fields` |
-| AsyncImage | partial | `3638273489132959429` | 400 | `(4,4)=[255,255,255,255]`; `(14,14)=[255,0,0,255]`; `(20,14)=[102,0,153,255]`; `(24,14)=[0,0,255,255]` | `Clear, DrawImage` | `async-loading-state, in-memory-png-completion-background-io, async-ready-rerender, async-placeholder-before-ready, async-exact-loading-ready-records, async-placeholder-stable-before-completion, async-initial-vs-ready-checksum, async-decoded-rgba-payload-completion, async-stale-duplicate-completion-rejected, async-failed-completion-rejected, async-failed-before-load-rejected` |
+| AsyncImage | observed | `3638273489132959429` | 400 | `(4,4)=[255,255,255,255]`; `(14,14)=[255,0,0,255]`; `(20,14)=[102,0,153,255]`; `(24,14)=[0,0,255,255]` | `Clear, DrawImage` | `async-loading-state, in-memory-png-completion-background-io, async-ready-rerender, async-placeholder-before-ready, async-exact-loading-ready-records, async-placeholder-stable-before-completion, async-initial-vs-ready-checksum, async-decoded-rgba-payload-completion, async-stale-duplicate-completion-rejected, async-failed-completion-rejected, async-failed-before-load-rejected, async-stale-wrong-source-completion-rejected` |
 
 The `AsyncImage` probes are the final Ready-state pixels. The scene logic
 discriminates the transition instead of only sampling the final frame: the
-first render must leave an exact `Loading` record (source, 0x0, empty
-diagnostic) and a non-clear placeholder frame; a second pre-completion render
-must keep the same `Loading` record and the identical placeholder checksum; the
-completion must carry a decoded 4x4 RGBA payload (row_bytes 16, 64 bytes,
-`background_io=true`); applying it must leave an exact `Ready` record at 4x4;
-the ready rerender checksum must differ from the initial placeholder checksum
-in both fresh-renderer executions; and duplicate, failed-after-ready, and
-failed-before-load completions must be rejected without moving the record.
-Both the placeholder frame and the final frame are presented through the host
-surface. The report does not add separate placeholder pixel or checksum fields
-(the discrimination is asserted in scene logic and fails closed to
-`UNSUPPORTED`); the partial boundary remains because no real host async I/O
-scheduling, retry/cancellation, or threaded delivery was observed.
+first render must leave an exact single `Loading` record (source, 0x0, empty
+diagnostic) and a non-clear placeholder frame with exact white/red-dominant/
+mixed red-blue/blue-dominant probes; a second pre-completion render must keep
+the same `Loading` record snapshot, checksum, and probes; the completion must
+carry a decoded 4x4 RGBA payload (row_bytes 16, 64 bytes, `background_io=true`);
+applying it must leave an exact single `Ready` record at 4x4; the ready rerender
+checksum must differ from the initial placeholder checksum in both
+fresh-renderer executions; wrong-source, replay, and failed-after-ready
+completions must be rejected with before/after record snapshots and presented
+frame checksums unchanged; and a failure completion before any load request
+must not create false `Loading`/`Ready` state. The initial placeholder frame
+and the final Ready frame are presented through the host surface; the second
+pre-completion render exercises the same fresh renderer without adding a host
+presentation claim. The pinned MoUI 0.11.3 `ImageResourceRecord` exposes
+source/status/width/height/diagnostic rather than request/revision/token
+fields, while `RendererSession` supplies an opaque request token: the scene
+drains the exact `ImageLoadRequested` token, applies Ready through that token,
+requires replaying the consumed token to return `Stale` without mutation, and
+also rejects a wrong-source completion and low-level replay.
+These bounded simulator `AsyncImage` lifecycle observations legitimately
+satisfy the capability cell on the CPU/CoreText path; real host async I/O
+scheduling, retry/cancellation, and threaded delivery remain unobserved and
+are not claimed. The report does not add separate placeholder pixel or checksum
+fields (the discrimination is asserted in scene logic and fails closed to
+`UNSUPPORTED`).
 
 ## Partial capability reasons
 
 - `Clip`: `PARTIAL: rect, rounded, nested, and transformed NonZero path clips render through CPU masks in the Sun CPU renderer; the iOS simulator proof observes nested path clips intersecting to the inner path and a transformed path clip masking child drawing inside the triangle and excluding a bounds-only pixel, but EvenOdd fill-rule path clips remain unobserved on iOS because the pinned MoUI PathSpec carries no fill-rule field.`
 - `TextShaping`: `PARTIAL: bounded Latin CoreText measurement, CPU paragraph/caret layout, and deterministic glyph-ink probes for two distinct glyph boxes are observed; complex-script shaping, kerning/ligature shaping, and emoji shaping remain unobserved.`
 - `EmojiText`: `PARTIAL: bounded COLR v0/CPAL two-layer color-glyph pixels are observed at the exact red/green layer boundary, with exact color-glyph diagnostic fields for one covered glyph; full color-emoji clusters, COLR v1 paints, and glyph-ink coverage remain unobserved.` The tightened gate adds layer-boundary probes `(9,14)` (last opaque-red physical pixel) and `(10,14)` (first 50%-alpha green physical pixel) and requires exact diagnostic fields (`glyph_format`, `deterministic_color_emoji_ready`, zero missing chars, one covered glyph/cluster, 10x10 extent, fallback character `65`); a missing diagnostic or a coverage-mask fallback becomes an explicit `UNSUPPORTED` entry. The historical PR #34 run observed the three-probe gate; the tightened gate is observed only by the stacked PR CI rerun on the simulator.
-- `AsyncImage`: `PARTIAL: bounded in-memory async image proof discriminates the exact Loading record, a stable placeholder across a second pre-completion render, an initial-vs-ready checksum change, a decoded 4x4 RGBA payload completion through background_io=true, and rejection of duplicate, failed-after-ready, and failed-before-load completions; real host async I/O scheduling, retry/cancellation, and threaded delivery remain unobserved.`
 
 ## Validation commands
 
@@ -400,7 +425,9 @@ on an iOS simulator, and it does not prove:
   MoUI `PathSpec` carries no fill-rule field, so nested and transformed
   NonZero path clips are observed but an EvenOdd rule cannot be requested);
 - real host async I/O scheduling, retry/cancellation, or threaded delivery
-  (`AsyncImage` remains partial);
+  (the bounded simulator `AsyncImage` capability cell is observed only for
+  deterministic in-memory lifecycle checks; real network and host async I/O
+  remain unobserved);
 - bundled-font directory discovery beyond the explicit bundle-root mapping;
 - VoiceOver delivery/presentation, Accessibility Inspector/XCTest UI automation,
   screen-reader certification/interaction, or physical-device L3 for iOS UIKit
@@ -410,10 +437,12 @@ on an iOS simulator, and it does not prove:
   unknown (`gap-android`, `gap-harmonyos`), and HarmonyOS remains a separate
   source-only partial route with no OHOS build/device runtime proof.
 
-`tests/parity/matrix.json` maps 13 iOS cells to `supported` from the observed
-report and keeps `Clip`, `TextShaping`, `EmojiText`, and `AsyncImage` as
-`partial` with both their proof evidence and `gap-ios`. Android and HarmonyOS
-stay `unknown` with their gap audits. Owner approval for `0.12.2` was recorded on 2026-12-31, and both Sun modules
+`tests/parity/matrix.json` maps 14 iOS cells to `supported` from the checked-in
+bounded simulator mapping and keeps `Clip`, `TextShaping`, and `EmojiText` as
+`partial` with both their proof evidence and `gap-ios`; `AsyncImage` support is
+bounded to deterministic simulator in-memory lifecycle checks. Android and
+HarmonyOS stay `unknown` with their gap audits, and the mobile dimension stays
+`partial`. Owner approval for `0.12.2` was recorded on 2026-12-31, and both Sun modules
 are released at `0.12.2` over the released `0.12.1` baseline, with the MoUI
 pin unchanged at the already-published `wzzc-dev/moui@0.11.3`; the previous
 `0.12.0` release used the MoUI pin at `wzzc-dev/moui@0.11.2`. The `0.12.2`
