@@ -1,7 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { EventEmitter } from "node:events";
-import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import {
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { PassThrough } from "node:stream";
@@ -16,6 +23,12 @@ import {
 
 const fixturePath = fileURLToPath(
   new URL("./run-macos-smokes.hang-fixture.mjs", import.meta.url),
+);
+const dragActivationHelperPath = fileURLToPath(
+  new URL(
+    "../tests/macos_sun_drag_smoke/native/drag_smoke_activation.m",
+    import.meta.url,
+  ),
 );
 const CHECK_FIELDS = [
   "command",
@@ -45,6 +58,10 @@ const NO_FOCUS_DIAGNOSTIC =
   "primary_visible=0 primary_key=0)\n";
 const RETENTION_DIAGNOSTICS =
   "MoUI macOS drag smoke activation: keyed=1\n" +
+  "MoUI macOS drag smoke forced key transition: attempt=1/1 " +
+  "transient_created=1 transient_keyed=1 primary_resigned=1 " +
+  "primary_keyed=1 active=1 primary_found=1 primary_visible=1 " +
+  "primary_key=1 transient_cleaned=1 elapsed_ms=250\n" +
   "MoUI macOS drag smoke focus retention: lost focus at 4120 ms " +
   "(attempts=1 active=1 primary_found=1 primary_visible=1 primary_key=0)\n" +
   "MoUI macOS drag smoke focus retention: reacquired focus at 4170 ms " +
@@ -57,6 +74,11 @@ const RETENTION_FAILURE_DIAGNOSTIC =
 const FRAMES_40_MARKER =
   "MoUI macOS drag smoke: frames=40 p50_ms=1.0 p95_ms=2.0 max_ms=3.0 " +
   "fps=4.0\n";
+const FORCED_TRANSITION_DIAGNOSTIC =
+  "MoUI macOS drag smoke forced key transition: attempt=1/1 " +
+  "transient_created=1 transient_keyed=1 primary_resigned=1 " +
+  "primary_keyed=1 active=1 primary_found=1 primary_visible=1 " +
+  "primary_key=1 transient_cleaned=1 elapsed_ms=250\n";
 
 function tempDir() {
   return mkdtempSync(path.join(os.tmpdir(), "moui-macos-smokes-"));
@@ -209,6 +231,121 @@ async function runWithFake(dir, fake, check, runOptions = {}) {
   });
 }
 
+test("forced key-transition state machine restores primary and cleans transient once on every path", () => {
+  const dir = tempDir();
+  try {
+    const harnessPath = path.join(dir, "forced_sequence_test.c");
+    const binaryPath = path.join(dir, "forced_sequence_test");
+    writeFileSync(
+      harnessPath,
+      `#define MOUI_DRAG_SMOKE_SEQUENCE_TEST 1
+#include ${JSON.stringify(dragActivationHelperPath)}
+#include <assert.h>
+#include <stdio.h>
+
+static MouiDragSmokeForcedAction recorded[16];
+static unsigned int recorded_count = 0;
+
+static void run_sequence(int fail_index) {
+  recorded_count = 0;
+  MouiDragSmokeForcedAction action =
+    MOUI_DRAG_SMOKE_FORCED_ACTION_CREATE_TRANSIENT;
+  int step = 0;
+  while (action != MOUI_DRAG_SMOKE_FORCED_ACTION_DONE) {
+    assert(recorded_count < 16);
+    recorded[recorded_count++] = action;
+    int succeeded = fail_index != step;
+    action = moui_drag_smoke_forced_action_after(action, succeeded);
+    step += 1;
+  }
+}
+
+static void expect_path(
+  int fail_index,
+  const MouiDragSmokeForcedAction *expected,
+  unsigned int expected_count
+) {
+  run_sequence(fail_index);
+  assert(recorded_count == expected_count);
+  unsigned int restores = 0;
+  unsigned int cleanups = 0;
+  for (unsigned int index = 0; index < recorded_count; index += 1) {
+    assert(recorded[index] == expected[index]);
+    if (recorded[index] == MOUI_DRAG_SMOKE_FORCED_ACTION_RESTORE_PRIMARY) {
+      restores += 1;
+    }
+    if (recorded[index] == MOUI_DRAG_SMOKE_FORCED_ACTION_CLEANUP_TRANSIENT) {
+      cleanups += 1;
+    }
+  }
+  assert(restores == 1);
+  assert(cleanups == 1);
+}
+
+int main(void) {
+  static const MouiDragSmokeForcedAction full_path[] = {
+    MOUI_DRAG_SMOKE_FORCED_ACTION_CREATE_TRANSIENT,
+    MOUI_DRAG_SMOKE_FORCED_ACTION_MAKE_TRANSIENT_KEY,
+    MOUI_DRAG_SMOKE_FORCED_ACTION_ORDER_OUT_TRANSIENT,
+    MOUI_DRAG_SMOKE_FORCED_ACTION_RESTORE_PRIMARY,
+    MOUI_DRAG_SMOKE_FORCED_ACTION_CLEANUP_TRANSIENT,
+  };
+  static const MouiDragSmokeForcedAction create_failure_path[] = {
+    MOUI_DRAG_SMOKE_FORCED_ACTION_CREATE_TRANSIENT,
+    MOUI_DRAG_SMOKE_FORCED_ACTION_RESTORE_PRIMARY,
+    MOUI_DRAG_SMOKE_FORCED_ACTION_CLEANUP_TRANSIENT,
+  };
+  expect_path(-1, full_path, 5);
+  expect_path(0, create_failure_path, 3);
+  expect_path(1, full_path, 5);
+  expect_path(2, full_path, 5);
+  expect_path(3, full_path, 5);
+  expect_path(4, full_path, 5);
+  assert(
+    moui_drag_smoke_forced_action_after(
+      MOUI_DRAG_SMOKE_FORCED_ACTION_DONE, 0
+    ) ==
+    MOUI_DRAG_SMOKE_FORCED_ACTION_DONE
+  );
+  assert(moui_drag_smoke_forced_transition_limit == 1u);
+  assert(!moui_drag_smoke_should_force_key_transition(0, 0));
+  assert(moui_drag_smoke_should_force_key_transition(1, 0));
+  assert(!moui_drag_smoke_should_force_key_transition(1, 1));
+  assert(!moui_drag_smoke_should_force_key_transition(1, 2));
+  puts("forced-sequence-ok");
+  return 0;
+}
+`,
+      "utf8",
+    );
+    const compiler =
+      process.env.CC ?? (process.platform === "darwin" ? "clang" : "cc");
+    const compile = spawnSync(
+      compiler,
+      [
+        "-std=c11",
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        harnessPath,
+        "-o",
+        binaryPath,
+      ],
+      { encoding: "utf8" },
+    );
+    assert.equal(
+      compile.status,
+      0,
+      `failed to compile forced-sequence harness: ${compile.stderr}`,
+    );
+    const run = spawnSync(binaryPath, [], { encoding: "utf8" });
+    assert.equal(run.status, 0, `forced-sequence harness failed: ${run.stderr}`);
+    assert.match(run.stdout, /^forced-sequence-ok$/m);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("bounded runner executes detached command list, captures separate stdio, and writes only artifacts", async () => {
   const dir = tempDir();
   try {
@@ -351,7 +488,9 @@ test("retention-failure diagnostics with clean exit are failed, never blocked", 
     assert.equal(report.checks[0].signal, null);
     assert.equal(report.checks[0].timedOut, false);
     assert.deepEqual(report.checks[0].missing, ["recorded frames"]);
-    assert.deepEqual(report.checks[0].forbidden, []);
+    assert.deepEqual(report.checks[0].forbidden, [
+      "MoUI macOS drag smoke focus retention failed",
+    ]);
     const log = readFileSync(report.checks[0].logPath, "utf8");
     assert.ok(log.includes(RETENTION_DIAGNOSTICS));
     assert.ok(log.includes(RETENTION_FAILURE_DIAGNOSTIC));
@@ -368,7 +507,9 @@ test("clean exit with frames=40 marker passes the drag smoke", async () => {
     const fake = fakeProcess({
       pid: 5706,
       stdout: FRAMES_40_MARKER,
-      stderr: "MoUI macOS drag smoke activation: keyed=1\n",
+      stderr:
+        "MoUI macOS drag smoke activation: keyed=1\n" +
+        FORCED_TRANSITION_DIAGNOSTIC,
       exitCode: 0,
     });
     const result = await runWithFake(dir, fake, DRAG_CHECK);
@@ -384,6 +525,36 @@ test("clean exit with frames=40 marker passes the drag smoke", async () => {
     assert.deepEqual(report.checks[0].forbidden, []);
     const log = readFileSync(report.checks[0].logPath, "utf8");
     assert.ok(log.includes(FRAMES_40_MARKER));
+    assert.ok(log.includes(FORCED_TRANSITION_DIAGNOSTIC));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("frames marker cannot override a retention-failure diagnostic", async () => {
+  const dir = tempDir();
+  try {
+    const fake = fakeProcess({
+      pid: 5709,
+      stdout: FRAMES_40_MARKER,
+      stderr: RETENTION_FAILURE_DIAGNOSTIC,
+      exitCode: 0,
+    });
+    const result = await runWithFake(dir, fake, DRAG_CHECK);
+    const report = validateWrittenReport(result);
+    assert.equal(report.status, "failed");
+    assert.equal(report.evidenceBoundary, EVIDENCE_BOUNDARY);
+    assert.equal(reportExitCode(report.status), 1);
+    assert.equal(report.checks[0].status, "failed");
+    assert.equal(report.checks[0].exitCode, 0);
+    assert.equal(report.checks[0].timedOut, false);
+    assert.deepEqual(report.checks[0].missing, []);
+    assert.deepEqual(report.checks[0].forbidden, [
+      "MoUI macOS drag smoke focus retention failed",
+    ]);
+    const log = readFileSync(report.checks[0].logPath, "utf8");
+    assert.ok(log.includes(FRAMES_40_MARKER));
+    assert.ok(log.includes(RETENTION_FAILURE_DIAGNOSTIC));
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

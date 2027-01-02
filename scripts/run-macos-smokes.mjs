@@ -46,6 +46,9 @@ export const DEFAULT_CHECKS = [
         pattern: /MoUI macOS drag smoke: frames=([1-9]\d*)\b/,
       },
     ],
+    forbidden: [
+      "MoUI macOS drag smoke focus retention failed",
+    ],
   },
   {
     name: "macos_sun_ime_smoke",
