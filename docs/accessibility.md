@@ -126,6 +126,53 @@ It is not OS keyboard focus, screen-reader announcement delivery or
 screen-reader certification, Accessibility Inspector/XCTest observation,
 physical-desktop L3, or accessibility parity.
 
+In PR CI run `53141347713` (head `329f4503df231e621c77041ceaa758c46259f4f4`,
+base `acc9bb467b2064b569204d518ddd2aa26f5c18e0`), the Windows job `164559586000`
+(`12:54:39Z`-`13:00:08Z`; delivered-events build/run step 14
+`12:57:39Z`-`12:57:59Z`, upload step 15 `12:57:59Z`-`12:58:01Z`) observed
+bounded separate-client UIA delivered notification and focus-state events. A
+distinct `windows-uia-delivered-events-client.exe` attached through
+`IUIAutomation::ElementFromHandle` (`S_OK`) to a hidden host HWND created by
+`windows-uia-delivered-events-host.exe`; both processes had distinct PIDs and
+executables. The host attached the bounded provider root, observed
+`WM_GETOBJECT` with provider return key `0x0000000000010000` (decimal `65536`),
+waited for the client's `REGISTERED` marker before actions, and the client
+registered `AddNotificationEventHandler` (`IUIAutomation5`, `S_OK`, subtree),
+`AddFocusChangedEventHandler` (`S_OK`, global), and
+`AddPropertyChangedEventHandler` (`S_OK`, subtree). The separate client received
+event `20035` via `IUIAutomationNotificationEventHandler::HandleNotificationEvent`
+with sender automationId `root`, sender name `MoUI Sun bounded UIA event host`,
+kind `2` (`ActionCompleted`), processing `2` (`All`), display string
+`MoUI Sun polite live-region announcement: Saved`, activity id
+`moui.sun.accessibility.Announcement`, and callback HR `S_OK`; it also received
+event `20004` via
+`IUIAutomationPropertyChangedEventHandler::HandlePropertyChangedEvent` for
+sender `focus-target` / `Focus target`, property `30008` (`HasKeyboardFocus`),
+boolean new value `true`, and callback HR `S_OK`. The global focus-changed
+handler received zero Sun callbacks; one unrelated global event `20005` from
+`Text Area` was retained as a typed diagnostic and excluded from Sun delivery
+counts. `HasKeyboardFocus` provider state moved false-to-true with
+`AutoSetFocus` set false and no explicit `SetFocus` call; no OS keyboard focus
+is claimed. Both delivered channels arrived in both internal runs and both
+independent double-run probe invocations (four observed runs), with
+notification/focus-changed/focus-state callback counts `1/0/1` and no callback
+or cleanup errors. The build/regression report passed, runner/validator Node
+tests passed `18/18`, both normalized reports repeated identically at `8909`
+bytes with SHA-256
+`46efc3c969396491fe6cdec8a82c35d9f4c2011e6e35b1e82fb5d1a70d89f098`, and
+artifact `moui-sun-windows-accessibility-events-evidence` (`18402202000`,
+`973478` bytes, API/download SHA-256
+`3cdeb719763d5e91d9bab055f822842ad369ecf4e5450d4b94fd8c6a9482fcb9`) matched
+its API size and digest. The pass boundary is
+`windows-hosted-runner-sun-uia-adapter-delivered-notification-focus-events-not-screen-reader-not-inspector-not-physical-desktop-L3`;
+the skip boundary is
+`windows-uia-adapter-delivered-events-not-observed-on-host`. This is
+provider-raised automation notification and focus-state property delivery to a
+separate UIA client on a hidden host HWND only, not OS keyboard focus,
+screen-reader delivery or certification, inspector observation,
+physical-desktop L3, window presentation, hardware GPU, accessibility parity,
+or accessibility promotion.
+
 In PR CI run `52857493344` (head `ec8d70718503a7325719175d4266c4bd37a06295`,
 base `a4d4b54b67596e12d1780b47b03153780e8ffaa6`), the iOS job
 `163630514625` (runner `1000005690`) observed a bounded in-process UIKit runtime query and activation
@@ -299,7 +346,7 @@ SDK, downloaded binary, third-party UI or accessibility wrapper, or new root
 | Platform | Package | Native route | Portable fallback | Status |
 | --- | --- | --- | --- | --- |
 | macOS | `moui_sun_renderer/accessibility/macos` | Objective-C++ `NSAccessibilityElement`-style shim mapped to the bounded roles, states, bounds, labels/values, children, focus, and press-class actions | `native/sun_macos_accessibility_unavailable.c` reports typed `UnsupportedHost`/unavailable probes off macOS | Historical merged-main CI run `50534867927` observed compile/link and runtime probe available (`code 1`); PR CI run `52658097883` observed a bounded in-process NSAccessibilityElement query and AXPress action round trip on macOS `26.7.3` / AppKit `2685.70.102` (checksum `7673848980333538187`, repeat-stable, posted-only announcement, no inspector or screen reader, no physical-desktop L3); **partial** |
-| Windows | `moui_sun_renderer/accessibility/windows` | C++ COM `IRawElementProviderSimple`/`IRawElementProviderFragment`/`IRawElementProviderFragmentRoot` implementation with typed patterns and actions | `native/sun_windows_accessibility_unavailable.c` reports typed unavailable probes off Windows | Historical merged-main CI run `50534867927` observed compile/link and runtime probe available (`code 1`); PR CI run `52679872413` observed a bounded in-process UIA COM provider property, fragment-navigation, Invoke/Toggle/Value pattern, and shared-engine action-queue round trip on Windows Server 2022 Datacenter `10.0.20348` build `20348.6019` (checksum `13073673111437357295`, repeat-stable; host raw provider `null`, OS focus rejected); fresh PR CI run `53021181019` observed a bounded attached-host-HWND, separate-client UIA loopback on the same Windows runtime (checksum `1167786735211930401`, repeat-stable across two sessions x two runs; distinct server/client executables and PIDs, real host HWND, client auto-focus disabled before `ElementFromHandle`, complete cleanup); no inspector, screen reader, OS focus delivery, physical-desktop L3, timing, gate-pass, or superiority observation; **partial** |
+| Windows | `moui_sun_renderer/accessibility/windows` | C++ COM `IRawElementProviderSimple`/`IRawElementProviderFragment`/`IRawElementProviderFragmentRoot` implementation with typed patterns and actions | `native/sun_windows_accessibility_unavailable.c` reports typed unavailable probes off Windows | Historical merged-main CI run `50534867927` observed compile/link and runtime probe available (`code 1`); PR CI run `52679872413` observed a bounded in-process UIA COM provider property, fragment-navigation, Invoke/Toggle/Value pattern, and shared-engine action-queue round trip on Windows Server 2022 Datacenter `10.0.20348` build `20348.6019` (checksum `13073673111437357295`, repeat-stable; host raw provider `null`, OS focus rejected); fresh PR CI run `53021181019` observed a bounded attached-host-HWND, separate-client UIA loopback on the same Windows runtime (checksum `1167786735211930401`, repeat-stable across two sessions x two runs; distinct server/client executables and PIDs, real host HWND, client auto-focus disabled before `ElementFromHandle`, complete cleanup); PR CI run `53141347713` observed separate-client delivered notification event `20035` (`MoUI Sun polite live-region announcement: Saved`, activity `moui.sun.accessibility.Announcement`, kind `2` ActionCompleted, processing `2` All) and focus-state property event `20004` (`focus-target`/`Focus target`, `HasKeyboardFocus` boolean `true`) on a hidden host HWND, repeat-identical normalized SHA-256 `46efc3c969396491fe6cdec8a82c35d9f4c2011e6e35b1e82fb5d1a70d89f098`, boundary `windows-hosted-runner-sun-uia-adapter-delivered-notification-focus-events-not-screen-reader-not-inspector-not-physical-desktop-L3`; no OS keyboard focus, window presentation, inspector, screen reader, OS focus delivery, physical-desktop L3, timing, gate-pass, or superiority observation; **partial** |
 | Linux | `moui_sun_renderer/accessibility/linux` | System AT-SPI2 D-Bus object adapter through `libatspi`/GLib/D-Bus mapping roles, states, extents, actions, text/value, announcements, and focus | `native/sun_linux_accessibility_unavailable.c` reports typed unavailable probes when the AT-SPI runtime is absent | Historical merged-main CI run `50534867927` observed compile/link and runtime probe unavailable (`code 2`, `atspi_init returned 2`); local 2027-01-01 Xvfb/private-DBus GI GTK3/Atspi query, button-action, and live delivered-event observation with a separate client (checksum `8419143321331506454`) delivered probe-label `accessible-name` and Text delete/insert events matching `idle` -> `activated`, with no focus/state event; legacy 2026-12-30 query/action-only evidence has checksum `8842732024795042871`; a 2027-01-01 Xvfb/private-DBus separate-listener observation of the Sun native adapter delivered focus/state and announcement object events (canonical repeat checksum `dd4d2c56adca8d4a`), without OS keyboard focus or screen-reader delivery; no delivered screen-reader announcement, dedicated inspector app, screen-reader certification, or physical-desktop L3; **partial** |
 | iOS | `moui_sun_renderer/accessibility/ios` | Objective-C++ `UIAccessibilityElement` subclass mapped to the bounded roles (16 traits), states, bounds, labels/values, children, focus, and press-class actions, linked into the simulator proof app | `native/sun_ios_accessibility_unavailable.c` reports typed `UnsupportedHost`/unavailable probes off the iPhone simulator SDK | Simulator build route checked in (`scripts/accessibility-ios/build-simulator.sh`); deterministic host proof 20/20 for iOS (120/120 across six platforms); PR CI run `52857493344` observed bounded in-process UIKit runtime element query and activation round trip on simulator `iOS 26.2` / Xcode `26.6` / SDK `iphonesimulator 26.5` (repeat digest `fnv1a64:16308198662497086047`, repeat-stable; posted notifications only; no VoiceOver, inspector, screen reader, or physical-device L3); **partial** |
 | Android | `moui_sun_renderer/accessibility/android` | Android NDK C/JNI shim backing a real `AccessibilityNodeProvider` subclass attached through `View.AccessibilityDelegate`, returning real `AccessibilityNodeInfo` objects mapped from the shared engine snapshot | `native/sun_android_accessibility_unavailable.c` reports typed unavailable probes when the NDK/JNI provider shim is not linked into the MoonBit package build | NDK proof-library route checked in (`scripts/android/build.sh`); Java provider compiled into the proof APK and observed in-process through two sequential fresh-View passes with process-wide guards against duplication; PR CI run `53020865371` Android job `164173490972` passed all 30 steps including APK build step 19, but managed emulator step 21 timed out before boot after 901s, so `device-proof.json` and `accessibility-proof.json` are honest `status: skipped` reports with accessibility `passes: 0`, `runtimeObserved: false`, `repeatIdentity: null`, and `observation: null`; no runtime checksum or presentation is recorded; no TalkBack, AccessibilityService, inspector, screen-reader, or physical-device L3 claim; **runtime unobserved / partial** |
@@ -316,7 +363,6 @@ the service as disallowed by AppOps; no TalkBack, delivered announcement/focus,
 inspector, screen-reader, or physical-device L3 evidence exists and **partial**
 remains unchanged.
 | HarmonyOS | `moui_sun_renderer/accessibility/harmonyos` | Source-only OHOS/ArkUI accessibility adapter compiled by the OHOS route when NDK/NAPI/ArkUI headers are supplied (API 18; OHOS compile/link unobserved): 16 canonical role tokens, Press/Focus/Scroll provider actions only, publish rollback, posted/queued-only announcements, attempted-only focus, and source-only cleanup reports | `native/sun_harmonyos_accessibility_unavailable.c` compiles on every host and returns typed unavailable results; the deterministic seam runs the shared engine without fabricating an ArkUI provider | `scripts/harmonyos/build-accessibility.sh` emits `source-compiled`/`source-linked` only with an OHOS NDK or an explicit `SKIP:` with `runtimeObserved=false` when absent; deterministic host proof 20/20 for HarmonyOS (120/120 across six platforms), package tests 11/11, shared host suite 7/7; no OHOS compile/link, ArkUI runtime, TalkBack/screen-reader delivery, accessibility-tree inspection, physical-device L3, or HarmonyOS parity observed; **partial** |
-
 The shared deterministic engine is
 `moui_sun_renderer/accessibility/host_engine/native/accessibility_engine.c`. It owns
 bounded role/state/action mapping, publish/create/retain/prune snapshots,
@@ -894,10 +940,11 @@ real failure, never a fabricated pass. The bounded Windows report records
 `physicalDesktopL3Observed=false`, `timingClaimed=false`,
 `gatePassClaimed=false`, and `superiorityClaimed=false`. Evidence boundary:
 `windows-uia-provider-in-process-query-invoke-not-uia-client-not-inspector-not-screen-reader-not-physical-desktop-L3`.
-This is bounded in-process COM provider query/invoke evidence only; it does not
-claim a separate UIA client, accessibility-inspector app, screen-reader
-certification or interaction, host HWND, OS focus delivery, announcement
-delivery, physical-desktop L3, timing, gate pass, or superiority.
+This in-process observation does not claim a separate UIA client,
+accessibility-inspector app, screen-reader certification or interaction, host
+HWND, OS focus delivery, announcement delivery, physical-desktop L3, timing,
+gate pass, or superiority; the separate delivered-events probe records its own
+bounded hidden-HWND client observation below.
 
 ### Windows UI Automation attached-host-HWND separate-client query/invoke round trip
 
@@ -1199,7 +1246,9 @@ the idle-to-activated change), plus a bounded in-process macOS NSAccessibilityEl
 query and AXPress action round trip in PR CI, plus a bounded in-process Windows
 UIA COM provider property, fragment-navigation, Invoke/Toggle/Value pattern,
 and shared-engine action-queue round trip in PR CI, plus a bounded
-attached-host-HWND separate-client Windows UIA loopback in fresh PR CI, plus a
+attached-host-HWND separate-client Windows UIA loopback in fresh PR CI, plus the
+bounded separate-client Windows UIA delivered notification/focus-state event
+observation on a hidden host HWND in PR CI, plus a
 bounded 2027-01-01 local Linux separate-listener observation of the Sun native
 adapter delivered focus/state and announcement events under Xvfb and a private
 D-Bus session. The Linux query/action-and-event observation carries the exact
@@ -1210,9 +1259,10 @@ and the Linux native adapter event observation carries the exact boundary
 and the macOS observation carries the exact boundary
 `macos-nsaccessibility-in-process-query-action-not-external-inspector-not-screen-reader-not-physical-desktop-L3`;
 the Windows observations carry the exact boundaries
-`windows-uia-provider-in-process-query-invoke-not-uia-client-not-inspector-not-screen-reader-not-physical-desktop-L3`
+`windows-uia-provider-in-process-query-invoke-not-uia-client-not-inspector-not-screen-reader-not-physical-desktop-L3`,
+`windows-uia-attached-host-hwnd-separate-uia-client-process-query-invoke-not-inspector-not-screen-reader-not-physical-desktop-L3`,
 and
-`windows-uia-attached-host-hwnd-separate-uia-client-process-query-invoke-not-inspector-not-screen-reader-not-physical-desktop-L3`;
+`windows-hosted-runner-sun-uia-adapter-delivered-notification-focus-events-not-screen-reader-not-inspector-not-physical-desktop-L3`;
 the iOS observation carries the exact boundary
 `ios-simulator-uikit-runtime-query-action-not-voiceover-not-inspector-not-screen-reader-not-physical-device-L3`.
 The Android route's report writer carries the configured boundary
@@ -1237,9 +1287,12 @@ evidence does not cover:
   events to a separate listener only, not screen-reader delivery or OS keyboard
   focus);
 - an accessibility-inspector app, screen-reader certification or interaction,
-  delivered announcement or OS focus event, or physical-desktop L3 observation
-  for Windows UIA (the separate-client host-HWND loopback is not inspector,
-  screen-reader, or physical-desktop L3 evidence), or an
+  OS keyboard focus, window presentation, delivered announcement or OS focus
+  event, or physical-desktop L3 observation for Windows UIA (the separate-client
+  host-HWND loopback is not inspector, screen-reader, or physical-desktop L3
+  evidence, and the bounded delivered-events observation covers only a separate
+  UIA client receiving provider-raised notification/focus-state events on a
+  hidden host HWND), or an
   external-inspector/screen-reader/physical-desktop observation of macOS
   NSAccessibility;
 - VoiceOver delivery or presentation, Accessibility Inspector/XCTest UI
@@ -1266,7 +1319,11 @@ provider had no attached host HWND, `get_HostRawElementProvider` returned
 `null`, and OS focus requests were rejected. The separate-client host HWND was
 attached; the client disabled auto-focus before `ElementFromHandle`, `SetFocus`
 was not called, and the host observed a focus-request delta of `0`.
-Announcement delivery and OS focus delivery were not observed. The bounded
+Screen-reader announcement delivery and OS keyboard focus delivery were not
+observed; the separate delivered-events probe attached a bounded provider root
+to a hidden host HWND and raised notification and focus/focus-state events
+received by a separate UIA client, without claiming OS keyboard focus,
+screen-reader delivery, or window presentation. The bounded
 Linux native-adapter observation delivered focus/state and announcement object
 events to the separate listener; that is not screen-reader delivery or OS
 keyboard focus. Do not
@@ -1301,7 +1358,7 @@ evidence:
 | Platform | Expected bridge | Current status |
 | --- | --- | --- |
 | macOS | NSAccessibility | Adapter, compile/link, availability probe, and bounded in-process NSAccessibilityElement query/AXPress action round trip observed in PR CI run `52658097883` (macOS `26.7.3`, AppKit `2685.70.102`, checksum `7673848980333538187`, repeat-stable); announcement posted only, focus notification not posted without key window; no external inspector, screen-reader, delivered-notification, OS-focus, or physical-desktop L3 observation |
-| Windows | UI Automation (UIA) | COM provider, compile/link, availability probe, and bounded in-process UIA provider property, fragment-navigation, Invoke/Toggle/Value pattern, and action-queue round trip observed in PR CI run `52679872413` (Windows Server 2022 Datacenter `10.0.20348` build `20348.6019`, `UIAutomationCore.dll` `7.2.20348.3692`, checksum `13073673111437357295`, repeat-stable; host raw provider `null`, OS focus rejected for the in-process path); fresh PR CI run `53021181019` also observed a bounded attached-host-HWND, separate-client UIA process loopback with distinct executables/PIDs, real client `ElementFromHandle`/properties/fragment navigation/typed patterns/actions, host action queue `0->3`, unchanged portable tree, auto-focus disabled, and complete cleanup (checksum `1167786735211930401`, repeat-stable across two sessions x two runs); no inspector, screen reader, OS focus delivery, or physical-desktop L3 observation |
+| Windows | UI Automation (UIA) | COM provider, compile/link, availability probe, and bounded in-process UIA provider property, fragment-navigation, Invoke/Toggle/Value pattern, and action-queue round trip observed in PR CI run `52679872413` (Windows Server 2022 Datacenter `10.0.20348` build `20348.6019`, `UIAutomationCore.dll` `7.2.20348.3692`, checksum `13073673111437357295`, repeat-stable; host raw provider `null`, OS focus rejected for the in-process path); fresh PR CI run `53021181019` also observed a bounded attached-host-HWND, separate-client UIA process loopback with distinct executables/PIDs, real client `ElementFromHandle`/properties/fragment navigation/typed patterns/actions, host action queue `0->3`, unchanged portable tree, auto-focus disabled, and complete cleanup (checksum `1167786735211930401`, repeat-stable across two sessions x two runs); PR CI run `53141347713` observed separate-client delivered notification event `20035` (`MoUI Sun polite live-region announcement: Saved`, activity `moui.sun.accessibility.Announcement`, kind `2` ActionCompleted, processing `2` All) and focus-state property event `20004` (`focus-target`/`Focus target`, `HasKeyboardFocus` boolean `true`) on a hidden host HWND, repeat-identical normalized SHA-256 `46efc3c969396491fe6cdec8a82c35d9f4c2011e6e35b1e82fb5d1a70d89f098`, boundary `windows-hosted-runner-sun-uia-adapter-delivered-notification-focus-events-not-screen-reader-not-inspector-not-physical-desktop-L3`; no OS keyboard focus, window presentation, inspector, screen reader, OS focus delivery, or physical-desktop L3 observation |
 | Linux | AT-SPI2 | D-Bus adapter and compile/link observed in historical merged-main CI; runtime probe unavailable there (`code 2`, `atspi_init returned 2`); local bounded Xvfb/private-DBus GI GTK3/Atspi query, button-action, and live delivered-event observation with a separate client observed 2027-01-01 (checksum `8419143321331506454`, repeat-stable; probe-label accessible-name and Text delete/insert delivered, no state/focus event); legacy 2026-12-30 query/action-only evidence remains separate; local bounded
 Xvfb/private-DBus separate-listener observation of the Sun native adapter
 delivered focus/state and announcement object events observed 2027-01-01
@@ -1310,7 +1367,6 @@ screen-reader delivery; no delivered screen-reader announcement, dedicated inspe
 | iOS | UIKit accessibility | `UIAccessibilityElement` seam checked in with simulator build route and deterministic host proof (20/20 iOS checks within 120/120 six-platform checks; 243/243 engine checks); PR CI run `52857493344` (iOS job `163630514625`, artifact `18285192136`) observed bounded in-process UIKit element query, real `accessibilityActivate`, queue/tree invariance, focused-state query, posted-only notifications, and zero-retention cleanup on simulator `iOS 26.2` / `iPhone 16e` / Xcode `26.6` / SDK `iphonesimulator 26.5` (repeat digest `fnv1a64:16308198662497086047`, repeat-stable); no VoiceOver delivery, inspector, screen reader, or physical-device L3 observation |
 | Android | `AccessibilityNodeProvider` backed by the shared engine | Package, portable fallback, NDK shim, real `AccessibilityNodeProvider`/`AccessibilityNodeInfo` in-process route, report validator, and strict writer checked in; deterministic six-seam proof includes Android (20/20 checks); PR #151 CI run `53223094436` attempt 1 observed a bounded node-provider runtime pass with `passes: 2`, byte-identical raw reports (sha256 `7ecd02340059f9738edecf7663e87890d8f38dbed727983b467ccac0f33be8ed`), `repeatDigest: fnv1a64:10227736361887306560`, 96x64 readback checksum `2412021406753178770`, and `runtimeObserved: true`; earlier run `53003354331` failed closed on relaunch lifecycle evidence and corrected-head run `53020865371` timed out before boot after 901s; the separate AccessibilityService delivered-events probe remains honest `status: skipped` at `service-enable-verification` because AppOps disallowed the route, with null event/observation facts; no TalkBack, AccessibilityService binding, inspector, screen-reader delivery, or physical-device L3 observation |
 | HarmonyOS | ArkUI accessibility | Source-only adapter package (`moui_sun_renderer/accessibility/harmonyos`, platform code 6) over the shared engine; 16 canonical roles, Press/Focus/Scroll provider actions only, unsupported actions fail closed, announcements posted/queued only, focus attempted only, engine publish/action-queue rollback coverage and source-only adapter publish rollback, portable unavailable fallback, deterministic host seam and proof (20/20 HarmonyOS checks within 120/120 six-platform checks), package tests 11/11, shared host suite 7/7; deterministic disposal clears bridge/shared-engine handles and state while native adapter cleanup reports remain source-only and runtime-unobserved; `scripts/harmonyos/build-accessibility.sh` compiles against OHOS NDK/NAPI/ArkUI headers when supplied or emits explicit `SKIP:` with `runtimeObserved=false`; no OHOS compile/link, ArkUI runtime, TalkBack/screen-reader delivery, accessibility-tree inspection, physical-device L3, or HarmonyOS parity observation |
-
 
 Before claiming supported accessibility, a platform route needs its real
 adapter, a compiled/linked and runtime-observed route, an observed
@@ -1331,9 +1387,12 @@ L3, or full mobile accessibility parity remain unclaimed. HarmonyOS has only
 source-only adapter and deterministic host-seam evidence and does not satisfy a
 real OHOS build, ArkUI runtime, accessibility-tree inspection, screen-reader, or
 physical-device requirement. Beyond the bounded Linux adapter-event observation,
-announcement/focus behavior remains limited to the compiled and deterministically
-tested routes plus posted-only attempts already observed. The macOS observation covers an in-process
-
+announcement/focus behavior remains bounded to the compiled and deterministically
+tested routes already observed: on Windows the separate-client delivered-events
+probe raised notification event `20035` and focus-state property event `20004`
+received by a separate UIA client on a hidden host HWND, while macOS/iOS
+notifications remain posted-only and no OS keyboard focus or screen-reader
+delivery is claimed. The macOS observation covers an in-process
 NSAccessibilityElement attribute query and an AXPress action queue round trip
 only; it does not satisfy external-inspector, screen-reader, delivered
 announcement/focus, OS focus, or physical-desktop requirements. The iOS
@@ -1342,10 +1401,13 @@ query, real activation callback, action-queue delta, focused-state query, and
 tree invariance only; it does not satisfy VoiceOver delivery, Accessibility
 Inspector/XCTest UI automation, screen-reader interaction/certification, or
 physical iOS/iPad requirements. The Windows observations cover a bounded
-in-process UIA COM provider query/action round trip and a bounded
-attached-host-HWND separate-client UIA query/action loopback only; they do not
-satisfy inspector, screen-reader, delivered announcement/focus, OS focus, or
-physical-desktop requirements.
+in-process UIA COM provider property/navigation query, typed Invoke/Toggle/Value
+calls, and action-queue round trip, a bounded attached-host-HWND separate-client
+UIA query/action loopback, and a separate-client delivered-events probe that
+raised provider-raised notification event `20035` and focus-state property
+event `20004` received by the separate UIA client; they do not satisfy
+screen-reader delivery or certification, inspector, OS keyboard focus, window
+presentation, or physical-desktop requirements.
 
 Updated Android boundary after PR #151 CI run `53223094436` (head
 `0bf4e1ad4ac2c8adf28aa605f7337a57589b9f63`, Android job `164818225282`, boot

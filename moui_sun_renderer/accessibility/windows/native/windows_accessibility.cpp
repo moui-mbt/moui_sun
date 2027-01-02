@@ -4,8 +4,9 @@
 // Windows SDK and linked to system UIAutomationCore.lib/dll. It implements a
 // bounded IRawElementProviderFragmentRoot plus typed pattern interfaces on top
 // of the shared deterministic engine. Platform actions are queued into the
-// engine without mutating the portable tree. No host HWND is attached, so
-// OS focus requests return HostRejected rather than fabricating success.
+// engine without mutating the portable tree. Without an attached host HWND,
+// OS focus requests return HostRejected rather than fabricating success; with
+// one, only provider-raised automation focus notification is emitted.
 
 #include <windows.h>
 #include <objbase.h>
@@ -133,6 +134,7 @@ struct MouiUiaBridge {
   MouiA11yEngine *engine;
   MouiUiaProvider *providers[MOUI_A11Y_MAX_NODES];
   MouiUiaProvider *root;
+  HWND hwnd;
   uint8_t focusedNodeId[MOUI_A11Y_MAX_ID_BYTES + 1];
   int32_t focusedNodeIdLen;
   int32_t nextRuntimeId;
@@ -618,6 +620,10 @@ class MouiUiaProvider : public IRawElementProviderFragmentRoot,
     return static_cast<ULONG>(InterlockedIncrement(&refCount));
   }
 
+  ULONG CurrentRefCount() const {
+    return static_cast<ULONG>(refCount);
+  }
+
   ULONG STDMETHODCALLTYPE Release() override {
     ULONG remaining = static_cast<ULONG>(InterlockedDecrement(&refCount));
     if (remaining == 0) {
@@ -832,6 +838,9 @@ class MouiUiaProvider : public IRawElementProviderFragmentRoot,
       return E_POINTER;
     }
     *pRetVal = NULL;
+    if (bridge != NULL && bridge->hwnd != NULL && currentIndex() == 0) {
+      return UiaHostProviderFromHwnd(bridge->hwnd, pRetVal);
+    }
     return S_OK;
   }
 
@@ -1019,6 +1028,7 @@ class MouiUiaProvider : public IRawElementProviderFragmentRoot,
 MouiUiaBridge::MouiUiaBridge(MouiA11yEngine *engineHandle)
     : engine(engineHandle),
       root(NULL),
+      hwnd(NULL),
       focusedNodeIdLen(0),
       nextRuntimeId(1),
       providerCount(0),
@@ -1195,10 +1205,63 @@ bool MouiUiaBridge::requestFocusForNode(const uint8_t *nodeId,
     recordReason("focus node id is not in the live engine tree");
     return false;
   }
+  if (hwnd == NULL) {
+    recordReason(
+        "focus request was validated, but this bounded UIA provider has no "
+        "attached host HWND and does not fabricate OS keyboard focus");
+    return false;
+  }
+  const MouiA11yNodeView *view =
+      moui_a11y_core_live_node(engine, index);
+  if (view == NULL) {
+    recordReason("focus node is no longer in the live engine tree");
+    return false;
+  }
+  if ((view->state_flags & MOUI_A11Y_STATE_ENABLED) == 0) {
+    recordReason("focus node is disabled");
+    return false;
+  }
+  if ((view->action_mask & (1 << MOUI_A11Y_ACTION_FOCUS)) == 0) {
+    recordReason("focus node does not support Focus");
+    return false;
+  }
+  MouiUiaProvider *target = providerForId(nodeId, nodeIdLength, true);
+  if (target == NULL) {
+    recordReason("focus node is not retained by the published UIA provider");
+    return false;
+  }
+  VARIANT oldValue;
+  VariantInit(&oldValue);
+  oldValue.vt = VT_BOOL;
+  oldValue.boolVal = VARIANT_FALSE;
+  VARIANT newValue;
+  VariantInit(&newValue);
+  newValue.vt = VT_BOOL;
+  newValue.boolVal = VARIANT_TRUE;
+  focusedNodeIdLen = nodeIdLength;
+  memcpy(focusedNodeId, nodeId, static_cast<size_t>(nodeIdLength));
+  focusedNodeId[nodeIdLength] = 0;
+  HRESULT focusEventResult = UiaRaiseAutomationEvent(
+      static_cast<IRawElementProviderSimple *>(target), 20005);
+  HRESULT stateEventResult = UiaRaiseAutomationPropertyChangedEvent(
+      static_cast<IRawElementProviderSimple *>(target),
+      kMouiUiaHasKeyboardFocusPropertyId, oldValue, newValue);
+  target->Release();
+  if (FAILED(focusEventResult) || FAILED(stateEventResult)) {
+    char buffer[256];
+    snprintf(buffer, sizeof(buffer),
+             "provider-raised automation focus event failed "
+             "(focus HRESULT 0x%08lX, HasKeyboardFocus HRESULT 0x%08lX)",
+             static_cast<unsigned long>(focusEventResult),
+             static_cast<unsigned long>(stateEventResult));
+    recordReason(buffer);
+    return false;
+  }
   recordReason(
-      "focus request was validated, but this bounded UIA provider has no "
-      "attached host HWND and does not fabricate OS keyboard focus");
-  return false;
+      "validated focus raised provider automation focus-changed plus "
+      "HasKeyboardFocus false-to-true notifications for the Sun node; OS "
+      "keyboard focus is not observed");
+  return true;
 }
 
 void MouiUiaBridge::dispose() {
@@ -1207,6 +1270,7 @@ void MouiUiaBridge::dispose() {
   }
   engine = NULL;
   root = NULL;
+  hwnd = NULL;
   focusedNodeIdLen = 0;
   disposing = true;
   inDispose = true;
@@ -1326,6 +1390,32 @@ extern "C" int32_t moui_windows_a11y_native_publish(uint64_t handle) {
     return MOUI_A11Y_HOST_REJECTED;
   }
   return bridge->publishSnapshot() ? MOUI_A11Y_OK : MOUI_A11Y_HOST_REJECTED;
+}
+
+extern "C" int32_t moui_windows_a11y_native_attach_hwnd(uint64_t handle,
+                                                        uint64_t host_hwnd) {
+  MouiUiaBridge *bridge = moui_uia_find_bridge(handle);
+  if (bridge == NULL) {
+    return MOUI_A11Y_HOST_REJECTED;
+  }
+  HWND hwnd = reinterpret_cast<HWND>(static_cast<uintptr_t>(host_hwnd));
+  if (hwnd == NULL || !IsWindow(hwnd)) {
+    bridge->recordReason("host HWND attachment rejected: window handle is invalid");
+    return MOUI_A11Y_HOST_REJECTED;
+  }
+  bridge->hwnd = hwnd;
+  bridge->recordReason(
+      "bounded UIA provider root attached to a host HWND; OS keyboard focus "
+      "is not fabricated or observed");
+  return MOUI_A11Y_OK;
+}
+
+extern "C" int32_t moui_windows_a11y_native_root_ref_count(uint64_t handle) {
+  MouiUiaBridge *bridge = moui_uia_find_bridge(handle);
+  if (bridge == NULL || bridge->root == NULL) {
+    return 0;
+  }
+  return static_cast<int32_t>(bridge->root->CurrentRefCount());
 }
 
 extern "C" int32_t moui_windows_a11y_native_announce(

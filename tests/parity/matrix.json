@@ -54,7 +54,8 @@
         "gpu-proof-contract",
         "d3d12-proof",
         "d3d12-presentation-proof",
-        "gpu-presentation-contract"
+        "gpu-presentation-contract",
+        "sun-a11y-windows-delivered-events"
       ]
     },
     {
@@ -993,6 +994,12 @@
       "ref": "moui_sun_renderer/gpu_proof_contract/fixtures.mbt",
       "name": "bounded affine-transformed public DrawImage fixture draw_image_transform wired into Vulkan and GLES smoke with exact quadrant probes, clear outside pixel, counters, repeat pixels, and equal FNV-1a64 checksums",
       "note": "A fresh 2027-01-01 local Linux llvmpipe run observed draw_image_transform repeat-identically on Vulkan (21 features) and GLES (20 features) under offscreen-vulkan-proof-not-physical-desktop-L3 and offscreen-gles-not-physical-desktop-L3: 512 non-clear pixels, counters 1/1/5, and matching FNV-1a64 checksum 17444585789374368037, with exact red (28,18), green (28,26), blue (12,18), yellow (12,26), and clear outside (40,18) probes. Fresh wrapper report SHA-256 values were 4c2a66cbdf251f40dafdf253a70581f71b6ff9ce65087e14eaec7784cd1276d3 for Vulkan and 48de7138dee4692ac177475a55f32d7a20b57a13cc3b135a7f5590f588a6fb1e for GLES. This proves only one bounded affine-transformed public DrawImage fixture; D3D12 does not wire it, broader rotated/skewed/non-uniform transform parity, multi-image transformed frames, atlas/cache lifecycle, async delivery, full image parity, hardware GPU, and physical-desktop L3 remain unproved."
+    },
+    "sun-a11y-windows-delivered-events": {
+      "kind": "ci",
+      "ref": "scripts/windows-accessibility-events/windows-uia-delivery-probe.mjs",
+      "name": "Windows hosted-runner separate-client delivery of Sun UIA adapter notification and focus-state property events on a hidden host HWND, repeat-stable across two runs",
+      "note": "PR CI run 53141347713 (Windows job 164559586000, head 329f4503df231e621c77041ceaa758c46259f4f4, base acc9bb467b2064b569204d518ddd2aa26f5c18e0, artifact moui-sun-windows-accessibility-events-evidence 18402202000, size 973478 bytes, SHA-256 3cdeb719763d5e91d9bab055f822842ad369ecf4e5450d4b94fd8c6a9482fcb9) observed distinct host/client executables and PIDs, client attach via IUIAutomation::ElementFromHandle S_OK, host provider return key 0x0000000000010000 decimal 65536 with WM_GETOBJECT observed, client REGISTERED before actions, delivered notification event 20035 via IUIAutomationNotificationEventHandler::HandleNotificationEvent (sender root / MoUI Sun bounded UIA event host, kind 2 ActionCompleted, processing 2 All, display string MoUI Sun polite live-region announcement: Saved, activity id moui.sun.accessibility.Announcement, callback/sender S_OK), and focus-state property event 20004 via IUIAutomationPropertyChangedEventHandler::HandlePropertyChangedEvent (focus-target / Focus target, property 30008 HasKeyboardFocus, boolean true, callback/sender S_OK). Notification/focus-changed/focus-state callback counts were 1/0/1 with no callback or cleanup errors; one unrelated global focus 20005 callback from Text Area was a typed diagnostic excluded from Sun counts. Both independent double-run invocations are repeat-identical at 8909 normalized bytes with SHA-256 46efc3c969396491fe6cdec8a82c35d9f4c2011e6e35b1e82fb5d1a70d89f098 under boundary windows-hosted-runner-sun-uia-adapter-delivered-notification-focus-events-not-screen-reader-not-inspector-not-physical-desktop-L3; skip boundary windows-uia-adapter-delivered-events-not-observed-on-host. This is provider-raised automation notification/focus-state delivery on a hidden host HWND only, not OS keyboard focus, screen-reader delivery or certification, inspector observation, window presentation, physical-desktop L3, hardware GPU, accessibility parity, or promotion."
     }
   },
   "accessibilityEvidence": {
@@ -1008,7 +1015,8 @@
       "sun-a11y-hosts",
       "sun-a11y-host-proof",
       "sun-a11y-desktop-routes",
-      "sun-a11y-linux-native-events"
+      "sun-a11y-linux-native-events",
+      "sun-a11y-windows-delivered-events"
     ],
     "documentation": "docs/accessibility.md",
     "evidenceBoundary": "compile-link-and-deterministic-host-engine-plus-bounded-linux-native-adapter-event-delivery-not-native-runtime-inspector-or-screen-reader-not-physical-desktop-L3",
@@ -1042,7 +1050,8 @@
     "gaps": [
       "No platform accessibility-inspector or screen-reader interaction has been observed.",
       "No mobile accessibility bridges exist yet (iOS UIKit, Android accessibility APIs, HarmonyOS ArkUI).",
-      "Announcement and focus behavior beyond the bounded Linux native-adapter event delivery remains limited to what the desktop shims compiled/tested; screen-reader delivery, OS keyboard focus, inspector, physical-desktop L3, and accessibility parity remain unobserved."
+      "Announcement and focus behavior beyond the bounded Linux native-adapter event delivery remains limited to what the desktop shims compiled/tested; screen-reader delivery, OS keyboard focus, inspector, physical-desktop L3, and accessibility parity remain unobserved.",
+      "Windows delivered notification event 20035 and focus-state property event 20004 are bounded-observed from Sun's adapter to a separate UIA client on a hidden host HWND in PR CI run 53141347713, but OS keyboard focus, screen-reader delivery or certification, inspector observation, window presentation, physical-desktop L3, and other platform delivered announcement/focus behavior remain unobserved."
     ]
   },
   "imeEvidence": {
