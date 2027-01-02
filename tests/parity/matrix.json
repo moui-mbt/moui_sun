@@ -351,7 +351,7 @@
     "text-v3-bidi": {
       "kind": "test",
       "ref": "tests/text_v3/cases.mbt",
-      "name": "uba.nested.embeddings, uba.isolate.nested, uba.reorder.level_sample, bidi.brackets.nested_canonical, bidi.brackets.isolate, bidi.mirror.fd3e_exception, bidi.bd16.canonical.cross, bidi.bd16.bn_classes, bidi.lrm_rlm_alm.classes"
+      "name": "uba.nested.embeddings, uba.isolate.nested, uba.reorder.level_sample, bidi.brackets.nested_canonical, bidi.brackets.isolate, bidi.mirror.fd3e_exception, bidi.bd16.canonical.cross, bidi.bd16.bn_classes, bidi.lrm_rlm_alm.classes, bidi.brackets.canonical_equiv_open_2329_close_3009, bidi.brackets.canonical_equiv_open_3008_close_232a, bidi.brackets.bd16_stack_limit_63"
     },
     "text-v3-color": {
       "kind": "test",
@@ -361,7 +361,7 @@
     "text-v3-report": {
       "kind": "test",
       "ref": "tests/text_v3/main.mbt",
-      "name": "byte-identical JSON and Markdown reports with schemaVersion, totals, and 27 pass cases"
+      "name": "byte-identical JSON and Markdown reports with schemaVersion, totals, and 30 pass cases"
     },
     "text-v4-colr-glyph": {
       "kind": "test",
@@ -956,6 +956,12 @@
       "kind": "test",
       "ref": "tests/text_v5/main.mbt",
       "name": "byte-identical JSON and Markdown reports with schemaVersion, totals, and 18 pass cases"
+    },
+    "text-bidi-official-conformance": {
+      "kind": "test",
+      "ref": "tests/text_bidi_conformance/main.mbt",
+      "name": "official Unicode 16 BidiTest.txt 770241/770241 and BidiCharacterTest.txt 91707/91707 fixture conformance plus 1114112/1114112 class matches",
+      "boundary": "unicode-16-uax9-biditest-bidicharactertest-official-fixture-conformance-levels-reorder-base-class-not-multi-paragraph-not-l3-l4-graphics-not-full-text-parity"
     }
   },
   "accessibilityEvidence": {
@@ -2483,7 +2489,8 @@
             "text-v3-report",
             "text-v5-cliplist",
             "text-v5-malformed",
-            "text-v5-report"
+            "text-v5-report",
+            "text-bidi-official-conformance"
           ]
         },
         "ios": {
@@ -2511,7 +2518,8 @@
             "text-v3-report",
             "text-v5-cliplist",
             "text-v5-malformed",
-            "text-v5-report"
+            "text-v5-report",
+            "text-bidi-official-conformance"
           ]
         },
         "android": {
@@ -2544,7 +2552,8 @@
             "text-v3-report",
             "text-v5-cliplist",
             "text-v5-malformed",
-            "text-v5-report"
+            "text-v5-report",
+            "text-bidi-official-conformance"
           ]
         }
       }
@@ -2982,6 +2991,7 @@
             "text-v2-report",
             "text-v3-bidi",
             "text-v3-report",
+            "text-bidi-official-conformance",
             "sun-text-shaping-contract",
             "sun-text-shaping-scripted",
             "sun-text-shaping-macos"
@@ -3013,6 +3023,7 @@
             "text-v2-report",
             "text-v3-bidi",
             "text-v3-report",
+            "text-bidi-official-conformance",
             "sun-text-shaping-contract",
             "sun-text-shaping-scripted",
             "sun-text-shaping-windows"
@@ -3048,6 +3059,7 @@
             "text-v2-report",
             "text-v3-bidi",
             "text-v3-report",
+            "text-bidi-official-conformance",
             "sun-text-shaping-contract",
             "sun-text-shaping-scripted",
             "sun-text-shaping-linux"
@@ -3357,7 +3369,7 @@
       },
       {
         "id": "sun-text-v3",
-        "purpose": "Run deterministic bounded UBA level/isolate, level reorder, canonical bracket mirroring, BD16 canonical-equivalent bracket pairing, Unicode 16 BN/LRM/RLM/ALM classes, and bounded COLR v1 gradient/transform/fallback cases and emit byte-stable JSON and Markdown reports",
+        "purpose": "Run deterministic bounded UBA level/isolate, level reorder, canonical bracket mirroring, BD16 canonical-equivalence regression and 63-element stack-limit cases, Unicode 16 BN/LRM/RLM/ALM classes, and bounded COLR v1 gradient/transform/fallback cases and emit byte-stable JSON and Markdown reports",
         "platforms": [
           "linux",
           "macos",
@@ -3961,6 +3973,27 @@
         ],
         "default": false,
         "timeoutMs": 300000
+      },
+      {
+        "id": "sun-text-bidi-official-conformance",
+        "purpose": "Run the native official Unicode 16 BidiTest.txt and BidiCharacterTest.txt fixture executable twice through the fail-closed Node runner, validate fixture/provenance/table hashes and exact totals, and emit repeat-identical report/log/stdout evidence",
+        "platforms": [
+          "linux",
+          "macos",
+          "windows"
+        ],
+        "command": [
+          "node",
+          "scripts/text-bidi/run-conformance.mjs",
+          "--out-dir",
+          "artifacts/text-bidi-conformance"
+        ],
+        "default": false,
+        "timeoutMs": 900000,
+        "covers": [
+          "Text",
+          "TextShaping"
+        ]
       }
     ],
     "visual": {

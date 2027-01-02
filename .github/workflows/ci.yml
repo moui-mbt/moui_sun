@@ -426,6 +426,40 @@ jobs:
           moon run tests/text_v5 --target native -- --out artifacts/text-v5-repeat
           cmp artifacts/text-v5/report.json artifacts/text-v5-repeat/report.json
           cmp artifacts/text-v5/summary.md artifacts/text-v5-repeat/summary.md
+      - name: Test official Unicode 16 text bidi conformance package
+        shell: bash
+        timeout-minutes: 10
+        run: moon test tests/text_bidi_conformance --target native
+
+      - name: Run official Unicode 16 text bidi executable twice
+        shell: bash
+        timeout-minutes: 10
+        run: |
+          mkdir -p artifacts
+          moon run tests/text_bidi_conformance --target native > artifacts/text-bidi-native-run1.stdout.txt
+          moon run tests/text_bidi_conformance --target native > artifacts/text-bidi-native-run2.stdout.txt
+          cmp artifacts/text-bidi-native-run1.stdout.txt artifacts/text-bidi-native-run2.stdout.txt
+
+      - name: Check and test text-bidi Node generator and fail-closed runner
+        shell: bash
+        timeout-minutes: 10
+        run: |
+          for file in scripts/text-bidi/*.mjs; do node --check "$file"; done
+          node --test scripts/text-bidi/generate.test.mjs scripts/text-bidi/run-conformance.test.mjs
+
+      - name: Run official Unicode 16 text bidi conformance runner twice
+        shell: bash
+        timeout-minutes: 20
+        run: |
+          node scripts/text-bidi/run-conformance.mjs --out-dir artifacts/text-bidi-conformance
+          node scripts/text-bidi/run-conformance.mjs --out-dir artifacts/text-bidi-conformance-repeat
+          cmp artifacts/text-bidi-conformance/report.json artifacts/text-bidi-conformance-repeat/report.json
+          cmp artifacts/text-bidi-conformance/runner.log artifacts/text-bidi-conformance-repeat/runner.log
+          cmp artifacts/text-bidi-conformance/run-1.stdout.txt artifacts/text-bidi-conformance-repeat/run-1.stdout.txt
+          cmp artifacts/text-bidi-conformance/run-2.stdout.txt artifacts/text-bidi-conformance-repeat/run-2.stdout.txt
+          cmp artifacts/text-bidi-conformance/summary.txt artifacts/text-bidi-conformance-repeat/summary.txt
+          cmp artifacts/text-bidi-conformance/manifest.json artifacts/text-bidi-conformance-repeat/manifest.json
+          node scripts/text-bidi/validate-artifact.mjs artifacts/text-bidi-conformance artifacts/text-bidi-conformance-repeat
 
       - name: Test text shaping contracts and host wrappers
         shell: bash
@@ -633,6 +667,18 @@ jobs:
             MoUI-Sun/artifacts/gpu-presentation-linux/
             MoUI-Sun/artifacts/soak/
           if-no-files-found: warn
+
+      - name: Upload Linux official text bidi conformance evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: moui-sun-linux-text-bidi-conformance-evidence
+          path: |
+            MoUI-Sun/artifacts/text-bidi-conformance/
+            MoUI-Sun/artifacts/text-bidi-conformance-repeat/
+            MoUI-Sun/artifacts/text-bidi-native-run1.stdout.txt
+            MoUI-Sun/artifacts/text-bidi-native-run2.stdout.txt
+          if-no-files-found: error
 
       - name: Upload Linux accessibility host evidence
         if: ${{ always() }}

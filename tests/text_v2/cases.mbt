@@ -129,7 +129,7 @@ fn v2_add_bidi_visual_cases(cases : Array[TextV2Case]) -> Unit {
   )
 
   let mixed_text = "ABC \u{05D0}e\u{0301}\u{0627}\u{0645} 123"
-  let mixed_expected = "ABC \u{05D0}e\u{0301}\u{0645}\u{0627} 123"
+  let mixed_expected = "ABC \u{05D0}e\u{0301}123 \u{0645}\u{0627}"
   let mixed_plan = @sun_text.plan_bidi_runs(mixed_text)
   let mixed_visual = @sun_text.bidi_visual_text(mixed_text, mixed_plan)
   let mixed_ok = mixed_visual == mixed_expected &&

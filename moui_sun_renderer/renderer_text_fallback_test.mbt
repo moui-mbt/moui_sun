@@ -449,7 +449,7 @@ test "sun renderer text selection diagnostic observes rtl visual order" {
   )
   assert_true(diagnostic.bidi_visual_order_ready())
   assert_true(diagnostic.visual_order_differs())
-  inspect(diagnostic.visual_segment_count(), content="3")
+  inspect(diagnostic.visual_segment_count(), content="2")
   assert_true(diagnostic.bidi_visual_order_observed())
 }
 
@@ -482,12 +482,12 @@ test "sun renderer text visual order diagnostic records rtl metadata" {
     fail("expected Sun visual order diagnostic")
   }
   inspect(diagnostic.logical_text(), content="ABC \u{05D0}\u{05D1}\u{05D2} 123")
-  inspect(diagnostic.visual_text(), content="ABC \u{05D2}\u{05D1}\u{05D0} 123")
+  inspect(diagnostic.visual_text(), content="ABC 123 \u{05D2}\u{05D1}\u{05D0}")
   assert_true(diagnostic.bidi_visual_order_ready())
   assert_true(diagnostic.visual_order_differs())
   inspect(diagnostic.logical_cluster_count(), content="11")
   inspect(diagnostic.visual_cluster_count(), content="11")
-  inspect(diagnostic.segment_count(), content="3")
+  inspect(diagnostic.segment_count(), content="2")
   inspect(diagnostic.glyph_count(), content="11")
   assert_true(diagnostic.width() > 0.0)
 }

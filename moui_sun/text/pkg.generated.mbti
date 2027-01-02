@@ -11,6 +11,8 @@ pub fn bidi_bracket_entries() -> Array[(Int32, Int32, Int32)]
 
 pub fn bidi_class_label_for_codepoint(Int32) -> String
 
+pub fn bidi_conformance_scalar_resolution(String, TextDirection?) -> (TextDirection, Array[Int32], Array[Bool])
+
 pub fn bidi_mirror_codepoint(Int32) -> Int32
 
 pub fn bidi_mirror_entries() -> Array[(Int32, Int32)]

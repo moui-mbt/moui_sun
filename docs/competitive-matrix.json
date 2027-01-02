@@ -704,8 +704,11 @@
             "sun-text-shaping-scripted",
             "sun-text-shaping-linux",
             "sun-text-shaping-macos",
-            "sun-text-shaping-windows"
-          ]
+            "sun-text-shaping-windows",
+            "sun-text-v3-bd16",
+            "sun-text-bidi-official-conformance"
+          ],
+          "detail": "Fresh local double runs on 2027-01-01 over base acc9bb467b2064b569204d518ddd2aa26f5c18e0 observed text_conformance 33/33, text_v2 19/19, and text_v3 30/30 (22 bidi, 8 color) with byte-identical reports and summaries; report SHA-256 values are 78e86319aa7f589b3d267c636d3cdb4e50a3bcfcfea7d48acc041f5dd63f1e51, 3abbe892852dbb6e6ff0ed1117000c05b861f3d604aaa32ad1774be408f0ea0e, and 0882024643f205d578acff3cf813ab74772d7bd2648b519872a17b3ea52189f8. Canonical bracket normalization and normalized cross-pair comparison already existed at acc9bb4; the two canonical cross-pair cases are explicit regression coverage and pass on pre-change base. The newly implemented BD16 stack limit accepts 63 stacked openings and aborts on the 64th by clearing earlier pairs for that isolating run sequence, leaving neutral-rule resolution; the overflow fixture is newly discriminating and fails on pre-change base. Full non-BN UCD/UBA property tables, BN completeness, multi-paragraph base direction, full UBA resolution, full shaping/paragraph layout, physical-desktop L3, and full color-emoji parity remain unproved; TextShaping and EmojiText remain partial."
         },
         "accessibility": {
           "status": "partial",
@@ -1739,6 +1742,26 @@
       "testCount": "18/18; report and summary byte-identical across two runs; report SHA-256 a98407eb257ac5cac00d43a33e57b984d457dd5322e30c1ebf753ef1760154f6; summary SHA-256 87b4a5d9780e50a0fa378ef57c2b811618dd67d0454115c33b75fd4f495908cd",
       "boundary": "bounded-colr-v1-cliplist-clipbox-format1-static-observed-variation-format2-unsupported-not-full-colr-v1-not-full-emoji-not-shaping-parity-not-physical-desktop-L3",
       "supports": "Fresh-base CPU generated-fixture evidence over base acc9bb467b2064b569204d518ddd2aa26f5c18e0 that parses COLR v1 ClipList format 1 records and static ClipBox format 1 bounds, applies inclusive glyph-range clip boxes to the whole paint subtree, intersects them with PaintGlyph outlines, PaintTransform movement and outer frame clips, preserves exact integer and partial-pixel boundaries, leaves glyphs outside all ranges unchanged, and fails closed with typed errors for malformed tables and ClipBox format 2 variable bounds. ClipBox format 2 is unsupported and fail-closed; variation store/variable paints, PaintComposite, PaintColrGlyph reuse, composite-glyph clips, linear p2 rendering, exact two-circle radial interpolation, GPU color text, real-font color-glyph ink, full color-emoji shaping, full COLR v1 parity, cross-platform glyph-id identity, physical-desktop L3, timing, and capability promotion are not claimed."
+    },
+    "sun-text-v3-bd16": {
+      "sourceKind": "local",
+      "path": "tests/text_v3/cases.mbt",
+      "command": "moon run tests/text_v3 --target native -- --out artifacts/text-v3",
+      "test": "bidi.brackets.canonical_equiv_open_2329_close_3009, bidi.brackets.canonical_equiv_open_3008_close_232a, bidi.brackets.bd16_stack_limit_63",
+      "observedAt": "2027-01-01",
+      "testCount": "30/30 (22 bidi, 8 color); byte-identical reports and summaries across two local runs; report 14008 bytes, summary 12337 bytes",
+      "boundary": "bounded-uax9-cpu-deterministic-fixtures-not-full-uba-not-shaping-parity",
+      "supports": "Fresh local double runs on 2027-01-01 over base acc9bb467b2064b569204d518ddd2aa26f5c18e0 observed tests/text_conformance 33/33 with report SHA-256 78e86319aa7f589b3d267c636d3cdb4e50a3bcfcfea7d48acc041f5dd63f1e51, tests/text_v2 19/19 with report SHA-256 3abbe892852dbb6e6ff0ed1117000c05b861f3d604aaa32ad1774be408f0ea0e, and tests/text_v3 30/30 (22 bidi, 8 color) with report SHA-256 0882024643f205d578acff3cf813ab74772d7bd2648b519872a17b3ea52189f8 (14008 bytes) and summary SHA-256 3418e2d70185423336e6b6ecb353261c8b904ef22104cdb098a87df314a52b0b (12337 bytes). The two canonical cross-pair cases observe levels [1,2,2,2,2,1], directions [1,0,0,0,0,1], six false mirror flags, and visuals בA〈B〉א and בA〈B〉א; normalization and normalized close matching already existed at acc9bb4, so these cases are explicit regression coverage and pass on pre-change base. The stack-limit case accepts 63 openings and pair/resolve coverage, while 64 openings abort BD16, clear an earlier canonical pair, and leave brackets to neutral rules (prefix closing level 1/RTL/mirrored, 64th opening level 2/LTR/unmirrored, closing level 1/RTL/mirrored, unlimitedDiffers=true); it is newly discriminating and fails on pre-change base. This is bounded CPU deterministic UAX #9 evidence on the first paragraph only, not full UBA, full non-BN UCD property tables, complete BN handling, multi-paragraph base direction, shaping parity, physical-desktop L3, gate pass, or capability promotion."
+    },
+    "sun-text-bidi-official-conformance": {
+      "sourceKind": "local",
+      "path": "tests/text_bidi_conformance/main.mbt",
+      "command": "moon run tests/text_bidi_conformance --target native",
+      "test": "official Unicode 16 BidiTest.txt and BidiCharacterTest.txt fixture conformance",
+      "observedAt": "2027-01-02",
+      "testCount": "BidiTest 770241/770241, BidiCharacterTest 91707/91707, DerivedBidiClass 1114112/1114112 with zero mismatches, 128 brackets, 428 mirrors, 32 BN ranges/4016 codepoints, repeat-identical native stdout, artifact report e188fd5110ef3bbbeeb8180cca9ccbe476cb7e58bd3f45c49df089dee68f377d",
+      "boundary": "unicode-16-uax9-biditest-bidicharactertest-official-fixture-conformance-levels-reorder-base-class-not-multi-paragraph-not-l3-l4-graphics-not-full-text-parity",
+      "supports": "Local double run on 2027-01-02 over base acc9bb467b2064b569204d518ddd2aa26f5c18e0 passed official Unicode 16 BidiTest.txt 770241/770241 and BidiCharacterTest.txt 91707/91707 expanded cases with zero failures and FNV-1a64 checksum 62a9f7d6d67bd39e. The generated table matched 1114112/1114112 DerivedBidiClass codepoints with zero mismatches across 1239 ranges, and carries 128 BidiBrackets rows, 428 BidiMirroring rows, and 32 merged BN ranges covering 4016 codepoints. The fail-closed Node runner executed the native executable twice, produced byte-identical stdout with SHA-256 66b9086c8602841149ee497a786cd1c5b6c77db8d58b13addb2ba3c03857ac3e and repeat-identical report/summary/manifest/log files; provenance SHA-256 is 5d61f70f8b45144d398f41df0be2ab4b9c975a3422f733540da15c65d29ca190. This is single-paragraph, single-line fixture levels/reordering/base/class evidence through L2 only, not multi-paragraph P1-P3, X5a-X5c/X6a-X6b overflow edges, L3/L4 glyph rendering, shaping/paragraph layout, COLR/emoji, host glyph identity, ICU/HarfBuzz parity, physical-desktop L3, timing, gate pass, promotion, or competitor parity."
     }
   }
 }

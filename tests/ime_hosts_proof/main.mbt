@@ -154,8 +154,8 @@ fn proof_caret_selection_expected() -> String {
 ///|
 fn proof_grapheme_bidi_expected() -> String {
   "rev=0>active=false>committed=a\u{1F469}\u{200D}\u{1F469}\u{200D}\u{1F467}\u{200D}\u{1F466}b>display=a\u{1F469}\u{200D}\u{1F469}\u{200D}\u{1F467}\u{200D}\u{1F466}b>caret=1>selection=1-12>target=1-12>range=1-1>preedit=0>segments=0>caretIn=none>anchor=absent>visualCaret=1>visualSelection=1-1" +
-  ">rev=0>active=false>committed=ABC \u{05D0}e\u{0301}\u{0627}\u{0645} 123>display=ABC \u{05D0}e\u{0301}\u{0627}\u{0645} 123>caret=8>selection=7-9>target=7-9>range=8-8>preedit=0>segments=0>caretIn=none>anchor=absent>visualCaret=6>visualSelection=6-7" +
-  ">ABC \u{05D0}e\u{0301}\u{0645}\u{0627} 123"
+  ">rev=0>active=false>committed=ABC \u{05D0}e\u{0301}\u{0627}\u{0645} 123>display=ABC \u{05D0}e\u{0301}\u{0627}\u{0645} 123>caret=8>selection=7-9>target=7-9>range=8-8>preedit=0>segments=0>caretIn=none>anchor=absent>visualCaret=10>visualSelection=10-11" +
+  ">ABC \u{05D0}e\u{0301}123 \u{0645}\u{0627}"
 }
 
 ///|

@@ -24,8 +24,8 @@ not change the existing release or visual gate.
   `--renderer skia`.
 - The `tests/parity/lib/` modules contain the matrix parser, report aggregator,
   runner, and baseline helpers exercised by the Node unit tests.
-- `tests/text_conformance`, `tests/text_v2`, `tests/text_v3`, and
-  `tests/text_v5` are the four executable text evidence suites.
+- `tests/text_conformance`, `tests/text_v2`, `tests/text_v3`, `tests/text_v4`,
+  and `tests/text_v5` are the five executable text evidence suites.
   `tests/text_conformance` covers CJK, emoji
   clusters, bidi runs, combining marks, line breaking, and font fallback with
   generated in-memory faces. `tests/text_v2` covers the shared bidi plan and
@@ -34,19 +34,48 @@ not change the existing release or visual gate.
   compositing, malformed/absent monochrome fallback, color diagnostics, and
   pixel determinism. `tests/text_v3` covers a bounded UAX #9 embedding,
   override, and isolate level subset, level-aware reordering, canonical
-  paired-bracket and glyph mirroring, renderer caret consumption, and bounded
-  COLR v1 solids, gradients, layer lists, glyph clips, transforms, foreground
-  paint, alpha, and malformed fallback. `tests/text_v5` covers bounded COLR v1
-  ClipList format 1 and static ClipBox format 1 clipping, inclusive glyph
-  ranges, intersection with PaintGlyph outlines, PaintTransform movement, and
-  outer frame clips, boundary pixels, outside-range behavior, and typed
-  fail-closed malformed/format-2 cases. Each suite writes byte-stable JSON and
-  Markdown reports; Linux CI runs all four suites twice and byte-compares the
-  reports. The separate `tests/text_shaping` suite writes 16 deterministic
+  paired-bracket and glyph mirroring, BD16 canonical-equivalence regression
+  fixtures and the 63-element stack limit with fail-closed empty pairing on
+  overflow, Unicode 16 BN/LRM/RLM/ALM classes, renderer caret consumption, and
+  bounded COLR v1 solids, gradients, layer lists, glyph clips, transforms,
+  foreground paint, alpha, and malformed fallback. `tests/text_v4` covers
+  bounded COLR v1 `PaintColrGlyph` format 11 reuse and `PaintComposite` format
+  32 Porter-Duff modes 0..12 including `COMPOSITE_PLUS`, ordered
+  backdrop/source evaluation, inherited clips and transforms, nested layer
+  z-order, malformed/cycle/depth/invalid-offset failures, unsupported modes
+  13..27 fail-closed monochrome fallback, and repeat-identical pixels and
+  reports. `tests/text_v5` covers bounded COLR v1 ClipList format 1 and static
+  ClipBox format 1 clipping, inclusive glyph ranges, intersection with
+  PaintGlyph outlines, PaintTransform movement, and outer frame clips,
+  boundary pixels, outside-range behavior, and typed fail-closed
+  malformed/format-2 cases. Each suite writes byte-stable JSON and Markdown
+  reports; Linux CI runs all five suites twice and byte-compares the reports.
+  The separate `tests/text_shaping` suite writes 16 deterministic
   scripted shaping-contract cases, while matching-host proof scripts link only
   system HarfBuzz, CoreText, or DirectWrite and validate native report
   structure and observed metadata. See `docs/text-conformance.md` for the
   commands, schemas, fixture policy, and remaining gaps.
+
+The official Unicode 16.0.0 fixture executable `tests/text_bidi_conformance`
+adds bounded single-paragraph, single-line UAX #9 evidence: `BidiTest.txt`
+770,241/770,241 expanded cases and `BidiCharacterTest.txt` 91,707/91,707
+cases pass with zero failures, result checksum `62a9f7d6d67bd39e`, and
+repeat-identical native stdout. The generated table covers 1,114,112
+DerivedBidiClass codepoints (0 mismatches, 1,239 ranges), 128 brackets, 428
+mirrors, and 32 merged BN ranges (4,016 codepoints); provenance and derived
+fixture SHA-256 values are in `scripts/text-bidi/unicode-provenance.json`.
+Local double-run artifact report SHA-256 is
+`e188fd5110ef3bbbeeb8180cca9ccbe476cb7e58bd3f45c49df089dee68f377d`,
+summary SHA-256 is
+`0bd7544b292f58c4d53c544a81342e195d3803d2f7991d1727296e91e9c9cb75`, and
+the generated table SHA-256 is
+`00d717bb8d20b5a473daf427b019ea64c8b19f985c22e306b2a03c086be9cdbf`.
+Linux CI runs the native executable twice, the fail-closed Node runner twice,
+and the artifact validator, and uploads
+`moui-sun-linux-text-bidi-conformance-evidence`. This is fixture conformance
+through L2 only, not full UBA, multi-paragraph P1-P3, overflow-edge, L3/L4
+glyph rendering, shaping/paragraph layout, COLR/emoji, host-glyph identity,
+ICU/HarfBuzz parity, physical-desktop L3, timing, or competitor parity.
 
 The checked-in capability list is the provider catalog at
 `checks/capabilities.json`, which is itself checked against
@@ -1184,8 +1213,11 @@ Every cell must have one of these statuses:
   bounded COLR v1 paint paths and static ClipBox format 1 clipped paths; the
   separate shaping contract and desktop
   system-font bridges prove only the portable shaped-run protocol and
-  host-local HarfBuzz/CoreText/DirectWrite fixture subsets, not full shaping,
-  cross-platform glyph-id identity, or the color-emoji contract.
+  host-local HarfBuzz/CoreText/DirectWrite fixture subsets. The official
+  Unicode 16 BT/BC executable additionally proves single-paragraph fixture
+  levels/reordering/base/class through L2; it does not prove full UBA,
+  multi-paragraph P1-P3, L3/L4 glyph display, full shaping, cross-platform
+  glyph-id identity, or the color-emoji contract.
 - `missing`: the capability is not implemented on that platform route.
 - `not-applicable`: the capability does not apply to that platform route.
 - `unknown`: there is no platform-specific evidence either way. This is never
@@ -1500,11 +1532,19 @@ adds only the bounded simulator capability proof, strict parity validation for
 an executed report, and an explicit `SKIP:` report when simulator
 prerequisites are unavailable; the macOS and HarmonyOS jobs keep their existing
 routes and none of those jobs is changed by the GLES or D3D12 backends.
-The Linux job runs `tests/text_conformance`, `tests/text_v2`, `tests/text_v3`,
-and `tests/text_v5` twice and requires each suite's `report.json` and
-`summary.md` to be byte-identical across the two runs; the v5 primary and
-repeat artifact directories are also uploaded as dedicated
-`moui-sun-text-v5-evidence`.
+The Linux job runs `tests/text_conformance`, `tests/text_v2`, and
+`tests/text_v3` twice and requires each suite's `report.json` and `summary.md`
+to be byte-identical across the two runs; `tests/text_v4` and `tests/text_v5`
+are also run twice with the same byte-compare requirement, and all text
+artifact directories are uploaded with the Linux behavior evidence. The v4
+and v5 primary and repeat artifact directories are also uploaded as dedicated
+`moui-sun-text-v4-evidence` and `moui-sun-text-v5-evidence`.
+The Linux job also runs `tests/text_bidi_conformance` twice, compares the
+direct native stdout files, runs `scripts/text-bidi/run-conformance.mjs` twice,
+compares report/log/stdout repeat files, validates both artifact directories
+with `scripts/text-bidi/validate-artifact.mjs`, and uploads the official
+Unicode 16 bidi evidence as
+`moui-sun-linux-text-bidi-conformance-evidence`.
 The Linux, macOS, and Windows jobs also run the shaping contract and
 checked-in desktop host-wrapper tests, execute the scripted shaping report
 twice, and run their matching native bridge proof (Linux installs system

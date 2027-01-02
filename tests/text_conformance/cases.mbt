@@ -421,8 +421,7 @@ fn bidi_conformance_bn_ranges() -> Array[(Int32, Int32)] {
     (0x00AD, 0x00AD),
     (0x180E, 0x180E),
     (0x200B, 0x200D),
-    (0x2060, 0x2064),
-    (0x2065, 0x2065),
+    (0x2060, 0x2065),
     (0x206A, 0x206F),
     (0xFDD0, 0xFDEF),
     (0xFEFF, 0xFEFF),
@@ -442,11 +441,7 @@ fn bidi_conformance_bn_ranges() -> Array[(Int32, Int32)] {
     (0xAFFFE, 0xAFFFF),
     (0xBFFFE, 0xBFFFF),
     (0xCFFFE, 0xCFFFF),
-    (0xDFFFE, 0xE0000),
-    (0xE0001, 0xE0001),
-    (0xE0002, 0xE001F),
-    (0xE0020, 0xE007F),
-    (0xE0080, 0xE00FF),
+    (0xDFFFE, 0xE00FF),
     (0xE01F0, 0xE0FFF),
     (0xEFFFE, 0xEFFFF),
     (0xFFFFE, 0xFFFFF),
@@ -540,12 +535,12 @@ fn suite_add_bd16_canonical_case(cases : Array[ConformanceCase]) -> Unit {
   let inverse_mismatch_plan = @text.plan_bidi_runs(inverse_mismatch)
   let trailing_close_plan = @text.plan_bidi_runs(trailing_close)
 
-  let nested_levels : Array[Int32] = [0, 0, 1, 1, 1, 0, 0, 0, 1]
-  let nested_directions : Array[Int32] = [0, 0, 1, 1, 1, 0, 0, 0, 1]
+  let nested_levels : Array[Int32] = [0, 0, 1, 0, 1, 0, 0, 0, 0]
+  let nested_directions : Array[Int32] = [0, 0, 1, 0, 1, 0, 0, 0, 0]
   let nested_mirrors : Array[Bool] = [
-    false, false, false, true, false, false, false, false, true,
+    false, false, false, false, false, false, false, false, false,
   ]
-  let nested_visual = "AB\u{05D1}\u{3009}\u{05D3}\u{2329}A\u{232A}\u{3008}"
+  let nested_visual = "AB\u{05D3}\u{3008}\u{05D1}\u{2329}A\u{232A}\u{3009}"
   let nested_levels_observed = bidi_conformance_levels(nested, nested_plan)
   let nested_directions_observed = bidi_conformance_directions(
     nested, nested_plan,
@@ -768,7 +763,8 @@ fn suite_add_bidi_bn_case(cases : Array[ConformanceCase]) -> Unit {
     implicit_plan.get_resolved_direction_for_source(3) ==
     @text.TextDirection::left_to_right()
 
-  let ok = codepoint_count == 4016 &&
+  let ok = ranges.length() == 32 &&
+    codepoint_count == 4016 &&
     all_bn &&
     all_removed &&
     all_zero_levels &&
@@ -923,14 +919,14 @@ fn run_bidi_cases(cases : Array[ConformanceCase]) -> Unit {
     "bidi.visual.latin_hebrew",
     "bidi",
     text,
-    "visual order is ABC, reversed Hebrew, then 123",
+    "UBA L2 visual order places the level-2 digits before the reversed level-1 Hebrew run",
     "runs=" +
     visual_run_debug(plan) +
     " visual=\"" +
     @text.bidi_visual_text(text, plan) +
     "\"",
     plan.run_count() == 3 &&
-    @text.bidi_visual_text(text, plan) == "ABC \u{05D2}\u{05D1}\u{05D0} 123",
+    @text.bidi_visual_text(text, plan) == "ABC 123 \u{05D2}\u{05D1}\u{05D0}",
   )
 
   let rtl = "\u{05D0}\u{05D1}\u{05D2} 123"
