@@ -22,8 +22,8 @@ the code is portable:
 | `moui_sun_renderer` | root package `native`; module `+native+wasm-gc` | Native MoUI provider |
 | `moui_sun_renderer/metal` | `native` | Internal Metal backend |
 | `moui_sun_renderer/web` | `wasm-gc` | Canvas2D `HostSurface` and CPU provider |
-| `moui_sun_renderer/web/webgpu` | `wasm-gc` | Bounded Sun-owned WebGPU geometry session, scalar bridge, and platform adapter |
-| `moui_sun_renderer/web/webgpu/contract` | `+native+wasm-gc` | Bounded WebGPU geometry subset scene contract, validation, encoding, CPU reference, and parity |
+| `moui_sun_renderer/web/webgpu` | `wasm-gc` | Bounded Sun-owned WebGPU geometry/image-draw sessions, scalar bridge, and platform adapters |
+| `moui_sun_renderer/web/webgpu/contract` | `+native+wasm-gc` | Bounded WebGPU geometry/image-draw subset scene contract, validation, encoding, CPU reference, and parity |
 
 `moui_sun_renderer/moon.mod` declares `supported_targets = "+native+wasm-gc"`
 while the root provider package remains native-only. This keeps the native
@@ -113,8 +113,11 @@ geometry pipeline draws MoonBit-encoded vertex/index buffers on the browser
 WebGPU platform, the offscreen readback is checked against the Sun CPU
 reference, and mapped GPU-rendered pixels present through the real DOM Canvas2D
 host. Unsupported scenes and any platform failure fail closed to the existing
-`WebHostSurface` Canvas2D route. Full Sun WebGPU renderer/host surface,
-swapchain, and GPU geometry rasterization beyond this bounded subset remain
+`WebHostSurface` Canvas2D route. A second bounded slice extends the same
+Sun-owned route with one axis-aligned 16x16 RGBA8 texture image draw over the
+fixed background, retaining the legacy geometry fixture and evidence as a
+separate baseline. Full Sun WebGPU renderer/host surface, swapchain, and GPU
+rasterization beyond these bounded geometry and image-draw subsets remain
 unimplemented; there is no third-party graphics library or Skia dependency in
 this route, and Canvas2D stays the default production presentation route and
 fallback. The bounded browser-platform capability probe described below
@@ -122,7 +125,7 @@ fallback. The bounded browser-platform capability probe described below
 readback), its `GPUQueue.writeBuffer` transfer helper, and the bounded Sun
 CPU-frame WebGPU presentation/readback probe remain separate test-only
 observations; the CPU-frame presentation probe uploads a Sun CPU-rendered frame
-and is not the geometry slice.
+and is not the geometry or image-draw slice.
 
 ### `GPUQueue.writeBuffer` transfer helper (bounded, fail-closed)
 
@@ -226,8 +229,9 @@ shader pipeline, offscreen render, and readback observation on headless
 software Chromium (SwiftShader/Vulkan) on this shared, busy host. It is not
 hardware-GPU, physical-browser L3, quiet-host, performance, paired-timing,
 gate-pass, or capability-promotion evidence; it does not establish the Sun
-geometry slice, and full Sun WebGPU renderer/host surface and GPU geometry
-rasterization beyond the bounded geometry section remain unimplemented.
+geometry or image-draw slices, and full Sun WebGPU renderer/host surface and
+GPU rasterization beyond the bounded geometry and image-draw sections remain
+unimplemented.
 Earlier local trials on 2026-12-28 with
 Chrome for Testing `161.0.8219.4` and Google Chrome `159.0.8154.112` returned
 `null` from `requestAdapter()` for both preferences and remain historical
@@ -359,9 +363,14 @@ route selection, CPU-reference/parity checks, and fallback decisions:
 - The public subset is a fixed opaque background with `FillSolidRect` and
   `FillLinearGradientRect` commands. Scenes are bounded to 256x256, a multiple
   of 64 pixels wide, 16 commands, opaque RGBA8 colours, in-bounds positive
-  rectangles, and non-degenerate in-bounds two-stop linear gradients. Rounded
-  rectangles, paths, text, images, transforms, layers, filters, clips, and
-  strokes are explicit unsupported commands and take the Canvas2D fallback.
+  rectangles, and non-degenerate in-bounds two-stop linear gradients. The
+  bounded image-draw subset is one standalone axis-aligned `DrawImage` command
+  over the fixed background whose rectangle is in bounds and whose texture is
+  a deterministic 16x16 fully opaque RGBA8 image; image and geometry commands
+  cannot be mixed, and only one image draw is accepted. Rounded rectangles,
+  paths, text, transforms, layers, filters, clips, strokes, and images outside
+  this bounded opaque 16x16 scene are explicit unsupported commands and take
+  the Canvas2D fallback.
 - MoonBit encodes each rectangle as four 64-byte vertices laid out in NDC plus
   colour, gradient origin/direction/length-squared, and mode scalars, with
   two triangles per rectangle as `uint32` indices. `sun_webgpu` crosses only
@@ -378,11 +387,26 @@ route selection, CPU-reference/parity checks, and fallback decisions:
   `MAP_READ` readback buffer, `mapAsync`/mapped-range readback, and DOM Canvas2D
   presentation. It never uploads a Sun CPU-rendered RGBA frame as an input
   texture and never runs a fullscreen copy/`textureLoad` shader for this route.
+  JavaScript `moui_sun_renderer/web/webgpu/image-platform.js` owns the separate
+  image-draw platform calls: it creates the 16x16 `rgba8unorm` input texture,
+  uploads the MoonBit-encoded texture through `queue.writeTexture` with
+  256-byte padded rows over 16 rows, creates a nearest-filter clamp-to-edge
+  sampler and bind group, builds 64-byte stride-16 vertex and 24-byte `uint32`
+  index buffers, creates the WGSL image pipeline, executes one indexed image
+  draw into the offscreen target, copies and maps 12288 bytes, and presents
+  through DOM Canvas2D. It does not use the CPU-frame upload path or a
+  fullscreen `textureLoad` copy.
 - MoonBit renders the same subset through the shared `@sun_renderer` CPU core
   as the reference, computes FNV-1a64 over the 64x48 RGBA frame, classifies
   background/opaque/gradient pixels and seven probes, checks readback byte
   count and pixel parity, and rejects any mismatch. The 64x48 frame has 3072
   pixels / 12288 RGBA bytes and 256-byte rows.
+- MoonBit renders the standalone image scene through the shared `@sun_renderer`
+  CPU core, computes the same FNV-1a64 checksum, classifies background and
+  image pixels, checks nine probes at corners, edges, center, and interior, and
+  checks the encoded 16x16 RGBA8 texture upload bytes and exact per-channel
+  parity between the CPU reference and 12288-byte readback. Background pixels must match exactly, image pixels must
+  match exactly with max channel delta 0, and all probes must match.
 - Fail-closed stages are numbered and reported exactly: `navigator.gpu` (1),
   `requestAdapter` (2), `requestDevice` (3), `queue` (4), `buffer` (5),
   `texture` (6), `shader` (7), `pipeline` (8), `draw` (9), `copy` (10),
@@ -395,7 +419,10 @@ route selection, CPU-reference/parity checks, and fallback decisions:
   recorded; a fallback presentation failure is retained as
   `fallbackPresent`/failed and never reported as a GPU pass. Only a fully
   executed WebGPU geometry draw/copy/readback/checksum/present sequence reports
-  WebGPU passed.
+  WebGPU passed. The image path retains those stages and adds exact
+  `textureUpload` (19), `sampler` (20), `bindGroup` (21), and `imageDraw` (22)
+  fail-closed stages; missing upload/sampler/bind-group/image-draw evidence,
+  wrong counters, CPU-frame uploads, or mismatched pixels fail closed.
 
 Deterministic Node tests cover the scalar bridge, subset decisions, buffer
 layout, CPU-reference/checksum/parity, present counters, and every fail-closed
@@ -441,23 +468,79 @@ two-stop linear-gradient rectangle geometry route on the reported headless
 SwiftShader software adapter, with readback/presentation through a real DOM
 Canvas2D context. It does not establish hardware GPU, physical-browser L3,
 presentMs, timing, performance, a full Sun WebGPU renderer/host surface,
-rounded rectangles or paths/text/images/layers/transforms/filters/clips/strokes,
-parity beyond the recorded subset, an ADR 0084 gate pass, competitor parity, or
-superiority under boundary
+rounded rectangles or paths/text/layers/transforms/filters/clips/strokes, images
+outside the separate bounded image-draw observation, parity beyond the recorded
+subset, an ADR 0084 gate pass, competitor parity, or superiority under boundary
 `webgpu-swiftshader-software-adapter-sun-geometry-rect-linear-gradient-not-hardware-gpu-not-physical-browser-L3-not-full-renderer-not-timing`.
 The Canvas2D route remains the production default and fallback.
+
+On 2027-01-02, Linux Sun lab CI run `53258102819` job `164930674736` passed at
+code head `23b57885d823bc22d3698c64e98f3fe409ae7f37` over verified base
+`acc9bb467b2064b569204d518ddd2aa26f5c18e0`, repeating the image-draw probe
+twice. Both runs used headless Google Chrome `158.0.8127.88` over CDP with the
+required SwiftShader/Vulkan flags and no `--disable-gpu`, and reported a
+fallback adapter (`vendor: google`, `architecture: swiftshader`,
+`isFallbackAdapter: true`, 21 features, 31 limits). The 64x48 scene
+(3072 pixels / 12288 bytes, 256-byte rows) rendered one axis-aligned 16x16
+textured quad at `(16,12)` over clear `[248,250,252,255]`. The deterministic
+16x16 `rgba8unorm` source is 1024 bytes and was uploaded in padded form as 4096
+bytes with 256-byte rows over 16 rows using one `queue.writeTexture`/texture
+upload (CPU-frame uploads 0), bound to one nearest-filter clamp-to-edge sampler
+and bind group. The checked-in WGSL image pipeline has `vertex_main` /
+`fragment_main`, one `textureSampleLevel` call, no fullscreen quad, and no
+CPU-frame texture upload. It consumed a 64-byte stride-16 vertex buffer and
+24-byte `uint32` index buffer, executed one indexed image draw
+(`{firstIndex:0,indexCount:6}`), copied with 256-byte rows / 48 rows, and mapped
+12288 bytes. CPU reference, mapped readback, and DOM Canvas2D readback
+checksums are all `15469735122773431621`, byte-identical; observed non-clear
+and image pixel counts are 256/256, background and image parity are exact with
+max channel delta 0, and all nine probes match. Counters record 3 buffers, 2
+writes, 2 textures, 1 sampler, 1 bind group, 1 shader, 1 pipeline, 1 render
+pass, 1 draw/image draw, 1 copy, 1 map, 1 submitted command buffer, 1 present,
+1 texture upload, and 0 CPU-frame uploads, followed by cleanup of 3 buffers,
+2 textures, and 1 device with no warnings. Both reports validate as `passed`
+and match except `generatedAt`, `browser.remoteDebuggingPort`, and optional
+`browser.diagnostics`/`stdout`/`stderr`; their checked-in summaries are
+byte-identical and the CI artifact
+`moui-sun-wasm-webgpu-image-evidence` (ID `18449337758`, size `26618`, digest
+`sha256:77eb865675c7e75a5af0edd5a14dc00310876185879a2e2ba25f0e74f395eede`)
+matches the local ZIP SHA-256. The host is shared, busy, and has no hardware
+GPU; no timing was measured. An earlier run `53256502548` at code head
+`df7ec05c2af199d90d5164ea89b76eac3cf65e39` had its Android job end `cancelled`
+when a newer push applied job concurrency; it is not used as passed CI
+evidence.
+
+This image-draw observation proves only the bounded 64x48 axis-aligned
+texture-sampled image scene on the reported headless SwiftShader software
+adapter, with readback/presentation through a real DOM Canvas2D context. It
+does not establish transforms, clips, rounded rectangles, strokes, paths,
+text, emoji/color fonts, atlas/cache lifecycle, async decode, animation,
+layers, filters, hardware GPU, physical-browser L3, presentMs/timing,
+performance, a full Sun WebGPU renderer/host surface or swapchain, parity
+beyond this recorded subset, competitor parity, superiority, promotion,
+release approval, or an ADR 0084 gate pass under boundary
+`webgpu-swiftshader-software-adapter-sun-geometry-image-draw-not-hardware-gpu-not-physical-browser-L3-not-full-renderer-not-timing`.
+The legacy geometry baseline checksum `11816418221334217621` and its
+2027-01-01 evidence remain byte-intact; Canvas2D remains the production default
+and fallback for all unsupported scenes.
 
 ```sh
 node --test tests/wasm_webgpu_geometry_probe/contract.test.mjs
 node --test tests/wasm_webgpu_geometry_probe/wasm-harness.test.mjs
 node --test tools/validate-wasm-webgpu-geometry-report.test.mjs
 node --test scripts/run-wasm-webgpu-geometry-probe.test.mjs
+node --test tests/wasm_webgpu_geometry_probe/image-wasm-harness.test.mjs
+node --test tools/validate-wasm-webgpu-image-report.test.mjs
+node --test scripts/run-wasm-webgpu-image-probe.test.mjs
 moon check moui_sun_renderer/web/webgpu moui_sun_renderer/web/webgpu/contract tests/wasm_webgpu_geometry_probe --target wasm-gc
 moon test moui_sun_renderer/web/webgpu/contract --target wasm-gc
 moon test moui_sun_renderer/web/webgpu/contract --target native
 node scripts/run-wasm-webgpu-geometry-probe.mjs
 node tools/validate-wasm-webgpu-geometry-report.mjs artifacts/wasm-webgpu-geometry-probe/report.json
 node tools/validate-wasm-webgpu-geometry-report.mjs artifacts/wasm-webgpu-geometry-probe/run1/report.json --repeat artifacts/wasm-webgpu-geometry-probe/run2/report.json
+node scripts/run-wasm-webgpu-image-probe.mjs
+node tools/validate-wasm-webgpu-image-report.mjs artifacts/wasm-webgpu-image-probe/report.json
+node tools/validate-wasm-webgpu-image-report.mjs artifacts/wasm-webgpu-image-probe/run1/report.json --repeat artifacts/wasm-webgpu-image-probe/run2/report.json
 ```
 
 ## Build and run
@@ -552,7 +635,8 @@ node --test scripts/run-wasm-browser-smoke.test.mjs
 | WebGPU adapter/writeBuffer/shader/readback probe (headless Chrome) | observed in bounded headless software Chromium | two Chromium `161.0.8219.4` runs on 2026-12-30 (`SwiftShader/Vulkan`) passed with adapter, device, queue `writeBuffer`, shader pipeline, and 4x4 red readback evidence; boundary `webgpu-headless-swiftshader-vulkan-software-adapter-not-hardware-gpu-not-physical-browser-L3`; 2026-12-28 null-adapter trials remain historical absence evidence, and an ordinary no-browser `PATH` still records explicit `skipped` |
 | WebGPU presentation/readback probe for the Sun CPU frame (test-only) | observed in bounded headless software Chromium | two Chromium `161.0.8219.4` runs on 2026-12-31 passed with the real DOM Canvas2D Sun frame (96x64, 6144 pixels / 24576 unpadded bytes), 384->512 padded `writeTexture` upload, compiled WGSL `textureLoad` fullscreen quad, offscreen `rgba8unorm` render/copy, and 24576-byte readback checksum `2412021406753178770` byte-identical to the CPU frame; boundary `webgpu-presentation-headless-swiftshader-vulkan-software-adapter-sun-wasm-cpu-frame-not-hardware-gpu-not-physical-browser-L3-not-full-webgpu-renderer`; honest no-browser `PATH` still records explicit `skipped` |
 | Bounded Sun-owned WebGPU geometry slice (opaque rect + linear gradient) | implemented and observed in bounded headless software Chromium | `moui_sun_renderer/web/webgpu` validates/encodes/decides/checks parity in MoonBit and draws two indexed geometry quads through a checked-in WGSL pipeline; local two-run Chromium `161.0.8219.4` evidence on 2027-01-01 against base `acc9bb467b2064b569204d518ddd2aa26f5c18e0` observed SwiftShader adapter, 64x48 / 3072 pixels / 12288 bytes, checksum `11816418221334217621` byte-identical across CPU reference/GPU readback/DOM Canvas2D, gradient exact max delta 0, 2 indexed draws, 1 copy, 1 present, 0 texture uploads, and cleanup under boundary `webgpu-swiftshader-software-adapter-sun-geometry-rect-linear-gradient-not-hardware-gpu-not-physical-browser-L3-not-full-renderer-not-timing`; honest no-browser `PATH` records explicit `skipped`; fake-GPU Node tests are contract evidence only |
-| Full Sun WebGPU renderer/host surface and GPU geometry rasterization beyond the bounded rect/gradient slice | not implemented | no production WebGPU host surface, swapchain, full renderer, or GPU Sun scene route beyond `FillSolidRect`/`FillLinearGradientRect` exists; rounded rectangles, paths, text, images, layers, transforms, filters, clips, and strokes are explicitly unsupported and fall back to Canvas2D; the bounded CPU-frame presentation probe is test-only and uploads a Sun CPU-rendered frame, and Canvas2D remains the default production presentation route and fallback |
+| Bounded Sun-owned WebGPU image draw (axis-aligned 16x16 RGBA8 texture over fixed background) | implemented and observed in bounded headless software Chromium | CI run `53258102819` Linux job `164930674736` on code head `23b5788` over base `acc9bb4` observed headless Google Chrome `158.0.8127.88` fallback SwiftShader adapter, 64x48 / 3072 pixels / 12288 bytes, one axis-aligned textured quad, 16x16 `rgba8unorm` 1024-source-byte texture uploaded as 4096 padded bytes with 256-byte rows over 16 rows via `queue.writeTexture` (1 upload, 0 CPU-frame uploads), nearest clamp-to-edge sampler and bind group, WGSL `image.wgsl` texture sampler pipeline, 64-byte stride-16 vertex and 24-byte `uint32` index buffers, 1 render pass / 1 indexed image draw / 1 copy / 1 map, CPU reference/mapped readback/DOM Canvas2D checksum `15469735122773431621` byte-identical, 256 image pixels, image parity exact max delta 0, all nine probes match, full cleanup, repeat-identical reports except volatile fields, and artifact `moui-sun-wasm-webgpu-image-evidence` digest matched locally under boundary `webgpu-swiftshader-software-adapter-sun-geometry-image-draw-not-hardware-gpu-not-physical-browser-L3-not-full-renderer-not-timing`; fake-GPU tests are contract evidence only |
+| Full Sun WebGPU renderer/host surface and GPU rasterization beyond the bounded rect/gradient/image-draw slices | not implemented | no production WebGPU host surface, swapchain, full renderer, or GPU Sun scene route beyond `FillSolidRect`/`FillLinearGradientRect` and the bounded standalone 16x16 opaque axis-aligned `DrawImage` exists; rounded rectangles, paths, text, transforms, layers, filters, clips, strokes, and images outside that bounded image-draw scene are explicitly unsupported and fall back to Canvas2D; the bounded CPU-frame presentation probe is test-only and uploads a Sun CPU-rendered frame, and Canvas2D remains the default production presentation route and fallback |
 | real-device browser presentation | unknown | headless Linux CI Chrome Canvas2D and local headless software Chromium WebGPU probe evidence are behavior evidence only; no physical-desktop/device browser L3 result is claimed |
 | iOS / Android / HarmonyOS mobile wasm hosts | unknown | none has a mobile wasm host; iOS has a separate CPU/CoreText/UIKit `CALayer` simulator route whose bounded 17-capability report maps simulator-only iOS cells as 13 `supported` and 4 `partial` under boundary `ios-simulator-cpu-coretext-not-physical-device-L3`, Android has a partial CPU/JNI host-proof and APK route with host-simulated GLES only, and HarmonyOS has host-side checks with OHOS build/runtime unobserved; separate mobile routes do not promote a mobile wasm host |
 
@@ -569,13 +653,16 @@ upload, `textureLoad` offscreen render, copy, and byte-identical readback under
 The bounded Sun-owned geometry slice verifies only opaque-rectangle and
 two-stop linear-gradient geometry draw/readback/presentation under
 `webgpu-swiftshader-software-adapter-sun-geometry-rect-linear-gradient-not-hardware-gpu-not-physical-browser-L3-not-full-renderer-not-timing`.
+The bounded Sun-owned image-draw slice verifies only one axis-aligned 16x16
+RGBA8 texture-sampled image draw over the fixed background under
+`webgpu-swiftshader-software-adapter-sun-geometry-image-draw-not-hardware-gpu-not-physical-browser-L3-not-full-renderer-not-timing`.
 None of these routes claims physical-browser L3, hardware GPU, full Sun WebGPU
 rendering, a production Sun WebGPU host surface/swapchain, parity beyond the
 recorded bounded subset, presentMs, timing, performance, gate pass, competitor
 parity, or superiority, and none promotes any capability cell from the shared
 wasm smoke or moves `web` beyond `partial`. The `GPUQueue.writeBuffer` helper,
 the headless software capability probe, the presentation/readback probe, and the
-bounded geometry slice are bounded software-adapter observations only; the iOS
+bounded geometry/image-draw slices are bounded software-adapter observations only; the iOS
 parity cells are
 mapped only from the separate iOS CPU/CoreText simulator capability report;
 Android and HarmonyOS capability cells remain `unknown`.
