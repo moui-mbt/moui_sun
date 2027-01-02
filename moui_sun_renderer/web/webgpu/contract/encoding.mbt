@@ -23,6 +23,29 @@ pub(all) struct WebGpuGeometryEncoding {
 }
 
 ///|
+/// Encoded single-quad texture image route. Vertices carry clip-space xy and
+/// normalized texture uv; JS creates and uploads the texture verbatim.
+#derive(Eq, Debug)
+pub(all) struct WebGpuImageEncoding {
+  width : Int32
+  height : Int32
+  background : WebGpuColor
+  vertices : Bytes
+  indices : Bytes
+  texture_width : Int32
+  texture_height : Int32
+  texture_pixels : Bytes
+  texture_upload_bytes : Bytes
+  texture_upload_bytes_per_row : Int32
+  texture_upload_rows : Int32
+  draws : Array[WebGpuDrawCall]
+  vertex_count : Int32
+  index_count : Int32
+  vertex_stride_bytes : Int32
+  index_format_u32 : Bool
+}
+
+///|
 fn push_f32le(out : Array[Byte], value : Double) -> Unit {
   let bits : UInt32 = Float::from_double(value)
     .reinterpret_as_int()
@@ -158,6 +181,20 @@ fn push_quad(
 }
 
 ///|
+fn push_image_vertex(
+  out : Array[Byte],
+  clip_x : Double,
+  clip_y : Double,
+  u : Double,
+  v : Double,
+) -> Unit {
+  push_f32le(out, clip_x)
+  push_f32le(out, clip_y)
+  push_f32le(out, u)
+  push_f32le(out, v)
+}
+
+///|
 pub fn encode_webgpu_scene(
   scene : WebGpuScene,
 ) -> Result[WebGpuGeometryEncoding, WebGpuSceneError] {
@@ -213,6 +250,7 @@ pub fn encode_webgpu_scene(
           1,
         )
       }
+      DrawImage(_) => return Err(UnsupportedScene(ERROR_IMAGE_ENCODING_ROUTE))
       Unsupported(kind) => return Err(UnsupportedCommand(kind))
     }
     push_u32le(indices, vertex_index + 0)
@@ -237,6 +275,86 @@ pub fn encode_webgpu_scene(
     vertex_count: vertex_index,
     index_count: draws.length() * webgpu_indices_per_rect,
     vertex_stride_bytes: webgpu_vertex_stride_bytes,
+    index_format_u32: true,
+  })
+}
+
+///|
+pub fn encode_webgpu_image_scene(
+  scene : WebGpuScene,
+) -> Result[WebGpuImageEncoding, WebGpuSceneError] {
+  match validate_webgpu_scene(scene) {
+    Ok(_) => ()
+    Err(error) => return Err(error)
+  }
+  let image_command = match scene.commands {
+    [DrawImage(image_command)] => image_command
+    _ => return Err(UnsupportedScene(ERROR_IMAGE_SCENE_COMPOSITION))
+  }
+  let rect = image_command.rect
+  let vertices : Array[Byte] = []
+  push_image_vertex(
+    vertices,
+    pixel_x_to_ndc(rect.x, scene.width),
+    pixel_y_to_ndc(rect.y, scene.height),
+    0.0,
+    0.0,
+  )
+  push_image_vertex(
+    vertices,
+    pixel_x_to_ndc(rect.x + rect.width, scene.width),
+    pixel_y_to_ndc(rect.y, scene.height),
+    1.0,
+    0.0,
+  )
+  push_image_vertex(
+    vertices,
+    pixel_x_to_ndc(rect.x, scene.width),
+    pixel_y_to_ndc(rect.y + rect.height, scene.height),
+    0.0,
+    1.0,
+  )
+  push_image_vertex(
+    vertices,
+    pixel_x_to_ndc(rect.x + rect.width, scene.width),
+    pixel_y_to_ndc(rect.y + rect.height, scene.height),
+    1.0,
+    1.0,
+  )
+  let indices : Array[Byte] = []
+  push_u32le(indices, 0)
+  push_u32le(indices, 1)
+  push_u32le(indices, 2)
+  push_u32le(indices, 2)
+  push_u32le(indices, 1)
+  push_u32le(indices, 3)
+  let upload_bytes : Array[Byte] = []
+  let texture = image_command.texture
+  for row in 0..<texture.height {
+    let row_offset = row * texture.width * 4
+    for byte_index in 0..<(texture.width * 4) {
+      upload_bytes.push(texture.pixels[row_offset + byte_index])
+    }
+    for _ in 0..<(webgpu_image_texture_upload_bytes_per_row - texture.width * 4) {
+      upload_bytes.push(0)
+    }
+  }
+  Ok({
+    width: scene.width,
+    height: scene.height,
+    background: scene.background,
+    vertices: Bytes::from_array(vertices),
+    indices: Bytes::from_array(indices),
+    texture_width: texture.width,
+    texture_height: texture.height,
+    texture_pixels: texture.pixels,
+    texture_upload_bytes: Bytes::from_array(upload_bytes),
+    texture_upload_bytes_per_row: webgpu_image_texture_upload_bytes_per_row,
+    texture_upload_rows: webgpu_image_texture_upload_rows,
+    draws: [{ first_index: 0, index_count: webgpu_indices_per_rect, }],
+    vertex_count: webgpu_image_vertex_count,
+    index_count: webgpu_image_index_count,
+    vertex_stride_bytes: webgpu_image_vertex_stride_bytes,
     index_format_u32: true,
   })
 }

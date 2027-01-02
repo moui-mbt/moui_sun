@@ -1006,6 +1006,30 @@ export function createSunWebGpuPlatform(options = {}) {
     cleanup() {
       return cleanup();
     },
+    image_begin_scene() {
+      return STAGE_CODES.sceneValidation;
+    },
+    image_write_vertex_word() {
+      return STAGE_CODES.sceneValidation;
+    },
+    image_write_index_word() {
+      return STAGE_CODES.sceneValidation;
+    },
+    image_write_texture_word() {
+      return STAGE_CODES.sceneValidation;
+    },
+    image_set_draw() {
+      return STAGE_CODES.sceneValidation;
+    },
+    image_submit_scene() {
+      return STAGE_CODES.sceneValidation;
+    },
+    image_present_readback() {
+      return STAGE_CODES.sceneValidation;
+    },
+    image_cleanup() {
+      return STAGE_CODES.sceneValidation;
+    },
   });
 
   const platform = {

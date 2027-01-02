@@ -104,17 +104,21 @@ export function createFakeWebGpu(options = {}) {
     pipelines: [],
     shaderModules: [],
     devices: [],
+    samplers: [],
+    bindGroups: [],
   };
   const writes = [];
   const draws = [];
   const copies = [];
+  const uploads = [];
   const errorScopes = [];
   let errorScopeIndex = 0;
   let adapterCalls = 0;
   let currentScopeStage = null;
 
+  const scopeStages = options.scopeStages ?? ["pipeline", "draw", "copy"];
   const scopeStageForIndex = index =>
-    ["pipeline", "draw", "copy"][index] ?? "pipeline";
+    scopeStages[index] ?? scopeStages[scopeStages.length - 1] ?? "pipeline";
 
   const destroyObject = object => {
     if (!object || typeof object.destroy !== "function") return false;
@@ -250,6 +254,27 @@ export function createFakeWebGpu(options = {}) {
         buffer.writtenBytes.set(bytes, offset);
       }
     },
+    writeTexture(destination, data, copyLayout, copySize) {
+      counters.writeTextureCalls = (counters.writeTextureCalls ?? 0) + 1;
+      if (hasFailure(failures, "textureUpload", "writeTextureThrow")) {
+        throw errorText("fake queue.writeTexture threw");
+      }
+      if (hasFailure(failures, "textureUpload", "writeTextureNull")) {
+        return null;
+      }
+      const bytes = data instanceof Uint8Array ? data : new Uint8Array(data);
+      uploads.push({
+        textureLabel: destination?.texture?.label ?? "",
+        bytes: Uint8Array.from(bytes),
+        mipLevel: destination?.mipLevel ?? null,
+        origin: destination?.origin ? [...destination.origin] : null,
+        offset: copyLayout?.offset ?? null,
+        bytesPerRow: copyLayout?.bytesPerRow ?? null,
+        rowsPerImage: copyLayout?.rowsPerImage ?? null,
+        copySize: copySize ? [...copySize] : null,
+      });
+      counters.textureUploadCalls = (counters.textureUploadCalls ?? 0) + 1;
+    },
     onSubmittedWorkDone() {
       if (hasFailure(failures, "queue", "workDoneReject")) {
         return Promise.reject(errorText("fake onSubmittedWorkDone rejected"));
@@ -257,6 +282,9 @@ export function createFakeWebGpu(options = {}) {
       return Promise.resolve();
     },
   };
+  if (hasFailure(failures, "textureUpload", "writeTextureMissing")) {
+    delete queue.writeTexture;
+  }
   if (!hasFailure(failures, "queue", "submitMissing")) {
     queue.submit = commandBuffers => {
       counters.submitCalls += 1;
@@ -294,17 +322,13 @@ export function createFakeWebGpu(options = {}) {
         if (scope !== "validation") {
           throw errorText(`fake pushErrorScope unexpected scope ${scope}`);
         }
-        if (hasFailure(failures, "pipeline", "pushThrow")) {
-          throw errorText("fake pipeline error scope push threw");
-        }
-        if (hasFailure(failures, "draw", "pushThrow")) {
-          throw errorText("fake draw error scope push threw");
-        }
-        if (hasFailure(failures, "copy", "pushThrow")) {
-          throw errorText("fake copy error scope push threw");
-        }
         errorScopeIndex += 1;
         currentScopeStage = scopeStageForIndex(errorScopeIndex - 1);
+        if (hasFailure(failures, currentScopeStage, "pushThrow")) {
+          throw errorText(
+            `fake ${currentScopeStage} error scope push threw`,
+          );
+        }
         errorScopes.push(currentScopeStage);
         return undefined;
       },
@@ -413,6 +437,22 @@ export function createFakeWebGpu(options = {}) {
           label: descriptor.label,
           descriptor,
         };
+        pipeline.getBindGroupLayout = groupIndex => {
+          if (hasFailure(failures, "bindGroup", "layoutMissing")) {
+            return undefined;
+          }
+          if (hasFailure(failures, "bindGroup", "layoutThrow")) {
+            throw errorText("fake getBindGroupLayout threw");
+          }
+          if (hasFailure(failures, "bindGroup", "layoutNull")) {
+            return null;
+          }
+          return {
+            kind: "bindGroupLayout",
+            pipelineLabel: descriptor.label,
+            groupIndex,
+          };
+        };
         descriptor.vertex?.module && (descriptor.vertex.module.usedByPipeline = true);
         descriptor.fragment?.module &&
           (descriptor.fragment.module.usedByPipeline = true);
@@ -420,44 +460,124 @@ export function createFakeWebGpu(options = {}) {
         return pipeline;
       };
     }
-    if (!hasFailure(failures, "draw", "missingEncoder")) {
+    if (!hasFailure(failures, "sampler", "missingCreate")) {
+      device.createSampler = descriptor => {
+        counters.createSamplerCalls = (counters.createSamplerCalls ?? 0) + 1;
+        if (hasFailure(failures, "sampler", "createThrow")) {
+          throw errorText("fake createSampler threw");
+        }
+        if (hasFailure(failures, "sampler", "createNull")) return null;
+        const sampler = {
+          kind: "sampler",
+          label: descriptor?.label,
+          descriptor: { ...(descriptor ?? {}) },
+        };
+        objects.samplers.push(sampler);
+        return sampler;
+      };
+    }
+    if (!hasFailure(failures, "bindGroup", "missingCreate")) {
+      device.createBindGroup = descriptor => {
+        counters.createBindGroupCalls =
+          (counters.createBindGroupCalls ?? 0) + 1;
+        if (hasFailure(failures, "bindGroup", "createThrow")) {
+          throw errorText("fake createBindGroup threw");
+        }
+        if (hasFailure(failures, "bindGroup", "createNull")) return null;
+        const bindGroup = {
+          kind: "bindGroup",
+          label: descriptor?.label,
+          layout: descriptor?.layout,
+          entries: (descriptor?.entries ?? []).map(entry => ({
+            binding: entry.binding,
+            resource: entry.resource,
+          })),
+        };
+        objects.bindGroups.push(bindGroup);
+        return bindGroup;
+      };
+    }
+    if (
+      !hasFailure(failures, "draw", "missingEncoder") &&
+      !hasFailure(failures, "imageDraw", "missingEncoder")
+    ) {
       device.createCommandEncoder = descriptor => {
         counters.createCommandEncoderCalls += 1;
-        if (hasFailure(failures, "draw", "encoderThrow")) {
+        if (
+          hasFailure(failures, "draw", "encoderThrow") ||
+          hasFailure(failures, "imageDraw", "encoderThrow")
+        ) {
           throw errorText("fake createCommandEncoder threw");
         }
-        if (hasFailure(failures, "draw", "encoderNull")) return null;
+        if (
+          hasFailure(failures, "draw", "encoderNull") ||
+          hasFailure(failures, "imageDraw", "encoderNull")
+        ) {
+          return null;
+        }
         const encoder = {
           label: descriptor?.label,
           beginRenderPass(passDescriptor) {
-            if (hasFailure(failures, "draw", "beginRenderPassNull")) return null;
-            if (hasFailure(failures, "draw", "beginRenderPassThrow")) {
+            if (
+              hasFailure(failures, "draw", "beginRenderPassNull") ||
+              hasFailure(failures, "imageDraw", "beginRenderPassNull")
+            ) {
+              return null;
+            }
+            if (
+              hasFailure(failures, "draw", "beginRenderPassThrow") ||
+              hasFailure(failures, "imageDraw", "beginRenderPassThrow")
+            ) {
               throw errorText("fake beginRenderPass threw");
             }
             counters.renderPasses += 1;
             const renderPass = {
               setPipeline(pipeline) {
-                if (hasFailure(failures, "draw", "setPipelineThrow")) {
+                if (
+                  hasFailure(failures, "draw", "setPipelineThrow") ||
+                  hasFailure(failures, "imageDraw", "setPipelineThrow")
+                ) {
                   throw errorText("fake setPipeline threw");
                 }
                 renderPass.pipeline = pipeline;
               },
+              setBindGroup(slot, bindGroup) {
+                if (
+                  hasFailure(failures, "draw", "setBindGroupThrow") ||
+                  hasFailure(failures, "imageDraw", "setBindGroupThrow")
+                ) {
+                  throw errorText("fake setBindGroup threw");
+                }
+                counters.setBindGroupCalls =
+                  (counters.setBindGroupCalls ?? 0) + 1;
+                renderPass.bindGroupSlot = slot;
+                renderPass.bindGroup = bindGroup;
+              },
               setVertexBuffer(slot, buffer) {
-                if (hasFailure(failures, "draw", "setVertexBufferThrow")) {
+                if (
+                  hasFailure(failures, "draw", "setVertexBufferThrow") ||
+                  hasFailure(failures, "imageDraw", "setVertexBufferThrow")
+                ) {
                   throw errorText("fake setVertexBuffer threw");
                 }
                 renderPass.vertexSlot = slot;
                 renderPass.vertexBuffer = buffer;
               },
               setIndexBuffer(buffer, format) {
-                if (hasFailure(failures, "draw", "setIndexBufferThrow")) {
+                if (
+                  hasFailure(failures, "draw", "setIndexBufferThrow") ||
+                  hasFailure(failures, "imageDraw", "setIndexBufferThrow")
+                ) {
                   throw errorText("fake setIndexBuffer threw");
                 }
                 renderPass.indexBuffer = buffer;
                 renderPass.indexFormat = format;
               },
               drawIndexed(indexCount, instanceCount, firstIndex, baseVertex) {
-                if (hasFailure(failures, "draw", "drawThrow")) {
+                if (
+                  hasFailure(failures, "draw", "drawThrow") ||
+                  hasFailure(failures, "imageDraw", "drawThrow")
+                ) {
                   throw errorText("fake drawIndexed threw");
                 }
                 counters.drawIndexedCalls += 1;
@@ -471,12 +591,21 @@ export function createFakeWebGpu(options = {}) {
                 draws.push(drawRecord);
               },
               end() {
-                if (hasFailure(failures, "draw", "endThrow")) {
+                if (
+                  hasFailure(failures, "draw", "endThrow") ||
+                  hasFailure(failures, "imageDraw", "endThrow")
+                ) {
                   throw errorText("fake renderPass.end threw");
                 }
                 renderPass.ended = true;
               },
             };
+            if (
+              hasFailure(failures, "draw", "setBindGroupMissing") ||
+              hasFailure(failures, "imageDraw", "setBindGroupMissing")
+            ) {
+              delete renderPass.setBindGroup;
+            }
             let drawRecord = null;
             return renderPass;
           },
@@ -549,6 +678,7 @@ export function createFakeWebGpu(options = {}) {
     writes,
     draws,
     copies,
+    uploads,
     errorScopes,
     readbackFixture: fixture,
   };

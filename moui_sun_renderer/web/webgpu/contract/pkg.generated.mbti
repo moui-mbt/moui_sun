@@ -14,13 +14,25 @@ pub const ERROR_DIMENSIONS : Int32 = 11
 
 pub const ERROR_GRADIENT_GEOMETRY : Int32 = 15
 
+pub const ERROR_IMAGE_ENCODING_ROUTE : Int32 = 20
+
+pub const ERROR_IMAGE_SCENE_COMPOSITION : Int32 = 19
+
 pub const ERROR_RECT_BOUNDS : Int32 = 14
 
 pub const ERROR_ROW_ALIGNMENT : Int32 = 12
 
+pub const ERROR_TEXTURE_ALPHA : Int32 = 18
+
+pub const ERROR_TEXTURE_BYTES : Int32 = 17
+
+pub const ERROR_TEXTURE_DIMENSIONS : Int32 = 16
+
 pub const PROBE_KIND_BACKGROUND : Int32 = 0
 
 pub const PROBE_KIND_GRADIENT_RECT : Int32 = 2
+
+pub const PROBE_KIND_IMAGE_DRAW : Int32 = 3
 
 pub const PROBE_KIND_OPAQUE_RECT : Int32 = 1
 
@@ -42,9 +54,13 @@ pub const UNSUPPORTED_TEXT : Int32 = 3
 
 pub const UNSUPPORTED_TRANSFORM : Int32 = 5
 
+pub fn check_webgpu_image_readback(WebGpuScene, WebGpuCpuReference, Bytes) -> WebGpuImageReadbackParity
+
 pub fn check_webgpu_readback(WebGpuScene, WebGpuCpuReference, Bytes) -> WebGpuReadbackParity
 
 pub fn decide_webgpu_scene_route(WebGpuScene) -> WebGpuSceneDecision
+
+pub fn encode_webgpu_image_scene(WebGpuScene) -> Result[WebGpuImageEncoding, WebGpuSceneError]
 
 pub fn encode_webgpu_scene(WebGpuScene) -> Result[WebGpuGeometryEncoding, WebGpuSceneError]
 
@@ -78,6 +94,32 @@ pub let webgpu_geometry_row_bytes : Int32
 
 pub let webgpu_geometry_width : Int32
 
+pub let webgpu_image_draw_count : Int32
+
+pub fn webgpu_image_draw_fixture_scene() -> WebGpuScene
+
+pub fn webgpu_image_fixture_texture() -> WebGpuImageTexture
+
+pub let webgpu_image_index_count : Int32
+
+pub fn webgpu_image_probe_points() -> Array[WebGpuProbePoint]
+
+pub let webgpu_image_texture_byte_count : Int32
+
+pub let webgpu_image_texture_height : Int32
+
+pub let webgpu_image_texture_upload_byte_count : Int32
+
+pub let webgpu_image_texture_upload_bytes_per_row : Int32
+
+pub let webgpu_image_texture_upload_rows : Int32
+
+pub let webgpu_image_texture_width : Int32
+
+pub let webgpu_image_vertex_count : Int32
+
+pub let webgpu_image_vertex_stride_bytes : Int32
+
 pub let webgpu_indices_per_rect : Int32
 
 pub let webgpu_max_indices : Int32
@@ -91,6 +133,8 @@ pub let webgpu_max_scene_width : Int32
 pub let webgpu_max_vertices : Int32
 
 pub fn webgpu_probe_points() -> Array[WebGpuProbePoint]
+
+pub fn webgpu_scene_has_image_draw(WebGpuScene) -> Bool
 
 pub let webgpu_vertex_attribute_offsets : FixedArray[Int32]
 
@@ -119,6 +163,10 @@ pub(all) struct WebGpuCpuReference {
   pixels : Bytes
   checksum : UInt64
   non_clear_pixel_count : Int32
+  image_pixel_count : Int32
+  texture_width : Int32
+  texture_height : Int32
+  texture_byte_count : Int32
   probes : Array[WebGpuProbe]
 }
 
@@ -140,6 +188,55 @@ pub(all) struct WebGpuGeometryEncoding {
   index_count : Int32
   vertex_stride_bytes : Int32
   index_format_u32 : Bool
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct WebGpuImageDrawCommand {
+  rect : WebGpuRect
+  texture : WebGpuImageTexture
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct WebGpuImageEncoding {
+  width : Int32
+  height : Int32
+  background : WebGpuColor
+  vertices : Bytes
+  indices : Bytes
+  texture_width : Int32
+  texture_height : Int32
+  texture_pixels : Bytes
+  texture_upload_bytes : Bytes
+  texture_upload_bytes_per_row : Int32
+  texture_upload_rows : Int32
+  draws : Array[WebGpuDrawCall]
+  vertex_count : Int32
+  index_count : Int32
+  vertex_stride_bytes : Int32
+  index_format_u32 : Bool
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct WebGpuImageReadbackParity {
+  expected_byte_count : Int32
+  actual_byte_count : Int32
+  expected_checksum : UInt64
+  actual_checksum : UInt64
+  checksum_matches : Bool
+  readback_matches_cpu : Bool
+  background_exact : Bool
+  image_exact : Bool
+  image_max_delta : Int32
+  non_clear_pixel_count : Int32
+  image_pixel_count : Int32
+  probes : Array[WebGpuProbeParity]
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct WebGpuImageTexture {
+  width : Int32
+  height : Int32
+  pixels : Bytes
 }
 
 #derive(Eq, @debug.Debug)
@@ -227,6 +324,7 @@ pub(all) struct WebGpuScene {
 pub(all) enum WebGpuSceneCommand {
   FillSolidRect(WebGpuSolidRectCommand)
   FillLinearGradientRect(WebGpuLinearGradientRectCommand)
+  DrawImage(WebGpuImageDrawCommand)
   Unsupported(Int32)
 }
 

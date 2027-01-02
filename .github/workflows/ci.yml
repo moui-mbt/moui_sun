@@ -77,6 +77,9 @@ jobs:
           node --test tests/wasm_webgpu_geometry_probe/wasm-harness.test.mjs
           node --test tools/validate-wasm-webgpu-geometry-report.test.mjs
           node --test scripts/run-wasm-webgpu-geometry-probe.test.mjs
+          node --test tests/wasm_webgpu_geometry_probe/image-wasm-harness.test.mjs
+          node --test tools/validate-wasm-webgpu-image-report.test.mjs
+          node --test scripts/run-wasm-webgpu-image-probe.test.mjs
           node tools/validate-release-closure.mjs
           node --test tools/validate-competitive-matrix.test.mjs
           node tools/validate-competitive-matrix.mjs
@@ -210,6 +213,27 @@ jobs:
         with:
           name: moui-sun-wasm-webgpu-geometry-evidence
           path: MoUI-Sun/artifacts/wasm-webgpu-geometry-probe/
+          if-no-files-found: warn
+
+      - name: Run wasm-gc WebGPU image probe twice (fail-closed)
+        shell: bash
+        timeout-minutes: 10
+        run: |
+          node scripts/run-wasm-webgpu-image-probe.mjs
+          mkdir -p artifacts/wasm-webgpu-image-probe/run1 artifacts/wasm-webgpu-image-probe/run2
+          cp artifacts/wasm-webgpu-image-probe/report.json artifacts/wasm-webgpu-image-probe/summary.md artifacts/wasm-webgpu-image-probe/image-probe.log artifacts/wasm-webgpu-image-probe/run1/
+          node tools/validate-wasm-webgpu-image-report.mjs artifacts/wasm-webgpu-image-probe/run1/report.json
+          node scripts/run-wasm-webgpu-image-probe.mjs
+          cp artifacts/wasm-webgpu-image-probe/report.json artifacts/wasm-webgpu-image-probe/summary.md artifacts/wasm-webgpu-image-probe/image-probe.log artifacts/wasm-webgpu-image-probe/run2/
+          node tools/validate-wasm-webgpu-image-report.mjs artifacts/wasm-webgpu-image-probe/run2/report.json
+          node tools/validate-wasm-webgpu-image-report.mjs artifacts/wasm-webgpu-image-probe/run1/report.json --repeat artifacts/wasm-webgpu-image-probe/run2/report.json
+
+      - name: Upload wasm-gc WebGPU image probe evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: moui-sun-wasm-webgpu-image-evidence
+          path: MoUI-Sun/artifacts/wasm-webgpu-image-probe/
           if-no-files-found: warn
 
       - name: Test Sun core packages

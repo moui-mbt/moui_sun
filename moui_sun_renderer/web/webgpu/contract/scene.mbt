@@ -45,6 +45,39 @@ pub let webgpu_max_indices : Int32 = webgpu_max_scene_commands *
   webgpu_indices_per_rect
 
 ///|
+pub let webgpu_image_texture_width : Int32 = 16
+
+///|
+pub let webgpu_image_texture_height : Int32 = 16
+
+///|
+pub let webgpu_image_texture_byte_count : Int32 = webgpu_image_texture_width *
+  webgpu_image_texture_height *
+  4
+
+///|
+pub let webgpu_image_texture_upload_bytes_per_row : Int32 = 256
+
+///|
+pub let webgpu_image_texture_upload_rows : Int32 = webgpu_image_texture_height
+
+///|
+pub let webgpu_image_texture_upload_byte_count : Int32 = webgpu_image_texture_upload_bytes_per_row *
+  webgpu_image_texture_upload_rows
+
+///|
+pub let webgpu_image_vertex_stride_bytes : Int32 = 16
+
+///|
+pub let webgpu_image_vertex_count : Int32 = 4
+
+///|
+pub let webgpu_image_index_count : Int32 = webgpu_indices_per_rect
+
+///|
+pub let webgpu_image_draw_count : Int32 = 1
+
+///|
 pub const UNSUPPORTED_ROUNDED_RECT : Int32 = 1
 
 ///|
@@ -127,9 +160,25 @@ pub(all) struct WebGpuLinearGradientRectCommand {
 
 ///|
 #derive(Eq, Debug)
+pub(all) struct WebGpuImageTexture {
+  width : Int32
+  height : Int32
+  pixels : Bytes
+}
+
+///|
+#derive(Eq, Debug)
+pub(all) struct WebGpuImageDrawCommand {
+  rect : WebGpuRect
+  texture : WebGpuImageTexture
+}
+
+///|
+#derive(Eq, Debug)
 pub(all) enum WebGpuSceneCommand {
   FillSolidRect(WebGpuSolidRectCommand)
   FillLinearGradientRect(WebGpuLinearGradientRectCommand)
+  DrawImage(WebGpuImageDrawCommand)
   Unsupported(Int32)
 }
 
@@ -172,6 +221,43 @@ pub let webgpu_fixture_gradient_end : WebGpuColor = {
   g: 38,
   b: 176,
   a: 255,
+}
+
+///|
+/// Deterministic opaque 16x16 RGBA8 texture fixture. Texel (tx, ty) uses
+/// r = 8 + tx * 16, g = 8 + ty * 16, b = 32 + (tx * 7 + ty * 11) % 192, a = 255.
+pub fn webgpu_image_fixture_texture() -> WebGpuImageTexture {
+  let pixels : Array[Byte] = []
+  for ty in 0..<webgpu_image_texture_height {
+    for tx in 0..<webgpu_image_texture_width {
+      pixels.push((8 + tx * 16).to_byte())
+      pixels.push((8 + ty * 16).to_byte())
+      pixels.push((32 + (tx * 7 + ty * 11) % 192).to_byte())
+      pixels.push(255)
+    }
+  }
+  {
+    width: webgpu_image_texture_width,
+    height: webgpu_image_texture_height,
+    pixels: Bytes::from_array(pixels),
+  }
+}
+
+///|
+/// Deterministic image-draw fixture: one axis-aligned 16x16 textured quad at
+/// (16, 12) over the same fixed 64x48 background.
+pub fn webgpu_image_draw_fixture_scene() -> WebGpuScene {
+  {
+    width: webgpu_geometry_width,
+    height: webgpu_geometry_height,
+    background: webgpu_fixture_background,
+    commands: [
+      DrawImage({
+        rect: { x: 16, y: 12, width: 16, height: 16, },
+        texture: webgpu_image_fixture_texture(),
+      }),
+    ],
+  }
 }
 
 ///|
@@ -224,6 +310,21 @@ pub const ERROR_RECT_BOUNDS : Int32 = 14
 
 ///|
 pub const ERROR_GRADIENT_GEOMETRY : Int32 = 15
+
+///|
+pub const ERROR_TEXTURE_DIMENSIONS : Int32 = 16
+
+///|
+pub const ERROR_TEXTURE_BYTES : Int32 = 17
+
+///|
+pub const ERROR_TEXTURE_ALPHA : Int32 = 18
+
+///|
+pub const ERROR_IMAGE_SCENE_COMPOSITION : Int32 = 19
+
+///|
+pub const ERROR_IMAGE_ENCODING_ROUTE : Int32 = 20
 
 ///|
 fn validate_color(color : WebGpuColor) -> Result[Unit, WebGpuSceneError] {
@@ -279,9 +380,12 @@ pub fn validate_webgpu_scene(
   if scene.commands.length() > webgpu_max_scene_commands {
     return Err(UnsupportedScene(ERROR_COMMAND_LIMIT))
   }
+  let mut image_command_count = 0
+  let mut geometry_command_count = 0
   for command in scene.commands {
     match command {
       FillSolidRect(rect_command) => {
+        geometry_command_count = geometry_command_count + 1
         match validate_rect(rect_command.rect, scene.width, scene.height) {
           Ok(_) => ()
           Err(error) => return Err(error)
@@ -292,6 +396,7 @@ pub fn validate_webgpu_scene(
         }
       }
       FillLinearGradientRect(gradient_command) => {
+        geometry_command_count = geometry_command_count + 1
         match validate_rect(gradient_command.rect, scene.width, scene.height) {
           Ok(_) => ()
           Err(error) => return Err(error)
@@ -320,10 +425,49 @@ pub fn validate_webgpu_scene(
           return Err(UnsupportedScene(ERROR_GRADIENT_GEOMETRY))
         }
       }
+      DrawImage(image_command) => {
+        image_command_count = image_command_count + 1
+        match validate_rect(image_command.rect, scene.width, scene.height) {
+          Ok(_) => ()
+          Err(error) => return Err(error)
+        }
+        let texture = image_command.texture
+        if texture.width != webgpu_image_texture_width ||
+          texture.height != webgpu_image_texture_height {
+          return Err(UnsupportedScene(ERROR_TEXTURE_DIMENSIONS))
+        }
+        if texture.pixels.length() != webgpu_image_texture_byte_count {
+          return Err(UnsupportedScene(ERROR_TEXTURE_BYTES))
+        }
+        for pixel in 0..<(texture.width * texture.height) {
+          let offset = pixel * 4
+          if texture.pixels[offset + 3].to_int() != 255 {
+            return Err(UnsupportedScene(ERROR_TEXTURE_ALPHA))
+          }
+        }
+      }
       Unsupported(kind) => return Err(UnsupportedCommand(kind))
     }
   }
+  if image_command_count > 0 &&
+    (
+      image_command_count != webgpu_image_draw_count ||
+      geometry_command_count > 0
+    ) {
+    return Err(UnsupportedScene(ERROR_IMAGE_SCENE_COMPOSITION))
+  }
   Ok(())
+}
+
+///|
+pub fn webgpu_scene_has_image_draw(scene : WebGpuScene) -> Bool {
+  for command in scene.commands {
+    match command {
+      DrawImage(_) => return true
+      _ => ()
+    }
+  }
+  false
 }
 
 ///|
