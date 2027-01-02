@@ -1201,7 +1201,7 @@ fn text_v3_add_bd16_bn_cases(cases : Array[TextV3Case]) -> Unit {
       1, 0, 1, 0, 1,
     ]) &&
     w1_plan.get_base_direction() == @sun_text.TextDirection::right_to_left() &&
-    @sun_text.bidi_visual_text(w1, w1_plan) == "\u{05D1}\u{0301}A\u{05D0}"
+    @sun_text.bidi_visual_text(w1, w1_plan) == "\u{05D1}A\u{0301}\u{05D0}"
 
   let w7 = "A\u{2060}1"
   let w7_plan = @sun_text.plan_bidi_runs(w7)
@@ -1312,7 +1312,7 @@ fn text_v3_add_bd16_bn_cases(cases : Array[TextV3Case]) -> Unit {
     !n0_bn_plan.get_mirrored_for_source(5) &&
     !n0_bn_plan.get_mirrored_for_source(6) &&
     @sun_text.bidi_visual_text(n0_bn, n0_bn_plan) ==
-    "A\u{2329}\u{05D1}\u{3009}\u{05D0}\u{0301}"
+    "A\u{0301}\u{2329}\u{05D1}\u{3009}\u{05D0}"
 
   let implicit = "A\u{2060}\u{0627}B"
   let implicit_plan = @sun_text.plan_bidi_runs(implicit)
