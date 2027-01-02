@@ -378,6 +378,39 @@ state the missing evidence rather than borrowing another platform's proof.
   OS keyboard focus, physical-device L3, timing, gate pass, competitor
   parity/superiority, or full mobile input parity is observed; `inputIme`
   stays `partial`.
+  Two later fresh-base PR #188 runs record the final CI state. Run
+  `53215080233` at head `729b171172df0fbc5248e533accda23adad53e2a`
+  (`2027-01-01T23:17:18Z`-`23:37:41Z`) was six-green: Android
+  `164792546368`, HarmonyOS `164792546260`, Linux `164792546364`, Windows
+  `164792546373`, macOS `164792546445`, and iOS `164792546072` all passed.
+  Its iOS `moui-sun-ios-ime-evidence` artifact ID `18431552213` had API and
+  downloaded-zip SHA-256
+  `sha256:99ca0ee3c488b53cb7fa152b5772906bf84f3da0db18853684bb62a92d3e9844`;
+  `moui-sun-ios-proof` artifact ID `18431327703` matched
+  `sha256:5d07155f5eb595c7563ff594883d8e506da79b7a0b11945ee9b73177a82b1da0`.
+  Final exact-head run `53218252583` at head
+  `f9459953729db1486705a4be40c34f3eade6a119`
+  (`2027-01-01T23:45:30Z`-`2027-01-02T00:10:06Z`) concluded `failure` and is
+  not six-green. iOS `164802574052`, HarmonyOS `164802573814`, Linux
+  `164802573987`, and Windows `164802574003` passed; Android `164802574091`
+  failed at SDK preparation because preparing Android Emulator hit
+  `Error on ZipFile unknown archive`, and macOS `164802574271` failed because
+  the pre-existing drag smoke reported focus-retention failure after
+  `95123 ms`. The final-head iOS artifacts were
+  `moui-sun-ios-ime-evidence` ID `18433830617` with matching SHA-256
+  `sha256:49431f83a63d5127f2a61b617bb94de0eaebbfc44331fb1fa0475e7eca0ea82c`
+  and `moui-sun-ios-proof` ID `18432869563` with matching SHA-256
+  `sha256:3c773408dfe356d9dca438ef73d426913f8b1a207fed87e5639696f90bed3092`,
+  and their build/runtime/composition/anchor/checksum/repeat/cleanup and
+  preserved CPU/CoreText/accessibility facts were identical to the prior run.
+  Explicit SKIPs covered unavailable HarmonyOS build toolchain, Linux GTK
+  IM-context runtime, macOS native/external input-method prerequisites, and
+  Windows native IMM32/TSF prerequisites; Android's failure produced no
+  Android runtime evidence. The `729b171` to `f945995` code difference was
+  only trailing-blank-line removal in six `scripts/ime-ios/*.mjs` files.
+  PR #188 remains open and unmerged with no rerun/cancel/force-push/revert;
+  `inputIme` and `inputImage` remain `partial`, all 17 parity cells stay
+  unchanged, and none of the final-head failures is claimed as iOS evidence.
 - **Sun text shaping is partial:** the provider catalog marks `TextShaping`
   partial even though historical merged-main CI run `50534867927` at `f3d0b75`
   observed all three
@@ -773,6 +806,7 @@ command, and a test or case name.
 - `sun-a11y-host-proof` — `local` — `tests/accessibility_hosts_proof/main.mbt`; `moon run tests/accessibility_hosts_proof --target native -- --out artifacts/accessibility-hosts`; historical merged-main CI run `50534867927` observed `60/60` checks twice across macOS, Windows, and Linux seams with byte-identical reports and `183/183` host-engine checks; historical pre-rebase PR #37 CI run `50657952269` at code commit `0c82cbd` on old base `c576cfb` re-observed `60/60` twice with byte-identical reports across Linux, macOS, and Windows (the `183/183` host-engine count remains historical main evidence only) on that pre-rebase tree only; boundary `deterministic-host-engine-seam-not-native-runtime-inspector-or-screen-reader`; PR #37 later merged as `af2812dbe7091ba88bd418297c32b64d556a9c62` after final head `915d74415722ac4daa990a36b8f1c1a3c9488df0` passed PR CI run `50794680033` and merged-main CI run `50950272739`
 - `sun-a11y-linux-route` — `local` — `scripts/accessibility-desktop/build-linux.sh`; `bash scripts/accessibility-desktop/build-linux.sh`; historical merged-main CI run `50534867927` observed build/link pass for all three desktop adapters, Linux AT-SPI2 shim compile/link, `183/183` host-engine checks, and runtime probes: macOS/Windows code `1` available without inspector or screen reader, Linux code `2` unavailable because `atspi_init` returned 2; historical pre-rebase PR #37 CI run `50657952269` at code commit `0c82cbd` on old base `c576cfb` re-observed runtime probes macOS/Windows code `1` available without inspector or screen reader and Linux code `2` unavailable because `atspi_init` returned 2 on that pre-rebase tree only; PR #37 later merged as `af2812dbe7091ba88bd418297c32b64d556a9c62` after final head `915d74415722ac4daa990a36b8f1c1a3c9488df0` passed PR CI run `50794680033` and merged-main CI run `50950272739`; compile/link and deterministic-route evidence only, not inspector, screen-reader, or physical-desktop L3 proof
 - `sun-release` — `local` — `checks/release-modules.json`; `node --test tools/validate-release-closure.test.mjs`; test `the checked-in lab satisfies the release closure`; released tag `0.12.1` at commit `ba116e7`, GitHub release `MoUI-Sun 0.12.1` live at `https://github.com/moui-mbt/moui_sun/releases/tag/0.12.1` published `2026-12-30T16:08:54Z`, both modules `wzzc-dev/moui_sun` and `wzzc-dev/moui_sun_renderer` at `0.12.1` over the released `0.12.0` baseline, renderer core pin `0.12.1`, unchanged registry dependency `wzzc-dev/moui@0.11.3`, release status `released`, and `publicationClaimed: true`; owner approval recorded 2026-12-30; registry verification on 2026-12-30 via `moon search` with clean consumer resolution and native check; main CI run `52784317960` passed all six jobs; local full gate 32 checks with 2 explicit SKIP, closure `16/16`, readiness `46/46`; historical main CI run `50534867927` Linux job `155929363786` observed the prior `0.11.0` tree's release closure `13/13` and release readiness `11/11` pass
+- Final PR #188 CI history for `sun-ime-ios-bridge`: prior run `53215080233` at head `729b171172df0fbc5248e533accda23adad53e2a` was six-green (`2027-01-01T23:17:18Z`-`23:37:41Z`) with iOS job `164792546072` passing and uploading `moui-sun-ios-ime-evidence` ID `18431552213`; final exact-head run `53218252583` at head `f9459953729db1486705a4be40c34f3eade6a119` (`2027-01-01T23:45:30Z`-`2027-01-02T00:10:06Z`) was not six-green: iOS job `164802574052`, HarmonyOS job `164802573814`, Linux job `164802573987`, and Windows job `164802574003` passed; Android job `164802574091` failed at SDK preparation on an Android Emulator archive error, and macOS job `164802574271` failed on the pre-existing drag-smoke focus-retention check after `95123 ms`. The final iOS job uploaded `moui-sun-ios-ime-evidence` ID `18433830617` and `moui-sun-ios-proof` ID `18432869563`, matched their downloaded-zip SHA-256 digests, and produced the same bounded UITextInput composition, anchor, checksum, repeat, zero-retention cleanup, and preserved proof facts. PR #188 remains open and unmerged; `inputIme` and `inputImage` stay `partial`
 
 ## Remaining Unknowns
 

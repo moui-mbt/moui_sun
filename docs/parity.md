@@ -395,7 +395,7 @@ session. This evidence does not
 promote `inputIme` or any parity platform cell; the matrix and scorecard keep
 `inputIme` `partial` and all 17 parity capability cells unchanged.
 
-On 2027-01-01, PR #188 code-head CI run `53208989464` iOS job `164773307114`
+An earlier pre-final PR #188 CI run `53208989464` iOS job `164773307114`
 at code head `0629b3e886f60a9d073a2ff1ee96a6db98083f90` compiled the Objective-C++
 UIKit bridge for `arm64-apple-ios15.0-simulator` with Xcode `26.6` and
 iPhoneSimulator `26.5` SDK, recorded the bridge object in the simulator archive,
@@ -436,6 +436,54 @@ candidate-window UI rendering, VoiceOver, OS keyboard focus, physical-device
 L3, timing, ADR 0084 gate pass, full mobile input parity, competitor
 parity/superiority, hardware GPU, quiet host, or release approval. Android and
 HarmonyOS mobile IME bridges remain absent.
+
+Two later fresh-base PR #188 runs record the final delivery state honestly. Run
+`53215080233` at head `729b171172df0fbc5248e533accda23adad53e2a` (created
+`2027-01-01T23:17:18Z`, completed `2027-01-01T23:37:41Z`) was six-green:
+Android job `164792546368`, HarmonyOS job `164792546260`, Linux job
+`164792546364`, Windows job `164792546373`, macOS job `164792546445`, and iOS
+job `164792546072` all passed. Its iOS `moui-sun-ios-ime-evidence` artifact ID
+`18431552213` (size `5362` bytes) had API and downloaded-zip SHA-256
+`sha256:99ca0ee3c488b53cb7fa152b5772906bf84f3da0db18853684bb62a92d3e9844`;
+`moui-sun-ios-proof` artifact ID `18431327703` (size `3377884` bytes) matched
+`sha256:5d07155f5eb595c7563ff594883d8e506da79b7a0b11945ee9b73177a82b1da0`.
+The iOS build, runtime, two launch statuses `0`, composition/anchor facts,
+observation checksum `fnv1a64:404225164164305194`, repeat digest
+`fnv1a64:15118638128340577010`, zero-retained cleanup, and preserved
+CPU/CoreText, capability, and accessibility outputs were identical to the
+earlier proof. Explicit SKIPs included the Android managed-emulator `900s`
+software-emulation timeout, HarmonyOS `OHOS_NDK_HOME` unavailable, Linux GTK
+runtime unavailable, macOS input-method session unavailable, and Windows
+native runtime unavailable.
+
+Final exact-head run `53218252583` at head
+`f9459953729db1486705a4be40c34f3eade6a119` (created
+`2027-01-01T23:45:30Z`, completed `2027-01-02T00:10:06Z`) concluded `failure`
+and is not six-green. iOS job `164802574052` (`23:45:35Z`-`23:52:33Z`),
+HarmonyOS job `164802573814` (`23:45:33Z`-`00:10:06Z`), Linux job
+`164802573987` (`23:45:33Z`-`23:50:14Z`), and Windows job `164802574003`
+(`23:45:33Z`-`23:49:07Z`) passed. Android job `164802574091` failed
+(`23:45:33Z`-`23:46:49Z`) at step 9 `Install Android NDK and platform tools`
+because preparing SDK package Android Emulator hit `Error on ZipFile unknown
+archive`; macOS job `164802574271` failed (`23:45:36Z`-`23:49:52Z`) at step 29
+`Run macOS Sun host smokes` because the pre-existing drag smoke reported
+`MoUI macOS drag smoke focus retention failed` after `95123 ms`; the other
+macOS smoke checks passed. The final-head iOS job still produced identical
+build, runtime, composition, anchor, checksum, repeat, cleanup, and preserved
+proof facts. Its `moui-sun-ios-ime-evidence` artifact ID `18433830617` (size
+`5362` bytes) had API/downloaded-zip SHA-256
+`sha256:49431f83a63d5127f2a61b617bb94de0eaebbfc44331fb1fa0475e7eca0ea82c`;
+`moui-sun-ios-proof` artifact ID `18432869563` (size `3377864` bytes) matched
+`sha256:3c773408dfe356d9dca438ef73d426913f8b1a207fed87e5639696f90bed3092`.
+Its explicit non-iOS SKIPs covered HarmonyOS build toolchain availability,
+Linux GTK IM-context runtime, macOS native/external input-method prerequisites,
+and Windows native IMM32/TSF prerequisites. The code difference from
+`729b171` to `f945995` was only trailing-blank-line removal in six
+`scripts/ime-ios/*.mjs` files. PR #188 remains open and unmerged; no rerun,
+cancel, force-push, or revert was issued. The bounded iOS result stays
+in-process simulator protocol composition only, Android/HarmonyOS mobile IME
+bridges remain absent, accessibility and `inputImage` stay partial,
+`inputIme` stays partial, and all 17 parity capability cells remain unchanged.
 
 ```sh
 moon test moui_sun_renderer/input/ime/host_engine \
@@ -1263,8 +1311,8 @@ in commit `4fe0a15` after final PR head `398a16f` passed PR CI run
 The iOS simulator job also runs the bounded UIKit `UITextInput` bridge build,
 Node runner/validator tests, the existing CPU/CoreText and accessibility proofs,
 and two in-process simulator IME proof runs; it requires repeat-identical
-validated reports and uploads `moui-sun-ios-ime-evidence`. PR #188 code-head CI
-run `53208989464` iOS job `164773307114` at head
+validated reports and uploads `moui-sun-ios-ime-evidence`. An earlier pre-final
+PR #188 CI run `53208989464` iOS job `164773307114` at head
 `0629b3e886f60a9d073a2ff1ee96a6db98083f90` recorded those checks passing under
 the bounded pass boundary above, while local Linux does not claim an Xcode,
 Objective-C++, UIKit, or simulator proof.

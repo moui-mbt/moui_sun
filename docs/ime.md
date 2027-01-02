@@ -800,6 +800,96 @@ gate pass, full mobile input parity, competitor parity/superiority, hardware
 GPU, quiet host, or release approval. Android and HarmonyOS mobile IME bridges
 remain absent.
 
+### PR #188 CI run history
+
+The proof recorded above for run `53208989464` at head
+`0629b3e886f60a9d073a2ff1ee96a6db98083f90` is earlier pre-final evidence.
+Two subsequent fresh-base PR #188 runs were recorded; the final code head
+differed from the prior run only by removal of trailing blank lines in six
+`scripts/ime-ios/*.mjs` files.
+
+Prior run `53215080233` at head
+`729b171172df0fbc5248e533accda23adad53e2a` was created
+`2027-01-01T23:17:18Z` and completed `2027-01-01T23:37:41Z` with conclusion
+`success`. All six jobs passed: Android job `164792546368`
+(`23:17:21Z`-`23:37:41Z`), HarmonyOS job `164792546260`
+(`23:17:21Z`-`23:19:03Z`), Linux job `164792546364`
+(`23:17:20Z`-`23:21:57Z`), Windows job `164792546373`
+(`23:17:21Z`-`23:22:16Z`), macOS job `164792546445`
+(`23:17:20Z`-`23:18:45Z`), and iOS job `164792546072`
+(`23:17:24Z`-`23:25:11Z`). The iOS job uploaded
+`moui-sun-ios-ime-evidence` artifact ID `18431552213` (size `5362` bytes,
+created `2027-01-01T23:24:32Z`) with API digest and downloaded-zip SHA-256
+both `sha256:99ca0ee3c488b53cb7fa152b5772906bf84f3da0db18853684bb62a92d3e9844`,
+and `moui-sun-ios-proof` artifact ID `18431327703` (size `3377884` bytes,
+created `2027-01-01T23:24:31Z`) with matching API/downloaded-zip SHA-256
+`sha256:5d07155f5eb595c7563ff594883d8e506da79b7a0b11945ee9b73177a82b1da0`.
+The iOS runtime and proof facts repeated those recorded above: Xcode `26.6` /
+iPhoneSimulator `26.5`, `arm64-apple-ios15.0-simulator`, the included
+`ios_uikit_ime.o` object and excluded `sun_ios_ime_unavailable.o` object,
+runtime `com.apple.CoreSimulator.SimRuntime.iOS-26-2` / iPhone 16e UDID
+`9BCEBB3C-0C28-41F3-AB47-A863C2F4A483` / iOS `26.2`, two launch statuses `0`,
+observation checksum `fnv1a64:404225164164305194`, repeat digest
+`fnv1a64:15118638128340577010`, raw/finalized SHA-256
+`765e9697508b9a62a01941c5534ee746117bdda922e555f17f785f60f9b02e36`,
+canonical SHA-256
+`67d3842e7d5391597dbda05fde19268be1aca2ae43c0461afe73094818720818`,
+zero callback errors, zero retained/disposed handles and objects, and the
+unchanged CPU/CoreText, capability, and accessibility proof outputs. Honest
+SKIPs in that six-green run included the Android managed-emulator
+`900s` software-emulation timeout, HarmonyOS `OHOS_NDK_HOME` unavailable,
+Linux GTK runtime unavailable, macOS native input-method session unavailable,
+and Windows native runtime unavailable.
+
+Final exact-head run `53218252583` at head
+`f9459953729db1486705a4be40c34f3eade6a119` was created
+`2027-01-01T23:45:30Z` and completed `2027-01-02T00:10:06Z` with overall
+conclusion `failure`; it is not six-green. iOS job `164802574052` passed
+(`23:45:35Z`-`23:52:33Z`), HarmonyOS job `164802573814` passed
+(`23:45:33Z`-`00:10:06Z`), Linux job `164802573987` passed
+(`23:45:33Z`-`23:50:14Z`), and Windows job `164802574003` passed
+(`23:45:33Z`-`23:49:07Z`). Android job `164802574091` failed
+(`23:45:33Z`-`23:46:49Z`) at step 9 `Install Android NDK and platform tools`
+(`23:46:38Z`-`23:46:45Z`) because preparing SDK package Android Emulator
+reported `Error on ZipFile unknown archive`, an infrastructure failure before
+Android evidence ran. macOS job `164802574271` failed
+(`23:45:36Z`-`23:49:52Z`) at step 29 `Run macOS Sun host smokes`
+(`23:47:53Z`-`23:49:40Z`) because the pre-existing drag smoke reported `MoUI
+macOS drag smoke focus retention failed: smoke did not complete within 95123
+ms (attempts=3 active=1 primary_found=1 primary_visible=1 primary_key=1
+key_granted=1 focus_losses=0 reacquisitions=0 diagnostics_suppressed=0)` and
+missing recorded frames; its core, CoreText, accessibility, IME, and Metal
+smoke checks passed.
+
+The final-head iOS job uploaded `moui-sun-ios-ime-evidence` artifact ID
+`18433830617` (size `5362` bytes, created `2027-01-01T23:51:51Z`) with API
+digest and downloaded-zip SHA-256 both
+`sha256:49431f83a63d5127f2a61b617bb94de0eaebbfc44331fb1fa0475e7eca0ea82c`,
+and `moui-sun-ios-proof` artifact ID `18432869563` (size `3377864` bytes,
+created `2027-01-01T23:51:46Z`) with matching API/downloaded-zip SHA-256
+`sha256:3c773408dfe356d9dca438ef73d426913f8b1a207fed87e5639696f90bed3092`.
+The build, runtime, composition, anchor, checksums, repeat identity, cleanup,
+and preserved CPU/CoreText, capability (`13 observed / 4 partial / 0
+unsupported / 0 skipped`), and accessibility proof facts were identical to
+the prior run described above. Explicit SKIPs in this run covered HarmonyOS
+build toolchain (`OHOS_NDK_HOME` not set), Linux native IME probe (no display
+server or usable GTK IM-context runtime), macOS native IME (no input-method
+session/composition observed) and external IME probe (AppKit window/key
+responder/NSTextInputContext could not be activated), and Windows native IME
+probe (Win32 IMM32/User32 system DLL unavailable) plus IMM32 composition (the
+active TSF Microsoft IME has no legacy IMM32 module and external focus/key
+injection is unavailable). None of these SKIPs or the Android infrastructure
+failure provides iOS simulator evidence.
+
+The final PR state remains open and unmerged. No validation was lowered, no
+job was rerun or cancelled, no force-push or revert was issued, and no
+system-keyboard/external-IME delivery, candidate-window UI rendering,
+VoiceOver, OS keyboard focus, physical-device L3, timing, ADR 0084 gate pass,
+competitor parity/superiority, hardware GPU, quiet host, full mobile input
+parity, or release approval is claimed. Android and HarmonyOS mobile IME
+bridges remain absent, accessibility remains partial, `inputIme` remains
+partial, and `inputImage` remains partial.
+
 ## Evidence boundary
 
 The competitive matrix keeps `inputIme` **partial**, and the maturity scorecard

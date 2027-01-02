@@ -852,12 +852,12 @@
       "kind": "artifact",
       "ref": "scripts/ime-ios/validate-report.mjs",
       "name": "iOS simulator Sun UIKit UITextInput IME bridge evidence and strict report validation",
-      "ciRun": 53208989464,
-      "ciJob": 164773307114,
+      "ciRun": 53218252583,
+      "ciJob": 164802574052,
       "ciArtifact": "moui-sun-ios-ime-evidence",
       "pullRequest": 188,
-      "headSha": "0629b3e886f60a9d073a2ff1ee96a6db98083f90",
-      "note": "Fresh-base exact-head CI run 53208989464 at head 0629b3e886f60a9d073a2ff1ee96a6db98083f90 observed the iOS job compile ios_uikit_ime.mm for arm64-apple-ios15.0-simulator, exclude sun_ios_ime_unavailable.c, preserve CPU/CoreText and accessibility proofs, and validate two repeat-identical launch reports on CoreSimulator iOS 26.2 runtime com.apple.CoreSimulator.SimRuntime.iOS-26-2 / iPhone 16e UDID 9BCEBB3C-0C28-41F3-AB47-A863C2F4A483. Artifact moui-sun-ios-ime-evidence ID 18429497990 recorded a real UITextInput responder and Sun bridge in-process: preedit ni/nihao and yo cancel through unmarkText, commit hello nihao through insertText:, marked/selected-range queries, final revision 9, caret/selection 11/[11,11], empty inactive final preedit, shared host engine ios-4, mapped callback counts, and UITextInput.firstRectForCharacterRange anchor geometry local [10,20,40,18], screen [110,70,40,18], surface [100,50,720]. Cleanup recorded zero callback errors, zero retained/disposed handles, adapter created/disposed, bridge attached/detached, registry removed, bridge disposed, and candidate UI rendered false. Reports repeat identically with observation checksum fnv1a64:404225164164305194, repeat digest fnv1a64:15118638128340577010, raw/finalized SHA-256 765e9697508b9a62a01941c5534ee746117bdda922e555f17f785f60f9b02e36, and canonical SHA-256 67d3842e7d5391597dbda05fde19268be1aca2ae43c0461afe73094818720818. Declared boundary ios-hosted-simulator-sun-uikit-text-input-ime-bridge-in-process-composition-not-system-keyboard-not-external-ime-not-physical-device-L3; honest skip boundary ios-uikit-text-input-ime-runtime-not-observed-on-host. Bounded hosted-simulator in-process protocol composition only, not system keyboard/external IME delivery, candidate-window UI, VoiceOver, OS keyboard focus, physical-device L3, timing, ADR 0084 gate pass, competitor parity/superiority, hardware GPU, quiet host, full mobile input parity, or release approval."
+      "headSha": "f9459953729db1486705a4be40c34f3eade6a119",
+      "note": "PR #188 first produced six-green run 53215080233 at head 729b171172df0fbc5248e533accda23adad53e2a, followed by final exact-head run 53218252583 at head f9459953729db1486705a4be40c34f3eade6a119 with overall conclusion failure. The final run passed iOS job 164802574052, HarmonyOS job 164802573814, Linux job 164802573987, and Windows job 164802574003; Android job 164802574091 failed at step 9 Install Android NDK and platform tools because preparing SDK package Android Emulator reported Error on ZipFile unknown archive; macOS job 164802574271 failed at step 29 Run macOS Sun host smokes because the pre-existing drag smoke reported MoUI macOS drag smoke focus retention failed after 95123 ms. The code difference from 729b171 to f945995 was only trailing-blank-line removal in six scripts/ime-ios/*.mjs files. Final iOS job compiled ios_uikit_ime.mm for arm64-apple-ios15.0-simulator, excluded sun_ios_ime_unavailable.c, preserved CPU/CoreText and accessibility proofs, and validated two repeat-identical launch reports on CoreSimulator iOS 26.2 runtime com.apple.CoreSimulator.SimRuntime.iOS-26-2 / iPhone 16e UDID 9BCEBB3C-0C28-41F3-AB47-A863C2F4A483. Final artifact moui-sun-ios-ime-evidence ID 18433830617 had API/downloaded-zip SHA-256 sha256:49431f83a63d5127f2a61b617bb94de0eaebbfc44331fb1fa0475e7eca0ea82c; prior run artifact ID 18431552213 matched sha256:99ca0ee3c488b53cb7fa152b5772906bf84f3da0db18853684bb62a92d3e9844. Both runs recorded the same real UITextInput responder/Sun bridge composition facts, UITextInput.firstRectForCharacterRange anchor geometry, observation checksum fnv1a64:404225164164305194, repeat digest fnv1a64:15118638128340577010, raw/finalized SHA-256 765e9697508b9a62a01941c5534ee746117bdda922e555f17f785f60f9b02e36, canonical SHA-256 67d3842e7d5391597dbda05fde19268be1aca2ae43c0461afe73094818720818, zero callback errors, zero retained/disposed handles, and adapter/bridge create-dispose-attach-detach lifecycle. Explicit SKIPs covered HarmonyOS build toolchain, Linux GTK IM-context runtime, macOS native/external input-method prerequisites, and Windows native IMM32/TSF prerequisites. Declared boundary ios-hosted-simulator-sun-uikit-text-input-ime-bridge-in-process-composition-not-system-keyboard-not-external-ime-not-physical-device-L3; honest skip boundary ios-uikit-text-input-ime-runtime-not-observed-on-host. Bounded hosted-simulator in-process protocol composition only, not system keyboard/external IME delivery, candidate-window UI, VoiceOver, OS keyboard focus, physical-device L3, timing, ADR 0084 gate pass, competitor parity/superiority, hardware GPU, quiet host, full mobile input parity, or release approval."
     },
     "sun-ime-smoke": {
       "kind": "test",
@@ -967,14 +967,16 @@
       "historicalSmoke": "main CI run 50534867927 macOS job 155929363850 at f3d0b7506622a66a8ea6f0bdf5d1a69954c45c7f observed the earlier macOS-only fixture smoke pass"
     },
     "iosSimulatorObservation": {
-      "run": "https://github.com/moui-mbt/moui_sun/actions/runs/53208989464",
-      "commit": "0629b3e886f60a9d073a2ff1ee96a6db98083f90",
+      "run": "https://github.com/moui-mbt/moui_sun/actions/runs/53218252583",
+      "commit": "f9459953729db1486705a4be40c34f3eade6a119",
       "base": "acc9bb467b2064b569204d518ddd2aa26f5c18e0",
-      "observedAt": "2027-01-01",
-      "iosJob": 164773307114,
+      "observedAt": "2027-01-02",
+      "iosJob": 164802574052,
       "artifact": "moui-sun-ios-ime-evidence",
-      "artifactId": 18429497990,
-      "artifactDigest": "sha256:b1096f0d7816b9ca5b4b85e6e52c6536e31f9ac6cdc0e64c074b403764debbfc",
+      "artifactId": 18433830617,
+      "artifactSizeBytes": 5362,
+      "artifactDigest": "sha256:49431f83a63d5127f2a61b617bb94de0eaebbfc44331fb1fa0475e7eca0ea82c",
+      "downloadedZipSha256": "49431f83a63d5127f2a61b617bb94de0eaebbfc44331fb1fa0475e7eca0ea82c",
       "downloadedZipSha256Matched": true,
       "xcode": "26.6",
       "iphonesimulator": "26.5",
@@ -995,7 +997,67 @@
       "preservedProofs": "CPU/CoreText checksum 2412021406753178770, CoreText status 0, readback 96x64, logical 48x32, scale 2; capability report partial 13 observed/4 partial/0 unsupported/0 skipped; accessibility repeat digest fnv1a64:16308198662497086047 with zero retained",
       "tests": "Node iOS validator/runner 44/44; preserved MoonBit proof 29/29; iOS/host-engine/IME-host 17/17",
       "declaredBoundary": "ios-hosted-simulator-sun-uikit-text-input-ime-bridge-in-process-composition-not-system-keyboard-not-external-ime-not-physical-device-L3",
-      "skipBoundary": "ios-uikit-text-input-ime-runtime-not-observed-on-host"
+      "skipBoundary": "ios-uikit-text-input-ime-runtime-not-observed-on-host",
+      "overallRunConclusion": "failure",
+      "sixGreen": false,
+      "jobOutcomes": {
+        "ios": {
+          "id": 164802574052,
+          "startedAt": "2027-01-01T23:45:35Z",
+          "completedAt": "2027-01-01T23:52:33Z",
+          "conclusion": "success"
+        },
+        "harmonyos": {
+          "id": 164802573814,
+          "startedAt": "2027-01-01T23:45:33Z",
+          "completedAt": "2027-01-02T00:10:06Z",
+          "conclusion": "success"
+        },
+        "linux": {
+          "id": 164802573987,
+          "startedAt": "2027-01-01T23:45:33Z",
+          "completedAt": "2027-01-01T23:50:14Z",
+          "conclusion": "success"
+        },
+        "windows": {
+          "id": 164802574003,
+          "startedAt": "2027-01-01T23:45:33Z",
+          "completedAt": "2027-01-01T23:49:07Z",
+          "conclusion": "success"
+        },
+        "android": {
+          "id": 164802574091,
+          "startedAt": "2027-01-01T23:45:33Z",
+          "completedAt": "2027-01-01T23:46:49Z",
+          "conclusion": "failure",
+          "failedStep": "Install Android NDK and platform tools",
+          "reason": "Warning: An error occurred while preparing SDK package Android Emulator: Error on ZipFile unknown archive."
+        },
+        "macos": {
+          "id": 164802574271,
+          "startedAt": "2027-01-01T23:45:36Z",
+          "completedAt": "2027-01-01T23:49:52Z",
+          "conclusion": "failure",
+          "failedStep": "Run macOS Sun host smokes",
+          "reason": "Pre-existing drag smoke reported MoUI macOS drag smoke focus retention failed after 95123 ms; other macOS smoke checks passed."
+        }
+      },
+      "priorSixGreenRun": {
+        "run": "https://github.com/moui-mbt/moui_sun/actions/runs/53215080233",
+        "commit": "729b171172df0fbc5248e533accda23adad53e2a",
+        "createdAt": "2027-01-01T23:17:18Z",
+        "completedAt": "2027-01-01T23:37:41Z",
+        "conclusion": "success",
+        "iosJob": 164792546072,
+        "jobsPassed": 6,
+        "artifact": "moui-sun-ios-ime-evidence",
+        "artifactId": 18431552213,
+        "artifactSizeBytes": 5362,
+        "artifactDigest": "sha256:99ca0ee3c488b53cb7fa152b5772906bf84f3da0db18853684bb62a92d3e9844",
+        "downloadedZipSha256": "99ca0ee3c488b53cb7fa152b5772906bf84f3da0db18853684bb62a92d3e9844",
+        "downloadedZipSha256Matched": true,
+        "codeDifferenceFromFinalHead": "Only removal of trailing blank lines in six scripts/ime-ios/*.mjs files."
+      }
     },
     "evidenceBoundary": "portable-core-proof-deterministic-host-engine-seam-and-compile-link-not-native-ime-runtime-or-physical-desktop-L3",
     "iosEvidenceBoundary": "hosted-simulator-in-process-uikit-textinput-composition-not-system-keyboard-not-external-ime-not-physical-device-L3",
