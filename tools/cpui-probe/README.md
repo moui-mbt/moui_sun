@@ -169,7 +169,7 @@ invariants, `unsupportedCommands == 0`. Warmup 1, 7 samples, iterations
 
 ```sh
 tools/cpui-probe/setup.sh
-tools/cpui-probe/run-paired.sh --rounds 3 --out artifacts/cpui-paired
+tools/cpui-probe/run-paired.sh --rounds 4 --out artifacts/cpui-paired
 node tools/cpui-probe/assemble-paired-evidence.mjs \
   --out tools/cpui-probe/evidence/paired/evidence.json \
   --host tools/cpui-probe/evidence/paired/host.json \
@@ -179,7 +179,9 @@ node tools/cpui-probe/assemble-paired-evidence.mjs \
   --sun tools/cpui-probe/evidence/paired/sun-round-2.json \
   --cpui tools/cpui-probe/evidence/paired/cpui-round-2.json \
   --sun tools/cpui-probe/evidence/paired/sun-round-3.json \
-  --cpui tools/cpui-probe/evidence/paired/cpui-round-3.json
+  --cpui tools/cpui-probe/evidence/paired/cpui-round-3.json \
+  --sun tools/cpui-probe/evidence/paired/sun-round-4.json \
+  --cpui tools/cpui-probe/evidence/paired/cpui-round-4.json
 node tools/cpui-probe/validate-paired.mjs \
   --pin tools/cpui-probe/pin.json \
   --contract tools/cpui-probe/workload-contract.json \
@@ -193,7 +195,9 @@ node tools/cpui-probe/validate-paired.mjs \
   --sun tools/cpui-probe/evidence/paired/sun-round-2.json \
   --cpui tools/cpui-probe/evidence/paired/cpui-round-2.json \
   --sun tools/cpui-probe/evidence/paired/sun-round-3.json \
-  --cpui tools/cpui-probe/evidence/paired/cpui-round-3.json
+  --cpui tools/cpui-probe/evidence/paired/cpui-round-3.json \
+  --sun tools/cpui-probe/evidence/paired/sun-round-4.json \
+  --cpui tools/cpui-probe/evidence/paired/cpui-round-4.json
 node --test tools/cpui-probe/validate-paired.test.mjs
 ```
 
@@ -202,35 +206,78 @@ tests/cpui_paired --target native -- --warmup 1 --samples 7
 --iterations 1`); the CPUI side is `run.sh --paired` (and
 `--correctness-only` for the gate).
 
-### Measured result (2026-12-28, honest failure)
+### Measured result (fresh refresh 2027-01-01, honest failure)
+
+Observed at `2027-01-01T04:39:06Z` on fresh current-main base
+`acc9bb467b2064b569204d518ddd2aa26f5c18e0`. The previous checked-in
+observation at `2026-12-28T07:40:00Z` was also an honest failure on every
+round (`rect` 13.43–22.11x, `rounded` 5.77–10.69x, `clip` 34.37–41.15x).
+Those numbers are retained here only as history; they are not current-main
+measurements. This refresh uses four balanced interleaved rounds (rounds 1
+and 3 sun-first, rounds 2 and 4 cpui-first), giving 28 raw samples per side
+per matched scene.
 
 Gate: **Sun p95 <= 1.1x CPUI p95** per matched scene, nearest-rank p95
 over the 7 raw samples per round. The gate **FAILED on every round for
-every matched scene** — Sun is slower than CPUI on this matched
-workload. No superiority claim is made.
+every matched scene** — Sun is slower than CPUI on this matched workload.
+No superiority claim is made.
 
 | round | scene | Sun p95 ms | CPUI p95 ms | ratio | gate |
 | --- | --- | ---: | ---: | ---: | --- |
-| 1 (sun-first) | `rect` | 1.912 | 0.142 | 13.43 | fail |
-| 1 (sun-first) | `rounded` | 11.845 | 1.191 | 9.95 | fail |
-| 1 (sun-first) | `clip` | 9.487 | 0.231 | 41.15 | fail |
-| 2 (cpui-first) | `rect` | 3.237 | 0.146 | 22.11 | fail |
-| 2 (cpui-first) | `rounded` | 12.959 | 1.212 | 10.69 | fail |
-| 2 (cpui-first) | `clip` | 7.051 | 0.205 | 34.37 | fail |
-| 3 (sun-first) | `rect` | 2.052 | 0.151 | 13.55 | fail |
-| 3 (sun-first) | `rounded` | 6.965 | 1.208 | 5.77 | fail |
-| 3 (sun-first) | `clip` | 7.369 | 0.210 | 35.09 | fail |
+| 1 (sun-first) | `rect` | 0.939 | 0.195 | 4.82 | fail |
+| 1 (sun-first) | `rounded` | 5.099 | 1.276 | 4.00 | fail |
+| 1 (sun-first) | `clip` | 1.503 | 0.274 | 5.48 | fail |
+| 2 (cpui-first) | `rect` | 0.615 | 0.153 | 4.02 | fail |
+| 2 (cpui-first) | `rounded` | 4.773 | 1.200 | 3.98 | fail |
+| 2 (cpui-first) | `clip` | 1.477 | 0.285 | 5.17 | fail |
+| 3 (sun-first) | `rect` | 0.601 | 0.133 | 4.54 | fail |
+| 3 (sun-first) | `rounded` | 5.371 | 1.216 | 4.42 | fail |
+| 3 (sun-first) | `clip` | 1.810 | 0.203 | 8.90 | fail |
+| 4 (cpui-first) | `rect` | 0.625 | 0.149 | 4.20 | fail |
+| 4 (cpui-first) | `rounded` | 5.160 | 1.228 | 4.20 | fail |
+| 4 (cpui-first) | `clip` | 1.436 | 0.216 | 6.64 | fail |
 
-Host load was high during the run (load average ~10 on 32 vCPUs), which
-inflates some Sun rounds (round 2 `rect` p95 3.24 ms vs 1.91 ms in
-round 1); the medians confirm the gap is not a load artifact (Sun
-medians 1.86–7.82 ms vs CPUI 0.12–1.18 ms). Full raw samples,
-checksums and commands are in `evidence/paired/`. The next route is Sun
-raster work on these three matched scenes (fill/AA/clip paths), not a
-redefinition of the workload: `gradient`, `image` and `text` cannot be
-paired through CPUI's public API without semantic controls CPUI does
-not expose, and `shadow`/`transform`/`layer` need new CPUI public
-APIs before they can be measured at all.
+For disclosure only, pooling the 28 raw samples per side (not a replacement
+for the per-round gate) gives:
+
+| scene | Sun median ms | Sun p95 ms | CPUI median ms | CPUI p95 ms | pooled p95 ratio |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `rect` | 0.567 | 0.766 | 0.124 | 0.153 | 5.00 |
+| `rounded` | 4.854 | 5.160 | 1.170 | 1.265 | 4.08 |
+| `clip` | 1.435 | 1.557 | 0.194 | 0.274 | 5.68 |
+
+`presentMs` is unmeasured and recorded as `null` for Sun and CPUI on every
+matched-scene round pair and on the pooled summary; these harnesses time
+offscreen rendering with no presentation stage.
+
+Fresh toolchains were `rustc`/`cargo` 1.100.0 (user-local under
+`~/.cache/gpui-bench/rust/bin`), `moon` 0.1.20261126, and `moonc`
+`v1.0.0-rc1+3c0520448`; the CPUI archive hash, size, version, commit and
+Rust `1.89` requirement were verified before and after builds. The host was
+Ubuntu 24.04.3 LTS on x86_64, Intel Xeon Gold 5218 @ 2.30GHz (32 vCPUs,
+KVM), with a QEMU virtual VGA display device but no hardware GPU/compute
+device; CPUI offscreen rendering is CPU-only. Power mode was unknown (no
+governor/throttle/power telemetry exposed).
+
+The shared host was **not quiet**. Before the build and run,
+`/proc/loadavg` was 1.14/1.32/1.40; at 04:38:52Z, immediately before the
+04:38:53.844Z–04:38:56.894Z timing interval, it was 1.57/1.32/1.32, and
+after the run it was 1.72/1.36/1.34. A five-second monitor over the full
+run (77 samples) saw one-minute load range 0.16–2.81 (median 0.93) and no
+sample landed inside the ~3.1-second timing interval; other observed
+workloads included `qemu-system-x86`, `census.exe`, and Orca/Codex/IDE
+processes. Raw round samples preserve this contamination rather than
+normalizing it away.
+
+Full raw correctness/round samples, checksums, commands and load facts are
+in `evidence/paired/`. Because the gate still failed on current main, Sun
+raster work on the three matched scenes (fill/AA/clip paths) remains the
+route; do not redefine the workload. `gradient`, `image` and `text` cannot
+be paired through CPUI's public API without semantic controls CPUI does not
+expose, and `shadow`/`transform`/`layer` need new CPUI public APIs before
+they can be measured at all. This bounded failure makes no claim about
+unmatched/unsupported scenes, hardware GPUs, `presentMs`, physical L3,
+competitor parity or superiority, or promotion.
 
 ## Equivalence boundaries
 
