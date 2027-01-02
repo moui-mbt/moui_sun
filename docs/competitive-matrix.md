@@ -120,7 +120,7 @@ state the missing evidence rather than borrowing another platform's proof.
 | Mobile targets | **verified** [mygo-mobile] | **verified** [nsgo-platforms] | **partial** [cpui-platforms] | **partial** [gpui-platforms] | **verified** [rune-readme], [rune-ios], [rune-android], [rune-architecture] | **partial** [sun-mobile-gap], [sun-ios-capabilities] |
 | Web/WASM | **verified** [mygo-web] | **verified** [nsgo-platforms] | **partial** [cpui-browser] | **verified** [gpui-platforms] | **partial** [rune-web], [rune-architecture], [rune-readme] | **partial** [sun-browser-smoke], [sun-web-scope], [sun-webgpu-probe], [sun-webgpu-presentation-probe], [sun-webgpu-image-probe] |
 | Custom renderer/GPU backend policy | **verified** [mygo-renderer] | **partial** [nsgo-gpu], [nsgo-native-layers] | **verified** [cpui-renderer], [cpui-design] | **verified** [gpui-platforms] | **verified** [rune-architecture], [rune-gpu-source] | **verified** [sun-backend], [sun-gpu-presentation-contract], [sun-gpu-presentation-linux-proof], [sun-gpu-presentation-windows-proof], [sun-gpu-presentation-validator] |
-| Text shaping | **verified** [mygo-text] | **verified** [nsgo-text] | **verified** [cpui-text] | **verified** [gpui-text] | **verified** [rune-architecture], [rune-docs], [rune-text-source] | **partial** [sun-text-catalog], [sun-text-conformance], [sun-text-v2], [sun-text-v3], [sun-text-v4], [sun-text-shaping-contract], [sun-text-shaping-scripted], [sun-text-shaping-linux], [sun-text-shaping-macos], [sun-text-shaping-windows] |
+| Text shaping | **verified** [mygo-text] | **verified** [nsgo-text] | **verified** [cpui-text] | **verified** [gpui-text] | **verified** [rune-architecture], [rune-docs], [rune-text-source] | **partial** [sun-text-catalog], [sun-text-conformance], [sun-text-v2], [sun-text-v3], [sun-text-v4], [sun-text-v5], [sun-text-shaping-contract], [sun-text-shaping-scripted], [sun-text-shaping-linux], [sun-text-shaping-macos], [sun-text-shaping-windows] |
 | Accessibility | **verified** [mygo-a11y] | **partial** [nsgo-a11y], [nsgo-a11y-yaml] | **verified** [cpui-a11y], [cpui-design] | **verified** [gpui-a11y], [gpui-a11y-example] | **verified** [rune-docs], [rune-architecture], [rune-ios], [rune-android], [rune-web], [rune-cargo] | **partial** [sun-a11y-core], [sun-a11y-proof], [sun-a11y-hosts], [sun-a11y-host-proof], [sun-a11y-linux-route] |
 | Input/IME | **verified** [mygo-ime] | **verified** [nsgo-ime] | **verified** [cpui-ime] | **verified** [gpui-input] | **verified** [rune-docs], [rune-ios], [rune-android], [rune-architecture] | **partial** [sun-ime-core], [sun-ime-hosts], [sun-ime-desktop-routes], [sun-ime-macos-smoke], [sun-ime-smoke] |
 | Image loading | **verified** [mygo-images] | **verified** [nsgo-images] | **verified** [cpui-images] | **verified** [gpui-images], [gpui-image-example] | **verified** [rune-architecture], [rune-image-source], [rune-cargo] | **verified** [sun-images] |
@@ -456,8 +456,8 @@ state the missing evidence rather than borrowing another platform's proof.
   seams are not runtime composition evidence, and `inputIme` stays `partial`.
 - **Sun text shaping is partial:** the provider catalog marks `TextShaping`
   partial even though historical merged-main CI run `50534867927` at `f3d0b75`
-  observed all three
-  deterministic text suites pass with repeat-identical reports:
+  observed the then-existing three deterministic text suites pass with
+  repeat-identical reports:
   `tests/text_conformance` 30/30, `tests/text_v2` 19/19, and `tests/text_v3`
   23/23. Historical pre-rebase PR #37 CI run `50657952269` Linux job
   `156314066959` at code commit `0c82cbd` on old base `c576cfb` re-observed
@@ -495,7 +495,12 @@ state the missing evidence rather than borrowing another platform's proof.
   bounded COLR v1 `PaintColrGlyph` format 11 reuse and `PaintComposite` format
   32 Porter-Duff modes 0..12 including Plus, ordered backdrop/source
   evaluation, inherited clips/transforms, nested layer z-order, typed
-  malformed/unsupported failures, and monochrome fallback. Local double runs on
+  malformed/unsupported failures, and monochrome fallback; `tests/text_v5` covers
+  bounded static COLR v1 ClipList format 1 and ClipBox format 1 clipping,
+  inclusive glyph ranges, subtree clip intersection with PaintGlyph outlines,
+  PaintTransform movement and outer frame clips, exact integer and partial
+  pixel boundaries, unchanged glyphs outside all ranges, and typed fail-closed
+  errors including unsupported ClipBox format 2 variable bounds. Local double runs on
   2026-12-30 at base `b72d9530` additionally observed `tests/text_conformance`
   33/33, `tests/text_v2` 19/19, and `tests/text_v3` 27/27 with byte-identical
   reports and summaries. Fresh-base local runs on 2027-01-01 at
@@ -504,13 +509,25 @@ state the missing evidence rather than borrowing another platform's proof.
   unchanged `tests/text_conformance` 33/33, `tests/text_v2` 19/19, and
   `tests/text_v3` 27/27 counts and report hashes; exact-head Linux CI run
   `53052471398` (Linux job `164277911476`) completed `success` with the v4
-  repeat byte compare and artifact `moui-sun-text-v4-evidence`. Full non-BN
+  repeat byte compare and artifact `moui-sun-text-v4-evidence`. Fresh local
+  bounded-slice evidence on 2027-01-01 over base
+  `acc9bb467b2064b569204d518ddd2aa26f5c18e0` with implementation commit
+  `9e48e65b009de5c1b7c60f165297dd6add161a4b` observed `tests/text_v5` 18/18
+  with byte-identical report and summary repeats (report SHA-256
+  `a98407eb257ac5cac00d43a33e57b984d457dd5322e30c1ebf753ef1760154f6`,
+  summary SHA-256
+  `87b4a5d9780e50a0fa378ef57c2b811618dd67d0454115c33b75fd4f495908cd`),
+  while `tests/text_conformance` 33/33, `tests/text_v2` 19/19, and
+  `tests/text_v3` 27/27 stayed byte-identical. ClipBox format 2 variable
+  bounds fail closed as `UnsupportedColorClipBoxVariation`. Full non-BN
   UCD/UBA property tables, multi-paragraph base direction, full
-  shaping/paragraph layout, COLR v1 variation/store, ClipList/ClipBox,
-  composite-glyph clips, composite color blend modes 13..27, GPU color text,
-  real-font ink parity, cross-platform glyph-id identity, physical-desktop L3,
-  and the full color-emoji contract remain unproved;
-  `TextShaping` stays `partial`.
+  shaping/paragraph layout, COLR v1 variation store and full compositing parity,
+  variable ClipBox format 2 bounds, composite-glyph clips, composite color blend modes
+  13..27, linear p2 rendering, exact two-circle radial interpolation, GPU color
+  text, real-font color-glyph ink, cross-platform glyph-id identity,
+  physical-desktop L3, and the full color-emoji contract remain unproved;
+  `TextShaping` stays `partial`; fresh exact-head CI facts for text_v5 are
+  recorded in PR #164.
 - **Accessibility `verified` scope:** where used, it means first-party
   documentation or source establishes an accessibility integration. It is not a
   blanket claim of independent screen-reader certification. MyGo's official

@@ -23,7 +23,10 @@
       "target": "native",
       "routeStatus": "supported",
       "route": "sun_cpu is the all-platform fallback; internal sun_metal is preferred when a compatible native surface and Metal probe succeed, then internal sun_vulkan when its probe succeeds",
-      "evidence": ["ci-macos", "backend-boundary"]
+      "evidence": [
+        "ci-macos",
+        "backend-boundary"
+      ]
     },
     {
       "id": "ios",
@@ -32,7 +35,10 @@
       "routeStatus": "supported",
       "route": "IosHostSurface presents the shared CPU scene through CALayer.contents; CoreText supplies the platform text bridge. scripts/ios/build.sh compiles the adapter and scripts/ios/run-simulator-proof.sh runs the route proof plus 17 deterministic CPU/CoreText capability scenes twice in the simulator, writing artifacts/ios/proof.json and artifacts/ios/capabilities.json under boundary ios-simulator-cpu-coretext-not-physical-device-L3.",
       "gap": "Historical pre-final PR #34 head 04670be17987e01455f2096e612402967f05bcf1 CI run 50600083489 iOS job 156132794316 observed Xcode 26.6 and iphonesimulator 26.5 compiling arm64-apple-ios15.0-simulator, then the route proof and two byte-identical capability reports on iOS 26.2 runtime with iPhone 16e (UDID 9BCEBB3C-0C28-41F3-AB47-A863C2F4A483): 13 observed capabilities and 4 bounded partials (Clip path-shape bounds, TextShaping Latin CoreText only, EmojiText bounded COLR v0/CPAL only, AsyncImage in-memory state transitions only), 0 unsupported, 0 skipped, CoreText status 0, and route checksums 2412021406753178770. Historical pre-rebase PR #37 CI run 50657952269 iOS job 156314066661 at code commit 0c82cbd492edaf9e7bcb0fdbbcf0a4dbd75d01b3 on old base c576cfb9825f0cc7c89a1bb74370e77d465a2a3c observed combined native tests 16/16 and capability validator 13/13, but the simulator proof emitted SKIP: CoreSimulator has no available devices; install an iOS simulator runtime in Xcode, so that pre-rebase run provides no new simulator observation and PR #34 remains the historical route capability result. PR #34 merged in commit 363e6096d1412bf27e5889ae21bd4c1f6c88aacc after final PR head 9a1df22e1ed1faa12677483b875ac92adae90c87 passed PR CI run 50604487556 attempt 1 and merged-main CI run 50606046050 attempt 1; PR #37 merged as af2812dbe7091ba88bd418297c32b64d556a9c62 after final rebased head 915d74415722ac4daa990a36b8f1c1a3c9488df0 passed PR CI run 50794680033 and merged-main CI run 50950272739. The historical PR #34 artifact maps 13 observed capabilities and 4 bounded partials; the current checked-in gate promotes only the bounded simulator CPU/CoreText AsyncImage cell to observed after deterministic in-memory lifecycle checks repeat identically, giving 14 observed and 3 partial (Clip, TextShaping, EmojiText), subject to the fresh exact-head CI result recorded in the change PR body. Physical-device L3, physical iPhone/iPad/App Store runtime, iOS Metal/physical GPU backend, screen-reader/accessibility certification, and real host async I/O scheduling/retry/cancellation/threaded delivery remain unobserved. Android and HarmonyOS capability cells remain unknown.",
-      "evidence": ["ci-ios", "ios-route-doc"]
+      "evidence": [
+        "ci-ios",
+        "ios-route-doc"
+      ]
     },
     {
       "id": "windows",
@@ -40,7 +46,14 @@
       "target": "native",
       "routeStatus": "supported",
       "route": "sun_cpu through the MoUI host CPU-present target; internal sun_d3d12 is selected first when its bind-time probe succeeds, then sun_vulkan, then sun_gles, in order D3D12 > Vulkan > GLES > CPU. The D3D12 offscreen proof records adapter \"warp\" with boundary offscreen-warp-not-physical-desktop-L3 or a hardware adapter with offscreen-d3d12-proof-not-physical-desktop-L3, and an explicit SKIP with stage diagnostics when unavailable. The current shared 19-fixture proof contract covers 15 visual command fixtures (five fills, five strokes, and five rectangular clip/affine-transform/nested-opacity fixtures) plus DrawShadow, proof-only texture/composite, and bounded one-/two-image public DrawImage fixtures. D3D12 gate-accepts 14 fixtures (five fills, two rectangular clips, affine transform, two nested opacity/transform fixtures, DrawShadow, both bounded image fixtures, and proof-only texture/composite), while gate-rejecting the five strokes, multi-stop/conic StopsGradient brushes, and unsupported commands to one-shot CPU fallback. Historical Windows CI run 52182382860 (job 161362664626, workflow_dispatch at head 63f4a9f83f97da5c3b2875274978c7e36214e036) observed the single-image draw_image_stretch fixture on Microsoft Basic Render Driver WARP with repeat-identical checksum 10335227934734836773 and counters 1/1/5; PR CI run 52866660871 (code head d84dfb8, Windows job 163661522973, artifact 18289495653) observed both draw_image_stretch and draw_image_two_stretch repeat-identically on Microsoft Basic Render Driver WARP with checksums 10335227934734836773 and 2217747097984697381 and counters 1/1/5 and 2/2/6, matching Linux Vulkan/GLES. Historical merged-main CI run 50534867927 Windows job 155929363640 at commit f3d0b7506622a66a8ea6f0bdf5d1a69954c45c7f observed D3D12 package 12/12 and the earlier 16-feature tree's five fills, rectangular clip/transform/opacity, and proof-only texture/composite fixtures on Microsoft Basic Render Driver with repeat-identical checksums matching GLES; five stroke fixtures reported gate-rejected-cpu-fallback. Windows Vulkan package 6/6 and GLES package 7/7 compile/test passed, while their runtime smoke probes emitted loader SKIPs; Windows Vulkan and GLES runtime device evidence remains unobserved. Historical pre-rebase PR #37 CI run 50657952269 Windows job 156314066876 at code commit 0c82cbd492edaf9e7bcb0fdbbcf0a4dbd75d01b3 on old base c576cfb9825f0cc7c89a1bb74370e77d465a2a3c observed Vulkan package 13/13, GLES shim package 11/11, GPU presentation contract 11/11, D3D12 package 16/16, D3D12 smoke 2/2, and D3D12 presentation 3/3; Windows portable Vulkan/GLES runtime probes emitted exact loader SKIPs (SKIP: MoUI Vulkan whitebox skipped: Vulkan loader missing, SKIP: MoUI Vulkan proof skipped: Vulkan loader not found, SKIP: MoUI GLES whitebox skipped: GLES loader missing: system EGL/GLES backend is not compiled for this host, SKIP: MoUI GLES proof skipped: GLES loader not found), while the hidden-HWND WARP DXGI swapchain proof passed twice byte-identically under hidden-hwnd-warp-not-physical-desktop-L3 with driver warp, adapter Microsoft Basic Render Driver (vendor 0x1414, device 0x008c, feature level 11_0), API Direct3D 12 feature level 11_0, window hidden-win32-hwnd, format dxgi-bgra8-unorm, 4 presented frames, readback/repeat checksum 6107042109939097997, resize 40x24 checksum 16119681303077079437, zero fallback events, and report SHA-256 00c4dd84a4a322ed2790d530cb222bf1501bbcc7c95752f92c91d0eafde1bd7b. This virtual hidden-HWND evidence is not physical-desktop L3, hardware-adapter D3D12 evidence, or physical GPU hardware; Windows Vulkan/GLES runtime probes remained loader SKIPs with no Windows runtime device evidence and unavailable hosts report explicit SKIP. That run observed the pre-rebase tree only; PR #37 later merged as af2812dbe7091ba88bd418297c32b64d556a9c62 after final rebased head 915d74415722ac4daa990a36b8f1c1a3c9488df0 passed PR CI run 50794680033 and merged-main CI run 50950272739, carrying the final GPU presentation evidence.",
-      "evidence": ["ci-windows", "backend-boundary", "gpu-proof-contract", "d3d12-proof", "d3d12-presentation-proof", "gpu-presentation-contract"]
+      "evidence": [
+        "ci-windows",
+        "backend-boundary",
+        "gpu-proof-contract",
+        "d3d12-proof",
+        "d3d12-presentation-proof",
+        "gpu-presentation-contract"
+      ]
     },
     {
       "id": "android",
@@ -49,7 +62,13 @@
       "routeStatus": "partial",
       "route": "AndroidHostSurface presents the shared CPU scene through a JNI ANativeWindow bridge; AndroidFontSource uses the android.text platform bridge. scripts/android/build.sh and the Android CI job compile arm64-v8a and x86_64 CPU proof artifacts and compile/link the internal GLES native object against system libEGL/libGLESv2, and the host JVM/JNI proof exercises the offscreen path. scripts/android/build-proof-apk.sh builds an installable x86_64 proof APK, and scripts/android/run-emulator-proof.sh runs the checked-in SurfaceView/JNI harness and checks ANativeWindow presentation, PixelCopy readback, checksums, and android.text metrics when an emulator boots. The GLES smoke runs host-simulated with boundary offscreen-gles-android-host-sim. Historical merged-main CI run 50534867927 Android job 155929363730 at commit f3d0b7506622a66a8ea6f0bdf5d1a69954c45c7f observed 1024/1024 host tests, GLES package 12/12 host-simulated, whitebox 7/7, both CPU ABI artifacts, host JVM/JNI checksum 2412021406753178770, host-simulated GLES legacy checksum 13094778244054615789, and APK build/verify (233966 bytes, SHA-256 51d859d4675bcabb0ab3d5ee6d9a7fb2e7734bec957f4a0dcacb5c0c9c32ca5f), then emitted an explicit KVM-permission SKIP before emulator boot; no Android runtime GPU presentation or physical-device proof is claimed. Historical pre-rebase PR #37 CI run 50657952269 Android job 156314067014 at code commit 0c82cbd492edaf9e7bcb0fdbbcf0a4dbd75d01b3 on old base c576cfb9825f0cc7c89a1bb74370e77d465a2a3c observed host tests 1024/1024, GLES package 12/12, presentation whitebox 11/11 on the host-simulated/compile-only route, device-proof gate 9/9, and a verified API-35 proof APK (SHA-256 51d859d4675bcabb0ab3d5ee6d9a7fb2e7734bec957f4a0dcacb5c0c9c32ca5f), then emitted SKIP: /dev/kvm exists but is not readable/writable by runner; KVM acceleration is unavailable to this host user before emulator boot under boundary emulator-route-level-not-physical-device-L3. That pre-rebase observation is not final-tree evidence; PR #37 later merged as af2812dbe7091ba88bd418297c32b64d556a9c62 after final rebased head 915d74415722ac4daa990a36b8f1c1a3c9488df0 passed PR CI run 50794680033 and merged-main CI run 50950272739.",
       "gap": "Historical merged-main Android CI run 50534867927 job 155929363730 built and verified the 233966-byte x86_64 API-35 proof APK, and historical pre-rebase PR #37 CI run 50657952269 job 156314067014 at code commit 0c82cbd492edaf9e7bcb0fdbbcf0a4dbd75d01b3 (old base c576cfb9825f0cc7c89a1bb74370e77d465a2a3c) re-verified APK SHA-256 51d859d4675bcabb0ab3d5ee6d9a7fb2e7734bec957f4a0dcacb5c0c9c32ca5f; both managed-emulator proofs skipped before boot because /dev/kvm exists but is not readable/writable by the runner, under boundary emulator-route-level-not-physical-device-L3. The historical pre-rebase GLES presentation whitebox 11/11 ran host-simulated/compile-only and is not Android runtime EGL window presentation. PR #37 later merged as af2812dbe7091ba88bd418297c32b64d556a9c62 after final rebased head 915d74415722ac4daa990a36b8f1c1a3c9488df0 passed PR CI run 50794680033 and merged-main CI run 50950272739; the pre-rebase run is not final-tree evidence. No ANativeWindow_lock/unlockAndPost, PixelCopy readback, baseline/presented/readback checksum match, or android.text metrics have been observed, and the 17 capability cells have not been mapped to Android-specific evidence. NDK GLES compile/link, APK build, host JVM/JNI proof, and host-simulated GLES smoke are route evidence only, not Android runtime capability evidence; the shared smoke scene is not a blanket capability claim.",
-      "evidence": ["ci-android", "android-route-doc", "android-jvm-proof", "android-device-harness", "gles-ndk-compile"]
+      "evidence": [
+        "ci-android",
+        "android-route-doc",
+        "android-jvm-proof",
+        "android-device-harness",
+        "gles-ndk-compile"
+      ]
     },
     {
       "id": "harmonyos",
@@ -58,7 +77,9 @@
       "routeStatus": "partial",
       "route": "HarmonyOsHostSurface implements HostSurface over an ArkUI XComponent surface id; the source-only OHOS/NAPI adapter presents RGBA_8888 frames through OHNativeWindow/OH_NativeBuffer and ArkGraphics2D supplies the typed text bridge. scripts/harmonyos/build.sh compiles the adapter only when an OHOS NDK is supplied.",
       "gap": "Historical merged-main CI run 50534867927 HarmonyOS job 155929363667 observed host tests 9/9 twice and portable shim/RGBA/text/shared smoke checks pass, but the OHOS build skipped because OHOS_NDK_HOME is not set and runtimeObserved remained false under host-side-deterministic-checks-only-no-ohos-runtime-observed. Historical pre-rebase PR #37 CI run 50657952269 HarmonyOS job 156314066976 at code commit 0c82cbd492edaf9e7bcb0fdbbcf0a4dbd75d01b3 (old base c576cfb9825f0cc7c89a1bb74370e77d465a2a3c) re-observed host tests 9/9 twice and emitted SKIP: OHOS_NDK_HOME is not set; the HarmonyOS NDK/DevEco toolchain is unavailable on this host (SKIP: no OHOS build observed). PR #37 later merged as af2812dbe7091ba88bd418297c32b64d556a9c62 after final rebased head 915d74415722ac4daa990a36b8f1c1a3c9488df0 passed PR CI run 50794680033 and merged-main CI run 50950272739; the pre-rebase run is not final-tree evidence. No OHOS build/link or device/emulator proof has been observed, the shared scene does not map the 17 capabilities, and every HarmonyOS cell remains unknown.",
-      "evidence": ["harmonyos-route-doc"]
+      "evidence": [
+        "harmonyos-route-doc"
+      ]
     },
     {
       "id": "linux",
@@ -66,11 +87,28 @@
       "target": "native",
       "routeStatus": "supported",
       "route": "sun_cpu through the MoUI host CPU-present target; internal sun_vulkan and sun_gles render offscreen visual subsets when their bind-time probes succeed, in order Vulkan > GLES > CPU, with one-shot CPU fallback for the rest. The current shared backend-neutral proof contract covers 15 visual command fixtures (five fills, five strokes, and five rectangular clip/affine-transform/nested-opacity fixtures) plus DrawShadow, proof-only RGBA8 texture/composite, and bounded one-/two-image public DrawImage fixtures; multi-stop/conic StopsGradient brushes are gate-rejected. A 2026-12-31 local Linux llvmpipe rerun observed all 19 shared fixtures repeat-identically under offscreen-vulkan-proof-not-physical-desktop-L3 (20 features including Vulkan-only push_filter_blur) and offscreen-gles-not-physical-desktop-L3 (19 features), with matching draw_image_stretch (256 non-clear pixels, checksum 10335227934734836773, counters 1/1/5) and draw_image_two_stretch (384 non-clear pixels, checksum 2217747097984697381, counters 2/2/6) values across the two software adapters; neither boundary is physical-desktop L3. Historical local Linux llvmpipe records cover the earlier 16-feature tree. Historical merged-main CI run 50534867927 Linux job 155929363786 at commit f3d0b7506622a66a8ea6f0bdf5d1a69954c45c7f observed the GLES smoke pass on Mesa 25.2.8-0ubuntu0.24.04.5 (legacy checksum 13094778244054615789, 16 features repeat-identical) while the Vulkan smoke skipped because no usable physical device was present. Historical pre-rebase PR #37 CI run 50657952269 Linux job 156314066959 at code commit 0c82cbd492edaf9e7bcb0fdbbcf0a4dbd75d01b3 (old base c576cfb9825f0cc7c89a1bb74370e77d465a2a3c) observed Xvfb :99 320x240x24 presentation twice byte-identically under xvfb-llvmpipe-virtual-window-not-physical-desktop-L3, not physical-desktop L3: Vulkan X11 swapchain with driver llvmpipe, driver version 104865800, adapter llvmpipe (LLVM 20.1.2, 256 bits), API Vulkan 1.4.318, window x11-window, format bgra8-unorm-swizzle-rgba8, 4 presented frames, readback/repeat checksum 6107042109939097997, resize 40x24 checksum 16119681303077079437, zero fallback events, and report SHA-256 10f8d99a6f8c1a36219f099ebac66a7fc6cd2f0e83a54fd29ed1b0b623106381; GLES EGL X11 window-surface route with driver llvmpipe, driver version OpenGL ES 3.2 Mesa 25.2.8-0ubuntu0.24.04.5, adapter llvmpipe (LLVM 20.1.2, 256 bits), API GLES 2.0 / EGL 1.5, window x11-egl-window, format egl-window-rgba8, 4 presented frames, same checksums, resize, zero fallback events, and report SHA-256 b73a2fcbe2e7835340174f1d31582e895a94e7df2e9c0ec66ece9d8b521253e8. The same historical pre-rebase Linux job observed Vulkan package 13/13, GLES package 11/11, GPU presentation contract 11/11, and report validator 8/8; unavailable loader/ICD/EGL/X11 surface paths emit explicit SKIP under unavailable-no-runtime-evidence. That run observed the pre-rebase tree only; PR #37 later merged as af2812dbe7091ba88bd418297c32b64d556a9c62 after final rebased head 915d74415722ac4daa990a36b8f1c1a3c9488df0 passed PR CI run 50794680033 and merged-main CI run 50950272739, carrying the final GPU presentation evidence.",
-      "evidence": ["ci-linux", "backend-boundary", "gpu-proof-contract", "vulkan-proof", "gles-proof", "vulkan-presentation-proof", "gles-presentation-proof", "gpu-presentation-contract", "gpu-presentation-report-validator"]
+      "evidence": [
+        "ci-linux",
+        "backend-boundary",
+        "gpu-proof-contract",
+        "vulkan-proof",
+        "gles-proof",
+        "vulkan-presentation-proof",
+        "gles-presentation-proof",
+        "gpu-presentation-contract",
+        "gpu-presentation-report-validator"
+      ]
     }
   ],
   "platformScope": {
-    "sixTargets": ["macos", "ios", "windows", "android", "harmonyos", "linux"],
+    "sixTargets": [
+      "macos",
+      "ios",
+      "windows",
+      "android",
+      "harmonyos",
+      "linux"
+    ],
     "wasmWebExcluded": "Wasm/web is not a seventh parity platform column. A separate wasm-gc CPU route exists under moui_sun_renderer/web and is exercised by tests/wasm_smoke/run.mjs (Node fake canvas) and scripts/run-wasm-browser-smoke.mjs (real DOM Canvas2D in headless Linux Chrome); its partial evidence is recorded in wasmWebEvidence. Bounded WebGPU capability and Sun CPU-frame presentation/readback probes are recorded separately and do not make wasm/web a parity target. The six native platform columns are unchanged: iOS capability cells are mapped only from the bounded simulator capability report, while Android and HarmonyOS capability cells remain unknown.",
     "statusMeaning": {
       "supported": "A passing automated test or a checked behavioral artifact covers the capability on that platform route.",
@@ -903,6 +941,21 @@
       "kind": "doc",
       "ref": "docs/wasm-route.md",
       "name": "Wasm-gc target split, sun_web import contract, and honest status"
+    },
+    "text-v5-cliplist": {
+      "kind": "test",
+      "ref": "tests/text_v5/cases.mbt",
+      "name": "color.v5.cliplist.format1_inside, color.v5.cliplist.outside_range, color.v5.cliplist.multiple_ranges, color.v5.cliplist.paintglyph_intersection, color.v5.cliplist.transform_intersection, color.v5.cliplist.partial_pixel_boundary, color.v5.cliplist.ancestor_frame_intersection"
+    },
+    "text-v5-malformed": {
+      "kind": "test",
+      "ref": "tests/text_v5/cases.mbt",
+      "name": "color.v5.malformed.cliplist_format, color.v5.malformed.record_count, color.v5.malformed.clipbox_offset, color.v5.malformed.unsorted_ranges, color.v5.malformed.overlapping_ranges, color.v5.malformed.reversed_range, color.v5.malformed.var_clipbox_format2, color.v5.malformed.truncated_clipbox, color.v5.malformed.unknown_clipbox_format, color.v5.malformed.invalid_clipbox_bounds, color.v5.malformed.cliplist_without_base"
+    },
+    "text-v5-report": {
+      "kind": "test",
+      "ref": "tests/text_v5/main.mbt",
+      "name": "byte-identical JSON and Markdown reports with schemaVersion, totals, and 18 pass cases"
     }
   },
   "accessibilityEvidence": {
@@ -1041,7 +1094,10 @@
       "observedAt": "2026-12-30",
       "repeatRuns": 2,
       "repeatStable": true,
-      "repeatExcludedFields": ["generatedAt", "browser.remoteDebuggingPort"],
+      "repeatExcludedFields": [
+        "generatedAt",
+        "browser.remoteDebuggingPort"
+      ],
       "reports": [
         "tests/wasm_webgpu_probe/evidence/2026-12-30-run1.json",
         "tests/wasm_webgpu_probe/evidence/2026-12-30-run2.json"
@@ -1169,7 +1225,10 @@
         "moduleCreated": true,
         "compiled": true,
         "compilationErrorCount": 0,
-        "entryPoints": ["vertex_main", "fragment_main"]
+        "entryPoints": [
+          "vertex_main",
+          "fragment_main"
+        ]
       },
       "pipeline": {
         "created": true,
@@ -1246,9 +1305,17 @@
   },
   "vulkanEvidence": {
     "status": "partial",
-    "platforms": ["linux"],
-    "implementedPlatforms": ["windows", "linux"],
-    "verified": ["gpu-proof-contract", "vulkan-proof"],
+    "platforms": [
+      "linux"
+    ],
+    "implementedPlatforms": [
+      "windows",
+      "linux"
+    ],
+    "verified": [
+      "gpu-proof-contract",
+      "vulkan-proof"
+    ],
     "documentation": "backend-boundary",
     "proofContract": "moui_sun_renderer/gpu_proof_contract",
     "proofScene": "legacy 32x32 RGBA8 clear + red rect + blue rounded rect + red-to-blue rounded-rect gradient, plus the shared 19-fixture pass: five fill fixtures (rect, rounded, solid/linear/radial brushes), five stroke fixtures, five rectangular clip/affine-transform/nested-opacity fixtures, DrawShadow Gaussian-tail profile, bounded public DrawImage draw_image_stretch (four-quadrant PNG) and draw_image_two_stretch (two distinct decoded sources under overlapping placement, clip, and half opacity), and the proof-only RGBA8 texture/composite fixture with a clipped case; Vulkan's pass also runs backend-only push_filter_blur for 20 features total. Historical local llvmpipe runs cover the earlier 16-feature tree; a 2026-12-31 local llvmpipe rerun observed the current 20-feature Vulkan pass repeat-identically under offscreen-vulkan-proof-not-physical-desktop-L3.",
@@ -1317,24 +1384,97 @@
         "repeatIdentical": true
       },
       "sharedFeatureChecksums": {
-        "fill_rect": {"nonClearPixelCount": 768, "fnv1a64": "12978895037403401509", "repeatIdentical": true},
-        "fill_rounded_rect": {"nonClearPixelCount": 1508, "fnv1a64": "13652858489054673205", "repeatIdentical": true},
-        "fill_rounded_rect_brush_solid": {"nonClearPixelCount": 1532, "fnv1a64": "15691854328800413045", "repeatIdentical": true},
-        "fill_rounded_rect_brush_linear": {"nonClearPixelCount": 1532, "fnv1a64": "1682456214642459525", "repeatIdentical": true},
-        "fill_rounded_rect_brush_radial": {"nonClearPixelCount": 2212, "fnv1a64": "14464875307411799413", "repeatIdentical": true},
-        "stroke_rect": {"nonClearPixelCount": 816, "fnv1a64": "2479298538802297477", "repeatIdentical": true},
-        "stroke_rounded_rect": {"nonClearPixelCount": 664, "fnv1a64": "17467140342602808685", "repeatIdentical": true},
-        "stroke_rounded_rect_brush_solid": {"nonClearPixelCount": 832, "fnv1a64": "9000933066968507829", "repeatIdentical": true},
-        "stroke_rounded_rect_brush_linear": {"nonClearPixelCount": 832, "fnv1a64": "587507862511133733", "repeatIdentical": true},
-        "stroke_rounded_rect_brush_radial": {"nonClearPixelCount": 520, "fnv1a64": "60727741960030949", "repeatIdentical": true},
-        "rect_clip": {"nonClearPixelCount": 464, "fnv1a64": "8862070000121828677", "repeatIdentical": true},
-        "clip_under_transform": {"nonClearPixelCount": 256, "fnv1a64": "1585335430420306213", "repeatIdentical": true},
-        "affine_transform": {"nonClearPixelCount": 356, "fnv1a64": "5184763998884319957", "repeatIdentical": true},
-        "opacity_nested": {"nonClearPixelCount": 320, "fnv1a64": "2144255168924884389", "repeatIdentical": true},
-        "nested_opacity_transform": {"nonClearPixelCount": 384, "fnv1a64": "11231559444091368085", "repeatIdentical": true},
-        "shadow": {"nonClearPixelCount": 2552, "fnv1a64": "6308079139726771413", "repeatIdentical": true},
-        "texture_composite": {"nonClearPixelCount": 576, "fnv1a64": "3401767597111936805", "repeatIdentical": true},
-        "push_filter_blur": {"nonClearPixelCount": 262144, "fnv1a64": "15457661811321211158", "repeatIdentical": true, "note": "exact-match non-clear count is the full surface (clear 0.95/0.95/0.96 rounds to 242,242,245); whitebox and smoke additionally require a tolerant non-clear count strictly between 0 and the full surface"}
+        "fill_rect": {
+          "nonClearPixelCount": 768,
+          "fnv1a64": "12978895037403401509",
+          "repeatIdentical": true
+        },
+        "fill_rounded_rect": {
+          "nonClearPixelCount": 1508,
+          "fnv1a64": "13652858489054673205",
+          "repeatIdentical": true
+        },
+        "fill_rounded_rect_brush_solid": {
+          "nonClearPixelCount": 1532,
+          "fnv1a64": "15691854328800413045",
+          "repeatIdentical": true
+        },
+        "fill_rounded_rect_brush_linear": {
+          "nonClearPixelCount": 1532,
+          "fnv1a64": "1682456214642459525",
+          "repeatIdentical": true
+        },
+        "fill_rounded_rect_brush_radial": {
+          "nonClearPixelCount": 2212,
+          "fnv1a64": "14464875307411799413",
+          "repeatIdentical": true
+        },
+        "stroke_rect": {
+          "nonClearPixelCount": 816,
+          "fnv1a64": "2479298538802297477",
+          "repeatIdentical": true
+        },
+        "stroke_rounded_rect": {
+          "nonClearPixelCount": 664,
+          "fnv1a64": "17467140342602808685",
+          "repeatIdentical": true
+        },
+        "stroke_rounded_rect_brush_solid": {
+          "nonClearPixelCount": 832,
+          "fnv1a64": "9000933066968507829",
+          "repeatIdentical": true
+        },
+        "stroke_rounded_rect_brush_linear": {
+          "nonClearPixelCount": 832,
+          "fnv1a64": "587507862511133733",
+          "repeatIdentical": true
+        },
+        "stroke_rounded_rect_brush_radial": {
+          "nonClearPixelCount": 520,
+          "fnv1a64": "60727741960030949",
+          "repeatIdentical": true
+        },
+        "rect_clip": {
+          "nonClearPixelCount": 464,
+          "fnv1a64": "8862070000121828677",
+          "repeatIdentical": true
+        },
+        "clip_under_transform": {
+          "nonClearPixelCount": 256,
+          "fnv1a64": "1585335430420306213",
+          "repeatIdentical": true
+        },
+        "affine_transform": {
+          "nonClearPixelCount": 356,
+          "fnv1a64": "5184763998884319957",
+          "repeatIdentical": true
+        },
+        "opacity_nested": {
+          "nonClearPixelCount": 320,
+          "fnv1a64": "2144255168924884389",
+          "repeatIdentical": true
+        },
+        "nested_opacity_transform": {
+          "nonClearPixelCount": 384,
+          "fnv1a64": "11231559444091368085",
+          "repeatIdentical": true
+        },
+        "shadow": {
+          "nonClearPixelCount": 2552,
+          "fnv1a64": "6308079139726771413",
+          "repeatIdentical": true
+        },
+        "texture_composite": {
+          "nonClearPixelCount": 576,
+          "fnv1a64": "3401767597111936805",
+          "repeatIdentical": true
+        },
+        "push_filter_blur": {
+          "nonClearPixelCount": 262144,
+          "fnv1a64": "15457661811321211158",
+          "repeatIdentical": true,
+          "note": "exact-match non-clear count is the full surface (clear 0.95/0.95/0.96 rounds to 242,242,245); whitebox and smoke additionally require a tolerant non-clear count strictly between 0 and the full surface"
+        }
       }
     },
     "ciObservation": {
@@ -1423,10 +1563,23 @@
   },
   "glesEvidence": {
     "status": "partial",
-    "platforms": ["linux", "android"],
-    "implementedPlatforms": ["linux", "windows", "android"],
-    "shimPlatforms": ["macos", "windows"],
-    "verified": ["gpu-proof-contract", "gles-proof"],
+    "platforms": [
+      "linux",
+      "android"
+    ],
+    "implementedPlatforms": [
+      "linux",
+      "windows",
+      "android"
+    ],
+    "shimPlatforms": [
+      "macos",
+      "windows"
+    ],
+    "verified": [
+      "gpu-proof-contract",
+      "gles-proof"
+    ],
     "documentation": "backend-boundary",
     "androidCompileRoute": "gles-ndk-compile",
     "proofContract": "moui_sun_renderer/gpu_proof_contract",
@@ -1495,23 +1648,91 @@
         "repeatIdentical": true
       },
       "sharedFeatureChecksums": {
-        "fill_rect": {"nonClearPixelCount": 768, "fnv1a64": "12978895037403401509", "repeatIdentical": true},
-        "fill_rounded_rect": {"nonClearPixelCount": 1508, "fnv1a64": "13652858489054673205", "repeatIdentical": true},
-        "fill_rounded_rect_brush_solid": {"nonClearPixelCount": 1532, "fnv1a64": "15691854328800413045", "repeatIdentical": true},
-        "fill_rounded_rect_brush_linear": {"nonClearPixelCount": 1532, "fnv1a64": "1682456214642459525", "repeatIdentical": true},
-        "fill_rounded_rect_brush_radial": {"nonClearPixelCount": 2212, "fnv1a64": "14464875307411799413", "repeatIdentical": true},
-        "stroke_rect": {"nonClearPixelCount": 816, "fnv1a64": "2479298538802297477", "repeatIdentical": true},
-        "stroke_rounded_rect": {"nonClearPixelCount": 664, "fnv1a64": "17467140342602808685", "repeatIdentical": true},
-        "stroke_rounded_rect_brush_solid": {"nonClearPixelCount": 832, "fnv1a64": "9000933066968507829", "repeatIdentical": true},
-        "stroke_rounded_rect_brush_linear": {"nonClearPixelCount": 832, "fnv1a64": "587507862511133733", "repeatIdentical": true},
-        "stroke_rounded_rect_brush_radial": {"nonClearPixelCount": 520, "fnv1a64": "60727741960030949", "repeatIdentical": true},
-        "rect_clip": {"nonClearPixelCount": 464, "fnv1a64": "8862070000121828677", "repeatIdentical": true},
-        "clip_under_transform": {"nonClearPixelCount": 256, "fnv1a64": "1585335430420306213", "repeatIdentical": true},
-        "affine_transform": {"nonClearPixelCount": 356, "fnv1a64": "5184763998884319957", "repeatIdentical": true},
-        "opacity_nested": {"nonClearPixelCount": 320, "fnv1a64": "2144255168924884389", "repeatIdentical": true},
-        "nested_opacity_transform": {"nonClearPixelCount": 384, "fnv1a64": "11231559444091368085", "repeatIdentical": true},
-        "shadow": {"nonClearPixelCount": 2552, "fnv1a64": "6308079139726771413", "repeatIdentical": true},
-        "texture_composite": {"nonClearPixelCount": 576, "fnv1a64": "3401767597111936805", "repeatIdentical": true}
+        "fill_rect": {
+          "nonClearPixelCount": 768,
+          "fnv1a64": "12978895037403401509",
+          "repeatIdentical": true
+        },
+        "fill_rounded_rect": {
+          "nonClearPixelCount": 1508,
+          "fnv1a64": "13652858489054673205",
+          "repeatIdentical": true
+        },
+        "fill_rounded_rect_brush_solid": {
+          "nonClearPixelCount": 1532,
+          "fnv1a64": "15691854328800413045",
+          "repeatIdentical": true
+        },
+        "fill_rounded_rect_brush_linear": {
+          "nonClearPixelCount": 1532,
+          "fnv1a64": "1682456214642459525",
+          "repeatIdentical": true
+        },
+        "fill_rounded_rect_brush_radial": {
+          "nonClearPixelCount": 2212,
+          "fnv1a64": "14464875307411799413",
+          "repeatIdentical": true
+        },
+        "stroke_rect": {
+          "nonClearPixelCount": 816,
+          "fnv1a64": "2479298538802297477",
+          "repeatIdentical": true
+        },
+        "stroke_rounded_rect": {
+          "nonClearPixelCount": 664,
+          "fnv1a64": "17467140342602808685",
+          "repeatIdentical": true
+        },
+        "stroke_rounded_rect_brush_solid": {
+          "nonClearPixelCount": 832,
+          "fnv1a64": "9000933066968507829",
+          "repeatIdentical": true
+        },
+        "stroke_rounded_rect_brush_linear": {
+          "nonClearPixelCount": 832,
+          "fnv1a64": "587507862511133733",
+          "repeatIdentical": true
+        },
+        "stroke_rounded_rect_brush_radial": {
+          "nonClearPixelCount": 520,
+          "fnv1a64": "60727741960030949",
+          "repeatIdentical": true
+        },
+        "rect_clip": {
+          "nonClearPixelCount": 464,
+          "fnv1a64": "8862070000121828677",
+          "repeatIdentical": true
+        },
+        "clip_under_transform": {
+          "nonClearPixelCount": 256,
+          "fnv1a64": "1585335430420306213",
+          "repeatIdentical": true
+        },
+        "affine_transform": {
+          "nonClearPixelCount": 356,
+          "fnv1a64": "5184763998884319957",
+          "repeatIdentical": true
+        },
+        "opacity_nested": {
+          "nonClearPixelCount": 320,
+          "fnv1a64": "2144255168924884389",
+          "repeatIdentical": true
+        },
+        "nested_opacity_transform": {
+          "nonClearPixelCount": 384,
+          "fnv1a64": "11231559444091368085",
+          "repeatIdentical": true
+        },
+        "shadow": {
+          "nonClearPixelCount": 2552,
+          "fnv1a64": "6308079139726771413",
+          "repeatIdentical": true
+        },
+        "texture_composite": {
+          "nonClearPixelCount": 576,
+          "fnv1a64": "3401767597111936805",
+          "repeatIdentical": true
+        }
       }
     },
     "ciObservation": {
@@ -1612,10 +1833,20 @@
   },
   "d3d12Evidence": {
     "status": "partial",
-    "platforms": ["windows"],
-    "implementedPlatforms": ["windows"],
-    "shimPlatforms": ["linux", "macos"],
-    "verified": ["gpu-proof-contract", "d3d12-proof"],
+    "platforms": [
+      "windows"
+    ],
+    "implementedPlatforms": [
+      "windows"
+    ],
+    "shimPlatforms": [
+      "linux",
+      "macos"
+    ],
+    "verified": [
+      "gpu-proof-contract",
+      "d3d12-proof"
+    ],
     "documentation": "backend-boundary",
     "proofContract": "moui_sun_renderer/gpu_proof_contract",
     "proofScene": "legacy 32x32 RGBA8 clear + red rect + blue rounded rect + red-to-blue linear gradient + green-to-black radial gradient; the current shared 19-fixture pass gate-rejects the five stroke fixtures to CPU fallback and gate-accepts 14 fixtures (five fills, two rectangular clips, affine transform, two nested opacity/transform fixtures, DrawShadow, bounded draw_image_stretch and draw_image_two_stretch, and proof-only texture/composite), plus backend-only draw_text_glyph_atlas. Both image fixtures were observed repeat-identically on WARP in PR CI run 52866660871 (Windows job 163661522973, artifact 18289495653); the single-image fixture was also observed in Windows CI run 52182382860 (job 161362664626). Historical merged-main Windows CI run 50534867927 observed the earlier 16-feature tree's accepted fill/clip/transform/opacity/texture fixtures with five strokes gate-rejected-cpu-fallback.",
@@ -1730,18 +1961,66 @@
       "repeatFnv1a64": "17774717492367158877",
       "repeatBytesIdentical": true,
       "sharedFeatureChecksums": {
-        "fill_rect": {"nonClearPixelCount": 768, "fnv1a64": "12978895037403401509", "repeatIdentical": true},
-        "fill_rounded_rect": {"nonClearPixelCount": 1508, "fnv1a64": "13652858489054673205", "repeatIdentical": true},
-        "fill_rounded_rect_brush_solid": {"nonClearPixelCount": 1532, "fnv1a64": "15691854328800413045", "repeatIdentical": true},
-        "fill_rounded_rect_brush_linear": {"nonClearPixelCount": 1532, "fnv1a64": "1682456214642459525", "repeatIdentical": true},
-        "fill_rounded_rect_brush_radial": {"nonClearPixelCount": 2212, "fnv1a64": "14464875307411799413", "repeatIdentical": true},
-        "rect_clip": {"nonClearPixelCount": 464, "fnv1a64": "8862070000121828677", "repeatIdentical": true},
-        "clip_under_transform": {"nonClearPixelCount": 256, "fnv1a64": "1585335430420306213", "repeatIdentical": true},
-        "affine_transform": {"nonClearPixelCount": 356, "fnv1a64": "5184763998884319957", "repeatIdentical": true},
-        "opacity_nested": {"nonClearPixelCount": 320, "fnv1a64": "2144255168924884389", "repeatIdentical": true},
-        "nested_opacity_transform": {"nonClearPixelCount": 384, "fnv1a64": "11231559444091368085", "repeatIdentical": true},
-        "shadow": {"nonClearPixelCount": 2552, "fnv1a64": "6308079139726771413", "repeatIdentical": true},
-        "texture_composite": {"nonClearPixelCount": 576, "fnv1a64": "3401767597111936805", "repeatIdentical": true}
+        "fill_rect": {
+          "nonClearPixelCount": 768,
+          "fnv1a64": "12978895037403401509",
+          "repeatIdentical": true
+        },
+        "fill_rounded_rect": {
+          "nonClearPixelCount": 1508,
+          "fnv1a64": "13652858489054673205",
+          "repeatIdentical": true
+        },
+        "fill_rounded_rect_brush_solid": {
+          "nonClearPixelCount": 1532,
+          "fnv1a64": "15691854328800413045",
+          "repeatIdentical": true
+        },
+        "fill_rounded_rect_brush_linear": {
+          "nonClearPixelCount": 1532,
+          "fnv1a64": "1682456214642459525",
+          "repeatIdentical": true
+        },
+        "fill_rounded_rect_brush_radial": {
+          "nonClearPixelCount": 2212,
+          "fnv1a64": "14464875307411799413",
+          "repeatIdentical": true
+        },
+        "rect_clip": {
+          "nonClearPixelCount": 464,
+          "fnv1a64": "8862070000121828677",
+          "repeatIdentical": true
+        },
+        "clip_under_transform": {
+          "nonClearPixelCount": 256,
+          "fnv1a64": "1585335430420306213",
+          "repeatIdentical": true
+        },
+        "affine_transform": {
+          "nonClearPixelCount": 356,
+          "fnv1a64": "5184763998884319957",
+          "repeatIdentical": true
+        },
+        "opacity_nested": {
+          "nonClearPixelCount": 320,
+          "fnv1a64": "2144255168924884389",
+          "repeatIdentical": true
+        },
+        "nested_opacity_transform": {
+          "nonClearPixelCount": 384,
+          "fnv1a64": "11231559444091368085",
+          "repeatIdentical": true
+        },
+        "shadow": {
+          "nonClearPixelCount": 2552,
+          "fnv1a64": "6308079139726771413",
+          "repeatIdentical": true
+        },
+        "texture_composite": {
+          "nonClearPixelCount": 576,
+          "fnv1a64": "3401767597111936805",
+          "repeatIdentical": true
+        }
       }
     },
     "presentationObservation": {
@@ -1815,188 +2094,910 @@
     {
       "id": "Rect",
       "cells": {
-        "macos": {"status": "supported", "evidence": ["rect-pixels", "rect-golden"]},
-        "ios": {"status": "supported", "evidence": ["ios-rect-proof", "ci-ios"]},
-        "windows": {"status": "supported", "evidence": ["rect-pixels", "rect-golden", "d3d12-proof"]},
-        "android": {"status": "unknown", "evidence": ["gap-android"]},
-        "harmonyos": {"status": "unknown", "evidence": ["gap-harmonyos"]},
-        "linux": {"status": "supported", "evidence": ["rect-pixels", "rect-golden", "vulkan-proof", "gles-proof"]}
+        "macos": {
+          "status": "supported",
+          "evidence": [
+            "rect-pixels",
+            "rect-golden"
+          ]
+        },
+        "ios": {
+          "status": "supported",
+          "evidence": [
+            "ios-rect-proof",
+            "ci-ios"
+          ]
+        },
+        "windows": {
+          "status": "supported",
+          "evidence": [
+            "rect-pixels",
+            "rect-golden",
+            "d3d12-proof"
+          ]
+        },
+        "android": {
+          "status": "unknown",
+          "evidence": [
+            "gap-android"
+          ]
+        },
+        "harmonyos": {
+          "status": "unknown",
+          "evidence": [
+            "gap-harmonyos"
+          ]
+        },
+        "linux": {
+          "status": "supported",
+          "evidence": [
+            "rect-pixels",
+            "rect-golden",
+            "vulkan-proof",
+            "gles-proof"
+          ]
+        }
       }
     },
     {
       "id": "RoundedRect",
       "cells": {
-        "macos": {"status": "supported", "evidence": ["rounded-path", "rect-golden"]},
-        "ios": {"status": "supported", "evidence": ["ios-rounded-rect-proof", "ci-ios"]},
-        "windows": {"status": "supported", "evidence": ["rounded-path", "rect-golden", "d3d12-proof"]},
-        "android": {"status": "unknown", "evidence": ["gap-android"]},
-        "harmonyos": {"status": "unknown", "evidence": ["gap-harmonyos"]},
-        "linux": {"status": "supported", "evidence": ["rounded-path", "rect-golden", "vulkan-proof", "gles-proof"]}
+        "macos": {
+          "status": "supported",
+          "evidence": [
+            "rounded-path",
+            "rect-golden"
+          ]
+        },
+        "ios": {
+          "status": "supported",
+          "evidence": [
+            "ios-rounded-rect-proof",
+            "ci-ios"
+          ]
+        },
+        "windows": {
+          "status": "supported",
+          "evidence": [
+            "rounded-path",
+            "rect-golden",
+            "d3d12-proof"
+          ]
+        },
+        "android": {
+          "status": "unknown",
+          "evidence": [
+            "gap-android"
+          ]
+        },
+        "harmonyos": {
+          "status": "unknown",
+          "evidence": [
+            "gap-harmonyos"
+          ]
+        },
+        "linux": {
+          "status": "supported",
+          "evidence": [
+            "rounded-path",
+            "rect-golden",
+            "vulkan-proof",
+            "gles-proof"
+          ]
+        }
       }
     },
     {
       "id": "Gradient",
       "cells": {
-        "macos": {"status": "supported", "evidence": ["gradient-multistop", "gradient-golden"]},
-        "ios": {"status": "supported", "evidence": ["ios-gradient-proof", "ci-ios"]},
-        "windows": {"status": "supported", "evidence": ["gradient-multistop", "gradient-golden", "d3d12-proof"]},
-        "android": {"status": "unknown", "evidence": ["gap-android"]},
-        "harmonyos": {"status": "unknown", "evidence": ["gap-harmonyos"]},
-        "linux": {"status": "supported", "evidence": ["gradient-multistop", "gradient-golden", "vulkan-proof", "gles-proof"]}
+        "macos": {
+          "status": "supported",
+          "evidence": [
+            "gradient-multistop",
+            "gradient-golden"
+          ]
+        },
+        "ios": {
+          "status": "supported",
+          "evidence": [
+            "ios-gradient-proof",
+            "ci-ios"
+          ]
+        },
+        "windows": {
+          "status": "supported",
+          "evidence": [
+            "gradient-multistop",
+            "gradient-golden",
+            "d3d12-proof"
+          ]
+        },
+        "android": {
+          "status": "unknown",
+          "evidence": [
+            "gap-android"
+          ]
+        },
+        "harmonyos": {
+          "status": "unknown",
+          "evidence": [
+            "gap-harmonyos"
+          ]
+        },
+        "linux": {
+          "status": "supported",
+          "evidence": [
+            "gradient-multistop",
+            "gradient-golden",
+            "vulkan-proof",
+            "gles-proof"
+          ]
+        }
       }
     },
     {
       "id": "Shadow",
       "cells": {
-        "macos": {"status": "supported", "evidence": ["shadow-pixels", "shadow-falloff"]},
-        "ios": {"status": "supported", "evidence": ["ios-shadow-proof", "ci-ios"]},
-        "windows": {"status": "supported", "evidence": ["shadow-pixels", "shadow-falloff"]},
-        "android": {"status": "unknown", "evidence": ["gap-android"]},
-        "harmonyos": {"status": "unknown", "evidence": ["gap-harmonyos"]},
-        "linux": {"status": "supported", "evidence": ["shadow-pixels", "shadow-falloff"]}
+        "macos": {
+          "status": "supported",
+          "evidence": [
+            "shadow-pixels",
+            "shadow-falloff"
+          ]
+        },
+        "ios": {
+          "status": "supported",
+          "evidence": [
+            "ios-shadow-proof",
+            "ci-ios"
+          ]
+        },
+        "windows": {
+          "status": "supported",
+          "evidence": [
+            "shadow-pixels",
+            "shadow-falloff"
+          ]
+        },
+        "android": {
+          "status": "unknown",
+          "evidence": [
+            "gap-android"
+          ]
+        },
+        "harmonyos": {
+          "status": "unknown",
+          "evidence": [
+            "gap-harmonyos"
+          ]
+        },
+        "linux": {
+          "status": "supported",
+          "evidence": [
+            "shadow-pixels",
+            "shadow-falloff"
+          ]
+        }
       }
     },
     {
       "id": "Text",
       "cells": {
-        "macos": {"status": "supported", "evidence": ["text-draw", "text-clip", "text-conformance-cjk", "text-conformance-linebreak", "text-conformance-report", "text-v2-bidi", "text-v2-bracket", "text-v2-caret", "text-v2-color-pixels", "text-v2-report", "text-v3-bidi", "text-v3-color", "text-v3-report"]},
-        "ios": {"status": "supported", "evidence": ["ios-text-proof", "ci-ios"]},
-        "windows": {"status": "supported", "evidence": ["text-draw", "text-clip", "text-conformance-cjk", "text-conformance-linebreak", "text-conformance-report", "text-v2-bidi", "text-v2-bracket", "text-v2-caret", "text-v2-color-pixels", "text-v2-report", "text-v3-bidi", "text-v3-color", "text-v3-report"]},
-        "android": {"status": "unknown", "evidence": ["gap-android"]},
-        "harmonyos": {"status": "unknown", "evidence": ["gap-harmonyos"]},
-        "linux": {"status": "supported", "evidence": ["text-draw", "text-clip", "text-conformance-cjk", "text-conformance-linebreak", "text-conformance-report", "text-v2-bidi", "text-v2-bracket", "text-v2-caret", "text-v2-color-pixels", "text-v2-report", "text-v3-bidi", "text-v3-color", "text-v3-report"]}
+        "macos": {
+          "status": "supported",
+          "evidence": [
+            "text-draw",
+            "text-clip",
+            "text-conformance-cjk",
+            "text-conformance-linebreak",
+            "text-conformance-report",
+            "text-v2-bidi",
+            "text-v2-bracket",
+            "text-v2-caret",
+            "text-v2-color-pixels",
+            "text-v2-report",
+            "text-v3-bidi",
+            "text-v3-color",
+            "text-v3-report",
+            "text-v5-cliplist",
+            "text-v5-malformed",
+            "text-v5-report"
+          ]
+        },
+        "ios": {
+          "status": "supported",
+          "evidence": [
+            "ios-text-proof",
+            "ci-ios"
+          ]
+        },
+        "windows": {
+          "status": "supported",
+          "evidence": [
+            "text-draw",
+            "text-clip",
+            "text-conformance-cjk",
+            "text-conformance-linebreak",
+            "text-conformance-report",
+            "text-v2-bidi",
+            "text-v2-bracket",
+            "text-v2-caret",
+            "text-v2-color-pixels",
+            "text-v2-report",
+            "text-v3-bidi",
+            "text-v3-color",
+            "text-v3-report",
+            "text-v5-cliplist",
+            "text-v5-malformed",
+            "text-v5-report"
+          ]
+        },
+        "android": {
+          "status": "unknown",
+          "evidence": [
+            "gap-android"
+          ]
+        },
+        "harmonyos": {
+          "status": "unknown",
+          "evidence": [
+            "gap-harmonyos"
+          ]
+        },
+        "linux": {
+          "status": "supported",
+          "evidence": [
+            "text-draw",
+            "text-clip",
+            "text-conformance-cjk",
+            "text-conformance-linebreak",
+            "text-conformance-report",
+            "text-v2-bidi",
+            "text-v2-bracket",
+            "text-v2-caret",
+            "text-v2-color-pixels",
+            "text-v2-report",
+            "text-v3-bidi",
+            "text-v3-color",
+            "text-v3-report",
+            "text-v5-cliplist",
+            "text-v5-malformed",
+            "text-v5-report"
+          ]
+        }
       }
     },
     {
       "id": "Image",
       "cells": {
-        "macos": {"status": "supported", "evidence": ["image-codec", "image-lifecycle"]},
-        "ios": {"status": "supported", "evidence": ["ios-image-proof", "ci-ios"]},
-        "windows": {"status": "supported", "evidence": ["image-codec", "image-lifecycle"]},
-        "android": {"status": "unknown", "evidence": ["gap-android"]},
-        "harmonyos": {"status": "unknown", "evidence": ["gap-harmonyos"]},
-        "linux": {"status": "supported", "evidence": ["image-codec", "image-lifecycle"]}
+        "macos": {
+          "status": "supported",
+          "evidence": [
+            "image-codec",
+            "image-lifecycle"
+          ]
+        },
+        "ios": {
+          "status": "supported",
+          "evidence": [
+            "ios-image-proof",
+            "ci-ios"
+          ]
+        },
+        "windows": {
+          "status": "supported",
+          "evidence": [
+            "image-codec",
+            "image-lifecycle"
+          ]
+        },
+        "android": {
+          "status": "unknown",
+          "evidence": [
+            "gap-android"
+          ]
+        },
+        "harmonyos": {
+          "status": "unknown",
+          "evidence": [
+            "gap-harmonyos"
+          ]
+        },
+        "linux": {
+          "status": "supported",
+          "evidence": [
+            "image-codec",
+            "image-lifecycle"
+          ]
+        }
       }
     },
     {
       "id": "Clip",
       "cells": {
-        "macos": {"status": "supported", "evidence": ["clip-rect", "clip-rounded"]},
-        "ios": {"status": "partial", "evidence": ["ios-clip-proof", "ci-ios", "gap-ios"]},
-        "windows": {"status": "supported", "evidence": ["clip-rect", "clip-rounded"]},
-        "android": {"status": "unknown", "evidence": ["gap-android"]},
-        "harmonyos": {"status": "unknown", "evidence": ["gap-harmonyos"]},
-        "linux": {"status": "supported", "evidence": ["clip-rect", "clip-rounded"]}
+        "macos": {
+          "status": "supported",
+          "evidence": [
+            "clip-rect",
+            "clip-rounded"
+          ]
+        },
+        "ios": {
+          "status": "partial",
+          "evidence": [
+            "ios-clip-proof",
+            "ci-ios",
+            "gap-ios"
+          ]
+        },
+        "windows": {
+          "status": "supported",
+          "evidence": [
+            "clip-rect",
+            "clip-rounded"
+          ]
+        },
+        "android": {
+          "status": "unknown",
+          "evidence": [
+            "gap-android"
+          ]
+        },
+        "harmonyos": {
+          "status": "unknown",
+          "evidence": [
+            "gap-harmonyos"
+          ]
+        },
+        "linux": {
+          "status": "supported",
+          "evidence": [
+            "clip-rect",
+            "clip-rounded"
+          ]
+        }
       }
     },
     {
       "id": "Transform",
       "cells": {
-        "macos": {"status": "supported", "evidence": ["transform-scope", "transform-golden"]},
-        "ios": {"status": "supported", "evidence": ["ios-transform-proof", "ci-ios"]},
-        "windows": {"status": "supported", "evidence": ["transform-scope", "transform-golden"]},
-        "android": {"status": "unknown", "evidence": ["gap-android"]},
-        "harmonyos": {"status": "unknown", "evidence": ["gap-harmonyos"]},
-        "linux": {"status": "supported", "evidence": ["transform-scope", "transform-golden"]}
+        "macos": {
+          "status": "supported",
+          "evidence": [
+            "transform-scope",
+            "transform-golden"
+          ]
+        },
+        "ios": {
+          "status": "supported",
+          "evidence": [
+            "ios-transform-proof",
+            "ci-ios"
+          ]
+        },
+        "windows": {
+          "status": "supported",
+          "evidence": [
+            "transform-scope",
+            "transform-golden"
+          ]
+        },
+        "android": {
+          "status": "unknown",
+          "evidence": [
+            "gap-android"
+          ]
+        },
+        "harmonyos": {
+          "status": "unknown",
+          "evidence": [
+            "gap-harmonyos"
+          ]
+        },
+        "linux": {
+          "status": "supported",
+          "evidence": [
+            "transform-scope",
+            "transform-golden"
+          ]
+        }
       }
     },
     {
       "id": "Opacity",
       "cells": {
-        "macos": {"status": "supported", "evidence": ["opacity-nested", "opacity-layer"]},
-        "ios": {"status": "supported", "evidence": ["ios-opacity-proof", "ci-ios"]},
-        "windows": {"status": "supported", "evidence": ["opacity-nested", "opacity-layer"]},
-        "android": {"status": "unknown", "evidence": ["gap-android"]},
-        "harmonyos": {"status": "unknown", "evidence": ["gap-harmonyos"]},
-        "linux": {"status": "supported", "evidence": ["opacity-nested", "opacity-layer"]}
+        "macos": {
+          "status": "supported",
+          "evidence": [
+            "opacity-nested",
+            "opacity-layer"
+          ]
+        },
+        "ios": {
+          "status": "supported",
+          "evidence": [
+            "ios-opacity-proof",
+            "ci-ios"
+          ]
+        },
+        "windows": {
+          "status": "supported",
+          "evidence": [
+            "opacity-nested",
+            "opacity-layer"
+          ]
+        },
+        "android": {
+          "status": "unknown",
+          "evidence": [
+            "gap-android"
+          ]
+        },
+        "harmonyos": {
+          "status": "unknown",
+          "evidence": [
+            "gap-harmonyos"
+          ]
+        },
+        "linux": {
+          "status": "supported",
+          "evidence": [
+            "opacity-nested",
+            "opacity-layer"
+          ]
+        }
       }
     },
     {
       "id": "LayerCompositing",
       "cells": {
-        "macos": {"status": "supported", "evidence": ["layer-cache", "layer-nested"]},
-        "ios": {"status": "supported", "evidence": ["ios-layer-compositing-proof", "ci-ios"]},
-        "windows": {"status": "supported", "evidence": ["layer-cache", "layer-nested"]},
-        "android": {"status": "unknown", "evidence": ["gap-android"]},
-        "harmonyos": {"status": "unknown", "evidence": ["gap-harmonyos"]},
-        "linux": {"status": "supported", "evidence": ["layer-cache", "layer-nested"]}
+        "macos": {
+          "status": "supported",
+          "evidence": [
+            "layer-cache",
+            "layer-nested"
+          ]
+        },
+        "ios": {
+          "status": "supported",
+          "evidence": [
+            "ios-layer-compositing-proof",
+            "ci-ios"
+          ]
+        },
+        "windows": {
+          "status": "supported",
+          "evidence": [
+            "layer-cache",
+            "layer-nested"
+          ]
+        },
+        "android": {
+          "status": "unknown",
+          "evidence": [
+            "gap-android"
+          ]
+        },
+        "harmonyos": {
+          "status": "unknown",
+          "evidence": [
+            "gap-harmonyos"
+          ]
+        },
+        "linux": {
+          "status": "supported",
+          "evidence": [
+            "layer-cache",
+            "layer-nested"
+          ]
+        }
       }
     },
     {
       "id": "BlendMode",
       "cells": {
-        "macos": {"status": "supported", "evidence": ["blend-advanced", "blend-multiply"]},
-        "ios": {"status": "supported", "evidence": ["ios-blend-mode-proof", "ci-ios"]},
-        "windows": {"status": "supported", "evidence": ["blend-advanced", "blend-multiply"]},
-        "android": {"status": "unknown", "evidence": ["gap-android"]},
-        "harmonyos": {"status": "unknown", "evidence": ["gap-harmonyos"]},
-        "linux": {"status": "supported", "evidence": ["blend-advanced", "blend-multiply"]}
+        "macos": {
+          "status": "supported",
+          "evidence": [
+            "blend-advanced",
+            "blend-multiply"
+          ]
+        },
+        "ios": {
+          "status": "supported",
+          "evidence": [
+            "ios-blend-mode-proof",
+            "ci-ios"
+          ]
+        },
+        "windows": {
+          "status": "supported",
+          "evidence": [
+            "blend-advanced",
+            "blend-multiply"
+          ]
+        },
+        "android": {
+          "status": "unknown",
+          "evidence": [
+            "gap-android"
+          ]
+        },
+        "harmonyos": {
+          "status": "unknown",
+          "evidence": [
+            "gap-harmonyos"
+          ]
+        },
+        "linux": {
+          "status": "supported",
+          "evidence": [
+            "blend-advanced",
+            "blend-multiply"
+          ]
+        }
       }
     },
     {
       "id": "FilterEffect",
       "cells": {
-        "macos": {"status": "supported", "evidence": ["filter-blur", "filter-brightness", "filter-transform"]},
-        "ios": {"status": "supported", "evidence": ["ios-filter-effect-proof", "ci-ios"]},
-        "windows": {"status": "supported", "evidence": ["filter-blur", "filter-brightness", "filter-transform"]},
-        "android": {"status": "unknown", "evidence": ["gap-android"]},
-        "harmonyos": {"status": "unknown", "evidence": ["gap-harmonyos"]},
-        "linux": {"status": "supported", "evidence": ["filter-blur", "filter-brightness", "filter-transform"]}
+        "macos": {
+          "status": "supported",
+          "evidence": [
+            "filter-blur",
+            "filter-brightness",
+            "filter-transform"
+          ]
+        },
+        "ios": {
+          "status": "supported",
+          "evidence": [
+            "ios-filter-effect-proof",
+            "ci-ios"
+          ]
+        },
+        "windows": {
+          "status": "supported",
+          "evidence": [
+            "filter-blur",
+            "filter-brightness",
+            "filter-transform"
+          ]
+        },
+        "android": {
+          "status": "unknown",
+          "evidence": [
+            "gap-android"
+          ]
+        },
+        "harmonyos": {
+          "status": "unknown",
+          "evidence": [
+            "gap-harmonyos"
+          ]
+        },
+        "linux": {
+          "status": "supported",
+          "evidence": [
+            "filter-blur",
+            "filter-brightness",
+            "filter-transform"
+          ]
+        }
       }
     },
     {
       "id": "PathVector",
       "cells": {
-        "macos": {"status": "supported", "evidence": ["path-fill", "path-stroke", "path-golden"]},
-        "ios": {"status": "supported", "evidence": ["ios-path-vector-proof", "ci-ios"]},
-        "windows": {"status": "supported", "evidence": ["path-fill", "path-stroke", "path-golden"]},
-        "android": {"status": "unknown", "evidence": ["gap-android"]},
-        "harmonyos": {"status": "unknown", "evidence": ["gap-harmonyos"]},
-        "linux": {"status": "supported", "evidence": ["path-fill", "path-stroke", "path-golden"]}
+        "macos": {
+          "status": "supported",
+          "evidence": [
+            "path-fill",
+            "path-stroke",
+            "path-golden"
+          ]
+        },
+        "ios": {
+          "status": "supported",
+          "evidence": [
+            "ios-path-vector-proof",
+            "ci-ios"
+          ]
+        },
+        "windows": {
+          "status": "supported",
+          "evidence": [
+            "path-fill",
+            "path-stroke",
+            "path-golden"
+          ]
+        },
+        "android": {
+          "status": "unknown",
+          "evidence": [
+            "gap-android"
+          ]
+        },
+        "harmonyos": {
+          "status": "unknown",
+          "evidence": [
+            "gap-harmonyos"
+          ]
+        },
+        "linux": {
+          "status": "supported",
+          "evidence": [
+            "path-fill",
+            "path-stroke",
+            "path-golden"
+          ]
+        }
       }
     },
     {
       "id": "ShaderEffect",
       "cells": {
-        "macos": {"status": "supported", "evidence": ["shader-checker", "shader-vignette"]},
-        "ios": {"status": "supported", "evidence": ["ios-shader-effect-proof", "ci-ios"]},
-        "windows": {"status": "supported", "evidence": ["shader-checker", "shader-vignette"]},
-        "android": {"status": "unknown", "evidence": ["gap-android"]},
-        "harmonyos": {"status": "unknown", "evidence": ["gap-harmonyos"]},
-        "linux": {"status": "supported", "evidence": ["shader-checker", "shader-vignette"]}
+        "macos": {
+          "status": "supported",
+          "evidence": [
+            "shader-checker",
+            "shader-vignette"
+          ]
+        },
+        "ios": {
+          "status": "supported",
+          "evidence": [
+            "ios-shader-effect-proof",
+            "ci-ios"
+          ]
+        },
+        "windows": {
+          "status": "supported",
+          "evidence": [
+            "shader-checker",
+            "shader-vignette"
+          ]
+        },
+        "android": {
+          "status": "unknown",
+          "evidence": [
+            "gap-android"
+          ]
+        },
+        "harmonyos": {
+          "status": "unknown",
+          "evidence": [
+            "gap-harmonyos"
+          ]
+        },
+        "linux": {
+          "status": "supported",
+          "evidence": [
+            "shader-checker",
+            "shader-vignette"
+          ]
+        }
       }
     },
     {
       "id": "TextShaping",
       "cells": {
-        "macos": {"status": "partial", "evidence": ["shaping-paragraph", "shaping-rtl", "shaping-wrap", "text-conformance-bidi", "text-conformance-combining", "text-conformance-linebreak", "text-conformance-fallback", "text-grapheme-unit", "text-bidi-unit", "text-v2-bidi", "text-v2-bracket", "text-v2-caret", "text-v2-report", "text-v3-bidi", "text-v3-report", "sun-text-shaping-contract", "sun-text-shaping-scripted", "sun-text-shaping-macos"]},
-        "ios": {"status": "partial", "evidence": ["ios-text-shaping-proof", "ci-ios", "gap-ios"]},
-        "windows": {"status": "partial", "evidence": ["shaping-paragraph", "shaping-rtl", "shaping-wrap", "text-conformance-bidi", "text-conformance-combining", "text-conformance-linebreak", "text-conformance-fallback", "text-grapheme-unit", "text-bidi-unit", "text-v2-bidi", "text-v2-bracket", "text-v2-caret", "text-v2-report", "text-v3-bidi", "text-v3-report", "sun-text-shaping-contract", "sun-text-shaping-scripted", "sun-text-shaping-windows"]},
-        "android": {"status": "unknown", "evidence": ["gap-android"]},
-        "harmonyos": {"status": "unknown", "evidence": ["gap-harmonyos"]},
-        "linux": {"status": "partial", "evidence": ["shaping-paragraph", "shaping-rtl", "shaping-wrap", "text-conformance-bidi", "text-conformance-combining", "text-conformance-linebreak", "text-conformance-fallback", "text-grapheme-unit", "text-bidi-unit", "text-v2-bidi", "text-v2-bracket", "text-v2-caret", "text-v2-report", "text-v3-bidi", "text-v3-report", "sun-text-shaping-contract", "sun-text-shaping-scripted", "sun-text-shaping-linux"]}
+        "macos": {
+          "status": "partial",
+          "evidence": [
+            "shaping-paragraph",
+            "shaping-rtl",
+            "shaping-wrap",
+            "text-conformance-bidi",
+            "text-conformance-combining",
+            "text-conformance-linebreak",
+            "text-conformance-fallback",
+            "text-grapheme-unit",
+            "text-bidi-unit",
+            "text-v2-bidi",
+            "text-v2-bracket",
+            "text-v2-caret",
+            "text-v2-report",
+            "text-v3-bidi",
+            "text-v3-report",
+            "sun-text-shaping-contract",
+            "sun-text-shaping-scripted",
+            "sun-text-shaping-macos"
+          ]
+        },
+        "ios": {
+          "status": "partial",
+          "evidence": [
+            "ios-text-shaping-proof",
+            "ci-ios",
+            "gap-ios"
+          ]
+        },
+        "windows": {
+          "status": "partial",
+          "evidence": [
+            "shaping-paragraph",
+            "shaping-rtl",
+            "shaping-wrap",
+            "text-conformance-bidi",
+            "text-conformance-combining",
+            "text-conformance-linebreak",
+            "text-conformance-fallback",
+            "text-grapheme-unit",
+            "text-bidi-unit",
+            "text-v2-bidi",
+            "text-v2-bracket",
+            "text-v2-caret",
+            "text-v2-report",
+            "text-v3-bidi",
+            "text-v3-report",
+            "sun-text-shaping-contract",
+            "sun-text-shaping-scripted",
+            "sun-text-shaping-windows"
+          ]
+        },
+        "android": {
+          "status": "unknown",
+          "evidence": [
+            "gap-android"
+          ]
+        },
+        "harmonyos": {
+          "status": "unknown",
+          "evidence": [
+            "gap-harmonyos"
+          ]
+        },
+        "linux": {
+          "status": "partial",
+          "evidence": [
+            "shaping-paragraph",
+            "shaping-rtl",
+            "shaping-wrap",
+            "text-conformance-bidi",
+            "text-conformance-combining",
+            "text-conformance-linebreak",
+            "text-conformance-fallback",
+            "text-grapheme-unit",
+            "text-bidi-unit",
+            "text-v2-bidi",
+            "text-v2-bracket",
+            "text-v2-caret",
+            "text-v2-report",
+            "text-v3-bidi",
+            "text-v3-report",
+            "sun-text-shaping-contract",
+            "sun-text-shaping-scripted",
+            "sun-text-shaping-linux"
+          ]
+        }
       }
     },
     {
       "id": "EmojiText",
       "cells": {
-        "macos": {"status": "partial", "evidence": ["emoji-measure", "emoji-diagnostic", "text-conformance-emoji", "text-v2-color-model", "text-v2-color-pixels", "text-v2-report", "text-v3-color", "text-v3-report", "text-v4-colr-glyph", "text-v4-composite", "text-v4-report"]},
-        "ios": {"status": "partial", "evidence": ["ios-emoji-text-proof", "ci-ios", "gap-ios"]},
-        "windows": {"status": "partial", "evidence": ["emoji-measure", "emoji-diagnostic", "text-conformance-emoji", "text-v2-color-model", "text-v2-color-pixels", "text-v2-report", "text-v3-color", "text-v3-report", "text-v4-colr-glyph", "text-v4-composite", "text-v4-report"]},
-        "android": {"status": "unknown", "evidence": ["gap-android"]},
-        "harmonyos": {"status": "unknown", "evidence": ["gap-harmonyos"]},
-        "linux": {"status": "partial", "evidence": ["emoji-measure", "emoji-diagnostic", "text-conformance-emoji", "text-v2-color-model", "text-v2-color-pixels", "text-v2-report", "text-v3-color", "text-v3-report", "text-v4-colr-glyph", "text-v4-composite", "text-v4-report"]}
+        "macos": {
+          "status": "partial",
+          "evidence": [
+            "emoji-measure",
+            "emoji-diagnostic",
+            "text-conformance-emoji",
+            "text-v2-color-model",
+            "text-v2-color-pixels",
+            "text-v2-report",
+            "text-v3-color",
+            "text-v3-report",
+            "text-v4-colr-glyph",
+            "text-v4-composite",
+            "text-v4-report",
+            "text-v5-cliplist",
+            "text-v5-malformed",
+            "text-v5-report"
+          ]
+        },
+        "ios": {
+          "status": "partial",
+          "evidence": [
+            "ios-emoji-text-proof",
+            "ci-ios",
+            "gap-ios"
+          ]
+        },
+        "windows": {
+          "status": "partial",
+          "evidence": [
+            "emoji-measure",
+            "emoji-diagnostic",
+            "text-conformance-emoji",
+            "text-v2-color-model",
+            "text-v2-color-pixels",
+            "text-v2-report",
+            "text-v3-color",
+            "text-v3-report",
+            "text-v4-colr-glyph",
+            "text-v4-composite",
+            "text-v4-report",
+            "text-v5-cliplist",
+            "text-v5-malformed",
+            "text-v5-report"
+          ]
+        },
+        "android": {
+          "status": "unknown",
+          "evidence": [
+            "gap-android"
+          ]
+        },
+        "harmonyos": {
+          "status": "unknown",
+          "evidence": [
+            "gap-harmonyos"
+          ]
+        },
+        "linux": {
+          "status": "partial",
+          "evidence": [
+            "emoji-measure",
+            "emoji-diagnostic",
+            "text-conformance-emoji",
+            "text-v2-color-model",
+            "text-v2-color-pixels",
+            "text-v2-report",
+            "text-v3-color",
+            "text-v3-report",
+            "text-v4-colr-glyph",
+            "text-v4-composite",
+            "text-v4-report",
+            "text-v5-cliplist",
+            "text-v5-malformed",
+            "text-v5-report"
+          ]
+        }
       }
     },
     {
       "id": "AsyncImage",
       "cells": {
-        "macos": {"status": "supported", "evidence": ["async-wait", "async-retry"]},
-        "ios": {"status": "supported", "evidence": ["ios-async-image-proof", "ci-ios"]},
-        "windows": {"status": "supported", "evidence": ["async-wait", "async-retry"]},
-        "android": {"status": "unknown", "evidence": ["gap-android"]},
-        "harmonyos": {"status": "unknown", "evidence": ["gap-harmonyos"]},
-        "linux": {"status": "supported", "evidence": ["async-wait", "async-retry"]}
+        "macos": {
+          "status": "supported",
+          "evidence": [
+            "async-wait",
+            "async-retry"
+          ]
+        },
+        "ios": {
+          "status": "supported",
+          "evidence": [
+            "ios-async-image-proof",
+            "ci-ios"
+          ]
+        },
+        "windows": {
+          "status": "supported",
+          "evidence": [
+            "async-wait",
+            "async-retry"
+          ]
+        },
+        "android": {
+          "status": "unknown",
+          "evidence": [
+            "gap-android"
+          ]
+        },
+        "harmonyos": {
+          "status": "unknown",
+          "evidence": [
+            "gap-harmonyos"
+          ]
+        },
+        "linux": {
+          "status": "supported",
+          "evidence": [
+            "async-wait",
+            "async-retry"
+          ]
+        }
       }
     }
   ],
@@ -2005,280 +3006,777 @@
       {
         "id": "sun-capabilities",
         "purpose": "Check that the provider catalog still declares all 17 capabilities",
-        "platforms": ["linux", "macos", "windows"],
-        "command": ["moon", "test", "tools/capabilities", "--target", "native"],
+        "platforms": [
+          "linux",
+          "macos",
+          "windows"
+        ],
+        "command": [
+          "moon",
+          "test",
+          "tools/capabilities",
+          "--target",
+          "native"
+        ],
         "default": true,
         "timeoutMs": 300000,
-        "covers": ["Rect", "RoundedRect", "Gradient", "Shadow", "Text", "Image", "Clip", "Transform", "Opacity", "LayerCompositing", "BlendMode", "FilterEffect", "PathVector", "ShaderEffect", "TextShaping", "EmojiText", "AsyncImage"]
+        "covers": [
+          "Rect",
+          "RoundedRect",
+          "Gradient",
+          "Shadow",
+          "Text",
+          "Image",
+          "Clip",
+          "Transform",
+          "Opacity",
+          "LayerCompositing",
+          "BlendMode",
+          "FilterEffect",
+          "PathVector",
+          "ShaderEffect",
+          "TextShaping",
+          "EmojiText",
+          "AsyncImage"
+        ]
       },
       {
         "id": "sun-golden",
         "purpose": "Recompute the checked-in golden hashes and prove deterministic geometry output",
-        "platforms": ["linux", "macos", "windows"],
-        "command": ["moon", "test", "tests/golden", "--target", "native"],
+        "platforms": [
+          "linux",
+          "macos",
+          "windows"
+        ],
+        "command": [
+          "moon",
+          "test",
+          "tests/golden",
+          "--target",
+          "native"
+        ],
         "default": true,
         "timeoutMs": 300000,
-        "covers": ["Rect", "RoundedRect", "Gradient", "Clip", "Transform", "Opacity", "PathVector"]
+        "covers": [
+          "Rect",
+          "RoundedRect",
+          "Gradient",
+          "Clip",
+          "Transform",
+          "Opacity",
+          "PathVector"
+        ]
       },
       {
         "id": "sun-core-graphics",
         "purpose": "Run the CPU raster graphics package",
-        "platforms": ["linux", "macos", "windows"],
-        "command": ["moon", "test", "moui_sun/graphics", "--target", "native"],
+        "platforms": [
+          "linux",
+          "macos",
+          "windows"
+        ],
+        "command": [
+          "moon",
+          "test",
+          "moui_sun/graphics",
+          "--target",
+          "native"
+        ],
         "default": false,
         "timeoutMs": 600000,
-        "covers": ["Rect", "RoundedRect", "Gradient", "Clip", "Transform", "Opacity", "LayerCompositing", "BlendMode", "FilterEffect", "PathVector", "ShaderEffect"]
+        "covers": [
+          "Rect",
+          "RoundedRect",
+          "Gradient",
+          "Clip",
+          "Transform",
+          "Opacity",
+          "LayerCompositing",
+          "BlendMode",
+          "FilterEffect",
+          "PathVector",
+          "ShaderEffect"
+        ]
       },
       {
         "id": "sun-core-text",
         "purpose": "Run the CPU text and shaping package",
-        "platforms": ["linux", "macos", "windows"],
-        "command": ["moon", "test", "moui_sun/text", "--target", "native"],
+        "platforms": [
+          "linux",
+          "macos",
+          "windows"
+        ],
+        "command": [
+          "moon",
+          "test",
+          "moui_sun/text",
+          "--target",
+          "native"
+        ],
         "default": false,
         "timeoutMs": 600000,
-        "covers": ["Text", "TextShaping", "EmojiText"]
+        "covers": [
+          "Text",
+          "TextShaping",
+          "EmojiText"
+        ]
       },
       {
         "id": "sun-text-conformance",
         "purpose": "Run deterministic CJK, emoji, bidi, BD16 canonical-equivalent bracket pairing, Unicode 16 BN classes, LRM/RLM/ALM classes, combining-mark, line-break, and fallback conformance cases and emit a byte-stable JSON report",
-        "platforms": ["linux", "macos", "windows"],
-        "command": ["moon", "run", "tests/text_conformance", "--target", "native", "--", "--out", "artifacts/text-conformance"],
+        "platforms": [
+          "linux",
+          "macos",
+          "windows"
+        ],
+        "command": [
+          "moon",
+          "run",
+          "tests/text_conformance",
+          "--target",
+          "native",
+          "--",
+          "--out",
+          "artifacts/text-conformance"
+        ],
         "default": true,
         "timeoutMs": 300000,
-        "covers": ["Text", "TextShaping", "EmojiText"]
+        "covers": [
+          "Text",
+          "TextShaping",
+          "EmojiText"
+        ]
       },
       {
         "id": "sun-text-v2",
         "purpose": "Run deterministic shared bidi-plan, grapheme-cluster mapping, ASCII bracket mirroring, caret mapping, COLR/CPAL layer-mask, fallback, diagnostic, and pixel-determinism cases and emit byte-stable JSON and Markdown reports",
-        "platforms": ["linux", "macos", "windows"],
-        "command": ["moon", "run", "tests/text_v2", "--target", "native", "--", "--out", "artifacts/text-v2"],
+        "platforms": [
+          "linux",
+          "macos",
+          "windows"
+        ],
+        "command": [
+          "moon",
+          "run",
+          "tests/text_v2",
+          "--target",
+          "native",
+          "--",
+          "--out",
+          "artifacts/text-v2"
+        ],
         "default": true,
         "timeoutMs": 300000,
-        "covers": ["Text", "TextShaping", "EmojiText"]
+        "covers": [
+          "Text",
+          "TextShaping",
+          "EmojiText"
+        ]
       },
       {
         "id": "sun-text-v3",
         "purpose": "Run deterministic bounded UBA level/isolate, level reorder, canonical bracket mirroring, BD16 canonical-equivalent bracket pairing, Unicode 16 BN/LRM/RLM/ALM classes, and bounded COLR v1 gradient/transform/fallback cases and emit byte-stable JSON and Markdown reports",
-        "platforms": ["linux", "macos", "windows"],
-        "command": ["moon", "run", "tests/text_v3", "--target", "native", "--", "--out", "artifacts/text-v3"],
+        "platforms": [
+          "linux",
+          "macos",
+          "windows"
+        ],
+        "command": [
+          "moon",
+          "run",
+          "tests/text_v3",
+          "--target",
+          "native",
+          "--",
+          "--out",
+          "artifacts/text-v3"
+        ],
         "default": true,
         "timeoutMs": 300000,
-        "covers": ["Text", "TextShaping", "EmojiText"]
+        "covers": [
+          "Text",
+          "TextShaping",
+          "EmojiText"
+        ]
       },
       {
         "id": "sun-text-v4",
         "purpose": "Run deterministic bounded COLR v1 PaintColrGlyph graph reuse and PaintComposite Porter-Duff/Plus modes 0..12 cases with typed malformed and unsupported-mode fallback and emit byte-stable JSON and Markdown reports",
-        "platforms": ["linux", "macos", "windows"],
-        "command": ["moon", "run", "tests/text_v4", "--target", "native", "--", "--out", "artifacts/text-v4"],
+        "platforms": [
+          "linux",
+          "macos",
+          "windows"
+        ],
+        "command": [
+          "moon",
+          "run",
+          "tests/text_v4",
+          "--target",
+          "native",
+          "--",
+          "--out",
+          "artifacts/text-v4"
+        ],
         "default": true,
         "timeoutMs": 300000,
-        "covers": ["Text", "EmojiText"]
+        "covers": [
+          "Text",
+          "EmojiText"
+        ]
+      },
+      {
+        "id": "sun-text-v5",
+        "purpose": "Run deterministic bounded COLR v1 ClipList format 1 and static ClipBox format 1 clipping cases with clip-box intersection, transform, boundary, outer-clip, typed malformed fallback, and format 2 variation unsupported cases, and emit byte-stable JSON and Markdown reports",
+        "platforms": [
+          "linux",
+          "macos",
+          "windows"
+        ],
+        "command": [
+          "moon",
+          "run",
+          "tests/text_v5",
+          "--target",
+          "native",
+          "--",
+          "--out",
+          "artifacts/text-v5"
+        ],
+        "default": true,
+        "timeoutMs": 300000,
+        "covers": [
+          "Text",
+          "EmojiText"
+        ]
       },
       {
         "id": "sun-text-shaping-contract",
         "purpose": "Run the portable shaping contract, typed errors, fallback identity, and checked-in desktop host wrappers",
-        "platforms": ["linux", "macos", "windows"],
-        "command": ["moon", "test", "moui_sun/text/shaping", "moui_sun/text/shaping/linux", "moui_sun/text/shaping/macos", "moui_sun/text/shaping/windows", "tests/text_shaping", "--target", "native"],
+        "platforms": [
+          "linux",
+          "macos",
+          "windows"
+        ],
+        "command": [
+          "moon",
+          "test",
+          "moui_sun/text/shaping",
+          "moui_sun/text/shaping/linux",
+          "moui_sun/text/shaping/macos",
+          "moui_sun/text/shaping/windows",
+          "tests/text_shaping",
+          "--target",
+          "native"
+        ],
         "default": false,
         "timeoutMs": 600000,
-        "covers": ["TextShaping"]
+        "covers": [
+          "TextShaping"
+        ]
       },
       {
         "id": "sun-text-shaping-scripted",
         "purpose": "Run 16 deterministic scripted shaping contract cases and emit a byte-stable report with runtimeObserved=false",
-        "platforms": ["linux", "macos", "windows"],
-        "command": ["moon", "run", "tests/text_shaping", "--target", "native", "--", "--out", "artifacts/text-shaping-scripted"],
+        "platforms": [
+          "linux",
+          "macos",
+          "windows"
+        ],
+        "command": [
+          "moon",
+          "run",
+          "tests/text_shaping",
+          "--target",
+          "native",
+          "--",
+          "--out",
+          "artifacts/text-shaping-scripted"
+        ],
         "default": false,
         "timeoutMs": 300000,
-        "covers": ["TextShaping"]
+        "covers": [
+          "TextShaping"
+        ]
       },
       {
         "id": "sun-text-shaping-linux-proof",
         "purpose": "Build, link, and run the Linux HarfBuzz system-font shaping proof twice, validate the report, and emit explicit SKIP/compile-only/incomplete status when prerequisites are unavailable",
-        "platforms": ["linux"],
-        "command": ["bash", "-c", "bash scripts/text-shaping/build-linux.sh && node scripts/text-shaping/validate-report.mjs artifacts/text-shaping/linux/report.json --platform linux --backend harfbuzz"],
+        "platforms": [
+          "linux"
+        ],
+        "command": [
+          "bash",
+          "-c",
+          "bash scripts/text-shaping/build-linux.sh && node scripts/text-shaping/validate-report.mjs artifacts/text-shaping/linux/report.json --platform linux --backend harfbuzz"
+        ],
         "default": false,
         "timeoutMs": 900000,
-        "covers": ["TextShaping"]
+        "covers": [
+          "TextShaping"
+        ]
       },
       {
         "id": "sun-text-shaping-macos-proof",
         "purpose": "Build, link, and run the macOS CoreText system-font shaping proof twice or emit explicit SKIP/compile-only/incomplete status, and validate the report",
-        "platforms": ["macos"],
-        "command": ["bash", "-c", "bash scripts/text-shaping/build-macos.sh && node scripts/text-shaping/validate-report.mjs artifacts/text-shaping/macos/report.json --platform macos --backend coretext"],
+        "platforms": [
+          "macos"
+        ],
+        "command": [
+          "bash",
+          "-c",
+          "bash scripts/text-shaping/build-macos.sh && node scripts/text-shaping/validate-report.mjs artifacts/text-shaping/macos/report.json --platform macos --backend coretext"
+        ],
         "default": false,
         "timeoutMs": 900000,
-        "covers": ["TextShaping"]
+        "covers": [
+          "TextShaping"
+        ]
       },
       {
         "id": "sun-text-shaping-windows-proof",
         "purpose": "Build, link, and run the Windows DirectWrite system-font shaping proof twice or emit explicit SKIP/compile-only/incomplete status, and validate the report",
-        "platforms": ["windows"],
-        "command": ["pwsh", "-NoProfile", "-Command", "pwsh -NoProfile -File scripts/text-shaping/build-windows.ps1; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }; node scripts/text-shaping/validate-report.mjs artifacts/text-shaping/windows/report.json --platform windows --backend directwrite; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }"],
+        "platforms": [
+          "windows"
+        ],
+        "command": [
+          "pwsh",
+          "-NoProfile",
+          "-Command",
+          "pwsh -NoProfile -File scripts/text-shaping/build-windows.ps1; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }; node scripts/text-shaping/validate-report.mjs artifacts/text-shaping/windows/report.json --platform windows --backend directwrite; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }"
+        ],
         "default": false,
         "timeoutMs": 900000,
-        "covers": ["TextShaping"]
+        "covers": [
+          "TextShaping"
+        ]
       },
       {
         "id": "sun-core-renderer",
         "purpose": "Run the CPU renderer package",
-        "platforms": ["linux", "macos", "windows"],
-        "command": ["moon", "test", "moui_sun/renderer", "--target", "native"],
+        "platforms": [
+          "linux",
+          "macos",
+          "windows"
+        ],
+        "command": [
+          "moon",
+          "test",
+          "moui_sun/renderer",
+          "--target",
+          "native"
+        ],
         "default": false,
         "timeoutMs": 600000,
-        "covers": ["Rect", "RoundedRect", "LayerCompositing", "Clip"]
+        "covers": [
+          "Rect",
+          "RoundedRect",
+          "LayerCompositing",
+          "Clip"
+        ]
       },
       {
         "id": "sun-core-softbuffer",
         "purpose": "Run the softbuffer and present scheduling package",
-        "platforms": ["linux", "macos", "windows"],
-        "command": ["moon", "test", "moui_sun/softbuffer", "--target", "native"],
+        "platforms": [
+          "linux",
+          "macos",
+          "windows"
+        ],
+        "command": [
+          "moon",
+          "test",
+          "moui_sun/softbuffer",
+          "--target",
+          "native"
+        ],
         "default": false,
         "timeoutMs": 600000,
-        "covers": ["LayerCompositing", "FilterEffect", "BlendMode", "ShaderEffect"]
+        "covers": [
+          "LayerCompositing",
+          "FilterEffect",
+          "BlendMode",
+          "ShaderEffect"
+        ]
       },
       {
         "id": "sun-provider",
         "purpose": "Run the renderer provider, including the host CPU-present regression",
-        "platforms": ["linux", "macos", "windows"],
-        "command": ["moon", "test", "moui_sun_renderer", "--target", "native"],
+        "platforms": [
+          "linux",
+          "macos",
+          "windows"
+        ],
+        "command": [
+          "moon",
+          "test",
+          "moui_sun_renderer",
+          "--target",
+          "native"
+        ],
         "default": false,
         "timeoutMs": 600000,
-        "covers": ["Rect", "RoundedRect", "Gradient", "Shadow", "Text", "Image", "Clip", "Transform", "Opacity", "LayerCompositing", "BlendMode", "FilterEffect", "PathVector", "ShaderEffect", "TextShaping", "EmojiText", "AsyncImage"]
+        "covers": [
+          "Rect",
+          "RoundedRect",
+          "Gradient",
+          "Shadow",
+          "Text",
+          "Image",
+          "Clip",
+          "Transform",
+          "Opacity",
+          "LayerCompositing",
+          "BlendMode",
+          "FilterEffect",
+          "PathVector",
+          "ShaderEffect",
+          "TextShaping",
+          "EmojiText",
+          "AsyncImage"
+        ]
       },
       {
         "id": "sun-metal-stub",
         "purpose": "Run the internal Metal package through its portable stub",
-        "platforms": ["linux", "macos", "windows"],
-        "command": ["moon", "test", "moui_sun_renderer/metal", "--target", "native"],
+        "platforms": [
+          "linux",
+          "macos",
+          "windows"
+        ],
+        "command": [
+          "moon",
+          "test",
+          "moui_sun_renderer/metal",
+          "--target",
+          "native"
+        ],
         "default": false,
         "timeoutMs": 600000,
-        "covers": ["Rect", "RoundedRect", "Gradient", "Shadow", "Text", "Image", "Clip", "Transform", "Opacity", "LayerCompositing", "BlendMode", "FilterEffect", "PathVector", "ShaderEffect", "TextShaping", "EmojiText", "AsyncImage"]
+        "covers": [
+          "Rect",
+          "RoundedRect",
+          "Gradient",
+          "Shadow",
+          "Text",
+          "Image",
+          "Clip",
+          "Transform",
+          "Opacity",
+          "LayerCompositing",
+          "BlendMode",
+          "FilterEffect",
+          "PathVector",
+          "ShaderEffect",
+          "TextShaping",
+          "EmojiText",
+          "AsyncImage"
+        ]
       },
       {
         "id": "sun-vulkan-proof",
         "purpose": "Run the offscreen Vulkan legacy visual and shared feature/texture proofs; a host without a loader or device reports an explicit SKIP",
-        "platforms": ["linux"],
-        "command": ["node", "scripts/run-vulkan-smoke.mjs"],
+        "platforms": [
+          "linux"
+        ],
+        "command": [
+          "node",
+          "scripts/run-vulkan-smoke.mjs"
+        ],
         "default": false,
         "timeoutMs": 300000,
-        "covers": ["Rect", "RoundedRect", "Gradient", "Clip", "Transform", "Opacity"]
+        "covers": [
+          "Rect",
+          "RoundedRect",
+          "Gradient",
+          "Clip",
+          "Transform",
+          "Opacity"
+        ]
       },
       {
         "id": "sun-gles-proof",
         "purpose": "Run the offscreen GLES legacy visual and shared feature/texture proofs; a host without an EGL loader/display reports an explicit SKIP",
-        "platforms": ["linux"],
-        "command": ["node", "scripts/run-gles-smoke.mjs"],
+        "platforms": [
+          "linux"
+        ],
+        "command": [
+          "node",
+          "scripts/run-gles-smoke.mjs"
+        ],
         "default": false,
         "timeoutMs": 300000,
-        "covers": ["Rect", "RoundedRect", "Gradient", "Clip", "Transform", "Opacity"]
+        "covers": [
+          "Rect",
+          "RoundedRect",
+          "Gradient",
+          "Clip",
+          "Transform",
+          "Opacity"
+        ]
       },
       {
         "id": "sun-d3d12-proof",
         "purpose": "Run the offscreen D3D12 legacy visual and shared feature/texture proofs; a host without a Windows loader/compiler/adapter reports an explicit SKIP with stage diagnostics",
-        "platforms": ["windows"],
-        "command": ["node", "scripts/run-d3d12-smoke.mjs"],
+        "platforms": [
+          "windows"
+        ],
+        "command": [
+          "node",
+          "scripts/run-d3d12-smoke.mjs"
+        ],
         "default": false,
         "timeoutMs": 300000,
-        "covers": ["Rect", "RoundedRect", "Gradient", "Clip", "Transform", "Opacity"]
+        "covers": [
+          "Rect",
+          "RoundedRect",
+          "Gradient",
+          "Clip",
+          "Transform",
+          "Opacity"
+        ]
       },
       {
         "id": "sun-gpu-presentation-contract",
         "purpose": "Run deterministic backend-neutral GPU presentation contract mock tests for acquire/render/readback/present/resize/dispose ordering, typed error mapping, and one-shot CPU fallback without a GPU",
-        "platforms": ["linux", "macos", "windows"],
-        "command": ["moon", "test", "moui_sun_renderer/gpu_presentation", "--target", "native"],
+        "platforms": [
+          "linux",
+          "macos",
+          "windows"
+        ],
+        "command": [
+          "moon",
+          "test",
+          "moui_sun_renderer/gpu_presentation",
+          "--target",
+          "native"
+        ],
         "default": false,
         "timeoutMs": 600000,
-        "covers": ["Rect", "RoundedRect", "Gradient", "Clip", "Transform", "Opacity"]
+        "covers": [
+          "Rect",
+          "RoundedRect",
+          "Gradient",
+          "Clip",
+          "Transform",
+          "Opacity"
+        ]
       },
       {
         "id": "sun-vulkan-presentation",
         "purpose": "Run the Linux Xvfb Vulkan X11 swapchain presentation proof twice and emit a deterministic report; missing loader/ICD/X11 surface emits an explicit SKIP",
-        "platforms": ["linux"],
-        "command": ["node", "scripts/run-gpu-presentation-linux.mjs", "--backend", "vulkan"],
+        "platforms": [
+          "linux"
+        ],
+        "command": [
+          "node",
+          "scripts/run-gpu-presentation-linux.mjs",
+          "--backend",
+          "vulkan"
+        ],
         "default": false,
         "timeoutMs": 300000,
-        "covers": ["Rect", "RoundedRect", "Gradient", "Clip", "Transform", "Opacity"]
+        "covers": [
+          "Rect",
+          "RoundedRect",
+          "Gradient",
+          "Clip",
+          "Transform",
+          "Opacity"
+        ]
       },
       {
         "id": "sun-gles-presentation",
         "purpose": "Run the Linux Xvfb GLES EGL X11 window-surface presentation proof twice and emit a deterministic report; missing loader/EGL/X11 surface emits an explicit SKIP",
-        "platforms": ["linux"],
-        "command": ["node", "scripts/run-gpu-presentation-linux.mjs", "--backend", "gles"],
+        "platforms": [
+          "linux"
+        ],
+        "command": [
+          "node",
+          "scripts/run-gpu-presentation-linux.mjs",
+          "--backend",
+          "gles"
+        ],
         "default": false,
         "timeoutMs": 300000,
-        "covers": ["Rect", "RoundedRect", "Gradient", "Clip", "Transform", "Opacity"]
+        "covers": [
+          "Rect",
+          "RoundedRect",
+          "Gradient",
+          "Clip",
+          "Transform",
+          "Opacity"
+        ]
       },
       {
         "id": "sun-d3d12-presentation",
         "purpose": "Run the Windows hidden-HWND WARP DXGI swapchain presentation proof twice and emit a deterministic report; unavailable loader/HWND/WARP swapchain emits an explicit SKIP",
-        "platforms": ["windows"],
-        "command": ["node", "scripts/run-gpu-presentation-windows.mjs"],
+        "platforms": [
+          "windows"
+        ],
+        "command": [
+          "node",
+          "scripts/run-gpu-presentation-windows.mjs"
+        ],
         "default": false,
         "timeoutMs": 300000,
-        "covers": ["Rect", "RoundedRect", "Gradient", "Clip", "Transform", "Opacity"]
+        "covers": [
+          "Rect",
+          "RoundedRect",
+          "Gradient",
+          "Clip",
+          "Transform",
+          "Opacity"
+        ]
       },
       {
         "id": "sun-gpu-presentation-report-validator",
         "purpose": "Validate GPU presentation report schema, status, evidence boundary, driver/font/window metadata, checksum/repeat parity, fallback counters, and no fabricated physical-L3 claims",
-        "platforms": ["linux", "macos", "windows"],
-        "command": ["node", "--test", "scripts/gpu-presentation-report.test.mjs"],
+        "platforms": [
+          "linux",
+          "macos",
+          "windows"
+        ],
+        "command": [
+          "node",
+          "--test",
+          "scripts/gpu-presentation-report.test.mjs"
+        ],
         "default": false,
         "timeoutMs": 300000
       },
       {
         "id": "sun-accessibility-hosts",
         "purpose": "Run deterministic macOS, Windows, and Linux desktop accessibility adapter seam tests through AccessibilityBridge",
-        "platforms": ["linux", "macos", "windows"],
-        "command": ["moon", "test", "moui_sun_renderer/accessibility/host_engine", "moui_sun_renderer/accessibility/macos", "moui_sun_renderer/accessibility/windows", "moui_sun_renderer/accessibility/linux", "tests/accessibility_hosts", "--target", "native"],
+        "platforms": [
+          "linux",
+          "macos",
+          "windows"
+        ],
+        "command": [
+          "moon",
+          "test",
+          "moui_sun_renderer/accessibility/host_engine",
+          "moui_sun_renderer/accessibility/macos",
+          "moui_sun_renderer/accessibility/windows",
+          "moui_sun_renderer/accessibility/linux",
+          "tests/accessibility_hosts",
+          "--target",
+          "native"
+        ],
         "default": false,
         "timeoutMs": 600000
       },
       {
         "id": "sun-accessibility-hosts-proof",
         "purpose": "Run the deterministic host-engine proof and write a byte-identical report; not native runtime, inspector, or screen-reader evidence",
-        "platforms": ["linux", "macos", "windows"],
-        "command": ["moon", "run", "tests/accessibility_hosts_proof", "--target", "native", "--", "--out", "artifacts/accessibility-hosts"],
+        "platforms": [
+          "linux",
+          "macos",
+          "windows"
+        ],
+        "command": [
+          "moon",
+          "run",
+          "tests/accessibility_hosts_proof",
+          "--target",
+          "native",
+          "--",
+          "--out",
+          "artifacts/accessibility-hosts"
+        ],
         "default": false,
         "timeoutMs": 300000
       },
       {
         "id": "sun-ime-core",
         "purpose": "Run focused portable IME core and desktop adapter seam tests; deterministic contract evidence, not platform runtime composition observation",
-        "platforms": ["linux", "macos", "windows"],
-        "command": ["moon", "test", "moui_sun_renderer/input/ime/host_engine", "moui_sun_renderer/input/ime/macos", "moui_sun_renderer/input/ime/windows", "moui_sun_renderer/input/ime/linux", "tests/ime_core", "tests/ime_hosts", "--target", "native"],
+        "platforms": [
+          "linux",
+          "macos",
+          "windows"
+        ],
+        "command": [
+          "moon",
+          "test",
+          "moui_sun_renderer/input/ime/host_engine",
+          "moui_sun_renderer/input/ime/macos",
+          "moui_sun_renderer/input/ime/windows",
+          "moui_sun_renderer/input/ime/linux",
+          "tests/ime_core",
+          "tests/ime_hosts",
+          "--target",
+          "native"
+        ],
         "default": false,
         "timeoutMs": 600000
       },
       {
         "id": "sun-ime-core-proof",
         "purpose": "Run the nine-check portable IME core proof and write a report; deterministic core evidence, not platform runtime observation",
-        "platforms": ["linux", "macos", "windows"],
-        "command": ["moon", "run", "tests/ime_proof", "--target", "native", "--", "--out", "artifacts/ime"],
+        "platforms": [
+          "linux",
+          "macos",
+          "windows"
+        ],
+        "command": [
+          "moon",
+          "run",
+          "tests/ime_proof",
+          "--target",
+          "native",
+          "--",
+          "--out",
+          "artifacts/ime"
+        ],
         "default": false,
         "timeoutMs": 300000
       },
       {
         "id": "sun-ime-hosts-proof",
         "purpose": "Run the 48-check macOS, Windows, and Linux deterministic host-seam proof; not native IME runtime or physical-desktop L3 evidence",
-        "platforms": ["linux", "macos", "windows"],
-        "command": ["moon", "run", "tests/ime_hosts_proof", "--target", "native", "--", "--out", "artifacts/ime-hosts"],
+        "platforms": [
+          "linux",
+          "macos",
+          "windows"
+        ],
+        "command": [
+          "moon",
+          "run",
+          "tests/ime_hosts_proof",
+          "--target",
+          "native",
+          "--",
+          "--out",
+          "artifacts/ime-hosts"
+        ],
         "default": false,
         "timeoutMs": 300000
       },
       {
         "id": "sun-ime-desktop-routes",
         "purpose": "Build and link the macOS AppKit NSTextInputClient, Windows IMM32/WndProc, or Linux GTK IM context bridge with system SDKs; emit explicit SKIP when prerequisites are unavailable",
-        "platforms": ["linux", "macos", "windows"],
-        "command": ["bash", "scripts/ime-desktop/build.sh"],
+        "platforms": [
+          "linux",
+          "macos",
+          "windows"
+        ],
+        "command": [
+          "bash",
+          "scripts/ime-desktop/build.sh"
+        ],
         "default": false,
         "timeoutMs": 600000
       },
       {
         "id": "sun-ime-macos-smoke",
         "purpose": "Run the existing macOS Sun native IME fixture smoke through the strict wrapper; required AppKit markers pass or explicit SKIP, candidate UI and L3 never claimed",
-        "platforms": ["macos"],
-        "command": ["node", "scripts/ime-desktop/run-macos-smoke.mjs"],
+        "platforms": [
+          "macos"
+        ],
+        "command": [
+          "node",
+          "scripts/ime-desktop/run-macos-smoke.mjs"
+        ],
         "default": false,
         "timeoutMs": 300000
       }

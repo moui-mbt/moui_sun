@@ -144,6 +144,7 @@ extern "C" fn engine_ios_trait_raw(role : Int32) -> Bytes = "moui_a11y_host_engi
 
 ///|
 extern "C" fn engine_android_role_raw(role : Int32) -> Bytes = "moui_a11y_host_engine_android_role"
+
 ///|
 extern "C" fn engine_harmonyos_component_type_raw(role : Int32) -> Bytes = "moui_a11y_host_engine_harmonyos_component_type"
 

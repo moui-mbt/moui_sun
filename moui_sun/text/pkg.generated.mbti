@@ -161,9 +161,11 @@ pub struct ColorGlyph {
   paint_nodes : Array[ColorGlyphPaintNode]
   is_v1 : Bool
   has_composite : Bool
+  clip_box : ColorGlyphClipBox?
 }
 pub fn ColorGlyph::equal(Self, Self) -> Bool
 pub fn ColorGlyph::get_base_glyph_id(Self) -> Int32
+pub fn ColorGlyph::get_clip_box(Self) -> ColorGlyphClipBox?
 pub fn ColorGlyph::get_layers(Self) -> Array[ColorGlyphLayer]
 pub fn ColorGlyph::get_paint_nodes(Self) -> Array[ColorGlyphPaintNode]
 pub fn ColorGlyph::get_paints(Self) -> Array[ColorGlyphPaint]
@@ -204,6 +206,21 @@ pub fn ColorGlyphClip::get_glyph_id(Self) -> Int32
 pub fn ColorGlyphClip::get_transform(Self) -> ColorGlyphAffine
 pub fn ColorGlyphClip::not_equal(Self, Self) -> Bool
 pub fn ColorGlyphClip::to_repr(Self) -> @debug.Repr
+
+#derive(Eq, @debug.Debug)
+pub struct ColorGlyphClipBox {
+  x_min : Int32
+  y_min : Int32
+  x_max : Int32
+  y_max : Int32
+}
+pub fn ColorGlyphClipBox::equal(Self, Self) -> Bool
+pub fn ColorGlyphClipBox::get_x_max(Self) -> Int32
+pub fn ColorGlyphClipBox::get_x_min(Self) -> Int32
+pub fn ColorGlyphClipBox::get_y_max(Self) -> Int32
+pub fn ColorGlyphClipBox::get_y_min(Self) -> Int32
+pub fn ColorGlyphClipBox::not_equal(Self, Self) -> Bool
+pub fn ColorGlyphClipBox::to_repr(Self) -> @debug.Repr
 
 #derive(Eq, @debug.Debug)
 pub struct ColorGlyphCompositePaint {
@@ -255,6 +272,16 @@ pub(all) enum ColorGlyphError {
   MissingColorPaintGlyphRecord(Int32)
   ColorPaintGlyphCycle(Int32)
   UnsupportedColorCompositeMode(Int32)
+  InvalidColorClipListFormat(Int32)
+  InvalidColorClipListRecordCount(Int32, Int32)
+  InvalidColorClipListWithoutBaseGlyphList
+  InvalidColorClipRange(Int32, Int32)
+  UnsortedColorClipRecords
+  OverlappingColorClipRecords(Int32, Int32)
+  InvalidColorClipBoxOffset(Int32, Int32)
+  InvalidColorClipBoxFormat(Int32)
+  UnsupportedColorClipBoxVariation(Int32)
+  InvalidColorClipBoxBounds(Int32, Int32, Int32, Int32)
 }
 pub fn ColorGlyphError::equal(Self, Self) -> Bool
 pub fn ColorGlyphError::not_equal(Self, Self) -> Bool

@@ -21,6 +21,16 @@ pub(all) enum ColorGlyphError {
   MissingColorPaintGlyphRecord(Int32)
   ColorPaintGlyphCycle(Int32)
   UnsupportedColorCompositeMode(Int32)
+  InvalidColorClipListFormat(Int32)
+  InvalidColorClipListRecordCount(Int32, Int32)
+  InvalidColorClipListWithoutBaseGlyphList
+  InvalidColorClipRange(Int32, Int32)
+  UnsortedColorClipRecords
+  OverlappingColorClipRecords(Int32, Int32)
+  InvalidColorClipBoxOffset(Int32, Int32)
+  InvalidColorClipBoxFormat(Int32)
+  UnsupportedColorClipBoxVariation(Int32)
+  InvalidColorClipBoxBounds(Int32, Int32, Int32, Int32)
 }
 
 ///|
@@ -203,6 +213,42 @@ pub fn ColorGlyphClip::get_glyph_id(self : ColorGlyphClip) -> Int32 {
 ///|
 pub fn ColorGlyphClip::get_transform(self : ColorGlyphClip) -> ColorGlyphAffine {
   self.transform
+}
+
+///|
+/// Static COLR v1 ClipBox format 1 bounds in font design units.
+#derive(Eq, Debug)
+pub struct ColorGlyphClipBox {
+  x_min : Int32
+  y_min : Int32
+  x_max : Int32
+  y_max : Int32
+}
+
+///|
+pub extend ColorGlyphClipBox with Debug::{to_repr}
+
+///|
+pub extend ColorGlyphClipBox with Eq::{not_equal, equal}
+
+///|
+pub fn ColorGlyphClipBox::get_x_min(self : ColorGlyphClipBox) -> Int32 {
+  self.x_min
+}
+
+///|
+pub fn ColorGlyphClipBox::get_y_min(self : ColorGlyphClipBox) -> Int32 {
+  self.y_min
+}
+
+///|
+pub fn ColorGlyphClipBox::get_x_max(self : ColorGlyphClipBox) -> Int32 {
+  self.x_max
+}
+
+///|
+pub fn ColorGlyphClipBox::get_y_max(self : ColorGlyphClipBox) -> Int32 {
+  self.y_max
 }
 
 ///|
@@ -629,6 +675,7 @@ pub struct ColorGlyph {
   paint_nodes : Array[ColorGlyphPaintNode]
   is_v1 : Bool
   has_composite : Bool
+  clip_box : ColorGlyphClipBox?
 }
 
 ///|
@@ -672,6 +719,12 @@ pub fn ColorGlyph::has_color_composites(self : ColorGlyph) -> Bool {
 /// Return whether this glyph resolved from a COLR v1 BaseGlyphList record.
 pub fn ColorGlyph::is_paint_glyph(self : ColorGlyph) -> Bool {
   self.is_v1
+}
+
+///|
+/// Return the matched ClipList ClipBox for this glyph, when present.
+pub fn ColorGlyph::get_clip_box(self : ColorGlyph) -> ColorGlyphClipBox? {
+  self.clip_box
 }
 
 ///|
@@ -734,6 +787,15 @@ priv struct ColrV1BaseGlyphRecord {
 
 ///|
 #derive(Debug)
+priv struct ColrV1ClipRecord {
+  start_glyph_id : Int32
+  end_glyph_id : Int32
+  clip_box_offset : Int32
+  clip_box : ColorGlyphClipBox
+}
+
+///|
+#derive(Debug)
 priv struct ColorPaletteTable {
   palette_entries : Int32
   palette_count : Int32
@@ -750,8 +812,10 @@ priv struct ColorTable {
   layer_records : Array[ColrLayerRecord]
   v1_base_glyph_list_offset : Int32
   v1_layer_list_offset : Int32
+  v1_clip_list_offset : Int32
   v1_base_records : Array[ColrV1BaseGlyphRecord]
   v1_layer_paint_offsets : Array[Int32]
+  v1_clip_records : Array[ColrV1ClipRecord]
   cpal : ColorPaletteTable?
 }
 
@@ -821,8 +885,10 @@ fn parse_color_tables(font : Font) -> Result[ColorTable, ColorGlyphError] {
     layer_records: colr_table.layer_records,
     v1_base_glyph_list_offset: colr_table.v1_base_glyph_list_offset,
     v1_layer_list_offset: colr_table.v1_layer_list_offset,
+    v1_clip_list_offset: colr_table.v1_clip_list_offset,
     v1_base_records: colr_table.v1_base_records,
     v1_layer_paint_offsets: colr_table.v1_layer_paint_offsets,
+    v1_clip_records: colr_table.v1_clip_records,
     cpal: cpal_table,
   })
 }
@@ -834,8 +900,10 @@ priv struct ParsedColr {
   layer_records : Array[ColrLayerRecord]
   v1_base_glyph_list_offset : Int32
   v1_layer_list_offset : Int32
+  v1_clip_list_offset : Int32
   v1_base_records : Array[ColrV1BaseGlyphRecord]
   v1_layer_paint_offsets : Array[Int32]
+  v1_clip_records : Array[ColrV1ClipRecord]
 }
 
 ///|
@@ -933,6 +1001,14 @@ fn parse_colr(
   } else {
     0
   }
+  let v1_clip_list_offset = if version is 1 {
+    read_u32_be_at(data, base_offset + 22).reinterpret_as_int()
+  } else {
+    0
+  }
+  if version is 1 && v1_clip_list_offset != 0 && v1_base_glyph_list_offset == 0 {
+    return Err(InvalidColorClipListWithoutBaseGlyphList)
+  }
   let v1_base_records = if version is 1 {
     match
       parse_colr_v1_base_glyph_list(
@@ -955,14 +1031,27 @@ fn parse_colr(
   } else {
     []
   }
+  let v1_clip_records = if version is 1 {
+    match
+      parse_colr_v1_clip_list(
+        data, base_offset, table_length, v1_clip_list_offset,
+      ) {
+      Err(error) => return Err(error)
+      Ok(records) => records
+    }
+  } else {
+    []
+  }
   Ok({
     version,
     base_records,
     layer_records,
     v1_base_glyph_list_offset,
     v1_layer_list_offset,
+    v1_clip_list_offset,
     v1_base_records,
     v1_layer_paint_offsets,
+    v1_clip_records,
   })
 }
 
@@ -1038,6 +1127,89 @@ fn parse_colr_v1_layer_list(
     }
   }
   Ok(offsets)
+}
+
+///|
+fn parse_colr_v1_clip_list(
+  data : Bytes,
+  colr_offset : Int32,
+  table_length : Int32,
+  list_offset : Int32,
+) -> Result[Array[ColrV1ClipRecord], ColorGlyphError] {
+  let records = []
+  if list_offset == 0 {
+    return Ok(records)
+  }
+  match require_color_bytes(table_length, list_offset, 5, "COLR") {
+    Err(error) => return Err(error)
+    Ok(_) => ()
+  }
+  let list_abs = colr_offset + list_offset
+  let format = data[list_abs].to_int()
+  guard format == 1 else { return Err(InvalidColorClipListFormat(format)) }
+  let num_clips = read_u32_be_at(data, list_abs + 1).reinterpret_as_int()
+  let capacity = (table_length - list_offset - 5) / 7
+  guard num_clips >= 0 && num_clips <= capacity else {
+    return Err(InvalidColorClipListRecordCount(num_clips, capacity))
+  }
+  let mut previous_start = -1
+  let mut previous_end = -1
+  for index in 0..<num_clips {
+    let record_rel = list_offset + 5 + index * 7
+    let record_abs = colr_offset + record_rel
+    let start_glyph_id = read_u16_be_at(data, record_abs).to_int()
+    let end_glyph_id = read_u16_be_at(data, record_abs + 2).to_int()
+    let clip_box_offset = read_u24_be_at(data, record_abs + 4)
+    guard start_glyph_id <= end_glyph_id else {
+      return Err(InvalidColorClipRange(start_glyph_id, end_glyph_id))
+    }
+    if index > 0 {
+      guard start_glyph_id >= previous_start else {
+        return Err(UnsortedColorClipRecords)
+      }
+      guard start_glyph_id > previous_end else {
+        return Err(OverlappingColorClipRecords(previous_end, start_glyph_id))
+      }
+    }
+    previous_start = start_glyph_id
+    previous_end = end_glyph_id
+    guard clip_box_offset > 0 && list_offset + clip_box_offset < table_length else {
+      return Err(InvalidColorClipBoxOffset(clip_box_offset, table_length))
+    }
+    let box_rel = list_offset + clip_box_offset
+    match require_color_bytes(table_length, box_rel, 1, "COLR") {
+      Err(error) => return Err(error)
+      Ok(_) => ()
+    }
+    let box_format = data[colr_offset + box_rel].to_int()
+    let clip_box : ColorGlyphClipBox = match box_format {
+      1 => {
+        match require_color_bytes(table_length, box_rel, 9, "COLR") {
+          Err(error) => return Err(error)
+          Ok(_) => ()
+        }
+        let box_abs = colr_offset + box_rel
+        let x_min = read_i16_be_at(data, box_abs + 1).to_int()
+        let y_min = read_i16_be_at(data, box_abs + 3).to_int()
+        let x_max = read_i16_be_at(data, box_abs + 5).to_int()
+        let y_max = read_i16_be_at(data, box_abs + 7).to_int()
+        guard x_min <= x_max && y_min <= y_max else {
+          return Err(InvalidColorClipBoxBounds(x_min, y_min, x_max, y_max))
+        }
+        { x_min, y_min, x_max, y_max, }
+      }
+      2 => {
+        match require_color_bytes(table_length, box_rel, 13, "COLR") {
+          Err(error) => return Err(error)
+          Ok(_) => ()
+        }
+        return Err(UnsupportedColorClipBoxVariation(box_format))
+      }
+      _ => return Err(InvalidColorClipBoxFormat(box_format))
+    }
+    records.push({ start_glyph_id, end_glyph_id, clip_box_offset, clip_box, })
+  }
+  Ok(records)
 }
 
 ///|
@@ -1934,6 +2106,7 @@ fn Font::resolve_colr_v1_glyph_result(
     Ok(nodes) => nodes
   }
   let has_composite = color_paint_nodes_have_composite(paint_nodes)
+  let clip_box = find_color_clip_box(table, glyph_id)
   Ok({
     base_glyph_id: glyph_id,
     layers: [],
@@ -1941,7 +2114,21 @@ fn Font::resolve_colr_v1_glyph_result(
     paint_nodes,
     is_v1: true,
     has_composite,
+    clip_box,
   })
+}
+
+///|
+fn find_color_clip_box(
+  table : ColorTable,
+  glyph_id : Int32,
+) -> ColorGlyphClipBox? {
+  for record in table.v1_clip_records {
+    if glyph_id >= record.start_glyph_id && glyph_id <= record.end_glyph_id {
+      return Some(record.clip_box)
+    }
+  }
+  None
 }
 
 ///|
@@ -2023,6 +2210,7 @@ fn Font::get_color_glyph_result(
     paint_nodes: [],
     is_v1: false,
     has_composite: false,
+    clip_box: None,
   })
 }
 
@@ -2249,6 +2437,38 @@ fn glyph_transformed_device_bounds(
 }
 
 ///|
+fn clip_box_device_bounds(
+  box : ColorGlyphClipBox,
+  origin_x : Double,
+  baseline_y : Double,
+  scale : Double,
+) -> (Double, Double, Double, Double) {
+  let x_a = origin_x + box.x_min.to_double() * scale
+  let x_b = origin_x + box.x_max.to_double() * scale
+  let y_a = baseline_y - box.y_max.to_double() * scale
+  let y_b = baseline_y - box.y_min.to_double() * scale
+  (x_a.min(x_b), y_a.min(y_b), x_a.max(x_b), y_a.max(y_b))
+}
+
+///|
+fn intersect_clip_mask(
+  combined : FixedArray[Byte]?,
+  part : FixedArray[Byte],
+) -> FixedArray[Byte] {
+  match combined {
+    None => copy_mask_pixels(part)
+    Some(current) => {
+      for index in 0..<current.length() {
+        if part[index].to_int() < current[index].to_int() {
+          current[index] = part[index]
+        }
+      }
+      current
+    }
+  }
+}
+
+///|
 fn placeholder_color_layer(paint : ColorGlyphPaint) -> ColorGlyphLayer {
   let mut glyph_id = 0
   if paint.clips.length() > 0 {
@@ -2278,7 +2498,11 @@ fn render_colr_v1_paint_masks(
 ) -> Array[ColorGlyphLayerMask] {
   let masks = []
   for paint in glyph.paints {
-    guard paint.clips.length() > 0 else { continue }
+    let has_clip_box = match glyph.clip_box {
+      Some(_) => true
+      None => false
+    }
+    guard paint.clips.length() > 0 || has_clip_box else { continue }
     let mut min_x = 0.0
     let mut min_y = 0.0
     let mut max_x = 0.0
@@ -2310,6 +2534,26 @@ fn render_colr_v1_paint_masks(
         None => ()
       }
     }
+    match glyph.clip_box {
+      Some(box) => {
+        let (x0, y0, x1, y1) = clip_box_device_bounds(
+          box, origin_x, baseline_y, scale,
+        )
+        if !has_bounds {
+          min_x = x0
+          min_y = y0
+          max_x = x1
+          max_y = y1
+          has_bounds = true
+        } else {
+          min_x = min_x.min(x0)
+          min_y = min_y.min(y0)
+          max_x = max_x.max(x1)
+          max_y = max_y.max(y1)
+        }
+      }
+      None => ()
+    }
     guard has_bounds else { continue }
     let left = floor_to_int(min_x) - 1
     let top = floor_to_int(min_y) - 1
@@ -2335,16 +2579,23 @@ fn render_colr_v1_paint_masks(
           }
         _ => ()
       }
-      let part = rasterizer.get_pixels()
-      match combined {
-        None => combined = Some(copy_mask_pixels(part))
-        Some(current) =>
-          for index in 0..<current.length() {
-            if part[index].to_int() < current[index].to_int() {
-              current[index] = part[index]
-            }
-          }
+      combined = Some(intersect_clip_mask(combined, rasterizer.get_pixels()))
+    }
+    match glyph.clip_box {
+      Some(box) => {
+        let (x0, y0, x1, y1) = clip_box_device_bounds(
+          box, origin_x, baseline_y, scale,
+        )
+        let rasterizer = Rasterizer::new(width, height)
+        rasterizer.rasterize_clip_rect(
+          x0 - left.to_double(),
+          y0 - top.to_double(),
+          x1 - left.to_double(),
+          y1 - top.to_double(),
+        )
+        combined = Some(intersect_clip_mask(combined, rasterizer.get_pixels()))
       }
+      None => ()
     }
     let pixels = match combined {
       Some(pixels) => pixels

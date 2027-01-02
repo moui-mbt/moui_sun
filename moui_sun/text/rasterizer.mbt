@@ -1366,6 +1366,23 @@ fn Rasterizer::rasterize_glyph_transformed(
 }
 
 ///|
+fn Rasterizer::rasterize_clip_rect(
+  self : Rasterizer,
+  x0 : Double,
+  y0 : Double,
+  x1 : Double,
+  y1 : Double,
+) -> Unit {
+  let segments : Array[LineSegment] = [
+    { x0, y0, x1, y1: y0, },
+    { x0: x1, y0, x1, y1, },
+    { x0: x1, y0: y1, x1: x0, y1, },
+    { x0, y0: y1, x1: x0, y1: y0, },
+  ]
+  scanline_fill_with_aa(self, segments)
+}
+
+///|
 /// Rasterize laid-out text from a parsed font face into this rasterizer.
 pub fn Rasterizer::rasterize_text_face(
   self : Rasterizer,

@@ -283,6 +283,8 @@ run_full() {
     --out artifacts/text-v3
   run "$MOON_BIN" run tests/text_v4 --target native -- \
     --out artifacts/text-v4
+  run "$MOON_BIN" run tests/text_v5 --target native -- \
+    --out artifacts/text-v5
   run node tests/wasm_smoke/run.mjs
   mkdir -p artifacts/cpu-bench
   run "$MOON_BIN" run tests/cpu_bench --target native -- \

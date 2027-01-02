@@ -1,6 +1,6 @@
 # Sun text conformance
 
-`tests/text_conformance`, `tests/text_v2`, `tests/text_v3`, and `tests/text_v4` are
+`tests/text_conformance`, `tests/text_v2`, `tests/text_v3`, `tests/text_v4`, and `tests/text_v5` are
 deterministic, native-only executable suites for the text contracts that the
 Sun CPU text stack exposes. They are executable evidence, not golden-image
 fixtures, and they never depend on fonts installed on the host.
@@ -31,6 +31,17 @@ modes 13..27 fail-closed monochrome fallback, and repeat-identical pixels and
 reports. It does not cover variation paints/store, ClipList/ClipBox,
 composite-glyph clips, modes 13..27 color blending, GPU color text, or
 real-font ink parity.
+`tests/text_v5` covers bounded COLR v1 `ClipList` format 1 and static
+`ClipBox` format 1 clipping in font design units: inclusive glyph ranges,
+matched clip boxes applied to the whole COLR v1 paint subtree, intersection
+with `PaintGlyph` outline clips, `PaintTransform` movement, and outer frame
+clips, exact integer and partial-pixel boundaries, unchanged glyphs outside
+all ranges, and typed fail-closed errors for malformed ClipList/ClipBox
+tables. ClipBox format 2 variable bounds fail closed as
+`UnsupportedColorClipBoxVariation`; variation store/variable paints,
+`PaintComposite`, `PaintColrGlyph` reuse, composite-glyph clips, linear `p2`,
+exact two-circle radial interpolation, GPU color text, real-font color-glyph
+ink, full color-emoji shaping, or full COLR v1 parity are not covered.
 
 ## Commands
 
@@ -41,6 +52,7 @@ moon run tests/text_conformance --target native -- --out artifacts/text-conforma
 moon run tests/text_v2 --target native -- --out artifacts/text-v2
 moon run tests/text_v3 --target native -- --out artifacts/text-v3
 moon run tests/text_v4 --target native -- --out artifacts/text-v4
+moon run tests/text_v5 --target native -- --out artifacts/text-v5
 ```
 
 Each runner writes two artifacts:
@@ -53,12 +65,16 @@ Each runner writes two artifacts:
 - `artifacts/text-v3/summary.md` — the readable Markdown summary
 - `artifacts/text-v4/report.json` — the machine-readable report
 - `artifacts/text-v4/summary.md` — the readable Markdown summary
+- `artifacts/text-v5/report.json` — the machine-readable report
+- `artifacts/text-v5/summary.md` — the readable Markdown summary
 
 `artifacts/` is gitignored, matching the existing golden, visual-matrix, and
 parity pattern. CI uploads the text report directories as behavior evidence;
 the Linux job also uploads `artifacts/text-v4` and `artifacts/text-v4-repeat`
-separately as `moui-sun-text-v4-evidence`. Generated reports are not checked in.
-Each runner exits with status 1 when any
+separately as `moui-sun-text-v4-evidence`, and uploads `artifacts/text-v5` and
+`artifacts/text-v5-repeat` as `moui-sun-text-v5-evidence` after running the
+suite twice. Generated reports are not checked in. Each runner exits with
+status 1 when any
 case fails, so a conformance regression fails CI rather than only changing a
 report value.
 
@@ -161,11 +177,33 @@ without host encoding differences.
 }
 ```
 
+`tests/text_v5` emits the same per-case shape with its own identity:
+
+```json
+{
+  "schemaVersion": 1,
+  "kind": "moui-sun-text-v5",
+  "suite": "tests/text_v5",
+  "totals": { "cases": 18, "passed": 18, "failed": 0 },
+  "cases": [
+    {
+      "id": "color.v5.cliplist.format1_inside",
+      "category": "color",
+      "input": "COLR v1 ClipList format 1 record [1..1] ClipBox format 1 xMin=2 yMin=0 xMax=7 yMax=10 with unbounded PaintSolid",
+      "expectedInvariant": "matched glyph paint is bounded by the design-unit clip box, inside pixels match an unclipped PaintGlyph reference, and outside pixels are the white backdrop",
+      "observed": "model=format=2 clipBox=xMin=2,yMin=0,xMax=7,yMax=10 insideLeft=255,0,0,255 insideRight=255,0,0,255 outsideLeft=255,255,255,255 outsideRight=255,255,255,255 unsupported=0/0",
+      "status": "pass"
+    }
+  ]
+}
+```
+
 ## Fixture policy
 
 Every pass/fail decision that needs a font uses generated in-memory TrueType
 faces from `tests/text_conformance/fixtures.mbt`, `tests/text_v2/fixtures.mbt`,
-`tests/text_v3/fixtures.mbt`, and `tests/text_v4/fixtures.mbt`. `tests/text_v3/cases.mbt` bidi probes call the
+`tests/text_v3/fixtures.mbt`, `tests/text_v4/fixtures.mbt`, and
+`tests/text_v5/fixtures.mbt`. `tests/text_v3/cases.mbt` bidi probes call the
 shared `BidiPlan` directly; its color probes use generated fonts. A fixture is
 built from an explicit code-point list plus fixed metrics:
 
@@ -190,7 +228,16 @@ cycles, invalid offsets, depth overflow, and modes 13/27; deterministic
 overlap and non-overlap probes use exact RGBa assertions. Those fixtures prove level/mirroring
 invariants, mask geometry, gradient probes, transform clipping, alpha blending,
 and fallback behavior without host fonts, but not real color-glyph ink or
-variation. These generated fixture suites contain no checked-in binary font
+variation. `tests/text_v5/fixtures.mbt` adds
+generated COLR v1 tables carrying ClipList format 1 (uint8 format, uint32
+numClips, then 7-byte ClipRecords sorted by startGlyphID: uint16 startGlyphID,
+uint16 endGlyphID, Offset24 clipBoxOffset counted from the ClipList table
+start), static ClipBox format 1 (9 bytes: uint8 format plus four FWORDs
+xMin/yMin/xMax/yMax), ClipBox format 2 (13 bytes with varIndexBase),
+unknown-format/truncated ClipBox fixtures, malformed ranges/offsets, and
+PaintGlyph/PaintTransform graphs. Those fixtures prove bounded clip geometry
+without host fonts, but not real color-glyph ink, variation, compositing, or
+shaping. These generated fixture suites contain no checked-in binary font
 files and no HarfBuzz, CoreText, DirectWrite, ICU, Skia, or MoUI source
 snapshot. The separate desktop bridge proofs described below link only system
 text libraries on their matching hosts. MoUI remains the registry dependency
@@ -285,6 +332,25 @@ The `tests/text_v4` suite runs 26 cases in the `color` category:
 assert deterministic overlap and non-overlap probes with transparent and
 partial-alpha inputs, computed by an independent test reference; Plus clamps
 the premultiplied sum, and modes 13 and 27 fail closed to monochrome.
+The `tests/text_v5` suite runs 18 cases in the `color` category:
+`color.v5.cliplist.format1_inside`, `color.v5.cliplist.outside_range`,
+`color.v5.cliplist.multiple_ranges`, `color.v5.cliplist.paintglyph_intersection`,
+`color.v5.cliplist.transform_intersection`,
+`color.v5.cliplist.partial_pixel_boundary`,
+`color.v5.cliplist.ancestor_frame_intersection`,
+`color.v5.malformed.cliplist_format`, `color.v5.malformed.record_count`,
+`color.v5.malformed.clipbox_offset`, `color.v5.malformed.unsorted_ranges`,
+`color.v5.malformed.overlapping_ranges`, `color.v5.malformed.reversed_range`,
+`color.v5.malformed.var_clipbox_format2`,
+`color.v5.malformed.truncated_clipbox`,
+`color.v5.malformed.unknown_clipbox_format`,
+`color.v5.malformed.invalid_clipbox_bounds`, and
+`color.v5.malformed.cliplist_without_base`. The cases assert the parsed clip
+box model, inclusive endGlyphID range matching, exact box-clipped pixels
+against an unclipped reference, untouched glyphs outside all ranges, distinct
+records, intersection with PaintGlyph outlines and transformed paint content,
+integer and fractional boundary coverage, outer frame clipping, typed
+malformed/unsupported errors, and no partial painted output.
 
 ## Fixed gaps and evidence
 
@@ -367,14 +433,41 @@ This change makes the following gaps executable and fixes them:
 
 The suite evidence is registered in `tests/parity/matrix.json` for the desktop
 `Text`, `TextShaping`, and `EmojiText` cells and as the
-`sun-text-conformance`, `sun-text-v2`, `sun-text-v3`, and `sun-text-v4`
-automation suites, and
+`sun-text-conformance`, `sun-text-v2`, `sun-text-v3`, `sun-text-v4`, and
+`sun-text-v5` automation suites, and
 in `docs/competitive-matrix.json` as `sun-text-conformance`, `sun-text-v2`,
-`sun-text-v3`, and `sun-text-v4`. `TextShaping` and `EmojiText` remain `partial`: the suites
-prove cluster, caret, fallback, wrapping, bounded UBA levels/mirroring, and
-BD16 canonical-equivalent bracket pairing, Unicode 16 BN removal, corrected
-LRM/RLM/ALM classes, COLR v0/CPAL, bounded COLR v1 paint behavior, and bounded
-COLR v1 reuse/composite behavior in the
+`sun-text-v3`, `sun-text-v4`, and `sun-text-v5`. `TextShaping` and `EmojiText`
+remain `partial`: the suites prove cluster, caret, fallback, wrapping, bounded
+UBA levels/mirroring, BD16 canonical-equivalent bracket pairing, Unicode 16 BN
+removal, corrected LRM/RLM/ALM classes, COLR v0/CPAL, bounded COLR v1 paint
+behavior, bounded COLR v1 reuse/composite behavior, and bounded static
+ClipList/ClipBox format 1 clipping in the
+- **COLR v1 static ClipList/ClipBox clipping**: `moui_sun/text/color.mbt`
+  reads the COLR v1 `clipListOffset` at header byte 22 (base + 22) and only
+  accepts a non-zero offset when BaseGlyphList is present. ClipList format 1
+  is parsed as a 1-byte format, big-endian uint32 `numClips`, and 7-byte
+  ClipRecords (uint16 `startGlyphID`, uint16 inclusive `endGlyphID`, and an
+  Offset24 `clipBoxOffset` counted from the ClipList table start). Records
+  must be sorted by `startGlyphID` and non-overlapping; reversed ranges,
+  unsorted or overlapping records, out-of-table counts/offsets, wrong
+  ClipList format, and ClipList without BaseGlyphList return typed
+  `InvalidColorClipListFormat`, `InvalidColorClipListRecordCount`,
+  `InvalidColorClipListWithoutBaseGlyphList`, `InvalidColorClipRange`,
+  `UnsortedColorClipRecords`, `OverlappingColorClipRecords`,
+  `InvalidColorClipBoxOffset`, or `ColorTableTooShort` errors. Static ClipBox
+  format 1 is 9 bytes (`uint8 format` plus FWORDs `xMin`, `yMin`, `xMax`,
+  `yMax`); format 2 is 13 bytes including `uint32 varIndexBase` and fails
+  closed as `UnsupportedColorClipBoxVariation` without reading a variation
+  store, while other formats or invalid bounds fail closed as
+  `InvalidColorClipBoxFormat`/`InvalidColorClipBoxBounds`. A glyph whose ID
+  falls in a record's inclusive range stores the ClipBox on the `ColorGlyph`
+  model; glyphs outside all ranges carry no ClipBox and keep the existing
+  behavior. `moui_sun/text/rasterizer.mbt` rasterizes the clip rectangle in
+  device space, and `moui_sun/text/color.mbt` intersects the transformed
+  design-unit box with every `PaintGlyph` outline clip and accumulated paint
+  transform instead of replacing them; the renderer then applies the mask
+  beneath run/frame outer clipping and keeps monochrome fallback on parse
+  failure. Focused cases are in `tests/text_v5`.
 CPU text stack, while
 the separate scripted contract and desktop system-font bridge proofs cover the
 portable shaped-run protocol and host-local HarfBuzz/CoreText/DirectWrite
@@ -648,6 +741,24 @@ conclusion `success` on head `5913e2fa` at `2026-12-31T23:02:13Z` through
 This bounded CPU evidence does not promote `TextShaping` or `EmojiText`, and it
 is not a full COLR v1, full emoji, GPU color text, real-font ink, timing, or
 competitor-parity claim.
+Fresh local bounded-slice evidence on 2027-01-01 over base
+`acc9bb467b2064b569204d518ddd2aa26f5c18e0` with implementation commit
+`9e48e65b009de5c1b7c60f165297dd6add161a4b` observed `tests/text_v5` 18/18
+with byte-identical report and summary repeats (report SHA-256
+`a98407eb257ac5cac00d43a33e57b984d457dd5322e30c1ebf753ef1760154f6`,
+summary SHA-256
+`87b4a5d9780e50a0fa378ef57c2b811618dd67d0454115c33b75fd4f495908cd`).
+`tests/text_conformance` 33/33, `tests/text_v2` 19/19, and `tests/text_v3`
+27/27 stayed byte-identical to their pre-existing reports and summaries.
+`moui_sun/text` plus `tests/text_v5` passed 180/180, `moui_sun/renderer`
+150/150, and `tests/golden` 4/4. The nine CPU scene checksum values remained
+unchanged: rect `1441775045`, rounded `4159197229`, gradient `1248592228`,
+shadow `1010380470`, text `3370805912`, image `2153114261`, clip `753448133`,
+transform `1044765007`, and layer `1582491690`. Local `moon fmt --check`,
+`moon check --target native`, release closure/readiness, scorecard,
+competitive-matrix and parity validators, and `git diff --check` passed.
+These are local CPU text evidence only; fresh exact-head CI facts are recorded
+in PR #164, not inferred here.
 
 ## Remaining known gaps
 
@@ -655,8 +766,9 @@ competitor-parity claim.
   equivalences, DerivedBidiClass BN ranges, and corrected LRM/RLM/ALM classes,
   but full non-BN UCD/UBA property tables, complete class assignment,
   multi-paragraph base direction, and full UBA resolution remain open.
-- Full shaping and paragraph layout, COLR v1 variation/compositing/clip-list
-  behavior, cross-platform glyph-id identity, real-font ink parity, and
+- Full shaping and paragraph layout, COLR v1 variation store and full
+  compositing parity, variable ClipBox format 2 bounds, cross-platform glyph-id
+  identity, real-font ink parity, and
   physical-desktop L3 remain open; no full UBA/HarfBuzz/ICU, full
   shaping/color-emoji, physical GPU, timing, or competitor parity claim is
   made.
@@ -673,33 +785,42 @@ competitor-parity claim.
 - COLR v1 support is bounded to static BaseGlyphList/LayerList paint graphs
   with PaintSolid, PaintLinearGradient, PaintRadialGradient,
   PaintSweepGradient, PaintColrLayers, PaintGlyph, PaintTransform,
-  PaintColrGlyph format 11 reuse, and PaintComposite format 32 modes 0..12
-  including Plus. Variable paints/variation store, PaintClipList,
-  composite-glyph clips, composite color blend modes 13..27, GPU color text,
-  and full color-emoji shaping/fallback remain gaps. Linear gradient `p2` is retained as metadata but ignored by
-  rendering; COLR v1 radial gradients now render through a two-circle
-  `PaintShader` family that interpolates inner/outer circle centers and radii,
-  including coincident-circle reduction to the single-circle ramp, instead of
-  collapsing to the outer circle; sweep/transformed gradient sampling follows
-  the existing graphics shader approximations; stop offsets are
-  clamped/normalized, and unsupported or
-  malformed paints fall back to monochrome.
+  PaintColrGlyph format 11 reuse, PaintComposite format 32 modes 0..12
+  including Plus, plus
+  bounded static ClipList format 1 and static ClipBox format 1 clipping
+  applied to the whole color-glyph paint subtree in font design units.
+  ClipBox format 2 variable bounds fail closed as
+  `UnsupportedColorClipBoxVariation`; variable paints/variation store,
+  composite-glyph clips, composite color blend modes 13..27, linear gradient
+  `p2` rendering, exact two-circle radial interpolation, GPU color text,
+  real-font color-glyph ink, and full color-emoji shaping/fallback
+  remain gaps. Linear gradient `p2` is retained as metadata but ignored by
+  rendering; COLR v1 radial gradients render through a bounded two-circle
+  `PaintShader` approximation that interpolates inner/outer circle centers
+  and radii with coincident-circle reduction to the single-circle ramp,
+  instead of collapsing to the outer circle; exact two-circle radial
+  interpolation is not claimed. Sweep/transformed gradient
+  sampling follows the existing graphics shader approximations; stop offsets
+  are clamped/normalized, and unsupported or malformed paints fall back to
+  monochrome.
 - The simplified fallback remains the CPU fallback with simplified metrics
   and synthetic glyph ids. It is grapheme-cluster atomic (one advancing
   base glyph per cluster, zero-advance marks sharing the base cluster
   offset) but performs no contextual joining, ligature substitution, or
   kerning. The desktop bridges observe host-local
   HarfBuzz/CoreText/DirectWrite fixtures only; full ICU/HarfBuzz-grade
-  paragraph shaping parity, variation/compositing, color-emoji shaping,
+  paragraph shaping parity, full variation/compositing parity, color-emoji shaping,
   real-font glyph-ink proof, cross-platform glyph-id identity, and
   physical-desktop L3 remain unproved.
-- V2 fixtures have empty outlines and geometric color masks; v3 and v4 fixtures
-  add rectangular outlines and generated paint tables. Together they prove
+- V2 fixtures have empty outlines and geometric color masks; v3, v4, and v5
+  fixtures add rectangular outlines and generated paint tables. Together they prove
   metrics, clusters, fallback, line geometry, mask compositing, transform
-  clipping, gradient probes, and fallback behavior, not real-font shading
-  quality, variation, or host fallback.
-- Linux CI runs the four host-font-independent text suites twice and requires
+  clipping, gradient probes, bounded static clip-box intersections, and
+  fallback behavior, not real-font ink/shading quality, variation store,
+  full compositing parity, or host fallback.
+- Linux CI runs the five host-font-independent text suites twice and requires
   byte-identical reports; all three desktop CI jobs run the shaping contract
   and host-wrapper tests, the twice-run scripted proof, and their matching
-  system bridge proof or an explicit `SKIP:`/`compile-only` status. The text
-  v1/v2/v3/v4 suite repeat steps remain Linux-only.
+  system bridge proof or an explicit `SKIP:`/`compile-only` status. Linux also
+  uploads the text-v4 and text-v5 evidence artifacts. The `text_conformance`/
+  `text_v2`/`text_v3`/`text_v4`/`text_v5` suite repeat steps remain Linux-only.
