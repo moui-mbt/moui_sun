@@ -1,0 +1,120 @@
+{
+  "generator": "node scripts/text-linebreak/generate.mjs",
+  "unicodeVersion": "16.0.0",
+  "uax14Revision": "tr14-53",
+  "sources": [
+    {
+      "name": "LineBreakTest.txt",
+      "url": "https://www.unicode.org/Public/16.0.0/ucd/auxiliary/LineBreakTest.txt",
+      "sha256": "910759a611a479f37df4f535d2e64d7589be3c5ac5f7491cf1fb4fa4cdb211e9",
+      "lines": 16700,
+      "date": "2024-07-05",
+      "purpose": "official UAX #14 conformance cases"
+    },
+    {
+      "name": "LineBreak.txt",
+      "url": "https://www.unicode.org/Public/16.0.0/ucd/LineBreak.txt",
+      "sha256": "e97e4259d0d20fab150b9c7b4b28abfae5cd78ca97e7f4ac6ed20d685d5f4a7c",
+      "lines": 3670,
+      "date": "2024-07-29",
+      "purpose": "official Line_Break property ranges"
+    },
+    {
+      "name": "EastAsianWidth.txt",
+      "url": "https://www.unicode.org/Public/16.0.0/ucd/EastAsianWidth.txt",
+      "sha256": "43adc76c0686a42cb370764eb8cfe2b2a45b10b855e5572a2db4a0eecce15d5b",
+      "lines": 2686,
+      "date": "2024-04-30",
+      "purpose": "East_Asian_Width F/W/H ranges used by LB19a/LB21a/LB30"
+    },
+    {
+      "name": "DerivedGeneralCategory.txt",
+      "url": "https://www.unicode.org/Public/16.0.0/ucd/extracted/DerivedGeneralCategory.txt",
+      "sha256": "7676ab755a41ef82108460238569e60ad65c191ddafe61b36c6765ec1353f293",
+      "lines": 4323,
+      "date": "2024-04-30",
+      "purpose": "General_Category Mn/Mc/Pi/Pf/Cn used by LB1/LB15/LB19/LB30b"
+    },
+    {
+      "name": "emoji-data.txt",
+      "url": "https://www.unicode.org/Public/16.0.0/ucd/emoji/emoji-data.txt",
+      "sha256": "f1365a5173eee18e1f98b240cdc492e84a25f1ce7e0c9d1094eb29c41a22696a",
+      "lines": 1340,
+      "date": "2024-05-01",
+      "purpose": "Extended_Pictographic ranges used by LB30b"
+    }
+  ],
+  "officialCases": 16672,
+  "outputs": [
+    {
+      "path": "moui_sun/text/linebreak_tables.mbt",
+      "sha256": "23412beccae8d029aec51f81db629c9ce46d46e1cc19d0d6fe7988c3d4245913"
+    },
+    {
+      "path": "tests/text_linebreak/linebreak_cases.txt",
+      "sha256": "54bb4e564e51ea4a18f5fce74bbc2d697011f413df0f94d57716b0d325a184a4"
+    },
+    {
+      "path": "tests/text_linebreak/linebreak_cases.mbt",
+      "sha256": "7cce8f1e5d1a1778a365c9634f0c3f0903069c06b87179b57867af5abcfea138"
+    }
+  ],
+  "tableStats": {
+    "lineBreakRanges": 2898,
+    "eastAsianFwhRanges": 128,
+    "mnMcRanges": 324,
+    "piRanges": 11,
+    "pfRanges": 10,
+    "extPictCnRanges": 35
+  },
+  "classCodes": [
+    "AI",
+    "AK",
+    "AL",
+    "AP",
+    "AS",
+    "B2",
+    "BA",
+    "BB",
+    "BK",
+    "CB",
+    "CJ",
+    "CL",
+    "CM",
+    "CP",
+    "CR",
+    "EB",
+    "EM",
+    "EX",
+    "GL",
+    "H2",
+    "H3",
+    "HL",
+    "HY",
+    "ID",
+    "IN",
+    "IS",
+    "JL",
+    "JT",
+    "JV",
+    "LF",
+    "NL",
+    "NS",
+    "NU",
+    "OP",
+    "PO",
+    "PR",
+    "QU",
+    "RI",
+    "SA",
+    "SG",
+    "SP",
+    "SY",
+    "VF",
+    "VI",
+    "WJ",
+    "XX",
+    "ZW",
+    "ZWJ"
+  ]
+}

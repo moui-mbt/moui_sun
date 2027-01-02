@@ -705,6 +705,7 @@
             "sun-text-v3",
             "sun-text-v4",
             "sun-text-v5",
+            "sun-text-linebreak",
             "sun-text-shaping-contract",
             "sun-text-shaping-scripted",
             "sun-text-shaping-linux",
@@ -714,6 +715,7 @@
             "sun-text-bidi-official-conformance",
             "sun-text-real-font-ink"
           ],
+          "boundedLineBreakProof": "Local Unicode 16.0.0 UAX #14 LB1-LB31 scanner evidence passes all 16672 official LineBreakTest.txt cases (passed 16672, failed 0, FNV-1a64 checksum aedee57cad35ae3d) with byte-identical executable and fail-closed Node runner repeats; layout.mbt intersects opportunities with grapheme boundaries. This proves official-fixture line-break opportunity conformance only under unicode-16-uax14-line-break-opportunity-conformance-official-fixture-only-not-full-shaping-not-physical-desktop-L3, not full shaping, paragraph layout, ICU/HarfBuzz parity, grapheme conformance from this slice, physical-desktop L3, hardware GPU, timing, quiet-host behavior, competitor parity, ADR 0084 gate pass, promotion, or release; TextShaping remains partial.",
           "detail": "Fresh local double runs on 2027-01-01 over base acc9bb467b2064b569204d518ddd2aa26f5c18e0 observed text_conformance 33/33, text_v2 19/19, and text_v3 30/30 (22 bidi, 8 color) with byte-identical reports and summaries; report SHA-256 values are 78e86319aa7f589b3d267c636d3cdb4e50a3bcfcfea7d48acc041f5dd63f1e51, 3abbe892852dbb6e6ff0ed1117000c05b861f3d604aaa32ad1774be408f0ea0e, and 0882024643f205d578acff3cf813ab74772d7bd2648b519872a17b3ea52189f8. Canonical bracket normalization and normalized cross-pair comparison already existed at acc9bb4; the two canonical cross-pair cases are explicit regression coverage and pass on pre-change base. The newly implemented BD16 stack limit accepts 63 stacked openings and aborts on the 64th by clearing earlier pairs for that isolating run sequence, leaving neutral-rule resolution; the overflow fixture is newly discriminating and fails on pre-change base. Full non-BN UCD/UBA property tables, BN completeness, multi-paragraph base direction, full UBA resolution, full shaping/paragraph layout, physical-desktop L3, and full color-emoji parity remain unproved; TextShaping and EmojiText remain partial."
         },
         "accessibility": {
@@ -1489,6 +1491,16 @@
       "testCount": "26/26; report and summary byte-identical across two runs",
       "boundary": "generated-fixture-cpu-colr-v4-bounded-not-full-colr-v1-not-emoji-parity-not-gpu-color-text-not-real-font-ink",
       "supports": "Bounded COLR v1 PaintColrGlyph format 11 graph reuse and PaintComposite format 32 Porter-Duff modes 0..12 including Plus, with ordered backdrop-before-source evaluation, inherited clips/transforms, nested PaintColrLayers z-order, independent exact pixel probes, typed fail-closed malformed/cycle/depth/invalid-offset failures, modes 13..27 unsupported monochrome fallback, and byte-identical repeatability."
+    },
+    "sun-text-linebreak": {
+      "sourceKind": "local",
+      "path": "tests/text_linebreak/conformance.mbt",
+      "command": "moon run tests/text_linebreak --target native; node scripts/text-linebreak/run-conformance.mjs --out artifacts/text-linebreak-conformance",
+      "test": "all 16672 official Unicode 16.0.0 LineBreakTest.txt cases pass through the LB1-LB31 boundary scanner",
+      "observedAt": "2027-01-01",
+      "testCount": "16672/16672 cases; passed 16672, failed 0; FNV-1a64 checksum aedee57cad35ae3d; two executable runs and two Node runner reports byte-identical",
+      "boundary": "unicode-16-uax14-line-break-opportunity-conformance-official-fixture-only-not-full-shaping-not-physical-desktop-L3",
+      "supports": "Generated Unicode 16.0.0 Line_Break, EastAsianWidth, General_Category Mn/Mc, and Extended_Pictographic tables plus a stateful LB1-LB31 scanner pass every official LineBreakTest.txt 16.0.0 case. layout.mbt intersects these opportunities with grapheme boundaries while preserving explicit space/newline tokens. This proves official-fixture line-break opportunity conformance only, not full shaping, paragraph layout, ICU/HarfBuzz parity, grapheme conformance, physical-desktop L3, hardware GPU, timing, quiet-host behavior, competitor parity, ADR 0084 gate pass, promotion, or release; TextShaping remains partial."
     },
     "sun-text-shaping-contract": {
       "sourceKind": "local",

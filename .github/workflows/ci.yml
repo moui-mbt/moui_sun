@@ -490,6 +490,23 @@ jobs:
         timeout-minutes: 5
         run: node scripts/text-grapheme/run.mjs --out artifacts/text-grapheme-conformance
 
+      - name: Test Unicode 16 UAX #14 line-break conformance
+        shell: bash
+        timeout-minutes: 5
+        run: |
+          moon test tests/text_linebreak --target native
+          mkdir -p artifacts
+          moon run tests/text_linebreak --target native > artifacts/text-linebreak-direct-1.stdout.txt
+          moon run tests/text_linebreak --target native > artifacts/text-linebreak-direct-2.stdout.txt
+          cmp artifacts/text-linebreak-direct-1.stdout.txt artifacts/text-linebreak-direct-2.stdout.txt
+          node --test scripts/text-linebreak/run-conformance.test.mjs
+          node scripts/text-linebreak/run-conformance.mjs --out artifacts/text-linebreak-conformance
+          node scripts/text-linebreak/run-conformance.mjs --out artifacts/text-linebreak-conformance-repeat
+          cmp artifacts/text-linebreak-conformance/report.json artifacts/text-linebreak-conformance-repeat/report.json
+          cmp artifacts/text-linebreak-conformance/runner.log artifacts/text-linebreak-conformance-repeat/runner.log
+          cmp artifacts/text-linebreak-conformance/run-1.stdout.txt artifacts/text-linebreak-conformance-repeat/run-1.stdout.txt
+          cmp artifacts/text-linebreak-conformance/run-2.stdout.txt artifacts/text-linebreak-conformance-repeat/run-2.stdout.txt
+
       - name: Test text shaping contracts and host wrappers
         shell: bash
         run: moon test moui_sun/text/shaping moui_sun/text/shaping/linux moui_sun/text/shaping/macos moui_sun/text/shaping/windows tests/text_shaping --target native
@@ -810,6 +827,18 @@ jobs:
         with:
           name: moui-sun-linux-text-grapheme-conformance-evidence
           path: MoUI-Sun/artifacts/text-grapheme-conformance/
+          if-no-files-found: warn
+
+      - name: Upload Linux line-break conformance evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: moui-sun-linux-linebreak-evidence
+          path: |
+            MoUI-Sun/artifacts/text-linebreak-conformance/
+            MoUI-Sun/artifacts/text-linebreak-conformance-repeat/
+            MoUI-Sun/artifacts/text-linebreak-direct-1.stdout.txt
+            MoUI-Sun/artifacts/text-linebreak-direct-2.stdout.txt
           if-no-files-found: warn
 
   harmonyos:
