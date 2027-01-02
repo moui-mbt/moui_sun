@@ -46,10 +46,12 @@ A11Y_EVENTS_FILTERED_LOGCAT="$ARTIFACT_DIR/accessibility-events-proof.logcat-fil
 A11Y_EVENTS_FULL_LOGCAT="$ARTIFACT_DIR/accessibility-events-proof.logcat.txt"
 A11Y_EVENTS_RAW1_TMP="$ARTIFACT_DIR/accessibility-events-proof.raw1.logcat.tmp"
 A11Y_EVENTS_RAW2_TMP="$ARTIFACT_DIR/accessibility-events-proof.raw2.logcat.tmp"
+A11Y_EVENTS_TRANSPORT_CHECK_TMP="$ARTIFACT_DIR/accessibility-events-proof.transport-check.tmp"
 FULL_LOGCAT="$ARTIFACT_DIR/device-proof.logcat.txt"
 REPORT_WRITER="$ROOT/scripts/android/write-device-proof.mjs"
 A11Y_WRITER="$ROOT/scripts/android/write-accessibility-proof.mjs"
 A11Y_EVENTS_WRITER="$ROOT/scripts/android/write-accessibility-events-proof.mjs"
+A11Y_TRANSPORT="$ROOT/scripts/android/reassemble-accessibility-logcat.mjs"
 APK="$ARTIFACT_DIR/proof-apk/MoUISunAndroidProof.apk"
 
 APP_PACKAGE="com.moui.sun.proof"
@@ -409,6 +411,7 @@ stop_watchdog() {
 
 cleanup() {
   stop_watchdog
+  rm -f "$A11Y_EVENTS_TRANSPORT_CHECK_TMP"
   if [[ "$EVENTS_SERVICE_ACTIVE" == "1" && "$EVENTS_SETTINGS_RESTORED" != "1" &&
         -n "$ADB" ]]; then
     events_restore_settings >>"$RUN_LOG" 2>&1 || true
@@ -586,11 +589,17 @@ events_capture_log() {
   run_with_timeout 10 "$ADB" -s "$EMULATOR_SERIAL" logcat -d -t 4000 \
     >"$A11Y_EVENTS_FULL_LOGCAT" 2>/dev/null || true
   if [[ -s "$A11Y_EVENTS_RAW1_TMP" && -s "$A11Y_EVENTS_RAW2_TMP" ]]; then
-    cat "$A11Y_EVENTS_RAW1_TMP" "$A11Y_EVENTS_RAW2_TMP" \
-      >"$A11Y_EVENTS_FILTERED_LOGCAT"
+    if ! node "$A11Y_TRANSPORT" --out "$A11Y_EVENTS_FILTERED_LOGCAT" \
+      "$A11Y_EVENTS_RAW1_TMP" "$A11Y_EVENTS_RAW2_TMP" >>"$RUN_LOG" 2>&1; then
+      printf '+ events raw-report transport validation rejected malformed or incomplete chunks\n' \
+        >>"$RUN_LOG"
+    fi
   else
-    grep -E 'MOUI_ANDROID_A11Y_EVENTS_(RAW_1|RAW_2)' \
-      "$A11Y_EVENTS_FULL_LOGCAT" >"$A11Y_EVENTS_FILTERED_LOGCAT" || true
+    if ! node "$A11Y_TRANSPORT" --out "$A11Y_EVENTS_FILTERED_LOGCAT" \
+      "$A11Y_EVENTS_FULL_LOGCAT" >>"$RUN_LOG" 2>&1; then
+      printf '+ events raw-report transport validation rejected malformed or incomplete chunks\n' \
+        >>"$RUN_LOG"
+    fi
   fi
   printf '+ events logcat captured full=%s filtered=%s\n' \
     "$A11Y_EVENTS_FULL_LOGCAT" "$A11Y_EVENTS_FILTERED_LOGCAT" >>"$RUN_LOG"
@@ -723,7 +732,13 @@ events_wait_observation_raw() {
     run_with_timeout 10 "$ADB" -s "$EMULATOR_SERIAL" logcat -d -s "$tag:I" \
       >"$A11Y_EVENTS_FILTERED_LOGCAT" 2>/dev/null || true
     if grep -q "$tag" "$A11Y_EVENTS_FILTERED_LOGCAT"; then
-      return 0
+      if node "$A11Y_TRANSPORT" --out "$A11Y_EVENTS_TRANSPORT_CHECK_TMP" \
+        "$A11Y_EVENTS_FILTERED_LOGCAT" >/dev/null 2>&1 &&
+         grep -q "^${tag}: " "$A11Y_EVENTS_TRANSPORT_CHECK_TMP"; then
+        rm -f "$A11Y_EVENTS_TRANSPORT_CHECK_TMP"
+        return 0
+      fi
+      rm -f "$A11Y_EVENTS_TRANSPORT_CHECK_TMP"
     fi
     if (( now >= deadline )); then
       return 1
@@ -1772,8 +1787,11 @@ if (( PROOF_FOUND == 0 )) && grep -q 'MOUI_ANDROID_PROOF' "$FULL_LOGCAT"; then
   grep 'MOUI_ANDROID_PROOF' "$FULL_LOGCAT" >"$FILTERED_LOGCAT" || true
   PROOF_FOUND=1
 fi
-grep -E 'MOUI_ANDROID_A11Y_(RAW_1|RAW_2|PROOF)' "$FULL_LOGCAT" \
-  >"$A11Y_FILTERED_LOGCAT" || true
+if ! node "$A11Y_TRANSPORT" --out "$A11Y_FILTERED_LOGCAT" \
+  "$FULL_LOGCAT" >>"$RUN_LOG" 2>&1; then
+  printf '+ provider raw-report transport validation rejected malformed or incomplete chunks\n' \
+    >>"$RUN_LOG"
+fi
 
 if (( PROOF_FOUND == 0 )); then
   if ! kill -0 "$EMULATOR_PID" 2>/dev/null; then

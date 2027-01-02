@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import {
   chmodSync,
   existsSync,
@@ -25,6 +26,7 @@ import {
   eventFactsChecksumFor,
   observationChecksumFor,
 } from "./write-accessibility-events-proof.mjs";
+import { transportFramesForText } from "./reassemble-accessibility-logcat.mjs";
 
 const dir = dirname(fileURLToPath(import.meta.url));
 const EXPECTED_CHECKSUM = "2412021406753178770";
@@ -32,6 +34,10 @@ const TCG_BOUNDARY = "android-emulator-software-tcg-not-physical-device-L3";
 const KVM_BOUNDARY = "emulator-route-level-not-physical-device-L3";
 const EVENTS_CLEANUP_BOUNDARY =
   "activity-detaches-posted-views-and-clears-bounded-service-records";
+
+function sha256(text) {
+  return createHash("sha256").update(Buffer.from(text, "utf8")).digest("hex");
+}
 
 function executable(path, contents) {
   writeFileSync(path, contents);
@@ -103,6 +109,14 @@ case "$command_name" in
         if [[ -n "$raw_line" ]]; then
           printf '%s\\n' "$raw_line"
         fi
+        if [[ "$filtered_event_index" == "1" &&
+              -n "\${FAKE_EVENTS_RAW1_TRANSPORT_LINES:-}" ]]; then
+          printf '%s\\n' "$FAKE_EVENTS_RAW1_TRANSPORT_LINES"
+        fi
+        if [[ "$filtered_event_index" == "2" &&
+              -n "\${FAKE_EVENTS_RAW2_TRANSPORT_LINES:-}" ]]; then
+          printf '%s\\n' "$FAKE_EVENTS_RAW2_TRANSPORT_LINES"
+        fi
       fi
       exit 0
     fi
@@ -119,19 +133,33 @@ case "$command_name" in
         if [[ -n "\${FAKE_TAGGED_A11Y_LINES:-}" ]]; then
           printf '%s\\n' "$FAKE_TAGGED_A11Y_LINES"
         fi
+        if [[ -n "\${FAKE_TAGGED_A11Y_TRANSPORT_LINES:-}" ]]; then
+          printf '%s\\n' "$FAKE_TAGGED_A11Y_TRANSPORT_LINES"
+        fi
         if [[ -f "$FAKE_STATE_DIR/events-observation-1.launched" &&
               -n "$FAKE_EVENTS_RAW1_LINE" ]]; then
           printf '%s\\n' "$FAKE_EVENTS_RAW1_LINE"
         fi
+        if [[ -f "$FAKE_STATE_DIR/events-observation-1.launched" &&
+              -n "\${FAKE_EVENTS_RAW1_TRANSPORT_LINES:-}" ]]; then
+          printf '%s\\n' "$FAKE_EVENTS_RAW1_TRANSPORT_LINES"
+        fi
         if [[ -f "$FAKE_STATE_DIR/events-observation-2.launched" &&
               -n "$FAKE_EVENTS_RAW2_LINE" ]]; then
           printf '%s\\n' "$FAKE_EVENTS_RAW2_LINE"
+        fi
+        if [[ -f "$FAKE_STATE_DIR/events-observation-2.launched" &&
+              -n "\${FAKE_EVENTS_RAW2_TRANSPORT_LINES:-}" ]]; then
+          printf '%s\\n' "$FAKE_EVENTS_RAW2_TRANSPORT_LINES"
         fi
         ;;
       *)
         echo "12-30 11:55:20.000  613  613 I ActivityManager: Startup"
         if [[ -n "\${FAKE_TAGGED_PROOF_LINE:-}" ]]; then
           printf '%s\\n' "$FAKE_TAGGED_PROOF_LINE"
+        fi
+        if [[ -n "\${FAKE_TAGGED_A11Y_TRANSPORT_LINES:-}" ]]; then
+          printf '%s\\n' "$FAKE_TAGGED_A11Y_TRANSPORT_LINES"
         fi
         ;;
     esac
@@ -636,6 +664,31 @@ function taggedEventsLine(index, report) {
   return `12-30 12:00:00.000  1234  1234 I ${tag}: ${JSON.stringify(report)}`;
 }
 
+function chunkedTransportLines(tag, report, startIndex = 1) {
+  const raw = JSON.stringify(report);
+  return transportFramesForText(raw)
+    .map((frame, offset) =>
+      `12-30 12:00:00.${String(startIndex + offset).padStart(3, "0")}  ` +
+        `1234  1234 I ${tag}: ${frame}`,
+    )
+    .join("\n");
+}
+
+function chunkedAccessibilityLines(report) {
+  return [
+    chunkedTransportLines("MOUI_ANDROID_A11Y_RAW_1", report, 1),
+    chunkedTransportLines("MOUI_ANDROID_A11Y_RAW_2", report, 20),
+    chunkedTransportLines("MOUI_ANDROID_A11Y_PROOF", report, 40),
+  ].join("\n");
+}
+
+function chunkedEventsLines(index, report) {
+  const tag = index === 1
+    ? ACCESSIBILITY_EVENTS_RAW_1_TAG
+    : ACCESSIBILITY_EVENTS_RAW_2_TAG;
+  return chunkedTransportLines(tag, report, index === 1 ? 1 : 20);
+}
+
 function emulatorAlive(stateDir) {
   const pidPath = join(stateDir, "emulator.pid");
   if (!existsSync(pidPath)) {
@@ -710,6 +763,10 @@ function runScenario(scenario, options = {}) {
     readFileSync(join(dir, "write-accessibility-events-proof.mjs"), "utf8"),
   );
   writeFileSync(
+    join(root, "scripts/android/reassemble-accessibility-logcat.mjs"),
+    readFileSync(join(dir, "reassemble-accessibility-logcat.mjs"), "utf8"),
+  );
+  writeFileSync(
     join(root, "scripts/android/check-accessibility-events-proof.mjs"),
     readFileSync(join(dir, "check-accessibility-events-proof.mjs"), "utf8"),
   );
@@ -758,6 +815,9 @@ function runScenario(scenario, options = {}) {
   if (options.taggedA11yLines) {
     env.FAKE_TAGGED_A11Y_LINES = options.taggedA11yLines;
   }
+  if (options.taggedA11yTransportLines) {
+    env.FAKE_TAGGED_A11Y_TRANSPORT_LINES = options.taggedA11yTransportLines;
+  }
   const raw1Line = Object.prototype.hasOwnProperty.call(
     options,
     "eventsRaw1Line",
@@ -772,6 +832,12 @@ function runScenario(scenario, options = {}) {
     : taggedEventsLine(2, eventsRawPassedReport(2000, 2010));
   if (raw1Line !== undefined) env.FAKE_EVENTS_RAW1_LINE = raw1Line;
   if (raw2Line !== undefined) env.FAKE_EVENTS_RAW2_LINE = raw2Line;
+  if (options.eventsRaw1TransportLines) {
+    env.FAKE_EVENTS_RAW1_TRANSPORT_LINES = options.eventsRaw1TransportLines;
+  }
+  if (options.eventsRaw2TransportLines) {
+    env.FAKE_EVENTS_RAW2_TRANSPORT_LINES = options.eventsRaw2TransportLines;
+  }
 
   const startedAt = Date.now();
   const result = spawnSync("bash", [runnerPath], {
@@ -813,6 +879,13 @@ function runScenario(scenario, options = {}) {
             timeout: 10000,
           },
         );
+  const accessibilityReportPath = join(
+    root,
+    "artifacts/android/accessibility-proof.json",
+  );
+  const accessibilityReport = existsSync(accessibilityReportPath)
+    ? JSON.parse(readFileSync(accessibilityReportPath, "utf8"))
+    : null;
   const adbInvocations = existsSync(
     join(stateDir, "adb-invocations.log"),
   )
@@ -842,6 +915,14 @@ function runScenario(scenario, options = {}) {
         "utf8",
       )
     : "";
+  const accessibilityFilteredLog = existsSync(
+    join(root, "artifacts/android/accessibility-proof.logcat-filtered.txt"),
+  )
+    ? readFileSync(
+        join(root, "artifacts/android/accessibility-proof.logcat-filtered.txt"),
+        "utf8",
+      )
+    : "";
 
   return {
     root,
@@ -856,6 +937,9 @@ function runScenario(scenario, options = {}) {
     eventsGate,
     eventsFilteredLog,
     eventsFullLog,
+    accessibilityReport,
+    accessibilityReportPath,
+    accessibilityFilteredLog,
     adbInvocations,
     emulatorLaunches,
     runnerLog,
@@ -1422,6 +1506,91 @@ test("delivered accessibility events pass requires enabled service, two repeat-i
     assert.match(context.eventsGate.stdout, /delivered announcement\/focus events PASSED/);
     assert.match(context.eventsGate.stdout, /accessibility=partial/);
     assert.equal(emulatorAlive(context.stateDir), false);
+  } finally {
+    removeFixture(context);
+  }
+});
+
+test("chunked provider and delivered-events raw reports reassemble intact through runner transport", () => {
+  const providerRaw = accessibilitySkippedReport(
+    "SKIP: provider unavailable in deterministic runner fixture; " +
+      "bounded-transport-padding=" + "p".repeat(9000),
+  );
+  const events1 = eventsRawPassedReport(1000, 1010);
+  const events2 = eventsRawPassedReport(2000, 2010);
+  const context = runScenario(
+    "events-pass",
+    providerPassFixtureOptions({
+      initialEnabledServices: "com.existing/.ExistingService",
+      taggedA11yLines: "",
+      taggedA11yTransportLines: chunkedAccessibilityLines(providerRaw),
+      eventsRaw1Line: "",
+      eventsRaw2Line: "",
+      eventsRaw1TransportLines: chunkedEventsLines(1, events1),
+      eventsRaw2TransportLines: chunkedEventsLines(2, events2),
+    }),
+  );
+  try {
+    assert.equal(context.result.status, 0, context.result.stderr);
+    assert.equal(context.result.error, undefined);
+    assert.equal(context.report?.status, "passed");
+
+    const provider = context.accessibilityReport;
+    assert.equal(provider?.status, "skipped");
+    assert.equal(provider.passes, 2);
+    assert.equal(provider.rawReportCount, 2);
+    assert.equal(provider.rawReportsByteIdentical, true);
+    assert.equal(provider.repeatIdentity, true);
+    assert.equal(provider.rawReportSha256, sha256(JSON.stringify(providerRaw)));
+    assert.equal(
+      provider.evidenceBoundary,
+      "android-emulator-accessibility-node-provider-in-process-query-action-" +
+        "not-talkback-not-accessibility-service-not-inspector-not-physical-" +
+        "device-L3",
+    );
+    assert.equal(provider.rawReport.status, "skipped");
+
+    const events = context.eventsReport;
+    assert.equal(events?.status, "passed");
+    assert.equal(events.rawReportCount, 2);
+    assert.equal(events.rawReportsByteIdentical, false);
+    assert.equal(events.repeatIdentity, true);
+    assert.deepEqual(events.rawReportSha256s, [
+      sha256(JSON.stringify(events1)),
+      sha256(JSON.stringify(events2)),
+    ]);
+    assert.equal(events.observationChecksum, observationChecksumFor(events1.observation));
+
+    assert.equal(
+      context.accessibilityFilteredLog.match(/^MOUI_ANDROID_A11Y_RAW_1: /gm)?.length,
+      1,
+    );
+    assert.equal(
+      context.accessibilityFilteredLog.match(/^MOUI_ANDROID_A11Y_RAW_2: /gm)?.length,
+      1,
+    );
+    assert.equal(
+      context.accessibilityFilteredLog.match(/^MOUI_ANDROID_A11Y_PROOF: /gm)?.length,
+      1,
+    );
+    assert.ok(
+      context.accessibilityFilteredLog.includes(
+        `MOUI_ANDROID_A11Y_RAW_1: ${JSON.stringify(providerRaw)}`,
+      ),
+    );
+    assert.doesNotMatch(context.accessibilityFilteredLog, /MOUI_A11Y_XPORT_V1\|/);
+    assert.doesNotMatch(context.eventsFilteredLog, /MOUI_A11Y_XPORT_V1\|/);
+    assert.ok(
+      context.eventsFilteredLog.includes(
+        `MOUI_ANDROID_A11Y_EVENTS_RAW_1: ${JSON.stringify(events1)}`,
+      ),
+    );
+    assert.ok(
+      context.eventsFilteredLog.includes(
+        `MOUI_ANDROID_A11Y_EVENTS_RAW_2: ${JSON.stringify(events2)}`,
+      ),
+    );
+    assert.doesNotMatch(context.runnerLog, /transport validation rejected/);
   } finally {
     removeFixture(context);
   }

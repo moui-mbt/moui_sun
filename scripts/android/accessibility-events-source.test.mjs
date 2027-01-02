@@ -110,7 +110,13 @@ test("proof Activity posts real Android announcement/focus events and emits one 
   assert.ok(!activity.includes("setContentView(null)"));
   assert.ok(activity.includes("SunAccessibilityEventsService.clearObservation()"));
   assert.ok(activity.includes("retainedCallbackRecordCountAfterCleanup"));
-  assert.ok(activity.includes("Log.i(rawTag(), report)"));
+  assert.ok(activity.includes("emitTransport(rawTag(), report)"));
+  assert.ok(activity.includes('XPORT_PREFIX = "MOUI_A11Y_XPORT_V1|"'));
+  assert.ok(activity.includes("XPORT_MAX_REPORT_BYTES = 65536"));
+  assert.ok(activity.includes("XPORT_CHUNK_BASE64_CHARS = 1024"));
+  assert.ok(activity.includes("XPORT_MAX_CHUNKS = 128"));
+  assert.ok(activity.includes("Base64.encodeToString(bytes, Base64.NO_WRAP)"));
+  assert.ok(activity.includes("MessageDigest.getInstance(\"SHA-256\")"));
   assert.ok(activity.includes('\\"observation\\":null'));
   assert.ok(activity.includes('\\"observationChecksum\\":null'));
   assert.ok(activity.includes('\\"eventFacts\\":null'));
@@ -168,8 +174,33 @@ test("runner enables, observes twice independently, verifies cleanup, and fails 
   assert.ok(runner.includes("if [[ \"$EVENTS_CLEANUP_SETTINGS_RESTORED\" == \"1\""));
   assert.ok(runner.includes("MOUI_A11Y_EVENTS_MODE"));
   assert.ok(runner.includes("A11Y_EVENTS_WRITER"));
+  assert.ok(runner.includes("A11Y_TRANSPORT"));
+  assert.ok(runner.includes('node "$A11Y_TRANSPORT" --out "$A11Y_FILTERED_LOGCAT"'));
+  assert.ok(runner.includes('node "$A11Y_TRANSPORT" --out "$A11Y_EVENTS_FILTERED_LOGCAT"'));
+  assert.ok(runner.includes("A11Y_EVENTS_TRANSPORT_CHECK_TMP"));
+  assert.ok(runner.includes('grep -q "^${tag}: " "$A11Y_EVENTS_TRANSPORT_CHECK_TMP"'));
   assert.ok(runner.includes("events_phase"));
   assert.ok(runner.includes("PROVIDER_EVIDENCE_CAPTURED=1"));
+});
+
+test("provider raw reports keep the same JSON/boundary and use bounded chunk transport", () => {
+  const provider = source("scripts/android/harness/DeviceProofActivity.java");
+  assert.ok(provider.includes('A11Y_XPORT_PREFIX = "MOUI_A11Y_XPORT_V1|"'));
+  assert.ok(provider.includes("A11Y_XPORT_MAX_REPORT_BYTES = 65536"));
+  assert.ok(provider.includes("A11Y_XPORT_CHUNK_BASE64_CHARS = 1024"));
+  assert.ok(provider.includes("A11Y_XPORT_MAX_CHUNKS = 128"));
+  assert.ok(provider.includes("Base64.encodeToString(bytes, Base64.NO_WRAP)"));
+  assert.ok(provider.includes("MessageDigest.getInstance(\"SHA-256\")"));
+  assert.ok(provider.includes("emitAccessibilityTransport(tag, json)"));
+  assert.ok(provider.includes("emitAccessibilityTransport(A11Y_TAG, json)"));
+  assert.ok(provider.includes("emitAccessibilityTransport(A11Y_TAG, json.toString())"));
+  assert.ok(!provider.includes("Log.i(tag, json)"));
+  assert.ok(
+    provider.includes(
+      '"android-emulator-accessibility-node-provider-in-process-query-action-"',
+    ),
+  );
+  assert.ok(provider.includes('\\"status\\":\\"failed\\"'));
 });
 
 test("writer and validator use exact pass/SKIP boundaries, null SKIP facts, and forbidden claim checks", () => {
@@ -202,6 +233,7 @@ test("CI runs the source/validator suites, gate, and dedicated events evidence u
   const ci = source(".github/workflows/ci.yml");
   assert.ok(ci.includes("scripts/android/write-accessibility-events-proof.test.mjs"));
   assert.ok(ci.includes("scripts/android/accessibility-events-source.test.mjs"));
+  assert.ok(ci.includes("scripts/android/reassemble-accessibility-logcat.test.mjs"));
   assert.ok(ci.includes("node scripts/android/check-accessibility-events-proof.mjs artifacts/android/accessibility-events-proof.json"));
   assert.ok(ci.includes("artifacts/android/accessibility-events-proof.json"));
   assert.ok(ci.includes("artifacts/android/accessibility-events-proof.logcat-filtered.txt"));

@@ -196,6 +196,18 @@ node scripts/android/check-accessibility-events-proof.mjs artifacts/android/acce
   Accessibility remains `partial`; a pass does not claim TalkBack, an
   inspector, physical-device L3, hardware GPU, timing/`presentMs`, quiet-host,
   gate pass, competitor parity/superiority, promotion, or release approval.
+- The provider and delivered-events Activities emit raw report JSON through
+  bounded base64 chunks under the same `MOUI_ANDROID_A11Y_*` tag used by the
+  legacy single-line capture. Each `MOUI_A11Y_XPORT_V1|` frame carries declared
+  UTF-8 byte length, SHA-256, 1-based chunk index, chunk count, and at most
+  1024 base64 characters, bounded to 64 KiB and 128 chunks. The runner invokes
+  `reassemble-accessibility-logcat.mjs` before the writers; it rebuilds the
+  exact legacy `TAG: {json}` filtered-log line only after validating chunk
+  completeness, duplicate/out-of-range indices, canonical base64, declared
+  length, SHA-256, UTF-8, and JSON-object shape. Missing or malformed transport
+  drops the report and leaves writer fail-closed behavior intact; raw report
+  fields, checksums, provider semantics, boundaries, and honest SKIP behavior
+  are unchanged.
 - `native/device_proof_jni.c` is a thin wrapper over the existing
   `moui_android_proof_run_surface`, `moui_android_proof_checksum`,
   `moui_android_proof_baseline`, `moui_android_proof_text_check`, and
@@ -245,8 +257,8 @@ node scripts/android/check-accessibility-events-proof.mjs artifacts/android/acce
   a `10s`-bounded uninstall, an install bounded by the remaining script budget,
   and Activity start, passing `--es accelerationMode "$ACCELERATION_MODE"` and
   capturing the single `MOUI_ANDROID_PROOF` logcat line into
-  `artifacts/android/device-proof.json` and the filtered accessibility tags into
-  `artifacts/android/accessibility-proof.json`.
+  `artifacts/android/device-proof.json` and reassembling the filtered
+  accessibility chunk transport into `artifacts/android/accessibility-proof.json`.
 - The exit trap runs a `10s`-bounded `adb emu kill`, polls, then
   `SIGTERM`/`SIGKILL`s the
   emulator PID so timed-out runs leave no orphan; the outer-deadline watchdog

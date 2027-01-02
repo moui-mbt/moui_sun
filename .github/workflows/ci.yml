@@ -1448,7 +1448,7 @@ jobs:
         shell: bash
         run: |
           bash -n scripts/android/acceleration.sh scripts/android/build.sh scripts/android/build-proof-apk.sh scripts/android/run-emulator-proof.sh scripts/android/run-jvm-proof.sh
-          node --test scripts/android/write-device-proof.test.mjs scripts/android/acceleration.test.mjs scripts/android/check-device-proof.test.mjs scripts/android/run-emulator-proof.test.mjs scripts/android/android-proof-native-stubs.test.mjs scripts/android/write-accessibility-proof.test.mjs scripts/android/write-accessibility-events-proof.test.mjs scripts/android/accessibility-events-source.test.mjs
+          node --test scripts/android/write-device-proof.test.mjs scripts/android/acceleration.test.mjs scripts/android/check-device-proof.test.mjs scripts/android/run-emulator-proof.test.mjs scripts/android/android-proof-native-stubs.test.mjs scripts/android/write-accessibility-proof.test.mjs scripts/android/write-accessibility-events-proof.test.mjs scripts/android/accessibility-events-source.test.mjs scripts/android/reassemble-accessibility-logcat.test.mjs
 
       - name: Build the installable x86_64 proof APK
         shell: bash

@@ -9,6 +9,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.util.Base64;
 import android.util.Log;
 import android.view.Gravity;
 import android.view.View;
@@ -20,7 +21,9 @@ import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.TextView;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -42,6 +45,11 @@ public final class SunAccessibilityEventsProofActivity extends Activity {
       "MOUI_ANDROID_A11Y_EVENTS_RAW_1";
   public static final String RAW_2_TAG =
       "MOUI_ANDROID_A11Y_EVENTS_RAW_2";
+  private static final String XPORT_PREFIX = "MOUI_A11Y_XPORT_V1|";
+  private static final String XPORT_INVALID = "MOUI_A11Y_XPORT_INVALID|";
+  private static final int XPORT_MAX_REPORT_BYTES = 65536;
+  private static final int XPORT_CHUNK_BASE64_CHARS = 1024;
+  private static final int XPORT_MAX_CHUNKS = 128;
   public static final String PROOF_KIND_RAW =
       "moui-sun-android-a11y-events-raw";
   public static final String PASS_BOUNDARY =
@@ -863,7 +871,47 @@ public final class SunAccessibilityEventsProofActivity extends Activity {
     if (!reportEmitted.compareAndSet(false, true)) {
       return;
     }
-    Log.i(rawTag(), report);
+    emitTransport(rawTag(), report);
+  }
+
+  private static void emitTransport(String tag, String report) {
+    if (report == null) {
+      return;
+    }
+    try {
+      byte[] bytes = report.getBytes(StandardCharsets.UTF_8);
+      if (bytes.length < 1 || bytes.length > XPORT_MAX_REPORT_BYTES) {
+        Log.i(tag, XPORT_INVALID + "report-bytes-out-of-bounds");
+        return;
+      }
+      String encoded = Base64.encodeToString(bytes, Base64.NO_WRAP);
+      int count = (encoded.length() + XPORT_CHUNK_BASE64_CHARS - 1)
+          / XPORT_CHUNK_BASE64_CHARS;
+      if (count < 1 || count > XPORT_MAX_CHUNKS) {
+        Log.i(tag, XPORT_INVALID + "chunk-count-out-of-bounds");
+        return;
+      }
+      String hash = transportSha256(bytes);
+      for (int index = 1; index <= count; index++) {
+        int start = (index - 1) * XPORT_CHUNK_BASE64_CHARS;
+        int end = Math.min(start + XPORT_CHUNK_BASE64_CHARS,
+            encoded.length());
+        Log.i(tag, XPORT_PREFIX + bytes.length + "|" + hash + "|"
+            + index + "|" + count + "|" + encoded.substring(start, end));
+      }
+    } catch (Throwable error) {
+      Log.i(tag, XPORT_INVALID + "transport-encoding-failed");
+    }
+  }
+
+  private static String transportSha256(byte[] bytes) throws Exception {
+    MessageDigest digest = MessageDigest.getInstance("SHA-256");
+    byte[] hash = digest.digest(bytes);
+    StringBuilder hex = new StringBuilder(hash.length * 2);
+    for (byte value : hash) {
+      hex.append(String.format(Locale.ROOT, "%02x", value & 0xff));
+    }
+    return hex.toString();
   }
 
   private void emitSkipped(String reason, String stage) {

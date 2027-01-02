@@ -7,6 +7,7 @@ import android.graphics.PixelFormat;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.util.Base64;
 import android.util.Log;
 import android.view.Gravity;
 import android.view.PixelCopy;
@@ -17,6 +18,7 @@ import android.view.View;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.util.Arrays;
 import java.util.Locale;
 import java.util.concurrent.CountDownLatch;
@@ -39,6 +41,11 @@ public final class DeviceProofActivity extends Activity
   private static final String A11Y_TAG = "MOUI_ANDROID_A11Y_PROOF";
   private static final String A11Y_RAW_1_TAG = "MOUI_ANDROID_A11Y_RAW_1";
   private static final String A11Y_RAW_2_TAG = "MOUI_ANDROID_A11Y_RAW_2";
+  private static final String A11Y_XPORT_PREFIX = "MOUI_A11Y_XPORT_V1|";
+  private static final String A11Y_XPORT_INVALID = "MOUI_A11Y_XPORT_INVALID|";
+  private static final int A11Y_XPORT_MAX_REPORT_BYTES = 65536;
+  private static final int A11Y_XPORT_CHUNK_BASE64_CHARS = 1024;
+  private static final int A11Y_XPORT_MAX_CHUNKS = 128;
   private static final String EXPECTED = "2412021406753178770";
   private static final long EXPECTED_CHECKSUM = 2412021406753178770L;
   private static final int PIXEL_WIDTH = 96;
@@ -389,14 +396,14 @@ public final class DeviceProofActivity extends Activity
     if (json == null || !guard.compareAndSet(false, true)) {
       return;
     }
-    Log.i(tag, json);
+    emitAccessibilityTransport(tag, json);
   }
 
   private static void emitAccessibilityFinal(String json) {
     if (json == null || !A11Y_FINAL_EMITTED.compareAndSet(false, true)) {
       return;
     }
-    Log.i(A11Y_TAG, json);
+    emitAccessibilityTransport(A11Y_TAG, json);
   }
 
   private static void emitAccessibilityFailClosed(String detail) {
@@ -423,7 +430,47 @@ public final class DeviceProofActivity extends Activity
     json.append("\"runtime\":{\"process\":\"same-app-process\",\"boundary\":")
         .append(escapeJson(A11Y_BOUNDARY)).append('}');
     json.append('}');
-    Log.i(A11Y_TAG, json.toString());
+    emitAccessibilityTransport(A11Y_TAG, json.toString());
+  }
+
+  private static void emitAccessibilityTransport(String tag, String json) {
+    if (json == null) {
+      return;
+    }
+    try {
+      byte[] bytes = json.getBytes(StandardCharsets.UTF_8);
+      if (bytes.length < 1 || bytes.length > A11Y_XPORT_MAX_REPORT_BYTES) {
+        Log.i(tag, A11Y_XPORT_INVALID + "report-bytes-out-of-bounds");
+        return;
+      }
+      String encoded = Base64.encodeToString(bytes, Base64.NO_WRAP);
+      int count = (encoded.length() + A11Y_XPORT_CHUNK_BASE64_CHARS - 1)
+          / A11Y_XPORT_CHUNK_BASE64_CHARS;
+      if (count < 1 || count > A11Y_XPORT_MAX_CHUNKS) {
+        Log.i(tag, A11Y_XPORT_INVALID + "chunk-count-out-of-bounds");
+        return;
+      }
+      String hash = transportSha256(bytes);
+      for (int index = 1; index <= count; index++) {
+        int start = (index - 1) * A11Y_XPORT_CHUNK_BASE64_CHARS;
+        int end = Math.min(start + A11Y_XPORT_CHUNK_BASE64_CHARS,
+            encoded.length());
+        Log.i(tag, A11Y_XPORT_PREFIX + bytes.length + "|" + hash + "|"
+            + index + "|" + count + "|" + encoded.substring(start, end));
+      }
+    } catch (Throwable error) {
+      Log.i(tag, A11Y_XPORT_INVALID + "transport-encoding-failed");
+    }
+  }
+
+  private static String transportSha256(byte[] bytes) throws Exception {
+    MessageDigest digest = MessageDigest.getInstance("SHA-256");
+    byte[] hash = digest.digest(bytes);
+    StringBuilder hex = new StringBuilder(hash.length * 2);
+    for (byte value : hash) {
+      hex.append(String.format(Locale.ROOT, "%02x", value & 0xff));
+    }
+    return hex.toString();
   }
 
   private static final class AccessibilityPassOutcome {

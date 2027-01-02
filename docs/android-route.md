@@ -554,7 +554,7 @@ so the shared engine's busy state is represented as unsupported
 `DeviceProofActivity` performs two independent fresh-View in-process passes
 under process-wide `AtomicBoolean` guards, emitting one raw line per pass
 (`MOUI_ANDROID_A11Y_RAW_1`, `MOUI_ANDROID_A11Y_RAW_2`) and one final line
-(`MOUI_ANDROID_A11Y_PROOF`). The render tag `MOUI_ANDROID_PROOF` remains
+(`MOUI_ANDROID_A11Y_PROOF`) in the filtered log artifacts. The render tag `MOUI_ANDROID_PROOF` remains
 distinct, process-guarded, and exactly-one with unchanged
 `2412021406753178770` checksums, 96x64 readback, and status `0` text contract.
 Announcement and focus calls are recorded as posted/attempted with delivery
@@ -570,6 +570,19 @@ named `talkback`, `serviceBinding`, `inspector`, `screenReader`,
 `physicalDeviceL3`, `mobileAccessibilityParity`, or `accessibilitySupported`.
 The passed boundary is
 `android-emulator-accessibility-node-provider-in-process-query-action-not-talkback-not-accessibility-service-not-inspector-not-physical-device-L3`.
+
+Raw provider and delivered-events report JSON is transported as bounded
+base64 chunks under the same `MOUI_ANDROID_A11Y_*` tag because Android logcat
+truncates single log lines near 4 KiB. Each `MOUI_A11Y_XPORT_V1|` frame carries
+declared UTF-8 byte length, SHA-256, 1-based chunk index, chunk count, and at
+most 1024 base64 characters, bounded to 64 KiB and 128 chunks.
+`scripts/android/reassemble-accessibility-logcat.mjs` rebuilds the exact legacy
+`TAG: {json}` filtered-log line only after fail-closed validation of chunk
+completeness, duplicate/out-of-range indices, canonical base64, declared
+length, SHA-256, UTF-8, and JSON-object shape. Missing or malformed transport
+drops the report and leaves the writers' failure/SKIP boundaries unchanged;
+raw report fields, checksums, provider semantics, and honest SKIP behavior are
+not altered by this transport fix.
 
 PR #151 CI run `53003354331` attempt 1 (Android job `164114818145`, head
 `8640e62aa6c2465bf5ee1b27de197c948d56e787`) compiled the provider into the
