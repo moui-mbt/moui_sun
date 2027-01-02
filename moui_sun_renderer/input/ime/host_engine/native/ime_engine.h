@@ -16,6 +16,7 @@ extern "C" {
 #define MOUI_IME_PLATFORM_MACOS 1
 #define MOUI_IME_PLATFORM_WINDOWS 2
 #define MOUI_IME_PLATFORM_LINUX 3
+#define MOUI_IME_PLATFORM_ANDROID 5
 
 /* Normalized status codes returned across the C ABI. */
 #define MOUI_IME_OK 0
@@ -98,6 +99,26 @@ extern "C" {
 #define MOUI_IME_LINUX_RAW_CANCEL 105
 #define MOUI_IME_LINUX_RAW_ANCHOR 106
 #define MOUI_IME_LINUX_RAW_SELECTED_RANGE 107
+
+/*
+ * Android InputConnection raw callback identifiers in the bounded 400 range.
+ * setComposingText and finishComposingText use flags to distinguish start and
+ * cancel from update and end-composition; query/deletion callbacks normalize to
+ * selected-range or update events before validation.
+ */
+#define MOUI_IME_ANDROID_FLAG_COMPOSITION_START 1
+#define MOUI_IME_ANDROID_FLAG_CANCEL 2
+#define MOUI_IME_ANDROID_RAW_SET_COMPOSING_TEXT 400
+#define MOUI_IME_ANDROID_RAW_COMMIT_TEXT 401
+#define MOUI_IME_ANDROID_RAW_FINISH_COMPOSING_TEXT 402
+#define MOUI_IME_ANDROID_RAW_SET_COMPOSING_REGION 403
+#define MOUI_IME_ANDROID_RAW_SET_SELECTION 404
+#define MOUI_IME_ANDROID_RAW_DELETE_SURROUNDING_TEXT 405
+#define MOUI_IME_ANDROID_RAW_GET_TEXT_BEFORE_CURSOR 406
+#define MOUI_IME_ANDROID_RAW_GET_TEXT_AFTER_CURSOR 407
+#define MOUI_IME_ANDROID_RAW_GET_SELECTED_TEXT 408
+#define MOUI_IME_ANDROID_RAW_GET_CURSOR_CAPS_MODE 409
+#define MOUI_IME_ANDROID_RAW_CANCEL_COMPOSITION 410
 
 typedef struct MouiImeRect {
   double x;

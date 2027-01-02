@@ -107,6 +107,10 @@ JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void *reserved) {
   return JNI_VERSION_1_6;
 }
 
+JavaVM *moui_android_host_java_vm(void) {
+  return g_moui_android_vm;
+}
+
 JNIEXPORT void JNICALL JNI_OnUnload(JavaVM *vm, void *reserved) {
   (void)reserved;
   if (g_moui_android_vm == vm) {

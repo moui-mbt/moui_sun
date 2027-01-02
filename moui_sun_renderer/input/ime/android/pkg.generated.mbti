@@ -1,0 +1,81 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "wzzc-dev/moui_sun_renderer/input/ime/android"
+
+import {
+  "moonbitlang/core/debug",
+  "wzzc-dev/moui/core",
+  "wzzc-dev/moui_sun_renderer/input/ime",
+  "wzzc-dev/moui_sun_renderer/input/ime/host_engine",
+}
+
+// Values
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) struct AndroidCursorQuery {
+  status_code : Int32
+  text : String
+  reason : String
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct AndroidEditorInfoFacts {
+  initial_selection_start : Int32
+  initial_selection_end : Int32
+  input_type : Int32
+  ime_options : Int32
+  text_length : Int32
+}
+pub fn AndroidEditorInfoFacts::new(initial_selection_start~ : Int32, initial_selection_end~ : Int32, input_type~ : Int32, ime_options~ : Int32, text_length~ : Int32) -> Self
+
+pub(all) struct AndroidImeHost {
+  runtime : @host_engine.ImeHostRuntime
+  mut native_handle : UInt64
+  mut availability : @ime.ImeHostAvailability
+  mut probe_code : Int32
+  mut reason : String
+  mut disposed : Bool
+  mut native_attached : Bool
+  mut editor_info : AndroidEditorInfoFacts?
+}
+pub fn AndroidImeHost::attach(Self, String, Int32, Int32, Int32, Int32) -> Result[AndroidEditorInfoFacts, @ime.ImeHostError]
+pub fn AndroidImeHost::availability(Self) -> @ime.ImeHostAvailability
+pub fn AndroidImeHost::cancel(Self) -> Result[@ime.ImeSessionState, @ime.ImeHostError]
+pub fn AndroidImeHost::commit_text(Self, String) -> Result[@ime.ImeSessionState, @ime.ImeHostError]
+pub fn AndroidImeHost::composition_start(Self) -> Result[@ime.ImeSessionState, @ime.ImeHostError]
+pub fn AndroidImeHost::composition_update(Self, String, Int32?) -> Result[@ime.ImeSessionState, @ime.ImeHostError]
+pub fn AndroidImeHost::cursor_caps_mode(Self, Int32) -> Result[AndroidCursorQuery, @ime.ImeHostError]
+pub fn AndroidImeHost::detach(Self) -> Result[Unit, @ime.ImeHostError]
+pub fn AndroidImeHost::deterministic() -> Self
+pub fn AndroidImeHost::dispose(Self) -> Unit
+pub fn AndroidImeHost::editor_info(Self) -> AndroidEditorInfoFacts?
+pub fn AndroidImeHost::host_name(Self) -> String
+pub fn AndroidImeHost::native_attached(Self) -> Bool
+pub fn AndroidImeHost::native_handle(Self) -> UInt64
+pub fn AndroidImeHost::new() -> Self
+pub fn AndroidImeHost::probe(Self) -> @ime.ImeHostProbe
+pub fn AndroidImeHost::probe_anchor(Self, Bool, Bool, @host_engine.ImeHostRect?, @host_engine.ImeHostRect?, Double, Double, Double) -> Result[AndroidProbeAnchor, @ime.ImeHostError]
+pub fn AndroidImeHost::probe_code(Self) -> Int32
+pub fn AndroidImeHost::reason(Self) -> String
+pub fn AndroidImeHost::report_json(Self) -> String
+pub fn AndroidImeHost::retained_handles(Self) -> Int32
+pub fn AndroidImeHost::revision(Self) -> Int32
+pub fn AndroidImeHost::selected_text(Self) -> Result[AndroidCursorQuery, @ime.ImeHostError]
+pub fn AndroidImeHost::state(Self) -> @ime.ImeSessionState
+pub fn AndroidImeHost::text_after_cursor(Self, Int32) -> Result[AndroidCursorQuery, @ime.ImeHostError]
+pub fn AndroidImeHost::text_before_cursor(Self, Int32) -> Result[AndroidCursorQuery, @ime.ImeHostError]
+pub fn AndroidImeHost::validate_range(Self, Int32, Int32, Int32, Int32) -> Result[Unit, @ime.ImeHostError]
+pub impl @ime.ImeCompositionHost for AndroidImeHost
+
+#derive(Eq, @debug.Debug)
+pub(all) struct AndroidProbeAnchor {
+  status_code : Int32
+  rect : @host_engine.ImeHostRect?
+  reason : String
+}
+
+// Type aliases
+
+// Traits

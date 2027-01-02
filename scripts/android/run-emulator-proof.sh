@@ -38,10 +38,18 @@ RUN_LOG="$ARTIFACT_DIR/device-proof-runner.log"
 FILTERED_LOGCAT="$ARTIFACT_DIR/device-proof.logcat-filtered.txt"
 FULL_LOGCAT="$ARTIFACT_DIR/device-proof.logcat.txt"
 REPORT_WRITER="$ROOT/scripts/android/write-device-proof.mjs"
+IME_REPORT="$ARTIFACT_DIR/ime-proof.json"
+IME_RUN1_LOGCAT="$ARTIFACT_DIR/ime-run-1.logcat.txt"
+IME_RUN2_LOGCAT="$ARTIFACT_DIR/ime-run-2.logcat.txt"
+IME_FULL_LOGCAT="$ARTIFACT_DIR/ime-proof.logcat.txt"
+IME_RUN_OUTPUT_DIR="$ARTIFACT_DIR/ime-runs"
+IME_REPORT_WRITER="$ROOT/scripts/ime-android/write-ime-proof.mjs"
+IME_REPORT_VALIDATOR="$ROOT/scripts/ime-android/validate-report.mjs"
 APK="$ARTIFACT_DIR/proof-apk/MoUISunAndroidProof.apk"
 
 APP_PACKAGE="com.moui.sun.proof"
 APP_ACTIVITY="$APP_PACKAGE/.DeviceProofActivity"
+IME_ACTIVITY="$APP_PACKAGE/.ImeProofActivity"
 
 AVD_NAME="${ANDROID_AVD_NAME:-moui-sun-proof-api35}"
 AVD_HOME="${ANDROID_AVD_HOME:-$HOME/.android/avd}"
@@ -57,11 +65,18 @@ RUNNER_PID="$$"
 REPORT_FINISHING=0
 OUTER_DEADLINE_HIT=0
 WATCHDOG_PID=""
+IME_FINALIZED=0
+IME_SKIP_STAGE="tooling"
+DEVICE_REPORT_FINALIZED=0
+DEVICE_REPORT_STATUS=0
 
 mkdir -p "$ARTIFACT_DIR"
 : >"$RUN_LOG"
 : >"$FILTERED_LOGCAT"
 : >"$FULL_LOGCAT"
+: >"$IME_RUN1_LOGCAT"
+: >"$IME_RUN2_LOGCAT"
+: >"$IME_FULL_LOGCAT"
 
 source "$ROOT/scripts/android/acceleration.sh"
 probe_kvm_device
@@ -69,6 +84,7 @@ select_acceleration \
   "$KVM_EXISTS" "$KVM_READABLE" "$KVM_WRITABLE" \
   "$(id -un)" "${ANDROID_BOOT_TIMEOUT:-}"
 select_proof_timeout "${ANDROID_PROOF_TIMEOUT:-}"
+IME_PROOF_TIMEOUT="${ANDROID_IME_PROOF_TIMEOUT:-$PROOF_TIMEOUT}"
 select_package_readiness_timeout "${ANDROID_PACKAGE_READINESS_TIMEOUT:-}"
 select_stability_timeout "${ANDROID_STABILITY_TIMEOUT:-}"
 select_script_timeout \
@@ -130,6 +146,56 @@ json_string() {
   value="${value//$'\n'/ }"
   value="${value//$'\r'/ }"
   printf '"%s"' "$value"
+}
+
+bounded_reason() {
+  local value="$1"
+  value="${value//$'\n'/ }"
+  value="${value//$'\r'/ }"
+  printf '%s' "${value:0:400}"
+}
+
+write_minimal_ime_skip() {
+  local stage="$1"
+  local reason
+  reason="$(bounded_reason "$2")"
+  {
+    printf '{\n'
+    printf '  "schemaVersion": 1,\n'
+    printf '  "kind": "moui-sun-android-ime-proof",\n'
+    printf '  "platform": "android",\n'
+    printf '  "status": "skipped",\n'
+    printf '  "evidenceBoundary": "android-inputconnection-ime-runtime-not-observed-on-host",\n'
+    printf '  "accelerationMode": %s,\n' "$(json_string "$ACCELERATION_MODE")"
+    printf '  "emulatorApi": %s,\n' "$EMULATOR_API"
+    printf '  "emulatorImage": %s,\n' "$(json_string "$SYSTEM_IMAGE")"
+    printf '  "stage": %s,\n' "$(json_string "$stage")"
+    printf '  "reason": %s,\n' "$(json_string "$reason")"
+    printf '  "requiredRunCount": 2,\n'
+    printf '  "runCount": 0,\n'
+    printf '  "runIds": [],\n'
+    printf '  "runs": [],\n'
+    printf '  "observation": null,\n'
+    printf '  "checksumAlgorithm": "fnv1a64",\n'
+    printf '  "checksumScope": "sorted canonical JSON of normalized in-process Android bridge and composition observation fields; runId, timestamps, paths, and managed-emulator identifiers excluded",\n'
+    printf '  "checksum": null,\n'
+    printf '  "repeatIdentity": null,\n'
+    printf '  "claims": {\n'
+    for claim in candidateWindowGeometryObserved candidateWindowUiObserved commitObserved competitorParityObserved compositionStartUpdateObserved cleanupObserved emulatorHardwareGpuObserved emulatorSoftwareTcgAccelerationObserved externalInputMethodSessionObserved finishComposingObserved fullMobileInputParityObserved gatePassClaimed hardwareGpuObserved harmonyosMobileImeObserved inProcessAndroidCompositionObserved invalidRangeRejected iosMobileImeObserved osKeyboardFocusObserved pairedTimingObserved physicalDeviceL3Observed queriesObserved quietHostObserved realAndroidEditTextFrameworkObserved realAndroidInputConnectionObserved releaseApprovalClaimed screenReaderDeliveryObserved staleRevisionRejected sunInputConnectionBridgeObserved superiorityClaimObserved systemCursorAnchorDeliveryObserved systemKeyboardDeliveryObserved; do
+      printf '    "%s": false%s\n' "$claim" "$([[ "$claim" == systemKeyboardDeliveryObserved ]] && printf '' || printf ',')"
+    done
+    printf '  },\n'
+    printf '  "cleanup": {\n'
+    printf '    "adapterCreated": false,\n'
+    printf '    "adapterDisposed": false,\n'
+    printf '    "bridgeAttached": false,\n'
+    printf '    "bridgeDetached": false,\n'
+    printf '    "callbackErrors": 0,\n'
+    printf '    "cleanupErrors": 0,\n'
+    printf '    "retainedHandles": 0\n'
+    printf '  }\n'
+    printf '}\n'
+  } >"$IME_REPORT"
 }
 
 evidence_boundary_for_mode() {
@@ -248,9 +314,37 @@ build_skip_reason() {
 finish_report() {
   local mode="$1"
   local reason="${2:-}"
+  local exit_override="${3:-}"
   REPORT_FINISHING=1
   stop_watchdog
-  local status
+  local status=0
+  if [[ "$DEVICE_REPORT_FINALIZED" != "1" ]]; then
+    write_device_report "$mode" "$reason"
+    status=$?
+    DEVICE_REPORT_FINALIZED=1
+    DEVICE_REPORT_STATUS="$status"
+  else
+    status="$DEVICE_REPORT_STATUS"
+  fi
+  if [[ "$IME_FINALIZED" != "1" ]]; then
+    local ime_status
+    local ime_reason
+    ime_reason="InputConnection IME runtime was not observed because the managed-emulator runner stopped at stage ${IME_SKIP_STAGE}; deviceProofStatus=${mode}; ${reason:-no device-proof reason recorded}"
+    write_ime_runner_skip "$IME_SKIP_STAGE" "$ime_reason"
+    ime_status=$?
+    if [[ "$ime_status" != "0" && "$status" == "0" ]]; then
+      status=1
+    fi
+  fi
+  if [[ -n "$exit_override" && "$exit_override" != "0" && "$status" == "0" ]]; then
+    status="$exit_override"
+  fi
+  exit "$status"
+}
+
+write_device_report() {
+  local mode="$1"
+  local reason="${2:-}"
   MOUI_DEVICE_MODE="$mode" \
   MOUI_DEVICE_REASON="$reason" \
   MOUI_EMULATOR_API="$EMULATOR_API" \
@@ -271,12 +365,38 @@ finish_report() {
   MOUI_PACKAGE_SERVICE_WAIT_BOUND_SECONDS="$PACKAGE_WAIT_BOUND" \
   MOUI_ACTIVITY_LOG="$FILTERED_LOGCAT" \
   node "$REPORT_WRITER" "$REPORT"
-  status=$?
-  exit "$status"
+}
+
+write_ime_runner_skip() {
+  local stage="$1"
+  local reason="$2"
+  if [[ "$IME_FINALIZED" == "1" ]]; then
+    return 0
+  fi
+  if ! command -v node >/dev/null 2>&1; then
+    write_minimal_ime_skip "$stage" "$reason"
+    IME_FINALIZED=1
+    return 0
+  fi
+  node "$IME_REPORT_WRITER" \
+    --mode skip \
+    --output "$IME_REPORT" \
+    --stage "$stage" \
+    --reason "$reason" \
+    --acceleration-mode "$ACCELERATION_MODE" \
+    --emulator-api "$EMULATOR_API" \
+    --emulator-image "$SYSTEM_IMAGE"
+  local status=$?
+  IME_FINALIZED=1
+  return "$status"
 }
 
 skip_and_exit() {
   local detail="$1"
+  local stage="${2:-}"
+  if [[ -n "$stage" ]]; then
+    IME_SKIP_STAGE="$stage"
+  fi
   if [[ -z "$SKIP_DEADLINE" ]]; then
     SKIP_DEADLINE="$BOOT_TIMEOUT"
   fi
@@ -288,6 +408,10 @@ skip_and_exit() {
 
 fail_and_exit() {
   local reason="$1"
+  local stage="${2:-}"
+  if [[ -n "$stage" ]]; then
+    IME_SKIP_STAGE="$stage"
+  fi
   finish_report failed "$reason"
 }
 
@@ -296,6 +420,11 @@ script_deadline_skip() {
   now=$(date +%s)
   elapsed=$((now - SCRIPT_START))
   if (( BOOTED == 1 )); then
+    if [[ "$DEVICE_REPORT_FINALIZED" == "1" ]]; then
+      IME_SKIP_STAGE="bridge-probe"
+      finish_report skipped \
+        "outer script deadline of ${SCRIPT_TIMEOUT}s expired after device proof completion while Android InputConnection IME runtime evidence was still pending"
+    fi
     if [[ -n "$PACKAGE_WAIT_START" ]]; then
       if [[ -z "$PACKAGE_SERVICE_STATUS" ]]; then
         PACKAGE_SERVICE_STATUS="unavailable"
@@ -307,7 +436,7 @@ script_deadline_skip() {
         PACKAGE_WAIT_SECONDS=$((now - PACKAGE_WAIT_START))
       fi
     fi
-    fail_and_exit "outer script deadline of ${SCRIPT_TIMEOUT}s expired after the emulator booted before proof evidence was captured"
+    fail_and_exit "outer script deadline of ${SCRIPT_TIMEOUT}s expired after the emulator booted before proof evidence was captured" "device-proof"
   fi
   if [[ -n "$EMULATOR_PID" ]]; then
     BOOT_STATUS="script-deadline"
@@ -321,7 +450,7 @@ script_deadline_skip() {
   fi
   SKIP_DEADLINE="$SCRIPT_TIMEOUT"
   SKIP_ELAPSED=$elapsed
-  skip_and_exit "outer script deadline of ${SCRIPT_TIMEOUT}s expired before sys.boot_completed=1"
+  skip_and_exit "outer script deadline of ${SCRIPT_TIMEOUT}s expired before sys.boot_completed=1" "emulator-boot"
 }
 
 on_outer_deadline() {
@@ -435,6 +564,92 @@ capture_logcat_bounded() {
   run_with_timeout "$budget" "$ADB" -s "$EMULATOR_SERIAL" logcat -d -t 2000 \
     >"$FULL_LOGCAT" 2>/dev/null || true
   cp "$FULL_LOGCAT" "$FILTERED_LOGCAT"
+}
+
+capture_ime_logcat() {
+  local target="$1"
+  local budget
+  budget="$(bounded_remaining_seconds 10)"
+  run_with_timeout "$budget" "$ADB" -s "$EMULATOR_SERIAL" \
+    logcat -d -s MOUI_ANDROID_IME_PROOF:I >"$target" 2>/dev/null || true
+}
+
+ime_capture_has_complete_report() {
+  local target="$1"
+  [[ -s "$target" ]] || return 1
+  node --input-type=module -e '
+const fs = await import("node:fs");
+const { parseLogcatReport } = await import(process.argv[2]);
+parseLogcatReport(fs.readFileSync(process.argv[1], "utf8"));
+' "$target" "$ROOT/scripts/ime-android/write-ime-proof.mjs" >/dev/null 2>&1
+}
+
+run_one_ime_proof() {
+  local run_id="$1"
+  local target="$2"
+  run_with_timeout 10 "$ADB" -s "$EMULATOR_SERIAL" logcat -c \
+    >>"$RUN_LOG" 2>&1 || true
+  printf '+ %s -s %s shell am start -W -n %s --es runId %s --es accelerationMode %s\n' \
+    "$ADB" "$EMULATOR_SERIAL" "$IME_ACTIVITY" "$run_id" "$ACCELERATION_MODE" \
+    >>"$RUN_LOG"
+  if ! run_with_timeout "$(remaining_script_seconds)" \
+    "$ADB" -s "$EMULATOR_SERIAL" shell am start -W -n "$IME_ACTIVITY" \
+    --es runId "$run_id" --es accelerationMode "$ACCELERATION_MODE" \
+    >>"$RUN_LOG" 2>&1; then
+    capture_ime_logcat "$target"
+    printf '+ IME proof Activity run %s could not be started\n' "$run_id" >>"$RUN_LOG"
+    return 1
+  fi
+  local started deadline now
+  started=$(date +%s)
+  deadline=$((started + IME_PROOF_TIMEOUT))
+  if (( deadline > OUTER_DEADLINE )); then
+    deadline="$OUTER_DEADLINE"
+  fi
+  while true; do
+    capture_ime_logcat "$target"
+    if ime_capture_has_complete_report "$target"; then
+      return 0
+    fi
+    now=$(date +%s)
+    if (( now >= OUTER_DEADLINE )); then
+      return 2
+    fi
+    if (( now >= deadline )); then
+      printf '+ IME proof Activity run %s emitted no tagged report within %ss\n' \
+        "$run_id" "$IME_PROOF_TIMEOUT" >>"$RUN_LOG"
+      return 2
+    fi
+    if ! kill -0 "$EMULATOR_PID" 2>/dev/null; then
+      capture_ime_logcat "$target"
+      printf '+ Android emulator exited while waiting for IME run %s\n' "$run_id" >>"$RUN_LOG"
+      return 3
+    fi
+    sleep 1
+  done
+}
+
+finalize_ime_runs() {
+  node "$IME_REPORT_WRITER" \
+    --mode runs \
+    --output "$IME_REPORT" \
+    --run-log "$IME_RUN1_LOGCAT" \
+    --run-log "$IME_RUN2_LOGCAT" \
+    --run-output-dir "$IME_RUN_OUTPUT_DIR" \
+    --acceleration-mode "$ACCELERATION_MODE" \
+    --emulator-api "$EMULATOR_API" \
+    --emulator-image "$SYSTEM_IMAGE" \
+    >>"$RUN_LOG" 2>&1
+  local writer_status=$?
+  node "$IME_REPORT_VALIDATOR" "$IME_REPORT" >>"$RUN_LOG" 2>&1
+  local validator_status=$?
+  printf '+ IME report writer status=%s validator status=%s\n' \
+    "$writer_status" "$validator_status" >>"$RUN_LOG"
+  IME_FINALIZED=1
+  if [[ "$writer_status" == "0" && "$validator_status" == "0" ]]; then
+    return 0
+  fi
+  return 1
 }
 
 package_probe_output_shows_death() {
@@ -573,7 +788,11 @@ emit_tcg_system_server_skip() {
   fi
   SKIP_DEADLINE="$skip_deadline"
   SKIP_ELAPSED="$skip_elapsed"
-  skip_and_exit "${detail}; inspect $RUN_LOG"
+  if [[ "$stage" == "stability" ]]; then
+    skip_and_exit "${detail}; inspect $RUN_LOG" "emulator-boot"
+  else
+    skip_and_exit "${detail}; inspect $RUN_LOG" "install"
+  fi
 }
 
 resolve_stability_deadline_boundary() {
@@ -599,7 +818,7 @@ resolve_stability_deadline_boundary() {
     capture_logcat_bounded 10
     wait "$EMULATOR_PID" 2>/dev/null || true
     EMULATOR_PID=""
-    fail_and_exit "the Android emulator exited after PackageManager readiness during the bounded pre-install stability gate after ${STABILITY_ELAPSED}s under a ${STABILITY_BOUND}s bound; packageServiceStatus=${PACKAGE_SERVICE_STATUS}; inspect $RUN_LOG"
+    fail_and_exit "the Android emulator exited after PackageManager readiness during the bounded pre-install stability gate after ${STABILITY_ELAPSED}s under a ${STABILITY_BOUND}s bound; packageServiceStatus=${PACKAGE_SERVICE_STATUS}; inspect $RUN_LOG" "emulator-boot"
   fi
   compacted_output="$(compact_probe_output "$probe_output")"
   printf '+ stability %s probe reached the %ss gate deadline budget after a completed successful probe cycle; elapsed=%ss probeStatus=%s output=%s\n' \
@@ -677,6 +896,11 @@ if ! command -v node >/dev/null 2>&1; then
   elapsed="$(elapsed_since_script_start)"
   reason="SKIP: Node.js is unavailable; the device-proof report writer requires Node.js; accelerationMode=${ACCELERATION_MODE}; accelerationFlag=none; accelerationEnv=${ACCELERATION_ENV}; deadline=${BOOT_TIMEOUT}s; elapsed=${elapsed}s"
   write_minimal_report "skipped" "$reason"
+  write_minimal_ime_skip "tooling" \
+    "SKIP: Node.js is unavailable; the Android InputConnection IME runtime proof writer and validator require Node.js; accelerationMode=${ACCELERATION_MODE}; deadline=${BOOT_TIMEOUT}s; elapsed=${elapsed}s"
+  DEVICE_REPORT_FINALIZED=1
+  DEVICE_REPORT_STATUS=0
+  IME_FINALIZED=1
   echo "SKIP: Node.js is unavailable; see artifacts/android/device-proof.json" >&2
   exit 0
 fi
@@ -707,7 +931,7 @@ if [[ -z "$SDK_ROOT" && -d /usr/local/lib/android/sdk ]]; then
   SDK_ROOT="/usr/local/lib/android/sdk"
 fi
 if [[ -z "$SDK_ROOT" || ! -d "$SDK_ROOT" ]]; then
-  skip_and_exit "ANDROID_HOME/ANDROID_SDK_ROOT is unset and no Android SDK root exists at /usr/local/lib/android/sdk"
+  skip_and_exit "ANDROID_HOME/ANDROID_SDK_ROOT is unset and no Android SDK root exists at /usr/local/lib/android/sdk" "tooling"
 fi
 export ANDROID_HOME="$SDK_ROOT"
 export ANDROID_SDK_ROOT="$SDK_ROOT"
@@ -740,7 +964,7 @@ fi
 if [[ -z "$EMULATOR" ]]; then
   if ! install_sdk_package "emulator" "Android emulator package" ||
      [[ ! -x "$SDK_ROOT/emulator/emulator" ]]; then
-    skip_and_exit "the Android emulator package could not be installed under $SDK_ROOT; inspect $RUN_LOG"
+    skip_and_exit "the Android emulator package could not be installed under $SDK_ROOT; inspect $RUN_LOG" "tooling"
   fi
   EMULATOR="$SDK_ROOT/emulator/emulator"
 fi
@@ -752,7 +976,7 @@ fi
 if [[ -z "$ADB" ]]; then
   if ! install_sdk_package "platform-tools" "Android platform-tools package" ||
      [[ ! -x "$SDK_ROOT/platform-tools/adb" ]]; then
-    skip_and_exit "Android adb/platform-tools could not be installed under $SDK_ROOT; inspect $RUN_LOG"
+    skip_and_exit "Android adb/platform-tools could not be installed under $SDK_ROOT; inspect $RUN_LOG" "tooling"
   fi
   ADB="$SDK_ROOT/platform-tools/adb"
 fi
@@ -762,7 +986,7 @@ IMAGE_DIR="$SDK_ROOT/$IMAGE_PATH"
 if [[ ! -d "$IMAGE_DIR" ]]; then
   if ! install_sdk_package "$SYSTEM_IMAGE" "system image $SYSTEM_IMAGE" ||
      [[ ! -d "$IMAGE_DIR" ]]; then
-    skip_and_exit "the Android system image package $SYSTEM_IMAGE could not be installed under $SDK_ROOT; inspect $RUN_LOG"
+    skip_and_exit "the Android system image package $SYSTEM_IMAGE could not be installed under $SDK_ROOT; inspect $RUN_LOG" "tooling"
   fi
 fi
 
@@ -770,7 +994,7 @@ if [[ -z "$AVDMANAGER" || ! -x "$AVDMANAGER" ]]; then
   AVDMANAGER="$(find_sdk_tool avdmanager)"
 fi
 if [[ -z "$AVDMANAGER" || ! -x "$AVDMANAGER" ]]; then
-  skip_and_exit "avdmanager is unavailable; install Android SDK command-line tools before creating the managed AVD"
+  skip_and_exit "avdmanager is unavailable; install Android SDK command-line tools before creating the managed AVD" "tooling"
 fi
 
 EMULATOR_VERSION="$(run_with_timeout 20 "$EMULATOR" -version 2>&1 | head -1 || true)"
@@ -793,9 +1017,9 @@ process.stdout.write(String(report.reason ?? ""));
 ' "$ARTIFACT_DIR/proof-apk-build.json" 2>/dev/null || true)"
   fi
   if [[ "$APK_BUILD_STATUS" == "failed" ]]; then
-    fail_and_exit "the proof APK build failed: ${APK_BUILD_REASON:-see artifacts/android/proof-apk-build.log}"
+    fail_and_exit "the proof APK build failed: ${APK_BUILD_REASON:-see artifacts/android/proof-apk-build.log}" "apk-build"
   fi
-  skip_and_exit "the proof APK is missing (APK build status ${APK_BUILD_STATUS}${APK_BUILD_REASON:+: $APK_BUILD_REASON}); install SDK/JDK/NDK tooling and run scripts/android/build-proof-apk.sh"
+  skip_and_exit "the proof APK is missing (APK build status ${APK_BUILD_STATUS}${APK_BUILD_REASON:+: $APK_BUILD_REASON}); install SDK/JDK/NDK tooling and run scripts/android/build-proof-apk.sh" "apk-build"
 fi
 
 mkdir -p "$AVD_HOME"
@@ -809,10 +1033,10 @@ if ! printf 'no\n' | run_with_timeout "$(remaining_script_seconds)" \
   env -u XDG_CONFIG_HOME "$AVDMANAGER" create avd -n "$AVD_NAME" \
   -k "$SYSTEM_IMAGE" --path "$AVD_DIR" \
   --force >>"$RUN_LOG" 2>&1; then
-  skip_and_exit "avdmanager could not create AVD $AVD_NAME from $SYSTEM_IMAGE under $AVD_HOME; inspect $RUN_LOG"
+  skip_and_exit "avdmanager could not create AVD $AVD_NAME from $SYSTEM_IMAGE under $AVD_HOME; inspect $RUN_LOG" "tooling"
 fi
 if [[ ! -d "$AVD_DIR" ]]; then
-  skip_and_exit "AVD $AVD_NAME directory $AVD_DIR was not created; inspect $RUN_LOG"
+  skip_and_exit "AVD $AVD_NAME directory $AVD_DIR was not created; inspect $RUN_LOG" "tooling"
 fi
 
 EMULATOR_LOG_START_LINE=$(( $(wc -l <"$RUN_LOG") + 1 ))
@@ -904,7 +1128,11 @@ skip_for_emulator_exit() {
   BOOT_DURATION="$duration"
   SKIP_DEADLINE="$BOOT_TIMEOUT"
   SKIP_ELAPSED="$duration"
-  skip_and_exit "$detail; inspect $RUN_LOG"
+  if [[ "$BOOT_STATUS" == "acceleration-unsupported" ]]; then
+    skip_and_exit "$detail; inspect $RUN_LOG" "acceleration-mode"
+  else
+    skip_and_exit "$detail; inspect $RUN_LOG" "emulator-boot"
+  fi
 }
 
 skip_for_launch_exit() {
@@ -944,7 +1172,7 @@ if emulator_reports_mode_unsupported; then
   BOOT_DURATION=$(( $(date +%s) - BOOT_START ))
   SKIP_DEADLINE="$BOOT_TIMEOUT"
   SKIP_ELAPSED="$BOOT_DURATION"
-  skip_and_exit "the installed emulator reported that ${ACCELERATION_MODE} acceleration is unsupported with ${ACCELERATION_FLAG}; inspect $RUN_LOG"
+  skip_and_exit "the installed emulator reported that ${ACCELERATION_MODE} acceleration is unsupported with ${ACCELERATION_FLAG}; inspect $RUN_LOG" "acceleration-mode"
 fi
 
 BOOT_DEADLINE=$((BOOT_START + BOOT_TIMEOUT))
@@ -968,7 +1196,7 @@ while true; do
     BOOT_DURATION=$((now - BOOT_START))
     SKIP_DEADLINE="$BOOT_TIMEOUT"
     SKIP_ELAPSED="$BOOT_DURATION"
-    skip_and_exit "the installed emulator reported that ${ACCELERATION_MODE} acceleration is unsupported with ${ACCELERATION_FLAG}; inspect $RUN_LOG"
+    skip_and_exit "the installed emulator reported that ${ACCELERATION_MODE} acceleration is unsupported with ${ACCELERATION_FLAG}; inspect $RUN_LOG" "acceleration-mode"
   fi
   GETPROP_TIMEOUT_SECONDS=$(( BOOT_DEADLINE - now ))
   if (( GETPROP_TIMEOUT_SECONDS > 10 )); then
@@ -1001,12 +1229,12 @@ if (( BOOTED == 0 )); then
   SKIP_DEADLINE="$BOOT_TIMEOUT"
   SKIP_ELAPSED="$BOOT_DURATION"
   if [[ "$BOOT_STATUS" == "emulator-exited" ]]; then
-    skip_and_exit "$(emulator_exited_detail) before sys.boot_completed=1; inspect $RUN_LOG"
+    skip_and_exit "$(emulator_exited_detail) before sys.boot_completed=1; inspect $RUN_LOG" "emulator-boot"
   fi
   if [[ "$BOOT_STATUS" == "acceleration-unsupported" ]]; then
-    skip_and_exit "the installed emulator reported that ${ACCELERATION_MODE} acceleration is unsupported with ${ACCELERATION_FLAG}; inspect $RUN_LOG"
+    skip_and_exit "the installed emulator reported that ${ACCELERATION_MODE} acceleration is unsupported with ${ACCELERATION_FLAG}; inspect $RUN_LOG" "acceleration-mode"
   fi
-  skip_and_exit "the managed Android emulator did not reach sys.boot_completed=1 within ${BOOT_TIMEOUT}s; inspect $RUN_LOG"
+  skip_and_exit "the managed Android emulator did not reach sys.boot_completed=1 within ${BOOT_TIMEOUT}s; inspect $RUN_LOG" "emulator-boot"
 fi
 
 if (( $(date +%s) >= OUTER_DEADLINE )); then
@@ -1037,7 +1265,7 @@ while true; do
     run_with_timeout 10 "$ADB" -s "$EMULATOR_SERIAL" logcat -d -t 2000 \
       >"$FULL_LOGCAT" 2>/dev/null || true
     cp "$FULL_LOGCAT" "$FILTERED_LOGCAT"
-    fail_and_exit "the Android emulator exited after sys.boot_completed=1 while waiting for packageService readiness; inspect $RUN_LOG"
+    fail_and_exit "the Android emulator exited after sys.boot_completed=1 while waiting for packageService readiness; inspect $RUN_LOG" "emulator-boot"
   fi
   if (( now >= PACKAGE_DEADLINE )); then
     break
@@ -1072,7 +1300,7 @@ if [[ "$PACKAGE_SERVICE_STATUS" != "ready" ]]; then
   if [[ -n "$PACKAGE_PROBE_LAST" ]]; then
     detail="${detail}; lastProbe=${PACKAGE_PROBE_LAST}"
   fi
-  skip_and_exit "${detail}; inspect $RUN_LOG"
+  skip_and_exit "${detail}; inspect $RUN_LOG" "emulator-boot"
 fi
 
 STABILITY_START=$(date +%s)
@@ -1099,7 +1327,7 @@ while true; do
     capture_logcat_bounded 10
     wait "$EMULATOR_PID" 2>/dev/null || true
     EMULATOR_PID=""
-    fail_and_exit "the Android emulator exited after PackageManager readiness during the bounded pre-install stability gate after ${STABILITY_ELAPSED}s under a ${STABILITY_BOUND}s bound; packageServiceStatus=${PACKAGE_SERVICE_STATUS}; inspect $RUN_LOG"
+    fail_and_exit "the Android emulator exited after PackageManager readiness during the bounded pre-install stability gate after ${STABILITY_ELAPSED}s under a ${STABILITY_BOUND}s bound; packageServiceStatus=${PACKAGE_SERVICE_STATUS}; inspect $RUN_LOG" "emulator-boot"
   fi
   if (( now >= STABILITY_DEADLINE )); then
     break
@@ -1193,10 +1421,10 @@ if (( STABILITY_UNSTABLE == 1 )); then
       "$STABILITY_BOUND" "$STABILITY_ELAPSED"
   fi
   stability_detail="the bounded pre-install stability gate detected an unstable emulator after PackageManager readiness after ${STABILITY_ELAPSED}s under a ${STABILITY_BOUND}s bound; packageProbeStatus=${STABILITY_PACKAGE_PROBE_STATUS}; lastPackageProbe=$(compact_probe_output "$STABILITY_PACKAGE_PROBE_OUTPUT"); bootPropStatus=${STABILITY_BOOT_STATUS}; sysBootCompleted=${STABILITY_BOOT_PROP:-<empty>}; pidofStatus=${STABILITY_PIDOF_STATUS}; pidofOutput=$(compact_probe_output "$STABILITY_PIDOF_OUTPUT")"
-  fail_and_exit "${stability_detail}; inspect $RUN_LOG"
+  fail_and_exit "${stability_detail}; inspect $RUN_LOG" "emulator-boot"
 fi
 if (( STABILITY_PROBES_COMPLETED == 0 )); then
-  fail_and_exit "the bounded pre-install stability gate completed no packageService/sys.boot_completed/system_server probe cycle within its ${STABILITY_BOUND}s bound after ${STABILITY_ELAPSED}s; inspect $RUN_LOG"
+  fail_and_exit "the bounded pre-install stability gate completed no packageService/sys.boot_completed/system_server probe cycle within its ${STABILITY_BOUND}s bound after ${STABILITY_ELAPSED}s; inspect $RUN_LOG" "emulator-boot"
 fi
 
 if (( STABILITY_BOUNDARY_EXHAUSTED == 1 )); then
@@ -1208,7 +1436,7 @@ if ! kill -0 "$EMULATOR_PID" 2>/dev/null; then
   capture_logcat_bounded 10
   wait "$EMULATOR_PID" 2>/dev/null || true
   EMULATOR_PID=""
-  fail_and_exit "the Android emulator exited after the bounded pre-install stability gate before proof APK install; inspect $RUN_LOG"
+  fail_and_exit "the Android emulator exited after the bounded pre-install stability gate before proof APK install; inspect $RUN_LOG" "emulator-boot"
 fi
 run_with_timeout 10 "$ADB" -s "$EMULATOR_SERIAL" shell input keyevent KEYCODE_WAKEUP \
   >>"$RUN_LOG" 2>&1 || true
@@ -1242,7 +1470,7 @@ if [[ "$INSTALL_STATUS" != "0" ]]; then
       "$INSTALL_TIMEOUT_BOUND" "$INSTALL_ELAPSED"
   fi
   install_failure_detail="adb install failed for the booted emulator and proof APK; installStatus=${INSTALL_STATUS}; installBoundSeconds=${INSTALL_TIMEOUT_BOUND}; installElapsedSeconds=${INSTALL_ELAPSED}; installOutput=$(compact_probe_output "$INSTALL_OUTPUT" 400); pidofStatus=${INSTALL_PIDOF_STATUS}; pidofOutput=$(compact_probe_output "$INSTALL_PIDOF_OUTPUT")"
-  fail_and_exit "${install_failure_detail}; inspect $RUN_LOG"
+  fail_and_exit "${install_failure_detail}; inspect $RUN_LOG" "install"
 fi
 
 run_with_timeout 10 "$ADB" -s "$EMULATOR_SERIAL" logcat -c \
@@ -1254,7 +1482,7 @@ if ! run_with_timeout "$(remaining_script_seconds)" \
   --es accelerationMode "$ACCELERATION_MODE" >>"$RUN_LOG" 2>&1; then
   run_with_timeout 10 "$ADB" -s "$EMULATOR_SERIAL" logcat -d -t 2000 \
     >"$FULL_LOGCAT" 2>/dev/null || true
-  fail_and_exit "the proof Activity could not be started on the booted emulator; inspect $RUN_LOG"
+  fail_and_exit "the proof Activity could not be started on the booted emulator; inspect $RUN_LOG" "device-proof"
 fi
 
 PROOF_START=$(date +%s)
@@ -1292,12 +1520,47 @@ fi
 
 if (( PROOF_FOUND == 0 )); then
   if ! kill -0 "$EMULATOR_PID" 2>/dev/null; then
-    fail_and_exit "the emulator booted but exited before the proof Activity emitted a MOUI_ANDROID_PROOF report; inspect artifacts/android/device-proof.logcat.txt"
+    fail_and_exit "the emulator booted but exited before the proof Activity emitted a MOUI_ANDROID_PROOF report; inspect artifacts/android/device-proof.logcat.txt" "device-proof"
   fi
   if (( PROOF_DEADLINE == OUTER_DEADLINE )); then
-    fail_and_exit "outer script deadline of ${SCRIPT_TIMEOUT}s expired after emulator boot before proof evidence was captured; inspect artifacts/android/device-proof.logcat.txt"
+    fail_and_exit "outer script deadline of ${SCRIPT_TIMEOUT}s expired after emulator boot before proof evidence was captured; inspect artifacts/android/device-proof.logcat.txt" "device-proof"
   fi
-  fail_and_exit "the Android emulator booted but the proof Activity emitted no MOUI_ANDROID_PROOF report within ${PROOF_TIMEOUT}s; inspect artifacts/android/device-proof.logcat.txt"
+  fail_and_exit "the Android emulator booted but the proof Activity emitted no MOUI_ANDROID_PROOF report within ${PROOF_TIMEOUT}s; inspect artifacts/android/device-proof.logcat.txt" "device-proof"
 fi
 
-finish_report activity ""
+write_device_report "activity" ""
+DEVICE_REPORT_STATUS=$?
+DEVICE_REPORT_FINALIZED=1
+if (( DEVICE_REPORT_STATUS != 0 )); then
+  IME_SKIP_STAGE="device-proof"
+  finish_report activity "" "$DEVICE_REPORT_STATUS"
+fi
+
+IME_RUN1_STATUS=0
+IME_RUN2_STATUS=0
+run_one_ime_proof "ime-run-1" "$IME_RUN1_LOGCAT"
+IME_RUN1_STATUS=$?
+run_one_ime_proof "ime-run-2" "$IME_RUN2_LOGCAT"
+IME_RUN2_STATUS=$?
+{
+  cat "$IME_RUN1_LOGCAT"
+  cat "$IME_RUN2_LOGCAT"
+} >"$IME_FULL_LOGCAT"
+
+IME_TAG_PRESENT=0
+if grep -q 'MOUI_ANDROID_IME_PROOF:' "$IME_RUN1_LOGCAT" ||
+   grep -q 'MOUI_ANDROID_IME_PROOF:' "$IME_RUN2_LOGCAT"; then
+  IME_TAG_PRESENT=1
+fi
+
+if (( IME_TAG_PRESENT == 0 )) && ! kill -0 "$EMULATOR_PID" 2>/dev/null; then
+  IME_SKIP_STAGE="emulator-boot"
+  write_ime_runner_skip "$IME_SKIP_STAGE" \
+    "Android InputConnection IME runtime was not observed because the managed emulator exited before either independent ImeProofActivity run emitted a tagged report; deviceProofStatus=passed"
+  finish_report skipped ""
+fi
+
+if ! finalize_ime_runs; then
+  finish_report activity "" 1
+fi
+finish_report activity "" 0

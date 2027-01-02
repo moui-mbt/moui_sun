@@ -300,7 +300,29 @@ fields, and `accelerationMode=tcg-software`, `accelerationFlag=-accel off`,
 The host JVM proof does not call `ANativeWindow_lock`, PixelCopy, or
 `android.text`, and no emulator or physical-device runtime proof has been
 observed, so all Android capability cells remain `unknown` with `gap-android`,
-not `supported`. HarmonyOS passed host tests `9/9` twice and portable smoke
+not `supported`. Separately, the checked-in Android route adds a bounded partial
+Sun-owned `InputConnection`/`EditorInfo` IME adapter package
+(`moui_sun_renderer/input/ime/android`) over the shared IME core and pure-C host
+engine (Android platform code `5`, raw callback codes `400`–`410`, leaving code
+`4` unused so coordinator reconciliation may be needed with concurrent iOS
+work), plus an additive in-process managed-emulator composition proof Activity
+and a `scripts/ime-android/` Node runner/validator/schema. The historical host
+JVM/GLES facts above remain unchanged and are not IME runtime evidence; the new
+proof route preserves existing device/surface/text/accessibility/GLES outputs.
+A validated pass requires two independent repeat-identical emulator runs with
+observed bridge/composition facts, real `EditText`/`Editable`/`InputConnection`
+state changes, and zero-retained cleanup under
+`android-emulator-software-tcg-sun-inputconnection-ime-bridge-in-process-composition-not-system-keyboard-not-external-ime-not-physical-device-L3`;
+unavailable Android runtime or bridge prerequisites fail closed to
+`status: skipped` with null observation/checksum and exact stage under
+`android-inputconnection-ime-runtime-not-observed-on-host`. Local Linux Android
+runtime checks are honest SKIP and do not claim Android runtime/JNI/emulator
+composition; candidate/caret anchor geometry is probe-supplied or absent, and
+`requestCursorUpdates`/system IME cursor-anchor callbacks remain outside the
+bridge. No system keyboard/external IME delivery, candidate-window UI,
+physical-device/emulator hardware-GPU, timing, gate pass, superiority, or full
+mobile input parity is claimed; software-TCG acceleration is not physical
+hardware. HarmonyOS passed host tests `9/9` twice and portable smoke
 checks in job `155929363667`, but its OHOS build skipped because
 `OHOS_NDK_HOME` is unset, so its OHOS presentation and text behavior remain
 unobserved.
@@ -390,6 +412,21 @@ IBus/Gtk runtime session, candidate-window UI rendering, physical-desktop L3,
 or iOS/Android/HarmonyOS IME bridge has been observed. This evidence does not
 promote `inputIme` or any parity platform cell; the matrix and scorecard keep
 `inputIme` `partial` and all 17 parity capability cells unchanged.
+
+The checked-in tree adds a bounded partial Android `InputConnection`/
+`EditorInfo` adapter and additive in-process managed-emulator composition proof
+route over the shared IME core and pure-C host engine. This does not yet record
+a validated emulator pass here or in local Linux checks; Android runtime is an
+honest SKIP locally and requires hosted managed-emulator CI evidence. A pass is
+valid only for two independent repeat-identical validated runs with observed
+bridge/composition facts and zero-retained cleanup under
+`android-emulator-software-tcg-sun-inputconnection-ime-bridge-in-process-composition-not-system-keyboard-not-external-ime-not-physical-device-L3`;
+unavailable runtime or bridge prerequisites emit the honest skip boundary
+`android-inputconnection-ime-runtime-not-observed-on-host`. Both boundaries
+exclude system keyboard/external IME delivery, candidate-window UI rendering,
+physical-device/emulator hardware-GPU claims, timing, gate pass, superiority,
+and full mobile input parity; software-TCG acceleration is not physical
+hardware.
 
 ```sh
 moon test moui_sun_renderer/input/ime/host_engine \
@@ -1189,7 +1226,15 @@ The Linux, macOS, and Windows jobs also run bounded IME steps: focused MoonBit
 core/seam tests, a pure-C host-engine test, two byte-identical core proof runs,
 two byte-identical desktop seam proof runs, native bridge compile/link steps,
 and report validation; the Linux job also runs the Node IME validator and
-runner tests. Native bridge routes emit explicit SKIP reports when their OS SDK
+runner tests. The Android job runs focused `moui_sun_renderer/input/ime/android`
+and shared host-engine tests, compiles the Android adapter and proof JNI/Java
+classes into the proof APK, runs the `scripts/ime-android/` Node validator/
+runner tests, executes the fail-closed managed-emulator proof with the additive
+in-process composition Activity, validates `artifacts/android/ime-proof.json`,
+and uploads `moui-sun-android-ime-evidence` alongside the existing APK/device-
+proof artifacts; host-JVM/JNI or compile-only results remain honest SKIPs for
+Android IME runtime evidence. Native bridge routes emit explicit SKIP reports
+when their OS SDK
 is unavailable, and runtime API probes always start at SKIP unless a real
 input-method session is observed. The macOS job runs the existing
 `tests/macos_sun_ime_smoke` fixture through a strict wrapper that passes only
@@ -1241,7 +1286,13 @@ an unavailable loader/compiler/adapter is an explicit `SKIP`, while a malformed
 report or checksum mismatch fails. The Android job runs the GLES package host
 tests, compiles/links `sun_gles.c` for both ABIs against system
 `libEGL`/`libGLESv2`, validates the per-ABI `build.json` fields, and runs the
-host-simulated GLES smoke with `offscreen-gles-android-host-sim`. The iOS job
+host-simulated GLES smoke with `offscreen-gles-android-host-sim`. The Android
+job also compiles and exercises the bounded Android `InputConnection`/
+`EditorInfo` IME adapter in the proof APK and managed-emulator route, validates
+the two independent in-process composition runs fail-closed, uploads
+`moui-sun-android-ime-evidence` with bounded logs/reports, and preserves the
+existing device/surface/text/accessibility/GLES proof outputs; host-JVM/compile-
+only paths never become Android IME runtime evidence. The iOS job
 adds only the bounded simulator capability proof, strict parity validation for
 an executed report, and an explicit `SKIP:` report when simulator
 prerequisites are unavailable; the macOS and HarmonyOS jobs keep their existing

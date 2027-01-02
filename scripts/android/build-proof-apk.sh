@@ -153,15 +153,40 @@ APKSIGNER="$BUILD_TOOLS_DIR/apksigner"
 NATIVE_LIB="$ARTIFACT_DIR/libmoui_sun_android_proof-x86_64.so"
 manifest="$ROOT/scripts/android/harness/AndroidManifest.xml"
 activity_source="$ROOT/scripts/android/harness/DeviceProofActivity.java"
-if [[ ! -f "$activity_source" || ! -f "$manifest" ]]; then
+bridge_source="$ROOT/scripts/android/harness/SunInputConnectionBridge.java"
+ime_proof_source="$ROOT/scripts/android/harness/ImeProofActivity.java"
+if [[ ! -f "$activity_source" || ! -f "$bridge_source" ||
+      ! -f "$ime_proof_source" || ! -f "$manifest" ]]; then
   write_failed "the checked-in proof Activity source or AndroidManifest.xml is missing"
 fi
 
 native_has_wrapper() {
   [[ -f "$NATIVE_LIB" ]] || return 1
   command -v nm >/dev/null 2>&1 || return 0
-  nm -D --defined-only "$NATIVE_LIB" 2>/dev/null |
-    grep -q ' Java_com_moui_sun_proof_DeviceProofActivity_runSurface$'
+  local symbols
+  local symbol
+  symbols="$(nm -D --defined-only "$NATIVE_LIB" 2>/dev/null || true)"
+  for symbol in \
+    Java_com_moui_sun_proof_DeviceProofActivity_runSurface \
+    Java_com_moui_sun_proof_SunInputConnectionBridge_nativeProbeCode \
+    Java_com_moui_sun_proof_SunInputConnectionBridge_nativeProbeReason \
+    Java_com_moui_sun_proof_SunInputConnectionBridge_nativeCreate \
+    Java_com_moui_sun_proof_SunInputConnectionBridge_nativeAttach \
+    Java_com_moui_sun_proof_SunInputConnectionBridge_nativeDetach \
+    Java_com_moui_sun_proof_SunInputConnectionBridge_nativeMapLabel \
+    Java_com_moui_sun_proof_SunInputConnectionBridge_nativeApply \
+    Java_com_moui_sun_proof_SunInputConnectionBridge_nativeQuery \
+    Java_com_moui_sun_proof_SunInputConnectionBridge_nativeValidateRange \
+    Java_com_moui_sun_proof_SunInputConnectionBridge_nativeRevision \
+    Java_com_moui_sun_proof_SunInputConnectionBridge_nativeActive \
+    Java_com_moui_sun_proof_SunInputConnectionBridge_nativeReason \
+    Java_com_moui_sun_proof_SunInputConnectionBridge_nativeDispose \
+    Java_com_moui_sun_proof_SunInputConnectionBridge_nativeRetainedHandles \
+    Java_com_moui_sun_proof_SunInputConnectionBridge_nativeMoonbitAdapterProbe \
+    moui_android_proof_ime_adapter_probe; do
+    grep -q " $symbol$" <<<"$symbols" || return 1
+  done
+  return 0
 }
 
 if ! native_has_wrapper; then
@@ -193,9 +218,10 @@ mkdir -p "$CLASS_DIR" "$DEX_DIR" "$STAGE_DIR/lib/x86_64"
 
 echo "Building MoUI Sun Android proof APK (SDK $SDK_ROOT, platform $PLATFORM_VERSION, build-tools $BUILD_TOOLS_VERSION)" | tee -a "$LOG"
 
-run "javac compile of DeviceProofActivity.java" \
+run "javac compile of DeviceProofActivity.java, SunInputConnectionBridge.java, and ImeProofActivity.java" \
   "$JAVAC" -source 8 -target 8 -Xlint:-options \
-  -classpath "$ANDROID_JAR" -d "$CLASS_DIR" "$activity_source"
+  -classpath "$ANDROID_JAR" -d "$CLASS_DIR" \
+  "$activity_source" "$bridge_source" "$ime_proof_source"
 
 mapfile -t class_files < <(find "$CLASS_DIR" -type f -name '*.class' -print | sort)
 if [[ ${#class_files[@]} -eq 0 ]]; then
@@ -267,6 +293,11 @@ ZIPALIGN_VERSION="build-tools $BUILD_TOOLS_VERSION"
   printf '  "package": "%s",\n' "$APP_PACKAGE"
   printf '  "activity": "%s",\n' "$APP_ACTIVITY"
   printf '  "abi": "x86_64",\n'
+  printf '  "imeProofActivity": "com.moui.sun.proof.ImeProofActivity",\n'
+  printf '  "imeBridgeClass": "com.moui.sun.proof.SunInputConnectionBridge",\n'
+  printf '  "imeClassesCompiled": ["DeviceProofActivity", "SunInputConnectionBridge", "ImeProofActivity"],\n'
+  printf '  "moonbitImeAdapterLinked": true,\n'
+  printf '  "imeRuntimeEvidence": "absent-from-compile-only-apk-report",\n'
   printf '  "minSdk": %s,\n' "$ANDROID_MIN_API"
   printf '  "platform": %s,\n' "$(json_string "$PLATFORM_VERSION")"
   printf '  "buildTools": %s,\n' "$(json_string "$BUILD_TOOLS_VERSION")"

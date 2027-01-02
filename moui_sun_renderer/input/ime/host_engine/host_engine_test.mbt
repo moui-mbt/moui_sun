@@ -111,6 +111,119 @@ test "raw callbacks map to normalized event kinds on all platforms" {
     @host_engine.event_kind_for_raw(@host_engine.linux_platform_code(), 999, 0),
     @ime.Unknown,
   )
+  assert_eq(@host_engine.android_platform_code(), 5)
+  assert_eq(
+    @host_engine.event_kind_for_raw(
+      @host_engine.android_platform_code(),
+      @host_engine.android_raw_set_composing_text(),
+      @host_engine.android_flag_composition_start(),
+    ),
+    @ime.Start,
+  )
+  assert_eq(
+    @host_engine.event_kind_for_raw(
+      @host_engine.android_platform_code(),
+      @host_engine.android_raw_set_composing_text(),
+      0,
+    ),
+    @ime.Update,
+  )
+  assert_eq(
+    @host_engine.event_kind_for_raw(
+      @host_engine.android_platform_code(),
+      @host_engine.android_raw_commit_text(),
+      0,
+    ),
+    @ime.Commit,
+  )
+  assert_eq(
+    @host_engine.event_kind_for_raw(
+      @host_engine.android_platform_code(),
+      @host_engine.android_raw_finish_composing_text(),
+      0,
+    ),
+    @ime.EndComposition,
+  )
+  assert_eq(
+    @host_engine.event_kind_for_raw(
+      @host_engine.android_platform_code(),
+      @host_engine.android_raw_finish_composing_text(),
+      @host_engine.android_flag_cancel(),
+    ),
+    @ime.Cancel,
+  )
+  assert_eq(
+    @host_engine.event_kind_for_raw(
+      @host_engine.android_platform_code(),
+      @host_engine.android_raw_set_selection(),
+      0,
+    ),
+    @ime.SelectedRange,
+  )
+  assert_eq(
+    @host_engine.event_kind_for_raw(
+      @host_engine.android_platform_code(),
+      @host_engine.android_raw_set_composing_region(),
+      0,
+    ),
+    @ime.SelectedRange,
+  )
+  assert_eq(
+    @host_engine.event_kind_for_raw(
+      @host_engine.android_platform_code(),
+      @host_engine.android_raw_delete_surrounding_text(),
+      0,
+    ),
+    @ime.Update,
+  )
+  assert_eq(
+    @host_engine.event_kind_for_raw(
+      @host_engine.android_platform_code(),
+      @host_engine.android_raw_get_text_before_cursor(),
+      0,
+    ),
+    @ime.SelectedRange,
+  )
+  assert_eq(
+    @host_engine.event_kind_for_raw(
+      @host_engine.android_platform_code(),
+      @host_engine.android_raw_get_text_after_cursor(),
+      0,
+    ),
+    @ime.SelectedRange,
+  )
+  assert_eq(
+    @host_engine.event_kind_for_raw(
+      @host_engine.android_platform_code(),
+      @host_engine.android_raw_get_selected_text(),
+      0,
+    ),
+    @ime.SelectedRange,
+  )
+  assert_eq(
+    @host_engine.event_kind_for_raw(
+      @host_engine.android_platform_code(),
+      @host_engine.android_raw_get_cursor_caps_mode(),
+      0,
+    ),
+    @ime.SelectedRange,
+  )
+  assert_eq(
+    @host_engine.event_kind_for_raw(
+      @host_engine.android_platform_code(),
+      @host_engine.android_raw_cancel_composition(),
+      0,
+    ),
+    @ime.Cancel,
+  )
+  assert_eq(
+    @host_engine.event_kind_for_raw(
+      @host_engine.android_platform_code(),
+      499,
+      0,
+    ),
+    @ime.Unknown,
+  )
 }
 
 ///|
@@ -361,6 +474,71 @@ test "runtime maps raw callbacks and rejects invalid transitions" {
 }
 
 ///|
+test "Android end-composition finishes preedit instead of cancelling it" {
+  let runtime = @host_engine.create_runtime(
+    @host_engine.android_platform_code(),
+    "android-inputconnection",
+  )
+  let _ = host_engine_test_expect_ok(
+    runtime.reset_document(
+      "abcd",
+      2,
+      @core.TextRange::new(start=1, end=2),
+      @ime.ImeLimits::default(),
+    ),
+    "reset Android document",
+  )
+  let _ = host_engine_test_expect_ok(
+    runtime.ingest_raw_event(
+      @host_engine.android_platform_code(),
+      @host_engine.android_raw_set_composing_text(),
+      @host_engine.android_flag_composition_start(),
+      "",
+      None,
+      None,
+      None,
+      [],
+    ),
+    "Android start",
+  )
+  let updated = host_engine_test_expect_ok(
+    runtime.ingest_raw_event(
+      @host_engine.android_platform_code(),
+      @host_engine.android_raw_set_composing_text(),
+      0,
+      "x",
+      Some(1),
+      None,
+      None,
+      [],
+    ),
+    "Android update",
+  )
+  assert_eq(updated.display_text, "axcd")
+  assert_eq(updated.caret_offset, 2)
+  let finished = host_engine_test_expect_ok(
+    runtime.ingest_raw_event(
+      @host_engine.android_platform_code(),
+      @host_engine.android_raw_finish_composing_text(),
+      0,
+      "",
+      None,
+      None,
+      None,
+      [],
+    ),
+    "Android finish",
+  )
+  assert_eq(finished.committed_text, "axcd")
+  assert_eq(finished.display_text, "axcd")
+  assert_eq(finished.active, false)
+  assert_eq(finished.revision, 3)
+  assert_eq(finished.composition_range.start, 2)
+  assert_eq(finished.composition_range.end, 2)
+  assert_eq(finished.preedit, "")
+}
+
+///|
 test "engine labels and normalized errors are deterministic" {
   assert_eq(@host_engine.native_error_kind(0), "ok")
   assert_eq(@host_engine.native_error_kind(14), "invalid-segment-range")
@@ -371,6 +549,11 @@ test "engine labels and normalized errors are deterministic" {
   assert_eq(@host_engine.platform_name(1), "macos")
   assert_eq(@host_engine.platform_name(2), "windows")
   assert_eq(@host_engine.platform_name(3), "linux")
+  assert_eq(@host_engine.platform_name(5), "android")
+  assert_eq(
+    @host_engine.platform_fallback_reason(5),
+    "portable fallback: Android InputConnection shim is not linked into this MoonBit package build",
+  )
   assert_eq(@host_engine.anchor_status_label(0), "absent")
   assert_eq(@host_engine.anchor_status_label(1), "present")
   assert_eq(@host_engine.anchor_status_label(2), "invalid")

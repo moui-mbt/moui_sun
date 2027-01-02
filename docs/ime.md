@@ -729,7 +729,11 @@ with no legacy IMM32 IME module. It does not claim:
 - physical-desktop L3 presentation or composition evidence;
 - full IME/GTK parity, full cross-platform parity, or any promotion of the 17
   parity capability cells; or
-- mobile IME bridges for iOS, Android, or HarmonyOS.
+- mobile IME bridges for iOS or HarmonyOS, or full Android system-keyboard/
+  external-IME delivery, candidate-window UI, physical-device/emulator
+  hardware-GPU claims, full mobile input parity, timing, gate pass, or
+  superiority; Android has only the bounded partial InputConnection/EditorInfo
+  adapter and in-process composition route described below.
 
 The bounded Linux C-shim observation covers only the Sun shim's own
 `GtkIMContext` under Xvfb and a private D-Bus session; it does not substitute
@@ -741,6 +745,49 @@ probes, and API-only HWND/HIMC/shim dispatch observations are never counted as
 platform IME runtime composition. Missing SDKs, input methods, or
 display-server sessions must emit an explicit `SKIP:` reason.
 
+On Android, `moui_sun_renderer/input/ime/android` adds a bounded partial
+Sun-owned `InputConnection`/`EditorInfo` host adapter (MoonBit adapter, C/JNI
+ABI shim, Java bridge, portable native-stub fallback) over the shared IME core
+and pure-C host engine. The engine adds Android platform code `5` and raw
+callback codes `400`–`410` without changing macOS, Windows, or Linux mappings;
+code `4` remains unused, so coordinator reconciliation may be needed with
+concurrent iOS platform-code work. The adapter maps `setComposingText`,
+`commitText`, `finishComposingText`, `setComposingRegion`, `setSelection`,
+`deleteSurroundingText`, `getTextBeforeCursor`, `getTextAfterCursor`,
+`getSelectedText`, and `getCursorCapsMode`, plus `EditorInfo` initial-selection/
+input-type/ime-option facts, into normalized start/update/commit/cancel/
+end-composition/selected-range events and validates ranges, buffers, and stale
+revisions through the shared engine. Candidate/caret anchor geometry is
+recorded only from a bounded probe-supplied anchor or reported absent;
+`requestCursorUpdates` and system IME cursor-anchor callbacks remain outside
+this bridge. `NativeReady` means the Android classes/JNI probe succeeded and
+bridge allocation completed only, never observed composition or a real keyboard
+IME.
+
+The managed-emulator proof route adds an additive in-process Android
+composition proof that instantiates a real `EditText`/`TextView` with an
+`Editable` and an actual Android `InputConnection` from
+`onCreateInputConnection(EditorInfo)`, attaches the Sun bridge, and drives a
+bounded composition transaction through the bridge's `InputConnection` surface,
+checking real Android text/composing/selection state, mapped statuses, and
+cleanup. A Node runner/validator/schema under `scripts/ime-android/` fails
+closed on missing/malformed/partial/duplicate/failed runs, wrong checksums or
+repeat identity, false claims, missing cleanup, or a pass with null
+observations, and validates two independent emulator runs. The declared pass
+boundary, only when both validated runs pass repeat-identically with observed
+bridge/composition facts and zero-retained cleanup, is
+`android-emulator-software-tcg-sun-inputconnection-ime-bridge-in-process-composition-not-system-keyboard-not-external-ime-not-physical-device-L3`.
+The honest skip boundary when Android runtime or bridge prerequisites are
+unavailable is `android-inputconnection-ime-runtime-not-observed-on-host`, with
+an explicit fail-closed `status: skipped`, bounded reason, null observation/
+checksum, and exact stage. Both boundaries exclude system keyboard/external IME
+delivery, candidate-window UI rendering, physical-device/emulator hardware-GPU
+claims, timing, gate pass, superiority, and full mobile input parity;
+software-TCG acceleration is not physical hardware. Local Linux checks cover
+deterministic seams, portable fallback, raw mapping, validation, and cleanup
+only and honestly SKIP Android runtime; no Android emulator/JNI runtime result
+is claimed locally.
+
 ## Remaining platform routes
 
 | Platform | Route checked in | Current status |
@@ -749,7 +796,7 @@ display-server sessions must emit an explicit `SKIP:` reason.
 | Windows | IMM32/WndProc adapter, MSVC build route, deterministic seam, bounded hidden-window IMM32 probe | Partial; historical pre-final PR #36 CI run 50618941578 Windows job 156195089218 observed build/link and deterministic seams while the runtime API probe explicitly skipped (Win32 IMM32/User32 DLL unavailable to probe); PR #115 CI run 52706048665 Windows job 163116753110 at head 4b157a7e and artifact 18222721264 observed a real hidden HWND/HIMC, Sun shim attach/dispatch/mapping/disposal and zero-leak cleanup across two independent double-run invocations, with repeat-identical checksum `cb31e59a9122848c84ce17786a57e24c12146206f1047a3ae1e34137f392f6cd`; `ImmSetCompositionStringW` returned true for `é` but `ImmGetCompositionStringW(GCS_COMPSTR)` read back `""` (`0` UTF-16 units, cursor `0`) while external enumeration found current KLID `00000411` (`ImmIsIME=true`, `ImmGetIMEFileNameW=""`), `loadedImeLayoutCount=0`, and one active TSF `Microsoft IME` profile, so the run failed closed as an honest prerequisite SKIP at `windows-composition-ime`, with external present-but-no-deterministic-focus/key-injection SKIP; no Windows runtime composition, external IME/TSF session, candidate UI, physical-desktop L3, or full parity is claimed |
 | Linux | GTK3 IM context adapter, system GTK/GLib build route, deterministic seam, bounded Python GI GTK3/IBus private-session probe, bounded Sun C-shim GTK3 IM-context/IBus probe | Partial; historical pre-final PR #36 CI run 50618941578 Linux job 156195088929 observed build/link and deterministic seams while the runtime API probe explicitly skipped (GTK initialization failed: no display server or usable GTK IM context runtime available); the bounded 2026-12-30 Python GI probe observed a real GTK3 IM-context + IBus simple-engine preedit/commit/cancel transaction under Xvfb/private D-Bus (checksum `8d53c3246b76d6159c10d890b76b54c9c28cab923c41f6979949376ff9746ee7`); the bounded 2026-12-30 C-shim probe in PR CI run `52712164667` Linux job `163136865138` (artifact `18223719921`) drove the Sun C shim's own `GtkIMContext` via its probe-only context/state hooks and `moui_linux_ime_native_reset` through real X11 key events and IBus `Simple` engine in four private sessions with preedit/commit/entry changes, Escape/reset cancel without committing, mapped shim statuses, identical observations checksum `c284351f32cd6dc8e5d25835cfa40f60ae578edd9b5fd02171936e6e4323abac`, and complete cleanup; candidate UI, physical-desktop L3, external macOS/Windows sessions, mobile input parity, timing, gate pass, superiority, and full IME/GTK parity remain unobserved |
 | iOS | None | Mobile IME bridge absent |
-| Android | None | Mobile IME bridge absent |
+| Android | `moui_sun_renderer/input/ime/android` InputConnection/EditorInfo adapter, C/JNI ABI shim, Java bridge, portable native-stub fallback, additive in-process emulator composition proof Activity, Node runner/validator/schema | Partial; bounded adapter and proof seam are present; declared pass boundary `android-emulator-software-tcg-sun-inputconnection-ime-bridge-in-process-composition-not-system-keyboard-not-external-ime-not-physical-device-L3` requires two repeat-identical validated managed-emulator runs with observed bridge/composition facts and zero-retained cleanup, while the honest skip boundary `android-inputconnection-ime-runtime-not-observed-on-host` applies when Android runtime or bridge prerequisites are unavailable; local Linux Android runtime checks are honest SKIP and no Android runtime composition, system keyboard/external IME delivery, candidate-window UI, physical-device/emulator hardware-GPU claim, timing, gate pass, superiority, or full mobile parity is claimed |
 | HarmonyOS | None | Mobile IME bridge absent |
 
 The matrix, parity cells, and capability statuses remain unchanged; `inputIme`
@@ -758,4 +805,7 @@ Windows prerequisite SKIP do not promote other platforms or a full parity
 cell. Promotion of `inputIme` or any capability cell requires observed real
 platform composition evidence with the corresponding host route, input method,
 and anchor/commit behavior, not merely a compiled shim, API-only HWND/HIMC/shim
-observation, or deterministic report.
+observation, or deterministic report; the bounded Android adapter/proof route
+likewise does not claim system keyboard/external IME delivery, candidate-window
+UI, physical-device/emulator hardware-GPU, timing, gate pass, superiority, or
+full mobile input parity and keeps `inputIme` partial.
