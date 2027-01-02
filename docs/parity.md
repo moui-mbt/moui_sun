@@ -336,7 +336,21 @@ screen reader, and Linux code `2` unavailable because `atspi_init` returned 2;
 PR #37 later merged as `af2812dbe7091ba88bd418297c32b64d556a9c62` after final
 rebased head `915d74415722ac4daa990a36b8f1c1a3c9488df0` passed PR CI run
 `50794680033` and merged-main CI run `50950272739`. The evidence does not promote any parity platform
-cell. No accessibility inspector or screen-reader interaction has been
+cell. A bounded local Linux AT-SPI2 query, button-action, and live
+delivered-event observation was recorded on 2027-01-01 under Xvfb and a private
+D-Bus session across two independent double-run probe invocations (four
+sessions). A separate Atspi client registered a listener on the verified
+private accessibility bus before action, observed the deterministic probe tree,
+invoked button `click` (`Clicks the button`), and received normalized
+probe-label `object:property-change:accessible-name` and Text delete/insert
+events matching `Probe status: idle` -> `Probe status: activated` (gate count
+`2`, unrelated `0`, polling inference false); no `object:state-changed` or
+focus event was delivered. Normalized observations repeated identically with
+FNV-1a64 checksum `8419143321331506454` under boundary
+`xvfb-private-dbus-atspi2-round-trip-and-event-delivery-not-physical-desktop-not-screen-reader-certification`;
+legacy 2026-12-30 query/action-only evidence remains separate. No accessibility
+inspector or screen-reader interaction or certification, delivered
+screen-reader announcement, OS focus delivery, or physical-desktop L3 has been
 observed; announcement and focus behavior remains limited to what the desktop
 shims compiled/tested plus posted-only attempts; macOS/Windows compile/link
 results depend on their CI SDKs and emit explicit `SKIP:` reasons when
