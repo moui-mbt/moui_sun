@@ -818,15 +818,173 @@
         },
         "inputIme": {
           "status": "partial",
-          "observedAt": "2026-12-21",
-          "evidenceCheckedAt": "2026-12-21",
-          "note": "Historical pre-final PR #36 CI run 50618941578 attempt 2 at code head 3103bddf81aaa43a01165f49c6d053bf245d4fc3 observed Linux job 156195088929, macOS job 156195088591, and Windows job 156195089218 pass focused portable IME tests 20/20, pure-C host-engine checks 127/127, core proof 9/9 twice with byte-identical reports, desktop seam proof 48/48 twice across macOS/Windows/Linux with byte-identical reports, and Node IME validator/runner tests 18/18; all three desktop native bridge build/link routes passed (macOS AppKit NSTextInputClient, Windows IMM32/WndProc, Linux GTK IM context), on that pre-final tree only. The macOS fixture smoke observed required AppKit NSTextInputClient markers plus the composition visual marker under boundary behavior-evidence-not-physical-desktop-L3 with candidate UI and L3 flags false; Linux GTK and Windows IMM32 runtime probes emitted explicit SKIP reasons. PR #36 merged as 4fe0a15f074b7308f4b3d7ba056313dbadefbf6d after final head 398a16fb770d030ac69cc8f6c9ccf85e25208ae3 passed PR CI run 50629631975; merged-main CI run 50790605648 was cancelled in macOS job 156739603226 while the other five jobs passed, so final-tree cross-platform IME evidence is the PR run and merge rather than a complete merged-main run. Historical merged-main CI run 50534867927 macOS job 155929363850 observed the earlier macOS-only fixture smoke pass with NSTextInputClient markers and exit 0 under behavior-evidence-not-physical-desktop-L3, and historical pre-rebase PR #37 CI run 50657952269 macOS job 156314066970 re-observed macos_sun_ime_smoke exit 0 on pre-rebase head 0c82cbd (old base c576cfb) after PR #36 merged; that PR #37 run predates the portable IME suite and is not cross-platform IME evidence. PR #37 merged as af2812dbe7091ba88bd418297c32b64d556a9c62 after final rebased head 915d74415722ac4daa990a36b8f1c1a3c9488df0 passed PR CI run 50794680033 and merged-main CI run 50950272739, carrying the combined final-tree evidence while the recorded IME counts remain historical. Evidence remains partial: no external macOS input-method session, real Windows/Linux composition session, TSF or IBus/Gtk runtime session, candidate-window UI rendering, physical-desktop L3, or mobile IME bridge has been observed; compile/link, mapping, and deterministic seams are not runtime composition observations.",
+          "observedAt": "2027-01-02",
+          "evidenceCheckedAt": "2027-01-02",
+          "note": "Historical pre-final PR #36 CI run 50618941578 attempt 2 at code head 3103bddf81aaa43a01165f49c6d053bf245d4fc3 observed Linux job 156195088929, macOS job 156195088591, and Windows job 156195089218 pass focused portable IME tests 20/20, pure-C host-engine checks 127/127, core proof 9/9 twice with byte-identical reports, desktop seam proof 48/48 twice across macOS/Windows/Linux with byte-identical reports, and Node IME validator/runner tests 18/18; all three desktop native bridge build/link routes passed (macOS AppKit NSTextInputClient, Windows IMM32/WndProc, Linux GTK IM context), on that pre-final tree only. The macOS fixture smoke observed required AppKit NSTextInputClient markers plus the composition visual marker under boundary behavior-evidence-not-physical-desktop-L3 with candidate UI and L3 flags false; Linux GTK and Windows IMM32 runtime probes emitted explicit SKIP reasons. PR #36 merged as 4fe0a15f074b7308f4b3d7ba056313dbadefbf6d after final head 398a16fb770d030ac69cc8f6c9ccf85e25208ae3 passed PR CI run 50629631975; merged-main CI run 50790605648 was cancelled in macOS job 156739603226 while the other five jobs passed, so final-tree cross-platform IME evidence is the PR run and merge rather than a complete merged-main run. Historical merged-main CI run 50534867927 macOS job 155929363850 observed the earlier macOS-only fixture smoke pass with NSTextInputClient markers and exit 0 under behavior-evidence-not-physical-desktop-L3, and historical pre-rebase PR #37 CI run 50657952269 macOS job 156314066970 re-observed macos_sun_ime_smoke exit 0 on pre-rebase head 0c82cbd (old base c576cfb) after PR #36 merged; that PR #37 run predates the portable IME suite and is not cross-platform IME evidence. PR #37 merged as af2812dbe7091ba88bd418297c32b64d556a9c62 after final rebased head 915d74415722ac4daa990a36b8f1c1a3c9488df0 passed PR CI run 50794680033 and merged-main CI run 50950272739, carrying the combined final-tree evidence while the recorded IME counts remain historical. On 2027-01-01, fresh-base branch wzzc-dev/ios-uikit-ime-bridge-acc9bb4 at code head 0629b3e886f60a9d073a2ff1ee96a6db98083f90 passed exact-head CI run 53208989464 across all six jobs. iOS job 164773307114 compiled ios_uikit_ime.mm for arm64-apple-ios15.0-simulator against Xcode 26.6/iPhoneSimulator 26.5, excluded sun_ios_ime_unavailable.c, linked UIKit/Foundation/CoreFoundation/Objective-C runtime, preserved the existing CPU/CoreText and accessibility proofs, and validated two launch reports on iOS 26.2 runtime com.apple.CoreSimulator.SimRuntime.iOS-26-2 / iPhone 16e UDID 9BCEBB3C-0C28-41F3-AB47-A863C2F4A483. Artifact moui-sun-ios-ime-evidence ID 18429497990 carried repeat-identical passed reports (observation checksum fnv1a64:404225164164305194, repeat digest fnv1a64:15118638128340577010) observing a real UITextInput responder and Sun bridge in-process: preedit ni/nihao and yo/cancel through unmark, commit hello nihao through insertText:, marked/selected-range queries, final revision 9, caret/selection 11/[11,11], empty final preedit, shared engine platform ios-4, and firstRectForCharacterRange anchor geometry local [10,20,40,18], screen [110,70,40,18], surface [100,50,720]. Cleanup observed zero callback errors, zero retained/disposed handles, adapter created/disposed, bridge attached/detached, registry removed, bridge disposed, and candidate UI rendered false. The declared boundary is ios-hosted-simulator-sun-uikit-text-input-ime-bridge-in-process-composition-not-system-keyboard-not-external-ime-not-physical-device-L3 and the honest skip boundary is ios-uikit-text-input-ime-runtime-not-observed-on-host. Evidence remains partial: iOS has a bounded simulator in-process UIKit UITextInput bridge, Android and HarmonyOS mobile IME bridges remain absent, and system keyboard/external IME delivery, VoiceOver, candidate-window UI rendering, OS keyboard focus, physical-device L3, timing, ADR 0084 gate pass, competitor parity comparison, hardware GPU, quiet host, full mobile input parity, and release approval remain unobserved; compile/link, mapping, deterministic seams, and in-process simulator composition are not system-keyboard runtime observations.",
+          "ciRuns": {
+            "priorSixGreen": {
+              "run": 53215080233,
+              "headSha": "729b171172df0fbc5248e533accda23adad53e2a",
+              "createdAt": "2027-01-01T23:17:18Z",
+              "completedAt": "2027-01-01T23:37:41Z",
+              "conclusion": "success",
+              "jobs": {
+                "android": {
+                  "id": 164792546368,
+                  "startedAt": "2027-01-01T23:17:21Z",
+                  "completedAt": "2027-01-01T23:37:41Z",
+                  "conclusion": "success"
+                },
+                "harmonyos": {
+                  "id": 164792546260,
+                  "startedAt": "2027-01-01T23:17:21Z",
+                  "completedAt": "2027-01-01T23:19:03Z",
+                  "conclusion": "success"
+                },
+                "linux": {
+                  "id": 164792546364,
+                  "startedAt": "2027-01-01T23:17:20Z",
+                  "completedAt": "2027-01-01T23:21:57Z",
+                  "conclusion": "success"
+                },
+                "windows": {
+                  "id": 164792546373,
+                  "startedAt": "2027-01-01T23:17:21Z",
+                  "completedAt": "2027-01-01T23:22:16Z",
+                  "conclusion": "success"
+                },
+                "macos": {
+                  "id": 164792546445,
+                  "startedAt": "2027-01-01T23:17:20Z",
+                  "completedAt": "2027-01-01T23:18:45Z",
+                  "conclusion": "success"
+                },
+                "ios": {
+                  "id": 164792546072,
+                  "startedAt": "2027-01-01T23:17:24Z",
+                  "completedAt": "2027-01-01T23:25:11Z",
+                  "conclusion": "success"
+                }
+              },
+              "iosArtifacts": {
+                "imeEvidence": {
+                  "id": 18431552213,
+                  "sizeBytes": 5362,
+                  "createdAt": "2027-01-01T23:24:32Z",
+                  "apiDigest": "sha256:99ca0ee3c488b53cb7fa152b5772906bf84f3da0db18853684bb62a92d3e9844",
+                  "downloadedZipSha256": "99ca0ee3c488b53cb7fa152b5772906bf84f3da0db18853684bb62a92d3e9844",
+                  "matched": true
+                },
+                "proof": {
+                  "id": 18431327703,
+                  "sizeBytes": 3377884,
+                  "createdAt": "2027-01-01T23:24:31Z",
+                  "apiDigest": "sha256:5d07155f5eb595c7563ff594883d8e506da79b7a0b11945ee9b73177a82b1da0",
+                  "downloadedZipSha256": "5d07155f5eb595c7563ff594883d8e506da79b7a0b11945ee9b73177a82b1da0",
+                  "matched": true
+                }
+              },
+              "honestSkips": [
+                "Android managed emulator 900s software-emulation timeout",
+                "HarmonyOS OHOS_NDK_HOME unavailable",
+                "Linux GTK runtime unavailable",
+                "macOS native input-method session unavailable",
+                "Windows native runtime unavailable"
+              ]
+            },
+            "finalExactHead": {
+              "run": 53218252583,
+              "headSha": "f9459953729db1486705a4be40c34f3eade6a119",
+              "createdAt": "2027-01-01T23:45:30Z",
+              "completedAt": "2027-01-02T00:10:06Z",
+              "conclusion": "failure",
+              "sixGreen": false,
+              "jobs": {
+                "android": {
+                  "id": 164802574091,
+                  "startedAt": "2027-01-01T23:45:33Z",
+                  "completedAt": "2027-01-01T23:46:49Z",
+                  "conclusion": "failure",
+                  "failedStep": {
+                    "number": 9,
+                    "name": "Install Android NDK and platform tools",
+                    "startedAt": "2027-01-01T23:46:38Z",
+                    "completedAt": "2027-01-01T23:46:45Z",
+                    "reason": "Warning: An error occurred while preparing SDK package Android Emulator: Error on ZipFile unknown archive."
+                  }
+                },
+                "harmonyos": {
+                  "id": 164802573814,
+                  "startedAt": "2027-01-01T23:45:33Z",
+                  "completedAt": "2027-01-02T00:10:06Z",
+                  "conclusion": "success"
+                },
+                "linux": {
+                  "id": 164802573987,
+                  "startedAt": "2027-01-01T23:45:33Z",
+                  "completedAt": "2027-01-01T23:50:14Z",
+                  "conclusion": "success"
+                },
+                "windows": {
+                  "id": 164802574003,
+                  "startedAt": "2027-01-01T23:45:33Z",
+                  "completedAt": "2027-01-01T23:49:07Z",
+                  "conclusion": "success"
+                },
+                "macos": {
+                  "id": 164802574271,
+                  "startedAt": "2027-01-01T23:45:36Z",
+                  "completedAt": "2027-01-01T23:49:52Z",
+                  "conclusion": "failure",
+                  "failedStep": {
+                    "number": 29,
+                    "name": "Run macOS Sun host smokes",
+                    "startedAt": "2027-01-01T23:47:53Z",
+                    "completedAt": "2027-01-01T23:49:40Z",
+                    "reason": "MoUI macOS drag smoke focus retention failed: smoke did not complete within 95123 ms (attempts=3 active=1 primary_found=1 primary_visible=1 primary_key=1 key_granted=1 focus_losses=0 reacquisitions=0 diagnostics_suppressed=0); missing recorded frames."
+                  }
+                },
+                "ios": {
+                  "id": 164802574052,
+                  "startedAt": "2027-01-01T23:45:35Z",
+                  "completedAt": "2027-01-01T23:52:33Z",
+                  "conclusion": "success"
+                }
+              },
+              "iosArtifacts": {
+                "imeEvidence": {
+                  "id": 18433830617,
+                  "sizeBytes": 5362,
+                  "createdAt": "2027-01-01T23:51:51Z",
+                  "apiDigest": "sha256:49431f83a63d5127f2a61b617bb94de0eaebbfc44331fb1fa0475e7eca0ea82c",
+                  "downloadedZipSha256": "49431f83a63d5127f2a61b617bb94de0eaebbfc44331fb1fa0475e7eca0ea82c",
+                  "matched": true
+                },
+                "proof": {
+                  "id": 18432869563,
+                  "sizeBytes": 3377864,
+                  "createdAt": "2027-01-01T23:51:46Z",
+                  "apiDigest": "sha256:3c773408dfe356d9dca438ef73d426913f8b1a207fed87e5639696f90bed3092",
+                  "downloadedZipSha256": "3c773408dfe356d9dca438ef73d426913f8b1a207fed87e5639696f90bed3092",
+                  "matched": true
+                }
+              },
+              "honestSkips": [
+                "HarmonyOS OHOS_NDK_HOME unset; no OHOS build observed",
+                "Linux native IME probe unavailable: no display server or usable GTK IM-context runtime",
+                "macOS native IME unavailable: no input-method session/composition observed; external AppKit probe could not activate window/key responder/NSTextInputContext",
+                "Windows native IMM32/User32 system DLL unavailable; active TSF Microsoft IME has no legacy IMM32 module and external focus/key injection unavailable"
+              ],
+              "codeDifferenceFromPriorHead": "Only removal of trailing blank lines in six scripts/ime-ios/*.mjs files."
+            }
+          },
           "evidence": [
             "sun-ime-core",
             "sun-ime-hosts",
             "sun-ime-desktop-routes",
             "sun-ime-macos-smoke",
-            "sun-ime-smoke"
+            "sun-ime-smoke",
+            "sun-ime-ios-bridge"
           ]
         },
         "imageLoading": {
@@ -1685,6 +1843,19 @@
       "testCount": "all three desktop build/link routes passed; pure-C host-engine checks 127/127; Node IME validator/runner tests 18/18",
       "boundary": "compile-link-and-deterministic-host-engine-not-native-ime-session-composition-or-candidate-ui",
       "supports": "Historical pre-final PR #36 CI run 50618941578 attempt 2 at code head 3103bddf81aaa43a01165f49c6d053bf245d4fc3 observed macOS AppKit NSTextInputClient linking system AppKit/Foundation/objc/c++/c++abi, Linux GTK IM context linking system gtk+-3.0/glib-2.0/m/pthread, and Windows IMM32/WndProc linking system Imm32.lib/User32.lib/Kernel32.lib. PR #36 later merged as 4fe0a15f074b7308f4b3d7ba056313dbadefbf6d after final head 398a16fb770d030ac69cc8f6c9ccf85e25208ae3 passed PR CI run 50629631975; merged-main CI run 50790605648 was cancelled in macOS job 156739603226 while five jobs passed. Native probes emitted explicit SKIP reasons under native-api-probe-only-not-input-method-session-composition-or-candidate-ui-rendering-or-physical-desktop-L3; compile/link and deterministic seams are not runtime composition observations."
+    },
+    "sun-ime-ios-bridge": {
+      "sourceKind": "local",
+      "path": "scripts/ime-ios/validate-report.mjs",
+      "command": "node --test scripts/ime-ios/validate-report.test.mjs scripts/ime-ios/run-simulator-evidence.test.mjs",
+      "test": "strict fail-closed validation and collection of two independent iOS simulator UITextInput IME reports",
+      "observedAt": "2027-01-02",
+      "commit": "f9459953729db1486705a4be40c34f3eade6a119",
+      "ciRun": 53218252583,
+      "ciJob": 164802574052,
+      "testCount": "final-head iOS CI job: validator/runner 44/44; preserved MoonBit proof tests 29/29; iOS/host-engine/IME-host tests 17/17; two simulator launch reports status=0",
+      "boundary": "ios-hosted-simulator-sun-uikit-text-input-ime-bridge-in-process-composition-not-system-keyboard-not-external-ime-not-physical-device-L3",
+      "supports": "Fresh-base branch wzzc-dev/ios-uikit-ime-bridge-acc9bb4 at code head 729b171172df0fbc5248e533accda23adad53e2a produced prior PR #188 CI run 53215080233, which passed all six jobs; Android 164792546368, HarmonyOS 164792546260, Linux 164792546364, Windows 164792546373, macOS 164792546445, and iOS 164792546072 passed. Its iOS moui-sun-ios-ime-evidence artifact ID 18431552213 had API and downloaded-zip SHA-256 sha256:99ca0ee3c488b53cb7fa152b5772906bf84f3da0db18853684bb62a92d3e9844, and moui-sun-ios-proof ID 18431327703 matched sha256:5d07155f5eb595c7563ff594883d8e506da79b7a0b11945ee9b73177a82b1da0. Final exact-head run 53218252583 at head f9459953729db1486705a4be40c34f3eade6a119 completed with overall conclusion failure and is not six-green: iOS 164802574052, HarmonyOS 164802573814, Linux 164802573987, and Windows 164802574003 passed; Android 164802574091 failed at step 9 SDK preparation because preparing Android Emulator hit Error on ZipFile unknown archive; macOS 164802574271 failed at step 29 Run macOS Sun host smokes because the pre-existing drag smoke reported focus-retention failure after 95123 ms. Final iOS moui-sun-ios-ime-evidence ID 18433830617 had API and downloaded-zip SHA-256 sha256:49431f83a63d5127f2a61b617bb94de0eaebbfc44331fb1fa0475e7eca0ea82c, and moui-sun-ios-proof ID 18432869563 matched sha256:3c773408dfe356d9dca438ef73d426913f8b1a207fed87e5639696f90bed3092. Both iOS runs compiled ios_uikit_ime.mm for arm64-apple-ios15.0-simulator with Xcode 26.6/iPhoneSimulator 26.5, excluded sun_ios_ime_unavailable.c, preserved CPU/CoreText and accessibility proofs, and validated two launch reports status=0 on CoreSimulator runtime com.apple.CoreSimulator.SimRuntime.iOS-26-2 / iPhone 16e UDID 9BCEBB3C-0C28-41F3-AB47-A863C2F4A483. Reports repeat identically with observation checksum fnv1a64:404225164164305194, repeat digest fnv1a64:15118638128340577010, raw/finalized SHA-256 765e9697508b9a62a01941c5534ee746117bdda922e555f17f785f60f9b02e36, and canonical SHA-256 67d3842e7d5391597dbda05fde19268be1aca2ae43c0461afe73094818720818. The in-process responder/bridge proof retained preedit ni/nihao and yo cancel, commit hello nihao through insertText:, marked/selected-range queries, final revision 9, caret/selection 11/[11,11], shared engine ios-4, and firstRectForCharacterRange anchor geometry; cleanup recorded zero callback errors, zero retained/disposed handles, adapter created/disposed, bridge attached/detached, registry removed, bridge disposed, and candidate UI rendered false. Explicit SKIPs covered unavailable HarmonyOS build toolchain, Linux GTK IM-context runtime, macOS native/external input-method prerequisites, and Windows native IMM32/TSF prerequisites; Android infrastructure failure produced no runtime evidence. The code difference from 729b171 to f945995 was only trailing-blank-line removal in six scripts/ime-ios/*.mjs files. PR #188 remains open and unmerged with no rerun/cancel/force-push/revert. The honest skip boundary is ios-uikit-text-input-ime-runtime-not-observed-on-host. This is bounded hosted-simulator in-process protocol composition only, not system keyboard or external IME delivery, candidate-window UI rendering, VoiceOver, OS keyboard focus, physical-device L3, timing, ADR 0084 gate pass, competitor parity/superiority, hardware GPU, quiet host, full mobile input parity, or release approval."
     },
     "sun-ime-macos-smoke": {
       "sourceKind": "local",

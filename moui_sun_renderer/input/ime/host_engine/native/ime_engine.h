@@ -16,6 +16,7 @@ extern "C" {
 #define MOUI_IME_PLATFORM_MACOS 1
 #define MOUI_IME_PLATFORM_WINDOWS 2
 #define MOUI_IME_PLATFORM_LINUX 3
+#define MOUI_IME_PLATFORM_IOS 4
 
 /* Normalized status codes returned across the C ABI. */
 #define MOUI_IME_OK 0
@@ -66,6 +67,18 @@ extern "C" {
 #define MOUI_IME_MACOS_RAW_SELECTED_RANGE 204
 #define MOUI_IME_MACOS_RAW_MARKED_RANGE 205
 #define MOUI_IME_MACOS_RAW_FIRST_RECT 206
+
+/*
+ * Raw iOS UITextInput responder callback identifiers. The bounded adapter
+ * maps each UIKit protocol callback into one normalized event before
+ * validation.
+ */
+#define MOUI_IME_IOS_RAW_SET_MARKED_TEXT 301
+#define MOUI_IME_IOS_RAW_UNMARK_TEXT 302
+#define MOUI_IME_IOS_RAW_INSERT_TEXT 303
+#define MOUI_IME_IOS_RAW_SELECTED_RANGE 304
+#define MOUI_IME_IOS_RAW_MARKED_RANGE 305
+#define MOUI_IME_IOS_RAW_FIRST_RECT 306
 
 /*
  * Win32 IMM32 message/flag constants. The values match the Windows SDK imm.h

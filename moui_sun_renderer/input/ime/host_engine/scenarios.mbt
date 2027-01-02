@@ -586,7 +586,7 @@ fn scenario_raw_codes(
       windows_imr_candidatewindow(),
       0,
     )
-  } else {
+  } else if platform == linux_platform_code() {
     (
       linux_raw_preedit_start(),
       linux_raw_preedit_changed(),
@@ -599,6 +599,21 @@ fn scenario_raw_codes(
       0,
       0,
     )
+  } else if platform == ios_platform_code() {
+    (
+      ios_raw_marked_range(),
+      ios_raw_set_marked_text(),
+      0,
+      ios_raw_unmark_text(),
+      0,
+      ios_raw_insert_text(),
+      0,
+      ios_raw_first_rect(),
+      0,
+      0,
+    )
+  } else {
+    (0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
   }
 }
 

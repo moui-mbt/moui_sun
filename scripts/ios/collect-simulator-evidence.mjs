@@ -26,6 +26,7 @@ import {
   validateIosA11yReport,
 } from "../../tools/validate-ios-a11y-report.mjs";
 import { validateIosRouteReport } from "../../tools/validate-ios-route-report.mjs";
+import { validateIosImeReport } from "../ime-ios/validate-report.mjs";
 
 export const IOS_SIMULATOR_EVIDENCE_FILES = [
   {
@@ -42,6 +43,11 @@ export const IOS_SIMULATOR_EVIDENCE_FILES = [
     label: "accessibility",
     documentName: "ios-a11y.json",
     artifactStem: "a11y",
+  },
+  {
+    label: "IME bridge",
+    documentName: "ios-ime.json",
+    artifactStem: "ios-ime",
   },
 ];
 
@@ -341,10 +347,41 @@ function classifyAccessibility(bytes, text) {
   return { state: report.status, reportStatus: report.status };
 }
 
+function classifyIme(bytes, text) {
+  let report;
+  try {
+    report = JSON.parse(text);
+  } catch (error) {
+    return {
+      state: "malformed",
+      reason: `IME report is not valid JSON: ${error.message}`,
+    };
+  }
+  if (report?.status === "failed") {
+    return {
+      state: "non-pass",
+      reportStatus: report.status,
+      reason: `IME report status is failed${report.reason ? `: ${report.reason}` : ""}`,
+    };
+  }
+  const validation = validateIosImeReport(report, text);
+  if (validation.errors.length > 0) {
+    return {
+      state: "malformed",
+      reportStatus: report?.status,
+      reason: `IME report failed strict validation: ${validation.errors.join("; ")}`,
+    };
+  }
+  return { state: report.status, reportStatus: report.status };
+}
+
 function classifyReport(documentName, bytes, text) {
   if (documentName === "ios-proof.json") return classifyProof(bytes, text);
   if (documentName === "ios-capabilities.json") return classifyCapability(bytes, text);
-  return classifyAccessibility(bytes, text);
+  if (documentName === "ios-a11y.json") {
+    return classifyAccessibility(bytes, text);
+  }
+  return classifyIme(bytes, text);
 }
 
 function validateOptions(options) {

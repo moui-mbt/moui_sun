@@ -110,7 +110,7 @@ The current executable evidence routes are:
 | macOS | `sun_cpu` fallback; internal `sun_metal` when a compatible native surface and Metal probe succeed, else internal Vulkan when its probe succeeds | Native CI and macOS host-smoke behavior evidence; fresh PR #150 CI run `53067211883` (terminal `success`, macOS job `164326019810`, artifact `18372098646`, probe head `b2d3613`, fresh base `acc9bb4`) observed bounded Metal GPU-command timing twice on hosted `macos-latest` (`Apple Paravirtual device`, registryID `4294967697`, OS `26.7.3` build `25G342`, Xcode `26.6`, Metal SDK `26.5`) for all six shared scenes with repeat-identical correctness hashes/non-clear pixels, real command-buffer GPU timestamps, separate CPU-submit timings, complete cleanup, and explicit `present-latency-unobserved`, under `macos-hosted-runner-metal-gpu-timestamp-present-latency-not-physical-hardware-not-physical-desktop-L3`; this does not establish physical GPU hardware or physical-desktop L3 |
 | Windows | `sun_cpu` through the MoUI host CPU-present target; internal D3D12 first when its probe succeeds, then internal Vulkan and GLES through portable paths. D3D12 has legacy offscreen proof and a hidden-Win32-HWND DXGI swapchain route: historical pre-rebase PR #37 CI run `50657952269` (Windows job `156314066876`, code commit `0c82cbd` on old base `c576cfb`) observed hidden-HWND WARP presentation twice under boundary `hidden-hwnd-warp-not-physical-desktop-L3` with WARP `Microsoft Basic Render Driver`, 4 presented frames, readback/repeat checksum `6107042109939097997`, and resize `40x24` checksum `16119681303077079437` on that pre-rebase tree only. Historical merged-main CI run `50534867927` (job `155929363640`, commit `f3d0b75`) observed repeat-identical checksums for the 11 accepted shared offscreen fill/clip/transform/opacity/proof-only texture scenes matching GLES, while five stroke fixtures gate-rejected to CPU; historical pre-rebase PR #37 CI run `50657952269` Windows job `156314066876` (code commit `0c82cbd` on old base `c576cfb`) also re-observed the offscreen WARP smoke pass with legacy checksum `17774717492367158877`, the same 11 accepted shared scenes repeat-identical matching GLES, and five strokes `gate-rejected-cpu-fallback` on that pre-rebase tree only; current-tree PR CI run `53075719699` (Windows job `164353507489`, head `60653ca`, artifact `moui-sun-windows-behavior-evidence` id `18375187807`, 17004 bytes) observed D3D12 package `26/26`, D3D12 smoke `2/2`, and all 19 shared fixtures passed repeat-identically including the five strokes with exact Vulkan/GLES checksum and non-clear equality on `Microsoft Basic Render Driver` WARP under `offscreen-warp-not-physical-desktop-L3`; Windows Vulkan/GLES runtime device probes remain unobserved and emitted exact loader SKIPs (`SKIP: MoUI Vulkan whitebox skipped: Vulkan loader missing`, `SKIP: MoUI Vulkan proof skipped: Vulkan loader not found`, `SKIP: MoUI GLES whitebox skipped: GLES loader missing: system EGL/GLES backend is not compiled for this host`, `SKIP: MoUI GLES proof skipped: GLES loader not found`), while unavailable hosts report explicit SKIP with stage diagnostics. PR #37 later merged as `af2812dbe7091ba88bd418297c32b64d556a9c62` after final rebased head `915d74415722ac4daa990a36b8f1c1a3c9488df0` passed PR CI run `50794680033` and merged-main CI run `50950272739` | Native CI plus D3D12 offscreen WARP/hardware and hidden-HWND WARP virtual-window behavior evidence or explicit SKIP; not physical-desktop L3 or physical GPU hardware |
 | Linux | `sun_cpu` through the MoUI host CPU-present target; internal Vulkan then GLES render their supported visual subsets offscreen and through virtual X11 windows when probes succeed, with one-shot CPU fallback. Both share the backend-neutral feature/texture proof contract. Historical pre-rebase PR #37 CI run `50657952269` (Linux job `156314066959`, code commit `0c82cbd` on old base `c576cfb`) observed Vulkan and GLES offscreen smoke passes (legacy checksums `6107042109939097997` and `13094778244054615789`, each with 16 repeat-identical features), plus Vulkan X11 swapchain and GLES EGL X11 window-surface presentation twice under Xvfb (`:99`, screen `320x240x24`) on Mesa llvmpipe, with 4 frames, readback/repeat checksum `6107042109939097997`, resize checksum `16119681303077079437`, and repeat-identical reports under `xvfb-llvmpipe-virtual-window-not-physical-desktop-L3` on that pre-rebase tree only. PR #37 later merged as `af2812dbe7091ba88bd418297c32b64d556a9c62` after final rebased head `915d74415722ac4daa990a36b8f1c1a3c9488df0` passed PR CI run `50794680033` and merged-main CI run `50950272739` | Native CI plus llvmpipe offscreen and Xvfb virtual-window proof behavior evidence; not physical-desktop L3 or physical GPU hardware |
-| iOS | `IosHostSurface` CPU present route plus the shared CoreText bridge; `scripts/ios/run-simulator-proof.sh` runs the route proof and 17 deterministic CPU/CoreText capability scenes twice | `supported` at route level; historical pre-final PR #34 head `04670be17987e01455f2096e612402967f05bcf1` CI run `50600083489` (attempt 1 cancelled overall; iOS job `156132794316` passed) observed Xcode 26.6 / iPhoneSimulator 26.5 compiling `arm64-apple-ios15.0-simulator`, the route proof on `iOS 26.2` / `iPhone 16e` with checksum `2412021406753178770` and CoreText status `0`, and a repeat-identical capability report mapping 13 iOS cells `supported` and 4 bounded `partial` cells (`Clip`, `TextShaping`, `EmojiText`, `AsyncImage`) under boundary `ios-simulator-cpu-coretext-not-physical-device-L3` on that pre-final tree only; historical pre-rebase PR #37 CI run `50657952269` (job `156314066661`, code commit `0c82cbd` on old base `c576cfb`) observed combined native tests `16/16` but emitted `SKIP: CoreSimulator has no available devices; install an iOS simulator runtime in Xcode` on that pre-rebase tree only. PR #34 later merged as `363e6096d1412bf27e5889ae21bd4c1f6c88aacc` after final head `9a1df22e1ed1faa12677483b875ac92adae90c87` passed PR CI run `50604487556` and merged-main CI run `50606046050`; PR #37 later merged as `af2812dbe7091ba88bd418297c32b64d556a9c62` after final rebased head `915d74415722ac4daa990a36b8f1c1a3c9488df0` passed PR CI run `50794680033` and merged-main CI run `50950272739`; not physical-device L3 or an iOS Metal backend |
+| iOS | `IosHostSurface` CPU present route plus the shared CoreText bridge; `scripts/ios/run-simulator-proof.sh` runs the route proof and 17 deterministic CPU/CoreText capability scenes twice. The bounded iOS UIKit `UITextInput` adapter, Objective-C++ bridge, portable unavailable stub, and `scripts/ime-ios/` runner/validator route add an in-process simulator composition proof over shared host-engine platform code `4`. | `supported` at route level; historical pre-final PR #34 head `04670be17987e01455f2096e612402967f05bcf1` CI run `50600083489` (attempt 1 cancelled overall; iOS job `156132794316` passed) observed Xcode 26.6 / iPhoneSimulator 26.5 compiling `arm64-apple-ios15.0-simulator`, the route proof on `iOS 26.2` / `iPhone 16e` with checksum `2412021406753178770` and CoreText status `0`, and a repeat-identical capability report mapping 13 iOS cells `supported` and 4 bounded `partial` cells (`Clip`, `TextShaping`, `EmojiText`, `AsyncImage`) under boundary `ios-simulator-cpu-coretext-not-physical-device-L3` on that pre-final tree only; historical pre-rebase PR #37 CI run `50657952269` (job `156314066661`, code commit `0c82cbd` on old base `c576cfb`) observed combined native tests `16/16` but emitted `SKIP: CoreSimulator has no available devices; install an iOS simulator runtime in Xcode` on that pre-rebase tree only. PR #34 later merged as `363e6096d1412bf27e5889ae21bd4c1f6c88aacc` after final head `9a1df22e1ed1faa12677483b875ac92adae90c87` passed PR CI run `50604487556` and merged-main CI run `50606046050`; PR #37 later merged as `af2812dbe7091ba88bd418297c32b64d556a9c62` after final rebased head `915d74415722ac4daa990a36b8f1c1a3c9488df0` passed PR CI run `50794680033` and merged-main CI run `50950272739`. PR #188 code-head CI run `53208989464` iOS job `164773307114` at head `0629b3e886f60a9d073a2ff1ee96a6db98083f90` observed the bounded UIKit `UITextInput` bridge object included in the simulator archive, the portable stub excluded, and two repeat-identical in-process composition runs with zero retained handles, objects, and callback/cleanup errors under pass boundary `ios-hosted-simulator-sun-uikit-text-input-ime-bridge-in-process-composition-not-system-keyboard-not-external-ime-not-physical-device-L3`; this is not physical-device L3, an iOS Metal backend, system keyboard/external IME delivery, candidate-window UI, VoiceOver, OS keyboard focus, or full mobile input parity |
 | Android | `AndroidHostSurface` CPU present route plus the JNI `android.text` bridge and managed-emulator Activity/JNI harness; `scripts/android/build.sh` builds both ABIs and compiles/links the internal GLES native object against system EGL/GLESv2; `scripts/android/build-proof-apk.sh` builds and verifies the x86_64 proof APK; GLES host-simulated smoke is labeled `offscreen-gles-android-host-sim` | `partial`; historical pre-rebase PR #37 CI run `50657952269` (job `156314067014`, code commit `0c82cbd` on old base `c576cfb`) observed host tests `1024/1024`, GLES package `12/12`, presentation whitebox `11/11` on the host-simulated/compile-only route, both NDK ABI compiles, the host JVM/JNI checksum `2412021406753178770`, and a verified APK (SHA-256 `51d859d4675bcabb0ab3d5ee6d9a7fb2e7734bec957f4a0dcacb5c0c9c32ca5f`) on that pre-rebase tree only, but the managed-emulator run emitted `SKIP: /dev/kvm exists but is not readable/writable by runner; KVM acceleration is unavailable to this host user` under `emulator-route-level-not-physical-device-L3`, so runtime presentation/text and per-capability cells remain unobserved/`unknown`; PR #37 later merged as `af2812dbe7091ba88bd418297c32b64d556a9c62` after final rebased head `915d74415722ac4daa990a36b8f1c1a3c9488df0` passed PR CI run `50794680033` and merged-main CI run `50950272739` |
 | HarmonyOS | `HarmonyOsHostSurface` source-only CPU/ArkUI route plus the typed ArkGraphics2D text bridge | `partial`; historical pre-rebase PR #37 CI run `50657952269` (job `156314066976`, code commit `0c82cbd` on old base `c576cfb`) observed host tests `9/9` twice and portable shim/RGBA/text/shared smoke checks pass on that pre-rebase tree only, but the OHOS build emitted `SKIP: OHOS_NDK_HOME is not set; the HarmonyOS NDK/DevEco toolchain is unavailable on this host (SKIP: no OHOS build observed)` and `runtimeObserved` remained false, so no OHOS build/link or device/emulator runtime proof has been observed and per-capability cells stay `unknown`; PR #37 later merged as `af2812dbe7091ba88bd418297c32b64d556a9c62` after final rebased head `915d74415722ac4daa990a36b8f1c1a3c9488df0` passed PR CI run `50794680033` and merged-main CI run `50950272739` |
 
@@ -600,15 +600,16 @@ consecutive compositions, empty preedit, caret/selection inside and around
 preedit, grapheme and bidi-edge snapping, anchor absence/invalid/present,
 invalid transitions and limits, serialization, and revisioned diffs.
 
-On top of that core, checked-in desktop adapter packages add macOS
-Objective-C++ `NSTextInputClient`, Windows C++ IMM32/WndProc, and Linux C GTK3
-IM context shims over a shared deterministic pure-C host engine. Each package
-has a native shim, portable unavailable fallback, typed availability probe,
-build route, and deterministic seams; `tests/ime_hosts` exercises the bridge
-contract and dispose/idempotence, while `tests/ime_hosts_proof` writes a
-byte-stable 48-check report across macOS, Windows, and Linux seams. Only system
-OS APIs and SDK headers are used; no vendored SDK, downloaded binary, MoUI
-source copy, Skia, or third-party IME/input wrapper is added.
+On top of that core, checked-in host adapter packages add macOS Objective-C++
+`NSTextInputClient`, Windows C++ IMM32/WndProc, Linux C GTK3 IM context, and a
+bounded iOS Objective-C++ UIKit `UITextInput` shim over the same deterministic
+pure-C host engine. Each package has a native shim or bridge, portable
+unavailable fallback, typed availability probe, build route, and deterministic
+seams; `tests/ime_hosts` exercises the shared bridge contract and
+dispose/idempotence, while `tests/ime_hosts_proof` remains the byte-stable
+48-check desktop seam report across macOS, Windows, and Linux. Only system OS
+APIs and SDK headers are used; no vendored SDK, downloaded binary, MoUI source
+copy, Skia, or third-party IME/input wrapper is added.
 
 Historical pre-final PR #36 CI run
 [`50618941578`](https://github.com/moui-mbt/moui_sun/actions/runs/50618941578)
@@ -646,15 +647,109 @@ boundary
 and are not runtime composition observations. No external macOS input-method
 session, real Windows or Linux composition session, TSF composition path,
 IBus/Gtk runtime session, candidate-window UI rendering, physical-desktop L3,
-or iOS/Android/HarmonyOS IME bridge has been observed. This evidence does not
+or Android/HarmonyOS mobile IME bridge was observed in that historical run. The
+later bounded iOS in-process UIKit `UITextInput` simulator observation is
+recorded below and does not claim a system keyboard or external input-method
+session. This evidence does not
 promote `inputIme` or any parity platform cell; the matrix and scorecard keep
 `inputIme` `partial` and all 17 parity capability cells unchanged.
+
+An earlier pre-final PR #188 CI run `53208989464` iOS job `164773307114`
+at code head `0629b3e886f60a9d073a2ff1ee96a6db98083f90` compiled the Objective-C++
+UIKit bridge for `arm64-apple-ios15.0-simulator` with Xcode `26.6` and
+iPhoneSimulator `26.5` SDK, recorded the bridge object in the simulator archive,
+excluded the portable stub object, and validated two repeat-identical
+in-process simulator runs on `com.apple.CoreSimulator.SimRuntime.iOS-26-2` /
+`iPhone 16e` (`UDID 9BCEBB3C-0C28-41F3-AB47-A863C2F4A483`, iOS `26.2`). A real
+`MouiSunIosImeProofResponder` conforming to `UITextInput` exercised start,
+preedit updates `ni`/`nihao`, candidate-anchor and geometry queries, commit
+`hello nihao` via `insertText:`, a second preedit `yo`, cancel/unmark through
+the shared host engine, and selected-range queries. The report recorded
+composition final revision `9`, caret `11`, selection `[11,11]`, final preedit
+`""`, inactive composition, cancel of the second preedit, mapped callback status
+`0` across nine steps, callback error count `0`, adapter created/disposed, bridge
+attached/detached, zero retained/disposed handles and retained bridge/responder
+objects, registry removal, and shared engine
+`pure-c-ime-host-engine-platform-ios-4`. The candidate anchor came from
+`UITextInput.firstRectForCharacterRange`, with local rect `[10,20,40,18]`,
+screen rect `[110,70,40,18]`, surface `[100,50,720]`, and candidate UI not
+rendered. Two runs had observation checksum
+`fnv1a64:404225164164305194`, repeat digest
+`fnv1a64:15118638128340577010`, byte-identical raw/finalized SHA-256
+`765e9697508b9a62a01941c5534ee746117bdda922e555f17f785f60f9b02e36`, and
+canonical SHA-256
+`67d3842e7d5391597dbda05fde19268be1aca2ae43c0461afe73094818720818`.
+The passed artifact `moui-sun-ios-ime-evidence` ID `18429497990` had size `5362`
+bytes and API/downloaded-zip SHA-256
+`b1096f0d7816b9ca5b4b85e6e52c6536e31f9ac6cdc0e64c074b403764debbfc`.
+The pass boundary is
+`ios-hosted-simulator-sun-uikit-text-input-ime-bridge-in-process-composition-not-system-keyboard-not-external-ime-not-physical-device-L3`;
+the honest fail-closed skip branch uses
+`ios-uikit-text-input-ime-runtime-not-observed-on-host` with `status: skipped`,
+a bounded reason, and null observation/checksum when UIKit runtime or bridge
+prerequisites are unavailable. Existing CPU/CoreText route checksum
+`2412021406753178770`/CoreText status `0`, the 17-capability report, and UIKit
+accessibility proof remained passing. This is bounded in-process simulator
+protocol composition only, not system keyboard/external IME delivery,
+candidate-window UI rendering, VoiceOver, OS keyboard focus, physical-device
+L3, timing, ADR 0084 gate pass, full mobile input parity, competitor
+parity/superiority, hardware GPU, quiet host, or release approval. Android and
+HarmonyOS mobile IME bridges remain absent.
+
+Two later fresh-base PR #188 runs record the final delivery state honestly. Run
+`53215080233` at head `729b171172df0fbc5248e533accda23adad53e2a` (created
+`2027-01-01T23:17:18Z`, completed `2027-01-01T23:37:41Z`) was six-green:
+Android job `164792546368`, HarmonyOS job `164792546260`, Linux job
+`164792546364`, Windows job `164792546373`, macOS job `164792546445`, and iOS
+job `164792546072` all passed. Its iOS `moui-sun-ios-ime-evidence` artifact ID
+`18431552213` (size `5362` bytes) had API and downloaded-zip SHA-256
+`sha256:99ca0ee3c488b53cb7fa152b5772906bf84f3da0db18853684bb62a92d3e9844`;
+`moui-sun-ios-proof` artifact ID `18431327703` (size `3377884` bytes) matched
+`sha256:5d07155f5eb595c7563ff594883d8e506da79b7a0b11945ee9b73177a82b1da0`.
+The iOS build, runtime, two launch statuses `0`, composition/anchor facts,
+observation checksum `fnv1a64:404225164164305194`, repeat digest
+`fnv1a64:15118638128340577010`, zero-retained cleanup, and preserved
+CPU/CoreText, capability, and accessibility outputs were identical to the
+earlier proof. Explicit SKIPs included the Android managed-emulator `900s`
+software-emulation timeout, HarmonyOS `OHOS_NDK_HOME` unavailable, Linux GTK
+runtime unavailable, macOS input-method session unavailable, and Windows
+native runtime unavailable.
+
+Final exact-head run `53218252583` at head
+`f9459953729db1486705a4be40c34f3eade6a119` (created
+`2027-01-01T23:45:30Z`, completed `2027-01-02T00:10:06Z`) concluded `failure`
+and is not six-green. iOS job `164802574052` (`23:45:35Z`-`23:52:33Z`),
+HarmonyOS job `164802573814` (`23:45:33Z`-`00:10:06Z`), Linux job
+`164802573987` (`23:45:33Z`-`23:50:14Z`), and Windows job `164802574003`
+(`23:45:33Z`-`23:49:07Z`) passed. Android job `164802574091` failed
+(`23:45:33Z`-`23:46:49Z`) at step 9 `Install Android NDK and platform tools`
+because preparing SDK package Android Emulator hit `Error on ZipFile unknown
+archive`; macOS job `164802574271` failed (`23:45:36Z`-`23:49:52Z`) at step 29
+`Run macOS Sun host smokes` because the pre-existing drag smoke reported
+`MoUI macOS drag smoke focus retention failed` after `95123 ms`; the other
+macOS smoke checks passed. The final-head iOS job still produced identical
+build, runtime, composition, anchor, checksum, repeat, cleanup, and preserved
+proof facts. Its `moui-sun-ios-ime-evidence` artifact ID `18433830617` (size
+`5362` bytes) had API/downloaded-zip SHA-256
+`sha256:49431f83a63d5127f2a61b617bb94de0eaebbfc44331fb1fa0475e7eca0ea82c`;
+`moui-sun-ios-proof` artifact ID `18432869563` (size `3377864` bytes) matched
+`sha256:3c773408dfe356d9dca438ef73d426913f8b1a207fed87e5639696f90bed3092`.
+Its explicit non-iOS SKIPs covered HarmonyOS build toolchain availability,
+Linux GTK IM-context runtime, macOS native/external input-method prerequisites,
+and Windows native IMM32/TSF prerequisites. The code difference from
+`729b171` to `f945995` was only trailing-blank-line removal in six
+`scripts/ime-ios/*.mjs` files. PR #188 remains open and unmerged; no rerun,
+cancel, force-push, or revert was issued. The bounded iOS result stays
+in-process simulator protocol composition only, Android/HarmonyOS mobile IME
+bridges remain absent, accessibility and `inputImage` stay partial,
+`inputIme` stays partial, and all 17 parity capability cells remain unchanged.
 
 ```sh
 moon test moui_sun_renderer/input/ime/host_engine \
   moui_sun_renderer/input/ime/macos \
   moui_sun_renderer/input/ime/windows \
   moui_sun_renderer/input/ime/linux \
+  moui_sun_renderer/input/ime/ios \
   tests/ime_core tests/ime_hosts --target native
 moon run tests/ime_proof --target native -- --out artifacts/ime
 moon run tests/ime_proof --target native -- --out artifacts/ime-repeat
@@ -666,6 +761,9 @@ node scripts/ime-desktop/validate-report.mjs artifacts/ime/report.json
 node scripts/ime-desktop/validate-report.mjs artifacts/ime-hosts/report.json
 bash scripts/ime-desktop/build.sh
 node --test scripts/ime-desktop/validate-report.test.mjs scripts/ime-desktop/run-macos-smoke.test.mjs
+node --test scripts/ime-ios/validate-report.test.mjs scripts/ime-ios/run-simulator-evidence.test.mjs
+bash scripts/ios/run-simulator-proof.sh
+node scripts/ime-ios/validate-report.mjs artifacts/ios/ime/ios-ime.json
 ```
 
 See [ime.md](ime.md) for the model, limits, host contract, desktop adapter
@@ -1889,8 +1987,9 @@ physical-desktop, or physical-device L3 certification.
 The Linux, macOS, and Windows jobs also run bounded IME steps: focused MoonBit
 core/seam tests, a pure-C host-engine test, two byte-identical core proof runs,
 two byte-identical desktop seam proof runs, native bridge compile/link steps,
-and report validation; the Linux job also runs the Node IME validator and
-runner tests. Native bridge routes emit explicit SKIP reports when their OS SDK
+and report validation; the Linux job also runs the portable iOS adapter seam
+tests and the Node IME validator and runner tests. Native bridge routes emit
+explicit SKIP reports when their OS SDK
 is unavailable, and runtime API probes always start at SKIP unless a real
 input-method session is observed. The macOS job runs the existing
 `tests/macos_sun_ime_smoke` fixture through a strict wrapper that passes only
@@ -1910,6 +2009,14 @@ runtime observation or promotes `inputIme`/any parity cell. PR #36 later merged
 in commit `4fe0a15` after final PR head `398a16f` passed PR CI run
 `50629631975`; merged-main CI run `50790605648` was cancelled in macOS job
 `156739603226` while the other five jobs passed.
+The iOS simulator job also runs the bounded UIKit `UITextInput` bridge build,
+Node runner/validator tests, the existing CPU/CoreText and accessibility proofs,
+and two in-process simulator IME proof runs; it requires repeat-identical
+validated reports and uploads `moui-sun-ios-ime-evidence`. An earlier pre-final
+PR #188 CI run `53208989464` iOS job `164773307114` at head
+`0629b3e886f60a9d073a2ff1ee96a6db98083f90` recorded those checks passing under
+the bounded pass boundary above, while local Linux does not claim an Xcode,
+Objective-C++, UIKit, or simulator proof.
 The macOS and Windows jobs keep their existing Sun test and golden coverage.
 The Linux and Windows jobs run `moui_sun_renderer/gpu_presentation` contract
 tests; the Linux job also runs the Node GPU presentation report validator tests

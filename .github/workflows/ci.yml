@@ -320,6 +320,15 @@ jobs:
         timeout-minutes: 5
         run: moon test moui_sun_renderer/input/ime/host_engine moui_sun_renderer/input/ime/macos moui_sun_renderer/input/ime/windows moui_sun_renderer/input/ime/linux tests/ime_core tests/ime_hosts --target native
 
+      - name: Test iOS UITextInput portable seam and evidence tooling
+        shell: bash
+        timeout-minutes: 5
+        run: |
+          moon test moui_sun_renderer/input/ime/ios \
+            moui_sun_renderer/input/ime/host_engine \
+            tests/ime_hosts --target native
+          node --test scripts/ime-ios/validate-report.test.mjs scripts/ime-ios/run-simulator-evidence.test.mjs
+
       - name: Build Linux GTK IME bridge and run deterministic host-engine test
         shell: bash
         timeout-minutes: 5
@@ -1394,6 +1403,8 @@ jobs:
         run: |
           node --test \
             scripts/ios/collect-simulator-evidence.test.mjs \
+            scripts/ime-ios/validate-report.test.mjs \
+            scripts/ime-ios/run-simulator-evidence.test.mjs \
             tools/validate-ios-a11y-report.test.mjs \
             tools/validate-ios-route-report.test.mjs \
             tools/validate-ios-capability-report.test.mjs
@@ -1417,6 +1428,9 @@ jobs:
         run: |
           moon fmt --check
           moon test moui_sun/host/ios tests/ios_proof --target native
+          moon test moui_sun_renderer/input/ime/ios \
+            moui_sun_renderer/input/ime/host_engine \
+            tests/ime_hosts --target native
 
       - name: Run all-host accessibility seam tests and proof twice
         shell: bash
@@ -1453,7 +1467,40 @@ jobs:
             console.error(`iOS build did not pass: ${report.status} ${report.reason ?? ""}`);
             process.exit(1);
           }
+          const expected = {
+            imeBridgeSource: "moui_sun_renderer/input/ime/ios/native/ios_uikit_ime.mm",
+            imeBridgeObject: "artifacts/ios/objects/ios_uikit_ime.o",
+            imePortableStubExcluded: "artifacts/ios/excluded/sun_ios_ime_unavailable.o",
+          };
+          for (const [key, value] of Object.entries(expected)) {
+            if (report[key] !== value) {
+              console.error(`build report ${key} must be ${value}, got ${report[key] ?? "missing"}`);
+              process.exit(1);
+            }
+          }
+          const requireNonempty = (path, label) => {
+            if (!fs.existsSync(path) || !fs.statSync(path).isFile() || fs.statSync(path).size === 0) {
+              console.error(`missing real ${label}: ${path}`);
+              process.exit(1);
+            }
+          };
+          requireNonempty(report.imeBridgeObject, "Objective-C++ UIKit IME bridge object");
+          requireNonempty(report.imePortableStubExcluded, "excluded portable IME stub object");
+          if (fs.existsSync("artifacts/ios/objects/sun_ios_ime_unavailable.o")) {
+            console.error("portable native-stub object remains in the simulator object directory");
+            process.exit(1);
+          }
           '
+          archived_ime_object="$(xcrun ar -t artifacts/ios/libmoui_sun_ios.a | grep -Fx 'ios_uikit_ime.o' || true)"
+          if [[ -z "$archived_ime_object" ]]; then
+            echo "::error::simulator archive does not contain compiled ios_uikit_ime.o" >&2
+            exit 1
+          fi
+          archived_stub="$(xcrun ar -t artifacts/ios/libmoui_sun_ios.a | grep -Fx 'sun_ios_ime_unavailable.o' || true)"
+          if [[ -n "$archived_stub" ]]; then
+            echo "::error::simulator archive contains excluded portable sun_ios_ime_unavailable.o" >&2
+            exit 1
+          fi
 
       - name: Run the iOS simulator proof
         shell: bash
@@ -1469,25 +1516,27 @@ jobs:
           node tools/validate-ios-route-report.mjs artifacts/ios/proof.json
           node tools/validate-ios-capability-report.mjs artifacts/ios/capabilities.json
           node tools/validate-ios-a11y-report.mjs artifacts/ios/a11y.json
+          node scripts/ime-ios/validate-report.mjs artifacts/ios/ios-ime.json
 
           route_status="$(node -e 'const report=JSON.parse(require("node:fs").readFileSync(process.argv[1],"utf8")); process.stdout.write(String(report.status ?? "missing"));' artifacts/ios/proof.json)"
           capability_status="$(node -e 'const report=JSON.parse(require("node:fs").readFileSync(process.argv[1],"utf8")); process.stdout.write(String(report.status ?? "missing"));' artifacts/ios/capabilities.json)"
           accessibility_status="$(node -e 'const report=JSON.parse(require("node:fs").readFileSync(process.argv[1],"utf8")); process.stdout.write(String(report.status ?? "missing"));' artifacts/ios/a11y.json)"
-          echo "iOS simulator evidence statuses: route=${route_status} capability=${capability_status} accessibility=${accessibility_status}"
+          ime_status="$(node -e 'const report=JSON.parse(require("node:fs").readFileSync(process.argv[1],"utf8")); process.stdout.write(String(report.status ?? "missing"));' artifacts/ios/ios-ime.json)"
+          echo "iOS simulator evidence statuses: route=${route_status} capability=${capability_status} accessibility=${accessibility_status} ime=${ime_status}"
 
           if [[ "$route_status" == "skipped" ]]; then
-            if [[ "$capability_status" != "skipped" || "$accessibility_status" != "skipped" ]]; then
-              echo "::error::honest prerequisite SKIP requires route, capability, and accessibility reports to all be skipped" >&2
+            if [[ "$capability_status" != "skipped" || "$accessibility_status" != "skipped" || "$ime_status" != "skipped" ]]; then
+              echo "::error::honest prerequisite SKIP requires route, capability, accessibility, and IME reports to all be skipped" >&2
               exit 1
             fi
-            for report in proof-run1 proof-run2 capabilities-run1 capabilities-run2 a11y-run1 a11y-run2; do
+            for report in proof-run1 proof-run2 capabilities-run1 capabilities-run2 a11y-run1 a11y-run2 ios-ime-run1 ios-ime-run2; do
               if [[ -e "artifacts/ios/${report}.json" ]]; then
                 echo "::error::prerequisite-skipped run must not contain fabricated raw launch report ${report}.json" >&2
                 exit 1
               fi
             done
           else
-            for report in proof-run1 proof-run2 capabilities-run1 capabilities-run2 a11y-run1 a11y-run2; do
+            for report in proof-run1 proof-run2 capabilities-run1 capabilities-run2 a11y-run1 a11y-run2 ios-ime-run1 ios-ime-run2; do
               if [[ ! -f "artifacts/ios/${report}.json" ]]; then
                 echo "::error::missing two-launch raw report artifacts/ios/${report}.json" >&2
                 exit 1
@@ -1507,6 +1556,12 @@ jobs:
             node tools/validate-ios-a11y-report.mjs \
               artifacts/ios/a11y-run1.json \
               --repeat artifacts/ios/a11y-run2.json
+            node scripts/ime-ios/run-simulator-evidence.mjs \
+              --run1 artifacts/ios/ios-ime-run1.json \
+              --run2 artifacts/ios/ios-ime-run2.json \
+              --out artifacts/ios/ios-ime.json \
+              --summary artifacts/ios/ios-ime-summary.json
+            node scripts/ime-ios/validate-report.mjs artifacts/ios/ios-ime.json
             node -e '
             const fs = require("node:fs");
             const route = JSON.parse(fs.readFileSync("artifacts/ios/proof.json", "utf8"));
@@ -1529,6 +1584,22 @@ jobs:
             if (capability.status === "skipped") {
               console.error("route proof passed but finalized capability evidence is skipped");
               process.exit(1);
+            }
+            const imeFinal = JSON.parse(fs.readFileSync("artifacts/ios/ios-ime.json", "utf8"));
+            for (const name of ["ios-ime-run1.json", "ios-ime-run2.json"]) {
+              const raw = JSON.parse(fs.readFileSync(`artifacts/ios/${name}`, "utf8"));
+              if (raw.status !== imeFinal.status) {
+                console.error(`${name} status ${raw.status} contradicts finalized ios-ime.json status ${imeFinal.status}`);
+                process.exit(1);
+              }
+            }
+            const imeSummary = JSON.parse(fs.readFileSync("artifacts/ios/ios-ime-summary.json", "utf8"));
+            if (imeSummary.status !== imeFinal.status || imeSummary.rawBytesIdentical !== true || imeSummary.canonicalIdentical !== true) {
+              console.error("iOS IME two-run summary contradicts finalized report or repeat identity");
+              process.exit(1);
+            }
+            if (imeFinal.status === "skipped") {
+              console.log("::warning::iOS UIKit UITextInput IME runtime was not observed; honest skipped evidence is retained without delivery claim");
             }
             const capabilityRun1 = JSON.parse(fs.readFileSync("artifacts/ios/capabilities-run1.json", "utf8"));
             const capabilityRun2 = JSON.parse(fs.readFileSync("artifacts/ios/capabilities-run2.json", "utf8"));
@@ -1589,6 +1660,19 @@ jobs:
           else
             echo "::warning::artifacts/ios/a11y.json was not written"
           fi
+          if [[ -f artifacts/ios/ios-ime.json ]]; then
+            node -e '
+            const fs = require("node:fs");
+            const report = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+            console.log(`iOS UIKit UITextInput IME evidence: status=${report.status} boundary=${report.evidenceBoundary}${report.repeatDigest ? ` digest=${report.repeatDigest}` : ""}${report.observationChecksum ? ` observationChecksum=${report.observationChecksum}` : ""}${report.reason ? ` reason=${report.reason}` : ""}`);
+            if (report.status === "passed") {
+              console.log(`  runtime=${report.observation.runtime.simulatorRuntimeIdentifier} device=${report.observation.runtime.simulatorDeviceName} composition=${report.observation.composition.finalRevision}/${report.observation.composition.commitText}`);
+              console.log(`  cleanup retainedHandles=${report.observation.cleanup.retainedHandleCount} retainedResponders=${report.observation.cleanup.retainedResponderObjectCount} callbackErrors=${report.observation.cleanup.callbackErrorCount} bridgeDisposed=${report.observation.cleanup.bridgeDisposed}`);
+            }
+            ' artifacts/ios/ios-ime.json
+          else
+            echo "::warning::artifacts/ios/ios-ime.json was not written"
+          fi
           if [[ -f artifacts/ios/simulator-evidence.json ]]; then
             node -e '
             const fs = require("node:fs");
@@ -1606,6 +1690,18 @@ jobs:
         with:
           name: moui-sun-ios-proof
           path: MoUI-Sun/artifacts/ios/
+          if-no-files-found: warn
+
+      - name: Upload iOS UIKit UITextInput IME evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: moui-sun-ios-ime-evidence
+          path: |
+            MoUI-Sun/artifacts/ios/ios-ime.json
+            MoUI-Sun/artifacts/ios/ios-ime-run1.json
+            MoUI-Sun/artifacts/ios/ios-ime-run2.json
+            MoUI-Sun/artifacts/ios/ios-ime-summary.json
           if-no-files-found: warn
 
   android:

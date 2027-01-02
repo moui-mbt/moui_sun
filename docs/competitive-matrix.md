@@ -125,7 +125,7 @@ state the missing evidence rather than borrowing another platform's proof.
 | Custom renderer/GPU backend policy | **verified** [mygo-renderer] | **partial** [nsgo-gpu], [nsgo-native-layers] | **verified** [cpui-renderer], [cpui-design] | **verified** [gpui-platforms] | **verified** [rune-architecture], [rune-gpu-source] | **verified** [sun-backend], [sun-gpu-transformed-image], [sun-d3d12-transform-image-proof], [sun-gpu-presentation-contract], [sun-gpu-presentation-linux-proof], [sun-gpu-presentation-windows-proof], [sun-gpu-presentation-validator], [sun-macos-metal-stroke-proof], [sun-metal-shared-features-proof], [sun-gpu-offscreen-soak] |
 | Text shaping | **verified** [mygo-text] | **verified** [nsgo-text] | **verified** [cpui-text] | **verified** [gpui-text] | **verified** [rune-architecture], [rune-docs], [rune-text-source] | **partial** [sun-text-catalog], [sun-text-conformance], [sun-text-v2], [sun-text-v3], [sun-text-v3-bd16], [sun-text-bidi-official-conformance], [sun-text-v4], [sun-text-v5], [sun-text-linebreak], [sun-text-normalization], [sun-text-shaping-contract], [sun-text-shaping-scripted], [sun-text-shaping-linux], [sun-text-shaping-macos], [sun-text-shaping-windows], [sun-text-real-font-ink] |
 | Accessibility | **verified** [mygo-a11y] | **partial** [nsgo-a11y], [nsgo-a11y-yaml] | **verified** [cpui-a11y], [cpui-design] | **verified** [gpui-a11y], [gpui-a11y-example] | **verified** [rune-docs], [rune-architecture], [rune-ios], [rune-android], [rune-web], [rune-cargo] | **partial** [sun-a11y-core], [sun-a11y-proof], [sun-a11y-hosts], [sun-a11y-host-proof], [sun-a11y-linux-route], [sun-a11y-linux-native-events], [sun-a11y-android-route], [sun-a11y-android-provider-runtime], [sun-a11y-android-delivered-events], [sun-a11y-windows-delivered-events], [sun-a11y-macos-delivered-events] |
-| Input/IME | **verified** [mygo-ime] | **verified** [nsgo-ime] | **verified** [cpui-ime] | **verified** [gpui-input] | **verified** [rune-docs], [rune-ios], [rune-android], [rune-architecture] | **partial** [sun-ime-core], [sun-ime-hosts], [sun-ime-desktop-routes], [sun-ime-macos-smoke], [sun-ime-smoke] |
+| Input/IME | **verified** [mygo-ime] | **verified** [nsgo-ime] | **verified** [cpui-ime] | **verified** [gpui-input] | **verified** [rune-docs], [rune-ios], [rune-android], [rune-architecture] | **partial** [sun-ime-core], [sun-ime-hosts], [sun-ime-desktop-routes], [sun-ime-macos-smoke], [sun-ime-smoke], [sun-ime-ios-bridge] |
 | Image loading | **verified** [mygo-images] | **verified** [nsgo-images] | **verified** [cpui-images] | **verified** [gpui-images], [gpui-image-example] | **verified** [rune-architecture], [rune-image-source], [rune-cargo] | **verified** [sun-images], [sun-gpu-transformed-image], [sun-d3d12-transform-image-proof] |
 | Layer/compositing | **verified** [mygo-layers] | **partial** [nsgo-native-layers] | **partial** [cpui-offscreen], [cpui-layer-source] | **verified** [gpui-scene] | **verified** [rune-architecture], [rune-docs], [rune-paint-source], [rune-compose-source] | **verified** [sun-layers], [sun-golden] |
 | API stability/release status | **partial** [mygo-release] | **partial** [nsgo-api], [nsgo-release] | **partial** [cpui-api], [cpui-release] | **partial** [gpui-api], [gpui-crate-release] | **partial** [rune-readme], [rune-release-status], [rune-crates-ui] | **partial** [sun-release] |
@@ -569,11 +569,60 @@ state the missing evidence rather than borrowing another platform's proof.
   `156739603226` and five jobs passed; PR #37 merged as
   `af2812dbe7091ba88bd418297c32b64d556a9c62` after final rebased head
   `915d74415722ac4daa990a36b8f1c1a3c9488df0` passed run `50794680033` and
-  merged-main run `50950272739`, carrying combined final-tree evidence. No external macOS
-  input-method session, real Windows/Linux composition session, TSF/IBus/Gtk
-  runtime, candidate-window UI rendering, physical-desktop L3, or mobile IME
-  bridge has been observed; compile/link, mapping, probes, and deterministic
-  seams are not runtime composition evidence, and `inputIme` stays `partial`.
+  merged-main run `50950272739`, carrying combined final-tree evidence. On
+  2027-01-01, fresh-base branch `wzzc-dev/ios-uikit-ime-bridge-acc9bb4` at code
+  head `0629b3e886f60a9d073a2ff1ee96a6db98083f90` passed exact-head CI run
+  `53208989464`; iOS job `164773307114` compiled the UIKit `UITextInput`
+  bridge, excluded the portable stub, preserved the CPU/CoreText and
+  accessibility proofs, and validated two launch reports on the iOS 26.2
+  simulator runtime. Artifact `moui-sun-ios-ime-evidence` ID `18429497990`
+  recorded repeat-identical in-process composition facts, checksums
+  `fnv1a64:404225164164305194` and `fnv1a64:15118638128340577010`, mapped
+  callback counts, shared host-engine platform `ios-4`, caret/selection and
+  `UITextInput.firstRectForCharacterRange` anchor geometry, and zero callback
+  errors with zero retained/disposed handles. That evidence is bounded to
+  `ios-hosted-simulator-sun-uikit-text-input-ime-bridge-in-process-composition-not-system-keyboard-not-external-ime-not-physical-device-L3`;
+  when UIKit prerequisites are unavailable the route reports
+  `ios-uikit-text-input-ime-runtime-not-observed-on-host`. Android and
+  HarmonyOS mobile IME bridges remain absent, and no external macOS
+  input-method session, real Windows/Linux composition session, system
+  keyboard/external IME delivery, candidate-window UI rendering, VoiceOver,
+  OS keyboard focus, physical-device L3, timing, gate pass, competitor
+  parity/superiority, or full mobile input parity is observed; `inputIme`
+  stays `partial`.
+  Two later fresh-base PR #188 runs record the final CI state. Run
+  `53215080233` at head `729b171172df0fbc5248e533accda23adad53e2a`
+  (`2027-01-01T23:17:18Z`-`23:37:41Z`) was six-green: Android
+  `164792546368`, HarmonyOS `164792546260`, Linux `164792546364`, Windows
+  `164792546373`, macOS `164792546445`, and iOS `164792546072` all passed.
+  Its iOS `moui-sun-ios-ime-evidence` artifact ID `18431552213` had API and
+  downloaded-zip SHA-256
+  `sha256:99ca0ee3c488b53cb7fa152b5772906bf84f3da0db18853684bb62a92d3e9844`;
+  `moui-sun-ios-proof` artifact ID `18431327703` matched
+  `sha256:5d07155f5eb595c7563ff594883d8e506da79b7a0b11945ee9b73177a82b1da0`.
+  Final exact-head run `53218252583` at head
+  `f9459953729db1486705a4be40c34f3eade6a119`
+  (`2027-01-01T23:45:30Z`-`2027-01-02T00:10:06Z`) concluded `failure` and is
+  not six-green. iOS `164802574052`, HarmonyOS `164802573814`, Linux
+  `164802573987`, and Windows `164802574003` passed; Android `164802574091`
+  failed at SDK preparation because preparing Android Emulator hit
+  `Error on ZipFile unknown archive`, and macOS `164802574271` failed because
+  the pre-existing drag smoke reported focus-retention failure after
+  `95123 ms`. The final-head iOS artifacts were
+  `moui-sun-ios-ime-evidence` ID `18433830617` with matching SHA-256
+  `sha256:49431f83a63d5127f2a61b617bb94de0eaebbfc44331fb1fa0475e7eca0ea82c`
+  and `moui-sun-ios-proof` ID `18432869563` with matching SHA-256
+  `sha256:3c773408dfe356d9dca438ef73d426913f8b1a207fed87e5639696f90bed3092`,
+  and their build/runtime/composition/anchor/checksum/repeat/cleanup and
+  preserved CPU/CoreText/accessibility facts were identical to the prior run.
+  Explicit SKIPs covered unavailable HarmonyOS build toolchain, Linux GTK
+  IM-context runtime, macOS native/external input-method prerequisites, and
+  Windows native IMM32/TSF prerequisites; Android's failure produced no
+  Android runtime evidence. The `729b171` to `f945995` code difference was
+  only trailing-blank-line removal in six `scripts/ime-ios/*.mjs` files.
+  PR #188 remains open and unmerged with no rerun/cancel/force-push/revert;
+  `inputIme` and `inputImage` remain `partial`, all 17 parity cells stay
+  unchanged, and none of the final-head failures is claimed as iOS evidence.
 - **Sun text shaping is partial:** the provider catalog marks `TextShaping`
   partial even though historical merged-main CI run `50534867927` at `f3d0b75`
   observed the then-existing three deterministic text suites pass with
@@ -1057,6 +1106,7 @@ command, and a test or case name.
 - `sun-ime-hosts` — `local` — `tests/ime_hosts_proof/main.mbt`; `moon run tests/ime_hosts_proof --target native -- --out artifacts/ime-hosts`; test `macOS, Windows, and Linux deterministic host seams share the bridge contract`; historical pre-final PR #36 CI run `50618941578` attempt 2 at code head `3103bddf81aaa43a01165f49c6d053bf245d4fc3` observed focused MoonBit tests `20/20`, pure-C host-engine checks `127/127`, and `48/48` seam checks twice across 3 platforms with byte-identical reports (SHA-256 `d78b611b18b5eff8e8a67e0321255a7f61de1525d8487bfe57825433d9b3d760`) under boundary `deterministic-host-engine-seam-not-native-ime-runtime-or-physical-desktop-L3` on that pre-final tree only; PR #36 later merged as `4fe0a15f074b7308f4b3d7ba056313dbadefbf6d` after final head `398a16fb770d030ac69cc8f6c9ccf85e25208ae3` passed PR CI run `50629631975` (merged-main CI run `50790605648` attempt 1 cancelled in macOS job `156739603226`, other five jobs passed)
 - `sun-ime-desktop-routes` — `local` — `scripts/ime-desktop/build.sh`; `bash scripts/ime-desktop/build.sh`; test `desktop IME bridge build/link routes emit explicit SKIP when OS SDKs or runtime prerequisites are unavailable`; historical pre-final PR #36 CI run `50618941578` attempt 2 at code head `3103bddf81aaa43a01165f49c6d053bf245d4fc3` observed all three desktop bridge build/link routes passing (macOS AppKit `NSTextInputClient`, Windows IMM32/WndProc, Linux GTK IM context), pure-C host-engine `127/127`, and Node IME validator/runner tests `18/18` on that pre-final tree only; runtime probes explicitly skipped under `native-api-probe-only-not-input-method-session-composition-or-candidate-ui-rendering-or-physical-desktop-L3`, and compile/link plus seams are not runtime composition observations; PR #36 later merged as `4fe0a15f074b7308f4b3d7ba056313dbadefbf6d` after final head `398a16fb770d030ac69cc8f6c9ccf85e25208ae3` passed PR CI run `50629631975` (merged-main CI run `50790605648` attempt 1 cancelled in macOS job `156739603226`, other five jobs passed)
 - `sun-ime-macos-smoke` — `local` — `tests/macos_sun_ime_smoke/main.mbt`; `node scripts/ime-desktop/run-macos-smoke.mjs`; test `required AppKit NSTextInputClient markers and composition visual marker`; historical pre-final PR #36 CI run `50618941578` attempt 2 macOS job `156195088591` at code head `3103bddf81aaa43a01165f49c6d053bf245d4fc3` observed exit 0, required AppKit markers, and the composition visual marker under boundary `behavior-evidence-not-physical-desktop-L3` with `compositionVisualObserved`, `nativeImeSmokeObserved`, and `imeCompositionObserved` true while `candidateUiRenderingObserved` and `physicalDesktopL3Observed` remain false on that pre-final tree only; PR #36 later merged as `4fe0a15f074b7308f4b3d7ba056313dbadefbf6d` after final head `398a16fb770d030ac69cc8f6c9ccf85e25208ae3` passed PR CI run `50629631975` (merged-main CI run `50790605648` attempt 1 cancelled in macOS job `156739603226`, other five jobs passed)
+- `sun-ime-ios-bridge` — `local` — `scripts/ime-ios/validate-report.mjs`; `node --test scripts/ime-ios/validate-report.test.mjs scripts/ime-ios/run-simulator-evidence.test.mjs`; test `strict fail-closed validation and collection of two independent iOS simulator UITextInput IME reports`; fresh-base branch `wzzc-dev/ios-uikit-ime-bridge-acc9bb4` at code head `0629b3e886f60a9d073a2ff1ee96a6db98083f90` passed exact-head CI run `53208989464` iOS job `164773307114`, artifact `moui-sun-ios-ime-evidence` ID `18429497990`, with validator/runner tests `44/44`, preserved MoonBit proof tests `29/29`, iOS/host-engine/IME-host tests `17/17`, and two launch reports status `0` on CoreSimulator iOS 26.2 runtime `com.apple.CoreSimulator.SimRuntime.iOS-26-2` / iPhone 16e UDID `9BCEBB3C-0C28-41F3-AB47-A863C2F4A483`; reports repeat identically with observation checksum `fnv1a64:404225164164305194`, repeat digest `fnv1a64:15118638128340577010`, raw/finalized SHA-256 `765e9697508b9a62a01941c5534ee746117bdda922e555f17f785f60f9b02e36`, and canonical SHA-256 `67d3842e7d5391597dbda05fde19268be1aca2ae43c0461afe73094818720818`; observed in-process preedit `ni`/`nihao` and `yo` cancel through `unmarkText`, commit `hello nihao` through `insertText:`, marked/selected-range queries, final revision `9`, caret/selection `11`/`[11,11]`, empty final preedit, shared host engine `ios-4`, mapped callback counts, and `UITextInput.firstRectForCharacterRange` local `[10,20,40,18]` / screen `[110,70,40,18]` anchor on surface `[100,50,720]`; cleanup recorded zero callback errors, zero retained/disposed handles, adapter created/disposed, bridge attached/detached, registry removed, bridge disposed, and candidate UI rendered false under declared boundary `ios-hosted-simulator-sun-uikit-text-input-ime-bridge-in-process-composition-not-system-keyboard-not-external-ime-not-physical-device-L3`, with honest skip boundary `ios-uikit-text-input-ime-runtime-not-observed-on-host`; bounded hosted-simulator in-process protocol composition only, not system keyboard/external IME delivery, candidate-window UI, VoiceOver, OS keyboard focus, physical-device L3, timing, ADR 0084 gate pass, competitor parity/superiority, hardware GPU, quiet host, full mobile input parity, or release approval
 - `sun-text-shaping-contract` — `local` — `tests/text_shaping/text_shaping_test.mbt`; `moon test moui_sun/text/shaping moui_sun/text/shaping/linux moui_sun/text/shaping/macos moui_sun/text/shaping/windows tests/text_shaping --target native`; test `text shaping runner yields deterministic passing scripted cases`; historical pre-final PR #38 head `706b1c8d03971a711bc0c6ec5921010fc9442170` CI run `50768363811` attempt 2 observed the contract/wrapper step pass on Linux job `156671902800`, macOS job `156671848115`, and Windows job `156671946802`, with 16/16 scripted cases and explicit `runtimeObserved=false`/`backend=scripted-fixture` on that pre-final tree only; PR #38 later merged as `dc3d8e3a5200e1ab96607599363667cf4af9c671` after final head `fc58d11fc6843e375f74b5feadb236fa3c50ce56` passed PR CI run `50951682866` attempt 2 and merged-main CI run `50953386546` attempt 2
 - `sun-text-shaping-scripted` — `local` — `tests/text_shaping/main.mbt`; `moon run tests/text_shaping --target native -- --out artifacts/text-shaping-scripted`; test `text shaping report and summary are repeat-identical`; historical pre-final PR #38 head `706b1c8d03971a711bc0c6ec5921010fc9442170` CI run `50768363811` attempt 2 observed 16/16 cases, 21 glyphs, 18 advances, report/summary byte-identical across repeats on all desktop jobs, report checksum `c123a6254e779b9df280c23c8befa537faf3e94bf3cdc4f810ef6a88eb15f5d7`, report SHA-256 `8726efdcd25555f449582a26d441d91fa5fb26b55b7557ff28d4a030071b8d0b`, summary SHA-256 `b964f81084b3226afc6726b2db946c6e63019424fe118233c38d1f8719cebc62` on that pre-final tree only; boundary `scripted-contract-fixtures`; PR #38 later merged as `dc3d8e3a5200e1ab96607599363667cf4af9c671` after final head `fc58d11fc6843e375f74b5feadb236fa3c50ce56` passed PR CI run `50951682866` attempt 2 and merged-main CI run `50953386546` attempt 2
 - `sun-text-shaping-linux` — `local` — `scripts/text-shaping/build-linux.sh`; `bash scripts/text-shaping/build-linux.sh`; historical pre-final PR #38 head `706b1c8d03971a711bc0c6ec5921010fc9442170` CI run `50768363811` attempt 2 Linux job `156671902800` artifact `moui-sun-linux-text-shaping-evidence` observed HarfBuzz `8.3.0` on Linux `7.0.0-1020-azure`, 7 cases, 13 glyphs, 11 advances, 0 skipped, repeat byte-identical, report checksum `1063fa411b757055439089104db0d6eb30db2e0046dc59df515df702f8a8802b`, report SHA-256 `90d2819fa9cf569e6a5d99ea999ac21b094bd6e463d0053d1fc592d10e7a5213`, and observed DejaVuSans.ttf/NotoSansDevanagari-Regular.ttf SHA-256 metadata on that pre-final tree only; boundary `host-local-system-font-runtime-observation; not cross-platform identical glyph ids and not physical-desktop L3`; PR #38 later merged as `dc3d8e3a5200e1ab96607599363667cf4af9c671` after final head `fc58d11fc6843e375f74b5feadb236fa3c50ce56` passed PR CI run `50951682866` attempt 2 and merged-main CI run `50953386546` attempt 2
@@ -1088,6 +1138,8 @@ command, and a test or case name.
 - `sun-text-linebreak` — `local` — `tests/text_linebreak/conformance.mbt`; `moon run tests/text_linebreak --target native` and `node scripts/text-linebreak/run-conformance.mjs --out artifacts/text-linebreak-conformance`; all 16672 official Unicode 16.0.0 `LineBreakTest.txt` cases pass through the generated LB1-LB31 scanner (`passed=16672`, `failed=0`, FNV-1a64 checksum `aedee57cad35ae3d`), with two byte-identical executable runs and two byte-identical fail-closed Node runner reports; boundary `unicode-16-uax14-line-break-opportunity-conformance-official-fixture-only-not-full-shaping-not-physical-desktop-L3`; official-fixture line-break opportunity evidence only, not full shaping/paragraph/ICU/HarfBuzz parity, grapheme conformance, physical-desktop L3, hardware GPU, timing, quiet-host behavior, competitor parity/superiority, ADR 0084 gate pass, promotion, or release
 
 - `sun-text-normalization` — `local` — `tests/text_normalization/conformance.mbt`; `moon run tests/text_normalization --target native`; `node scripts/text-normalization/run-conformance.mjs --out artifacts/text-normalization-conformance`; all 19965 official Unicode 16.0.0 UAX #15 `NormalizationTest.txt` cases pass NFC/NFD/NFKC/NFKD invariants across c1..c5 (Part 1 17085, Part 2 1868 canonical-order, Part 3 194, Part 4 735, Part 5 38; failed 0; canonical-order 1868/1868; FNV-1a64 checksum `eac82221a052bdb6`), with two executable runs and two Node runner reports byte-identical; boundary `unicode-16-uax15-normalization-conformance-official-fixture-only-not-full-text-shaping-not-physical-desktop-L3`; no full UAX #9/#29/#14 coverage beyond existing slices, full shaping/ICU/HarfBuzz/CoreText/DirectWrite paragraph parity, paragraph layout parity, Emoji/COLR parity, cross-platform glyph identity, keyboard/IME, accessibility, physical-desktop L3 or devices, hardware GPU, quiet host, timing/presentMs, competitor parity/superiority/ranking, ADR 0084 gate pass, promotion, or release approval; other hosts were not run (`unicode-16-uax15-normalization-conformance-not-run-on-host`) and `text`/`TextShaping` remain `partial`.
+
+- Final PR #188 CI history for `sun-ime-ios-bridge`: prior run `53215080233` at head `729b171172df0fbc5248e533accda23adad53e2a` was six-green (`2027-01-01T23:17:18Z`-`23:37:41Z`) with iOS job `164792546072` passing and uploading `moui-sun-ios-ime-evidence` ID `18431552213`; final exact-head run `53218252583` at head `f9459953729db1486705a4be40c34f3eade6a119` (`2027-01-01T23:45:30Z`-`2027-01-02T00:10:06Z`) was not six-green: iOS job `164802574052`, HarmonyOS job `164802573814`, Linux job `164802573987`, and Windows job `164802574003` passed; Android job `164802574091` failed at SDK preparation on an Android Emulator archive error, and macOS job `164802574271` failed on the pre-existing drag-smoke focus-retention check after `95123 ms`. The final iOS job uploaded `moui-sun-ios-ime-evidence` ID `18433830617` and `moui-sun-ios-proof` ID `18432869563`, matched their downloaded-zip SHA-256 digests, and produced the same bounded UITextInput composition, anchor, checksum, repeat, zero-retention cleanup, and preserved proof facts. PR #188 remains open and unmerged; `inputIme` and `inputImage` stay `partial`
 
 ## Remaining Unknowns
 
@@ -1179,11 +1231,19 @@ command, and a test or case name.
   (merged-main CI run `50790605648` attempt 1 cancelled in macOS job
   `156739603226`, other five jobs passed). No
   external macOS input-method session, real Windows/Linux composition session,
-  TSF or IBus/Gtk runtime session, candidate-window UI rendering, physical-
-  desktop L3, or mobile iOS/Android/HarmonyOS IME bridge has been observed;
-  compile/link, mapping, probes, and seams are not runtime composition
-  observations, `inputIme` remains `partial`, and all 17 parity capability
-  cells stay as recorded.
+  TSF or IBus/Gtk runtime session, system keyboard/external IME delivery,
+  candidate-window UI rendering, VoiceOver, OS keyboard focus, physical-desktop
+  L3, or full mobile input parity has been observed. iOS now has a bounded
+  hosted-simulator in-process UIKit `UITextInput` bridge over shared host-engine
+  platform code `4`; CI run `53208989464` iOS job `164773307114` built the
+  Objective-C++ bridge for `arm64-apple-ios15.0-simulator`, excluded the
+  portable stub, and validated two repeat-identical reports from real
+  `UITextInput` responder/bridge composition with clean handles and unchanged
+  CPU/CoreText and accessibility proof outputs. Android and HarmonyOS mobile
+  IME bridges remain absent. Compile/link, mapping, deterministic seams, and
+  this bounded in-process simulator protocol exercise are not system-keyboard
+  runtime observations; `inputIme` remains `partial`, and all 17 parity
+  capability cells stay as recorded.
 - MoUI/Sun text shaping is `partial`: all three text suites cover the exercised
   CPU cluster, caret, fallback, wrapping, bounded UBA levels/mirroring, BD16
   canonical-equivalent angle-bracket pairing, Unicode 16 BN removal and

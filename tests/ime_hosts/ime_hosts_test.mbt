@@ -591,6 +591,22 @@ test "Linux deterministic adapter matches the shared scripted traces" {
 }
 
 ///|
+test "iOS deterministic adapter matches the shared scripted traces" {
+  let host = @ios.IosImeHost::deterministic()
+  ime_hosts_test_deterministic_probe(host, "ios-uikit-uitextinput")
+  assert_eq(host.probe_code(), 0)
+  ime_hosts_test_invalid_transitions(host)
+  ime_hosts_test_raw_and_geometry_errors(host, @host_engine.ios_platform_code())
+  ime_hosts_test_scenarios(host, @host_engine.ios_platform_code())
+  assert_eq(
+    ime_hosts_test_error_kind(host.attach_responder(1UL)),
+    "native-unavailable",
+  )
+  assert_eq(host.create_proof_responder(), 0UL)
+  ime_hosts_test_dispose(host, "ios-uikit-uitextinput")
+}
+
+///|
 test "availability probes map to honest labels and never invent readiness" {
   let mac = @macos.MacImeHost::new()
   ime_hosts_test_probe_invariant(
@@ -614,6 +630,13 @@ test "availability probes map to honest labels and never invent readiness" {
     linux.reason(),
   )
   linux.dispose()
+  let ios = @ios.IosImeHost::new()
+  ime_hosts_test_probe_invariant(
+    ios.probe_code(),
+    ios.availability(),
+    ios.reason(),
+  )
+  ios.dispose()
 }
 
 ///|
