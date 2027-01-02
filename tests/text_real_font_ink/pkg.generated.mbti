@@ -1,0 +1,86 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "wzzc-dev/moui_sun_tests/text_real_font_ink"
+
+// Values
+pub fn text_real_font_ink_cli_summary_line(RealFontInkProbeOutcome) -> String
+
+pub let text_real_font_ink_command : String
+
+pub fn text_real_font_ink_fixture_json() -> String
+
+pub fn text_real_font_ink_host_arch() -> String
+
+pub fn text_real_font_ink_host_platform() -> String
+
+pub fn text_real_font_ink_mask_checksum(Int32, Int32, Int32, Int32, FixedArray[Byte]) -> UInt64
+
+pub let text_real_font_ink_pass_boundary : String
+
+pub fn text_real_font_ink_probe(String?) -> RealFontInkProbeOutcome
+
+pub fn text_real_font_ink_probe_json(RealFontInkProbeOutcome) -> String
+
+pub let text_real_font_ink_skip_boundary : String
+
+pub fn text_real_font_ink_summary_markdown(RealFontInkProbeOutcome) -> String
+
+// Errors
+
+// Types and methods
+pub struct RealFontInkFontFacts {
+  path : String
+  name : String
+  bytes : Int32
+  sha256 : String
+}
+
+pub struct RealFontInkGlyph {
+  text : String
+  code_point : Int32
+  glyph_id : Int32
+}
+
+pub struct RealFontInkMaskFacts {
+  width : Int32
+  height : Int32
+  offset_x : Int32
+  offset_y : Int32
+  pixel_count : Int32
+  ink_pixel_count : Int32
+  zero_pixel_count : Int32
+  partial_pixel_count : Int32
+  max_coverage : Int32
+  checksum : String
+  pixels : FixedArray[Byte]
+  ink_probe_x : Int32
+  ink_probe_y : Int32
+  background_probe_x : Int32
+  background_probe_y : Int32
+}
+
+pub struct RealFontInkMetricsFacts {
+  units_per_em : Int32
+  ascent : Int32
+  descent : Int32
+}
+
+pub struct RealFontInkObservation {
+  font : RealFontInkFontFacts
+  metrics : RealFontInkMetricsFacts
+  glyph_id : Int32
+  glyphs : Array[RealFontInkGlyph]
+  mask : RealFontInkMaskFacts
+}
+
+pub struct RealFontInkProbeOutcome {
+  status : String
+  reason : String
+  boundary : String
+  platform : String
+  arch : String
+  observation : RealFontInkObservation?
+}
+
+// Type aliases
+
+// Traits

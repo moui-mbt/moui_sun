@@ -97,6 +97,10 @@ jobs:
         shell: bash
         run: node --test scripts/text-shaping/validate-report.test.mjs
 
+      - name: Test real-font glyph-mask ink runner and validator
+        shell: bash
+        run: node --test tests/text_real_font_ink_runner/validator.test.mjs tests/text_real_font_ink_runner/runner.test.mjs
+
       - name: Check release readiness
         shell: bash
         run: |
@@ -497,6 +501,15 @@ jobs:
           cmp artifacts/text-shaping-scripted/summary.md artifacts/text-shaping-scripted-repeat/summary.md
           node scripts/text-shaping/validate-scripted-report.mjs artifacts/text-shaping-scripted/report.json
 
+      - name: Run real-font glyph-mask ink proof twice and validate
+        shell: bash
+        timeout-minutes: 5
+        run: |
+          node scripts/text-real-font-ink/run.mjs --out artifacts/text-real-font-ink
+          node scripts/text-real-font-ink/run.mjs --out artifacts/text-real-font-ink-repeat
+          cmp artifacts/text-real-font-ink/report.json artifacts/text-real-font-ink-repeat/report.json
+          node scripts/text-real-font-ink/validate-report.mjs artifacts/text-real-font-ink/report.json --platform linux
+
       - name: Test Sun host adapters
         shell: bash
         run: moon test moui_sun/host tests/host_adapter --target native
@@ -771,6 +784,14 @@ jobs:
           path: |
             MoUI-Sun/artifacts/text-v5/
             MoUI-Sun/artifacts/text-v5-repeat/
+      - name: Upload Linux real-font glyph-mask ink evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: moui-sun-linux-text-real-font-ink-evidence
+          path: |
+            MoUI-Sun/artifacts/text-real-font-ink/
+            MoUI-Sun/artifacts/text-real-font-ink-repeat/
           if-no-files-found: warn
 
   harmonyos:
@@ -970,6 +991,15 @@ jobs:
           cmp artifacts/text-shaping-scripted/report.json artifacts/text-shaping-scripted-repeat/report.json
           cmp artifacts/text-shaping-scripted/summary.md artifacts/text-shaping-scripted-repeat/summary.md
           node scripts/text-shaping/validate-scripted-report.mjs artifacts/text-shaping-scripted/report.json
+
+      - name: Run real-font glyph-mask ink proof twice on macOS and validate
+        shell: bash
+        timeout-minutes: 5
+        run: |
+          node scripts/text-real-font-ink/run.mjs --out artifacts/text-real-font-ink
+          node scripts/text-real-font-ink/run.mjs --out artifacts/text-real-font-ink-repeat
+          cmp artifacts/text-real-font-ink/report.json artifacts/text-real-font-ink-repeat/report.json
+          node scripts/text-real-font-ink/validate-report.mjs artifacts/text-real-font-ink/report.json --platform macos
 
       - name: Build macOS NSAccessibility bridge and run deterministic host-engine test
         shell: bash
@@ -1219,6 +1249,16 @@ jobs:
             MoUI-Sun/artifacts/text-shaping/macos/
             MoUI-Sun/artifacts/text-shaping-scripted/
             MoUI-Sun/artifacts/text-shaping-scripted-repeat/
+          if-no-files-found: warn
+
+      - name: Upload macOS real-font glyph-mask ink evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: moui-sun-macos-text-real-font-ink-evidence
+          path: |
+            MoUI-Sun/artifacts/text-real-font-ink/
+            MoUI-Sun/artifacts/text-real-font-ink-repeat/
           if-no-files-found: warn
 
   ios:
@@ -2333,6 +2373,15 @@ jobs:
           cmp artifacts/text-shaping-scripted/summary.md artifacts/text-shaping-scripted-repeat/summary.md
           node scripts/text-shaping/validate-scripted-report.mjs artifacts/text-shaping-scripted/report.json
 
+      - name: Run real-font glyph-mask ink proof twice on Windows and validate
+        shell: bash
+        timeout-minutes: 5
+        run: |
+          node scripts/text-real-font-ink/run.mjs --out artifacts/text-real-font-ink
+          node scripts/text-real-font-ink/run.mjs --out artifacts/text-real-font-ink-repeat
+          cmp artifacts/text-real-font-ink/report.json artifacts/text-real-font-ink-repeat/report.json
+          node scripts/text-real-font-ink/validate-report.mjs artifacts/text-real-font-ink/report.json --platform windows
+
       - name: Test Sun modules
         shell: pwsh
         run: |
@@ -2415,4 +2464,14 @@ jobs:
             MoUI-Sun/artifacts/text-shaping/windows/
             MoUI-Sun/artifacts/text-shaping-scripted/
             MoUI-Sun/artifacts/text-shaping-scripted-repeat/
+          if-no-files-found: warn
+
+      - name: Upload Windows real-font glyph-mask ink evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: moui-sun-windows-text-real-font-ink-evidence
+          path: |
+            MoUI-Sun/artifacts/text-real-font-ink/
+            MoUI-Sun/artifacts/text-real-font-ink-repeat/
           if-no-files-found: warn

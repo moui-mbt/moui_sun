@@ -752,6 +752,46 @@ evidence remains bounded to host-local system-font fixtures:
 identity, full paragraph shaping, physical-desktop L3, or full color-emoji
 parity. `TextShaping` and `EmojiText` remain `partial`.
 
+## Bounded host-local real-font glyph-mask ink proof
+
+`tests/text_real_font_ink/` is a native-only MoonBit proof package that reads
+host-local TrueType font bytes with `@fs`, parses them through Sun's
+`FontFace`, and rasterizes `"Sun"` at point size `16.0`, phase `0.0/0.0`, and
+default `LayoutConfig::new()` through `render_text_mask_face_tight`. The Node
+runner `scripts/text-real-font-ink/run.mjs` launches two fresh probe invocations
+on the same host, validates the canonical report schema and repeat identity,
+and writes `artifacts/text-real-font-ink/report.json`, logs, and invocation
+probes. Its pass boundary is
+`host-local-real-font-glyph-mask-ink-not-cross-platform-glyph-identity-not-full-shaping-not-physical-desktop-L3`;
+unavailable candidate fonts emit explicit `skipped` reports with null
+observation and boundary
+`host-local-real-font-glyph-mask-ink-not-run-on-host`, while malformed fonts
+and failed ink/repeat checks emit explicit `failed` reports and nonzero exits.
+The three desktop CI jobs invoke the proof twice, compare reports byte-for-byte,
+validate by matching platform, and upload dedicated
+`moui-sun-{linux,macos,windows}-text-real-font-ink-evidence` artifacts.
+
+A local Linux x86_64 run on 2027-01-01 in the worktree based on fresh base
+`acc9bb467b2064b569204d518ddd2aa26f5c18e0` observed host-local
+DejaVuSans.ttf SHA-256
+`ae7b7855e115a5966d8b1b3f80f254ccc117ec86f9965e202ee2940453837280`,
+metrics `unitsPerEm=2048`, `ascent=1901`, and `descent=-483`, glyph ids
+`S=54`, `u=88`, and `n=81`, and a `31x16` mask at offset `(0,1)` with `496`
+pixels, `158` ink pixels, `338` zero pixels, `116` partial pixels, max coverage
+`255`, probes `(4,2)=255` and `(0,0)=0`, and FNV-1a-64 checksum
+`17772363669674973341`. Two independent invocations produced identical facts,
+probes, checksum, and probe bytes; the assembled report was `31199` bytes with
+SHA-256
+`943d911056086c6b4ff98dc01949c2199efc366e2b3b6309c1ec74ce7159cbea`.
+These font ids, metrics, probe coordinates, and checksum are host-local
+evidence only and must not be generalized across hosts or fonts.
+`TextShaping` and `EmojiText` remain `partial`; this proof does not establish
+cross-platform glyph-id identity, full shaping or paragraph parity,
+HarfBuzz/CoreText/DirectWrite equivalence, complex-script shaping,
+kerning/ligatures, COLR or color-emoji ink parity, full font coverage,
+physical-desktop L3, hardware GPU, timing, gate pass, promotion, superiority,
+or a release claim.
+
 ## Vulkan proof
 
 Run the proof from the repository root:

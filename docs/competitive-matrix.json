@@ -711,7 +711,8 @@
             "sun-text-shaping-macos",
             "sun-text-shaping-windows",
             "sun-text-v3-bd16",
-            "sun-text-bidi-official-conformance"
+            "sun-text-bidi-official-conformance",
+            "sun-text-real-font-ink"
           ],
           "detail": "Fresh local double runs on 2027-01-01 over base acc9bb467b2064b569204d518ddd2aa26f5c18e0 observed text_conformance 33/33, text_v2 19/19, and text_v3 30/30 (22 bidi, 8 color) with byte-identical reports and summaries; report SHA-256 values are 78e86319aa7f589b3d267c636d3cdb4e50a3bcfcfea7d48acc041f5dd63f1e51, 3abbe892852dbb6e6ff0ed1117000c05b861f3d604aaa32ad1774be408f0ea0e, and 0882024643f205d578acff3cf813ab74772d7bd2648b519872a17b3ea52189f8. Canonical bracket normalization and normalized cross-pair comparison already existed at acc9bb4; the two canonical cross-pair cases are explicit regression coverage and pass on pre-change base. The newly implemented BD16 stack limit accepts 63 stacked openings and aborts on the 64th by clearing earlier pairs for that isolating run sequence, leaving neutral-rule resolution; the overflow fixture is newly discriminating and fails on pre-change base. Full non-BN UCD/UBA property tables, BN completeness, multi-paragraph base direction, full UBA resolution, full shaping/paragraph layout, physical-desktop L3, and full color-emoji parity remain unproved; TextShaping and EmojiText remain partial."
         },
@@ -1553,6 +1554,16 @@
       "testCount": "7 cases; 15 glyphs; 13 advances; 0 skipped; repeat byte-identical; report checksum 717556c58bb115422a893b9792a936d895d62c7990778b7eb6334a737a0fa1aa",
       "boundary": "host-local-system-font-runtime-observation; not cross-platform identical glyph ids and not physical-desktop L3",
       "supports": "Historical pre-final PR #38 CI run 50768363811 Windows job 156671946802 at head 706b1c8d03971a711bc0c6ec5921010fc9442170, artifact moui-sun-windows-text-shaping-evidence, observed on that pre-final tree only: status=passed, runtimeObserved=true, compileOnly=false, backend=directwrite DLL 6.2.20348.6016 on Windows NT 10.0.20348.0 with MSVC 19.44.35230.0. PR #38 later merged as dc3d8e3a5200e1ab96607599363667cf4af9c671 after final head fc58d11fc6843e375f74b5feadb236fa3c50ce56 passed PR CI run 50951682866 attempt 2 and merged-main CI run 50953386546 attempt 2, carrying final text-shaping artifacts whose downloaded hashes match these recorded checksums. calibri.ttf SHA-256 618e82f1703bcdbfbfe1e9c85b92178afe51ccaab95a990807da1118f5ed860d, segoeui.ttf SHA-256 ba32a222b23d727267cf1aba4e5296fe84ce99b9d910915103fc085d7931bc88, and Nirmala.ttf SHA-256 290ab4239acf6145d080713cb79cf13be95f320d1ae47afea1f5dee4ad20ecc5 were observed; report JSON SHA-256 34743494de9aa2a850e2ebb13296a17ca5b89f37e78a59b9f22475023a823b05. Host-local runtime evidence only."
+    },
+    "sun-text-real-font-ink": {
+      "sourceKind": "local",
+      "path": "tests/text_real_font_ink/probe.mbt",
+      "command": "node scripts/text-real-font-ink/run.mjs --out artifacts/text-real-font-ink",
+      "test": "mask checksum covers dimensions offsets and coverage bytes; missing candidate path yields an honest skip with null observation",
+      "observedAt": "2027-01-01",
+      "testCount": "4/4 MoonBit package tests; 35/35 focused Node tests; two fresh probe invocations repeat-identical; report checksum 17772363669674973341",
+      "boundary": "host-local-real-font-glyph-mask-ink-not-cross-platform-glyph-identity-not-full-shaping-not-physical-desktop-L3",
+      "supports": "Local Linux x86_64 worktree evidence on 2027-01-01, based on fresh base acc9bb467b2064b569204d518ddd2aa26f5c18e0, read host-local /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf (759720 bytes, SHA-256 ae7b7855e115a5966d8b1b3f80f254ccc117ec86f9965e202ee2940453837280), parsed it with Sun FontFace, and rasterized the bounded Sun fixture at point size 16 through render_text_mask_face_tight. Parsed metrics were unitsPerEm 2048, ascent 1901, descent -483; glyph ids were S=54 (U+83), u=88 (U+117), n=81 (U+110); the coverage mask was 31x16 at offset (0,1) with 496 pixels, 158 ink pixels, 338 zero pixels, 116 partial pixels, max coverage 255, deterministic ink probe (4,2)=255 and background probe (0,0)=0, and FNV-1a-64 checksum 17772363669674973341. A missing candidate emitted an explicit skipped outcome with null observation and exit 0; a malformed font emitted an explicit failed outcome with null observation and exit 1. Host-local glyph ids, metrics, probes, and checksums are not cross-platform identical expectations; full shaping, COLR/emoji ink parity, and physical-desktop L3 are not claimed."
     },
     "sun-ime-smoke": {
       "sourceKind": "local",

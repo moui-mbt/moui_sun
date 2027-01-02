@@ -447,7 +447,17 @@
         "scripts/text-bidi/generate.mjs",
         "scripts/text-bidi/run-conformance.mjs",
         "scripts/text-bidi/validate-artifact.mjs",
-        "scripts/text-bidi/unicode-provenance.json"
+        "scripts/text-bidi/unicode-provenance.json",
+        "tests/text_real_font_ink/main.mbt",
+        "tests/text_real_font_ink/probe.mbt",
+        "tests/text_real_font_ink/report.mbt",
+        "tests/text_real_font_ink/text_real_font_ink_test.mbt",
+        "tests/text_real_font_ink/pkg.generated.mbti",
+        "scripts/text-real-font-ink/report_schema.mjs",
+        "scripts/text-real-font-ink/run.mjs",
+        "scripts/text-real-font-ink/validate-report.mjs",
+        "tests/text_real_font_ink_runner/validator.test.mjs",
+        "tests/text_real_font_ink_runner/runner.test.mjs"
       ],
       "remaining": [
         "TextShaping and EmojiText are partial in the provider catalog.",
@@ -460,7 +470,8 @@
         "GPU text is bounded on Vulkan, GLES, and D3D12: one DrawText run on a single 1024x1024 atlas page with the injected engine; Metal text stays gate-rejected and no full shaping, emoji/colour glyphs, multi-run or multi-page GPU text is claimed.",
         "The official Unicode 16 BT/BC executable passes BidiTest.txt 770241/770241 and BidiCharacterTest.txt 91707/91707 with zero failures, checksum 62a9f7d6d67bd39e, repeat-identical native stdout, and artifact report SHA-256 e188fd5110ef3bbbeeb8180cca9ccbe476cb7e58bd3f45c49df089dee68f377d for single-paragraph fixture levels/reordering/base/class through L2. The generated table covers 1114112/1114112 DerivedBidiClass codepoints with zero mismatches across 1239 ranges, 128 brackets, 428 mirrors, and 32 merged BN ranges covering 4016 codepoints; the two canonical BD16 angle-bracket equivalences and 63-element fail-closed stack limit remain intact. Multi-paragraph P1-P3, unexercised X5a-X5c/X6a-X6b overflow edges, L3/L4 glyph rendering, and full UBA/shaping parity remain unproved; TextShaping and EmojiText remain partial.",
         "COLR v1 variation paints/store, PaintComposite, PaintClipList, PaintColrGlyph, composite-glyph clips, exact two-circle radial interpolation, linear p2 behavior, and full color-emoji shaping remain unproved.",
-        "No full shaping/ICU/HarfBuzz-grade paragraph parity, COLR v1 variation/compositing parity, real-font color-glyph ink proof, cross-platform glyph-id identity, or physical-desktop L3 is claimed."
+        "No full shaping/ICU/HarfBuzz-grade paragraph parity, COLR v1 variation/compositing parity, real-font color-glyph ink proof, cross-platform glyph-id identity, or physical-desktop L3 is claimed.",
+        "Host-local real-font glyph-mask ink is observed locally for the bounded Sun fixture on Linux x86_64 with DejaVuSans.ttf: 31x16 mask at offset (0,1), 158 ink pixels, 338 zero pixels, 116 partial pixels, max coverage 255, ink probe (4,2)=255, background probe (0,0)=0, and repeat-identical FNV-1a-64 checksum 17772363669674973341; missing candidate fonts emit honest SKIP with null observation and malformed fonts fail closed, but macOS/Windows passes await their matching CI jobs. Cross-platform glyph-id identity, full shaping, kerning/ligatures, complex-script shaping, COLR/emoji ink parity, full font coverage, glyph-mask quality across fonts, and physical-desktop L3 remain unproved."
       ]
     },
     "accessibility": {
