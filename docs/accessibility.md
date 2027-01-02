@@ -47,11 +47,25 @@ shared-engine action-queue round trip on Windows Server 2022 Datacenter
 `7.2.20348.3692`. That observation carries the exact boundary
 `windows-uia-provider-in-process-query-invoke-not-uia-client-not-inspector-not-screen-reader-not-physical-desktop-L3`
 and FNV-1a64 checksum `13073673111437357295` with repeat identity; the host raw
-element provider remained `null` and OS focus requests were rejected. None of
-these bounded observations promotes `accessibility` above **partial**; no
-dedicated accessibility-inspector app, screen-reader certification, or
-physical-desktop L3 observation exists. Those gaps are listed at the end of
-this document.
+element provider remained `null` and OS focus requests were rejected for that
+in-process path. On 2026-12-31, fresh PR CI run `53021181019` at head
+`c01b5cae4dfdadcac3aece1efed0be34f0c549e5` also observed a bounded Windows UIA
+separate-client loopback: a host process created a hidden top-level `WS_POPUP`
+HWND and supplied the retained provider root through `WM_GETOBJECT` and
+`UiaReturnRawElementProvider`, while a distinct client executable obtained that
+provider with `IUIAutomation::ElementFromHandle`, read properties and the
+four-node `ControlViewWalker` tree, requested typed Invoke/Toggle/Value
+patterns, and performed bounded actions. The host observed the shared-engine
+action queue `0->3`, focus-request delta `0`, unchanged portable tree, and
+complete cleanup. That observation carries the exact boundary
+`windows-uia-attached-host-hwnd-separate-uia-client-process-query-invoke-not-inspector-not-screen-reader-not-physical-desktop-L3`
+and FNV-1a64 checksum `1167786735211930401` with repeat identity across two
+independent sessions of two runs each. It remains hosted Windows loopback only,
+without an inspector app, screen reader, OS focus delivery, or physical-desktop
+L3 observation. None of these bounded observations promotes `accessibility`
+above **partial**; no dedicated accessibility-inspector app, screen-reader
+certification, or physical-desktop L3 observation exists. Those gaps are listed
+at the end of this document.
 
 PR #151 CI run `53223094436` attempt 1 (base
 `acc9bb467b2064b569204d518ddd2aa26f5c18e0`, head
@@ -248,7 +262,7 @@ new root `moon.work` member is introduced.
 | Platform | Package | Native route | Portable fallback | Status |
 | --- | --- | --- | --- | --- |
 | macOS | `moui_sun_renderer/accessibility/macos` | Objective-C++ `NSAccessibilityElement`-style shim mapped to the bounded roles, states, bounds, labels/values, children, focus, and press-class actions | `native/sun_macos_accessibility_unavailable.c` reports typed `UnsupportedHost`/unavailable probes off macOS | Historical merged-main CI run `50534867927` observed compile/link and runtime probe available (`code 1`); PR CI run `52658097883` observed a bounded in-process NSAccessibilityElement query and AXPress action round trip on macOS `26.7.3` / AppKit `2685.70.102` (checksum `7673848980333538187`, repeat-stable, posted-only announcement, no inspector or screen reader, no physical-desktop L3); **partial** |
-| Windows | `moui_sun_renderer/accessibility/windows` | C++ COM `IRawElementProviderSimple`/`IRawElementProviderFragment`/`IRawElementProviderFragmentRoot` implementation with typed patterns and actions | `native/sun_windows_accessibility_unavailable.c` reports typed unavailable probes off Windows | Historical merged-main CI run `50534867927` observed compile/link and runtime probe available (`code 1`); PR CI run `52679872413` observed a bounded in-process UIA COM provider property, fragment-navigation, Invoke/Toggle/Value pattern, and shared-engine action-queue round trip on Windows Server 2022 Datacenter `10.0.20348` build `20348.6019` (checksum `13073673111437357295`, repeat-stable; host raw provider `null`, OS focus rejected; no UIA client, inspector, screen reader, host HWND, or physical-desktop L3); **partial** |
+| Windows | `moui_sun_renderer/accessibility/windows` | C++ COM `IRawElementProviderSimple`/`IRawElementProviderFragment`/`IRawElementProviderFragmentRoot` implementation with typed patterns and actions | `native/sun_windows_accessibility_unavailable.c` reports typed unavailable probes off Windows | Historical merged-main CI run `50534867927` observed compile/link and runtime probe available (`code 1`); PR CI run `52679872413` observed a bounded in-process UIA COM provider property, fragment-navigation, Invoke/Toggle/Value pattern, and shared-engine action-queue round trip on Windows Server 2022 Datacenter `10.0.20348` build `20348.6019` (checksum `13073673111437357295`, repeat-stable; host raw provider `null`, OS focus rejected); fresh PR CI run `53021181019` observed a bounded attached-host-HWND, separate-client UIA loopback on the same Windows runtime (checksum `1167786735211930401`, repeat-stable across two sessions x two runs; distinct server/client executables and PIDs, real host HWND, client auto-focus disabled before `ElementFromHandle`, complete cleanup); no inspector, screen reader, OS focus delivery, physical-desktop L3, timing, gate-pass, or superiority observation; **partial** |
 | Linux | `moui_sun_renderer/accessibility/linux` | System AT-SPI2 D-Bus object adapter through `libatspi`/GLib/D-Bus mapping roles, states, extents, actions, text/value, announcements, and focus | `native/sun_linux_accessibility_unavailable.c` reports typed unavailable probes when the AT-SPI runtime is absent | Historical merged-main CI run `50534867927` observed compile/link and runtime probe unavailable (`code 2`, `atspi_init returned 2`); local 2026-12-30 Xvfb/private-DBus GI GTK3/Atspi query and button-action round trip observed (checksum `8842732024795042871`); no dedicated inspector app, screen-reader certification, or physical-desktop L3; **partial** |
 | iOS | `moui_sun_renderer/accessibility/ios` | Objective-C++ `UIAccessibilityElement` subclass mapped to the bounded roles (16 traits), states, bounds, labels/values, children, focus, and press-class actions, linked into the simulator proof app | `native/sun_ios_accessibility_unavailable.c` reports typed `UnsupportedHost`/unavailable probes off the iPhone simulator SDK | Simulator build route checked in (`scripts/accessibility-ios/build-simulator.sh`); deterministic host proof 20/20 for iOS (100/100 across five platforms); PR CI run `52857493344` observed bounded in-process UIKit runtime element query and activation round trip on simulator `iOS 26.2` / Xcode `26.6` / SDK `iphonesimulator 26.5` (repeat digest `fnv1a64:16308198662497086047`, repeat-stable; posted notifications only; no VoiceOver, inspector, screen reader, or physical-device L3); **partial** |
 | Android | `moui_sun_renderer/accessibility/android` | Android NDK C/JNI shim backing a real `AccessibilityNodeProvider` subclass attached through `View.AccessibilityDelegate`, returning real `AccessibilityNodeInfo` objects mapped from the shared engine snapshot | `native/sun_android_accessibility_unavailable.c` reports typed unavailable probes when the NDK/JNI provider shim is not linked into the MoonBit package build | NDK proof-library route checked in (`scripts/android/build.sh`); Java provider compiled into the proof APK and observed in-process through two sequential fresh-View passes with process-wide guards against duplication; PR CI run `53020865371` Android job `164173490972` passed all 30 steps including APK build step 19, but managed emulator step 21 timed out before boot after 901s, so `device-proof.json` and `accessibility-proof.json` are honest `status: skipped` reports with accessibility `passes: 0`, `runtimeObserved: false`, `repeatIdentity: null`, and `observation: null`; no runtime checksum or presentation is recorded; no TalkBack, AccessibilityService, inspector, screen-reader, or physical-device L3 claim; **runtime unobserved / partial** |
@@ -552,11 +566,14 @@ node scripts/accessibility-desktop/validate-report.mjs \
 compiles and links the AT-SPI2 shim against system `atspi-2`, `glib-2.0`, and
 `dbus-1` libraries, the macOS script compiles the Objective-C++ shim with
 `-framework AppKit -framework Foundation -lobjc` plus the system `libc++`/
-`libc++abi` runtime, and the Windows script
-compiles the C++ UIA COM shim and the bounded
-`windows-uia-roundtrip-probe.exe` runtime harness against the Windows SDK and
-links `UIAutomationCore.lib`, `OleAut32.lib`, `Ole32.lib`, `User32.lib`,
-`Kernel32.lib`, `Version.lib`, and `Advapi32.lib`. Each script also
+`libc++abi` runtime, and the Windows script compiles the C++ UIA COM shim, the
+bounded `windows-uia-roundtrip-probe.exe` runtime harness, and the bounded
+`windows-uia-separate-host.exe` and `windows-uia-separate-client.exe` loopback
+executables against the Windows SDK. It links the provider/probe path against
+`UIAutomationCore.lib`, `OleAut32.lib`, `Ole32.lib`, `User32.lib`,
+`Kernel32.lib`, `Version.lib`, and `Advapi32.lib`, and links the separate
+client against `UIAutomationCore.lib`, `OleAut32.lib`, `Ole32.lib`,
+`User32.lib`, and `Kernel32.lib`. Each script also
 compiles and runs `scripts/accessibility-desktop/host_engine_test.c` (243
 deterministic checks, including Android role and action mappings) and writes
 build, host-engine, and native runtime-probe reports under
@@ -786,6 +803,105 @@ claim a separate UIA client, accessibility-inspector app, screen-reader
 certification or interaction, host HWND, OS focus delivery, announcement
 delivery, physical-desktop L3, timing, gate pass, or superiority.
 
+### Windows UI Automation attached-host-HWND separate-client query/invoke round trip
+
+The bounded separate-client route compiles two executables:
+`scripts/accessibility-desktop/windows-uia-separate-host.cpp` as
+`windows-uia-separate-host.exe` and
+`scripts/accessibility-desktop/windows-uia-separate-client.cpp` as
+`windows-uia-separate-client.exe`. The Node runner
+`scripts/accessibility-desktop/windows-separate-client-runtime-probe.mjs`
+executes the host twice per invocation, validates each raw report against
+`scripts/accessibility-desktop/windows-uia-separate-client-report-schema.mjs`
+and `scripts/accessibility-desktop/validate-windows-uia-separate-client-report.mjs`,
+and requires repeat-identical normalized observations and equal checksums. CI
+uses two independent sessions of two runs each and uploads the
+`moui-sun-windows-uia-separate-client-evidence` artifact. The legacy in-process
+probe, report kind, strict validator, FNV-1a64 checksum
+`13073673111437357295`, and `moui-sun-windows-uia-roundtrip-evidence` artifact
+remain intact.
+
+The host creates a bounded hidden top-level `WS_POPUP` HWND at `(0,0)` with size
+`360x140`, answers `WM_GETOBJECT(UiaRootObjectId)` with
+`UiaReturnRawElementProvider` returning the nonzero connection-key result
+`0x0000000000010000`, and retains the provider root wrapper for that HWND.
+The root's host raw element provider query returned `S_OK` with a non-null
+provider; the child queries returned `S_OK` with `null`. The top-level hosted
+root's `GetRuntimeId` returned `S_OK` and a null `SAFEARRAY`; `SetFocus` was not
+called.
+
+The client is a distinct executable OS process with its own PID reported by
+both sides. It initializes COM in an STA (`CoInitializeEx` `S_OK`), creates
+`CLSID_CUIAutomation8`, queries `IUIAutomation2`, reads `AutoSetFocus` before
+policy (`S_OK`, `true`), disables auto-focus (`S_OK`), verifies the after-policy
+value (`S_OK`, `false`), and only then obtains the provider element through
+`IUIAutomation::ElementFromHandle` (`S_OK`). It does not call retained provider
+pointers, reuse the server process, or explicitly invoke `SetFocus`.
+
+Client property queries all returned `S_OK` through the attached host-HWND
+provider element:
+
+| Node (engine role) | AutomationId | Name | ControlType | Enabled / focusable | Bounds |
+| --- | --- | --- | --- | --- | --- |
+| root (`dialog`) | `root` | `MoUI Sun UIA Probe` | `50032` | `true` / `true` | `[0,0,360,140]` |
+| button (`button`) | `button.invoke` | `Activate probe` | `50000` | `true` / `true` | `[0,0,360,34]` |
+| toggle (`toggle`) | `node.toggle` | `Probe toggle` | `50000` | `true` / `true` | `[0,40,360,28]` |
+| value (`text_field`) | `node.value` | `Probe value` | `50004` | `true` / `true` | `[0,72,360,28]` |
+
+The client `ControlViewWalker` queried the four-node tree (`S_OK` on every
+step): root first child `button.invoke`, button next sibling `node.toggle`,
+toggle next sibling `node.value`, toggle parent `root`, and value next sibling
+`null`. `GetCurrentPatternAs` returned typed Invoke (`10000`), Toggle (`10015`),
+and Value (`10002`) patterns with `S_OK`; requesting the unavailable root Invoke
+pattern returned `S_OK` with no pattern. The client's `Invoke`, `Toggle`, and
+`SetValue("updated")` calls returned `S_OK`, queuing revision `1` actions
+`button.invoke/invoke`, `node.toggle/toggle`, and
+`node.value/setValue(updated)`. The host observed the shared-engine action
+queue delta `0->3`, focus-request delta `0`, and an unchanged portable tree
+(revision `1->1`, publish count `1->1`, node count `4->4`, identical
+before/after snapshots). Toggle remained `Off` and the value remained
+`initial`; those unchanged provider states are not claimed as tree or OS state
+changes.
+
+Cleanup fails closed: any incomplete cleanup is `failed`, never `skipped`.
+On the passed path the host clears the retained wrapper, calls
+`UiaDisconnectProvider` before `DestroyWindow` (`S_OK`), waits for external
+provider-manager references with `providerReleaseWaitTimedOut=false`,
+`totalRefCountBeforeOwnerRelease=1`, and `externalReferencesRemaining=0`, then
+destroys the HWND and observes `WM_DESTROY` detach
+(`wmDestroyDetachResultHex=0x0000000000000000`). It also records the unregistered
+window class, exited client, cleaned IPC file, released wrappers, disposed
+bridge and engine, and uninitialized COM.
+
+The passed report records `providerInProcess=true` truthfully for the server's
+retained provider, `separateUiaClientProcess=true`,
+`clientDistinctProcess=true`, `hostHwndAttached=true`, `uiaClientObserved=true`,
+`screenReaderObserved=false`, `inspectorObserved=false`,
+`osFocusDelivered=false`, `physicalDesktopL3Observed=false`,
+`timingClaimed=false`, `gatePassClaimed=false`, and
+`superiorityClaimed=false`. Its exact boundary is
+`windows-uia-attached-host-hwnd-separate-uia-client-process-query-invoke-not-inspector-not-screen-reader-not-physical-desktop-L3`.
+This is a bounded hosted Windows loopback between a host HWND provider and a
+separate UIA client process; it is not an accessibility-inspector app, screen
+reader, voice/announcement delivery, OS focus delivery, physical-desktop L3,
+timing, gate pass, competitor parity, or superiority evidence.
+
+Fresh PR CI run `53021181019` at head
+`c01b5cae4dfdadcac3aece1efed0be34f0c549e5` (base
+`acc9bb467b2064b569204d518ddd2aa26f5c18e0`) ran the Windows Sun lab job
+`164174573318` to `success`; step 14 ran `2026-12-31T19:00:54Z` to
+`19:00:55Z` and step 15 ran `19:00:55Z` to `19:00:57Z`. Artifact
+`moui-sun-windows-uia-separate-client-evidence` (`18353585198`) is `36482`
+bytes with SHA-256
+`6cbfaf4b252373e61de17fe91a023fa4f20214e99b58e3958458da6bfa239f97`.
+Across the two sessions and their two runs, the distinct server/client PIDs were
+`1764/5080`, `7960/772`, `4928/6292`, and `3408/2616`; host HWND values were
+`786484`, `852020`, `917556`, and `983092`. Ephemeral PIDs, HWND values, and
+the provider-return connection key are excluded from the normalized
+observation checksum but recorded in the environment. All four normalized
+observations were identical with FNV-1a64 checksum `1167786735211930401`,
+`repeatStable=true`, `observationsIdentical=true`, and `checksumsEqual=true`.
+
 ### Linux AT-SPI2 query and action round trip
 
 The bounded Python GI probe adds live Linux AT-SPI2 evidence. The runner
@@ -877,13 +993,17 @@ session (a separate AT-SPI client inspected the live accessible tree and
 invoked a button action), plus a bounded in-process macOS NSAccessibilityElement
 query and AXPress action round trip in PR CI, plus a bounded in-process Windows
 UIA COM provider property, fragment-navigation, Invoke/Toggle/Value pattern,
-and shared-engine action-queue round trip in PR CI. The Linux observation
+and shared-engine action-queue round trip in PR CI, plus a bounded
+attached-host-HWND separate-client Windows UIA loopback in fresh PR CI. The
+Linux observation
 carries the exact boundary
 `xvfb-private-dbus-atspi2-round-trip-not-physical-desktop-not-screen-reader-certification`
 and the macOS observation carries the exact boundary
 `macos-nsaccessibility-in-process-query-action-not-external-inspector-not-screen-reader-not-physical-desktop-L3`;
-the Windows observation carries the exact boundary
-`windows-uia-provider-in-process-query-invoke-not-uia-client-not-inspector-not-screen-reader-not-physical-desktop-L3`;
+the Windows observations carry the exact boundaries
+`windows-uia-provider-in-process-query-invoke-not-uia-client-not-inspector-not-screen-reader-not-physical-desktop-L3`
+and
+`windows-uia-attached-host-hwnd-separate-uia-client-process-query-invoke-not-inspector-not-screen-reader-not-physical-desktop-L3`;
 the iOS observation carries the exact boundary
 `ios-simulator-uikit-runtime-query-action-not-voiceover-not-inspector-not-screen-reader-not-physical-device-L3`.
 The Android route's report writer carries the configured boundary
@@ -896,9 +1016,10 @@ evidence does not cover:
   certification, or physical-desktop L3;
 - a real screen reader run, delivered announcement, OS focus event, or
   screen-reader-initiated action round trip;
-- a separate UIA client, accessibility-inspector app, screen-reader
-  certification or interaction, host HWND, delivered announcement or OS focus
-  event, or physical-desktop L3 observation for Windows UIA, or an
+- an accessibility-inspector app, screen-reader certification or interaction,
+  delivered announcement or OS focus event, or physical-desktop L3 observation
+  for Windows UIA (the separate-client host-HWND loopback is not inspector,
+  screen-reader, or physical-desktop L3 evidence), or an
   external-inspector/screen-reader/physical-desktop observation of macOS
   NSAccessibility;
 - VoiceOver delivery or presentation, Accessibility Inspector/XCTest UI
@@ -919,9 +1040,12 @@ evidence does not cover:
 Announcement and focus behavior is limited to what the desktop shims compiled
 and the deterministic engine seam tested; on macOS the announcement notification
 was posted only, the focus notification was not posted without a key window,
-and delivery or OS focus was not observed. On Windows the bounded provider had
-no attached host HWND, `get_HostRawElementProvider` returned `null`, and OS
-focus requests were rejected; announcement delivery was not observed. Do not
+and delivery or OS focus was not observed. On Windows the bounded in-process
+provider had no attached host HWND, `get_HostRawElementProvider` returned
+`null`, and OS focus requests were rejected. The separate-client host HWND was
+attached; the client disabled auto-focus before `ElementFromHandle`, `SetFocus`
+was not called, and the host observed a focus-request delta of `0`.
+Announcement delivery and OS focus delivery were not observed. Do not
 promote an accessibility parity platform cell from this evidence. On iOS the
 bounded simulator observation posted two announcement notifications and one
 focus notification in-process and observed the focused `field` element through
@@ -941,7 +1065,7 @@ unobserved:
 | Platform | Expected bridge | Current status |
 | --- | --- | --- |
 | macOS | NSAccessibility | Adapter, compile/link, availability probe, and bounded in-process NSAccessibilityElement query/AXPress action round trip observed in PR CI run `52658097883` (macOS `26.7.3`, AppKit `2685.70.102`, checksum `7673848980333538187`, repeat-stable); announcement posted only, focus notification not posted without key window; no external inspector, screen-reader, delivered-notification, OS-focus, or physical-desktop L3 observation |
-| Windows | UI Automation (UIA) | COM provider, compile/link, availability probe, and bounded in-process UIA provider property, fragment-navigation, Invoke/Toggle/Value pattern, and action-queue round trip observed in PR CI run `52679872413` (Windows Server 2022 Datacenter `10.0.20348` build `20348.6019`, `UIAutomationCore.dll` `7.2.20348.3692`, checksum `13073673111437357295`, repeat-stable); host raw provider `null`, OS focus rejected; no UIA client, inspector, screen reader, host HWND, or physical-desktop L3 observation |
+| Windows | UI Automation (UIA) | COM provider, compile/link, availability probe, and bounded in-process UIA provider property, fragment-navigation, Invoke/Toggle/Value pattern, and action-queue round trip observed in PR CI run `52679872413` (Windows Server 2022 Datacenter `10.0.20348` build `20348.6019`, `UIAutomationCore.dll` `7.2.20348.3692`, checksum `13073673111437357295`, repeat-stable; host raw provider `null`, OS focus rejected for the in-process path); fresh PR CI run `53021181019` also observed a bounded attached-host-HWND, separate-client UIA process loopback with distinct executables/PIDs, real client `ElementFromHandle`/properties/fragment navigation/typed patterns/actions, host action queue `0->3`, unchanged portable tree, auto-focus disabled, and complete cleanup (checksum `1167786735211930401`, repeat-stable across two sessions x two runs); no inspector, screen reader, OS focus delivery, or physical-desktop L3 observation |
 | Linux | AT-SPI2 | D-Bus adapter and compile/link observed in historical merged-main CI; runtime probe unavailable there (`code 2`, `atspi_init returned 2`); local bounded Xvfb/private-DBus GI GTK3/Atspi query and button-action round trip observed 2026-12-30; no dedicated inspector app, screen-reader certification, or physical-desktop L3 |
 | iOS | UIKit accessibility | `UIAccessibilityElement` seam checked in with simulator build route and deterministic host proof (20/20 iOS checks, 243/243 engine checks); PR CI run `52857493344` (iOS job `163630514625`, artifact `18285192136`) observed bounded in-process UIKit element query, real `accessibilityActivate`, queue/tree invariance, focused-state query, posted-only notifications, and zero-retention cleanup on simulator `iOS 26.2` / `iPhone 16e` / Xcode `26.6` / SDK `iphonesimulator 26.5` (repeat digest `fnv1a64:16308198662497086047`, repeat-stable); no VoiceOver delivery, inspector, screen reader, or physical-device L3 observation |
 | Android | `AccessibilityNodeProvider` backed by the shared engine | Package, portable fallback, NDK shim, real `AccessibilityNodeProvider`/`AccessibilityNodeInfo` in-process route, and strict report validator checked in; deterministic five-seam proof includes Android (20/20 checks); PR #151 CI run `53003354331` built/launched the proof APK but failed closed on relaunch lifecycle evidence (render status 4/PixelCopy 0x0 and provider status 1), and corrected-head run `53020865371` passed all 30 Android steps including APK build but timed out before boot after 901s with both reports `status: skipped`, accessibility `passes: 0`, `runtimeObserved: false`, `repeatIdentity: null`, `observation: null`, and null checksums/presentation/readback/text; no TalkBack, AccessibilityService, inspector, screen reader, or physical-device L3 observation |
@@ -970,11 +1094,11 @@ observation covers an in-process simulator `UIAccessibilityElement` property
 query, real activation callback, action-queue delta, focused-state query, and
 tree invariance only; it does not satisfy VoiceOver delivery, Accessibility
 Inspector/XCTest UI automation, screen-reader interaction/certification, or
-physical iOS/iPad requirements. The Windows
-observation covers an in-process UIA COM provider property/navigation query,
-typed Invoke/Toggle/Value calls, and an action-queue round trip only; it does
-not satisfy separate UIA-client, inspector, screen-reader, host-HWND, delivered
-announcement/focus, OS focus, or physical-desktop requirements.
+physical iOS/iPad requirements. The Windows observations cover a bounded
+in-process UIA COM provider query/action round trip and a bounded
+attached-host-HWND separate-client UIA query/action loopback only; they do not
+satisfy inspector, screen-reader, delivered announcement/focus, OS focus, or
+physical-desktop requirements.
 
 Updated Android boundary after PR #151 CI run `53223094436` (head
 `0bf4e1ad4ac2c8adf28aa605f7337a57589b9f63`, Android job `164818225282`, boot

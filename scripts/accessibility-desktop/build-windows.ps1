@@ -121,10 +121,14 @@ $engineObj = Join-Path $out "windows-accessibility-engine.obj"
 $shimObj = Join-Path $out "windows-accessibility.obj"
 $probeObj = Join-Path $out "windows-native-probe.obj"
 $runtimeProbeObj = Join-Path $out "windows-runtime-probe.obj"
+$separateHostObj = Join-Path $out "windows-uia-separate-host.obj"
+$separateClientObj = Join-Path $out "windows-uia-separate-client.obj"
 $engineTestObj = Join-Path $out "windows-host-engine-test.obj"
 $testExe = Join-Path $out "host-engine-test-windows.exe"
 $probeExe = Join-Path $out "native-probe-windows.exe"
 $runtimeProbeExe = Join-Path $out "windows-uia-roundtrip-probe.exe"
+$separateHostExe = Join-Path $out "windows-uia-separate-host.exe"
+$separateClientExe = Join-Path $out "windows-uia-separate-client.exe"
 $archive = Join-Path $out "libmoui_sun_windows_accessibility_bridge.lib"
 
 # Clear inherited CL/LINK flags that target MoonBit's GUI subsystem; INCLUDE and
@@ -180,6 +184,31 @@ try {
         $engineObj, $shimObj, $runtimeProbeObj,
         "UIAutomationCore.lib", "OleAut32.lib", "Ole32.lib", "User32.lib", "Kernel32.lib",
         "Version.lib", "Advapi32.lib"
+    )
+    Invoke-Native "Compiling Windows UIA separate-client host" "cl.exe" @(
+        "/nologo", "/std:c++17", "/EHsc", "/O2", "/W4", "/utf-8",
+        "/DWIN32_LEAN_AND_MEAN", "/DNOMINMAX", "/D_CRT_SECURE_NO_WARNINGS",
+        "/I$shimHdrDir", "/I$engineHdrDir", "/I scripts\accessibility-desktop",
+        "/c", "scripts\accessibility-desktop\windows-uia-separate-host.cpp",
+        "/Fo:$separateHostObj"
+    )
+    Invoke-Native "Linking Windows UIA separate-client host against system libraries" "link.exe" @(
+        "/nologo", "/SUBSYSTEM:CONSOLE", "/OUT:$separateHostExe",
+        $engineObj, $shimObj, $separateHostObj,
+        "UIAutomationCore.lib", "OleAut32.lib", "Ole32.lib", "User32.lib", "Kernel32.lib",
+        "Version.lib", "Advapi32.lib"
+    )
+    Invoke-Native "Compiling Windows UIA separate client executable" "cl.exe" @(
+        "/nologo", "/std:c++17", "/EHsc", "/O2", "/W4", "/utf-8",
+        "/DWIN32_LEAN_AND_MEAN", "/DNOMINMAX", "/D_CRT_SECURE_NO_WARNINGS",
+        "/I scripts\accessibility-desktop",
+        "/c", "scripts\accessibility-desktop\windows-uia-separate-client.cpp",
+        "/Fo:$separateClientObj"
+    )
+    Invoke-Native "Linking Windows UIA separate client executable against system libraries" "link.exe" @(
+        "/nologo", "/SUBSYSTEM:CONSOLE", "/OUT:$separateClientExe",
+        $separateClientObj,
+        "UIAutomationCore.lib", "OleAut32.lib", "Ole32.lib", "User32.lib", "Kernel32.lib"
     )
     Invoke-Native "Compiling deterministic host-engine test" "cl.exe" @(
         "/nologo", "/std:c11", "/O2", "/W4", "/DWIN32_LEAN_AND_MEAN", "/DNOMINMAX",
