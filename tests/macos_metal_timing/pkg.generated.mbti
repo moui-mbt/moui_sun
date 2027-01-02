@@ -1,0 +1,32 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "wzzc-dev/moui_sun_tests/macos_metal_timing"
+
+// Values
+
+// Errors
+type MacosMetalTimingStop
+
+// Types and methods
+type GpuTimingScene
+
+type MacosMetalTimingStopInfo
+
+type MetalDeviceIdentity
+
+type MetalEnvironment
+
+type MetalIdentityObservation
+
+type MetalProbeOutcome
+
+type MetalSceneStatistics
+
+type MetalTimingOptions
+
+type MetalTimingRun
+
+type MetalTimingSample
+
+// Type aliases
+
+// Traits

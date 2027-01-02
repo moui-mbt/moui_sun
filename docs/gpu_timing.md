@@ -488,3 +488,153 @@ both are covered by whitebox/validator tests. Because the statistics query is
 outside the timestamp window on a separate command buffer, the counters
 attribute the frame command stream without asserting statistics-query overhead
 or timing neutrality beyond preserving the existing timed timestamp stream.
+
+## macOS hosted-runner Metal GPU-command timing (bounded, GPU partial)
+
+A bounded macOS Metal timing probe observed real `MTLCommandBuffer` GPU command
+timestamps and separate CPU-submit durations on the hosted `macos-latest`
+runner for the shared six GPU timing scenes. This section records fresh PR #150
+CI run `53067211883` (terminal `success`, created `2027-01-01T01:10:38Z` and
+completed `2027-01-01T01:30:30Z`), macOS job `164326019810` (success
+`2027-01-01T01:10:41Z`–`2027-01-01T01:13:37Z`, runner
+`GitHub Actions 1000006192`), artifact `18372098646`
+(`moui-sun-macos-metal-timing-evidence`, 24621 bytes, digest
+`sha256:a11b999d3ef0703ac51e4a46201bf263226b426d220585810f4107fa0148eb0b`)
+at probe head `b2d3613def4f6b48e5b2b2dc7082f618813fb73f` on fresh base
+`acc9bb467b2064b569204d518ddd2aa26f5c18e0`; the docs/scorecard follow-up does
+not change probe code. Both independent invocations validated as `passed` under
+boundary
+`macos-hosted-runner-metal-gpu-timestamp-present-latency-not-physical-hardware-not-physical-desktop-L3`.
+
+### Scope, scene mapping, and correctness before timing
+
+The scene builders in `tests/macos_metal_timing/scenes.mbt` are byte-identical
+to `tests/gpu_timing/scenes.mbt`: `rect`, `rounded`, `gradient`, `shadow`,
+`clip`, and `transform`, in that order, at 512x512 scale factor 1 on an
+`RGBA8Unorm` render target. Clear colors, geometry, brushes, transform
+matrices, clip rectangles, shadow specifications, and the `shadow` scene's
+blur filter are unchanged. The harness wraps the existing visual renderer
+encoding in a timed proof-style offscreen command buffer; it does not alter
+rendering behavior, pixels, blend/geometry semantics, or smoke markers.
+
+Each scene is read back as 512x512 RGBA8 (`1048576` bytes; clear is
+`(0.97, 0.98, 1.0)` for `rect` and the scene's own clear for the others).
+Before timing, two captures are repeated for byte identity and a third final
+capture runs after timing. GPU timing is admitted only when captures are
+byte-identical, non-blank (`nonClearPixelCount > 0`), and have a recorded
+FNV-1a64 hash. The validator rejects missing readback, blank captures, or
+mismatched repeat facts.
+
+| scene | FNV-1a64 correctness hash | non-clear pixels | repeat identical |
+| --- | ---: | ---: | --- |
+| `rect` | 15921560541601309477 | 262144 | true |
+| `rounded` | 7233562865742005421 | 262144 | true |
+| `gradient` | 5151462482196370831 | 262144 | true |
+| `shadow` | 37245600029084612 | 262124 | true |
+| `clip` | 15679298457604310437 | 262144 | true |
+| `transform` | 9949599965890872057 | 262144 | true |
+
+All three captures in every internal run and both independent invocations
+matched these hashes and counts. They are Metal-specific observed values; they
+are not claimed to equal the Vulkan/llvmpipe hashes in the sections above, and
+this slice does not claim cross-backend pixel parity.
+
+### Device identity, environment, and honest boundary
+
+`MTLCreateSystemDefaultDevice()` returned `Apple Paravirtual device`
+(`registryID=4294967697`), `unifiedMemory=true`, `lowPower=false`,
+`removable=false`, `headless=false`. Advertised support was
+`familyMask=1951` (`Apple1`, `Apple2`, `Apple3`, `Apple4`, `Apple5`,
+`Common1`, `Common2`, `Common3`, `Mac2`) and `featureSetMask=31`
+(`macOS_GPUFamily1_v1`, `_v2`, `_v3`, `_v4`, `macOS_GPUFamily2_v1`).
+Metal SDK maximum allowed version was `260500` (macOS 26.5), minimum required
+`260000` (macOS 26.0), clang `21.0`. The host reported OS `26.7.3` build
+`25G342`, `Xcode 26.6; Build version 17F113`, Metal SDK `26.5 (25F70)`,
+`Darwin 25.6.0 arm64`, and runner image
+`ImageOS=macos26;ImageVersion=20261215.0569.1`.
+
+The observed device identity is classified honestly as
+`observed-metal-default-device-identity-not-physical-hardware`, with
+`hardwareGpuProven=false`. The hosted runner's device is named `Apple
+Paravirtual device`; this evidence does not establish physical GPU hardware,
+physical-desktop L3, competitor parity, superiority, ADR gate pass, or timing
+gate pass.
+
+### Protocol, timestamp semantics, and statistics
+
+Two independent invocations (`run-a` and `run-b`) each ran warmup 1, 7 samples
+per run, 2 runs, and 1 iteration per sample (`14` pooled samples per scene
+per invocation) with a 90000 ms timeout budget. GPU duration comes from real
+`MTLCommandBuffer.GPUStartTime` and `GPUEndTime`, converted from host uptime
+seconds with `(GPUEndTime - GPUStartTime) * 1000`; no Mach timebase is applied
+to these host-second fields. CPU submit duration uses a separate
+`mach_continuous_time()` window from command-buffer creation through commit
+and `waitUntilCompleted`, converted through `mach_timebase_info` (`125/3`
+ticks-to-nanoseconds on the runner) and kept separate from GPU time. Missing,
+non-finite, negative, or non-positive GPU intervals fail closed; no fallback
+timing is synthesized.
+
+Medians are sorted medians and p95 is nearest-rank
+(`rank = ceil(0.95*n)`, `index = rank-1`), matching
+`scripts/gpu-timing/validate-report.mjs`. Values below are rounded to three
+decimal places from the raw report statistics; timings naturally vary across
+invocations and are not required to match.
+
+| scene | run A GPU median / p95 ms | run A CPU median / p95 ms | run B GPU median / p95 ms | run B CPU median / p95 ms |
+| --- | ---: | ---: | ---: | ---: |
+| `rect` | 1.480 / 3.136 | 1.945 / 3.832 | 1.370 / 2.149 | 1.740 / 2.660 |
+| `rounded` | 1.311 / 32.923 | 1.872 / 33.560 | 1.583 / 2.827 | 2.062 / 3.253 |
+| `gradient` | 1.501 / 42.202 | 2.033 / 42.769 | 1.570 / 9.270 | 1.953 / 9.617 |
+| `shadow` | 1.797 / 21.709 | 2.363 / 22.137 | 2.642 / 3.001 | 3.087 / 3.627 |
+| `clip` | 1.354 / 2.965 | 1.722 / 3.508 | 1.444 / 1.801 | 1.860 / 2.573 |
+| `transform` | 1.154 / 2.313 | 1.572 / 2.601 | 1.530 / 1.797 | 1.971 / 2.396 |
+
+### Present latency, cleanup, and repeat facts
+
+No `CAMetalLayer` drawable, window, or `addPresentedHandler` presentation path
+exists in this bounded offscreen slice. Both reports therefore record
+`present-latency-unobserved` with reason
+`no CAMetalLayer drawable/addPresentedHandler presentation path in bounded offscreen slice`,
+`presentMs=null`, and per-scene present fields null. No present value is
+fabricated, and `presentMs` measurement remains unobserved.
+
+Both invocations report complete cleanup: `contextReleased=true`,
+`commandBufferReleased=true`, `textureReleased=true`, `deviceReleased=true`,
+`drawableCreated=false`, `layerCreated=false`, `windowCreated=false`, and
+`complete=true`. Cross-run validation confirms equal status, boundary, device
+identity, environment, protocol, scene set, correctness hashes, and non-clear
+counts; timing values need not match and are not compared as equal.
+All six claim flags remain `false`: `hardwareGpu`, `physicalDesktopL3`,
+`competitorParity`, `superiority`, `adrGatePass`, and `timingGatePass`.
+
+Raw report SHA-256s are `47fc5cce2bcd9ac7d851f6b6bae0e19721ae41f7dd72729c7bb7f25e86af2522`
+(`run-a/report.json`) and
+`1d9355fc5d9d93d30a829a728e6c9f2356636ea7f87090c8e2903ae718042250`
+(`run-b/report.json`). The downloaded artifact archive SHA-256 matched the
+recorded digest, and pair validation reported `status=passed` with
+`deviceIdentityEqual=true`, `environmentEqual=true`, `protocolEqual=true`,
+`sceneSetEqual=true`, `correctnessHashesEqual=true`, `nonClearCountsEqual=true`,
+`stageEqual=true`, `reasonEqual=true`, and `timingNeedNotMatch=true`.
+
+### Tests, validator, and remaining unknowns
+
+The strict validator fails closed on missing, negative, infinite, or
+non-positive timestamps, mixed GPU/CPU/present fields, missing or blank
+readback, wrong scene set, wrong boundary, missing device identity, claimed
+hardware/desktop/competitor/gate/superiority flags, malformed statistics, and
+SKIP-as-passed shapes, while accepting explicit honest SKIP or failed reports
+with concrete stage and reason. Local validation passed `node --check`,
+validator/runner tests `24/24`, existing GPU timing validator tests `26/26`,
+`tests/macos_metal_timing` `11/11`, `tests/gpu_timing` `7/7`,
+`moui_sun_renderer/metal` `106/106`, `moon fmt --check`, and
+`moon check --target native`. On Linux, the runner emitted explicit matching
+SKIP reports with stage `metal-device` and reason
+`Metal default device unavailable on this host`, and pair validation accepted
+the honest SKIP shape.
+
+Hardware GPU classification, physical-desktop L3, real present-handler
+latency, paired GPUI Metal timing, runtime Metal behavior on a physical
+machine, and cross-backend CPU parity remain unobserved. GPU maturity remains
+`partial`; this bounded hosted-runner Metal command-timestamp slice is not a
+hardware-GPU, present-latency, competitor-parity, superiority, or gate-pass
+claim.

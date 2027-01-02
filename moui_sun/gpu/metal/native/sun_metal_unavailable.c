@@ -97,6 +97,51 @@ int32_t moui_metal_draw_proof(uint64_t context,
 }
 
 MOONBIT_FFI_EXPORT
+int32_t moui_metal_timing_draw(uint64_t context,
+                               int32_t width,
+                               int32_t height,
+                               double red,
+                               double green,
+                               double blue,
+                               double alpha,
+                               moonbit_bytes_t vertices,
+                               int32_t vertex_bytes,
+                               moonbit_bytes_t items,
+                               int32_t item_bytes,
+                               moonbit_bytes_t shapes,
+                               int32_t shape_bytes,
+                               moonbit_bytes_t layers,
+                               int32_t layer_bytes,
+                               moonbit_bytes_t trace,
+                               int32_t trace_bytes) {
+  (void)context;
+  (void)width;
+  (void)height;
+  (void)red;
+  (void)green;
+  (void)blue;
+  (void)alpha;
+  (void)vertices;
+  (void)vertex_bytes;
+  (void)items;
+  (void)item_bytes;
+  (void)shapes;
+  (void)shape_bytes;
+  (void)layers;
+  (void)layer_bytes;
+  (void)trace;
+  (void)trace_bytes;
+  return 0;
+}
+
+MOONBIT_FFI_EXPORT
+int32_t moui_metal_device_identity(uint8_t *out, int32_t out_bytes) {
+  (void)out;
+  (void)out_bytes;
+  return 0;
+}
+
+MOONBIT_FFI_EXPORT
 void moui_metal_context_release(uint64_t context) {
   (void)context;
 }
