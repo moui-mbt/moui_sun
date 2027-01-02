@@ -5572,3 +5572,346 @@ PR. No production code, test, benchmark scene, forbidden path (MoUI, Sun/
 MoUI versions, pins, manifests, registry, tags, releases, production
 dependencies, competitor pins, or merged PRs), generated artifact, or
 `.pyc` path is included.
+
+## Round 20 T1: exact native scalar generic-path 4x4 scanline coverage planner (experiment-only, rejected, rolled back)
+
+This experiment-only slice was dispatched to item 610 as a correctness-first
+paired-timing CPU candidate after the Round 20 audit at
+`/tmp/sun-cpu-r20-rounded-transform-attribution.md`. The audit counters are
+context only; they do not establish that a native planner closes any p95 gate.
+The candidate therefore tested one incremental change against the generic
+`Canvas::fill_path` 4x4 scanline route and did not claim a gap-ready production
+change, an ADR 0084 full-gate pass, or CPU/Skia superiority.
+
+Fresh `origin/main` at task start was
+`53499337eca5e5cece31c467545682654bc454b8` (PR #145 release facts). The audit
+tip was `c0439db567dd903663376de8e777f736e5f79c4d`; the diff
+`c0439db..53499337` over `moui_sun/graphics`, `tests/cpu_bench`,
+`benchmarks/paired`, and `tests/golden` was empty, so the audited CPU, scene,
+and graphics source was unchanged. Main advanced only through release,
+GPU/backend, accessibility, and documentation changes in that interval; the
+audit's deterministic counters remain expectations on unchanged source rather
+than fresh profiling. Fresh-base evidence retained under `/tmp/r20t1/base-evidence`
+recorded graphics debug/release tests at `713/713`, golden `4/4`, native
+`cpu_bench.exe` SHA-256
+`8ec6c7ab9ac47907124137e9d1c85d747b00bde972ce9405c3a75b2c3de844d0`, and
+repeat-identical base checksums.
+
+The candidate commit was
+`f9ec6742d52d282c93622e0123d18ce82a40a2f2`, descending from the fresh base.
+It changed only eight `moui_sun/graphics` files (`2,267` insertions, `1`
+deletion): `canvas.mbt` (`17` lines), `canvas_shape.mbt` (`120` lines added),
+`moon.pkg` target selectors, native C planner
+`path_coverage_kernel.c` (`681` lines), MoonBit wrapper
+`path_coverage_kernel.mbt` (`173` lines), native wrapper
+`path_coverage_kernel_native.mbt` (`52` lines), fallback wrapper
+`path_coverage_kernel_fallback.mbt` (`31` lines), and
+`path_coverage_kernel_wbtest.mbt` (`1,185` lines). No MoUI, manifest, version,
+pin, registry, tag, release, competitor-pin, benchmark-scene, or checksum
+baseline file changed.
+
+MoonBit remained responsible for path construction, quadratic/cubic
+flattening, edge building, transformed edge order, bounds and clipping, paint
+sampling, pixmap blending, dirty marking, and every mutation-visible write.
+C consumed only already transformed finite packed edges, validated clipped
+integer bounds, and the fill rule, and wrote exact `0..16` coverage bytes into
+caller-owned borrowed typed scratch. The Canvas-owned scratch buffers were
+capacity-checked and reused across calls; the C kernel performed no hot-path
+heap allocation (`nm -u` showed only `__stack_chk_fail` and `memcpy`, with no
+`malloc`/`calloc`/`realloc`/`free`). Validation completed before any scratch
+write and proved non-null lengths, overflow-safe required capacities, five-way
+pointer-range non-overlap, valid clipped bounds, supported even-odd/nonzero
+rules, finite edge coordinates, finite sample x/y coordinates, and finite
+exact-order crossing expressions for every active edge/sample pair. Any failed
+proof returned failure without publishing scratch or pixels; MoonBit then ran
+the unchanged `row_fallback` or sorted reference path for every pixel, with no
+partial native write visible. The scalar C kernel preserved
+`sample_y = y + (sy + 0.5) / 4.0`, the half-open vertical predicate
+`(y0 <= py && y1 > py) || (y1 <= py && y0 > py)`, the crossing expression
+`x0 + (py-y0)*(x1-x0)/(y1-y0)`, active-edge `y_min` insertion sorting with
+stable equal keys, drop/admission at `sample_y < y_max` and
+`y_min <= sample_y`, crossing insertion sorting with strict `>` and equal-key
+stability, suffix winding order, cursor reset and `<=` advance, and the
+interior test `cursor == count || next_x > x + 0.875`. MoonBit iterated pixels
+in the unchanged order and ran the unchanged gradient/solid coverage blend
+path. `wasm-gc`, `js`, and `wasm` selected the unchanged MoonBit fallback;
+`llvm` was check-only and no LLVM runtime execution was claimed.
+
+The bounded native white-box tests checked both fill rules against an
+independent unchanged MoonBit brute-force reference, sample boundaries and
+sort ties, shared vertices, horizontal and vertical edges, tiny spans,
+negative coordinates, clipping, random transforms/paths/flattenings/path
+order/scratch shrink and grow, and failed eligibility preserving scratch,
+pixels, and dirty regions before fallback. Three Canvas tests covered
+failed-proof pixel/scratch/dirty preservation and fallback output, reusable
+scratch across shared consumers (arbitrary quadratic/cubic paths, fractional
+rect, circle, ellipse, rounded corners, polygon, gradient, solid, and
+multiply, including scratch shrink after growth), and an affine transform with
+clip and damage followed by repeated full pixels and dirty-region equality.
+This was the coordinator-directed bounded minimum; dedicated retained/cached
+layer, opacity/filter, and renderer-replay differentials were not added, and
+the unchanged renderer and golden suites were run instead.
+
+Focused candidate checks passed: native graphics `722/722` in debug and
+`722/722` in release (fresh base `713/713`, plus nine tests), portable fallback
+graphics `676/676`, renderer `228/228` in debug and `228/228` in release,
+golden `4/4`, `moon check --no-mbti --target llvm` with `0` errors (check-only),
+and fallback checks for `wasm-gc`, `js`, and `wasm` with `0` errors each.
+`moon fmt` passed. A broad whole-workspace native build attempt was blocked by
+the host's missing Objective-C compiler `cc1obj` for unrelated MoUI macOS
+stubs; reported native runtime evidence comes from targeted
+graphics/renderer/golden/cpu_bench builds and tests, not a whole-workspace
+native build.
+
+The candidate C source SHA-256 was
+`60f904d1b3af071c528206db9228dcc9c6b951600c1e41c722ba3994a170cfdf`.
+Wrapper/source hashes were: `canvas.mbt`
+`1cff3c7c598633ac04249c0406500e97c014ceb0cba348c0867dc2372c5a872b`,
+`canvas_shape.mbt`
+`ba3b22948a020a84438740d69b8275ab93bd5e465447af97068b59c47cc4b28a`,
+`moon.pkg`
+`ab1bda5e95a2ddcedd5508df319b9d4a54c2e2385277b2e26cdefbb05d181123`,
+`path_coverage_kernel.mbt`
+`dd517f7734579ce10c76d19d123deef7f67080cdefb0b62cd086e15834ee9295`,
+native wrapper
+`4eeb4503c861a4af30d4492658b5a53991a441b5031417d9d9a542d816ea1e3f`,
+and fallback wrapper
+`4d762a9704fd8425e92256a7fecb1fe31ba86e27a5ce17b8383bb01ee84d4ddf`.
+The candidate native release `cpu_bench.exe` SHA-256 was
+`0b0457a10d09b1d828e640964bfaa9025df1ef47d0d0aa1f3c659a93cd08ca45`;
+the native debug white-box test object was
+`669a8e70f81537fab1682f82a6244b621dfa207af5dbc8de364db338ba2511ab`
+(45,080 bytes), and the native release planner object was
+`06a1579075bd812ab20fc65aba52493a45be02b3cfc99d71c9c52e1ae3a17e67`
+(6,680 bytes). Base kernel object hashes are retained in
+`/tmp/r20t1/base-evidence/kernel-objects.sha256`; all raw build/disassembly
+logs are retained under `/tmp/r20t1/objects`.
+
+MoonBit's traced native-stub compiler invocation used GCC 13.3 `cc1` with
+`-march=x86-64 -mtune=generic`, release `-O2` (debug `-g -Og`), `-fwrapv`,
+`-fno-strict-aliasing`, `-ffp-contract=off`, and the distribution hardening
+flags; MoonBit did not add `-fno-fast-math` or `-Werror` itself. Manual strict
+C11 compiles passed `-Wall`, `-Wextra`, `-Werror`, `-fwrapv`,
+`-fno-strict-aliasing`, `-ffp-contract=off`, and `-fno-fast-math` at `-O2`
+and `-O0`; the strict `-O2` object
+hash exactly matched the MoonBit release object `06a157...`, and the strict
+`-O0` object was `9ef13d7b05104b85484a6c40ce110002f79357f9962e6c7ea2c64c1c167d757c`.
+Debug and release disassembly contained no `fma`/`fmsub`, `vfm`, `ymm`/`zmm`,
+`vcvt`, or rounding instruction, no unintended wider SIMD or reciprocal
+division, and separate scalar `subsd`/`mulsd`/`divsd`/`addsd` operations with
+the divisor held as volatile `4.0`. The scalar expression order and true
+division were preserved.
+
+All eight paired reports preserved the checksums and repeat identity. Each
+report had nine Sun and nine Skia scenes; across the eight reports the 72 Sun
+and 72 Skia observations matched the fresh-base/PR #88 expectations and were
+repeat-identical (`0` checksum problems, `0` repeat problems). Unsupported
+commands were `0`, correctness gates were recorded `passed`, and `presentMs`
+stayed null on both sides. Checksum identity is a tripwire, not arbitrary-input
+correctness proof; the native differentials, fallback/failure tests, and
+unchanged suites supplied the correctness evidence.
+
+| scene | Sun checksum | Skia checksum |
+| --- | --- | --- |
+| `rect` | `fnv1a32:1441775045` | `skia-fnv1a32:1614474181` |
+| `rounded` | `fnv1a32:4159197229` | `skia-fnv1a32:3405860623` |
+| `gradient` | `fnv1a32:1248595228` | `skia-fnv1a32:2385483372` |
+| `shadow` | `fnv1a32:1010380470` | `skia-fnv1a32:3664301760` |
+| `text` | `fnv1a32:3370805912` | `skia-fnv1a32:2202395925` |
+| `image` | `fnv1a32:2153114261` | `skia-fnv1a32:3884442885` |
+| `clip` | `fnv1a32:753448133` | `skia-fnv1a32:1201394245` |
+| `transform` | `fnv1a32:1044765007` | `skia-fnv1a32:2190809700` |
+| `layer` | `fnv1a32:1582491690` | `skia-fnv1a32:2336061255` |
+
+Paired timing protocol was predeclared before collection at
+`2026-12-31T12:37Z` (`20:37` Asia/Shanghai) in
+`/tmp/r20t1/predeclaration-dir/predeclaration.md` and `pool-rule.txt`.
+Four fresh pre-change reports were collected at exact base
+`53499337eca5e5cece31c467545682654bc454b8` and four post-change reports at
+exact candidate head `f9ec6742d52d282c93622e0123d18ce82a40a2f2`. Each report
+ran one paired round through `benchmarks/paired/lab/run-paired.mjs` with
+`--rounds 1` and the runner's alternating-order protocol; because each report
+contains one round, each report records one Sun-then-Skia pair, yielding four
+paired Sun/Skia rounds per phase and 28 raw samples per scene per side. The
+protocol settings were 512x512 scenes, scale 1, warmup 1, samples 7,
+iterations 1, native `--release`, host CPU label
+`Intel Xeon Gold 5218 at 2.30 GHz`, host GPU label `none`,
+Linux `x86_64` kernel `6.8.0-147-generic`,
+and power mode requested/observed as `balanced` (the host exposes no hardware
+power-profile sysfs controls, so no stronger assertion is made). The pinned
+Skia package was `dev-6d73578a36` at commit
+`6d73578a36506d10bc044e920cc71037982e481d`; the pinned adapter SHA-256
+`86db112f1d041a7963530b62c93f6c9fce46d07308ddc086431b47c8cfe9c85e`
+matched all eight runs. Sun used `moon 0.1.20261126` native `--release`. All
+eight reports validated through the pinned
+`benchmarks/paired/lab/validate-paired.mjs` as `status: measured` and
+`gate: fail`; report commits were base-only before and candidate-only after.
+Reports, Markdown pairs, runner logs, validator logs, load traces, raw/clean
+analysis, predeclaration, object hashes/disassembly, and candidate evidence
+remain under `/tmp/r20t1` (not committed).
+
+The predeclared clean-pool rule excluded a Sun scene-run only when that run's
+scene median exceeded `1.3x` the combined eight-run batch median for that
+scene. Combined batch median / threshold values were:
+`rect 0.663674 / 0.862776`, `rounded 4.836016 / 6.286821`,
+`gradient 6.721691 / 8.738198`, `shadow 8.275550 / 10.758201`,
+`text 0.865154 / 1.124700`, `image 5.965879 / 7.755643`,
+`clip 1.477576 / 1.920848`, `transform 4.101981 / 5.332575`, and
+`layer 5.559917 / 7.227892`. Exactly one run was excluded: `rect` pre3,
+median `0.900213`, batch median `0.663674`, ratio `1.356408x`
+(`threshold 0.862776`). No post run was excluded, no other scene exceeded
+its threshold,
+and matched Skia pools retained all runs. Raw and clean Sun pools therefore
+match for every scene except `rect` pre (`4/28` raw, `3/21` clean); no
+exclusion was reversed after seeing a favorable result.
+
+**Raw and clean Sun pooled MoM / p95 (milliseconds, runs/samples):**
+
+| Scene | Pre raw | Pre clean | Post raw | Post clean |
+| --- | --- | --- | --- | --- |
+| `rect` | `0.654353 / 0.919093` (4/28) | `0.564157 / 0.897051` (3/21) | `0.663674 / 0.752110` (4/28) | `0.663674 / 0.752110` (4/28) |
+| `rounded` | `5.024458 / 5.241657` (4/28) | `5.024458 / 5.241657` (4/28) | `4.789949 / 5.261478` (4/28) | `4.789949 / 5.261478` (4/28) |
+| `gradient` | `6.891576 / 7.382142` (4/28) | `6.891576 / 7.382142` (4/28) | `6.674033 / 7.124213` (4/28) | `6.674033 / 7.124213` (4/28) |
+| `shadow` | `8.275540 / 9.141075` (4/28) | `8.275540 / 9.141075` (4/28) | `8.271655 / 9.181573` (4/28) | `8.271655 / 9.181573` (4/28) |
+| `text` | `0.860878 / 1.015682` (4/28) | `0.860878 / 1.015682` (4/28) | `0.901579 / 1.085775` (4/28) | `0.901579 / 1.085775` (4/28) |
+| `image` | `5.965879 / 6.256923` (4/28) | `5.965879 / 6.256923` (4/28) | `6.009848 / 6.365765` (4/28) | `6.009848 / 6.365765` (4/28) |
+| `clip` | `1.504457 / 1.583904` (4/28) | `1.504457 / 1.583904` (4/28) | `1.444377 / 1.507478` (4/28) | `1.444377 / 1.507478` (4/28) |
+| `transform` | `4.159007 / 4.370399` (4/28) | `4.159007 / 4.370399` (4/28) | `3.857032 / 4.365151` (4/28) | `3.857032 / 4.365151` (4/28) |
+| `layer` | `5.560973 / 6.588969` (4/28) | `5.560973 / 6.588969` (4/28) | `5.480669 / 6.026173` (4/28) | `5.480669 / 6.026173` (4/28) |
+
+Clean post-vs-pre MoM / p95 changes and post clean MoM vs PR #88 were:
+`rect +17.64% / -16.16%` (`+0.56%` vs PR #88),
+`rounded -4.67% / +0.38%` (`+2.37%`),
+`gradient -3.16% / -3.49%` (`-27.45%`),
+`shadow -0.05% / +0.44%` (`-0.05%`),
+`text +4.73% / +6.90%` (`+4.96%`),
+`image +0.74% / +1.74%` (`-2.44%`),
+`clip -3.99% / -4.83%` (`+0.79%`),
+`transform -7.26% / -0.12%` (`-9.69%`), and
+`layer -1.44% / -8.54%` (`-36.37%`).
+
+**Skia pooled MoM / p95 (milliseconds, runs/samples) and matched post
+clean Sun/Skia p95 ratios:**
+
+| Scene | Pre Skia | Post Skia | Post Sun/Skia p95 | Gate |
+| --- | --- | --- | --- | --- |
+| `rect` | `0.548179 / 0.931856` (4/28) | `0.567196 / 0.981903` (4/28) | `0.765972x` | pass |
+| `rounded` | `2.019875 / 2.063561` (4/28) | `2.041311 / 2.119997` (4/28) | `2.481833x` | fail |
+| `gradient` | `6.000364 / 6.215611` (4/28) | `5.967197 / 6.063563` (4/28) | `1.174922x` | fail |
+| `shadow` | `29.254031 / 30.111145` (4/28) | `29.047910 / 29.519788` (4/28) | `0.311031x` | pass |
+| `text` | `1.075436 / 1.112247` (4/28) | `1.028066 / 1.106032` (4/28) | `0.981685x` | pass |
+| `image` | `6.158124 / 6.658309` (4/28) | `5.996068 / 6.257392` (4/28) | `1.017319x` | pass |
+| `clip` | `1.489300 / 1.573152` (4/28) | `1.463485 / 1.537022` (4/28) | `0.980778x` | pass |
+| `transform` | `1.555404 / 1.627432` (4/28) | `1.505864 / 1.692287` (4/28) | `2.579439x` | fail |
+| `layer` | `6.487620 / 6.871118` (4/28) | `6.320289 / 6.551101` (4/28) | `0.919872x` | pass |
+
+The target `transform` clean MoM `3.857032` passed the incremental `0.95x`
+own-pre ceiling `3.951056` (`0.927393x` vs `4.159007`), the own-pre `1.05x`
+ceiling `4.366957`, and the PR #88-derived `0.95x` ceiling `4.057450`. The
+target clean p95 `4.365151` passed the own-pre `1.05x` ceiling `4.588919`
+and the PR #88-derived `0.95x` ceiling `4.406100`, but **failed** the
+required incremental `0.95x` own-pre ceiling `4.151879`: ratio `0.998799x`
+against `4.370399`, a `0.12%` p95 improvement instead of the required `5%`.
+The matched-Skia ADR p95 ratio was `4.365151 / 1.692287 = 2.579439x`, which
+**failed** the `<= 1.1x` target gate.
+
+Non-target own-pre and PR #88 `+5%` MoM guardrails used clean pools:
+
+| Scene | Post clean MoM | PR #88 `+5%` limit | Own-pre `+5%` limit | Gate |
+| --- | ---: | ---: | ---: | --- |
+| `rect` | `0.663674` | `0.693000` | `0.592365` | PR #88 pass; own-pre **fail** |
+| `rounded` | `4.789949` | `4.912950` | `5.275681` | pass / pass |
+| `gradient` | `6.674033` | `9.658950` | `7.236155` | pass / pass |
+| `shadow` | `8.271655` | `8.689800` | `8.689316` | pass / pass |
+| `text` | `0.901579` | `0.901950` | `0.903922` | pass / pass |
+| `image` | `6.009848` | `6.468000` | `6.264173` | pass / pass |
+| `clip` | `1.444377` | `1.504650` | `1.579679` | pass / pass |
+| `layer` | `5.480669` | `9.044700` | `5.839021` | pass / pass |
+
+`rect` failed the own-pre clean guardrail: `0.663674` exceeded `0.592365`
+(`0.564157 * 1.05`) by `17.64%` (`1.176408x`), although it passed the
+PR #88 limit `0.693000`. This clean failure depends on the predeclared `rect`
+pre3 exclusion; the raw `rect` pool would compare `0.663674` against raw
+`0.654353` (`+1.44%`) and pass the own-pre MoM guardrail. The predeclared
+clean rule is authoritative and was not reversed after seeing the result, so
+the gate fails closed. All other non-target scenes passed both own-pre and
+PR #88 `+5%` guardrails.
+
+ADR 0084 full gate failed in every report, and broader ADR pooling failed
+`rounded` (`2.481833x`) and `gradient` (`1.174922x`) in addition to
+`transform` (`2.579439x`). Per-run overall status was `fail` for all eight
+reports; every per-run scene ratio and status follows, in scene order `rect`,
+`rounded`, `gradient`, `shadow`, `text`, `image`, `clip`, `transform`,
+`layer`.
+
+| Run | Overall | Failing scene ratios | Passing scene ratios |
+| --- | --- | --- | --- |
+| pre1 | fail | `rounded 2.667857x`, `gradient 1.223718x`, `transform 2.526080x` | `rect 0.702357x`, `shadow 0.307433x`, `text 0.849770x`, `image 0.864316x`, `clip 0.934894x`, `layer 0.908450x` |
+| pre2 | fail | `rounded 3.657958x`, `gradient 1.337488x`, `transform 2.810891x` | `rect 0.967671x`, `shadow 0.284223x`, `text 0.957417x`, `image 0.999030x`, `clip 1.043605x`, `layer 0.895642x` |
+| pre3 | fail | `rounded 2.464290x`, `gradient 1.169625x`, `transform 2.627299x` | `rect 1.028127x`, `shadow 0.307966x`, `text 0.927301x`, `image 0.979940x`, `clip 0.978929x`, `layer 0.915836x` |
+| pre4 | fail | `rounded 2.240615x`, `gradient 1.155315x`, `clip 1.161903x`, `transform 2.820351x` | `rect 0.618607x`, `shadow 0.267470x`, `text 0.985661x`, `image 1.009719x`, `layer 0.899348x` |
+| post1 | fail | `rounded 2.840354x`, `gradient 1.194736x`, `text 1.162885x`, `transform 2.523091x` | `rect 0.765203x`, `shadow 0.302985x`, `image 1.015099x`, `clip 1.002641x`, `layer 0.881667x` |
+| post2 | fail | `rounded 2.371604x`, `gradient 1.125788x`, `transform 2.516151x` | `rect 0.744668x`, `shadow 0.292774x`, `text 0.970651x`, `image 1.040745x`, `clip 0.973867x`, `layer 0.927569x` |
+| post3 | fail | `rounded 2.341038x`, `gradient 1.167806x`, `transform 2.869410x` | `rect 0.869586x`, `shadow 0.310033x`, `text 0.887064x`, `image 1.051210x`, `clip 0.985190x`, `layer 0.858968x` |
+| post4 | fail | `rounded 2.452515x`, `transform 2.628837x` | `rect 0.816186x`, `gradient 0.981199x`, `shadow 0.348981x`, `text 0.929898x`, `image 1.087750x`, `clip 0.879935x`, `layer 1.010757x` |
+
+Timing collection occurred in two separated windows: pre runs
+`2026-12-31T12:46:02Z` through `12:46:19Z` (`20:46` Asia/Shanghai), and post
+runs `2026-12-31T14:57:59Z` through `14:58:08Z` (`22:58` Asia/Shanghai),
+with implementation, builds, and tests between the phases. The host was not
+quiet (32 vCPUs): pre load snapshots were
+`1.75-1.89 / 2.15-2.19 / 2.10-2.12` and post snapshots
+`2.27-2.41 / 2.01-2.04 / 1.71-1.72`.
+Persistent unrelated load included `census.exe` around `99.9%`, a defunct
+`qemu-system-x86` entry around `39.1-39.2%` cumulative, `MainThread` around
+`14.7%`, `magpie` around `6.8%`, several `codex` processes around `1-4%`,
+`esbuild` around `1.1%`, and other agent/runtime processes. During post1 and
+post2, a foreign `macos-metal-timing-probe` test produced `moonc` around
+`140%` and `moon`/`zsh` up to `100-300%`; Android proof-runner fake-emulator
+scripts appeared at `0.4-0.8%` during post runs, and a `node-MainThread`
+Android test appeared at `400%` after the post4 snapshot. Own measurement
+processes appeared at expected snapshot values (`cpu_bench.exe` about
+`125-175%`, `moon` about `62-77%`, `skia_bench` about `106-108%`). Load was
+collected with `/proc/loadavg`, UTC/Asia-Shanghai timestamps, process
+snapshots before/early/late/after each run, and a 0.5-second stream. Observed
+contamination was disclosed rather than corrected; no unrelated process was
+killed, and no quiet-host or corrected-pollution claim is made.
+
+**Acceptance verdict: Round 20 T1 is rejected and rolled back.** Correctness,
+checksums, repeat identity, unsupported-command, build/test, transform MoM,
+PR #88-derived ceilings, and the eight non-target PR #88 MoM guardrails
+passed, but three required gates failed: transform own-pre incremental p95
+(`0.998799x > 0.95x`), transform matched-Skia ADR p95 (`2.579439x > 1.1x`),
+and non-target `rect` own-pre `+5%` clean MoM (`1.176408x > 1.05x`). Under
+the spec's fail-closed rule, the candidate commit was removed from the
+delivery branch, production code and tests were completely reverted, and the
+branch was reset hard to fresh base
+`53499337eca5e5cece31c467545682654bc454b8`; `git status` is clean and only
+this docs-only rejection record survives on the branch. The rejected
+candidate remains detached at `/tmp/r20t1/candidate-worktree` (commit
+`f9ec6742d52d282c93622e0123d18ce82a40a2f2`) and as
+`/tmp/r20t1/candidate.diff` (SHA-256
+`2d36dd4926874f309f5ee261a5b81a76907460c521cc720bcd8916be072fe344`), not
+on the branch and not as a released artifact. Reports, validation logs, load
+logs, object evidence, predeclaration, base evidence, and candidate evidence
+remain under `/tmp/r20t1`.
+
+The docs-only rejection PR is left open and unmerged for coordinator review;
+no merge or merge SHA is created by this worker, and PR CI is not claimed
+green here. Item 610 remains `in_progress`; no other item status was promoted,
+and no performance promotion was made. Explicit unknowns and boundaries
+remain: host contamination and shared-host noise make the timing drift
+unattributable between code-layout and noise effects; the `rect` own-pre
+guardrail differs between raw and predeclared clean pooling and fails closed
+on the clean pool; each single-round report recorded Sun before Skia under the
+harness protocol, so no cross-report order-swap claim is made; the bounded
+Canvas tests do not supply dedicated retained/cached-layer, opacity/filter,
+or renderer-replay differentials; native architectures other than this
+x86_64 host were not runtime-executed; LLVM was check-only; `wasm-gc`/`js`/
+`wasm` compiled and ran only the unchanged MoonBit fallback, not the native
+kernel; the broad native workspace build was blocked by unrelated macOS
+`cc1obj` stubs; audit counters were expectations rather than fresh profiling;
+no hardware-GPU or competitor comparison was performed; `presentMs` is
+unmeasured/null on both sides; and no ADR 0084 full-gate pass, CPU/Skia
+superiority, quiet-host, competitor-parity, or measured-`presentMs` claim is
+made.
