@@ -55,6 +55,35 @@ pub extern "C" fn metal_draw_proof(
 ) -> Int32 = "moui_metal_draw_proof"
 
 ///|
+#borrow(vertices, items, shapes, layers, trace)
+pub extern "C" fn metal_timing_draw(
+  context : UInt64,
+  width : Int32,
+  height : Int32,
+  red : Double,
+  green : Double,
+  blue : Double,
+  alpha : Double,
+  vertices : Bytes,
+  vertex_bytes : Int32,
+  items : Bytes,
+  item_bytes : Int32,
+  shapes : Bytes,
+  shape_bytes : Int32,
+  layers : Bytes,
+  layer_bytes : Int32,
+  trace : Bytes,
+  trace_bytes : Int32,
+) -> Int32 = "moui_metal_timing_draw"
+
+///|
+#borrow(out)
+pub extern "C" fn metal_device_identity(
+  out : Bytes,
+  out_bytes : Int32,
+) -> Int32 = "moui_metal_device_identity"
+
+///|
 pub extern "C" fn metal_context_release(context : UInt64) -> Unit = "moui_metal_context_release"
 
 ///|

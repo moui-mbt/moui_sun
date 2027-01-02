@@ -30,15 +30,27 @@ priv struct IosCapabilitySceneRender {
   unsupported_count : Int32
   cache_hit_count : Int32
   async_initial_frame : @moui_sun_renderer.SunPixelFrame?
+  async_initial_probes : Array[IosCapabilityProbe]
+  async_placeholder_probes : Array[IosCapabilityProbe]
   async_loading_observed : Bool
+  async_loading_request_observed : Bool
   async_ready_observed : Bool
   async_completion_observed : Bool
   async_placeholder_stable_observed : Bool
   async_stale_completion_rejected_observed : Bool
+  async_stale_wrong_source_rejected_observed : Bool
+  async_stale_replay_rejected_observed : Bool
+  async_token_replay_rejected_observed : Bool
   async_failed_completion_rejected_observed : Bool
   async_failed_before_load_rejected_observed : Bool
   async_initial_checksum : UInt64
+  async_placeholder_checksum : UInt64
+  async_ready_checksum : UInt64
   async_final_checksum : UInt64
+  async_loading_records : Array[@render.ImageResourceRecord]
+  async_placeholder_records : Array[@render.ImageResourceRecord]
+  async_ready_records : Array[@render.ImageResourceRecord]
+  async_final_records : Array[@render.ImageResourceRecord]
   layout_observed : Bool
   emoji_diagnostic_observed : Bool
 }
@@ -47,6 +59,8 @@ priv struct IosCapabilitySceneRender {
 priv struct IosCapabilitySceneExecution {
   frame : @moui_sun_renderer.SunPixelFrame
   async_initial_frame : @moui_sun_renderer.SunPixelFrame?
+  async_initial_probes : Array[IosCapabilityProbe]
+  async_placeholder_probes : Array[IosCapabilityProbe]
   checksum : UInt64
   non_clear_pixels : Int32
   probes : Array[IosCapabilityProbe]
@@ -57,15 +71,25 @@ priv struct IosCapabilitySceneExecution {
   async_initial_non_clear_pixels : Int32
   async_initial_center_probe : IosCapabilityProbe?
   async_loading_observed : Bool
+  async_loading_request_observed : Bool
   async_ready_observed : Bool
   async_completion_observed : Bool
   async_placeholder_stable_observed : Bool
   async_stale_completion_rejected_observed : Bool
+  async_stale_wrong_source_rejected_observed : Bool
+  async_stale_replay_rejected_observed : Bool
+  async_token_replay_rejected_observed : Bool
   async_failed_completion_rejected_observed : Bool
   async_failed_before_load_rejected_observed : Bool
   async_initial_checksum : UInt64
+  async_placeholder_checksum : UInt64
+  async_ready_checksum : UInt64
   async_final_checksum : UInt64
   async_initial_differs_from_final : Bool
+  async_loading_records : Array[@render.ImageResourceRecord]
+  async_placeholder_records : Array[@render.ImageResourceRecord]
+  async_ready_records : Array[@render.ImageResourceRecord]
+  async_final_records : Array[@render.ImageResourceRecord]
   layout_observed : Bool
   emoji_diagnostic_observed : Bool
 }
@@ -814,15 +838,10 @@ fn ios_capability_scene_async_loading_record(
   renderer : @moui_sun_renderer.SunRasterRenderer,
   source : String,
 ) -> Bool {
-  match renderer.image_resources().last() {
-    Some(record) =>
-      record.source == source &&
-      record.status == ImageLoading &&
-      record.width == 0 &&
-      record.height == 0 &&
-      record.diagnostic == ""
-    None => false
-  }
+  ios_capability_scene_async_loading_records_exact(
+    renderer.image_resources(),
+    source,
+  )
 }
 
 ///|
@@ -830,24 +849,95 @@ fn ios_capability_scene_async_ready_record(
   renderer : @moui_sun_renderer.SunRasterRenderer,
   source : String,
 ) -> Bool {
-  match renderer.image_resources().last() {
-    Some(record) =>
-      record.source == source &&
-      record.status == ImageReady &&
-      record.width == 4 &&
-      record.height == 4 &&
-      record.diagnostic == ""
-    None => false
+  ios_capability_scene_async_ready_records_exact(
+    renderer.image_resources(),
+    source,
+  )
+}
+
+///|
+fn ios_capability_scene_image_records_equal(
+  left : Array[@render.ImageResourceRecord],
+  right : Array[@render.ImageResourceRecord],
+) -> Bool {
+  if left.length() != right.length() {
+    return false
   }
+  for index in 0..<left.length() {
+    let a = left[index]
+    let b = right[index]
+    if a.source != b.source ||
+      a.status != b.status ||
+      a.width != b.width ||
+      a.height != b.height ||
+      a.diagnostic != b.diagnostic {
+      return false
+    }
+  }
+  true
+}
+
+///|
+fn ios_capability_scene_async_loading_records_exact(
+  records : Array[@render.ImageResourceRecord],
+  source : String,
+) -> Bool {
+  guard records.length() == 1 else { return false }
+  let record = records[0]
+  record.source == source &&
+  record.status == ImageLoading &&
+  record.width == 0 &&
+  record.height == 0 &&
+  record.diagnostic == ""
+}
+
+///|
+fn ios_capability_scene_async_ready_records_exact(
+  records : Array[@render.ImageResourceRecord],
+  source : String,
+) -> Bool {
+  guard records.length() == 1 else { return false }
+  let record = records[0]
+  record.source == source &&
+  record.status == ImageReady &&
+  record.width == 4 &&
+  record.height == 4 &&
+  record.diagnostic == ""
+}
+
+///|
+fn ios_capability_scene_empty_records(
+  records : Array[@render.ImageResourceRecord],
+) -> Bool {
+  records.is_empty()
+}
+
+///|
+fn ios_capability_scene_async_image_decoder() -> @render.RendererImageDecoder {
+  @render.RendererImageDecoder::new(decode=(source, bytes) => {
+    match bytes {
+      Some(data) =>
+        @moui_sun_renderer.sun_image_load_completion_from_bytes(
+          source,
+          data,
+          background_io=true,
+        )
+      None => @moui_sun_renderer.sun_image_load_completion(source)
+    }
+  })
 }
 
 ///|
 fn ios_capability_scene_async_failed_before_load_rejected() -> Bool {
+  let frames : Array[@moui_sun_renderer.SunPixelFrame] = []
   let renderer = @moui_sun_renderer.create_with_present_target(
     ios_capability_scene_metrics(),
     @moui_sun_renderer.SunPresentTarget::new(
       description="moui-sun-ios-async-failed-before-load",
-      present=_ => true,
+      present=frame => {
+        frames.push(frame.snapshot())
+        true
+      },
     ),
     async_image_loading=true,
   ) catch {
@@ -859,8 +949,58 @@ fn ios_capability_scene_async_failed_before_load_rejected() -> Bool {
     diagnostic="async image completion before any Loading record",
     background_io=true,
   )
-  !renderer.apply_image_resource_load_completion(failed) &&
-  renderer.image_resources().is_empty()
+  let blank = [@core.DrawCommand::Clear(ios_capability_scene_white())]
+  renderer.render(blank) catch {
+    _ => return false
+  }
+  let checksum_before = match frames.last() {
+    Some(frame) => ios_capability_scene_frame_checksum(frame)
+    None => return false
+  }
+  let records_before = renderer.image_resources()
+  let applied = renderer.apply_image_resource_load_completion(failed)
+  let records_after = renderer.image_resources()
+  renderer.render(blank) catch {
+    _ => return false
+  }
+  // Both blank frames are presented by this renderer around the rejected
+  // completion, so an equal checksum proves rejection neither paints nor
+  // mutates the presented frame.
+  let checksum_after = match frames.last() {
+    Some(frame) => ios_capability_scene_frame_checksum(frame)
+    None => return false
+  }
+  guard !applied &&
+    ios_capability_scene_empty_records(records_before) &&
+    ios_capability_scene_empty_records(records_after) &&
+    checksum_before != 0UL &&
+    checksum_before == checksum_after else {
+    return false
+  }
+  // A render after the rejected pre-load failure must still start a real
+  // Loading record and paint the placeholder, not inherit a false Failed or
+  // Ready state from the completion.
+  renderer.render([
+    @core.DrawCommand::Clear(ios_capability_scene_white()),
+    @core.DrawCommand::DrawImage(
+      @core.ImageRun::new(
+        source,
+        ios_capability_scene_rect(4.0, 4.0, 32.0, 20.0),
+        fit=@core.ImageFit::Contain,
+      ),
+    ),
+  ]) catch {
+    _ => return false
+  }
+  guard ios_capability_scene_async_loading_record(renderer, source) else {
+    return false
+  }
+  match frames.last() {
+    Some(frame) =>
+      ios_capability_scene_frame_checksum(frame) != 0UL &&
+      ios_capability_scene_non_clear_pixels(frame, 255, 255, 255, 255) > 0
+    None => false
+  }
 }
 
 ///|
@@ -956,43 +1096,99 @@ fn ios_capability_scene_render_fresh(
     _ => ()
   }
   let mut async_initial_frame : @moui_sun_renderer.SunPixelFrame? = None
+  let mut async_initial_probes : Array[IosCapabilityProbe] = []
+  let mut async_placeholder_probes : Array[IosCapabilityProbe] = []
   let mut async_loading_observed = false
+  let mut async_loading_request_observed = false
   let mut async_ready_observed = false
   let mut async_completion_observed = false
   let mut async_placeholder_stable_observed = false
   let mut async_stale_completion_rejected_observed = false
+  let mut async_stale_wrong_source_rejected_observed = false
+  let mut async_stale_replay_rejected_observed = false
+  let mut async_token_replay_rejected_observed = false
   let mut async_failed_completion_rejected_observed = false
   let mut async_failed_before_load_rejected_observed = false
   let mut async_initial_checksum : UInt64 = 0UL
+  let mut async_placeholder_checksum : UInt64 = 0UL
+  let mut async_ready_checksum : UInt64 = 0UL
   let mut async_final_checksum : UInt64 = 0UL
+  let mut async_loading_records : Array[@render.ImageResourceRecord] = []
+  let mut async_placeholder_records : Array[@render.ImageResourceRecord] = []
+  let mut async_ready_records : Array[@render.ImageResourceRecord] = []
+  let mut async_final_records : Array[@render.ImageResourceRecord] = []
   if definition.async_image {
+    let session = renderer.to_renderer_session(
+      image_decoder=Some(ios_capability_scene_async_image_decoder()),
+    )
     renderer.render(definition.commands) catch {
       err => return Err(err.message())
     }
+    async_loading_records = renderer.image_resources()
     async_loading_observed = ios_capability_scene_async_loading_record(
       renderer,
       ios_capability_scene_png_source(),
     )
+    let mut loading_token : @render.RendererImageLoadToken? = None
+    for event in session.drain_events() {
+      match event {
+        @render.ImageLoadRequested(request) =>
+          if request.source() == ios_capability_scene_png_source() &&
+            loading_token is None {
+            loading_token = Some(request.token())
+          }
+        @render.PresentCompleted(_) => ()
+      }
+    }
+    async_loading_request_observed = loading_token is Some(_)
     async_initial_frame = frames.last()
     async_initial_checksum = match async_initial_frame {
       Some(frame) => ios_capability_scene_frame_checksum(frame)
       None => 0UL
     }
+    async_initial_probes = match async_initial_frame {
+      Some(frame) => ios_capability_scene_probes(frame, definition.probes)
+      None => []
+    }
     // A second render before any completion must keep the Loading record and
-    // present the identical placeholder frame; a renderer that paints the
-    // decoded image early, or clears the record, fails this discriminator.
+    // present the identical placeholder frame with identical probes; a
+    // renderer that paints the decoded image early or shifts a probe fails.
     renderer.render(definition.commands) catch {
       err => return Err(err.message())
     }
-    let placeholder_checksum = match frames.last() {
+    async_placeholder_records = renderer.image_resources()
+    async_placeholder_checksum = match frames.last() {
       Some(frame) => ios_capability_scene_frame_checksum(frame)
       None => 0UL
     }
+    async_placeholder_probes = match frames.last() {
+      Some(frame) => ios_capability_scene_probes(frame, definition.probes)
+      None => []
+    }
+    let initial_non_clear = match async_initial_frame {
+      Some(frame) =>
+        ios_capability_scene_non_clear_pixels(
+          frame,
+          definition.bg_red,
+          definition.bg_green,
+          definition.bg_blue,
+          definition.bg_alpha,
+        )
+      None => 0
+    }
     async_placeholder_stable_observed = async_loading_observed &&
-      placeholder_checksum != 0UL &&
-      placeholder_checksum == async_initial_checksum &&
-      ios_capability_scene_async_loading_record(
-        renderer,
+      initial_non_clear > 0 &&
+      async_placeholder_checksum != 0UL &&
+      async_placeholder_checksum == async_initial_checksum &&
+      async_initial_probes.length() == definition.probes.length() &&
+      ios_capability_probe_equal_arrays(
+        async_initial_probes, async_placeholder_probes,
+      ) &&
+      ios_capability_scene_image_records_equal(
+        async_loading_records, async_placeholder_records,
+      ) &&
+      ios_capability_scene_async_loading_records_exact(
+        async_placeholder_records,
         ios_capability_scene_png_source(),
       )
     let decoded : Bytes? = Some(
@@ -1019,44 +1215,158 @@ fn ios_capability_scene_render_fresh(
       completion.decoded_pixels.length() == 64 &&
       completion.has_decoded_rgba_payload() &&
       completion.diagnostic == ""
-    let applied = renderer.apply_image_resource_load_completion(completion)
+    let applied = match loading_token {
+      Some(token) =>
+        match
+          session.apply_image_load_completion(
+            @render.RendererImageLoadCompletion::new(token~, result=completion),
+          ) {
+          Applied(value) => value
+          _ => false
+        }
+      None => renderer.apply_image_resource_load_completion(completion)
+    }
+    async_ready_records = renderer.image_resources()
     async_ready_observed = applied &&
+      ios_capability_scene_async_ready_records_exact(
+        async_ready_records,
+        ios_capability_scene_png_source(),
+      )
+    // Draw and present the Ready frame, then capture its checksum as the
+    // rejection baseline. Every rejected completion must leave this exact
+    // record snapshot and presented checksum unchanged.
+    renderer.render(definition.commands) catch {
+      err => return Err(err.message())
+    }
+    async_ready_checksum = match frames.last() {
+      Some(frame) => ios_capability_scene_frame_checksum(frame)
+      None => 0UL
+    }
+    async_ready_observed = async_ready_observed &&
+      async_ready_checksum != 0UL &&
       ios_capability_scene_async_ready_record(
         renderer,
         ios_capability_scene_png_source(),
       )
-    // Stale and failed completions must not move a Ready record: a duplicate
-    // ready completion and a failed completion for the same source are both
-    // rejected and the record stays Ready at 4x4.
-    let duplicate_rejected = !renderer.apply_image_resource_load_completion(
-        completion,
+    // Wrong-source stale completion: the low-level pinned MoUI completion
+    // carries source identity while the RendererSession wrapper supplies the
+    // opaque request token. A decoded payload attributed to a different source
+    // must not overwrite the Ready record or frame.
+    let stale_source = ios_capability_scene_png_source() + "::stale-request"
+    let wrong_source_completion = @render.ImageResourceLoadCompletion::ready_decoded_rgba(
+      stale_source,
+      width=4,
+      height=4,
+      row_bytes=16,
+      completion.decoded_pixels,
+      background_io=true,
+    )
+    let wrong_source_applied = renderer.apply_image_resource_load_completion(
+      wrong_source_completion,
+    )
+    let wrong_source_records = renderer.image_resources()
+    renderer.render(definition.commands) catch {
+      err => return Err(err.message())
+    }
+    let wrong_source_checksum = match frames.last() {
+      Some(frame) => ios_capability_scene_frame_checksum(frame)
+      None => 0UL
+    }
+    async_stale_wrong_source_rejected_observed = !wrong_source_applied &&
+      ios_capability_scene_image_records_equal(
+        async_ready_records, wrong_source_records,
       ) &&
-      ios_capability_scene_async_ready_record(
-        renderer,
+      ios_capability_scene_async_ready_records_exact(
+        wrong_source_records,
         ios_capability_scene_png_source(),
-      )
+      ) &&
+      wrong_source_checksum != 0UL &&
+      wrong_source_checksum == async_ready_checksum
+    // Replayed/duplicate completion: a second apply of the identical ready
+    // completion must also be rejected with the same before/after proof.
+    let replay_applied = renderer.apply_image_resource_load_completion(
+      completion,
+    )
+    let replay_records = renderer.image_resources()
+    renderer.render(definition.commands) catch {
+      err => return Err(err.message())
+    }
+    let replay_checksum = match frames.last() {
+      Some(frame) => ios_capability_scene_frame_checksum(frame)
+      None => 0UL
+    }
+    async_stale_replay_rejected_observed = !replay_applied &&
+      ios_capability_scene_image_records_equal(
+        async_ready_records, replay_records,
+      ) &&
+      ios_capability_scene_async_ready_records_exact(
+        replay_records,
+        ios_capability_scene_png_source(),
+      ) &&
+      replay_checksum != 0UL &&
+      replay_checksum == async_ready_checksum
+    // Replaying the exact RendererSession request token after the completion
+    // consumed it must be rejected before the renderer can mutate Ready.
+    let token_replay_result = match loading_token {
+      Some(token) =>
+        session.apply_image_load_completion(
+          @render.RendererImageLoadCompletion::new(token~, result=completion),
+        )
+      None => Stale
+    }
+    let token_replay_records = renderer.image_resources()
+    renderer.render(definition.commands) catch {
+      err => return Err(err.message())
+    }
+    let token_replay_checksum = match frames.last() {
+      Some(frame) => ios_capability_scene_frame_checksum(frame)
+      None => 0UL
+    }
+    async_token_replay_rejected_observed = loading_token is Some(_) &&
+      token_replay_result is Stale &&
+      ios_capability_scene_image_records_equal(
+        async_ready_records, token_replay_records,
+      ) &&
+      ios_capability_scene_async_ready_records_exact(
+        token_replay_records,
+        ios_capability_scene_png_source(),
+      ) &&
+      token_replay_checksum != 0UL &&
+      token_replay_checksum == async_ready_checksum
+    async_stale_completion_rejected_observed = async_stale_wrong_source_rejected_observed &&
+      async_stale_replay_rejected_observed &&
+      async_token_replay_rejected_observed
+    // Failed-after-ready completion: rejection must preserve the Ready record
+    // snapshot, payload-backed frame checksum, and exact 4x4 Ready record.
     let failed_completion = @render.ImageResourceLoadCompletion::failed(
       ios_capability_scene_png_source(),
       diagnostic="async image completion probe failure",
       background_io=true,
     )
-    let failed_rejected = !renderer.apply_image_resource_load_completion(
-        failed_completion,
-      ) &&
-      ios_capability_scene_async_ready_record(
-        renderer,
-        ios_capability_scene_png_source(),
-      )
-    async_stale_completion_rejected_observed = duplicate_rejected
-    async_failed_completion_rejected_observed = failed_rejected
-    async_failed_before_load_rejected_observed = ios_capability_scene_async_failed_before_load_rejected()
+    let failed_applied = renderer.apply_image_resource_load_completion(
+      failed_completion,
+    )
+    let failed_records = renderer.image_resources()
     renderer.render(definition.commands) catch {
       err => return Err(err.message())
     }
-    async_final_checksum = match frames.last() {
+    let failed_checksum = match frames.last() {
       Some(frame) => ios_capability_scene_frame_checksum(frame)
       None => 0UL
     }
+    async_failed_completion_rejected_observed = !failed_applied &&
+      ios_capability_scene_image_records_equal(
+        async_ready_records, failed_records,
+      ) &&
+      ios_capability_scene_async_ready_records_exact(
+        failed_records,
+        ios_capability_scene_png_source(),
+      ) &&
+      failed_checksum != 0UL &&
+      failed_checksum == async_ready_checksum
+    async_final_records = renderer.image_resources()
+    async_final_checksum = failed_checksum
+    async_failed_before_load_rejected_observed = ios_capability_scene_async_failed_before_load_rejected()
   } else {
     for _pass in 0..<definition.passes {
       renderer.render(definition.commands) catch {
@@ -1130,15 +1440,27 @@ fn ios_capability_scene_render_fresh(
     unsupported_count: renderer.unsupported_command_count(),
     cache_hit_count: renderer.cached_layer_hit_count(),
     async_initial_frame,
+    async_initial_probes,
+    async_placeholder_probes,
     async_loading_observed,
+    async_loading_request_observed,
     async_ready_observed,
     async_completion_observed,
     async_placeholder_stable_observed,
     async_stale_completion_rejected_observed,
+    async_stale_wrong_source_rejected_observed,
+    async_stale_replay_rejected_observed,
+    async_token_replay_rejected_observed,
     async_failed_completion_rejected_observed,
     async_failed_before_load_rejected_observed,
     async_initial_checksum,
+    async_placeholder_checksum,
+    async_ready_checksum,
     async_final_checksum,
+    async_loading_records,
+    async_placeholder_records,
+    async_ready_records,
+    async_final_records,
     layout_observed,
     emoji_diagnostic_observed,
   })
@@ -1172,9 +1494,53 @@ fn ios_capability_scene_execute(
     (Some(left), Some(right)) =>
       ios_capability_scene_frame_checksum(left) ==
       ios_capability_scene_frame_checksum(right) &&
+      ios_capability_scene_non_clear_pixels(
+        left,
+        definition.bg_red,
+        definition.bg_green,
+        definition.bg_blue,
+        definition.bg_alpha,
+      ) ==
+      ios_capability_scene_non_clear_pixels(
+        right,
+        definition.bg_red,
+        definition.bg_green,
+        definition.bg_blue,
+        definition.bg_alpha,
+      ) &&
       left.width() == right.width() &&
       left.height() == right.height() &&
       left.row_bytes() == right.row_bytes() &&
+      ios_capability_probe_equal_arrays(
+        first.async_initial_probes,
+        second.async_initial_probes,
+      ) &&
+      first.async_placeholder_checksum != 0UL &&
+      first.async_placeholder_checksum == second.async_placeholder_checksum &&
+      first.async_ready_checksum != 0UL &&
+      first.async_ready_checksum == second.async_ready_checksum &&
+      first.async_final_checksum != 0UL &&
+      first.async_final_checksum == second.async_final_checksum &&
+      ios_capability_scene_image_records_equal(
+        first.async_loading_records,
+        second.async_loading_records,
+      ) &&
+      ios_capability_scene_image_records_equal(
+        first.async_placeholder_records,
+        second.async_placeholder_records,
+      ) &&
+      ios_capability_scene_image_records_equal(
+        first.async_ready_records,
+        second.async_ready_records,
+      ) &&
+      ios_capability_scene_image_records_equal(
+        first.async_final_records,
+        second.async_final_records,
+      ) &&
+      ios_capability_probe_equal_arrays(
+        first.async_placeholder_probes,
+        second.async_placeholder_probes,
+      ) &&
       ios_capability_probe_equal_arrays(
         ios_capability_scene_probes(left, [
           (ios_capability_frame_width / 2, ios_capability_frame_height / 2),
@@ -1214,6 +1580,8 @@ fn ios_capability_scene_execute(
   Ok({
     frame: first.frame,
     async_initial_frame: first.async_initial_frame,
+    async_initial_probes: first.async_initial_probes,
+    async_placeholder_probes: first.async_placeholder_probes,
     checksum,
     non_clear_pixels: ios_capability_scene_non_clear_pixels(
       first.frame,
@@ -1231,6 +1599,8 @@ fn ios_capability_scene_execute(
     async_initial_center_probe,
     async_loading_observed: first.async_loading_observed &&
     second.async_loading_observed,
+    async_loading_request_observed: first.async_loading_request_observed &&
+    second.async_loading_request_observed,
     async_ready_observed: first.async_ready_observed &&
     second.async_ready_observed,
     async_completion_observed: first.async_completion_observed &&
@@ -1239,12 +1609,24 @@ fn ios_capability_scene_execute(
     second.async_placeholder_stable_observed,
     async_stale_completion_rejected_observed: first.async_stale_completion_rejected_observed &&
     second.async_stale_completion_rejected_observed,
+    async_stale_wrong_source_rejected_observed: first.async_stale_wrong_source_rejected_observed &&
+    second.async_stale_wrong_source_rejected_observed,
+    async_stale_replay_rejected_observed: first.async_stale_replay_rejected_observed &&
+    second.async_stale_replay_rejected_observed,
+    async_token_replay_rejected_observed: first.async_token_replay_rejected_observed &&
+    second.async_token_replay_rejected_observed,
     async_failed_completion_rejected_observed: first.async_failed_completion_rejected_observed &&
     second.async_failed_completion_rejected_observed,
     async_failed_before_load_rejected_observed: first.async_failed_before_load_rejected_observed &&
     second.async_failed_before_load_rejected_observed,
     async_initial_checksum: first.async_initial_checksum,
+    async_placeholder_checksum: first.async_placeholder_checksum,
+    async_ready_checksum: first.async_ready_checksum,
     async_final_checksum: first.async_final_checksum,
+    async_loading_records: first.async_loading_records,
+    async_placeholder_records: first.async_placeholder_records,
+    async_ready_records: first.async_ready_records,
+    async_final_records: first.async_final_records,
     async_initial_differs_from_final: first.async_initial_checksum != 0UL &&
     first.async_final_checksum != 0UL &&
     first.async_initial_checksum != first.async_final_checksum &&

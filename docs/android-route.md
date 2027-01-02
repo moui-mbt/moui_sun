@@ -67,6 +67,39 @@ neither software-TCG emulator report is physical-device L3, hardware-GPU,
 mobile parity, timing, gate-pass, or superiority evidence. The shared smoke
 scene is route evidence; it is not evidence for every parity capability.
 
+PR #151 CI run `53003354331` attempt 1 (base
+`acc9bb467b2064b569204d518ddd2aa26f5c18e0`, head
+`8640e62aa6c2465bf5ee1b27de197c948d56e787`, Android job `164114818145`,
+failed 2026-12-31T17:09:53Z) booted software TCG in 509s, observed
+PackageManager ready after 6s, accepted the stability gate after 17s, and
+launched Activity COLD in 16343ms after install. The render proof failed closed
+with `surfacePresentationStatus=4`, presented/PixelCopy checksums `0`, 0x0
+readback, and `textStatus=0`; both provider passes failed with status `1` and
+null observation. A boot-time configuration-change relaunch destroyed the first
+Activity's Surface/views while process-wide guards kept proof work on them.
+The checked-in lifecycle correction declares the 18-flag `android:configChanges`
+set, resets per-Activity surface state, fails closed on stale/detached
+Surface/views while preserving the primary failure stage, and surfaces concrete
+provider stages. PR #151 CI run `53020865371` attempt 1 (base
+`acc9bb467b2064b569204d518ddd2aa26f5c18e0`, head
+`176ca87f230b4daa1b0b2e795e5a2e6f8bc3c320`, created 2026-12-31T18:55:30Z,
+completed success 19:16:25Z) then passed all six jobs; Android job
+`164173490972` succeeded 18:55:33Z-19:16:24Z with all 30 steps green, including
+step 19 APK build 19:00:59Z-19:01:12Z and step 21 managed emulator proof
+19:01:12Z-19:16:16Z. The emulator run was an honest boot-timeout SKIP, not a
+runtime pass: `sys.boot_completed=1` was not reached within 900s
+(`bootDurationSeconds=901`, `accelerationMode=tcg-software`), so
+`device-proof.json` and `accessibility-proof.json` are both `status: skipped`
+with package/activity/checksum/readback/presentation/text fields null and
+accessibility `passes: 0`, `rawReportCount: 0`, `runtimeObserved: false`,
+`repeatIdentity: null`, and `observation: null`. Artifact
+`moui-sun-android-device-proof` `18353661830` (383820 bytes, sha256
+`396346378bc4348421210f136c572d9c73662472c0398c75f825437acc57c689`) captures
+the SKIP reports; companion `moui-sun-android-proof` `18353766703` (2514922
+bytes, sha256 `bb4f7054f97bfe3d7c7a4c319356ba25c294235b09b4304e408a0014a75e833b`)
+records build/JVM/APK/GLES passes only. No Android runtime pass, checksum,
+presentation, or promotion is claimed.
+
 The NDK route now also compiles and links the internal GLES backend for
 `arm64-v8a` and `x86_64` against NDK system `libEGL`/`libGLESv2`, and the CI
 job runs the GLES proof as a host simulation labeled
@@ -497,13 +530,148 @@ and mismatches exit nonzero. Even a passing TCG report is CPU-rendered
 software-emulator evidence, not physical Android L3, physical GPU behavior, GLES
 runtime evidence, hardware-GPU timing, or per-capability parity.
 
+## Bounded Android accessibility provider observation
+
+`moui_sun_renderer/accessibility/android` wraps the shared accessibility host
+engine for the Android platform. Its `host.mbt` uses the same revisioned bridge
+contract as the desktop and iOS packages; `native/android_accessibility.c` is
+compiled by `scripts/android/build.sh` for `arm64-v8a` and `x86_64`, while
+`native/sun_android_accessibility_unavailable.c` keeps non-Android builds
+linkable with typed unavailable fields. The NDK shim exposes the shared-engine
+nodes to `scripts/android/harness/SunAccessibilityNodeProvider.java`, a real
+Android `AccessibilityNodeProvider` attached through a real
+`View.AccessibilityDelegate`. Its `createAccessibilityNodeInfo` returns real
+`AccessibilityNodeInfo` objects for the engine snapshot (labels, bounds,
+enabled/visible/focused/selected/checked states, child ordering, focus, and
+values), and `performAction` routes only Press/Click (`16`),
+Focus/AccessibilityFocus (`64`), and SetValue/SetText (`2097152`) into the
+shared engine action queue. Unsupported, disabled, stale, or missing-value
+actions fail closed and never fabricate a provider success.
+Android API 35 `AccessibilityNodeInfo` exposes no busy-state getter or setter,
+so the shared engine's busy state is represented as unsupported
+(`busyStateSupported: false`, `busyState: null`) instead of fabricated state.
+
+`DeviceProofActivity` performs two independent fresh-View in-process passes
+under process-wide `AtomicBoolean` guards, emitting one raw line per pass
+(`MOUI_ANDROID_A11Y_RAW_1`, `MOUI_ANDROID_A11Y_RAW_2`) and one final line
+(`MOUI_ANDROID_A11Y_PROOF`) in the filtered log artifacts. The render tag `MOUI_ANDROID_PROOF` remains
+distinct, process-guarded, and exactly-one with unchanged
+`2412021406753178770` checksums, 96x64 readback, and status `0` text contract.
+Announcement and focus calls are recorded as posted/attempted with delivery
+explicitly false; cleanup detaches the delegated View and releases provider and
+node state with zero retained objects. `scripts/android/write-accessibility-proof.mjs`
+requires byte-identical normalized raw reports, repeat digest and SHA-256
+identity, unchanged portable tree, real provider node fields, action queue
+delta, posted-only notification attempts, and clean disposal.
+`scripts/android/check-accessibility-proof.mjs` accepts only a validator-clean
+passed report or an explicit honest emulator/provider-unavailable `SKIP`; it
+rejects validation/runtime failures, mismatched repeats, and recursive claims
+named `talkback`, `serviceBinding`, `inspector`, `screenReader`,
+`physicalDeviceL3`, `mobileAccessibilityParity`, or `accessibilitySupported`.
+The passed boundary is
+`android-emulator-accessibility-node-provider-in-process-query-action-not-talkback-not-accessibility-service-not-inspector-not-physical-device-L3`.
+
+Raw provider and delivered-events report JSON is transported as bounded
+base64 chunks under the same `MOUI_ANDROID_A11Y_*` tag because Android logcat
+truncates single log lines near 4 KiB. Each `MOUI_A11Y_XPORT_V1|` frame carries
+declared UTF-8 byte length, SHA-256, 1-based chunk index, chunk count, and at
+most 1024 base64 characters, bounded to 64 KiB and 128 chunks.
+`scripts/android/reassemble-accessibility-logcat.mjs` rebuilds the exact legacy
+`TAG: {json}` filtered-log line only after fail-closed validation of chunk
+completeness, duplicate/out-of-range indices, canonical base64, declared
+length, SHA-256, UTF-8, and JSON-object shape. Missing or malformed transport
+drops the report and leaves the writers' failure/SKIP boundaries unchanged;
+raw report fields, checksums, provider semantics, and honest SKIP behavior are
+not altered by this transport fix.
+
+PR #151 CI run `53003354331` attempt 1 (Android job `164114818145`, head
+`8640e62aa6c2465bf5ee1b27de197c948d56e787`) compiled the provider into the
+proof APK, launched the Activity, and produced artifacts
+`moui-sun-android-device-proof` `18345699071` (sha256
+`8b16b49d32ff3732d6c15944e24895f15be88f9640d640a7a1a3bd10a5671538`) and
+`moui-sun-android-proof` `18346312315` (sha256
+`162db0679476380feb520c0a6393a4b1cb5fb496d342c15935e81cce8bf122aa`), but both
+the render proof and the two accessibility passes failed closed after the
+relaunch lifecycle fault described above. The resulting report had provider
+status `1`, `repeatIdentity=false`, `runtimeObserved=false`, and null
+observation; no passed pair, runtime checksum, or repeat identity exists yet.
+At the relaunch-corrected head `176ca87f230b4daa1b0b2e795e5a2e6f8bc3c320`,
+PR #151 CI run `53020865371` attempt 1 passed all six jobs at 19:16:25Z; Android
+job `164173490972` succeeded at 19:16:24Z with all 30 steps green, including
+step 19 APK build and step 21 managed emulator proof. Step 21 was an honest
+boot-timeout SKIP (`sys.boot_completed=1` not reached within 900s, 901s
+elapsed, `tcg-software`), not runtime evidence: device `1642` bytes (sha256
+`78e45757db0e309c0d54c4217d9e2c9dbd48df00611bd7794c49b4458021c9ef`) and
+accessibility `1380` bytes (sha256
+`fb9d190a0d2272fd394bc0a69fb29954825b8efa50ff597eda66299df3012ab9`) are both
+`status: skipped`; accessibility has `passes: 0`, `rawReportCount: 0`,
+`runtimeObserved: false`, `repeatIdentity: null`, and `observation: null`, while
+device checksum/presentation/readback/text fields remain null. Artifact
+`moui-sun-android-device-proof` `18353661830` (sha256
+`396346378bc4348421210f136c572d9c73662472c0398c75f825437acc57c689`) captures
+those SKIP reports, and companion `moui-sun-android-proof` `18353766703`
+(sha256 `bb4f7054f97bfe3d7c7a4c319356ba25c294235b09b4304e408a0014a75e833b`)
+records build/JVM/APK/GLES passes only. It does not claim TalkBack,
+AccessibilityService binding, Accessibility Inspector/XCTest UI automation,
+screen-reader delivery, physical-device L3, or full mobile accessibility
+parity.
+
+Fresh transport-corrected PR #151 CI run `53223094436` attempt 1 (base
+`acc9bb467b2064b569204d518ddd2aa26f5c18e0`, head
+`0bf4e1ad4ac2c8adf28aa605f7337a57589b9f63`, pull_request, created
+2027-01-02T00:29:28Z, completed `failure` at 00:45:04Z) exercised bounded
+base64-chunk raw-report reassembly end to end. The overall run failed only in
+macOS job `164818225460`, whose step 29 `Run macOS Sun host smokes` timed out
+after 95092 ms in an unrelated drag-smoke step; Linux, Windows, iOS, HarmonyOS,
+and Android jobs succeeded. Android job `164818225282` succeeded
+00:29:31Z-00:45:03Z with all 31 steps success, including step 19 APK build
+(00:35:30Z-00:35:38Z), step 21 managed emulator proof (00:35:38Z-00:44:53Z),
+step 22 device gate, step 23 report, and steps 24-26 artifact uploads. The
+software-TCG emulator booted in 432s (`sysBootCompleted=1`); `device-proof.json`
+(1678 bytes, sha256
+`e2bb00fa31a952d1237835307d9813f9df617d319b256e081022c7d9ce2358f1`) passed
+with baseline/presented/expected/pixelCopy checksums all `2412021406753178770`,
+96x64 readback, `surfacePresentationStatus: 0`, and `textStatus: 0`. The 24
+`MOUI_A11Y_XPORT_V1` frames reassembled the 5924-byte raw provider report
+intact: both raw reports are byte-identical and parse cleanly (sha256
+`7ecd02340059f9738edecf7663e87890d8f38dbed727983b467ccac0f33be8ed`), and the
+filtered log is 17850 bytes (sha256
+`949addad8fd3f47e1553333942b27b987f3ebec5a6274369a01a1461c61e77d8`).
+`accessibility-proof.json` (20708 bytes, sha256
+`8db4792fb81566fa44fc9939dd5d7bb0c69c2293fe9872e9cf2ad3ce8f9d4b08`) is
+`status: passed` with `passes: 2`, `rawReportCount: 2`,
+`rawReportsByteIdentical: true`, `repeatDigest: fnv1a64:10227736361887306560`,
+`repeatIdentity: true`, `runtimeObserved: true`, non-null observation, and the
+unchanged provider boundary. Artifacts: `moui-sun-android-proof` `18436175670`
+(2672369 bytes, sha256
+`0935d3e63b51eb7a5e8200ec63f6dd806c5ef747a1ad9082cc8f4f46cb289d64`),
+`moui-sun-android-device-proof` `18435906585` (429483 bytes, sha256
+`36409524e8e5834864e00039426f9c0758ed1aced8503cdc36d7a4da1a12f9df`), and
+`moui-sun-android-accessibility-events-evidence` `18436310125` (485585 bytes,
+sha256 `452d3cebdf60a563763b4d15ba8c44f59d334f59bb516bfbbd3ffa906bc1a167`);
+downloaded ZIP SHA-256 hashes match the API digests. The separate
+delivered-events report (2613 bytes, sha256
+`2acf6de57681c8e733852933359f5dedee02ce7d7b262da2c96c959740565a83`) is
+honest `status: skipped` under
+`android-emulator-accessibility-service-delivered-events-not-observed-on-host`
+at `skippedStage: service-enable-verification`: 5 bounded enable attempts left
+`enabledServices: null`, `accessibilityEnabled: 0`, `settingsVerified: 0`, and
+`dumpsysObserved: 0`, while the full log records `AccessibilitySecurityPolicy: Skipping accessibility service com.moui.sun.proof/.SunAccessibilityEventsService: disallowed by AppOps` twice. `eventFacts`, `eventFactsChecksum`, `observation`,
+`observationChecksum`, `rawReportCount` (0), `rawReportSha256s`,
+`rawReportsByteIdentical`, `repeatDigest`, and `repeatIdentity` are null;
+`runtimeObserved: false`; cleanup restored settings/accessibility, removed the
+service from dumpsys, and force-stopped the app. No AppOps or permission policy
+was bypassed and no callbacks were fabricated; delivered announcement/focus
+events remain unobserved and accessibility remains `partial`.
+
 ## Host-simulated GLES proof
 
 The GLES proof is the deterministic 64x32 scene used by `tests/gles_smoke`:
 clear, filled rect, rounded rect, two-stop linear gradient, and two-stop radial
-gradient, plus the current 19-fixture shared pass (15 visual command fixtures,
+gradient, plus the current 20-fixture shared pass (16 visual command fixtures,
 `shadow`, bounded `draw_image_stretch` and `draw_image_two_stretch`, and the
-proof-only RGBA8 texture/composite path), rendered twice through the system
+proof-only RGBA8 texture/composite path, including the shared-contract-only
+`affine_rotation_skew_rect` fixture), rendered twice through the system
 EGL/GLES route with byte-identical pixels and equal FNV-1a64 checksums when
 available.
 
@@ -529,6 +697,89 @@ no Android two-image runtime observation is claimed. The 2026-12-31 local
 llvmpipe Vulkan/GLES proof is separate Linux host evidence and does not add
 Android runtime observation. The NDK build validates the actual Android
 cross-compile/link route separately in `build.json`.
+
+## Managed-emulator software-GLES offscreen proof (observed in fresh CI under explicit boundary)
+
+PR #166 adds a bounded Android emulator GLES proof without changing the
+existing CPU `DeviceProofActivity`/`device-proof.json` contract or the GLES
+algorithm/proof scene/thresholds. `scripts/android/harness/GlesProofActivity.java`
+is registered in `AndroidManifest.xml` and launched on the same booted emulator
+only after the CPU `device-proof.json` is captured and validated as passed.
+`scripts/android/native/device_proof_jni.c` is a thin JNI adapter for the
+existing `moui_android_gles_probe_status`, `moui_gles_probe`, and
+`moui_android_gles_run_proof`/checksum/non-clear symbols, initializing the
+MoonBit runtime once with a shared `pthread_once` guard and deterministic
+cleanup. The Activity emits exactly one `MOUI_ANDROID_GLES_PROOF` JSON line with
+the canonical schema (`kind: moui-sun-android-gles-proof`, `schemaVersion: 1`,
+`status`, `reason`, `probeStatus`, `runStatus`, `glesChecksum`, `nonClearPixels`,
+`repeatCount`, `repeatEqual`, `driverInfo`, `accelerationMode`,
+`evidenceBoundary`) and the exact boundary
+`android-emulator-software-gles-offscreen-not-physical-device-not-hardware-gpu-L3`.
+`scripts/android/write-gles-proof.mjs` assembles and validates the tagged line,
+and `scripts/android/check-gles-proof.mjs` is the CI fail-closed gate: it accepts
+only a validator-clean passed report (`probeStatus=1`, `runStatus=0`, nonzero
+checksum, `nonClearPixels>0`, `repeatCount=2`, `repeatEqual=true`, complete
+vendor/renderer/version `driverInfo`, exact boundary) or a typed unavailable
+`SKIP` (`probeStatus` 2..6 with mapped reason and null proof fields). Ready-context
+proof failures 7..13, zero checksum/non-clear, repeat mismatch, missing driver,
+unknown status, contradictory reason, duplicate/missing/malformed tagged lines,
+and false claim fields fail closed; no expected GLES checksum is hard-coded.
+
+The same-boot runner preserves CPU skip/failure semantics and cleanup: if the
+CPU proof skips or fails before boot/launch, GLES is unobserved and no GLES
+report is written. Local host validation observed the bounded Node validator/
+runner tests (31/31 write/check/acceleration, 19/19 full emulator runner,
+55/55 CPU device-proof/check/acceleration), `bash -n`, `moon fmt --check`,
+`moon check --target native`, Android host `android_proof` 12/12 with honest
+host `SKIP` probe status 3 (no EGL display), GLES `gles_smoke` 23/23 with honest
+host `SKIP` (no EGL display), and the Linux host-simulated GLES smoke under its
+own non-Android boundary. Local Android SDK/NDK/emulator/JVM tooling is absent,
+so no local Android runtime evidence is claimed; fresh CI is the runtime gate.
+
+Fresh PR #166 CI run `53082692185` on head
+`bb626a64fe26c300be865d8688691154c46eb82b` (base
+`acc9bb467b2064b569204d518ddd2aa26f5c18e0`) completed successfully with all
+six jobs green. Android job `164375896521` ran
+`2027-01-01T03:32:13Z`-`2027-01-01T03:47:44Z`: the software-TCG emulator booted
+in `460s` with `sys.boot_completed=1`, PackageManager was ready after `5s`
+under a `60s` bound, and the CPU proof passed with `accelerationMode=tcg-software`
+(`-accel off`, `ANDROID_I_WANT_MY_TCG=yes`). The CPU report preserved baseline,
+presented, and PixelCopy checksums `2412021406753178770`, PixelCopy readback
+`96x64`, `surfacePresentationStatus=0`, `textStatus=0`, and concrete
+`android.text` metrics under `android-emulator-software-tcg-not-physical-device-L3`
+(`device-proof.json` SHA-256
+`ab0dc7747016657343627909aceda7f5d2087f957145df73baa40d09fdaddf82`,
+validated `check-device-proof.mjs` exit `0`).
+
+After that validated CPU pass, `GlesProofActivity` was launched on the same
+booted emulator (`emulator-5554`) and the single tagged
+`MOUI_ANDROID_GLES_PROOF` line was observed at `01-01 03:47:27.570`. The GLES
+report is a validator-clean **pass**: `probeStatus=1`, `runStatus=0`,
+`glesChecksum="15544606566162315565"`, `nonClearPixels=860`, `repeatCount=2`,
+`repeatEqual=true`, and driver info vendor `"Google (Google Inc.)"`, renderer
+`"Android Emulator OpenGL ES Translator (Google SwiftShader)"`, version
+`"OpenGL ES 3.0 (OpenGL ES 3.0 SwiftShader 4.0.0.1)"` under
+`android-emulator-software-gles-offscreen-not-physical-device-not-hardware-gpu-L3`.
+The CI gate step accepted that report (`check-gles-proof.mjs` exit `0`).
+Artifacts: `moui-sun-android-device-proof` `18379252178`
+(`sha256:1cbe55ee354b6db8f104f0ed180c32ddc3dd4827706275b69945e2612dea2671`),
+`moui-sun-android-emulator-software-gles-offscreen-proof` `18379566248`
+(`sha256:f546de2833bf2a2719994433e1f289fb6486a5d560b545da606e2535be0eb5aa`;
+extracted `gles-proof.json` SHA-256
+`622229e01b90d13f35d530c1395e730a3a027bb14b05f80dac3a9598164a9807`), and
+`moui-sun-android-proof` `18378634166`
+(`sha256:18866ca464ca8d3d5ff7ec2841e77c107b6df52d2e2174c657fa7bd73f5c752a`).
+Current CI Node checks passed `24/24` GPU smoke validators and `88/88`
+device/GLES proof report-gate tests. An earlier run `53080003497` at head
+`978493b2` timed out at `900s` before boot and left GLES unobserved; the final
+head above observed the bounded emulator software-GLES offscreen pass.
+
+This observation establishes Android emulator software-GLES offscreen proof
+only under the exact boundary above. It is not a physical-device L3 result,
+not hardware GPU evidence, not Surface/window presentation, not full backend
+parity, not timing/presentMs, not a gate pass, and not competitor
+parity/superiority or promotion; Android mobile and GPU maturity remain
+`partial`.
 
 ## Evidence boundary and remaining work
 
@@ -576,6 +827,16 @@ The following cells remain intentionally open:
 - The 17 parity capability cells remain `unknown` with `gap-android`. The
   shared smoke scene is route evidence, not per-capability text, image,
   blending, filter, or native-swapchain evidence.
+- The bounded managed-emulator software-GLES offscreen proof path is checked in
+  (`GlesProofActivity`, JNI adapter, same-boot runner, writer/validator/gate,
+  Node tests) under
+  `android-emulator-software-gles-offscreen-not-physical-device-not-hardware-gpu-L3`.
+  Fresh PR #166 CI run `53082692185` observed the Android emulator
+  software-GLES offscreen pass with SwiftShader driver data, checksum
+  `15544606566162315565`, `860` non-clear pixels, and repeat-identical rendering
+  after the CPU proof passed; physical-device L3, hardware GPU, Surface/window
+  presentation, full parity, timing/presentMs, gate-pass, or superiority
+  remain unclaimed.
 - HarmonyOS remains a source-only `partial` route: historical merged-main CI observed host checks
   `9/9` twice, but the OHOS build skipped (`OHOS_NDK_HOME` unset); its OHOS
   presentation and ArkUI text behavior are still unobserved.
@@ -654,7 +915,19 @@ validated with exit `0` and status `passed` under
 `163494230682` was cancelled in the Apple queue (`18:52:35Z`-`19:07:36Z`,
 runner ID `0`, zero steps); all five repo-owned jobs passed, so the run had no
 repo-owned failure but was not six-green.
-Android remains `partial`, not `supported`, because this is software-TCG
-emulator evidence only: no physical-device L3, hardware GPU, Android runtime
-parity, timing, gate-pass, or superiority claim follows. GPU maturity remains
-`partial`.
+Fresh PR #166 CI run `53082692185` on head
+`bb626a64fe26c300be865d8688691154c46eb82b` (base
+`acc9bb467b2064b569204d518ddd2aa26f5c18e0`) completed successfully with all six
+jobs green. Its Android job `164375896521`
+(`2027-01-01T03:32:13Z`-`2027-01-01T03:47:44Z`) booted the software-TCG
+emulator in `460s`, passed the CPU proof with checksum `2412021406753178770`
+and PixelCopy/text checks, then observed the `MOUI_ANDROID_GLES_PROOF` line on
+the same booted instance. The validated GLES report is a bounded emulator
+software-GLES offscreen pass with `probeStatus=1`, `runStatus=0`, checksum
+`15544606566162315565`, `860` non-clear pixels, repeat count `2`/equal `true`,
+and SwiftShader driver info; fresh artifacts `moui-sun-android-device-proof`
+`18379252178`, `moui-sun-android-emulator-software-gles-offscreen-proof`
+`18379566248`, and `moui-sun-android-proof` `18378634166` are recorded above.
+This observation does not claim physical-device L3, hardware GPU, Surface/window
+presentation, full Android parity, timing/presentMs, gate-pass, competitor
+parity/superiority, or promotion. Android and GPU maturity remain `partial`.

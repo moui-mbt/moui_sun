@@ -1,0 +1,6 @@
+import {
+  "wzzc-dev/moui_sun/graphics",
+  "wzzc-dev/moui_sun/renderer" @sun_renderer,
+}
+
+supported_targets = "+native+wasm-gc"

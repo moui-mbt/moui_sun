@@ -1,0 +1,29 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "wzzc-dev/moui_sun_tests/text_linebreak"
+
+// Values
+pub fn linebreak_canonical_pass_lines(Array[LinebreakCase]) -> Array[String]
+
+pub fn linebreak_case_text(Array[Int32]) -> String
+
+pub fn linebreak_cases_data() -> Array[(String, String, String)]
+
+pub fn linebreak_counts(Array[LinebreakCase]) -> (Int32, Int32, Int32)
+
+pub fn linebreak_load_cases() -> Array[LinebreakCase]
+
+// Errors
+
+// Types and methods
+pub struct LinebreakCase {
+  id : String
+  sequence : String
+  expected_bits : String
+  observed_bits : String
+  passed : Bool
+  unmatched_offset : Int32
+}
+
+// Type aliases
+
+// Traits

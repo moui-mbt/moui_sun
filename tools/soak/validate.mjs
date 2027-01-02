@@ -21,12 +21,19 @@ import {
   SOAK_BOUNDED_SOAK_MIN_SECONDS,
   SOAK_BOUNDED_SOAK_SAMPLE_SOURCE,
   SOAK_BOUNDED_SOAK_START_TOLERANCE_SECONDS,
+  SOAK_BOUNDED_GPU_OFFSCREEN_BOUNDARY,
   SOAK_CAPABILITIES,
   SOAK_CLAIMS,
   SOAK_CONFIG_KIND,
   SOAK_CONFIG_SCHEMA_VERSION,
   SOAK_EVIDENCE_BOUNDARY,
   SOAK_EVENT_KINDS,
+  SOAK_GPU_OFFSCREEN_FORBIDDEN_CLAIMS,
+  SOAK_GPU_OFFSCREEN_FRAME_TIMING_SCOPE,
+  SOAK_GPU_OFFSCREEN_SCALE_FACTOR,
+  SOAK_GPU_OFFSCREEN_SCENE_HEIGHT,
+  SOAK_GPU_OFFSCREEN_SCENE_WIDTH,
+  SOAK_GPU_OFFSCREEN_SCENARIO,
   SOAK_GATE_DURATION_SECONDS,
   SOAK_MEMORY_SOURCES,
   SOAK_MODES,
@@ -58,12 +65,19 @@ export {
   SOAK_BOUNDED_SOAK_MIN_SECONDS,
   SOAK_BOUNDED_SOAK_SAMPLE_SOURCE,
   SOAK_BOUNDED_SOAK_START_TOLERANCE_SECONDS,
+  SOAK_BOUNDED_GPU_OFFSCREEN_BOUNDARY,
   SOAK_CAPABILITIES,
   SOAK_CLAIMS,
   SOAK_CONFIG_KIND,
   SOAK_CONFIG_SCHEMA_VERSION,
   SOAK_EVIDENCE_BOUNDARY,
   SOAK_EVENT_KINDS,
+  SOAK_GPU_OFFSCREEN_FORBIDDEN_CLAIMS,
+  SOAK_GPU_OFFSCREEN_FRAME_TIMING_SCOPE,
+  SOAK_GPU_OFFSCREEN_SCALE_FACTOR,
+  SOAK_GPU_OFFSCREEN_SCENE_HEIGHT,
+  SOAK_GPU_OFFSCREEN_SCENE_WIDTH,
+  SOAK_GPU_OFFSCREEN_SCENARIO,
   SOAK_GATE_DURATION_SECONDS,
   SOAK_MEMORY_SOURCES,
   SOAK_MODES,
@@ -97,6 +111,39 @@ function percentileOf(sorted, fraction) {
 }
 const round3 = value => Math.round((value + Number.EPSILON) * 1000) / 1000;
 
+function isForbiddenGpuOffscreenClaim(claim) {
+  if (typeof claim !== "string") return false;
+  const normalized = claim.trim().toLowerCase().replace(/\s+/g, "-");
+  if (SOAK_GPU_OFFSCREEN_FORBIDDEN_CLAIMS.some(
+    forbidden => normalized === forbidden.toLowerCase(),
+  )) {
+    return true;
+  }
+  return /superior|presentms|promot|physical.*l3|gate.?pass|hardware.*gpu/.test(
+    normalized,
+  );
+}
+
+function validateGpuOffscreenPresentationFields(report, errors) {
+  if (!isNonNegativeInteger(report.framesRendered)) {
+    errors.push(
+      "report.framesRendered must be a non-negative integer for GPU offscreen evidence",
+    );
+  }
+  for (const field of ["framesPresented", "droppedPresents", "failedPresents"]) {
+    if (report[field] !== null && report[field] !== 0) {
+      errors.push(
+        `report.${field} must be null or 0 for GPU offscreen evidence because no window presentation was observed`,
+      );
+    }
+  }
+  if (report.presentationObserved !== false) {
+    errors.push(
+      "report.presentationObserved must be false for GPU offscreen evidence",
+    );
+  }
+}
+
 export function validateSoakConfig(config, options = {}) {
   const errors = [];
   if (!isRecord(config)) {
@@ -122,6 +169,24 @@ export function validateSoakConfig(config, options = {}) {
     errors.push(
       `config.rendererPath must be one of ${SOAK_RENDERER_PATHS.join(", ")}`,
     );
+  }
+  const gpuOffscreen = config.scenario === SOAK_GPU_OFFSCREEN_SCENARIO;
+  if (gpuOffscreen) {
+    if (config.mode !== "bounded-soak") {
+      errors.push(
+        'config.scenario "gpu-offscreen" is valid only in bounded-soak mode',
+      );
+    }
+    if (config.backend !== "vulkan") {
+      errors.push(
+        'config.scenario "gpu-offscreen" requires config.backend "vulkan"',
+      );
+    }
+    if (config.rendererPath !== "vulkan") {
+      errors.push(
+        'config.scenario "gpu-offscreen" requires config.rendererPath "vulkan"',
+      );
+    }
   }
   if (config.mode !== "bounded-soak") {
     if (!isPositiveInteger(config.seed)) {
@@ -190,7 +255,9 @@ export function validateSoakConfig(config, options = {}) {
     errors.push("config.boundary must be a non-empty string");
   } else {
     const expectedBoundary = config.mode === "bounded-soak"
-      ? SOAK_BOUNDED_SOAK_BOUNDARY
+      ? gpuOffscreen
+        ? SOAK_BOUNDED_GPU_OFFSCREEN_BOUNDARY
+        : SOAK_BOUNDED_SOAK_BOUNDARY
       : SOAK_EVIDENCE_BOUNDARY;
     if (config.boundary !== expectedBoundary) {
       errors.push(`config.boundary must be "${expectedBoundary}"`);
@@ -224,6 +291,22 @@ export function validateSoakConfig(config, options = {}) {
           if (config.capabilities[capability] !== false) {
             errors.push(
               `config.capabilities.${capability} must be false for a CPU bounded-soak workload`,
+            );
+          }
+        }
+      }
+      if (gpuOffscreen) {
+        for (const capability of [
+          "dropped-present",
+          "failed-present",
+          "gpu-device-loss",
+          "cpu-fallback",
+          "real-window-presentation",
+          "physical-gpu",
+        ]) {
+          if (config.capabilities[capability] !== false) {
+            errors.push(
+              `config.capabilities.${capability} must be false for a GPU offscreen bounded-soak workload`,
             );
           }
         }
@@ -675,9 +758,79 @@ function validateBoundedWorkloadMetadata(report, config, errors) {
   return { terminalFailure, protocolMalformed };
 }
 
+function validateGpuOffscreenObservation(meta, report, errors) {
+  const observation = meta.offscreenObservation;
+  if (!isRecord(observation)) {
+    errors.push(
+      "report.metadata.offscreenObservation must record real adapter, checksum, and timing-scope facts",
+    );
+    return;
+  }
+  const adapter = observation.adapter;
+  if (!isRecord(adapter)) {
+    errors.push(
+      "report.metadata.offscreenObservation.adapter must be an object",
+    );
+    return;
+  }
+  for (const key of [
+    "deviceName",
+    "driverVersion",
+    "apiVersion",
+    "deviceType",
+  ]) {
+    if (!isNonEmptyString(adapter[key])) {
+      errors.push(
+        `report.metadata.offscreenObservation.adapter.${key} must be a non-empty string`,
+      );
+    }
+  }
+  if (isNonEmptyString(adapter.deviceName) &&
+      !adapter.deviceName.toLowerCase().includes("llvmpipe")) {
+    errors.push(
+      'report.metadata.offscreenObservation.adapter.deviceName must record the llvmpipe software Vulkan adapter, never a hardware-GPU claim',
+    );
+  }
+  if (adapter.deviceType !== "cpu") {
+    errors.push(
+      'report.metadata.offscreenObservation.adapter.deviceType must be "cpu" for the lab software Vulkan path',
+    );
+  }
+  if (observation.frameCount !== report.framesRendered) {
+    errors.push(
+      "report.metadata.offscreenObservation.frameCount must equal report.framesRendered",
+    );
+  }
+  if (!isNonEmptyString(observation.checksum) ||
+      !/^\d+$/.test(observation.checksum)) {
+    errors.push(
+      "report.metadata.offscreenObservation.checksum must be the workload's decimal FNV-1a64 checksum",
+    );
+  }
+  if (observation.frameTimingScope !== SOAK_GPU_OFFSCREEN_FRAME_TIMING_SCOPE) {
+    errors.push(
+      `report.metadata.offscreenObservation.frameTimingScope must be "${SOAK_GPU_OFFSCREEN_FRAME_TIMING_SCOPE}"`,
+    );
+  }
+  const scene = observation.scene;
+  if (!isRecord(scene) ||
+      scene.width !== SOAK_GPU_OFFSCREEN_SCENE_WIDTH ||
+      scene.height !== SOAK_GPU_OFFSCREEN_SCENE_HEIGHT) {
+    errors.push(
+      `report.metadata.offscreenObservation.scene must record ${SOAK_GPU_OFFSCREEN_SCENE_WIDTH}x${SOAK_GPU_OFFSCREEN_SCENE_HEIGHT}`,
+    );
+  }
+  if (observation.scaleFactor !== SOAK_GPU_OFFSCREEN_SCALE_FACTOR) {
+    errors.push(
+      `report.metadata.offscreenObservation.scaleFactor must be ${SOAK_GPU_OFFSCREEN_SCALE_FACTOR}`,
+    );
+  }
+}
+
 function validateBoundedSoakEvidence(report, errors, eventCounts, warnings) {
   const meta = report.metadata;
   if (!isRecord(meta)) return "failed";
+  const gpuOffscreen = meta.scenario === SOAK_GPU_OFFSCREEN_SCENARIO;
 
   if (report.sampleSource !== SOAK_BOUNDED_SOAK_SAMPLE_SOURCE) {
     errors.push(
@@ -738,6 +891,9 @@ function validateBoundedSoakEvidence(report, errors, eventCounts, warnings) {
   validateHostLoadDisclosure(report, errors);
   const workloadResult = validateBoundedWorkloadMetadata(report, config, errors);
   let terminalFailure = workloadResult.terminalFailure;
+  if (gpuOffscreen) {
+    validateGpuOffscreenObservation(meta, report, errors);
+  }
 
   // Observation window: requested/config consistency, exact wall-clock
   // duration, and documented tolerance for workload-relative timestamps.
@@ -881,13 +1037,20 @@ function validateBoundedSoakEvidence(report, errors, eventCounts, warnings) {
     errors.push("report.framesAttempted must equal frameSamples length");
     observationInvalid = true;
   }
-  if (isNonNegativeInteger(report.framesPresented) &&
-      report.framesPresented !== (frameSamples?.length ?? 0)) {
-    errors.push("report.framesPresented must equal frameSamples length");
-    observationInvalid = true;
-  }
-  if (report.framesAttempted !== report.framesPresented) {
-    errors.push("report.framesAttempted must equal report.framesPresented");
+  if (gpuOffscreen) {
+    if (report.framesRendered !== (frameSamples?.length ?? 0)) {
+      errors.push("report.framesRendered must equal frameSamples length");
+      observationInvalid = true;
+    }
+  } else {
+    if (isNonNegativeInteger(report.framesPresented) &&
+        report.framesPresented !== (frameSamples?.length ?? 0)) {
+      errors.push("report.framesPresented must equal frameSamples length");
+      observationInvalid = true;
+    }
+    if (report.framesAttempted !== report.framesPresented) {
+      errors.push("report.framesAttempted must equal report.framesPresented");
+    }
   }
   if (isRecord(report.frameSummary) &&
       report.frameSummary.count !== (frameSamples?.length ?? 0)) {
@@ -987,6 +1150,7 @@ function validateBoundedSoakEvidence(report, errors, eventCounts, warnings) {
 
   // Window coverage uses the real protocol frame/memory timestamps. Never
   // infer coverage from requested duration alone.
+  let computedWindowAssessment = null;
   if (config && isPositiveNumber(window?.requestedDurationSeconds) &&
       isPositiveNumber(window?.timeoutGraceSeconds) &&
       isPositiveNumber(window?.durationSeconds)) {
@@ -1009,9 +1173,35 @@ function validateBoundedSoakEvidence(report, errors, eventCounts, warnings) {
       actualDurationSeconds: window.durationSeconds,
       graceSeconds: config.timeoutGraceSeconds,
     });
+    computedWindowAssessment = assessment;
     windowErrors = assessment.errors;
     for (const error of windowErrors) {
       errors.push(`bounded-soak observation window: ${error}`);
+    }
+  }
+  if (gpuOffscreen) {
+    if (!isRecord(report.windowAssessment)) {
+      errors.push(
+        "report.windowAssessment must record the bounded GPU offscreen window verdict",
+      );
+    } else if (!computedWindowAssessment) {
+      errors.push(
+        "report.windowAssessment cannot be checked without valid config and observation timing",
+      );
+    } else {
+      const recorded = report.windowAssessment;
+      const expectedVerdict = computedWindowAssessment.covered
+        ? "covered"
+        : "not-covered";
+      if (recorded.verdict !== expectedVerdict ||
+          recorded.covered !== computedWindowAssessment.covered ||
+          !Array.isArray(recorded.errors) ||
+          JSON.stringify(recorded.errors) !==
+            JSON.stringify(computedWindowAssessment.errors)) {
+        errors.push(
+          "report.windowAssessment must match recomputed coverage verdict and errors",
+        );
+      }
     }
   }
 
@@ -1093,6 +1283,16 @@ function validateBoundedSoakEvidence(report, errors, eventCounts, warnings) {
       "bounded-soak CPU workload cannot claim GPU device loss or CPU fallback events",
     );
   }
+  if (gpuOffscreen &&
+      (eventCounts?.droppedPresents > 0 ||
+       eventCounts?.failedPresents > 0 ||
+       eventCounts?.deviceLoss > 0 ||
+       eventCounts?.cpuFallbacks > 0)) {
+    errors.push(
+      "GPU offscreen bounded soak must not record dropped/failed presentation, GPU device loss, or CPU fallback observations",
+    );
+    terminalFailure = true;
+  }
 
   // Honest capability map. Real frame/RSS/exit observations may be observed;
   // real-window presentation and physical GPU stay unknown in this protocol.
@@ -1102,13 +1302,15 @@ function validateBoundedSoakEvidence(report, errors, eventCounts, warnings) {
         meta.workload?.spawned === true && !meta.workload?.spawnError
           ? "observed"
           : "unknown",
-      "dropped-present": (eventCounts?.droppedPresents ?? 0) > 0
+      "dropped-present": !gpuOffscreen &&
+          (eventCounts?.droppedPresents ?? 0) > 0
         ? "observed" : "unknown",
-      "failed-present": (eventCounts?.failedPresents ?? 0) > 0
+      "failed-present": !gpuOffscreen &&
+          (eventCounts?.failedPresents ?? 0) > 0
         ? "observed" : "unknown",
-      "gpu-device-loss": (eventCounts?.deviceLoss ?? 0) > 0
+      "gpu-device-loss": !gpuOffscreen && (eventCounts?.deviceLoss ?? 0) > 0
         ? "observed" : "unknown",
-      "cpu-fallback": (eventCounts?.cpuFallbacks ?? 0) > 0
+      "cpu-fallback": !gpuOffscreen && (eventCounts?.cpuFallbacks ?? 0) > 0
         ? "observed" : "unknown",
       "memory-growth": (memorySamples?.length ?? 0) >= 2
         ? "observed" : "unknown",
@@ -1225,15 +1427,19 @@ export function validateSoakReport(report, options = {}) {
     );
   }
   const boundedSoak = report.mode === "bounded-soak";
+  const meta = report.metadata;
+  const gpuOffscreen = isRecord(meta) &&
+    meta.scenario === SOAK_GPU_OFFSCREEN_SCENARIO;
   const expectedBoundary = boundedSoak
-    ? SOAK_BOUNDED_SOAK_BOUNDARY
+    ? gpuOffscreen
+      ? SOAK_BOUNDED_GPU_OFFSCREEN_BOUNDARY
+      : SOAK_BOUNDED_SOAK_BOUNDARY
     : SOAK_EVIDENCE_BOUNDARY;
   if (report.evidenceBoundary !== expectedBoundary) {
     errors.push(`report.evidenceBoundary must be "${expectedBoundary}"`);
   }
 
   // Metadata: host, backend, scenario, build/revision, seed/config, window.
-  const meta = report.metadata;
   if (!isRecord(meta)) {
     errors.push("report.metadata must be an object");
   } else {
@@ -1259,6 +1465,23 @@ export function validateSoakReport(report, options = {}) {
     }
     if (isNonEmptyString(meta.scenario) && !isSoakScenario(meta.scenario)) {
       errors.push(`report.metadata.scenario must be one of ${SOAK_SCENARIOS.join(", ")}`);
+    }
+    if (gpuOffscreen) {
+      if (report.mode !== "bounded-soak") {
+        errors.push(
+          'report.metadata.scenario "gpu-offscreen" is valid only in bounded-soak mode',
+        );
+      }
+      if (meta.backend !== "vulkan") {
+        errors.push(
+          'report.metadata.scenario "gpu-offscreen" requires backend "vulkan"',
+        );
+      }
+      if (meta.rendererPath !== "vulkan") {
+        errors.push(
+          'report.metadata.scenario "gpu-offscreen" requires rendererPath "vulkan"',
+        );
+      }
     }
     if (!isRecord(meta.observationWindow)) {
       errors.push("report.metadata.observationWindow must be an object");
@@ -1288,14 +1511,18 @@ export function validateSoakReport(report, options = {}) {
   if (!isNonNegativeInteger(report.framesAttempted)) {
     errors.push("report.framesAttempted must be a non-negative integer");
   }
-  if (!isNonNegativeInteger(report.framesPresented)) {
-    errors.push("report.framesPresented must be a non-negative integer");
-  }
-  if (!isNonNegativeInteger(report.droppedPresents)) {
-    errors.push("report.droppedPresents must be a non-negative integer");
-  }
-  if (!isNonNegativeInteger(report.failedPresents)) {
-    errors.push("report.failedPresents must be a non-negative integer");
+  if (gpuOffscreen) {
+    validateGpuOffscreenPresentationFields(report, errors);
+  } else {
+    if (!isNonNegativeInteger(report.framesPresented)) {
+      errors.push("report.framesPresented must be a non-negative integer");
+    }
+    if (!isNonNegativeInteger(report.droppedPresents)) {
+      errors.push("report.droppedPresents must be a non-negative integer");
+    }
+    if (!isNonNegativeInteger(report.failedPresents)) {
+      errors.push("report.failedPresents must be a non-negative integer");
+    }
   }
   if (!isNonNegativeInteger(report.gpuDeviceLossEvents)) {
     errors.push("report.gpuDeviceLossEvents must be a non-negative integer");
@@ -1319,6 +1546,22 @@ export function validateSoakReport(report, options = {}) {
     for (const key of Object.keys(report.capabilities)) {
       if (!isSoakCapability(key)) {
         errors.push(`report.capabilities has unknown capability ${key}`);
+      }
+    }
+    if (gpuOffscreen) {
+      for (const capability of [
+        "dropped-present",
+        "failed-present",
+        "gpu-device-loss",
+        "cpu-fallback",
+        "real-window-presentation",
+        "physical-gpu",
+      ]) {
+        if (report.capabilities[capability] === "observed") {
+          errors.push(
+            `report.capabilities["${capability}"] must stay unknown for a GPU offscreen bounded soak`,
+          );
+        }
       }
     }
   }
@@ -1364,9 +1607,31 @@ export function validateSoakReport(report, options = {}) {
         if (!SOAK_CLAIMS.includes(claim)) {
           errors.push(`report.summary.claims has unknown claim ${claim}`);
         }
+        if (gpuOffscreen && isForbiddenGpuOffscreenClaim(claim)) {
+          errors.push(
+            `report.summary.claims must not make the GPU offscreen-incompatible claim "${claim}"`,
+          );
+        }
       }
       if (report.summary.claims.includes("72h-stable")) {
         errors.push('report.summary.claims must not include "72h-stable"');
+      }
+    }
+    if (gpuOffscreen) {
+      for (const key of [
+        "presentMs",
+        "hardwareGpu",
+        "physicalDesktopL3",
+        "gatePass",
+        "superiority",
+        "promotion",
+        "performancePromotion",
+      ]) {
+        if (Object.hasOwn(report.summary, key)) {
+          errors.push(
+            `report.summary.${key} must not be present for a GPU offscreen bounded soak`,
+          );
+        }
       }
     }
   }

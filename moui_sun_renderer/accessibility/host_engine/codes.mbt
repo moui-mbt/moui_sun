@@ -19,6 +19,16 @@ pub fn ios_platform_code() -> Int32 {
 }
 
 ///|
+pub fn android_platform_code() -> Int32 {
+  5
+}
+
+///|
+pub fn harmonyos_platform_code() -> Int32 {
+  6
+}
+
+///|
 pub fn role_code(role : @a11y.AccessibilityRole) -> Int32 {
   match role {
     @a11y.Button => 0

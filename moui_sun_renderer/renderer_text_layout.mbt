@@ -330,7 +330,12 @@ fn sun_text_plan_logical_cluster_text(
 ) -> Array[String] {
   let clusters : Array[String] = []
   for cluster in plan.get_logical_clusters() {
-    if !cluster.get_removed() {
+    if !cluster.get_removed() &&
+      sun_text_cluster_has_display(
+        text,
+        cluster.get_source_start(),
+        cluster.get_source_end(),
+      ) {
       clusters.push(
         sun_text_source_cluster_text(
           text,
@@ -350,7 +355,12 @@ fn sun_text_plan_visual_cluster_text(
 ) -> Array[String] {
   let visual : Array[String] = []
   for cluster in plan.get_visual_clusters() {
-    if !cluster.get_removed() {
+    if !cluster.get_removed() &&
+      sun_text_cluster_has_display(
+        text,
+        cluster.get_source_start(),
+        cluster.get_source_end(),
+      ) {
       let cluster_text = sun_text_source_cluster_text(
         text,
         cluster.get_source_start(),
@@ -391,7 +401,9 @@ fn sun_text_source_cluster_text(
   while cursor < safe_end {
     match text.get_char(cursor) {
       Some(ch) => {
-        builder.write_char(ch)
+        if !sun_text_codepoint_is_display_control(ch.to_int()) {
+          builder.write_char(ch)
+        }
         cursor = sun_text_next_scalar_index(text, cursor)
       }
       None => cursor = cursor + 1
@@ -401,14 +413,62 @@ fn sun_text_source_cluster_text(
 }
 
 ///|
+fn sun_text_codepoint_is_display_control(codepoint : Int32) -> Bool {
+  let label = @sun_text.bidi_class_label_for_codepoint(codepoint)
+  label == "LRE" ||
+  label == "RLE" ||
+  label == "LRO" ||
+  label == "RLO" ||
+  label == "PDF" ||
+  label == "BN" ||
+  label == "LRI" ||
+  label == "RLI" ||
+  label == "FSI" ||
+  label == "PDI"
+}
+
+///|
+fn sun_text_cluster_display_scalar_count(
+  text : String,
+  start : Int32,
+  end : Int32,
+) -> Int32 {
+  let mut count = 0
+  let mut cursor = start.max(0).min(text.length())
+  let stop = end.max(cursor).min(text.length())
+  while cursor < stop {
+    match text.get_char(cursor) {
+      Some(ch) => {
+        if !sun_text_codepoint_is_display_control(ch.to_int()) {
+          count = count + 1
+        }
+        cursor = sun_text_next_scalar_index(text, cursor)
+      }
+      None => cursor = cursor + 1
+    }
+  }
+  count
+}
+
+///|
+fn sun_text_cluster_has_display(
+  text : String,
+  start : Int32,
+  end : Int32,
+) -> Bool {
+  sun_text_cluster_display_scalar_count(text, start, end) > 0
+}
+
+///|
 /// Map a logical source boundary to the corresponding boundary in visual text.
 /// The target is found from the logical cluster containing the character
 /// before the boundary. Visible clusters are grouped into contiguous visual
 /// level blocks: every earlier block contributes its full scalar length, and
 /// inside the target block even-level clusters contribute through their source
-/// end while odd-level clusters contribute from their source start. Removed
-/// directional controls never render, so boundaries after them anchor at their
-/// visual position without adding display scalars.
+/// end while odd-level clusters contribute from their source start. Directional
+/// controls never render, so boundaries after control-only clusters anchor at
+/// their visual position without adding display scalars, and clusters mixing
+/// controls with display scalars contribute only the display scalars.
 fn sun_text_visual_boundary_for_source(
   plan : @sun_text.BidiPlan,
   text : String,
@@ -452,12 +512,18 @@ fn sun_text_visual_boundary_for_source(
     }
   }
   guard target_visual_index >= 0 else { return 0 }
-  if target_removed {
+  let target_has_display = !target_removed &&
+    sun_text_cluster_has_display(text, target_source_start, target_source_end)
+  if !target_has_display {
     let mut offset = 0
     for cluster in visual_clusters {
-      if !cluster.get_removed() &&
+      if sun_text_cluster_has_display(
+          text,
+          cluster.get_source_start(),
+          cluster.get_source_end(),
+        ) &&
         cluster.get_visual_index() < target_visual_index {
-        offset += sun_text_scalar_count_between(
+        offset += sun_text_cluster_display_scalar_count(
           text,
           cluster.get_source_start(),
           cluster.get_source_end(),
@@ -469,7 +535,11 @@ fn sun_text_visual_boundary_for_source(
   let visible : Array[@sun_text.BidiVisualCluster] = []
   let mut target_visible_index = -1
   for cluster in visual_clusters {
-    if cluster.get_removed() {
+    if !sun_text_cluster_has_display(
+        text,
+        cluster.get_source_start(),
+        cluster.get_source_end(),
+      ) {
       continue
     }
     if cluster.get_visual_index() == target_visual_index {
@@ -491,7 +561,7 @@ fn sun_text_visual_boundary_for_source(
   let mut offset = 0
   for visible_index in 0..<block_start {
     let cluster = visible[visible_index]
-    offset += sun_text_scalar_count_between(
+    offset += sun_text_cluster_display_scalar_count(
       text,
       cluster.get_source_start(),
       cluster.get_source_end(),
@@ -499,7 +569,7 @@ fn sun_text_visual_boundary_for_source(
   }
   for visible_index in block_start..<block_end {
     let cluster = visible[visible_index]
-    let length = sun_text_scalar_count_between(
+    let length = sun_text_cluster_display_scalar_count(
       text,
       cluster.get_source_start(),
       cluster.get_source_end(),
@@ -533,27 +603,6 @@ fn sun_text_scalar_to_code_unit(text : String, scalar_index : Int32) -> Int32 {
     }
   }
   text.length()
-}
-
-///|
-fn sun_text_scalar_count_between(
-  text : String,
-  start : Int32,
-  end : Int32,
-) -> Int32 {
-  let mut count = 0
-  let mut cursor = start.max(0)
-  let stop = end.min(text.length())
-  while cursor < stop {
-    match text.get_char(cursor) {
-      Some(_) => {
-        cursor = sun_text_next_scalar_index(text, cursor)
-        count = count + 1
-      }
-      None => cursor = cursor + 1
-    }
-  }
-  count
 }
 
 ///|

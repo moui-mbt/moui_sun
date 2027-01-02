@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "kind": "moui-sun-cpui-paired",
-  "git_sha": "4f3dab6b43ad057f3df0017ce67a1bced16e405d",
+  "git_sha": "acc9bb467b2064b569204d518ddd2aa26f5c18e0",
   "host_os": "linux",
   "host_arch": "x86_64",
   "build_mode": "release",
@@ -12,7 +12,7 @@
     "warmup": 1,
     "samples": 7,
     "iterations": 1,
-    "rounds": 3,
+    "rounds": 4,
     "order": "sun-first",
     "interleaving": "one warmup per side per round, then 7 samples per side per round, alternating side order per round",
     "clock": "moonbitlang/core/bench monotonic clock",
@@ -53,21 +53,21 @@
         "nonclear_pixels": 200704,
         "unsupported_commands": 0,
         "statistics": {
-          "median_ms": 1.933319,
-          "p95_ms": 2.0515100000000004,
-          "min_ms": 1.904683,
-          "max_ms": 2.0515100000000004,
-          "mean_ms": 1.9483934285714284,
-          "elapsed_ms": 13.638753999999999,
-          "iterations_per_second": 517.2452140593456,
+          "median_ms": 0.569121,
+          "p95_ms": 0.601495,
+          "min_ms": 0.565596,
+          "max_ms": 0.601495,
+          "mean_ms": 0.5742491428571429,
+          "elapsed_ms": 4.019744,
+          "iterations_per_second": 1757.095591271452,
           "samples_ms": [
-            1.904683,
-            1.965625,
-            1.933319,
-            1.9120620000000002,
-            1.947719,
-            1.923836,
-            2.0515100000000004
+            0.568327,
+            0.574638,
+            0.565596,
+            0.601495,
+            0.565601,
+            0.569121,
+            0.574966
           ]
         }
       },
@@ -86,21 +86,21 @@
         "nonclear_pixels": 193356,
         "unsupported_commands": 0,
         "statistics": {
-          "median_ms": 6.832402,
-          "p95_ms": 6.965211,
-          "min_ms": 6.670395000000019,
-          "max_ms": 6.965211,
-          "mean_ms": 6.8206958571428595,
-          "elapsed_ms": 47.74487100000002,
-          "iterations_per_second": 146.36141140407136,
+          "median_ms": 4.963646,
+          "p95_ms": 5.3707650000000005,
+          "min_ms": 4.920489000000001,
+          "max_ms": 5.3707650000000005,
+          "mean_ms": 5.015524428571429,
+          "elapsed_ms": 35.108671,
+          "iterations_per_second": 201.4648103430422,
           "samples_ms": [
-            6.768375,
-            6.965211,
-            6.832402,
-            6.881764,
-            6.8677600000000005,
-            6.758964,
-            6.670395000000019
+            4.963646,
+            4.9505349999999995,
+            5.3707650000000005,
+            4.920489000000001,
+            4.964836,
+            4.923310000000001,
+            5.01509
           ]
         }
       },
@@ -119,21 +119,21 @@
         "nonclear_pixels": 180960,
         "unsupported_commands": 0,
         "statistics": {
-          "median_ms": 6.80968,
-          "p95_ms": 7.368644000000001,
-          "min_ms": 6.752561,
-          "max_ms": 7.368644000000001,
-          "mean_ms": 6.961909714285715,
-          "elapsed_ms": 48.733368000000006,
-          "iterations_per_second": 146.84977855053396,
+          "median_ms": 1.505509,
+          "p95_ms": 1.809698,
+          "min_ms": 1.4346200000000002,
+          "max_ms": 1.809698,
+          "mean_ms": 1.5452928571428572,
+          "elapsed_ms": 10.81705,
+          "iterations_per_second": 664.2271816375725,
           "samples_ms": [
-            6.768387,
-            6.80968,
-            6.868329,
-            7.364291000000001,
-            6.801476000000001,
-            6.752561,
-            7.368644000000001
+            1.461733,
+            1.809698,
+            1.556912,
+            1.543612,
+            1.4346200000000002,
+            1.504966,
+            1.505509
           ]
         }
       }

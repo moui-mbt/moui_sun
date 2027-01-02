@@ -1,7 +1,8 @@
 # Android host route
 
 This directory is the checked-in Android NDK route for the shared Sun CPU
-renderer, its internal GLES compile/link path, and its proof entry points.
+renderer, its internal GLES compile/link path, the bounded Android
+accessibility provider bridge, and their proof entry points.
 
 ## Requirements
 
@@ -39,19 +40,27 @@ The script:
    driver;
 4. compiles `native/android_offscreen.c`, `native/android_host.c`, the
    portable font-discovery helper, `moonlang/x/fs`, and
-   `moui_sun/gpu/gles/native/sun_gles.c`;
+   `moui_sun/gpu/gles/native/sun_gles.c`, plus the shared accessibility engine
+   (`moui_sun_renderer/accessibility/host_engine/native/accessibility_engine.c`
+   and `accessibility_engine_ffi.c`) and the Android-only
+   `moui_sun_renderer/accessibility/android/native/android_accessibility.c`
+   provider shim;
 5. compiles the native-stub C sources required by the generated proof C
-   (currently `moui_sun/graphics/gradient_kernel.c`, which defines
+   (`moui_sun/graphics/gradient_kernel.c`, which defines
    `moui_sun_gradient_kernel_try`, and
    `moui_sun/graphics/composite_kernel.c`, which defines
-   `moui_sun_composite_kernel_try`) into each ABI object directory, so the
-   wildcard object link below includes them; the same applies to
-   `run-jvm-proof.sh` with the host compiler;
+   `moui_sun_composite_kernel_try`, plus the shared accessibility engine
+   sources) into each ABI object directory, so the wildcard object link below
+   includes them; `run-jvm-proof.sh` uses the host compiler and compiles the
+   portable `sun_android_accessibility_unavailable.c` fallback instead of the
+   Android-only provider shim;
 6. links `libmoui_sun_android_proof-arm64-v8a.so` and
    `libmoui_sun_android_proof-x86_64.so` with NDK system `-lEGL -lGLESv2`, and
    verifies the exported GLES symbols. Native-stub sources are compiled and
    linked by these manual proof scripts because `moon build` to generated C
-   does not link them; a missing stub fails the `-Wl,--no-undefined` link.
+   does not link them; the build also verifies the shared engine and provider
+   JNI/provider symbols, and a missing stub fails the `-Wl,--no-undefined`
+   link.
    This is compile/link evidence only — real NDK CI must still confirm the
    Android link/build before any device or runtime claim.
 
@@ -61,7 +70,10 @@ Generated evidence is written under `artifacts/android/`:
   ABIs, artifact paths, SHA-256 digests, the evidence boundary, and the GLES
   compile/link route (`gles.status`, `gles.compiled`, `gles.linked`,
   `gles.libraries`, `gles.abis`, and per-artifact `gles.sunGlesObject` and
-  `symbols`);
+  `symbols`), and the accessibility bridge compile/link route
+  (`accessibility.status`, `accessibility.compiled`, `accessibility.linked`,
+  `accessibility.engineSources`, `accessibility.shimSource`, and per-artifact
+  `accessibility.symbols`);
 - `build.log` records the exact toolchain commands and errors;
 
 If no NDK is installed, the script writes an explicit `skipped` report and
@@ -88,7 +100,10 @@ The JVM proof is useful route evidence, but it is explicitly not Android
 runtime evidence. The host shim cannot execute `android.text.TextPaint` or
 `ANativeWindow_lock`. `jvm-proof.json` therefore keeps Android text at
 `skipped` and describes the boundary. On a host without a JDK the script writes
-an explicit `skipped` report.
+an explicit `skipped` report. The host proof compiles the shared accessibility
+engine and the portable Android accessibility fallback so the generated proof
+C links; that fallback reports a typed unavailable provider seam and never
+claims a runtime observation.
 
 ## Managed Android emulator proof
 
@@ -102,6 +117,8 @@ honestly. KVM-accelerated runs use boundary
 bash scripts/android/build-proof-apk.sh
 bash scripts/android/run-emulator-proof.sh
 node scripts/android/check-device-proof.mjs artifacts/android/device-proof.json
+node scripts/android/check-accessibility-proof.mjs artifacts/android/accessibility-proof.json
+node scripts/android/check-accessibility-events-proof.mjs artifacts/android/accessibility-events-proof.json
 ```
 
 - `harness/DeviceProofActivity.java` creates a programmatic 96x64
@@ -110,9 +127,87 @@ node scripts/android/check-device-proof.mjs artifacts/android/device-proof.json
   proof on a background thread. Proof start and report emission use process-wide
   static `AtomicBoolean` compare-and-set guards, so a recreated Activity
   instance in the same process cannot execute another proof or emit another
-  `MOUI_ANDROID_PROOF` line. A failed proof or destroyed surface remains an
-  explicit failed report (or no report, which fails the runner) rather than a
-  fabricated pass.
+  `MOUI_ANDROID_PROOF` line. The manifest declares
+  `keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode|density|fontScale|locale|layoutDirection|mcc|mnc|touchscreen|colorMode|fontWeightAdjustment|grammaticalGender`
+  in `android:configChanges`, so these configuration changes do not relaunch
+  `DeviceProofActivity`. Per-Activity `activeSurface` and
+  `surfaceDestroyedDuringProof` state resets on `onCreate`/`surfaceCreated`/
+  `surfaceChanged`; a destroyed/recreated/detached Surface or detached host View
+  fails closed while preserving the primary failure stage. A failed proof
+  remains an explicit failed report (or no report, which fails the runner)
+  rather than a fabricated pass.
+- `harness/SunAccessibilityNodeProvider.java` extends the real Android
+  `AccessibilityNodeProvider`, attaches it through a real
+  `View.AccessibilityDelegate`, and returns real `AccessibilityNodeInfo`
+  objects backed by the shared engine snapshot. Supported Android actions are
+  Click (`16`), AccessibilityFocus (`64`), and SetText (`2097152`); unsupported
+  actions, disabled nodes, stale revisions, and missing SetText values fail
+  closed through the shared engine without fabricating success. Announcement
+  and focus calls use real View methods and record attempts only
+  (`deliveryClaimed: false`). Two sequential in-process passes on distinct
+  fresh invisible Views emit `MOUI_ANDROID_A11Y_RAW_1`,
+  `MOUI_ANDROID_A11Y_RAW_2`, and `MOUI_ANDROID_A11Y_PROOF`; process-wide guards
+  prevent Activity recreation from duplicating them. The render proof remains
+  the separate exactly-one `MOUI_ANDROID_PROOF` line. Provider status `1`
+  failures preserve the first setup or post-observation stage (for example
+  `publish`, `attach_view`, `stats.*`, `action_queue`, or `portable_tree`) and
+  include the concrete rejection/observed value; Java failure reasons include
+  the raw provider report rather than collapsing to a generic provider status.
+- `harness/SunAccessibilityEventsService.java` extends the real Android
+  `AccessibilityService` and is declared exported with
+  `android.permission.BIND_ACCESSIBILITY_SERVICE`,
+  `android.accessibilityservice.AccessibilityService`, and
+  `res/xml/accessibility_service_config.xml` (announcement plus
+  accessibility-focus event types, `feedbackGeneric`,
+  `flagReportViewIds`, timeout `100` ms). It records
+  real `onAccessibilityEvent` callbacks (event type/name, text, content
+  description, package name, class name, event time, ordering, callback
+  errors) in bounded synchronized state capped at 64 retained records; it
+  does not implement TalkBack or claim screen-reader delivery.
+- `harness/SunAccessibilityEventsProofActivity.java` posts one announcement
+  through `View.announceForAccessibility` and one focus event through
+  `View.sendAccessibilityEvent(TYPE_VIEW_ACCESSIBILITY_FOCUSED)` on visible
+  source Views, waits with explicit bounded registration/pump/delivery
+  timeouts (`10s` each), checks `AccessibilityManager` installed/enabled
+  service facts and the service snapshot, then emits exactly one tagged raw
+  report (`MOUI_ANDROID_A11Y_EVENTS_RAW_1` or `RAW_2`) before detaching the
+  posted Views and clearing retained records. Missing service registration
+  or absent callbacks emit an honest SKIP with null observation/checksum/event
+  facts; wrong payload/provenance/order/counts, callback errors, overflow, or
+  retained cleanup fail closed.
+- The delivered-events phase of `run-emulator-proof.sh` enables the harness
+  service through the emulator's real secure settings
+  (`enabled_accessibility_services`, `accessibility_enabled=1`), verifies
+  the settings and `dumpsys accessibility` registration within five bounded
+  checks, runs two independent observation launches, then restores settings,
+  checks service removal and force-stops the app. Unreadable/rejected secure
+  settings, unverifiable enablement, launch failure, absent callbacks, or a
+  timeout produce an explicit honest SKIP with null runtime facts; retained
+  settings or cleanup state fail the run with exit `1`.
+- `write-accessibility-events-proof.mjs` assembles
+  `artifacts/android/accessibility-events-proof.json` from runner metadata and
+  the two raw reports; `check-accessibility-events-proof.mjs` rejects
+  malformed, null, missing, wrong-count, callback-error, overflow,
+  non-repeat-identical, unexpected-provenance, forbidden-claim, and cleanup
+  evidence. The pass boundary is
+  `android-emulator-accessibility-service-delivered-announcement-focus-events-not-talkback-not-inspector-not-physical-device-L3`;
+  the honest SKIP boundary is
+  `android-emulator-accessibility-service-delivered-events-not-observed-on-host`.
+  Accessibility remains `partial`; a pass does not claim TalkBack, an
+  inspector, physical-device L3, hardware GPU, timing/`presentMs`, quiet-host,
+  gate pass, competitor parity/superiority, promotion, or release approval.
+- The provider and delivered-events Activities emit raw report JSON through
+  bounded base64 chunks under the same `MOUI_ANDROID_A11Y_*` tag used by the
+  legacy single-line capture. Each `MOUI_A11Y_XPORT_V1|` frame carries declared
+  UTF-8 byte length, SHA-256, 1-based chunk index, chunk count, and at most
+  1024 base64 characters, bounded to 64 KiB and 128 chunks. The runner invokes
+  `reassemble-accessibility-logcat.mjs` before the writers; it rebuilds the
+  exact legacy `TAG: {json}` filtered-log line only after validating chunk
+  completeness, duplicate/out-of-range indices, canonical base64, declared
+  length, SHA-256, UTF-8, and JSON-object shape. Missing or malformed transport
+  drops the report and leaves writer fail-closed behavior intact; raw report
+  fields, checksums, provider semantics, boundaries, and honest SKIP behavior
+  are unchanged.
 - `native/device_proof_jni.c` is a thin wrapper over the existing
   `moui_android_proof_run_surface`, `moui_android_proof_checksum`,
   `moui_android_proof_baseline`, `moui_android_proof_text_check`, and
@@ -162,7 +257,8 @@ node scripts/android/check-device-proof.mjs artifacts/android/device-proof.json
   a `10s`-bounded uninstall, an install bounded by the remaining script budget,
   and Activity start, passing `--es accelerationMode "$ACCELERATION_MODE"` and
   capturing the single `MOUI_ANDROID_PROOF` logcat line into
-  `artifacts/android/device-proof.json`.
+  `artifacts/android/device-proof.json` and reassembling the filtered
+  accessibility chunk transport into `artifacts/android/accessibility-proof.json`.
 - The exit trap runs a `10s`-bounded `adb emu kill`, polls, then
   `SIGTERM`/`SIGKILL`s the
   emulator PID so timed-out runs leave no orphan; the outer-deadline watchdog
@@ -226,6 +322,117 @@ skip class. A timeout before the gate deadline, a timeout without a completed
 cycle, emulator exit, KVM instability, generic install/Activity/presentation/
 checksum/readback/`android.text` failure, or missing `MOUI_ANDROID_PROOF`
 report remains `status: "failed"` with a nonzero exit.
+
+PR #151 CI run `53003354331` attempt 1 (base
+`acc9bb467b2064b569204d518ddd2aa26f5c18e0`, head
+`8640e62aa6c2465bf5ee1b27de197c948d56e787`, Android job `164114818145`,
+failed 2026-12-31T17:09:53Z) booted software TCG in 509s, observed
+PackageManager ready after 6s, accepted the stability gate after 17s, ran the
+uninstall (`DELETE_FAILED_INTERNAL_ERROR`) and incremental install (`Success`
+in 126553ms), and launched Activity COLD in 16343ms. The render proof failed
+with `surfacePresentationStatus=4`, `presentedChecksum=0`,
+`pixelCopyReadbackChecksum=0` (expected `2412021406753178770`), 0x0 readback
+(expected 96x64), and `textStatus=0`; both accessibility passes failed with
+provider status 1, generic setup/engine text, `repeatIdentity=false`,
+`runtimeObserved=false`, and null observation. Artifact
+`moui-sun-android-device-proof` `18345699071` (413975 bytes, sha256
+`8b16b49d32ff3732d6c15944e24895f15be88f9640d640a7a1a3bd10a5671538`) and
+artifact `moui-sun-android-proof` `18346312315` (2504646 bytes, sha256
+`162db0679476380feb520c0a6393a4b1cb5fb496d342c15935e81cce8bf122aa`) captured
+that failed run. A boot-time configuration-change relaunch destroyed the first
+Activity's Surface and views while the process-wide guards kept proof work on
+them; the relaunch-safe route above corrects that lifecycle failure.
+
+PR #151 CI run `53020865371` attempt 1 at the corrected head
+`176ca87f230b4daa1b0b2e795e5a2e6f8bc3c320` (base
+`acc9bb467b2064b569204d518ddd2aa26f5c18e0`) completed success
+2026-12-31T19:16:25Z with all six jobs green; Android job `164173490972`
+succeeded 18:55:33Z-19:16:24Z with all 30 steps success, including step 19 APK
+build 19:00:59Z-19:01:12Z and step 21 managed emulator proof 19:01:12Z-19:16:16Z.
+The emulator run timed out before boot after 901s (`sys.boot_completed=1` not
+reached within 900s, `accelerationMode=tcg-software`), so it is an honest
+boot-timeout SKIP, not a runtime pass. Artifact `moui-sun-android-device-proof`
+`18353661830` (383820 bytes, sha256
+`396346378bc4348421210f136c572d9c73662472c0398c75f825437acc57c689`, created
+19:16:20Z) contains `device-proof.json` (1642 bytes, sha256
+`78e45757db0e309c0d54c4217d9e2c9dbd48df00611bd7794c49b4458021c9ef`, status
+`skipped`, boot timeout, null checksum/readback/presentation/text fields) and
+`accessibility-proof.json` (1380 bytes, sha256
+`fb9d190a0d2272fd394bc0a69fb29954825b8efa50ff597eda66299df3012ab9`, status
+`skipped`, `passes: 0`, `rawReportCount: 0`, `runtimeObserved: false`,
+`repeatIdentity: null`, `observation: null`); `accessibility-proof.logcat-filtered.txt`
+is 0 bytes (sha256
+`e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855`) and both
+device logcat files are 66814 bytes (sha256
+`18efbb93009846d2a36db89cd60628c27f9c14a2020620b19bae274d723ea145`). Companion
+artifact `moui-sun-android-proof` `18353766703` (2514922 bytes, sha256
+`bb4f7054f97bfe3d7c7a4c319356ba25c294235b09b4304e408a0014a75e833b`, created
+19:16:18Z) records build/JVM/APK/GLES passes only, not emulator presentation or
+accessibility runtime evidence. No Android runtime pass, repeat identity,
+presentation, or promotion is claimed; accessibility remains `partial`.
+
+Fresh transport-corrected PR #151 CI run `53223094436` attempt 1 at head
+`0bf4e1ad4ac2c8adf28aa605f7337a57589b9f63` (base
+`acc9bb467b2064b569204d518ddd2aa26f5c18e0`, created 2027-01-02T00:29:28Z,
+completed `failure` at 00:45:04Z) exercised the bounded base64-chunk raw
+report transport end to end. The overall run failed only in macOS job
+`164818225460` (step 29 `Run macOS Sun host smokes` timed out after 95092 ms
+in an unrelated drag-smoke step); Linux, Windows, iOS, HarmonyOS, and Android
+jobs succeeded. Android job `164818225282` succeeded 00:29:31Z-00:45:03Z with
+all 31 steps success, including step 19 APK build (00:35:30Z-00:35:38Z),
+step 21 managed emulator proof (00:35:38Z-00:44:53Z), step 22 device gate,
+step 23 report, and steps 24-26 artifact uploads. The software-TCG emulator
+booted in 432s (`sysBootCompleted=1`); `device-proof.json` (1678 bytes, sha256
+`e2bb00fa31a952d1237835307d9813f9df617d319b256e081022c7d9ce2358f1`) passed
+with baseline/presented/expected/pixelCopy checksums all `2412021406753178770`,
+96x64 readback, `surfacePresentationStatus: 0`, and `textStatus: 0`. The 24
+`MOUI_A11Y_XPORT_V1` frames reassembled the 5924-byte raw provider report
+intact: both raw reports are byte-identical and parse cleanly (sha256
+`7ecd02340059f9738edecf7663e87890d8f38dbed727983b467ccac0f33be8ed`); the
+filtered log is 17850 bytes (sha256
+`949addad8fd3f47e1553333942b27b987f3ebec5a6274369a01a1461c61e77d8`).
+`accessibility-proof.json` (20708 bytes, sha256
+`8db4792fb81566fa44fc9939dd5d7bb0c69c2293fe9872e9cf2ad3ce8f9d4b08`) is
+`status: passed` with `passes: 2`, `rawReportCount: 2`,
+`rawReportsByteIdentical: true`, `repeatDigest: fnv1a64:10227736361887306560`,
+`repeatIdentity: true`, `runtimeObserved: true`, non-null observation, and the
+unchanged provider boundary. Artifacts: `moui-sun-android-proof` `18436175670`
+(2672369 bytes, sha256
+`0935d3e63b51eb7a5e8200ec63f6dd806c5ef747a1ad9082cc8f4f46cb289d64`),
+`moui-sun-android-device-proof` `18435906585` (429483 bytes, sha256
+`36409524e8e5834864e00039426f9c0758ed1aced8503cdc36d7a4da1a12f9df`), and
+`moui-sun-android-accessibility-events-evidence` `18436310125` (485585 bytes,
+sha256 `452d3cebdf60a563763b4d15ba8c44f59d334f59bb516bfbbd3ffa906bc1a167`);
+downloaded ZIP SHA-256 hashes match the API digests. The separate
+delivered-events report (2613 bytes, sha256
+`2acf6de57681c8e733852933359f5dedee02ce7d7b262da2c96c959740565a83`) is
+honest `status: skipped` under
+`android-emulator-accessibility-service-delivered-events-not-observed-on-host`
+at `skippedStage: service-enable-verification`: 5 bounded enable checks left
+`enabledServices: null`, `accessibilityEnabled: 0`, `settingsVerified: 0`, and
+`dumpsysObserved: 0`, while `AccessibilitySecurityPolicy` logged the service
+as disallowed by AppOps; event facts, observation, raw reports, repeat digest,
+and repeat identity are null and `runtimeObserved: false`; cleanup restored
+settings/accessibility, removed the service from dumpsys, and force-stopped
+the app. No AppOps bypass or fabricated callbacks exist; delivered
+announcement/focus events remain unobserved and accessibility remains
+`partial`.
+
+`write-accessibility-proof.mjs` requires exactly one raw tag per pass and one
+final tag, validates the provider observation, and accepts a pass or an honest
+skip only when both passes are byte-identical. Provider-unavailable runs are
+recorded as `skipped`; validation errors, runtime failures, mismatched repeat
+digests, or claimed `talkback`, `serviceBinding`, `inspector`, `screenReader`,
+`physicalDeviceL3`, `mobileAccessibilityParity`, or `accessibilitySupported`
+capability are rejected by `check-accessibility-proof.mjs` with a nonzero
+exit. The passing runtime boundary is
+`android-emulator-accessibility-node-provider-in-process-query-action-not-talkback-not-accessibility-service-not-inspector-not-physical-device-L3`.
+No hosted CI Android provider pass, artifact ID, or runtime checksum is
+recorded on this branch yet; only a validator-clean passed report or an
+explicit honest provider/emulator `SKIP` is accepted, and neither form promotes
+the Android accessibility capability cell or claims TalkBack,
+AccessibilityService, inspector, screen-reader, or physical-device L3
+observation.
 
 This is a CPU-rendered emulator route-level proof. It does not claim a physical
 Android device, physical GPU behavior, GLES runtime evidence, or L3 maturity.

@@ -5,7 +5,7 @@
 
 static int32_t valid_platform(int32_t platform) {
   return platform >= MOUI_IME_PLATFORM_MACOS &&
-         platform <= MOUI_IME_PLATFORM_LINUX;
+         platform <= MOUI_IME_PLATFORM_ANDROID;
 }
 
 static int32_t valid_rect(MouiImeRect rect) {
@@ -63,6 +63,24 @@ int32_t moui_ime_core_event_kind_for_raw(int32_t platform,
         return MOUI_IME_EVENT_UNKNOWN;
     }
   }
+  if (platform == MOUI_IME_PLATFORM_IOS) {
+    switch (raw_code) {
+      case MOUI_IME_IOS_RAW_SET_MARKED_TEXT:
+        return MOUI_IME_EVENT_UPDATE;
+      case MOUI_IME_IOS_RAW_UNMARK_TEXT:
+        return MOUI_IME_EVENT_CANCEL;
+      case MOUI_IME_IOS_RAW_INSERT_TEXT:
+        return MOUI_IME_EVENT_COMMIT;
+      case MOUI_IME_IOS_RAW_SELECTED_RANGE:
+        return MOUI_IME_EVENT_SELECTED_RANGE;
+      case MOUI_IME_IOS_RAW_MARKED_RANGE:
+        return MOUI_IME_EVENT_START;
+      case MOUI_IME_IOS_RAW_FIRST_RECT:
+        return MOUI_IME_EVENT_ANCHOR;
+      default:
+        return MOUI_IME_EVENT_UNKNOWN;
+    }
+  }
   if (platform == MOUI_IME_PLATFORM_WINDOWS) {
     if (raw_code == MOUI_IME_WINDOWS_WM_IME_STARTCOMPOSITION) {
       return MOUI_IME_EVENT_START;
@@ -109,6 +127,39 @@ int32_t moui_ime_core_event_kind_for_raw(int32_t platform,
         return MOUI_IME_EVENT_ANCHOR;
       case MOUI_IME_LINUX_RAW_SELECTED_RANGE:
         return MOUI_IME_EVENT_SELECTED_RANGE;
+      default:
+        return MOUI_IME_EVENT_UNKNOWN;
+    }
+  }
+  if (platform == MOUI_IME_PLATFORM_ANDROID) {
+    if (raw_code == MOUI_IME_ANDROID_RAW_SET_COMPOSING_TEXT) {
+      if ((flags & MOUI_IME_ANDROID_FLAG_COMPOSITION_START) != 0) {
+        return MOUI_IME_EVENT_START;
+      }
+      return MOUI_IME_EVENT_UPDATE;
+    }
+    if (raw_code == MOUI_IME_ANDROID_RAW_COMMIT_TEXT) {
+      return MOUI_IME_EVENT_COMMIT;
+    }
+    if (raw_code == MOUI_IME_ANDROID_RAW_FINISH_COMPOSING_TEXT) {
+      if ((flags & MOUI_IME_ANDROID_FLAG_CANCEL) != 0) {
+        return MOUI_IME_EVENT_CANCEL;
+      }
+      return MOUI_IME_EVENT_END_COMPOSITION;
+    }
+    if (raw_code == MOUI_IME_ANDROID_RAW_CANCEL_COMPOSITION) {
+      return MOUI_IME_EVENT_CANCEL;
+    }
+    switch (raw_code) {
+      case MOUI_IME_ANDROID_RAW_SET_COMPOSING_REGION:
+      case MOUI_IME_ANDROID_RAW_SET_SELECTION:
+      case MOUI_IME_ANDROID_RAW_GET_TEXT_BEFORE_CURSOR:
+      case MOUI_IME_ANDROID_RAW_GET_TEXT_AFTER_CURSOR:
+      case MOUI_IME_ANDROID_RAW_GET_SELECTED_TEXT:
+      case MOUI_IME_ANDROID_RAW_GET_CURSOR_CAPS_MODE:
+        return MOUI_IME_EVENT_SELECTED_RANGE;
+      case MOUI_IME_ANDROID_RAW_DELETE_SURROUNDING_TEXT:
+        return MOUI_IME_EVENT_UPDATE;
       default:
         return MOUI_IME_EVENT_UNKNOWN;
     }
@@ -361,6 +412,10 @@ const char *moui_ime_core_platform_name(int32_t platform) {
       return "windows";
     case MOUI_IME_PLATFORM_LINUX:
       return "linux";
+    case MOUI_IME_PLATFORM_IOS:
+      return "ios";
+    case MOUI_IME_PLATFORM_ANDROID:
+      return "android";
     default:
       return "unknown";
   }
@@ -387,6 +442,10 @@ const char *moui_ime_core_platform_fallback_reason(int32_t platform) {
       return "portable fallback: Windows IMM32 shim is not linked into this MoonBit package build";
     case MOUI_IME_PLATFORM_LINUX:
       return "portable fallback: Linux GTK IM context shim is not linked into this MoonBit package build";
+    case MOUI_IME_PLATFORM_IOS:
+      return "portable fallback: iOS UIKit UITextInput shim is not linked into this MoonBit package build";
+    case MOUI_IME_PLATFORM_ANDROID:
+      return "portable fallback: Android InputConnection shim is not linked into this MoonBit package build";
     default:
       return "portable fallback: unknown platform";
   }

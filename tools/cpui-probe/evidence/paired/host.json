@@ -1,16 +1,74 @@
 {
   "schemaVersion": 1,
-  "kind": "moui-sun-cpui-paired-host",
-  "observedAt": "2026-12-28T07:40:00Z",
+  "kind": "moui-sun-cpui-probe-host",
+  "observedAt": "2027-01-01T04:39:06Z",
   "os": "Ubuntu 24.04.3 LTS",
   "arch": "x86_64",
-  "cpu": "Intel(R) Xeon(R) Gold 5218 CPU @ 2.30GHz",
-  "gpu": "none (CPU offscreen only)",
-  "powerMode": "unknown (headless VM, no cpufreq governor exposed)",
-  "moon": "moon 0.1.20261126 (ccd306a 2026-11-26)",
+  "cpu": "Intel(R) Xeon(R) Gold 5218 CPU @ 2.30GHz (32 vCPUs, KVM guest)",
+  "gpu": "QEMU virtual VGA display device 1234:1111 at PCI 00:01.0; no hardware GPU/compute device is exposed, and the CPUI probe uses CPU offscreen rendering only",
+  "powerMode": "unknown (no cpufreq scaling_governor, thermal throttle, or power-supply telemetry exposed in the KVM guest)",
   "rustc": "rustc 1.100.0 (0ef1bc386 2026-11-09)",
   "cargo": "cargo 1.100.0 (3acc79c0c 2026-11-05)",
+  "moon": "moon 0.1.20261126 (ccd306a 2026-11-26)",
+  "moonc": "moonc v1.0.0-rc1+3c0520448 (2026-11-26)",
+  "moonrun": "moonrun 0.1.20261126 (ccd306a 2026-11-26)",
+  "moonToolchainFile": {
+    "moonc": "1.0.0-rc1+3c0520448",
+    "mooncWorker": "0.1.202611201",
+    "playgroundMoonc": "0.10.22+124d61d05"
+  },
+  "toolchainPath": "/home/chuang/.cache/gpui-bench/rust/bin and /home/chuang/.moon/bin (user-local, no system packages installed; rustc/cargo >= pinned CPUI rust-version 1.89)",
+  "binarySha256": "35d924a4439757206bcde4acd31bab66b7db4dd54dbe71f1c6addd556a518055",
+  "binarySizeBytes": 3150912,
+  "noGpuOrDisplay": true,
   "cpuiCommit": "1ae45c625a4f63c00e7c4814a406711393dda7bc",
-  "buildMode": "release (moon run --release; cargo --release, opt-level 2, lto fat, codegen-units 1)",
-  "notes": "Host load was high (load average ~10 on 32 vCPUs) during the run; raw per-round samples are retained in evidence/paired so the load-sensitive rounds stay visible. CPUI toolchain is user-local under ~/.cache/gpui-bench/rust/bin; pinned CPUI archive SHA-256 and size verified before and after builds by run-paired.sh."
+  "cpuiRelease": "v0.4.3",
+  "cpuiArchiveSha256": "ec03bc562b9118043b9445204941614925db3b9aa1e7961e30c85af2c6db4a0f",
+  "cpuiArchiveSizeBytes": 3837911,
+  "buildProfile": "release (opt-level 2, lto fat, codegen-units 1, strip, panic abort)",
+  "presentMs": {
+    "sun": {
+      "valueMs": null,
+      "status": "unmeasured"
+    },
+    "cpui": {
+      "valueMs": null,
+      "status": "unmeasured"
+    },
+    "scope": "every matched-scene interleaved round pair (four rounds) and the pooled 28-sample summary; these harnesses time offscreen rendering with no presentation stage"
+  },
+  "loadAtStart": {
+    "capturedAt": "2027-01-01T04:32:32Z",
+    "scope": "before dependency fetch/build and measurement, on the shared 32-vCPU host",
+    "loadAverage": "1.14 1.32 1.40"
+  },
+  "loadDuring": {
+    "monitor": "/proc/loadavg sampled every 5s from 2027-01-01T04:32:32Z through 2027-01-01T04:38:52Z (77 samples)",
+    "oneMinute": {
+      "min": 0.16,
+      "median": 0.93,
+      "mean": 1.079,
+      "max": 2.81
+    },
+    "fiveMinute": {
+      "min": 0.78,
+      "median": 1.21,
+      "mean": 1.14,
+      "max": 1.38
+    },
+    "fifteenMinute": {
+      "min": 1.15,
+      "median": 1.33,
+      "mean": 1.299,
+      "max": 1.4
+    },
+    "timingWindow": "Raw timing reports were written from 2027-01-01T04:38:53.844Z through 2027-01-01T04:38:56.894Z; the 5s sampler observed 1.57 at 04:38:52Z just before this ~3.1s interval and no sample landed inside it."
+  },
+  "loadAtEnd": {
+    "capturedAt": "2027-01-01T04:39:06Z",
+    "scope": "after the harness completed and the pin was re-verified, on the shared 32-vCPU host",
+    "loadAverage": "1.72 1.36 1.34"
+  },
+  "contaminationDisclosure": "The host was shared and not quiet: other workloads included qemu-system-x86, census.exe, Orca/Codex/IDE processes, and a QEMU virtual VGA device. Load average was already 1.14/1.32/1.40 at the pre-build start, bracketed the timing interval at 1.57 just before and 1.72 after, and reached 2.81 in the five-second monitor over the full run. Every raw round is retained so this contamination is visible rather than normalized away.",
+  "notes": "Headless: cpui_render::Renderer::offscreen_with allocates an in-memory Target::Image and creates no window, GPU context, or display server. cpui-render links the platform presentation stack unconditionally, but the offscreen path does not open a window. Fonts are pinned by path to bundled Inter/GeistMono files. The pinned CPUI archive hash, 3,837,911-byte size, v0.4.3 workspace version, tag commit, and rust-version 1.89 identity matched before and after builds."
 }

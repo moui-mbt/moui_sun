@@ -108,7 +108,7 @@ test "default capability report is an explicit skipped 17-capability report" {
 ///|
 test "capability catalog keeps all 17 ids exact and bounds partial capabilities" {
   let skipped = @ios_proof.ios_capability_skipped_observations("SKIP: fixture")
-  let partial_ids = ["Clip", "TextShaping", "EmojiText", "AsyncImage"]
+  let partial_ids = ["Clip", "TextShaping", "EmojiText"]
   for index in 0..<skipped.length() {
     let id = skipped[index].id
     assert_eq(id, ios_capability_expected_ids[index])
@@ -183,7 +183,7 @@ test "capability validator accepts bounded runtime evidence and rejects promotio
   assert_eq(@ios_proof.ios_capability_validate_observations(runtime, true), [])
   let report = @ios_proof.ios_capability_format_report(runtime, true)
   assert_true(report.contains("\"status\":\"partial\""))
-  assert_true(report.contains("\"observed\":13,\"partial\":4"))
+  assert_true(report.contains("\"observed\":14,\"partial\":3"))
   assert_true(report.contains("\"unsupported\":0,\"skipped\":0"))
   assert_true(
     report.contains(
@@ -222,9 +222,7 @@ test "capability validator accepts bounded runtime evidence and rejects promotio
   let promoted = []
   for observation in runtime {
     promoted.push(
-      if observation.id == "TextShaping" ||
-        observation.id == "EmojiText" ||
-        observation.id == "AsyncImage" {
+      if observation.id == "TextShaping" || observation.id == "EmojiText" {
         @ios_proof.IosCapabilityObservation::{
           id: observation.id,
           status: @ios_proof.IosCapabilityStatus::Observed,
@@ -245,8 +243,8 @@ test "capability validator accepts bounded runtime evidence and rejects promotio
   let promotion_errors = @ios_proof.ios_capability_validate_observations(
     promoted, true,
   )
-  assert_true(promotion_errors.length() == 3)
-  for id in ["TextShaping", "EmojiText", "AsyncImage"] {
+  assert_true(promotion_errors.length() == 2)
+  for id in ["TextShaping", "EmojiText"] {
     assert_true(
       promotion_errors.contains(
         "\{id} cannot be promoted to observed; bounded evidence requires partial",

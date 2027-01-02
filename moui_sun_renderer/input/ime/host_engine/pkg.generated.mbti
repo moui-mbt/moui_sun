@@ -12,6 +12,34 @@ pub fn anchor_status_label(Int32) -> String
 
 pub fn anchor_to_screen(Int32, Double, Double, Double, ImeHostRect, String) -> Result[ImeHostRect, @ime.ImeHostError]
 
+pub fn android_flag_cancel() -> Int32
+
+pub fn android_flag_composition_start() -> Int32
+
+pub fn android_platform_code() -> Int32
+
+pub fn android_raw_cancel_composition() -> Int32
+
+pub fn android_raw_commit_text() -> Int32
+
+pub fn android_raw_delete_surrounding_text() -> Int32
+
+pub fn android_raw_finish_composing_text() -> Int32
+
+pub fn android_raw_get_cursor_caps_mode() -> Int32
+
+pub fn android_raw_get_selected_text() -> Int32
+
+pub fn android_raw_get_text_after_cursor() -> Int32
+
+pub fn android_raw_get_text_before_cursor() -> Int32
+
+pub fn android_raw_set_composing_region() -> Int32
+
+pub fn android_raw_set_composing_text() -> Int32
+
+pub fn android_raw_set_selection() -> Int32
+
 pub fn create_runtime(Int32, String) -> ImeHostRuntime
 
 pub fn decode_screen_rect_le(Bytes) -> ImeHostRect
@@ -55,6 +83,20 @@ pub fn[H : @ime.ImeCompositionHost] ime_scenario_serialization_and_diff(H) -> St
 pub fn[H : @ime.ImeCompositionHost] ime_scenario_start_update_commit(H) -> String
 
 pub fn ime_scenario_summary(@ime.ImeSessionState) -> String
+
+pub fn ios_platform_code() -> Int32
+
+pub fn ios_raw_first_rect() -> Int32
+
+pub fn ios_raw_insert_text() -> Int32
+
+pub fn ios_raw_marked_range() -> Int32
+
+pub fn ios_raw_selected_range() -> Int32
+
+pub fn ios_raw_set_marked_text() -> Int32
+
+pub fn ios_raw_unmark_text() -> Int32
 
 pub fn linux_platform_code() -> Int32
 

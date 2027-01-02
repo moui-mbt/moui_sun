@@ -1,0 +1,31 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "wzzc-dev/moui_sun_tests/text_v5"
+
+// Values
+pub fn text_v5_case_status(TextV5Case) -> String
+
+pub fn text_v5_counts(Array[TextV5Case]) -> (Int32, Int32, Int32)
+
+pub fn text_v5_int_arrays_equal(Array[Int32], Array[Int32]) -> Bool
+
+pub fn text_v5_report_json(Array[TextV5Case]) -> String
+
+pub fn text_v5_report_markdown(Array[TextV5Case]) -> String
+
+pub fn text_v5_test_cases() -> Array[TextV5Case] raise
+
+// Errors
+
+// Types and methods
+pub struct TextV5Case {
+  id : String
+  category : String
+  input : String
+  expected_invariant : String
+  observed : String
+  passed : Bool
+}
+
+// Type aliases
+
+// Traits

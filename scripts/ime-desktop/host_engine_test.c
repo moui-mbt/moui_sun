@@ -39,7 +39,8 @@ static void check(TestReport *report, const char *id, int32_t condition) {
 static void check_mappings(TestReport *report) {
   check(report, "platform-codes",
         MOUI_IME_PLATFORM_MACOS == 1 && MOUI_IME_PLATFORM_WINDOWS == 2 &&
-            MOUI_IME_PLATFORM_LINUX == 3);
+            MOUI_IME_PLATFORM_LINUX == 3 &&
+            MOUI_IME_PLATFORM_ANDROID == 5);
   check(report, "bounded-limits",
         MOUI_IME_MAX_PREEDIT_LENGTH == 256 &&
             MOUI_IME_MAX_SEGMENT_COUNT == 32 &&
@@ -145,6 +146,72 @@ static void check_mappings(TestReport *report) {
             MOUI_IME_EVENT_SELECTED_RANGE);
   check(report, "linux-unknown-raw",
         moui_ime_core_event_kind_for_raw(MOUI_IME_PLATFORM_LINUX, 999, 0) ==
+            MOUI_IME_EVENT_UNKNOWN);
+  check(report, "android-set-composing-start",
+        moui_ime_core_event_kind_for_raw(
+            MOUI_IME_PLATFORM_ANDROID,
+            MOUI_IME_ANDROID_RAW_SET_COMPOSING_TEXT,
+            MOUI_IME_ANDROID_FLAG_COMPOSITION_START) == MOUI_IME_EVENT_START);
+  check(report, "android-set-composing-update",
+        moui_ime_core_event_kind_for_raw(
+            MOUI_IME_PLATFORM_ANDROID,
+            MOUI_IME_ANDROID_RAW_SET_COMPOSING_TEXT, 0) ==
+            MOUI_IME_EVENT_UPDATE);
+  check(report, "android-commit-text",
+        moui_ime_core_event_kind_for_raw(
+            MOUI_IME_PLATFORM_ANDROID, MOUI_IME_ANDROID_RAW_COMMIT_TEXT, 0) ==
+            MOUI_IME_EVENT_COMMIT);
+  check(report, "android-finish-end",
+        moui_ime_core_event_kind_for_raw(
+            MOUI_IME_PLATFORM_ANDROID,
+            MOUI_IME_ANDROID_RAW_FINISH_COMPOSING_TEXT, 0) ==
+            MOUI_IME_EVENT_END_COMPOSITION);
+  check(report, "android-finish-cancel",
+        moui_ime_core_event_kind_for_raw(
+            MOUI_IME_PLATFORM_ANDROID,
+            MOUI_IME_ANDROID_RAW_FINISH_COMPOSING_TEXT,
+            MOUI_IME_ANDROID_FLAG_CANCEL) == MOUI_IME_EVENT_CANCEL);
+  check(report, "android-cancel-composition",
+        moui_ime_core_event_kind_for_raw(
+            MOUI_IME_PLATFORM_ANDROID,
+            MOUI_IME_ANDROID_RAW_CANCEL_COMPOSITION, 0) ==
+            MOUI_IME_EVENT_CANCEL);
+  check(report, "android-set-composing-region",
+        moui_ime_core_event_kind_for_raw(
+            MOUI_IME_PLATFORM_ANDROID,
+            MOUI_IME_ANDROID_RAW_SET_COMPOSING_REGION, 0) ==
+            MOUI_IME_EVENT_SELECTED_RANGE);
+  check(report, "android-set-selection",
+        moui_ime_core_event_kind_for_raw(
+            MOUI_IME_PLATFORM_ANDROID, MOUI_IME_ANDROID_RAW_SET_SELECTION, 0) ==
+            MOUI_IME_EVENT_SELECTED_RANGE);
+  check(report, "android-delete-surrounding",
+        moui_ime_core_event_kind_for_raw(
+            MOUI_IME_PLATFORM_ANDROID,
+            MOUI_IME_ANDROID_RAW_DELETE_SURROUNDING_TEXT, 0) ==
+            MOUI_IME_EVENT_UPDATE);
+  check(report, "android-query-before",
+        moui_ime_core_event_kind_for_raw(
+            MOUI_IME_PLATFORM_ANDROID,
+            MOUI_IME_ANDROID_RAW_GET_TEXT_BEFORE_CURSOR, 0) ==
+            MOUI_IME_EVENT_SELECTED_RANGE);
+  check(report, "android-query-after",
+        moui_ime_core_event_kind_for_raw(
+            MOUI_IME_PLATFORM_ANDROID,
+            MOUI_IME_ANDROID_RAW_GET_TEXT_AFTER_CURSOR, 0) ==
+            MOUI_IME_EVENT_SELECTED_RANGE);
+  check(report, "android-query-selected",
+        moui_ime_core_event_kind_for_raw(
+            MOUI_IME_PLATFORM_ANDROID,
+            MOUI_IME_ANDROID_RAW_GET_SELECTED_TEXT, 0) ==
+            MOUI_IME_EVENT_SELECTED_RANGE);
+  check(report, "android-query-caps-mode",
+        moui_ime_core_event_kind_for_raw(
+            MOUI_IME_PLATFORM_ANDROID,
+            MOUI_IME_ANDROID_RAW_GET_CURSOR_CAPS_MODE, 0) ==
+            MOUI_IME_EVENT_SELECTED_RANGE);
+  check(report, "android-unknown-raw",
+        moui_ime_core_event_kind_for_raw(MOUI_IME_PLATFORM_ANDROID, 499, 0) ==
             MOUI_IME_EVENT_UNKNOWN);
   check(report, "unknown-platform",
         moui_ime_core_event_kind_for_raw(99, 201, 0) ==
@@ -391,6 +458,9 @@ static void check_error_tables(TestReport *report) {
   check(report, "platform-name-linux",
         strcmp(moui_ime_core_platform_name(MOUI_IME_PLATFORM_LINUX), "linux") ==
             0);
+  check(report, "platform-name-android",
+        strcmp(moui_ime_core_platform_name(MOUI_IME_PLATFORM_ANDROID),
+               "android") == 0);
   check(report, "platform-name-unknown",
         strcmp(moui_ime_core_platform_name(99), "unknown") == 0);
 
@@ -412,6 +482,9 @@ static void check_error_tables(TestReport *report) {
   check(report, "fallback-reason-linux",
         strstr(moui_ime_core_platform_fallback_reason(MOUI_IME_PLATFORM_LINUX),
                "GTK IM context") != NULL);
+  check(report, "fallback-reason-android",
+        strstr(moui_ime_core_platform_fallback_reason(MOUI_IME_PLATFORM_ANDROID),
+               "InputConnection") != NULL);
   check(report, "fallback-reason-unknown",
         strstr(moui_ime_core_platform_fallback_reason(99), "unknown platform") !=
             NULL);

@@ -4,11 +4,12 @@ import path from "node:path";
 import process from "node:process";
 import { validateMacosRoundtripReport } from "./macos-runtime-validate.mjs";
 import { validateWindowsUiaReport } from "./validate-windows-uia-report.mjs";
+import { validateWindowsUiaSeparateClientReport } from "./validate-windows-uia-separate-client-report.mjs";
 
 const args = process.argv.slice(2);
 if (args.length === 0) {
   console.error(
-    "usage: validate-report.mjs <report.json> [...] [--platform linux|macos|windows]",
+    "usage: validate-report.mjs <report.json> [...] [--platform linux|macos|windows|ios|android|harmonyos]",
   );
   process.exit(2);
 }
@@ -18,8 +19,14 @@ const reportPaths = [];
 for (let index = 0; index < args.length; index++) {
   if (args[index] === "--platform") {
     expectedPlatform = args[++index];
-    if (!["linux", "macos", "windows"].includes(expectedPlatform)) {
-      console.error("--platform must be linux, macos, or windows");
+    if (
+      !["linux", "macos", "windows", "ios", "android", "harmonyos"].includes(
+        expectedPlatform,
+      )
+    ) {
+      console.error(
+        "--platform must be linux, macos, windows, ios, android, or harmonyos",
+      );
       process.exit(2);
     }
   } else {
@@ -58,8 +65,10 @@ function require(condition, message) {
 
 function validatePlatform(report, file) {
   require(
-    ["linux", "macos", "windows"].includes(report.platform),
-    `${file}: platform must be linux, macos, or windows`,
+    ["linux", "macos", "windows", "ios", "android", "harmonyos"].includes(
+      report.platform,
+    ),
+    `${file}: platform must be linux, macos, windows, ios, android, or harmonyos`,
   );
   if (expectedPlatform) {
     require(
@@ -111,6 +120,21 @@ function validateRuntimeProbe(file, expectedPlatform) {
     require(
       expectedPlatform === "windows",
       `${file}: Windows UIA round-trip probe requires platform windows, observed ${expectedPlatform}`,
+    );
+    return report;
+  }
+  if (
+    report.kind ===
+    "moui-sun-accessibility-windows-uia-separate-client-roundtrip"
+  ) {
+    const result = validateWindowsUiaSeparateClientReport(report);
+    require(
+      result.valid,
+      `${file}: ${result.errors.length > 0 ? result.errors.join("; ") : "invalid Windows UIA separate-client round-trip report"}`,
+    );
+    require(
+      expectedPlatform === "windows",
+      `${file}: Windows UIA separate-client round-trip probe requires platform windows, observed ${expectedPlatform}`,
     );
     return report;
   }
@@ -278,27 +302,40 @@ function validateHostProof(file) {
     `${file}: host proof must declare deterministic and non-native boundary`,
   );
   require(
+    report.evidenceBoundary.includes(
+      "harmonyos-portable-host-engine-seam-not-runtime-arkui-not-physical-device-L3",
+    ),
+    `${file}: host proof must declare the HarmonyOS source-only non-runtime boundary`,
+  );
+  require(
     Number.isInteger(report.totals?.checks) && report.totals.checks > 0,
     `${file}: totals.checks must be positive`,
   );
   require(report.totals.passed === report.totals.checks, `${file}: totals.passed mismatch`);
   require(report.totals.failed === 0, `${file}: totals.failed must be 0`);
   require(
-    Array.isArray(report.platforms) && report.platforms.length === 4,
-    `${file}: expected four platform entries`,
+    Array.isArray(report.platforms) && report.platforms.length === 6,
+    `${file}: expected six platform entries`,
   );
   const platforms = new Set();
   let sumChecks = 0;
   for (const entry of report.platforms) {
     require(
-      ["linux", "macos", "windows", "ios"].includes(entry.platform),
+      [
+        "linux",
+        "macos",
+        "windows",
+        "ios",
+        "android",
+        "harmonyos",
+      ].includes(entry.platform),
       `${file}: unknown proof platform ${entry.platform}`,
     );
     platforms.add(entry.platform);
     require(entry.status === "passed", `${file}: ${entry.platform} proof failed`);
     require(
-      Number.isInteger(entry.totals?.checks) && entry.totals.checks > 0,
-      `${file}: ${entry.platform} check count is invalid`,
+      Number.isInteger(entry.totals?.checks) && entry.totals.checks === 20,
+      `${file}: ${entry.platform} must report exactly 20 checks`,
     );
     require(
       entry.totals.passed === entry.totals.checks && entry.totals.failed === 0,
@@ -317,13 +354,16 @@ function validateHostProof(file) {
     sumChecks += entry.totals.checks;
   }
   require(
-    platforms.size === 4 &&
+    platforms.size === 6 &&
       platforms.has("linux") &&
       platforms.has("macos") &&
       platforms.has("windows") &&
-      platforms.has("ios"),
-    `${file}: proof must cover linux, macos, windows, and ios`,
+      platforms.has("ios") &&
+      platforms.has("android") &&
+      platforms.has("harmonyos"),
+    `${file}: proof must cover linux, macos, windows, ios, android, and harmonyos`,
   );
+  require(report.totals.checks === 120, `${file}: host proof must total 120 checks`);
   require(sumChecks === report.totals.checks, `${file}: platform totals do not sum`);
 }
 
@@ -346,6 +386,9 @@ function validateAny(file) {
       validateRuntimeProbe(file, "macos");
       break;
     case "moui-sun-accessibility-windows-uia-roundtrip":
+      validateRuntimeProbe(file, expectedPlatform ?? "windows");
+      break;
+    case "moui-sun-accessibility-windows-uia-separate-client-roundtrip":
       validateRuntimeProbe(file, expectedPlatform ?? "windows");
       break;
     default:

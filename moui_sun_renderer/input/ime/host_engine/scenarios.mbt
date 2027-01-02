@@ -586,7 +586,7 @@ fn scenario_raw_codes(
       windows_imr_candidatewindow(),
       0,
     )
-  } else {
+  } else if platform == linux_platform_code() {
     (
       linux_raw_preedit_start(),
       linux_raw_preedit_changed(),
@@ -599,6 +599,34 @@ fn scenario_raw_codes(
       0,
       0,
     )
+  } else if platform == ios_platform_code() {
+    (
+      ios_raw_marked_range(),
+      ios_raw_set_marked_text(),
+      0,
+      ios_raw_unmark_text(),
+      0,
+      ios_raw_insert_text(),
+      0,
+      ios_raw_first_rect(),
+      0,
+      0,
+    )
+  } else if platform == android_platform_code() {
+    (
+      android_raw_set_composing_text(),
+      android_raw_set_composing_text(),
+      0,
+      android_raw_finish_composing_text(),
+      android_flag_cancel(),
+      android_raw_commit_text(),
+      0,
+      0,
+      0,
+      android_flag_composition_start(),
+    )
+  } else {
+    (0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
   }
 }
 
@@ -617,7 +645,7 @@ pub fn[H : @ime.ImeCompositionHost] ime_scenario_raw_trace(
     commit_flags,
     anchor_code,
     anchor_flags,
-    _,
+    start_flags,
   ) = scenario_raw_codes(platform)
   match scenario_reset(host, "hello ", 6, 6, 6, @ime.ImeLimits::default()) {
     Err(error) => return scenario_error(error)
@@ -627,7 +655,7 @@ pub fn[H : @ime.ImeCompositionHost] ime_scenario_raw_trace(
     @ime.ImeCompositionHost::ime_host_ingest_raw_event(
       host,
       start_code,
-      0,
+      start_flags,
       "",
       None,
       None,
@@ -671,7 +699,7 @@ pub fn[H : @ime.ImeCompositionHost] ime_scenario_raw_trace(
     @ime.ImeCompositionHost::ime_host_ingest_raw_event(
       host,
       start_code,
-      0,
+      start_flags,
       "",
       None,
       None,
@@ -709,19 +737,35 @@ pub fn[H : @ime.ImeCompositionHost] ime_scenario_raw_trace(
     Err(error) => return scenario_error(error)
     Ok(state) => state
   }
-  let anchored_state = match
-    @ime.ImeCompositionHost::ime_host_ingest_raw_event(
-      host,
-      anchor_code,
-      anchor_flags,
-      "",
-      None,
-      None,
-      None,
-      [],
-    ) {
-    Err(error) => return scenario_error(error)
-    Ok(state) => state
+  let anchored_state = if anchor_code == 0 {
+    match
+      @ime.ImeCompositionHost::ime_host_apply(
+        host,
+        @ime.AnchorRequest(
+          @ime.ImeAnchorRequest::new(
+            revision=committed_state.revision,
+            geometry=@ime.ImeGeometry::unavailable(),
+          ),
+        ),
+      ) {
+      Err(error) => return scenario_error(error)
+      Ok(state) => state
+    }
+  } else {
+    match
+      @ime.ImeCompositionHost::ime_host_ingest_raw_event(
+        host,
+        anchor_code,
+        anchor_flags,
+        "",
+        None,
+        None,
+        None,
+        [],
+      ) {
+      Err(error) => return scenario_error(error)
+      Ok(state) => state
+    }
   }
   scenario_join([
     ime_scenario_summary(cancelled_state),

@@ -13,6 +13,7 @@
 #include <algorithm>
 #include <array>
 #include <cctype>
+#include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -72,6 +73,21 @@ constexpr const char* kDeliveryMethod =
 constexpr const char* kEnumerationMethod =
     "TISCreateInputSourceList(NULL, true)";
 constexpr const char* kClientClass = "MoUISunMacExternalIMEProbeClient";
+constexpr NSTimeInterval kActivationMonitorIntervalSeconds = 0.25;
+constexpr int32_t kActivationMonitorIntervalMs = 250;
+constexpr int32_t kActivationMonitorBudgetMs = 8000;
+constexpr int32_t kActivationDiagnosticCap = 16;
+constexpr int32_t kActivationMaxAttempts = 64;
+constexpr int32_t kActivationMaxDiagnosticsTotal = 64;
+constexpr size_t kMaxSelectionAttempts = 8;
+constexpr NSTimeInterval kSelectionVerificationPumpSeconds = 0.1;
+constexpr const char* kStandardJapaneseCompositionModeId =
+    "com.apple.inputmethod.kotoeri.romajityping.japanese";
+constexpr CGFloat kProbeWindowWidth = 320.0;
+constexpr CGFloat kProbeWindowHeight = 180.0;
+constexpr CGFloat kProbeWindowMargin = 40.0;
+constexpr CGFloat kProbeMinWindowWidth = 160.0;
+constexpr CGFloat kProbeMinWindowHeight = 90.0;
 
 void AppendUtf8(std::string& out, uint32_t codePoint) {
   if (codePoint < 0x80) {
@@ -419,8 +435,10 @@ std::string SourceListJson(const std::vector<SourceDescriptor>& sources) {
 }
 
 std::string SourceSortKey(const SourceDescriptor& descriptor) {
-  return descriptor.sourceId + "\0" +
-         (descriptor.hasModeId ? descriptor.modeId : "");
+  std::string key = descriptor.sourceId;
+  key.push_back('\0');
+  key += descriptor.hasModeId ? descriptor.modeId : "";
+  return key;
 }
 
 void SortAndDedupeSources(std::vector<SourceDescriptor>* sources) {
@@ -506,6 +524,38 @@ CandidateKind DetectCandidate(const SourceDescriptor& descriptor) {
     return CandidateKind::Pinyin;
   }
   return CandidateKind::None;
+}
+
+int32_t CandidateSelectionPriority(const SourceDescriptor& descriptor) {
+  CandidateKind kind = DetectCandidate(descriptor);
+  if (kind == CandidateKind::None) {
+    return 2;
+  }
+  if (kind == CandidateKind::Pinyin) {
+    return 0;
+  }
+  std::string modeId =
+      descriptor.hasModeId ? Lower(descriptor.modeId) : "";
+  return modeId == kStandardJapaneseCompositionModeId ? 0 : 1;
+}
+
+std::vector<SourceDescriptor> OrderSelectionCandidates(
+    const std::vector<SourceDescriptor>& candidates) {
+  std::vector<SourceDescriptor> ordered = candidates;
+  std::stable_sort(
+      ordered.begin(), ordered.end(),
+      [](const SourceDescriptor& left, const SourceDescriptor& right) {
+        int32_t leftPriority = CandidateSelectionPriority(left);
+        int32_t rightPriority = CandidateSelectionPriority(right);
+        if (leftPriority != rightPriority) {
+          return leftPriority < rightPriority;
+        }
+        return SourceSortKey(left) < SourceSortKey(right);
+      });
+  if (ordered.size() > kMaxSelectionAttempts) {
+    ordered.resize(kMaxSelectionAttempts);
+  }
+  return ordered;
 }
 
 struct CallbackRecord {
@@ -1172,7 +1222,7 @@ SourceFinish FinishSourceState(
   finish.restored.previousSourceId = original.sourceId;
   finish.restored.hasPreviousModeId = original.hasModeId;
   finish.restored.previousModeId = original.modeId;
-  CFArrayRef list = TISCreateInputSourceList(nullptr, true);
+  CFArrayRef list = TISCreateInputSourceList(nullptr, false);
   if (list != nullptr) {
     TISInputSourceRef target = FindSourceRef(list, original.sourceId);
     if (target != nullptr) {
@@ -1228,6 +1278,15 @@ struct SelectionResult {
   std::vector<std::string> enabledByProbe;
 };
 
+void PumpRunLoop(NSTimeInterval seconds);
+
+void AppendUniqueSource(std::vector<std::string>* sources,
+                        const std::string& sourceId) {
+  if (std::find(sources->begin(), sources->end(), sourceId) == sources->end()) {
+    sources->push_back(sourceId);
+  }
+}
+
 SelectionResult SelectCandidate(const SourceDescriptor& candidate,
                                 CandidateKind kind) {
   SelectionResult result;
@@ -1237,24 +1296,35 @@ SelectionResult SelectCandidate(const SourceDescriptor& candidate,
   result.attempt.modeId = candidate.modeId;
   result.attempt.hasParentId = candidate.hasParentId;
   result.attempt.parentId = candidate.parentId;
-  CFArrayRef list = TISCreateInputSourceList(nullptr, true);
-  TISInputSourceRef target =
-      list == nullptr ? nullptr : FindSourceRef(list, candidate.sourceId);
+  CFArrayRef installedList = TISCreateInputSourceList(nullptr, true);
+  TISInputSourceRef target = installedList == nullptr
+                                 ? nullptr
+                                 : FindSourceRef(installedList,
+                                                 candidate.sourceId);
   if (target == nullptr) {
     result.attempt.detail =
         "TISSelectInputSource not attempted: selected source " +
         candidate.sourceId +
-        " absent from fresh TIS enumeration";
-    if (list != nullptr) {
-      CFRelease(list);
+        " absent from fresh all-installed TIS enumeration";
+    if (installedList != nullptr) {
+      CFRelease(installedList);
     }
     return result;
   }
+  CFArrayRef enabledBeforeList =
+      TISCreateInputSourceList(nullptr, false);
+  bool targetEnabledBefore =
+      FindSourceRef(enabledBeforeList, candidate.sourceId) != nullptr;
+  bool parentEnabledBefore =
+      candidate.hasParentId &&
+      FindSourceRef(enabledBeforeList, candidate.parentId) != nullptr;
   if (candidate.hasParentId) {
-    TISInputSourceRef parent = FindSourceRef(list, candidate.parentId);
+    TISInputSourceRef parent =
+        FindSourceRef(installedList, candidate.parentId);
     if (parent != nullptr) {
       result.attempt.parentWasEnabled =
-          CfPropertyBoolean(parent, kTISPropertyInputSourceIsEnabled);
+          CfPropertyBoolean(parent, kTISPropertyInputSourceIsEnabled) ||
+          parentEnabledBefore;
       if (!result.attempt.parentWasEnabled) {
         result.attempt.parentEnableAttempted = true;
         result.attempt.hasParentEnableStatus = true;
@@ -1266,7 +1336,8 @@ SelectionResult SelectCandidate(const SourceDescriptor& candidate,
     }
   }
   result.attempt.modeWasEnabled =
-      CfPropertyBoolean(target, kTISPropertyInputSourceIsEnabled);
+      CfPropertyBoolean(target, kTISPropertyInputSourceIsEnabled) ||
+      targetEnabledBefore;
   if (!result.attempt.modeWasEnabled) {
     result.attempt.modeEnableAttempted = true;
     result.attempt.hasModeEnableStatus = true;
@@ -1275,11 +1346,41 @@ SelectionResult SelectCandidate(const SourceDescriptor& candidate,
       result.enabledByProbe.push_back(candidate.sourceId);
     }
   }
+  if (enabledBeforeList != nullptr) {
+    CFRelease(enabledBeforeList);
+  }
+  PumpRunLoop(kSelectionVerificationPumpSeconds);
+  CFArrayRef selectableList =
+      TISCreateInputSourceList(nullptr, false);
+  TISInputSourceRef selectableTarget =
+      selectableList == nullptr
+          ? nullptr
+          : FindSourceRef(selectableList, candidate.sourceId);
+  if (selectableTarget == nullptr) {
+    result.attempt.detail =
+        "TISSelectInputSource not attempted: selected source " +
+        candidate.sourceId +
+        " absent from fresh enabled/selectable TIS enumeration after "
+        "bounded enable pump";
+    if (installedList != nullptr) {
+      CFRelease(installedList);
+    }
+    if (selectableList != nullptr) {
+      CFRelease(selectableList);
+    }
+    return result;
+  }
   result.attempt.selectAttempted = true;
   result.attempt.hasSelectStatus = true;
-  result.attempt.selectStatus = TISSelectInputSource(target);
-  if (list != nullptr) {
-    CFRelease(list);
+  result.attempt.selectStatus = TISSelectInputSource(selectableTarget);
+  if (installedList != nullptr) {
+    CFRelease(installedList);
+  }
+  if (selectableList != nullptr) {
+    CFRelease(selectableList);
+  }
+  if (result.attempt.selectStatus == 0) {
+    PumpRunLoop(kSelectionVerificationPumpSeconds);
   }
   SourceDescriptor current = CurrentDescriptor();
   result.attempt.selectedVerified =
@@ -1287,41 +1388,731 @@ SelectionResult SelectCandidate(const SourceDescriptor& candidate,
       current.sourceId == candidate.sourceId &&
       current.hasModeId == candidate.hasModeId &&
       (!candidate.hasModeId || current.modeId == candidate.modeId);
-  result.attempt.detail =
-      result.attempt.selectedVerified
-          ? "TISSelectInputSource returned 0 and TISCopyCurrentKeyboardInputSource matched " +
-                candidate.sourceId
-          : "TISSelectInputSource returned " +
-                std::to_string(result.attempt.selectStatus) +
-                " or current source verification failed for " +
-                candidate.sourceId;
+  if (result.attempt.selectedVerified) {
+    result.attempt.detail =
+        "TISSelectInputSource returned 0 and TISCopyCurrentKeyboardInputSource matched " +
+        candidate.sourceId;
+  } else if (result.attempt.selectStatus == 0) {
+    result.attempt.detail =
+        "TISSelectInputSource returned 0 but TISCopyCurrentKeyboardInputSource did not match " +
+        candidate.sourceId + " after bounded run-loop pump";
+  } else {
+    result.attempt.detail =
+        "TISSelectInputSource returned OSStatus " +
+        std::to_string(result.attempt.selectStatus) +
+        " and current source verification failed for " + candidate.sourceId;
+  }
   result.ok = result.attempt.selectedVerified;
   result.selected = candidate;
   return result;
 }
-
-struct WindowCleanup {
-  bool contextDeactivated = false;
-  bool inputContextCleared = false;
-  bool firstResponderCleared = false;
-  bool windowClosed = false;
-  bool clientDetached = false;
-};
 
 void PumpRunLoop(NSTimeInterval seconds) {
   [[NSRunLoop currentRunLoop]
       runUntilDate:[NSDate dateWithTimeIntervalSinceNow:seconds]];
 }
 
-WindowCleanup CleanupWindow(NSWindow* window,
-                            MoUISunMacExternalIMEProbeClient* client) {
-  WindowCleanup cleanup;
+const char* BoolWord(bool value) { return value ? "true" : "false"; }
+
+std::string SelectionFailureDetail(
+    const std::vector<SelectionAttempt>& attempts) {
+  std::string result =
+      "no composition-capable macOS TIS input source could be selected after " +
+      std::to_string(attempts.size()) + " bounded candidate attempt(s): ";
+  for (size_t index = 0; index < attempts.size(); ++index) {
+    if (index > 0) {
+      result += "; ";
+    }
+    const SelectionAttempt& attempt = attempts[index];
+    result += attempt.sourceId + " (";
+    if (attempt.selectAttempted && attempt.hasSelectStatus) {
+      result += "TISSelectInputSource OSStatus " +
+                std::to_string(attempt.selectStatus);
+    } else {
+      result +=
+          "TISSelectInputSource not called; source absent from fresh "
+          "enabled/selectable enumeration";
+    }
+    result += "; selectedVerified=" +
+              std::string(attempt.selectedVerified ? "true" : "false") + ")";
+  }
+  return result;
+}
+
+NSScreen* ProbeScreen() {
+  NSScreen* screen = [NSScreen mainScreen];
+  if (screen != nil) {
+    return screen;
+  }
+  NSArray* screens = [NSScreen screens];
+  if (screens != nil && [screens count] > 0) {
+    return [screens objectAtIndex:0];
+  }
+  return nil;
+}
+
+bool ProbeWindowFrame(NSScreen* screen, NSRect* frame,
+                      bool* onScreen) {
+  if (frame == nullptr || onScreen == nullptr) {
+    return false;
+  }
+  *frame = NSMakeRect(0.0, 0.0, 0.0, 0.0);
+  *onScreen = false;
+  if (screen == nil) {
+    return false;
+  }
+  NSRect visible = [screen visibleFrame];
+  const CGFloat margin = kProbeWindowMargin;
+  if (visible.size.width <= 2.0 * margin ||
+      visible.size.height <= 2.0 * margin) {
+    return false;
+  }
+  CGFloat width =
+      std::min(kProbeWindowWidth, visible.size.width - 2.0 * margin);
+  CGFloat height =
+      std::min(kProbeWindowHeight, visible.size.height - 2.0 * margin);
+  if (width < kProbeMinWindowWidth || height < kProbeMinWindowHeight) {
+    return false;
+  }
+  const CGFloat x =
+      visible.origin.x + (visible.size.width - width) / 2.0;
+  const CGFloat y =
+      visible.origin.y + (visible.size.height - height) / 2.0;
+  *frame = NSMakeRect(x, y, width, height);
+  *onScreen =
+      x >= visible.origin.x && y >= visible.origin.y &&
+      x + width <= visible.origin.x + visible.size.width &&
+      y + height <= visible.origin.y + visible.size.height;
+  return *onScreen;
+}
+
+const char* ActivationPolicyName(NSApplicationActivationPolicy policy) {
+  switch (policy) {
+    case NSApplicationActivationPolicyProhibited:
+      return "prohibited";
+    case NSApplicationActivationPolicyAccessory:
+      return "accessory";
+    case NSApplicationActivationPolicyRegular:
+      return "regular";
+  }
+  return "prohibited";
+}
+
+struct ActivationResult {
+  bool active = false;
+  bool windowFound = false;
+  bool windowVisible = false;
+  bool windowKey = false;
+  bool keyWindowMatches = false;
+  bool firstResponderMatches = false;
+  bool inputContextActivated = false;
+  bool inputContextCurrentMatches = false;
+};
+
+struct ActivationConfig {
+  std::string activationPolicyOriginal;
+  bool activationPolicyRegular = false;
+  bool windowOnScreen = false;
+  bool windowAlphaOne = false;
+};
+
+struct ActivationTelemetry {
+  int32_t attemptCount = 0;
+  int32_t elapsedMs = 0;
+  int32_t diagnosticsEmitted = 0;
+  int32_t diagnosticsSuppressed = 0;
+};
+
+static NSApplication* gActivationMonitorApp = nil;
+static NSWindow* gActivationMonitorWindow = nil;
+static MoUISunMacExternalIMEProbeClient* gActivationMonitorClient = nil;
+static NSTimer* gActivationMonitorTimer = nil;
+static NSTimer* gActivationRunDeadlineTimer = nil;
+static bool gActivationAppRunActive = false;
+static NSTimeInterval gActivationMonitorStartedAt = 0.0;
+static int32_t gActivationAttemptCount = 0;
+static int32_t gActivationDiagnosticsEmitted = 0;
+static int32_t gActivationDiagnosticsSuppressed = 0;
+static int32_t gActivationReadyElapsedMs = 0;
+static bool gActivationEverReady = false;
+static bool gActivationBudgetExhausted = false;
+static bool gActivationMonitorFailed = false;
+static std::string gActivationMonitorFailureDetail;
+
+int32_t ActivationElapsedMs() {
+  NSTimeInterval elapsed =
+      [[NSProcessInfo processInfo] systemUptime] - gActivationMonitorStartedAt;
+  if (elapsed <= 0.0) {
+    return 0;
+  }
+  return static_cast<int32_t>(elapsed * 1000.0 + 0.5);
+}
+
+ActivationResult ObserveActivation(NSApplication* app, NSWindow* window,
+                                    MoUISunMacExternalIMEProbeClient* client) {
+  ActivationResult result;
+  NSArray* windows = app == nil ? nil : [app windows];
+  result.active = app != nil && [app isActive];
+  result.windowFound =
+      window != nil && windows != nil && [windows containsObject:window];
+  result.windowVisible = window != nil && [window isVisible];
+  result.windowKey = window != nil && [window isKeyWindow];
+  result.keyWindowMatches =
+      app != nil && window != nil && [app keyWindow] == window;
+  result.firstResponderMatches =
+      window != nil && client != nil && [window firstResponder] == client;
+  result.inputContextActivated =
+      client != nil && client.probeInputContext != nil;
+  result.inputContextCurrentMatches =
+      client != nil && client.probeInputContext != nil &&
+      [NSTextInputContext currentInputContext] == client.probeInputContext;
+  return result;
+}
+
+bool ActivationReady(const ActivationResult& result) {
+  return result.active && result.windowFound && result.windowVisible &&
+         result.windowKey && result.keyWindowMatches &&
+         result.firstResponderMatches && result.inputContextActivated &&
+         result.inputContextCurrentMatches;
+}
+
+ActivationResult ActivateOnce(
+    NSApplication* app, NSWindow* window,
+    MoUISunMacExternalIMEProbeClient* client) {
+  if (app == nil || window == nil || client == nil) {
+    return ObserveActivation(app, window, client);
+  }
+  // The merged drag smoke proved Regular activation plus the explicit
+  // activate/order/raise sequence establishes a key window on hosted macOS
+  // runners where an Accessory offscreen window stays unkeyed.
+  if ([app activationPolicy] != NSApplicationActivationPolicyRegular) {
+    (void)[app setActivationPolicy:NSApplicationActivationPolicyRegular];
+  }
+  NSRunningApplication* running = [NSRunningApplication currentApplication];
+  if (running != nil) {
+    [running
+      activateWithOptions:(NSApplicationActivateAllWindows |
+                          NSApplicationActivateIgnoringOtherApps)];
+  }
+  [app activateIgnoringOtherApps:YES];
+  [window orderFrontRegardless];
+  [window makeKeyAndOrderFront:nil];
+  [window makeFirstResponder:client];
   if (client.probeInputContext != nil) {
-    [client.probeInputContext deactivate];
-    cleanup.contextDeactivated =
-        [NSTextInputContext currentInputContext] != client.probeInputContext;
-  } else {
-    cleanup.contextDeactivated = true;
+    [client.probeInputContext activate];
+  }
+  return ObserveActivation(app, window, client);
+}
+
+void StopActivationEventLoopIfRunning(NSApplication* app) {
+  if (!gActivationAppRunActive || app == nil) {
+    return;
+  }
+  @try {
+    [app stop:nil];
+    NSEvent* wakeEvent =
+        [NSEvent otherEventWithType:NSEventTypeApplicationDefined
+                            location:NSZeroPoint
+                      modifierFlags:0
+                          timestamp:0.0
+                       windowNumber:0
+                            context:nil
+                        subtype:0
+                          data1:0
+                          data2:0];
+    if (wakeEvent != nil) {
+      [app postEvent:wakeEvent atStart:YES];
+    }
+  } @catch (NSException* exception) {
+    const char* reason =
+        exception.reason == nil ? nullptr : [exception.reason UTF8String];
+    gActivationMonitorFailed = true;
+    gActivationMonitorFailureDetail =
+        reason == nullptr
+            ? "stopping the bounded NSApplication run loop raised an exception"
+            : std::string(reason);
+  }
+}
+
+void EmitActivationDiagnostic(const ActivationResult& result,
+                              const char* phase) {
+  if (gActivationDiagnosticsEmitted >= kActivationDiagnosticCap) {
+    if (gActivationDiagnosticsEmitted + gActivationDiagnosticsSuppressed <
+        kActivationMaxDiagnosticsTotal) {
+      gActivationDiagnosticsSuppressed += 1;
+    }
+    return;
+  }
+  char line[512];
+  std::snprintf(
+      line, sizeof line,
+      "moui-sun-macos-ime-activation-diagnostic "
+      "{\"phase\":\"%s\",\"attemptCount\":%d,\"elapsedMs\":%d,"
+      "\"active\":%s,\"windowFound\":%s,\"windowVisible\":%s,"
+      "\"windowKey\":%s,\"keyWindowMatches\":%s,"
+      "\"firstResponderMatches\":%s,\"inputContextActivated\":%s,"
+      "\"inputContextCurrentMatches\":%s,\"ready\":%s}",
+      phase, gActivationAttemptCount, ActivationElapsedMs(),
+      BoolWord(result.active), BoolWord(result.windowFound),
+      BoolWord(result.windowVisible), BoolWord(result.windowKey),
+      BoolWord(result.keyWindowMatches),
+      BoolWord(result.firstResponderMatches),
+      BoolWord(result.inputContextActivated),
+      BoolWord(result.inputContextCurrentMatches),
+      BoolWord(ActivationReady(result)));
+  std::fprintf(stderr, "%s\n", line);
+  std::fflush(stderr);
+  gActivationDiagnosticsEmitted += 1;
+}
+
+void InvalidateActivationMonitor() {
+  if (gActivationRunDeadlineTimer != nil) {
+    [gActivationRunDeadlineTimer invalidate];
+    gActivationRunDeadlineTimer = nil;
+  }
+  gActivationAppRunActive = false;
+  if (gActivationMonitorTimer != nil) {
+    [gActivationMonitorTimer invalidate];
+    gActivationMonitorTimer = nil;
+  }
+  gActivationMonitorApp = nil;
+  gActivationMonitorWindow = nil;
+  gActivationMonitorClient = nil;
+}
+
+bool ActivationMonitorInvalidated() {
+  return gActivationMonitorTimer == nil && gActivationRunDeadlineTimer == nil &&
+         !gActivationAppRunActive && gActivationMonitorApp == nil &&
+         gActivationMonitorWindow == nil && gActivationMonitorClient == nil;
+}
+
+void ResetActivationMonitorState(NSApplication* app, NSWindow* window,
+                                 MoUISunMacExternalIMEProbeClient* client) {
+  gActivationMonitorApp = app;
+  gActivationMonitorWindow = window;
+  gActivationMonitorClient = client;
+  gActivationMonitorStartedAt =
+      [[NSProcessInfo processInfo] systemUptime];
+  gActivationAttemptCount = 0;
+  gActivationDiagnosticsEmitted = 0;
+  gActivationDiagnosticsSuppressed = 0;
+  gActivationReadyElapsedMs = 0;
+  gActivationEverReady = false;
+  gActivationBudgetExhausted = false;
+  gActivationMonitorFailed = false;
+  gActivationMonitorFailureDetail.clear();
+}
+
+ActivationResult PerformActivationAttempt() {
+  if (gActivationAttemptCount >= kActivationMaxAttempts) {
+    return ObserveActivation(gActivationMonitorApp, gActivationMonitorWindow,
+                             gActivationMonitorClient);
+  }
+  const bool retentionRetry = gActivationEverReady;
+  gActivationAttemptCount += 1;
+  ActivationResult result;
+  @try {
+    result = ActivateOnce(gActivationMonitorApp, gActivationMonitorWindow,
+                          gActivationMonitorClient);
+  } @catch (NSException* exception) {
+    gActivationMonitorFailed = true;
+    const char* reason =
+        exception.reason == nil ? nullptr : [exception.reason UTF8String];
+    gActivationMonitorFailureDetail =
+        reason == nullptr
+            ? "activation attempt raised an exception"
+            : std::string(reason);
+    result = ObserveActivation(gActivationMonitorApp, gActivationMonitorWindow,
+                               gActivationMonitorClient);
+  }
+  const char* phase =
+      gActivationAttemptCount == 1
+          ? "initial"
+          : (retentionRetry ? "retention-retry" : "activation-retry");
+  EmitActivationDiagnostic(result, phase);
+  if (ActivationReady(result) && !gActivationEverReady) {
+    gActivationEverReady = true;
+    gActivationReadyElapsedMs = ActivationElapsedMs();
+  }
+  return result;
+}
+
+bool ScheduleActivationMonitor() {
+  if (gActivationMonitorTimer != nil) {
+    [gActivationMonitorTimer invalidate];
+    gActivationMonitorTimer = nil;
+  }
+  NSTimer* timer = [NSTimer timerWithTimeInterval:kActivationMonitorIntervalSeconds
+                                           repeats:YES
+                                             block:^(NSTimer* firedTimer) {
+                                               (void)firedTimer;
+                                               if (![NSThread isMainThread]) {
+                                                 return;
+                                               }
+                                               @try {
+                                                 if (gActivationMonitorTimer ==
+                                                     nil) {
+                                                   return;
+                                                 }
+                                                 ActivationResult current =
+                                                     ObserveActivation(
+                                                         gActivationMonitorApp,
+                                                         gActivationMonitorWindow,
+                                                         gActivationMonitorClient);
+                                                 if (ActivationReady(current)) {
+                                                   if (!gActivationEverReady) {
+                                                     gActivationEverReady =
+                                                         true;
+                                                     gActivationReadyElapsedMs =
+                                                         ActivationElapsedMs();
+                                                   }
+                                                   StopActivationEventLoopIfRunning(
+                                                       gActivationMonitorApp);
+                                                   return;
+                                                 }
+                                                 if (gActivationAttemptCount >=
+                                                     kActivationMaxAttempts) {
+                                                   [firedTimer invalidate];
+                                                   gActivationMonitorTimer =
+                                                       nil;
+                                                   StopActivationEventLoopIfRunning(
+                                                       gActivationMonitorApp);
+                                                   return;
+                                                 }
+                                                 ActivationResult after =
+                                                     PerformActivationAttempt();
+                                                 if (ActivationReady(after)) {
+                                                   StopActivationEventLoopIfRunning(
+                                                       gActivationMonitorApp);
+                                                   return;
+                                                 }
+                                                 if (!ActivationReady(after) &&
+                                                     ActivationElapsedMs() >=
+                                                         kActivationMonitorBudgetMs) {
+                                                   gActivationBudgetExhausted =
+                                                       true;
+                                                   [firedTimer invalidate];
+                                                   gActivationMonitorTimer =
+                                                       nil;
+                                                   StopActivationEventLoopIfRunning(
+                                                       gActivationMonitorApp);
+                                                   return;
+                                                 }
+                                                 if (gActivationAttemptCount >=
+                                                         kActivationMaxAttempts &&
+                                                     !ActivationReady(after)) {
+                                                   [firedTimer invalidate];
+                                                   gActivationMonitorTimer =
+                                                       nil;
+                                                   StopActivationEventLoopIfRunning(
+                                                       gActivationMonitorApp);
+                                                 }
+                                               } @catch (
+                                                   NSException* exception) {
+                                                 gActivationMonitorFailed = true;
+                                                 const char* reason =
+                                                     exception.reason == nil
+                                                         ? nullptr
+                                                         : [exception.reason
+                                                               UTF8String];
+                                                 gActivationMonitorFailureDetail =
+                                                     reason == nullptr
+                                                         ? "activation monitor "
+                                                           "callback raised an "
+                                                           "exception"
+                                                         : std::string(reason);
+                                                 [firedTimer invalidate];
+                                                 gActivationMonitorTimer = nil;
+                                                 StopActivationEventLoopIfRunning(
+                                                     gActivationMonitorApp);
+                                               }
+                                             }];
+  if (timer == nil) {
+    return false;
+  }
+  gActivationMonitorTimer = timer;
+  [[NSRunLoop mainRunLoop] addTimer:timer
+                              forMode:NSRunLoopCommonModes];
+  return true;
+}
+
+void RunBoundedActivationEventLoop(NSApplication* app) {
+  if (app == nil || gActivationAppRunActive ||
+      gActivationMonitorTimer == nil || gActivationMonitorFailed ||
+      gActivationBudgetExhausted) {
+    return;
+  }
+  int32_t remainingMs =
+      kActivationMonitorBudgetMs - ActivationElapsedMs();
+  if (remainingMs <= 0) {
+    gActivationBudgetExhausted = true;
+    return;
+  }
+  NSTimer* deadline =
+      [NSTimer timerWithTimeInterval:
+                   static_cast<NSTimeInterval>(remainingMs) / 1000.0
+                              repeats:NO
+                                block:^(NSTimer* firedTimer) {
+                                  (void)firedTimer;
+                                  if (![NSThread isMainThread]) {
+                                    return;
+                                  }
+                                  if (gActivationRunDeadlineTimer !=
+                                      firedTimer) {
+                                    return;
+                                  }
+                                  gActivationRunDeadlineTimer = nil;
+                                  ActivationResult current =
+                                      ObserveActivation(
+                                          gActivationMonitorApp,
+                                          gActivationMonitorWindow,
+                                          gActivationMonitorClient);
+                                  if (!ActivationReady(current) &&
+                                      !gActivationMonitorFailed &&
+                                      !gActivationBudgetExhausted) {
+                                    gActivationBudgetExhausted = true;
+                                  }
+                                  StopActivationEventLoopIfRunning(app);
+                                }];
+  if (deadline == nil) {
+    gActivationMonitorFailed = true;
+    gActivationMonitorFailureDetail =
+        "bounded NSApplication run-loop deadline timer could not be "
+        "scheduled";
+    return;
+  }
+  gActivationRunDeadlineTimer = deadline;
+  [[NSRunLoop mainRunLoop] addTimer:deadline
+                              forMode:NSRunLoopCommonModes];
+  gActivationAppRunActive = true;
+  @try {
+    [app run];
+  } @catch (NSException* exception) {
+    const char* reason =
+        exception.reason == nil ? nullptr : [exception.reason UTF8String];
+    gActivationMonitorFailed = true;
+    gActivationMonitorFailureDetail =
+        reason == nullptr
+            ? "bounded NSApplication run loop raised an exception"
+            : std::string(reason);
+  }
+  gActivationAppRunActive = false;
+  if (gActivationRunDeadlineTimer != nil) {
+    [gActivationRunDeadlineTimer invalidate];
+    gActivationRunDeadlineTimer = nil;
+  }
+}
+
+ActivationResult PumpActivationUntilReadyOrBudget() {
+  ActivationResult current =
+      ObserveActivation(gActivationMonitorApp, gActivationMonitorWindow,
+                        gActivationMonitorClient);
+  if (!ActivationReady(current) && !gActivationMonitorFailed &&
+      !gActivationBudgetExhausted && gActivationMonitorTimer != nil &&
+      ActivationElapsedMs() < kActivationMonitorBudgetMs) {
+    RunBoundedActivationEventLoop(gActivationMonitorApp);
+    current = ObserveActivation(gActivationMonitorApp, gActivationMonitorWindow,
+                                gActivationMonitorClient);
+    if (ActivationReady(current)) {
+      if (!gActivationEverReady) {
+        gActivationEverReady = true;
+        gActivationReadyElapsedMs = ActivationElapsedMs();
+      }
+      return current;
+    }
+  }
+  for (;;) {
+    current = ObserveActivation(gActivationMonitorApp, gActivationMonitorWindow,
+                                gActivationMonitorClient);
+    if (ActivationReady(current)) {
+      if (!gActivationEverReady) {
+        gActivationEverReady = true;
+        gActivationReadyElapsedMs = ActivationElapsedMs();
+      }
+      return current;
+    }
+    if (gActivationMonitorFailed || gActivationBudgetExhausted ||
+        gActivationMonitorTimer == nil ||
+        ActivationElapsedMs() >= kActivationMonitorBudgetMs) {
+      return current;
+    }
+    int32_t elapsed = ActivationElapsedMs();
+    int32_t remainingMs = kActivationMonitorBudgetMs - elapsed;
+    if (remainingMs <= 0) {
+      return current;
+    }
+    NSTimeInterval seconds =
+        std::min(kActivationMonitorIntervalSeconds,
+                 static_cast<NSTimeInterval>(remainingMs) / 1000.0);
+    PumpRunLoop(seconds);
+  }
+}
+
+ActivationTelemetry CaptureActivationTelemetry() {
+  ActivationTelemetry telemetry;
+  telemetry.attemptCount = gActivationAttemptCount;
+  telemetry.elapsedMs =
+      gActivationEverReady ? gActivationReadyElapsedMs : ActivationElapsedMs();
+  telemetry.diagnosticsEmitted = gActivationDiagnosticsEmitted;
+  telemetry.diagnosticsSuppressed = gActivationDiagnosticsSuppressed;
+  return telemetry;
+}
+
+std::string ActivationJson(const ActivationConfig& config,
+                           const ActivationResult& result,
+                           const ActivationTelemetry& telemetry) {
+  return std::string("{\"activationPolicyOriginal\":\"") +
+         JsonEscape(config.activationPolicyOriginal) +
+         "\",\"activationPolicyRegular\":" +
+         BoolJson(config.activationPolicyRegular) +
+         ",\"windowOnScreen\":" + BoolJson(config.windowOnScreen) +
+         ",\"windowAlphaOne\":" + BoolJson(config.windowAlphaOne) +
+         ",\"monitorIntervalMs\":" +
+         std::to_string(kActivationMonitorIntervalMs) +
+         ",\"monitorBudgetMs\":" +
+         std::to_string(kActivationMonitorBudgetMs) +
+         ",\"diagnosticCap\":" +
+         std::to_string(kActivationDiagnosticCap) + ",\"result\":{" +
+         "\"active\":" + BoolJson(result.active) +
+         ",\"windowFound\":" + BoolJson(result.windowFound) +
+         ",\"windowVisible\":" + BoolJson(result.windowVisible) +
+         ",\"windowKey\":" + BoolJson(result.windowKey) +
+         ",\"keyWindowMatches\":" + BoolJson(result.keyWindowMatches) +
+         ",\"firstResponderMatches\":" +
+         BoolJson(result.firstResponderMatches) +
+         ",\"inputContextActivated\":" +
+         BoolJson(result.inputContextActivated) +
+         ",\"inputContextCurrentMatches\":" +
+         BoolJson(result.inputContextCurrentMatches) +
+         "},\"attemptCount\":" + std::to_string(telemetry.attemptCount) +
+         ",\"elapsedMs\":" + std::to_string(telemetry.elapsedMs) +
+         ",\"diagnosticsEmitted\":" +
+         std::to_string(telemetry.diagnosticsEmitted) +
+         ",\"diagnosticsSuppressed\":" +
+         std::to_string(telemetry.diagnosticsSuppressed) + "}";
+}
+
+struct ActivationSnapshot {
+  ActivationConfig config;
+  ActivationResult result;
+  ActivationTelemetry telemetry;
+  std::string json;
+  bool ready = false;
+};
+
+ActivationSnapshot SnapshotActivation(
+    NSApplication* app, NSWindow* window,
+    MoUISunMacExternalIMEProbeClient* client,
+    NSApplicationActivationPolicy originalPolicy, bool windowOnScreen) {
+  ActivationSnapshot snapshot;
+  snapshot.config.activationPolicyOriginal =
+      ActivationPolicyName(originalPolicy);
+  snapshot.config.activationPolicyRegular =
+      app != nil &&
+      [app activationPolicy] == NSApplicationActivationPolicyRegular;
+  snapshot.config.windowOnScreen = window != nil && windowOnScreen;
+  snapshot.config.windowAlphaOne = window != nil && window.alphaValue == 1.0;
+  snapshot.result = ObserveActivation(app, window, client);
+  snapshot.telemetry = CaptureActivationTelemetry();
+  snapshot.ready = ActivationReady(snapshot.result);
+  snapshot.json =
+      ActivationJson(snapshot.config, snapshot.result, snapshot.telemetry);
+  return snapshot;
+}
+
+ActivationSnapshot SnapshotActivationAfterRetry(
+    NSApplication* app, NSWindow* window,
+    MoUISunMacExternalIMEProbeClient* client,
+    NSApplicationActivationPolicy originalPolicy, bool windowOnScreen) {
+  (void)PumpActivationUntilReadyOrBudget();
+  return SnapshotActivation(app, window, client, originalPolicy,
+                            windowOnScreen);
+}
+
+bool SnapshotActivationConfigValid(const ActivationSnapshot& snapshot) {
+  return snapshot.config.activationPolicyRegular &&
+         snapshot.config.windowOnScreen && snapshot.config.windowAlphaOne;
+}
+
+bool ActivationRetentionFailed(const ActivationSnapshot& snapshot) {
+  return !SnapshotActivationConfigValid(snapshot) || !snapshot.ready ||
+         gActivationMonitorFailed || gActivationMonitorTimer == nil ||
+         gActivationBudgetExhausted;
+}
+
+std::string ActivationRetentionFailureDetail(
+    const ActivationSnapshot& snapshot, const std::string& context) {
+  std::string detail = context;
+  if (!SnapshotActivationConfigValid(snapshot)) {
+    detail += "; static activation configuration was not verified";
+  }
+  if (!snapshot.ready) {
+    detail += "; deterministic activation result flags were not all true";
+  }
+  if (gActivationMonitorFailed || gActivationMonitorTimer == nil ||
+      gActivationBudgetExhausted) {
+    detail += "; bounded activation retention monitor was unavailable or "
+              "stopped";
+  }
+  if (!gActivationMonitorFailureDetail.empty()) {
+    detail += ": " + gActivationMonitorFailureDetail;
+  }
+  return detail;
+}
+
+bool RestoreActivationPolicy(NSApplication* app,
+                             NSApplicationActivationPolicy originalPolicy) {
+  if (app == nil) {
+    return false;
+  }
+  if ([app activationPolicy] != originalPolicy) {
+    [app setActivationPolicy:originalPolicy];
+    PumpRunLoop(0.1);
+    if ([app activationPolicy] != originalPolicy) {
+      [app setActivationPolicy:originalPolicy];
+      PumpRunLoop(0.25);
+    }
+  }
+  return [app activationPolicy] == originalPolicy;
+}
+
+struct WindowCleanup {
+  bool contextDeactivated = false;
+  bool inputContextCleared = false;
+  bool activationPolicyRestored = false;
+  bool activationMonitorInvalidated = false;
+  bool firstResponderCleared = false;
+  bool windowClosed = false;
+  bool clientDetached = false;
+};
+
+WindowCleanup AbsentWindowCleanup(
+    NSApplication* app, NSApplicationActivationPolicy originalPolicy) {
+  WindowCleanup cleanup;
+  InvalidateActivationMonitor();
+  cleanup.contextDeactivated = true;
+  cleanup.inputContextCleared = true;
+  cleanup.activationMonitorInvalidated = ActivationMonitorInvalidated();
+  cleanup.activationPolicyRestored =
+      RestoreActivationPolicy(app, originalPolicy);
+  cleanup.firstResponderCleared = true;
+  cleanup.windowClosed = true;
+  cleanup.clientDetached = true;
+  return cleanup;
+}
+
+WindowCleanup CleanupWindow(NSWindow* window,
+                            MoUISunMacExternalIMEProbeClient* client,
+                            NSApplication* app,
+                            NSApplicationActivationPolicy originalPolicy) {
+  WindowCleanup cleanup;
+  InvalidateActivationMonitor();
+  cleanup.activationMonitorInvalidated = ActivationMonitorInvalidated();
+  // Keep the stored context alive while clearing the probe state so the
+  // deactivation proof compares against the exact NSTextInputContext pointer.
+  NSTextInputContext* probeContext = client.probeInputContext;
+  if (probeContext != nil) {
+    [probeContext deactivate];
   }
   client.probeInputContext = nil;
   cleanup.inputContextCleared = client.probeInputContext == nil;
@@ -1339,9 +2130,22 @@ WindowCleanup CleanupWindow(NSWindow* window,
   window.contentView = nil;
   cleanup.clientDetached =
       window.contentView != client && client.superview == nil;
+  PumpRunLoop(0.1);
+  // NSTextInputContext.currentInputContext resolves through the current
+  // responder, so verify the probe context only after the client has been
+  // detached from the first-responder slot and the UI changes have settled.
+  if (probeContext != nil) {
+    [probeContext deactivate];
+    cleanup.contextDeactivated =
+        [NSTextInputContext currentInputContext] != probeContext;
+  } else {
+    cleanup.contextDeactivated = true;
+  }
   [window close];
   PumpRunLoop(0.1);
   cleanup.windowClosed = !window.isVisible;
+  cleanup.activationPolicyRestored =
+      RestoreActivationPolicy(app, originalPolicy);
   return cleanup;
 }
 
@@ -1354,6 +2158,8 @@ std::string CleanupJson(const WindowCleanup& windowCleanup,
   bool enabledSourceMutationsRestored = finish.enabledSourceMutationsRestored;
   bool complete =
       windowCleanup.contextDeactivated && windowCleanup.inputContextCleared &&
+      windowCleanup.activationPolicyRestored &&
+      windowCleanup.activationMonitorInvalidated &&
       windowCleanup.firstResponderCleared && windowCleanup.windowClosed &&
       windowCleanup.clientDetached && bridgeDisposedVerified &&
       sourceRestored && sourceRestoreVerified &&
@@ -1362,6 +2168,10 @@ std::string CleanupJson(const WindowCleanup& windowCleanup,
          BoolJson(windowCleanup.contextDeactivated) +
          ",\"inputContextCleared\":" +
          BoolJson(windowCleanup.inputContextCleared) +
+         ",\"activationPolicyRestored\":" +
+         BoolJson(windowCleanup.activationPolicyRestored) +
+         ",\"activationMonitorInvalidated\":" +
+         BoolJson(windowCleanup.activationMonitorInvalidated) +
          ",\"firstResponderCleared\":" +
          BoolJson(windowCleanup.firstResponderCleared) +
          ",\"windowClosed\":" + BoolJson(windowCleanup.windowClosed) +
@@ -1384,6 +2194,8 @@ bool CleanupComplete(const WindowCleanup& windowCleanup,
                      bool sourceRestoreVerified) {
   return windowCleanup.contextDeactivated &&
          windowCleanup.inputContextCleared &&
+         windowCleanup.activationPolicyRestored &&
+         windowCleanup.activationMonitorInvalidated &&
          windowCleanup.firstResponderCleared && windowCleanup.windowClosed &&
          windowCleanup.clientDetached && bridgeDisposedVerified &&
          sourceRestored && sourceRestoreVerified &&
@@ -1462,6 +2274,7 @@ std::string SkipEvidenceJson(
     const SourceDescriptor* selectedCandidate,
     const std::vector<KeyAttempt>& keyAttempts,
     const CallbackCounts& counts,
+    const std::string& activationJson,
     const std::string& cleanupJson) {
   return std::string("{\"enumerationAttempted\":") +
          BoolJson(enumerationAttempted) +
@@ -1481,6 +2294,7 @@ std::string SkipEvidenceJson(
               : SourceDescriptorJson(*selectedCandidate)) +
          ",\"keyEventsAttempted\":" + KeyAttemptsJson(keyAttempts) +
          ",\"observedCallbackCounts\":" + CallbackCountsJson(counts) +
+         ",\"activation\":" + activationJson +
          ",\"cleanup\":" + cleanupJson + "}";
 }
 
@@ -1589,10 +2403,9 @@ bool DeliverKey(NSEvent* keyEvent, MoUISunMacExternalIMEProbeClient* client) {
     return false;
   }
   NSWindow* window = client.window;
-  if (window == nil || !window.isKeyWindow || !window.isVisible) {
-    return false;
-  }
-  if (window.firstResponder != client) {
+  NSApplication* app = [NSApplication sharedApplication];
+  ActivationResult current = ObserveActivation(app, window, client);
+  if (!ActivationReady(current)) {
     return false;
   }
   @try {
@@ -1801,13 +2614,26 @@ int main(int argc, const char* argv[]) {
       std::string skipEvidence = SkipEvidenceJson(
           false, "not attempted: macOS AppKit prerequisite unavailable",
           "NSApplication initialization failed in the macOS session", nullptr,
-          {}, {}, {}, {}, nullptr, {}, emptyCounts, "null");
+          {}, {}, {}, {}, nullptr, {}, emptyCounts, "null", "null");
       return EmitSkipped(reportPath, "appkit-init",
                          "NSApplication initialization failed in the macOS "
                          "session",
                          skipEvidence);
     }
-    app.activationPolicy = NSApplicationActivationPolicyAccessory;
+    @try {
+      [app finishLaunching];
+    } @catch (NSException* exception) {
+      const char* reason =
+          exception.reason == nil ? nullptr : [exception.reason UTF8String];
+      std::string detail =
+          "NSApplication finishLaunching raised an exception in the macOS "
+          "session";
+      if (reason != nullptr && reason[0] != '\0') {
+        detail += ": " + std::string(reason);
+      }
+      return EmitFailed(reportPath, "runtime", detail, "null");
+    }
+    NSApplicationActivationPolicy originalPolicy = [app activationPolicy];
 
     uint8_t bridgeProbeBuffer[512] = {};
     int32_t bridgeProbeCode =
@@ -1829,14 +2655,23 @@ int main(int argc, const char* argv[]) {
           "null");
     }
 
-    NSWindow* window =
-        [[NSWindow alloc]
-            initWithContentRect:NSMakeRect(-10000, -10000, 320, 180)
-                      styleMask:NSWindowStyleMaskTitled |
-                                NSWindowStyleMaskClosable
-                        backing:NSBackingStoreBuffered
-                          defer:NO];
+    NSScreen* screen = ProbeScreen();
+    NSRect probeFrame = NSMakeRect(0.0, 0.0, 0.0, 0.0);
+    bool probeFrameOnScreen = false;
+    ProbeWindowFrame(screen, &probeFrame, &probeFrameOnScreen);
+    NSWindow* window = nil;
+    if (probeFrameOnScreen) {
+      window =
+          [[NSWindow alloc]
+              initWithContentRect:probeFrame
+                        styleMask:NSWindowStyleMaskTitled |
+                                  NSWindowStyleMaskClosable
+                          backing:NSBackingStoreBuffered
+                            defer:NO];
+    }
     if (window == nil) {
+      WindowCleanup absentCleanup =
+          AbsentWindowCleanup(app, originalPolicy);
       moui_macos_ime_native_dispose(bridgeHandle);
       uint8_t detachedBuffer[512] = {};
       int32_t detachedStatus = moui_macos_ime_native_reason(
@@ -1845,55 +2680,68 @@ int main(int argc, const char* argv[]) {
           detachedStatus == MOUI_IME_UNAVAILABLE &&
           std::string(reinterpret_cast<const char*>(detachedBuffer)) ==
             kBridgeDetachedReason;
+      SourceFinish trivialFinish = TrivialFinish(SourceDescriptor{});
+      std::string cleanupJson =
+          CleanupJson(absentCleanup, trivialFinish, bridgeDisposedVerified,
+                      true, true);
       if (!bridgeDisposedVerified) {
         return EmitFailed(
             reportPath, "cleanup",
             "Sun macOS IME bridge handle was not verified detached after "
             "window creation failed",
-            "null");
+            cleanupJson);
       }
+      if (!CleanupComplete(absentCleanup, trivialFinish,
+                           bridgeDisposedVerified, true, true)) {
+        return EmitFailed(
+            reportPath, "cleanup",
+            "window, activation policy, or bridge cleanup could not be "
+            "verified after window creation prerequisite failure",
+            cleanupJson);
+      }
+      std::string reasonDetail =
+          probeFrameOnScreen
+              ? "NSWindow creation failed in the macOS session"
+              : "NSWindow creation failed in the macOS session: no visible "
+                "on-screen screen frame was available";
       CallbackCounts emptyCounts;
       std::string skipEvidence = SkipEvidenceJson(
           false, "not attempted: AppKit window prerequisite unavailable",
-          "NSWindow creation failed in the macOS session", nullptr, {}, {},
-          {}, {}, nullptr, {}, emptyCounts, "null");
-      return EmitSkipped(reportPath, "window-session",
-                         "NSWindow creation failed in the macOS session",
+          reasonDetail, nullptr, {}, {}, {}, {}, nullptr, {}, emptyCounts,
+          "null", cleanupJson);
+      return EmitSkipped(reportPath, "window-session", reasonDetail,
                          skipEvidence);
     }
-    window.alphaValue = 0.0;
-    window.level = NSFloatingWindowLevel;
+    window.alphaValue = 1.0;
+    window.level = NSNormalWindowLevel;
     window.releasedWhenClosed = NO;
     window.title = @"MoUI Sun macOS External IME Probe";
     window.collectionBehavior =
         NSWindowCollectionBehaviorCanJoinAllSpaces |
         NSWindowCollectionBehaviorStationary;
+    window.backgroundColor = [NSColor windowBackgroundColor];
 
     MoUISunMacExternalIMEProbeClient* client =
         [[MoUISunMacExternalIMEProbeClient alloc]
             initWithBridgeHandle:bridgeHandle];
     window.contentView = client;
-    [window makeKeyAndOrderFront:nil];
-    [app activateIgnoringOtherApps:YES];
-    [window makeFirstResponder:client];
     [client setProbeInputContext:[[NSTextInputContext alloc]
                                 initWithClient:client]];
-    [client.probeInputContext activate];
-    PumpRunLoop(0.25);
-
-    bool windowVisible = window.isVisible;
-    bool windowKey = window.isKeyWindow;
-    bool keyWindowMatches = [NSApp keyWindow] == window;
-    bool firstResponderMatches = window.firstResponder == client;
-    bool inputContextActivated =
-        client.probeInputContext != nil &&
-        [NSTextInputContext currentInputContext] == client.probeInputContext;
-    bool inputContextCurrentMatches =
-        client.probeInputContext != nil &&
-        [NSTextInputContext currentInputContext] == client.probeInputContext;
-    if (!windowVisible || !windowKey || !firstResponderMatches ||
-        !inputContextActivated || !inputContextCurrentMatches) {
-      WindowCleanup windowCleanup = CleanupWindow(window, client);
+    ResetActivationMonitorState(app, window, client);
+    (void)PerformActivationAttempt();
+    bool monitorScheduled = ScheduleActivationMonitor();
+    ActivationSnapshot initialActivation =
+        SnapshotActivationAfterRetry(app, window, client, originalPolicy,
+                                     probeFrameOnScreen);
+    bool monitorActive =
+        monitorScheduled && gActivationMonitorTimer != nil;
+    bool activationFailed =
+        !SnapshotActivationConfigValid(initialActivation) ||
+        !initialActivation.ready || gActivationMonitorFailed ||
+        gActivationBudgetExhausted || !monitorActive;
+    if (activationFailed) {
+      WindowCleanup windowCleanup =
+          CleanupWindow(window, client, app, originalPolicy);
       moui_macos_ime_native_dispose(bridgeHandle);
       uint8_t detachedBuffer[512] = {};
       int32_t detachedStatus = moui_macos_ime_native_reason(
@@ -1910,16 +2758,41 @@ int main(int argc, const char* argv[]) {
                            bridgeDisposedVerified, true, true)) {
         return EmitFailed(
             reportPath, "cleanup",
-            "window, input context, bridge, or responder cleanup could not "
-            "be verified after AppKit session prerequisite failure",
+            "window, input context, activation policy, monitor, or bridge "
+            "cleanup could not be verified after AppKit activation failure",
             cleanupJson);
+      }
+      if (!bridgeDisposedVerified) {
+        return EmitFailed(
+            reportPath, "bridge",
+            "Sun macOS IME bridge handle was not verified detached after "
+            "dispose following activation failure",
+            cleanupJson);
+      }
+      if (!SnapshotActivationConfigValid(initialActivation)) {
+        return EmitFailed(
+            reportPath, "runtime",
+            "AppKit activation configuration could not be verified as a "
+            "visible on-screen Regular window before TIS enumeration",
+            cleanupJson);
+      }
+      if (initialActivation.ready) {
+        std::string detail =
+            "AppKit key-window activation succeeded initially but its "
+            "bounded retention monitor was unavailable or failed before TIS "
+            "enumeration";
+        if (!gActivationMonitorFailureDetail.empty()) {
+          detail += ": " + gActivationMonitorFailureDetail;
+        }
+        return EmitFailed(reportPath, "runtime", detail, cleanupJson);
       }
       CallbackCounts emptyCounts;
       std::string skipEvidence = SkipEvidenceJson(
           false, "not attempted: AppKit window/session prerequisite failed",
           "AppKit window, key responder, or NSTextInputContext could not be "
           "activated in the macOS session",
-          nullptr, {}, {}, {}, {}, nullptr, {}, emptyCounts, cleanupJson);
+          nullptr, {}, {}, {}, {}, nullptr, {}, emptyCounts,
+          initialActivation.json, cleanupJson);
       return EmitSkipped(
           reportPath, "appkit-init",
           "AppKit window, key responder, or NSTextInputContext could not be "
@@ -1953,7 +2826,20 @@ int main(int argc, const char* argv[]) {
       }
     }
     if (enumerated.empty()) {
-      WindowCleanup windowCleanup = CleanupWindow(window, client);
+      ActivationSnapshot activationSnapshot =
+          SnapshotActivationAfterRetry(app, window, client, originalPolicy,
+                                       probeFrameOnScreen);
+      bool retentionFailed =
+          ActivationRetentionFailed(activationSnapshot);
+      std::string retentionDetail =
+          retentionFailed
+              ? ActivationRetentionFailureDetail(
+                    activationSnapshot,
+                    "AppKit key-window activation or NSTextInputContext "
+                    "retention failed before input-source enumeration")
+              : "";
+      WindowCleanup windowCleanup =
+          CleanupWindow(window, client, app, originalPolicy);
       moui_macos_ime_native_dispose(bridgeHandle);
       uint8_t detachedBuffer[512] = {};
       int32_t detachedStatus = moui_macos_ime_native_reason(
@@ -1970,17 +2856,21 @@ int main(int argc, const char* argv[]) {
                            bridgeDisposedVerified, true, true)) {
         return EmitFailed(
             reportPath, "cleanup",
-            "window, input context, bridge, or responder cleanup could not "
-            "be verified after input-source enumeration returned no keyboard "
-            "sources",
+            "window, input context, activation policy, monitor, or bridge "
+            "cleanup could not be verified after input-source enumeration "
+            "returned no keyboard sources",
             cleanupJson);
+      }
+      if (retentionFailed) {
+        return EmitFailed(reportPath, "runtime", retentionDetail, cleanupJson);
       }
       std::string skipEvidence = SkipEvidenceJson(
           true, kEnumerationMethod,
           "TIS input source enumeration returned no keyboard input sources "
           "on this macOS runner",
           haveCurrentBefore ? &currentBefore : nullptr, enumerated, {}, {},
-          {}, nullptr, {}, CountCallbacks(client), cleanupJson);
+          {}, nullptr, {}, CountCallbacks(client),
+          activationSnapshot.json, cleanupJson);
       return EmitSkipped(
           reportPath, "input-source-enumeration",
           "TIS input source enumeration returned no keyboard input sources "
@@ -1995,7 +2885,20 @@ int main(int argc, const char* argv[]) {
       }
     }
     if (candidates.empty()) {
-      WindowCleanup windowCleanup = CleanupWindow(window, client);
+      ActivationSnapshot activationSnapshot =
+          SnapshotActivationAfterRetry(app, window, client, originalPolicy,
+                                       probeFrameOnScreen);
+      bool retentionFailed =
+          ActivationRetentionFailed(activationSnapshot);
+      std::string retentionDetail =
+          retentionFailed
+              ? ActivationRetentionFailureDetail(
+                    activationSnapshot,
+                    "AppKit key-window activation or NSTextInputContext "
+                    "retention failed before composition-candidate selection")
+              : "";
+      WindowCleanup windowCleanup =
+          CleanupWindow(window, client, app, originalPolicy);
       moui_macos_ime_native_dispose(bridgeHandle);
       uint8_t detachedBuffer[512] = {};
       int32_t detachedStatus = moui_macos_ime_native_reason(
@@ -2013,9 +2916,13 @@ int main(int argc, const char* argv[]) {
                            true, true)) {
         return EmitFailed(
             reportPath, "cleanup",
-            "window, input context, bridge, or responder cleanup could not "
-            "be verified after no composition-capable input source was found",
+            "window, input context, activation policy, monitor, or bridge "
+            "cleanup could not be verified after no composition-capable "
+            "input source was found",
             cleanupJson);
+      }
+      if (retentionFailed) {
+        return EmitFailed(reportPath, "runtime", retentionDetail, cleanupJson);
       }
       std::string reasonDetail =
           "no composition-capable macOS TIS input source (Japanese "
@@ -2027,34 +2934,50 @@ int main(int argc, const char* argv[]) {
           true, kEnumerationMethod, reasonDetail,
           haveCurrentBefore ? &currentBefore : nullptr, enumerated,
           candidates, {}, {}, nullptr, {}, CountCallbacks(client),
-          cleanupJson);
+          activationSnapshot.json, cleanupJson);
       return EmitSkipped(reportPath, "input-source", reasonDetail,
                          skipEvidence);
     }
 
-    const SourceDescriptor* selectedDescriptor = nullptr;
-    CandidateKind selectedKind = CandidateKind::None;
-    for (const SourceDescriptor& candidate : candidates) {
-      if (DetectCandidate(candidate) == CandidateKind::Japanese) {
-        selectedDescriptor = &candidate;
-        selectedKind = CandidateKind::Japanese;
+    std::vector<SourceDescriptor> selectionPlan =
+        OrderSelectionCandidates(candidates);
+    std::vector<SelectionAttempt> selectionAttempts;
+    std::vector<std::string> probeEnabledSources;
+    SelectionResult successfulSelection;
+    bool selectionSucceeded = false;
+    for (const SourceDescriptor& candidate : selectionPlan) {
+      SelectionResult selection =
+          SelectCandidate(candidate, DetectCandidate(candidate));
+      selectionAttempts.push_back(selection.attempt);
+      for (const std::string& sourceId : selection.enabledByProbe) {
+        AppendUniqueSource(&probeEnabledSources, sourceId);
+      }
+      if (selection.ok) {
+        successfulSelection = selection;
+        selectionSucceeded = true;
         break;
       }
     }
-    if (selectedDescriptor == nullptr) {
-      selectedDescriptor = &candidates.front();
-      selectedKind = DetectCandidate(*selectedDescriptor);
-    }
-
-    SelectionResult selection = SelectCandidate(*selectedDescriptor,
-                                                selectedKind);
-    if (!selection.ok) {
+    if (!selectionSucceeded) {
+      ActivationSnapshot activationSnapshot =
+          SnapshotActivationAfterRetry(app, window, client, originalPolicy,
+                                       probeFrameOnScreen);
+      bool retentionFailed =
+          ActivationRetentionFailed(activationSnapshot);
+      std::string retentionDetail =
+          retentionFailed
+              ? ActivationRetentionFailureDetail(
+                    activationSnapshot,
+                    "AppKit key-window activation or NSTextInputContext "
+                    "retention failed during composition-source selection")
+              : "";
       SourceFinish finish =
           haveCurrentBefore
-              ? FinishSourceState(currentBefore, selection.enabledByProbe)
+              ? FinishSourceState(currentBefore, probeEnabledSources)
               : FinishSourceState(SourceDescriptor{},
-                                  selection.enabledByProbe);
-      WindowCleanup windowCleanup = CleanupWindow(window, client);
+                                  probeEnabledSources);
+      WindowCleanup windowCleanup =
+          CleanupWindow(window, client, app, originalPolicy);
       moui_macos_ime_native_dispose(bridgeHandle);
       uint8_t detachedBuffer[512] = {};
       int32_t detachedStatus = moui_macos_ime_native_reason(
@@ -2069,32 +2992,31 @@ int main(int argc, const char* argv[]) {
           CleanupJson(windowCleanup, finish, bridgeDisposedVerified,
                       sourceRestored, sourceRestoreVerified);
       std::string reasonDetail =
-          "none could be selected: composition-capable macOS TIS input "
-          "source " +
-          selectedDescriptor->sourceId +
-          " was present but selection or verification failed on this macOS "
-          "runner";
+          SelectionFailureDetail(selectionAttempts);
       std::string skipEvidence = SkipEvidenceJson(
           true, kEnumerationMethod, reasonDetail,
           haveCurrentBefore ? &currentBefore : nullptr, enumerated,
-          candidates, {selection.attempt}, finish.enableRestores, nullptr,
-          {}, CountCallbacks(client), cleanupJson);
+          candidates, selectionAttempts, finish.enableRestores, nullptr,
+          {}, CountCallbacks(client), activationSnapshot.json, cleanupJson);
       if (!CleanupComplete(windowCleanup, finish, bridgeDisposedVerified,
                            sourceRestored, sourceRestoreVerified) ||
           !haveCurrentBefore) {
         return EmitFailed(
             reportPath, "cleanup",
-            "input source restore or cleanup could not be verified after "
-            "selection failure",
+            "input source restore or activation/cleanup could not be "
+            "verified after selection failure",
             cleanupJson);
+      }
+      if (retentionFailed) {
+        return EmitFailed(reportPath, "runtime", retentionDetail, cleanupJson);
       }
       return EmitSkipped(reportPath, "input-source", reasonDetail,
                          skipEvidence);
     }
 
-    SourceDescriptor selected = selection.selected;
+    SourceDescriptor selected = successfulSelection.selected;
+    CandidateKind selectedKind = successfulSelection.kind;
     selected.selected = true;
-    std::vector<SelectionAttempt> selectionAttempts{selection.attempt};
 
     std::vector<KeySpec> keys;
     if (selectedKind == CandidateKind::Japanese) {
@@ -2111,6 +3033,7 @@ int main(int argc, const char* argv[]) {
     std::string failedCharacter;
     int32_t failedKeyCode = 0;
     for (size_t index = 0; index < keys.size(); ++index) {
+      (void)PumpActivationUntilReadyOrBudget();
       const KeySpec& spec = keys[index];
       KeyAttempt attempt;
       attempt.sequenceIndex = static_cast<int32_t>(index);
@@ -2152,10 +3075,11 @@ int main(int argc, const char* argv[]) {
     if (client.bridgeMappingFailed) {
       SourceFinish finish =
           haveCurrentBefore
-              ? FinishSourceState(currentBefore, selection.enabledByProbe)
+              ? FinishSourceState(currentBefore, probeEnabledSources)
               : FinishSourceState(SourceDescriptor{},
-                                  selection.enabledByProbe);
-      WindowCleanup windowCleanup = CleanupWindow(window, client);
+                                  probeEnabledSources);
+      WindowCleanup windowCleanup =
+          CleanupWindow(window, client, app, originalPolicy);
       moui_macos_ime_native_dispose(bridgeHandle);
       uint8_t detachedBuffer[512] = {};
       int32_t detachedStatus = moui_macos_ime_native_reason(
@@ -2176,12 +3100,25 @@ int main(int argc, const char* argv[]) {
     }
 
     if (deliveryFailed) {
+      ActivationSnapshot activationSnapshot =
+          SnapshotActivationAfterRetry(app, window, client, originalPolicy,
+                                       probeFrameOnScreen);
+      bool retentionFailed =
+          ActivationRetentionFailed(activationSnapshot);
+      std::string retentionDetail =
+          retentionFailed
+              ? ActivationRetentionFailureDetail(
+                    activationSnapshot,
+                    "AppKit key-window activation or NSTextInputContext "
+                    "retention failed during synthetic keyDown delivery")
+              : "";
       SourceFinish finish =
           haveCurrentBefore
-              ? FinishSourceState(currentBefore, selection.enabledByProbe)
+              ? FinishSourceState(currentBefore, probeEnabledSources)
               : FinishSourceState(SourceDescriptor{},
-                                  selection.enabledByProbe);
-      WindowCleanup windowCleanup = CleanupWindow(window, client);
+                                  probeEnabledSources);
+      WindowCleanup windowCleanup =
+          CleanupWindow(window, client, app, originalPolicy);
       moui_macos_ime_native_dispose(bridgeHandle);
       uint8_t detachedBuffer[512] = {};
       int32_t detachedStatus = moui_macos_ime_native_reason(
@@ -2203,15 +3140,19 @@ int main(int argc, const char* argv[]) {
           true, kEnumerationMethod, reasonDetail,
           haveCurrentBefore ? &currentBefore : nullptr, enumerated,
           candidates, selectionAttempts, finish.enableRestores, &selected,
-          keyAttempts, CountCallbacks(client), cleanupJson);
+          keyAttempts, CountCallbacks(client),
+          activationSnapshot.json, cleanupJson);
       if (!CleanupComplete(windowCleanup, finish, bridgeDisposedVerified,
                            finish.restored.verified,
                            finish.restored.verified)) {
         return EmitFailed(
             reportPath, "cleanup",
-            "input source restore or cleanup could not be verified after "
-            "key delivery failure",
+            "input source restore or activation/cleanup could not be "
+            "verified after key delivery failure",
             cleanupJson);
+      }
+      if (retentionFailed) {
+        return EmitFailed(reportPath, "runtime", retentionDetail, cleanupJson);
       }
       return EmitSkipped(reportPath, "key-delivery", reasonDetail,
                          skipEvidence);
@@ -2236,12 +3177,25 @@ int main(int argc, const char* argv[]) {
         entryFinal.text == boundedCommits.back()->entryAfter.text &&
         entryFinal.caret == boundedCommits.back()->entryAfter.caret;
     if (!compositionObserved) {
+      ActivationSnapshot activationSnapshot =
+          SnapshotActivationAfterRetry(app, window, client, originalPolicy,
+                                       probeFrameOnScreen);
+      bool retentionFailed =
+          ActivationRetentionFailed(activationSnapshot);
+      std::string retentionDetail =
+          retentionFailed
+              ? ActivationRetentionFailureDetail(
+                    activationSnapshot,
+                    "AppKit key-window activation or NSTextInputContext "
+                    "retention was lost before composition verification")
+              : "";
       SourceFinish finish =
           haveCurrentBefore
-              ? FinishSourceState(currentBefore, selection.enabledByProbe)
+              ? FinishSourceState(currentBefore, probeEnabledSources)
               : FinishSourceState(SourceDescriptor{},
-                                  selection.enabledByProbe);
-      WindowCleanup windowCleanup = CleanupWindow(window, client);
+                                  probeEnabledSources);
+      WindowCleanup windowCleanup =
+          CleanupWindow(window, client, app, originalPolicy);
       moui_macos_ime_native_dispose(bridgeHandle);
       uint8_t detachedBuffer[512] = {};
       int32_t detachedStatus = moui_macos_ime_native_reason(
@@ -2262,26 +3216,43 @@ int main(int argc, const char* argv[]) {
           true, kEnumerationMethod, reasonDetail,
           haveCurrentBefore ? &currentBefore : nullptr, enumerated,
           candidates, selectionAttempts, finish.enableRestores, &selected,
-          keyAttempts, CountCallbacks(client), cleanupJson);
+          keyAttempts, CountCallbacks(client),
+          activationSnapshot.json, cleanupJson);
       if (!CleanupComplete(windowCleanup, finish, bridgeDisposedVerified,
                            finish.restored.verified,
                            finish.restored.verified)) {
         return EmitFailed(
             reportPath, "cleanup",
-            "input source restore or cleanup could not be verified after "
-            "composition check",
+            "input source restore or activation/cleanup could not be "
+            "verified after composition check",
             cleanupJson);
+      }
+      if (retentionFailed) {
+        return EmitFailed(reportPath, "runtime", retentionDetail, cleanupJson);
       }
       return EmitSkipped(reportPath, "composition-unobserved", reasonDetail,
                          skipEvidence);
     }
 
+    ActivationSnapshot activationSnapshot =
+        SnapshotActivationAfterRetry(app, window, client, originalPolicy,
+                                     probeFrameOnScreen);
+    bool retentionFailed =
+        ActivationRetentionFailed(activationSnapshot);
+    std::string retentionDetail =
+        retentionFailed
+            ? ActivationRetentionFailureDetail(
+                  activationSnapshot,
+                  "AppKit key-window activation or NSTextInputContext "
+                  "retention failed after composition observation")
+            : "";
     SourceFinish finish =
         haveCurrentBefore
-            ? FinishSourceState(currentBefore, selection.enabledByProbe)
+            ? FinishSourceState(currentBefore, probeEnabledSources)
             : FinishSourceState(SourceDescriptor{},
-                                selection.enabledByProbe);
-    WindowCleanup windowCleanup = CleanupWindow(window, client);
+                                probeEnabledSources);
+    WindowCleanup windowCleanup =
+        CleanupWindow(window, client, app, originalPolicy);
     moui_macos_ime_native_dispose(bridgeHandle);
     uint8_t detachedBuffer[512] = {};
     int32_t detachedStatus = moui_macos_ime_native_reason(
@@ -2299,8 +3270,8 @@ int main(int argc, const char* argv[]) {
                          sourceRestored, sourceRestoreVerified)) {
       return EmitFailed(
           reportPath, "cleanup",
-          "window, input context, bridge, or input source cleanup could "
-          "not be verified after composition",
+          "window, input context, activation policy, monitor, bridge, or "
+          "input source cleanup could not be verified after composition",
           cleanupJson);
     }
     if (!bridgeDisposedVerified) {
@@ -2309,6 +3280,9 @@ int main(int argc, const char* argv[]) {
           "Sun macOS IME bridge handle was not verified detached after "
           "dispose",
           cleanupJson);
+    }
+    if (retentionFailed) {
+      return EmitFailed(reportPath, "runtime", retentionDetail, cleanupJson);
     }
 
     std::string observation =
@@ -2324,21 +3298,14 @@ int main(int argc, const char* argv[]) {
         ",\"selectionAttempts\":" +
         SelectionAttemptsJson(selectionAttempts) +
         ",\"selected\":" + SourceDescriptorJson(selected) +
-        ",\"selectedVerified\":true,\"restored\":" +
+        ",\"selectedVerified\":" +
+        BoolJson(successfulSelection.attempt.selectedVerified) +
+        ",\"restored\":" +
         RestoreSummaryJson(finish.restored) +
         ",\"enableRestores\":" + EnableRestoresJson(finish.enableRestores) +
         "},\"inputDelivery\":{\"clientClass\":\"" +
         JsonEscape(kClientClass) +
-        "\",\"windowConfigured\":true,\"windowOffscreen\":true,"
-        "\"windowAlphaZero\":true,\"windowVisible\":" +
-        BoolJson(windowVisible) + ",\"windowKey\":" + BoolJson(windowKey) +
-        ",\"keyWindowMatches\":" + BoolJson(keyWindowMatches) +
-        ",\"firstResponderMatches\":" +
-        BoolJson(firstResponderMatches) +
-        ",\"inputContextActivated\":" +
-        BoolJson(inputContextActivated) +
-        ",\"inputContextCurrentMatches\":" +
-        BoolJson(inputContextCurrentMatches) +
+        "\",\"activation\":" + activationSnapshot.json +
         ",\"method\":\"" + JsonEscape(kDeliveryMethod) +
         "\",\"events\":" + DeliveryEventsJson(deliveryEvents) +
         "},\"bridge\":{\"apiProbeCode\":1,\"apiProbeStatus\":\"available\","

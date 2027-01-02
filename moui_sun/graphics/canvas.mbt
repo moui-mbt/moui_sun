@@ -30,6 +30,10 @@ pub struct Canvas {
   sample_outer_hi : FixedArray[Double]
   sample_hole_lo : FixedArray[Double]
   sample_hole_hi : FixedArray[Double]
+  /// Bounded per-frame LRU of immutable operation-keyed coverage snapshots.
+  coverage_memo_entries : Array[SunCoverageMemoEntry]
+  mut coverage_memo_counters : SunCoverageMemoCounters
+  mut coverage_memo_enabled : Bool
 }
 
 ///|
@@ -66,6 +70,39 @@ pub fn Canvas::new(width : Int32, height : Int32) -> Canvas {
     sample_outer_hi: FixedArray::make(steps, 0.0),
     sample_hole_lo: FixedArray::make(steps, 0.0),
     sample_hole_hi: FixedArray::make(steps, 0.0),
+    coverage_memo_entries: [],
+    coverage_memo_counters: {
+      paint_calls: 0,
+      total_rows: 0,
+      straight_rows: 0,
+      sampled_rows: 0,
+      sampled_hole_rows: 0,
+      clip_collapsed_rows: 0,
+      cache_hits: 0,
+      cache_misses: 0,
+      cache_evictions: 0,
+      cache_rejections: 0,
+      cache_bytes: 0,
+      span_at_calls: 0,
+      span_at_saved: 0,
+      sqrt_calls: 0,
+      sqrt_saved: 0,
+      accumulation_span_calls: 0,
+      accumulation_writes: 0,
+      accumulation_span_saved: 0,
+      accumulation_writes_saved: 0,
+      snapshot_accumulation_span_calls: 0,
+      snapshot_accumulation_writes: 0,
+      fringe_row_calls: 0,
+      fringe_pixels: 0,
+      lookup_hash_calls: 0,
+      key_comparisons: 0,
+      key_build_calls: 0,
+      hash_calls: 0,
+      reconstruction_checks: 0,
+      snapshot_builds: 0,
+    },
+    coverage_memo_enabled: true,
   }
 }
 
@@ -122,12 +159,63 @@ pub fn Canvas::reset_for_frame(self : Canvas) -> Unit {
   self.damage_clip = None
   self.state_stack.clear()
   self.dirty_region.clear()
+  self.coverage_memo_entries.clear()
+  self.coverage_memo_counters = {
+    paint_calls: 0,
+    total_rows: 0,
+    straight_rows: 0,
+    sampled_rows: 0,
+    sampled_hole_rows: 0,
+    clip_collapsed_rows: 0,
+    cache_hits: 0,
+    cache_misses: 0,
+    cache_evictions: 0,
+    cache_rejections: 0,
+    cache_bytes: 0,
+    span_at_calls: 0,
+    span_at_saved: 0,
+    sqrt_calls: 0,
+    sqrt_saved: 0,
+    accumulation_span_calls: 0,
+    accumulation_writes: 0,
+    accumulation_span_saved: 0,
+    accumulation_writes_saved: 0,
+    snapshot_accumulation_span_calls: 0,
+    snapshot_accumulation_writes: 0,
+    fringe_row_calls: 0,
+    fringe_pixels: 0,
+    lookup_hash_calls: 0,
+    key_comparisons: 0,
+    key_build_calls: 0,
+    hash_calls: 0,
+    reconstruction_checks: 0,
+    snapshot_builds: 0,
+  }
 }
 
 ///|
 /// Get the accumulated dirty region for incremental rendering.
 pub fn Canvas::get_dirty_region(self : Canvas) -> DirtyRegion {
   self.dirty_region
+}
+
+///|
+/// Enable or disable operation-keyed sampled-row coverage memoization.
+///
+/// Disabling routes rounded fill and stroke coverage through the unchanged
+/// MoonBit path and clears cached snapshots so re-enabling cannot reuse stale
+/// geometry. Enabled is the default.
+pub fn Canvas::set_coverage_memo_enabled(self : Canvas, enabled : Bool) -> Unit {
+  if self.coverage_memo_enabled != enabled {
+    self.sun_coverage_memo_clear()
+  }
+  self.coverage_memo_enabled = enabled
+}
+
+///|
+/// Return whether operation-keyed sampled-row coverage memoization is enabled.
+pub fn Canvas::is_coverage_memo_enabled(self : Canvas) -> Bool {
+  self.coverage_memo_enabled
 }
 
 ///|
@@ -139,18 +227,21 @@ pub fn Canvas::clear_dirty_region(self : Canvas) -> Unit {
 ///|
 /// Set the current transform
 pub fn Canvas::set_transform(self : Canvas, transform : Transform) -> Unit {
+  self.sun_coverage_memo_clear()
   self.transform = transform
 }
 
 ///|
 /// Reset the current transform to identity.
 pub fn Canvas::reset_transform(self : Canvas) -> Unit {
+  self.sun_coverage_memo_clear()
   self.transform = Transform::identity()
 }
 
 ///|
 /// Concatenate a transform onto the current transform.
 pub fn Canvas::concat_transform(self : Canvas, transform : Transform) -> Unit {
+  self.sun_coverage_memo_clear()
   self.transform = self.transform.multiply(transform)
 }
 
@@ -181,6 +272,7 @@ pub fn Canvas::get_transform(self : Canvas) -> Transform {
 ///|
 /// Save the current transform and clip state.
 pub fn Canvas::save(self : Canvas) -> Unit {
+  self.sun_coverage_memo_clear()
   self.state_stack.push({
     transform: self.transform,
     clip_rect: self.clip_rect,
@@ -194,6 +286,7 @@ pub fn Canvas::restore(self : Canvas) -> Bool {
   let state = self.state_stack.remove(self.state_stack.length() - 1)
   self.transform = state.transform
   self.clip_rect = state.clip_rect
+  self.sun_coverage_memo_clear()
   true
 }
 
@@ -206,6 +299,7 @@ pub fn Canvas::get_save_count(self : Canvas) -> Int32 {
 ///|
 /// Set the current clip rectangle in device coordinates.
 pub fn Canvas::set_clip_rect(self : Canvas, rect : Rect) -> Unit {
+  self.sun_coverage_memo_clear()
   if !rect.is_empty() {
     self.clip_rect = Some(rect)
   } else {
@@ -216,6 +310,7 @@ pub fn Canvas::set_clip_rect(self : Canvas, rect : Rect) -> Unit {
 ///|
 /// Intersect the current clip rectangle with a new device-space rectangle.
 pub fn Canvas::intersect_clip_rect(self : Canvas, rect : Rect) -> Unit {
+  self.sun_coverage_memo_clear()
   guard !rect.is_empty() else {
     self.clip_rect = Some(Rect::new(x=0.0, y=0.0, width=0.0, height=0.0))
     return
@@ -234,6 +329,7 @@ pub fn Canvas::intersect_clip_rect(self : Canvas, rect : Rect) -> Unit {
 ///|
 /// Clear the current clip rectangle.
 pub fn Canvas::clear_clip(self : Canvas) -> Unit {
+  self.sun_coverage_memo_clear()
   self.clip_rect = None
 }
 
@@ -251,6 +347,7 @@ pub fn Canvas::get_clip_rect(self : Canvas) -> Rect? {
 /// The composite back to the surface intersects the damage clip at raster
 /// time. Call `clear_damage_clip` before rendering a full-surface frame.
 pub fn Canvas::set_damage_clip(self : Canvas, rect : Rect) -> Unit {
+  self.sun_coverage_memo_clear()
   if !rect.is_empty() {
     self.damage_clip = Some(rect)
   } else {
@@ -261,6 +358,7 @@ pub fn Canvas::set_damage_clip(self : Canvas, rect : Rect) -> Unit {
 ///|
 /// Remove the frame-level damage clip.
 pub fn Canvas::clear_damage_clip(self : Canvas) -> Unit {
+  self.sun_coverage_memo_clear()
   self.damage_clip = None
 }
 

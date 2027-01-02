@@ -1,0 +1,533 @@
+{
+  "schemaVersion": 1,
+  "kind": "moui-sun-accessibility-atspi-roundtrip",
+  "status": "passed",
+  "evidenceBoundary": "xvfb-private-dbus-atspi2-round-trip-and-event-delivery-not-physical-desktop-not-screen-reader-certification",
+  "generatedAt": "2027-01-01T00:44:33.141Z",
+  "runId": "run-2",
+  "stage": null,
+  "reason": "observed AT-SPI2 query, button click action, label accessible name/text change, and live delivered accessibility events from a separate client process",
+  "command": "xvfb-run -a -s '-screen 0 640x480x24' dbus-run-session -- python3 scripts/accessibility-atspi/roundtrip.py --result <session-result.json>",
+  "environment": {
+    "platform": "linux",
+    "xvfb": {
+      "wrapper": "xvfb-run -a -s '-screen 0 640x480x24'",
+      "display": ":179",
+      "screen": "640x480x24",
+      "version": "2:21.1.12-1ubuntu1.9",
+      "private": true
+    },
+    "dbus": {
+      "wrapper": "dbus-run-session",
+      "version": "1.14.10",
+      "sessionBusAddress": "unix:path=/tmp/dbus-5lcbPBk2So,guid=5b357b2eb0e35e4e0f5e49f66b36f6f2",
+      "sessionBusPrivate": true,
+      "parentSessionBusAddress": "unix:path=/run/user/1000/bus",
+      "childSessionBusAddressDiffersFromParent": true,
+      "accessibilityBusAddress": "unix:path=/tmp/moui-atspi-riKarm/at-spi/bus_179,guid=b7fa73b229ca428c6372fce56b36f6f3",
+      "accessibilityBusAddressKind": "unix:path",
+      "accessibilityBusAddressUnderPrivateRuntimeDir": true,
+      "getAddressMethod": "org.a11y.Bus.GetAddress",
+      "registryActive": true
+    },
+    "runtime": {
+      "privateRuntimeDir": "/tmp/moui-atspi-riKarm",
+      "removedAfterRun": true,
+      "leftoverPidsAfterExit": []
+    },
+    "processes": {
+      "appPid": 3261310,
+      "clientPid": 3261327,
+      "separateProcesses": true,
+      "appStartedBeforeClient": true
+    },
+    "cleanup": {
+      "complete": true,
+      "killedPids": [
+        3261310,
+        3261312,
+        3261319,
+        3261323
+      ]
+    }
+  },
+  "observation": {
+    "versions": {
+      "app": {
+        "atspiVersion": "2.52.0",
+        "giVersion": "3.48.2",
+        "gtkVersion": "3.24.41",
+        "process": "app.py",
+        "pythonVersion": "3.12.3",
+        "toolkitName": "gtk",
+        "toolkitVersion": "3.24.41"
+      },
+      "client": {
+        "atspiVersion": "2.52.0",
+        "giVersion": "3.48.2",
+        "process": "client.py",
+        "pythonVersion": "3.12.3",
+        "toolkitName": "gtk",
+        "toolkitVersion": "3.24.41"
+      }
+    },
+    "environment": {
+      "xvfb": {
+        "wrapper": "xvfb-run -a -s '-screen 0 640x480x24'",
+        "version": "2:21.1.12-1ubuntu1.9",
+        "screen": "640x480x24",
+        "private": true
+      },
+      "dbus": {
+        "wrapper": "dbus-run-session",
+        "version": "1.14.10",
+        "sessionBusPrivate": true,
+        "accessibilityBusAddressKind": "unix:path",
+        "accessibilityBusAddressUnderPrivateRuntimeDir": true,
+        "getAddressMethod": "org.a11y.Bus.GetAddress",
+        "registryActive": true
+      },
+      "cleanupComplete": true
+    },
+    "processSeparation": {
+      "appProcess": "app.py",
+      "appStartedBeforeClient": true,
+      "appUsesGtk3": true,
+      "clientProcess": "client.py",
+      "clientUsesAtspi2Client": true,
+      "separateProcesses": true
+    },
+    "discovery": {
+      "applicationName": "MoUI Sun AT-SPI Probe",
+      "desktopApplicationCount": 1,
+      "matchedApplicationIndex": 0,
+      "matchedFrameIndex": 0,
+      "toolkitName": "gtk",
+      "toolkitVersion": "3.24.41",
+      "windowTitle": "MoUI Sun AT-SPI Probe"
+    },
+    "tree": {
+      "after": [
+        {
+          "actions": [],
+          "bounds": [
+            0,
+            0,
+            360,
+            140
+          ],
+          "depth": 0,
+          "interfaces": [
+            "Accessible",
+            "Collection",
+            "Component"
+          ],
+          "name": "MoUI Sun AT-SPI Probe",
+          "path": "0",
+          "roleId": "frame",
+          "roleName": "frame",
+          "states": [
+            "enabled",
+            "sensitive",
+            "visible",
+            "showing"
+          ],
+          "text": null
+        },
+        {
+          "actions": [],
+          "bounds": [
+            0,
+            0,
+            360,
+            140
+          ],
+          "depth": 1,
+          "interfaces": [
+            "Accessible",
+            "Collection",
+            "Component"
+          ],
+          "name": "",
+          "path": "0/0",
+          "roleId": "filler",
+          "roleName": "filler",
+          "states": [
+            "enabled",
+            "sensitive",
+            "visible",
+            "showing"
+          ],
+          "text": null
+        },
+        {
+          "actions": [
+            {
+              "description": "Clicks the button",
+              "index": 0,
+              "keyBinding": "",
+              "name": "click"
+            }
+          ],
+          "bounds": [
+            0,
+            0,
+            360,
+            34
+          ],
+          "depth": 2,
+          "interfaces": [
+            "Accessible",
+            "Action",
+            "Collection",
+            "Component",
+            "Image"
+          ],
+          "name": "Activate probe",
+          "path": "0/0/0",
+          "roleId": "push-button",
+          "roleName": "push button",
+          "states": [
+            "enabled",
+            "sensitive",
+            "visible",
+            "showing",
+            "focusable"
+          ],
+          "text": null
+        },
+        {
+          "actions": [],
+          "bounds": [
+            0,
+            42,
+            360,
+            17
+          ],
+          "depth": 2,
+          "interfaces": [
+            "Accessible",
+            "Collection",
+            "Component",
+            "Hypertext",
+            "Text"
+          ],
+          "name": "Probe status: activated",
+          "path": "0/0/1",
+          "roleId": "label",
+          "roleName": "label",
+          "states": [
+            "enabled",
+            "sensitive",
+            "visible",
+            "showing"
+          ],
+          "text": "Probe status: activated"
+        }
+      ],
+      "before": [
+        {
+          "actions": [],
+          "bounds": [
+            0,
+            0,
+            360,
+            140
+          ],
+          "depth": 0,
+          "interfaces": [
+            "Accessible",
+            "Collection",
+            "Component"
+          ],
+          "name": "MoUI Sun AT-SPI Probe",
+          "path": "0",
+          "roleId": "frame",
+          "roleName": "frame",
+          "states": [
+            "enabled",
+            "sensitive",
+            "visible",
+            "showing"
+          ],
+          "text": null
+        },
+        {
+          "actions": [],
+          "bounds": [
+            0,
+            0,
+            360,
+            140
+          ],
+          "depth": 1,
+          "interfaces": [
+            "Accessible",
+            "Collection",
+            "Component"
+          ],
+          "name": "",
+          "path": "0/0",
+          "roleId": "filler",
+          "roleName": "filler",
+          "states": [
+            "enabled",
+            "sensitive",
+            "visible",
+            "showing"
+          ],
+          "text": null
+        },
+        {
+          "actions": [
+            {
+              "description": "Clicks the button",
+              "index": 0,
+              "keyBinding": "",
+              "name": "click"
+            }
+          ],
+          "bounds": [
+            0,
+            0,
+            360,
+            34
+          ],
+          "depth": 2,
+          "interfaces": [
+            "Accessible",
+            "Action",
+            "Collection",
+            "Component",
+            "Image"
+          ],
+          "name": "Activate probe",
+          "path": "0/0/0",
+          "roleId": "push-button",
+          "roleName": "push button",
+          "states": [
+            "enabled",
+            "sensitive",
+            "visible",
+            "showing",
+            "focusable"
+          ],
+          "text": null
+        },
+        {
+          "actions": [],
+          "bounds": [
+            0,
+            42,
+            360,
+            17
+          ],
+          "depth": 2,
+          "interfaces": [
+            "Accessible",
+            "Collection",
+            "Component",
+            "Hypertext",
+            "Text"
+          ],
+          "name": "Probe status: idle",
+          "path": "0/0/1",
+          "roleId": "label",
+          "roleName": "label",
+          "states": [
+            "enabled",
+            "sensitive",
+            "visible",
+            "showing"
+          ],
+          "text": "Probe status: idle"
+        }
+      ]
+    },
+    "buttonAction": {
+      "actionCount": 1,
+      "actionDescription": "Clicks the button",
+      "actionIndex": 0,
+      "actionKeyBinding": "",
+      "actionName": "click",
+      "availableActions": [
+        {
+          "description": "Clicks the button",
+          "index": 0,
+          "keyBinding": "",
+          "name": "click"
+        }
+      ],
+      "buttonPath": "0/0/0",
+      "clientProcessSeparateFromApp": true,
+      "interface": "Action",
+      "invoked": true,
+      "returned": true
+    },
+    "stateChange": {
+      "buttonStatesAfter": [
+        "enabled",
+        "sensitive",
+        "visible",
+        "showing",
+        "focusable"
+      ],
+      "buttonStatesBefore": [
+        "enabled",
+        "sensitive",
+        "visible",
+        "showing",
+        "focusable"
+      ],
+      "changed": true,
+      "labelNameAfter": "Probe status: activated",
+      "labelNameBefore": "Probe status: idle",
+      "labelPath": "0/0/1",
+      "labelStatesAfter": [
+        "enabled",
+        "sensitive",
+        "visible",
+        "showing"
+      ],
+      "labelStatesBefore": [
+        "enabled",
+        "sensitive",
+        "visible",
+        "showing"
+      ],
+      "labelTextAfter": "Probe status: activated",
+      "labelTextBefore": "Probe status: idle",
+      "nameChanged": true,
+      "observed": true,
+      "textChanged": true
+    },
+    "events": [
+      {
+        "detail": "accessible-name",
+        "eventType": "object:property-change:accessible-name",
+        "payload": {
+          "accessibleName": "Probe status: activated",
+          "accessibleText": "Probe status: activated",
+          "changeKind": "accessible-name",
+          "length": null,
+          "offset": null,
+          "value": "Probe status: activated"
+        },
+        "propertyName": "accessible-name",
+        "source": {
+          "accessibleRoot": "0",
+          "roleId": "label",
+          "scope": "probe-label",
+          "treePath": "0/0/1"
+        },
+        "type": "object:property-change"
+      },
+      {
+        "detail": "delete",
+        "eventType": "object:text-changed:delete",
+        "payload": {
+          "accessibleName": "Probe status: activated",
+          "accessibleText": "Probe status: activated",
+          "changeKind": "delete",
+          "length": 18,
+          "offset": 0,
+          "value": "Probe status: idle"
+        },
+        "propertyName": null,
+        "source": {
+          "accessibleRoot": "0",
+          "roleId": "label",
+          "scope": "probe-label",
+          "treePath": "0/0/1"
+        },
+        "type": "object:text-changed"
+      },
+      {
+        "detail": "insert",
+        "eventType": "object:text-changed:insert",
+        "payload": {
+          "accessibleName": "Probe status: activated",
+          "accessibleText": "Probe status: activated",
+          "changeKind": "insert",
+          "length": 23,
+          "offset": 0,
+          "value": "Probe status: activated"
+        },
+        "propertyName": null,
+        "source": {
+          "accessibleRoot": "0",
+          "roleId": "label",
+          "scope": "probe-label",
+          "treePath": "0/0/1"
+        },
+        "type": "object:text-changed"
+      }
+    ],
+    "unrelatedEvents": [],
+    "eventListener": {
+      "allRequiredRegistrationsAccepted": true,
+      "callbackErrorCount": 0,
+      "gateEventCount": 2,
+      "gateSatisfied": true,
+      "implementation": "Atspi.EventListener.new(callback)+register(eventType)",
+      "listenerBus": "atspi2-accessibility-bus-from-org.a11y.Bus.GetAddress",
+      "listenerBusVerified": true,
+      "matchingEventTypes": [
+        "object:property-change:accessible-name",
+        "object:text-changed:insert"
+      ],
+      "pollingInferenceUsed": false,
+      "rawEventCount": 3,
+      "registeredBeforeAction": true,
+      "registrationStatus": [
+        {
+          "eventType": "object:property-change:accessible-name",
+          "registered": true
+        },
+        {
+          "eventType": "object:state-changed",
+          "registered": true
+        },
+        {
+          "eventType": "object:text-changed",
+          "registered": true
+        }
+      ],
+      "requiredEventTypes": [
+        "object:property-change:accessible-name",
+        "object:text-changed"
+      ],
+      "scopedEventCount": 3,
+      "unrelatedEventCount": 0
+    },
+    "eventObservationUsed": true,
+    "flags": {
+      "platformAccessibilityRoundtripObserved": true,
+      "deliveredAccessibilityEventsObserved": true,
+      "screenReaderCertified": false,
+      "screenReaderInteractionObserved": false,
+      "dedicatedAccessibilityInspectorAppObserved": false,
+      "physicalDesktopL3Observed": false,
+      "mobileBridgeObserved": false,
+      "macosWindowsRuntimeRoundTripObserved": false,
+      "timingClaimed": false,
+      "gatePassClaimed": false,
+      "superiorityClaimed": false
+    }
+  },
+  "checksumAlgorithm": "fnv1a64",
+  "checksum": "8419143321331506454",
+  "claims": {
+    "platformAccessibilityRoundtripObserved": true,
+    "deliveredAccessibilityEventsObserved": true,
+    "screenReaderCertified": false,
+    "screenReaderInteractionObserved": false,
+    "dedicatedAccessibilityInspectorAppObserved": false,
+    "physicalDesktopL3Observed": false,
+    "mobileBridgeObserved": false,
+    "macosWindowsRuntimeRoundTripObserved": false,
+    "timingClaimed": false,
+    "gatePassClaimed": false,
+    "superiorityClaimed": false
+  }
+}

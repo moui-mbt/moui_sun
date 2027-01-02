@@ -19,10 +19,29 @@ import {
   DISCOVERY_KEYS,
   EVIDENCE_BOUNDARY,
   ENVIRONMENT_KEYS,
+  EVENT_GATE_TYPES,
+  EVENT_KEY_KEYS,
+  EVENT_LISTENER_BUS,
+  EVENT_LISTENER_IMPLEMENTATION,
+  EVENT_LISTENER_KEYS,
+  EVENT_PAYLOAD_KEYS,
+  EVENT_PROPERTY_NAMES,
+  EVENT_REGISTRATION_KEYS,
+  EVENT_REGISTRATION_TYPES,
+  EVENT_SOURCE_KEYS,
+  EVENT_SOURCE_SCOPES,
+  EVENT_STATE_DETAILS,
+  EVENT_TEXT_CHANGE_DETAILS,
+  EVENT_TYPES,
   FLAG_KEYS,
   GET_ADDRESS_METHOD,
   LABEL_TEXT_AFTER,
   LABEL_TEXT_BEFORE,
+  LEGACY_CLEAR_BOUNDARY_FLAGS,
+  LEGACY_CLAIM_KEYS,
+  LEGACY_EVIDENCE_BOUNDARY,
+  LEGACY_OBSERVATION_KEYS,
+  LEGACY_REQUIRED_BOUNDARY_FLAGS,
   NODE_KEYS,
   OBSERVATION_DBUS_KEYS,
   OBSERVATION_ENVIRONMENT_KEYS,
@@ -34,6 +53,7 @@ import {
   REPORT_KIND,
   REPORT_SCHEMA_VERSION,
   REQUIRED_BOUNDARY_FLAGS,
+  REQUIRED_EVENT_REGISTRATIONS,
   REQUIRED_STATES,
   RUNTIME_ENVIRONMENT_KEYS,
   SKIP_STAGES,
@@ -918,6 +938,373 @@ const validateStateChange = (stateChange, tree, errors) => {
   }
 };
 
+const isNormalizedEventValue = value =>
+  value === null ||
+  typeof value === "string" ||
+  typeof value === "boolean" ||
+  (typeof value === "number" && Number.isFinite(value));
+
+const eventGateQualifies = entry =>
+  isRecord(entry) &&
+  isRecord(entry.payload) &&
+  ((entry.type === "object:property-change" &&
+    entry.detail === "accessible-name" &&
+    entry.payload.value === LABEL_TEXT_AFTER &&
+    entry.payload.accessibleName === LABEL_TEXT_AFTER &&
+    entry.payload.accessibleText === LABEL_TEXT_AFTER) ||
+    (entry.type === "object:text-changed" &&
+      entry.detail === "insert" &&
+      entry.payload.value === LABEL_TEXT_AFTER &&
+      entry.payload.accessibleName === LABEL_TEXT_AFTER &&
+      entry.payload.accessibleText === LABEL_TEXT_AFTER &&
+      entry.payload.offset === 0 &&
+      entry.payload.length === LABEL_TEXT_AFTER.length));
+
+const validateEventEntry = (entry, path, errors, kind) => {
+  if (!exactKeys(entry, EVENT_KEY_KEYS, path, errors)) {
+    return null;
+  }
+  if (typeof entry.type !== "string" || !EVENT_TYPES.includes(entry.type)) {
+    errors.push(`${path}.type must be one of ${EVENT_TYPES.join(", ")}`);
+  }
+  if (!isNonEmptyString(entry.detail)) {
+    errors.push(`${path}.detail must be a non-empty string`);
+  }
+  if (typeof entry.eventType !== "string" || !isNonEmptyString(entry.eventType)) {
+    errors.push(`${path}.eventType must be a non-empty string`);
+  }
+  if (
+    typeof entry.type === "string" &&
+    EVENT_TYPES.includes(entry.type) &&
+    isNonEmptyString(entry.detail) &&
+    entry.eventType !== `${entry.type}:${entry.detail}`
+  ) {
+    errors.push(`${path}.eventType must equal type plus detail`);
+  }
+
+  if (entry.type === "object:property-change") {
+    if (
+      typeof entry.detail !== "string" ||
+      !EVENT_PROPERTY_NAMES.includes(entry.detail)
+    ) {
+      errors.push(`${path}.detail must be one of ${EVENT_PROPERTY_NAMES.join(", ")}`);
+    }
+    if (entry.propertyName !== entry.detail) {
+      errors.push(`${path}.propertyName must equal detail for property changes`);
+    }
+  } else if (entry.propertyName !== null) {
+    errors.push(`${path}.propertyName must be null for non-property events`);
+  }
+
+  if (
+    entry.type === "object:text-changed" &&
+    !EVENT_TEXT_CHANGE_DETAILS.includes(entry.detail)
+  ) {
+    errors.push(
+      `${path}.detail must be one of ${EVENT_TEXT_CHANGE_DETAILS.join(", ")}`,
+    );
+  }
+  if (
+    entry.type === "object:state-changed" &&
+    !EVENT_STATE_DETAILS.includes(entry.detail)
+  ) {
+    errors.push(`${path}.detail must be one of ${EVENT_STATE_DETAILS.join(", ")}`);
+  }
+
+  if (
+    !exactKeys(entry.source, EVENT_SOURCE_KEYS, `${path}.source`, errors) ||
+    !exactKeys(entry.payload, EVENT_PAYLOAD_KEYS, `${path}.payload`, errors)
+  ) {
+    return entry;
+  }
+  const source = entry.source;
+  const payload = entry.payload;
+  if (
+    typeof source.scope !== "string" ||
+    !EVENT_SOURCE_SCOPES.includes(source.scope)
+  ) {
+    errors.push(`${path}.source.scope must be one of ${EVENT_SOURCE_SCOPES.join(", ")}`);
+  }
+  if (
+    source.roleId !== null &&
+    !isNonEmptyString(source.roleId)
+  ) {
+    errors.push(`${path}.source.roleId must be null or a non-empty string`);
+  }
+  if (kind === "label") {
+    if (source.scope !== "probe-label") {
+      errors.push(`${path}.source.scope must be "probe-label" for delivered label events`);
+    }
+    if (source.accessibleRoot !== "0" || source.treePath !== "0/0/1") {
+      errors.push(`${path}.source must identify the observed label at 0/0/1`);
+    }
+    if (source.roleId !== "label") {
+      errors.push(`${path}.source.roleId must be "label"`);
+    }
+    if (
+      payload.accessibleName !== LABEL_TEXT_AFTER ||
+      payload.accessibleText !== LABEL_TEXT_AFTER
+    ) {
+      errors.push(`${path}.payload must match the post-action label name and text`);
+    }
+    if (entry.type === "object:property-change" && entry.detail === "accessible-name") {
+      if (payload.value !== LABEL_TEXT_AFTER) {
+        errors.push(`${path}.payload.value must equal the delivered accessible name`);
+      }
+    } else if (entry.type === "object:text-changed" && entry.detail === "insert") {
+      if (
+        payload.value !== LABEL_TEXT_AFTER ||
+        payload.offset !== 0 ||
+        payload.length !== LABEL_TEXT_AFTER.length
+      ) {
+        errors.push(`${path}.payload must match the delivered inserted label text`);
+      }
+    } else if (entry.type === "object:text-changed" && entry.detail === "delete") {
+      if (
+        payload.value !== LABEL_TEXT_BEFORE ||
+        payload.offset !== 0 ||
+        payload.length !== LABEL_TEXT_BEFORE.length
+      ) {
+        errors.push(`${path}.payload must match the delivered deleted label text`);
+      }
+    }
+  } else {
+    if (source.scope === "probe-label") {
+      errors.push(`${path}.source.scope must not be "probe-label" for unrelated events`);
+    }
+    const expectedPaths = EXPECTED_TREE.map(node => node.path);
+    if (source.scope === "probe-app-unrelated") {
+      if (source.accessibleRoot !== "0") {
+        errors.push(`${path}.source.accessibleRoot must be "0" for probe-app-unrelated events`);
+      }
+      if (
+        source.treePath !== null &&
+        !expectedPaths.includes(source.treePath)
+      ) {
+        errors.push(`${path}.source.treePath must be null or an observed tree path`);
+      }
+    } else if (
+      source.accessibleRoot !== null ||
+      source.treePath !== null
+    ) {
+      errors.push(`${path}.source root/path must be null outside the probe application`);
+    }
+    if (payload.accessibleName !== null && typeof payload.accessibleName !== "string") {
+      errors.push(`${path}.payload.accessibleName must be null or a string`);
+    }
+    if (payload.accessibleText !== null) {
+      errors.push(`${path}.payload.accessibleText must be null for unrelated events`);
+    }
+  }
+
+  if (!isNormalizedEventValue(payload.value)) {
+    errors.push(`${path}.payload.value must be a normalized scalar value`);
+  }
+  if (payload.changeKind !== entry.detail) {
+    errors.push(`${path}.payload.changeKind must equal detail`);
+  }
+  if (entry.type === "object:text-changed") {
+    if (!isNonNegativeInteger(payload.offset) || !isPositiveInteger(payload.length)) {
+      errors.push(`${path}.payload offset must be non-negative and length positive`);
+    }
+  } else if (payload.offset !== null || payload.length !== null) {
+    errors.push(`${path}.payload.offset and length must be null for non-text events`);
+  }
+  return entry;
+};
+
+const validateEventArray = (entries, path, errors, kind) => {
+  if (!Array.isArray(entries)) {
+    errors.push(`${path} must be an array`);
+    return [];
+  }
+  if (!entries.every(isRecord)) {
+    errors.push(`${path} entries must be objects`);
+  }
+  let previousCanonical = null;
+  const canonicalSet = new Set();
+  for (let index = 0; index < entries.length; index++) {
+    validateEventEntry(entries[index], `${path}[${index}]`, errors, kind);
+    let canonical;
+    try {
+      canonical = canonicalJson(entries[index]);
+    } catch {
+      canonical = null;
+    }
+    if (canonical !== null) {
+      if (canonicalSet.has(canonical)) {
+        errors.push(`${path} must not contain duplicate normalized event entries`);
+      }
+      canonicalSet.add(canonical);
+      if (previousCanonical !== null && previousCanonical >= canonical) {
+        errors.push(`${path} must be ordered by strictly ascending canonical event entries`);
+      }
+      previousCanonical = canonical;
+    }
+  }
+  return entries;
+};
+
+const validateEventListener = (
+  listener,
+  events,
+  qualifyingEvents,
+  unrelatedEvents,
+  errors,
+) => {
+  const path = "report.observation.eventListener";
+  if (!exactKeys(listener, EVENT_LISTENER_KEYS, path, errors)) {
+    return;
+  }
+  if (listener.implementation !== EVENT_LISTENER_IMPLEMENTATION) {
+    errors.push(`${path}.implementation must be "${EVENT_LISTENER_IMPLEMENTATION}"`);
+  }
+  if (listener.registeredBeforeAction !== true) {
+    errors.push(`${path}.registeredBeforeAction must be true`);
+  }
+  if (listener.listenerBus !== EVENT_LISTENER_BUS) {
+    errors.push(`${path}.listenerBus must be "${EVENT_LISTENER_BUS}"`);
+  }
+  if (listener.listenerBusVerified !== true) {
+    errors.push(`${path}.listenerBusVerified must be true`);
+  }
+  if (listener.pollingInferenceUsed !== false) {
+    errors.push(`${path}.pollingInferenceUsed must be false`);
+  }
+  exactArray(
+    listener.requiredEventTypes,
+    REQUIRED_EVENT_REGISTRATIONS,
+    `${path}.requiredEventTypes`,
+    errors,
+  );
+  if (!Array.isArray(listener.registrationStatus)) {
+    errors.push(`${path}.registrationStatus must be an array`);
+  } else if (
+    listener.registrationStatus.length !== EVENT_REGISTRATION_TYPES.length
+  ) {
+    errors.push(
+      `${path}.registrationStatus must contain ${EVENT_REGISTRATION_TYPES.length} entries`,
+    );
+  } else {
+    const accepted = new Map();
+    for (let index = 0; index < EVENT_REGISTRATION_TYPES.length; index++) {
+      const registration = listener.registrationStatus[index];
+      const registrationPath = `${path}.registrationStatus[${index}]`;
+      if (!exactKeys(registration, EVENT_REGISTRATION_KEYS, registrationPath, errors)) {
+        continue;
+      }
+      if (registration.eventType !== EVENT_REGISTRATION_TYPES[index]) {
+        errors.push(
+          `${registrationPath}.eventType must be "${EVENT_REGISTRATION_TYPES[index]}"`,
+        );
+      }
+      if (typeof registration.registered !== "boolean") {
+        errors.push(`${registrationPath}.registered must be a boolean`);
+      }
+      accepted.set(registration.eventType, registration.registered === true);
+    }
+    const requiredAccepted = REQUIRED_EVENT_REGISTRATIONS.every(
+      eventType => accepted.get(eventType) === true,
+    );
+    if (listener.allRequiredRegistrationsAccepted !== requiredAccepted) {
+      errors.push(
+        `${path}.allRequiredRegistrationsAccepted must match required registration status`,
+      );
+    }
+  }
+  if (listener.allRequiredRegistrationsAccepted !== true) {
+    errors.push(`${path}.allRequiredRegistrationsAccepted must be true`);
+  }
+  if (
+    !isPositiveInteger(listener.rawEventCount) ||
+    listener.rawEventCount !== events.length + unrelatedEvents.length
+  ) {
+    errors.push(
+      `${path}.rawEventCount must equal scopedEventCount plus unrelatedEventCount`,
+    );
+  }
+  if (listener.scopedEventCount !== events.length) {
+    errors.push(`${path}.scopedEventCount must match the normalized events list`);
+  }
+  if (listener.unrelatedEventCount !== unrelatedEvents.length) {
+    errors.push(`${path}.unrelatedEventCount must match unrelatedEvents`);
+  }
+  if (listener.callbackErrorCount !== 0) {
+    errors.push(`${path}.callbackErrorCount must be 0 for accepted event evidence`);
+  }
+  const qualifyingTypes = [...new Set(qualifyingEvents.map(entry => entry.eventType))]
+    .filter(isNonEmptyString)
+    .sort();
+  if (listener.gateSatisfied !== true) {
+    errors.push(`${path}.gateSatisfied must be true`);
+  }
+  if (
+    listener.gateEventCount !== qualifyingEvents.length ||
+    !isPositiveInteger(listener.gateEventCount)
+  ) {
+    errors.push(`${path}.gateEventCount must match qualifying delivered label events`);
+  }
+  if (!Array.isArray(listener.matchingEventTypes)) {
+    errors.push(`${path}.matchingEventTypes must be an array`);
+  } else if (
+    listener.matchingEventTypes.length !== qualifyingTypes.length ||
+    listener.matchingEventTypes.some(
+      (eventType, index) => eventType !== qualifyingTypes[index],
+    )
+  ) {
+    errors.push(`${path}.matchingEventTypes must list sorted qualifying event types`);
+  }
+};
+
+const validateEventObservation = (
+  events,
+  unrelatedEvents,
+  listener,
+  eventObservationUsed,
+  errors,
+) => {
+  const normalizedEvents = validateEventArray(
+    events,
+    "report.observation.events",
+    errors,
+    "label",
+  );
+  const normalizedUnrelated = validateEventArray(
+    unrelatedEvents,
+    "report.observation.unrelatedEvents",
+    errors,
+    "unrelated",
+  );
+  if (normalizedEvents.length === 0) {
+    errors.push(
+      "report.observation.events must contain delivered probe-label events",
+    );
+  }
+  const qualifyingEvents = normalizedEvents.filter(eventGateQualifies);
+  if (qualifyingEvents.length === 0) {
+    errors.push(
+      "report.observation.events must include a delivered event causally matching the accessible name/text change",
+    );
+  }
+  if (
+    qualifyingEvents.some(
+      entry => !EVENT_GATE_TYPES.includes(`${entry.type}:${entry.detail}`),
+    )
+  ) {
+    errors.push("gate events must be property-change accessible-name or text-changed insert");
+  }
+  validateEventListener(
+    listener,
+    normalizedEvents,
+    qualifyingEvents,
+    normalizedUnrelated,
+    errors,
+  );
+  if (eventObservationUsed !== true) {
+    errors.push("report.observation.eventObservationUsed must be true");
+  }
+};
+
 const validateFlags = (flags, path, errors, expected, allowedKeys) => {
   if (!exactKeys(flags, allowedKeys, path, errors)) {
     return;
@@ -967,10 +1354,7 @@ const validateChecksum = (report, observation, errors) => {
   }
 };
 
-const validatePassedObservation = (observation, actualEnvironment, errors) => {
-  if (!exactKeys(observation, OBSERVATION_KEYS, "report.observation", errors)) {
-    return null;
-  }
+const validateRoundtripObservationCore = (observation, actualEnvironment, errors) => {
   const versions = validateVersions(observation.versions, errors);
   validateObservationEnvironment(observation.environment, errors);
   validateProcessSeparation(observation.processSeparation, errors);
@@ -980,6 +1364,15 @@ const validatePassedObservation = (observation, actualEnvironment, errors) => {
   const tree = validateTree(observation.tree, errors);
   validateButtonAction(observation.buttonAction, tree, errors);
   validateStateChange(observation.stateChange, tree, errors);
+  validateActualEnvironment(actualEnvironment, observation.environment, errors);
+  return observation;
+};
+
+const validateLegacyPassedObservation = (observation, actualEnvironment, errors) => {
+  if (!exactKeys(observation, LEGACY_OBSERVATION_KEYS, "report.observation", errors)) {
+    return null;
+  }
+  validateRoundtripObservationCore(observation, actualEnvironment, errors);
   if (!Array.isArray(observation.events) || observation.events.length !== 0) {
     errors.push(
       "report.observation.events must be an empty array when no event listener was used",
@@ -992,10 +1385,31 @@ const validatePassedObservation = (observation, actualEnvironment, errors) => {
     observation.flags,
     "report.observation.flags",
     errors,
-    REQUIRED_BOUNDARY_FLAGS,
-    FLAG_KEYS,
+    LEGACY_REQUIRED_BOUNDARY_FLAGS,
+    LEGACY_CLAIM_KEYS,
   );
-  validateActualEnvironment(actualEnvironment, observation.environment, errors);
+  return observation;
+};
+
+const validateLiveEventPassedObservation = (observation, actualEnvironment, errors) => {
+  if (!exactKeys(observation, OBSERVATION_KEYS, "report.observation", errors)) {
+    return null;
+  }
+  validateRoundtripObservationCore(observation, actualEnvironment, errors);
+  validateEventObservation(
+    observation.events,
+    observation.unrelatedEvents,
+    observation.eventListener,
+    observation.eventObservationUsed,
+    errors,
+  );
+  validateFlags(
+    observation.flags,
+    "report.observation.flags",
+    errors,
+    REQUIRED_BOUNDARY_FLAGS,
+    CLAIM_KEYS,
+  );
   return observation;
 };
 
@@ -1012,9 +1426,6 @@ export function validateAtspiRoundtripReport(report) {
   }
   if (!["passed", "skipped", "failed"].includes(report.status)) {
     errors.push('report.status must be "passed", "skipped", or "failed"');
-  }
-  if (report.evidenceBoundary !== EVIDENCE_BOUNDARY) {
-    errors.push(`report.evidenceBoundary must be "${EVIDENCE_BOUNDARY}"`);
   }
   if (!hasValidDate(report.generatedAt)) {
     errors.push("report.generatedAt must be an ISO-8601 timestamp");
@@ -1033,19 +1444,37 @@ export function validateAtspiRoundtripReport(report) {
     if (report.stage !== null) {
       errors.push("report.stage must be null for a passed round trip");
     }
+    const eventMode = report.evidenceBoundary === EVIDENCE_BOUNDARY;
+    const legacyMode = report.evidenceBoundary === LEGACY_EVIDENCE_BOUNDARY;
+    if (!eventMode && !legacyMode) {
+      errors.push(
+        `report.evidenceBoundary must be "${EVIDENCE_BOUNDARY}" for delivered events or "${LEGACY_EVIDENCE_BOUNDARY}" for legacy round-trip-only evidence`,
+      );
+      return { valid: false, status: report.status, errors };
+    }
     if (!exactKeys(report.environment, ENVIRONMENT_KEYS, "report.environment", errors)) {
       return { valid: false, status: report.status, errors };
     }
     validateObservationEnvironment(report.observation?.environment, errors);
     validateActualEnvironment(report.environment, report.observation?.environment, errors);
     validateChecksum(report, report.observation, errors);
-    validateFlags(
-      report.claims,
-      "report.claims",
-      errors,
-      REQUIRED_BOUNDARY_FLAGS,
-      CLAIM_KEYS,
-    );
+    if (eventMode) {
+      validateFlags(
+        report.claims,
+        "report.claims",
+        errors,
+        REQUIRED_BOUNDARY_FLAGS,
+        CLAIM_KEYS,
+      );
+    } else {
+      validateFlags(
+        report.claims,
+        "report.claims",
+        errors,
+        LEGACY_REQUIRED_BOUNDARY_FLAGS,
+        LEGACY_CLAIM_KEYS,
+      );
+    }
     if (
       report.observation &&
       isRecord(report.observation.flags) &&
@@ -1053,7 +1482,19 @@ export function validateAtspiRoundtripReport(report) {
     ) {
       errors.push("report.claims must equal report.observation.flags");
     }
-    validatePassedObservation(report.observation, report.environment, errors);
+    if (eventMode) {
+      validateLiveEventPassedObservation(
+        report.observation,
+        report.environment,
+        errors,
+      );
+    } else {
+      validateLegacyPassedObservation(
+        report.observation,
+        report.environment,
+        errors,
+      );
+    }
     return {
       valid: errors.length === 0,
       status: report.status,
@@ -1062,6 +1503,11 @@ export function validateAtspiRoundtripReport(report) {
   }
 
   if (report.status === "skipped") {
+    if (report.evidenceBoundary !== LEGACY_EVIDENCE_BOUNDARY) {
+      errors.push(
+        `report.evidenceBoundary must be "${LEGACY_EVIDENCE_BOUNDARY}" for an explicit skip`,
+      );
+    }
     if (!SKIP_STAGES.includes(report.stage)) {
       errors.push(
         `report.stage must be one of ${SKIP_STAGES.join(", ")} for an explicit skip`,
@@ -1070,22 +1516,51 @@ export function validateAtspiRoundtripReport(report) {
     if (!report.reason.startsWith("SKIP:")) {
       errors.push("report.reason must start with SKIP: for an explicit skip");
     }
-    if (report.observation !== null) {
-      errors.push("report.observation must be null for an explicit skip");
+    if (report.observation === null) {
+      if (report.checksum !== null) {
+        errors.push("report.checksum must be null for an explicit skip without round-trip evidence");
+      }
+      if (report.environment !== null && !isRecord(report.environment)) {
+        errors.push("report.environment must be null or an object for a skip");
+      }
+      validateFlags(
+        report.claims,
+        "report.claims",
+        errors,
+        LEGACY_CLEAR_BOUNDARY_FLAGS,
+        LEGACY_CLAIM_KEYS,
+      );
+    } else {
+      if (report.stage !== "event-delivery") {
+        errors.push(
+          "report.stage must be event-delivery when a skip preserves partial round-trip evidence",
+        );
+      }
+      if (!exactKeys(report.environment, ENVIRONMENT_KEYS, "report.environment", errors)) {
+        return { valid: false, status: report.status, errors };
+      }
+      validateObservationEnvironment(report.observation?.environment, errors);
+      validateChecksum(report, report.observation, errors);
+      validateFlags(
+        report.claims,
+        "report.claims",
+        errors,
+        LEGACY_REQUIRED_BOUNDARY_FLAGS,
+        LEGACY_CLAIM_KEYS,
+      );
+      if (
+        isRecord(report.observation.flags) &&
+        isRecord(report.claims) &&
+        canonicalJson(report.claims) !== canonicalJson(report.observation.flags)
+      ) {
+        errors.push("report.claims must equal report.observation.flags");
+      }
+      validateLegacyPassedObservation(
+        report.observation,
+        report.environment,
+        errors,
+      );
     }
-    if (report.checksum !== null) {
-      errors.push("report.checksum must be null for an explicit skip");
-    }
-    if (report.environment !== null && !isRecord(report.environment)) {
-      errors.push("report.environment must be null or an object for a skip");
-    }
-    validateFlags(
-      report.claims,
-      "report.claims",
-      errors,
-      CLEAR_BOUNDARY_FLAGS,
-      CLAIM_KEYS,
-    );
     return {
       valid: errors.length === 0,
       status: report.status,
@@ -1093,6 +1568,11 @@ export function validateAtspiRoundtripReport(report) {
     };
   }
 
+  if (report.evidenceBoundary !== LEGACY_EVIDENCE_BOUNDARY) {
+    errors.push(
+      `report.evidenceBoundary must be "${LEGACY_EVIDENCE_BOUNDARY}" for a failed report`,
+    );
+  }
   if (report.observation !== null || report.checksum !== null) {
     errors.push("failed report must not carry observation or checksum evidence");
   }
@@ -1100,8 +1580,8 @@ export function validateAtspiRoundtripReport(report) {
     report.claims,
     "report.claims",
     errors,
-    CLEAR_BOUNDARY_FLAGS,
-    CLAIM_KEYS,
+    LEGACY_CLEAR_BOUNDARY_FLAGS,
+    LEGACY_CLAIM_KEYS,
   );
   errors.push("failed AT-SPI2 round-trip reports are not accepted as evidence");
   return {
@@ -1151,6 +1631,70 @@ export function compareAtspiRoundtripReports(first, second) {
         repeatStable: false,
         observationsIdentical: false,
         checksumsEqual: false,
+        errors,
+      };
+    }
+    const firstPartial = first.observation !== null;
+    const secondPartial = second.observation !== null;
+    if (firstPartial !== secondPartial) {
+      errors.push("skipped reports must either both preserve partial round-trip evidence or both omit it");
+      return {
+        valid: false,
+        status: "failed",
+        repeatStable: false,
+        observationsIdentical: false,
+        checksumsEqual: false,
+        errors,
+      };
+    }
+    if (firstPartial) {
+      if (first.runId === second.runId) {
+        errors.push("repeat reports must use different runId values");
+      }
+      if (
+        first.environment.runtime.privateRuntimeDir ===
+        second.environment.runtime.privateRuntimeDir
+      ) {
+        errors.push("repeat runs must use separate private runtime directories");
+      }
+      if (
+        first.environment.dbus.sessionBusAddress ===
+        second.environment.dbus.sessionBusAddress
+      ) {
+        errors.push("repeat runs must use separate private session bus addresses");
+      }
+      if (
+        first.environment.dbus.accessibilityBusAddress ===
+        second.environment.dbus.accessibilityBusAddress
+      ) {
+        errors.push("repeat runs must use separate private accessibility bus addresses");
+      }
+      if (first.checksum !== second.checksum) {
+        errors.push(`repeat checksums differ: ${first.checksum} vs ${second.checksum}`);
+      }
+      let observationsIdentical = false;
+      try {
+        observationsIdentical =
+          canonicalJson(first.observation) === canonicalJson(second.observation);
+      } catch (error) {
+        errors.push(`repeat observations cannot be canonicalized: ${error.message}`);
+      }
+      if (!observationsIdentical) {
+        errors.push("repeat observations differ");
+      }
+      const checksumsEqual = first.checksum === second.checksum;
+      const repeatStable =
+        firstResult.valid &&
+        secondResult.valid &&
+        checksumsEqual &&
+        observationsIdentical &&
+        errors.length === 0;
+      return {
+        valid: errors.length === 0,
+        status: errors.length === 0 ? "skipped" : "failed",
+        repeatStable,
+        observationsIdentical,
+        checksumsEqual,
         errors,
       };
     }

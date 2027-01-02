@@ -16,6 +16,14 @@ pub fn action_mask(Array[@accessibility.AccessibilityAction]) -> Int32
 
 pub fn action_name(Int32, Int32) -> String
 
+pub fn android_action_code(Int32) -> Int32
+
+pub fn android_action_for_code(Int32) -> Int32
+
+pub fn android_platform_code() -> Int32
+
+pub fn android_role(Int32) -> String
+
 pub fn checked_code(Bool?) -> Int32
 
 pub fn create_engine(Int32) -> UInt64
@@ -31,6 +39,8 @@ pub fn engine_announce(UInt64, String?, String, @accessibility.AnnouncementPrior
 pub fn engine_announcement_count(UInt64) -> Int32
 
 pub fn engine_announcements(UInt64) -> Array[@accessibility.AccessibilityAnnouncement]
+
+pub fn engine_discard_last_action_request(UInt64) -> Unit
 
 pub fn engine_discard_last_announcement(UInt64) -> Unit
 
@@ -53,6 +63,12 @@ pub fn engine_reason(UInt64) -> String
 pub fn engine_stats(UInt64) -> AccessibilityEngineStats
 
 pub fn expanded_code(Bool?) -> Int32
+
+pub fn harmonyos_action_type(Int32) -> Int32
+
+pub fn harmonyos_component_type(Int32) -> String
+
+pub fn harmonyos_platform_code() -> Int32
 
 pub fn ios_notification_name(Int32) -> String
 

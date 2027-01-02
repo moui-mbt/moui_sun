@@ -1,0 +1,20 @@
+import {
+  "moonbitlang/core/encoding/utf8",
+  "wzzc-dev/moui_sun_renderer/accessibility" @a11y,
+  "wzzc-dev/moui_sun_renderer/accessibility/host_engine" @engine,
+}
+
+import {
+  "wzzc-dev/moui/core",
+} for "test"
+
+supported_targets = "native"
+
+// The real Android AccessibilityNodeProvider bridge is compiled by the NDK
+// route (`scripts/android/build.sh`) into the managed-emulator proof library.
+// This portable fallback keeps the MoonBit adapter linkable on every host and
+// reports a typed unavailable probe without fabricating a provider runtime.
+
+options(
+  "native-stub": [ "native/sun_android_accessibility_unavailable.c" ],
+)

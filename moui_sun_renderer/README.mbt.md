@@ -29,26 +29,29 @@ resize.
 
 The D3D12 proof reuses the shared 76-byte visual wire geometry and evidences
 clear, rect, rounded rect, and two-stop linear/radial gradients on a 32x32
-scene. Its command gate accepts clear, rect, rounded-rect and brush fills plus
-the rectangular clip/transform/opacity scope stack and `DrawShadow` (one
-mode-2 quad with a Gaussian tail over the inner rounded-rect distance field),
-with brush fills limited to solid or two-stop linear/radial payloads. Its
-shared proof pass consumes 19 backend-neutral fixtures (15 visual command
-fixtures, `shadow`, the bounded one- and two-image public `DrawImage` fixtures,
-and the internal proof-only RGBA8 texture/composite case): the five stroke
-fixtures report CPU fallback, while the five fills, rectangular
-clip/transform/opacity, `shadow`, both image fixtures, and texture fixtures
-are gate-accepted. The current D3D12 implementation supports bounded frames
-of one or two distinct decoded RGBA8 images in slots 0/1; the single-image
-fixture was observed on WARP in Windows CI run `52182382860` (job
-`161362664626`, checksum `10335227934734836773`, 256 non-clear pixels), and
-both fixtures were observed repeat-identically on WARP in PR CI run
-`52866660871` (Windows job `163661522973`, artifact `18289495653`). Historical
-merged-main CI
-run `50534867927` (Windows job `155929363640`, commit `f3d0b75`) observed
-`12/12` D3D12 package tests and repeat-identical checksums for its 16-feature
-tree, matching GLES. More than two image runs, missing/undecodable sources,
-duplicate payloads, strokes, StopsGradient multi-stop/conic brushes, text,
+scene. Its command gate accepts clear, rect and rounded-rect fills and strokes,
+brush fills and strokes limited to solid or two-stop linear/radial payloads,
+the rectangular clip/transform/opacity scope stack, `DrawShadow` (one mode-2
+quad with a Gaussian tail over the inner rounded-rect distance field), bounded
+one- or two-image `DrawImage` frames, and bounded single-run/one-atlas-page
+text. Its shared proof pass consumes 19 backend-neutral fixtures (15 visual
+command fixtures including five fills and five strokes, `shadow`, the bounded
+one- and two-image public `DrawImage` fixtures, and the internal proof-only
+RGBA8 texture/composite case); all 19 are gate-accepted by the current tree.
+Shared stroke lowering uses mode `1.0`, radius in `box.z`, and stroke width in
+`edge.x`; those fields match the D3D12 cbuffer and the HLSL `mode > 0.5` inner
+rounded-box subtraction, matching Vulkan, so no native wire/shader change was
+required. Current-tree PR CI run `53075719699` observed `26/26` D3D12 package
+test collection and `2/2` smoke tests, all 19 fixtures `passed` and
+repeat-identical on WARP, and the five stroke checksums/non-clear counts
+exactly matching Vulkan/GLES (`816/2479298538802297477`,
+`664/17467140342602808685`, `832/9000933066968507829`,
+`832/587507862511133733`, and `520/60727741960030949`), each with four pixel
+probes. Historical merged-main CI run `50534867927` (Windows job
+`155929363640`, commit `f3d0b75`) observed `12/12` D3D12 package tests and 11
+accepted shared scenes repeat-identical while five strokes
+`gate-rejected-cpu-fallback`. `StopsGradient` multi-stop/conic brushes, more
+than two image runs, missing/undecodable or duplicate sources, broader text,
 paths, layers, retained layers, filters, shader effects, rounded/path clips,
 platform views, overlays, and unsupported commands route to the CPU companion
 once. The capability catalog marks only Rect, RoundedRect, and Gradient
@@ -85,7 +88,8 @@ The D3D12 smoke is run with `moon test tests/d3d12_smoke --target native`,
 `moon run tests/d3d12_smoke --target native`, and
 `node scripts/run-d3d12-smoke.mjs`. The wrapper writes
 `artifacts/d3d12-smoke/report.json`, requires byte-identical repeat pixels and
-equal FNV-1a64 checksums plus per-feature statuses when available, records
+equal FNV-1a64 checksums, repeat-stable flags, representative pixel probes, and
+per-feature statuses when available, records
 `adapter: "warp"` only for
 observed WARP evidence with boundary
 `offscreen-warp-not-physical-desktop-L3`, uses
@@ -95,19 +99,22 @@ loader/compiler/adapter exists. WARP offscreen proof is legitimate runtime
 evidence but is not physical-desktop L3 or hidden-HWND presentation; malformed
 output or checksum mismatch fails.
 
-Observed Windows CI evidence: historical merged-main CI run `50534867927` (Windows job
-`155929363640` at commit `f3d0b75`) passed `12/12` D3D12 package tests and the
-WARP proof with `adapter: "warp"`, device
+Observed Windows CI evidence: current-tree PR CI run `53075719699` (Windows
+job `164353507489`, head `60653ca328815d0311c0c5449e091a26b7d8303f`, artifact
+`moui-sun-windows-behavior-evidence` id `18375187807`, 17004 bytes, created
+`2027-01-01T02:30:53Z`) passed `26/26` D3D12 package tests, `2/2` D3D12 smoke
+tests, and `13/13` Windows smoke checks with `adapter: "warp"`, device
 `Microsoft Basic Render Driver` (vendor `0x1414`, device `0x008c`), feature
 level `11.0`. The legacy proof had 436 non-clear pixels and repeat renders at
-FNV-1a64 checksum `17774717492367158877`; all 11 accepted shared fill/clip/
-transform/opacity/proof-only texture scenes were repeat-identical and matched
-GLES checksums, while five stroke fixtures reported
-`gate-rejected-cpu-fallback`. An earlier run `50485046515` observed the legacy
-proof only. The evidence boundary is
-`offscreen-warp-not-physical-desktop-L3`: this is offscreen WARP runtime
-evidence, not physical-desktop L3, hardware-adapter runtime evidence, or
-presentation evidence.
+FNV-1a64 checksum `17774717492367158877`; all 19 shared fixtures passed
+repeat-identically on WARP, and the five shared stroke checksums/non-clear
+counts exactly matched Vulkan/GLES. Historical merged-main CI run `50534867927`
+(Windows job `155929363640`, commit `f3d0b75`) observed `12/12` package tests
+and 11 accepted shared scenes repeat-identical while five strokes
+`gate-rejected-cpu-fallback`; an earlier run `50485046515` observed the legacy
+proof only. The evidence boundary is `offscreen-warp-not-physical-desktop-L3`:
+this is offscreen WARP runtime evidence, not physical-desktop L3,
+hardware-adapter runtime evidence, or presentation evidence.
 
 The backend-neutral `moui_sun_renderer/gpu_presentation` contract defines typed
 `GpuPresentationTarget`/`GpuPresenter` seams, deterministic report serialization,

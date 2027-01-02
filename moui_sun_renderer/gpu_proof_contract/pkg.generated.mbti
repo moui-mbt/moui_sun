@@ -17,6 +17,8 @@ pub fn sun_gpu_decode_image_bytes(Bytes) -> SunGpuDecodedImage?
 
 pub fn sun_gpu_image_proof_fixture() -> SunGpuProofFeature
 
+pub fn sun_gpu_image_transform_proof_fixture() -> SunGpuImageTransformProofFixture
+
 pub fn sun_gpu_probe(String, Int32, Int32, Int32, Int32, Int32, tolerance? : Int32) -> SunGpuProofPixelProbe
 
 pub fn sun_gpu_proof_features() -> Array[SunGpuProofFeature]
@@ -57,6 +59,18 @@ pub struct SunGpuDecodedImage {
   pixels : Bytes
 }
 pub fn SunGpuDecodedImage::new(Int32, Int32, Bytes) -> Self
+
+pub struct SunGpuImageTransformProofFixture {
+  id : String
+  width : Int32
+  height : Int32
+  clear : @core.Color
+  commands : Array[@core.DrawCommand]
+  probes : Array[SunGpuProofPixelProbe]
+  image_count : Int32
+  slot_count : Int32
+  probe_count : Int32
+}
 
 pub struct SunGpuProofFeature {
   id : String

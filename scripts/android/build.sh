@@ -40,6 +40,18 @@ write_skip() {
     "linked": false,
     "reason": "Android NDK route skipped; per-ABI GLES compile/link was not attempted"
   },
+  "accessibility": {
+    "status": "skipped",
+    "compiled": false,
+    "linked": false,
+    "reason": "Android NDK route skipped; AccessibilityNodeProvider bridge compile/link was not attempted"
+  },
+  "ime": {
+    "status": "skipped",
+    "compiled": false,
+    "linked": false,
+    "reason": "Android NDK route skipped; Android InputConnection IME bridge compile/link was not attempted"
+  },
   "evidenceBoundary": "NDK-compile-route-only; not device runtime proof"
 }
 JSON
@@ -62,6 +74,18 @@ write_failed() {
     "compiled": false,
     "linked": false,
     "reason": "Android NDK build failed before per-ABI GLES compile/link evidence completed"
+  },
+  "accessibility": {
+    "status": "failed",
+    "compiled": false,
+    "linked": false,
+    "reason": "Android NDK build failed before per-ABI AccessibilityNodeProvider bridge compile/link evidence completed"
+  },
+  "ime": {
+    "status": "failed",
+    "compiled": false,
+    "linked": false,
+    "reason": "Android NDK build failed before per-ABI Android InputConnection IME bridge compile/link evidence completed"
   },
   "evidenceBoundary": "NDK-compile-route-only; not device runtime proof"
 }
@@ -208,6 +232,35 @@ for spec in "${abi_specs[@]}"; do
     "$CC" "${CFLAGS[@]}" \
     -c "$ROOT/scripts/android/native/device_proof_jni.c" \
     -o "$object_dir/device_proof_jni.o"
+  run "NDK compile shared accessibility engine core for $abi" \
+    "$CC" "${CFLAGS[@]}" \
+    -c "$ROOT/moui_sun_renderer/accessibility/host_engine/native/accessibility_engine.c" \
+    -o "$object_dir/accessibility_engine.o"
+  run "NDK compile shared accessibility engine FFI for $abi" \
+    "$CC" "${CFLAGS[@]}" \
+    -c "$ROOT/moui_sun_renderer/accessibility/host_engine/native/accessibility_engine_ffi.c" \
+    -o "$object_dir/accessibility_engine_ffi.o"
+  run "NDK compile Android AccessibilityNodeProvider shim for $abi" \
+    "$CC" "${CFLAGS[@]}" \
+    -I"$ROOT/moui_sun_renderer/accessibility/host_engine/native" \
+    -c "$ROOT/moui_sun_renderer/accessibility/android/native/android_accessibility.c" \
+    -o "$object_dir/android_accessibility.o"
+  run "NDK compile shared IME host engine for $abi" \
+    "$CC" "${CFLAGS[@]}" \
+    -c "$ROOT/moui_sun_renderer/input/ime/host_engine/native/ime_engine.c" \
+    -o "$object_dir/ime_engine.o"
+  run "NDK compile shared IME host-engine FFI for $abi" \
+    "$CC" "${CFLAGS[@]}" \
+    -c "$ROOT/moui_sun_renderer/input/ime/host_engine/native/ime_engine_ffi.c" \
+    -o "$object_dir/ime_engine_ffi.o"
+  run "NDK compile Android InputConnection IME bridge for $abi" \
+    "$CC" "${CFLAGS[@]}" \
+    -c "$ROOT/moui_sun_renderer/input/ime/android/native/android_ime.c" \
+    -o "$object_dir/android_ime.o"
+  run "NDK compile Android InputConnection proof JNI wrapper for $abi" \
+    "$CC" "${CFLAGS[@]}" \
+    -c "$ROOT/scripts/android/native/ime_proof_jni.c" \
+    -o "$object_dir/ime_proof_jni.o"
   echo "Compiling Sun GLES native backend for $abi against NDK system EGL/GLESv2"
   run "NDK compile Sun GLES backend for $abi" \
     "$CC" "${CFLAGS[@]}" -I"$ROOT/moui_sun/gpu/gles/native" \
@@ -229,15 +282,83 @@ for spec in "${abi_specs[@]}"; do
   symbols="$(nm -D --defined-only "$shared_library" 2>/dev/null || true)"
   for symbol in moui_android_proof_run_offscreen moui_android_proof_checksum \
                 moui_android_surface_attach moui_android_text_face_metrics \
+                moui_android_host_java_vm \
                 Java_com_moui_sun_proof_DeviceProofActivity_runSurface \
                 Java_com_moui_sun_proof_DeviceProofActivity_textMetrics \
+                Java_com_moui_sun_proof_GlesProofActivity_probeStatus \
+                Java_com_moui_sun_proof_GlesProofActivity_driverInfo \
+                Java_com_moui_sun_proof_GlesProofActivity_runProof \
+                Java_com_moui_sun_proof_GlesProofActivity_checksum \
+                Java_com_moui_sun_proof_GlesProofActivity_nonClearPixels \
+                Java_com_moui_sun_proof_SunInputConnectionBridge_nativeProbeCode \
+                Java_com_moui_sun_proof_SunInputConnectionBridge_nativeProbeReason \
+                Java_com_moui_sun_proof_SunInputConnectionBridge_nativeCreate \
+                Java_com_moui_sun_proof_SunInputConnectionBridge_nativeAttach \
+                Java_com_moui_sun_proof_SunInputConnectionBridge_nativeDetach \
+                Java_com_moui_sun_proof_SunInputConnectionBridge_nativeMapLabel \
+                Java_com_moui_sun_proof_SunInputConnectionBridge_nativeApply \
+                Java_com_moui_sun_proof_SunInputConnectionBridge_nativeQuery \
+                Java_com_moui_sun_proof_SunInputConnectionBridge_nativeValidateRange \
+                Java_com_moui_sun_proof_SunInputConnectionBridge_nativeRevision \
+                Java_com_moui_sun_proof_SunInputConnectionBridge_nativeActive \
+                Java_com_moui_sun_proof_SunInputConnectionBridge_nativeReason \
+                Java_com_moui_sun_proof_SunInputConnectionBridge_nativeDispose \
+                Java_com_moui_sun_proof_SunInputConnectionBridge_nativeRetainedHandles \
+                Java_com_moui_sun_proof_SunInputConnectionBridge_nativeMoonbitAdapterProbe \
+                moui_android_proof_ime_adapter_probe \
+                moui_android_ime_native_probe \
+                moui_android_ime_native_create \
+                moui_android_ime_native_attach \
+                moui_android_ime_native_detach \
+                moui_android_ime_native_map_raw \
+                moui_android_ime_native_apply \
+                moui_android_ime_native_query \
+                moui_android_ime_native_validate_range \
+                moui_android_ime_native_revision \
+                moui_android_ime_native_active \
+                moui_android_ime_native_anchor \
+                moui_android_ime_native_reason \
+                moui_android_ime_native_dispose \
+                moui_android_ime_native_retained_handles \
+                moui_ime_engine_event_kind_for_raw \
+                moui_ime_engine_validate_normalized_event \
+                moui_ime_engine_validate_raw_event \
+                moui_ime_engine_validate_segment \
+                moui_ime_engine_validate_limits \
+                moui_ime_engine_validate_surface \
+                moui_ime_engine_anchor_to_screen \
+                moui_ime_engine_native_error_kind \
+                moui_ime_engine_error_code_for_kind \
+                moui_ime_engine_anchor_status_label \
+                moui_ime_engine_platform_name \
+                moui_ime_engine_probe_status_label \
+                moui_ime_engine_platform_fallback_reason \
                 moui_gles_probe moui_gles_context_create \
                 moui_gles_context_info moui_gles_draw_proof \
                 moui_gles_draw_proof_two \
                 moui_gles_context_release moui_android_gles_probe_status \
                 moui_android_gles_run_proof \
                 moui_android_gles_proof_checksum \
-                moui_android_gles_proof_non_clear; do
+                moui_android_gles_proof_non_clear \
+                moui_a11y_host_engine_create \
+                moui_a11y_host_engine_publish_begin \
+                moui_a11y_host_engine_publish_add_node \
+                moui_a11y_host_engine_publish_commit \
+                moui_a11y_host_engine_dispose \
+                moui_android_a11y_run moui_android_a11y_report \
+                moui_android_a11y_report_length \
+                moui_android_a11y_set_jni_env \
+                moui_android_a11y_native_probe \
+                moui_android_a11y_native_attach_view \
+                moui_android_a11y_native_observe \
+                moui_android_a11y_native_cleanup_state \
+                Java_com_moui_sun_proof_DeviceProofActivity_accessibilityRun \
+                Java_com_moui_sun_proof_DeviceProofActivity_accessibilityReportLength \
+                Java_com_moui_sun_proof_DeviceProofActivity_accessibilityReportBytes \
+                Java_com_moui_sun_proof_SunAccessibilityNodeProvider_nativeLiveRevision \
+                Java_com_moui_sun_proof_SunAccessibilityNodeProvider_nativeNodeBytes \
+                Java_com_moui_sun_proof_SunAccessibilityNodeProvider_nativePerformAction \
+                Java_com_moui_sun_proof_SunAccessibilityNodeProvider_nativeActionRequestCount; do
     if ! grep -q " $symbol$" <<<"$symbols"; then
       write_failed "linked $shared_library does not export $symbol"
     fi
@@ -245,7 +366,7 @@ for spec in "${abi_specs[@]}"; do
   checksum="$(sha256sum "$shared_library" | awk '{print $1}')"
   built_abis+=("$abi")
   artifact_entries+=(
-    "{\"abi\":\"$abi\",\"clangTriple\":\"$clang_triple\",\"artifact\":\"artifacts/android/$(basename "$shared_library")\",\"sha256\":\"$checksum\",\"gles\":{\"compiled\":true,\"linked\":true,\"libraries\":[\"libEGL\",\"libGLESv2\"],\"sunGlesObject\":\"artifacts/android/$abi/objects/sun_gles.o\",\"symbols\":[\"moui_gles_probe\",\"moui_gles_context_create\",\"moui_gles_context_info\",\"moui_gles_draw_proof\",\"moui_gles_draw_proof_two\",\"moui_gles_context_release\",\"moui_android_gles_probe_status\",\"moui_android_gles_run_proof\",\"moui_android_gles_proof_checksum\",\"moui_android_gles_proof_non_clear\"]}}"
+    "{\"abi\":\"$abi\",\"clangTriple\":\"$clang_triple\",\"artifact\":\"artifacts/android/$(basename \"$shared_library\")\",\"sha256\":\"$checksum\",\"gles\":{\"compiled\":true,\"linked\":true,\"libraries\":[\"libEGL\",\"libGLESv2\"],\"sunGlesObject\":\"artifacts/android/$abi/objects/sun_gles.o\",\"symbols\":[\"moui_gles_probe\",\"moui_gles_context_create\",\"moui_gles_context_info\",\"moui_gles_draw_proof\",\"moui_gles_draw_proof_two\",\"moui_gles_context_release\",\"moui_android_gles_probe_status\",\"moui_android_gles_run_proof\",\"moui_android_gles_proof_checksum\",\"moui_android_gles_proof_non_clear\"]},\"accessibility\":{\"compiled\":true,\"linked\":true,\"engineObjects\":[\"accessibility_engine.o\",\"accessibility_engine_ffi.o\"],\"shimObject\":\"android_accessibility.o\",\"symbols\":[\"moui_android_a11y_run\",\"moui_android_a11y_report\",\"moui_android_a11y_report_length\",\"Java_com_moui_sun_proof_DeviceProofActivity_accessibilityRun\",\"Java_com_moui_sun_proof_SunAccessibilityNodeProvider_nativePerformAction\"]},\"ime\":{\"compiled\":true,\"linked\":true,\"sharedHostEngineObject\":\"artifacts/android/$abi/objects/ime_engine.o\",\"sharedHostEngineFfiObject\":\"artifacts/android/$abi/objects/ime_engine_ffi.o\",\"androidBridgeObject\":\"artifacts/android/$abi/objects/android_ime.o\",\"jniWrapperObject\":\"artifacts/android/$abi/objects/ime_proof_jni.o\",\"portableStubLinked\":false,\"symbols\":[\"Java_com_moui_sun_proof_SunInputConnectionBridge_nativeProbeCode\",\"Java_com_moui_sun_proof_SunInputConnectionBridge_nativeProbeReason\",\"Java_com_moui_sun_proof_SunInputConnectionBridge_nativeCreate\",\"Java_com_moui_sun_proof_SunInputConnectionBridge_nativeAttach\",\"Java_com_moui_sun_proof_SunInputConnectionBridge_nativeDetach\",\"Java_com_moui_sun_proof_SunInputConnectionBridge_nativeMapLabel\",\"Java_com_moui_sun_proof_SunInputConnectionBridge_nativeApply\",\"Java_com_moui_sun_proof_SunInputConnectionBridge_nativeQuery\",\"Java_com_moui_sun_proof_SunInputConnectionBridge_nativeValidateRange\",\"Java_com_moui_sun_proof_SunInputConnectionBridge_nativeRevision\",\"Java_com_moui_sun_proof_SunInputConnectionBridge_nativeActive\",\"Java_com_moui_sun_proof_SunInputConnectionBridge_nativeReason\",\"Java_com_moui_sun_proof_SunInputConnectionBridge_nativeDispose\",\"Java_com_moui_sun_proof_SunInputConnectionBridge_nativeRetainedHandles\",\"Java_com_moui_sun_proof_SunInputConnectionBridge_nativeMoonbitAdapterProbe\",\"moui_android_proof_ime_adapter_probe\",\"moui_android_ime_native_probe\",\"moui_android_ime_native_create\",\"moui_android_ime_native_attach\",\"moui_android_ime_native_detach\",\"moui_android_ime_native_map_raw\",\"moui_android_ime_native_apply\",\"moui_android_ime_native_query\",\"moui_android_ime_native_validate_range\",\"moui_android_ime_native_revision\",\"moui_android_ime_native_active\",\"moui_android_ime_native_anchor\",\"moui_android_ime_native_reason\",\"moui_android_ime_native_dispose\",\"moui_android_ime_native_retained_handles\",\"moui_ime_engine_event_kind_for_raw\",\"moui_ime_engine_validate_normalized_event\",\"moui_ime_engine_validate_raw_event\",\"moui_ime_engine_validate_segment\",\"moui_ime_engine_validate_limits\",\"moui_ime_engine_validate_surface\",\"moui_ime_engine_anchor_to_screen\",\"moui_ime_engine_native_error_kind\",\"moui_ime_engine_error_code_for_kind\",\"moui_ime_engine_anchor_status_label\",\"moui_ime_engine_platform_name\",\"moui_ime_engine_probe_status_label\",\"moui_ime_engine_platform_fallback_reason\"]}}"
   )
 done
 
@@ -281,6 +402,29 @@ done
   printf '    "libraries": ["libEGL", "libGLESv2"],\n'
   printf '    "abis": [%s],\n' "$gles_abi_list"
   printf '    "evidenceBoundary": "NDK cross-compile and link only; no Android runtime or device proof"\n'
+  printf '  },\n'
+  printf '  "accessibility": {\n'
+  printf '    "status": "passed",\n'
+  printf '    "compiled": true,\n'
+  printf '    "linked": true,\n'
+  printf '    "engineSources": ["moui_sun_renderer/accessibility/host_engine/native/accessibility_engine.c", "moui_sun_renderer/accessibility/host_engine/native/accessibility_engine_ffi.c"],\n'
+  printf '    "shimSource": "moui_sun_renderer/accessibility/android/native/android_accessibility.c",\n'
+  printf '    "managedProofSource": "tests/android_proof/android_a11y_proof.mbt",\n'
+  printf '    "abis": [%s],\n' "$gles_abi_list"
+  printf '    "evidenceBoundary": "linked-ndk-provider-bridge-only; in-process runtime observation is separate accessibility-proof.json"\n'
+  printf '  },\n'
+  printf '  "ime": {\n'
+  printf '    "status": "passed",\n'
+  printf '    "compiled": true,\n'
+  printf '    "linked": true,\n'
+  printf '    "abis": [%s],\n' "$gles_abi_list"
+  printf '    "sharedHostEngine": "moui_sun_renderer/input/ime/host_engine/native/ime_engine.c",\n'
+  printf '    "sharedHostEngineFfi": "moui_sun_renderer/input/ime/host_engine/native/ime_engine_ffi.c",\n'
+  printf '    "androidBridge": "moui_sun_renderer/input/ime/android/native/android_ime.c",\n'
+  printf '    "jniWrapper": "scripts/android/native/ime_proof_jni.c",\n'
+  printf '    "moonbitAdapter": "moui_sun_renderer/input/ime/android/host.mbt",\n'
+  printf '    "portableStubLinked": false,\n'
+  printf '    "evidenceBoundary": "NDK cross-compile and link only; no Android InputConnection composition or runtime proof"\n'
   printf '  },\n'
   printf '  "evidenceBoundary": "NDK cross-compile route; no emulator or device presentation proof on this host",\n'
   printf '  "checksumBaseline": "2412021406753178770"\n'

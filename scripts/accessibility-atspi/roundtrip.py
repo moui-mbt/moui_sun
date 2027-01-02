@@ -367,7 +367,13 @@ def run_session(args):
             status = "skipped"
             stage = client_stage
             reason = str(client_reason or "SKIP: AT-SPI2 stage unavailable")
-            observation = None
+            partial_observation = client_result.get("observation")
+            observation = (
+                partial_observation
+                if client_stage == "event-delivery"
+                and isinstance(partial_observation, dict)
+                else None
+            )
         elif client_status == "failed":
             status = "failed"
             stage = None
@@ -441,7 +447,12 @@ def finish(
         "reason": reason,
         "display": display,
         "runtimeDir": runtime_dir,
-        "observation": observation if status == "passed" else None,
+        "observation": (
+            observation
+            if status == "passed"
+            or (status == "skipped" and stage == "event-delivery")
+            else None
+        ),
         "sessionEnvironment": session_environment,
         "appMetadata": app_metadata,
         "processes": process_facts(app_proc, client_proc, app_started_before_client),

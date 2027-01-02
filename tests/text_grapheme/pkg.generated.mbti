@@ -1,0 +1,62 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "wzzc-dev/moui_sun_tests/text_grapheme"
+
+// Values
+pub fn grapheme_append_hex_codepoint(StringBuilder, Int32) -> Unit
+
+pub fn grapheme_boundaries_match(Array[Int32], Array[Int32]) -> Bool
+
+pub let grapheme_break_cases : Array[GraphemeBreakCase]
+
+pub fn grapheme_canonical_case_payload(GraphemeCaseResult) -> String
+
+pub fn grapheme_case_line(GraphemeCaseResult) -> String
+
+pub fn grapheme_case_text(GraphemeBreakCase) -> String
+
+pub fn grapheme_evaluate_case(GraphemeBreakCase) -> GraphemeCaseResult
+
+pub fn grapheme_fnv1a64_text(String, UInt64) -> UInt64
+
+pub fn grapheme_format_boundaries(Array[Int32]) -> String
+
+pub fn grapheme_format_codepoints(Array[Int32]) -> String
+
+pub fn grapheme_hex_u64(UInt64) -> String
+
+pub fn grapheme_observed_boundaries(String) -> Array[Int32]
+
+pub let grapheme_official_case_count : Int32
+
+pub fn grapheme_source_line(GraphemeUnicodeSource) -> String
+
+pub let grapheme_unicode_sources : Array[GraphemeUnicodeSource]
+
+// Errors
+
+// Types and methods
+pub struct GraphemeBreakCase {
+  id : String
+  codepoints : Array[Int32]
+  expected_boundaries : Array[Int32]
+}
+
+pub struct GraphemeCaseResult {
+  id : String
+  sequence : String
+  expected : String
+  observed : String
+  passed : Bool
+}
+
+pub struct GraphemeUnicodeSource {
+  name : String
+  url : String
+  date : String
+  lines : Int32
+  sha256 : String
+}
+
+// Type aliases
+
+// Traits

@@ -432,9 +432,20 @@ fn has_non_space_after(
 fn split_layout_tokens(text : String) -> Array[LayoutToken] {
   let tokens = []
   let mut current_word = ""
-  let mut current_word_class = None
-  let mut i = 0
   let len = text.length()
+  let opportunities = line_break_opportunities(text)
+  let break_at = Array::make(len + 1, false)
+  for offset in opportunities {
+    if offset >= 0 && offset <= len {
+      break_at[offset] = true
+    }
+  }
+  let grapheme_boundary = Array::make(len + 1, false)
+  for cluster in segment_graphemes(text) {
+    grapheme_boundary[cluster.start_index] = true
+    grapheme_boundary[cluster.end_index] = true
+  }
+  let mut i = 0
 
   while i < len {
     let ch = text.get_char(i)
@@ -445,7 +456,6 @@ fn split_layout_tokens(text : String) -> Array[LayoutToken] {
           if current_word.length() > 0 {
             tokens.push(LayoutToken::Text(current_word))
             current_word = ""
-            current_word_class = None
           }
           tokens.push(LineBreak)
           if c is '\r' {
@@ -459,26 +469,18 @@ fn split_layout_tokens(text : String) -> Array[LayoutToken] {
           if current_word.length() > 0 {
             tokens.push(Text(current_word))
             current_word = ""
-            current_word_class = None
           }
           // Add space as separate word
           if c is ' ' {
             tokens.push(Text(" "))
           }
         } else {
-          let curr_class = get_line_break_class(c.to_int())
-          match current_word_class {
-            Some(prev_class) =>
-              if should_split_unspaced_layout_token(prev_class, curr_class) &&
-                is_grapheme_boundary(text, i) {
-                tokens.push(Text(current_word))
-                current_word = ""
-                current_word_class = None
-              }
-            None => ()
+          if current_word.length() > 0 &&
+            should_split_unspaced_layout_token(break_at, grapheme_boundary, i) {
+            tokens.push(Text(current_word))
+            current_word = ""
           }
           current_word = current_word + c.to_string()
-          current_word_class = Some(curr_class)
         }
       None => ignore(0)
     }
@@ -495,42 +497,14 @@ fn split_layout_tokens(text : String) -> Array[LayoutToken] {
 
 ///|
 fn should_split_unspaced_layout_token(
-  prev_class : LineBreakClass,
-  curr_class : LineBreakClass,
+  break_at : Array[Bool],
+  grapheme_boundary : Array[Bool],
+  offset : Int32,
 ) -> Bool {
-  is_line_break_allowed(prev_class, curr_class) &&
-  can_start_unspaced_layout_token(curr_class) &&
-  (
-    prev_class is HY ||
-    is_unspaced_layout_break_class(prev_class) ||
-    is_unspaced_layout_break_class(curr_class)
-  )
-}
-
-///|
-fn can_start_unspaced_layout_token(class : LineBreakClass) -> Bool {
-  match class {
-    CL => false
-    CP => false
-    EX => false
-    IS => false
-    SY => false
-    NS => false
-    _ => true
-  }
-}
-
-///|
-fn is_unspaced_layout_break_class(class : LineBreakClass) -> Bool {
-  match class {
-    ID => true
-    H2 => true
-    H3 => true
-    JL => true
-    JV => true
-    JT => true
-    _ => false
-  }
+  offset > 0 &&
+  offset < break_at.length() &&
+  break_at[offset] &&
+  grapheme_boundary[offset]
 }
 
 ///|

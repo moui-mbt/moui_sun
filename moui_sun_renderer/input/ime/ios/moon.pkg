@@ -1,0 +1,23 @@
+import {
+  "moonbitlang/core/encoding/utf8",
+  "wzzc-dev/moui/core",
+  "wzzc-dev/moui_sun_renderer/input/ime",
+  "wzzc-dev/moui_sun_renderer/input/ime/host_engine" @engine,
+}
+
+import {
+  "wzzc-dev/moui_sun_renderer/input/ime/host_engine",
+  "wzzc-dev/moui/core",
+} for "test"
+
+supported_targets = "native"
+
+// On an iOS host, scripts/ios/build.sh compiles native/ios_uikit_ime.mm
+// against the iPhone simulator SDK (UIKit, Foundation, CoreFoundation, objc)
+// and links it into the proof app. Other hosts compile the portable fallback
+// below, which defines the same C ABI and returns typed
+// portable-fallback/unavailable statuses without claiming UIKit runtime.
+
+options(
+  "native-stub": [ "native/sun_ios_ime_unavailable.c" ],
+)

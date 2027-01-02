@@ -1554,6 +1554,7 @@ fn Canvas::fill_span_shape(
   hole_span_at : ((Double) -> (Double, Double))?,
   straight_row : ((Double) -> Bool)?,
   effective_radius : Double?,
+  memo_op~ : SunCoverageMemoOp? = None,
 ) -> Unit {
   if x1 <= x0 || y1 <= y0 {
     return
@@ -1612,6 +1613,14 @@ fn Canvas::fill_span_shape(
       )
     None => false
   }
+  match memo_op {
+    None => ()
+    Some(_) => {
+      let counters = self.coverage_memo_counters
+      counters.paint_calls = counters.paint_calls + 1
+      self.coverage_memo_counters = counters
+    }
+  }
   for y in top..<bottom {
     let row_centre = y.to_double() + 0.5
     // A row that stays inside both straight bands has the same span on every
@@ -1621,7 +1630,23 @@ fn Canvas::fill_span_shape(
       Some(is_straight) => is_straight(row_centre)
       None => false
     }
+    match memo_op {
+      None => ()
+      Some(_) => {
+        let counters = self.coverage_memo_counters
+        counters.total_rows = counters.total_rows + 1
+        if straight {
+          counters.straight_rows = counters.straight_rows + 1
+        }
+        self.coverage_memo_counters = counters
+      }
+    }
     if straight {
+      match memo_op {
+        Some(_) =>
+          self.coverage_memo_record_span_eval(memo_op, row_centre, false)
+        None => ()
+      }
       let span = sun_clip_span(span_at(row_centre), clip_left, clip_right)
       // Only the pixels this row can touch are zeroed and blended; stale
       // coverage outside the span is never read by a range-limited blend.
@@ -1658,6 +1683,11 @@ fn Canvas::fill_span_shape(
             }
           }
         Some(hole_span) => {
+          match memo_op {
+            Some(_) =>
+              self.coverage_memo_record_span_eval(memo_op, row_centre, true)
+            None => ()
+          }
           let hole = sun_clip_span(hole_span(row_centre), clip_left, clip_right)
           let ix0 = hole.0.max(span.0)
           let ix1 = hole.1.min(span.1)
@@ -1708,7 +1738,26 @@ fn Canvas::fill_span_shape(
       // weight and each sample only contributes the fringe pixels outside it.
       // A wide control's corner rows stop walking the whole width sixteen
       // times, which is what dominates an unoptimised build.
+      match memo_op {
+        Some(op) => {
+          let counters = self.coverage_memo_counters
+          counters.sampled_rows = counters.sampled_rows + 1
+          if op.has_hole {
+            counters.sampled_hole_rows = counters.sampled_hole_rows + 1
+          }
+          self.coverage_memo_counters = counters
+        }
+        None => ()
+      }
       if clip_collapsed_uniform {
+        match memo_op {
+          None => ()
+          Some(_) => {
+            let counters = self.coverage_memo_counters
+            counters.clip_collapsed_rows = counters.clip_collapsed_rows + 1
+            self.coverage_memo_counters = counters
+          }
+        }
         self.fill_solid_span_row(
           solid_color,
           paint.blend_mode,
@@ -1722,7 +1771,28 @@ fn Canvas::fill_span_shape(
         )
         continue
       }
+      let memo_sampled = match memo_op {
+        Some(_) => true
+        None => false
+      }
       let steps = sun_shape_coverage_steps
+      let lookup : SunCoverageMemoLookup = match memo_op {
+        Some(op) if self.coverage_memo_enabled =>
+          self.sun_coverage_memo_lookup_for_row(
+            op, x0, y0, x1, y1, left, top, right, bottom, y,
+          )
+        _ => { hit: None, insert_key: None, }
+      }
+      match lookup.hit {
+        Some(hit) => {
+          self.sun_coverage_memo_replay_row(
+            paint, sampler, solid, solid_color, solid_lerp, solid_pattern, y, left,
+            right, hit,
+          )
+          continue
+        }
+        None => ()
+      }
       let outer_lo = self.sample_outer_lo
       let outer_hi = self.sample_outer_hi
       let hole_lo = self.sample_hole_lo
@@ -1737,12 +1807,23 @@ fn Canvas::fill_span_shape(
       let mut outer_uniform = true
       for sample in 0..<steps {
         let sample_y = y.to_double() + (sample.to_double() + 0.5) * step
+        match memo_op {
+          Some(_) =>
+            self.coverage_memo_record_span_eval(memo_op, sample_y, false)
+          None => ()
+        }
         let span = sun_clip_span(span_at(sample_y), clip_left, clip_right)
         outer_lo[sample] = span.0
         outer_hi[sample] = span.1
         let hole = match hole_span_at {
-          Some(hole_span) =>
+          Some(hole_span) => {
+            match memo_op {
+              Some(_) =>
+                self.coverage_memo_record_span_eval(memo_op, sample_y, true)
+              None => ()
+            }
             sun_clip_span(hole_span(sample_y), clip_left, clip_right)
+          }
           None => (span.0, span.0)
         }
         hole_lo[sample] = hole.0
@@ -1775,6 +1856,28 @@ fn Canvas::fill_span_shape(
           }
         }
       }
+      match lookup.insert_key {
+        Some(key) =>
+          match memo_op {
+            Some(op) =>
+              match
+                self.sun_coverage_memo_build_snapshot(
+                  op, left, top, right, bottom, y, outer_lo, outer_hi, hole_lo, hole_hi,
+                  band_lo, band_hi, union_lo, union_hi, hole_band_lo, hole_band_hi,
+                  hole_band_ok,
+                ) {
+                Some(snapshot) =>
+                  ignore(self.sun_coverage_memo_insert(key, snapshot))
+                None => {
+                  let counters = self.coverage_memo_counters
+                  counters.cache_rejections = counters.cache_rejections + 1
+                  self.coverage_memo_counters = counters
+                }
+              }
+            None => ()
+          }
+        None => ()
+      }
       // A clip band can collapse every sub-scanline of a curved row to the
       // same full span. Sixteen identical spans accumulate to the span itself
       // at full weight, so reuse the straight-row coverage/blit path and skip
@@ -1797,12 +1900,21 @@ fn Canvas::fill_span_shape(
             let first_px = left.max(outer_lo[0].floor().to_int())
             let end_px = right.min(outer_hi[0].floor().to_int() + 1)
             sun_zero_cover_range(cover, left, first_px, end_px)
-            sun_accumulate_span_coverage(
-              cover,
-              left,
-              (outer_lo[0], outer_hi[0]),
-              1.0,
-            )
+            if memo_sampled {
+              self.sun_memo_accumulate_span(
+                cover,
+                left,
+                (outer_lo[0], outer_hi[0]),
+                1.0,
+              )
+            } else {
+              sun_accumulate_span_coverage(
+                cover,
+                left,
+                (outer_lo[0], outer_hi[0]),
+                1.0,
+              )
+            }
             self.blend_coverage_row(
               paint, sampler, solid_lerp, y, left, cover, first_px, end_px,
             )
@@ -1898,12 +2010,28 @@ fn Canvas::fill_span_shape(
         paint.blend_mode is SourceOver &&
         solid_lerp is Some(_) {
         if first_px < band_px_lo {
+          if memo_sampled {
+            let counters = self.coverage_memo_counters
+            counters.fringe_row_calls = counters.fringe_row_calls + 1
+            counters.fringe_pixels = counters.fringe_pixels +
+              band_px_lo -
+              first_px
+            self.coverage_memo_counters = counters
+          }
           self.blend_solid_fringe_row(
             solid_color, solid_lerp, y, first_px, band_px_lo, band_lo, band_hi, outer_lo,
             outer_hi, step,
           )
         }
         if band_px_hi < end_px {
+          if memo_sampled {
+            let counters = self.coverage_memo_counters
+            counters.fringe_row_calls = counters.fringe_row_calls + 1
+            counters.fringe_pixels = counters.fringe_pixels +
+              end_px -
+              band_px_hi
+            self.coverage_memo_counters = counters
+          }
           self.blend_solid_fringe_row(
             solid_color, solid_lerp, y, band_px_hi, end_px, band_lo, band_hi, outer_lo,
             outer_hi, step,
@@ -1925,6 +2053,10 @@ fn Canvas::fill_span_shape(
           let index = band_px_lo - left - 1
           if overlap > 0.0 && index >= 0 && index < cover.length() {
             cover[index] = cover[index] + overlap
+            if memo_sampled {
+              self.coverage_memo_counters.accumulation_writes = self.coverage_memo_counters.accumulation_writes +
+                1
+            }
           }
         }
         if band_px_hi < right {
@@ -1932,18 +2064,36 @@ fn Canvas::fill_span_shape(
           let index = band_px_hi - left
           if overlap > 0.0 && index >= 0 && index < cover.length() {
             cover[index] = cover[index] + overlap
+            if memo_sampled {
+              self.coverage_memo_counters.accumulation_writes = self.coverage_memo_counters.accumulation_writes +
+                1
+            }
           }
         }
       } else {
         sun_zero_cover_range(cover, left, first_px, end_px)
         if band_ok {
-          sun_accumulate_span_coverage(cover, left, (band_lo, band_hi), 1.0)
+          if memo_sampled {
+            self.sun_memo_accumulate_span(cover, left, (band_lo, band_hi), 1.0)
+          } else {
+            sun_accumulate_span_coverage(cover, left, (band_lo, band_hi), 1.0)
+          }
         }
       }
       for sample in 0..<steps {
         let span = (outer_lo[sample], outer_hi[sample])
         if band_ok {
-          sun_accumulate_span_outside(cover, left, span, step, band_lo, band_hi)
+          if memo_sampled {
+            self.sun_memo_accumulate_outside(
+              cover, left, span, step, band_lo, band_hi,
+            )
+          } else {
+            sun_accumulate_span_outside(
+              cover, left, span, step, band_lo, band_hi,
+            )
+          }
+        } else if memo_sampled {
+          self.sun_memo_accumulate_span(cover, left, span, step)
         } else {
           sun_accumulate_span_coverage(cover, left, span, step)
         }
@@ -1952,24 +2102,46 @@ fn Canvas::fill_span_shape(
         None => ()
         Some(_) => {
           if hole_band_ok {
-            sun_accumulate_span_coverage(
-              cover,
-              left,
-              (hole_band_lo, hole_band_hi),
-              -1.0,
-            )
+            if memo_sampled {
+              self.sun_memo_accumulate_span(
+                cover,
+                left,
+                (hole_band_lo, hole_band_hi),
+                -1.0,
+              )
+            } else {
+              sun_accumulate_span_coverage(
+                cover,
+                left,
+                (hole_band_lo, hole_band_hi),
+                -1.0,
+              )
+            }
           }
           for sample in 0..<steps {
             let hole = (hole_lo[sample], hole_hi[sample])
             if hole_band_ok {
-              sun_accumulate_span_outside(
-                cover,
-                left,
-                hole,
-                -step,
-                hole_band_lo,
-                hole_band_hi,
-              )
+              if memo_sampled {
+                self.sun_memo_accumulate_outside(
+                  cover,
+                  left,
+                  hole,
+                  -step,
+                  hole_band_lo,
+                  hole_band_hi,
+                )
+              } else {
+                sun_accumulate_span_outside(
+                  cover,
+                  left,
+                  hole,
+                  -step,
+                  hole_band_lo,
+                  hole_band_hi,
+                )
+              }
+            } else if memo_sampled {
+              self.sun_memo_accumulate_span(cover, left, hole, -step)
             } else {
               sun_accumulate_span_coverage(cover, left, hole, -step)
             }
@@ -2040,6 +2212,7 @@ fn Canvas::fill_rounded_rect_coverage(
         None,
         Some(straight_row),
         Some(rounded.radius),
+        memo_op=Some(SunCoverageMemoOp::rounded_fill(rounded)),
       )
       true
     }
@@ -2082,15 +2255,21 @@ fn Canvas::stroke_rounded_rect_coverage(
       let has_hole = inner_x1 > inner_x0 && inner_y1 > inner_y0
       let outer = SunRoundedRectSpan::new(x0, y0, x1, y1, outer_radius)
       let span_at = sample_y => outer.span_at(sample_y)
-      let hole_span_at = if has_hole {
-        let inner = SunRoundedRectSpan::new(
-          inner_x0, inner_y0, inner_x1, inner_y1, inner_radius,
+      let inner_snapshot : SunRoundedRectSpan? = if has_hole {
+        Some(
+          SunRoundedRectSpan::new(
+            inner_x0, inner_y0, inner_x1, inner_y1, inner_radius,
+          ),
         )
-        Some(fn(sample_y : Double) -> (Double, Double) {
-          inner.span_at(sample_y)
-        })
       } else {
         None
+      }
+      let hole_span_at = match inner_snapshot {
+        Some(inner) =>
+          Some(fn(sample_y : Double) -> (Double, Double) {
+            inner.span_at(sample_y)
+          })
+        None => None
       }
       // A row is straight when both the outer span and (if present) the hole
       // span are constant across it: the outer row must be inside the outer
@@ -2127,6 +2306,13 @@ fn Canvas::stroke_rounded_rect_coverage(
         hole_span_at,
         Some(straight_row),
         Some(outer.radius),
+        memo_op=Some(
+          SunCoverageMemoOp::rounded_stroke(
+            outer,
+            inner_snapshot,
+            paint.stroke_width * scale,
+          ),
+        ),
       )
       true
     }

@@ -1,0 +1,17 @@
+import {
+  "moonbitlang/core/encoding/utf8",
+  "moonbitlang/core/env",
+  "moonbitlang/x/fs",
+  "moonbitlang/x/sys",
+  "wzzc-dev/moui_sun/text",
+  "wzzc-dev/moui_sun/text/shaping",
+}
+
+supported_targets = "+native"
+
+pkgtype(kind: "executable")
+
+options(
+  "native-stub": [ "text_real_font_ink_host.c" ],
+  targets: { "main.mbt": [ "native" ] },
+)

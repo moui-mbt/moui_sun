@@ -110,12 +110,24 @@ function clone(value) {
   return structuredClone(value);
 }
 
-function featureMetadata(id) {
+function featureMetadata(id, backend) {
   if (id === "draw_image_stretch") {
+    return { imageCount: 1, slotCount: 1, probeCount: 5 };
+  }
+  if (id === "draw_image_transform") {
     return { imageCount: 1, slotCount: 1, probeCount: 5 };
   }
   if (id === "draw_image_two_stretch") {
     return { imageCount: 2, slotCount: 2, probeCount: 6 };
+  }
+  if (id === "affine_rotation_skew_rect") {
+    return { imageCount: null, slotCount: null, probeCount: 11 };
+  }
+  if (backend === "D3D12" && id.startsWith("stroke_")) {
+    return { imageCount: null, slotCount: null, probeCount: 4 };
+  }
+  if (id === "affine_rotation_skew_rounded_stroke_shadow") {
+    return { imageCount: null, slotCount: null, probeCount: 14 };
   }
   return { imageCount: null, slotCount: null, probeCount: null };
 }
@@ -142,11 +154,16 @@ function featuresFor(backend) {
     return {
       id,
       status,
-      nonClearPixelCount: id === "draw_image_stretch" ? 256 : 384,
+      nonClearPixelCount:
+        id === "draw_image_stretch"
+          ? 256
+          : id === "draw_image_transform"
+            ? 512
+            : 384,
       fnv1a64: checksum,
       repeatFnv1a64: checksum,
       repeatStable: true,
-      ...featureMetadata(id),
+      ...featureMetadata(id, backend),
     };
   });
 }
@@ -239,7 +256,11 @@ for (const backend of ["Vulkan", "GLES", "D3D12"]) {
     assert.equal(config.reportKeys.length, backend === "D3D12" ? 16 : 15);
     assert.equal(
       expectedFeatureStatuses(backend).size,
-      backend === "Vulkan" ? 20 : 19,
+      backend === "Vulkan" ? 23 : 22,
+    );
+    assert.equal(
+      expectedFeatureStatuses(backend).has("draw_image_transform"),
+      true,
     );
   });
 
@@ -273,6 +294,52 @@ for (const backend of ["Vulkan", "GLES", "D3D12"]) {
       /non-image feature fill_rect must not carry imageCount/,
     );
 
+    const probeOnlyImageMetadata = clone(passedReport(backend));
+    probeOnlyImageMetadata.features.find(
+      feature => feature.id === "affine_rotation_skew_rect",
+    ).imageCount = 1;
+    assert.match(
+      config.validateReport(probeOnlyImageMetadata),
+      /probe-only feature affine_rotation_skew_rect must not carry imageCount or slotCount/,
+    );
+
+    const wrongProbeCount = clone(passedReport(backend));
+    wrongProbeCount.features.find(
+      feature => feature.id === "affine_rotation_skew_rect",
+    ).probeCount = 9;
+    assert.match(
+      config.validateReport(wrongProbeCount),
+      /affine_rotation_skew_rect probeCount must be 11, got 9/,
+    );
+
+    const missingProbeCount = clone(passedReport(backend));
+    missingProbeCount.features.find(
+      feature => feature.id === "affine_rotation_skew_rect",
+    ).probeCount = null;
+    assert.match(
+      config.validateReport(missingProbeCount),
+      /affine_rotation_skew_rect probeCount must be 11, got null/,
+    );
+
+    const affineMetadata = clone(passedReport(backend));
+    const affine = affineMetadata.features.find(
+      feature => feature.id === "affine_rotation_skew_rounded_stroke_shadow",
+    );
+    affine.probeCount = 13;
+    assert.match(
+      config.validateReport(affineMetadata),
+      /feature affine_rotation_skew_rounded_stroke_shadow probeCount must be 14, got 13/,
+    );
+
+    const affineImageCount = clone(passedReport(backend));
+    affineImageCount.features.find(
+      feature => feature.id === "affine_rotation_skew_rounded_stroke_shadow",
+    ).imageCount = 1;
+    assert.match(
+      config.validateReport(affineImageCount),
+      /probe-only feature affine_rotation_skew_rounded_stroke_shadow must not carry imageCount or slotCount/,
+    );
+
     const checksumMismatch = clone(passedReport(backend));
     checksumMismatch.proof.repeatFnv1a64 = "1";
     assert.match(
@@ -292,6 +359,65 @@ for (const backend of ["Vulkan", "GLES", "D3D12"]) {
     assert.match(
       config.validateReport(zeroPixels),
       /non_clear pixel count must be a positive integer/,
+    );
+  });
+
+  test(`${backend} passed report validates bounded affine image metadata and counters`, () => {
+    const config = backendConfig[backend];
+    const report = passedReport(backend);
+    const transformed = report.features.find(
+      feature => feature.id === "draw_image_transform",
+    );
+    assert.deepEqual(
+      {
+        imageCount: transformed.imageCount,
+        slotCount: transformed.slotCount,
+        probeCount: transformed.probeCount,
+      },
+      { imageCount: 1, slotCount: 1, probeCount: 5 },
+    );
+
+    const wrongImageCount = clone(report);
+    wrongImageCount.features.find(
+      feature => feature.id === "draw_image_transform",
+    ).imageCount = 2;
+    assert.match(
+      config.validateReport(wrongImageCount),
+      /draw_image_transform imageCount must be 1, got 2/,
+    );
+
+    const wrongSlotCount = clone(report);
+    wrongSlotCount.features.find(
+      feature => feature.id === "draw_image_transform",
+    ).slotCount = 2;
+    assert.match(
+      config.validateReport(wrongSlotCount),
+      /draw_image_transform slotCount must be 1, got 2/,
+    );
+
+    const wrongProbeCount = clone(report);
+    wrongProbeCount.features.find(
+      feature => feature.id === "draw_image_transform",
+    ).probeCount = 4;
+    assert.match(
+      config.validateReport(wrongProbeCount),
+      /draw_image_transform probeCount must be 5, got 4/,
+    );
+
+    const wrongRepeat = clone(report);
+    wrongRepeat.features.find(
+      feature => feature.id === "draw_image_transform",
+    ).repeatFnv1a64 = "999";
+    assert.match(
+      config.validateReport(wrongRepeat),
+      /draw_image_transform checksum mismatch/,
+    );
+
+    const transformedClaim = clone(report);
+    transformedClaim.claims.transformedTextureDraws = true;
+    assert.match(
+      config.validateReport(transformedClaim),
+      /must keep transformedTextureDraws false/,
     );
   });
 
@@ -450,6 +576,123 @@ for (const backend of ["Vulkan", "GLES", "D3D12"]) {
   });
 }
 
+test("D3D12 transform report validates bounded metadata and rejects tampered values", () => {
+  const config = backendConfig.D3D12;
+  const report = passedReport("D3D12");
+  const transformed = report.features.find(
+    feature => feature.id === "draw_image_transform",
+  );
+  assert.deepEqual(
+    {
+      imageCount: transformed.imageCount,
+      slotCount: transformed.slotCount,
+      probeCount: transformed.probeCount,
+    },
+    { imageCount: 1, slotCount: 1, probeCount: 5 },
+  );
+  assert.equal(transformed.nonClearPixelCount, 512);
+  assert.equal(validateD3d12Report(report), null);
+
+  const wrongImageCount = clone(report);
+  wrongImageCount.features.find(
+    feature => feature.id === "draw_image_transform",
+  ).imageCount = 2;
+  assert.match(
+    config.validateReport(wrongImageCount),
+    /draw_image_transform imageCount must be 1, got 2/,
+  );
+
+  const wrongSlotCount = clone(report);
+  wrongSlotCount.features.find(
+    feature => feature.id === "draw_image_transform",
+  ).slotCount = 2;
+  assert.match(
+    config.validateReport(wrongSlotCount),
+    /draw_image_transform slotCount must be 1, got 2/,
+  );
+
+  const wrongProbeCount = clone(report);
+  wrongProbeCount.features.find(
+    feature => feature.id === "draw_image_transform",
+  ).probeCount = 4;
+  assert.match(
+    config.validateReport(wrongProbeCount),
+    /draw_image_transform probeCount must be 5, got 4/,
+  );
+
+  const missingMetadata = clone(report);
+  const missing = missingMetadata.features.find(
+    feature => feature.id === "draw_image_transform",
+  );
+  missing.imageCount = null;
+  missing.slotCount = null;
+  missing.probeCount = null;
+  assert.match(
+    config.validateReport(missingMetadata),
+    /draw_image_transform imageCount must be 1, got null/,
+  );
+
+  const wrongRepeat = clone(report);
+  wrongRepeat.features.find(
+    feature => feature.id === "draw_image_transform",
+  ).repeatFnv1a64 = "999";
+  assert.match(
+    config.validateReport(wrongRepeat),
+    /draw_image_transform checksum mismatch/,
+  );
+
+  const nonImageMetadata = clone(report);
+  nonImageMetadata.features.find(
+    feature => feature.id === "fill_rect",
+  ).slotCount = 1;
+  assert.match(
+    config.validateReport(nonImageMetadata),
+    /non-image feature fill_rect must not carry slotCount/,
+  );
+
+  const duplicateEntry = clone(report);
+  duplicateEntry.features.push(clone(transformed));
+  assert.match(config.validateReport(duplicateEntry), /duplicate feature id/);
+
+  const missingFeature = clone(report);
+  missingFeature.features = missingFeature.features.filter(
+    feature => feature.id !== "draw_image_transform",
+  );
+  assert.match(
+    config.validateReport(missingFeature),
+    /missing feature draw_image_transform/,
+  );
+
+  for (const key of gpuSmokeClaimKeys) {
+    const raised = clone(report);
+    raised.claims[key] = true;
+    assert.match(
+      config.validateReport(raised),
+      new RegExp(`must keep ${key} false`),
+    );
+  }
+
+  assert.equal(config.validateReport(skippedReport("D3D12")), null);
+  const fabricatedTransform = skippedReport("D3D12", {
+    features: [clone(transformed)],
+  });
+  assert.match(
+    config.validateReport(fabricatedTransform),
+    /skipped report must not carry failure, (?:adapter, )?probe, proof, or feature fields/,
+  );
+
+  const vulkanTransformDuplicate = [...featuresFor("Vulkan"), clone(transformed)];
+  assert.match(
+    validateFeatureSet("Vulkan", vulkanTransformDuplicate),
+    /duplicate feature id draw_image_transform/,
+  );
+  const glesTransformDuplicate = [...featuresFor("GLES"), clone(transformed)];
+  assert.match(
+    validateFeatureSet("GLES", glesTransformDuplicate),
+    /duplicate feature id draw_image_transform/,
+  );
+});
+
 test("D3D12 report distinguishes WARP, hardware, and unavailable boundaries", () => {
   assert.equal(validateD3d12Report(passedReport("D3D12")), null);
 
@@ -494,6 +737,108 @@ test("D3D12 report distinguishes WARP, hardware, and unavailable boundaries", ()
   assert.match(
     validateD3d12Report(failedWarpWithoutWarpBoundary),
     /failed WARP report must use evidenceBoundary/,
+  );
+});
+
+test("D3D12 reports require all five strokes passed with probes and stable repeats", () => {
+  const strokeIds = [
+    "stroke_rect",
+    "stroke_rounded_rect",
+    "stroke_rounded_rect_brush_solid",
+    "stroke_rounded_rect_brush_linear",
+    "stroke_rounded_rect_brush_radial",
+  ];
+  for (const id of strokeIds) {
+    assert.equal(expectedFeatureStatuses("D3D12").get(id), "passed");
+  }
+  const report = passedReport("D3D12");
+  assert.equal(validateD3d12Report(report), null);
+
+  const missingStroke = clone(report);
+  missingStroke.features = missingStroke.features.filter(
+    feature => feature.id !== "stroke_rect",
+  );
+  assert.match(
+    validateD3d12Report(missingStroke),
+    /report is missing feature stroke_rect/,
+  );
+
+  const missingProbe = clone(report);
+  missingProbe.features.find(
+    feature => feature.id === "stroke_rect",
+  ).probeCount = null;
+  assert.match(
+    validateD3d12Report(missingProbe),
+    /stroke feature stroke_rect probeCount must be 4, got null/,
+  );
+
+  const wrongProbe = clone(report);
+  wrongProbe.features.find(
+    feature => feature.id === "stroke_rounded_rect_brush_linear",
+  ).probeCount = 3;
+  assert.match(
+    validateD3d12Report(wrongProbe),
+    /stroke feature stroke_rounded_rect_brush_linear probeCount must be 4, got 3/,
+  );
+
+  const gateRejectedStroke = clone(report);
+  Object.assign(
+    gateRejectedStroke.features.find(feature => feature.id === "stroke_rect"),
+    {
+      status: "gate-rejected-cpu-fallback",
+      nonClearPixelCount: null,
+      fnv1a64: null,
+      repeatFnv1a64: null,
+      repeatStable: null,
+      probeCount: null,
+    },
+  );
+  assert.match(
+    validateD3d12Report(gateRejectedStroke),
+    /feature stroke_rect status must be passed, got gate-rejected-cpu-fallback/,
+  );
+
+  const mismatchedRepeat = clone(report);
+  mismatchedRepeat.features.find(
+    feature => feature.id === "stroke_rounded_rect_brush_radial",
+  ).repeatFnv1a64 = "1";
+  assert.match(
+    validateD3d12Report(mismatchedRepeat),
+    /stroke_rounded_rect_brush_radial checksum mismatch/,
+  );
+
+  const unstableRepeat = clone(report);
+  unstableRepeat.features.find(
+    feature => feature.id === "stroke_rounded_rect_brush_solid",
+  ).repeatStable = false;
+  assert.match(
+    validateD3d12Report(unstableRepeat),
+    /stroke_rounded_rect_brush_solid repeat checksum was not stable/,
+  );
+
+  const emptyPixels = clone(report);
+  emptyPixels.features.find(
+    feature => feature.id === "stroke_rounded_rect",
+  ).nonClearPixelCount = 0;
+  assert.match(
+    validateD3d12Report(emptyPixels),
+    /stroke_rounded_rect non_clear pixel count must be a positive integer/,
+  );
+
+  const malformedEntry = clone(report);
+  delete malformedEntry.features.find(
+    feature => feature.id === "stroke_rect",
+  ).fnv1a64;
+  assert.match(
+    validateD3d12Report(malformedEntry),
+    /stroke_rect is missing fnv1a64/,
+  );
+
+  const contradictoryClaims = clone(report);
+  contradictoryClaims.claims.hardwareGpu = true;
+  assert.match(
+    validateD3d12Report(contradictoryClaims),
+    /must keep hardwareGpu false/,
   );
 });
 
@@ -546,35 +891,238 @@ test("Vulkan passed report rejects missing probe fields and non-run boundary", (
 test("feature parser extracts bounded image metadata and rejects malformed duplicates", () => {
   const output = [
     "MoUI Vulkan feature: id=fill_rect status=passed non_clear=768 fnv1a64_a=12978895037403401509 fnv1a64_b=12978895037403401509 repeat_identical=true",
+    "MoUI Vulkan feature: id=draw_image_transform status=passed non_clear=512 fnv1a64_a=17444585789374368037 fnv1a64_b=17444585789374368037 repeat_identical=true image_count=1 slot_count=1 probe_count=5",
+    "MoUI Vulkan feature: id=affine_rotation_skew_rect status=passed non_clear=384 fnv1a64_a=123 fnv1a64_b=123 repeat_identical=true probe_count=11",
     "MoUI Vulkan feature: id=draw_image_stretch status=passed non_clear=256 fnv1a64_a=10335227934734836773 fnv1a64_b=10335227934734836773 repeat_identical=true image_count=1 slot_count=1 probe_count=5",
     "MoUI Vulkan feature: id=draw_image_two_stretch status=passed non_clear=384 fnv1a64_a=2217747097984697381 fnv1a64_b=2217747097984697381 repeat_identical=true image_count=2 slot_count=2 probe_count=6",
     "MoUI Vulkan feature: id=stroke_rect status=gate-rejected-cpu-fallback",
   ].join("\n");
   const parsed = parseGpuFeatureLines(output, "Vulkan");
   assert.deepEqual(parsed.errors, []);
-  assert.equal(parsed.features.length, 4);
+  assert.equal(parsed.features.length, 6);
   assert.equal(parsed.features[0].imageCount, null);
+  assert.equal(parsed.features[0].probeCount, null);
+  assert.equal(parsed.features[1].id, "draw_image_transform");
+  assert.equal(parsed.features[1].nonClearPixelCount, 512);
   assert.equal(parsed.features[1].imageCount, 1);
   assert.equal(parsed.features[1].slotCount, 1);
   assert.equal(parsed.features[1].probeCount, 5);
-  assert.equal(parsed.features[2].imageCount, 2);
-  assert.equal(parsed.features[2].slotCount, 2);
-  assert.equal(parsed.features[2].probeCount, 6);
-  assert.equal(parsed.features[3].status, "gate-rejected-cpu-fallback");
-  assert.equal(parsed.features[3].nonClearPixelCount, null);
+  assert.equal(parsed.features[2].id, "affine_rotation_skew_rect");
+  assert.equal(parsed.features[2].imageCount, null);
+  assert.equal(parsed.features[2].slotCount, null);
+  assert.equal(parsed.features[2].probeCount, 11);
+  assert.equal(parsed.features[3].imageCount, 1);
+  assert.equal(parsed.features[3].slotCount, 1);
+  assert.equal(parsed.features[3].probeCount, 5);
+  assert.equal(parsed.features[4].imageCount, 2);
+  assert.equal(parsed.features[4].slotCount, 2);
+  assert.equal(parsed.features[4].probeCount, 6);
+  assert.equal(parsed.features[5].status, "gate-rejected-cpu-fallback");
+  assert.equal(parsed.features[5].nonClearPixelCount, null);
 
   const malformed = parseGpuFeatureLines(
     [
       "MoUI Vulkan feature: id=draw_image_two_stretch status=passed non_clear=384 fnv1a64_a=1 fnv1a64_b=1 repeat_identical=maybe image_count=2 slot_count=2 probe_count=6",
+      "MoUI Vulkan feature: id=draw_image_transform status=passed non_clear=512 fnv1a64_a=1",
+      "MoUI Vulkan feature: id=draw_image_transform status=passed non_clear=512 fnv1a64_a=1 fnv1a64_b=1 repeat_identical=true image_count=1 slot_count=1 probe_count=5",
       "MoUI Vulkan feature: id=draw_image_two_stretch status=passed non_clear=384 fnv1a64_a=1 fnv1a64_b=1 repeat_identical=true image_count=2 slot_count=2 probe_count=6",
       "MoUI Vulkan feature: id=draw_image_two_stretch status=passed non_clear=384 fnv1a64_a=1 fnv1a64_b=1 repeat_identical=true image_count=2 slot_count=2 probe_count=6",
+      "MoUI Vulkan feature: id=affine_rotation_skew_rect status=passed non_clear=384 fnv1a64_a=1 fnv1a64_b=1 repeat_identical=true probe_count=eleven",
+      "MoUI Vulkan feature: id=affine_rotation_skew_rect status=passed non_clear=384 fnv1a64_a=1 fnv1a64_b=1 repeat_identical=true probe_count=11 image_count=1 slot_count=1 probe_count=5",
       "MoUI GLES feature: id=fill_rect status=passed",
     ].join("\n"),
     "Vulkan",
   );
-  assert.equal(malformed.features.length, 1);
+  assert.equal(malformed.features.length, 2);
   assert.match(malformed.errors[0], /malformed Vulkan feature line/);
-  assert.match(malformed.errors[1], /duplicate Vulkan feature id/);
+  assert.match(malformed.errors[1], /malformed Vulkan feature line/);
+  assert.match(malformed.errors[2], /duplicate Vulkan feature id/);
+  assert.match(malformed.errors[3], /malformed Vulkan feature line/);
+  assert.match(malformed.errors[4], /malformed Vulkan feature line/);
+});
+
+test("feature parser extracts D3D12 stroke probe counts and rejects malformed stroke lines", () => {
+  const output = [
+    "MoUI D3D12 feature: id=stroke_rect status=passed non_clear=816 fnv1a64_a=2479298538802297477 fnv1a64_b=2479298538802297477 repeat_identical=true probe_count=4",
+    "MoUI D3D12 feature: id=stroke_rounded_rect_brush_radial status=gate-rejected-cpu-fallback",
+  ].join("\n");
+  const parsed = parseGpuFeatureLines(output, "D3D12");
+  assert.deepEqual(parsed.errors, []);
+  assert.equal(parsed.features[0].status, "passed");
+  assert.equal(parsed.features[0].probeCount, 4);
+  assert.equal(parsed.features[0].imageCount, null);
+  assert.equal(parsed.features[1].status, "gate-rejected-cpu-fallback");
+
+  const malformed = parseGpuFeatureLines(
+    [
+      "MoUI D3D12 feature: id=stroke_rect status=passed non_clear=816 fnv1a64_a=2479298538802297477 fnv1a64_b=2479298538802297477 repeat_identical=true",
+      "MoUI D3D12 feature: id=stroke_rect status=passed non_clear=816 fnv1a64_a=2479298538802297477 repeat_identical=true probe_count=4",
+    ].join("\n"),
+    "D3D12",
+  );
+  assert.equal(malformed.features.length, 1);
+  assert.equal(malformed.features[0].probeCount, null);
+  assert.equal(malformed.errors.length, 1);
+  assert.match(malformed.errors[0], /malformed D3D12 feature line/);
+});
+
+test("D3D12 feature parser extracts transform metadata and rejects malformed, duplicate, and missing lines", () => {
+  const transformLine =
+    "MoUI D3D12 feature: id=draw_image_transform status=passed non_clear=512 fnv1a64_a=17444585789374368037 fnv1a64_b=17444585789374368037 repeat_identical=true image_count=1 slot_count=1 probe_count=5";
+  const parsed = parseGpuFeatureLines(
+    [
+      "MoUI D3D12 feature: id=fill_rect status=passed non_clear=768 fnv1a64_a=1 fnv1a64_b=1 repeat_identical=true",
+      transformLine,
+      "MoUI D3D12 feature: id=draw_image_stretch status=passed non_clear=256 fnv1a64_a=1 fnv1a64_b=1 repeat_identical=true image_count=1 slot_count=1 probe_count=5",
+      "MoUI D3D12 feature: id=draw_image_two_stretch status=passed non_clear=384 fnv1a64_a=1 fnv1a64_b=1 repeat_identical=true image_count=2 slot_count=2 probe_count=6",
+      "MoUI D3D12 feature: id=stroke_rect status=gate-rejected-cpu-fallback",
+    ].join("\n"),
+    "D3D12",
+  );
+  assert.deepEqual(parsed.errors, []);
+  assert.equal(parsed.features.length, 5);
+  assert.equal(parsed.features[0].imageCount, null);
+  assert.equal(parsed.features[0].slotCount, null);
+  assert.equal(parsed.features[0].probeCount, null);
+  assert.equal(parsed.features[1].id, "draw_image_transform");
+  assert.equal(parsed.features[1].nonClearPixelCount, 512);
+  assert.equal(parsed.features[1].imageCount, 1);
+  assert.equal(parsed.features[1].slotCount, 1);
+  assert.equal(parsed.features[1].probeCount, 5);
+  assert.equal(parsed.features[2].imageCount, 1);
+  assert.equal(parsed.features[2].slotCount, 1);
+  assert.equal(parsed.features[2].probeCount, 5);
+  assert.equal(parsed.features[3].imageCount, 2);
+  assert.equal(parsed.features[3].slotCount, 2);
+  assert.equal(parsed.features[3].probeCount, 6);
+  assert.equal(parsed.features[4].status, "gate-rejected-cpu-fallback");
+  assert.equal(parsed.features[4].nonClearPixelCount, null);
+
+  const malformed = parseGpuFeatureLines(
+    [
+      "MoUI D3D12 feature: id=draw_image_transform status=passed non_clear=512 fnv1a64_a=1",
+      transformLine,
+      transformLine,
+      "MoUI GLES feature: id=draw_image_transform status=passed",
+    ].join("\n"),
+    "D3D12",
+  );
+  assert.equal(malformed.features.length, 1);
+  assert.match(malformed.errors[0], /malformed D3D12 feature line/);
+  assert.match(malformed.errors[1], /duplicate D3D12 feature id/);
+
+  const missingMetadata = parseGpuFeatureLines(
+    "MoUI D3D12 feature: id=draw_image_transform status=passed non_clear=512 fnv1a64_a=1 fnv1a64_b=1 repeat_identical=true",
+    "D3D12",
+  );
+  assert.deepEqual(missingMetadata.errors, []);
+  assert.equal(missingMetadata.features.length, 1);
+  assert.match(
+    validateFeatureEntry("D3D12", missingMetadata.features[0]),
+    /draw_image_transform imageCount must be 1, got null/,
+  );
+
+  const missingLine = featuresFor("D3D12").filter(
+    feature => feature.id !== "draw_image_transform",
+  );
+  assert.match(
+    validateFeatureSet("D3D12", missingLine),
+    /missing feature draw_image_transform/,
+  );
+});
+
+test("affine rounded stroke shadow report pins probe_count and rejects missing, malformed, duplicate, or promoted evidence", () => {
+  const id = "affine_rotation_skew_rounded_stroke_shadow";
+  for (const backend of ["Vulkan", "GLES", "D3D12"]) {
+    assert.equal(expectedFeatureStatuses(backend).get(id), "passed");
+  }
+
+  const canonical =
+    `MoUI Vulkan feature: id=${id} status=passed non_clear=384 fnv1a64_a=123456789 fnv1a64_b=123456789 repeat_identical=true probe_count=14`;
+  const parsed = parseGpuFeatureLines(canonical, "Vulkan");
+  assert.deepEqual(parsed.errors, []);
+  assert.equal(parsed.features.length, 1);
+  const feature = parsed.features[0];
+  assert.equal(feature.imageCount, null);
+  assert.equal(feature.slotCount, null);
+  assert.equal(feature.probeCount, 14);
+  assert.equal(validateFeatureEntry("Vulkan", feature), null);
+
+  const missingProbe = parseGpuFeatureLines(
+    canonical.replace(" probe_count=14", ""),
+    "Vulkan",
+  );
+  assert.deepEqual(missingProbe.errors, []);
+  assert.equal(missingProbe.features[0].probeCount, null);
+  assert.match(
+    validateFeatureEntry("Vulkan", missingProbe.features[0]),
+    /feature affine_rotation_skew_rounded_stroke_shadow probeCount must be 14, got null/,
+  );
+
+  const duplicate = parseGpuFeatureLines(
+    [canonical, canonical].join("\n"),
+    "Vulkan",
+  );
+  assert.equal(duplicate.features.length, 1);
+  assert.match(duplicate.errors[0], /duplicate Vulkan feature id/);
+
+  const malformed = parseGpuFeatureLines(
+    canonical.replace("repeat_identical=true", "repeat_identical=maybe"),
+    "Vulkan",
+  );
+  assert.equal(malformed.features.length, 0);
+  assert.match(malformed.errors[0], /malformed Vulkan feature line/);
+
+  const wrongCounter = parseGpuFeatureLines(
+    canonical.replace("probe_count=14", "probe_count=13"),
+    "Vulkan",
+  );
+  assert.match(
+    validateFeatureEntry("Vulkan", wrongCounter.features[0]),
+    /probeCount must be 14, got 13/,
+  );
+
+  const wrongImageCount = clone(feature);
+  wrongImageCount.imageCount = 1;
+  assert.match(
+    validateFeatureEntry("Vulkan", wrongImageCount),
+    /probe-only feature affine_rotation_skew_rounded_stroke_shadow must not carry imageCount or slotCount/,
+  );
+
+  const missingFeatureReport = clone(passedReport("Vulkan"));
+  missingFeatureReport.features = missingFeatureReport.features.filter(
+    entry => entry.id !== id,
+  );
+  assert.match(
+    validateVulkanReport(missingFeatureReport),
+    /missing feature affine_rotation_skew_rounded_stroke_shadow/,
+  );
+
+  const zeroNonClear = clone(passedReport("GLES"));
+  zeroNonClear.features.find(entry => entry.id === id).nonClearPixelCount = 0;
+  assert.match(
+    validateGlesReport(zeroNonClear),
+    /non_clear pixel count must be a positive integer/,
+  );
+
+  const promotedClaims = clone(passedReport("D3D12"));
+  promotedClaims.claims.fullGpuParity = true;
+  assert.match(
+    validateD3d12Report(promotedClaims),
+    /must keep fullGpuParity false/,
+  );
+
+  for (const backend of ["Vulkan", "GLES", "D3D12"]) {
+    const config = backendConfig[backend];
+    assert.equal(config.validateReport(skippedReport(backend)), null);
+    const fakeFeatureSkip = skippedReport(backend, {
+      features: [clone(feature)],
+    });
+    assert.match(
+      config.validateReport(fakeFeatureSkip),
+      /skipped report must not carry failure, (?:adapter, )?probe, proof, or feature fields/,
+    );
+  }
 });
 
 test("feature validation enforces image metadata only on image fixtures", () => {
@@ -606,6 +1154,27 @@ test("feature validation enforces image metadata only on image fixtures", () => 
     /probeCount must be 6, got 5/,
   );
 
+  const probeFeature = clone(
+    featuresFor("GLES").find(
+      feature => feature.id === "affine_rotation_skew_rect",
+    ),
+  );
+  assert.equal(validateFeatureEntry("GLES", probeFeature), null);
+
+  const probeFeatureWrongCount = clone(probeFeature);
+  probeFeatureWrongCount.probeCount = 10;
+  assert.match(
+    validateFeatureEntry("GLES", probeFeatureWrongCount),
+    /probeCount must be 11, got 10/,
+  );
+
+  const probeFeatureImageMetadata = clone(probeFeature);
+  probeFeatureImageMetadata.slotCount = 1;
+  assert.match(
+    validateFeatureEntry("GLES", probeFeatureImageMetadata),
+    /probe-only feature affine_rotation_skew_rect must not carry imageCount or slotCount/,
+  );
+
   const nonImage = clone(
     featuresFor("GLES").find(feature => feature.id === "fill_rect"),
   );
@@ -613,6 +1182,52 @@ test("feature validation enforces image metadata only on image fixtures", () => 
   assert.match(
     validateFeatureEntry("GLES", nonImage),
     /non-image feature fill_rect must not carry slotCount/,
+  );
+
+  const transformedGLES = featuresFor("GLES").find(
+    feature => feature.id === "draw_image_transform",
+  );
+  assert.equal(validateFeatureEntry("GLES", transformedGLES), null);
+  const missingTransformMetadataGLES = clone(transformedGLES);
+  missingTransformMetadataGLES.probeCount = null;
+  assert.match(
+    validateFeatureEntry("GLES", missingTransformMetadataGLES),
+    /image feature draw_image_transform probeCount must be 5, got null/,
+  );
+
+  const transformed = featuresFor("D3D12").find(
+    feature => feature.id === "draw_image_transform",
+  );
+  assert.equal(validateFeatureEntry("D3D12", transformed), null);
+
+  const wrongTransformImageCount = clone(transformed);
+  wrongTransformImageCount.imageCount = 2;
+  assert.match(
+    validateFeatureEntry("D3D12", wrongTransformImageCount),
+    /imageCount must be 1, got 2/,
+  );
+
+  const wrongTransformSlotCount = clone(transformed);
+  wrongTransformSlotCount.slotCount = 2;
+  assert.match(
+    validateFeatureEntry("D3D12", wrongTransformSlotCount),
+    /slotCount must be 1, got 2/,
+  );
+
+  const wrongTransformProbeCount = clone(transformed);
+  wrongTransformProbeCount.probeCount = 4;
+  assert.match(
+    validateFeatureEntry("D3D12", wrongTransformProbeCount),
+    /probeCount must be 5, got 4/,
+  );
+
+  const missingTransformMetadata = clone(transformed);
+  missingTransformMetadata.imageCount = null;
+  missingTransformMetadata.slotCount = null;
+  missingTransformMetadata.probeCount = null;
+  assert.match(
+    validateFeatureEntry("D3D12", missingTransformMetadata),
+    /imageCount must be 1, got null/,
   );
 
   const rejected = clone(featuresFor("D3D12")[0]);
@@ -629,11 +1244,23 @@ test("feature validation enforces image metadata only on image fixtures", () => 
   );
 
   const missingFeature = featuresFor("GLES").filter(
-    feature => feature.id !== "draw_image_two_stretch",
+    feature => feature.id !== "draw_image_transform",
   );
   assert.match(
     validateFeatureSet("GLES", missingFeature),
-    /missing feature draw_image_two_stretch/,
+    /missing feature draw_image_transform/,
+  );
+
+  const transformedLeak = [
+    ...featuresFor("D3D12"),
+    {
+      ...transformed,
+      status: "passed",
+    },
+  ];
+  assert.match(
+    validateFeatureSet("D3D12", transformedLeak),
+    /duplicate feature id draw_image_transform/,
   );
 });
 

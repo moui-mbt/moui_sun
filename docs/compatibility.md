@@ -86,14 +86,20 @@ over the inner rounded-rect distance field), and the rectangular
 clip/transform/opacity scope stack, but only when brush payloads are
 solid or two-stop linear/radial. Multi-stop linear/radial and conic
 `StopsGradient` payloads are rejected by the gate. The current proof verifies
-clear, rect, rounded rect, and gradient pixels, plus 19 shared backend-neutral
-fixtures (15 visual command fixtures, `shadow`, bounded public
+clear, rect, rounded rect, and gradient pixels, plus 20 shared backend-neutral
+fixtures (16 visual command fixtures, `shadow`, bounded public
 `draw_image_stretch` and `draw_image_two_stretch`, and an internal proof-only
-RGBA8 texture upload/composite fixture with a clipped case).
+RGBA8 texture upload/composite fixture with a clipped case). Vulkan additionally
+proves its backend-only `push_filter_blur` and the bounded affine-transformed
+public image fixture `draw_image_transform` for 22 features total.
 Every fixture checks representative pixels and repeats twice for byte-identical
 pixels and equal FNV-1a64 checksums. Clip, transform, and opacity stay partial
-because rounded/path clips and rotated/skewed/non-uniform transforms,
-layer-group opacity, and CPU parity remain gaps. Geometry comes from the same
+because rounded/path clips, length-valued rotated/skewed/non-uniform
+rounded-rect/stroke/shadow semantics, layer/filter/path interactions,
+layer-group opacity, and CPU parity remain gaps; the shared
+`affine_rotation_skew_rect` fixture proves axis-aligned `FillRect` geometry
+under rigid rotation, skew, and non-uniform scale plus a popped untransformed
+restore. Geometry comes from the same
 visual wire format as the Metal backend.
 
 Bounded public `DrawImage` frames carry one or two distinct decoded RGBA8
@@ -104,9 +110,14 @@ preserved. Images beyond two, duplicate/identical or missing/undecodable
 sources, text, `StopsGradient` multi-stop/conic brushes, paths, layers,
 filters, shader effects, rounded/path clips, platform-view pixels, runtime
 overlays, and malformed wire payloads take the one-shot CPU fallback. The
-internal proof-only RGBA8 upload/composite path remains available; there is no
-atlas/cache lifecycle, async delivery, transformed texture draw proof, or full
-image parity. The capability catalog reports only rect, rounded rect, and
+bounded `draw_image_transform` fixture draws one 4x4 RGBA8 image through public
+`DrawImage` under an active affine transform mapping local `(x, y)` to
+destination `(48 - 2*y, 8 + x)` for the local `(8, 8, 16x16)` quad, with exact
+red `(28,18)`, green `(28,26)`, blue `(12,18)`, yellow `(12,26)`, and clear
+outside `(40,18)` probes. The internal proof-only RGBA8 upload/composite path
+remains available; broader transformed texture draws, multi-image transformed
+frames, atlas/cache lifecycle, async delivery, and full image parity remain
+unproved. The capability catalog reports only rect, rounded rect, and
 gradient as supported for Vulkan; clip/transform/opacity, image, text, and
 shadow are partial, and the remainder are explicit gaps.
 
@@ -116,13 +127,22 @@ and copies RGBA8 pixels back through a host-visible buffer. On this Linux host,
 llvmpipe (`LLVM 20.1.2, 256 bits`) with driver `104865800` and API `1.4.318`
 reported 460 non-clear legacy pixels at FNV-1a64 `6107042109939097997`; the
 repeat-identical shared checksums are recorded in `matrix.json`
-`vulkanEvidence.localLlvmPipeRun` (historical 16-feature tree). A 2026-12-31
-current-tree local rerun under `offscreen-vulkan-proof-not-physical-desktop-L3`
-observed 20 repeat-identical features (the 19 shared fixtures plus the
-Vulkan-only `push_filter_blur`) and bounded image checksums
+`vulkanEvidence.localLlvmPipeRun` (historical 16-feature tree). A 2027-01-01
+fresh local rerun under `offscreen-vulkan-proof-not-physical-desktop-L3`
+observed 21 repeat-identical features (the 19 shared fixtures plus
+`push_filter_blur` and `draw_image_transform`), the bounded image checksums
 `10335227934734836773` (`draw_image_stretch`, 256 non-clear pixels, counters
 `1/1/5`) and `2217747097984697381` (`draw_image_two_stretch`, 384 non-clear
-pixels, counters `2/2/6`), matching GLES. The probe is honest: a missing loader, no
+pixels, counters `2/2/6`), and `draw_image_transform` at 512 non-clear pixels,
+counters `1/1/5`, and checksum `17444585789374368037`, matching GLES. Its fresh
+wrapper report repeated byte-identically with SHA-256
+`4c2a66cbdf251f40dafdf253a70581f71b6ff9ce65087e14eaec7784cd1276d3`. On
+2027-01-02, a fresh local llvmpipe rerun observed 22 repeat-identical features
+(the 20 shared fixtures plus `push_filter_blur` and `draw_image_transform`),
+with `affine_rotation_skew_rect` at 456 non-clear pixels, FNV-1a64
+`9167687498005020349`, 11 probes, and repeat-identical pixels while the legacy
+and existing feature checksums remained unchanged. The probe is honest: a
+missing loader, no
 physical device, no RGBA8 offscreen-capable device, or initialization failure
 returns a typed status and selects CPU. Linux/Windows CI runs the proof; a host
 without a loader or device reports an explicit `SKIP` and never a fabricated
@@ -190,14 +210,19 @@ The internal `texture_composite` proof path remains available separately.
 
 The deterministic proof reuses the shared 76-byte visual wire geometry and
 verifies clear, axis-aligned rect, rounded rect, two-stop linear gradient, and
-two-stop radial gradient pixels on a 64x32 scene, then consumes the 19 shared
-backend-neutral fixtures (15 visual command fixtures, `shadow`, bounded
+two-stop radial gradient pixels on a 64x32 scene, then consumes the 20 shared
+backend-neutral fixtures (16 visual command fixtures, `shadow`, bounded
 `draw_image_stretch` and `draw_image_two_stretch`, and the proof-only RGBA8
-upload/composite with a clipped case). Every fixture
+upload/composite with a clipped case) plus the bounded affine-transformed
+public image fixture `draw_image_transform` for 21 features total. Every fixture
 checks representative pixels and repeats twice for byte-identical pixels and
 equal FNV-1a64 checksums. Clip/Transform/Opacity stay partial because
-rounded/path clips, rotated/skewed/non-uniform transforms, layer-group opacity,
-and CPU parity remain gaps. The capability catalog reports Rect, RoundedRect,
+rounded/path clips, length-valued rotated/skewed/non-uniform
+rounded-rect/stroke/shadow semantics, layer/filter/path interactions,
+layer-group opacity, and CPU parity remain gaps; the shared
+`affine_rotation_skew_rect` fixture proves axis-aligned `FillRect` geometry
+under rigid rotation, skew, and non-uniform scale plus a popped untransformed
+restore. The capability catalog reports Rect, RoundedRect,
 and Gradient as supported for GLES, Clip/Transform/Opacity/Image as partial,
 and the remainder as explicit gaps. It does not promote Vulkan, D3D12, Windows,
 Android, or mobile parity cells from GLES evidence.
@@ -214,12 +239,21 @@ run on Mesa `25.2.8-0ubuntu0.24.04.4` observed the same legacy proof and
 historical 16 shared checksums; it is recorded in `matrix.json`
 `glesEvidence.localLlvmPipeRun` with boundary
 `historical-local-run-not-current-ci`, while the historical merged-main CI
-observation is `glesEvidence.ciObservation`. On 2026-12-31 a current-tree
-local rerun on the same host under `offscreen-gles-not-physical-desktop-L3`
-observed 19 repeat-identical shared features and bounded image checksums
+observation is `glesEvidence.ciObservation`. On 2027-01-01 a fresh local rerun
+on the same host under `offscreen-gles-not-physical-desktop-L3` observed 20
+repeat-identical features (the 19 shared fixtures plus `draw_image_transform`)
+and bounded image checksums
 `10335227934734836773` (`draw_image_stretch`, 256 non-clear pixels, counters
 `1/1/5`) and `2217747097984697381` (`draw_image_two_stretch`, 384 non-clear
-pixels, counters `2/2/6`), matching the local Vulkan run.
+pixels, counters `2/2/6`), plus `draw_image_transform` at 512 non-clear pixels,
+counters `1/1/5`, and checksum `17444585789374368037`, matching the local
+Vulkan run. Its fresh wrapper report repeated byte-identically with SHA-256
+`48de7138dee4692ac177475a55f32d7a20b57a13cc3b135a7f5590f588a6fb1e`. On
+2027-01-02, a fresh local llvmpipe rerun observed 21 repeat-identical features
+(the 20 shared fixtures plus `draw_image_transform`), with
+`affine_rotation_skew_rect` at 456 non-clear pixels, FNV-1a64
+`9167687498005020349`, 11 probes, and repeat-identical pixels while the legacy
+and existing feature checksums remained unchanged.
 `scripts/run-gles-smoke.mjs`
 writes `artifacts/gles-smoke/report.json` with evidence boundary
 `offscreen-gles-not-physical-desktop-L3`; the Android host-simulated run uses
@@ -296,52 +330,82 @@ hardware. That observation belongs to the pre-rebase tree; final PR #37
 evidence is rebased head `915d744` CI run `50794680033`, merge commit
 `af2812d`, and merged-main CI run `50950272739`.
 
-The command gate accepts `Clear`, `FillRect`, `FillRoundedRect`,
-`FillRoundedRectBrush` with solid or two-stop linear/radial payloads,
-`DrawShadow`, bounded one- or two-image public `DrawImage` frames, and the
-rectangular clip/transform/opacity scope stack; it rejects strokes and
-`StopsGradient` multi-stop/conic brushes, and routes images beyond two,
-duplicate/identical or missing/undecodable sources, text, paths, layers,
-retained layers, filters, shader effects, rounded/path clips, malformed wire
-records, and other unsupported commands to the one-shot CPU companion. The
-current gate audits 19 shared fixtures (the five fills,
-rectangular clip/transform/opacity, `shadow`, bounded `draw_image_stretch` and
-`draw_image_two_stretch`, and the internal proof-only RGBA8 texture/composite
-path), while reporting the five stroke fixtures as gate-rejected CPU fallback.
-Historical Windows WARP run `50534867927` observed the earlier 16-feature
-subset; the single-image fixture was later observed on WARP in Windows CI run
-`52182382860`, job `161362664626`. PR CI run `52866660871` (code head
-`d84dfb8`, Windows job `163661522973`, artifact `18289495653`) observed both
-`draw_image_stretch` and `draw_image_two_stretch` repeat-identically on
-`Microsoft Basic Render Driver` WARP with checksums `10335227934734836773`
-and `2217747097984697381` and counters `1/1/5` and `2/2/6`, matching Linux
-llvmpipe Vulkan and GLES. A frame carrying platform views or runtime overlay
-bounds is rejected by the frame gate. The capability catalog reports Rect,
-RoundedRect, and Gradient as supported for D3D12; Clip, Transform, Opacity, and
-Image are partial, and the remainder are explicit gaps.
+The command gate accepts `Clear`, `FillRect`, `StrokeRect`, `FillRoundedRect`,
+`StrokeRoundedRect`, `FillRoundedRectBrush`, and `StrokeRoundedRectBrush` with
+solid or two-stop linear/radial brush payloads only, `DrawShadow`, bounded one-
+or two-image public `DrawImage` frames, bounded single-run/one-atlas-page
+`DrawText`, and the rectangular clip/transform/opacity scope stack. It rejects
+`StopsGradient` multi-stop/conic fill and stroke brushes; images beyond two,
+duplicate/identical or missing/undecodable sources, multiple text runs/pages or
+broader shaping/emoji, paths, layers, retained layers, filters, shader effects,
+rounded/path clips, malformed wire records, and other unsupported commands
+route to the one-shot CPU companion. A frame carrying platform views or runtime
+overlay bounds is rejected by the frame gate. The current gate audits 20 shared
+fixtures, including all five stroke fixtures and the bounded
+`affine_rotation_skew_rect` fixture with 11 probes, and accepts them exactly
+under the solid/two-stop brush rule; the affine fixture's Windows runtime
+observation remains pending. PR CI run `53075719699` observed the then-current
+19-fixture set `passed` and repeat-identical on WARP; historical Windows WARP
+run `50534867927` observed the earlier 16-feature subset, where five strokes
+were `gate-rejected-cpu-fallback`. It also accepts the bounded affine-transformed
+one-image `draw_image_transform` fixture, observed repeat-identically as a
+D3D12-local fixture on WARP in PR CI run `53134774232` (Windows job
+`164539053064`, artifact `18400595009`) with 512 non-clear pixels, checksum
+`17444585789374368037`, counters `1/1/5`, and
+`transformedTextureDraws: false`; this proves only that bounded D3D12-local
+fixture, while broader transformed texture draws and multi-image transformed
+frames remain gaps. The capability
+catalog reports Rect,
+RoundedRect, and Gradient as supported for D3D12; Clip, Transform, Opacity,
+Image, Text, and Shadow are partial, and the remainder are explicit gaps.
 
 The deterministic proof reuses the shared 76-byte visual wire geometry and
 verifies clear, axis-aligned rect, rounded rect, two-stop linear gradient, and
 two-stop radial gradient pixels on a 32x32 scene. It also consumes the shared
-19 backend-neutral fixtures (15 visual fixtures, `shadow`, bounded
+20 backend-neutral fixtures (16 visual fixtures, including five fills and five
+strokes, rectangular clip/transform/opacity, `shadow`, bounded
 `draw_image_stretch` and `draw_image_two_stretch`, and proof-only texture/
-composite). On the historical 16-feature tree, the five fills, rectangular
-clip/transform/opacity, and proof-only texture scenes passed on merged-main CI
-run `50534867927` (job `155929363640`, commit `f3d0b75`) with
-repeat-identical checksums matching GLES, while the five strokes reported
-`gate-rejected-cpu-fallback`. In the current tree, `draw_image_stretch` was
-observed repeat-identically on WARP in Windows CI run `52182382860`, job
-`161362664626` (256 non-clear pixels, checksum `10335227934734836773`, counters
-`1/1/5`), and `draw_image_two_stretch` was observed repeat-identically in PR CI
-run `52866660871`, Windows job `163661522973`, artifact `18289495653` (384
-non-clear pixels, checksum `2217747097984697381`, counters `2/2/6`), matching
-Linux llvmpipe Vulkan/GLES. On this Linux host the D3D12
-portable shim reports `SKIP: D3D12 loader or shader compiler missing: D3D12
-loader missing (portable shim)`; no proof pixels are fabricated. Pre-device
-tests prove the gate, bounded image count, malformed wire records, and
-invalid-size rejection. The Windows smoke renders twice and
-requires byte-identical pixels and equal FNV-1a64 checksums when D3D12 is
-available. `scripts/run-d3d12-smoke.mjs` writes
+composite) plus backend-only bounded single-run text. Shared stroke lowering
+uses `metal_mode_stroke = 1.0` with the mode in `box.w`, rounded-rect radius in
+`box.z`, and stroke width in `edge.x`; the D3D12 cbuffer and HLSL `mode > 0.5`
+path consume those fields and subtract the inner rounded-box distance field
+from the outer field, matching the Vulkan stroke path. No native wire/HLSL
+change was required.
+
+PR CI run `53075719699` observed the legacy proof (436 non-clear pixels,
+checksum `17774717492367158877`) and its then-current 19 shared fixtures
+repeat-identically on WARP. The current 20-fixture contract gate-accepts the
+new `affine_rotation_skew_rect` fixture with 11 probes, while Windows runtime
+observation of that fixture remains pending. Each stroke recorded four representative pixel
+probes, repeat-stable flags, and byte-identical checksums:
+`stroke_rect` 816 / `2479298538802297477`, `stroke_rounded_rect` 664 /
+`17467140342602808685`, `stroke_rounded_rect_brush_solid` 832 /
+`9000933066968507829`, `stroke_rounded_rect_brush_linear` 832 /
+`587507862511133733`, and `stroke_rounded_rect_brush_radial` 520 /
+`60727741960030949`. Those five checksums and non-clear counts exactly match
+the recorded Vulkan and GLES shared fixture values. The historical 16-feature
+tree passed its five fills, rectangular clip/transform/opacity, and proof-only
+texture scenes on merged-main CI run `50534867927`, while its five strokes
+reported `gate-rejected-cpu-fallback`.
+
+A D3D12-local 64x64 `draw_image_transform` fixture draws the quadrant PNG
+through public `DrawImage` under a non-identity affine `PushTransform`, checks
+five red/green/blue/yellow/clear probes, and was observed repeat-identically on
+WARP in PR CI run `53134774232` (Windows job `164539053064`, artifact
+`18400595009`): 512 non-clear pixels, FNV-1a64 checksum
+`17444585789374368037`, counters `1/1/5`, and `transformedTextureDraws: false`.
+This is bounded one-image affine evidence only, not general
+transformed-texture parity.
+
+On this Linux host the D3D12 portable shim reports
+`SKIP: D3D12 loader or shader compiler missing: D3D12 loader missing (portable shim)`
+with boundary `offscreen-d3d12-not-run-on-host`; no proof pixels are fabricated.
+Pre-device tests prove the gate, positive stroke acceptance, unsupported brush
+and command rejection, bounded image/text counts, transformed public image
+frame acceptance and rejection cases, malformed wire records, and invalid-size
+rejection. The Windows smoke renders twice and requires
+byte-identical pixels, equal FNV-1a64 checksums, repeat-stable flags, and pixel
+probes when D3D12 is available. `scripts/run-d3d12-smoke.mjs` writes
 `artifacts/d3d12-smoke/report.json`; an observed WARP run uses boundary
 `offscreen-warp-not-physical-desktop-L3`, a hardware-adapter run uses
 `offscreen-d3d12-proof-not-physical-desktop-L3`, and a skipped run uses
@@ -349,23 +413,31 @@ available. `scripts/run-d3d12-smoke.mjs` writes
 runtime evidence for this subset and must say so; that offscreen run does not
 prove physical-desktop L3 or native-window presentation. The hidden-HWND
 swapchain route is separately evidenced under
-`hidden-hwnd-warp-not-physical-desktop-L3`. A host
-without a system loader/compiler/adapter prints an explicit `SKIP:` and never
-reports a pass; malformed output or a checksum mismatch fails. On this Linux
-host the portable shim reports
-`SKIP: D3D12 loader or shader compiler missing: D3D12 loader missing (portable shim)`.
+`hidden-hwnd-warp-not-physical-desktop-L3`. Malformed or contradictory output
+or a checksum mismatch fails.
 
-Observed Windows CI evidence: historical merged-main CI run `50534867927` (Windows job
-`155929363640`, commit `f3d0b75`) passed `12/12` D3D12 package tests and the
-D3D12 proof with
-`adapter: "warp"`, device `Microsoft Basic Render Driver` (vendor `0x1414`,
-device `0x008c`), feature level `11.0`. The legacy proof had 436 non-clear
-pixels and repeat renders at FNV-1a64 checksum `17774717492367158877`; all 11
-accepted shared fill/clip/transform/opacity/proof-only texture scenes were
-repeat-identical and matched GLES checksums, while five stroke
-fixtures reported `gate-rejected-cpu-fallback`. An earlier run `50485046515`
-observed the legacy proof only. Windows Vulkan and Windows GLES runtime probes
-emitted explicit loader `SKIP:` lines:
+Observed Windows CI evidence: current-tree PR CI run `53075719699` (Windows job
+`164353507489`, head `60653ca328815d0311c0c5449e091a26b7d8303f`, artifact
+`moui-sun-windows-behavior-evidence` id `18375187807`, 17004 bytes, created
+`2027-01-01T02:30:53Z`) passed `26/26` D3D12 package tests, `2/2` D3D12 smoke
+tests, and `13/13` Windows smoke checks with `adapter: "warp"`, device
+`Microsoft Basic Render Driver` (vendor `0x1414`, device `0x008c`), feature
+level `11.0`. The legacy proof had 436 non-clear pixels and repeat renders at
+FNV-1a64 checksum `17774717492367158877`; the then-current 19 shared fixtures,
+including the five strokes, passed repeat-identically and the five stroke checksums/non-
+clear counts exactly matched Vulkan/GLES. The overall run failed because
+Android job `164353507503` step 20 booted software-TCG (`474` seconds) and then
+failed managed presentation with status `4`, checksums `0` versus expected
+`2412021406753178770`, and PixelCopy dimensions `0x0` versus `96x64` under
+`android-emulator-software-tcg-not-physical-device-L3`; this Android runtime
+failure is recorded honestly, never as a pass or SKIP-as-pass.
+
+Historical merged-main CI run `50534867927` (Windows job `155929363640`,
+commit `f3d0b75`) passed `12/12` D3D12 package tests, legacy checksum
+`17774717492367158877`, and 11 accepted shared scenes repeat-identical matching
+GLES, while five stroke fixtures reported `gate-rejected-cpu-fallback`. An
+earlier run `50485046515` observed the legacy proof only. Windows Vulkan and
+Windows GLES runtime probes emitted explicit loader `SKIP:` lines:
 `SKIP: MoUI Vulkan whitebox skipped: Vulkan loader missing`,
 `SKIP: MoUI Vulkan proof skipped: Vulkan loader not found`,
 `SKIP: MoUI Vulkan whitebox shared proof skipped: Vulkan loader not found`,
@@ -380,6 +452,19 @@ runtime evidence, not physical-desktop L3 or hardware-adapter runtime
 evidence; that offscreen observation does not prove native-window
 presentation. Hosts without a loader/compiler/adapter remain explicit `SKIP`
 with stage diagnostics rather than passing evidence.
+In PR CI run `53134774232` (Windows job `164539053064`, artifact
+`18400595009`), the Windows D3D12 job observed `adapter: "warp"`, device
+`Microsoft Basic Render Driver` (vendor `0x1414`, device `0x008c`), feature
+level `11.0`, and boundary `offscreen-warp-not-physical-desktop-L3`. The
+legacy proof repeated at 436 non-clear pixels and FNV-1a64 checksum
+`17774717492367158877`; `draw_image_stretch`, `draw_image_two_stretch`,
+`draw_image_transform`, and `texture_composite` passed repeat-identically.
+The bounded transformed fixture reported 512 non-clear pixels, checksum
+`17444585789374368037`, counters `1/1/5`, and the canonical line
+`MoUI D3D12 feature: id=draw_image_transform status=passed non_clear=512 fnv1a64_a=17444585789374368037 fnv1a64_b=17444585789374368037 repeat_identical=true image_count=1 slot_count=1 probe_count=5`.
+All report claim flags, including `transformedTextureDraws`, were false; this
+is bounded one-image affine evidence on WARP, not full transformed-texture,
+image, or GPU parity.
 Historical pre-rebase PR #37 CI run `50657952269` Windows job `156314066876`
 at code commit `0c82cbd` observed D3D12 package `16/16`, D3D12 smoke `2/2`, and D3D12
 presentation `3/3`; the offscreen WARP smoke re-observed legacy checksum
@@ -506,9 +591,15 @@ logical `48x32` at scale `2`, `96x64` top-down readback, all route checksums at
 The repeat-identical finalized `artifacts/ios/capabilities.json` report records
 `13` observed capabilities mapped to `supported` iOS parity cells and `4`
 bounded partials (`Clip`, `TextShaping`, `EmojiText`, `AsyncImage`) under
-boundary `ios-simulator-cpu-coretext-not-physical-device-L3`, so the host matrix
-records iOS as `supported` at the build/present-route level and the parity
-matrix maps iOS only from this simulator artifact. Android and HarmonyOS
+boundary `ios-simulator-cpu-coretext-not-physical-device-L3` on that
+historical head. The current checked-in capability gate promotes only the
+bounded simulator CPU/CoreText `AsyncImage` cell from partial to observed,
+changing the expected mapping to `14` supported and `3` partial (`Clip`,
+`TextShaping`, `EmojiText`) cells; that promotion is verified by the fresh
+exact-head CI run recorded in the change PR body and does not rewrite the
+historical PR #34 artifact. The host matrix records iOS as `supported` at the
+build/present-route level and the parity matrix maps iOS only from bounded
+simulator evidence. Android and HarmonyOS
 capability cells remain `unknown`; the route does not claim an iOS Metal
 backend, physical-device L3, a physical iPhone/iPad or App Store runtime, or
 screen-reader/accessibility certification. PR #34 merged in
@@ -620,6 +711,76 @@ job runs the GLES proof on the Linux runner as a host simulation labeled
 and host-simulated offscreen pixels only; it is not an Android runtime,
 emulator, or physical-device proof, and Android capability cells remain
 unknown.
+
+The Android accessibility route is separate and bounded.
+`moui_sun_renderer/accessibility/android` wraps the shared accessibility host
+engine, provides a typed unavailable fallback for non-Android builds, and ships
+an NDK C/JNI shim for a real `AccessibilityNodeProvider` subclass compiled into
+the proof APK. The provider maps the shared engine's 16 roles, canonical states,
+labels/values, bounds, children, focus, and only honest Android action codes
+(Press to Click, Focus to AccessibilityFocus, SetValue to SetText), with
+unsupported or stale actions failing closed. The harness runs two fresh-View
+in-process passes under process-wide guards and a distinct report tag, while
+the render proof keeps exactly one `MOUI_ANDROID_PROOF` line and its
+`2412021406753178770`/96x64/text contracts. On this checked-in branch, local
+checks cover portable fallback, deterministic six-platform proof (`120/120`,
+20 per platform, including Android), shared host suite (`7/7`), HarmonyOS
+package (`11/11`), engine tests (`243/243`), Node writer/validator tests, and
+build wiring. PR #151
+CI run `53003354331` attempt 1 (Android job `164114818145`, head
+`8640e62aa6c2465bf5ee1b27de197c948d56e787`) built/launched the provider APK but
+failed closed after a boot-time configuration-change relaunch destroyed the
+first Activity's Surface/views: render status was `4` with 0x0 PixelCopy, and
+both provider passes returned status `1` with null observation
+(`moui-sun-android-device-proof` `18345699071` sha256
+`8b16b49d32ff3732d6c15944e24895f15be88f9640d640a7a1a3bd10a5671538`;
+`moui-sun-android-proof` `18346312315` sha256
+`162db0679476380feb520c0a6393a4b1cb5fb496d342c15935e81cce8bf122aa`). The
+checked-in fix declares the 18-flag manifest `configChanges` set and fails
+closed on stale/detached Surface or View with concrete provider-stage/raw-report
+diagnostics. At the corrected head `176ca87f230b4daa1b0b2e795e5a2e6f8bc3c320`
+(base `acc9bb467b2064b569204d518ddd2aa26f5c18e0`), PR #151 CI run `53020865371`
+attempt 1 completed success 2026-12-31T19:16:25Z with all six jobs green;
+Android job `164173490972` succeeded 18:55:33Z-19:16:24Z with all 30 steps
+success, including APK build step 19 (19:00:59Z-19:01:12Z) and managed emulator
+proof step 21 (19:01:12Z-19:16:16Z). Step 21 was an honest boot-timeout SKIP,
+not a runtime pass: `sys.boot_completed=1` was not reached within 900s
+(`bootDurationSeconds=901`, `accelerationMode=tcg-software`), so
+`device-proof.json` and `accessibility-proof.json` are both `status: skipped`
+with accessibility `passes: 0`, `rawReportCount: 0`, `runtimeObserved: false`,
+`repeatIdentity: null`, `observation: null`, and device checksum/presentation/
+readback/text fields null. Artifact `moui-sun-android-device-proof` `18353661830`
+(383820 bytes, sha256
+`396346378bc4348421210f136c572d9c73662472c0398c75f825437acc57c689`) captures
+the SKIP, while companion `moui-sun-android-proof` `18353766703` (2514922 bytes,
+sha256 `bb4f7054f97bfe3d7c7a4c319356ba25c294235b09b4304e408a0014a75e833b`)
+records build/JVM/APK/GLES passes only. Android accessibility runtime
+observation remains honest boot-timeout unobserved rather than passed; the route does not claim TalkBack,
+AccessibilityService binding, Accessibility Inspector/XCTest UI automation,
+screen-reader delivery, physical-device L3, or full mobile accessibility
+parity. `accessibility` remains `partial` and Android/HarmonyOS capability
+cells remain unknown.
+
+Fresh transport-corrected PR #151 CI run `53223094436` attempt 1 at head
+`0bf4e1ad4ac2c8adf28aa605f7337a57589b9f63` (base
+`acc9bb467b2064b569204d518ddd2aa26f5c18e0`) recorded the first bounded Android
+provider runtime pass: Android job `164818225282` succeeded 00:29:31Z-00:45:03Z
+with all 31 steps success, booted software-TCG in 432s (`sysBootCompleted=1`),
+and produced `status: passed` device and accessibility reports with checksums
+`2412021406753178770`, `passes: 2`, byte-identical 5924-byte raw reports (sha256
+`7ecd02340059f9738edecf7663e87890d8f38dbed727983b467ccac0f33be8ed`),
+`repeatDigest: fnv1a64:10227736361887306560`, `repeatIdentity: true`, and
+`runtimeObserved: true` under the unchanged provider boundary. The separate
+harness `AccessibilityService` delivered-events probe emitted honest `status: skipped` under
+`android-emulator-accessibility-service-delivered-events-not-observed-on-host`
+at `skippedStage: service-enable-verification` after 5 bounded enable checks
+left `enabledServices: null`, `accessibilityEnabled: 0`, `settingsVerified: 0`,
+and `dumpsysObserved: 0`, with `AccessibilitySecurityPolicy` logging the
+service as disallowed by AppOps; event facts, observation, raw reports, repeat
+digest, and repeat identity are null and `runtimeObserved: false`. No AppOps
+bypass or fabricated callback exists; delivered announcement/focus remains
+unobserved, accessibility stays `partial`, and no Android/HarmonyOS capability
+cell is promoted.
 
 ### Wasm-gc presentation boundary
 

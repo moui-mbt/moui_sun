@@ -1,0 +1,80 @@
+{
+  "schemaVersion": 1,
+  "kind": "moui-sun-text-grapheme-generated-provenance",
+  "generator": "node scripts/text-grapheme/generate.mjs",
+  "unicodeVersion": "16.0.0",
+  "sources": [
+    {
+      "name": "GraphemeBreakTest.txt",
+      "url": "https://www.unicode.org/Public/16.0.0/ucd/auxiliary/GraphemeBreakTest.txt",
+      "date": "2024-05-02",
+      "lines": 1121,
+      "sha256": "ee2b9354d270ac061b29f09662cafea06341d77e704b8cc6bd72aaeeda363cb5",
+      "cases": 1093
+    },
+    {
+      "name": "GraphemeBreakProperty.txt",
+      "url": "https://www.unicode.org/Public/16.0.0/ucd/auxiliary/GraphemeBreakProperty.txt",
+      "date": "2024-05-31",
+      "lines": 1503,
+      "sha256": "c29360bd6f7132811d701d29069541e827eb44bfc4c8fbde8c370d6982689dc1",
+      "rawRanges": 1419,
+      "mergedRanges": 1376,
+      "classes": [
+        "CR",
+        "LF",
+        "Control",
+        "Extend",
+        "ZWJ",
+        "Regional_Indicator",
+        "Prepend",
+        "SpacingMark",
+        "L",
+        "V",
+        "T",
+        "LV",
+        "LVT"
+      ]
+    },
+    {
+      "name": "DerivedCoreProperties.txt",
+      "url": "https://www.unicode.org/Public/16.0.0/ucd/DerivedCoreProperties.txt",
+      "date": "2024-05-31",
+      "lines": 13362,
+      "sha256": "39d35161f2954497f69e08bdb9e701493f476a3d30222de20028feda36c1dabd",
+      "incbRawRanges": {
+        "Consonant": 26,
+        "Linker": 6,
+        "Extend": 407
+      },
+      "incbMergedRanges": 403
+    },
+    {
+      "name": "emoji-data.txt",
+      "url": "https://www.unicode.org/Public/16.0.0/ucd/emoji/emoji-data.txt",
+      "date": "2024-05-01",
+      "lines": 1340,
+      "sha256": "f1365a5173eee18e1f98b240cdc492e84a25f1ce7e0c9d1094eb29c41a22696a",
+      "matchingPropertyLines": 518,
+      "rawRanges": 517,
+      "mergedRanges": 78
+    }
+  ],
+  "outputs": [
+    {
+      "path": "moui_sun/text/grapheme_tables.mbt",
+      "bytes": 62828,
+      "sha256": "3b1b0997c21def7b2287b497e2344bfc5d6c375886e20ad54aec3e2d065be007"
+    },
+    {
+      "path": "tests/text_grapheme/cases_generated.mbt",
+      "bytes": 113552,
+      "sha256": "052917e7778c37d0ec11420249d2d91bbbf9edc61a9bb65861d6ff0b2f6167e5"
+    },
+    {
+      "path": "tests/text_grapheme/provenance_generated.mbt",
+      "bytes": 1355,
+      "sha256": "5f81e4899b4533c43f9207bdd3f8b5b1658783822072a18fb213d39ac822bb04"
+    }
+  ]
+}

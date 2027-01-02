@@ -65,6 +65,7 @@ jobs:
         shell: bash
         run: |
           node --test tools/validate-release-closure.test.mjs
+          node --test scripts/run-macos-metal-shared-features-proof.test.mjs
           node --test tools/validate-wasm-browser-report.test.mjs
           node --test scripts/run-wasm-browser-smoke.test.mjs
           node --test tools/validate-wasm-webgpu-probe-report.test.mjs
@@ -73,9 +74,17 @@ jobs:
           node --test tests/wasm_webgpu_presentation_probe/contract.test.mjs
           node --test tools/validate-wasm-webgpu-presentation-report.test.mjs
           node --test scripts/run-wasm-webgpu-presentation-probe.test.mjs
+          node --test tests/wasm_webgpu_geometry_probe/contract.test.mjs
+          node --test tests/wasm_webgpu_geometry_probe/wasm-harness.test.mjs
+          node --test tools/validate-wasm-webgpu-geometry-report.test.mjs
+          node --test scripts/run-wasm-webgpu-geometry-probe.test.mjs
+          node --test tests/wasm_webgpu_geometry_probe/image-wasm-harness.test.mjs
+          node --test tools/validate-wasm-webgpu-image-report.test.mjs
+          node --test scripts/run-wasm-webgpu-image-probe.test.mjs
           node tools/validate-release-closure.mjs
           node --test tools/validate-competitive-matrix.test.mjs
           node tools/validate-competitive-matrix.mjs
+          node --test scripts/run-macos-metal-stroke-proof.test.mjs
 
       - name: Check parity evidence skeleton
         shell: bash
@@ -87,6 +96,13 @@ jobs:
       - name: Test text shaping report schema validators
         shell: bash
         run: node --test scripts/text-shaping/validate-report.test.mjs
+
+      - name: Test real-font glyph-mask ink runner and validator
+        shell: bash
+        run: node --test tests/text_real_font_ink_runner/validator.test.mjs tests/text_real_font_ink_runner/runner.test.mjs
+      - name: Test text grapheme conformance validator
+        shell: bash
+        run: node --test scripts/text-grapheme/run.test.mjs
 
       - name: Check release readiness
         shell: bash
@@ -101,6 +117,10 @@ jobs:
       - name: Run Windows IMM32 composition probe tooling tests
         shell: bash
         run: node --test tests/ime_windows_probe/validate-report.test.mjs tests/ime_windows_probe/composition-probe.test.mjs
+
+      - name: Run Windows TSF composition probe tooling tests
+        shell: bash
+        run: node --test tests/ime_windows_probe/tsf-validate-report.test.mjs tests/ime_windows_probe/tsf-composition-probe.test.mjs
 
       - name: Run macOS external IME probe tooling tests
         shell: bash
@@ -123,12 +143,14 @@ jobs:
         run: |
           moon check --target wasm-gc
           moon check moui_sun_renderer/web --target wasm-gc
+          moon check moui_sun_renderer/web/webgpu moui_sun_renderer/web/webgpu/contract tests/wasm_webgpu_geometry_probe --target wasm-gc
 
       - name: Test Sun wasm-gc core packages
         shell: bash
         run: |
           moon test moui_sun/graphics moui_sun/text moui_sun/host --target wasm-gc
           moon test tests/wasm_smoke/scene --target wasm-gc
+          moon test moui_sun_renderer/web/webgpu/contract --target wasm-gc
 
       - name: Run wasm-gc canvas smoke
         shell: bash
@@ -185,9 +207,53 @@ jobs:
           path: MoUI-Sun/artifacts/wasm-webgpu-presentation-probe/
           if-no-files-found: warn
 
+      - name: Run wasm-gc WebGPU geometry probe twice (fail-closed)
+        shell: bash
+        timeout-minutes: 10
+        run: |
+          node scripts/run-wasm-webgpu-geometry-probe.mjs
+          mkdir -p artifacts/wasm-webgpu-geometry-probe/run1 artifacts/wasm-webgpu-geometry-probe/run2
+          cp artifacts/wasm-webgpu-geometry-probe/report.json artifacts/wasm-webgpu-geometry-probe/summary.md artifacts/wasm-webgpu-geometry-probe/geometry-probe.log artifacts/wasm-webgpu-geometry-probe/run1/
+          node tools/validate-wasm-webgpu-geometry-report.mjs artifacts/wasm-webgpu-geometry-probe/run1/report.json
+          node scripts/run-wasm-webgpu-geometry-probe.mjs
+          cp artifacts/wasm-webgpu-geometry-probe/report.json artifacts/wasm-webgpu-geometry-probe/summary.md artifacts/wasm-webgpu-geometry-probe/geometry-probe.log artifacts/wasm-webgpu-geometry-probe/run2/
+          node tools/validate-wasm-webgpu-geometry-report.mjs artifacts/wasm-webgpu-geometry-probe/run2/report.json
+          node tools/validate-wasm-webgpu-geometry-report.mjs artifacts/wasm-webgpu-geometry-probe/run1/report.json --repeat artifacts/wasm-webgpu-geometry-probe/run2/report.json
+
+      - name: Upload wasm-gc WebGPU geometry probe evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: moui-sun-wasm-webgpu-geometry-evidence
+          path: MoUI-Sun/artifacts/wasm-webgpu-geometry-probe/
+          if-no-files-found: warn
+
+      - name: Run wasm-gc WebGPU image probe twice (fail-closed)
+        shell: bash
+        timeout-minutes: 10
+        run: |
+          node scripts/run-wasm-webgpu-image-probe.mjs
+          mkdir -p artifacts/wasm-webgpu-image-probe/run1 artifacts/wasm-webgpu-image-probe/run2
+          cp artifacts/wasm-webgpu-image-probe/report.json artifacts/wasm-webgpu-image-probe/summary.md artifacts/wasm-webgpu-image-probe/image-probe.log artifacts/wasm-webgpu-image-probe/run1/
+          node tools/validate-wasm-webgpu-image-report.mjs artifacts/wasm-webgpu-image-probe/run1/report.json
+          node scripts/run-wasm-webgpu-image-probe.mjs
+          cp artifacts/wasm-webgpu-image-probe/report.json artifacts/wasm-webgpu-image-probe/summary.md artifacts/wasm-webgpu-image-probe/image-probe.log artifacts/wasm-webgpu-image-probe/run2/
+          node tools/validate-wasm-webgpu-image-report.mjs artifacts/wasm-webgpu-image-probe/run2/report.json
+          node tools/validate-wasm-webgpu-image-report.mjs artifacts/wasm-webgpu-image-probe/run1/report.json --repeat artifacts/wasm-webgpu-image-probe/run2/report.json
+
+      - name: Upload wasm-gc WebGPU image probe evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: moui-sun-wasm-webgpu-image-evidence
+          path: MoUI-Sun/artifacts/wasm-webgpu-image-probe/
+          if-no-files-found: warn
+
       - name: Test Sun core packages
         shell: bash
-        run: moon test moui_sun/graphics moui_sun/text moui_sun/renderer moui_sun/softbuffer moui_sun_renderer/accessibility tests/accessibility --target native
+        run: |
+          moon test moui_sun/graphics moui_sun/text moui_sun/renderer moui_sun/softbuffer moui_sun_renderer/accessibility moui_sun_renderer/accessibility/android tests/accessibility --target native
+          moon test moui_sun_renderer/web/webgpu/contract --target native
 
       - name: Build Linux AT-SPI bridge and run deterministic host-engine test
         shell: bash
@@ -202,7 +268,7 @@ jobs:
         shell: bash
         timeout-minutes: 5
         run: |
-          moon test moui_sun_renderer/accessibility/host_engine moui_sun_renderer/accessibility/macos moui_sun_renderer/accessibility/windows moui_sun_renderer/accessibility/linux moui_sun_renderer/accessibility/ios tests/accessibility_hosts --target native
+          moon test moui_sun_renderer/accessibility/host_engine moui_sun_renderer/accessibility/macos moui_sun_renderer/accessibility/windows moui_sun_renderer/accessibility/linux moui_sun_renderer/accessibility/ios moui_sun_renderer/accessibility/android tests/accessibility_hosts --target native
           moon run tests/accessibility_hosts_proof --target native -- --out artifacts/accessibility-hosts
           moon run tests/accessibility_hosts_proof --target native -- --out artifacts/accessibility-hosts-repeat
           cmp artifacts/accessibility-hosts/report.json artifacts/accessibility-hosts-repeat/report.json
@@ -222,7 +288,7 @@ jobs:
 
       - name: Test Windows UIA runtime probe and validator tooling
         shell: bash
-        run: node --test tests/accessibility_desktop/windows-validate.test.mjs tests/accessibility_desktop/windows-runtime-probe.test.mjs
+        run: node --test tests/accessibility_desktop/windows-validate.test.mjs tests/accessibility_desktop/windows-runtime-probe.test.mjs tests/accessibility_desktop/windows-separate-client-validate.test.mjs tests/accessibility_desktop/windows-separate-client-runtime-probe.test.mjs
 
       - name: Test accessibility AT-SPI2 round-trip probe tooling
         shell: bash
@@ -238,10 +304,30 @@ jobs:
           node scripts/accessibility-atspi/validate-report.mjs artifacts/accessibility-atspi-repeat/report.json --repeat artifacts/accessibility-atspi-repeat/repeat-report.json
           node -e 'const fs = require("node:fs"); const first = JSON.parse(fs.readFileSync("artifacts/accessibility-atspi/summary.json", "utf8")); const second = JSON.parse(fs.readFileSync("artifacts/accessibility-atspi-repeat/summary.json", "utf8")); if (first.status !== second.status) { console.error("AT-SPI2 probe statuses differ across runs: " + first.status + " vs " + second.status); process.exit(1); } if (first.status === "passed" && (!first.repeatStable || !second.repeatStable || first.checksum !== second.checksum)) { console.error("AT-SPI2 probe repeat mismatch: " + first.checksum + " vs " + second.checksum); process.exit(1); } console.log("AT-SPI2 probe cross-run status: " + first.status + "; checksum: " + (first.checksum ?? "null"));'
 
+      - name: Run Linux AT-SPI2 native adapter event probe twice
+        shell: bash
+        timeout-minutes: 8
+        run: |
+          node --test tests/linux_atspi_native_events_runner/*.test.mjs
+          node scripts/linux-atspi-native-events/linux-native-events-probe.mjs --out artifacts/linux-atspi-native-events
+          node scripts/linux-atspi-native-events/validate-report.mjs --report artifacts/linux-atspi-native-events/report.json --repeat artifacts/linux-atspi-native-events/repeat-report.json --summary artifacts/linux-atspi-native-events/summary.json
+          node scripts/linux-atspi-native-events/linux-native-events-probe.mjs --out artifacts/linux-atspi-native-events-repeat
+          node scripts/linux-atspi-native-events/validate-report.mjs --report artifacts/linux-atspi-native-events-repeat/report.json --repeat artifacts/linux-atspi-native-events-repeat/repeat-report.json --summary artifacts/linux-atspi-native-events-repeat/summary.json
+          node -e 'const fs = require("node:fs"); const read = path => JSON.parse(fs.readFileSync(path, "utf8")); const first = read("artifacts/linux-atspi-native-events/summary.json"); const second = read("artifacts/linux-atspi-native-events-repeat/summary.json"); const reports = [read("artifacts/linux-atspi-native-events/report.json"), read("artifacts/linux-atspi-native-events/repeat-report.json"), read("artifacts/linux-atspi-native-events-repeat/report.json"), read("artifacts/linux-atspi-native-events-repeat/repeat-report.json")]; const fail = message => { console.error(message); process.exit(1); }; if (!(first.status === "passed" || first.status === "skipped")) fail("native adapter event probe summary status is not passed or skipped: " + first.status); if (first.status !== second.status) fail("native adapter event probe statuses differ across runs: " + first.status + " vs " + second.status); if (reports.some(report => report.status !== first.status)) fail("native adapter event probe report statuses differ from the summaries"); if (first.status === "passed") { if (!first.repeatIdentity || !second.repeatIdentity || first.checksum !== second.checksum) fail("native adapter event probe repeat mismatch: " + first.checksum + " vs " + second.checksum); console.log("native adapter event probe cross-run status: passed; checksum: " + first.checksum); } else { const skipBoundary = "linux-atspi-native-adapter-events-not-run-on-host"; if (first.evidenceBoundary !== skipBoundary || second.evidenceBoundary !== skipBoundary) fail("native adapter event probe skipped summaries must carry the exact skip boundary"); if (!first.repeatIdentity || !second.repeatIdentity) fail("native adapter event probe skipped summaries must be repeat-consistent"); if ((first.checksum ?? null) !== null || (second.checksum ?? null) !== null) fail("native adapter event probe skipped summaries must have null checksums"); const firstReport = reports[0]; if (reports.some(report => report.evidenceBoundary !== skipBoundary || report.observation !== null || report.checksum !== null || report.stage !== firstReport.stage || report.reason !== firstReport.reason)) fail("native adapter event probe skipped reports must keep null event fields and consistent explicit SKIP reasons"); if (!/^SKIP: \S/.test(firstReport.reason) || /(?:NATIVE_|StateChanged|Announcement|delivered event|observed delivery|passed)/i.test(firstReport.reason)) fail("native adapter event probe skipped reason must be explicit and must not claim observed events or pass"); console.log("native adapter event probe cross-run status: skipped; reason: " + firstReport.reason); }'
+
       - name: Test portable IME core and desktop seams
         shell: bash
         timeout-minutes: 5
         run: moon test moui_sun_renderer/input/ime/host_engine moui_sun_renderer/input/ime/macos moui_sun_renderer/input/ime/windows moui_sun_renderer/input/ime/linux tests/ime_core tests/ime_hosts --target native
+
+      - name: Test iOS UITextInput portable seam and evidence tooling
+        shell: bash
+        timeout-minutes: 5
+        run: |
+          moon test moui_sun_renderer/input/ime/ios \
+            moui_sun_renderer/input/ime/host_engine \
+            tests/ime_hosts --target native
+          node --test scripts/ime-ios/validate-report.test.mjs scripts/ime-ios/run-simulator-evidence.test.mjs
 
       - name: Build Linux GTK IME bridge and run deterministic host-engine test
         shell: bash
@@ -353,6 +439,104 @@ jobs:
           cmp artifacts/text-v3/report.json artifacts/text-v3-repeat/report.json
           cmp artifacts/text-v3/summary.md artifacts/text-v3-repeat/summary.md
 
+      - name: Run text v4 conformance twice and require byte-identical reports
+        shell: bash
+        timeout-minutes: 5
+        run: |
+          moon run tests/text_v4 --target native -- --out artifacts/text-v4
+          moon run tests/text_v4 --target native -- --out artifacts/text-v4-repeat
+          cmp artifacts/text-v4/report.json artifacts/text-v4-repeat/report.json
+          cmp artifacts/text-v4/summary.md artifacts/text-v4-repeat/summary.md
+      - name: Run text v5 conformance twice and require byte-identical reports
+        shell: bash
+        timeout-minutes: 5
+        run: |
+          moon run tests/text_v5 --target native -- --out artifacts/text-v5
+          moon run tests/text_v5 --target native -- --out artifacts/text-v5-repeat
+          cmp artifacts/text-v5/report.json artifacts/text-v5-repeat/report.json
+          cmp artifacts/text-v5/summary.md artifacts/text-v5-repeat/summary.md
+      - name: Test official Unicode 16 text bidi conformance package
+        shell: bash
+        timeout-minutes: 10
+        run: moon test tests/text_bidi_conformance --target native
+
+      - name: Run official Unicode 16 text bidi executable twice
+        shell: bash
+        timeout-minutes: 10
+        run: |
+          mkdir -p artifacts
+          moon run tests/text_bidi_conformance --target native > artifacts/text-bidi-native-run1.stdout.txt
+          moon run tests/text_bidi_conformance --target native > artifacts/text-bidi-native-run2.stdout.txt
+          cmp artifacts/text-bidi-native-run1.stdout.txt artifacts/text-bidi-native-run2.stdout.txt
+
+      - name: Check and test text-bidi Node generator and fail-closed runner
+        shell: bash
+        timeout-minutes: 10
+        run: |
+          for file in scripts/text-bidi/*.mjs; do node --check "$file"; done
+          node --test scripts/text-bidi/generate.test.mjs scripts/text-bidi/run-conformance.test.mjs
+
+      - name: Run official Unicode 16 text bidi conformance runner twice
+        shell: bash
+        timeout-minutes: 20
+        run: |
+          node scripts/text-bidi/run-conformance.mjs --out-dir artifacts/text-bidi-conformance
+          node scripts/text-bidi/run-conformance.mjs --out-dir artifacts/text-bidi-conformance-repeat
+          cmp artifacts/text-bidi-conformance/report.json artifacts/text-bidi-conformance-repeat/report.json
+          cmp artifacts/text-bidi-conformance/runner.log artifacts/text-bidi-conformance-repeat/runner.log
+          cmp artifacts/text-bidi-conformance/run-1.stdout.txt artifacts/text-bidi-conformance-repeat/run-1.stdout.txt
+          cmp artifacts/text-bidi-conformance/run-2.stdout.txt artifacts/text-bidi-conformance-repeat/run-2.stdout.txt
+          cmp artifacts/text-bidi-conformance/summary.txt artifacts/text-bidi-conformance-repeat/summary.txt
+          cmp artifacts/text-bidi-conformance/manifest.json artifacts/text-bidi-conformance-repeat/manifest.json
+          node scripts/text-bidi/validate-artifact.mjs artifacts/text-bidi-conformance artifacts/text-bidi-conformance-repeat
+      - name: Test official Unicode 16 grapheme conformance
+        shell: bash
+        timeout-minutes: 5
+        run: moon test tests/text_grapheme --target native
+
+      - name: Run text grapheme conformance twice and validate repeat facts
+        shell: bash
+        timeout-minutes: 5
+        run: node scripts/text-grapheme/run.mjs --out artifacts/text-grapheme-conformance
+
+      - name: Test Unicode 16 UAX #14 line-break conformance
+        shell: bash
+        timeout-minutes: 5
+        run: |
+          moon test tests/text_linebreak --target native
+          mkdir -p artifacts
+          moon run tests/text_linebreak --target native > artifacts/text-linebreak-direct-1.stdout.txt
+          moon run tests/text_linebreak --target native > artifacts/text-linebreak-direct-2.stdout.txt
+          cmp artifacts/text-linebreak-direct-1.stdout.txt artifacts/text-linebreak-direct-2.stdout.txt
+          node --test scripts/text-linebreak/run-conformance.test.mjs
+          node scripts/text-linebreak/run-conformance.mjs --out artifacts/text-linebreak-conformance
+          node scripts/text-linebreak/run-conformance.mjs --out artifacts/text-linebreak-conformance-repeat
+          cmp artifacts/text-linebreak-conformance/report.json artifacts/text-linebreak-conformance-repeat/report.json
+          cmp artifacts/text-linebreak-conformance/runner.log artifacts/text-linebreak-conformance-repeat/runner.log
+          cmp artifacts/text-linebreak-conformance/run-1.stdout.txt artifacts/text-linebreak-conformance-repeat/run-1.stdout.txt
+          cmp artifacts/text-linebreak-conformance/run-2.stdout.txt artifacts/text-linebreak-conformance-repeat/run-2.stdout.txt
+      - name: Test Unicode 16 UAX #15 normalization conformance
+        shell: bash
+        timeout-minutes: 5
+        run: |
+          moon test tests/text_normalization --target native
+          mkdir -p artifacts
+          moon run tests/text_normalization --target native > artifacts/text-normalization-direct-1.stdout.txt
+          moon run tests/text_normalization --target native > artifacts/text-normalization-direct-2.stdout.txt
+          cmp artifacts/text-normalization-direct-1.stdout.txt artifacts/text-normalization-direct-2.stdout.txt
+          node --check scripts/text-normalization/generate.mjs
+          node --check scripts/text-normalization/run-conformance.mjs
+          node --check scripts/text-normalization/validate-artifact.mjs
+          node --check scripts/text-normalization/run-conformance.test.mjs
+          node --test scripts/text-normalization/run-conformance.test.mjs
+          node scripts/text-normalization/run-conformance.mjs --out artifacts/text-normalization-conformance
+          node scripts/text-normalization/run-conformance.mjs --out artifacts/text-normalization-conformance-repeat
+          cmp artifacts/text-normalization-conformance/report.json artifacts/text-normalization-conformance-repeat/report.json
+          cmp artifacts/text-normalization-conformance/runner.log artifacts/text-normalization-conformance-repeat/runner.log
+          cmp artifacts/text-normalization-conformance/run-1.stdout.txt artifacts/text-normalization-conformance-repeat/run-1.stdout.txt
+          cmp artifacts/text-normalization-conformance/run-2.stdout.txt artifacts/text-normalization-conformance-repeat/run-2.stdout.txt
+          node scripts/text-normalization/validate-artifact.mjs artifacts/text-normalization-conformance artifacts/text-normalization-conformance-repeat
+
       - name: Test text shaping contracts and host wrappers
         shell: bash
         run: moon test moui_sun/text/shaping moui_sun/text/shaping/linux moui_sun/text/shaping/macos moui_sun/text/shaping/windows tests/text_shaping --target native
@@ -375,6 +559,15 @@ jobs:
           cmp artifacts/text-shaping-scripted/report.json artifacts/text-shaping-scripted-repeat/report.json
           cmp artifacts/text-shaping-scripted/summary.md artifacts/text-shaping-scripted-repeat/summary.md
           node scripts/text-shaping/validate-scripted-report.mjs artifacts/text-shaping-scripted/report.json
+
+      - name: Run real-font glyph-mask ink proof twice and validate
+        shell: bash
+        timeout-minutes: 5
+        run: |
+          node scripts/text-real-font-ink/run.mjs --out artifacts/text-real-font-ink
+          node scripts/text-real-font-ink/run.mjs --out artifacts/text-real-font-ink-repeat
+          cmp artifacts/text-real-font-ink/report.json artifacts/text-real-font-ink-repeat/report.json
+          node scripts/text-real-font-ink/validate-report.mjs artifacts/text-real-font-ink/report.json --platform linux
 
       - name: Test Sun host adapters
         shell: bash
@@ -442,9 +635,35 @@ jobs:
         shell: bash
         run: node scripts/run-vulkan-smoke.mjs
 
+      - name: Test and run short GPU offscreen workload correctness check
+        shell: bash
+        timeout-minutes: 5
+        run: |
+          moon test tools/soak/gpu-workload --target native
+          node --test tools/soak/gpu-offscreen.test.mjs
+          mkdir -p artifacts/soak-gpu-correctness
+          printf 'boundary=correctness-check-not-soak-evidence\n' > artifacts/soak-gpu-correctness/boundary.txt
+          moon run tools/soak/gpu-workload --target native -- --duration-seconds 2 > artifacts/soak-gpu-correctness/workload.stdout.jsonl 2> artifacts/soak-gpu-correctness/workload.stderr.log
+          node tools/soak/gpu-correctness.mjs artifacts/soak-gpu-correctness/workload.stdout.jsonl artifacts/soak-gpu-correctness/workload.stderr.log > artifacts/soak-gpu-correctness/summary.txt
+
+      - name: Upload GPU offscreen correctness-only workload log (not soak evidence)
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: moui-sun-linux-gpu-offscreen-correctness-only-not-soak-evidence
+          path: MoUI-Sun/artifacts/soak-gpu-correctness/
+          if-no-files-found: warn
+
       - name: Test GPU timing report validator
         shell: bash
         run: node --test scripts/gpu-timing/validate-report.test.mjs
+
+      - name: Test macOS Metal timing validator and runner policy
+        shell: bash
+        run: |
+          node --test scripts/gpu-timing/validate-metal-report.test.mjs
+          node --test scripts/run-macos-metal-timing.test.mjs
+          moon test tests/macos_metal_timing --target native
 
       - name: Test GPUI paired timing evidence validator
         shell: bash
@@ -539,6 +758,10 @@ jobs:
             MoUI-Sun/artifacts/text-conformance/
             MoUI-Sun/artifacts/text-v2/
             MoUI-Sun/artifacts/text-v3/
+            MoUI-Sun/artifacts/text-v4/
+            MoUI-Sun/artifacts/text-v4-repeat/
+            MoUI-Sun/artifacts/text-v5/
+            MoUI-Sun/artifacts/text-v5-repeat/
             MoUI-Sun/artifacts/accessibility/
             MoUI-Sun/artifacts/cpu-bench/
             MoUI-Sun/artifacts/wasm-smoke/
@@ -548,6 +771,18 @@ jobs:
             MoUI-Sun/artifacts/gpu-presentation-linux/
             MoUI-Sun/artifacts/soak/
           if-no-files-found: warn
+
+      - name: Upload Linux official text bidi conformance evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: moui-sun-linux-text-bidi-conformance-evidence
+          path: |
+            MoUI-Sun/artifacts/text-bidi-conformance/
+            MoUI-Sun/artifacts/text-bidi-conformance-repeat/
+            MoUI-Sun/artifacts/text-bidi-native-run1.stdout.txt
+            MoUI-Sun/artifacts/text-bidi-native-run2.stdout.txt
+          if-no-files-found: error
 
       - name: Upload Linux accessibility host evidence
         if: ${{ always() }}
@@ -565,6 +800,16 @@ jobs:
           path: |
             MoUI-Sun/artifacts/accessibility-atspi/
             MoUI-Sun/artifacts/accessibility-atspi-repeat/
+          if-no-files-found: warn
+
+      - name: Upload Linux AT-SPI2 native adapter event evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: moui-sun-linux-atspi-native-events-evidence
+          path: |
+            MoUI-Sun/artifacts/linux-atspi-native-events/
+            MoUI-Sun/artifacts/linux-atspi-native-events-repeat/
           if-no-files-found: warn
 
       - name: Upload Linux IME evidence
@@ -599,6 +844,62 @@ jobs:
             MoUI-Sun/artifacts/text-shaping/linux/
             MoUI-Sun/artifacts/text-shaping-scripted/
             MoUI-Sun/artifacts/text-shaping-scripted-repeat/
+          if-no-files-found: warn
+
+      - name: Upload Linux text v4 evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: moui-sun-text-v4-evidence
+          path: |
+            MoUI-Sun/artifacts/text-v4/
+            MoUI-Sun/artifacts/text-v4-repeat/
+      - name: Upload Linux text v5 evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: moui-sun-text-v5-evidence
+          path: |
+            MoUI-Sun/artifacts/text-v5/
+            MoUI-Sun/artifacts/text-v5-repeat/
+      - name: Upload Linux real-font glyph-mask ink evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: moui-sun-linux-text-real-font-ink-evidence
+          path: |
+            MoUI-Sun/artifacts/text-real-font-ink/
+            MoUI-Sun/artifacts/text-real-font-ink-repeat/
+      - name: Upload Linux text grapheme conformance evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: moui-sun-linux-text-grapheme-conformance-evidence
+          path: MoUI-Sun/artifacts/text-grapheme-conformance/
+          if-no-files-found: warn
+
+      - name: Upload Linux line-break conformance evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: moui-sun-linux-linebreak-evidence
+          path: |
+            MoUI-Sun/artifacts/text-linebreak-conformance/
+            MoUI-Sun/artifacts/text-linebreak-conformance-repeat/
+            MoUI-Sun/artifacts/text-linebreak-direct-1.stdout.txt
+            MoUI-Sun/artifacts/text-linebreak-direct-2.stdout.txt
+          if-no-files-found: warn
+
+      - name: Upload Linux UAX #15 normalization conformance evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: moui-sun-linux-text-normalization-evidence
+          path: |
+            MoUI-Sun/artifacts/text-normalization-conformance/
+            MoUI-Sun/artifacts/text-normalization-conformance-repeat/
+            MoUI-Sun/artifacts/text-normalization-direct-1.stdout.txt
+            MoUI-Sun/artifacts/text-normalization-direct-2.stdout.txt
           if-no-files-found: warn
 
   harmonyos:
@@ -651,6 +952,33 @@ jobs:
         shell: bash
         run: moon test moui_sun/host/harmonyos tests/harmonyos_proof --target native
 
+      - name: Test HarmonyOS accessibility package and shared host suite
+        shell: bash
+        run: moon test moui_sun_renderer/accessibility/harmonyos tests/accessibility_hosts --target native
+
+      - name: Run repeat-identical accessibility host proof
+        shell: bash
+        run: |
+          moon run tests/accessibility_hosts_proof --target native -- --out artifacts/accessibility-hosts
+          moon run tests/accessibility_hosts_proof --target native -- --out artifacts/accessibility-hosts-repeat
+          cmp artifacts/accessibility-hosts/report.json artifacts/accessibility-hosts-repeat/report.json
+          node scripts/accessibility-desktop/validate-report.mjs artifacts/accessibility-hosts/report.json
+
+      - name: Compile-check portable fallback and adapter syntax
+        shell: bash
+        run: bash scripts/harmonyos/check-accessibility-shim.sh
+
+      - name: Test HarmonyOS accessibility build validator
+        shell: bash
+        run: node --test tests/accessibility_harmonyos/validate-accessibility-build.test.mjs
+
+      - name: Run source-only HarmonyOS accessibility build route
+        shell: bash
+        run: |
+          unset OHOS_NDK_HOME
+          bash scripts/harmonyos/build-accessibility.sh
+          node scripts/harmonyos/validate-accessibility-build.mjs artifacts/harmonyos/accessibility-build.json
+
       - name: Run host-side HarmonyOS evidence
         shell: bash
         run: |
@@ -685,6 +1013,17 @@ jobs:
         with:
           name: moui-sun-harmonyos-host-evidence
           path: MoUI-Sun/artifacts/harmonyos/
+          if-no-files-found: warn
+
+      - name: Upload HarmonyOS accessibility evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: moui-sun-harmonyos-accessibility-evidence
+          path: |
+            MoUI-Sun/artifacts/harmonyos/accessibility-build.json
+            MoUI-Sun/artifacts/accessibility-hosts/report.json
+            MoUI-Sun/artifacts/accessibility-hosts-repeat/report.json
           if-no-files-found: warn
 
   macos:
@@ -736,7 +1075,12 @@ jobs:
 
       - name: Test Sun core packages
         shell: bash
-        run: moon test moui_sun/graphics moui_sun/text moui_sun/renderer moui_sun/softbuffer moui_sun_renderer/accessibility --target native
+        run: moon test moui_sun/graphics moui_sun/text moui_sun/renderer moui_sun/softbuffer moui_sun_renderer/accessibility moui_sun_renderer/accessibility/android --target native
+
+      - name: Test official Unicode 16 grapheme conformance
+        shell: bash
+        timeout-minutes: 5
+        run: moon test tests/text_grapheme --target native
 
       - name: Test CoreText shaping wrapper and scripted contract
         shell: bash
@@ -761,6 +1105,15 @@ jobs:
           cmp artifacts/text-shaping-scripted/summary.md artifacts/text-shaping-scripted-repeat/summary.md
           node scripts/text-shaping/validate-scripted-report.mjs artifacts/text-shaping-scripted/report.json
 
+      - name: Run real-font glyph-mask ink proof twice on macOS and validate
+        shell: bash
+        timeout-minutes: 5
+        run: |
+          node scripts/text-real-font-ink/run.mjs --out artifacts/text-real-font-ink
+          node scripts/text-real-font-ink/run.mjs --out artifacts/text-real-font-ink-repeat
+          cmp artifacts/text-real-font-ink/report.json artifacts/text-real-font-ink-repeat/report.json
+          node scripts/text-real-font-ink/validate-report.mjs artifacts/text-real-font-ink/report.json --platform macos
+
       - name: Build macOS NSAccessibility bridge and run deterministic host-engine test
         shell: bash
         timeout-minutes: 5
@@ -774,7 +1127,7 @@ jobs:
         shell: bash
         timeout-minutes: 5
         run: |
-          moon test moui_sun_renderer/accessibility/host_engine moui_sun_renderer/accessibility/macos moui_sun_renderer/accessibility/windows moui_sun_renderer/accessibility/linux moui_sun_renderer/accessibility/ios tests/accessibility_hosts --target native
+          moon test moui_sun_renderer/accessibility/host_engine moui_sun_renderer/accessibility/macos moui_sun_renderer/accessibility/windows moui_sun_renderer/accessibility/linux moui_sun_renderer/accessibility/ios moui_sun_renderer/accessibility/android tests/accessibility_hosts --target native
           moon run tests/accessibility_hosts_proof --target native -- --out artifacts/accessibility-hosts
           moon run tests/accessibility_hosts_proof --target native -- --out artifacts/accessibility-hosts-repeat
           cmp artifacts/accessibility-hosts/report.json artifacts/accessibility-hosts-repeat/report.json
@@ -832,6 +1185,20 @@ jobs:
           }
           console.log("macOS NSAccessibility probe cross-run status: " + first.summary.status + "; checksum: " + (first.summary.checksum ?? "null") + "; repeatStable=" + first.summary.repeatStable);
           '
+
+      - name: Build and run macOS NSAccessibility delivered-events probe twice
+        shell: bash
+        timeout-minutes: 15
+        run: |
+          bash scripts/macos-accessibility-events/build-macos.sh
+          node scripts/macos-accessibility-events/macos-accessibility-events-probe.mjs \
+            --out artifacts/macos-accessibility-events \
+            --runs 2 \
+            --binary artifacts/macos-accessibility-events/build/macos-accessibility-events-probe-macos
+          node scripts/macos-accessibility-events/validate-report.mjs \
+            artifacts/macos-accessibility-events/report.json \
+            --repeat artifacts/macos-accessibility-events/repeat-report.json \
+            --summary artifacts/macos-accessibility-events/summary.json
 
       - name: Test portable IME core and desktop seams
         shell: bash
@@ -894,6 +1261,10 @@ jobs:
         shell: bash
         run: moon test moui_sun_renderer/metal --target native
 
+      - name: Test macOS Metal timing model and shared scene wire
+        shell: bash
+        run: moon test tests/macos_metal_timing --target native
+
       - name: Test Sun golden scenes
         shell: bash
         run: moon test tests/golden --target native
@@ -903,6 +1274,33 @@ jobs:
         timeout-minutes: 10
         run: node scripts/run-macos-smokes.mjs
 
+      - name: Build and run macOS Metal GPU timing probe twice or record honest SKIP
+        shell: bash
+        timeout-minutes: 12
+        run: node scripts/run-macos-metal-timing.mjs
+
+      - name: Validate macOS Metal timing reports and cross-run pair
+        shell: bash
+        run: node scripts/gpu-timing/validate-metal-report.mjs artifacts/macos-metal-timing/run-a/report.json --repeat artifacts/macos-metal-timing/run-b/report.json
+
+      - name: Run macOS Metal shared-stroke offscreen proof
+        shell: bash
+        timeout-minutes: 10
+        run: node scripts/run-macos-metal-stroke-proof.mjs
+
+      - name: Upload macOS Metal shared-stroke evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: moui-sun-macos-metal-stroke-evidence
+          path: MoUI-Sun/artifacts/macos-metal-strokes/
+          if-no-files-found: warn
+
+      - name: Run macOS Metal shared-features proof twice (fail-closed)
+        shell: bash
+        timeout-minutes: 10
+        run: node scripts/run-macos-metal-shared-features-proof.mjs
+
       - name: Upload macOS smoke evidence
         if: ${{ always() }}
         uses: actions/upload-artifact@v6
@@ -911,12 +1309,36 @@ jobs:
           path: MoUI-Sun/artifacts/macos-smokes/
           if-no-files-found: warn
 
+      - name: Upload macOS Metal timing evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: moui-sun-macos-metal-timing-evidence
+          path: MoUI-Sun/artifacts/macos-metal-timing/
+          if-no-files-found: warn
+
+      - name: Upload macOS Metal shared-features proof evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: moui-sun-macos-metal-shared-features-evidence
+          path: MoUI-Sun/artifacts/macos-metal-shared-features/
+          if-no-files-found: warn
+
       - name: Upload macOS accessibility host evidence
         if: ${{ always() }}
         uses: actions/upload-artifact@v6
         with:
           name: moui-sun-macos-accessibility-evidence
           path: MoUI-Sun/artifacts/accessibility-hosts/
+          if-no-files-found: warn
+
+      - name: Upload macOS NSAccessibility delivered-events evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: moui-sun-macos-accessibility-events-evidence
+          path: MoUI-Sun/artifacts/macos-accessibility-events/
           if-no-files-found: warn
 
       - name: Upload macOS IME evidence
@@ -940,6 +1362,16 @@ jobs:
             MoUI-Sun/artifacts/text-shaping/macos/
             MoUI-Sun/artifacts/text-shaping-scripted/
             MoUI-Sun/artifacts/text-shaping-scripted-repeat/
+          if-no-files-found: warn
+
+      - name: Upload macOS real-font glyph-mask ink evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: moui-sun-macos-text-real-font-ink-evidence
+          path: |
+            MoUI-Sun/artifacts/text-real-font-ink/
+            MoUI-Sun/artifacts/text-real-font-ink-repeat/
           if-no-files-found: warn
 
   ios:
@@ -971,6 +1403,8 @@ jobs:
         run: |
           node --test \
             scripts/ios/collect-simulator-evidence.test.mjs \
+            scripts/ime-ios/validate-report.test.mjs \
+            scripts/ime-ios/run-simulator-evidence.test.mjs \
             tools/validate-ios-a11y-report.test.mjs \
             tools/validate-ios-route-report.test.mjs \
             tools/validate-ios-capability-report.test.mjs
@@ -994,6 +1428,20 @@ jobs:
         run: |
           moon fmt --check
           moon test moui_sun/host/ios tests/ios_proof --target native
+          moon test moui_sun_renderer/input/ime/ios \
+            moui_sun_renderer/input/ime/host_engine \
+            tests/ime_hosts --target native
+
+      - name: Run all-host accessibility seam tests and proof twice
+        shell: bash
+        timeout-minutes: 5
+        run: |
+          moon test moui_sun_renderer/accessibility moui_sun_renderer/accessibility/android tests/accessibility --target native
+          moon test moui_sun_renderer/accessibility/host_engine moui_sun_renderer/accessibility/macos moui_sun_renderer/accessibility/windows moui_sun_renderer/accessibility/linux moui_sun_renderer/accessibility/ios moui_sun_renderer/accessibility/android tests/accessibility_hosts --target native
+          moon run tests/accessibility_hosts_proof --target native -- --out artifacts/accessibility-hosts
+          moon run tests/accessibility_hosts_proof --target native -- --out artifacts/accessibility-hosts-repeat
+          cmp artifacts/accessibility-hosts/report.json artifacts/accessibility-hosts-repeat/report.json
+          node scripts/accessibility-desktop/validate-report.mjs artifacts/accessibility-hosts/report.json
 
       - name: Build the iOS adapter and proof app
         shell: bash
@@ -1019,7 +1467,40 @@ jobs:
             console.error(`iOS build did not pass: ${report.status} ${report.reason ?? ""}`);
             process.exit(1);
           }
+          const expected = {
+            imeBridgeSource: "moui_sun_renderer/input/ime/ios/native/ios_uikit_ime.mm",
+            imeBridgeObject: "artifacts/ios/objects/ios_uikit_ime.o",
+            imePortableStubExcluded: "artifacts/ios/excluded/sun_ios_ime_unavailable.o",
+          };
+          for (const [key, value] of Object.entries(expected)) {
+            if (report[key] !== value) {
+              console.error(`build report ${key} must be ${value}, got ${report[key] ?? "missing"}`);
+              process.exit(1);
+            }
+          }
+          const requireNonempty = (path, label) => {
+            if (!fs.existsSync(path) || !fs.statSync(path).isFile() || fs.statSync(path).size === 0) {
+              console.error(`missing real ${label}: ${path}`);
+              process.exit(1);
+            }
+          };
+          requireNonempty(report.imeBridgeObject, "Objective-C++ UIKit IME bridge object");
+          requireNonempty(report.imePortableStubExcluded, "excluded portable IME stub object");
+          if (fs.existsSync("artifacts/ios/objects/sun_ios_ime_unavailable.o")) {
+            console.error("portable native-stub object remains in the simulator object directory");
+            process.exit(1);
+          }
           '
+          archived_ime_object="$(xcrun ar -t artifacts/ios/libmoui_sun_ios.a | grep -Fx 'ios_uikit_ime.o' || true)"
+          if [[ -z "$archived_ime_object" ]]; then
+            echo "::error::simulator archive does not contain compiled ios_uikit_ime.o" >&2
+            exit 1
+          fi
+          archived_stub="$(xcrun ar -t artifacts/ios/libmoui_sun_ios.a | grep -Fx 'sun_ios_ime_unavailable.o' || true)"
+          if [[ -n "$archived_stub" ]]; then
+            echo "::error::simulator archive contains excluded portable sun_ios_ime_unavailable.o" >&2
+            exit 1
+          fi
 
       - name: Run the iOS simulator proof
         shell: bash
@@ -1035,25 +1516,27 @@ jobs:
           node tools/validate-ios-route-report.mjs artifacts/ios/proof.json
           node tools/validate-ios-capability-report.mjs artifacts/ios/capabilities.json
           node tools/validate-ios-a11y-report.mjs artifacts/ios/a11y.json
+          node scripts/ime-ios/validate-report.mjs artifacts/ios/ios-ime.json
 
           route_status="$(node -e 'const report=JSON.parse(require("node:fs").readFileSync(process.argv[1],"utf8")); process.stdout.write(String(report.status ?? "missing"));' artifacts/ios/proof.json)"
           capability_status="$(node -e 'const report=JSON.parse(require("node:fs").readFileSync(process.argv[1],"utf8")); process.stdout.write(String(report.status ?? "missing"));' artifacts/ios/capabilities.json)"
           accessibility_status="$(node -e 'const report=JSON.parse(require("node:fs").readFileSync(process.argv[1],"utf8")); process.stdout.write(String(report.status ?? "missing"));' artifacts/ios/a11y.json)"
-          echo "iOS simulator evidence statuses: route=${route_status} capability=${capability_status} accessibility=${accessibility_status}"
+          ime_status="$(node -e 'const report=JSON.parse(require("node:fs").readFileSync(process.argv[1],"utf8")); process.stdout.write(String(report.status ?? "missing"));' artifacts/ios/ios-ime.json)"
+          echo "iOS simulator evidence statuses: route=${route_status} capability=${capability_status} accessibility=${accessibility_status} ime=${ime_status}"
 
           if [[ "$route_status" == "skipped" ]]; then
-            if [[ "$capability_status" != "skipped" || "$accessibility_status" != "skipped" ]]; then
-              echo "::error::honest prerequisite SKIP requires route, capability, and accessibility reports to all be skipped" >&2
+            if [[ "$capability_status" != "skipped" || "$accessibility_status" != "skipped" || "$ime_status" != "skipped" ]]; then
+              echo "::error::honest prerequisite SKIP requires route, capability, accessibility, and IME reports to all be skipped" >&2
               exit 1
             fi
-            for report in proof-run1 proof-run2 capabilities-run1 capabilities-run2 a11y-run1 a11y-run2; do
+            for report in proof-run1 proof-run2 capabilities-run1 capabilities-run2 a11y-run1 a11y-run2 ios-ime-run1 ios-ime-run2; do
               if [[ -e "artifacts/ios/${report}.json" ]]; then
                 echo "::error::prerequisite-skipped run must not contain fabricated raw launch report ${report}.json" >&2
                 exit 1
               fi
             done
           else
-            for report in proof-run1 proof-run2 capabilities-run1 capabilities-run2 a11y-run1 a11y-run2; do
+            for report in proof-run1 proof-run2 capabilities-run1 capabilities-run2 a11y-run1 a11y-run2 ios-ime-run1 ios-ime-run2; do
               if [[ ! -f "artifacts/ios/${report}.json" ]]; then
                 echo "::error::missing two-launch raw report artifacts/ios/${report}.json" >&2
                 exit 1
@@ -1073,6 +1556,12 @@ jobs:
             node tools/validate-ios-a11y-report.mjs \
               artifacts/ios/a11y-run1.json \
               --repeat artifacts/ios/a11y-run2.json
+            node scripts/ime-ios/run-simulator-evidence.mjs \
+              --run1 artifacts/ios/ios-ime-run1.json \
+              --run2 artifacts/ios/ios-ime-run2.json \
+              --out artifacts/ios/ios-ime.json \
+              --summary artifacts/ios/ios-ime-summary.json
+            node scripts/ime-ios/validate-report.mjs artifacts/ios/ios-ime.json
             node -e '
             const fs = require("node:fs");
             const route = JSON.parse(fs.readFileSync("artifacts/ios/proof.json", "utf8"));
@@ -1095,6 +1584,22 @@ jobs:
             if (capability.status === "skipped") {
               console.error("route proof passed but finalized capability evidence is skipped");
               process.exit(1);
+            }
+            const imeFinal = JSON.parse(fs.readFileSync("artifacts/ios/ios-ime.json", "utf8"));
+            for (const name of ["ios-ime-run1.json", "ios-ime-run2.json"]) {
+              const raw = JSON.parse(fs.readFileSync(`artifacts/ios/${name}`, "utf8"));
+              if (raw.status !== imeFinal.status) {
+                console.error(`${name} status ${raw.status} contradicts finalized ios-ime.json status ${imeFinal.status}`);
+                process.exit(1);
+              }
+            }
+            const imeSummary = JSON.parse(fs.readFileSync("artifacts/ios/ios-ime-summary.json", "utf8"));
+            if (imeSummary.status !== imeFinal.status || imeSummary.rawBytesIdentical !== true || imeSummary.canonicalIdentical !== true) {
+              console.error("iOS IME two-run summary contradicts finalized report or repeat identity");
+              process.exit(1);
+            }
+            if (imeFinal.status === "skipped") {
+              console.log("::warning::iOS UIKit UITextInput IME runtime was not observed; honest skipped evidence is retained without delivery claim");
             }
             const capabilityRun1 = JSON.parse(fs.readFileSync("artifacts/ios/capabilities-run1.json", "utf8"));
             const capabilityRun2 = JSON.parse(fs.readFileSync("artifacts/ios/capabilities-run2.json", "utf8"));
@@ -1155,6 +1660,19 @@ jobs:
           else
             echo "::warning::artifacts/ios/a11y.json was not written"
           fi
+          if [[ -f artifacts/ios/ios-ime.json ]]; then
+            node -e '
+            const fs = require("node:fs");
+            const report = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+            console.log(`iOS UIKit UITextInput IME evidence: status=${report.status} boundary=${report.evidenceBoundary}${report.repeatDigest ? ` digest=${report.repeatDigest}` : ""}${report.observationChecksum ? ` observationChecksum=${report.observationChecksum}` : ""}${report.reason ? ` reason=${report.reason}` : ""}`);
+            if (report.status === "passed") {
+              console.log(`  runtime=${report.observation.runtime.simulatorRuntimeIdentifier} device=${report.observation.runtime.simulatorDeviceName} composition=${report.observation.composition.finalRevision}/${report.observation.composition.commitText}`);
+              console.log(`  cleanup retainedHandles=${report.observation.cleanup.retainedHandleCount} retainedResponders=${report.observation.cleanup.retainedResponderObjectCount} callbackErrors=${report.observation.cleanup.callbackErrorCount} bridgeDisposed=${report.observation.cleanup.bridgeDisposed}`);
+            }
+            ' artifacts/ios/ios-ime.json
+          else
+            echo "::warning::artifacts/ios/ios-ime.json was not written"
+          fi
           if [[ -f artifacts/ios/simulator-evidence.json ]]; then
             node -e '
             const fs = require("node:fs");
@@ -1172,6 +1690,18 @@ jobs:
         with:
           name: moui-sun-ios-proof
           path: MoUI-Sun/artifacts/ios/
+          if-no-files-found: warn
+
+      - name: Upload iOS UIKit UITextInput IME evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: moui-sun-ios-ime-evidence
+          path: |
+            MoUI-Sun/artifacts/ios/ios-ime.json
+            MoUI-Sun/artifacts/ios/ios-ime-run1.json
+            MoUI-Sun/artifacts/ios/ios-ime-run2.json
+            MoUI-Sun/artifacts/ios/ios-ime-summary.json
           if-no-files-found: warn
 
   android:
@@ -1271,8 +1801,20 @@ jobs:
           moon fmt --check
           moon check --target native
           moon test moui_sun/graphics moui_sun/text moui_sun/renderer moui_sun/softbuffer moui_sun/host --target native
+          moon test moui_sun_renderer/accessibility moui_sun_renderer/accessibility/android tests/accessibility --target native
           moon test moui_sun/host/android tests/android_proof --target native
+          moon test moui_sun_renderer/input/ime/host_engine moui_sun_renderer/input/ime/android tests/ime_hosts --target native
           moon test moui_sun_renderer/gles --target native
+
+      - name: Run all-host accessibility seam tests and proof twice
+        shell: bash
+        timeout-minutes: 5
+        run: |
+          moon test moui_sun_renderer/accessibility/host_engine moui_sun_renderer/accessibility/macos moui_sun_renderer/accessibility/windows moui_sun_renderer/accessibility/linux moui_sun_renderer/accessibility/ios moui_sun_renderer/accessibility/android tests/accessibility_hosts --target native
+          moon run tests/accessibility_hosts_proof --target native -- --out artifacts/accessibility-hosts
+          moon run tests/accessibility_hosts_proof --target native -- --out artifacts/accessibility-hosts-repeat
+          cmp artifacts/accessibility-hosts/report.json artifacts/accessibility-hosts-repeat/report.json
+          node scripts/accessibility-desktop/validate-report.mjs artifacts/accessibility-hosts/report.json
 
       - name: Build the Android NDK proof libraries
         shell: bash
@@ -1321,12 +1863,112 @@ jobs:
               console.error(`Android GLES object was not produced for ${artifact.abi}: ${gles.sunGlesObject}`);
               process.exit(1);
             }
+            const accessibility = artifact.accessibility;
+            const requiredAccessibilitySymbols = [
+              "moui_android_a11y_run",
+              "moui_android_a11y_report",
+              "moui_android_a11y_report_length",
+              "Java_com_moui_sun_proof_DeviceProofActivity_accessibilityRun",
+              "Java_com_moui_sun_proof_SunAccessibilityNodeProvider_nativePerformAction",
+            ];
+            if (!accessibility || accessibility.compiled !== true || accessibility.linked !== true) {
+              console.error(`Android AccessibilityNodeProvider bridge was not compiled and linked for ${artifact.abi}`);
+              process.exit(1);
+            }
+            if (!Array.isArray(accessibility.engineObjects) ||
+                !accessibility.engineObjects.includes("accessibility_engine.o") ||
+                !accessibility.engineObjects.includes("accessibility_engine_ffi.o")) {
+              console.error(`Android accessibility engine objects are incomplete for ${artifact.abi}: ${accessibility.engineObjects}`);
+              process.exit(1);
+            }
+            if (accessibility.shimObject !== "android_accessibility.o") {
+              console.error(`Android accessibility shim object is unexpected for ${artifact.abi}: ${accessibility.shimObject}`);
+              process.exit(1);
+            }
+            if (!Array.isArray(accessibility.symbols) ||
+                !requiredAccessibilitySymbols.every((symbol) => accessibility.symbols.includes(symbol))) {
+              console.error(`Android accessibility symbol evidence is incomplete for ${artifact.abi}: ${accessibility.symbols}`);
+              process.exit(1);
+            }
+            for (const objectName of [...accessibility.engineObjects, accessibility.shimObject]) {
+              const objectPath = `artifacts/android/${artifact.abi}/objects/${objectName}`;
+              if (!fs.existsSync(objectPath)) {
+                console.error(`Android accessibility object was not produced for ${artifact.abi}: ${objectPath}`);
+                process.exit(1);
+              }
+            }
           }
           if (!Array.isArray(report.gles.abis) ||
               !report.gles.abis.includes("arm64-v8a") ||
               !report.gles.abis.includes("x86_64")) {
             console.error("Android GLES compile/link report did not name both ABIs");
             process.exit(1);
+          }
+          const accessibility = report.accessibility;
+          if (!accessibility || accessibility.status !== "passed" ||
+              accessibility.compiled !== true || accessibility.linked !== true) {
+            console.error("Android accessibility bridge route did not pass compile/link");
+            process.exit(1);
+          }
+          if (!Array.isArray(accessibility.engineSources) ||
+              !accessibility.engineSources.includes("moui_sun_renderer/accessibility/host_engine/native/accessibility_engine.c") ||
+              !accessibility.engineSources.includes("moui_sun_renderer/accessibility/host_engine/native/accessibility_engine_ffi.c") ||
+              accessibility.shimSource !== "moui_sun_renderer/accessibility/android/native/android_accessibility.c") {
+            console.error("Android accessibility compile/link source list is incomplete");
+            process.exit(1);
+          }
+          if (!Array.isArray(accessibility.abis) ||
+              !accessibility.abis.includes("arm64-v8a") ||
+              !accessibility.abis.includes("x86_64")) {
+            console.error("Android accessibility compile/link report did not name both ABIs");
+            process.exit(1);
+          }
+          if (!report.ime || report.ime.status !== "passed" ||
+              report.ime.compiled !== true || report.ime.linked !== true ||
+              report.ime.portableStubLinked !== false) {
+            console.error("Android NDK IME bridge report did not pass shared-engine and bridge compile/link");
+            process.exit(1);
+          }
+          if (!Array.isArray(report.ime.abis) ||
+              !report.ime.abis.includes("arm64-v8a") ||
+              !report.ime.abis.includes("x86_64")) {
+            console.error("Android NDK IME bridge report did not name both ABIs");
+            process.exit(1);
+          }
+          const requiredImeSymbols = [
+            "Java_com_moui_sun_proof_SunInputConnectionBridge_nativeProbeCode",
+            "Java_com_moui_sun_proof_SunInputConnectionBridge_nativeCreate",
+            "Java_com_moui_sun_proof_SunInputConnectionBridge_nativeAttach",
+            "Java_com_moui_sun_proof_SunInputConnectionBridge_nativeApply",
+            "Java_com_moui_sun_proof_SunInputConnectionBridge_nativeQuery",
+            "Java_com_moui_sun_proof_SunInputConnectionBridge_nativeDispose",
+            "moui_android_proof_ime_adapter_probe",
+            "moui_android_ime_native_attach",
+            "moui_ime_engine_event_kind_for_raw",
+          ];
+          for (const artifact of report.artifacts) {
+            const ime = artifact.ime;
+            if (!ime || ime.compiled !== true || ime.linked !== true ||
+                ime.portableStubLinked !== false) {
+              console.error(`Android IME bridge compile/link facts missing for ${artifact.abi}`);
+              process.exit(1);
+            }
+            for (const field of [
+              "sharedHostEngineObject",
+              "sharedHostEngineFfiObject",
+              "androidBridgeObject",
+              "jniWrapperObject",
+            ]) {
+              if (typeof ime[field] !== "string" || !fs.existsSync(ime[field])) {
+                console.error(`Android IME object ${field} was not produced for ${artifact.abi}: ${ime[field]}`);
+                process.exit(1);
+              }
+            }
+            if (!Array.isArray(ime.symbols) ||
+                !requiredImeSymbols.every(symbol => ime.symbols.includes(symbol))) {
+              console.error(`Android IME shared library is missing required JNI/native symbols for ${artifact.abi}`);
+              process.exit(1);
+            }
           }
           '
 
@@ -1372,8 +2014,9 @@ jobs:
       - name: Test the device-proof report gate
         shell: bash
         run: |
-          bash -n scripts/android/acceleration.sh scripts/android/run-emulator-proof.sh
-          node --test scripts/android/write-device-proof.test.mjs scripts/android/acceleration.test.mjs scripts/android/check-device-proof.test.mjs scripts/android/run-emulator-proof.test.mjs
+          bash -n scripts/android/acceleration.sh scripts/android/run-emulator-proof.sh scripts/android/build-proof-apk.sh scripts/android/build.sh scripts/android/run-jvm-proof.sh
+          node --test scripts/android/write-device-proof.test.mjs scripts/android/acceleration.test.mjs scripts/android/check-device-proof.test.mjs scripts/android/run-emulator-proof.test.mjs scripts/android/write-gles-proof.test.mjs scripts/android/check-gles-proof.test.mjs scripts/android/android-proof-native-stubs.test.mjs scripts/android/write-accessibility-proof.test.mjs scripts/android/write-accessibility-events-proof.test.mjs scripts/android/accessibility-events-source.test.mjs scripts/android/reassemble-accessibility-logcat.test.mjs
+          node --test scripts/android/write-device-proof.test.mjs scripts/android/acceleration.test.mjs scripts/android/check-device-proof.test.mjs scripts/android/run-emulator-proof.test.mjs scripts/android/write-gles-proof.test.mjs scripts/android/check-gles-proof.test.mjs scripts/android/android-proof-native-stubs.test.mjs scripts/android/write-accessibility-proof.test.mjs scripts/android/write-accessibility-events-proof.test.mjs scripts/android/accessibility-events-source.test.mjs scripts/android/reassemble-accessibility-logcat.test.mjs scripts/ime-android/ime-proof.test.mjs
 
       - name: Build the installable x86_64 proof APK
         shell: bash
@@ -1398,6 +2041,47 @@ jobs:
               console.error("Android proof APK build report named unexpected package, activity, or ABI");
               process.exit(1);
             }
+            if (report.accessibilityProvider !== "com.moui.sun.proof.SunAccessibilityNodeProvider" ||
+                report.accessibilityProviderSource !== "scripts/android/harness/SunAccessibilityNodeProvider.java") {
+              console.error("Android proof APK build did not compile the bounded AccessibilityNodeProvider source");
+              process.exit(1);
+            }
+            if (report.accessibilityEventsService !== "com.moui.sun.proof.SunAccessibilityEventsService" ||
+                report.accessibilityEventsServiceSource !== "scripts/android/harness/SunAccessibilityEventsService.java") {
+              console.error("Android proof APK build did not compile the bounded AccessibilityService source");
+              process.exit(1);
+            }
+            if (report.accessibilityEventsProofActivity !== "com.moui.sun.proof.SunAccessibilityEventsProofActivity" ||
+                report.accessibilityEventsProofActivitySource !== "scripts/android/harness/SunAccessibilityEventsProofActivity.java") {
+              console.error("Android proof APK build did not compile the delivered-events proof Activity source");
+              process.exit(1);
+            }
+            if (report.accessibilityEventsServiceMetadata !== "scripts/android/harness/res/xml/accessibility_service_config.xml" ||
+                report.accessibilityEventsServicePermission !== "android.permission.BIND_ACCESSIBILITY_SERVICE" ||
+                report.accessibilityEventsServiceIntentAction !== "android.accessibilityservice.AccessibilityService") {
+              console.error("Android proof APK build did not link the AccessibilityService metadata, bind permission, or intent action");
+              process.exit(1);
+            }
+            const expectedActivities = [
+              "com.moui.sun.proof.DeviceProofActivity",
+              "com.moui.sun.proof.GlesProofActivity"
+            ];
+            if (!Array.isArray(report.activities) ||
+                report.activities.length !== expectedActivities.length ||
+                expectedActivities.some((activity, index) => report.activities[index] !== activity)) {
+              console.error("Android proof APK build report did not name the exact CPU and GLES Activity list");
+              process.exit(1);
+            }
+            if (report.imeProofActivity !== "com.moui.sun.proof.ImeProofActivity" ||
+                report.imeBridgeClass !== "com.moui.sun.proof.SunInputConnectionBridge" ||
+                !Array.isArray(report.imeClassesCompiled) ||
+                !["DeviceProofActivity", "SunInputConnectionBridge", "ImeProofActivity"].every(
+                  name => report.imeClassesCompiled.includes(name)) ||
+                report.moonbitImeAdapterLinked !== true ||
+                report.imeRuntimeEvidence !== "absent-from-compile-only-apk-report") {
+              console.error("Android proof APK build report lacks bounded IME Java/native compile facts or overclaims runtime evidence");
+              process.exit(1);
+            }
           } else if (report.status === "skipped") {
             if (typeof report.reason !== "string" || !report.reason.startsWith("SKIP:")) {
               console.error("Android proof APK build skip did not include an explicit SKIP reason");
@@ -1417,13 +2101,38 @@ jobs:
 
       - name: Require an honest passed emulator proof or explicit SKIP
         shell: bash
-        run: node scripts/android/check-device-proof.mjs artifacts/android/device-proof.json
+        run: |
+          node scripts/android/check-device-proof.mjs artifacts/android/device-proof.json
+          node scripts/android/check-accessibility-proof.mjs artifacts/android/accessibility-proof.json
+          node scripts/android/check-accessibility-events-proof.mjs artifacts/android/accessibility-events-proof.json
+          node scripts/ime-android/validate-report.mjs artifacts/android/ime-proof.json
+
+      - name: Require validator-clean GLES pass or unavailable SKIP, or explicit CPU-unobserved SKIP
+        shell: bash
+        run: |
+          cpu_status="$(node -e '
+            const fs = require("node:fs");
+            const report = JSON.parse(fs.readFileSync("artifacts/android/device-proof.json", "utf8"));
+            process.stdout.write(String(report.status ?? "unknown"));
+          ')"
+          if [[ "$cpu_status" == "passed" ]]; then
+            node scripts/android/check-gles-proof.mjs artifacts/android/gles-proof.json
+          elif [[ "$cpu_status" == "skipped" ]]; then
+            if [[ -e artifacts/android/gles-proof.json ]]; then
+              echo "Android GLES proof report exists while the CPU proof skipped before runtime observation; refusing a runtime claim" >&2
+              exit 1
+            fi
+            echo "::notice::Android emulator software-GLES offscreen proof UNOBSERVED: the CPU proof is an explicit SKIP before GLES launch; boundary=android-emulator-software-gles-offscreen-not-physical-device-not-hardware-gpu-L3"
+          else
+            echo "Android GLES runtime proof cannot be classified because CPU proof status is $cpu_status" >&2
+            exit 1
+          fi
 
       - name: Report Android proof status
         if: ${{ always() }}
         shell: bash
         run: |
-          for report in artifacts/android/build.json artifacts/android/jvm-proof.json artifacts/android/proof-apk-build.json artifacts/android/device-proof.json artifacts/gles-smoke/report.json; do
+          for report in artifacts/android/build.json artifacts/android/jvm-proof.json artifacts/android/proof-apk-build.json artifacts/android/device-proof.json artifacts/android/accessibility-proof.json artifacts/android/accessibility-events-proof.json artifacts/android/gles-proof.json artifacts/android/ime-proof.json artifacts/android/ime-runs/ime-run-1.json artifacts/android/ime-runs/ime-run-2.json artifacts/gles-smoke/report.json; do
             if [[ -f "$report" ]]; then
               echo "--- $report"
               cat "$report"
@@ -1431,7 +2140,7 @@ jobs:
               echo "::warning::$report was not written"
             fi
           done
-          for log in artifacts/android/proof-apk-build.log artifacts/android/device-proof-runner.log artifacts/android/device-proof.logcat-filtered.txt; do
+          for log in artifacts/android/proof-apk-build.log artifacts/android/device-proof-runner.log artifacts/android/device-proof.logcat-filtered.txt artifacts/android/accessibility-proof.logcat-filtered.txt artifacts/android/accessibility-events-proof.logcat-filtered.txt artifacts/android/accessibility-events-proof.logcat.txt artifacts/android/gles-proof.logcat-filtered.txt artifacts/android/gles-proof.logcat.txt artifacts/android/ime-proof.logcat.txt artifacts/android/ime-run-1.logcat.txt artifacts/android/ime-run-2.logcat.txt; do
             if [[ -f "$log" ]]; then
               echo "--- $log (tail)"
               tail -n 80 "$log"
@@ -1439,6 +2148,7 @@ jobs:
               echo "::warning::$log was not written"
             fi
           done
+          echo "Boundary: NDK compile/link, APK Java compile, and host JVM/JNI checks are not Android InputConnection runtime evidence; only a validated two-run artifacts/android/ime-proof.json from real ImeProofActivity runs can support the bounded emulator composition boundary."
 
       - name: Upload Android build and proof evidence
         if: ${{ always() }}
@@ -1457,12 +2167,58 @@ jobs:
           name: moui-sun-android-device-proof
           path: |
             MoUI-Sun/artifacts/android/device-proof.json
+            MoUI-Sun/artifacts/android/accessibility-proof.json
             MoUI-Sun/artifacts/android/device-proof-runner.log
             MoUI-Sun/artifacts/android/device-proof.logcat-filtered.txt
+            MoUI-Sun/artifacts/android/accessibility-proof.logcat-filtered.txt
             MoUI-Sun/artifacts/android/device-proof.logcat.txt
+            MoUI-Sun/artifacts/android/gles-proof.json
+            MoUI-Sun/artifacts/android/gles-proof.logcat-filtered.txt
+            MoUI-Sun/artifacts/android/gles-proof.logcat.txt
             MoUI-Sun/artifacts/android/proof-apk-build.json
             MoUI-Sun/artifacts/android/proof-apk-build.log
             MoUI-Sun/artifacts/android/proof-apk/MoUISunAndroidProof.apk
+          if-no-files-found: warn
+
+      - name: Upload managed-emulator accessibility delivered-events evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: moui-sun-android-accessibility-events-evidence
+          path: |
+            MoUI-Sun/artifacts/android/accessibility-events-proof.json
+            MoUI-Sun/artifacts/android/accessibility-events-proof.logcat-filtered.txt
+            MoUI-Sun/artifacts/android/accessibility-events-proof.logcat.txt
+            MoUI-Sun/artifacts/android/device-proof-runner.log
+            MoUI-Sun/artifacts/android/proof-apk-build.json
+            MoUI-Sun/artifacts/android/proof-apk-build.log
+            MoUI-Sun/artifacts/android/proof-apk/MoUISunAndroidProof.apk
+          if-no-files-found: warn
+
+      - name: Upload bounded emulator software-GLES proof evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: moui-sun-android-emulator-software-gles-offscreen-proof
+          path: |
+            MoUI-Sun/artifacts/android/gles-proof.json
+            MoUI-Sun/artifacts/android/gles-proof.logcat-filtered.txt
+            MoUI-Sun/artifacts/android/gles-proof.logcat.txt
+          if-no-files-found: warn
+
+      - name: Upload Android InputConnection IME runtime evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: moui-sun-android-ime-evidence
+          path: |
+            MoUI-Sun/artifacts/android/ime-proof.json
+            MoUI-Sun/artifacts/android/ime-proof.logcat.txt
+            MoUI-Sun/artifacts/android/ime-run-1.logcat.txt
+            MoUI-Sun/artifacts/android/ime-run-2.logcat.txt
+            MoUI-Sun/artifacts/android/ime-runs/
+            MoUI-Sun/artifacts/android/build.json
+            MoUI-Sun/artifacts/android/proof-apk-build.json
           if-no-files-found: warn
 
   windows:
@@ -1525,7 +2281,7 @@ jobs:
         shell: bash
         timeout-minutes: 5
         run: |
-          moon test moui_sun_renderer/accessibility/host_engine moui_sun_renderer/accessibility/macos moui_sun_renderer/accessibility/windows moui_sun_renderer/accessibility/linux moui_sun_renderer/accessibility/ios tests/accessibility_hosts --target native
+          moon test moui_sun_renderer/accessibility/host_engine moui_sun_renderer/accessibility/macos moui_sun_renderer/accessibility/windows moui_sun_renderer/accessibility/linux moui_sun_renderer/accessibility/ios moui_sun_renderer/accessibility/android tests/accessibility_hosts --target native
           moon run tests/accessibility_hosts_proof --target native -- --out artifacts/accessibility-hosts
           moon run tests/accessibility_hosts_proof --target native -- --out artifacts/accessibility-hosts-repeat
           cmp artifacts/accessibility-hosts/report.json artifacts/accessibility-hosts-repeat/report.json
@@ -1598,6 +2354,164 @@ jobs:
             MoUI-Sun/artifacts/accessibility-hosts/windows-runtime-ci-repeat/
           if-no-files-found: warn
 
+      - name: Run Windows UIA separate-client host/client probe twice per session and require repeat identity
+        shell: bash
+        timeout-minutes: 10
+        run: |
+          for dir in artifacts/accessibility-hosts/windows-separate-client-ci artifacts/accessibility-hosts/windows-separate-client-ci-repeat; do
+            node scripts/accessibility-desktop/windows-separate-client-runtime-probe.mjs --out "$dir" --runs 2 --binary artifacts/accessibility-hosts/windows-uia-separate-host.exe
+            node scripts/accessibility-desktop/validate-windows-uia-separate-client-report.mjs "$dir/report.json" --repeat "$dir/repeat-report.json" --summary "$dir/validation-summary.json"
+          done
+          node --input-type=module -e '
+          import fs from "node:fs";
+          import { canonicalJson } from "./scripts/accessibility-desktop/windows-uia-separate-client-report-schema.mjs";
+          const dirs = [
+            "artifacts/accessibility-hosts/windows-separate-client-ci",
+            "artifacts/accessibility-hosts/windows-separate-client-ci-repeat",
+          ];
+          const load = dir => ({
+            summary: JSON.parse(fs.readFileSync(dir + "/summary.json", "utf8")),
+            report: JSON.parse(fs.readFileSync(dir + "/report.json", "utf8")),
+          });
+          const first = load(dirs[0]);
+          const second = load(dirs[1]);
+          if (first.summary.status !== second.summary.status) {
+            console.error("Windows UIA separate-client probe statuses differ across sessions: " + first.summary.status + " vs " + second.summary.status);
+            process.exit(1);
+          }
+          if (first.summary.status === "passed") {
+            if (!first.summary.repeatStable || !second.summary.repeatStable ||
+                !first.summary.pairValidation?.valid || !second.summary.pairValidation?.valid) {
+              console.error("Windows UIA separate-client probe pair validation did not report repeatStable=true and valid=true in both sessions");
+              process.exit(1);
+            }
+            if (first.summary.checksum !== second.summary.checksum ||
+                first.summary.repeatChecksum !== second.summary.repeatChecksum) {
+              console.error("Windows UIA separate-client checksums differ across sessions: " + first.summary.checksum + "/" + first.summary.repeatChecksum + " vs " + second.summary.checksum + "/" + second.summary.repeatChecksum);
+              process.exit(1);
+            }
+            if (canonicalJson(first.report.observation) !== canonicalJson(second.report.observation)) {
+              console.error("Windows UIA separate-client normalized observations differ across sessions");
+              process.exit(1);
+            }
+            if (first.summary.hostExecutable !== second.summary.hostExecutable ||
+                first.summary.clientExecutable !== second.summary.clientExecutable ||
+                first.summary.hostExecutable === first.summary.clientExecutable) {
+              console.error("Windows UIA separate-client server/client executable names differ across sessions or are not distinct");
+              process.exit(1);
+            }
+          } else if (first.summary.status === "skipped") {
+            if (!first.summary.pairValidation?.valid || !second.summary.pairValidation?.valid) {
+              console.error("Windows UIA separate-client explicit SKIP pairs did not validate in both sessions");
+              process.exit(1);
+            }
+            if (first.summary.stage !== second.summary.stage ||
+                first.summary.reasons?.[0] !== second.summary.reasons?.[0]) {
+              console.error("Windows UIA separate-client explicit SKIP stage/reason differs across sessions");
+              process.exit(1);
+            }
+            if (first.summary.enumerationAttempted !== true ||
+                second.summary.enumerationAttempted !== true) {
+              console.error("Windows UIA separate-client explicit SKIP did not record enumerationAttempted=true");
+              process.exit(1);
+            }
+          } else {
+            console.error("Windows UIA separate-client probe produced unsupported status: " + first.summary.status);
+            process.exit(1);
+          }
+          console.log("Windows UIA separate-client cross-session status: " + first.summary.status + "; checksum: " + (first.summary.checksum ?? "null") + "; repeatChecksum: " + (first.summary.repeatChecksum ?? "null") + "; repeatStable=" + first.summary.repeatStable);
+          '
+
+      - name: Upload Windows UIA separate-client evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: moui-sun-windows-uia-separate-client-evidence
+          path: |
+            MoUI-Sun/artifacts/accessibility-hosts/windows-separate-client-ci/
+            MoUI-Sun/artifacts/accessibility-hosts/windows-separate-client-ci-repeat/
+
+      - name: Build and run Windows UIA delivered notification/focus events probe twice
+        shell: bash
+        timeout-minutes: 15
+        run: |
+          pwsh -File scripts/windows-accessibility-events/build-windows-events.ps1
+          node --test tests/windows_accessibility_events/windows-uia-delivery-validator.test.mjs tests/windows_accessibility_events/windows-uia-delivery-probe.test.mjs
+          for dir in artifacts/windows-accessibility-events/probe-ci artifacts/windows-accessibility-events/probe-ci-repeat; do
+            node scripts/windows-accessibility-events/windows-uia-delivery-probe.mjs \
+              --out "$dir" \
+              --runs 2 \
+              --host-binary artifacts/windows-accessibility-events/build/windows-uia-delivered-events-host.exe \
+              --client-binary artifacts/windows-accessibility-events/build/windows-uia-delivered-events-client.exe \
+              --run-id "windows-ci-${dir##*/}"
+            node scripts/windows-accessibility-events/validate-windows-uia-delivery-report.mjs \
+              "$dir/report.json" --repeat "$dir/repeat-report.json"
+          done
+          node --input-type=module -e '
+          import fs from "node:fs";
+          const dirs = [
+            "artifacts/windows-accessibility-events/probe-ci",
+            "artifacts/windows-accessibility-events/probe-ci-repeat",
+          ];
+          const load = dir => JSON.parse(fs.readFileSync(dir + "/summary.json", "utf8"));
+          const first = load(dirs[0]);
+          const second = load(dirs[1]);
+          const acceptedStatuses = new Set(["passed", "partial", "skipped"]);
+          if (!acceptedStatuses.has(first.status) ||
+              !acceptedStatuses.has(second.status)) {
+            console.error("Windows UIA delivered-events probe status must be passed/partial/skipped, got " + first.status + " vs " + second.status);
+            process.exit(1);
+          }
+          if (first.status !== second.status) {
+            console.error("Windows UIA delivered-events probe statuses differ across runs: " + first.status + " vs " + second.status);
+            process.exit(1);
+          }
+          if (first.evidenceBoundary !== second.evidenceBoundary) {
+            console.error("Windows UIA delivered-events probe boundaries differ across runs: " + first.evidenceBoundary + " vs " + second.evidenceBoundary);
+            process.exit(1);
+          }
+          if (first.repeatStable !== true || second.repeatStable !== true ||
+              first.normalizedStable !== true || second.normalizedStable !== true) {
+            console.error("Windows UIA delivered-events probe did not report repeatStable=true and normalizedStable=true in both runs");
+            process.exit(1);
+          }
+          if ((first.validationErrors ?? []).length > 0 ||
+              (second.validationErrors ?? []).length > 0 ||
+              (first.pairValidationErrors ?? []).length > 0 ||
+              (second.pairValidationErrors ?? []).length > 0) {
+            console.error("Windows UIA delivered-events probe carried validation errors in a non-failed summary");
+            process.exit(1);
+          }
+          if (first.normalizedSha256 === null || second.normalizedSha256 === null ||
+              first.normalizedSha256 !== second.normalizedSha256 ||
+              first.normalizedBytesLength !== second.normalizedBytesLength) {
+            console.error("Windows UIA delivered-events normalized report differs across runs: " + first.normalizedSha256 + "/" + first.normalizedBytesLength + " vs " + second.normalizedSha256 + "/" + second.normalizedBytesLength);
+            process.exit(1);
+          }
+          if (first.status === "passed") {
+            const firstReport = JSON.parse(fs.readFileSync(dirs[0] + "/report.json", "utf8"));
+            const secondReport = JSON.parse(fs.readFileSync(dirs[1] + "/report.json", "utf8"));
+            if (firstReport.status !== "passed" || secondReport.status !== "passed" ||
+                firstReport.evidenceBoundary !== first.evidenceBoundary ||
+                secondReport.evidenceBoundary !== second.evidenceBoundary) {
+              console.error("Windows UIA delivered-events passed summary does not match its validator-accepted passed report");
+              process.exit(1);
+            }
+          } else if (first.evidenceBoundary !== "windows-uia-adapter-delivered-events-not-observed-on-host") {
+            console.error("Windows UIA delivered-events non-pass summary used the full pass boundary: " + first.evidenceBoundary);
+            process.exit(1);
+          }
+          console.log("Windows UIA delivered-events cross-run status: " + first.status + "; boundary: " + first.evidenceBoundary + "; normalizedSha256: " + first.normalizedSha256 + "; normalizedBytesLength: " + first.normalizedBytesLength + "; repeatStable=" + first.repeatStable);
+          '
+
+      - name: Upload Windows UIA delivered notification/focus events evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: moui-sun-windows-accessibility-events-evidence
+          path: MoUI-Sun/artifacts/windows-accessibility-events/
+          if-no-files-found: warn
+
       - name: Test portable IME core and desktop seams
         shell: bash
         timeout-minutes: 5
@@ -1635,6 +2549,25 @@ jobs:
           node scripts/ime-windows/windows-imm32-composition-probe.mjs --repeat 2 --artifact-dir artifacts/ime-windows/run-b --out artifacts/ime-windows/run-b/report.json
           node scripts/ime-windows/validate-report.mjs artifacts/ime-windows/run-b/report.json
           node -e 'const fs = require("node:fs"); const first = JSON.parse(fs.readFileSync("artifacts/ime-windows/run-a/report.json", "utf8")); const second = JSON.parse(fs.readFileSync("artifacts/ime-windows/run-b/report.json", "utf8")); const firstChecksum = first.observationChecksum ?? null; const secondChecksum = second.observationChecksum ?? null; if (first.status === "failed" || second.status === "failed") { console.error("Windows IMM32 composition probe failed: " + (first.reason || second.reason)); process.exit(1); } if (first.status !== second.status) { console.error("Windows IMM32 composition probe statuses differ across runs: " + first.status + " vs " + second.status); process.exit(1); } if (first.status === "skipped" && (first.skippedStage !== second.skippedStage || first.reason !== second.reason)) { console.error("Windows IMM32 composition probe SKIP stages or reasons differ across runs"); process.exit(1); } if (firstChecksum !== secondChecksum) { console.error("Windows IMM32 composition probe checksums differ across runs: " + firstChecksum + " vs " + secondChecksum); process.exit(1); } if (first.status === "skipped" && firstChecksum !== null && (!first.repeat.identical || !second.repeat.identical || first.repeat.attemptedRuns !== 2 || second.repeat.attemptedRuns !== 2 || first.repeat.passedRuns !== 0 || second.repeat.passedRuns !== 0)) { console.error("Windows IMM32 composition probe retained SKIP evidence is not repeat-identical"); process.exit(1); } if (first.status === "passed" && (!first.repeat.identical || !second.repeat.identical || firstChecksum === null)) { console.error("Windows IMM32 composition probe passed repeat evidence is not identical"); process.exit(1); } console.log("Windows IMM32 composition probe cross-run status: " + first.status + "; checksum: " + (firstChecksum ?? "null"));'
+
+      - name: Build Windows visible-window TSF composition probe
+        shell: pwsh
+        timeout-minutes: 5
+        run: pwsh -File scripts/ime-windows/build-windows-tsf-probe.ps1
+
+      - name: Validate Windows TSF composition build report
+        shell: bash
+        run: node scripts/ime-windows/validate-report-tsf.mjs --build artifacts/ime-windows-tsf/native/build-report.json
+
+      - name: Run Windows visible-window TSF composition probe twice
+        shell: bash
+        timeout-minutes: 5
+        run: |
+          node scripts/ime-windows/windows-tsf-composition-probe.mjs --repeat 2 --artifact-dir artifacts/ime-windows-tsf/run-a --out artifacts/ime-windows-tsf/run-a/report.json --build-report artifacts/ime-windows-tsf/native/build-report.json --environment artifacts/ime-windows-tsf/native/environment.json --exe artifacts/ime-windows-tsf/native/windows-tsf-composition-probe.exe
+          node scripts/ime-windows/validate-report-tsf.mjs artifacts/ime-windows-tsf/run-a/report.json
+          node scripts/ime-windows/windows-tsf-composition-probe.mjs --repeat 2 --artifact-dir artifacts/ime-windows-tsf/run-b --out artifacts/ime-windows-tsf/run-b/report.json --build-report artifacts/ime-windows-tsf/native/build-report.json --environment artifacts/ime-windows-tsf/native/environment.json --exe artifacts/ime-windows-tsf/native/windows-tsf-composition-probe.exe
+          node scripts/ime-windows/validate-report-tsf.mjs artifacts/ime-windows-tsf/run-b/report.json
+          node -e 'const fs = require("node:fs"); const first = JSON.parse(fs.readFileSync("artifacts/ime-windows-tsf/run-a/report.json", "utf8")); const second = JSON.parse(fs.readFileSync("artifacts/ime-windows-tsf/run-b/report.json", "utf8")); const firstChecksum = first.observationChecksum ?? null; const secondChecksum = second.observationChecksum ?? null; if (first.status === "failed" || second.status === "failed") { console.error("Windows TSF composition probe failed: " + (first.failureStage || second.failureStage || "unknown") + ": " + (first.reason || second.reason)); process.exit(1); } if (first.status !== second.status) { console.error("Windows TSF composition probe statuses differ across runs: " + first.status + " vs " + second.status); process.exit(1); } if (first.status === "skipped") { if (first.skippedStage !== second.skippedStage || first.reason !== second.reason) { console.error("Windows TSF composition probe SKIP stages or reasons differ across runs"); process.exit(1); } if (firstChecksum !== null || secondChecksum !== null || first.repeat.identical || second.repeat.identical || first.repeat.attemptedRuns !== 0 || second.repeat.attemptedRuns !== 0 || first.repeat.passedRuns !== 0 || second.repeat.passedRuns !== 0) { console.error("Windows TSF composition probe SKIP reports must have zero attempted runs and no checksum"); process.exit(1); } } if (first.status === "passed") { if (!first.repeat.identical || !second.repeat.identical || first.repeat.attemptedRuns !== 2 || second.repeat.attemptedRuns !== 2 || first.repeat.passedRuns !== 2 || second.repeat.passedRuns !== 2 || firstChecksum === null) { console.error("Windows TSF composition probe passed repeat evidence is not identical"); process.exit(1); } if (firstChecksum !== secondChecksum) { console.error("Windows TSF composition probe checksums differ across runs: " + firstChecksum + " vs " + secondChecksum); process.exit(1); } } console.log("Windows TSF composition probe cross-run status: " + first.status + "; checksum: " + (firstChecksum ?? "null"));'
 
       - name: Run IME core proof twice and require byte-identical reports
         shell: bash
@@ -1682,10 +2615,20 @@ jobs:
           path: MoUI-Sun/artifacts/ime-windows/
           if-no-files-found: warn
 
+      - name: Upload Windows visible-window TSF composition probe evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: moui-sun-windows-tsf-composition-evidence
+          path: MoUI-Sun/artifacts/ime-windows-tsf/
+          if-no-files-found: warn
+
       - name: Test DirectWrite shaping wrapper and scripted contract
         shell: pwsh
         timeout-minutes: 10
         run: |
+          moon test tests/text_grapheme --target native
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           moon test moui_sun/text/shaping moui_sun/text/shaping/windows tests/text_shaping --target native
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
@@ -1708,13 +2651,22 @@ jobs:
           cmp artifacts/text-shaping-scripted/summary.md artifacts/text-shaping-scripted-repeat/summary.md
           node scripts/text-shaping/validate-scripted-report.mjs artifacts/text-shaping-scripted/report.json
 
+      - name: Run real-font glyph-mask ink proof twice on Windows and validate
+        shell: bash
+        timeout-minutes: 5
+        run: |
+          node scripts/text-real-font-ink/run.mjs --out artifacts/text-real-font-ink
+          node scripts/text-real-font-ink/run.mjs --out artifacts/text-real-font-ink-repeat
+          cmp artifacts/text-real-font-ink/report.json artifacts/text-real-font-ink-repeat/report.json
+          node scripts/text-real-font-ink/validate-report.mjs artifacts/text-real-font-ink/report.json --platform windows
+
       - name: Test Sun modules
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
           New-Item -ItemType Directory -Path artifacts\windows-smoke -Force | Out-Null
           $checks = @(
-            @{ Name = "sun-core"; Args = @("test", "moui_sun/graphics", "moui_sun/text", "moui_sun/renderer", "moui_sun/softbuffer", "moui_sun_renderer/accessibility", "--target", "native") },
+            @{ Name = "sun-core"; Args = @("test", "moui_sun/graphics", "moui_sun/text", "moui_sun/renderer", "moui_sun/softbuffer", "moui_sun_renderer/accessibility", "moui_sun_renderer/accessibility/android", "--target", "native") },
             @{ Name = "sun-host-adapter"; Args = @("test", "moui_sun/host", "tests/host_adapter", "--target", "native") },
             @{ Name = "sun-provider"; Args = @("test", "moui_sun_renderer", "--target", "native") },
             @{ Name = "sun-gpu-proof-contract"; Args = @("test", "moui_sun_renderer/gpu_proof_contract", "--target", "native") },
@@ -1790,4 +2742,14 @@ jobs:
             MoUI-Sun/artifacts/text-shaping/windows/
             MoUI-Sun/artifacts/text-shaping-scripted/
             MoUI-Sun/artifacts/text-shaping-scripted-repeat/
+          if-no-files-found: warn
+
+      - name: Upload Windows real-font glyph-mask ink evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: moui-sun-windows-text-real-font-ink-evidence
+          path: |
+            MoUI-Sun/artifacts/text-real-font-ink/
+            MoUI-Sun/artifacts/text-real-font-ink-repeat/
           if-no-files-found: warn

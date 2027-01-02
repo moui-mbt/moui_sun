@@ -10,8 +10,13 @@ import {
 } from "../../scripts/accessibility-atspi/atspi-roundtrip-probe.mjs";
 import {
   EVIDENCE_BOUNDARY,
+  LEGACY_EVIDENCE_BOUNDARY,
 } from "../../scripts/accessibility-atspi/report-schema.mjs";
-import { makeObservation, makeSessionResult } from "./roundtrip-fixture.mjs";
+import {
+  makeLegacyObservation,
+  makeObservation,
+  makeSessionResult,
+} from "./roundtrip-fixture.mjs";
 import {
   validateAtspiRoundtripReport,
 } from "../../scripts/accessibility-atspi/validate-report.mjs";
@@ -116,6 +121,10 @@ test("passes stable repeats with mock observed sessions and removes private runt
     assert.equal(result.reports[1].status, "passed");
     assert.equal(result.reports[0].evidenceBoundary, EVIDENCE_BOUNDARY);
     assert.equal(result.reports[0].claims.screenReaderCertified, false);
+    assert.equal(result.reports[0].claims.deliveredAccessibilityEventsObserved, true);
+    assert.equal(result.reports[0].observation.events.length, 3);
+    assert.equal(result.reports[0].observation.eventListener.gateEventCount, 2);
+    assert.equal(result.reports[0].observation.eventListener.pollingInferenceUsed, false);
     assert.equal(validateAtspiRoundtripReport(result.reports[0]).valid, true);
     assert.equal(validateAtspiRoundtripReport(result.reports[1]).valid, true);
     assert.equal(spawn.calls.length, 6);
@@ -296,6 +305,54 @@ test("bridge, app-discovery, and action-invocation misses emit explicit stage SK
         assert.equal(report.checksum, null);
         assert.equal(validateAtspiRoundtripReport(report).valid, true);
       }
+    }
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("event-delivery failures emit repeat-identical legacy partial-roundtrip SKIPs", () => {
+  const dir = tempDir();
+  try {
+    const reason =
+      "SKIP: live AT-SPI2 event delivery blocked: no delivered probe-label event causally matched the idle-to-activated accessible name/text change; rawEventCount=0; scopedEventCount=0; unrelatedEventCount=0";
+    let wrapperIndex = 0;
+    const spawn = mockSpawn((args, optionsArg) => {
+      const display = wrapperIndex++ === 0 ? ":101" : ":102";
+      writeSession(
+        args,
+        makeSessionResult({
+          runtimeDir: optionsArg.env.XDG_RUNTIME_DIR,
+          display,
+          status: "skipped",
+          stage: "event-delivery",
+          reason,
+          observation: makeLegacyObservation(),
+        }),
+      );
+      return runOk("event gate blocked\n");
+    });
+    const result = runFixture({ outDir: dir, spawnSync: spawn });
+    assert.equal(result.status, "skipped");
+    assert.equal(result.exitCode, 0);
+    assert.equal(result.summary.status, "skipped");
+    assert.equal(result.summary.evidenceBoundary, LEGACY_EVIDENCE_BOUNDARY);
+    assert.equal(result.summary.repeatStable, true);
+    assert.equal(result.summary.checksum, result.summary.repeatChecksum);
+    assert.notEqual(result.summary.checksum, null);
+    for (const report of result.reports) {
+      assert.equal(report.status, "skipped");
+      assert.equal(report.stage, "event-delivery");
+      assert.equal(report.reason, reason);
+      assert.equal(report.evidenceBoundary, LEGACY_EVIDENCE_BOUNDARY);
+      assert.equal(report.observation.eventObservationUsed, false);
+      assert.deepEqual(report.observation.events, []);
+      assert.equal(report.claims.platformAccessibilityRoundtripObserved, true);
+      assert.equal(
+        Object.hasOwn(report.claims, "deliveredAccessibilityEventsObserved"),
+        false,
+      );
+      assert.equal(validateAtspiRoundtripReport(report).valid, true);
     }
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });

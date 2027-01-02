@@ -86,6 +86,39 @@ fn sun_gpu_feature(
 }
 
 ///|
+fn sun_gpu_feature_sized(
+  id : String,
+  width : Int32,
+  height : Int32,
+  commands : Array[@core.DrawCommand],
+  probes : Array[SunGpuProofPixelProbe],
+) -> SunGpuProofFeature {
+  SunGpuProofFeature::{
+    id,
+    width,
+    height,
+    clear: @core.Color::white(),
+    commands,
+    probes,
+  }
+}
+
+///|
+/// Maps an untransformed local sample point through the affine matrix to the
+/// pixel whose centre lands on that transformed point. Each fixture sample
+/// below is chosen at a half-pixel local coordinate so the inverse mapping is
+/// exact.
+fn affine_local_sample_pixel(
+  transform : @core.Transform2D,
+  local_x : Double,
+  local_y : Double,
+) -> (Int32, Int32) {
+  let screen_x = transform.a * local_x + transform.c * local_y + transform.tx
+  let screen_y = transform.b * local_x + transform.d * local_y + transform.ty
+  (screen_x.floor().to_int(), screen_y.floor().to_int())
+}
+
+///|
 pub fn sun_gpu_proof_texture_pattern() -> Bytes {
   Bytes::from_array([
     255, 0, 0, 255, 255, 0, 0, 255, 0, 255, 0, 255, 0, 255, 0, 255, 255, 0, 0, 255,
@@ -250,6 +283,83 @@ pub fn sun_gpu_image_proof_fixture() -> SunGpuProofFeature {
 }
 
 ///|
+/// The bounded one-image affine-transformed public `DrawImage` proof. The
+/// decoded 4x4 quadrant PNG is drawn into the local 16x16 image quad at
+/// (8, 8) under an active quarter-turn rotation plus non-uniform scale and
+/// translation. The transform maps local `(x, y)` to destination
+/// `(48 - 2*y, 8 + x)`, so the image parallelogram spans destination x 0..32
+/// and y 16..32. The probes are exact interior pixels whose inverse-mapped
+/// local points fall inside the four solid quadrants, plus a clear pixel
+/// outside the transformed image.
+pub struct SunGpuImageTransformProofFixture {
+  id : String
+  width : Int32
+  height : Int32
+  clear : @core.Color
+  commands : Array[@core.DrawCommand]
+  probes : Array[SunGpuProofPixelProbe]
+  image_count : Int32
+  slot_count : Int32
+  probe_count : Int32
+}
+
+///|
+pub fn sun_gpu_image_transform_proof_fixture() -> SunGpuImageTransformProofFixture {
+  let probes = [
+    sun_gpu_probe("transformed red quadrant", 28, 18, 255, 0, 0, tolerance=8),
+    sun_gpu_probe("transformed green quadrant", 28, 26, 0, 255, 0, tolerance=8),
+    sun_gpu_probe("transformed blue quadrant", 12, 18, 0, 0, 255, tolerance=8),
+    sun_gpu_probe(
+      "transformed yellow quadrant",
+      12,
+      26,
+      255,
+      255,
+      0,
+      tolerance=8,
+    ),
+    sun_gpu_probe(
+      "outside transformed image clear",
+      40,
+      18,
+      255,
+      255,
+      255,
+      tolerance=8,
+    ),
+  ]
+  SunGpuImageTransformProofFixture::{
+    id: "draw_image_transform",
+    width: 64,
+    height: 64,
+    clear: @core.Color::white(),
+    commands: [
+      Clear(@core.Color::white()),
+      PushTransform(@core.Transform2D::{
+        a: 0.0,
+        b: 1.0,
+        c: -2.0,
+        d: 0.0,
+        tx: 48.0,
+        ty: 8.0,
+      }),
+      @core.DrawImage(
+        @core.ImageRun::new(
+          "transform.png",
+          @core.Rect::new(x=8.0, y=8.0, width=16.0, height=16.0),
+          fit=@core.Stretch,
+        ),
+      ),
+      PopTransform,
+    ],
+    probes,
+    image_count: 1,
+    slot_count: 1,
+    probe_count: 5,
+  }
+}
+
+///|
 /// The bounded two-image public `DrawImage` proof. Two distinct decoded 4x4
 /// images are uploaded into explicit slots 0 and 1. The quadrant image paints
 /// first at (8, 8, 16x16); the red/blue image paints second at (16, 16, 16x16)
@@ -338,6 +448,252 @@ pub fn sun_gpu_two_image_proof_fixture() -> SunGpuTwoImageProofFixture {
     image_count: 2,
     slot_count: 2,
   }
+}
+
+///|
+/// A 128x128 affine completeness fixture with three exactly separated
+/// transforms and a popped untransformed restore. The rotation maps the
+/// rounded-fill sample `(17.5,17.5)` to pixel centre `(36.5,32.5)`; its rounded
+/// corner sample `(2.5,2.5)` to `(39.5,11.5)`, where the rounded SDF is about
+/// `0.6066` (clear) even though a square-bounds approximation fills it. The
+/// skew maps the stroke band `(12,2)` to `(76.5,61.5)` and the clear interior
+/// `(12,18)` to `(84.5,77.5)`. The non-uniform scale maps the shadow samples
+/// `(8.5,12.5)`, `(16.5,12.5)`, `(18,12.5)`, `(22,12.5)`, and `(26,12.5)` to
+/// pixel centres `(25.5,100.5)` through `(60.5,100.5)`. For
+/// `blur_radius=2` and `spread=1`, the wire grows the local quad by `grow=7`;
+/// the shader sees the samples shifted by `+7` relative to the grown quad
+/// origin, giving inner-shape SDF ratios `-3.75`, `0.25`, `1`, and `3`, then a
+/// point outside the grown quad.
+fn affine_rotation_skew_rounded_stroke_shadow_feature() -> SunGpuProofFeature {
+  let red = @core.Color::rgba(r=1.0, g=0.0, b=0.0, a=1.0)
+  let green = @core.Color::rgba(r=0.0, g=1.0, b=0.0, a=1.0)
+  let blue = @core.Color::rgba(r=0.0, g=0.0, b=1.0, a=1.0)
+  let black = @core.Color::rgba(r=0.0, g=0.0, b=0.0, a=0.45)
+  let rotation = @core.Transform2D::{
+    a: 3.0 / 5.0,
+    b: 4.0 / 5.0,
+    c: -4.0 / 5.0,
+    d: 3.0 / 5.0,
+    tx: 40.0,
+    ty: 8.0,
+  }
+  let skew = @core.Transform2D::{
+    a: 1.0,
+    b: 0.0,
+    c: 1.0 / 2.0,
+    d: 1.0,
+    tx: 63.5,
+    ty: 59.5,
+  }
+  let scale = @core.Transform2D::{
+    a: 2.0,
+    b: 0.0,
+    c: 0.0,
+    d: 1.0 / 2.0,
+    tx: 8.5,
+    ty: 94.25,
+  }
+  let (rotation_inside_x, rotation_inside_y) = affine_local_sample_pixel(
+    rotation, 17.5, 17.5,
+  )
+  let (rotation_corner_x, rotation_corner_y) = affine_local_sample_pixel(
+    rotation, 2.5, 2.5,
+  )
+  let (rotation_bbox_x, rotation_bbox_y) = affine_local_sample_pixel(
+    rotation, 15.5, -16.5,
+  )
+  let (rotation_outside_x, rotation_outside_y) = affine_local_sample_pixel(
+    rotation, -11.3, 35.9,
+  )
+  let (skew_band_x, skew_band_y) = affine_local_sample_pixel(skew, 12.0, 2.0)
+  let (skew_interior_x, skew_interior_y) = affine_local_sample_pixel(
+    skew, 12.0, 18.0,
+  )
+  let (skew_bbox_x, skew_bbox_y) = affine_local_sample_pixel(skew, -16.5, 35.0)
+  let (skew_outside_x, skew_outside_y) = affine_local_sample_pixel(
+    skew, 60.5, -7.0,
+  )
+  let (shadow_center_x, shadow_center_y) = affine_local_sample_pixel(
+    scale, 8.5, 12.5,
+  )
+  let (shadow_edge_x, shadow_edge_y) = affine_local_sample_pixel(
+    scale, 16.5, 12.5,
+  )
+  let (shadow_one_sigma_x, shadow_one_sigma_y) = affine_local_sample_pixel(
+    scale, 18.0, 12.5,
+  )
+  let (shadow_three_sigma_x, shadow_three_sigma_y) = affine_local_sample_pixel(
+    scale, 22.0, 12.5,
+  )
+  let (shadow_outside_x, shadow_outside_y) = affine_local_sample_pixel(
+    scale, 26.0, 12.5,
+  )
+  let rounded = @core.RoundedRect::new(
+    rect=@core.Rect::new(x=0.0, y=0.0, width=40.0, height=40.0),
+    radius=10.0,
+  )
+  let stroked = @core.RoundedRect::new(
+    rect=@core.Rect::new(x=0.0, y=0.0, width=24.0, height=36.0),
+    radius=6.0,
+  )
+  let shadow_shape = @core.RoundedRect::new(
+    rect=@core.Rect::new(x=0.0, y=0.0, width=16.0, height=24.0),
+    radius=4.0,
+  )
+  sun_gpu_feature_sized(
+    "affine_rotation_skew_rounded_stroke_shadow",
+    128,
+    128,
+    [
+      Clear(@core.Color::white()),
+      PushTransform(rotation),
+      FillRoundedRect(rounded, red),
+      PopTransform,
+      PushTransform(skew),
+      StrokeRoundedRect(stroked, green, 4.0),
+      PopTransform,
+      PushTransform(scale),
+      DrawShadow(
+        @core.ShadowSpec::new(
+          rect=shadow_shape,
+          color=black,
+          offset=@core.Point::new(x=0.0, y=0.0),
+          blur_radius=2.0,
+          spread=1.0,
+        ),
+      ),
+      PopTransform,
+      FillRect(@core.Rect::new(x=104.0, y=4.0, width=16.0, height=12.0), blue),
+    ],
+    [
+      sun_gpu_probe(
+        "rotation rounded interior",
+        rotation_inside_x,
+        rotation_inside_y,
+        255,
+        0,
+        0,
+        tolerance=8,
+      ),
+      sun_gpu_probe(
+        "rotation rounded corner clear",
+        rotation_corner_x,
+        rotation_corner_y,
+        255,
+        255,
+        255,
+        tolerance=4,
+      ),
+      sun_gpu_probe(
+        "rotation bbox corner clear",
+        rotation_bbox_x,
+        rotation_bbox_y,
+        255,
+        255,
+        255,
+        tolerance=4,
+      ),
+      sun_gpu_probe(
+        "rotation outside quad clear",
+        rotation_outside_x,
+        rotation_outside_y,
+        255,
+        255,
+        255,
+        tolerance=4,
+      ),
+      sun_gpu_probe(
+        "skew stroke transformed top band",
+        skew_band_x,
+        skew_band_y,
+        0,
+        255,
+        0,
+        tolerance=12,
+      ),
+      sun_gpu_probe(
+        "skew stroke clear interior",
+        skew_interior_x,
+        skew_interior_y,
+        255,
+        255,
+        255,
+        tolerance=8,
+      ),
+      sun_gpu_probe(
+        "skew bbox corner clear",
+        skew_bbox_x,
+        skew_bbox_y,
+        255,
+        255,
+        255,
+        tolerance=4,
+      ),
+      sun_gpu_probe(
+        "skew outside quad clear",
+        skew_outside_x,
+        skew_outside_y,
+        255,
+        255,
+        255,
+        tolerance=4,
+      ),
+      sun_gpu_probe(
+        "shadow centre",
+        shadow_center_x,
+        shadow_center_y,
+        140,
+        140,
+        140,
+        tolerance=8,
+      ),
+      sun_gpu_probe(
+        "shadow shape edge half-covered",
+        shadow_edge_x,
+        shadow_edge_y,
+        220,
+        220,
+        220,
+        tolerance=12,
+      ),
+      sun_gpu_probe(
+        "shadow one sigma tail",
+        shadow_one_sigma_x,
+        shadow_one_sigma_y,
+        241,
+        241,
+        241,
+        tolerance=12,
+      ),
+      sun_gpu_probe(
+        "shadow three sigma nearly clear",
+        shadow_three_sigma_x,
+        shadow_three_sigma_y,
+        255,
+        255,
+        255,
+        tolerance=8,
+      ),
+      sun_gpu_probe(
+        "shadow outside grown quad clear",
+        shadow_outside_x,
+        shadow_outside_y,
+        255,
+        255,
+        255,
+        tolerance=4,
+      ),
+      sun_gpu_probe(
+        "popped untransformed fill restore",
+        108,
+        8,
+        0,
+        0,
+        255,
+        tolerance=8,
+      ),
+    ],
+  )
 }
 
 ///|
@@ -640,6 +996,110 @@ pub fn sun_gpu_proof_features() -> Array[SunGpuProofFeature] {
       sun_gpu_probe("popped transform restored", 52, 52, 0, 255, 0, tolerance=8),
     ],
   )
+  // Axis-aligned FillRect geometry under three distinct affine matrices. The
+  // rotation is rigid (determinant 1), and its bounding-box-corner probes keep
+  // an axis-aligned fill from passing as a rotated quad. The skew and
+  // non-uniform scale probes likewise distinguish the affine result from an
+  // untransformed or uniformly scaled rect. The final draw proves that popping
+  // the transform restores the untransformed geometry space.
+  let affine_rotation_skew_rect = sun_gpu_feature(
+    "affine_rotation_skew_rect",
+    [
+      Clear(@core.Color::white()),
+      PushTransform(@core.Transform2D::{
+        a: 0.8,
+        b: 0.6,
+        c: -0.6,
+        d: 0.8,
+        tx: 20.0,
+        ty: 8.0,
+      }),
+      FillRect(@core.Rect::new(x=0.0, y=0.0, width=20.0, height=10.0), red),
+      PopTransform,
+      PushTransform(@core.Transform2D::{
+        a: 1.0,
+        b: 0.5,
+        c: 0.0,
+        d: 1.0,
+        tx: 4.0,
+        ty: 40.0,
+      }),
+      FillRect(@core.Rect::new(x=0.0, y=0.0, width=16.0, height=6.0), green),
+      PopTransform,
+      PushTransform(@core.Transform2D::{
+        a: 2.0,
+        b: 0.0,
+        c: 0.0,
+        d: 3.0,
+        tx: 40.0,
+        ty: 4.0,
+      }),
+      FillRect(@core.Rect::new(x=0.0, y=0.0, width=6.0, height=4.0), blue),
+      PopTransform,
+      FillRect(@core.Rect::new(x=56.0, y=40.0, width=4.0, height=4.0), green),
+    ],
+    [
+      sun_gpu_probe("rotation centre red", 25, 18, 255, 0, 0, tolerance=8),
+      sun_gpu_probe("rotation second red", 29, 21, 255, 0, 0, tolerance=8),
+      sun_gpu_probe(
+        "rotation bounding-box corner clear",
+        15,
+        9,
+        255,
+        255,
+        255,
+        tolerance=8,
+      ),
+      sun_gpu_probe(
+        "rotation outside clear",
+        30,
+        10,
+        255,
+        255,
+        255,
+        tolerance=8,
+      ),
+      sun_gpu_probe("skew centre green", 12, 47, 0, 255, 0, tolerance=8),
+      sun_gpu_probe(
+        "skew untransformed corner clear",
+        18,
+        41,
+        255,
+        255,
+        255,
+        tolerance=8,
+      ),
+      sun_gpu_probe("skew outside clear", 24, 48, 255, 255, 255, tolerance=8),
+      sun_gpu_probe(
+        "nonuniform scale blue discriminator",
+        46,
+        14,
+        0,
+        0,
+        255,
+        tolerance=8,
+      ),
+      sun_gpu_probe("nonuniform scale blue", 43, 6, 0, 0, 255, tolerance=8),
+      sun_gpu_probe(
+        "nonuniform scale outside clear",
+        54,
+        10,
+        255,
+        255,
+        255,
+        tolerance=8,
+      ),
+      sun_gpu_probe(
+        "popped transform restore green",
+        58,
+        42,
+        0,
+        255,
+        0,
+        tolerance=8,
+      ),
+    ],
+  )
   let opacity = sun_gpu_feature(
     "opacity_nested",
     [
@@ -793,8 +1253,9 @@ pub fn sun_gpu_proof_features() -> Array[SunGpuProofFeature] {
   [
     fill_rect, fill_rounded, fill_brush_solid, fill_brush_linear, fill_brush_radial,
     stroke_rect, stroke_rounded, stroke_brush_solid, stroke_brush, stroke_brush_radial,
-    rect_clip, clip_under_transform, affine_transform, opacity, nested_opacity_transform,
-    shadow,
+    rect_clip, clip_under_transform, affine_transform, affine_rotation_skew_rect,
+    opacity, nested_opacity_transform, shadow,
+    affine_rotation_skew_rounded_stroke_shadow_feature(),
   ]
 }
 

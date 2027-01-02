@@ -196,8 +196,8 @@ function runtimeReport() {
   };
   report.summary = {
     total: 17,
-    observed: 13,
-    partial: 4,
+    observed: 14,
+    partial: 3,
     unsupported: 0,
     skipped: 0,
   };
@@ -296,13 +296,13 @@ test("valid skipped report declares all 17 capabilities with explicit SKIP and z
   }
 });
 
-test("valid runtime report records 13 observed and 4 bounded partial capabilities with metadata", () => {
+test("valid runtime report records 14 observed and 3 bounded partial capabilities with metadata", () => {
   const report = runtimeReport();
   assert.deepEqual(reportErrors(report), []);
-  assert.equal(report.summary.observed, 13);
-  assert.equal(report.summary.partial, 4);
+  assert.equal(report.summary.observed, 14);
+  assert.equal(report.summary.partial, 3);
   assert.equal(report.repeat.runnerTwoLaunchReportsEqual, true);
-  for (const id of ["Clip", "TextShaping", "EmojiText", "AsyncImage"]) {
+  for (const id of ["Clip", "TextShaping", "EmojiText"]) {
     const entry = capability(report, id);
     assert.equal(entry.status, "partial");
     assert.equal(
@@ -310,6 +310,9 @@ test("valid runtime report records 13 observed and 4 bounded partial capabilitie
       IOS_CAPABILITY_CATALOG.find(spec => spec.id === id).partialReason,
     );
   }
+  const asyncImage = capability(report, "AsyncImage");
+  assert.equal(asyncImage.status, "observed");
+  assert.equal(asyncImage.reason, "");
 });
 
 test("raw runtime report is accepted only with the raw-runtime option", () => {
@@ -373,10 +376,8 @@ test("validator rejects over-promotion of partial capabilities and partial claim
   capability(promoted, "TextShaping").reason = "";
   capability(promoted, "EmojiText").status = "observed";
   capability(promoted, "EmojiText").reason = "";
-  capability(promoted, "AsyncImage").status = "observed";
-  capability(promoted, "AsyncImage").reason = "";
   const promotedErrors = reportErrors(promoted);
-  for (const id of ["TextShaping", "EmojiText", "AsyncImage"]) {
+  for (const id of ["TextShaping", "EmojiText"]) {
     assert.ok(
       promotedErrors.some(error =>
         error.includes(`${id} cannot be promoted to observed`),
@@ -384,8 +385,8 @@ test("validator rejects over-promotion of partial capabilities and partial claim
     );
   }
   const demoted = runtimeReport();
-  demoted.summary.observed = 12;
-  demoted.summary.partial = 5;
+  demoted.summary.observed = 13;
+  demoted.summary.partial = 4;
   capability(demoted, "Rect").status = "partial";
   capability(demoted, "Rect").reason = "PARTIAL: made up";
   capability(demoted, "Clip").reason = "PARTIAL: made up";
@@ -506,8 +507,8 @@ test("validator rejects unfinalized metadata, missing runtime evidence, and nonz
   }
   explicitUnsupported.summary = {
     total: 17,
-    observed: 12,
-    partial: 3,
+    observed: 13,
+    partial: 2,
     unsupported: 2,
     skipped: 0,
   };
@@ -589,12 +590,19 @@ test("parity consistency rejects missing capability evidence, checksum drift, un
   assert.ok(referenceErrors.some(error => error.includes("must record the observed CI run")));
   assert.ok(referenceErrors.some(error => error.includes("must record the observed head commit")));
 
-  const asyncPromoted = structuredClone(matrix);
-  asyncPromoted.capabilities.find(row => row.id === "AsyncImage").cells.ios.status =
+  const asyncSupported = structuredClone(matrix);
+  asyncSupported.capabilities.find(row => row.id === "AsyncImage").cells.ios.status =
+    "supported";
+  assert.deepEqual(
+    validateCapabilityMatrixConsistency(report, asyncSupported).errors,
+    [],
+  );
+  const shapingPromoted = structuredClone(matrix);
+  shapingPromoted.capabilities.find(row => row.id === "TextShaping").cells.ios.status =
     "supported";
   assert.ok(
-    validateCapabilityMatrixConsistency(report, asyncPromoted).errors.some(error =>
-      error.includes("AsyncImage/ios cannot be supported"),
+    validateCapabilityMatrixConsistency(report, shapingPromoted).errors.some(error =>
+      error.includes("TextShaping/ios cannot be supported"),
     ),
   );
 

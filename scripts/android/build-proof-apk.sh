@@ -20,6 +20,7 @@ LOG="$ARTIFACT_DIR/proof-apk-build.log"
 MOON_HOME="${MOON_HOME:-$HOME/.moon}"
 APP_PACKAGE="com.moui.sun.proof"
 APP_ACTIVITY="com.moui.sun.proof.DeviceProofActivity"
+APP_GLES_ACTIVITY="com.moui.sun.proof.GlesProofActivity"
 ANDROID_MIN_API="${ANDROID_MIN_API:-28}"
 ANDROID_COMPILE_API="${ANDROID_COMPILE_API:-35}"
 ANDROID_BUILD_TOOLS_VERSION="${ANDROID_BUILD_TOOLS_VERSION:-35.0.0}"
@@ -153,19 +154,60 @@ APKSIGNER="$BUILD_TOOLS_DIR/apksigner"
 NATIVE_LIB="$ARTIFACT_DIR/libmoui_sun_android_proof-x86_64.so"
 manifest="$ROOT/scripts/android/harness/AndroidManifest.xml"
 activity_source="$ROOT/scripts/android/harness/DeviceProofActivity.java"
-if [[ ! -f "$activity_source" || ! -f "$manifest" ]]; then
-  write_failed "the checked-in proof Activity source or AndroidManifest.xml is missing"
+provider_source="$ROOT/scripts/android/harness/SunAccessibilityNodeProvider.java"
+events_activity_source="$ROOT/scripts/android/harness/SunAccessibilityEventsProofActivity.java"
+events_service_source="$ROOT/scripts/android/harness/SunAccessibilityEventsService.java"
+events_metadata_source="$ROOT/scripts/android/harness/res/xml/accessibility_service_config.xml"
+gles_activity_source="$ROOT/scripts/android/harness/GlesProofActivity.java"
+bridge_source="$ROOT/scripts/android/harness/SunInputConnectionBridge.java"
+ime_proof_source="$ROOT/scripts/android/harness/ImeProofActivity.java"
+if [[ ! -f "$activity_source" || ! -f "$provider_source" || ! -f "$manifest" ||
+      ! -f "$events_activity_source" || ! -f "$events_service_source" ||
+      ! -f "$events_metadata_source" || ! -f "$gles_activity_source" ||
+      ! -f "$bridge_source" || ! -f "$ime_proof_source" ]]; then
+  write_failed "the checked-in proof Activity, GlesProofActivity, IME bridge/proof sources, provider/service sources, accessibility metadata, or AndroidManifest.xml is missing"
+fi
+if ! grep -q 'android:name=".SunAccessibilityEventsService"' "$manifest" ||
+   ! grep -q 'android.permission.BIND_ACCESSIBILITY_SERVICE' "$manifest" ||
+   ! grep -q 'android.accessibilityservice.AccessibilityService' "$manifest" ||
+   ! grep -q '@xml/accessibility_service_config' "$manifest" ||
+   ! grep -q 'android:name=".ImeProofActivity"' "$manifest"; then
+  write_failed "AndroidManifest.xml is missing the exported harness AccessibilityService declaration, bind permission, intent action, metadata resource, or ImeProofActivity declaration"
 fi
 
-native_has_wrapper() {
+native_has_wrappers() {
   [[ -f "$NATIVE_LIB" ]] || return 1
   command -v nm >/dev/null 2>&1 || return 0
-  nm -D --defined-only "$NATIVE_LIB" 2>/dev/null |
-    grep -q ' Java_com_moui_sun_proof_DeviceProofActivity_runSurface$'
+  local symbols
+  local symbol
+  symbols="$(nm -D --defined-only "$NATIVE_LIB" 2>/dev/null || true)"
+  for symbol in \
+    Java_com_moui_sun_proof_DeviceProofActivity_runSurface \
+    Java_com_moui_sun_proof_DeviceProofActivity_accessibilityRun \
+    Java_com_moui_sun_proof_SunAccessibilityNodeProvider_nativePerformAction \
+    Java_com_moui_sun_proof_SunInputConnectionBridge_nativeProbeCode \
+    Java_com_moui_sun_proof_SunInputConnectionBridge_nativeProbeReason \
+    Java_com_moui_sun_proof_SunInputConnectionBridge_nativeCreate \
+    Java_com_moui_sun_proof_SunInputConnectionBridge_nativeAttach \
+    Java_com_moui_sun_proof_SunInputConnectionBridge_nativeDetach \
+    Java_com_moui_sun_proof_SunInputConnectionBridge_nativeMapLabel \
+    Java_com_moui_sun_proof_SunInputConnectionBridge_nativeApply \
+    Java_com_moui_sun_proof_SunInputConnectionBridge_nativeQuery \
+    Java_com_moui_sun_proof_SunInputConnectionBridge_nativeValidateRange \
+    Java_com_moui_sun_proof_SunInputConnectionBridge_nativeRevision \
+    Java_com_moui_sun_proof_SunInputConnectionBridge_nativeActive \
+    Java_com_moui_sun_proof_SunInputConnectionBridge_nativeReason \
+    Java_com_moui_sun_proof_SunInputConnectionBridge_nativeDispose \
+    Java_com_moui_sun_proof_SunInputConnectionBridge_nativeRetainedHandles \
+    Java_com_moui_sun_proof_SunInputConnectionBridge_nativeMoonbitAdapterProbe \
+    moui_android_proof_ime_adapter_probe; do
+    grep -q " $symbol$" <<<"$symbols" || return 1
+  done
+  return 0
 }
 
-if ! native_has_wrapper; then
-  printf 'native x86_64 proof library is missing or lacks the device-proof JNI wrapper; running scripts/android/build.sh\n' >>"$LOG"
+if ! native_has_wrappers; then
+  printf 'native x86_64 proof library is missing or lacks the render/provider JNI wrappers; running scripts/android/build.sh\n' >>"$LOG"
   if ! bash "$ROOT/scripts/android/build.sh" >>"$LOG" 2>&1; then
     write_failed "scripts/android/build.sh failed while preparing the native proof library; see artifacts/android/proof-apk-build.log"
   fi
@@ -193,9 +235,12 @@ mkdir -p "$CLASS_DIR" "$DEX_DIR" "$STAGE_DIR/lib/x86_64"
 
 echo "Building MoUI Sun Android proof APK (SDK $SDK_ROOT, platform $PLATFORM_VERSION, build-tools $BUILD_TOOLS_VERSION)" | tee -a "$LOG"
 
-run "javac compile of DeviceProofActivity.java" \
+run "javac compile of DeviceProofActivity.java, GlesProofActivity.java, SunAccessibilityNodeProvider.java, SunAccessibilityEventsProofActivity.java, SunAccessibilityEventsService.java, SunInputConnectionBridge.java, and ImeProofActivity.java" \
   "$JAVAC" -source 8 -target 8 -Xlint:-options \
-  -classpath "$ANDROID_JAR" -d "$CLASS_DIR" "$activity_source"
+  -classpath "$ANDROID_JAR" -d "$CLASS_DIR" \
+  "$activity_source" "$gles_activity_source" "$provider_source" \
+  "$events_activity_source" "$events_service_source" \
+  "$bridge_source" "$ime_proof_source"
 
 mapfile -t class_files < <(find "$CLASS_DIR" -type f -name '*.class' -print | sort)
 if [[ ${#class_files[@]} -eq 0 ]]; then
@@ -203,8 +248,12 @@ if [[ ${#class_files[@]} -eq 0 ]]; then
 fi
 
 BASE_APK="$WORK_DIR/base.apk"
+run "aapt2 compile of accessibility service metadata resource" \
+  "$AAPT2" compile -o "$WORK_DIR/accessibility-service-resources.zip" \
+  "$events_metadata_source"
 run "aapt2 manifest link" \
   "$AAPT2" link -o "$BASE_APK" -I "$ANDROID_JAR" --manifest "$manifest" \
+  -R "$WORK_DIR/accessibility-service-resources.zip" \
   --min-sdk-version "$ANDROID_MIN_API" \
   --target-sdk-version "${PLATFORM_VERSION#android-}" \
   --rename-manifest-package "$APP_PACKAGE"
@@ -266,7 +315,22 @@ ZIPALIGN_VERSION="build-tools $BUILD_TOOLS_VERSION"
   printf '  "apkSha256": "%s",\n' "$APK_SHA256"
   printf '  "package": "%s",\n' "$APP_PACKAGE"
   printf '  "activity": "%s",\n' "$APP_ACTIVITY"
+  printf '  "activities": ["%s", "%s"],\n' "$APP_ACTIVITY" "$APP_GLES_ACTIVITY"
+  printf '  "accessibilityProvider": "com.moui.sun.proof.SunAccessibilityNodeProvider",\n'
+  printf '  "accessibilityProviderSource": "scripts/android/harness/SunAccessibilityNodeProvider.java",\n'
+  printf '  "accessibilityEventsService": "com.moui.sun.proof.SunAccessibilityEventsService",\n'
+  printf '  "accessibilityEventsServiceSource": "scripts/android/harness/SunAccessibilityEventsService.java",\n'
+  printf '  "accessibilityEventsProofActivity": "com.moui.sun.proof.SunAccessibilityEventsProofActivity",\n'
+  printf '  "accessibilityEventsProofActivitySource": "scripts/android/harness/SunAccessibilityEventsProofActivity.java",\n'
+  printf '  "accessibilityEventsServiceMetadata": "scripts/android/harness/res/xml/accessibility_service_config.xml",\n'
+  printf '  "accessibilityEventsServicePermission": "android.permission.BIND_ACCESSIBILITY_SERVICE",\n'
+  printf '  "accessibilityEventsServiceIntentAction": "android.accessibilityservice.AccessibilityService",\n'
   printf '  "abi": "x86_64",\n'
+  printf '  "imeProofActivity": "com.moui.sun.proof.ImeProofActivity",\n'
+  printf '  "imeBridgeClass": "com.moui.sun.proof.SunInputConnectionBridge",\n'
+  printf '  "imeClassesCompiled": ["DeviceProofActivity", "SunInputConnectionBridge", "ImeProofActivity"],\n'
+  printf '  "moonbitImeAdapterLinked": true,\n'
+  printf '  "imeRuntimeEvidence": "absent-from-compile-only-apk-report",\n'
   printf '  "minSdk": %s,\n' "$ANDROID_MIN_API"
   printf '  "platform": %s,\n' "$(json_string "$PLATFORM_VERSION")"
   printf '  "buildTools": %s,\n' "$(json_string "$BUILD_TOOLS_VERSION")"

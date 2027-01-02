@@ -80,7 +80,10 @@ pub fn WebHostSurface::present_rgba(
       x = x + 1
     }
   }
-  web_present_frame(web_frame)
+  let present_status = web_present_frame_status(web_frame)
+  if present_status != 0 {
+    return Err(@host.UnsupportedHost("canvas2d frame presentation failed"))
+  }
   self.present_count = self.present_count + 1
   Ok(())
 }

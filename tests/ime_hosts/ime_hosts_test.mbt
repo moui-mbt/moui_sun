@@ -39,8 +39,8 @@ fn ime_hosts_test_caret_selection_expected() -> String {
 ///|
 fn ime_hosts_test_grapheme_bidi_expected() -> String {
   "rev=0>active=false>committed=a\u{1F469}\u{200D}\u{1F469}\u{200D}\u{1F467}\u{200D}\u{1F466}b>display=a\u{1F469}\u{200D}\u{1F469}\u{200D}\u{1F467}\u{200D}\u{1F466}b>caret=1>selection=1-12>target=1-12>range=1-1>preedit=0>segments=0>caretIn=none>anchor=absent>visualCaret=1>visualSelection=1-1" +
-  ">rev=0>active=false>committed=ABC \u{05D0}e\u{0301}\u{0627}\u{0645} 123>display=ABC \u{05D0}e\u{0301}\u{0627}\u{0645} 123>caret=8>selection=7-9>target=7-9>range=8-8>preedit=0>segments=0>caretIn=none>anchor=absent>visualCaret=6>visualSelection=6-7" +
-  ">ABC \u{05D0}e\u{0301}\u{0645}\u{0627} 123"
+  ">rev=0>active=false>committed=ABC \u{05D0}e\u{0301}\u{0627}\u{0645} 123>display=ABC \u{05D0}e\u{0301}\u{0627}\u{0645} 123>caret=8>selection=7-9>target=7-9>range=8-8>preedit=0>segments=0>caretIn=none>anchor=absent>visualCaret=10>visualSelection=10-11" +
+  ">ABC \u{05D0}e\u{0301}123 \u{0645}\u{0627}"
 }
 
 ///|
@@ -474,6 +474,8 @@ fn[H : @ime.ImeCompositionHost] ime_hosts_test_dispose(
           @host_engine.macos_raw_marked_range()
         } else if host_name_expected == "windows-imm32" {
           @host_engine.windows_wm_ime_start_composition()
+        } else if host_name_expected == "android-inputconnection" {
+          @host_engine.android_raw_set_selection()
         } else {
           @host_engine.linux_raw_preedit_start()
         },
@@ -591,6 +593,39 @@ test "Linux deterministic adapter matches the shared scripted traces" {
 }
 
 ///|
+test "iOS deterministic adapter matches the shared scripted traces" {
+  let host = @ios.IosImeHost::deterministic()
+  ime_hosts_test_deterministic_probe(host, "ios-uikit-uitextinput")
+  assert_eq(host.probe_code(), 0)
+  ime_hosts_test_invalid_transitions(host)
+  ime_hosts_test_raw_and_geometry_errors(host, @host_engine.ios_platform_code())
+  ime_hosts_test_scenarios(host, @host_engine.ios_platform_code())
+  assert_eq(
+    ime_hosts_test_error_kind(host.attach_responder(1UL)),
+    "native-unavailable",
+  )
+  assert_eq(host.create_proof_responder(), 0UL)
+  ime_hosts_test_dispose(host, "ios-uikit-uitextinput")
+}
+
+///|
+test "Android deterministic adapter matches the shared scripted traces" {
+  let host = @android_ime.AndroidImeHost::deterministic()
+  ime_hosts_test_deterministic_probe(host, "android-inputconnection")
+  assert_eq(host.probe_code(), 0)
+  ime_hosts_test_invalid_transitions(host)
+  ime_hosts_test_raw_and_geometry_errors(
+    host,
+    @host_engine.android_platform_code(),
+  )
+  ime_hosts_test_scenarios(host, @host_engine.android_platform_code())
+  assert_eq(ime_hosts_test_error_kind(host.composition_start()), "ok")
+  assert_true(@ime.ImeCompositionHost::ime_host_supported(host))
+  host.dispose()
+  assert_eq(ime_hosts_test_error_kind(host.composition_start()), "disposed")
+}
+
+///|
 test "availability probes map to honest labels and never invent readiness" {
   let mac = @macos.MacImeHost::new()
   ime_hosts_test_probe_invariant(
@@ -614,6 +649,21 @@ test "availability probes map to honest labels and never invent readiness" {
     linux.reason(),
   )
   linux.dispose()
+  let ios = @ios.IosImeHost::new()
+  ime_hosts_test_probe_invariant(
+    ios.probe_code(),
+    ios.availability(),
+    ios.reason(),
+  )
+  ios.dispose()
+
+  let android = @android_ime.AndroidImeHost::new()
+  ime_hosts_test_probe_invariant(
+    android.probe_code(),
+    android.availability(),
+    android.reason(),
+  )
+  android.dispose()
 }
 
 ///|

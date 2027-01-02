@@ -16,9 +16,11 @@ export const sharedGpuProofFeatureIds = Object.freeze([
   "rect_clip",
   "clip_under_transform",
   "affine_transform",
+  "affine_rotation_skew_rect",
   "opacity_nested",
   "nested_opacity_transform",
   "shadow",
+  "affine_rotation_skew_rounded_stroke_shadow",
   "texture_composite",
   "draw_image_stretch",
   "draw_image_two_stretch",
@@ -30,10 +32,36 @@ const imageFeatureExpectations = Object.freeze({
     slotCount: 1,
     probeCount: 5,
   }),
+  draw_image_transform: Object.freeze({
+    imageCount: 1,
+    slotCount: 1,
+    probeCount: 5,
+  }),
   draw_image_two_stretch: Object.freeze({
     imageCount: 2,
     slotCount: 2,
     probeCount: 6,
+  }),
+});
+
+// The five D3D12 stroke fixtures must record the representative pixel probes
+// they checked in addition to their non-clear count and repeat checksum.
+const strokeProbeExpectations = Object.freeze({
+  stroke_rect: 4,
+  stroke_rounded_rect: 4,
+  stroke_rounded_rect_brush_solid: 4,
+  stroke_rounded_rect_brush_linear: 4,
+  stroke_rounded_rect_brush_radial: 4,
+});
+
+// The shared affine rotation/skew/non-uniform FillRect fixture reports the
+// eleven probes it checked through the standalone probe_count field.
+const probeFeatureExpectations = Object.freeze({
+  affine_rotation_skew_rect: Object.freeze({
+    probeCount: 11,
+  }),
+  affine_rotation_skew_rounded_stroke_shadow: Object.freeze({
+    probeCount: 14,
   }),
 });
 
@@ -85,13 +113,7 @@ const forbiddenClaimPatterns = Object.freeze([
 const gateRejectedFeatures = Object.freeze({
   Vulkan: new Set(),
   GLES: new Set(),
-  D3D12: new Set([
-    "stroke_rect",
-    "stroke_rounded_rect",
-    "stroke_rounded_rect_brush_solid",
-    "stroke_rounded_rect_brush_linear",
-    "stroke_rounded_rect_brush_radial",
-  ]),
+  D3D12: new Set(),
 });
 
 function parseU64(value) {
@@ -113,11 +135,13 @@ function parseU64(value) {
 // Backend-only features, on top of the shared set. Vulkan's public proof
 // path renders balanced PushFilter(Blur) scopes (push_filter_blur); GLES and
 // D3D12 still reject PushFilter, so the id must not leak into their
-// expectations.
+// expectations. The bounded affine-transformed public DrawImage fixture
+// (draw_image_transform) is accepted on Vulkan and GLES (shared fixture) and
+// on D3D12 (local fixture observed on WARP); push_filter_blur stays Vulkan-only.
 const backendOnlyFeatureIds = Object.freeze({
-  Vulkan: Object.freeze(["push_filter_blur"]),
-  GLES: Object.freeze([]),
-  D3D12: Object.freeze([]),
+  Vulkan: Object.freeze(["push_filter_blur", "draw_image_transform"]),
+  GLES: Object.freeze(["draw_image_transform"]),
+  D3D12: Object.freeze(["draw_image_transform"]),
 });
 
 export function expectedFeatureStatuses(backend) {
@@ -137,7 +161,7 @@ export function expectedFeatureStatuses(backend) {
 export function parseGpuFeatureLines(output, backend) {
   const prefix = `MoUI ${backend} feature: `;
   const passedPattern =
-    /^id=([a-z0-9_]+) status=passed non_clear=(\d+) fnv1a64_a=(\d+) fnv1a64_b=(\d+) repeat_identical=(true|false)(?: image_count=(\d+) slot_count=(\d+) probe_count=(\d+))?$/;
+    /^id=([a-z0-9_]+) status=passed non_clear=(\d+) fnv1a64_a=(\d+) fnv1a64_b=(\d+) repeat_identical=(true|false)(?: image_count=(\d+) slot_count=(\d+))?(?: probe_count=(\d+))?$/;
   const rejectedPattern =
     /^id=([a-z0-9_]+) status=gate-rejected-cpu-fallback$/;
   const features = [];
@@ -153,7 +177,6 @@ export function parseGpuFeatureLines(output, backend) {
     let feature = null;
     const passed = body.match(passedPattern);
     if (passed) {
-      const hasImageMetadata = passed[6] !== undefined;
       feature = {
         id: passed[1],
         status: "passed",
@@ -161,9 +184,9 @@ export function parseGpuFeatureLines(output, backend) {
         fnv1a64: passed[3],
         repeatFnv1a64: passed[4],
         repeatStable: passed[5] === "true",
-        imageCount: hasImageMetadata ? Number(passed[6]) : null,
-        slotCount: hasImageMetadata ? Number(passed[7]) : null,
-        probeCount: hasImageMetadata ? Number(passed[8]) : null,
+        imageCount: passed[6] !== undefined ? Number(passed[6]) : null,
+        slotCount: passed[7] !== undefined ? Number(passed[7]) : null,
+        probeCount: passed[8] !== undefined ? Number(passed[8]) : null,
       };
     } else {
       const rejected = body.match(rejectedPattern);
@@ -257,21 +280,50 @@ export function validateFeatureEntry(backend, feature) {
   if (feature.repeatStable !== true) {
     return `${backend} feature ${feature.id} repeat checksum was not stable`;
   }
-  const expected = imageFeatureExpectations[feature.id] ?? null;
-  if (!expected) {
+  const imageExpected = imageFeatureExpectations[feature.id] ?? null;
+  if (imageExpected) {
     for (const key of ["imageCount", "slotCount", "probeCount"]) {
-      if (feature[key] !== null) {
-        return `${backend} non-image feature ${feature.id} must not carry ${key}`;
+      if (
+        !Number.isInteger(feature[key]) ||
+        feature[key] !== imageExpected[key]
+      ) {
+        return `${backend} image feature ${feature.id} ${key} must be ${imageExpected[key]}, got ${JSON.stringify(feature[key])}`;
       }
     }
     return null;
   }
-  for (const key of ["imageCount", "slotCount", "probeCount"]) {
+  const probeExpected = probeFeatureExpectations[feature.id] ?? null;
+  if (probeExpected) {
+    if (feature.imageCount !== null || feature.slotCount !== null) {
+      return `${backend} probe-only feature ${feature.id} must not carry imageCount or slotCount`;
+    }
     if (
-      !Number.isInteger(feature[key]) ||
-      feature[key] !== expected[key]
+      !Number.isInteger(feature.probeCount) ||
+      feature.probeCount !== probeExpected.probeCount
     ) {
-      return `${backend} image feature ${feature.id} ${key} must be ${expected[key]}, got ${JSON.stringify(feature[key])}`;
+      return `${backend} feature ${feature.id} probeCount must be ${probeExpected.probeCount}, got ${JSON.stringify(feature.probeCount)}`;
+    }
+    return null;
+  }
+  const strokeProbeCount =
+    backend === "D3D12" ? strokeProbeExpectations[feature.id] ?? null : null;
+  if (strokeProbeCount !== null) {
+    for (const key of ["imageCount", "slotCount"]) {
+      if (feature[key] !== null) {
+        return `${backend} non-image feature ${feature.id} must not carry ${key}`;
+      }
+    }
+    if (
+      !Number.isInteger(feature.probeCount) ||
+      feature.probeCount !== strokeProbeCount
+    ) {
+      return `${backend} stroke feature ${feature.id} probeCount must be ${strokeProbeCount}, got ${JSON.stringify(feature.probeCount)}`;
+    }
+    return null;
+  }
+  for (const key of ["imageCount", "slotCount", "probeCount"]) {
+    if (feature[key] !== null) {
+      return `${backend} non-image feature ${feature.id} must not carry ${key}`;
     }
   }
   return null;

@@ -126,6 +126,16 @@ test "Vulkan command gate accepts the visual subset and rejects host-only comman
 }
 
 ///|
+test "Vulkan gate accepts the shared rotated, skewed, and non-uniform FillRect fixture" {
+  let fixtures = @proof.sun_gpu_proof_features().filter(feature => {
+    feature.id == "affine_rotation_skew_rect"
+  })
+  assert_eq(fixtures.length(), 1)
+  assert_eq(fixtures[0].probes.length(), 11)
+  assert_true(vulkan_commands_supported(fixtures[0].commands))
+}
+
+///|
 test "Vulkan offscreen proof paints rect, rounded rect, and gradient deterministically" {
   let probe = vulkan_probe()
   if probe.status != SunVulkanReady {

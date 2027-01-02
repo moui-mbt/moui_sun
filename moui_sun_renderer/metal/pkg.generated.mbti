@@ -21,6 +21,8 @@ pub fn metal_device_available() -> Bool
 
 pub fn metal_feature_capabilities() -> Array[@render.RendererBackendFeatureCapability]
 
+pub fn metal_fnv1a64(Bytes) -> UInt64
+
 pub fn metal_frame_report(commands~ : Array[@core.DrawCommand], width~ : Double, height~ : Double, scale_factor? : Double, text_engine? : @native_text.NativeTextEngine) -> MetalFrameReport
 
 pub fn metal_frame_supported(@core.DrawFrame) -> Bool
@@ -28,6 +30,8 @@ pub fn metal_frame_supported(@core.DrawFrame) -> Bool
 pub fn metal_proof_pixels(width~ : Int32, height~ : Int32, commands~ : Array[@core.DrawCommand], clear~ : @core.Color, text_engine? : @native_text.NativeTextEngine, image_source? : @render.HostImageSource, scale_factor? : Double) -> Bytes?
 
 pub fn metal_text_smoke(text_engine~ : @native_text.NativeTextEngine) -> Unit
+
+pub fn metal_texture_proof_pixels(width~ : Int32, height~ : Int32, commands~ : Array[@core.DrawCommand], clear~ : @core.Color, texture~ : Bytes, texture_width~ : Int32, texture_height~ : Int32, scale_factor? : Double, image_x? : Double, image_y? : Double, image_width? : Double, image_height? : Double, composite_x? : Double, composite_y? : Double, composite_width? : Double, composite_height? : Double, composite_opacity? : Double, proof_clip? : Bool) -> Bytes?
 
 pub fn native_font_registration_bytes(family_name~ : Bytes, data~ : Bytes) -> Bytes
 

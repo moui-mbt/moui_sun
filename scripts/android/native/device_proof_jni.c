@@ -19,12 +19,21 @@ extern int32_t moui_android_proof_run_surface(uint64_t source_handle);
 extern int32_t moui_android_proof_text_check(void);
 extern uint64_t moui_android_proof_checksum(void);
 extern uint64_t moui_android_proof_baseline(void);
+extern int32_t moui_android_gles_probe_status(void);
+extern int32_t moui_android_gles_run_proof(void);
+extern uint64_t moui_android_gles_proof_checksum(void);
+extern int32_t moui_android_gles_proof_non_clear(void);
+extern int32_t moui_gles_probe(moonbit_bytes_t out, int32_t out_bytes);
 extern moonbit_bytes_t moui_android_text_face_metrics(moonbit_bytes_t family_name,
                                                        double size,
                                                        int32_t weight,
                                                        int32_t style);
 extern moonbit_bytes_t moui_android_text_measure_utf32(moonbit_bytes_t utf32,
                                                         moonbit_bytes_t font_spec);
+extern int32_t moui_android_a11y_run(uint64_t view_handle);
+extern moonbit_bytes_t moui_android_a11y_report(void);
+extern int32_t moui_android_a11y_report_length(void);
+extern void moui_android_a11y_set_jni_env(JNIEnv *env);
 extern void moonbit_init(void);
 
 static pthread_once_t g_moui_android_device_init_once = PTHREAD_ONCE_INIT;
@@ -110,6 +119,65 @@ Java_com_moui_sun_proof_DeviceProofActivity_textCheck(JNIEnv *env, jclass cls) {
   (void)cls;
   moui_android_device_ensure_init();
   return (jint)moui_android_proof_text_check();
+}
+
+JNIEXPORT jint JNICALL
+Java_com_moui_sun_proof_DeviceProofActivity_accessibilityRun(
+    JNIEnv *env, jclass cls, jobject view) {
+  (void)cls;
+  if (env == NULL || view == NULL) {
+    return 2;
+  }
+  moui_android_device_ensure_init();
+  moui_android_a11y_set_jni_env(env);
+  return (jint)moui_android_a11y_run((uint64_t)(uintptr_t)view);
+}
+
+JNIEXPORT jint JNICALL
+Java_com_moui_sun_proof_DeviceProofActivity_accessibilityReportLength(
+    JNIEnv *env, jclass cls) {
+  (void)cls;
+  moui_android_device_ensure_init();
+  moui_android_a11y_set_jni_env(env);
+  return (jint)moui_android_a11y_report_length();
+}
+
+JNIEXPORT jbyteArray JNICALL
+Java_com_moui_sun_proof_DeviceProofActivity_accessibilityReportBytes(
+    JNIEnv *env, jclass cls) {
+  (void)cls;
+  moui_android_device_ensure_init();
+  moui_android_a11y_set_jni_env(env);
+  if (env == NULL) {
+    return NULL;
+  }
+  int32_t length = moui_android_a11y_report_length();
+  moonbit_bytes_t report = moui_android_a11y_report();
+  if (report == NULL || length <= 0 || length > 262144) {
+    return NULL;
+  }
+  jsize bounded_length = (jsize)length;
+  if ((int64_t)Moonbit_array_length(report) < (int64_t)bounded_length) {
+    return NULL;
+  }
+  jbyteArray result = (*env)->NewByteArray(env, bounded_length);
+  if (result == NULL || (*env)->ExceptionCheck(env)) {
+    if (result != NULL) {
+      (*env)->DeleteLocalRef(env, result);
+    }
+    if ((*env)->ExceptionCheck(env)) {
+      (*env)->ExceptionClear(env);
+    }
+    return NULL;
+  }
+  const jbyte *bytes = (const jbyte *)report;
+  (*env)->SetByteArrayRegion(env, result, 0, bounded_length, bytes);
+  if ((*env)->ExceptionCheck(env)) {
+    (*env)->ExceptionClear(env);
+    (*env)->DeleteLocalRef(env, result);
+    return NULL;
+  }
+  return result;
 }
 
 JNIEXPORT jdoubleArray JNICALL
@@ -222,6 +290,86 @@ Java_com_moui_sun_proof_DeviceProofActivity_textMetrics(
     return NULL;
   }
   return result;
+}
+
+JNIEXPORT jint JNICALL
+Java_com_moui_sun_proof_GlesProofActivity_probeStatus(
+    JNIEnv *env, jclass cls) {
+  (void)env;
+  (void)cls;
+  moui_android_device_ensure_init();
+  return (jint)moui_android_gles_probe_status();
+}
+
+JNIEXPORT jbyteArray JNICALL
+Java_com_moui_sun_proof_GlesProofActivity_driverInfo(
+    JNIEnv *env, jclass cls) {
+  (void)cls;
+  if (env == NULL) {
+    return NULL;
+  }
+  moui_android_device_ensure_init();
+  const int32_t capacity = 768;
+  moonbit_bytes_t raw = moonbit_make_bytes(capacity, 0);
+  if (raw == NULL) {
+    return NULL;
+  }
+  if (moui_gles_probe(raw, capacity) != 1) {
+    return NULL;
+  }
+  const uint8_t *bytes = (const uint8_t *)raw;
+  const uint8_t *terminator = memchr(bytes, 0, (size_t)capacity);
+  size_t length = terminator == NULL
+      ? (size_t)(capacity - 1)
+      : (size_t)(terminator - bytes);
+  if (length == 0) {
+    return NULL;
+  }
+  jbyteArray result = (*env)->NewByteArray(env, (jsize)length);
+  if (result == NULL || (*env)->ExceptionCheck(env)) {
+    if (result != NULL) {
+      (*env)->DeleteLocalRef(env, result);
+    }
+    if ((*env)->ExceptionCheck(env)) {
+      (*env)->ExceptionClear(env);
+    }
+    return NULL;
+  }
+  (*env)->SetByteArrayRegion(env, result, 0, (jsize)length,
+                             (const jbyte *)bytes);
+  if ((*env)->ExceptionCheck(env)) {
+    (*env)->ExceptionClear(env);
+    (*env)->DeleteLocalRef(env, result);
+    return NULL;
+  }
+  return result;
+}
+
+JNIEXPORT jint JNICALL
+Java_com_moui_sun_proof_GlesProofActivity_runProof(
+    JNIEnv *env, jclass cls) {
+  (void)env;
+  (void)cls;
+  moui_android_device_ensure_init();
+  return (jint)moui_android_gles_run_proof();
+}
+
+JNIEXPORT jlong JNICALL
+Java_com_moui_sun_proof_GlesProofActivity_checksum(
+    JNIEnv *env, jclass cls) {
+  (void)env;
+  (void)cls;
+  moui_android_device_ensure_init();
+  return (jlong)moui_android_gles_proof_checksum();
+}
+
+JNIEXPORT jint JNICALL
+Java_com_moui_sun_proof_GlesProofActivity_nonClearPixels(
+    JNIEnv *env, jclass cls) {
+  (void)env;
+  (void)cls;
+  moui_android_device_ensure_init();
+  return (jint)moui_android_gles_proof_non_clear();
 }
 
 #else

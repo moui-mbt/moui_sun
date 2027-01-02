@@ -7,7 +7,7 @@
 #      platform because MoonBit exposes a Darwin native target but no public
 #      iOS target triple.
 #   2. The iOS adapter sources compiled directly with the iPhone simulator SDK
-#      (UIKit, QuartzCore, CoreText).
+#      (UIKit, QuartzCore, CoreText, Foundation, CoreFoundation, Objective-C).
 #
 # The result is a checked build artifact under artifacts/ios/:
 #   libmoui_sun_ios.a        static library for an iOS app
@@ -118,7 +118,7 @@ find "$EXCLUDED_DIR" -mindepth 1 -delete
 # and the CPU proof does not use the Metal backend archive.
 while IFS= read -r object; do
   case "$(basename "$object")" in
-    sun_ios_unavailable.o|sun_ios_accessibility_unavailable.o|macos_coretext_text.o|metal_renderer.o|metal_present_smoke.o|sun_metal_unavailable.o)
+    sun_ios_unavailable.o|sun_ios_accessibility_unavailable.o|sun_ios_ime_unavailable.o|macos_coretext_text.o|metal_renderer.o|metal_present_smoke.o|sun_metal_unavailable.o)
       mv "$object" "$EXCLUDED_DIR/"
       ;;
   esac
@@ -141,6 +141,11 @@ echo "Compiling iOS adapter sources with the iPhone simulator SDK"
   -I "$ROOT/moui_sun_renderer/accessibility/ios/native" \
   -c "$ROOT/moui_sun_renderer/accessibility/ios/native/ios_uikit_accessibility.mm" \
   -o "$OBJECT_DIR/ios_uikit_accessibility.o"
+"${IOS_CXX[@]}" -std=c++17 -fobjc-arc -O2 -g \
+  -I "$MOON_HOME/include" \
+  -I "$ROOT/moui_sun_renderer/input/ime/host_engine/native" \
+  -c "$ROOT/moui_sun_renderer/input/ime/ios/native/ios_uikit_ime.mm" \
+  -o "$OBJECT_DIR/ios_uikit_ime.o"
 "${IOS_CC[@]}" -std=gnu11 -fno-objc-arc -O2 -g \
   -I "$MOON_HOME/include" \
   -Wno-deprecated-declarations \
@@ -182,6 +187,9 @@ cat >"$ARTIFACT_DIR/build.json" <<JSON
   "deploymentTarget": "${IPHONEOS_DEPLOYMENT_TARGET}",
   "arch": "${IOS_ARCH}",
   "triple": "${IOS_TRIPLE}",
+  "imeBridgeSource": "moui_sun_renderer/input/ime/ios/native/ios_uikit_ime.mm",
+  "imeBridgeObject": "artifacts/ios/objects/ios_uikit_ime.o",
+  "imePortableStubExcluded": "artifacts/ios/excluded/sun_ios_ime_unavailable.o",
   "staticLibrary": "artifacts/ios/libmoui_sun_ios.a",
   "appBundle": "artifacts/ios/MoUISunIosProof.app"
 }

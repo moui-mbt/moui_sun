@@ -1,0 +1,119 @@
+{
+  "generator": "node scripts/text-bidi/generate.mjs",
+  "unicodeVersion": "16.0.0",
+  "uax9Revision": "tr9-50",
+  "specificationUrl": "https://www.unicode.org/reports/tr9/tr9-50.html",
+  "sources": [
+    {
+      "name": "DerivedBidiClass.txt",
+      "url": "https://www.unicode.org/Public/16.0.0/ucd/extracted/DerivedBidiClass.txt",
+      "sha256": "71ed943a49c58568d8d92e80ecc2ba2f06e62aee9c8ebb0e6e8bd2c3ed8b180e",
+      "lines": 2579,
+      "date": "2024-04-30",
+      "purpose": "official Bidi_Class ranges and @missing defaults"
+    },
+    {
+      "name": "BidiBrackets.txt",
+      "url": "https://www.unicode.org/Public/16.0.0/ucd/BidiBrackets.txt",
+      "sha256": "b8f32554c6f658821fb0ee742d21c5b1f2086b9bf13071fed04894b022f93d67",
+      "lines": 193,
+      "date": "2024-02-02",
+      "purpose": "official paired-bracket table"
+    },
+    {
+      "name": "BidiMirroring.txt",
+      "url": "https://www.unicode.org/Public/16.0.0/ucd/BidiMirroring.txt",
+      "sha256": "d7afdadd1bbd66f5a663ac0e8f7958f18fd9491fc0bc59ec5877cb82db71db7d",
+      "lines": 636,
+      "date": "2024-01-30",
+      "purpose": "official glyph-mirroring table"
+    },
+    {
+      "name": "UnicodeData.txt",
+      "url": "https://www.unicode.org/Public/16.0.0/ucd/UnicodeData.txt",
+      "sha256": "ff58e5823bd095166564a006e47d111130813dcf8bf234ef79fa51a870edb48f",
+      "lines": 40116,
+      "date": null,
+      "purpose": "official canonical-equivalent bracket decomposition facts"
+    },
+    {
+      "name": "BidiTest.txt",
+      "url": "https://www.unicode.org/Public/16.0.0/ucd/BidiTest.txt",
+      "sha256": "93e5eb9d88ca89dcf895f5576486a3363762ad2aa8f2db2fa56fe60cb82b9520",
+      "lines": 497590,
+      "date": "2024-04-30",
+      "purpose": "official UAX #9 property-token conformance cases"
+    },
+    {
+      "name": "BidiCharacterTest.txt",
+      "url": "https://www.unicode.org/Public/16.0.0/ucd/BidiCharacterTest.txt",
+      "sha256": "d04a51a90052dcd71c4e91ee5b3a9d973ee35c12406b5a99875ac8163c8f2804",
+      "lines": 96464,
+      "date": "2024-02-02",
+      "purpose": "official UAX #9 character-code conformance cases"
+    }
+  ],
+  "outputs": [
+    {
+      "path": "moui_sun/text/bidi_tables.mbt",
+      "sha256": "00d717bb8d20b5a473daf427b019ea64c8b19f985c22e306b2a03c086be9cdbf"
+    },
+    {
+      "path": "tests/text_bidi_conformance/bt_cases.txt",
+      "sha256": "f876901d08ed395f8aff5bbe97dee734d1416b15d1b78ad13f7d6f003abb89af",
+      "bytes": 7938060
+    },
+    {
+      "path": "tests/text_bidi_conformance/bc_cases.txt",
+      "sha256": "3520cd5b5bcaf7e0e81e1872e364b28d7691437bf71f2617279efc4e00387827",
+      "bytes": 6824587
+    },
+    {
+      "path": "tests/text_bidi_conformance/class_ranges.txt",
+      "sha256": "d765dee37a52c5e066696b2e8c1e61f5ea44e9cbcdfb1eb351126b41d7eba22d",
+      "bytes": 16885
+    }
+  ],
+  "tableStats": {
+    "derivedBidiClassCodepoints": 1114112,
+    "derivedBidiClassRanges": 1239,
+    "derivedBidiClassMissingLines": 24,
+    "derivedBidiClassDataLines": 2289,
+    "bracketRows": 128,
+    "mirrorRows": 428,
+    "bnRows": 32,
+    "bnCodepoints": 4016,
+    "classCounts": {
+      "BN": 4016,
+      "S": 3,
+      "B": 7,
+      "WS": 17,
+      "ON": 6751,
+      "ET": 92,
+      "ES": 12,
+      "CS": 15,
+      "EN": 178,
+      "L": 1095513,
+      "NSM": 2028,
+      "R": 3631,
+      "AN": 73,
+      "AL": 1767,
+      "LRE": 1,
+      "RLE": 1,
+      "PDF": 1,
+      "LRO": 1,
+      "RLO": 1,
+      "LRI": 1,
+      "RLI": 1,
+      "FSI": 1,
+      "PDI": 1
+    }
+  },
+  "conformance": {
+    "bidiTestOfficialDataLines": 490846,
+    "bidiTestLevelsSections": 1328,
+    "bidiTestReorderSections": 1328,
+    "bidiTestExpandedCases": 770241,
+    "bidiCharacterDataLines": 91707
+  }
+}

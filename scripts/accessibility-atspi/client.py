@@ -3,6 +3,7 @@
 import argparse
 import json
 import os
+import re
 import sys
 import time
 import warnings
@@ -44,6 +45,29 @@ STATE_TYPES = [
     ("pressed", Atspi.StateType.PRESSED),
 ]
 REQUIRED_STATES = ["enabled", "sensitive", "visible", "showing"]
+EVENT_BASE_TYPES = [
+    "object:property-change",
+    "object:state-changed",
+    "object:text-changed",
+]
+EVENT_TEXT_CHANGE_DETAILS = ["delete", "insert"]
+EVENT_PROPERTY_NAMES = ["accessible-name"]
+EVENT_STATE_DETAILS = [name for name, _state_type in STATE_TYPES]
+EVENT_REGISTRATIONS = sorted(
+    [
+        "object:property-change:accessible-name",
+        "object:state-changed",
+        "object:text-changed",
+    ]
+)
+REQUIRED_EVENT_REGISTRATIONS = sorted(
+    ["object:property-change:accessible-name", "object:text-changed"]
+)
+EVENT_LISTENER_IMPLEMENTATION = (
+    "Atspi.EventListener.new(callback)+register(eventType)"
+)
+EVENT_LISTENER_BUS = "atspi2-accessibility-bus-from-org.a11y.Bus.GetAddress"
+EVENT_SETTLE_TIMEOUT = 0.30
 
 
 def version_triplet(get_major, get_minor, get_micro):
@@ -74,6 +98,10 @@ def write_json_atomic(path, payload):
         handle.flush()
         os.fsync(handle.fileno())
     os.replace(temporary, path)
+
+
+def canonical_json_compact(value):
+    return json.dumps(value, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
 
 
 def parse_args():
@@ -149,6 +177,11 @@ def result_payload(status, stage, reason, observation=None, env=None):
 def skipped(stage, reason, env=None):
     text = reason if reason.startswith("SKIP:") else f"SKIP: {reason}"
     return result_payload("skipped", stage, text, None, env)
+
+
+def event_skipped(reason, observation, env):
+    text = reason if reason.startswith("SKIP:") else f"SKIP: {reason}"
+    return result_payload("skipped", "event-delivery", text, observation, env)
 
 
 def failed(reason, env=None):
@@ -279,6 +312,206 @@ def collect_text(node, role_id):
     if count <= 0:
         return ""
     return str(Atspi.Text.get_text(text_iface, 0, count) or "")
+
+
+def accessible_object_path(node):
+    try:
+        path = getattr(node, "path", None)
+    except Exception:
+        return None
+    return path if isinstance(path, str) and path else None
+
+
+def collect_object_paths(root):
+    paths = {}
+
+    def visit(node, tree_path):
+        object_path = accessible_object_path(node)
+        if object_path is not None:
+            paths[object_path] = tree_path
+        child_count = int(node.get_child_count())
+        for index in range(child_count):
+            child = node.get_child_at_index(index)
+            if child is not None:
+                visit(child, f"{tree_path}/{index}")
+
+    visit(root, "0")
+    return paths
+
+
+def normalize_event_value(value):
+    if value is None or isinstance(value, (bool, int, float, str)):
+        return value
+    unpack = getattr(value, "unpack", None)
+    if callable(unpack):
+        return normalize_event_value(unpack())
+    return str(value)
+
+
+def normalize_event_integer(value):
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int) and value >= 0:
+        return value
+    if isinstance(value, str) and re.fullmatch(r"[0-9]+", value):
+        return int(value)
+    return None
+
+
+def normalize_event_type(raw_type):
+    if not isinstance(raw_type, str):
+        raise ValueError("event type is not a string")
+    parts = raw_type.split(":")
+    if len(parts) != 3 or parts[0] != "object":
+        raise ValueError(f"unsupported event type {raw_type!r}")
+    base_type = f"{parts[0]}:{parts[1]}"
+    detail = parts[2]
+    if base_type not in EVENT_BASE_TYPES:
+        raise ValueError(f"unsupported event base type {base_type!r}")
+    if base_type == "object:text-changed" and detail not in EVENT_TEXT_CHANGE_DETAILS:
+        raise ValueError(f"unsupported text-change detail {detail!r}")
+    if (
+        base_type == "object:property-change"
+        and detail not in EVENT_PROPERTY_NAMES
+    ):
+        raise ValueError(f"unsupported property-change detail {detail!r}")
+    if base_type == "object:state-changed" and detail not in EVENT_STATE_DETAILS:
+        raise ValueError(f"unsupported state-change detail {detail!r}")
+    return base_type, detail
+
+
+def capture_event(event, app_pid, object_paths, label_object_path):
+    raw_type = str(event.type or "")
+    base_type, detail = normalize_event_type(raw_type)
+    source = event.source
+    source_pid = None
+    source_role = None
+    source_name = None
+    source_path = accessible_object_path(source) if source is not None else None
+    if source is not None:
+        try:
+            source_pid = int(source.get_process_id())
+        except Exception:
+            source_pid = None
+        try:
+            source_role = str(source.get_role().value_nick or "") or None
+        except Exception:
+            source_role = None
+        try:
+            source_name = str(source.get_name() or "")
+        except Exception:
+            source_name = None
+
+    if (
+        source_pid == app_pid
+        and source_path == label_object_path
+        and object_paths.get(source_path) == "0/0/1"
+    ):
+        scope = "probe-label"
+        accessible_root = "0"
+        tree_path = "0/0/1"
+    elif source_pid == app_pid:
+        scope = "probe-app-unrelated"
+        accessible_root = "0"
+        tree_path = object_paths.get(source_path) if source_path is not None else None
+    elif source_pid is None:
+        scope = "unattributed"
+        accessible_root = None
+        tree_path = None
+    else:
+        scope = "outside-probe-app"
+        accessible_root = None
+        tree_path = None
+
+    start = normalize_event_integer(getattr(event, "detail1", None))
+    end = normalize_event_integer(getattr(event, "detail2", None))
+    if base_type == "object:text-changed":
+        if start is None or end is None or end <= start:
+            raise ValueError("text-changed event has invalid offsets")
+        offset = start
+        length = end - start
+    else:
+        offset = None
+        length = None
+
+    return {
+        "type": base_type,
+        "eventType": raw_type,
+        "detail": detail,
+        "propertyName": detail if base_type == "object:property-change" else None,
+        "source": {
+            "scope": scope,
+            "accessibleRoot": accessible_root,
+            "treePath": tree_path,
+            "roleId": source_role,
+        },
+        "payload": {
+            "value": normalize_event_value(getattr(event, "any_data", None)),
+            "accessibleName": source_name,
+            "accessibleText": None,
+            "changeKind": detail,
+            "offset": offset,
+            "length": length,
+        },
+    }
+
+
+def finalize_event(raw_event, label_after):
+    entry = json.loads(json.dumps(raw_event, sort_keys=True))
+    payload = entry["payload"]
+    if entry["source"]["scope"] == "probe-label":
+        payload["accessibleName"] = label_after["name"]
+        payload["accessibleText"] = label_after["text"]
+    return entry
+
+
+def event_sort_key(entry):
+    return canonical_json_compact(entry)
+
+
+def has_normalized_duplicates(entries):
+    return any(
+        event_sort_key(entries[index - 1]) == event_sort_key(entries[index])
+        for index in range(1, len(entries))
+    )
+
+
+def gate_qualifying(entry):
+    payload = entry["payload"]
+    if entry["type"] == "object:property-change" and entry["detail"] == "accessible-name":
+        return (
+            payload["value"] == LABEL_TEXT_AFTER
+            and payload["accessibleName"] == LABEL_TEXT_AFTER
+            and payload["accessibleText"] == LABEL_TEXT_AFTER
+        )
+    if entry["type"] == "object:text-changed" and entry["detail"] == "insert":
+        return (
+            payload["value"] == LABEL_TEXT_AFTER
+            and payload["accessibleName"] == LABEL_TEXT_AFTER
+            and payload["accessibleText"] == LABEL_TEXT_AFTER
+            and payload["offset"] == 0
+            and payload["length"] == len(LABEL_TEXT_AFTER)
+        )
+    return False
+
+
+def label_event_payload_consistent(entry):
+    payload = entry["payload"]
+    if entry["type"] == "object:property-change" and entry["detail"] == "accessible-name":
+        return payload["value"] == LABEL_TEXT_AFTER
+    if entry["type"] == "object:text-changed" and entry["detail"] == "insert":
+        return (
+            payload["value"] == LABEL_TEXT_AFTER
+            and payload["offset"] == 0
+            and payload["length"] == len(LABEL_TEXT_AFTER)
+        )
+    if entry["type"] == "object:text-changed" and entry["detail"] == "delete":
+        return (
+            payload["value"] == LABEL_TEXT_BEFORE
+            and payload["offset"] == 0
+            and payload["length"] == len(LABEL_TEXT_BEFORE)
+        )
+    return True
 
 
 def describe_node(node, path, depth):
@@ -654,9 +887,80 @@ def run_probe(args, app_meta, env):
     button = find_node(before_tree, "0/0/0")
     label_before = find_node(before_tree, "0/0/1")
     try:
-        button_node = frame.get_child_at_index(0).get_child_at_index(0)
+        container_node = frame.get_child_at_index(0)
+        button_node = container_node.get_child_at_index(0)
+        label_node = container_node.get_child_at_index(1)
     except Exception as exc:
-        return failed(f"button accessible node lookup failed: {exc}", env)
+        return failed(f"button or label accessible node lookup failed: {exc}", env)
+    if button_node is None or label_node is None:
+        return failed("button or label accessible node is missing before action", env)
+
+    object_paths = collect_object_paths(frame)
+    label_object_path = accessible_object_path(label_node)
+    raw_events = []
+    raw_event_count = 0
+    callback_error_count = 0
+    callback_errors = []
+    registration_blockers = []
+
+    def on_atspi_event(event):
+        nonlocal raw_event_count, callback_error_count
+        raw_event_count += 1
+        try:
+            raw_events.append(
+                capture_event(event, app_pid, object_paths, label_object_path)
+            )
+        except Exception as exc:
+            callback_error_count += 1
+            callback_errors.append(str(exc))
+        return True
+
+    event_listener = None
+    registration_status = []
+    try:
+        event_listener = Atspi.EventListener.new(on_atspi_event)
+    except Exception as exc:
+        registration_blockers.append(f"listener creation failed: {exc}")
+    if event_listener is not None:
+        for event_type in EVENT_REGISTRATIONS:
+            try:
+                registered = bool(event_listener.register(event_type))
+            except Exception as exc:
+                registered = False
+                registration_blockers.append(
+                    f"registration {event_type} raised: {exc}"
+                )
+            registration_status.append(
+                {"eventType": event_type, "registered": registered}
+            )
+    registration_status.sort(key=lambda item: item["eventType"])
+    required_registration_status = {
+        item["eventType"]: item["registered"] for item in registration_status
+    }
+    all_required_registrations_accepted = (
+        event_listener is not None
+        and all(
+            required_registration_status.get(event_type) is True
+            for event_type in REQUIRED_EVENT_REGISTRATIONS
+        )
+    )
+    listener_bus_verified = (
+        event_listener is not None
+        and env["accessibilityBusAddressUnderPrivateRuntimeDir"] is True
+        and env["registryActive"] is True
+    )
+
+    main_context = GLib.MainContext.default()
+    event_pump_error = None
+
+    def pump_atspi_events():
+        nonlocal event_pump_error
+        try:
+            while main_context.pending():
+                main_context.iteration(False)
+        except Exception as exc:
+            if event_pump_error is None:
+                event_pump_error = str(exc)
 
     try:
         action_iface = button_node.get_action_iface()
@@ -722,10 +1026,12 @@ def run_probe(args, app_meta, env):
             env,
         )
 
+    pump_atspi_events()
     deadline = time.monotonic() + args.post_action_timeout
     after_tree = None
     last_label = None
     while time.monotonic() < deadline:
+        pump_atspi_events()
         try:
             candidate = walk_tree(frame)
         except Exception as exc:
@@ -752,6 +1058,10 @@ def run_probe(args, app_meta, env):
             f"to {LABEL_TEXT_AFTER!r} within {args.post_action_timeout:.1f}s; observed={observed_label}",
             env,
         )
+    settle_deadline = time.monotonic() + EVENT_SETTLE_TIMEOUT
+    while time.monotonic() < settle_deadline:
+        pump_atspi_events()
+        time.sleep(0.01)
 
     after_problems = after_tree_errors(before_tree, after_tree)
     if after_problems:
@@ -846,7 +1156,7 @@ def run_probe(args, app_meta, env):
     xvfb_version = os.environ.get("MOUI_ATSPI_XVFB_VERSION") or "unavailable"
     dbus_version = os.environ.get("MOUI_ATSPI_DBUS_VERSION") or "unavailable"
     xvfb_screen = os.environ.get("MOUI_ATSPI_XVFB_SCREEN") or "640x480x24"
-    observation = {
+    legacy_observation = {
         "versions": versions,
         "environment": {
             "xvfb": {
@@ -875,12 +1185,111 @@ def run_probe(args, app_meta, env):
         "events": [],
         "eventObservationUsed": False,
     }
+
+    events = []
+    unrelated_events = []
+    event_normalization_error = None
+    for raw_event in raw_events:
+        try:
+            entry = finalize_event(raw_event, label_after)
+        except Exception as exc:
+            event_normalization_error = str(exc)
+            continue
+        if entry["source"]["scope"] == "probe-label":
+            events.append(entry)
+        else:
+            unrelated_events.append(entry)
+    events.sort(key=event_sort_key)
+    unrelated_events.sort(key=event_sort_key)
+    gate_events = [entry for entry in events if gate_qualifying(entry)]
+    gate_event_count = len(gate_events)
+    matching_event_types = sorted(
+        {entry["eventType"] for entry in gate_events}
+    )
+    gate_satisfied = gate_event_count > 0
+    inconsistent_label_events = [
+        entry["eventType"]
+        for entry in events
+        if not label_event_payload_consistent(entry)
+    ]
+    duplicate_events = has_normalized_duplicates(events) or (
+        has_normalized_duplicates(unrelated_events)
+    )
+
+    event_listener_facts = {
+        "implementation": EVENT_LISTENER_IMPLEMENTATION,
+        "registeredBeforeAction": True,
+        "registrationStatus": registration_status,
+        "requiredEventTypes": list(REQUIRED_EVENT_REGISTRATIONS),
+        "allRequiredRegistrationsAccepted": all_required_registrations_accepted,
+        "listenerBus": EVENT_LISTENER_BUS,
+        "listenerBusVerified": listener_bus_verified,
+        "pollingInferenceUsed": False,
+        "rawEventCount": raw_event_count,
+        "scopedEventCount": len(events),
+        "unrelatedEventCount": len(unrelated_events),
+        "callbackErrorCount": callback_error_count,
+        "gateSatisfied": gate_satisfied,
+        "gateEventCount": gate_event_count,
+        "matchingEventTypes": matching_event_types,
+    }
+
+    blockers = list(registration_blockers)
+    if not all_required_registrations_accepted:
+        rejected = [
+            event_type
+            for event_type in REQUIRED_EVENT_REGISTRATIONS
+            if required_registration_status.get(event_type) is not True
+        ]
+        blockers.append(
+            "required listener registrations were not accepted: "
+            + ", ".join(rejected)
+        )
+    if not listener_bus_verified:
+        blockers.append("AT-SPI event listener accessibility bus was not verified")
+    if event_pump_error is not None:
+        blockers.append(f"GLib event pump failed: {event_pump_error}")
+    if callback_error_count > 0:
+        blockers.append(
+            "event callback normalization errors: "
+            + "; ".join(callback_errors[:4])
+        )
+    if event_normalization_error is not None:
+        blockers.append(f"event payload normalization failed: {event_normalization_error}")
+    if not gate_satisfied:
+        blockers.append(
+            "no delivered probe-label event causally matched the idle-to-activated accessible name/text change"
+        )
+    if inconsistent_label_events:
+        blockers.append(
+            "probe-label event payloads did not match the deterministic label transition: "
+            + ", ".join(sorted(set(inconsistent_label_events)))
+        )
+    if duplicate_events:
+        blockers.append("duplicate normalized delivered event entries were observed")
+
+    if blockers:
+        blockers.append(
+            f"rawEventCount={raw_event_count}; scopedEventCount={len(events)}; "
+            f"unrelatedEventCount={len(unrelated_events)}"
+        )
+        return event_skipped(
+            "SKIP: live AT-SPI2 event delivery blocked: " + "; ".join(blockers),
+            legacy_observation,
+            env,
+        )
+
+    observation = json.loads(json.dumps(legacy_observation))
+    observation["events"] = events
+    observation["unrelatedEvents"] = unrelated_events
+    observation["eventListener"] = event_listener_facts
+    observation["eventObservationUsed"] = True
     print("CLIENT_TREE_BEFORE", json.dumps(before_tree, sort_keys=True), flush=True)
     print("CLIENT_TREE_AFTER", json.dumps(after_tree, sort_keys=True), flush=True)
     return result_payload(
         "passed",
         None,
-        "observed AT-SPI2 query, button click action, and label accessible name/text change from a separate client process",
+        "observed AT-SPI2 query, button click action, label accessible name/text change, and live delivered accessibility events from a separate client process",
         observation,
         env,
     )

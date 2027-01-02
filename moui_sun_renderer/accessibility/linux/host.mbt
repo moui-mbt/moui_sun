@@ -71,6 +71,24 @@ extern "C" fn linux_native_reason_raw(
 extern "C" fn linux_native_dispose_raw(handle : UInt64) -> Unit = "moui_linux_a11y_native_dispose"
 
 ///|
+#borrow(out)
+extern "C" fn linux_native_sender_raw(
+  handle : UInt64,
+  out : Bytes,
+  out_bytes : Int32,
+) -> Int32 = "moui_linux_a11y_native_sender"
+
+///|
+#borrow(node_id, out)
+extern "C" fn linux_native_node_path_raw(
+  handle : UInt64,
+  node_id : Bytes,
+  node_id_len : Int32,
+  out : Bytes,
+  out_bytes : Int32,
+) -> Int32 = "moui_linux_a11y_native_node_path"
+
+///|
 pub struct LinuxAccessibilityHost {
   mut engine : UInt64
   mut native_handle : UInt64
@@ -157,6 +175,44 @@ pub fn LinuxAccessibilityHost::probe(
 ///|
 pub fn LinuxAccessibilityHost::reason(self : LinuxAccessibilityHost) -> String {
   self.reason
+}
+
+///|
+pub fn LinuxAccessibilityHost::native_sender(
+  self : LinuxAccessibilityHost,
+) -> String {
+  if self.disposed || self.native_handle == 0UL {
+    return ""
+  }
+  let out = Bytes::make(128, 0)
+  let code = linux_native_sender_raw(self.native_handle, out, out.length())
+  if code != 0 {
+    return ""
+  }
+  @engine.read_nul_buffer(out)
+}
+
+///|
+pub fn LinuxAccessibilityHost::node_path(
+  self : LinuxAccessibilityHost,
+  node_id : String,
+) -> String {
+  if self.disposed || self.native_handle == 0UL {
+    return ""
+  }
+  let id_bytes = @utf8.encode(node_id)
+  let out = Bytes::make(128, 0)
+  let code = linux_native_node_path_raw(
+    self.native_handle,
+    id_bytes,
+    id_bytes.length(),
+    out,
+    out.length(),
+  )
+  if code != 0 {
+    return ""
+  }
+  @engine.read_nul_buffer(out)
 }
 
 ///|

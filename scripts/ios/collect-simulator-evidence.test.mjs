@@ -27,6 +27,10 @@ import {
   formatCliResult,
   runCli,
 } from "./collect-simulator-evidence.mjs";
+import {
+  passedReportText as passedImeReportText,
+  skippedReportText as skippedImeReportText,
+} from "../ime-ios/test-fixtures.mjs";
 
 const probesFor = {
   Rect: [
@@ -203,8 +207,8 @@ function rawCapabilityReport() {
   };
   report.summary = {
     total: 17,
-    observed: 13,
-    partial: 4,
+    observed: 14,
+    partial: 3,
     unsupported: 0,
     skipped: 0,
   };
@@ -292,10 +296,12 @@ function writeReports(documentsDir, {
   route = JSON.stringify(passedRouteReport(), null, 2),
   capability = JSON.stringify(rawCapabilityReport()),
   accessibility = passedA11yReportText(),
+  ime = passedImeReportText(),
 } = {}) {
   writeFileSync(join(documentsDir, "ios-proof.json"), route);
   writeFileSync(join(documentsDir, "ios-capabilities.json"), capability);
   writeFileSync(join(documentsDir, "ios-a11y.json"), accessibility);
+  writeFileSync(join(documentsDir, "ios-ime.json"), ime);
 }
 
 function makeClock(onSleep = () => {}) {
@@ -490,6 +496,7 @@ test("container retry and report polling succeed only after all strict reports l
         ["ios-proof.json", "passed", "passed"],
         ["ios-capabilities.json", "passed", "partial"],
         ["ios-a11y.json", "passed", "passed"],
+        ["ios-ime.json", "passed", "passed"],
       ],
     );
     for (const file of IOS_SIMULATOR_EVIDENCE_FILES) {
@@ -537,13 +544,14 @@ test("missing documents reports stay failed and expose bounded directory and con
     assert.equal(result.status, "failed");
     assert.equal(result.stage, "missing-report");
     assert.match(result.reason, /Documents reports did not become visible within 1500ms/);
-    assert.match(result.reason, /missing ios-proof\.json, ios-capabilities\.json, ios-a11y\.json/);
+    assert.match(result.reason, /missing ios-proof\.json, ios-capabilities\.json, ios-a11y\.json, ios-ime\.json/);
     assert.deepEqual(
       result.files.map(file => [file.documentName, file.exists, file.state]),
       [
         ["ios-proof.json", false, "missing"],
         ["ios-capabilities.json", false, "missing"],
         ["ios-a11y.json", false, "missing"],
+        ["ios-ime.json", false, "missing"],
       ],
     );
     assert.ok(result.diagnosticsText.includes(`MOUI_IOS_DOCUMENTS_PATH path=${fixture.documentsDir}`));
@@ -664,6 +672,98 @@ test("an honest skipped accessibility report is retained while launch exit must 
     });
     assert.equal(failedLaunch.stage, "launch-exit");
     assert.match(failedLaunch.reason, /launch exited with status 3/);
+  } finally {
+    fixture.cleanup();
+  }
+});
+
+test("an honest skipped IME report is retained while failed or malformed IME never becomes success", async () => {
+  const fixture = tempCase();
+  try {
+    const runCommand = command => command === "xcrun"
+      ? commandResult({ stdout: fixture.containerDir })
+      : commandResult({ stdout: "total 4" });
+    writeReports(fixture.documentsDir, {
+      ime: skippedImeReportText(),
+    });
+    const skipped = await collectSimulatorEvidence({
+      udid: "UDID-IME-SKIP",
+      bundleId: "com.moui.test",
+      artifactDir: fixture.artifactDir,
+      consoleLogPath: fixture.consoleLogPath,
+      run: 1,
+      launchStatus: 0,
+      containerTimeoutMs: 1_000,
+      reportTimeoutMs: 1_000,
+      pollIntervalMs: 500,
+      listingTimeoutMs: 1_000,
+      clock: makeClock(),
+      runCommand,
+    });
+    assert.equal(skipped.status, "success");
+    assert.equal(
+      skipped.files.find(file => file.documentName === "ios-ime.json").state,
+      "skipped",
+    );
+    assert.equal(
+      existsSync(join(fixture.artifactDir, "ios-ime-run1.json")),
+      true,
+    );
+
+    writeReports(fixture.documentsDir, {
+      ime: JSON.stringify({
+        schemaVersion: 1,
+        kind: "moui-sun-ios-ime-proof",
+        status: "failed",
+        reason: "FAILED: UIKit UITextInput composition failed",
+        evidenceBoundary: "ios-hosted-simulator-sun-uikit-text-input-ime-bridge-in-process-composition-not-system-keyboard-not-external-ime-not-physical-device-L3",
+        observation: null,
+        observationChecksum: null,
+        repeatDigest: null,
+      }),
+    });
+    const failed = await collectSimulatorEvidence({
+      udid: "UDID-IME-FAILED",
+      bundleId: "com.moui.test",
+      artifactDir: fixture.artifactDir,
+      consoleLogPath: fixture.consoleLogPath,
+      run: 2,
+      launchStatus: 0,
+      containerTimeoutMs: 1_000,
+      reportTimeoutMs: 1_000,
+      pollIntervalMs: 500,
+      listingTimeoutMs: 1_000,
+      clock: makeClock(),
+      runCommand,
+    });
+    assert.equal(failed.status, "failed");
+    assert.equal(failed.stage, "non-pass-report");
+    assert.match(failed.reason, /IME report status is failed/);
+    assert.equal(
+      existsSync(join(fixture.artifactDir, "ios-ime-run2.json")),
+      true,
+    );
+
+    writeReports(fixture.documentsDir, {
+      ime: "{\"schemaVersion\":1",
+    });
+    const malformed = await collectSimulatorEvidence({
+      udid: "UDID-IME-MALFORMED",
+      bundleId: "com.moui.test",
+      artifactDir: fixture.artifactDir,
+      consoleLogPath: fixture.consoleLogPath,
+      run: 2,
+      launchStatus: 0,
+      containerTimeoutMs: 1_000,
+      reportTimeoutMs: 1_000,
+      pollIntervalMs: 500,
+      listingTimeoutMs: 1_000,
+      clock: makeClock(),
+      runCommand,
+    });
+    assert.equal(malformed.status, "failed");
+    assert.equal(malformed.stage, "malformed-report");
+    assert.match(malformed.reason, /IME report/);
   } finally {
     fixture.cleanup();
   }

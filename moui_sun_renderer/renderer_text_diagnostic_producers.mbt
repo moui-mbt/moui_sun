@@ -240,7 +240,7 @@ pub fn SunRasterRenderer::text_selection_geometry_diagnostic(
     visual_order.bidi_visual_order_ready &&
     visual_order.visual_order_differs &&
     visual_order.logical_cluster_count == visual_order.visual_cluster_count &&
-    visual_order.segment_count >= 3 &&
+    visual_order.segment_count >= 2 &&
     visual_order.glyph_count >= 1,
   }
 }

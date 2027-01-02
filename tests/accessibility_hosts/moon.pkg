@@ -2,7 +2,9 @@ supported_targets = "+native"
 
 import {
   "wzzc-dev/moui/core",
+  "wzzc-dev/moui_sun_renderer/accessibility/android",
   "wzzc-dev/moui_sun_renderer/accessibility" @a11y,
+  "wzzc-dev/moui_sun_renderer/accessibility/harmonyos",
   "wzzc-dev/moui_sun_renderer/accessibility/ios",
   "wzzc-dev/moui_sun_renderer/accessibility/linux",
   "wzzc-dev/moui_sun_renderer/accessibility/macos",

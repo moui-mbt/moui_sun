@@ -1,0 +1,16 @@
+import {
+  "wzzc-dev/moui/core",
+  "wzzc-dev/moui_sun_renderer/input/ime",
+  "wzzc-dev/moui_sun_renderer/input/ime/host_engine" @engine,
+}
+
+supported_targets = "native"
+
+// scripts/android/build.sh compiles native/android_ime.c against NDK JNI and
+// Android headers and links it into the proof library. Other hosts compile the
+// portable fallback below, which defines the same C ABI and returns typed
+// portable-fallback/unavailable statuses without claiming Android runtime.
+
+options(
+  "native-stub": [ "native/sun_android_ime_unavailable.c" ],
+)

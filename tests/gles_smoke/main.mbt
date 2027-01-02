@@ -363,8 +363,15 @@ fn run_visual_feature(feature : @proof.SunGpuProofFeature) -> Unit {
   if painted <= 0 {
     smoke_fail(feature.id + " rendered no non-clear pixels")
   }
+  let probe_suffix = if feature.id == "affine_rotation_skew_rect" ||
+    feature.id == "affine_rotation_skew_rounded_stroke_shadow" {
+    " probe_count=\{feature.probes.length()}"
+  } else {
+    ""
+  }
   println(
-    "MoUI GLES feature: id=\{feature.id} status=passed non_clear=\{painted} fnv1a64_a=\{first_hash} fnv1a64_b=\{second_hash} repeat_identical=true",
+    "MoUI GLES feature: id=\{feature.id} status=passed non_clear=\{painted} fnv1a64_a=\{first_hash} fnv1a64_b=\{second_hash} repeat_identical=true" +
+    probe_suffix,
   )
 }
 
@@ -575,6 +582,18 @@ fn main {
     image_proof_source(),
     1,
     1,
+  )
+  let transformed_image = @proof.sun_gpu_image_transform_proof_fixture()
+  run_image_feature(
+    transformed_image.id,
+    transformed_image.width,
+    transformed_image.height,
+    transformed_image.clear,
+    transformed_image.commands,
+    transformed_image.probes,
+    image_proof_source(),
+    transformed_image.image_count,
+    transformed_image.slot_count,
   )
   let two_images = @proof.sun_gpu_two_image_proof_fixture()
   run_image_feature(

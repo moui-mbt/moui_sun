@@ -120,7 +120,7 @@ pass.
 | Area | Status | Evidenced scope | Remaining unknown / unproven |
 |---|---|---|---|
 | Desktop host routes (macOS, Windows, Linux) | Supported | Native CPU host route, backend selection policy, core tests, golden scenes, and deterministic host seams on all three desktop CI jobs. | Physical-desktop L3, hardware-GPU capability, D3D12 hardware-adapter proof, and Metal physical-device claims are not established. |
-| iOS route | Supported | Simulator CPU/UIKit `CALayer`/CoreText route; 13 simulator capability cells supported and `Clip`, `TextShaping`, `EmojiText`, `AsyncImage` bounded partial. | Physical iPhone/iPad or App Store runtime, physical-device L3, iOS Metal/physical GPU, accessibility certification, and real host async I/O remain unproven. |
+| iOS route | Supported | Simulator CPU/UIKit `CALayer`/CoreText route; 14 simulator capability cells supported (`AsyncImage` only for bounded deterministic in-memory lifecycle checks) and `Clip`, `TextShaping`, `EmojiText` bounded partial. | Physical iPhone/iPad or App Store runtime, physical-device L3, iOS Metal/physical GPU, accessibility certification, and real host async I/O scheduling, retry/cancellation, or threaded delivery remain unproven. |
 | Android route | Partial | Host tests, JNI/JVM route, both NDK CPU ABIs, host-simulated GLES, compile/link GLES, and proof APK build/verify; managed-emulator runner attempts KVM or bounded software TCG. | Runtime `ANativeWindow`/PixelCopy/`android.text`, booted emulator proof, Android runtime GLES presentation, physical-device L3, and all 17 capability cells remain unknown; historical CI runs skipped before boot under the old KVM-only runner. |
 | HarmonyOS route | Partial | Source-only host tests, portable shim, RGBA/text/shared smoke checks, and typed ArkGraphics2D bridge source. | OHOS build/link, device/emulator runtime, `runtimeObserved=true`, and all HarmonyOS capability cells remain unknown because `OHOS_NDK_HOME` was unavailable in CI. |
 | Web/WASM route | Partial | Node fake-canvas path, headless Linux Chrome DOM Canvas2D `putImageData`/`getImageData` proof, and a bounded two-run headless software Chromium 161 WebGPU adapter/`writeBuffer`/shader/offscreen-readback probe. | Full Sun WebGPU rendering/presentation is not implemented; hardware GPU, physical/real-device browser presentation, mobile WASM hosts, and parity cells remain unknown. |
@@ -243,23 +243,31 @@ CI flow neither requires nor uses a sibling checkout. Run
 `node scripts/check-sibling-mo-ui.mjs --require-pinned` before any
 sibling-based blocking comparison.
 
-Fresh main CI run `50534867927` (Windows job `155929363640` at commit
-`f3d0b75`) observed `12/12` D3D12 package tests and a passing offscreen D3D12
-WARP run on `Microsoft Basic Render Driver` (vendor `0x1414`, device
-`0x008c`), feature level `11.0`. The legacy proof had 436 non-clear pixels and
-repeat renders at FNV-1a64 checksum `17774717492367158877`; all 11 accepted
-shared fill/clip/transform/opacity/proof-only texture scenes were
-repeat-identical and matched GLES checksums, while five stroke fixtures
-reported `gate-rejected-cpu-fallback`. Windows Vulkan and Windows GLES runtime
-probes reported `SKIP` because loaders were missing; the exact observed lines
-include `SKIP: MoUI Vulkan proof skipped: Vulkan loader not found` and
+Fresh main CI run `53075719699` at implementation head `60653ca` (Windows job
+`164353507489`, artifact `moui-sun-windows-behavior-evidence` id `18375187807`,
+17004 bytes) observed `26/26` D3D12 package tests, `2/2` D3D12 smoke tests,
+and `13/13` Windows smoke checks on `Microsoft Basic Render Driver` (vendor
+`0x1414`, device `0x008c`), feature level `11.0`. The legacy proof had 436
+non-clear pixels and repeat renders at FNV-1a64 checksum
+`17774717492367158877`; all 19 shared fixtures passed repeat-identically,
+including the five stroke fixtures with four pixel probes each, whose
+checksums and non-clear counts exactly matched recorded Vulkan and GLES
+values. Historical merged-main CI run `50534867927` (Windows job
+`155929363640` at commit `f3d0b75`) observed `12/12` D3D12 package tests and
+the earlier 16-feature tree's 11 accepted shared scenes repeat-identical,
+while its five stroke fixtures reported `gate-rejected-cpu-fallback`. Windows
+Vulkan and Windows GLES runtime probes reported `SKIP` because loaders were
+missing; the exact observed lines include
+`SKIP: MoUI Vulkan proof skipped: Vulkan loader not found` and
 `SKIP: MoUI GLES whitebox skipped: GLES loader missing: system EGL/GLES backend is not compiled for this host`,
 alongside whitebox, shared-proof, and provider-hybrid loader-not-found `SKIP:`
-lines. Its boundary is
-`offscreen-warp-not-physical-desktop-L3`: this is offscreen runtime evidence,
-not physical-desktop L3, hardware-adapter runtime evidence, or presentation
-evidence; unavailable hosts remain explicit `SKIP`. The historical offscreen
-boundary remains separate from the candidate presentation observation and does
+lines. The fresh run's overall conclusion was `failure` because Android job
+`164353507503` step 20 returned `ANativeWindow` status `4` with zero
+presented/PixelCopy checksums and `0x0` readback; that Android runtime failure
+is recorded honestly and is not a pass or SKIP-as-pass. The offscreen boundary
+is `offscreen-warp-not-physical-desktop-L3`: this is software-adapter offscreen
+runtime evidence, not physical-desktop L3, hardware-adapter runtime evidence,
+or presentation evidence; unavailable hosts remain explicit `SKIP`. It does
 not promote GPU capability.
 
 A separate bounded WebGPU capability probe (`scripts/run-wasm-webgpu-probe.mjs`

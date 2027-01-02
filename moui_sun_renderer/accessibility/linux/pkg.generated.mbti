@@ -38,7 +38,9 @@ pub fn LinuxAccessibilityHost::dispose(Self) -> Unit
 pub fn LinuxAccessibilityHost::engine_handle(Self) -> UInt64
 pub fn LinuxAccessibilityHost::focus_requests(Self) -> Array[@accessibility.AccessibilityFocusRequest]
 pub fn LinuxAccessibilityHost::native_handle(Self) -> UInt64
+pub fn LinuxAccessibilityHost::native_sender(Self) -> String
 pub fn LinuxAccessibilityHost::new() -> Self
+pub fn LinuxAccessibilityHost::node_path(Self, String) -> String
 pub fn LinuxAccessibilityHost::probe(Self) -> LinuxAccessibilityProbe
 pub fn LinuxAccessibilityHost::published_node_ids(Self) -> Array[String]
 pub fn LinuxAccessibilityHost::published_revision(Self) -> Int32

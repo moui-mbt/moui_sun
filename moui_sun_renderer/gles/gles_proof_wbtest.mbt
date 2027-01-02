@@ -175,6 +175,16 @@ test "GLES command gate accepts the visual subset and rejects host-only commands
 }
 
 ///|
+test "GLES gate accepts the shared rotated, skewed, and non-uniform FillRect fixture" {
+  let fixtures = @proof.sun_gpu_proof_features().filter(feature => {
+    feature.id == "affine_rotation_skew_rect"
+  })
+  assert_eq(fixtures.length(), 1)
+  assert_eq(fixtures[0].probes.length(), 11)
+  assert_true(gles_commands_supported(fixtures[0].commands))
+}
+
+///|
 test "GLES frame gate rejects platform views and overlays before drawing" {
   let visual_frame = @core.DrawFrame::new(
     commands=gles_wb_visual_commands(),

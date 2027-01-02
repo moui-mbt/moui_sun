@@ -889,3 +889,23 @@ test("the scorecard cannot promote partial inputImage to supported", () =>
       /scorecard inputImage must be partial/,
     );
   }));
+
+test("readiness pairs each bounded-soak run log with its own report", () =>
+  withFixture(root => {
+    const path = join(root, "checks/maturity-scorecard.json");
+    const scorecard = JSON.parse(readFileSync(path, "utf8"));
+    const cpuEvidence = "tools/soak/evidence/2026-12-30-bounded-soak";
+    const gpuEvidence =
+      "tools/soak/evidence/2027-01-01-bounded-gpu-offscreen-soak";
+    scorecard.dimensions.stability.evidence = [
+      `${cpuEvidence}/report.json`,
+      `${cpuEvidence}/config.json`,
+      `${cpuEvidence}/run.log`,
+      `${gpuEvidence}/report.json`,
+      `${gpuEvidence}/config.json`,
+      `${gpuEvidence}/run.log`,
+    ];
+    writeFileSync(path, `${JSON.stringify(scorecard, null, 2)}\n`);
+    const result = validateReadiness(root);
+    assert.deepEqual(result.errors, []);
+  }));

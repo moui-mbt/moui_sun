@@ -408,7 +408,7 @@ function validateBoundedSoakStabilityEvidence(root, stability, errors) {
       );
       continue;
     }
-    validReports.push(report);
+    validReports.push({ reportPath, report });
   }
 
   for (const configPath of configPaths) {
@@ -460,7 +460,18 @@ function validateBoundedSoakStabilityEvidence(root, stability, errors) {
       );
       continue;
     }
-    const report = validReports[0];
+    const reportPath = logPath.slice(0, -"/run.log".length) + "/report.json";
+    const matching = validReports.find(
+      candidate => candidate.reportPath === reportPath,
+    );
+    if (!matching) {
+      evidenceValid = false;
+      errors.push(
+        `scorecard stability partial bounded-soak run log ${logPath} has no validated report ${reportPath}`,
+      );
+      continue;
+    }
+    const report = matching.report;
     const expected = {
       host: report.metadata.host,
       build: report.metadata.build,
@@ -501,7 +512,9 @@ function validateBoundedSoakStabilityEvidence(root, stability, errors) {
     );
   }
   const capabilityKeys = new Set(
-    validReports.flatMap(report => Object.keys(report.capabilities ?? {})),
+    validReports.flatMap(({ report }) =>
+      Object.keys(report.capabilities ?? {}),
+    ),
   );
   for (const capability of capabilityKeys) {
     const normalizedCapability = capability

@@ -1,0 +1,8 @@
+import {
+  "wzzc-dev/moui_sun_renderer/web/webgpu" @sun_webgpu,
+  "wzzc-dev/moui_sun_renderer/web/webgpu/contract",
+}
+
+supported_targets = "wasm-gc"
+
+pkgtype(kind: "foreign_library")

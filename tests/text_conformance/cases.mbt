@@ -421,8 +421,7 @@ fn bidi_conformance_bn_ranges() -> Array[(Int32, Int32)] {
     (0x00AD, 0x00AD),
     (0x180E, 0x180E),
     (0x200B, 0x200D),
-    (0x2060, 0x2064),
-    (0x2065, 0x2065),
+    (0x2060, 0x2065),
     (0x206A, 0x206F),
     (0xFDD0, 0xFDEF),
     (0xFEFF, 0xFEFF),
@@ -442,11 +441,7 @@ fn bidi_conformance_bn_ranges() -> Array[(Int32, Int32)] {
     (0xAFFFE, 0xAFFFF),
     (0xBFFFE, 0xBFFFF),
     (0xCFFFE, 0xCFFFF),
-    (0xDFFFE, 0xE0000),
-    (0xE0001, 0xE0001),
-    (0xE0002, 0xE001F),
-    (0xE0020, 0xE007F),
-    (0xE0080, 0xE00FF),
+    (0xDFFFE, 0xE00FF),
     (0xE01F0, 0xE0FFF),
     (0xEFFFE, 0xEFFFF),
     (0xFFFFE, 0xFFFFF),
@@ -540,12 +535,12 @@ fn suite_add_bd16_canonical_case(cases : Array[ConformanceCase]) -> Unit {
   let inverse_mismatch_plan = @text.plan_bidi_runs(inverse_mismatch)
   let trailing_close_plan = @text.plan_bidi_runs(trailing_close)
 
-  let nested_levels : Array[Int32] = [0, 0, 1, 1, 1, 0, 0, 0, 1]
-  let nested_directions : Array[Int32] = [0, 0, 1, 1, 1, 0, 0, 0, 1]
+  let nested_levels : Array[Int32] = [0, 0, 1, 0, 1, 0, 0, 0, 0]
+  let nested_directions : Array[Int32] = [0, 0, 1, 0, 1, 0, 0, 0, 0]
   let nested_mirrors : Array[Bool] = [
-    false, false, false, true, false, false, false, false, true,
+    false, false, false, false, false, false, false, false, false,
   ]
-  let nested_visual = "AB\u{05D1}\u{3009}\u{05D3}\u{2329}A\u{232A}\u{3008}"
+  let nested_visual = "AB\u{05D3}\u{3008}\u{05D1}\u{2329}A\u{232A}\u{3009}"
   let nested_levels_observed = bidi_conformance_levels(nested, nested_plan)
   let nested_directions_observed = bidi_conformance_directions(
     nested, nested_plan,
@@ -700,19 +695,22 @@ fn suite_add_bidi_bn_case(cases : Array[ConformanceCase]) -> Unit {
     let embedded_plan = @text.plan_bidi_runs(embedded)
     let embedded_clusters = embedded_plan.get_logical_clusters()
     if cp == 0x200D {
-      if embedded_clusters.length() != 4 ||
+      if embedded_clusters.length() != 6 ||
         !embedded_clusters[1].get_removed() ||
-        embedded_clusters[2].get_level() != 2 ||
-        embedded_clusters[2].get_direction() !=
+        !embedded_clusters[2].get_removed() ||
+        !embedded_clusters[3].get_removed() ||
+        embedded_clusters[4].get_level() != 2 ||
+        embedded_clusters[4].get_direction() !=
         @text.TextDirection::left_to_right() ||
         @text.bidi_visual_text(embedded, embedded_plan) != "AB" {
         extend_sequence_ok = false
       }
-    } else if embedded_clusters.length() != 5 ||
+    } else if embedded_clusters.length() != 6 ||
       !embedded_clusters[1].get_removed() ||
       !embedded_clusters[2].get_removed() ||
-      embedded_clusters[3].get_level() != 2 ||
-      embedded_clusters[3].get_direction() !=
+      !embedded_clusters[3].get_removed() ||
+      embedded_clusters[4].get_level() != 2 ||
+      embedded_clusters[4].get_direction() !=
       @text.TextDirection::left_to_right() ||
       @text.bidi_visual_text(embedded, embedded_plan) != "AB" {
       extend_sequence_ok = false
@@ -723,10 +721,19 @@ fn suite_add_bidi_bn_case(cases : Array[ConformanceCase]) -> Unit {
       "\u{05D0}"
     let base_plan = @text.plan_bidi_runs(base_text)
     let base_clusters = base_plan.get_logical_clusters()
-    if base_clusters.length() != 2 ||
-      !base_clusters[0].get_removed() ||
-      base_clusters[0].get_level() != 1 ||
-      base_clusters[0].get_direction() != @text.TextDirection::right_to_left() ||
+    let base_length_ok = if cp == 0x200D {
+      base_clusters.length() == 3 &&
+      base_clusters[0].get_removed() &&
+      base_clusters[1].get_removed() &&
+      base_clusters[2].get_level() == 1 &&
+      base_clusters[2].get_direction() == @text.TextDirection::right_to_left()
+    } else {
+      base_clusters.length() == 2 &&
+      base_clusters[0].get_removed() &&
+      base_clusters[0].get_level() == 1 &&
+      base_clusters[0].get_direction() == @text.TextDirection::right_to_left()
+    }
+    if !base_length_ok ||
       base_plan.get_base_direction() != @text.TextDirection::right_to_left() ||
       @text.bidi_visual_text(base_text, base_plan) != "\u{05D0}" {
       extend_base_ok = false
@@ -736,10 +743,11 @@ fn suite_add_bidi_bn_case(cases : Array[ConformanceCase]) -> Unit {
   let w1 = "\u{05D0}A\u{2060}\u{0301}\u{05D1}"
   let w1_plan = @text.plan_bidi_runs(w1)
   let w1_clusters = w1_plan.get_logical_clusters()
-  let w1_ok = w1_clusters.length() == 4 &&
-    !w1_clusters[2].get_removed() &&
-    w1_clusters[2].get_level() == 2 &&
-    w1_clusters[2].get_direction() == @text.TextDirection::left_to_right()
+  let w1_ok = w1_clusters.length() == 5 &&
+    w1_clusters[2].get_removed() &&
+    !w1_clusters[3].get_removed() &&
+    w1_clusters[3].get_level() == 2 &&
+    w1_clusters[3].get_direction() == @text.TextDirection::left_to_right()
 
   let w7 = "A\u{2060}1"
   let w7_plan = @text.plan_bidi_runs(w7)
@@ -750,14 +758,15 @@ fn suite_add_bidi_bn_case(cases : Array[ConformanceCase]) -> Unit {
   let n0_bn = "A\u{05D0}\u{3008}\u{05D1}\u{232A}\u{2060}\u{0301}"
   let n0_bn_plan = @text.plan_bidi_runs(n0_bn)
   let n0_bn_clusters = n0_bn_plan.get_logical_clusters()
-  let n0_ok = n0_bn_clusters.length() == 6 &&
+  let n0_ok = n0_bn_clusters.length() == 7 &&
     n0_bn_plan.get_level_for_source(2) == 1 &&
     n0_bn_plan.get_level_for_source(4) == 1 &&
     n0_bn_plan.get_level_for_source(6) == 1 &&
     n0_bn_plan.get_resolved_direction_for_source(6) ==
     @text.TextDirection::right_to_left() &&
-    n0_bn_clusters[5].get_level() == 1 &&
-    n0_bn_clusters[5].get_direction() == @text.TextDirection::right_to_left()
+    n0_bn_clusters[5].get_removed() &&
+    n0_bn_clusters[6].get_level() == 1 &&
+    n0_bn_clusters[6].get_direction() == @text.TextDirection::right_to_left()
 
   let implicit = "A\u{2060}\u{0627}B"
   let implicit_plan = @text.plan_bidi_runs(implicit)
@@ -768,7 +777,8 @@ fn suite_add_bidi_bn_case(cases : Array[ConformanceCase]) -> Unit {
     implicit_plan.get_resolved_direction_for_source(3) ==
     @text.TextDirection::left_to_right()
 
-  let ok = codepoint_count == 4016 &&
+  let ok = ranges.length() == 32 &&
+    codepoint_count == 4016 &&
     all_bn &&
     all_removed &&
     all_zero_levels &&
@@ -923,14 +933,14 @@ fn run_bidi_cases(cases : Array[ConformanceCase]) -> Unit {
     "bidi.visual.latin_hebrew",
     "bidi",
     text,
-    "visual order is ABC, reversed Hebrew, then 123",
+    "UBA L2 visual order places the level-2 digits before the reversed level-1 Hebrew run",
     "runs=" +
     visual_run_debug(plan) +
     " visual=\"" +
     @text.bidi_visual_text(text, plan) +
     "\"",
     plan.run_count() == 3 &&
-    @text.bidi_visual_text(text, plan) == "ABC \u{05D2}\u{05D1}\u{05D0} 123",
+    @text.bidi_visual_text(text, plan) == "ABC 123 \u{05D2}\u{05D1}\u{05D0}",
   )
 
   let rtl = "\u{05D0}\u{05D1}\u{05D2} 123"

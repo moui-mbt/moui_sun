@@ -27,13 +27,13 @@ a compile-only or probe-only path never promotes a host cell:
 
 | Host | Internal accelerator | Current status | Evidence |
 |---|---|---|---|
-| macOS | Metal | partial | Metal package tests, direct-GPU command lowering, and the macOS smoke lane |
+| macOS | Metal | partial | Metal package tests, direct-GPU command lowering, the macOS smoke lane, and bounded GPU-command timing evidence; PR #150 CI run `53067211883` (terminal `success`; macOS job `164326019810`, artifact `18372098646`) at probe head `b2d3613` on fresh base `acc9bb4` observed hosted `macos-latest` Metal (`Apple Paravirtual device`, registryID `4294967697`, OS `26.7.3` build `25G342`, Xcode `26.6`, Metal SDK `26.5`) passing two independent timing invocations over all six shared scenes with repeat-identical correctness hashes/non-clear pixels, real `MTLCommandBuffer` `GPUStartTime`/`GPUEndTime` durations, separate CPU-submit durations, complete cleanup, and explicit `present-latency-unobserved` under `macos-hosted-runner-metal-gpu-timestamp-present-latency-not-physical-hardware-not-physical-desktop-L3`; device classification is not physical hardware, so no hardware-GPU, physical-desktop L3, `presentMs`, competitor-parity, superiority, or gate-pass claim follows |
 | Linux | Vulkan | partial | Offscreen rect + rounded rect + gradient proof with RGBA8 readback on a real Vulkan device; historical merged-main CI run `50534867927` observed Linux Vulkan package `6/6` but skipped the offscreen smoke because no usable physical device was present; historical pre-rebase PR #37 CI run `50657952269` (Linux job `156314066959`, code commit `0c82cbd`, old base `c576cfb`) observed the Vulkan offscreen smoke pass on llvmpipe (`llvmpipe (LLVM 20.1.2, 256 bits)`, driver `104865800`, API `Vulkan 1.4.318`) with legacy checksum `6107042109939097997` and 16 repeat-identical features, and also observed the X11 `VkSurfaceKHR`/`VkSwapchainKHR` route under Xvfb (`4 presented frames`, readback/repeat checksum `6107042109939097997`, resize `40x24` checksum `16119681303077079437`) under `xvfb-llvmpipe-virtual-window-not-physical-desktop-L3`; the current tree implements bounded one- or two-image public `DrawImage` frames and a 2026-12-31 local llvmpipe rerun observed 20 repeat-identical features plus `draw_image_stretch` (256 non-clear pixels, checksum `10335227934734836773`, counters `1/1/5`) and `draw_image_two_stretch` (384 non-clear pixels, checksum `2217747097984697381`, counters `2/2/6`) under `offscreen-vulkan-proof-not-physical-desktop-L3`; images beyond two, atlas/cache lifecycle, async delivery, transformed texture draws, text/paths/layers, and non-blur filters still fall back to CPU; bounded PushFilter(Blur) scopes over the visual subset (including nested blur) are proved on llvmpipe offscreen via the shared push_filter_blur fixture with repeat-identical checksums and spill probes |
 | Linux | GLES | partial | Offscreen clear/rect/rounded-rect/two-stop linear and radial gradient proof with RGBA8 `glReadPixels` readback and repeat byte-identical checksums when an EGL display/context exists; historical pre-rebase PR #37 CI run `50657952269` (Linux job `156314066959`, code commit `0c82cbd`, old base `c576cfb`) observed the GLES offscreen smoke pass with legacy checksum `13094778244054615789` and 16 repeat-identical features, and also observed the EGL X11 window-surface `eglSwapBuffers` route under Xvfb on Mesa llvmpipe (`OpenGL ES 3.2 Mesa 25.2.8-0ubuntu0.24.04.5`, API `GLES 2.0 / EGL 1.5`, 4 frames, checksum `6107042109939097997`, resize checksum `16119681303077079437`) under `xvfb-llvmpipe-virtual-window-not-physical-desktop-L3`; the current tree implements bounded one- or two-image public `DrawImage` frames and a 2026-12-31 local llvmpipe rerun observed 19 repeat-identical features plus `draw_image_stretch` (256 non-clear pixels, checksum `10335227934734836773`, counters `1/1/5`) and `draw_image_two_stretch` (384 non-clear pixels, checksum `2217747097984697381`, counters `2/2/6`) under `offscreen-gles-not-physical-desktop-L3`; images beyond two, atlas/cache lifecycle, async delivery, transformed texture draws, and unsupported commands fall back to CPU once |
-| Windows | D3D12 | partial | Offscreen clear/rect/rounded-rect/two-stop linear and radial gradient proof plus the shared fill/clip/transform/opacity/proof-only texture fixtures with R8G8B8A8 GPU readback and repeat checksums when a system loader/compiler/adapter exists; historical pre-rebase PR #37 CI run `50657952269` (Windows job `156314066876`, code commit `0c82cbd`, old base `c576cfb`) observed D3D12 package `16/16`, D3D12 smoke `2/2`, and D3D12 presentation `3/3`; its offscreen WARP smoke re-observed legacy checksum `17774717492367158877`, 11 accepted shared scenes repeat-identical matching GLES, and five strokes `gate-rejected-cpu-fallback`, and its hidden-HWND WARP DXGI swapchain Present/readback/resize route passed twice on `Microsoft Basic Render Driver` (vendor `0x1414`, device `0x008c`, feature level `11_0`, 4 frames, checksum `6107042109939097997`, resize checksum `16119681303077079437`) under `hidden-hwnd-warp-not-physical-desktop-L3`; historical merged-main CI run `50534867927` (job `155929363640`, commit `f3d0b75`) remains recorded with package `12/12` and the same WARP offscreen checksum/shared-scene parity. The current tree supports bounded one- or two-image decoded RGBA8 `DrawImage` frames across 19 shared fixtures; PR CI run `52866660871` (Windows job `163661522973`, artifact `18289495653`) observed both `draw_image_stretch` (256 non-clear pixels, checksum `10335227934734836773`, counters `1/1/5`) and `draw_image_two_stretch` (384 non-clear pixels, checksum `2217747097984697381`, counters `2/2/6`) repeat-identically on WARP, matching Linux llvmpipe Vulkan/GLES; this Linux host's D3D12 portable shim emits `SKIP: D3D12 loader or shader compiler missing: D3D12 loader missing (portable shim)`. WARP offscreen evidence is labeled `offscreen-warp-not-physical-desktop-L3`, hardware offscreen evidence `offscreen-d3d12-proof-not-physical-desktop-L3`, and images beyond two, atlas/cache lifecycle, async delivery, transformed texture draws, strokes, and the rest fall back to CPU once |
+| Windows | D3D12 | partial | Offscreen legacy clear/rect/rounded-rect/two-stop linear and radial gradient proof plus all 19 shared backend-neutral fixtures, including the five shared stroke fixtures, with R8G8B8A8 GPU readback and repeat checksums when a system loader/compiler/adapter exists. PR CI run `53075719699` (Windows job `164353507489`, head `60653ca`, artifact `moui-sun-windows-behavior-evidence` id `18375187807`, 17004 bytes) observed `26/26` D3D12 package tests, `2/2` D3D12 smoke tests, all 19 shared fixtures `passed` and repeat-identical on `Microsoft Basic Render Driver` (vendor `0x1414`, device `0x008c`, feature level `11.0`) under boundary `offscreen-warp-not-physical-desktop-L3`; the legacy proof had 436 non-clear pixels at checksum `17774717492367158877`, and the five stroke checksums/non-clear counts exactly matched recorded Vulkan/GLES values. Historical pre-rebase PR #37 CI run `50657952269` (Windows job `156314066876`, code commit `0c82cbd`, old base `c576cfb`) observed D3D12 package `16/16`, D3D12 smoke `2/2`, and D3D12 presentation `3/3`; its hidden-HWND WARP route passed twice with 4 frames, checksum `6107042109939097997`, resize checksum `16119681303077079437` under `hidden-hwnd-warp-not-physical-desktop-L3`. Historical merged-main CI run `50534867927` (job `155929363640`, commit `f3d0b75`) observed package `12/12` and the earlier 11 accepted shared scenes repeat-identical while five strokes were `gate-rejected-cpu-fallback`. The current tree accepts `StrokeRect`, `StrokeRoundedRect`, and `StrokeRoundedRectBrush` only for solid or two-stop linear/radial brushes, and accepts 19 shared fixtures plus bounded single-run text. This Linux host's D3D12 portable shim emits `SKIP: D3D12 loader or shader compiler missing: D3D12 loader missing (portable shim)` with boundary `offscreen-d3d12-not-run-on-host`. WARP offscreen evidence is `offscreen-warp-not-physical-desktop-L3`; hardware offscreen evidence uses `offscreen-d3d12-proof-not-physical-desktop-L3`; remaining gaps include stroke coverage beyond the five shared fixtures, multi-stop/conic stroke brushes, images beyond two, atlas/cache lifecycle, async delivery, transformed texture draws, rounded/path clips, paths, layers, filters, shader effects, hardware GPU, physical-desktop L3, and real-display timing |
 | Windows | Vulkan | partial | Portable stub plus checked-in hidden-Win32-surface compile/probe route; historical pre-rebase PR #37 CI run `50657952269` (Windows job `156314066876`, code commit `0c82cbd`, old base `c576cfb`) observed Vulkan package tests `13/13` and explicit loader `SKIP` probes (`SKIP: MoUI Vulkan proof skipped: Vulkan loader not found`, `SKIP: MoUI Vulkan whitebox skipped: Vulkan loader missing`, `SKIP: MoUI Vulkan hybrid test skipped: Vulkan loader not found`), but no Windows Vulkan runtime device proof yet |
 | Windows | GLES | partial | Portable unavailable shim compiles and tests (historical pre-rebase PR #37 CI `11/11`) while emitting `SKIP: MoUI GLES whitebox skipped: GLES loader missing: system EGL/GLES backend is not compiled for this host`, `SKIP: MoUI GLES proof skipped: GLES loader not found`, and `SKIP: MoUI GLES hybrid test skipped: GLES loader not found`; Windows selection is D3D12 > Vulkan > GLES > CPU; no Windows runtime GLES proof yet |
-| Android | GLES | partial | NDK route compiles/links `sun_gles.c` for `arm64-v8a` and `x86_64` against system `libEGL`/`libGLESv2`; host-simulated smoke is labeled `offscreen-gles-android-host-sim`; no Android runtime or physical-device proof |
+| Android | GLES | partial | NDK route compiles/links `sun_gles.c` for `arm64-v8a` and `x86_64` against system `libEGL`/`libGLESv2`; host-simulated smoke is labeled `offscreen-gles-android-host-sim`. PR CI run `53075719699` Android job `164353507503` booted API 35 x86_64 software-TCG (`474` seconds, PackageManager ready) but failed managed presentation with `native ANativeWindow presentation returned status 4`, presented and PixelCopy checksums `0` versus expected `2412021406753178770`, and PixelCopy dimensions `0x0` versus expected `96x64` under `android-emulator-software-tcg-not-physical-device-L3`; this is an honest runtime failure, not a pass or SKIP-as-pass. No Android or physical-device proof is claimed |
 
 Run `50657952269` observed a pre-rebase PR #37 tree at code head `0c82cbd`, based
 on old base `c576cfb`, and is not evidence for the combined rebased or merged
@@ -84,28 +84,37 @@ retry D3D12.
 
 Observed Windows CI evidence for D3D12 is recorded in
 [`tests/parity/matrix.json`](../tests/parity/matrix.json) under
-`d3d12Evidence.observedWindowsRun`: historical merged-main CI run `50534867927`
-([Windows job `155929363640`](https://github.com/moui-mbt/moui_sun/actions/runs/50534867927/job/155929363640),
-commit `f3d0b75`) passed with `adapter: "warp"`, device
-`Microsoft Basic Render Driver` (vendor `0x1414`, device `0x008c`), feature
-level `11.0`, plus `12/12` D3D12 package tests. The legacy proof had 436
-non-clear pixels at FNV-1a64 checksum
-`17774717492367158877`, and all 11 accepted shared fill/clip/transform/opacity/
-proof-only texture scenes were repeat-identical and matched GLES checksums; the
-five stroke fixtures reported `gate-rejected-cpu-fallback`. Windows Vulkan and
-Windows GLES runtime probes emitted explicit loader `SKIP:` lines, including
+`d3d12Evidence.observedWindowsRun`: PR CI run `53075719699`
+([Windows job `164353507489`](https://github.com/moui-mbt/moui_sun/actions/runs/53075719699/job/164353507489),
+head `60653ca`, artifact `moui-sun-windows-behavior-evidence` id `18375187807`)
+passed with `adapter: "warp"`, device `Microsoft Basic Render Driver`
+(vendor `0x1414`, device `0x008c`), feature level `11.0`, `26/26` D3D12
+package tests, `2/2` D3D12 smoke tests, and `13/13` Windows smoke checks. The
+legacy proof had 436 non-clear pixels at FNV-1a64 checksum
+`17774717492367158877`; all 19 shared fixtures passed repeat-identically on
+WARP, including `stroke_rect` (816 non-clear pixels, checksum
+`2479298538802297477`), `stroke_rounded_rect` (664,
+`17467140342602808685`), `stroke_rounded_rect_brush_solid` (832,
+`9000933066968507829`), `stroke_rounded_rect_brush_linear` (832,
+`587507862511133733`), and `stroke_rounded_rect_brush_radial` (520,
+`60727741960030949`), each with four pixel probes and byte-identical repeats.
+Those five checksums and non-clear counts exactly match the recorded Vulkan
+and GLES shared fixture values. Windows Vulkan and Windows GLES runtime probes
+emitted explicit loader `SKIP:` lines, including
 `SKIP: MoUI Vulkan proof skipped: Vulkan loader not found` and
 `SKIP: MoUI GLES whitebox skipped: GLES loader missing: system EGL/GLES backend is not compiled for this host`.
 The evidence boundary is `offscreen-warp-not-physical-desktop-L3`: this is
 offscreen WARP runtime evidence, not physical-desktop L3; hardware-adapter
 runtime evidence is still unobserved, and hosts without a loader/compiler/adapter
-still record an explicit `SKIP`. Historical pre-rebase PR #37 CI run `50657952269`
-Windows job `156314066876` at code commit `0c82cbd` observed D3D12 package `16/16`, D3D12
-smoke `2/2`, and D3D12 presentation `3/3`; the offscreen WARP smoke re-observed
-legacy checksum `17774717492367158877`, 11 accepted shared scenes
-repeat-identical matching GLES, and five strokes `gate-rejected-cpu-fallback`
-under `offscreen-warp-not-physical-desktop-L3`. A separate hidden-HWND WARP DXGI swapchain route
-is recorded under `d3d12Evidence.presentationObservation` with boundary
+still record an explicit `SKIP`. Historical merged-main CI run `50534867927`
+(Windows job `155929363640`, commit `f3d0b75`) observed `12/12` D3D12 package
+tests and 11 accepted shared scenes repeat-identical while five strokes
+`gate-rejected-cpu-fallback`. Historical pre-rebase PR #37 CI run `50657952269`
+Windows job `156314066876` at code commit `0c82cbd` observed D3D12 package `16/16`,
+D3D12 smoke `2/2`, and D3D12 presentation `3/3`, with the same old stroke
+rejection under `offscreen-warp-not-physical-desktop-L3`. A separate
+hidden-HWND WARP DXGI swapchain route is recorded under
+`d3d12Evidence.presentationObservation` with boundary
 `hidden-hwnd-warp-not-physical-desktop-L3`; it is virtual-window behavior
 evidence, not physical-desktop L3 or physical GPU hardware.
 
@@ -344,11 +353,32 @@ Accessibility is a partial route family, not a seventh host-target cell and
 not a claim that a live platform accessibility API has been certified.
 `moui_sun_renderer/accessibility` provides the bounded semantic tree, traversal,
 actions, announcements, structural diff, and revisioned `AccessibilityHost` /
-`AccessibilityBridge[H]` contract. On top of that core, checked-in desktop
-adapter packages add macOS NSAccessibility, Windows UIA COM, and Linux AT-SPI2
-D-Bus shims over a shared deterministic pure-C host engine, each with a
-portable unavailable fallback and typed probe. The route is documented in
-[accessibility.md](accessibility.md) and remains `partial`.
+`AccessibilityBridge[H]` contract. On top of that core, checked-in adapter
+packages add macOS NSAccessibility, Windows UIA COM, Linux AT-SPI2 D-Bus, iOS
+UIKit simulator, Android `AccessibilityNodeProvider`, and source-only HarmonyOS ArkUI adapters over a shared
+deterministic pure-C host engine, each with a portable unavailable fallback and
+typed probe. The Android package, NDK shim, Java provider subclass, and strict
+in-process report validator are checked in. PR #151 CI run `53003354331`
+attempt 1 (Android job `164114818145`) built/launched the proof APK but failed
+closed on relaunch lifecycle evidence, with render status `4`/0x0 PixelCopy and
+both provider passes status `1` (artifacts `moui-sun-android-device-proof`
+`18345699071` and `moui-sun-android-proof` `18346312315`). PR #151 CI run
+`53020865371` attempt 1 at corrected head `176ca87f230b4daa1b0b2e795e5a2e6f8bc3c320`
+(base `acc9bb467b2064b569204d518ddd2aa26f5c18e0`) completed success
+2026-12-31T19:16:25Z with all six jobs green; Android job `164173490972`
+succeeded 18:55:33Z-19:16:24Z with all 30 steps green, including APK build step
+19 and managed emulator step 21. Step 21 was an honest boot-timeout SKIP, not
+runtime evidence: `sys.boot_completed=1` was not reached within 900s
+(`bootDurationSeconds=901`, `accelerationMode=tcg-software`), so
+`device-proof.json` and `accessibility-proof.json` are both `status: skipped`
+with accessibility `passes: 0`, `runtimeObserved: false`, `repeatIdentity: null`,
+`observation: null`, and null checksum/presentation/readback/text fields.
+Artifact `moui-sun-android-device-proof` `18353661830` (sha256
+`396346378bc4348421210f136c572d9c73662472c0398c75f825437acc57c689`) captures
+the SKIP; no Android runtime pass, passed runtime checksum, presentation, or
+promotion is recorded. Companion `moui-sun-android-proof` `18353766703` records
+build/JVM/APK/GLES passes only. The route is documented in
+[accessibility.md](accessibility.md), remains `partial`, and records a later bounded Android node-provider runtime pass below while the separate AccessibilityService delivered-events probe remains an honest SKIP.
 
 Historical merged-main CI run `50534867927` at commit `f3d0b75` installs system
 AT-SPI2/GLib/D-Bus headers and compiles/links the Linux shim; the macOS and
@@ -357,10 +387,54 @@ jobs run the deterministic host-engine test (`183/183`), the
 `tests/accessibility_hosts` bridge seams (`14/14`), and two byte-identical
 `tests/accessibility_hosts_proof` runs (`60/60` each). Historical runtime probes
 observed Linux unavailable (`code 2`, `atspi_init returned 2`) and macOS/Windows
-available (`code 1`); no inspector or screen reader was run. No accessibility
-inspector or screen-reader result has been observed, announcement/focus
-behavior remains limited to the compiled/tested desktop routes, and iOS UIKit,
-Android accessibility, and HarmonyOS ArkUI bridges remain future work.
+available (`code 1`); no inspector or screen reader was run. The current checked-in deterministic host-engine test reports `243/243` checks for each of macOS, Windows, Linux, iOS, and Android (including Android role/action mappings); the HarmonyOS package reports `11/11` package tests and covers the platform-code-6 role/action mappings, the shared host suite reports `7/7`, and two byte-identical six-platform host-proof runs report `120/120` checks (20 per platform) across macOS, Windows, Linux, iOS, Android, and HarmonyOS under `deterministic-host-engine-seam-not-native-runtime-inspector-or-screen-reader` and `harmonyos-portable-host-engine-seam-not-runtime-arkui-not-physical-device-L3`. PR CI run `52857493344` (iOS job `163630514625`, artifact `18285192136`)
+observed the bounded in-process iOS simulator UIKit element query/activation
+round trip with posted-only notifications and zero-retention cleanup; no
+VoiceOver, inspector, screen reader, or physical-device L3 was observed. The
+Android provider route is checked in, but hosted CI provider runtime evidence
+consists of failing-closed run `53003354331` and an honest boot-timeout SKIP
+in corrected-head run `53020865371` (Android job `164173490972`, artifact
+`moui-sun-android-device-proof` `18353661830`, device and accessibility reports
+`status: skipped`, accessibility `passes: 0`, `runtimeObserved: false`,
+`repeatIdentity: null`, `observation: null`, null checksum/presentation/readback/
+text fields); no runtime pass exists. No accessibility inspector or screen-reader result has been
+observed, announcement/focus behavior remains limited to the compiled/tested
+routes and posted-only attempts, and HarmonyOS ArkUI runtime remains unobserved (the checked-in source-only adapter package is described below).
+
+Fresh transport-corrected PR #151 CI run `53223094436` attempt 1 at head
+`0bf4e1ad4ac2c8adf28aa605f7337a57589b9f63` (base
+`acc9bb467b2064b569204d518ddd2aa26f5c18e0`) observed the bounded
+node-provider runtime pass on Android job `164818225282` (success
+00:29:31Z-00:45:03Z, all 31 steps, software-TCG boot 432s,
+`sysBootCompleted=1`): `device-proof.json` and `accessibility-proof.json` both
+passed, with checksums `2412021406753178770`, accessibility `passes: 2`,
+byte-identical raw reports (sha256
+`7ecd02340059f9738edecf7663e87890d8f38dbed727983b467ccac0f33be8ed`),
+`repeatDigest: fnv1a64:10227736361887306560`, `repeatIdentity: true`, and
+`runtimeObserved: true`, while the provider boundary remains
+`android-emulator-accessibility-node-provider-in-process-query-action-not-talkback-not-accessibility-service-not-inspector-not-physical-device-L3`.
+The separate harness `AccessibilityService` delivered-events probe emitted
+honest `status: skipped` under
+`android-emulator-accessibility-service-delivered-events-not-observed-on-host`
+(`skippedStage: service-enable-verification`) because the real secure-settings
+route left `enabledServices: null` after 5 bounded checks and
+`AccessibilitySecurityPolicy` logged the service as disallowed by AppOps; event
+facts, observation, raw reports, repeat digest, and repeat identity are null
+and `runtimeObserved: false`. No AppOps bypass or fabricated callbacks exist;
+delivered announcement/focus events remain unobserved, TalkBack/inspector/
+screen-reader/physical-device L3 remain unclaimed, and accessibility stays
+`partial` with no host-target or parity platform cell promoted.
+
+The source-only HarmonyOS ArkUI accessibility adapter is checked in
+at platform code `6`; all 16 canonical role mappings, Press/Focus/Scroll-only
+provider actions, unsupported-action fail-closed handling, publish/action-queue
+rollback, posted/queued-only announcements, attempted-only focus, portable
+unavailable fallback, and deterministic disposal are covered by the package
+tests and seam proofs. Its source-only OHOS build route emits an explicit
+`SKIP:` with `runtimeObserved=false` when `OHOS_NDK_HOME` or headers are absent
+and never emits `passed`; no OHOS compile/link, ArkUI provider runtime,
+accessibility-tree inspection, physical-device L3, or HarmonyOS parity is
+observed. All 17 HarmonyOS capability cells remain unknown.
 
 Do not use the portable core proof or desktop compile/seam evidence to promote
 any host-target or parity platform cell; accessibility stays `partial`.
@@ -373,9 +447,21 @@ moon test moui_sun_renderer/accessibility/host_engine \
   moui_sun_renderer/accessibility/macos \
   moui_sun_renderer/accessibility/windows \
   moui_sun_renderer/accessibility/linux \
+  moui_sun_renderer/accessibility/ios \
+  moui_sun_renderer/accessibility/android \
+  moui_sun_renderer/accessibility/harmonyos \
   tests/accessibility_hosts --target native
 moon run tests/accessibility_hosts_proof --target native -- --out artifacts/accessibility-hosts
+moon run tests/accessibility_hosts_proof --target native -- --out artifacts/accessibility-hosts-repeat
+cmp artifacts/accessibility-hosts/report.json artifacts/accessibility-hosts-repeat/report.json
+node scripts/accessibility-desktop/validate-report.mjs artifacts/accessibility-hosts/report.json
+moon test tests/android_proof --target native
+node --test scripts/android/write-accessibility-proof.test.mjs
+bash scripts/harmonyos/check-accessibility-shim.sh
+bash scripts/harmonyos/build-accessibility.sh
+node scripts/harmonyos/validate-accessibility-build.mjs artifacts/harmonyos/accessibility-build.json
 bash scripts/accessibility-desktop/build-linux.sh
+bash scripts/android/build.sh
 ```
 
 ## IME route
@@ -510,9 +596,12 @@ therefore `supported`, and the 17 capability cells are mapped only from this
 simulator artifact. This is CPU/CoreText/UIKit `CALayer` behavior evidence only;
 it is not physical-device L3, not a physical iPhone/iPad or App Store runtime
 claim, not an iOS Metal/physical GPU backend, and not screen-reader or
-accessibility certification. Android and HarmonyOS capability cells remain
-unknown. See [ios-route.md](ios-route.md) for the exact per-capability scenes,
-partial reasons, and evidence boundary. PR #34 merged in
+accessibility certification. HarmonyOS has a source-only ArkUI accessibility
+adapter package and deterministic host seam without ArkUI runtime evidence;
+Android has a bounded node-provider runtime pass with an honest
+AccessibilityService delivered-events SKIP, and Android and HarmonyOS
+capability cells remain unknown. See [ios-route.md](ios-route.md) for the exact
+per-capability scenes, partial reasons, and evidence boundary. PR #34 merged in
 `363e6096d1412bf27e5889ae21bd4c1f6c88aacc`; final PR head
 `9a1df22e1ed1faa12677483b875ac92adae90c87` passed PR CI run `50604487556`
 attempt 1 and merged-main CI run `50606046050` attempt 1, carrying the final
@@ -536,6 +625,26 @@ presentation, ArkUI text runtime behavior, and all 17 capability cells remain
 unobserved. Physical-device L3 remains unobserved. See
 [harmonyos-route.md](harmonyos-route.md) for the exact environment variables,
 ABI/API choice, and evidence boundary.
+
+A sibling source-only accessibility route lives in
+`moui_sun_renderer/accessibility/harmonyos`: it wraps the shared engine at
+platform code 6, covers all 16 canonical roles, admits only Press/Focus/Scroll
+provider actions, fails closed on unsupported actions, queues announcements,
+attempts focus without claiming delivery, and ships a portable unavailable
+fallback plus source-only OHOS ArkUI adapter. Its package tests report `11/11`,
+covering direct engine publish/action-queue rollback invariants and deterministic
+disposal clearing bridge/shared-engine handles and state, while native adapter
+provider/container cleanup reports remain source-only and runtime-unobserved.
+The shared bridge suite reports `7/7`, and two byte-identical six-platform host
+proof runs report `120/120` under
+`harmonyos-portable-host-engine-seam-not-runtime-arkui-not-physical-device-L3`.
+`scripts/harmonyos/build-accessibility.sh` emits `source-compiled` or
+`source-linked` only when the OHOS NDK/headers/archive are supplied, and an
+explicit `SKIP:` with `runtimeObserved=false` when absent; it never emits
+`passed`. No OHOS compile/link, ArkUI provider runtime, TalkBack/screen-reader
+delivery, accessibility-tree inspection, physical-device L3, or HarmonyOS
+parity has been observed; HarmonyOS stays `partial` and all 17 capability cells
+stay unknown.
 
 Historical pre-rebase PR #37 CI run `50657952269` (HarmonyOS job
 `156314066976`, code commit
