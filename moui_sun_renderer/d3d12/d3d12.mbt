@@ -154,6 +154,7 @@ pub fn d3d12_commands_supported(commands : Array[@core.DrawCommand]) -> Bool {
       Clear(_)
       | FillRect(_, _)
       | FillRoundedRect(_, _)
+      | StrokeRoundedRect(_, _, _)
       | DrawShadow(_)
       | PushClip(_)
       | PopClip

@@ -382,6 +382,18 @@ test "D3D12 gate audit accepts shared fills, strokes, clip, transform, opacity, 
   }
   let texture = @proof.sun_gpu_texture_proof_fixture()
   assert_true(@d3d12.d3d12_commands_supported(texture.commands))
+  assert_true(
+    @d3d12.d3d12_commands_supported([
+      StrokeRoundedRect(
+        @core.RoundedRect::new(
+          rect=@core.Rect::new(x=0.0, y=0.0, width=16.0, height=16.0),
+          radius=4.0,
+        ),
+        @core.Color::rgba(r=0.0, g=0.0, b=1.0, a=1.0),
+        2.0,
+      ),
+    ]),
+  )
   let image : Array[@core.DrawCommand] = [
     DrawImage(
       @core.ImageRun::new(

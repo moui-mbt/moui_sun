@@ -400,7 +400,8 @@ fn run_visual_feature(feature : @proof.SunGpuProofFeature) -> Unit {
     smoke_fail(feature.id + " rendered no non-clear pixels")
   }
   let needs_probe_count = feature.id.has_prefix("stroke_") ||
-    feature.id == "affine_rotation_skew_rect"
+    feature.id == "affine_rotation_skew_rect" ||
+    feature.id == "affine_rotation_skew_rounded_stroke_shadow"
   let probe_suffix = if needs_probe_count {
     " probe_count=\{feature.probes.length()}"
   } else {

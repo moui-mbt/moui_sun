@@ -20,6 +20,7 @@ export const sharedGpuProofFeatureIds = Object.freeze([
   "opacity_nested",
   "nested_opacity_transform",
   "shadow",
+  "affine_rotation_skew_rounded_stroke_shadow",
   "texture_composite",
   "draw_image_stretch",
   "draw_image_two_stretch",
@@ -58,6 +59,9 @@ const strokeProbeExpectations = Object.freeze({
 const probeFeatureExpectations = Object.freeze({
   affine_rotation_skew_rect: Object.freeze({
     probeCount: 11,
+  }),
+  affine_rotation_skew_rounded_stroke_shadow: Object.freeze({
+    probeCount: 14,
   }),
 });
 
