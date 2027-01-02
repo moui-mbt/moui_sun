@@ -1,0 +1,7 @@
+import {
+  "wzzc-dev/moui_sun/host",
+  "wzzc-dev/moui_sun_renderer/web" @sun_web_canvas2d,
+  "wzzc-dev/moui_sun_renderer/web/webgpu/contract",
+}
+
+supported_targets = "wasm-gc"

@@ -1,0 +1,534 @@
+{
+  "schemaVersion": 1,
+  "kind": "moui-sun-wasm-webgpu-image-probe-repeat-summary",
+  "note": "Compact stable-field repeat summary only. Canonical full reports with base64 CPU reference, texture, readback, and DOM pixels are generated under artifacts/wasm-webgpu-image-probe and validated by tools/validate-wasm-webgpu-image-report.mjs.",
+  "observedAt": "2027-01-02",
+  "verifiedBase": "acc9bb467b2064b569204d518ddd2aa26f5c18e0",
+  "codeHead": "23b57885d823bc22d3698c64e98f3fe409ae7f37",
+  "ciRun": 53258102819,
+  "ciJob": 164930674736,
+  "ciArtifact": {
+    "id": 18449337758,
+    "name": "moui-sun-wasm-webgpu-image-evidence",
+    "sizeInBytes": 26618,
+    "sha256": "77eb865675c7e75a5af0edd5a14dc00310876185879a2e2ba25f0e74f395eede",
+    "createdAt": "2027-01-02T06:10:09Z"
+  },
+  "hostContext": "shared, busy Linux CI host; software SwiftShader adapter only; no hardware GPU",
+  "status": "passed",
+  "attempts": [
+    {
+      "powerPreference": "default",
+      "adapterFound": true,
+      "error": null
+    }
+  ],
+  "evidenceBoundary": "webgpu-swiftshader-software-adapter-sun-geometry-image-draw-not-hardware-gpu-not-physical-browser-L3-not-full-renderer-not-timing",
+  "claimsScope": "bounded-sun-webgpu-image-draw-rgba8-texture-software-adapter",
+  "repeatRuns": 2,
+  "repeatStable": true,
+  "repeatExcludedFields": [
+    "generatedAt",
+    "browser.remoteDebuggingPort",
+    "browser.diagnostics",
+    "browser.stdout",
+    "browser.stderr"
+  ],
+  "scene": "axis-aligned-rgba8unorm-texture-image-draw-over-fixed-background",
+  "target": "wasm-gc",
+  "sceneSize": {
+    "width": 64,
+    "height": 48
+  },
+  "pixelCount": 3072,
+  "rgbaByteCount": 12288,
+  "rowBytes": 256,
+  "browser": {
+    "binary": "google-chrome",
+    "binaryPath": "/usr/bin/google-chrome",
+    "binaryVersion": "Google Chrome 158.0.8127.88",
+    "version": "Chrome/158.0.8127.88",
+    "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36",
+    "headless": true,
+    "headlessFlag": "--headless=new",
+    "remoteDebugging": true,
+    "launchArgs": [
+      "--headless=new",
+      "--remote-debugging-port=0",
+      "--remote-debugging-address=127.0.0.1",
+      "--remote-allow-origins=*",
+      "--no-sandbox",
+      "--disable-dev-shm-usage",
+      "--no-first-run",
+      "--no-default-browser-check",
+      "--disable-extensions",
+      "--disable-background-networking",
+      "--disable-component-update",
+      "--disable-sync",
+      "--disable-default-apps",
+      "--mute-audio",
+      "--hide-scrollbars",
+      "--enable-unsafe-swiftshader",
+      "--enable-unsafe-webgpu",
+      "--use-angle=swiftshader",
+      "--use-vulkan=swiftshader",
+      "--enable-features=Vulkan,VulkanFromANGLE,DefaultANGLEVulkan,WebGPU",
+      "--disable-vulkan-surface"
+    ],
+    "searched": [
+      "google-chrome",
+      "google-chrome-stable",
+      "chromium",
+      "chromium-browser",
+      "chrome"
+    ]
+  },
+  "page": {
+    "secureContext": true,
+    "hasGpu": true,
+    "gpuType": "object"
+  },
+  "adapter": {
+    "found": true,
+    "isFallbackAdapter": true,
+    "featuresCount": 21,
+    "limitsCount": 31,
+    "info": {
+      "vendor": "google",
+      "architecture": "swiftshader",
+      "device": "",
+      "description": "",
+      "subgroupMinSize": 4,
+      "subgroupMaxSize": 4,
+      "isFallbackAdapter": true
+    },
+    "infoSource": "adapter.info",
+    "infoError": null
+  },
+  "device": {
+    "present": true,
+    "queuePresent": true
+  },
+  "routes": {
+    "routeCode": 1,
+    "routeName": "webgpu-passed",
+    "failureStage": 0,
+    "failureStageName": null,
+    "platformRouteObserved": true,
+    "presentRouteObserved": true,
+    "fallbackRouteObserved": false,
+    "platformRoute": "WebGpuImageSession -> sun_webgpu scalar bridge -> SunWebGpuImagePlatform",
+    "presentRoute": "SunWebGpuImageRenderer -> textured vertex/index GPU buffers + 16x16 rgba8unorm texture upload + nearest sampler/bind group -> WGSL texture-sampled image draw -> offscreen rgba8unorm -> copyTextureToBuffer/mapAsync -> DOM Canvas2D putImageData/getImageData",
+    "fallbackRoute": null
+  },
+  "image": {
+    "route": "WebGpuImageSession -> sun_webgpu scalar bridge -> SunWebGpuImagePlatform",
+    "shader": {
+      "source": "moui_sun_renderer/web/webgpu/image.wgsl",
+      "entryPoints": [
+        "vertex_main",
+        "fragment_main"
+      ],
+      "textureSamplerShader": true,
+      "textureSampleLevelCalls": 1,
+      "fullscreenQuadShader": false,
+      "cpuFrameTextureUpload": false
+    },
+    "buffers": {
+      "vertex": {
+        "byteLength": 64,
+        "usage": 40,
+        "stride": 16,
+        "attributes": [
+          {
+            "shaderLocation": 0,
+            "format": "float32x2",
+            "offset": 0
+          },
+          {
+            "shaderLocation": 1,
+            "format": "float32x2",
+            "offset": 8
+          }
+        ],
+        "writeBufferCalls": 1
+      },
+      "index": {
+        "byteLength": 24,
+        "usage": 24,
+        "format": "uint32",
+        "writeBufferCalls": 1
+      },
+      "readback": {
+        "byteLength": 12288,
+        "usage": 9
+      }
+    },
+    "inputTexture": {
+      "label": "sun-image-input-rgba8unorm",
+      "width": 16,
+      "height": 16,
+      "format": "rgba8unorm",
+      "usage": 6,
+      "sourceByteCount": 1024,
+      "uploadByteCount": 4096,
+      "uploadBytesPerRow": 256,
+      "uploadRows": 16,
+      "writeTextureCalls": 1,
+      "textureUploadCalls": 1,
+      "cpuFrameTextureUploads": 0,
+      "uploaded": true,
+      "cpuFrameTextureUpload": false
+    },
+    "outputTexture": {
+      "label": "sun-image-offscreen-rgba8unorm",
+      "width": 64,
+      "height": 48,
+      "format": "rgba8unorm",
+      "usage": 17
+    },
+    "sampler": {
+      "label": "sun-image-nearest-sampler",
+      "descriptor": {
+        "label": "sun-image-nearest-sampler",
+        "magFilter": "nearest",
+        "minFilter": "nearest",
+        "mipmapFilter": "nearest",
+        "addressModeU": "clamp-to-edge",
+        "addressModeV": "clamp-to-edge"
+      },
+      "magFilter": "nearest",
+      "minFilter": "nearest",
+      "mipmapFilter": "nearest",
+      "addressModeU": "clamp-to-edge",
+      "addressModeV": "clamp-to-edge",
+      "nearestFiltering": true,
+      "samplerCreates": 1
+    },
+    "bindGroup": {
+      "label": "sun-image-texture-bind-group",
+      "bindGroupCreates": 1,
+      "layout": "auto",
+      "entries": [
+        {
+          "binding": 0,
+          "resourceKind": "texture",
+          "textureLabel": "sun-image-input-rgba8unorm",
+          "format": "rgba8unorm"
+        },
+        {
+          "binding": 1,
+          "resourceKind": "sampler",
+          "samplerLabel": "sun-image-nearest-sampler"
+        }
+      ]
+    },
+    "render": {
+      "renderPasses": 1,
+      "drawCalls": 1,
+      "drawIndexedCalls": 1,
+      "imageDrawCalls": 1,
+      "geometryOnly": false,
+      "imageDrawOnly": true,
+      "fullscreenQuad": false,
+      "texelSource": "texture-sampled-axis-aligned-quad",
+      "vertexCount": 4,
+      "indexCount": 6,
+      "draws": [
+        {
+          "firstIndex": 0,
+          "indexCount": 6
+        }
+      ],
+      "clearBackground": [
+        248,
+        250,
+        252,
+        255
+      ]
+    },
+    "copy": {
+      "copyOperations": 1,
+      "bytesPerRow": 256,
+      "rowsPerImage": 48,
+      "bufferSize": 12288,
+      "bufferUsage": 9
+    },
+    "counters": {
+      "bufferCreates": 3,
+      "writeBufferCalls": 2,
+      "textureCreates": 2,
+      "samplerCreates": 1,
+      "bindGroupCreates": 1,
+      "shaderModulesCreated": 1,
+      "renderPipelinesCreated": 1,
+      "renderPasses": 1,
+      "drawCalls": 1,
+      "imageDrawCalls": 1,
+      "copyOperations": 1,
+      "submittedCommandBuffers": 1,
+      "mapCalls": 1,
+      "readbackBytesRead": 12288,
+      "presentCalls": 1,
+      "textureUploadCalls": 1,
+      "writeTextureCalls": 1,
+      "cpuFrameTextureUploads": 0,
+      "cleanupCalls": 1,
+      "destroyedBuffers": 3,
+      "destroyedTextures": 2,
+      "destroyedDevices": 1
+    },
+    "cleanup": {
+      "cleanupCalls": 1,
+      "destroyedBuffers": 3,
+      "destroyedTextures": 2,
+      "destroyedDevices": 1,
+      "pipelineReferencesReleased": true,
+      "shaderModuleReferencesReleased": true,
+      "samplerReferencesReleased": true,
+      "bindGroupReferencesReleased": true,
+      "warnings": []
+    }
+  },
+  "reference": {
+    "width": 64,
+    "height": 48,
+    "pixelCount": 3072,
+    "rgbaByteCount": 12288,
+    "rowBytes": 256,
+    "checksum": "15469735122773431621",
+    "nonClearPixelCount": 256,
+    "imagePixelCount": 256,
+    "textureWidth": 16,
+    "textureHeight": 16,
+    "textureByteCount": 1024
+  },
+  "readback": {
+    "byteCount": 12288,
+    "checksum": "15469735122773431621",
+    "mapped": true,
+    "bytesRead": 12288,
+    "byteLength": 12288,
+    "mapCalls": 1
+  },
+  "readbackParity": {
+    "expectedByteCount": 12288,
+    "actualByteCount": 12288,
+    "expectedChecksum": "15469735122773431621",
+    "actualChecksum": "15469735122773431621",
+    "checksumMatches": true,
+    "readbackMatchesCpu": true,
+    "backgroundExact": true,
+    "imageExact": true,
+    "imageMaxDelta": 0,
+    "imageParity": "exact",
+    "nonClearPixelCount": 256,
+    "imagePixelCount": 256,
+    "probes": [
+      {
+        "label": "background-top-left",
+        "x": 0,
+        "y": 0,
+        "kind": "background",
+        "expectedRgba": [
+          248,
+          250,
+          252,
+          255
+        ],
+        "actualRgba": [
+          248,
+          250,
+          252,
+          255
+        ],
+        "matches": true
+      },
+      {
+        "label": "background-left-of-image",
+        "x": 15,
+        "y": 12,
+        "kind": "background",
+        "expectedRgba": [
+          248,
+          250,
+          252,
+          255
+        ],
+        "actualRgba": [
+          248,
+          250,
+          252,
+          255
+        ],
+        "matches": true
+      },
+      {
+        "label": "background-below-image",
+        "x": 24,
+        "y": 28,
+        "kind": "background",
+        "expectedRgba": [
+          248,
+          250,
+          252,
+          255
+        ],
+        "actualRgba": [
+          248,
+          250,
+          252,
+          255
+        ],
+        "matches": true
+      },
+      {
+        "label": "image-top-left",
+        "x": 16,
+        "y": 12,
+        "kind": "image-draw",
+        "expectedRgba": [
+          8,
+          8,
+          32,
+          255
+        ],
+        "actualRgba": [
+          8,
+          8,
+          32,
+          255
+        ],
+        "matches": true
+      },
+      {
+        "label": "image-top-right-edge",
+        "x": 31,
+        "y": 12,
+        "kind": "image-draw",
+        "expectedRgba": [
+          248,
+          8,
+          137,
+          255
+        ],
+        "actualRgba": [
+          248,
+          8,
+          137,
+          255
+        ],
+        "matches": true
+      },
+      {
+        "label": "image-bottom-left-edge",
+        "x": 16,
+        "y": 27,
+        "kind": "image-draw",
+        "expectedRgba": [
+          8,
+          248,
+          197,
+          255
+        ],
+        "actualRgba": [
+          8,
+          248,
+          197,
+          255
+        ],
+        "matches": true
+      },
+      {
+        "label": "image-bottom-right",
+        "x": 31,
+        "y": 27,
+        "kind": "image-draw",
+        "expectedRgba": [
+          248,
+          248,
+          110,
+          255
+        ],
+        "actualRgba": [
+          248,
+          248,
+          110,
+          255
+        ],
+        "matches": true
+      },
+      {
+        "label": "image-center",
+        "x": 23,
+        "y": 19,
+        "kind": "image-draw",
+        "expectedRgba": [
+          120,
+          120,
+          158,
+          255
+        ],
+        "actualRgba": [
+          120,
+          120,
+          158,
+          255
+        ],
+        "matches": true
+      },
+      {
+        "label": "image-interior",
+        "x": 24,
+        "y": 21,
+        "kind": "image-draw",
+        "expectedRgba": [
+          136,
+          152,
+          187,
+          255
+        ],
+        "actualRgba": [
+          136,
+          152,
+          187,
+          255
+        ],
+        "matches": true
+      }
+    ]
+  },
+  "presentation": {
+    "route": "DOM Canvas2D putImageData from mapped WebGPU image-draw readback",
+    "presentCalls": 1,
+    "domCanvas": true,
+    "canvasId": "sun-wasm-webgpu-image",
+    "fakeCanvas": false,
+    "presentedMatchesDomReadback": true,
+    "domReadbackByteLength": 12288,
+    "domReadbackChecksum": "15469735122773431621",
+    "canvas": {
+      "tagName": "CANVAS",
+      "domCanvas": true,
+      "inDom": true,
+      "contextType": "2d",
+      "contextIsCanvasRenderingContext2D": true,
+      "width": 64,
+      "height": 48,
+      "putImageDataCalls": 1,
+      "getImageDataCalls": 1
+    },
+    "presentationChecks": {}
+  },
+  "claims": {
+    "fullSunWebgpuRendering": false,
+    "hardwareGpu": false,
+    "physicalBrowserL3": false,
+    "presentMs": false,
+    "timing": false,
+    "performance": false,
+    "parityBeyondRecordedSubset": false,
+    "superiority": false,
+    "gatePass": false
+  }
+}

@@ -187,10 +187,87 @@ padding, and matched checksum `2412021406753178770` byte-identically under
 boundary
 `webgpu-presentation-headless-swiftshader-vulkan-software-adapter-sun-wasm-cpu-frame-not-hardware-gpu-not-physical-browser-L3-not-full-webgpu-renderer`.
 That proves only bounded WebGPU presentation/readback of the Sun CPU frame on a
-shared, busy SwiftShader host; the production Sun WebGPU renderer/host surface
-and GPU geometry rasterization remain unimplemented, and hardware GPU,
-physical-browser L3, quiet-host timing, gate pass, parity, or superiority is
-not claimed.
+shared, busy SwiftShader host; the full Sun WebGPU renderer/host surface and
+GPU geometry rasterization beyond the bounded geometry slice below remain
+unimplemented, and hardware GPU, physical-browser L3, quiet-host timing,
+gate pass, parity beyond the recorded subset, or superiority is not claimed.
+
+A separate bounded two-run local headless software Chromium `161.0.8219.4`
+Sun-owned WebGPU geometry probe evidence dated 2027-01-01 (verified base
+`acc9bb467b2064b569204d518ddd2aa26f5c18e0`; reports generated
+`2026-12-31T19:49:33.670Z` and `2026-12-31T19:50:14.959Z`) executed
+`moui_sun_renderer/web/webgpu` on a fallback SwiftShader adapter (`vendor:
+google`, `architecture: swiftshader`, 21 features, 31 limits). MoonBit validated
+and encoded the bounded 64x48 scene (3072 pixels / 12288 bytes) of an opaque
+solid rectangle and a horizontal two-stop linear-gradient rectangle over a
+fixed background, JavaScript built vertex/index buffers (512 bytes stride 64;
+48 bytes `uint32`) and one WGSL geometry pipeline, two indexed draws rasterized
+the geometry into an offscreen `rgba8unorm` target without any CPU-frame
+texture upload or fullscreen `textureLoad` copy, one copy used 256-byte rows /
+48 rows, and a mapped 12288-byte readback matched the Sun CPU reference
+checksum `11816418221334217621` byte-identically (1048 non-clear / 280 opaque /
+768 gradient pixels, all seven probes match, gradient parity exact with max
+channel delta 0). The mapped GPU geometry pixels then presented through a real
+DOM Canvas2D `putImageData`/`getImageData` path with the same checksum; counters
+record 3 buffers, 2 writes, 1 texture, 1 pipeline, 1 render pass, 2 draw calls,
+1 copy, 1 map, 1 present, 0 texture uploads, and full cleanup. Both reports
+validate as `passed`, match except `generatedAt` and
+`browser.remoteDebuggingPort`, and use boundary
+`webgpu-swiftshader-software-adapter-sun-geometry-rect-linear-gradient-not-hardware-gpu-not-physical-browser-L3-not-full-renderer-not-timing`.
+This closes the first bounded Sun-owned GPU geometry slice for rectangles and
+linear gradients and observes exact parity only for that recorded subset.
+Full Sun WebGPU renderer/host surface, swapchain, rounded rectangles, paths,
+text, layers, transforms, filters, clips, strokes, and images outside the
+separate bounded image-draw slice remain open, as do hardware GPU,
+physical-browser L3, presentMs/timing, performance, gate pass,
+parity beyond the recorded subset, competitor parity, and superiority. The web
+dimension remains `partial` and Canvas2D remains the production default and
+fallback.
+
+A separate bounded two-run CI observation dated 2027-01-02 on verified base
+`acc9bb467b2064b569204d518ddd2aa26f5c18e0` and code head
+`23b57885d823bc22d3698c64e98f3fe409ae7f37` (Linux Sun lab run `53258102819`,
+job `164930674736`, artifact `moui-sun-wasm-webgpu-image-evidence` ID
+`18449337758`, size `26618`, digest
+`sha256:77eb865675c7e75a5af0edd5a14dc00310876185879a2e2ba25f0e74f395eede`,
+matching the local ZIP SHA-256) executed the bounded Sun-owned image-draw probe
+twice in headless Google Chrome `158.0.8127.88` over CDP on a fallback
+SwiftShader adapter (`vendor: google`, `architecture: swiftshader`,
+`isFallbackAdapter: true`, 21 features, 31 limits). The 64x48 scene (3072 pixels
+/ 12288 bytes, 256-byte rows) drew one axis-aligned 16x16 textured quad at
+`(16,12)` over clear `[248,250,252,255]`. The deterministic 16x16 opaque RGBA8
+`rgba8unorm` texture is 1024 source bytes and was uploaded through one
+`queue.writeTexture` texture upload as 4096 padded bytes with 256-byte rows
+over 16 rows (CPU-frame uploads 0); JavaScript created one nearest-filter
+clamp-to-edge sampler, one bind group, 64-byte stride-16 vertex and 24-byte
+`uint32` index buffers, and one WGSL image pipeline with `vertex_main` /
+`fragment_main`, one `textureSampleLevel` call, no fullscreen quad, and no
+CPU-frame texture upload. One render pass executed one indexed image draw
+(`{firstIndex:0,indexCount:6}`), followed by one copy (256-byte rows / 48 rows)
+and a mapped 12288-byte readback. CPU reference, mapped readback, and DOM
+Canvas2D readback checksums are all `15469735122773431621`, byte-identical;
+observed non-clear/image pixel counts are 256/256, background and image parity
+are exact with max channel delta 0, and all nine probes match. Counters record
+3 buffers, 2 writes, 2 textures, 1 sampler, 1 bind group, 1 shader, 1 pipeline,
+1 render pass, 1 draw/image draw, 1 copy, 1 map, 1 submitted command buffer,
+1 present, 1 texture upload, and 0 CPU-frame uploads, followed by cleanup of
+3 buffers, 2 textures, and 1 device with no warnings. Both reports validate as
+`passed` and match except `generatedAt`, `browser.remoteDebuggingPort`, and
+optional `browser.diagnostics`/`stdout`/`stderr`; their checked-in summaries
+are byte-identical under boundary
+`webgpu-swiftshader-software-adapter-sun-geometry-image-draw-not-hardware-gpu-not-physical-browser-L3-not-full-renderer-not-timing`.
+An earlier run `53256502548` on code head `df7ec05` had its Android job end
+`cancelled` when a newer push applied job concurrency; it is not used as passed
+CI evidence. This observes exact parity only for the bounded axis-aligned
+image-draw scene on the reported shared, busy software-adapter host; transforms,
+clips, rounded rectangles, strokes, paths, text, emoji/color fonts,
+atlas/cache lifecycle, async decode, animation, layers, filters, hardware GPU,
+physical-browser L3, presentMs/timing, performance, a production Sun WebGPU
+host surface/swapchain, full renderer, parity beyond the recorded subset,
+competitor parity, superiority, gate pass, promotion, or release approval
+remain unestablished. The legacy geometry checksum `11816418221334217621` and
+its checked-in evidence remain byte-intact, `web` remains `partial`, and
+Canvas2D remains the production default and fallback.
 
 ## Accessibility core evidence
 

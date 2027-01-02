@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>MoUI-Sun bounded WebGPU image-draw probe</title>
+  </head>
+  <body>
+    <h1>MoUI-Sun bounded WebGPU image-draw probe</h1>
+    <p>
+      Bounded image-draw slice: MoonBit validates and encodes one axis-aligned
+      16x16 textured quad and a padded 16x16 RGBA8 texture upload over a fixed
+      64x48 background. The checked-in WebGPU platform uploads the texture,
+      creates a nearest sampler and bind group, draws one indexed quad through
+      a texture-sampling WGSL pipeline, reads back the offscreen texture, and
+      presents the mapped pixels through the real DOM Canvas2D context.
+    </p>
+    <canvas id="sun-wasm-webgpu-image" width="64" height="48"></canvas>
+    <p id="status" role="status">Running...</p>
+    <script type="module" src="./image-probe.mjs"></script>
+  </body>
+</html>
