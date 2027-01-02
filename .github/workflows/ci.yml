@@ -83,6 +83,7 @@ jobs:
           node tools/validate-release-closure.mjs
           node --test tools/validate-competitive-matrix.test.mjs
           node tools/validate-competitive-matrix.mjs
+          node --test scripts/run-macos-metal-stroke-proof.test.mjs
 
       - name: Check parity evidence skeleton
         shell: bash
@@ -1102,6 +1103,19 @@ jobs:
       - name: Validate macOS Metal timing reports and cross-run pair
         shell: bash
         run: node scripts/gpu-timing/validate-metal-report.mjs artifacts/macos-metal-timing/run-a/report.json --repeat artifacts/macos-metal-timing/run-b/report.json
+
+      - name: Run macOS Metal shared-stroke offscreen proof
+        shell: bash
+        timeout-minutes: 10
+        run: node scripts/run-macos-metal-stroke-proof.mjs
+
+      - name: Upload macOS Metal shared-stroke evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: moui-sun-macos-metal-stroke-evidence
+          path: MoUI-Sun/artifacts/macos-metal-strokes/
+          if-no-files-found: warn
 
       - name: Upload macOS smoke evidence
         if: ${{ always() }}

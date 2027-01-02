@@ -43,6 +43,10 @@ Evidence commands on macOS:
 ```sh
 moon test moui_sun_renderer/metal --target native
 moon run tests/macos_metal_smoke --target native
+moon test tests/macos_metal_stroke_smoke --target native
+moon run tests/macos_metal_stroke_smoke --target native
+node --test scripts/run-macos-metal-stroke-proof.test.mjs
+node scripts/run-macos-metal-stroke-proof.mjs
 ```
 
 On Linux and Windows the package compiles only the portable C fallback
@@ -50,3 +54,32 @@ On Linux and Windows the package compiles only the portable C fallback
 `moui_sun_renderer/build.mbtx` compiles and links the Objective-C++/Metal
 sources only on Darwin. Device-backed tests skip at runtime on hosts without a
 Metal device.
+
+The hosted GitHub Actions macOS runner observed the internal Metal offscreen
+path render all five shared stroke fixtures twice in PR #170 CI run
+`53096454506` (macOS job `164419431992`, implementation head
+`a59535fef7e52e6f6053ff89eecba12d914f117b`, fresh base
+`acc9bb467b2064b569204d518ddd2aa26f5c18e0`) under boundary
+`macos-hosted-runner-metal-offscreen-stroke-proof-not-physical-hardware-not-physical-desktop-L3`.
+Report status was `passed`, every feature had `probe_count=4`, positive
+non-clear pixels, byte-identical repeat pixels, equal repeat FNV-1a64
+checksums, zero probe mismatches, and identical fresh-run feature lines:
+`stroke_rect` 816 /
+`2479298538802297477`, `stroke_rounded_rect` 664 /
+`17467140342602808685`, `stroke_rounded_rect_brush_solid` 832 /
+`9000933066968507829`, `stroke_rounded_rect_brush_linear` 832 /
+`11052276977107967181`, and `stroke_rounded_rect_brush_radial` 520 /
+`8584552081798433317`. The uploaded
+`moui-sun-macos-metal-stroke-evidence` artifact ID `18384247376` had API size
+2359 bytes and digest
+`sha256:0cfd2a74c90b158f651e03917c9244ca35a5d5c8f07131d613b1672d9562b2cf`,
+matching the downloaded zip bytes; exact canonical lines and CI facts are in
+`docs/parity.md` (Metal offscreen stroke proof). Metal's stroke lowering is an
+inside-only SDF ring, so these observed checksums are recorded only and are
+not compared with Vulkan/GLES/D3D12 tessellation checksums. This is virtualized
+hosted-runner Metal offscreen evidence only, not physical GPU hardware,
+physical-desktop L3, presentation, timing/presentMs, full stroke parity,
+cross-driver byte equality, competitor comparison, gate pass, or promotion;
+GPU and desktop remain partial. Without a Metal device, the smoke emits the
+exact `SKIP:` line and null proof fields, never a pass. Local Linux runs
+cannot claim macOS Metal pixels.
