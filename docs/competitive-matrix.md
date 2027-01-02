@@ -356,7 +356,9 @@ state the missing evidence rather than borrowing another platform's proof.
   at head `0bf4e1ad4ac2c8adf28aa605f7337a57589b9f63` (base
   `acc9bb467b2064b569204d518ddd2aa26f5c18e0`, Android job `164818225282`,
   success 00:29:31Z-00:45:03Z, all 31 steps, software-TCG boot 432s,
-  `sysBootCompleted=1`) observed the bounded node-provider runtime pass:
+  `sysBootCompleted=1`) observed the bounded node-provider runtime pass with
+  evidence entries `sun-a11y-android-provider-runtime` and
+  `sun-a11y-android-delivered-events`:
   `accessibility-proof.json` was `status: passed` with `passes: 2`,
   byte-identical 5924-byte raw reports (sha256
   `7ecd02340059f9738edecf7663e87890d8f38dbed727983b467ccac0f33be8ed`),
@@ -480,7 +482,8 @@ and release boundary.
 Fresh Android accessibility runtime update: PR #151 CI run `53223094436`
 attempt 1 at head `0bf4e1ad4ac2c8adf28aa605f7337a57589b9f63` (Android job
 `164818225282`, success 00:29:31Z-00:45:03Z, all 31 steps, software-TCG boot
-432s, `sysBootCompleted=1`) observed the bounded node-provider pass with
+432s, `sysBootCompleted=1`) provides `sun-a11y-android-provider-runtime` and
+`sun-a11y-android-delivered-events`; it observed the bounded node-provider pass with
 `passes: 2`, byte-identical 5924-byte raw reports (sha256
 `7ecd02340059f9738edecf7663e87890d8f38dbed727983b467ccac0f33be8ed`),
 `repeatDigest: fnv1a64:10227736361887306560`, `repeatIdentity: true`,
