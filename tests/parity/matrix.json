@@ -457,7 +457,36 @@
     "text-grapheme-unit": {
       "kind": "test",
       "ref": "moui_sun/text/grapheme_test.mbt",
-      "name": "deterministic UAX #29 grapheme segmentation subset"
+      "name": "Unicode 16.0.0 UAX #29 grapheme rules, GB9a/GB9b/GB9c/GB11/GB12-GB13 context, control precedence, ZWJ-not-Extended_Pictographic, and boundary/snap helpers",
+      "note": "The targeted grapheme tests pass and preserve existing combining-mark, emoji, flag, Hangul, and caret tests. The earlier slice reported 184/185 because the PR #169-owned bidi_test.mbt retained a stale BN-control cluster expectation; reconciliation corrected that expectation without weakening assertions, with moui_sun/text passing 185/185 on the #181-only tree and 187/187 in the combined tree."
+    },
+    "sun-text-grapheme-executable": {
+      "kind": "test",
+      "ref": "tests/text_grapheme/main.mbt",
+      "name": "official Unicode 16.0.0 GraphemeBreakTest.txt executable walks all 1093 cases and emits canonical repeat facts",
+      "note": "Local double runs passed 1093/1093 with failed 0, FNV-1a64 checksum 163423ceabdfb015, byte-identical canonical stdout SHA-256 c2bd46212086bb79bcc37ff58b36741e57b74f8ca1781a651d5b0dfa28aeb58e, and report JSON SHA-256 7f60f3aad5e063eef71297f23a50fa8a8e493501bfb47e64314b911adaf4b2a9; source identity unicode-16.0.0-uax29."
+    },
+    "sun-text-grapheme-generator": {
+      "kind": "test",
+      "ref": "scripts/text-grapheme/generate.mjs",
+      "name": "deterministic Unicode 16.0.0 generator verifies official source SHA-256 values and reproduces byte-identical table, fixture, and provenance outputs",
+      "note": "The generator command node scripts/text-grapheme/generate.mjs reproduced outputs across two runs: moui_sun/text/grapheme_tables.mbt SHA-256 3b1b0997c21def7b2287b497e2344bfc5d6c375886e20ad54aec3e2d065be007, tests/text_grapheme/cases_generated.mbt SHA-256 052917e7778c37d0ec11420249d2d91bbbf9edc61a9bb65861d6ff0b2f6167e5, tests/text_grapheme/provenance_generated.mbt SHA-256 5f81e4899b4533c43f9207bdd3f8b5b1658783822072a18fb213d39ac822bb04, and scripts/text-grapheme/provenance.json SHA-256 e8bc5824e8ac782b908e16b28a15d0989aa6bd59da2b18c62ac24f88e9ad520e."
+    },
+    "sun-text-grapheme-validator": {
+      "kind": "test",
+      "ref": "scripts/text-grapheme/run.test.mjs",
+      "name": "fail-closed Node grapheme runner and schema validator tests require canonical repeat facts and reject malformed or fabricated reports",
+      "note": "Focused Node tests passed 9/9. The runner executes the official executable twice, requires byte-identical facts, validates case count, checksum, provenance, status, and claim fields, and writes artifacts/text-grapheme-conformance/report.json with status passed only after complete agreement."
+    },
+    "sun-text-grapheme-report": {
+      "kind": "artifact",
+      "ref": "artifacts/text-grapheme-conformance/report.json",
+      "name": "passed official Unicode 16.0.0 UAX #29 grapheme boundary report with 1093 cases and two byte-identical repeats",
+      "capability": "TextShaping",
+      "checksum": "163423ceabdfb015",
+      "boundary": "unicode-16.0.0-uax29 grapheme boundary conformance under official GraphemeBreakTest.txt only; text remains partial",
+      "observedAt": "2027-01-01",
+      "note": "Report kind moui-sun-text-grapheme-conformance-report, schemaVersion 1, status passed, caseCount 1093, passed 1093, failed 0, checksum algorithm fnv1a64, repeat attempted/completed 2/2, byteIdentical true, and report SHA-256 7f60f3aad5e063eef71297f23a50fa8a8e493501bfb47e64314b911adaf4b2a9. This proves the official boundary cases only, not shaping, paragraph layout, ICU/HarfBuzz parity, full line breaking, physical-desktop L3, promotion, or release readiness."
     },
     "text-bidi-unit": {
       "kind": "test",
@@ -2619,6 +2648,9 @@
             "text-conformance-cjk",
             "text-conformance-linebreak",
             "text-conformance-report",
+            "text-grapheme-unit",
+            "sun-text-grapheme-executable",
+            "sun-text-grapheme-report",
             "text-v2-bidi",
             "text-v2-bracket",
             "text-v2-caret",
@@ -2648,6 +2680,9 @@
             "text-conformance-cjk",
             "text-conformance-linebreak",
             "text-conformance-report",
+            "text-grapheme-unit",
+            "sun-text-grapheme-executable",
+            "sun-text-grapheme-report",
             "text-v2-bidi",
             "text-v2-bracket",
             "text-v2-caret",
@@ -2682,6 +2717,9 @@
             "text-conformance-cjk",
             "text-conformance-linebreak",
             "text-conformance-report",
+            "text-grapheme-unit",
+            "sun-text-grapheme-executable",
+            "sun-text-grapheme-report",
             "text-v2-bidi",
             "text-v2-bracket",
             "text-v2-caret",
@@ -3129,6 +3167,10 @@
             "text-conformance-linebreak",
             "text-conformance-fallback",
             "text-grapheme-unit",
+            "sun-text-grapheme-executable",
+            "sun-text-grapheme-generator",
+            "sun-text-grapheme-validator",
+            "sun-text-grapheme-report",
             "text-bidi-unit",
             "text-v2-bidi",
             "text-v2-bracket",
@@ -3162,6 +3204,10 @@
             "text-conformance-linebreak",
             "text-conformance-fallback",
             "text-grapheme-unit",
+            "sun-text-grapheme-executable",
+            "sun-text-grapheme-generator",
+            "sun-text-grapheme-validator",
+            "sun-text-grapheme-report",
             "text-bidi-unit",
             "text-v2-bidi",
             "text-v2-bracket",
@@ -3199,6 +3245,10 @@
             "text-conformance-linebreak",
             "text-conformance-fallback",
             "text-grapheme-unit",
+            "sun-text-grapheme-executable",
+            "sun-text-grapheme-generator",
+            "sun-text-grapheme-validator",
+            "sun-text-grapheme-report",
             "text-bidi-unit",
             "text-v2-bidi",
             "text-v2-bracket",
@@ -3461,6 +3511,43 @@
           "Text",
           "TextShaping",
           "EmojiText"
+        ]
+      },
+      {
+        "id": "sun-text-grapheme",
+        "purpose": "Run the official Unicode 16.0.0 UAX #29 GraphemeBreakTest.txt executable twice, require byte-identical canonical repeat facts, validate counts/checksum/provenance/claims, and emit a fail-closed report",
+        "platforms": [
+          "linux",
+          "macos",
+          "windows"
+        ],
+        "command": [
+          "node",
+          "scripts/text-grapheme/run.mjs",
+          "--out",
+          "artifacts/text-grapheme-conformance"
+        ],
+        "default": true,
+        "timeoutMs": 300000,
+        "covers": [
+          "TextShaping"
+        ]
+      },
+      {
+        "id": "sun-text-grapheme-validator",
+        "purpose": "Exercise fail-closed grapheme runner and schema contracts for repeat identity, case counts, checksums, malformed lines, failure exits, claim fields, and provenance",
+        "platforms": [
+          "linux"
+        ],
+        "command": [
+          "node",
+          "--test",
+          "scripts/text-grapheme/run.test.mjs"
+        ],
+        "default": true,
+        "timeoutMs": 300000,
+        "covers": [
+          "TextShaping"
         ]
       },
       {
@@ -4344,5 +4431,11 @@
       "competitor parity/superiority, ADR 0084 gate pass, and release approval",
       "strokes owned by PR #170 and Metal shadow"
     ]
-  }
+  },
+  "reconciliation": [
+    "Reconciliation appended 2027-01-02 for evidence text-v3-report: the stale base BN-control expectation was corrected in tests/text_v3/cases.mbt; tests/text_v3 now passes 27/27 with report SHA-256 7efd53d0b2361ee55b069880d8c7c03c08ddcdc9c75c2a3822e070634ea0bdb6 on #181-only, and the full #181+#169 combined tree passes 30/30 with report SHA-256 0882024643f205d578acff3cf813ab74772d7bd2648b519872a17b3ea52189f8.",
+    "Reconciliation appended 2027-01-02 for evidence text-grapheme-unit: the stale BN-control expectations in moui_sun/text/bidi_test.mbt and tests/text_v3/cases.mbt were corrected without weakening assertions; moui_sun/text now passes 185/185 on #181-only and 187/187 on the full #181+#169 combined tree, whose additive fixture regions remain byte-intact.",
+    "Reconciliation appended 2027-01-02 for evidence sun-text-v3-stale-bidi: the stale base BN-control expectations were corrected in tests/text_v3/cases.mbt while preserving PR #169's additive fixture regions. The #181-only result is 27/27 with report SHA-256 7efd53d0b2361ee55b069880d8c7c03c08ddcdc9c75c2a3822e070634ea0bdb6; the full #181+#169 combined result is 30/30 with report SHA-256 0882024643f205d578acff3cf813ab74772d7bd2648b519872a17b3ea52189f8.",
+    "Reconciliation appended 2027-01-02 for evidence sun-text-bidi-stale-controls: the stale base expectations now assert exact Unicode 16 cluster structure and preserve every BN removal, level, direction, and visual check. The #181-only tree passes moui_sun/text 185/185; the full #181+#169 combined tree preserves #169's additive fixtures byte-intact and passes 187/187."
+  ]
 }

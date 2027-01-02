@@ -100,6 +100,9 @@ jobs:
       - name: Test real-font glyph-mask ink runner and validator
         shell: bash
         run: node --test tests/text_real_font_ink_runner/validator.test.mjs tests/text_real_font_ink_runner/runner.test.mjs
+      - name: Test text grapheme conformance validator
+        shell: bash
+        run: node --test scripts/text-grapheme/run.test.mjs
 
       - name: Check release readiness
         shell: bash
@@ -477,6 +480,15 @@ jobs:
           cmp artifacts/text-bidi-conformance/summary.txt artifacts/text-bidi-conformance-repeat/summary.txt
           cmp artifacts/text-bidi-conformance/manifest.json artifacts/text-bidi-conformance-repeat/manifest.json
           node scripts/text-bidi/validate-artifact.mjs artifacts/text-bidi-conformance artifacts/text-bidi-conformance-repeat
+      - name: Test official Unicode 16 grapheme conformance
+        shell: bash
+        timeout-minutes: 5
+        run: moon test tests/text_grapheme --target native
+
+      - name: Run text grapheme conformance twice and validate repeat facts
+        shell: bash
+        timeout-minutes: 5
+        run: node scripts/text-grapheme/run.mjs --out artifacts/text-grapheme-conformance
 
       - name: Test text shaping contracts and host wrappers
         shell: bash
@@ -792,6 +804,12 @@ jobs:
           path: |
             MoUI-Sun/artifacts/text-real-font-ink/
             MoUI-Sun/artifacts/text-real-font-ink-repeat/
+      - name: Upload Linux text grapheme conformance evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: moui-sun-linux-text-grapheme-conformance-evidence
+          path: MoUI-Sun/artifacts/text-grapheme-conformance/
           if-no-files-found: warn
 
   harmonyos:
@@ -968,6 +986,11 @@ jobs:
       - name: Test Sun core packages
         shell: bash
         run: moon test moui_sun/graphics moui_sun/text moui_sun/renderer moui_sun/softbuffer moui_sun_renderer/accessibility moui_sun_renderer/accessibility/android --target native
+
+      - name: Test official Unicode 16 grapheme conformance
+        shell: bash
+        timeout-minutes: 5
+        run: moon test tests/text_grapheme --target native
 
       - name: Test CoreText shaping wrapper and scripted contract
         shell: bash
@@ -2351,6 +2374,8 @@ jobs:
         shell: pwsh
         timeout-minutes: 10
         run: |
+          moon test tests/text_grapheme --target native
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           moon test moui_sun/text/shaping moui_sun/text/shaping/windows tests/text_shaping --target native
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 

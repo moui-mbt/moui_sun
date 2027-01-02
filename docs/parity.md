@@ -1140,6 +1140,78 @@ hardware. The pre-rebase observation is not final-tree evidence; PR #37 later
 merged as `af2812d` after final rebased head `915d744` passed PR CI run
 `50794680033` and merged-main CI run `50950272739`.
 
+## Unicode 16 grapheme boundary conformance
+
+`moui_sun/text/grapheme.mbt` now implements Unicode 16.0.0 UAX #29 grapheme
+cluster boundary rules with generated property tables for GCB classes, InCB
+Consonant/Linker/Extend, and Extended_Pictographic, covering GB9a SpacingMark,
+GB9b Prepend, GB9c Indic conjunct context, GB11 emoji Extend*ZWJ context, and
+GB12/GB13 regional-indicator parity while preserving UTF-16 indices and the
+existing public API. The deterministic generator is
+`scripts/text-grapheme/generate.mjs`, and the official conformance executable
+is `tests/text_grapheme`.
+
+The generator verifies the official Unicode 16.0.0 source SHA-256 values and
+emits `moui_sun/text/grapheme_tables.mbt` (SHA-256
+`3b1b0997c21def7b2287b497e2344bfc5d6c375886e20ad54aec3e2d065be007`),
+`tests/text_grapheme/cases_generated.mbt` (SHA-256
+`052917e7778c37d0ec11420249d2d91bbbf9edc61a9bb65861d6ff0b2f6167e5`),
+`tests/text_grapheme/provenance_generated.mbt` (SHA-256
+`5f81e4899b4533c43f9207bdd3f8b5b1658783822072a18fb213d39ac822bb04`),
+and `scripts/text-grapheme/provenance.json`. Re-running the generator twice
+produced byte-identical outputs; raw Unicode data files are not committed.
+
+The executable evaluates all 1093 official `GraphemeBreakTest.txt` 16.0.0 cases
+through `segment_graphemes` and the boundary helpers and prints canonical
+deterministic facts. Local double runs observed caseCount 1093, passed 1093,
+failed 0, FNV-1a64 checksum `163423ceabdfb015`, byte-identical stdout SHA-256
+`c2bd46212086bb79bcc37ff58b36741e57b74f8ca1781a651d5b0dfa28aeb58e`, and
+`repeat.byteIdentical=true`. The fail-closed Node runner/validator
+(`scripts/text-grapheme/run.mjs` and `contract.mjs`) writes
+`artifacts/text-grapheme-conformance/report.json` and logs and rejects wrong
+counts, mismatched checksums, malformed/claim lines, missing provenance, and
+non-identical repeats; its focused tests pass 9/9. The Linux desktop CI job runs
+the executable tests, the Node validator, and the twice-run report; macOS and
+Windows desktop jobs also run `moon test tests/text_grapheme --target native`.
+
+`moui_sun/text/grapheme_test.mbt` adds targeted GB9a/GB9b/GB9c/GB11/GB12-GB13,
+control precedence, ZWJ-not-Extended_Pictographic, and boundary/snap tests while
+existing grapheme tests still pass. Fresh-base comparison at `acc9bb4` showed
+`tests/text_conformance` 33/33 with unchanged report SHA-256
+`78e86319aa7f589b3d267c636d3cdb4e50a3bcfcfea7d48acc041f5dd63f1e51`,
+`tests/text_v2` 19/19 with unchanged SHA-256
+`3abbe892852dbb6e6ff0ed1117000c05b861f3d604aaa32ad1774be408f0ea0e`, and
+`tests/text_shaping` scripted report with unchanged SHA-256
+`77122e0b475c6be4ef0df32a382834ce7f75773318c0a2db7a7b8b6540a36fe5`.
+`tests/text_v3` changed from base 27/27 SHA-256
+`7efd53d0b2361ee55b069880d8c7c03c08ddcdc9c75c2a3822e070634ea0bdb6` to
+26/27 SHA-256 `11e3b28afc3bed9a198fda8714641454a1b9a9778842c3358a1abc2148fdaf92`,
+and one `moui_sun/text/bidi_test.mbt` case expects 4 clusters where corrected
+control boundaries produce 6; both are stale expectations in files owned by
+open PR #169 and were not edited by this slice. Golden and renderer suites stay
+green (4/4 and 228/228).
+
+Reconciliation appended 2027-01-02: the stale BN-control failure statements
+above are superseded by corrected base expectations in
+`moui_sun/text/bidi_test.mbt` and `tests/text_v3/cases.mbt`, while the exact
+Unicode 16 cluster structure, all BN removal/level/direction checks, and every
+aggregate boolean remain asserted. The #181-only tree now passes
+`moui_sun/text` 185/185 and `tests/text_v3` 27/27 with report SHA-256
+`7efd53d0b2361ee55b069880d8c7c03c08ddcdc9c75c2a3822e070634ea0bdb6`; the
+full #181+#169 combined tree preserves #169's additive fixtures byte-intact and
+passes `moui_sun/text` 187/187 and `tests/text_v3` 30/30 with report SHA-256
+`0882024643f205d578acff3cf813ab74772d7bd2648b519872a17b3ea52189f8`. The
+official grapheme 1093-case evidence, checksum `163423ceabdfb015`, repeat
+identity, generated tables, and all non-claims remain unchanged; `TextShaping`
+stays `partial`.
+
+The verified scope is Unicode 16.0.0 UAX #29 grapheme boundary conformance
+under the official `GraphemeBreakTest.txt` file only. Text remains `partial`;
+no full shaping, paragraph layout, ICU/HarfBuzz parity, full line-breaking
+parity, COLR/bidi completeness, physical-desktop L3, hardware GPU, timing,
+competitor parity, superiority, ADR 0084 gate pass, promotion, or release claim
+is made.
+
 Current-tree Windows CI evidence is recorded in `matrix.json`
 `d3d12Evidence.observedWindowsRun`: MoUI-Sun CI run `53075719699` (Windows job
 `164353507489`, head `60653ca328815d0311c0c5449e091a26b7d8303f`, artifact

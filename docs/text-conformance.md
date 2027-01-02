@@ -1147,3 +1147,163 @@ identity, full shaping or paragraph parity, HarfBuzz/CoreText/DirectWrite
 equivalence, complex-script shaping, kerning/ligatures, COLR v1 or color-emoji
 ink parity, full font coverage, physical-desktop L3, hardware GPU, timing,
 gate pass, promotion, superiority, or release claim is made.
+
+## Unicode 16.0.0 UAX #29 grapheme conformance
+
+This section supersedes the earlier "Grapheme segmentation is a documented
+UAX #29 subset" wording for the grapheme engine. `moui_sun/text/grapheme.mbt`
+implements the Unicode 16.0.0 UAX #29 extended grapheme cluster boundary rules
+using generated property tables instead of the legacy static combining-mark
+table. The verified scope is grapheme boundary conformance against the official
+Unicode 16.0.0 `GraphemeBreakTest.txt` file only. Text remains `partial`; this
+does not claim full shaping, paragraph layout, ICU/HarfBuzz-grade segmentation
+or shaping, full line-breaking parity, COLR/bidi completeness, physical-desktop
+L3, hardware GPU, timing, competitor parity, or superiority.
+
+### Official sources and generator provenance
+
+The deterministic generator is `node scripts/text-grapheme/generate.mjs`. It
+fetches the exact official files, checks each SHA-256 before parsing, verifies
+the Unicode version header, header date, and line count, and writes the checked-in
+MoonBit tables plus the normalized conformance fixture. Raw Unicode data files
+are not committed. The normalized fixture carries codepoint sequences and
+expected boundary positions only, with no Unicode comment or license header.
+Re-running the generator twice produced byte-identical generated files.
+
+| Source | URL | Header date | Lines | SHA-256 |
+| --- | --- | --- | ---: | --- |
+| `GraphemeBreakTest.txt` | `https://www.unicode.org/Public/16.0.0/ucd/auxiliary/GraphemeBreakTest.txt` | 2024-05-02 | 1121 | `ee2b9354d270ac061b29f09662cafea06341d77e704b8cc6bd72aaeeda363cb5` |
+| `GraphemeBreakProperty.txt` | `https://www.unicode.org/Public/16.0.0/ucd/auxiliary/GraphemeBreakProperty.txt` | 2024-05-31 | 1503 | `c29360bd6f7132811d701d29069541e827eb44bfc4c8fbde8c370d6982689dc1` |
+| `DerivedCoreProperties.txt` | `https://www.unicode.org/Public/16.0.0/ucd/DerivedCoreProperties.txt` | 2024-05-31 | 13362 | `39d35161f2954497f69e08bdb9e701493f476a3d30222de20028feda36c1dabd` |
+| `emoji-data.txt` | `https://www.unicode.org/Public/16.0.0/ucd/emoji/emoji-data.txt` | 2024-05-01 | 1340 | `f1365a5173eee18e1f98b240cdc492e84a25f1ce7e0c9d1094eb29c41a22696a` |
+
+The generated files and hashes are:
+
+- `moui_sun/text/grapheme_tables.mbt`: 62,828 bytes, SHA-256
+  `3b1b0997c21def7b2287b497e2344bfc5d6c375886e20ad54aec3e2d065be007`.
+- `tests/text_grapheme/cases_generated.mbt`: 113,552 bytes, SHA-256
+  `052917e7778c37d0ec11420249d2d91bbbf9edc61a9bb65861d6ff0b2f6167e5`.
+- `tests/text_grapheme/provenance_generated.mbt`: 1,355 bytes, SHA-256
+  `5f81e4899b4533c43f9207bdd3f8b5b1658783822072a18fb213d39ac822bb04`.
+- `scripts/text-grapheme/provenance.json`: SHA-256
+  `e8bc5824e8ac782b908e16b28a15d0989aa6bd59da2b18c62ac24f88e9ad520e`.
+
+The generator reports 1,376 merged GCB ranges covering CR, LF, Control, Extend,
+ZWJ, Regional_Indicator, Prepend, SpacingMark, L, V, T, LV, LVT, and Other by
+default; 403 merged InCB ranges from 26 Consonant, 6 Linker, and 407 Extend
+ranges in `DerivedCoreProperties.txt`; and 78 merged Extended_Pictographic
+ranges from the 518 matching property lines in `emoji-data.txt`.
+
+### Implemented rules and targeted tests
+
+The boundary engine tracks previous GCB class, InCB chain state, emoji
+Extended_Pictographic/Extend/ZWJ context, and regional-indicator run parity per
+scalar boundary, preserving UTF-16 indices and public API signatures. Rule
+precedence follows UAX #29: GB1/GB2 sot/eot implicitly, GB3 CR × LF, GB4/GB5
+controls break, GB6-GB8 Hangul, GB9 Extend/ZWJ, GB9a SpacingMark, GB9b
+Prepend ×, GB9c Indic conjunct context, GB11 Extended_Pictographic Extend*
+ZWJ × Extended_Pictographic, GB12/GB13 regional-indicator parity, and GB999.
+
+`moui_sun/text/grapheme_test.mbt` extends the existing tests with targeted
+GB9a SpacingMark, GB9b Prepend plus control precedence, GB9c Consonant
+[Extend|Linker]* Linker [Extend|Linker]* × Consonant (including missing-linker
+and orphan-linker negatives), GB11 Extended_Pictographic context and
+ZWJ-not-Extended_Pictographic negatives, GB12/GB13 parity, CR/LF and control
+precedence before Extend, and boundary/snap helper checks. Existing combining
+mark, emoji ZWJ, flag/skin/variation/keycap, Hangul, and caret-boundary tests
+still pass. `is_combining_mark_codepoint` keeps its legacy broad combining-mark
+table contract for existing callers and is not the generated GCB=Extend
+predicate; grapheme segmentation uses the generated Unicode 16 tables.
+
+### Official 1093-case executable and repeat evidence
+
+`tests/text_grapheme` is a native executable and test package. Its `main.mbt`
+walks every generated official case through the UTF-16 boundary API, prints
+canonical deterministic lines with report kind
+`moui-sun-text-grapheme-conformance-report`, schema version 1, source identity
+`unicode-16.0.0-uax29`, case count 1093, passed 1093, failed 0, Unicode source
+provenance, and an FNV-1a64 checksum over the canonical
+case id/sequence/expected/observed records; any mismatch prints exact failure
+details and exits nonzero. `tests/text_grapheme` unit tests pass 4/4.
+
+Local runs on the task branch through `node scripts/text-grapheme/run.mjs`
+(which executes `moon run tests/text_grapheme --target native`) observed:
+
+- Official case count 1093; passed 1093; failed 0; checksum algorithm `fnv1a64`;
+  checksum hex `163423ceabdfb015`.
+- Two completed runs with exit code 0 and byte-identical canonical stdout
+  (72,988 bytes, SHA-256
+  `c2bd46212086bb79bcc37ff58b36741e57b74f8ca1781a651d5b0dfa28aeb58e`);
+  `repeat.byteIdentical=true`, attempted/completed runs 2/2.
+- `artifacts/text-grapheme-conformance/report.json` SHA-256
+  `7f60f3aad5e063eef71297f23a50fa8a8e493501bfb47e64314b911adaf4b2a9`;
+  the fail-closed Node contract, validator, and focused tests accept the canonical
+  facts and reject wrong counts, mismatched checksums, malformed or claim lines,
+  missing provenance, nonzero exits, and non-identical repeats.
+
+The Linux desktop CI job runs `moon test tests/text_grapheme --target native`,
+runs the Node validator/runner twice, and uploads
+`artifacts/text-grapheme-conformance/`. The macOS and Windows desktop jobs also
+run `moon test tests/text_grapheme --target native`. Existing text suite repeat
+steps are untouched.
+
+### Existing suite comparison on fresh base `acc9bb4`
+
+Local reports were compared against a fresh worktree at
+`acc9bb467b2064b569204d518ddd2aa26f5c18e0`:
+
+- `tests/text_conformance`: fresh base 33/33 report SHA-256
+  `78e86319aa7f589b3d267c636d3cdb4e50a3bcfcfea7d48acc041f5dd63f1e51`;
+  task branch 33/33 with the same report SHA-256. The bidi BN fixture
+  expectations were updated to the corrected grapheme clusters; serialized
+  report payload stayed byte-identical.
+- `tests/text_v2`: fresh base and task branch 19/19 report SHA-256
+  `3abbe892852dbb6e6ff0ed1117000c05b861f3d604aaa32ad1774be408f0ea0e`.
+- `tests/text_v3`: fresh base 27/27 report SHA-256
+  `7efd53d0b2361ee55b069880d8c7c03c08ddcdc9c75c2a3822e070634ea0bdb6`;
+  task branch 26/27 report SHA-256
+  `11e3b28afc3bed9a198fda8714641454a1b9a9778842c3358a1abc2148fdaf92`.
+  The failure is the stale bidi BN cluster expectation in
+  `tests/text_v3/cases.mbt` owned by open PR #169: corrected GB4/GB5 control
+  boundaries split BN control sequences that the old subset joined, so
+  `bidi.bd16.bn_classes` reports `extend_sequence_ok=false`,
+  `extend_base_ok=false`, `w1=false`, and `n0_nsm=false`. That file was not
+  edited by this slice; PR #169 needs to truth-sync the fixture expectations.
+- `tests/text_shaping`: fresh base and task branch report SHA-256
+  `77122e0b475c6be4ef0df32a382834ce7f75773318c0a2db7a7b8b6540a36fe5`
+  for the scripted proof unchanged.
+- `tests/golden`: fresh base and task branch 4/4. `moui_sun_renderer`: fresh
+  base and task branch 228/228 (Metal/GLES skips remain explicit).
+- `moon test moui_sun/text --target native`: fresh base 178/178; task branch
+  184/185. The one failure is the stale bidi expectation in
+  `moui_sun/text/bidi_test.mbt:653` for `A RLO ZWJ ZWSP B PDF`: it expects 4
+  clusters while corrected UAX #29 controls produce 6 singleton clusters.
+  That file is owned by PR #169 and was not edited; the bidi engine still
+  consumes `segment_graphemes` and the other bidi tests pass.
+
+No claim is made that the stale owned bidi fixtures are fixed. Full shaping,
+paragraph layout, ICU/HarfBuzz parity, full line breaking, COLR/bidi
+completeness, physical-desktop L3, hardware GPU, timing, competitor parity,
+superiority, ADR 0084 gate pass, promotion, or release readiness is not claimed
+here; text remains `partial`.
+
+### Reconciliation appended 2027-01-02
+
+The stale BN-control paragraphs above are retained as the historical
+#181-only observation. PR #181 now updates only those base expectations in
+`moui_sun/text/bidi_test.mbt` and `tests/text_v3/cases.mbt`, asserting the exact
+Unicode 16 cluster spans, boundaries, levels, directions, removal state, and
+visual results while retaining every aggregate boolean. The #181-only tree now
+passes `moui_sun/text` 185/185 and `tests/text_v3` 27/27 with report SHA-256
+`7efd53d0b2361ee55b069880d8c7c03c08ddcdc9c75c2a3822e070634ea0bdb6`, so the
+text-v3 report matches fresh base. PR #169's additive fixture regions remain
+byte-intact; the full #181+#169 combined tree passes `moui_sun/text` 187/187
+and `tests/text_v3` 30/30 (27 base cases plus #169's 3 added cases) with report
+SHA-256 `0882024643f205d578acff3cf813ab74772d7bd2648b519872a17b3ea52189f8`.
+Official Unicode 16 grapheme conformance remains 1093/1093, checksum
+`163423ceabdfb015`, byte-identical on repeat, with the generated tables and
+grapheme rules unchanged. The verified scope remains official grapheme
+boundary conformance only; every shaping, paragraph, ICU/HarfBuzz, line-break,
+COLR/bidi completeness, physical-desktop L3, hardware GPU, timing, competitor
+parity, superiority, ADR 0084 gate, promotion, and release non-claim above
+remains in force and `TextShaping` remains `partial`.

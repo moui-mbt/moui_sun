@@ -695,19 +695,22 @@ fn suite_add_bidi_bn_case(cases : Array[ConformanceCase]) -> Unit {
     let embedded_plan = @text.plan_bidi_runs(embedded)
     let embedded_clusters = embedded_plan.get_logical_clusters()
     if cp == 0x200D {
-      if embedded_clusters.length() != 4 ||
+      if embedded_clusters.length() != 6 ||
         !embedded_clusters[1].get_removed() ||
-        embedded_clusters[2].get_level() != 2 ||
-        embedded_clusters[2].get_direction() !=
+        !embedded_clusters[2].get_removed() ||
+        !embedded_clusters[3].get_removed() ||
+        embedded_clusters[4].get_level() != 2 ||
+        embedded_clusters[4].get_direction() !=
         @text.TextDirection::left_to_right() ||
         @text.bidi_visual_text(embedded, embedded_plan) != "AB" {
         extend_sequence_ok = false
       }
-    } else if embedded_clusters.length() != 5 ||
+    } else if embedded_clusters.length() != 6 ||
       !embedded_clusters[1].get_removed() ||
       !embedded_clusters[2].get_removed() ||
-      embedded_clusters[3].get_level() != 2 ||
-      embedded_clusters[3].get_direction() !=
+      !embedded_clusters[3].get_removed() ||
+      embedded_clusters[4].get_level() != 2 ||
+      embedded_clusters[4].get_direction() !=
       @text.TextDirection::left_to_right() ||
       @text.bidi_visual_text(embedded, embedded_plan) != "AB" {
       extend_sequence_ok = false
@@ -718,10 +721,19 @@ fn suite_add_bidi_bn_case(cases : Array[ConformanceCase]) -> Unit {
       "\u{05D0}"
     let base_plan = @text.plan_bidi_runs(base_text)
     let base_clusters = base_plan.get_logical_clusters()
-    if base_clusters.length() != 2 ||
-      !base_clusters[0].get_removed() ||
-      base_clusters[0].get_level() != 1 ||
-      base_clusters[0].get_direction() != @text.TextDirection::right_to_left() ||
+    let base_length_ok = if cp == 0x200D {
+      base_clusters.length() == 3 &&
+      base_clusters[0].get_removed() &&
+      base_clusters[1].get_removed() &&
+      base_clusters[2].get_level() == 1 &&
+      base_clusters[2].get_direction() == @text.TextDirection::right_to_left()
+    } else {
+      base_clusters.length() == 2 &&
+      base_clusters[0].get_removed() &&
+      base_clusters[0].get_level() == 1 &&
+      base_clusters[0].get_direction() == @text.TextDirection::right_to_left()
+    }
+    if !base_length_ok ||
       base_plan.get_base_direction() != @text.TextDirection::right_to_left() ||
       @text.bidi_visual_text(base_text, base_plan) != "\u{05D0}" {
       extend_base_ok = false
@@ -731,10 +743,11 @@ fn suite_add_bidi_bn_case(cases : Array[ConformanceCase]) -> Unit {
   let w1 = "\u{05D0}A\u{2060}\u{0301}\u{05D1}"
   let w1_plan = @text.plan_bidi_runs(w1)
   let w1_clusters = w1_plan.get_logical_clusters()
-  let w1_ok = w1_clusters.length() == 4 &&
-    !w1_clusters[2].get_removed() &&
-    w1_clusters[2].get_level() == 2 &&
-    w1_clusters[2].get_direction() == @text.TextDirection::left_to_right()
+  let w1_ok = w1_clusters.length() == 5 &&
+    w1_clusters[2].get_removed() &&
+    !w1_clusters[3].get_removed() &&
+    w1_clusters[3].get_level() == 2 &&
+    w1_clusters[3].get_direction() == @text.TextDirection::left_to_right()
 
   let w7 = "A\u{2060}1"
   let w7_plan = @text.plan_bidi_runs(w7)
@@ -745,14 +758,15 @@ fn suite_add_bidi_bn_case(cases : Array[ConformanceCase]) -> Unit {
   let n0_bn = "A\u{05D0}\u{3008}\u{05D1}\u{232A}\u{2060}\u{0301}"
   let n0_bn_plan = @text.plan_bidi_runs(n0_bn)
   let n0_bn_clusters = n0_bn_plan.get_logical_clusters()
-  let n0_ok = n0_bn_clusters.length() == 6 &&
+  let n0_ok = n0_bn_clusters.length() == 7 &&
     n0_bn_plan.get_level_for_source(2) == 1 &&
     n0_bn_plan.get_level_for_source(4) == 1 &&
     n0_bn_plan.get_level_for_source(6) == 1 &&
     n0_bn_plan.get_resolved_direction_for_source(6) ==
     @text.TextDirection::right_to_left() &&
-    n0_bn_clusters[5].get_level() == 1 &&
-    n0_bn_clusters[5].get_direction() == @text.TextDirection::right_to_left()
+    n0_bn_clusters[5].get_removed() &&
+    n0_bn_clusters[6].get_level() == 1 &&
+    n0_bn_clusters[6].get_direction() == @text.TextDirection::right_to_left()
 
   let implicit = "A\u{2060}\u{0627}B"
   let implicit_plan = @text.plan_bidi_runs(implicit)
