@@ -704,6 +704,35 @@ trip is not observed. It does not claim runtime composition, an external
 Windows IME/TSF session, candidate-window UI rendering, physical-desktop L3,
 full IME parity, timing, gate pass, or superiority.
 
+## Bounded Windows visible-window TSF composition probe
+
+A bounded Windows TSF composition probe route is checked in as
+`scripts/ime-windows/windows-tsf-composition-probe.cpp`, with
+`scripts/ime-windows/windows-tsf-composition-probe.mjs`,
+`scripts/ime-windows/validate-report-tsf.mjs`,
+`scripts/ime-windows/report-tsf-schema.mjs`, and
+`scripts/ime-windows/build-windows-tsf-probe.ps1`, wired into the Windows
+CI job and Linux tooling tests. The probe creates a visible Win32 top-level
+window and EDIT text store with a WndProc subclass shim, enumerates and
+activates the Microsoft IME TSF ja-JP profile `0411` when available, sets
+foreground/key focus with bounded retries, drives composition with `SendInput`
+keys, records real `WM_IME_STARTCOMPOSITION`/`WM_IME_COMPOSITION`/
+`WM_IME_ENDCOMPOSITION` messages, reads back non-empty composition and commit
+strings plus the EDIT commit text, checks Escape cancel, and computes a
+normalized SHA-256 repeat-identical observation checksum from two runs.
+
+If the profile, TSF, focus, key injection, or composition cannot be observed,
+the probe emits explicit bounded `SKIP:` or failure JSON at the exact stage
+and reason; empty composition or commit readback is never promoted to a pass.
+Its evidence boundary is exactly
+`windows-visible-window-tsf-ime-key-driven-composition-not-candidate-ui-not-physical-desktop-L3`.
+A future validated CI pass would cover only a visible-window TSF Microsoft IME
+key-driven composition observation; this checked-in route does not yet carry
+fresh CI pass evidence. The maturity scorecard keeps `inputImage` **partial**,
+and the route does not claim candidate-window UI, physical-desktop L3,
+hardware GPU timing, `presentMs`, ADR 0084 gate pass, competitor
+parity/superiority, or promotion.
+
 ## Evidence boundary
 
 The competitive matrix keeps `inputIme` **partial**, and the maturity scorecard
