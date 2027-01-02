@@ -112,6 +112,7 @@ export function emptySkipEvidence(reasonDetail, enumerationMethod) {
       firstRectForCharacterRange: 0,
       doCommandBySelector: 0,
     },
+    activation: null,
     cleanup: null,
   };
 }
@@ -155,13 +156,60 @@ export function normalizeRawReport(raw, { runId, generatedAt }) {
           `${raw.stage} SKIP must not attempt TIS enumeration`,
         );
       }
+      if (raw.skipEvidence.activation !== null) {
+        throw new Error(
+          `${raw.stage} SKIP must not claim AppKit activation evidence`,
+        );
+      }
       if (raw.skipEvidence.cleanup !== null) {
         throw new Error(`${raw.stage} SKIP must not claim cleanup`);
       }
-    } else if (raw.stage === "appkit-init" || raw.stage === "window-session") {
+    } else if (raw.stage === "window-session") {
       if (raw.skipEvidence.enumerationAttempted !== false) {
         throw new Error(
-          `${raw.stage} SKIP must stop before TIS enumeration`,
+          `window-session SKIP must stop before TIS enumeration`,
+        );
+      }
+      if (raw.skipEvidence.activation !== null) {
+        throw new Error(
+          `window-session SKIP must not claim activation evidence`,
+        );
+      }
+      if (!isRecord(raw.skipEvidence.cleanup)) {
+        throw new Error(
+          `window-session SKIP must record bridge, monitor, and policy cleanup`,
+        );
+      }
+    } else if (raw.stage === "appkit-init") {
+      if (raw.skipEvidence.enumerationAttempted !== false) {
+        throw new Error(
+          `appkit-init SKIP must stop before TIS enumeration`,
+        );
+      }
+      const hasActivation = isRecord(raw.skipEvidence.activation);
+      const hasCleanup = isRecord(raw.skipEvidence.cleanup);
+      if (raw.skipEvidence.activation === null) {
+        if (raw.skipEvidence.cleanup !== null) {
+          throw new Error(
+            `resource-free appkit-init SKIP must not claim cleanup`,
+          );
+        }
+      } else if (!hasActivation) {
+        throw new Error(
+          `appkit-init SKIP activation evidence must be an object or null`,
+        );
+      } else if (!hasCleanup) {
+        throw new Error(
+          `appkit-init activation failure must record cleanup`,
+        );
+      }
+    } else {
+      if (
+        !isRecord(raw.skipEvidence.activation) ||
+        !isRecord(raw.skipEvidence.cleanup)
+      ) {
+        throw new Error(
+          `${raw.stage} SKIP must record verified activation and cleanup evidence`,
         );
       }
     }

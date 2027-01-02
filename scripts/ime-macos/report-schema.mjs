@@ -13,8 +13,9 @@ export const EVIDENCE_BOUNDARY =
   "macos-ci-appkit-nstextinputcontext-external-input-method-composition-not-candidate-ui-not-physical-desktop-L3";
 export const CHECKSUM_ALGORITHM = "sha256";
 export const CHECKSUM_SCOPE =
-  "normalized deterministic observation fields; ephemeral session fields excluded";
+  "normalized deterministic observation fields; ephemeral session fields and activation retry telemetry excluded";
 export const REQUIRED_RUNS = 2;
+export const MAX_SELECTION_ATTEMPTS = 8;
 export const ROUTE = "scripts/ime-macos/macos-external-ime-probe.mjs";
 export const BINARY_RELATIVE =
   "artifacts/ime-macos/macos-external-ime-probe-macos";
@@ -35,6 +36,17 @@ export const BRIDGE_DETACHED_REASON =
 export const BRIDGE_DETACHED_STATUS = 2;
 export const BRIDGE_API_AVAILABLE_REASON =
   "macOS AppKit NSTextInputContext and NSTextInputClient protocol available; bridge compiled and linked; no input-method session or composition observed";
+export const ACTIVATION_MONITOR_INTERVAL_MS = 250;
+export const ACTIVATION_MONITOR_BUDGET_MS = 8000;
+export const ACTIVATION_DIAGNOSTIC_CAP = 16;
+export const ACTIVATION_MAX_ATTEMPTS = 64;
+export const ACTIVATION_MAX_ELAPSED_MS = 9000;
+export const ACTIVATION_MAX_DIAGNOSTICS_TOTAL = 64;
+export const ACTIVATION_POLICIES = Object.freeze([
+  "prohibited",
+  "accessory",
+  "regular",
+]);
 
 export const JAPANESE_SEQUENCE = Object.freeze([
   Object.freeze({ character: "a", keyCode: 0 }),
@@ -213,17 +225,43 @@ export const RESTORE_SUMMARY_KEYS = Object.freeze([
 
 export const INPUT_DELIVERY_KEYS = Object.freeze([
   "clientClass",
-  "windowConfigured",
-  "windowOffscreen",
-  "windowAlphaZero",
+  "activation",
+  "method",
+  "events",
+]);
+
+export const ACTIVATION_STATIC_KEYS = Object.freeze([
+  "activationPolicyOriginal",
+  "activationPolicyRegular",
+  "windowOnScreen",
+  "windowAlphaOne",
+  "monitorIntervalMs",
+  "monitorBudgetMs",
+  "diagnosticCap",
+]);
+
+export const ACTIVATION_RESULT_KEYS = Object.freeze([
+  "active",
+  "windowFound",
   "windowVisible",
   "windowKey",
   "keyWindowMatches",
   "firstResponderMatches",
   "inputContextActivated",
   "inputContextCurrentMatches",
-  "method",
-  "events",
+]);
+
+export const ACTIVATION_TELEMETRY_KEYS = Object.freeze([
+  "attemptCount",
+  "elapsedMs",
+  "diagnosticsEmitted",
+  "diagnosticsSuppressed",
+]);
+
+export const ACTIVATION_KEYS = Object.freeze([
+  ...ACTIVATION_STATIC_KEYS,
+  "result",
+  ...ACTIVATION_TELEMETRY_KEYS,
 ]);
 
 export const DELIVERY_EVENT_KEYS = Object.freeze([
@@ -352,6 +390,8 @@ export const RECT_KEYS = Object.freeze(["x", "y", "width", "height"]);
 export const CLEANUP_KEYS = Object.freeze([
   "contextDeactivated",
   "inputContextCleared",
+  "activationPolicyRestored",
+  "activationMonitorInvalidated",
   // firstResponderCleared proves the probe client no longer owns the
   // window's first-responder slot after active clearing. A nil or window
   // responder is acceptable; requiring nil is not.
@@ -379,6 +419,7 @@ export const SKIP_EVIDENCE_KEYS = Object.freeze([
   "selectedCandidate",
   "keyEventsAttempted",
   "observedCallbackCounts",
+  "activation",
   "cleanup",
 ]);
 
@@ -409,6 +450,10 @@ export const EPHEMERAL_FIELDS_EXCLUDED = Object.freeze([
   "rawProbeStderr",
   "binaryPath",
   "outDir",
+  "activation.attemptCount",
+  "activation.elapsedMs",
+  "activation.diagnosticsEmitted",
+  "activation.diagnosticsSuppressed",
 ]);
 
 const canonicalize = value => {
@@ -429,8 +474,42 @@ const canonicalize = value => {
 
 export const canonicalJson = value => canonicalize(value);
 
+const repeatDeterministicProjection = value => {
+  if (Array.isArray(value)) {
+    return value.map(repeatDeterministicProjection);
+  }
+  if (value !== null && typeof value === "object") {
+    const projected = {};
+    for (const key of Object.keys(value)) {
+      const child = value[key];
+      if (
+        key === "activation" &&
+        child !== null &&
+        typeof child === "object" &&
+        !Array.isArray(child)
+      ) {
+        const deterministicActivation = {};
+        for (const activationKey of Object.keys(child)) {
+          if (!ACTIVATION_TELEMETRY_KEYS.includes(activationKey)) {
+            deterministicActivation[activationKey] =
+              repeatDeterministicProjection(child[activationKey]);
+          }
+        }
+        projected[key] = deterministicActivation;
+      } else {
+        projected[key] = repeatDeterministicProjection(child);
+      }
+    }
+    return projected;
+  }
+  return value;
+};
+
+export const deterministicRepeatProjection = value =>
+  repeatDeterministicProjection(value);
+
 export const sha256Hex = text =>
   createHash("sha256").update(text, "utf8").digest("hex");
 
 export const observationChecksum = observation =>
-  sha256Hex(canonicalJson(observation));
+  sha256Hex(canonicalJson(deterministicRepeatProjection(observation)));
