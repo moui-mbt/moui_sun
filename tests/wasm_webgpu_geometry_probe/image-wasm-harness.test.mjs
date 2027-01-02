@@ -564,6 +564,7 @@ test("image fixture helpers, texture bytes, and shader stay synchronized", () =>
   assert.ok(sameBytes(encoding.indices, ENCODING.indices));
   assert.deepEqual(encoding.draws, [{ firstIndex: 0, indexCount: IMAGE_INDEX_COUNT }]);
   assert.match(SHADER_SOURCE, /fn vertex_main/);
+  assert.match(SHADER_SOURCE, /VertexOutput\(vec4f\(clip_position, 0\.0, 1\.0\), uv\)/);
   assert.match(SHADER_SOURCE, /fn fragment_main/);
   assert.match(SHADER_SOURCE, /textureSampleLevel\s*\(/);
   assert.match(SHADER_SOURCE, /texture_2d<f32>/);

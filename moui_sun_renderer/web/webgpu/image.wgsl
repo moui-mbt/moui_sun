@@ -8,7 +8,7 @@ fn vertex_main(
   @location(0) clip_position: vec2f,
   @location(1) uv: vec2f,
 ) -> VertexOutput {
-  return VertexOutput(clip_position, uv);
+  return VertexOutput(vec4f(clip_position, 0.0, 1.0), uv);
 }
 
 @group(0) @binding(0)
